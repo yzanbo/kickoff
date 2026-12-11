@@ -68,9 +68,9 @@ test("list_family_chats: タスクのチャット（子孫は引き継ぐ）に�
   assert.deepEqual(
     listed.chats.map((c: { title: string; display_title?: string }) => [c.title, c.display_title ?? null]),
     [
-      ["根", "0012 根 ［済］"],
-      ["子A", "0012 子A ［済］"],
-      ["孫", "0012 孫 ［済］"],
+      ["根", "0012 根 ［完了］"],
+      ["子A", "0012 子A ［完了］"],
+      ["孫", "0012 孫 ［完了］"],
       ["子B", null],
     ],
   );

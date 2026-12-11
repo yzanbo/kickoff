@@ -89,6 +89,7 @@ export function chatRoutes({ store, streamingText, runner, approvals, startNewCh
           worktreePath: input.worktree_path,
           github: input.github,
           provider: input.provider,
+          taskNumber: input.task_number,
         });
         userSent(caller, created.id, input.user_view);
         return created;

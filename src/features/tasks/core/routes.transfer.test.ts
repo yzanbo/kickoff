@@ -1,9 +1,9 @@
-// API のテスト: ほかのプロジェクトへノートを動かすとき（番号付きのタスクのフォルダとタスクの置き場は移さない・受け箱の候補は状態ごと運ぶ）
+// API のテスト: ほかのプロジェクトへノートを動かすとき（番号付きのタスクのフォルダとタスクの置き場は移さない・タスク候補は状態ごと運ぶ）
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
-import type { InboxItem } from "@shared/tasks/types";
+import type { CandidateItem } from "@shared/tasks/types";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { until } from "@/foundation/core/testing/until";
 import { errorOf, setup } from "@/app/core/testing/testServer";
@@ -14,17 +14,17 @@ function setupTransfer() {
   const other = t.store.projects.create({ name: "もう 1 つ", repo_path: tempDir(), provider: "claude" });
   const move = (projectId: number, body: { from: string; to: string; to_project_id: number }) => t.api("POST /api/projects/:projectId/notes/move", { params: { projectId }, body });
   const board = async (projectId: number) => (await t.api("GET /api/projects/:projectId/tasks", { params: { projectId } })).body;
-  const inboxOf = async (projectId: number) => (await board(projectId)).inbox.map((i: { path: string; state: string; cancel_reason: string | null }) => [i.path, i.state, i.cancel_reason]);
-  const addInbox = (title: string) => t.api("POST /api/projects/:projectId/inbox", { params: { projectId: t.project.id }, body: { title } });
-  const setInbox = (file: string, state: "done" | "cancelled", cancel_reason?: string) =>
-    t.api("PATCH /api/projects/:projectId/inbox", { params: { projectId: t.project.id }, body: { path: file, state, cancel_reason } });
-  /** 受け箱の控えに書いた候補（パスと状態） */
-  const inboxBackupOf = async (projectId: number) => {
+  const candidateOf = async (projectId: number) => (await board(projectId)).candidates.map((i: { path: string; state: string; cancel_reason: string | null }) => [i.path, i.state, i.cancel_reason]);
+  const addCandidate = (title: string) => t.api("POST /api/projects/:projectId/candidates", { params: { projectId: t.project.id }, body: { title } });
+  const setCandidate = (file: string, state: "done" | "cancelled", cancel_reason?: string) =>
+    t.api("PATCH /api/projects/:projectId/candidates", { params: { projectId: t.project.id }, body: { path: file, state, cancel_reason } });
+  /** タスク候補の控えに書いた候補（パスと状態） */
+  const candidateBackupOf = async (projectId: number) => {
     const dir = (await t.api("GET /api/projects/:projectId/notes", { params: { projectId } })).body.dir as string;
-    const file = path.join(dir, "タスク", "受け箱", ".kickoff-inbox.json");
+    const file = path.join(dir, "タスク", "タスク候補", ".kickoff-candidate.json");
     return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")).items.map((i: { path: string; state: string }) => [i.path, i.state]) : [];
   };
-  return { ...t, other, move, board, inboxOf, addInbox, setInbox, inboxBackupOf };
+  return { ...t, other, move, board, candidateOf, addCandidate, setCandidate, candidateBackupOf };
 }
 
 test("ほかのプロジェクトへ: 番号付きのタスクのフォルダとタスクの置き場は、ファイルに触る前に断る（中のファイルは動かせる）", async () => {
@@ -55,27 +55,27 @@ test("共通のノートへ: 番号付きのタスクのフォルダは、行き
   assert.match(errorOf(refused), /「0001_資料」は、共通のノートへ移せません（番号はプロジェクトごとです）。要るときは共通で新しくタスクを作り/);
 });
 
-test("ほかのプロジェクトへ: 受け箱の候補は移せて、行き先の受け箱なら済・取消と理由・記録を運び、元の受け箱からは外す（受け箱の外へ動かせば運ばない）", async () => {
-  const { project, other, move, board, inboxOf, addInbox, setInbox, inboxBackupOf } = setupTransfer();
+test("ほかのプロジェクトへ: タスク候補は移せて、行き先のタスク候補なら完了・取消と理由・記録を運び、元のタスク候補からは外す（タスク候補のフォルダの外へ動かせば運ばない）", async () => {
+  const { project, other, move, board, candidateOf, addCandidate, setCandidate, candidateBackupOf } = setupTransfer();
   /** 候補の入れた人と記録の [人か AI か, 種類] */
   const recordOf = async (projectId: number, file: string) => {
-    const item = (await board(projectId)).inbox.find((i: InboxItem) => i.path === file) as InboxItem | undefined;
+    const item = (await board(projectId)).candidates.find((i: CandidateItem) => i.path === file) as CandidateItem | undefined;
     return item && [item.added_by, item.events.map((e) => [e.actor, e.detail.kind])];
   };
-  await addInbox("取り消した案");
-  await addInbox("済んだ案");
-  await setInbox("取り消した案.md", "cancelled", "ほかで直した");
-  await setInbox("済んだ案.md", "done");
-  assert.equal((await move(project.id, { from: "タスク/受け箱/取り消した案.md", to: "タスク/受け箱/見出し/取り消した案.md", to_project_id: other.id })).status, 200);
-  assert.deepEqual(await inboxOf(other.id), [["見出し/取り消した案.md", "cancelled", "ほかで直した"]]);
+  await addCandidate("取り消した案");
+  await addCandidate("済んだ案");
+  await setCandidate("取り消した案.md", "cancelled", "ほかで直した");
+  await setCandidate("済んだ案.md", "done");
+  assert.equal((await move(project.id, { from: "タスク/タスク候補/取り消した案.md", to: "タスク/タスク候補/見出し/取り消した案.md", to_project_id: other.id })).status, 200);
+  assert.deepEqual(await candidateOf(other.id), [["見出し/取り消した案.md", "cancelled", "ほかで直した"]]);
   // 記録は人と時刻のまま運び、見出しが変わったので変えた記録が足される
   assert.deepEqual(await recordOf(other.id, "見出し/取り消した案.md"), ["user", [["user", "added"], ["user", "moved"]]]);
-  assert.deepEqual(await inboxOf(project.id), [["済んだ案.md", "done", null]]);
-  await until(async () => JSON.stringify(await inboxBackupOf(other.id)) === JSON.stringify([["見出し/取り消した案.md", "cancelled"]]));
-  await until(async () => JSON.stringify(await inboxBackupOf(project.id)) === JSON.stringify([["済んだ案.md", "done"]]));
-  // 受け箱の外へ動かすと状態・記録は運ばず、元からも外す（戻しても前の状態にならず、受け箱の外から入れた記録になる）
-  assert.equal((await move(project.id, { from: "タスク/受け箱/済んだ案.md", to: "メモ/済んだ案.md", to_project_id: other.id })).status, 200);
-  assert.equal((await move(other.id, { from: "メモ/済んだ案.md", to: "タスク/受け箱/済んだ案.md", to_project_id: project.id })).status, 200);
-  assert.deepEqual(await inboxOf(project.id), [["済んだ案.md", "open", null]]);
+  assert.deepEqual(await candidateOf(project.id), [["済んだ案.md", "done", null]]);
+  await until(async () => JSON.stringify(await candidateBackupOf(other.id)) === JSON.stringify([["見出し/取り消した案.md", "cancelled"]]));
+  await until(async () => JSON.stringify(await candidateBackupOf(project.id)) === JSON.stringify([["済んだ案.md", "done"]]));
+  // タスク候補のフォルダの外へ動かすと状態・記録は運ばず、元からも外す（戻しても前の状態にならず、タスク候補のフォルダの外から入れた記録になる）
+  assert.equal((await move(project.id, { from: "タスク/タスク候補/済んだ案.md", to: "メモ/済んだ案.md", to_project_id: other.id })).status, 200);
+  assert.equal((await move(other.id, { from: "メモ/済んだ案.md", to: "タスク/タスク候補/済んだ案.md", to_project_id: project.id })).status, 200);
+  assert.deepEqual(await candidateOf(project.id), [["済んだ案.md", "open", null]]);
   assert.deepEqual(await recordOf(project.id, "済んだ案.md"), ["user", [["user", "added"]]]);
 });

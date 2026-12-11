@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { eventText, inboxMoveText } from "./taskEventModel";
+import { eventText, candidateMoveText } from "./taskEventModel";
 
 test("記録の文: 作った・取り込んだ・名前を変えた", () => {
-  assert.equal(eventText({ kind: "created", from_inbox: "サイドバー/思いつき.md" }), "受け箱の「思いつき」からタスクにした");
-  assert.equal(eventText({ kind: "created", from_inbox: null }), "タスクを作った");
+  assert.equal(eventText({ kind: "created", from_candidate: "サイドバー/思いつき.md" }), "タスク候補の「思いつき」からタスク化した");
+  assert.equal(eventText({ kind: "created", from_candidate: null }), "タスクを作った");
   assert.equal(eventText({ kind: "imported", from_backup: true }), "控えから取り込んだ");
   assert.equal(eventText({ kind: "imported", from_backup: false }), "フォルダを取り込んだ");
   assert.equal(eventText({ kind: "renamed", from: "古い", to: "新しい" }), "名前を「古い」から「新しい」に変えた");
@@ -21,8 +21,8 @@ test("記録の文: チャットのつなぎと確かめの結果", () => {
   assert.equal(eventText({ kind: "chat_unlinked", chat_id: 1, title: "調べる", moved: false, left_project: false }), "チャット「調べる」を外した");
   assert.equal(eventText({ kind: "chat_unlinked", chat_id: 1, title: "調べる", moved: true, left_project: false }), "チャット「調べる」をほかのタスクへつなぎ替えた");
   assert.equal(eventText({ kind: "chat_unlinked", chat_id: 1, title: "調べる", moved: false, left_project: true }), "チャット「調べる」をほかのプロジェクトへ移したので外れた");
-  assert.equal(eventText({ kind: "proposal", proposal_id: 3, proposal: "confirm_steps", result: "accepted" }), "確かめ「タスク化する」を押した");
-  assert.equal(eventText({ kind: "proposal", proposal_id: 3, proposal: "done", result: "rejected" }), "確かめ「済にする」をしないにした");
+  assert.equal(eventText({ kind: "proposal", proposal_id: 3, proposal: "confirm_steps", result: "accepted" }), "確かめ「実行待ちにする」を押した");
+  assert.equal(eventText({ kind: "proposal", proposal_id: 3, proposal: "done", result: "rejected" }), "確かめ「完了にする」をしないにした");
 });
 
 test("記録の文: ステップと参考資料（参考資料は欄の行と同じ名前と種類。ステップ・メモは 1 行目だけ）", () => {
@@ -32,6 +32,7 @@ test("記録の文: ステップと参考資料（参考資料は欄の行と同
   assert.equal(eventText({ kind: "step_checked", text: "作る", checked: true }), "ステップ「作る」にチェックを入れた");
   assert.equal(eventText({ kind: "step_checked", text: "作る", checked: false }), "ステップ「作る」のチェックを外した");
   assert.equal(eventText({ kind: "steps_reordered" }), "ステップを並べ替えた");
+  assert.equal(eventText({ kind: "review_steps_written", count: 3 }), "レビューのリストを書き直した（3 個）");
   assert.equal(eventText({ kind: "ref_added", ref_kind: "note", target: "設計/画面.md", title: null, project: null }), "参考資料に「画面.md」（ノート）を足した");
   assert.equal(eventText({ kind: "ref_added", ref_kind: "task", target: "12", title: "調べもの", project: null }), "参考資料に「0012 調べもの」（タスク）を足した");
   assert.equal(eventText({ kind: "ref_removed", ref_kind: "chat", target: "3", title: "相談", project: null }), "参考資料から「相談」（チャット）を外した");
@@ -42,18 +43,18 @@ test("記録の文: ステップと参考資料（参考資料は欄の行と同
   assert.equal(eventText({ kind: "ref_removed", ref_kind: "task", target: "5:12", title: null, project: null }), "参考資料から「ほかのプロジェクトの 0012」（タスク）を外した");
 });
 
-test("記録の文: 受け箱にあったときの記録（入れたときの名前。名前・見出しは変えたものだけ書き、両方なら「、」でつなぐ）", () => {
-  assert.equal(eventText({ kind: "inbox_added", path: "設定/通知の音を選べる.md" }), "受け箱に「通知の音を選べる」を入れた");
-  assert.equal(eventText({ kind: "inbox_moved", from: "a.md", to: "b.md" }), "受け箱で名前を「a」から「b」に変えた");
-  assert.equal(eventText({ kind: "inbox_moved", from: "a.md", to: "設定/a.md" }), "受け箱で見出しを「設定」にした");
-  assert.equal(eventText({ kind: "inbox_moved", from: "設定/a.md", to: "a.md" }), "受け箱で見出し「設定」から外した");
+test("記録の文: タスク候補にあったときの記録（入れたときの名前。名前・見出しは変えたものだけ書き、両方なら「、」でつなぐ）", () => {
+  assert.equal(eventText({ kind: "candidate_added", path: "設定/通知の音を選べる.md" }), "タスク候補に「通知の音を選べる」を入れた");
+  assert.equal(eventText({ kind: "candidate_moved", from: "a.md", to: "b.md" }), "タスク候補で名前を「a」から「b」に変えた");
+  assert.equal(eventText({ kind: "candidate_moved", from: "a.md", to: "設定/a.md" }), "タスク候補で見出しを「設定」にした");
+  assert.equal(eventText({ kind: "candidate_moved", from: "設定/a.md", to: "a.md" }), "タスク候補で見出し「設定」から外した");
 });
 
 test("候補の名前・見出しの変え方: 見出しから見出しへ・両方・どちらも変わらない", () => {
-  assert.equal(inboxMoveText("設定/a.md", "画面/サイドバー/a.md"), "見出しを「設定」から「画面/サイドバー」に変えた");
-  assert.equal(inboxMoveText("a.md", "設定/b.md"), "名前を「a」から「b」に変え、見出しを「設定」にした");
-  assert.equal(inboxMoveText("設定/a.md", "b.md"), "名前を「a」から「b」に変え、見出し「設定」から外した");
-  assert.equal(inboxMoveText("設定/a.md", "画面/b.md"), "名前を「a」から「b」に変え、見出しを「設定」から「画面」に変えた");
+  assert.equal(candidateMoveText("設定/a.md", "画面/サイドバー/a.md"), "見出しを「設定」から「画面/サイドバー」に変えた");
+  assert.equal(candidateMoveText("a.md", "設定/b.md"), "名前を「a」から「b」に変え、見出しを「設定」にした");
+  assert.equal(candidateMoveText("設定/a.md", "b.md"), "名前を「a」から「b」に変え、見出し「設定」から外した");
+  assert.equal(candidateMoveText("設定/a.md", "画面/b.md"), "名前を「a」から「b」に変え、見出しを「設定」から「画面」に変えた");
   // 拡張子の大文字・小文字だけ変えたときなど
-  assert.equal(inboxMoveText("a.MD", "a.md"), "動かした");
+  assert.equal(candidateMoveText("a.MD", "a.md"), "動かした");
 });

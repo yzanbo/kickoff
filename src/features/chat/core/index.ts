@@ -23,7 +23,7 @@ import type { SessionTrash } from "./sessionSwitch";
 import { ChatRemover } from "./tools/aiChatRemove";
 import type { AiToolGroup } from "@/foundation/core/aiTools/tool";
 import type { TurnContributor } from "./run/turn/contributor";
-import type { ChatAttachments, ChatDetachPort, ChatTaskOf, ChatTrustGate, ProviderHandoffPort, ProviderSwitchPort } from "./ports";
+import type { ChatAttachments, ChatDetachPort, ChatTaskLinker, ChatTaskOf, ChatTrustGate, ProviderHandoffPort, ProviderSwitchPort } from "./ports";
 import { approvalRoutes } from "./routes/approvals";
 import { chatRoutes } from "./routes/chats";
 import { queueRoutes } from "./routes/queue";
@@ -123,6 +123,8 @@ export interface ChatApi {
   provideDetach(port: ChatDetachPort): void;
   /** チャットに添えるタスク（Chat の task）を決める関数を受ける（tasks が createTasks の中で登録する。なければどのチャットも null） */
   provideTaskOf(fn: ChatTaskOf): void;
+  /** 新しいチャットを作るときにタスクへつなぐ関数を受ける（tasks が createTasks の中で登録する。なければ task_number を断る） */
+  provideTaskLinker(linker: ChatTaskLinker): void;
   /** AI の切り替えの準備と確定を受ける（providerSwitch が createProviderSwitch の中で登録する） */
   provideProviderSwitch(port: ProviderSwitchPort): void;
   /** プロジェクトの信頼の門を受ける（projectTrust が createProjectTrust の中で登録する。なければ、どのチャットも始めてよい） */
@@ -149,6 +151,7 @@ export interface ChatApi {
 export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature<ChatApi> {
   const { bus } = k;
   let taskOf: ChatTaskOf | null = null;
+  let taskLinker: ChatTaskLinker | null = null;
   const store: ChatStoreDeps = {
     ...createChatStores(k.db, (e) => bus.publish(e), k.settings, deps.providerHandoff.rememberedSessions, () => taskOf),
     db: k.db,
@@ -227,7 +230,7 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
     for (const fn of sendHooks) fn(chatId, extras);
   };
   const chatParam = idParam((id) => store.chats.get(id), "チャットが見つかりません");
-  const startNewChat = newChatStarter({ store, runner, workplace: k.workplace });
+  const startNewChat = newChatStarter({ store, runner, workplace: k.workplace, taskLinker: () => taskLinker });
   const routeDeps = { store, bus, streamingText: deltas.streamingText, providers, runner, approvals, attachments, providerHandoff: deps.providerHandoff, userSent, sessionsElsewhere, trashBin, startNewChat, chatParam, projectParam: deps.projects.param, fileSnapshots };
   // 完了したチャットの自動のアーカイブ（設定でオンにしたときだけ。始めるのは待ち受けのあと）
   let stopAutoArchive: (() => void) | null = null;
@@ -249,6 +252,7 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
       sessionTrash,
       provideDetach: (port) => runner.provide({ detach: port }),
       provideTaskOf: (fn) => void (taskOf = fn),
+      provideTaskLinker: (linker) => void (taskLinker = linker),
       provideProviderSwitch: (port) => runner.provide({ providerSwitch: port }),
       provideTrustGate: (gate) => runner.provide({ trustGate: gate }),
       addTurnContributor: (c) => void contributors.push(c),

@@ -1,6 +1,7 @@
 import { NOW } from "@/foundation/core/db/db";
 import { col, table } from "@/foundation/core/db/table";
-import type { Actor, InboxEventDetail, InboxState, ProposalPayload, ProposalStatus, TaskEventDetail, TaskRefKind } from "@shared/tasks/types";
+import type { StepKind } from "@shared/tasks/steps";
+import type { Actor, CandidateEventDetail, CandidateState, ProposalPayload, ProposalStatus, TaskEventDetail, TaskRefKind } from "@shared/tasks/types";
 import type { TaskState } from "@shared/chat/chatTask";
 
 /**
@@ -8,8 +9,8 @@ import type { TaskState } from "@shared/chat/chatTask";
  * - task_numbers: プロジェクトごとの次の番号（使った番号は使い直さないので、消しても戻さない）
  * - tasks.folder: 最後に分かったフォルダの名前（タスクの置き場の直下。名前を変えられても控えの番号で見つけ直して書き直す）
  * - task_chats: 1 つのチャットがつながるタスクは 1 つ（チャットが主キー）。task_id が NULL の行は「親からの引き継ぎを外した」子チャット
- * - task_proposals: AI が出した確かめ（タスクか受け箱の候補のどちらか）。押されるまで AI を待たせず、終えても残す
- * - inbox_items: 済・取消にした（戻した）受け箱の候補だけ。行のない候補は受け箱にある
+ * - task_proposals: AI が出した確かめ（タスクかタスク候補のどちらか）。押されるまで AI を待たせず、終えても残す
+ * - inbox_items（v14 で candidate_items）: 完了・取消にした（戻した）タスク候補だけ。行のない候補は、まだ完了・取消にしていない
  * 状態・種類の値の一覧は CHECK にしない（増やすと表を作り直すため）
  */
 export const TASKS_SCHEMA_V9 = `
@@ -99,9 +100,9 @@ CREATE TABLE task_prompts (
 `;
 
 /**
- * 受け箱の候補の記録（v10）。Kickoff の操作（「＋」・ノートの一覧・AI のツールなど。人か AI かはノートの操作の知らせの by）で入れた・名前や見出しを
- * 変えたときだけ残す（外（Finder・エディタ・AI のファイルの書き込み）で置いた・変えたものは残さない）。path はいまの受け箱からの相対パスで、
- * inbox_items と同じく候補に付いていき、受け箱から出ると消える（タスクにしたときは task_events へ写す）。detail の中のパスは、そのときのもの
+ * タスク候補の記録（v10）。Kickoff の操作（「＋」・ノートの一覧・AI のツールなど。人か AI かはノートの操作の知らせの by）で入れた・名前や見出しを
+ * 変えたときだけ残す（外（Finder・エディタ・AI のファイルの書き込み）で置いた・変えたものは残さない）。path はいまのタスク候補のフォルダからの相対パスで、
+ * inbox_items と同じく候補に付いていき、タスク候補のフォルダから出ると消える（タスク化したときは task_events へ写す）。detail の中のパスは、そのときのもの
  */
 export const TASKS_SCHEMA_V10 = `
 CREATE TABLE inbox_events (
@@ -116,6 +117,45 @@ CREATE TABLE inbox_events (
 CREATE INDEX idx_inbox_events_path ON inbox_events(project_id, path, id);
 `;
 
+/**
+ * 前の呼び名の受け箱（inbox）をタスク候補と呼び直す（v14）。表・列・索引・種類の値の名前を candidate にそろえ、中身と記録は引き継ぐ（行は置き場からの相対パスで持つので、
+ * パスは書き直さない）。記録の中身の from_inbox（タスクを作ったときの元の候補）と、確かめの結果の記録の proposal（確かめの種類）も新しい名前へ
+ */
+export const TASKS_SCHEMA_V14 = `
+ALTER TABLE inbox_items RENAME TO candidate_items;
+ALTER TABLE inbox_events RENAME TO candidate_events;
+DROP INDEX idx_inbox_events_path;
+CREATE INDEX idx_candidate_events_path ON candidate_events(project_id, path, id);
+ALTER TABLE task_proposals RENAME COLUMN inbox_path TO candidate_path;
+UPDATE task_proposals SET kind = 'candidate_done' WHERE kind = 'inbox_done';
+UPDATE task_proposals SET kind = 'candidate_cancel' WHERE kind = 'inbox_cancel';
+UPDATE task_events SET kind = 'candidate_added' WHERE kind = 'inbox_added';
+UPDATE task_events SET kind = 'candidate_moved' WHERE kind = 'inbox_moved';
+UPDATE task_events SET detail = json_remove(json_set(detail, '$.from_candidate', json_extract(detail, '$.from_inbox')), '$.from_inbox')
+  WHERE kind = 'created' AND json_type(detail, '$.from_inbox') IS NOT NULL;
+UPDATE task_events SET detail = json_set(detail, '$.proposal', 'candidate_done') WHERE kind = 'proposal' AND json_extract(detail, '$.proposal') = 'inbox_done';
+UPDATE task_events SET detail = json_set(detail, '$.proposal', 'candidate_cancel') WHERE kind = 'proposal' AND json_extract(detail, '$.proposal') = 'inbox_cancel';
+`;
+
+/**
+ * 状態にレビュー待ち・レビュー中・確認待ちを足した（v15。値の一覧は CHECK にしていないので表は作り直さない）。完了にするのは人だけになり、
+ * 完了から戻すのは AI が聞かずにできるので、まだ押されていない完了の確かめと、完了のタスクを戻す確かめは「済んでいます」にする
+ */
+export const TASKS_SCHEMA_V15 = `
+UPDATE task_proposals SET status = 'stale', resolved_at = ${NOW}
+  WHERE status = 'pending' AND (kind = 'done' OR (kind = 'restore' AND task_id IN (SELECT id FROM tasks WHERE state = 'done')));
+`;
+
+/**
+ * ステップを回ごと・2 つのリスト（実行・レビュー）に分けた（v16）。tasks.round はいまの回で、直しで検討中へ戻すたびに増える（新しい回は空から始まり、
+ * 前の回のステップは残す）。回はステップがなくても進むので、ステップの最大からは読まずに持つ。いまあるステップは 1 回目の実行のリストに入れる
+ */
+export const TASKS_SCHEMA_V16 = `
+ALTER TABLE tasks ADD COLUMN round INTEGER NOT NULL DEFAULT 1 CHECK (round >= 1);
+ALTER TABLE task_steps ADD COLUMN round INTEGER NOT NULL DEFAULT 1 CHECK (round >= 1);
+ALTER TABLE task_steps ADD COLUMN kind TEXT NOT NULL DEFAULT 'run';
+`;
+
 /** タスク（番号はプロジェクトの中で 1 つ。名前は持たない） */
 export const tasksTable = table(
   "tasks",
@@ -127,6 +167,7 @@ export const tasksTable = table(
     state: col.text<TaskState>(),
     cancel_reason: col.text().nullable(),
     steps_confirmed_at: col.time().nullable(),
+    round: col.int(),
     state_changed_at: col.time(),
     created_at: col.time(),
     updated_at: col.time(),
@@ -134,10 +175,19 @@ export const tasksTable = table(
   { order: "number", touch: "updated_at" },
 );
 
-/** ステップ（並びはタスクごと・0 始まり） */
+/** ステップ（並びはタスクごと・0 始まり。回とリストはその中から選んで読むので、並びはタスクの中で 1 本のままでよい） */
 export const taskStepsTable = table(
   "task_steps",
-  { id: col.int(), task_id: col.int(), text: col.text(), position: col.int(), checked_at: col.time().nullable(), checked_by: col.text<Actor>().nullable() },
+  {
+    id: col.int(),
+    task_id: col.int(),
+    text: col.text(),
+    position: col.int(),
+    round: col.int(),
+    kind: col.text<StepKind>(),
+    checked_at: col.time().nullable(),
+    checked_by: col.text<Actor>().nullable(),
+  },
   { order: "position, id", position: { column: "position", base: 0, group: "task_id" } },
 );
 
@@ -162,14 +212,14 @@ export const taskEventsTable = table(
   { order: "id" },
 );
 
-/** AI が出した確かめ（payload は種類より後ろの中身。タスクか受け箱の候補のどちらか） */
+/** AI が出した確かめ（payload は種類より後ろの中身。タスクかタスク候補のどちらか） */
 export const taskProposalsTable = table(
   "task_proposals",
   {
     id: col.int(),
     project_id: col.int(),
     task_id: col.int().nullable(),
-    inbox_path: col.text().nullable(),
+    candidate_path: col.text().nullable(),
     kind: col.text<ProposalPayload["kind"]>(),
     payload: col.json<Record<string, unknown>>(),
     note: col.text().nullable(),
@@ -181,21 +231,21 @@ export const taskProposalsTable = table(
   { order: "id" },
 );
 
-/** 済・取消にした（戻した）受け箱の候補 */
-export const inboxItemsTable = table(
-  "inbox_items",
-  { id: col.int(), project_id: col.int(), path: col.text(), state: col.text<InboxState>(), cancel_reason: col.text().nullable(), state_changed_at: col.time() },
+/** 完了・取消にした（戻した）タスク候補 */
+export const candidateItemsTable = table(
+  "candidate_items",
+  { id: col.int(), project_id: col.int(), path: col.text(), state: col.text<CandidateState>(), cancel_reason: col.text().nullable(), state_changed_at: col.time() },
   { order: "path" },
 );
 
-/** 受け箱の候補の記録（古い順。detail は種類より後ろの中身） */
-export const inboxEventsTable = table(
-  "inbox_events",
+/** タスク候補の記録（古い順。detail は種類より後ろの中身） */
+export const candidateEventsTable = table(
+  "candidate_events",
   {
     id: col.int(),
     project_id: col.int(),
     path: col.text(),
-    kind: col.text<InboxEventDetail["kind"]>(),
+    kind: col.text<CandidateEventDetail["kind"]>(),
     actor: col.text<Actor>(),
     detail: col.json<Record<string, unknown>>(),
     created_at: col.time(),

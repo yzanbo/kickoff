@@ -1,17 +1,20 @@
-// タスクの頼み方（1 件の画面の［調べる］［実行する］［続ける］で送る文のテンプレート）。プロジェクトの ⚙ の「タスクの頼み方」で変えられ、
+// タスクの頼み方（1 件の画面の［調べる］［実行する］［続ける］［レビューを頼む］で送る文のテンプレート）。プロジェクトの ⚙ の「タスクの頼み方」で変えられ、
 // 送る前に差し込み（{番号}・{名前}・{フォルダ}）を入れ替える。コア（変えていないものに既定を重ねて返す）と画面（欄・送る文）で同じに読む
 import { formatTaskNumber, type TaskState } from "@shared/chat/chatTask";
 import { taskFolderPath } from "./names";
 
-/** 頼み方の種類（状態ごとのボタン。検討中は調べる・実行待ちは実行する・実行中は続ける） */
-export const TASK_PROMPT_KINDS = ["research", "execute", "continue"] as const;
+/** 頼み方の種類（状態ごとのボタン。検討中は調べる・実行待ちは実行する・実行中は続ける・レビュー待ちはレビューを頼む） */
+export const TASK_PROMPT_KINDS = ["research", "execute", "continue", "review"] as const;
 export type TaskPromptKind = (typeof TASK_PROMPT_KINDS)[number];
 /** ボタンの名前・⚙ の欄の名前 */
-export const TASK_PROMPT_KIND_LABELS: Record<TaskPromptKind, string> = { research: "調べる", execute: "実行する", continue: "続ける" };
+export const TASK_PROMPT_KIND_LABELS: Record<TaskPromptKind, string> = { research: "調べる", execute: "実行する", continue: "続ける", review: "レビューを頼む" };
 
 export const isTaskPromptKind = (value: string): value is TaskPromptKind => (TASK_PROMPT_KINDS as readonly string[]).includes(value);
 
-/** その状態のボタンの頼み方（済・取消は頼まないので null） */
+/**
+ * その状態のボタンの頼み方（人の番で頼まない状態は null）。レビュー中はレビューの頼み方で続ける・新しいチャットでやり直す
+ * （レビューの頼み方は、途中まで書いたレビューのファイルがあれば続きから書く文にしてある）
+ */
 export function promptKindOf(state: TaskState): TaskPromptKind | null {
   switch (state) {
     case "considering":
@@ -20,10 +23,21 @@ export function promptKindOf(state: TaskState): TaskPromptKind | null {
       return "execute";
     case "running":
       return "continue";
+    case "review_waiting":
+    case "reviewing":
+      return "review";
+    case "confirming":
     case "done":
     case "cancelled":
       return null;
   }
+}
+
+/** その状態のボタンの名前（レビュー中は、レビューの頼み方で「続ける」。頼まない状態は null） */
+export function promptButtonLabel(state: TaskState): string | null {
+  const kind = promptKindOf(state);
+  if (kind === null) return null;
+  return state === "reviewing" ? TASK_PROMPT_KIND_LABELS.continue : TASK_PROMPT_KIND_LABELS[kind];
 }
 
 /** 頼み方の 1 つ（custom = 既定から変えた。変えていなければ text は既定の文） */
@@ -51,14 +65,16 @@ export const TASK_PROMPT_PLACEHOLDERS: readonly { key: string; meaning: string }
  */
 export const DEFAULT_TASK_PROMPTS: Record<TaskPromptKind, string> = {
   research:
-    "ノートフォルダの「{フォルダ}」にあるタスク {番号}「{名前}」を調べてください。フォルダの .md と参考資料を読み、分かったことと決めることを .md に書き足します。やることはステップの下書きにして（edit_task の add_step）、まとまったらタスク化の確かめ（propose_task の confirm_steps）を出してください。コードはまだ変えません。",
+    "ノートフォルダの「{フォルダ}」にあるタスク {番号}「{名前}」を調べてください。フォルダの .md と参考資料を読み、分かったことと決めることを .md に書き足します。やることはステップの下書きにして（edit_task の add_step）、直しの回（2 回目から）なら、いちばん新しいレビューのファイル（「レビュー.md」「レビュー 2.md」…の番号の大きいもの）の指摘をもとに新しい回のステップを書きます。まとまったら実行待ちにする確かめ（propose_task の confirm_steps）を出してください。コードはまだ変えません。",
   execute:
     "ノートフォルダの「{フォルダ}」にあるタスク {番号}「{名前}」を実行してください。仕様はフォルダの .md、やることはタスクのステップです。ステップの順に進め、1 つ終えるたびに check_step でチェックを入れます。区切りごとに日本語の「種類: 内容」でコミットし、フックは飛ばしません。進みはフォルダの .md の更新記録に書きます。画面は開発版で確かめ、終わったら止めます。push と PR は聞いてから行います。",
   continue:
     "ノートフォルダの「{フォルダ}」にあるタスク {番号}「{名前}」の続きを進めてください。まずステップのチェックとフォルダの .md の更新記録で済んだところを確かめ、残りのステップを順に進めます。1 つ終えるたびに check_step でチェックを入れます。区切りごとに日本語の「種類: 内容」でコミットし、フックは飛ばしません。進みは .md の更新記録に書きます。画面は開発版で確かめ、終わったら止めます。push と PR は聞いてから行います。",
+  review:
+    "ノートフォルダの「{フォルダ}」にあるタスク {番号}「{名前}」をレビューしてください。仕様はフォルダの .md、やったことはタスクのステップと変更・コミットです。コードは直さずに見て、見つけたことをまとめるだけにします。始めに、このタスクで見る観点をいまの回のレビューのリストに書き（edit_task の write_review_steps。前に書いたリストは書き直します）、見たら check_step でチェックを入れます。指摘はタスクのフォルダの「レビュー.md」に書きます（もうあれば「レビュー 2.md」「レビュー 3.md」と次の番号。このレビューで書きかけたファイルがあれば、その続きに書きます）。要点はチャットにも答えます。終えたら edit_task の state で確認待ちにします。",
 };
 
-/** 保存した文（種類ごと。変えていない種類はない）に既定を重ねた 3 つ（並びは TASK_PROMPT_KINDS） */
+/** 保存した文（種類ごと。変えていない種類はない）に既定を重ねたもの（並びは TASK_PROMPT_KINDS） */
 export function taskPromptsOf(saved: ReadonlyMap<TaskPromptKind, string>): TaskPrompt[] {
   return TASK_PROMPT_KINDS.map((kind) => {
     const text = saved.get(kind);

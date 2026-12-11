@@ -16,11 +16,14 @@ import type { TaskService } from "./service";
 import type { TaskStart } from "./start";
 import type { TaskStructure } from "./structure";
 import {
-  inboxPatchSchema,
+  candidateFolderRenameSchema,
+  candidatePatchSchema,
   linkChatSchema,
-  newInboxSchema,
+  newCandidateFolderSchema,
+  newCandidateSchema,
   newRefSchema,
   newTaskChatSchema,
+  taskBranchNameSchema,
   newStepSchema,
   newTaskSchema,
   proposalAnswerSchema,
@@ -89,7 +92,7 @@ export function taskRoutes(d: {
     "POST /api/projects/:projectId/tasks/:number/steps": {
       body: newStepSchema,
       run: async ({ projectId, number, body }) => {
-        await edits.steps.add(projectId, number, body.text, body.after, "user");
+        await edits.steps.add(projectId, number, body.text, body.after, "user", body.kind);
         return s.detail(projectId, number);
       },
     },
@@ -148,11 +151,17 @@ export function taskRoutes(d: {
       },
     },
     "POST /api/projects/:projectId/tasks/:number/new-chat": { body: newTaskChatSchema, run: ({ projectId, number, body }) => start.newChat(projectId, number, body) },
+    "POST /api/projects/:projectId/tasks/:number/branch-name": { body: taskBranchNameSchema, run: ({ projectId, number, body }) => start.branchName(projectId, number, body.provider) },
     "GET /api/projects/:projectId/task-prompts": { run: ({ projectId }) => start.prompts(projectId) },
     "PUT /api/projects/:projectId/task-prompts/:kind": { body: taskPromptSchema, run: ({ projectId, kind, body }) => start.setPrompt(projectId, kind, body.text) },
     "POST /api/projects/:projectId/task-imports": { body: taskImportSchema, run: ({ projectId, body }) => imports.run(projectId, body.folders) },
-    "POST /api/projects/:projectId/inbox": { body: newInboxSchema, run: ({ projectId, body }) => structure.addInbox(projectId, body, "user") },
-    "PATCH /api/projects/:projectId/inbox": { body: inboxPatchSchema, run: ({ projectId, body }) => edits.inbox.setState(projectId, body.path, body.state, { reason: body.cancel_reason }) },
+    "POST /api/projects/:projectId/candidates": { body: newCandidateSchema, run: ({ projectId, body }) => structure.addCandidate(projectId, body, "user") },
+    "POST /api/projects/:projectId/candidate-folders": { body: newCandidateFolderSchema, run: async ({ projectId, body }) => ({ heading: await structure.folders.add(projectId, body.heading, "user") }) },
+    "PATCH /api/projects/:projectId/candidate-folders": {
+      body: candidateFolderRenameSchema,
+      run: async ({ projectId, body }) => ({ heading: await structure.folders.rename(projectId, body.heading, body.name, "user") }),
+    },
+    "PATCH /api/projects/:projectId/candidates": { body: candidatePatchSchema, run: ({ projectId, body }) => edits.candidates.setState(projectId, body.path, body.state, { reason: body.cancel_reason }) },
     "GET /api/projects/:projectId/task-proposals": { run: ({ projectId }) => proposals.pending(projectId) },
     "GET /api/task-proposals/:proposalId": { run: ({ proposalId }) => proposals.get(proposalId) },
     "POST /api/projects/:projectId/task-proposals/:proposalId/accept": { body: proposalAnswerSchema, run: ({ projectId, proposalId, body }) => proposals.accept(projectId, proposalId, body) },

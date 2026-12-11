@@ -12,3 +12,6 @@ export const noteTabUserView = describeTab("note", (t) => noteUserView(t.project
 
 /** ノートの別ウィンドウの説明（URL の area は外から来た値として読む） */
 export const notePopoutUserView = describePopout("note", (r) => noteUserView(r.projectId, readNoteArea(r.area), r.path));
+
+/** 資料のウィンドウの説明（開いているノートは、タブの欄のペインごとに collect が説明する） */
+export const docsPopoutUserView = describePopout("docs", (r) => ({ kind: "page", label: "資料のウィンドウ", project_id: r.projectId }));

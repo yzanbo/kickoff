@@ -11,6 +11,6 @@ export const dockerView: ProjectViewDef = {
   order: 90,
   desktopOnly: true,
   places: ["toolPanel", "chatSide"],
-  chatSide: { hint: () => "Docker（このプロジェクトの compose のサービス）", about: "compose のサービス", bare: true },
+  chatSide: { hint: () => "Docker（このプロジェクトの compose のサービス）", bare: true },
   Page: DockerViewPage,
 };

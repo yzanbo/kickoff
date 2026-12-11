@@ -1,13 +1,13 @@
 // タスクの一覧（プロジェクトごと）・1 件（プロジェクトと番号ごと）・確かめ（ID ごと・まだ押されていないものはプロジェクトごと）・頼み方（プロジェクトごと）の店。
 // 知らせ tasks で取り直し、操作の応答は知らせを待たずに入れる。1 件のチャットは知らせ chat で直す（入った・出たは取り直す）
 import type { TaskPrompt } from "@shared/tasks/prompts";
-import type { InboxItem, TaskBoard, TaskDetail, TaskProposal } from "@shared/tasks/types";
+import type { CandidateItem, TaskBoard, TaskDetail, TaskProposal } from "@shared/tasks/types";
 import { ApiError } from "@/foundation/ui/api/http";
 import { createKeyedStore } from "@/foundation/ui/store/keyedStore";
 import type { KeyedStore } from "@/foundation/ui/store/storeTypes";
 import { useKeyedStore, useKeyedStores } from "@/foundation/ui/store/useStore";
 import { tasksApi } from "./api";
-import { withInboxItem, withoutInboxItem, withoutTask, withTask } from "./boardModel";
+import { withCandidateItem, withoutCandidateItem, withoutTask, withTask } from "./boardModel";
 import { refsPointToTask } from "./refModel";
 import { chatMembershipChanged, withChatUpdate, withoutChat } from "./taskChatModel";
 
@@ -42,7 +42,7 @@ const detailStore: KeyedStore<string, TaskDetail> = createKeyedStore<string, Tas
     chat: (detail, e, key) => withChatUpdate(detail, e.chat, keyParts(key).projectId),
     chat_deleted: (detail, e) => withoutChat(detail, e.id),
   },
-  // number が null の知らせは、いくつものタスク・受け箱・分からないもの（そのプロジェクトの 1 件をすべて取り直す）。
+  // number が null の知らせは、いくつものタスク・タスク候補・分からないもの（そのプロジェクトの 1 件をすべて取り直す）。
   // チャットが入った・出た（つないだ・子チャットを作った・ノートを動かしたなど）も取り直す（並びのほかのチャットも変わりうる）
   reloadOn: {
     tasks: (e, key) => {
@@ -85,13 +85,13 @@ export const updateTaskDetail = (projectId: number, number: number, change: (det
 export const forgetTask = (projectId: number, number: number): void => boardStore.update(projectId, (board) => withoutTask(board, number));
 
 /** 操作の応答の候補を一覧に入れる */
-export const putInboxItem = (projectId: number, item: InboxItem): void => boardStore.update(projectId, (board) => withInboxItem(board, item));
+export const putCandidateItem = (projectId: number, item: CandidateItem): void => boardStore.update(projectId, (board) => withCandidateItem(board, item));
 
-/** タスクにした・ゴミ箱に入れた候補を一覧から外す */
-export const forgetInboxItem = (projectId: number, path: string): void => boardStore.update(projectId, (board) => withoutInboxItem(board, path));
+/** タスク化した・ゴミ箱に入れた候補を一覧から外す */
+export const forgetCandidateItem = (projectId: number, path: string): void => boardStore.update(projectId, (board) => withoutCandidateItem(board, path));
 
 /**
- * 確かめ（ID ごと。チャットのカードが、ツールの結果の確かめ ID から読む）。まだ押されていないものは、その対象（タスク・受け箱）の知らせ tasks で
+ * 確かめ（ID ごと。チャットのカードが、ツールの結果の確かめ ID から読む）。まだ押されていないものは、その対象（タスク・タスク候補）の知らせ tasks で
  * 取り直す（押した・置き換わった・合わなくなったも tasks で届く）。済んだ確かめはもう変わらないので取り直さない。
  * null = もうない（タスクを消すと確かめも一緒に消える。読み直しの失敗として前の値を押せるまま残さない）
  */
@@ -108,14 +108,14 @@ const proposalStore: KeyedStore<number, TaskProposal | null> = createKeyedStore<
 /** 1 つの確かめ（null なら読まない） */
 export const useTaskProposal = (proposalId: number | null) => useKeyedStore(proposalStore, proposalId ?? undefined);
 
-/** プロジェクトのまだ押されていない確かめ（受け箱の候補の行の下に出す。1 件の画面のないもの） */
+/** プロジェクトのまだ押されていない確かめ（タスク候補の行の下に出す。1 件の画面のないもの） */
 const pendingStore = createKeyedStore<number, TaskProposal[]>({
   load: (projectId) => tasksApi("GET /api/projects/:projectId/task-proposals", { params: { projectId } }),
   reloadOn: { tasks: (e, projectId) => e.project_id === projectId },
   dropOn: { project_deleted: (e) => e.id },
 });
 
-/** まだ押されていない確かめ（enabled でなければ読まない。確かめ待ちの候補があるときだけ読む） */
+/** まだ押されていない確かめ（enabled でなければ読まない。押されていない確かめのある候補があるときだけ読む） */
 export const usePendingProposals = (projectId: number, enabled: boolean) => useKeyedStore(pendingStore, enabled ? projectId : undefined);
 
 /** もうない確かめか（タスクを消した。押した・しないの応答も同じ） */

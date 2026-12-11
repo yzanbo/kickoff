@@ -1,4 +1,4 @@
-// 取り込み待ちのフォルダを取り込む（人が一覧の［控えから戻す］［タスクにする］［まとめて取り込む］を押したときだけ。AI もシェルで控えを書けるので、自動では取り込まない）。
+// 取り込み待ちのフォルダを取り込む（人が一覧の［控えから戻す］［取り込む］［まとめて取り込む］を押したときだけ。AI もシェルで控えを書けるので、自動では取り込まない）。
 // 控えがあれば控えのとおりに、なければ名前の頭の印の状態（なければ検討中）で DB に入れ、印はフォルダと中の同じ名前のファイルの名前から外す。
 // 名前が番号で始まるチャットはつないで、名前から番号と印を外す
 import { formatTaskNumber, type TaskState } from "@shared/chat/chatTask";
@@ -30,8 +30,8 @@ export interface TaskImportDeps {
 
 export type TaskImports = ReturnType<typeof createTaskImports>;
 
-/** 印から取り込むとき、ステップを確定したことにする状態（【仕様済】= 実行待ち・【済】= 済。1 件の画面の「実行する」などが使えるように） */
-const CONFIRMED_ON_IMPORT: ReadonlySet<TaskState> = new Set(["ready", "running", "done"]);
+/** 印から取り込むとき、ステップを確定したことにする状態（【仕様済】= 実行待ち・【済】= 完了。1 件の画面の「実行する」などが使えるように） */
+const CONFIRMED_ON_IMPORT: ReadonlySet<TaskState> = new Set(["ready", "running", "review_waiting", "reviewing", "confirming", "done"]);
 
 export function createTaskImports(d: TaskImportDeps) {
   const s = d.service;
@@ -56,6 +56,7 @@ export function createTaskImports(d: TaskImportDeps) {
             state,
             cancel_reason: backup.cancel_reason,
             steps_confirmed_at: backup.steps_confirmed_at,
+            round: backup.round,
             state_changed_at: backup.state_changed_at,
           }
         : { project_id: project.id, number, folder: target, state, steps_confirmed_at: CONFIRMED_ON_IMPORT.has(state) ? d.clock.iso() : null },

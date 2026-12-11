@@ -6,14 +6,14 @@ import { screenAreaFor, snapshotOf, trackWindowBounds, windowBounds } from "./wi
 import { rememberBounds } from "./windowBoundsStore";
 import { fitRect, fitSize, placeIn, type Placement } from "./windowPlacement";
 
-// 別ウィンドウ（チャットの画面の右の欄の変更・ファイル・サブエージェント・子チャットと左のサイドバーを、メインのウィンドウの外に出して見る。2 枚目の画面に置くなど）
+// 別ウィンドウ（チャットの画面の右の欄の変更・ファイル・サブエージェント・子チャット・左のサイドバー・タスクの資料を、メインのウィンドウの外に出して見る。2 枚目の画面に置くなど）
 
 /** 開いている別ウィンドウ（画面の route ごとに 1 つ。同じものを開こうとしたら前に出す） */
 const popouts = new Map<string, BrowserWindow>();
 /** 別ウィンドウの種類ごとの違い（書いていない種類は、いつもの大きさ・webview なし・閉じ方を聞かない） */
 interface PopoutLook {
   /**
-   * 欄ごとの別ウィンドウ（アプリに 1 つ）の初めの大きさと最小の幅。最後の位置と大きさは欄ごとに別に覚える（ほかの別ウィンドウと大きさが違うので、ほかに写さない）。
+   * 行き先ごとに 1 つの別ウィンドウ（欄・画面・プロジェクトごとの資料）の初めの大きさと最小の幅。最後の位置と大きさは行き先ごとに別に覚える（ほかの別ウィンドウと大きさが違うので、ほかに写さない）。
    * 開くときは画面の作業領域に収める（初めの大きさが画面より大きくても縮めて開く）
    */
   pane?: { width: number; height: number; minWidth: number };
@@ -23,6 +23,11 @@ interface PopoutLook {
   asksBeforeClose?: true;
   /** 最小化（黄色）で Dock に入れず閉じる（子チャット = メインの会話のチップに戻す。✕ と違い、閉じ方を聞かない） */
   closeOnMinimize?: true;
+  /**
+   * いつも Kickoff の本体（メインのウィンドウ）より前に置く（本体を親ウィンドウにする。本体を押しても後ろに隠れない。
+   * macOS では本体を動かすと一緒に動き、本体を閉じると一緒に閉じる。本体がないときに開いたものは親を持たない）
+   */
+  aboveMain?: true;
   /** 中身の左から最初のタブまで（px。いつもはタブの列の余白 8px。チャット欄は「表示」のボタンと「チャット」のチップの後ろ） */
   firstTabX?: number;
 }
@@ -35,6 +40,8 @@ const POPOUT_KINDS: Readonly<Record<string, PopoutLook>> = {
   view: { pane: { width: 1200, height: 820, minWidth: 360 } },
   chat: { asksBeforeClose: true, closeOnMinimize: true },
   chats: { firstTabX: 106 },
+  // 資料のウィンドウ（タスクの資料のノートをタブで並べる。プロジェクトごとに 1 つ。位置と大きさもプロジェクトごとに覚える。大きさはノートの別ウィンドウと同じ）
+  docs: { pane: { width: 920, height: 820, minWidth: 420 }, aboveMain: true },
   browser: { webview: true },
   terminal: { asksBeforeClose: true },
 };
@@ -140,7 +147,7 @@ function openPopout(appUrl: string, route: string, title: string, dropAt: { x: n
   }
   const look = lookOf(route);
   const pane = look.pane;
-  // 覚えた位置と大きさ（再起動しても残る。windowBounds.ts）。欄は欄ごとに同じ所へ、ほかは最後に閉じた（動かした）ものから少しずらして同じ大きさで開く
+  // 覚えた位置と大きさ（再起動しても残る。windowBounds.ts）。欄などは行き先ごとに同じ所へ、ほかは最後に閉じた（動かした）ものから少しずらして同じ大きさで開く
   const remembered = pane ? windowBounds().pane(route) : windowBounds().popout();
   const usual: Placement = pane
     ? (remembered ?? { width: pane.width, height: pane.height })
@@ -154,7 +161,9 @@ function openPopout(appUrl: string, route: string, title: string, dropAt: { x: n
   // タブをウィンドウの外へドラッグして離したときは、離した所にウィンドウの上の端が来るように置く（Chrome のタブと同じ。大きさはいつもの大きさ）
   // タイトルバーの高さは、作ってから中身の位置と比べて決める（作るときはタイトルバーの分をずらさずに置き、作ってから置き直す）
   const at = dropAt ? fitRect({ ...size, ...dropOrigin(route, dropAt, 0) }, area, min) : placeIn({ ...usual, ...size }, area, min);
-  const win = createAppWindow({ ...at, minWidth: min.width, minHeight: min.height, title, webview: look.webview ?? false }, `別ウィンドウ（${title}）`);
+  const main = look.aboveMain ? mainWindow() : undefined;
+  const parent = main && !main.isDestroyed() ? { parent: main } : {};
+  const win = createAppWindow({ ...at, ...parent, minWidth: min.width, minHeight: min.height, title, webview: look.webview ?? false }, `別ウィンドウ（${title}）`);
   if (dropAt) {
     const titleBar = win.getContentBounds().y - win.getBounds().y;
     const placed = fitRect({ ...size, ...dropOrigin(route, dropAt, titleBar) }, area, min);

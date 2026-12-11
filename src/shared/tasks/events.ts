@@ -4,11 +4,11 @@ import type { TaskPrompt } from "./prompts";
 
 export const taskEvents = {
   /**
-   * プロジェクトのタスク・受け箱・確かめが変わった（一覧と開いている 1 件を取り直す）。number は変わったタスク（いくつも・受け箱・分からなければ null）。
+   * プロジェクトのタスク・タスク候補・確かめが変わった（一覧と開いている 1 件を取り直す）。number は変わったタスク（いくつも・タスク候補・分からなければ null）。
    * フォルダの中のファイルの変化はノートの notes で知らせる（画面は「タスク/」の中の notes でも取り直す）
    */
   tasks: event<{ project_id: number; number: number | null }>(),
-  /** プロジェクトのタスクの頼み方が変わった（変えたあとの 3 つ。⚙ の欄と 1 件の画面のボタンの頼む文を入れ替える） */
+  /** プロジェクトのタスクの頼み方が変わった（変えたあとの全部の種類。⚙ の欄と 1 件の画面のボタンの頼む文を入れ替える） */
   task_prompts: event<{ project_id: number; prompts: TaskPrompt[] }>(),
 } as const satisfies EventTable;
 

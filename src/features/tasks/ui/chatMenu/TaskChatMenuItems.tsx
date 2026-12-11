@@ -8,13 +8,15 @@ import { linkChatToTask, unlinkChatFromTask } from "@/features/tasks/ui/chatLink
 import { TaskPickFlyout } from "./TaskPickFlyout";
 
 /**
- * チャットの右クリックのタスクの項目（chatList の拡張点 chatMenuActions に登録する。サイドバーの行・ボードのカード・パネルのタブで同じ）:
+ * チャットの右クリックのタスクの項目（chatList の拡張点 chatMenuActions に登録する。サイドバーの行・ボードのカードだけ。パネルのタブには出さない:
+ * 開いているチャットはチャットの中で AI に頼んでつなぎ（link_chat）、タブの列を「タスク別」にまとめたときはドラッグでつなぐ）:
  * 「タスクにつなぐ…」（つながっていないとき）/「ほかのタスクにつなぎ替える…」（つながっているとき）は横にタスクの一覧を開き、選ぶと直につなぐ
  * （つなぎ替えは確かめてから。アーカイブしたチャットには出さない）。「タスクから外す」はつながっているときだけ（ファイルのチャットは押せず、理由を添える）。
  * 失敗はメニューと同じお知らせ（onError）に出す
  */
-export function TaskChatMenuItems({ chat, onClose, onError }: ChatMenuActionProps) {
+export function TaskChatMenuItems({ chat, place, onClose, onError }: ChatMenuActionProps) {
   const sub = useSubmenu();
+  if (place === "tab") return null;
   const linked = chat.task;
   const pick = (task: TaskSummary) => {
     onClose();

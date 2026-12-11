@@ -54,12 +54,24 @@
     text-overflow: ellipsis;
   }
 
-  /* ブランチの名前の欄（「新しいワークツリー」の行の下に、ラジオの分だけ下げて） */
+  /* ブランチの名前の欄と［AI に考えてもらう］（「新しいワークツリー」の行の下に、ラジオの分だけ下げて横に並べる） */
   .task-start-branch {
-    width: auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
     margin-left: 22px;
+  }
+
+  .task-start-branch input {
+    flex: 1;
+    min-width: 0;
+    width: auto;
     font-family: var(--mono);
     font-size: var(--fs-12);
+  }
+
+  .task-start-branch .btn {
+    flex: none;
   }
 
   .task-start-actions {

@@ -100,28 +100,31 @@ test("AI が利用者に知らせるツール: 行は知らせた文", () => {
 test("AI のタスクのツール: 行はどのタスク・候補に何をしたか（番号は 4 桁）", () => {
   const describe = (tool: (typeof TASK_TOOLS)[keyof typeof TASK_TOOLS], input: Record<string, unknown>) => describeTool(aiToolId(tool), input);
   assert.equal(describe(TASK_TOOLS.list, {}), "タスクの一覧を見る");
-  assert.equal(describe(TASK_TOOLS.list, { query: "設計", include_closed: true }), "タスクの一覧を見る: 「設計」・済・取消も");
+  assert.equal(describe(TASK_TOOLS.list, { query: "設計", include_closed: true }), "タスクの一覧を見る: 「設計」・完了・取消も");
   assert.equal(describe(TASK_TOOLS.read, { number: 63 }), "タスクを読む: 0063");
-  assert.equal(describe(TASK_TOOLS.inbox, { kind: "add", title: "案", heading: "アイデア" }), "受け箱を変える: 候補を足す: アイデア/案");
-  assert.equal(describe(TASK_TOOLS.inbox, { kind: "trash", path: "案.md" }), "受け箱を変える: 候補をゴミ箱へ: 案.md");
-  assert.equal(describe(TASK_TOOLS.create, { from_inbox: "案.md" }), "タスクを作る: 受け箱の「案.md」から");
+  assert.equal(describe(TASK_TOOLS.candidate, { kind: "add", title: "案", heading: "アイデア" }), "タスク候補を変える: 候補を足す: アイデア/案");
+  assert.equal(describe(TASK_TOOLS.candidate, { kind: "trash", path: "案.md" }), "タスク候補を変える: 候補をゴミ箱へ: 案.md");
+  assert.equal(describe(TASK_TOOLS.candidate, { kind: "add_folder", heading: "設計" }), "タスク候補を変える: フォルダを作る: 設計");
+  assert.equal(describe(TASK_TOOLS.candidate, { kind: "rename_folder", heading: "設計", name: "画面" }), "タスク候補を変える: フォルダの名前を変える: 設計 → 画面");
+  assert.equal(describe(TASK_TOOLS.candidate, { kind: "trash_folder", heading: "設計" }), "タスク候補を変える: フォルダをゴミ箱へ: 設計");
+  assert.equal(describe(TASK_TOOLS.create, { from_candidate: "案.md" }), "タスク化する: タスク候補の「案.md」から");
   assert.equal(describe(TASK_TOOLS.edit, { kind: "add_step", number: 63, text: "調べる" }), "タスクを変える: 0063 ステップを足す");
   assert.equal(describe(TASK_TOOLS.check, { number: 63, step_id: 4, checked: false }), "ステップにチェック: 0063 ステップ 4（外す）");
   assert.equal(describe(TASK_TOOLS.link, { number: 63, action: "unlink" }), "チャットをタスクにつなぐ: 0063（外す）");
-  assert.equal(describe(TASK_TOOLS.propose, { kind: "done", number: 63 }), "タスクの確かめを出す: 0063 済にする");
-  assert.equal(describe(TASK_TOOLS.propose, { kind: "inbox_cancel", inbox_path: "案.md", reason: "重複" }), "タスクの確かめを出す: 受け箱の 案.md 候補を取消にする");
+  assert.equal(describe(TASK_TOOLS.propose, { kind: "done", number: 63 }), "タスクの確かめを出す: 0063 完了にする");
+  assert.equal(describe(TASK_TOOLS.propose, { kind: "candidate_cancel", candidate_path: "案.md", reason: "重複" }), "タスクの確かめを出す: タスク候補の 案.md 候補を取消にする");
 });
 
 test("AI のタスクのツール: 共通のチャットがほかのプロジェクトを指した行は、番号の前にプロジェクトの名前（ID で指せば ID）を付ける", () => {
   const describe = (tool: (typeof TASK_TOOLS)[keyof typeof TASK_TOOLS], input: Record<string, unknown>) => describeTool(aiToolId(tool), input);
   assert.equal(describe(TASK_TOOLS.read, { number: 63, project: "kickoff" }), "タスクを読む: kickoff 0063");
   assert.equal(describe(TASK_TOOLS.edit, { kind: "add_step", number: 63, project: 3 }), "タスクを変える: プロジェクト ID 3 0063 ステップを足す");
-  assert.equal(describe(TASK_TOOLS.propose, { kind: "done", number: 1, project: "共通" }), "タスクの確かめを出す: 共通 0001 済にする");
-  assert.equal(describe(TASK_TOOLS.propose, { kind: "inbox_done", inbox_path: "案.md", project: "kickoff" }), "タスクの確かめを出す: kickoff の受け箱の 案.md 候補を済にする");
+  assert.equal(describe(TASK_TOOLS.propose, { kind: "done", number: 1, project: "共通" }), "タスクの確かめを出す: 共通 0001 完了にする");
+  assert.equal(describe(TASK_TOOLS.propose, { kind: "candidate_done", candidate_path: "案.md", project: "kickoff" }), "タスクの確かめを出す: kickoff のタスク候補の 案.md 候補を完了にする");
   assert.equal(describe(TASK_TOOLS.list, { project: "kickoff" }), "タスクの一覧を見る: kickoff");
   assert.equal(describe(TASK_TOOLS.list, { project: "kickoff", query: "設計" }), "タスクの一覧を見る: kickoff の「設計」");
-  assert.equal(describe(TASK_TOOLS.inbox, { kind: "add", title: "案", project: "kickoff" }), "受け箱を変える: 候補を足す: kickoff の案");
-  assert.equal(describe(TASK_TOOLS.create, { name: "設計", project: "kickoff" }), "タスクを作る: kickoff の設計");
+  assert.equal(describe(TASK_TOOLS.candidate, { kind: "add", title: "案", project: "kickoff" }), "タスク候補を変える: 候補を足す: kickoff の案");
+  assert.equal(describe(TASK_TOOLS.create, { name: "設計", project: "kickoff" }), "タスク化する: kickoff の設計");
 });
 
 test("ブラウザと DB のツールは表示名と記録の行の 1 文で出す", () => {

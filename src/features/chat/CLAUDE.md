@@ -14,10 +14,10 @@
 - AI へ送る定型文・子から親への受け渡しの文は `@shared/chat/prompts.ts`・`handoff.ts` に足す（手で組み立てない）。
 - `prompt/system.ts` のプロジェクトの節は、共通（`isUserProject` でない）には作業フォルダを、共通のチャット（ノートのを除く）には概要と利用者のプロジェクト名も伝える。共通にはワークツリーのチャットを作らない（`startNewChat` の 409）。
 - AI のツールでほかのプロジェクトを指せるのは共通のチャットだけ（`tools/projectScope.ts`。`move_workplace` の行き先は除く）。読むのは聞かず、書く（`create_chat`・`update_chat`・`write_project_note`・`move_note`・自分を移す）のは効く設定（`@shared/chat/aiWritePolicy`）で `tools/aiWriteApproval.ts` が聞く。
-- 既読は最下部まで見た記録の ID を渡し（`read_timing` が button なら付けない）新しい結果は消さない。手の `setChatRead`（`readToggleOf`。作業中・回答待ちは不可）は失敗も確認したにし、見出しのまとめて既読（`planBulkSeen`）は残す。並び順は変えない。
-- アーカイブ・削除は `chatActions.ts` を通し、どこからでも確かめる（通知で代えない。省くのは利用者の設定だけ）。名前は `useChatRename`＋`ChatTitleInput`（上限 `CHAT_TITLE_MAX`・番号は欄の前）。
-- `task` は `provideTaskOf` で読むとき決まる。親・ノートを変えたら子孫も知らせ直す。名前の番号・状態は表示だけ（`chatLabel.ts`・`ChatLabel`。プロジェクトが混ざる所は `project`）。
-- ✕ は `closeChatWithChoice`（既定は `chat:close-action`）、Esc・タブの「閉じる」は聞かずに閉じる。
+- 既読は最下部まで見た記録の ID を渡し（`read_timing` が button なら付けない）新しい結果は消さない。手の `setChatRead`（`readToggleOf`）は失敗も確認したにし、見出しのまとめて既読（`planBulkSeen`）は残す。並び順は変えない。
+- アーカイブ・削除は `chatActions.ts` を通し、どこでも確かめる（通知で代えない。省くのは利用者の設定だけ）。名前は `useChatRename`＋`ChatTitleInput`（上限 `CHAT_TITLE_MAX`・番号は欄の前）。
+- `task` は `provideTaskOf` で読むとき決まる。親・ノートを変えたら子孫も知らせ直す。作るときの `task_number` は `provideTaskLinker` が最初の作業の前につなぐ。名前の番号・状態は表示だけ（`ChatLabel`。プロジェクトが混ざる所は `project`）。
+- ✕ は `closeChatWithChoice`、Esc・タブの「閉じる」は聞かずに閉じる。
 
 ## 落とし穴
 - 未読の条件 `isUnreadEvent` はコアの `store.events.latestUnreadId` が SQL で同じものを持つ（変えたら両方）。

@@ -1,0 +1,18 @@
+/* ステップの進みのバー（features/tasks/parts/StepProgressBar）: 細い線。色は「中」の状態（実行中・レビュー中）と同じ回る印の色。置き場所と幅は使う所が決める */
+@layer feature {
+  .task-progress {
+    display: block;
+    height: 2px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--fill-chip);
+  }
+
+  .task-progress-fill {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--dot-running);
+    transition: width 0.3s ease;
+  }
+}

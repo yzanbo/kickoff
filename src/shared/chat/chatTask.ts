@@ -1,15 +1,24 @@
 // タスクの状態の一覧と番号の表示・チャットに添えるタスク（チャットにタスクを添えるので、チャットの取り決めに置く。
 // チャットの取り決めは上の機能の取り決めを読めないため。@shared/tasks もここから読む）
 
-/** タスクの状態（流れの順: 検討中 → 実行待ち → 実行中 → 済。検討中・実行待ち・実行中から取消へ） */
-export const TASK_STATES = ["considering", "ready", "running", "done", "cancelled"] as const;
+/**
+ * タスクの状態（流れの順: 検討中 → 実行待ち → 実行中 → レビュー待ち → レビュー中 → 確認待ち → 完了。完了・取消のほかはどれからも取消へ）。
+ * 「待ち」は人の番・「中」は AI の番。タスクの一覧の状態のまとまり・ボードの列・タスク別の見出しもこの順に並べる
+ */
+export const TASK_STATES = ["considering", "ready", "running", "review_waiting", "reviewing", "confirming", "done", "cancelled"] as const;
 export type TaskState = (typeof TASK_STATES)[number];
-export const TASK_STATE_LABELS: Record<TaskState, string> = { considering: "検討中", ready: "実行待ち", running: "実行中", done: "済", cancelled: "取消" };
+export const TASK_STATE_LABELS: Record<TaskState, string> = {
+  considering: "検討中",
+  ready: "実行待ち",
+  running: "実行中",
+  review_waiting: "レビュー待ち",
+  reviewing: "レビュー中",
+  confirming: "確認待ち",
+  done: "完了",
+  cancelled: "取消",
+};
 
-/** タスクの一覧の状態のまとまりの並び（実行中 → 実行待ち → 検討中 → 済 → 取消。ボードの列は TASK_STATES の流れの順） */
-export const LIST_STATE_ORDER: readonly TaskState[] = ["running", "ready", "considering", "done", "cancelled"];
-
-/** はじめから畳む状態（済・取消） */
+/** はじめから畳む状態（完了・取消） */
 export const isClosedState = (state: TaskState): boolean => state === "done" || state === "cancelled";
 
 /** 並べるのに要る項目（タスクの一覧の行・チャットに添えるタスクのどちらでも並べる） */
@@ -20,11 +29,11 @@ interface SortableTask {
 }
 
 /**
- * タスクの一覧の並び（状態のまとまりの順。中は、実行中・実行待ち・検討中は番号の小さい順、済・取消は済・取消になった日の新しい順）。
+ * タスクの一覧の並び（状態のまとまりは流れの順。中は、完了・取消は完了・取消になった日の新しい順、ほかは番号の小さい順）。
  * タスクの一覧・ボードのタスクのレーン・サイドバーとタブのタスク別の見出しで同じ並びにする
  */
 export function compareTasks(a: SortableTask, b: SortableTask): number {
-  const byState = LIST_STATE_ORDER.indexOf(a.state) - LIST_STATE_ORDER.indexOf(b.state);
+  const byState = TASK_STATES.indexOf(a.state) - TASK_STATES.indexOf(b.state);
   if (byState !== 0) return byState;
   if (isClosedState(a.state)) return b.state_changed_at.localeCompare(a.state_changed_at) || a.number - b.number;
   return a.number - b.number;
@@ -60,7 +69,7 @@ export interface ChatTask {
   /** タスクの名前（フォルダの名前の番号より後ろ） */
   name: string;
   state: TaskState;
-  /** いまの状態になった時刻（済・取消を新しい順に並べる） */
+  /** いまの状態になった時刻（完了・取消を新しい順に並べる） */
   state_changed_at: string;
   link: TaskLink;
 }

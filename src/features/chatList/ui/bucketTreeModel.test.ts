@@ -50,9 +50,9 @@ test("最初に描く行の上限を上から並ぶ順に配り、閉じてい�
   assert.equal(bucketOpen(buckets[1], true, fresh), true);
 });
 
-test("覚えた開閉がなければ、済・取消のタスクのまとまりは閉じておく（検討中・実行待ち・実行中・タスクなしは開く）", () => {
+test("覚えた開閉がなければ、完了・取消のタスクのまとまりは閉じておく（ほかの状態とタスクなしは開く）", () => {
   const task = (state: TaskState) => ({ kind: "task" as const, task: { number: 1, name: "a", state, state_changed_at: "2026-12-01T00:00:00Z" } });
-  assert.deepEqual(TASK_STATES.map((s) => opensByDefault(task(s))), [true, true, true, false, false]);
+  assert.deepEqual(TASK_STATES.map((s) => opensByDefault(task(s))), [true, true, true, true, true, true, false, false]);
   assert.equal(opensByDefault({ kind: "untasked" }), true);
   assert.equal(opensByDefault({ kind: "archived" }), false);
   assert.equal(bucketOpen(bucket("p1/t:1", "task", [], task("done")), false, (_key, defaultOpen) => defaultOpen), false);

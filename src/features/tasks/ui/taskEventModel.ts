@@ -1,7 +1,7 @@
-// 1 件の画面の「記録」の 1 行の文と、受け箱の候補の名前・見出しの変え方の文（誰が・いつは部品が添える。時刻の書き方は画面の土台の time に任せる）
+// 1 件の画面の「記録」の 1 行の文と、タスク候補の名前・見出しの変え方の文（誰が・いつは部品が添える。時刻の書き方は画面の土台の time に任せる）
 import { TASK_STATE_LABELS } from "@shared/chat/chatTask";
 import { parentPath } from "@shared/foundation/path";
-import { inboxItemName } from "@shared/tasks/names";
+import { candidateItemName } from "@shared/tasks/names";
 import { PROPOSAL_KIND_LABELS, TASK_REF_KIND_LABELS, type TaskEventDetail, type TaskRefKind } from "@shared/tasks/types";
 import { refLabelOf } from "./refModel";
 import { firstLine } from "./taskStateModel";
@@ -20,11 +20,11 @@ const refPart = (ref: { ref_kind: TaskRefKind; target: string; title: string | n
   `「${refLabelOf({ kind: ref.ref_kind, target: ref.target }, ref.title ?? undefined, { project: ref.project }).label}」（${TASK_REF_KIND_LABELS[ref.ref_kind]}）`;
 
 /**
- * 受け箱の候補の名前・見出しをどう変えたか（from・to は受け箱からの相対パス。見出しは受け箱の中のフォルダで、直下は見出しなし）。
+ * タスク候補の名前・見出しをどう変えたか（from・to はタスク候補のフォルダからの相対パス。見出しはタスク候補の中のフォルダで、直下は見出しなし）。
  * 「名前を「a」から「b」に変えた」「見出しを「X」にした」「見出し「X」から外した」。両方変えたら「、」でつなぎ、どちらも変わらなければ「動かした」
  */
-export function inboxMoveText(from: string, to: string): string {
-  const [fromName, toName, fromHeading, toHeading] = [inboxItemName(from), inboxItemName(to), parentPath(from), parentPath(to)];
+export function candidateMoveText(from: string, to: string): string {
+  const [fromName, toName, fromHeading, toHeading] = [candidateItemName(from), candidateItemName(to), parentPath(from), parentPath(to)];
   const parts: string[] = [];
   if (fromName !== toName) parts.push(`名前を「${fromName}」から「${toName}」に変え`);
   if (fromHeading !== toHeading)
@@ -36,7 +36,7 @@ export function inboxMoveText(from: string, to: string): string {
 export function eventText(detail: TaskEventDetail): string {
   switch (detail.kind) {
     case "created":
-      return detail.from_inbox ? `受け箱の「${inboxItemName(detail.from_inbox)}」からタスクにした` : "タスクを作った";
+      return detail.from_candidate ? `タスク候補の「${candidateItemName(detail.from_candidate)}」からタスク化した` : "タスクを作った";
     case "imported":
       return detail.from_backup ? "控えから取り込んだ" : "フォルダを取り込んだ";
     case "state":
@@ -62,6 +62,8 @@ export function eventText(detail: TaskEventDetail): string {
       return detail.checked ? `ステップ${stepPart(detail.text)}にチェックを入れた` : `ステップ${stepPart(detail.text)}のチェックを外した`;
     case "steps_reordered":
       return "ステップを並べ替えた";
+    case "review_steps_written":
+      return `レビューのリストを書き直した（${detail.count} 個）`;
     case "ref_added":
       return `参考資料に${refPart(detail)}を足した`;
     case "ref_memo": {
@@ -70,9 +72,9 @@ export function eventText(detail: TaskEventDetail): string {
     }
     case "ref_removed":
       return `参考資料から${refPart(detail)}を外した`;
-    case "inbox_added":
-      return `受け箱に「${inboxItemName(detail.path)}」を入れた`;
-    case "inbox_moved":
-      return `受け箱で${inboxMoveText(detail.from, detail.to)}`;
+    case "candidate_added":
+      return `タスク候補に「${candidateItemName(detail.path)}」を入れた`;
+    case "candidate_moved":
+      return `タスク候補で${candidateMoveText(detail.from, detail.to)}`;
   }
 }

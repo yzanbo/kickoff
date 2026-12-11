@@ -1,59 +1,54 @@
 import "./TaskList.css";
-import { ClipboardList, Plus, SearchX } from "lucide-react";
+import { ClipboardList, SearchX } from "lucide-react";
 import { EmptyState } from "@/foundation/ui/kit/EmptyState";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
-import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { SearchField } from "@/foundation/ui/kit/SearchField";
 import { isEmptyView } from "@/features/tasks/ui/boardModel";
 import type { TaskNav } from "@/features/tasks/ui/taskNav";
 import { TaskListMenu } from "./TaskListMenu";
-import { InboxSection, StateSection } from "./TaskListSections";
+import { CandidateSection, TaskSection } from "./TaskListSections";
 import { PendingSection } from "./TaskPendingSection";
 import { useTaskList, type TaskListState } from "./useTaskList";
 
-/** 一覧の中身（読み込み中・空・検索の当たりなし・まとまり） */
+/** 一覧の中身（読み込み中・空・検索の当たりなし・取り込み待ち → 「タスク候補」→「タスク」の大見出し） */
 function TaskListBody({ s }: { s: TaskListState }) {
   const { view } = s;
   if (s.waiting) return <p className="task-list-note muted small">探しています…</p>;
   if (!view) return null;
   if (isEmptyView(view)) {
-    return s.searching ? (
-      <EmptyState icon={SearchX} title="見つかりません">
-        番号・名前・取消の理由・ステップの文・参考資料のメモ・受け箱の候補の名前で探します。資料の中身はノートの検索で探せます。
-      </EmptyState>
-    ) : (
-      <EmptyState
-        icon={ClipboardList}
-        title="タスクはまだありません"
-        actions={
-          <button type="button" className="btn" data-size="sm" onClick={() => void s.add()}>
-            受け箱に候補を入れる
-          </button>
-        }
-      >
-        「＋」でタイトルを書くと、ノートのフォルダの「タスク/受け箱/」に候補の .md ができます。候補の右クリックの「タスクにする」で番号付きのフォルダができ、調べたことや資料をそこに置けます。
-      </EmptyState>
+    if (s.searching) {
+      return (
+        <EmptyState icon={SearchX} title="見つかりません">
+          番号・名前・取消の理由・ステップの文・参考資料のメモ・タスク候補の名前で探します。資料の中身はノートの検索で探せます。
+        </EmptyState>
+      );
+    }
+    // 空でもタスク候補の見出しの行は出す（右端の「＋」と右クリックで入れる・フォルダを作るため）
+    return (
+      <>
+        {view.candidates && <CandidateSection s={s} candidates={view.candidates} />}
+        <EmptyState icon={ClipboardList} title="タスクはまだありません">
+          「タスク候補」の行の「＋」でタイトルを書くと、ノートのフォルダの「タスク/タスク候補/」に候補の .md ができます。候補の右クリックの「タスク化する」で番号付きのフォルダができ、調べたことや資料をそこに置けます。
+        </EmptyState>
+      </>
     );
   }
   return (
     <>
       {view.pending.length > 0 && <PendingSection s={s} pending={view.pending} />}
-      {view.inbox && <InboxSection s={s} inbox={view.inbox} />}
-      {view.groups.map((group) => (
-        <StateSection key={group.state} s={s} group={group} />
-      ))}
+      {view.candidates && <CandidateSection s={s} candidates={view.candidates} />}
+      {view.groups.length > 0 && <TaskSection s={s} groups={view.groups} />}
     </>
   );
 }
 
-/** ツールパネル・チャットの右の欄の「タスク」の一覧（上に検索と「＋」、下に取り込み待ち・受け箱・状態のまとまり） */
+/** ツールパネル・チャットの右の欄の「タスク」の一覧（上に検索、下に取り込み待ち・タスク候補・タスクの状態のまとまり） */
 export function TaskList({ nav }: { nav: TaskNav }) {
   const s = useTaskList(nav);
   return (
     <div className="tasks-list">
       <div className="tasks-toolbar">
         <SearchField className="tasks-search" value={s.query} onChange={s.setQuery} placeholder="番号・名前・ステップ・メモで探す" label="タスクを探す" />
-        <IconButton icon={Plus} label="受け箱に候補を入れる" onClick={() => void s.add()} />
       </div>
       <div className="tasks-body">
         <ErrorText message={s.board.error} onRetry={s.board.loaded ? undefined : s.retry} />

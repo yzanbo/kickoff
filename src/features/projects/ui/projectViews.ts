@@ -62,12 +62,10 @@ export interface ProjectViewContext {
   frame?: PanelFrame;
 }
 
-/** チャットの右の欄のタブにするときの違い（places に chatSide がある画面） */
+/** チャットの右の欄のタブにするときの違い（places に chatSide がある画面。AI の open_sql の DB と、前に開いて残っているタブ） */
 export interface ProjectViewChatSide {
   /** タブに乗せたときの説明（where はタブの作業場所の呼び名「本体」「ワークツリー x」。なければ「プロジェクトの「名前」（where から）」） */
   hint?(where: string): string;
-  /** 右の欄の「＋ ▾」の項目の説明に添える中身（「プロジェクトの「名前」タブと同じ画面（about）を開く」） */
-  about?: string;
   /** 余白と枠の包み（.project-content）なしで、欄の幅いっぱいに置く */
   bare?: boolean;
   /** 別ウィンドウで開く行き先とウィンドウの名前 */

@@ -5,7 +5,7 @@ import type { ChatApi, ChatStoreDeps } from "@/features/chat/core/index";
 import type { ProjectStore } from "@/features/projects/core/index";
 import type { ChatStatus } from "@shared/chat/types";
 import type { Notice } from "@shared/foundation/ipc/notifications";
-import { NotificationCenter, type DesktopNotify, type NoticeSink } from "./center";
+import { NotificationCenter, type DesktopNotify, type NoticeSink, type TurnNote } from "./center";
 import { createMenubarSource, type MenubarSource } from "./menubar";
 import { notifyToolGroup } from "./tools";
 import { viewingRoutes } from "./routes/viewing";
@@ -30,6 +30,8 @@ export interface NotificationsApi {
   announce(notice: Notice): void;
   /** 届け先を足す（スマホのプッシュは devices が足す） */
   addSink(sink: NoticeSink): void;
+  /** 作業が終わった通知（この Mac の完了の本文）に添える行の登録先（tasks が人の番へ移したタスクを足す。Dock・メニューバーの数には入れない） */
+  addTurnNote(note: TurnNote): void;
   /** メニューバーの材料（コアのプロセスの入口がメインへ送る） */
   menubar: MenubarSource;
 }
@@ -56,7 +58,7 @@ export function createNotifications(k: Kernel, deps: NotificationsDeps, env: Not
   const aiTools = [notifyToolGroup({ store: deps.chatStore, publish: (e) => k.bus.publish(e) })];
   return {
     name: "notifications",
-    api: { viewing, turnEnded: (chatId, status) => center.turnEnded(chatId, status), announce: (notice) => center.announce(notice), addSink: (sink) => center.addSink(sink), menubar },
+    api: { viewing, turnEnded: (chatId, status) => center.turnEnded(chatId, status), announce: (notice) => center.announce(notice), addSink: (sink) => center.addSink(sink), addTurnNote: (note) => center.addTurnNote(note), menubar },
     routes: [viewingRoutes({ viewing })],
     aiTools,
     stop: () => {

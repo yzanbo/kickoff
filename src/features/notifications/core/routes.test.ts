@@ -54,6 +54,23 @@ test("通知: 作業中から終わった・失敗・回答待ち・CI の失敗
   assert.deepEqual(notifyFake.notified[3].target, { kind: "ci", project_id: project.id, run_id: 9 });
 });
 
+test("通知: 登録した行を作業が終わるたびに読み、完了の本文に添える（失敗のときも読むが添えない）", async () => {
+  const { chat, finish, notifications, notifyFake, project } = withChat();
+  const asked: number[] = [];
+  notifications.addTurnNote((chatId) => {
+    asked.push(chatId);
+    return asked.length === 1 ? "タスク 0007 は確認待ちです" : null;
+  });
+  finish();
+  finish("failed");
+  finish();
+  assert.deepEqual(asked, [chat.id, chat.id, chat.id]);
+  assert.deepEqual(
+    notifyFake.notified.map((n) => n.body),
+    [`${project.name} ・ AI の作業が終わりました\nタスク 0007 は確認待ちです`, `${project.name} ・ 落ちました`, `${project.name} ・ AI の作業が終わりました`],
+  );
+});
+
 test("通知: 見ている人には送らず、見ていない人にだけ送る（この Mac で見ていれば Mac の通知は出さず、見ていない端末にはプッシュ。端末で見ていれば、その端末には送らない）", async () => {
   const { app, api, chat, finish, bus, project, notifyFake, store } = withChat();
   const token = "d".repeat(40);

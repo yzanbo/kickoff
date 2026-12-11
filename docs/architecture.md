@@ -94,7 +94,7 @@ scripts/  docs/    道具と文書
 | 30 | `worktrees` | ワークツリー（作る・片付ける・実行環境・全変更） |
 | 31 | `github` | GitHub と CI（連携先・issue・PR・PR と CI の知らせ・全 GitHub） |
 | 32 | `notes` | ノート |
-| 33 | `tasks` | タスク（受け箱・番号付きのフォルダ・状態・ステップ・控え・取り込み待ち・確かめ・チャットとのつながり・AI のツールと送るたびの文脈） |
+| 33 | `tasks` | タスク（タスク候補・番号付きのフォルダ・状態・ステップ・控え・取り込み待ち・確かめ・チャットとのつながり・AI のツールと送るたびの文脈） |
 | 34 | `database` | DB クライアント（接続・SQL・テーブル・ER 図・ワーカー・全 DB） |
 | 35 | `terminal` | ターミナルと下のパネル |
 | 36 | `browser` | 埋め込みブラウザと AI のブラウザ操作 |
@@ -270,16 +270,22 @@ scripts/  docs/    道具と文書
 | 共通のノート | `common_notes_dir` | どのプロジェクトにも属さないノート。フォルダ（既定 `_common`）は共通の作業フォルダと別 |
 | ノートの置き場 / AI に見せないノート | `NoteArea`・`NOTE_AREAS`（`ai_hidden`） | 後者はデータのフォルダの中。AI に渡さない |
 | タスク | `TaskSummary`・表 `tasks`・`TASK_ROOT` | ノートの `タスク/` の番号付きのフォルダと DB の情報の組。番号が ID |
-| 受け箱 | `InboxItem`・`INBOX_FOLDER` | タスクにする前の候補（1 つの .md）の置き場。番号はない |
-| タスクの状態 | `TaskState`・`canMove` | 検討中・実行待ち・実行中・済・取消。戻すのは人 |
-| ステップ / タスク化 | `TaskStep` / `steps_confirmed_at` | やる順の区切り（AI の ToDo とは別）/ ステップを確定して実行待ちへ |
+| タスク候補 / そのフォルダ | `CandidateItem`・`CANDIDATE_FOLDER` / `heading` | タスク化する前の思いつき（1 つの .md）。置き場 `タスク/タスク候補/`。番号なし / 中の仕分け（コードは見出し） |
+| タスクの状態 | `TaskState`・`canMove`・`aiCanMove` | 検討中 → 実行待ち → 実行中 → レビュー待ち → レビュー中 → 確認待ち → 完了・取消。待ちは人・中は AI の番 |
+| タスク化 | `create_task` | タスクを作る（候補から・AI に頼んで。検討中に） |
+| ステップ / 実行待ちにする | `TaskStep` / `steps_confirmed_at` | やる順の区切り（AI の ToDo とは別）/ 実行のリストを確定する |
+| 回 / 実行のリスト / レビューのリスト | `round` / `run` / `review` | 直しで検討中へ戻すたびに増える / やること / レビュー中に AI が見る観点 |
+| 進みのバー | `StepProgressBar` | 実行中・レビュー中だけ |
 | 控え | `TASK_BACKUP_FILE`・`writeTaskBackup` | 管理の情報をフォルダに書き出した隠しファイル。正は DB |
 | 取り込み待ち | `PendingFolder` | `タスク/` にあって DB にない番号付きのフォルダ |
-| 確かめ | `TaskProposal`・表 `task_proposals` | AI が出し、人が押すと変わる。AI を待たせず DB に残す（承認とは別） |
+| 確かめ | `TaskProposal`・表 `task_proposals` | AI が出し、人が押すと変わる。AI を待たせない（承認とは別） |
 | タスクの記録 | `TaskEvent`・表 `task_events` | 変わったことの履歴（人か AI か・いつ） |
-| タスクのつながり / タスクのチャット | `ChatTask`・`TaskLink`・表 `task_chats` / `chatsOf` | チャットが入る 1 つのタスク。直につなぐか親から引き継ぐ / 直につないだ・その子孫・フォルダの中のノートのチャット（ファイルのチャット。外せない） |
+| タスクのつながり / タスクのチャット | `ChatTask`・`TaskLink`・表 `task_chats` / `chatsOf` | チャットが入る 1 つのタスク（直か親から引き継ぐ）/ 直につないだ・その子孫・フォルダの中のノートのチャット（ファイルのチャット。外せない） |
+| タスクの新しいチャット / つなぐチャット | `openTaskChat`・`task_number` / `ChatLinkButton` | 「＋」で開く、送るとつながる下書き / 🔗 で選ぶ、いまあるチャット |
+| 資料のウィンドウ | `openInDocsWindow`・`DocsWindowPage` | タスクの資料（ノート）をタブで並べる別ウィンドウ。プロジェクトごとに 1 つ・本体より前 |
+| ブランチの名前の案 | `askBranchSlug`・`aiTaskBranch` | 「タスクを実行する」で AI に考えてもらう新しいワークツリーの名前（task/0095-英語） |
 | タスク別 / タスクなし | まとめ方 `task` / `untasked` | つないだタスクで見出しに分ける / どのタスクにもつながっていないチャット |
-| 頼み方 / 頼む文 | `TaskPrompt`・表 `task_prompts` / `renderTaskPrompt` | 1 件の画面のボタン（調べる・実行する・続ける）で送る文のもと（⚙ で直す）/ そこから作り、直して送る文 |
+| 頼み方 / 頼む文 | `TaskPrompt`・表 `task_prompts` / `renderTaskPrompt` | 1 件の画面のボタン（調べる・実行する・続ける・レビューを頼む）で送る文のもと（⚙ で直す）/ そこから作り、直して送る文 |
 | 「全」の画面 | Route `allView`・`allViews` | 全プロジェクト（`#/`）・全ノート・全 GitHub・全 Docker・全変更・全 DB（`#/<id>`） |
 | 自分に関わるもの / 失敗している実行 | `GitHubMinePage`・`CiFailingPage` | 全 GitHub の上の欄（連携先だけ） |
 | 見えないプロジェクト | `isUserProject`・`projects.kind` | Kickoff が用意するもの（いまは共通だけ）。操作させず一覧の先頭に並べる（`commonFirst`） |

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { compareTasks, taskNumberLabel, taskTitle, type TaskState } from "./chatTask";
 
-test("一覧の並び: 実行中 → 実行待ち → 検討中 → 済 → 取消。中は番号の小さい順、済・取消は新しい順", () => {
+test("一覧の並び: 流れの順（検討中 → 実行待ち → 実行中 → レビュー待ち → レビュー中 → 確認待ち → 完了 → 取消）。中は番号の小さい順、完了・取消は新しい順", () => {
   const t = (number: number, state: TaskState, at = "2026-12-01T00:00:00.000Z") => ({ number, state, state_changed_at: at });
   const list = [
     t(5, "considering"),
@@ -12,10 +12,13 @@ test("一覧の並び: 実行中 → 実行待ち → 検討中 → 済 → 取�
     t(7, "cancelled"),
     t(4, "done", "2026-12-05T00:00:00.000Z"),
     t(9, "ready"),
+    t(13, "confirming"),
+    t(12, "reviewing"),
+    t(11, "review_waiting"),
   ].sort(compareTasks);
   assert.deepEqual(
     list.map((x) => x.number),
-    [2, 10, 9, 5, 4, 3, 7],
+    [5, 9, 2, 10, 11, 12, 13, 4, 3, 7],
   );
 });
 

@@ -1,5 +1,27 @@
-/* 1 件の画面のステップ（features/tasks/detail/TaskSteps）: つまみ・チェック・文・誰がいつ・消すを 1 行に。行ごとつかんで並べ替える（線は並べ替えの型 --drop-*） */
+/*
+ * 1 件の画面のステップ（features/tasks/detail/TaskSteps）: いまの回の実行とレビューの 2 つのリストと、たたんだ前の回。
+ * 行はつまみ・チェック・文・誰がいつ・消すを 1 行に。行ごとつかんでリストの中で並べ替える（線は並べ替えの型 --drop-*）
+ */
 @layer feature {
+  /* 実行中・レビュー中の進みのバー（見出しのすぐ下に、欄の幅いっぱい） */
+  .task-steps-bar {
+    margin: 2px 4px 4px;
+  }
+
+  .task-step-round {
+    margin: 2px 4px 0;
+    font-size: var(--fs-13);
+    font-weight: 600;
+  }
+
+  .task-step-list + .task-step-list {
+    margin-top: 8px;
+  }
+
+  .task-step-list-head {
+    padding: 2px 4px;
+  }
+
   .task-steps {
     margin: 0;
     padding: 0;

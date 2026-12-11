@@ -1,3 +1,4 @@
+import { Sparkles } from "lucide-react";
 import type { KeyboardEvent } from "react";
 import { STATE_LOOKS } from "@shared/chat/stateLooks";
 import { KeyHint, matchKeyOf, useCommandKeyProps } from "@/foundation/ui/commands";
@@ -6,6 +7,7 @@ import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { Field } from "@/foundation/ui/kit/Field";
 import { ChatLabel, ChatStateMark, useChatStates } from "@/features/chat/ui";
 import { tasksKeys } from "@/features/tasks/ui/keys";
+import { taskWorktreeLabel } from "./taskStartModel";
 import type { TaskStartState } from "./useTaskStart";
 
 /** どのチャットで: 直につないだチャット（最後に動いた順。いちばん上が既定）と「新しいチャットで始める」 */
@@ -39,10 +41,34 @@ function TargetField({ s }: { s: TaskStartState }) {
   );
 }
 
-/** 作業場所（「実行する」で Git の作業場所があるときだけ）: 新しいワークツリー（ブランチの名前は直せる）・いまのまま */
+/**
+ * 作業場所（「実行する」で Git の作業場所があるとき: 新しいワークツリー（ブランチの名前は直せ、AI に案を考えてもらえる）・いまのまま。
+ * レビューを新しいチャットで頼み、実行したチャットのワークツリーがあるとき: そのワークツリー・本体）
+ */
 function PlaceField({ s }: { s: TaskStartState }) {
   const choice = s.placeChoice;
   if (choice === null) return null;
+  if (choice.kind === "task_worktree") {
+    return (
+      <fieldset className="task-start-field">
+        <legend className="field-label">作業場所</legend>
+        <label className="check">
+          <input type="radio" name="task-start-place" checked={s.place === "task_worktree"} onChange={() => s.pickPlace("task_worktree")} />
+          <span className="task-start-choice">
+            実行したチャットのワークツリー
+            <span className="muted small">{taskWorktreeLabel(choice.worktree)}</span>
+          </span>
+        </label>
+        <label className="check">
+          <input type="radio" name="task-start-place" checked={s.place === "current"} onChange={() => s.pickPlace("current")} />
+          <span className="task-start-choice">
+            本体
+            <span className="muted small">実行した変更が見えないことがあります</span>
+          </span>
+        </label>
+      </fieldset>
+    );
+  }
   return (
     <fieldset className="task-start-field">
       <legend className="field-label">作業場所</legend>
@@ -54,7 +80,15 @@ function PlaceField({ s }: { s: TaskStartState }) {
         </span>
       </label>
       {s.place === "new_worktree" && (
-        <input className="task-start-branch" type="text" aria-label="ブランチの名前" value={s.branch} spellCheck={false} onChange={(e) => s.setBranch(e.target.value)} />
+        <div className="task-start-branch">
+          <input type="text" aria-label="ブランチの名前" value={s.branch} spellCheck={false} onChange={(e) => s.setBranch(e.target.value)} />
+          {/* 押したときだけ軽い AI に 1 回聞く（タスクの名前と .md の頭から、task/0095-英語の短い名前）。聞いている間は待ちの形 */}
+          {s.canSuggestBranch && (
+            <button type="button" className="btn" data-size="sm" disabled={s.suggestingBranch} aria-busy={s.suggestingBranch || undefined} onClick={s.suggestBranch}>
+              <Sparkles size={13} /> {s.suggestingBranch ? "考えています…" : "AI に考えてもらう"}
+            </button>
+          )}
+        </div>
       )}
       <label className="check">
         <input type="radio" name="task-start-place" checked={s.place === "current"} onChange={() => s.pickPlace("current")} />

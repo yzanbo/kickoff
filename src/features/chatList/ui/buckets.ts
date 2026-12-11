@@ -105,7 +105,7 @@ export interface BucketContext {
   groupsOf?: (projectId: number) => readonly ChatGroup[];
   /** そのプロジェクトのワークツリーの一覧（読み込み中は undefined）。作業場所で分けるとき */
   worktreesOf?: (projectId: number) => GitWorktree[] | undefined;
-  /** そのプロジェクトのタスクの一覧（読み込み中・読めなければ undefined）。タスクで分けるとき（チャットのない検討中・実行待ち・実行中のタスクも出す） */
+  /** そのプロジェクトのタスクの一覧（読み込み中・読めなければ undefined）。タスクで分けるとき（チャットのない、完了・取消のほかのタスクも出す） */
   tasksOf?: (projectId: number) => readonly BucketTask[] | undefined;
   /** プロジェクトの並び（と名前）。まとまりをこの順に並べ、プロジェクトで分けるときはまとまりの名前に使う */
   projects?: readonly Project[];
@@ -132,7 +132,7 @@ export interface BucketOptions<D extends DraftTarget = DraftTarget> extends Buck
   sort?: (a: Chat, b: Chat) => number;
   /**
    * チャットも下書きもないまとまりも出すか（グループ = そのプロジェクトのグループすべてとグループなし、状態・タスクの状態 = すべての列、プロジェクト = projects のすべて、
-   * タスク = 検討中・実行待ち・実行中のタスクとタスクなし。済・取消のタスクはチャットがあるときだけ）
+   * タスク = 完了・取消のほかのタスクとタスクなし。完了・取消のタスクはチャットがあるときだけ）
    */
   keepEmpty?: boolean | ((head: BucketHead) => boolean);
 }

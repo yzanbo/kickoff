@@ -141,7 +141,7 @@ export function createNoteAi(d: { notes: Pick<NoteService, "list" | "read" | "wr
   /** 1 回だけ聞く（質が要るので sonnet） */
   const ask = async (project: Project, prompt: string): Promise<string> => {
     const provider = d.providers[project.provider];
-    if (!provider?.ask) throw new Invalid("このプロジェクトの AI は、ノートの整理・まとめに対応していません");
+    if (!canAsk(provider)) throw new Invalid("このプロジェクトの AI は、ノートの整理・まとめに対応していません");
     const answer = await provider.ask(prompt, { model: "standard" }).catch(asInvalid);
     if (!answer.trim()) throw new Invalid("AI から答えがありませんでした");
     return answer;

@@ -1,4 +1,7 @@
-/* タスクの一覧（features/tasks/list）: 上の検索と「＋」は残し、その下だけを流す。行は押せる一覧の行の型（.list-item） */
+/*
+ * タスクの一覧（features/tasks/list）: 上の検索は残し、その下だけを流す。下は「タスク候補」と「タスク」の大見出しで分け、中に小見出し（フォルダ・状態）。
+ * 行は押せる一覧の行の型（.list-item）
+ */
 @layer feature {
   .tasks-list {
     flex: 1;
@@ -29,12 +32,57 @@
     gap: 2px;
   }
 
+  /* 大見出しは小見出し（FOLD_ROW の控えめな文字）より太く */
+  .tasks-big-head .custom-group-name {
+    font-weight: 600;
+  }
+
+  /* 状態のまとまり（タスクの行の落とし先。useStateDrop）。重ねていて移せる見出しは参考資料の欄と同じ点線、落とせないときは kit の .drop-blocked */
+  .task-state-drop {
+    border-radius: var(--radius-sm);
+  }
+
+  .task-state-drop.drop-target {
+    outline: 1px dashed var(--accent);
+    outline-offset: -1px;
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+
+  /* 運んでいるタスクを移せない状態（流れでつながっていない・ステップがない）は薄くする */
+  .task-state-drop[data-drop-dim] {
+    opacity: 0.45;
+  }
+
+  /* 落とせない理由（見出しの名前の後ろに。はみ出す分は名前のボタンが省く） */
+  .task-state-drop-reason {
+    margin-left: 6px;
+    font-size: var(--fs-12);
+    color: var(--muted);
+  }
+
   .task-row {
+    position: relative;
     gap: 6px;
     min-height: var(--row-tight);
     padding: 3px 6px;
     border-radius: var(--radius-sm);
     font-size: var(--fs-13);
+  }
+
+  /* 行の左端の印の置き場（タスクはチャットの状態の点、タスク候補はファイルのアイコン）。印のない行も同じ幅を空けて、名前の頭をそろえる（幅は状態の点 .status-slot と同じ） */
+  .task-row-lead {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 16px;
+  }
+
+  /* 実行中・レビュー中の進みのバー（行の下の端に、行の幅いっぱい。横の幅を取らない） */
+  .task-row-bar {
+    position: absolute;
+    right: 6px;
+    bottom: 0;
+    left: 6px;
   }
 
   .task-row-number {
@@ -50,8 +98,17 @@
     flex-direction: column;
   }
 
+  /* 名前の行（名前のすぐ後ろにフォルダが見つからない印） */
+  .task-row-title {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+  }
+
   .task-row-name,
   .task-row-reason {
+    min-width: 0;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
@@ -67,13 +124,18 @@
     align-items: center;
   }
 
+  /* 押されていない確かめのベル（色は回答待ちの点と同じ。data-state が --state-color を決める） */
+  .task-row-pending {
+    color: var(--state-color);
+  }
+
   .task-row-progress {
     flex: none;
     font-size: var(--fs-12);
     font-variant-numeric: tabular-nums;
   }
 
-  /* AI が入れた受け箱の候補のバッジ（大きさは行の済・取消のバッジ、色は確かめのカードの AI の印と同じ。文字は --accent のままだとダークで地に沈むので --accent-fg） */
+  /* AI が入れたタスク候補のバッジ（大きさは行の完了・取消のバッジ、色は確かめのカードの AI の印と同じ。文字は --accent のままだとダークで地に沈むので --accent-fg） */
   .task-row-ai {
     flex: none;
     font-size: var(--fs-11);
@@ -107,8 +169,8 @@
     padding: 4px 8px;
   }
 
-  /* 受け箱の候補の行の下の、AI の確かめのカード（候補には 1 件の画面がないので、ここで押す） */
-  .task-inbox-proposals {
+  /* タスク候補の行の下の、AI の確かめのカード（候補には 1 件の画面がないので、ここで押す） */
+  .task-candidate-proposals {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 6px;

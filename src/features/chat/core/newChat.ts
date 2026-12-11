@@ -7,6 +7,7 @@ import type { WorkplaceKit } from "@/foundation/core/workplace/kit";
 import { requireWorktree } from "@/foundation/core/workplace/worktrees";
 import { requireGroupOf } from "@/features/groups/core/index";
 import type { StartChatInput } from "./input";
+import type { ChatTaskLinker } from "./ports";
 import type { ChatRunner } from "./run/runner";
 import type { ChatStoreDeps } from "./stores";
 
@@ -16,6 +17,8 @@ export interface NewChatInput extends Omit<StartChatInput, "projectId" | "worktr
   newWorktreeBranch?: string;
   /** いまあるワークツリーのフォルダ（このプロジェクトのワークツリーか確かめる。本体を指せば本体で動かす） */
   worktreePath?: string;
+  /** 作ったら最初の作業の前に直につなぐタスクの番号（つなぐのは登録した ChatTaskLinker。なければ断る） */
+  taskNumber?: number;
 }
 
 /** 新しいチャットを作って最初の依頼を送り、作ったチャットを返す */
@@ -23,16 +26,34 @@ export type StartNewChat = (project: Project, input: NewChatInput) => Promise<Ch
 
 /**
  * 確かめは、ワークツリーを作る前にすべて済ませる（作ってから断らない）。共通は Git で管理しないフォルダ（作業フォルダ .common-work）なので、
- * ワークツリーのチャットは作れない（ノートの親フォルダが Git の中でも作らせない）。新しいブランチのワークツリーは作る人が実行環境も整える（作れなければ 400）
+ * ワークツリーのチャットは作れない（ノートの親フォルダが Git の中でも作らせない）。新しいブランチのワークツリーは作る人が実行環境も整える（作れなければ 400）。
+ * つなぐタスク（taskNumber）も作る前に確かめ、つなぐのは上の機能の beforeRun より先（上の機能がつながりを見て状態を移せるように）
  */
-export function newChatStarter(d: { store: Pick<ChatStoreDeps, "groups">; runner: Pick<ChatRunner, "start">; workplace: Pick<WorkplaceKit, "creator"> }): StartNewChat {
-  return async (project, { newWorktreeBranch, worktreePath, ...input }) => {
+export function newChatStarter(d: {
+  store: Pick<ChatStoreDeps, "groups">;
+  runner: Pick<ChatRunner, "start">;
+  workplace: Pick<WorkplaceKit, "creator">;
+  /** タスクにつなぐ関数（tasks が登録する。なければ null） */
+  taskLinker: () => ChatTaskLinker | null;
+}): StartNewChat {
+  return async (project, { newWorktreeBranch, worktreePath, taskNumber, ...input }) => {
     if (isCommonProject(project) && (newWorktreeBranch || worktreePath)) throw new Conflict(COMMON_WORKTREE_CHAT_REFUSAL);
     if (input.groupId !== undefined) requireGroupOf(d.store.groups, input.groupId, project.id);
+    const linker = taskNumber === undefined ? null : d.taskLinker();
+    if (taskNumber !== undefined && linker === null) throw new Conflict("このチャットはタスクにつなげません");
+    if (linker !== null && taskNumber !== undefined) linker.check(project, taskNumber);
     const folder = newWorktreeBranch
       ? (await d.workplace.creator().createWorktree({ projectId: project.id, repoPath: project.repo_path }, newWorktreeBranch, project.repo_path)).folder
       : await existingWorktree(project.repo_path, worktreePath);
-    return d.runner.start({ ...input, projectId: project.id, worktreePath: folder });
+    const { beforeRun } = input;
+    const linkFirst =
+      linker !== null && taskNumber !== undefined
+        ? (made: Chat) => {
+            linker.link(project, taskNumber, made.id);
+            beforeRun?.(made);
+          }
+        : beforeRun;
+    return d.runner.start({ ...input, projectId: project.id, worktreePath: folder, beforeRun: linkFirst });
   };
 }
 

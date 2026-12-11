@@ -1,6 +1,6 @@
 // tasks が拡張点に出すもの（app/renderer/registry.ts が入れる）
 import { aiToolId } from "@shared/foundation/aiToolView";
-import { proposalMade, TASK_TOOLS } from "@shared/tasks/tools";
+import { PROPOSING_TOOLS, proposalMade, TASK_TOOLS } from "@shared/tasks/tools";
 import { keyItems } from "@/foundation/ui/commands";
 import { lazyPart } from "@/foundation/ui/points";
 import { openTargets } from "@/foundation/ui/navigation/open";
@@ -32,14 +32,16 @@ export const contributes = [
   }),
   // サイドバー・タブの「タスク別」とボードのタスクのレーンに出すタスクの一覧と、そこへ落としたチャットをつなぐ・外す
   chatTaskSources.item(chatTaskSource),
-  // ノートの一覧の、タスクのフォルダと受け箱の済・取消の候補の行の右の状態のバッジと、見つからないノートの探し直し（同じ番号のタスクのいまのフォルダ）
+  // ノートの一覧の、タスクのフォルダと完了・取消にしたタスク候補の行の右の状態のバッジと、見つからないノートの探し直し（同じ番号のタスクのいまのフォルダ）
   noteTaskSources.item(taskNoteSource),
-  // AI の propose_task の行の下の、押す確かめのカード（まとまりを閉じていても出す。押したあとは結果の 1 行）
-  toolRowViews.item({
-    match: aiToolId(TASK_TOOLS.propose),
-    Card: lazyPart<ToolRowProps>(() => import("./proposal/ToolCards").then((m) => ({ default: m.ProposalToolCard }))),
-    hasCard: ({ result }) => proposalMade(result),
-  }),
+  // AI の propose_task と、作ったタスクへのつなぎ替えを確かめる create_task の行の下の、押す確かめのカード（まとまりを閉じていても出す。押したあとは結果の 1 行）
+  ...PROPOSING_TOOLS.map((tool) =>
+    toolRowViews.item({
+      match: aiToolId(tool),
+      Card: lazyPart<ToolRowProps>(() => import("./proposal/ToolCards").then((m) => ({ default: m.ProposalToolCard }))),
+      hasCard: ({ result }) => proposalMade(result),
+    }),
+  ),
   // プロジェクト（共通も）の ⚙ の「タスクの頼み方」（1 件の画面のボタンで送る文のもと）
   settingsSections.item(projectTaskPromptSection),
   // 1 件の画面のボタンのポップオーバーの、頼む文の欄のキー

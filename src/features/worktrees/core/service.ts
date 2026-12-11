@@ -4,7 +4,7 @@ import type { GitWorktree } from "@shared/foundation/workplace";
 import type { Project } from "@shared/projects/types";
 import type { WorktreeEnvSetupResult } from "@shared/worktrees/envTypes";
 import { gitRefs } from "@/features/git/core/index";
-import type { AiApi } from "@/features/ai/core/index";
+import { canAsk, type AiApi } from "@/features/ai/core/index";
 import type { ChatRunPort, ChatStoreDeps } from "@/features/chat/core/index";
 import { hasGitWorkplace } from "@/features/projects/core/index";
 import { asInvalid, Conflict, Invalid } from "@/foundation/core/errors";
@@ -67,7 +67,7 @@ export class WorktreeService {
   /** やりたいことの概要から、ブランチ名の案を AI に出してもらう（軽いモデルで 1 回だけ。いまあるブランチと同じ名前は除く。案が作れなければ 400） */
   async suggestBranches(project: Project, summary: string): Promise<BranchSuggestions> {
     const provider = this.deps.providers[project.provider];
-    if (!provider?.ask) throw new Invalid("このプロジェクトの AI は、ブランチ名の提案に対応していません");
+    if (!canAsk(provider)) throw new Invalid("このプロジェクトの AI は、ブランチ名の提案に対応していません");
     const taken = (await hasGitWorkplace(project)) ? (await gitRefs(project.repo_path)).branches.map((b) => b.name) : [];
     const answer = await provider.ask(branchSuggestPrompt(summary, taken), { model: "light" }).catch(asInvalid);
     const branches = parseBranchSuggestions(answer, taken);

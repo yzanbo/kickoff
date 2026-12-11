@@ -1,4 +1,4 @@
-/* 1 件の画面の「チャット」の欄の「＋」で開く、つなぐチャットを選ぶ一覧（features/tasks/detail/ChatLinkButton）: 上に探す欄、その下に流す一覧 */
+/* 1 件の画面の「チャット」の欄の 🔗 で開く、つなぐチャットを選ぶ一覧（features/tasks/detail/ChatLinkButton）: 上に探す欄、その下に流す一覧 */
 @layer feature {
   .task-chat-pick {
     display: flex;

@@ -40,12 +40,13 @@ export async function moveNoteToTrash(projectId: number, area: NoteArea, path: s
 
 /**
  * ノート・フォルダ（dir）を 1 つゴミ箱に入れる。確かめの文はどこから入れても同じ（フォルダなら中のノートも入ると添える）。
+ * contents はフォルダの中身の言い方を差し替える（tasks のタスク候補のフォルダが、中の候補の数を出す）。
  * 入れたら一覧を取り直して「元に戻す」の知らせを出し、true を返す（やめた・失敗したら false。失敗はお知らせで出す）
  */
-export async function trashNote(projectId: number, area: NoteArea, path: string, dir: boolean): Promise<boolean> {
+export async function trashNote(projectId: number, area: NoteArea, path: string, dir: boolean, contents = "中のノートもすべてゴミ箱に入ります。"): Promise<boolean> {
   const ok = await confirmTrash({
     title: dir ? `フォルダ「${baseName(path)}」をゴミ箱に入れますか？` : `「${baseName(path)}」をゴミ箱に入れますか？`,
-    message: `${dir ? "中のノートもすべてゴミ箱に入ります。" : ""}${trashNotice(projectId, area)}`,
+    message: `${dir ? contents : ""}${trashNotice(projectId, area)}`,
   });
   if (!ok) return false;
   try {

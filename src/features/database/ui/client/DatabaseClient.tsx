@@ -143,12 +143,10 @@ export function DatabaseClient({ projectId, surface, worktree, inside }: { proje
     showPrep: (target) => setDialog({ kind: "prep", target }),
   };
 
-  // 右の欄の ▾ の「DB ▸」から: 接続を選ぶ・接続を足す。Docker の画面の「DB で開く」から: 接続を選ぶ・案を選んで取り込みの画面を開く。
+  // Docker の画面の「DB で開く」から: 接続を選ぶ・案を選んで取り込みの画面を開く。
   // 全 DB の左の行の右クリックから: 接続を選んだあとに SQL・ER 図・手順ノートのタブを開く
   useDbClientRequests(surfaceKey, (r) => {
     switch (r.kind) {
-      case "add":
-        return setDialog({ kind: "edit", connection: null });
       case "import":
         return setDialog({ kind: "import", preselect: r.candidate });
       case "focus":

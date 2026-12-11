@@ -1,5 +1,5 @@
-// DB クライアントの外（右の欄の ▾ の「DB ▸」・Docker の画面の「DB で開く」・全 DB の左の行の右クリック）から、開いた DB クライアントに頼むこと
-// （接続を選ぶ・接続を足す・取り込みの案を選んで取り込みの画面を開く・接続の SQL / ER 図 / 手順ノートのタブを開く）。
+// DB クライアントの外（Docker の画面の「DB で開く」・全 DB の左の行の右クリック）から、開いた DB クライアントに頼むこと
+// （接続を選ぶ・取り込みの案を選んで取り込みの画面を開く・接続の SQL / ER 図 / 手順ノートのタブを開く）。
 // DB クライアントは開いたときに読む（React.lazy）ので、まだ描いていなければ置き場所ごとに頼んだ順に預け、描いたときに順に受け取る
 // （全 DB は接続を選ぶ頼みのすぐ後にタブを開く頼みを続けるので、後の頼みで前のものを消さない）
 import { useEffect, useEffectEvent } from "react";
@@ -7,7 +7,6 @@ import type { DbConnection, DbImportCandidate, DbObjectPath } from "@shared/data
 
 export type DbClientRequest =
   | { kind: "focus"; connectionId: number }
-  | { kind: "add" }
   | { kind: "import"; candidate: DbImportCandidate }
   | { kind: "sql"; connection: DbConnection }
   | { kind: "er"; connection: DbConnection; path: DbObjectPath; focus: string | null }

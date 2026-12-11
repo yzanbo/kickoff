@@ -42,10 +42,22 @@ test("新しいチャットの入力欄の下書き: 文と添付を下書きの
   discardNewChatDraft("new:c1");
 });
 
-test("残した下書きを読む: 形の違う値・キーやプロジェクトのない要素は捨てる", () => {
+test("残した下書きを読む: 形の違う値・キーやプロジェクトのない要素・形の違うつなぐタスクは捨てる", () => {
   local.setItem(storage.settings.newChatDrafts.key, "{");
   assert.deepEqual(readNewChatDrafts(), []);
   local.setItem(storage.settings.newChatDrafts.key, JSON.stringify([{ key: "new:a", projectId: 1 }, { key: "new:b" }, { kind: "chat" }]));
   assert.deepEqual(readNewChatDrafts(), [{ key: "new:a", projectId: 1, text: "", attachments: undefined }]);
+  // つなぐタスクは番号と名前がそろうものだけ残す
+  local.setItem(
+    storage.settings.newChatDrafts.key,
+    JSON.stringify([
+      { key: "new:t", projectId: 1, task: { number: 95, name: "設計" } },
+      { key: "new:u", projectId: 1, task: { number: "95", name: "設計" } },
+    ]),
+  );
+  assert.deepEqual(readNewChatDrafts(), [
+    { key: "new:t", projectId: 1, text: "", attachments: undefined, task: { number: 95, name: "設計" } },
+    { key: "new:u", projectId: 1, text: "", attachments: undefined },
+  ]);
   local.removeItem(storage.settings.newChatDrafts.key);
 });

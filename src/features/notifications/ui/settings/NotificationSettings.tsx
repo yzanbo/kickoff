@@ -41,7 +41,7 @@ export function NotificationSettings() {
         />
         <CheckField
           label="Dock のアイコンに状態の数を出す"
-          help="作業中（左上）・未読（右上）・回答待ち（左下）のチャットの数を、Dock の Kickoff のアイコンの隅に、画面の状態と同じ色の丸で出します（アーカイブしたプロジェクト・チャットは数えません）。macOS の「アイコンにバッジを表示」の設定ではなく、ここで切り替えます。"
+          help="作業中（左上）・回答待ち（右上）・未読（左下）のチャットの数を、Dock の Kickoff のアイコンの隅に、画面の状態と同じ色の丸で出します（アーカイブしたプロジェクト・チャットは数えません）。macOS の「アイコンにバッジを表示」の設定ではなく、ここで切り替えます。"
           checked={settings.dock_badge}
           onChange={(on) => applySettings({ dock_badge: on })}
         />

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
+import { timeLimitMs } from "@/foundation/ui/testing/timeLimit";
 import { isRiskyMarkdownBlock } from "./markdownGuard";
 import { createPipeline, pipelineOf, renderBlock } from "./markdownProcessor";
 
@@ -47,15 +48,17 @@ test("isRiskyMarkdownBlock: ふつうのリンク・画像の入ったリンク�
   assert.equal(isRiskyMarkdownBlock("![".repeat(32) + "a" + "](b)".repeat(32)), false);
 });
 
-test("isRiskyMarkdownBlock: 組まない ` で囲んだように見せた強調の記号・リンクの [ ] ( も数え、読み取りが 500ms 以内に終わる（\\` で閉じたように見せても同じ）", () => {
+test("isRiskyMarkdownBlock: 組まない ` で囲んだように見せた強調の記号・リンクの [ ] ( も数え、読み取りが混んでいないマシンで 500ms 以内に終わる（\\` で閉じたように見せても同じ）", () => {
   const pipeline = pipelineOf(undefined, null);
   for (const body of ['"*a"'.repeat(16_000), "[a](".repeat(20_000)]) {
     for (const close of ["``", "\\`"]) {
       const text = "`" + body + close;
       assert.equal(isRiskyMarkdownBlock(text), true, close);
+      const maxMs = timeLimitMs(500);
       const start = performance.now();
       renderToStaticMarkup(renderBlock(pipeline, text, {}).element);
-      assert.ok(performance.now() - start < 500, `${body.slice(0, 4)} ${close}`);
+      const elapsed = performance.now() - start;
+      assert.ok(elapsed < maxMs, `${body.slice(0, 4)} ${close}: ${elapsed.toFixed(0)}ms（上限 ${maxMs.toFixed(0)}ms）`);
     }
   }
 });

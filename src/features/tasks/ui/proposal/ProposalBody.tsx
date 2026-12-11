@@ -1,4 +1,5 @@
 import { Square, SquareCheck } from "lucide-react";
+import { isGoalStep } from "@shared/tasks/steps";
 import type { TaskDetail, TaskProposal, TaskStep } from "@shared/tasks/types";
 import { CheckField } from "@/foundation/ui/kit/Field";
 import { Notice } from "@/foundation/ui/kit/Notice";
@@ -6,11 +7,11 @@ import { Tag } from "@/foundation/ui/kit/Tag";
 import { worktreeLabel } from "@/foundation/ui/workplace/WorktreePicker";
 import { useWorktrees } from "@/foundation/ui/workplace/worktreesStore";
 import { ChatLabel, TaskNumberChip, TaskStateBadge, useKnownChat } from "@/features/chat/ui";
-import { ARCHIVE_CHATS_LABEL, archiveChatsHelp, closingChoicesOf, uncheckedStepsNote } from "@/features/tasks/ui/taskStateModel";
-import { editStepLines, restoreMove } from "./proposalModel";
+import { ARCHIVE_CHATS_LABEL, archiveChatsHelp, closingChoicesOf, CONFIRM_STEPS_NOTE, uncheckedStepsNote } from "@/features/tasks/ui/taskStateModel";
+import { currentRunSteps, editStepLines, restoreMove } from "./proposalModel";
 import type { ProposalCardState } from "./useProposalCard";
 
-/** ステップの一覧（最後の行は完了条件。check: チェックの印と、AI がチェックしたものの印を添える） */
+/** 実行のリスト（最後の行は完了条件。check: チェックの印と、AI がチェックしたものの印を添える） */
 function StepList({ steps, check }: { steps: readonly TaskStep[]; check: boolean }) {
   return (
     <ol className="task-proposal-steps">
@@ -18,7 +19,7 @@ function StepList({ steps, check }: { steps: readonly TaskStep[]; check: boolean
         <li key={step.id} className="task-proposal-step" data-checked={(check && step.checked_at !== null) || undefined}>
           {check && (step.checked_at ? <SquareCheck size={13} aria-label="チェック済み" /> : <Square size={13} className="muted" aria-label="チェックなし" />)}
           <span className="task-proposal-step-text">{step.text}</span>
-          {i === steps.length - 1 && <span className="task-proposal-aside muted">完了条件</span>}
+          {isGoalStep("run", i, steps.length) && <span className="task-proposal-aside muted">完了条件</span>}
           {check && step.checked_by === "ai" && (
             <Tag className="task-proposal-ai" data-tip="AI がチェックしたステップ">
               AI
@@ -83,18 +84,19 @@ function RelinkBody({ projectId, chatId, to }: { projectId: number; chatId: numb
   );
 }
 
-/** 種類ごとの中身（タスクの確かめはタスクの 1 件が届いてから。取消の理由の欄と、済・取消に添えるものはカードが出す） */
+/** 種類ごとの中身（タスクの確かめはタスクの 1 件が届いてから。取消の理由の欄と、完了・取消に添えるものはカードが出す） */
 export function ProposalBody({ proposal: p, detail }: { proposal: TaskProposal; detail: TaskDetail | null }) {
   const payload = p.payload;
   if (payload.kind === "relink_chat") return <RelinkBody projectId={p.project_id} chatId={payload.chat_id} to={p.task_number} />;
-  if (payload.kind === "inbox_done") return <p className="task-proposal-text muted">番号もフォルダも作らずに、候補を済にします。</p>;
+  if (payload.kind === "candidate_done") return <p className="task-proposal-text muted">番号もフォルダも作らずに、候補を完了にします。</p>;
   if (!detail) return null;
+  const runSteps = currentRunSteps(detail);
   switch (payload.kind) {
     case "confirm_steps":
       return (
         <>
-          <p className="task-proposal-text muted">ステップを確定して実行待ちにします（確定したあと、AI はステップを足すだけになります）。</p>
-          <StepList steps={detail.steps} check={false} />
+          <p className="task-proposal-text muted">{CONFIRM_STEPS_NOTE}</p>
+          <StepList steps={runSteps} check={false} />
         </>
       );
     case "edit_steps":
@@ -103,7 +105,7 @@ export function ProposalBody({ proposal: p, detail }: { proposal: TaskProposal; 
       const note = uncheckedStepsNote(detail.task);
       return (
         <>
-          <StepList steps={detail.steps} check />
+          <StepList steps={runSteps} check />
           {note && (
             <Notice look="boxed" className="task-proposal-warn" role="status">
               {note}
@@ -127,7 +129,7 @@ export function ProposalBody({ proposal: p, detail }: { proposal: TaskProposal; 
   }
 }
 
-/** 済・取消に添えるもの: 「つないだチャットもアーカイブする」（はじめは外れている）と、残っているワークツリーごとの［ワークツリーを消す…］ */
+/** 完了・取消に添えるもの: 「つないだチャットもアーカイブする」（はじめは外れている）と、残っているワークツリーごとの［ワークツリーを消す…］ */
 export function ClosingOptions({ s, detail, projectId }: { s: ProposalCardState; detail: TaskDetail; projectId: number }) {
   const { openChats: open, worktrees } = closingChoicesOf(detail.chats, useWorktrees(projectId));
   if (open === 0 && worktrees.length === 0) return null;

@@ -19,11 +19,10 @@ export function CancelReason({ projectId, task }: { projectId: number; task: Tas
 }
 
 /**
- * フォルダが見つからない・ステップが全部済んだ（実行中のとき「済にしますか？」。自動では済にしない）の知らせ。
- * doneProposed: AI の済にする確かめが押されるのを待っている（そのカードで聞くので、ここでは重ねて聞かない）
+ * フォルダが見つからない・ステップが全部済んだ（実行中のまま AI がレビュー待ちへ移していなければ「レビュー待ちにしますか？」）の知らせ
  */
-export function TaskNotices({ projectId, task, doneProposed }: { projectId: number; task: TaskSummary; doneProposed: boolean }) {
-  const done = allStepsChecked(task) && !doneProposed ? stateActionsOf(task).find((a) => a.kind === "done") : undefined;
+export function TaskNotices({ projectId, task }: { projectId: number; task: TaskSummary }) {
+  const finished = allStepsChecked(task) ? stateActionsOf(task).find((a) => a.to === "review_waiting") : undefined;
   return (
     <>
       {task.folder_missing && (
@@ -31,11 +30,11 @@ export function TaskNotices({ projectId, task, doneProposed }: { projectId: numb
           フォルダ「{task.folder}」が見つかりません。名前を変えた・動かした・ゴミ箱に入れたあと、見つけ直せませんでした（元の名前に戻すか、ゴミ箱から戻すと見つかります）。
         </Notice>
       )}
-      {done && (
+      {finished && (
         <Notice look="boxed" className="task-notice task-notice-done" role="status">
-          <span>ステップが全部チェック済みです。済にしますか？</span>
-          <button type="button" className="btn btn-primary" data-size="sm" onClick={() => void moveTaskState(projectId, task, done, { confirmed: true })}>
-            済にする
+          <span>ステップが全部チェック済みです。レビュー待ちにしますか？</span>
+          <button type="button" className="btn btn-primary" data-size="sm" onClick={() => void moveTaskState(projectId, task, finished)}>
+            {finished.label}
           </button>
         </Notice>
       )}

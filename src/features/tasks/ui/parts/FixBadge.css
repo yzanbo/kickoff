@@ -1,0 +1,11 @@
+/* 「直し」のバッジ（features/tasks/parts/FixBadge）: 一覧の行と 1 件の画面の見出しで同じ大きさ・色（直しが要ったことが目に入るよう、注意の色） */
+@layer feature {
+  .task-fix {
+    flex: none;
+    font-size: var(--fs-11);
+    font-weight: normal;
+    line-height: 18px;
+    white-space: nowrap;
+    --tag-color: var(--warn);
+  }
+}

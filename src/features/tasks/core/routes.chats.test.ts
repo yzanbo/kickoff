@@ -1,9 +1,10 @@
 // API のテスト: タスクとチャットのつながり（つなぐ・外す・つなぎ替える・子孫の引き継ぎ・ファイルのチャット・チャットに添えるタスクと知らせ・
-// ほかのプロジェクトへ移す・親から外す・タスクを消す・確かめのつなぎ替えとアーカイブ・人の済・取消のアーカイブ）。共通の準備は testing/testServer.ts
+// ほかのプロジェクトへ移す・親から外す・タスクを消す・確かめのつなぎ替えとアーカイブ・人の完了・取消のアーカイブ）。共通の準備は testing/testServer.ts
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
+import type { TaskState } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import type { BusEvent } from "@shared/foundation/contract";
 import type { TaskDetail, TaskEventDetail } from "@shared/tasks/types";
@@ -130,7 +131,7 @@ test("タスクのフォルダの中のノートのチャットはファイル�
   const n = await create("仕様");
   const file = chat({ title: "仕様のチャット", note_path: "タスク/0001_仕様/仕様.md" });
   const child = chat({ title: "子", parent_chat_id: file.id });
-  chat({ title: "受け箱", note_path: "タスク/受け箱/案.md" });
+  chat({ title: "タスク候補", note_path: "タスク/タスク候補/案.md" });
   assert.equal(await taskOf(file.id), `${n}:file`);
   assert.deepEqual(await chatsOf(n), [`${file.id}:file`, `${child.id}:inherited`]);
   const refused = await unlink(n, file.id);
@@ -193,7 +194,7 @@ test("タスクを消すと、つないだチャットは残りつながりだ�
   assert.equal((k.db.prepare("SELECT COUNT(*) AS n FROM task_chats").get() as { n: number }).n, 0);
 });
 
-test("確かめ「つなぎ替える」を押すとつなぎ替わり、済の確かめで「つないだチャットもアーカイブする」を選ぶとタスクのチャットをしまう", async () => {
+test("確かめ「つなぎ替える」を押すとつなぎ替わり、取消の確かめで「つないだチャットもアーカイブする」を選ぶとタスクのチャットをしまう", async () => {
   const { api, projectId, create, chat, link, taskOf, detail, propose, accept } = setupLinks();
   const a = await create("前");
   const b = await create("後");
@@ -204,11 +205,11 @@ test("確かめ「つなぎ替える」を押すとつなぎ替わり、済の�
   assert.equal((await accept(propose(b, "relink_chat", { chat_id: c.id }))).status, 200);
   assert.equal(await taskOf(c.id), `${b}:direct`);
 
-  // 実行中にしてから済の確かめを押す（子チャットは親と一緒にしまう）
+  // 実行中にしてから取消の確かめを押す（子チャットは親と一緒にしまう）
   await api("POST /api/projects/:projectId/tasks/:number/steps", { params: { projectId, number: b }, body: { text: "やる" } });
   await api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number: b } });
   await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: b }, body: { state: "running" } });
-  assert.equal((await accept(propose(b, "done"), { archive_chats: true })).status, 200);
+  assert.equal((await accept(propose(b, "cancel", { reason: "やめた" }), { archive_chats: true })).status, 200);
   const chats = (await detail(b)).chats;
   assert.deepEqual(chats.map((x) => [x.id, x.archived_at !== null]).sort(), [[c.id, true], [child.id, true]].sort());
 });
@@ -232,24 +233,25 @@ test("つなぎ替えの確かめは、人が先にそのタスクへつない�
   assert.equal(await statusOf(p3), "stale");
 });
 
-test("人が済・取消にするとき archive_chats を付けると、つないだチャットもしまう（付けなければしまわない。ほかの移り方では何もしない）", async () => {
+test("人が完了・取消にするとき archive_chats を付けると、つないだチャットもしまう（付けなければしまわない。ほかの移り方では何もしない）", async () => {
   const { api, projectId, create, chat, link, detail } = setupLinks();
   const n = await create("しまう");
   const c = chat({ title: "続き" });
   const child = chat({ title: "子", parent_chat_id: c.id });
   await link(n, c.id);
-  const patch = (body: { state: "running" | "done" | "cancelled"; cancel_reason?: string; archive_chats?: boolean }) =>
+  const patch = (body: { state: TaskState; cancel_reason?: string; archive_chats?: boolean }) =>
     api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body });
   const archived = async () => (await detail(n)).chats.map((x) => [x.id, x.archived_at !== null]).sort();
 
   await api("POST /api/projects/:projectId/tasks/:number/steps", { params: { projectId, number: n }, body: { text: "やる" } });
   await api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number: n } });
   assert.equal((await patch({ state: "running", archive_chats: true })).status, 200);
+  assert.equal((await patch({ state: "review_waiting" })).status, 200);
   assert.equal((await patch({ state: "done" })).status, 200);
   assert.deepEqual(await archived(), [[c.id, false], [child.id, false]].sort());
 
-  // 済から戻して取消にする（子チャットは親と一緒にしまう）
-  assert.equal((await patch({ state: "running" })).status, 200);
+  // 完了から確認待ちへ戻して取消にする（子チャットは親と一緒にしまう）
+  assert.equal((await patch({ state: "confirming" })).status, 200);
   assert.equal((await patch({ state: "cancelled", cancel_reason: "やめた", archive_chats: true })).status, 200);
   assert.deepEqual(await archived(), [[c.id, true], [child.id, true]].sort());
 });

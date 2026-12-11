@@ -155,7 +155,7 @@ export function createTaskChats(d: TaskChatDeps) {
     },
     /** 確かめ「つなぎ替える」を押したとき（押したのは人。proposalId = 押した確かめ） */
     relinkChat: async (project: Project, task: TaskRow, chatId: number, proposalId: number): Promise<void> => link(project, task.number, chatId, "user", true, proposalId),
-    /** 確かめで「つないだチャットもアーカイブする」を選んだとき（作業中の家系はしまわずに残す。済・取消にしたことは戻さない） */
+    /** 確かめで「つないだチャットもアーカイブする」を選んだとき（作業中の家系はしまわずに残す。完了・取消にしたことは戻さない） */
     async archiveChats(project: Project, task: TaskRow): Promise<void> {
       const open = chatsOf(project, task).filter((c) => c.archived_at === null);
       const ids = new Set(open.map((c) => c.id));

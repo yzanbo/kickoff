@@ -1,7 +1,5 @@
 // database がプロジェクトの画面の表（projectViews）に出す画面の中身
 import type { ProjectViewContext } from "@/features/projects/ui";
-import type { ChatSideAddProps } from "@/features/chatPanel/ui";
-import { DbMenuItems } from "@/features/database/ui/connection/DbMenuItems";
 import { LazyDatabaseClient } from "./LazyDatabaseClient";
 
 /**
@@ -11,6 +9,3 @@ import { LazyDatabaseClient } from "./LazyDatabaseClient";
 export function DatabaseViewPage({ place, project, chatId, worktree, windowed }: ProjectViewContext) {
   return <LazyDatabaseClient key={worktree ?? ""} projectId={project.id} surface={place === "toolPanel" ? { kind: windowed ? "window" : "side", projectId: project.id } : { kind: "chat", chatId: chatId ?? 0 }} worktree={worktree} />;
 }
-
-/** チャットの右の欄の「＋ ▾」の DB: DB クライアントと、接続ごとの新しい SQL のタブを横に並べる（開いているタブはチャットごとに覚える） */
-export const DbSubmenu = ({ chat, openView }: ChatSideAddProps) => <DbMenuItems projectId={chat.project_id} surface={{ kind: "chat", chatId: chat.id }} onOpen={openView} />;

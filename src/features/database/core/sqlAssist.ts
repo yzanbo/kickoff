@@ -4,7 +4,7 @@ import type { DbEngine, DbObjectPath } from "@shared/database/types";
 import { DB_ENGINE_LABELS } from "@shared/database/types";
 import type { DbOutlineTable } from "@shared/database/types";
 import type { DbSqlAssistBody, DbSqlAssistResult } from "@shared/database/api";
-import type { AiApi } from "@/features/ai/core/index";
+import { canAsk, type AiApi } from "@/features/ai/core/index";
 import { asInvalid, Invalid } from "@/foundation/core/errors";
 import type { DbScope } from "./scope";
 
@@ -54,7 +54,7 @@ export function createSqlAssist(providers: Partial<AiApi["providers"]>, outline:
     const { connection, project } = scope;
     if (!isAiVisible(connection)) throw new Invalid("この接続は AI に見せない設定なので、AI に頼めません（接続の編集で変えられます）");
     const provider = providers[project.provider];
-    if (!provider?.ask) throw new Invalid("このプロジェクトの AI は、SQL を書くのに対応していません");
+    if (!canAsk(provider)) throw new Invalid("このプロジェクトの AI は、SQL を書くのに対応していません");
     const tables = await outline(scope, body.path);
     const answer = await provider.ask(sqlAssistPrompt({ engine: connection.engine, tables, request: body.request, current: body.sql }), { model: "standard" }).catch(asInvalid);
     const sql = parseSqlAnswer(answer);

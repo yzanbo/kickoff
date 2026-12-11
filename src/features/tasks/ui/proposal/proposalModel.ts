@@ -1,24 +1,25 @@
 // 確かめのカードの計算（問い・種類ごとの中身・押せるか・押したあとの文・残っているワークツリー・チャットのつなぎの行）。
-// チャットの行（propose_task・link_chat）・1 件の画面・受け箱の行で同じものを使う
+// チャットの行（propose_task・link_chat）・1 件の画面・タスク候補の行で同じものを使う
 import { TASK_STATE_LABELS, type ChatTask, type TaskState } from "@shared/chat/chatTask";
 import { restoreTarget } from "@shared/tasks/flow";
-import { inboxItemName } from "@shared/tasks/names";
-import { PROPOSAL_KIND_LABELS, type InboxItem, type TaskDetail, type TaskProposal, type TaskStep, type TaskSummary } from "@shared/tasks/types";
+import { candidateItemName } from "@shared/tasks/names";
+import { stepsIn } from "@shared/tasks/steps";
+import { PROPOSAL_KIND_LABELS, type CandidateItem, type TaskDetail, type TaskProposal, type TaskStep, type TaskSummary } from "@shared/tasks/types";
 import { NEED_STEPS } from "@/features/tasks/ui/taskStateModel";
 
-/** 受け箱の候補の呼び名（「受け箱の候補「名前」」。project はほかのプロジェクトの確かめのときのプロジェクトの名前で、前に「kickoff の」を付ける） */
-export const inboxTargetName = (path: string, project: string | null = null): string => `${project ? `${project} の` : ""}受け箱の候補「${inboxItemName(path)}」`;
+/** タスク候補の呼び名（「タスク候補「名前」」。project はほかのプロジェクトの確かめのときのプロジェクトの名前で、前に「kickoff の」を付ける） */
+export const candidateTargetName = (path: string, project: string | null = null): string => `${project ? `${project} の` : ""}タスク候補「${candidateItemName(path)}」`;
 
-/** 確かめの問い（「済にしますか？」。受け箱の候補は名前を入れる（project は inboxTargetName）。戻す先はいまの状態から） */
+/** 確かめの問い（「完了にしますか？」。タスク候補は名前を入れる（project は candidateTargetName）。戻す先はいまの状態から） */
 export function proposalQuestion(p: TaskProposal, task: Pick<TaskSummary, "state"> | null, project: string | null = null): string {
-  const inbox = p.inbox_path === null ? "" : `${inboxTargetName(p.inbox_path, project)}を`;
+  const candidate = p.candidate_path === null ? "" : `${candidateTargetName(p.candidate_path, project)}を`;
   switch (p.payload.kind) {
     case "confirm_steps":
-      return "タスク化しますか？";
+      return "ステップを確定して実行待ちにしますか？";
     case "edit_steps":
       return "確定したステップを変えますか？";
     case "done":
-      return "済にしますか？";
+      return "完了にしますか？";
     case "cancel":
       return "取消にしますか？";
     case "restore": {
@@ -27,24 +28,27 @@ export function proposalQuestion(p: TaskProposal, task: Pick<TaskSummary, "state
     }
     case "relink_chat":
       return "チャットをつなぎ替えますか？";
-    case "inbox_done":
-      return `${inbox}済にしますか？`;
-    case "inbox_cancel":
-      return `${inbox}取消にしますか？`;
+    case "candidate_done":
+      return `${candidate}完了にしますか？`;
+    case "candidate_cancel":
+      return `${candidate}取消にしますか？`;
   }
 }
 
 /** 取消の理由の下書き（AI が書いた理由。取消でない確かめは空） */
-export const reasonDraftOf = (p: TaskProposal): string => (p.payload.kind === "cancel" || p.payload.kind === "inbox_cancel" ? p.payload.reason : "");
+export const reasonDraftOf = (p: TaskProposal): string => (p.payload.kind === "cancel" || p.payload.kind === "candidate_cancel" ? p.payload.reason : "");
 
 /** 取消の理由の欄を出すか */
-export const asksReason = (p: TaskProposal): boolean => p.payload.kind === "cancel" || p.payload.kind === "inbox_cancel";
+export const asksReason = (p: TaskProposal): boolean => p.payload.kind === "cancel" || p.payload.kind === "candidate_cancel";
 
-/** 「つないだチャットもアーカイブする」と［ワークツリーを消す…］を添えるか（済・取消にする確かめ） */
+/** 「つないだチャットもアーカイブする」と［ワークツリーを消す…］を添えるか（完了・取消にする確かめ） */
 export const closesTask = (p: TaskProposal): boolean => p.payload.kind === "done" || p.payload.kind === "cancel";
 
+/** 実行待ちにする・完了の確かめで見せるステップ（いまの回の実行のリスト。押せるかもこの数で決める） */
+export const currentRunSteps = (detail: Pick<TaskDetail, "task" | "steps">): TaskStep[] => stepsIn(detail.steps, detail.task.round, "run");
+
 /**
- * 押せない理由（押せれば null）: 済んだ確かめ・取消の理由が空・ステップのないタスク化。
+ * 押せない理由（押せれば null）: 済んだ確かめ・取消の理由が空・ステップのない「実行待ちにする」。
  * ステップの数は 1 件の画面が届いてから数える（届く前は数えず、押せばコアが確かめる）
  */
 export function acceptBlock(p: TaskProposal, input: { reason: string; steps: number | null }): string | null {
@@ -90,16 +94,13 @@ export function restoreMove(task: Pick<TaskSummary, "state">): { from: TaskState
 /** 1 件の画面に出す、まだ押されていない確かめ（新しい順） */
 export const pendingProposalsOf = (detail: Pick<TaskDetail, "proposals">): TaskProposal[] => detail.proposals.filter((p) => p.status === "pending");
 
-/** 済にする確かめが押されるのを待っている（全部チェックしたときの「済にしますか？」を重ねて出さない） */
-export const proposesDone = (detail: Pick<TaskDetail, "proposals">): boolean => pendingProposalsOf(detail).some((p) => p.payload.kind === "done");
+/** タスク候補に押されていない確かめのある候補があるか（あるときだけ、まだ押されていない確かめを読む） */
+export const candidateHasPending = (items: readonly Pick<CandidateItem, "pending_proposals">[]): boolean => items.some((i) => i.pending_proposals > 0);
 
-/** 受け箱に確かめ待ちの候補があるか（あるときだけ、まだ押されていない確かめを読む） */
-export const inboxHasPending = (items: readonly Pick<InboxItem, "pending_proposals">[]): boolean => items.some((i) => i.pending_proposals > 0);
-
-/** まだ押されていない確かめを、受け箱の候補（パス）ごとに分ける（タスクの確かめは除く。並びはそのまま） */
-export function proposalsByInbox(list: readonly TaskProposal[]): Map<string, TaskProposal[]> {
+/** まだ押されていない確かめを、タスク候補（パス）ごとに分ける（タスクの確かめは除く。並びはそのまま） */
+export function proposalsByCandidate(list: readonly TaskProposal[]): Map<string, TaskProposal[]> {
   const byPath = new Map<string, TaskProposal[]>();
-  for (const p of list) if (p.inbox_path !== null && p.status === "pending") byPath.set(p.inbox_path, [...(byPath.get(p.inbox_path) ?? []), p]);
+  for (const p of list) if (p.candidate_path !== null && p.status === "pending") byPath.set(p.candidate_path, [...(byPath.get(p.candidate_path) ?? []), p]);
   return byPath;
 }
 

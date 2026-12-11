@@ -1,21 +1,21 @@
-// ツールパネルのタスクの一覧のまとめ方（受け箱 → 状態ごと）と検索での絞り込み、操作の応答で一覧の値を直す関数
-import { compareTasks, LIST_STATE_ORDER, type TaskState } from "@shared/chat/chatTask";
+// ツールパネルのタスクの一覧のまとめ方（取り込み待ち → タスク候補 → タスクの状態ごと）と検索での絞り込み、操作の応答で一覧の値を直す関数
+import { compareTasks, TASK_STATES, type TaskState } from "@shared/chat/chatTask";
 import { matchesWords, taskNumberTexts } from "@shared/tasks/search";
-import type { InboxItem, PendingFolder, TaskBoard, TaskSearchResult, TaskSummary } from "@shared/tasks/types";
+import type { CandidateItem, PendingFolder, TaskBoard, TaskSearchResult, TaskSummary } from "@shared/tasks/types";
 
-/** 受け箱の見出し 1 つと、その中の受け箱にある候補 */
-export interface InboxHeadingView {
+/** タスク候補の見出し（タスク候補の中のフォルダ。画面では「フォルダ」と呼ぶ）1 つと、その中のまだ完了・取消にしていない候補 */
+export interface CandidateHeadingView {
   heading: string;
-  items: InboxItem[];
+  items: CandidateItem[];
 }
 
-export interface InboxView {
-  /** 直下の候補（見出しの外。受け箱にあるものだけ） */
-  loose: InboxItem[];
+export interface CandidateView {
+  /** 直下の候補（見出しの外。タスク候補にあるものだけ） */
+  loose: CandidateItem[];
   /** 見出し（候補のない見出しも。検索の間は当たった候補のある見出しだけ） */
-  headings: InboxHeadingView[];
+  headings: CandidateHeadingView[];
   /** 済んだ候補・やめた候補（見出しによらず 1 つにまとめる） */
-  closed: InboxItem[];
+  closed: CandidateItem[];
 }
 
 export interface StateGroupView {
@@ -26,34 +26,40 @@ export interface StateGroupView {
 export interface BoardView {
   /** 取り込み待ち（一覧のいちばん上。検索の間は番号・名前・フォルダの名前で当たったものだけ） */
   pending: PendingFolder[];
-  /** 受け箱（出す候補も見出しもなければ null） */
-  inbox: InboxView | null;
-  /** 状態のまとまり（LIST_STATE_ORDER の順。タスクのない状態は出さない） */
+  /** タスク候補（空でも出す。見出しの行の「＋」で入れるため。null は検索の間に当たりがないときだけ） */
+  candidates: CandidateView | null;
+  /** 「タスク」の大見出しの下の、状態のまとまり（流れの順 TASK_STATES。タスクのない状態は出さない） */
   groups: StateGroupView[];
 }
 
+/** タスク候補に出すもの（候補・フォルダ）があるか */
+const hasCandidate = (c: CandidateView): boolean => c.loose.length > 0 || c.headings.length > 0 || c.closed.length > 0;
+
 /**
- * 一覧を取り込み待ち・受け箱・状態のまとまりに分ける（並びはコアの返した順のまま。タスクは compareTasks・候補は名前の順）。
- * hits は検索の結果（null = 絞らない）。絞る間は当たりのない見出しを出さない。取り込み待ちはコアの検索に入らないので、words（探す言葉）でここで絞る
+ * 一覧を取り込み待ち・タスク候補・タスクの状態のまとまりに分ける（並びはコアの返した順のまま。タスクは compareTasks・候補は名前の順）。
+ * hits は検索の結果（null = 絞らない）。絞る間は当たりのないフォルダ・タスク候補を出さない。取り込み待ちはコアの検索に入らないので、words（探す言葉）でここで絞る
  */
 export function boardView(board: TaskBoard, hits: TaskSearchResult | null, words: readonly string[] = []): BoardView {
   const taskHit = (t: TaskSummary) => hits === null || hits.tasks.includes(t.number);
-  const inboxHit = (i: InboxItem) => hits === null || hits.inbox.includes(i.path);
-  const items = board.inbox.filter(inboxHit);
+  const candidateHit = (i: CandidateItem) => hits === null || hits.candidates.includes(i.path);
+  const items = board.candidates.filter(candidateHit);
   const open = items.filter((i) => i.state === "open");
-  const headings = board.inbox_headings
+  const headings = board.candidate_headings
     .map((heading) => ({ heading, items: open.filter((i) => i.heading === heading) }))
     .filter((h) => hits === null || h.items.length > 0);
-  const inbox: InboxView = { loose: open.filter((i) => i.heading === null), headings, closed: items.filter((i) => i.state !== "open") };
-  const hasInbox = inbox.loose.length > 0 || inbox.headings.length > 0 || inbox.closed.length > 0;
+  const candidates: CandidateView = { loose: open.filter((i) => i.heading === null), headings, closed: items.filter((i) => i.state !== "open") };
   const tasks = board.tasks.filter(taskHit);
-  const groups = LIST_STATE_ORDER.map((state) => ({ state, tasks: tasks.filter((t) => t.state === state) })).filter((g) => g.tasks.length > 0);
+  const groups = TASK_STATES.map((state) => ({ state, tasks: tasks.filter((t) => t.state === state) })).filter((g) => g.tasks.length > 0);
   const pending = hits === null ? board.pending : board.pending.filter((p) => matchesWords(words, [...taskNumberTexts(p.number), p.name, p.folder]));
-  return { pending, inbox: hasInbox ? inbox : null, groups };
+  return { pending, candidates: hits === null || hasCandidate(candidates) ? candidates : null, groups };
 }
 
-/** 一覧に出すものがないか（検索の間は当たりがないか） */
-export const isEmptyView = (view: BoardView): boolean => view.pending.length === 0 && view.inbox === null && view.groups.length === 0;
+/** 一覧に出すものがないか（検索の間は当たりがないか。タスク候補の見出しの行だけのときも空とみなし、空の画面の説明を出す） */
+export const isEmptyView = (view: BoardView): boolean => view.pending.length === 0 && (view.candidates === null || !hasCandidate(view.candidates)) && view.groups.length === 0;
+
+/** フォルダ（見出し）の中のタスク候補の数（入れ子のフォルダの中と、完了・取消も数える。フォルダを消す確かめに出す） */
+export const candidatesInFolder = (board: TaskBoard, heading: string): number =>
+  board.candidates.filter((i) => i.heading !== null && (i.heading === heading || i.heading.startsWith(`${heading}/`))).length;
 
 /** 操作の応答のタスクを一覧に入れる（同じ番号は置き換え、並びを直す） */
 export function withTask(board: TaskBoard, task: TaskSummary): TaskBoard {
@@ -67,14 +73,14 @@ export function withoutTask(board: TaskBoard, number: number): TaskBoard {
 }
 
 /** 操作の応答の候補を一覧に入れる（同じパスは置き換え、新しいものは後ろへ。並びは次に取り直したときにそろう） */
-export function withInboxItem(board: TaskBoard, item: InboxItem): TaskBoard {
-  const at = board.inbox.findIndex((i) => i.path === item.path);
-  const inbox = at < 0 ? [...board.inbox, item] : board.inbox.map((i, k) => (k === at ? item : i));
-  const headings = item.heading !== null && !board.inbox_headings.includes(item.heading) ? [...board.inbox_headings, item.heading] : board.inbox_headings;
-  return { ...board, exists: true, inbox, inbox_headings: headings };
+export function withCandidateItem(board: TaskBoard, item: CandidateItem): TaskBoard {
+  const at = board.candidates.findIndex((i) => i.path === item.path);
+  const candidates = at < 0 ? [...board.candidates, item] : board.candidates.map((i, k) => (k === at ? item : i));
+  const headings = item.heading !== null && !board.candidate_headings.includes(item.heading) ? [...board.candidate_headings, item.heading] : board.candidate_headings;
+  return { ...board, exists: true, candidates, candidate_headings: headings };
 }
 
-/** タスクにした・ゴミ箱に入れた候補を一覧から外す（見出しは残す） */
-export function withoutInboxItem(board: TaskBoard, path: string): TaskBoard {
-  return board.inbox.some((i) => i.path === path) ? { ...board, inbox: board.inbox.filter((i) => i.path !== path) } : board;
+/** タスク化した・ゴミ箱に入れた候補を一覧から外す（見出しは残す） */
+export function withoutCandidateItem(board: TaskBoard, path: string): TaskBoard {
+  return board.candidates.some((i) => i.path === path) ? { ...board, candidates: board.candidates.filter((i) => i.path !== path) } : board;
 }

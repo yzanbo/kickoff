@@ -5,9 +5,9 @@ import { readSetting, subscribeSetting, writeSetting } from "@/foundation/ui/sto
 import { NEW_CHAT_TITLE, type NewChatSeed } from "@/features/chat/ui";
 import type { ComposerDraft } from "./composerDraft";
 import { storage } from "./storage";
-import { NO_ATTACHMENTS, type NewChatDraft } from "./storedDrafts";
+import { NO_ATTACHMENTS, type DraftTask, type NewChatDraft } from "./storedDrafts";
 
-export type { NewChatDraft };
+export type { DraftTask, NewChatDraft };
 
 /** 作成先（どのプロジェクト・グループ・作業場所で始めるか） */
 export type NewChatDraftTarget = Pick<NewChatDraft, "projectId" | "group" | "worktree">;

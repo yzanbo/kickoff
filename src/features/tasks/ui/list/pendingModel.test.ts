@@ -6,9 +6,9 @@ import { importableOf, importChatsText, importFailureOf, importLabelOf, importNo
 const backup = { state: "running" as const, steps_total: 3, steps_checked: 1 };
 const chat = { id: 7, title: "0083_【仕様済】移したもの", archived: false };
 
-test("取り込み待ちの行: 控えがあれば［控えから戻す］、なければ［タスクにする］。同じ番号のタスクがあるものは取り込めない", () => {
+test("取り込み待ちの行: 控えがあれば［控えから戻す］、なければ［取り込む］。同じ番号のタスクがあるものは取り込めない", () => {
   assert.equal(importLabelOf({ backup }), "控えから戻す");
-  assert.equal(importLabelOf({ backup: null }), "タスクにする");
+  assert.equal(importLabelOf({ backup: null }), "取り込む");
   const list = [makePendingFolder("0001_写し", { duplicate: true }), makePendingFolder("0002_新しい")];
   assert.deepEqual(importableOf(list).map((p) => p.folder), ["0002_新しい"]);
 });

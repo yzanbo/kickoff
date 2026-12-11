@@ -1,0 +1,26 @@
+import "./StepProgressBar.css";
+import { progressRatioOf } from "@shared/tasks/steps";
+import type { TaskSummary } from "@shared/tasks/types";
+import { cx } from "@/foundation/ui/lib/cx";
+
+/**
+ * ステップの進みのバー（一覧の行の下の端と、1 件の画面のステップの欄の見出しの下。実行中・レビュー中で数えるステップがあるときだけ）。
+ * 数（5/12）は横に残すので、バーは見るだけ（読み上げには数を渡す）
+ */
+export function StepProgressBar({ task, className }: { task: Pick<TaskSummary, "state" | "steps_checked" | "steps_total">; className?: string }) {
+  const ratio = progressRatioOf(task.state, task.steps_checked, task.steps_total);
+  if (ratio === null) return null;
+  return (
+    <span
+      className={cx("task-progress", className)}
+      role="progressbar"
+      aria-label="ステップの進み"
+      aria-valuemin={0}
+      aria-valuemax={task.steps_total}
+      aria-valuenow={task.steps_checked}
+      aria-valuetext={`${task.steps_checked}/${task.steps_total}`}
+    >
+      <span className="task-progress-fill" style={{ width: `${Math.round(ratio * 100)}%` }} />
+    </span>
+  );
+}

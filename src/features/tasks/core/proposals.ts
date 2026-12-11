@@ -19,10 +19,10 @@ export interface ProposalHooks {
   archiveChats(project: Project, task: TaskRow): Promise<void>;
 }
 
-/** AI が出す確かめ（タスクか受け箱の候補のどちらか） */
+/** AI が出す確かめ（タスクかタスク候補のどちらか） */
 export interface ProposeInput {
   number: number | null;
-  inbox_path: string | null;
+  candidate_path: string | null;
   payload: ProposalPayload;
   note: string | null;
   chat_id: number | null;
@@ -31,9 +31,9 @@ export interface ProposeInput {
 export type TaskProposals = ReturnType<typeof createTaskProposals>;
 
 export function createTaskProposals(s: TaskService, edits: TaskEdits, hooks: ProposalHooks) {
-  const targetOf = (p: Pick<StoredProposal, "project_id" | "task_id" | "inbox_path">): ProposalTarget & { row: TaskRow | null } => {
+  const targetOf = (p: Pick<StoredProposal, "project_id" | "task_id" | "candidate_path">): ProposalTarget & { row: TaskRow | null } => {
     const row = p.task_id !== null ? (s.tasks.byId(p.task_id) ?? null) : null;
-    return { row, task: row, inbox: p.inbox_path !== null ? { state: s.inbox.get(p.project_id, p.inbox_path)?.state ?? "open" } : null };
+    return { row, task: row, candidate: p.candidate_path !== null ? { state: s.candidates.get(p.project_id, p.candidate_path)?.state ?? "open" } : null };
   };
   /** まだ押されていない確かめ（ない・ほかのプロジェクトのものは 404、済んだものは 409） */
   const pendingOf = (project: Project, id: number): StoredProposal => {
@@ -57,19 +57,19 @@ export function createTaskProposals(s: TaskService, edits: TaskEdits, hooks: Pro
     /** 出す（いまの状態で押せないものは断る。同じ種類のまだ押されていないものは置き換わる） */
     async propose(project: Project, input: ProposeInput): Promise<TaskProposal> {
       const row = input.number !== null ? s.require(project, input.number) : null;
-      if (input.inbox_path !== null) await s.inboxItem(project, input.inbox_path);
-      const target = targetOf({ project_id: project.id, task_id: row?.id ?? null, inbox_path: input.inbox_path });
+      if (input.candidate_path !== null) await s.candidateItem(project, input.candidate_path);
+      const target = targetOf({ project_id: project.id, task_id: row?.id ?? null, candidate_path: input.candidate_path });
       if (!proposalApplies(input.payload, target)) throw new Invalid("いまの状態では出せない確かめです");
-      const p = s.records.proposals.add({ project_id: project.id, task_id: row?.id ?? null, inbox_path: input.inbox_path, payload: input.payload, note: input.note, chat_id: input.chat_id });
+      const p = s.records.proposals.add({ project_id: project.id, task_id: row?.id ?? null, candidate_path: input.candidate_path, payload: input.payload, note: input.note, chat_id: input.chat_id });
       s.changed(project, row?.number ?? null);
       return publicProposal(p);
     },
 
-    /** 押す（取消は理由が要る。archive_chats なら済・取消のあと、つないだチャットもアーカイブする） */
+    /** 押す（取消は理由が要る。archive_chats なら完了・取消のあと、つないだチャットもアーカイブする） */
     async accept(project: Project, id: number, answer: ProposalAnswer): Promise<TaskProposal> {
       const p = pendingOf(project, id);
       const { row, ...target } = targetOf(p);
-      const gone = p.inbox_path !== null && (await s.inboxItem(project, p.inbox_path).then(() => false, () => true));
+      const gone = p.candidate_path !== null && (await s.candidateItem(project, p.candidate_path).then(() => false, () => true));
       // つなぎ替えは、人が先につないだ・チャットを移した・消したときも合わない
       const relinked = p.payload.kind === "relink_chat" && row !== null && !hooks.relinkApplies(project, row, p.payload.chat_id);
       if (gone || relinked || !proposalApplies(p.payload, target)) {
@@ -101,9 +101,9 @@ export function createTaskProposals(s: TaskService, edits: TaskEdits, hooks: Pro
             break;
         }
         if ((payload.kind === "done" || payload.kind === "cancel") && answer.archive_chats) await hooks.archiveChats(project, s.require(project, row.number));
-      } else if (p.inbox_path !== null) {
-        if (payload.kind === "inbox_done") await edits.inbox.setState(project, p.inbox_path, "done", opts);
-        if (payload.kind === "inbox_cancel") await edits.inbox.setState(project, p.inbox_path, "cancelled", { ...opts, reason: answer.cancel_reason ?? payload.reason });
+      } else if (p.candidate_path !== null) {
+        if (payload.kind === "candidate_done") await edits.candidates.setState(project, p.candidate_path, "done", opts);
+        if (payload.kind === "candidate_cancel") await edits.candidates.setState(project, p.candidate_path, "cancelled", { ...opts, reason: answer.cancel_reason ?? payload.reason });
       }
       s.records.proposals.resolve(id, "accepted");
       if (row) s.records.events.add(row.id, "user", { kind: "proposal", proposal_id: id, proposal: payload.kind, result: "accepted" });

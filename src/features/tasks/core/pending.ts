@@ -3,6 +3,7 @@ import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import { numberedChatTitle } from "@shared/tasks/importing";
 import { stripTaskMark, taskNameOf } from "@shared/tasks/names";
+import { progressCounts } from "@shared/tasks/steps";
 import type { PendingChat, PendingFolder } from "@shared/tasks/types";
 import { readTaskBackup, type TaskBackup } from "./backup";
 import type { FolderResolution } from "./folders";
@@ -40,13 +41,13 @@ export async function pendingFoldersOf(
   return pending.map((p, i) => {
     const backup = read[i] ?? null;
     const { name, mark } = stripTaskMark(taskNameOf(p.folder));
-    const steps = backup?.steps ?? [];
+    const progress = backup ? progressCounts(backup.steps, backup.round, backup.state) : null;
     return {
       folder: p.folder,
       number: p.number,
       name,
       mark,
-      backup: backup ? { state: backup.state, steps_total: steps.length, steps_checked: steps.filter((s) => s.checked_at).length } : null,
+      backup: backup && progress ? { state: backup.state, steps_total: progress.total, steps_checked: progress.checked } : null,
       duplicate: p.duplicate,
       chats: p.duplicate ? [] : (chats.get(p.number) ?? []),
     };

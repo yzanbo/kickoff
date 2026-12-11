@@ -12,6 +12,7 @@ import { cursorProvider } from "@/features/ai/core/providers/cursor/provider";
 import { geminiProvider } from "@/features/ai/core/providers/gemini/provider";
 import { PlannedProvider } from "@/features/ai/core/providers/planned";
 import type { AgentProvider } from "@/features/ai/core/providers/types";
+import { canAsk } from "./ask";
 import { capabilitiesOf, hasCapability } from "./capability";
 
 /** メソッドがあることで決まる「できる」と、そのメソッドの名前 */
@@ -49,6 +50,15 @@ test("できることは本物の実装なら表のとおり、対応予定の A
   const planned = new PlannedProvider("copilot", "GitHub Copilot", "copilot");
   assert.deepEqual(capabilitiesOf(planned), []);
   assert.equal(hasCapability(planned, "ask"), false);
+});
+
+test("1 回だけ聞けるか: コアの canAsk と画面が読む capabilities の ask は同じ値（対応予定・ask のない AI はどちらも聞けない）", () => {
+  const planned = new PlannedProvider("cursor", "Cursor", "cursor-agent");
+  const withoutAsk = Object.assign(new ClaudeProvider({ sdk: fakeClaudeSdk().sdk, executable: "claude" }), { ask: undefined });
+  for (const provider of [...realProviders(), planned, withoutAsk]) assert.equal(canAsk(provider), capabilitiesOf(provider).includes("ask"), provider.id);
+  assert.equal(canAsk(planned), false);
+  assert.equal(canAsk(withoutAsk), false);
+  assert.equal(canAsk(undefined), false);
 });
 
 const order = (c: ProviderCapability) => (["fork", "subagent_log", "commands", "models", "ask", "login", "sessions", "effort_default", "sandbox_off", "sandbox_diagnostics", "switch", "any_model", "fast_mode", "plan_usage", "pay_as_you_go", "credits", "actual_effort", "claude_code_tools", "wrapped_sandbox", "auto_pre_compact", "plan_approval", "workplace_resume", "mcp_stop_each", "mcp_status", "mcp_reconnect"] as const).indexOf(c);

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { formatTaskNumber } from "@shared/chat/chatTask";
-import { inboxItemName, inboxRelOf, isInboxCandidate, parseTaskFolder, safeTaskName, stripTaskMark, taskFolderItself, taskFolderName, taskFolderOfNotePath } from "./names";
+import { candidateItemName, candidateRelOf, isCandidateFile, latestReviewFile, parseTaskFolder, reviewFileName, safeTaskName, stripTaskMark, taskFolderItself, taskFolderName, taskFolderOfNotePath } from "./names";
 
 test("番号は 4 桁にそろえ、4 桁を超えたらそのまま。フォルダの名前は番号と名前を「_」でつなぐ", () => {
   assert.equal(formatTaskNumber(63), "0063");
@@ -10,7 +10,7 @@ test("番号は 4 桁にそろえ、4 桁を超えたらそのまま。フォル
   assert.equal(taskFolderName(63, "ツールパネルでタスクを管理する"), "0063_ツールパネルでタスクを管理する");
 });
 
-test("番号付きのフォルダだけを読む（4 桁以上の番号と「_」と名前。0 や番号のない名前はタスクにしない）", () => {
+test("番号付きのフォルダだけを読む（4 桁以上の番号と「_」と名前。0 や番号のない名前はタスクとして読まない）", () => {
   assert.deepEqual(parseTaskFolder("0063_ツールパネル"), { number: 63, name: "ツールパネル" });
   assert.deepEqual(parseTaskFolder("10000_大きい番号"), { number: 10000, name: "大きい番号" });
   assert.deepEqual(parseTaskFolder("0043_【取消】名前_下線も残す"), { number: 43, name: "【取消】名前_下線も残す" });
@@ -35,25 +35,33 @@ test("タスクの名前はファイル名に使えない文字を置き換え�
   assert.equal(safeTaskName("   "), null);
 });
 
-test("受け箱の候補は .md だけ。名前は拡張子を除いたもの", () => {
-  assert.equal(isInboxCandidate("思いつき.md"), true);
-  assert.equal(isInboxCandidate("見出し/思いつき.MD"), true);
-  assert.equal(isInboxCandidate("図.drawio"), false);
-  assert.equal(isInboxCandidate(".隠し.md"), false);
-  assert.equal(isInboxCandidate(".md"), false);
-  assert.equal(inboxItemName("見出し/思いつき.md"), "思いつき");
+test("タスク候補は .md だけ。名前は拡張子を除いたもの", () => {
+  assert.equal(isCandidateFile("思いつき.md"), true);
+  assert.equal(isCandidateFile("見出し/思いつき.MD"), true);
+  assert.equal(isCandidateFile("図.drawio"), false);
+  assert.equal(isCandidateFile(".隠し.md"), false);
+  assert.equal(isCandidateFile(".md"), false);
+  assert.equal(candidateItemName("見出し/思いつき.md"), "思いつき");
 });
 
-test("ノートのパスから受け箱の中か・どのタスクのフォルダのファイルか・フォルダそのものかを読む", () => {
-  assert.equal(inboxRelOf("タスク/受け箱/a.md"), "a.md");
-  assert.equal(inboxRelOf("タスク/受け箱"), "");
-  assert.equal(inboxRelOf("タスク/0063_a/b.md"), null);
+test("ノートのパスからタスク候補の中か・どのタスクのフォルダのファイルか・フォルダそのものかを読む", () => {
+  assert.equal(candidateRelOf("タスク/タスク候補/a.md"), "a.md");
+  assert.equal(candidateRelOf("タスク/タスク候補"), "");
+  assert.equal(candidateRelOf("タスク/0063_a/b.md"), null);
   assert.equal(taskFolderOfNotePath("タスク/0063_a/b.md"), "0063_a");
   assert.equal(taskFolderOfNotePath("タスク/0063_a/写し/c.md"), "0063_a");
   assert.equal(taskFolderOfNotePath("タスク/0063_a"), null);
-  assert.equal(taskFolderOfNotePath("タスク/受け箱/a.md"), null);
+  assert.equal(taskFolderOfNotePath("タスク/タスク候補/a.md"), null);
   assert.equal(taskFolderOfNotePath("開発履歴/0063_a/b.md"), null);
   assert.equal(taskFolderItself("タスク/0063_a"), "0063_a");
-  assert.equal(taskFolderItself("タスク/受け箱"), null);
+  assert.equal(taskFolderItself("タスク/タスク候補"), null);
   assert.equal(taskFolderItself("タスク/0063_a/b.md"), null);
+});
+
+test("レビューのファイル: 1 回目は「レビュー.md」・2 回目から番号付き。いちばん新しいのは番号のいちばん大きいもの", () => {
+  assert.deepEqual([1, 2, 10].map(reviewFileName), ["レビュー.md", "レビュー 2.md", "レビュー 10.md"]);
+  assert.equal(latestReviewFile(["仕様.md", "レビュー.md", "レビュー 10.md", "レビュー 2.md"]), "レビュー 10.md");
+  assert.equal(latestReviewFile(["レビュー.md", "メモ.md"]), "レビュー.md");
+  assert.equal(latestReviewFile(["レビュー 0.md", "レビュー2.md", "レビューの下書き.md", "レビュー.txt"]), null);
+  assert.equal(latestReviewFile([]), null);
 });

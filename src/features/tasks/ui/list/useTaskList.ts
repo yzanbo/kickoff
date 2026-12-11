@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { isClosedState, LIST_STATE_ORDER } from "@shared/chat/chatTask";
-import { inboxNotePath } from "@shared/tasks/names";
+import { isClosedState, TASK_STATES } from "@shared/chat/chatTask";
+import { candidateNotePath } from "@shared/tasks/names";
 import { queryWords } from "@shared/tasks/search";
-import { TASK_SEARCH_MAX, type InboxItem, type PendingFolder, type TaskSearchResult, type TaskState, type TaskSummary } from "@shared/tasks/types";
+import { TASK_SEARCH_MAX, type CandidateItem, type PendingFolder, type TaskSearchResult, type TaskState, type TaskSummary } from "@shared/tasks/types";
 import { useDebouncedSearch } from "@/foundation/ui/hooks/useDebouncedSearch";
 import { useFolds } from "@/foundation/ui/hooks/useFold";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
@@ -11,13 +11,20 @@ import { tasksApi } from "@/features/tasks/ui/api";
 import { boardView } from "@/features/tasks/ui/boardModel";
 import { taskChatStates } from "@/features/tasks/ui/chatDotModel";
 import { reloadTaskBoard, useTaskBoard } from "@/features/tasks/ui/stores";
-import { addInboxItem, inboxToTask } from "@/features/tasks/ui/taskActions";
+import { addCandidateItem, candidateToTask } from "@/features/tasks/ui/taskActions";
 import { openNoteFrom, type TaskNav } from "@/features/tasks/ui/taskNav";
 import { importPendingFolders, trashPendingFolder } from "./pendingActions";
 import { needsImportConfirm } from "./pendingModel";
 
 /** 右クリックした行 */
-export type ListMenuTarget = { kind: "task"; task: TaskSummary } | { kind: "inbox"; item: InboxItem } | { kind: "pending"; folder: PendingFolder };
+export type ListMenuTarget =
+  | { kind: "task"; task: TaskSummary }
+  | { kind: "candidate"; item: CandidateItem }
+  | { kind: "pending"; folder: PendingFolder }
+  /** 「タスク候補」の大見出しの行 */
+  | { kind: "candidates" }
+  /** タスク候補の中のフォルダの行（heading はタスク候補のフォルダからの相対） */
+  | { kind: "folder"; heading: string };
 
 /** 打つのが止まってから探すまで（ms） */
 const SEARCH_DELAY_MS = 250;
@@ -25,15 +32,16 @@ const SEARCH_DELAY_MS = 250;
 /** まとまりの開閉の覚え（ui:fold の place "tasks" の中のキー。プロジェクトごとに覚える） */
 export const foldKey = {
   pending: (projectId: number) => `${projectId}:pending`,
-  inbox: (projectId: number) => `${projectId}:inbox`,
-  closed: (projectId: number) => `${projectId}:inbox-closed`,
+  candidates: (projectId: number) => `${projectId}:candidates`,
+  tasks: (projectId: number) => `${projectId}:tasks`,
+  closed: (projectId: number) => `${projectId}:candidates-closed`,
   heading: (projectId: number, heading: string) => `${projectId}:heading:${heading}`,
   state: (projectId: number, state: TaskState) => `${projectId}:state:${state}`,
 };
 
 /**
  * タスクの一覧の状態と操作: 一覧の店・検索（空でなければコアで探し、届くまで前の絞り込みのまま）・まとまりの開閉（検索の間は開いて見せる）・
- * 右クリック・「＋」・行を押したとき（タスクは同じ欄で 1 件の画面、受け箱の候補はそのノート）・行の点（つながるチャットの状態。チャットの一覧の店から）
+ * 右クリック・タスク候補とフォルダの行の「＋」・行を押したとき（タスクは同じ欄で 1 件の画面、タスク候補はそのノート）・行の点（つながるチャットの状態。チャットの一覧の店から）
  */
 export function useTaskList(nav: TaskNav) {
   const { projectId } = nav;
@@ -50,15 +58,15 @@ export function useTaskList(nav: TaskNav) {
   const hits: TaskSearchResult | null = searching ? (search.results[0] ?? null) : null;
   // 初めての検索の結果が届くまでは出さない（全部を出してから絞ると行が跳ねる）
   const view = board.data && (!searching || hits) ? boardView(board.data, hits, queryWords(query)) : null;
-  const headings = board.data?.inbox_headings ?? [];
-  const keys = [foldKey.pending(projectId), foldKey.inbox(projectId), foldKey.closed(projectId), ...headings.map((h) => foldKey.heading(projectId, h)), ...LIST_STATE_ORDER.map((s) => foldKey.state(projectId, s))];
+  const headings = board.data?.candidate_headings ?? [];
+  const keys = [foldKey.pending(projectId), foldKey.candidates(projectId), foldKey.tasks(projectId), foldKey.closed(projectId), ...headings.map((h) => foldKey.heading(projectId, h)), ...TASK_STATES.map((s) => foldKey.state(projectId, s))];
   const folds = useFolds("tasks", keys);
   const isOpen = (key: string, defaultOpen = true) => searching || folds.isOpen(key, defaultOpen);
   const menu = useContextMenu<ListMenuTarget>();
   const chats = useProjectChatsWithNoteChats(projectId);
   const { stateOf } = useChatStates();
 
-  const openInbox = (item: InboxItem) => openNoteFrom(nav, inboxNotePath(item.path));
+  const openCandidate = (item: CandidateItem) => openNoteFrom(nav, candidateNotePath(item.path));
   return {
     projectId,
     board,
@@ -77,18 +85,18 @@ export function useTaskList(nav: TaskNav) {
     isOpen,
     /** 見えている開閉を逆にして覚える（検索の間に押すと、検索をやめたときにその開閉になる） */
     toggle: (key: string, defaultOpen = true) => folds.set(key, !isOpen(key, defaultOpen)),
-    /** 状態のまとまりがはじめに開いているか（済・取消は畳む） */
+    /** 状態のまとまりがはじめに開いているか（完了・取消は畳む） */
     stateOpenByDefault: (state: TaskState) => !isClosedState(state),
     openTask: nav.openTask,
-    openInbox,
-    /** 「＋」: 受け箱に候補を作って開く */
-    add: async () => {
-      const item = await addInboxItem(projectId);
-      if (item) openInbox(item);
+    openCandidate,
+    /** 「＋」: タスク候補を作って開く（heading のフォルダの中。null は直下） */
+    add: async (heading: string | null = null) => {
+      const item = await addCandidateItem(projectId, heading);
+      if (item) openCandidate(item);
     },
-    /** 候補をタスクにして、その 1 件の画面を開く */
-    makeTask: async (item: InboxItem) => {
-      const detail = await inboxToTask(projectId, item);
+    /** 候補をタスク化して、その 1 件の画面を開く */
+    makeTask: async (item: CandidateItem) => {
+      const detail = await candidateToTask(projectId, item);
       if (detail) nav.openTask(detail.task.number);
     },
     /** 取り込み待ちを 1 つ取り込んで、その 1 件の画面を開く（名前が変わるときだけ確かめる） */

@@ -1,17 +1,20 @@
-// タスクの AI のツールの変えるもの（edit_inbox・create_task・edit_task・check_step・link_chat）。どれも聞かずに使わせ、人か AI かは "ai" で残す。
-// AI に許す範囲（確定したステップは足すだけ・聞かずに移せるのは実行待ち → 実行中だけ・つなぐのは呼んだチャットだけ）は先に確かめ、合わないものは確かめ（propose_task）を案内する。
-// タスクを消す・ほかのチャットをつなぐ・受け箱の候補を済・取消にするのは入れない
+// タスクの AI のツールの変えるもの（edit_candidate・create_task・edit_task・check_step・link_chat）。どれも聞かずに使わせ、人か AI かは "ai" で残す。
+// AI に許す範囲（確定したステップは足すだけ・聞かずに移せる状態は flow.ts の aiCanMove・つなぐのは呼んだチャットだけ）は先に確かめ、合わないものは確かめ（propose_task）を案内する。
+// 作ったタスクには呼んだチャットをつなぐ（ほかのタスクにつながっていれば、つなぎ替えの確かめを出す）。
+// タスクを消す・ほかのチャットをつなぐ・タスク候補を完了・取消にするのは入れない
 import path from "node:path";
-import { TASK_STATE_LABELS, taskNumberLabel } from "@shared/chat/chatTask";
+import { TASK_STATE_LABELS, taskNumberLabel, type TaskState } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
-import { stepProgress } from "@shared/tasks/flow";
+import { aiCanMove, stepProgress } from "@shared/tasks/flow";
+import { countSteps, STEP_KIND_LABELS, stepsIn, type StepKind } from "@shared/tasks/steps";
 import { taskNameOf } from "@shared/tasks/names";
 import { positiveNumberOf, taskRefTarget } from "@shared/tasks/refs";
-import { TASK_TOOLS, type InboxEditKind, type TaskEditKind } from "@shared/tasks/tools";
+import { TASK_TOOLS, type CandidateEditKind, type TaskEditKind } from "@shared/tasks/tools";
 import { TASK_REF_KIND_LABELS, type TaskRefKind, type TaskStep } from "@shared/tasks/types";
 import type { AiTurn } from "@/foundation/core/aiTools/tool";
 import { approveTaskWrite, need, OTHER_PROJECT_LINK, otherProjectName, taskRef, toolTarget, type TaskToolDeps } from "./aiTaskBase";
+import { proposalText } from "./aiText";
 import type { TaskRow } from "./db/tasks";
 
 type Turn = Pick<AiTurn, "chatId" | "ask" | "workdir">;
@@ -25,6 +28,8 @@ type EditTaskInput = {
   text?: string;
   step_id?: number;
   after?: number | null;
+  step_kind?: StepKind;
+  texts?: string[];
   ref_kind?: TaskRefKind;
   target?: string;
   ref_project?: ProjectRef;
@@ -32,13 +37,30 @@ type EditTaskInput = {
   ref_id?: number;
   name?: string;
   reason?: string;
+  state?: TaskState;
 };
 
-/** 実行中にできないときの理由（実行待ちでないタスク。移せるのは人の確かめ。label は taskRef） */
-function startRefused(row: TaskRow, label: string): string {
-  if (row.state === "considering") return `${label}は検討中です。先にステップを下書きして、タスク化の確かめ（propose_task の confirm_steps）を出してください（実行待ちにするのは利用者）。`;
-  return `${label}は${TASK_STATE_LABELS[row.state]}です。続けるなら、戻す確かめ（propose_task の restore）を出してください（戻すのは利用者）。`;
+/** 聞かずに移せないときの理由と、代わりにすること（label は taskRef） */
+function moveRefused(row: TaskRow, to: TaskState, label: string): string {
+  const from = TASK_STATE_LABELS[row.state];
+  if (row.state === "considering" && (to === "ready" || to === "running")) {
+    return `${label}は検討中です。先にステップを下書きして、実行待ちにする確かめ（propose_task の confirm_steps）を出してください（実行待ちにするのは利用者）。`;
+  }
+  if (to === "done") return `${label}を完了にするのは利用者だけです（${from}のまま利用者に伝えてください）。`;
+  if (to === "cancelled") return `取消にするなら、propose_task の cancel で確かめを出してください（取消にするのは利用者）。`;
+  if (row.state === "cancelled") return `${label}は取消です。続けるなら、戻す確かめ（propose_task の restore）を出してください（戻すのは利用者）。`;
+  return `${label}は${from}なので、${TASK_STATE_LABELS[to]}には移せません。`;
 }
+
+/** 移したあとに次にすること（なければ空） */
+const AFTER_MOVE: Partial<Record<TaskState, string>> = {
+  review_waiting: "レビューを頼むか、そのまま完了にするかは利用者が決めます。",
+  reviewing:
+    "始めにいまの回のレビューのリストに見る観点を書き（edit_task の write_review_steps）、見たら check_step でチェックを入れます。コードは直さずに見て、指摘をタスクのフォルダのレビューのファイルに書き、終えたら確認待ちにしてください。",
+  confirming: "利用者がレビューの指摘を読んで、完了にするか直すか（検討中へ戻す）を決めます。",
+  considering:
+    "ステップの新しい回を始めました（実行のリストは空。前の回は残ります）。いちばん新しいレビューのファイルの指摘をもとに、新しい回の実行のステップを下書きして（edit_task の add_step）、実行待ちにする確かめ（propose_task の confirm_steps）を出してください。",
+};
 
 export function createTaskWrites(d: TaskToolDeps) {
   /**
@@ -54,57 +76,96 @@ export function createTaskWrites(d: TaskToolDeps) {
     return { target: taskRefTarget(owner.id, t.number, project.id), what: taskRef(t, otherProjectName(self, owner)) };
   };
 
-  /** label は taskRef（共通のチャットからほかのプロジェクトを指せば、番号の前にプロジェクトの名前） */
+  /** いまの回のステップ（label は taskRef。共通のチャットからほかのプロジェクトを指せば、番号の前にプロジェクトの名前） */
   const stepOf = (row: TaskRow, label: string, stepId: number): TaskStep => {
     const step = d.service.tasks.steps.get(row.id, stepId);
     if (!step) throw new Error(`${label}にステップ ID ${stepId} はありません（read_task で ID を確かめてください）`);
+    if (step.round !== row.round) throw new Error(`ステップ ID ${stepId} は前の回（${step.round} 回目）のものなので変えられません。いまの回（${row.round} 回目）のステップを使ってください`);
     return step;
   };
 
+  /**
+   * 作ったタスクに呼んだチャットをつなぐ（チャットで頼んで作ったタスクは、そのチャットで続けて扱うことが多いため）。どこにもつながっていなければ
+   * 聞かずにつなぎ、ほかのタスクにつながっていれば（親から引き継いだ・ファイルのチャットも）つなぎ替えの確かめ（relink_chat）を出す。
+   * ほかのプロジェクトのタスクにはつながない（共通のチャットから作ったとき）。結果の文に足す 1 文を返す
+   */
+  const linkCreated = async (self: Chat, project: Project, row: TaskRow): Promise<string> => {
+    if (self.project_id !== project.id) return "このチャットはほかのプロジェクトのチャットなので、このタスクにはつないでいません。";
+    const now = d.chats.linkOf(self);
+    if (!now) {
+      d.chats.link(project, row.number, self.id, "ai", false);
+      return "このチャットをこのタスクにつなぎました。";
+    }
+    const proposal = await d.proposals.propose(project, { number: row.number, candidate_path: null, payload: { kind: "relink_chat", chat_id: self.id }, note: null, chat_id: self.id });
+    return `このチャットは${taskRef(now.task)}につながっているので、${proposalText(proposal)}を出しました（押すのは利用者です。待たずに作業を続けてください）。`;
+  };
+
   return {
-    /** 受け箱の候補を足す・動かす・ゴミ箱へ入れる（ノートの操作の道なので、ノートのチャット・状態・確かめが付いていく） */
-    async inbox(input: { kind: InboxEditKind; project?: ProjectRef; title?: string; heading?: string | null; content?: string; path?: string }, turn: Turn): Promise<string> {
+    /** タスク候補を足す・動かす・ゴミ箱へ入れる（ノートの操作の道なので、ノートのチャット・状態・確かめが付いていく） */
+    async candidates(input: { kind: CandidateEditKind; project?: ProjectRef; title?: string; heading?: string | null; name?: string; content?: string; path?: string }, turn: Turn): Promise<string> {
       const { self, project } = toolTarget(d, turn, input.project);
-      const approve = (what: string) => approveTaskWrite(d, turn, self, project, TASK_TOOLS.inbox, input, what);
-      const inboxDir = d.service.inboxDirOf(project);
+      const approve = (what: string) => approveTaskWrite(d, turn, self, project, TASK_TOOLS.candidate, input, what);
+      const candidateDir = d.service.candidateDirOf(project);
       switch (input.kind) {
         case "add": {
           const title = need(input.title, "title", input.kind);
-          await approve(`受け箱に候補「${title}」を足す`);
-          const item = await d.structure.addInbox(project, { title, heading: input.heading ?? null, content: input.content }, "ai");
-          return `受け箱に候補「${item.path}」を足しました（ファイル: \`${path.join(inboxDir, item.path)}\`）。`;
+          await approve(`タスク候補「${title}」を足す`);
+          const item = await d.structure.addCandidate(project, { title, heading: input.heading ?? null, content: input.content }, "ai");
+          return `タスク候補「${item.path}」を足しました（ファイル: \`${path.join(candidateDir, item.path)}\`）。`;
         }
         case "move": {
           const rel = need(input.path, "path", input.kind);
           if (input.title === undefined && input.heading === undefined) throw new Error("kind: move には title か heading が要ります");
-          await d.service.inboxItem(project, rel);
-          await approve(`受け箱の候補「${rel}」を動かす`);
-          const item = await d.structure.moveInbox(project, rel, { title: input.title, heading: input.heading }, "ai");
-          return item.path === rel ? `受け箱の候補「${rel}」は、もともとその名前です。` : `受け箱の候補「${rel}」を「${item.path}」に動かしました（ノートのチャットと確かめも付いていきます）。`;
+          await d.service.candidateItem(project, rel);
+          await approve(`タスク候補「${rel}」を動かす`);
+          const item = await d.structure.moveCandidate(project, rel, { title: input.title, heading: input.heading }, "ai");
+          return item.path === rel ? `タスク候補「${rel}」は、もともとその名前です。` : `タスク候補「${rel}」を「${item.path}」に動かしました（ノートのチャットと確かめも付いていきます）。`;
         }
         case "trash": {
           const rel = need(input.path, "path", input.kind);
-          await d.service.inboxItem(project, rel);
-          await approve(`受け箱の候補「${rel}」をゴミ箱へ入れる`);
-          await d.structure.trashInbox(project, rel);
-          return `受け箱の候補「${rel}」を Kickoff のゴミ箱へ入れました（3 日は戻せます）。`;
+          await d.service.candidateItem(project, rel);
+          await approve(`タスク候補「${rel}」をゴミ箱へ入れる`);
+          await d.structure.trashCandidate(project, rel);
+          return `タスク候補「${rel}」を Kickoff のゴミ箱へ入れました（3 日は戻せます）。`;
+        }
+        case "add_folder": {
+          const heading = need(input.heading, "heading", input.kind);
+          await approve(`タスク候補のフォルダ「${heading}」を作る`);
+          const made = await d.structure.folders.add(project, heading, "ai");
+          return `タスク候補のフォルダ「${made}」を作りました（候補は edit_candidate の add・move の heading で入れます）。`;
+        }
+        case "rename_folder": {
+          const heading = need(input.heading, "heading", input.kind);
+          const name = need(input.name, "name", input.kind);
+          await d.structure.folders.existing(project, heading);
+          await approve(`タスク候補のフォルダ「${heading}」の名前を「${name}」に変える`);
+          const next = await d.structure.folders.rename(project, heading, name, "ai");
+          return next === heading ? `タスク候補のフォルダ「${heading}」は、もともとその名前です。` : `タスク候補のフォルダ「${heading}」を「${next}」に変えました（中の候補・ノートのチャット・確かめも付いていきます）。`;
+        }
+        case "trash_folder": {
+          const heading = need(input.heading, "heading", input.kind);
+          await d.structure.folders.existing(project, heading);
+          await approve(`タスク候補のフォルダ「${heading}」を中の候補ごとゴミ箱へ入れる`);
+          const rel = await d.structure.folders.trash(project, heading);
+          return `タスク候補のフォルダ「${rel}」を中の候補ごと Kickoff のゴミ箱へ入れました（3 日は戻せます）。`;
         }
       }
     },
 
-    /** タスクを作る（名前か受け箱の候補から。番号付きのフォルダを作って検討中に） */
-    async create(input: { project?: ProjectRef; name?: string; from_inbox?: string }, turn: Turn): Promise<string> {
+    /** タスクを作る（名前かタスク候補から。番号付きのフォルダを作って検討中に） */
+    async create(input: { project?: ProjectRef; name?: string; from_candidate?: string }, turn: Turn): Promise<string> {
       const { self, project } = toolTarget(d, turn, input.project);
       const name = input.name?.trim() || null;
-      const from = input.from_inbox?.trim() || null;
-      if ((name === null) === (from === null)) throw new Error("name か from_inbox のどちらか 1 つを渡してください");
-      if (from !== null && (await d.service.inboxItem(project, from)).state !== "open") throw new Error(`受け箱の候補「${from}」は済・取消なので、タスクにできません（戻すのは利用者）`);
-      await approveTaskWrite(d, turn, self, project, TASK_TOOLS.create, input, from !== null ? `受け箱の候補「${from}」からタスクを作る` : `タスク「${name}」を作る`);
-      const row = await d.structure.create(project, from !== null ? { from_inbox: from } : { name: name! }, "ai");
-      return `${taskRef(row, otherProjectName(self, project))}を作りました（検討中。フォルダ: \`${d.service.folderPathOf(project, row.folder)}\`）。番号と名前を利用者に伝えてください。このチャットでこのタスクの作業をするなら、link_chat でつないでください。`;
+      const from = input.from_candidate?.trim() || null;
+      if ((name === null) === (from === null)) throw new Error("name か from_candidate のどちらか 1 つを渡してください");
+      if (from !== null && (await d.service.candidateItem(project, from)).state !== "open") throw new Error(`タスク候補「${from}」は完了・取消なので、タスク化できません（戻すのは利用者）`);
+      await approveTaskWrite(d, turn, self, project, TASK_TOOLS.create, input, from !== null ? `タスク候補「${from}」をタスク化する` : `タスク「${name}」を作る`);
+      const row = await d.structure.create(project, from !== null ? { from_candidate: from } : { name: name! }, "ai");
+      const made = `${taskRef(row, otherProjectName(self, project))}を作りました（検討中。フォルダ: \`${d.service.folderPathOf(project, row.folder)}\`）。番号と名前を利用者に伝えてください。`;
+      return made + (await linkCreated(self, project, row));
     },
 
-    /** タスクを変える（ステップ・参考資料・名前・取消の理由・実行中にする） */
+    /** タスクを変える（ステップ・参考資料・名前・取消の理由・状態を移す） */
     async edit(input: EditTaskInput, turn: Turn): Promise<string> {
       const { self, project } = toolTarget(d, turn, input.project);
       const row = d.service.require(project, input.number);
@@ -113,17 +174,26 @@ export function createTaskWrites(d: TaskToolDeps) {
       switch (input.kind) {
         case "add_step": {
           const text = need(input.text, "text", input.kind);
-          if (input.after != null) stepOf(row, label, input.after);
-          await approve(`ステップに「${text}」を足す`);
-          const step = await d.edits.steps.add(project, row.number, text, input.after, "ai");
-          return `${label}にステップ「${step.text}」（ID ${step.id}）を足しました。`;
+          const kind = input.step_kind ?? "run";
+          const list = `${STEP_KIND_LABELS[kind]}のリスト`;
+          if (input.after != null && stepOf(row, label, input.after).kind !== kind) throw new Error(`ステップ ID ${input.after} は${list}にありません`);
+          await approve(`${list}に「${text}」を足す`);
+          const step = await d.edits.steps.add(project, row.number, text, input.after, "ai", kind);
+          return `${label}の${list}にステップ「${step.text}」（ID ${step.id}）を足しました。`;
+        }
+        case "write_review_steps": {
+          const texts = (input.texts ?? []).map((t) => t.trim()).filter(Boolean);
+          if (texts.length === 0) throw new Error("kind: write_review_steps には texts（見る観点を 1 つ以上）が要ります");
+          await approve(`レビューのリストを ${texts.length} 個の観点で書き直す`);
+          const written = await d.edits.steps.writeReview(project, row.number, texts, "ai");
+          return `${label}のいまの回（${row.round} 回目）のレビューのリストを書き直しました（ID ${written.map((s) => s.id).join("・")}）。見たら check_step でチェックを入れてください。`;
         }
         case "edit_step":
         case "remove_step": {
           const step = stepOf(row, label, need(input.step_id, "step_id", input.kind));
           const editing = input.kind === "edit_step";
-          // 確定したステップは足すだけ（完了条件を消されて「済にしますか？」が出ないように、消す・書き換えるは人が押す確かめ）
-          if (row.steps_confirmed_at !== null) {
+          // 確定した実行のステップは足すだけ（完了条件を黙って消されないように、消す・書き換えるは人が押す確かめ）。レビューのリストは AI の番に書くものなので聞かない
+          if (step.kind === "run" && row.steps_confirmed_at !== null) {
             throw new Error(`${label}のステップは確定済みなので、AI は${editing ? "書き換え" : "消せ"}ません。propose_task の edit_steps（${editing ? "replace" : "remove"}）で確かめを出してください（押すのは利用者）`);
           }
           if (editing) {
@@ -169,17 +239,19 @@ export function createTaskWrites(d: TaskToolDeps) {
           await d.edits.setCancelReason(project, row.number, reason, "ai");
           return `${label}の取消の理由を直しました。`;
         }
-        case "start": {
-          if (row.state === "running") return `${label}は、もう実行中です。`;
-          if (row.state !== "ready") throw new Error(startRefused(row, label));
-          await approve("状態を実行中にする");
-          await d.edits.setState(project, row.number, "running", "ai");
-          return `${label}を実行中にしました。`;
+        case "state": {
+          const to = need(input.state, "state", input.kind);
+          if (row.state === to) return `${label}は、もう${TASK_STATE_LABELS[to]}です。`;
+          if (!aiCanMove(row.state, to)) throw new Error(moveRefused(row, to, label));
+          await approve(`状態を${TASK_STATE_LABELS[to]}にする`);
+          await d.edits.setState(project, row.number, to, "ai");
+          d.turnNotes.moved(turn.chatId, project.id, row.number, to);
+          return `${label}を${TASK_STATE_LABELS[to]}にしました。${AFTER_MOVE[to] ?? ""}`;
         }
       }
     },
 
-    /** ステップのチェックを入れる・外す（実行中で全部入ったら、済の確かめを案内する） */
+    /** ステップのチェックを入れる・外す（実行中で実行のリスト・レビュー中でレビューのリストに全部入ったら、次へ移すよう案内する） */
     async check(input: { number: number; step_id: number; checked?: boolean; project?: ProjectRef }, turn: Turn): Promise<string> {
       const { self, project } = toolTarget(d, turn, input.project);
       const row = d.service.require(project, input.number);
@@ -189,12 +261,16 @@ export function createTaskWrites(d: TaskToolDeps) {
       if ((step.checked_at !== null) === checked) return `ステップ ID ${step.id} は、もうチェックが${checked ? "入っています" : "外れています"}。`;
       await approveTaskWrite(d, turn, self, project, TASK_TOOLS.check, input, `${label}のステップ ID ${step.id} のチェックを${checked ? "入れる" : "外す"}`);
       await d.edits.steps.check(project, row.number, step.id, checked, "ai");
-      const steps = d.service.tasks.steps.list(row.id);
-      const done = steps.filter((s) => s.checked_at !== null).length;
-      const all = d.service.require(project, row.number).state === "running" && done === steps.length;
+      const { checked: done, total } = countSteps(stepsIn(d.service.tasks.steps.list(row.id), row.round, step.kind));
+      const state = d.service.require(project, row.number).state;
+      const all = done === total && (step.kind === "run" ? state === "running" : state === "reviewing");
+      const next =
+        step.kind === "run"
+          ? "全部のステップにチェックが入りました。作業を終えたら、edit_task の state でレビュー待ち（review_waiting）にしてください（聞かずに移せます）。"
+          : "レビューのリストを全部見ました。指摘をレビューのファイルに書き終えたら、edit_task の state で確認待ち（confirming）にしてください（聞かずに移せます）。";
       return [
-        `${label}のステップ ID ${step.id}「${step.text}」のチェックを${checked ? "入れました" : "外しました"}（${stepProgress(done, steps.length)}）。`,
-        ...(all ? ["全部のステップにチェックが入りました。終わったなら、済の確かめ（propose_task の done）を出してください（済にするのは利用者）。"] : []),
+        `${label}の${STEP_KIND_LABELS[step.kind]}のリストのステップ ID ${step.id}「${step.text}」のチェックを${checked ? "入れました" : "外しました"}（${stepProgress(done, total)}）。`,
+        ...(all ? [next] : []),
       ].join("");
     },
 

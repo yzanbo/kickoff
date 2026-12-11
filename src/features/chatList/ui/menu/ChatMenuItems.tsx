@@ -10,7 +10,7 @@ import { openNewProject } from "@/features/projects/ui";
 import { DetachSubmenu } from "@/features/childChats/ui";
 import { manageImageHosts } from "@/features/remoteImages/ui";
 import { WorkplaceMoveItem } from "@/features/workplaceMove/ui";
-import { chatMenuActions, preloadChatMenuActions } from "./chatMenuActions";
+import { chatMenuActions, preloadChatMenuActions, type ChatMenuPlace } from "./chatMenuActions";
 import { askNewGroup, MoveToGroupItem, MoveToProjectItem } from "./MoveItems";
 
 /** 新しいチャットの既定の開き方（そのプロジェクトのチャットのパネルで、同じグループ・作業場所） */
@@ -27,6 +27,7 @@ const openNewChatAt = (place: NewChatPlace) => openTarget({ kind: "newChat", pro
  */
 export function ChatMenuItems({
   chat,
+  place: where,
   onOpen,
   onNewChat = openNewChatAt,
   onRename,
@@ -36,6 +37,8 @@ export function ChatMenuItems({
   after,
 }: {
   chat: Chat;
+  /** 右クリックした場所（上の機能の項目に渡す） */
+  place: ChatMenuPlace;
   /** 開く（サイドバー・ボードだけ。タブはもう開いているので渡さない） */
   onOpen?: (chat: Chat) => void;
   /** 同じグループ・作業場所で新しいチャットを始める（既定はそのプロジェクトのチャットのパネルで。タブは右クリックしたタブのペインで） */
@@ -128,7 +131,7 @@ export function ChatMenuItems({
       {/* 上の機能の項目（タスクにつなぐ・つなぎ替える・外す。chatMenuActions） */}
       {chatMenuActions.items().map(({ id, Items }) => (
         <Suspense key={id} fallback={null}>
-          <Items chat={chat} onClose={onClose} onError={onError} />
+          <Items chat={chat} place={where} onClose={onClose} onError={onError} />
         </Suspense>
       ))}
       {/* その他の組（あまり使わないので、しまう組のすぐ上に寄せる） */}

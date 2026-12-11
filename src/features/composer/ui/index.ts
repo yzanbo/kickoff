@@ -17,7 +17,7 @@ export { AttachButton } from "./AttachButton";
 export { PendingFileChips } from "./PendingFileChips";
 export { Composer } from "./Composer";
 export type { ComposerSend, OutgoingMessage } from "./composerModel";
-export { createNewChatDraft, discardNewChatDraft, draftTitleOf, newChatComposerDraft, newChatDraft, patchNewChatDraft, readNewChatDrafts, subscribeNewChatDrafts, useNewChatDraft, useNewChatDrafts, type NewChatDraft, type NewChatDraftTarget } from "./newChatDrafts";
+export { createNewChatDraft, discardNewChatDraft, draftTitleOf, newChatComposerDraft, newChatDraft, patchNewChatDraft, readNewChatDrafts, subscribeNewChatDrafts, useNewChatDraft, useNewChatDrafts, type DraftTask, type NewChatDraft, type NewChatDraftTarget } from "./newChatDrafts";
 
 /** ほかの機能も読む保存の設定（宣言は ./storage.ts） */
 export const composerSettings = { compact: storage.settings.compact } as const;

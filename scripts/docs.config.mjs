@@ -1,5 +1,5 @@
 // 文書の検査（scripts/check-docs.mjs）の決まり。上限は文書の役目ごとに決める
-// （ルートの CLAUDE.md 8KB・土台 6KB・機能 4KB と祖先と合わせて 20KB・docs/architecture.md 34KB（機能が 43 個に増えた分と、語彙の表の画面の部品の呼び名）・docs/features.md 73KB（機能が 43 個に増えた分とタスクの作る順ごとの行）・README 10KB）。
+// （ルートの CLAUDE.md 8KB・土台 6KB・機能 4KB と祖先と合わせて 20KB・docs/architecture.md 35.5KB（機能が 43 個に増えた分と、語彙の表の画面の部品の呼び名と、タスクの状態が 8 つになった分の呼び名と、タスクの新しいチャット・ブランチの名前の案・資料のウィンドウ）・docs/features.md 75.5KB（機能が 43 個に増えた分とタスクの作る順ごとの行と、ステップの回と 2 つのリストの行と、タスクの一覧の大見出し・タスク候補のフォルダ・進みのバーの行と、行を落として状態を移す行と、タスクの新しいチャット・AI が作ったタスクにつなぐ・ブランチの名前の案の行）・README 10KB）。
 // 違反は 1 つも残さない（緩める差し替え・基準線は持たない）
 
 import structure, { FEATURES } from "./structure.config.mjs";
@@ -10,8 +10,8 @@ export default {
   /** ファイルごとの上限（バイト）。上から最初に合ったものを当てる */
   limits: [
     { glob: "CLAUDE.md", bytes: 8192 },
-    { glob: "docs/architecture.md", bytes: 34816 },
-    { glob: "docs/features.md", bytes: 74752 },
+    { glob: "docs/architecture.md", bytes: 36352 },
+    { glob: "docs/features.md", bytes: 77312 },
     { glob: "README.md", bytes: 10240 },
     { glob: "mobile/README.md", bytes: 10240 },
     { glob: "src/foundation/*/CLAUDE.md", bytes: 6144 },

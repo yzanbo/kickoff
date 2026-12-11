@@ -105,7 +105,7 @@ test("「＋」で選べるチャット: このタスクのもの・アーカイ
   assert.deepEqual(chatsToPick(chats, 7, "", 2), { shown: [chats[1], chats[2]], more: 1 });
 });
 
-test("右クリックで選べるタスク: 一覧と同じ並び。探していなければ済・取消は出さず、数を返す", () => {
+test("右クリックで選べるタスク: 一覧と同じ並び。探していなければ完了・取消は出さず、数を返す", () => {
   const tasks = [
     makeTaskSummary(3, { name: "調べる", state: "done" }),
     makeTaskSummary(63, { name: "ツールパネル", state: "ready" }),
@@ -114,7 +114,7 @@ test("右クリックで選べるタスク: 一覧と同じ並び。探してい
     makeTaskSummary(2, { name: "検討", state: "considering" }),
   ];
   const numbers = (r: { shown: { number: number }[] }) => r.shown.map((t) => t.number);
-  assert.deepEqual(numbers(tasksToPick(tasks, "")), [9, 63, 2]);
+  assert.deepEqual(numbers(tasksToPick(tasks, "")), [2, 63, 9]);
   assert.equal(tasksToPick(tasks, "").closedHidden, 2);
   assert.deepEqual(numbers(tasksToPick(tasks, "63")), [63]);
   assert.deepEqual(numbers(tasksToPick(tasks, "0003")), [3]);

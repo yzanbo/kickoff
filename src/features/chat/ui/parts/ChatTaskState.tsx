@@ -6,7 +6,7 @@ import { Tag, TagButton } from "@/foundation/ui/kit/Tag";
 import { ToneChip } from "@/foundation/ui/kit/ToneChip";
 import { cx } from "@/foundation/ui/lib/cx";
 
-/** タスクの状態のバッジ（見るだけ。色は状態ごと。受け箱の済・取消の候補も同じ色で、文字だけ渡す） */
+/** タスクの状態のバッジ（見るだけ。色は状態ごと。完了・取消にしたタスク候補も同じ色で、文字だけ渡す） */
 export function TaskStateBadge({ state, label = TASK_STATE_LABELS[state] }: { state: TaskState; label?: string }) {
   return (
     <Tag className="chat-task-state" data-task-state={state}>
