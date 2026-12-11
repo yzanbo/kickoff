@@ -43,7 +43,7 @@ test("nextQueuedText: サブエージェントに「あとで」伝える指示�
   assert.equal(nextQueuedText(relay), "伝える → 調べもの: README も見て");
 });
 
-test("送信待ちの案内: 起動したときの確かめを待っている間は、決めるまで送らないことをほかより先に、短く伝える（詳しくは上の帯）", () => {
+test("送信待ちの案内: 起動したときの確かめを待っている間は、決めるまで送らないことをほかより先に、短く伝える（詳しくは入力欄の上の再開の確かめ）", () => {
   assert.equal(queuedHint(noStops, { busy: false, collapsed: true, held: true }), "決めるまで送りません");
   assert.equal(queuedHint(line0, { busy: false, collapsed: false, held: true }), "決めるまで送りません");
 });

@@ -1,8 +1,8 @@
-/* ==== 作業を止めたチャットの帯とステータスバーのチップ（RestartResumeBanner・RestartResumeStatusBarButton） ==== */
+/* ==== 入力欄の上の再開の確かめとステータスバーのチップ（RestartResumeConfirm・RestartResumeStatusBarButton） ==== */
 @layer feature {
-  /* 送信待ちの上の帯（RestartResumeBanner）: 決めるまで続けない・送らないことと、その場で決めるボタン。注意の色の薄い地 */
+  /* 送信待ちの上の再開の確かめ（RestartResumeConfirm）: 決めるまで続けない・送らないことと、その場で決めるボタン。注意の色の薄い地 */
 
-  .restart-resume-banner {
+  .restart-resume-confirm {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -11,30 +11,30 @@
     font-size: 12.5px;
   }
 
-  .restart-resume-banner-icon {
+  .restart-resume-confirm-icon {
     flex: none;
     color: var(--warn);
   }
 
-  .restart-resume-banner-text {
+  .restart-resume-confirm-text {
     flex: 1 1 260px;
     min-width: 0;
   }
 
-  .restart-resume-banner-note {
+  .restart-resume-confirm-note {
     margin-left: 4px;
     color: var(--warn);
   }
 
-  .restart-resume-banner-actions {
+  .restart-resume-confirm-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
   }
 
-  /* 送信待ちのないチャットの帯（作業の途中で止まったことだけを聞く）: 入力欄の上に、独り立ちの枠で置く */
+  /* 送信待ちのないチャットの再開の確かめ（作業の途中で止まったことだけを聞く）: 入力欄の上に、独り立ちの枠で置く */
 
-  .restart-resume-banner.standalone {
+  .restart-resume-confirm.standalone {
     margin-bottom: 6px;
     --notice-edge: 35%;
     --notice-radius: var(--radius);

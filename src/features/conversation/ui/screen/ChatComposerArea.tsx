@@ -9,7 +9,7 @@ import { appendToDraft, chatComposerDraft, Composer, composerPills, type Compose
 import type { ChatOptionsState } from "@/features/ai/ui";
 import type { PromptList } from "@/features/conversation/ui/promptList/promptHistory";
 import { PromptsChip } from "@/features/conversation/ui/promptList/PromptsChip";
-import { QueuedMessages, RestartResumeBanner } from "@/features/queue/ui";
+import { QueuedMessages, RestartResumeConfirm } from "@/features/queue/ui";
 import { TodoChip } from "@/features/conversation/ui/todo/TodoChip";
 import { childChatsApi, INHERIT_LABELS, inheritHelp, ChildCallNotice, ChildChatsChip, ChildCreatedNotice } from "@/features/childChats/ui";
 import { openCreatedChild, BusyNeighborsNotice, useBusyNeighbors, useChipsPortal } from "@/features/chat/ui";
@@ -127,7 +127,7 @@ export function ChatComposerArea({
       {chips}
     </>
   );
-  // 起動したときの再開の確かめ: 送信待ちを聞いていれば送信待ちの上に、作業の途中で止まったことだけなら入力欄の上に帯を出す
+  // 起動したときの再開の確かめ: 送信待ちを聞いていれば送信待ちの上に、作業の途中で止まったことだけなら入力欄の上に出す
   const resume = live.restart_resume;
   const queuedList = <QueuedMessages queue={live.queue} busy={busy} childChats={!noteOrArchived} resume={resume?.queued ? resume : null} />;
   // 外の入力欄（ノートの下）にも、送信待ちがあるかを知らせる（あれば、チャット欄と同じく送るものを送信待ちに足す）
@@ -142,8 +142,8 @@ export function ChatComposerArea({
       {/* チャット欄のすぐ上に、このチャットのサブエージェントなどをピルで並べる（外に描く先があればそこへ。一番下へ戻るボタンは流れの側に残す） */}
       {portal?.target ? createPortal(aboveComposer, portal.target) : aboveComposer}
       {/* 送信待ちの指示は入力欄のすぐ上（流れ → チャットの情報 → 次に送るもの → いま書いているもの の順。外に描く先があれば、そこの入力欄の上へ） */}
-      {/* 作業の途中で止まったことだけを聞いているときの帯は、送信待ち・入力欄の上（送信待ちと入力欄の 1 枚の枠を切らない） */}
-      {resume && !resume.queued && <RestartResumeBanner chatId={chat.id} resume={resume} standalone />}
+      {/* 作業の途中で止まったことだけを聞いているときの再開の確かめは、送信待ち・入力欄の上（送信待ちと入力欄の 1 枚の枠を切らない） */}
+      {resume && !resume.queued && <RestartResumeConfirm chatId={chat.id} resume={resume} standalone />}
       {/* プロジェクトの信頼の確かめは、送れないことが分かるよう送信待ち・入力欄のすぐ上 */}
       {trust.confirm}
       {portal?.queueTarget ? createPortal(queuedList, portal.queueTarget) : queuedList}

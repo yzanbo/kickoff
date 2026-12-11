@@ -1,4 +1,4 @@
-import "./RestartResumeBanner.css";
+import "./RestartResumeConfirm.css";
 import { History } from "lucide-react";
 import { restartResumeDialog, useRestartResumes } from "./restartResumes";
 

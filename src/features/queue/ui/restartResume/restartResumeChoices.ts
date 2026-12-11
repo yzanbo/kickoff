@@ -1,4 +1,4 @@
-// 起動したときの再開の確かめで選ぶもの（ダイアログとチャットの中の帯で共通）
+// 起動したときの再開の確かめで選ぶもの（ダイアログと入力欄の上の再開の確かめで共通）
 import { restartResumeActionLabel, type RestartResume, type RestartResumeAction } from "@shared/chat/chatLive";
 
 /** ダイアログで選ぶもの: 答え（送る / 続ける / 止めておく）と、決めずに残す「あとで」 */
@@ -29,6 +29,6 @@ export function resumeChoiceTip(choice: RestartResumeChoice, queued: boolean): s
         ? `${label}（送信待ちは残したまま「止めています」にします。止まった作業も続けません。あとから「自動で送る」・行の「すぐ送る」で送れます）`
         : `${label}（作業は止めたままにします。続けるときは、メッセージを送ってください）`;
     case "later":
-      return `${label}（いまは決めずに残します。続けず・送りません。チャットの入力欄の上の帯・ステータスバーの「決めていない再開」から決められます）`;
+      return `${label}（いまは決めずに残します。続けず・送りません。チャットの入力欄の上の再開の確かめ・ステータスバーの「決めていない再開」から決められます）`;
   }
 }

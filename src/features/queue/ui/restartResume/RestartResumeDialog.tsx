@@ -24,7 +24,7 @@ const SUMMARY_LABELS: Record<RestartResumeChoice, string> = { send: "送る", co
 /**
  * ダイアログ「前回の終了で止まったチャットがあります」: チャットごとに、止まったところ（最後の指示・AI の最後の返答・最後のツール）・
  * 止まったサブエージェント・送信待ちのすべてを開いて見られ、送る（送信待ちがあるチャットだけ）/ 続ける・続けてから送る（作業の途中で止まったチャットだけ）/
- * 止めておく・止めたまま / あとで を選ぶ。「チャットで見て決める」でそのチャットを開いて閉じる（そのチャットの入力欄の上の帯で決められる）。
+ * 止めておく・止めたまま / あとで を選ぶ。「チャットで見て決める」でそのチャットを開いて閉じる（そのチャットの入力欄の上の再開の確かめで決められる）。
  * 「あとで決める」・Esc は何も送らずに閉じる（決めていないものはそのまま残る）
  */
 export function RestartResumeDialog({ resumes, onClose }: { resumes: RestartResume[]; onClose: () => void }) {
@@ -136,7 +136,7 @@ function RestartResumeCard({
           type="button"
           className="link-button small restart-resume-open"
           onClick={onOpenChat}
-          title="このチャットを開いて、会話を見ながら決めます（入力欄の上の帯で決められます）。ほかのチャットの選択は送らずに閉じます"
+          title="このチャットを開いて、会話を見ながら決めます（入力欄の上の再開の確かめで決められます）。ほかのチャットの選択は送らずに閉じます"
         >
           チャットで見て決める <ArrowUpRight size={12} aria-hidden />
         </button>

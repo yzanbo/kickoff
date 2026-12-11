@@ -1,4 +1,4 @@
-import "./RestartResumeBanner.css";
+import "./RestartResumeConfirm.css";
 import { History } from "lucide-react";
 import type { RestartResumeAction, RestartResumeState } from "@shared/chat/chatLive";
 import { queueApi } from "@/features/queue/ui/api";
@@ -10,28 +10,28 @@ import { defaultResumeChoice, resumeActionsFor, resumeChoiceLabel, resumeChoiceT
 import { Notice } from "@/foundation/ui/kit/Notice";
 
 /**
- * 起動したときの再開の確かめを待っている間の帯と、その場で決めるボタン。送信待ちがあれば送信待ちの上（決めるまで送らない。
+ * 起動したときの再開の確かめを待っている間に出す行と、その場で決めるボタン。送信待ちがあれば送信待ちの上（決めるまで送らない。
  * 会話を見ながら、送信待ちを直す・消す・並べ替えてから決められる）、なければ入力欄の上（standalone。作業の途中で止まったことと、続けるか）
  */
-export function RestartResumeBanner({ chatId, resume, standalone = false }: { chatId: number; resume: RestartResumeState; standalone?: boolean }) {
+export function RestartResumeConfirm({ chatId, resume, standalone = false }: { chatId: number; resume: RestartResumeState; standalone?: boolean }) {
   const action = useAction<RestartResumeAction>();
   const answer = (a: RestartResumeAction) =>
     void action.run(a, async () => restartResumesStore.set(await queueApi("POST /api/restart-resumes", { body: { decisions: [{ chat_id: chatId, action: a }] } })));
   const primary = defaultResumeChoice(resume);
   return (
-    <Notice look={standalone ? "boxed" : "band"} className={cx("restart-resume-banner", standalone && "standalone")} role="status">
-      <History size={14} className="restart-resume-banner-icon" aria-hidden />
-      <span className="restart-resume-banner-text">
+    <Notice look={standalone ? "boxed" : "band"} className={cx("restart-resume-confirm", standalone && "standalone")} role="status">
+      <History size={14} className="restart-resume-confirm-icon" aria-hidden />
+      <span className="restart-resume-confirm-text">
         {resume.queued ? (
           <>
             前回の終了で残った送信待ちです。決めるまで送りません。
-            {resume.interrupted && <span className="restart-resume-banner-note">アプリの終了で、作業の途中で止まりました。</span>}
+            {resume.interrupted && <span className="restart-resume-confirm-note">アプリの終了で、作業の途中で止まりました。</span>}
           </>
         ) : (
           "前回の終了で、作業の途中で止まりました。"
         )}
       </span>
-      <span className="restart-resume-banner-actions">
+      <span className="restart-resume-confirm-actions">
         {resumeActionsFor(resume).map((a) => (
           <button
             key={a}
