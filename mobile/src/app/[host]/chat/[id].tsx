@@ -1,4 +1,4 @@
-// チャット: 会話（メインエージェントの発言・ツールの 1 行・終わり・子チャットのカード）・回答待ち（承認・質問）・AI が作業場所を移す予約・送信待ち・プロジェクトの信頼の確かめ・入力欄・ワークツリーの PR の印と片付けのボトムシート。見るだけの端末は読むだけ。
+// チャット: 会話（メインエージェントの発言・ツールの 1 行・終わり・子チャットのカード）・回答待ち（承認・質問）・AI が作業場所を移す予約・送信待ち・プロジェクトの信頼の確かめ・入力欄・ワークツリーの PR の印と片付けのボトムシート。
 // 子チャットのカードは読むだけで、押すとその子チャットを開く。子孫の回答待ちは入力欄の上の回答待ちの知らせで伝え、子チャットの作業の終わりからは「親チャットに渡す」
 // 見出し（チャット名）の長押しで「未読にする / 既読にする」、ボタンで既読にする設定では一番下に既読ボタン（既読なら既読の表示）
 import { useEffect, useMemo } from "react";
@@ -41,7 +41,7 @@ import { colors, ui } from "../../../ui/theme";
 export default function ChatScreen() {
   const { host, id } = useLocalSearchParams<{ host: string; id: string }>();
   const chatId = Number(id);
-  const { session, connection, state, access } = useHostState(host);
+  const { session, connection, state } = useHostState(host);
   const { chat, events, live, approvals, hasEarlier, streaming, error, loadEarlier } = useChat(session, chatId);
   const read = useReadState(session, chat, events, approvals.length > 0);
   const router = useRouter();
@@ -55,7 +55,6 @@ export default function ChatScreen() {
   // ワークツリーの PR の印（見出しの名前の下）と片付けのボトムシート（この端末でまだ開いていなければ 1 回だけひとりでに開く）
   const prNotice = chat ? prNoticeOf(state.prNotices, chat) : null;
   const prSheet = usePrNoticeSheet(host, session, state, prNotice);
-  const canWrite = access === "full";
   const running = chat?.status === "running";
   const client = session?.client;
   // 回答待ちを読んだ・変わったら、一覧にない質問の書きかけを消す（チャットを読む前は消さない）
@@ -129,9 +128,9 @@ export default function ChatScreen() {
           return (
             <Item
               item={item}
-              onPrompt={canWrite && client ? (t) => confirmPrompt(t, () => void client.api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: t, when: "later" } })) : undefined}
+              onPrompt={client ? (t) => confirmPrompt(t, () => void client.api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: t, when: "later" } })) : undefined}
               // 子チャットの、最後まで終わった作業の最後の返答を親チャットに渡す
-              onHandBack={canWrite && client && chat?.parent_chat_id != null && !chat.archived_at ? (turnEventId) => confirmHandBack((via) => client.api("POST /api/chats/:chatId/handoff", { params: { chatId }, body: { via, turn_event_id: turnEventId } })) : undefined}
+              onHandBack={client && chat?.parent_chat_id != null && !chat.archived_at ? (turnEventId) => confirmHandBack((via) => client.api("POST /api/chats/:chatId/handoff", { params: { chatId }, body: { via, turn_event_id: turnEventId } })) : undefined}
             />
           );
         }}
@@ -139,11 +138,11 @@ export default function ChatScreen() {
           <View style={{ gap: 10 }}>
             {streaming ? <Text style={[ui.text, { opacity: 0.8 }]}>{streaming}</Text> : running ? <Text style={ui.muted}>作業中…</Text> : null}
             {approvals.filter(answeredByCard).map((a) => (
-              <ApprovalCard key={a.id} hostId={host} approval={a} canAnswer={canWrite} onResolve={(d) => (client ? client.api("POST /api/approvals/:approvalId", { params: { approvalId: a.id }, body: d }) : Promise.resolve())} />
+              <ApprovalCard key={a.id} hostId={host} approval={a} onResolve={(d) => (client ? client.api("POST /api/approvals/:approvalId", { params: { approvalId: a.id }, body: d }) : Promise.resolve())} />
             ))}
-            {live?.workplace_move && <WorkplaceMoveCard move={live.workplace_move} onCancel={canWrite && client ? () => client.api("DELETE /api/chats/:chatId/workplace-move", { params: { chatId } }) : null} />}
+            {live?.workplace_move && <WorkplaceMoveCard move={live.workplace_move} onCancel={client ? () => client.api("DELETE /api/chats/:chatId/workplace-move", { params: { chatId } }) : null} />}
             {live && live.queue.messages.length > 0 && (
-              <QueueCard queue={live.queue} onRemove={canWrite && client ? (queueId) => void client.api("POST /api/chats/:chatId/queue", { params: { chatId }, body: { commands: [{ op: "remove", ids: [queueId] }] } }) : null} />
+              <QueueCard queue={live.queue} onRemove={client ? (queueId) => void client.api("POST /api/chats/:chatId/queue", { params: { chatId }, body: { commands: [{ op: "remove", ids: [queueId] }] } }) : null} />
             )}
           </View>
         }
@@ -158,9 +157,9 @@ export default function ChatScreen() {
       <ChildCallNotice calls={calls} onOpen={openChat} />
       {read.readPill && <ReadPill kind={read.readPill} onPress={read.markSeen} />}
       {notice !== "" && <Text style={[ui.error, { paddingHorizontal: 12 }]}>{notice}</Text>}
-      {trustConfirm && trust.value && <TrustConfirm trustConfirm={trustConfirm} found={trust.value.found} providerLabel={providerLabel} onSend={canWrite && client ? sendTrust : null} />}
+      {trustConfirm && trust.value && <TrustConfirm trustConfirm={trustConfirm} found={trust.value.found} providerLabel={providerLabel} onSend={client ? sendTrust : null} />}
       {prSheet.sheet}
-      {canWrite && client ? (
+      {client && (
         <Composer
           hostId={host}
           chatId={chatId}
@@ -172,8 +171,6 @@ export default function ChatScreen() {
           onCancel={() => client.api("POST /api/chats/:chatId/cancel", { params: { chatId } })}
           blocked={blockReason(trustConfirm, providerLabel)}
         />
-      ) : (
-        <Text style={[ui.muted, { padding: 12 }]}>この端末は「見るだけ」です（Mac の Kickoff の設定の「スマホ連携」で変えられます）</Text>
       )}
     </KeyboardAvoidingView>
   );
@@ -203,7 +200,7 @@ function confirmHandBack(hand: (via: HandoffVia) => Promise<unknown>) {
   ]);
 }
 
-/** 1 行。onPrompt: 図の中のボタンから届いた発言を送る（見るだけの端末では送らない）。onHandBack: 子チャットの作業の終わりから、親チャットに渡す */
+/** 1 行。onPrompt: 図の中のボタンから届いた発言を送る。onHandBack: 子チャットの作業の終わりから、親チャットに渡す */
 function Item({ item, onPrompt, onHandBack }: { item: Exclude<TimelineItem, { kind: "child" }>; onPrompt?: (text: string) => void; onHandBack?: (turnEventId: number) => void }) {
   switch (item.kind) {
     case "user":

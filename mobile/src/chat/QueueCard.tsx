@@ -1,4 +1,4 @@
-// 送信待ちのカード（並んでいる指示と、外すボタン。見るだけの端末は見えるだけ）
+// 送信待ちのカード（並んでいる指示と、外すボタン。つながる前は見えるだけ）
 import { Pressable, Text, View } from "react-native";
 import type { QueueState } from "@shared/chat/chatLive";
 import { colors, ui } from "../ui/theme";

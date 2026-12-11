@@ -1,4 +1,4 @@
-import type { Device, DeviceAccess, PairingState } from "@shared/devices/types";
+import type { Device, PairingState } from "@shared/devices/types";
 import { pairingLink } from "@shared/devices/pairing";
 import { devicesApi } from "@/features/devices/ui/api";
 import { useServerEvent } from "@/foundation/ui/api/events";
@@ -21,7 +21,7 @@ function useQrImage(text: string | null): string | null {
 export function useMobilePairing() {
   const pairing = useQuery("useMobilePairing.pairing", () => devicesApi("GET /api/pairing"));
   const devices = useQuery("useMobilePairing.devices", () => devicesApi("GET /api/devices"));
-  const action = useAction<"start" | "cancel" | "approve" | "deny" | "revoke" | "access">();
+  const action = useAction<"start" | "cancel" | "approve" | "deny" | "revoke">();
   const state = pairing.data;
 
   useServerEvent(["pairing", "devices"], (e) => {
@@ -41,8 +41,7 @@ export function useMobilePairing() {
     action,
     start: () => action.run("start", async () => set(await devicesApi("POST /api/pairing"))),
     cancel: () => action.run("cancel", async () => set(await devicesApi("DELETE /api/pairing"))),
-    approve: (id: string, access: DeviceAccess) => action.run("approve", async () => set(await devicesApi("POST /api/pairing/requests/:requestId/approve", { params: { requestId: id }, body: { access } }))),
-    setAccess: (device: Device, access: DeviceAccess) => action.run("access", () => devicesApi("PATCH /api/devices/:deviceId", { params: { deviceId: device.id }, body: { access } })),
+    approve: (id: string) => action.run("approve", async () => set(await devicesApi("POST /api/pairing/requests/:requestId/approve", { params: { requestId: id } }))),
     deny: (id: string) => action.run("deny", async () => set(await devicesApi("POST /api/pairing/requests/:requestId/deny", { params: { requestId: id } }))),
     revoke: async (device: Device) => {
       const ok = await confirm({

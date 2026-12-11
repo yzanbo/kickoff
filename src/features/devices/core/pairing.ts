@@ -1,7 +1,7 @@
 // スマホ連携のペアリング: この Mac の画面が使い捨ての番号を出し、端末が番号で頼み、Mac の画面で確かめてから端末のトークンを 1 回だけ渡す。
 // 番号・頼みはメモリにだけ持つ（アプリを終えたら消える）。端末は devices の店に hash で残る
 import { randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
-import { PAIRING_CODE_TTL_MS, type DeviceAccess, type PairingClaimResult, type PairingPollResult, type PairingRequest, type PairingState } from "@shared/devices/types";
+import { PAIRING_CODE_TTL_MS, type PairingClaimResult, type PairingPollResult, type PairingRequest, type PairingState } from "@shared/devices/types";
 import { MOBILE_DISABLED, MOBILE_DISABLED_MESSAGE } from "@shared/foundation/api/deviceRefusals";
 import type { BusEvent } from "@shared/foundation/contract";
 import type { Kernel } from "@/foundation/core/kernel";
@@ -115,10 +115,10 @@ export class PairingCenter {
   }
 
   /** Mac の画面で「つなぐ」を押した: 端末を作り、トークンを結果を聞かれるまで預かる。番号は使い終える */
-  approve(id: string, access: DeviceAccess = "full"): PairingState {
+  approve(id: string): PairingState {
     const request = this.pendingRequest(id);
     const token = randomBytes(32).toString("base64url");
-    const device = this.devices.create(request.name, token, access);
+    const device = this.devices.create(request.name, token);
     Object.assign(request, { status: "approved", token, deviceId: device.id, expiresAt: this.now() + PAIRING_CODE_TTL_MS });
     this.code = null;
     this.publish({ type: "devices" });

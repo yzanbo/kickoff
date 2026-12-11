@@ -6,7 +6,7 @@ import { blob, empty, route, type Contract } from "./route";
 const contract = {
   "GET /api/items": route<never, string[], { project_id?: number; open?: boolean; tag?: string[] }>({ access: "device" }),
   "POST /api/items": route<{ name: string }, { id: number }>({ status: 201 }),
-  "PATCH /api/items/:itemId": route<{ name: string }, { id: number }>({ access: "deviceRead" }),
+  "PATCH /api/items/:itemId": route<{ name: string }, { id: number }>({ access: "device" }),
   "DELETE /api/items/:itemId": empty(),
   "GET /api/items/:itemId/file/*": blob(),
   "GET /api/status": route<never, { ok: true }>(),

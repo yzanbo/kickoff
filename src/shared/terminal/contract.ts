@@ -1,5 +1,5 @@
 // 内蔵ターミナルの取り決め（ルートは src/features/terminal/core/routes/terminals.ts）。この Mac の画面のタブもスマホも、シェルを用意してから WebSocket でつなぐ。
-// 端末に開くのは一覧・始める・止める・つなぐ（見るだけの端末は一覧と WebSocket で見るだけ）
+// 端末に開くのは一覧・始める・止める・つなぐ（止められるのは自分が始めたシェルだけ）
 import { empty, raw, route, ws, type Contract } from "@shared/foundation/contract";
 import type { TerminalClientMessage, TerminalCreateBody, TerminalCreated, TerminalOwnerBody, TerminalRunning, TerminalServerMessage, TerminalTab } from "./types";
 

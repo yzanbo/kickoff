@@ -23,7 +23,7 @@ export default function ChatListScreen() {
   const router = useRouter();
   const { hosts } = useHosts();
   const record = hosts.find((h) => h.host_id === host);
-  const { session, connection, state, access, error } = useHostState(host);
+  const { session, connection, state, error } = useHostState(host);
   // ワークツリーの PR の印から開く片付けのボトムシート
   const prSheet = usePrNoticeSheet(host, session, state);
   const sections = useMemo(() => chatSections(state).map((s) => ({ ...s, data: s.rows })), [state]);
@@ -39,16 +39,13 @@ export default function ChatListScreen() {
         sections={sections}
         keyExtractor={(row) => String(row.chat.id)}
         contentContainerStyle={{ paddingBottom: 24 }}
-        // 見るだけの端末には作る操作を出さない（本体も断る）
-        ListHeaderComponent={access === "full" && target !== null ? <Button primary label="新しいチャット" onPress={() => router.push(`${base}/new?project=${target}`)} style={{ marginHorizontal: 16, marginTop: 12 }} /> : undefined}
+        ListHeaderComponent={target !== null ? <Button primary label="新しいチャット" onPress={() => router.push(`${base}/new?project=${target}`)} style={{ marginHorizontal: 16, marginTop: 12 }} /> : undefined}
         renderSectionHeader={({ section }) => (
           <View style={[ui.row, { paddingHorizontal: 16, paddingTop: 18, paddingBottom: 6, backgroundColor: colors.bg }]}>
             <Text style={[ui.muted, { flex: 1, fontWeight: "600" }]}>{section.project.name}</Text>
-            {access === "full" && (
-              <Pressable onPress={() => router.push(`${base}/new?project=${section.project.id}`)} hitSlop={10}>
-                <Text style={{ color: colors.accent }}>＋ 新しいチャット</Text>
-              </Pressable>
-            )}
+            <Pressable onPress={() => router.push(`${base}/new?project=${section.project.id}`)} hitSlop={10}>
+              <Text style={{ color: colors.accent }}>＋ 新しいチャット</Text>
+            </Pressable>
             <Pressable onPress={() => router.push(`${base}/terminals?project=${section.project.id}`)} hitSlop={10}>
               <Text style={{ color: colors.accent, marginLeft: 12 }}>ターミナル</Text>
             </Pressable>

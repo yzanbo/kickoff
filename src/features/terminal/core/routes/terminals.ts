@@ -43,11 +43,10 @@ const mayClose = (caller: Caller, owner: string | null) => caller.kind === "host
  * 内蔵ターミナルを API から使うルート（この Mac の画面のパネルのタブと、スマホのターミナル。
  * シェルはコアのプロセスにあるので、この Mac の画面もメインプロセスの IPC でなくここを通す）。
  * シェルはコアの TerminalSessions で動く。キーの入力・出力は WebSocket（細かく行き来するため。このルートだけ）。
- * 見るだけの端末は、一覧と WebSocket で見るだけで、シェルを作る・止める（403）・キーを送る（捨てる）はできない
  */
-/** つないだ端末（devices の店。ターミナルより上の機能なので形だけで受ける。名前と、打てるか） */
+/** つないだ端末（devices の店。ターミナルより上の機能なので形だけで受ける。名前と、まだつないでいるか） */
 export interface TerminalDevices {
-  get(id: number): { name: string; access: string } | null;
+  get(id: number): { name: string } | null;
 }
 
 export interface TerminalRouteDeps {
@@ -122,11 +121,8 @@ export function terminalRoutes({ projectParam, store, terminals, bus }: Terminal
     "GET /api/terminals/:key/ws": {
       run: ({ key, caller }) => {
         const clientId = `ws:${randomUUID()}`;
-        // 打てるかは送るたびに読み直す（つないだあとで「見るだけ」に変えた・取り消した端末の入力は捨てる）
-        const canType = () => {
-          if (caller.kind === "host") return true;
-          return store.devices.get(caller.deviceId)?.access === "full" && store.settings.get().mobile_enabled;
-        };
+        // まだつないでいるか（取り消した・スマホ連携をオフにした端末は false）。入力は送るたびに読み直し、切るより先に届いた入力も捨てる
+        const connected = () => caller.kind === "host" || (store.devices.get(caller.deviceId) !== null && store.settings.get().mobile_enabled);
         let unsubscribe = () => {};
         let closed = false;
         return {
@@ -134,7 +130,7 @@ export function terminalRoutes({ projectParam, store, terminals, bus }: Terminal
             // 端末を取り消した・スマホ連携をオフにしたら、つながったままの WebSocket も切る
             if (caller.kind === "device") {
               unsubscribe = bus.subscribe((e) => {
-                if ((e.type === "devices" && !store.devices.get(caller.deviceId)) || (e.type === "settings" && !e.settings.mobile_enabled)) ws.close();
+                if ((e.type === "devices" || e.type === "settings") && !connected()) ws.close();
               });
             }
             const send = (message: TerminalServerMessage) => ws.send(JSON.stringify(message));
@@ -160,11 +156,11 @@ export function terminalRoutes({ projectParam, store, terminals, bus }: Terminal
               return;
             }
             if (parsed.type === "input") {
-              if (canType()) terminals.write(key, parsed.data);
+              if (connected()) terminals.write(key, parsed.data);
               return;
             }
             // 大きさを変えるのは、この Mac の画面と、シェルの持ち主の端末だけ（この Mac の画面のタブを、スマホの小さな画面に合わせて崩さない）
-            if (canType() && (caller.kind === "host" || terminals.ownerOf(key) === ownerOf(caller))) terminals.resize(key, parsed.cols, parsed.rows);
+            if (connected() && (caller.kind === "host" || terminals.ownerOf(key) === ownerOf(caller))) terminals.resize(key, parsed.cols, parsed.rows);
           },
           onClose() {
             closed = true;

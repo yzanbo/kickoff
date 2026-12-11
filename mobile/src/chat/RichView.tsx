@@ -20,7 +20,7 @@ const MAX_HEIGHT_RATIO = 0.8;
 
 /**
  * 外のサイト（http・https。読み直した URL）を開く前に確かめる（題名・URL・警告はパソコンと同じ。text はリンクの文字）。
- * スマホはコアの「今後確認しない」の一覧を読まず、見るだけの端末もあるので、いつも確かめる
+ * スマホはコアの「今後確認しない」の一覧を読まないので、いつも確かめる
  */
 function confirmOpenLink(url: string, text: string) {
   const target = webLinkOf(url);

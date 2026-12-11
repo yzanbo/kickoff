@@ -10,7 +10,7 @@ import { colors, ui } from "../../ui/theme";
 export default function TerminalsScreen() {
   const { host, project } = useLocalSearchParams<{ host: string; project: string }>();
   const router = useRouter();
-  const { session, access } = useHostState(host);
+  const { session } = useHostState(host);
   const [tabs, setTabs] = useState<TerminalTab[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -56,7 +56,7 @@ export default function TerminalsScreen() {
         )}
         ListFooterComponent={
           <View style={{ gap: 8, marginTop: 8 }}>
-            {access === "full" ? <Button primary label="新しいシェルを開く" busy={busy} onPress={() => void start()} /> : <Text style={ui.muted}>この端末は「見るだけ」なので、ターミナルは見るだけです</Text>}
+            <Button primary label="新しいシェルを開く" busy={busy} onPress={() => void start()} />
             {error && <Text style={ui.error}>{error}</Text>}
           </View>
         }

@@ -8,8 +8,8 @@ export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
  * raw = 表に乗らないルート（ルートの処理が Response を返し、呼ぶ側は url だけ）
  */
 export type RouteKind = "json" | "form" | "blob" | "sse" | "ws" | "raw";
-/** だれに開くか（省けば「この Mac だけ」）。public = 認証の外。device = 端末（見るだけの端末は GET だけ）。deviceRead = 見るだけの端末も使える（GET 以外でも） */
-export type Access = "public" | "device" | "deviceRead";
+/** だれに開くか（省けば「この Mac だけ」）。public = 認証の外。device = つないだ端末にも開く */
+export type Access = "public" | "device";
 type SuccessStatus = 200 | 201 | 202 | 204;
 
 export interface RouteSpec<B = never, R = unknown, Q = never, K extends RouteKind = RouteKind> {

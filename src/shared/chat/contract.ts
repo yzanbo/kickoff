@@ -39,9 +39,9 @@ export const chatContract = {
   /** 名前・グループ・固定・アーカイブを変える（確かめを先にすべて済ませてから変える。作業中はアーカイブできない） */
   "PATCH /api/chats/:chatId": route<ChatPatch, Chat>({ access: "device" }),
   /** 確認した（未読を消す。event_id より新しい返答が届いていれば消さない。どちらもなければ残っている失敗も確認したにする。keep_failure なら失敗は残す） */
-  "POST /api/chats/:chatId/seen": route<{ event_id?: number; keep_failure?: boolean }, Chat>({ access: "deviceRead" }),
+  "POST /api/chats/:chatId/seen": route<{ event_id?: number; keep_failure?: boolean }, Chat>({ access: "device" }),
   /** 未読にする（次に開くまで残る。作業中・回答待ちは 409） */
-  "POST /api/chats/:chatId/unseen": route<never, Chat>({ access: "deviceRead" }),
+  "POST /api/chats/:chatId/unseen": route<never, Chat>({ access: "device" }),
   /** スマホが読むチャットの設定（設定の全体は端末に開かないので、要る項目だけ。変えるのはパソコンの設定の画面） */
   "GET /api/chat-settings": route<never, { read_timing: ReadTiming }>({ access: "device" }),
   /** 削除 = Kickoff のゴミ箱へ（子孫・記録・会話記録・添付ごと。作業中のものがあれば 409）。入れたゴミ箱の ID（@shared/trash の TrashedResult と同じ形） */

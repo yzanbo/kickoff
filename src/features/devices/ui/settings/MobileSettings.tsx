@@ -1,6 +1,6 @@
 import "./MobileSettings.css";
 import { Smartphone } from "lucide-react";
-import { DEVICE_ACCESS_HELP, DEVICE_ACCESS_LABELS, DEVICE_ACCESSES, type Device, type DeviceAccess, type PairingState } from "@shared/devices/types";
+import type { Device, PairingState } from "@shared/devices/types";
 import { errorMessage } from "@shared/foundation/errors";
 import { formatPairingCode } from "@shared/devices/pairing";
 import { devicesApi } from "@/features/devices/ui/api";
@@ -11,7 +11,6 @@ import { saveSettings, useAppSettings } from "@/foundation/ui/settings/appSettin
 import { CommitInput } from "@/foundation/ui/kit/CommitInput";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { Field } from "@/foundation/ui/kit/Field";
-import { Segmented } from "@/foundation/ui/kit/Segmented";
 import { MobileSwitches } from "./MobileSwitches";
 import { TailscaleGuide } from "./TailscaleGuide";
 import { useMobilePairing } from "./useMobilePairing";
@@ -46,7 +45,7 @@ export function MobileSettings() {
       {pairing.state && !off && <PairingPanel state={pairing.state} qr={pairing.qr} link={pairing.link} busy={pairing.action.busy !== null} onStart={pairing.start} onCancel={pairing.cancel} onApprove={pairing.approve} onDeny={pairing.deny} />}
       <ErrorText message={pairing.action.error} />
       <h3>つないだ端末</h3>
-      <DeviceList devices={pairing.devices} busy={pairing.action.busy !== null} onRevoke={pairing.revoke} onAccess={pairing.setAccess} />
+      <DeviceList devices={pairing.devices} busy={pairing.action.busy !== null} onRevoke={pairing.revoke} />
     </section>
   );
 }
@@ -58,7 +57,7 @@ interface PairingPanelProps {
   busy: boolean;
   onStart: () => void;
   onCancel: () => void;
-  onApprove: (id: string, access: DeviceAccess) => void;
+  onApprove: (id: string) => void;
   onDeny: (id: string) => void;
 }
 
@@ -72,16 +71,13 @@ function PairingPanel({ state, qr, link, busy, onStart, onCancel, onApprove, onD
         <div className="pairing-request-text">
           <strong>「{state.request.name}」をつなぎますか？</strong>
           <span className="muted small">
-            いま QR・番号を読んだ端末か確かめてください。心当たりがなければ断ってください。家族・共用の端末なら「見るだけでつなぐ」（チャットを読めますが、送る・答える・止めるはできません。あとで変えられます）。
+            いま QR・番号を読んだ端末か確かめてください。心当たりがなければ断ってください。つなぐと、この端末からチャットを送る・答える・止める・ターミナルを使うができます。自分の端末だけをつないでください。
           </span>
         </div>
         <button type="button" className="btn" disabled={busy} onClick={() => onDeny(state.request!.id)}>
           断る
         </button>
-        <button type="button" className="btn" disabled={busy} onClick={() => onApprove(state.request!.id, "read")}>
-          見るだけでつなぐ
-        </button>
-        <button type="button" className="btn btn-primary" disabled={busy} onClick={() => onApprove(state.request!.id, "full")}>
+        <button type="button" className="btn btn-primary" disabled={busy} onClick={() => onApprove(state.request!.id)}>
           つなぐ
         </button>
       </div>
@@ -121,17 +117,14 @@ function PairingPanel({ state, qr, link, busy, onStart, onCancel, onApprove, onD
   );
 }
 
-const ACCESS_OPTIONS = DEVICE_ACCESSES.map((value) => ({ value, label: DEVICE_ACCESS_LABELS[value], tip: DEVICE_ACCESS_HELP[value] }));
-
 interface DeviceListProps {
   devices: Device[];
   busy: boolean;
   onRevoke: (device: Device) => void;
-  onAccess: (device: Device, access: DeviceAccess) => void;
 }
 
-/** つないだ端末の一覧（できること（使える / 見るだけ）はここで変えられ、次の頼みから効く） */
-function DeviceList({ devices, busy, onRevoke, onAccess }: DeviceListProps) {
+/** つないだ端末の一覧（取り消すとすぐ使えなくなる） */
+function DeviceList({ devices, busy, onRevoke }: DeviceListProps) {
   if (devices.length === 0) return <p className="muted small">まだ端末をつないでいません。</p>;
   return (
     <ul className="device-list">
@@ -145,7 +138,6 @@ function DeviceList({ devices, busy, onRevoke, onAccess }: DeviceListProps) {
               {d.has_push && "・通知あり"}
             </span>
           </div>
-          <Segmented<DeviceAccess> label={`「${d.name}」ができること`} value={d.access} options={ACCESS_OPTIONS} onChange={(access) => onAccess(d, access)} />
           <button type="button" className="btn btn-danger" disabled={busy} onClick={() => onRevoke(d)}>
             取り消す
           </button>

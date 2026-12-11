@@ -1,4 +1,4 @@
-// AI が作業場所を移す予約のカード（取り消すと移らない。見るだけの端末は見えるだけ）
+// AI が作業場所を移す予約のカード（取り消すと移らない。つながる前は見えるだけ）
 import { Alert, Pressable, Text, View } from "react-native";
 import type { WorkplaceMoveReservation } from "@shared/chat/chatLive";
 import { workplaceMoveReservationText } from "@shared/workplaceMove/aiWorkplace";

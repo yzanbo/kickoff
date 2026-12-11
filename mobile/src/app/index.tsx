@@ -2,7 +2,6 @@
 import { useEffect, useState } from "react";
 import { Alert, FlatList, Pressable, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import { DEVICE_ACCESS_LABELS } from "@shared/devices/types";
 import type { HostRecord } from "../lib/hosts";
 import { useHosts, useHostSession } from "../state/hosts";
 import { Button } from "../ui/Button";
@@ -56,7 +55,6 @@ function HostRow({ host, onOpen, onRemove }: { host: HostRecord; onOpen: () => v
       <View style={ui.row}>
         <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: state.kind === "open" ? colors.ok : state.kind === "connecting" ? colors.warn : colors.ng }} />
         <Text style={ui.title}>{name}</Text>
-        {host.access === "read" && <Text style={ui.muted}>{DEVICE_ACCESS_LABELS.read}</Text>}
       </View>
       <Text style={ui.muted}>{host.url}</Text>
       {status && <Text style={ui.muted}>{status}</Text>}

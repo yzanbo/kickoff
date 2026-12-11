@@ -1,69 +1,68 @@
-DELETE /api/chats/:chatId/reconnect device
-DELETE /api/chats/:chatId/workplace-move device
-DELETE /api/projects/:projectId/note device
-DELETE /api/terminals/:key device
-GET /api/approvals device
-GET /api/chat-settings device
-GET /api/chats device
-GET /api/chats/:chatId device
-GET /api/chats/:chatId/child-cards device
-GET /api/chats/:chatId/trust device
-GET /api/chats/:id/tool-image device
-GET /api/devices/self device
-GET /api/events device
-GET /api/feed device
-GET /api/notes/defaults device
-GET /api/notes/search device
-GET /api/notes/users device
-GET /api/projects device
-GET /api/projects/:projectId/chats device
-GET /api/projects/:projectId/git/worktrees device
-GET /api/projects/:projectId/git/worktrees/info device
-GET /api/projects/:projectId/groups device
-GET /api/projects/:projectId/note device
-GET /api/projects/:projectId/note/ai-hidden/file/* device
-GET /api/projects/:projectId/note/ai-hidden/raw/* device
-GET /api/projects/:projectId/note/file/* device
-GET /api/projects/:projectId/note/raw/* device
-GET /api/projects/:projectId/notes device
-GET /api/projects/:projectId/trust device
-GET /api/restart-resumes device
-GET /api/search device
-GET /api/status device
-GET /api/terminals device
-GET /api/terminals/:key/ws device
-GET /api/uploads/:id device
-GET /api/worktree-prs device
-PATCH /api/chats/:chatId device
-POST /api/approvals/:approvalId device
-POST /api/chats/:chatId/background/:taskId/stop device
-POST /api/chats/:chatId/cancel device
-POST /api/chats/:chatId/children device
-POST /api/chats/:chatId/clear device
-POST /api/chats/:chatId/compact device
-POST /api/chats/:chatId/handoff device
-POST /api/chats/:chatId/messages device
-POST /api/chats/:chatId/queue device
-POST /api/chats/:chatId/queue/send device
-POST /api/chats/:chatId/seen deviceRead
-POST /api/chats/:chatId/subagents/:agentId/children device
-POST /api/chats/:chatId/unseen deviceRead
-POST /api/projects/:projectId/chats device
-POST /api/projects/:projectId/note/chat device
-POST /api/projects/:projectId/note/snapshot device
-POST /api/projects/:projectId/notes device
-POST /api/projects/:projectId/notes/ai-plan device
-POST /api/projects/:projectId/notes/from-chat device
-POST /api/projects/:projectId/notes/move device
-POST /api/projects/:projectId/terminals device
-POST /api/projects/:projectId/trust/mcps device
-POST /api/projects/:projectId/worktree-prs/:prNumber/cleanup device
-POST /api/projects/:projectId/worktree-prs/stop-watching device
-POST /api/restart-resumes device
-POST /api/uploads device
-PUT /api/chats/:chatId/queue/editing device
-PUT /api/devices/self/push deviceRead
-PUT /api/projects/:projectId/note device
-PUT /api/projects/:projectId/note/binary device
-PUT /api/projects/:projectId/trust device
-PUT /api/viewing deviceRead
+DELETE /api/chats/:chatId/reconnect
+DELETE /api/chats/:chatId/workplace-move
+DELETE /api/projects/:projectId/note
+DELETE /api/terminals/:key
+GET /api/approvals
+GET /api/chat-settings
+GET /api/chats
+GET /api/chats/:chatId
+GET /api/chats/:chatId/child-cards
+GET /api/chats/:chatId/trust
+GET /api/chats/:id/tool-image
+GET /api/events
+GET /api/feed
+GET /api/notes/defaults
+GET /api/notes/search
+GET /api/notes/users
+GET /api/projects
+GET /api/projects/:projectId/chats
+GET /api/projects/:projectId/git/worktrees
+GET /api/projects/:projectId/git/worktrees/info
+GET /api/projects/:projectId/groups
+GET /api/projects/:projectId/note
+GET /api/projects/:projectId/note/ai-hidden/file/*
+GET /api/projects/:projectId/note/ai-hidden/raw/*
+GET /api/projects/:projectId/note/file/*
+GET /api/projects/:projectId/note/raw/*
+GET /api/projects/:projectId/notes
+GET /api/projects/:projectId/trust
+GET /api/restart-resumes
+GET /api/search
+GET /api/status
+GET /api/terminals
+GET /api/terminals/:key/ws
+GET /api/uploads/:id
+GET /api/worktree-prs
+PATCH /api/chats/:chatId
+POST /api/approvals/:approvalId
+POST /api/chats/:chatId/background/:taskId/stop
+POST /api/chats/:chatId/cancel
+POST /api/chats/:chatId/children
+POST /api/chats/:chatId/clear
+POST /api/chats/:chatId/compact
+POST /api/chats/:chatId/handoff
+POST /api/chats/:chatId/messages
+POST /api/chats/:chatId/queue
+POST /api/chats/:chatId/queue/send
+POST /api/chats/:chatId/seen
+POST /api/chats/:chatId/subagents/:agentId/children
+POST /api/chats/:chatId/unseen
+POST /api/projects/:projectId/chats
+POST /api/projects/:projectId/note/chat
+POST /api/projects/:projectId/note/snapshot
+POST /api/projects/:projectId/notes
+POST /api/projects/:projectId/notes/ai-plan
+POST /api/projects/:projectId/notes/from-chat
+POST /api/projects/:projectId/notes/move
+POST /api/projects/:projectId/terminals
+POST /api/projects/:projectId/trust/mcps
+POST /api/projects/:projectId/worktree-prs/:prNumber/cleanup
+POST /api/projects/:projectId/worktree-prs/stop-watching
+POST /api/restart-resumes
+POST /api/uploads
+PUT /api/chats/:chatId/queue/editing
+PUT /api/devices/self/push
+PUT /api/projects/:projectId/note
+PUT /api/projects/:projectId/note/binary
+PUT /api/projects/:projectId/trust
+PUT /api/viewing

@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
-import { DEVICE_FORBIDDEN, DEVICE_READ_ONLY, MOBILE_DISABLED } from "@shared/foundation/api/deviceRefusals";
-import type { Device, PairingClaimResult, PairingPollResult} from "@shared/devices/types";
+import { DEVICE_FORBIDDEN, MOBILE_DISABLED } from "@shared/foundation/api/deviceRefusals";
+import type { PairingClaimResult, PairingPollResult } from "@shared/devices/types";
 import { openSse, sseType } from "@/foundation/core/testing/sse";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { AUTH, setup } from "@/app/core/testing/testServer";
@@ -39,38 +39,16 @@ test("端末: 知らないトークン・取り消した端末は 401。Tailscal
   assert.equal((await app.request("/api/status", { headers: DEVICE })).status, 401);
 });
 
-test("端末: 見るだけの端末は、見るルート・見ているものの知らせ・既読だけ使え、送る・答える・止めるは 403 と印で断る", async () => {
-  const { app, store, project, device, call, api } = withDevice();
-  store.devices.setAccess(device.id, "read");
+test("端末: 開いたルートは GET 以外も使え、閉じたルートは 403 と印で断る", async () => {
+  const { app, store, project } = withDevice();
   const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "c", status: "completed" });
   const req = (method: string, url: string, body?: unknown) =>
     app.request(url, { method, headers: { ...DEVICE, "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
-  assert.equal((await req("GET", `/api/chats/${chat.id}`)).status, 200);
   assert.equal((await req("PUT", "/api/viewing", { chat_id: chat.id, ci_project_id: null })).status, 204);
   assert.equal((await req("POST", `/api/chats/${chat.id}/seen`)).status, 200);
-  for (const [method, url] of [
-    ["POST", `/api/chats/${chat.id}/messages`],
-    ["POST", `/api/chats/${chat.id}/cancel`],
-    ["POST", "/api/approvals/x"],
-    ["POST", `/api/projects/${project.id}/chats`],
-    ["PUT", `/api/projects/${project.id}/note`],
-  ] as const) {
-    const res = await req(method, url, {});
-    assert.equal(res.status, 403, url);
-    assert.equal(((await res.json()) as { code: string }).code, DEVICE_READ_ONLY, url);
-  }
-  // 閉じたルートは、見るだけでも端末に開いていない印のまま
-  assert.equal(((await (await req("GET", "/api/settings")).json()) as { code: string }).code, DEVICE_FORBIDDEN);
-  // 自分を読める（できることが分かる）。この Mac の画面からは 400
-  const self = (await (await req("GET", "/api/devices/self")).json()) as Device;
-  assert.equal(self.access, "read");
-  assert.equal((await api("GET /api/devices/self")).status, 400);
-  // この Mac の画面で「使える」に戻すと、次の頼みから送れる（送るルートそのものの答えは 403 以外）
-  const updated = await api("PATCH /api/devices/:deviceId", { params: { deviceId: device.id }, body: { access: "full" } });
-  assert.equal((updated.body as Device).access, "full");
+  // 送るルートは 403 で断らない（中身の答えはルートしだい）
   assert.notEqual((await req("POST", `/api/chats/${chat.id}/messages`, {})).status, 403);
-  assert.equal((await api("PATCH /api/devices/:deviceId", { params: { deviceId: 999 }, body: { access: "read" } })).status, 404);
-  assert.equal((await call("PATCH", `/api/devices/${device.id}`, { access: "admin" })).status, 400);
+  assert.equal(((await (await req("GET", "/api/settings")).json()) as { code: string }).code, DEVICE_FORBIDDEN);
 });
 
 test("SSE: 端末には開いたルートの知らせだけを届け、この Mac の画面への頼み・閉じたルートの知らせは届けない", async () => {
@@ -117,7 +95,7 @@ test("ペアリング: Mac が番号を出し、端末が頼み、Mac で「つ�
   const waiting = (await api("GET /api/pairing")).body;
   assert.equal(waiting.request?.name, "Pixel 8");
 
-  const approved = (await api("POST /api/pairing/requests/:requestId/approve", { params: { requestId: claimed.body.request_id }, body: { access: "read" } })).body;
+  const approved = (await api("POST /api/pairing/requests/:requestId/approve", { params: { requestId: claimed.body.request_id } })).body;
   // 番号は使い終える
   assert.equal(approved.code, null);
   const result = await poll(app, claimed.body.request_id, claimed.body.secret);
@@ -129,7 +107,7 @@ test("ペアリング: Mac が番号を出し、端末が頼み、Mac で「つ�
   assert.equal((await app.request("/api/settings", { headers: { authorization: `Bearer ${result.token}` } })).status, 403);
   // 一覧に出し、トークンは出さない
   const devices = (await api("GET /api/devices")).body;
-  assert.deepEqual(devices.map((d) => [d.name, d.access]), [["Pixel 8", "read"]]);
+  assert.deepEqual(devices.map((d) => d.name), ["Pixel 8"]);
   assert.ok(!JSON.stringify(devices).includes(result.token));
   assert.ok(events.includes("pairing") && events.includes("devices"));
 

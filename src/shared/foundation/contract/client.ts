@@ -51,9 +51,9 @@ export function urlOf(key: string, input?: Input): string {
 }
 
 /** access が端末に開いたルートのキー（スマホの呼び手はこれで作る） */
-export type DeviceRouteKey<C extends Contract> = { [K in RouteKey<C>]: C[K] extends { readonly access: "device" | "deviceRead" } ? K : never }[RouteKey<C>];
+export type DeviceRouteKey<C extends Contract> = { [K in RouteKey<C>]: C[K] extends { readonly access: "device" } ? K : never }[RouteKey<C>];
 
 /** 端末に開いたルートだけの取り決め（型でも選ぶ） */
 export function deviceRoutesOf<C extends Contract>(contract: C): Pick<C, DeviceRouteKey<C>> {
-  return Object.fromEntries(Object.entries(contract).filter(([, spec]) => spec?.access === "device" || spec?.access === "deviceRead")) as Pick<C, DeviceRouteKey<C>>;
+  return Object.fromEntries(Object.entries(contract).filter(([, spec]) => spec?.access === "device")) as Pick<C, DeviceRouteKey<C>>;
 }

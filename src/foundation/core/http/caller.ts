@@ -3,7 +3,7 @@
 import type { Context } from "hono";
 
 /** 呼び主: この Mac（本体のトークン。画面の Cookie）か、つないだ端末（端末のトークン。端末の中身は devices の店で引く） */
-export type Caller = { kind: "host" } | { kind: "device"; deviceId: number; readOnly: boolean };
+export type Caller = { kind: "host" } | { kind: "device"; deviceId: number };
 
 const CALLER_KEY = "caller";
 

@@ -60,7 +60,7 @@ function appWith(projects: Project[] = []) {
   });
   const app = new Hono();
   app.use("*", (c, next) => {
-    setCaller(c, { kind: "device", deviceId: 3, readOnly: false });
+    setCaller(c, { kind: "device", deviceId: 3 });
     return next();
   });
   app.onError((err, c) => {
