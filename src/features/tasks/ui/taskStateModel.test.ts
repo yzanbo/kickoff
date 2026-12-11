@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { makeChat } from "@shared/chat/testing";
 import { makeWorktree } from "@shared/foundation/testing/data";
 import { makeTaskSummary } from "@shared/tasks/testing";
-import { allStepsChecked, closingChecksOf, closingChoicesOf, closingPicksOf, doneConfirmOf, firstLine, remainingWorktrees, stateActionsOf } from "./taskStateModel";
+import { allStepsChecked, closingChecksOf, fixBadgeLabel, closingChoicesOf, closingPicksOf, doneConfirmOf, firstLine, remainingWorktrees, stateActionsOf } from "./taskStateModel";
 
 const actions = (patch: Parameters<typeof makeTaskSummary>[1]) => stateActionsOf(makeTaskSummary(1, patch)).map((a) => [a.kind, a.to, a.label, a.disabled]);
 
@@ -64,6 +64,10 @@ test("レビュー待ちにしますか？の知らせ: 実行中で、ステッ
   assert.equal(allStepsChecked(makeTaskSummary(1, { state: "running", steps_total: 2, steps_checked: 1 })), false);
   assert.equal(allStepsChecked(makeTaskSummary(1, { state: "running", steps_total: 0, steps_checked: 0 })), false);
   assert.equal(allStepsChecked(makeTaskSummary(1, { state: "ready", steps_total: 1, steps_checked: 1 })), false);
+});
+
+test("「直し」のバッジ: 完了から戻したときだけ。2 回目から回数を添える", () => {
+  assert.deepEqual([0, 1, 2, 5].map(fixBadgeLabel), [null, "直し", "直し 2", "直し 5"]);
 });
 
 test("理由の 1 行目: 空の行を飛ばし、書かれていなければ null", () => {

@@ -77,7 +77,7 @@ test("タスク候補に入れた候補をタスク化する: 次の番号のフ
 });
 
 test("ステップを書いて実行待ちにし、実行・レビュー・確認を通って完了へ進める。取消には理由が要り、検討中へ戻すと実行待ちにし直すまで確定前", async () => {
-  const { api, projectId, create, patch, detail, readBackup } = setupTasks();
+  const { api, projectId, create, patch, detail, board, readBackup } = setupTasks();
   await create({ name: "流れ" });
   const step = (text: string, after?: number | null) => api("POST /api/projects/:projectId/tasks/:number/steps", { params: { projectId, number: 1 }, body: { text, after } });
   assert.equal((await api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number: 1 } })).status, 400);
@@ -114,8 +114,12 @@ test("ステップを書いて実行待ちにし、実行・レビュー・確�
   assert.equal((await patch(1, { state: "reviewing" })).body.task.state, "reviewing");
   assert.equal((await patch(1, { state: "done" })).status, 400);
   assert.equal((await patch(1, { state: "confirming" })).body.task.state, "confirming");
-  assert.equal((await patch(1, { state: "done" })).body.task.state, "done");
-  assert.equal((await patch(1, { state: "confirming" })).body.task.state, "confirming");
+  const done = (await patch(1, { state: "done" })).body.task;
+  assert.deepEqual([done.state, done.fix_count], ["done", 0]);
+  // 完了から戻すと「直し」を数える（一覧にも出る）
+  const reopened = (await patch(1, { state: "confirming" })).body.task;
+  assert.deepEqual([reopened.state, reopened.fix_count], ["confirming", 1]);
+  assert.equal((await board()).tasks[0].fix_count, 1);
   // 直すときは検討中へ戻す（ステップは確定前に戻り、チェックは残す）
   const back = (await patch(1, { state: "considering" })).body;
   assert.equal(back.task.steps_confirmed_at, null);

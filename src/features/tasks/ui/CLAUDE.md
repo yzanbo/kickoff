@@ -5,7 +5,7 @@
 ## 地図
 
 - `TasksViewPage.tsx`: 画面（登録は `projectViews.ts`・開く先 `task` は `openTargets.ts`）。一覧 `list/`（取り込み待ち `TaskPendingSection`・`TaskImportDialog`）か 1 件 `detail/`
-- `stores.ts`・`*Actions.ts`・`*Model.ts`・`chatMenu/`: 店・確かめ付きの操作・画面の計算・チャットの右クリック（chatList の `chatMenuActions`）
+- `stores.ts`・`*Actions.ts`・`*Model.ts`・`chatMenu/`・`parts/`: 店・確かめ付きの操作・画面の計算・チャットの右クリック（chatList の `chatMenuActions`）・小さな部品（「直し」のバッジ）
 - `proposal/`: 確かめのカード `ProposalCard`（状態と操作 `useProposalCard`）・ツールの行の下の部品 `ToolCards.tsx`（conversation の `toolRowViews` の `Card`）
 - `detail/TaskStartButton.tsx`: 頼むボタンとポップオーバー（状態と操作 `useTaskStart`・始める `startTask.ts`・キー `keys.ts`）
 - `settings/`: ⚙ の「タスクの頼み方」（節は `settingsSections.ts`）

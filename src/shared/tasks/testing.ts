@@ -23,6 +23,7 @@ export function makeTaskSummary(number: number, patch: Partial<TaskSummary> = {}
     steps_total: 0,
     steps_checked: 0,
     pending_proposals: 0,
+    fix_count: 0,
     ...patch,
   };
 }

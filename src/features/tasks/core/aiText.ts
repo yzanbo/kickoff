@@ -45,10 +45,16 @@ const LINK_TEXTS: Record<TaskLink, string> = {
   file: "チャット（タスクのフォルダの中のファイルのノートのチャット）",
 };
 
-/** 一覧の 1 行（「- 0063 名前［実行中・ステップ 3/12・押されていない確かめ 1］」。取消は理由も） */
+/** 一覧の 1 行（「- 0063 名前［実行中・ステップ 3/12・押されていない確かめ 1］」。完了から戻したタスクは回数、取消は理由も） */
 export function taskListLine(t: TaskSummary): string {
   const progress = stepProgress(t.steps_checked, t.steps_total);
-  const marks = [TASK_STATE_LABELS[t.state], progress && `ステップ ${progress}`, t.pending_proposals > 0 && `押されていない確かめ ${t.pending_proposals}`, t.folder_missing && "フォルダが見つからない"].filter(Boolean);
+  const marks = [
+    TASK_STATE_LABELS[t.state],
+    t.fix_count > 0 && `完了から戻した ${t.fix_count} 回`,
+    progress && `ステップ ${progress}`,
+    t.pending_proposals > 0 && `押されていない確かめ ${t.pending_proposals}`,
+    t.folder_missing && "フォルダが見つからない",
+  ].filter(Boolean);
   const reason = t.state === "cancelled" && t.cancel_reason ? ` 取消の理由: ${oneLine(t.cancel_reason)}` : "";
   return `- ${taskTitle(t)}［${marks.join("・")}］${reason}`;
 }

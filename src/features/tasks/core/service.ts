@@ -182,7 +182,7 @@ export function createTaskService(deps: TaskServiceDeps) {
     return { scan, resolution, backups, backupNumbers, tasks: known.map((t) => renamed.get(t.id) ?? t) };
   };
 
-  const summarize = (t: TaskRow, folderFound: boolean, counts: { total: number; checked: number } | undefined, pending: number): TaskSummary => ({
+  const summarize = (t: TaskRow, folderFound: boolean, counts: { total: number; checked: number } | undefined, pending: number, fixes: number): TaskSummary => ({
     number: t.number,
     name: taskNameOf(t.folder),
     folder: t.folder,
@@ -194,6 +194,7 @@ export function createTaskService(deps: TaskServiceDeps) {
     steps_total: counts?.total ?? 0,
     steps_checked: counts?.checked ?? 0,
     pending_proposals: pending,
+    fix_count: fixes,
   });
 
   const candidateItemOf = (rel: string, row: CandidateRow | undefined, pending: number, events: readonly StoredCandidateEvent[]): CandidateItem => ({
@@ -217,18 +218,17 @@ export function createTaskService(deps: TaskServiceDeps) {
       row = require(project, number);
       found = resolution.found.get(row.id) != null;
     }
-    const pending = records.proposals.pending({ taskId: row.id }).length;
-    return { row, summary: summarize(row, found, tasks.stepCountOf(row.id), pending) };
+    return { row, summary: summarize(row, found, tasks.stepCountOf(row.id), records.proposals.pending({ taskId: row.id }).length, records.events.fixCountOf(row.id)) };
   };
 
   /** 一覧のうち取り込み待ちの中身を除いたものと、そのとき置き場を読んだ結果（AI の一覧は、取り込み待ちの数と探すのにタスク候補だけを使う） */
   const overview = async (project: Project): Promise<{ board: Omit<TaskBoard, "pending">; sync: TaskSync }> => {
     const found = await sync(project);
-    const counts = tasks.stepCounts(project.id);
+    const [counts, fixes] = [tasks.stepCounts(project.id), records.events.fixCounts(project.id)];
     const proposals = records.proposals.pending({ projectId: project.id });
     const byTask = countBy(proposals, (p) => p.task_id);
     const byCandidate = countBy(proposals, (p) => p.candidate_path);
-    const list = found.tasks.map((t) => summarize(t, found.resolution.found.get(t.id) != null, counts.get(t.id), byTask.get(t.id) ?? 0)).sort(compareTasks);
+    const list = found.tasks.map((t) => summarize(t, found.resolution.found.get(t.id) != null, counts.get(t.id), byTask.get(t.id) ?? 0, fixes.get(t.id) ?? 0)).sort(compareTasks);
     const rows = new Map(candidates.list(project.id).map((r) => [r.path, r]));
     const events = new Map<string, StoredCandidateEvent[]>();
     for (const e of candidates.events(project.id)) {

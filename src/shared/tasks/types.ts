@@ -63,6 +63,8 @@ export interface TaskSummary {
   steps_checked: number;
   /** まだ押されていない確かめの数 */
   pending_proposals: number;
+  /** 完了から戻した回数（「直し」のバッジ。記録の状態の移り変わりから数え、もう一度完了にしても減らない。0 ならバッジを出さない） */
+  fix_count: number;
 }
 
 /** タスク候補の状態（open = タスク候補にある。完了・取消にしても .md は動かさない） */

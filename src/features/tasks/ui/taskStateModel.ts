@@ -56,6 +56,9 @@ export function doneConfirmOf(task: Pick<TaskSummary, "number" | "name" | "steps
 export const allStepsChecked = (task: Pick<TaskSummary, "state" | "steps_total" | "steps_checked">): boolean =>
   task.state === "running" && task.steps_total > 0 && task.steps_checked >= task.steps_total;
 
+/** 「直し」のバッジの文（完了から戻した回数。1 回目は「直し」、2 回目から「直し 2」。戻していなければ null） */
+export const fixBadgeLabel = (count: number): string | null => (count <= 0 ? null : count === 1 ? "直し" : `直し ${count}`);
+
 /** 取消の理由の 1 行目（一覧の行に薄く出す。書かれていなければ null） */
 export function firstLine(text: string | null): string | null {
   const line = text?.split("\n").find((l) => l.trim() !== "");

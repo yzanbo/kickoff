@@ -12,6 +12,7 @@ import { formatDayTime } from "@/foundation/ui/lib/time";
 import { StatusSlot, summaryState, TaskStateBadge } from "@/features/chat/ui";
 import type { CandidateView, StateGroupView } from "@/features/tasks/ui/boardModel";
 import { chatStatesTip } from "@/features/tasks/ui/chatDotModel";
+import { FixBadge } from "@/features/tasks/ui/parts/FixBadge";
 import { ProposalCard } from "@/features/tasks/ui/proposal/ProposalCard";
 import { candidateHasPending, proposalsByCandidate } from "@/features/tasks/ui/proposal/proposalModel";
 import { usePendingProposals } from "@/features/tasks/ui/stores";
@@ -43,7 +44,7 @@ function ChatStatesMark({ states }: { states: readonly AgentState[] | undefined 
   );
 }
 
-/** タスクの行（番号・名前・ステップの進み・チャットの状態の点・押されていない確かめの印。取消は名前の下に理由の 1 行目）。運んでほかのタスクの参考資料の欄へ落とせる */
+/** タスクの行（番号・名前・「直し」のバッジ・ステップの進み・チャットの状態の点・押されていない確かめの印。取消は名前の下に理由の 1 行目）。運んでほかのタスクの参考資料の欄へ落とせる */
 function TaskRow({ s, task }: { s: TaskListState; task: TaskSummary }) {
   const progress = stepProgress(task.steps_checked, task.steps_total);
   const reason = task.state === "cancelled" ? firstLine(task.cancel_reason) : null;
@@ -65,6 +66,7 @@ function TaskRow({ s, task }: { s: TaskListState; task: TaskSummary }) {
         <span className="task-row-name">{task.name}</span>
         {reason && <span className="task-row-reason muted">{reason}</span>}
       </span>
+      <FixBadge count={task.fix_count} />
       {task.folder_missing && (
         <span className="task-row-mark muted" data-tip="フォルダが見つかりません（名前を変えた・動かした・ゴミ箱に入れたあと、見つけ直せませんでした）">
           <FolderX size={13} aria-label="フォルダが見つかりません" />
