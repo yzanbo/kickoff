@@ -19,7 +19,7 @@ import { TaskSteps } from "./TaskSteps";
 
 /**
  * 1 件の画面（一覧と同じ欄に出す）: 見出し（戻る・番号と名前・状態）・頼むボタン（調べる・実行する・続ける・レビューを頼む）・取消の理由・知らせ（確認待ちはレビューのファイル）・
- * AI の確かめ・ステップ・参考資料・ファイル・チャット・記録。
+ * AI の確かめ・ファイル・参考資料・チャット・ステップ・記録（ツールパネルと右の欄で同じ並び）。
  * 読めなければ（消したタスクなど）理由と一覧へ戻るボタン
  */
 export function TaskDetailView({ nav, number }: { nav: TaskNav; number: number }) {
@@ -63,10 +63,10 @@ export function TaskDetailView({ nav, number }: { nav: TaskNav; number: number }
         <TaskNotices projectId={nav.projectId} task={task} />
         <TaskReviewFile nav={nav} task={task} />
         <TaskProposals detail={data} />
-        <TaskSteps projectId={nav.projectId} detail={data} />
-        <TaskRefs nav={nav} detail={data} />
         <TaskFiles nav={nav} task={task} />
+        <TaskRefs nav={nav} detail={data} />
         <TaskChats nav={nav} detail={data} />
+        <TaskSteps projectId={nav.projectId} detail={data} />
         <TaskHistory events={data.events} />
       </div>
     </div>
