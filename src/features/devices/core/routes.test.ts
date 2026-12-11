@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
 import { DEVICE_FORBIDDEN, MOBILE_DISABLED } from "@shared/foundation/api/deviceRefusals";
-import type { Device, PairingClaimResult, PairingPollResult} from "@shared/devices/types";
+import type { PairingClaimResult, PairingPollResult } from "@shared/devices/types";
 import { openSse, sseType } from "@/foundation/core/testing/sse";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { AUTH, setup } from "@/app/core/testing/testServer";
@@ -39,14 +39,11 @@ test("端末: 知らないトークン・取り消した端末は 401。Tailscal
   assert.equal((await app.request("/api/status", { headers: DEVICE })).status, 401);
 });
 
-test("端末: 自分を読める（この Mac の画面からは 400）。開いたルートは GET 以外も使え、閉じたルートは 403 と印で断る", async () => {
-  const { app, store, project, api } = withDevice();
+test("端末: 開いたルートは GET 以外も使え、閉じたルートは 403 と印で断る", async () => {
+  const { app, store, project } = withDevice();
   const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "c", status: "completed" });
   const req = (method: string, url: string, body?: unknown) =>
     app.request(url, { method, headers: { ...DEVICE, "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
-  const self = (await (await req("GET", "/api/devices/self")).json()) as Device;
-  assert.equal(self.name, "Pixel 8");
-  assert.equal((await api("GET /api/devices/self")).status, 400);
   assert.equal((await req("PUT", "/api/viewing", { chat_id: chat.id, ci_project_id: null })).status, 204);
   assert.equal((await req("POST", `/api/chats/${chat.id}/seen`)).status, 200);
   // 送るルートは 403 で断らない（中身の答えはルートしだい）

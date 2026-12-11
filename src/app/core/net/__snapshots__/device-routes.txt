@@ -9,7 +9,6 @@ GET /api/chats/:chatId
 GET /api/chats/:chatId/child-cards
 GET /api/chats/:chatId/trust
 GET /api/chats/:id/tool-image
-GET /api/devices/self
 GET /api/events
 GET /api/feed
 GET /api/notes/defaults

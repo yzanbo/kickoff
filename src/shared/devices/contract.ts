@@ -1,5 +1,5 @@
 // スマホ連携の取り決め（ルートは src/features/devices/core/routes/devices.ts）。まだトークンを持たない端末のルート（/pairing/…）は認証の外、
-// 端末が自分を読む・プッシュの宛先を登録するルートは端末に開き、ペアリング・端末の一覧・Tailscale はこの Mac の画面だけ
+// 端末が自分のプッシュの宛先を登録するルートは端末に開き、ペアリング・端末の一覧・Tailscale はこの Mac の画面だけ
 import { empty, route, type Contract } from "@shared/foundation/contract";
 import type { TailscaleStatus } from "./tailscale";
 import type { Device, DevicePushBody, PairingClaimBody, PairingClaimResult, PairingPollBody, PairingPollResult, PairingState } from "./types";
@@ -9,8 +9,6 @@ export const devicesContract = {
   "POST /pairing/claim": route<PairingClaimBody, PairingClaimResult>({ status: 201, access: "public" }),
   /** 結果を聞く（つないだら端末のトークンを 1 回だけ渡す。頼みがない・鍵が合わなければ expired） */
   "POST /pairing/requests/:requestId": route<PairingPollBody, PairingPollResult>({ access: "public" }),
-  /** 端末が自分（名前など）を読む（この Mac の画面は端末ではないので 400） */
-  "GET /api/devices/self": route<never, Device>({ access: "device" }),
   /** 端末が自分のプッシュの宛先を登録する・外す（null。この Mac の画面からは 400） */
   "PUT /api/devices/self/push": empty<DevicePushBody>({ access: "device" }),
   /** ペアリングの様子 */

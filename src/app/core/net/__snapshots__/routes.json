@@ -176,10 +176,6 @@
     "device": "none"
   },
   {
-    "route": "GET /api/devices/self",
-    "device": "open"
-  },
-  {
     "route": "GET /api/docker",
     "device": "none"
   },

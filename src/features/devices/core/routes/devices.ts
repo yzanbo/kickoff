@@ -1,10 +1,10 @@
 // スマホ連携のルート（取り決め @shared/devices/contract.ts）。この Mac の画面だけが使うルート（/api/pairing・/api/devices）と、
-// まだトークンを持たない端末が使うルート（/pairing/…。認証の外。番号と、頼んだ端末だけが知る鍵で守る）と、端末が自分を読む・宛先を登録するルート
+// まだトークンを持たない端末が使うルート（/pairing/…。認証の外。番号と、頼んだ端末だけが知る鍵で守る）と、端末が自分のプッシュの宛先を登録するルート
 import { z } from "zod";
 import { devicesContract } from "@shared/devices/contract";
 import type { DevicePush, DevicePushBody, PairingClaimBody, PairingPollBody } from "@shared/devices/types";
 import type { Caller } from "@/foundation/core/http/caller";
-import { Invalid, NotFound } from "@/foundation/core/errors";
+import { Invalid } from "@/foundation/core/errors";
 import { implement, type Param } from "@/foundation/core/http/implement";
 import { parseId } from "@/foundation/core/http/input";
 import type { Bus } from "@/foundation/core/bus";
@@ -53,13 +53,6 @@ export function deviceRoutes({ pairing, devices, bus, tailscaleCli, listen }: De
       run: ({ requestId, body }) => pairing.poll(requestId, body.secret),
     },
     // ---- 端末 ----
-    "GET /api/devices/self": {
-      run: ({ caller }) => {
-        const device = devices.get(deviceCaller(caller, "つないだ端末から読むルートです").deviceId);
-        if (!device) throw new NotFound("端末が見つかりません");
-        return device;
-      },
-    },
     // 宛先は外に出さない（Device は has_push だけ）
     "PUT /api/devices/self/push": {
       body: pushBodySchema,
