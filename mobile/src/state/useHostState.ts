@@ -15,8 +15,14 @@ export function useHostState(hostId: string) {
     if (!session) return;
     const load = async () => {
       try {
-        const [projects, chats, approvals, self] = await Promise.all([session.client.api("GET /api/projects"), session.client.api("GET /api/chats"), session.client.api("GET /api/approvals"), session.client.api("GET /api/devices/self")]);
-        setState({ projects, chats, approvals });
+        const [projects, chats, approvals, self, prNotices] = await Promise.all([
+          session.client.api("GET /api/projects"),
+          session.client.api("GET /api/chats"),
+          session.client.api("GET /api/approvals"),
+          session.client.api("GET /api/devices/self"),
+          session.client.api("GET /api/worktree-prs"),
+        ]);
+        setState({ projects, chats, approvals, prNotices });
         setAccess(self.access);
         // できることが本体で変わっていたら覚え直す（一覧の「見るだけ」のバッジ）
         const record = (await registry.list()).find((h) => h.host_id === hostId);

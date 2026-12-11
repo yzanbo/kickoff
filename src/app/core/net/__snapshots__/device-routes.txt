@@ -17,6 +17,8 @@ GET /api/notes/search device
 GET /api/notes/users device
 GET /api/projects device
 GET /api/projects/:projectId/chats device
+GET /api/projects/:projectId/git/worktrees device
+GET /api/projects/:projectId/git/worktrees/info device
 GET /api/projects/:projectId/groups device
 GET /api/projects/:projectId/note device
 GET /api/projects/:projectId/note/ai-hidden/file/* device
@@ -31,6 +33,7 @@ GET /api/status device
 GET /api/terminals device
 GET /api/terminals/:key/ws device
 GET /api/uploads/:id device
+GET /api/worktree-prs device
 PATCH /api/chats/:chatId device
 POST /api/approvals/:approvalId device
 POST /api/chats/:chatId/background/:taskId/stop device
@@ -54,6 +57,8 @@ POST /api/projects/:projectId/notes/from-chat device
 POST /api/projects/:projectId/notes/move device
 POST /api/projects/:projectId/terminals device
 POST /api/projects/:projectId/trust/mcps device
+POST /api/projects/:projectId/worktree-prs/:prNumber/cleanup device
+POST /api/projects/:projectId/worktree-prs/stop-watching device
 POST /api/restart-resumes device
 POST /api/uploads device
 PUT /api/chats/:chatId/queue/editing device

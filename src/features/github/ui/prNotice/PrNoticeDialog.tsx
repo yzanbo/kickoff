@@ -9,20 +9,25 @@ import { alert, reportFailure } from "@/foundation/ui/kit/ask";
 import { DialogActions } from "@/foundation/ui/kit/DialogActions";
 import { CheckField } from "@/foundation/ui/kit/Field";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
-import { closeTerminalsCheck, downVolumesCheck, dropConnectionsCheck, removeWorktreeInBackground, useWorktreeEnv, worktreesApi } from "@/features/worktrees/ui";
+import { closeTerminalsCheck, downVolumesCheck, dropConnectionsCheck } from "@shared/worktrees/removal";
+import { removeWorktreeInBackground, useWorktreeEnv, worktreesApi } from "@/features/worktrees/ui";
 import {
   PR_CHAT_ACTIONS,
   PR_CHAT_ACTION_LABELS,
   PR_WORKTREE_ACTIONS,
   PR_WORKTREE_ACTION_LABELS,
   defaultWorktreeAction,
+  effectivePrChatAction,
+  isPrNoticeChat,
+  prNoticeBlocked,
+  prNoticeDoesNothing,
   prNoticeTitle,
   prNoticeWarnings,
   rootChatIds,
-  tryEach,
   type PrChatAction,
   type PrWorktreeAction,
-} from "./prNoticePlan";
+} from "@shared/worktrees/prNotice";
+import { tryEach } from "./prNoticePlan";
 import { useLinkOpener } from "@/foundation/ui/external/LinkOpenerProvider";
 import { projectsApi, useProjects } from "@/features/projects/ui";
 
@@ -39,7 +44,7 @@ export function PrNoticeDialog({ notice, gone, onClose }: { notice: WorktreePrNo
   const projectId = notice.project_id;
   const { projectName } = useProjects();
   const link = useLinkOpener();
-  const chats = useChatsWithChildren().filter((c) => c.project_id === projectId && c.worktree_path === notice.worktree);
+  const chats = useChatsWithChildren().filter((c) => isPrNoticeChat(c, notice));
   const running = chats.filter((c) => c.status === "running").length;
   const info = useQuery(["PrNoticeDialog.info", projectId, notice.worktree], () => worktreesApi.worktreeRemovalInfo(projectId, notice.worktree).catch(() => undefined), { keepPrevious: true });
   const [worktreeAction, setWorktreeAction] = useState<PrWorktreeAction>(defaultWorktreeAction(notice));
@@ -58,10 +63,10 @@ export function PrNoticeDialog({ notice, gone, onClose }: { notice: WorktreePrNo
   // ワークツリーを消すと決めて閉じた（閉じても「確認を閉じた」と覚えない。消せなかったときに、ほかのウィンドウ・次の起動でも知らせを出し直せるように。
   // 消せれば知らせは消える。「このままにする」・チャットだけの扱いは閉じたと覚える）
   const submitted = useRef(false);
-  const effectiveChatAction = chats.length > 0 ? chatAction : "keep";
+  const effectiveChatAction = effectivePrChatAction(chats.length, chatAction);
   const warnings = prNoticeWarnings(info.data, running, worktreeAction, effectiveChatAction);
-  const nothing = worktreeAction === "keep" && effectiveChatAction === "keep";
-  const blocked = running > 0 && !nothing;
+  const nothing = prNoticeDoesNothing(worktreeAction, effectiveChatAction);
+  const blocked = prNoticeBlocked(running, worktreeAction, effectiveChatAction);
   const merged = notice.pr.state === "MERGED";
   const Icon = merged ? GitMerge : GitPullRequestClosed;
 

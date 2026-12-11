@@ -145,6 +145,8 @@ export const FOUNDATION_IPC = {
     onOpenChat: event<[projectId: number, chatId: number]>(),
     /** CI の失敗の通知が押されて、その実行を CI の画面で開くとき */
     onOpenCi: event<[projectId: number, runId: number]>(),
+    /** スマホで頼んだ片付けの通知が押されて、そのプロジェクトのチャットの一覧を開くとき */
+    onOpenProject: event<[projectId: number]>(),
   },
   /** ログイン時に起動するか（macOS・Windows とも app.setLoginItemSettings。値は OS の設定をそのまま読む） */
   loginItem: {

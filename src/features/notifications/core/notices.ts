@@ -17,6 +17,7 @@ const PUSH_STATUS: Record<NoticeKind, string> = {
   approval: "回答を待っています",
   ci_failed: "CI が落ちました",
   ai_notice: "AI からの知らせ",
+  pr_cleanup: "ワークツリーの片付け",
 };
 
 /** 作業が終わった・失敗した（作業中から変わったときだけ呼ぶ） */

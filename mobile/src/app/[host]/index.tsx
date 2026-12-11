@@ -1,12 +1,15 @@
 // 本体のチャット一覧（共通を先頭にプロジェクトごと。回答待ち → 作業中 → 未読 → 最後に動いた順）。押すとチャットへ。
-// いちばん上の「新しいチャット」は共通に作る（送る前に作成先を変えられる）。節ごとに新しいチャット・ターミナル
+// いちばん上の「新しいチャット」は共通に作る（送る前に作成先を変えられる）。節ごとに新しいチャット・ターミナル。ワークツリーの PR の印を押すと片付けのボトムシート
 import { useMemo } from "react";
 import { STATE_LOOKS } from "@shared/chat/stateLooks";
+import type { WorktreePrNotice } from "@shared/git/types";
 import { isActiveUserProject, isCommonProject } from "@shared/projects/kinds";
 import { Pressable, SectionList, Text, View } from "react-native";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { ChatLabel } from "../../chat/ChatLabel";
-import { chatSections, newChatTarget } from "../../lib/hostState";
+import { PrNoticeMark } from "../../chat/PrNoticeMark";
+import { usePrNoticeSheet } from "../../chat/usePrNoticeSheet";
+import { chatSections, newChatTarget, prNoticeOf } from "../../lib/hostState";
 import { useHosts } from "../../state/hosts";
 import { useHostState } from "../../state/useHostState";
 import { ConnectionBanner } from "../../ui/ConnectionBanner";
@@ -20,7 +23,9 @@ export default function ChatListScreen() {
   const router = useRouter();
   const { hosts } = useHosts();
   const record = hosts.find((h) => h.host_id === host);
-  const { connection, state, access, error } = useHostState(host);
+  const { session, connection, state, access, error } = useHostState(host);
+  // ワークツリーの PR の印から開く片付けのボトムシート
+  const prSheet = usePrNoticeSheet(host, session, state);
   const sections = useMemo(() => chatSections(state).map((s) => ({ ...s, data: s.rows })), [state]);
   const target = newChatTarget(state.projects);
   const noUserProjects = connection.kind === "open" && sections.length > 0 && !state.projects.some(isActiveUserProject);
@@ -56,7 +61,9 @@ export default function ChatListScreen() {
           <Pressable onPress={() => router.push(`${base}/chat/${item.chat.id}`)} style={({ pressed }) => [{ paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderColor: colors.border }, pressed && { backgroundColor: colors.hover }]}>
             <View style={ui.row}>
               <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: TONE_COLORS[STATE_LOOKS[item.state].tone] }} />
-              <ChatLabel chat={item.chat} nameStyle={ui.text} style={{ flex: 1 }} />
+              <ChatLabel chat={item.chat} nameStyle={ui.text} style={{ flexShrink: 1 }} />
+              <RowPrMark notice={prNoticeOf(state.prNotices, item.chat)} onOpen={prSheet.open} />
+              <View style={{ flex: 1 }} />
               {item.state !== "read" && <Text style={[ui.muted, { color: TONE_COLORS[STATE_LOOKS[item.state].tone] }]}>{STATE_LOOKS[item.state].label}</Text>}
             </View>
           </Pressable>
@@ -64,6 +71,12 @@ export default function ChatListScreen() {
         ListEmptyComponent={connection.kind === "open" ? <Text style={[ui.muted, { padding: 16 }]}>プロジェクトがありません</Text> : undefined}
         ListFooterComponent={noUserProjects ? <Text style={[ui.muted, { padding: 16 }]}>プロジェクトがまだありません</Text> : undefined}
       />
+      {prSheet.sheet}
     </View>
   );
+}
+
+/** 一覧の行の名前の後ろの印（ワークツリーの PR がマージされた・閉じられた。なければ出さない） */
+function RowPrMark({ notice, onOpen }: { notice: WorktreePrNotice | null; onOpen: (n: WorktreePrNotice) => void }) {
+  return notice ? <PrNoticeMark notice={notice} iconOnly onPress={() => onOpen(notice)} /> : null;
 }

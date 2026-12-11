@@ -18,7 +18,7 @@ src/
     core/          コアの土台（Kernel・CoreFeature・db/・http/・bus・clock・system/・platform/・workplace/・files/・watch/・aiTools/・settings/・host/・testing/）
     ui/            画面の土台（store/・query/・storage/・api/・navigation/・points・kit/・hooks/・lib/・workplace/・document/・external/・commands/・shell/・theme/・styles/）
     desktop/       メインプロセスの土台（parts・app/・ipc/・platform/・notifications/・terminal/・diagnostics/）と preload/
-  features/<機能>/ 機能（下の 3 章の 42 個）
+  features/<機能>/ 機能（3 章の 43 個）
     core/          コアの部分（index.ts が createX を出す・schema.ts・routes・tools.ts・db/・testing.ts）
     ui/            画面の部分（index.ts・contributes.ts・storage.ts・api・部品と隣の CSS・testing.ts）
     desktop/       メインの部分（browser・diagnostics・updates だけ）
@@ -29,12 +29,12 @@ src/
     core/          startCore.ts・assemble.ts（機能の組み立て）・migrations.ts・daemon.ts・hostMain.ts・net/（網のテスト）・scenarios/・testing/
     desktop/       index.ts（メインの起動の順）・preload.ts
     renderer/      index.html・main.tsx・App.tsx・PopoutApp.tsx・registry.ts（拡張点への登録の表）・storage.ts・styles/index.css・shell/
-mobile/            スマホのアプリ（Android・Expo。別の npm のまとまり。読むのは src/shared と src/app/shared）
+mobile/            スマホのアプリ（Android・Expo。別の npm のまとまり）
 scripts/  docs/    道具と文書
 ```
 
 - 1 つの機能は `src/shared/<機能>/`（純粋な取り決め）と `src/features/<機能>/`（コア・画面・説明）の 2 か所で完結する。純粋な部分を別の木にするのはスマホと preload が読む範囲をフォルダ 1 つで守るため。
-- 別名は 2 つ: `@shared/*` → `src/shared/*`、`@/*` → `src/*`。中間の層（`src/features/`・`src/foundation/`・`src/shared/`）と `src/app` には `CLAUDE.md` を置かない（祖先の `CLAUDE.md` は毎回読まれる）。
+- 別名は 2 つ: `@shared/*` → `src/shared/*`、`@/*` → `src/*`。中間の層と `src/app` には `CLAUDE.md` を置かない（検査で止める）。
 
 ## 2. 層と import
 
@@ -286,7 +286,8 @@ scripts/  docs/    道具と文書
 | ゴミ箱 | `TrashItem`・`registerKind` | 種類は各機能が登録 |
 | DB 接続 / 共通の接続 | `DbConnection` | パスワードは `secrets` |
 | Docker のサービス / Kickoff の外 | `DockerServiceInfo`・`DockerOutsideContainer` | 外はどのプロジェクトにも入らないコンテナ |
-| ワークツリーの実行環境 / 後片付け | `WorktreeEnv`・`WorktreeCleanups` | ポート番号など / 消したあと裏で進む手順 |
+| ワークツリーの実行環境 / 後片付け / 片付け中 | `WorktreeEnv`・`WorktreeCleanups` / `cleaning` | ポート番号など / 消したあと裏で進む手順 / 消している間 |
+| PR の知らせ / ボトムシート | `WorktreePrNotice` / `PrCleanupSheet` | マージ・クローズ / スマホの片付け |
 | 未プッシュ / 消すと失う | `CHANGE_COUNT_LABELS`・`only_here` | 全変更の数。リモートにない / このブランチだけのコミット |
 | ポートを使っているプロセス | `PortProcess` | |
 | 外の画像 | `RemoteImage` | 押したら表示 |

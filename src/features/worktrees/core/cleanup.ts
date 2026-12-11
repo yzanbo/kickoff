@@ -80,7 +80,7 @@ export interface WorktreeCleanupDeps {
 }
 
 export class WorktreeCleanups {
-  private readonly jobs = new Map<string, Job & { promise: Promise<void> }>();
+  private readonly jobs = new Map<string, Job & { promise: Promise<WorktreeCleanupError[]> }>();
   /** すぐ済ませる手順の途中のフォルダ */
   private readonly removing = new Set<string>();
   /** 打ち切って表に残した後片付け（そのあと済んだ手順は表から外す） */
@@ -103,6 +103,11 @@ export class WorktreeCleanups {
   /** そのゴミ箱の件を外付けから写している途中か（写し終える前に戻す・消すと、写しかけが残る） */
   copying(trashId: string): boolean {
     return [...this.jobs.values()].some((j) => j.trashId === trashId && !j.done.has("trash_copy"));
+  }
+
+  /** その後片付けが済むのを待ち、できなかった手順を返す（もう済んだ・ない ID は空。スマホで頼んだ片付けの結果を知らせるため） */
+  async settled(id: string): Promise<WorktreeCleanupError[]> {
+    return (await this.jobs.get(id)?.promise) ?? [];
   }
 
   /** 動いている後片付け */
@@ -133,7 +138,7 @@ export class WorktreeCleanups {
   }
 
   /** 手順を 1 つずつ試し（1 つできなくても残りは進める）、全部を試してから済んだ・失敗を知らせる */
-  private async run(job: Job, steps: CleanupStepRun[]): Promise<void> {
+  private async run(job: Job, steps: CleanupStepRun[]): Promise<WorktreeCleanupError[]> {
     const errors: WorktreeCleanupError[] = [];
     for (const { step, run } of steps) {
       this.publish({ ...job.info, state: "progress", step, progress: null });
@@ -146,12 +151,16 @@ export class WorktreeCleanups {
       job.done.add(step);
       if (this.recorded.has(job.info.id)) this.record(job);
     }
-    if (errors.length === 0) return this.publish({ ...job.info, state: "done" });
+    if (errors.length === 0) {
+      this.publish({ ...job.info, state: "done" });
+      return errors;
+    }
     this.publish({ ...job.info, state: "failed", errors });
     if (job.byChatId !== null) {
       const lines = errors.map((e) => `・${WORKTREE_CLEANUP_STEP_LABELS[e.step]}: ${e.message}`);
       this.deps.notice(job.byChatId, [`ワークツリー${job.info.branch ? `（ブランチ ${job.info.branch}）` : ""}の後片付けの一部ができませんでした。`, ...lines].join("\n"));
     }
+    return errors;
   }
 
   /** 済ませられなかった手順を表に残す（外付けから写す手順は次の起動で続きを写すので入れない。残りがなければ表から外す） */

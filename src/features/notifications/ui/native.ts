@@ -20,13 +20,19 @@ export const setDockIcon = (dataUrl: string | null) => window.kickoff?.notificat
 /** ローカル連携用の件数。Dock の下地や描画の状態によらない */
 export const setStateBadges = (badges: StateBadges) => window.kickoff?.notifications.setStateBadges(badges);
 
-/** Mac の通知が押された（チャット・CI の実行）を受ける。やめるときは返り値を呼ぶ */
-export function onNotificationClick(handlers: { chat: (projectId: number, chatId: number) => void; ci: (projectId: number, runId: number) => void }): () => void {
+/** Mac の通知が押された（チャット・CI の実行・プロジェクトのチャットの一覧）を受ける。やめるときは返り値を呼ぶ */
+export function onNotificationClick(handlers: {
+  chat: (projectId: number, chatId: number) => void;
+  ci: (projectId: number, runId: number) => void;
+  project: (projectId: number) => void;
+}): () => void {
   const offChat = window.kickoff?.notifications.onOpenChat(handlers.chat);
   const offCi = window.kickoff?.notifications.onOpenCi(handlers.ci);
+  const offProject = window.kickoff?.notifications.onOpenProject(handlers.project);
   return () => {
     offChat?.();
     offCi?.();
+    offProject?.();
   };
 }
 

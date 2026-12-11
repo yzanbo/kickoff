@@ -12,6 +12,11 @@ export interface CiNotificationTarget {
   runId: number;
 }
 
+/** 押したときに開くプロジェクト（そのプロジェクトのチャットの一覧） */
+export interface ProjectNotificationTarget {
+  projectId: number;
+}
+
 /** 出す通知 */
 export interface NotifyRequest {
   title: string;
@@ -20,6 +25,8 @@ export interface NotifyRequest {
   chat?: NotificationTarget;
   /** 押したときに開く CI の実行（CI の失敗の知らせ） */
   ci?: CiNotificationTarget;
+  /** 押したときに開くプロジェクトのチャットの一覧（スマホで頼んだ片付けで、チャットをアーカイブ・削除したとき） */
+  project?: ProjectNotificationTarget;
 }
 
 /** 通知を出した結果（届かなかったら理由。Mac の設定で許可していないときなど） */
@@ -31,11 +38,11 @@ export interface StateBadges {
   colors: { running: string | null; needsInput: string | null; unread: string | null };
 }
 
-/** コアが決めた知らせの、押したときに開くもの（チャットか CI の実行） */
-export type NoticeTarget = { kind: "chat"; project_id: number; chat_id: number } | { kind: "ci"; project_id: number; run_id: number };
+/** コアが決めた知らせの、押したときに開くもの（チャット・CI の実行・プロジェクトのチャットの一覧） */
+export type NoticeTarget = { kind: "chat"; project_id: number; chat_id: number } | { kind: "ci"; project_id: number; run_id: number } | { kind: "project"; project_id: number };
 
-/** 何が起きたか */
-export type NoticeKind = "completed" | "failed" | "approval" | "ci_failed" | "ai_notice";
+/** 何が起きたか（pr_cleanup = スマホで頼んだワークツリーの片付けが済んだ・失敗した） */
+export type NoticeKind = "completed" | "failed" | "approval" | "ci_failed" | "ai_notice" | "pr_cleanup";
 
 /** コアが決めた知らせ（この Mac の通知はメインプロセスが出し、スマホのプッシュは短い文だけを使う） */
 export interface Notice {

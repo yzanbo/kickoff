@@ -716,7 +716,7 @@
 | GH-020 | プッシュして PR を作る | github | T:routes.pulls |
 | GH-021 | PR をマージする | github | M |
 | GH-022 | PR をチェックアウトする | github | M |
-| GH-023 | マージ・クローズを知らせて片付ける | github | T:prWatch,routes.worktreePrs |
+| GH-023 | マージ・クローズを知らせて片付ける（別ウィンドウ・スマホからも。消している間は「片付け中」） | github | T:prWatch,routes.worktreePrs,prNoticeHostModel,prNotice,github/prCleanup |
 | GH-024 | GitHub Actions の実行の一覧 | github | M |
 | GH-025 | ジョブとステップを見る | github | M |
 | GH-026 | ジョブのログを読む | github | M |
@@ -791,6 +791,7 @@
 | MOB-025 | 実機で通して確かめる（一部） | mobile | M |
 | MOB-027 | スマホで数式と図を描く | mobile | M |
 | MOB-026 | iPhone のブラウザから使う（一部） | devices | T:devices/pairing |
+| MOB-028 | PR の印から片付けのボトムシートを開く（1 回だけひとりでに開く・結果はプッシュ） | mobile | T:lib/prCleanup |
 
 ## SET 設定・使用状況・通知
 

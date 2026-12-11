@@ -1,9 +1,9 @@
 // ワークツリーを消す流れ（画面から消す所はどれもここを通る: 消す確認・WorktreeBar の「片付ける」・PR の知らせ・マージのあとの片付け）。
 // 決めたらすぐダイアログを閉じ、消している間と後片付けはトーストで見せる（removalToasts。失敗はダイアログ）
-import type { WorktreeRemovalInfo } from "@shared/git/types";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import { errorMessage } from "@shared/foundation/errors";
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
+import { removalNotes } from "@shared/worktrees/removal";
 import { worktreesApi } from "@/features/worktrees/ui/api/worktrees";
 import { alert, choose, confirm } from "@/foundation/ui/kit/ask";
 import { thisWindowId } from "@/foundation/ui/navigation/windowId";
@@ -14,20 +14,6 @@ import { removalChecks } from "./worktreeEnvText";
 
 /** すぐ済ませる手順で消せなかったときのダイアログの見出し */
 const REMOVE_FAILED = "ワークツリーを消せませんでした";
-
-/**
- * 消す前に知らせる注意（コミットしていない変更・プッシュしていないコミット・このブランチにしかないコミット）。
- * deleteBranch: "ask" はブランチも消すかをこれから選ぶ確認（まだプッシュしていないブランチも知らせる）、false ならブランチを残すので
- * このブランチにしかないコミットの注意は出さない
- */
-export function removalNotes(info: WorktreeRemovalInfo, { deleteBranch }: { deleteBranch: boolean | "ask" }): string[] {
-  return [
-    info.changes > 0 && `コミットしていない変更が ${info.changes} ファイルあります。ワークツリーと一緒にゴミ箱へ移ります（${TRASH_KEEP_DAYS} 日は戻せます）。`,
-    deleteBranch === "ask" && info.has_remote && info.branch && !info.pushed && "このブランチは、まだ GitHub にプッシュしていません。",
-    info.has_remote && info.unpushed > 0 && `GitHub にプッシュしていないコミットが ${info.unpushed} 件あります。`,
-    deleteBranch !== false && info.only_here > 0 && `このブランチにしかないコミットが ${info.only_here} 件あります。ブランチも消すと、これらのコミットもゴミ箱へ移ります（${TRASH_KEEP_DAYS} 日は戻せます）。`,
-  ].filter((note): note is string => Boolean(note));
-}
 
 export interface RemoveWorktreeOptions {
   /** コミットしていない変更があっても消す（知らせたうえで消すとき） */

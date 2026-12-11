@@ -19,7 +19,7 @@ import { notificationsContract } from "@shared/notifications/contract";
 import { filesContract } from "@shared/files/contract";
 import { gitContract } from "@shared/git/contract";
 import { allDockerContract, dockerContract } from "@shared/docker/contract";
-import { allChangesContract, worktreeCleanupsContract, worktreesContract } from "@shared/worktrees/contract";
+import { allChangesContract, worktreeCleanupsContract, worktreePrsContract, worktreesContract } from "@shared/worktrees/contract";
 import { githubMineContract, githubPrContract } from "@shared/github/contract";
 import { notesContract } from "@shared/notes/contract";
 import { taskContract } from "@shared/tasks/contract";
@@ -59,6 +59,7 @@ export const ALL_CONTRACTS = {
   ...dockerContract,
   ...allDockerContract,
   ...worktreesContract,
+  ...worktreePrsContract,
   ...allChangesContract,
   ...worktreeCleanupsContract,
   ...githubPrContract,

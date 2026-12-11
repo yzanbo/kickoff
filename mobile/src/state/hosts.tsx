@@ -6,6 +6,7 @@ import * as SecureStore from "expo-secure-store";
 import { HostRegistry, type HostRecord } from "../lib/hosts";
 import { HostSession, type SessionState } from "./hostSession";
 import { draftBook, forgetHostDrafts } from "./drafts";
+import { forgetPrNoticesSeen } from "./prNoticeSeen";
 import { forgetChat, withQuestion } from "../lib/drafts";
 
 interface HostsValue {
@@ -32,8 +33,9 @@ export function HostsProvider({ children }: { children: ReactNode }) {
       if (!list.some((h) => h.host_id === id)) {
         s.stop();
         sessions.current.delete(id);
-        // 外した本体の書きかけは残さない
+        // 外した本体の書きかけ・片付けのボトムシートを開いた覚えは残さない
         void forgetHostDrafts(id);
+        void forgetPrNoticesSeen(id);
       }
     }
     for (const h of list) {

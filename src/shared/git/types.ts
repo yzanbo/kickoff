@@ -139,7 +139,8 @@ export interface WorktreeRemovalInfo {
 
 /**
  * ワークツリーの PR の知らせ（ワークツリーのブランチのいちばん新しい PR が、GitHub でマージされた・マージせずに閉じられた）。
- * ワークツリーを片付けるまで出し続ける。dismissed = 確認を閉じた（同じ PR では確認を出し直さず、印から開き直す）
+ * ワークツリーを片付けるまで出し続ける。dismissed = 確認を閉じた（同じ PR では確認を出し直さず、印から開き直す）。
+ * cleaning = そのワークツリーを消している間（どの画面・端末で頼んだ片付けでも。印は「片付け中」にして押せず、ひとりでにも開かない）
  */
 export interface WorktreePrNotice {
   project_id: number;
@@ -148,6 +149,7 @@ export interface WorktreePrNotice {
   branch: string;
   pr: { number: number; title: string; url: string; state: "MERGED" | "CLOSED" };
   dismissed: boolean;
+  cleaning: boolean;
 }
 
 /** ブランチの PR（GitHub。gh で調べる） */
