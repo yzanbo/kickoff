@@ -1,7 +1,7 @@
 import "./FileView.css";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { baseName } from "@shared/foundation/path";
-import { DocumentConflictBar } from "@/foundation/ui/document/DocumentConflictBar";
+import { DocumentConflictNotice } from "@/foundation/ui/document/DocumentConflictNotice";
 import { cx } from "@/foundation/ui/lib/cx";
 import { registerEditorCursor, type EditorCursor } from "@/features/userView/ui";
 import { useQuery } from "@/foundation/ui/query";
@@ -96,9 +96,9 @@ export function FileView({ projectId, repoPath, path, line, git, diffBase, onSav
         save={base && { dirty: doc.dirty, busy: doc.status === "saving", run: () => void doc.save() }}
       />
       {base && doc.status === "conflict" && (
-        <DocumentConflictBar onReload={reload} onOverwrite={() => void doc.save({ force: true })}>
+        <DocumentConflictNotice onReload={reload} onOverwrite={() => void doc.save({ force: true })}>
           開いたあとで、ほかでこのファイルが変わりました。
-        </DocumentConflictBar>
+        </DocumentConflictNotice>
       )}
       <div className={cx("diff-body", (base || kind === "raster" || previewing) && "editing")}>
         {kind === "raster" && <ImagePreview projectId={projectId} path={path} version={git.version} />}

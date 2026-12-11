@@ -6,7 +6,7 @@ export { useChatSend } from "./send/chatSend";
 export { appendToDraft, startComposerDrafts } from "./appendToDraft";
 export { appendDraft, chatComposerDraft, clearDraft, keyedDraft, settingDraft, useDraftText, type ComposerDraft } from "./composerDraft";
 export { focusComposer, focusDraft, useComposerInsert } from "./composerFields";
-export { claimVoiceHandoff, composerPills, composerSlots, loadComposerSlots, type ComposerBandProps, type ComposerPillProps, type ComposerPlace, type ComposerVoiceHooks, type ComposerVoiceModeInput, type FieldBridge, type FieldVoice, type FieldVoiceMode } from "./composerSlots";
+export { claimVoiceHandoff, composerPills, composerSlots, loadComposerSlots, type ComposerTopRowProps, type ComposerPillProps, type ComposerPlace, type ComposerVoiceHooks, type ComposerVoiceModeInput, type FieldBridge, type FieldVoice, type FieldVoiceMode } from "./composerSlots";
 export { MessageField, useMessageField, type MessageFieldState } from "./MessageField";
 export { useSendKeyHints } from "./useSendKeyHints";
 export { composerKeys } from "./keys";

@@ -13,7 +13,7 @@ import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { useReorder } from "@/foundation/ui/kit/drag/useReorder";
 import { moveInList } from "@/foundation/ui/lib/moveInList";
-import { SendCancelled, useComposerInsert, type ComposerBandProps } from "@/features/composer/ui";
+import { SendCancelled, useComposerInsert, type ComposerTopRowProps } from "@/features/composer/ui";
 import { confirmDeleteSnippet, reorderShown } from "./snippetActions";
 import { SnippetDialog } from "./SnippetDialog";
 import type { SnippetEditing } from "./SnippetManager";
@@ -162,7 +162,7 @@ function SnippetMenuItems({
   );
 }
 
-/** 入力欄の差し込み（composerSlots の band）: このプロジェクトの定型文の列 */
-export function SnippetRowSlot({ place, send }: ComposerBandProps) {
+/** 入力欄の差し込み（composerSlots の topRow）: このプロジェクトの定型文の列 */
+export function SnippetRowSlot({ place, send }: ComposerTopRowProps) {
   return <SnippetRow projectId={place.projectId} onSend={send} />;
 }

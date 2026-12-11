@@ -66,7 +66,7 @@ const ignoreStop = () => {};
  */
 export function Composer({ place, draft, send, options, history, voiceMode, header, providerChip, placeholder, autoFocus, fieldKeys = CHAT_FIELD_KEYS }: Props) {
   const parts = composerParts();
-  const shows = { band: place.slots?.band !== false, meter: place.slots?.meter !== false, menu: place.slots?.menu !== false };
+  const shows = { topRow: place.slots?.topRow !== false, meter: place.slots?.meter !== false, menu: place.slots?.menu !== false };
   // 新しいチャットも含め、入力欄は空から始める（あらかじめ文を入れない）。既存のチャットだけは、自分が書きかけていた文を戻す
   const [ownDraft] = useState(() => memoryDraft());
   const store = draft ?? ownDraft;
@@ -179,7 +179,7 @@ export function Composer({ place, draft, send, options, history, voiceMode, head
     >
       <ComposerInsertProvider value={insert}>
         {header}
-        {shows.band && parts.bands.map((Band, i) => <Band key={i} place={place} send={send.sendOther} />)}
+        {shows.topRow && parts.topRows.map((TopRow, i) => <TopRow key={i} place={place} send={send.sendOther} />)}
       </ComposerInsertProvider>
       {attach.files.length > 0 && (
         <div className="composer-attachments">

@@ -6,7 +6,7 @@ import { Alert, FlatList, KeyboardAvoidingView, Pressable, Text, View } from "re
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { ApprovalCard } from "../../../chat/ApprovalCard";
 import { ChatLabel } from "../../../chat/ChatLabel";
-import { ChildCallBand, ChildChatCard } from "../../../chat/ChildChatCard";
+import { ChildCallNotice, ChildChatCard } from "../../../chat/ChildChatCard";
 import { useChildCards } from "../../../chat/useChildCards";
 import { Composer } from "../../../chat/Composer";
 import { QueueCard } from "../../../chat/QueueCard";
@@ -35,7 +35,7 @@ import { timelineOf, type TimelineItem } from "../../../lib/timeline";
 import { useHostState } from "../../../state/useHostState";
 import { useHostDrafts } from "../../../state/drafts";
 import { pruneQuestions } from "../../../lib/drafts";
-import { ConnectionBanner } from "../../../ui/ConnectionBanner";
+import { ConnectionNotice } from "../../../ui/ConnectionNotice";
 import { colors, ui } from "../../../ui/theme";
 
 export default function ChatScreen() {
@@ -106,7 +106,7 @@ export default function ChatScreen() {
           ),
         }}
       />
-      <ConnectionBanner state={connection} />
+      <ConnectionNotice state={connection} />
       {error && <Text style={[ui.error, { padding: 12 }]}>{error}</Text>}
       <FlatList
         inverted
@@ -155,7 +155,7 @@ export default function ChatScreen() {
           ) : undefined
         }
       />
-      <ChildCallBand calls={calls} onOpen={openChat} />
+      <ChildCallNotice calls={calls} onOpen={openChat} />
       {read.readPill && <ReadPill kind={read.readPill} onPress={read.markSeen} />}
       {notice !== "" && <Text style={[ui.error, { paddingHorizontal: 12 }]}>{notice}</Text>}
       {trustConfirm && trust.value && <TrustConfirm trustConfirm={trustConfirm} found={trust.value.found} providerLabel={providerLabel} onSend={canWrite && client ? sendTrust : null} />}

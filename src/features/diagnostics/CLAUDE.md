@@ -6,7 +6,7 @@
 
 - 記録: 性能（`desktop/diagnostics.ts`。プロセスごとの分は `@/foundation/core/diagnostics/processRecording.ts` をメインとコアが取る）・詰まり（`@/foundation/desktop/app/stalls.ts`）・起動の時刻とメモリ（`@/foundation/desktop/app/bootRecorder.ts`・`bootTimeline.ts`）・設定の「診断」のまとめ（`desktop/logOverview.ts`）。書き先はログの場所（`@/foundation/desktop/app/logs.ts`。保存先はエージェントが読めない）。
 - メインの部品は `desktop/index.ts` の `diagnosticsDesktop`（IPC・メニューの「ヘルプ」・コアの分の記録）。
-- `ui/`: コアの帯 `CoreStatusBand`（文は `@shared/foundation/ipc` の `CORE_STATE_LABELS`）・「いつも取っている記録」の文 `overviewLines.ts`。`window.kickoff` は `ui/native.ts` だけ。
+- `ui/`: コアの帯 `CoreStatusNotice`（文は `@shared/foundation/ipc` の `CORE_STATE_LABELS`）・「いつも取っている記録」の文 `overviewLines.ts`。`window.kickoff` は `ui/native.ts` だけ。
 
 ## 決まり
 

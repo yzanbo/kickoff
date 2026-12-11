@@ -12,7 +12,7 @@ import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { ChangeGroup, OPEN_FOLD, type ChangeFold, type GitAction } from "./ChangeGroup";
 import { CommitBox } from "./CommitBox";
 import { useCommitActions, type CommitBusy } from "./useCommitActions";
-import { OperationBanner } from "./OperationBanner";
+import { OperationNotice } from "./OperationNotice";
 import { useChangeSelection } from "./useChangeSelection";
 import { buildTree, folderPaths } from "@/foundation/ui/kit/list/treeModel";
 import type { ChangeGroups } from "./changes/changeGroups";
@@ -24,7 +24,7 @@ import { gitKeys } from "./keys";
  * ファイルの画面の左の「変更」（ソース管理）: 見出しの左にブランチと進み・遅れ、右に VS Code のソース管理の見出しと同じボタン
  * （コミット ✓・取り直す・ツリー / 一覧で表示・「…」のメニュー（プル・プッシュ・フェッチ・すべてステージ / ステージを取り消す・
  * すべて閉じる / 開く（まとまりとフォルダをまとめて開閉する。開いているまとまりが 1 つでもあれば「すべて閉じる」）））。
- * マージ・リベースの途中なら、コミットの欄の上に取りやめる・続けるの帯（OperationBanner）。下にコミットの欄と「ステージされている変更」「変更」。操作の実行中と失敗は action（親が持ち、表示を切り替えても残る）
+ * マージ・リベースの途中なら、コミットの欄の上に取りやめる・続けるの帯（OperationNotice）。下にコミットの欄と「ステージされている変更」「変更」。操作の実行中と失敗は action（親が持ち、表示を切り替えても残る）
  */
 export function ChangesPane({
   status,
@@ -133,7 +133,7 @@ export function ChangesPane({
       {/* 見出しは残し、その下だけを流す */}
       <div className="changes-scroll">
         <ErrorText message={git.error ?? action.error} />
-        <OperationBanner status={status} git={git} action={action} />
+        <OperationNotice status={status} git={git} action={action} />
         <CommitBox status={status} actions={commitActions} />
         {empty ? (
           <p className="muted small changes-empty">変更はありません。</p>

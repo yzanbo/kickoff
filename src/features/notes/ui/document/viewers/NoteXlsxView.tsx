@@ -1,6 +1,6 @@
 import "./NoteSheet.css";
 import type { NoteArea } from "@shared/notes/areas";
-import { DocumentConflictBar } from "@/foundation/ui/document/DocumentConflictBar";
+import { DocumentConflictNotice } from "@/foundation/ui/document/DocumentConflictNotice";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { Notice } from "@/foundation/ui/kit/Notice";
 import { NoteReadOnlyTag, NoteSaveState } from "@/features/notes/ui/document/NoteHeadTools";
@@ -60,16 +60,16 @@ export default function NoteXlsxView({
       saveState={saveState}
       quickLook
       onOpenInToolPanel={onOpenInToolPanel}
-      bands={
+      notices={
         <>
           {book.status === "conflict" && (
-            <DocumentConflictBar onReload={book.reload} onOverwrite={() => void book.save({ force: true })}>
+            <DocumentConflictNotice onReload={book.reload} onOverwrite={() => void book.save({ force: true })}>
               開いたあとで、ほかでこのブックが変わりました（Excel・ほかのアプリなど）。
-            </DocumentConflictBar>
+            </DocumentConflictNotice>
           )}
           {book.saveError && <ErrorText message={book.saveError} className="note-message" />}
           {ready && locked && !file.readOnly && (
-            <Notice look="band" className="note-sheet-locked" role="status">
+            <Notice look="full" className="note-sheet-locked" role="status">
               <span>{xlsxLockedMessage(book.lossy)}</span>
               <NoteOpenInAppButton file={absolute} size="sm" />
             </Notice>

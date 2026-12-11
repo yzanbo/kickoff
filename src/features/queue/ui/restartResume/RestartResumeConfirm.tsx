@@ -19,7 +19,7 @@ export function RestartResumeConfirm({ chatId, resume, standalone = false }: { c
     void action.run(a, async () => restartResumesStore.set(await queueApi("POST /api/restart-resumes", { body: { decisions: [{ chat_id: chatId, action: a }] } })));
   const primary = defaultResumeChoice(resume);
   return (
-    <Notice look={standalone ? "boxed" : "band"} className={cx("restart-resume-confirm", standalone && "standalone")} role="status">
+    <Notice look={standalone ? "boxed" : "full"} className={cx("restart-resume-confirm", standalone && "standalone")} role="status">
       <History size={14} className="restart-resume-confirm-icon" aria-hidden />
       <span className="restart-resume-confirm-text">
         {resume.queued ? (

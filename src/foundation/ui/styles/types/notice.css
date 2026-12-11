@@ -20,7 +20,7 @@
   background: color-mix(in srgb, var(--notice-tone, var(--warn)) var(--notice-tint, 10%), var(--notice-base, transparent));
 }
 
-.notice[data-look="band"] {
+.notice[data-look="full"] {
   border-bottom: 1px solid var(--border);
 }
 

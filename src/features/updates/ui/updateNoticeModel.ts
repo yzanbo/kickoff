@@ -3,9 +3,9 @@ import { noticeVersionOf } from "@shared/updates/state";
 import type { UpdateState } from "@shared/updates/types";
 
 /** 帯のボタン */
-export const BANNER_ACTIONS = ["install", "skip", "cancel", "notes", "releases"] as const;
-export type BannerAction = (typeof BANNER_ACTIONS)[number];
-export const BANNER_ACTION_LABELS: Record<BannerAction, string> = {
+export const NOTICE_ACTIONS = ["install", "skip", "cancel", "notes", "releases"] as const;
+export type NoticeAction = (typeof NOTICE_ACTIONS)[number];
+export const NOTICE_ACTION_LABELS: Record<NoticeAction, string> = {
   install: "更新して開き直す",
   skip: "このバージョンは飛ばす",
   cancel: "取り消す",
@@ -13,18 +13,18 @@ export const BANNER_ACTION_LABELS: Record<BannerAction, string> = {
   releases: "ダウンロードのページを開く",
 };
 
-export interface UpdateBanner {
+export interface UpdateNoticeContent {
   /** error は入れられなかった・確かめられなかったとき */
   tone: "info" | "error";
   text: string;
   /** ダウンロードの進み具合（0〜100。出さないときは null） */
   percent: number | null;
-  actions: BannerAction[];
+  actions: NoticeAction[];
 }
 
 /** 帯の中身（出さないときは null。currentVersion は「最新のバージョンです」に添える、いまのバージョン） */
-export function bannerOf(state: UpdateState, currentVersion: string): UpdateBanner | null {
-  const info = (text: string, actions: BannerAction[] = [], percent: number | null = null): UpdateBanner => ({ tone: "info", text, percent, actions });
+export function noticeOf(state: UpdateState, currentVersion: string): UpdateNoticeContent | null {
+  const info = (text: string, actions: NoticeAction[] = [], percent: number | null = null): UpdateNoticeContent => ({ tone: "info", text, percent, actions });
   switch (state.kind) {
     case "idle":
       return null;

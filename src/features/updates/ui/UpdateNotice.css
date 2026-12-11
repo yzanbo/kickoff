@@ -1,8 +1,8 @@
-/* ==== 新しい版の帯と ⚙ の印（UpdateBanner・UpdateBadge） ==== */
+/* ==== 新しい版の帯と ⚙ の印（UpdateNotice・UpdateBadge） ==== */
 @layer feature {
   /* 設定のダイアログの見出しの下の帯（新しい版・ダウンロードの進み具合・待っている・入れられなかった） */
 
-  .update-banner {
+  .update-notice {
     display: flex;
     flex: none;
     flex-wrap: wrap;
@@ -14,22 +14,22 @@
     background: color-mix(in srgb, var(--info) 10%, var(--bg-elev));
   }
 
-  .update-banner[data-tone="error"] {
+  .update-notice[data-tone="error"] {
     background: color-mix(in srgb, var(--ng) 12%, var(--bg-elev));
   }
 
-  .update-banner-text {
+  .update-notice-text {
     flex: 1 1 240px;
     min-width: 0;
   }
 
-  .update-banner-progress {
+  .update-notice-progress {
     flex: 0 1 200px;
     height: 6px;
     accent-color: var(--info);
   }
 
-  .update-banner-actions {
+  .update-notice-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;

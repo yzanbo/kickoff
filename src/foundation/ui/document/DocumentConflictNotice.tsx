@@ -1,11 +1,11 @@
-import "./DocumentConflictBar.css";
+import "./DocumentConflictNotice.css";
 import type { ReactNode } from "react";
 
 /**
  * 見出しの下の帯: 開いたあとでほかで変わった文書に、読み直すか上書きするかを選んでもらう（useDocument の status が conflict のとき出す）。
  * 聞くダイアログは出さない（帯のまま書き続けられる）
  */
-export function DocumentConflictBar({
+export function DocumentConflictNotice({
   children = "開いたあとで、ほかで変わりました。",
   onReload,
   onOverwrite,

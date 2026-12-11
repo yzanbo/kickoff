@@ -6,7 +6,7 @@
 - `@shared/snippets/contract.ts`: ルート（一覧・作る・直す・並べ替える・消す）と SSE。範囲の計算は `snippets.ts`（`snippetsFor`・`scopeIncludes`・`normalizeScope`）
 - `core/routes.ts`・`schemas.ts`・`core/db/snippets.ts`（表 `snippets` と `snippet_scopes`）・`core/tools.ts`（AI の `add_snippet`。編集欄を開くだけ）
 - `ui/store.ts`（全部を 1 つで読む）・`snippetActions.ts`・`api.ts`（`client(snippetContract)`）
-- `ui/SnippetRow`（`composerSlots` の `band`・`menu` に `contributes.ts` が登録）・`SnippetManager`・`SnippetForm`・`SnippetScopeField`（定型文の列・設定・プロジェクトの設定で同じ部品）・`storage.ts`
+- `ui/SnippetRow`（`composerSlots` の `topRow`・`menu` に `contributes.ts` が登録）・`SnippetManager`・`SnippetForm`・`SnippetScopeField`（定型文の列・設定・プロジェクトの設定で同じ部品）・`storage.ts`
 - `ui/snippetFormRequest.ts`・`SnippetFormDialog`（知らせ `snippet_form` でダイアログを開く。`appHosts.ts`）
 
 ## 決まり

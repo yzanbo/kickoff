@@ -44,7 +44,7 @@ export function NoteFileFrame({
   path,
   saveState,
   quickLook,
-  bands,
+  notices,
   onOpenInToolPanel,
   children,
 }: {
@@ -54,7 +54,7 @@ export function NoteFileFrame({
   path: string;
   saveState: ReactNode;
   quickLook: boolean;
-  bands?: ReactNode;
+  notices?: ReactNode;
   onOpenInToolPanel?: () => void;
   children: ReactNode;
 }) {
@@ -72,7 +72,7 @@ export function NoteFileFrame({
         {headFit.moveOutside && <NoteHeadMore outside={{ file: absolute, quickLook }} onOpenInToolPanel={onOpenInToolPanel} moveAll={headFit.moveAll} />}
         <PopOutTabButton />
       </header>
-      {bands}
+      {notices}
       <NoteChatBody chat={chat} projectId={projectId} path={path}>
         <div className="note-file-content">{children}</div>
       </NoteChatBody>

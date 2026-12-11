@@ -66,7 +66,7 @@ export function HeldEditComposer({ chat, edit, gone }: { chat: Chat; edit: HeldE
         fieldKeys={HELD_EDIT_KEYS}
         draft={draft}
         header={
-          <div className={gone ? "held-edit-banner gone" : "held-edit-banner"}>
+          <div className={gone ? "held-edit-row gone" : "held-edit-row"}>
             <Pencil size={13} aria-hidden />
             <span className="held-edit-title">
               {gone ? "この指示はもう送られました。保存すると、書いた文をチャット欄に移します" : `預かった指示（${edit.position} 件目）を書き直しています。保存しても送る順はそのままです`}

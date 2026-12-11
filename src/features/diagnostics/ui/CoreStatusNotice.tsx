@@ -1,4 +1,4 @@
-import "./CoreStatusBand.css";
+import "./CoreStatusNotice.css";
 import { useEffect, useState } from "react";
 import { CORE_STATE_LABELS, type CoreState } from "@shared/foundation/ipc";
 import { errorMessage } from "@shared/foundation/errors";
@@ -10,7 +10,7 @@ import { coreNative } from "./native";
  * 作り直すのを止めたら「コアが止まりました［起動し直す］」、応答しなければ「Kickoff のコアが応答しません［起動し直す］［待つ］」。
  * 戻ったら（ready）消える。ブラウザで開いた画面（window.kickoff がない）には出さない
  */
-export function CoreStatusBand() {
+export function CoreStatusNotice() {
   const state = useCoreState();
   const [error, setError] = useState<string | null>(null);
   useEffect(() => setError(null), [state]);
@@ -19,7 +19,7 @@ export function CoreStatusBand() {
   const core = coreNative();
   const act = (fn: (() => Promise<void>) | undefined) => () => void fn?.().catch((e: unknown) => setError(errorMessage(e)));
   return (
-    <div className={`core-status-band floating core-${state}`} role="alert">
+    <div className={`core-status-notice floating core-${state}`} role="alert">
       {state === "restarting" && <span className="spinner" aria-hidden />}
       <strong>{label}</strong>
       {error && <span className="core-status-error">{error}</span>}

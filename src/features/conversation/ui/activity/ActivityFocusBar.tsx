@@ -8,7 +8,7 @@ import { agentHueStyle } from "@/features/subagents/ui";
 export function ActivityFocusBar({ focus, name, hue, onClear }: { focus: ActivityFocus; name: string; hue: number | undefined; onClear: () => void }) {
   const { position, total, step } = focus;
   return (
-    <Notice look="band" className="activity-focus-bar" style={agentHueStyle(hue)} role="status">
+    <Notice look="full" className="activity-focus-bar" style={agentHueStyle(hue)} role="status">
       <span className="agent-dot" aria-hidden />
       <span className="activity-focus-name">{name}</span>
       <span className="activity-focus-count">{total > 0 ? `の動き ${position + 1} / ${total}` : "の動きはまだありません"}</span>

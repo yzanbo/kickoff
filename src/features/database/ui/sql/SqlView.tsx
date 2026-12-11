@@ -17,7 +17,7 @@ import { storage } from "@/features/database/ui/storage";
 import { SqlAssistButton } from "./SqlAssistButton";
 import { SqlConnectionPill } from "./SqlConnectionPill";
 import { useDbClient } from "@/features/database/ui/state/dbClientContext";
-import { DbWriteBand } from "@/features/database/ui/write/DbWriteBand";
+import { DbWriteNotice } from "@/features/database/ui/write/DbWriteNotice";
 import { SqlEditor, type SqlEditorHandle } from "./SqlEditor";
 import { RunMessages, RunResult } from "./SqlRunResult";
 import { envSentence, runTabLabel } from "./sqlResultLabels";
@@ -89,7 +89,7 @@ export function SqlView({ tab, connection, active }: { tab: DbSqlTab; connection
   return (
     <div className={cx("db-sql-view", `db-env-${connection.environment}`, write.on && "writing")}>
       {write.on && (
-        <DbWriteBand
+        <DbWriteNotice
           connection={connection}
           what="流す"
           blocked={pending ? "コミットか取り消しのあとに戻せます" : running ? "流し終わってから戻せます" : null}

@@ -3,7 +3,7 @@ import { edgeScrollStep } from "./edgeScroll";
 /**
  * ドラッグ中に、スクロールできる欄の端へ寄せたら、その欄をスクロールする（見えている範囲の外へ落としたいときに、
  * 送信待ちの一覧などをスクロールして落とせるように）。アプリ全体（メインのウィンドウ・別ウィンドウ）の HTML のドラッグすべてに効く。
- * dragover でカーソルの位置を覚え、ドラッグの間は 1 フレームごとに、カーソルの下の要素を手前から見て、端の帯に入っていてまだ動ける
+ * dragover でカーソルの位置を覚え、ドラッグの間は 1 フレームごとに、カーソルの下の要素を手前から見て、端の範囲に入っていてまだ動ける
  * いちばん手前の欄だけを動かす（中の欄が端まで来たら外の欄。縦と横の両方）。カーソルを止めていても動き続ける。
  * 速さは lib/edgeScroll.ts の edgeScrollStep。写し（startDragGhost）・覆いは pointer-events: none なので邪魔をしない
  */
@@ -41,7 +41,7 @@ const IDLE_MS = 200;
 
 const SCROLLABLE = new Set(["auto", "scroll", "overlay"]);
 
-/** 位置 (x, y) の下で、端の帯に入っていてまだ動ける、いちばん手前の欄を 1 フレーム分動かす */
+/** 位置 (x, y) の下で、端の範囲に入っていてまだ動ける、いちばん手前の欄を 1 フレーム分動かす */
 function scrollAt(x: number, y: number) {
   for (const el of document.elementsFromPoint(x, y)) {
     if (!(el instanceof HTMLElement)) continue;

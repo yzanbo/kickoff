@@ -1,6 +1,6 @@
-/* ==== 書き込みの帯（DbWriteBand） ==== */
+/* ==== 書き込みの帯（DbWriteNotice） ==== */
 @layer feature {
-  .db-write-band {
+  .db-write-notice {
     display: flex;
     flex: none;
     align-items: center;
@@ -13,7 +13,7 @@
     font-weight: 600;
   }
 
-  .db-write-band > svg {
+  .db-write-notice > svg {
     flex: none;
     color: var(--ng);
   }
@@ -26,7 +26,7 @@
     white-space: nowrap;
   }
 
-  .db-write-band .btn {
+  .db-write-notice .btn {
     flex: none;
     gap: 4px;
   }

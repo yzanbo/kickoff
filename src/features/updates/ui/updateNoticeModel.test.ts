@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { UpdateState } from "@shared/updates/types";
-import { bannerOf, showsBadge } from "./updateBannerModel";
+import { noticeOf, showsBadge } from "./updateNoticeModel";
 
 const states: UpdateState[] = [
   { kind: "idle" },
@@ -15,9 +15,9 @@ const states: UpdateState[] = [
   { kind: "failed", version: "0.1.0-beta.2" },
 ];
 
-test("bannerOf: 様子ごとの帯の文とボタン", () => {
+test("noticeOf: 様子ごとの帯の文とボタン", () => {
   const view = states.map((s) => {
-    const b = bannerOf(s, "0.1.0-beta.1");
+    const b = noticeOf(s, "0.1.0-beta.1");
     return b && `${b.tone} | ${b.text} | ${b.percent ?? "-"} | ${b.actions.join(",")}`;
   });
   assert.deepEqual(view, [

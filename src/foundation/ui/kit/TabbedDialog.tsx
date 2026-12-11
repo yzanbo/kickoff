@@ -25,7 +25,7 @@ export function TabbedDialog<K extends string>({
   sections,
   initial,
   onClose,
-  banner,
+  notices,
   children,
 }: {
   title: string;
@@ -36,7 +36,7 @@ export function TabbedDialog<K extends string>({
   initial?: K;
   onClose: () => void;
   /** 見出しの下・項目の上に、ダイアログの幅いっぱいに出す帯（知らせなど。何も描かなければ場所を取らない） */
-  banner?: ReactNode;
+  notices?: ReactNode;
   /** 選んでいる項目の内容（select で中からほかの項目へ移れる） */
   children: (section: K, select: (section: K) => void) => ReactNode;
 }) {
@@ -50,7 +50,7 @@ export function TabbedDialog<K extends string>({
         <h2>{title}</h2>
         <CloseButton command={dialogKeys.close} iconSize={16} onClick={dialog.close} />
       </header>
-      {banner}
+      {notices}
       <div className="tabbed-dialog-body">
         <nav className="tabbed-dialog-nav" {...tabs.listProps}>
           {sections.map(({ key, label: name, icon: Icon, danger }) => (

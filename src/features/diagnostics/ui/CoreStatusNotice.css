@@ -1,8 +1,8 @@
-/* ==== コアの状態の帯（CoreStatusBand） ==== */
+/* ==== コアの状態の帯（CoreStatusNotice） ==== */
 @layer feature {
-  /* Kickoff のコアが落ちた・応答しないときの帯（CoreStatusBand。画面の上の真ん中に浮かせる。押せるようドラッグ領域から外す） */
+  /* Kickoff のコアが落ちた・応答しないときの帯（CoreStatusNotice。画面の上の真ん中に浮かせる。押せるようドラッグ領域から外す） */
 
-  .core-status-band {
+  .core-status-notice {
     position: fixed;
     top: 8px;
     left: 50%;
@@ -17,8 +17,8 @@
     -webkit-app-region: no-drag;
   }
 
-  .core-status-band.core-failed,
-  .core-status-band.core-unresponsive {
+  .core-status-notice.core-failed,
+  .core-status-notice.core-unresponsive {
     border-color: var(--ng);
   }
 

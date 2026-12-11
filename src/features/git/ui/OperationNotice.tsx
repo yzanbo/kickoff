@@ -1,4 +1,4 @@
-import "./OperationBanner.css";
+import "./OperationNotice.css";
 import { TriangleAlert } from "lucide-react";
 import type { GitConflictResolution, GitOperation, GitOperationAction, GitStatus } from "@shared/git/types";
 import { GIT_OPERATION_LABELS } from "@shared/git/labels";
@@ -19,7 +19,7 @@ const SIDES: Record<GitOperation, { ours: string; theirs: string }> = {
  * 変更の画面の上の「マージ中」などの帯（途中で止まっている操作を取りやめる・続ける・飛ばす）。
  * 衝突したファイルごとに、こちらの中身・取り込む側の中身を使う・いまの中身で解決済みにする（ファイルを開いて印の行を直してから解決済みにもできる）
  */
-export function OperationBanner({ status, git, action }: { status: Extract<GitStatus, { repo: true }>; git: GitStatusController; action: ActionState<CommitBusy> }) {
+export function OperationNotice({ status, git, action }: { status: Extract<GitStatus, { repo: true }>; git: GitStatusController; action: ActionState<CommitBusy> }) {
   const operation = status.operation;
   if (!operation) return null;
   const label = GIT_OPERATION_LABELS[operation];
@@ -37,14 +37,14 @@ export function OperationBanner({ status, git, action }: { status: Extract<GitSt
   const resolve = (path: string, how: GitConflictResolution) => action.guard(() => git.resolve(path, how));
 
   return (
-    <section className="operation-banner" aria-label={`${label}の途中`}>
-      <div className="operation-banner-head">
+    <section className="operation-notice" aria-label={`${label}の途中`}>
+      <div className="operation-notice-head">
         <TriangleAlert size={14} aria-hidden />
-        <span className="operation-banner-title">
+        <span className="operation-notice-title">
           {label}の途中です{conflicts.length > 0 ? `（衝突 ${conflicts.length} 件）` : ""}
         </span>
       </div>
-      <p className="operation-banner-note">
+      <p className="operation-notice-note">
         {conflicts.length > 0
           ? "衝突したファイルを直して解決済みにしてから「続ける」を押してください。"
           : `衝突はすべて解決しました。「続ける」で${label}を終えます。`}
@@ -69,7 +69,7 @@ export function OperationBanner({ status, git, action }: { status: Extract<GitSt
           ))}
         </ul>
       )}
-      <div className="operation-banner-actions">
+      <div className="operation-notice-actions">
         <button className="btn" data-size="sm" onClick={() => void operate("abort")}>
           取りやめる
         </button>

@@ -16,11 +16,11 @@ export interface ComposerPlace {
   /** 既存のチャット（送る前の欄は null） */
   chatId: number | null;
   /** 出さない差し込み（既定は全部出す） */
-  slots?: { band?: false; meter?: false; menu?: false };
+  slots?: { topRow?: false; meter?: false; menu?: false };
 }
 
 /** 定型文の列（入れるのは useComposerInsert。send は「すぐ送る」。なければ入れるだけ） */
-export interface ComposerBandProps {
+export interface ComposerTopRowProps {
   place: ComposerPlace;
   send?: (text: string) => Promise<void>;
 }
@@ -104,7 +104,7 @@ export interface ComposerVoiceHooks {
 }
 
 export type ComposerSlot =
-  | { kind: "band"; id: string; order: number; load: () => Promise<ComponentType<ComposerBandProps>> }
+  | { kind: "topRow"; id: string; order: number; load: () => Promise<ComponentType<ComposerTopRowProps>> }
   | { kind: "menu"; id: string; order: number; load: () => Promise<ComponentType<{ place: ComposerPlace }>> }
   | { kind: "meter"; id: string; load: () => Promise<ComponentType<{ place: ComposerPlace }>> }
   | { kind: "pill"; id: string; order: number; load: () => Promise<ComponentType<ComposerPillProps>> }
@@ -120,13 +120,13 @@ const NO_VOICE_MODE: FieldVoiceMode = { active: false, sends: false, stop: () =>
 const NO_VOICE_HOOKS: ComposerVoiceHooks = { useField: () => NO_VOICE, useMode: () => NO_VOICE_MODE };
 
 interface ComposerParts {
-  bands: ComponentType<ComposerBandProps>[];
+  topRows: ComponentType<ComposerTopRowProps>[];
   menus: ComponentType<{ place: ComposerPlace }>[];
   meter: ComponentType<{ place: ComposerPlace }> | null;
   pills: ComponentType<ComposerPillProps>[];
   voice: ComposerVoiceHooks;
 }
-const NO_PARTS: ComposerParts = { bands: [], menus: [], meter: null, pills: [], voice: NO_VOICE_HOOKS };
+const NO_PARTS: ComposerParts = { topRows: [], menus: [], meter: null, pills: [], voice: NO_VOICE_HOOKS };
 let parts: ComposerParts | null = null;
 
 /** 差し込みの中身を読み終える（main.tsx が最初の描画の前に 1 回） */
@@ -135,7 +135,7 @@ export async function loadComposerSlots(): Promise<void> {
   const loadedItems = await Promise.all(items.map((s) => s.load()));
   const of = (kind: ComposerSlot["kind"]): unknown[] => items.flatMap((s, i) => (s.kind === kind ? [loadedItems[i]] : []));
   parts = {
-    bands: of("band") as ComposerParts["bands"],
+    topRows: of("topRow") as ComposerParts["topRows"],
     menus: of("menu") as ComposerParts["menus"],
     meter: (of("meter")[0] as ComposerParts["meter"] | undefined) ?? null,
     pills: of("pill") as ComposerParts["pills"],

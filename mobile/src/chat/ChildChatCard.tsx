@@ -50,7 +50,7 @@ export function ChildChatCard({ view, onOpen }: { view: ChildCardView; onOpen: (
 }
 
 /** 入力欄の上の帯: 子孫のチャットが答えを待っている（自動では開かず、ここで知らせる。押すと、いちばん前から待っている子チャットを開く） */
-export function ChildCallBand({ calls, onOpen }: { calls: readonly ChildCall<Approval>[]; onOpen: (chatId: number) => void }) {
+export function ChildCallNotice({ calls, onOpen }: { calls: readonly ChildCall<Approval>[]; onOpen: (chatId: number) => void }) {
   const lead = calls[0];
   if (!lead) return null;
   const name = [...lead.path, lead.chat.title].map((t) => chatName(t, "ui")).join(" › ");

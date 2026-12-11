@@ -5,9 +5,9 @@ import { SETTINGS_SLOTS, settingsItemsOf, settingsSectionsOf } from "./points";
 export function SettingsDialog({ initial, onClose }: { initial?: string; onClose: () => void }) {
   const sections = settingsSectionsOf("app");
   // いちばん上の帯（上の機能が section: SETTINGS_SLOTS.dialogTop で入れる。出すものがなければ何も描かない）
-  const banner = settingsItemsOf(SETTINGS_SLOTS.dialogTop).map(({ id, Component }) => <Component key={id} onClose={onClose} />);
+  const notices = settingsItemsOf(SETTINGS_SLOTS.dialogTop).map(({ id, Component }) => <Component key={id} onClose={onClose} />);
   return (
-    <TabbedDialog title="設定" label="設定の項目" sections={sections.map(({ id, label, icon }) => ({ key: id, label, icon }))} initial={initial} onClose={onClose} banner={banner}>
+    <TabbedDialog title="設定" label="設定の項目" sections={sections.map(({ id, label, icon }) => ({ key: id, label, icon }))} initial={initial} onClose={onClose} notices={notices}>
       {(section) => {
         const Component = sections.find((s) => s.id === section)?.Component;
         return Component && <Component onClose={onClose} />;

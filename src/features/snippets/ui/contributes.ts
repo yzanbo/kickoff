@@ -9,7 +9,7 @@ import { projectSnippetsSection } from "./settingsSections";
 import { snippetsAppSection, snippetRowItem } from "./appSettings";
 
 export const contributes = [
-  composerSlots.item({ kind: "band", id: "snippets", order: 10, load: () => import("./SnippetRow").then((m) => m.SnippetRowSlot) }),
+  composerSlots.item({ kind: "topRow", id: "snippets", order: 10, load: () => import("./SnippetRow").then((m) => m.SnippetRowSlot) }),
   composerSlots.item({ kind: "menu", id: "snippets", order: 10, load: () => import("./SnippetRow").then((m) => m.SnippetRowToggleItem) }),
   settingsSections.item(projectSnippetsSection),
   // アプリの設定の節・欄

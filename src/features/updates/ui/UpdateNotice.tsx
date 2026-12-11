@@ -1,10 +1,10 @@
-import "./UpdateBanner.css";
+import "./UpdateNotice.css";
 import { saveSettings } from "@/foundation/ui/settings/appSettings";
 import { reportFailure } from "@/foundation/ui/kit/ask";
 import { useCell } from "@/foundation/ui/store/cell";
 import { releaseNotesUrl, RELEASES_URL } from "@shared/updates/distribution";
 import { updateVersionOf } from "@shared/updates/state";
-import { BANNER_ACTION_LABELS, bannerOf, showsBadge, type BannerAction } from "./updateBannerModel";
+import { NOTICE_ACTION_LABELS, noticeOf, showsBadge, type NoticeAction } from "./updateNoticeModel";
 import { updatesNative } from "./native";
 import { updatesCell } from "./updatesStore";
 
@@ -14,7 +14,7 @@ async function skipVersion(version: string) {
   updatesNative.skip();
 }
 
-function runAction(action: BannerAction, version: string | null) {
+function runAction(action: NoticeAction, version: string | null) {
   if (action === "install") updatesNative.install();
   else if (action === "cancel") updatesNative.cancelInstall();
   else if (action === "skip" && version) void skipVersion(version).catch(reportFailure("このバージョンを飛ばせませんでした"));
@@ -23,20 +23,20 @@ function runAction(action: BannerAction, version: string | null) {
 }
 
 /** 設定のダイアログのいちばん上の帯（新しいバージョン・ダウンロードの進み具合・作業が終わるのを待っている・入れられなかった・手で確かめた結果） */
-export function UpdateBanner() {
+export function UpdateNotice() {
   const snapshot = useCell(updatesCell);
-  const banner = snapshot && bannerOf(snapshot.state, snapshot.build.version);
-  if (!snapshot || !banner) return null;
+  const notice = snapshot && noticeOf(snapshot.state, snapshot.build.version);
+  if (!snapshot || !notice) return null;
   const version = updateVersionOf(snapshot.state);
   return (
-    <div className="update-banner" data-tone={banner.tone} role="status">
-      <span className="update-banner-text">{banner.text}</span>
-      {banner.percent !== null && <progress className="update-banner-progress" max={100} value={banner.percent} />}
-      {banner.actions.length > 0 && (
-        <span className="update-banner-actions">
-          {banner.actions.map((action) => (
+    <div className="update-notice" data-tone={notice.tone} role="status">
+      <span className="update-notice-text">{notice.text}</span>
+      {notice.percent !== null && <progress className="update-notice-progress" max={100} value={notice.percent} />}
+      {notice.actions.length > 0 && (
+        <span className="update-notice-actions">
+          {notice.actions.map((action) => (
             <button key={action} type="button" className={action === "install" ? "btn btn-primary" : "btn"} data-size="sm" onClick={() => runAction(action, version)}>
-              {BANNER_ACTION_LABELS[action]}
+              {NOTICE_ACTION_LABELS[action]}
             </button>
           ))}
         </span>

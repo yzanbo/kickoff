@@ -4,7 +4,7 @@
     position: fixed;
     right: var(--gutter);
     bottom: 40px;
-    z-index: var(--z-band);
+    z-index: var(--z-indicator);
     display: flex;
     align-items: flex-start;
     gap: 10px;
