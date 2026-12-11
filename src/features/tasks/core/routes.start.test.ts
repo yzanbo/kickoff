@@ -1,5 +1,5 @@
 // API のテスト: 1 件の画面のボタンで頼む（頼み方の既定・変える・既定に戻す・断る、新しいチャットで始める: 最初の作業の前に直につなぐ・
-// 最初の作業の文脈にタスク・実行待ちは実行中へ・済と取消は 409・新しいワークツリーで動かす・共通のワークツリーは 409）。共通の準備は testing/testServer.ts
+// 最初の作業の文脈にタスク・実行待ちは実行中へ・完了と取消は 409・新しいワークツリーで動かす・共通のワークツリーは 409）。共通の準備は testing/testServer.ts
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "vitest";
@@ -80,7 +80,7 @@ test("新しいチャットで頼む: 最初の作業の前に直につなぎ（
   assert.equal((await api("GET /api/projects/:projectId/tasks/:number", { params: { projectId, number: n } })).body.task.state, "running");
 });
 
-test("新しいチャットで頼む: 検討中・実行中は状態を変えない。済・取消は 409、空の文は 400、ないタスクは 404", async () => {
+test("新しいチャットで頼む: 検討中・実行中は状態を変えない。完了・取消は 409、空の文は 400、ないタスクは 404", async () => {
   const { api, projectId, create, confirm, newChat } = setupStart();
   const n = await create("設計");
   const considering = await newChat(n, { text: "調べて" });
@@ -98,7 +98,7 @@ test("新しいチャットで頼む: 検討中・実行中は状態を変えな
   await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "done" } });
   const done = await newChat(n, { text: "x" });
   assert.equal(done.status, 409);
-  assert.match(errorOf(done), /済のタスクには頼めません/);
+  assert.match(errorOf(done), /完了のタスクには頼めません/);
   const m = await create("取りやめ");
   await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: m }, body: { state: "cancelled", cancel_reason: "要らない" } });
   assert.match(errorOf(await newChat(m, { text: "x" })), /取消のタスクには頼めません/);

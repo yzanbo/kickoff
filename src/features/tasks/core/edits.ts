@@ -250,7 +250,7 @@ export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names
       },
     },
     candidates: {
-      /** タスク候補を済・取消にする・戻す（番号もフォルダも作らない。取消には理由が要る。戻しても理由は残す） */
+      /** タスク候補を完了・取消にする・戻す（番号もフォルダも作らない。取消には理由が要る。戻しても理由は残す） */
       async setState(project: Project, rel: string, state: CandidateState, opts: Except & { reason?: string | null } = {}): Promise<CandidateItem> {
         const item = await s.candidateItem(project, rel);
         if (item.state === state) return item;

@@ -1,5 +1,5 @@
 // タスクの AI のツールの読むもの（list_tasks・read_task）。読むだけなので聞かずに使わせる（共通のチャットはほかのプロジェクトのものも）。
-// 一覧は既定で済・取消を出さない（頼まれたら include_closed）。読むだけではチャットをつながず、つながりと次にすることを結果に添える
+// 一覧は既定で完了・取消を出さない（頼まれたら include_closed）。読むだけではチャットをつながず、つながりと次にすることを結果に添える
 import { isClosedState } from "@shared/chat/chatTask";
 import { chatName } from "@shared/chat/types";
 import type { AiTurn } from "@/foundation/core/aiTools/tool";
@@ -10,7 +10,7 @@ type Turn = Pick<AiTurn, "chatId">;
 
 export function createTaskReads(d: TaskToolDeps) {
   return {
-    /** タスクとタスク候補の一覧（query で探す。済・取消は include_closed のときだけ） */
+    /** タスクとタスク候補の一覧（query で探す。完了・取消は include_closed のときだけ） */
     async list(input: { project?: string | number; query?: string; include_closed?: boolean }, turn: Turn): Promise<string> {
       const { project } = toolTarget(d, turn, input.project);
       // 取り込み待ちは数だけ使うので中身（控え・つなぐチャット）は作らず、探すのは一覧で読んだ置き場のタスク候補で

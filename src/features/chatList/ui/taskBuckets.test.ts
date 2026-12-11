@@ -21,7 +21,7 @@ const doneOld = task(10, "done", "2026-11-01T00:00:00Z");
 const doneNew = task(20, "done", "2026-12-05T00:00:00Z");
 const cancelled = task(30, "cancelled");
 
-test("タスク別: タスクの一覧と同じ並び（実行中 → 実行待ち → 検討中 → 済（新しい順）→ 取消）で、タスクなしはいちばん下。下書きはタスクなし", () => {
+test("タスク別: タスクの一覧と同じ並び（実行中 → 実行待ち → 検討中 → 完了（新しい順）→ 取消）で、タスクなしはいちばん下。下書きはタスクなし", () => {
   const chats = [chat(1, null), chat(2, doneOld), chat(3, ready), chat(4, cancelled), chat(5, running), chat(6, doneNew), chat(7, ready)];
   const list = bucketChats(chats, { pending, by: "task", project: 1, drafts: [{ projectId: 1 }] });
   assert.deepEqual(shape(list), [["p1/t:70", [5]], ["p1/t:63", [7, 3]], ["p1/t:20", [6]], ["p1/t:10", [2]], ["p1/t:30", [4]], ["p1/t:none", [1]]]);
@@ -31,7 +31,7 @@ test("タスク別: タスクの一覧と同じ並び（実行中 → 実行待�
   assert.equal(list.at(-1)?.drafts.length, 1);
 });
 
-test("タスク別: keepEmpty なら、チャットのない検討中・実行待ち・実行中のタスクとタスクなしも出す（済・取消はチャットのあるときだけ）", () => {
+test("タスク別: keepEmpty なら、チャットのない検討中・実行待ち・実行中のタスクとタスクなしも出す（完了・取消はチャットのあるときだけ）", () => {
   const tasksOf = (id: number) => (id === 1 ? [running, ready, considering, doneNew, cancelled] : undefined);
   const list = bucketChats([chat(1, doneOld)], { pending, by: "task", project: 1, tasksOf, keepEmpty: true });
   assert.deepEqual(
@@ -54,7 +54,7 @@ test("タスク別 × 状態順・アーカイブ済み: 中の階層のキー�
   assert.deepEqual(list[1].archived?.chats.map((c) => c.id), [4]);
 });
 
-test("タスクの状態: 流れの順（検討中 → 実行待ち → 実行中 → 済 → 取消 → タスクなし）。keepEmpty ならすべての列、プロジェクトにまたがって分ける", () => {
+test("タスクの状態: 流れの順（検討中 → 実行待ち → 実行中 → 完了 → 取消 → タスクなし）。keepEmpty ならすべての列、プロジェクトにまたがって分ける", () => {
   const chats = [chat(1, null), chat(2, doneOld), chat(3, ready, { project_id: 2 }), chat(4, considering), chat(5, cancelled)];
   const list = bucketChats(chats, { pending, by: "taskState", keepEmpty: (h) => h.kind === "taskState" });
   assert.deepEqual(shape(list), [
@@ -67,7 +67,7 @@ test("タスクの状態: 流れの順（検討中 → 実行待ち → 実行�
   ]);
   assert.deepEqual(
     list.map((b) => b.label),
-    ["検討中", "実行待ち", "実行中", "済", "取消", "タスクなし"],
+    ["検討中", "実行待ち", "実行中", "完了", "取消", "タスクなし"],
   );
   // プロジェクトの中で分けるときは、プロジェクトの下のキー。下書きは入れない
   const inProject = bucketChats([chat(1, running)], { pending, by: "taskState", project: 1, drafts: [{ projectId: 1 }] });

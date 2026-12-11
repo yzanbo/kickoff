@@ -6,7 +6,7 @@ import { TaskStartForm } from "./TaskStartForm";
 import { useTaskStart } from "./useTaskStart";
 
 /**
- * 1 件の画面のボタン（状態で名前が変わる: 検討中「調べる」・実行待ち「実行する」・実行中「続ける」。済・取消は出さない）。
+ * 1 件の画面のボタン（状態で名前が変わる: 検討中「調べる」・実行待ち「実行する」・実行中「続ける」。完了・取消は出さない）。
  * 押すと確かめのポップオーバー（どのチャットで・作業場所・頼む文）。始めている間（作業場所を移す確かめのダイアログも）は外を押しても閉じない
  */
 export function TaskStartButton({ projectId, detail }: { projectId: number; detail: TaskDetail }) {

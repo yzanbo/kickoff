@@ -22,7 +22,7 @@ test("記録の文: チャットのつなぎと確かめの結果", () => {
   assert.equal(eventText({ kind: "chat_unlinked", chat_id: 1, title: "調べる", moved: true, left_project: false }), "チャット「調べる」をほかのタスクへつなぎ替えた");
   assert.equal(eventText({ kind: "chat_unlinked", chat_id: 1, title: "調べる", moved: false, left_project: true }), "チャット「調べる」をほかのプロジェクトへ移したので外れた");
   assert.equal(eventText({ kind: "proposal", proposal_id: 3, proposal: "confirm_steps", result: "accepted" }), "確かめ「タスク化する」を押した");
-  assert.equal(eventText({ kind: "proposal", proposal_id: 3, proposal: "done", result: "rejected" }), "確かめ「済にする」をしないにした");
+  assert.equal(eventText({ kind: "proposal", proposal_id: 3, proposal: "done", result: "rejected" }), "確かめ「完了にする」をしないにした");
 });
 
 test("記録の文: ステップと参考資料（参考資料は欄の行と同じ名前と種類。ステップ・メモは 1 行目だけ）", () => {

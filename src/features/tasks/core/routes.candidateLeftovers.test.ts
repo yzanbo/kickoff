@@ -29,7 +29,7 @@ function setupLeftovers() {
   const candidateDir = async (projectId: number) => path.join((await t.api("GET /api/projects/:projectId/notes", { params: { projectId } })).body.dir as string, "タスク", "タスク候補");
   /** タスク候補のもの（ファイル・フォルダ）を Kickoff の外で消す */
   const removeOutside = async (projectId: number, rel: string) => fs.rmSync(path.join(await candidateDir(projectId), rel), { recursive: true });
-  /** 外で消える前の候補（入れた記録・済の状態の行・まだ押されていない確かめ）を作って消し、記録の ID と確かめの ID を返す */
+  /** 外で消える前の候補（入れた記録・完了の状態の行・まだ押されていない確かめ）を作って消し、記録の ID と確かめの ID を返す */
   const leaveLeftover = async (projectId: number, title: string, heading?: string) => {
     const rel = heading ? `${heading}/${title}.md` : `${title}.md`;
     const added = await add(projectId, title, heading);

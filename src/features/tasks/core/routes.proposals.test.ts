@@ -35,7 +35,7 @@ function setupProposals() {
 
 test("確かめを押すと状態が変わり、記録に残る。［しない］で閉じたものも記録に残る。合わなくなった確かめは「済んでいます」", async () => {
   const { api, projectId, propose, accept, reject, detail, runningTask } = setupProposals();
-  const n = await runningTask("済にする");
+  const n = await runningTask("完了にする");
   const done = propose({ number: n }, { kind: "done" });
   assert.equal((await api("GET /api/projects/:projectId/tasks", { params: { projectId } })).body.tasks[0].pending_proposals, 1);
   const accepted = await accept(done);
@@ -51,7 +51,7 @@ test("確かめを押すと状態が変わり、記録に残る。［しない�
   const results = (await detail(n)).events.flatMap((e: { detail: { kind: string; proposal?: string; result?: string } }) => (e.detail.kind === "proposal" ? [`${e.detail.proposal}:${e.detail.result}`] : []));
   assert.deepEqual(results, ["done:accepted", "restore:rejected"]);
 
-  // 済のタスクには取消の確かめは合わない（押すと「済んでいます」になり、押せない扱いで残る）
+  // 完了のタスクには取消の確かめは合わない（押すと「済んでいます」になり、押せない扱いで残る）
   const cancel = propose({ number: n }, { kind: "cancel", reason: "下書き" });
   assert.equal((await accept(cancel)).status, 409);
   assert.equal((await detail(n)).proposals.find((p: { id: number }) => p.id === cancel)?.status, "stale");
@@ -73,7 +73,7 @@ test("人が先に状態を変えると、合わなくなったまだ押され�
   assert.equal(after.task.cancel_reason, "AI の下書き");
 });
 
-test("タスク候補の確かめ: 押すと済・取消になる（取消は直した理由で）。候補が消えていたら押せない", async () => {
+test("タスク候補の確かめ: 押すと完了・取消になる（取消は直した理由で）。候補が消えていたら押せない", async () => {
   const { api, projectId, project, noteFake, propose, accept } = setupProposals();
   await api("POST /api/projects/:projectId/candidates", { params: { projectId }, body: { title: "小さな直し" } });
   await api("POST /api/projects/:projectId/candidates", { params: { projectId }, body: { title: "やめる" } });

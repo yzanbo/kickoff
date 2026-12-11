@@ -166,7 +166,7 @@ export function groupHeads(projectId: number, ctx: BucketContext): BucketHead[] 
   return [...(ctx.groupsOf?.(projectId) ?? []).map((g) => groupHead(projectId, g.id, ctx)), groupHead(projectId, null, ctx)];
 }
 
-/** そのプロジェクトの検討中・実行待ち・実行中のタスクのまとまりとタスクなし（チャットがなくても出す見出し。済・取消はチャットのあるときだけ出す） */
+/** そのプロジェクトの検討中・実行待ち・実行中のタスクのまとまりとタスクなし（チャットがなくても出す見出し。完了・取消はチャットのあるときだけ出す） */
 function taskSeeds(projectId: number, ctx: BucketContext): BucketHead[] {
   const open = (ctx.tasksOf?.(projectId) ?? []).filter((t) => !isClosedState(t.state));
   return [...open.map((t) => taskHead(projectId, t)), untaskedHead(projectId)];

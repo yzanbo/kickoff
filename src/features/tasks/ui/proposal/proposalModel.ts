@@ -9,7 +9,7 @@ import { NEED_STEPS } from "@/features/tasks/ui/taskStateModel";
 /** タスク候補の呼び名（「タスク候補「名前」」。project はほかのプロジェクトの確かめのときのプロジェクトの名前で、前に「kickoff の」を付ける） */
 export const candidateTargetName = (path: string, project: string | null = null): string => `${project ? `${project} の` : ""}タスク候補「${candidateItemName(path)}」`;
 
-/** 確かめの問い（「済にしますか？」。タスク候補は名前を入れる（project は candidateTargetName）。戻す先はいまの状態から） */
+/** 確かめの問い（「完了にしますか？」。タスク候補は名前を入れる（project は candidateTargetName）。戻す先はいまの状態から） */
 export function proposalQuestion(p: TaskProposal, task: Pick<TaskSummary, "state"> | null, project: string | null = null): string {
   const candidate = p.candidate_path === null ? "" : `${candidateTargetName(p.candidate_path, project)}を`;
   switch (p.payload.kind) {
@@ -18,7 +18,7 @@ export function proposalQuestion(p: TaskProposal, task: Pick<TaskSummary, "state
     case "edit_steps":
       return "確定したステップを変えますか？";
     case "done":
-      return "済にしますか？";
+      return "完了にしますか？";
     case "cancel":
       return "取消にしますか？";
     case "restore": {
@@ -28,7 +28,7 @@ export function proposalQuestion(p: TaskProposal, task: Pick<TaskSummary, "state
     case "relink_chat":
       return "チャットをつなぎ替えますか？";
     case "candidate_done":
-      return `${candidate}済にしますか？`;
+      return `${candidate}完了にしますか？`;
     case "candidate_cancel":
       return `${candidate}取消にしますか？`;
   }
@@ -40,7 +40,7 @@ export const reasonDraftOf = (p: TaskProposal): string => (p.payload.kind === "c
 /** 取消の理由の欄を出すか */
 export const asksReason = (p: TaskProposal): boolean => p.payload.kind === "cancel" || p.payload.kind === "candidate_cancel";
 
-/** 「つないだチャットもアーカイブする」と［ワークツリーを消す…］を添えるか（済・取消にする確かめ） */
+/** 「つないだチャットもアーカイブする」と［ワークツリーを消す…］を添えるか（完了・取消にする確かめ） */
 export const closesTask = (p: TaskProposal): boolean => p.payload.kind === "done" || p.payload.kind === "cancel";
 
 /**
@@ -90,7 +90,7 @@ export function restoreMove(task: Pick<TaskSummary, "state">): { from: TaskState
 /** 1 件の画面に出す、まだ押されていない確かめ（新しい順） */
 export const pendingProposalsOf = (detail: Pick<TaskDetail, "proposals">): TaskProposal[] => detail.proposals.filter((p) => p.status === "pending");
 
-/** 済にする確かめが押されるのを待っている（全部チェックしたときの「済にしますか？」を重ねて出さない） */
+/** 完了にする確かめが押されるのを待っている（全部チェックしたときの「完了にしますか？」を重ねて出さない） */
 export const proposesDone = (detail: Pick<TaskDetail, "proposals">): boolean => pendingProposalsOf(detail).some((p) => p.payload.kind === "done");
 
 /** タスク候補に確かめ待ちの候補があるか（あるときだけ、まだ押されていない確かめを読む） */

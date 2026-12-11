@@ -65,7 +65,7 @@ export function createTaskProposals(s: TaskService, edits: TaskEdits, hooks: Pro
       return publicProposal(p);
     },
 
-    /** 押す（取消は理由が要る。archive_chats なら済・取消のあと、つないだチャットもアーカイブする） */
+    /** 押す（取消は理由が要る。archive_chats なら完了・取消のあと、つないだチャットもアーカイブする） */
     async accept(project: Project, id: number, answer: ProposalAnswer): Promise<TaskProposal> {
       const p = pendingOf(project, id);
       const { row, ...target } = targetOf(p);

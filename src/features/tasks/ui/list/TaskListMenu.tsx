@@ -32,7 +32,7 @@ function TaskItems({ s, task }: { s: TaskListState; task: TaskSummary }) {
   ]);
 }
 
-/** タスク候補の右クリック: 開く・タスクにする・済にする・取消にする（済・取消ならタスク候補に戻す）・ゴミ箱に入れる */
+/** タスク候補の右クリック: 開く・タスクにする・完了にする・取消にする（完了・取消ならタスク候補に戻す）・ゴミ箱に入れる */
 function CandidateItems({ s, item }: { s: TaskListState; item: CandidateItem }) {
   const { projectId } = s;
   const open = item.state === "open";
@@ -48,7 +48,7 @@ function CandidateItems({ s, item }: { s: TaskListState; item: CandidateItem }) 
             タスクにする
           </MenuItem>,
           <MenuItem key="done" onSelect={() => void setCandidateState(projectId, item, "done")}>
-            済にする
+            完了にする
           </MenuItem>,
           <MenuItem key="cancel" onSelect={() => void setCandidateState(projectId, item, "cancelled")}>
             取消にする…

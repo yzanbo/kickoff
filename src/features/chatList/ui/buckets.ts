@@ -132,7 +132,7 @@ export interface BucketOptions<D extends DraftTarget = DraftTarget> extends Buck
   sort?: (a: Chat, b: Chat) => number;
   /**
    * チャットも下書きもないまとまりも出すか（グループ = そのプロジェクトのグループすべてとグループなし、状態・タスクの状態 = すべての列、プロジェクト = projects のすべて、
-   * タスク = 検討中・実行待ち・実行中のタスクとタスクなし。済・取消のタスクはチャットがあるときだけ）
+   * タスク = 検討中・実行待ち・実行中のタスクとタスクなし。完了・取消のタスクはチャットがあるときだけ）
    */
   keepEmpty?: boolean | ((head: BucketHead) => boolean);
 }

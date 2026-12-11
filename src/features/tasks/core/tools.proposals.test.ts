@@ -49,7 +49,7 @@ test("propose_task: 出した確かめは待たせずに残り、結果に確か
   const second = await call("propose_task", { kind: "confirm_steps", number: n });
   assert.match(second, /前に出した同じ種類の確かめと置き換えました/);
   assert.equal((await detail(n)).proposals.find((p) => p.id === firstId)?.status, "replaced");
-  await assert.rejects(call("propose_task", { kind: "done", number: n }), /いま検討中なので、「済にする」の確かめは出せません（済にできるのは実行中のタスクだけ/);
+  await assert.rejects(call("propose_task", { kind: "done", number: n }), /いま検討中なので、「完了にする」の確かめは出せません（完了にできるのは実行中のタスクだけ/);
   await assert.rejects(call("propose_task", { kind: "cancel", number: n }), /kind: cancel には reason が要ります/);
   await assert.rejects(call("propose_task", { kind: "edit_steps", number: n, remove: [s1] }), /確定前なので、確かめは要りません。edit_task の edit_step・remove_step/);
   await assert.rejects(call("propose_task", { kind: "done" }), /kind: done には number が要ります/);
@@ -82,7 +82,7 @@ test("propose_task の relink_chat: 呼んだチャットがほかのタスク�
   assert.deepEqual((await detail(a)).chats, []);
 });
 
-test("edit_candidate・create_task: タスク候補に足す・動かす・ゴミ箱へ、名前か候補からタスクを作る（記録は AI）。候補の済・取消は確かめ", async () => {
+test("edit_candidate・create_task: タスク候補に足す・動かす・ゴミ箱へ、名前か候補からタスクを作る（記録は AI）。候補の完了・取消は確かめ", async () => {
   const { root, board, detail, chatWithTools } = setupTools();
   const { call } = await chatWithTools();
   assert.match(await call("edit_candidate", { kind: "add", title: "思いつき", heading: "アイデア", content: "本文" }), /タスク候補「アイデア\/思いつき\.md」を足しました/);

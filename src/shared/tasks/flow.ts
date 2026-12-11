@@ -2,7 +2,7 @@
 import type { TaskState } from "@shared/chat/chatTask";
 import type { CandidateState, ProposalPayload } from "./types";
 
-/** 人が移せる先（検討中 → 実行待ちはタスク化。済からは実行中へ、取消からは検討中へ戻す） */
+/** 人が移せる先（検討中 → 実行待ちはタスク化。完了からは実行中へ、取消からは検討中へ戻す） */
 const MOVES: Record<TaskState, readonly TaskState[]> = {
   considering: ["ready", "cancelled"],
   ready: ["running", "cancelled"],
@@ -17,7 +17,7 @@ export const canMove = (from: TaskState, to: TaskState): boolean => MOVES[from].
 /** AI が聞かずに移せるか（実行待ち → 実行中だけ。ほかは確かめを出し、押すのは人） */
 export const aiCanMove = (from: TaskState, to: TaskState): boolean => from === "ready" && to === "running";
 
-/** 戻す先（済 → 実行中・取消 → 検討中。ほかは戻せないので null） */
+/** 戻す先（完了 → 実行中・取消 → 検討中。ほかは戻せないので null） */
 export function restoreTarget(state: TaskState): TaskState | null {
   if (state === "done") return "running";
   return state === "cancelled" ? "considering" : null;

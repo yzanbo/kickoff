@@ -271,7 +271,7 @@ scripts/  docs/    道具と文書
 | ノートの置き場 / AI に見せないノート | `NoteArea`・`NOTE_AREAS`（`ai_hidden`） | 後者はデータのフォルダの中。AI に渡さない |
 | タスク | `TaskSummary`・表 `tasks`・`TASK_ROOT` | ノートの `タスク/` の番号付きのフォルダと DB の情報の組。番号が ID |
 | タスク候補 | `CandidateItem`・`CANDIDATE_FOLDER` | タスクにする前の思いつき（1 つの .md）。置き場は `タスク/タスク候補/`。番号はない |
-| タスクの状態 | `TaskState`・`canMove` | 検討中・実行待ち・実行中・済・取消。戻すのは人 |
+| タスクの状態 | `TaskState`・`canMove` | 検討中・実行待ち・実行中・完了・取消。戻すのは人 |
 | ステップ / タスク化 | `TaskStep` / `steps_confirmed_at` | やる順の区切り（AI の ToDo とは別）/ ステップを確定して実行待ちへ |
 | 控え | `TASK_BACKUP_FILE`・`writeTaskBackup` | 管理の情報をフォルダに書き出した隠しファイル。正は DB |
 | 取り込み待ち | `PendingFolder` | `タスク/` にあって DB にない番号付きのフォルダ |

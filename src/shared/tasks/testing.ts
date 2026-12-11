@@ -3,7 +3,7 @@ import { formatTaskNumber } from "@shared/chat/chatTask";
 import { parseTaskFolder, stripTaskMark } from "./names";
 import type { CandidateItem, PendingFolder, TaskBoard, TaskDetail, TaskProposal, TaskSummary } from "./types";
 
-/** 確かめ（プロジェクト 1・タスク 1 の、まだ押されていない「済にする」。要るものはテストが渡す） */
+/** 確かめ（プロジェクト 1・タスク 1 の、まだ押されていない「完了にする」。要るものはテストが渡す） */
 export function makeTaskProposal(id: number, patch: Partial<TaskProposal> = {}): TaskProposal {
   return { id, project_id: 1, task_number: 1, candidate_path: null, payload: { kind: "done" }, note: null, chat_id: null, status: "pending", created_at: "2026-12-01T00:00:00Z", resolved_at: null, ...patch };
 }
@@ -27,7 +27,7 @@ export function makeTaskSummary(number: number, patch: Partial<TaskSummary> = {}
   };
 }
 
-/** タスク候補（まだ済・取消にしていない。名前と見出しは path から読む。記録なし = ファイルを直に置いたもの） */
+/** タスク候補（まだ完了・取消にしていない。名前と見出しは path から読む。記録なし = ファイルを直に置いたもの） */
 export function makeCandidateItem(path: string, patch: Partial<CandidateItem> = {}): CandidateItem {
   const slash = path.lastIndexOf("/");
   return {

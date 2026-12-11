@@ -55,7 +55,7 @@ test("共通のノートへ: 番号付きのタスクのフォルダは、行き
   assert.match(errorOf(refused), /「0001_資料」は、共通のノートへ移せません（番号はプロジェクトごとです）。要るときは共通で新しくタスクを作り/);
 });
 
-test("ほかのプロジェクトへ: タスク候補は移せて、行き先のタスク候補なら済・取消と理由・記録を運び、元のタスク候補からは外す（タスク候補のフォルダの外へ動かせば運ばない）", async () => {
+test("ほかのプロジェクトへ: タスク候補は移せて、行き先のタスク候補なら完了・取消と理由・記録を運び、元のタスク候補からは外す（タスク候補のフォルダの外へ動かせば運ばない）", async () => {
   const { project, other, move, board, candidateOf, addCandidate, setCandidate, candidateBackupOf } = setupTransfer();
   /** 候補の入れた人と記録の [人か AI か, 種類] */
   const recordOf = async (projectId: number, file: string) => {

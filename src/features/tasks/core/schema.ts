@@ -9,7 +9,7 @@ import type { TaskState } from "@shared/chat/chatTask";
  * - tasks.folder: 最後に分かったフォルダの名前（タスクの置き場の直下。名前を変えられても控えの番号で見つけ直して書き直す）
  * - task_chats: 1 つのチャットがつながるタスクは 1 つ（チャットが主キー）。task_id が NULL の行は「親からの引き継ぎを外した」子チャット
  * - task_proposals: AI が出した確かめ（タスクかタスク候補のどちらか）。押されるまで AI を待たせず、終えても残す
- * - inbox_items（v14 で candidate_items）: 済・取消にした（戻した）タスク候補だけ。行のない候補は、まだ済・取消にしていない
+ * - inbox_items（v14 で candidate_items）: 完了・取消にした（戻した）タスク候補だけ。行のない候補は、まだ完了・取消にしていない
  * 状態・種類の値の一覧は CHECK にしない（増やすと表を作り直すため）
  */
 export const TASKS_SCHEMA_V9 = `
@@ -201,7 +201,7 @@ export const taskProposalsTable = table(
   { order: "id" },
 );
 
-/** 済・取消にした（戻した）タスク候補 */
+/** 完了・取消にした（戻した）タスク候補 */
 export const candidateItemsTable = table(
   "candidate_items",
   { id: col.int(), project_id: col.int(), path: col.text(), state: col.text<CandidateState>(), cancel_reason: col.text().nullable(), state_changed_at: col.time() },

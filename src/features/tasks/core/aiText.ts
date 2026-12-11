@@ -53,7 +53,7 @@ export function taskListLine(t: TaskSummary): string {
   return `- ${taskTitle(t)}［${marks.join("・")}］${reason}`;
 }
 
-/** タスク候補の 1 行（「- 見出し/タイトル.md」。済・取消・確かめ待ちと、AI が入れた候補は印を添える。画面の行の AI のバッジと同じく、人が入れたものには付けない） */
+/** タスク候補の 1 行（「- 見出し/タイトル.md」。完了・取消・確かめ待ちと、AI が入れた候補は印を添える。画面の行の AI のバッジと同じく、人が入れたものには付けない） */
 export function candidateListLine(item: CandidateItem): string {
   const state = item.state === "open" ? "" : `［${CANDIDATE_STATE_LABELS[item.state]}${item.cancel_reason ? ` 理由: ${oneLine(item.cancel_reason)}` : ""}］`;
   return `- ${item.path}${state}${item.pending_proposals > 0 ? `［確かめ待ち ${item.pending_proposals}］` : ""}${item.added_by === "ai" ? "［AI が入れた］" : ""}`;
@@ -67,7 +67,7 @@ export function answeredProposals<P extends TaskProposal>(list: readonly P[]): P
 }
 
 /**
- * 確かめの呼び名（「タスク 0063 の「済にする」（確かめ ID: 12）」）。project は共通のチャットがほかのプロジェクトに出した確かめのときのプロジェクトの名前で、
+ * 確かめの呼び名（「タスク 0063 の「完了にする」（確かめ ID: 12）」）。project は共通のチャットがほかのプロジェクトに出した確かめのときのプロジェクトの名前で、
  * 番号・タスク候補の前に付ける（「タスク kickoff 0063 の…」「kickoff のタスク候補「a.md」の…」）
  */
 export function proposalText(p: TaskProposal, project: string | null = null): string {
@@ -119,7 +119,7 @@ export function taskListText(input: {
   empty: boolean;
   query: string | null;
   tasks: readonly TaskSummary[];
-  /** 済・取消で除いたタスクの数（include_closed なら 0） */
+  /** 完了・取消で除いたタスクの数（include_closed なら 0） */
   closedHidden: number;
   candidates: readonly CandidateItem[];
   /** タスク候補のフォルダの絶対パス */
@@ -127,7 +127,7 @@ export function taskListText(input: {
   pendingFolders: number;
 }): string {
   if (input.empty) return `プロジェクト「${input.project}」には、まだタスクがありません（ノートのフォルダに「タスク/」がない）。`;
-  const notes = [input.query ? `「${input.query}」で探した結果` : null, input.closedHidden > 0 ? `済・取消の ${input.closedHidden} 件は除いています（include_closed: true で出します）` : null].filter(Boolean);
+  const notes = [input.query ? `「${input.query}」で探した結果` : null, input.closedHidden > 0 ? `完了・取消の ${input.closedHidden} 件は除いています（include_closed: true で出します）` : null].filter(Boolean);
   const lines = [`プロジェクト「${input.project}」のタスク${notes.length > 0 ? `（${notes.join("。")}）` : ""}:`];
   lines.push(...(input.tasks.length > 0 ? input.tasks.map(taskListLine) : ["- なし"]));
   lines.push(`タスク候補（タスクにする前の思いつき。フォルダ: \`${input.candidateDir}\`。path はここからの相対パス）:`, ...(input.candidates.length > 0 ? input.candidates.map(candidateListLine) : ["- なし"]));
@@ -172,7 +172,7 @@ function nextStepHint(v: AiTaskView): string | null {
     case "ready":
       return "- 実行待ちのタスクです。作業を始めるときは edit_task の start で実行中にしてください。";
     case "running":
-      return t.steps_total > 0 && t.steps_checked === t.steps_total ? "- ステップは全部チェック済みです。終わったなら、済の確かめ（propose_task の done）を出してください。" : null;
+      return t.steps_total > 0 && t.steps_checked === t.steps_total ? "- ステップは全部チェック済みです。終わったなら、完了の確かめ（propose_task の done）を出してください。" : null;
     case "done":
     case "cancelled":
       return `- このタスクは${TASK_STATE_LABELS[t.state]}です。続きを頼まれたら、戻すか利用者に聞き、戻すなら戻す確かめ（propose_task の restore）を出してください。`;
@@ -183,7 +183,7 @@ function nextStepHint(v: AiTaskView): string | null {
 const USAGE_LINES = [
   "- ステップを 1 つ終えたら、すぐ check_step でチェックを入れてください（聞かずに使う。利用者の画面にすぐ出ます）。",
   "- ステップは確定前なら edit_task で書く・直す。確定したあとは足すだけで、消す・書き換えるは propose_task の edit_steps で確かめを出してください。",
-  "- タスク化・済・取消・戻すは propose_task で確かめを出してください（押すのは利用者。出したら待たずに作業を続け、結果は次に送るときにこの文脈で伝わります）。",
+  "- タスク化・完了・取消・戻すは propose_task で確かめを出してください（押すのは利用者。出したら待たずに作業を続け、結果は次に送るときにこの文脈で伝わります）。",
 ];
 
 /**

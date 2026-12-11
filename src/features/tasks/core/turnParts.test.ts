@@ -82,5 +82,5 @@ test("タスクにつながっていないチャットにも、自分が出し�
   const chatId = await start();
   const id = proposalIdOf(await call("propose_task", { kind: "candidate_done", candidate_path: "案.md" }))!;
   const context = await send(chatId);
-  assert.match(context, new RegExp(`送るたびに Kickoff が書き直します）:\\nこのチャットはどのタスクにもつながっていません。このチャットが出した Kickoff のタスクの確かめ:\\n- まだ押されていない確かめ（押すのは利用者）:\\n  - タスク候補「案\\.md」の「候補を済にする」（確かめ ID: ${id}）`));
+  assert.match(context, new RegExp(`送るたびに Kickoff が書き直します）:\\nこのチャットはどのタスクにもつながっていません。このチャットが出した Kickoff のタスクの確かめ:\\n- まだ押されていない確かめ（押すのは利用者）:\\n  - タスク候補「案\\.md」の「候補を完了にする」（確かめ ID: ${id}）`));
 });

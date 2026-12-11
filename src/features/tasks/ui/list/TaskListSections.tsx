@@ -82,7 +82,7 @@ function TaskRow({ s, task }: { s: TaskListState; task: TaskSummary }) {
 }
 
 /**
- * タスク候補の行（名前。AI が入れた候補は AI のバッジ、済・取消はバッジ。乗せると記録（誰が・いつ入れた・変えた）と取消の理由）。候補には 1 件の画面がないので、
+ * タスク候補の行（名前。AI が入れた候補は AI のバッジ、完了・取消はバッジ。乗せると記録（誰が・いつ入れた・変えた）と取消の理由）。候補には 1 件の画面がないので、
  * AI の確かめが待っていれば行の下にそのカードを出して、ここで押せるようにする
  */
 function CandidateRow({ s, item, proposals }: { s: TaskListState; item: CandidateItem; proposals: readonly TaskProposal[] | undefined }) {
@@ -142,7 +142,7 @@ export function CandidateSection({ s, candidates }: { s: TaskListState; candidat
   );
 }
 
-/** 状態のまとまり（実行中 → 実行待ち → 検討中 → 済 → 取消。済・取消ははじめ畳む） */
+/** 状態のまとまり（実行中 → 実行待ち → 検討中 → 完了 → 取消。完了・取消ははじめ畳む） */
 export function StateSection({ s, group }: { s: TaskListState; group: StateGroupView }) {
   const key = foldKey.state(s.projectId, group.state);
   const defaultOpen = s.stateOpenByDefault(group.state);

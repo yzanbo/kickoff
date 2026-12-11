@@ -27,12 +27,12 @@ type ProposeTaskInput = {
 const WHEN_APPLIES: Record<ProposalKind, string> = {
   confirm_steps: "タスク化できるのは検討中のタスクだけ",
   edit_steps: "確定したステップを変えられるのは実行待ち・実行中のタスクだけ",
-  done: "済にできるのは実行中のタスクだけ。作業を始めるときは edit_task の start で実行中にする",
+  done: "完了にできるのは実行中のタスクだけ。作業を始めるときは edit_task の start で実行中にする",
   cancel: "取消にできるのは検討中・実行待ち・実行中のタスクだけ",
-  restore: "戻せるのは済・取消のタスクだけ",
+  restore: "戻せるのは完了・取消のタスクだけ",
   relink_chat: "つなぎ替えられるのは同じプロジェクトのタスクだけ",
-  candidate_done: "済にできるのはまだ済・取消にしていない候補だけ（戻すのは利用者）",
-  candidate_cancel: "取消にできるのはまだ済・取消にしていない候補だけ（戻すのは利用者）",
+  candidate_done: "完了にできるのはまだ完了・取消にしていない候補だけ（戻すのは利用者）",
+  candidate_cancel: "取消にできるのはまだ完了・取消にしていない候補だけ（戻すのは利用者）",
 };
 
 const isCandidateKind = (kind: ProposalKind): kind is "candidate_done" | "candidate_cancel" => kind === "candidate_done" || kind === "candidate_cancel";

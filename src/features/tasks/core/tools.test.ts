@@ -1,5 +1,5 @@
 // AI のツール: タスクの一覧・1 件を読む・チャットをつなぐ / 外す・タスクを変える・ステップのチェック（聞かずにしてよいこと・確定したステップは足すだけ・
-// 一覧は既定で済・取消を除く）と、AI に見せないノートの場所を指す参考資料を渡さない・足させないこと。確かめ・タスク候補・作る・共通のチャットは tools.proposals.test.ts
+// 一覧は既定で完了・取消を除く）と、AI に見せないノートの場所を指す参考資料を渡さない・足させないこと。確かめ・タスク候補・作る・共通のチャットは tools.proposals.test.ts
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -29,7 +29,7 @@ function setupTools() {
   return { ...t, projectId, notesDir, root: path.join(notesDir, "タスク"), create, detail, addStep, confirm, chatWithTools, lastEvent };
 }
 
-test("8 つのツールをどのチャットにも出す。一覧は既定で済・取消を除き（頼まれたら理由付きで出す）、探せて、タスク候補も並ぶ", async () => {
+test("8 つのツールをどのチャットにも出す。一覧は既定で完了・取消を除き（頼まれたら理由付きで出す）、探せて、タスク候補も並ぶ", async () => {
   const { api, projectId, create, chatWithTools } = setupTools();
   await create("設計");
   await create("実装");
@@ -42,7 +42,7 @@ test("8 つのツールをどのチャットにも出す。一覧は既定で済
   const list = await call("list_tasks");
   assert.match(list, /- 0001 設計［検討中］\n- 0002 実装［検討中］/);
   assert.ok(!list.includes("古い案"));
-  assert.match(list, /済・取消の 1 件は除いています/);
+  assert.match(list, /完了・取消の 1 件は除いています/);
   assert.match(list, /- アイデア\/思いつき\.md/);
   assert.match(await call("list_tasks", { include_closed: true }), /- 0003 古い案［取消］ 取消の理由: やめた/);
   const found = await call("list_tasks", { query: "実装" });
@@ -126,7 +126,7 @@ test("edit_task: 確定前はステップを書く・直す・消す、確定し
   assert.match(await call("edit_task", { kind: "start", number: n }), /もう実行中です/);
 });
 
-test("edit_task の名前・取消の理由・参考資料（基の中の絶対パスは相対に直す）と、check_step（チェックした人は AI。実行中で全部入ったら済の確かめを案内）", async () => {
+test("edit_task の名前・取消の理由・参考資料（基の中の絶対パスは相対に直す）と、check_step（チェックした人は AI。実行中で全部入ったら完了の確かめを案内）", async () => {
   const { root, notesDir, create, detail, addStep, confirm, chatWithTools, api, projectId, lastEvent } = setupTools();
   const n = await create("設計");
   const { call } = await chatWithTools();

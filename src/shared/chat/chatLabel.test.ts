@@ -9,7 +9,7 @@ const taskChat = makeChat(1, { title: "ツールパネルでタスクを管理�
 test("chatLabelText: タスクのチャットは番号を前に付けて状態を添え、ないチャットは名前だけ（chatName と同じ）", () => {
   assert.equal(chatLabelText(taskChat, "ui"), "0063 ツールパネルでタスクを管理する ［実行待ち］");
   assert.equal(chatLabelText(makeChat(2, { title: "調査" }), "ui"), "調査");
-  assert.equal(chatLabelText({ title: "大きな番号", task: { number: 10000, state: "done" } }, "ui"), "10000 大きな番号 ［済］");
+  assert.equal(chatLabelText({ title: "大きな番号", task: { number: 10000, state: "done" } }, "ui"), "10000 大きな番号 ［完了］");
 });
 
 test("chatLabelText: 空の名前は代わりの文（画面は Untitled Chat・AI は（名前なし））。番号と状態はそのまま付ける", () => {

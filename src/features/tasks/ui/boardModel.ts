@@ -3,7 +3,7 @@ import { compareTasks, LIST_STATE_ORDER, type TaskState } from "@shared/chat/cha
 import { matchesWords, taskNumberTexts } from "@shared/tasks/search";
 import type { CandidateItem, PendingFolder, TaskBoard, TaskSearchResult, TaskSummary } from "@shared/tasks/types";
 
-/** タスク候補の見出し 1 つと、その中のまだ済・取消にしていない候補 */
+/** タスク候補の見出し 1 つと、その中のまだ完了・取消にしていない候補 */
 export interface CandidateHeadingView {
   heading: string;
   items: CandidateItem[];

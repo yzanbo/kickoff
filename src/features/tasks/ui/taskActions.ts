@@ -24,7 +24,7 @@ async function askCancelReason(title: string, draft: string | null, confirmLabel
   return answer ? { value: answer.value, checked: answer.checked } : null;
 }
 
-/** 済・取消のダイアログに添える選び（タスクのチャットとワークツリーの一覧を取り直す。読めなければ添えずに進める） */
+/** 完了・取消のダイアログに添える選び（タスクのチャットとワークツリーの一覧を取り直す。読めなければ添えずに進める） */
 async function loadClosingChoices(projectId: number, number: number): Promise<ClosingChoices> {
   const [detail, worktrees] = await Promise.all([
     tasksApi("GET /api/projects/:projectId/tasks/:number", { params: { projectId, number } }).catch(() => null),
@@ -66,7 +66,7 @@ export async function candidateToTask(projectId: number, item: CandidateItem): P
   }
 }
 
-/** 候補を済・取消にする・戻す（取消は理由を聞く） */
+/** 候補を完了・取消にする・戻す（取消は理由を聞く） */
 export async function setCandidateState(projectId: number, item: CandidateItem, state: CandidateState): Promise<void> {
   let cancel_reason: string | undefined;
   if (state === "cancelled") {
@@ -87,9 +87,9 @@ export async function trashCandidateItem(projectId: number, item: CandidateItem)
 }
 
 /**
- * 状態を移す（タスク化は確定の API、済は確かめ、取消は理由を聞く）。変えたあとの 1 件を返す。
- * 済・取消のダイアログには「つないだチャットもアーカイブする」と、残っているワークツリーごとの「続けて消す」を添える（どれもはじめは外れている）。
- * confirmed: 「済にしますか？」の知らせのボタンから（もう聞いたので、添える選びがなければ確かめない）
+ * 状態を移す（タスク化は確定の API、完了は確かめ、取消は理由を聞く）。変えたあとの 1 件を返す。
+ * 完了・取消のダイアログには「つないだチャットもアーカイブする」と、残っているワークツリーごとの「続けて消す」を添える（どれもはじめは外れている）。
+ * confirmed: 「完了にしますか？」の知らせのボタンから（もう聞いたので、添える選びがなければ確かめない）
  */
 export async function moveTaskState(projectId: number, task: TaskSummary, action: StateAction, { confirmed = false }: { confirmed?: boolean } = {}): Promise<TaskDetail | null> {
   const params = { projectId, number: task.number };
@@ -101,7 +101,7 @@ export async function moveTaskState(projectId: number, task: TaskSummary, action
   let checked: boolean[] = [];
   if (action.kind === "done" && !(confirmed && checks.length === 0)) {
     const { title, message } = doneConfirmOf(task);
-    const answer = await confirm({ title, message, confirmLabel: "済にする", checks });
+    const answer = await confirm({ title, message, confirmLabel: "完了にする", checks });
     if (!answer) return null;
     checked = answer.checked;
   }

@@ -22,7 +22,7 @@
 - 開閉は `ui:fold` 1 つに `<場所>:<キー>` で覚え、`useFold` を通す。
 - まとめ方の選択肢と文言はサイドバーとタブの列で共通（`CHAT_GROUPINGS`）、覚えるのは別々。まとめ方・並び順は全プロジェクトで 1 つの設定。
 - 手動の並びはプロジェクトに 1 本（`Chat.position`）。どの並び順でも落とすと見えている並びで保存し手動にする。
-- タスク別（`task`）はタスクの一覧の並びでタスクなし（`untasked`）が下。閉じていないタスクは空でも作り、済・取消は閉じる（`opensByDefault`）。一覧とつなぎ方は tasks が `chatTaskSources` に登録。
+- タスク別（`task`）はタスクの一覧の並びでタスクなし（`untasked`）が下。閉じていないタスクは空でも作り、完了・取消は閉じる（`opensByDefault`）。一覧とつなぎ方は tasks が `chatTaskSources` に登録。
 - 行の一覧は `ChatRowList` で描く（`ul.chat-rows` に手で `.map` を書かない）。
 - 右クリックと「…」はパネルのタブと同じ `ChatMenuItems` / `DraftMenuItems`（「移す」は `MoveItems.tsx`、上の機能は `chatMenuActions`）。固定・アーカイブ・削除のボタンを行に並べない。
 - 複数選択はサイドバー全体で 1 つ（範囲は画面の並び `visibleRows` の押した行から。ボードも同じ）。消えたものは外す。

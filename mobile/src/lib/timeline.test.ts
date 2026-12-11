@@ -89,7 +89,7 @@ test("timelineOf: AI が出したタスクの確かめは、出せたときだ�
   const propose = (eventId: number, id: string) => makeEvent(eventId, "tool_use", { id, name: "mcp__kickoff_chat__propose_task", input: { number: 63, kind: "done" } });
   const items = timelineOf([
     propose(1, "p1"),
-    makeEvent(2, "tool_result", { tool_use_id: "p1", content: "0063 を済にする確かめを出しました（確かめ ID: 7）", is_error: false }),
+    makeEvent(2, "tool_result", { tool_use_id: "p1", content: "0063 を完了にする確かめを出しました（確かめ ID: 7）", is_error: false }),
     propose(3, "p2"),
     makeEvent(4, "tool_result", { tool_use_id: "p2", content: "いまの状態では出せません", is_error: true }),
     // ほかのツールの結果に確かめの印が入っていても添えない
@@ -101,10 +101,10 @@ test("timelineOf: AI が出したタスクの確かめは、出せたときだ�
   assert.deepEqual(
     items.map((item) => (item.kind === "tool" ? [item.name, item.summary, item.note ?? null] : item.kind)),
     [
-      ["タスクの確かめを出す", "0063 済にする", "パソコンのタスクの画面で押せます"],
-      ["タスクの確かめを出す", "0063 済にする", null],
+      ["タスクの確かめを出す", "0063 完了にする", "パソコンのタスクの画面で押せます"],
+      ["タスクの確かめを出す", "0063 完了にする", null],
       ["タスクを読む", "0063", null],
-      ["タスクの確かめを出す", "0063 済にする", null],
+      ["タスクの確かめを出す", "0063 完了にする", null],
     ],
   );
 });

@@ -83,11 +83,11 @@ function RelinkBody({ projectId, chatId, to }: { projectId: number; chatId: numb
   );
 }
 
-/** 種類ごとの中身（タスクの確かめはタスクの 1 件が届いてから。取消の理由の欄と、済・取消に添えるものはカードが出す） */
+/** 種類ごとの中身（タスクの確かめはタスクの 1 件が届いてから。取消の理由の欄と、完了・取消に添えるものはカードが出す） */
 export function ProposalBody({ proposal: p, detail }: { proposal: TaskProposal; detail: TaskDetail | null }) {
   const payload = p.payload;
   if (payload.kind === "relink_chat") return <RelinkBody projectId={p.project_id} chatId={payload.chat_id} to={p.task_number} />;
-  if (payload.kind === "candidate_done") return <p className="task-proposal-text muted">番号もフォルダも作らずに、候補を済にします。</p>;
+  if (payload.kind === "candidate_done") return <p className="task-proposal-text muted">番号もフォルダも作らずに、候補を完了にします。</p>;
   if (!detail) return null;
   switch (payload.kind) {
     case "confirm_steps":
@@ -127,7 +127,7 @@ export function ProposalBody({ proposal: p, detail }: { proposal: TaskProposal; 
   }
 }
 
-/** 済・取消に添えるもの: 「つないだチャットもアーカイブする」（はじめは外れている）と、残っているワークツリーごとの［ワークツリーを消す…］ */
+/** 完了・取消に添えるもの: 「つないだチャットもアーカイブする」（はじめは外れている）と、残っているワークツリーごとの［ワークツリーを消す…］ */
 export function ClosingOptions({ s, detail, projectId }: { s: ProposalCardState; detail: TaskDetail; projectId: number }) {
   const { openChats: open, worktrees } = closingChoicesOf(detail.chats, useWorktrees(projectId));
   if (open === 0 && worktrees.length === 0) return null;

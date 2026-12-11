@@ -54,10 +54,10 @@ const inProject = (input: Record<string, unknown>, text: string): string => {
 const labelOf = <K extends string>(labels: Record<K, string>, value: unknown): string => (typeof value === "string" && Object.hasOwn(labels, value) ? labels[value as K] : "");
 const joinParts = (...parts: string[]): string => parts.filter(Boolean).join(" ");
 
-/** 一覧を読む（「「設計」・済・取消も」。ほかのプロジェクトなら「kickoff の「設計」」） */
+/** 一覧を読む（「「設計」・完了・取消も」。ほかのプロジェクトなら「kickoff の「設計」」） */
 function describeListTasks(input: Record<string, unknown>): string {
   const query = str(input.query);
-  return inProject(input, [query && `「${query}」`, input.include_closed === true && "済・取消も"].filter(Boolean).join("・"));
+  return inProject(input, [query && `「${query}」`, input.include_closed === true && "完了・取消も"].filter(Boolean).join("・"));
 }
 
 /** タスク候補（「候補を足す: 見出し/タイトル」「候補を動かす: a.md」） */
@@ -73,7 +73,7 @@ function describeCreateTask(input: Record<string, unknown>): string {
   return inProject(input, from ? `タスク候補の「${from}」から` : str(input.name));
 }
 
-/** 確かめ（「0063 済にする」「タスク候補の a.md 候補を取消にする」） */
+/** 確かめ（「0063 完了にする」「タスク候補の a.md 候補を取消にする」） */
 function describeProposeTask(input: Record<string, unknown>): string {
   const label = labelOf(PROPOSAL_KIND_LABELS, input.kind);
   const candidate = str(input.candidate_path);

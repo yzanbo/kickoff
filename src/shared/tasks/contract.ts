@@ -37,7 +37,7 @@ export const taskContract = {
   "GET /api/projects/:projectId/tasks/:number": route<never, TaskDetail>(),
   /** タスクを作る（次の番号でフォルダを作り検討中に。タスク候補からなら .md をフォルダへ移す。同じ名前のフォルダがあれば 409） */
   "POST /api/projects/:projectId/tasks": route<NewTaskBody, TaskDetail>({ status: 201 }),
-  /** 状態・取消の理由・名前（フォルダの名前）を変える（移せない状態は 400。取消には理由が要る。済・取消なら archive_chats でつないだチャットもアーカイブする） */
+  /** 状態・取消の理由・名前（フォルダの名前）を変える（移せない状態は 400。取消には理由が要る。完了・取消なら archive_chats でつないだチャットもアーカイブする） */
   "PATCH /api/projects/:projectId/tasks/:number": route<TaskPatch, TaskDetail>(),
   /** タスクを消す（フォルダを Kickoff のゴミ箱へ入れ、管理の情報を消す。つないだチャットは消さない。番号は使い直さない） */
   "DELETE /api/projects/:projectId/tasks/:number": empty(),
@@ -59,7 +59,7 @@ export const taskContract = {
   /** チャットを外す（直につないだ・引き継いだもの。フォルダの中のファイルのチャットと、このタスクにつながっていないチャットは 409） */
   "DELETE /api/projects/:projectId/tasks/:number/chats/:chatId": route<never, TaskDetail>(),
   /**
-   * 新しいチャットで頼む（1 件の画面のボタン。済・取消は 409。チャットを作って最初の作業の前に直につなぎ、実行待ちなら実行中へ移す。
+   * 新しいチャットで頼む（1 件の画面のボタン。完了・取消は 409。チャットを作って最初の作業の前に直につなぎ、実行待ちなら実行中へ移す。
    * new_worktree_branch があれば本体のいまのコミットからワークツリーを作ってそこで動かす（共通は 409）
    */
   "POST /api/projects/:projectId/tasks/:number/new-chat": route<NewTaskChatBody, NewTaskChatResult>({ status: 201 }),
@@ -74,7 +74,7 @@ export const taskContract = {
   "POST /api/projects/:projectId/task-imports": route<TaskImportBody, TaskImportResult>(),
   /** タスク候補を入れる（タスク候補/見出し/タイトル.md を作る。同じ名前があれば 409） */
   "POST /api/projects/:projectId/candidates": route<NewCandidateBody, CandidateItem>({ status: 201 }),
-  /** タスク候補を済・取消にする・戻す（番号もフォルダも作らない。.md は動かさない） */
+  /** タスク候補を完了・取消にする・戻す（番号もフォルダも作らない。.md は動かさない） */
   "PATCH /api/projects/:projectId/candidates": route<CandidatePatch, CandidateItem>(),
   /** まだ押されていない確かめ（タスクとタスク候補の分。古い順） */
   "GET /api/projects/:projectId/task-proposals": route<never, TaskProposal[]>(),

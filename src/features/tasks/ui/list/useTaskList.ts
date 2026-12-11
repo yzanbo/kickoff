@@ -77,7 +77,7 @@ export function useTaskList(nav: TaskNav) {
     isOpen,
     /** 見えている開閉を逆にして覚える（検索の間に押すと、検索をやめたときにその開閉になる） */
     toggle: (key: string, defaultOpen = true) => folds.set(key, !isOpen(key, defaultOpen)),
-    /** 状態のまとまりがはじめに開いているか（済・取消は畳む） */
+    /** 状態のまとまりがはじめに開いているか（完了・取消は畳む） */
     stateOpenByDefault: (state: TaskState) => !isClosedState(state),
     openTask: nav.openTask,
     openCandidate,

@@ -45,7 +45,7 @@ export function useTabStrip(panel: PanelController, pane: PaneLeaf, home: boolea
       : { clusters: all, forced: new Set<string>() };
   const clusters = shown.clusters;
   // タブを畳んだまとまり（まとまりのキーで覚え、すべてのパネル・ペインで共通）。畳んだまとまりは表示中のタブだけを見せ、display（見た目の並び）にも入れない。
-  // アーカイブ済み・済と取消のタスクのまとまりは、サイドバーと同じく初めは畳んでおく
+  // アーカイブ済み・完了と取消のタスクのまとまりは、サイドバーと同じく初めは畳んでおく
   const folds = useFolds(
     "panel",
     (clusters ?? []).map((c) => c.key),

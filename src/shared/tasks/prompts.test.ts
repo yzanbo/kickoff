@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { TASK_STATES } from "@shared/chat/chatTask";
 import { DEFAULT_TASK_PROMPTS, isTaskPromptKind, promptKindOf, renderTaskPrompt, TASK_PROMPT_KINDS, TASK_PROMPT_PLACEHOLDERS, taskPromptsOf } from "./prompts";
 
-test("状態のボタンの頼み方: 検討中は調べる・実行待ちは実行する・実行中は続ける。済・取消は頼まない", () => {
+test("状態のボタンの頼み方: 検討中は調べる・実行待ちは実行する・実行中は続ける。完了・取消は頼まない", () => {
   assert.deepEqual(
     TASK_STATES.map((s) => promptKindOf(s)),
     ["research", "execute", "continue", null, null],

@@ -19,8 +19,8 @@ export function CancelReason({ projectId, task }: { projectId: number; task: Tas
 }
 
 /**
- * フォルダが見つからない・ステップが全部済んだ（実行中のとき「済にしますか？」。自動では済にしない）の知らせ。
- * doneProposed: AI の済にする確かめが押されるのを待っている（そのカードで聞くので、ここでは重ねて聞かない）
+ * フォルダが見つからない・ステップが全部済んだ（実行中のとき「完了にしますか？」。自動では完了にしない）の知らせ。
+ * doneProposed: AI の完了にする確かめが押されるのを待っている（そのカードで聞くので、ここでは重ねて聞かない）
  */
 export function TaskNotices({ projectId, task, doneProposed }: { projectId: number; task: TaskSummary; doneProposed: boolean }) {
   const done = allStepsChecked(task) && !doneProposed ? stateActionsOf(task).find((a) => a.kind === "done") : undefined;
@@ -33,9 +33,9 @@ export function TaskNotices({ projectId, task, doneProposed }: { projectId: numb
       )}
       {done && (
         <Notice look="boxed" className="task-notice task-notice-done" role="status">
-          <span>ステップが全部チェック済みです。済にしますか？</span>
+          <span>ステップが全部チェック済みです。完了にしますか？</span>
           <button type="button" className="btn btn-primary" data-size="sm" onClick={() => void moveTaskState(projectId, task, done, { confirmed: true })}>
-            済にする
+            完了にする
           </button>
         </Notice>
       )}

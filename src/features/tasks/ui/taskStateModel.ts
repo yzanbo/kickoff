@@ -1,11 +1,11 @@
-// タスクの状態を移す操作の一覧（状態のバッジ・一覧の右クリックの「状態を移す」）と、確かめの文・済・取消に添える選び
+// タスクの状態を移す操作の一覧（状態のバッジ・一覧の右クリックの「状態を移す」）と、確かめの文・完了・取消に添える選び
 import { TASK_STATE_LABELS, taskTitle, type TaskState } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import { canMove, restoreTarget } from "@shared/tasks/flow";
 import type { TaskSummary } from "@shared/tasks/types";
 
-/** confirm = タスク化（ステップを確定して実行待ちへ）・start = 実行中へ・done = 済へ（確かめる）・cancel = 取消へ（理由を聞く）・restore = 済・取消から戻す */
+/** confirm = タスク化（ステップを確定して実行待ちへ）・start = 実行中へ・done = 完了へ（確かめる）・cancel = 取消へ（理由を聞く）・restore = 完了・取消から戻す */
 export type StateActionKind = "confirm" | "start" | "done" | "cancel" | "restore";
 
 export interface StateAction {
@@ -28,24 +28,24 @@ export function stateActionsOf(task: Pick<TaskSummary, "state" | "steps_total">)
     actions.push({ kind: "confirm", to: "ready", label: "タスク化する", disabled: task.steps_total === 0 ? NEED_STEPS : null });
   }
   if (back !== "running" && canMove(task.state, "running")) actions.push({ kind: "start", to: "running", label: "実行中にする", disabled: null });
-  if (canMove(task.state, "done")) actions.push({ kind: "done", to: "done", label: "済にする…", disabled: null });
+  if (canMove(task.state, "done")) actions.push({ kind: "done", to: "done", label: "完了にする…", disabled: null });
   if (back !== null) actions.push({ kind: "restore", to: back, label: `${TASK_STATE_LABELS[back]}に戻す`, disabled: null });
   if (canMove(task.state, "cancelled")) actions.push({ kind: "cancel", to: "cancelled", label: "取消にする…", disabled: null });
   return actions;
 }
 
-/** チェックのないステップの数の添え書き（済にする確かめ・AI の済の確かめで同じ。残っていても済にできる。なければ null） */
+/** チェックのないステップの数の添え書き（完了にする確かめ・AI の完了の確かめで同じ。残っていても完了にできる。なければ null） */
 export function uncheckedStepsNote(task: Pick<TaskSummary, "steps_total" | "steps_checked">): string | null {
   const left = task.steps_total - task.steps_checked;
   return left > 0 ? `チェックのないステップが ${left} 個あります。` : null;
 }
 
-/** 済にする前の確かめ（チェックのないステップが残っていれば数を添える） */
+/** 完了にする前の確かめ（チェックのないステップが残っていれば数を添える） */
 export function doneConfirmOf(task: Pick<TaskSummary, "number" | "name" | "steps_total" | "steps_checked">): { title: string; message: string | undefined } {
-  return { title: `「${taskTitle(task)}」を済にしますか？`, message: uncheckedStepsNote(task) ?? undefined };
+  return { title: `「${taskTitle(task)}」を完了にしますか？`, message: uncheckedStepsNote(task) ?? undefined };
 }
 
-/** 実行中で、ステップがあり全部にチェックが入っている（「済にしますか？」の知らせを出す。自動では済にしない） */
+/** 実行中で、ステップがあり全部にチェックが入っている（「完了にしますか？」の知らせを出す。自動では完了にしない） */
 export const allStepsChecked = (task: Pick<TaskSummary, "state" | "steps_total" | "steps_checked">): boolean =>
   task.state === "running" && task.steps_total > 0 && task.steps_checked >= task.steps_total;
 
@@ -67,7 +67,7 @@ export function remainingWorktrees(chats: readonly Pick<Chat, "worktree_path">[]
 /** アーカイブしていないタスクのチャットの数（「つないだチャットもアーカイブする」を出すか） */
 export const openChatCount = (chats: readonly Pick<Chat, "archived_at">[]): number => chats.filter((c) => c.archived_at === null).length;
 
-/** 済・取消にするときに添える選び（確かめのカードと人のダイアログで同じ）。openChats: アーカイブしていないタスクのチャットの数 */
+/** 完了・取消にするときに添える選び（確かめのカードと人のダイアログで同じ）。openChats: アーカイブしていないタスクのチャットの数 */
 export interface ClosingChoices {
   openChats: number;
   worktrees: GitWorktree[];
@@ -86,12 +86,12 @@ export const ARCHIVE_CHATS_LABEL = "つないだチャットもアーカイブ�
 export const archiveChatsHelp = (openChats: number): string => `タスクのチャット ${openChats} 件（作業中のものはアーカイブしません）`;
 
 /**
- * 人の済・取消のダイアログのチェック（どれもはじめは外れている）: チャットがあれば「つないだチャットもアーカイブする」、
+ * 人の完了・取消のダイアログのチェック（どれもはじめは外れている）: チャットがあれば「つないだチャットもアーカイブする」、
  * 残っているワークツリーごとに「続けてワークツリー「…」を消す」（ダイアログにボタンを置けないので、変えたあといつものワークツリーを消すダイアログを出す）。
- * done: 済にする（でなければ取消にする）
+ * done: 完了にする（でなければ取消にする）
  */
 export function closingChecksOf(c: ClosingChoices, labelOf: (w: GitWorktree) => string, done: boolean): { label: string; help: () => string }[] {
-  const after = `${done ? "済" : "取消"}にしたあと、ワークツリーを消すダイアログを出します`;
+  const after = `${done ? "完了" : "取消"}にしたあと、ワークツリーを消すダイアログを出します`;
   return [
     ...(c.openChats > 0 ? [{ label: ARCHIVE_CHATS_LABEL, help: () => archiveChatsHelp(c.openChats) }] : []),
     ...c.worktrees.map((w) => ({ label: `続けてワークツリー「${labelOf(w)}」を消す`, help: () => after })),

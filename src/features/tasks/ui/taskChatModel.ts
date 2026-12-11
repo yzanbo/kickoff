@@ -87,8 +87,8 @@ export function chatsToPick(chats: readonly Chat[], number: number, query: strin
 }
 
 /**
- * チャットの右クリックで選べるタスク（一覧と同じ並び）。探していなければ済・取消は出さず、その数を返す
- * （たまっていく済・取消で、いま進めているタスクが埋もれないように）。番号（「0063」「63」）と名前で探す
+ * チャットの右クリックで選べるタスク（一覧と同じ並び）。探していなければ完了・取消は出さず、その数を返す
+ * （たまっていく完了・取消で、いま進めているタスクが埋もれないように）。番号（「0063」「63」）と名前で探す
  */
 export function tasksToPick(tasks: readonly TaskSummary[], query: string): { shown: TaskSummary[]; closedHidden: number } {
   const words = queryWords(query);

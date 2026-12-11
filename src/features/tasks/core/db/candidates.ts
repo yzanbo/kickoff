@@ -1,4 +1,4 @@
-// タスク候補の店。状態（candidate_items。行があるのは済・取消にした（戻した）候補だけ）と記録（candidate_events。Kickoff の操作で入れた・変えた候補だけ）。
+// タスク候補の店。状態（candidate_items。行があるのは完了・取消にした（戻した）候補だけ）と記録（candidate_events。Kickoff の操作で入れた・変えた候補だけ）。
 // パスはタスク候補のフォルダからの相対で、どちらも候補を動かす・消す・ほかのプロジェクトへ移すと同じように付いていく
 import type { DatabaseSync } from "node:sqlite";
 import { isUnder, remapPrefix } from "@shared/foundation/path";
@@ -63,7 +63,7 @@ export function createCandidateStore(db: DatabaseSync, clock: Pick<Clock, "iso">
       for (const e of events.list("project_id = ?", [projectId])) if (drop(e.path)) events.remove(e.id);
     },
     /**
-     * 候補（フォルダならその中のもの。"" はタスク候補のフォルダごと）をほかのプロジェクトのタスク候補へ動かしたあと、状態と記録を行き先へ写す（状態は済・取消と理由・
+     * 候補（フォルダならその中のもの。"" はタスク候補のフォルダごと）をほかのプロジェクトのタスク候補へ動かしたあと、状態と記録を行き先へ写す（状態は完了・取消と理由・
      * 変えた時刻、記録は人と時刻のまま）。行き先にあった前の候補の残りは呼ぶ側が先に消し、元の行も呼ぶ側が消す
      */
     transfer(fromProjectId: number, from: string, toProjectId: number, to: string): void {

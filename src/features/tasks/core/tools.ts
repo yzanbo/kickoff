@@ -16,7 +16,7 @@ const TASK_INSTRUCTIONS = [
   "list_tasks・read_task・edit_candidate・create_task・edit_task・check_step・link_chat・propose_task は、Kickoff のタスク（ツールパネルの「タスク」。番号付きのフォルダ（資料の置き場）と、状態・ステップ・参考資料の組。番号が ID で「63」「0063」と呼ばれる）とタスク候補（タスクにする前の思いつき）を扱う。どれも聞かずに使う（誰が変えたかは記録に残る）。",
   "「63 を実行して」「調べて」「続けて」と頼まれたら、read_task で読み、link_chat でこのチャットをつなぐ（読むだけではつながらない）。",
   "タスクを作る・名前を変える・取消の理由を直す・タスク候補をゴミ箱へ入れるのは、頼まれたときだけ。自分で見つけたことは edit_candidate の add でタスク候補へ入れる。確定したステップは足すだけ。",
-  "タスク化・確定したステップを消す / 書き換える・済・取消・戻す・つなぎ替え・タスク候補の済 / 取消は、propose_task で確かめを出す（押すのは利用者。出したら待たずに作業を続ける。結果は次に送るときの指示で伝わる）。タスクを消す・ほかのチャットをつなぐのは利用者だけ。",
+  "タスク化・確定したステップを消す / 書き換える・完了・取消・戻す・つなぎ替え・タスク候補の完了 / 取消は、propose_task で確かめを出す（押すのは利用者。出したら待たずに作業を続ける。結果は次に送るときの指示で伝わる）。タスクを消す・ほかのチャットをつなぐのは利用者だけ。",
 ];
 
 /** 共通のチャットにだけ足す使い方（ほかのプロジェクトのタスクを読み書きできる。チャットはつなげない。番号だけなら共通のタスク） */
@@ -41,10 +41,10 @@ export function taskToolGroup(d: TaskToolDeps): AiToolGroup {
         server: "kickoff_chat",
         name: TASK_TOOLS.list.name,
         title: TASK_TOOLS.list.label,
-        description: "タスクとタスク候補の一覧（番号・名前・状態・ステップの進み）。既定では済・取消を含めない",
+        description: "タスクとタスク候補の一覧（番号・名前・状態・ステップの進み）。既定では完了・取消を含めない",
         input: {
           query: z.string().max(TASK_SEARCH_MAX).optional().describe("探す文（番号・名前・ステップ・取消の理由・参考資料のメモ・タスク候補の名前。空白で区切ると全部を含むもの）"),
-          include_closed: z.boolean().optional().describe("true なら済・取消のタスクと候補も出す（頼まれたときだけ）"),
+          include_closed: z.boolean().optional().describe("true なら完了・取消のタスクと候補も出す（頼まれたときだけ）"),
           project: projectRefInput("タスクを読む"),
         },
         readOnly: true,
@@ -148,7 +148,7 @@ export function taskToolGroup(d: TaskToolDeps): AiToolGroup {
           kind: z
             .enum(PROPOSAL_KINDS)
             .describe(
-              "confirm_steps = タスク化（ステップを確定して実行待ちへ）・edit_steps = 確定したステップを消す / 書き換える（remove・replace）・done = 済にする・cancel = 取消にする（reason）・restore = 済・取消から戻す・relink_chat = このチャットをこのタスクへつなぎ替える・candidate_done / candidate_cancel = タスク候補を済 / 取消にする（candidate_path。取消は reason）",
+              "confirm_steps = タスク化（ステップを確定して実行待ちへ）・edit_steps = 確定したステップを消す / 書き換える（remove・replace）・done = 完了にする・cancel = 取消にする（reason）・restore = 完了・取消から戻す・relink_chat = このチャットをこのタスクへつなぎ替える・candidate_done / candidate_cancel = タスク候補を完了 / 取消にする（candidate_path。取消は reason）",
             ),
           number: taskNumber().optional().describe("タスクの番号（タスク候補の確かめでなければ要る）"),
           candidate_path: z.string().max(TASK_REF_TARGET_MAX).optional().describe("candidate_done・candidate_cancel: 候補の、タスク候補のフォルダからの相対パス"),

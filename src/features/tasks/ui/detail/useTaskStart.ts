@@ -9,7 +9,7 @@ import { startInChat, startInNewChat } from "./startTask";
 import { placeChoiceOf, placeOf, startButtonLabel, startChatsOf, startPlanOf, targetOf, taskBranchName, type StartPlace, type StartTarget } from "./taskStartModel";
 
 /**
- * 1 件の画面のボタン（調べる・実行する・続ける）のポップオーバーの状態と、始める操作。済・取消は kind が null（ボタンを出さない）。
+ * 1 件の画面のボタン（調べる・実行する・続ける）のポップオーバーの状態と、始める操作。完了・取消は kind が null（ボタンを出さない）。
  * 選んだもの（頼む先・作業場所・ブランチ・頼む文）は、選ぶまでは計算した既定にし、ポップオーバーを閉じても覚える（開き直せば続きから。始めたら既定に戻す）。
  * 頼む先を選び直したら、作業場所はそのチャットの既定に戻す。頼む文は頼み方の種類ごとで、状態が変わったら新しいテンプレートの文に戻す
  */

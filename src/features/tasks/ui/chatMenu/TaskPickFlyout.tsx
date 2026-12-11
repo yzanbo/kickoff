@@ -9,7 +9,7 @@ import { tasksToPick } from "@/features/tasks/ui/taskChatModel";
 
 /**
  * チャットの右クリックの「タスクにつなぐ…」の横に開く、タスクを選ぶ一覧: 上に探す欄（番号・名前。決めるキーで先頭を選ぶ）、その下にタスク
- * （タスクの一覧と同じ並び。探していなければ済・取消は出さない）。いまつながっているタスクにチェック（選んでも何もしない）。
+ * （タスクの一覧と同じ並び。探していなければ完了・取消は出さない）。いまつながっているタスクにチェック（選んでも何もしない）。
  * 探す欄・置き場所・↑↓・← で戻るは SearchPickFlyout
  */
 export function TaskPickFlyout({
@@ -49,7 +49,7 @@ export function TaskPickFlyout({
         pick(shown[0]);
         return true;
       }}
-      after={closedHidden > 0 && <div className="menu-label">済・取消の {closedHidden} 件は、探すと出ます</div>}
+      after={closedHidden > 0 && <div className="menu-label">完了・取消の {closedHidden} 件は、探すと出ます</div>}
     >
       {!board.data && <div className="menu-label">{board.error ?? "読み込み中…"}</div>}
       {board.data && shown.length === 0 && <div className="menu-label">{searching ? "合うタスクはありません" : "進めているタスクはありません"}</div>}

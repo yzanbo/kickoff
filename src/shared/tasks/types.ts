@@ -65,10 +65,10 @@ export interface TaskSummary {
   pending_proposals: number;
 }
 
-/** タスク候補の状態（open = タスク候補にある。済・取消にしても .md は動かさない） */
+/** タスク候補の状態（open = タスク候補にある。完了・取消にしても .md は動かさない） */
 export const CANDIDATE_STATES = ["open", "done", "cancelled"] as const;
 export type CandidateState = (typeof CANDIDATE_STATES)[number];
-export const CANDIDATE_STATE_LABELS: Record<CandidateState, string> = { open: "タスク候補", done: "済", cancelled: "取消" };
+export const CANDIDATE_STATE_LABELS: Record<CandidateState, string> = { open: "タスク候補", done: "完了", cancelled: "取消" };
 
 /** タスク候補の記録の中身（added = 入れた・moved = 名前か見出しを変えた。path・from・to はそのときのタスク候補のフォルダからの相対パス） */
 export type CandidateEventDetail = { kind: "added"; path: string } | { kind: "moved"; from: string; to: string };
@@ -90,7 +90,7 @@ export interface CandidateItem {
   /** 見出し（入っている中のフォルダのタスク候補のフォルダからの相対。直下の未整理は null） */
   heading: string | null;
   state: CandidateState;
-  /** 済・取消にした時刻（タスク候補にあるなら null） */
+  /** 完了・取消にした時刻（タスク候補にあるなら null） */
   state_changed_at: string | null;
   cancel_reason: string | null;
   pending_proposals: number;
@@ -159,11 +159,11 @@ export type ProposalKind = (typeof PROPOSAL_KINDS)[number];
 export const PROPOSAL_KIND_LABELS: Record<ProposalKind, string> = {
   confirm_steps: "タスク化する",
   edit_steps: "ステップを変える",
-  done: "済にする",
+  done: "完了にする",
   cancel: "取消にする",
   restore: "戻す",
   relink_chat: "つなぎ替える",
-  candidate_done: "候補を済にする",
+  candidate_done: "候補を完了にする",
   candidate_cancel: "候補を取消にする",
 };
 
@@ -265,7 +265,7 @@ export interface TaskPatch {
   state?: TaskState;
   cancel_reason?: string;
   name?: string;
-  /** 済・取消にしたあと、つないだチャットもアーカイブする（作業中のものは除く。ほかの移り方では何もしない） */
+  /** 完了・取消にしたあと、つないだチャットもアーカイブする（作業中のものは除く。ほかの移り方では何もしない） */
   archive_chats?: boolean;
 }
 

@@ -25,7 +25,7 @@ function Target({ proposal: p, name, project }: { proposal: TaskProposal; name: 
 
 /**
  * まだ押されていない確かめ: 問い・AI の一言・種類ごとの中身・取消の理由の欄（AI の下書き入り。空なら押せない）・
- * 済と取消に添えるもの（アーカイブのチェック・ワークツリーを消す）・［〜にする］と［しない］
+ * 完了と取消に添えるもの（アーカイブのチェック・ワークツリーを消す）・［〜にする］と［しない］
  */
 function PendingProposal({ proposal: p, showTarget, project }: { proposal: TaskProposal; showTarget: boolean; project: string | null }) {
   const detail = useTaskDetail(p.project_id, p.task_number).data ?? null;

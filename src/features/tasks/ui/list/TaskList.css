@@ -73,7 +73,7 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* AI が入れたタスク候補のバッジ（大きさは行の済・取消のバッジ、色は確かめのカードの AI の印と同じ。文字は --accent のままだとダークで地に沈むので --accent-fg） */
+  /* AI が入れたタスク候補のバッジ（大きさは行の完了・取消のバッジ、色は確かめのカードの AI の印と同じ。文字は --accent のままだとダークで地に沈むので --accent-fg） */
   .task-row-ai {
     flex: none;
     font-size: var(--fs-11);
