@@ -1,6 +1,7 @@
 // タスクの管理の情報の店（tasks・task_numbers・task_steps・task_refs）。知らせ（SSE の tasks）と控えは service.ts が出す
 import type { DatabaseSync } from "node:sqlite";
 import type { TaskState } from "@shared/chat/chatTask";
+import type { StepKind } from "@shared/tasks/steps";
 import type { Actor, TaskRef, TaskRefKind, TaskStep } from "@shared/tasks/types";
 import { remapPrefix } from "@shared/foundation/path";
 import type { Clock } from "@/foundation/core/clock";
@@ -12,6 +13,18 @@ export type TaskRow = ReturnType<ReturnType<typeof tasksTable.on>["list"]>[numbe
 type StepRow = ReturnType<ReturnType<typeof taskStepsTable.on>["list"]>[number];
 type RefRow = ReturnType<ReturnType<typeof taskRefsTable.on>["list"]>[number];
 
+/** いまの回の、リストごとのステップの数とチェックした数（ステップのないリストは入らない） */
+export type RoundCounts = Partial<Record<StepKind, { total: number; checked: number }>>;
+
+/** 控えから戻すステップ（並びは渡した順） */
+export interface RestoredStep {
+  text: string;
+  round: number;
+  kind: StepKind;
+  checked_at: string | null;
+  checked_by: Actor | null;
+}
+
 /** 作るときに決める項目（取り込みは控え・印の状態で作る） */
 export interface NewTaskRow {
   project_id: number;
@@ -20,10 +33,12 @@ export interface NewTaskRow {
   state: TaskState;
   cancel_reason?: string | null;
   steps_confirmed_at?: string | null;
+  /** 省けば 1 回目 */
+  round?: number;
   state_changed_at?: string;
 }
 
-const toStep = ({ id, text, checked_at, checked_by }: StepRow): TaskStep => ({ id, text, checked_at, checked_by });
+const toStep = ({ id, text, round, kind, checked_at, checked_by }: StepRow): TaskStep => ({ id, text, round, kind, checked_at, checked_by });
 const toRef = ({ id, kind, target, memo }: RefRow): TaskRef => ({ id, kind, target, memo });
 
 export function createTaskStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
@@ -39,10 +54,11 @@ export function createTaskStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
   const selectNext = db.prepare("SELECT next_number FROM task_numbers WHERE project_id = ?");
   // 次の番号は進めるだけ（小さい番号で書いても戻さない。使った番号を使い直さないため）
   const raiseNext = db.prepare("INSERT INTO task_numbers (project_id, next_number) VALUES (?, ?) ON CONFLICT (project_id) DO UPDATE SET next_number = MAX(next_number, excluded.next_number)");
-  const selectCounts = db.prepare(
-    "SELECT task_id, COUNT(*) AS total, COUNT(checked_at) AS checked FROM task_steps WHERE task_id IN (SELECT id FROM tasks WHERE project_id = ?) GROUP BY task_id",
-  );
-  const selectCountOf = db.prepare("SELECT COUNT(*) AS total, COUNT(checked_at) AS checked FROM task_steps WHERE task_id = ?");
+  // 数えるのはいまの回だけ（前の回のステップは残すが、進み・実行待ちにできるかには入れない）
+  const COUNTS = "SELECT s.task_id, s.kind, COUNT(*) AS total, COUNT(s.checked_at) AS checked FROM task_steps s JOIN tasks t ON t.id = s.task_id AND s.round = t.round";
+  const selectCounts = db.prepare(`${COUNTS} WHERE t.project_id = ? GROUP BY s.task_id, s.kind`);
+  const selectCountOf = db.prepare(`${COUNTS} WHERE t.id = ? GROUP BY s.task_id, s.kind`);
+  type CountRow = { task_id: number; kind: StepKind; total: number; checked: number };
   const selectStepTexts = db.prepare("SELECT s.task_id, s.text FROM task_steps s JOIN tasks t ON t.id = s.task_id WHERE t.project_id = ?");
   const selectRefMemos = db.prepare("SELECT r.task_id, r.memo AS text FROM task_refs r JOIN tasks t ON t.id = r.task_id WHERE t.project_id = ?");
   const deleteSteps = db.prepare("DELETE FROM task_steps WHERE task_id = ?");
@@ -66,17 +82,17 @@ export function createTaskStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
         return inserted;
       });
     },
-    update: (id: number, patch: Partial<Pick<TaskRow, "folder" | "state" | "cancel_reason" | "steps_confirmed_at" | "state_changed_at">>): TaskRow => tasks.update(id, patch),
+    update: (id: number, patch: Partial<Pick<TaskRow, "folder" | "state" | "cancel_reason" | "steps_confirmed_at" | "round" | "state_changed_at">>): TaskRow => tasks.update(id, patch),
     remove: (id: number): boolean => tasks.remove(id),
-    /** タスクごとのステップの数とチェックした数 */
-    stepCounts(projectId: number): Map<number, { total: number; checked: number }> {
-      const rows = selectCounts.all(projectId) as { task_id: number; total: number; checked: number }[];
-      return new Map(rows.map((r) => [r.task_id, { total: r.total, checked: r.checked }]));
+    /** タスクごとの、いまの回のリストごとのステップの数（ステップのないタスクは入らない） */
+    stepCounts(projectId: number): Map<number, RoundCounts> {
+      const out = new Map<number, RoundCounts>();
+      for (const r of selectCounts.all(projectId) as CountRow[]) out.set(r.task_id, { ...out.get(r.task_id), [r.kind]: { total: r.total, checked: r.checked } });
+      return out;
     },
-    /** 1 つのタスクのステップの数とチェックした数（ステップがなければ undefined。stepCounts の 1 件と同じ） */
-    stepCountOf(taskId: number): { total: number; checked: number } | undefined {
-      const row = selectCountOf.get(taskId) as { total: number; checked: number };
-      return row.total > 0 ? { total: row.total, checked: row.checked } : undefined;
+    /** 1 つのタスクの、いまの回のリストごとのステップの数（stepCounts の 1 件と同じ。ステップがなければ空） */
+    stepCountOf(taskId: number): RoundCounts {
+      return Object.fromEntries((selectCountOf.all(taskId) as CountRow[]).map((r) => [r.kind, { total: r.total, checked: r.checked }]));
     },
     /** タスクごとの、探す文（ステップの文と参考資料のメモ。プロジェクトのぶんを 2 つの問い合わせで引く） */
     searchTexts(projectId: number): Map<number, (string | null)[]> {
@@ -95,10 +111,10 @@ export function createTaskStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
         const row = steps.get(id);
         return row && row.task_id === taskId ? toStep(row) : undefined;
       },
-      /** 足す（after の後ろ。null なら先頭、undefined なら最後） */
-      add(taskId: number, text: string, after?: number | null): TaskStep {
+      /** round 回目の kind のリストに足す（after の後ろ。null なら先頭、undefined なら最後。並びはタスクの中で 1 本なので、先頭はタスクの先頭へ置く） */
+      add(taskId: number, text: string, list: { round: number; kind: StepKind }, after?: number | null): TaskStep {
         return tx(db, () => {
-          const row = steps.insert({ task_id: taskId, text });
+          const row = steps.insert({ task_id: taskId, text, round: list.round, kind: list.kind });
           if (after !== undefined) {
             const ids = steps.list("task_id = ?", [taskId]).map((s) => s.id).filter((id) => id !== row.id);
             const at = after === null ? 0 : ids.indexOf(after) + 1;
@@ -114,10 +130,10 @@ export function createTaskStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
       reorder: (taskId: number, ids: readonly number[]): void => void steps.reorder(ids, taskId),
       remove: (id: number): boolean => steps.remove(id),
       /** 控えから戻す（いまのステップを消して書き直す） */
-      restore(taskId: number, list: readonly { text: string; checked_at: string | null; checked_by: Actor | null }[]): void {
+      restore(taskId: number, list: readonly RestoredStep[]): void {
         tx(db, () => {
           deleteSteps.run(taskId);
-          for (const s of list) steps.insert({ task_id: taskId, text: s.text, checked_at: s.checked_at, checked_by: s.checked_at ? s.checked_by : null });
+          for (const s of list) steps.insert({ task_id: taskId, text: s.text, round: s.round, kind: s.kind, checked_at: s.checked_at, checked_by: s.checked_at ? s.checked_by : null });
         });
       },
     },

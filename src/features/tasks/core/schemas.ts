@@ -1,6 +1,7 @@
 // タスクの本文の形（zod）。取り決め（@shared/tasks/contract.ts）の本文と同じ形かは implement が型で確かめる
 import { z } from "zod";
 import { TASK_STATES } from "@shared/chat/chatTask";
+import { STEP_KINDS } from "@shared/tasks/steps";
 import { CANDIDATE_STATES, TASK_NAME_MAX, TASK_REF_KINDS, TASK_REF_TARGET_MAX, TASK_TEXT_MAX } from "@shared/tasks/types";
 import { branchName, folderPath, repoPath } from "@/foundation/core/http/zodParts";
 import { messageText } from "@/features/chat/core/index";
@@ -13,7 +14,7 @@ const reason = z.string().max(TASK_TEXT_MAX);
 
 export const newTaskSchema = z.union([z.object({ name }).strict(), z.object({ from_candidate: repoPath }).strict()]);
 export const taskPatchSchema = z.object({ state: z.enum(TASK_STATES).optional(), cancel_reason: reason.optional(), name: name.optional(), archive_chats: z.boolean().optional() });
-export const newStepSchema = z.object({ text, after: z.number().int().positive().nullable().optional() });
+export const newStepSchema = z.object({ text, after: z.number().int().positive().nullable().optional(), kind: z.enum(STEP_KINDS).optional() });
 export const stepPatchSchema = z.object({ text: text.optional(), checked: z.boolean().optional() });
 export const newRefSchema = z.object({ kind: z.enum(TASK_REF_KINDS), target: z.string().min(1).max(TASK_REF_TARGET_MAX), memo: text.nullable().optional() });
 export const refPatchSchema = z.object({ memo: text.nullable() });

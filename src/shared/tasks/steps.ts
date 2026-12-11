@@ -1,0 +1,43 @@
+// ステップの回と 2 つのリスト（実行・レビュー）の決まり。進みの数え方をコア（一覧の数・実行待ちにできるか）・画面（ステップの欄）・AI の文で同じにする
+import type { TaskState } from "@shared/chat/chatTask";
+
+/** ステップの種類（run = 実行のリスト・review = レビューのリスト。レビューのリストはレビュー中に AI が見る観点を書く） */
+export const STEP_KINDS = ["run", "review"] as const;
+export type StepKind = (typeof STEP_KINDS)[number];
+export const STEP_KIND_LABELS: Record<StepKind, string> = { run: "実行", review: "レビュー" };
+
+/** 回と種類を持つステップ（TaskStep と控えの行のどちらも渡せるよう、使う項目だけ） */
+interface RoundStep {
+  round: number;
+  kind: StepKind;
+  checked_at: string | null;
+}
+
+/** 進みに数えるリスト（レビュー中はレビューのリスト、ほかは実行のリスト。どちらもいまの回だけを数える） */
+export const progressKindOf = (state: TaskState): StepKind => (state === "reviewing" ? "review" : "run");
+
+/** その回のそのリスト（並びは渡した順のまま） */
+export const stepsIn = <S extends RoundStep>(steps: readonly S[], round: number, kind: StepKind): S[] => steps.filter((s) => s.round === round && s.kind === kind);
+
+/** チェックした数と全部の数 */
+export const countSteps = (steps: readonly Pick<RoundStep, "checked_at">[]): { checked: number; total: number } => ({
+  checked: steps.filter((s) => s.checked_at !== null).length,
+  total: steps.length,
+});
+
+/** いまの回の、進みに数えるリストの数（一覧の 5/12・取り込み待ちの控えの進み） */
+export const progressCounts = (steps: readonly RoundStep[], round: number, state: TaskState): { checked: number; total: number } =>
+  countSteps(stepsIn(steps, round, progressKindOf(state)));
+
+/** 1 つの回の 2 つのリスト */
+export interface StepRound<S> {
+  round: number;
+  run: S[];
+  review: S[];
+}
+
+/** 回ごとのステップ（古い回から。いまの回はステップがなくても入れ、前の回はステップのあるものだけ） */
+export function stepRounds<S extends RoundStep>(steps: readonly S[], current: number): StepRound<S>[] {
+  const rounds = new Set([...steps.map((s) => s.round).filter((r) => r < current), current]);
+  return [...rounds].sort((a, b) => a - b).map((round) => ({ round, run: stepsIn(steps, round, "run"), review: stepsIn(steps, round, "review") }));
+}

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeChatTask } from "@shared/chat/testing";
-import { makeTaskDetail, makeTaskProposal, makeTaskSummary } from "@shared/tasks/testing";
+import { makeTaskDetail, makeTaskProposal, makeTaskStep, makeTaskSummary } from "@shared/tasks/testing";
 import type { ProposalPayload, TaskStep } from "@shared/tasks/types";
 import {
   acceptBlock,
@@ -19,7 +19,7 @@ import {
 } from "./proposalModel";
 
 const proposal = (payload: ProposalPayload, patch: Parameters<typeof makeTaskProposal>[1] = {}) => makeTaskProposal(1, { payload, ...patch });
-const step = (id: number, text: string): TaskStep => ({ id, text, checked_at: null, checked_by: null });
+const step = (id: number, text: string): TaskStep => makeTaskStep(id, text);
 
 test("問い: 種類ごと。戻す先はいまの状態から、タスク候補は名前を入れる", () => {
   assert.equal(proposalQuestion(proposal({ kind: "done" }), makeTaskSummary(1, { state: "running" })), "完了にしますか？");

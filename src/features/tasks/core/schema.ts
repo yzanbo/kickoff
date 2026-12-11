@@ -1,5 +1,6 @@
 import { NOW } from "@/foundation/core/db/db";
 import { col, table } from "@/foundation/core/db/table";
+import type { StepKind } from "@shared/tasks/steps";
 import type { Actor, CandidateEventDetail, CandidateState, ProposalPayload, ProposalStatus, TaskEventDetail, TaskRefKind } from "@shared/tasks/types";
 import type { TaskState } from "@shared/chat/chatTask";
 
@@ -145,6 +146,16 @@ UPDATE task_proposals SET status = 'stale', resolved_at = ${NOW}
   WHERE status = 'pending' AND (kind = 'done' OR (kind = 'restore' AND task_id IN (SELECT id FROM tasks WHERE state = 'done')));
 `;
 
+/**
+ * ステップを回ごと・2 つのリスト（実行・レビュー）に分けた（v16）。tasks.round はいまの回で、直しで検討中へ戻すたびに増える（新しい回は空から始まり、
+ * 前の回のステップは残す）。回はステップがなくても進むので、ステップの最大からは読まずに持つ。いまあるステップは 1 回目の実行のリストに入れる
+ */
+export const TASKS_SCHEMA_V16 = `
+ALTER TABLE tasks ADD COLUMN round INTEGER NOT NULL DEFAULT 1 CHECK (round >= 1);
+ALTER TABLE task_steps ADD COLUMN round INTEGER NOT NULL DEFAULT 1 CHECK (round >= 1);
+ALTER TABLE task_steps ADD COLUMN kind TEXT NOT NULL DEFAULT 'run';
+`;
+
 /** タスク（番号はプロジェクトの中で 1 つ。名前は持たない） */
 export const tasksTable = table(
   "tasks",
@@ -156,6 +167,7 @@ export const tasksTable = table(
     state: col.text<TaskState>(),
     cancel_reason: col.text().nullable(),
     steps_confirmed_at: col.time().nullable(),
+    round: col.int(),
     state_changed_at: col.time(),
     created_at: col.time(),
     updated_at: col.time(),
@@ -163,10 +175,19 @@ export const tasksTable = table(
   { order: "number", touch: "updated_at" },
 );
 
-/** ステップ（並びはタスクごと・0 始まり） */
+/** ステップ（並びはタスクごと・0 始まり。回とリストはその中から選んで読むので、並びはタスクの中で 1 本のままでよい） */
 export const taskStepsTable = table(
   "task_steps",
-  { id: col.int(), task_id: col.int(), text: col.text(), position: col.int(), checked_at: col.time().nullable(), checked_by: col.text<Actor>().nullable() },
+  {
+    id: col.int(),
+    task_id: col.int(),
+    text: col.text(),
+    position: col.int(),
+    round: col.int(),
+    kind: col.text<StepKind>(),
+    checked_at: col.time().nullable(),
+    checked_by: col.text<Actor>().nullable(),
+  },
   { order: "position, id", position: { column: "position", base: 0, group: "task_id" } },
 );
 

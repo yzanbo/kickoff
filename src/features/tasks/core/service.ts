@@ -9,6 +9,7 @@ import { createSerial } from "@shared/foundation/serial";
 import type { Chat } from "@shared/chat/types";
 import { CANDIDATE_FOLDER, TASK_ROOT, candidateItemName, taskNameOf } from "@shared/tasks/names";
 import { matchesWords, queryWords, taskNumberTexts } from "@shared/tasks/search";
+import { progressKindOf } from "@shared/tasks/steps";
 import type { Actor, CandidateItem, TaskBoard, TaskDetail, TaskProposal, TaskSearchResult, TaskSummary } from "@shared/tasks/types";
 import type { Clock } from "@/foundation/core/clock";
 import { NotFound } from "@/foundation/core/errors";
@@ -17,8 +18,8 @@ import { isDirectory } from "@/foundation/core/system/paths";
 import { createCandidateStore, type CandidateRow, type StoredCandidateEvent } from "./db/candidates";
 import { createLinkStore } from "./db/links";
 import { createTaskRecords, type StoredProposal } from "./db/records";
-import { createTaskStore, type TaskRow } from "./db/tasks";
-import { readTaskBackup, writeCandidateBackup, writeTaskBackup, type TaskBackup } from "./backup";
+import { createTaskStore, type RoundCounts, type TaskRow } from "./db/tasks";
+import { readTaskBackup, taskBackupOf, writeCandidateBackup, writeTaskBackup, type TaskBackup } from "./backup";
 import { candidateExists, largestNumber, resolveFolders, scanTaskRoot, type FolderResolution, type TaskRootScan } from "./folders";
 import { carryOverLegacyCandidates } from "./candidateCarryOver";
 import { pendingFoldersOf, type ImportChats } from "./pending";
@@ -102,26 +103,11 @@ export function createTaskService(deps: TaskServiceDeps) {
   const changed = (project: Project, number: number | null): void => deps.publish({ type: "tasks", project_id: project.id, number });
   const selfMoves = createSelfMoves((project) => changed(project, null));
 
-  /** 控えの中身（いまの DB の中身から作る） */
-  const backupOf = (t: TaskRow): TaskBackup => ({
-    kind: "kickoff-task",
-    version: 1,
-    number: t.number,
-    name: taskNameOf(t.folder),
-    state: t.state,
-    state_changed_at: t.state_changed_at,
-    cancel_reason: t.cancel_reason,
-    steps_confirmed_at: t.steps_confirmed_at,
-    steps: tasks.steps.list(t.id).map(({ text, checked_at, checked_by }) => ({ text, checked_at, checked_by })),
-    refs: tasks.refs.list(t.id).map(({ kind, target, memo }) => ({ kind, target, memo })),
-    history: records.events.stateChanges(t.id),
-  });
-
   /** タスクの控えを書き直す（同じタスクへの書き込みは順に。書く時点の DB の中身で書く） */
   const backupTask = (project: Project, taskId: number): Promise<void> =>
     writer(`task:${taskId}`, async () => {
       const t = tasks.byId(taskId);
-      if (t) await writeTaskBackup(folderPathOf(project, t.folder), backupOf(t));
+      if (t) await writeTaskBackup(folderPathOf(project, t.folder), taskBackupOf(t, tasks.steps.list(t.id), tasks.refs.list(t.id), records.events.stateChanges(t.id)));
     });
 
   /** タスク候補の控えを書き直す（候補の状態と記録） */
@@ -182,7 +168,8 @@ export function createTaskService(deps: TaskServiceDeps) {
     return { scan, resolution, backups, backupNumbers, tasks: known.map((t) => renamed.get(t.id) ?? t) };
   };
 
-  const summarize = (t: TaskRow, folderFound: boolean, counts: { total: number; checked: number } | undefined, pending: number, fixes: number): TaskSummary => ({
+  // 進みの数は、いまの回の、状態で決まるリスト（レビュー中はレビューのリスト）
+  const summarize = (t: TaskRow, folderFound: boolean, counts: RoundCounts | undefined, pending: number, fixes: number): TaskSummary => ({
     number: t.number,
     name: taskNameOf(t.folder),
     folder: t.folder,
@@ -191,8 +178,9 @@ export function createTaskService(deps: TaskServiceDeps) {
     state_changed_at: t.state_changed_at,
     cancel_reason: t.cancel_reason,
     steps_confirmed_at: t.steps_confirmed_at,
-    steps_total: counts?.total ?? 0,
-    steps_checked: counts?.checked ?? 0,
+    round: t.round,
+    steps_total: counts?.[progressKindOf(t.state)]?.total ?? 0,
+    steps_checked: counts?.[progressKindOf(t.state)]?.checked ?? 0,
     pending_proposals: pending,
     fix_count: fixes,
   });

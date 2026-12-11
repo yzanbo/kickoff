@@ -89,7 +89,7 @@ export function taskRoutes(d: {
     "POST /api/projects/:projectId/tasks/:number/steps": {
       body: newStepSchema,
       run: async ({ projectId, number, body }) => {
-        await edits.steps.add(projectId, number, body.text, body.after, "user");
+        await edits.steps.add(projectId, number, body.text, body.after, "user", body.kind);
         return s.detail(projectId, number);
       },
     },

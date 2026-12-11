@@ -6,6 +6,7 @@ import { TASK_STATE_LABELS, taskNumberLabel, type TaskState } from "@shared/chat
 import { aiCanMove, canMove, proposalApplies } from "@shared/tasks/flow";
 import { taskNameOf } from "@shared/tasks/names";
 import { parseTaskRefTarget, positiveIdOf, taskRefTarget } from "@shared/tasks/refs";
+import { STEP_KIND_LABELS, type StepKind } from "@shared/tasks/steps";
 import { CANDIDATE_STATE_LABELS, type Actor, type CandidateItem, type CandidateState, type NewRefBody, type TaskRef, type TaskStep } from "@shared/tasks/types";
 import type { Clock } from "@/foundation/core/clock";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
@@ -80,11 +81,15 @@ export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names
     const candidate = { state: s.candidates.get(project.id, rel)?.state ?? ("open" as const) };
     s.records.proposals.staleWhere({ projectId: project.id, candidatePath: rel }, (p) => p.id !== except && !proposalApplies(p.payload, { task: null, candidate }));
   };
+  /** いまの回のステップ（前の回は直しの前の記録として残すので、変えさせない） */
   const stepOf = (t: TaskRow, stepId: number): TaskStep => {
     const step = s.tasks.steps.get(t.id, stepId);
     if (!step) throw new NotFound("ステップが見つかりません");
+    if (step.round !== t.round) throw new Conflict("前の回のステップは変えられません");
     return step;
   };
+  /** いまの回の実行のリストのステップの数（実行待ちにできるか） */
+  const runSteps = (t: TaskRow): number => s.tasks.stepCountOf(t.id).run?.total ?? 0;
   const refOf = (t: TaskRow, refId: number): TaskRef => {
     const ref = s.tasks.refs.get(t.id, refId);
     if (!ref) throw new NotFound("参考資料が見つかりません");
@@ -117,7 +122,7 @@ export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names
   async function confirm(project: Project, number: number, actor: Actor, opts: Except = {}): Promise<TaskRow> {
     const t = s.require(project, number);
     if (t.state !== "considering") throw new Conflict("検討中のタスクだけを実行待ちにできます");
-    if (s.tasks.steps.list(t.id).length === 0) throw new Invalid("ステップを 1 つ以上書いてから実行待ちにしてください");
+    if (runSteps(t) === 0) throw new Invalid("実行のステップを 1 つ以上書いてから実行待ちにしてください");
     const now = clock.iso();
     const row = s.tasks.update(t.id, { state: "ready", steps_confirmed_at: now, state_changed_at: now });
     s.records.events.add(t.id, actor, { kind: "state", from: "considering", to: "ready", reason: null });
@@ -161,11 +166,11 @@ export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names
       return row;
     },
     steps: {
-      /** 足す（after の後ろ。null なら先頭、undefined なら最後） */
-      async add(project: Project, number: number, text: string, after: number | null | undefined, actor: Actor): Promise<TaskStep> {
+      /** いまの回の kind のリストに足す（after の後ろ。null なら先頭、undefined なら最後） */
+      async add(project: Project, number: number, text: string, after: number | null | undefined, actor: Actor, kind: StepKind = "run"): Promise<TaskStep> {
         const t = s.require(project, number);
-        if (after != null) stepOf(t, after);
-        const step = s.tasks.steps.add(t.id, textOf(text), after);
+        if (after != null && stepOf(t, after).kind !== kind) throw new Invalid(`ID ${after} のステップは${STEP_KIND_LABELS[kind]}のリストにありません`);
+        const step = s.tasks.steps.add(t.id, textOf(text), { round: t.round, kind }, after);
         s.records.events.add(t.id, actor, { kind: "step_added", text: step.text });
         await s.afterTaskChange(project, t);
         return step;
@@ -187,8 +192,11 @@ export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names
         s.records.events.add(t.id, actor, { kind: "step_checked", text: step.text, checked });
         await s.afterTaskChange(project, t);
       },
+      /** 1 つのリストの中で並べ替える（ids はいまの回の同じリストのステップ。ほかのリストの並びは変えない） */
       async reorder(project: Project, number: number, ids: readonly number[], actor: Actor): Promise<void> {
         const t = s.require(project, number);
+        const kinds = new Set(ids.map((id) => stepOf(t, id).kind));
+        if (kinds.size > 1) throw new Invalid("並べ替えられるのは同じリストのステップだけです");
         const order = () => s.tasks.steps.list(t.id).map((step) => step.id).join(",");
         const before = order();
         s.tasks.steps.reorder(t.id, ids);
@@ -203,18 +211,22 @@ export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names
         s.records.events.add(t.id, actor, { kind: "step_removed", text: step.text });
         await s.afterTaskChange(project, t);
       },
-      /** 確かめで押された、確定したステップの書き換え・削除（もうないステップと、変わらない文は飛ばす） */
+      /** 確かめで押された、確定したステップの書き換え・削除（いまの回の実行のリストだけ。もうないステップと、変わらない文は飛ばす） */
       async applyEdit(project: Project, number: number, remove: readonly number[], replace: readonly { id: number; text: string }[], actor: Actor): Promise<void> {
         const t = s.require(project, number);
+        const current = (id: number): TaskStep | undefined => {
+          const step = s.tasks.steps.get(t.id, id);
+          return step && step.round === t.round && step.kind === "run" ? step : undefined;
+        };
         for (const r of replace) {
           const text = r.text.trim();
-          const step = s.tasks.steps.get(t.id, r.id);
+          const step = current(r.id);
           if (!step || !text || step.text === text) continue;
           s.tasks.steps.setText(r.id, text);
           s.records.events.add(t.id, actor, { kind: "step_edited", text });
         }
         for (const id of remove) {
-          const step = s.tasks.steps.get(t.id, id);
+          const step = current(id);
           if (!step) continue;
           s.tasks.steps.remove(id);
           s.records.events.add(t.id, actor, { kind: "step_removed", text: step.text });

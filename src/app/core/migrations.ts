@@ -11,7 +11,7 @@ import { PROJECT_TRUST_SCHEMA_V11 } from "@/features/projectTrust/core/schema";
 import { PROVIDER_SWITCH_SCHEMA_V1 } from "@/features/providerSwitch/core/schema";
 import { REMOTE_IMAGES_SCHEMA_V1, REMOTE_IMAGES_SCHEMA_V3 } from "@/features/remoteImages/core/schema";
 import { SNIPPETS_SCHEMA_V1, SNIPPETS_SCHEMA_V5 } from "@/features/snippets/core/schema";
-import { TASKS_SCHEMA_V10, TASKS_SCHEMA_V14, TASKS_SCHEMA_V15, TASKS_SCHEMA_V9 } from "@/features/tasks/core/schema";
+import { TASKS_SCHEMA_V10, TASKS_SCHEMA_V14, TASKS_SCHEMA_V15, TASKS_SCHEMA_V16, TASKS_SCHEMA_V9 } from "@/features/tasks/core/schema";
 import { TRASH_SCHEMA_V1 } from "@/features/trash/core/schema";
 import { WORKTREES_SCHEMA_V1, WORKTREES_SCHEMA_V12, WORKTREES_SCHEMA_V6 } from "@/features/worktrees/core/schema";
 
@@ -52,4 +52,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 13, sql: DEVICES_SCHEMA_V13 },
   { version: 14, sql: TASKS_SCHEMA_V14 },
   { version: 15, sql: TASKS_SCHEMA_V15 },
+  { version: 16, sql: TASKS_SCHEMA_V16 },
 ];

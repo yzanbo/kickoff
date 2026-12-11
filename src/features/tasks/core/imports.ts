@@ -56,6 +56,7 @@ export function createTaskImports(d: TaskImportDeps) {
             state,
             cancel_reason: backup.cancel_reason,
             steps_confirmed_at: backup.steps_confirmed_at,
+            round: backup.round,
             state_changed_at: backup.state_changed_at,
           }
         : { project_id: project.id, number, folder: target, state, steps_confirmed_at: CONFIRMED_ON_IMPORT.has(state) ? d.clock.iso() : null },

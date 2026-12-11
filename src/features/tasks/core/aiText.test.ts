@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { proposalIdOf } from "@shared/tasks/tools";
-import { makeCandidateItem, makeTaskProposal, makeTaskSummary } from "@shared/tasks/testing";
+import { makeCandidateItem, makeTaskProposal, makeTaskStep, makeTaskSummary } from "@shared/tasks/testing";
 import type { TaskStep, TaskSummary } from "@shared/tasks/types";
 import { answeredProposals, candidateListLine, proposalText, taskBodyLines, taskDetailText, taskListLine, taskListText, taskContext, type AiTaskView } from "./aiText";
 
-const step = (id: number, text: string, checkedBy: TaskStep["checked_by"] = null): TaskStep => ({ id, text, checked_at: checkedBy ? "2026-12-02T00:00:00Z" : null, checked_by: checkedBy });
+const step = (id: number, text: string, checkedBy: TaskStep["checked_by"] = null, patch: Partial<TaskStep> = {}): TaskStep =>
+  makeTaskStep(id, text, { checked_at: checkedBy ? "2026-12-02T00:00:00Z" : null, checked_by: checkedBy, ...patch });
 
 /** 実行中で、ステップ 2 つのうち 1 つを AI がチェックしたタスク */
 const running = (patch: Partial<AiTaskView> = {}): AiTaskView => ({

@@ -3,16 +3,21 @@
 import type { Actor } from "@shared/foundation/actors";
 import type { Chat } from "@shared/chat/types";
 import type { TaskState } from "@shared/chat/chatTask";
+import type { StepKind } from "./steps";
 
 export type { TaskState } from "@shared/chat/chatTask";
 
 /** 変えたのは人か AI か（記録・チェック・確かめ。ノートの操作の知らせと同じ値なので土台に置く） */
 export { ACTORS, ACTOR_LABELS, type Actor } from "@shared/foundation/actors";
 
-/** ステップ（やる順の区切り。最後の行が完了条件） */
+/** ステップ（やる順の区切り。回ごと・リストごとに、最後の行が完了条件） */
 export interface TaskStep {
   id: number;
   text: string;
+  /** 何回目か（1 から。直しで検討中へ戻すたびにタスクの回が増え、新しい回のステップはそこへ入る） */
+  round: number;
+  /** 実行のリストかレビューのリストか */
+  kind: StepKind;
   /** チェックした時刻（null = まだ） */
   checked_at: string | null;
   /** チェックしたのは人か AI か（まだなら null） */
@@ -57,8 +62,11 @@ export interface TaskSummary {
   state_changed_at: string;
   /** 取消の理由（取消でなくても、最後に書いた理由を残す。次に取消にするときの下書き。書かれていなければ null） */
   cancel_reason: string | null;
-  /** ステップを確定した時刻（null = 確定前。実行待ちにするときに入り、取消から戻すと消える） */
+  /** いまの実行のリストを確定した時刻（null = 確定前。実行待ちにするときに入り、検討中へ戻すと消える） */
   steps_confirmed_at: string | null;
+  /** いまの回（1 から。レビュー待ち・確認待ち・完了から検討中へ戻すたびに増える。取消から戻すときは増えない） */
+  round: number;
+  /** いまの回の、進みに数えるリスト（レビュー中はレビューのリスト・ほかは実行のリスト。steps.ts の progressKindOf）の数 */
   steps_total: number;
   steps_checked: number;
   /** まだ押されていない確かめの数 */
@@ -118,7 +126,7 @@ export interface PendingFolder {
   name: string;
   /** 名前の頭の印から読んだ状態（印がなければ null = 検討中で取り込む） */
   mark: TaskState | null;
-  /** 控え（読めたときだけ。控えのとおりに戻せる） */
+  /** 控え（読めたときだけ。控えのとおりに戻せる。ステップの数は一覧の行と同じく、いまの回の進みに数えるリスト） */
   backup: { state: TaskState; steps_total: number; steps_checked: number } | null;
   /** 同じ番号のタスクがもうある（取り込めない。DB に記録したフォルダが正） */
   duplicate: boolean;
@@ -274,10 +282,11 @@ export interface TaskPatch {
   archive_chats?: boolean;
 }
 
-/** ステップを足す（after の後ろに。null なら先頭、省けば最後） */
+/** いまの回のステップを足す（kind のリストの after の後ろに。null なら先頭、省けば最後。kind を省けば実行のリスト） */
 export interface NewStepBody {
   text: string;
   after?: number | null;
+  kind?: StepKind;
 }
 
 export interface StepPatch {

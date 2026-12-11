@@ -331,3 +331,30 @@ test("移行 v15: まだ押されていない完了の確かめと、完了の�
     db.close();
   }
 });
+
+test("移行 v16: タスクにいまの回、ステップに回と種類が足され、あったタスクは 1 回目・ステップは 1 回目の実行のリストになる", () => {
+  const file = path.join(tempDir(), DB_FILE);
+  const v15 = openDb(file, MIGRATIONS.slice(0, 15));
+  const project = Number(v15.prepare("INSERT INTO projects (name, repo_path, provider, hue, position) VALUES ('p', '/tmp/p', 'claude', 0, 1) RETURNING id").get()!.id);
+  const task = Number(v15.prepare("INSERT INTO tasks (project_id, number, folder, state) VALUES (?, 1, '0001_a', 'running') RETURNING id").get(project)!.id);
+  v15.prepare("INSERT INTO task_steps (task_id, text, position, checked_at, checked_by) VALUES (?, 'a', 0, 't', 'ai'), (?, 'b', 1, NULL, NULL)").run(task, task);
+  v15.close();
+  const db = openDb(file, MIGRATIONS.slice(0, 16));
+  try {
+    assert.equal((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version, USER_VERSION_BASE + 16);
+    assert.equal((db.prepare("SELECT round FROM tasks").get() as { round: number }).round, 1);
+    assert.deepEqual(
+      db.prepare("SELECT text, round, kind, checked_by FROM task_steps ORDER BY position").all().map((r) => ({ ...r })),
+      [
+        { text: "a", round: 1, kind: "run", checked_by: "ai" },
+        { text: "b", round: 1, kind: "run", checked_by: null },
+      ],
+    );
+    // 回は 1 から。種類の値の一覧は CHECK にしない（増やしても表を作り直さない）
+    assert.throws(() => db.prepare("UPDATE tasks SET round = 0").run(), /CHECK constraint failed/);
+    assert.throws(() => db.prepare("UPDATE task_steps SET round = 0").run(), /CHECK constraint failed/);
+    db.prepare("INSERT INTO task_steps (task_id, text, position, round, kind) VALUES (?, 'c', 2, 2, 'review')").run(task);
+  } finally {
+    db.close();
+  }
+});
