@@ -7,22 +7,42 @@ import { allStepsChecked, closingChecksOf, closingChoicesOf, closingPicksOf, don
 
 const actions = (patch: Parameters<typeof makeTaskSummary>[1]) => stateActionsOf(makeTaskSummary(1, patch)).map((a) => [a.kind, a.to, a.label, a.disabled]);
 
-test("状態を移す操作: 人が移せる先だけを流れの順に並べ、取消を最後に置く", () => {
+test("状態を移す操作: 人が移せる先だけを、進める先は流れの順・戻す先は近い順に並べ、取消を最後に置く", () => {
   assert.deepEqual(actions({ state: "considering", steps_total: 2 }), [
     ["confirm", "ready", "実行待ちにする", null],
     ["cancel", "cancelled", "取消にする…", null],
   ]);
   assert.deepEqual(actions({ state: "ready" }), [
-    ["start", "running", "実行中にする", null],
+    ["move", "running", "実行中にする", null],
     ["cancel", "cancelled", "取消にする…", null],
   ]);
   assert.deepEqual(actions({ state: "running" }), [
-    ["done", "done", "完了にする…", null],
+    ["move", "review_waiting", "レビュー待ちにする", null],
     ["cancel", "cancelled", "取消にする…", null],
   ]);
-  // 完了・取消は戻すだけ（完了からは実行中・取消からは検討中）
-  assert.deepEqual(actions({ state: "done" }), [["restore", "running", "実行中に戻す", null]]);
-  assert.deepEqual(actions({ state: "cancelled" }), [["restore", "considering", "検討中に戻す", null]]);
+  // レビュー待ちからは、レビューを飛ばして完了にも・直すなら検討中へも
+  assert.deepEqual(actions({ state: "review_waiting" }), [
+    ["move", "reviewing", "レビュー中にする", null],
+    ["done", "done", "完了にする…", null],
+    ["move", "considering", "検討中に戻す", null],
+    ["cancel", "cancelled", "取消にする…", null],
+  ]);
+  // レビューをやめて自分で見るときは確認待ちへ
+  assert.deepEqual(actions({ state: "reviewing" }), [
+    ["move", "confirming", "確認待ちにする", null],
+    ["cancel", "cancelled", "取消にする…", null],
+  ]);
+  assert.deepEqual(actions({ state: "confirming" }), [
+    ["done", "done", "完了にする…", null],
+    ["move", "considering", "検討中に戻す", null],
+    ["cancel", "cancelled", "取消にする…", null],
+  ]);
+  // 完了からは確認待ち（もう一度見る）か検討中（直す）へ、取消からは検討中へ戻す
+  assert.deepEqual(actions({ state: "done" }), [
+    ["move", "confirming", "確認待ちに戻す", null],
+    ["move", "considering", "検討中に戻す", null],
+  ]);
+  assert.deepEqual(actions({ state: "cancelled" }), [["move", "considering", "検討中に戻す", null]]);
 });
 
 test("状態を移す操作: ステップがなければ「実行待ちにする」は押せず、理由を添える", () => {
@@ -39,7 +59,7 @@ test("完了にする確かめ: チェックのないステップが残ってい
   assert.equal(doneConfirmOf(makeTaskSummary(63, { steps_total: 2, steps_checked: 2 })).message, undefined);
 });
 
-test("完了にしますか？の知らせ: 実行中で、ステップが全部チェック済みのときだけ", () => {
+test("レビュー待ちにしますか？の知らせ: 実行中で、ステップが全部チェック済みのときだけ", () => {
   assert.equal(allStepsChecked(makeTaskSummary(1, { state: "running", steps_total: 2, steps_checked: 2 })), true);
   assert.equal(allStepsChecked(makeTaskSummary(1, { state: "running", steps_total: 2, steps_checked: 1 })), false);
   assert.equal(allStepsChecked(makeTaskSummary(1, { state: "running", steps_total: 0, steps_checked: 0 })), false);

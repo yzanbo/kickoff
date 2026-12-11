@@ -49,10 +49,12 @@ test("propose_task: 出した確かめは待たせずに残り、結果に確か
   const second = await call("propose_task", { kind: "confirm_steps", number: n });
   assert.match(second, /前に出した同じ種類の確かめと置き換えました/);
   assert.equal((await detail(n)).proposals.find((p) => p.id === firstId)?.status, "replaced");
-  await assert.rejects(call("propose_task", { kind: "done", number: n }), /いま検討中なので、「完了にする」の確かめは出せません（完了にできるのは実行中のタスクだけ/);
+  // 完了にするのは人だけ（AI は完了の確かめを出せない）。戻す確かめは取消からだけ
+  await assert.rejects(call("propose_task", { kind: "done", number: n }));
+  await assert.rejects(call("propose_task", { kind: "restore", number: n }), /いま検討中なので、「戻す」の確かめは出せません（確かめで戻すのは取消のタスクだけ/);
   await assert.rejects(call("propose_task", { kind: "cancel", number: n }), /kind: cancel には reason が要ります/);
   await assert.rejects(call("propose_task", { kind: "edit_steps", number: n, remove: [s1] }), /確定前なので、確かめは要りません。edit_task の edit_step・remove_step/);
-  await assert.rejects(call("propose_task", { kind: "done" }), /kind: done には number が要ります/);
+  await assert.rejects(call("propose_task", { kind: "restore" }), /kind: restore には number が要ります/);
 
   // 押すのは人（押すと実行待ちへ）。確定したステップの書き換えは確かめで出せる
   assert.equal((await accept(proposalIdOf(second)!)).status, 200);

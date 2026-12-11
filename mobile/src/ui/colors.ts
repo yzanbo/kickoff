@@ -29,7 +29,16 @@ export const colors = {
 export const TONE_COLORS: Record<StateTone, string> = { "needs-input": colors.warn, failed: colors.ng, running: colors.running, unread: colors.ok, read: colors.border, draft: colors.muted };
 
 /**
- * タスクの状態のバッジの色（パソコンの chat の ChatTaskState.css と同じ割り当て: 検討中は図の 4 番目の紫・実行待ち / 実行中 / 完了は
- * 回答待ち / 作業中 / 未読と同じ色・取消は灰）
+ * タスクの状態のバッジの色（パソコンの chat の ChatTaskState.css と同じ割り当て: 検討中は図の 4 番目の紫・「待ち」（人の番）は回答待ち・
+ * 「中」（AI の番）は作業中・完了は未読と同じ色・取消は灰）
  */
-export const TASK_STATE_COLORS: Record<TaskState, string> = { considering: colors.chart4, ready: colors.warn, running: colors.running, done: colors.ok, cancelled: colors.muted };
+export const TASK_STATE_COLORS: Record<TaskState, string> = {
+  considering: colors.chart4,
+  ready: colors.warn,
+  running: colors.running,
+  review_waiting: colors.warn,
+  reviewing: colors.running,
+  confirming: colors.warn,
+  done: colors.ok,
+  cancelled: colors.muted,
+};

@@ -4,8 +4,9 @@
 import { z } from "zod";
 import { defineAiTool, type AiToolGroup } from "@/foundation/core/aiTools/tool";
 import { isCommonChatTurn, projectRefInput, projectRefSchema } from "@/features/chat/core/index";
+import { TASK_STATES } from "@shared/chat/chatTask";
 import { CANDIDATE_EDIT_KINDS, LINK_CHAT_ACTIONS, TASK_EDIT_KINDS, TASK_TOOLS } from "@shared/tasks/tools";
-import { PROPOSAL_KINDS, TASK_NAME_MAX, TASK_REF_KINDS, TASK_REF_TARGET_MAX, TASK_SEARCH_MAX, TASK_TEXT_MAX } from "@shared/tasks/types";
+import { AI_PROPOSAL_KINDS, TASK_NAME_MAX, TASK_REF_KINDS, TASK_REF_TARGET_MAX, TASK_SEARCH_MAX, TASK_TEXT_MAX } from "@shared/tasks/types";
 import type { TaskToolDeps } from "./aiTaskBase";
 import { proposeTask } from "./aiTaskProposals";
 import { createTaskReads } from "./aiTaskReads";
@@ -14,9 +15,10 @@ import { createTaskWrites } from "./aiTaskWrites";
 /** タスクのツールの使い方（MCP の instructions として AI に渡す） */
 const TASK_INSTRUCTIONS = [
   "list_tasks・read_task・edit_candidate・create_task・edit_task・check_step・link_chat・propose_task は、Kickoff のタスク（ツールパネルの「タスク」。番号付きのフォルダ（資料の置き場）と、状態・ステップ・参考資料の組。番号が ID で「63」「0063」と呼ばれる）とタスク候補（タスク化する前の思いつき）を扱う。どれも聞かずに使う（誰が変えたかは記録に残る）。",
-  "「63 を実行して」「調べて」「続けて」と頼まれたら、read_task で読み、link_chat でこのチャットをつなぐ（読むだけではつながらない）。",
+  "「63 を実行して」「調べて」「続けて」「レビューして」と頼まれたら、read_task で読み、link_chat でこのチャットをつなぐ（読むだけではつながらない）。",
   "タスクを作る・名前を変える・取消の理由を直す・タスク候補をゴミ箱へ入れるのは、頼まれたときだけ。自分で見つけたことは edit_candidate の add でタスク候補へ入れる。確定したステップは足すだけ。",
-  "実行待ちにする・確定したステップを消す / 書き換える・完了・取消・戻す・つなぎ替え・タスク候補の完了 / 取消は、propose_task で確かめを出す（押すのは利用者。出したら待たずに作業を続ける。結果は次に送るときの指示で伝わる）。タスクを消す・ほかのチャットをつなぐのは利用者だけ。",
+  "状態は 検討中 → 実行待ち → 実行中 → レビュー待ち → レビュー中 → 確認待ち → 完了（と取消）。「待ち」は利用者の番、「中」は AI の番。edit_task の state で聞かずに移すのは、始めるとき（実行待ち → 実行中・レビュー待ち → レビュー中）・終えたとき（実行中 → レビュー待ち・レビュー中 → 確認待ち）と、チャットで頼まれた戻し（レビュー待ち・確認待ち・完了 → 検討中・完了 → 確認待ち）。レビューはコードを直さず、指摘をタスクのフォルダの `レビュー.md`（2 回目から `レビュー 2.md`…）にまとめる。完了にするのは利用者だけ。",
+  "実行待ちにする・確定したステップを消す / 書き換える・取消・取消から戻す・つなぎ替え・タスク候補の完了 / 取消は、propose_task で確かめを出す（押すのは利用者。出したら待たずに作業を続ける。結果は次に送るときの指示で伝わる）。タスクを消す・ほかのチャットをつなぐのは利用者だけ。",
 ];
 
 /** 共通のチャットにだけ足す使い方（ほかのプロジェクトのタスクを読み書きできる。チャットはつなげない。番号だけなら共通のタスク） */
@@ -90,12 +92,12 @@ export function taskToolGroup(d: TaskToolDeps): AiToolGroup {
         server: "kickoff_chat",
         name: TASK_TOOLS.edit.name,
         title: TASK_TOOLS.edit.label,
-        description: "タスクのステップ・参考資料・名前・取消の理由を変える、実行待ちのタスクを実行中にする（ステップの ID は read_task で確かめる）",
+        description: "タスクのステップ・参考資料・名前・取消の理由を変える、状態を移す（ステップの ID は read_task で確かめる）",
         input: {
           kind: z
             .enum(TASK_EDIT_KINDS)
             .describe(
-              "add_step = ステップを足す（text・after）・edit_step / remove_step = ステップを直す / 消す（step_id。確定前だけ）・add_ref = 参考資料を足す（ref_kind・target・memo）・remove_ref = 参考資料を外す（ref_id）・rename = 名前を変える（name。頼まれたときだけ）・cancel_reason = 取消の理由を直す（reason。頼まれたときだけ）・start = 実行待ちを実行中にする",
+              "add_step = ステップを足す（text・after）・edit_step / remove_step = ステップを直す / 消す（step_id。確定前だけ）・add_ref = 参考資料を足す（ref_kind・target・memo）・remove_ref = 参考資料を外す（ref_id）・rename = 名前を変える（name。頼まれたときだけ）・cancel_reason = 取消の理由を直す（reason。頼まれたときだけ）・state = 状態を移す（state）",
             ),
           number: taskNumber(),
           text: z.string().max(TASK_TEXT_MAX).optional().describe("add_step・edit_step: ステップの文（最後の行が完了条件）"),
@@ -110,6 +112,12 @@ export function taskToolGroup(d: TaskToolDeps): AiToolGroup {
           ref_id: z.number().int().positive().optional().describe("remove_ref: 参考資料の ID"),
           name: z.string().max(TASK_NAME_MAX).optional().describe("rename: 新しい名前"),
           reason: z.string().max(TASK_TEXT_MAX).optional().describe("cancel_reason: 取消の理由"),
+          state: z
+            .enum(TASK_STATES)
+            .optional()
+            .describe(
+              "state: 移す先（running = 実行中・review_waiting = レビュー待ち・reviewing = レビュー中・confirming = 確認待ち・considering = 検討中。聞かずに移せる先だけ。done・cancelled は利用者）",
+            ),
           project: projectRefInput("タスクの"),
         },
         run: (input, turn) => writes.edit(input, turn),
@@ -146,9 +154,9 @@ export function taskToolGroup(d: TaskToolDeps): AiToolGroup {
         description: "利用者が押すと変わる確かめを出す（待たない。同じタスク・候補の同じ種類のまだ押されていない確かめは置き換わる）",
         input: {
           kind: z
-            .enum(PROPOSAL_KINDS)
+            .enum(AI_PROPOSAL_KINDS)
             .describe(
-              "confirm_steps = 実行待ちにする（ステップを確定する）・edit_steps = 確定したステップを消す / 書き換える（remove・replace）・done = 完了にする・cancel = 取消にする（reason）・restore = 完了・取消から戻す・relink_chat = このチャットをこのタスクへつなぎ替える・candidate_done / candidate_cancel = タスク候補を完了 / 取消にする（candidate_path。取消は reason）",
+              "confirm_steps = 実行待ちにする（ステップを確定する）・edit_steps = 確定したステップを消す / 書き換える（remove・replace）・cancel = 取消にする（reason）・restore = 取消から検討中へ戻す・relink_chat = このチャットをこのタスクへつなぎ替える・candidate_done / candidate_cancel = タスク候補を完了 / 取消にする（candidate_path。取消は reason）",
             ),
           number: taskNumber().optional().describe("タスクの番号（タスク候補の確かめでなければ要る）"),
           candidate_path: z.string().max(TASK_REF_TARGET_MAX).optional().describe("candidate_done・candidate_cancel: 候補の、タスク候補のフォルダからの相対パス"),

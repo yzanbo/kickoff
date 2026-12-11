@@ -136,6 +136,15 @@ UPDATE task_events SET detail = json_set(detail, '$.proposal', 'candidate_done')
 UPDATE task_events SET detail = json_set(detail, '$.proposal', 'candidate_cancel') WHERE kind = 'proposal' AND json_extract(detail, '$.proposal') = 'inbox_cancel';
 `;
 
+/**
+ * 状態にレビュー待ち・レビュー中・確認待ちを足した（v15。値の一覧は CHECK にしていないので表は作り直さない）。完了にするのは人だけになり、
+ * 完了から戻すのは AI が聞かずにできるので、まだ押されていない完了の確かめと、完了のタスクを戻す確かめは「済んでいます」にする
+ */
+export const TASKS_SCHEMA_V15 = `
+UPDATE task_proposals SET status = 'stale', resolved_at = ${NOW}
+  WHERE status = 'pending' AND (kind = 'done' OR (kind = 'restore' AND task_id IN (SELECT id FROM tasks WHERE state = 'done')));
+`;
+
 /** タスク（番号はプロジェクトの中で 1 つ。名前は持たない） */
 export const tasksTable = table(
   "tasks",

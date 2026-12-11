@@ -34,8 +34,8 @@ test("一覧のまとめ方: タスク候補は直下・見出し（候補のな
   assert.deepEqual(
     view.groups.map((g) => [g.state, g.tasks.map((t) => t.number)]),
     [
-      ["running", [3]],
       ["considering", [1, 2]],
+      ["running", [3]],
       ["done", [4]],
     ],
   );
@@ -72,9 +72,9 @@ test("一覧のまとめ方: 取り込み待ちはいちばん上に全部出し
 
 test("一覧の値を直す: タスクは番号で置き換えて並べ直し、消したら外す", () => {
   const moved = withTask(board, makeTaskSummary(1, { state: "running" }));
-  assert.deepEqual(moved.tasks.map((t) => t.number), [1, 3, 2, 4]);
+  assert.deepEqual(moved.tasks.map((t) => t.number), [2, 1, 3, 4]);
   const added = withTask(board, makeTaskSummary(9));
-  assert.deepEqual(added.tasks.map((t) => t.number), [3, 1, 2, 9, 4]);
+  assert.deepEqual(added.tasks.map((t) => t.number), [1, 2, 9, 3, 4]);
   assert.deepEqual(withoutTask(board, 3).tasks.map((t) => t.number), [1, 2, 4]);
   // ないタスクを外しても同じ値のまま（店が描き直さない）
   assert.equal(withoutTask(board, 99), board);

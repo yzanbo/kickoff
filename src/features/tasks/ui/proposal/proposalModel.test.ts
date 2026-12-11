@@ -13,7 +13,6 @@ import {
   proposalQuestion,
   proposalResultText,
   proposalsByCandidate,
-  proposesDone,
   reasonDraftOf,
   restoreMove,
   withProposal,
@@ -24,7 +23,8 @@ const step = (id: number, text: string): TaskStep => ({ id, text, checked_at: nu
 
 test("問い: 種類ごと。戻す先はいまの状態から、タスク候補は名前を入れる", () => {
   assert.equal(proposalQuestion(proposal({ kind: "done" }), makeTaskSummary(1, { state: "running" })), "完了にしますか？");
-  assert.equal(proposalQuestion(proposal({ kind: "restore" }), makeTaskSummary(1, { state: "done" })), "実行中に戻しますか？");
+  // 戻す確かめは取消から検討中へだけ（完了からは AI が聞かずに戻す）
+  assert.equal(proposalQuestion(proposal({ kind: "restore" }), makeTaskSummary(1, { state: "done" })), "戻しますか？");
   assert.equal(proposalQuestion(proposal({ kind: "restore" }), makeTaskSummary(1, { state: "cancelled" })), "検討中に戻しますか？");
   // 戻せない状態（合わなくなった）・タスクが届く前は、戻す先を言わない
   assert.equal(proposalQuestion(proposal({ kind: "restore" }), makeTaskSummary(1, { state: "running" })), "戻しますか？");
@@ -69,7 +69,7 @@ test("ステップの書き換え: 消す・書き換えるステップのいま
 });
 
 test("戻す: いまの状態と戻す先（戻せない状態は null）", () => {
-  assert.deepEqual(restoreMove({ state: "done" }), { from: "done", to: "running" });
+  assert.equal(restoreMove({ state: "done" }), null);
   assert.deepEqual(restoreMove({ state: "cancelled" }), { from: "cancelled", to: "considering" });
   assert.equal(restoreMove({ state: "ready" }), null);
 });
@@ -82,9 +82,6 @@ test("1 件の画面: まだ押されていない確かめだけを出し、押�
   assert.deepEqual(pendingProposalsOf(after), []);
   // 1 件の画面にない確かめは入れない（同じものを返す）
   assert.equal(withProposal(detail, makeTaskProposal(5)), detail);
-  // 完了にする確かめを待っている間は、全部チェックしたときの「完了にしますか？」を重ねない
-  assert.equal(proposesDone(makeTaskDetail(1, { proposals: [proposal({ kind: "done" })] })), true);
-  assert.equal(proposesDone(makeTaskDetail(1, { proposals: [proposal({ kind: "done" }, { status: "rejected" }), proposal({ kind: "restore" })] })), false);
 });
 
 test("タスク候補: 押されていない確かめのある候補があるときだけ読み、まだ押されていない確かめを候補ごとに分ける（タスクの確かめは除く）", () => {

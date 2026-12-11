@@ -1,5 +1,5 @@
 // ツールパネルのタスクの一覧のまとめ方（タスク候補 → 状態ごと）と検索での絞り込み、操作の応答で一覧の値を直す関数
-import { compareTasks, LIST_STATE_ORDER, type TaskState } from "@shared/chat/chatTask";
+import { compareTasks, TASK_STATES, type TaskState } from "@shared/chat/chatTask";
 import { matchesWords, taskNumberTexts } from "@shared/tasks/search";
 import type { CandidateItem, PendingFolder, TaskBoard, TaskSearchResult, TaskSummary } from "@shared/tasks/types";
 
@@ -28,7 +28,7 @@ export interface BoardView {
   pending: PendingFolder[];
   /** タスク候補（出す候補も見出しもなければ null） */
   candidates: CandidateView | null;
-  /** 状態のまとまり（LIST_STATE_ORDER の順。タスクのない状態は出さない） */
+  /** 状態のまとまり（流れの順 TASK_STATES。タスクのない状態は出さない） */
   groups: StateGroupView[];
 }
 
@@ -47,7 +47,7 @@ export function boardView(board: TaskBoard, hits: TaskSearchResult | null, words
   const candidates: CandidateView = { loose: open.filter((i) => i.heading === null), headings, closed: items.filter((i) => i.state !== "open") };
   const hasCandidate = candidates.loose.length > 0 || candidates.headings.length > 0 || candidates.closed.length > 0;
   const tasks = board.tasks.filter(taskHit);
-  const groups = LIST_STATE_ORDER.map((state) => ({ state, tasks: tasks.filter((t) => t.state === state) })).filter((g) => g.tasks.length > 0);
+  const groups = TASK_STATES.map((state) => ({ state, tasks: tasks.filter((t) => t.state === state) })).filter((g) => g.tasks.length > 0);
   const pending = hits === null ? board.pending : board.pending.filter((p) => matchesWords(words, [...taskNumberTexts(p.number), p.name, p.folder]));
   return { pending, candidates: hasCandidate ? candidates : null, groups };
 }

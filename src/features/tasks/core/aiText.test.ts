@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { proposalIdOf } from "@shared/tasks/tools";
 import { makeCandidateItem, makeTaskProposal, makeTaskSummary } from "@shared/tasks/testing";
-import type { TaskStep } from "@shared/tasks/types";
+import type { TaskStep, TaskSummary } from "@shared/tasks/types";
 import { answeredProposals, candidateListLine, proposalText, taskBodyLines, taskDetailText, taskListLine, taskListText, taskContext, type AiTaskView } from "./aiText";
 
 const step = (id: number, text: string, checkedBy: TaskStep["checked_by"] = null): TaskStep => ({ id, text, checked_at: checkedBy ? "2026-12-02T00:00:00Z" : null, checked_by: checkedBy });
@@ -73,13 +73,16 @@ test("指示に添える文脈: タスクのチャットは中身・確かめ・
   assert.match(text, /- まだ押されていない確かめ（押すのは利用者）:\n {2}- タスク 0063 の「完了にする」（確かめ ID: 7）/);
   assert.match(text, /- 前に送ったあとの確かめの結果:\n {2}- タスク 0063 の「完了にする」（確かめ ID: 6）→ 利用者が押しました/);
   assert.match(text, /check_step/);
-  // 全部チェックした実行中は完了の確かめを、検討中は実行待ちにするかを、完了は戻すかを聞くよう添える
-  const allChecked = running({ summary: { ...running().summary, steps_checked: 2 } });
-  assert.match(taskContext({ task: { view: allChecked, link: "direct" }, otherPending: [], results: { list: [], recent: true } }) ?? "", /全部チェック済みです。.*propose_task の done/);
-  const considering = { ...running(), summary: makeTaskSummary(1) };
-  assert.match(taskContext({ task: { view: considering, link: "file" }, otherPending: [], results: { list: [], recent: true } }) ?? "", /confirm_steps/);
-  const done = { ...running(), summary: { ...running().summary, state: "done" as const } };
-  assert.match(taskContext({ task: { view: done, link: "direct" }, otherPending: [], results: { list: [], recent: true } }) ?? "", /このタスクは完了です。.*restore/);
+  // 実行中は終えたらレビュー待ちへ、検討中は実行待ちにする確かめを、レビュー中はレビューのファイルと確認待ちへ、完了は確認待ちか検討中へ戻すよう添える
+  const contextOf = (summary: Partial<TaskSummary>) => taskContext({ task: { view: running({ summary: { ...running().summary, ...summary } }), link: "direct" }, otherPending: [], results: { list: [], recent: true } }) ?? "";
+  assert.match(contextOf({ steps_checked: 2 }), /全部チェック済みです。.*edit_task の state でレビュー待ち（review_waiting）/);
+  assert.match(contextOf({}), /作業を終えたら.*レビュー待ち（review_waiting）/);
+  assert.match(contextOf({ state: "considering", steps_confirmed_at: null }), /confirm_steps/);
+  assert.match(contextOf({ state: "review_waiting" }), /レビュー待ちです.*レビュー中（reviewing）/);
+  assert.match(contextOf({ state: "reviewing" }), /コードは直さずに見て.*`レビュー\.md`.*`レビュー 2\.md`.*確認待ち（confirming）/);
+  assert.match(contextOf({ state: "confirming" }), /確認待ちです.*検討中（considering）へ戻し/);
+  assert.match(contextOf({ state: "done" }), /このタスクは完了です。.*確認待ち（confirming。もう一度見る）か検討中（considering。直す）/);
+  assert.match(contextOf({ state: "cancelled" }), /このタスクは取消です。.*restore/);
 
   const candidate = makeTaskProposal(9, { task_number: null, candidate_path: "案.md", payload: { kind: "candidate_done" } });
   const rejected = makeTaskProposal(8, { status: "rejected", resolved_at: "2026-12-03T00:00:00Z" });

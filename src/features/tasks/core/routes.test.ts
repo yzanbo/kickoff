@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
+import type { TaskState } from "@shared/chat/chatTask";
 import type { BusEvent } from "@shared/foundation/contract";
 import { manualClock } from "@/foundation/core/testing/manualClock";
 import { tempDir } from "@/foundation/core/testing/tempDir";
@@ -18,7 +19,7 @@ function setupTasks(opts: { clock?: ReturnType<typeof manualClock> } = {}) {
   const board = async () => (await t.api("GET /api/projects/:projectId/tasks", { params: { projectId } })).body;
   const detail = (number: number) => t.api("GET /api/projects/:projectId/tasks/:number", { params: { projectId, number } });
   const create = (body: { name: string } | { from_candidate: string }) => t.api("POST /api/projects/:projectId/tasks", { params: { projectId }, body });
-  const patch = (number: number, body: { state?: "considering" | "ready" | "running" | "done" | "cancelled"; cancel_reason?: string; name?: string }) =>
+  const patch = (number: number, body: { state?: TaskState; cancel_reason?: string; name?: string }) =>
     t.api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number }, body });
   const readBackup = (folder: string) => JSON.parse(fs.readFileSync(path.join(root, folder, ".kickoff-task.json"), "utf8"));
   return { ...t, notesDir, root, projectId, board, detail, create, patch, readBackup };
@@ -75,7 +76,7 @@ test("タスク候補に入れた候補をタスク化する: 次の番号のフ
   assert.equal((await create({ name: "  " })).status, 400);
 });
 
-test("ステップを書いて実行待ちにし、実行・完了へ進める。取消には理由が要り、取消から戻すと実行待ちにし直すまで確定前", async () => {
+test("ステップを書いて実行待ちにし、実行・レビュー・確認を通って完了へ進める。取消には理由が要り、検討中へ戻すと実行待ちにし直すまで確定前", async () => {
   const { api, projectId, create, patch, detail, readBackup } = setupTasks();
   await create({ name: "流れ" });
   const step = (text: string, after?: number | null) => api("POST /api/projects/:projectId/tasks/:number/steps", { params: { projectId, number: 1 }, body: { text, after } });
@@ -107,8 +108,19 @@ test("ステップを書いて実行待ちにし、実行・完了へ進める�
   assert.equal(checked.task.steps_checked, 1);
   assert.equal(checked.task.steps_total, 3);
 
+  // 実行中からは完了にできない（レビュー待ち → レビュー中 → 確認待ちを通る。レビュー中から完了にもできない）
+  assert.equal((await patch(1, { state: "done" })).status, 400);
+  assert.equal((await patch(1, { state: "review_waiting" })).body.task.state, "review_waiting");
+  assert.equal((await patch(1, { state: "reviewing" })).body.task.state, "reviewing");
+  assert.equal((await patch(1, { state: "done" })).status, 400);
+  assert.equal((await patch(1, { state: "confirming" })).body.task.state, "confirming");
   assert.equal((await patch(1, { state: "done" })).body.task.state, "done");
-  assert.equal((await patch(1, { state: "running" })).body.task.state, "running");
+  assert.equal((await patch(1, { state: "confirming" })).body.task.state, "confirming");
+  // 直すときは検討中へ戻す（ステップは確定前に戻り、チェックは残す）
+  const back = (await patch(1, { state: "considering" })).body;
+  assert.equal(back.task.steps_confirmed_at, null);
+  assert.equal(back.task.steps_checked, 1);
+  assert.equal((await api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number: 1 } })).body.task.state, "ready");
   assert.equal((await patch(1, { state: "cancelled" })).status, 400);
   const cancelled = (await patch(1, { state: "cancelled", cancel_reason: "要らなくなった" })).body;
   assert.equal(cancelled.task.state, "cancelled");
@@ -120,9 +132,21 @@ test("ステップを書いて実行待ちにし、実行・完了へ進める�
   assert.equal(restored.task.cancel_reason, "要らなくなった");
 
   const states = (await detail(1)).body.events.flatMap((e: { detail: { kind: string; from?: string; to?: string } }) => (e.detail.kind === "state" ? [`${e.detail.from}→${e.detail.to}`] : []));
-  assert.deepEqual(states, ["considering→ready", "ready→running", "running→done", "done→running", "running→cancelled", "cancelled→considering"]);
+  assert.deepEqual(states, [
+    "considering→ready",
+    "ready→running",
+    "running→review_waiting",
+    "review_waiting→reviewing",
+    "reviewing→confirming",
+    "confirming→done",
+    "done→confirming",
+    "confirming→considering",
+    "considering→ready",
+    "ready→cancelled",
+    "cancelled→considering",
+  ]);
   const backup = readBackup("0001_流れ");
-  assert.equal(backup.history.length, 6);
+  assert.equal(backup.history.length, 11);
   assert.deepEqual(
     backup.steps.map((s: { text: string; checked_by: string | null }) => [s.text, s.checked_by]),
     [

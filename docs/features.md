@@ -485,12 +485,12 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | TSK-001 | ツールパネル・右の欄の「タスク」（ノートの「タスク/番号_名前」と DB の組。番号は使い回さない） | tasks | T:tasks/routes,tasks/names,M |
-| TSK-002 | タスク候補・実行中・実行待ち・検討中・完了・取消の順（行に番号・進み・押されていない確かめ・取消の理由） | tasks | T:boardModel,flow,M |
+| TSK-002 | タスク候補・状態の流れの順（行に番号・進み・押されていない確かめ・取消の理由） | tasks | T:boardModel,flow,M |
 | TSK-003 | 番号・名前・ステップ・メモ・取消の理由・候補名で探す | tasks | T:tasks/routes,search,M |
 | TSK-004 | 「＋」でタスク候補を入れる（中のフォルダが見出し）・完了・取消・戻す・ゴミ箱 | tasks | T:tasks/routes,M |
 | TSK-005 | 候補をタスク化する（次の番号のフォルダへ .md を移す） | tasks | T:tasks/routes,M |
 | TSK-006 | 1 件の画面を同じ欄で開きツールパネルと右の欄で別に覚える | tasks | M |
-| TSK-007 | 状態を移す（実行待ちにする・完了の確かめ・取消の理由・戻す・アーカイブ・ワークツリーを消す） | tasks | T:tasks/routes,tasks/routes.chats,taskStateModel,M |
+| TSK-007 | 状態を移す（8 つ。完了は人だけ・確認待ちかレビュー待ちから。取消の理由・戻す・アーカイブ・ワークツリーを消す） | tasks | T:tasks/routes,tasks/routes.chats,taskStateModel,M |
 | TSK-008 | ステップ（チェックと誰がいつ・直す・消す・並べ替え・足す・全部済むと知らせ） | tasks | T:tasks/routes,M |
 | TSK-009 | 参考資料（ノート・タスク（ほかのプロジェクトも）・ファイル・URL・チャット。理由のメモ・押して開く・落として足す・ない先は見つからない） | tasks | T:tasks/routes,routes.refs,refModel,refDropModel,M |
 | TSK-010 | フォルダの中を木で見て開く | tasks | T:fileTreeModel,M |
@@ -506,7 +506,7 @@
 | TSK-020 | 名前を変える欄は番号を前に固定し名前だけを直す | chat | M |
 | TSK-021 | 名前の検索（サイドバー・ボード・⌘K・⌘⇧A）は番号でも当たる（0063・63） | chat | T:chatLabel,activeChatGroups |
 | TSK-022 | 見出しの番号・状態のチップからツールパネルでタスクを開く | tasks | M |
-| TSK-023 | AI がタスク・タスク候補を聞かずに読む・変える（確定したステップは足すだけ・つなぐのは自分のチャットだけ・ほかは確かめ）・送るたびにタスクと確かめの結果 | tasks | T:tasks/tools,tools.proposals,tasks/turnParts,aiText |
+| TSK-023 | AI がタスク・タスク候補を聞かずに読む・変える（確定したステップは足すだけ・状態は始める・終えた・頼まれた戻しだけ・つなぐのは自分のチャットだけ・ほかは確かめ）・送るたびにタスクと確かめの結果 | tasks | T:tasks/tools,tools.proposals,tasks/turnParts,aiText |
 | TSK-024 | 確かめのカード（チャット・1 件の画面・タスク候補。スマホは行に押す場所の文だけ） | tasks | T:proposalModel,routes.proposals,timeline,M |
 | TSK-025 | 1 件の画面の「調べる」「実行する」「続ける」（チャット・作業場所・頼む文を選ぶ。作業中は送信待ち・実行待ちは実行中へ） | tasks | T:routes.start,taskStartModel,M |
 | TSK-026 | ⚙ の「タスクの頼み方」（3 つのボタンで送る文のもと。差し込み・既定に戻す） | tasks | T:tasks/prompts,routes.start,M |

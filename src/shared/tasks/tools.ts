@@ -1,7 +1,7 @@
 // タスクの AI のツール（kickoff_chat の list_tasks・read_task・edit_candidate・create_task・edit_task・check_step・link_chat・propose_task）の、
 // コア・画面・スマホで共有する名前・種類の引数と、記録の行に出す文。確かめを出したツールの結果には確かめの印（proposalMark）を書く
 import { aiToolId, aiToolViewOf, type AiToolView } from "@shared/foundation/aiToolView";
-import { taskNumberLabel } from "@shared/chat/chatTask";
+import { TASK_STATE_LABELS, taskNumberLabel } from "@shared/chat/chatTask";
 import { PROPOSAL_KIND_LABELS } from "./types";
 
 /** タスク候補の変え方（edit_candidate の kind。add = 足す・move = タイトルか見出しを変える・trash = Kickoff のゴミ箱へ） */
@@ -9,8 +9,8 @@ export const CANDIDATE_EDIT_KINDS = ["add", "move", "trash"] as const;
 export type CandidateEditKind = (typeof CANDIDATE_EDIT_KINDS)[number];
 const CANDIDATE_EDIT_KIND_LABELS: Record<CandidateEditKind, string> = { add: "候補を足す", move: "候補を動かす", trash: "候補をゴミ箱へ" };
 
-/** タスクの変え方（edit_task の kind。edit_step・remove_step はステップを確定する前だけ。start は実行待ち → 実行中） */
-export const TASK_EDIT_KINDS = ["add_step", "edit_step", "remove_step", "add_ref", "remove_ref", "rename", "cancel_reason", "start"] as const;
+/** タスクの変え方（edit_task の kind。edit_step・remove_step はステップを確定する前だけ。state は聞かずに移せる先へ状態を移す（flow.ts の aiCanMove）） */
+export const TASK_EDIT_KINDS = ["add_step", "edit_step", "remove_step", "add_ref", "remove_ref", "rename", "cancel_reason", "state"] as const;
 export type TaskEditKind = (typeof TASK_EDIT_KINDS)[number];
 const TASK_EDIT_KIND_LABELS: Record<TaskEditKind, string> = {
   add_step: "ステップを足す",
@@ -20,7 +20,7 @@ const TASK_EDIT_KIND_LABELS: Record<TaskEditKind, string> = {
   remove_ref: "参考資料を外す",
   rename: "名前を変える",
   cancel_reason: "取消の理由を直す",
-  start: "実行中にする",
+  state: "状態を移す",
 };
 
 /** チャットのつなぎ方（link_chat の action。つなぐ・外すのは呼んだチャットだけ） */
@@ -54,6 +54,12 @@ const inProject = (input: Record<string, unknown>, text: string): string => {
 const labelOf = <K extends string>(labels: Record<K, string>, value: unknown): string => (typeof value === "string" && Object.hasOwn(labels, value) ? labels[value as K] : "");
 const joinParts = (...parts: string[]): string => parts.filter(Boolean).join(" ");
 
+/** edit_task の行（「0063 状態を移す → レビュー待ち」。state の先は知らない値なら出さない） */
+function describeEditTask(input: Record<string, unknown>): string {
+  const to = input.kind === "state" ? labelOf(TASK_STATE_LABELS, input.state) : "";
+  return joinParts(numberOf(input), labelOf(TASK_EDIT_KIND_LABELS, input.kind), to && `→ ${to}`);
+}
+
 /** 一覧を読む（「「設計」・完了・取消も」。ほかのプロジェクトなら「kickoff の「設計」」） */
 function describeListTasks(input: Record<string, unknown>): string {
   const query = str(input.query);
@@ -86,7 +92,7 @@ export const TASK_TOOLS = {
   read: aiToolViewOf("mcp__kickoff_chat__read_task", "タスクを読む", numberOf),
   candidate: aiToolViewOf("mcp__kickoff_chat__edit_candidate", "タスク候補を変える", describeEditCandidate),
   create: aiToolViewOf("mcp__kickoff_chat__create_task", "タスク化する", describeCreateTask),
-  edit: aiToolViewOf("mcp__kickoff_chat__edit_task", "タスクを変える", (input) => joinParts(numberOf(input), labelOf(TASK_EDIT_KIND_LABELS, input.kind))),
+  edit: aiToolViewOf("mcp__kickoff_chat__edit_task", "タスクを変える", describeEditTask),
   check: aiToolViewOf("mcp__kickoff_chat__check_step", "ステップにチェック", (input) => joinParts(numberOf(input), typeof input.step_id === "number" ? `ステップ ${input.step_id}` : "") + (input.checked === false ? "（外す）" : "")),
   link: aiToolViewOf("mcp__kickoff_chat__link_chat", "チャットをタスクにつなぐ", (input) => numberOf(input) + (input.action === "unlink" ? "（外す）" : "")),
   propose: aiToolViewOf("mcp__kickoff_chat__propose_task", "タスクの確かめを出す", describeProposeTask),

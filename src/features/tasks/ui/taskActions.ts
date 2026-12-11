@@ -87,11 +87,10 @@ export async function trashCandidateItem(projectId: number, item: CandidateItem)
 }
 
 /**
- * 状態を移す（実行待ちは確定の API、完了は確かめ、取消は理由を聞く）。変えたあとの 1 件を返す。
- * 完了・取消のダイアログには「つないだチャットもアーカイブする」と、残っているワークツリーごとの「続けて消す」を添える（どれもはじめは外れている）。
- * confirmed: 「完了にしますか？」の知らせのボタンから（もう聞いたので、添える選びがなければ確かめない）
+ * 状態を移す（実行待ちは確定の API、完了は確かめ、取消は理由を聞く、ほかはそのまま移す）。変えたあとの 1 件を返す。
+ * 完了・取消のダイアログには「つないだチャットもアーカイブする」と、残っているワークツリーごとの「続けて消す」を添える（どれもはじめは外れている）
  */
-export async function moveTaskState(projectId: number, task: TaskSummary, action: StateAction, { confirmed = false }: { confirmed?: boolean } = {}): Promise<TaskDetail | null> {
+export async function moveTaskState(projectId: number, task: TaskSummary, action: StateAction): Promise<TaskDetail | null> {
   const params = { projectId, number: task.number };
   if (action.disabled !== null) return null;
   const closing = action.kind === "done" || action.kind === "cancel";
@@ -99,7 +98,7 @@ export async function moveTaskState(projectId: number, task: TaskSummary, action
   const checks = closingChecksOf(choices, worktreeLabel, action.kind === "done");
   let cancel_reason: string | undefined;
   let checked: boolean[] = [];
-  if (action.kind === "done" && !(confirmed && checks.length === 0)) {
+  if (action.kind === "done") {
     const { title, message } = doneConfirmOf(task);
     const answer = await confirm({ title, message, confirmLabel: "完了にする", checks });
     if (!answer) return null;

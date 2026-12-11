@@ -1,12 +1,12 @@
 // タスクの状態を移す操作の一覧（状態のバッジ・一覧の右クリックの「状態を移す」）と、確かめの文・完了・取消に添える選び
-import { TASK_STATE_LABELS, taskTitle, type TaskState } from "@shared/chat/chatTask";
+import { TASK_STATE_LABELS, TASK_STATES, taskTitle, type TaskState } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import type { GitWorktree } from "@shared/foundation/workplace";
-import { canMove, restoreTarget } from "@shared/tasks/flow";
+import { canMove } from "@shared/tasks/flow";
 import type { TaskSummary } from "@shared/tasks/types";
 
-/** confirm = 実行待ちにする（ステップを確定する）・start = 実行中へ・done = 完了へ（確かめる）・cancel = 取消へ（理由を聞く）・restore = 完了・取消から戻す */
-export type StateActionKind = "confirm" | "start" | "done" | "cancel" | "restore";
+/** confirm = 実行待ちにする（ステップを確定する）・move = ほかの状態へ進める・戻す・done = 完了へ（確かめる）・cancel = 取消へ（理由を聞く） */
+export type StateActionKind = "confirm" | "move" | "done" | "cancel";
 
 export interface StateAction {
   kind: StateActionKind;
@@ -20,21 +20,28 @@ export interface StateAction {
 /** 「実行待ちにする」を押せない理由（ステップがない。状態のメニューと AI の確かめで同じ） */
 export const NEED_STEPS = "ステップを 1 つ以上書くと実行待ちにできます";
 
-/** いまの状態から人が移せる先（流れの順。取消はいつも最後）。実行待ちにするのはステップが 1 つ以上あるときだけ押せる */
+const order = (state: TaskState): number => TASK_STATES.indexOf(state);
+
+/**
+ * いまの状態から人が移せる先（進める先を流れの順に、戻す先を近い順に、取消をいつも最後に）。
+ * 実行待ちにするのはステップが 1 つ以上あるときだけ押せる
+ */
 export function stateActionsOf(task: Pick<TaskSummary, "state" | "steps_total">): StateAction[] {
-  const back = restoreTarget(task.state);
-  const actions: StateAction[] = [];
-  if (task.state === "considering" && canMove(task.state, "ready")) {
-    actions.push({ kind: "confirm", to: "ready", label: "実行待ちにする", disabled: task.steps_total === 0 ? NEED_STEPS : null });
-  }
-  if (back !== "running" && canMove(task.state, "running")) actions.push({ kind: "start", to: "running", label: "実行中にする", disabled: null });
-  if (canMove(task.state, "done")) actions.push({ kind: "done", to: "done", label: "完了にする…", disabled: null });
-  if (back !== null) actions.push({ kind: "restore", to: back, label: `${TASK_STATE_LABELS[back]}に戻す`, disabled: null });
-  if (canMove(task.state, "cancelled")) actions.push({ kind: "cancel", to: "cancelled", label: "取消にする…", disabled: null });
+  const from = task.state;
+  const targets = TASK_STATES.filter((to) => to !== "cancelled" && canMove(from, to));
+  const forward = targets.filter((to) => order(to) > order(from));
+  const back = targets.filter((to) => order(to) < order(from)).reverse();
+  const actions = [...forward, ...back].map((to): StateAction => {
+    const label = TASK_STATE_LABELS[to];
+    if (to === "ready" && from === "considering") return { kind: "confirm", to, label: "実行待ちにする", disabled: task.steps_total === 0 ? NEED_STEPS : null };
+    if (to === "done") return { kind: "done", to, label: "完了にする…", disabled: null };
+    return { kind: "move", to, label: order(to) < order(from) ? `${label}に戻す` : `${label}にする`, disabled: null };
+  });
+  if (canMove(from, "cancelled")) actions.push({ kind: "cancel", to: "cancelled", label: "取消にする…", disabled: null });
   return actions;
 }
 
-/** チェックのないステップの数の添え書き（完了にする確かめ・AI の完了の確かめで同じ。残っていても完了にできる。なければ null） */
+/** チェックのないステップの数の添え書き（完了にする確かめ・前に AI が出した完了の確かめで同じ。残っていても完了にできる。なければ null） */
 export function uncheckedStepsNote(task: Pick<TaskSummary, "steps_total" | "steps_checked">): string | null {
   const left = task.steps_total - task.steps_checked;
   return left > 0 ? `チェックのないステップが ${left} 個あります。` : null;
@@ -45,7 +52,7 @@ export function doneConfirmOf(task: Pick<TaskSummary, "number" | "name" | "steps
   return { title: `「${taskTitle(task)}」を完了にしますか？`, message: uncheckedStepsNote(task) ?? undefined };
 }
 
-/** 実行中で、ステップがあり全部にチェックが入っている（「完了にしますか？」の知らせを出す。自動では完了にしない） */
+/** 実行中で、ステップがあり全部にチェックが入っている（AI がレビュー待ちへ移していなければ「レビュー待ちにしますか？」の知らせを出す） */
 export const allStepsChecked = (task: Pick<TaskSummary, "state" | "steps_total" | "steps_checked">): boolean =>
   task.state === "running" && task.steps_total > 0 && task.steps_checked >= task.steps_total;
 

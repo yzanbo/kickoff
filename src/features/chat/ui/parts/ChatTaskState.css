@@ -38,13 +38,14 @@
     --task-color: var(--chart-4);
   }
 
-  .chat-task-state[data-task-state="ready"],
-  .chat-task-tone[data-task-state="ready"] {
+  /* 色は誰の番かを表す（「待ち」は人の番 = 回答待ちの色・「中」は AI の番 = 作業中の色）。どの段階かは文字で読む */
+  .chat-task-state:is([data-task-state="ready"], [data-task-state="review_waiting"], [data-task-state="confirming"]),
+  .chat-task-tone:is([data-task-state="ready"], [data-task-state="review_waiting"], [data-task-state="confirming"]) {
     --task-color: var(--dot-needs-input);
   }
 
-  .chat-task-state[data-task-state="running"],
-  .chat-task-tone[data-task-state="running"] {
+  .chat-task-state:is([data-task-state="running"], [data-task-state="reviewing"]),
+  .chat-task-tone:is([data-task-state="running"], [data-task-state="reviewing"]) {
     --task-color: var(--dot-running);
   }
 

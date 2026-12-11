@@ -11,7 +11,7 @@ export const TASK_PROMPT_KIND_LABELS: Record<TaskPromptKind, string> = { researc
 
 export const isTaskPromptKind = (value: string): value is TaskPromptKind => (TASK_PROMPT_KINDS as readonly string[]).includes(value);
 
-/** その状態のボタンの頼み方（完了・取消は頼まないので null） */
+/** その状態のボタンの頼み方（人の番で頼まない状態は null） */
 export function promptKindOf(state: TaskState): TaskPromptKind | null {
   switch (state) {
     case "considering":
@@ -20,6 +20,9 @@ export function promptKindOf(state: TaskState): TaskPromptKind | null {
       return "execute";
     case "running":
       return "continue";
+    case "review_waiting":
+    case "reviewing":
+    case "confirming":
     case "done":
     case "cancelled":
       return null;

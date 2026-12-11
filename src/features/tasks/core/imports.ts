@@ -31,7 +31,7 @@ export interface TaskImportDeps {
 export type TaskImports = ReturnType<typeof createTaskImports>;
 
 /** 印から取り込むとき、ステップを確定したことにする状態（【仕様済】= 実行待ち・【済】= 完了。1 件の画面の「実行する」などが使えるように） */
-const CONFIRMED_ON_IMPORT: ReadonlySet<TaskState> = new Set(["ready", "running", "done"]);
+const CONFIRMED_ON_IMPORT: ReadonlySet<TaskState> = new Set(["ready", "running", "review_waiting", "reviewing", "confirming", "done"]);
 
 export function createTaskImports(d: TaskImportDeps) {
   const s = d.service;

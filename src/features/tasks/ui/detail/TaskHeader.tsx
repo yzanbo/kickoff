@@ -54,7 +54,7 @@ export function TaskHeader({ nav, task }: { nav: TaskNav; task: TaskSummary }) {
       {stateMenu.menu && (
         <PopupMenu at={stateMenu.menu.at} label="状態を移す" ignore=".task-head-state" onClose={stateMenu.close}>
           {stateActionsOf(task).map((action) => (
-            <MenuItem key={action.kind} disabled={action.disabled !== null} title={action.disabled ?? undefined} onSelect={() => void moveTaskState(projectId, task, action)}>
+            <MenuItem key={action.to} disabled={action.disabled !== null} title={action.disabled ?? undefined} onSelect={() => void moveTaskState(projectId, task, action)}>
               {action.label}
             </MenuItem>
           ))}

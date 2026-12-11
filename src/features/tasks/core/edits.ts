@@ -126,7 +126,7 @@ export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names
     return row;
   }
 
-  /** 状態を変える（人は流れの移り方、AI は実行待ち → 実行中だけ。検討中 → 実行待ちはステップの確定。取消には理由が要る。取消から戻すと確定前に） */
+  /** 状態を変える（人は canMove、AI は aiCanMove。検討中 → 実行待ちはステップの確定。取消には理由が要る。検討中へ戻すとステップは確定前に（チェックは残す）） */
   async function setState(project: Project, number: number, to: TaskState, actor: Actor, opts: Except & { reason?: string | null } = {}): Promise<TaskRow> {
     const t = s.require(project, number);
     if (t.state === to) return t;
@@ -138,7 +138,7 @@ export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names
       state: to,
       state_changed_at: clock.iso(),
       ...(reason ? { cancel_reason: reason } : {}),
-      ...(t.state === "cancelled" ? { steps_confirmed_at: null } : {}),
+      ...(to === "considering" ? { steps_confirmed_at: null } : {}),
     });
     s.records.events.add(t.id, actor, { kind: "state", from: t.state, to, reason });
     staleProposals(row, opts.except);

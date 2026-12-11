@@ -90,9 +90,6 @@ export function restoreMove(task: Pick<TaskSummary, "state">): { from: TaskState
 /** 1 件の画面に出す、まだ押されていない確かめ（新しい順） */
 export const pendingProposalsOf = (detail: Pick<TaskDetail, "proposals">): TaskProposal[] => detail.proposals.filter((p) => p.status === "pending");
 
-/** 完了にする確かめが押されるのを待っている（全部チェックしたときの「完了にしますか？」を重ねて出さない） */
-export const proposesDone = (detail: Pick<TaskDetail, "proposals">): boolean => pendingProposalsOf(detail).some((p) => p.payload.kind === "done");
-
 /** タスク候補に押されていない確かめのある候補があるか（あるときだけ、まだ押されていない確かめを読む） */
 export const candidateHasPending = (items: readonly Pick<CandidateItem, "pending_proposals">[]): boolean => items.some((i) => i.pending_proposals > 0);
 

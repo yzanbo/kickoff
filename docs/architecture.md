@@ -271,14 +271,14 @@ scripts/  docs/    道具と文書
 | ノートの置き場 / AI に見せないノート | `NoteArea`・`NOTE_AREAS`（`ai_hidden`） | 後者はデータのフォルダの中。AI に渡さない |
 | タスク | `TaskSummary`・表 `tasks`・`TASK_ROOT` | ノートの `タスク/` の番号付きのフォルダと DB の情報の組。番号が ID |
 | タスク候補 | `CandidateItem`・`CANDIDATE_FOLDER` | タスク化する前の思いつき（1 つの .md）。置き場 `タスク/タスク候補/`。番号なし |
-| タスクの状態 | `TaskState`・`canMove` | 検討中・実行待ち・実行中・完了・取消。戻すのは人 |
-| タスク化 | `create_task` | タスクを作る（候補から・AI に頼んで）。検討中になる |
+| タスクの状態 | `TaskState`・`canMove`・`aiCanMove` | 検討中 → 実行待ち → 実行中 → レビュー待ち → レビュー中 → 確認待ち → 完了・取消。待ちは人・中は AI の番 |
+| タスク化 | `create_task` | タスクを作る（候補から・AI に頼んで。検討中に） |
 | ステップ / 実行待ちにする | `TaskStep` / `steps_confirmed_at` | やる順の区切り（AI の ToDo とは別）/ ステップを確定する |
 | 控え | `TASK_BACKUP_FILE`・`writeTaskBackup` | 管理の情報をフォルダに書き出した隠しファイル。正は DB |
 | 取り込み待ち | `PendingFolder` | `タスク/` にあって DB にない番号付きのフォルダ |
 | 確かめ | `TaskProposal`・表 `task_proposals` | AI が出し、人が押すと変わる。AI を待たせない（承認とは別） |
 | タスクの記録 | `TaskEvent`・表 `task_events` | 変わったことの履歴（人か AI か・いつ） |
-| タスクのつながり / タスクのチャット | `ChatTask`・`TaskLink`・表 `task_chats` / `chatsOf` | チャットが入る 1 つのタスク。直につなぐか親から引き継ぐ / 直につないだ・その子孫・フォルダの中のノートのチャット（ファイルのチャット。外せない） |
+| タスクのつながり / タスクのチャット | `ChatTask`・`TaskLink`・表 `task_chats` / `chatsOf` | チャットが入る 1 つのタスク（直か親から引き継ぐ）/ 直につないだ・その子孫・フォルダの中のノートのチャット（ファイルのチャット。外せない） |
 | タスク別 / タスクなし | まとめ方 `task` / `untasked` | つないだタスクで見出しに分ける / どのタスクにもつながっていないチャット |
 | 頼み方 / 頼む文 | `TaskPrompt`・表 `task_prompts` / `renderTaskPrompt` | 1 件の画面のボタン（調べる・実行する・続ける）で送る文のもと（⚙ で直す）/ そこから作り、直して送る文 |
 | 「全」の画面 | Route `allView`・`allViews` | 全プロジェクト（`#/`）・全ノート・全 GitHub・全 Docker・全変更・全 DB（`#/<id>`） |

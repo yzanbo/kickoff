@@ -3,7 +3,7 @@
 import { TASK_STATE_LABELS } from "@shared/chat/chatTask";
 import { proposalApplies } from "@shared/tasks/flow";
 import { TASK_TOOLS } from "@shared/tasks/tools";
-import { CANDIDATE_STATE_LABELS, PROPOSAL_KIND_LABELS, type CandidateItem, type ProposalKind, type ProposalPayload } from "@shared/tasks/types";
+import { CANDIDATE_STATE_LABELS, PROPOSAL_KIND_LABELS, type AiProposalKind, type CandidateItem, type ProposalPayload } from "@shared/tasks/types";
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import type { AiTurn } from "@/foundation/core/aiTools/tool";
@@ -13,7 +13,7 @@ import type { TaskRow } from "./db/tasks";
 
 /** propose_task の引数（承認カードにそのまま見せるので、型の別名にして Record に渡せるようにする） */
 type ProposeTaskInput = {
-  kind: ProposalKind;
+  kind: AiProposalKind;
   number?: number;
   candidate_path?: string;
   reason?: string;
@@ -24,18 +24,17 @@ type ProposeTaskInput = {
 };
 
 /** いまの状態で出せないときに添える、出せる場合と次にすること */
-const WHEN_APPLIES: Record<ProposalKind, string> = {
+const WHEN_APPLIES: Record<AiProposalKind, string> = {
   confirm_steps: "実行待ちにできるのは検討中のタスクだけ",
   edit_steps: "確定したステップを変えられるのは実行待ち・実行中のタスクだけ",
-  done: "完了にできるのは実行中のタスクだけ。作業を始めるときは edit_task の start で実行中にする",
-  cancel: "取消にできるのは検討中・実行待ち・実行中のタスクだけ",
-  restore: "戻せるのは完了・取消のタスクだけ",
+  cancel: "取消にできるのは完了・取消のほかのタスクだけ",
+  restore: "確かめで戻すのは取消のタスクだけ。完了からは、頼まれたら edit_task の state で確認待ちか検討中へ聞かずに戻す",
   relink_chat: "つなぎ替えられるのは同じプロジェクトのタスクだけ",
   candidate_done: "完了にできるのはまだ完了・取消にしていない候補だけ（戻すのは利用者）",
   candidate_cancel: "取消にできるのはまだ完了・取消にしていない候補だけ（戻すのは利用者）",
 };
 
-const isCandidateKind = (kind: ProposalKind): kind is "candidate_done" | "candidate_cancel" => kind === "candidate_done" || kind === "candidate_cancel";
+const isCandidateKind = (kind: AiProposalKind): kind is "candidate_done" | "candidate_cancel" => kind === "candidate_done" || kind === "candidate_cancel";
 
 /** 確かめの中身（種類ごとに要る引数を確かめる。確かめの要らないものは、代わりにすることを返す） */
 function payloadOf(d: TaskToolDeps, input: ProposeTaskInput, row: TaskRow | null, self: Chat, project: Project): ProposalPayload {
@@ -66,7 +65,6 @@ function payloadOf(d: TaskToolDeps, input: ProposeTaskInput, row: TaskRow | null
       if (row && now.task.id === row.id) throw new Error(`このチャットは、もう${taskRef(row)}につながっています`);
       return { kind, chat_id: self.id };
     }
-    case "done":
     case "restore":
     case "candidate_done":
       return { kind };
@@ -87,7 +85,7 @@ export async function proposeTask(d: TaskToolDeps, input: ProposeTaskInput, turn
   const label = PROPOSAL_KIND_LABELS[payload.kind];
   if (!proposalApplies(payload, { task: row, candidate })) {
     const state = row ? TASK_STATE_LABELS[row.state] : candidate ? CANDIDATE_STATE_LABELS[candidate.state] : "";
-    throw new Error(`${target}はいま${state}なので、「${label}」の確かめは出せません（${WHEN_APPLIES[payload.kind]}）`);
+    throw new Error(`${target}はいま${state}なので、「${label}」の確かめは出せません（${WHEN_APPLIES[input.kind]}）`);
   }
   await approveTaskWrite(d, turn, self, project, TASK_TOOLS.propose, input, `${target}に「${label}」の確かめを出す`);
   const replaced = d.service.records.proposals.pending(row ? { taskId: row.id } : { projectId: project.id, candidatePath: candidatePath! }).some((p) => p.payload.kind === payload.kind);

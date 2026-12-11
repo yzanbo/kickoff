@@ -95,7 +95,7 @@ test("新しいチャットで頼む: 検討中・実行中は状態を変えな
 
   assert.equal((await newChat(n, { text: "   " })).status, 400);
   assert.equal((await newChat(99, { text: "x" })).status, 404);
-  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "done" } });
+  for (const state of ["review_waiting", "done"] as const) await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state } });
   const done = await newChat(n, { text: "x" });
   assert.equal(done.status, 409);
   assert.match(errorOf(done), /完了のタスクには頼めません/);

@@ -1,11 +1,11 @@
 // タスクの AI のツールの変えるもの（edit_candidate・create_task・edit_task・check_step・link_chat）。どれも聞かずに使わせ、人か AI かは "ai" で残す。
-// AI に許す範囲（確定したステップは足すだけ・聞かずに移せるのは実行待ち → 実行中だけ・つなぐのは呼んだチャットだけ）は先に確かめ、合わないものは確かめ（propose_task）を案内する。
+// AI に許す範囲（確定したステップは足すだけ・聞かずに移せる状態は flow.ts の aiCanMove・つなぐのは呼んだチャットだけ）は先に確かめ、合わないものは確かめ（propose_task）を案内する。
 // タスクを消す・ほかのチャットをつなぐ・タスク候補を完了・取消にするのは入れない
 import path from "node:path";
-import { TASK_STATE_LABELS, taskNumberLabel } from "@shared/chat/chatTask";
+import { TASK_STATE_LABELS, taskNumberLabel, type TaskState } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
-import { stepProgress } from "@shared/tasks/flow";
+import { aiCanMove, stepProgress } from "@shared/tasks/flow";
 import { taskNameOf } from "@shared/tasks/names";
 import { positiveNumberOf, taskRefTarget } from "@shared/tasks/refs";
 import { TASK_TOOLS, type CandidateEditKind, type TaskEditKind } from "@shared/tasks/tools";
@@ -32,13 +32,28 @@ type EditTaskInput = {
   ref_id?: number;
   name?: string;
   reason?: string;
+  state?: TaskState;
 };
 
-/** 実行中にできないときの理由（実行待ちでないタスク。移せるのは人の確かめ。label は taskRef） */
-function startRefused(row: TaskRow, label: string): string {
-  if (row.state === "considering") return `${label}は検討中です。先にステップを下書きして、実行待ちにする確かめ（propose_task の confirm_steps）を出してください（実行待ちにするのは利用者）。`;
-  return `${label}は${TASK_STATE_LABELS[row.state]}です。続けるなら、戻す確かめ（propose_task の restore）を出してください（戻すのは利用者）。`;
+/** 聞かずに移せないときの理由と、代わりにすること（label は taskRef） */
+function moveRefused(row: TaskRow, to: TaskState, label: string): string {
+  const from = TASK_STATE_LABELS[row.state];
+  if (row.state === "considering" && (to === "ready" || to === "running")) {
+    return `${label}は検討中です。先にステップを下書きして、実行待ちにする確かめ（propose_task の confirm_steps）を出してください（実行待ちにするのは利用者）。`;
+  }
+  if (to === "done") return `${label}を完了にするのは利用者だけです（${from}のまま利用者に伝えてください）。`;
+  if (to === "cancelled") return `取消にするなら、propose_task の cancel で確かめを出してください（取消にするのは利用者）。`;
+  if (row.state === "cancelled") return `${label}は取消です。続けるなら、戻す確かめ（propose_task の restore）を出してください（戻すのは利用者）。`;
+  return `${label}は${from}なので、${TASK_STATE_LABELS[to]}には移せません。`;
 }
+
+/** 移したあとに次にすること（なければ空） */
+const AFTER_MOVE: Partial<Record<TaskState, string>> = {
+  review_waiting: "レビューを頼むか、そのまま完了にするかは利用者が決めます。",
+  reviewing: "コードは直さずに見て、指摘をタスクのフォルダのレビューのファイルに書き、終えたら確認待ちにしてください。",
+  confirming: "利用者がレビューの指摘を読んで、完了にするか直すか（検討中へ戻す）を決めます。",
+  considering: "ステップは確定前に戻りました。直すことをステップに下書きして、実行待ちにする確かめ（propose_task の confirm_steps）を出してください。",
+};
 
 export function createTaskWrites(d: TaskToolDeps) {
   /**
@@ -104,7 +119,7 @@ export function createTaskWrites(d: TaskToolDeps) {
       return `${taskRef(row, otherProjectName(self, project))}を作りました（検討中。フォルダ: \`${d.service.folderPathOf(project, row.folder)}\`）。番号と名前を利用者に伝えてください。このチャットでこのタスクの作業をするなら、link_chat でつないでください。`;
     },
 
-    /** タスクを変える（ステップ・参考資料・名前・取消の理由・実行中にする） */
+    /** タスクを変える（ステップ・参考資料・名前・取消の理由・状態を移す） */
     async edit(input: EditTaskInput, turn: Turn): Promise<string> {
       const { self, project } = toolTarget(d, turn, input.project);
       const row = d.service.require(project, input.number);
@@ -122,7 +137,7 @@ export function createTaskWrites(d: TaskToolDeps) {
         case "remove_step": {
           const step = stepOf(row, label, need(input.step_id, "step_id", input.kind));
           const editing = input.kind === "edit_step";
-          // 確定したステップは足すだけ（完了条件を消されて「完了にしますか？」が出ないように、消す・書き換えるは人が押す確かめ）
+          // 確定したステップは足すだけ（完了条件を黙って消されないように、消す・書き換えるは人が押す確かめ）
           if (row.steps_confirmed_at !== null) {
             throw new Error(`${label}のステップは確定済みなので、AI は${editing ? "書き換え" : "消せ"}ません。propose_task の edit_steps（${editing ? "replace" : "remove"}）で確かめを出してください（押すのは利用者）`);
           }
@@ -169,17 +184,18 @@ export function createTaskWrites(d: TaskToolDeps) {
           await d.edits.setCancelReason(project, row.number, reason, "ai");
           return `${label}の取消の理由を直しました。`;
         }
-        case "start": {
-          if (row.state === "running") return `${label}は、もう実行中です。`;
-          if (row.state !== "ready") throw new Error(startRefused(row, label));
-          await approve("状態を実行中にする");
-          await d.edits.setState(project, row.number, "running", "ai");
-          return `${label}を実行中にしました。`;
+        case "state": {
+          const to = need(input.state, "state", input.kind);
+          if (row.state === to) return `${label}は、もう${TASK_STATE_LABELS[to]}です。`;
+          if (!aiCanMove(row.state, to)) throw new Error(moveRefused(row, to, label));
+          await approve(`状態を${TASK_STATE_LABELS[to]}にする`);
+          await d.edits.setState(project, row.number, to, "ai");
+          return `${label}を${TASK_STATE_LABELS[to]}にしました。${AFTER_MOVE[to] ?? ""}`;
         }
       }
     },
 
-    /** ステップのチェックを入れる・外す（実行中で全部入ったら、完了の確かめを案内する） */
+    /** ステップのチェックを入れる・外す（実行中で全部入ったら、レビュー待ちへ移すよう案内する） */
     async check(input: { number: number; step_id: number; checked?: boolean; project?: ProjectRef }, turn: Turn): Promise<string> {
       const { self, project } = toolTarget(d, turn, input.project);
       const row = d.service.require(project, input.number);
@@ -194,7 +210,7 @@ export function createTaskWrites(d: TaskToolDeps) {
       const all = d.service.require(project, row.number).state === "running" && done === steps.length;
       return [
         `${label}のステップ ID ${step.id}「${step.text}」のチェックを${checked ? "入れました" : "外しました"}（${stepProgress(done, steps.length)}）。`,
-        ...(all ? ["全部のステップにチェックが入りました。終わったなら、完了の確かめ（propose_task の done）を出してください（完了にするのは利用者）。"] : []),
+        ...(all ? ["全部のステップにチェックが入りました。作業を終えたら、edit_task の state で レビュー待ち（review_waiting）にしてください（聞かずに移せます）。"] : []),
       ].join("");
     },
 

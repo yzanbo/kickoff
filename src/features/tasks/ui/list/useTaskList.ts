@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { isClosedState, LIST_STATE_ORDER } from "@shared/chat/chatTask";
+import { isClosedState, TASK_STATES } from "@shared/chat/chatTask";
 import { candidateNotePath } from "@shared/tasks/names";
 import { queryWords } from "@shared/tasks/search";
 import { TASK_SEARCH_MAX, type CandidateItem, type PendingFolder, type TaskSearchResult, type TaskState, type TaskSummary } from "@shared/tasks/types";
@@ -51,7 +51,7 @@ export function useTaskList(nav: TaskNav) {
   // 初めての検索の結果が届くまでは出さない（全部を出してから絞ると行が跳ねる）
   const view = board.data && (!searching || hits) ? boardView(board.data, hits, queryWords(query)) : null;
   const headings = board.data?.candidate_headings ?? [];
-  const keys = [foldKey.pending(projectId), foldKey.candidates(projectId), foldKey.closed(projectId), ...headings.map((h) => foldKey.heading(projectId, h)), ...LIST_STATE_ORDER.map((s) => foldKey.state(projectId, s))];
+  const keys = [foldKey.pending(projectId), foldKey.candidates(projectId), foldKey.closed(projectId), ...headings.map((h) => foldKey.heading(projectId, h)), ...TASK_STATES.map((s) => foldKey.state(projectId, s))];
   const folds = useFolds("tasks", keys);
   const isOpen = (key: string, defaultOpen = true) => searching || folds.isOpen(key, defaultOpen);
   const menu = useContextMenu<ListMenuTarget>();

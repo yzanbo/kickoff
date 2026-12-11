@@ -142,7 +142,7 @@ export function CandidateSection({ s, candidates }: { s: TaskListState; candidat
   );
 }
 
-/** 状態のまとまり（実行中 → 実行待ち → 検討中 → 完了 → 取消。完了・取消ははじめ畳む） */
+/** 状態のまとまり（流れの順。完了・取消ははじめ畳む） */
 export function StateSection({ s, group }: { s: TaskListState; group: StateGroupView }) {
   const key = foldKey.state(s.projectId, group.state);
   const defaultOpen = s.stateOpenByDefault(group.state);

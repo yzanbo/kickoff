@@ -296,3 +296,38 @@ test("移行 v14: v13 の DB を開くと受け箱の表・列・種類の値が
     db.close();
   }
 });
+
+test("移行 v15: まだ押されていない完了の確かめと、完了のタスクを戻す確かめは「済んでいます」になり、ほかの確かめ・状態はそのまま", () => {
+  const file = path.join(tempDir(), DB_FILE);
+  const v14 = openDb(file, MIGRATIONS.slice(0, 14));
+  const project = Number(v14.prepare("INSERT INTO projects (name, repo_path, provider, hue, position) VALUES ('p', '/tmp/p', 'claude', 0, 1) RETURNING id").get()!.id);
+  const task = v14.prepare("INSERT INTO tasks (project_id, number, folder, state) VALUES (?, ?, ?, ?) RETURNING id");
+  const running = Number(task.get(project, 1, "0001_a", "running")!.id);
+  const done = Number(task.get(project, 2, "0002_b", "done")!.id);
+  const cancelled = Number(task.get(project, 3, "0003_c", "cancelled")!.id);
+  const proposal = v14.prepare("INSERT INTO task_proposals (project_id, task_id, kind, payload, status) VALUES (?, ?, ?, '{}', ?)");
+  proposal.run(project, running, "done", "pending");
+  proposal.run(project, done, "restore", "pending");
+  proposal.run(project, cancelled, "restore", "pending");
+  proposal.run(project, running, "done", "accepted");
+  proposal.run(project, running, "confirm_steps", "pending");
+  v14.close();
+  const db = openDb(file, MIGRATIONS.slice(0, 15));
+  try {
+    assert.equal((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version, USER_VERSION_BASE + 15);
+    const rows = db.prepare("SELECT kind, status, resolved_at IS NOT NULL AS resolved FROM task_proposals ORDER BY id").all().map((r) => ({ ...r }));
+    assert.deepEqual(rows, [
+      { kind: "done", status: "stale", resolved: 1 },
+      { kind: "restore", status: "stale", resolved: 1 },
+      { kind: "restore", status: "pending", resolved: 0 },
+      { kind: "done", status: "accepted", resolved: 0 },
+      { kind: "confirm_steps", status: "pending", resolved: 0 },
+    ]);
+    assert.deepEqual(
+      db.prepare("SELECT state FROM tasks ORDER BY number").all().map((r) => r.state),
+      ["running", "done", "cancelled"],
+    );
+  } finally {
+    db.close();
+  }
+});

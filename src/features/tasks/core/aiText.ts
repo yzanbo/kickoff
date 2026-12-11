@@ -152,30 +152,41 @@ export function taskDetailText(input: { project: string; view: AiTaskView; chats
     const marks = [c.link && LINK_SHORT[c.link], c.archived && "アーカイブ済み"].filter(Boolean);
     return `  - チャット ID ${c.id}「${c.title}」${marks.length > 0 ? `（${marks.join("・")}）` : ""}`;
   });
-  const hint = nextStepHint(view);
   return [
     `タスク「${taskTitle(view.summary)}」（プロジェクト「${input.project}」）`,
     ...taskBodyLines(view),
     ...proposalLines(view.pending, input.results),
     ...(chats.length > 0 ? ["- このタスクのチャット:", ...chats] : ["- このタスクのチャット: まだありません"]),
     input.self,
-    ...(hint ? [hint] : []),
+    nextStepHint(view),
   ].join("\n");
 }
 
-/** 状態ごとに、次にすることの 1 行（なければ null） */
-function nextStepHint(v: AiTaskView): string | null {
+/** レビューの指摘を書くファイルの決まり（頼み方の既定の文と同じ） */
+const REVIEW_FILES = "タスクのフォルダの `レビュー.md`（もうあれば `レビュー 2.md`・`レビュー 3.md` と次の番号。同じレビューの続きなら、そのレビューで書いたファイル）";
+
+/** 状態ごとに、次にすることの 1 行 */
+function nextStepHint(v: AiTaskView): string {
   const t = v.summary;
   switch (t.state) {
     case "considering":
       return "- 検討中のタスクです。実行を頼まれたら、先にステップを下書きして、実行待ちにする確かめ（propose_task の confirm_steps）を出してください。";
     case "ready":
-      return "- 実行待ちのタスクです。作業を始めるときは edit_task の start で実行中にしてください。";
+      return "- 実行待ちのタスクです。作業を始めるときは edit_task の state で実行中（running）にしてください。";
     case "running":
-      return t.steps_total > 0 && t.steps_checked === t.steps_total ? "- ステップは全部チェック済みです。終わったなら、完了の確かめ（propose_task の done）を出してください。" : null;
+      return t.steps_total > 0 && t.steps_checked === t.steps_total
+        ? "- ステップは全部チェック済みです。作業を終えたなら、edit_task の state でレビュー待ち（review_waiting）にしてください（聞かずに移す）。"
+        : "- 作業を終えたら（ステップに全部チェックを入れたら）、edit_task の state でレビュー待ち（review_waiting）にしてください（聞かずに移す）。";
+    case "review_waiting":
+      return "- レビュー待ちです（レビューを頼むか、そのまま完了にするかは利用者が決めます）。レビューを頼まれたら edit_task の state でレビュー中（reviewing）にしてから始め、直すよう頼まれたら検討中（considering）へ戻してください。";
+    case "reviewing":
+      return `- レビュー中です。コードは直さずに見て、見つけたことを${REVIEW_FILES}にまとめ、要点をチャットにも答えてください。終えたら edit_task の state で確認待ち（confirming）にしてください（聞かずに移す）。`;
+    case "confirming":
+      return "- 確認待ちです（利用者がレビューの指摘を読み、完了にするか直すかを決めます）。直すよう頼まれたら edit_task の state で検討中（considering）へ戻し、レビューのファイルの指摘をもとにステップを下書きしてください。";
     case "done":
+      return "- このタスクは完了です。続き・直しを頼まれたら、edit_task の state で確認待ち（confirming。もう一度見る）か検討中（considering。直す）へ戻してください。";
     case "cancelled":
-      return `- このタスクは${TASK_STATE_LABELS[t.state]}です。続きを頼まれたら、戻すか利用者に聞き、戻すなら戻す確かめ（propose_task の restore）を出してください。`;
+      return "- このタスクは取消です。続きを頼まれたら、戻すか利用者に聞き、戻すなら戻す確かめ（propose_task の restore）を出してください。";
   }
 }
 
@@ -183,7 +194,7 @@ function nextStepHint(v: AiTaskView): string | null {
 const USAGE_LINES = [
   "- ステップを 1 つ終えたら、すぐ check_step でチェックを入れてください（聞かずに使う。利用者の画面にすぐ出ます）。",
   "- ステップは確定前なら edit_task で書く・直す。確定したあとは足すだけで、消す・書き換えるは propose_task の edit_steps で確かめを出してください。",
-  "- 実行待ちにする・完了・取消・戻すは propose_task で確かめを出してください（押すのは利用者。出したら待たずに作業を続け、結果は次に送るときにこの文脈で伝わります）。",
+  "- 実行待ちにする・取消・取消から戻すは propose_task で確かめを出してください（押すのは利用者。出したら待たずに作業を続け、結果は次に送るときにこの文脈で伝わります）。完了にするのは利用者だけです。",
 ];
 
 /**
@@ -198,13 +209,12 @@ export function taskContext(input: { task: { view: AiTaskView; link: TaskLink } 
     return lines.length === 0 ? null : [CONTEXT_HEAD, "このチャットはどのタスクにもつながっていません。このチャットが出した Kickoff のタスクの確かめ:", ...lines].join("\n");
   }
   const { view, link } = task;
-  const hint = nextStepHint(view);
   return [
     CONTEXT_HEAD,
     `このチャットは、Kickoff のタスク「${taskTitle(view.summary)}」（ツールパネルの「タスク」の 1 件）の${LINK_TEXTS[link]}です。下はいまのタスクの中身です。`,
     ...taskBodyLines(view),
     ...proposalLines([...view.pending, ...otherPending], results, projectOf),
-    ...(hint ? [hint] : []),
+    nextStepHint(view),
     ...USAGE_LINES,
   ].join("\n");
 }

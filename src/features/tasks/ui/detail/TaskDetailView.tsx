@@ -4,7 +4,6 @@ import { formatTaskNumber } from "@shared/chat/chatTask";
 import { EmptyState } from "@/foundation/ui/kit/EmptyState";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
-import { proposesDone } from "@/features/tasks/ui/proposal/proposalModel";
 import { reloadTaskDetail, useTaskDetail } from "@/features/tasks/ui/stores";
 import type { TaskNav } from "@/features/tasks/ui/taskNav";
 import { TaskChats } from "./TaskChats";
@@ -59,7 +58,7 @@ export function TaskDetailView({ nav, number }: { nav: TaskNav; number: number }
       <div className="task-detail-body">
         <ErrorText message={error} />
         <CancelReason projectId={nav.projectId} task={task} />
-        <TaskNotices projectId={nav.projectId} task={task} doneProposed={proposesDone(data)} />
+        <TaskNotices projectId={nav.projectId} task={task} />
         <TaskProposals detail={data} />
         <TaskSteps projectId={nav.projectId} detail={data} />
         <TaskRefs nav={nav} detail={data} />
