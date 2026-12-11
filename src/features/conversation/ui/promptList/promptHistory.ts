@@ -6,7 +6,7 @@ import type { CompactPromptKind } from "@shared/chat/prompts";
 
 /**
  * 自分の指示（発言）の一覧と、チャット欄の ↑↓ で前に送った発言を呼び出す決まり。
- * 一覧は記録から promptListOf で 1 回だけ作り、指示の履歴・⌘⌥↑ / ↓・上に貼り付ける指示の帯・↑↓ の呼び出し・失敗した作業の巻き戻しで共通に使う。
+ * 一覧は記録から promptListOf で 1 回だけ作り、指示の履歴・⌘⌥↑ / ↓・読んでいる指示・↑↓ の呼び出し・失敗した作業の巻き戻しで共通に使う。
  * ↑↓ の呼び出しの決まりは入力欄の側（@/features/composer/ui/promptHistoryKeys.ts）
  */
 
@@ -24,7 +24,7 @@ export interface PromptEntry {
   compactKind: CompactPromptKind | null;
   /**
    * AI からの質問への回答なら、質問ごとの問いと答え（記録の approval_resolved。指示の履歴にだけ並べ、「質問への回答」のバッジを付ける。
-   * text は空にして入力欄には入れない・label は答えだけを「 / 」でつなぐ（上に貼り付ける指示の帯をたたんだときと同じ）。指示なら null）
+   * text は空にして入力欄には入れない・label は答えだけを「 / 」でつなぐ（読んでいる指示をたたんだときと同じ）。指示なら null）
    */
   answers: QuestionAnswer[] | null;
   /**
@@ -42,10 +42,10 @@ interface QuestionAnswer {
 
 /** 記録から作った自分の指示の一覧 */
 export interface PromptList {
-  /** 会話の順（指示だけ。⌘⌥↑ / ↓・上に貼り付ける指示・巻き戻しはこれを使う） */
+  /** 会話の順（指示だけ。⌘⌥↑ / ↓・読んでいる指示・巻き戻しはこれを使う） */
   entries: PromptEntry[];
   /**
-   * 指示の履歴（ピル）に並べるもの: 指示と、AI からの質問への回答と、コンテキストの消去を会話の順に。回答も自分が入れたもので、上に貼り付ける指示の帯には出るので、
+   * 指示の履歴（ピル）に並べるもの: 指示と、AI からの質問への回答と、コンテキストの消去を会話の順に。回答も自分が入れたもので、読んでいる指示には出るので、
    * 履歴にも出して「どこで何と答えたか」から戻れるようにする。
    * コンテキストの消去は、どの指示から新しい会話になったかを履歴の中で見分けられるようにする
    */
@@ -54,7 +54,7 @@ export interface PromptList {
   ids: number[];
   /** 記録の ID → 指示 */
   byId: ReadonlyMap<number, PromptEntry>;
-  /** 記録の ID → 履歴の行（指示と質問への回答。上に貼り付ける指示の帯が引く） */
+  /** 記録の ID → 履歴の行（指示と質問への回答。読んでいる指示が引く） */
   historyById: ReadonlyMap<number, PromptEntry>;
   /** チャット欄の ↑↓ で呼び出す文（新しい順。文のない添付だけの指示は除き、続けて同じ文は 1 つにまとめる） */
   recalls: string[];

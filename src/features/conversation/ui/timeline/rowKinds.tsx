@@ -32,7 +32,7 @@ export interface RowKind<I extends TimelineItem> {
   firstEventId(item: I): number | undefined;
   /** 記録の ID を含むか（発言そのもの・ツールの呼び出しと結果。移る処理が流れの仮想スクロールの行の番号にする） */
   contains(item: I, eventId: number): boolean;
-  /** 自分の発言・質問への回答の行なら、その記録の ID（上に貼り付ける指示の候補。data-prompt-id） */
+  /** 自分の発言・質問への回答の行なら、その記録の ID（読んでいる指示の候補。data-prompt-id） */
   promptId?(item: I): number | undefined;
   /** 見積もりの種類（補正を種類ごとに覚える） */
   estimateKind(item: I): EstimateKind;
@@ -43,7 +43,7 @@ export interface RowKind<I extends TimelineItem> {
 
 /** 記録 1 件の行（項目の種類 event）の、記録の種類ごとの扱い。書いていない種類は出さない（init・approval・handoff は項目にならず、tool_result・subagent はほかの項目に入る） */
 interface EventRow<E extends ChatEvent> {
-  /** 自分の発言・質問への回答か（上に貼り付ける指示の候補） */
+  /** 自分の発言・質問への回答か（読んでいる指示の候補） */
   prompt?(event: E): boolean;
   /** 見積もりの種類（省けば note） */
   estimateKind?(event: E): EstimateKind;

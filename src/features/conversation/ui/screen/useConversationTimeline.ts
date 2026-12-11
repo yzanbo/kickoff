@@ -15,7 +15,7 @@ export function useConversationTimeline(chatId: number, focus: number | undefine
   // 流れに出す記録の範囲と読み足しの様子（記録の配列は読まず、要るものをセレクターで読む）
   const log = chatWindow.useFor(chatId);
   const items = timelineItems.useFor(chatId);
-  // 自分の指示の一覧（指示の履歴・⌘⌥↑ / ↓・上に貼り付ける指示の帯・チャット欄の ↑ の呼び出し。記録全体から作るセレクター）
+  // 自分の指示の一覧（指示の履歴・⌘⌥↑ / ↓・読んでいる指示・チャット欄の ↑ の呼び出し。記録全体から作るセレクター）
   const prompts = promptList.useFor(chatId);
   // 開き直したとき: 前に読んでいた位置があり、そのあと新しい項目が届いていなければ、その位置から（届いていれば一番下。検索から開いたらその発言）
   const [initial] = useState(() => {
@@ -51,7 +51,7 @@ export function useConversationTimeline(chatId: number, focus: number | undefine
     setAfterShow(null);
     afterShow.then();
   }, [afterShow, log]);
-  // ⌘⌥↑ / ↓ で前後の指示へ（上に貼り付けた指示の帯の ↑ / ↓ も）
+  // ⌘⌥↑ / ↓ で前後の指示へ（読んでいる指示の ↑ / ↓ も）
   // 指示の位置は、描いていない行も仮想スクロールの前からの和で（箱の中の指示を見落とさない）。読み込んでいない範囲の指示は記録の順で前後を決める
   const loaded = log.shown ? { first: log.shown.first, last: log.focused ? log.shown.last : Number.MAX_SAFE_INTEGER } : null;
   const promptKeys = usePromptKeys({

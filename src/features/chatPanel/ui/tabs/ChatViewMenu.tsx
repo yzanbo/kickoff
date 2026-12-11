@@ -10,7 +10,7 @@ const separator = <div className="menu-separator" role="separator" />;
 /**
  * チャットのパネル・チャットの別ウィンドウの「表示」のメニューの中身（欄の ViewMenu）: タブの表示（まとめ方・並び順・タブに出す項目・出すグループ・アーカイブ済み。
  * TabDisplayItems）｜「表示」ボタンを出す ｜ 既定に戻す。タブの右クリックの「タブの表示 ›」（tabMenu）はタブの表示の項目だけ。
- * チャットの画面の表示（タブの列・見出し・指示の帯など）は、チャットの見出しと会話の何もないところの右クリック・設定の「表示」で選ぶ
+ * チャットの画面の表示（タブの列・見出し・読んでいる指示など）は、チャットの見出しと会話の何もないところの右クリック・設定の「表示」で選ぶ
  */
 export function ChatViewMenu({ panel, tabMenu = false }: { panel: PanelController; tabMenu?: boolean }) {
   // いちばん下の「既定に戻す」（メニューに出ている選び方を初めの値に戻す。初めのままなら押せない）

@@ -1,4 +1,4 @@
-import "./StickyPrompt.css";
+import "./ReadingPrompt.css";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, MessageCircleQuestion } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Attachment } from "@shared/chat/types";
@@ -18,18 +18,18 @@ import type { PromptEntry } from "./promptHistory";
  * チャットの上に置く、いま読んでいる返答の元の自分の指示。いつも出し、流れに重ねずに流れの上の段に置く（スクロールに合わせて中身を変える）。
  * 初めは 1 行にたたみ（長い指示で縦をとらないように）、見出しの右の ↑ / ↓ の隣の矢印で全文を出す（長ければ中でスクロール。開閉はどのチャットでも同じに覚える）。
  * 押して何かが起きるのは、見出しのすぐ右の ↑ / ↓（前・次の指示へ。⌘⌥↑ / ↓ と同じ）とその右の開閉の矢印・添付だけ（見出しと文は押しても何もしない）。
- * 添付があれば、送信待ちの行と同じく 1 つ目だけを小さく出す（帯の高さは変えない。押すと大きく表示）。
- * 右クリックで、全文の開閉と、見出し・会話の右クリックと同じ「チャット画面表示」（帯を隠すのはその「指示の帯」。タブの列・見出しの行を隠すと帯がいちばん上になるので、ここからも戻せる）。
+ * 添付があれば、送信待ちの行と同じく 1 つ目だけを小さく出す（行の高さは変えない。押すと大きく表示）。
+ * 右クリックで、全文の開閉と、見出し・会話の右クリックと同じ「チャット画面表示」（隠すのはその「読んでいる指示」。タブの列・見出しの行を隠すとこの行がいちばん上になるので、ここからも戻せる）。
  * 読んでいるのが AI からの質問への回答なら、「質問への回答」と添えて、たたんでいる間は答えだけを 1 行に、全文では質問ごとに質問の文と答えを出す。
  * 圧縮前指示・圧縮後指示なら「圧縮前指示」「圧縮後指示」と添える
  */
-export function StickyPrompt({
+export function ReadingPrompt({
   prompt,
   attachments,
   onPrev,
   onNext,
 }: {
-  /** 帯に出す指示か質問への回答（指示の一覧の 1 行） */
+  /** 出す指示か質問への回答（指示の一覧の 1 行） */
   prompt: PromptEntry;
   attachments: Attachment[];
   /** 前・次の指示へ移る（ないときは押せない。⌘⌥↑ / ↓ と同じ） */
@@ -57,7 +57,7 @@ export function StickyPrompt({
   const canExpand = overflowing || (answers?.length ?? 0) > 0;
   return (
     <div
-      className={cx("sticky-prompt", expanded && "expanded")}
+      className={cx("reading-prompt", expanded && "expanded")}
       onContextMenu={(e) => {
         // 添付・ボタンの上では、そのものの右クリックを残す
         if ((e.target as HTMLElement).closest("button")) return;
@@ -65,14 +65,14 @@ export function StickyPrompt({
       }}
     >
       {/* 見出しと文は押しても何もしない（添付は送信待ちの行と同じく文の前） */}
-      <span className="sticky-prompt-label" aria-hidden>
+      <span className="reading-prompt-label" aria-hidden>
         指示
       </span>
       {/*
         前・次の指示へと、全文の開閉（見出しのすぐ右にまとめる。文の長さ・添付で位置が動かない。開閉の矢印と見分けるため、移るのは向きの矢印）。
         開閉は 1 行に収まるときも場所を取ったまま押せなくし、出し入れで文の位置を動かさない
       */}
-      <span className="sticky-prompt-nav">
+      <span className="reading-prompt-nav">
         <IconButton icon={ArrowUp} label="前の指示へ" command={conversationKeys.previousPrompt} iconSize={14} disabled={!onPrev} onClick={onPrev} />
         <IconButton icon={ArrowDown} label="次の指示へ" command={conversationKeys.nextPrompt} iconSize={14} disabled={!onNext} onClick={onNext} />
         <IconButton
@@ -86,26 +86,26 @@ export function StickyPrompt({
         />
       </span>
       <AttachmentPeek attachments={attachments} />
-      <span className="sticky-prompt-body" aria-label={answers ? `質問への回答: ${text}` : compactKind ? `${COMPACT_PROMPT_KINDS[compactKind].label}: ${text}` : `指示: ${text}`}>
+      <span className="reading-prompt-body" aria-label={answers ? `質問への回答: ${text}` : compactKind ? `${COMPACT_PROMPT_KINDS[compactKind].label}: ${text}` : `指示: ${text}`}>
         {answers && (
-          <span className="sticky-prompt-kind">
+          <span className="reading-prompt-kind">
             <MessageCircleQuestion size={12} aria-hidden />
             質問への回答
           </span>
         )}
-        {compactKind && <CompactPromptMark kind={compactKind} className="sticky-prompt-kind" />}
-        <span ref={textRef} className="sticky-prompt-text">
+        {compactKind && <CompactPromptMark kind={compactKind} className="reading-prompt-kind" />}
+        <span ref={textRef} className="reading-prompt-text">
           {answers && expanded ? <AnswerList answers={answers} /> : text}
         </span>
       </span>
       {menu.menu && (
-        <PopupMenu at={menu.menu.at} label="指示の帯" onClose={menu.close}>
+        <PopupMenu at={menu.menu.at} label="読んでいる指示" onClose={menu.close}>
           {(expanded || canExpand) && (
             <MenuItem onSelect={() => setExpanded(!expanded)}>
               {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />} {expanded ? "1 行にたたむ" : "指示の全文を表示"}
             </MenuItem>
           )}
-          {/* タブの列・見出しの行を隠すと帯がチャットのいちばん上になるので、ここからも戻せるようにする（帯を隠すのも「指示の帯」のチェック） */}
+          {/* タブの列・見出しの行を隠すとこの行がチャットのいちばん上になるので、ここからも戻せるようにする（隠すのも「読んでいる指示」のチェック） */}
           {(expanded || canExpand) && <div className="menu-separator" role="separator" />}
           <ChatDisplayItems />
         </PopupMenu>
@@ -117,11 +117,11 @@ export function StickyPrompt({
 /** 全文で出す、質問ごとの質問の文と答え（吹き出しの「質問への回答」と同じ並び） */
 function AnswerList({ answers }: { answers: NonNullable<PromptEntry["answers"]> }) {
   return (
-    <span className="sticky-answer-list">
+    <span className="reading-prompt-answer-list">
       {answers.map((a, i) => (
-        <span key={i} className="sticky-answer-item">
-          <span className="sticky-answer-question">{a.question}</span>
-          <span className="sticky-answer-text">{a.answer}</span>
+        <span key={i} className="reading-prompt-answer-item">
+          <span className="reading-prompt-answer-question">{a.question}</span>
+          <span className="reading-prompt-answer-text">{a.answer}</span>
         </span>
       ))}
     </span>

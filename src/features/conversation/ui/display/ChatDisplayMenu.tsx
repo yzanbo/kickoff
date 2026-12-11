@@ -76,9 +76,9 @@ function CheckItem({
 
 /**
  * 「チャット画面表示」のメニューの項目（どのチャットでも共通の表示の設定）。いちばん上の題名「チャット画面表示」を太字にして区切り線で分け、その下の 3 つの組それぞれに見出しを付ける:
- * 「表示 / 非表示」= 画面の上から順に出す・隠すもの（タブの列・見出しの行・指示の帯・定型文の帯）｜「見出し」= 見出しに出す項目（横に開く子のメニューで 1 つずつ）・バッジを色付きで表示 ｜
- * 「幅と大きさ」= 会話の横幅・会話の文字の大きさ（横に開く子のメニューで 5 段階）・チャット欄のコンパクト表示。見出し・指示の帯・会話の何もないところの右クリックで出す。
- * タブの列・見出しを隠しても指示の帯・会話の右クリックから戻せる。設定の「表示」と同じ値
+ * 「表示 / 非表示」= 画面の上から順に出す・隠すもの（タブの列・見出しの行・読んでいる指示・定型文の帯）｜「見出し」= 見出しに出す項目（横に開く子のメニューで 1 つずつ）・バッジを色付きで表示 ｜
+ * 「幅と大きさ」= 会話の横幅・会話の文字の大きさ（横に開く子のメニューで 5 段階）・チャット欄のコンパクト表示。見出し・読んでいる指示・会話の何もないところの右クリックで出す。
+ * タブの列・見出しを隠しても読んでいる指示・会話の右クリックから戻せる。設定の「表示」と同じ値
  */
 export function ChatDisplayItems() {
   const [tabRowHidden, setTabRowHidden] = useSetting(panelSettings.chatTabRowHidden);
@@ -90,7 +90,7 @@ export function ChatDisplayItems() {
   const notes = chatHeaderItemNotes(findKey);
   const [saved, setSaved] = useSetting(storage.settings.headerHidden);
   const [badgeColors, setBadgeColors] = useSetting(storage.settings.headerBadgeColors);
-  const [stickyHidden, setStickyHidden] = useSetting(storage.settings.stickyPromptHidden);
+  const [readingPromptHidden, setReadingPromptHidden] = useSetting(storage.settings.stickyPromptHidden);
   const [snippetBarHidden, setSnippetBarHidden] = useSetting(snippetsSettings.barHidden);
   const [wide, setWide] = useWideText();
   const [compact, setCompact] = useSetting(composerSettings.compact);
@@ -128,11 +128,11 @@ export function ChatDisplayItems() {
         見出しの行
       </CheckItem>
       <CheckItem
-        on={!stickyHidden}
-        title="読んでいる返答の元の自分の指示を、チャットの上の帯に出します（帯の右クリックでも隠せます）"
-        onToggle={() => setStickyHidden(!stickyHidden)}
+        on={!readingPromptHidden}
+        title="読んでいる返答の元の自分の指示を、チャットの上に出します（その行の右クリックでも隠せます）"
+        onToggle={() => setReadingPromptHidden(!readingPromptHidden)}
       >
-        指示の帯
+        読んでいる指示
       </CheckItem>
       <CheckItem
         on={!snippetBarHidden}

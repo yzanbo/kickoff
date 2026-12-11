@@ -6,8 +6,8 @@ import { useCell } from "@/foundation/ui/store";
 import { chatLog, chatTail, chatWindow, useChatDetail, useStreaming } from "@/features/chat/ui";
 import { chatSubagents } from "@/features/subagents/ui";
 import type { PromptList } from "@/features/conversation/ui/promptList/promptHistory";
-import { StickyPrompt } from "@/features/conversation/ui/promptList/StickyPrompt";
-import { useStickyPrompt } from "@/features/conversation/ui/promptList/useStickyPrompt";
+import { ReadingPrompt } from "@/features/conversation/ui/promptList/ReadingPrompt";
+import { useReadingPrompt } from "@/features/conversation/ui/promptList/useReadingPrompt";
 import { useWorkingStatus } from "@/features/conversation/ui/working/useWorkingStatus";
 import { keepSelectionOnClick, onEditable, onReplyBlank, QUOTABLE_ATTR } from "@/features/conversation/ui/messages/quotable";
 import { useQuoteMenu } from "@/features/conversation/ui/messages/useMessageMenu";
@@ -34,7 +34,7 @@ import { useScreenLive } from "@/features/conversation/ui/working/screenLive";
  * 上にスクロールしている間は、一番下へ戻るボタンを出す（⌘↓ でも戻る）。答えを待っているとき・その間に作業が終わったときは、
  * ボタンに文を添えて目立たせ、下へ戻るよう誘う。既読にするタイミングが「ボタンで」なら、一番下まで来たとき同じ場所に既読ボタン（既読なら既読の表示）を出す。
  * focus（検索結果から開いた発言）があれば、そこまでスクロールして一瞬強調する。
- * スクロールの決まりは useTimelineScroll、上に貼り付ける指示は useStickyPrompt、作業中の文は useWorkingStatus、流れの終わりは TimelineEnd
+ * スクロールの決まりは useTimelineScroll、読んでいる指示は useReadingPrompt、作業中の文は useWorkingStatus、流れの終わりは TimelineEnd
  */
 export function ChatTimeline({
   window: w,
@@ -54,7 +54,7 @@ export function ChatTimeline({
   focus?: number;
   /** 流れのスクロールの持ち主（流れの要素と、一番下に付いていくか） */
   scroll: TimelineScroll;
-  /** 自分の指示の一覧（上に貼り付ける指示の帯の ↑ / ↓・添付） */
+  /** 自分の指示の一覧（読んでいる指示の ↑ / ↓・添付） */
   prompts: PromptList;
   /** チャットを表示しているか（パネルの裏のタブ・閉じたパネルは見ていない） */
   visible: boolean;
@@ -82,8 +82,8 @@ export function ChatTimeline({
   const s = useTimelineScroll({ chatId: chat.id, scroll, root, window: w, focus, focused: log.focused, backToTail: () => chatLog.backToTail(chat.id) });
   // 一番下に付いていく間は、流れの枠か中身の大きさが変わったら一番下へ寄せる（書いている途中の文・新しい項目・確認のカード・作業中の行も、すべて中身の大きさの知らせで）
   useFollowBottom(scroll, scroll.inner, s.settle);
-  // 上に貼り付ける指示は、描く行が変わった・最後の項目が変わったときに確かめ直す
-  const sticky = useStickyPrompt(scroll.ref, prompts, w.version, w.last?.key);
+  // 読んでいる指示は、描く行が変わった・最後の項目が変わったときに確かめ直す
+  const readingPrompt = useReadingPrompt(scroll.ref, prompts, w.version, w.last?.key);
   // 子チャットのチップ（カード・ゴミ箱の子・外した子のお知らせ）を、聞いた記録の区切りの行の下に出す
   const hosts = useChildCardHosts(chat.id, w.items, events, log.hasEarlier);
   // いまの作業の始まり（流れ全体で。これより後ろの行が作業中の行）
@@ -105,7 +105,7 @@ export function ChatTimeline({
   useMarkSeen({ timelineRef: scroll.ref, chat, events, timing: read.timing, visible: visible && !log.focused, shown: visible, away: s.away, slackPx: BOTTOM_SLACK_PX });
   // 遠い記録を読むのが長引いているとき（押した所に回る印）
   const jumping = useCell(nav.jumping);
-  const pinned = sticky.pinned;
+  const pinned = readingPrompt.pinned;
   // 流れの中の文（質問のカード・ツールの行・サブエージェントのカードなど）の右クリック。発言など自分のメニューを持つ所は、そちらが先に開く
   const quoteMenu = useQuoteMenu();
   // 何もないところ（発言・まとまりの外と、返答の行の文の外）の右クリックは、チャットの画面のメニュー（未読にする / 既読にする・タブの列・見出しの行など。隠したものをここから戻せる）
@@ -134,7 +134,7 @@ export function ChatTimeline({
         onClickCapture={keepSelectionOnClick}
         onScroll={(e) => {
           s.onScroll(e);
-          sticky.update();
+          readingPrompt.update();
         }}
       >
         <div className="timeline-inner" ref={timelineInnerRef}>
@@ -160,11 +160,11 @@ export function ChatTimeline({
         </div>
       </div>
       {pinned && (
-        <StickyPrompt
+        <ReadingPrompt
           prompt={pinned}
-          attachments={sticky.attachments}
-          onPrev={sticky.hasPrev ? () => nav.stepPrompt(-1, pinned.id) : undefined}
-          onNext={sticky.hasNext ? () => nav.stepPrompt(1, pinned.id) : undefined}
+          attachments={readingPrompt.attachments}
+          onPrev={readingPrompt.hasPrev ? () => nav.stepPrompt(-1, pinned.id) : undefined}
+          onNext={readingPrompt.hasNext ? () => nav.stepPrompt(1, pinned.id) : undefined}
         />
       )}
       {/* 一番下へ戻るボタン: いまの状態を添えて出す（入る幅があればチャット欄の上のピルの列の右端に置く） */}

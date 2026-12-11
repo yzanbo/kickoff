@@ -82,7 +82,7 @@ test("吹き出しと線の間に仮想スクロールの箱があれば、そ�
   assert.equal(readingPromptId(timeline, prompts), 3);
 });
 
-test("帯に出している指示は、選んだときの線より下へ戻るまで出し続ける", () => {
+test("読んでいる指示に出している指示は、選んだときの線より下へ戻るまで出し続ける", () => {
   // 指示 3 の行が流れの上端（101）より下に来ても、選んだときの線（枠から 45 = 105 ＋ ゆとり）を越えるまでは 3 のまま
   const rows = (top: number) => [{ promptId: 1, top: -200, bottom: -150 }, { promptId: 3, top, bottom: top + 50 }, { id: 4, top: top + 50, bottom: 500 }];
   assert.equal(readingPromptId(fakeTimeline({ rows: rows(103) }), prompts), 1);

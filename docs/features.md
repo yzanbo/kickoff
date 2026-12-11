@@ -184,7 +184,7 @@
 | CHT-001 | 見出しのバッジ（プロジェクト・グループ・作業場所） | conversation | M |
 | CHT-002 | 親のないチャットの見出しに名前 | conversation | M |
 | CHT-003 | 見出しに出す項目を選んで並べ替える | conversation | T:chatHeaderItems |
-| CHT-004 | タブの列・見出しの行・指示の帯を隠す | conversation | M |
+| CHT-004 | タブの列・見出しの行・読んでいる指示を隠す | conversation | M |
 | CHT-005 | 会話の横幅を広げる | conversation | M |
 | CHT-006 | 会話の文字の大きさを 5 段階で変える | conversation | M |
 | CHT-007 | チャット欄をコンパクトにする | composer | M |

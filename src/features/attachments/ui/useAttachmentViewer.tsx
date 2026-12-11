@@ -7,7 +7,7 @@ import { ImagePathItems } from "./AttachmentPathItems";
 export type AttachmentViewerImage = ViewerImage & { uploadId?: string };
 
 /**
- * 添付の画像を大きく見る（添付のチップ・送信待ちの行と指示の帯の 1 行の添付・添付の一覧で共通）。
+ * 添付の画像を大きく見る（添付のチップ・送信待ちの行と読んでいる指示の 1 行の添付・添付の一覧で共通）。
  * images は同じ発言・同じ行の画像（大きく見ている間は ← / → で前後へ）。画像の右クリック（コピー・大きく表示・保存。添付の画像なら Finder で表示・パスをコピーも）も持ち、
  * element を描く（右クリックのメニューと、開いている画像）
  */
