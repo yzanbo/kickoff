@@ -5,7 +5,7 @@ import type { GateCall, GateOutcome, ToolGate } from "@/features/ai/core/provide
 import type { ToolEndpoint } from "@/foundation/core/aiTools/host";
 import type { PermissionMode } from "@shared/settings/types";
 import type { PermissionOptionKind, RequestPermissionRequest, RequestPermissionResponse, ToolCall } from "./protocol";
-import { seatbeltWritable, type SeatbeltPolicy } from "./sandbox";
+import { seatbeltProtected, seatbeltWritable, type SeatbeltPolicy } from "./sandbox";
 import { callAsTools, commandOf, mcpToolOf, pathsOf } from "./updates";
 
 /**
@@ -13,7 +13,8 @@ import { callAsTools, commandOf, mcpToolOf, pathsOf } from "./updates";
  * エージェントは「毎回聞く」モードで動かし（config.ts の modeFor）、聞かれたツールに Kickoff の守りの門（params.gate）を当てる:
  * 断る守り → reject / 聞く守り（Docker・作業場所の外）→ 権限モードによらず承認カード / 何もなし → 権限モード（Codex・Copilot と同じ門）。
  * 読む・探す・取ってくるは、守り（自分の保存先・見せない DB）が断るときのほかは聞かずに通す（Claude Code と同じ）。
- * まるごと砂場で包んだ実行（sandbox）では、書ける場所の外へのファイルの変更は承認しても書けないので、カードを出さずに理由を添えて断る。
+ * まるごと砂場で包んだ実行（sandbox）では、書ける場所の外と守る置き場（3 つの AI の設定の置き場・git のフックと設定）へのファイルの変更は
+ * 承認しても書けない（CLI が砂場の中で自分で書く）ので、権限モードによらず、カードを出さずに理由を添えて断る。
  * 計画モードのコマンドは、包んだ砂場が作業場所に書かせないので、断る守りのほかは通す（Codex の読むだけの砂場と同じ）。
  * ACP の答えには理由の欄がないので、断った理由は denied で受け取り、turn.ts がいまの指示が終わったあとに次の指示として伝える
  */
@@ -42,6 +43,10 @@ const READ_KINDS = new Set(["read", "search", "fetch", "think", "switch_mode"]);
 export const SANDBOX_WRITE_DECLINED =
   "Kickoff の砂場の外なので書けません（このチャットの AI はコマンドもファイルのツールも Kickoff の砂場の中で動き、承認しても書けるのは作業フォルダ・ノートフォルダ・一時フォルダなどだけです）。このファイルを変える必要があるときは、自分で書かずに、変えたい中身と理由を利用者に示して頼んでください";
 
+/** 包んだ砂場の中の守る置き場へのファイルの変更を断るときに AI に伝える文 */
+export const PROTECTED_PLACE_DECLINED =
+  "AI の設定・git のフックなどを守る場所（.claude・.mcp.json・.codex・.agents・.gemini・git のフックと設定）なので書けません（書くと次の会話から Kickoff の砂場の外で動く設定になりうるため、このチャットの AI は承認しても書けません）。この設定を変える必要があるときは、自分で書かずに、変えたい中身と理由を利用者に示して頼んでください";
+
 /**
  * 結果の種類に合う選択肢を選ぶ（通す: このセッションの間なら allow_always → allow_once。断る: reject_once → reject_always）。
  * onceOnly なら allow_always を選ばない（覚えるのは Kickoff）
@@ -68,7 +73,7 @@ async function byMode(deps: PermissionDeps, key: string, kind: "command" | "edit
   return outcome;
 }
 
-/** ファイルの変更: 断る守り → 包んだ砂場の外は断る → 聞く守り（作業場所の外など）→ 権限モード */
+/** ファイルの変更: 断る守り → 包んだ砂場で書けない場所（外・守る置き場）は断る → 聞く守り（作業場所の外など）→ 権限モード */
 async function decideWrite(deps: PermissionDeps, call: ToolCall, shown: GateCall): Promise<GateOutcome> {
   const paths = pathsOf(call);
   const id = call.toolCallId;
@@ -79,8 +84,10 @@ async function decideWrite(deps: PermissionDeps, call: ToolCall, shown: GateCall
     if (denied) return denied;
   }
   const { sandbox } = deps;
-  if (sandbox && paths.some((p) => !seatbeltWritable(sandbox, realPathLoose(path.resolve(deps.cwd, p))))) {
-    return { allow: false, reason: deps.permissionMode === "plan" ? PLAN_MODE_DECLINED : SANDBOX_WRITE_DECLINED };
+  const blocked = sandbox ? paths.map((p) => realPathLoose(path.resolve(deps.cwd, p))).filter((target) => !seatbeltWritable(sandbox, target)) : [];
+  if (sandbox && blocked.length > 0) {
+    if (deps.permissionMode === "plan") return { allow: false, reason: PLAN_MODE_DECLINED };
+    return { allow: false, reason: blocked.some((target) => seatbeltProtected(sandbox, target)) ? PROTECTED_PLACE_DECLINED : SANDBOX_WRITE_DECLINED };
   }
   const guarded = await deps.gate.guardWrites(paths, { toolUseId: id });
   if (guarded && !guarded.allow) return guarded;

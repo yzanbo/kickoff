@@ -27,7 +27,7 @@ export function deniedWritePaths(output: string): string[] {
 
 /**
  * 断られた場所の説明（読み取れた場所がなければ null）。judge は書き込み先の守りの判定（ほかの作業場所かを見分ける。なければ外として扱う）。
- * 書ける場所の中なのに断られたものは、砂場がいつも書かせないファイル（作業場所の .claude/settings.json・git のフックと設定など）
+ * 書ける場所の中なのに断られたものは、砂場がいつも書かせないファイル（AI の設定の置き場・git のフックと設定など。AI が書くと次の会話から砂場の外で動くため）
  */
 export async function sandboxDeniedNote(output: string, sandbox: SandboxPlan, judge: ((target: string) => Promise<GuardVerdict>) | null): Promise<string | null> {
   const paths = deniedWritePaths(output);
@@ -38,7 +38,7 @@ export async function sandboxDeniedNote(output: string, sandbox: SandboxPlan, ju
       // 保存先と見せないノートは、書ける場所（一時フォルダなど）の中にあっても読みも書きも止めている
       if (readBlocked(sandbox.store, sandbox.deniedReadDirs ?? [], target)) return `- ${p}: ${PROTECTED_NOTE}`;
       if (sandbox.writableDirs.some((dir) => isInside(dir, target))) {
-        return `- ${p}: 砂場がいつも書かせないファイル（作業場所の .claude/settings.json・git のフックと設定など）です。書き換えが要るなら、利用者に頼んでください。`;
+        return `- ${p}: 砂場がいつも書かせないファイル（AI の設定の置き場の .claude・.mcp.json・.codex・.agents・.gemini や、git のフックと設定など）です。書き換えが要るなら、変えたい中身と理由を示して利用者に頼んでください。`;
       }
       const judged = judge ? await judge(target) : null;
       if (judged?.kind === "deny") return `- ${p}: ${judged.reason}`;

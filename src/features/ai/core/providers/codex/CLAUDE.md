@@ -3,12 +3,12 @@
 `codex app-server` と JSON-RPC で話す実装。外の形を写すのは `protocol.ts`（`TESTED_VERSION`）だけ。
 
 ## 地図
-- `config.ts`（スレッドの上書き・権限プロファイル・起動の引数）・`turn.ts`（1 回の実行）・`hooks.ts`・`hookServer.ts`・`hookTrust.ts`（PreToolUse のフックと信頼の覚え）・`preToolUse.ts`（フックの判定）・`approvals.ts`（砂場から出る頼み・質問）・`protectedWrites.ts`（守る場所への書き込みを聞く）
+- `config.ts`（スレッドの上書き・権限プロファイル・起動の引数）・`turn.ts`（1 回の実行）・`hooks.ts`・`hookServer.ts`・`hookTrust.ts`（PreToolUse のフックと信頼の覚え）・`preToolUse.ts`（フックの判定）・`approvals.ts`（砂場から出る頼み・質問）・`protectedWrites.ts`（守る場所への書き込みを見分ける。カードは `shared/protectedPlaces.ts`）
 
 ## 決まり
 - 承認は `on-request`、回し先はいつも `user`（リポジトリの設定の `approvals_reviewer` で Codex の審査に回させない）。守りと権限モードはフック（`preToolUse.ts`）で当て、砂場から出る頼みは `approvals.ts` で答える。
-- 砂場は実行ごとの権限プロファイル（`codexPermissions`）。名前は `newCodexProfileName` で毎回変える（Codex は設定の層を深く重ね、リポジトリの `.codex/config.toml` の同じ名前の表が混ざるため）。書ける場所の直下の `.git`・`.codex`・`.agents`・`.aws` と、書ける `.git` の `hooks`・`config` は読むだけ（git を動かすと砂場の外で動くため）。効かなければ始めない（`PERMISSIONS_INACTIVE`）。
-- その守る場所（`codexProtectedDirs`）へのファイルの変更と、そこを書けるようにする追加の権限は、権限モードに関係なく（Auto mode でも）承認カードで聞く（AI が書いた MCP・フックが次の会話から砂場の外で動くため。単独の Codex も聞く）。計画モードは断る。
+- 砂場は実行ごとの権限プロファイル（`codexPermissions`）。名前は `newCodexProfileName` で毎回変える（Codex は設定の層を深く重ね、リポジトリの `.codex/config.toml` の同じ名前の表が混ざるため）。書ける場所の直下の `.git`・`.aws` と守る置き場（`shared/protectedPlaces.ts`。中の `.claude/worktrees` は深い指定で書ける）、書ける `.git` の `hooks`・`config` は読むだけ（AI の設定と git のフックは砂場の外で動くため）。効かなければ始めない（`PERMISSIONS_INACTIVE`）。
+- その守る場所（`codexProtectedPlaces`）へのファイルの変更と、そこを書けるようにする追加の権限は、権限モードに関係なく（Auto mode でも）承認カードで聞く（AI が書いた MCP・フックが次の会話から砂場の外で動くため。単独の Codex も聞く）。計画モードは断る。
 
 ## 落とし穴
 - 使用枠は短命の app-server の `account/read`・`account/rateLimits/read`。作業フォルダの信頼は毎回 `trusted` で伝える（入れ子で渡す）。断った理由は `turn/steer` で伝える。

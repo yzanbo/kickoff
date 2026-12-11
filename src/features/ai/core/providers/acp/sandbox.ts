@@ -1,8 +1,9 @@
 // ACP の CLI をまるごと macOS の砂場（sandbox-exec。Seatbelt）で包む決まり（純粋な関数）。
 // CLI に自分の砂場がない・使えないとき（agy の --sandbox はネットワークも切り、Kickoff の砂場と重ねるとコマンドが全部失敗する）に、
 // CLI 自身もそのコマンドもファイルのツールも同じ決まりの中で動かす。読むのとネットワークは絞らず（Claude の砂場と同じ）、書くのは書ける場所だけ、
-// Kickoff の保存先（中の例外のほか）と AI に見せないノートは読みも止める
+// 書ける場所の中でも守る置き場（3 つの AI の設定の置き場・git のフックと設定）は書かせず、Kickoff の保存先（中の例外のほか）と AI に見せないノートは読みも止める
 import { isInside } from "@/foundation/core/system/paths";
+import { protectedPlacesOf, type ProtectedPlaces } from "@/features/ai/core/providers/shared/protectedPlaces";
 import { readBlocked, storeBlocks } from "@/features/ai/core/providers/shared/storeGuard";
 import type { SandboxPlan, StoreGuard } from "@/features/ai/core/providers/types";
 
@@ -19,6 +20,11 @@ const OS_WRITABLE = ["/private/tmp", "/private/var/folders", "/dev"];
 export interface SeatbeltPolicy {
   /** 書ける場所 */
   writable: string[];
+  /**
+   * 書ける場所の中でも書かせない守る置き場（書ける場所の直下の AI の設定の置き場・書ける .git のフックと設定）と、その中で書ける場所
+   * （Claude Code のサブエージェントのワークツリー・CLI 自身の置き場）。CLI は砂場の中で自分で書くので、承認しても書けない
+   */
+  protectedPlaces: ProtectedPlaces;
   /** 書ける場所の中にあっても書かせない場所（添付の保存先・参照資料・共通のチャットから見た利用者のプロジェクト） */
   readOnly: string[];
   /** 読みも書きも止める場所（AI に見せないノート。保存先の中の例外の中でも止める） */
@@ -32,15 +38,23 @@ const unique = (dirs: readonly string[]) => [...new Set(dirs.filter((d) => d !==
 /**
  * Kickoff の砂場の一覧（guard の bashSandboxFor）を、包む砂場の決まりにする。ownDirs は CLI 自身が書く置き場（会話の記録・設定・キャッシュ）。
  * 計画モードは、書ける場所を CLI の置き場と OS の一時フォルダだけにする（作業場所に書けないので、承認したコマンドも読むだけになる）。
- * commandTempDir は作業場所の中なのでふだんは書ける場所に入っているが、念のため足す（一時フォルダの中の利用者のプロジェクトは readOnly が後から止める）
+ * commandTempDir は作業場所の中なのでふだんは書ける場所に入っているが、念のため足す（一時フォルダの中の利用者のプロジェクトは readOnly が後から止める）。
+ * 守る置き場は書ける場所（作業場所が先頭）の直下に置く。CLI 自身の置き場は中にあっても書ける（作業場所をホームフォルダにしたときの ~/.gemini など）
  */
 export function seatbeltPolicy(plan: SandboxPlan, opts: { ownDirs: readonly string[]; planMode: boolean }): SeatbeltPolicy {
   const work = opts.planMode ? [] : [...plan.writableDirs, ...(plan.commandTempDir ? [plan.commandTempDir] : [])];
+  const places = protectedPlacesOf(work);
   // 計画モードは保存先の中の書ける例外（ゴミ箱など）も読むだけにする（作業場所と同じく書かせない）
   const store = plan.store
     ? { dir: plan.store.dir, readable: unique([...plan.store.readable, ...(opts.planMode ? plan.store.writable : [])]), writable: opts.planMode ? [] : unique(plan.store.writable) }
     : null;
-  return { writable: unique([...work, ...OS_WRITABLE, ...opts.ownDirs]), readOnly: unique(plan.readOnlyDirs), deniedRead: unique(plan.deniedReadDirs ?? []), store };
+  return {
+    writable: unique([...work, ...OS_WRITABLE, ...opts.ownDirs]),
+    protectedPlaces: { paths: places.paths, except: unique([...places.except, ...opts.ownDirs]) },
+    readOnly: unique(plan.readOnlyDirs),
+    deniedRead: unique(plan.deniedReadDirs ?? []),
+    store,
+  };
 }
 
 /**
@@ -55,17 +69,19 @@ export function sbplString(value: string): string {
 const subpaths = (dirs: readonly string[]) => dirs.map((d) => `(subpath ${sbplString(d)})`).join(" ");
 
 /**
- * sandbox-exec に渡す決まり（SBPL）。後に書いた規則が勝つので、「書くのは全部止める → 書ける場所を許す → Kickoff の保存先を読みも書きも止める →
- * 保存先の中の例外を戻す（読むだけ・読み書き）→ 書かせない場所を止める（保存先の中の書ける例外より後なので勝つ）→ 見せない場所は読みも止める（いちばん後なので、
- * 例外の中でも勝つ）」の順に並べる。ほか（読む・ネットワーク・プロセス・キーチェーンなどのサービス）は allow default のまま通す
+ * sandbox-exec に渡す決まり（SBPL）。後に書いた規則が勝つので、「書くのは全部止める → 書ける場所を許す → 守る置き場を止める → その中の書ける場所を戻す →
+ * Kickoff の保存先を読みも書きも止める → 保存先の中の例外を戻す（読むだけ・読み書き）→ 書かせない場所を止める（保存先の中の書ける例外より後なので勝つ）→
+ * 見せない場所は読みも止める（いちばん後なので、例外の中でも勝つ）」の順に並べる。ほか（読む・ネットワーク・プロセス・キーチェーンなどのサービス）は allow default のまま通す
  */
 export function seatbeltProfile(policy: SeatbeltPolicy): string {
-  const { store } = policy;
+  const { store, protectedPlaces: places } = policy;
   return [
     "(version 1)",
     "(allow default)",
     "(deny file-write*)",
     `(allow file-write* ${subpaths(policy.writable)})`,
+    ...(places.paths.length > 0 ? [`(deny file-write* ${subpaths(places.paths)})`] : []),
+    ...(places.paths.length > 0 && places.except.length > 0 ? [`(allow file-write* ${subpaths(places.except)})`] : []),
     ...(store ? [`(deny file-read* file-write* ${subpaths([store.dir])})`] : []),
     ...(store && store.readable.length > 0 ? [`(allow file-read* ${subpaths(store.readable)})`] : []),
     ...(store && store.writable.length > 0 ? [`(allow file-read* file-write* ${subpaths(store.writable)})`] : []),
@@ -76,11 +92,14 @@ export function seatbeltProfile(policy: SeatbeltPolicy): string {
 
 const insideAny = (dirs: readonly string[], target: string) => dirs.some((d) => isInside(d, target));
 
+/** その場所（実体のパス）が守る置き場の中か（中の書ける場所は外す） */
+export const seatbeltProtected = (policy: SeatbeltPolicy, target: string): boolean => insideAny(policy.protectedPlaces.paths, target) && !insideAny(policy.protectedPlaces.except, target);
+
 /** その場所（実体のパス）に、包んだ砂場の中から書けるか（seatbeltProfile と同じ順の判定） */
 export function seatbeltWritable(policy: SeatbeltPolicy, target: string): boolean {
   const { store } = policy;
   const storeReadOnly = store !== null && insideAny(store.readable, target) && !insideAny(store.writable, target);
-  const writable = insideAny(policy.writable, target) || (store !== null && insideAny(store.writable, target));
+  const writable = (insideAny(policy.writable, target) && !seatbeltProtected(policy, target)) || (store !== null && insideAny(store.writable, target));
   return writable && !storeBlocks(store, target) && !storeReadOnly && !insideAny(policy.readOnly, target) && !insideAny(policy.deniedRead, target);
 }
 

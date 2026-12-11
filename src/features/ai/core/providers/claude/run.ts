@@ -103,7 +103,7 @@ export async function runClaudeTurn(deps: ClaudeRunDeps, params: ProviderTurnPar
         abortController,
         env,
         pathToClaudeCodeExecutable: deps.executable,
-        hooks: mergeHooks(turnHooks(params), effortHooks((event) => cb.emit(event)), {
+        hooks: mergeHooks(turnHooks(params, cb), effortHooks((event) => cb.emit(event)), {
           ...(preCompact ? { PreCompact: [preCompactHook(preCompact)] } : {}),
           // このチャットの文脈（子チャットの親など）は、実行の初めの指示に添える
           ...(params.turnContext ? { UserPromptSubmit: [turnContextHook(params.turnContext)] } : {}),

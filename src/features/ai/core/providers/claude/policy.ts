@@ -1,8 +1,10 @@
 import path from "node:path";
 import type { HookCallbackMatcher, HookEvent, SyncHookJSONOutput } from "./wire";
 import { realPathLoose } from "@/foundation/core/system/paths";
-import type { GateCall, ProviderTurnParams, WriteExceptions } from "@/features/ai/core/providers/types";
+import type { GateCall, ProviderCallbacks, ProviderTurnParams, WriteExceptions } from "@/features/ai/core/providers/types";
 import { claudeProjectsDir } from "./internals";
+import { unwatchedTargets } from "./protectedPlaces";
+import { askProtectedWrite } from "@/features/ai/core/providers/shared/protectedPlaces";
 import { APPROVAL_WAIT_S } from "@/features/ai/core/providers/shared/turnLifecycle";
 
 /** 利用者が Kickoff の承認カードで許したときの答えの理由（Claude Code の作業フォルダの外の確かめで同じことを 2 回聞かないよう許す） */
@@ -22,10 +24,12 @@ function gateCallOf(name: string, input: Record<string, unknown>): GateCall {
  * 守りのフック（PreToolUse。どのツールにも、権限モードや許可ルールより先に毎回呼ばれる）: 呼び出しを守りの門（params.gate）に当て、
  * 断る守り → 断る / 聞く守り（Docker・作業場所の外への書き込み）→ 権限モードに関係なく承認カードで聞いて待つ / 何も言わなければ Claude Code の権限の仕組みに任せる。
  * 書き込み先のカードで許した（いま・「このチャットでは許可」で前に）ものは許して流す（計画モードは権限モードに任せる）。Docker のカードで許したものは何も返さずに流す。
+ * 守りが何も言わず、ファイルのツールでほかの AI の設定の置き場（Claude Code が見張らない .codex・.agents・.gemini。protectedPlaces.ts）に書くときは、
+ * 権限モードに関係なく承認カードで聞き、許したら流す（Claude Code の権限の仕組みに同じことを聞き直させない）。
  * 待ち時間は承認カードを待つ長さ（書かないと Claude Code の既定の待ち時間で止める知らせが来て、利用者が答える前にカードが閉じて「拒否」になる）。
  * カードはフックの止める知らせ（signal）で閉じる
  */
-function guardHook(params: ProviderTurnParams): HookCallbackMatcher {
+function guardHook(params: ProviderTurnParams, cb: Pick<ProviderCallbacks, "requestApproval">): HookCallbackMatcher {
   const { gate } = params;
   const approved: SyncHookJSONOutput = params.permissionMode === "plan" ? {} : decide("allow", APPROVED_REASON);
   return {
@@ -34,8 +38,14 @@ function guardHook(params: ProviderTurnParams): HookCallbackMatcher {
       async (input, _toolUseId, { signal }): Promise<SyncHookJSONOutput> => {
         if (input.hook_event_name !== "PreToolUse") return {};
         const call = gateCallOf(input.tool_name, (input.tool_input ?? {}) as Record<string, unknown>);
-        const outcome = await gate.guard(call, { toolUseId: input.tool_use_id, ...(input.agent_id ? { agentId: input.agent_id } : {}), signal });
-        if (outcome === null) return gate.remembered(call) ? approved : {};
+        const ask = { toolUseId: input.tool_use_id, ...(input.agent_id ? { agentId: input.agent_id } : {}), signal };
+        const outcome = await gate.guard(call, ask);
+        if (outcome === null) {
+          const targets = unwatchedTargets(params, call);
+          if (targets.length === 0) return gate.remembered(call) ? approved : {};
+          const asked = await askProtectedWrite({ cb, signal, params }, targets, { ...ask, call });
+          return asked.allow ? decide("allow", APPROVED_REASON) : decide("deny", asked.reason);
+        }
         if (!outcome.allow) return decide("deny", outcome.reason);
         return outcome.approved ? approved : {};
       },
@@ -86,9 +96,9 @@ function sandboxDeniedHook(params: ProviderTurnParams): HookCallbackMatcher {
  * チャットの実行に付けるフック: 守りのフック（ツールの PreToolUse とスキルのシェルの PreSkillShellCommand に 1 つずつ。守りの中身と並びは guard の門）と、
  * Bash の砂場があれば、砂場で書き込みを断られたときに、どこを・なぜ・代わりの道を結果に書き添えるフック。Auto mode や許可ルールがあっても効く
  */
-export function turnHooks(params: ProviderTurnParams): Partial<Record<HookEvent, HookCallbackMatcher[]>> {
+export function turnHooks(params: ProviderTurnParams, cb: Pick<ProviderCallbacks, "requestApproval">): Partial<Record<HookEvent, HookCallbackMatcher[]>> {
   return {
-    PreToolUse: [guardHook(params)],
+    PreToolUse: [guardHook(params, cb)],
     PreSkillShellCommand: [skillShellGuardHook(params)],
     ...(params.sandbox ? { PostToolUseFailure: [sandboxDeniedHook(params)] } : {}),
   };

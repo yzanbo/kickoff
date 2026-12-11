@@ -1,6 +1,7 @@
 // AI の Bash の砂場を Claude Code の砂場の設定（SDK の sandbox。macOS の Seatbelt）に直す（一覧は guard の bashSandbox.ts）
 import type { Options } from "./wire";
 import type { SandboxPlan } from "@/features/ai/core/providers/types";
+import { claudeUnwatchedDirs } from "./protectedPlaces";
 
 /** Claude Code が中継の承認を聞くときのツールの名前（自分の中継を使うときだけ来る。ネットワークは絞らないので、聞かずに許す） */
 export const SANDBOX_NETWORK_TOOL = "SandboxNetworkAccess";
@@ -35,14 +36,15 @@ type ClaudeFilesystem = NonNullable<NonNullable<Options["sandbox"]>["filesystem"
  * 保存先の中の例外は allowRead で読めるように戻す（allowRead は denyRead より強いので、見せないノートを中に持つ例外は guard の storeGuardOf が外している）。
  * 書きは allowWrite の中だけで、denyWrite の中を書けるように戻す設定がないので、保存先を丸ごと書かせない側に入れるのは中に書ける例外（ゴミ箱など）がないときだけ。
  * 例外があるときは、書ける場所が保存先を含むとき（ホームフォルダをプロジェクトにした・保存先が一時フォルダの中など）に guard が作る書かせない項目（unwritable）を入れる
- * （ふだんの保存先は書ける場所の外にあり、例外のほかはもともと書けない）
+ * （ふだんの保存先は書ける場所の外にあり、例外のほかはもともと書けない）。
+ * 書けるフォルダの直下のほかの AI の設定の置き場（.codex・.agents・.gemini）も書かせない（Claude Code は自分の置き場と git のフック・設定だけを書かせない。protectedPlaces.ts）
  */
 function claudeFilesystem(sandbox: SandboxPlan): ClaudeFilesystem {
   const store = sandbox.store ?? null;
   const denyRead = [...(sandbox.deniedReadDirs ?? []), ...(store ? [store.dir] : [])];
   const allowRead = store ? [...store.readable, ...store.writable] : [];
   const storeDenyWrite = store === null ? [] : store.writable.length === 0 ? [store.dir] : (store.unwritable ?? []);
-  const denyWrite = [...new Set([...sandbox.readOnlyDirs, ...storeDenyWrite])];
+  const denyWrite = [...new Set([...sandbox.readOnlyDirs, ...storeDenyWrite, ...claudeUnwatchedDirs(sandbox.writableDirs)])];
   return { allowWrite: sandbox.writableDirs, denyWrite, ...(denyRead.length > 0 ? { denyRead } : {}), ...(allowRead.length > 0 ? { allowRead } : {}) };
 }
 

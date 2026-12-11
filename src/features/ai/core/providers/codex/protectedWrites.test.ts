@@ -1,4 +1,4 @@
-// 守る場所（.codex・.agents・.git のフックなど）への書き込みを、権限モードによらず聞く（protectedWrites.ts・preToolUse.ts・approvals.ts）
+// 守る場所（3 つの AI の設定の置き場・.git のフックなど）への書き込みを、権限モードによらず聞く（protectedWrites.ts・preToolUse.ts・approvals.ts）
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import path from "node:path";
@@ -9,10 +9,11 @@ import { withGate } from "@/app/core/testing/testGate";
 import type { ApprovalRequest, ProviderTurnParams } from "@/features/ai/core/providers/types";
 import { turnParams } from "@/features/ai/core/providers/testing/contract";
 import { createApprovalHandler } from "./approvals";
-import { codexProtectedDirs } from "./config";
+import { codexProtectedPlaces } from "./config";
 import { hookDeny } from "./hooks";
 import { createPreToolUseHandler, writeKey } from "./preToolUse";
-import { PROTECTED_WRITE_DENIED, protectedTargets } from "./protectedWrites";
+import { PROTECTED_WRITE_DENIED } from "@/features/ai/core/providers/shared/protectedPlaces";
+import { protectedTargets } from "./protectedWrites";
 
 /** 作業場所と、その共有の .git を書ける場所に入れた実行（Kickoff の Bash の砂場と同じ形） */
 function setup(permissionMode: ProviderTurnParams["permissionMode"], answer: (req: ApprovalRequest) => ApprovalReply = () => ({ action: "allow" })) {
@@ -40,20 +41,23 @@ const patch = (...files: string[]) => ({ tool_name: "apply_patch", tool_use_id: 
 const reasonOf = (answer: unknown) => (answer as ReturnType<typeof hookDeny>).hookSpecificOutput.permissionDecisionReason;
 const fileChange = (cwd: string, id: string, target: string) => ({ type: "fileChange", id, changes: [{ path: path.join(cwd, target), kind: { type: "add" }, diff: "+x" }], status: "inProgress" });
 
-test("守る場所: 作業場所と書けるフォルダの直下の .git・.agents・.codex・.aws と、書ける .git のフックと設定。計画モードは空", () => {
+test("守る場所: 作業場所と書けるフォルダの直下の 3 つの AI の設定の置き場と .git・.aws、書ける .git のフックと設定。サブエージェントのワークツリーは外す。計画モードは空", () => {
   const params = turnParams({ cwd: "/w", permissionMode: "auto", sandbox: { writableDirs: ["/notes", "/repo/.git"], readOnlyDirs: [], unsandboxedCommands: [], proxyPort: null } });
-  const dirs = codexProtectedDirs(params);
-  for (const dir of ["/w/.codex", "/w/.agents", "/w/.git", "/w/.aws", "/notes/.codex", "/repo/.git/hooks", "/repo/.git/config"]) assert.ok(dirs.includes(dir), dir);
-  assert.deepEqual(protectedTargets(params, [".codex/config.toml", "src/a.ts", "/repo/.git/hooks/pre-commit", "/repo/.git/objects/ab"]), [".codex/config.toml", "/repo/.git/hooks/pre-commit"]);
-  // 書けるフォルダを足す頼みは、守る場所を中に持つフォルダも入れる
-  assert.deepEqual(protectedTargets(params, ["/w", "/elsewhere"], { folders: true }), ["/w"]);
-  assert.deepEqual(codexProtectedDirs({ ...params, permissionMode: "plan" }), []);
+  const { paths } = codexProtectedPlaces(params);
+  for (const dir of ["/w/.codex", "/w/.agents", "/w/.claude", "/w/.mcp.json", "/w/.gemini", "/w/.git", "/w/.aws", "/notes/.codex", "/repo/.git/hooks", "/repo/.git/config"]) assert.ok(paths.includes(dir), dir);
+  assert.deepEqual(
+    protectedTargets(params, [".codex/config.toml", "src/a.ts", "/repo/.git/hooks/pre-commit", "/repo/.git/objects/ab", ".claude/settings.json", ".mcp.json", ".gemini/settings.json", ".claude/worktrees/x/a.ts"]),
+    [".codex/config.toml", "/repo/.git/hooks/pre-commit", ".claude/settings.json", ".mcp.json", ".gemini/settings.json"],
+  );
+  // 書けるフォルダを足す頼みは、守る場所を中に持つフォルダも入れる（サブエージェントのワークツリーの中は入れない）
+  assert.deepEqual(protectedTargets(params, ["/w", "/elsewhere", "/w/.claude/worktrees/x"], { folders: true }), ["/w"]);
+  assert.deepEqual(codexProtectedPlaces({ ...params, permissionMode: "plan" }).paths, []);
   // 利用者が砂場なしを選んだら聞かない（シェルからも書けるので、単独の Codex の :danger-full-access と同じ）
-  assert.deepEqual(codexProtectedDirs({ ...params, sandboxOff: true }), []);
+  assert.deepEqual(codexProtectedPlaces({ ...params, sandboxOff: true }).paths, []);
 });
 
-test("フック: Auto mode でも .codex・.agents・.git/hooks へのファイルの変更は承認カードで聞き、許したら Codex の承認の頼みも通す", async () => {
-  for (const target of [".codex/config.toml", ".codex/hooks.json", ".agents/x.txt", ".git/hooks/pre-commit"]) {
+test("フック: Auto mode でも .codex・.agents・.git/hooks・ほかの AI の置き場（.claude・.mcp.json・.gemini）へのファイルの変更は承認カードで聞き、許したら Codex の承認の頼みも通す", async () => {
+  for (const target of [".codex/config.toml", ".codex/hooks.json", ".agents/x.txt", ".git/hooks/pre-commit", ".claude/settings.json", ".mcp.json", ".gemini/settings.json"]) {
     const s = setup("auto");
     assert.equal(await s.hook(patch(target)), null, target);
     assert.equal(s.approvals.length, 1, target);
