@@ -51,6 +51,21 @@ export function stoppedMcpOverrides(tables: Record<string, Record<string, JsonVa
 }
 
 /**
+ * 作業フォルダの信頼を毎回こちらから伝える上書き（伝えないと Codex が利用者の config.toml に「信頼済みのプロジェクト」の欄を書き足し続ける）。
+ * Kickoff はリポジトリに AI の設定の置き場（.codex など）があれば、利用者が信頼したプロジェクトでだけ AI を動かすので、いつも信頼する
+ * （リポジトリの .codex/ も読む。まだ答えていない・使わないにした MCP は stoppedMcpOverrides で止める）。パスに「.」が入っても区切らないよう入れ子で渡す
+ */
+const trustedFolder = (cwd: string): Record<string, JsonValue> => ({ projects: { [cwd]: { trust_level: "trusted" } } });
+
+/**
+ * 会話を写す thread/fork の上書き。写すときも新しいスレッドが作業場所の設定を読み、MCP サーバーを起動するので、作業と同じく止める MCP を止め
+ * （stoppedTables）、作業フォルダの信頼を伝える
+ */
+export function forkConfig(cwd: string, stoppedTables: Record<string, Record<string, JsonValue>>): Record<string, JsonValue> {
+  return { ...stoppedMcpOverrides(stoppedTables), ...trustedFolder(cwd) };
+}
+
+/**
  * 書けるフォルダ（Bash の砂場の一覧。作業場所は Codex が自分で入れる）。一時フォルダを外すとき（tempDirOf）は、書かせないフォルダを中に持つもの
  * （砂場の一覧に入っている /private/tmp・$TMPDIR の実体）も渡さない（:slash_tmp を外しても、書けるフォルダに名前で渡せば書ける）
  */
@@ -207,10 +222,7 @@ export function threadOverrides(params: ProviderTurnParams, profileName: string,
       ...hookConfig(),
       ...permissions.config,
       "shell_environment_policy.exclude": HIDDEN_FROM_COMMANDS,
-      // 作業フォルダの信頼を毎回こちらから伝える（伝えないと Codex が利用者の config.toml に「信頼済みのプロジェクト」の欄を書き足し続ける）。
-      // Kickoff はリポジトリに AI の設定の置き場（.codex など）があれば、利用者が信頼したプロジェクトでだけ AI を動かすので、いつも信頼する
-      // （リポジトリの .codex/ も読む。まだ答えていない・使わないにした MCP は stoppedTables で止める）。パスに「.」が入っても区切らないよう入れ子で渡す
-      projects: { [params.cwd]: { trust_level: "trusted" } },
+      ...trustedFolder(params.cwd),
       ...(apiKey ? { "shell_environment_policy.ignore_default_excludes": false } : {}),
       ...(Object.keys(envSet).length > 0 ? { "shell_environment_policy.set": envSet } : {}),
     },

@@ -125,6 +125,42 @@ test("止めて始める: まだ答えていない・使わないにした MCP �
   assert.equal(told.length, 2);
 });
 
+test("会話を写す: CLI を動かして写す AI は、始められない作業場所では写さずに記録で引き継ぐ（分岐・子チャット・巻き戻し）。信頼したら、作業と同じ MCP を止めて写す", async () => {
+  const ctx = setup({ features: ["projectTrust", "childChats"] });
+  const { api, project, provider } = ctx;
+  // 置き場のないうちに 1 回終わらせてから、MCP の設定を置く（未確認で置き場がある = 始められない）
+  const chatId = await sendAndWait(ctx, { projectId: project.id, text: "はじめ" });
+  const first = await eventsOf(ctx, chatId);
+  const result = first.find((e) => e.type === "result")!;
+  writeMcpJson(project.repo_path, ["db"]);
+  const handedOff = async (id: number) => (await eventsOf(ctx, id)).some((e) => e.type === "transcript_handoff");
+
+  const forked = await api("POST /api/chats/:chatId/fork", { params: { chatId }, body: { event_id: result.id } });
+  assert.equal(forked.status, 201);
+  assert.equal(forked.body.session_id, null);
+  assert.ok(await handedOff(forked.body.id));
+  // 聞くことのない子チャット（作るだけ）と、聞く子チャット（最初の依頼は送信待ちで信頼を待つ）
+  const quiet = await api("POST /api/chats/:chatId/children", { params: { chatId }, body: { text: "", inherit: true } });
+  assert.equal(quiet.status, 201);
+  assert.ok(await handedOff(quiet.body.id));
+  const child = await api("POST /api/chats/:chatId/children", { params: { chatId }, body: { text: "子で聞く", inherit: true } });
+  assert.deepEqual(await queuedTexts(ctx, child.body.id), ["子で聞く"]);
+  assert.ok(await handedOff(child.body.id));
+  // 巻き戻し: 送り直す指示は送信待ちで信頼を待つ
+  const user = first.find((e) => e.type === "user")!;
+  assert.equal((await api("POST /api/chats/:chatId/rewind", { params: { chatId }, body: { event_id: user.id, text: "書き直し" } })).status, 200);
+  assert.deepEqual(await queuedTexts(ctx, chatId), ["書き直し"]);
+  assert.deepEqual(provider.forks, []);
+
+  // 信頼したら（まだ答えていない db は作業と同じく止める）、送り直した作業の終わりから写す
+  await api("PUT /api/projects/:projectId/trust", { params: { projectId: project.id }, body: { trust: "trusted", mcps: [] } });
+  await untilSent(ctx, chatId, "書き直し");
+  const resent = (await eventsOf(ctx, chatId)).findLast((e) => e.type === "result")!;
+  assert.equal((await api("POST /api/chats/:chatId/fork", { params: { chatId }, body: { event_id: resent.id } })).status, 201);
+  assert.equal(provider.forks.length, 1);
+  assert.deepEqual(provider.forkStopped, [[{ file: ".mcp.json", name: "db" }]]);
+});
+
 test("作業場所が変わって始められるようになった送信待ちは、チャットの帯を読み直したときに送る（MCP の設定を外した）", async () => {
   const ctx = setup({ features: ["projectTrust"] });
   const { api, project } = ctx;

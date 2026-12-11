@@ -13,7 +13,7 @@ import type { ChatRemover } from "@/features/chat/core/tools/aiChatRemove";
 import { LateToolAnswers } from "@/features/chat/core/tools/lateTools";
 import type { SessionTrash } from "@/features/chat/core/sessionSwitch";
 import type { ChatStoreDeps } from "@/features/chat/core/stores";
-import type { ChatAttachments, ChatDetachPort, ChatTrustGate, ProviderHandoffPort, ProviderSwitchPort } from "@/features/chat/core/ports";
+import type { ChatAttachments, ChatDetachPort, ChatTrustGate, ProviderHandoffPort, ProviderSwitchPort, TrustCheck } from "@/features/chat/core/ports";
 import type { TurnContributor } from "@/features/chat/core/run/turn/contributor";
 import type { AgentProvider, ProjectMcpRef, ProviderKeyVault, UsageMonitor } from "@/features/ai/core/index";
 import type { TrashCommand } from "@/features/trash/core/index";
@@ -100,6 +100,8 @@ export interface ChatRunPort {
   cancelTurnEnd(chatId: number, kind: TurnEndKind): TurnEndTask | null;
   hasTurnEnd(chatId: number, kind?: TurnEndKind): boolean;
   reservedFolders(): Set<string>;
+  /** その作業場所とチャットの AI を動かしてよいか（プロジェクトの信頼の門。AI の CLI を動かして会話を写す前に、continuation.ts の copyPlanOf へ渡す） */
+  trustOf(chat: Pick<Chat, "project_id" | "worktree_path" | "provider">): TrustCheck;
   /** 予約した移動のあとの続きの指示を出す箱に置く（止めていて送らないときはお知らせを残す。@shared/chat/outbox の placeContinuation） */
   continuation(chatId: number, text: string, afterFinish: boolean): void;
   forget(chatId: number): void;
@@ -171,6 +173,7 @@ export function createChatRunner(deps: RunnerDeps) {
     hasTurnEnd: (chatId: number, kind?: TurnEndKind) => turnEnds.has(chatId, kind),
     /** 予約で片付けるフォルダ（利用者・AI が作業場所を移す先にできない） */
     reservedFolders: () => turnEnds.reservedFolders(),
+    trustOf: (chat: Pick<Chat, "project_id" | "worktree_path" | "provider">): TrustCheck => shell.trustOf(chat),
     continuation: (chatId: number, text: string, afterFinish: boolean) => void shell.dispatch(chatId, { type: "continuation", text, afterFinish }),
 
     /**

@@ -69,7 +69,8 @@ export function preparations(shell: RunShell, turnEnds: TurnEndTasks) {
 
   /**
    * プロジェクトの信頼で始められない新しいチャット: チャットを作り、最初の依頼を送信待ちに置いてから、送信待ちの次を送る（信頼で始められなければ残り、
-   * 答えを待つ理由なら回答待ち。信頼したら送る）。親の会話を写すなら、写すのを先に済ませる（写すだけで AI は動かさない。送るとき、その続きから始める）
+   * 答えを待つ理由なら回答待ち。信頼したら送る）。親の会話を写すなら、写すのを先に済ませる（作業は始めない。送るとき、その続きから始める）。
+   * 写す手順は、写すのに AI の CLI を動かすなら、写す作業場所で信頼の門を通ったときだけ呼ぶ側が渡す（continuation.ts の copyPlanOf）
    */
   const startQueued = async (input: StartChatInput): Promise<Chat> => {
     const chat = await createQueuedChat(deps, input);
@@ -146,7 +147,7 @@ export function preparations(shell: RunShell, turnEnds: TurnEndTasks) {
     async start(input: StartChatInput): Promise<Chat> {
       const project = store.projects.get(input.projectId);
       const provider = input.provider ?? project?.provider;
-      if (project && provider && deps.trustGate?.holdOf({ project_id: project.id, worktree_path: input.worktreePath || null, provider })) return startQueued(input);
+      if (project && provider && shell.trustOf({ project_id: project.id, worktree_path: input.worktreePath || null, provider }).hold) return startQueued(input);
       let made: number | null = null;
       const begin = (chatId: number) => {
         made = chatId;

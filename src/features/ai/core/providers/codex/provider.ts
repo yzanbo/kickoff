@@ -3,12 +3,13 @@ import { errorMessage } from "@shared/foundation/errors";
 import type { ProviderUsage } from "@shared/ai/usage";
 import type { ProviderCliStatus, ModelOption } from "@shared/ai/types";
 import { findExecutable, runCommand } from "@/foundation/core/system/exec";
-import type { AgentProvider, AskModel, ProviderCallbacks, ProviderLogin, ProviderTurnParams, ProviderTurnResult } from "@/features/ai/core/providers/types";
+import type { AgentProvider, AskModel, ProjectMcpRef, ProviderCallbacks, ProviderLogin, ProviderTurnParams, ProviderTurnResult } from "@/features/ai/core/providers/types";
 import { askModelOf, toModelOptions } from "./catalog";
-import { appServerLaunch } from "./config";
+import { appServerLaunch, forkConfig } from "./config";
 import { startChatgptLogin } from "./login";
 import type { AccountResponse, CodexModel, ModelListResponse, RateLimitsResponse, ThreadForkParams, ThreadItem, ThreadResponse, Turn } from "./protocol";
 import { spawnStdio, type StdioSpawn } from "@/features/ai/core/providers/stdioRpc";
+import { stoppedServerTables } from "./projectMcps";
 import { withSession } from "./session";
 import { runCodexTurn } from "./turn";
 import { CliUpdateCheck } from "@/features/ai/core/providers/shared/cliUpdate";
@@ -153,9 +154,13 @@ export class CodexProvider implements AgentProvider {
     );
   }
 
-  /** 会話をターン（messageId = ターンの ID）までで分けた、新しいスレッドを作る（keep は Codex では使わない。スレッドは Codex が自分で持つ） */
-  async fork(sessionId: string, messageId: string, cwd: string): Promise<string> {
-    const res = await this.session((rpc) => rpc.request<ThreadResponse>("thread/fork", { threadId: sessionId, lastTurnId: messageId, cwd, excludeTurns: true } satisfies ThreadForkParams), cwd);
+  /**
+   * 会話をターン（messageId = ターンの ID）までで分けた、新しいスレッドを作る（keep は Codex では使わない。スレッドは Codex が自分で持つ）。
+   * 新しいスレッドは作業場所の設定を読んで MCP サーバーを起動するので、作業と同じく止める MCP（stoppedMcps）を止める
+   */
+  async fork(sessionId: string, messageId: string, cwd: string, opts: { stoppedMcps?: readonly ProjectMcpRef[] } = {}): Promise<string> {
+    const params = { threadId: sessionId, lastTurnId: messageId, cwd, excludeTurns: true, config: forkConfig(cwd, stoppedServerTables(cwd, opts.stoppedMcps)) } satisfies ThreadForkParams;
+    const res = await this.session((rpc) => rpc.request<ThreadResponse>("thread/fork", params), cwd);
     return res.thread.id;
   }
 

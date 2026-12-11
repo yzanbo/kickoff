@@ -5,6 +5,7 @@ import type { ChatTask } from "@shared/chat/chatTask";
 import type { Attachment, Chat, FileAttachment } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import type { ProviderId } from "@shared/settings/types";
+import type { ProjectMcpRef } from "@/features/ai/core/index";
 import type { TrustHold } from "@/features/chat/core/run/machine/types";
 
 /** 添付（attachments が実装する） */
@@ -32,13 +33,19 @@ export interface ChatDetachPort {
   detach(chat: Chat, target: { parentId: number | null; groupId?: number | null }): Chat;
 }
 
+/** プロジェクトの信頼の門の答え（hold: AI を動かさせない理由。null なら動かしてよく、stopped の作業場所の MCP を止めて動かす） */
+export interface TrustCheck {
+  hold: TrustHold | null;
+  stopped: ProjectMcpRef[];
+}
+
 /**
  * プロジェクトの信頼の門（projectTrust が chat.api.provideTrustGate で登録する。なければ、どのチャットも始めてよい）。
- * 実行の決まり（step）が新しい作業を始める直前と、新しいチャットの最初の依頼の前に呼ぶ
+ * 実行の決まり（step）が新しい作業を始める直前と、新しいチャットの最初の依頼の前、AI の CLI を作業場所で動かして会話を写す前（copyPlanOf）に呼ぶ
  */
 export interface ChatTrustGate {
-  /** その作業場所とチャットの AI で、新しい作業を始めさせない理由（null = 始めてよい。作業場所の設定ファイルを読む） */
-  holdOf(chat: Pick<Chat, "project_id" | "worktree_path" | "provider">): TrustHold | null;
+  /** その作業場所とチャットの AI を動かしてよいか（作業場所の設定ファイルを読む） */
+  checkOf(chat: Pick<Chat, "project_id" | "worktree_path" | "provider">): TrustCheck;
 }
 
 /** AI の切り替えの準備と確定（providerSwitch が実装する。段取り = 作業中でないと確かめる・準備の段階・送信待ちの形の確かめは chat の殻） */

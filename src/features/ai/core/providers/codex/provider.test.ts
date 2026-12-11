@@ -1,9 +1,12 @@
 // Codex のプロバイダーを偽の app-server で確かめる（本物の codex・アカウントは使わない）
+import fs from "node:fs";
+import path from "node:path";
 import { test } from "vitest";
 import { withGate, type TestGuardMaterials } from "@/app/core/testing/testGate";
 import assert from "node:assert/strict";
 import { fakeCodexServer, type FakeCodexServer } from "@/features/ai/core/testing/fakeStdioServer";
 import { until } from "@/app/core/testing/testCore";
+import { tempDir } from "@/foundation/core/testing/tempDir";
 import type { AgentProvider, ProviderCallbacks, ProviderTurnParams } from "@/features/ai/core/providers/types";
 import { chatToolEndpoint, recorder, turnParams } from "@/features/ai/core/providers/testing/contract";
 import { HOOK_INACTIVE } from "./hookTrust";
@@ -265,7 +268,15 @@ test("分岐は thread/fork（ターンの ID まで）、手で圧縮は thread
   server.handle("thread/fork", () => ({ thread: { id: "thr-fork" }, model: "gpt-fake" }));
   const provider = new CodexProvider({ spawn: server.spawn });
   assert.equal(await provider.fork("thr-1", "turn-3", "/w"), "thr-fork");
-  assert.deepEqual(server.requests.find((r) => r.method === "thread/fork")!.params, { threadId: "thr-1", lastTurnId: "turn-3", cwd: "/w", excludeTurns: true });
+  // 新しいスレッドも作業場所の設定を読むので、作業と同じく作業フォルダの信頼を伝える
+  assert.deepEqual(server.requests.find((r) => r.method === "thread/fork")!.params, { threadId: "thr-1", lastTurnId: "turn-3", cwd: "/w", excludeTurns: true, config: { projects: { "/w": { trust_level: "trusted" } } } });
+  // 止める MCP は、リポジトリの表を写して止める（作業と同じ）
+  const repo = tempDir();
+  fs.mkdirSync(path.join(repo, ".codex"));
+  fs.writeFileSync(path.join(repo, ".codex/config.toml"), '[mcp_servers.db]\ncommand = "node"\n');
+  await provider.fork("thr-1", "turn-3", repo, { stoppedMcps: [{ file: ".codex/config.toml", name: "db" }] });
+  const config = server.requests.filter((r) => r.method === "thread/fork").at(-1)!.params as { config: Record<string, unknown> };
+  assert.deepEqual(config.config["mcp_servers.db"], { command: "node", enabled: false });
 
   server.handle("thread/compact/start", (p, s) => {
     setImmediate(() => {

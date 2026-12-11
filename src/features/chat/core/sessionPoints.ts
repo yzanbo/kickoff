@@ -40,7 +40,7 @@ export function resumePointBefore(events: readonly ChatEvent[], end = events.len
  * 起点（最後まで終わった作業の終わり）から会話を新しいセッションに分岐し、新しいセッションの ID を返す（巻き戻し・分岐・子チャット。continuation.ts の copyExactly）。
  * 分岐できない AI・分岐に失敗したら 400
  */
-export async function forkFrom(provider: AgentProvider, point: { session_id: string; message_id: string }, cwd: string, opts?: { keep?: number }): Promise<string> {
+export async function forkFrom(provider: AgentProvider, point: { session_id: string; message_id: string }, cwd: string, opts?: Parameters<NonNullable<AgentProvider["fork"]>>[3]): Promise<string> {
   if (!provider.fork) throw new Invalid(providerFeatureMissing(provider.label, "fork"));
   return provider.fork(point.session_id, point.message_id, cwd, opts).catch(asInvalid);
 }

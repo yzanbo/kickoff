@@ -24,6 +24,8 @@ export class ClaudeProvider implements AgentProvider {
   readonly id = "claude" as const;
   readonly label = "Claude Code";
   readonly implemented = true;
+  /** 分岐は SDK の forkSession で会話記録のファイルを写すだけ（Claude Code を起動しない） */
+  readonly copiesFilesOnly = true;
   readonly sessions = claudeSessionStore;
   /** Claude Code の計画とメモリ（CLAUDE_CONFIG_DIR を実行のたびに読む） */
   get writeExceptions(): WriteExceptions {

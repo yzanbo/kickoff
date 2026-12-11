@@ -1,4 +1,4 @@
-import type { AgentProvider, CommandsScope, ProviderCallbacks, ProviderTurnParams, ProviderTurnResult, SessionFileInfo, SessionStore, SubagentLogItem, ToolGate } from "@/features/ai/core/providers/types";
+import type { AgentProvider, CommandsScope, ProjectMcpRef, ProviderCallbacks, ProviderTurnParams, ProviderTurnResult, SessionFileInfo, SessionStore, SubagentLogItem, ToolGate } from "@/features/ai/core/providers/types";
 import type { ProviderCliStatus, SlashCommandOption, EffortDefault, ModelOption } from "@shared/ai/types";
 import type { ApiRetryInfo, BackgroundState } from "@shared/ai/turnEvents";
 import type { McpServerStatus } from "@shared/ai/mcpStatus";
@@ -161,15 +161,17 @@ export class FakeProvider extends FakeProviderBase {
     }
     return { status: "completed", sessionId: "s1", result: "ok", turns: 1, lastMessageId: `m${this.prompts.length}` };
   }
-  /** 分岐したときの引数（会話・位置・作業フォルダ） */
+  /** 分岐したときの引数（会話・位置・作業フォルダ）と、そのとき止めた作業場所の MCP（分岐ごとに同じ順） */
   forks: [string, string, string][] = [];
+  forkStopped: (readonly ProjectMcpRef[])[] = [];
   /** 渡した指示の ID（自分の発言の記録の message_uuid と同じもの） */
   promptIds: (string | undefined)[] = [];
   /** 分岐を返すまで待たせる（親の会話が長くて写すのに時間がかかるとき。holdFork で立てる）と、写せないときの失敗 */
   private forkGate: Promise<void> | null = null;
   forkError: string | null = null;
-  async fork(sessionId: string, messageId: string, cwd: string) {
+  async fork(sessionId: string, messageId: string, cwd: string, opts: { stoppedMcps?: readonly ProjectMcpRef[] } = {}) {
     this.forks.push([sessionId, messageId, cwd]);
+    this.forkStopped.push(opts.stoppedMcps ?? []);
     const n = this.forks.length;
     if (this.forkGate) await this.forkGate;
     if (this.forkError) throw new Error(this.forkError);

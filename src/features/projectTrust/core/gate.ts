@@ -4,24 +4,17 @@
 import { isUserProject } from "@shared/projects/kinds";
 import { awaitsAnswer, startHoldOf, stoppedMcpsOf, type TrustInput } from "@shared/projectTrust/found";
 import { holdReason } from "@shared/projectTrust/banner";
-import type { McpRef } from "@shared/projectTrust/contract";
 import { PROVIDERS, providerCan } from "@shared/ai/providers";
 import type { Project } from "@shared/projects/types";
 import type { ProviderId } from "@shared/settings/types";
 import type { CommandsScopeOf } from "@/features/ai/core/index";
-import { workdirOf, type ChatTrustGate } from "@/features/chat/core/index";
+import { workdirOf, type ChatTrustGate, type TrustCheck } from "@/features/chat/core/index";
 import type { TrustService } from "./service";
-
-/** 作業を始めるかの答え（hold: 始めさせない理由。null なら始めてよく、stopped の MCP を止めて始める） */
-export interface TrustCheck {
-  hold: ReturnType<ChatTrustGate["holdOf"]>;
-  stopped: McpRef[];
-}
 
 /** その作業場所でその AI を始めるかを、作業場所を読み直して答える（チャットの門・最後の守り・/ のコマンドの扱いが同じものを使う） */
 export type PlaceChecker = (project: Project, workdir: string, provider: ProviderId) => TrustCheck;
 
-export type TrustChecker = (chat: Parameters<ChatTrustGate["holdOf"]>[0]) => TrustCheck;
+export type TrustChecker = ChatTrustGate["checkOf"];
 
 export function placeChecker(service: TrustService): PlaceChecker {
   return (project, workdir, provider) => {
@@ -43,8 +36,8 @@ export function trustChecker(check: PlaceChecker, projectOf: (id: number) => Pro
   };
 }
 
-/** chat の実行の門（始めさせない理由だけを渡す） */
-export const trustGate = (check: TrustChecker): ChatTrustGate => ({ holdOf: (chat) => check(chat).hold });
+/** chat の実行の門（新しい作業の前と、AI の CLI を動かして会話を写す前に、同じ答えを渡す） */
+export const trustGate = (check: TrustChecker): ChatTrustGate => ({ checkOf: check });
 
 /** / のコマンドを聞くときの作業場所の扱い（始めさせない作業場所では設定を読まない。始めてよければ、実行と同じ MCP を止める） */
 export const commandsScope =

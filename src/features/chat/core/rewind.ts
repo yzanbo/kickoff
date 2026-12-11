@@ -5,7 +5,7 @@ import type { FileRestorePlan } from "@shared/chat/fileRestore";
 import type { Chat, ChatOptionsPatch } from "@shared/chat/types";
 import type { ProviderId } from "@shared/settings/types";
 import { Invalid } from "@/foundation/core/errors";
-import { continuationAt, copyAbilityOf, keptBoundaries, prepareContinuation } from "./continuation";
+import { continuationAt, copyPlanOf, keptBoundaries, prepareContinuation } from "./continuation";
 import { transcriptHandoffData, type TranscriptFiles } from "./transcriptHandoffPrepare";
 import type { ChatAttachments, ProviderHandoffPort } from "./ports";
 import type { AgentProvider } from "@/features/ai/core";
@@ -46,7 +46,9 @@ export async function rewindChat(deps: RewindDeps, chat: Chat, input: { eventId:
   const attachments = target.data.attachments ?? [];
   if (!input.text && attachments.length === 0) throw new Invalid("メッセージか添付ファイルが必要です");
   const provider = providers[chat.provider];
-  const continuation = continuationAt(events, { end: index, can: copyAbilityOf(provider), session: chat.session_id });
+  // 写すのに AI の CLI を動かす AI は、プロジェクトの信頼の門を通るときだけ写す（通らなければ記録で引き継ぎ、送り直す指示は門が送信待ちに留める）
+  const plan = copyPlanOf(provider, runner.trustOf(chat));
+  const continuation = continuationAt(events, { end: index, can: plan.can, session: chat.session_id });
 
   return runner.withIdleChat(
     chat.id,
@@ -55,7 +57,7 @@ export async function rewindChat(deps: RewindDeps, chat: Chat, input: { eventId:
     async ({ still, release }) => {
       // ファイルも戻す（写すのに失敗しても、戻したファイルはそのまま。会話より先に戻すのは、戻せなければ記録を消さずに断るため）
       const restored = input.restoreFiles ? await restoreFiles(deps, chat, events, index, { cwd: input.cwd, apply: input.restoreFiles }) : undefined;
-      const { sessionId, transcript } = await prepareContinuation({ provider, sources: { files: deps.files, events: store.events } }, chat.id, events, continuation, input.cwd);
+      const { sessionId, transcript } = await prepareContinuation({ provider, sources: { files: deps.files, events: store.events } }, chat.id, events, continuation, input.cwd, plan.stoppedMcps);
       try {
         // 写している間に状態が変わっていたら、記録を消さずにやめる
         still();

@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { eventSequence } from "@shared/chat/testing";
 import type { ChatEvent, WorkplaceRef } from "@shared/chat/chatEvent";
-import { continuationAt, keptBoundaries, settledEnd, type CopyAbility } from "./continuation";
+import type { AgentProvider } from "@/features/ai/core/index";
+import { continuationAt, copyPlanOf, keptBoundaries, settledEnd, type CopyAbility } from "./continuation";
 
 const FORK: CopyAbility = { fork: true, copy: false };
 const COPY: CopyAbility = { fork: false, copy: true };
@@ -108,4 +109,16 @@ test("区切りの置き直し: 起点と引き継ぎを外した写しにし、
     { type: "provider_switched", from: "claude", to: "codex" },
   ]);
   assert.deepEqual(keptBoundaries(events, 4), []);
+});
+
+test("写す手段: CLI を動かして写す AI は信頼の門を通るときだけ写し、作業と同じ MCP を止める。会話記録のファイルを写すだけの AI は門によらず写す", () => {
+  const fork = async () => "f";
+  const hold = { message: "信頼するか決めるまで、AI は始められません", awaits: true };
+  const stopped = [{ file: ".mcp.json", name: "db" }];
+  const provider = (p: Partial<AgentProvider>) => p as AgentProvider;
+  assert.deepEqual(copyPlanOf(provider({ fork }), { hold: null, stopped }), { can: FORK, stoppedMcps: stopped });
+  assert.deepEqual(copyPlanOf(provider({ fork }), { hold, stopped: [] }), { can: NONE, stoppedMcps: [] });
+  assert.deepEqual(copyPlanOf(provider({ copySession: fork }), { hold: null, stopped: [] }), { can: COPY, stoppedMcps: [] });
+  assert.deepEqual(copyPlanOf(provider({ copySession: fork }), { hold, stopped: [] }), { can: NONE, stoppedMcps: [] });
+  assert.deepEqual(copyPlanOf(provider({ fork, copiesFilesOnly: true }), { hold, stopped: [] }), { can: FORK, stoppedMcps: [] });
 });

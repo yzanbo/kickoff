@@ -46,7 +46,7 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | PRJ-029 | AI の設定の置き場があれば、チャットを開くと入力欄の上の帯で信頼するか聞き、見つけたフック・MCP を全文で見せる（スマホも） | projectTrust | T:projectTrust/scan,projectTrust/parse,projectTrust/found,projectTrust/banner,M |
-| PRJ-030 | 信頼していない・まだ聞いていないプロジェクトでは AI を始めず、送った指示を送信待ちに留める（答えを待つなら回答待ち） | projectTrust | T:projectTrust/gate |
+| PRJ-030 | 信頼していない・まだ聞いていないプロジェクトでは AI を始めず（会話を写すときも）、送った指示を送信待ちに留める（答えを待つなら回答待ち） | projectTrust | T:projectTrust/gate |
 | PRJ-031 | 信頼のあとに増えた MCP だけ帯で聞き直し、使わないにした MCP は Claude・Codex では止めて始める（agy は使えない） | projectTrust | T:projectTrust/found,projectTrust/gate,claude/projectMcps,codex/projectMcps |
 | PRJ-032 | AI が作ったチャット・自動の送信は、まだ答えていない MCP を止めて始め、使うと答えたら Claude は作業中でも起動する | projectTrust | T:projectTrust/gate,claude/provider |
 | PRJ-033 | 入力欄の上の MCP のピルとダイアログで、MCP ごとの様子と失敗の理由を見せ、つなぎ直す | projectTrust | T:projectTrust/mcpRows,projectTrust/mcpStatus,claude/mcpStatus,codex/mcpStatus,M |

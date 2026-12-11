@@ -11,6 +11,6 @@
 - その守る場所（`codexProtectedPlaces`）へのファイルの変更と、そこを書けるようにする追加の権限は、権限モードに関係なく（Auto mode でも）承認カードで聞く（AI が書いた MCP・フックが次の会話から砂場の外で動くため。単独の Codex も聞く）。計画モードは断る。
 
 ## 落とし穴
-- 使用枠は短命の app-server の `account/read`・`account/rateLimits/read`。作業フォルダの信頼は毎回 `trusted` で伝える（入れ子で渡す）。断った理由は `turn/steer` で伝える。
+- 使用枠は短命の app-server の `account/read`・`account/rateLimits/read`。作業フォルダの信頼は毎回 `trusted` で伝える（入れ子で渡す。分岐の `thread/fork` も新しいスレッドが設定を読むので、信頼と止める MCP を作業と同じく渡す）。断った理由は `turn/steer` で伝える。
 - 作業場所の MCP を止めるときは、リポジトリの `.codex/config.toml` の表を写して `enabled = false` を足す（`enabled` だけだと MCP の状態の一覧と読み直しが「invalid transport」で失敗する。`projectMcps.ts`）。名前は Codex が受け付ける `^[a-zA-Z0-9_-]+$` だけ。途中で起動する API はないので、使うに変えたら次の作業から。
 - MCP の様子は起動の知らせ `mcpServer/startupStatus/updated` で受ける（`mcpStatus.ts`。スレッドの ID を受け取る前に届くので、スレッドごとに貯める）。`mcpServerStatus/list` は信頼を上書きで渡すと作業場所の MCP を出さない。`config/mcpServer/reload` は開いたスレッドの MCP をつなぎ直さないので、失敗したものは次の作業で、もう一度つなぐ。

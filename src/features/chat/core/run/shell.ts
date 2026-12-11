@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { TurnRequest } from "@/features/chat/core/run/turn/contributor";
 import type { RunnerDeps } from "./runner";
+import type { TrustCheck } from "@/features/chat/core/ports";
 import { executeTurn } from "./turn/execute";
 import { ChatRuns } from "./chatRuns";
 import type { ChatRun, TurnHandle } from "./chatRun";
@@ -145,10 +146,15 @@ export class RunShell {
     return { now: this.deps.clock.iso(), newId: randomUUID };
   }
 
+  /** その作業場所とチャットの AI を動かしてよいか（プロジェクトの信頼の門。門の登録がなければ、止めずに動かしてよい） */
+  trustOf(chat: Pick<Chat, "project_id" | "worktree_path" | "provider">): TrustCheck {
+    return this.deps.trustGate?.checkOf(chat) ?? { hold: null, stopped: [] };
+  }
+
   /** そのチャットで新しい作業を始めさせない、プロジェクトの信頼の理由（門の登録がなければ null） */
   trustHoldOf(chatId: number): TrustHold | null {
     const chat = this.deps.store.chats.get(chatId);
-    return chat && this.deps.trustGate ? this.deps.trustGate.holdOf(chat) : null;
+    return chat ? this.trustOf(chat).hold : null;
   }
 
   /** step に渡す読むだけの入力（時刻と ID・会話があるか・引き継ぎの門・圧縮前指示・信頼の門） */
