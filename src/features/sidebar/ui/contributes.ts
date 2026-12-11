@@ -5,6 +5,6 @@ import { popoutKinds } from "@/foundation/ui/navigation/popout";
 import { sidebarPopout } from "./popoutKinds";
 import { sidebarCommands } from "./commands";
 import { sidebarKeys } from "./keys";
-import { allViewsItem, sidebarSection } from "./settings/appSettings";
+import { navRowsItem, sidebarSection } from "./settings/appSettings";
 
-export const contributes = [popoutKinds.item(sidebarPopout), ...sidebarCommands, ...keyItems(sidebarKeys), settingsSections.item(sidebarSection), settingsItems.item(allViewsItem)];
+export const contributes = [popoutKinds.item(sidebarPopout), ...sidebarCommands, ...keyItems(sidebarKeys), settingsSections.item(sidebarSection), settingsItems.item(navRowsItem)];

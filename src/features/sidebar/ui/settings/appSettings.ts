@@ -1,10 +1,10 @@
-// sidebar がアプリの設定に出す節: サイドバー。「表示」の欄: サイドバーの上の「全」の行
+// sidebar がアプリの設定に出す節: サイドバー。「表示」の欄: サイドバーの上の行（新しいチャット・「全」の行）
 import { PanelLeft } from "lucide-react";
 import type { SettingsItemDef, SettingsSectionDef } from "@/features/settings/ui";
-import { AllViewsField } from "@/features/sidebar/ui/AllViewsField";
+import { NavRowsField } from "@/features/sidebar/ui/NavRowsField";
 import { SidebarViewSettings } from "@/features/sidebar/ui/SidebarViewSettings";
 
 export const sidebarSection: SettingsSectionDef = { id: "sidebar", scope: "app", label: "サイドバー", icon: PanelLeft, order: 30, Component: SidebarViewSettings };
 
 // サイドバーのビュー（⚙ のポップオーバーの見え方の組）には入れない（ビューを替えるたびに上の行が出たり消えたりして分かりにくい）ので、節「サイドバー」でなく「表示」に置く
-export const allViewsItem: SettingsItemDef = { id: "sidebar.allViews", section: "display", order: 180, Component: AllViewsField };
+export const navRowsItem: SettingsItemDef = { id: "sidebar.navRows", section: "display", order: 180, Component: NavRowsField };

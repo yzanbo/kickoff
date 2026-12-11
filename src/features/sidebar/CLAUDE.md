@@ -4,7 +4,7 @@
 
 ## 地図
 - `ui/Sidebar`・`useSidebar`（殻・開閉と幅）・`useProjectNav`・`ProjectNav`・`ProjectList`
-- `ui/AllViewRows`（「全」の行・上の段の右クリック `NavRows`）・`AllViewsField`（設定）・`useAllViewsShown`・`allViewRowsModel.ts`
+- `ui/AllViewRows`（「全」の行・上の段の右クリック `NavRows`）・`NavRowsField`（設定）・`useNavRowsShown`・`allViewRowsModel.ts`
 - `ui/ProjectListHead`・`SidebarViewTuner`・`viewFields.ts`（ビューの項目の表）・`inboxOrder.ts`・`WaitingInbox`（要対応）
 - `ui/WorkspacePage`・`WorkspaceHead`・`useWorkspaceRows`・`sidebarHeads.tsx`・`sidebarTaskHeads.tsx`（タスク別）・`inboxHeads.tsx`（要対応）・`useWorkspaceDrops.ts`・`useChatRowRenderer.tsx`
 - `ui/ChatRow`・`ChildChatRows`・`DraftRows`
