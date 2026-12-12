@@ -5,6 +5,7 @@
 ## 地図
 - `ui/CommandPalette`・`ui/sources.ts`: 探す対象 `paletteSources`（持ち主が登録: プロジェクト・チャット・ノート・中の文。操作の行は `group` を持つコマンド）
 - `ui/arrangeModel.ts`: 行の並べ方（打った言葉との合い方の点数の順。照合は `@shared/foundation/search/nameMatch` で、AI の探すツールも同じ関数を使う）
+- `ui/pillModel.ts`: ピル（探す対象の付け外し）の計算。`ui/commandSources.ts`: 「操作」のピル（palette 自身が登録。行は `ui/commandSource.tsx`）
 - チャットの中の文言の全文検索は `@/features/conversation/ui/search/SearchPanel`（開く関数 `openContentSearch`）
 - ⇧⌘A（作業中・回答待ち・未読・下書き）は `@/features/chatList/ui/activeChats/`
 
@@ -14,7 +15,8 @@
 - 行の印・チップ・まとめ方はサイドバーと同じ（`StatusSlot`・`bucketChats`）。骨組みは `kit/floating/PaletteDialog`。
 - 行の `text` は照合の名前（ぴったり・頭から合うかを見る）。番号つきの名前・パス・読み・英語は `aliases`、プロジェクトの名前などは `hint`（名前より低い手がかり）に入れる。
 - 打ったときは種類の順でなく合い方の順。名前がぴったりの行は必ず先頭。種類ごとに 50 件まで（ほかの種類が押し出されないように）。
+- 探す対象は仲間（`family`: 名前・画面の中。中の文は `search` を持つもの）と初めの値（`byDefault`）を持つ。ピルは仲間ごとの行。覚えるのはピルごとの ON / OFF（`pills`）で、覚えていないピルは初めの値。OFF の対象は何も打たないときも出さない。
 
 ## 落とし穴
 - ↑↓ で選んだ行は見える所へ寄せる。
-- テスト: `ui/arrangeModel.test.ts`・`@shared/foundation/search/nameMatch.test.ts`。
+- テスト: `ui/arrangeModel.test.ts`・`ui/pillModel.test.ts`・`@shared/foundation/search/nameMatch.test.ts`。

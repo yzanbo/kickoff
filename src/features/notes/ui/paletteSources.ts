@@ -14,6 +14,6 @@ export const notePaletteSource: PaletteNamedSource = { id: "note", label: "ノ�
 export const noteTextPaletteSource: PaletteTextSource = {
   id: "noteText",
   label: "ノート内の文言",
-  order: 50,
+  order: 320,
   search: (q) => notesApi("GET /api/notes/search", { query: { q } }).then((r) => r.hits.map((h) => noteTextItem(h, currentProjectsIndex().projectsById))),
 };

@@ -1,0 +1,18 @@
+@layer feature {
+  /* ⌘K の探す対象のピル: 仲間ごとの行。見出しの列を空けたまま、ピルだけが見出しの右で次の行へ折り返す（見出しの下に回り込ませない） */
+
+  .palette-pill-rows {
+    display: grid;
+    flex: 1;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 4px 8px;
+    min-width: 0;
+  }
+
+  /* ピルと同じ高さで、行の 1 段目にそろえる */
+  .palette-pill-head {
+    line-height: 24px;
+    font-size: var(--fs-12);
+    white-space: nowrap;
+  }
+}
