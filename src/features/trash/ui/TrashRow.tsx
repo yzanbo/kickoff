@@ -47,7 +47,7 @@ export function TrashRow({ item, repoPath }: { item: TrashItem; repoPath?: strin
   const shown = originText(item.origin, repoPath);
   const where = shown === item.label ? null : shown;
   return (
-    <li className="trash-row">
+    <li className="trash-row" data-trash-id={item.id}>
       <Icon size={16} className="trash-row-icon" aria-hidden />
       <div className="trash-row-main">
         <div className="trash-row-title">

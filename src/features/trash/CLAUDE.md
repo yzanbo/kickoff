@@ -8,11 +8,7 @@ Kickoff のゴミ箱（消したものを 3 日取っておき戻せる。OS の
 |---|---|
 | `core/service.ts`・`holder.ts` | `TrashService`（入れる `putPath` / `addRecord` / 写し `putCopy` / フォルダ `putFolder`・種類の扱い `registerKind(def)`・置き場 `placeOf`・本当に消す `purge`）。覚え書きは表 `trash_items`（`details` の形は `TrashDetailsByKind`） |
 | `core/command.ts`・`core/inbox.ts` | AI の kickoff-trash（自分で置き場に書き、`importInbox` が取り込む） |
-| `ui/stores/trash.ts`・`ui/api.ts` | 一覧の店（プロジェクトごと・ゴミ箱のプロジェクト・どこにも出ないもの）と `trashApi` |
-| `ui/TrashTab.tsx`・`ui/TrashRow.tsx`・`ui/points.ts` | ツールパネルの「ゴミ箱」・1 行（アイコン・印・「誰が消したか」は持ち主が `trashKinds` に登録）。共通のノートのゴミ箱も notes が同じ部品で出す（見出し `title`） |
-| `ui/TrashSettings.tsx` | 設定の「ゴミ箱と整理」（`settingsItems` の `section: "trash"`。プロジェクトは projects、整理と会話記録は chat が入れる） |
-| `ui/TrashMarkRows.tsx` | コマンドの出力の下の［元に戻す］（印は `@shared/trash/marks`） |
-| `ui/trashActions.ts`・`ui/trashText.ts` | 戻す（種類の `whileRestoring`）・完全に消す・消した直後の知らせ `showTrashedToast`・残り時間と確認の文 |
+| `ui/` | 画面（地図は `ui/CLAUDE.md`） |
 
 種類を登録するのは `@/features/chat/core/sessions/`（`chatTrashKinds`・`projectTrashKind`。名前は `useChats`）・`@/features/worktrees/core/trash.ts`（中身も自分で戻す `ownsFiles`）・git（`core/resetTrash.ts`）・notes（`ai_hidden_note`。置き場は `_ai-hidden/.trash`）。`restore` が返す文は知らせに添える。取り決めは `@shared/trash/contract.ts`（整理・持ち主のない会話記録は chat が受ける）。
 

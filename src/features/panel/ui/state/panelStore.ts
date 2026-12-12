@@ -236,6 +236,8 @@ export function startPanelServerEvents(): () => void {
 }
 
 export const panelStateOf = (key: string) => store().stateOf(key);
+/** このウィンドウが持つ欄か（写しの店 = サイドバーの別ウィンドウは何も持たない。ほかのウィンドウから頼まれたタブの操作を、持つウィンドウだけがするため） */
+export const ownsPanel = (key: string) => !store().isReplica() && store().owns(key);
 /** 欄の状態を読むだけ（なければ undefined。ほかのウィンドウの欄を、このウィンドウの店に作らない） */
 export const peekPanel = (key: string) => store().peek(key);
 export const dispatchPanel = (key: string, action: PanelAction) => store().dispatch(key, action);

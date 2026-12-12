@@ -14,7 +14,7 @@ import { trashKinds } from "@/features/trash/ui";
 import { toolPanelPopout, viewPopout } from "./popoutKinds";
 import { keyItems } from "@/foundation/ui/commands";
 import { paletteSources } from "@/features/palette/ui";
-import { projectPaletteSource, settingsPaletteSource, viewPaletteSource } from "./paletteSources";
+import { projectPaletteSource, settingsPaletteSource, trashPaletteSource, viewPaletteSource } from "./paletteSources";
 import { settingsRecentWatcher } from "./settingsRecents";
 import { appHosts } from "@/foundation/ui/shell/points";
 import { projectsHosts } from "./appHosts";
@@ -37,6 +37,7 @@ export const contributes = [
   paletteSources.item(projectPaletteSource),
   paletteSources.item(viewPaletteSource),
   paletteSources.item(settingsPaletteSource),
+  paletteSources.item(trashPaletteSource),
   settingsWatchers.item(settingsRecentWatcher),
   switchViewCommand,
   toolViewNthCommand,

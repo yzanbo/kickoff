@@ -19,6 +19,8 @@ export interface ToolViewOpenRequestMap {
   note: { projectId: number; area: string; path: string; line?: number };
   newNote: Record<never, never>;
   commit: { commit: CommitTarget };
+  /** 「ゴミ箱」の画面でその行までスクロールして光らせる（id はゴミ箱の ID。戻すのは利用者） */
+  trashItem: { id: string };
 }
 
 export type ToolViewOpenRequest = { [K in keyof ToolViewOpenRequestMap]: { kind: K } & ToolViewOpenRequestMap[K] }[keyof ToolViewOpenRequestMap];

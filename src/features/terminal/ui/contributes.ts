@@ -1,4 +1,5 @@
-// terminal が拡張点に出すもの（app/renderer/registry.ts が入れる）: ターミナルのタブの種類（と AI に返す説明）とフッターの欄・⌃` / ⌘J・⌃⇧`・キーの宣言
+// terminal が拡張点に出すもの（app/renderer/registry.ts が入れる）: ターミナルのタブの種類（と AI に返す説明）とフッターの欄・⌃` / ⌘J・⌃⇧`・キーの宣言・
+// ⌘K のターミナル
 import { settingsItems, settingsSections } from "@/features/settings/ui";
 import { panelSurfaces, panelTabs } from "@/features/panel/ui";
 import { terminalTabKind } from "./terminalTabKind";
@@ -12,6 +13,8 @@ import { describeTab, userViewTabs } from "@/features/userView/ui";
 import { appHosts } from "@/foundation/ui/shell/points";
 import { stoppedTabsHost } from "./stoppedTabs";
 import { terminalKeys } from "./keys";
+import { paletteSources } from "@/features/palette/ui";
+import { terminalPaletteSource } from "./paletteSources";
 
 export const contributes = [
   panelTabs.item(terminalTabKind),
@@ -20,6 +23,7 @@ export const contributes = [
   popoutKinds.item(terminalPopout),
   // ワークツリーを消して止めたシェルのタブを閉じる（どのウィンドウでも）
   appHosts.item(stoppedTabsHost),
+  paletteSources.item(terminalPaletteSource),
   toggleBottomCommand,
   newTerminalCommand,
   ...keyItems(terminalKeys),

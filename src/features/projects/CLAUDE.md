@@ -5,7 +5,7 @@
 ## 地図
 - `core/service.ts`（HTTP を知らない手順）・`core/routes.ts`（取り決め `@shared/projects/contract.ts`）・登録先 `ProjectsApi`
 - `ui/page/`（プロジェクトの画面）・`ui/projectViews.ts`（拡張点 `projectViews`）・`ui/settings/`（外から開く `openProjectSettings`）・`ui/new/`・`ui/toolPanel/`・`ui/allViews/`（拡張点 `allViews`）
-- `ProjectMark`（名前と並べるなら `ProjectMarkedName`）・`projectOrder.ts`・作成先 `projectTargets.ts`・⌘K の行 `paletteSources.ts`（設定の計算 `settingsRowsModel.ts`）・最近開いたもの `recentRefs.ts`
+- `ProjectMark`（名前と並べるなら `ProjectMarkedName`）・`projectOrder.ts`・作成先 `projectTargets.ts`・⌘K の行 `paletteSources.ts`（設定の計算 `settingsRowsModel.ts`。ゴミ箱の中身 `trashPaletteSource.tsx` は画面を出す projects が持ち、頼み `trashItem` で行を光らせる）・最近開いたもの `recentRefs.ts`
 
 ## 決まり
 - プロジェクトの色は印 `ProjectMark` だけが出す（地と枠は `ProjectMark.css`）。色は `Project.hue`（部品は `useProjectHue(id)`、塗るのは `projectTone`。共通は灰色）。

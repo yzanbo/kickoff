@@ -1,6 +1,7 @@
-import type { PaletteNamedSource } from "@/features/palette/ui";
+import type { PaletteNamedSource, PaletteViewSource } from "@/features/palette/ui";
 import { useProjectItems } from "./paletteSource";
 import { useSettingsItems } from "./settingsPaletteSource";
+import { useTrashSection } from "./trashPaletteSource";
 import { useViewItems } from "./viewPaletteSource";
 
 /** ⌘K のプロジェクト（押すとボード）。「〇〇 で新しいチャット」はプロジェクトの操作なので、何か入力したときだけ先に並べる */
@@ -36,3 +37,6 @@ export const settingsPaletteSource: PaletteNamedSource = {
   byDefault: true,
   useItems: useSettingsItems,
 };
+
+/** ⌘K のゴミ箱の中身（ツールバーのプロジェクトのゴミ箱。画面の中の仲間・初めは OFF。並びは画面の中のものの最後） */
+export const trashPaletteSource: PaletteViewSource = { id: "trash", label: "ゴミ箱", order: 200, byDefault: false, useSection: useTrashSection };

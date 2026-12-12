@@ -4,7 +4,7 @@ import type { TrashItem } from "@shared/trash/types";
 import { trashApi } from "@/features/trash/ui/api";
 import { createStore } from "@/foundation/ui/store/createStore";
 import { createKeyedStore } from "@/foundation/ui/store/keyedStore";
-import { useKeyedStore, useStore } from "@/foundation/ui/store/useStore";
+import { useKeyedStore, useKeyedStores, useStore } from "@/foundation/ui/store/useStore";
 
 const projectTrashStore = createKeyedStore<number, TrashItem[]>({
   load: (projectId) => trashApi("GET /api/projects/:projectId/trash", { params: { projectId } }),
@@ -26,6 +26,9 @@ const unassignedTrashStore = createStore<TrashItem[]>({
 
 /** そのプロジェクトのゴミ箱（active が false なら読みに行かない） */
 export const useProjectTrash = (projectId: number, active = true) => useKeyedStore(projectTrashStore, projectId, { active });
+
+/** いくつかのプロジェクトのゴミ箱を引く関数（⌘K のゴミ箱の行。active が false なら読みに行かない） */
+export const useProjectTrashes = (projectIds: readonly number[], active = true) => useKeyedStores(projectTrashStore, projectIds, { active });
 
 /** ゴミ箱のプロジェクト */
 export const useTrashedProjects = (active = true) => useStore(trashedProjectsStore, { active });

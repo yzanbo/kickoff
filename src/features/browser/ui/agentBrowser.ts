@@ -1,5 +1,7 @@
 import { useEffect } from "react";
+import { recordOpened } from "@/features/palette/ui";
 import { setAgentBrowsing } from "./agentBrowsing";
+import { browserTabRecentRef } from "./browserPaletteModel";
 import { addTabBehind, allPanels, browserTab, isPanelMounted, isTabShown, openTab, panelKey, panelOfTab, showTab } from "@/features/panel/ui";
 import { showSideBrowser } from "@/features/browser/ui/panel/openBrowserTab";
 import { nativeAgentBrowser } from "./native";
@@ -36,6 +38,8 @@ export function useAgentBrowserBridge() {
       const tabKey = tab.key;
       setAgentBrowsing(tabKey, true);
       api.opened(requestId, tabKey, show, null);
+      // ⌘K の最近開いたものに、AI が開いた印を付けて載せる（裏で開いたタブも。閉じれば出なくなる）
+      recordOpened(browserTabRecentRef(projectId, tabKey), { byAi: true });
     });
     const offReveal = api.onRevealRequest((requestId, tabKey, after) => {
       const key = panelOfTab(panelsView(), tabKey);

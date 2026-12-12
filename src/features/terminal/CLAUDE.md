@@ -5,7 +5,7 @@
 ## 地図
 
 - `core/sessions.ts`: シェルを動かす `TerminalSessions`（シェルは `core/shell.ts` の形。macOS の値は `core/macosShell.ts`）。出力と snapshot は `core/output.ts`、AI に読ませる API は `core/control.ts`（AI のツールは `core/tools.ts`・`aiTerminal.ts`。決まりは `src/features/chat/core/CLAUDE.md`）。
-- `ui/`: `TerminalPane`（作る・つなぐは `terminalSession.ts`、中を探すのは `TerminalFindBar`）・種類 `terminalTabKind.ts`・`api/terminals.ts`・`native.ts`・下の欄 `bottom/`。
+- `ui/`: 画面（地図は `ui/CLAUDE.md`）。
 
 ## 決まり
 

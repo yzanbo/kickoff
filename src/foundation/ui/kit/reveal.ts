@@ -1,4 +1,5 @@
 // 外から指して開いたものを見せる: その要素までスクロールして、少しの間だけ光らせる（設定の項目・ショートカットの行・接続のカードなど。光り方はどこも同じ）
+import { useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
 
 /** 光らせる長さ（ms） */
 const FLASH_MS = 1600;
@@ -49,4 +50,48 @@ export function revealWhenShown(selector: string, root: ParentNode & Node = docu
   observer.observe(root, { childList: true, subtree: true });
   timer = setTimeout(stop, WAIT_MS);
   return stop;
+}
+
+// 外から指して開いた画面で、頼まれた行を読み込み終えてから光らせる（⌘K の Docker のサービス・ゴミ箱の行）
+
+export interface RevealRequestOptions<T> {
+  /** 光らせる要素の selector（読み込み中なら undefined = 待つ・もうないものなら null = 画面を開くだけ） */
+  find(wanted: T): string | null | undefined;
+  /** 探す範囲（画面の中身） */
+  root: RefObject<HTMLElement | null>;
+  /** find が読む値（変わったら探し直す。読み込んだ一覧） */
+  data: unknown;
+  /** 頼みを受け取ったら呼ぶ（頼みを片付ける） */
+  taken?: () => void;
+}
+
+/**
+ * 頼まれたもの（request。新しい値が来るたびに 1 回）を受け取って覚え、読み込み終えたらその行までスクロールして光らせる。
+ * 頼みは受け取ったらすぐ片付ける（taken）ので、部品の中に覚えておく
+ */
+export function useRevealRequest<T>(request: T | undefined, { find, root, data, taken }: RevealRequestOptions<T>): void {
+  // 同じものをもう一度頼まれても光らせ直すよう、受け取るたびに新しい箱に入れる
+  const [pending, setPending] = useState<{ wanted: T } | null>(null);
+  const receive = useEffectEvent((wanted: T) => {
+    setPending({ wanted });
+    taken?.();
+  });
+  useEffect(() => {
+    if (request !== undefined) receive(request);
+  }, [request]);
+  // 描かれるのを待っている間に画面を閉じたら、待つのをやめる
+  const stop = useRef<() => void>(() => {});
+  const apply = useEffectEvent((wanted: T) => {
+    const selector = find(wanted);
+    if (selector === undefined) return;
+    setPending(null);
+    const el = root.current;
+    if (selector === null || !el) return;
+    stop.current();
+    stop.current = revealWhenShown(selector, el);
+  });
+  useEffect(() => {
+    if (pending) apply(pending.wanted);
+  }, [pending, data]);
+  useEffect(() => () => stop.current(), []);
 }
