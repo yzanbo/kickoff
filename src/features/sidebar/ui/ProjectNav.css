@@ -182,10 +182,25 @@
     border: 1px dashed var(--border-strong);
   }
 
-  /* 丸の角の件数（StateCornerCounts。status.css）の縁は、サイドバーの地の色にする */
+  /*
+   * 丸の角の件数（StateCornerCounts。status.css）の縁は、サイドバーの地の色にする。
+   * 縦スライドの丸どうしの間（--gutter = 6px）に上下から 6px ずつはみ出すと、隣の丸の件数と重なる。選んでいる丸の拡大（1.08 倍）を足しても間が残るよう、はみ出しを 2px に抑えて少し小さくする
+   */
 
   .workspace-dot {
     --corner-ring: var(--bg-sunken);
+    --corner-offset: -2px;
+  }
+
+  /* 内側に寄せたので、固定の印（下の小さな線 ::after）に被ることがある。数を前に出す */
+
+  .workspace-dot .corner-count {
+    z-index: 1;
+    min-width: 13px;
+    height: 13px;
+    padding: 0 2px;
+    border-width: 1.5px;
+    font-size: 8px;
   }
 
   /* ==== 要対応を上にまとめる / 1 列にまとめる（WaitingInbox） ==== */

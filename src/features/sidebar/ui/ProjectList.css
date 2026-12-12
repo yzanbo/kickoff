@@ -244,7 +244,7 @@
 
   .workspaces.rail .workspace-dots {
     flex-direction: column;
-    /* 丸の列の幅いっぱいに広げ、上と左右と丸どうしの間を --gutter 空ける（角の件数（はみ出し 6px まで）が切れない・上の丸に重ならないよう、空けた中に置く） */
+    /* 丸の列の幅いっぱいに広げ、上と左右と丸どうしの間を --gutter 空ける（角の件数（はみ出し 2px まで）が切れない・上の丸に重ならないよう、空けた中に置く） */
     align-self: stretch;
     gap: var(--gutter);
     padding: var(--gutter);
