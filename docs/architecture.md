@@ -223,7 +223,7 @@ scripts/  docs/    道具と文書
 | AI のログインの仕方 | `ProviderAuthMode` | サブスク / API キー |
 | AI の操作ツール | `defineAiTool`・`AiToolGroup`・`McpToolHost` | Kickoff が AI に渡すツール |
 | 守り | `ToolGate`・`guardWrites` | ツールの形によらず当てる判定 |
-| AI の Bash の砂場 | `bashSandboxFor`・`storeGuardOf`・`wrapped_sandbox` | 書けるフォルダを絞り保存先は読みも止める（Gemini は CLI ごと） |
+| AI の Bash の砂場 | `bashSandboxFor`・`storeGuardOf`・`wrapped_sandbox` | 書けるフォルダを絞り保存先は読みも止める（Gemini は CLI ごと。Claude は Claude Code の既定でログインの置き場の読みも隠す） |
 | 守る置き場 | `AI_CONFIG_PLACES`・`protectedPlacesOf` | AI の設定と git のフック・設定。どの AI にも書かせない |
 | プロジェクトの信頼（未確認・信頼済み・信頼していない） | `ProjectTrust`・`TRUST_STATE_LABELS` | リポジトリの AI の設定を動かすか。プロジェクトごとに 1 回 |
 | 信頼の確かめ | `TrustConfirm`・`trustConfirmOf` | 入力欄の上で、信頼するか・増えた MCP を使うかを聞く。答えるまで送らない |

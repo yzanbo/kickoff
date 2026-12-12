@@ -7,8 +7,11 @@ import { claudeUnwatchedDirs } from "./protectedPlaces";
 export const SANDBOX_NETWORK_TOOL = "SandboxNetworkAccess";
 
 /**
- * 砂場の設定。絞るのは書き込み（と AI に見せないノート・Kickoff の保存先の読み）だけで、Claude Code の砂場が既定で断るほかのもの（この Mac の中の開発サーバー・DB への接続と待ち受け、docker などの Unix ソケット、
- * キーチェーン（gh の鍵）などのシステムのサービス、外への通信）は通す（どれも、通さないと止まる）
+ * 砂場の設定。Kickoff が絞るのは書き込み（と AI に見せないノート・Kickoff の保存先の読み）だけで、Claude Code の砂場が既定で断るほかのもの（この Mac の中の開発サーバー・DB への接続と待ち受け、docker などの Unix ソケット、
+ * キーチェーン（gh の鍵）などのシステムのサービス、外への通信）は通す（どれも、通さないと止まる）。
+ * 保存したログインの置き場（~/.ssh の鍵・~/.aws・~/.config/gcloud・~/.azure・~/.gnupg・Claude Code のサインインなど）の読みは、credentials を渡さず Claude Code の既定（preset "standard"）のまま隠す。
+ * npm・gh・Git の https・Docker・Kubernetes の資格情報とキーチェーンは読める。Codex・agy の砂場はこれらを隠さないので、aws・gcloud などが動くのはそちらだけ
+ * （利用者が自分の ~/.claude/settings.json に sandbox.credentials.preset "none" か allowRead を書けば、Claude でも読める）
  */
 export function claudeSandbox(sandbox: SandboxPlan): NonNullable<Options["sandbox"]> {
   return {
