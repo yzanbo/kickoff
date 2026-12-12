@@ -1,5 +1,5 @@
 import type { PaletteItem } from "@/features/palette/ui";
-import { chatSearchText } from "@shared/chat/chatLabel";
+import { chatLabelParts, chatSearchText } from "@shared/chat/chatLabel";
 import { busyWithUnread } from "@shared/chat/state";
 import { ChatLabel, StatusSlot, useChats, useChatStates } from "@/features/chat/ui";
 import { useProjects } from "@/features/projects/ui";
@@ -14,10 +14,14 @@ export function useChatItems(enabled: boolean): readonly PaletteItem[] {
   // タスクのチャットは番号と状態のバッジを添え、番号でも探せる（「0063」「63」）。全体から探すので、番号の前にプロジェクトの名前を付ける（「kickoff 0063」）
   return chats.map((r) => {
     const project = projectName(r.project_id);
+    // 名前がぴったりなら先頭に出すので、名前そのものを照合の名前にし、番号つきの名前はほかの言い方にする
+    const name = chatLabelParts(r, "ui").name;
+    const numbered = chatSearchText(r, { project });
     return {
       key: `r-${r.id}`,
       label: <ChatLabel chat={r} project={project} />,
-      text: chatSearchText(r, { project }),
+      text: name,
+      aliases: numbered === name ? undefined : [numbered],
       hint: project,
       hintMark: <PaletteProjectMark projectId={r.project_id} />,
       chips: <PaletteChatChips chat={r} />,

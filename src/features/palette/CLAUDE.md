@@ -4,6 +4,7 @@
 
 ## 地図
 - `ui/CommandPalette`・`ui/sources.ts`: 探す対象 `paletteSources`（持ち主が登録: プロジェクト・チャット・ノート・中の文。操作の行は `group` を持つコマンド）
+- `ui/arrangeModel.ts`: 行の並べ方（打った言葉との合い方の点数の順。照合は `@shared/foundation/search/nameMatch` で、AI の探すツールも同じ関数を使う）
 - チャットの中の文言の全文検索は `@/features/conversation/ui/search/SearchPanel`（開く関数 `openContentSearch`）
 - ⇧⌘A（作業中・回答待ち・未読・下書き）は `@/features/chatList/ui/activeChats/`
 
@@ -11,7 +12,9 @@
 - 探す対象は `paletteSources` で受ける（palette は機能を読まない）。ノートの一覧は探す対象に入れたときだけ読む。
 - ⌘K は全体、⌘F はページの中（`@/foundation/ui/kit/usePageFind`）。ピントがチャットの中ならチャットの検索が先に受ける。
 - 行の印・チップ・まとめ方はサイドバーと同じ（`StatusSlot`・`bucketChats`）。骨組みは `kit/floating/PaletteDialog`。
+- 行の `text` は照合の名前（ぴったり・頭から合うかを見る）。番号つきの名前・パス・読み・英語は `aliases`、プロジェクトの名前などは `hint`（名前より低い手がかり）に入れる。
+- 打ったときは種類の順でなく合い方の順。名前がぴったりの行は必ず先頭。種類ごとに 50 件まで（ほかの種類が押し出されないように）。
 
 ## 落とし穴
 - ↑↓ で選んだ行は見える所へ寄せる。
-- テスト: `ui/sources.test.ts`。
+- テスト: `ui/arrangeModel.test.ts`・`@shared/foundation/search/nameMatch.test.ts`。

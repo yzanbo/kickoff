@@ -10,7 +10,8 @@ import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { navigate } from "@/foundation/ui/navigation/router";
 import { storage } from "./storage";
 import type { PaletteItem as Item } from "./paletteItem";
-import { arrangePaletteItems, paletteSources, useNamedSourceItems, type PaletteNamedSource, type PaletteSource, type PaletteTextSource } from "./sources";
+import { arrangePaletteItems, type PaletteGroup } from "./arrangeModel";
+import { paletteSources, useNamedSourceItems, type PaletteNamedSource, type PaletteSource, type PaletteTextSource } from "./sources";
 
 const isNamed = (s: PaletteSource): s is PaletteNamedSource => "useItems" in s;
 const isText = (s: PaletteSource): s is PaletteTextSource => "search" in s;
@@ -33,15 +34,16 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   const texts = useDebouncedSearch(textSources.length > 0 ? query : "", (q) => Promise.all(textSources.map((s) => s.search(q).catch(() => []))).then((r) => r.flat()), 200, targetKey);
 
   const q = query.trim();
-  const named = sources.filter(isNamed).flatMap((s) => namedBy[s.id] ?? []);
   // 操作（何か入力したときだけ。コマンドの表の group を持つもの）
   const actions: Item[] = q
     ? paletteCommands().map((c) => {
         const Icon = c.icon;
-        return { key: `cmd-${c.id}`, label: c.title, text: c.keywords ? `${c.title} ${c.keywords}` : c.title, hint: c.group ?? "", icon: Icon ? <Icon size={15} /> : null, run: () => void runCommand(c.id) };
+        return { key: `cmd-${c.id}`, label: c.title, text: c.title, aliases: c.keywords?.split(/\s+/).filter(Boolean), hint: c.group ?? "", icon: Icon ? <Icon size={15} /> : null, run: () => void runCommand(c.id) };
       })
     : [];
-  const items = arrangePaletteItems([...named, ...actions], texts.results, query);
+  // 名前で探す対象ごとの行（対象の順。操作は最後の対象として並べる）
+  const groups: PaletteGroup[] = [...sources.filter(isNamed).map((s) => ({ id: s.id, items: namedBy[s.id] ?? [] })), { id: "command", items: actions }];
+  const items = arrangePaletteItems(groups, texts.results, query);
 
   function go(item: Item | undefined) {
     if (!item) return;

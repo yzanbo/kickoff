@@ -5,8 +5,11 @@ import type { Route } from "@/foundation/ui/navigation/router";
 export interface PaletteItem {
   key: string;
   label: ReactNode;
-  /** 絞り込みに使う文 */
+  /** 名前（照合に使う文。ぴったり・頭から合うかもこれで見る。@shared/foundation/search/nameMatch） */
   text: string;
+  /** 名前のほかの言い方（読み・英語・番号つきの名前・パスなど。名前と同じ重さで照合する） */
+  aliases?: readonly string[];
+  /** 右の薄い文（プロジェクトの名前など。照合では名前より低い手がかり） */
   hint: string;
   /** 右の薄い文の前に置く印（プロジェクトの印） */
   hintMark?: ReactNode;

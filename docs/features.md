@@ -156,6 +156,7 @@
 | LST-066 | 左のサイドバーを別ウィンドウで開く | 土台:ui | T:popoutNavigation |
 | LST-067 | ⌘K でプロジェクト・チャット・ノートへ移る | palette | E:palette-open |
 | LST-068 | ⌘K でチャット・ノートの文言を探す | palette | M |
+| LST-086 | ⌘K で打った言葉との合い方の順に並べる（ひらがなとカタカナ・全角と半角を同じに・飛び飛びでも当てる・名前がぴったりなら先頭） | palette | T:nameMatch,arrangeModel |
 | LST-069 | やり取りを全文検索する | palette | M |
 | LST-070 | ⇧⌘A・状態ごとの一覧を状態・プロジェクトごとに並べる | chatList | T:activeChatGroups |
 | LST-071 | 前に見た画面・チャットへ戻る・進む | 土台:ui | M |

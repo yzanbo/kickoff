@@ -29,7 +29,8 @@ export function usePaletteNotes(enabled: boolean): readonly PaletteItem[] {
   if (!enabled) return NONE;
   const listOf = (area: NoteArea, id: number) => (area === "notes" ? notes(id) : hiddenReady ? hidden(id) : null)?.data?.entries ?? [];
   const lists = ids.flatMap((projectId) => NOTE_AREAS.map((area) => ({ projectId, area, entries: listOf(area, projectId) })));
-  return paletteNoteRows(lists, (id) => noteOwnerName(projectsById.get(id))).map((row) => itemOf(row, row.label));
+  // 照合の名前はファイル名（ぴったり・頭から合うか）、ノートのフォルダからのパスはほかの言い方（フォルダの名前でも探せる）
+  return paletteNoteRows(lists, (id) => noteOwnerName(projectsById.get(id))).map((row) => ({ ...itemOf(row, row.label), text: row.label, aliases: [row.text] }));
 }
 
 const NONE: readonly PaletteItem[] = [];

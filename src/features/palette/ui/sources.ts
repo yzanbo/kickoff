@@ -1,4 +1,4 @@
-// ⌘K の探す対象（持ち主の機能が ui/contributes.ts で paletteSources.item({…}) を出す）と、行の並べ方
+// ⌘K の探す対象（持ち主の機能が ui/contributes.ts で paletteSources.item({…}) を出す）。行の並べ方は ./arrangeModel.ts
 import { definePoint } from "@/foundation/ui/points";
 import type { PaletteItem } from "./paletteItem";
 
@@ -31,17 +31,4 @@ export function useNamedSourceItems(id: string, enabled: boolean, query: string)
   const source = paletteSources.items().find((s): s is PaletteNamedSource => s.id === id && "useItems" in s);
   if (!source) throw new Error(`⌘K の探す対象 ${id} がありません`);
   return source.useItems(enabled, query);
-}
-
-/** 名前で見つかったものを先に並べる数 */
-export const NAMED_LIMIT = 50;
-
-/**
- * ⌘K の行の並べ方: 名前で探した行（対象の order の順）を query で絞って 50 件まで先に、続けて中身の文で見つかった行。
- * 絞り込みは名前と右の薄い文（プロジェクト名など）で、大文字・小文字を区別しない
- */
-export function arrangePaletteItems(named: readonly PaletteItem[], text: readonly PaletteItem[], query: string): PaletteItem[] {
-  const q = query.trim().toLowerCase();
-  const filtered = q ? named.filter((i) => `${i.text} ${i.hint}`.toLowerCase().includes(q)) : named;
-  return [...filtered.slice(0, NAMED_LIMIT), ...text];
 }
