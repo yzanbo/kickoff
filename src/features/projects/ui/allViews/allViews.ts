@@ -15,6 +15,8 @@ export interface AllViewDef {
   /** 呼び名（左のサイドバーの行・表示の切り替えのチェック・⌘K の「〜を開く」・画面の見出し） */
   label: string;
   icon: LucideIcon;
+  /** 名前のほかの言い方（読み・ローマ字・英語。⌘K の「〜を開く」で探す言葉。「ぜん」「all」はどれにも足す） */
+  words?: readonly string[];
   /** 左のサイドバーの上の行の並び（小さいほど上） */
   order: number;
   /** 覚えがないとき、左のサイドバーに行を出すか（サイドバーの上の段の右クリック・設定の「表示」で変える） */
@@ -60,9 +62,21 @@ export function useAllView(): AllViewDef {
 /** 「〜を開く」の項目の id（キーを覚える鍵なので、画面の名前から作る。左のサイドバーの行も、この項目のキーを出す） */
 export const allViewCommandId = (id: AllViewId): string => `allViews.${id}`;
 
+/** 「全」の画面のどれにも足す探す言葉 */
+const ALL_WORDS = ["ぜん", "zen", "すべて", "subete", "all"];
+
 /** 画面を表に入れ、⌘K の「〜を開く」も足す（左のサイドバーで隠した画面も開けるように。別ウィンドウで付けたキーを押したら本体で開く）。書きかけを持つ画面は、離れる前の確かめも */
 export const allViewContributions = (def: AllViewDef) => [
   allViews.item(def),
-  commands.item({ id: allViewCommandId(def.id), title: afterName(def.label, "を開く"), group: "操作", icon: def.icon, fromPopout: "main", when: () => canShowAllView(def), run: () => navigate({ name: "allView", id: def.id }) }),
+  commands.item({
+    id: allViewCommandId(def.id),
+    title: afterName(def.label, "を開く"),
+    group: "操作",
+    icon: def.icon,
+    keywords: [...ALL_WORDS, ...(def.words ?? [])].join(" "),
+    fromPopout: "main",
+    when: () => canShowAllView(def),
+    run: () => navigate({ name: "allView", id: def.id }),
+  }),
   ...(def.unsavedSurface ? [routeLeaveGuards.item(leaveAllView(def.id, def.unsavedSurface))] : []),
 ];

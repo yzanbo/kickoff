@@ -25,7 +25,7 @@ export {
   whereOf,
 } from "./commands";
 export { commandContext, paletteCommands, runCommand } from "./runCommands";
-export type { Command, CommandContext, FixedKey, KeyChange, KeyChip, KeyEntry, KeyOverrides, LocalKey } from "./commands";
+export type { Command, CommandContext, FixedKey, KeyChange, KeyChip, KeyEntry, KeyOverrides, LocalKey, PaletteTarget } from "./commands";
 export { canLeaveKeys, isShellSpareKey, judgeKeys, shadowNotesOf } from "./keyRules";
 export { ownPrefixClashOf } from "./sequenceRules";
 export type { KeyClash, KeyVerdict } from "./keyRules";

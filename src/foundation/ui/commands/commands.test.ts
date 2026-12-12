@@ -25,6 +25,7 @@ import {
   matchDigitOf,
   matchKey,
   matchKeyOf,
+  paletteCommands,
   runCommand,
   useCommandKeys,
   withKey,
@@ -357,4 +358,33 @@ test("commandHandler: 出ている部品の操作をすべて呼び、どれか�
   offB();
   assert.equal(handler.run(3), false);
   assert.deepEqual(got, ["a1", "b1", "b2"]);
+});
+
+test("paletteCommands: group を持ち、そのウィンドウで使える操作を一覧の順に出す。相手を持つ操作は相手を添え、相手がなければ出さない", () => {
+  const ran: string[] = [];
+  const op = (id: string, extra: Partial<Command> = {}): Command => ({ id, title: id, group: "操作", run: () => {}, ...extra });
+  useTestContributions(
+    [
+      op("t.plain"),
+      op("t.noGroup", { group: undefined }),
+      op("t.unusable", { when: () => false }),
+      op("t.popoutOnly", { windows: "popout" }),
+      op("t.aimed", { paletteTarget: (ctx) => (ctx.window === "main" ? { name: "ログインを直す", run: () => void ran.push("aimed") } : null) }),
+      op("t.noTarget", { paletteTarget: () => null }),
+    ].map((c) => commands.item(c)),
+  );
+  const listed = paletteCommands(main);
+  assert.deepEqual(
+    listed.map((p) => [p.command.id, p.target?.name ?? null]),
+    [
+      ["t.plain", null],
+      ["t.aimed", "ログインを直す"],
+    ],
+  );
+  listed[1].target?.run();
+  assert.deepEqual(ran, ["aimed"]);
+  assert.deepEqual(
+    paletteCommands({ ...main, window: "popout" }).map((p) => p.command.id),
+    ["t.popoutOnly"],
+  );
 });

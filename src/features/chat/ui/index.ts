@@ -77,8 +77,8 @@ export { ChatReadToggleItem, ReadToggleItem } from "./parts/ReadToggleItem";
 export { BulkSeenItem, ProjectBulkSeenItem } from "./parts/BulkSeenItem";
 export { readHolds } from "./state/readHolds";
 export { reportReadFailure, setChatRead, toggleChatsRead } from "./state/readToggle";
-export { chatCommands, chatKeys, shownChatCommands } from "./keys";
-export { chatCommandOf, chatRenameRequests, runChatCommand } from "./chatCommands";
+export { chatKeys } from "./keys";
+export { chatCommandOf, chatCommands, chatRenameRequests, runChatCommand, shownChatSources, type ShownChatSource } from "./chatCommands";
 
 /** ほかの機能も読む保存の設定（宣言は ./storage.ts） */
 export const chatSettings = { childOpenOnCreate: storage.settings.childOpenOnCreate, subagentOpenIn: storage.settings.subagentOpenIn, childOpenIn: storage.settings.childOpenIn };

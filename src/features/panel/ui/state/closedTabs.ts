@@ -1,5 +1,6 @@
 // 閉じたタブの履歴（⇧⌘T で開き直す）: ×・⌘W・タブの右クリックの「タブを閉じる」で閉じたタブを、閉じたときのペインと位置と一緒に覚える。
 // このウィンドウの中だけで覚えて保存しない（ブラウザと同じ）。アーカイブ・削除・別ウィンドウへ移す・中身が消えて閉じたタブは覚えない
+import type { PaletteTarget } from "@/foundation/ui/commands";
 import { findPane, paneOfTab } from "@/features/panel/ui/layout/paneTree";
 import { tabKeysTarget } from "@/features/panel/ui/panelHost";
 import type { PanelTab } from "@/features/panel/ui/panelTypes";
@@ -50,16 +51,26 @@ function restoreOf(tab: PanelTab): PanelTab | null {
   return restore ? restore(tab) : tab;
 }
 
+/** 欄 panel で開き直すタブにする（もう開き直したタブ（同じチャットを開いたなど）は飛ばす） */
+const reopenableIn = (panel: string) => (tab: PanelTab) => (panelStateOf(panel).tabs.some((t) => t.key === tab.key) ? null : restoreOf(tab));
+
 /**
- * ⇧⌘T: ピントのある欄（⌘W と同じ tabKeysPanelKey）で最後に閉じたタブを、閉じたときのペインの位置に開き直す。
+ * ⌘K の「閉じたタブを開き直す」の相手: ⌘K を開く前にピントのあった欄（なければ最後に触った欄。⇧⌘T と同じ）で次に開き直すタブの名前と、
+ * その欄で開き直す操作（履歴は読むだけ。開き直せるタブがなければ null で、⌘K に出さない）
+ */
+export function reopenTarget(): PaletteTarget | null {
+  const panel = tabKeysTarget();
+  const tab = panel === undefined ? null : (takeClosedTab(closedTabs, panel, reopenableIn(panel)).found?.tab ?? null);
+  return panel === undefined || tab === null ? null : { name: kindOf(tab).label(tab), run: () => void reopenClosedTab(panel) };
+}
+
+/**
+ * ⇧⌘T: ピントのある欄（⌘W と同じ tabKeysPanelKey。⌘K からは開く前の欄）で最後に閉じたタブを、閉じたときのペインの位置に開き直す。
  * ダイアログ・メニューが開いている・開き直せるタブがないときは何もしない（false）
  */
-export function reopenClosedTab(): boolean {
-  const panel = tabKeysTarget();
+export function reopenClosedTab(panel = tabKeysTarget()): boolean {
   if (panel === undefined) return false;
-  // もう開き直したタブ（同じチャットを開いたなど）は飛ばす
-  const isOpen = (tab: PanelTab) => panelStateOf(panel).tabs.some((t) => t.key === tab.key);
-  const { found, rest } = takeClosedTab(closedTabs, panel, (tab) => (isOpen(tab) ? null : restoreOf(tab)));
+  const { found, rest } = takeClosedTab(closedTabs, panel, reopenableIn(panel));
   closedTabs = rest;
   if (!found) return false;
   openTab(panel, found.tab);

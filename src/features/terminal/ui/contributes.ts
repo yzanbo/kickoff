@@ -5,8 +5,8 @@ import { terminalTabKind } from "./terminalTabKind";
 import { bottomSurface } from "./bottom/bottomSurface";
 import { popoutKinds } from "@/foundation/ui/navigation/popout";
 import { terminalPopout } from "./popoutKinds";
-import { commands, keyItems } from "@/foundation/ui/commands";
-import { bottomNewTerminals, bottomToggles } from "./bottom/useBottomPanel";
+import { keyItems } from "@/foundation/ui/commands";
+import { newTerminalCommand, toggleBottomCommand } from "./commands";
 import { terminalSection } from "./settings/appSettings";
 import { describeTab, userViewTabs } from "@/features/userView/ui";
 import { appHosts } from "@/foundation/ui/shell/points";
@@ -20,24 +20,8 @@ export const contributes = [
   popoutKinds.item(terminalPopout),
   // ワークツリーを消して止めたシェルのタブを閉じる（どのウィンドウでも）
   appHosts.item(stoppedTabsHost),
-  // ⌃` はキーの位置で見る。ターミナルの中でも効くよう capture フェーズで受ける
-  commands.item({
-    id: "terminal.toggleBottom",
-    title: "ターミナルの開閉",
-    keys: ["ctrl+code:Backquote", "mod+j"],
-    capture: true,
-    run: () => bottomToggles.run(),
-  }),
-  // ⌃⇧`（VS Code と同じ）。⇧ で「~」が出るので、⌃` と同じくキーの位置で書く
-  commands.item({
-    id: "terminal.new",
-    title: "新しいターミナル",
-    keys: "ctrl+shift+code:Backquote",
-    capture: true,
-    // 別ウィンドウで押したら、本体のウィンドウを前に出して、下のパネルに開く
-    fromPopout: "main",
-    run: () => bottomNewTerminals.run(),
-  }),
+  toggleBottomCommand,
+  newTerminalCommand,
   ...keyItems(terminalKeys),
   // アプリの設定の節・欄
   settingsSections.item(terminalSection),

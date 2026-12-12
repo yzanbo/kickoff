@@ -8,7 +8,7 @@
 - `ui/state/linkedTabs.ts`: サイドバーとの連動（`useLinkedTabs`・`linkedChatsExt`）・`usePanelChats`
 - `ui/clusters/`: タブのまとまり（`useTabGrouping`・`useTabClusters`・`clusterTabs`）
 - `ui/drafts/panelDrafts.ts`: 送る前の新しいチャットのタブ（`openNewChat`・`restoreDraftTabs`）・`ui/panelFollow.ts`（サイドバーのウィンドウへ写す）
-- `ui/shownChat.ts`: キーでいま見ているチャット（ピントのある画面・欄の見ているタブ）に効く操作の相手（右の欄の開閉・chat の `chatCommands`）
+- `ui/shownChat.ts`: キー・⌘K で見ているチャット（ピントのある画面・欄の見ているタブ）に効く操作の相手（右の欄の開閉。chat へは `shownChatSources`）
 - `ui/openTargets.ts`: 開く先 `chatWindow`（⌘K の ⌘Enter）
 
 ## 決まり

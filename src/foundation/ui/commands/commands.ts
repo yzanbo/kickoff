@@ -18,12 +18,24 @@ export interface CommandContext {
   /** 1〜9 をまとめて持つ項目（digits）をそのキーで走らせたとき、押した数字の何番目か（0 から） */
   readonly digit?: number;
 }
+/** ⌘K の行の相手（Command の paletteTarget） */
+export interface PaletteTarget {
+  /** 行の名前の後ろに「（name）」と添える相手の名前 */
+  readonly name: string;
+  /** その相手に走らせる */
+  run(): void;
+}
 /** どこでも効くキーと ⌘K に出す操作（殻が window の keydown で一覧を引いて走らせる） */
 export interface Command {
   id: string;
   title: string;
   /** ⌘K に出すまとまり（省けば ⌘K に出さない。何か入力したときだけ、行の右の薄い文に出す） */
   group?: string;
+  /**
+   * ⌘K の行の相手（走らせると効く所: いま見ているチャット・開き直すタブ）。⌘K がピントを取る前（開いたとき）に読んで行の名前に添え、
+   * 選んだら run でその相手に走らせる（⌘K を閉じたあとのピントで相手が変わらないように）。null は相手がないので ⌘K に出さない（省けば添えない）
+   */
+  paletteTarget?(ctx: CommandContext): PaletteTarget | null;
   /** ⌘K の行の印と、名前のほかに絞り込みに使う言葉 */
   icon?: ComponentType<{ size?: number }>;
   keywords?: string;

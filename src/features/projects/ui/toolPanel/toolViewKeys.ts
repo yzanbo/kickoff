@@ -1,8 +1,23 @@
-// ツールパネルの画面を開く・閉じる操作（キーの登録の一覧の項目。⌘K には出さず、利用者がキーを付けられる）。
+// ツールパネルの開閉（⌥⌘B。⌘K にも出す）と、画面を開く・閉じる操作（キーの登録の一覧の項目。⌘K には出さず（画面の行がある）、利用者がキーを付けられる）。
 // 画面の持ち主が ui/contributes.ts で toolViewContributions を出し（画面の表に入れるのと一緒に）、ツールバー（ToolBar）が受けて、ボタンを押したのと同じに動く。
 // ⌘1〜⌘9 はツールバーの上から n 番目（並べ替えると付いていく）
 import { commandHandler, commands, digitKeys } from "@/foundation/ui/commands";
 import { projectViews, type ProjectViewDef } from "@/features/projects/ui/projectViews";
+import { ToolPanelToggleIcon } from "./ToolPanelIcons";
+import { toolPanelToggles } from "./useToolPanel";
+
+/** ツールパネルの開閉（印は置く辺の向き） */
+export const toggleToolPanelCommand = commands.item({
+  id: "projects.toggleToolPanel",
+  title: "ツールパネルの開閉",
+  group: "操作",
+  icon: ToolPanelToggleIcon,
+  keywords: "つーるぱねる tsuurupaneru tsurupaneru かいへい kaihei ひらく hiraku とじる tojiru つーるばー tsuuruba tool panel toolbar toggle",
+  // ⌥ を押すと文字が変わるので、キーの位置で見る
+  keys: "alt+mod+code:KeyB",
+  evenIfHandled: true,
+  run: () => toolPanelToggles.run(),
+});
 
 /** toolViews.<画面> の項目が呼ぶ（ツールバーが出ている間だけ置く。いまのプロジェクトで出せない画面は受けない） */
 export const toolViewKeys = commandHandler<[view: string]>();

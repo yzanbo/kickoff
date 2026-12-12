@@ -6,13 +6,12 @@ import { panelTabs } from "@/features/panel/ui";
 import { settingsItems, settingsSections } from "@/features/settings/ui";
 import { projectViewTabKind } from "./chatSideView";
 import { projectViewTarget } from "./openTargets";
-import { toolViewContributions, toolViewNthCommand } from "./toolPanel/toolViewKeys";
+import { toggleToolPanelCommand, toolViewContributions, toolViewNthCommand } from "./toolPanel/toolViewKeys";
 import { basicSection, deleteSection, referencesSection } from "./settings/settingsSections";
 import { projectTrashKind, trashedProjectsItem, trashView } from "./trashView";
 import { trashKinds } from "@/features/trash/ui";
 import { toolPanelPopout, viewPopout } from "./popoutKinds";
-import { commands, keyItems } from "@/foundation/ui/commands";
-import { toolPanelToggles } from "./toolPanel/useToolPanel";
+import { keyItems } from "@/foundation/ui/commands";
 import { paletteSources } from "@/features/palette/ui";
 import { projectPaletteSource, viewPaletteSource } from "./paletteSources";
 import { appHosts } from "@/foundation/ui/shell/points";
@@ -36,14 +35,7 @@ export const contributes = [
   paletteSources.item(viewPaletteSource),
   switchViewCommand,
   toolViewNthCommand,
-  commands.item({
-    id: "projects.toggleToolPanel",
-    title: "ツールパネルの開閉",
-    // ⌥ を押すと文字が変わるので、キーの位置で見る
-    keys: "alt+mod+code:KeyB",
-    evenIfHandled: true,
-    run: () => toolPanelToggles.run(),
-  }),
+  toggleToolPanelCommand,
   ...keyItems(projectsKeys),
   // アプリのダイアログ（新しいプロジェクト・プロジェクトがないときの案内）
   ...projectsHosts.map((h) => appHosts.item(h)),

@@ -1,8 +1,20 @@
-// palette のコマンド（⌘K の操作の行に出すもの）
-import { History } from "lucide-react";
+// palette のコマンド（⌘K の操作の行に出すもの）: チャット内の文言の全文検索・最近開いたものをすべて消す
+import { History, TextSearch } from "lucide-react";
 import { commands } from "@/foundation/ui/commands";
 import { confirm } from "@/foundation/ui/kit/ask";
+import { openContentSearch } from "./index";
 import { clearRecents } from "./recents";
+
+/** キーはない（ボードの検索欄の横のボタン・⌘K の操作の行・⌘K の「チャット内の文言」から開く） */
+export const contentSearchCommand = commands.item({
+  id: "palette.contentSearch",
+  title: "チャット内の文言の全文検索",
+  group: "操作",
+  icon: TextSearch,
+  keywords: "ぜんぶんけんさく zenbunkensaku けんさく kensaku さがす sagasu もんごん mongon search full text messages grep",
+  fromPopout: "main",
+  run: openContentSearch,
+});
 
 /** 最近開いたものと使い方の点数を消す（取り消せないので確かめる。⌘K の並びは初めに戻る） */
 export const clearRecentsCommand = commands.item({

@@ -3,7 +3,7 @@
 import { IS_MAC, type KeyInput } from "@/foundation/ui/lib/keys";
 import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
 import { parse, routeProjectId } from "@/foundation/ui/navigation/router";
-import { commands, entryOf, isCommand, matchedKeyOf, readKeyOverrides, type Command, type CommandContext, type KeyEntry } from "./commands";
+import { commands, entryOf, isCommand, matchedKeyOf, readKeyOverrides, type Command, type CommandContext, type PaletteTarget, type KeyEntry } from "./commands";
 import { digitOf, type KeyCombo } from "./keyCombo";
 import { mainRequestOf, runInMainWindow, type MainCommandRequest } from "./mainWindowRequests";
 
@@ -69,11 +69,23 @@ export function runFirstMatch(
   return true;
 }
 
-/** ⌘K に出すコマンド（group があり、いまのウィンドウで走らせてよいもの。一覧の順） */
-export const paletteCommands = (): Command[] => {
-  const ctx = commandContext();
-  return commands.items().filter((c): c is Command => isCommand(c) && c.group !== undefined && allowed(c, ctx));
-};
+/** ⌘K に出すコマンドと、その相手（paletteTarget を持つコマンドだけ） */
+interface PaletteCommand {
+  readonly command: Command;
+  readonly target?: PaletteTarget;
+}
+
+/**
+ * ⌘K に出すコマンド（group があり、いまのウィンドウで走らせてよいもの。一覧の順）。相手を持つコマンドは相手を読み、相手がなければ出さない
+ * （相手はピントで決まるので、⌘K がピントを取る前に読む）
+ */
+export const paletteCommands = (ctx: CommandContext = commandContext()): PaletteCommand[] =>
+  commands.items().flatMap((c): PaletteCommand[] => {
+    if (!isCommand(c) || c.group === undefined || !allowed(c, ctx)) return [];
+    if (c.paletteTarget === undefined) return [{ command: c }];
+    const target = c.paletteTarget(ctx);
+    return target === null ? [] : [{ command: c, target }];
+  });
 
 /** そのコマンドを走らせる（⌘K・ボタンから。走らせたら true。別ウィンドウで走らせられない fromPopout の項目は、本体に頼んで true） */
 export function runCommand(id: string, ctx: Partial<CommandContext> = {}, toMain: (request: MainCommandRequest) => void = runInMainWindow): boolean {

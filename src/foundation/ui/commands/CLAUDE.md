@@ -4,7 +4,7 @@
 
 ## 地図
 - `commands.ts`: 一覧 `commands`・宣言 `localKey`・`fixedKey`・`keyItems`・場所 `placesOf`・既定 `defaultKeysOf`・いまのキー `currentKeysOf`・チップ `keyChipsOf`・判定 `matchKeyOf`・`matchDigitOf`・変える `setKeysOf`・`setEntryKeys`・`resetAllKeys`
-- `runCommands.ts`: 殻 `runCommandKey`・`commandContext`・`paletteCommands`・`runCommand`
+- `runCommands.ts`: 殻 `runCommandKey`・`commandContext`・⌘K の行 `paletteCommands`（相手は `paletteTarget`）・`runCommand`
 - `keyRules.ts`: 付ける前の守り `judgeKeys`・行の知らせ `shadowNotesOf`・`canLeaveKeys`・`isShellSpareKey`。2 回押すキーの守り `sequenceRules.ts`
 - `keyCombo.ts`: 読む `splitCombo`・判定 `matchKey`・表示 `keyLabel`・押したキーから `comboOf`・比べる `sameCombo`・1〜9 の `digitKeys`
 - 2 回押すキー: 書き方 `keySteps.ts`（`doubleTap`・`keySequence`）・待つ・走らせる `keySequences.ts`（`pendingStep`・`runSequenceKey`・`runDoubleTap`）
@@ -18,9 +18,9 @@
 - 既定のキーは、どこでも効くキーどうし（`when` が違っても）・同じ場所どうしでぶつけない（`registry.test.ts`）。変える所は付ける前に `judgeKeys` を通す。
 - 判定と表示は、いまのキー（変えたキー → 既定）を読む。描く中は `useKeyOverrides` の値を `keyLabelsOf`・`holdsKeyOf` に渡す。変換中のキーに合わない。
 - キーのある操作のメニューの項目・ボタンは `command` に渡す（`MenuItem`・`IconButton`。ほかは `useCommandKeyProps`）。押す操作がキーと違えば渡さない。
-- Monaco は `subscribeKeyOverrides` で付け直す。比べるのは `sameCombo`。
+- Monaco は `subscribeKeyOverrides` で付け直す。
 - エディタ・ターミナルは `registerKeyPlaces` で要素と場所を登録し（Monaco は files の `attachKeyPlaces`、CodeMirror は `places`、ターミナルは `isShellSpareKey`）、中はその場所のキーのほかは、どこでも効くキーが先。`shadowsEverywhere` の `fixedKey` は部品が使わなくても止める。
 - メニューの操作は `shell/appMenu.ts`。入れ子の文書が使わないキー（F キー・矢印などは除く）はメニューから渡し直す（枠は `keyForwardingFrameProps`。Esc は囲むダイアログを閉じる）。
 - 2 回押すキー（`"shift shift"`・`"mod+k mod+s"`）はどこでも効く操作だけ・1 つ目は ⌘⌥⌃ 付き・メニューに出さない。2 つ目は時間切れなしで待ち、Esc でやめ、合わないキーは捨てる。待つ間は入れ子の文書のキーもメインプロセスが受ける（`setKeyWait`）。修飾キー 2 回は `@shared/foundation/doubleTap`。
 - 1〜9 をまとめる項目は `digits` と `digitKeys`（`ctx.digit`・`matchDigitOf`）。修飾キーはちょうど書いたものだけ（mod は Mac で ⌘）。
-- 効くウィンドウは `windows`。`fromPopout: "main"` は別ウィンドウで走らせられなければ本体で。
+- 効くウィンドウは `windows`。`fromPopout: "main"` は走らせられなければ本体で。

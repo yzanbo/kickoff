@@ -2,6 +2,7 @@
 // ⌘R いま見ているものを取り直す・⌥⌘I 開発者ツール（この 2 つはアプリのメニューの「表示」にも置く）。
 // 土台の部品（メニュー・木・検索の欄など）が自分で判定する、その場所だけで効くキーの宣言と、アプリのメニュー・Mac のキー（見るだけ）も、
 // 土台は contributes.ts を持てないのでここで一覧に入れる
+import { SaveAll } from "lucide-react";
 import { DEVTOOLS_MENU_ID } from "@shared/foundation/ipc";
 import { commandHandler, commands, devtoolsOfFocused, keyItems, REFRESH_COMMAND_ID, refreshFocused, type CommandContext } from "@/foundation/ui/commands";
 import { saveAll } from "@/foundation/ui/document/unsaved";
@@ -34,7 +35,16 @@ export const appCommands = [
     },
   }),
   // このウィンドウで開いている、まだ保存していないノート・ファイルをまとめて保存する
-  commands.item({ id: "document.saveAll", title: "すべて保存", keys: "mod+shift+s", windows: "both", run: () => void saveAll() }),
+  commands.item({
+    id: "document.saveAll",
+    title: "すべて保存",
+    group: "操作",
+    icon: SaveAll,
+    keywords: "すべて subete ぜんぶ zenbu ほぞん hozon save all",
+    keys: "mod+shift+s",
+    windows: "both",
+    run: () => void saveAll(),
+  }),
   commands.item({ id: "navigation.back", title: "前の画面", keys: "mod+[", when: outsideDialogs, run: () => historySteps.run(-1) }),
   commands.item({ id: "navigation.forward", title: "次の画面", keys: "mod+]", when: outsideDialogs, run: () => historySteps.run(1) }),
   commands.item({

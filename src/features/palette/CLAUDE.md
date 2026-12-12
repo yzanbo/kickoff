@@ -3,13 +3,13 @@
 キーで開いて探して移る一覧（⌘K）。開くのはコマンド `palette.open`（`ui/contributes.ts`）。受け入れ: `docs/features.md` の `LST-`。
 
 ## 地図
-- `ui/CommandPalette`（描く）・`ui/usePaletteState.ts`（状態と操作）・`ui/sources.ts`: 探す対象 `paletteSources`（持ち主が登録: プロジェクト・チャット・ノート・画面・中の文。操作の行は `group` を持つコマンド）
+- `ui/CommandPalette`（描く）・`ui/usePaletteState.ts`（状態と操作）・`ui/sources.ts`: 探す対象 `paletteSources`（持ち主が登録。操作の行は `group` を持つコマンド）
 - `ui/arrangeModel.ts`: 行の並べ方（打った言葉との合い方の点数の順。照合は `@shared/foundation/search/nameMatch` で、AI の探すツールも同じ関数を使う）
 - `ui/pillModel.ts`: ピル（探す対象の付け外し）の計算。`ui/commandSources.ts`: 「操作」のピル（palette 自身が登録。行は `ui/commandSource.tsx`）
 - 最近開いたもの: 覚える所 `ui/recents.ts`（`recordOpened`・`useOpenedHere`）・計算 `ui/recentModel.ts`・何も打たないときの行 `ui/recentItems.tsx`・見出し `ui/idleModel.ts`
 - 行 `ui/PaletteRow.tsx`（右クリック・下の案内も）・計算 `ui/rowModel.ts`・⌘Enter `ui/keys.ts`
-- チャットの中の文言の全文検索は `@/features/conversation/ui/search/SearchPanel`（開く関数 `openContentSearch`）
-- ⇧⌘A（作業中・回答待ち・未読・下書き）は `@/features/chatList/ui/activeChats/`
+- 中の文言の全文検索は conversation の `search/SearchPanel`（開く `openContentSearch`）
+- ⇧⌘A は chatList の `activeChats/`
 
 ## 決まり
 - 探す対象は `paletteSources` で受ける（palette は機能を読まない）。ノートの一覧は探す対象に入れたときだけ読む。
@@ -24,4 +24,5 @@
 
 ## 落とし穴
 - ↑↓ で選んだ行は見える所へ寄せる。
+- 操作の行は開いたときに 1 回読む（ピントが ⌘K に移ると、見ているチャット・欄の相手が分からなくなる）。
 - テスト: `ui/arrangeModel.test.ts`・`ui/idleModel.test.ts`・`ui/pillModel.test.ts`・`ui/recentModel.test.ts`・`ui/rowModel.test.ts`・`@shared/foundation/search/nameMatch.test.ts`。

@@ -1,4 +1,5 @@
 // サイドバーのコマンド: ⌘B 開閉・⌃Tab ⌥⌘← → 前後のプロジェクト・⌃1〜9 n 番目のプロジェクト・次・前のチャットを開く
+import { PanelLeft } from "lucide-react";
 import { commandHandler, commands, digitKeys } from "@/foundation/ui/commands";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { storage } from "./storage";
@@ -14,7 +15,15 @@ export const chatSteps = commandHandler<[step: 1 | -1]>();
 const arrowStep = (step: -1 | 1, vertical: boolean) => () => projectMoves.run({ step, wrap: false, vertical });
 
 export const sidebarCommands = [
-  commands.item({ id: "sidebar.toggle", title: "サイドバーの開閉", keys: "mod+b", run: () => writeSetting(storage.settings.open, !readSetting(storage.settings.open)) }),
+  commands.item({
+    id: "sidebar.toggle",
+    title: "サイドバーの開閉",
+    group: "操作",
+    icon: PanelLeft,
+    keywords: "さいどばー saidoba saidobaa かいへい kaihei ひらく hiraku とじる tojiru かくす kakusu sidebar toggle",
+    keys: "mod+b",
+    run: () => writeSetting(storage.settings.open, !readSetting(storage.settings.open)),
+  }),
   // ⌃Tab で次、⌃⇧Tab で前（ブラウザのタブと同じく、端まで来たら反対の端へ回る）
   commands.item({ id: "sidebar.nextProject", title: "次のプロジェクト", keys: "ctrl+Tab", windows: "both", run: () => projectMoves.run({ step: 1, wrap: true, vertical: false }) }),
   commands.item({ id: "sidebar.prevProject", title: "前のプロジェクト", keys: "ctrl+shift+Tab", windows: "both", run: () => projectMoves.run({ step: -1, wrap: true, vertical: false }) }),

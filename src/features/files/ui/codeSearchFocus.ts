@@ -1,6 +1,7 @@
 // ⌘⇧F でツールパネルの検索の欄にピントを置く頼み（コマンド files.codeSearch が検索の画面を見せてから頼む）と、フォルダー内を検索する頼み。
 // もう開いている検索欄には知らせで、これから開く検索欄（画面を移った直後）は描いたときに受け取る
 
+import { Search } from "lucide-react";
 import { commands } from "@/foundation/ui/commands";
 import { createRequest } from "@/foundation/ui/store";
 import { open } from "@/foundation/ui/navigation/open";
@@ -25,6 +26,9 @@ export const folderSearch = createRequest<{ projectId: number; folder: string }>
 export const codeSearchCommand = commands.item({
   id: "files.codeSearch",
   title: "プロジェクトのファイルの中を探す",
+  group: "操作",
+  icon: Search,
+  keywords: "けんさく kensaku さがす sagasu ふぁいる fairu こーど koodo コード search find in files grep code",
   keys: "mod+shift+f",
   windows: "both",
   fromPopout: "main",

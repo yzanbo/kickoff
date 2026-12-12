@@ -160,3 +160,31 @@ test("アプリの根: 置く物が前の App・PopoutApp の並び（order）�
   assert.deepEqual(placed("popout"), ["coreStatusNotice", "prNoticeRequests", "dbUnlock"]);
   assert.deepEqual(appHosts.items().flatMap((h) => (h.dialog ? [h.dialog.id] : [])).sort(), ["activeChats", "commandPalette", "contentSearch", "newProject", "noProjectsGuide", "settings", "snippetForm"]);
 });
+
+test("⌘K に出す操作の線引き: group を持つのは、どこで開いても同じ結果の操作と、相手（いま見ているチャット・⌘K を開く前の欄で開き直すタブ）を添える操作だけ。漢字の名前には読み、どれにも英字の言葉がある", async () => {
+  useTestContributions(registryContributions());
+  const { commands, isCommand } = await import("@/foundation/ui/commands");
+  const listed = commands.items().filter(isCommand).filter((c) => c.group !== undefined);
+  // ピントのある所に効く操作（タブを閉じる・ページの中を探すなど）・移動・⌘K 自身・選ぶのをやめる・ツールパネルの画面の開閉（画面の行がある）は出さない
+  const anywhere = [
+    ["chat.new", "notes.newNote", "terminal.new"],
+    ["settings.open", "settings.shortcuts", "chatList.activeChats", "palette.contentSearch", "files.codeSearch", "ports.open"],
+    ["allViews.projects", "allViews.notes", "allViews.github", "allViews.docker", "allViews.changes", "allViews.db"],
+    ["sidebar.toggle", "projects.toggleToolPanel", "terminal.toggleBottom", "projects.switchBoardChats", "conversation.toggleHeaderRow", "notes.toggleHiddenFiles"],
+    ["document.saveAll", "palette.clearRecents"],
+  ].flat();
+  const aimed = ["chat.newChild", "chat.rename", "chat.archive", "chatPanel.toggleSide", "panel.reopenClosedTab"];
+  assert.deepEqual(
+    listed.filter((c) => c.paletteTarget === undefined).map((c) => c.id).sort(),
+    [...anywhere].sort(),
+  );
+  assert.deepEqual(
+    listed.filter((c) => c.paletteTarget !== undefined).map((c) => c.id).sort(),
+    [...aimed].sort(),
+  );
+  const words = (c: (typeof listed)[number]) => c.keywords ?? "";
+  assert.deepEqual(
+    listed.filter((c) => (/\p{Script=Han}/u.test(c.title) && !/[ぁ-ゖ]/.test(words(c))) || !/[a-z]/i.test(words(c))).map((c) => c.id),
+    [],
+  );
+});

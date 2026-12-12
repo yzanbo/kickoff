@@ -6,7 +6,7 @@ import { panelKeys } from "./keys";
 import { focusedPanelKey } from "./panelHost";
 import { splitShownTab } from "./state/actions";
 import { closeFocusedTabOrWindow } from "./state/closeTabs";
-import { reopenClosedTab } from "./state/closedTabs";
+import { reopenClosedTabCommand } from "./commands";
 import { popOutFocusedTab } from "./tabs/popOutTab";
 import { showNeighborTab } from "./tabs/neighborTab";
 
@@ -26,7 +26,7 @@ export const contributes = [
   commands.item({ id: "panel.nextTab", title: "次のタブ", keys: "mod+}", windows: "both", run: () => showNeighborTab(1) }),
   commands.item({ id: "panel.previousTab", title: "前のタブ", keys: "mod+{", windows: "both", run: () => showNeighborTab(-1) }),
   // ピントのある欄で、×・⌘W・タブのメニューで閉じたタブを、閉じた順の逆に元の位置へ（このウィンドウの中だけ覚える）
-  commands.item({ id: "panel.reopenClosedTab", title: "閉じたタブを開き直す", keys: "shift+mod+t", windows: "both", run: () => reopenClosedTab() }),
+  reopenClosedTabCommand,
   // ピントのある欄で見ているタブを、タブの右クリックの「別ウィンドウで開く」と同じに開く（既定のキーはない）
   commands.item({ id: "panel.popOutTab", title: "タブを別ウィンドウで開く", windows: "both", run: () => popOutFocusedTab() }),
   commands.item({
