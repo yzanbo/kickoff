@@ -62,7 +62,8 @@ export function ToolViewBody({ project, def, frame, windowed }: { project: Proje
   const maximize = frame?.maximize;
   return (
     // ⌘R で取り直すボタンを探す範囲（kit/refreshKey）
-    <div className="tool-view" {...refreshScopeProps}>
+    // data-tool-view は ⌘K から開いたときのピントの先（toolBarViews.ts）
+    <div className="tool-view" data-tool-view={def.id} tabIndex={-1} {...refreshScopeProps}>
       <div className="tool-view-head bar">
         {maximize && <MaximizeButton state={maximize} />}
         <strong className="tool-view-title">{def.tip ?? def.label}</strong>

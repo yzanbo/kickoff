@@ -6,7 +6,7 @@ import { panelTabs } from "@/features/panel/ui";
 import { settingsItems, settingsSections } from "@/features/settings/ui";
 import { projectViewTabKind } from "./chatSideView";
 import { projectViewTarget } from "./openTargets";
-import { toolViewContributions } from "./toolPanel/toolViewKeys";
+import { toolViewContributions, toolViewNthCommand } from "./toolPanel/toolViewKeys";
 import { basicSection, deleteSection, referencesSection } from "./settings/settingsSections";
 import { projectTrashKind, trashedProjectsItem, trashView } from "./trashView";
 import { trashKinds } from "@/features/trash/ui";
@@ -14,7 +14,7 @@ import { toolPanelPopout, viewPopout } from "./popoutKinds";
 import { commands, keyItems } from "@/foundation/ui/commands";
 import { toolPanelToggles } from "./toolPanel/useToolPanel";
 import { paletteSources } from "@/features/palette/ui";
-import { projectPaletteSource } from "./paletteSources";
+import { projectPaletteSource, viewPaletteSource } from "./paletteSources";
 import { appHosts } from "@/foundation/ui/shell/points";
 import { projectsHosts } from "./appHosts";
 import { toolViewHosts } from "./toolPanel/toolViewOpenRequests";
@@ -33,7 +33,9 @@ export const contributes = [
   popoutKinds.item(toolPanelPopout),
   popoutKinds.item(viewPopout),
   paletteSources.item(projectPaletteSource),
+  paletteSources.item(viewPaletteSource),
   switchViewCommand,
+  toolViewNthCommand,
   commands.item({
     id: "projects.toggleToolPanel",
     title: "ツールパネルの開閉",

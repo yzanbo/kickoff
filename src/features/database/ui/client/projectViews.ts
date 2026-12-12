@@ -1,11 +1,12 @@
 // database がプロジェクトの画面の表（projectViews）に出す画面: DB クライアント（この Mac のアプリの中だけ）
 import { Database } from "lucide-react";
+import { DATABASE_VIEW_NAME } from "@shared/database/viewNames";
 import type { ProjectViewDef } from "@/features/projects/ui";
 import { DatabaseViewPage } from "./projectViewPages";
 
 export const databaseView: ProjectViewDef = {
   id: "db",
-  label: "DB",
+  ...DATABASE_VIEW_NAME,
   tip: "DB クライアント",
   icon: Database,
   group: "db",

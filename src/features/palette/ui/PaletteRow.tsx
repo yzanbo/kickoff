@@ -43,7 +43,7 @@ export function PaletteRow({
           {item.hintMark}
           <span className="palette-hint-text">{item.hint}</span>
         </span>
-        <span className="palette-keys">{item.keys ?? (item.keyCommand !== undefined && <KeyHint command={item.keyCommand} />)}</span>
+        <span className="palette-keys">{item.keys !== undefined ? item.keys : item.keyCommand !== undefined && <KeyHint command={item.keyCommand} />}</span>
       </button>
       {bindable && <IconButton icon={Keyboard} size="sm" label="キーを付ける" className="palette-bind" onClick={onBindKey} />}
     </li>

@@ -93,6 +93,8 @@ export interface ProjectViewDef {
   /** URL の画面の名前・ツールパネルの中身の値（"board"・"files"…） */
   id: string;
   label: string;
+  /** 探すときのほかの言い方（読み・英語。⌘K と AI の探すツール。名前と一緒に @shared/<機能>/viewNames.ts に置く） */
+  words?: readonly string[];
   /** 乗せたときの名前（label より長く言うとき） */
   tip?: string;
   icon: LucideIcon;

@@ -3,6 +3,7 @@ import { isCommonProject } from "@shared/projects/kinds";
 import { commonFirst } from "@shared/projects/order";
 import type { PaletteItem } from "@/features/palette/ui";
 import { ProjectMark } from "./ProjectMark";
+import { projectRecentRef } from "./recentRefs";
 import { useProjects } from "./stores/projects";
 
 
@@ -21,7 +22,16 @@ export function useProjectItems(enabled: boolean, query: string): readonly Palet
     }
   }
   for (const p of projects) {
-    items.push({ key: `p-${p.id}`, label: p.name, text: p.name, hint: isCommonProject(p) ? "共通のチャット" : "プロジェクト", icon: <ProjectMark project={p} />, route: { name: "project", id: p.id, tab: "board" } });
+    items.push({
+      key: `p-${p.id}`,
+      label: p.name,
+      text: p.name,
+      hint: isCommonProject(p) ? "共通のチャット" : "プロジェクト",
+      icon: <ProjectMark project={p} />,
+      // ボードを開いたもの（最近開いたもの・使い方の点数）
+      recent: projectRecentRef(p.id),
+      route: { name: "project", id: p.id, tab: "board" },
+    });
   }
   return items;
 }

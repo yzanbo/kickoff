@@ -1,5 +1,6 @@
 // プロジェクトの画面の表（projectViews）のゴミ箱（Kickoff のゴミ箱。消したものを 3 日取っておき、元に戻せる。trash は projects より下の機能なので projects が出す）
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
+import { TRASH_VIEW_NAME } from "@shared/projects/viewNames";
 import { FolderGit2, Trash2 } from "lucide-react";
 import type { SettingsItemDef } from "@/features/settings/ui";
 import { TRASH_SETTINGS_SECTION, type TrashKindView } from "@/features/trash/ui";
@@ -9,7 +10,7 @@ import { TrashViewPage } from "./trashViewPage";
 
 export const trashView: ProjectViewDef = {
   id: "trash",
-  label: "ゴミ箱",
+  ...TRASH_VIEW_NAME,
   tip: `ゴミ箱（${TRASH_KEEP_DAYS} 日で消えます）`,
   icon: Trash2,
   group: "trash",

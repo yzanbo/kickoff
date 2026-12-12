@@ -9,6 +9,7 @@ import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { navigate } from "@/foundation/ui/navigation/router";
 import { openShortcutRow } from "@/features/settings/ui";
 import { arrangePaletteItems, type PaletteGroup } from "./arrangeModel";
+import { idleRows } from "./idleModel";
 import { paletteKeys } from "./keys";
 import type { PaletteItem } from "./paletteItem";
 import { onPills, pillsToStore } from "./pillModel";
@@ -20,6 +21,8 @@ import { familyOf, paletteSources, type PaletteNamedSource, type PaletteSource, 
 import { storage } from "./storage";
 
 export const isNamed = (s: PaletteSource): s is PaletteNamedSource => "useItems" in s;
+/** 見出しのない並び（打ったとき） */
+const NO_HEADS: ReadonlyMap<number, string> = new Map();
 const isText = (s: PaletteSource): s is PaletteTextSource => "search" in s;
 
 export function usePaletteState() {
@@ -49,17 +52,28 @@ export function usePaletteState() {
   const [more, setMore] = useState(false);
 
   // 名前で探す対象ごとの行（対象の順。OFF のピルの対象は、何も打たないときも出さない）
-  const groups: PaletteGroup[] = sources
-    .filter(isNamed)
-    .filter((s) => targets.includes(s.id))
-    .map((s) => ({ id: s.id, items: namedBy[s.id] ?? [] }));
-  const items = typed
-    ? arrangePaletteItems(groups, texts.results, query, (item) => (item.recent ? usageBoost(recents, picks, recentKey(item.recent), query, now) : 0))
-    : recentItems(
-        recents,
-        groups.flatMap((g) => g.items),
-        { shown, more, onMore: () => setMore(true) },
+  const named = sources.filter(isNamed).filter((s) => targets.includes(s.id));
+  const groups: PaletteGroup[] = named.map((s) => ({ id: s.id, items: namedBy[s.id] ?? [] }));
+  // 打ったときは合い方の順（最近開いたものにだけ出す行は除く）。何も打たないときは最近開いたもの、その下に見出しを持つ対象の行（heads は見出しの位置）
+  const idle = typed
+    ? null
+    : idleRows(
+        recentItems(
+          recents,
+          groups.flatMap((g) => g.items),
+          { shown, more, onMore: () => setMore(true) },
+        ),
+        named.flatMap((s) => (s.idleHeading === undefined ? [] : [{ id: s.id, heading: s.idleHeading, rows: namedBy[s.id] ?? [] }])),
       );
+  const items =
+    idle?.items ??
+    arrangePaletteItems(
+      groups.map((g) => ({ ...g, items: g.items.filter((item) => !item.recentOnly) })),
+      texts.results,
+      query,
+      (item) => (item.recent ? usageBoost(recents, picks, recentKey(item.recent), query, now) : 0),
+    );
+  const heads = idle?.heads ?? NO_HEADS;
 
   /** 行を選んだとき（inWindow は ⌘Enter・右クリックの「別ウィンドウで開く」。別ウィンドウで開けない行では Enter と同じ） */
   function go(item: PaletteItem | undefined, { inWindow = false }: { inWindow?: boolean } = {}) {
@@ -111,5 +125,5 @@ export function usePaletteState() {
     .filter((s) => targets.includes(s.id))
     .map((s) => s.label)
     .join("・")}を検索`;
-  return { sources, query, setQuery, typed, modal, pillSources, targets, togglePills, report, texts, items, go, nav, onInputKey, bindKey, openMenu, rowMenu, placeholder };
+  return { sources, query, setQuery, typed, modal, pillSources, targets, togglePills, report, texts, items, heads, go, nav, onInputKey, bindKey, openMenu, rowMenu, placeholder };
 }

@@ -67,9 +67,10 @@ export const inToolPanelWindow = (): boolean => parsePopout(location.hash)?.kind
  * そのプロジェクトの画面をツールパネルで見せる（ボード・チャット以外の画面はどれもここで開く。ファイル・ノートなら request で開くよう頼む）。
  * ツールパネルは真ん中のプロジェクトのものなので、真ん中が別のプロジェクト・全プロジェクトの画面なら、先にそのプロジェクトのボードへ移る。
  * 閉じていれば開き、別ウィンドウへ移していればそのウィンドウで開いて前に出す（頼みはそのウィンドウへ送る）。
- * ほかの別ウィンドウから頼まれたらメインのウィンドウに送る（ツールパネルの別ウィンドウの中なら、そのウィンドウで開く）
+ * ほかの別ウィンドウから頼まれたらメインのウィンドウに送る（ツールパネルの別ウィンドウの中なら、そのウィンドウで開く）。
+ * toWindow: ツールパネルの別ウィンドウで開く（右上のツールパネルのボタンの既定の動きが別ウィンドウのときに、ツールバーのアイコンと同じ所へ開く ⌘K）
  */
-export function openToolView(projectId: number, view: ToolView, request: ToolViewOpenRequest | null = null, { replace }: { replace?: boolean } = {}): void {
+export function openToolView(projectId: number, view: ToolView, request: ToolViewOpenRequest | null = null, { replace, toWindow }: { replace?: boolean; toWindow?: boolean } = {}): void {
   const popout = parsePopout(location.hash);
   if (popout?.kind === "side") {
     writeSetting(storage.settings.sideView(projectId), view);
@@ -78,7 +79,7 @@ export function openToolView(projectId: number, view: ToolView, request: ToolVie
   }
   if (popout) return postToMainWindow("toolViewShow", { projectId, view, request });
   if (routeProjectId(parse(location.hash)) !== projectId) navigate({ name: "project", id: projectId, tab: "board" }, { replace });
-  showToolView(projectId, view);
+  showToolView(projectId, view, { toWindow });
   if (!request) return;
   if (sidePanelsHandedOut()) postWindowMessage("toolViewOpenRequest", { projectId, request });
   else requestToolViewOpen(projectId, request);

@@ -16,6 +16,8 @@ export interface PaletteItem {
   recent?: RecentRef;
   /** 選んでも ⌘K を閉じない（「もっと見る」） */
   stay?: boolean;
+  /** 何も打たないときの「最近開いたもの」にだけ出す（ほかのプロジェクトの画面・「全〇〇」の画面。打ったときの結果と、見出しの下の並びには出さない） */
+  recentOnly?: boolean;
   /** 右の薄い文の前に置く印（プロジェクトの印） */
   hintMark?: ReactNode;
   /** 名前のすぐ後ろに並べるチップ（チャットのグループと作業場所） */
@@ -26,7 +28,7 @@ export interface PaletteItem {
   run?: () => void;
   /** 別ウィンドウで開く（⌘Enter・右クリック。省いた行は別ウィンドウで開けず、⌘Enter は Enter と同じ） */
   openInWindow?: () => void;
-  /** 行の右端に出すキー（省けば keyCommand のいまのキー。どちらもなければ出さない） */
+  /** 行の右端に出すキー（省けば keyCommand のいまのキー。null ならキーを出さない） */
   keys?: ReactNode;
   /** 「キーを付ける」で開く、キーの登録の一覧の項目の id（画面・操作の行だけ。設定の「ショートカット」のその行を開く） */
   keyCommand?: string;

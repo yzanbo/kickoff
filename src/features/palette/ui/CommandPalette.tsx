@@ -11,7 +11,7 @@ import "./CommandPalette.css";
 
 /**
  * ⌘K: 持ち主の機能が出した探す対象（paletteSources）を名前で（選べば中身の文でも）探して移動する。
- * 何も打たないときは最近開いたもの（いま見ているものを除く）、打ったときは合い方と使い方の点数の順（状態と操作は ./usePaletteState.ts）。
+ * 何も打たないときは最近開いたもの（いま見ているものを除く）とこのプロジェクトの画面、打ったときは合い方と使い方の点数の順（状態と操作は ./usePaletteState.ts）。
  * 行は ./PaletteRow.tsx（右端のキー・「キーを付ける」・右クリック）、一覧の下は選んでいる行で使えるキーの案内
  */
 export function CommandPalette({ onClose }: { onClose: () => void }) {
@@ -56,22 +56,24 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
         <NamedRows key={s.id} id={s.id} enabled={p.targets.includes(s.id)} query={p.query} onItems={p.report} />
       ))}
       {items.length === 0 && !p.texts.loading && <li className="palette-empty">{p.typed ? "見つかりません" : "最近開いたものはまだありません（打って探せます）"}</li>}
-      {!p.typed && items.length > 0 && (
-        <li className="palette-group" role="presentation">
-          最近開いたもの
-        </li>
-      )}
       {items.map((item, i) => (
-        <PaletteRow
-          key={item.key}
-          item={item}
-          active={i === nav.index}
-          optionProps={nav.optionProps(i)}
-          onHover={() => nav.setIndex(i)}
-          onPick={() => p.go(item)}
-          onMenu={(e) => p.openMenu(e, item, i)}
-          onBindKey={() => p.bindKey(item)}
-        />
+        <Fragment key={item.key}>
+          {/* 何も打たないときの見出し（最近開いたもの・このプロジェクトの画面） */}
+          {p.heads.has(i) && (
+            <li className="palette-group" role="presentation">
+              {p.heads.get(i)}
+            </li>
+          )}
+          <PaletteRow
+            item={item}
+            active={i === nav.index}
+            optionProps={nav.optionProps(i)}
+            onHover={() => nav.setIndex(i)}
+            onPick={() => p.go(item)}
+            onMenu={(e) => p.openMenu(e, item, i)}
+            onBindKey={() => p.bindKey(item)}
+          />
+        </Fragment>
       ))}
       {p.rowMenu && <PaletteRowMenu {...p.rowMenu} />}
     </PaletteDialog>

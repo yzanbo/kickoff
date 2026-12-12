@@ -17,6 +17,8 @@ interface PaletteSourceBase {
 export interface PaletteNamedSource extends PaletteSourceBase {
   /** ピルの仲間（省けば名前。ファイル・コミットなど画面の中のものは inView） */
   family?: Exclude<PaletteFamily, "text">;
+  /** 何も打たないとき、最近開いたものの下にこの見出しで行を並べる（画面の「このプロジェクトの画面」。recentOnly の行は除く） */
+  idleHeading?: string;
   useItems(enabled: boolean, query: string): readonly PaletteItem[];
 }
 

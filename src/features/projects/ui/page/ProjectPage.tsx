@@ -13,6 +13,8 @@ import { useIsCommonProject } from "@/features/projects/ui/currentProject";
 import { ProjectViewHost } from "@/features/projects/ui/ProjectViewHost";
 import { fieldScopeProps } from "@/foundation/ui/lib/fieldMemory";
 import { WindowHeaderContent } from "@/foundation/ui/shell/WindowHeaderContent";
+import { useOpenedHere } from "@/features/palette/ui";
+import { projectRecentRef } from "@/features/projects/ui/recentRefs";
 
 interface ProjectPageProps {
   id: number;
@@ -40,6 +42,8 @@ function ProjectPageBody({ id, tab: routeTab, focus }: ProjectPageProps) {
   const common = useIsCommonProject(id);
   const tab: ProjectViewId = resolveProjectView(routeTab, common)?.id ?? "board";
   const view = resolveProjectView(tab, common);
+  // ボードを見せている間は ⌘K の最近開いたものに覚える（チャットはチャットの画面が覚える）
+  useOpenedHere(tab === "board" ? projectRecentRef(id) : null);
   const [editing, setEditing] = useState(false);
   if (error && !shown) return <div className="page error">{error}</div>;
   if (!shown) return <div className="page muted">読み込み中…</div>;

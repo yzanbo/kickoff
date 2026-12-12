@@ -1,5 +1,7 @@
 import { Suspense } from "react";
 import type { AllViewId } from "@/foundation/ui/navigation/router";
+import { useOpenedHere } from "@/features/palette/ui";
+import { allViewRecentRef } from "@/features/projects/ui/recentRefs";
 import { AllViewContext, resolveAllView } from "./allViews";
 
 /**
@@ -8,6 +10,8 @@ import { AllViewContext, resolveAllView } from "./allViews";
  */
 export function AllViewHost({ id }: { id: AllViewId }) {
   const view = resolveAllView(id);
+  // 見せている画面を ⌘K の最近開いたものに覚える（いま見ている間は最近開いたものから除く）
+  useOpenedHere(view ? allViewRecentRef(view.id) : null);
   if (!view) return null;
   const { Page } = view;
   return (
