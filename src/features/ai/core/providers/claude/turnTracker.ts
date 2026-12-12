@@ -26,14 +26,14 @@ export interface TrackerNotes {
 }
 
 /**
- * Auto mode が安全確認なしで断った呼び出しがあれば、その訳の文（なければ null）。
+ * 安全確認なしで断った呼び出し（auto_mode_unchecked）があれば、その訳の文（なければ null）。
  * このセッションでは確認が動かない（no_check_in_session）は送り直しても変わらないので、障害（no_verdict）より先に伝える
  */
 function autoModeUnchecked(final: SDKResultMessage): string | null {
   const kinds = new Set((final.permission_denials ?? []).flatMap((d) => (d.auto_mode_unchecked ? [d.auto_mode_unchecked] : [])));
   if (kinds.size === 0) return null;
   const kind = kinds.has("no_check_in_session") ? "no_check_in_session" : [...kinds][0];
-  return AUTO_MODE_UNCHECKED_REASONS[kind] ?? `Auto mode の安全確認が動かず、Claude Code がツールの呼び出しを断りました（${kind}）`;
+  return AUTO_MODE_UNCHECKED_REASONS[kind] ?? `安全確認を通らないまま、Claude Code がツールの呼び出しを断りました（${kind}）`;
 }
 
 /** 実行の終わり方（thrown = 繰り返しが例外で終わった） */

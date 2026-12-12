@@ -135,6 +135,10 @@ test("createTurnTracker: Auto mode が安全確認なしで断ったら、最後
   noCheck.note(result({ is_error: true, result: "x", permission_denials: [denial("t-1", "no_verdict"), denial("t-2", "no_check_in_session")] }));
   assert.match(noCheck.result({ aborted: false }).error ?? "", /このセッションでは動かない/, "送り直しても変わらない訳を先に伝える");
 
+  const nobody = createTurnTracker(null);
+  nobody.note(result({ is_error: true, result: "x", permission_denials: [denial("t-1", "nobody_to_ask")] }));
+  assert.match(nobody.result({ aborted: false }).error ?? "", /聞ける相手がいなかった/, "Auto mode の外の訳は Auto mode の文にしない");
+
   const unknown = createTurnTracker(null);
   unknown.note(result({ is_error: true, result: "x", permission_denials: [denial("t-1", "new_kind")] }));
   assert.match(unknown.result({ aborted: false }).error ?? "", /（new_kind）$/);

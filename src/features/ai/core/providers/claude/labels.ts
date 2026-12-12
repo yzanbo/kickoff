@@ -51,12 +51,14 @@ export const FAST_MODE_REASONS: Record<string, string> = {
 };
 
 /**
- * Auto mode が安全確認なしでツールの呼び出しを断ったときの文（SDK の permission_denials の auto_mode_unchecked）。
- * 断ったのは危ないと判断したからではないので、何をすれば進むかを書く
+ * Claude Code が安全確認なしでツールの呼び出しを断ったときの文（SDK の permission_denials の auto_mode_unchecked）。
+ * Auto mode の確認が動かなかったとき（no_check_in_session・no_verdict）と、Auto mode の外で人の承認が要ったのに聞ける相手がいなかったとき（nobody_to_ask。
+ * Kickoff はいつも canUseTool で聞くので、ふだんは来ない）がある。断ったのは危ないと判断したからではないので、何をすれば進むかを書く
  */
 export const AUTO_MODE_UNCHECKED_REASONS: Record<string, string> = {
   no_check_in_session: "Auto mode の安全確認がこのセッションでは動かないため、Claude Code がツールの呼び出しを断りました。権限モードを替えて送り直してください",
   no_verdict: "Auto mode の安全確認が答えを返さなかったため（障害など）、Claude Code がツールの呼び出しを断りました。少し待って送り直してください",
+  nobody_to_ask: "人の承認が要るツールの呼び出しでしたが、聞ける相手がいなかったため、Claude Code が断りました。送り直してください",
 };
 
 /** 結果の subtype（失敗の種類）の文 */
