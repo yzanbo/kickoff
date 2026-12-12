@@ -7,8 +7,6 @@ import type { GitHubRemote } from "@shared/git/types";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import type { Project } from "@shared/projects/types";
 import { githubSearchQuery } from "@shared/github/searchQuery";
-import { isFileOfRepo, repoFileOfUrl } from "@shared/github/repoImage";
-import { imageFileType, isIcnsFile } from "@shared/files/imageFiles";
 import { errorMessage } from "@shared/foundation/errors";
 import { Invalid, NotFound } from "@/foundation/core/errors";
 import type { RemoteGit } from "@/foundation/core/workplace/kit";
@@ -18,6 +16,7 @@ import { isGitWorkTree } from "@/foundation/core/workplace/reads";
 import { checkoutPullMain, checkoutPullWorktree } from "./pullWorktree";
 import { ttlCache } from "@/foundation/core/system/ttlCache";
 import { ghApi, type GitHubApi, type GitHubContext } from "./ghApi";
+import { readRepoImage } from "./repoImage";
 import { DETAIL_QUERY, META_QUERY, SEARCH_QUERY, TIMELINE_MAX_PAGES, TIMELINE_MORE_QUERY, VIEWER_QUERY } from "./queries";
 import { approvalCount, connectionNodes, nextCursor, toCheck, toItem, toLinkedPulls, toMergeAbility, toMergeState, toPullFile, toThreads, toTimeline, toUser, toViewer } from "./normalize";
 
@@ -28,8 +27,6 @@ const LIST_KEEP_MS = 5 * 60_000;
 /** 中身を覚えておく間と数（開き直したときのつなぎの表示だけに使う） */
 const DETAIL_KEEP_MS = 10 * 60_000;
 const DETAIL_KEEP_MAX = 50;
-/** 本文の画像（リポジトリの中のファイル）の大きさの上限 */
-const GITHUB_IMAGE_MAX_BYTES = 10 * 1024 * 1024;
 /** PR の変更したファイルを読む上限（100 件ずつ 30 回 = GitHub の 3,000 件） */
 const FILE_PAGES = 30;
 
@@ -255,33 +252,9 @@ export class GitHubService {
     });
   }
 
-  /**
-   * 本文の画像のうち、連携先のリポジトリの中のファイルを指すもの（非公開のリポジトリは鍵がないと読めないので、プロジェクトのアカウントの gh api で取る。
-   * 鍵は画面に渡さない）。1MB までは contents の答えの base64、それより大きければ blob で読む。ほかのリポジトリ・画像でない・大きすぎるものは 400
-   */
+  /** 本文の画像のうち、連携先のリポジトリの中のファイルを指すもの（読み方は repoImage.ts） */
   repoImage(project: Project, url: string): Promise<{ bytes: Buffer; type: string }> {
-    return this.within(project, async ({ api, host, repo }) => {
-      const file = repoFileOfUrl(url, host);
-      if (!file || !isFileOfRepo(file, repo)) throw new Invalid(`連携先のリポジトリ（${repo}）のファイルの画像だけを読めます`);
-      const type = isIcnsFile(file.path) ? null : imageFileType(file.path);
-      if (!type) throw new Invalid("画像のファイルではありません");
-      const encodedPath = file.path.split("/").map(encodeURIComponent).join("/");
-      const meta = (await api.rest(`repos/${repo}/contents/${encodedPath}?ref=${encodeURIComponent(file.ref)}`)).body as {
-        type?: unknown;
-        size?: unknown;
-        sha?: unknown;
-        content?: unknown;
-        encoding?: unknown;
-      } | null;
-      if (meta?.type !== "file" || typeof meta.sha !== "string") throw new NotFound("画像のファイルが見つかりません");
-      if (Number(meta.size ?? 0) > GITHUB_IMAGE_MAX_BYTES) throw new Invalid("画像が大きすぎます（10MB まで）");
-      let content = meta.encoding === "base64" && typeof meta.content === "string" ? meta.content : "";
-      if (!content) {
-        const blob = (await api.rest(`repos/${repo}/git/blobs/${meta.sha}`)).body as { content?: unknown } | null;
-        content = typeof blob?.content === "string" ? blob.content : "";
-      }
-      return { bytes: Buffer.from(content, "base64"), type };
-    });
+    return this.within(project, (ctx) => readRepoImage(ctx, url));
   }
 
   /** PR の変更したファイルと差分（REST。100 件ずつ、3,000 件まで） */
