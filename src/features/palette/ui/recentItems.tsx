@@ -21,7 +21,7 @@ export function recentItems(entries: readonly RecentEntry[], named: readonly Pal
     return [e.byAi ? { ...item, hintMark: [<Tag key="ai" className="palette-ai-opened">AI が開いた</Tag>, item.hintMark] } : item];
   });
   if (!more && rows.length > RECENT_SHOWN) {
-    items.push({ key: "recent-more", label: "もっと見る", text: "もっと見る", hint: `あと ${rows.length - RECENT_SHOWN} 件`, icon: <ChevronDown size={15} />, stay: true, run: onMore });
+    items.push({ key: "recent-more", label: "もっと見る", text: "もっと見る", hint: `あと ${rows.length - RECENT_SHOWN} 件`, icon: <ChevronDown size={15} />, stay: true, pickLabel: "広げる", run: onMore });
   }
   return items;
 }

@@ -25,3 +25,42 @@
     line-height: 16px;
   }
 }
+
+@layer feature {
+  /* 行の右端のキー（操作のいまのキー・画面を開くキー）。名前の長さによらず右端にそろえる */
+  .palette-keys {
+    display: inline-flex;
+    flex: none;
+    gap: 4px;
+  }
+
+  .palette-keys:empty {
+    display: none;
+  }
+
+  /* 選んでいる行の「キーを付ける」: 行の右端に重ね、重なる分だけ行の中身を左へ寄せる（選んでいる行の地の色の中に置く） */
+  .palette-row {
+    position: relative;
+  }
+
+  .palette-row.bindable .palette-item {
+    padding-right: 40px;
+  }
+
+  .palette-bind {
+    position: absolute;
+    top: 50%;
+    right: 8px;
+    transform: translateY(-50%);
+  }
+
+  /* 一覧の下の案内（選んでいる行で使えるキー） */
+  .palette-footer {
+    gap: 16px;
+    padding: 6px 16px;
+    border-top: 1px solid var(--border);
+    border-bottom: none;
+    font-size: var(--fs-12);
+    color: var(--muted);
+  }
+}

@@ -5,10 +5,14 @@ import type { ComponentType } from "react";
 import type { KeyCombo } from "@/foundation/ui/commands";
 import { definePoint } from "@/foundation/ui/points";
 
-/** 節・欄に渡すもの（projectId はプロジェクトの編集で開いたとき。プロジェクトそのものは projects の useEditedProject。onClose はアプリの設定のダイアログを閉じる） */
+/**
+ * 節・欄に渡すもの（projectId はプロジェクトの編集で開いたとき。プロジェクトそのものは projects の useEditedProject。onClose はアプリの設定のダイアログを閉じる。
+ * focus は節を開いたときに見せる行（openSettings の focus。節だけに渡す）
+ */
 export interface SettingsPartProps {
   projectId?: number;
   onClose?: () => void;
+  focus?: string;
 }
 
 export interface SettingsSectionDef {

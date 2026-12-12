@@ -8,7 +8,7 @@ import { useKeyedStores } from "@/foundation/ui/store/useStore";
 import { useProjects } from "@/features/projects/ui";
 import type { Project } from "@shared/projects/types";
 import { noteOwnerName } from "./commonNotes";
-import { showNote } from "./openNote";
+import { openNoteFromChat, showNote } from "./openNote";
 import type { PaletteItem } from "@/features/palette/ui";
 import { useAiHiddenNotes } from "./aiHiddenNotes";
 import { noteHitRow, paletteNoteRows, type PaletteNoteRow } from "./paletteNoteModel";
@@ -48,6 +48,8 @@ function itemOf(row: PaletteNoteRow, label: PaletteItem["label"]): PaletteItem {
     hint: row.hint,
     icon: noteIcon(row.area, row.path),
     run: () => showNote(row.projectId, row.path, { line: row.line, area: row.area }),
+    // ⌘Enter はノートの別ウィンドウ（ノート内の文言の行も、そのノートのウィンドウ。行へは移らない）
+    openInWindow: () => openNoteFromChat({ projectId: row.projectId, area: row.area, path: row.path, chatId: null, place: "window" }),
   };
 }
 

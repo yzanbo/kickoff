@@ -39,6 +39,7 @@ export const SHORTCUT_LAYOUT: Record<ShortcutCategory, readonly string[]> = {
     "settings.shortcuts",
     "paletteFilter.next",
     "paletteFilter.previous",
+    "palette.openInWindow",
   ],
   chat: [
     "chat.new",

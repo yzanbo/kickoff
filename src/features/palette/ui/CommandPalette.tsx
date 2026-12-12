@@ -2,8 +2,8 @@ import { Search } from "lucide-react";
 import { Fragment, useLayoutEffect } from "react";
 import { PaletteDialog } from "@/foundation/ui/kit/floating/PaletteDialog";
 import { PillGroup } from "@/foundation/ui/kit/PillGroup";
-import { cx } from "@/foundation/ui/lib/cx";
 import type { PaletteItem as Item } from "./paletteItem";
+import { PaletteFooter, PaletteRow, PaletteRowMenu } from "./PaletteRow";
 import { PALETTE_FAMILY_LABELS, pillRows } from "./pillModel";
 import { useNamedSourceItems } from "./sources";
 import { isNamed, usePaletteState } from "./usePaletteState";
@@ -11,7 +11,8 @@ import "./CommandPalette.css";
 
 /**
  * ⌘K: 持ち主の機能が出した探す対象（paletteSources）を名前で（選べば中身の文でも）探して移動する。
- * 何も打たないときは最近開いたもの（いま見ているものを除く）、打ったときは合い方と使い方の点数の順（状態と操作は ./usePaletteState.ts）
+ * 何も打たないときは最近開いたもの（いま見ているものを除く）、打ったときは合い方と使い方の点数の順（状態と操作は ./usePaletteState.ts）。
+ * 行は ./PaletteRow.tsx（右端のキー・「キーを付ける」・右クリック）、一覧の下は選んでいる行で使えるキーの案内
  */
 export function CommandPalette({ onClose }: { onClose: () => void }) {
   const p = usePaletteState();
@@ -21,9 +22,10 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       modal={p.modal}
       nav={nav}
       icon={<Search size={16} className="muted" />}
-      input={{ value: p.query, onChange: p.setQuery, placeholder: p.placeholder }}
+      input={{ value: p.query, onChange: p.setQuery, placeholder: p.placeholder, onKeyDown: p.onInputKey }}
       inputAfter={p.texts.loading && <span className="spinner" aria-label="検索中" />}
       onClose={onClose}
+      footer={<PaletteFooter item={items[nav.index]} />}
       bars={
         // 探す対象のピル（仲間ごとの行の頭に見出し。押すたびに付け外し。1 つは全部の行を通して残す。⌘⇧A のプロジェクトの絞り込みと同じピル）
         <div className="palette-filters bar">
@@ -60,18 +62,18 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
         </li>
       )}
       {items.map((item, i) => (
-        <li key={item.key} role="option" {...nav.optionProps(i)}>
-          <button className={cx("palette-item", i === nav.index && "active")} onMouseEnter={() => nav.setIndex(i)} onClick={() => p.go(item)}>
-            {item.icon}
-            <span className="palette-label">{item.label}</span>
-            {item.chips}
-            <span className="palette-hint">
-              {item.hintMark}
-              <span className="palette-hint-text">{item.hint}</span>
-            </span>
-          </button>
-        </li>
+        <PaletteRow
+          key={item.key}
+          item={item}
+          active={i === nav.index}
+          optionProps={nav.optionProps(i)}
+          onHover={() => nav.setIndex(i)}
+          onPick={() => p.go(item)}
+          onMenu={(e) => p.openMenu(e, item, i)}
+          onBindKey={() => p.bindKey(item)}
+        />
       ))}
+      {p.rowMenu && <PaletteRowMenu {...p.rowMenu} />}
     </PaletteDialog>
   );
 }

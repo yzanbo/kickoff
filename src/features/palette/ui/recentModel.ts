@@ -84,6 +84,11 @@ export function usageBoost(entries: readonly RecentEntry[], picks: readonly Pick
   return OPEN_BOOST * (opened / (opened + 2)) + PICK_BOOST * (picked / (picked + 1));
 }
 
+/** 1 件を最近開いたものから消す（右クリックの「最近開いたものから消す」。使い方の点数も消すので、打った言葉と選んだ行の組からも外す） */
+export function forgetRecent(entries: readonly RecentEntry[], picks: readonly PickEntry[], key: string): { entries: RecentEntry[]; picks: PickEntry[] } {
+  return { entries: entries.filter((e) => recentKey(e) !== key), picks: picks.filter((p) => p.key !== key) };
+}
+
 /** 何も打たないときに出す最近開いたもの（新しい順。いま見ているものと、出せないもの（もう開けない・OFF の種類）を除いて limit 件まで） */
 export function recentToShow(entries: readonly RecentEntry[], { shown, canShow, limit }: { shown: ReadonlySet<string>; canShow: (entry: RecentEntry) => boolean; limit: number }): RecentEntry[] {
   return entries.filter((e) => !shown.has(recentKey(e)) && canShow(e)).slice(0, limit);

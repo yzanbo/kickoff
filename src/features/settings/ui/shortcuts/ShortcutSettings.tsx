@@ -7,6 +7,7 @@ import { confirm } from "@/foundation/ui/kit/ask";
 import { Highlight } from "@/foundation/ui/kit/Highlight";
 import { tipProps } from "@/foundation/ui/kit/HoverTip";
 import type { ShortcutSearchTarget } from "@shared/settings/shortcutQuery";
+import type { SettingsPartProps } from "@/features/settings/ui/points";
 import { EditorKeyGroups, useEditorKeyLists } from "./EditorKeyGroups";
 import { editorKeyRowsOf } from "./editorKeysModel";
 import { ShortcutRow } from "./ShortcutRow";
@@ -28,14 +29,14 @@ type Notices = Readonly<Record<string, readonly string[]>>;
 const FLASH_FRAMES: Keyframe[] = [{ backgroundColor: "color-mix(in srgb, var(--accent) 22%, transparent)" }, { backgroundColor: "transparent" }];
 const FLASH_MS = 1600;
 
-export function ShortcutSettings() {
+export function ShortcutSettings({ focus }: SettingsPartProps) {
   const overrides = useKeyOverrides();
   const [query, setQuery] = useState("");
   // 探す対象は覚えない（検索語と同じく開くたびに「すべて」。前に絞ったのを忘れて「出ない」と迷わないように）
   const [target, setTarget] = useState<ShortcutSearchTarget>("all");
   const [notices, setNotices] = useState<Notices>({});
-  // 送って光らせる行（n は押した回数。同じ行を続けて送っても光らせ直す）
-  const [flash, setFlash] = useState<{ id: string; n: number } | null>(null);
+  // 送って光らせる行（n は押した回数。同じ行を続けて送っても光らせ直す）。外から行を指して開いたとき（⌘K の「キーを付ける」）は、初めからその行
+  const [flash, setFlash] = useState<{ id: string; n: number } | null>(focus ? { id: focus, n: 1 } : null);
   const sectionRef = useRef<HTMLElement>(null);
   const entries = commands.items();
   const all = allShortcutGroups(entries, overrides);

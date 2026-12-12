@@ -1,0 +1,91 @@
+// ⌘K の 1 行（押す・右クリック・選んでいる行の「キーを付ける」）・行の右クリックのメニュー・一覧の下のキーの案内（状態と操作は ./usePaletteState.ts、出す項目の計算は ./rowModel.ts）
+import { AppWindow, CornerDownLeft, Keyboard, X, type LucideIcon } from "lucide-react";
+import type { MouseEvent } from "react";
+import { KeyHint, useCommandKeys } from "@/foundation/ui/commands";
+import { IconButton } from "@/foundation/ui/kit/IconButton";
+import { pickerKeys } from "@/foundation/ui/kit/keys";
+import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
+import { cx } from "@/foundation/ui/lib/cx";
+import type { Placement } from "@/foundation/ui/lib/floating";
+import { paletteKeys } from "./keys";
+import type { PaletteItem } from "./paletteItem";
+import { actionLabel, footerHint, type RowAction } from "./rowModel";
+
+/**
+ * 1 行。右端に行のキー（keys か、keyCommand のいまのキー）を出し、選んでいる行（マウスを乗せた行も）で「キーを付ける」を出せる行は、その右にボタンを置く
+ * （⌘K を閉じて設定の「ショートカット」のその行を開く。専用のキーは作らない）
+ */
+export function PaletteRow({
+  item,
+  active,
+  optionProps,
+  onHover,
+  onPick,
+  onMenu,
+  onBindKey,
+}: {
+  item: PaletteItem;
+  active: boolean;
+  optionProps: { id: string; "aria-selected": boolean };
+  onHover: () => void;
+  onPick: () => void;
+  onMenu: (e: MouseEvent) => void;
+  onBindKey: () => void;
+}) {
+  const bindable = active && item.keyCommand !== undefined;
+  return (
+    <li role="option" {...optionProps} className={cx("palette-row", bindable && "bindable")} onContextMenu={onMenu}>
+      <button className={cx("palette-item", active && "active")} onMouseEnter={onHover} onClick={onPick}>
+        {item.icon}
+        <span className="palette-label">{item.label}</span>
+        {item.chips}
+        <span className="palette-hint">
+          {item.hintMark}
+          <span className="palette-hint-text">{item.hint}</span>
+        </span>
+        <span className="palette-keys">{item.keys ?? (item.keyCommand !== undefined && <KeyHint command={item.keyCommand} />)}</span>
+      </button>
+      {bindable && <IconButton icon={Keyboard} size="sm" label="キーを付ける" className="palette-bind" onClick={onBindKey} />}
+    </li>
+  );
+}
+
+const ACTION_ICONS: Record<RowAction, LucideIcon> = { open: CornerDownLeft, openInWindow: AppWindow, bindKey: Keyboard, forget: X };
+
+/** 行の右クリックのメニュー（項目は rowActions が決める。⌘K の中に開く） */
+export function PaletteRowMenu({ at, item, actions, onAct, onClose }: { at: Placement; item: PaletteItem; actions: readonly RowAction[]; onAct: (action: RowAction) => void; onClose: () => void }) {
+  return (
+    <PopupMenu at={at} label="行の操作" onClose={onClose}>
+      {actions.map((action) => {
+        const Icon = ACTION_ICONS[action];
+        return (
+          <MenuItem key={action} onSelect={() => onAct(action)}>
+            <Icon size={14} /> {actionLabel(action, item)}
+          </MenuItem>
+        );
+      })}
+    </PopupMenu>
+  );
+}
+
+/** 一覧の下の案内: 選んでいる行で使えるキー（Enter と、別ウィンドウで開ける行だけ ⌘Enter。キーは利用者が変えたものを出す。「キーを付ける」は出さない） */
+export function PaletteFooter({ item }: { item: PaletteItem | undefined }) {
+  const pick = useCommandKeys(pickerKeys.pick);
+  const inWindow = useCommandKeys(paletteKeys.openInWindow);
+  const hint = footerHint(item);
+  if (!hint) return null;
+  return (
+    <div className="palette-footer bar">
+      {pick !== null && (
+        <span>
+          <kbd>{pick}</kbd> {hint.pick}
+        </span>
+      )}
+      {hint.openInWindow && inWindow !== null && (
+        <span>
+          <kbd>{inWindow}</kbd> 別ウィンドウで開く
+        </span>
+      )}
+    </div>
+  );
+}

@@ -1,8 +1,19 @@
 /* ==== コマンドパレット ==== */
 @layer feature {
+  /*
+   * 大きさはウィンドウに合わせる: 幅はウィンドウの 60%（640〜1000px。狭いウィンドウでは左右に 16px ずつ空ける）・高さはウィンドウの 80% まで（伸び縮みするのは一覧だけ）。
+   * ⌘K・⌘⇧A・全文検索・DB の「テーブル・列を探す」が同じ大きさと位置（⌘K から全文検索へ移っても枠が変わらない）
+   */
   .palette {
-    width: min(600px, calc(100vw - 32px));
-    margin-top: 12vh;
+    width: min(clamp(640px, 60vw, 1000px), calc(100vw - 32px));
+    max-height: 80vh;
+    margin-top: 10vh;
+  }
+
+  /* 閉じているダイアログは出さない（display を書くのは開いているときだけ） */
+  .palette[open] {
+    display: flex;
+    flex-direction: column;
   }
 
   .palette-input {
@@ -24,7 +35,8 @@
   }
 
   .palette-list {
-    max-height: 50vh;
+    flex: 1 1 auto;
+    min-height: 0;
     margin: 0;
     padding: 6px;
     overflow-y: auto;

@@ -24,4 +24,12 @@ export interface PaletteItem {
   route?: Route;
   /** 移らずにする操作（「ポートを使っているプロセス」を開くなど） */
   run?: () => void;
+  /** 別ウィンドウで開く（⌘Enter・右クリック。省いた行は別ウィンドウで開けず、⌘Enter は Enter と同じ） */
+  openInWindow?: () => void;
+  /** 行の右端に出すキー（省けば keyCommand のいまのキー。どちらもなければ出さない） */
+  keys?: ReactNode;
+  /** 「キーを付ける」で開く、キーの登録の一覧の項目の id（画面・操作の行だけ。設定の「ショートカット」のその行を開く） */
+  keyCommand?: string;
+  /** Enter の動きの名前（一覧の下の案内。省けば「開く」） */
+  pickLabel?: string;
 }

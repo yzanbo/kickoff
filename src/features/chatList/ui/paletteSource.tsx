@@ -1,4 +1,5 @@
 import type { PaletteItem } from "@/features/palette/ui";
+import { open } from "@/foundation/ui/navigation/open";
 import { chatLabelParts, chatSearchText } from "@shared/chat/chatLabel";
 import { busyWithUnread } from "@shared/chat/state";
 import { ChatLabel, chatRecent, StatusSlot, useChats, useChatStates } from "@/features/chat/ui";
@@ -28,6 +29,8 @@ export function useChatItems(enabled: boolean): readonly PaletteItem[] {
       chips: <PaletteChatChips chat={r} />,
       icon: <StatusSlot state={stateOf(r)} unread={busyWithUnread(r, stateOf(r))} />,
       route: { name: "chat", projectId: r.project_id, chatId: r.id },
+      // ⌘Enter は別ウィンドウ（行き先は chatPanel の chatWindow。パネルのタブを移したときと同じウィンドウ）
+      openInWindow: () => void open({ kind: "chatWindow", projectId: r.project_id, chatId: r.id }),
     };
   });
 }

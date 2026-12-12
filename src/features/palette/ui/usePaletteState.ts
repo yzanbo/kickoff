@@ -1,16 +1,21 @@
-// ⌘K の状態と操作（描くのは ./CommandPalette.tsx）: 打った言葉・ピル・探す対象ごとの行・中の文の結果・並べた行・選んだときの動き
-import { useEffect, useState } from "react";
+// ⌘K の状態と操作（描くのは ./CommandPalette.tsx）: 打った言葉・ピル・探す対象ごとの行・中の文の結果・並べた行・選んだときの動き（Enter・⌘Enter・右クリック・「キーを付ける」）
+import { useEffect, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { matchKeyOf } from "@/foundation/ui/commands";
 import { useDebouncedSearch } from "@/foundation/ui/hooks/useDebouncedSearch";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { usePaletteDialog } from "@/foundation/ui/kit/floating/PaletteDialog";
 import { useRovingList } from "@/foundation/ui/kit/list/useRovingList";
+import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { navigate } from "@/foundation/ui/navigation/router";
+import { openShortcutRow } from "@/features/settings/ui";
 import { arrangePaletteItems, type PaletteGroup } from "./arrangeModel";
+import { paletteKeys } from "./keys";
 import type { PaletteItem } from "./paletteItem";
 import { onPills, pillsToStore } from "./pillModel";
 import { recentItems } from "./recentItems";
 import { recentKey, usageBoost } from "./recentModel";
-import { recordOpened, recordPicked, useShownKeys } from "./recents";
+import { forgetOpened, recordOpened, recordPicked, useShownKeys } from "./recents";
+import { rowActions, type RowAction } from "./rowModel";
 import { familyOf, paletteSources, type PaletteNamedSource, type PaletteSource, type PaletteTextSource } from "./sources";
 import { storage } from "./storage";
 
@@ -56,7 +61,8 @@ export function usePaletteState() {
         { shown, more, onMore: () => setMore(true) },
       );
 
-  function go(item: PaletteItem | undefined) {
+  /** 行を選んだとき（inWindow は ⌘Enter・右クリックの「別ウィンドウで開く」。別ウィンドウで開けない行では Enter と同じ） */
+  function go(item: PaletteItem | undefined, { inWindow = false }: { inWindow?: boolean } = {}) {
     if (!item) return;
     // 開く前に覚える（開いた画面が描いた知らせと重なっても 1 回に数える）
     if (item.recent) {
@@ -64,15 +70,46 @@ export function usePaletteState() {
       recordOpened(item.recent);
     }
     if (!item.stay) modal.close();
-    if (item.run) item.run();
+    if (inWindow && item.openInWindow) item.openInWindow();
+    else if (item.run) item.run();
     else if (item.route) navigate(item.route);
   }
-  const nav = useRovingList({ mode: "activeDescendant", keys: items, onPick: go });
+  const nav = useRovingList({ mode: "activeDescendant", keys: items, onPick: (item) => go(item) });
   useEffect(() => nav.setIndex(0), [query, targetKey]);
+  // 入力欄の ⌘Enter: 選んでいる行を別ウィンドウで（↑↓・Enter は nav が受ける）
+  const onInputKey = (e: KeyboardEvent<HTMLInputElement>): boolean => {
+    if (!matchKeyOf(e, paletteKeys.openInWindow)) return false;
+    e.preventDefault();
+    go(items[nav.index], { inWindow: true });
+    return true;
+  };
+  /** 「キーを付ける」: ⌘K を閉じて、設定の「ショートカット」のその行を開く */
+  function bindKey(item: PaletteItem) {
+    if (item.keyCommand === undefined) return;
+    modal.close();
+    openShortcutRow(item.keyCommand);
+  }
+  // 行の右クリックのメニュー（開いた行を選んでいる行にする。出す項目のない行（「もっと見る」）は開かない）
+  const menu = useContextMenu<PaletteItem>();
+  const actionsOf = (item: PaletteItem) => rowActions(item, { inRecents: !typed });
+  const openMenu = (e: MouseEvent, item: PaletteItem, index: number) => {
+    e.preventDefault();
+    if (actionsOf(item).length === 0) return;
+    nav.setIndex(index);
+    menu.open(e, item);
+  };
+  function act(action: RowAction, item: PaletteItem) {
+    if (action === "open") go(item);
+    else if (action === "openInWindow") go(item, { inWindow: true });
+    else if (action === "bindKey") bindKey(item);
+    else if (item.recent) forgetOpened(item.recent);
+  }
+  const opened = menu.menu;
+  const rowMenu = opened && { at: opened.at, item: opened.value, actions: actionsOf(opened.value), onAct: (action: RowAction) => act(action, opened.value), onClose: menu.close };
 
   const placeholder = `${sources
     .filter((s) => targets.includes(s.id))
     .map((s) => s.label)
     .join("・")}を検索`;
-  return { sources, query, setQuery, typed, modal, pillSources, targets, togglePills, report, texts, items, go, nav, placeholder };
+  return { sources, query, setQuery, typed, modal, pillSources, targets, togglePills, report, texts, items, go, nav, onInputKey, bindKey, openMenu, rowMenu, placeholder };
 }

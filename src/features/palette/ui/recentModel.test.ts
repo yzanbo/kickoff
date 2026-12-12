@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { addOpened, addPicked, HALF_LIFE_MS, MERGE_MS, parsePicks, parseRecents, RECENT_LIMIT, recentKey, recentToShow, usageBoost, type RecentEntry, type RecentRef } from "./recentModel";
+import { addOpened, addPicked, forgetRecent, HALF_LIFE_MS, MERGE_MS, parsePicks, parseRecents, RECENT_LIMIT, recentKey, recentToShow, usageBoost, type RecentEntry, type RecentRef } from "./recentModel";
 
 const chat = (id: number, projectId = 1): RecentRef => ({ kind: "chat", id: String(id), projectId });
 const keys = (entries: readonly RecentEntry[]) => entries.map(recentKey);
@@ -71,6 +71,19 @@ test("recentToShow: いま見ているもの・出せないものを除いて新
     rows.map((r) => r.id),
     ["7", "5", "4", "3", "2"],
   );
+});
+
+test("forgetRecent: その 1 件と、その行の使い方の組だけを消す（ほかの行の組は残す）", () => {
+  let e: RecentEntry[] = [];
+  for (let i = 1; i <= 3; i++) e = addOpened(e, chat(i), { now: i * MINUTE });
+  const picks = addPicked(addPicked([], "a", "chat:2", MINUTE), "a", "chat:3", MINUTE);
+  const next = forgetRecent(e, picks, "chat:2");
+  assert.deepEqual(keys(next.entries), ["chat:3", "chat:1"]);
+  assert.deepEqual(
+    next.picks.map((p) => p.key),
+    ["chat:3"],
+  );
+  assert.equal(usageBoost(next.entries, next.picks, "chat:2", "a", 4 * MINUTE), 0);
 });
 
 test("parseRecents・parsePicks: 形の合わない項目は捨てる", () => {

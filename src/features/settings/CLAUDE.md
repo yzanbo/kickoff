@@ -1,12 +1,12 @@
 # 設定の画面（`features/settings`）
 
-アプリの設定のダイアログ `SettingsDialog`（部品からは `openSettings(section)`。開いていればその節へ切り替える）と、設定の値の宣言の束ね。受け入れの一覧: `docs/features.md` の `SET-`。
+アプリの設定のダイアログ `SettingsDialog`（部品からは `openSettings(section)`。開いていればその節へ）と、設定の値の宣言の束ね。受け入れの一覧: `docs/features.md` の `SET-`。
 
 ## 地図
 - `ui/points.ts`: 拡張点 `settingsSections`・`settingsItems`（`scope: "app"` はアプリの設定、`project` は `ProjectEditDialog`。共通の設定に出す節は `common: true`、並べるのは `projectSettingsSections`。`shownInCommon` は projects も使う）・節の外の場所 `SETTINGS_SLOTS`（updates が使う）・一覧の下に畳むエディタの専用のキー `editorKeyLists`（files・notes が入れる）
 - アプリの設定の店は土台の `@/foundation/ui/settings/appSettings.ts`（`useAppSettings`・`saveSettings(patch)`・`applySettings(patch)`）。`ui/DisplaySettings`（`section: "display"` の欄を並べる）
 - 節と欄の部品は各機能の `ui/settings/`
-- `ui/shortcuts/`: 「ショートカット」の節 `ShortcutSettings`（行 `ShortcutRow`・キーを覚える欄 `KeyCaptureField`・探す欄 `ShortcutSearch`・エディタのキー `EditorKeyGroups`・書き出し / 読み込み `useShortcutFile`・計算 `*Model.ts`・コアへの知らせ `report.ts`）。まとまりと並び `layout.ts`。⌘/ は `ui/commands.ts`
+- `ui/shortcuts/`: 「ショートカット」の節 `ShortcutSettings`（行 `ShortcutRow`・キーを覚える欄 `KeyCaptureField`・探す欄 `ShortcutSearch`・エディタのキー `EditorKeyGroups`・書き出し / 読み込み `useShortcutFile`・計算 `*Model.ts`・コアへの知らせ `report.ts`）。まとまりと並び `layout.ts`。その行を開く `openShortcutRow`。⌘/ は `ui/commands.ts`
 - `core/`: AI の `list_shortcuts`（知らされた一覧を覚えるだけ。絞り方は探す欄と同じ `@shared/settings/shortcutQuery.ts`）
 - 値の表 `@shared/<機能>/settings.ts`（`setting({ default })`）・PUT の zod は機能の `core/settings.ts`（`defineSettingSchemas`）。束ね `@/app/shared/settings.ts`（`ALL_SETTINGS`）・`@/app/core/settings.ts`
 

@@ -1,4 +1,4 @@
-// chatPanel が拡張点に出すもの（app/renderer/registry.ts が入れる）: チャットのタブの種類 5 つ、欄 3 つ（チャットのパネル・右の欄・別ウィンドウ）、新しいチャットの行き先と、「AI に渡す」の「新しいチャットで始める」、プロジェクトの画面のチャット、⌘N、その場所だけで効くキー（右の欄の検索）、右の欄の開閉
+// chatPanel が拡張点に出すもの（app/renderer/registry.ts が入れる）: チャットのタブの種類 5 つ、欄 3 つ（チャットのパネル・右の欄・別ウィンドウ）、新しいチャットとチャットの別ウィンドウの行き先と、「AI に渡す」の「新しいチャットで始める」、プロジェクトの画面のチャット、⌘N、その場所だけで効くキー（右の欄の検索）、右の欄の開閉
 import { settingsItems } from "@/features/settings/ui";
 import { openTargets } from "@/foundation/ui/navigation/open";
 import { handOffTargets } from "@/features/attachments/ui";
@@ -6,7 +6,7 @@ import { panelSurfaces, panelTabs } from "@/features/panel/ui";
 import { CHAT_SURFACES } from "./chatSurfaces";
 import { CHAT_TAB_KINDS } from "./chatTabKinds";
 import { newChatHandOff } from "./handOffTarget";
-import { newChatTarget } from "./openTargets";
+import { chatWindowTarget, newChatTarget } from "./openTargets";
 import { newProjectAfters, projectViews } from "@/features/projects/ui";
 import { moveDraftAfterNewProject } from "./drafts/panelDrafts";
 import { chatsView } from "./board/chatsView";
@@ -24,6 +24,7 @@ export const contributes = [
   ...CHAT_TAB_KINDS.map((k) => panelTabs.item(k)),
   ...CHAT_SURFACES.map((s) => panelSurfaces.item(s)),
   openTargets.item(newChatTarget),
+  openTargets.item(chatWindowTarget),
   handOffTargets.item(newChatHandOff),
   projectViews.item(chatsView),
   newProjectAfters.item(moveDraftAfterNewProject),

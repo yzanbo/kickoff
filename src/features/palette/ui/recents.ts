@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { createCell, useCell } from "@/foundation/ui/store";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
-import { addOpened, addPicked, recentKey, type RecentRef } from "./recentModel";
+import { addOpened, addPicked, forgetRecent, recentKey, type RecentRef } from "./recentModel";
 import { storage } from "./storage";
 
 /** このウィンドウでいま見ているものの鍵（同じものを 2 か所で見ていれば 2 つ。何も打たないときの「最近開いたもの」から除く） */
@@ -23,6 +23,13 @@ export function recordPicked(query: string, ref: RecentRef): void {
 export function clearRecents(): void {
   writeSetting(storage.settings.recents, []);
   writeSetting(storage.settings.picks, []);
+}
+
+/** 1 件を最近開いたものから消す（その行の使い方の点数も消す） */
+export function forgetOpened(ref: RecentRef): void {
+  const next = forgetRecent(readSetting(storage.settings.recents), readSetting(storage.settings.picks), recentKey(ref));
+  writeSetting(storage.settings.recents, next.entries);
+  writeSetting(storage.settings.picks, next.picks);
 }
 
 const withoutOne = (keys: readonly string[], key: string): readonly string[] => {
