@@ -3,6 +3,8 @@ import { isUnder, remapPrefix } from "@shared/foundation/path";
 import { popoutPath, type PopoutRoute } from "@/foundation/ui/navigation/popout";
 import { onWindowMessage } from "@/foundation/ui/navigation/windowBus";
 import { SideScope } from "@/features/conversation/ui";
+import { useOpenedHere } from "@/features/palette/ui";
+import { noteRecent } from "./noteRecent";
 import { SideNote } from "./SideNote";
 import { areaField, readNoteArea } from "@shared/notes/areas";
 
@@ -27,6 +29,8 @@ export function NotePopoutPage({ route: opened }: { route: NoteRoute }) {
       ),
     [],
   );
+  // 別ウィンドウは開いている間ずっと見えているので、⌘K の「いま見ているもの」にし、開いた・動いたら最近開いたものに覚える
+  useOpenedHere(noteRecent(route.projectId, readNoteArea(route.area), route.path));
   return (
     <SideScope mainChatId={route.chatId ?? null}>
       <div className="popout-body">

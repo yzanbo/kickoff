@@ -16,3 +16,12 @@
     white-space: nowrap;
   }
 }
+
+@layer feature {
+  /* 最近開いたものの行の右に添える「AI が開いた」のバッジ */
+  .palette-ai-opened {
+    flex: none;
+    font-size: var(--fs-11);
+    line-height: 16px;
+  }
+}

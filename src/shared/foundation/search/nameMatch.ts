@@ -88,6 +88,9 @@ function folded(raw: string): Folded {
 /** 打った言葉を比べる形にして、空白で言葉に分ける（空なら空の配列） */
 const queryWords = (query: string): string[] => fold(query).text.split(/\s+/).filter(Boolean);
 
+/** 打った言葉を比べる形にそろえる（表記の揺れをそろえ、空白を 1 つに。打った言葉と選んだ行の組を覚えるときの鍵） */
+export const foldQuery = (query: string): string => queryWords(query).join(" ");
+
 /** 飛び飛びの当たり（なければ null）。1 文字目の位置を何か所か試し、いちばん狭く当たったものの点数 */
 function subsequence(q: string, f: Folded): number | null {
   if (q.length < 2) return null;

@@ -44,6 +44,7 @@ export { useMainChat } from "./screen/mainChat";
 export { addTargetsOf } from "./screen/addTargets";
 export { chatFileLinks, chatFileLinksPort, ChatFileLinksContext, openByClick, useChatFileLinks, useChatFileSource, type ChatFileLinks, type ChatFileLinksPort, type ChatFilePlace, type ChatFileSource } from "./screen/fileLinks";
 export { CHAT_SIDE_SURFACE, CHATS_SURFACE, chatSidePanel, chatsPanel, openChatTab, useShownInChatSide } from "./places";
+export { chatRecent } from "./open/chatRecent";
 export { childCardAttach, createdChildPlace, openAskChild, openChat, type AskChildTarget, openCreatedChild, openInRootSide, resolveOpenPlace } from "./open/openChat";
 export { addChat, addChats, knownChat } from "./store/knownChats";
 export { appendBlock, quoteCode, quoteComment } from "./quote";

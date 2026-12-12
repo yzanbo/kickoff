@@ -29,6 +29,7 @@ export const SHORTCUT_LAYOUT: Record<ShortcutCategory, readonly string[]> = {
     "page.find",
     "files.codeSearch",
     "palette.contentSearch",
+    "palette.clearRecents",
     "chatList.activeChats",
     "navigation.back",
     "navigation.forward",

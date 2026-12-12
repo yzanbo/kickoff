@@ -55,7 +55,7 @@ function openRequested(request: OpenViewRequest) {
   if (request.kind === "note") {
     // 頼んだチャット（子チャットなら、いちばん上の親の右の欄。ノートのチャットならノートのタブ）から開くのと同じ
     const from = request.lineage.at(-1);
-    open({ kind: "note", projectId: request.project_id, path: request.path, ...(request.place ? { place: request.place } : {}) }, { fromChatId: from?.id ?? null });
+    open({ kind: "note", projectId: request.project_id, path: request.path, ...(request.place ? { place: request.place } : {}) }, { fromChatId: from?.id ?? null, byAi: true });
     return;
   }
   if (request.kind === "file" || request.kind === "diff") return openWorkFile(request);
@@ -66,7 +66,7 @@ function openRequested(request: OpenViewRequest) {
   // SQL は、頼んだチャットの右の欄の DB クライアントの新しい SQL のタブ（ツールの行の「SQL のタブで開く」と同じ）
   if (request.kind === "sql") return void open({ kind: "databaseSql", chat: target, connectionId: request.connection_id, sql: request.sql });
   // 子チャットは選んだ場所（省けば設定の開き方）、親のないチャットはチャットのパネル
-  open({ kind: "chat", projectId: target.project_id, chatId: target.id, place: target.parent_chat_id !== null ? (request.place ?? "auto") : "tab" });
+  open({ kind: "chat", projectId: target.project_id, chatId: target.id, place: target.parent_chat_id !== null ? (request.place ?? "auto") : "tab" }, { byAi: true });
 }
 
 /**

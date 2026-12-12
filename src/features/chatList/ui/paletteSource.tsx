@@ -1,7 +1,7 @@
 import type { PaletteItem } from "@/features/palette/ui";
 import { chatLabelParts, chatSearchText } from "@shared/chat/chatLabel";
 import { busyWithUnread } from "@shared/chat/state";
-import { ChatLabel, StatusSlot, useChats, useChatStates } from "@/features/chat/ui";
+import { ChatLabel, chatRecent, StatusSlot, useChats, useChatStates } from "@/features/chat/ui";
 import { useProjects } from "@/features/projects/ui";
 import { PaletteChatChips, PaletteProjectMark } from "./PaletteChatParts";
 
@@ -22,6 +22,7 @@ export function useChatItems(enabled: boolean): readonly PaletteItem[] {
       label: <ChatLabel chat={r} project={project} />,
       text: name,
       aliases: numbered === name ? undefined : [numbered],
+      recent: chatRecent(r),
       hint: project,
       hintMark: <PaletteProjectMark projectId={r.project_id} />,
       chips: <PaletteChatChips chat={r} />,

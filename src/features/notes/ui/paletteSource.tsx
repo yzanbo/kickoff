@@ -12,6 +12,7 @@ import { showNote } from "./openNote";
 import type { PaletteItem } from "@/features/palette/ui";
 import { useAiHiddenNotes } from "./aiHiddenNotes";
 import { noteHitRow, paletteNoteRows, type PaletteNoteRow } from "./paletteNoteModel";
+import { noteRecent } from "./noteRecent";
 
 /** ノートの印（AI に見せないノートは目に斜線。HTML のノートは別の印） */
 function noteIcon(area: NoteArea, path: string) {
@@ -30,7 +31,7 @@ export function usePaletteNotes(enabled: boolean): readonly PaletteItem[] {
   const listOf = (area: NoteArea, id: number) => (area === "notes" ? notes(id) : hiddenReady ? hidden(id) : null)?.data?.entries ?? [];
   const lists = ids.flatMap((projectId) => NOTE_AREAS.map((area) => ({ projectId, area, entries: listOf(area, projectId) })));
   // 照合の名前はファイル名（ぴったり・頭から合うか）、ノートのフォルダからのパスはほかの言い方（フォルダの名前でも探せる）
-  return paletteNoteRows(lists, (id) => noteOwnerName(projectsById.get(id))).map((row) => ({ ...itemOf(row, row.label), text: row.label, aliases: [row.text] }));
+  return paletteNoteRows(lists, (id) => noteOwnerName(projectsById.get(id))).map((row) => ({ ...itemOf(row, row.label), text: row.label, aliases: [row.text], recent: noteRecent(row.projectId, row.area, row.path) }));
 }
 
 const NONE: readonly PaletteItem[] = [];

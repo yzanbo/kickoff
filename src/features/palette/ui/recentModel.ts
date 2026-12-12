@@ -1,0 +1,113 @@
+// ⌘K の「最近開いたもの」と使い方の点数の計算（純粋）。覚えるのは何をいつ開いたかだけ（名前・中身は覚えず、出すときに持ち主の行から引く）。
+// 使い方は「開いた重み」を時刻と一緒に覚え、古いほど軽く数える（半減期 HALF_LIFE_MS で減らしてから 1 を足す）。
+// 打った言葉と選んだ行の組（「へ」→「変更」）も同じ形で覚え、打った言葉が同じ・頭が同じときに点数を足す
+import { foldQuery } from "@shared/foundation/search/nameMatch";
+
+/** 開いたものを指すもの（kind は持ち主が決める種類・id はその中の ID。作業場所はワークツリーのフォルダ、本体・持たないものは null） */
+export interface RecentRef {
+  kind: string;
+  id: string;
+  projectId: number | null;
+  worktree?: string | null;
+}
+
+/** 最近開いたもの 1 件（新しい順に並べて覚える） */
+export interface RecentEntry extends RecentRef {
+  /** 最後に開いた時刻（ms） */
+  at: number;
+  /** 開いた重み（at の時点の値。開くたびに減らしてから 1 を足す） */
+  weight: number;
+  /** AI のツールが開いた（最後の開き方。人が開き直せば外れる） */
+  byAi?: boolean;
+}
+
+/** 打った言葉と選んだ行の組 1 つ */
+export interface PickEntry {
+  /** 比べる形にそろえた打った言葉 */
+  query: string;
+  key: string;
+  at: number;
+  weight: number;
+}
+
+/** 覚える件数の上限（古いものから捨てる。何も打たないときに出すのは 20 件まで） */
+export const RECENT_LIMIT = 300;
+export const PICK_LIMIT = 300;
+/** 同じものの「開いた」がこの間に続いたら 1 回に数える（⌘K で選んだ知らせと、画面が描いた知らせ・AI が開いた知らせが重なるため） */
+export const MERGE_MS = 5000;
+/** 使い方の重みが半分になるまでの時間 */
+export const HALF_LIFE_MS = 3 * 24 * 60 * 60 * 1000;
+/** 使い方で足す点数の上限（合い方の点数 0〜100 に足す。開いた分と、打った言葉と選んだ行の組の分） */
+const OPEN_BOOST = 20;
+const PICK_BOOST = 15;
+
+/** 開いたものの鍵（同じものは 1 行にまとめる。作業場所が違えば別のもの） */
+export const recentKey = (r: Pick<RecentRef, "kind" | "id" | "worktree">): string => (r.worktree ? `${r.kind}:${r.id}@${r.worktree}` : `${r.kind}:${r.id}`);
+
+/** at の時点の重みを now まで減らした値 */
+export const decayed = (weight: number, at: number, now: number): number => weight * 2 ** (-Math.max(0, now - at) / HALF_LIFE_MS);
+
+/** 開いたことを足す（いちばん上へ。MERGE_MS の中で続いた同じものは 1 回に数え、AI が開いた印は残す） */
+export function addOpened(entries: readonly RecentEntry[], ref: RecentRef, { now, byAi = false }: { now: number; byAi?: boolean }): RecentEntry[] {
+  const key = recentKey(ref);
+  const before = entries.find((e) => recentKey(e) === key);
+  const merged = before !== undefined && now - before.at < MERGE_MS;
+  const weight = !before ? 1 : merged ? before.weight : decayed(before.weight, before.at, now) + 1;
+  const ai = merged ? byAi || before.byAi === true : byAi;
+  const entry: RecentEntry = { kind: ref.kind, id: ref.id, projectId: ref.projectId, ...(ref.worktree ? { worktree: ref.worktree } : {}), at: now, weight, ...(ai ? { byAi: true } : {}) };
+  return [entry, ...entries.filter((e) => recentKey(e) !== key)].slice(0, RECENT_LIMIT);
+}
+
+/** 打った言葉と選んだ行の組を足す（空の言葉は覚えない） */
+export function addPicked(picks: readonly PickEntry[], query: string, key: string, now: number): PickEntry[] {
+  const q = foldQuery(query);
+  if (!q) return [...picks];
+  const before = picks.find((p) => p.query === q && p.key === key);
+  const weight = before ? decayed(before.weight, before.at, now) + 1 : 1;
+  return [{ query: q, key, at: now, weight }, ...picks.filter((p) => p !== before)].slice(0, PICK_LIMIT);
+}
+
+/** 使い方で足す点数（開いた重みと、いま打った言葉に合う組の重みから。どちらも重いほど上限に近づく） */
+export function usageBoost(entries: readonly RecentEntry[], picks: readonly PickEntry[], key: string, query: string, now: number): number {
+  const entry = entries.find((e) => recentKey(e) === key);
+  const opened = entry ? decayed(entry.weight, entry.at, now) : 0;
+  const q = foldQuery(query);
+  let picked = 0;
+  if (q) {
+    for (const p of picks) {
+      if (p.key !== key) continue;
+      // 同じ言葉なら全部、頭が同じ（「へ」と「へんこう」）なら半分
+      const share = p.query === q ? 1 : p.query.startsWith(q) || q.startsWith(p.query) ? 0.5 : 0;
+      picked += share * decayed(p.weight, p.at, now);
+    }
+  }
+  return OPEN_BOOST * (opened / (opened + 2)) + PICK_BOOST * (picked / (picked + 1));
+}
+
+/** 何も打たないときに出す最近開いたもの（新しい順。いま見ているものと、出せないもの（もう開けない・OFF の種類）を除いて limit 件まで） */
+export function recentToShow(entries: readonly RecentEntry[], { shown, canShow, limit }: { shown: ReadonlySet<string>; canShow: (entry: RecentEntry) => boolean; limit: number }): RecentEntry[] {
+  return entries.filter((e) => !shown.has(recentKey(e)) && canShow(e)).slice(0, limit);
+}
+
+const isString = (v: unknown): v is string => typeof v === "string";
+const isNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+
+/** 保存から読み直す（形の合わない項目は捨てる。壊れた値は空） */
+export function parseRecents(value: unknown): RecentEntry[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  return value.flatMap((v): RecentEntry[] => {
+    if (!v || typeof v !== "object") return [];
+    const { kind, id, projectId, worktree, at, weight, byAi } = v as Record<string, unknown>;
+    if (!isString(kind) || !isString(id) || !(projectId === null || isNumber(projectId)) || !isNumber(at) || !isNumber(weight)) return [];
+    return [{ kind, id, projectId, ...(isString(worktree) && worktree ? { worktree } : {}), at, weight, ...(byAi === true ? { byAi: true } : {}) }];
+  });
+}
+
+export function parsePicks(value: unknown): PickEntry[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  return value.flatMap((v): PickEntry[] => {
+    if (!v || typeof v !== "object") return [];
+    const { query, key, at, weight } = v as Record<string, unknown>;
+    return isString(query) && isString(key) && isNumber(at) && isNumber(weight) ? [{ query, key, at, weight }] : [];
+  });
+}

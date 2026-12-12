@@ -20,6 +20,8 @@ export interface OpenOptions {
   replace?: boolean;
   /** 開いた行き先を選ぶ（タブを開いて、その中の項目を選ぶ） */
   select?: boolean;
+  /** AI のツールが開いた（受け手が「開いた」を知らせるときに添える） */
+  byAi?: boolean;
 }
 export interface OpenTargetHandler<K extends OpenKind = OpenKind> {
   kind: K;

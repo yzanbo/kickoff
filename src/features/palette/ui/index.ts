@@ -4,6 +4,8 @@ import { storage } from "./storage";
 
 export { paletteSources, type PaletteNamedSource, type PaletteTextSource } from "./sources";
 export type { PaletteItem } from "./paletteItem";
+export { recordOpened, useOpenedHere } from "./recents";
+export type { RecentRef } from "./recentModel";
 
 declare module "@/foundation/ui/shell/points" {
   interface AppDialogMap {

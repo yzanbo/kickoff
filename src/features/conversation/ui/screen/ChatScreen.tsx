@@ -3,6 +3,7 @@ import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import {
   ActivityNavContext,
+  chatRecent,
   chatRoleOf,
   ChatScreenContext,
   clearKeepAlive,
@@ -23,6 +24,7 @@ import {
   type ChatFileSource,
 } from "@/features/chat/ui";
 import { useLatest } from "@/foundation/ui/hooks/useLatest";
+import { useOpenedHere } from "@/features/palette/ui";
 import { ChatImagesProvider } from "@/features/remoteImages/ui";
 import { ChatProviderContext, useProviderStatus } from "@/features/ai/ui";
 import { useForegroundProvider } from "./useForegroundProvider";
@@ -59,6 +61,8 @@ export function ChatScreen({ chatId, host, visible, resting = false, focus, onCh
   const [last, setLast] = useState<Chat | null>(null);
   if (loaded && ready && last !== loaded) setLast(loaded);
   const chat = loaded ?? last;
+  // 見せている間は ⌘K の「いま見ているもの」にし、見せ始めたら「最近開いたもの」に覚える（どこから開いても。裏のタブ・読み込み中は覚えない）
+  useOpenedHere(visible && chat ? chatRecent(chat) : null);
 
   // パネルのタブに、チャット（名前・状態・固定など）を知らせる（変わったらタブとその右クリックのメニューもすぐ変わる。会話の欄の外なので、裏のタブでも届く）
   const notifyChat = useEffectEvent((current: Chat) => onChatChange?.(current));

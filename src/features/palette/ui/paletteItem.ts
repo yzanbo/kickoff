@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { Route } from "@/foundation/ui/navigation/router";
+import type { RecentRef } from "./recentModel";
 
 /** ⌘K の 1 行（押すと route へ移る。run があれば、移らずにそれを呼ぶ） */
 export interface PaletteItem {
@@ -11,6 +12,10 @@ export interface PaletteItem {
   aliases?: readonly string[];
   /** 右の薄い文（プロジェクトの名前など。照合では名前より低い手がかり） */
   hint: string;
+  /** 開いたものを指すもの（選んだら「最近開いたもの」と使い方の点数に覚える。何も打たないときの最近開いたものの行もこれで引く） */
+  recent?: RecentRef;
+  /** 選んでも ⌘K を閉じない（「もっと見る」） */
+  stay?: boolean;
   /** 右の薄い文の前に置く印（プロジェクトの印） */
   hintMark?: ReactNode;
   /** 名前のすぐ後ろに並べるチップ（チャットのグループと作業場所） */

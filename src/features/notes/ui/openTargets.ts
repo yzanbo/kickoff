@@ -4,6 +4,8 @@ import type { ChatVisual } from "@shared/visuals/aiVisual";
 import { errorMessage } from "@shared/foundation/errors";
 import type { OpenTargetHandler } from "@/foundation/ui/navigation/open";
 import { openNoteFromChat, showNote } from "./openNote";
+import { recordOpened } from "@/features/palette/ui";
+import { noteRecent } from "./noteRecent";
 import { saveVisualToNote } from "@/features/notes/ui/links/saveVisualNote";
 import type { NoteArea } from "@shared/notes/areas";
 
@@ -18,7 +20,9 @@ declare module "@/foundation/ui/navigation/open" {
 
 export const noteTarget: OpenTargetHandler<"note"> = {
   kind: "note",
-  open({ projectId, area, path, line, place }, { replace, fromChatId }) {
+  open({ projectId, area, path, line, place }, { replace, fromChatId, byAi }) {
+    // AI が開いたことを ⌘K の最近開いたものに添える（開いたノートのタブが描いた知らせと重なっても 1 回に数える）
+    if (byAi) recordOpened(noteRecent(projectId, area ?? "notes", path), { byAi: true });
     if ((fromChatId != null || place) && !line) openNoteFromChat({ projectId, area, path, chatId: fromChatId ?? null, place });
     else showNote(projectId, path, { line, replace, area });
     return true;

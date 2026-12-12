@@ -1,20 +1,27 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { PaletteItem } from "./paletteItem";
-import { arrangePaletteItems, EMPTY_LIMIT, GROUP_LIMIT, type PaletteGroup } from "./arrangeModel";
+import { arrangePaletteItems, GROUP_LIMIT, type PaletteGroup } from "./arrangeModel";
 
 const item = (key: string, text: string, extra: Partial<PaletteItem> = {}): PaletteItem => ({ key, label: text, text, hint: "", icon: null, ...extra });
 const keys = (items: readonly PaletteItem[]) => items.map((i) => i.key);
 
-test("arrangePaletteItems: 何も打たないときは対象の順に 50 件まで、続けて中の文の行", () => {
-  const groups: PaletteGroup[] = [
-    { id: "project", items: Array.from({ length: 30 }, (_, i) => item(`p${i}`, `project ${i}`)) },
-    { id: "chat", items: Array.from({ length: 30 }, (_, i) => item(`c${i}`, `chat ${i}`)) },
-  ];
-  const all = arrangePaletteItems(groups, [item("m1", "本文")], "");
-  assert.equal(all.length, EMPTY_LIMIT + 1);
-  assert.equal(all[0].key, "p0");
-  assert.equal(all.at(-1)?.key, "m1");
+test("arrangePaletteItems: 何も打たないときは名前の行を出さない（最近開いたものは ⌘K が出す）", () => {
+  const groups: PaletteGroup[] = [{ id: "project", items: [item("p0", "project 0")] }];
+  assert.deepEqual(keys(arrangePaletteItems(groups, [], "  ")), []);
+});
+
+test("arrangePaletteItems: 使い方の点数を合い方の点数に足して並べ、名前がぴったりのものは使い方によらず先頭", () => {
+  const groups: PaletteGroup[] = [{ id: "chat", items: [item("a", "dock を直す"), item("b", "dock"), item("c", "docker の設定")] }];
+  // 使い方がなければ「dock」（ぴったり）→「dock を直す」（頭から・名前に占める割合が大きい）→「docker の設定」
+  assert.deepEqual(keys(arrangePaletteItems(groups, [], "dock")), ["b", "a", "c"]);
+  // よく開く「docker の設定」は同じ合い方（頭から）の行より上へ。ぴったりの「dock」は先頭のまま
+  assert.deepEqual(keys(arrangePaletteItems(groups, [], "dock", (i) => (i.key === "c" ? 20 : 0))), ["b", "c", "a"]);
+  assert.deepEqual(keys(arrangePaletteItems(groups, [], "dock", (i) => (i.key === "a" || i.key === "c" ? 0 : -50))), ["b", "a", "c"]);
+  // 使い方が大きければ、飛び飛びの行も途中で当たる行より上に来る
+  const dkr: PaletteGroup[] = [{ id: "chat", items: [item("x", "idkr のメモ"), item("y", "Docker")] }];
+  assert.deepEqual(keys(arrangePaletteItems(dkr, [], "dkr")), ["x", "y"]);
+  assert.deepEqual(keys(arrangePaletteItems(dkr, [], "dkr", (i) => (i.key === "y" ? 30 : 0))), ["y", "x"]);
 });
 
 test("arrangePaletteItems: 種類の順でなく合い方の点数の順に並べ、名前がぴったりのものは必ず先頭", () => {
