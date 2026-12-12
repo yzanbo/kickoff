@@ -1,5 +1,6 @@
-// ⌘K の状態と操作（描くのは ./CommandPalette.tsx）: 打った言葉・ピル・探す対象ごとの行・中の文の結果・並べた行・選んだときの動き（Enter・⌘Enter・右クリック・「キーを付ける」）
-import { useEffect, useState, type KeyboardEvent, type MouseEvent } from "react";
+// ⌘K の状態と操作（描くのは ./CommandPalette.tsx）: 打った言葉・ピル・探す対象ごとの行・画面の中のものの節・中の文の結果・並べた行・
+// 選んだときの動き（Enter・⌘Enter・右クリック・「キーを付ける」）
+import { useEffect, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { matchKeyOf } from "@/foundation/ui/commands";
 import { useDebouncedSearch } from "@/foundation/ui/hooks/useDebouncedSearch";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
@@ -14,16 +15,18 @@ import { paletteKeys } from "./keys";
 import type { PaletteItem } from "./paletteItem";
 import { onPills, pillsToStore } from "./pillModel";
 import { recentItems } from "./recentItems";
-import { recentKey, usageBoost } from "./recentModel";
+import { recentKey, usageBoosts } from "./recentModel";
 import { forgetOpened, recordOpened, recordPicked, useShownKeys } from "./recents";
 import { rowActions, type RowAction } from "./rowModel";
-import { familyOf, paletteSources, type PaletteNamedSource, type PaletteSource, type PaletteTextSource } from "./sources";
+import { FEW_SIZE, viewQueryOf, type SectionSize } from "./sectionModel";
+import { familyOf, paletteSources, type PaletteNamedSource, type PaletteSection, type PaletteSource, type PaletteTextSource, type PaletteViewSource } from "./sources";
 import { storage } from "./storage";
+import { viewSectionRows } from "./viewSections";
 
 export const isNamed = (s: PaletteSource): s is PaletteNamedSource => "useItems" in s;
-/** 見出しのない並び（打ったとき） */
-const NO_HEADS: ReadonlyMap<number, string> = new Map();
+export const isView = (s: PaletteSource): s is PaletteViewSource => "useSection" in s;
 const isText = (s: PaletteSource): s is PaletteTextSource => "search" in s;
+const NO_SECTION: PaletteSection = { items: [] };
 
 export function usePaletteState() {
   const sources = paletteSources.items();
@@ -40,6 +43,11 @@ export function usePaletteState() {
   // 名前で探す対象の行（対象ごとの hook が NamedRows の中で読み、ここへ渡す）
   const [namedBy, setNamedBy] = useState<Record<string, readonly PaletteItem[]>>({});
   const report = (id: string, items: readonly PaletteItem[]) => setNamedBy((prev) => (prev[id] === items ? prev : { ...prev, [id]: items }));
+  // 画面の中のものの節（対象ごとの hook が ViewRows の中で読み、ここへ渡す。探す言葉が短ければ空）と、節ごとの広さ（開き直すと 3 件に戻る）
+  const [sectionBy, setSectionBy] = useState<Record<string, PaletteSection>>({});
+  const reportSection = (id: string, section: PaletteSection) => setSectionBy((prev) => (prev[id] === section ? prev : { ...prev, [id]: section }));
+  const [sizes, setSizes] = useState<Record<string, SectionSize>>({});
+  const viewQuery = viewQueryOf(query);
   // 中身の文で探す対象（入力が止まってから、選んだ対象をまとめて探す。選んでいなければ探さない）
   const textSources = sources.filter(isText).filter((s) => targets.includes(s.id));
   const texts = useDebouncedSearch(textSources.length > 0 ? query : "", (q) => Promise.all(textSources.map((s) => s.search(q).catch(() => []))).then((r) => r.flat()), 200, targetKey);
@@ -51,29 +59,40 @@ export function usePaletteState() {
   // 「もっと見る」で広げたか（開き直すと 5 件に戻る）
   const [more, setMore] = useState(false);
 
-  // 名前で探す対象ごとの行（対象の順。OFF のピルの対象は、何も打たないときも出さない）
+  // 名前で探す対象ごとの行と、画面の中のものの節（対象の順。OFF のピルの対象は、何も打たないときも出さない）
   const named = sources.filter(isNamed).filter((s) => targets.includes(s.id));
   const groups: PaletteGroup[] = named.map((s) => ({ id: s.id, items: namedBy[s.id] ?? [] }));
-  // 打ったときは合い方の順（最近開いたものにだけ出す行は除く）。何も打たないときは最近開いたもの、その下に見出しを持つ対象の行（heads は見出しの位置）
+  const views = sources.filter(isView).filter((s) => targets.includes(s.id));
+  const sections = views.map((s) => ({ id: s.id, label: s.label, section: sectionBy[s.id] ?? NO_SECTION }));
+  const sectionsLoading = sections.some((s) => s.section.loading === true);
+  // 使い方の点数（打った言葉ごとに 1 回求めて、行は鍵で引く）
+  const boosts = usageBoosts(recents, picks, query, now);
+  const boost = (item: PaletteItem) => (item.recent ? (boosts.get(recentKey(item.recent)) ?? 0) : 0);
+  // 打ったときは名前の行（合い方の順。最近開いたものにだけ出す行は除く）→ 画面の中のものの節 → 中の文の行。
+  // 何も打たないときは最近開いたもの、その下に見出しを持つ対象の行（heads は見出しの位置）
   const idle = typed
     ? null
     : idleRows(
-        recentItems(
-          recents,
-          groups.flatMap((g) => g.items),
-          { shown, more, onMore: () => setMore(true) },
-        ),
+        recentItems(recents, [...groups.flatMap((g) => g.items), ...sections.flatMap((s) => s.section.items)], { shown, more, onMore: () => setMore(true) }),
         named.flatMap((s) => (s.idleHeading === undefined ? [] : [{ id: s.id, heading: s.idleHeading, rows: namedBy[s.id] ?? [] }])),
       );
-  const items =
-    idle?.items ??
-    arrangePaletteItems(
+  const typedRows = idle ? null : arrangeTyped();
+  function arrangeTyped(): { items: PaletteItem[]; heads: ReadonlyMap<number, ReactNode> } {
+    const names = arrangePaletteItems(
       groups.map((g) => ({ ...g, items: g.items.filter((item) => !item.recentOnly) })),
-      texts.results,
       query,
-      (item) => (item.recent ? usageBoost(recents, picks, recentKey(item.recent), query, now) : 0),
+      boost,
     );
-  const heads = idle?.heads ?? NO_HEADS;
+    const view = viewSectionRows(sections, viewQuery, {
+      start: names.length,
+      boost,
+      sizeOf: (id) => sizes[id] ?? FEW_SIZE,
+      onSize: (id, size) => setSizes((prev) => ({ ...prev, [id]: size })),
+    });
+    return { items: [...names, ...view.items, ...texts.results], heads: new Map(view.heads) };
+  }
+  const items = idle?.items ?? typedRows?.items ?? [];
+  const heads: ReadonlyMap<number, ReactNode> = idle?.heads ?? typedRows?.heads ?? new Map();
 
   /** 行を選んだとき（inWindow は ⌘Enter・右クリックの「別ウィンドウで開く」。別ウィンドウで開けない行では Enter と同じ） */
   function go(item: PaletteItem | undefined, { inWindow = false }: { inWindow?: boolean } = {}) {
@@ -125,5 +144,5 @@ export function usePaletteState() {
     .filter((s) => targets.includes(s.id))
     .map((s) => s.label)
     .join("・")}を検索`;
-  return { sources, query, setQuery, typed, modal, pillSources, targets, togglePills, report, texts, items, heads, go, nav, onInputKey, bindKey, openMenu, rowMenu, placeholder };
+  return { sources, query, setQuery, viewQuery, typed, modal, pillSources, targets, togglePills, report, reportSection, texts, sectionsLoading, items, heads, go, nav, onInputKey, bindKey, openMenu, rowMenu, placeholder };
 }

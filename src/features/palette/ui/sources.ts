@@ -1,4 +1,5 @@
-// ⌘K の探す対象（持ち主の機能が ui/contributes.ts で paletteSources.item({…}) を出す）。行の並べ方は ./arrangeModel.ts
+// ⌘K の探す対象（持ち主の機能が ui/contributes.ts で paletteSources.item({…}) を出す）。行の並べ方は ./arrangeModel.ts・画面の中のものの節は ./viewSections.tsx
+import type { ReactNode } from "react";
 import { definePoint } from "@/foundation/ui/points";
 import type { PaletteItem } from "./paletteItem";
 import type { PaletteFamily } from "./pillModel";
@@ -13,13 +14,32 @@ interface PaletteSourceBase {
   byDefault?: boolean;
 }
 
-/** 名前で探す対象: 行の一覧を返す hook（enabled の間だけ読み込む。query は「何か入力したときだけ出す行」に使い、絞り込みは ⌘K がする） */
+/** 名前で探す対象: 行の一覧を返す hook（enabled の間だけ読み込む。query は「何か入力したときだけ出す行」に使い、絞り込みは ⌘K がする）。ピルの仲間は名前 */
 export interface PaletteNamedSource extends PaletteSourceBase {
-  /** ピルの仲間（省けば名前。ファイル・コミットなど画面の中のものは inView） */
-  family?: Exclude<PaletteFamily, "text">;
   /** 何も打たないとき、最近開いたものの下にこの見出しで行を並べる（画面の「このプロジェクトの画面」。recentOnly の行は除く） */
   idleHeading?: string;
   useItems(enabled: boolean, query: string): readonly PaletteItem[];
+}
+
+/** 画面の中のものの節 1 つ（見出しは探す対象の名前） */
+export interface PaletteSection {
+  /** 探す行（ツールパネルの作業場所のものなど）と、最近開いたものにだけ出す行（recentOnly。ほかの作業場所・プロジェクトのもの） */
+  items: readonly PaletteItem[];
+  /** 見出しの右のチップ（探している作業場所） */
+  chip?: ReactNode;
+  /** まだ読み込んでいる（見出しの右に回る印） */
+  loading?: boolean;
+  /** 見出しの右の注意（上限で止まったなど） */
+  note?: string;
+}
+
+/**
+ * 画面の中のもので探す対象（ファイル・コミットなど）: 節を返す hook（enabled の間だけ読み込む）。打った言葉が 2 文字以上のときだけ、名前の行の下に
+ * 種類ごとの見出しを付けて出す（query はそれより短ければ空。サーバーに聞く対象は空なら聞かない。絞り込みと点数は ⌘K がする）。
+ * 何も打たないときは、最近開いたものの行を引くのに使う。ピルの仲間は画面の中
+ */
+export interface PaletteViewSource extends PaletteSourceBase {
+  useSection(enabled: boolean, query: string): PaletteSection;
 }
 
 /** 中身の文で探す対象: 入力が止まってから探す（古い入力の結果は捨てる。失敗は 0 件）。ピルの仲間は中の文 */
@@ -27,10 +47,10 @@ export interface PaletteTextSource extends PaletteSourceBase {
   search(query: string): Promise<readonly PaletteItem[]>;
 }
 
-export type PaletteSource = PaletteNamedSource | PaletteTextSource;
+export type PaletteSource = PaletteNamedSource | PaletteViewSource | PaletteTextSource;
 
 /** 探す対象のピルの仲間 */
-export const familyOf = (s: PaletteSource): PaletteFamily => ("search" in s ? "text" : (s.family ?? "name"));
+export const familyOf = (s: PaletteSource): PaletteFamily => ("search" in s ? "text" : "useSection" in s ? "inView" : "name");
 
 /** ⌘K の探す対象（key は id） */
 export const paletteSources = definePoint<PaletteSource>("paletteSources", { key: (s) => s.id, order: (a, b) => a.order - b.order });
@@ -40,4 +60,11 @@ export function useNamedSourceItems(id: string, enabled: boolean, query: string)
   const source = paletteSources.items().find((s): s is PaletteNamedSource => s.id === id && "useItems" in s);
   if (!source) throw new Error(`⌘K の探す対象 ${id} がありません`);
   return source.useItems(enabled, query);
+}
+
+/** 画面の中のもので探す対象の hook（id で引く。対象ごとの部品が 1 つずつ呼ぶ） */
+export function useViewSection(id: string, enabled: boolean, query: string): PaletteSection {
+  const source = paletteSources.items().find((s): s is PaletteViewSource => s.id === id && "useSection" in s);
+  if (!source) throw new Error(`⌘K の探す対象 ${id} がありません`);
+  return source.useSection(enabled, query);
 }

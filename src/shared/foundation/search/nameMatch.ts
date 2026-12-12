@@ -155,16 +155,8 @@ function matchWord(q: string, target: NameMatchTarget, allowSubsequence: boolean
 
 const rankOf = (kind: NameMatchKind) => NAME_MATCH_KINDS.indexOf(kind);
 
-/**
- * 打った言葉と相手の合い方（当たらなければ null。空の言葉は当てない）。
- * 空白で区切った言葉が 2 つ以上なら、まず全体を名前の中のひと続きとして探し（「Docker の設定」）、なければ言葉ごとに名前か手がかりで当て、
- * どれも当たったときだけ当たりにする（点数は言葉ごとの平均・合い方はいちばん悪いもの。全体がぴったりでなければ「ぴったり」にしない）
- */
-export function matchName(query: string, target: NameMatchTarget): NameMatch | null {
-  const words = queryWords(query);
-  if (words.length === 0) return null;
-  if (words.length === 1) return matchWord(words[0], target, true);
-  const whole = words.join(" ");
+/** 言葉が 2 つ以上のときの合い方（matchName の説明のとおり。whole は言葉を空白 1 つでつないだもの） */
+function matchWords(words: readonly string[], whole: string, target: NameMatchTarget): NameMatch | null {
   let wholeMatch: NameMatch | null = null;
   for (const name of target.names) wholeMatch = better(wholeMatch, matchOne(whole, folded(name), false));
   if (wholeMatch) return wholeMatch;
@@ -179,3 +171,28 @@ export function matchName(query: string, target: NameMatchTarget): NameMatch | n
   }
   return { kind: worst, score: total / words.length };
 }
+
+const NO_MATCH = (): null => null;
+
+/**
+ * 打った言葉 1 つで、たくさんの相手を照合する関数（打った言葉をそろえるのは作るときの 1 回だけ。数の多いファイルの名前などを打つたびに照合するため）。
+ * 合い方は matchName と同じ
+ */
+export function nameMatcher(query: string): (target: NameMatchTarget) => NameMatch | null {
+  const words = queryWords(query);
+  if (words.length === 0) return NO_MATCH;
+  if (words.length === 1) {
+    const word = words[0];
+    return (target) => matchWord(word, target, true);
+  }
+  const whole = words.join(" ");
+  return (target) => matchWords(words, whole, target);
+}
+
+/**
+ * 打った言葉と相手の合い方（当たらなければ null。空の言葉は当てない）。
+ * 空白で区切った言葉が 2 つ以上なら、まず全体を名前の中のひと続きとして探し（「Docker の設定」）、なければ言葉ごとに名前か手がかりで当て、
+ * どれも当たったときだけ当たりにする（点数は言葉ごとの平均・合い方はいちばん悪いもの。全体がぴったりでなければ「ぴったり」にしない）。
+ * 同じ言葉でたくさんの相手を照合するときは nameMatcher
+ */
+export const matchName = (query: string, target: NameMatchTarget): NameMatch | null => nameMatcher(query)(target);

@@ -5,13 +5,14 @@ import { PillGroup } from "@/foundation/ui/kit/PillGroup";
 import type { PaletteItem as Item } from "./paletteItem";
 import { PaletteFooter, PaletteRow, PaletteRowMenu } from "./PaletteRow";
 import { PALETTE_FAMILY_LABELS, pillRows } from "./pillModel";
-import { useNamedSourceItems } from "./sources";
-import { isNamed, usePaletteState } from "./usePaletteState";
+import { useNamedSourceItems, useViewSection, type PaletteSection } from "./sources";
+import { isNamed, isView, usePaletteState } from "./usePaletteState";
 import "./CommandPalette.css";
 
 /**
  * ⌘K: 持ち主の機能が出した探す対象（paletteSources）を名前で（選べば中身の文でも）探して移動する。
- * 何も打たないときは最近開いたもの（いま見ているものを除く）とこのプロジェクトの画面、打ったときは合い方と使い方の点数の順（状態と操作は ./usePaletteState.ts）。
+ * 何も打たないときは最近開いたもの（いま見ているものを除く）とこのプロジェクトの画面、打ったときは合い方と使い方の点数の順の名前の行と、
+ * その下に画面の中のもの（ファイル・コミットなど）の種類ごとの節（2 文字以上打ったとき。./viewSections.tsx）（状態と操作は ./usePaletteState.ts）。
  * 行は ./PaletteRow.tsx（右端のキー・「キーを付ける」・右クリック）、一覧の下は選んでいる行で使えるキーの案内
  */
 export function CommandPalette({ onClose }: { onClose: () => void }) {
@@ -23,7 +24,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       nav={nav}
       icon={<Search size={16} className="muted" />}
       input={{ value: p.query, onChange: p.setQuery, placeholder: p.placeholder, onKeyDown: p.onInputKey }}
-      inputAfter={p.texts.loading && <span className="spinner" aria-label="検索中" />}
+      inputAfter={(p.texts.loading || p.sectionsLoading) && <span className="spinner" aria-label="検索中" />}
       onClose={onClose}
       footer={<PaletteFooter item={items[nav.index]} />}
       bars={
@@ -55,10 +56,13 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       {p.sources.filter(isNamed).map((s) => (
         <NamedRows key={s.id} id={s.id} enabled={p.targets.includes(s.id)} query={p.query} onItems={p.report} />
       ))}
-      {items.length === 0 && !p.texts.loading && <li className="palette-empty">{p.typed ? "見つかりません" : "最近開いたものはまだありません（打って探せます）"}</li>}
+      {p.sources.filter(isView).map((s) => (
+        <ViewRows key={s.id} id={s.id} enabled={p.targets.includes(s.id)} query={p.viewQuery} onSection={p.reportSection} />
+      ))}
+      {items.length === 0 && !p.texts.loading && !p.sectionsLoading && <li className="palette-empty">{p.typed ? "見つかりません" : "最近開いたものはまだありません（打って探せます）"}</li>}
       {items.map((item, i) => (
         <Fragment key={item.key}>
-          {/* 何も打たないときの見出し（最近開いたもの・このプロジェクトの画面） */}
+          {/* 見出し（何も打たないときは最近開いたもの・このプロジェクトの画面、打ったときは画面の中のものの節） */}
           {p.heads.has(i) && (
             <li className="palette-group" role="presentation">
               {p.heads.get(i)}
@@ -84,5 +88,12 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 function NamedRows({ id, enabled, query, onItems }: { id: string; enabled: boolean; query: string; onItems: (id: string, items: readonly Item[]) => void }) {
   const items = useNamedSourceItems(id, enabled, query);
   useLayoutEffect(() => onItems(id, items), [id, items, onItems]);
+  return null;
+}
+
+/** 画面の中のもので探す対象 1 つの節を読み、描く前に ⌘K へ渡す（何も描かない。hook は対象ごとに 1 つ） */
+function ViewRows({ id, enabled, query, onSection }: { id: string; enabled: boolean; query: string; onSection: (id: string, section: PaletteSection) => void }) {
+  const section = useViewSection(id, enabled, query);
+  useLayoutEffect(() => onSection(id, section), [id, section, onSection]);
   return null;
 }

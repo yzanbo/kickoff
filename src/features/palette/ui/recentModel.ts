@@ -30,8 +30,11 @@ export interface PickEntry {
   weight: number;
 }
 
-/** 覚える件数の上限（古いものから捨てる。何も打たないときに出すのは 20 件まで） */
+/** 覚える件数の上限（古いものから捨てる。何も打たないときに出すのは RECENT_MORE 件まで） */
 export const RECENT_LIMIT = 300;
+/** 何も打たないときにふだん出す数と、「もっと見る」で広げる数（開き直すとふだんの数に戻る） */
+export const RECENT_SHOWN = 5;
+export const RECENT_MORE = 20;
 export const PICK_LIMIT = 300;
 /** 同じものの「開いた」がこの間に続いたら 1 回に数える（⌘K で選んだ知らせと、画面が描いた知らせ・AI が開いた知らせが重なるため） */
 export const MERGE_MS = 5000;
@@ -67,21 +70,29 @@ export function addPicked(picks: readonly PickEntry[], query: string, key: strin
   return [{ query: q, key, at: now, weight }, ...picks.filter((p) => p !== before)].slice(0, PICK_LIMIT);
 }
 
-/** 使い方で足す点数（開いた重みと、いま打った言葉に合う組の重みから。どちらも重いほど上限に近づく） */
-export function usageBoost(entries: readonly RecentEntry[], picks: readonly PickEntry[], key: string, query: string, now: number): number {
-  const entry = entries.find((e) => recentKey(e) === key);
-  const opened = entry ? decayed(entry.weight, entry.at, now) : 0;
+/**
+ * 使い方で足す点数を、使ったことのある行の鍵ごとに求める（開いた重みと、いま打った言葉に合う組の重みから。どちらも重いほど上限に近づく。
+ * 載っていない鍵は 0）。打った言葉をそろえるのは 1 回だけ（数の多いファイルなどの行ごとに求め直さない）
+ */
+export function usageBoosts(entries: readonly RecentEntry[], picks: readonly PickEntry[], query: string, now: number): ReadonlyMap<string, number> {
+  const opened = new Map<string, number>();
+  for (const e of entries) opened.set(recentKey(e), decayed(e.weight, e.at, now));
+  const picked = new Map<string, number>();
   const q = foldQuery(query);
-  let picked = 0;
   if (q) {
     for (const p of picks) {
-      if (p.key !== key) continue;
       // 同じ言葉なら全部、頭が同じ（「へ」と「へんこう」）なら半分
       const share = p.query === q ? 1 : p.query.startsWith(q) || q.startsWith(p.query) ? 0.5 : 0;
-      picked += share * decayed(p.weight, p.at, now);
+      if (share > 0) picked.set(p.key, (picked.get(p.key) ?? 0) + share * decayed(p.weight, p.at, now));
     }
   }
-  return OPEN_BOOST * (opened / (opened + 2)) + PICK_BOOST * (picked / (picked + 1));
+  const boosts = new Map<string, number>();
+  for (const key of new Set([...opened.keys(), ...picked.keys()])) {
+    const o = opened.get(key) ?? 0;
+    const k = picked.get(key) ?? 0;
+    boosts.set(key, OPEN_BOOST * (o / (o + 2)) + PICK_BOOST * (k / (k + 1)));
+  }
+  return boosts;
 }
 
 /** 1 件を最近開いたものから消す（右クリックの「最近開いたものから消す」。使い方の点数も消すので、打った言葉と選んだ行の組からも外す） */

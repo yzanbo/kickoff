@@ -1,5 +1,6 @@
 // files が拡張点に出すもの（app/renderer/registry.ts が入れる）: ファイルのタブの種類 2 つ（と AI に返す説明）・ファイルの右の欄と、ファイルの行き先、プロジェクトの画面のファイル・検索、⌘⇧F、
-// 会話の中のファイルのリンク・作業場所のファイルの一覧を読む関数・その場所だけで効くキー（keys.ts）・ショートカットの一覧に載せるエディタの専用のキー（monacoKeyList.ts）
+// 会話の中のファイルのリンク・作業場所のファイルの一覧を読む関数・その場所だけで効くキー（keys.ts）・ショートカットの一覧に載せるエディタの専用のキー（monacoKeyList.ts）・
+// ⌘K の「ファイル」の節（paletteSources.ts）
 import { keyItems, placesOf } from "@/foundation/ui/commands";
 import { openTargets } from "@/foundation/ui/navigation/open";
 import { panelSurfaces, panelTabs } from "@/features/panel/ui";
@@ -19,6 +20,8 @@ import { workdirInput } from "@/foundation/ui/api/workdir";
 import { filesApi } from "./api";
 import { filesKeys } from "./keys";
 import { editorKeyLists } from "@/features/settings/ui";
+import { paletteSources } from "@/features/palette/ui";
+import { filePaletteSource } from "./paletteSources";
 
 export const contributes = [
   panelTabs.item(fileTabKind),
@@ -36,4 +39,5 @@ export const contributes = [
   ...keyItems(filesKeys),
   // Monaco は重いので、ショートカットの節を開いたときに読み込む
   editorKeyLists.item({ id: "monaco", label: "ファイルのエディタ", places: placesOf(filesKeys.find), order: 0, load: () => import("./monacoKeyList").then((m) => m.monacoKeyRows()) }),
+  paletteSources.item(filePaletteSource),
 ];

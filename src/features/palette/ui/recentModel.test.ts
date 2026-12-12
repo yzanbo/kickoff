@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { addOpened, addPicked, forgetRecent, HALF_LIFE_MS, MERGE_MS, parsePicks, parseRecents, RECENT_LIMIT, recentKey, recentToShow, usageBoost, type RecentEntry, type RecentRef } from "./recentModel";
+import { addOpened, addPicked, forgetRecent, HALF_LIFE_MS, MERGE_MS, parsePicks, parseRecents, RECENT_LIMIT, recentKey, recentToShow, usageBoosts, type RecentEntry, type RecentRef } from "./recentModel";
 
 const chat = (id: number, projectId = 1): RecentRef => ({ kind: "chat", id: String(id), projectId });
 const keys = (entries: readonly RecentEntry[]) => entries.map(recentKey);
@@ -40,24 +40,30 @@ test("addOpened: 上限を超えたら古いものから捨てる", () => {
   assert.equal(e.at(-1)?.id, "1");
 });
 
-test("usageBoost: よく・最近開いたものほど大きく、古いほど軽い", () => {
+const boostOf = (entries: readonly RecentEntry[], picks: Parameters<typeof usageBoosts>[1], key: string, query: string, now: number) => usageBoosts(entries, picks, query, now).get(key) ?? 0;
+
+test("usageBoosts: よく・最近開いたものほど大きく、古いほど軽い", () => {
   let e: RecentEntry[] = [];
   for (let i = 0; i < 5; i++) e = addOpened(e, chat(1), { now: i * 10 * MINUTE });
   e = addOpened(e, chat(2), { now: 50 * MINUTE });
   const now = 60 * MINUTE;
-  assert.ok(usageBoost(e, [], "chat:1", "", now) > usageBoost(e, [], "chat:2", "", now));
-  assert.equal(usageBoost(e, [], "chat:3", "", now), 0);
+  assert.ok(boostOf(e, [], "chat:1", "", now) > boostOf(e, [], "chat:2", "", now));
+  assert.equal(boostOf(e, [], "chat:3", "", now), 0);
   // 半減期を何回もたてば、ほとんど 0
-  assert.ok(usageBoost(e, [], "chat:1", "", now + 20 * HALF_LIFE_MS) < 0.01);
+  assert.ok(boostOf(e, [], "chat:1", "", now + 20 * HALF_LIFE_MS) < 0.01);
 });
 
-test("usageBoost: 打った言葉と選んだ行の組は、同じ言葉なら全部・頭が同じなら半分を足す（表記の揺れはそろえる）", () => {
+test("usageBoosts: 打った言葉と選んだ行の組は、同じ言葉なら全部・頭が同じなら半分を足す（表記の揺れはそろえる）", () => {
   const picks = addPicked([], "へんこう", "view:changes", 0);
-  const exact = usageBoost([], picks, "view:changes", "ヘンコウ", MINUTE);
-  const head = usageBoost([], picks, "view:changes", "へ", MINUTE);
+  const exact = boostOf([], picks, "view:changes", "ヘンコウ", MINUTE);
+  const head = boostOf([], picks, "view:changes", "へ", MINUTE);
   assert.ok(exact > head && head > 0);
-  assert.equal(usageBoost([], picks, "view:changes", "ふぁ", MINUTE), 0);
-  assert.equal(usageBoost([], picks, "view:files", "へんこう", MINUTE), 0);
+  assert.equal(boostOf([], picks, "view:changes", "ふぁ", MINUTE), 0);
+  assert.equal(boostOf([], picks, "view:files", "へんこう", MINUTE), 0);
+  // 開いた分と組の分を足す（載っていない鍵は出さない）
+  const both = usageBoosts(addOpened([], { kind: "view", id: "changes", projectId: 1 }, { now: 0 }), picks, "へんこう", MINUTE);
+  assert.ok((both.get("view:changes") ?? 0) > exact);
+  assert.deepEqual([...both.keys()], ["view:changes"]);
   // 空の言葉は覚えない
   assert.equal(addPicked([], "  ", "view:changes", 0).length, 0);
 });
@@ -83,7 +89,7 @@ test("forgetRecent: その 1 件と、その行の使い方の組だけを消す
     next.picks.map((p) => p.key),
     ["chat:3"],
   );
-  assert.equal(usageBoost(next.entries, next.picks, "chat:2", "a", 4 * MINUTE), 0);
+  assert.equal(boostOf(next.entries, next.picks, "chat:2", "a", 4 * MINUTE), 0);
 });
 
 test("parseRecents・parsePicks: 形の合わない項目は捨てる", () => {

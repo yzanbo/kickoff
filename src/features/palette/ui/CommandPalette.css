@@ -64,3 +64,20 @@
     color: var(--muted);
   }
 }
+
+@layer feature {
+  /* 画面の中のもの（ファイル・コミットなど）の節の見出し: 探す対象の名前・探している作業場所のチップ・注意を 1 行に並べる */
+  .palette-section-head {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .palette-section-note {
+    overflow: hidden;
+    font-weight: normal;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

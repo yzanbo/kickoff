@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { matchName, type NameMatchTarget } from "./nameMatch";
+import { matchName, nameMatcher, type NameMatchTarget } from "./nameMatch";
 
 const named = (...names: string[]): NameMatchTarget => ({ names });
 const kindOf = (query: string, target: NameMatchTarget) => matchName(query, target)?.kind ?? null;
@@ -67,4 +67,12 @@ test("matchName: 言葉が 2 つ以上なら、名前のひと続きか、言葉
   assert.equal(kindOf("kickoff ほげ", chat), null);
   // 言葉ごとに当てたときは、名前がぴったりでも「ぴったり」にしない
   assert.notEqual(kindOf("ログインを直す kickoff", chat), "exact");
+});
+
+test("nameMatcher: 同じ言葉でたくさんの相手を照合しても、matchName と同じ合い方", () => {
+  const targets: NameMatchTarget[] = [{ names: ["LoginForm.tsx", "src/LoginForm.tsx"] }, { names: ["Docker の設定"], extras: ["alpha"] }, { names: ["readme.md"] }, { names: ["変更"], extras: ["feat/login"] }];
+  for (const query of ["login", "ろぐいん", "Docker 設定", "alpha docker", "rdm", "", "feat/log"]) {
+    const match = nameMatcher(query);
+    for (const target of targets) assert.deepEqual(match(target), matchName(query, target), `${query} / ${target.names[0]}`);
+  }
 });

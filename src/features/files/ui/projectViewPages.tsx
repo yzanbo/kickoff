@@ -7,7 +7,7 @@ import { EditorTab } from "./EditorTab";
  * ファイル・検索・変更の画面の中身（3 つの画面の Page。作業場所を変えたら、選んでいたファイル・検索などは初めからにする）。
  * 開いたファイルのタブは置き場所ごとに別に覚える: ツールパネルは作業場所ごと（画面だけの別ウィンドウは、さらに画面ごと）、チャットの右の欄はチャットと画面ごと
  */
-export function EditorViewPage({ view, place, project, chatId, worktree, setWorktree, stale, openFile, windowed }: ProjectViewContext) {
+export function EditorViewPage({ view, place, project, chatId, worktree, setWorktree, stale, openFile, windowed, visible }: ProjectViewContext) {
   const path = worktree ?? undefined;
   const side: ViewScope = windowed ? `${viewWindowScope(project.id, view)}-${worktree ?? "main"}` : `view-side-${project.id}-${worktree ?? "main"}`;
   const panelScope: ViewScope = place === "chatSide" ? `view-${chatId}-${view}` : side;
@@ -22,6 +22,7 @@ export function EditorViewPage({ view, place, project, chatId, worktree, setWork
       // 別のプロジェクトを読み込んでいる途中・作業場所を切り替えるまでは渡さない
       openFile={!stale && openFile?.worktree === path ? openFile : undefined}
       panelScope={panelScope}
+      visible={visible !== false}
     />
   );
 }

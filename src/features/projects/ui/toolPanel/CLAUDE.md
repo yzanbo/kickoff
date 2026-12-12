@@ -6,6 +6,7 @@
 - `ToolPanel.tsx`（欄）・`ToolBar.tsx`・`ToolViewBody.tsx`（中身 1 つ）・`PopoutToolPanel.tsx`（ツールパネルの別ウィンドウ）・`PopoutProjectView.tsx`（画面だけの別ウィンドウ。開く `viewWindow.ts`）
 - 見ている画面 `toolView.ts`・作業場所 `useToolPanelWorktree.ts`・並び `useToolBarOrder.ts`・出す辺 `toolPanelLayoutModel.ts`・キー `toolViewKeys.ts`・⌘K の画面の行の決まり `toolBarViews.ts`（計算 `toolBarViewsModel.ts`）
 - 1 件を開く頼み: 形 `toolViewRequest.ts`・覚える所と `openToolView`（`toolViewOpenRequests.ts`）・別ウィンドウへ届ける `toolViewDelivery.ts`
+- ⌘K の画面の中のもの（ファイル・コミットなど）の持ち主が使う決まり `toolViewSearch.tsx`: 探す所 `useToolPanelPlace`（ツールバーのプロジェクトとツールパネルの作業場所）・まだ開ける最近開いたもの `useToolViewRecents`・作業場所のチップ `PlaceChip`
 
 ## 決まり
 - 画面の持ち主が、画面の表 `projectViews` に入れるのと一緒に `toolViewContributions(def)` を出す（ツールバーのボタン・開閉の項目）。並びは ⌘1〜⌘9・⌘K の画面の行も同じ。

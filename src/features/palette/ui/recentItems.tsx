@@ -3,11 +3,7 @@
 import { ChevronDown } from "lucide-react";
 import { Tag } from "@/foundation/ui/kit/Tag";
 import type { PaletteItem } from "./paletteItem";
-import { recentKey, recentToShow, type RecentEntry } from "./recentModel";
-
-/** ふだん出す数と、「もっと見る」で広げる数（開き直すとふだんの数に戻る） */
-const RECENT_SHOWN = 5;
-const RECENT_MORE = 20;
+import { RECENT_MORE, RECENT_SHOWN, recentKey, recentToShow, type RecentEntry } from "./recentModel";
 
 /** 最近開いたものの行（新しい順。shown はいま見ているものの鍵。more なら 20 件まで、でなければ 5 件と「もっと見る」） */
 export function recentItems(entries: readonly RecentEntry[], named: readonly PaletteItem[], { shown, more, onMore }: { shown: readonly string[]; more: boolean; onMore: () => void }): PaletteItem[] {
