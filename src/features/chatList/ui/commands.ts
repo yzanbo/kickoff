@@ -11,6 +11,7 @@ export const activeChatsCommand = commands.item({
   icon: Activity,
   keywords: "さぎょうちゅう sagyouchuu かいとうまち kaitoumachi みどく midoku しっぱい shippai いちらん ichiran active working waiting unread failed",
   keys: "mod+shift+a",
-  fromPopout: "main",
+  // 別ウィンドウでは、そのウィンドウの上に開く
+  windows: "both",
   run: () => openActiveChats({}),
 });

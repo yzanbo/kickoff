@@ -24,7 +24,7 @@ export function PopoutApp({ route }: { route: PopoutRoute }) {
   // 最初の描き終わり（起動の時刻の記録。app/bootMarks.ts）
   useLayoutEffect(() => bootMark("firstCommit"), []);
   useServerConnection();
-  // 中で画面を移る操作（リンク・サイドバーの行）は、メインのウィンドウで開く（設定・⌘⇧A などのダイアログは openAppDialog がメインへ送る）
+  // 中で画面を移る操作（リンク・サイドバーの行）は、メインのウィンドウで開く（設定などのダイアログは openAppDialog がメインへ送る。⌘K・⇧⌘A・全文検索はこのウィンドウの上）
   usePopoutForwarding(route);
   const rootRef = useRef<HTMLDivElement>(null);
   const find = usePageFind(rootRef, { native: openEditorFind, placeholder: "このウィンドウを検索", className: "page-find", enabled: kind?.find !== false });
@@ -49,8 +49,9 @@ export function PopoutApp({ route }: { route: PopoutRoute }) {
           )}
           {Page && <Page route={route} />}
         </div>
-        </AppShell>
+        {/* 根に置く部品と、このウィンドウの上に開くダイアログ（⌘K・⇧⌘A・全文検索。メインのウィンドウと同じく殻の中） */}
         <AppHosts window="popout" />
+        </AppShell>
     </>
   );
 }

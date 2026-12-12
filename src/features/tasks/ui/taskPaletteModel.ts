@@ -1,5 +1,5 @@
 // ⌘K の「タスク」の行の計算（純粋）: 全プロジェクトの番号の付いたタスク（タスク候補・取り込み待ちは入れない）。
-// 番号（「0063」「63」）・名前・フォルダの名前で探し、同じ番号がいくつものプロジェクトにあれば、ツールバーのプロジェクトのものを先にする
+// 番号（「0063」「63」）・名前・フォルダの名前で探し、同じ番号がいくつものプロジェクトにあれば、このウィンドウのプロジェクト（本体はツールバーのプロジェクト）のものを先にする
 import { formatTaskNumber, type TaskState } from "@shared/chat/chatTask";
 import type { TaskIndexEntry } from "@shared/tasks/types";
 
@@ -15,15 +15,15 @@ export interface PaletteTaskRow {
   /** 行に出す名前（番号つき） */
   label: string;
   state: TaskState;
-  /** ツールバーのプロジェクトのタスク（ぴったり合ったとき、同じ番号のほかのプロジェクトのタスクより先） */
+  /** このウィンドウのプロジェクトのタスク（ぴったり合ったとき、同じ番号のほかのプロジェクトのタスクより先） */
   exactFirst: boolean;
 }
 
 /**
- * タスクの行（known: まだあるプロジェクトか。消した・知らないプロジェクトのタスクは出さない。toolBarProject: ツールバーのプロジェクト）。
- * 並びはツールバーのプロジェクトのタスクを先に、あとは届いた順（プロジェクト・番号の順）。同じ点数の行もこの順で並ぶ
+ * タスクの行（known: まだあるプロジェクトか。消した・知らないプロジェクトのタスクは出さない。windowProject: このウィンドウのプロジェクト）。
+ * 並びはこのウィンドウのプロジェクトのタスクを先に、あとは届いた順（プロジェクト・番号の順）。同じ点数の行もこの順で並ぶ
  */
-export function paletteTaskRows(entries: readonly TaskIndexEntry[], known: (projectId: number) => boolean, toolBarProject: number | undefined): PaletteTaskRow[] {
+export function paletteTaskRows(entries: readonly TaskIndexEntry[], known: (projectId: number) => boolean, windowProject: number | undefined): PaletteTaskRow[] {
   const rows = entries
     .filter((e) => known(e.project_id))
     .map((e): PaletteTaskRow => {
@@ -36,7 +36,7 @@ export function paletteTaskRows(entries: readonly TaskIndexEntry[], known: (proj
         aliases: [number, String(e.number), `${number} ${e.name}`, `${number}_${e.name}`],
         label: `${number} ${e.name}`,
         state: e.state,
-        exactFirst: e.project_id === toolBarProject,
+        exactFirst: e.project_id === windowProject,
       };
     });
   return [...rows.filter((r) => r.exactFirst), ...rows.filter((r) => !r.exactFirst)];

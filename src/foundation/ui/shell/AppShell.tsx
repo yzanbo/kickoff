@@ -48,21 +48,28 @@ function closeDialog(id: string) {
   openDialogs.set(next);
 }
 
-/** メインのウィンドウ: 部品・別ウィンドウから頼まれたダイアログ（部品を登録した種類だけ。開いていれば渡すものを替える）と、別ウィンドウからの行き先・欄に戻す頼みを受ける */
-function receiveShellRequests(): () => void {
-  const dialogIds = new Set(appHosts.items().flatMap((h) => (h.dialog ? [h.dialog.id as string] : [])));
-  const offs = [
-    onAppDialogRequested(({ id, detail }) => {
-      if (dialogIds.has(id)) openDialogs.set({ ...openDialogs.get(), [id]: detail });
-    }),
-    receiveForwarded(),
-    onWindowMessage("dockPopout", ({ route }) => {
-      // 開き直し終えたら別ウィンドウに知らせる（失敗しても閉じさせる）
-      void dockPopout(route)
-        .catch((e: unknown) => console.error("[popout] 欄に戻せませんでした", e))
-        .finally(() => postWindowMessage("docked", { key: popoutKey(route) }));
-    }),
-  ];
+/**
+ * 頼まれたダイアログ（このウィンドウに部品を置いた種類だけ。開いていれば渡すものを替える）を受ける。メインのウィンドウは、別ウィンドウから送られたダイアログと、
+ * 行き先・欄に戻す頼みも受ける（別ウィンドウは、そのウィンドウに置いたダイアログ = ⌘K などを、そのウィンドウの上に開く）
+ */
+function receiveShellRequests(window: ShellWindow): () => void {
+  const main = window === "main";
+  const dialogIds = new Set(hostsOf(window).flatMap((h) => (h.dialog ? [h.dialog.id as string] : [])));
+  const openDialog = ({ id, detail }: { id: string; detail: unknown }) => {
+    if (dialogIds.has(id)) openDialogs.set({ ...openDialogs.get(), [id]: detail });
+  };
+  const offs = [onAppDialogRequested(openDialog, { fromPopouts: main })];
+  if (main) {
+    offs.push(
+      receiveForwarded(),
+      onWindowMessage("dockPopout", ({ route }) => {
+        // 開き直し終えたら別ウィンドウに知らせる（失敗しても閉じさせる）
+        void dockPopout(route)
+          .catch((e: unknown) => console.error("[popout] 欄に戻せませんでした", e))
+          .finally(() => postWindowMessage("docked", { key: popoutKey(route) }));
+      }),
+    );
+  }
   return () => {
     for (const off of offs) off();
   };
@@ -80,7 +87,7 @@ function HostEffect({ use }: { use: () => void }) {
  */
 export function AppShell({ window, projectId, children }: { window: ShellWindow; projectId: number | undefined; children: ReactNode }) {
   useCommandShortcuts(window);
-  useEffect(() => (window === "main" ? receiveShellRequests() : undefined), [window]);
+  useEffect(() => receiveShellRequests(window), [window]);
   // アプリのメニューの画面の操作（タブを閉じるなど）の名前といまのキーをメインに渡し、選ばれたらこのウィンドウで走らせる
   useEffect(startAppMenu, []);
   // 2 つ続けるキーの 2 つ目を待っている間は、画面の下に出す

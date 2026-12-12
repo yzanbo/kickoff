@@ -8,6 +8,7 @@ import { ownScopedPanelsOnly } from "@/features/panel/ui";
 import { canShowProjectView, projectViewOf } from "@/features/projects/ui/projectViews";
 import { useProjects } from "@/features/projects/ui/stores/projects";
 import { ToolViewBody } from "./ToolViewBody";
+import { DeclareToolPanelPlace } from "./PopoutToolPanel";
 import { canOpenViewWindow, viewWindowScope } from "./viewWindow";
 import { useOpenedHere } from "@/features/palette/ui";
 import { viewRecentRef } from "@/features/projects/ui/recentRefs";
@@ -34,6 +35,7 @@ export function PopoutProjectView({ route }: { route: { projectId: number; view:
   }
   return (
     <RouteContext.Provider value={mainRoute}>
+      <DeclareToolPanelPlace projectId={projectId} follows={def.followsWorkplace === true} />
       <div className="popout-body">
         <ToolViewBody project={project} def={def} windowed />
       </div>

@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode } from "react";
 import { openPopout, type PopoutRoute } from "@/foundation/ui/navigation/popout";
 import { open as openTarget } from "@/foundation/ui/navigation/open";
+import { useDeclareWindowPlace } from "@/foundation/ui/navigation/windowPlace";
 import { baseName } from "@/foundation/ui/lib/format";
 import { SideScope } from "@/features/conversation/ui";
 import { SideFileView } from "./SideFileView";
@@ -48,6 +49,8 @@ export function PopoutFilesFrame({ chatId, projectId, worktree, children }: { ch
 
 /** 別ウィンドウの「ファイル」（チャットの画面の右の欄と同じ中身） */
 export function FilePopoutPage({ route }: { route: Extract<PopoutRoute, { kind: "file" }> }) {
+  // このウィンドウの ⌘K は、このファイルのプロジェクトと作業場所のものを探す
+  useDeclareWindowPlace({ projectId: route.projectId, worktree: route.worktree ?? null });
   return (
     <PopoutFilesFrame chatId={route.chatId} projectId={route.projectId} worktree={route.worktree}>
       <SideFileView projectId={route.projectId} worktree={route.worktree} path={route.path} line={route.line} />

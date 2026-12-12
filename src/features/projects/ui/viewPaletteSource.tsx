@@ -1,14 +1,17 @@
-// ⌘K の「画面」のピル（名前の仲間）の行: ツールバーのプロジェクトの画面（ツールバーと同じ並び。何も打たないときは見出し「このプロジェクトの画面」の下に全部）と、
-// 最近開いたものにだけ出す行（ほかのプロジェクトの画面・「全〇〇」の画面。打ったときは出さない: ほかのプロジェクトの画面は「全〇〇」で、「全〇〇」は「〜を開く」の操作の行で開く）
+// ⌘K の「画面」のピル（名前の仲間）の行: ツールバーのプロジェクト（別ウィンドウはその中身のプロジェクト）の画面（ツールバーと同じ並び。何も打たないときは見出し
+// 「このプロジェクトの画面」の下に全部）と、最近開いたものにだけ出す行（ほかのプロジェクトの画面・「全〇〇」の画面。打ったときは出さない:
+// ほかのプロジェクトの画面は「全〇〇」で、「全〇〇」は「〜を開く」の操作の行で開く）
 import type { Project } from "@shared/projects/types";
 import { isCommonProject } from "@shared/projects/kinds";
+import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
+import { useWindowPlace } from "@/foundation/ui/navigation/windowPlace";
 import type { PaletteItem } from "@/features/palette/ui";
 import { allViewCommandId, availableAllViews } from "./allViews/allViews";
 import { ProjectMark } from "./ProjectMark";
 import { availableProjectViews, projectViewOf, type ProjectViewDef } from "./projectViews";
 import { allViewRecentRef, viewRecentRef } from "./recentRefs";
 import { useProjects } from "./stores/projects";
-import { openViewFromPalette, useToolBarProject, useToolBarViews, viewWindowOpener } from "./toolPanel/toolBarViews";
+import { openViewFromPalette, useToolBarProject, useToolBarViews, useWindowProject, viewWindowOpener } from "./toolPanel/toolBarViews";
 import { toolViewCommandId } from "./toolPanel/toolViewKeys";
 import { useToolViewKeys } from "./toolPanel/useToolViewKeys";
 
@@ -34,10 +37,16 @@ function viewRow(project: Project, def: ProjectViewDef, extra: Partial<PaletteIt
 export function useViewItems(enabled: boolean): readonly PaletteItem[] {
   // hook の値は受けてから並べる（hook を関数の引数の中で呼ぶと React Compiler が行を覚えず、描くたびに新しい行を返して ⌘K が描き直しを繰り返す）
   const { projects, projectsById } = useProjects();
-  const projectId = useToolBarProject();
+  const projectId = useWindowProject();
+  const mainToolBar = useToolBarProject();
+  const place = useWindowPlace();
   const { order, closing, browserTab } = useToolBarViews(projectId);
   const keysOf = useToolViewKeys();
   if (!enabled) return NONE;
+  // 押してその画面が開く・閉じるキーだけを出す: ツールバーのあるウィンドウ（本体・ツールパネルの別ウィンドウ）は全部。ほかの別ウィンドウは、
+  // 本体に頼んで本体のツールバーのプロジェクトの画面を開くキー（⇧⌘F）だけで、そのプロジェクトの行のときだけ
+  const toolBar = !isPopoutWindow() || place?.toolBar === true;
+  const keysReach = toolBar || projectId === mainToolBar;
   const project = projectId === undefined ? undefined : projectsById.get(projectId);
   const items: PaletteItem[] = [];
   if (project) {
@@ -45,11 +54,11 @@ export function useViewItems(enabled: boolean): readonly PaletteItem[] {
       const def = projectViewOf(id);
       if (!def) continue;
       // 右のキーは、押すとこの画面が開く・閉じるキーだけ（ツールバーのアイコンの説明と同じ）。「キーを付ける」は toolViews.<画面>
-      const keys = keysOf(id, at, closing === id);
+      const keys = keysReach ? keysOf(id, at, closing === id, { toolBar }) : { label: null };
       items.push(viewRow(project, def, { keys: keys.label === null ? null : <kbd aria-hidden>{keys.label}</kbd>, keyCommand: toolViewCommandId(id), openInWindow: viewWindowOpener(project, id, { browserTab }) }));
     }
   }
-  // ほかのプロジェクトの画面（キーはツールバーのプロジェクトの画面に効くので出さない。ブラウザのタブは、そのプロジェクトの欄を読まないので移さない）
+  // ほかのプロジェクトの画面（キーはこのウィンドウのプロジェクトの画面に効くので出さない。ブラウザのタブは、そのプロジェクトの欄を読まないので移さない）
   for (const other of projects) {
     if (other.id === projectId) continue;
     for (const def of availableProjectViews("toolPanel", isCommonProject(other))) {

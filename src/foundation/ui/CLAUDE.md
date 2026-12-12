@@ -1,12 +1,12 @@
 # 画面の土台（`src/foundation/ui`）
 
-機能の言葉を持たない画面の部品と仕組み（2 つ以上の機能が使い、機能の型・クラス名を持たない）。機能のものは `src/features/<機能>/ui`、CSS は `styles/CLAUDE.md`、App・起動・ステータスバーは `@/app/renderer/`。
+機能の言葉を持たない画面の部品と仕組み（2 つ以上の機能が使い、機能の型・クラス名を持たない）。機能のものは `src/features/<機能>/ui`、CSS・Markdown は `styles/`・`markdown/` の CLAUDE.md、App・起動・ステータスバーは `@/app/renderer/`。
 
 ## API の一覧
 - `store/`: `createStore`・`createKeyedStore`・`createCell`・`createSignal`・`createRegistry`・`useController`（店はこれだけ）・`settings/appSettings`
 - `query/`: `useQuery`（1 つの部品だけが読む値）。`api/`: `client(contract)`（呼び手は各機能の `ui/api.ts`・`ui/api/`。束ねない）・`serverApi`（接続の状態）・SSE の接続 `useServerConnection`・`useServerEvent` / `onServerEvent`
 - `storage/`: `defineSettings(機能, {…})`（機能の `ui/storage.ts`）・`useSetting`・`readSetting` / `writeSetting`・`draftText`
-- `navigation/`: ルーター `router`（`useRoute`）・開く `open`・別ウィンドウ `popout`・`popoutDock`・`openPopouts`・ウィンドウの ID `windowId`・ウィンドウ間 `windowBus`・履歴 `navigationHistory`
+- `navigation/`: ルーター `router`（`useRoute`）・開く `open`・別ウィンドウ `popout`・`popoutDock`・`openPopouts`・ウィンドウの ID `windowId`・中身の所 `windowPlace`・ウィンドウ間 `windowBus`・履歴 `navigationHistory`
 - `points.ts`: 拡張点 `definePoint`（入れるのは `@/app/renderer/registry.ts` だけ。部品は `lazyPart`）
 - `kit/`: `IconButton`・`Popover`・`PopupMenu`・`ask`・`Dialog`・`Field` ほか・`StatusDot`・`Markdown`・`RenderBoundary`・`drag/`・`tabs/`・`UnsavedDraftNote`・光る `reveal`・draw.io `drawio/`
 - `hooks/`: `useWindowEvent`・`useLatest`・`useSizeObserver`・`useNearViewport`・`useAction`・`useRovingList`・`useTree`・`useDragSize`・`useOverflowCompact`・`useTicker`・`useFieldMemory`・`useOpenRequest`・閉じた枠で 1 回描く `useRenderFrame`（`kit/RenderFrameView`）
@@ -33,6 +33,5 @@
 - ドラッグ中の見た目を変える state は `startDragGhost` の `after` で（`dragstart` の中で描き直すと取り消される）。端のスクロールは `dragAutoScroll.ts`。
 - 戻る・進むは画面単位の履歴（`useHashRoute` が描く前に積む。たどるときは `replace`）。動けない方向は無効にする。
 - ページの ⌘F は `kit/usePageFind`（要素は `position: relative`。エディタの検索に任せるなら `native`）。チャットの中の検索は捕捉で先に受ける。
-- Markdown の読み方・中の HTML は `markdown/CLAUDE.md`。
 - 重いもの（Mermaid・図・色付け）は `useNearViewport` で手前から。色付けは Web Worker。
 - テスト: 隣の `*.test.ts`（偽の時計は `createFakeScheduler`）。

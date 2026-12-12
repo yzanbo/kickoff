@@ -3,8 +3,11 @@
 import { useEffect } from "react";
 import { createCell, useCell } from "@/foundation/ui/store";
 import { navigate, parse, routeProjectId } from "@/foundation/ui/navigation/router";
-import { parsePopout } from "@/foundation/ui/navigation/popout";
-import { onWindowMessage, postToMainWindow } from "@/foundation/ui/navigation/windowBus";
+import { focusWindow } from "@/foundation/ui/navigation/openPopouts";
+import { isPopoutWindow, parsePopout } from "@/foundation/ui/navigation/popout";
+import { MAIN_WINDOW_ID } from "@/foundation/ui/navigation/windowId";
+import { onWindowMessage, postWindowMessage } from "@/foundation/ui/navigation/windowBus";
+import { currentWindowPlace } from "@/foundation/ui/navigation/windowPlace";
 import { writeSetting } from "@/foundation/ui/storage";
 import type { AppHost } from "@/foundation/ui/shell/points";
 import { sidePanelsHandedOut } from "@/features/panel/ui";
@@ -15,8 +18,11 @@ import type { ToolViewOpenRequest } from "./toolViewRequest";
 
 declare module "@/foundation/ui/navigation/windowBus" {
   interface WindowMessageMap {
-    /** メインのウィンドウのツールパネルで、その画面を見せる（1 件があれば開く）。別ウィンドウから頼まれたとき（toolViewHosts が受ける） */
-    toolViewShow: { projectId: number; view: ToolView; request: ToolViewOpenRequest | null };
+    /**
+     * メインのウィンドウのツールパネルで、その画面を見せる（1 件があれば開く）。別ウィンドウから頼まれたとき（toolViewHosts が受ける）。
+     * toWindow・focus は openToolView と同じ
+     */
+    toolViewShow: { projectId: number; view: ToolView; request: ToolViewOpenRequest | null; toWindow?: boolean; focus?: boolean };
   }
 }
 
@@ -53,28 +59,60 @@ export function useToolViewOpenRequest(projectId: number, view: ToolView): ToolV
 /** このウィンドウがツールパネルの別ウィンドウか（ツールパネルの画面は、このウィンドウの中で開く） */
 export const inToolPanelWindow = (): boolean => parsePopout(location.hash)?.kind === "side";
 
+/** このウィンドウがツールパネルを描いているか（ツールパネルの別ウィンドウか、ツールパネルを別ウィンドウへ移していないメインのウィンドウ） */
+export const drawsToolPanel = (): boolean => inToolPanelWindow() || (!isPopoutWindow() && !sidePanelsHandedOut());
+
+/** 描き終わるまで待つ回数（1 回 1 フレーム。開く動きと読み込みの分） */
+const FOCUS_TRIES = 30;
+
+/** 本体のツールパネルに開いた画面へピントを移す（描き終わるのを待つ。閉じている欄（inert）の中・隠した画面には移さない） */
+function focusToolView(view: string): void {
+  let tries = 0;
+  const step = () => {
+    const el = document.querySelector<HTMLElement>(`.tool-panel:not([inert]) [data-tool-view="${CSS.escape(view)}"]:not([hidden])`);
+    if (el) el.focus({ preventScroll: true });
+    else if (++tries < FOCUS_TRIES) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
 /**
  * そのプロジェクトの画面をツールパネルで見せる（ボード・チャット以外の画面はどれもここで開く。request があればその 1 件を開くよう頼む）。
  * ツールパネルは真ん中のプロジェクトのものなので、真ん中が別のプロジェクト・全プロジェクトの画面なら、先にそのプロジェクトのボードへ移る。
  * 閉じていれば開き、別ウィンドウへ移していればそのウィンドウで開いて前に出す（頼みはそのウィンドウへ送る。開きかけのウィンドウにも届く）。
- * ほかの別ウィンドウから頼まれたらメインのウィンドウに送る（ツールパネルの別ウィンドウの中なら、そのウィンドウで開く）。
- * toWindow: ツールパネルの別ウィンドウで開く（右上のツールパネルのボタンの既定の動きが別ウィンドウのときに、ツールバーのアイコンと同じ所へ開く ⌘K）
+ * ほかの別ウィンドウから頼まれたらメインのウィンドウに送る（ツールパネルの別ウィンドウの中なら、そのウィンドウが見せているプロジェクトの画面はそのウィンドウで開き、
+ * ほかのプロジェクトの画面はメインのウィンドウをそのプロジェクトに移してから）。メインのウィンドウを前に出すのは、メインのウィンドウの欄に開くときだけ。
+ * toWindow: ツールパネルの別ウィンドウで開く（右上のツールパネルのボタンの既定の動きが別ウィンドウのときに、ツールバーのアイコンと同じ所へ開く ⌘K）。
+ * focus: メインのウィンドウの欄に開いたら、ピントをその画面へ移す（⌘K）
  */
-export function openToolView(projectId: number, view: ToolView, request: ToolViewOpenRequest | null = null, { replace, toWindow }: { replace?: boolean; toWindow?: boolean } = {}): void {
+export function openToolView(
+  projectId: number,
+  view: ToolView,
+  request: ToolViewOpenRequest | null = null,
+  { replace, toWindow, focus }: { replace?: boolean; toWindow?: boolean; focus?: boolean } = {},
+): void {
   const popout = parsePopout(location.hash);
-  if (popout?.kind === "side") {
+  if (popout?.kind === "side" && (currentWindowPlace()?.projectId ?? projectId) === projectId) {
     writeSetting(storage.settings.sideView(projectId), view);
     if (request) requestToolViewOpen(projectId, view, request);
     return;
   }
-  if (popout) return postToMainWindow("toolViewShow", { projectId, view, request });
+  if (popout) return postWindowMessage("toolViewShow", { projectId, view, request, ...(toWindow ? { toWindow } : {}), ...(focus ? { focus } : {}) });
   if (routeProjectId(parse(location.hash)) !== projectId) navigate({ name: "project", id: projectId, tab: "board" }, { replace });
   // 別ウィンドウで見せるか（showToolView と同じ決め方。読むのは開く前: 開いたあとは移し終えるまで移したことにならないため）
   const inWindow = toWindow === true || sidePanelsHandedOut();
   showToolView(projectId, view, { toWindow });
+  if (focus && !inWindow) focusToolView(view);
   if (!request) return;
   if (inWindow) sendToWindow({ target: SIDE_WINDOW, projectId, view, request });
   else requestToolViewOpen(projectId, view, request);
+}
+
+/** メインのウィンドウ: 別ウィンドウから頼まれた画面を開き、メインのウィンドウの欄に開いたら前に出す（ツールパネルの別ウィンドウに開いたら、そちらが前に出る） */
+function showRequested({ projectId, view, request, toWindow, focus }: { projectId: number; view: ToolView; request: ToolViewOpenRequest | null; toWindow?: boolean; focus?: boolean }): void {
+  const inWindow = toWindow === true || sidePanelsHandedOut();
+  openToolView(projectId, view, request, { toWindow, focus });
+  if (!inWindow) focusWindow(MAIN_WINDOW_ID);
 }
 
 /** ツールパネルへの頼みの受け手（メインのウィンドウはほかの別ウィンドウからの頼み。別ウィンドウへの頼みの受け手と送り直しは toolViewDelivery） */
@@ -82,7 +120,7 @@ export const toolViewHosts: AppHost[] = [
   {
     id: "projects.toolViewShow",
     windows: "main",
-    useEffect: () => useEffect(() => onWindowMessage("toolViewShow", (m) => openToolView(m.projectId, m.view, m.request)), []),
+    useEffect: () => useEffect(() => onWindowMessage("toolViewShow", showRequested), []),
   },
   ...windowDeliveryHosts(requestToolViewOpen),
 ];

@@ -1,4 +1,4 @@
-// ⌘K の「ターミナル」の節: ツールバーのプロジェクトの開いているターミナル（このウィンドウの下のパネルのタブと、ターミナルの別ウィンドウ）と、
+// ⌘K の「ターミナル」の節: このウィンドウのプロジェクト（本体はツールバーのプロジェクト）の開いているターミナル（このウィンドウの下のパネルのタブと、ターミナルの別ウィンドウ）と、
 // 最近開いたもの（⌘K で開いたもの。もう閉じたターミナルは出さない）。登録は ./paletteSources.ts。
 // ↵ はそのターミナルのある所で前に出し（下のパネルはその欄の画面へ移って開き、そのタブへ。別ウィンドウはそのウィンドウを前に出す）、
 // ⌘↵ は下のパネルのタブを新しいウィンドウへ移す（タブの右クリックの「別ウィンドウで開く」と同じ。もう別ウィンドウにあれば ↵ と同じ）
@@ -10,7 +10,7 @@ import { focusWindow, useOpenPopouts } from "@/foundation/ui/navigation/openPopo
 import { navigate } from "@/foundation/ui/navigation/router";
 import { allPanels, closeTab, isPanelMounted, ownsPanel, panelScreen, parsePanelKey, popOutTab, setPanelOpen, showTab, subscribePanels, terminalTitle, type TerminalTarget } from "@/features/panel/ui";
 import { useRecentOf, type PaletteItem, type PaletteSection } from "@/features/palette/ui";
-import { ProjectMark, useProjects, useToolBarProject } from "@/features/projects/ui";
+import { ProjectMark, useProjects, useWindowProject } from "@/features/projects/ui";
 import { isDesktopApp } from "./native";
 import { folderTail, terminalRecentRef, terminalsOf, type BottomTerminals, type PlacedTerminal, type ShownTerminal, type TerminalWindow } from "./terminalPaletteModel";
 
@@ -72,13 +72,13 @@ function terminalRow(project: Project, placed: PlacedTerminal, recent: boolean):
 export function useTerminalSection(enabled: boolean): PaletteSection {
   const on = enabled && isDesktopApp();
   const { projectsById } = useProjects();
-  const toolBarId = useToolBarProject();
-  const toolBar = toolBarId === undefined ? undefined : projectsById.get(toolBarId);
+  const windowProjectId = useWindowProject();
+  const windowProject = windowProjectId === undefined ? undefined : projectsById.get(windowProjectId);
   const recents = useRecentOf("terminal");
   const bottoms = useBottomTerminals(on);
   const windows = useTerminalWindows();
   if (!on) return EMPTY;
-  const items = toolBar ? terminalsOf(toolBar.id, bottoms, windows).map((placed) => terminalRow(toolBar, placed, false)) : [];
+  const items = windowProject ? terminalsOf(windowProject.id, bottoms, windows).map((placed) => terminalRow(windowProject, placed, false)) : [];
   const recentRows = recents.flatMap((e) => {
     const project = e.projectId === null ? undefined : projectsById.get(e.projectId);
     const placed = project ? terminalsOf(project.id, bottoms, windows).find((p) => p.terminal.key === e.id) : undefined;

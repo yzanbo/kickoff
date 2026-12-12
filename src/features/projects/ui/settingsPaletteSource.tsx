@@ -1,4 +1,4 @@
-// ⌘K の「設定」のピル（名前の仲間）の行: アプリの設定の節と項目・ツールバーのプロジェクトの設定の節と項目（行の計算は settingsRowsModel.ts）。
+// ⌘K の「設定」のピル（名前の仲間）の行: アプリの設定の節と項目・このウィンドウのプロジェクト（本体はツールバーのプロジェクト）の設定の節と項目（行の計算は settingsRowsModel.ts）。
 // ↵ で設定（プロジェクトの設定なら、そのプロジェクトの設定）をその節で開き、項目の行はその項目までスクロールして少し光らせる。別ウィンドウには開かない
 import { isCommonProject } from "@shared/projects/kinds";
 import type { PaletteItem } from "@/features/palette/ui";
@@ -7,7 +7,7 @@ import { ProjectMark } from "./ProjectMark";
 import { openProjectSettings } from "./settings/openProjectSettings";
 import { settingsRows, type SettingsRow } from "./settingsRowsModel";
 import { useProjects } from "./stores/projects";
-import { useToolBarProject } from "./toolPanel/toolBarViews";
+import { useWindowProject } from "./toolPanel/toolBarViews";
 
 const NONE: readonly PaletteItem[] = [];
 
@@ -21,7 +21,7 @@ const openRow = ({ projectId, section, item }: SettingsRow): void => {
 export function useSettingsItems(enabled: boolean): readonly PaletteItem[] {
   // hook の値は受けてから並べる（hook を関数の引数の中で呼ぶと React Compiler が行を覚えず、描くたびに新しい行を返して ⌘K が描き直しを繰り返す）
   const { projects, projectsById } = useProjects();
-  const projectId = useToolBarProject();
+  const projectId = useWindowProject();
   if (!enabled) return NONE;
   const sections = settingsSections.items();
   const named = projects.map((p) => ({ id: p.id, name: p.name, common: isCommonProject(p) }));

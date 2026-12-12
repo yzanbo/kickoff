@@ -4,6 +4,7 @@ import { closeSelf } from "@/foundation/ui/navigation/popoutDock";
 import { useServerEvent } from "@/foundation/ui/api/events";
 import { onCloseRequested } from "@/foundation/ui/lib/desktopApp";
 import { open } from "@/foundation/ui/navigation/open";
+import { useDeclareWindowPlace } from "@/foundation/ui/navigation/windowPlace";
 import { terminalTitle } from "@/features/panel/ui";
 import { useShownHere } from "@/features/palette/ui";
 import { confirmStopShell } from "./confirmStop";
@@ -15,6 +16,8 @@ type TerminalRoute = Extract<PopoutRoute, { kind: "terminal" }>;
 
 /** パネルのターミナルのタブの別ウィンドウ（同じシェルにつなぎ直す。持ち主はこのウィンドウになり、閉じるとシェルも止まる） */
 export function PopoutTerminal({ route }: { route: TerminalRoute }) {
+  // このウィンドウの ⌘K は、このターミナルのプロジェクトのものを探す（作業場所はツールパネルのもの）
+  useDeclareWindowPlace({ projectId: route.projectId });
   // コアがこのシェルを止めた（ワークツリーを消した）ら、タブと同じくこのウィンドウも閉じる
   useServerEvent("terminals_stopped", ({ keys }) => {
     if (keys.includes(route.key)) closeSelf();

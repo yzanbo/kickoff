@@ -1,4 +1,4 @@
-// ⌘K の「ブラウザのタブ」の節: ツールバーのプロジェクトのブラウザのタブ（ツールパネルのタブと、ブラウザの別ウィンドウのタブ）と、
+// ⌘K の「ブラウザのタブ」の節: このウィンドウのプロジェクト（本体はツールバーのプロジェクト）のブラウザのタブ（ツールパネルのタブと、ブラウザの別ウィンドウのタブ）と、
 // 最近開いたもの（⌘K・AI の browser_open で開いたもの。もう閉じたタブは出さない）。登録は ./paletteSources.ts。
 // ↵ はそのタブのある所で前に出し（ツールパネルはツールバーのアイコンと同じ所に開いてそのタブへ、別ウィンドウはそのウィンドウを前に出してそのタブへ）、
 // ⌘↵ はそのタブを新しいウィンドウへ移す（タブの右クリックの「別ウィンドウで開く」と同じ）
@@ -8,7 +8,7 @@ import { canPopout } from "@/foundation/ui/navigation/popout";
 import { focusWindow } from "@/foundation/ui/navigation/openPopouts";
 import { panelKey } from "@/features/panel/ui";
 import { useRecentOf, type PaletteItem, type PaletteSection } from "@/features/palette/ui";
-import { openViewFromPalette, ProjectMark, useProjects, useToolBarProject } from "@/features/projects/ui";
+import { openViewFromPalette, ProjectMark, useProjects, useWindowProject } from "@/features/projects/ui";
 import { useSavedSideTabs } from "./panel/browserSession";
 import { browserTabRecentRef, browserTabsOf, tabAddress, tabTitleOf, type PlacedBrowserTab, type SharedBrowserTab } from "./browserPaletteModel";
 import { actOnBrowserTab, sharedTab, sidePanelWindow, useBrowserWindowTabs } from "./windowTabs";
@@ -49,18 +49,18 @@ function tabRow(project: Project, placed: PlacedBrowserTab, recent: boolean): Pa
   };
 }
 
-/** ⌘K の「ブラウザのタブ」の節（enabled の間だけ、ツールバーのプロジェクトと、最近開いたタブのプロジェクトのタブを読む） */
+/** ⌘K の「ブラウザのタブ」の節（enabled の間だけ、このウィンドウのプロジェクトと、最近開いたタブのプロジェクトのタブを読む） */
 export function useBrowserTabSection(enabled: boolean): PaletteSection {
   const { projectsById } = useProjects();
-  const toolBarId = useToolBarProject();
-  const toolBar = toolBarId === undefined ? undefined : projectsById.get(toolBarId);
+  const windowProjectId = useWindowProject();
+  const windowProject = windowProjectId === undefined ? undefined : projectsById.get(windowProjectId);
   const recents = useRecentOf("browserTab");
-  const ids = enabled ? [...new Set([...(toolBar ? [toolBar.id] : []), ...recents.flatMap((e) => (e.projectId !== null && projectsById.has(e.projectId) ? [e.projectId] : []))])] : NO_IDS;
+  const ids = enabled ? [...new Set([...(windowProject ? [windowProject.id] : []), ...recents.flatMap((e) => (e.projectId !== null && projectsById.has(e.projectId) ? [e.projectId] : []))])] : NO_IDS;
   const saved = useSavedSideTabs(ids);
   const windows = useBrowserWindowTabs(enabled);
   if (!enabled) return EMPTY;
   const sideTabs = new Map<number, readonly SharedBrowserTab[]>([...saved].map(([id, tabs]) => [id, tabs.map(sharedTab)]));
-  const items = toolBar ? browserTabsOf(toolBar.id, sideTabs, windows).map((placed) => tabRow(toolBar, placed, false)) : [];
+  const items = windowProject ? browserTabsOf(windowProject.id, sideTabs, windows).map((placed) => tabRow(windowProject, placed, false)) : [];
   const recentRows = recents.flatMap((e) => {
     const project = e.projectId === null ? undefined : projectsById.get(e.projectId);
     const placed = project ? browserTabsOf(project.id, sideTabs, windows).find((p) => p.tab.key === e.id) : undefined;

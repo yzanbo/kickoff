@@ -5,6 +5,7 @@ import type { Project } from "@shared/projects/types";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { canPopout } from "@/foundation/ui/navigation/popout";
 import { routeProjectId, useRoute } from "@/foundation/ui/navigation/router";
+import { useWindowPlace } from "@/foundation/ui/navigation/windowPlace";
 import { readSetting } from "@/foundation/ui/storage";
 import { canPopOut, closeTab, focusedPane, panelKey, panelStateOf, popOutTab, sidePanelsHandedOut, subscribePanels, usePanelOpen } from "@/features/panel/ui";
 import { useExistingProject, useFallbackProject, useIsCommonProject } from "@/features/projects/ui/currentProject";
@@ -16,11 +17,24 @@ import { inToolPanelWindow, openToolView } from "./toolViewOpenRequests";
 import { canOpenViewWindow, openViewWindow } from "./viewWindow";
 import type { ToolViewOpenRequest } from "./toolViewRequest";
 
-/** ツールバーのプロジェクト（App と同じ決め方: URL のプロジェクト。もうない・URL にないときはサイドバーで最後に選んでいたもの。なければ undefined） */
+/**
+ * ツールバーのプロジェクト（App と同じ決め方: URL のプロジェクト。もうない・URL にないときはサイドバーで最後に選んでいたもの。なければ undefined）。
+ * 別ウィンドウでは、本体のツールバーのプロジェクト（URL は別ウィンドウの行き先なので、サイドバーで最後に選んでいたもの）
+ */
 export function useToolBarProject(): number | undefined {
   const existing = useExistingProject(routeProjectId(useRoute()));
   const fallback = useFallbackProject();
   return existing ?? fallback;
+}
+
+/**
+ * ⌘K が探すプロジェクト: 別ウィンドウはその中身のプロジェクト（宣言した所。もうないものは除く）、本体・中身にプロジェクトのない別ウィンドウはツールバーのプロジェクト
+ */
+export function useWindowProject(): number | undefined {
+  const place = useWindowPlace();
+  const declared = useExistingProject(place?.projectId ?? null);
+  const toolBar = useToolBarProject();
+  return declared ?? toolBar;
 }
 
 /** 右上のツールパネルのボタンの既定の動きが別ウィンドウか（ツールバーのアイコンも ⌘K も、ツールパネルの別ウィンドウに開く） */
@@ -52,7 +66,8 @@ export function useToolBarViews(projectId: number | undefined) {
   const browserTab = useSyncExternalStore(subscribePanels, () => (sideKey === undefined || held ? null : poppableTab(sideKey)));
   if (projectId === undefined) return { order: [], closing: null, browserTab: null };
   const order = toolBarViewOrder(availableProjectViews("toolPanel", common), toolBarOrderGroups(), saved);
-  const closing = open && !held && !opensToolPanelWindow(buttonAction) ? shown : null;
+  // ツールパネルの別ウィンドウのツールバーは、切り替えるだけで閉じない（ToolBar の inWindow）
+  const closing = open && !held && !inToolPanelWindow() && !opensToolPanelWindow(buttonAction) ? shown : null;
   return { order, closing, browserTab };
 }
 
@@ -63,22 +78,7 @@ export function useToolBarViews(projectId: number | undefined) {
  */
 export function openViewFromPalette(projectId: number, view: string, request: ToolViewOpenRequest | null = null): void {
   const toWindow = opensToolPanelWindow(readSetting(storage.settings.sideButtonAction));
-  openToolView(projectId, view, request, { toWindow });
-  if (!toWindow && !sidePanelsHandedOut() && !inToolPanelWindow()) focusToolView(view);
-}
-
-/** 描き終わるまで待つ回数（1 回 1 フレーム。開く動きと読み込みの分） */
-const FOCUS_TRIES = 30;
-
-/** 本体のツールパネルに開いた画面へピントを移す（描き終わるのを待つ。閉じている欄（inert）の中・隠した画面には移さない） */
-function focusToolView(view: string): void {
-  let tries = 0;
-  const step = () => {
-    const el = document.querySelector<HTMLElement>(`.tool-panel:not([inert]) [data-tool-view="${CSS.escape(view)}"]:not([hidden])`);
-    if (el) el.focus({ preventScroll: true });
-    else if (++tries < FOCUS_TRIES) requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
+  openToolView(projectId, view, request, { toWindow, focus: true });
 }
 
 /**

@@ -8,8 +8,8 @@ import { paletteKeys } from "./keys";
 import { paletteSources } from "./sources";
 
 export const contributes = [
-  // 別ウィンドウで押したら、本体のウィンドウを前に出して開く
-  commands.item({ id: "palette.open", title: "検索・移動", keys: "mod+k", fromPopout: "main", run: () => openAppDialog("commandPalette") }),
+  // 別ウィンドウで押したら、そのウィンドウの上に開く（探す対象はそのウィンドウの中身のプロジェクトのもの）
+  commands.item({ id: "palette.open", title: "検索・移動", keys: "mod+k", windows: "both", run: () => openAppDialog("commandPalette") }),
   contentSearchCommand,
   clearRecentsCommand,
   ...keyItems(paletteKeys),

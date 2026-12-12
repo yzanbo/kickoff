@@ -4,7 +4,9 @@ import type { Project } from "@shared/projects/types";
 import { chatFileLinksPort, useChatFileSource, useOpenChat } from "@/features/chat/ui";
 import { SideScope, SubagentScreen, windowSubagentNav } from "@/features/conversation/ui";
 import type { PopoutRoute } from "@/foundation/ui/navigation/popout";
+import { useDeclareWindowPlace } from "@/foundation/ui/navigation/windowPlace";
 import { ChatEnvironment, createRewindActions, useChatSending, useTimelineScrollHandle } from "@/features/conversation/ui";
+import { chatPlace } from "./windowPlaceModel";
 /** 別ウィンドウのサブエージェント（右の欄と同じく、開いたチャットを「メインのチャット」にする） */
 export function SubagentPopoutPage({ route }: { route: Extract<PopoutRoute, { kind: "subagent" }> }) {
   return (
@@ -20,6 +22,8 @@ export function SubagentPopoutPage({ route }: { route: Extract<PopoutRoute, { ki
  */
 function PopoutSubagent({ chatId, agentKey }: { chatId: number; agentKey: string }) {
   const { chat, project, error, ready } = useOpenChat(chatId, true);
+  // このウィンドウの ⌘K は、このチャットのプロジェクトと作業場所のものを探す
+  useDeclareWindowPlace(chatPlace(chat ?? undefined));
   if (error) return <div className="page error">{error}</div>;
   if (!ready || !chat) return <div className="page muted">読み込み中…</div>;
   return <PopoutSubagentView key={chat.id} agentKey={agentKey} chat={chat} project={project} />;

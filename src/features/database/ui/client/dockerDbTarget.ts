@@ -6,11 +6,9 @@ import { request, withQuery } from "@/foundation/ui/api/http";
 import { reportFailure } from "@/foundation/ui/kit/ask";
 import { showToast } from "@/foundation/ui/kit/toast";
 import type { OpenTargetHandler } from "@/foundation/ui/navigation/open";
-import { isPopoutWindow, parsePopout } from "@/foundation/ui/navigation/popout";
 import { onWindowMessage, postWindowMessage } from "@/foundation/ui/navigation/windowBus";
 import type { AppHost } from "@/foundation/ui/shell/points";
-import { sidePanelsHandedOut } from "@/features/panel/ui";
-import { openToolView } from "@/features/projects/ui";
+import { drawsToolPanel, openToolView } from "@/features/projects/ui";
 import { dbSurfaceKey } from "@/features/database/ui/state/surface";
 import { requestDbClient, type DbClientRequest } from "@/features/database/ui/state/dbClientRequests";
 
@@ -24,9 +22,6 @@ declare module "@/foundation/ui/navigation/windowBus" {
 /** 行き先（登録済みの同じ DB の接続・取り込みの案・押せない理由。ルートは database のコアの routes/dockerDb.ts） */
 const fetchDockerDbTarget = (projectId: number, compose: string, service: string) =>
   request<DockerDbTarget>("GET", withQuery(`/api/projects/${projectId}/docker/db`, { compose, service }));
-
-/** このウィンドウがツールパネルを描いているか（ツールパネルの別ウィンドウか、ツールパネルを別ウィンドウへ移していないメインのウィンドウ） */
-const drawsToolPanel = (): boolean => parsePopout(location.hash)?.kind === "side" || (!isPopoutWindow() && !sidePanelsHandedOut());
 
 async function openDockerDb(projectId: number, compose: string, service: string) {
   try {

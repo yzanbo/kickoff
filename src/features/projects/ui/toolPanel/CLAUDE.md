@@ -1,16 +1,18 @@
 # ツールパネル（`features/projects/ui/toolPanel`）
 
-プロジェクトの画面を開く欄とツールバー（置く辺は設定 `toolPanelPosition`。全体で 1 つ）。受け入れ: `docs/features.md` の `LST-074`〜`LST-083`・`LST-090`・`LST-093`。
+プロジェクトの画面を開く欄とツールバー（置く辺は設定 `toolPanelPosition`。全体で 1 つ）。受け入れ: `docs/features.md` の `LST-074`〜`LST-083`・`LST-090`・`LST-093`・`LST-104`。
 
 ## 地図
 - `ToolPanel.tsx`（欄）・`ToolBar.tsx`・`ToolViewBody.tsx`（中身 1 つ）・`PopoutToolPanel.tsx`（ツールパネルの別ウィンドウ）・`PopoutProjectView.tsx`（画面だけの別ウィンドウ。開く `viewWindow.ts`）
 - 見ている画面 `toolView.ts`・作業場所 `useToolPanelWorktree.ts`・並び `useToolBarOrder.ts`・出す辺 `toolPanelLayoutModel.ts`・キー `toolViewKeys.ts`・⌘K の画面の行の決まり `toolBarViews.ts`（計算 `toolBarViewsModel.ts`）
 - 1 件を開く頼み: 形 `toolViewRequest.ts`・覚える所と `openToolView`（`toolViewOpenRequests.ts`）・別ウィンドウへ届ける `toolViewDelivery.ts`
-- ⌘K の画面の中のもの（ファイル・コミットなど）の持ち主が使う決まり `toolViewSearch.tsx`: 探す所 `useToolPanelPlace`（ツールバーのプロジェクトとツールパネルの作業場所）・まだ開ける最近開いたもの `useToolViewRecents`・作業場所のチップ `PlaceChip`
+- ⌘K のウィンドウのプロジェクト `useWindowProject`（`toolBarViews.ts`）・ツールパネルを描くか `drawsToolPanel`・ほかのウィンドウにツールパネルの作業場所を聞く `toolPanelWorktreeAsk.ts`
+- ⌘K の画面の中のもの（ファイル・コミットなど）の持ち主が使う決まり `toolViewSearch.tsx`: 探す所 `useToolPanelPlace`（このウィンドウのプロジェクトと、ツールパネルの作業場所か宣言した作業場所）・まだ開ける最近開いたもの `useToolViewRecents`・作業場所のチップ `PlaceChip`
 
 ## 決まり
 - 画面の持ち主が、画面の表 `projectViews` に入れるのと一緒に `toolViewContributions(def)` を出す（ツールバーのボタン・開閉の項目）。並びは ⌘1〜⌘9・⌘K の画面の行も同じ。
-- `openToolView` はツールパネルへ（ツールパネルを別ウィンドウに出しているか、`sideButtonAction` が window ならそこ）。
+- `openToolView` はツールパネルへ（ツールパネルを別ウィンドウに出しているか、`sideButtonAction` が window ならそこ。ほかの別ウィンドウからは本体に頼み、本体に開いたら本体を前に出す）。
+- 別ウィンドウの ⌘K は、そのウィンドウが宣言した所のプロジェクト・作業場所で探す（作業場所を宣言しなければツールパネルを描くウィンドウに聞き、答えがなければ本体）。画面の行の右のキーは、そのウィンドウで押して開く行だけ（⌘1〜⌘9 はツールバーのあるウィンドウ・⇧⌘F は本体のツールバーと同じプロジェクト）。
 - 頼みの種類は上の機能が `ToolViewOpenRequestMap` に `declare module` で足し、その画面が `ctx.request` で受けて `takeRequest` で片付ける。頼みは画面ごとに 1 つ（ほかの画面の頼みを消さない）。
 - 作業場所にあるもの（ファイル・コミット・`worktree` を持つ種類）は、作業場所に付く画面が先にそこへ切り替えてから渡す（ほかの作業場所のものを、いまの作業場所で開かない）。
 - 別ウィンドウへは知らせ `toolViewOpenRequest` で送り、読み込み中で受けられなかった頼みは、開いた知らせ `toolViewReady` で送り直す（20 秒まで）。URL には入れない（別ウィンドウはルートごとに 1 つで使い回すため）。

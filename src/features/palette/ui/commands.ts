@@ -12,7 +12,8 @@ export const contentSearchCommand = commands.item({
   group: "操作",
   icon: TextSearch,
   keywords: "ぜんぶんけんさく zenbunkensaku けんさく kensaku さがす sagasu もんごん mongon search full text messages grep",
-  fromPopout: "main",
+  // 別ウィンドウでは、そのウィンドウの上に開く
+  windows: "both",
   run: openContentSearch,
 });
 

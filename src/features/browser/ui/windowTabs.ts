@@ -1,5 +1,6 @@
 // ⌘K が、ほかのウィンドウにあるブラウザのタブも探して、そのウィンドウで前に出す・別ウィンドウへ移すための、ウィンドウ間の知らせ。
-// ブラウザの別ウィンドウは、タブが変わるたびと聞かれたときに自分のタブを知らせ、閉じるときは空で知らせる。どのウィンドウも届いたものを写しとして持つ。
+// ブラウザの別ウィンドウは、タブが変わるたびと聞かれたときに自分のタブを知らせ、閉じるときは空で知らせる。どのウィンドウも届いたものを写しとして持つ
+// （知らせは送ったウィンドウには届かないので、ブラウザの別ウィンドウは自分のタブも写しに入れる。その別ウィンドウの ⌘K にも自分のタブを出すため）。
 // ツールパネルのタブは知らせない（持ち主のウィンドウ = メインかツールパネルの別ウィンドウが保存するのを読む。panel/browserSession.ts）
 import { useEffect } from "react";
 import { createCell, useCell } from "@/foundation/ui/store";
@@ -30,11 +31,11 @@ const NONE: readonly BrowserWindowTabs[] = [];
 /** 知らせる形（いま表示しているページ。空のページのタブは開いたときの URL） */
 export const sharedTab = (t: BrowserTab): SharedBrowserTab => ({ key: t.key, url: t.current ?? t.url, title: t.title });
 
-/** ほかのウィンドウ（ブラウザの別ウィンドウ）から届いたタブ（ウィンドウの ID ごと） */
-const others = createCell<ReadonlyMap<string, BrowserWindowTabs>>(new Map());
+/** ブラウザの別ウィンドウのタブ（ほかのウィンドウから届いたものと、このウィンドウ自身のもの。ウィンドウの ID ごと） */
+const known = createCell<ReadonlyMap<string, BrowserWindowTabs>>(new Map());
 
 function receive(tabs: BrowserWindowTabs): void {
-  others.set((m) => {
+  known.set((m) => {
     const next = new Map(m);
     if (tabs.tabs.length === 0) next.delete(tabs.window);
     else next.set(tabs.window, tabs);
@@ -85,7 +86,7 @@ export function sidePanelWindow(): string {
 
 /** ブラウザの別ウィンドウのタブ（いま開いているウィンドウのものだけ。落ちたウィンドウの古い写しは出さない。on の間だけ読む） */
 export function useBrowserWindowTabs(on: boolean): readonly BrowserWindowTabs[] {
-  const all = useCell(others);
+  const all = useCell(known);
   const open = useOpenPopouts();
   if (!on) return NONE;
   const ids = new Set(open.map((p) => p.id));
@@ -103,6 +104,7 @@ function useBrowserWindowTabsBridge() {
       const text = JSON.stringify(tabs);
       if (!force && text === last) return;
       last = text;
+      receive(tabs);
       postWindowMessage("browserWindowTabs", tabs);
     };
     const offs = [

@@ -3,7 +3,7 @@
 // ⌘↵ は「タスク」の画面だけの別ウィンドウでその 1 件を開く（本体のツールパネルは動かさない）
 import type { PaletteItem } from "@/features/palette/ui";
 import { TaskStateBadge } from "@/features/chat/ui";
-import { openViewFromPalette, ProjectMark, useProjects, useToolBarProject, viewWindowOpener } from "@/features/projects/ui";
+import { openViewFromPalette, ProjectMark, useProjects, useWindowProject, viewWindowOpener } from "@/features/projects/ui";
 import { tasksView } from "./projectViews";
 import { useTaskIndex } from "./stores";
 import { paletteTaskRows } from "./taskPaletteModel";
@@ -15,11 +15,11 @@ const NONE: readonly PaletteItem[] = [];
 export function useTaskItems(enabled: boolean): readonly PaletteItem[] {
   // hook の値は受けてから並べる（hook を関数の引数の中で呼ぶと React Compiler が行を覚えず、描くたびに新しい行を返す）
   const { projectsById } = useProjects();
-  const toolBarProject = useToolBarProject();
+  const windowProject = useWindowProject();
   const index = useTaskIndex(enabled).data;
   if (!enabled || !index) return NONE;
   const Icon = tasksView.icon;
-  return paletteTaskRows(index, (id) => projectsById.has(id), toolBarProject).flatMap((row): PaletteItem[] => {
+  return paletteTaskRows(index, (id) => projectsById.has(id), windowProject).flatMap((row): PaletteItem[] => {
     const project = projectsById.get(row.projectId);
     if (!project) return [];
     const request = { kind: "task" as const, number: row.number };

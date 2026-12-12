@@ -75,13 +75,16 @@ interface PaletteCommand {
   readonly target?: PaletteTarget;
 }
 
+/** そのウィンドウでキーを押して動くか（そのウィンドウで走らせてよいか、別ウィンドウから本体に頼む項目。⌘K の操作の行も同じに動く） */
+const reachable = (command: Command, ctx: CommandContext): boolean => allowed(command, ctx) || mainRequestOf(command, ctx) !== undefined;
+
 /**
- * ⌘K に出すコマンド（group があり、いまのウィンドウで走らせてよいもの。一覧の順）。相手を持つコマンドは相手を読み、相手がなければ出さない
- * （相手はピントで決まるので、⌘K がピントを取る前に読む）
+ * ⌘K に出すコマンド（group があり、いまのウィンドウでキーを押して動くもの。一覧の順。別ウィンドウでは本体に頼む項目も出し、
+ * 本体の部分の開閉のように何もしないものは出さない）。相手を持つコマンドは相手を読み、相手がなければ出さない（相手はピントで決まるので、⌘K がピントを取る前に読む）
  */
 export const paletteCommands = (ctx: CommandContext = commandContext()): PaletteCommand[] =>
   commands.items().flatMap((c): PaletteCommand[] => {
-    if (!isCommand(c) || c.group === undefined || !allowed(c, ctx)) return [];
+    if (!isCommand(c) || c.group === undefined || !reachable(c, ctx)) return [];
     if (c.paletteTarget === undefined) return [{ command: c }];
     const target = c.paletteTarget(ctx);
     return target === null ? [] : [{ command: c, target }];

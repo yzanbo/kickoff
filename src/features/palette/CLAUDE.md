@@ -16,6 +16,8 @@
 - 画面の中のものは 2 文字から、名前の行の下に種類ごとの節（`ui/CLAUDE.md`）。
 - 「開いた」は描く部品が `useOpenedHere`（見せている間は「いま見ているもの」）、AI のツールの頼みは受け手が `byAi` を見て `recordOpened` で知らせる（例: `ChatScreen`）。画面の中のものは ⌘K・AI から開いたときだけ覚え、描く部品は `useShownHere`（見ているだけ）。続けて届いた同じものは 1 回に数える。行は `recent`（`RecentRef`）を持ち、何も打たないときの行は持ち主の行から引く（行がない = もう開けない・OFF・操作は出ない）。
 - 何も打たないときは最近開いたもの、その下に `idleHeading` を持つ対象の行（画面の「このプロジェクトの画面」）。`recentOnly` の行は最近開いたものにだけ出す。
+- 別ウィンドウでも ⌘K・⇧⌘A・全文検索はその上に開く（置き場は `windows: "both"`）。探す所は別ウィンドウが `useDeclareWindowPlace` で宣言し（チャットは前のタブのチャット・作業場所を持つものはその作業場所）、対象は `useWindowPlace`・projects の `useWindowProject` で読む。
+- 操作の行はそのウィンドウで押したときと同じ（本体に送る操作も出し、何もしない操作は出さない）。
 - 行の右のキーは `keys`（`null` は出さない）か `keyCommand`（変えたキー。「キーを付ける」`openShortcutRow` も出す）。⌘Enter・「別ウィンドウで開く」は `openInWindow` の行だけ（ほかは Enter と同じ）。枠はウィンドウに合わせる（`PaletteDialog.css`）。
 
 ## 落とし穴

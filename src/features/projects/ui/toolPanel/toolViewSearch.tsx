@@ -1,13 +1,16 @@
-// ⌘K の画面の中のもの（ファイル・コミット・ブランチ・DB など）の持ち主が使う、ツールパネルと同じ決まり: 探す所（ツールバーのプロジェクトの、
-// ツールパネルの作業場所に付く画面がいま見ている作業場所）・最近開いたもののうちまだ開けるもの・作業場所のチップ（計算は ./toolViewSearchModel.ts）
+// ⌘K の画面の中のもの（ファイル・コミット・ブランチ・DB など）の持ち主が使う、ツールパネルと同じ決まり: 探す所（このウィンドウのプロジェクトの、
+// ツールパネルの作業場所に付く画面がいま見ている作業場所。別ウィンドウは宣言した所）・最近開いたもののうちまだ開けるもの・作業場所のチップ（計算は ./toolViewSearchModel.ts）
 import type { Project } from "@shared/projects/types";
 import { isUserProject } from "@shared/projects/kinds";
+import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
+import { useWindowPlace } from "@/foundation/ui/navigation/windowPlace";
 import { WorktreeChip } from "@/foundation/ui/workplace/WorktreeChip";
 import { useWorktreesOf } from "@/foundation/ui/workplace/worktreesStore";
 import { useRecentOf, type RecentEntry } from "@/features/palette/ui";
 import { useProjects } from "@/features/projects/ui/stores/projects";
-import { useToolBarProject } from "./toolBarViews";
-import { openableRecents } from "./toolViewSearchModel";
+import { useWindowProject } from "./toolBarViews";
+import { useAskedToolPanelWorktree } from "./toolPanelWorktreeAsk";
+import { openableRecents, searchedWorktree } from "./toolViewSearchModel";
 import { useToolPanelWorktree } from "./useToolPanelWorktree";
 
 /** 画面の中のものを探す所（プロジェクトと作業場所。本体の作業場所は null） */
@@ -20,14 +23,21 @@ export interface ToolPanelPlace {
 const NO_PROJECT = -1;
 const NO_IDS: readonly number[] = [];
 
-/** 画面の中のものを探す所: ツールバーのプロジェクトと、ツールパネルの作業場所に付く画面がいま見ている作業場所（プロジェクトがない・共通なら null。共通には画面の中のものの画面がない） */
+/**
+ * 画面の中のものを探す所: ⌘K が探すプロジェクト（別ウィンドウはその中身の）と作業場所（決め方は searchedWorktree。ツールパネルを描かない別ウィンドウは、
+ * ツールパネルを描くウィンドウに聞く）。プロジェクトがない・共通なら null（共通には画面の中のものの画面がない）。聞いている間も null
+ */
 export function useToolPanelPlace(): ToolPanelPlace | null {
   const { projectsById } = useProjects();
-  const projectId = useToolBarProject();
-  const [worktree] = useToolPanelWorktree(projectId ?? NO_PROJECT);
+  const place = useWindowPlace();
+  const projectId = useWindowProject();
+  const [local] = useToolPanelWorktree(projectId ?? NO_PROJECT);
+  const popout = isPopoutWindow();
+  const asked = useAskedToolPanelWorktree(projectId, popout && place?.worktree === undefined);
   const project = projectId === undefined ? undefined : projectsById.get(projectId);
-  if (!project || !isUserProject(project)) return null;
-  return { project, worktree: worktree ?? null };
+  const worktree = searchedWorktree({ popout, declared: place?.worktree, local, asked });
+  if (!project || !isUserProject(project) || worktree === undefined) return null;
+  return { project, worktree };
 }
 
 /** 最近開いたもののうち、その種類でまだ開けるもの（新しい順。enabled でない間はワークツリーの一覧を読まない） */

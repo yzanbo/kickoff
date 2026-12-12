@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useDeclareWindowPlace } from "@/foundation/ui/navigation/windowPlace";
 import { Panel, usePanel, type PanelFrame } from "@/features/panel/ui";
 import { docsScope, startDocsWindow } from "./docsWindow";
 
@@ -8,6 +9,8 @@ const FIXED_FRAME: PanelFrame = { fixed: true };
 /** 資料のウィンドウの中身（ノートの画面の右と同じタブの欄。頼みを受け始めてから描く） */
 export function DocsWindowPage({ route }: { route: { projectId: number } }) {
   const { projectId } = route;
+  // このウィンドウの ⌘K は、このプロジェクトのものを探す（作業場所はツールパネルのもの）
+  useDeclareWindowPlace({ projectId });
   const [ready, setReady] = useState(false);
   useEffect(() => {
     const stop = startDocsWindow(projectId);

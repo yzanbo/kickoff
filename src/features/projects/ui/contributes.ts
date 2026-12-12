@@ -18,6 +18,7 @@ import { projectPaletteSource, settingsPaletteSource, trashPaletteSource, viewPa
 import { settingsRecentWatcher } from "./settingsRecents";
 import { appHosts } from "@/foundation/ui/shell/points";
 import { projectsHosts } from "./appHosts";
+import { toolPanelWorktreeAnswerHost } from "./toolPanel/toolPanelWorktreeAsk";
 import { toolViewHosts } from "./toolPanel/toolViewOpenRequests";
 import { projectsKeys } from "./keys";
 import { switchViewCommand } from "./page/viewSwitchKeys";
@@ -47,4 +48,5 @@ export const contributes = [
   ...projectsHosts.map((h) => appHosts.item(h)),
   // ツールパネルで開く頼みの受け手（ほかのウィンドウから）
   ...toolViewHosts.map((h) => appHosts.item(h)),
+  appHosts.item(toolPanelWorktreeAnswerHost),
 ];

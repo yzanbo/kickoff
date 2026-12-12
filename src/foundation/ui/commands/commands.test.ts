@@ -346,21 +346,25 @@ test("keyHints: 「キー で〜」をつなぎ、キーのないものは省く
   assert.equal(withKey("未保存", keyHints([["⌘S", "保存"]])), "未保存（⌘S で保存）");
 });
 
-test("commandHandler: 出ている部品の操作をすべて呼び、どれかが走らせたら true。なければ・どれも false なら false", () => {
+test("commandHandler: 出ている部品の操作をすべて呼び、どれかが走らせたら true。なければ・どれも false なら false。has は受ける部品が出ているか", () => {
   const handler = commandHandler<[step: number]>();
   assert.equal(handler.run(1), false);
+  assert.equal(handler.has(), false);
   const got: string[] = [];
   const offA = handler.add((step) => void got.push(`a${step}`));
   const offB = handler.add((step) => (got.push(`b${step}`), false));
+  assert.equal(handler.has(), true);
   assert.equal(handler.run(1), true);
   offA();
   assert.equal(handler.run(2), false);
+  assert.equal(handler.has(), true);
   offB();
+  assert.equal(handler.has(), false);
   assert.equal(handler.run(3), false);
   assert.deepEqual(got, ["a1", "b1", "b2"]);
 });
 
-test("paletteCommands: group を持ち、そのウィンドウで使える操作を一覧の順に出す。相手を持つ操作は相手を添え、相手がなければ出さない", () => {
+test("paletteCommands: group を持ち、そのウィンドウでキーを押して動く操作を一覧の順に出す（別ウィンドウは本体に頼む項目も）。相手を持つ操作は相手を添え、相手がなければ出さない", () => {
   const ran: string[] = [];
   const op = (id: string, extra: Partial<Command> = {}): Command => ({ id, title: id, group: "操作", run: () => {}, ...extra });
   useTestContributions(
@@ -369,6 +373,8 @@ test("paletteCommands: group を持ち、そのウィンドウで使える操作
       op("t.noGroup", { group: undefined }),
       op("t.unusable", { when: () => false }),
       op("t.popoutOnly", { windows: "popout" }),
+      op("t.forwarded", { fromPopout: "main" }),
+      op("t.popoutWhen", { windows: "both", when: (ctx) => ctx.window === "main" }),
       op("t.aimed", { paletteTarget: (ctx) => (ctx.window === "main" ? { name: "ログインを直す", run: () => void ran.push("aimed") } : null) }),
       op("t.noTarget", { paletteTarget: () => null }),
     ].map((c) => commands.item(c)),
@@ -378,13 +384,16 @@ test("paletteCommands: group を持ち、そのウィンドウで使える操作
     listed.map((p) => [p.command.id, p.target?.name ?? null]),
     [
       ["t.plain", null],
+      ["t.forwarded", null],
+      ["t.popoutWhen", null],
       ["t.aimed", "ログインを直す"],
     ],
   );
-  listed[1].target?.run();
+  listed[3].target?.run();
   assert.deepEqual(ran, ["aimed"]);
+  // 別ウィンドウ: 本体だけの項目は、本体に頼む項目（fromPopout）だけ出す。when が合わない項目（このウィンドウで何もしない）は出さない
   assert.deepEqual(
     paletteCommands({ ...main, window: "popout" }).map((p) => p.command.id),
-    ["t.popoutOnly"],
+    ["t.popoutOnly", "t.forwarded"],
   );
 });

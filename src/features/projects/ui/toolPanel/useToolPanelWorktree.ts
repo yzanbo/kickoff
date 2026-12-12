@@ -23,6 +23,9 @@ const setState = (projectId: number, next: Followed) => {
   listeners.forEach((l) => l());
 };
 
+/** このウィンドウのツールパネルが、そのプロジェクトで見ている作業場所（本体・まだ見ていなければ undefined。ほかのウィンドウに聞かれて答える） */
+export const toolPanelWorktreeOf = (projectId: number): string | undefined => states.get(projectId)?.worktree;
+
 /**
  * ツールパネルのファイル・検索・変更・履歴・DB が見る作業場所。
  * 真ん中に開いているチャット（このプロジェクトのもの）に付いていく: そのチャットを開いた・チャットの作業場所が変わったら、その作業場所に切り替える。

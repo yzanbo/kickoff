@@ -5,7 +5,7 @@ import { canPopout, openPopout, parsePopout } from "@/foundation/ui/navigation/p
 import { baseName } from "@shared/foundation/path";
 import { navigate, parse, routeProjectId } from "@/foundation/ui/navigation/router";
 import { setFold } from "@/foundation/ui/hooks/useFold";
-import { postToMainWindow } from "@/foundation/ui/navigation/windowBus";
+import { postToMainWindow, postWindowMessage } from "@/foundation/ui/navigation/windowBus";
 import { storage } from "./storage";
 import { readSetting } from "@/foundation/ui/storage";
 import { chatSidePanel, knownChat, openInRootSide } from "@/features/chat/ui";
@@ -66,6 +66,8 @@ function viewing(): "allNotes" | "project" | "none" {
  * そうでなければツールパネルのノート（共通のノート・AI に見せないノートは見ているプロジェクトのツールパネル。noteShowPlace）。line はそのノートで移る行。area を省けばふつうのノート
  */
 export function showNote(projectId: number, path: string, { line, replace, area = "notes" }: { line?: number; replace?: boolean; area?: NoteArea } = {}) {
+  // 別ウィンドウ（⌘K など）からは、メインのウィンドウに頼む（見せる所はメインのウィンドウの画面で決まる。前に出すかは受け手が決める）
+  if (parsePopout(location.hash)) return postWindowMessage("showNote", { projectId, area, path, ...(line ? { line } : {}) });
   const hidden = isCommonProjectId(projectId);
   const place = noteShowPlace(viewing(), hidden);
   if (place === "allNotes") return showInAllNotes(projectId, area, path, hidden, { line, replace });

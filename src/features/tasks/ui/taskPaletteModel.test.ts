@@ -19,7 +19,7 @@ test("paletteTaskRows: 番号の 2 つの書き方・番号つきの名前・フ
   });
 });
 
-test("paletteTaskRows: ツールバーのプロジェクトのタスクを先に並べて印を付け、消したプロジェクトのタスクは出さない", () => {
+test("paletteTaskRows: このウィンドウのプロジェクトのタスクを先に並べて印を付け、消したプロジェクトのタスクは出さない", () => {
   const entries = [entry(1, 63, "よその 63"), entry(2, 1, "いまの 1"), entry(2, 63, "いまの 63"), entry(9, 63, "消したプロジェクト")];
   const rows = paletteTaskRows(entries, (id) => id !== 9, 2);
   assert.deepEqual(
@@ -30,7 +30,7 @@ test("paletteTaskRows: ツールバーのプロジェクトのタスクを先に
       ["task-1-63", false],
     ],
   );
-  // ツールバーのプロジェクトがない（全プロジェクトの画面）ときは、どれも印なしで届いた順
+  // ウィンドウのプロジェクトがない（全プロジェクトの画面）ときは、どれも印なしで届いた順
   assert.deepEqual(
     paletteTaskRows(entries, (id) => id !== 9, undefined).map((r) => [r.key, r.exactFirst]),
     [
