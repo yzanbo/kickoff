@@ -15,6 +15,8 @@ import { MobileSwitches } from "./MobileSwitches";
 import { TailscaleGuide } from "./TailscaleGuide";
 import { useMobilePairing } from "./useMobilePairing";
 import { useMobileSwitches } from "./useMobileSwitches";
+import { SettingsMark } from "@/features/settings/ui";
+import { MOBILE_URL_ITEM_NAME, PAIRED_DEVICES_ITEM_NAME, PAIRING_ITEM_NAME, TAILSCALE_ITEM_NAME } from "@shared/devices/settingsNames";
 
 /** 設定: スマホ連携（スマホからつなぐ・ログイン時に起動・つなぐ先の URL・端末をつなぐ（番号と QR・Mac で確かめる）・つないだ端末の一覧と取り消し） */
 export function MobileSettings() {
@@ -33,19 +35,28 @@ export function MobileSettings() {
         スマホから、この Mac の Kickoff のチャットを見る・送る・答えるための設定です。つないだ端末は、この Mac の Kickoff を丸ごと動かせる鍵を持ちます（AI に頼めば何でもできます）。なくしたら、すぐ取り消してください。
       </p>
       <MobileSwitches switches={switches} />
-      <h3>家の外からつなぐ（Tailscale Serve）</h3>
-      <TailscaleGuide status={tailscale.data ?? null} loading={tailscale.loading} error={errorText(tailscale.error)} mobileUrl={settings.mobile_url} onRecheck={tailscale.reload} onUseUrl={saveUrl} />
+      <h3>{TAILSCALE_ITEM_NAME.label}</h3>
+      {/* 見出しは目印の外に置く（光らせるのは目印の中の最初の要素なので、手順・一覧そのものを光らせる） */}
+      <SettingsMark id={TAILSCALE_ITEM_NAME.id}>
+        <TailscaleGuide status={tailscale.data ?? null} loading={tailscale.loading} error={errorText(tailscale.error)} mobileUrl={settings.mobile_url} onRecheck={tailscale.reload} onUseUrl={saveUrl} />
+      </SettingsMark>
       <div className="form">
-        <Field label="つなぐ先の URL" help="スマホから、この Mac の Kickoff に届く URL（Tailscale Serve の https://<Mac の名前>.ts.net など）。QR に入れます。空なら QR を出さず、番号だけを出します。">
-          <CommitInput type="url" value={settings.mobile_url ?? ""} placeholder="https://mac.example.ts.net" onCommit={(v) => saveUrl(v || null)} />
-        </Field>
+        <SettingsMark id={MOBILE_URL_ITEM_NAME.id}>
+          <Field label={MOBILE_URL_ITEM_NAME.label} help="スマホから、この Mac の Kickoff に届く URL（Tailscale Serve の https://<Mac の名前>.ts.net など）。QR に入れます。空なら QR を出さず、番号だけを出します。">
+            <CommitInput type="url" value={settings.mobile_url ?? ""} placeholder="https://mac.example.ts.net" onCommit={(v) => saveUrl(v || null)} />
+          </Field>
+        </SettingsMark>
       </div>
-      <h3>端末をつなぐ</h3>
-      {off && <p className="muted small">「スマホからつなぐ」をオンにすると、端末をつなげます。</p>}
-      {pairing.state && !off && <PairingPanel state={pairing.state} qr={pairing.qr} link={pairing.link} busy={pairing.action.busy !== null} onStart={pairing.start} onCancel={pairing.cancel} onApprove={pairing.approve} onDeny={pairing.deny} />}
+      <h3>{PAIRING_ITEM_NAME.label}</h3>
+      <SettingsMark id={PAIRING_ITEM_NAME.id}>
+        {off && <p className="muted small">「スマホからつなぐ」をオンにすると、端末をつなげます。</p>}
+        {pairing.state && !off && <PairingPanel state={pairing.state} qr={pairing.qr} link={pairing.link} busy={pairing.action.busy !== null} onStart={pairing.start} onCancel={pairing.cancel} onApprove={pairing.approve} onDeny={pairing.deny} />}
+      </SettingsMark>
       <ErrorText message={pairing.action.error} />
-      <h3>つないだ端末</h3>
-      <DeviceList devices={pairing.devices} busy={pairing.action.busy !== null} onRevoke={pairing.revoke} />
+      <h3>{PAIRED_DEVICES_ITEM_NAME.label}</h3>
+      <SettingsMark id={PAIRED_DEVICES_ITEM_NAME.id}>
+        <DeviceList devices={pairing.devices} busy={pairing.action.busy !== null} onRevoke={pairing.revoke} />
+      </SettingsMark>
     </section>
   );
 }
@@ -88,7 +99,7 @@ function PairingPanel({ state, qr, link, busy, onStart, onCancel, onApprove, onD
       <div className="pairing-start card">
         <p className="muted small">押すと、5 分だけ使える番号（と、つなぐ先の URL があれば QR）を出します。スマホのアプリで読むと、この画面で確かめてからつなぎます。</p>
         <button type="button" className="btn" disabled={busy} onClick={onStart}>
-          端末をつなぐ
+          {PAIRING_ITEM_NAME.label}
         </button>
       </div>
     );

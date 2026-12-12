@@ -8,7 +8,7 @@ import { ProviderAuthSettings } from "./ProviderAuthSettings";
 import { canBrowserLogin, ProviderLoginButton } from "./ProviderLoginButton";
 import { ProviderVersion } from "./ProviderVersion";
 import { emitConnectionRecheck } from "./connectionRecheck";
-import { connectionCardMark } from "@/features/ai/ui/connectionFocus";
+import { CONNECTION_CARD_ITEM_NAMES, CONNECTION_RECHECK_ITEM_NAME, GITHUB_CLI_ITEM_NAME, PROVIDER_AUTH_ITEM_NAME } from "@shared/ai/settingsNames";
 
 /**
  * 設定: Kickoff サーバーのカード（devices が settingsItems の「connection」に足す）と、AI エージェントと GitHub の CLI のログイン状態。
@@ -23,16 +23,18 @@ export function ConnectionSettings() {
     <section className="section">
       <div className="section-head">
         <h2>接続</h2>
-        <button
-          className="btn"
-          onClick={() => {
-            emitConnectionRecheck();
-            void providersStore.reload();
-            void githubStore.reload();
-          }}
-        >
-          再確認
-        </button>
+        <SettingsMark id={CONNECTION_RECHECK_ITEM_NAME.id}>
+          <button
+            className="btn"
+            onClick={() => {
+              emitConnectionRecheck();
+              void providersStore.reload();
+              void githubStore.reload();
+            }}
+          >
+            {CONNECTION_RECHECK_ITEM_NAME.label}
+          </button>
+        </SettingsMark>
       </div>
       <p className="muted small">AI エージェントと GitHub は、Mac にインストールされた各 CLI のログインをそのまま使います（AI は下の「AI のログインの仕方」で API キーにも切り替えられます）。</p>
       {planned.note && <p className="muted small">{planned.note}いまは CLI が入っているかだけを確かめます。</p>}
@@ -43,9 +45,9 @@ export function ConnectionSettings() {
         ) : (
           providers.data?.map((p) => (
             // 使用状況の「接続を開く」は、このカードを目印で指して開く（描かれたらスクロールして光らせる）
-            <SettingsMark key={p.id} id={connectionCardMark(p.id)}>
+            <SettingsMark key={p.id} id={CONNECTION_CARD_ITEM_NAMES[p.id].id}>
               <StatusCard
-                title={p.label}
+                title={CONNECTION_CARD_ITEM_NAMES[p.id].label}
                 ok={p.implemented ? p.logged_in : null}
                 badge={p.implemented ? undefined : PLANNED_BADGE}
                 detail={
@@ -60,9 +62,15 @@ export function ConnectionSettings() {
             </SettingsMark>
           ))
         )}
-        <GitHubStatusCard github={github} />
+        <SettingsMark id={GITHUB_CLI_ITEM_NAME.id}>
+          <GitHubStatusCard github={github} />
+        </SettingsMark>
       </div>
-      {providers.data && <ProviderAuthSettings providers={providers.data} />}
+      {providers.data && (
+        <SettingsMark id={PROVIDER_AUTH_ITEM_NAME.id}>
+          <ProviderAuthSettings providers={providers.data} />
+        </SettingsMark>
+      )}
       <ErrorText message={providers.error} />
     </section>
   );

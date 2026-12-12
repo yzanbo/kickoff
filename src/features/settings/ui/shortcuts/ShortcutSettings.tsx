@@ -9,12 +9,14 @@ import { revealElement } from "@/foundation/ui/kit/reveal";
 import { tipProps } from "@/foundation/ui/kit/HoverTip";
 import type { ShortcutSearchTarget } from "@shared/settings/shortcutQuery";
 import type { SettingsPartProps } from "@/features/settings/ui/points";
+import { SettingsMark } from "@/features/settings/ui/SettingsItems";
 import { EditorKeyGroups, useEditorKeyLists } from "./EditorKeyGroups";
 import { editorKeyRowsOf } from "./editorKeysModel";
 import { ShortcutRow } from "./ShortcutRow";
 import { ShortcutSearch } from "./ShortcutSearch";
 import { allShortcutGroups, filterShortcutGroups } from "./shortcutsModel";
 import { useShortcutFile } from "./useShortcutFile";
+import { EDITOR_KEYS_ITEM_NAME, SHORTCUT_EXPORT_ITEM_NAME, SHORTCUT_IMPORT_ITEM_NAME, SHORTCUT_RESET_ALL_ITEM_NAME, SHORTCUT_SEARCH_ITEM_NAME } from "@shared/settings/settingsNames";
 
 /** 合うものがないときの探し方の例（探す対象ごと） */
 const EMPTY_HINTS: Record<ShortcutSearchTarget, string> = {
@@ -75,22 +77,30 @@ export function ShortcutSettings({ focus }: SettingsPartProps) {
       {/* 書き出し・読み込みはめったに使わないので見出しの行に置き、下へ送っても残る検索の行は検索欄に幅を回す */}
       <div className="shortcut-settings-head">
         <h2>ショートカット</h2>
-        <button type="button" className="btn" {...tipProps("既定から変えたキーを JSON のファイルに書き出す（ほかの Mac・もう一方の Kickoff で読み込めます）")} onClick={exportFile}>
-          書き出す…
-        </button>
-        <button type="button" className="btn" {...tipProps("書き出したファイルのキーで置き換える（変わるキーを確かめてから）")} onClick={openPicker}>
-          読み込む…
-        </button>
+        <SettingsMark id={SHORTCUT_EXPORT_ITEM_NAME.id}>
+          <button type="button" className="btn" {...tipProps("既定から変えたキーを JSON のファイルに書き出す（ほかの Mac・もう一方の Kickoff で読み込めます）")} onClick={exportFile}>
+            {SHORTCUT_EXPORT_ITEM_NAME.label}
+          </button>
+        </SettingsMark>
+        <SettingsMark id={SHORTCUT_IMPORT_ITEM_NAME.id}>
+          <button type="button" className="btn" {...tipProps("書き出したファイルのキーで置き換える（変わるキーを確かめてから）")} onClick={openPicker}>
+            {SHORTCUT_IMPORT_ITEM_NAME.label}
+          </button>
+        </SettingsMark>
         <input ref={input} type="file" accept=".json,application/json" hidden onChange={(e) => void importFile(e.target.files?.[0])} />
       </div>
       <p className="muted small">
         行の右のキーを押してから新しいキーを押すと、そのキーに変わります。＋ で同じ操作にキーを足せます。「どこでも」のキーは Kickoff のどこでも、ほかはバッジの場所の中だけで効きます。
       </p>
       <div className="shortcut-settings-bar">
-        <ShortcutSearch value={query} onChange={setQuery} target={target} onTargetChange={setTarget} />
-        <button type="button" className="btn" disabled={changed === 0} onClick={() => void resetAll()}>
-          すべて既定に戻す
-        </button>
+        <SettingsMark id={SHORTCUT_SEARCH_ITEM_NAME.id}>
+          <ShortcutSearch value={query} onChange={setQuery} target={target} onTargetChange={setTarget} />
+        </SettingsMark>
+        <SettingsMark id={SHORTCUT_RESET_ALL_ITEM_NAME.id}>
+          <button type="button" className="btn" disabled={changed === 0} onClick={() => void resetAll()}>
+            {SHORTCUT_RESET_ALL_ITEM_NAME.label}
+          </button>
+        </SettingsMark>
       </div>
       {result && (
         <p className="shortcut-import-result">
@@ -126,7 +136,9 @@ export function ShortcutSettings({ focus }: SettingsPartProps) {
           </ul>
         </section>
       ))}
-      <EditorKeyGroups loaded={editorKeys} entries={entries} overrides={overrides} query={query} target={target} />
+      <SettingsMark id={EDITOR_KEYS_ITEM_NAME.id}>
+        <EditorKeyGroups loaded={editorKeys} entries={entries} overrides={overrides} query={query} target={target} />
+      </SettingsMark>
     </section>
   );
 }

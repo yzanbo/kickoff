@@ -2,8 +2,10 @@ import { useAction } from "@/foundation/ui/hooks/useAction";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { statusOf } from "@/features/ai/ui/provider/providerChoice";
 import { useProviders } from "@/features/ai/ui/stores/providers";
+import { SettingsMark } from "@/features/settings/ui";
 import { ServiceUsageDetails } from "./ServiceUsageDetails";
 import { refreshServiceUsage, useServiceUsage } from "./serviceUsageStore";
+import { USAGE_REFRESH_ITEM_NAME, USAGE_SERVICE_ITEM_NAMES } from "@shared/ai/settingsNames";
 
 /**
  * 設定の「使用状況」: サービスごと（Claude Code・Codex・Gemini・GitHub Copilot・Cursor）の枠。
@@ -21,17 +23,22 @@ export function UsagePanel() {
     <section className="section">
       <div className="section-head">
         <h2>使用状況</h2>
-        <button className="btn" disabled={action.busy !== null} onClick={() => void action.run("refresh", refreshServiceUsage)}>
-          {action.busy === "refresh" ? "更新中…" : "更新"}
-        </button>
+        <SettingsMark id={USAGE_REFRESH_ITEM_NAME.id}>
+          <button className="btn" disabled={action.busy !== null} onClick={() => void action.run("refresh", refreshServiceUsage)}>
+            {action.busy === "refresh" ? "更新中…" : USAGE_REFRESH_ITEM_NAME.label}
+          </button>
+        </SettingsMark>
       </div>
       <ErrorText message={action.error ?? services.error} />
       {!services.data ? (
         <p className="muted">取得中…</p>
       ) : (
         <>
-          {services.data.map((s) => (
-            <ServiceUsageDetails key={s.provider} service={s} variant="panel" status={statusOf(providers.data, s.provider)} />
+          {/* 目印はここ（設定の中）で付ける（サービスのまとまりの部品はステータスバーの詳細と同じ） */}
+          {services.data.map((s, i) => (
+            <SettingsMark key={s.provider} id={USAGE_SERVICE_ITEM_NAMES[s.provider].id}>
+              <ServiceUsageDetails service={s} variant="panel" status={statusOf(providers.data, s.provider)} divided={i > 0} />
+            </SettingsMark>
           ))}
           <p className="muted small">開いている間は 1 分ごとに自動で更新します。使用枠の確認には各サービスの公式の機能を使います。</p>
         </>

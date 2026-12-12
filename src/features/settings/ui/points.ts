@@ -28,13 +28,19 @@ export interface SettingsSectionDef extends SettingsSectionName {
   Component: ComponentType<SettingsPartProps>;
 }
 
-/** 節の中の欄（id・入る節・名前・探す言葉は settingsNames.ts の値。節が SettingsItems で目印を付けて並べ、⌘K で探して開ける） */
+/**
+ * 節の中の欄（id・入る節・名前・探す言葉は settingsNames.ts の値。⌘K で探して開ける）。
+ * Component のある欄は節が SettingsItems で目印を付けて並べ、ない欄は節が自分で描いて SettingsMark で包む（`drawnSettingsItems` で登録する）
+ */
 export interface SettingsItemDef extends SettingsItemName {
   order: number;
   /** 共通の設定にも出す（scope が project の欄だけ。付けない欄は共通では出さない） */
   common?: boolean;
-  Component: ComponentType<SettingsPartProps>;
+  Component?: ComponentType<SettingsPartProps>;
 }
+
+/** 節が自分で描く欄の登録（Component を持たない。並びは渡した順で、⌘K の行の並びにだけ使う） */
+export const drawnSettingsItems = (names: readonly (SettingsItemName & { common?: boolean })[]): SettingsItemDef[] => names.map((n, i) => ({ ...n, order: i }));
 
 /**
  * 節の外の決まった場所（上の機能が settingsSlots に入れる。設定の項目ではないので名前を持たず、⌘K にも出さない）:
@@ -87,7 +93,7 @@ export const settingsItemsOf = (scope: SettingsScope, section: string): Settings
 /** 決まった場所に置くもの（order の順） */
 export const settingsSlotsOf = (slot: SettingsSlot): SettingsSlotDef[] => settingsSlots.items().filter((i) => i.slot === slot);
 
-/** 登録した欄の id か（外から指して開いたのが欄か、節の中のほかの目印（接続のカードなど）か） */
+/** 登録した欄の id か（外から指して開いたのが欄か、節そのものか） */
 export const isSettingsItem = (id: string): boolean => settingsItems.items().some((i) => i.id === id);
 
 /** エディタの専用のキーの 1 行（id は行の鍵。title は日本語の名前、keys はキーの書き方。2 つ続けるキーもある） */

@@ -17,15 +17,18 @@ export function SettingsMark({ id, children }: { id: string; children: ReactNode
   );
 }
 
-/** 節の中に、登録された欄（settingsItems）を order の順に目印を付けて並べる */
+/** 節の中に、登録された欄（settingsItems の Component のあるもの）を order の順に目印を付けて並べる（ないものは節が自分で描く） */
 export function SettingsItems({ scope, section, ...props }: { scope: SettingsScope; section: string } & SettingsPartProps) {
   return (
     <>
-      {settingsItemsOf(scope, section).map(({ id, Component }) => (
-        <SettingsMark key={id} id={id}>
-          <Component {...props} />
-        </SettingsMark>
-      ))}
+      {settingsItemsOf(scope, section).map(
+        ({ id, Component }) =>
+          Component && (
+            <SettingsMark key={id} id={id}>
+              <Component {...props} />
+            </SettingsMark>
+          ),
+      )}
     </>
   );
 }

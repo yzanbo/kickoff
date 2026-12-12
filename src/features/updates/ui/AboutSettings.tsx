@@ -6,6 +6,8 @@ import { SwitchField } from "@/foundation/ui/kit/ChoiceField";
 import { buildLabel } from "@shared/updates/buildLabel";
 import { RELEASES_URL } from "@shared/updates/distribution";
 import { checkDisabled } from "@shared/updates/state";
+import { APP_VERSION_ITEM_NAME, AUTO_CHECK_UPDATES_ITEM_NAME, CHECK_UPDATES_ITEM_NAME } from "@shared/updates/settingsNames";
+import { SettingsMark } from "@/features/settings/ui";
 import { updatesNative } from "./native";
 import { updatesCell } from "./updatesStore";
 
@@ -22,29 +24,35 @@ export function AboutSettings() {
       <h2>Kickoff について</h2>
       <div className="form">
         {snapshot ? (
-          <Field as="div" label="バージョン" help="ビルド番号はコミットの数です。手元ビルドは npm run install-app で作ったもので、配ったものと同じ番号でも中身が新しいことがあります。">
-            <span>{buildLabel(snapshot.build)}</span>
-          </Field>
+          <SettingsMark id={APP_VERSION_ITEM_NAME.id}>
+            <Field as="div" label={APP_VERSION_ITEM_NAME.label} help="ビルド番号はコミットの数です。手元ビルドは npm run install-app で作ったもので、配ったものと同じ番号でも中身が新しいことがあります。">
+              <span>{buildLabel(snapshot.build)}</span>
+            </Field>
+          </SettingsMark>
         ) : (
           <p className="muted small">バージョンはデスクトップアプリでだけ出します</p>
         )}
         {snapshot?.supported && settings && (
-          <SwitchField
-            label="新しいバージョンを自動で確かめる"
-            help="起動して少しあとと 1 時間ごとに確かめ、見つけたら裏でダウンロードして、左下の ⚙ に印を付けます。切っても、メニューの「Kickoff → アップデートを確認…」と下のボタンからは確かめられます。"
-            checked={settings.auto_check_updates}
-            onChange={(on) => applySettings({ auto_check_updates: on })}
-            onLabel="確かめる"
-            offLabel="確かめない"
-          />
+          <SettingsMark id={AUTO_CHECK_UPDATES_ITEM_NAME.id}>
+            <SwitchField
+              label={AUTO_CHECK_UPDATES_ITEM_NAME.label}
+              help="起動して少しあとと 1 時間ごとに確かめ、見つけたら裏でダウンロードして、左下の ⚙ に印を付けます。切っても、メニューの「Kickoff → アップデートを確認…」と下のボタンからは確かめられます。"
+              checked={settings.auto_check_updates}
+              onChange={(on) => applySettings({ auto_check_updates: on })}
+              onLabel="確かめる"
+              offLabel="確かめない"
+            />
+          </SettingsMark>
         )}
         {snapshot?.supported && (
-          <div>
-            <button type="button" className="btn" disabled={busy} onClick={updatesNative.check}>
-              <RefreshCw size={14} aria-hidden />
-              アップデートを確認
-            </button>
-          </div>
+          <SettingsMark id={CHECK_UPDATES_ITEM_NAME.id}>
+            <div>
+              <button type="button" className="btn" disabled={busy} onClick={updatesNative.check}>
+                <RefreshCw size={14} aria-hidden />
+                {CHECK_UPDATES_ITEM_NAME.label}
+              </button>
+            </div>
+          </SettingsMark>
         )}
         {snapshot && !snapshot.supported && (
           <p className="muted small">

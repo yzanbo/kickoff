@@ -6,8 +6,9 @@ import type { AppSettings } from "@shared/foundation/contract/settings";
 import type { SegmentOption } from "@/foundation/ui/kit/Segmented";
 import { PROVIDERS, providerCan } from "@shared/ai/providers";
 import { PROVIDER_IDS, type ProviderId } from "@shared/settings/types";
+import { POST_COMPACT_PROMPT_ITEM_NAMES, PRE_COMPACT_PROMPT_ITEM_NAMES } from "@shared/compact/settingsNames";
 
-/** 種類ごとの見た目と言葉（設定の欄・チャット欄のメーターの詳細・会話のバッジ・読んでいる指示・指示の履歴で同じものを使う） */
+/** 種類ごとの見た目と言葉（設定の欄・チャット欄のメーターの詳細・会話のバッジ・読んでいる指示・指示の履歴で同じものを使う。名前は設定の項目の名前と同じ） */
 export const COMPACT_PROMPT_KINDS: Record<
   CompactPromptKind,
   {
@@ -23,7 +24,7 @@ export const COMPACT_PROMPT_KINDS: Record<
   }
 > = {
   pre: {
-    label: "圧縮前指示",
+    label: PRE_COMPACT_PROMPT_ITEM_NAMES.app.label,
     icon: Shrink,
     className: "pre-compact",
     sentTitle: "会話を圧縮する前に、設定の「圧縮前指示」を送りました",
@@ -31,7 +32,7 @@ export const COMPACT_PROMPT_KINDS: Record<
     when: "圧縮の前（手で・自動）に送ります。空・オフなら送りません。",
   },
   post: {
-    label: "圧縮後指示",
+    label: POST_COMPACT_PROMPT_ITEM_NAMES.app.label,
     icon: ListRestart,
     className: "post-compact",
     sentTitle: "会話を圧縮したあとに、設定の「圧縮後指示」を送りました（圧縮の間に送った指示は、このあとに伝えます）",

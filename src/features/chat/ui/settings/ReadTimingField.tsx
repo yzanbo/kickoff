@@ -3,6 +3,7 @@ import { useCommandKeys } from "@/foundation/ui/commands";
 import { ChoiceField } from "@/foundation/ui/kit/ChoiceField";
 import { applySettings, useAppSettings } from "@/foundation/ui/settings/appSettings";
 import { chatKeys } from "@/features/chat/ui/keys";
+import { READ_TIMING_ITEM_NAME } from "@shared/chat/settingsNames";
 
 /**
  * 設定の「チャット」の「既読にするタイミング」（一番下まで見たら既読 / 一番下まで見て、ボタンで既読。選んだらすぐ保存する）。
@@ -16,7 +17,7 @@ export function ReadTimingField() {
   const ways = ["返信を送る", ...(readKey ? [readKey] : []), "右クリックの「既読にする」"].join("・");
   return (
     <ChoiceField<ReadTiming>
-      label="既読にするタイミング"
+      label={READ_TIMING_ITEM_NAME.label}
       help={`AI の作業が終わったチャットを、未読から既読に変えるときです（スマホも同じ。選んだらすぐ反映）。作業が終わると、見ていても必ず未読になります。「一番下まで見たら既読」は、一番下が見えている間にスクロール・クリック・キー入力したら既読にします。「一番下まで見て、ボタンで既読」は、一番下まで来ると入力欄の上に出る「既読にする」を押したら既読にします（既読になると、同じ場所に「既読」と出ます）。どちらも${ways}で既読になります。`}
       value={value}
       onChange={(next) => applySettings({ read_timing: next })}

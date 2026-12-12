@@ -5,7 +5,7 @@ import { newProjectAfters, projectChats } from "@/features/projects/ui";
 import { chatsForProjects, moveChatAfterNewProject } from "./projectsPort";
 import { openTargets } from "@/foundation/ui/navigation/open";
 import { chatTarget } from "./openTargets";
-import { chatSection } from "./settings/appSettings";
+import { chatItems, chatSection } from "./settings/appSettings";
 import { appHosts } from "@/foundation/ui/shell/points";
 import { aiOpenRequestsHost } from "./appHosts";
 import { archiveCleanupItem, chatTrashKind, orphanSessionsItem, sessionTrashKind } from "./trash/trashParts";
@@ -16,6 +16,7 @@ import { chatCommands } from "./chatCommands";
 export const contributes = [
   openTargets.item(chatTarget),
   settingsSections.item(chatSection),
+  ...chatItems.map((i) => settingsItems.item(i)),
   appHosts.item(aiOpenRequestsHost),
   trashKinds.item(chatTrashKind),
   trashKinds.item(sessionTrashKind),

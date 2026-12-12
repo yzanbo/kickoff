@@ -15,6 +15,8 @@ import { useEditedProject, projectsApi } from "@/features/projects/ui";
 import { useAppSettings } from "@/foundation/ui/settings/appSettings";
 import { ProjectAiDefaults } from "./ProjectAiDefaults";
 import { PLANNED_BADGE, usePlannedProviders } from "@/features/ai/ui/provider/plannedProviders";
+import { SettingsMark } from "@/features/settings/ui";
+import { PROJECT_AI_DEFAULTS_ITEM_NAME, PROJECT_PROVIDER_ITEM_NAME } from "@shared/ai/settingsNames";
 
 /** プロジェクトの設定の「AI」: どの AI を使うか（カード）と、その AI の既定 */
 export function ProjectAiSection() {
@@ -31,21 +33,25 @@ export function ProjectAiSection() {
     <section className="section">
       <h2>AI</h2>
       <p className="muted small">{owner}のチャットで初めに使う AI です（新しいチャットごとに選び直せます）。どれも Mac にインストールした CLI のログインをそのまま使います（API キーで動かすときは設定の「接続」）。</p>
-      <div className="provider-cards" role="radiogroup" aria-label="使う AI">
-        {PROVIDER_IDS.map((id) => (
-          <ProviderCard
-            key={id}
-            id={id}
-            status={statusOf(providers.data, id)}
-            selected={project.provider === id}
-            onSelect={() => void choose(id)}
-          />
-        ))}
-      </div>
+      <SettingsMark id={PROJECT_PROVIDER_ITEM_NAME.id}>
+        <div className="provider-cards" role="radiogroup" aria-label={PROJECT_PROVIDER_ITEM_NAME.label}>
+          {PROVIDER_IDS.map((id) => (
+            <ProviderCard
+              key={id}
+              id={id}
+              status={statusOf(providers.data, id)}
+              selected={project.provider === id}
+              onSelect={() => void choose(id)}
+            />
+          ))}
+        </div>
+      </SettingsMark>
       {planned.note && <p className="muted small">{planned.note}対応するまでは選べません。</p>}
       <ErrorText message={error} />
       {providers.data?.find((p) => p.id === project.provider)?.implemented !== false ? (
-        <ProjectAiDefaults projectId={project.id} owner={owner} provider={project.provider} app={app} />
+        <SettingsMark id={PROJECT_AI_DEFAULTS_ITEM_NAME.id}>
+          <ProjectAiDefaults projectId={project.id} owner={owner} provider={project.provider} app={app} />
+        </SettingsMark>
       ) : (
         <p className="muted small">この AI の既定の設定は、対応したときにここで選べるようになります。</p>
       )}

@@ -9,8 +9,8 @@ import { ciRunTarget, githubItemTarget } from "./openTargets";
 import { allViewContributions, toolViewContributions } from "@/features/projects/ui";
 import { ciView, githubView } from "./projectViews";
 import { allGitHubView } from "./allGitHub/allGitHubView";
-import { settingsSections } from "@/features/settings/ui";
-import { githubSettingsSection } from "./settings/settingsSections";
+import { settingsItems, settingsSections } from "@/features/settings/ui";
+import { githubSettingsItems, githubSettingsSection } from "./settings/settingsSections";
 import { appHosts } from "@/foundation/ui/shell/points";
 import { workplaceDecor } from "@/foundation/ui/workplace/workplaceDecor";
 import { githubHosts, prNoticeDecor } from "./appHosts";
@@ -33,8 +33,9 @@ export const contributes = [
   ...toolViewContributions(ciView),
   // 左のサイドバーの「全 GitHub」（真ん中の画面・URL #/github・⌘K の「全 GitHub を開く」）
   ...allViewContributions(allGitHubView),
-  // プロジェクトの設定の「GitHub」の節
+  // プロジェクトの設定の「GitHub」の節と、節が自分で描く項目
   settingsSections.item(githubSettingsSection),
+  ...githubSettingsItems.map((i) => settingsItems.item(i)),
   // 発言の右クリックの「issue にする」（ノートの項目の下）
   messageActions.item({ kind: "menu", id: "github.issue", order: 20, Items: lazyPart<MessageMenuContext>(() => import("./IssueFromTextItem").then((m) => ({ default: m.IssueFromMessageItem }))) }),
   // アプリの根に置く物と、作業場所の飾り（ワークツリーの PR の知らせ）

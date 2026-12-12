@@ -9,6 +9,7 @@ import type { ShortcutSearchTarget } from "@shared/settings/shortcutQuery";
 import { editorKeyLists } from "@/features/settings/ui/points";
 import { editorKeyRowsOf, type LoadedEditorKeys } from "./editorKeysModel";
 import { KeyTags } from "./ShortcutTags";
+import { EDITOR_KEYS_ITEM_NAME } from "@shared/settings/settingsNames";
 
 /** 登録されたエディタのキーを、節を開いたときに裏で読み込む（読み込むまでは null。読めなかったエディタは rows が null） */
 export function useEditorKeyLists(): readonly LoadedEditorKeys[] | null {
@@ -75,7 +76,7 @@ export function EditorKeyGroups({
               <button type="button" className="shortcut-editor-toggle" aria-expanded={open} disabled={searching} onClick={() => toggle(item.list.id)}>
                 {open ? <ChevronDown size={13} aria-hidden /> : <ChevronRight size={13} aria-hidden />}
                 {item.list.label}（{count}）
-                <span className="muted small">エディタの専用のキー・変えられない</span>
+                <span className="muted small">{EDITOR_KEYS_ITEM_NAME.label}・変えられない</span>
               </button>
             </h3>
             {open && (

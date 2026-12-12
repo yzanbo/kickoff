@@ -6,6 +6,8 @@ import { ResultMessage } from "@/foundation/ui/kit/SaveActions";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { useQuery } from "@/foundation/ui/query/useQuery";
 import { errorMessage } from "@shared/foundation/errors";
+import { ADDED_EXTENSIONS_ITEM_NAME, EXTENSION_FOLDER_ITEM_NAME, KNOWN_EXTENSIONS_ITEM_NAME } from "@shared/browser/settingsNames";
+import { SettingsMark } from "@/features/settings/ui";
 import { nativeBrowserExtensions } from "./native";
 
 const SOURCE_LABELS: Record<BrowserExtensionInfo["source"], string> = {
@@ -41,47 +43,54 @@ export function BrowserExtensions() {
         埋め込みブラウザで使う Chrome の拡張機能です。開発者ツールにパネルを足す拡張（React DevTools など）は動きますが、Bitwarden のようにポップアップや Chrome
         の機能を多く使う拡張は動きません（そのようなページは「Chrome で開く」を使ってください）。足した・消したあとは、ページを読み込み直して開発者ツールを開き直すと反映されます。
       </p>
-      <h3>追加した拡張機能</h3>
+      <h3>{ADDED_EXTENSIONS_ITEM_NAME.label}</h3>
       <ErrorText message={query.error && `拡張機能の一覧を読み込めませんでした: ${errorMessage(query.error)}`} />
-      {list.length === 0 ? (
-        <p className="muted small">追加した拡張機能はありません。</p>
-      ) : (
-        <ul className="ext-list">
-          {list.map((e) => (
-            <AddedExtension key={e.path} ext={e} busy={busy} onRemove={(detach) => void run(`remove:${e.path}`, () => api.remove(e.path), `${e.name} を${detach ? "外しました" : "削除しました"}`)} />
-          ))}
-        </ul>
-      )}
+      {/* 見出しは目印の外に置く（光らせるのは目印の中の最初の要素なので、一覧そのものを光らせる） */}
+      <SettingsMark id={ADDED_EXTENSIONS_ITEM_NAME.id}>
+        {list.length === 0 ? (
+          <p className="muted small">追加した拡張機能はありません。</p>
+        ) : (
+          <ul className="ext-list">
+            {list.map((e) => (
+              <AddedExtension key={e.path} ext={e} busy={busy} onRemove={(detach) => void run(`remove:${e.path}`, () => api.remove(e.path), `${e.name} を${detach ? "外しました" : "削除しました"}`)} />
+            ))}
+          </ul>
+        )}
+      </SettingsMark>
       {addable.length > 0 && (
         <>
-          <h3>よく使う拡張機能</h3>
-          <ul className="ext-list">
-            {addable.map((key) => {
-              const { name, description } = KNOWN_EXTENSIONS[key];
-              return (
-                <li key={key}>
-                  <Puzzle size={14} className="muted" />
-                  <span className="ext-name">
-                    {name}
-                    <span className="ext-description muted small">{description}</span>
-                  </span>
-                  <button className="btn" data-size="sm" disabled={busy !== null} onClick={() => void run(`install:${key}`, () => api.install(key), `${name} を追加しました`)}>
-                    <Download size={13} aria-hidden /> {busy === `install:${key}` ? "取得中…" : "ウェブストアから取得"}
-                  </button>
-                  <button className="btn" data-size="sm" disabled={busy !== null} onClick={() => void run(`import:${key}`, () => api.importFromChrome(key), `Chrome の ${name} を取り込みました`)}>
-                    {busy === `import:${key}` ? "取り込み中…" : "Chrome から取り込む"}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+          <h3>{KNOWN_EXTENSIONS_ITEM_NAME.label}</h3>
+          <SettingsMark id={KNOWN_EXTENSIONS_ITEM_NAME.id}>
+            <ul className="ext-list">
+              {addable.map((key) => {
+                const { name, description } = KNOWN_EXTENSIONS[key];
+                return (
+                  <li key={key}>
+                    <Puzzle size={14} className="muted" />
+                    <span className="ext-name">
+                      {name}
+                      <span className="ext-description muted small">{description}</span>
+                    </span>
+                    <button className="btn" data-size="sm" disabled={busy !== null} onClick={() => void run(`install:${key}`, () => api.install(key), `${name} を追加しました`)}>
+                      <Download size={13} aria-hidden /> {busy === `install:${key}` ? "取得中…" : "ウェブストアから取得"}
+                    </button>
+                    <button className="btn" data-size="sm" disabled={busy !== null} onClick={() => void run(`import:${key}`, () => api.importFromChrome(key), `Chrome の ${name} を取り込みました`)}>
+                      {busy === `import:${key}` ? "取り込み中…" : "Chrome から取り込む"}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </SettingsMark>
         </>
       )}
-      <div className="ext-actions">
-        <button className="btn" disabled={busy !== null} onClick={() => void run("folder", () => api.addFolder(), "拡張機能を追加しました")}>
-          <FolderOpen size={14} /> フォルダを指定…
-        </button>
-      </div>
+      <SettingsMark id={EXTENSION_FOLDER_ITEM_NAME.id}>
+        <div className="ext-actions">
+          <button className="btn" disabled={busy !== null} onClick={() => void run("folder", () => api.addFolder(), "拡張機能を追加しました")}>
+            <FolderOpen size={14} /> {EXTENSION_FOLDER_ITEM_NAME.label}
+          </button>
+        </div>
+      </SettingsMark>
       <ResultMessage result={action.result} as="p" className="small" />
     </div>
   );

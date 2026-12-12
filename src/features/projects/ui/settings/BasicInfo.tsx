@@ -12,13 +12,21 @@ import { changeProjectFolder } from "@/features/projects/ui/changeProjectFolder"
 import { GIT_FEATURES, startProjectGit } from "@/features/projects/ui/GitInitNotice";
 import { useProjectGitState } from "@/features/projects/ui/projectGit";
 import { useWorkplace } from "@/foundation/ui/workplace/workplaceContext";
-import { SettingsItems } from "@/features/settings/ui";
+import { SettingsItems, SettingsMark } from "@/features/settings/ui";
 import { FolderOverlapNotice } from "@/features/projects/ui/OverlapNotice";
 import { TagEditor } from "./TagEditor";
 import { IconField } from "./icon/IconField";
 import { useEditedProject } from "./editedProject";
 import { inDesktopApp } from "@/foundation/ui/lib/desktopApp";
 import { isCommonProject } from "@shared/projects/kinds";
+import {
+  PROJECT_COLOR_ITEM_NAME,
+  PROJECT_DESCRIPTION_ITEM_NAME,
+  PROJECT_FOLDER_ITEM_NAME,
+  PROJECT_ICON_ITEM_NAME,
+  PROJECT_NAME_ITEM_NAME,
+  PROJECT_TAGS_ITEM_NAME,
+} from "@shared/projects/settingsNames";
 
 /**
  * 基本情報（名前と概要・フォルダ・ほかの機能が足す欄（ノートのフォルダ）・アイコン・色・タグ）。名前と概要は欄の外を押す・Enter で保存する。
@@ -33,9 +41,11 @@ export function BasicInfo() {
       <section className="section">
         <h2>基本情報</h2>
         <div className="form">
-          <Field label="概要" help="共通のチャットで、AI にいつも守ってほしいこととして渡します。">
-            <CommitInput multiline className="project-description" rows={2} value={project.description ?? ""} draft={storage.settings.descriptionDraft(project.id)} onCommit={(description) => save({ description })} />
-          </Field>
+          <SettingsMark id={PROJECT_DESCRIPTION_ITEM_NAME.id}>
+            <Field label={PROJECT_DESCRIPTION_ITEM_NAME.label} help="共通のチャットで、AI にいつも守ってほしいこととして渡します。">
+              <CommitInput multiline className="project-description" rows={2} value={project.description ?? ""} draft={storage.settings.descriptionDraft(project.id)} onCommit={(description) => save({ description })} />
+            </Field>
+          </SettingsMark>
         </div>
       </section>
     );
@@ -46,18 +56,30 @@ export function BasicInfo() {
       <h2>基本情報</h2>
       <div className="form">
         {/* プロジェクト名と概要は、基本情報のいちばん上に置く */}
-        <Field label="プロジェクト名">
-          <CommitInput type="text" value={project.name} maxLength={100} required onCommit={(name) => save({ name })} />
-        </Field>
+        <SettingsMark id={PROJECT_NAME_ITEM_NAME.id}>
+          <Field label={PROJECT_NAME_ITEM_NAME.label}>
+            <CommitInput type="text" value={project.name} maxLength={100} required onCommit={(name) => save({ name })} />
+          </Field>
+        </SettingsMark>
         {/* 概要の欄は、空なら 2 行の高さで、書いた分だけ伸ばす（field-sizing）。ないは null（空で保存するとコアが null にそろえる） */}
-        <Field label="概要" help="このプロジェクトのチャットで、AI にプロジェクトの説明として渡します。">
-          <CommitInput multiline className="project-description" rows={2} value={project.description ?? ""} draft={storage.settings.descriptionDraft(project.id)} onCommit={(description) => save({ description })} />
-        </Field>
-        <FolderRow project={project} />
+        <SettingsMark id={PROJECT_DESCRIPTION_ITEM_NAME.id}>
+          <Field label={PROJECT_DESCRIPTION_ITEM_NAME.label} help="このプロジェクトのチャットで、AI にプロジェクトの説明として渡します。">
+            <CommitInput multiline className="project-description" rows={2} value={project.description ?? ""} draft={storage.settings.descriptionDraft(project.id)} onCommit={(description) => save({ description })} />
+          </Field>
+        </SettingsMark>
+        <SettingsMark id={PROJECT_FOLDER_ITEM_NAME.id}>
+          <FolderRow project={project} />
+        </SettingsMark>
         <SettingsItems scope="project" section="basic" projectId={project.id} />
-        <IconField project={project} />
-        <ColorField project={project} />
-        <TagEditor project={project} />
+        <SettingsMark id={PROJECT_ICON_ITEM_NAME.id}>
+          <IconField project={project} />
+        </SettingsMark>
+        <SettingsMark id={PROJECT_COLOR_ITEM_NAME.id}>
+          <ColorField project={project} />
+        </SettingsMark>
+        <SettingsMark id={PROJECT_TAGS_ITEM_NAME.id}>
+          <TagEditor project={project} />
+        </SettingsMark>
       </div>
     </section>
   );
@@ -67,7 +89,7 @@ export function BasicInfo() {
 function ColorField({ project }: { project: Project }) {
   const choose = (hue: number) => void projectsApi.updateProject(project.id, { hue }).catch((e: unknown) => alert("色を変えられませんでした", errorMessage(e)));
   return (
-    <Field label="色" help="サイドバー・見出し・全プロジェクトのカンバンで、このプロジェクトを見分ける色です。作ったときに、ほかと被らない色を選んでいます。">
+    <Field label={PROJECT_COLOR_ITEM_NAME.label} help="サイドバー・見出し・全プロジェクトのカンバンで、このプロジェクトを見分ける色です。作ったときに、ほかと被らない色を選んでいます。">
       <div className="color-swatches" role="radiogroup" aria-label="プロジェクトの色">
         {PROJECT_HUES.map((hue) => (
           <button
@@ -94,7 +116,7 @@ function FolderRow({ project }: { project: Project }) {
   return (
     <Field
       as="div"
-      label="プロジェクトフォルダ"
+      label={PROJECT_FOLDER_ITEM_NAME.label}
       help={
         <>
           AI が作業するフォルダです（チャットで「プロジェクトフォルダ」と言えば、AI はここのことだと分かります）。フォルダを移した・別の場所に置き直したときに選び直します。チャット・設定はそのまま引き継ぎ、次の指示から新しいフォルダで動きます。
@@ -103,7 +125,7 @@ function FolderRow({ project }: { project: Project }) {
       }
     >
       <div className="input-row">
-        <input type="text" aria-label="プロジェクトフォルダ" value={project.repo_path} readOnly />
+        <input type="text" aria-label={PROJECT_FOLDER_ITEM_NAME.label} value={project.repo_path} readOnly />
         {inDesktopApp() && (
           <button type="button" className="btn" onClick={() => void changeProjectFolder(project)}>
             変更…

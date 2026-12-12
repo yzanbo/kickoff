@@ -9,6 +9,8 @@ import { showTrashedToast } from "@/features/trash/ui";
 import { useEditedProject } from "./editedProject";
 import { trashChoiceOf } from "@/features/projects/ui/trashChoices";
 import { ALL_PROJECTS_ROUTE } from "@/features/projects/ui/allViews/allViews";
+import { SettingsMark } from "@/features/settings/ui";
+import { DELETE_PROJECT_ITEM_NAME } from "@shared/projects/settingsNames";
 
 export function DeleteProject() {
   const project = useEditedProject();
@@ -34,9 +36,11 @@ export function DeleteProject() {
     <section className="section danger-zone">
       <h2>プロジェクトの削除</h2>
       <p className="muted small">{`Kickoff 上の記録（チャット・グループなど）をゴミ箱に入れます（${TRASH_KEEP_DAYS} 日は戻せます）。フォルダとリポジトリは削除されないので、あとから取り込み直せます。`}</p>
-      <button className="btn btn-danger" onClick={() => void remove()}>
-        プロジェクトを削除
-      </button>
+      <SettingsMark id={DELETE_PROJECT_ITEM_NAME.id}>
+        <button className="btn btn-danger" onClick={() => void remove()}>
+          {DELETE_PROJECT_ITEM_NAME.label}
+        </button>
+      </SettingsMark>
       <ErrorText message={error} />
     </section>
   );

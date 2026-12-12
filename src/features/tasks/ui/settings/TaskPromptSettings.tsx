@@ -1,6 +1,8 @@
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { useTaskPrompts } from "@/features/tasks/ui/stores";
+import { SettingsMark } from "@/features/settings/ui";
 import { TaskPromptForm } from "./TaskPromptForm";
+import { TASK_PROMPT_ITEM_NAMES } from "@shared/tasks/settingsNames";
 
 /** 種類ごとの欄（届くまでは出さない。読めなければ理由） */
 function TaskPromptList({ projectId }: { projectId: number }) {
@@ -9,7 +11,9 @@ function TaskPromptList({ projectId }: { projectId: number }) {
     <>
       <ErrorText message={error} />
       {data?.map((prompt) => (
-        <TaskPromptForm key={prompt.kind} projectId={projectId} prompt={prompt} />
+        <SettingsMark key={prompt.kind} id={TASK_PROMPT_ITEM_NAMES[prompt.kind].id}>
+          <TaskPromptForm projectId={projectId} prompt={prompt} />
+        </SettingsMark>
       ))}
     </>
   );

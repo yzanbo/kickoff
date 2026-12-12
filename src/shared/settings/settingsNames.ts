@@ -42,3 +42,44 @@ export const STATUS_BAR_ITEM_NAME = {
   label: "ステータスバー",
   words: ["suteetasubaa", "status bar", "statusbar"],
 } as const satisfies SettingsItemName;
+
+/**
+ * 「ショートカット」の節が自分で描く、節の道具の項目（画面の上から順。1 行ずつの操作は項目にしない）。
+ * id は節を開いたときの focus にも渡るので、キーの登録の一覧の操作の id（settings.shortcuts など）と重ねない
+ */
+export const SHORTCUT_EXPORT_ITEM_NAME = {
+  scope: "app",
+  section: "shortcuts",
+  id: "settings.shortcutExport",
+  label: "書き出す…",
+  words: ["かきだす", "kakidasu", "export", "backup", "ばっくあっぷ", "json"],
+} as const satisfies SettingsItemName;
+export const SHORTCUT_IMPORT_ITEM_NAME = {
+  scope: "app",
+  section: "shortcuts",
+  id: "settings.shortcutImport",
+  label: "読み込む…",
+  words: ["よみこむ", "yomikomu", "import", "restore", "json"],
+} as const satisfies SettingsItemName;
+export const SHORTCUT_SEARCH_ITEM_NAME = {
+  scope: "app",
+  section: "shortcuts",
+  id: "settings.shortcutSearch",
+  label: "ショートカットを探す",
+  words: ["しょーとかっとをさがす", "さがす", "sagasu", "search", "find", "filter", "けんさく", "kensaku"],
+} as const satisfies SettingsItemName;
+export const SHORTCUT_RESET_ALL_ITEM_NAME = {
+  scope: "app",
+  section: "shortcuts",
+  id: "settings.shortcutResetAll",
+  label: "すべて既定に戻す",
+  words: ["すべてきていにもどす", "きていにもどす", "kiteinimodosu", "reset", "reset all", "default", "しょきか"],
+} as const satisfies SettingsItemName;
+/** 一覧の下に畳んで載せるエディタのまとまり（名前はまとまりの見出しに添える言葉。光るのは初めのまとまり） */
+export const EDITOR_KEYS_ITEM_NAME = {
+  scope: "app",
+  section: "shortcuts",
+  id: "settings.editorKeys",
+  label: "エディタの専用のキー",
+  words: ["えでぃたのせんようのきー", "えでぃた", "editaa", "editor keys", "monaco", "codemirror", "かえられない"],
+} as const satisfies SettingsItemName;

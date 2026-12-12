@@ -5,15 +5,17 @@ import { snippetsHosts } from "./appHosts";
 import { snippetsKeys } from "./keys";
 import { composerSlots } from "@/features/composer/ui";
 import { settingsItems, settingsSections } from "@/features/settings/ui";
-import { projectSnippetsSection } from "./settingsSections";
-import { snippetsAppSection, snippetRowItem } from "./appSettings";
+import { projectSnippetsItems, projectSnippetsSection } from "./settingsSections";
+import { snippetsAppItems, snippetsAppSection, snippetRowItem } from "./appSettings";
 
 export const contributes = [
   composerSlots.item({ kind: "topRow", id: "snippets", order: 10, load: () => import("./SnippetRow").then((m) => m.SnippetRowSlot) }),
   composerSlots.item({ kind: "menu", id: "snippets", order: 10, load: () => import("./SnippetRow").then((m) => m.SnippetRowToggleItem) }),
   settingsSections.item(projectSnippetsSection),
+  ...projectSnippetsItems.map((i) => settingsItems.item(i)),
   // アプリの設定の節・欄
   settingsSections.item(snippetsAppSection),
+  ...snippetsAppItems.map((i) => settingsItems.item(i)),
   settingsItems.item(snippetRowItem),
   ...snippetsHosts.map((h) => appHosts.item(h)),
   ...keyItems(snippetsKeys),

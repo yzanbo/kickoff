@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 import { afterAll, test, vi } from "vitest";
 import { useTestContributions } from "@/foundation/ui/testing/contributions";
 import { panelSurfaces, panelTabs, type PanelSurface, type PanelTab } from "@/features/panel/ui";
@@ -60,7 +61,46 @@ test("設定の項目の名前: どの欄も入る節があり、節と欄の名
     [],
   );
   assert.equal(settingsSections.items().length, 28);
-  assert.equal(settingsItems.items().length, 27);
+  assert.equal(settingsItems.items().length, 125);
+});
+
+/** 設定の名前の書き出し（定数の名前 → 項目の id。名前の表なら中の項目の id を全部） */
+const settingsNameModules = import.meta.glob<Record<string, unknown>>("../../shared/*/settingsNames.ts", { eager: true });
+const isItemName = (v: unknown): v is { id: string; section: string } => typeof v === "object" && v !== null && "id" in v && "section" in v;
+const itemIdsOf = (v: unknown): string[] => (isItemName(v) ? [v.id] : typeof v === "object" && v !== null ? Object.values(v).filter(isItemName).map((n) => n.id) : []);
+
+test("設定の項目の目印: 節が自分で描く欄（Component のない登録）は、どれも描く所に SettingsMark があり、SettingsMark はどれも節が描く欄の名前（settingsNames.ts の定数の .id）を指す（⌘K から開いて光らせる所が抜けないように）", async () => {
+  useTestContributions(registryContributions());
+  const { settingsItems } = await import("@/features/settings/ui");
+  const drawn = settingsItems.items().filter((i) => !i.Component).map((i) => i.id);
+  const exported = Object.values(settingsNameModules).flatMap((m) => Object.entries(m).map(([name, v]) => [name, itemIdsOf(v)] as const));
+  // 目印は定数の名前で指すので、機能をまたいで同じ名前の定数を置かない（置くと、どちらの項目か取り違える）
+  assert.deepEqual(
+    exported.map(([name]) => name).filter((name, i, all) => all.indexOf(name) !== i),
+    [],
+  );
+  const idsOf = new Map(exported);
+  const root = new URL("../../", import.meta.url);
+  const marked: string[] = [];
+  const unknown: string[] = [];
+  // 登録した欄を包む所（SettingsItems.tsx。id は登録から来る）は除く
+  for (const file of readdirSync(root, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".tsx") && !f.endsWith("settings/ui/SettingsItems.tsx"))) {
+    for (const m of readFileSync(new URL(file, root), "utf8").matchAll(/<SettingsMark\b[^>]*?\bid=\{([^}]+)\}/g)) {
+      const name = /^([A-Z][A-Z0-9_]*)(?:\[[^\]]+\])?\.id$/.exec(m[1].trim())?.[1];
+      const ids = name === undefined ? [] : (idsOf.get(name) ?? []);
+      if (ids.length > 0) marked.push(...ids);
+      else unknown.push(`${file}: ${m[1].trim()}`);
+    }
+  }
+  assert.deepEqual(unknown, []);
+  assert.deepEqual(
+    drawn.filter((id) => !marked.includes(id)),
+    [],
+  );
+  assert.deepEqual(
+    marked.filter((id) => !drawn.includes(id)),
+    [],
+  );
 });
 
 test("ショートカットの一覧: キーの登録の一覧の項目は、どれも一覧のまとまり（settings の SHORTCUT_LAYOUT）にちょうど 1 回入り、ない id を並べない", async () => {

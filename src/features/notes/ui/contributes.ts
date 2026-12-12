@@ -19,7 +19,7 @@ import { popoutKinds } from "@/foundation/ui/navigation/popout";
 import { docsPopout, notePopout } from "./popoutKinds";
 import { paletteSources } from "@/features/palette/ui";
 import { notePaletteSource, noteTextPaletteSource } from "./paletteSources";
-import { commonNotesTrashItem, notesSection, noteOpenItem } from "./settings/appSettings";
+import { commonNotesTrashItem, notesItems, notesSection, noteOpenItem } from "./settings/appSettings";
 import { appHosts } from "@/foundation/ui/shell/points";
 import { notesHosts } from "./appHosts";
 import { userViewPopouts, userViewTabs } from "@/features/userView/ui";
@@ -57,8 +57,9 @@ export const contributes = [
   paletteSources.item(noteTextPaletteSource),
   // 入力欄の上のノートのピル
   composerSlots.item({ kind: "pill", id: "notes", order: 10, load: () => import("@/features/notes/ui/links/NoteChip").then((m) => m.ComposerNotePill) }),
-  // アプリの設定の節・欄
+  // アプリの設定の節（と、節が自分で描く項目）・欄
   settingsSections.item(notesSection),
+  ...notesItems.map((i) => settingsItems.item(i)),
   settingsItems.item(noteOpenItem),
   settingsItems.item(commonNotesTrashItem),
   // ゴミ箱の AI に見せないノートの行（印付き）と、プロジェクトをゴミ箱に入れる確かめの「残す / 一緒に消す」

@@ -8,13 +8,13 @@ import { chatMenuActions, chatTaskSources, type ChatMenuActionProps } from "@/fe
 import { toolRowViews, type ToolRowProps } from "@/features/conversation/ui";
 import { toolViewContributions } from "@/features/projects/ui";
 import { noteTaskSources } from "@/features/notes/ui";
-import { settingsSections } from "@/features/settings/ui";
+import { settingsItems, settingsSections } from "@/features/settings/ui";
 import { chatTaskSource } from "./chatTaskSource";
 import { taskNoteSource } from "./noteTasks";
 import { tasksKeys } from "./keys";
 import { taskTarget } from "./openTargets";
 import { tasksView } from "./projectViews";
-import { projectTaskPromptSection } from "./settingsSections";
+import { projectTaskPromptItems, projectTaskPromptSection } from "./settingsSections";
 
 /** ツールの結果が届いて、失敗していない（確かめのカード・つないだ行は、それまで出さない） */
 const succeeded = ({ result }: ToolRowProps): boolean => result !== undefined && !result.is_error;
@@ -44,6 +44,7 @@ export const contributes = [
   ),
   // プロジェクト（共通も）の ⚙ の「タスクの頼み方」（1 件の画面のボタンで送る文のもと）
   settingsSections.item(projectTaskPromptSection),
+  ...projectTaskPromptItems.map((i) => settingsItems.item(i)),
   // 1 件の画面のボタンのポップオーバーの、頼む文の欄のキー
   ...keyItems(tasksKeys),
   // AI の link_chat の行の下の「0063 につなぎました［外す］」「0063 から外しました」

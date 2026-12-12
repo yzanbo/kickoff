@@ -8,6 +8,7 @@ import { RefreshButton } from "@/foundation/ui/kit/IconButton";
 import { StatusDot, toneOf } from "@/foundation/ui/kit/StatusDot";
 import { VoiceModelList } from "./VoiceModelList";
 import { VoiceStep } from "@/foundation/ui/kit/Steps";
+import { VOICE_LOCAL_SETUP_ITEM_NAME } from "@shared/voice/settingsNames";
 
 const BREW_COMMAND = "brew install whisper-cpp ffmpeg";
 
@@ -29,7 +30,7 @@ export function VoiceLocalSetup({
   const toolsReady = tools ? Boolean(tools.whisper && tools.ffmpeg) : undefined;
   const chosen = tools?.models.find((m) => m.id === model);
   return (
-    <Field as="div" label="この Mac の準備">
+    <Field as="div" label={VOICE_LOCAL_SETUP_ITEM_NAME.label}>
       <ol className="voice-steps">
         <VoiceStep n={1} done={toolsReady} title="文字起こしのツールを入れる">
           {toolsReady === false && (
