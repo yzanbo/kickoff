@@ -1,16 +1,18 @@
 // DB クライアントの外（Docker の画面の「DB で開く」・全 DB の左の行の右クリック）から、開いた DB クライアントに頼むこと
-// （接続を選ぶ・取り込みの案を選んで取り込みの画面を開く・接続の SQL / ER 図 / 手順ノートのタブを開く）。
+// （接続を選ぶ・取り込みの案を選んで取り込みの画面を開く・接続の SQL / ER 図 / 手順ノートのタブを開く・⌘K で選んだテーブルのタブを開く）。
 // DB クライアントは開いたときに読む（React.lazy）ので、まだ描いていなければ置き場所ごとに頼んだ順に預け、描いたときに順に受け取る
 // （全 DB は接続を選ぶ頼みのすぐ後にタブを開く頼みを続けるので、後の頼みで前のものを消さない）
 import { useEffect, useEffectEvent } from "react";
-import type { DbConnection, DbImportCandidate, DbObjectPath } from "@shared/database/types";
+import type { DbConnection, DbImportCandidate, DbObjectKind, DbObjectPath } from "@shared/database/types";
 
 export type DbClientRequest =
   | { kind: "focus"; connectionId: number }
   | { kind: "import"; candidate: DbImportCandidate }
   | { kind: "sql"; connection: DbConnection }
   | { kind: "er"; connection: DbConnection; path: DbObjectPath; focus: string | null }
-  | { kind: "note"; connection: DbConnection };
+  | { kind: "note"; connection: DbConnection }
+  /** 接続は ID だけで頼む（⌘K の頼みは、開いた DB クライアントが接続の一覧を読み終える前にも届く） */
+  | { kind: "table"; connectionId: number; path: DbObjectPath; name: string; object: DbObjectKind };
 
 const pending = new Map<string, DbClientRequest[]>();
 const listeners = new Map<string, (request: DbClientRequest) => void>();

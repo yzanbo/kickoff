@@ -18,6 +18,8 @@ import { allDbView } from "@/features/database/ui/allDb/allDbView";
 import { allDbUserView } from "@/features/database/ui/allDb/allDbUserView";
 import { userViewAllViews } from "@/features/userView/ui";
 import { databaseKeys } from "./keys";
+import { paletteSources } from "@/features/palette/ui";
+import { dbConnectionPaletteSource, dbTablePaletteSource } from "./paletteSources";
 
 export const contributes = [
   ...toolViewContributions(databaseView),
@@ -43,4 +45,7 @@ export const contributes = [
   userViewAllViews.item(allDbUserView),
   // その場所だけで効くキー（テーブル・列を探す・SQL を流す・絞り込み・結果の表のセル）
   ...keyItems(databaseKeys),
+  // ⌘K の「DB のテーブル」「DB の接続」の節（paletteSources.ts）
+  paletteSources.item(dbTablePaletteSource),
+  paletteSources.item(dbConnectionPaletteSource),
 ];

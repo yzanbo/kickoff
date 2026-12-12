@@ -4,7 +4,7 @@ import type { DbConnection } from "@shared/database/types";
 import type { ReduceTable } from "@/foundation/ui/store";
 import { dbApi } from "@/features/database/ui/api";
 import { createKeyedStore } from "@/foundation/ui/store/keyedStore";
-import { useKeyedStore } from "@/foundation/ui/store/useStore";
+import { useKeyedStore, useKeyedStores } from "@/foundation/ui/store/useStore";
 
 export const dbConnectionsStore = createKeyedStore<number, DbConnection[]>({
   load: (projectId) => dbApi("GET /api/projects/:projectId/db-connections", { params: { projectId } }),
@@ -14,6 +14,12 @@ export const dbConnectionsStore = createKeyedStore<number, DbConnection[]>({
 
 /** そのプロジェクトの DB の接続（active が false なら読みに行かない） */
 export const useDbConnections = (projectId: number, active = true) => useKeyedStore(dbConnectionsStore, projectId, { active });
+
+/** いくつかのプロジェクトの DB の接続（⌘K の最近開いたものの名前。届くまでは undefined） */
+export function useDbConnectionsOf(projectIds: readonly number[], active = true): (projectId: number) => DbConnection[] | undefined {
+  const get = useKeyedStores(dbConnectionsStore, projectIds, { active });
+  return (projectId) => get(projectId).data;
+}
 
 /** 書いた応答の接続をすぐ一覧に入れる（知らせでの取り直しを待たずに画面をそろえる。新しい接続は末尾 = 並び順の position） */
 export function applyConnection(c: DbConnection): void {

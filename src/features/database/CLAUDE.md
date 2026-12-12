@@ -4,12 +4,10 @@
 
 ## 地図
 - `core/service.ts`: 登録 `connections`・つなぐ先 `target`・木 `browse`・SQL のタブ `sqlTabs`・AI の SQL `aiQuery`・金庫 `secrets`。`core/workerClient.ts`（`DbWorkerClient`）
-- `ui/client/`（殻 `DatabaseClient`。読むのは `LazyDatabaseClient`）・`ui/state/`（`connectionsStore.ts`・`useDbClient`・`DbSurface`・`requestDbClient`）・`ui/api.ts`（`dbApi`）
-- `ui/connection/`・`tree/`・`table/`・`sql/`・`write/`・`er/`・`ai/`（state → write → connection → tree・ai → table → sql・er → client の向きに読む）
-- `ui/allDb/`: 全 DB（欄は `all-<プロジェクト>`。右の木は選んだ接続だけ）
+- 画面（`ui/`）の地図と落とし穴は `ui/CLAUDE.md`
 
 ## 決まり
-- この Mac のアプリの中だけ（`window.kickoff` がなければ「DB」を出さない）。開くまで画面と色付けを読み込まない。
+- この Mac のアプリの中だけ（`window.kickoff` がなければ「DB」も ⌘K の節も出さない）。開くまで画面と色付けを読み込まない。⌘K からはつなぎに行かない（テーブルはつないでいる接続だけ）。
 - パスワードは `secrets` に `safeStorage` で暗号化（画面には `has_password` だけ）。Kickoff 自身の DB は実体のパスで比べて断る。
 - 読み取り専用（文の判定と DB 側）を外すのは「書き込む」の間だけ（環境の名前を打たせる。タブだけ・覚えない）。SQL は 1 回に 1 文。
 - 絞り込み・行の変更の SQL は `dbFilter.ts` / `dbEdit.ts` が組む（値はいつも params、WHERE は `assertWhere`）。行の変更は 1 つのトランザクションで、1 行に当たらなければ全部取り消す。
@@ -22,5 +20,3 @@
 - キーチェーンで開けなければ 409 `db_password_locked`（画面は `askDbPassword` で聞きメモリにだけ持つ。AI のツールは失敗）。
 - 共通の接続の SQLite は / か ~ からだけ（相対は共通の作業フォルダに解ける。`target.ts` が断り、写すときは元の場所で直す）。取り込みはない。
 - 準備のコマンド（`prep`）は確かめるまで流さない。「書き込む」を戻す時計にコミット・取り消しを数えない。トランザクションの途中で替える・閉じるときは `finishSession` で聞く。
-- 裏のタブの結果は `resultBudget.ts` で捨て、戻ったら読み取りの文だけ流し直す。編集の保存は書き直している欄を先に決め、順は `buildEdits`（消す → 書き換える → 足す）。
-- 長い値（`DbLongText`）は頭だけ届く（書き出し・書き直しの前に `fill`）。手順ノートの名前を変えたら `renameNoteTab`。ER 図の箱の寸法 `erBox.ts` は `db-er.css` と合わせる。
