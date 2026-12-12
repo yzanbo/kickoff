@@ -68,6 +68,9 @@ export interface SubagentEntry {
   endedAt?: string;
 }
 
+/** サブエージェントの種類（起動のときに指定しなければ Claude Code の既定の general-purpose で動く） */
+export const subagentTypeOf = (s: Pick<SubagentEntry, "subagentType">): string => s.subagentType ?? "general-purpose";
+
 /** 失敗の文が、出力の上限（max_output_tokens）で止まったものか（通信の切断とは別。同じやり方では、再開しても同じところで止まる） */
 export function isOutputLimitError(message: string | null | undefined): boolean {
   return Boolean(message) && /max_output_tokens|output token maximum/i.test(message!);

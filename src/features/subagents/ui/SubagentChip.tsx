@@ -3,7 +3,7 @@ import { Fragment, useMemo } from "react";
 import type { Chat } from "@shared/chat/types";
 import type { ModelOption } from "@shared/ai/types";
 import { subagentRunSpec } from "@shared/ai/runSpec";
-import type { SubagentEntry } from "@shared/chat/subagents";
+import { subagentTypeOf, type SubagentEntry } from "@shared/chat/subagents";
 import { subagentState, type SubagentState } from "@shared/chat/subagentState";
 import { confirm } from "@/foundation/ui/kit/ask";
 import { formatTokens } from "@/foundation/ui/lib/format";
@@ -84,7 +84,7 @@ export function SubagentChip({ entries, chat, busy, models }: { entries: Subagen
     // 推論の深さはカードのバッジと同じ決め方（実際の値だけ。届くまでは出さない）
     const spec = subagentRunSpec(s, chat, models);
     const meta = [
-      s.subagentType ?? "general-purpose",
+      subagentTypeOf(s),
       modelDisplayName(models, s.model ?? chat.model),
       spec.effort ? <RunSpecEffort spec={spec} /> : null,
       s.tokens !== undefined ? `${formatTokens(s.tokens)} tokens` : null,

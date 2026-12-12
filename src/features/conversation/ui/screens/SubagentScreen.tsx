@@ -160,7 +160,6 @@ function ScreenHead({ entry, view, nav }: { entry: SubagentEntry; view: Subagent
         </span>
         <SubagentKind entry={entry} view={view} />
         <span className="subagent-screen-name">{entry.description}</span>
-        <span className="subagent-card-type">{entry.subagentType ?? "general-purpose"}</span>
         {/* 中に子がいれば。押すと、この画面の中の最初の子のカードへ移る */}
         <SubagentChildren
           entry={entry}

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeEvent } from "@shared/chat/testing";
-import { collectSubagents, isOutputLimitError, networkStoppedSubagents, unfinishedSubagents } from "./subagents";
+import { collectSubagents, isOutputLimitError, networkStoppedSubagents, subagentTypeOf, unfinishedSubagents } from "./subagents";
 import { subagentReport } from "./subagentReport";
 
 test("fork のサブエージェント: 自分の中の頭に届く起動の呼び出しへの仮の結果では完了にせず、起動した流れに結果が返るまで作業中", () => {
@@ -380,4 +380,9 @@ test("サブエージェント: 止まった時刻は、ツールの結果・終
   ];
   const [a, b] = collectSubagents(events, {}, false);
   assert.deepEqual([a.endedAt, b.endedAt], ["2026-11-05T12:03:00Z", "2026-11-05T12:06:00Z"]);
+});
+
+test("サブエージェントの種類: 起動のときに指定しなければ general-purpose", () => {
+  assert.equal(subagentTypeOf({ subagentType: "Explore" }), "Explore");
+  assert.equal(subagentTypeOf({}), "general-purpose");
 });

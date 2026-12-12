@@ -178,7 +178,7 @@
     min-width: 3em;
   }
 
-  :is(.subagent-card-title, .subagent-screen-title) > :is(.subagent-card-type, .subagent-card-side) {
+  :is(.subagent-card-title, .subagent-screen-title) > .subagent-card-side {
     flex: 0 100 auto;
     min-width: 0;
     overflow: hidden;
@@ -191,7 +191,7 @@
     white-space: nowrap;
   }
 
-  /* 動かし方のバッジは、種類の次に縮める（中の項目が…で切れる） */
+  /* 動かし方のバッジは、「右の欄で表示中」の次に縮める（中の項目が…で切れる） */
   .subagent-card-title > .run-spec {
     flex: 0 50 auto;
     overflow: hidden;
@@ -208,17 +208,11 @@
 
   /*
    * バッジやチップを隠すかを、カード・画面の見出しの幅で決める（狭いペインや狭いチャット欄では名前を優先する）。縮めて 1 文字だけ残す（「g」「右」）より、
-   * 入らないものから順に隠す: 種類 → 「右の欄で表示中」→「サブエージェント」のバッジと「中に n 件」の文字（点は残す）
+   * 入らないものから順に隠す: 「右の欄で表示中」→「サブエージェント」のバッジと「中に n 件」の文字（点は残す）
    */
 
   .subagent-card {
     container: subagent-head / inline-size;
-  }
-
-  @container subagent-head (max-width: 620px) {
-    :is(.subagent-card-title, .subagent-screen-title) > .subagent-card-type {
-      display: none;
-    }
   }
 
   @container subagent-head (max-width: 520px) {
