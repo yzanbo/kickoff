@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import type { Query, SDKMessage, SDKRateLimitInfo } from "@anthropic-ai/claude-agent-sdk";
+import type { Options, Query, SDKMessage, SDKRateLimitInfo } from "@anthropic-ai/claude-agent-sdk";
 
 export type {
   CanUseTool,
@@ -29,7 +29,7 @@ export { forkSession, getSubagentMessages, query } from "@anthropic-ai/claude-ag
  * 確かめた Agent SDK の版（package.json の @anthropic-ai/claude-agent-sdk。同梱の Claude Code はその claudeCodeVersion）。
  * 対応する Claude Code の版はこの 1 行で決め、それより古い版のための分かれ道は持たない
  */
-export const TESTED_VERSION = "0.3.337";
+export const TESTED_VERSION = "0.3.346";
 
 /** 同梱の Claude Code の実行ファイルのパッケージ（OS と CPU ごと）の package.json */
 const platformPackage = (require: NodeJS.Require) => require.resolve(`@anthropic-ai/claude-agent-sdk-${process.platform}-${process.arch}/package.json`);
@@ -70,6 +70,14 @@ export const spawnedOption = (onProcessSpawned: (pid: number) => void) => ({ onP
 
 /** MCP のサーバーを初期化の頼みで渡す指定（型に出ていない欄） */
 export const MCP_SERVERS_DELIVERY = { mcpServersDelivery: "initialize" as const };
+
+/**
+ * インラインの settings と砂場の設定（sandbox）を、起動の引数でなく標準入力の initialize で渡す指定（同梱の Claude Code は 2.1.327 以上なので読める）。
+ * 起動の引数はこの Mac のほかの利用者にも見え、決めずにおくと SDK がプロセスごとに廃止予定の警告を出す。
+ * initialize では最初の指示と Query への頼み（setPermissionMode など）が、Claude Code が設定を受け取ったと答えるまで待ち、受け取れなければセッションが終わる。
+ * 渡す設定がないときは何も送らない
+ */
+export const SETTINGS_DELIVERY = { settingsDelivery: "initialize" } as const satisfies Pick<Options, "settingsDelivery">;
 
 /** init の知らせの、実際に使う推論の深さ（型に出ていない欄。設定・モデルの既定を通したあとの値。CLI が知らせるときだけ） */
 export const initEffort = (msg: SDKMessage): string | null | undefined => (msg as { effort?: string | null }).effort;

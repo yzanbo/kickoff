@@ -1,5 +1,5 @@
 // Claude の 1 回の実行（SDK の query を開き、メッセージを 1 件ずつ記録係 turnTracker と部品に配る）
-import { MCP_SERVERS_DELIVERY } from "./wire";
+import { MCP_SERVERS_DELIVERY, SETTINGS_DELIVERY } from "./wire";
 import type { ClaudeSdk } from "./sdk";
 import { createBackgroundTracker } from "./background";
 import { createTurnOver } from "./turnOver";
@@ -113,6 +113,8 @@ export async function runClaudeTurn(deps: ClaudeRunDeps, params: ProviderTurnPar
         ...settingsOf(params),
         // Bash を砂場に入れ、書ける場所を作業場所・ノートのフォルダ・決まりの例外だけにする（止めるのは OS）
         ...(sandbox ? { sandbox } : {}),
+        // 設定と砂場の設定は、起動の引数に載せずに標準入力の initialize で渡す（理由は SETTINGS_DELIVERY）
+        ...SETTINGS_DELIVERY,
       },
     });
 

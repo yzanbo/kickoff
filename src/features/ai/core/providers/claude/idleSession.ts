@@ -1,6 +1,6 @@
 // メッセージを送らないセッション（制御の API だけを呼ぶ。モデルへのリクエストは発生しないので、使用枠を消費しない）
 import os from "node:os";
-import type { Options, Query, SDKUserMessage } from "./wire";
+import { SETTINGS_DELIVERY, type Options, type Query, type SDKUserMessage } from "./wire";
 import type { ClaudeSdk } from "./sdk";
 import type { CommandsScope } from "@/features/ai/core/providers/types";
 import { agentEnv } from "./env";
@@ -34,7 +34,7 @@ export async function withIdleSession<T>(deps: IdleSessionDeps, fn: (q: Query) =
   }
   const q = deps.query({
     prompt: noMessages(),
-    options: { env: agentEnv(), settingSources: [], pathToClaudeCodeExecutable: deps.executable, ...extra },
+    options: { env: agentEnv(), settingSources: [], pathToClaudeCodeExecutable: deps.executable, ...SETTINGS_DELIVERY, ...extra },
   });
   try {
     return await fn(q);

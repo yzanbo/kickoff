@@ -257,6 +257,7 @@ test("AI の操作ツールの接続先は initialize で渡し、聞かずに�
   await provider(fake).run(turnParams({ tools }), recorder().cb, signal());
   const { options } = fake.queries[0];
   assert.equal(options.mcpServersDelivery, "initialize");
+  assert.equal(options.settingsDelivery, "initialize");
   assert.deepEqual(options.mcpServers, { kickoff_chat: { type: "http", url: tools[0].url, headers: { Authorization: "Bearer secret-key" } } });
   assert.ok(options.allowedTools?.includes("mcp__kickoff_chat__list_family_chats"));
   assert.equal(options.env?.ANTHROPIC_API_KEY, undefined);

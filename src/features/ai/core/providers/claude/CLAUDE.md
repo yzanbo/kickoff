@@ -7,6 +7,7 @@ Agent SDK の `query` で動かす実装。外の形を写すのは `wire.ts`（
 
 ## 決まり
 - 守る置き場のうち `.claude`・`.mcp.json` と git のフック・設定は、Claude Code 自身が守る（砂場がいつも書かせず、Auto mode でもファイルの変更を判定役に回す）ので任せる。`.claude` を丸ごと砂場で止めると、サブエージェントのワークツリー（`.claude/worktrees`）が作れない。
+- 設定（`settings`）と砂場の設定は `SETTINGS_DELIVERY`（標準入力の initialize）で渡す。最初の指示と Query への頼みは、Claude Code が受け取ったと答えるまで待つ。
 - Claude Code が見ない置き場（`.codex`・`.agents`・`.gemini`）は、砂場の `denyWrite` に足し（`claudeUnwatchedDirs`。書ける場所を含むものは除く）、ファイルの変更はフックで権限モードに関係なく承認カードにする（`unwatchedTargets`。計画モード・砂場なしは聞かない）。
 
 ## 落とし穴
