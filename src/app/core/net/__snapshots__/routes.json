@@ -380,6 +380,14 @@
     "device": "none"
   },
   {
+    "route": "GET /api/projects/:projectId/git/commit-search",
+    "device": "none"
+  },
+  {
+    "route": "GET /api/projects/:projectId/git/commit-subjects",
+    "device": "none"
+  },
+  {
     "route": "GET /api/projects/:projectId/git/commits/:hash",
     "device": "none"
   },

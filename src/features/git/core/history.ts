@@ -38,7 +38,7 @@ export function parseCommit(record: string): GitCommit {
  * --all にしないのは、ほかの道具が中で使う参照（ワークツリーを消す前の控え refs/kickoff/・履歴を書き換えた残り refs/original/・
  * refs/notes/・refs/pull/ など）まで、チップのない枝として出てしまうため
  */
-async function logRevisions(repo: string): Promise<string[]> {
+export async function logRevisions(repo: string): Promise<string[]> {
   const base = ["--branches", "--remotes", "--tags", "HEAD"];
   return (await hasRef(repo, "refs/stash")) ? [...base, "refs/stash"] : base;
 }

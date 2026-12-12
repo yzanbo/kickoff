@@ -2,6 +2,7 @@ import { Search } from "lucide-react";
 import { Fragment, useLayoutEffect } from "react";
 import { PaletteDialog } from "@/foundation/ui/kit/floating/PaletteDialog";
 import { PillGroup } from "@/foundation/ui/kit/PillGroup";
+import { RenderBoundary } from "@/foundation/ui/kit/RenderBoundary";
 import type { PaletteItem as Item } from "./paletteItem";
 import { PaletteFooter, PaletteRow, PaletteRowMenu } from "./PaletteRow";
 import { PALETTE_FAMILY_LABELS, pillRows } from "./pillModel";
@@ -56,8 +57,11 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       {p.sources.filter(isNamed).map((s) => (
         <NamedRows key={s.id} id={s.id} enabled={p.targets.includes(s.id)} query={p.query} onItems={p.report} />
       ))}
+      {/* 持ち主の節が投げても（描き直しが止まらないときも）、その節だけを出さずに ⌘K は使えるままにする。打ち直したら試し直す */}
       {p.sources.filter(isView).map((s) => (
-        <ViewRows key={s.id} id={s.id} enabled={p.targets.includes(s.id)} query={p.viewQuery} onSection={p.reportSection} />
+        <RenderBoundary key={s.id} resetKey={p.viewQuery} fallback={null}>
+          <ViewRows id={s.id} enabled={p.targets.includes(s.id)} query={p.viewQuery} onSection={p.reportSection} />
+        </RenderBoundary>
       ))}
       {items.length === 0 && !p.texts.loading && !p.sectionsLoading && <li className="palette-empty">{p.typed ? "見つかりません" : "最近開いたものはまだありません（打って探せます）"}</li>}
       {items.map((item, i) => (

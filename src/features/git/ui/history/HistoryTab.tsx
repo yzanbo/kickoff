@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import type { GitCommit } from "@shared/git/types";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useDragSize } from "@/foundation/ui/kit/drag/useDragSize";
@@ -27,6 +27,10 @@ import { CommitFileMenu, type CommitFileTarget } from "./CommitFileMenu";
 import { GitInitNotice, useProjects } from "@/features/projects/ui";
 import type { OpenCommitRequest } from "./openCommitModel";
 import { useOpenCommitRequest } from "./useOpenCommitRequest";
+import { useOpenBranchRequest, type OpenBranchRequest } from "./useOpenBranchRequest";
+import { useShownHere } from "@/features/palette/ui";
+import { branchRecentRef, commitRecentRef } from "@/features/git/ui/gitPaletteModel";
+import { pickedBranchOf } from "./refGroups";
 
 /**
  * プロジェクトの「履歴」の画面（上に履歴のボタンの行、左にブランチ・リモート・ワークツリーなどの一覧、右上にコミットの表、右下に詳細）。
@@ -39,6 +43,8 @@ export function HistoryTab({
   worktree,
   onWorktreeChange,
   openCommit,
+  openBranch,
+  visible = true,
 }: {
   projectId: number;
   /** 見ている作業場所（ワークツリーのフォルダ。undefined なら本体） */
@@ -46,6 +52,10 @@ export function HistoryTab({
   onWorktreeChange: (worktree: string | undefined) => void;
   /** 選ぶよう頼まれたコミット（AI の open_commit。ツールパネルから 1 回だけ） */
   openCommit?: OpenCommitRequest;
+  /** 選ぶよう頼まれたブランチ（⌘K。ツールパネルから 1 回だけ） */
+  openBranch?: OpenBranchRequest;
+  /** 利用者に見せているか（閉じたツールパネル・裏の画面は false。⌘K の「いま見ているもの」に使う） */
+  visible?: boolean;
 }) {
   // Git の状態（開いている間は一定の間隔でも取り直す。同じ作業場所の変更のタブのバッジとは同じ購読）
   const git = useGitStatus({ projectId, worktree: worktree ?? null }, { active: true });
@@ -57,6 +67,14 @@ export function HistoryTab({
   const selection = useCommitSelection(projectId, log);
   const { commit } = selection;
   useOpenCommitRequest(projectId, openCommit, { log, detail, selectOne: selection.selectOne });
+  // 左の一覧で押した行（⌘K で頼まれたブランチは、その行を選んで、そのコミットを選ぶ）
+  const [pickedKey, setPickedKey] = useState<string | null>(null);
+  const branchCommit = useOpenBranchRequest(openBranch, log, setPickedKey);
+  useOpenCommitRequest(projectId, branchCommit, { log, detail, selectOne: selection.selectOne });
+  // 詳細に出しているコミットは ⌘K の「いま見ているもの」にする（覚えるのは ⌘K・AI のツールから開いたときだけ）
+  useShownHere(visible && commit ? commitRecentRef(projectId, commit.hash, worktree ?? null) : null);
+  const shownBranch = pickedBranchOf(pickedKey, commit?.hash, log.refs?.branches ?? [], log.worktrees ?? []);
+  useShownHere(visible && shownBranch !== null ? branchRecentRef(projectId, shownBranch, worktree ?? null) : null);
   const setCommit = (picked: GitCommit) => {
     detail.closeCompare();
     selection.selectOne(picked);
@@ -118,6 +136,7 @@ export function HistoryTab({
                 busy={ops.busy}
                 worktreeActions={worktreeActions}
                 selectedHash={commit?.hash}
+                pickedKey={{ value: pickedKey, set: setPickedKey }}
                 onRefMenu={refMenu.open}
                 onStashMenu={stashMenu.open}
                 onPick={(hash) => {

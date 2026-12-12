@@ -3,9 +3,8 @@
 作業場所の Git とその画面。
 
 ## 地図
-- `core/index.ts` が入口（`GitApi`。`status.ts`・`changes.ts`・`history.ts`・`compare.ts`・操作の表 `branches.ts`（`commitActions.ts`・`forcePush.ts` を広げる。共通は `actionKit.ts`）・`resetTrash.ts`（控えの参照 `trashRefs.ts`）・`repoLock.ts`）。取り決めは `@shared/git/contract.ts`（ブランチの PR は github）、画面は `ui/api.ts`。ファイルと検索は files。
+- `core/index.ts` が入口（`GitApi`。`status.ts`・`changes.ts`・`history.ts`・`compare.ts`・操作の表 `branches.ts`（`commitActions.ts`・`forcePush.ts` を広げる。共通は `actionKit.ts`）・`resetTrash.ts`（控えの参照 `trashRefs.ts`）・`repoLock.ts`・⌘K のコミット探し `commitSearch.ts`）。取り決めは `@shared/git/contract.ts`（ブランチの PR は github）、画面は `ui/api.ts`（地図は `ui/CLAUDE.md`）。ファイルと検索は files。
 - `core/tools.ts`: AI の `open_diff`・`open_commit`（パスは files の `workPathIn`）。
-- `ui/`: files の登録先 `filesGit.ts`・変更・差分（`ChangesPane`・`DiffView`・`ChangedFiles`・`DiffStack`。表は土台 `diff/`）・履歴（`ui/history/`。確かめの表 `BRANCH_ACTION_UI`・操作 `GitCommandPalette`・右クリック `Commit*Menu`・詳細 `useHistoryDetail`。ワークツリーの印 `workplaceDecor`）。
 
 ## 決まり
 - ファイルとパスは土台の `workplaceFiles`（外を断る。保存は開いた時の指紋と比べて 409）。消すのはゴミ箱へ。
@@ -20,9 +19,4 @@
 - 作者の印に外の画像を取らない。対話式のリベースは置かない（HEAD のメッセージだけ直す）。
 
 ## 落とし穴
-- Git の状態は作業場所ごとの店 `ui/statusStore.ts` 1 つ。知らせが続いても最初から 1.5 秒で取り直す。
-- 差分の表の行のクラスは `line-add` など（タイムラインの `.diff-add` と別）。`ui:diff-layout` はどの差分でも共通。
-- Git の外・未追跡・未保存なら行の横の色の線・変更の記録を出さない。
-- 確認済みの印は差分の指紋 `diffFingerprint` で覚え、変わったら外す。
-- 操作のポップオーバーは閉じて実行し、終えたら状態（`applyStatus`）と履歴を取り直す。
 - 履歴は `--all` で読まない（控え `refs/kickoff/` が枝で出る）。`--follow` は `--skip` で改名を見落とす（頭から読む）。

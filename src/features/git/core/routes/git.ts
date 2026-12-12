@@ -4,6 +4,7 @@ import { gitBlame } from "@/features/git/core/blame";
 import { mergePreview, pushBranch, resolveConflict, runBranchAction, runOperationAction } from "@/features/git/core/branches";
 import { commitStaged, discardPaths, fetchRemote, gitDiff, gitOriginal, pullBranch, stagePaths, unstagePaths } from "@/features/git/core/changes";
 import { gitCommitContains, gitCommitDetail, gitCommitDiff, gitCommitPatch, gitFileAt, gitLog, gitRefs } from "@/features/git/core/history";
+import { commitSubjects, searchCommits } from "@/features/git/core/commitSearch";
 import { workplaceFiles } from "@/foundation/core/files/folderFiles";
 import { GIT_RESET_MODES } from "@shared/git/labels";
 import { gitStatus } from "@/features/git/core/status";
@@ -108,6 +109,12 @@ export function gitRoutes({ remoteGit, projectParam, withRepoLock, autoFetch, tr
     "GET /api/projects/:projectId/git/log": {
       query: workdirQuery.extend({ skip: z.coerce.number().int().min(0).default(0), path: repoPath.optional() }),
       run: ({ workdir, query }) => gitLog(workdir, query.skip, undefined, query.path),
+    },
+    // ⌘K のコミットの節（題・本文・番号で探す）と、最近開いたコミットの題
+    "GET /api/projects/:projectId/git/commit-search": { query: workdirQuery.extend({ q: z.string().max(200) }), run: ({ workdir, query }) => searchCommits(workdir, query.q) },
+    "GET /api/projects/:projectId/git/commit-subjects": {
+      query: workdirQuery.extend({ hashes: z.string().max(5000).default("") }),
+      run: ({ workdir, query }) => commitSubjects(workdir, query.hashes.split(",").filter(Boolean)),
     },
     "GET /api/projects/:projectId/git/commits/:hash": { query: workdirQuery, run: ({ workdir, hash }) => gitCommitDetail(workdir, hash) },
     "GET /api/projects/:projectId/git/commits/:hash/diff": {

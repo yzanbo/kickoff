@@ -36,7 +36,8 @@ export interface PaletteSection {
 /**
  * 画面の中のもので探す対象（ファイル・コミットなど）: 節を返す hook（enabled の間だけ読み込む）。打った言葉が 2 文字以上のときだけ、名前の行の下に
  * 種類ごとの見出しを付けて出す（query はそれより短ければ空。サーバーに聞く対象は空なら聞かない。絞り込みと点数は ⌘K がする）。
- * 何も打たないときは、最近開いたものの行を引くのに使う。ピルの仲間は画面の中
+ * 何も打たないときは、最近開いたものの行を引くのに使う。ピルの仲間は画面の中。
+ * 返す節は中身が変わったときだけ別の値にする（描くたびに作り直すと ⌘K が描き直し続ける。useQuery の結果の組は描くたびに変わるので、data などの値だけを使う）
  */
 export interface PaletteViewSource extends PaletteSourceBase {
   useSection(enabled: boolean, query: string): PaletteSection;

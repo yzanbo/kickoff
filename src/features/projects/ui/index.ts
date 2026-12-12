@@ -3,6 +3,7 @@ import { storage } from "./storage";
 
 export { inToolPanelWindow, openToolView } from "./toolPanel/toolViewOpenRequests";
 export { openViewFromPalette, useToolBarProject, viewWindowOpener } from "./toolPanel/toolBarViews";
+export type { ToolViewOpenRequest } from "./toolPanel/toolViewRequest";
 export { PlaceChip, useToolPanelPlace, useToolViewRecents } from "./toolPanel/toolViewSearch";
 export { shownToolView } from "./toolPanel/toolView";
 export { toolViewContributions } from "./toolPanel/toolViewKeys";
