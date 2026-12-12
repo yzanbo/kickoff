@@ -2,5 +2,6 @@
 import { GitPullRequest } from "lucide-react";
 import type { SettingsSectionDef } from "@/features/settings/ui";
 import { GitHubSection } from "./GitHubSection";
+import { GITHUB_SECTION_NAME } from "@shared/github/settingsNames";
 
-export const githubSettingsSection: SettingsSectionDef = { id: "github", scope: "project", label: "GitHub", icon: GitPullRequest, order: 40, Component: GitHubSection };
+export const githubSettingsSection: SettingsSectionDef = { ...GITHUB_SECTION_NAME, icon: GitPullRequest, order: 40, Component: GitHubSection };

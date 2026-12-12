@@ -8,7 +8,7 @@
 - `storage/`: `defineSettings(機能, {…})`（機能の `ui/storage.ts`）・`useSetting`・`readSetting` / `writeSetting`・`draftText`
 - `navigation/`: ルーター `router`（`useRoute`）・開く `open`・別ウィンドウ `popout`・`popoutDock`・`openPopouts`・ウィンドウの ID `windowId`・ウィンドウ間 `windowBus`・履歴 `navigationHistory`
 - `points.ts`: 拡張点 `definePoint`（入れるのは `@/app/renderer/registry.ts` だけ。部品は `lazyPart`）
-- `kit/`: `IconButton`・`Popover`・`PopupMenu`・`ask`・`Dialog`・`Field` ほか・`StatusDot`・`Markdown`・`RenderBoundary`・`drag/`・`tabs/`・`UnsavedDraftNote`・draw.io `drawio/`
+- `kit/`: `IconButton`・`Popover`・`PopupMenu`・`ask`・`Dialog`・`Field` ほか・`StatusDot`・`Markdown`・`RenderBoundary`・`drag/`・`tabs/`・`UnsavedDraftNote`・光る `reveal`・draw.io `drawio/`
 - `hooks/`: `useWindowEvent`・`useLatest`・`useSizeObserver`・`useNearViewport`・`useAction`・`useRovingList`・`useTree`・`useDragSize`・`useOverflowCompact`・`useTicker`・`useFieldMemory`・`useOpenRequest`・閉じた枠で 1 回描く `useRenderFrame`（`kit/RenderFrameView`）
 - `lib/`（`keys`・`time`・`textFind`・`desktopApp`・`download`）・`document/`（`useDocument`）・`workplace/`（ワークツリーの `worktreeSource`・`listWorkplaceFiles` は持ち主が登録）・`external/`・`code/`（`useCodeMirror`）・`markdown/`・`diff/`・`theme/`・`shell/`（`appHosts`・`openAppDialog`・`statusBarItems`・片付け `draftCleanup`）・`testing/`
 
@@ -25,7 +25,7 @@
 - 手書きの `useMemo`・`useCallback`・`memo` は書かない（残すなら `// 残す: 理由`）。
 
 ## 落とし穴
-- `public/boot.js` は保存の読み方・骨組みの色と高さを写す。変えたら `@/app/renderer/bootScript.test.ts` を通す。
+- `public/boot.js` は保存の読み方・骨組みの色と高さを写す。変えたら `bootScript.test.ts` を通す。
 - React Compiler: 描く中で ref・外の値（`readSetting`・モジュールの変数）を読み書きしない。effect の依存を抑止コメントで減らさない（`useEffectEvent`）。hook の返す ref は分けて受ける。外すのは `"use no memo"`・理由・`react-compiler-skips.json` が揃うときだけ。
 - 裏のタブは `Activity` の hidden で止める。隠すと effect が流れ直すので、外の値は `useSyncExternalStore` で読み、隠しても続ける仕事は殻に置く。
 - memo した部品・`Markdown` へ描くたびに新しい値を渡さない。店の値は中身が同じなら同じ参照を返す。速く変わる値（書いている途中の返答）は state に入れない。

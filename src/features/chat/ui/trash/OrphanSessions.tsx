@@ -1,4 +1,5 @@
 import "./OrphanSessions.css";
+import { ORPHAN_SESSIONS_ITEM_NAME } from "@shared/chat/settingsNames";
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
 import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
@@ -51,7 +52,7 @@ export function OrphanSessions() {
   const asks = (list ?? []).filter((s) => s.kickoff_ask);
   return (
     <section className="section">
-      <h2>どのチャットも使っていない会話記録</h2>
+      <h2>{ORPHAN_SESSIONS_ITEM_NAME.label}</h2>
       <p className="muted small">
         Claude Code の会話記録（~/.claude/projects）のうち、Kickoff のどのチャットも使っていないものです。Kickoff を作り直す前のチャット・前に削除したチャットの記録のほか、ターミナルで直接使った
         Claude Code の記録も同じ形で入っているので、自動では消しません。選んだものだけをゴミ箱に入れます（これから Kickoff が作る会話記録は、使われなくなったら自動でゴミ箱に入ります）。

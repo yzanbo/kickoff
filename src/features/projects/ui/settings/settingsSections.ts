@@ -4,7 +4,8 @@ import type { SettingsSectionDef } from "@/features/settings/ui";
 import { BasicInfo } from "./BasicInfo";
 import { DeleteProject } from "./DeleteProject";
 import { ReferencesSection } from "./ReferenceEditor";
+import { BASIC_SECTION_NAME, DELETE_SECTION_NAME, REFERENCES_SECTION_NAME } from "@shared/projects/settingsNames";
 
-export const basicSection: SettingsSectionDef = { id: "basic", scope: "project", label: "基本情報", icon: FileText, order: 10, common: true, Component: BasicInfo };
-export const referencesSection: SettingsSectionDef = { id: "refs", scope: "project", label: "参照資料", icon: Library, order: 20, common: true, Component: ReferencesSection };
-export const deleteSection: SettingsSectionDef = { id: "danger", scope: "project", label: "削除", icon: Trash2, order: 90, danger: true, Component: DeleteProject };
+export const basicSection: SettingsSectionDef = { ...BASIC_SECTION_NAME, icon: FileText, order: 10, common: true, Component: BasicInfo };
+export const referencesSection: SettingsSectionDef = { ...REFERENCES_SECTION_NAME, icon: Library, order: 20, common: true, Component: ReferencesSection };
+export const deleteSection: SettingsSectionDef = { ...DELETE_SECTION_NAME, icon: Trash2, order: 90, danger: true, Component: DeleteProject };

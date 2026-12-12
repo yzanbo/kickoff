@@ -1,4 +1,5 @@
 // 設定の「ゴミ箱と整理」のゴミ箱のプロジェクトの欄（プロジェクトの行も trash の行の部品で描く）
+import { TRASHED_PROJECTS_ITEM_NAME } from "@shared/projects/settingsNames";
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
 import { EmptyTrashButton, TrashRow, useTrashedProjects } from "@/features/trash/ui";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
@@ -11,7 +12,7 @@ export function TrashedProjects() {
   const items = data ?? [];
   return (
     <section className="section">
-      <h2>ゴミ箱のプロジェクト</h2>
+      <h2>{TRASHED_PROJECTS_ITEM_NAME.label}</h2>
       <p className="muted small">{`削除したプロジェクトは、チャット・DB の接続・定型文・設定ごと ${TRASH_KEEP_DAYS} 日取っておき、ここから戻せます。${TRASH_KEEP_DAYS} 日たつと本当に消えます（待たずに完全に消すこともできます。プロジェクトのフォルダはどちらでも消えません）。`}</p>
       <EmptyTrashButton items={items} label="すべて完全に消す" title={`ゴミ箱のプロジェクト ${items.length} 件を完全に消しますか？`} />
       <ErrorText message={error} />

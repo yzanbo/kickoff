@@ -3,8 +3,9 @@ import { PanelLeft } from "lucide-react";
 import type { SettingsItemDef, SettingsSectionDef } from "@/features/settings/ui";
 import { NavRowsField } from "@/features/sidebar/ui/NavRowsField";
 import { SidebarViewSettings } from "@/features/sidebar/ui/SidebarViewSettings";
+import { NAV_ROWS_ITEM_NAME, SIDEBAR_SECTION_NAME } from "@shared/sidebar/settingsNames";
 
-export const sidebarSection: SettingsSectionDef = { id: "sidebar", scope: "app", label: "サイドバー", icon: PanelLeft, order: 30, Component: SidebarViewSettings };
+export const sidebarSection: SettingsSectionDef = { ...SIDEBAR_SECTION_NAME, icon: PanelLeft, order: 30, Component: SidebarViewSettings };
 
 // サイドバーのビュー（⚙ のポップオーバーの見え方の組）には入れない（ビューを替えるたびに上の行が出たり消えたりして分かりにくい）ので、節「サイドバー」でなく「表示」に置く
-export const navRowsItem: SettingsItemDef = { id: "sidebar.navRows", section: "display", order: 180, Component: NavRowsField };
+export const navRowsItem: SettingsItemDef = { ...NAV_ROWS_ITEM_NAME, order: 180, Component: NavRowsField };

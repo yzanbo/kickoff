@@ -1,5 +1,6 @@
 // 設定の「ゴミ箱と整理」のアーカイブ済みのチャットの整理（日数を選んで、それより動いていないものをまとめてゴミ箱へ）
 import "./ArchiveCleanup.css";
+import { ARCHIVE_CLEANUP_ITEM_NAME } from "@shared/chat/settingsNames";
 import { useState } from "react";
 import { ARCHIVE_CLEANUP_DAYS, ARCHIVE_CLEANUP_DAYS_LABELS, TRASH_KEEP_DAYS, type ArchiveCleanupDays } from "@shared/trash/types";
 import { formatBytes } from "@shared/foundation/text/bytes";
@@ -33,7 +34,7 @@ export function ArchiveCleanup() {
     });
   return (
     <section className="section">
-      <h2>アーカイブ済みのチャットを整理</h2>
+      <h2>{ARCHIVE_CLEANUP_ITEM_NAME.label}</h2>
       <p className="muted small">アーカイブしたチャットは自動では消えません。たまったら、しばらく動いていないものをまとめてゴミ箱に入れられます。</p>
       <div className="form">
         <Field label="次の期間より前から動いていない">

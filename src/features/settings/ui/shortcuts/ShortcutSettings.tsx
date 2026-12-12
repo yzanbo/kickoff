@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { commands, resetAllKeys, useKeyOverrides } from "@/foundation/ui/commands";
 import { confirm } from "@/foundation/ui/kit/ask";
 import { Highlight } from "@/foundation/ui/kit/Highlight";
+import { revealElement } from "@/foundation/ui/kit/reveal";
 import { tipProps } from "@/foundation/ui/kit/HoverTip";
 import type { ShortcutSearchTarget } from "@shared/settings/shortcutQuery";
 import type { SettingsPartProps } from "@/features/settings/ui/points";
@@ -26,8 +27,6 @@ const EMPTY_HINTS: Record<ShortcutSearchTarget, string> = {
 type Notices = Readonly<Record<string, readonly string[]>>;
 
 /** 送った行を光らせる地の色（アクセントの色を薄く。消えるまでの時間） */
-const FLASH_FRAMES: Keyframe[] = [{ backgroundColor: "color-mix(in srgb, var(--accent) 22%, transparent)" }, { backgroundColor: "transparent" }];
-const FLASH_MS = 1600;
 
 export function ShortcutSettings({ focus }: SettingsPartProps) {
   const overrides = useKeyOverrides();
@@ -56,8 +55,7 @@ export function ShortcutSettings({ focus }: SettingsPartProps) {
   useEffect(() => {
     if (flash === null) return;
     const row = sectionRef.current?.querySelector(`[data-shortcut-row="${CSS.escape(flash.id)}"]`);
-    row?.scrollIntoView({ block: "center", behavior: "smooth" });
-    row?.animate(FLASH_FRAMES, { duration: FLASH_MS, easing: "ease-out" });
+    if (row) revealElement(row);
   }, [flash]);
 
   const resetAll = async () => {

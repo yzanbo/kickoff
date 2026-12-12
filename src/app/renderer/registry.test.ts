@@ -31,13 +31,36 @@ test("作業場所を移したときの付け替え: 作業場所を持つ右の
 
 test("設定の画面: アプリの節 19 がいまの並びで重ならず、「表示」の欄がいまの順", async () => {
   useTestContributions(registryContributions());
-  const { settingsItemsOf, settingsSectionsOf } = await import("@/features/settings/ui");
+  const { settingsItems, settingsSectionsOf } = await import("@/features/settings/ui");
   const ids = settingsSectionsOf("app").map((s) => s.id);
   assert.deepEqual(ids, ["usage", "display", "sidebar", "shortcuts", "connection", "ai", "chats", "snippets", "compact", "notes", "links", "voice", "notifications", "terminal", "browser", "mobile", "trash", "diagnostics", "about"]);
   assert.deepEqual(
-    settingsItemsOf("display").map((i) => i.id),
+    settingsItems
+      .items()
+      .filter((i) => i.scope === "app" && i.section === "display")
+      .map((i) => i.id),
     ["settings.theme", "composer.compact", "conversation.fontSize", "conversation.wide", "chatPanel.tabRow", "chatPanel.viewButton", "conversation.headerRow", "conversation.headerBadge", "conversation.readingPrompt", "snippets.row", "subagents.openIn", "childChats.openIn", "childChats.create", "childChats.handoffVia", "childChats.handoffAfter", "notes.openIn", "chatList.stateChatsGrouping", "sidebar.navRows", "shell.statusBarMode"],
   );
+});
+
+test("設定の項目の名前: どの欄も入る節があり、節と欄の名前は漢字なら読み（ひらがな）を、どれも英字の言葉を持つ（⌘K・AI の探すツールが読みと英語で探す）", async () => {
+  useTestContributions(registryContributions());
+  const { settingsItems, settingsSections } = await import("@/features/settings/ui");
+  const sections = new Set(settingsSections.items().map((s) => `${s.scope}:${s.id}`));
+  assert.deepEqual(
+    settingsItems
+      .items()
+      .filter((i) => !sections.has(`${i.scope}:${i.section}`))
+      .map((i) => i.id),
+    [],
+  );
+  const named = [...settingsSections.items().map((s) => ({ key: `${s.scope}:${s.id}`, label: s.label, words: s.words })), ...settingsItems.items().map((i) => ({ key: i.id, label: i.label, words: i.words }))];
+  assert.deepEqual(
+    named.filter((n) => (/\p{Script=Han}/u.test(n.label) && !n.words.some((w) => /[ぁ-ゖ]/.test(w))) || !n.words.some((w) => /[a-z]/i.test(w))).map((n) => n.key),
+    [],
+  );
+  assert.equal(settingsSections.items().length, 28);
+  assert.equal(settingsItems.items().length, 27);
 });
 
 test("ショートカットの一覧: キーの登録の一覧の項目は、どれも一覧のまとまり（settings の SHORTCUT_LAYOUT）にちょうど 1 回入り、ない id を並べない", async () => {
@@ -151,14 +174,14 @@ test("ステータスバー: 項目 8 が前の並び（左 7・右 1）で重�
   assert.deepEqual(side("end"), ["usage"]);
 });
 
-test("アプリの根: 置く物が前の App・PopoutApp の並び（order）で重ならず、ダイアログは 7 つ", async () => {
+test("アプリの根: 置く物が前の App・PopoutApp の並び（order）で重ならず、ダイアログは 8 つ", async () => {
   useTestContributions(registryContributions());
   const { appHosts } = await import("@/foundation/ui/shell/points");
   const placed = (w: "main" | "popout") => appHosts.items().filter((h) => (h.Host || h.dialog) && (h.windows === "both" || h.windows === w)).map((h) => h.id);
   // メインは開くボタン・戻る進む・レイアウトの開閉（order 200）の前後に分けて置く（土台の説明・お知らせ・聞く・落とせない理由は AppShell が足す）
-  assert.deepEqual(placed("main"), ["newProject", "noProjectsGuide", "settings", "snippetForm", "diagnosticsIndicator", "coreStatusNotice", "restartResume", "prNotice", "dbUnlock", "commandPalette", "activeChats", "contentSearch"]);
+  assert.deepEqual(placed("main"), ["newProject", "noProjectsGuide", "projectSettings", "settings", "snippetForm", "diagnosticsIndicator", "coreStatusNotice", "restartResume", "prNotice", "dbUnlock", "commandPalette", "activeChats", "contentSearch"]);
   assert.deepEqual(placed("popout"), ["coreStatusNotice", "prNoticeRequests", "dbUnlock"]);
-  assert.deepEqual(appHosts.items().flatMap((h) => (h.dialog ? [h.dialog.id] : [])).sort(), ["activeChats", "commandPalette", "contentSearch", "newProject", "noProjectsGuide", "settings", "snippetForm"]);
+  assert.deepEqual(appHosts.items().flatMap((h) => (h.dialog ? [h.dialog.id] : [])).sort(), ["activeChats", "commandPalette", "contentSearch", "newProject", "noProjectsGuide", "projectSettings", "settings", "snippetForm"]);
 });
 
 test("⌘K に出す操作の線引き: group を持つのは、どこで開いても同じ結果の操作と、相手（いま見ているチャット・⌘K を開く前の欄で開き直すタブ）を添える操作だけ。漢字の名前には読み、どれにも英字の言葉がある", async () => {

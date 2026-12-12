@@ -2,5 +2,6 @@
 import { Bell } from "lucide-react";
 import type { SettingsSectionDef } from "@/features/settings/ui";
 import { NotificationSettings } from "./NotificationSettings";
+import { NOTIFICATIONS_SECTION_NAME } from "@shared/notifications/settingsNames";
 
-export const notificationsSection: SettingsSectionDef = { id: "notifications", scope: "app", label: "通知", icon: Bell, order: 120, Component: NotificationSettings };
+export const notificationsSection: SettingsSectionDef = { ...NOTIFICATIONS_SECTION_NAME, icon: Bell, order: 120, Component: NotificationSettings };

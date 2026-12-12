@@ -1,3 +1,4 @@
+import { SHORTCUTS_SECTION_NAME } from "@shared/settings/settingsNames";
 import { openAppDialog } from "@/foundation/ui/shell/points";
 
 declare module "@/foundation/ui/shell/points" {
@@ -22,14 +23,14 @@ export const DEFAULT_SETTINGS_SECTION = "usage";
 
 /**
  * 設定のダイアログを、その節で開く（App が受け取る。チャット欄のマイクから「音声入力」を開くときなど。別ウィンドウからはメインのウィンドウで）。
- * focus を渡すと、節の中のその行までスクロールして少し光らせる（⌘K の「キーを付ける」が「ショートカット」の操作の行を開くとき）
+ * focus を渡すと、節の中のそれ（ショートカットの操作の行・項目の目印 SettingsMark）までスクロールして少し光らせる（⌘K の「キーを付ける」・設定の項目の行）
  */
 export function openSettings(section: string, { focus }: { focus?: string } = {}) {
   openAppDialog("settings", { section, ...(focus ? { focus } : {}), request: crypto.randomUUID() });
 }
 
-/** 「ショートカット」の節の id（節の宣言 appSettings.ts と、外から行を指して開く openShortcutRow が同じものを読む） */
-export const SHORTCUTS_SECTION = "shortcuts";
+/** 「ショートカット」の節の id（外から行を指して開く openShortcutRow） */
+const SHORTCUTS_SECTION = SHORTCUTS_SECTION_NAME.id;
 
 /** 設定の「ショートカット」を、その操作の行までスクロールして少し光らせて開く（⌘K の「キーを付ける」） */
 export const openShortcutRow = (commandId: string) => openSettings(SHORTCUTS_SECTION, { focus: commandId });

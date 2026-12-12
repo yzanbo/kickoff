@@ -8,7 +8,7 @@ import { applySettings, useAppSettings } from "@/foundation/ui/settings/appSetti
 import { AiCreateChatField } from "./AiCreateChatField";
 import { AiWriteOtherProjectsField } from "./AiWriteOtherProjectsField";
 import { ReadTimingField } from "./ReadTimingField";
-import { settingsItemsOf } from "@/features/settings/ui";
+import { SettingsItems } from "@/features/settings/ui";
 
 /** 自動のアーカイブで選べる日数（null はしない） */
 const ARCHIVE_CHOICES: { value: number | null; label: string }[] = [
@@ -49,9 +49,7 @@ export function ChatSettings() {
           </select>
         </Field>
         {/* 上の機能の欄（自動圧縮を始める量は compact） */}
-        {settingsItemsOf("chats").map(({ id, Component }) => (
-          <Component key={id} />
-        ))}
+        <SettingsItems scope="app" section="chats" />
         <CheckField
           label="通信が切れて止まったら、つながったときに自動で再開する"
           help="作業中に Wi-Fi が切れるなどして止まったチャットに、つながったら「続けて」を送ります。続けて 3 回止まったら、再開するかをチャットの中で聞きます。止まっている間、送信待ちの指示は送らずに止めておきます。"

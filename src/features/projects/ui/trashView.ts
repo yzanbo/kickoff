@@ -3,10 +3,11 @@ import { TRASH_KEEP_DAYS } from "@shared/trash/types";
 import { TRASH_VIEW_NAME } from "@shared/projects/viewNames";
 import { FolderGit2, Trash2 } from "lucide-react";
 import type { SettingsItemDef } from "@/features/settings/ui";
-import { TRASH_SETTINGS_SECTION, type TrashKindView } from "@/features/trash/ui";
+import type { TrashKindView } from "@/features/trash/ui";
 import { TrashedProjects } from "./settings/TrashedProjects";
 import type { ProjectViewDef } from "./projectViews";
 import { TrashViewPage } from "./trashViewPage";
+import { TRASHED_PROJECTS_ITEM_NAME } from "@shared/projects/settingsNames";
 
 export const trashView: ProjectViewDef = {
   id: "trash",
@@ -25,4 +26,4 @@ export const trashView: ProjectViewDef = {
 export const projectTrashKind: TrashKindView = { kind: "project", icon: () => FolderGit2, By: null, trashedSuffix: " に削除" };
 
 /** 設定の「ゴミ箱と整理」のゴミ箱のプロジェクトの欄 */
-export const trashedProjectsItem: SettingsItemDef = { id: "projects-trashed", section: TRASH_SETTINGS_SECTION, order: 10, Component: TrashedProjects };
+export const trashedProjectsItem: SettingsItemDef = { ...TRASHED_PROJECTS_ITEM_NAME, order: 10, Component: TrashedProjects };

@@ -2,26 +2,32 @@ import { onTestFinished, test } from "vitest";
 import assert from "node:assert/strict";
 import { Settings } from "lucide-react";
 import { swapContributions } from "@/foundation/ui/points";
-import { projectSettingsSections, settingsItems, shownInCommon, settingsItemsOf, settingsSections, settingsSectionsOf, type SettingsSectionDef } from "./points";
+import { isSettingsItem, projectSettingsSections, SETTINGS_SLOTS, settingsItems, settingsItemsOf, settingsSections, settingsSectionsOf, settingsSlots, settingsSlotsOf, shownInCommon, type SettingsSectionDef } from "./points";
 
 const Empty = () => null;
 const section = (id: string, scope: SettingsSectionDef["scope"], order: number, common?: boolean) =>
-  settingsSections.item({ id, scope, label: id, icon: Settings, order, Component: Empty, ...(common ? { common } : {}) });
+  settingsSections.item({ id, scope, label: id, words: [], icon: Settings, order, Component: Empty, ...(common ? { common } : {}) });
+const item = (id: string, scope: SettingsSectionDef["scope"], sectionId: string, order: number) => settingsItems.item({ id, scope, section: sectionId, label: id, words: [], order, Component: Empty });
 
-test("設定の節は scope ごとに order の順、欄は入れる節ごとに order の順に並ぶ", () => {
+test("設定の節は scope ごとに order の順、欄は入れる節（scope と節）ごとに order の順に並ぶ", () => {
   onTestFinished(
     swapContributions([
       section("ai", "app", 20),
       section("general", "app", 10),
       section("general", "project", 10),
-      settingsItems.item({ id: "b", section: "general", order: 2, Component: Empty }),
-      settingsItems.item({ id: "a", section: "general", order: 1, Component: Empty }),
-      settingsItems.item({ id: "c", section: "ai", order: 0, Component: Empty }),
+      item("b", "app", "general", 2),
+      item("a", "app", "general", 1),
+      item("c", "app", "ai", 0),
+      item("p", "project", "general", 0),
     ]),
   );
   assert.deepEqual(settingsSectionsOf("app").map((s) => s.id), ["general", "ai"]);
   assert.deepEqual(settingsSectionsOf("project").map((s) => s.id), ["general"]);
-  assert.deepEqual(settingsItemsOf("general").map((i) => i.id), ["a", "b"]);
+  assert.deepEqual(settingsItemsOf("app", "general").map((i) => i.id), ["a", "b"]);
+  assert.deepEqual(settingsItemsOf("project", "general").map((i) => i.id), ["p"]);
+  // 外から指して開いたものが登録した欄か（欄でない目印は節の中の行・カードとして見せるだけ）
+  assert.equal(isSettingsItem("a"), true);
+  assert.equal(isSettingsItem("ai.connection.claude"), false);
 });
 
 test("プロジェクトの設定の節: ふつうのプロジェクトは全部、共通は common を付けた節だけ", () => {
@@ -39,4 +45,17 @@ test("shownInCommon: 共通では common の印を付けた項目だけ、ほか
   assert.equal(shownInCommon({}, true), false);
   assert.equal(shownInCommon({ common: false }, true), false);
   assert.equal(shownInCommon({}, false), true);
+});
+
+test("節の外の場所: 場所ごとに order の順（設定の項目ではないので欄の一覧には入らない）", () => {
+  onTestFinished(
+    swapContributions([
+      settingsSlots.item({ id: "late", slot: SETTINGS_SLOTS.dialogTop, order: 20, Component: Empty }),
+      settingsSlots.item({ id: "early", slot: SETTINGS_SLOTS.dialogTop, order: 10, Component: Empty }),
+      settingsSlots.item({ id: "badge", slot: SETTINGS_SLOTS.buttonBadge, order: 10, Component: Empty }),
+    ]),
+  );
+  assert.deepEqual(settingsSlotsOf(SETTINGS_SLOTS.dialogTop).map((i) => i.id), ["early", "late"]);
+  assert.deepEqual(settingsSlotsOf(SETTINGS_SLOTS.buttonBadge).map((i) => i.id), ["badge"]);
+  assert.equal(isSettingsItem("early"), false);
 });

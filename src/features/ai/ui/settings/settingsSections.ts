@@ -2,5 +2,6 @@
 import { Bot } from "lucide-react";
 import type { SettingsSectionDef } from "@/features/settings/ui";
 import { ProjectAiSection } from "./ProjectAiSection";
+import { PROJECT_AI_SECTION_NAME } from "@shared/ai/settingsNames";
 
-export const projectAiSection: SettingsSectionDef = { id: "ai", scope: "project", label: "AI", icon: Bot, order: 30, common: true, Component: ProjectAiSection };
+export const projectAiSection: SettingsSectionDef = { ...PROJECT_AI_SECTION_NAME, icon: Bot, order: 30, common: true, Component: ProjectAiSection };

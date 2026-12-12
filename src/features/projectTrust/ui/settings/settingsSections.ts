@@ -2,5 +2,6 @@
 import { ShieldCheck } from "lucide-react";
 import type { SettingsSectionDef } from "@/features/settings/ui";
 import { TrustSection } from "./TrustSection";
+import { TRUST_SECTION_NAME } from "@shared/projectTrust/settingsNames";
 
-export const projectTrustSection: SettingsSectionDef = { id: "trust", scope: "project", label: "信頼", icon: ShieldCheck, order: 35, Component: TrustSection };
+export const projectTrustSection: SettingsSectionDef = { ...TRUST_SECTION_NAME, icon: ShieldCheck, order: 35, Component: TrustSection };

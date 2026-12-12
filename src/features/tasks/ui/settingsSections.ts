@@ -2,5 +2,6 @@
 import { ClipboardList } from "lucide-react";
 import type { SettingsSectionDef } from "@/features/settings/ui";
 import { TaskPromptSettings } from "./settings/TaskPromptSettings";
+import { TASK_PROMPT_SECTION_NAME } from "@shared/tasks/settingsNames";
 
-export const projectTaskPromptSection: SettingsSectionDef = { id: "tasks", scope: "project", label: "タスクの頼み方", icon: ClipboardList, order: 65, common: true, Component: TaskPromptSettings };
+export const projectTaskPromptSection: SettingsSectionDef = { ...TASK_PROMPT_SECTION_NAME, icon: ClipboardList, order: 65, common: true, Component: TaskPromptSettings };

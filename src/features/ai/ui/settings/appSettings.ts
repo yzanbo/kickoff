@@ -4,8 +4,9 @@ import type { SettingsSectionDef } from "@/features/settings/ui";
 import { UsagePanel } from "@/features/ai/ui/usage/UsagePanel";
 import { ConnectionSettings } from "./ConnectionSettings";
 import { AiDefaultsSettings } from "./AiDefaultsSettings";
+import { AI_DEFAULTS_SECTION_NAME, CONNECTION_SECTION_NAME, USAGE_SECTION_NAME } from "@shared/ai/settingsNames";
 
 /** 使用状況（サービスごと。Claude Code はステータスバーの使用量と同じもの） */
-export const usageSection: SettingsSectionDef = { id: "usage", scope: "app", label: "使用状況", icon: Gauge, order: 10, Component: UsagePanel };
-export const connectionSection: SettingsSectionDef = { id: "connection", scope: "app", label: "接続", icon: PlugZap, order: 40, Component: ConnectionSettings };
-export const aiDefaultsSection: SettingsSectionDef = { id: "ai", scope: "app", label: "AI の既定", icon: Bot, order: 50, Component: AiDefaultsSettings };
+export const usageSection: SettingsSectionDef = { ...USAGE_SECTION_NAME, icon: Gauge, order: 10, Component: UsagePanel };
+export const connectionSection: SettingsSectionDef = { ...CONNECTION_SECTION_NAME, icon: PlugZap, order: 40, Component: ConnectionSettings };
+export const aiDefaultsSection: SettingsSectionDef = { ...AI_DEFAULTS_SECTION_NAME, icon: Bot, order: 50, Component: AiDefaultsSettings };

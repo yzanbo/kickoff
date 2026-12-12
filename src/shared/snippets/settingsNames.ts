@@ -1,0 +1,7 @@
+// snippets の設定の節と項目の名前と探す言葉（設定の登録・⌘K・AI の探すツールが読む）
+import type { SettingsItemName, SettingsSectionName } from "@shared/settings/settingsNames";
+
+export const SNIPPETS_SECTION_NAME = { scope: "app", id: "snippets", label: "定型文", words: ["ていけいぶん", "teikeibun", "snippet", "snippets", "template", "テンプレート"] } as const satisfies SettingsSectionName;
+export const PROJECT_SNIPPETS_SECTION_NAME = { scope: "project", id: "snippets", label: "定型文", words: ["ていけいぶん", "teikeibun", "snippet", "snippets", "template", "テンプレート"] } as const satisfies SettingsSectionName;
+/** アプリの設定の「表示」の欄 */
+export const SNIPPET_ROW_ITEM_NAME = { scope: "app", section: "display", id: "snippets.row", label: "定型文の列", words: ["ていけいぶんのれつ", "teikeibun", "snippet", "snippets", "row"] } as const satisfies SettingsItemName;

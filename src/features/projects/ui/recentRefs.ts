@@ -10,3 +10,9 @@ export const viewRecentRef = (projectId: number, view: string): RecentRef => ({ 
 
 /** 「全〇〇」の画面（プロジェクトの外） */
 export const allViewRecentRef = (id: AllViewId): RecentRef => ({ kind: "allView", id, projectId: null });
+
+/** 設定の節（鍵の id にアプリの設定かプロジェクトの設定か・プロジェクトを入れる。同じ名前の節もアプリとプロジェクトで別の行） */
+export const settingsSectionRecentRef = (section: string, projectId: number | null): RecentRef => ({ kind: "settings", id: projectId === null ? `app:${section}` : `project:${projectId}:${section}`, projectId });
+
+/** 設定の項目（⌘K・AI のツールで項目を指して開いたもの。鍵は節と同じ決め方） */
+export const settingsItemRecentRef = (item: string, projectId: number | null): RecentRef => ({ kind: "settingsItem", id: projectId === null ? `app:${item}` : `project:${projectId}:${item}`, projectId });

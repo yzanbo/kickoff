@@ -3,6 +3,7 @@ import { MessageSquareQuote } from "lucide-react";
 import type { SettingsItemDef, SettingsSectionDef } from "@/features/settings/ui";
 import { SnippetSettings } from "./SnippetSettings";
 import { SnippetRowField } from "./SnippetRowField";
+import { SNIPPET_ROW_ITEM_NAME, SNIPPETS_SECTION_NAME } from "@shared/snippets/settingsNames";
 
-export const snippetsAppSection: SettingsSectionDef = { id: "snippets", scope: "app", label: "定型文", icon: MessageSquareQuote, order: 70, Component: SnippetSettings };
-export const snippetRowItem: SettingsItemDef = { id: "snippets.row", section: "display", order: 100, Component: SnippetRowField };
+export const snippetsAppSection: SettingsSectionDef = { ...SNIPPETS_SECTION_NAME, icon: MessageSquareQuote, order: 70, Component: SnippetSettings };
+export const snippetRowItem: SettingsItemDef = { ...SNIPPET_ROW_ITEM_NAME, order: 100, Component: SnippetRowField };

@@ -2,5 +2,6 @@
 import { SquareTerminal } from "lucide-react";
 import type { SettingsSectionDef } from "@/features/settings/ui";
 import { TerminalSettings } from "./TerminalSettings";
+import { TERMINAL_SECTION_NAME } from "@shared/terminal/settingsNames";
 
-export const terminalSection: SettingsSectionDef = { id: "terminal", scope: "app", label: "ターミナル", icon: SquareTerminal, order: 130, Component: TerminalSettings };
+export const terminalSection: SettingsSectionDef = { ...TERMINAL_SECTION_NAME, icon: SquareTerminal, order: 130, Component: TerminalSettings };

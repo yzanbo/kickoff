@@ -3,8 +3,9 @@ import { Shrink } from "lucide-react";
 import type { SettingsItemDef, SettingsSectionDef } from "@/features/settings/ui";
 import { AutoCompactSetting } from "./AutoCompactSetting";
 import { CompactPromptSettings } from "./CompactPromptSettings";
+import { AUTO_COMPACT_ITEM_NAME, COMPACT_SECTION_NAME } from "@shared/compact/settingsNames";
 
-export const compactAppSection: SettingsSectionDef = { id: "compact", scope: "app", label: "圧縮前・圧縮後指示", icon: Shrink, order: 80, Component: CompactPromptSettings };
+export const compactAppSection: SettingsSectionDef = { ...COMPACT_SECTION_NAME, icon: Shrink, order: 80, Component: CompactPromptSettings };
 
 /** 「チャット」の節（chat の ChatSettings）の、自動のアーカイブの次に置く欄 */
-export const autoCompactItem: SettingsItemDef = { id: "compact-auto-compact", section: "chats", order: 10, Component: AutoCompactSetting };
+export const autoCompactItem: SettingsItemDef = { ...AUTO_COMPACT_ITEM_NAME, order: 10, Component: AutoCompactSetting };

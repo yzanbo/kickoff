@@ -12,7 +12,7 @@ import { changeProjectFolder } from "@/features/projects/ui/changeProjectFolder"
 import { GIT_FEATURES, startProjectGit } from "@/features/projects/ui/GitInitNotice";
 import { useProjectGitState } from "@/features/projects/ui/projectGit";
 import { useWorkplace } from "@/foundation/ui/workplace/workplaceContext";
-import { settingsItemsOf } from "@/features/settings/ui";
+import { SettingsItems } from "@/features/settings/ui";
 import { FolderOverlapNotice } from "@/features/projects/ui/OverlapNotice";
 import { TagEditor } from "./TagEditor";
 import { IconField } from "./icon/IconField";
@@ -54,9 +54,7 @@ export function BasicInfo() {
           <CommitInput multiline className="project-description" rows={2} value={project.description ?? ""} draft={storage.settings.descriptionDraft(project.id)} onCommit={(description) => save({ description })} />
         </Field>
         <FolderRow project={project} />
-        {settingsItemsOf("basic").map(({ id, Component }) => (
-          <Component key={id} projectId={project.id} />
-        ))}
+        <SettingsItems scope="project" section="basic" projectId={project.id} />
         <IconField project={project} />
         <ColorField project={project} />
         <TagEditor project={project} />
