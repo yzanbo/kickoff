@@ -1,4 +1,5 @@
-// ⌘K の「DB のテーブル」「DB の接続」の計算（最近開いたものの ID の組み立てと読み戻し・探す元から開けるテーブルの並び）。React に依らない
+// ⌘K の「DB のテーブル」「DB の接続」の計算（最近開いたものの ID の組み立てと読み戻し・探す元から開けるテーブルの並び・AI のツールが SQL を開いた接続の形）。React に依らない
+import type { OpenViewRequest } from "@shared/chat/openView";
 import { DB_OBJECT_KINDS, type DbObjectKind, type DbObjectPath } from "@shared/database/types";
 import type { RecentRef } from "@/features/palette/ui";
 import type { DbFindSource } from "./client/dbFind";
@@ -21,6 +22,10 @@ export const dbTableRecentRef = (projectId: number, t: DbTableTarget, worktree: 
   projectId,
   worktree,
 });
+
+/** AI のツールが SQL のタブを開いた接続を最近開いたものに載せる形（頼んだチャットの作業場所で。ほかの種類は null） */
+export const aiOpenedSqlRecent = (request: OpenViewRequest): RecentRef | null =>
+  request.kind === "sql" ? dbConnectionRecentRef(request.project_id, request.connection_id, request.lineage.at(-1)?.worktree_path ?? null) : null;
 
 const afterProject = (id: string) => id.slice(id.indexOf(":") + 1);
 

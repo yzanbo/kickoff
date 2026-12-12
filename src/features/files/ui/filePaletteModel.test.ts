@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { RecentEntry } from "@/features/palette/ui";
-import { filePathOf, fileRecentRef, recentFilesToShow, splitPath } from "./filePaletteModel";
+import { aiOpenedFileRecent, diffRecentRef, filePathOf, fileRecentRef, recentFilesToShow, splitPath } from "./filePaletteModel";
 
 const opened = (projectId: number, path: string, worktree: string | null): RecentEntry => ({ ...fileRecentRef(projectId, path, worktree), at: 1, weight: 1 });
 
@@ -25,4 +25,14 @@ test("recentFilesToShow: いま探している作業場所のものは一覧に�
   );
   // 一覧を読む前は除かない
   assert.equal(recentFilesToShow(entries, null).length, 4);
+});
+
+test("aiOpenedFileRecent: AI が開いたファイルは「ファイル」、差分はファイルの「変更」、ファイルを指さない差分は「変更」の画面（作業場所はチャットのもの）", () => {
+  const view = (projectId: number) => ({ kind: "view", id: `${projectId}:changes`, projectId });
+  const common = { project_id: 2, worktree: "/wt", place: null, lineage: [] };
+  assert.deepEqual(aiOpenedFileRecent({ kind: "file", ...common, path: "src/a.ts", line: 3 }, view), fileRecentRef(2, "src/a.ts", "/wt"));
+  assert.deepEqual(aiOpenedFileRecent({ kind: "diff", ...common, path: "src/a.ts" }, view), diffRecentRef(2, "src/a.ts", "/wt"));
+  assert.equal(filePathOf(diffRecentRef(2, "src/a.ts", null)), "src/a.ts");
+  assert.deepEqual(aiOpenedFileRecent({ kind: "diff", ...common, path: null }, view), { kind: "view", id: "2:changes", projectId: 2 });
+  assert.equal(aiOpenedFileRecent({ kind: "commit", project_id: 2, worktree: null, hash: "abc", path: null, lineage: [] }, view), null);
 });

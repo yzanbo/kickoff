@@ -1,6 +1,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { dbConnectionIdOf, dbConnectionRecentRef, dbTableOf, dbTableRecentRef, dbTablesOf, type DbTableTarget } from "./dbPaletteModel";
+import { makeChat } from "@shared/chat/testing";
+import { aiOpenedSqlRecent, dbConnectionIdOf, dbConnectionRecentRef, dbTableOf, dbTableRecentRef, dbTablesOf, type DbTableTarget } from "./dbPaletteModel";
 
 test("DB の接続・テーブルの最近開いたものは、ID から接続とテーブルを読み戻せる（名前にコロンや引用符があっても）", () => {
   const connection = dbConnectionRecentRef(3, 12, "/repo/wt");
@@ -49,4 +50,11 @@ test("探す元から開けるテーブル・ビューを並べる（関数・�
     tables.map((t) => `${t.connectionId}:${t.object}:${t.name}`),
     ["1:table:users", "1:view:active_users", "2:table:users"],
   );
+});
+
+test("aiOpenedSqlRecent: AI が SQL のタブを開いた接続は、頼んだチャットの作業場所の接続として載せる（ほかの種類は null）", () => {
+  const lineage = [makeChat(1, { project_id: 5, worktree_path: null }), makeChat(2, { project_id: 5, worktree_path: "/wt" })];
+  assert.deepEqual(aiOpenedSqlRecent({ kind: "sql", project_id: 5, connection_id: 7, sql: "select 1", lineage }), dbConnectionRecentRef(5, 7, "/wt"));
+  assert.deepEqual(aiOpenedSqlRecent({ kind: "sql", project_id: 5, connection_id: 7, sql: "select 1", lineage: [] }), dbConnectionRecentRef(5, 7, null));
+  assert.equal(aiOpenedSqlRecent({ kind: "commit", project_id: 5, worktree: null, hash: "abc", path: null, lineage: [] }), null);
 });

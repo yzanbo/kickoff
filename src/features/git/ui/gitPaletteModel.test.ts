@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { RecentEntry } from "@/features/palette/ui";
-import { branchRecentRef, commitRecentRef, commitSubjectGroups, refNameOf } from "./gitPaletteModel";
+import { aiOpenedCommitRecent, branchRecentRef, commitRecentRef, commitSubjectGroups, refNameOf } from "./gitPaletteModel";
 
 const entry = (ref: ReturnType<typeof commitRecentRef>, at: number): RecentEntry => ({ ...ref, at, weight: 1 });
 
@@ -26,4 +26,9 @@ test("commitSubjectGroups: 最近開いたコミットを、プロジェクト�
     { projectId: 1, worktree: "/wt", hashes: ["b2"] },
     { projectId: 2, worktree: null, hashes: ["d4"] },
   ]);
+});
+
+test("aiOpenedCommitRecent: AI が開いたコミットは、開いたチャットの作業場所のコミットとして載せる（ほかの種類は null）", () => {
+  assert.deepEqual(aiOpenedCommitRecent({ kind: "commit", project_id: 4, worktree: "/wt", hash: "abc123", path: "a.ts", lineage: [] }), commitRecentRef(4, "abc123", "/wt"));
+  assert.equal(aiOpenedCommitRecent({ kind: "diff", project_id: 4, worktree: null, path: null, place: null, lineage: [] }), null);
 });

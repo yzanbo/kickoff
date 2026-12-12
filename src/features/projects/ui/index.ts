@@ -5,6 +5,7 @@ export { inToolPanelWindow, openToolView } from "./toolPanel/toolViewOpenRequest
 export { openViewFromPalette, useToolBarProject, viewWindowOpener } from "./toolPanel/toolBarViews";
 export type { ToolViewOpenRequest } from "./toolPanel/toolViewRequest";
 export { PlaceChip, useToolPanelPlace, useToolViewRecents } from "./toolPanel/toolViewSearch";
+export { viewRecentRef } from "./recentRefs";
 export { shownToolView } from "./toolPanel/toolView";
 export { toolViewContributions } from "./toolPanel/toolViewKeys";
 export { addProject, currentProjectsIndex, useProjects } from "./stores/projects";

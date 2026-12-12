@@ -20,6 +20,8 @@ import { userViewAllViews } from "@/features/userView/ui";
 import { databaseKeys } from "./keys";
 import { paletteSources } from "@/features/palette/ui";
 import { dbConnectionPaletteSource, dbTablePaletteSource } from "./paletteSources";
+import { aiOpenRecents } from "@/features/chat/ui";
+import { aiOpenedSqlRecent } from "./dbPaletteModel";
 
 export const contributes = [
   ...toolViewContributions(databaseView),
@@ -48,4 +50,6 @@ export const contributes = [
   // ⌘K の「DB のテーブル」「DB の接続」の節（paletteSources.ts）
   paletteSources.item(dbTablePaletteSource),
   paletteSources.item(dbConnectionPaletteSource),
+  // AI のツールが SQL のタブを開いた接続を、⌘K の最近開いたものに載せる
+  aiOpenRecents.item(aiOpenedSqlRecent),
 ];

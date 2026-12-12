@@ -9,6 +9,7 @@ import { open } from "@/foundation/ui/navigation/open";
 import { changesTab, fileTab, openTab, reopenOf } from "@/features/panel/ui";
 import { inDesktopApp } from "@/foundation/ui/lib/desktopApp";
 import { isCommonProjectId, openToolView } from "@/features/projects/ui";
+import { recordAiOpened } from "./aiOpenRecents";
 
 declare module "@/foundation/ui/navigation/open" {
   interface OpenTargetMap {
@@ -49,9 +50,10 @@ function openWorkFile(request: Extract<OpenViewRequest, { kind: "file" | "diff" 
   open({ kind: "file", projectId: request.project_id, path: request.path, line: request.line ?? undefined, worktree: request.worktree });
 }
 
-/** AI の頼み（open_view）を、画面のいまの開き方で開く */
+/** AI の頼み（open_view）を、画面のいまの開き方で開く（画面の中のものは、開いた作業場所と一緒に最近開いたものに載せる） */
 function openRequested(request: OpenViewRequest) {
   learnLineage(request.lineage);
+  recordAiOpened(request);
   if (request.kind === "note") {
     // 頼んだチャット（子チャットなら、いちばん上の親の右の欄。ノートのチャットならノートのタブ）から開くのと同じ
     const from = request.lineage.at(-1);

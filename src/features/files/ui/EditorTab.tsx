@@ -29,7 +29,8 @@ import { useProjectSearch } from "./useProjectSearch";
 import { useSearchReplace } from "./useSearchReplace";
 import { GitInitNotice } from "@/features/projects/ui";
 import { useShownHere } from "@/features/palette/ui";
-import { fileRecentRef } from "./filePaletteModel";
+import { diffRecentRef, fileRecentRef } from "./filePaletteModel";
+import { useOpenChangeRequest } from "./useOpenChangeRequest";
 
 /** 右のファイルのタブの欄は画面そのものなので、閉じる・幅を変えるなどの道具を出さない */
 const FIXED_FRAME: PanelFrame = { fixed: true };
@@ -49,6 +50,7 @@ export function EditorTab({
   worktree,
   onWorktreeChange,
   openFile,
+  openChange,
   panelScope,
   visible = true,
 }: {
@@ -61,6 +63,8 @@ export function EditorTab({
   onWorktreeChange: (worktree: string | undefined) => void;
   /** 開くファイル（チャットの返答のファイルのチップから。この作業場所のもの） */
   openFile?: FileTarget;
+  /** 変更を選ぶファイル（⌘K の最近開いたものから。変更の画面のときだけ渡す） */
+  openChange?: string;
   /** 右のファイルのタブを覚える範囲（ツールパネルは作業場所ごと、チャットの右の欄の中では、その部品ごとの名前） */
   panelScope: PanelScope;
   /** 利用者に見せているか（閉じたツールパネル・裏の画面は false。⌘K の「いま見ているもの」に使う） */
@@ -72,8 +76,10 @@ export function EditorTab({
   const { ChangesPane, changeSelection } = filesGitImpl();
   const selection = useFileTabs(projectId, panelScope);
   const { selected, setSelected } = selection;
-  // 見せているファイルは ⌘K の「いま見ているもの」にする（最近開いたものから除く。ファイルを覚えるのは ⌘K・AI のツールから開いたときだけ）
-  useShownHere(visible && selected && view !== "changes" ? fileRecentRef(projectId, selected.path, worktree ?? null) : null);
+  // 見せているファイル（変更の画面では、そのファイルの変更）は ⌘K の「いま見ているもの」にする（最近開いたものから除く。覚えるのは ⌘K・AI のツールから開いたときだけ）
+  useShownHere(visible && selected ? (view === "changes" ? diffRecentRef : fileRecentRef)(projectId, selected.path, worktree ?? null) : null);
+  // ⌘K の最近開いたものから頼まれたファイルの変更を、Git の状態を読み終えてから選ぶ
+  useOpenChangeRequest(openChange, git, (change) => void setSelected(changeSelection(git, { path: change.path, staged: change.staged }), true));
   // エクスプローラーで開いているフォルダ（表示を切り替えても残す）
   const [openFolders, setOpenFolders] = useState<Set<string>>(() => new Set());
   // Git で管理していないフォルダでも、ファイルの一覧と検索は出す（変更だけ Git の案内にする）
