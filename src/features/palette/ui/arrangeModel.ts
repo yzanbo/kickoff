@@ -22,8 +22,11 @@ interface Scored {
   index: number;
 }
 
-/** 照合の相手（名前とほかの言い方は同じ重さ・右の薄い文は手がかり） */
-const targetOf = (item: PaletteItem): NameMatchTarget => ({ names: item.aliases ? [item.text, ...item.aliases] : [item.text], extras: item.hint ? [item.hint] : [] });
+/** 照合の相手（名前とほかの言い方は同じ重さ・右の薄い文と出さない手がかりは名前より低い） */
+const targetOf = (item: PaletteItem): NameMatchTarget => ({
+  names: item.aliases ? [item.text, ...item.aliases] : [item.text],
+  extras: [...(item.hint ? [item.hint] : []), ...(item.extras ?? [])],
+});
 
 /** ぴったりを先に（ぴったりどうしは exactFirst の行を先に）、続けて点数の高い順、同じなら対象の順・行の順 */
 function compare(a: Scored, b: Scored): number {

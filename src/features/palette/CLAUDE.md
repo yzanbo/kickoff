@@ -15,10 +15,10 @@
 - 探す対象は `paletteSources` で受ける（palette は機能を読まない）。ノートの一覧は探す対象に入れたときだけ読む。
 - ⌘K は全体、⌘F はページの中（`@/foundation/ui/kit/usePageFind`）。ピントがチャットの中ならチャットの検索が先に受ける。
 - 行の印・チップ・まとめ方はサイドバーと同じ（`StatusSlot`・`bucketChats`）。骨組みは `kit/floating/PaletteDialog`。
-- 行の `text` は照合の名前（ぴったり・頭から合うかを見る）。番号つきの名前・パス・読み・英語は `aliases`、プロジェクトの名前などは `hint`（名前より低い手がかり）に入れる。
+- 行の `text` は照合の名前（ぴったり・頭から合うかを見る）。番号つきの名前・パス・読み・英語は `aliases`、プロジェクトの名前などは `hint`、チップで見えるブランチ名・グループ名は `extras`（名前より低い手がかり）に入れる。
 - 打ったときは種類の順でなく合い方の順。名前がぴったりの行は必ず先頭（その中では `exactFirst` の行が先）。種類ごとに 50 件まで（ほかの種類を押し出さない）。
 - 探す対象は仲間（`family`: 名前・画面の中。中の文は `search` を持つもの）と初めの値（`byDefault`）を持つ。ピルは仲間ごとの行。覚えるのはピルごとの ON / OFF（`pills`）で、覚えていないピルは初めの値。OFF の対象は何も打たないときも出さない。
-- 「開いた」は、そのものを描く部品が `useOpenedHere`（見せている間は「いま見ているもの」）で、AI のツールの頼みは受け手が `byAi` を見て `recordOpened` で知らせる（チャットは `ChatScreen`・`chatTarget`、ノートは `NotePage`・`NotePopoutPage`・`noteTarget`）。続けて届いた同じものの知らせは 1 回に数える。行は `recent`（`RecentRef`）を持ち、何も打たないときの行は持ち主の行から引く（行がない = もう開けない・OFF・操作は出ない）。
+- 「開いた」は、そのものを描く部品が `useOpenedHere`（見せている間は「いま見ているもの」）で、AI のツールの頼みは受け手が `byAi` を見て `recordOpened` で知らせる（例: `ChatScreen`・`chatTarget`）。続けて届いた同じものの知らせは 1 回に数える。行は `recent`（`RecentRef`）を持ち、何も打たないときの行は持ち主の行から引く（行がない = もう開けない・OFF・操作は出ない）。
 - 何も打たないときは最近開いたもの、その下に `idleHeading` を持つ対象の行（画面の「このプロジェクトの画面」）。`recentOnly` の行は最近開いたものにだけ出す。
 - 行の右のキーは `keys`（`null` は出さない）か `keyCommand`（利用者が変えたキー）。`keyCommand` の行は「キーを付ける」（`openShortcutRow`）を出す。⌘Enter・「別ウィンドウで開く」は `openInWindow` の行だけ（ほかの ⌘Enter は Enter と同じ）。枠はウィンドウに合わせる（`PaletteDialog.css`）。
 

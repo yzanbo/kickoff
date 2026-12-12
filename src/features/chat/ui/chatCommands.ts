@@ -21,8 +21,8 @@ export interface ShownChatSource {
 }
 export const shownChatSources = definePoint<ShownChatSource>("shownChatSources");
 
-/** いま見ているチャット（登録した所が決めた ID の、知っているチャット。なければ undefined） */
-function shownChat(ctx: CommandContext): Chat | undefined {
+/** いま見ているチャット（登録した所が決めた ID の、知っているチャット。なければ undefined。⌘K の定型文の行の相手も） */
+export function shownChatOf(ctx: CommandContext): Chat | undefined {
   for (const source of shownChatSources.items()) {
     const id = source.shownChatId(ctx);
     if (id !== null) return knownChat(id);
@@ -45,11 +45,11 @@ const chatCommand = (action: ChatCommandAction, id: string, title: string, icon:
   keywords,
   windows: "both",
   run: (ctx) => {
-    const chat = shownChat(ctx);
+    const chat = shownChatOf(ctx);
     return chat ? runChatCommand(action, chat) : false;
   },
   paletteTarget: (ctx) => {
-    const chat = shownChat(ctx);
+    const chat = shownChatOf(ctx);
     return chat && appliesTo(action, chat) ? { name: chatLabelParts(chat, "ui").name, run: () => void runChatCommand(action, chat) } : null;
   },
 });

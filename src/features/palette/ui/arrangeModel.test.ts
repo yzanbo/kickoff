@@ -64,6 +64,17 @@ test("arrangePaletteItems: ほかの言い方（aliases）で当て、右の薄�
   assert.deepEqual(keys(arrangePaletteItems(groups, [], "へんこう")), ["v1"]);
 });
 
+test("arrangePaletteItems: 出さない手がかり（ブランチ名・グループ名）でも当て、名前で当たる行より下に置く", () => {
+  const groups: PaletteGroup[] = [
+    { id: "chat", items: [item("c1", "ログイン画面を直す", { extras: ["feat/login", "直しもの"] }), item("c2", "login の調べ")] },
+  ];
+  assert.deepEqual(keys(arrangePaletteItems(groups, [], "login")), ["c2", "c1"]);
+  assert.deepEqual(keys(arrangePaletteItems(groups, [], "feat/log")), ["c1"]);
+  assert.deepEqual(keys(arrangePaletteItems(groups, [], "直しもの")), ["c1"]);
+  // 手がかりは飛び飛びで当てない（長いブランチ名の離れた文字で当たらないように）
+  assert.deepEqual(keys(arrangePaletteItems(groups, [], "fln")), []);
+});
+
 test("arrangePaletteItems: 対象ごとに 50 件までにして、ほかの対象の行が切れない。中の文は名前の行の下", () => {
   const groups: PaletteGroup[] = [
     { id: "chat", items: Array.from({ length: 80 }, (_, i) => item(`c${i}`, `login ${i}`)) },

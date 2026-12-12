@@ -1,9 +1,14 @@
+import type { Chat } from "@shared/chat/types";
 import type { PaletteItem } from "@/features/palette/ui";
 import { open } from "@/foundation/ui/navigation/open";
+import { workplaceOf } from "@/foundation/ui/workplace/workplace";
+import { useWorktreesOf } from "@/foundation/ui/workplace/worktreesStore";
 import { chatLabelParts, chatSearchText } from "@shared/chat/chatLabel";
 import { busyWithUnread } from "@shared/chat/state";
 import { ChatLabel, chatRecent, StatusSlot, useChats, useChatStates } from "@/features/chat/ui";
+import { groupNameIn, useGroupsOf } from "@/features/groups/ui";
 import { useProjects } from "@/features/projects/ui";
+import { chatSearchExtras } from "./chatPaletteModel";
 import { PaletteChatChips, PaletteProjectMark } from "./PaletteChatParts";
 
 
@@ -11,6 +16,10 @@ export function useChatItems(enabled: boolean): readonly PaletteItem[] {
   const { chats } = useChats();
   const { stateOf } = useChatStates();
   const { projectName } = useProjects();
+  // ブランチ名・グループ名で当てるために、チャットのあるプロジェクトのワークツリーとグループを読む（探さないときは読まない）
+  const projectIds = enabled ? projectIdsOf(chats) : NO_IDS;
+  const worktreesOf = useWorktreesOf(projectIds);
+  const groupsOf = useGroupsOf(projectIds);
   if (!enabled) return NONE;
   // タスクのチャットは番号と状態のバッジを添え、番号でも探せる（「0063」「63」）。全体から探すので、番号の前にプロジェクトの名前を付ける（「kickoff 0063」）
   return chats.map((r) => {
@@ -25,6 +34,7 @@ export function useChatItems(enabled: boolean): readonly PaletteItem[] {
       aliases: numbered === name ? undefined : [numbered],
       recent: chatRecent(r),
       hint: project,
+      extras: chatSearchExtras(workplaceOf(r, worktreesOf(r.project_id)), groupNameIn(groupsOf(r.project_id), r.group_id)),
       hintMark: <PaletteProjectMark projectId={r.project_id} />,
       chips: <PaletteChatChips chat={r} />,
       icon: <StatusSlot state={stateOf(r)} unread={busyWithUnread(r, stateOf(r))} />,
@@ -36,3 +46,6 @@ export function useChatItems(enabled: boolean): readonly PaletteItem[] {
 }
 
 const NONE: readonly PaletteItem[] = [];
+const NO_IDS: readonly number[] = [];
+
+const projectIdsOf = (chats: readonly Chat[]) => [...new Set(chats.map((c) => c.project_id))];

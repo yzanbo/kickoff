@@ -8,6 +8,7 @@
 - `ui/store.ts`（全部を 1 つで読む）・`snippetActions.ts`・`api.ts`（`client(snippetContract)`）
 - `ui/SnippetRow`（`composerSlots` の `topRow`・`menu` に `contributes.ts` が登録）・`SnippetManager`・`SnippetForm`・`SnippetScopeField`（定型文の列・設定・プロジェクトの設定で同じ部品）・`storage.ts`
 - `ui/snippetFormRequest.ts`・`SnippetFormDialog`（知らせ `snippet_form` でダイアログを開く。`appHosts.ts`）
+- `ui/paletteSource.tsx`: ⌘K の「定型文」の行（登録は `paletteSources.ts`）
 
 ## 決まり
 - 追加・編集の書きかけは `formDraft`（定型文の ID か `new:<範囲>`）。保存・キャンセル・Esc・定型文を消したら消す。
@@ -15,6 +16,7 @@
 - プロジェクトを消しても・ゴミ箱でも定型文は残す。ゴミ箱のものは範囲に残して一覧・バッジから隠し（選んだものがゴミ箱だけなら定型文ごと隠す）、消したものは PATCH で外す。画面は `project_deleted` で範囲を変えない（ゴミ箱と見分けられない）。何も残らなければバッジ「使うプロジェクトなし」。
 - AI の `add_snippet` は保存しない。知らせ `snippet_form` でメインのウィンドウが新規の書きかけに入れてダイアログを開き、利用者が「追加」を押す（別の書きかけがあれば置き換えるか聞く）。承認カードは出さない。
 - 操作の応答は店に入れ、知らせを待たない。並べ替え（管理の ↑↓・定型文の列のピルのドラッグ `useReorder`）は見えている行だけを動かし、見えないものの位置は変えない（どちらも `snippetActions.ts` の `reorderShown`）。
+- ⌘K の行は、⌘K を開いたときに見ていたチャットのプロジェクトで使う定型文だけ（チャットを見ていなければ出さない）。選ぶと、開いたときのキャレットの位置に入れる（composer の `caretInserter`。閉じるとキャレットが動くため。送らない・最近開いたものに載せない）。
 - 定型文の列を出すかは `rowHidden` 1 つ（キー `snippets:bar-hidden` は storedAs で前の名前のまま）（どこで切り替えても同じ値）。ダイアログは背景を押しても閉じない（書きかけを消さない）。
 
 ## 落とし穴

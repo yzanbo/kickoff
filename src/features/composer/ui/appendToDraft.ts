@@ -1,4 +1,5 @@
-// チャットの入力欄の後ろに文（と添付）を足す関数（右の欄・別ウィンドウの「チャットに追加」・右クリックの「メインのチャット」・ノートの添付・「AI に渡す」・子チャットの答えで共通）
+// チャットの入力欄に外から文を入れる関数: 後ろに文（と添付）を足す（右の欄・別ウィンドウの「チャットに追加」・右クリックの「メインのチャット」・ノートの添付・「AI に渡す」・子チャットの答えで共通）・
+// ⌘K を開いたときのキャレットの位置に入れる（⌘K の定型文）
 import type { Attachment } from "@shared/chat/types";
 import { onServerEvent } from "@/foundation/ui/api/events";
 import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
@@ -6,7 +7,7 @@ import { onWindowMessage, postToMainWindow } from "@/foundation/ui/navigation/wi
 import { showToast } from "@/foundation/ui/kit/toast";
 import { chatTargetName, knownChat, openChat, screenOfChat } from "@/features/chat/ui";
 import { appendDraft, chatComposerDraft, forgetChatDraft } from "./composerDraft";
-import { focusComposer } from "./composerFields";
+import { composerFieldOf, focusComposer, focusFieldAt } from "./composerFields";
 
 /**
  * そのチャットの下書きの後ろに足す（送るのは自分で）。このウィンドウにそのチャットの画面があれば、その入力欄にピントを移す（focus: false なら移さない）。
@@ -24,6 +25,28 @@ export function appendToDraft(chatId: number, text: string, attachments: readonl
   if (opts.notify === false) return;
   const chat = knownChat(chatId);
   showToast(`${chatTargetName(chat)}に追加しました`, chat ? { label: "開く", run: () => openChat(chat) } : undefined);
+}
+
+/** このウィンドウの、そのチャットの画面の入力欄（なければ null） */
+function chatFieldOf(chatId: number): HTMLTextAreaElement | null {
+  const screen = screenOfChat(chatId);
+  return screen ? composerFieldOf(chatComposerDraft(chatId), screen.root.current) : null;
+}
+
+/**
+ * そのチャットの入力欄の、いまのキャレット（選んだ範囲）に、あとで文を入れる関数（⌘K の定型文。⌘K を開いたときに作る）。
+ * 入れ方は定型文の列のピルと同じ（選んだ範囲は置き換え、入れた後ろにキャレットを置き、枠を光らせる）。
+ * 位置を先に覚えるのは、⌘K を閉じてピントが欄に戻るときにキャレットが動くため。入れるときに欄がない・欄の文が変わっていたら、下書きの後ろに足す（appendToDraft）
+ */
+export function caretInserter(chatId: number): (text: string) => void {
+  const opened = chatFieldOf(chatId);
+  const saved = opened && { value: opened.value, start: opened.selectionStart, end: opened.selectionEnd };
+  return (text) => {
+    const el = chatFieldOf(chatId);
+    if (!el || !saved || el.value !== saved.value) return appendToDraft(chatId, text, [], { flash: true });
+    chatComposerDraft(chatId).write({ text: saved.value.slice(0, saved.start) + text + saved.value.slice(saved.end) });
+    focusFieldAt(el, saved.start + text.length);
+  };
 }
 
 /** 別ウィンドウから頼まれた足し込みと、消したチャットの下書きの片付けを受け始める（起動したときに 1 回） */

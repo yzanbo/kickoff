@@ -29,15 +29,29 @@ export interface FocusOptions {
   flash?: boolean;
 }
 
+/** その下書きの、描いている入力欄（見えている欄を先に。within ならその要素の中だけ。なければ null） */
+export function composerFieldOf(draft: ComposerDraft, within?: Element | null): HTMLTextAreaElement | null {
+  const els = [...(fields.get(draft.id) ?? [])].flatMap((r) => (r.current?.isConnected && (!within || within.contains(r.current)) ? [r.current] : []));
+  return els.find((e) => e.offsetParent !== null) ?? els[0] ?? null;
+}
+
 /** その下書きの入力欄にピントを移す（描き直して文が入ってから。見えている欄を先に） */
 export function focusDraft(draft: ComposerDraft, { end = false, within, flash = false }: FocusOptions = {}) {
   requestAnimationFrame(() => {
-    const els = [...(fields.get(draft.id) ?? [])].flatMap((r) => (r.current?.isConnected && (!within || within.contains(r.current)) ? [r.current] : []));
-    const el = els.find((e) => e.offsetParent !== null) ?? els[0];
+    const el = composerFieldOf(draft, within);
     if (!el) return;
     el.focus();
     if (end) el.setSelectionRange(el.value.length, el.value.length);
     if (flash) flashFrame(el.closest<HTMLElement>(".composer"));
+  });
+}
+
+/** その入力欄にピントを移し、キャレットを at に置いて枠を一瞬光らせる（描き直して文が入ってから） */
+export function focusFieldAt(el: HTMLTextAreaElement, at: number) {
+  requestAnimationFrame(() => {
+    el.focus();
+    el.setSelectionRange(at, at);
+    flashFrame(el.closest<HTMLElement>(".composer"));
   });
 }
 
