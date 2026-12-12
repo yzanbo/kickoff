@@ -12,6 +12,13 @@ declare module "@/foundation/ui/navigation/open" {
   }
 }
 
+declare module "@/features/projects/ui/toolPanel/toolViewRequest" {
+  interface ToolViewOpenRequestMap {
+    /** タスクの画面でその 1 件を開く（⌘K。ツールパネル・画面だけの別ウィンドウの、開いている 1 件にする） */
+    task: { number: number };
+  }
+}
+
 export const taskTarget: OpenTargetHandler<"task"> = {
   kind: "task",
   open({ projectId, number }, { replace }) {

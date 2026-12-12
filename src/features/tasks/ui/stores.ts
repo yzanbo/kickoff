@@ -1,11 +1,12 @@
 // タスクの一覧（プロジェクトごと）・1 件（プロジェクトと番号ごと）・確かめ（ID ごと・まだ押されていないものはプロジェクトごと）・頼み方（プロジェクトごと）の店。
 // 知らせ tasks で取り直し、操作の応答は知らせを待たずに入れる。1 件のチャットは知らせ chat で直す（入った・出たは取り直す）
 import type { TaskPrompt } from "@shared/tasks/prompts";
-import type { CandidateItem, TaskBoard, TaskDetail, TaskProposal } from "@shared/tasks/types";
+import type { CandidateItem, TaskBoard, TaskDetail, TaskIndexEntry, TaskProposal } from "@shared/tasks/types";
 import { ApiError } from "@/foundation/ui/api/http";
+import { createStore } from "@/foundation/ui/store/createStore";
 import { createKeyedStore } from "@/foundation/ui/store/keyedStore";
 import type { KeyedStore } from "@/foundation/ui/store/storeTypes";
-import { useKeyedStore, useKeyedStores } from "@/foundation/ui/store/useStore";
+import { useKeyedStore, useKeyedStores, useStore } from "@/foundation/ui/store/useStore";
 import { tasksApi } from "./api";
 import { withCandidateItem, withoutCandidateItem, withoutTask, withTask } from "./boardModel";
 import { refsPointToTask } from "./refModel";
@@ -55,6 +56,12 @@ const detailStore: KeyedStore<string, TaskDetail> = createKeyedStore<string, Tas
     chat: (e, key): boolean => chatMembershipChanged(detailStore.get(key).data, e.chat, keyParts(key).projectId),
   },
 });
+
+/** 全プロジェクトのタスク（⌘K の行。どのプロジェクトのタスクが変わっても取り直す。消したプロジェクトのタスクはコアが消す） */
+const indexStore = createStore<TaskIndexEntry[]>({ load: () => tasksApi("GET /api/tasks"), reloadOn: { tasks: true, project_deleted: true } });
+
+/** 全プロジェクトのタスク（enabled の間だけ読む） */
+export const useTaskIndex = (enabled: boolean) => useStore(indexStore, { active: enabled });
 
 /** そのプロジェクトのタスクの一覧（enabled でなければ読まない） */
 export const useTaskBoard = (projectId: number, enabled = true) => useKeyedStore(boardStore, enabled ? projectId : undefined);

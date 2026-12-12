@@ -25,10 +25,14 @@ interface Scored {
 /** 照合の相手（名前とほかの言い方は同じ重さ・右の薄い文は手がかり） */
 const targetOf = (item: PaletteItem): NameMatchTarget => ({ names: item.aliases ? [item.text, ...item.aliases] : [item.text], extras: item.hint ? [item.hint] : [] });
 
-/** ぴったりを先に、続けて点数の高い順、同じなら対象の順・行の順 */
+/** ぴったりを先に（ぴったりどうしは exactFirst の行を先に）、続けて点数の高い順、同じなら対象の順・行の順 */
 function compare(a: Scored, b: Scored): number {
   const exact = Number(b.match.kind === "exact") - Number(a.match.kind === "exact");
   if (exact !== 0) return exact;
+  if (a.match.kind === "exact") {
+    const first = Number(b.item.exactFirst === true) - Number(a.item.exactFirst === true);
+    if (first !== 0) return first;
+  }
   if (a.score !== b.score) return b.score - a.score;
   return a.group - b.group || a.index - b.index;
 }

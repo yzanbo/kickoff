@@ -46,14 +46,14 @@ export function useViewItems(enabled: boolean): readonly PaletteItem[] {
       if (!def) continue;
       // 右のキーは、押すとこの画面が開く・閉じるキーだけ（ツールバーのアイコンの説明と同じ）。「キーを付ける」は toolViews.<画面>
       const keys = keysOf(id, at, closing === id);
-      items.push(viewRow(project, def, { keys: keys.label === null ? null : <kbd aria-hidden>{keys.label}</kbd>, keyCommand: toolViewCommandId(id), openInWindow: viewWindowOpener(project, id, browserTab) }));
+      items.push(viewRow(project, def, { keys: keys.label === null ? null : <kbd aria-hidden>{keys.label}</kbd>, keyCommand: toolViewCommandId(id), openInWindow: viewWindowOpener(project, id, { browserTab }) }));
     }
   }
   // ほかのプロジェクトの画面（キーはツールバーのプロジェクトの画面に効くので出さない。ブラウザのタブは、そのプロジェクトの欄を読まないので移さない）
   for (const other of projects) {
     if (other.id === projectId) continue;
     for (const def of availableProjectViews("toolPanel", isCommonProject(other))) {
-      items.push(viewRow(other, def, { recentOnly: true, keys: null, openInWindow: viewWindowOpener(other, def.id, null) }));
+      items.push(viewRow(other, def, { recentOnly: true, keys: null, openInWindow: viewWindowOpener(other, def.id) }));
     }
   }
   // 「全〇〇」の画面（キーは「〜を開く」の項目のいまのキー。右の薄い文はプロジェクトの行の「プロジェクト」・操作の行の「操作」と同じく種類）

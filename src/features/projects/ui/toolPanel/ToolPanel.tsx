@@ -79,10 +79,10 @@ export function ToolPanelBody({ projectId, frame, visible = true }: { projectId:
         .filter((v) => v.keepAlive)
         .map((v) => (
           <div key={v.id} className="tool-panel-browser" hidden={view !== v.id} data-tool-view={v.id} tabIndex={-1}>
-            <ToolViewContent project={project} def={v} frame={frame} />
+            <ToolViewContent project={project} def={v} frame={frame} visible={visible && view === v.id} />
           </div>
         ))}
-      {shown && !shown.keepAlive && <ToolViewBody key={projectId} project={project} def={shown} frame={frame} />}
+      {shown && !shown.keepAlive && <ToolViewBody key={projectId} project={project} def={shown} frame={frame} visible={visible} />}
     </>
   );
 }

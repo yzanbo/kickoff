@@ -71,6 +71,8 @@ export function createTaskStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
     /** 覚えたフォルダの名前のタスク（ノートのチャットのノートがどのタスクのフォルダの中か） */
     byFolder: (projectId: number, folder: string): TaskRow | undefined => tasks.one("project_id = ? AND folder = ?", [projectId, folder]),
     list: (projectId: number): TaskRow[] => tasks.list("project_id = ?", [projectId]),
+    /** 全プロジェクトのタスク（プロジェクト・番号の順） */
+    listAll: (): TaskRow[] => tasks.list().sort((a, b) => a.project_id - b.project_id || a.number - b.number),
     /** 次に付ける番号（覚えた次の番号と、floor = フォルダ・控えのいちばん大きい番号の次の、大きいほう） */
     nextNumber(projectId: number, floor: number): number {
       const row = selectNext.get(projectId) as { next_number: number } | undefined;

@@ -9,7 +9,7 @@ import type { FileTarget, ReopenRoute } from "@/foundation/ui/navigation/router"
 import type { PanelFrame } from "@/features/panel/ui";
 import { shownInCommon } from "@/features/settings/ui";
 import type { TabGroup } from "./toolPanel/toolBarOrder";
-import type { CommitTarget } from "./toolPanel/toolViewOpenRequests";
+import type { CommitTarget, ToolViewOpenRequest } from "./toolPanel/toolViewRequest";
 import { inDesktopApp } from "@/foundation/ui/lib/desktopApp";
 
 /** 画面を置く場所（真ん中 = ボード・チャット・ツールパネル・チャットの右の欄） */
@@ -45,6 +45,11 @@ export interface ProjectViewContext {
   stale: boolean;
   /** 真ん中のチャットの URL（チャットだけ） */
   focus?: ReopenRoute;
+  /**
+   * ツールパネル（とその別ウィンドウ・画面だけの別ウィンドウ）で開くよう頼まれた 1 件（どの種類も。1 回だけ。上の機能が足した種類はこれで受け、開いたら takeRequest を呼ぶ）。
+   * 作業場所に付く画面には、頼みのものがある作業場所に切り替わってから渡す
+   */
+  request?: ToolViewOpenRequest;
   /** ツールパネルで開くよう頼まれたファイル・ノート（1 回だけ。ノートの projectId はノートのプロジェクト、area は notes の置き場の名前） */
   openFile?: FileTarget;
   openNote?: { projectId: number; area: string; path: string; line?: number };
@@ -52,12 +57,14 @@ export interface ProjectViewContext {
   openCommit?: CommitTarget;
   /** ツールパネルのノートの画面で、新しいノートを作るよう頼まれた（1 回だけ） */
   newNote?: boolean;
-  /** 頼まれたファイル・ノートを開いた・新しいノートの頼みを受け取ったら呼ぶ（ツールパネルの頼みを片付ける） */
+  /** 頼まれた 1 件を開いた・新しいノートの頼みを受け取ったら呼ぶ（ツールパネルの頼みを片付ける） */
   takeRequest?(): void;
   /** チャットの右の欄のとき、どのチャットの右の欄か */
   chatId?: number;
   /** ツールパネルの画面を、その画面だけの別ウィンドウに出している（place は toolPanel のまま。開いたタブなどはメインのツールパネルと別に覚える = viewWindowScope） */
   windowed?: boolean;
+  /** 利用者に見せているか（閉じたツールパネル・裏のタブの中は false。⌘K の「いま見ているもの」と開いたことを覚えるのに使う。省けば見せている） */
+  visible?: boolean;
   /** 欄の殻から渡すもの（ツールパネルの横幅いっぱいの切り替え） */
   frame?: PanelFrame;
 }

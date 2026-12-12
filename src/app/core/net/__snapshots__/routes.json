@@ -576,6 +576,10 @@
     "device": "none"
   },
   {
+    "route": "GET /api/tasks",
+    "device": "none"
+  },
+  {
     "route": "GET /api/terminals",
     "device": "open"
   },

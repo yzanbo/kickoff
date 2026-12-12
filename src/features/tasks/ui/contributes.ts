@@ -8,11 +8,13 @@ import { chatMenuActions, chatTaskSources, type ChatMenuActionProps } from "@/fe
 import { toolRowViews, type ToolRowProps } from "@/features/conversation/ui";
 import { toolViewContributions } from "@/features/projects/ui";
 import { noteTaskSources } from "@/features/notes/ui";
+import { paletteSources } from "@/features/palette/ui";
 import { settingsItems, settingsSections } from "@/features/settings/ui";
 import { chatTaskSource } from "./chatTaskSource";
 import { taskNoteSource } from "./noteTasks";
 import { tasksKeys } from "./keys";
 import { taskTarget } from "./openTargets";
+import { taskPaletteSource } from "./paletteSources";
 import { tasksView } from "./projectViews";
 import { projectTaskPromptItems, projectTaskPromptSection } from "./settingsSections";
 
@@ -24,6 +26,8 @@ export const contributes = [
   ...toolViewContributions(tasksView),
   // タスクを開く行き先（チャットの見出しの番号・状態のチップから。ツールパネルのタスクでその 1 件を開く）
   openTargets.item(taskTarget),
+  // ⌘K の「タスク」（全プロジェクトの番号の付いたタスク。↵ はツールパネル・⌘↵ はタスクの画面の別ウィンドウでその 1 件を開く）
+  paletteSources.item(taskPaletteSource),
   // チャットの右クリックの「タスクにつなぐ…」「ほかのタスクにつなぎ替える…」「タスクから外す」
   chatMenuActions.item({
     id: "tasks.link",

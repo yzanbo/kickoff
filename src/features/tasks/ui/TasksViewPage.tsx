@@ -1,17 +1,31 @@
 // tasks がプロジェクトの画面の表（projectViews）に出す画面の中身: 一覧と 1 件の画面を同じ欄で切り替える
+import { useEffect, useEffectEvent } from "react";
 import type { ProjectViewContext } from "@/features/projects/ui";
+import { useOpenedHere } from "@/features/palette/ui";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { TaskDetailView } from "./detail/TaskDetailView";
 import { TaskList } from "./list/TaskList";
 import { storage } from "./storage";
 import type { TaskNav } from "./taskNav";
+import { taskRecentRef } from "./taskRecent";
 
-/** 開いている 1 件は、チャットの右の欄ならチャットごと、ほか（ツールパネルとその別ウィンドウ）はプロジェクトごとに覚える */
-const openSettingOf = ({ place, chatId, project }: ProjectViewContext) =>
-  place === "chatSide" && chatId !== undefined ? storage.settings.chatOpen(chatId) : storage.settings.panelOpen(project.id);
+/** 開いている 1 件は、チャットの右の欄ならチャットごと、画面だけの別ウィンドウ・ほか（ツールパネルとその別ウィンドウ）はプロジェクトごとに別に覚える */
+const openSettingOf = ({ place, chatId, project, windowed }: ProjectViewContext) =>
+  place === "chatSide" && chatId !== undefined ? storage.settings.chatOpen(chatId) : windowed ? storage.settings.windowOpen(project.id) : storage.settings.panelOpen(project.id);
 
 export function TasksViewPage(props: ProjectViewContext) {
   const [open, setOpen] = useSetting(openSettingOf(props));
+  // ⌘K などから頼まれた 1 件を開く（1 回だけ。受けたら頼みを片付ける）
+  const requested = props.request?.kind === "task" ? props.request.number : null;
+  const take = useEffectEvent((number: number) => {
+    setOpen(number);
+    props.takeRequest?.();
+  });
+  useEffect(() => {
+    if (requested !== null) take(requested);
+  }, [requested]);
+  // 見せている 1 件は ⌘K の「いま見ているもの」にして、開いたことを覚える（閉じたツールパネル・裏のタブの中は数えない）
+  useOpenedHere(props.visible !== false && open > 0 ? taskRecentRef(props.project.id, open) : null);
   const nav: TaskNav = {
     projectId: props.project.id,
     openTask: setOpen,

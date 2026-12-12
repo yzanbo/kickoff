@@ -14,6 +14,7 @@ import { toolBarViewOrder } from "./toolBarViewsModel";
 import { useToolView } from "./toolView";
 import { inToolPanelWindow, openToolView } from "./toolViewOpenRequests";
 import { canOpenViewWindow, openViewWindow } from "./viewWindow";
+import type { ToolViewOpenRequest } from "./toolViewRequest";
 
 /** ツールバーのプロジェクト（App と同じ決め方: URL のプロジェクト。もうない・URL にないときはサイドバーで最後に選んでいたもの。なければ undefined） */
 export function useToolBarProject(): number | undefined {
@@ -57,11 +58,12 @@ export function useToolBarViews(projectId: number | undefined) {
 
 /**
  * ⌘K から画面を開く（開いていても閉じない）。開く所はツールバーのアイコンを押したときと同じ（ツールパネル。欄を別ウィンドウへ移していればそのウィンドウ、
- * 既定の動きが別ウィンドウならツールパネルの別ウィンドウ）。ほかのプロジェクトの画面なら、先にそのプロジェクトのボードへ移る。本体の欄に開いたら、ピントをその画面へ移す
+ * 既定の動きが別ウィンドウならツールパネルの別ウィンドウ）。ほかのプロジェクトの画面なら、先にそのプロジェクトのボードへ移る。本体の欄に開いたら、ピントをその画面へ移す。
+ * request があれば、その画面でその 1 件を開く（作業場所のあるものは、開く所のツールパネルをその作業場所に切り替える）
  */
-export function openViewFromPalette(projectId: number, view: string): void {
+export function openViewFromPalette(projectId: number, view: string, request: ToolViewOpenRequest | null = null): void {
   const toWindow = opensToolPanelWindow(readSetting(storage.settings.sideButtonAction));
-  openToolView(projectId, view, null, { toWindow });
+  openToolView(projectId, view, request, { toWindow });
   if (!toWindow && !sidePanelsHandedOut() && !inToolPanelWindow()) focusToolView(view);
 }
 
@@ -81,12 +83,17 @@ function focusToolView(view: string): void {
 
 /**
  * ⌘K の ⌘Enter・「別ウィンドウで開く」で画面を開く関数（開けない画面は undefined で、⌘Enter は Enter と同じ）。
- * ブラウザのほかは画面だけの新しいウィンドウ（画面ごとに 1 つで、もう開いていれば前に出す）、ブラウザはいま見ているタブをブラウザの別ウィンドウへ移す
+ * ブラウザのほかは画面だけの新しいウィンドウ（画面ごとに 1 つで、もう開いていれば前に出す。request があればその 1 件を開く）、
+ * ブラウザはいま見ているタブ browserTab をブラウザの別ウィンドウへ移す
  */
-export function viewWindowOpener(project: Pick<Project, "id" | "name">, view: string, browserTab: string | null): (() => void) | undefined {
+export function viewWindowOpener(
+  project: Pick<Project, "id" | "name">,
+  view: string,
+  { browserTab = null, request = null }: { browserTab?: string | null; request?: ToolViewOpenRequest | null } = {},
+): (() => void) | undefined {
   const def = projectViewOf(view);
   if (!def || !canPopout()) return undefined;
-  if (canOpenViewWindow(def)) return () => openViewWindow(project, def);
+  if (canOpenViewWindow(def)) return () => openViewWindow(project, def, request);
   if (browserTab === null) return undefined;
   const sideKey = panelKey("side", project.id);
   return () => popOutTab({ key: sideKey, closeTab: (key, opts) => closeTab(sideKey, key, opts) }, browserTab);

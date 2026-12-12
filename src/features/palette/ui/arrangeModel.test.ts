@@ -24,6 +24,15 @@ test("arrangePaletteItems: 使い方の点数を合い方の点数に足して�
   assert.deepEqual(keys(arrangePaletteItems(dkr, [], "dkr", (i) => (i.key === "y" ? 30 : 0))), ["y", "x"]);
 });
 
+test("arrangePaletteItems: ぴったりの行どうしは exactFirst の行を使い方によらず先にし、ぴったりでなければ印を見ない", () => {
+  // 同じ番号のタスク（よそのプロジェクトのほうをよく開いていても、ツールバーのプロジェクトのものが先）
+  const tasks: PaletteGroup[] = [{ id: "tasks", items: [item("other", "ログインを直す", { aliases: ["0063", "63"] }), item("mine", "⌘K で探す", { aliases: ["0063", "63"], exactFirst: true })] }];
+  assert.deepEqual(keys(arrangePaletteItems(tasks, [], "63", (i) => (i.key === "other" ? 30 : 0))), ["mine", "other"]);
+  assert.deepEqual(keys(arrangePaletteItems(tasks, [], "0063")), ["mine", "other"]);
+  // 頭から合うだけのとき（「6」）は印より使い方で並べる
+  assert.deepEqual(keys(arrangePaletteItems(tasks, [], "6", (i) => (i.key === "other" ? 30 : 0))), ["other", "mine"]);
+});
+
 test("arrangePaletteItems: 種類の順でなく合い方の点数の順に並べ、名前がぴったりのものは必ず先頭", () => {
   const groups: PaletteGroup[] = [
     { id: "project", items: [item("p-docker-notes", "docker の設定のメモ"), item("p-kickoff", "kickoff")] },
