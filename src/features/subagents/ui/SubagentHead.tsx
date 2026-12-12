@@ -17,7 +17,7 @@ import { childrenOf, latestActivity } from "@/features/subagents/ui/model/subage
 
 /*
  * サブエージェントの見出しの部品（流れの中のカード SubagentCard と、右の欄のサブエージェントの画面 SubagentScreen で共通）:
- * 「サブエージェント」のバッジ・中で起動したサブエージェントのチップと行・開始〜終了の時刻・いまの動き・終わったもののまとめ・見出しの右の行き先のボタン
+ * 「サブ」のバッジ・中で起動したサブエージェントのチップと行・開始〜終了の時刻・いまの動き・終わったもののまとめ・見出しの右の行き先のボタン
  */
 
 /** 中で起動したサブエージェントのチップに並べる点の数（多ければ「+n」） */
@@ -26,7 +26,7 @@ const MAX_CHILD_DOTS = 5;
 const MAX_CHILD_ROWS = 3;
 
 /**
- * 名前の前の「サブエージェント」のバッジ（そのサブエージェントの色）。サブエージェントの中で起動したもの（入れ子）は頭に「↳」を付け、
+ * 名前の前の「サブ」のバッジ（そのサブエージェントの色。見出しを名前に譲るため短く呼ぶ。乗せたときの文では略さない）。サブエージェントの中で起動したもの（入れ子）は頭に「↳」を付け、
  * 乗せると、どのサブエージェントの中で起動したかを出す（深さの数ではなく、起動したサブエージェントの名前で。深さは右の欄の階層・乗せたときの道筋で見る）
  */
 export function SubagentKind({ entry, view }: { entry: SubagentEntry; view: SubagentsView }) {
@@ -34,7 +34,7 @@ export function SubagentKind({ entry, view }: { entry: SubagentEntry; view: Suba
   return (
     <span className={cx("subagent-kind tag", parent && "nested")} title={parent ? `「${parent.description}」の中で起動したサブエージェント` : "メインエージェントが起動したサブエージェント"}>
       {parent && <CornerDownRight size={11} aria-hidden />}
-      <span className="subagent-kind-text">サブエージェント</span>
+      <span className="subagent-kind-text">サブ</span>
     </span>
   );
 }

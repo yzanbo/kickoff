@@ -214,7 +214,7 @@ scripts/  docs/    道具と文書
 | フィード | `FeedItem` | 全プロジェクトの画面のチャットごとの返答 |
 | チャットの状態 | `chatStateOf`・`STATE_STRENGTH` | 印・色・文の決まりは 1 つの表 |
 | 急ぎの順 | `URGENCY_ORDER`・`STATE_ORDER` | ボード・スマホの順。失敗は既読の後 |
-| メインエージェント / サブエージェント | `SubagentEntry`・`subagentTree` | サブの上は「起動したエージェント」 |
+| メインエージェント / サブエージェント | `SubagentEntry`・`subagentTree` | サブの上は「起動したエージェント」。カードの名前の前のバッジだけ「サブ」と略す |
 | AI | `ProviderId`・`AgentProvider` | チャットを動かす CLI。チャットごとに決める |
 | AI によってできること | `ProviderCapability` | できないものは理由を出す |
 | AI を替えて続ける | `providerHandoff`・`chat_provider_sessions` | 会話を別の AI に引き継ぐ |
