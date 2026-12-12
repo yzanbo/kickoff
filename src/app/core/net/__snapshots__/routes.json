@@ -300,6 +300,18 @@
     "device": "open"
   },
   {
+    "route": "GET /api/projects/:projectId/ci/lookup",
+    "device": "none"
+  },
+  {
+    "route": "GET /api/projects/:projectId/ci/pages",
+    "device": "none"
+  },
+  {
+    "route": "GET /api/projects/:projectId/ci/seen",
+    "device": "none"
+  },
+  {
     "route": "GET /api/projects/:projectId/db-connections",
     "device": "none"
   },
@@ -462,6 +474,18 @@
   {
     "route": "GET /api/projects/:projectId/git/worktrees/info",
     "device": "open"
+  },
+  {
+    "route": "GET /api/projects/:projectId/github/find",
+    "device": "none"
+  },
+  {
+    "route": "GET /api/projects/:projectId/github/lookup",
+    "device": "none"
+  },
+  {
+    "route": "GET /api/projects/:projectId/github/seen",
+    "device": "none"
   },
   {
     "route": "GET /api/projects/:projectId/groups",

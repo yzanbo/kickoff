@@ -60,7 +60,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       {/* 持ち主の節が投げても（描き直しが止まらないときも）、その節だけを出さずに ⌘K は使えるままにする。打ち直したら試し直す */}
       {p.sources.filter(isView).map((s) => (
         <RenderBoundary key={s.id} resetKey={p.viewQuery} fallback={null}>
-          <ViewRows id={s.id} enabled={p.targets.includes(s.id)} query={p.viewQuery} onSection={p.reportSection} />
+          <ViewRows id={s.id} enabled={p.targets.includes(s.id)} query={p.viewQuery} wanted={p.wantedOf(s.id)} onSection={p.reportSection} />
         </RenderBoundary>
       ))}
       {items.length === 0 && !p.texts.loading && !p.sectionsLoading && <li className="palette-empty">{p.typed ? "見つかりません" : "最近開いたものはまだありません（打って探せます）"}</li>}
@@ -96,8 +96,8 @@ function NamedRows({ id, enabled, query, onItems }: { id: string; enabled: boole
 }
 
 /** 画面の中のもので探す対象 1 つの節を読み、描く前に ⌘K へ渡す（何も描かない。hook は対象ごとに 1 つ） */
-function ViewRows({ id, enabled, query, onSection }: { id: string; enabled: boolean; query: string; onSection: (id: string, section: PaletteSection) => void }) {
-  const section = useViewSection(id, enabled, query);
+function ViewRows({ id, enabled, query, wanted, onSection }: { id: string; enabled: boolean; query: string; wanted: number; onSection: (id: string, section: PaletteSection) => void }) {
+  const section = useViewSection(id, enabled, query, wanted);
   useLayoutEffect(() => onSection(id, section), [id, section, onSection]);
   return null;
 }

@@ -3,7 +3,7 @@
 // 外の CI（CircleCI・Vercel など）は GitHub に来る成否とリンクだけを並べる。中身は DB に持たない（知らせた実行だけ覚える）
 import type { GitHubRemote } from "@shared/git/types";
 import type { GitWorktree } from "@shared/foundation/workplace";
-import type { CiFailedLog, CiFailure, CiJobLog, CiRun, CiRunDetail, CiRunList, CiRunWorktree } from "@shared/github/ciTypes";
+import { CI_PALETTE_PAGE_SIZE, type CiFailedLog, type CiFailure, type CiJobLog, type CiRun, type CiRunDetail, type CiRunList, type CiRunPage, type CiRunWorktree, type CiSeenRuns } from "@shared/github/ciTypes";
 import type { Project } from "@shared/projects/types";
 import type { GitHubStores } from "./db/stores";
 import { Invalid, NotFound } from "@/foundation/core/errors";
@@ -12,12 +12,15 @@ import { readGitHubRemotes } from "./target";
 import { isGitWorkTree } from "@/foundation/core/workplace/reads";
 import { listWorktrees } from "@/foundation/core/workplace/worktrees";
 import { ttlCache } from "@/foundation/core/system/ttlCache";
+import { emptyWithoutRemote, SeenItems } from "./seen";
 import type { GitHubContext } from "./ghApi";
 import type { GitHubService } from "./service";
 import { failuresToNotify, parseRunLog, stepLogsOf, stripAnsi, toCiJob, toCiRun, toExternalChecks } from "./ciNormalize";
 
 /** 一覧の実行の数（新しいほうから） */
 const CI_RUNS_PAGE = 50;
+/** ⌘K がすぐ出すために覚える、最後に読んだ実行の数（連携先ごと） */
+const CI_SEEN_MAX = 1000;
 /** 外の CI を聞くブランチの数の上限（作業場所が多くても、聞きすぎない） */
 const EXTERNAL_BRANCHES_MAX = 8;
 /** 失敗を知らせるのは、終わってからこの間のものだけ（入れたときに、ずっと前の失敗をまとめて知らせない） */
@@ -35,6 +38,8 @@ interface CiServiceOptions {
 export class CiService {
   /** 既定のブランチ（リポジトリごとに 10 分覚える） */
   private readonly defaults = ttlCache<string, string | null>({ ms: 10 * 60_000 });
+  /** 最後に読んだ実行（キーは GitHubContext.key。一覧・中身・⌘K の頁で読んだもの。⌘K が GitHub に聞かずに読む） */
+  private readonly seen = new SeenItems<CiRun>((run) => String(run.id), CI_SEEN_MAX);
 
   constructor(
     private readonly github: GitHubService,
@@ -64,7 +69,9 @@ export class CiService {
 
   private async runsOf(ctx: GitHubContext): Promise<CiRun[]> {
     const body = (await ctx.api.rest(`repos/${ctx.repo}/actions/runs?per_page=${CI_RUNS_PAGE}`)).body as { workflow_runs?: unknown[] } | null;
-    return (body?.workflow_runs ?? []).map(toCiRun);
+    const runs = (body?.workflow_runs ?? []).map(toCiRun);
+    this.seen.add(ctx.key, runs);
+    return runs;
   }
 
   /** CI の画面の一覧: Actions の実行（新しい 50 件）と、見張っているブランチの先頭のコミットの外の CI */
@@ -91,7 +98,34 @@ export class CiService {
   private async runOf(ctx: GitHubContext, runId: number): Promise<CiRun> {
     const res = await ctx.api.rest(`repos/${ctx.repo}/actions/runs/${runId}`).catch(() => null);
     if (!res?.body) throw new NotFound(`${ctx.repo} に実行 ${runId} はありません`);
-    return toCiRun(res.body);
+    const run = toCiRun(res.body);
+    this.seen.add(ctx.key, [run]);
+    return run;
+  }
+
+  /** ⌘K: 最後に読んだ実行（GitHub に聞かない。読んだのが新しいものが先。連携先がなければ repo が null で空） */
+  seenRuns(project: Project): Promise<CiSeenRuns> {
+    return this.github.within(project, async (ctx) => ({ repo: ctx.repo, runs: this.seen.list(ctx.key) })).catch((e: unknown) => ({ repo: null, runs: emptyWithoutRemote(e) }));
+  }
+
+  /** ⌘K: 実行を新しいほうから 1 頁（文で探す API がないので、⌘K が読んだ分の中で照合する） */
+  runsPage(project: Project, page: number): Promise<CiRunPage> {
+    return this.github.within(project, async (ctx) => {
+      const body = (await ctx.api.rest(`repos/${ctx.repo}/actions/runs?per_page=${CI_PALETTE_PAGE_SIZE}&page=${page}`)).body as { total_count?: unknown; workflow_runs?: unknown[] } | null;
+      const runs = (body?.workflow_runs ?? []).map(toCiRun);
+      this.seen.add(ctx.key, runs);
+      return { runs, page, total: Number(body?.total_count ?? 0), fetched_at: new Date(this.now()).toISOString() };
+    });
+  }
+
+  /** ⌘K の最近開いたもの: ID で引く（覚えたものから。なければ 1 件ずつ GitHub に聞き、聞けなかったものは返さない） */
+  lookupRuns(project: Project, ids: readonly number[]): Promise<CiRun[]> {
+    return this.github
+      .within(project, async (ctx) => {
+        await Promise.all(ids.filter((id) => !this.seen.get(ctx.key, String(id))).map((id) => this.runOf(ctx, id).catch(() => null)));
+        return ids.flatMap((id) => this.seen.get(ctx.key, String(id)) ?? []);
+      })
+      .catch(emptyWithoutRemote);
   }
 
   /** 実行の中身（ジョブとステップ。最後の試みの分。ジョブの一覧は配列でなく { jobs } の形で返るので、1 ページ 100 件まで） */

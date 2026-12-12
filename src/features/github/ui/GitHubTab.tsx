@@ -23,6 +23,8 @@ import { GitHubItemRow } from "./GitHubItemRow";
 import { githubListUrl, githubRepoUrl } from "./githubLinks";
 import { useGitHubList } from "./useGitHubList";
 import { parseGitHubSelected } from "./openGitHubItem";
+import { useShownHere } from "@/features/palette/ui";
+import { githubItemRecentRef } from "./githubPaletteModel";
 import { useLinkOpener } from "@/foundation/ui/external/LinkOpenerProvider";
 import { ExternalAnchor } from "@/foundation/ui/external/ExternalAnchor";
 
@@ -34,19 +36,21 @@ export const DETAIL_MIN_WIDTH = 440;
  * プロジェクトの「GitHub」の画面: 左に issue｜PR の一覧と絞り込み、右に開いたものの中身。
  * 連携先・アカウントはプロジェクトの設定の「GitHub」のとおり。使えなければ（remote がない・gh がない・ログインしていない）理由と直し方を出す
  */
-export function GitHubTab({ projectId }: { projectId: number }) {
+export function GitHubTab({ projectId, visible }: { projectId: number; visible: boolean }) {
   return (
     <GitHubConnectionGate projectId={projectId} icon={GitPullRequest} text={GITHUB_GATE_TEXT}>
-      {({ host, repo }) => <GitHubBrowser projectId={projectId} host={host} repo={repo} />}
+      {({ host, repo }) => <GitHubBrowser projectId={projectId} host={host} repo={repo} visible={visible} />}
     </GitHubConnectionGate>
   );
 }
 
-function GitHubBrowser({ projectId, host, repo }: { projectId: number; host: string; repo: string }) {
+function GitHubBrowser({ projectId, host, repo, visible }: { projectId: number; host: string; repo: string; visible: boolean }) {
   const link = useLinkOpener();
   const [filters, setFilters] = useSetting(storage.settings.filters(projectId));
   const [selectedText, setSelectedText] = useSetting(storage.settings.selected(projectId));
   const selected = parseGitHubSelected(selectedText);
+  // 開いているものを見せている間は、⌘K の「いま見ているもの」にする（最近開いたものに覚えるのは ⌘K から開いたときだけ）
+  useShownHere(visible && selected ? githubItemRecentRef(projectId, selected) : null);
   const filter = filters[filters.kind];
   const list = useGitHubList(projectId, filter);
   const meta = useQuery(["github.meta", projectId], () => githubApi.githubMeta(projectId));

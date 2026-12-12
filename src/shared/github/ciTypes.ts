@@ -52,6 +52,28 @@ export interface CiExternalCheck {
   updated_at: string | null;
 }
 
+/** ⌘K が読む CI の実行の 1 頁の数（GitHub の 1 頁の上限）と、読む頁の上限（新しい 1,000 件まで） */
+export const CI_PALETTE_PAGE_SIZE = 100;
+export const CI_PALETTE_PAGES = 10;
+
+/** ⌘K の CI の実行の行のもと（ID で引いたもの） */
+export interface CiRunSet {
+  runs: CiRun[];
+}
+
+/** ⌘K の最後に読んだ CI の実行（repo は連携先。GitHub の remote がなければ null で、⌘K は GitHub に聞かない） */
+export interface CiSeenRuns extends CiRunSet {
+  repo: string | null;
+}
+
+/** 実行の一覧の 1 頁（⌘K。新しいほうから。total は GitHub にある実行の数） */
+export interface CiRunPage {
+  runs: CiRun[];
+  page: number;
+  total: number;
+  fetched_at: string;
+}
+
 /** CI の画面の一覧 */
 export interface CiRunList {
   runs: CiRun[];

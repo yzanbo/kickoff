@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { GitHubListFilter } from "./types";
-import { defaultGitHubFilter, githubMineQueries, githubSearchQuery, githubSearchText, mineFiltersFor, parseGitHubSearchText, searchValue } from "./searchQuery";
+import { defaultGitHubFilter, githubFindQuery, githubMineQueries, githubSearchQuery, githubSearchText, mineFiltersFor, parseGitHubSearchText, searchValue } from "./searchQuery";
 
 test("githubSearchQuery: 既定は開いているもの・更新が新しい順", () => {
   assert.equal(githubSearchQuery("o/r", defaultGitHubFilter("issue")), "repo:o/r is:issue is:open sort:updated-desc");
@@ -100,4 +100,11 @@ test("parseGitHubSearchText: チップの文に戻すと同じ絞り込みにな
     { ...defaultGitHubFilter("issue"), state: "all", milestones: ["m1", "m2"], text: "-label:wontfix" },
   ];
   for (const f of filters) assert.deepEqual(parseGitHubSearchText(f.kind, githubSearchText(f)), f);
+});
+
+test("githubFindQuery: 連携先のその種類から状態を問わずに探し、打った言葉の検索の語・かっこ・OR は外す", () => {
+  assert.equal(githubFindQuery("o/r", "pr", "  fix   login "), "repo:o/r is:pr fix login");
+  assert.equal(githubFindQuery("o/r", "issue", "#12"), "repo:o/r is:issue 12");
+  assert.equal(githubFindQuery("o/r", "pr", 'a OR repo:x/y (b) "c d" NOT e'), "repo:o/r is:pr a repox/y b c d e");
+  assert.equal(githubFindQuery("o/r", "issue", "   "), "repo:o/r is:issue");
 });

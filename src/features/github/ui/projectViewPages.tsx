@@ -3,5 +3,5 @@ import type { ProjectViewContext } from "@/features/projects/ui";
 import { CiTab } from "./ci/CiTab";
 import { GitHubTab } from "./GitHubTab";
 
-export const GitHubViewPage = ({ project }: ProjectViewContext) => <GitHubTab key={project.id} projectId={project.id} />;
-export const CiViewPage = ({ project }: ProjectViewContext) => <CiTab key={project.id} projectId={project.id} />;
+export const GitHubViewPage = ({ project, visible = true }: ProjectViewContext) => <GitHubTab key={project.id} projectId={project.id} visible={visible} />;
+export const CiViewPage = ({ project, visible = true }: ProjectViewContext) => <CiTab key={project.id} projectId={project.id} visible={visible} />;

@@ -1,6 +1,6 @@
 // ⌘K の状態と操作（描くのは ./CommandPalette.tsx）: 打った言葉・ピル・探す対象ごとの行・画面の中のものの節・中の文の結果・並べた行・
 // 選んだときの動き（Enter・⌘Enter・右クリック・「キーを付ける」）
-import { useEffect, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { matchKeyOf } from "@/foundation/ui/commands";
 import { useDebouncedSearch } from "@/foundation/ui/hooks/useDebouncedSearch";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
@@ -18,7 +18,7 @@ import { recentItems } from "./recentItems";
 import { recentKey, usageBoosts } from "./recentModel";
 import { forgetOpened, recordOpened, recordPicked, useShownKeys } from "./recents";
 import { rowActions, type RowAction } from "./rowModel";
-import { FEW_SIZE, viewQueryOf, type SectionSize } from "./sectionModel";
+import { FEW_SIZE, sectionLimit, viewQueryOf, type SectionSize } from "./sectionModel";
 import { familyOf, paletteSources, type PaletteNamedSource, type PaletteSection, type PaletteSource, type PaletteTextSource, type PaletteViewSource } from "./sources";
 import { storage } from "./storage";
 import { viewSectionRows } from "./viewSections";
@@ -27,6 +27,8 @@ export const isNamed = (s: PaletteSource): s is PaletteNamedSource => "useItems"
 export const isView = (s: PaletteSource): s is PaletteViewSource => "useSection" in s;
 const isText = (s: PaletteSource): s is PaletteTextSource => "search" in s;
 const NO_SECTION: PaletteSection = { items: [] };
+/** 行の鍵をつなぐ印（鍵に入らない文字。並びが変わったかを 1 つの文字列で比べる） */
+const KEY_SEPARATOR = "\u0000";
 
 export function usePaletteState() {
   const sources = paletteSources.items();
@@ -47,6 +49,7 @@ export function usePaletteState() {
   const [sectionBy, setSectionBy] = useState<Record<string, PaletteSection>>({});
   const reportSection = (id: string, section: PaletteSection) => setSectionBy((prev) => (prev[id] === section ? prev : { ...prev, [id]: section }));
   const [sizes, setSizes] = useState<Record<string, SectionSize>>({});
+  const sizeOf = (id: string): SectionSize => sizes[id] ?? FEW_SIZE;
   const viewQuery = viewQueryOf(query);
   // 中身の文で探す対象（入力が止まってから、選んだ対象をまとめて探す。選んでいなければ探さない）
   const textSources = sources.filter(isText).filter((s) => targets.includes(s.id));
@@ -86,7 +89,7 @@ export function usePaletteState() {
     const view = viewSectionRows(sections, viewQuery, {
       start: names.length,
       boost,
-      sizeOf: (id) => sizes[id] ?? FEW_SIZE,
+      sizeOf,
       onSize: (id, size) => setSizes((prev) => ({ ...prev, [id]: size })),
     });
     return { items: [...names, ...view.items, ...texts.results], heads: new Map(view.heads) };
@@ -108,7 +111,28 @@ export function usePaletteState() {
     else if (item.route) navigate(item.route);
   }
   const nav = useRovingList({ mode: "activeDescendant", keys: items, onPick: (item) => go(item) });
-  useEffect(() => nav.setIndex(0), [query, targetKey]);
+  // 選んでいる行を鍵で覚える: 打った言葉・ピルを変えたら先頭へ。行があとから届いて（GitHub の検索・読み込みの終わった節など）並びが変わったら、
+  // 同じ行を選び続ける（その行がなくなったら位置のまま）。描く前（useLayoutEffect）に直すので、ずれた選び方を一度描いてしまうことはない
+  const order = items.map((item) => item.key).join(KEY_SEPARATOR);
+  const selected = items.at(nav.index)?.key;
+  const setIndex = nav.setIndex;
+  const held = useRef({ query, targetKey, order, selected });
+  useLayoutEffect(() => {
+    const prev = held.current;
+    const keys = order === "" ? [] : order.split(KEY_SEPARATOR);
+    if (prev.query !== query || prev.targetKey !== targetKey) {
+      held.current = { query, targetKey, order, selected: keys.at(0) };
+      setIndex(0);
+      return;
+    }
+    const at = prev.order !== order && prev.selected !== undefined ? keys.indexOf(prev.selected) : -1;
+    if (at >= 0) {
+      held.current = { query, targetKey, order, selected: prev.selected };
+      setIndex(at);
+      return;
+    }
+    held.current = { query, targetKey, order, selected };
+  }, [query, targetKey, order, selected, setIndex]);
   // 入力欄の ⌘Enter: 選んでいる行を別ウィンドウで（↑↓・Enter は nav が受ける）
   const onInputKey = (e: KeyboardEvent<HTMLInputElement>): boolean => {
     if (!matchKeyOf(e, paletteKeys.openInWindow)) return false;
@@ -144,5 +168,7 @@ export function usePaletteState() {
     .filter((s) => targets.includes(s.id))
     .map((s) => s.label)
     .join("・")}を検索`;
-  return { sources, query, setQuery, viewQuery, typed, modal, pillSources, targets, togglePills, report, reportSection, texts, sectionsLoading, items, heads, go, nav, onInputKey, bindKey, openMenu, rowMenu, placeholder };
+  /** 画面の中のものの節に出したい数（続きを持ち主が読む節は、ここまで読み足す） */
+  const wantedOf = (id: string): number => sectionLimit(sizeOf(id));
+  return { sources, query, setQuery, viewQuery, typed, modal, pillSources, targets, togglePills, report, reportSection, wantedOf, texts, sectionsLoading, items, heads, go, nav, onInputKey, bindKey, openMenu, rowMenu, placeholder };
 }

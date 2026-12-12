@@ -25,6 +25,13 @@ export const SEARCH_QUERY = `query($q: String!, $first: Int!, $after: String) {
   }
 }`;
 
+/** 番号で引く（⌘K の最近開いたもの。番号ごとに別名 n<番号>。issue か PR かは答えの __typename で分かる。numbers は確かめた正の整数） */
+export const lookupQuery = (numbers: readonly number[]): string => `query($owner: String!, $name: String!) {
+  repository(owner: $owner, name: $name) {
+    ${numbers.map((n) => `n${n}: issueOrPullRequest(number: ${n}) { ${ITEM_FIELDS} }`).join("\n    ")}
+  }
+}`;
+
 /**
  * 全 GitHub の「自分に関わるもの」（いくつものリポジトリをまとめた検索。どのリポジトリのものかも読む。q は @shared/github/searchQuery の githubMineQueries）。
  * 作成・担当のバッジのために自分のログイン名を、答えから分からない役割（roles。変数の名前と答えの別名は役割の名前）は同じ頼みの中の別名の検索で

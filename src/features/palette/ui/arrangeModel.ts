@@ -70,3 +70,23 @@ export function arrangePaletteItems(groups: readonly PaletteGroup[], query: stri
 export function rankPaletteItems(items: readonly PaletteItem[], query: string, boost: (item: PaletteItem) => number = NO_BOOST): PaletteItem[] {
   return scoreItems(items, query, boost, 0).map((s) => s.item);
 }
+
+/** 打った言葉に当たる行の数（最近開いたものにだけ出す行は数えない。読んだ分の中で照合する節（CI の実行）の持ち主が、続きを読み足すかを決める） */
+export function matchedCount(items: readonly PaletteItem[], query: string): number {
+  const matchOf = nameMatcher(query);
+  return items.reduce((n, item) => (!item.recentOnly && matchOf(targetOf(item)) ? n + 1 : n), 0);
+}
+
+/**
+ * 画面の中のものの節 1 つの行: 照合した行を点数の順に、その下に持ち主がほかで見つけた行（foundOutside。GitHub の検索）を届いた順に
+ * （あとから届いても上の行を動かさない）。同じ鍵の行が照合で当たっていれば照合した行のほうを出す。最近開いたものにだけ出す行は除く
+ */
+export function sectionRows(items: readonly PaletteItem[], query: string, boost: (item: PaletteItem) => number = NO_BOOST): PaletteItem[] {
+  const ranked = rankPaletteItems(
+    items.filter((i) => !i.recentOnly && !i.foundOutside),
+    query,
+    boost,
+  );
+  const matched = new Set(ranked.map((i) => i.key));
+  return [...ranked, ...items.filter((i) => i.foundOutside === true && !i.recentOnly && !matched.has(i.key))];
+}

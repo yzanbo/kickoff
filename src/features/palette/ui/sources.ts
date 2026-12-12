@@ -31,16 +31,22 @@ export interface PaletteSection {
   loading?: boolean;
   /** 見出しの右の注意（上限で止まったなど） */
   note?: string;
+  /**
+   * まだ読んでいない続き（GitHub の検索・CI の実行。数が分からなければ null・続きがなければ省く）。あれば「すべて表示」を出し、
+   * 広げると useSection の wanted が増えるので、持ち主がそこまで続きを読む
+   */
+  unread?: number | null;
 }
 
 /**
  * 画面の中のもので探す対象（ファイル・コミットなど）: 節を返す hook（enabled の間だけ読み込む）。打った言葉が 2 文字以上のときだけ、名前の行の下に
  * 種類ごとの見出しを付けて出す（query はそれより短ければ空。サーバーに聞く対象は空なら聞かない。絞り込みと点数は ⌘K がする）。
+ * wanted は節に出したい数（3 件・20 件・すべて表示で描いている数）で、続きを持ち主が読む対象（unread を返すもの）だけが使う。
  * 何も打たないときは、最近開いたものの行を引くのに使う。ピルの仲間は画面の中。
  * 返す節は中身が変わったときだけ別の値にする（描くたびに作り直すと ⌘K が描き直し続ける。useQuery の結果の組は描くたびに変わるので、data などの値だけを使う）
  */
 export interface PaletteViewSource extends PaletteSourceBase {
-  useSection(enabled: boolean, query: string): PaletteSection;
+  useSection(enabled: boolean, query: string, wanted: number): PaletteSection;
 }
 
 /** 中身の文で探す対象: 入力が止まってから探す（古い入力の結果は捨てる。失敗は 0 件）。ピルの仲間は中の文 */
@@ -64,8 +70,8 @@ export function useNamedSourceItems(id: string, enabled: boolean, query: string)
 }
 
 /** 画面の中のもので探す対象の hook（id で引く。対象ごとの部品が 1 つずつ呼ぶ） */
-export function useViewSection(id: string, enabled: boolean, query: string): PaletteSection {
+export function useViewSection(id: string, enabled: boolean, query: string, wanted: number): PaletteSection {
   const source = paletteSources.items().find((s): s is PaletteViewSource => s.id === id && "useSection" in s);
   if (!source) throw new Error(`⌘K の探す対象 ${id} がありません`);
-  return source.useSection(enabled, query);
+  return source.useSection(enabled, query, wanted);
 }

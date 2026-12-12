@@ -23,6 +23,7 @@ import { githubRoutes } from "./routes/github";
 import { worktreePrRoutes } from "./routes/worktreePrs";
 import { prRoutes } from "./routes/pulls";
 import { mineRoutes } from "./routes/mine";
+import { paletteRoutes } from "./routes/palette";
 import { createGitHubStores } from "./db/stores";
 
 export type { WorktreePrWatch } from "./prWatch";
@@ -126,6 +127,7 @@ export function createGitHub(
     routes: [
       prRoutes({ store, git: deps.git, projectParam: deps.projects.param }),
       mineRoutes({ store, mine }),
+      paletteRoutes({ github, ci, projectParam: deps.projects.param }),
       worktreePrRoutes({ store, prWatch, cleanup, projectParam: deps.projects.param }),
       {
         legacy: (app) => {

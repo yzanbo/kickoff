@@ -23,6 +23,8 @@ import { githubDescriber } from "./viewDescriber";
 import { allGitHubUserView } from "./allGitHub/allGitHubUserView";
 import { userViewAllViews } from "@/features/userView/ui";
 import { githubKeys } from "./keys";
+import { paletteSources } from "@/features/palette/ui";
+import { githubPaletteSources } from "./paletteSources";
 
 export const contributes = [
   // 消したプロジェクトのコメント・issue の書きかけを片付ける
@@ -52,4 +54,6 @@ export const contributes = [
   userViewAllViews.item(allGitHubUserView),
   // その場所だけで効くキー（Markdown の欄で送る・検索の欄・ワークツリーの PR の印）
   ...keyItems(githubKeys),
+  // ⌘K の PR・Issue・CI の実行（画面の中の仲間・初めは OFF）
+  ...githubPaletteSources.map((s) => paletteSources.item(s)),
 ];

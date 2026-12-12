@@ -17,6 +17,7 @@ import { checkoutPullMain, checkoutPullWorktree } from "./pullWorktree";
 import { ttlCache } from "@/foundation/core/system/ttlCache";
 import { ghApi, type GitHubApi, type GitHubContext } from "./ghApi";
 import { readRepoImage } from "./repoImage";
+import { SeenItems } from "./seen";
 import { DETAIL_QUERY, META_QUERY, SEARCH_QUERY, TIMELINE_MAX_PAGES, TIMELINE_MORE_QUERY, VIEWER_QUERY } from "./queries";
 import { approvalCount, connectionNodes, nextCursor, toCheck, toItem, toLinkedPulls, toMergeAbility, toMergeState, toPullFile, toThreads, toTimeline, toUser, toViewer } from "./normalize";
 
@@ -27,6 +28,8 @@ const LIST_KEEP_MS = 5 * 60_000;
 /** 中身を覚えておく間と数（開き直したときのつなぎの表示だけに使う） */
 const DETAIL_KEEP_MS = 10 * 60_000;
 const DETAIL_KEEP_MAX = 50;
+/** ⌘K がすぐ出すために覚える、最後に読んだ issue・PR の数（連携先ごと） */
+const SEEN_ITEMS_MAX = 500;
 /** PR の変更したファイルを読む上限（100 件ずつ 30 回 = GitHub の 3,000 件） */
 const FILE_PAGES = 30;
 
@@ -56,6 +59,8 @@ export class GitHubService {
   private readonly metas = ttlCache<string, GitHubRepoMeta>({ ms: 5 * 60_000 });
   /** 最後に取った中身（キーはプロジェクト・アカウント・選んだ remote・種類・番号） */
   private readonly details = ttlCache<string, GitHubIssueDetail | GitHubPullDetail>({ ms: DETAIL_KEEP_MS, max: DETAIL_KEEP_MAX, clock: this.clock });
+  /** 最後に読んだ issue・PR（キーは GitHubContext.key。一覧・⌘K の検索で読んだもの。⌘K が GitHub に聞かずに読む = palette.ts） */
+  readonly seen = new SeenItems<GitHubItem>(githubItemKey, SEEN_ITEMS_MAX);
 
   /** remoteGit は PR のブランチを取ってくる git（Kernel.workplace.git。CI の画面の「（ブランチ名）で直す」も使う） */
   constructor(private readonly opts: GitHubServiceOptions, readonly remoteGit: RemoteGit) {}
@@ -136,10 +141,13 @@ export class GitHubService {
     });
   }
 
-  private async search(ctx: GitHubContext, q: string, after: string | null): Promise<GitHubItemPage> {
+  /** 検索の 1 頁（一覧と ⌘K の検索 palette.ts。読んだものは seen に足す） */
+  async search(ctx: GitHubContext, q: string, after: string | null): Promise<GitHubItemPage> {
     const data = await ctx.api.graphql<{ search: { issueCount: number; pageInfo: unknown; nodes: unknown[] } }>(SEARCH_QUERY, { q, first: GITHUB_PAGE_SIZE, after });
+    const items = (data.search.nodes ?? []).map(toItem).filter((i): i is GitHubItem => i !== null);
+    this.seen.add(ctx.key, items);
     return {
-      items: (data.search.nodes ?? []).map(toItem).filter((i): i is GitHubItem => i !== null),
+      items,
       total: data.search.issueCount ?? 0,
       cursor: nextCursor(data.search),
       fetched_at: this.fetchedAt(),
@@ -265,6 +273,9 @@ export class GitHubService {
     });
   }
 }
+
+/** issue・PR を指す文字（「pr:12」。最後に読んだもののキー・⌘K の番号で引くクエリ） */
+export const githubItemKey = (item: Pick<GitHubItem, "kind" | "number">): string => `${item.kind}:${item.number}`;
 
 /** 覚えた中身のキー（連携先を聞かずに引けるよう、プロジェクトの選択から作る。アカウント・remote を変えたら別のもの） */
 const detailKey = (project: Project, kind: GitHubKind, number: number) => `${project.id}:${project.github_account ?? ""}:${project.github_remote ?? ""}:${kind}:${number}`;

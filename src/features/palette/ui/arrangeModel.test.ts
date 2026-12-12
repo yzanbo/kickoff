@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { PaletteItem } from "./paletteItem";
-import { arrangePaletteItems, GROUP_LIMIT, rankPaletteItems, type PaletteGroup } from "./arrangeModel";
+import { arrangePaletteItems, GROUP_LIMIT, matchedCount, rankPaletteItems, sectionRows, type PaletteGroup } from "./arrangeModel";
 
 const item = (key: string, text: string, extra: Partial<PaletteItem> = {}): PaletteItem => ({ key, label: text, text, hint: "", icon: null, ...extra });
 const keys = (items: readonly PaletteItem[]) => items.map((i) => i.key);
@@ -92,4 +92,20 @@ test("rankPaletteItems: 節の中も同じ点数の順（ぴったりが先頭�
   assert.deepEqual(keys(ranked.slice(0, 2)), ["exact", "f5"]);
   // パスで当てる（名前と同じ重さ）
   assert.deepEqual(keys(rankPaletteItems(files.slice(0, 3), "src/login1")), ["f1"]);
+});
+
+test("sectionRows: 照合した行の下に、ほかで見つけた行（GitHub の検索）を届いた順に足す（照合で当たった同じ鍵の行・最近開いたものだけの行は出さない）", () => {
+  const found = (key: string, text: string): PaletteItem => ({ ...item(key, text), foundOutside: true });
+  const rows = sectionRows([item("a", "login fix"), item("b", "readme"), found("z", "本文で当たった"), found("a", "login fix"), found("y", "logout"), { ...item("r", "login old"), recentOnly: true }], "login");
+  assert.deepEqual(keys(rows), ["a", "z", "y"]);
+  // 照合した行が増えても、ほかで見つけた行はその下に届いた順のまま
+  assert.deepEqual(keys(sectionRows([found("z", "x"), found("y", "y"), item("c", "login")], "login")), ["c", "z", "y"]);
+});
+
+test("matchedCount: 節に出す行と同じ照合で当たる行を数える（最近開いたものだけの行は数えない）", () => {
+  const items = [item("a", "deploy web"), item("b", "テストを足す", { aliases: ["CI #12"] }), item("c", "deploy api", { recentOnly: true }), item("d", "lint")];
+  assert.equal(matchedCount(items, "deploy"), 1);
+  assert.equal(matchedCount(items, "#12"), 1);
+  assert.equal(matchedCount(items, "zzz"), 0);
+  assert.equal(matchedCount(items, "dpl"), rankPaletteItems(items.filter((i) => !i.recentOnly), "dpl").length);
 });

@@ -5,6 +5,7 @@ import { storage } from "./storage";
 export { paletteSources, type PaletteNamedSource, type PaletteSection, type PaletteTextSource, type PaletteViewSource } from "./sources";
 export type { PaletteItem } from "./paletteItem";
 export { recordOpened, useOpenedHere, useRecentOf, useShownHere } from "./recents";
+export { matchedCount } from "./arrangeModel";
 export type { RecentEntry, RecentRef } from "./recentModel";
 
 declare module "@/foundation/ui/shell/points" {
