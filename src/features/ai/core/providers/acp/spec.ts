@@ -62,6 +62,16 @@ export interface AcpAgentSpec {
   subagentOf?(call: ToolCall): AcpSubagentCall | null;
   /** 計画モードで書いた計画の文書か（あれば、計画モードの作業の終わりに ExitPlanMode の形で出す。違えば null。cwd は作業フォルダ） */
   planFileOf?(call: ToolCall, cwd: string): AcpPlanFile | null;
+  /**
+   * CLI に利用者が保存した、許可を聞かずに動かす規則があれば始めない理由（なければ null）。CLI が権限の頼みを出さずに動かす呼び出しは
+   * Kickoff の守りを通らないため、Claude・Codex で守りが効かないときと同じく始めない。起動のたびに読む
+   */
+  savedRulesProblem?(): string | null;
+  /**
+   * 権限の頼みなしに動いた呼び出しを見張る（acp/unasked.ts）。返すのは頼みなしに書くのが CLI の決まりの場所（実体のパス。env は起動の環境）。
+   * savedRulesProblem が見落とした規則で動いたら作業を止める。省けば見張らない（頼みを出さない作り方の CLI があるため）
+   */
+  unaskedExemptDirs?(env: Record<string, string | undefined>): string[];
 }
 
 /** CLI ごとに決めるもの（ACP の決まりのほか） */

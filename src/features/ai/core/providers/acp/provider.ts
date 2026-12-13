@@ -25,6 +25,7 @@ import { ASK_TIMEOUT_MS } from "@/features/ai/core/providers/shared/turnLifecycl
 import { readAcpUsage, type AcpUsageDeps, type AcpUsageSpec } from "./usage";
 import { copyAcpSession } from "./fork";
 import { openOutside, type AcpOutsideDeps, type AgentLaunch } from "./agent";
+import { createUnaskedWatch, unaskedToolMessage } from "./unasked";
 
 export interface AcpProviderOpts {
   /** エージェントの起動（テストは偽物。省けば PATH の CLI） */
@@ -197,15 +198,33 @@ export class AcpProvider implements AgentProvider {
    * ACP にはモデルの区分（light / standard）を選ぶメソッドがないので、エージェントの既定のモデルで聞く
    */
   async ask(prompt: string): Promise<string> {
+    // 実行と同じく、聞かずに動かす規則があれば聞かず、頼みなしに動いたら止める（頼みはすべて断るので、動いたものは規則で通ったもの）
+    const rules = this.spec.savedRulesProblem?.();
+    if (rules) throw new Error(rules);
+    const watch = this.spec.unaskedExemptDirs ? createUnaskedWatch({ cwd: os.tmpdir(), exemptDirs: this.spec.unaskedExemptDirs(this.baseEnv) }) : null;
+    let unasked: string | null = null;
+    let found!: () => void;
+    const halted = new Promise<void>((resolve) => (found = resolve));
     let text = "";
     await this.tempSession(
       (update) => {
+        const what = unasked ? null : watch?.observe(update);
+        if (what) {
+          unasked = unaskedToolMessage(this.label, what);
+          found();
+        }
         if (update.sessionUpdate !== "agent_message_chunk") return;
         const c = (update as { content: ContentBlock }).content;
         if (c.type === "text" && typeof c.text === "string") text += c.text;
       },
-      (rpc, sessionId) => withTimeout(rpc.request("session/prompt", { sessionId, prompt: [{ type: "text", text: prompt }] }), ASK_TIMEOUT_MS, `${this.label} が時間内に答えませんでした`),
+      async (rpc, sessionId) => {
+        const answered = withTimeout(rpc.request("session/prompt", { sessionId, prompt: [{ type: "text", text: prompt }] }), ASK_TIMEOUT_MS, `${this.label} が時間内に答えませんでした`);
+        answered.catch(() => {}); // 止めたあとの失敗は待たない
+        await Promise.race([answered, halted]);
+        if (unasked) rpc.notify("session/cancel", { sessionId });
+      },
     );
+    if (unasked) throw new Error(unasked);
     return text.trim();
   }
 

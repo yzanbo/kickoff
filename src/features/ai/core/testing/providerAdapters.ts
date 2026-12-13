@@ -173,7 +173,12 @@ function acpAdapterOf(id: "acp" | "gemini", steer: boolean, providerOf: (agent: 
         const update = (u: Record<string, unknown>) => s.notify("session/update", { sessionId: p.sessionId, update: u });
         for (let i = from; i < script.steps.length; i++) {
           const step = script.steps[i];
-          if (step.type === "tool_use") update({ sessionUpdate: "tool_call", toolCallId: step.id, title: step.command, kind: "execute", status: "pending", rawInput: { command: step.command } });
+          if (step.type === "tool_use") {
+            // 毎回聞くモードのエージェントは、コマンドを流す前に権限の頼みを出す（頼みなしに流したものは agy の見張りが止めるため）
+            const toolCall = { toolCallId: step.id, title: step.command, kind: "execute", rawInput: { command: step.command } };
+            update({ sessionUpdate: "tool_call", ...toolCall, status: "pending" });
+            await s.request("session/request_permission", { sessionId: p.sessionId, toolCall, options: [{ optionId: "allow-once", name: "Allow", kind: "allow_once" }] });
+          }
           else if (step.type === "tool_result") update({ sessionUpdate: "tool_call_update", toolCallId: step.id, status: "completed", content: [{ type: "content", content: { type: "text", text: step.output } }] });
           else if (step.type === "text") update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: step.text } });
           else if (step.type === "ask") {

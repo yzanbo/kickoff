@@ -18,6 +18,7 @@ import type { AcpLoginWatch } from "./auth";
 import { manualCompaction } from "./compact";
 import { openAgent, type AgentLaunch } from "./agent";
 import type { AcpAgentSpec } from "./spec";
+import { createUnaskedWatch, unaskedToolMessage } from "./unasked";
 
 export interface AcpTurnDeps {
   launch: AgentLaunch;
@@ -63,6 +64,15 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
   if (signal.aborted) return { status: "cancelled", sessionId: params.resumeSessionId };
   const problem = deps.spec.authProblem?.(params);
   if (problem) return { status: "failed", sessionId: params.resumeSessionId, error: problem };
+  // 聞かずに動かす規則が CLI にあれば始めない（動いてしまったものは下の見張りが止める）
+  const rules = deps.spec.savedRulesProblem?.();
+  if (rules) return { status: "failed", sessionId: params.resumeSessionId, error: rules };
+  const env = acpEnv(deps.baseEnv, params, deps.spec.keys);
+  const watch = deps.spec.unaskedExemptDirs ? createUnaskedWatch({ cwd: params.cwd, exemptDirs: deps.spec.unaskedExemptDirs(env) }) : null;
+  // 頼みなしに動いた理由（見つけたら作業を止め、失敗で返す）。halt はその止める合図（利用者が止めたのと同じ道で止める）
+  let unasked: string | null = null;
+  const halt = new AbortController();
+  const turnSignal = AbortSignal.any([signal, halt.signal]);
   const tools = params.tools ?? [];
   const state = createUpdateState(
     tools.map((t) => t.name),
@@ -105,12 +115,18 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
     }
     if (loading) return; // session/load は会話を流し直すので読み飛ばす
     sessionUpdate(p.update as Record<string, unknown> & { sessionUpdate: string }, cb, state);
+    const what = unasked ? null : watch?.observe(p.update);
+    if (what) {
+      unasked = unaskedToolMessage(deps.spec.label, what);
+      halt.abort();
+    }
   };
   const onServerRequest = async (method: string, raw: unknown) => {
     if (method === "session/request_permission") {
       const request = raw as RequestPermissionRequest;
+      watch?.requested(request.toolCall.toolCallId);
       const response = await answerPermission(
-        { gate: params.gate, signal, tools, denied: (note) => denials.push(note), cwd: params.cwd, permissionMode: params.permissionMode, sandbox: deps.sandbox, remembered },
+        { gate: params.gate, signal: turnSignal, tools, denied: (note) => denials.push(note), cwd: params.cwd, permissionMode: params.permissionMode, sandbox: deps.sandbox, remembered },
         request,
       );
       if (isRejection(request, response)) state.rejected.add(request.toolCall.toolCallId);
@@ -125,7 +141,7 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
   let loop: ReturnType<typeof promptLoop> | null = null;
 
   try {
-    const opened = await openAgent(deps, { env: acpEnv(deps.baseEnv, params, deps.spec.keys), cwd: params.cwd, params, onNotification, onServerRequest, onClosed: (reason) => (closedReason = reason) });
+    const opened = await openAgent(deps, { env, cwd: params.cwd, params, onNotification, onServerRequest, onClosed: (reason) => (closedReason = reason) });
     rpc = opened.rpc;
     const caps = opened.init.agentCapabilities;
     const base = sessionRequest(params, caps, deps.spec.systemPromptMeta);
@@ -166,12 +182,12 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
       await rpc.request("session/set_config_option", { sessionId: id, ...effortChoice }).catch(() => {});
     }
 
-    stopper = createStopper(signal, { interrupt: () => rpc?.notify("session/cancel", { sessionId: id }), onForced: cancelled });
+    stopper = createStopper(turnSignal, { interrupt: () => rpc?.notify("session/cancel", { sessionId: id }), onForced: cancelled });
     // 起動の途中（ここまで）で止められていたら、指示を送らずに中断で返す
-    if (signal.aborted) return { status: "cancelled", sessionId: id };
+    if (turnSignal.aborted) return unasked ? { status: "failed", sessionId: id, error: unasked } : { status: "cancelled", sessionId: id };
     state.manualCompact = params.compact;
     const compaction = params.compact ? manualCompaction(state, cb) : null;
-    const prompts = promptLoop({ rpc, sessionId: id, steer: deps.spec.steer ?? false, signal, cancelledNow, onPromptEnd: () => {
+    const prompts = promptLoop({ rpc, sessionId: id, steer: deps.spec.steer ?? false, signal: turnSignal, cancelledNow, onPromptEnd: () => {
         flushText(cb, state);
         state.rejected.clear();
       }, takeDenials: () => denials.splice(0) });
@@ -182,7 +198,7 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
     // 画像を指示と一緒に受け取れるエージェントには中身を渡す（受け取れなければ、指示に書き添えたパスを読む）
     const images = caps?.promptCapabilities?.image && !compaction ? await inlineImages(params.images ?? []) : [];
     let stop: StopReason = await prompts.run(compaction?.blocks ?? promptBlocks(params, { withSystemPrompt: fresh && !takesSystemPrompt, images }));
-    if (signal.aborted) stop = "cancelled";
+    if (turnSignal.aborted) stop = "cancelled";
     compaction?.finish(stop, deps.catalog?.commandNames(params.cwd) ?? []);
     endSubagents(cb, state, stop);
     if (params.permissionMode === "plan") await emitPlan(cb, state.planFile, stop, `plan-${params.promptId ?? randomUUID()}`);
@@ -190,15 +206,16 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
     const unsent = prompts.takeUnsent();
     if (unsent.length > 0) cb.emit(tellFailedNotice(unsent.length, "止めました"));
     if (stop === "max_tokens" || stop === "max_turn_requests") cb.emit({ type: "notice", message: `${deps.spec.label} が上限（${stop}）で止まりました` });
+    if (unasked) return { status: "failed", sessionId: id, error: unasked };
     return stopResult(stop, id, state);
   } catch (e) {
     // サブスクでログインが要ると断られたら、ログインの案内に読み替える（API キーのときはエージェントの文のまま）
-    const message = deps.login?.refused(e, params) ?? closedReason ?? errorMessage(e);
+    const message = unasked ?? deps.login?.refused(e, params) ?? closedReason ?? errorMessage(e);
     const unsent = loop?.takeUnsent() ?? [];
     if (unsent.length > 0) cb.emit(tellFailedNotice(unsent.length));
     // 続ける会話がない（指示を送る前の失敗）なら、そう印を付ける（呼ぶ側が新しい会話で引き継ぎ直す）
     const missing = !signal.aborted && params.resumeSessionId !== null && deps.spec.sessionMissing?.(e) ? { resumeSessionMissing: true as const } : {};
-    return { status: signal.aborted ? "cancelled" : "failed", sessionId, error: message, ...missing, ...failureFlags(message) };
+    return { status: signal.aborted && !unasked ? "cancelled" : "failed", sessionId, error: message, ...missing, ...failureFlags(message) };
   } finally {
     stopper?.dispose();
     cb.control?.(null);

@@ -366,7 +366,7 @@
 | RUN-058 | ポート・GitHub のアカウントを AI の実行に渡す | chat | M |
 | RUN-059 | Codex で動かす | ai | T:codex/provider |
 | RUN-060 | GitHub Copilot で動かす（一部） | ai | T:copilot/provider |
-| RUN-061 | Gemini（Antigravity。agy のログインか API キー）・Cursor（一部）で動かす | ai | T:acp/provider,gemini/provider |
+| RUN-061 | Gemini（Antigravity。agy のログインか API キー）・Cursor（一部）で動かす | ai | T:acp/provider,gemini/provider,gemini/rules |
 
 ## SUB サブエージェント・子チャット
 
