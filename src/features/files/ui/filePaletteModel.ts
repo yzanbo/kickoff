@@ -1,4 +1,4 @@
-// ⌘K の「ファイル」の節の計算（純粋）: 最近開いたものでファイル・変更のファイルを指す形・パスの名前とフォルダ・最近開いたファイルのうち行を作るもの・
+// ⌘K の「ファイル」の節の計算（純粋）: 最近開いたものでファイル・変更のファイルを指す形・最近開いたファイルのうち行を作るもの・
 // AI のツールが開いたファイル・差分の形
 import type { OpenViewRequest } from "@shared/chat/openView";
 import type { RecentEntry, RecentRef } from "@/features/palette/ui";
@@ -17,12 +17,6 @@ export function aiOpenedFileRecent(request: OpenViewRequest, changesView: (proje
   if (request.kind === "file") return fileRecentRef(request.project_id, request.path, request.worktree);
   if (request.kind !== "diff") return null;
   return request.path === null ? changesView(request.project_id) : diffRecentRef(request.project_id, request.path, request.worktree);
-}
-
-/** パスの名前（最後の / の後ろ）とフォルダ（前。いちばん上のファイルは空） */
-export function splitPath(path: string): { name: string; dir: string } {
-  const at = path.lastIndexOf("/");
-  return at < 0 ? { name: path, dir: "" } : { name: path.slice(at + 1), dir: path.slice(0, at) };
 }
 
 /**

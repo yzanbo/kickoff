@@ -1,18 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { RecentEntry } from "@/features/palette/ui";
-import { aiOpenedFileRecent, diffRecentRef, fileRecentRef, openedPathsIn, recentFilesToShow, splitPath } from "./filePaletteModel";
+import { aiOpenedFileRecent, diffRecentRef, fileRecentRef, openedPathsIn, recentFilesToShow } from "./filePaletteModel";
 
 const opened = (projectId: number, path: string, worktree: string | null): { entry: RecentEntry } => ({ entry: { ...fileRecentRef(projectId, path, worktree), at: 1, weight: 1 } });
 
 test("fileRecentRef・diffRecentRef: id はパスのまま（: があってもそのまま）で、プロジェクトは自分の欄に持つ", () => {
   assert.deepEqual(fileRecentRef(3, "docs/a:b.md", "/wt"), { kind: "file", id: "docs/a:b.md", projectId: 3, worktree: "/wt" });
   assert.deepEqual(diffRecentRef(3, "src/a.ts", null), { kind: "diff", id: "src/a.ts", projectId: 3, worktree: null });
-});
-
-test("splitPath: 名前とフォルダに分ける（いちばん上のファイルのフォルダは空）", () => {
-  assert.deepEqual(splitPath("src/features/palette/ui/sources.ts"), { name: "sources.ts", dir: "src/features/palette/ui" });
-  assert.deepEqual(splitPath("README.md"), { name: "README.md", dir: "" });
 });
 
 test("recentFilesToShow: いま探している作業場所のものは一覧にあるものだけ、ほかの作業場所・プロジェクトのものは確かめずに残す", () => {

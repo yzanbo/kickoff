@@ -4,9 +4,10 @@
 import type { Project } from "@shared/projects/types";
 import { FileDiff } from "lucide-react";
 import { FileIcon } from "@/foundation/ui/code/FileIcon";
+import { splitPath } from "@/foundation/ui/lib/format";
 import { EMPTY_ROWS, useRecentOf, type PaletteItem, type PaletteSection } from "@/features/palette/ui";
 import { fileRequest, NO_PROJECT_ID, PlaceChip, recentRowParts, useToolPanelPlace, useToolViewRecents, viewRowOpeners } from "@/features/projects/ui";
-import { diffRecentRef, fileRecentRef, openedPathsIn, recentFilesToShow, splitPath } from "./filePaletteModel";
+import { diffRecentRef, fileRecentRef, openedPathsIn, recentFilesToShow } from "./filePaletteModel";
 import { useWorkplaceFiles } from "./filesStore";
 import { filesView } from "./projectViews";
 
