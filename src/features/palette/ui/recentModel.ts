@@ -5,7 +5,8 @@ import { foldQuery } from "@shared/foundation/search/nameMatch";
 
 /**
  * 開いたものを指すもの（kind は持ち主が決める種類・id はその種類の中の ID で、プロジェクト・作業場所は入れない。
- * projectId はそのもののプロジェクトで、プロジェクトに属さないもの（アプリの設定・「全〇〇」の画面）は null。作業場所はワークツリーのフォルダ、本体・持たないものは null）
+ * projectId はそのもののプロジェクトで、プロジェクトに属さないもの（アプリの設定・「全〇〇」の画面）と、id だけで決まりプロジェクトを移ることもあるもの
+ * （チャット。移しても同じ鍵にする）は null。作業場所はワークツリーのフォルダ、本体・持たないものは null）
  */
 export interface RecentRef {
   kind: string;

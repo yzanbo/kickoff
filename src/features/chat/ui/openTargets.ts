@@ -16,7 +16,7 @@ export const chatTarget: OpenTargetHandler<"chat"> = {
   kind: "chat",
   open({ projectId, chatId, focus, place }, { replace, byAi }) {
     // AI が開いたことを ⌘K の最近開いたものに添える（開いた画面が描いた知らせと重なっても 1 回に数える）
-    if (byAi) recordOpened(chatRecent({ id: chatId, project_id: projectId }), { byAi: true });
+    if (byAi) recordOpened(chatRecent({ id: chatId }), { byAi: true });
     if (place && openChatAt(chatId, place)) return true;
     navigate({ name: "chat", projectId, chatId, ...(focus ? { focus } : {}) }, { replace });
     return true;
