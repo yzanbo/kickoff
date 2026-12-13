@@ -164,6 +164,7 @@ scripts/  docs/    道具と文書
 ### AI のツール
 - `defineAiTool({ server, name, description, input（zod）, readOnly, run })` を持ち主の機能の `core/tools.ts` に書き、組 `AiToolGroup` を `CoreFeature.aiTools` で出す。MCP のサーバー（`kickoff_chat` など）は土台の `McpToolHost` が持つ。
 - 画面とスマホに要る名前・表示名・記録の 1 行は `src/shared/<機能>/tools.ts` の表（束ねは `src/app/shared/aiToolViews.ts`）。
+- Kickoff の中を探して開くツール（`search_kickoff`・`open_tool_view`・`open_settings`）は palette のコア。1 件の引き方は持ち主が `addAiItems`、チャットの所は chat が `provideChats` で登録する（名前は `src/app/shared/paletteNames.ts`）。
 
 ### 画面の土台
 - 店は `createStore`・`createKeyedStore`・`createCell`・`createSignal`・`createRegistry` だけ。1 つの部品だけが読む値は `useQuery`。SSE は `onServerEvent` / `useServerEvent`。
@@ -246,6 +247,13 @@ scripts/  docs/    道具と文書
 | 画面の保存 | `defineSettings`・`useSetting` | 機能の `ui/storage.ts`。キーは `kickoff:<機能>:<名前>` |
 | アプリの設定 | `setting`・`AppSettings` | 機能ごとに宣言する |
 | どこでも効くキー / その場所だけで効くキー / 変えられないキー / 2 回押すキー | `Command` / `localKey` / `fixedKey` / `keySequence` | キーの登録の一覧の項目。2 回押すキーは ⇧⇧・⌘K ⌘S |
+| ピル / 名前・画面の中・中の文 | `paletteSources`・`PaletteFamily` | ⌘K の上の探す対象とその仲間 |
+| 最近開いたもの / AI が開いた | `RecentRef`・`recordOpened`・`byAi` | 何も打たないときの ⌘K。開いた作業場所で開き直す |
+| 使い方の点数 | `usageBoosts` | 最近・よく開いたものと、打った言葉と選んだ行の組 |
+| 合い方 | `matchName` | ぴったり・頭から・言葉の頭から・途中・飛び飛び |
+| 画面の中のもの | `PaletteViewSource` | ファイル・コミット・コンテナなど、画面の中の 1 件 |
+| 1 件を開く頼み | `ToolViewOpenRequest`・`openViewFromPalette` | ツールパネルの画面をその 1 件と作業場所で開く |
+| スクロールして光らせる | `revealElement`・`useRevealRequest` | 1 件を開いた状態のない画面で、その行を見せる |
 | 土台の束 / 機能 | `Kernel`・`CoreFeature` | |
 | 取り決め | `Contract`・`implement`・`client` | |
 | 呼び主 / 呼び手 | `Caller`・`ApiClient` | コアから見た相手 / 画面の呼び出し |

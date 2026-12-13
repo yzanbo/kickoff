@@ -1,27 +1,26 @@
 # パレット（`features/palette`）
 
-キーで開いて探して移る一覧（⌘K）。開くのはコマンド `palette.open`（`ui/contributes.ts`）。受け入れ: `docs/features.md` の `LST-`。
+キーで開いて探して移る一覧（⌘K）と、AI が Kickoff の中を探して開くツール。開くのはコマンド `palette.open`（`ui/contributes.ts`）。受け入れ: `docs/features.md` の `LST-`。
 
 ## 地図
-- `ui/`: 描く `CommandPalette`・状態と操作 `usePaletteState.ts`・探す対象 `sources.ts`・並べ方 `arrangeModel.ts`（照合は `@shared/foundation/search/nameMatch`。AI の探すツールも同じ）・最近開いたもの `recents.ts`。地図と画面の中のものの節の決まりは `ui/CLAUDE.md`
-- `core/`: AI が Kickoff の中を探して開くツール（`core/CLAUDE.md`）
-- 全文検索は conversation の `search/SearchPanel`・⇧⌘A は chatList の `activeChats/`
+- `ui/`: ⌘K の部品・状態・並べ方・ピル・最近開いたもの（地図と、行・節の決まりは `ui/CLAUDE.md`）
+- `core/`: AI の `search_kickoff`・`open_tool_view`・`open_settings`（`core/CLAUDE.md`）
+- 照合は `@shared/foundation/search/nameMatch`（⌘K と AI の探すツールで同じ）。全文検索は conversation の `search/SearchPanel`・⇧⌘A は chatList の `activeChats/`
+- 探す対象の持ち主: プロジェクト・画面・設定の欄と項目・ゴミ箱は projects、チャットは chatList、ノートとノート内の文言は notes、チャット内の文言は conversation、操作は palette（コマンドの `group`）。タスク・定型文・ファイル・コミット・ブランチ・コンテナ・DB・PR / Issue / CI・ブラウザのタブ・ターミナルはそれぞれの機能
 
 ## 決まり
 - 探す対象は `paletteSources` で受ける（palette は機能を読まない）。対象は ON の間だけ読む。
 - ⌘K は全体、⌘F はページの中（`@/foundation/ui/kit/usePageFind`）。ピントがチャットの中ならチャットの検索が先に受ける。
-- 行の印・チップ・まとめ方はサイドバーと同じ（`StatusSlot`・`bucketChats`）。骨組みは `kit/floating/PaletteDialog`。
-- 行の `text` は照合の名前（ぴったり・頭から合うかを見る）。番号つきの名前・パス・読み・英語は `aliases`、プロジェクトの名前などは `hint`、ブランチ名・グループ名・本文は `extras`（低い手がかり）。
-- 打ったときは種類の順でなく合い方の順。名前がぴったりの行は必ず先頭（その中では `exactFirst` の行が先）。種類ごとに 50 件まで（ほかの種類を押し出さない）。
-- 探す対象の仲間は形で決まる（名前 `useItems`・画面の中 `useSection`・中の文 `search`）。初めの値は `byDefault`。ピルは仲間ごとの行で、覚えるのはピルごとの ON / OFF（`pills`。覚えていなければ初めの値）。OFF の対象は何も打たないときも出さない。
-- 画面の中のものは 2 文字から、名前の行の下に種類ごとの節（`ui/CLAUDE.md`）。
-- 「開いた」は描く部品が `useOpenedHere`（見せている間は「いま見ているもの」）、AI のツールの頼みは受け手が `byAi` を見て `recordOpened` で知らせる（例: `ChatScreen`）。画面の中のものは ⌘K・AI から開いたときだけ覚え、描く部品は `useShownHere`（見ているだけ）。続けて届いた同じものは 1 回に数える。行は `recent`（`RecentRef`）を持ち、何も打たないときの行は持ち主の行から引く（行がない = もう開けない・OFF・操作は出ない）。
-- 何も打たないときは最近開いたもの、その下に `idleHeading` を持つ対象の行（画面の「このプロジェクトの画面」）。`recentOnly` の行は最近開いたものにだけ出す。
-- 別ウィンドウでも ⌘K・⇧⌘A・全文検索はその上に開く（置き場は `windows: "both"`）。探す所は別ウィンドウが `useDeclareWindowPlace` で宣言し（チャットは前のタブのチャット・作業場所を持つものはその作業場所）、対象は `useWindowPlace`・projects の `useWindowProject` で読む。
-- 操作の行はそのウィンドウで押したときと同じ（本体に送る操作も出し、何もしない操作は出さない）。
-- 行の右のキーは `keys`（`null` は出さない）か `keyCommand`（変えたキー。「キーを付ける」`openShortcutRow` も出す）。⌘Enter・「別ウィンドウで開く」は `openInWindow` の行だけ（ほかは Enter と同じ）。枠はウィンドウに合わせる（`PaletteDialog.css`）。
+- 対象の仲間は形で決まる（名前 `useItems`・画面の中 `useSection`・中の文 `search`）。ピルは仲間ごとの行で、覚えるのはピルごとの ON / OFF（`pills`。覚えていなければ持ち主の `byDefault`）。OFF の対象は何も打たないときも出さない。
+- 打ったときは種類の順でなく、合い方と使い方の点数の順（`arrangeModel.ts`）。名前がぴったりの行は必ず先頭（その中では `exactFirst` の行が先）。種類ごとに 50 件まで（ほかの種類を押し出さない）。中の文は名前の行の下。
+- 使い方の点数は、最近・よく開いたもの（`recents`）と打った言葉と選んだ行の組（`picks`）で、古いほど軽い（`recentModel.ts`）。「最近開いたものをすべて消す」で両方を消し、右クリックの「最近開いたものから消す」はその行の分だけ消す。
+- 何も打たないときは最近開いたもの（5 件・「もっと見る」で 20 件）と、その下に `idleHeading` を持つ対象の行（画面の「このプロジェクトの画面」）。
+- 別ウィンドウでも ⌘K・⇧⌘A・全文検索はその上に開く（置き場は `windows: "both"`）。探す所は別ウィンドウが `useDeclareWindowPlace` で宣言し（チャットは前のタブのチャット・作業場所を持つものはその作業場所）、対象は `useWindowPlace`・projects の `useWindowProject` で読む。操作の行はそのウィンドウで押したときと同じ（本体に送る操作も出し、何もしない操作は出さない）。
+- 行の右のキーは `keys`（`null` は出さない）か `keyCommand`（変えたキー。「キーを付ける」`openShortcutRow` も出す）。⌘Enter・「別ウィンドウで開く」は `openInWindow` の行だけ（ほかは Enter と同じ）。
+- 枠はウィンドウに合わせ、同じ枠の ⇧⌘A・全文検索・DB の ⇧⌘O もそろえる（骨組みは `kit/floating/PaletteDialog`）。行の印・チップ・まとめ方はサイドバーと同じ（`StatusSlot`・`bucketChats`）。
 
 ## 落とし穴
 - ↑↓ で選んだ行は見える所へ寄せる。
 - 操作の行は開いたときに 1 回読む（ピントが ⌘K に移ると、見ているチャット・欄の相手が分からなくなる）。
-- テスト: `ui/*.test.ts`・`@shared/foundation/search/nameMatch.test.ts`。
+- 対象を足すときは仲間とピルの初めの値（`byDefault`）を決め、`docs/features.md` に行を足す。
+- テスト: `ui/*.test.ts`・`core/*.test.ts`・`@shared/foundation/search/nameMatch.test.ts`。
