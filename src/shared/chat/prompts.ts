@@ -1,14 +1,24 @@
 // AI へ送る定型文（送るとチャットに自分の発言として残る）。コアの再開の段取りと、画面の操作（再試行・サブエージェントへの指示）で共有する。
-// 指示に添える文脈（家系・タスクの中身）の頭に添える断りも置く。Node 依存なし
+// 指示に添えるいまの様子の文脈（家系・タスクの中身）の頭と、無くなったときの 1 行も置く。Node 依存なし
 import type { AppSettings } from "@shared/foundation/contract/settings";
 
-// ---- 指示に添える文脈の断り（家系は childChats、タスクの中身は tasks が頭に添える） ----
+// ---- 指示に添えるいまの様子の文脈（家系は childChats、タスクの中身は tasks が使う。どちらも同じ形にして、AI が同じ読み方をできるようにする） ----
 
 /**
- * いまの様子の文脈（家系・タスクの中身）の頭に添える断り。コアは前に届けた文と同じなら添えない（chat の run/turn/standing.ts）ので、
+ * いまの様子の文脈の頭に添える断り。コアは前に届けた文と同じなら添えない（chat の run/turn/standing.ts）ので、
  * 添えていない回は最後に添えたものを使うよう AI に伝える
  */
-export const STANDING_CONTEXT_NOTE = "変わったときだけ Kickoff が添え直します。添えていない回は、最後に添えたものがいまの中身です";
+const STANDING_CONTEXT_NOTE = "変わったときだけ Kickoff が添え直します。添えていない回は、最後に添えたものがいまの中身です";
+
+/** いまの様子の文脈の頭（ほかの文脈と続けて渡るので、どこからが何の文脈かを書く。label は「家系」「タスク」） */
+export function standingContextHead(label: string): string {
+  return `Kickoff からの${label}の文脈（利用者の発言ではありません。${STANDING_CONTEXT_NOTE}）:`;
+}
+
+/** 前に添えたいまの様子の文脈が無くなったときに 1 回だけ添える 1 行（reason は無くなったわけ。前の文を使わないよう AI に伝える） */
+export function standingContextGone(label: string, reason: string): string {
+  return `Kickoff からの${label}の文脈（利用者の発言ではありません）: ${reason}前に添えた${label}の文脈は使わないでください。`;
+}
 
 // ---- 止まったあとの再開（コアの chat/recovery/rules.ts が送る） ----
 

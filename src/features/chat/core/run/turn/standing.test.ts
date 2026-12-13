@@ -1,7 +1,7 @@
 // いまの様子の文脈（家系・タスクの中身）を、前に AI に届けた文と比べて添えるかの決め方と、作業の終わりの覚え直し
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { planStanding, rememberStanding, turnContextOf, type ContextPart, type StandingMemory, type StandingPlan } from "./standing";
+import { planStanding, rememberStanding, standingForTurn, turnContextOf, type ContextPart, type StandingMemory, type StandingPlan } from "./standing";
 
 /** 家系とタスクの様子（text が null なら様子がない） */
 const parts = (family: string | null, task: string | null, once: { move?: string; results?: string } = {}): ContextPart[] => [
@@ -73,6 +73,15 @@ test("実際に動いたセッションが予定と違えば、その回に添�
   assert.deepEqual(moved, { sessionId: "s9", cutId: 0, texts: new Map([["tasks", "状態: レビュー待ち"]]) });
   assert.deepEqual(addedOf(planStanding(moved, at("s9"), parts("親 A", "状態: レビュー待ち"))), { family: "親 A" });
   assert.equal(rememberStanding(delivered, resumed, { status: "completed", sessionId: null }), null);
+});
+
+test("1 回の作業で包みが動かし直したら、そのセッションで選び直し、最後に動かした回の選び方で覚え直す", () => {
+  const turn = standingForTurn(delivered, parts("親 A", "状態: レビュー待ち"));
+  // 続きのセッションでは、変わったタスクだけを添える
+  assert.equal(turn.contextFor(at("s1"), null), "状態: レビュー待ち");
+  // 前のセッションが消えていて、新しいセッションで動かし直す: 全部を添え直し、包みが足す文は最後に
+  assert.equal(turn.contextFor(at(null), "引き継ぎ"), "親 A\n\n状態: レビュー待ち\n\n引き継ぎ");
+  assert.deepEqual(turn.remember({ status: "completed", sessionId: "s2" }), { sessionId: "s2", cutId: 0, texts: new Map([["family", "親 A"], ["tasks", "状態: レビュー待ち"]]) });
 });
 
 test("手で圧縮する実行には添えず、覚えも変えない", () => {

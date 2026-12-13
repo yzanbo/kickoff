@@ -1,5 +1,6 @@
 // 指示に添える文脈の組み立て: いまの様子の文脈（StandingContext。家系・タスクの中身）は、前に AI に届けた文と比べて添えるかを決め（planStanding）、
-// 作業が最後まで終わったら覚え直す（rememberStanding）。一度だけの知らせ（turnContext）はあるときだけ添える。純粋（店・時計を読まない）。
+// 作業が最後まで終わったら覚え直す（rememberStanding）。1 回の作業では standingForTurn が動かすたびに選び、最後に動かした回の選び方で覚え直す。
+// 一度だけの知らせ（turnContext）はあるときだけ添える。純粋（店・時計を読まない）。
 // どの AI も添えた文を会話の記録に残し、前に添えた分は消えないので、毎回丸ごと添えると同じ文が積み重なって自動の圧縮を早める
 import type { ProviderTurnResult } from "@/features/ai/core/index";
 import { appendSections } from "@/features/chat/core/prompt/compose";
@@ -73,4 +74,23 @@ export function rememberStanding(memory: StandingMemory | null, plan: StandingPl
 /** 指示に添える文脈（contributor の順に、選んだ様子の文と一度だけの知らせ、最後に包みが足す文。どれもなければ null） */
 export function turnContextOf(parts: readonly ContextPart[], plan: StandingPlan | null, wrapped: string | null): string | null {
   return appendSections(null, ...parts.flatMap((p) => [plan?.added.get(p.name) ?? null, p.once]), wrapped);
+}
+
+/**
+ * 1 回の作業の様子の文脈。包み（AI の切り替えなど）は使うセッションを直して動かし直すことがあるので、動かすたびにそのセッションで選び（contextFor）、
+ * 作業が終わったら最後に動かした回の選び方で覚え直す（remember）
+ */
+export function standingForTurn(memory: StandingMemory | null, parts: readonly ContextPart[]) {
+  let last: StandingPlan | null = null;
+  return {
+    /** 動かす直前に、この回の指示に添える文脈を選ぶ（wrapped は包みが足す文） */
+    contextFor(at: { sessionId: string | null; cutId: number; compact: boolean }, wrapped: string | null): string | null {
+      last = planStanding(memory, at, parts);
+      return turnContextOf(parts, last, wrapped);
+    },
+    /** 作業の終わりに覚え直した覚え（rememberStanding） */
+    remember(result: Pick<ProviderTurnResult, "status" | "sessionId">): StandingMemory | null {
+      return rememberStanding(memory, last, result);
+    },
+  };
 }

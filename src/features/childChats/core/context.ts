@@ -6,7 +6,7 @@ import { familyOrder } from "@shared/chat/family";
 import { chatName, type Chat, type ChatStatus } from "@shared/chat/types";
 import { descendantsOf, lineageOf, type ChatStoreDeps } from "@/features/chat/core/index";
 import { HANDOFF_CONTEXT_RULE } from "@shared/chat/handoff";
-import { STANDING_CONTEXT_NOTE } from "@shared/chat/prompts";
+import { standingContextGone, standingContextHead } from "@shared/chat/prompts";
 
 /** 系譜の 1 つ（親・祖先のチャット） */
 interface ChatLineageEntry {
@@ -51,7 +51,7 @@ const MAX_CHILDREN = 30;
 const STATUS_TEXT: Record<ChatStatus, string> = { running: "作業中", completed: "終わった", failed: "失敗", cancelled: "止めた" };
 
 /** 前に添えた家系の文脈が無くなったとき（親から外した・子チャットを消した）に 1 回だけ添える 1 行 */
-export const FAMILY_CONTEXT_GONE = "Kickoff からの家系の文脈（利用者の発言ではありません）: このチャットには、もう親チャットも子チャットもありません。前に添えた家系の文脈は使わないでください。";
+export const FAMILY_CONTEXT_GONE = standingContextGone("家系", "このチャットには、もう親チャットも子チャットもありません。");
 
 /** 聞いた位置の記録の文の書き出し（1 行にして詰める。文のない記録は null） */
 function excerptOf(event: ChatEvent | null): string | null {
@@ -111,7 +111,7 @@ export function chatContextNote(chat: ChatContext): string | null {
   if (!parent && chat.children.length === 0) return null;
   // 根のチャットからの深さ（0 = 根・1 = 子・2 = 孫）
   const depth = chat.ancestors.length;
-  const lines = [`Kickoff からの家系の文脈（利用者の発言ではありません。${STANDING_CONTEXT_NOTE}）:`];
+  const lines = [standingContextHead("家系")];
   if (parent) {
     const session = parent.sessionId ? `、Claude Code のセッション ID: ${parent.sessionId}` : "";
     lines.push(

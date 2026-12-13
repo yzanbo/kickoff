@@ -1,7 +1,7 @@
 // AI に渡すタスクの文（指示に添えるタスクの文脈・確かめの結果と、AI のツールの結果）。純粋な関数で、場所の引き当てと
 // AI に見せないノートの場所を除くのは呼ぶ側（aiView.ts）。どの AI にも同じ文を渡すので、ツールの名前は kickoff_chat の短い名前で書く
 import { TASK_STATE_LABELS, taskNumberLabel, taskTitle, type TaskLink } from "@shared/chat/chatTask";
-import { STANDING_CONTEXT_NOTE } from "@shared/chat/prompts";
+import { standingContextGone, standingContextHead } from "@shared/chat/prompts";
 import { stepProgress } from "@shared/tasks/flow";
 import { roundSummary, stepRounds } from "@shared/tasks/steps";
 import { proposalMark } from "@shared/tasks/tools";
@@ -33,13 +33,13 @@ export interface AiProposalResults {
 export const RECENT_RESULTS = 3;
 
 /** タスクの文脈の頭（家系などのほかの文脈と続けて渡るので、どこからが何かを書く。中身が同じ回は添えないので、その断りも） */
-const CONTEXT_HEAD = `Kickoff からのタスクの文脈（利用者の発言ではありません。${STANDING_CONTEXT_NOTE}）:`;
+const CONTEXT_HEAD = standingContextHead("タスク");
 
 /** 確かめの結果の知らせの頭（タスクの文脈と別に、伝えていない結果があるときだけ添える） */
 const RESULTS_HEAD = "Kickoff からのタスクの確かめの結果（利用者の発言ではありません）:";
 
 /** 前に添えたタスクの文脈が無くなったとき（タスクから外れた・確かめが片付いた・見せない場所になった）に 1 回だけ添える 1 行 */
-export const TASK_CONTEXT_GONE = "Kickoff からのタスクの文脈（利用者の発言ではありません）: このチャットは、もうタスクにつながっていません。前に添えたタスクの文脈は使わないでください。";
+export const TASK_CONTEXT_GONE = standingContextGone("タスク", "このチャットは、もうタスクにつながっていません。");
 
 /** ノート・ファイルの参考資料の先がないときに添える文（動かした・名前を変えたなら、AI が探して直せるように理由の例も書く） */
 const REF_MISSING = "見つかりません。名前を変えた・動かした・消したなど";

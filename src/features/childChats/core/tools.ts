@@ -81,13 +81,9 @@ export function createChatToolGroup(deps: AiCreateChatDeps): AiToolGroup {
 }
 
 /**
- * 指示に添える家系の文脈（移動の知らせ・一度だけ添える知らせより前）。いまの様子なので、前に AI に届けた文と同じなら chat が添えない。
- * 手で圧縮する実行は圧縮の指示だけを送るので添えない（圧縮のあとの作業で添え直す）
+ * 指示に添える家系の文脈（移動の知らせ・一度だけ添える知らせより前）。いまの様子なので、前に AI に届けた文と同じとき・手で圧縮する実行には
+ * chat が添えない（圧縮のあとの作業で添え直す）
  */
 export function childChatTurnParts(store: Pick<ChatStoreDeps, "chats" | "events" | "settings" | "projects" | "snippets">): TurnContributor {
-  return {
-    name: "childChats",
-    order: 10,
-    contribute: ({ chat, kind }) => (kind === "compact" ? null : { standingContext: { text: chatContextNote(chatContextOf(store, chat)), gone: FAMILY_CONTEXT_GONE } }),
-  };
+  return { name: "childChats", order: 10, contribute: ({ chat }) => ({ standingContext: { text: chatContextNote(chatContextOf(store, chat)), gone: FAMILY_CONTEXT_GONE } }) };
 }
