@@ -6,8 +6,8 @@ import { branchPick } from "./refGroups";
 
 declare module "@/features/projects/ui/toolPanel/toolViewRequest" {
   interface ToolViewOpenRequestMap {
-    /** 「履歴」でそのブランチを選んだ状態にする（⌘K。checkout しない。worktree は探した作業場所のワークツリーで、本体なら省く） */
-    branch: { name: string; worktree?: string };
+    /** 「履歴」でそのブランチを選んだ状態にする（⌘K。checkout しない） */
+    branch: { name: string };
   }
 }
 

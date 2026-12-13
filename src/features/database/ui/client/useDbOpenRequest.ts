@@ -6,10 +6,10 @@ import { requestDbClient } from "@/features/database/ui/state/dbClientRequests";
 
 declare module "@/features/projects/ui/toolPanel/toolViewRequest" {
   interface ToolViewOpenRequestMap {
-    /** 「DB」の画面でその接続を選ぶ（木で開いて一覧を出す。worktree は探した作業場所のワークツリーで、本体なら省く） */
-    dbConnection: { connectionId: number; worktree?: string };
+    /** 「DB」の画面でその接続を選ぶ（木で開いて一覧を出す） */
+    dbConnection: { connectionId: number };
     /** 「DB」の画面でそのテーブル・ビューのタブを開く */
-    dbTable: { table: DbTableTarget; worktree?: string };
+    dbTable: { table: DbTableTarget };
   }
 }
 

@@ -4,15 +4,15 @@ import type { ProjectViewBadge, ProjectViewBadgeProps, ProjectViewContext } from
 import { HistoryTab } from "./history/HistoryTab";
 import { useGitStatus } from "./useGitStatus";
 
-/** 履歴の画面（頼まれたコミット・ブランチは、見ている作業場所のものだけ渡す。違えばツールパネルが先に作業場所を切り替える） */
-export const HistoryViewPage = ({ project, worktree, setWorktree, openCommit, request, stale, visible }: ProjectViewContext) => (
+/** 履歴の画面（頼まれたコミット・ブランチは、ツールパネルがその作業場所に切り替えてから渡す） */
+export const HistoryViewPage = ({ project, worktree, setWorktree, request, visible }: ProjectViewContext) => (
   <HistoryTab
     key={worktree ?? ""}
     projectId={project.id}
     worktree={worktree ?? undefined}
     onWorktreeChange={(next) => setWorktree(next ?? null)}
-    openCommit={!stale && openCommit && (openCommit.worktree ?? null) === worktree ? openCommit : undefined}
-    openBranch={!stale && request?.kind === "branch" && (request.worktree ?? null) === worktree ? request : undefined}
+    openCommit={request?.kind === "commit" ? request : undefined}
+    openBranch={request?.kind === "branch" ? request : undefined}
     visible={visible !== false}
   />
 );

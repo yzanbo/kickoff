@@ -5,7 +5,7 @@ import type { Project } from "@shared/projects/types";
 import { FileDiff } from "lucide-react";
 import { FileIcon } from "@/foundation/ui/code/FileIcon";
 import { EMPTY_ROWS, type PaletteItem, type PaletteSection } from "@/features/palette/ui";
-import { NO_PROJECT_ID, PlaceChip, recentRowParts, useToolPanelPlace, useToolViewRecents, viewRowOpeners } from "@/features/projects/ui";
+import { fileRequest, NO_PROJECT_ID, PlaceChip, recentRowParts, useToolPanelPlace, useToolViewRecents, viewRowOpeners } from "@/features/projects/ui";
 import { diffRecentRef, fileRecentRef, recentFilesToShow, splitPath } from "./filePaletteModel";
 import { useWorkplaceFiles } from "./filesStore";
 import { filesView } from "./projectViews";
@@ -26,7 +26,7 @@ function fileRow(project: Project, path: string, worktree: string | null, recent
     hint: dir,
     icon: <FileIcon name={name} />,
     recent: fileRecentRef(project.id, path, worktree),
-    ...viewRowOpeners(project, filesView.id, { kind: "file", file: { path, ...(worktree ? { worktree } : {}) } }),
+    ...viewRowOpeners(project, filesView.id, fileRequest(path, worktree)),
     ...(recent ? recentRowParts(project, worktree) : {}),
   };
 }

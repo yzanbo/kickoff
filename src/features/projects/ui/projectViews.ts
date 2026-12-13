@@ -5,11 +5,11 @@ import type { ComponentType, ReactNode } from "react";
 import type { Project } from "@shared/projects/types";
 import { definePoint } from "@/foundation/ui/points";
 import type { PopoutRoute } from "@/foundation/ui/navigation/popout";
-import type { FileTarget, ReopenRoute } from "@/foundation/ui/navigation/router";
+import type { ReopenRoute } from "@/foundation/ui/navigation/router";
 import type { PanelFrame } from "@/features/panel/ui";
 import { shownInCommon } from "@/features/settings/ui";
 import type { TabGroup } from "./toolPanel/toolBarOrder";
-import type { CommitTarget, ToolViewOpenRequest } from "./toolPanel/toolViewRequest";
+import type { ToolViewOpenRequest } from "./toolPanel/toolViewRequest";
 import { inDesktopApp } from "@/foundation/ui/lib/desktopApp";
 
 /** 画面を置く場所（真ん中 = ボード・チャット・ツールパネル・チャットの右の欄） */
@@ -46,17 +46,10 @@ export interface ProjectViewContext {
   /** 真ん中のチャットの URL（チャットだけ） */
   focus?: ReopenRoute;
   /**
-   * ツールパネル（とその別ウィンドウ・画面だけの別ウィンドウ）で開くよう頼まれた 1 件（どの種類も。1 回だけ。上の機能が足した種類はこれで受け、開いたら takeRequest を呼ぶ）。
-   * 作業場所に付く画面には、頼みのものがある作業場所に切り替わってから渡す
+   * ツールパネル（とその別ウィンドウ・画面だけの別ウィンドウ）で開くよう頼まれた 1 件（1 回だけ。画面は種類で絞って受け、開いたら takeRequest を呼ぶ）。
+   * 作業場所に付く画面には、頼みのものがある作業場所を見ているときだけ渡す（ProjectViewHost。違えばツールパネルが先に切り替える）
    */
   request?: ToolViewOpenRequest;
-  /** ツールパネルで開くよう頼まれたファイル・ノート（1 回だけ。ノートの projectId はノートのプロジェクト、area は notes の置き場の名前） */
-  openFile?: FileTarget;
-  openNote?: { projectId: number; area: string; path: string; line?: number };
-  /** ツールパネルの履歴で選ぶよう頼まれたコミット（1 回だけ） */
-  openCommit?: CommitTarget;
-  /** ツールパネルのノートの画面で、新しいノートを作るよう頼まれた（1 回だけ） */
-  newNote?: boolean;
   /** 頼まれた 1 件を開いた・新しいノートの頼みを受け取ったら呼ぶ（ツールパネルの頼みを片付ける） */
   takeRequest?(): void;
   /** チャットの右の欄のとき、どのチャットの右の欄か */
