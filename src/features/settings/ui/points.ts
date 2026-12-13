@@ -3,7 +3,7 @@
 // 宣言はその値を広げて書く（⌘K・AI の探すツールも同じ名前を読む）
 import type { LucideIcon } from "lucide-react";
 import type { ComponentType } from "react";
-import type { SettingsItemName, SettingsScope, SettingsSectionName } from "@shared/settings/settingsNames";
+import { shownInCommon, type SettingsItemName, type SettingsScope, type SettingsSectionName } from "@shared/settings/settingsNames";
 import type { KeyCombo } from "@/foundation/ui/commands";
 import { definePoint } from "@/foundation/ui/points";
 
@@ -75,12 +75,7 @@ export const settingsWatchers = definePoint<SettingsWatcher>("settingsWatchers",
 /** その scope の節（order の順） */
 export const settingsSectionsOf = (scope: SettingsSectionDef["scope"]): SettingsSectionDef[] => settingsSections.items().filter((s) => s.scope === scope);
 
-/**
- * 共通の設定・画面にも出す項目か（共通では common の印を付けた項目だけ、ほかは全部）。プロジェクトの設定の節と、プロジェクトの画面の表（projects の projectViews）が同じ決まりで絞る
- */
-export const shownInCommon = (item: { common?: boolean }, common: boolean): boolean => !common || item.common === true;
-
-/** プロジェクトの設定の節（order の順。common: 共通の設定か。共通は common を付けた節だけ） */
+/** プロジェクトの設定の節（order の順。common: 共通の設定か。共通は common を付けた節だけ = @shared/settings/settingsNames の shownInCommon） */
 export const projectSettingsSections = (common: boolean): SettingsSectionDef[] => settingsSectionsOf("project").filter((s) => shownInCommon(s, common));
 
 /** その節の欄（order の順） */

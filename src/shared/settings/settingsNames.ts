@@ -1,5 +1,5 @@
-// 設定の節と項目の名前と探す言葉の形（持ち主の機能が src/shared/<機能>/settingsNames.ts に as const で置き、設定の登録・⌘K・AI の探すツールが同じものを読む）と、
-// settings 自身の節と項目の名前
+// 設定の節と項目の名前と探す言葉の形（持ち主の機能が src/shared/<機能>/settingsNames.ts に as const で置き、設定の登録・⌘K・AI の探すツールが同じものを読む）、
+// どの置き場で使えるかの絞り方と行に添える文（⌘K と AI の探すツールで同じ）と、settings 自身の節と項目の名前
 import type { SearchName } from "@shared/foundation/search/searchName";
 
 /** 設定のダイアログ（app = アプリの設定、project = プロジェクトの設定） */
@@ -21,6 +21,29 @@ export interface SettingsItemName extends SearchName {
   /** 共通の設定にも出す（scope が project の欄だけ。付けない欄は共通では出さない） */
   common?: boolean;
 }
+
+/**
+ * 共通の設定・画面にも出す項目か（共通では common の印を付けた項目だけ、ほかは全部）。プロジェクトの設定の節・プロジェクトの画面の表・
+ * ⌘K の「設定」の行・AI の探すツールが同じ決まりで絞る
+ */
+export const shownInCommon = (item: { common?: boolean }, common: boolean): boolean => !common || item.common === true;
+
+/** 欄の入る節（同じ scope で id が欄の section のもの。なければ undefined） */
+export const sectionOfItem = <S extends SettingsSectionName>(sections: readonly S[], item: Pick<SettingsItemName, "scope" | "section">): S | undefined =>
+  sections.find((s) => s.scope === item.scope && s.id === item.section);
+
+/**
+ * その置き場で使える設定の節と欄（アプリの設定はいつも。プロジェクトの設定は、共通の設定なら共通にも出すものだけ。欄は入る節が使えるものだけ）。
+ * ⌘K の「設定」の行と AI の探すツールが同じ決まりで絞る（並びは渡した順のまま）
+ */
+export function usableSettings<S extends SettingsSectionName, I extends SettingsItemName>(names: { sections: readonly S[]; items: readonly I[] }, common: boolean): { sections: S[]; items: I[] } {
+  const usable = (n: SettingsSectionName | SettingsItemName) => n.scope === "app" || shownInCommon(n, common);
+  const sections = names.sections.filter(usable);
+  return { sections, items: names.items.filter((i) => usable(i) && sectionOfItem(sections, i) !== undefined) };
+}
+
+/** 欄の行に添える文（置き場の呼び名と入る節の名前。置き場の呼び名は ⌘K（「〇〇 の設定」）と AI（「このプロジェクトの設定」）で違うので、呼び手が渡す） */
+export const settingsItemHint = (place: string, sectionLabel: string): string => `${place}の「${sectionLabel}」`;
 
 const isScope = (v: unknown): v is SettingsScope => v === "app" || v === "project";
 const isName = (v: unknown): v is SettingsSectionName | SettingsItemName =>

@@ -7,7 +7,7 @@ AI が Kickoff の中を探して開くツール（kickoff_chat の `search_kick
 - 名前は `src/app/shared/paletteNames.ts`（ツールパネルの画面・設定の節と欄。`@shared/<機能>/viewNames.ts`・`settingsNames.ts` を束ねる）を `createPalette({ names })` で受ける
 
 ## 決まり
-- 探すのはツールパネルの画面・設定の節と欄・ゴミ箱の中身・Docker のコンテナだけ（チャット・タスク・ファイルなどはそれぞれのツール）。照合は ⌘K と同じ `nameMatch`、並びは合い方だけ（最近開いたもの・使い方の点数は渡さない）。返すのは種類・名前・手がかり・開くツールの引数だけ。
+- 探すのはツールパネルの画面・設定の節と欄・ゴミ箱の中身・Docker のコンテナだけ（チャット・タスク・ファイルなどはそれぞれのツール）。照合・並べ方・使える節と欄の絞り方は ⌘K と同じ（`nameMatch`・`nameRank`・`@shared/settings/settingsNames` の `usableSettings`）で、並べる点数は合い方だけ（最近開いたもの・使い方の点数は渡さない）。返すのは種類・名前・手がかり・開くツールの引数だけ。
 - 範囲はそのチャットのプロジェクト（共通のチャットは共通にもある画面・欄だけ）とアプリの設定。
 - 画面の 1 件は持ち主がコアの `addAiItems` に登録する（探す `search`・引く `resolve`。tasks・git のブランチ・docker・database・github・projects のゴミ箱）。AI に見せない DB の接続とゴミ箱の中の見せないノートは探さず、指されても名前を出さずに断る。
 - チャットの所と頼み方は chat が `provideChats` で渡す（`tools/paletteChats.ts`）。頼みは SSE の `open_view`（形は `@shared/palette/aiOpen.ts`）で、作業場所はそのチャットの作業場所。画面では chat の `aiToolViewItems` が開く。

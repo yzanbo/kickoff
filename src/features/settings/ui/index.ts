@@ -10,7 +10,6 @@ export {
   settingsSectionsOf,
   settingsSlots,
   settingsWatchers,
-  shownInCommon,
 } from "./points";
 export type { EditorKeyRow, SettingsItemDef, SettingsSectionDef, SettingsSlotDef, SettingsWatcher } from "./points";
 export { SettingsItems, SettingsMark, SettingsShown, useRevealSettingsItem } from "./SettingsItems";

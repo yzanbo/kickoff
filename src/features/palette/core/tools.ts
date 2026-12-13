@@ -6,7 +6,8 @@ import { defineAiTool, type AiToolGroup, type AiTurn } from "@/foundation/core/a
 import { errorMessage } from "@shared/foundation/errors";
 import type { PaletteNames } from "@shared/palette/names";
 import { OPEN_SETTINGS_VIEW, OPEN_TOOL_VIEW_VIEW, SEARCH_KICKOFF_VIEW } from "@shared/palette/tools";
-import { aiSearchText, findSettings, findView, hitCandidates, nameCandidates, rankCandidates, settingsPlaceLabel, usableSettings, usableViews, type AiSearchCandidate } from "./aiSearch";
+import { usableSettings } from "@shared/settings/settingsNames";
+import { aiSearchText, findSettings, findView, hitCandidates, nameCandidates, rankCandidates, settingsPlaceLabel, usableViews, type AiSearchCandidate } from "./aiSearch";
 import type { PaletteAiItems, PaletteChats, ResolvedToolViewItem } from "./aiTargets";
 
 export interface PaletteToolDeps {

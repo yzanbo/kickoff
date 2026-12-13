@@ -1,8 +1,9 @@
 // AI の探すツール（search_kickoff）と開くツールの計算（純粋）: 探す相手（画面・設定の節と欄・持ち主が返す 1 件）・照合と並べ方・答えの文・画面と設定の引き方。
-// 照合は ⌘K と同じ nameMatcher、並びは合い方だけ（使い方の点数・最近開いたものは渡さない）
+// 照合・並べ方・使える節と欄の絞り方は ⌘K と同じ（@shared の nameMatch・nameRank・settingsNames）。並べる点数は合い方だけ（使い方の点数・最近開いたものは渡さない）
 import { nameMatcher } from "@shared/foundation/search/nameMatch";
+import { compareNameRank } from "@shared/foundation/search/nameRank";
 import type { PaletteNames, ToolViewName } from "@shared/palette/names";
-import type { SettingsItemName, SettingsScope, SettingsSectionName } from "@shared/settings/settingsNames";
+import { sectionOfItem, settingsItemHint, shownInCommon, usableSettings, type SettingsItemName, type SettingsScope, type SettingsSectionName } from "@shared/settings/settingsNames";
 import type { PaletteAiHit } from "./aiTargets";
 
 /** 開くツールとその引数（答えの行にそのまま書く） */
@@ -24,15 +25,7 @@ export const AI_SEARCH_LIMIT = 20;
 type SettingsNames = Pick<PaletteNames, "sections" | "items">;
 
 /** そのチャットで使える画面（共通のチャットは共通にも出す画面だけ） */
-export const usableViews = (views: readonly ToolViewName[], common: boolean): ToolViewName[] => views.filter((v) => !common || v.common === true);
-
-/** そのチャットで使える設定の節と欄（アプリの設定と、そのチャットのプロジェクトの設定。共通のチャットのプロジェクトの設定は共通にも出すものだけ。欄は入る節が使えるものだけ） */
-export function usableSettings(names: SettingsNames, common: boolean): { sections: SettingsSectionName[]; items: SettingsItemName[] } {
-  const ok = (n: { scope: SettingsScope; common?: boolean }) => n.scope === "app" || !common || n.common === true;
-  const sections = names.sections.filter(ok);
-  const items = names.items.filter((i) => ok(i) && sections.some((s) => s.scope === i.scope && s.id === i.section));
-  return { sections, items };
-}
+export const usableViews = (views: readonly ToolViewName[], common: boolean): ToolViewName[] => views.filter((v) => shownInCommon(v, common));
 
 /** 設定の id（節は「app:display」、欄は「app:display/settings.theme」。プロジェクトの設定は「project:…」） */
 export const settingsIdOf = (scope: SettingsScope, section: string, item: string | null = null): string => (item === null ? `${scope}:${section}` : `${scope}:${section}/${item}`);
@@ -48,8 +41,7 @@ export function nameCandidates(names: PaletteNames, common: boolean): AiSearchCa
     (s): AiSearchCandidate => ({ kind: "設定の節", label: s.label, words: s.words, extras: [], hint: settingsPlaceLabel(s.scope, common), open: { tool: "open_settings", id: settingsIdOf(s.scope, s.id) } }),
   );
   const itemRows = items.map((i): AiSearchCandidate => {
-    const section = sections.find((s) => s.scope === i.scope && s.id === i.section);
-    const hint = `${settingsPlaceLabel(i.scope, common)}の「${section?.label ?? i.section}」`;
+    const hint = settingsItemHint(settingsPlaceLabel(i.scope, common), sectionOfItem(sections, i)?.label ?? i.section);
     return { kind: "設定の欄", label: i.label, words: i.words, extras: [], hint, open: { tool: "open_settings", id: settingsIdOf(i.scope, i.section, i.id) } };
   });
   return [...views, ...sectionRows, ...itemRows];
@@ -65,9 +57,9 @@ export function rankCandidates(query: string, candidates: readonly AiSearchCandi
   return candidates
     .flatMap((c, index) => {
       const match = matchOf({ names: [c.label, ...c.words], extras: c.extras });
-      return match ? [{ c, match, index }] : [];
+      return match ? [{ c, match, score: match.score, index }] : [];
     })
-    .sort((a, b) => Number(b.match.kind === "exact") - Number(a.match.kind === "exact") || b.match.score - a.match.score || a.index - b.index)
+    .sort((a, b) => compareNameRank(a, b) || a.index - b.index)
     .map((r) => r.c);
 }
 

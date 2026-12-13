@@ -3,11 +3,11 @@
 import type { LucideIcon } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
 import type { Project } from "@shared/projects/types";
+import { shownInCommon } from "@shared/settings/settingsNames";
 import { definePoint } from "@/foundation/ui/points";
 import type { PopoutRoute } from "@/foundation/ui/navigation/popout";
 import type { ReopenRoute } from "@/foundation/ui/navigation/router";
 import type { PanelFrame } from "@/features/panel/ui";
-import { shownInCommon } from "@/features/settings/ui";
 import type { TabGroup } from "./toolPanel/toolBarOrder";
 import type { ToolViewOpenRequest } from "./toolPanel/toolViewRequest";
 import { inDesktopApp } from "@/foundation/ui/lib/desktopApp";

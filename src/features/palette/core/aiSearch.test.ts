@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { PaletteNames } from "@shared/palette/names";
-import { AI_SEARCH_LIMIT, aiSearchText, findSettings, findView, hitCandidates, nameCandidates, rankCandidates, usableSettings, usableViews, type AiSearchCandidate } from "./aiSearch";
+import { usableSettings } from "@shared/settings/settingsNames";
+import { AI_SEARCH_LIMIT, aiSearchText, findSettings, findView, hitCandidates, nameCandidates, rankCandidates, usableViews, type AiSearchCandidate } from "./aiSearch";
 
 /** 画面 3 つ（ゴミ箱だけ共通にも出す）と、アプリの節 1 つ・プロジェクトの節 2 つ（基本情報だけ共通にも出す）とその欄 */
 const names: PaletteNames = {
@@ -25,23 +26,18 @@ const names: PaletteNames = {
 
 const labels = (rows: readonly AiSearchCandidate[]) => rows.map((r) => r.label);
 
-test("usableViews・usableSettings: 共通のチャットは共通にも出す画面・節・欄だけ（欄は入る節も使えるものだけ）。アプリの設定はいつも使える", () => {
+test("usableViews・nameCandidates: 共通のチャットは共通にも出す画面・節・欄だけ（欄は入る節も使えるものだけ。絞り方は ⌘K と同じ usableSettings）。アプリの設定はいつも使える", () => {
   assert.deepEqual(
     usableViews(names.views, true).map((v) => v.id),
     ["trash"],
   );
   assert.equal(usableViews(names.views, false).length, 3);
-  const common = usableSettings(names, true);
-  assert.deepEqual(
-    common.sections.map((s) => s.id),
-    ["display", "basic"],
-  );
   // GitHub の節は共通に出さないので、common を付けた欄でも出さない
   assert.deepEqual(
-    common.items.map((i) => i.id),
-    ["settings.theme", "projects.description"],
+    labels(nameCandidates(names, true)),
+    ["ゴミ箱", "表示", "基本情報", "テーマ", "概要"],
   );
-  assert.equal(usableSettings(names, false).items.length, 4);
+  assert.equal(nameCandidates(names, false).length, 3 + 3 + 4);
 });
 
 test("nameCandidates・rankCandidates: 読み・英語・ひらがなでも当て、名前がぴったりのものを先頭に。開くツールの引数を持つ", () => {

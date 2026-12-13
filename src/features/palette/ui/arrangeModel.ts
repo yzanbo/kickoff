@@ -1,9 +1,11 @@
 // ⌘K の打ったときの行の並べ方（純粋）。打った言葉との合い方（@shared/foundation/search/nameMatch）と使い方（./recentModel.ts の usageBoosts）を
-// 合わせた点数の順に並べ、名前がぴったりの行は使い方によらず必ず先頭に置く。名前の行は探す対象（種類）の順でなく点数の順にするので、種類ごとに上限を置き、
+// 合わせた点数の順に並べ、名前がぴったりの行は使い方によらず必ず先頭に置く（決まりは AI の探すツールと同じ @shared/foundation/search/nameRank）。
+// 名前の行は探す対象（種類）の順でなく点数の順にするので、種類ごとに上限を置き、
 // ある種類の行がほかの種類に押し出されて丸ごと消えないようにする。画面の中のもの（ファイル・コミットなど）は種類ごとの節の中を同じ点数で並べる（節は ./viewSections.tsx）。
 // 一覧の並びは 名前の行 → 画面の中のものの節 → 中の文で見つかった行（組むのは ./listModel.ts）。何も打たないときの行は ⌘K が最近開いたものから作る。
 // cache は照合の作り置き（⌘K を開いている間だけ持つ。@shared/foundation/search/nameMatch の FoldCache）
-import { nameMatcher, type FoldCache, type NameMatch, type NameMatchTarget } from "@shared/foundation/search/nameMatch";
+import { nameMatcher, type FoldCache, type NameMatchTarget } from "@shared/foundation/search/nameMatch";
+import { compareNameRank, type NameRank } from "@shared/foundation/search/nameRank";
 import type { PaletteItem } from "./paletteItem";
 
 /** 名前で探す対象 1 つの行（並びは対象の順。同じ点数なら前の対象・前の行が上） */
@@ -15,11 +17,9 @@ export interface PaletteGroup {
 /** 探す対象ごとに出す行の数（対象ごとに数えるので、ほかの対象の行が切れない） */
 export const GROUP_LIMIT = 50;
 
-interface Scored {
+/** 点数を付けた行（score は合い方の点数と使い方の点数の和。first は行の exactFirst） */
+interface Scored extends NameRank {
   item: PaletteItem;
-  match: NameMatch;
-  /** 合い方の点数と使い方の点数の和 */
-  score: number;
   group: number;
   index: number;
 }
@@ -37,16 +37,7 @@ function targetOf(item: PaletteItem): NameMatchTarget {
 }
 
 /** ぴったりを先に（ぴったりどうしは exactFirst の行を先に）、続けて点数の高い順、同じなら対象の順・行の順 */
-function compare(a: Scored, b: Scored): number {
-  const exact = Number(b.match.kind === "exact") - Number(a.match.kind === "exact");
-  if (exact !== 0) return exact;
-  if (a.match.kind === "exact") {
-    const first = Number(b.item.exactFirst === true) - Number(a.item.exactFirst === true);
-    if (first !== 0) return first;
-  }
-  if (a.score !== b.score) return b.score - a.score;
-  return a.group - b.group || a.index - b.index;
-}
+const compare = (a: Scored, b: Scored): number => compareNameRank(a, b) || a.group - b.group || a.index - b.index;
 
 const NO_BOOST = () => 0;
 
@@ -56,7 +47,7 @@ function scoreItems(items: readonly PaletteItem[], query: string, boost: (item: 
   const matchOf = nameMatcher(query, cache);
   items.forEach((item, index) => {
     const match = matchOf(targetOf(item));
-    if (match) scored.push({ item, match, score: match.score + boost(item), group, index });
+    if (match) scored.push({ item, match, score: match.score + boost(item), first: item.exactFirst === true, group, index });
   });
   return scored.sort(compare);
 }
