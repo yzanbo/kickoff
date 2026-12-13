@@ -95,6 +95,12 @@ export interface GitCommitSearch {
   truncated: boolean;
 }
 
+/** ⌘K のブランチの節の 1 行: 手元のブランチの名前と、いまのブランチか */
+export interface GitBranchName {
+  name: string;
+  current: boolean;
+}
+
 /** コミットの詳細（メッセージの全文と、変わったファイル） */
 export interface GitCommitDetail extends GitCommit {
   body: string;

@@ -83,25 +83,28 @@ function branchRow(project: Project, name: string, worktree: string | null, rece
   };
 }
 
-/** ⌘K の「ブランチ」の節（手元のブランチ。enabled の間だけ、ツールパネルの作業場所のブランチの一覧を読む） */
+/**
+ * ⌘K の「ブランチ」の節（手元のブランチ。enabled の間だけ、ツールパネルの作業場所のブランチの名前といまのブランチかを読む。
+ * 履歴の左の一覧（git/refs）は追いかけている先との差・リモート・退避まで読むので使わない）
+ */
 export function useBranchSection(enabled: boolean): PaletteSection {
   const place = useToolPanelPlace();
   const at = place && { projectId: place.project.id, worktree: place.worktree };
-  const { data: refs, loading } = useQuery(enabled && at ? ["git-palette-refs", at.projectId, at.worktree] : null, () => gitApi("GET /api/projects/:projectId/git/refs", workdirInput(at!)), {
+  const { data: found, loading } = useQuery(enabled && at ? ["git-palette-branches", at.projectId, at.worktree] : null, () => gitApi("GET /api/projects/:projectId/git/branch-names", workdirInput(at!)), {
     keepPrevious: true,
   });
   const recents = useToolViewRecents("branch", enabled);
   if (!enabled) return EMPTY_ROWS;
-  const branches = place && refs ? refs.branches : [];
+  const branches = place && found ? found : [];
   const items = place ? branches.map((b) => branchRow(place.project, b.name, place.worktree, false, b.current ? "いまのブランチ" : undefined)) : [];
   // いま探している作業場所のブランチは、一覧にないもの（消したブランチ）を除く（ほかの作業場所の一覧は読まないので確かめない）
   const names = new Set(branches.map((b) => b.name));
-  const here = ({ entry, project }: ProjectRecent) => place !== null && refs !== undefined && project.id === place.project.id && (entry.worktree ?? null) === place.worktree;
+  const here = ({ entry, project }: ProjectRecent) => place !== null && found !== undefined && project.id === place.project.id && (entry.worktree ?? null) === place.worktree;
   const recentRows = recents.flatMap((r) => (!here(r) || names.has(r.entry.id) ? [branchRow(r.project, r.entry.id, r.entry.worktree ?? null, true)] : []));
   return {
     items,
     recentRows,
     chip: place && <PlaceChip projectId={place.project.id} worktree={place.worktree} />,
-    loading: Boolean(place) && loading && !refs,
+    loading: Boolean(place) && loading && !found,
   };
 }

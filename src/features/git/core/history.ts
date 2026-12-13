@@ -1,5 +1,5 @@
 // 履歴（git log・コミットの詳細と差分・ブランチやタグの一覧）
-import type { GitCommit, GitCommitContains, GitCommitDetail, GitCommitPatch, GitDiff, GitFileAt, GitFileChange, GitLog, GitRefs } from "@shared/git/types";
+import type { GitBranchName, GitCommit, GitCommitContains, GitCommitDetail, GitCommitPatch, GitDiff, GitFileAt, GitFileChange, GitLog, GitRefs } from "@shared/git/types";
 import { MAX_PATCH_CHARS } from "@shared/git/labels";
 import { diffPathArgs, readBlob, toGitDiff } from "./changes";
 import { git } from "@/foundation/core/workplace/git";
@@ -166,6 +166,18 @@ export async function gitCommitContains(repo: string, hash: string): Promise<Git
     else if (ref.startsWith("refs/tags/")) contains.tags.push(ref.slice(10));
   }
   return contains;
+}
+
+/**
+ * 手元のブランチの名前と、いまのブランチか（⌘K のブランチの節。名前の順で、名前と印は履歴の左の一覧（gitRefs）と同じ。
+ * ⌘K を開くたびに読むので、行に出さない追いかけている先との差（upstream:track。ブランチごとに数える）・リモート・退避は読まない）
+ */
+export async function gitBranchNames(repo: string): Promise<GitBranchName[]> {
+  const lines = await git(repo).lines(["for-each-ref", "--format=%(refname)%00%(HEAD)", "refs/heads"]);
+  return lines.map((line) => {
+    const [ref, head] = line.split("\0");
+    return { name: ref.slice(11), current: head === "*" };
+  });
 }
 
 /** ブランチ・リモート・タグ・stash（履歴の左の一覧） */

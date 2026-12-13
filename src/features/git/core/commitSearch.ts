@@ -27,6 +27,8 @@ const IDLE_DROP_MS = 5 * 60_000;
 
 /** コミットの区切り（コミットの間は RS、項目の間は NUL） */
 const SEARCH_FORMAT = "%H%x00%aI%x00%s%x00%b%x1e";
+/** 最近開いたコミットの題の区切り（SEARCH_FORMAT から本文を除いたもの） */
+const SUBJECT_FORMAT = "%H%x00%aI%x00%s%x1e";
 
 /** 照合に要る形にしたコミット 1 件（題と、照合する長さまでの本文。どちらも表記をそろえた形を添える） */
 interface IndexedCommit {
@@ -180,17 +182,12 @@ export async function commitSubjects(repo: string, hashes: readonly string[]): P
     }
   });
   if (wanted.length === 0) return [];
-  // 1 つずつ確かめる（ない番号が 1 つでも混ざると git log ごと失敗するため）。--no-walk でそのコミットだけを読む
-  const found = await Promise.all(
-    wanted.map((hash) =>
-      git(repo)
-        .run(["log", "--no-walk", "-n", "1", "--format=%H%x00%aI%x00%s", `${hash}^{commit}`, "--"])
-        .then((out) => {
-          const [full, date, subject] = out.trim().split("\0");
-          return full ? [{ hash: full, subject, date }] : [];
-        })
-        .catch(() => []),
-    ),
-  );
-  return found.flat();
+  // 1 回の git で読む（--ignore-missing で、もうない番号・コミットでないもの・短くて決まらない番号を飛ばす。--no-walk=unsorted で、渡した順にそのコミットだけ）
+  const out = await git(repo)
+    .run(["log", "--no-walk=unsorted", "--ignore-missing", `--format=${SUBJECT_FORMAT}`, ...wanted.map((hash) => `${hash}^{commit}`), "--"])
+    .catch(() => "");
+  return out.split("\x1e").flatMap((record) => {
+    const [full, date, subject] = record.replace(/^\n/, "").split("\0");
+    return full && subject !== undefined ? [{ hash: full, subject, date }] : [];
+  });
 }

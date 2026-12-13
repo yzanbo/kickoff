@@ -1,4 +1,4 @@
-// API のテスト: ⌘K のコミットの節（題・本文・番号で探す・最近開いたコミットの題）
+// API のテスト: ⌘K のコミットの節（題・本文・番号で探す・最近開いたコミットの題）とブランチの節（名前といまのブランチか）
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -82,4 +82,22 @@ test("最近開いたコミットの題: 番号の順に返し、もうないコ
   );
   assert.match(got[0].date, /^\d{4}-\d{2}-\d{2}T/);
   assert.deepEqual(await subjects(""), []);
+});
+
+test("⌘K のブランチ: 手元のブランチの名前といまのブランチかを名前の順に返す（履歴の左の一覧と同じ名前と印。リモートのブランチは返さない）", async () => {
+  const { api, project, git } = searchSetup();
+  git("branch", "topic");
+  git("branch", "feat/x");
+  git("update-ref", "refs/remotes/origin/main", "HEAD");
+  const names = (await api("GET /api/projects/:projectId/git/branch-names", { params: { projectId: project.id } })).body;
+  assert.deepEqual(names, [
+    { name: "feat/x", current: false },
+    { name: "main", current: true },
+    { name: "topic", current: false },
+  ]);
+  const refs = (await api("GET /api/projects/:projectId/git/refs", { params: { projectId: project.id } })).body;
+  assert.deepEqual(
+    names,
+    refs.branches.map(({ name, current }) => ({ name, current })),
+  );
 });

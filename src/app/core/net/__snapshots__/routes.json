@@ -392,6 +392,10 @@
     "device": "none"
   },
   {
+    "route": "GET /api/projects/:projectId/git/branch-names",
+    "device": "none"
+  },
+  {
     "route": "GET /api/projects/:projectId/git/commit-search",
     "device": "none"
   },
