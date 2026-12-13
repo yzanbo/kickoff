@@ -88,16 +88,16 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** 名前で探す対象 1 つの行を読み、描く前に ⌘K へ渡す（何も描かない。hook は対象ごとに 1 つ） */
-function NamedRows({ id, enabled, query, onItems }: { id: string; enabled: boolean; query: string; onItems: (id: string, items: readonly Item[]) => void }) {
+/** 名前で探す対象 1 つの行を読み、読んだときの打った言葉と一緒に、描く前に ⌘K へ渡す（何も描かない。hook は対象ごとに 1 つ） */
+function NamedRows({ id, enabled, query, onItems }: { id: string; enabled: boolean; query: string; onItems: (id: string, items: readonly Item[], forQuery: string) => void }) {
   const items = useNamedSourceItems(id, enabled, query);
-  useLayoutEffect(() => onItems(id, items), [id, items, onItems]);
+  useLayoutEffect(() => onItems(id, items, query), [id, items, query, onItems]);
   return null;
 }
 
-/** 画面の中のもので探す対象 1 つの節を読み、描く前に ⌘K へ渡す（何も描かない。hook は対象ごとに 1 つ） */
-function ViewRows({ id, enabled, query, wanted, onSection }: { id: string; enabled: boolean; query: string; wanted: number; onSection: (id: string, section: PaletteSection) => void }) {
+/** 画面の中のもので探す対象 1 つの節を読み、読んだときの探す言葉と一緒に、描く前に ⌘K へ渡す（何も描かない。hook は対象ごとに 1 つ） */
+function ViewRows({ id, enabled, query, wanted, onSection }: { id: string; enabled: boolean; query: string; wanted: number; onSection: (id: string, section: PaletteSection, forQuery: string) => void }) {
   const section = useViewSection(id, enabled, query, wanted);
-  useLayoutEffect(() => onSection(id, section), [id, section, onSection]);
+  useLayoutEffect(() => onSection(id, section, query), [id, section, query, onSection]);
   return null;
 }
