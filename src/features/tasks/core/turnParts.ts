@@ -1,17 +1,27 @@
-// タスクが 1 回の実行に足すもの（contributor "tasks"・order 65）: 指示に添えるタスクの文脈（turnContext。家系・作業場所の移動などの後ろ）。
-// チャットがつながるタスクの中身と使い方、確かめのまだ押されていないものと押した結果を、送るたびに書き直す（圧縮しても次の作業でまた入る）。
+// タスクが 1 回の実行に足すもの（contributor "tasks"・order 65）: 指示に添えるタスクの文脈（家系・作業場所の移動などの後ろ）。
+// いまの様子（standingContext）は、チャットがつながるタスクの中身と使い方・まだ押されていない確かめで、前に AI に届けた文と同じなら chat が添えない
+// （圧縮・別のセッションのあとは添え直す）。押した結果（turnContext）は、まだ伝えていないものを一度だけ添える。
 // システムプロンプトにしないのは、Claude Code が続きのセッションでは前のシステムプロンプトを使い回し、書き直した中身が届かないため。
-// タスクのない・確かめも出していないチャットと、手で圧縮する実行には添えない
+// 手で圧縮する実行には添えない
 import type { TurnContributor } from "@/features/chat/core/index";
 import type { Log } from "@/foundation/core/kernel";
 import type { TaskProposal } from "@shared/tasks/types";
-import { answeredProposals, RECENT_RESULTS, taskContext, type AiProposalResults, type AiTaskView } from "./aiText";
+import { answeredProposals, proposalResultsContext, RECENT_RESULTS, TASK_CONTEXT_GONE, taskContext, type AiProposalResults, type AiTaskView } from "./aiText";
 import type { TaskAiViews } from "./aiView";
 import type { TaskChats } from "./chats";
 import type { TaskService } from "./service";
 
 /** 1 回に伝える確かめの結果の上限（多ければ新しいものから） */
 const MAX_RESULTS = 5;
+
+/** 伝えた確かめの結果（とそのときのタスク） */
+interface Told {
+  taskId: number | null;
+  ids: Set<number>;
+}
+
+/** この作業で伝えた結果を置く作業の値の鍵（作業が最後まで終わったら afterTurn が覚える。圧縮前指示の回は置かない） */
+const TOLD_KEY = "tasks.told";
 
 export interface TaskTurnDeps {
   service: Pick<TaskService, "records">;
@@ -23,19 +33,20 @@ export interface TaskTurnDeps {
 }
 
 export function createTaskTurnParts(d: TaskTurnDeps) {
-  // チャットごとに、もう伝えた確かめの結果（とそのときのタスク）。前に送ったときより後に押されたものだけを伝えるため、送るたびに覚える。
-  // 時刻で比べないのは、押した時刻と送った時刻が同じミリ秒だと取りこぼす・二重に伝えるため。メモリだけに持ち、起動し直したら最近のものを伝える
-  const told = new Map<number, { taskId: number | null; ids: Set<number> }>();
+  // チャットごとに、もう伝えた確かめの結果（とそのときのタスク）。前に伝えたときより後に押されたものだけを伝えるため、作業が最後まで終わったら覚える
+  // （止めた・失敗した作業で伝えた結果は、次にもう一度伝える）。時刻で比べないのは、押した時刻と送った時刻が同じミリ秒だと取りこぼす・二重に伝えるため。
+  // メモリだけに持ち、起動し直したら最近のものを伝える
+  const told = new Map<number, Told>();
 
   const contributor: TurnContributor = {
     name: "tasks",
     order: 65,
-    async contribute({ chat, project, kind }) {
+    async contribute({ chat, project, kind, perTurn }) {
       // 手で圧縮する実行は圧縮の指示だけを送る（チャットの一度だけの知らせと同じ。圧縮のあとの作業でまた添える）
       if (kind === "compact") return null;
-      // AI に見せないノートの場所とタスクの確かめは、この送信の中で 1 回だけ読んで中身を作るのにも使い回す
+      // AI に見せないノートの場所とタスクの確かめは、この送信の中で 1 回だけ読んで中身を作るのにも使い回す。見せない場所なら、前に添えた文脈も使わせない
       const dirs = d.views.hiddenDirs();
-      if (!d.views.visible(project, dirs)) return null;
+      if (!d.views.visible(project, dirs)) return { standingContext: { text: null, gone: TASK_CONTEXT_GONE } };
       const linked = d.chats.linkOf(chat);
       const taskId = linked?.task.id ?? null;
       const own = d.service.records.proposals.ofChat(chat.id);
@@ -45,7 +56,7 @@ export function createTaskTurnParts(d: TaskTurnDeps) {
       const known = before && before.taskId === taskId ? before.ids : null;
       const results: AiProposalResults = known ? { list: answered.filter((p) => !known.has(p.id)).slice(0, MAX_RESULTS), recent: false } : { list: answered.slice(0, RECENT_RESULTS), recent: true };
       // 圧縮の前の指示では覚えない（要約に入らずに消えることがあるので、圧縮のあとの作業でもう一度伝える）
-      if (kind !== "pre_compact") told.set(chat.id, { taskId, ids: new Set([...(known ?? []), ...answered.map((p) => p.id)]) });
+      if (kind !== "pre_compact") perTurn<Told>(TOLD_KEY, () => ({ taskId, ids: new Set([...(known ?? []), ...answered.map((p) => p.id)]) }));
       // タスクの外（タスク候補・ほかのタスクへのつなぎ替え）にこのチャットが出した、まだ押されていない確かめ
       const otherPending = own.filter((p) => p.status === "pending" && (taskId === null || p.task_id !== taskId));
       let view: AiTaskView | null = null;
@@ -58,8 +69,15 @@ export function createTaskTurnParts(d: TaskTurnDeps) {
       }
       // 共通のチャットがほかのプロジェクトに出した確かめは、番号の前にそのプロジェクトの名前を付ける（共通のチャットでは番号だけなら共通のタスク）
       const projectOf = (p: TaskProposal) => (p.project_id === chat.project_id ? null : d.projectName(p.project_id));
-      const text = taskContext({ task: linked && view ? { view, link: linked.link } : null, otherPending, results, projectOf });
-      return text ? { turnContext: text } : null;
+      return {
+        standingContext: { text: taskContext({ task: linked && view ? { view, link: linked.link } : null, otherPending, projectOf }), gone: TASK_CONTEXT_GONE },
+        turnContext: proposalResultsContext(results, projectOf),
+      };
+    },
+    // 伝えた結果を覚えるのは作業が最後まで終わってから（集める前に失敗したときは、作業の値が置かれていない）
+    async afterTurn({ chatId, status, perTurn }) {
+      const sent = perTurn<Told | null>(TOLD_KEY, () => null);
+      if (status === "completed" && sent) told.set(chatId, sent);
     },
   };
   return { contributor, forget: (chatId: number): void => void told.delete(chatId) };

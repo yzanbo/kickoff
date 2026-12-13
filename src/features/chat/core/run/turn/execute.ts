@@ -22,8 +22,10 @@ import type { RunnerDeps } from "@/features/chat/core/run/runner";
 import { recordEvent } from "@/features/chat/core/run/record";
 import type { TurnOutcome } from "@/features/chat/core/run/machine/types";
 import type { ChatRun } from "@/features/chat/core/run/chatRun";
+import { lastCutId } from "@/features/chat/core/run/machine/marks";
 import type { PerTurn, TurnEndInfo, TurnRequest } from "./contributor";
 import { byOrder, collectTurnParts, toProviderParams } from "./params";
+import { planStanding, rememberStanding, turnContextOf, type StandingPlan } from "./standing";
 import { chatTurnParts } from "./chatParts";
 import { callbacksFor } from "./providerEvents";
 import { applyResult } from "./result";
@@ -138,11 +140,18 @@ export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: T
         const turn = aiTurnOf(chat, cwd, callbacks.requestApproval, late?.signal ?? signal, perTurn, late?.lateAnswer);
         tools = deps.toolHost?.open(registry.serversFor(turn, { kickoff_chat: CHAT_TOOLS_HEAD })) ?? null;
         const endpoints = tools?.endpoints ?? [];
-        // 登録した contributor の包み（診断の開け閉め・引き継ぎの印）の中でプロバイダーを動かす（包みが直した指定で動かし直すこともある）
-        return await parts.around((patch) => {
-          const fix = patch?.({ turnContext: params.turnContext ?? null, resumeSessionId: params.resumeSessionId });
-          return providers[chat.provider].run({ ...params, ...fix, tools: endpoints }, callbacks, signal);
+        // 登録した contributor の包み（診断の開け閉め・引き継ぎの印）の中でプロバイダーを動かす（包みが直した指定で動かし直すこともある）。
+        // 様子の文脈は、包みが使うセッションを決めてから選ぶ（AI の切り替えは、前のセッションが消えていたら新しいセッションで動かし直す）
+        const plans: (StandingPlan | null)[] = [];
+        const result = await parts.around((patch) => {
+          const fix = patch?.({ turnContext: null, resumeSessionId: params.resumeSessionId }) ?? { turnContext: null, resumeSessionId: params.resumeSessionId };
+          const plan = planStanding(runtime.standing, { sessionId: fix.resumeSessionId, cutId: lastCutId(runtime.marks), compact: params.compact }, parts.contexts);
+          plans.push(plan);
+          return providers[chat.provider].run({ ...params, resumeSessionId: fix.resumeSessionId, turnContext: turnContextOf(parts.contexts, plan, fix.turnContext), tools: endpoints }, callbacks, signal);
         });
+        // 届けた様子を覚え直す（最後に動かした回の選び方で。最後まで終わった作業だけ）
+        runtime.standing = rememberStanding(runtime.standing, plans.at(-1) ?? null, result);
+        return result;
       } finally {
         tools?.close();
       }

@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { PROVIDER_BASE_CHAT_OPTIONS } from "@shared/settings/types";
 import { ScriptedProvider } from "@/features/ai/core/testing";
-import { setupCore, testUploads } from "@/app/core/testing/testCore";
+import { setupCore, testUploads, until } from "@/app/core/testing/testCore";
+import type { TurnContributor } from "@/features/chat/core/run/turn/contributor";
 
 test("Runner の切り替えは待っている指示の ID と停止状態を保存し、AI を起動しない", async () => {
   const provider = new ScriptedProvider(async () => ({ status: "completed", sessionId: "s" }));
@@ -69,4 +71,43 @@ test("切り替え中に増えた指示は、切り替え中止後に元の AI �
   assert.equal(runner.queueState(chat.id).paused, true);
   assert.equal(runner.queueState(chat.id).messages[0].text, "切り替え中の指示");
   assert.equal(provider.calls.length, 0);
+});
+
+test("AI の切り替えで前のセッションが消えていて新しいセッションに作り直したら、前のセッションに届けた様子の文脈も添え直す", async () => {
+  let count = 0;
+  const provider = new ScriptedProvider(async () => {
+    count++;
+    if (count === 2) return { status: "failed", sessionId: "codex-1", error: "セッションなし", resumeSessionMissing: true };
+    return { status: "completed", sessionId: count === 1 ? "codex-1" : "codex-2", result: "完了" };
+  });
+  // いまの様子の文脈を出す contributor（家系の代わり）
+  const family: TurnContributor = { name: "family", order: 10, contribute: () => ({ standingContext: { text: "家系の文脈", gone: "家系はもうない" } }) };
+  const { store, runner, project } = setupCore(provider, { uploads: testUploads(), contributors: [family] });
+  const chat = store.chats.create({ project_id: project.id, provider: "codex", title: "c", status: "completed" });
+  await runner.message(chat.id, { text: "はじめ" });
+  await until(() => !runner.isBusy(chat.id) && provider.calls.length === 1);
+  assert.equal(provider.calls[0].turnContext, "家系の文脈");
+
+  // Claude に替えて、送らずに Codex へ戻す（Codex の覚えた会話 codex-1 を続ける。覚えはまだ codex-1 に届けたまま）
+  const switchTo = (from: "claude" | "codex", target: "claude" | "codex", context: string) => {
+    const last = store.events.latestId(chat.id);
+    store.providerSwitch.commit({ chatId: chat.id, expectedProvider: from, target, options: PROVIDER_BASE_CHAT_OPTIONS, context, state: "ready", error: null, attachments: [], expectedLastEventId: last, afterEventId: null, currentLastEventId: last, queueWasPaused: false });
+  };
+  switchTo("codex", "claude", "Claude への引き継ぎ");
+  switchTo("claude", "codex", "Codex への引き継ぎ");
+  assert.equal(store.chats.get(chat.id)?.session_id, "codex-1");
+
+  await runner.message(chat.id, { text: "続けて" });
+  await until(() => !runner.isBusy(chat.id) && provider.calls.length === 3);
+  // 届けたセッションの続きには添えない。消えていたので新しいセッションで動かし直す回は、包みの資料の前に添え直す
+  assert.equal(provider.calls[1].resumeSessionId, "codex-1");
+  assert.equal(provider.calls[1].turnContext, "Codex への引き継ぎ");
+  assert.equal(provider.calls[2].resumeSessionId, null);
+  assert.match(provider.calls[2].turnContext ?? "", /^家系の文脈\n\n/);
+
+  // 最後に動かした回（新しいセッション codex-2）に届けたと覚えるので、次は添えない
+  await runner.message(chat.id, { text: "もう一度" });
+  await until(() => !runner.isBusy(chat.id) && provider.calls.length === 4);
+  assert.equal(provider.calls[3].resumeSessionId, "codex-2");
+  assert.equal(provider.calls[3].turnContext, null);
 });

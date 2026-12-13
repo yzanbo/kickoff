@@ -6,6 +6,7 @@ import { familyOrder } from "@shared/chat/family";
 import { chatName, type Chat, type ChatStatus } from "@shared/chat/types";
 import { descendantsOf, lineageOf, type ChatStoreDeps } from "@/features/chat/core/index";
 import { HANDOFF_CONTEXT_RULE } from "@shared/chat/handoff";
+import { STANDING_CONTEXT_NOTE } from "@shared/chat/prompts";
 
 /** 系譜の 1 つ（親・祖先のチャット） */
 interface ChatLineageEntry {
@@ -49,6 +50,9 @@ const MAX_CHILDREN = 30;
 /** 子チャットの状態の呼び名（AI に伝える文） */
 const STATUS_TEXT: Record<ChatStatus, string> = { running: "作業中", completed: "終わった", failed: "失敗", cancelled: "止めた" };
 
+/** 前に添えた家系の文脈が無くなったとき（親から外した・子チャットを消した）に 1 回だけ添える 1 行 */
+export const FAMILY_CONTEXT_GONE = "Kickoff からの家系の文脈（利用者の発言ではありません）: このチャットには、もう親チャットも子チャットもありません。前に添えた家系の文脈は使わないでください。";
+
 /** 聞いた位置の記録の文の書き出し（1 行にして詰める。文のない記録は null） */
 function excerptOf(event: ChatEvent | null): string | null {
   if (!event || (event.type !== "user" && event.type !== "text")) return null;
@@ -57,7 +61,7 @@ function excerptOf(event: ChatEvent | null): string | null {
   return flat.length > EXCERPT_LENGTH ? `${flat.slice(0, EXCERPT_LENGTH)}…` : flat;
 }
 
-/** チャットの文脈（親の名前は送るたびに引き直すので、あとで名前を変えても次の指示から効く） */
+/** チャットの文脈（親の名前は送るたびに引き直すので、あとで名前を変えても次の指示から添え直す） */
 export function chatContextOf(store: Pick<ChatStoreDeps, "chats" | "events" | "projects">, chat: Chat): ChatContext {
   const ancestors = lineageOf(store.chats, chat)
     .slice(0, -1)
@@ -97,16 +101,17 @@ function childrenTree(store: Pick<ChatStoreDeps, "chats" | "events" | "projects"
 }
 
 /**
- * 指示に添える文脈の文（親も子もないチャットは null）。
+ * 指示に添える家系の文脈の文（親も子もないチャットは null）。
  * AI からは Kickoff のチャットが見えないので、自分と親・子を名前と ID で伝える（「親チャットはどれ？」「子チャットはどれ？」に答えられるように）。
- * システムプロンプトでなく送るたびの指示に添える（Claude Code は続きのセッションでシステムプロンプトを取り直さず、分岐した子は親のときのままなので届かない）
+ * システムプロンプトでなく指示に添える（Claude Code は続きのセッションでシステムプロンプトを取り直さず、分岐した子は親のときのままなので届かない）。
+ * 前に届けた文と同じなら chat が添えないので、頭にその断りを書く
  */
 export function chatContextNote(chat: ChatContext): string | null {
   const parent = chat.ancestors.at(-1);
   if (!parent && chat.children.length === 0) return null;
   // 根のチャットからの深さ（0 = 根・1 = 子・2 = 孫）
   const depth = chat.ancestors.length;
-  const lines = [`Kickoff からの文脈（利用者の発言ではありません）:`];
+  const lines = [`Kickoff からの家系の文脈（利用者の発言ではありません。${STANDING_CONTEXT_NOTE}）:`];
   if (parent) {
     const session = parent.sessionId ? `、Claude Code のセッション ID: ${parent.sessionId}` : "";
     lines.push(

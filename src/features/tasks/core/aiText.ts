@@ -1,6 +1,7 @@
-// AI に渡すタスクの文（送るたびに指示に添えるタスクの文脈と、AI のツールの結果）。純粋な関数で、場所の引き当てと
+// AI に渡すタスクの文（指示に添えるタスクの文脈・確かめの結果と、AI のツールの結果）。純粋な関数で、場所の引き当てと
 // AI に見せないノートの場所を除くのは呼ぶ側（aiView.ts）。どの AI にも同じ文を渡すので、ツールの名前は kickoff_chat の短い名前で書く
 import { TASK_STATE_LABELS, taskNumberLabel, taskTitle, type TaskLink } from "@shared/chat/chatTask";
+import { STANDING_CONTEXT_NOTE } from "@shared/chat/prompts";
 import { stepProgress } from "@shared/tasks/flow";
 import { roundSummary, stepRounds } from "@shared/tasks/steps";
 import { proposalMark } from "@shared/tasks/tools";
@@ -26,13 +27,19 @@ export interface AiProposalResults {
 }
 
 /**
- * 前に伝えたものが分からないとき（read_task・送るたびの文脈で、コアを起動し直した・初めて送る・つながるタスクが変わった）に伝える、
+ * 前に伝えたものが分からないとき（read_task・指示に添える確かめの結果で、コアを起動し直した・初めて送る・つながるタスクが変わった）に伝える、
  * 最近の確かめの結果の数
  */
 export const RECENT_RESULTS = 3;
 
-/** タスクの文脈の頭（家系などのほかの文脈と続けて渡るので、どこからが何かを書く） */
-const CONTEXT_HEAD = "Kickoff からのタスクの文脈（利用者の発言ではありません。送るたびに Kickoff が書き直します）:";
+/** タスクの文脈の頭（家系などのほかの文脈と続けて渡るので、どこからが何かを書く。中身が同じ回は添えないので、その断りも） */
+const CONTEXT_HEAD = `Kickoff からのタスクの文脈（利用者の発言ではありません。${STANDING_CONTEXT_NOTE}）:`;
+
+/** 確かめの結果の知らせの頭（タスクの文脈と別に、伝えていない結果があるときだけ添える） */
+const RESULTS_HEAD = "Kickoff からのタスクの確かめの結果（利用者の発言ではありません）:";
+
+/** 前に添えたタスクの文脈が無くなったとき（タスクから外れた・確かめが片付いた・見せない場所になった）に 1 回だけ添える 1 行 */
+export const TASK_CONTEXT_GONE = "Kickoff からのタスクの文脈（利用者の発言ではありません）: このチャットは、もうタスクにつながっていません。前に添えたタスクの文脈は使わないでください。";
 
 /** ノート・ファイルの参考資料の先がないときに添える文（動かした・名前を変えたなら、AI が探して直せるように理由の例も書く） */
 const REF_MISSING = "見つかりません。名前を変えた・動かした・消したなど";
@@ -97,13 +104,15 @@ const ownProject: ProposalProjectOf = () => null;
 const resultLine = (p: TaskProposal, projectOf: ProposalProjectOf): string =>
   `  - ${proposalText(p, projectOf(p))}→ ${p.status === "accepted" ? "利用者が押しました" : "利用者は［しない］で閉じました"}`;
 
-/** まだ押されていない確かめと、確かめの結果の行（どちらもなければ空） */
-function proposalLines(pending: readonly TaskProposal[], results: AiProposalResults, projectOf: ProposalProjectOf = ownProject): string[] {
-  const lines: string[] = [];
-  if (pending.length > 0) lines.push("- まだ押されていない確かめ（押すのは利用者）:", ...pending.map((p) => `  - ${proposalText(p, projectOf(p))}`));
-  if (results.list.length > 0)
-    lines.push(results.recent ? "- 最近の確かめの結果（前に伝えたものを含むことがあります）:" : "- 前に送ったあとの確かめの結果:", ...results.list.map((p) => resultLine(p, projectOf)));
-  return lines;
+/** まだ押されていない確かめの行（なければ空） */
+function pendingLines(pending: readonly TaskProposal[], projectOf: ProposalProjectOf): string[] {
+  return pending.length === 0 ? [] : ["- まだ押されていない確かめ（押すのは利用者）:", ...pending.map((p) => `  - ${proposalText(p, projectOf(p))}`)];
+}
+
+/** 確かめの結果の行（なければ空） */
+function resultLines(results: AiProposalResults, projectOf: ProposalProjectOf): string[] {
+  if (results.list.length === 0) return [];
+  return [results.recent ? "- 最近の確かめの結果（前に伝えたものを含むことがあります）:" : "- 前に送ったあとの確かめの結果:", ...results.list.map((p) => resultLine(p, projectOf))];
 }
 
 /** ステップの行（「  - [x] ID 12: 文（AI がチェック）」） */
@@ -183,7 +192,8 @@ export function taskDetailText(input: { project: string; view: AiTaskView; chats
   return [
     `タスク「${taskTitle(view.summary)}」（プロジェクト「${input.project}」）`,
     ...taskBodyLines(view),
-    ...proposalLines(view.pending, input.results),
+    ...pendingLines(view.pending, ownProject),
+    ...resultLines(input.results, ownProject),
     ...(chats.length > 0 ? ["- このタスクのチャット:", ...chats] : ["- このタスクのチャット: まだありません"]),
     input.self,
     nextStepHint(view),
@@ -226,18 +236,19 @@ function nextStepHint(v: AiTaskView): string {
 const USAGE_LINES = [
   "- ステップを 1 つ終えたら（レビューのリストは 1 つ見たら）、すぐ check_step でチェックを入れてください（聞かずに使う。利用者の画面にすぐ出ます）。",
   "- 変えられるのはいまの回のステップだけです。実行のリストは確定前なら edit_task で書く・直す。確定したあとは足すだけで、消す・書き換えるは propose_task の edit_steps で確かめを出してください。レビューのリストはいつでも edit_task で直せます（step_kind: review）。",
-  "- 実行待ちにする・取消・取消から戻すは propose_task で確かめを出してください（押すのは利用者。出したら待たずに作業を続け、結果は次に送るときにこの文脈で伝わります）。完了にするのは利用者だけです。",
+  "- 実行待ちにする・取消・取消から戻すは propose_task で確かめを出してください（押すのは利用者。出したら待たずに作業を続け、結果は次に送るときに Kickoff が知らせます）。完了にするのは利用者だけです。",
 ];
 
 /**
- * 送るたびに指示に添えるタスクの文脈。タスクにつながったチャットはタスクの中身と使い方、つながっていなくても
- * このチャットが出した確かめがあればそれを伝える（どちらもなければ null で、添えない）。
+ * 指示に添えるタスクの文脈（いまの様子。前に届けた文と同じなら chat が添えない）。タスクにつながったチャットはタスクの中身・まだ押されていない確かめ・
+ * 次にすること・使い方、つながっていなくてもこのチャットが出した押されていない確かめがあればそれを伝える（どちらもなければ null）。
+ * 押した結果は入れない（proposalResultsContext で一度だけ。入れると、結果が載る回と消える回で文が 2 回変わり、そのたびに丸ごと添え直すため）。
  * projectOf: 共通のチャットがほかのプロジェクトに出した確かめの、番号の前に付けるプロジェクトの名前（省くと付けない）
  */
-export function taskContext(input: { task: { view: AiTaskView; link: TaskLink } | null; otherPending: readonly TaskProposal[]; results: AiProposalResults; projectOf?: ProposalProjectOf }): string | null {
-  const { task, otherPending, results, projectOf } = input;
+export function taskContext(input: { task: { view: AiTaskView; link: TaskLink } | null; otherPending: readonly TaskProposal[]; projectOf?: ProposalProjectOf }): string | null {
+  const { task, otherPending, projectOf = ownProject } = input;
   if (!task) {
-    const lines = proposalLines(otherPending, results, projectOf);
+    const lines = pendingLines(otherPending, projectOf);
     return lines.length === 0 ? null : [CONTEXT_HEAD, "このチャットはどのタスクにもつながっていません。このチャットが出した Kickoff のタスクの確かめ:", ...lines].join("\n");
   }
   const { view, link } = task;
@@ -245,8 +256,14 @@ export function taskContext(input: { task: { view: AiTaskView; link: TaskLink } 
     CONTEXT_HEAD,
     `このチャットは、Kickoff のタスク「${taskTitle(view.summary)}」（ツールパネルの「タスク」の 1 件）の${LINK_TEXTS[link]}です。下はいまのタスクの中身です。`,
     ...taskBodyLines(view),
-    ...proposalLines([...view.pending, ...otherPending], results, projectOf),
+    ...pendingLines([...view.pending, ...otherPending], projectOf),
     nextStepHint(view),
     ...USAGE_LINES,
   ].join("\n");
+}
+
+/** 指示に一度だけ添える、このチャットに関わる確かめの結果（押した・［しない］で閉じた。伝えるものがなければ null） */
+export function proposalResultsContext(results: AiProposalResults, projectOf: ProposalProjectOf = ownProject): string | null {
+  const lines = resultLines(results, projectOf);
+  return lines.length === 0 ? null : [RESULTS_HEAD, ...lines].join("\n");
 }

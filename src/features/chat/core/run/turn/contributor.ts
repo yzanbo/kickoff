@@ -64,8 +64,22 @@ export interface TurnDirs {
   hiddenDirs: string[];
 }
 
-/** 中の実行に渡す指定の直し（会話を作り直してもう 1 回動かすときの、文脈と再開するセッション） */
+/**
+ * 中の実行に渡す指定の直し（会話を作り直してもう 1 回動かすときの再開するセッションと、包みが文脈の後ろに足す文）。
+ * turnContext は null から渡り、包みが足す文だけを返す（contributor の文脈は、使うセッションが決まってから実行が選んで前につなぐ）
+ */
 export type TurnRunPatch = (p: { turnContext: string | null; resumeSessionId: string | null }) => { turnContext: string | null; resumeSessionId: string | null };
+
+/**
+ * いまの様子の文脈の 1 欄（家系・タスクの中身）。前に AI に届けた文と同じなら添えない（決め方は standing.ts の planStanding。欄は contributor の name で分ける）。
+ * どの AI も添えた文を会話の記録に残すので、送るたびに丸ごと添えると同じ文が積み重なる
+ */
+export interface StandingContext {
+  /** いまの様子の文（様子がなければ null） */
+  text: string | null;
+  /** 前に届けた様子が、同じセッションのうちに無くなった（text が null になった）ときに 1 回だけ添える 1 行（前の文を使わないよう AI に伝える） */
+  gone: string;
+}
 
 /** プロバイダーを動かす（patch で指定を直して動かせる） */
 export type TurnRun = (patch?: TurnRunPatch) => Promise<ProviderTurnResult>;
@@ -85,7 +99,12 @@ export interface TurnParts {
   /** この実行では起動させない作業場所の MCP サーバー（ProviderTurnParams.stoppedMcps。出したものを全部つなぐ） */
   stoppedMcps?: ProjectMcpRef[];
   promptSections?: PromptSection[];
-  /** 指示に添える文脈（家系 10 → 作業場所の移動の知らせ 20 → 一度だけ添える知らせ 30 → タスク 65 の順につなぐ） */
+  /** 指示に添えるいまの様子（家系 10・タスクの中身 65。手で圧縮する実行には添えない）。同じ contributor の turnContext の前につなぐ */
+  standingContext?: StandingContext;
+  /**
+   * 指示に添える一度だけの知らせ（あるときだけ。作業場所の移動の知らせ 20 → 記録で引き継ぐ文・一度だけ添える知らせ 30 → タスクの確かめの結果 65）。
+   * 様子の文脈とあわせて order の順につなぐ
+   */
   turnContext?: string | null;
   /** 守りの門・Bash の砂場・エージェントのプロセスを知らせる関数（guard だけが出す。2 つ出たら実行を失敗で止める） */
   gate?: ToolGate;

@@ -23,20 +23,26 @@ const ctx: TurnContext = {
 /** 決まったものを出す contributor */
 const part = (name: string, order: number, parts: TurnParts | null): TurnContributor => ({ name, order, contribute: () => parts });
 
-test("contributor を order の順（同じ order は登録の順）に集める: env は後が上書き・フォルダは重なりを除く・文脈はつなぐ", async () => {
+test("contributor を order の順（同じ order は登録の順）に集める: env は後が上書き・フォルダは重なりを除く・文脈は出したものだけを順に並べる", async () => {
+  const family = { text: "家系", gone: "家系はもうない" };
   const got = await collectTurnParts(
     [
       part("chat", 30, { env: { A: "chat", C: "c" }, readableDirs: ["/b", "/a"], turnContext: "一度だけ" }),
-      part("worktrees", 10, { env: { A: "wt", B: "b" }, readableDirs: ["/a"], turnContext: "家系" }),
+      part("family", 10, { env: { A: "wt", B: "b" }, readableDirs: ["/a"], standingContext: family }),
       part("none", 20, null),
       part("move", 20, { turnContext: null, writableDirs: ["/notes"] }),
+      part("tasks", 65, { standingContext: { text: null, gone: "タスクはもうない" }, turnContext: "結果" }),
     ],
     ctx,
   );
   assert.deepEqual(got.env, { A: "chat", B: "b", C: "c" });
   assert.deepEqual(got.readableDirs, ["/a", "/b"]);
   assert.deepEqual(got.writableDirs, ["/notes"]);
-  assert.equal(got.turnContext, "家系\n\n一度だけ");
+  assert.deepEqual(got.contexts, [
+    { name: "family", standing: family, once: null },
+    { name: "chat", standing: null, once: "一度だけ" },
+    { name: "tasks", standing: { text: null, gone: "タスクはもうない" }, once: "結果" },
+  ]);
   assert.equal(got.gate, null);
   assert.equal(got.sandbox, null);
   assert.equal(got.sandboxOff, false);

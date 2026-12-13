@@ -367,6 +367,7 @@
 | RUN-059 | Codex で動かす | ai | T:codex/provider |
 | RUN-060 | GitHub Copilot で動かす（一部） | ai | T:copilot/provider |
 | RUN-061 | Gemini（Antigravity。agy のログインか API キー）・Cursor（一部）で動かす | ai | T:acp/provider,gemini/provider,gemini/rules |
+| RUN-069 | 指示に添える家系・タスクの文脈は、変わった・別のセッション・圧縮か消去のあとだけ添え直す（手での圧縮には添えない） | chat | T:standing,runnerProviderSwitch,tasks/turnParts |
 
 ## SUB サブエージェント・子チャット
 
@@ -526,7 +527,7 @@
 | TSK-020 | 名前を変える欄は番号を前に固定し名前だけを直す | chat | M |
 | TSK-021 | 名前の検索（サイドバー・ボード・⌘K・⌘⇧A）は番号でも当たる（0063・63） | chat | T:chatLabel,activeChatGroups |
 | TSK-022 | 見出しの番号・状態のチップからツールパネルでタスクを開く | tasks | M |
-| TSK-023 | AI がタスク・タスク候補（フォルダも）を聞かずに読む・変える（確定した実行のステップは足すだけ・状態は始める・終えた・頼まれた戻しだけ・つなぐのは自分のチャットだけ・ほかは確かめ）・送るたびにタスクと確かめの結果 | tasks | T:tasks/tools,tools.proposals,routes.candidateFolders,tasks/turnParts,aiText |
+| TSK-023 | AI がタスク・タスク候補（フォルダも）を聞かずに読む・変える（確定した実行のステップは足すだけ・状態は始める・終えた・頼まれた戻しだけ・つなぐのは自分のチャットだけ・ほかは確かめ）・指示にタスクと確かめの結果を添える | tasks | T:tasks/tools,tools.proposals,routes.candidateFolders,tasks/turnParts,aiText |
 | TSK-024 | 確かめのカード（チャット・1 件の画面・タスク候補。スマホは行に押す場所の文だけ） | tasks | T:proposalModel,routes.proposals,timeline,M |
 | TSK-025 | 1 件の画面の「調べる」「実行する」「続ける」「レビューを頼む」（チャット・作業場所・頼む文を選ぶ。レビューは実行したワークツリーで。作業中は送信待ち・待ちは中へ） | tasks | T:routes.start,taskStartModel,M |
 | TSK-026 | ⚙ の「タスクの頼み方」（4 つのボタンで送る文のもと。差し込み・既定に戻す） | tasks | T:tasks/prompts,routes.start,M |

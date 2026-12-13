@@ -1,7 +1,6 @@
 // 1 回の実行の指定を組み立てる: 登録した contributor（TurnContributor。チャット自身と上の機能）が出したものを order の順に集め（collectTurnParts）、
 // プロバイダーに渡す形にする（toProviderParams）。実行の組み立ては機能の名前を知らない
 import { joinSections } from "@/features/chat/core/prompt/sections";
-import { appendSections } from "@/features/chat/core/prompt/compose";
 import { permissionOnlyGate, type PreCompactRequest, type ProviderCallbacks, type ProviderTurnResult, type SandboxPlan, type ToolGate } from "@/features/ai/core/index";
 import type { ChatEvent } from "@shared/chat/chatEvent";
 import type { McpServerStatus } from "@shared/ai/mcpStatus";
@@ -9,6 +8,7 @@ import type { Chat } from "@shared/chat/types";
 import type { ProjectMcpRef, ProviderTurnParams, TurnImage } from "@/features/ai/core/index";
 import { isInsideAnyLoose } from "@/foundation/core/system/paths";
 import type { TurnContext, TurnContributor, TurnParts, TurnRun, TurnRunPatch } from "./contributor";
+import type { ContextPart } from "./standing";
 
 /** contributor が出したものを集めた答え */
 export interface CollectedParts {
@@ -19,7 +19,8 @@ export interface CollectedParts {
   hiddenDirs: string[];
   stoppedMcps: ProjectMcpRef[];
   systemPrompt: string;
-  turnContext: string | null;
+  /** 指示に添える文脈（order の順。様子の文脈は使うセッションが決まってから選ぶので、ここではつながない: standing.ts） */
+  contexts: ContextPart[];
   gate: ToolGate | null;
   sandbox: SandboxPlan | null;
   sandboxOff: boolean;
@@ -42,7 +43,7 @@ const chainPatch = (outer?: TurnRunPatch, inner?: TurnRunPatch): TurnRunPatch | 
 
 /**
  * contributor を order の順（同じ order は登録の順）に呼んで集める: env は後が上書き、フォルダは重なりを除いてつなぐ（AI に読ませない場所の中は外す）、節は order で並べて 1 つの文に、
- * 文脈はつなぐ、門・砂場・圧縮前指示は 1 つだけ、包みは外側から順に、記録と MCP の様子を受ける関数は全部。フォルダを読んで足すもの（contributeWithDirs）は、全部の contribute のあとに呼ぶ
+ * 文脈は順に並べる、門・砂場・圧縮前指示は 1 つだけ、包みは外側から順に、記録と MCP の様子を受ける関数は全部。フォルダを読んで足すもの（contributeWithDirs）は、全部の contribute のあとに呼ぶ
  */
 export async function collectTurnParts(contributors: readonly TurnContributor[], ctx: TurnContext): Promise<CollectedParts> {
   const sorted = byOrder(contributors);
@@ -74,7 +75,7 @@ export async function collectTurnParts(contributors: readonly TurnContributor[],
     ...collected,
     stoppedMcps,
     systemPrompt: joinSections(given.flatMap((g) => g.parts.promptSections ?? [])),
-    turnContext: appendSections(null, ...given.map((g) => g.parts.turnContext ?? null)),
+    contexts: given.flatMap(({ name, parts }) => (parts.standingContext || parts.turnContext ? [{ name, standing: parts.standingContext ?? null, once: parts.turnContext ?? null }] : [])),
     gate: single("gate") ?? null,
     sandbox: single("sandbox") ?? null,
     sandboxOff: single("sandboxOff") ?? false,
@@ -86,7 +87,7 @@ export async function collectTurnParts(contributors: readonly TurnContributor[],
   };
 }
 
-/** プロバイダーに渡す指定（集めたものと、チャットの選択・送る指示から。門がなければ権限モードだけで答える門） */
+/** プロバイダーに渡す指定（集めたものと、チャットの選択・送る指示から。門がなければ権限モードだけで答える門。文脈は動かす直前に execute.ts が選んで足す） */
 export function toProviderParams(
   chat: Chat,
   parts: CollectedParts,
@@ -98,7 +99,6 @@ export function toProviderParams(
     ...(run.promptId ? { promptId: run.promptId } : {}),
     ...(run.images?.length ? { images: run.images } : {}),
     systemPrompt: parts.systemPrompt,
-    turnContext: parts.turnContext,
     resumeSessionId: chat.session_id,
     model: run.model,
     effort: chat.effort,
