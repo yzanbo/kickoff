@@ -12,8 +12,8 @@ import {
   githubItemOfRecent,
   githubItemRecentRef,
   githubItemText,
+  runsToMatch,
   searchRest,
-  uniqueRuns,
 } from "./githubPaletteModel";
 
 const item = (patch: Partial<GitHubItem> = {}): GitHubItem => ({ ...makePullDetail().item, ...patch });
@@ -58,12 +58,13 @@ test("行の文: issue・PR は題を名前に #番号をほかの言い方に�
   assert.deepEqual(ciRunText(run({ branch: null, actor: null })), { text: "テストを足す", aliases: ["CI #12", "#12"], hint: "CI #12", extras: ["push", "abcdef1"] });
 });
 
-test("同じ実行は先にあるほうだけ残す", () => {
+test("照合する実行: 読んだ頁を先に、最後に読んだもののうち頁にないものを後ろに（同じ実行は頁のほう）", () => {
   assert.deepEqual(
-    uniqueRuns([run({ id: 1, title: "新" }), run({ id: 2 }), run({ id: 1, title: "古" })]).map((r) => [r.id, r.title]),
+    runsToMatch([run({ id: 3, title: "新" }), run({ id: 2 })], [run({ id: 3, title: "古" }), run({ id: 1 })]).map((r) => [r.id, r.title]),
     [
-      [1, "新"],
+      [3, "新"],
       [2, "テストを足す"],
+      [1, "テストを足す"],
     ],
   );
 });

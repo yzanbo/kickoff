@@ -2,6 +2,7 @@
 // AI のツールが SQL を開いた接続の形）。React に依らない
 import type { OpenViewRequest } from "@shared/chat/openView";
 import { DB_OBJECT_KINDS, type DbObjectKind, type DbObjectPath } from "@shared/database/types";
+import { uniqueBy } from "@shared/foundation/record";
 import type { RecentRef } from "@/features/palette/ui";
 import type { ToolViewOpenRequest } from "@/features/projects/ui";
 import type { DbFindSource } from "./client/dbFind";
@@ -68,16 +69,8 @@ export function dbTableOf(ref: RecentRef): DbTableTarget | null {
 
 /** 探す元のテーブル・ビュー（関数・列挙型は開くタブがないので除く。同じ接続・場所の同じ名前は 1 つに） */
 export function dbTablesOf(sources: readonly DbFindSource[]): DbTableTarget[] {
-  const out: DbTableTarget[] = [];
-  const seen = new Set<string>();
-  for (const s of sources) {
-    for (const o of s.objects) {
-      if (o.kind !== "table" && o.kind !== "view") continue;
-      const key = JSON.stringify([s.connection_id, s.path.database, s.path.schema, o.name]);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push({ connectionId: s.connection_id, path: s.path, name: o.name, object: o.kind });
-    }
-  }
-  return out;
+  const tables = sources.flatMap((s) =>
+    s.objects.flatMap((o): DbTableTarget[] => (o.kind === "table" || o.kind === "view" ? [{ connectionId: s.connection_id, path: s.path, name: o.name, object: o.kind }] : [])),
+  );
+  return uniqueBy(tables, (t) => JSON.stringify([t.connectionId, t.path.database, t.path.schema, t.name]));
 }

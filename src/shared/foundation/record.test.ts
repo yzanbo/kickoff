@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { isRecord, keepKeys, parseRecord } from "./record";
+import { isRecord, keepKeys, parseRecord, uniqueBy } from "./record";
 
 test("isRecord: 配列でないオブジェクトだけ", () => {
   assert.equal(isRecord({}), true);
@@ -21,4 +21,31 @@ test("keepKeys: 残すキーの項目だけにし、全部残るなら同じ表"
   assert.equal(keepKeys(table, new Set(["a", "b", "c"])), table);
   assert.deepEqual(keepKeys(table, new Set(["b"])), { b: 2 });
   assert.deepEqual(keepKeys(table, new Set()), {});
+});
+
+test("uniqueBy: 鍵が同じものは先にあるほうだけを、並びのまま残す", () => {
+  const items = [
+    { key: "a", at: 1 },
+    { key: "b", at: 2 },
+    { key: "a", at: 3 },
+    { key: "c", at: 4 },
+    { key: "b", at: 5 },
+  ];
+  assert.deepEqual(
+    uniqueBy(items, (i) => i.key).map((i) => i.at),
+    [1, 2, 4],
+  );
+  assert.deepEqual(uniqueBy([3, 1, 3, 2, 1], (n) => n), [3, 1, 2]);
+  // 数の 1 と文字の "1" は別の鍵
+  assert.deepEqual(uniqueBy([1, "1", 1], (v) => v), [1, "1"]);
+  assert.deepEqual(uniqueBy([], (n: number) => n), []);
+});
+
+test("uniqueBy: 配列でない一覧（Iterable）も読む", () => {
+  function* names() {
+    yield "x";
+    yield "y";
+    yield "x";
+  }
+  assert.deepEqual(uniqueBy(names(), (name) => name), ["x", "y"]);
 });

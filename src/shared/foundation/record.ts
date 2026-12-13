@@ -1,4 +1,4 @@
-// ID をキーにした表（JSON のオブジェクト）の確かめと片付け（純粋）。画面とスマホが残す書きかけの表で同じものを使う
+// 鍵で引くものの確かめと片付け（純粋）: ID をキーにした表（JSON のオブジェクト。画面とスマホが残す書きかけの表で同じものを使う）と、鍵の重ならない一覧
 
 /** 配列でないオブジェクトか（JSON の表として読めるか） */
 export const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -22,4 +22,17 @@ export function keepKeys<T>(table: Readonly<Record<string, T>>, keep: ReadonlySe
   const keys = Object.keys(table);
   if (keys.every((key) => keep.has(key))) return table;
   return Object.fromEntries(keys.filter((key) => keep.has(key)).map((key) => [key, table[key]] as const));
+}
+
+/** 鍵が同じものは先にあるほうだけを残す（並びは保つ。鍵は文字か数で比べる） */
+export function uniqueBy<T>(items: Iterable<T>, keyOf: (item: T) => string | number): T[] {
+  const seen = new Set<string | number>();
+  const out: T[] = [];
+  for (const item of items) {
+    const key = keyOf(item);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+  }
+  return out;
 }

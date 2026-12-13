@@ -1,6 +1,7 @@
-// ⌘K の「PR」「Issue」「CI の実行」の節の計算（純粋）: 最近開いたもので指す形と読み戻し・行の文（名前・ほかの言い方・手がかり）・
+// ⌘K の「PR」「Issue」「CI の実行」の節の計算（純粋）: 最近開いたもので指す形と読み戻し・行の文（名前・ほかの言い方・手がかり）・照合する実行・
 // 続きの数（GitHub の検索は 1,000 件まで・CI の実行は新しい CI_PALETTE_PAGES 頁まで読む）。行は ./githubItemPaletteSource.tsx・./ci/ciRunPaletteSource.tsx
 import type { GitHubKind } from "@shared/chat/types";
+import { uniqueBy } from "@shared/foundation/record";
 import { CI_PALETTE_PAGE_SIZE, CI_PALETTE_PAGES, type CiRun, type CiRunPage } from "@shared/github/ciTypes";
 import type { GitHubItem, GitHubItemPage } from "@shared/github/types";
 import type { RecentRef } from "@/features/palette/ui";
@@ -60,11 +61,8 @@ export const ciRunText = (run: CiRun): PaletteRowText => ({
   extras: present([run.actor, run.event, run.sha.slice(0, 7)]),
 });
 
-/** 同じ実行は 1 つ（先にあるほうを残す） */
-export function uniqueRuns(runs: readonly CiRun[]): CiRun[] {
-  const seen = new Set<number>();
-  return runs.filter((run) => !seen.has(run.id) && seen.add(run.id));
-}
+/** 照合する実行（読んだ頁を先に = 新しい実行が上。最後に読んだもののうち頁にないものを後ろに。同じ実行は頁のほう） */
+export const runsToMatch = (pageRuns: readonly CiRun[], seenRuns: readonly CiRun[]): CiRun[] => uniqueBy([...pageRuns, ...seenRuns], (run) => run.id);
 
 /**
  * GitHub の検索の続き: まだ読める数（unread。GitHub の検索は GITHUB_SEARCH_LIMIT 件まで。続きがなければ省く）と、

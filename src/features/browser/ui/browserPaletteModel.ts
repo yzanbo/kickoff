@@ -1,4 +1,5 @@
 // ⌘K の「ブラウザのタブ」の節の計算（行の名前・アドレス・タブのある所・最近開いたものの形）。描くのは ./paletteSource.tsx
+import { uniqueBy } from "@shared/foundation/record";
 import type { RecentRef } from "@/features/palette/ui";
 
 /** ウィンドウをまたいで知らせるタブ 1 つ（ウィンドウをまたげる値だけ。url はいま表示しているページ） */
@@ -61,17 +62,9 @@ export function tabTitleOf(tab: SharedBrowserTab): string {
  * 別ウィンドウへ移している途中で同じタブが 2 か所に見えたら、先に見つけたほうだけ
  */
 export function browserTabsOf(projectId: number, sideTabs: ReadonlyMap<number, readonly SharedBrowserTab[]>, windows: readonly BrowserWindowTabs[]): PlacedBrowserTab[] {
-  const seen = new Set<string>();
-  const placed: PlacedBrowserTab[] = [];
-  const add = (tab: SharedBrowserTab, place: BrowserTabPlace) => {
-    if (seen.has(tab.key)) return;
-    seen.add(tab.key);
-    placed.push({ tab, place });
-  };
-  for (const tab of sideTabs.get(projectId) ?? []) add(tab, { kind: "side" });
-  for (const w of windows) {
-    if (w.projectId !== projectId) continue;
-    for (const tab of w.tabs) add(tab, { kind: "window", window: w.window, panel: w.panel });
-  }
-  return placed;
+  const placed: PlacedBrowserTab[] = [
+    ...(sideTabs.get(projectId) ?? []).map((tab): PlacedBrowserTab => ({ tab, place: { kind: "side" } })),
+    ...windows.filter((w) => w.projectId === projectId).flatMap((w) => w.tabs.map((tab): PlacedBrowserTab => ({ tab, place: { kind: "window", window: w.window, panel: w.panel } }))),
+  ];
+  return uniqueBy(placed, (p) => p.tab.key);
 }

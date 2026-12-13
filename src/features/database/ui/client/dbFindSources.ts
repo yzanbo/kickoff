@@ -1,5 +1,6 @@
 // テーブルを名前で探す元を読む（「テーブル・列を探す」（⌘⇧O）と、⌘K の「DB のテーブル」で同じ場所を読む）
 import type { DbConnection, DbObjectPath } from "@shared/database/types";
+import { uniqueBy } from "@shared/foundation/record";
 import { dbApi, dbAt } from "@/features/database/ui/api";
 import { objectPathLabel } from "@/features/database/ui/dbFormat";
 import { openTreePaths, type DbFindSource } from "./dbFind";
@@ -33,12 +34,7 @@ export async function loadDbFindSources({ projectId, connections, treeOpen, firs
       if (dbs) paths.push({ database: dbs.current ?? dbs.databases[0] ?? null, schema: dbs.has_schemas ? "public" : null });
       else failed += 1;
     }
-    const seen = new Set<string>();
-    for (const path of paths) {
-      const key = objectPathLabel(path);
-      if (!seen.has(key)) places.push({ c, path });
-      seen.add(key);
-    }
+    for (const path of uniqueBy(paths, (p) => objectPathLabel(p))) places.push({ c, path });
   }
   const sources = await Promise.all(
     places.slice(0, MAX_PLACES).map(async ({ c, path }): Promise<DbFindSource | null> => {
