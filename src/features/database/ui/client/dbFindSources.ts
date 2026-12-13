@@ -23,19 +23,19 @@ export interface DbFindTargets {
 
 /** 接続ごとの場所のテーブル・ビュー（と列の名前）を読む。読めなかった場所の数も返す */
 export async function loadDbFindSources({ projectId, connections, treeOpen, first, worktreeOf, columns }: DbFindTargets): Promise<{ sources: DbFindSource[]; failed: number }> {
-  const places: { c: DbConnection; path: DbObjectPath }[] = [];
-  let failed = 0;
-  for (const c of connections) {
-    const paths = openTreePaths(treeOpen, c.id, c.engine);
-    if (first && first.connectionId === c.id) paths.unshift(first.path);
-    if (paths.length === 0) {
+  // 接続ごとの場所（既定の DB を聞く接続は並べて待つ。並びは接続の順のまま）
+  const found = await Promise.all(
+    connections.map(async (c): Promise<{ c: DbConnection; paths: DbObjectPath[] } | null> => {
+      const paths = openTreePaths(treeOpen, c.id, c.engine);
+      if (first && first.connectionId === c.id) paths.unshift(first.path);
+      if (paths.length > 0) return { c, paths };
       // 木で場所を開いていなければ既定の DB（PostgreSQL は public のスキーマ）
       const dbs = await dbApi("GET /api/projects/:projectId/db-connections/:connectionId/databases", dbAt(projectId, c.id, worktreeOf(c.id))).catch(() => null);
-      if (dbs) paths.push({ database: dbs.current ?? dbs.databases[0] ?? null, schema: dbs.has_schemas ? "public" : null });
-      else failed += 1;
-    }
-    for (const path of uniqueBy(paths, (p) => objectPathLabel(p))) places.push({ c, path });
-  }
+      return dbs ? { c, paths: [{ database: dbs.current ?? dbs.databases[0] ?? null, schema: dbs.has_schemas ? "public" : null }] } : null;
+    }),
+  );
+  let failed = found.filter((f) => f === null).length;
+  const places = found.flatMap((f) => (f ? uniqueBy(f.paths, (p) => objectPathLabel(p)).map((path) => ({ c: f.c, path })) : []));
   const sources = await Promise.all(
     places.slice(0, MAX_PLACES).map(async ({ c, path }): Promise<DbFindSource | null> => {
       const at = dbAt(projectId, c.id, worktreeOf(c.id));
