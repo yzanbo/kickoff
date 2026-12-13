@@ -3,7 +3,7 @@ import { storage } from "./storage";
 export { voiceReplies, type VoiceReply } from "./selectors";
 export { SendCancelled } from "./useComposerSend";
 export { useChatSend } from "./send/chatSend";
-export { appendToDraft, startComposerDrafts } from "./appendToDraft";
+export { appendToDraft, caretInserter, startComposerDrafts } from "./appendToDraft";
 export { appendDraft, chatComposerDraft, clearDraft, keyedDraft, settingDraft, useDraftText, type ComposerDraft } from "./composerDraft";
 export { focusComposer, focusDraft, useComposerInsert } from "./composerFields";
 export { claimVoiceHandoff, composerPills, composerSlots, loadComposerSlots, type ComposerTopRowProps, type ComposerPillProps, type ComposerPlace, type ComposerVoiceHooks, type ComposerVoiceModeInput, type FieldBridge, type FieldVoice, type FieldVoiceMode } from "./composerSlots";

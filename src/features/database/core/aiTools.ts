@@ -29,7 +29,7 @@ export interface DbAiTools {
  * 保存したパスワードをキーチェーンで開けなかったら、AI には利用者に頼むよう伝える（AI はパスワードを入れられない。
  * DB の画面からつなげば、その場でパスワードを聞かれ、入れた値は Kickoff を終えるまで AI のツールでも使う）
  */
-async function askUserIfLocked<T>(run: () => Promise<T>): Promise<T> {
+export async function askUserIfLocked<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (e) {

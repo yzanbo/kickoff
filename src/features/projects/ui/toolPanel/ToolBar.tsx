@@ -2,7 +2,7 @@ import "./ToolBar.css";
 import "./ToolBarPlacement.css";
 import { AppWindow, GripHorizontal, GripVertical, type LucideIcon } from "lucide-react";
 import { useMemo, type ComponentProps, type MouseEvent } from "react";
-import { useCommandHandler, type CommandTarget } from "@/foundation/ui/commands";
+import { useCommandHandler } from "@/foundation/ui/commands";
 import { canPopout } from "@/foundation/ui/navigation/popout";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
@@ -10,31 +10,32 @@ import { MenuSeparator } from "@/foundation/ui/kit/menuParts";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { storage } from "@/features/projects/ui/storage";
-import { canPopOut, closeTab, focusedPane, panelKey, popOutTab, setPanelOpen, usePanelState } from "@/features/panel/ui";
+import { canPopOut, focusedPane, panelKey, popOutTab, setPanelOpen, usePanelState } from "@/features/panel/ui";
 import { toolBarOrderGroups, availableProjectViews, projectViewOf, type ProjectViewBadge, type ProjectViewBadgeProps, type ProjectViewDef } from "@/features/projects/ui/projectViews";
 import { useProjects } from "@/features/projects/ui/stores/projects";
 import { useToolBarOrder } from "./useToolBarOrder";
 import { useIsCommonProject } from "@/features/projects/ui/currentProject";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
-import { toolBarGroupsOf } from "./toolBarGroups";
 import { showToolView, useToolView, type ToolView } from "./toolView";
 import { canOpenViewWindow, openViewWindow } from "./viewWindow";
 import { useToolPanelWorktree } from "./useToolPanelWorktree";
 import { ToolPanelPositionMenu } from "./ToolPanelPositionMenu";
 import type { ToolPanelPosition } from "@/features/projects/ui/toolPanelPositions";
 import { toolBarFlow } from "./toolPanelLayoutModel";
-import { toolViewCommandId, toolViewKeys } from "./toolViewKeys";
+import { toolViewKeys, toolViewNth } from "./toolViewKeys";
+import { toolBarGroupsOf, toolBarOpening, toolBarViewOrder } from "./toolBarViewsModel";
+import { useToolViewKeys, type ToolViewKeys } from "./useToolViewKeys";
 
 /**
  * ツールバーの並べ替えの全体のまとまり（ツールパネルに置ける画面。共通でも絞らない）と、ツールバーのまとまり（そこからこのプロジェクトで出せる画面だけ）、
- * いつも先頭の画面（ブラウザ = keepAlive。並べ替えない）
+ * いつも先頭の画面（ブラウザ = keepAlive。並べ替えない）。⌘K の画面の行も同じ toolBarGroupsOf で数える
  */
 function useToolBarGroups(common: boolean) {
   return useMemo(() => {
+    // 乗せたときの名前は、長い名前（tip）があればそれ
+    const all = toolBarOrderGroups().map((g) => ({ ...g, tabs: g.tabs.map(({ tab, def }) => ({ tab, label: def.tip ?? def.label, icon: def.icon })) }));
     // ツールバーは出せる画面だけ（共通はノート・ゴミ箱）。全体のまとまりは並べ替えを覚えるためのもので、共通でも絞らない
-    const placeable = availableProjectViews("toolPanel", common);
-    const all = toolBarOrderGroups().map((g) => ({ ...g, tabs: g.tabs.map(({ tab, def }) => ({ tab, label: def.label, tip: def.tip, icon: def.icon })) }));
-    return { all, toolBar: toolBarGroupsOf<LucideIcon>(all, (tab) => placeable.some((v) => v.id === tab)), own: placeable.filter((v) => v.keepAlive) };
+    return { all, ...toolBarGroupsOf(availableProjectViews("toolPanel", common), all) };
   }, [common]);
 }
 
@@ -48,8 +49,8 @@ type ToolBarTabProps = {
   closes: boolean;
   windowable: Windowable;
   tipSide: TipSide;
-  /** 押したのと同じに動く操作（説明と読み上げに、いまのキーを添える） */
-  command: CommandTarget;
+  /** 押したのと同じに動くキー（説明と読み上げに添える。⌘1〜⌘9・付けたキー・開くだけのほかの操作のキー） */
+  keys: ToolViewKeys;
   badge?: ProjectViewBadge;
 } & Omit<ComponentProps<"button">, "title">;
 
@@ -64,7 +65,7 @@ const WINDOW_NOTES: Record<NonNullable<Windowable>, string> = {
 };
 
 /** ツールバーのアイコン 1 つ（押すとその中身で開く。数があれば名前に添え、アイコンの角（ToolBar.css。置く辺で変える）に重ねる。取り直している最中は数の代わりに回る印） */
-function ToolBarTab({ label, icon, active, closes, windowable, tipSide, command, badge, className, ...rest }: ToolBarTabProps) {
+function ToolBarTab({ label, icon, active, closes, windowable, tipSide, keys, badge, className, ...rest }: ToolBarTabProps) {
   const named = badge?.label ? `${label}（${badge.label}）` : label;
   const notes = [closes && "押すとツールパネルを閉じる", windowable && WINDOW_NOTES[windowable]].filter(Boolean);
   return (
@@ -77,7 +78,8 @@ function ToolBarTab({ label, icon, active, closes, windowable, tipSide, command,
       label={named}
       title={notes.length > 0 ? `${named}（${notes.join("・")}）` : named}
       data-tip-side={tipSide}
-      command={command}
+      keys={keys.label ?? undefined}
+      aria-keyshortcuts={keys.aria ?? undefined}
       badge={
         badge?.refreshing ? (
           <span className="tool-bar-refreshing" role="status" aria-label="更新中">
@@ -148,11 +150,9 @@ export function ToolBar({ projectId, position, open, held = false, inWindow = fa
   // 右クリックのメニュー（値は新しいウィンドウで開ける画面の名前。空き・開けない画面の上は null で、位置の選び直しだけ）
   const menu = useContextMenu<ToolView | null>();
   const shown = open || held || inWindow;
-  // 右上のツールパネルのボタンの既定の動き（別ウィンドウを開けない画面（ブラウザで開いたもの）では欄で開く）
+  // 押したときの開き方（右上のツールパネルのボタンの既定の動きにそろえる。⌘K の画面の行も同じ決まり）
   const [buttonAction] = useSetting(storage.settings.sideButtonAction);
-  const opensWindow = !inWindow && buttonAction === "window" && canPopout();
-  // 開いている中身のアイコンをもう一度押すと閉じるか（メインのウィンドウの欄に開いているときだけ）
-  const closesOnRepeat = !held && !inWindow && !opensWindow;
+  const { opensWindow, closesOnRepeat } = toolBarOpening({ inWindow, held, buttonAction, canPopout: canPopout() });
   const pick = (next: ToolView) => {
     if (closesOnRepeat && open && view === next) return setPanelOpen(panelKey("side", projectId), false);
     showToolView(projectId, next, { toWindow: opensWindow });
@@ -162,6 +162,14 @@ export function ToolBar({ projectId, position, open, held = false, inWindow = fa
     if (!availableProjectViews("toolPanel", common).some((v) => v.id === next)) return false;
     pick(next);
   });
+  // ⌘1〜⌘9 は描く並びの n 番目（いつも先頭の画面、その後ろは並べ替えた並び。⌘K の画面の行も同じ toolBarViewOrder で数える）
+  const viewOrder = toolBarViewOrder(groups.own, order.groups);
+  useCommandHandler(toolViewNth, (at: number) => {
+    const next = viewOrder[at];
+    if (next === undefined) return false;
+    pick(next);
+  });
+  const keysOf = useToolViewKeys();
   // ブラウザのタブはツールパネルの欄（side）に 1 つしか置けないので、画面だけのウィンドウは作らず、いま見ているタブをブラウザの別ウィンドウへ移す
   // （タブの右クリックの「別ウィンドウで開く」と同じ）。欄を別ウィンドウへ移している間は、このウィンドウの欄の状態が古いので移さない
   const sideKey = panelKey("side", projectId);
@@ -178,21 +186,20 @@ export function ToolBar({ projectId, position, open, held = false, inWindow = fa
   const openWindow = (v: ToolView) => {
     const way = windowableOf(v);
     const def = projectViewOf(v);
-    if (way === "tab" && shownBrowserTab !== null) popOutTab({ key: sideKey, closeTab: (key, opts) => closeTab(sideKey, key, opts) }, shownBrowserTab);
+    if (way === "tab" && shownBrowserTab !== null) popOutTab(sideKey, shownBrowserTab);
     else if (way === "view" && def && project) openViewWindow(project, def);
   };
   const tabState = (v: ToolView) => {
     const active = shown && view === v;
     const closes = active && closesOnRepeat;
     const windowable = windowableOf(v);
-    const openCommand = projectViewOf(v)?.openCommand;
     return {
       active,
       closes,
       windowable,
       tipSide,
-      // 開く・閉じるのキー（toolViewKeys.ts）。開くときは、そのキーがなければ、この画面を開くほかの操作のキー（検索の ⌘⇧F）
-      command: closes || !openCommand ? toolViewCommandId(v) : [toolViewCommandId(v), openCommand],
+      // 開く・閉じるのキー（⌘1〜⌘9 と toolViewKeys.ts）。開くときは、この画面を開くほかの操作のキー（検索の ⇧⌘F）も
+      keys: keysOf(v, viewOrder.indexOf(v), closes),
       onClick: (e: MouseEvent) => (e.metaKey && windowable ? openWindow(v) : pick(v)),
       // 開けない画面の上は、ツールバーの空きと同じメニュー（nav が受ける）
       onContextMenu: windowable

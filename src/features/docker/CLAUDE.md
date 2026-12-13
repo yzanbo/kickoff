@@ -9,14 +9,9 @@
 | `core/list.ts`・`operations.ts`・`watch.ts` | 読み `DockerLister`（一覧のもとは同時 1 回＋1 秒）・操作 `DockerOperations`・events とログ `DockerWatch`。呼び方は `DockerCli`、compose の覚えは `ComposeConfigCache`。ほかの機能には `DockerApi` だけ |
 | `core/outside.ts` | 全 Docker の数と外のコンテナの操作 `DockerOutside` |
 | `core/actions.ts`・`listing.ts`・`overview.ts` | 操作のコマンド・一覧の見出し・全 Docker の数と外のコンテナ（純粋） |
+| `core/paletteItems.ts` | palette の AI の探す・開く（サービスは `名前@組の名前`。そのチャットの作業場所の compose を先に） |
 | `core/facts.ts`・`core/guard/` | AI の守りが見る様子・守り（`src/features/guard/CLAUDE.md`） |
-| `ui/useDocker.ts`・`ui/useWatchedDocker.ts` | 状態と操作・「見ています」・取り直し（後者は全 Docker と共通） |
-| `ui/dockerActions.ts`・`ui/DockerActionItems.tsx` | 操作の表（押せる条件と理由はここだけ）とメニューの項目 |
-| `ui/DockerTab`・`ui/DockerComposeBlock`・`ui/DockerServiceRow` | 一覧とその部品 |
-| `ui/DockerLogs`・`ui/useDockerLog*.ts*`・`ui/useLog*.ts` | ログの画面（`DockerLogView` は `DockerLogTarget` を受ける。外は共通のチャットへ渡す） |
-| `ui/allDocker/` | 全 Docker（欄の並びと文は `allDockerModel.ts`） |
-| `ui/dockerView.ts`・`ui/dockerLogView.ts` | 表示の文と行の形（純粋） |
-| `ui/useOpenDockerDb.ts` | 「DB で開く」（受け手・ルート・案は database） |
+| `ui/` | 画面（地図は `ui/CLAUDE.md`） |
 
 ## 決まり
 

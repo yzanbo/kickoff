@@ -7,6 +7,7 @@ import { Field } from "@/foundation/ui/kit/Field";
 import { ResultMessage } from "@/foundation/ui/kit/SaveActions";
 import { UnsavedDraftNote } from "@/foundation/ui/kit/UnsavedDraftNote";
 import { useTaskPrompt } from "./useTaskPrompt";
+import { TASK_PROMPT_ITEM_NAMES } from "@shared/tasks/settingsNames";
 
 /** 種類ごとの説明（どの状態のボタンで送るか） */
 const DESCRIPTIONS: Record<TaskPromptKind, string> = {
@@ -38,7 +39,7 @@ export function TaskPromptForm({ projectId, prompt }: { projectId: number; promp
         送る前に、ボタンのポップオーバーで直せます。{prompt.custom ? "" : "いまは既定の文です。"}
       </p>
       <div className="form">
-        <Field label={`「${label}」の頼み方`} help={FIELD_HELP}>
+        <Field label={TASK_PROMPT_ITEM_NAMES[prompt.kind].label} help={FIELD_HELP}>
           {unsaved && <UnsavedDraftNote onDiscard={discard} />}
           <textarea ref={textRef} rows={6} value={draft} maxLength={TASK_TEXT_MAX} onChange={(e) => setDraft(e.target.value)} />
         </Field>

@@ -7,6 +7,7 @@ import type { CoreFeature } from "@/foundation/core/feature";
 import type { RecoveredReason } from "@/foundation/core/host/protocol";
 import type { Kernel } from "@/foundation/core/kernel";
 import type { AiApi } from "@/features/ai/core/index";
+import type { PaletteApi } from "@/features/palette/core/index";
 import type { ProjectsApi } from "@/features/projects/core/index";
 import type { TrashApi } from "@/features/trash/core/index";
 import { ApprovalCenter } from "./approvals";
@@ -21,6 +22,8 @@ import { sweepUnusedSessions } from "./sessions/sessionTrash";
 import type { SessionsUsedElsewhere, SiblingSessionCheck } from "./sessions/siblingSessions";
 import type { SessionTrash } from "./sessionSwitch";
 import { ChatRemover } from "./tools/aiChatRemove";
+import { paletteChats } from "./tools/paletteChats";
+import { registerProjectHooks } from "./projectHooks";
 import type { AiToolGroup } from "@/foundation/core/aiTools/tool";
 import type { TurnContributor } from "./run/turn/contributor";
 import type { ChatAttachments, ChatDetachPort, ChatTaskLinker, ChatTaskOf, ChatTrustGate, ProviderHandoffPort, ProviderSwitchPort } from "./ports";
@@ -32,11 +35,11 @@ import { turnRoutes } from "./routes/turns";
 import { databaseStats } from "./db/stats";
 import type { DatabaseStats } from "@shared/chat/databaseStats";
 import type { Chat } from "@shared/chat/types";
+import type { Project } from "@shared/projects/types";
 import { createChatStores, type ChatStoreDeps } from "./stores";
 import { createFileSnapshotStore } from "./db/fileSnapshots";
 import { FILE_SNAPSHOTS_FOLDER, FileSnapshots } from "./snapshots/fileSnapshots";
 import { snapshotTurnParts } from "./snapshots/turnSnapshots";
-import { descendantsOf } from "./family";
 import { createNoteChatLink, type NoteChatLink } from "./notesLink";
 import { newChatStarter, type StartNewChat } from "./newChat";
 import type { GroupsApi } from "@/features/groups/core/index";
@@ -84,6 +87,8 @@ export interface ChatDeps {
   providerHandoff: ProviderHandoffPort;
   /** 全部の機能が出した AI のツールの組（CoreFeature.aiTools。実行ごとに引く。組み立てが集める） */
   aiTools: () => readonly AiToolGroup[];
+  /** Kickoff の中を探して開く AI のツール（下の palette。チャットの所と画面への頼み方を登録する） */
+  palette: PaletteApi<Project>;
 }
 
 export interface ChatEnv extends Pick<RunnerDeps, "reconnect" | "usageLimit" | "editHoldTtlMs"> {
@@ -223,6 +228,7 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
   // チャットのアーカイブ・削除（自分・自分の祖先を頼まれたら作業の終わりに行う予約）
   const chatRemover = new ChatRemover({ store, runner, trashBin });
   runner.provide({ chatRemover });
+  deps.palette.provideChats(paletteChats(store, (e) => bus.publish(e)));
   // 送る指示を受けたときに聞く上の機能（userView が送った時点の画面の様子を覚える）
   const sendHooks: ((chatId: number, extras: { user_view: unknown; fromHost: boolean }) => void)[] = [];
   const userSent = (caller: Caller, chatId: number, userView: unknown) => {
@@ -283,16 +289,5 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
   };
 }
 
-/** プロジェクトの API に、チャットの分を登録する（作業中か・ゴミ箱に入れたら作業中の状態を捨てる。本体のフォルダを変えたら作業場所を移すのは workplaceMove） */
-function registerProjectHooks(projects: ProjectsApi, store: Pick<ChatStoreDeps, "chats">, runner: ChatRunner): void {
-  projects.addBusyCheck((projectId) => store.chats.list({ projectId, includeArchived: true }).some((chat) => runner.isBusy(chat.id)));
-  // プロジェクトをゴミ箱に入れたら、中のチャット（アーカイブ・子孫も）を同じ行で入れる（戻すと一緒に戻る）
-  projects.onTrashed((project, trashId, at) => {
-    const chats = store.chats.list({ projectId: project.id, includeArchived: true });
-    const ids = [...new Set(chats.flatMap((chat) => [chat.id, ...descendantsOf(store.chats, chat.id).map((c) => c.id)]))];
-    store.chats.trash(ids, trashId, at);
-    for (const id of ids) runner.forget(id);
-  });
-}
 export { chatTranscript, transcriptFileName } from "./transcript";
 export { FILE_SNAPSHOTS_FOLDER } from "./snapshots/fileSnapshots";

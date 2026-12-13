@@ -93,6 +93,16 @@ export interface GitHubItemPage {
   fetched_at: string;
 }
 
+/** ⌘K の PR・Issue の行のもと（番号で引いたもの） */
+export interface GitHubItemList {
+  items: GitHubItem[];
+}
+
+/** ⌘K の最後に読んだ issue・PR（repo は連携先の「持ち主/名前」。GitHub の remote がなければ null で、⌘K は GitHub に聞かない） */
+export interface GitHubSeenItems extends GitHubItemList {
+  repo: string | null;
+}
+
 /** 全 GitHub の「自分に関わるもの」の 1 件（どのプロジェクトの連携先のものか。同じリポジトリのプロジェクトがいくつもあれば、渡した並びの先のもの） */
 export interface GitHubMineItem {
   project_id: number;

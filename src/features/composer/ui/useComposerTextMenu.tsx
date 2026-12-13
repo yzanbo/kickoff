@@ -2,6 +2,7 @@ import { Check } from "lucide-react";
 import type { MouseEvent, ReactNode, RefObject } from "react";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { storage } from "./storage";
+import { spliceText } from "./spliceText";
 import { ClipboardItems } from "@/foundation/ui/kit/ClipboardItems";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
@@ -38,12 +39,12 @@ export function useComposerTextMenu({
 } {
   const menu = useContextMenu<Picked>();
   const [compact, setCompact] = useSetting(storage.settings.compact);
-  const replace = ({ start, end }: Picked, value: string) => {
+  const replace = (picked: Picked, value: string) => {
     const el = textareaRef.current;
     if (!el) return;
     el.focus();
-    el.setSelectionRange(start, end);
-    if (!document.execCommand(value ? "insertText" : "delete", false, value)) setText(el.value.slice(0, start) + value + el.value.slice(end));
+    el.setSelectionRange(picked.start, picked.end);
+    if (!document.execCommand(value ? "insertText" : "delete", false, value)) setText(spliceText(el.value, picked, value).text);
   };
   const picked = menu.menu?.value;
   const open = (e: MouseEvent) => {

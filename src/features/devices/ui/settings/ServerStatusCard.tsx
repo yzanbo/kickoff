@@ -1,3 +1,4 @@
+import { SERVER_STATUS_ITEM_NAME } from "@shared/devices/settingsNames";
 import { serverApi } from "@/foundation/ui/api/server";
 import { errorText, useQuery } from "@/foundation/ui/query";
 import { StatusCard } from "@/foundation/ui/kit/StatusCard";
@@ -10,7 +11,7 @@ export function ServerStatusCard() {
   useConnectionRecheck(server.reload);
   return (
     <StatusCard
-      title="Kickoff サーバー"
+      title={SERVER_STATUS_ITEM_NAME.label}
       ok={server.data ? true : server.error ? false : undefined}
       detail={
         server.data ? (

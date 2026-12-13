@@ -1,8 +1,7 @@
 import { Columns3, Search } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { DbConnection, DbObjectPath } from "@shared/database/types";
+import type { DbConnection } from "@shared/database/types";
 import { useQuery } from "@/foundation/ui/query";
-import { dbApi, dbAt } from "@/features/database/ui/api";
 import { useRovingList } from "@/foundation/ui/kit/list/useRovingList";
 import { PaletteDialog, usePaletteDialog } from "@/foundation/ui/kit/floating/PaletteDialog";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
@@ -11,12 +10,10 @@ import { storage } from "@/features/database/ui/storage";
 import { useDbConnectedIds } from "@/features/database/ui/state/connectionsStore";
 import { useDbClient } from "@/features/database/ui/state/dbClientContext";
 import { treeKey } from "@/features/database/ui/tree/treeKeys";
-import { findDbItems, openTreePaths, type DbFindItem, type DbFindSource } from "./dbFind";
+import { findDbItems, type DbFindItem } from "./dbFind";
+import { loadDbFindSources } from "./dbFindSources";
 import { objectPathLabel } from "@/features/database/ui/dbFormat";
 import { TabObjectIcon } from "@/features/database/ui/tree/DbTreeObjects";
-
-/** 一度に読む場所の数の上限（開いている木の階層が多くても、読みに行くのはここまで） */
-const MAX_PLACES = 10;
 
 /**
  * ⌘⇧O「テーブル・列を探す」: いまつないでいる接続・木で開いている接続（と、開いているタブの接続）の、木で開いている場所
@@ -32,40 +29,15 @@ export function DbFindPalette({ connections, activeTab, onClose }: { connections
   const byId = new Map(connections.map((c) => [c.id, c]));
 
   // 開いたときに 1 回だけ読む（開いたときの接続・木の開き方で。あとで変わっても読み直さない）
-  const loadSources = async (): Promise<{ sources: DbFindSource[]; failed: number }> => {
-    const targets = connections.filter((c) => treeOpen.includes(treeKey.connection(c.id)) || connected?.includes(c.id) || activeTab?.connection_id === c.id);
-    const places: { c: DbConnection; path: DbObjectPath }[] = [];
-    let failed = 0;
-    for (const c of targets) {
-      const paths = openTreePaths(treeOpen, c.id, c.engine);
-      if (activeTab && activeTab.connection_id === c.id && (activeTab.kind === "table" || activeTab.kind === "er")) paths.unshift(activeTab.path);
-      if (paths.length === 0) {
-        // 木で場所を開いていなければ既定の DB（PostgreSQL は public のスキーマ）
-        const dbs = await dbApi("GET /api/projects/:projectId/db-connections/:connectionId/databases", dbAt(client.projectId, c.id, client.worktreeOf(c.id))).catch(() => null);
-        if (dbs) paths.push({ database: dbs.current ?? dbs.databases[0] ?? null, schema: dbs.has_schemas ? "public" : null });
-        else failed += 1;
-      }
-      const seen = new Set<string>();
-      for (const path of paths) {
-        const key = objectPathLabel(path);
-        if (!seen.has(key)) places.push({ c, path });
-        seen.add(key);
-      }
-    }
-    const sources = await Promise.all(
-      places.slice(0, MAX_PLACES).map(async ({ c, path }): Promise<DbFindSource | null> => {
-        const worktree = client.worktreeOf(c.id);
-        try {
-          const [objects, outline] = await Promise.all([dbApi("POST /api/projects/:projectId/db-connections/:connectionId/objects", { ...dbAt(client.projectId, c.id, worktree), body: { path } }), dbApi("POST /api/projects/:projectId/db-connections/:connectionId/outline", { ...dbAt(client.projectId, c.id, worktree), body: { path } })]);
-          return { connection_id: c.id, path, objects, columns: new Map(outline.map((t) => [t.name, t.columns])) };
-        } catch {
-          failed += 1;
-          return null;
-        }
-      }),
-    );
-    return { sources: sources.filter((s): s is DbFindSource => s !== null), failed };
-  };
+  const loadSources = () =>
+    loadDbFindSources({
+      projectId: client.projectId,
+      connections: connections.filter((c) => treeOpen.includes(treeKey.connection(c.id)) || connected?.includes(c.id) || activeTab?.connection_id === c.id),
+      treeOpen,
+      first: activeTab && (activeTab.kind === "table" || activeTab.kind === "er") ? { connectionId: activeTab.connection_id, path: activeTab.path } : null,
+      worktreeOf: client.worktreeOf,
+      columns: true,
+    });
   const loaded = useQuery(["DbFindPalette.sources", client.surfaceKey], loadSources).data ?? null;
 
   const items = findDbItems(loaded?.sources ?? [], query);
@@ -100,7 +72,7 @@ export function DbFindPalette({ connections, activeTab, onClose }: { connections
       )}
       {items.map((item, i) => (
         <li key={item.key} role="option" {...nav.optionProps(i)}>
-          <button type="button" className={`palette-item ${i === nav.index ? "active" : ""}`} onMouseEnter={() => nav.setIndex(i)} onClick={() => go(item)}>
+          <button type="button" className={`palette-item ${i === nav.index ? "active" : ""}`} onClick={() => go(item)}>
             {item.column ? <Columns3 size={13} className="muted" aria-hidden /> : <TabObjectIcon object={item.kind} />}
             <span className="palette-label">
               {item.column ? (

@@ -8,7 +8,9 @@ import { canPopout, openPopout } from "@/foundation/ui/navigation/popout";
 import { open } from "@/foundation/ui/navigation/open";
 import { changesTab, fileTab, openTab, reopenOf } from "@/features/panel/ui";
 import { inDesktopApp } from "@/foundation/ui/lib/desktopApp";
-import { isCommonProjectId, openToolView } from "@/features/projects/ui";
+import { commitRequest, isCommonProjectId, openToolView } from "@/features/projects/ui";
+import { recordAiOpened } from "./aiOpenRecents";
+import { openAiSettings, openAiToolView } from "./aiToolViewItems";
 
 declare module "@/foundation/ui/navigation/open" {
   interface OpenTargetMap {
@@ -49,9 +51,10 @@ function openWorkFile(request: Extract<OpenViewRequest, { kind: "file" | "diff" 
   open({ kind: "file", projectId: request.project_id, path: request.path, line: request.line ?? undefined, worktree: request.worktree });
 }
 
-/** AI の頼み（open_view）を、画面のいまの開き方で開く */
+/** AI の頼み（open_view）を、画面のいまの開き方で開く（開く前に、AI が開いた印を付けて最近開いたものに載せる。画面の中のものは開いた作業場所と一緒に） */
 function openRequested(request: OpenViewRequest) {
   learnLineage(request.lineage);
+  recordAiOpened(request);
   if (request.kind === "note") {
     // 頼んだチャット（子チャットなら、いちばん上の親の右の欄。ノートのチャットならノートのタブ）から開くのと同じ
     const from = request.lineage.at(-1);
@@ -60,7 +63,10 @@ function openRequested(request: OpenViewRequest) {
   }
   if (request.kind === "file" || request.kind === "diff") return openWorkFile(request);
   // コミットは、そのプロジェクトのツールパネルの履歴（チャットの右の欄・別ウィンドウには開かない。作業場所はツールパネルが切り替える）
-  if (request.kind === "commit") return openToolView(request.project_id, "history", { kind: "commit", commit: { hash: request.hash, path: request.path, ...(request.worktree ? { worktree: request.worktree } : {}) } });
+  if (request.kind === "commit") return openToolView(request.project_id, "history", commitRequest(request.hash, request.path, request.worktree));
+  // ツールパネルの画面とその 1 件・設定（palette の open_tool_view・open_settings。ツールバーのアイコン・⌘K と同じ所に開く）
+  if (request.kind === "tool_view") return openAiToolView(request);
+  if (request.kind === "settings") return openAiSettings(request);
   const target = request.lineage.at(-1);
   if (!target) return;
   // SQL は、頼んだチャットの右の欄の DB クライアントの新しい SQL のタブ（ツールの行の「SQL のタブで開く」と同じ）
@@ -70,7 +76,7 @@ function openRequested(request: OpenViewRequest) {
 }
 
 /**
- * チャットの AI がノート・家系のチャット・ファイル・差分・コミット・SQL を開く（コアの SSE `open_view`）よう頼んだら、
+ * チャットの AI がノート・家系のチャット・ファイル・差分・コミット・SQL・ツールパネルの画面・設定を開く（コアの SSE `open_view`）よう頼んだら、
  * 頼まれた場所（省けば設定の開き方）で開く・入れる。Mac のアプリのメインのウィンドウだけが受ける（別ウィンドウ・ほかのブラウザでは開かない。
  * 開いているウィンドウの数だけ開かないように）
  */

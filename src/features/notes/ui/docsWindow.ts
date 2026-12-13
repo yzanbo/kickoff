@@ -38,7 +38,7 @@ const requests = createDocsRequests();
  * チャットからでなく開くときと同じ所（ツールパネルのノート）に開く
  */
 export function openInDocsWindow(projectId: number, path: string, area: NoteArea = "notes"): void {
-  if (!canPopout()) return showNote(projectId, path, { area });
+  if (!canPopout()) return void showNote(projectId, path, { area });
   const request: DocsOpen = { id: crypto.randomUUID(), projectId, area, path };
   requests.add(request);
   // もう開いているウィンドウはこれで開く。新しく開くウィンドウは受け損ねるので、docsReady で送り直す

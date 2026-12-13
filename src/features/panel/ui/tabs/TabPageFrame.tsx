@@ -77,7 +77,7 @@ function TabPageFrameBody({
   const outer = useContext(TabPageContext);
   const actions = useMemo(
     () => ({
-      popOut: popOutable ? () => popOutTab(panel, tab.key) : null,
+      popOut: popOutable ? () => popOutTab(panel.key, tab.key) : null,
       show: () => {
         outer?.show();
         panel.showTab(tab.key);

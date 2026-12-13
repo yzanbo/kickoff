@@ -3,6 +3,7 @@
 import { lingeringCount, type AssembledCore, type CoreFeature, type FeatureName } from "@/foundation/core/feature";
 import type { Kernel } from "@/foundation/core/kernel";
 import { createSettings } from "@/features/settings/core/index";
+import { createPalette } from "@/features/palette/core/index";
 import { createTrash, type TrashApi } from "@/features/trash/core/index";
 import { createProjects } from "@/features/projects/core/index";
 import { createGroups } from "@/features/groups/core/index";
@@ -36,7 +37,9 @@ import { createTasks } from "@/features/tasks/core/index";
 import { createDatabase } from "@/features/database/core/index";
 import { createBrowser } from "@/features/browser/core/index";
 import { deviceEventTypes } from "@shared/foundation/contract";
+import type { Project } from "@shared/projects/types";
 import { ALL_EVENT_TABLES } from "@/app/shared/contracts";
+import { PALETTE_NAMES } from "@/app/shared/paletteNames";
 import type { CorePrepared } from "./prepare";
 import type { CoreEnv } from "./types";
 import { SETTING_SCHEMAS } from "./settings";
@@ -99,9 +102,11 @@ function existing<T>(s: Slot<T>): T {
  */
 export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = { relay: null }, only?: readonly FeatureName[]): AppAssembly {
   const settings = slot("settings", () => createSettings(k, { schemas: SETTING_SCHEMAS }));
+  // Kickoff の中を探して開く AI のツール（チャットの所と画面の中の 1 件は、上の機能が作るときに登録する。所にはチャットのプロジェクトを入れて渡す）
+  const palette = slot("palette", () => createPalette<Project>({ names: PALETTE_NAMES }));
   // 下の機能があとで作る上の機能の店を読む所は、呼ばれたときに引く関数を渡す（仮の関数。作る順は止める順も決めるので変えない）
   const trash: Slot<ReturnType<typeof createTrash>> = slot("trash", () => createTrash(k, { projects: () => existing(projects).api.store }, env.trash));
-  const projects: Slot<ReturnType<typeof createProjects>> = slot("projects", () => createProjects(k, { trash: trash().api, noteFolderName: projectNoteFolder }));
+  const projects: Slot<ReturnType<typeof createProjects>> = slot("projects", () => createProjects(k, { trash: trash().api, palette: palette().api, noteFolderName: projectNoteFolder }));
   const groups = slot("groups", () => createGroups(k, { projects: projects().api }));
   const ai = slot("ai", () => createAi(k, { projects: projects().api }, { ...env.ai, secretCipher: env.secretCipher }));
   const attachments: Slot<ReturnType<typeof createAttachments>> = slot("attachments", () => createAttachments(k, { trash: trash().api, chatStore: () => existing(chat).api.store }, env.attachments));
@@ -113,7 +118,7 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
   // AI を替えたあとの引き継ぎ（providerSwitch の表。起動したときの確かめが chat を作る中で読むので、chat の前に作って両方に渡す）
   const providerHandoffs = slot("providerSwitch", () => createProviderHandoffs(k.db));
   const chat: Slot<ReturnType<typeof createChat>> = slot("chat", () =>
-    createChat(k, { trash: trash().api, projects: projects().api, groups: groups().api, snippets: snippets().api.store, ai: ai().api, attachments: attachments().api.forChat, providerHandoff: providerHandoffs().port, aiTools: () => features.flatMap((f) => f.aiTools ?? []) }, { ...env.chat, recoveredReason: env.recoveredReason, trashCommandFile, mcpBaseUrl: env.mcpBaseUrl }),
+    createChat(k, { trash: trash().api, projects: projects().api, groups: groups().api, snippets: snippets().api.store, ai: ai().api, attachments: attachments().api.forChat, providerHandoff: providerHandoffs().port, aiTools: () => features.flatMap((f) => f.aiTools ?? []), palette: palette().api }, { ...env.chat, recoveredReason: env.recoveredReason, trashCommandFile, mcpBaseUrl: env.mcpBaseUrl }),
   );
   // 利用者が見ているもの（並びは通知の前のまま。送ったときの様子をチャットの送る関数から受けるので、チャットのあとに作る）
   const userView = slot("userView", () => createUserView({ chat: chat().api }));
@@ -129,20 +134,20 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
   const queue = slot("queue", () => createQueue({ chat: chat().api }));
   const projectTrust = slot("projectTrust", () => createProjectTrust(k, { projects: projects().api, ai: ai().api, chat: chat().api }));
   const files = slot("files", () => createFiles(k, { trash: trash().api, projects: projects().api, chat: chat().api }));
-  const git = slot("git", () => createGit(k, { projects: projects().api, chat: chat().api, trash: trash().api }));
-  const docker = slot("docker", () => createDocker(k, { projects: projects().api, guard: guard().api }, { engine: env.platformParts.dockerEngine, ...env.docker }));
+  const git = slot("git", () => createGit(k, { projects: projects().api, chat: chat().api, trash: trash().api, palette: palette().api }));
+  const docker = slot("docker", () => createDocker(k, { projects: projects().api, guard: guard().api, palette: palette().api }, { engine: env.platformParts.dockerEngine, ...env.docker }));
   const worktrees = slot("worktrees", () => createWorktrees(k, { trash: trash().api, projects: projects().api, ai: ai().api, git: git().api, docker: docker().api, chat: chat().api, workplaceMove: workplaceMove().api }));
-  const github = slot("github", () => createGitHub(k, { git: git().api, worktrees: worktrees().api, projects: projects().api, chat: chat().api, notifications: notifications().api }, env.github));
+  const github = slot("github", () => createGitHub(k, { git: git().api, worktrees: worktrees().api, projects: projects().api, chat: chat().api, notifications: notifications().api, palette: palette().api }, env.github));
   const notes = slot("notes", () => createNotes(k, { settings: settings().api, trash: trash().api, projects: projects().api, ai: ai().api, chat: chat().api, attachments: attachments().api, workplaceMove: workplaceMove().api, remoteImages: remoteImages().api }, env.notes));
-  const tasks = slot("tasks", () => createTasks(k, { projects: projects().api, ai: ai().api, notes: notes().api, chat: chat().api, workplaceMove: workplaceMove().api, notifications: notifications().api }));
-  const database = slot("database", () => createDatabase(k, { projects: projects().api, ai: ai().api, chat: chat().api, notes: notes().api, docker: docker().api, worktrees: worktrees().api, guard: guard().api }, { ...env.database, secretCipher: env.secretCipher }));
+  const tasks = slot("tasks", () => createTasks(k, { projects: projects().api, ai: ai().api, notes: notes().api, chat: chat().api, workplaceMove: workplaceMove().api, notifications: notifications().api, palette: palette().api }));
+  const database = slot("database", () => createDatabase(k, { projects: projects().api, ai: ai().api, chat: chat().api, notes: notes().api, docker: docker().api, worktrees: worktrees().api, guard: guard().api, palette: palette().api }, { ...env.database, secretCipher: env.secretCipher }));
   const terminal = slot("terminal", () => createTerminal(k, { worktrees: worktrees().api, projects: projects().api, chat: chat().api, devices: devices().api.store, workplaceMove: workplaceMove().api }, { shell: env.platformParts.terminalShell(), ...env.terminal }));
   const browser = slot("browser", () => createBrowser(k, { chat: chat().api }, { control: env.browser }));
   // チャットの 1 回の実行が終わったら、通知の判断へ（通知は chat より下の機能なので、組み立てがつなぐ）
   const turnEndNotices = slot("notifications", () => chat().api.runner.onTurnEnded((chatId, outcome) => notifications().api.turnEnded(chatId, outcome.status)));
   const ports = slot("ports", () => createPorts(k, { worktrees: worktrees().api, projects: projects().api, chat: chat().api }, { selfPid: env.hostPid, ...env.ports }));
   /** 並べる順（始める順・止める順の元） */
-  const listed: Slot<CoreFeature>[] = [settings, trash, projects, groups, ai, attachments, snippets, userView, notifications, voice, devices, chat, guard, compact, subagents, childChats, visuals, remoteImages, providerSwitch, workplaceMove, queue, projectTrust, files, git, docker, worktrees, github, notes, tasks, database, terminal, browser, ports];
+  const listed: Slot<CoreFeature>[] = [settings, palette, trash, projects, groups, ai, attachments, snippets, userView, notifications, voice, devices, chat, guard, compact, subagents, childChats, visuals, remoteImages, providerSwitch, workplaceMove, queue, projectTrust, files, git, docker, worktrees, github, notes, tasks, database, terminal, browser, ports];
   if (only) {
     for (const name of only) {
       const found = listed.find((s) => s.label === name);
@@ -152,7 +157,7 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
     if (chat.built && notifications.built) turnEndNotices();
   } else {
     // 作る順（並べる順と違う所がある: 通知・端末はチャットより先に作り、利用者が見ているものはチャットのあと）
-    for (const make of [settings, trash, projects, groups, ai, attachments, snippets, notifications, voice, devices, providerHandoffs, chat, userView, guard, compact, subagents, childChats, visuals, remoteImages, providerSwitch, workplaceMove, queue, projectTrust, files, git, docker, worktrees, github, notes, tasks, database, terminal, browser, turnEndNotices, ports]) make();
+    for (const make of [settings, palette, trash, projects, groups, ai, attachments, snippets, notifications, voice, devices, providerHandoffs, chat, userView, guard, compact, subagents, childChats, visuals, remoteImages, providerSwitch, workplaceMove, queue, projectTrust, files, git, docker, worktrees, github, notes, tasks, database, terminal, browser, turnEndNotices, ports]) make();
   }
   const features = listed.filter((s) => s.built).map((s) => s());
   return {

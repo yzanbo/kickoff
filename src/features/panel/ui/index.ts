@@ -23,7 +23,7 @@ export { adoptSidePanels, handSidePanelsOut, isSidePanel, ownScopedPanelsOnly, o
 export { isTabShown, panelOfTab } from "./state/tabPlace";
 export { defineSurface, draftScope, panelKey, panelSurfaces, parsePanelKey } from "./surface";
 export { defineTabKind, panelTabs, repointedAt, type TabFaceProps, type TabMenuProps, type TabPageProps, type WorkplaceMove } from "./kind";
-export { panelScreen, projectOfPanel } from "./surfaces";
+export { projectOfPanel } from "./surfaces";
 export { panelKeys } from "./keys";
 export { tabKeysPanelKey } from "./panelHost";
 export {
@@ -34,8 +34,10 @@ export {
   isPanelMounted,
   kindOf,
   movePanel,
+  ownsPanel,
   panelsVersion,
   panelStateOf,
+  peekPanel,
   restorePanelTabs,
   setPanelReplica,
   startPanelServerEvents,
@@ -45,7 +47,7 @@ export {
   usePanelOpen,
   usePanelState,
 } from "./state/panelStore";
-export { addTabBehind, closeTab, mapTabs, openInFocusedPane, openTab, patchTab, reopenInPanel, reopenOf, replaceTab, setPanelOpen, showTab, splitPane, syncPanel, togglePanel } from "./state/actions";
+export { addTabBehind, closeTab, mapTabs, openInFocusedPane, openTab, patchTab, reopenInPanel, reopenOf, replaceTab, setPanelOpen, showPanelTab, showTab, splitPane, syncPanel, togglePanel } from "./state/actions";
 export {
   agentTabKey,
   browserTab,

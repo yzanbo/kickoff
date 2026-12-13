@@ -20,5 +20,5 @@ AI がタスクとタスク候補を扱うツール（kickoff_chat の 8 つ）�
 - 伝えた結果の ID はチャットごとにメモリーで覚える。起動し直した・初めて・タスクが変わったら最近の 3 件。圧縮前指示の回（`pre_compact`）では覚えない。チャットを忘れたら（`onForget`）捨てる。
 
 ## 落とし穴
-- ツールの名前・引数・使い方の文を変えたら `app/core/net/mcpTools.test.ts` の記録を `--update` で直す。
-- テスト: `tools`・`tools.proposals`（確かめ・候補・共通のチャット）・`turnParts`・`turnNotes`・`aiText`。表示の文は `app/shared/aiToolViews.test.ts`。
+- ツールを変えたら `app/core/net/mcpTools.test.ts` を `--update` で直す。
+- テスト: `tools`・`tools.proposals`（確かめ・候補・共通のチャット）・`turnParts`・`turnNotes`・`aiText`・`paletteItems`（`open_tool_view` のタスク）。表示の文は `app/shared/aiToolViews.test.ts`。

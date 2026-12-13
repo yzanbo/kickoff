@@ -1,10 +1,11 @@
-// キーでいま見ているチャットに効く操作（どれも既定のキーはない）: 右の欄の開閉と、chat の chatCommands（子チャットを作成・名前を変更・アーカイブ）の相手を決めて動かす。
-// サイドバーの行・ボードのカードにピントがあれば、その行が先に受ける（chatList の chatItemProps）
+// キーと ⌘K でいま見ているチャットに効く操作（どれも既定のキーはない）: 右の欄の開閉と、chat の chatCommands（子チャットを作成・名前を変更・アーカイブ）の相手
+// （いま見ているチャット。chat の shownChatSources に登録する）を決める。サイドバーの行・ボードのカードにピントがあれば、その行が先に受ける（chatList の chatItemProps）
+import { PanelRight } from "lucide-react";
+import { chatLabelParts } from "@shared/chat/chatLabel";
 import type { CommandContext } from "@/foundation/ui/commands";
-import { commands, useCommandHandler } from "@/foundation/ui/commands";
+import { commands } from "@/foundation/ui/commands";
 import { parsePopout } from "@/foundation/ui/navigation/popout";
-import type { AppHost } from "@/foundation/ui/shell/points";
-import { activeChatScreen, CHAT_SIDE_SURFACE, chatSidePanel, CHATS_SURFACE, chatsPanel, knownChat, runChatCommand, shownChatCommands } from "@/features/chat/ui";
+import { activeChatScreen, CHAT_SIDE_SURFACE, chatSidePanel, CHATS_SURFACE, chatsPanel, knownChat, type ShownChatSource } from "@/features/chat/ui";
 import { draftScope, focusedTabOf, panelStateOf, parsePanelKey, tabKeysPanelKey, togglePanel, type DraftScope, type PanelTab } from "@/features/panel/ui";
 
 /** 欄のピントのあるペインで見ているタブ（欄が閉じていれば undefined） */
@@ -52,25 +53,32 @@ export function shownChatId(ctx: CommandContext): number | null {
   return typeof side === "number" ? side : null;
 }
 
-/** 右の欄の開閉（チャットの見出しの右端のボタンと同じ。右の欄を持たない画面では何もしない） */
+/** 右の欄の持ち主の名前（チャットはその名前、送る前の新しいチャットは「新しいチャット」。知らないチャットなら null） */
+function sideOwnerName(side: number | DraftScope): string | null {
+  if (typeof side !== "number") return "新しいチャット";
+  const chat = knownChat(side);
+  return chat ? chatLabelParts(chat, "ui").name : null;
+}
+
+/** 右の欄の開閉（チャットの見出しの右端のボタンと同じ。右の欄を持たない画面では何もしない。⌘K の行は持ち主のチャットの名前を添え、チャットを見ていなければ出さない） */
 export const toggleSideCommand = commands.item({
   id: "chatPanel.toggleSide",
   title: "右の欄の開閉",
+  group: "操作",
+  icon: PanelRight,
+  keywords: "みぎのらんのかいへい miginorannokaihei みぎのらん miginoran みぎ migi かいへい kaihei ひらく hiraku とじる tojiru こちゃっと kochatto right side panel toggle",
   windows: "both",
   run: (ctx) => {
     const side = shownSide(ctx);
     if (side === null) return false;
     togglePanel(chatSidePanel(side));
   },
+  paletteTarget: (ctx) => {
+    const side = shownSide(ctx);
+    const name = side === null ? null : sideOwnerName(side);
+    return side === null || name === null ? null : { name, run: () => togglePanel(chatSidePanel(side)) };
+  },
 });
 
-/** chat の chatCommands を、いま見ているチャットで受ける（どのウィンドウでも） */
-function useShownChatCommands() {
-  useCommandHandler(shownChatCommands, (action, ctx) => {
-    const id = shownChatId(ctx);
-    const chat = id === null ? undefined : knownChat(id);
-    return chat ? runChatCommand(action, chat) : false;
-  });
-}
-
-export const shownChatHost: AppHost = { id: "chatPanel.shownChat", windows: "both", useEffect: useShownChatCommands };
+/** chat の chatCommands の相手（いま見ているチャット。どのウィンドウでも） */
+export const shownChatSource: ShownChatSource = { id: "chatPanel", shownChatId };

@@ -1,5 +1,5 @@
 // 履歴（git log・コミットの詳細と差分・ブランチやタグの一覧）
-import type { GitCommit, GitCommitContains, GitCommitDetail, GitCommitPatch, GitDiff, GitFileAt, GitFileChange, GitLog, GitRefs } from "@shared/git/types";
+import type { GitBranchName, GitCommit, GitCommitContains, GitCommitDetail, GitCommitPatch, GitDiff, GitFileAt, GitFileChange, GitLog, GitRefs } from "@shared/git/types";
 import { MAX_PATCH_CHARS } from "@shared/git/labels";
 import { diffPathArgs, readBlob, toGitDiff } from "./changes";
 import { git } from "@/foundation/core/workplace/git";
@@ -36,12 +36,11 @@ export function parseCommit(record: string): GitCommit {
 /**
  * 履歴に出す参照: ブランチ・リモート・タグ・いまの HEAD（ブランチから外れていても）・最後の退避（左の一覧と同じ種類）。
  * --all にしないのは、ほかの道具が中で使う参照（ワークツリーを消す前の控え refs/kickoff/・履歴を書き換えた残り refs/original/・
- * refs/notes/・refs/pull/ など）まで、チップのない枝として出てしまうため
+ * refs/notes/・refs/pull/ など）まで、チップのない枝として出てしまうため。
+ * 退避は --glob で渡す（refs/stash と書くと、退避がないときに git が失敗するので、あるかを先に聞く git が 1 つ要る。
+ * 「[h]」は、記号のない glob の末尾に git が「/*」を足して refs/stash そのものに当たらなくなるのを避けるため）
  */
-async function logRevisions(repo: string): Promise<string[]> {
-  const base = ["--branches", "--remotes", "--tags", "HEAD"];
-  return (await hasRef(repo, "refs/stash")) ? [...base, "refs/stash"] : base;
-}
+export const LOG_REVISIONS: readonly string[] = ["--branches", "--remotes", "--tags", "HEAD", "--glob=refs/stas[h]"];
 
 /**
  * 履歴（ブランチ・リモート・タグ・HEAD・退避。新しい順で、親より子が先。skip 件目から limit 件）。リポジトリの中のフォルダなら、その中を変えたコミットだけ
@@ -54,11 +53,11 @@ export async function gitLog(repo: string, skip = 0, limit = 200, file?: string)
   if (!(await hasRef(repo, "HEAD"))) return { commits: [], more: false };
   if (file) await workplaceFiles(repo).inside(file);
   // 「--」で参照とパスを分ける（作業場所に HEAD という名前のファイルがあっても、参照として読む）
-  const [scope, revisions] = await Promise.all([gitPrefix(repo).then((prefix) => (prefix ? ["--", "."] : ["--"])), logRevisions(repo)]);
+  const scope = (await gitPrefix(repo)) ? ["--", "."] : ["--"];
   // --follow は出したコミットで名前の変更を見つけて追うので、--skip で飛ばすと名前を変えたところより前が抜ける。ファイルの履歴は頭から読んで切る
   const commits = file
-    ? readFollowLog(await git(repo).run(["log", ...revisions, "--topo-order", "-n", String(skip + limit + 1), "--follow", "--relative", "--name-only", "-z", `--format=%x1e${LOG_FORMAT.replace("%x1e", "")}%x00`, "--", file])).slice(skip)
-    : readLog(await git(repo).run(["log", ...revisions, "--topo-order", `--skip=${skip}`, "-n", String(limit + 1), `--format=${LOG_FORMAT}`, ...scope]));
+    ? readFollowLog(await git(repo).run(["log", ...LOG_REVISIONS, "--topo-order", "-n", String(skip + limit + 1), "--follow", "--relative", "--name-only", "-z", `--format=%x1e${LOG_FORMAT.replace("%x1e", "")}%x00`, "--", file])).slice(skip)
+    : readLog(await git(repo).run(["log", ...LOG_REVISIONS, "--topo-order", `--skip=${skip}`, "-n", String(limit + 1), `--format=${LOG_FORMAT}`, ...scope]));
   return { commits: commits.slice(0, limit), more: commits.length > limit };
 }
 
@@ -167,6 +166,18 @@ export async function gitCommitContains(repo: string, hash: string): Promise<Git
     else if (ref.startsWith("refs/tags/")) contains.tags.push(ref.slice(10));
   }
   return contains;
+}
+
+/**
+ * 手元のブランチの名前と、いまのブランチか（⌘K のブランチの節。名前の順で、名前と印は履歴の左の一覧（gitRefs）と同じ。
+ * ⌘K を開くたびに読むので、行に出さない追いかけている先との差（upstream:track。ブランチごとに数える）・リモート・退避は読まない）
+ */
+export async function gitBranchNames(repo: string): Promise<GitBranchName[]> {
+  const lines = await git(repo).lines(["for-each-ref", "--format=%(refname)%00%(HEAD)", "refs/heads"]);
+  return lines.map((line) => {
+    const [ref, head] = line.split("\0");
+    return { name: ref.slice(11), current: head === "*" };
+  });
 }
 
 /** ブランチ・リモート・タグ・stash（履歴の左の一覧） */

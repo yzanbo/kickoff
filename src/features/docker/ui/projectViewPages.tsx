@@ -2,4 +2,7 @@
 import type { ProjectViewContext } from "@/features/projects/ui";
 import { DockerTab } from "./DockerTab";
 
-export const DockerViewPage = ({ project }: ProjectViewContext) => <DockerTab key={project.id} projectId={project.id} />;
+/** ⌘K から頼まれたサービスは、その行までスクロールして光らせる（受け取ったら頼みを片付ける） */
+export const DockerViewPage = ({ project, request, takeRequest }: ProjectViewContext) => (
+  <DockerTab key={project.id} projectId={project.id} reveal={request?.kind === "dockerService" ? request : undefined} onRevealTaken={takeRequest} />
+);

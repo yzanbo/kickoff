@@ -15,6 +15,7 @@ import { useIconImageUrl } from "@/features/projects/ui/projectIcon";
 import { iconFaceOf, type ProjectIconFace } from "@/features/projects/ui/projectIconModel";
 import { ProjectIconView } from "@/features/projects/ui/ProjectIconView";
 import { iconFileOf, useIconImage } from "./useIconImage";
+import { PROJECT_ICON_ITEM_NAME } from "@shared/projects/settingsNames";
 
 /** 欄の選択肢（initial = 頭文字。種類が null） */
 type IconChoice = ProjectIconKind | "initial";
@@ -83,7 +84,7 @@ export function IconField({ project }: { project: Project }) {
   const hasImage = project.icon_image_at !== null;
 
   return (
-    <Field as="div" label="アイコン" help="名前の前の印と、横に並ぶ丸に出します。名前が「…」で切れるところでは、名前に幅を回すために印を隠します。">
+    <Field as="div" label={PROJECT_ICON_ITEM_NAME.label} help="名前の前の印と、横に並ぶ丸に出します。名前が「…」で切れるところでは、名前に幅を回すために印を隠します。">
       <div
         className="icon-field"
         onPaste={(e) => takeImage(e, e.clipboardData)}

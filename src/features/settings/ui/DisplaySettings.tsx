@@ -1,7 +1,8 @@
 // 設定の「表示」の節（中身は持ち主が settingsItems に section: "display" で入れる欄を order の順に並べる）と、テーマの欄・開く場所を選ぶ欄の形
+import { THEME_ITEM_NAME } from "@shared/settings/settingsNames";
 import { ChoiceField } from "@/foundation/ui/kit/ChoiceField";
 import { useTheme, type Theme } from "@/foundation/ui/theme/theme";
-import { settingsItemsOf } from "./points";
+import { SettingsItems } from "./SettingsItems";
 
 /** 表示の節 */
 export function DisplaySettings() {
@@ -9,9 +10,7 @@ export function DisplaySettings() {
     <section className="section">
       <h2>表示</h2>
       <div className="form">
-        {settingsItemsOf("display").map(({ id, Component }) => (
-          <Component key={id} />
-        ))}
+        <SettingsItems scope="app" section="display" />
       </div>
     </section>
   );
@@ -22,7 +21,7 @@ export function ThemeField() {
   const [theme, setTheme] = useTheme();
   return (
     <ChoiceField<Theme>
-      label="テーマ"
+      label={THEME_ITEM_NAME.label}
       value={theme}
       onChange={setTheme}
       options={[

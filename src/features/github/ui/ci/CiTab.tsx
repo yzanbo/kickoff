@@ -20,6 +20,8 @@ import { GITHUB_REFRESH_MS, githubRefresh } from "@/features/github/ui/githubRef
 import { CiRunDetailView } from "./CiRunDetail";
 import { CiExternalRow, CiRunRow } from "./CiRunRow";
 import { ciSelectedText, hasPending, parseCiSelected } from "./ciView";
+import { useShownHere } from "@/features/palette/ui";
+import { ciRunRecentRef } from "@/features/github/ui/githubPaletteModel";
 import { useLinkOpener } from "@/foundation/ui/external/LinkOpenerProvider";
 import { ExternalAnchor } from "@/foundation/ui/external/ExternalAnchor";
 
@@ -30,18 +32,20 @@ export const CI_PENDING_REFRESH_MS = 15_000;
  * プロジェクトの「CI」の画面: 左に GitHub Actions の実行の一覧（PR のない実行も）と外の CI の成否、右に開いた実行の中身（ジョブ・ステップ・ログ）。
  * 連携先・アカウントは GitHub の画面と同じ（プロジェクトの設定の「GitHub」）。使えなければ理由と直し方を出す
  */
-export function CiTab({ projectId }: { projectId: number }) {
+export function CiTab({ projectId, visible }: { projectId: number; visible: boolean }) {
   return (
     <GitHubConnectionGate projectId={projectId} icon={Workflow} text={CI_GATE_TEXT}>
-      {({ host, repo }) => <CiBrowser projectId={projectId} host={host} repo={repo} />}
+      {({ host, repo }) => <CiBrowser projectId={projectId} host={host} repo={repo} visible={visible} />}
     </GitHubConnectionGate>
   );
 }
 
-function CiBrowser({ projectId, host, repo }: { projectId: number; host: string; repo: string }) {
+function CiBrowser({ projectId, host, repo, visible }: { projectId: number; host: string; repo: string; visible: boolean }) {
   const link = useLinkOpener();
   const [selectedText, setSelectedText] = useSetting(storage.settings.ciSelected(projectId));
   const selected = parseCiSelected(selectedText);
+  // 開いている実行を見せている間は、⌘K の「いま見ているもの」にする（最近開いたものに覚えるのは ⌘K から開いたときだけ）
+  useShownHere(visible && selected ? ciRunRecentRef(projectId, selected.runId) : null);
   const list = useQuery(["CiTab.list", projectId], () => ciApi.ciRuns(projectId), {
     keepPrevious: true,
     // 動いている実行がある間は短く

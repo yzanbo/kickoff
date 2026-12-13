@@ -5,9 +5,12 @@ import type {
   GitBlame,
   GitBranchAction,
   GitBranchActionResult,
+  GitBranchName,
   GitCommitContains,
   GitCommitDetail,
+  GitCommitHit,
   GitCommitPatch,
+  GitCommitSearch,
   GitCompare,
   GitConflictResolution,
   GitDiff,
@@ -48,6 +51,12 @@ export const gitContract = {
   "GET /api/projects/:projectId/git/refs": route<never, GitRefs, WorkdirQuery>({ workdir: true }),
   /** 履歴（新しい順に 200 ずつ。skip で続き。path を付ければそのファイルを変えたコミットだけ（名前を変える前もたどる）） */
   "GET /api/projects/:projectId/git/log": route<never, GitLog, WorkdirQuery & { skip: number; path?: string }>({ workdir: true }),
+  /** ⌘K のコミットの節: 履歴と同じ範囲のコミットを、題・本文・番号で探す（q は 2 文字から。照合は ⌘K と同じ。合い方のよい順に上限まで） */
+  "GET /api/projects/:projectId/git/commit-search": route<never, GitCommitSearch, WorkdirQuery & { q: string }>({ workdir: true }),
+  /** ⌘K の最近開いたコミットの題（hashes はカンマ区切りの番号。もうないコミットは返さない） */
+  "GET /api/projects/:projectId/git/commit-subjects": route<never, GitCommitHit[], WorkdirQuery & { hashes: string }>({ workdir: true }),
+  /** ⌘K のブランチの節: 手元のブランチの名前といまのブランチか（名前の順。追いかけている先との差・リモート・退避は読まない） */
+  "GET /api/projects/:projectId/git/branch-names": route<never, GitBranchName[], WorkdirQuery>({ workdir: true }),
   "GET /api/projects/:projectId/git/commits/:hash": route<never, GitCommitDetail, WorkdirQuery>({ workdir: true }),
   "GET /api/projects/:projectId/git/commits/:hash/diff": route<never, GitDiff, WorkdirQuery & { path: string; old?: string }>({ workdir: true }),
   /** コミットのパッチ（path を付ければそのファイルの差分（old は名前を変えたときの元のパス）、なければ git format-patch の形。マージは 1 つ目の親との差） */

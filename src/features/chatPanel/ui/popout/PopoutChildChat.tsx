@@ -5,8 +5,10 @@ import { SideScope, ChatScreen } from "@/features/conversation/ui";
 import { reportFailure } from "@/foundation/ui/kit/ask";
 import { type PopoutRoute } from "@/foundation/ui/navigation/popout";
 import { closeSelf } from "@/foundation/ui/navigation/popoutDock";
+import { useDeclareWindowPlace } from "@/foundation/ui/navigation/windowPlace";
 import { onCloseRequested } from "@/foundation/ui/lib/desktopApp";
 import { LineageRow } from "@/features/childChats/ui";
+import { chatPlace } from "./windowPlaceModel";
 
 /**
  * 子チャットの別ウィンドウ: ふつうのチャットの画面（ChatScreen）に、系譜の行（親を見る・親チャットに渡す・右の欄に戻す）を足す。
@@ -16,6 +18,8 @@ import { LineageRow } from "@/features/childChats/ui";
  */
 export function PopoutChildChat({ route: { chatId } }: { route: Extract<PopoutRoute, { kind: "chat" }> }) {
   const chat = useChatOf(chatId);
+  // このウィンドウの ⌘K は、この子チャットのプロジェクトと作業場所のものを探す
+  useDeclareWindowPlace(chatPlace(chat));
   // 閉じ方を聞いている間に、もう一度 ✕ を押されても重ねて聞かない
   const asking = useRef(false);
   // 閉じ方を聞かずに閉じる（メインプロセスに頼む。デスクトップアプリでなければ、ふつうに閉じる）

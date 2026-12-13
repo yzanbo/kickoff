@@ -1,4 +1,5 @@
 import type { PopoutRoute } from "@/foundation/ui/navigation/popout";
+import { useDeclareWindowPlace } from "@/foundation/ui/navigation/windowPlace";
 import { PopoutTabWindow, type PanelTab } from "@/features/panel/ui";
 import { useBrowserWindowKeys } from "./useBrowserKeys";
 
@@ -11,5 +12,7 @@ const firstTab = (route: BrowserRoute): PanelTab => ({ kind: "browser", key: rou
 export function BrowserTabWindowPage({ route }: { route: BrowserRoute }) {
   // タブの列にピントがあるとき・どこにもないときも、ブラウザのタブのキー（⌘T・⌘L など）を見ているタブで受ける
   useBrowserWindowKeys();
+  // このウィンドウの ⌘K は、このタブの列のプロジェクトのものを探す（タブはプロジェクトを持たないので、移してきた欄のプロジェクト。なければ本体のツールバーのプロジェクト）
+  useDeclareWindowPlace(route.projectId === null ? null : { projectId: route.projectId });
   return <PopoutTabWindow route={route} surface="win" first={firstTab as (route: PopoutRoute) => PanelTab} />;
 }

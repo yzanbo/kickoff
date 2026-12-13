@@ -7,6 +7,8 @@ import { messageActions, type MessageMenuContext, type SelectionContext } from "
 import { composerSlots } from "@/features/composer/ui";
 import { panelSurfaces, panelTabs } from "@/features/panel/ui";
 import { noteFromVisualTarget, noteTarget } from "./openTargets";
+import { aiOpenedNoteRecent } from "./noteRecent";
+import { aiOpenRecents } from "@/features/chat/ui";
 import { noteTabKind } from "./noteTabKind";
 import { noteSurface } from "./noteSurface";
 import { allViewContributions, newProjectNoteField, projectTrashChoices, toolViewContributions } from "@/features/projects/ui";
@@ -19,7 +21,7 @@ import { popoutKinds } from "@/foundation/ui/navigation/popout";
 import { docsPopout, notePopout } from "./popoutKinds";
 import { paletteSources } from "@/features/palette/ui";
 import { notePaletteSource, noteTextPaletteSource } from "./paletteSources";
-import { commonNotesTrashItem, notesSection, noteOpenItem } from "./settings/appSettings";
+import { commonNotesTrashItem, notesItems, notesSection, noteOpenItem } from "./settings/appSettings";
 import { appHosts } from "@/foundation/ui/shell/points";
 import { notesHosts } from "./appHosts";
 import { userViewPopouts, userViewTabs } from "@/features/userView/ui";
@@ -40,6 +42,8 @@ export const contributes = [
   panelSurfaces.item(noteSurface),
   openTargets.item(noteTarget),
   openTargets.item(noteFromVisualTarget),
+  // AI の open_note で開いたノートを最近開いたものに載せる形（共通のノートも ⌘K から開き直せるので、共通のチャットが開いたものも載せる）
+  aiOpenRecents.item({ recent: aiOpenedNoteRecent, common: true }),
   ...toolViewContributions(notesView),
   chatSideAdds.item(notesChatSideAdd),
   // 発言の右クリックの「ノート」の項目と、会話の文を選んだときの「ノート ▾」
@@ -57,8 +61,9 @@ export const contributes = [
   paletteSources.item(noteTextPaletteSource),
   // 入力欄の上のノートのピル
   composerSlots.item({ kind: "pill", id: "notes", order: 10, load: () => import("@/features/notes/ui/links/NoteChip").then((m) => m.ComposerNotePill) }),
-  // アプリの設定の節・欄
+  // アプリの設定の節（と、節が自分で描く項目）・欄
   settingsSections.item(notesSection),
+  ...notesItems.map((i) => settingsItems.item(i)),
   settingsItems.item(noteOpenItem),
   settingsItems.item(commonNotesTrashItem),
   // ゴミ箱の AI に見せないノートの行（印付き）と、プロジェクトをゴミ箱に入れる確かめの「残す / 一緒に消す」

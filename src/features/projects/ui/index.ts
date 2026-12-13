@@ -1,7 +1,14 @@
 // projects の画面の API（ほかの機能から読むもの）
 import { storage } from "./storage";
 
-export { inToolPanelWindow, openToolView } from "./toolPanel/toolViewOpenRequests";
+export { drawsToolPanel, inToolPanelWindow, openToolView } from "./toolPanel/toolViewOpenRequests";
+export { NO_PROJECT_ID, openViewFromPalette, useWindowProject, useWindowProjectId, viewRowOpeners } from "./toolPanel/toolBarViews";
+export { commitRequest, fileRequest, trashItemRequest, type ToolViewOpenRequest } from "./toolPanel/toolViewRequest";
+export { PlaceChip, recentRowParts, useProjectRecents, useToolPanelPlace, useToolViewRecents } from "./toolPanel/toolViewSearch";
+export { recentProjectIds, type ProjectRecent } from "./toolPanel/toolViewSearchModel";
+export { settingsItemRecentRef, settingsSectionRecentRef, viewRecentRef } from "./recentRefs";
+export { trashItemRecentRef } from "./trashPaletteModel";
+export { openSettingsAt } from "./settings/openProjectSettings";
 export { shownToolView } from "./toolPanel/toolView";
 export { toolViewContributions } from "./toolPanel/toolViewKeys";
 export { addProject, currentProjectsIndex, useProjects } from "./stores/projects";

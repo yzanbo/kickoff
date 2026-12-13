@@ -1,5 +1,6 @@
 import { Copy, Network, Pencil, Play, PlugZap, SquareTerminal, StickyNote, Trash2, Unplug } from "lucide-react";
 import { errorMessage } from "@shared/foundation/errors";
+import { defaultObjectPath } from "@shared/database/defaultPath";
 import type { DbConnection } from "@shared/database/types";
 import { dbApi, dbAt, dbOne } from "@/features/database/ui/api";
 import type { Placement } from "@/foundation/ui/lib/floating";
@@ -27,7 +28,7 @@ export function ConnectionMenu({ at, connection: c, actions: client, onClose }: 
       await alert("ER 図を開けませんでした", errorMessage(e));
       return null;
     });
-    if (dbs) client.openEr(c, { database: dbs.current ?? dbs.databases[0] ?? null, schema: dbs.has_schemas ? "public" : null }, null);
+    if (dbs) client.openEr(c, defaultObjectPath(dbs), null);
   };
 
   /** 「接続する」: 左の木で開き（閉じていた階層を読むとつながる）、開いたままの木でもつなぎ直す（失敗は木の行に出る） */

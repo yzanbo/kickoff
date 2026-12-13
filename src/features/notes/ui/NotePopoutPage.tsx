@@ -2,7 +2,10 @@ import { useEffect, useState } from "react";
 import { isUnder, remapPrefix } from "@shared/foundation/path";
 import { popoutPath, type PopoutRoute } from "@/foundation/ui/navigation/popout";
 import { onWindowMessage } from "@/foundation/ui/navigation/windowBus";
+import { useDeclareWindowPlace } from "@/foundation/ui/navigation/windowPlace";
 import { SideScope } from "@/features/conversation/ui";
+import { useOpenedHere } from "@/features/palette/ui";
+import { noteRecent } from "./noteRecent";
 import { SideNote } from "./SideNote";
 import { areaField, readNoteArea } from "@shared/notes/areas";
 
@@ -12,6 +15,8 @@ type NoteRoute = Extract<PopoutRoute, { kind: "note" }>;
 export function NotePopoutPage({ route: opened }: { route: NoteRoute }) {
   // round: ほかのウィンドウで動かされて開き直した回数（SideNote は開いたパスを中で持つので、作り直して新しい場所を開く。自分で名前を変えたときは作り直さない）
   const [{ route, round }, setShown] = useState({ route: opened, round: 0 });
+  // このウィンドウの ⌘K は、このノートのプロジェクトのものを探す（作業場所はツールパネルのもの）
+  useDeclareWindowPlace({ projectId: route.projectId });
   // 名前を変えた・動かした（欄の間も）ら、ウィンドウの URL も新しい場所に（読み込み直しても同じノートを開く）
   const writeUrl = (next: NoteRoute) => history.replaceState(null, "", `#${popoutPath(next)}`);
   useEffect(
@@ -27,6 +32,8 @@ export function NotePopoutPage({ route: opened }: { route: NoteRoute }) {
       ),
     [],
   );
+  // 別ウィンドウは開いている間ずっと見えているので、⌘K の「いま見ているもの」にし、開いた・動いたら最近開いたものに覚える
+  useOpenedHere(noteRecent(route.projectId, readNoteArea(route.area), route.path));
   return (
     <SideScope mainChatId={route.chatId ?? null}>
       <div className="popout-body">

@@ -50,6 +50,18 @@ export function githubSearchQuery(repo: string, f: GitHubListFilter): string {
   return [`repo:${repo}`, f.kind === "issue" ? "is:issue" : "is:pr", ...qualifiers(f), `sort:${f.sort}-desc`, f.text.trim()].filter(Boolean).join(" ");
 }
 
+/**
+ * ⌘K で issue・PR を探す文（その連携先のその種類の、開いている・閉じたものすべてを GitHub の合い方の順で）。打った言葉の中の検索の語・かっこ・引用符・
+ * OR などは外す（ISSUE_ADVANCED の書き方で連携先の外を探させない）。#12 は 12 にする
+ */
+export function githubFindQuery(repo: string, kind: GitHubKind, text: string): string {
+  const words = text
+    .split(/\s+/)
+    .map((w) => w.replace(/["():]/g, "").replace(/^#(?=\d+$)/, ""))
+    .filter((w) => w !== "" && !/^(?:OR|AND|NOT)$/.test(w));
+  return [`repo:${repo}`, kind === "issue" ? "is:issue" : "is:pr", ...words].join(" ");
+}
+
 /** 全 GitHub の「自分に関わるもの」の検索の文 1 つの長さの上限（GitHub は長い文も受けるが、上限が決まっていないので控えめに分ける） */
 export const MINE_QUERY_MAX_LENGTH = 1000;
 

@@ -7,5 +7,6 @@ import { useDraftCleanup } from "./useDraftCleanup";
 export const conversationHosts: AppHost[] = [
   { id: "chatFontSize", windows: "both", useEffect: useApplyChatFontSize },
   { id: "drafts", windows: "main", useEffect: useDraftCleanup },
-  { id: "contentSearch", windows: "main", order: 260, dialog: { id: "contentSearch", Dialog: ContentSearchDialog } },
+  // 別ウィンドウでは、そのウィンドウの上に開く
+  { id: "contentSearch", windows: "both", order: 260, dialog: { id: "contentSearch", Dialog: ContentSearchDialog } },
 ];

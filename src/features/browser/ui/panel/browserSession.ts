@@ -1,5 +1,6 @@
+import { useSyncExternalStore } from "react";
 import { webUrlOf } from "@shared/foundation/linkTarget";
-import { readSetting, writeSetting } from "@/foundation/ui/storage";
+import { readSetting, subscribeFamily, writeSetting, type SettingFamily } from "@/foundation/ui/storage";
 import { chatPanelSettings } from "@/features/chatPanel/ui";
 import { normalizeUrl } from "@/foundation/ui/lib/url";
 import { reconcileLayout, singlePane, type PaneLayout, type PaneNode, type PanelTab, type SavedTabs } from "@/features/panel/ui";
@@ -40,17 +41,23 @@ function parsePane(value: unknown, ids: Set<string>, depth = 0): PaneNode | null
   return { type: "split", dir, children: parsed, sizes };
 }
 
-/** 形の違うタブは捨て、配置だけ壊れていれば 1 つのペインに戻す */
-export function readBrowserSession(projectId: number): BrowserSession | null {
-  const saved = readSetting(chatPanelSettings.projectBrowserSession(projectId));
-  if (!Array.isArray(saved.tabs)) return null;
+/** 保存したタブ（形の違うタブ・読み直せない URL のタブは捨てる。キーごとに最初の 1 つ） */
+function savedTabsOf(saved: Readonly<Record<string, unknown>>): Map<string, BrowserTab> {
   const tabs = new Map<string, BrowserTab>();
+  if (!Array.isArray(saved.tabs)) return tabs;
   for (const value of saved.tabs) {
     const tab = fieldsOf(value);
     if (tab?.kind !== "browser" || typeof tab.key !== "string" || !tab.key.startsWith("browser:") || typeof tab.title !== "string") continue;
     const url = restorableUrl(tab.url);
     if (url !== null && !tabs.has(tab.key)) tabs.set(tab.key, { kind: "browser", key: tab.key, url, title: url === "about:blank" ? "" : tab.title, restored: true });
   }
+  return tabs;
+}
+
+/** 形の違うタブは捨て、配置だけ壊れていれば 1 つのペインに戻す */
+export function readBrowserSession(projectId: number): BrowserSession | null {
+  const saved = readSetting(chatPanelSettings.projectBrowserSession(projectId));
+  const tabs = savedTabsOf(saved);
   if (!tabs.size) return null;
   const keys = [...tabs.keys()];
   const layout = fieldsOf(saved.layout);
@@ -71,4 +78,17 @@ export function writeBrowserSession(projectId: number, state: SavedTabs | null):
     return [{ kind: "browser", key: tab.key, url, title: url === "about:blank" ? "" : tab.title }];
   });
   writeSetting(chatPanelSettings.projectBrowserSession(projectId), state && tabs?.length ? { tabs, layout: state.layout } : {});
+}
+
+const sessions = chatPanelSettings.projectBrowserSession;
+const subscribeSessions = (listener: () => void) => subscribeFamily(sessions as SettingFamily<unknown>, listener);
+
+/**
+ * そのプロジェクトたちのツールパネルのタブ（保存したもの = 持ち主のウィンドウが変わるたびに書くので、ツールパネルを別ウィンドウへ移していても同じものを読む）。
+ * 保存が変わったら描き直す（⌘K のブラウザのタブ）
+ */
+export function useSavedSideTabs(projectIds: readonly number[]): ReadonlyMap<number, readonly BrowserTab[]> {
+  // 描画で読む値を購読した snapshot から作る（保存先を直接読むだけでは、React Compiler が前の値を使い回す。useFolds と同じ）
+  const snapshot = useSyncExternalStore(subscribeSessions, () => JSON.stringify(projectIds.map((id) => [id, [...savedTabsOf(readSetting(sessions(id))).values()]])));
+  return new Map<number, readonly BrowserTab[]>(JSON.parse(snapshot) as [number, BrowserTab[]][]);
 }

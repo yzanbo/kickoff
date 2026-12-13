@@ -14,6 +14,7 @@ import { confirmDeleteSnippet, createSnippet, reorderShown, updateSnippet } from
 import { SnippetForm } from "./SnippetForm";
 import { NO_SCOPE_LABEL, scopeLabel } from "./snippetScopes";
 import { newSnippetDraftKey } from "./snippetDraft";
+import { SNIPPET_LIST_ITEM_NAMES } from "@shared/snippets/settingsNames";
 
 /** 一覧の範囲のバッジ（すべては目立たせ、使うプロジェクトがないものは注意の色。切れても全部を乗せたときに出す） */
 function ScopeTag({ scope, label }: { scope: Snippet["scope"]; label: string }) {
@@ -59,6 +60,8 @@ export function SnippetManager({ projectId, initialEditing = null }: { projectId
     text: "",
     scope: projectId === null ? allProjectsScope() : projectScope(projectId),
   };
+  // 追加のボタンの文言は設定の項目の名前（⌘K の行と同じ言葉。設定の外のダイアログでも同じ文言）
+  const addLabel = SNIPPET_LIST_ITEM_NAMES[projectId === null ? "app" : "project"].label;
   return (
     <div className="manage-list">
       <div className="manage-list-head">
@@ -69,7 +72,7 @@ export function SnippetManager({ projectId, initialEditing = null }: { projectId
         </span>
         <button type="button" className="btn" disabled={editing === "new"} onClick={() => setEditing("new")}>
           <Plus size={13} aria-hidden />
-          定型文を追加
+          {addLabel}
         </button>
       </div>
       {editing === "new" && (
@@ -82,7 +85,7 @@ export function SnippetManager({ projectId, initialEditing = null }: { projectId
           className="snippet-empty"
           actions={
             <button type="button" className="btn btn-primary" onClick={() => setEditing("new")}>
-              定型文を追加
+              {addLabel}
             </button>
           }
         >

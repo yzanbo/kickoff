@@ -1,16 +1,16 @@
 # 画面の土台（`src/foundation/ui`）
 
-機能の言葉を持たない画面の部品と仕組み（2 つ以上の機能が使い、機能の型・クラス名を持たない）。機能のものは `src/features/<機能>/ui`、CSS は `styles/CLAUDE.md`、App・起動・ステータスバーは `@/app/renderer/`。
+機能の言葉を持たない画面の部品と仕組み（2 つ以上の機能が使い、機能の型・クラス名を持たない）。機能のものは `src/features/<機能>/ui`、CSS・Markdown は `styles/`・`markdown/` の CLAUDE.md、App・起動・ステータスバーは `@/app/renderer/`。
 
 ## API の一覧
 - `store/`: `createStore`・`createKeyedStore`・`createCell`・`createSignal`・`createRegistry`・`useController`（店はこれだけ）・`settings/appSettings`
 - `query/`: `useQuery`（1 つの部品だけが読む値）。`api/`: `client(contract)`（呼び手は各機能の `ui/api.ts`・`ui/api/`。束ねない）・`serverApi`（接続の状態）・SSE の接続 `useServerConnection`・`useServerEvent` / `onServerEvent`
 - `storage/`: `defineSettings(機能, {…})`（機能の `ui/storage.ts`）・`useSetting`・`readSetting` / `writeSetting`・`draftText`
-- `navigation/`: ルーター `router`（`useRoute`）・開く `open`・別ウィンドウ `popout`・`popoutDock`・`openPopouts`・ウィンドウの ID `windowId`・ウィンドウ間 `windowBus`・履歴 `navigationHistory`
+- `navigation/`: ルーター `router`（`useRoute`）・開く `open`・別ウィンドウ `popout`・`popoutDock`・`openPopouts`・ウィンドウの ID `windowId`・中身の所 `windowPlace`・ウィンドウ間 `windowBus`・履歴 `navigationHistory`
 - `points.ts`: 拡張点 `definePoint`（入れるのは `@/app/renderer/registry.ts` だけ。部品は `lazyPart`）
-- `kit/`: `IconButton`・`Popover`・`PopupMenu`・`ask`・`Dialog`・`Field` ほか・`StatusDot`・`Markdown`・`RenderBoundary`・`drag/`・`tabs/`・`UnsavedDraftNote`・draw.io `drawio/`
-- `hooks/`: `useWindowEvent`・`useLatest`・`useSizeObserver`・`useNearViewport`・`useAction`・`useRovingList`・`useTree`・`useDragSize`・`useOverflowCompact`・`useTicker`・`useFieldMemory`・`useOpenRequest`・閉じた枠で 1 回描く `useRenderFrame`（`kit/RenderFrameView`）
-- `lib/`（`keys`・`time`・`textFind`・`desktopApp`・`download`）・`document/`（`useDocument`）・`workplace/`（ワークツリーの `worktreeSource`・`listWorkplaceFiles` は持ち主が登録）・`external/`・`code/`（`useCodeMirror`）・`markdown/`・`diff/`・`theme/`・`shell/`（`appHosts`・`openAppDialog`・`statusBarItems`・片付け `draftCleanup`）・`testing/`
+- `kit/`: `IconButton`・`Popover`・`PopupMenu`・`ask`・`Dialog`・`Field` ほか・`StatusDot`・`Markdown`・`RenderBoundary`・`drag/`・`tabs/`・`UnsavedDraftNote`・光る `reveal`・draw.io `drawio/`
+- `hooks/`: `useWindowEvent`・`useLatest`・`useSizeObserver`・`useNearViewport`・`useAction`・`useRovingList`・`useTree`・`useDragSize`・`useOverflowCompact`・`useTicker`・`useFieldMemory`・`useOpenRequest`・`usePendingRequest`・閉じた枠で 1 回描く `useRenderFrame`（`kit/RenderFrameView`）
+- `lib/`（`keys`・`time`・`textFind`・`desktopApp`・`download`）・`document/`（`useDocument`）・`workplace/`（`worktreeSource`・`listWorkplaceFiles` は持ち主が登録）・`external/`・`code/`（`useCodeMirror`）・`markdown/`・`diff/`・`theme/`・`shell/`（`appHosts`・`openAppDialog`・`statusBarItems`・片付け `draftCleanup`）・`testing/`
 
 ## 決まり
 - 土台は機能・`app` を読まない。機能のものが要るときは拡張点か引数で受ける。
@@ -25,7 +25,7 @@
 - 手書きの `useMemo`・`useCallback`・`memo` は書かない（残すなら `// 残す: 理由`）。
 
 ## 落とし穴
-- `public/boot.js` は保存の読み方・骨組みの色と高さを写す。変えたら `@/app/renderer/bootScript.test.ts` を通す。
+- `public/boot.js` は保存の読み方・骨組みの色と高さを写す。変えたら `bootScript.test.ts` を通す。
 - React Compiler: 描く中で ref・外の値（`readSetting`・モジュールの変数）を読み書きしない。effect の依存を抑止コメントで減らさない（`useEffectEvent`）。hook の返す ref は分けて受ける。外すのは `"use no memo"`・理由・`react-compiler-skips.json` が揃うときだけ。
 - 裏のタブは `Activity` の hidden で止める。隠すと effect が流れ直すので、外の値は `useSyncExternalStore` で読み、隠しても続ける仕事は殻に置く。
 - memo した部品・`Markdown` へ描くたびに新しい値を渡さない。店の値は中身が同じなら同じ参照を返す。速く変わる値（書いている途中の返答）は state に入れない。
@@ -33,6 +33,5 @@
 - ドラッグ中の見た目を変える state は `startDragGhost` の `after` で（`dragstart` の中で描き直すと取り消される）。端のスクロールは `dragAutoScroll.ts`。
 - 戻る・進むは画面単位の履歴（`useHashRoute` が描く前に積む。たどるときは `replace`）。動けない方向は無効にする。
 - ページの ⌘F は `kit/usePageFind`（要素は `position: relative`。エディタの検索に任せるなら `native`）。チャットの中の検索は捕捉で先に受ける。
-- Markdown の読み方・中の HTML は `markdown/CLAUDE.md`。
 - 重いもの（Mermaid・図・色付け）は `useNearViewport` で手前から。色付けは Web Worker。
 - テスト: 隣の `*.test.ts`（偽の時計は `createFakeScheduler`）。

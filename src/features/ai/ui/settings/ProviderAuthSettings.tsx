@@ -10,6 +10,7 @@ import { Segmented } from "@/foundation/ui/kit/Segmented";
 import { ResultMessage } from "@/foundation/ui/kit/SaveActions";
 import { PAY_PER_USE_LABEL } from "@/features/ai/ui/provider/providerChoice";
 import { PLANNED_BADGE } from "@/features/ai/ui/provider/plannedProviders";
+import { PROVIDER_AUTH_ITEM_NAME } from "@shared/ai/settingsNames";
 
 /**
  * 設定の「接続」の AI ごとのログインの仕方: サブスク（各 CLI のログイン・定額のプラン）か API キー（使った分の支払い）か。
@@ -18,7 +19,7 @@ import { PLANNED_BADGE } from "@/features/ai/ui/provider/plannedProviders";
 export function ProviderAuthSettings({ providers }: { providers: ProviderStatus[] }) {
   return (
     <div className="provider-auth">
-      <h3>AI のログインの仕方</h3>
+      <h3>{PROVIDER_AUTH_ITEM_NAME.label}</h3>
       <p className="muted small">サブスクは各 CLI のログイン（定額のプラン）をそのまま使います。API キーにすると、その AI のチャットは使った分だけ支払う形で動きます。</p>
       {providers.map((p) => (
         <ProviderAuthRow key={p.id} status={p} />

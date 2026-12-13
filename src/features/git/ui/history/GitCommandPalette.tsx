@@ -104,7 +104,6 @@ export function GitCommandPalette({ anchor, ops, onClose }: { anchor: RefObject<
               type="button"
               className={cx("git-palette-item", i === nav.index && "active")}
               data-tip={c.blocked ?? undefined}
-              onMouseEnter={() => setIndex(i)}
               onClick={() => pick(c)}
             >
               <span className="git-palette-label">{c.label}</span>

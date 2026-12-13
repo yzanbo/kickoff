@@ -1,6 +1,7 @@
-// 新しいノート（キーの登録の一覧の項目。既定のキーはなく、⌘K には出さない）。欄の見出しの「新しいノート」と同じく、選んでいる欄の、選んでいる行のフォルダ
+// 新しいノート（キーの登録の一覧の項目。既定のキーはなく、⌘K にも出す）。欄の見出しの「新しいノート」と同じく、選んでいる欄の、選んでいる行のフォルダ
 // （なければ欄の根）に Markdown のノートを作り、右に開いて名前を変え始める（作るのは欄 = useNoteSection の newNoteRequest）。
 // 作る画面: 全ノートの画面ならその中、別ウィンドウはそのウィンドウのノートの画面（なければ何もしない）、ほかは見ているプロジェクトのツールパネルのノート（開いてから頼む）
+import { FilePlus } from "lucide-react";
 import { commandHandler, commands } from "@/foundation/ui/commands";
 import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
 import { useRoute } from "@/foundation/ui/navigation/router";
@@ -13,7 +14,12 @@ export const shownNoteViews = commandHandler();
 export const newNoteCommand = commands.item({
   id: "notes.newNote",
   title: "新しいノート",
+  group: "操作",
+  icon: FilePlus,
+  keywords: "あたらしいのーと atarashiinooto あたらしい atarashii のーと noto nooto しんき shinki 新規 メモ memo つくる tsukuru new note",
   windows: "both",
+  // 別ウィンドウはノートの画面があるときだけ（ない別ウィンドウでは何もしないので、⌘K にも出さない）
+  when: ({ window }) => window === "main" || shownNoteViews.has(),
   run: ({ window, projectId }) => {
     if (shownNoteViews.run()) return;
     // 別ウィンドウにノートの画面が出ていなければ何もしない（メインのウィンドウの後ろで作っても見えないため）

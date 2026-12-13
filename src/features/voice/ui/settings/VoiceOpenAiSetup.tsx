@@ -9,6 +9,7 @@ import { Field } from "@/foundation/ui/kit/Field";
 import { OpenAiKeyField } from "./OpenAiKeyField";
 import { OPENAI_MODEL_INFO, OPENAI_PRICE_NOTE, perMinuteText } from "./voiceOptions";
 import { VoiceStep } from "@/foundation/ui/kit/Steps";
+import { VOICE_OPENAI_SETUP_ITEM_NAME } from "@shared/voice/settingsNames";
 
 const isListed = (model: string): model is (typeof OPENAI_TRANSCRIBE_MODELS)[number] => (OPENAI_TRANSCRIBE_MODELS as readonly string[]).includes(model);
 
@@ -22,7 +23,7 @@ export function VoiceOpenAiSetup({ status, settings, apply }: { status: VoiceSta
   // Base URL の欄（CommitInput）が保存する決めるキー
   const commitKey = useCommandKeys(fieldKeys.commit);
   return (
-    <Field as="div" label="OpenAI の準備">
+    <Field as="div" label={VOICE_OPENAI_SETUP_ITEM_NAME.label}>
       <ol className="voice-steps">
         <VoiceStep n={1} done={status?.openai.key_saved} title="API キーを保存する" badge={status?.openai.key_saved && <span className="badge">保存済み</span>}>
           <p className="field-help">

@@ -13,6 +13,8 @@ import { DockerLogs } from "./DockerLogs";
 import type { DockerLogsRequest } from "./useLogFilters";
 import { othersTip } from "./dockerView";
 import { useDocker } from "./useDocker";
+import type { DockerServiceTarget } from "./dockerPaletteModel";
+import { useRevealDockerService } from "./useRevealDockerService";
 
 /** AI の守りの説明（効くのは Kickoff が起動したチャットの AI だけ。わざと避ける書き方は見抜けない） */
 const GUARD_NOTE = "チャットの AI が、別の作業場所・ほかのプロジェクトのコンテナとボリュームを止める・消す・作り直すとき、まとめて止める・消すときは、流す前に承認カードで聞きます（Auto mode でも）。効くのは Kickoff が起動したチャットの AI だけです。";
@@ -22,9 +24,10 @@ const GUARD_TIP =
 /**
  * プロジェクトの「Docker」の画面: 本体とワークツリーの compose ごとに見出しとサービスの行を並べ、起動・停止・シェルを出す。
  * ［ログ］で一覧の下にログの画面（DockerLogs。境目のつまみで高さを変える）。
- * エンジンが入っていない・動いていないときは理由と、開くボタン（context の名前から決めたもの）を出す
+ * エンジンが入っていない・動いていないときは理由と、開くボタン（context の名前から決めたもの）を出す。
+ * reveal は ⌘K から頼まれたサービス（一覧を読んでから、その行までスクロールして光らせる。受け取ったら onRevealTaken で頼みを片付ける）
  */
-export function DockerTab({ projectId }: { projectId: number }) {
+export function DockerTab({ projectId, reveal, onRevealTaken }: { projectId: number; reveal?: DockerServiceTarget; onRevealTaken?: () => void }) {
   const docker = useDocker(projectId);
   const { list, error } = docker;
   const [refreshing, setRefreshing] = useState(false);
@@ -32,6 +35,7 @@ export function DockerTab({ projectId }: { projectId: number }) {
   const openLogs = (compose: string, chips: string[] | null) => setLogs({ compose, chips, nonce: Date.now() });
   const tabRef = useRef<HTMLDivElement>(null);
   const logPane = useRef<HTMLDivElement>(null);
+  useRevealDockerService(reveal, list, tabRef, onRevealTaken);
   const height = useDragSize({ setting: storage.settings.logHeight, axis: "y", edge: "start", unit: "%", min: 20, max: 85, write: "--docker-log-h", pane: logPane, target: () => tabRef.current });
   // ログを開いた compose（なくなった・エンジンが止まったら出さない）
   const logCompose = logs && list?.engine === "ok" ? list.composes.find((c) => c.key === logs.compose) : undefined;

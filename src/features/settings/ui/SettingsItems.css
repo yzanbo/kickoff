@@ -1,0 +1,8 @@
+/* ==== 設定の項目の目印（SettingsMark） ==== */
+@layer feature {
+  /* 囲むだけで、節の中の並べ方（欄の縦の並び・カードの格子）を変えない */
+
+  .settings-mark {
+    display: contents;
+  }
+}

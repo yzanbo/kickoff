@@ -1,18 +1,18 @@
 # プロジェクト（`features/projects`）
 
-プロジェクトの印・色・タグ・並び・メニュー・画面・編集のダイアログ（節は settings の `settingsSections`）・新しいプロジェクト・ツールパネル。サイドバーの見出しは sidebar、ボードは board の `CLAUDE.md`。受け入れ: `docs/features.md` の `PRJ-`。
+プロジェクトの印・色・タグ・並び・メニュー・画面・編集のダイアログ・新しいプロジェクト・ツールパネル。サイドバーの見出しは sidebar、ボードは board。受け入れ: `docs/features.md` の `PRJ-`。
 
 ## 地図
-- `core/service.ts`（HTTP を知らない手順）・`core/routes.ts`（取り決め `@shared/projects/contract.ts`）・上の機能の登録先 `ProjectsApi`
-- `ui/page/`（プロジェクトの画面）・`ui/projectViews.ts`（拡張点 `projectViews`）・`ui/settings/`・`ui/new/`・`ui/toolPanel/`・`ui/allViews/`（拡張点 `allViews`）
-- `ProjectMark`（名前と並べるなら `ProjectMarkedName`）・`projectOrder.ts`・作成先 `projectTargets.ts`
+- `core/service.ts`（HTTP を知らない手順）・`core/routes.ts`（取り決め `@shared/projects/contract.ts`）・登録先 `ProjectsApi`
+- `ui/page/`（プロジェクトの画面）・`ui/projectViews.ts`（拡張点 `projectViews`）・`ui/settings/`（外から開く `openProjectSettings`）・`ui/new/`・`ui/toolPanel/`・`ui/allViews/`（拡張点 `allViews`）
+- `ProjectMark`（名前と並べるなら `ProjectMarkedName`）・`projectOrder.ts`・作成先 `projectTargets.ts`・⌘K の行 `paletteSources.ts`（設定の計算 `settingsRowsModel.ts`。ゴミ箱の中身 `trashPaletteSource.tsx` は画面を出す projects が持ち、頼み `trashItem` で行を光らせる。AI の探す・開くは `core/paletteItems.ts` で、見せないノートは除く）・最近開いたもの `recentRefs.ts`
 
 ## 決まり
-- プロジェクトの色は印 `ProjectMark` だけが出す。バッジの地と枠の色は `ProjectMark.css`（サイドバーの見出しは `ProjectList.css`）。色は店の `Project.hue`（部品は `useProjectHue(id)`、塗るのは `projectTone`。共通は灰色）。
+- プロジェクトの色は印 `ProjectMark` だけが出す（地と枠は `ProjectMark.css`）。色は `Project.hue`（部品は `useProjectHue(id)`、塗るのは `projectTone`。共通は灰色）。
 - 見せるプロジェクトは `useVisibleProjects`。並びは `@shared/projects/order.ts`（スマホも。共通は先頭・絞っても残す・`reorderableIds` の外）。
-- 共通（`kind` あり）は API・店に残す。判定と呼び名は `@shared/projects/kinds`（操作の所は `isUserProject`、Git の作業場所は `hasGitWorkplace`、画面は `useIsCommonProject`）。ルートは `requireUserProject` で 409（PATCH は共通でも `COMMON_PATCH_KEYS` を通す）、店の `update` は断らない。持ち主がフォルダを変えるときは `ProjectsApi.changeOwnedFolder`（作業中なら 409、チャットは `afterRepoMove` で移す）。
-- アーカイブ・戻すは必ず確かめる（`confirmArchiveProject` / `confirmRestoreProject`）。
-- 操作は右クリックの `useProjectMenu`（共通は `CommonMenu`）。全プロジェクトに効く設定はサイドバーの見出しに置く。
+- 共通（`kind` あり）は API・店に残す。判定と呼び名は `@shared/projects/kinds`（操作は `isUserProject`、Git の作業場所は `hasGitWorkplace`、画面は `useIsCommonProject`）。ルートは `requireUserProject` で 409（PATCH は共通でも `COMMON_PATCH_KEYS` を通す）、店の `update` は断らない。持ち主がフォルダを変えるときは `ProjectsApi.changeOwnedFolder`（作業中なら 409、チャットは `afterRepoMove` で移す）。
+- アーカイブ・戻すは確かめる（`confirmArchiveProject` など）。
+- 操作は右クリックの `useProjectMenu`（共通は `CommonMenu`）。
 - 印の中身は `@shared/projects/icon.ts`、欄と切り抜きは `settings/icon/`。画像は表 `project_icons`（一覧に入れない。`core/icon.ts`）。
 - タグの整え方は `@shared/projects/tags.ts`、名前の変更・削除は `tagActions.ts`。
 - フォルダの被りは `folderOverlaps.ts`（ノートは `NoteOverlapNotice`）で出す。
@@ -22,8 +22,7 @@
 ## 落とし穴
 - タグの絞り込み（`useProjectTagFilter`）は一覧・ショートカット・要対応の数・⇧⌘A に効く。
 - もうないプロジェクト（`missing`）は中身を出さない。
-- プロジェクトの画面は `projectViews` に登録し、どこも `ProjectViewHost` で描く（違いは `place`。右の欄は `chatSideView.ts`）。出すかは `canShowProjectView`。書きかけは `viewLeave.ts`。
-- 中央はボード・チャットだけ（`ProjectViewSwitch`・キー `viewSwitchKeys.ts`）。ほかは `toolViewContributions` で登録し（開閉の項目も）、`openToolView` でツールパネルへ（別ウィンドウか `sideButtonAction` が window ならそこ）。並び `useToolBarOrder.ts`・置く辺 `toolPanelPosition`（全体で 1 つ）・出す辺 `toolPanelLayoutModel.ts`。
-- 見出しの行はいつも出す（切り替えがある）。
+- プロジェクトの画面は `projectViews` に登録し（名前は `@shared/<機能>/viewNames.ts`）、どこも `ProjectViewHost` で描く（違いは `place`。右の欄は `chatSideView.ts`）。出すかは `canShowProjectView`。書きかけは `viewLeave.ts`。
+- 中央はボード・チャットだけ（`ProjectViewSwitch`・キー `viewSwitchKeys.ts`。見出しの行はいつも出す）。ほかはツールパネル（`ui/toolPanel/CLAUDE.md`）。
 - 「全」の画面は `allViewContributions` で登録（⌘K・離れる前の確かめも）、`AllViewHost` で描く。
 - テスト: `core/*.test.ts`（API は `routes.*`）・`ui/**/*.test.ts`。

@@ -62,16 +62,23 @@ const appDialogRequested = createSignal<AppDialogRequest>();
 /** 渡すものがない（値が null の）ダイアログは種類だけで開く */
 type DetailArgs<K extends AppDialogId> = AppDialogMap[K] extends null ? [] : [detail: AppDialogMap[K]];
 
-/** アプリのダイアログを開く（別ウィンドウからは、メインのウィンドウへ送って開く。中身はウィンドウをまたげる値だけ） */
+/** そのダイアログを別ウィンドウにも置くか（置くもの = ⌘K・⇧⌘A・全文検索は、別ウィンドウの上に開く） */
+const hostedInPopouts = (id: string): boolean => appHosts.items().some((h) => h.dialog?.id === id && h.windows !== "main");
+
+/** アプリのダイアログを開く（別ウィンドウに置かないダイアログは、メインのウィンドウへ送って開く。中身はウィンドウをまたげる値だけ） */
 export function openAppDialog<K extends AppDialogId>(id: K, ...args: DetailArgs<K>): void {
   const detail = args.length > 0 ? args[0] : null;
-  if (isPopoutWindow()) postToMainWindow("appDialog", { id, detail });
+  if (isPopoutWindow() && !hostedInPopouts(id)) postToMainWindow("appDialog", { id, detail });
   else appDialogRequested.emit({ id, detail } as AppDialogRequest);
 }
 
-/** メインのウィンドウの殻: このウィンドウと別ウィンドウから頼まれたダイアログを受ける（やめるときは返り値を呼ぶ） */
-export function onAppDialogRequested(handler: (request: AppDialogRequest) => void): () => void {
+/**
+ * 殻: このウィンドウで頼まれたダイアログを受ける（やめるときは返り値を呼ぶ）。fromPopouts: 別ウィンドウから送られたものも受ける（メインのウィンドウ。
+ * 知らせはどのウィンドウにも届くので、別ウィンドウは受けない）
+ */
+export function onAppDialogRequested(handler: (request: AppDialogRequest) => void, { fromPopouts = true }: { fromPopouts?: boolean } = {}): () => void {
   const offLocal = appDialogRequested.subscribe(handler);
+  if (!fromPopouts) return offLocal;
   const offWindow = onWindowMessage("appDialog", (m) => handler(m as AppDialogRequest));
   return () => {
     offLocal();

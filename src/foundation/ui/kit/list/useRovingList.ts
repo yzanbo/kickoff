@@ -36,6 +36,20 @@ export function rovingStep(e: KeyInput, keys: RovingKeys): 1 | -1 | null {
   return matchKeyOf(e, keys.next) ? 1 : matchKeyOf(e, keys.previous) ? -1 : null;
 }
 
+/**
+ * ポインタを乗せた行を選ぶ（候補・パレットの行）。選ぶのはポインタを動かしたときだけ（mousemove）。
+ * 止まったポインタの下に行が来たとき（開いた直後・↑↓ で送ってスクロールしたとき）も Chromium は mouseenter を出すため、
+ * mouseenter で選ぶと、先頭の行やキーで選んだ行がポインタの下の行に奪われる（⌘K を開いて ↵ で直前のものに戻れない）
+ */
+export const hoverSelect = (select: () => void): { onMouseMove(): void } => ({ onMouseMove: select });
+
+/** 候補（role="option"）に付ける id・aria-selected と、ポインタを動かしたら選ぶ（hoverSelect） */
+export interface OptionProps {
+  id: string;
+  "aria-selected": boolean;
+  onMouseMove(): void;
+}
+
 /** 入力欄にピントを置いたまま、候補の位置（index）を動かす（候補・パレット）。候補が変わったら、呼ぶ側で setIndex(0) する */
 export interface ActiveDescendantOptions<K> {
   mode: "activeDescendant";
@@ -51,8 +65,8 @@ export interface ActiveDescendantList {
   onKeyDown(e: KeyboardEvent<HTMLElement>): void;
   /** 入力欄の aria-activedescendant（位置に候補がなければ undefined） */
   activeId: string | undefined;
-  /** 候補（role="option"）の id と aria-selected */
-  optionProps(index: number): { id: string; "aria-selected": boolean };
+  /** 候補（role="option"）の id と aria-selected と、ポインタを動かしたらその候補を選ぶ（中の押せる部品でなく、候補に付ける） */
+  optionProps(index: number): OptionProps;
 }
 
 /** 項目にピントを移す（メニュー・Segmented）。項目は入れ物の中の要素から拾う */
@@ -100,7 +114,7 @@ function useActiveDescendant<K>(o: ActiveDescendantOptions<K> | null): ActiveDes
     setIndex,
     onKeyDown,
     activeId: index >= 0 && index < count ? `${baseId}-${index}` : undefined,
-    optionProps: (i) => ({ id: `${baseId}-${i}`, "aria-selected": i === index }),
+    optionProps: (i) => ({ id: `${baseId}-${i}`, "aria-selected": i === index, ...hoverSelect(() => setIndex(i)) }),
   };
 }
 

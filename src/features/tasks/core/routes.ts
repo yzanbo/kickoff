@@ -61,6 +61,7 @@ export function taskRoutes(d: {
   const { service: s, structure, edits, proposals, chats, start, imports } = d;
   return implement(taskContract, {
     context: { projectId: d.projectParam, number: numberParam, stepId: numberParam, refId: numberParam, proposalId: numberParam, chatId: numberParam, kind: kindParam },
+    "GET /api/tasks": { run: () => s.index() },
     "GET /api/projects/:projectId/tasks": { run: ({ projectId }) => s.board(projectId) },
     "GET /api/projects/:projectId/task-search": { query: searchQuery, run: ({ projectId, query }) => s.search(projectId, query.q ?? "") },
     "GET /api/projects/:projectId/tasks/:number": { run: ({ projectId, number }) => s.detail(projectId, number) },

@@ -13,8 +13,8 @@ export const settingsHost: AppHost = {
   dialog: {
     id: "settings",
     Dialog: ({ detail, onClose }) => {
-      const { section, request } = detail as SettingsRequest;
-      return createElement(SettingsDialog, { key: request, initial: section, onClose });
+      const { section, focus, request } = detail as SettingsRequest;
+      return createElement(SettingsDialog, { key: request, initial: section, focus, onClose });
     },
   },
 };

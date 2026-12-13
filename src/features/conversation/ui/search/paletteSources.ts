@@ -7,6 +7,6 @@ import { messageItem } from "./paletteSource";
 export const messagePaletteSource: PaletteTextSource = {
   id: "message",
   label: "チャット内の文言",
-  order: 40,
+  order: 310,
   search: (q) => chatsApi.search(q, {}).then((hits) => hits.map((h) => messageItem(h, currentProjectsIndex().projectName))),
 };

@@ -1,4 +1,5 @@
 // 左のサイドバーの上の行（新しいチャット・「全」の行）の表示・非表示（上の段の右クリックのメニューと設定の「表示」の欄が、同じ覚えを同じ形で読み書きする）
+import { NAV_ROWS_ITEM_NAME } from "@shared/sidebar/settingsNames";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { availableAllViews } from "@/features/projects/ui";
@@ -6,7 +7,7 @@ import { isAllViewShown, shownAllViews, withAllViewShown } from "./allViewRowsMo
 import { storage } from "./storage";
 
 /** 上の段の右クリックのメニューと設定の「表示」の欄の名前（同じチェックを置く） */
-export const NAV_ROWS_SHOWN_LABEL = "サイドバーの上に表示する行";
+export const NAV_ROWS_SHOWN_LABEL = NAV_ROWS_ITEM_NAME.label;
 
 /** 隠せる行 1 つのチェック（検索の行は右クリックの入口に残すので入れない） */
 interface NavRowToggle {

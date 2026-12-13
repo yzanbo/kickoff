@@ -1,6 +1,17 @@
 // settings の画面の API（ほかの機能から読むもの）
-export { editorKeyLists, settingsItems, settingsItemsOf, settingsSections, settingsSectionsOf, projectSettingsSections, shownInCommon, SETTINGS_SLOTS } from "./points";
-export type { EditorKeyRow, SettingsItemDef, SettingsSectionDef } from "./points";
+export {
+  drawnSettingsItems,
+  editorKeyLists,
+  projectSettingsSections,
+  SETTINGS_SLOTS,
+  settingsItems,
+  settingsSections,
+  settingsSectionsOf,
+  settingsSlots,
+  settingsWatchers,
+} from "./points";
+export type { EditorKeyRow, SettingsItemDef, SettingsSectionDef, SettingsSlotDef, SettingsWatcher } from "./points";
+export { SettingsItems, SettingsMark, SettingsShown, useSettingsFocus } from "./SettingsItems";
 export { OpenPlaceField } from "./DisplaySettings";
-export { DEFAULT_SETTINGS_SECTION, openSettings } from "./openSettings";
+export { DEFAULT_SETTINGS_SECTION, openSettings, openShortcutRow } from "./openSettings";
 export { SHORTCUT_LAYOUT } from "./shortcuts/layout";

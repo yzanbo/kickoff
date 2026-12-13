@@ -10,6 +10,8 @@ export interface CommandHandler<A extends unknown[]> {
   run(...args: A): boolean;
   /** 部品の操作を足す（戻り値で外す。ふつうは useCommandHandler） */
   add(fn: (...args: A) => boolean | void): () => void;
+  /** 受ける部品が出ているか（⌘K に操作の行を出すかを、run を呼ばずに見る） */
+  has(): boolean;
 }
 
 export function commandHandler<A extends unknown[] = []>(): CommandHandler<A> {
@@ -20,6 +22,7 @@ export function commandHandler<A extends unknown[] = []>(): CommandHandler<A> {
       fns.add(fn);
       return () => void fns.delete(fn);
     },
+    has: () => fns.size > 0,
   };
 }
 

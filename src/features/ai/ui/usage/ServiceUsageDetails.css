@@ -6,7 +6,8 @@
     padding: 14px 0 6px;
   }
 
-  .usage-service + .usage-service {
+  /* まとまりの間の線（2 つ目から。並べる側が divided で付ける） */
+  .usage-service-divided {
     border-top: 1px solid var(--border);
   }
 

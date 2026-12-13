@@ -4,7 +4,7 @@ import { useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { keyHints, matchKeyOf, useCommandKeys, withKey } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
 import { pickerKeys } from "@/foundation/ui/kit/keys";
-import { useRovingList } from "@/foundation/ui/kit/list/useRovingList";
+import { hoverSelect, useRovingList } from "@/foundation/ui/kit/list/useRovingList";
 import { useChatScreen, useTimelineNav, ChipWord, ComposerChip } from "@/features/chat/ui";
 import { chatComposerDraft, focusComposer } from "@/features/composer/ui";
 import { useChatHotkey } from "@/features/conversation/ui/chatHotkeys";
@@ -158,7 +158,7 @@ function PromptRows({
       {items.length === 0 && <p className="muted small">合う指示はありません</p>}
       {items.map((p, index) => {
         return (
-          <div key={p.id} ref={index === active ? activeRef : undefined} className={cx("prompt-row", index === active && "active")} onMouseEnter={() => onHover(index)}>
+          <div key={p.id} ref={index === active ? activeRef : undefined} className={cx("prompt-row", index === active && "active")} {...hoverSelect(() => onHover(index))}>
             <button type="button" className="prompt-jump" title={rowTitle(p)} onClick={() => onJump(p)}>
               <span className="prompt-index">{numbers.get(p.id)}</span>
               {p.compactKind && <CompactPromptMark kind={p.compactKind} className="compact-prompt-tag tag" look="ring" size={11} />}

@@ -12,6 +12,7 @@ import { cx } from "@/foundation/ui/lib/cx";
 import { SHORTCUT_SEARCH_TARGET_LABELS, SHORTCUT_SEARCH_TARGETS, type ShortcutSearchTarget } from "@shared/settings/shortcutQuery";
 import { KeyWaitHint } from "./KeyWaitHint";
 import { useKeyCapture } from "./useKeyCapture";
+import { SHORTCUT_SEARCH_ITEM_NAME } from "@shared/settings/settingsNames";
 
 const TARGET_OPTIONS = SHORTCUT_SEARCH_TARGETS.map((value) => ({ value, label: SHORTCUT_SEARCH_TARGET_LABELS[value] }));
 /** 探す対象ごとの欄の薄い文（右に「押したキーで探す」と切り替えが並び欄が狭いので短く。書き方の例は合うものがないときの案内に出す） */
@@ -74,7 +75,7 @@ export function ShortcutSearch({
           className="shortcut-search-field"
           value={waiting ? `${keyLabel(waiting)} …` : value}
           onChange={onChange}
-          label="ショートカットを探す"
+          label={SHORTCUT_SEARCH_ITEM_NAME.label}
           placeholder={byKey ? (held ? `${held}…` : "探すキーを押す") : PLACEHOLDERS[target]}
         >
           {/* アイコンだけでは何のボタンか・いまオンかが分かりにくいので、文字を添え、オンの間はアクセントの色にする（欄の枠も） */}

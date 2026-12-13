@@ -20,6 +20,7 @@ import type {
   TaskBranchNameBody,
   TaskBranchNameResult,
   TaskDetail,
+  TaskIndexEntry,
   TaskImportBody,
   TaskImportResult,
   TaskPatch,
@@ -34,6 +35,8 @@ export interface ProposalAnswer {
 }
 
 export const taskContract = {
+  /** 全プロジェクトのタスク（⌘K。番号の付いたタスクだけ。DB の覚えをそのまま返し、置き場は読み直さない。並びはプロジェクト・番号の順） */
+  "GET /api/tasks": route<never, TaskIndexEntry[]>(),
   /** 一覧（タスク・タスク候補・取り込み待ち。フォルダの名前が変わっていれば、控えの番号で見つけ直して覚え直す） */
   "GET /api/projects/:projectId/tasks": route<never, TaskBoard>(),
   /** 一覧を探す（番号・名前・取消の理由・ステップの文・参考資料のメモ・タスク候補の名前。q がない・空なら全部） */

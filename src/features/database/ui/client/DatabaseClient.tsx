@@ -1,7 +1,9 @@
 import "./DatabaseClient.css";
 import { PanelLeftOpen, Table2 } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import type { DbConnection } from "@shared/database/types";
+import type { DbConnection, DbObjectKind, DbObjectPath, DbRowFilter } from "@shared/database/types";
+import { useShownHere } from "@/features/palette/ui";
+import { dbConnectionRecentRef, dbTableRecentRef } from "@/features/database/ui/dbPaletteModel";
 import { useDragSize } from "@/foundation/ui/kit/drag/useDragSize";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { cx } from "@/foundation/ui/lib/cx";
@@ -43,9 +45,10 @@ import { unsavedKey, unsavedTables } from "@/features/database/ui/state/tabFlags
  * 開いているタブと木の開き具合は置き場所（surface）ごとに覚える。worktree: SQLite のファイルを開く作業場所（null なら本体）。狭い所では左の一覧を隠し（左上のボタンで重ねて出す）、タブの上にパンくずを出す。
  * 表の変更は、入れ物が渡す未保存の登録簿の置き場所の名前（UnsavedSurfaceContext。なければ置き場所ごとの名前）で出す（入れ物が離れる前に聞く）。
  * inside: 全 DB の右（surface が all）で、全 DB の左で選んだ接続。渡せば左の一覧はその接続の中身だけにし、接続の一覧のホームも出さない（接続は全 DB の左に並ぶ）。
- * ほかの接続のタブを押したら、全 DB の左の選択をその接続へ移す（onSelect。タブは残す）
+ * ほかの接続のタブを押したら、全 DB の左の選択をその接続へ移す（onSelect。タブは残す）。
+ * shown: 利用者に見せている（表のタブのテーブルとその接続を ⌘K の「いま見ているもの」にする。全 DB は渡さない）
  */
-export function DatabaseClient({ projectId, surface, worktree, inside }: { projectId: number; surface: DbSurface; worktree: string | null; inside?: { connectionId: number; onSelect: (connectionId: number) => void } }) {
+export function DatabaseClient({ projectId, surface, worktree, inside, shown = false }: { projectId: number; surface: DbSurface; worktree: string | null; inside?: { connectionId: number; onSelect: (connectionId: number) => void }; shown?: boolean }) {
   const surfaceKey = dbSurfaceKey(surface);
   const unsavedSurface = useUnsavedSurface(`database:${surfaceKey}`);
   const connections = useDbConnections(projectId);
@@ -105,6 +108,14 @@ export function DatabaseClient({ projectId, surface, worktree, inside }: { proje
     if (connections.data) closeGoneTabs();
   }, [connections.data]);
 
+  /** テーブルのタブを開く（接続は ID だけ見る。⌘K の頼みは接続の一覧が届く前にも来る） */
+  const openTableOf = (connectionId: number, path: DbObjectPath, name: string, object: DbObjectKind, filter?: DbRowFilter, preview?: boolean) => {
+    const tab = { key: tableTabKey(connectionId, path, name, object), kind: "table" as const, connection_id: connectionId, path, name, object, ...(filter ? { filter } : {}) };
+    // 仮のタブは、保存していない変更があれば置き換えずに残す
+    update((s) => (preview ? openPreviewTab(s, tab, (key) => unsavedTables.has(unsavedKey(surfaceKey, key))) : openTableTab(s, tab)));
+    setOverlay(false);
+  };
+
   const actions: DbClientActions = {
     projectId,
     surfaceKey,
@@ -112,12 +123,7 @@ export function DatabaseClient({ projectId, surface, worktree, inside }: { proje
     narrow: compact,
     worktreeOf: (id) => (mainOnly.has(id) ? null : worktree),
     openMain: (id) => setMainOnly((s) => new Set([...s, id])),
-    openTable: (c, path, name, object, filter, preview) => {
-      const tab = { key: tableTabKey(c.id, path, name, object), kind: "table" as const, connection_id: c.id, path, name, object, ...(filter ? { filter } : {}) };
-      // 仮のタブは、保存していない変更があれば置き換えずに残す
-      update((s) => (preview ? openPreviewTab(s, tab, (key) => unsavedTables.has(unsavedKey(surfaceKey, key))) : openTableTab(s, tab)));
-      setOverlay(false);
-    },
+    openTable: (c, path, name, object, filter, preview) => openTableOf(c.id, path, name, object, filter, preview),
     openSql: (c, sql) => {
       update((s) => {
         const next = openNewSqlTab(s, c.id); // SQL のタブは開いたときに書きかけを読むので、タブを足す前に書いておく
@@ -143,8 +149,8 @@ export function DatabaseClient({ projectId, surface, worktree, inside }: { proje
     showPrep: (target) => setDialog({ kind: "prep", target }),
   };
 
-  // Docker の画面の「DB で開く」から: 接続を選ぶ・案を選んで取り込みの画面を開く。
-  // 全 DB の左の行の右クリックから: 接続を選んだあとに SQL・ER 図・手順ノートのタブを開く
+  // Docker の画面の「DB で開く」・⌘K の「DB の接続」から: 接続を選ぶ。Docker からは案を選んで取り込みの画面を開く。
+  // 全 DB の左の行の右クリックから: 接続を選んだあとに SQL・ER 図・手順ノートのタブを開く。⌘K の「DB のテーブル」から: テーブルのタブを開く
   useDbClientRequests(surfaceKey, (r) => {
     switch (r.kind) {
       case "import":
@@ -157,6 +163,8 @@ export function DatabaseClient({ projectId, surface, worktree, inside }: { proje
         return actions.openEr(r.connection, r.path, r.focus);
       case "note":
         return actions.openNote(r.connection);
+      case "table":
+        return openTableOf(r.connectionId, r.path, r.name, r.object);
     }
   });
 
@@ -175,6 +183,10 @@ export function DatabaseClient({ projectId, surface, worktree, inside }: { proje
   };
 
   const active = state.tabs.find((t) => t.key === state.active) ?? null;
+  // 見せている間は、表のタブのテーブルとその接続を ⌘K の「いま見ているもの」にする（最近開いたものから除く）
+  const shownTable = shown && active?.kind === "table" ? active : null;
+  useShownHere(shownTable && dbTableRecentRef(projectId, { connectionId: shownTable.connection_id, path: shownTable.path, name: shownTable.name, object: shownTable.object }, actions.worktreeOf(shownTable.connection_id)));
+  useShownHere(shown && active ? dbConnectionRecentRef(projectId, active.connection_id, actions.worktreeOf(active.connection_id)) : null);
   const listShown = overlayList ? overlay : !hidden;
 
   return (

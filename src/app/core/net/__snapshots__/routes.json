@@ -300,6 +300,18 @@
     "device": "open"
   },
   {
+    "route": "GET /api/projects/:projectId/ci/lookup",
+    "device": "none"
+  },
+  {
+    "route": "GET /api/projects/:projectId/ci/pages",
+    "device": "none"
+  },
+  {
+    "route": "GET /api/projects/:projectId/ci/seen",
+    "device": "none"
+  },
+  {
     "route": "GET /api/projects/:projectId/db-connections",
     "device": "none"
   },
@@ -380,6 +392,18 @@
     "device": "none"
   },
   {
+    "route": "GET /api/projects/:projectId/git/branch-names",
+    "device": "none"
+  },
+  {
+    "route": "GET /api/projects/:projectId/git/commit-search",
+    "device": "none"
+  },
+  {
+    "route": "GET /api/projects/:projectId/git/commit-subjects",
+    "device": "none"
+  },
+  {
     "route": "GET /api/projects/:projectId/git/commits/:hash",
     "device": "none"
   },
@@ -454,6 +478,18 @@
   {
     "route": "GET /api/projects/:projectId/git/worktrees/info",
     "device": "open"
+  },
+  {
+    "route": "GET /api/projects/:projectId/github/find",
+    "device": "none"
+  },
+  {
+    "route": "GET /api/projects/:projectId/github/lookup",
+    "device": "none"
+  },
+  {
+    "route": "GET /api/projects/:projectId/github/seen",
+    "device": "none"
   },
   {
     "route": "GET /api/projects/:projectId/groups",
@@ -573,6 +609,10 @@
   },
   {
     "route": "GET /api/task-proposals/:proposalId",
+    "device": "none"
+  },
+  {
+    "route": "GET /api/tasks",
     "device": "none"
   },
   {

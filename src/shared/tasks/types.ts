@@ -158,6 +158,14 @@ export interface TaskBoard {
 }
 
 /** 一覧の検索の結果（当たったタスクの番号と、タスク候補の、タスク候補のフォルダからの相対パス） */
+/** 全プロジェクトのタスクの 1 行（⌘K。番号の付いたタスクだけで、DB の覚えから作る。名前は最後に分かったフォルダの名前から） */
+export interface TaskIndexEntry {
+  project_id: number;
+  number: number;
+  name: string;
+  state: TaskState;
+}
+
 export interface TaskSearchResult {
   tasks: number[];
   candidates: string[];

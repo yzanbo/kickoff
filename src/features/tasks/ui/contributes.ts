@@ -5,16 +5,19 @@ import { keyItems } from "@/foundation/ui/commands";
 import { lazyPart } from "@/foundation/ui/points";
 import { openTargets } from "@/foundation/ui/navigation/open";
 import { chatMenuActions, chatTaskSources, type ChatMenuActionProps } from "@/features/chatList/ui";
+import { aiToolViewItems } from "@/features/chat/ui";
 import { toolRowViews, type ToolRowProps } from "@/features/conversation/ui";
 import { toolViewContributions } from "@/features/projects/ui";
 import { noteTaskSources } from "@/features/notes/ui";
-import { settingsSections } from "@/features/settings/ui";
+import { paletteSources } from "@/features/palette/ui";
+import { settingsItems, settingsSections } from "@/features/settings/ui";
 import { chatTaskSource } from "./chatTaskSource";
 import { taskNoteSource } from "./noteTasks";
 import { tasksKeys } from "./keys";
 import { taskTarget } from "./openTargets";
+import { taskAiItem, taskPaletteSource } from "./paletteSources";
 import { tasksView } from "./projectViews";
-import { projectTaskPromptSection } from "./settingsSections";
+import { projectTaskPromptItems, projectTaskPromptSection } from "./settingsSections";
 
 /** ツールの結果が届いて、失敗していない（確かめのカード・つないだ行は、それまで出さない） */
 const succeeded = ({ result }: ToolRowProps): boolean => result !== undefined && !result.is_error;
@@ -24,6 +27,10 @@ export const contributes = [
   ...toolViewContributions(tasksView),
   // タスクを開く行き先（チャットの見出しの番号・状態のチップから。ツールパネルのタスクでその 1 件を開く）
   openTargets.item(taskTarget),
+  // ⌘K の「タスク」（全プロジェクトの番号の付いたタスク。↵ はツールパネル・⌘↵ はタスクの画面の別ウィンドウでその 1 件を開く）
+  paletteSources.item(taskPaletteSource),
+  // AI の open_tool_view で開くタスク（⌘K の行と同じ所でその 1 件を開き、最近開いたものに AI が開いたと載せる）
+  aiToolViewItems.item(taskAiItem),
   // チャットの右クリックの「タスクにつなぐ…」「ほかのタスクにつなぎ替える…」「タスクから外す」
   chatMenuActions.item({
     id: "tasks.link",
@@ -44,6 +51,7 @@ export const contributes = [
   ),
   // プロジェクト（共通も）の ⚙ の「タスクの頼み方」（1 件の画面のボタンで送る文のもと）
   settingsSections.item(projectTaskPromptSection),
+  ...projectTaskPromptItems.map((i) => settingsItems.item(i)),
   // 1 件の画面のボタンのポップオーバーの、頼む文の欄のキー
   ...keyItems(tasksKeys),
   // AI の link_chat の行の下の「0063 につなぎました［外す］」「0063 から外しました」

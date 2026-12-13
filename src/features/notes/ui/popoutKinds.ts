@@ -58,5 +58,5 @@ export const docsPopout: PopoutKind<"docs"> = {
     openToolView(route.projectId, "notes", shown && { kind: "note", projectId: shown.projectId, area: shown.area, path: shown.path });
     closeSelf();
   },
-  dock: (route) => openToolView(route.projectId, "notes"),
+  dock: (route) => void openToolView(route.projectId, "notes"),
 };

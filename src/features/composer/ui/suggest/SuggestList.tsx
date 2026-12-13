@@ -2,6 +2,7 @@ import "./SuggestList.css";
 import { File, SquareSlash } from "lucide-react";
 import { cx } from "@/foundation/ui/lib/cx";
 import { PathParts } from "@/foundation/ui/kit/PathParts";
+import { hoverSelect } from "@/foundation/ui/kit/list/useRovingList";
 import type { SuggestController } from "./useSuggest";
 
 /** チャット欄の上に出す / と @ の候補（押すか、候補を入れるキー composer.acceptSuggestion で入れる） */
@@ -25,7 +26,7 @@ export function SuggestList({ suggest }: { suggest: SuggestController }) {
             className={cx("suggest-item", i === index && "active")}
             // 押してもテキスト欄からフォーカスを外さない
             onMouseDown={(e) => e.preventDefault()}
-            onMouseEnter={() => suggest.setIndex(i)}
+            {...hoverSelect(() => suggest.setIndex(i))}
             onClick={() => suggest.accept(item)}
           >
             {item.kind === "slash" ? (

@@ -13,6 +13,8 @@ import { writeSetting } from "@/foundation/ui/storage";
 import { storage } from "@/features/projects/ui/storage";
 import { projectViewSurface, useLeaveGuard } from "@/features/projects/ui/viewLeave";
 import { toolPanelAxis } from "./toolPanelLayoutModel";
+import { useOpenedHere } from "@/features/palette/ui";
+import { viewRecentRef } from "@/features/projects/ui/recentRefs";
 
 /**
  * ツールパネル。チャットパネルの設定した辺（panel.shown）に置き、ブラウザのタブはチャットタブと同じタブ（Panel）で、＋からブラウザを開ける。
@@ -44,7 +46,7 @@ export function ToolPanel({ panel }: { panel: ToolPanelController }) {
         <div className="panel-window-titlebar" aria-hidden />
         {/* 中身はチャットの囲いと同じ囲いに入れる（ツールバーと右上の開閉はウィンドウの枠の側なので外） */}
         <div className="tool-panel-card">
-          <ToolPanelBody projectId={projectId} frame={frame} />
+          <ToolPanelBody projectId={projectId} frame={frame} visible={panel.open} />
         </div>
       </div>
     </aside>
@@ -54,9 +56,11 @@ export function ToolPanel({ panel }: { panel: ToolPanelController }) {
 /**
  * ツールパネルの中身: ツールバーで選んだもの（画面の表 projectViews のうちツールパネルに置けるもの）。
  * keepAlive の画面（ブラウザ）はほかの中身を見ている間も隠して置く（ページ・ログインの状態・書きかけを保つ）。ほかの中身は見ているものだけ描く（ToolViewBody）。
- * メインのウィンドウのツールパネルと、ツールパネルの別ウィンドウ（PopoutToolPanel）で同じものを描く
+ * メインのウィンドウのツールパネルと、ツールパネルの別ウィンドウ（PopoutToolPanel）で同じものを描く。
+ * visible: 見せているか（メインのウィンドウのツールパネルは閉じていても描いておくので、開いている間だけ ⌘K の「いま見ているもの」にして、開いたことを覚える）。
+ * 中身の枠の data-tool-view は ⌘K から開いたときのピントの先（toolBarViews.ts）
  */
-export function ToolPanelBody({ projectId, frame }: { projectId: number; frame?: PanelFrame }) {
+export function ToolPanelBody({ projectId, frame, visible = true }: { projectId: number; frame?: PanelFrame; visible?: boolean }) {
   // ほかの中身へ移る前に、いまの中身の書きかけ（DB の表の変更など）を聞く（やめたら覚えた中身を元に戻す）
   const view = useLeaveGuard(
     useToolView(projectId),
@@ -64,6 +68,7 @@ export function ToolPanelBody({ projectId, frame }: { projectId: number; frame?:
     (v) => writeSetting(storage.settings.sideView(projectId), v),
     "ツールパネルの中身を切り替えます。",
   );
+  useOpenedHere(visible ? viewRecentRef(projectId, view) : null);
   const project = useProjects().projectsById.get(projectId);
   if (!project) return null;
   const views = availableProjectViews("toolPanel", isCommonProject(project));
@@ -73,11 +78,11 @@ export function ToolPanelBody({ projectId, frame }: { projectId: number; frame?:
       {views
         .filter((v) => v.keepAlive)
         .map((v) => (
-          <div key={v.id} className="tool-panel-browser" hidden={view !== v.id}>
-            <ToolViewContent project={project} def={v} frame={frame} />
+          <div key={v.id} className="tool-panel-browser" hidden={view !== v.id} data-tool-view={v.id} tabIndex={-1}>
+            <ToolViewContent project={project} def={v} frame={frame} visible={visible && view === v.id} />
           </div>
         ))}
-      {shown && !shown.keepAlive && <ToolViewBody key={projectId} project={project} def={shown} frame={frame} />}
+      {shown && !shown.keepAlive && <ToolViewBody key={projectId} project={project} def={shown} frame={frame} visible={visible} />}
     </>
   );
 }

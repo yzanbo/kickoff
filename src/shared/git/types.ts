@@ -80,6 +80,27 @@ export interface GitLog {
   more: boolean;
 }
 
+/** ⌘K で探して当たったコミット（body は本文で当たったときだけ。題・番号で当たったものは持たない） */
+export interface GitCommitHit {
+  hash: string;
+  subject: string;
+  /** 作った時刻（ISO） */
+  date: string;
+  body?: string;
+}
+
+/** ⌘K のコミットの探し方の結果（合い方のよい順。truncated: 探す数か返す数の上限で止めた） */
+export interface GitCommitSearch {
+  commits: GitCommitHit[];
+  truncated: boolean;
+}
+
+/** ⌘K のブランチの節の 1 行: 手元のブランチの名前と、いまのブランチか */
+export interface GitBranchName {
+  name: string;
+  current: boolean;
+}
+
 /** コミットの詳細（メッセージの全文と、変わったファイル） */
 export interface GitCommitDetail extends GitCommit {
   body: string;

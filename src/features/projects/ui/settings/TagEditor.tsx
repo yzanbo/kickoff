@@ -13,6 +13,7 @@ import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { Field } from "@/foundation/ui/kit/Field";
 import { ProjectTags } from "@/features/projects/ui/ProjectTags";
 import { projectsKeys } from "@/features/projects/ui/keys";
+import { PROJECT_TAGS_ITEM_NAME } from "@shared/projects/settingsNames";
 
 /** タグを区切る文字（読点・カンマ。全角のカンマも） */
 const SEPARATORS = /[、,，]/;
@@ -110,7 +111,7 @@ export function TagEditor({ project }: { project: Project }) {
 
   return (
     <Field
-      label="タグ"
+      label={PROJECT_TAGS_ITEM_NAME.label}
       help={`仕事・プライベートなど。${addKey ? `${addKey}・` : ""}読点・カンマで足し、× で外します（${MAX_TAG_LENGTH} 文字・${MAX_TAGS} 個まで）。${suggestKey ? `${suggestKey} で` : ""}ほかのプロジェクトのタグから選べます。サイドバーの見出しの「タグ」で絞り込めます。`}
     >
       <div className="tag-editor">
@@ -139,7 +140,6 @@ export function TagEditor({ project }: { project: Project }) {
                   className={cx("tag-suggest-item", i === nav.index && "active")}
                   // 押しても入力欄からピントを外さない（外すと候補が閉じる）
                   onMouseDown={(e) => e.preventDefault()}
-                  onMouseEnter={() => nav.setIndex(i)}
                   onClick={() => void add(item.value)}
                 >
                   {item.isNew ? <Plus size={13} aria-hidden /> : <Tag size={13} aria-hidden />}

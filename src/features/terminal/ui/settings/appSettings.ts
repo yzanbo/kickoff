@@ -1,6 +1,8 @@
-// terminal がアプリの設定に出す節: ターミナル
+// terminal がアプリの設定に出す節: ターミナル（と、節が自分で描く項目）
 import { SquareTerminal } from "lucide-react";
-import type { SettingsSectionDef } from "@/features/settings/ui";
+import { drawnSettingsItems, type SettingsSectionDef } from "@/features/settings/ui";
 import { TerminalSettings } from "./TerminalSettings";
+import { TERMINAL_DRAWN_ITEMS, TERMINAL_SECTION_NAME } from "@shared/terminal/settingsNames";
 
-export const terminalSection: SettingsSectionDef = { id: "terminal", scope: "app", label: "ターミナル", icon: SquareTerminal, order: 130, Component: TerminalSettings };
+export const terminalSection: SettingsSectionDef = { ...TERMINAL_SECTION_NAME, icon: SquareTerminal, order: 130, Component: TerminalSettings };
+export const terminalItems = drawnSettingsItems(TERMINAL_DRAWN_ITEMS);

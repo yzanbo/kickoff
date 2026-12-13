@@ -11,6 +11,7 @@ import { DockerActionItems } from "./DockerActionItems";
 import { dbBlockedOf, primaryAction, serviceActions, shellTargetOf, specOf, type ServiceActionId } from "./dockerActions";
 import { DockerMarkGlyph } from "./DockerMarkGlyph";
 import { DockerOneoffs } from "./DockerOneoffs";
+import { dockerServiceMark } from "./dockerPaletteModel";
 import { PortButton, SilentConflictRow } from "./DockerPorts";
 import { useOpenDockerDb } from "./useOpenDockerDb";
 import { conflictText, servicePorts, serviceStatusText, shellCommand, unpublishedPorts } from "./dockerView";
@@ -79,7 +80,7 @@ export function DockerServiceRow({
 
   return (
     <div className={cx("docker-service", s.profiles.length > 0 && s.running === 0 && "is-optional")}>
-      <div className="docker-service-row" onContextMenu={(e) => menu.open(e)}>
+      <div className="docker-service-row" data-docker-service={dockerServiceMark({ compose: compose.key, service: s.name })} onContextMenu={(e) => menu.open(e)}>
         <DockerMarkGlyph mark={s.mark} />
         <span className="docker-service-name">{s.name}</span>
         <span className="docker-service-image muted small">{s.image ?? "build"}</span>

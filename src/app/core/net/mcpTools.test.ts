@@ -18,6 +18,7 @@ import { gitOpenToolGroup } from "@/features/git/core/tools";
 import { snippetToolGroup } from "@/features/snippets/core/tools";
 import { taskToolGroup } from "@/features/tasks/core/tools";
 import type { BusEvent } from "@shared/foundation/contract";
+import type { Project } from "@shared/projects/types";
 import { usageToolGroup } from "@/features/ai/core/tools";
 import { createChatToolGroup } from "@/features/childChats/core/tools";
 import { worktreeToolGroup } from "@/features/worktrees/core/tools";
@@ -27,6 +28,15 @@ import type { TerminalControl } from "@/features/terminal/core/control";
 import { UserViewRegistry } from "@/features/userView/core/registry";
 import { userViewToolGroup } from "@/features/userView/core/tools";
 import { visualToolGroup } from "@/features/visuals/core/tools";
+import { createPalette } from "@/features/palette/core/index";
+import { paletteChats } from "@/features/chat/core/tools/paletteChats";
+import { trashAiItems } from "@/features/projects/core/paletteItems";
+import { branchAiItems } from "@/features/git/core/paletteItems";
+import { dockerAiItems } from "@/features/docker/core/paletteItems";
+import { ciRunAiItems, githubItemAiItems } from "@/features/github/core/paletteItems";
+import { taskAiItems } from "@/features/tasks/core/paletteItems";
+import { dbAiItems } from "@/features/database/core/paletteItems";
+import { PALETTE_NAMES } from "@/app/shared/paletteNames";
 import type { AiWorktreeFinish } from "@/features/worktrees/core/index";
 import { ScriptedProvider } from "@/features/ai/core/testing";
 import { connectToolHost } from "@/foundation/core/testing/mcpClient";
@@ -118,12 +128,24 @@ async function toolsSeenBy(send: (core: Core) => Promise<number>, options: Runne
       visualToolGroup(store),
       userViewToolGroup({ store, userViews: new UserViewRegistry() }),
       notifyToolGroup({ store: () => core.store, publish: (e) => core.bus.publish(e) }),
+      paletteGroup(core),
       ...groups(core),
     ],
   });
   const chatId = await send(core);
   await until(() => seen.length === 1 && core.store.chats.get(chatId)?.status === "completed");
   return seen[0];
+}
+
+/** Kickoff の中を探して開くツールの組（組み立てと同じ持ち主を登録する。一覧を出すだけなので、持ち主の中身は呼ばない） */
+function paletteGroup(core: Core): AiToolGroup {
+  const palette = createPalette<Project>({ names: PALETTE_NAMES });
+  palette.api.provideChats(paletteChats(core.store, (e) => core.bus.publish(e)));
+  const items = [trashAiItems(unused("trash")), branchAiItems(), dockerAiItems(unused("docker")), githubItemAiItems(unused("github")), ciRunAiItems(unused("ci")), taskAiItems(unused("tasks")), dbAiItems(unused("database"))];
+  for (const i of items) palette.api.addAiItems(i);
+  const [group] = palette.aiTools ?? [];
+  if (!group) throw new Error("palette がツールの組を出していない");
+  return group;
 }
 
 /** ふつうのチャットを始める */

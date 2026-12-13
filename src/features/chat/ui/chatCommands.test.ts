@@ -4,7 +4,10 @@ import { makeChat } from "@shared/chat/testing";
 import { setAskHost, type AskRequest } from "@/foundation/ui/kit/ask";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { chatsApi } from "./api/chats";
-import { chatRenameRequests, runChatCommand } from "./chatCommands";
+import type { CommandContext } from "@/foundation/ui/commands";
+import { useTestContributions } from "@/foundation/ui/testing/contributions";
+import { CHAT_COMMAND_ACTIONS, chatCommands, chatRenameRequests, runChatCommand, shownChatSources } from "./chatCommands";
+import { knownChatsForStore } from "./store/knownChats";
 
 installMemoryStorage();
 
@@ -57,4 +60,34 @@ test("runChatCommand: 名前は行の欄 → 見出し・子チャットの系�
   assert.equal(asked.length, 1);
   assert.equal(asked[0]?.kind === "prompt" && asked[0].initial, "元の名前");
   assert.deepEqual(renamed, [[3, "新しい名前"]]);
+});
+
+test("⌘K の行の相手: いま見ているチャット（shownChatSources）の名前を添え、選ぶとそのチャットに効かせる。見ていない・アーカイブ済みに効かない操作は出さない", async () => {
+  const answers = answerAll("新しい名前");
+  let shown: number | null = null;
+  useTestContributions([shownChatSources.item({ id: "test", shownChatId: () => shown })]);
+  for (const chat of [makeChat(1, { title: "ログインを直す" }), makeChat(2, { title: "古いチャット", archived_at: "2026-12-01T00:00:00Z" })]) {
+    knownChatsForStore.remember(chat);
+    onTestFinished(() => knownChatsForStore.forget(chat.id));
+  }
+  const ctx: CommandContext = { window: "main", route: null, projectId: 1 };
+  const names = () => CHAT_COMMAND_ACTIONS.map((a) => chatCommands[a].paletteTarget?.(ctx)?.name ?? null);
+  assert.deepEqual(names(), [null, null, null]);
+  shown = 1;
+  assert.deepEqual(names(), ["ログインを直す", "ログインを直す", "ログインを直す"]);
+  shown = 2;
+  assert.deepEqual(names(), [null, "古いチャット", null]);
+  // 選んだら、添えたチャットに効かせる（そのあと見ているチャットが変わっても）
+  shown = 1;
+  const rename = chatCommands.rename.paletteTarget?.(ctx);
+  shown = null;
+  rename?.run();
+  await settle();
+  assert.deepEqual(answers.renamed, [[1, "新しい名前"]]);
+  // キーも、いま見ているチャットに効かせる（見ていなければ走らせない）
+  assert.equal(chatCommands.archive.run(ctx), false);
+  shown = 1;
+  assert.notEqual(chatCommands.archive.run(ctx), false);
+  await settle();
+  assert.deepEqual(answers.archived, [1]);
 });

@@ -18,11 +18,22 @@ export const reopenOf = (tab: PanelTab): TabPatch | undefined => kindOf(tab).reo
 /** タブを開く（なければピントのあるペインに足し、あればそのペインで表示する。reopen はもう開いていたときに変える中身）。欄も開く */
 export const openTab = (panel: string, tab: PanelTab, reopen?: TabPatch) => dispatchPanel(panel, { type: "open", tab, reopen });
 
-/** 欄にタブを開き直す（その欄が画面になければ、その画面へ移ってから。別ウィンドウを元の欄に戻すとき） */
-export function reopenInPanel(panel: string, tab: PanelTab): void {
+/** その欄が画面になければ、その画面へ移る（欄にタブを開く・見せる前に。欄の状態は画面に出る前から変えられる） */
+function goToPanelScreen(panel: string): void {
   const screen = isPanelMounted(panel) ? undefined : panelScreen(panel);
   if (screen) navigate(screen);
+}
+
+/** 欄にタブを開き直す（その欄が画面になければ、その画面へ移ってから。別ウィンドウを元の欄に戻すとき） */
+export function reopenInPanel(panel: string, tab: PanelTab): void {
+  goToPanelScreen(panel);
   openTab(panel, tab);
+}
+
+/** 欄の開いているタブを見せる（その欄が画面になければ、その画面へ移ってから。欄も開く。下書きのタブ・⌘K のターミナル） */
+export function showPanelTab(panel: string, key: string): void {
+  goToPanelScreen(panel);
+  showTab(panel, key);
 }
 
 type TabOf<K extends PanelTab["kind"]> = Extract<PanelTab, { kind: K }>;

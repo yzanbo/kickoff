@@ -1,12 +1,10 @@
 # チャット（`features/chat`）
 
-会話（`Chat`・表 `chats`）と記録（`ChatEvent`・表 `chat_events`）、実行（`core/CLAUDE.md`）、画面の店と操作。受け入れ: `docs/features.md` の `CHT-`・`RUN-`。
+会話（`Chat`・表 `chats`）と記録（`ChatEvent`・表 `chat_events`）、実行（`core/CLAUDE.md`）、画面の店と操作（`ui/CLAUDE.md`）。受け入れ: `docs/features.md` の `CHT-`・`RUN-`。
 
 ## 地図
 - `@shared/chat/`: 取り決め `contract.ts`・記録 `chatEvent.ts`・状態 `state.ts`・索引 `chatIndex.ts`・出す箱 `outbox.ts`・書きかけ `streamingRules.ts`
 - `core/`: 実行 `run/`・ルート `routes/`・家系 `family.ts`・記録の読み方 `chatLogQuery.ts`・巻き戻し `rewind.ts`・AI のツール `tools/`
-- `ui/store/`: 店・知っているチャット `knownChats.ts`・回答待ち `approvals.ts`・セレクター `defineChatSelector`
-- `ui/chatActions.ts`（アーカイブ・削除・移動）・キーの操作 `chatCommands.ts`・`closeChat.ts`・`places.ts`（右の欄・パネルの住所）
 
 ## 決まり
 - 記録は `type` の判別共用体。`e.type` で絞り、`data as …` と書かない（`ChatEventOf<T>`・外すのは `DistributiveOmit`）。AI が出す記録は `@shared/ai/turnEvents.ts`、コアが作るのは `chatEvent.ts` に足す。

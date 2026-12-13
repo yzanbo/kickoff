@@ -12,6 +12,8 @@ import { canOpenExternal, openExternal } from "@/foundation/ui/external/native";
 import { useEditedProject } from "./editedProject";
 import { inDesktopApp } from "@/foundation/ui/lib/desktopApp";
 import { pickReferences } from "@/features/projects/ui/native";
+import { SettingsMark } from "@/features/settings/ui";
+import { ADD_REFERENCE_ITEM_NAME } from "@shared/projects/settingsNames";
 
 /** プロジェクトの設定の「参照資料」の節 */
 export function ReferencesSection() {
@@ -87,31 +89,33 @@ export function ReferenceEditor({ project }: { project: Project }) {
         </ul>
       )}
 
-      <div className="reference-actions">
-        {inDesktopApp() && (
-          <button className="btn" disabled={saving} onClick={() => void pick()}>
-            <Plus size={14} /> フォルダ・ファイルを追加
-          </button>
-        )}
-        <form
-          className="reference-typed"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void add([typed]);
-          }}
-        >
-          <input
-            type="text"
-            value={typed}
-            placeholder={inDesktopApp() ? "またはパスを入力（例: ~/Documents/spec）" : "パスを入力（例: ~/Documents/spec）"}
-            aria-label="参照資料のパス"
-            onChange={(e) => setTyped(e.target.value)}
-          />
-          <button className="btn" type="submit" disabled={saving || !typed.trim()}>
-            追加
-          </button>
-        </form>
-      </div>
+      <SettingsMark id={ADD_REFERENCE_ITEM_NAME.id}>
+        <div className="reference-actions">
+          {inDesktopApp() && (
+            <button className="btn" disabled={saving} onClick={() => void pick()}>
+              <Plus size={14} /> {ADD_REFERENCE_ITEM_NAME.label}
+            </button>
+          )}
+          <form
+            className="reference-typed"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void add([typed]);
+            }}
+          >
+            <input
+              type="text"
+              value={typed}
+              placeholder={inDesktopApp() ? "またはパスを入力（例: ~/Documents/spec）" : "パスを入力（例: ~/Documents/spec）"}
+              aria-label="参照資料のパス"
+              onChange={(e) => setTyped(e.target.value)}
+            />
+            <button className="btn" type="submit" disabled={saving || !typed.trim()}>
+              追加
+            </button>
+          </form>
+        </div>
+      </SettingsMark>
       <ErrorText message={error} />
     </div>
   );

@@ -4,6 +4,8 @@ import type { ViewScope } from "@/features/panel/ui";
 import type { Project } from "@shared/projects/types";
 import { openPopout } from "@/foundation/ui/navigation/popout";
 import type { ProjectViewDef } from "@/features/projects/ui/projectViews";
+import { sendToWindow, viewWindowTarget } from "./toolViewDelivery";
+import type { ToolViewOpenRequest } from "./toolViewRequest";
 
 declare module "@/foundation/ui/navigation/windowBus" {
   interface WindowMessageMap {
@@ -15,8 +17,11 @@ declare module "@/foundation/ui/navigation/windowBus" {
 /** 新しいウィンドウで開ける画面か（ブラウザは除く。ページはタブごとに別ウィンドウにできるので） */
 export const canOpenViewWindow = (def: Pick<ProjectViewDef, "keepAlive">): boolean => !def.keepAlive;
 
-export const openViewWindow = (project: Pick<Project, "id" | "name">, def: ProjectViewDef): void =>
+/** 画面だけの別ウィンドウを開く（もう開いていれば前に出す）。request があれば、そのウィンドウの画面でその 1 件を開く（作業場所のあるものは、そのウィンドウの作業場所にする。本体は動かさない） */
+export function openViewWindow(project: Pick<Project, "id" | "name">, def: ProjectViewDef, request: ToolViewOpenRequest | null = null): void {
   void openPopout({ kind: "view", projectId: project.id, view: def.id }, `${def.tip ?? def.label}（${project.name}）`);
+  if (request) sendToWindow({ target: viewWindowTarget(project.id, def.id), projectId: project.id, view: def.id, request });
+}
 
 /**
  * 画面だけの別ウィンドウの、欄の範囲の頭（開いたファイル・ノートのタブを、メインのツールパネルとも、ほかのウィンドウとも別に覚える。

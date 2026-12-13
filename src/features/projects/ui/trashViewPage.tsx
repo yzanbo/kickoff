@@ -2,4 +2,7 @@
 import { TrashTab } from "@/features/trash/ui";
 import type { ProjectViewContext } from "./projectViews";
 
-export const TrashViewPage = ({ project }: ProjectViewContext) => <TrashTab key={project.id} projectId={project.id} repoPath={project.repo_path} />;
+/** ⌘K から頼まれた行は、その行までスクロールして光らせる（受け取ったら頼みを片付ける） */
+export const TrashViewPage = ({ project, request, takeRequest }: ProjectViewContext) => (
+  <TrashTab key={project.id} projectId={project.id} repoPath={project.repo_path} reveal={request?.kind === "trashItem" ? request : undefined} onRevealTaken={takeRequest} />
+);

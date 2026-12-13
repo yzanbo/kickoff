@@ -4,6 +4,7 @@ import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { Field } from "@/foundation/ui/kit/Field";
 import { RefreshButton } from "@/foundation/ui/kit/IconButton";
 import { VoiceStep } from "@/foundation/ui/kit/Steps";
+import { VOICE_MACOS_SETUP_ITEM_NAME } from "@shared/voice/settingsNames";
 
 /** 起こす言語の名前（ja-JP → 日本語（ja-JP）。一覧にない言語は地域つきのコードだけ） */
 function localeLabel(locale: string): string {
@@ -19,7 +20,7 @@ export function VoiceMacosSetup({ voice, language }: { voice: { data: VoiceStatu
   const speech = voice.data?.macos;
   const usable = speech ? speech.helper && speech.available : undefined;
   return (
-    <Field as="div" label="macOS の音声認識の準備">
+    <Field as="div" label={VOICE_MACOS_SETUP_ITEM_NAME.label}>
       <ol className="voice-steps">
         <VoiceStep n={1} done={usable} title="この Mac で使えるかを確かめる" badge={<span className="voice-price tag free">入れるものはありません</span>}>
           {usable && <p className="field-help">この Mac で使えます。</p>}

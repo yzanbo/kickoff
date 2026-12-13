@@ -7,8 +7,6 @@ import type { GitHubRemote } from "@shared/git/types";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import type { Project } from "@shared/projects/types";
 import { githubSearchQuery } from "@shared/github/searchQuery";
-import { isFileOfRepo, repoFileOfUrl } from "@shared/github/repoImage";
-import { imageFileType, isIcnsFile } from "@shared/files/imageFiles";
 import { errorMessage } from "@shared/foundation/errors";
 import { Invalid, NotFound } from "@/foundation/core/errors";
 import type { RemoteGit } from "@/foundation/core/workplace/kit";
@@ -18,6 +16,8 @@ import { isGitWorkTree } from "@/foundation/core/workplace/reads";
 import { checkoutPullMain, checkoutPullWorktree } from "./pullWorktree";
 import { ttlCache } from "@/foundation/core/system/ttlCache";
 import { ghApi, type GitHubApi, type GitHubContext } from "./ghApi";
+import { readRepoImage } from "./repoImage";
+import { SeenItems } from "./seen";
 import { DETAIL_QUERY, META_QUERY, SEARCH_QUERY, TIMELINE_MAX_PAGES, TIMELINE_MORE_QUERY, VIEWER_QUERY } from "./queries";
 import { approvalCount, connectionNodes, nextCursor, toCheck, toItem, toLinkedPulls, toMergeAbility, toMergeState, toPullFile, toThreads, toTimeline, toUser, toViewer } from "./normalize";
 
@@ -28,8 +28,8 @@ const LIST_KEEP_MS = 5 * 60_000;
 /** 中身を覚えておく間と数（開き直したときのつなぎの表示だけに使う） */
 const DETAIL_KEEP_MS = 10 * 60_000;
 const DETAIL_KEEP_MAX = 50;
-/** 本文の画像（リポジトリの中のファイル）の大きさの上限 */
-const GITHUB_IMAGE_MAX_BYTES = 10 * 1024 * 1024;
+/** ⌘K がすぐ出すために覚える、最後に読んだ issue・PR の数（連携先ごと） */
+const SEEN_ITEMS_MAX = 500;
 /** PR の変更したファイルを読む上限（100 件ずつ 30 回 = GitHub の 3,000 件） */
 const FILE_PAGES = 30;
 
@@ -59,6 +59,8 @@ export class GitHubService {
   private readonly metas = ttlCache<string, GitHubRepoMeta>({ ms: 5 * 60_000 });
   /** 最後に取った中身（キーはプロジェクト・アカウント・選んだ remote・種類・番号） */
   private readonly details = ttlCache<string, GitHubIssueDetail | GitHubPullDetail>({ ms: DETAIL_KEEP_MS, max: DETAIL_KEEP_MAX, clock: this.clock });
+  /** 最後に読んだ issue・PR（キーは GitHubContext.key。一覧・⌘K の検索で読んだもの。⌘K が GitHub に聞かずに読む = palette.ts） */
+  readonly seen = new SeenItems<GitHubItem>(githubItemKey, SEEN_ITEMS_MAX);
 
   /** remoteGit は PR のブランチを取ってくる git（Kernel.workplace.git。CI の画面の「（ブランチ名）で直す」も使う） */
   constructor(private readonly opts: GitHubServiceOptions, readonly remoteGit: RemoteGit) {}
@@ -139,10 +141,13 @@ export class GitHubService {
     });
   }
 
-  private async search(ctx: GitHubContext, q: string, after: string | null): Promise<GitHubItemPage> {
+  /** 検索の 1 頁（一覧と ⌘K の検索 palette.ts。読んだものは seen に足す） */
+  async search(ctx: GitHubContext, q: string, after: string | null): Promise<GitHubItemPage> {
     const data = await ctx.api.graphql<{ search: { issueCount: number; pageInfo: unknown; nodes: unknown[] } }>(SEARCH_QUERY, { q, first: GITHUB_PAGE_SIZE, after });
+    const items = (data.search.nodes ?? []).map(toItem).filter((i): i is GitHubItem => i !== null);
+    this.seen.add(ctx.key, items);
     return {
-      items: (data.search.nodes ?? []).map(toItem).filter((i): i is GitHubItem => i !== null),
+      items,
       total: data.search.issueCount ?? 0,
       cursor: nextCursor(data.search),
       fetched_at: this.fetchedAt(),
@@ -255,33 +260,9 @@ export class GitHubService {
     });
   }
 
-  /**
-   * 本文の画像のうち、連携先のリポジトリの中のファイルを指すもの（非公開のリポジトリは鍵がないと読めないので、プロジェクトのアカウントの gh api で取る。
-   * 鍵は画面に渡さない）。1MB までは contents の答えの base64、それより大きければ blob で読む。ほかのリポジトリ・画像でない・大きすぎるものは 400
-   */
+  /** 本文の画像のうち、連携先のリポジトリの中のファイルを指すもの（読み方は repoImage.ts） */
   repoImage(project: Project, url: string): Promise<{ bytes: Buffer; type: string }> {
-    return this.within(project, async ({ api, host, repo }) => {
-      const file = repoFileOfUrl(url, host);
-      if (!file || !isFileOfRepo(file, repo)) throw new Invalid(`連携先のリポジトリ（${repo}）のファイルの画像だけを読めます`);
-      const type = isIcnsFile(file.path) ? null : imageFileType(file.path);
-      if (!type) throw new Invalid("画像のファイルではありません");
-      const encodedPath = file.path.split("/").map(encodeURIComponent).join("/");
-      const meta = (await api.rest(`repos/${repo}/contents/${encodedPath}?ref=${encodeURIComponent(file.ref)}`)).body as {
-        type?: unknown;
-        size?: unknown;
-        sha?: unknown;
-        content?: unknown;
-        encoding?: unknown;
-      } | null;
-      if (meta?.type !== "file" || typeof meta.sha !== "string") throw new NotFound("画像のファイルが見つかりません");
-      if (Number(meta.size ?? 0) > GITHUB_IMAGE_MAX_BYTES) throw new Invalid("画像が大きすぎます（10MB まで）");
-      let content = meta.encoding === "base64" && typeof meta.content === "string" ? meta.content : "";
-      if (!content) {
-        const blob = (await api.rest(`repos/${repo}/git/blobs/${meta.sha}`)).body as { content?: unknown } | null;
-        content = typeof blob?.content === "string" ? blob.content : "";
-      }
-      return { bytes: Buffer.from(content, "base64"), type };
-    });
+    return this.within(project, (ctx) => readRepoImage(ctx, url));
   }
 
   /** PR の変更したファイルと差分（REST。100 件ずつ、3,000 件まで） */
@@ -292,6 +273,9 @@ export class GitHubService {
     });
   }
 }
+
+/** issue・PR を指す文字（「pr:12」。最後に読んだもののキー・⌘K の番号で引くクエリ） */
+export const githubItemKey = (item: Pick<GitHubItem, "kind" | "number">): string => `${item.kind}:${item.number}`;
 
 /** 覚えた中身のキー（連携先を聞かずに引けるよう、プロジェクトの選択から作る。アカウント・remote を変えたら別のもの） */
 const detailKey = (project: Project, kind: GitHubKind, number: number) => `${project.id}:${project.github_account ?? ""}:${project.github_remote ?? ""}:${kind}:${number}`;

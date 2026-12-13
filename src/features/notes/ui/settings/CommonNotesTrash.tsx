@@ -1,8 +1,9 @@
+import { COMMON_NOTES_TRASH_ITEM_NAME } from "@shared/notes/settingsNames";
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
 import { useTicker } from "@/foundation/ui/hooks/useTicker";
 import { EmptyTrashButton, TrashRow, useProjectTrash } from "@/features/trash/ui";
 import { useProjects } from "@/features/projects/ui";
-import { COMMON_NOTES_LABEL, useCommonNotes } from "@/features/notes/ui/commonNotes";
+import { useCommonNotes } from "@/features/notes/ui/commonNotes";
 
 /**
  * 設定の「ゴミ箱と整理」の共通のノートのゴミ箱（見えないプロジェクトのゴミ箱。そのプロジェクトの「ゴミ箱」の画面はないので、ここと全ノートの画面の
@@ -18,7 +19,7 @@ export function CommonNotesTrash() {
   if (!ready || !data?.length) return null;
   return (
     <section className="section">
-      <h2>ゴミ箱（{COMMON_NOTES_LABEL}）</h2>
+      <h2>{COMMON_NOTES_TRASH_ITEM_NAME.label}</h2>
       <p className="muted small">{`共通のノートで消したものです。${TRASH_KEEP_DAYS} 日たつと本当に消えます（待たずに完全に消すこともできます）。全ノートの画面の「共通のノート」の欄の「…」からも開けます。`}</p>
       <EmptyTrashButton items={data} label="すべて完全に消す" title={`共通のノートのゴミ箱の ${data.length} 件を完全に消しますか？`} />
       <ul className="trash-list">

@@ -44,6 +44,9 @@ export { useMainChat } from "./screen/mainChat";
 export { addTargetsOf } from "./screen/addTargets";
 export { chatFileLinks, chatFileLinksPort, ChatFileLinksContext, openByClick, useChatFileLinks, useChatFileSource, type ChatFileLinks, type ChatFileLinksPort, type ChatFilePlace, type ChatFileSource } from "./screen/fileLinks";
 export { CHAT_SIDE_SURFACE, CHATS_SURFACE, chatSidePanel, chatsPanel, openChatTab, useShownInChatSide } from "./places";
+export { chatRecent } from "./open/chatRecent";
+export { aiOpenRecents } from "./open/aiOpenRecents";
+export { aiToolViewItems, defineAiToolViewItem } from "./open/aiToolViewItems";
 export { childCardAttach, createdChildPlace, openAskChild, openChat, type AskChildTarget, openCreatedChild, openInRootSide, resolveOpenPlace } from "./open/openChat";
 export { addChat, addChats, knownChat } from "./store/knownChats";
 export { appendBlock, quoteCode, quoteComment } from "./quote";
@@ -76,8 +79,8 @@ export { ChatReadToggleItem, ReadToggleItem } from "./parts/ReadToggleItem";
 export { BulkSeenItem, ProjectBulkSeenItem } from "./parts/BulkSeenItem";
 export { readHolds } from "./state/readHolds";
 export { reportReadFailure, setChatRead, toggleChatsRead } from "./state/readToggle";
-export { chatCommands, chatKeys, shownChatCommands } from "./keys";
-export { chatCommandOf, chatRenameRequests, runChatCommand } from "./chatCommands";
+export { chatKeys } from "./keys";
+export { chatCommandOf, chatCommands, chatRenameRequests, runChatCommand, shownChatOf, shownChatSources, type ShownChatSource } from "./chatCommands";
 
 /** ほかの機能も読む保存の設定（宣言は ./storage.ts） */
 export const chatSettings = { childOpenOnCreate: storage.settings.childOpenOnCreate, subagentOpenIn: storage.settings.subagentOpenIn, childOpenIn: storage.settings.childOpenIn };

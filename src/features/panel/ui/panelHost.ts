@@ -30,12 +30,20 @@ export function watchPanelFocus(): void {
 export const overlayOpen = (): boolean => document.querySelector("dialog[open], [role=menu]") !== null;
 
 /**
+ * 欄が見えていて触れるか。ほかの画面に替わった欄（ボードに替えたチャットのパネルなど）は外れるか隠れ、
+ * 閉じたツールパネル・下のパネルは書きかけを保つために要素を残して inert にしている
+ */
+const panelShown = (key: string): boolean =>
+  [...document.querySelectorAll<HTMLElement>("[data-panel-key]")].some((el) => el.dataset.panelKey === key && el.checkVisibility() && el.closest("[inert]") === null);
+
+/**
  * タブを閉じるキー（⌘W）が相手にする欄: ピントのある欄。ピントがどこにもない（閉じたタブの中身にピントがあって消えた）ときは、最後に押した・ピントが入った欄
- * （続けて押すと次のタブも閉じる。欄の外を押していれば undefined）
+ * （続けて押すと次のタブも閉じる）。欄の外を押した・その欄がもう見えていないなら undefined（見えない欄のタブを閉じたり開き直したりしないため）
  */
 export function tabKeysPanelKey(): string | undefined {
   const active = document.activeElement;
-  return active === null || active === document.body ? lastPanelKey : focusedPanelKey();
+  if (active !== null && active !== document.body) return focusedPanelKey();
+  return lastPanelKey !== undefined && panelShown(lastPanelKey) ? lastPanelKey : undefined;
 }
 
 /** タブのキー（⇧⌘T・⌘}・⌘{・別ウィンドウで開く）が相手にする欄（ダイアログ・メニューが開いている間は undefined。そちらが先に受ける） */

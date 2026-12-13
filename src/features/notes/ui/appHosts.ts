@@ -1,8 +1,10 @@
 // notes がアプリの根に置く物: 別ウィンドウから頼まれたノートを開く受け手・資料のウィンドウへの頼みの送り直し・動かした・ゴミ箱に入れた・消したプロジェクトのノートの付け替えと片付け
 import { useEffect } from "react";
 import type { AppHost } from "@/foundation/ui/shell/points";
+import { focusWindow } from "@/foundation/ui/navigation/openPopouts";
+import { MAIN_WINDOW_ID } from "@/foundation/ui/navigation/windowId";
 import { onWindowMessage } from "@/foundation/ui/navigation/windowBus";
-import { openNoteFromChat } from "./openNote";
+import { openNoteFromChat, showNote } from "./openNote";
 import { forgetNoteDrafts } from "./chat/noteChatStartDraft";
 import { followMovedNote } from "./tree/useNoteActions";
 import { onMainServerEvent, projectDraftCleanup } from "@/foundation/ui/shell/draftCleanup";
@@ -10,9 +12,20 @@ import { storage } from "./storage";
 import { docsRequestsHost } from "./docsWindow";
 import { areaOrNotes } from "@shared/notes/areas";
 
-/** 別ウィンドウ（チャット・ノートの「ノートで開く」）から頼まれたノートを、このウィンドウで開く */
+/**
+ * 別ウィンドウ（チャット・ノートの「ノートで開く」・⌘K）から頼まれたノートを、このウィンドウで開く。見せるノートは、メインのウィンドウの画面・欄に開いたら
+ * メインのウィンドウを前に出す（ツールパネルの別ウィンドウに開いたら、そちらが前に出る。どこに見せたかは showNote が返す。projects の toolViewShow の受け手と同じ）
+ */
 function useNoteWindowMessages() {
-  useEffect(() => onWindowMessage("openNote", (m) => openNoteFromChat(m)), []);
+  useEffect(() => {
+    const offs = [
+      onWindowMessage("openNote", (m) => openNoteFromChat(m)),
+      onWindowMessage("showNote", ({ projectId, area, path, line }) => {
+        if (showNote(projectId, path, { area, ...(line ? { line } : {}) })) focusWindow(MAIN_WINDOW_ID);
+      }),
+    ];
+    return () => offs.forEach((off) => off());
+  }, []);
 }
 
 export const notesHosts: AppHost[] = [

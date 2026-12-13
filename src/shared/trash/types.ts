@@ -8,6 +8,16 @@
  */
 export const TRASH_KINDS = ["file", "chat", "project", "session", "worktree", "ai_hidden_note", "reset_commits"] as const;
 export type TrashKind = (typeof TRASH_KINDS)[number];
+/** 種類の呼び名（AI の探すツールが行に添える。file のフォルダは「フォルダ」と呼ぶ。ai_hidden_note は AI に出さず、画面の印は notes が付ける） */
+export const TRASH_KIND_LABELS: Record<TrashKind, string> = {
+  file: "ファイル",
+  chat: "チャット",
+  project: "プロジェクト",
+  session: "会話記録",
+  worktree: "ワークツリー",
+  ai_hidden_note: "AI に見せないノート",
+  reset_commits: "外れたコミット",
+};
 
 /** ゴミ箱に入れてから本当に消すまでの日数（AI の rm も画面から消したものも同じ。画面・AI への「3 日」の文はここから作る） */
 export const TRASH_KEEP_DAYS = 3;

@@ -29,6 +29,7 @@ export const SHORTCUT_LAYOUT: Record<ShortcutCategory, readonly string[]> = {
     "page.find",
     "files.codeSearch",
     "palette.contentSearch",
+    "palette.clearRecents",
     "chatList.activeChats",
     "navigation.back",
     "navigation.forward",
@@ -38,6 +39,7 @@ export const SHORTCUT_LAYOUT: Record<ShortcutCategory, readonly string[]> = {
     "settings.shortcuts",
     "paletteFilter.next",
     "paletteFilter.previous",
+    "palette.openInWindow",
   ],
   chat: [
     "chat.new",
@@ -81,6 +83,7 @@ export const SHORTCUT_LAYOUT: Record<ShortcutCategory, readonly string[]> = {
   panel: [
     "projects.toggleToolPanel",
     "chatPanel.toggleSide",
+    "projects.toolViewN",
     ...dirs("toolViews", ["files", "search", "changes", "history", "notes", "tasks", "db", "docker", "github", "ci", "trash", "browser"]),
     ...dirs("panel", ["closeTab", "nextTab", "previousTab", "reopenClosedTab", "popOutTab"]),
     "view.refresh",

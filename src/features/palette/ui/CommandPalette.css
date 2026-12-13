@@ -1,0 +1,83 @@
+@layer feature {
+  /* ⌘K の探す対象のピル: 仲間ごとの行。見出しの列を空けたまま、ピルだけが見出しの右で次の行へ折り返す（見出しの下に回り込ませない） */
+
+  .palette-pill-rows {
+    display: grid;
+    flex: 1;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 4px 8px;
+    min-width: 0;
+  }
+
+  /* ピルと同じ高さで、行の 1 段目にそろえる */
+  .palette-pill-head {
+    line-height: 24px;
+    font-size: var(--fs-12);
+    white-space: nowrap;
+  }
+}
+
+@layer feature {
+  /* 最近開いたものの行の右に添える「AI が開いた」のバッジ */
+  .palette-ai-opened {
+    flex: none;
+    font-size: var(--fs-11);
+    line-height: 16px;
+  }
+}
+
+@layer feature {
+  /* 行の右端のキー（操作のいまのキー・画面を開くキー）。名前の長さによらず右端にそろえる */
+  .palette-keys {
+    display: inline-flex;
+    flex: none;
+    gap: 4px;
+  }
+
+  .palette-keys:empty {
+    display: none;
+  }
+
+  /* 選んでいる行の「キーを付ける」: 行の右端に重ね、重なる分だけ行の中身を左へ寄せる（選んでいる行の地の色の中に置く） */
+  .palette-row {
+    position: relative;
+  }
+
+  .palette-row.bindable .palette-item {
+    padding-right: 40px;
+  }
+
+  .palette-bind {
+    position: absolute;
+    top: 50%;
+    right: 8px;
+    transform: translateY(-50%);
+  }
+
+  /* 一覧の下の案内（選んでいる行で使えるキー） */
+  .palette-footer {
+    gap: 16px;
+    padding: 6px 16px;
+    border-top: 1px solid var(--border);
+    border-bottom: none;
+    font-size: var(--fs-12);
+    color: var(--muted);
+  }
+}
+
+@layer feature {
+  /* 画面の中のもの（ファイル・コミットなど）の節の見出し: 探す対象の名前・探している作業場所のチップ・注意を 1 行に並べる */
+  .palette-section-head {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .palette-section-note {
+    overflow: hidden;
+    font-weight: normal;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

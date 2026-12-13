@@ -7,6 +7,8 @@ const openNumber = () => json((v) => (typeof v === "number" && Number.isInteger(
 export const storage = defineSettings("tasks", {
   /** プロジェクトごとの、ツールパネルのタスクの画面で開いている 1 件（チャットの右の欄とは別に覚える） */
   panelOpen: family(openNumber(), { ids: true }),
+  /** プロジェクトごとの、タスクの画面だけの別ウィンドウで開いている 1 件（ツールパネルとは別に覚える: ⌘K の ⌘↵ で開いても、本体のツールパネルを動かさない） */
+  windowOpen: family(openNumber(), { ids: true }),
   /** チャットごとの、チャットの右の欄のタスクの画面で開いている 1 件 */
   chatOpen: family(openNumber(), { ids: true }),
   /** ⚙ の「タスクの頼み方」の保存していない書きかけ（キーは「プロジェクト:種類」。保存した・既定に戻した・プロジェクトを消したら消す。settings/useTaskPrompt.ts） */

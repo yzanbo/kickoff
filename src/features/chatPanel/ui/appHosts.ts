@@ -54,5 +54,6 @@ function useChatPanelRequests() {
 
 export const chatPanelHosts: AppHost[] = [
   { id: "chatPanel.requests", windows: "main", useEffect: useChatPanelRequests },
-  { id: "activeChats", windows: "main", order: 250, dialog: { id: "activeChats", Dialog: ActiveChatsDialog } },
+  // 別ウィンドウでは、そのウィンドウの上に開く
+  { id: "activeChats", windows: "both", order: 250, dialog: { id: "activeChats", Dialog: ActiveChatsDialog } },
 ];

@@ -2,7 +2,7 @@
 // 流れの中のカードが「別ウィンドウで表示中」を出し、同じものを右の欄などにもう 1 つ開かないために使う
 import { useEffect } from "react";
 import { createCell, useCell } from "@/foundation/ui/store";
-import { popoutPath, type PopoutRoute } from "./popout";
+import { parsePopout, popoutPath, type PopoutRoute } from "./popout";
 import { MAIN_WINDOW_ID } from "./windowId";
 
 const NONE: ReadonlySet<string> = new Set();
@@ -50,4 +50,31 @@ export function usePopoutOpen(route: PopoutRoute): boolean {
 export function windowIsOpen(id: string): boolean {
   watchPopouts();
   return id === MAIN_WINDOW_ID || openRoutes.get().has(id);
+}
+
+/** 開いている別ウィンドウ 1 つ（id はウィンドウの ID = 開いたときの URL のハッシュ、route はその行き先） */
+export interface OpenPopout {
+  id: string;
+  route: PopoutRoute;
+}
+
+/** 開いている別ウィンドウ（読めない行き先は除く。開いた・閉じたら描き直す。⌘K が、ほかのウィンドウにあるものを探すとき） */
+export function useOpenPopouts(): readonly OpenPopout[] {
+  useEffect(watchPopouts, []);
+  const routes = useCell(openRoutes);
+  return [...routes].flatMap((id) => {
+    const route = parsePopout(id);
+    return route ? [{ id, route }] : [];
+  });
+}
+
+/**
+ * そのウィンドウ（thisWindowId の ID）を前に出す。別ウィンドウは、開いたときと同じ行き先で頼むとメインプロセスが開いているものを前に出す。
+ * もう閉じていれば何もしない（同じ行き先で新しく開き直さない）。返り値は頼んだか
+ */
+export function focusWindow(id: string): boolean {
+  const windows = globalThis.window?.kickoff?.windows;
+  if (!windows || !windowIsOpen(id)) return false;
+  void (id === MAIN_WINDOW_ID ? windows.focusMain() : windows.openPopout(id, "", null)).catch(() => {});
+  return true;
 }

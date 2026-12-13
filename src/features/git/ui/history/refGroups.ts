@@ -24,3 +24,23 @@ export function groupBranches(branches: readonly Branch[], worktrees: readonly G
     .map((worktree) => ({ worktree, ...(worktree.branch ? { branch: branches.find((b) => b.name === worktree.branch) } : {}) }));
   return { main, worktrees: rows };
 }
+
+/**
+ * ⌘K で頼まれたブランチを選ぶ左の一覧の行と、そのコミット（本体以外のワークツリーで取り出しているブランチはワークツリーの行、ほかはブランチの行。
+ * 鍵は HistorySidebar の行と同じ形）。もうないブランチは null
+ */
+export function branchPick(name: string, branches: readonly Branch[], worktrees: readonly GitWorktree[]): { key: string; hash: string } | null {
+  const tree = worktrees.find((w) => !w.main && w.branch === name);
+  if (tree) return { key: `worktree:${tree.path}`, hash: tree.head };
+  const found = branches.find((b) => b.name === name);
+  return found ? { key: `branch:${name}`, hash: found.hash } : null;
+}
+
+/** 左の一覧で選んでいるブランチ（押した行がブランチかワークツリーの行で、表でもその行のコミットを選んでいる間だけ。ほかは null） */
+export function pickedBranchOf(key: string | null, hash: string | undefined, branches: readonly Branch[], worktrees: readonly GitWorktree[]): string | null {
+  if (!key || !hash) return null;
+  const name = key.startsWith("branch:") ? key.slice("branch:".length) : (worktrees.find((w) => `worktree:${w.path}` === key)?.branch ?? null);
+  if (name === null) return null;
+  const picked = branchPick(name, branches, worktrees);
+  return picked?.key === key && picked.hash === hash ? name : null;
+}

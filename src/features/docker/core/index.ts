@@ -3,6 +3,7 @@ import type { Project } from "@shared/projects/types";
 import type { CoreFeature } from "@/foundation/core/feature";
 import type { Kernel } from "@/foundation/core/kernel";
 import type { GuardApi } from "@/features/guard/core/index";
+import type { PaletteApi } from "@/features/palette/core/index";
 import type { ProjectsApi } from "@/features/projects/core/index";
 import { DockerCli } from "./cli";
 import { ComposeConfigCache, composeReader, type ComposeReader } from "./compose";
@@ -12,6 +13,7 @@ import type { DockerGuardFacts } from "./guard/dockerGuard";
 import { DockerLister, type DockerDbSource } from "./list";
 import { DockerOperations } from "./operations";
 import { DockerOutside } from "./outside";
+import { dockerAiItems } from "./paletteItems";
 import { DockerPorts, type PortProbe } from "./ports";
 import { allDockerRoutes } from "./routes/allDocker";
 import { dockerRoutes } from "./routes/docker";
@@ -50,7 +52,7 @@ export interface DockerEnv {
 }
 
 /** Docker の画面と全 Docker（docker events は見ている画面があるときだけ動かす。チャットの AI の Docker の守りも、これで相手を引く） */
-export function createDocker(k: Kernel, deps: { projects: Pick<ProjectsApi, "param" | "store">; guard: Pick<GuardApi, "addRuleSource"> }, env: DockerEnv): CoreFeature<DockerApi & { parts: DockerParts }> {
+export function createDocker(k: Kernel, deps: { projects: Pick<ProjectsApi, "param" | "store">; guard: Pick<GuardApi, "addRuleSource">; palette: Pick<PaletteApi<Project>, "addAiItems"> }, env: DockerEnv): CoreFeature<DockerApi & { parts: DockerParts }> {
   const cli = env.cli ?? new DockerCli();
   const ports = new DockerPorts(k.platform.listeningSockets);
   if (env.portProbe) ports.probe = env.portProbe;
@@ -72,6 +74,8 @@ export function createDocker(k: Kernel, deps: { projects: Pick<ProjectsApi, "par
   const facts = (project: Project, cwd: string) => dockerFacts(lister, project, cwd);
   // ほかの作業場所・プロジェクトの Docker の守りを登録する
   deps.guard.addRuleSource(dockerRuleSource(facts));
+  // AI の探すツール・画面を開くツールに、画面のサービスを渡す
+  deps.palette.addAiItems(dockerAiItems({ list: (project) => lister.list(project) }));
   const api = {
     dbCandidate: (project: Project, composeKey: string, service: string) => lister.dbSource(project, composeKey, service),
     compose: composeReader(configs, cli),

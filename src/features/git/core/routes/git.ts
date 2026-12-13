@@ -3,7 +3,8 @@ import type { GitApi } from "@/features/git/core/index";
 import { gitBlame } from "@/features/git/core/blame";
 import { mergePreview, pushBranch, resolveConflict, runBranchAction, runOperationAction } from "@/features/git/core/branches";
 import { commitStaged, discardPaths, fetchRemote, gitDiff, gitOriginal, pullBranch, stagePaths, unstagePaths } from "@/features/git/core/changes";
-import { gitCommitContains, gitCommitDetail, gitCommitDiff, gitCommitPatch, gitFileAt, gitLog, gitRefs } from "@/features/git/core/history";
+import { gitBranchNames, gitCommitContains, gitCommitDetail, gitCommitDiff, gitCommitPatch, gitFileAt, gitLog, gitRefs } from "@/features/git/core/history";
+import { commitSubjects, type CommitSearch } from "@/features/git/core/commitSearch";
 import { workplaceFiles } from "@/foundation/core/files/folderFiles";
 import { GIT_RESET_MODES } from "@shared/git/labels";
 import { gitStatus } from "@/features/git/core/status";
@@ -75,13 +76,15 @@ const hashParam: Param<string> = { parse: (raw) => raw };
  * 作業場所の Git（ソース管理の状態・差分・ステージ・コミット・プッシュ・プル・履歴・ブランチの操作）。操作するフォルダは取り決めの workdir: true が ?worktree= から解く。
  * ファイルの一覧・中身は files の routes/files.ts、ワークツリーは worktrees の routes/worktrees.ts
  */
-export function gitRoutes({ remoteGit, projectParam, withRepoLock, autoFetch, trash }: {
+export function gitRoutes({ remoteGit, projectParam, withRepoLock, autoFetch, trash, commitSearch }: {
   remoteGit: RemoteGit;
   /** リセットで外れたコミットを入れる Kickoff のゴミ箱 */
   trash: Pick<TrashApi, "addRecord" | "items">;
   projectParam: Param<Project>;
   withRepoLock: GitApi["withRepoLock"];
   autoFetch(dir: string, run: () => Promise<void>): Promise<void>;
+  /** ⌘K のコミットの検索（作業場所ごとの記録を持つもの。コアに 1 つ） */
+  commitSearch: CommitSearch;
 }) {
   /** 変更する操作（リポジトリの鍵の中で。自動のフェッチの途中なら終わるのを待ち、終わったら新しい状態を返す） */
   const userAction = (dir: string, action: () => Promise<void>) => withRepoLock(dir, "user", () => gitAction(dir, action));
@@ -109,6 +112,13 @@ export function gitRoutes({ remoteGit, projectParam, withRepoLock, autoFetch, tr
       query: workdirQuery.extend({ skip: z.coerce.number().int().min(0).default(0), path: repoPath.optional() }),
       run: ({ workdir, query }) => gitLog(workdir, query.skip, undefined, query.path),
     },
+    // ⌘K のコミットの節（題・本文・番号で探す）と、最近開いたコミットの題・ブランチの節（名前といまのブランチか）
+    "GET /api/projects/:projectId/git/commit-search": { query: workdirQuery.extend({ q: z.string().max(200) }), run: ({ workdir, query }) => commitSearch.search(workdir, query.q) },
+    "GET /api/projects/:projectId/git/commit-subjects": {
+      query: workdirQuery.extend({ hashes: z.string().max(5000).default("") }),
+      run: ({ workdir, query }) => commitSubjects(workdir, query.hashes.split(",").filter(Boolean)),
+    },
+    "GET /api/projects/:projectId/git/branch-names": { query: workdirQuery, run: ({ workdir }) => gitBranchNames(workdir) },
     "GET /api/projects/:projectId/git/commits/:hash": { query: workdirQuery, run: ({ workdir, hash }) => gitCommitDetail(workdir, hash) },
     "GET /api/projects/:projectId/git/commits/:hash/diff": {
       query: workdirQuery.extend({ path: repoPath, old: repoPath.optional() }),

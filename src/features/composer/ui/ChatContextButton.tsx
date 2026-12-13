@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { chatSearchText } from "@shared/chat/chatLabel";
 import type { Chat } from "@shared/chat/types";
 import { cx } from "@/foundation/ui/lib/cx";
-import { useRovingList } from "@/foundation/ui/kit/list/useRovingList";
+import { hoverSelect, useRovingList } from "@/foundation/ui/kit/list/useRovingList";
 import { relativeTime } from "@/foundation/ui/lib/time";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
@@ -70,7 +70,7 @@ export function ChatContextButton({ projectId, exclude, onPick }: { projectId?: 
             <ul className="chat-context-list">
               {items.map((r, i) => (
                 <li key={r.id}>
-                  <button type="button" className={cx("chat-context-row", i === nav.index && "active")} onMouseEnter={() => nav.setIndex(i)} onClick={() => pick(r)}>
+                  <button type="button" className={cx("chat-context-row", i === nav.index && "active")} {...hoverSelect(() => nav.setIndex(i))} onClick={() => pick(r)}>
                     <span className="chat-context-title">
                       <ChatLabel chat={r} project={otherProjectOf(r, projectId, projectName)} />
                     </span>

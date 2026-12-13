@@ -1,8 +1,7 @@
 import { useMemo, useSyncExternalStore } from "react";
-import { navigate } from "@/foundation/ui/navigation/router";
 import { defineNewProjectAfter } from "@/features/projects/ui";
 import type { DraftRef, DraftTabSpot } from "@/features/chatList/ui";
-import { dispatchPanel, forwardPanelOp, isPanelMounted, newChatTab, newTabKey, openTab, panelScreen, panelStateOf, panelsVersion, restorePanelTabs, showTab, splitPane, type TabGroupBadge, type TabGroupLookup, type PanelTab, paneOfTab, type SplitDir } from "@/features/panel/ui";
+import { dispatchPanel, forwardPanelOp, newChatTab, newTabKey, openTab, panelStateOf, panelsVersion, restorePanelTabs, showPanelTab, splitPane, type TabGroupBadge, type TabGroupLookup, type PanelTab, paneOfTab, type SplitDir } from "@/features/panel/ui";
 import { chatsPanel, type NewChatSeed } from "@/features/chat/ui";
 import {
   createNewChatDraft,
@@ -145,9 +144,7 @@ export function useDraftTabSpots(drafts: readonly DraftRef[], on: boolean): read
 /** 下書きを開く。その欄が画面になければ、その画面（ボード・チャット欄ならそのプロジェクト）へ移ってから開く */
 export function openDraft(draft: DraftRef) {
   if (forwardPanelOp({ op: "openDraft", draft: refOf(draft) }, { focusMain: true })) return;
-  const screen = isPanelMounted(draft.panel) ? undefined : panelScreen(draft.panel);
-  if (screen) navigate(screen);
-  showTab(draft.panel, draft.key);
+  showPanelTab(draft.panel, draft.key);
 }
 
 /**

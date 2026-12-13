@@ -1,5 +1,6 @@
 // 状態ごとのチャットのまとめ方を替えるところ: 設定の「表示」の欄・すべてのプロジェクトのポップオーバーの切り替え・⌘⇧A の絞り込みの行の切り替え（3 か所とも同じ 1 つの値）
 import { FolderTree } from "lucide-react";
+import { STATE_CHATS_GROUPING_ITEM_NAME } from "@shared/chatList/settingsNames";
 import { useCommandKeys } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
 import { ChoiceField } from "@/foundation/ui/kit/ChoiceField";
@@ -18,7 +19,7 @@ export function StateChatsGroupingField() {
   const activeList = activeKey ? `${activeKey} の一覧` : "作業中・回答待ち・未読・失敗の一覧";
   return (
     <ChoiceField<StateChatsGrouping>
-      label="状態ごとのチャットのまとめ方"
+      label={STATE_CHATS_GROUPING_ITEM_NAME.label}
       help={`プロジェクトの見出しの右端のボタンで開く「状態ごとのチャット」の「すべてのプロジェクト」と、${activeList}の並べ方です。「プロジェクトごと」は、プロジェクトの見出し（サイドバーと同じ並び）の下を、作業中・回答待ち・未読・失敗に分けます。一覧の中の切り替えでも替えられます。`}
       value={grouping}
       onChange={setGrouping}

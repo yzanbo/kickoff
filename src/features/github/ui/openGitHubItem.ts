@@ -17,8 +17,11 @@ export function parseGitHubSelected(text: string): { kind: GitHubKind; number: n
   return m ? { kind: m[1] as GitHubKind, number: Number(m[2]) } : null;
 }
 
-/** ツールパネルの GitHub で、その issue・PR を開く（開いているものは設定で共有） */
-export function openGitHubItem(projectId: number, link: GitHubItemRef) {
+/**
+ * GitHub の画面で、その issue・PR を開く（開いているものは設定で共有するので、選んでから画面を開く）。
+ * 画面の開き方は openView（省けばツールパネル。⌘K・AI のツールはツールバーのアイコンと同じ所・画面だけの別ウィンドウを渡す）
+ */
+export function openGitHubItem(projectId: number, link: GitHubItemRef, openView: () => void = () => openToolView(projectId, "github")) {
   selectGitHubItem(projectId, link);
-  openToolView(projectId, "github");
+  openView();
 }

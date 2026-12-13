@@ -10,7 +10,7 @@ import type { Chat } from "@shared/chat/types";
 import { CANDIDATE_FOLDER, TASK_ROOT, candidateItemName, taskNameOf } from "@shared/tasks/names";
 import { matchesWords, queryWords, taskNumberTexts } from "@shared/tasks/search";
 import { progressKindOf } from "@shared/tasks/steps";
-import type { Actor, CandidateItem, TaskBoard, TaskDetail, TaskProposal, TaskSearchResult, TaskSummary } from "@shared/tasks/types";
+import type { Actor, CandidateItem, TaskBoard, TaskDetail, TaskIndexEntry, TaskProposal, TaskSearchResult, TaskSummary } from "@shared/tasks/types";
 import type { Clock } from "@/foundation/core/clock";
 import { NotFound } from "@/foundation/core/errors";
 import type { Log } from "@/foundation/core/kernel";
@@ -278,6 +278,8 @@ export function createTaskService(deps: TaskServiceDeps) {
       const hits = tasks.list(project.id).filter((t) => matchesWords(words, [...taskNumberTexts(t.number), taskNameOf(t.folder), t.cancel_reason, ...(texts.get(t.id) ?? [])]));
       return { tasks: hits.map((t) => t.number), candidates: files.filter((rel) => matchesWords(words, [candidateItemName(rel)])) };
     },
+    /** 全プロジェクトのタスク（⌘K。DB の覚えだけで作り、置き場は読み直さない: 開いた 1 件と一覧が読み直す） */
+    index: (): TaskIndexEntry[] => tasks.listAll().map((t) => ({ project_id: t.project_id, number: t.number, name: taskNameOf(t.folder), state: t.state })),
     /** 1 つのタスク候補（なければ 404） */
     async candidateItem(project: Project, rel: string): Promise<CandidateItem> {
       if (!(await candidateExists(rootOf(project), rel))) throw new NotFound("タスク候補が見つかりません");

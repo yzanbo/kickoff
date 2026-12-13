@@ -3,10 +3,11 @@ import type { SettingsItemDef } from "@/features/settings/ui";
 import { ChildOpenField } from "./DisplayFields";
 import { ChildChatCreateField } from "./ChildChatCreateField";
 import { HandoffAfterField, HandoffViaField } from "./HandBackFields";
+import { CHILD_CREATE_ITEM_NAME, CHILD_OPEN_ITEM_NAME, HANDOFF_AFTER_ITEM_NAME, HANDOFF_VIA_ITEM_NAME } from "@shared/childChats/settingsNames";
 
 export const childChatsDisplayItems: SettingsItemDef[] = [
-  { id: "childChats.openIn", section: "display", order: 120, Component: ChildOpenField },
-  { id: "childChats.create", section: "display", order: 130, Component: ChildChatCreateField },
-  { id: "childChats.handoffVia", section: "display", order: 140, Component: HandoffViaField },
-  { id: "childChats.handoffAfter", section: "display", order: 150, Component: HandoffAfterField },
+  { ...CHILD_OPEN_ITEM_NAME, order: 120, Component: ChildOpenField },
+  { ...CHILD_CREATE_ITEM_NAME, order: 130, Component: ChildChatCreateField },
+  { ...HANDOFF_VIA_ITEM_NAME, order: 140, Component: HandoffViaField },
+  { ...HANDOFF_AFTER_ITEM_NAME, order: 150, Component: HandoffAfterField },
 ];

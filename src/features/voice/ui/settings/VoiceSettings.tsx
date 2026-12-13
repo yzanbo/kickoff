@@ -11,12 +11,22 @@ import { Field } from "@/foundation/ui/kit/Field";
 import { ResultMessage } from "@/foundation/ui/kit/SaveActions";
 import { StatusDot } from "@/foundation/ui/kit/StatusDot";
 import { saveSettings, useAppSettings } from "@/foundation/ui/settings/appSettings";
+import { SettingsMark } from "@/features/settings/ui";
 import { VOICE_PROVIDER_INFO } from "./voiceOptions";
 import { VoiceLocalSetup } from "./VoiceLocalSetup";
 import { VoiceMacosSetup } from "./VoiceMacosSetup";
 import { VoiceOpenAiSetup } from "./VoiceOpenAiSetup";
 import { VoiceProviderCard } from "./VoiceProviderCard";
 import { VoiceSpeechSettings } from "./VoiceSpeechSettings";
+import {
+  VOICE_ENABLED_ITEM_NAME,
+  VOICE_LANGUAGE_ITEM_NAME,
+  VOICE_LOCAL_SETUP_ITEM_NAME,
+  VOICE_MACOS_SETUP_ITEM_NAME,
+  VOICE_OPENAI_SETUP_ITEM_NAME,
+  VOICE_PROVIDER_ITEM_NAME,
+  VOICE_SPEECH_ITEM_NAME,
+} from "@shared/voice/settingsNames";
 
 /**
  * 設定: 音声入力。上から、使うかのスイッチといま使えるか（1 枚のカード）→ 文字起こしの方法（無料 / 有料のバッジ付きのカード 3 枚）→
@@ -38,31 +48,52 @@ export function VoiceSettings() {
           {!save.result && <span className="muted">変えるとすぐ保存されます</span>}
         </span>
       </div>
-      <VoiceHero status={voice.data} enabled={settings.voice_enabled} onToggle={(on) => apply({ voice_enabled: on })} />
+      <SettingsMark id={VOICE_ENABLED_ITEM_NAME.id}>
+        <VoiceHero status={voice.data} enabled={settings.voice_enabled} onToggle={(on) => apply({ voice_enabled: on })} />
+      </SettingsMark>
 
-      <Field as="div" label="文字起こしの方法">
-        <div className="voice-providers" role="radiogroup" aria-label="文字起こしの方法">
-          {VOICE_PROVIDERS.map((p) => (
-            <VoiceProviderCard key={p} name="voice-provider" info={VOICE_PROVIDER_INFO[p]} selected={settings.voice_provider === p} onSelect={() => apply({ voice_provider: p })} />
-          ))}
-        </div>
-      </Field>
+      <SettingsMark id={VOICE_PROVIDER_ITEM_NAME.id}>
+        <Field as="div" label={VOICE_PROVIDER_ITEM_NAME.label}>
+          <div className="voice-providers" role="radiogroup" aria-label={VOICE_PROVIDER_ITEM_NAME.label}>
+            {VOICE_PROVIDERS.map((p) => (
+              <VoiceProviderCard key={p} name="voice-provider" info={VOICE_PROVIDER_INFO[p]} selected={settings.voice_provider === p} onSelect={() => apply({ voice_provider: p })} />
+            ))}
+          </div>
+        </Field>
+      </SettingsMark>
 
-      <Field label="話す言語" help="決まった言語で話すなら、選んでおくと正確になります。">
-        <select className="voice-language" value={settings.voice_language} onChange={(e) => apply({ voice_language: e.target.value })}>
-          {VOICE_LANGUAGES.map((l) => (
-            <option key={l.value} value={l.value}>
-              {l.label}
-            </option>
-          ))}
-        </select>
-      </Field>
+      <SettingsMark id={VOICE_LANGUAGE_ITEM_NAME.id}>
+        <Field label={VOICE_LANGUAGE_ITEM_NAME.label} help="決まった言語で話すなら、選んでおくと正確になります。">
+          <select className="voice-language" value={settings.voice_language} onChange={(e) => apply({ voice_language: e.target.value })}>
+            {VOICE_LANGUAGES.map((l) => (
+              <option key={l.value} value={l.value}>
+                {l.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </SettingsMark>
 
-      {settings.voice_provider === "local" && <VoiceLocalSetup voice={voice} model={settings.voice_model} onModel={(voiceModel) => apply({ voice_model: voiceModel })} />}
-      {settings.voice_provider === "macos" && <VoiceMacosSetup voice={voice} language={settings.voice_language} />}
-      {settings.voice_provider === "openai" && <VoiceOpenAiSetup status={voice.data} settings={settings} apply={apply} />}
+      {/* 準備は選んでいる方法の分だけ出す（⌘K からほかの方法の準備を指して開いたときは、節を開くだけで光らない） */}
+      {settings.voice_provider === "local" && (
+        <SettingsMark id={VOICE_LOCAL_SETUP_ITEM_NAME.id}>
+          <VoiceLocalSetup voice={voice} model={settings.voice_model} onModel={(voiceModel) => apply({ voice_model: voiceModel })} />
+        </SettingsMark>
+      )}
+      {settings.voice_provider === "macos" && (
+        <SettingsMark id={VOICE_MACOS_SETUP_ITEM_NAME.id}>
+          <VoiceMacosSetup voice={voice} language={settings.voice_language} />
+        </SettingsMark>
+      )}
+      {settings.voice_provider === "openai" && (
+        <SettingsMark id={VOICE_OPENAI_SETUP_ITEM_NAME.id}>
+          <VoiceOpenAiSetup status={voice.data} settings={settings} apply={apply} />
+        </SettingsMark>
+      )}
 
-      <VoiceSpeechSettings status={voice.data} settings={settings} apply={apply} />
+      <SettingsMark id={VOICE_SPEECH_ITEM_NAME.id}>
+        <VoiceSpeechSettings status={voice.data} settings={settings} apply={apply} />
+      </SettingsMark>
     </section>
   );
 }
@@ -79,7 +110,7 @@ function VoiceHero({ status, enabled, onToggle }: { status: VoiceStatus | undefi
       </span>
       <div className="voice-hero-body">
         <label className="voice-hero-title">
-          <span>チャット欄で音声入力を使う</span>
+          <span>{VOICE_ENABLED_ITEM_NAME.label}</span>
           <input type="checkbox" role="switch" className="switch" checked={enabled} onChange={(e) => onToggle(e.target.checked)} />
         </label>
         <p className="voice-hero-state">
