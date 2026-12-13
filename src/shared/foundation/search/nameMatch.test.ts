@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { createFoldCache, matchName, nameMatcher, type NameMatchTarget } from "./nameMatch";
+import { createFoldCache, foldedMatcher, foldForMatch, matchName, nameMatcher, type NameMatchTarget } from "./nameMatch";
 
 const named = (...names: string[]): NameMatchTarget => ({ names });
 const kindOf = (query: string, target: NameMatchTarget) => matchName(query, target)?.kind ?? null;
@@ -96,4 +96,22 @@ test("nameMatcher: 作り置き（createFoldCache）を渡しても、覚えた�
   }
   // 長い本文の中の言葉も当てる（作り置きに入らなくても照合はする）
   assert.equal(kindOf("直した", { names: ["ログインを直す"], extras: [body] }), "substring");
+});
+
+test("foldedMatcher: 前もってそろえた相手（foldForMatch）でも、nameMatcher と同じ合い方", () => {
+  // ASCII だけ・日本語・全角・長い本文・小文字で長さが変わる文字・手がかりだけの相手（コミットの本文）
+  const body = "ログインの画面を直した。".repeat(40);
+  const targets: NameMatchTarget[] = [
+    { names: ["CommandPalette.tsx", "src/features/palette/ui/CommandPalette.tsx"], extras: ["src/features/palette/ui"] },
+    { names: ["ログインを直す"], extras: ["kickoff", body] },
+    { names: ["ＤＯＣＫＥＲの設定"] },
+    { names: ["İstanbul"] },
+    { names: [], extras: [body] },
+  ];
+  const folded = targets.map((t) => ({ names: t.names.map(foldForMatch), extras: t.extras?.map(foldForMatch) }));
+  for (const query of ["pal", "cmdpal", "ろぐいん", "docker", "画面", "直した ろぐ", "palette ui", "istanbul", "i", "", "ログインを直す kickoff"]) {
+    const plain = nameMatcher(query);
+    const match = foldedMatcher(query);
+    targets.forEach((target, i) => assert.deepEqual(match(folded[i]), plain(target), `${query} / ${target.names[0] ?? "本文"}`));
+  }
 });

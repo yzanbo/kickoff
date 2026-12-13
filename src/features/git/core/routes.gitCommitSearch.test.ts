@@ -1,5 +1,7 @@
 // API のテスト: ⌘K のコミットの節（題・本文・番号で探す・最近開いたコミットの題）
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { test } from "vitest";
 import { setup } from "@/app/core/testing/testServer";
 import { gitIn, gitRepo, commitFile } from "@/foundation/core/testing/gitRepo";
@@ -14,7 +16,7 @@ function searchSetup() {
     return git("rev-parse", "HEAD").trim();
   };
   const search = async (q: string) => (await ctx.api("GET /api/projects/:projectId/git/commit-search", { params: { projectId: ctx.project.id }, query: { q } })).body;
-  return { ...ctx, git, commit, search };
+  return { ...ctx, dir, git, commit, search };
 }
 
 test("コミットを探す: 題は表記の揺れと飛び飛びでも当て、本文だけで当たったものは本文も返す。番号は頭から。よく合う順", async () => {
@@ -46,6 +48,23 @@ test("コミットを探す: 題は表記の揺れと飛び飛びでも当て、
   assert.deepEqual((await search("topic")).commits.map((c) => c.hash), [topic]);
   // 空の言葉は探さない
   assert.deepEqual(await search("  "), { commits: [], truncated: false });
+});
+
+test("コミットを探す: 探したあとにコミット・リセット・退避で範囲の参照が動いたら、覚えた記録でなく新しい範囲で探す", async () => {
+  const { dir, git, commit, search } = searchSetup();
+  const hashes = async (q: string) => (await search(q)).commits.map((c) => c.hash);
+  const login = commit("b.txt", "bee\n", "ログインを直す");
+  assert.deepEqual(await hashes("ログイン"), [login]);
+  // コミットしたら（HEAD が進む）新しいコミットも探す
+  const logout = commit("c.txt", "see\n", "ログアウトを足す");
+  assert.deepEqual(await hashes("ログアウト"), [logout]);
+  // リセットしたら（HEAD が戻る）どの参照からもたどれなくなったコミットは出さない
+  git("reset", "-q", "--hard", "HEAD~1");
+  assert.deepEqual(await hashes("ログアウト"), []);
+  // 退避したら（HEAD は動かない）退避のコミットも探す
+  fs.writeFileSync(path.join(dir, "a.txt"), "changed\n");
+  git("stash", "-q");
+  assert.deepEqual(await hashes("WIP on main"), [git("rev-parse", "refs/stash").trim()]);
 });
 
 test("最近開いたコミットの題: 番号の順に返し、もうないコミット・番号の形でないものは返さない", async () => {

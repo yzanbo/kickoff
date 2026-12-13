@@ -8,6 +8,7 @@ import type { PaletteApi } from "@/features/palette/core/index";
 import type { ProjectsApi } from "@/features/projects/core/index";
 import type { TrashApi } from "@/features/trash/core/index";
 import { pushBranch } from "./branches";
+import { createCommitSearch } from "./commitSearch";
 import { pullBranch } from "./changes";
 import { branchAiItems } from "./paletteItems";
 import { registerResetTrash } from "./resetTrash";
@@ -53,10 +54,12 @@ export function createGit(k: Kernel, deps: { projects: Pick<ProjectsApi, "param"
     const key = await keyOf(dir);
     if (lock.shouldAutoFetch(key)) await lock.run(key, "fetch", run).catch(() => undefined);
   };
+  const commitSearch = createCommitSearch(k.clock);
   return {
     name: "git",
     api,
-    routes: [gitRoutes({ remoteGit: k.workplace.git, projectParam: deps.projects.param, withRepoLock: api.withRepoLock, autoFetch, trash: deps.trash })],
+    routes: [gitRoutes({ remoteGit: k.workplace.git, projectParam: deps.projects.param, withRepoLock: api.withRepoLock, autoFetch, trash: deps.trash, commitSearch })],
     aiTools: [gitOpenToolGroup({ store: deps.chat.store, publish: (e) => k.bus.publish(e) })],
+    stop: () => commitSearch.clear(),
   };
 }
