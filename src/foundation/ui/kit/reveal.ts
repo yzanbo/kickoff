@@ -1,5 +1,6 @@
 // 外から指して開いたものを見せる: その要素までスクロールして、少しの間だけ光らせる（設定の項目・ショートカットの行・接続のカードなど。光り方はどこも同じ）
-import { useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, type RefObject } from "react";
+import { usePendingRequest } from "@/foundation/ui/hooks/usePendingRequest";
 
 /** 光らせる長さ（ms） */
 const FLASH_MS = 1600;
@@ -66,32 +67,25 @@ export interface RevealRequestOptions<T> {
 }
 
 /**
- * 頼まれたもの（request。新しい値が来るたびに 1 回）を受け取って覚え、読み込み終えたらその行までスクロールして光らせる。
- * 頼みは受け取ったらすぐ片付ける（taken）ので、部品の中に覚えておく
+ * 頼まれたもの（request。新しい値が来るたびに 1 回）を受け取って覚え、読み込み終えたらその行までスクロールして光らせる（usePendingRequest）。
+ * 頼みは受け取ったらすぐ片付ける（taken）。同じものをもう一度頼まれても光らせ直す
  */
 export function useRevealRequest<T>(request: T | undefined, { find, root, data, taken }: RevealRequestOptions<T>): void {
-  // 同じものをもう一度頼まれても光らせ直すよう、受け取るたびに新しい箱に入れる
-  const [pending, setPending] = useState<{ wanted: T } | null>(null);
-  const receive = useEffectEvent((wanted: T) => {
-    setPending({ wanted });
-    taken?.();
-  });
-  useEffect(() => {
-    if (request !== undefined) receive(request);
-  }, [request]);
   // 描かれるのを待っている間に画面を閉じたら、待つのをやめる
   const stop = useRef<() => void>(() => {});
-  const apply = useEffectEvent((wanted: T) => {
-    const selector = find(wanted);
-    if (selector === undefined) return;
-    setPending(null);
-    const el = root.current;
-    if (selector === null || !el) return;
-    stop.current();
-    stop.current = revealWhenShown(selector, el);
+  usePendingRequest(request, {
+    data,
+    onReceive: () => taken?.(),
+    apply: (wanted) => {
+      const selector = find(wanted);
+      if (selector === undefined) return false;
+      const el = root.current;
+      if (selector !== null && el) {
+        stop.current();
+        stop.current = revealWhenShown(selector, el);
+      }
+      return true;
+    },
   });
-  useEffect(() => {
-    if (pending) apply(pending.wanted);
-  }, [pending, data]);
   useEffect(() => () => stop.current(), []);
 }

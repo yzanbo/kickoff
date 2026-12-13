@@ -1,5 +1,5 @@
 // ⌘K（と AI の開くツール）から「DB」の画面に頼む 1 件（接続を選ぶ・テーブルのタブを開く）。頼みの種類はここで足す
-import { useEffect } from "react";
+import { usePendingRequest } from "@/foundation/ui/hooks/usePendingRequest";
 import type { ToolViewOpenRequest } from "@/features/projects/ui";
 import type { DbTableTarget } from "@/features/database/ui/dbPaletteModel";
 import { requestDbClient } from "@/features/database/ui/state/dbClientRequests";
@@ -14,12 +14,15 @@ declare module "@/features/projects/ui/toolPanel/toolViewRequest" {
 }
 
 /**
- * 画面に渡された頼みを、その置き場所の DB クライアントに渡す（DB クライアントは開いたときに読むので、まだ描いていなければ描いたときに受け取る）。
- * 頼みはツールパネルがすぐ片付けるので、頼みが来たときに 1 回だけ渡す
+ * 画面に渡された頼みを、その置き場所の DB クライアントに 1 回だけ渡す（usePendingRequest。頼みはツールパネルがすぐ片付ける）。
+ * DB クライアントは開いたときに読むので、まだ描いていなければ requestDbClient が預け、描いたときに受け取る（ここでは待たない）
  */
 export function useDbOpenRequest(surfaceKey: string, request: ToolViewOpenRequest | undefined): void {
-  useEffect(() => {
-    if (request?.kind === "dbConnection") requestDbClient(surfaceKey, { kind: "focus", connectionId: request.connectionId });
-    else if (request?.kind === "dbTable") requestDbClient(surfaceKey, { kind: "table", ...request.table });
-  }, [surfaceKey, request]);
+  usePendingRequest(request, {
+    apply: (wanted) => {
+      if (wanted.kind === "dbConnection") requestDbClient(surfaceKey, { kind: "focus", connectionId: wanted.connectionId });
+      else if (wanted.kind === "dbTable") requestDbClient(surfaceKey, { kind: "table", ...wanted.table });
+      return true;
+    },
+  });
 }
