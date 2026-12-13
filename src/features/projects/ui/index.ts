@@ -2,9 +2,10 @@
 import { storage } from "./storage";
 
 export { drawsToolPanel, inToolPanelWindow, openToolView } from "./toolPanel/toolViewOpenRequests";
-export { openViewFromPalette, useWindowProject, viewWindowOpener } from "./toolPanel/toolBarViews";
-export type { ToolViewOpenRequest } from "./toolPanel/toolViewRequest";
-export { PlaceChip, useToolPanelPlace, useToolViewRecents } from "./toolPanel/toolViewSearch";
+export { NO_PROJECT_ID, openViewFromPalette, useWindowProject, useWindowProjectId, viewRowOpeners } from "./toolPanel/toolBarViews";
+export { commitRequest, trashItemRequest, type ToolViewOpenRequest } from "./toolPanel/toolViewRequest";
+export { PlaceChip, recentRowParts, useProjectRecents, useToolPanelPlace, useToolViewRecents } from "./toolPanel/toolViewSearch";
+export { recentProjectIds, type ProjectRecent } from "./toolPanel/toolViewSearchModel";
 export { settingsItemRecentRef, settingsSectionRecentRef, viewRecentRef } from "./recentRefs";
 export { trashItemRecentRef } from "./trashPaletteModel";
 export { openSettingsAt } from "./settings/openProjectSettings";

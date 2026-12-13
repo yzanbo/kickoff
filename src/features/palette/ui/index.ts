@@ -2,7 +2,7 @@
 import { openAppDialog } from "@/foundation/ui/shell/points";
 import { storage } from "./storage";
 
-export { paletteSources, type PaletteNamedSource, type PaletteSection, type PaletteTextSource, type PaletteViewSource } from "./sources";
+export { EMPTY_SECTION, paletteSources, type PaletteNamedSource, type PaletteSection, type PaletteTextSource, type PaletteViewSource } from "./sources";
 export type { PaletteItem } from "./paletteItem";
 export { recordOpened, useOpenedHere, useRecentOf, useShownHere } from "./recents";
 export { matchedCount } from "./arrangeModel";

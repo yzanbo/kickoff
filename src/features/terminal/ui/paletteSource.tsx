@@ -9,12 +9,11 @@ import { canPopout } from "@/foundation/ui/navigation/popout";
 import { focusWindow, useOpenPopouts } from "@/foundation/ui/navigation/openPopouts";
 import { navigate } from "@/foundation/ui/navigation/router";
 import { allPanels, closeTab, isPanelMounted, ownsPanel, panelScreen, parsePanelKey, popOutTab, setPanelOpen, showTab, subscribePanels, terminalTitle, type TerminalTarget } from "@/features/panel/ui";
-import { useRecentOf, type PaletteItem, type PaletteSection } from "@/features/palette/ui";
-import { ProjectMark, useProjects, useWindowProject } from "@/features/projects/ui";
+import { EMPTY_SECTION, type PaletteItem, type PaletteSection } from "@/features/palette/ui";
+import { recentRowParts, useProjectRecents, useWindowProject } from "@/features/projects/ui";
 import { isDesktopApp } from "./native";
 import { folderTail, terminalRecentRef, terminalsOf, type BottomTerminals, type PlacedTerminal, type ShownTerminal, type TerminalWindow } from "./terminalPaletteModel";
 
-const EMPTY: PaletteSection = { items: [] };
 const noSubscribe = () => () => {};
 
 /** タブ・別ウィンドウの行き先から、⌘K に出す値 */
@@ -64,25 +63,22 @@ function terminalRow(project: Project, placed: PlacedTerminal, recent: boolean):
     recent: terminalRecentRef(project.id, terminal.key),
     run: () => revealTerminal(placed),
     ...(place.kind === "bottom" && canPopout() ? { openInWindow: () => popOutTab({ key: place.panel, closeTab: (k, opts) => closeTab(place.panel, k, opts) }, terminal.key) } : {}),
-    ...(recent ? { recentOnly: true, hintMark: <ProjectMark project={project} /> } : {}),
+    ...(recent ? recentRowParts(project) : {}),
   };
 }
 
 /** ⌘K の「ターミナル」の節（enabled の間だけ読む。ターミナルはこの Mac のアプリの中だけ） */
 export function useTerminalSection(enabled: boolean): PaletteSection {
   const on = enabled && isDesktopApp();
-  const { projectsById } = useProjects();
-  const windowProjectId = useWindowProject();
-  const windowProject = windowProjectId === undefined ? undefined : projectsById.get(windowProjectId);
-  const recents = useRecentOf("terminal");
+  const windowProject = useWindowProject();
+  const recents = useProjectRecents("terminal");
   const bottoms = useBottomTerminals(on);
   const windows = useTerminalWindows();
-  if (!on) return EMPTY;
+  if (!on) return EMPTY_SECTION;
   const items = windowProject ? terminalsOf(windowProject.id, bottoms, windows).map((placed) => terminalRow(windowProject, placed, false)) : [];
-  const recentRows = recents.flatMap((e) => {
-    const project = e.projectId === null ? undefined : projectsById.get(e.projectId);
-    const placed = project ? terminalsOf(project.id, bottoms, windows).find((p) => p.terminal.key === e.id) : undefined;
-    return project && placed ? [terminalRow(project, placed, true)] : [];
+  const recentRows = recents.flatMap(({ entry, project }) => {
+    const placed = terminalsOf(project.id, bottoms, windows).find((p) => p.terminal.key === entry.id);
+    return placed ? [terminalRow(project, placed, true)] : [];
   });
   return { items: [...items, ...recentRows] };
 }

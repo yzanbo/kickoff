@@ -1,6 +1,7 @@
-// ⌘K の「コンテナ」の節の計算（純粋）: 最近開いたもので Docker のサービスを指す形と読み戻し・一覧の中の行にするサービス・画面の行の目印
+// ⌘K の「コンテナ」の節の計算（純粋）: 最近開いたもので Docker のサービスを指す形と読み戻し・「Docker」で光らせる頼み・一覧の中の行にするサービス・画面の行の目印
 import type { DockerCompose, DockerList, DockerServiceInfo } from "@shared/docker/types";
 import type { RecentRef } from "@/features/palette/ui";
+import type { ToolViewOpenRequest } from "@/features/projects/ui";
 
 /** ⌘K で指す Docker のサービス（compose の見出しのキーとサービスの名前。キーは作業場所・組の名前・ファイルから決まり、取り直しても変わらない） */
 export interface DockerServiceTarget {
@@ -38,6 +39,9 @@ export function containerTargetOf(ref: Pick<RecentRef, "id">): DockerServiceTarg
     return null;
   }
 }
+
+/** 「Docker」の画面でそのサービスの行までスクロールして光らせる頼み（⌘K の行と AI の open_tool_view で同じ） */
+export const dockerServiceRequest = (target: DockerServiceTarget): ToolViewOpenRequest => ({ kind: "dockerService", compose: target.compose, service: target.service });
 
 /** 一覧のサービス（compose の並び → サービスの並び。エンジンが動いていなければ空） */
 export function dockerServicesOf(list: DockerList | null | undefined): DockerServiceHit[] {

@@ -8,36 +8,18 @@ import { DB_ENGINE_LABELS, DB_ENVIRONMENT_LABELS, type DbConnection } from "@sha
 import { useQuery } from "@/foundation/ui/query";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { inDesktopApp } from "@/foundation/ui/lib/desktopApp";
-import type { PaletteItem, PaletteSection, RecentEntry } from "@/features/palette/ui";
-import { openViewFromPalette, PlaceChip, ProjectMark, useProjects, useToolPanelPlace, useToolViewRecents, viewWindowOpener, type ToolViewOpenRequest } from "@/features/projects/ui";
+import { EMPTY_SECTION, type PaletteItem, type PaletteSection } from "@/features/palette/ui";
+import { NO_PROJECT_ID, PlaceChip, recentProjectIds, recentRowParts, useToolPanelPlace, useToolViewRecents, viewRowOpeners, type ProjectRecent } from "@/features/projects/ui";
 import { databaseView } from "./client/projectViews";
 import { loadDbFindSources } from "./client/dbFindSources";
 import { objectPathLabel } from "./dbFormat";
-import { dbConnectionIdOf, dbConnectionRecentRef, dbTableOf, dbTableRecentRef, dbTablesOf, type DbTableTarget } from "./dbPaletteModel";
+import { dbConnectionIdOf, dbConnectionRecentRef, dbConnectionRequest, dbTableOf, dbTableRecentRef, dbTableRequest, dbTablesOf, type DbTableTarget } from "./dbPaletteModel";
 import { useDbConnectedIds, useDbConnections, useDbConnectionsOf } from "./state/connectionsStore";
 import { dbSurfaceKey } from "./state/surface";
 import { storage } from "./storage";
 
-const EMPTY: PaletteSection = { items: [] };
-/** 探す所がないときに hook が読むプロジェクト（どの店の値も指さない） */
-const NO_PROJECT = -1;
-
-/** 最近開いたものの行に添えるもの（プロジェクトの印と、ワークツリーならそのチップ） */
-const recentParts = (project: Project, worktree: string | null): Partial<PaletteItem> => ({
-  recentOnly: true,
-  hintMark: <ProjectMark project={project} />,
-  ...(worktree ? { chips: <PlaceChip projectId={project.id} worktree={worktree} /> } : {}),
-});
-
-/** 「DB」の画面で 1 件を開く行の開き方（↵ はツールパネル、⌘↵ は画面だけの別ウィンドウ） */
-const openParts = (project: Project, request: ToolViewOpenRequest): Pick<PaletteItem, "run" | "openInWindow"> => ({
-  run: () => openViewFromPalette(project.id, databaseView.id, request),
-  openInWindow: viewWindowOpener(project, databaseView.id, { request }),
-});
-
 /** テーブル・ビューの 1 行（手がかりに接続の名前と場所） */
 function tableRow(project: Project, t: DbTableTarget, connection: DbConnection | undefined, worktree: string | null, recent: boolean): PaletteItem {
-  const request: ToolViewOpenRequest = { kind: "dbTable", table: t, ...(worktree ? { worktree } : {}) };
   const where = objectPathLabel(t.path);
   return {
     key: `dbTable:${project.id}:${worktree ?? ""}:${t.connectionId}:${where}:${t.object}:${t.name}`,
@@ -46,14 +28,13 @@ function tableRow(project: Project, t: DbTableTarget, connection: DbConnection |
     hint: [connection?.name, where].filter(Boolean).join(" · "),
     icon: t.object === "view" ? <Eye size={15} aria-hidden /> : <Table2 size={15} aria-hidden />,
     recent: dbTableRecentRef(project.id, t, worktree),
-    ...openParts(project, request),
-    ...(recent ? recentParts(project, worktree) : {}),
+    ...viewRowOpeners(project, databaseView.id, dbTableRequest(t, worktree)),
+    ...(recent ? recentRowParts(project, worktree) : {}),
   };
 }
 
 /** 接続の 1 行（手がかりに DB の種類と環境。種類の名前でも当てる） */
 function connectionRow(project: Project, c: DbConnection, worktree: string | null, recent: boolean, connected: boolean): PaletteItem {
-  const request: ToolViewOpenRequest = { kind: "dbConnection", connectionId: c.id, ...(worktree ? { worktree } : {}) };
   return {
     key: `dbConnection:${project.id}:${worktree ?? ""}:${c.id}`,
     label: c.name,
@@ -62,31 +43,25 @@ function connectionRow(project: Project, c: DbConnection, worktree: string | nul
     extras: [DB_ENGINE_LABELS[c.engine]],
     icon: <Database size={15} aria-hidden />,
     recent: dbConnectionRecentRef(project.id, c.id, worktree),
-    ...openParts(project, request),
-    ...(recent ? recentParts(project, worktree) : {}),
+    ...viewRowOpeners(project, databaseView.id, dbConnectionRequest(c.id, worktree)),
+    ...(recent ? recentRowParts(project, worktree) : {}),
   };
 }
 
 /** 最近開いたもの（kind の種類）と、その接続の一覧（もう消した接続の行は出さない。届くまでは出さない） */
 function useDbRecents(kind: "dbTable" | "dbConnection", enabled: boolean) {
   const recents = useToolViewRecents(kind, enabled);
-  const { projectsById } = useProjects();
-  const projectIds = [...new Set(recents.flatMap((e) => (e.projectId === null ? [] : [e.projectId])))];
-  const connectionsOf = useDbConnectionsOf(projectIds, enabled);
-  /** 最近開いたもの 1 件のプロジェクトと接続（どちらかがもうなければ null） */
-  const resolve = (e: RecentEntry, connectionId: number | null) => {
-    const project = e.projectId === null ? undefined : projectsById.get(e.projectId);
-    const connection = project && connectionId !== null ? connectionsOf(project.id)?.find((c) => c.id === connectionId) : undefined;
-    return project && connection ? { project, connection } : null;
-  };
-  return { recents, resolve };
+  const connectionsOf = useDbConnectionsOf(recentProjectIds(recents), enabled);
+  /** 最近開いたもの 1 件の接続（もうない・まだ届いていなければ undefined） */
+  const connectionOf = ({ project }: ProjectRecent, connectionId: number | null) => (connectionId === null ? undefined : connectionsOf(project.id)?.find((c) => c.id === connectionId));
+  return { recents, connectionOf };
 }
 
 /** ⌘K の「DB のテーブル」の節（enabled の間だけ、いまつないでいる接続のテーブル・ビューを読む。開くたびに取り直し、届くまでは前の一覧で探す） */
 export function useDbTableSection(enabled: boolean): PaletteSection {
   const place = useToolPanelPlace();
   const active = enabled && place !== null && inDesktopApp();
-  const projectId = place?.project.id ?? NO_PROJECT;
+  const projectId = place?.project.id ?? NO_PROJECT_ID;
   const connections = useDbConnections(projectId, active).data;
   const connected = useDbConnectedIds(projectId, active).data;
   // 読む場所はツールパネルの DB の木で開いている場所（「テーブル・列を探す」と同じ）
@@ -98,14 +73,14 @@ export function useDbTableSection(enabled: boolean): PaletteSection {
     () => loadDbFindSources({ projectId, connections: targets, treeOpen, worktreeOf: () => worktree, columns: false }),
     { keepPrevious: true },
   );
-  const { recents, resolve } = useDbRecents("dbTable", active);
-  if (!active || !place) return EMPTY;
+  const { recents, connectionOf } = useDbRecents("dbTable", active);
+  if (!active || !place) return EMPTY_SECTION;
   const byId = new Map((connections ?? []).map((c) => [c.id, c]));
   const items = targets.length > 0 && loaded ? dbTablesOf(loaded.sources).map((t) => tableRow(place.project, t, byId.get(t.connectionId), worktree, false)) : [];
-  const recentRows = recents.flatMap((e) => {
-    const table = dbTableOf(e);
-    const found = table && resolve(e, table.connectionId);
-    return table && found ? [tableRow(found.project, table, found.connection, e.worktree ?? null, true)] : [];
+  const recentRows = recents.flatMap((r) => {
+    const table = dbTableOf(r.entry);
+    const connection = table ? connectionOf(r, table.connectionId) : undefined;
+    return table && connection ? [tableRow(r.project, table, connection, r.entry.worktree ?? null, true)] : [];
   });
   return {
     items: [...items, ...recentRows],
@@ -119,15 +94,15 @@ export function useDbTableSection(enabled: boolean): PaletteSection {
 export function useDbConnectionSection(enabled: boolean): PaletteSection {
   const place = useToolPanelPlace();
   const active = enabled && place !== null && inDesktopApp();
-  const projectId = place?.project.id ?? NO_PROJECT;
+  const projectId = place?.project.id ?? NO_PROJECT_ID;
   const { data: connections, loading } = useDbConnections(projectId, active);
   const connected = useDbConnectedIds(projectId, active).data;
-  const { recents, resolve } = useDbRecents("dbConnection", active);
-  if (!active || !place) return EMPTY;
+  const { recents, connectionOf } = useDbRecents("dbConnection", active);
+  if (!active || !place) return EMPTY_SECTION;
   const items = (connections ?? []).map((c) => connectionRow(place.project, c, place.worktree, false, connected?.includes(c.id) ?? false));
-  const recentRows = recents.flatMap((e) => {
-    const found = resolve(e, dbConnectionIdOf(e));
-    return found ? [connectionRow(found.project, found.connection, e.worktree ?? null, true, false)] : [];
+  const recentRows = recents.flatMap((r) => {
+    const connection = connectionOf(r, dbConnectionIdOf(r.entry));
+    return connection ? [connectionRow(r.project, connection, r.entry.worktree ?? null, true, false)] : [];
   });
   return {
     items: [...items, ...recentRows],

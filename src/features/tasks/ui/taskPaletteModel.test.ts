@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { TaskIndexEntry } from "@shared/tasks/types";
-import { paletteTaskRows } from "./taskPaletteModel";
+import { paletteTaskRows, taskRequest } from "./taskPaletteModel";
 
 const entry = (project_id: number, number: number, name: string, state: TaskIndexEntry["state"] = "considering"): TaskIndexEntry => ({ project_id, number, name, state });
 
@@ -39,4 +39,8 @@ test("paletteTaskRows: このウィンドウのプロジェクトのタスクを
       ["task-2-63", false],
     ],
   );
+});
+
+test("taskRequest: 「タスク」の画面でその番号の 1 件を開く頼み", () => {
+  assert.deepEqual(taskRequest(63), { kind: "task", number: 63 });
 });

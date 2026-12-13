@@ -10,7 +10,7 @@ import type { PaletteItem } from "./paletteItem";
 import { recentItems } from "./recentItems";
 import { recentKey, usageBoosts, type PickEntry, type RecentEntry } from "./recentModel";
 import { FEW_SIZE, type SectionSize } from "./sectionModel";
-import type { FamilySource, PaletteSection, SourceRows } from "./sources";
+import { EMPTY_SECTION, type FamilySource, type PaletteSection, type SourceRows } from "./sources";
 import { viewSectionRows, type ViewSectionInput } from "./viewSections";
 
 /** 対象ごとに届いた行か節と、それを作ったときの言葉（打った言葉を変えた 1 回目の描画では、まだ前の言葉の値を持っている。描く前に届き直す） */
@@ -58,11 +58,10 @@ export interface PaletteList {
 }
 
 const NO_ITEMS: readonly PaletteItem[] = [];
-const NO_SECTION: PaletteSection = { items: NO_ITEMS };
 /** 届いた名前の行（まだ届いていなければ空） */
 const itemsOf = (r: Reported | undefined): readonly PaletteItem[] => (r && !("items" in r.value) ? r.value : NO_ITEMS);
 /** 届いた節（まだ届いていなければ空） */
-const sectionOf = (r: Reported | undefined): PaletteSection => (r && "items" in r.value ? r.value : NO_SECTION);
+const sectionOf = (r: Reported | undefined): PaletteSection => (r && "items" in r.value ? r.value : EMPTY_SECTION);
 
 /** 一覧（打ったときは名前の行 → 画面の中のものの節 → 中の文の行。何も打たないときは最近開いたもの、その下に見出しを持つ対象の行） */
 export function paletteList(input: PaletteListInput): PaletteList {

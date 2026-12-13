@@ -11,7 +11,7 @@ import { ProjectMark } from "./ProjectMark";
 import { availableProjectViews, projectViewOf, type ProjectViewDef } from "./projectViews";
 import { allViewRecentRef, viewRecentRef } from "./recentRefs";
 import { useProjects } from "./stores/projects";
-import { openViewFromPalette, useToolBarProject, useToolBarViews, useWindowProject, viewWindowOpener } from "./toolPanel/toolBarViews";
+import { openViewFromPalette, useToolBarProject, useToolBarViews, useWindowProject, useWindowProjectId, viewWindowOpener } from "./toolPanel/toolBarViews";
 import { toolViewCommandId } from "./toolPanel/toolViewKeys";
 import { useToolViewKeys } from "./toolPanel/useToolViewKeys";
 
@@ -36,8 +36,9 @@ function viewRow(project: Project, def: ProjectViewDef, extra: Partial<PaletteIt
 
 export function useViewItems(enabled: boolean): readonly PaletteItem[] {
   // hook の値は受けてから並べる（hook を関数の引数の中で呼ぶと React Compiler が行を覚えず、描くたびに新しい行を返して ⌘K が描き直しを繰り返す）
-  const { projects, projectsById } = useProjects();
-  const projectId = useWindowProject();
+  const { projects } = useProjects();
+  const projectId = useWindowProjectId();
+  const project = useWindowProject();
   const mainToolBar = useToolBarProject();
   const place = useWindowPlace();
   const { order, closing, browserTab } = useToolBarViews(projectId);
@@ -47,7 +48,6 @@ export function useViewItems(enabled: boolean): readonly PaletteItem[] {
   // 本体に頼んで本体のツールバーのプロジェクトの画面を開くキー（⇧⌘F）だけで、そのプロジェクトの行のときだけ
   const toolBar = !isPopoutWindow() || place?.toolBar === true;
   const keysReach = toolBar || projectId === mainToolBar;
-  const project = projectId === undefined ? undefined : projectsById.get(projectId);
   const items: PaletteItem[] = [];
   if (project) {
     for (const [at, id] of order.entries()) {

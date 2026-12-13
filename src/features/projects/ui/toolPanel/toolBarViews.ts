@@ -1,5 +1,5 @@
-// ⌘K の画面の行が使う、ツールバーと同じ決まり（ツールバーのプロジェクト・見えている並び・いまキーを押すと閉じる画面・開き方・新しいウィンドウ）。
-// ツールバー（ToolBar）と同じ保存の値・欄の状態を読み、⌘K からはいつも開く（開いている画面を閉じない）
+// ⌘K の画面の行と、画面の中のものの行が使う、ツールバーと同じ決まり（ツールバーのプロジェクト・見えている並び・いまキーを押すと閉じる画面・開き方・
+// 新しいウィンドウ）。ツールバー（ToolBar）と同じ保存の値・欄の状態を読み、⌘K からはいつも開く（開いている画面を閉じない）
 import { useState, useSyncExternalStore } from "react";
 import type { Project } from "@shared/projects/types";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
@@ -11,6 +11,7 @@ import { canPopOut, closeTab, focusedPane, panelKey, panelStateOf, popOutTab, si
 import { useExistingProject, useFallbackProject, useIsCommonProject } from "@/features/projects/ui/currentProject";
 import { availableProjectViews, projectViewOf, toolBarOrderGroups } from "@/features/projects/ui/projectViews";
 import { storage } from "@/features/projects/ui/storage";
+import { useProjects } from "@/features/projects/ui/stores/projects";
 import { toolBarViewOrder } from "./toolBarViewsModel";
 import { useToolView } from "./toolView";
 import { inToolPanelWindow, openToolView } from "./toolViewOpenRequests";
@@ -28,13 +29,20 @@ export function useToolBarProject(): number | undefined {
 }
 
 /**
- * ⌘K が探すプロジェクト: 別ウィンドウはその中身のプロジェクト（宣言した所。もうないものは除く）、本体・中身にプロジェクトのない別ウィンドウはツールバーのプロジェクト
+ * ⌘K が探すプロジェクトの ID: 別ウィンドウはその中身のプロジェクト（宣言した所。もうないものは除く）、本体・中身にプロジェクトのない別ウィンドウはツールバーのプロジェクト
  */
-export function useWindowProject(): number | undefined {
+export function useWindowProjectId(): number | undefined {
   const place = useWindowPlace();
   const declared = useExistingProject(place?.projectId ?? null);
   const toolBar = useToolBarProject();
   return declared ?? toolBar;
+}
+
+/** ⌘K が探すプロジェクト（useWindowProjectId のプロジェクト。ないとき・一覧が届く前は undefined） */
+export function useWindowProject(): Project | undefined {
+  const { projectsById } = useProjects();
+  const id = useWindowProjectId();
+  return id === undefined ? undefined : projectsById.get(id);
 }
 
 /** 右上のツールパネルのボタンの既定の動きが別ウィンドウか（ツールバーのアイコンも ⌘K も、ツールパネルの別ウィンドウに開く） */
@@ -47,20 +55,20 @@ function poppableTab(sideKey: string): string | null {
   return active !== null && canPopOut(state.tabs.find((t) => t.key === active), sideKey) ? active : null;
 }
 
-/** プロジェクトがないとき（一覧が届く前）に hook が読む ID（どの保存の値も指さない。欄は読まない） */
-const NO_PROJECT = -1;
+/** プロジェクトがないとき（一覧が届く前・探す所がない）に hook が読む ID（どの保存の値・店の値も指さない。欄は読まない） */
+export const NO_PROJECT_ID = -1;
 
 /**
  * そのプロジェクトのツールバーの見えている並び（ToolBar が描く並び）と、いまキーを押すと閉じる画面（本体の欄に開いている画面。
  * 欄を別ウィンドウへ移している・既定の動きが別ウィンドウなら閉じない。ToolBar の closesOnRepeat と同じ）・ブラウザのいま見ているタブ（新しいウィンドウへ移せるときだけ）
  */
 export function useToolBarViews(projectId: number | undefined) {
-  const common = useIsCommonProject(projectId ?? NO_PROJECT);
+  const common = useIsCommonProject(projectId ?? NO_PROJECT_ID);
   const [saved] = useSetting(storage.settings.tabOrder);
   const [buttonAction] = useSetting(storage.settings.sideButtonAction);
   const sideKey = projectId === undefined ? undefined : panelKey("side", projectId);
   const open = usePanelOpen(sideKey);
-  const shown = useToolView(projectId ?? NO_PROJECT);
+  const shown = useToolView(projectId ?? NO_PROJECT_ID);
   // 欄を別ウィンドウへ移しているか（⌘K を開いている間は変わらないので、開いたときに 1 回だけ読む。移している間は欄の状態が古いのでタブを移さない）
   const [held] = useState(sidePanelsHandedOut);
   const browserTab = useSyncExternalStore(subscribePanels, () => (sideKey === undefined || held ? null : poppableTab(sideKey)));
@@ -97,4 +105,12 @@ export function viewWindowOpener(
   if (browserTab === null) return undefined;
   const sideKey = panelKey("side", project.id);
   return () => popOutTab({ key: sideKey, closeTab: (key, opts) => closeTab(sideKey, key, opts) }, browserTab);
+}
+
+/**
+ * ⌘K の画面の中のものの行の開き方: ↵ はツールバーのアイコンと同じ所のツールパネル（openViewFromPalette）、⌘↵ は画面だけの別ウィンドウ
+ * （viewWindowOpener。開けなければ undefined）。request があれば、どちらもその 1 件を開く
+ */
+export function viewRowOpeners(project: Pick<Project, "id" | "name">, view: string, request: ToolViewOpenRequest | null = null): { run: () => void; openInWindow: (() => void) | undefined } {
+  return { run: () => openViewFromPalette(project.id, view, request), openInWindow: viewWindowOpener(project, view, { request }) };
 }

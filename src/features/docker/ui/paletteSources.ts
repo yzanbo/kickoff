@@ -2,7 +2,7 @@
 import type { PaletteViewSource } from "@/features/palette/ui";
 import { defineAiToolViewItem } from "@/features/chat/ui";
 import { openViewFromPalette } from "@/features/projects/ui";
-import { containerRecentRef } from "./dockerPaletteModel";
+import { containerRecentRef, dockerServiceRequest } from "./dockerPaletteModel";
 import { useContainerSection } from "./paletteSource";
 import { dockerView } from "./projectViews";
 
@@ -11,6 +11,6 @@ export const containerPaletteSource: PaletteViewSource = { id: "containers", lab
 /** AI の open_tool_view で開くサービス（⌘K の行の ↵ と同じく、その行までスクロールして光らせる。作業場所は compose のある所） */
 export const containerAiItem = defineAiToolViewItem({
   kind: "container",
-  open: (item, at) => openViewFromPalette(at.projectId, dockerView.id, { kind: "dockerService", compose: item.compose, service: item.service }),
+  open: (item, at) => openViewFromPalette(at.projectId, dockerView.id, dockerServiceRequest({ compose: item.compose, service: item.service })),
   recent: (item, at) => containerRecentRef(at.projectId, { compose: item.compose, service: item.service }, item.worktree),
 });

@@ -6,7 +6,7 @@ import type { ToolViewItem } from "@shared/palette/aiOpen";
 import { TRASH_VIEW_NAME } from "@shared/projects/viewNames";
 import { definePoint } from "@/foundation/ui/points";
 import type { RecentRef } from "@/features/palette/ui";
-import { openSettingsAt, openViewFromPalette, projectViewOf, settingsItemRecentRef, settingsSectionRecentRef, trashItemRecentRef, viewRecentRef } from "@/features/projects/ui";
+import { openSettingsAt, openViewFromPalette, projectViewOf, settingsItemRecentRef, settingsSectionRecentRef, trashItemRecentRef, trashItemRequest, viewRecentRef } from "@/features/projects/ui";
 
 type ToolViewRequest = Extract<OpenViewRequest, { kind: "tool_view" }>;
 type SettingsRequest = Extract<OpenViewRequest, { kind: "settings" }>;
@@ -50,7 +50,7 @@ export function defineAiToolViewItem<K extends ToolViewItem["kind"]>(def: {
 /** 「ゴミ箱」の行（その行までスクロールして光らせる。戻すのは利用者） */
 export const trashAiItem = defineAiToolViewItem({
   kind: "trash_item",
-  open: (item, at) => openViewFromPalette(at.projectId, TRASH_VIEW_NAME.id, { kind: "trashItem", id: item.id }),
+  open: (item, at) => openViewFromPalette(at.projectId, TRASH_VIEW_NAME.id, trashItemRequest(item.id)),
   recent: (item, at) => trashItemRecentRef(at.projectId, item.id),
 });
 

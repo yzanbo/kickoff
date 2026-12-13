@@ -2,6 +2,10 @@
 // 番号（「0063」「63」）・名前・フォルダの名前で探し、同じ番号がいくつものプロジェクトにあれば、このウィンドウのプロジェクト（本体はツールバーのプロジェクト）のものを先にする
 import { formatTaskNumber, type TaskState } from "@shared/chat/chatTask";
 import type { TaskIndexEntry } from "@shared/tasks/types";
+import type { ToolViewOpenRequest } from "@/features/projects/ui";
+
+/** 「タスク」の画面でその 1 件を開く頼み（⌘K の行と AI の open_tool_view で同じ） */
+export const taskRequest = (number: number): ToolViewOpenRequest => ({ kind: "task", number });
 
 /** ⌘K のタスクの 1 行 */
 export interface PaletteTaskRow {

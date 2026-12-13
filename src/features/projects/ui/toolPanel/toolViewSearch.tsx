@@ -1,16 +1,18 @@
 // ⌘K の画面の中のもの（ファイル・コミット・ブランチ・DB など）の持ち主が使う、ツールパネルと同じ決まり: 探す所（このウィンドウのプロジェクトの、
-// ツールパネルの作業場所に付く画面がいま見ている作業場所。別ウィンドウは宣言した所）・最近開いたもののうちまだ開けるもの・作業場所のチップ（計算は ./toolViewSearchModel.ts）
+// ツールパネルの作業場所に付く画面がいま見ている作業場所。別ウィンドウは宣言した所）・最近開いたものとそのプロジェクトの組（まだ開けるもの）・
+// 最近開いたものの行に添えるもの・作業場所のチップ（計算は ./toolViewSearchModel.ts）
 import type { Project } from "@shared/projects/types";
 import { isUserProject } from "@shared/projects/kinds";
 import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
 import { useWindowPlace } from "@/foundation/ui/navigation/windowPlace";
 import { WorktreeChip } from "@/foundation/ui/workplace/WorktreeChip";
 import { useWorktreesOf } from "@/foundation/ui/workplace/worktreesStore";
-import { useRecentOf, type RecentEntry } from "@/features/palette/ui";
+import { useRecentOf, type PaletteItem } from "@/features/palette/ui";
+import { ProjectMark } from "@/features/projects/ui/ProjectMark";
 import { useProjects } from "@/features/projects/ui/stores/projects";
-import { useWindowProject } from "./toolBarViews";
+import { NO_PROJECT_ID, useWindowProject, useWindowProjectId } from "./toolBarViews";
 import { useAskedToolPanelWorktree } from "./toolPanelWorktreeAsk";
-import { openableRecents, searchedWorktree } from "./toolViewSearchModel";
+import { openableRecents, projectRecents, recentProjectIds, searchedWorktree, type ProjectRecent } from "./toolViewSearchModel";
 import { useToolPanelWorktree } from "./useToolPanelWorktree";
 
 /** 画面の中のものを探す所（プロジェクトと作業場所。本体の作業場所は null） */
@@ -19,8 +21,6 @@ export interface ToolPanelPlace {
   worktree: string | null;
 }
 
-/** プロジェクトがないときに hook が読む ID（どの保存の値も指さない） */
-const NO_PROJECT = -1;
 const NO_IDS: readonly number[] = [];
 
 /**
@@ -28,31 +28,41 @@ const NO_IDS: readonly number[] = [];
  * ツールパネルを描くウィンドウに聞く）。プロジェクトがない・共通なら null（共通には画面の中のものの画面がない）。聞いている間も null
  */
 export function useToolPanelPlace(): ToolPanelPlace | null {
-  const { projectsById } = useProjects();
   const place = useWindowPlace();
-  const projectId = useWindowProject();
-  const [local] = useToolPanelWorktree(projectId ?? NO_PROJECT);
+  const projectId = useWindowProjectId();
+  const project = useWindowProject();
+  const [local] = useToolPanelWorktree(projectId ?? NO_PROJECT_ID);
   const popout = isPopoutWindow();
   const asked = useAskedToolPanelWorktree(projectId, popout && place?.worktree === undefined);
-  const project = projectId === undefined ? undefined : projectsById.get(projectId);
   const worktree = searchedWorktree({ popout, declared: place?.worktree, local, asked });
   if (!project || !isUserProject(project) || worktree === undefined) return null;
   return { project, worktree };
 }
 
-/** 最近開いたもののうち、その種類でまだ開けるもの（新しい順。enabled でない間はワークツリーの一覧を読まない） */
-export function useToolViewRecents(kind: string, enabled: boolean): RecentEntry[] {
+/** 最近開いたその種類のものと、そのプロジェクトの組（新しい順。もうないプロジェクトのものは除く） */
+export function useProjectRecents(kind: string): ProjectRecent[] {
   const recents = useRecentOf(kind);
   const { projectsById } = useProjects();
-  const projectIds = enabled ? [...new Set(recents.flatMap((e) => (e.projectId === null ? [] : [e.projectId])))] : NO_IDS;
-  const worktreesOf = useWorktreesOf(projectIds);
-  if (!enabled) return [];
-  const isUser = (id: number) => {
-    const project = projectsById.get(id);
-    return project !== undefined && isUserProject(project);
-  };
-  return openableRecents(recents, { isUserProject: isUser, worktreesOf });
+  return projectRecents(recents, (id) => projectsById.get(id));
 }
+
+/** 最近開いたもののうち、その種類でまだ開けるもの（新しい順。enabled でない間はワークツリーの一覧を読まない） */
+export function useToolViewRecents(kind: string, enabled: boolean): ProjectRecent[] {
+  const recents = useProjectRecents(kind);
+  const worktreesOf = useWorktreesOf(enabled ? recentProjectIds(recents) : NO_IDS);
+  if (!enabled) return [];
+  return openableRecents(recents, worktreesOf);
+}
+
+/**
+ * 最近開いたものの行に添えるもの（最近開いたものにだけ出す印と、プロジェクトの印。worktree を渡すと、ワークツリーならそのチップ。
+ * どのプロジェクト・作業場所で開き直すかが行で分かるように）
+ */
+export const recentRowParts = (project: Project, worktree: string | null = null): Pick<PaletteItem, "recentOnly" | "hintMark" | "chips"> => ({
+  recentOnly: true,
+  hintMark: <ProjectMark project={project} />,
+  ...(worktree ? { chips: <PlaceChip projectId={project.id} worktree={worktree} /> } : {}),
+});
 
 /** 作業場所のチップ（節の見出しの「探している作業場所」と、最近開いたものの行の「開いた作業場所」。チャットの行と同じ形） */
 export function PlaceChip({ projectId, worktree }: { projectId: number; worktree: string | null }) {

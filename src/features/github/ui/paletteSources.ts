@@ -3,11 +3,11 @@
 import type { PaletteViewSource } from "@/features/palette/ui";
 import { defineAiToolViewItem } from "@/features/chat/ui";
 import { openViewFromPalette } from "@/features/projects/ui";
-import { selectCiRun } from "./ci/ciLinks";
+import { openCiRun } from "./ci/ciLinks";
 import { useCiRunSection } from "./ci/ciRunPaletteSource";
 import { useIssueSection, usePullSection } from "./githubItemPaletteSource";
 import { ciRunRecentRef, githubItemRecentRef } from "./githubPaletteModel";
-import { selectGitHubItem } from "./openGitHubItem";
+import { openGitHubItem } from "./openGitHubItem";
 import { ciView, githubView } from "./projectViews";
 
 export const githubPaletteSources: readonly PaletteViewSource[] = [
@@ -19,19 +19,13 @@ export const githubPaletteSources: readonly PaletteViewSource[] = [
 /** AI の open_tool_view で開く issue・PR（⌘K の行の ↵ と同じく、選んでから「GitHub」を開く） */
 export const githubItemAiItem = defineAiToolViewItem({
   kind: "github_item",
-  open: (item, at) => {
-    selectGitHubItem(at.projectId, { kind: item.item_kind, number: item.number });
-    openViewFromPalette(at.projectId, githubView.id);
-  },
+  open: (item, at) => openGitHubItem(at.projectId, { kind: item.item_kind, number: item.number }, () => openViewFromPalette(at.projectId, githubView.id)),
   recent: (item, at) => githubItemRecentRef(at.projectId, { kind: item.item_kind, number: item.number }),
 });
 
 /** AI の open_tool_view で開く CI の実行（⌘K の行の ↵ と同じく、選んでから「CI」を開く） */
 export const ciRunAiItem = defineAiToolViewItem({
   kind: "ci_run",
-  open: (item, at) => {
-    selectCiRun(at.projectId, item.run_id);
-    openViewFromPalette(at.projectId, ciView.id);
-  },
+  open: (item, at) => openCiRun(at.projectId, item.run_id, null, () => openViewFromPalette(at.projectId, ciView.id)),
   recent: (item, at) => ciRunRecentRef(at.projectId, item.run_id),
 });

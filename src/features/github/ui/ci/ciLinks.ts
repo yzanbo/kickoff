@@ -9,8 +9,11 @@ export function selectCiRun(projectId: number, runId: number, jobId: number | nu
   writeSetting(storage.settings.ciSelected(projectId), ciSelectedText(runId, jobId));
 }
 
-/** ツールパネルの CI で、その実行（とジョブ）を開く（開いているものは設定で共有） */
-export function openCiRun(projectId: number, runId: number, jobId: number | null = null) {
+/**
+ * CI の画面で、その実行（とジョブ）を開く（開いているものは設定で共有するので、選んでから画面を開く）。
+ * 画面の開き方は openView（省けばツールパネル。⌘K・AI のツールはツールバーのアイコンと同じ所・画面だけの別ウィンドウを渡す）
+ */
+export function openCiRun(projectId: number, runId: number, jobId: number | null = null, openView: () => void = () => openToolView(projectId, "ci")) {
   selectCiRun(projectId, runId, jobId);
-  openToolView(projectId, "ci");
+  openView();
 }

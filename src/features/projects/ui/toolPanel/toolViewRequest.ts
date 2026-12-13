@@ -27,6 +27,12 @@ export interface ToolViewOpenRequestMap {
 
 export type ToolViewOpenRequest = { [K in keyof ToolViewOpenRequestMap]: { kind: K } & ToolViewOpenRequestMap[K] }[keyof ToolViewOpenRequestMap];
 
+/** 「履歴」でコミットを選ぶ頼み（⌘K の行と AI の open_commit で同じ。worktree は作業場所のワークツリーで、本体なら null） */
+export const commitRequest = (hash: string, path: string | null, worktree: string | null): ToolViewOpenRequest => ({ kind: "commit", commit: { hash, path, ...(worktree ? { worktree } : {}) } });
+
+/** 「ゴミ箱」でその行を光らせる頼み（⌘K の行と AI の open_tool_view で同じ） */
+export const trashItemRequest = (id: string): ToolViewOpenRequest => ({ kind: "trashItem", id });
+
 /** 頼みのものがある作業場所（本体・作業場所を持たないものは undefined） */
 export function requestWorktree(request: ToolViewOpenRequest): string | undefined {
   if (request.kind === "file") return request.file.worktree;

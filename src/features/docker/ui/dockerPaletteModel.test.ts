@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { DockerCompose, DockerList, DockerServiceInfo } from "@shared/docker/types";
-import { containerRecentRef, containerTargetOf, dockerServiceMark, dockerServicesOf, findDockerService } from "./dockerPaletteModel";
+import { containerRecentRef, containerTargetOf, dockerServiceMark, dockerServiceRequest, dockerServicesOf, findDockerService } from "./dockerPaletteModel";
 
 const svc = (name: string): DockerServiceInfo => ({ name, image: "postgres", profiles: [], published: [], containers: [], oneoffs: [], mark: "none", running: 0, db_kind: null });
 const compose = (key: string, services: string[], worktree: string | null = null): DockerCompose => ({
@@ -60,4 +60,8 @@ test("findDockerService: 同じ名前のサービスも compose で見分け、�
 test("dockerServiceMark: 画面の行の目印と最近開いたものの id は同じ値", () => {
   const target = { compose: MAIN, service: "db" };
   assert.equal(containerRecentRef(1, target, null).id, dockerServiceMark(target));
+});
+
+test("dockerServiceRequest: compose のキーとサービスの名前で「Docker」の行を指す頼み", () => {
+  assert.deepEqual(dockerServiceRequest({ compose: WT, service: "db" }), { kind: "dockerService", compose: WT, service: "db" });
 });

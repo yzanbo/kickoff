@@ -1,20 +1,43 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { RecentEntry } from "@/features/palette/ui";
 import type { GitWorktree } from "@shared/foundation/workplace";
-import { openableRecents, searchedWorktree } from "./toolViewSearchModel";
+import { makeProject } from "@shared/projects/testing";
+import type { RecentEntry } from "@/features/palette/ui";
+import { openableRecents, projectRecents, recentProjectIds, searchedWorktree } from "./toolViewSearchModel";
 
 const entry = (id: string, projectId: number | null, worktree?: string): RecentEntry => ({ kind: "file", id, projectId, ...(worktree ? { worktree } : {}), at: 1, weight: 1 });
 const tree = (path: string, extra: Partial<GitWorktree> = {}): GitWorktree => ({ path, root: path, branch: "feat/x", head: "abc", main: false, locked: false, prunable: false, folder_missing: false, ...extra });
+const projects = new Map([makeProject(1), makeProject(2), makeProject(9, { kind: "common" })].map((p) => [p.id, p]));
 
-test("openableRecents: プロジェクトのないもの・共通のもの・片付けたワークツリーのものを除く（一覧を読む前は除かない）", () => {
-  const entries = [entry("main", 1), entry("wt", 1, "/wt"), entry("gone", 1, "/gone"), entry("missing", 1, "/missing"), entry("common", 9), entry("deleted", 7), entry("nothing", null), entry("unknown", 2, "/wt2")];
-  const lists = new Map<number, GitWorktree[]>([[1, [tree("/repo", { main: true }), tree("/wt"), tree("/missing", { folder_missing: true })]]]);
-  const kept = openableRecents(entries, { isUserProject: (id) => id === 1 || id === 2, worktreesOf: (id) => lists.get(id) });
+test("projectRecents: 最近開いたものをプロジェクトと組にする（プロジェクトのないもの・もうないプロジェクトのものは除き、新しい順のまま）", () => {
+  const paired = projectRecents([entry("a", 2), entry("none", null), entry("deleted", 7), entry("b", 1)], (id) => projects.get(id));
   assert.deepEqual(
-    kept.map((e) => e.id),
+    paired.map((r) => [r.entry.id, r.project.id]),
+    [
+      ["a", 2],
+      ["b", 1],
+    ],
+  );
+});
+
+test("openableRecents: 共通のもの・片付けたワークツリーのものを除く（一覧を読む前は除かない）", () => {
+  const entries = [entry("main", 1), entry("wt", 1, "/wt"), entry("gone", 1, "/gone"), entry("missing", 1, "/missing"), entry("common", 9), entry("unknown", 2, "/wt2")];
+  const lists = new Map<number, GitWorktree[]>([[1, [tree("/repo", { main: true }), tree("/wt"), tree("/missing", { folder_missing: true })]]]);
+  const kept = openableRecents(
+    projectRecents(entries, (id) => projects.get(id)),
+    (id) => lists.get(id),
+  );
+  assert.deepEqual(
+    kept.map((r) => r.entry.id),
     ["main", "wt", "unknown"],
   );
+});
+
+test("recentProjectIds: 探しているプロジェクトを先に、最近開いたもののプロジェクトを 1 つずつ", () => {
+  const recents = projectRecents([entry("a", 2), entry("b", 1), entry("c", 2)], (id) => projects.get(id));
+  assert.deepEqual(recentProjectIds(recents, projects.get(1)), [1, 2]);
+  assert.deepEqual(recentProjectIds(recents), [2, 1]);
+  assert.deepEqual(recentProjectIds([], null), []);
 });
 
 test("searchedWorktree: 中身の作業場所を宣言した別ウィンドウはそれ、本体はこのウィンドウのツールパネル、ほかの別ウィンドウは聞いた作業場所（届くまで分からない）", () => {

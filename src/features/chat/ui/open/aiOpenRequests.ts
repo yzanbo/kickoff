@@ -8,7 +8,7 @@ import { canPopout, openPopout } from "@/foundation/ui/navigation/popout";
 import { open } from "@/foundation/ui/navigation/open";
 import { changesTab, fileTab, openTab, reopenOf } from "@/features/panel/ui";
 import { inDesktopApp } from "@/foundation/ui/lib/desktopApp";
-import { isCommonProjectId, openToolView } from "@/features/projects/ui";
+import { commitRequest, isCommonProjectId, openToolView } from "@/features/projects/ui";
 import { recordAiOpened } from "./aiOpenRecents";
 import { openAiSettings, openAiToolView } from "./aiToolViewItems";
 
@@ -63,7 +63,7 @@ function openRequested(request: OpenViewRequest) {
   }
   if (request.kind === "file" || request.kind === "diff") return openWorkFile(request);
   // コミットは、そのプロジェクトのツールパネルの履歴（チャットの右の欄・別ウィンドウには開かない。作業場所はツールパネルが切り替える）
-  if (request.kind === "commit") return openToolView(request.project_id, "history", { kind: "commit", commit: { hash: request.hash, path: request.path, ...(request.worktree ? { worktree: request.worktree } : {}) } });
+  if (request.kind === "commit") return openToolView(request.project_id, "history", commitRequest(request.hash, request.path, request.worktree));
   // ツールパネルの画面とその 1 件・設定（palette の open_tool_view・open_settings。ツールバーのアイコン・⌘K と同じ所に開く）
   if (request.kind === "tool_view") return openAiToolView(request);
   if (request.kind === "settings") return openAiSettings(request);

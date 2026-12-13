@@ -7,7 +7,7 @@ import { ProjectMark } from "./ProjectMark";
 import { openSettingsAt } from "./settings/openProjectSettings";
 import { settingsRows, type SettingsRow } from "./settingsRowsModel";
 import { useProjects } from "./stores/projects";
-import { useWindowProject } from "./toolPanel/toolBarViews";
+import { useWindowProjectId } from "./toolPanel/toolBarViews";
 
 const NONE: readonly PaletteItem[] = [];
 
@@ -17,7 +17,7 @@ const openRow = ({ projectId, section, item }: SettingsRow): void => openSetting
 export function useSettingsItems(enabled: boolean): readonly PaletteItem[] {
   // hook の値は受けてから並べる（hook を関数の引数の中で呼ぶと React Compiler が行を覚えず、描くたびに新しい行を返して ⌘K が描き直しを繰り返す）
   const { projects, projectsById } = useProjects();
-  const projectId = useWindowProject();
+  const projectId = useWindowProjectId();
   if (!enabled) return NONE;
   const sections = settingsSections.items();
   const named = projects.map((p) => ({ id: p.id, name: p.name, common: isCommonProject(p) }));

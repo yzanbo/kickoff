@@ -2,7 +2,7 @@
 import type { PaletteViewSource } from "@/features/palette/ui";
 import { defineAiToolViewItem } from "@/features/chat/ui";
 import { openViewFromPalette } from "@/features/projects/ui";
-import { branchRecentRef } from "./gitPaletteModel";
+import { branchRecentRef, branchRequest } from "./gitPaletteModel";
 import { useBranchSection, useCommitSection } from "./paletteSource";
 import { historyView } from "./projectViews";
 
@@ -15,6 +15,6 @@ export const branchPaletteSource: PaletteViewSource = { id: "branches", label: "
 /** AI の open_tool_view で開くブランチ（⌘K の行の ↵ と同じく「履歴」で選ぶ。作業場所は頼んだチャットの作業場所） */
 export const branchAiItem = defineAiToolViewItem({
   kind: "branch",
-  open: (item, at) => openViewFromPalette(at.projectId, historyView.id, { kind: "branch", name: item.name, ...(at.worktree ? { worktree: at.worktree } : {}) }),
+  open: (item, at) => openViewFromPalette(at.projectId, historyView.id, branchRequest(item.name, at.worktree)),
   recent: (item, at) => branchRecentRef(at.projectId, item.name, at.worktree),
 });

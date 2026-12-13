@@ -37,6 +37,9 @@ export interface PaletteSection {
   unread?: number | null;
 }
 
+/** 空の節（OFF の間・探す所がないときに返す。いつも同じ値なので、⌘K が受け直さない） */
+export const EMPTY_SECTION: PaletteSection = { items: [] };
+
 /**
  * 画面の中のもので探す対象（ファイル・コミットなど）: 節を返す hook（enabled の間だけ読み込む）。打った言葉が 2 文字以上のときだけ、名前の行の下に
  * 種類ごとの見出しを付けて出す（query はそれより短ければ空。サーバーに聞く対象は空なら聞かない。絞り込みと点数は ⌘K がする）。

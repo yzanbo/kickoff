@@ -1,7 +1,9 @@
-// ⌘K の「DB のテーブル」「DB の接続」の計算（最近開いたものの ID の組み立てと読み戻し・探す元から開けるテーブルの並び・AI のツールが SQL を開いた接続の形）。React に依らない
+// ⌘K の「DB のテーブル」「DB の接続」の計算（最近開いたものの ID の組み立てと読み戻し・「DB」の画面で開く頼み・探す元から開けるテーブルの並び・
+// AI のツールが SQL を開いた接続の形）。React に依らない
 import type { OpenViewRequest } from "@shared/chat/openView";
 import { DB_OBJECT_KINDS, type DbObjectKind, type DbObjectPath } from "@shared/database/types";
 import type { RecentRef } from "@/features/palette/ui";
+import type { ToolViewOpenRequest } from "@/features/projects/ui";
 import type { DbFindSource } from "./client/dbFind";
 
 /** ⌘K から開く DB のテーブル・ビュー 1 つ */
@@ -22,6 +24,12 @@ export const dbTableRecentRef = (projectId: number, t: DbTableTarget, worktree: 
   projectId,
   worktree,
 });
+
+/** 「DB」の画面でその接続を選ぶ頼み（⌘K の行と AI の open_tool_view で同じ。作業場所は本体なら null） */
+export const dbConnectionRequest = (connectionId: number, worktree: string | null): ToolViewOpenRequest => ({ kind: "dbConnection", connectionId, ...(worktree ? { worktree } : {}) });
+
+/** 「DB」の画面でそのテーブル・ビューのタブを開く頼み（⌘K の行と AI の open_tool_view で同じ。作業場所は本体なら null） */
+export const dbTableRequest = (table: DbTableTarget, worktree: string | null): ToolViewOpenRequest => ({ kind: "dbTable", table, ...(worktree ? { worktree } : {}) });
 
 /** AI の open_tool_view が指したテーブル・ビュー（コアが引いた接続・場所・名前） */
 export const dbTableTargetOf = (item: { connection_id: number; database: string | null; schema: string | null; name: string; object: DbObjectKind }): DbTableTarget => ({

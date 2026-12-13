@@ -1,7 +1,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { makeChat } from "@shared/chat/testing";
-import { aiOpenedSqlRecent, dbConnectionIdOf, dbConnectionRecentRef, dbTableOf, dbTableRecentRef, dbTablesOf, dbTableTargetOf, type DbTableTarget } from "./dbPaletteModel";
+import { aiOpenedSqlRecent, dbConnectionIdOf, dbConnectionRecentRef, dbConnectionRequest, dbTableOf, dbTableRecentRef, dbTableRequest, dbTablesOf, dbTableTargetOf, type DbTableTarget } from "./dbPaletteModel";
 
 test("DB の接続・テーブルの最近開いたものは、ID から接続とテーブルを読み戻せる（名前にコロンや引用符があっても）", () => {
   const connection = dbConnectionRecentRef(3, 12, "/repo/wt");
@@ -63,4 +63,11 @@ test("AI の open_tool_view が指したテーブル（コアの形）は ⌘K �
   const target = dbTableTargetOf({ connection_id: 4, database: "app", schema: null, name: "orders", object: "view" });
   assert.deepEqual(target, { connectionId: 4, path: { database: "app", schema: null }, name: "orders", object: "view" });
   assert.deepEqual(dbTableOf(dbTableRecentRef(3, target, "/repo/wt")), target);
+});
+
+test("「DB」の画面で開く頼み: 接続・テーブルを指し、本体なら作業場所を省く", () => {
+  const table: DbTableTarget = { connectionId: 4, path: { database: "app", schema: null }, name: "orders", object: "view" };
+  assert.deepEqual(dbConnectionRequest(4, null), { kind: "dbConnection", connectionId: 4 });
+  assert.deepEqual(dbConnectionRequest(4, "/wt"), { kind: "dbConnection", connectionId: 4, worktree: "/wt" });
+  assert.deepEqual(dbTableRequest(table, "/wt"), { kind: "dbTable", table, worktree: "/wt" });
 });

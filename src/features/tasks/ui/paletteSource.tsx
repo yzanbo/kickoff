@@ -3,10 +3,10 @@
 // ⌘↵ は「タスク」の画面だけの別ウィンドウでその 1 件を開く（本体のツールパネルは動かさない）
 import type { PaletteItem } from "@/features/palette/ui";
 import { TaskStateBadge } from "@/features/chat/ui";
-import { openViewFromPalette, ProjectMark, useProjects, useWindowProject, viewWindowOpener } from "@/features/projects/ui";
+import { ProjectMark, useProjects, useWindowProjectId, viewRowOpeners } from "@/features/projects/ui";
 import { tasksView } from "./projectViews";
 import { useTaskIndex } from "./stores";
-import { paletteTaskRows } from "./taskPaletteModel";
+import { paletteTaskRows, taskRequest } from "./taskPaletteModel";
 import { taskRecentRef } from "./taskRecent";
 
 const NONE: readonly PaletteItem[] = [];
@@ -15,14 +15,13 @@ const NONE: readonly PaletteItem[] = [];
 export function useTaskItems(enabled: boolean): readonly PaletteItem[] {
   // hook の値は受けてから並べる（hook を関数の引数の中で呼ぶと React Compiler が行を覚えず、描くたびに新しい行を返す）
   const { projectsById } = useProjects();
-  const windowProject = useWindowProject();
+  const windowProjectId = useWindowProjectId();
   const index = useTaskIndex(enabled).data;
   if (!enabled || !index) return NONE;
   const Icon = tasksView.icon;
-  return paletteTaskRows(index, (id) => projectsById.has(id), windowProject).flatMap((row): PaletteItem[] => {
+  return paletteTaskRows(index, (id) => projectsById.has(id), windowProjectId).flatMap((row): PaletteItem[] => {
     const project = projectsById.get(row.projectId);
     if (!project) return [];
-    const request = { kind: "task" as const, number: row.number };
     return [
       {
         key: row.key,
@@ -35,8 +34,7 @@ export function useTaskItems(enabled: boolean): readonly PaletteItem[] {
         icon: <Icon size={15} />,
         recent: taskRecentRef(row.projectId, row.number),
         exactFirst: row.exactFirst,
-        run: () => openViewFromPalette(row.projectId, tasksView.id, request),
-        openInWindow: viewWindowOpener(project, tasksView.id, { request }),
+        ...viewRowOpeners(project, tasksView.id, taskRequest(row.number)),
       },
     ];
   });

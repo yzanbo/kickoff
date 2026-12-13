@@ -26,9 +26,9 @@ export function splitPath(path: string): { name: string; dir: string } {
 }
 
 /**
- * 最近開いたファイルのうち行を作るもの（まだ開けるものは projects の openableRecents で絞ってある）。いま探している作業場所のものは、
+ * 最近開いたファイル（とそのプロジェクトの組）のうち行を作るもの（まだ開けるものは projects の useToolViewRecents で絞ってある）。いま探している作業場所のものは、
  * 一覧にないもの（消したファイル）を除く（ほかの作業場所の一覧は読まないので確かめない）
  */
-export function recentFilesToShow(entries: readonly RecentEntry[], current: { projectId: number; worktree: string | null; files: ReadonlySet<string> } | null): RecentEntry[] {
-  return entries.filter((e) => !current || e.projectId !== current.projectId || (e.worktree ?? null) !== current.worktree || current.files.has(e.id));
+export function recentFilesToShow<T extends { entry: RecentEntry }>(recents: readonly T[], current: { projectId: number; worktree: string | null; files: ReadonlySet<string> } | null): T[] {
+  return recents.filter(({ entry: e }) => !current || e.projectId !== current.projectId || (e.worktree ?? null) !== current.worktree || current.files.has(e.id));
 }

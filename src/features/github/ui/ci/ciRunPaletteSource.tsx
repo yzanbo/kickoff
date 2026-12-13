@@ -7,18 +7,15 @@ import { CI_PALETTE_PAGE_SIZE, CI_PALETTE_PAGES, type CiRun } from "@shared/gith
 import type { Project } from "@shared/projects/types";
 import { useCursorPages, useQuery } from "@/foundation/ui/query";
 import { inDesktopApp } from "@/foundation/ui/lib/desktopApp";
-import { matchedCount, type PaletteItem, type PaletteSection } from "@/features/palette/ui";
-import { openViewFromPalette, ProjectMark, useProjects, useToolPanelPlace, useToolViewRecents, viewWindowOpener } from "@/features/projects/ui";
+import { EMPTY_SECTION, matchedCount, type PaletteItem, type PaletteSection } from "@/features/palette/ui";
+import { NO_PROJECT_ID, recentProjectIds, recentRowParts, useToolPanelPlace, useToolViewRecents, viewRowOpeners } from "@/features/projects/ui";
 import { githubPaletteApi } from "@/features/github/ui/api/palette";
 import { CheckStateIcon } from "@/features/github/ui/CheckStateIcon";
 import { GITHUB_OFFLINE_NOTE } from "@/features/github/ui/githubItemPaletteSource";
 import { CI_RUN_RECENT, ciPalettePage, ciRest, ciRunIdOfRecent, ciRunRecentRef, ciRunText, uniqueRuns } from "@/features/github/ui/githubPaletteModel";
 import { ciView } from "@/features/github/ui/projectViews";
-import { selectCiRun } from "./ciLinks";
+import { openCiRun } from "./ciLinks";
 
-const EMPTY: PaletteSection = { items: [] };
-/** プロジェクトがないときに読む ID（どこも指さない。そのときは取りに行かない） */
-const NO_PROJECT = -1;
 /** 読む上限の頁で止まったときの見出しの右の注意 */
 const CI_LIMIT_NOTE = `新しい ${(CI_PALETTE_PAGES * CI_PALETTE_PAGE_SIZE).toLocaleString("ja-JP")} 件の実行の中から`;
 
@@ -28,54 +25,43 @@ const sameRun = (a: CiRun, b: CiRun) => a.id === b.id;
 
 /** 実行の 1 行（recent は最近開いたものにだけ出す行） */
 function runRow(project: Project, run: CiRun, recent: boolean): PaletteItem {
-  const inWindow = viewWindowOpener(project, ciView.id);
+  // 選んでから画面を開く（開いているものは設定で共有するので、↵ も ⌘↵ も同じ選び方）
+  const { run: openHere, openInWindow } = viewRowOpeners(project, ciView.id);
   return {
     key: `ciRun:${project.id}:${run.id}`,
     label: run.title,
     ...ciRunText(run),
     icon: <CheckStateIcon ci state={run.state} size={15} />,
     recent: ciRunRecentRef(project.id, run.id),
-    run: () => {
-      selectCiRun(project.id, run.id);
-      openViewFromPalette(project.id, ciView.id);
-    },
-    ...(inWindow
-      ? {
-          openInWindow: () => {
-            selectCiRun(project.id, run.id);
-            inWindow();
-          },
-        }
-      : {}),
-    ...(recent ? { recentOnly: true, hintMark: <ProjectMark project={project} /> } : {}),
+    run: () => openCiRun(project.id, run.id, null, openHere),
+    openInWindow: openInWindow && (() => openCiRun(project.id, run.id, null, openInWindow)),
+    ...(recent ? recentRowParts(project) : {}),
   };
 }
 
 /** 最近開いた実行（プロジェクトごとに ID で引く。引けなければそのプロジェクトのものは出さない） */
 function useRecentRunRows(on: boolean): PaletteItem[] {
   const recents = useToolViewRecents(CI_RUN_RECENT, on);
-  const { projectsById } = useProjects();
-  const refs = recents.flatMap((e) => {
-    const runId = ciRunIdOfRecent(e);
-    return runId !== null && e.projectId !== null ? [{ projectId: e.projectId, runId }] : [];
+  const refs = recents.flatMap(({ entry, project }) => {
+    const runId = ciRunIdOfRecent(entry);
+    return runId !== null ? [{ project, runId }] : [];
   });
-  const ids = [...new Set(refs.map((r) => r.projectId))];
+  const ids = recentProjectIds(refs);
   const { data } = useQuery(
-    refs.length > 0 ? ["ci-palette-recent-runs", ...refs.map((r) => `${r.projectId}:${r.runId}`)] : null,
+    refs.length > 0 ? ["ci-palette-recent-runs", ...refs.map((r) => `${r.project.id}:${r.runId}`)] : null,
     () =>
       Promise.all(
         ids.map(async (id) => {
-          const mine = refs.filter((r) => r.projectId === id).map((r) => r.runId);
+          const mine = refs.filter((r) => r.project.id === id).map((r) => r.runId);
           return [id, await githubPaletteApi.ciLookup(id, mine).then((s) => s.runs, () => [])] as const;
         }),
       ),
     { keepPrevious: true },
   );
   const found = new Map(data ?? []);
-  return refs.flatMap(({ projectId, runId }) => {
-    const project = projectsById.get(projectId);
-    const run = found.get(projectId)?.find((r) => r.id === runId);
-    return project && run ? [runRow(project, run, true)] : [];
+  return refs.flatMap(({ project, runId }) => {
+    const run = found.get(project.id)?.find((r) => r.id === runId);
+    return run ? [runRow(project, run, true)] : [];
   });
 }
 
@@ -93,7 +79,7 @@ export function useCiRunSection(enabled: boolean, query: string, wanted: number)
   const on = enabled && inDesktopApp();
   const place = useToolPanelPlace();
   const project = on ? (place?.project ?? null) : null;
-  const id = project?.id ?? NO_PROJECT;
+  const id = project?.id ?? NO_PROJECT_ID;
   const { data: seen } = useQuery(project ? ["ci-palette-seen", id] : null, () => githubPaletteApi.ciSeen(id));
   const q = query.trim();
   const pages = useQuery(project && seen?.repo ? ["ci-palette-pages", id] : null, () => githubPaletteApi.ciPage(id, 1).then(ciPalettePage), { enabled: q !== "" });
@@ -108,7 +94,7 @@ export function useCiRunSection(enabled: boolean, query: string, wanted: number)
   });
   useEffect(() => loadIfShort(), [canLoad, page, seen, query, wanted]);
   const recentRows = useRecentRunRows(on);
-  if (!on) return EMPTY;
+  if (!on) return EMPTY_SECTION;
   const rows = project && q !== "" ? runsToMatch(page?.items ?? NO_RUNS, seen?.runs ?? NO_RUNS).map((run) => runRow(project, run, false)) : [];
   const matched = rows.length > 0 ? matchedCount(rows, query) : 0;
   const rest = page && q !== "" ? ciRest(page, matched, wanted) : null;

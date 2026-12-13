@@ -3,7 +3,7 @@ import { test } from "vitest";
 import type { RecentEntry } from "@/features/palette/ui";
 import { aiOpenedFileRecent, diffRecentRef, fileRecentRef, recentFilesToShow, splitPath } from "./filePaletteModel";
 
-const opened = (projectId: number, path: string, worktree: string | null): RecentEntry => ({ ...fileRecentRef(projectId, path, worktree), at: 1, weight: 1 });
+const opened = (projectId: number, path: string, worktree: string | null): { entry: RecentEntry } => ({ entry: { ...fileRecentRef(projectId, path, worktree), at: 1, weight: 1 } });
 
 test("fileRecentRef・diffRecentRef: id はパスのまま（: があってもそのまま）で、プロジェクトは自分の欄に持つ", () => {
   assert.deepEqual(fileRecentRef(3, "docs/a:b.md", "/wt"), { kind: "file", id: "docs/a:b.md", projectId: 3, worktree: "/wt" });
@@ -19,7 +19,7 @@ test("recentFilesToShow: いま探している作業場所のものは一覧に�
   const entries = [opened(1, "a.ts", null), opened(1, "gone.ts", null), opened(1, "gone.ts", "/wt"), opened(2, "gone.ts", null)];
   const kept = recentFilesToShow(entries, { projectId: 1, worktree: null, files: new Set(["a.ts"]) });
   assert.deepEqual(
-    kept.map((e) => `${e.projectId}:${e.id}@${e.worktree ?? ""}`),
+    kept.map(({ entry: e }) => `${e.projectId}:${e.id}@${e.worktree ?? ""}`),
     ["1:a.ts@", "1:gone.ts@/wt", "2:gone.ts@"],
   );
   // 一覧を読む前は除かない
