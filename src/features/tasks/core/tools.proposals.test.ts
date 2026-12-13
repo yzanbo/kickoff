@@ -208,7 +208,7 @@ test("共通のチャット: ほかのプロジェクトのタスクを読め、
   await assert.rejects(own.call("list_tasks", { project: "共通" }), /プロジェクトのチャットからは、ほかのプロジェクトを指せません/);
 });
 
-test("共通のチャット: ほかのプロジェクトのタスクは番号の前にプロジェクトの名前を付けて伝え（ツールの結果・送るたびの確かめ）、共通のタスクは番号だけ", async () => {
+test("共通のチャット: ほかのプロジェクトのタスクは番号の前にプロジェクトの名前を付けて伝え（ツールの結果・指示に添える確かめ）、共通のタスクは番号だけ", async () => {
   const t = setupTools();
   const { api, store, provider, create, addStep, chatWithTools } = t;
   const common = store.projects.create({ name: "共通", repo_path: tempDir(), provider: "claude", kind: "common" });
@@ -222,7 +222,7 @@ test("共通のチャット: ほかのプロジェクトのタスクは番号の
   await assert.rejects(call("check_step", { number: n, step_id: 999, project: "p" }), /タスク p 0001「設計」にステップ ID 999 はありません/);
   assert.match(await call("edit_task", { kind: "add_step", number: own, text: "まとめる" }), /^タスク 0001「共通の作業」の実行のリストにステップ「まとめる」/);
 
-  // 送るたびの指示に添える確かめも、ほかのプロジェクトのものは名前を付ける
+  // 指示に添える確かめも、ほかのプロジェクトのものは名前を付ける
   await api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: "続き" } });
   await untilIdle(t, chatId);
   assert.match(provider.lastTurnContext ?? "", new RegExp(`  - タスク p 0001 の「実行待ちにする」（確かめ ID: ${proposalIdOf(proposed)}）`));

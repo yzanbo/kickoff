@@ -45,7 +45,7 @@ function setupPrompt() {
   return { ...t, projectId, create, link, start, send, call, accept, compact, linkedChat };
 }
 
-test("タスクにつながったチャットには、送るたびに指示に添える文脈でタスクの中身・使い方を伝え（続きのセッションにも届くよう、システムプロンプトには入れない）、つながっていないチャット・手で圧縮する実行には添えない", async () => {
+test("タスクにつながったチャットには、指示に添える文脈でタスクの中身・使い方を伝え（続きのセッションにも届くよう、システムプロンプトには入れない）、つながっていないチャット・手で圧縮する実行には添えない", async () => {
   const { api, projectId, provider, runner, create, link, start, send } = setupPrompt();
   const n = await create("設計");
   await api("POST /api/projects/:projectId/tasks/:number/steps", { params: { projectId, number: n }, body: { text: "調べる" } });
