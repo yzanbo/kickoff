@@ -5,7 +5,9 @@ import { idParam, type Param } from "@/foundation/core/http/implement";
 import { requireProject } from "@/foundation/core/http/lookups";
 import type { Kernel } from "@/foundation/core/kernel";
 import { isInside, realPathLoose } from "@/foundation/core/system/paths";
+import type { PaletteApi } from "@/features/palette/core/index";
 import type { TrashApi } from "@/features/trash/core/index";
+import { trashAiItems } from "./paletteItems";
 import { projectRoutes } from "./routes";
 import { changeOwnedProjectFolder, type NoteFolderName, type ProjectHooks, type ProjectsCtx, type ProjectTrashChoice } from "./service";
 import { createProjectStore, type ProjectStore } from "./db/projects";
@@ -17,6 +19,8 @@ export { compactPrompt } from "./schemas";
 
 export interface ProjectsDeps {
   trash: TrashApi;
+  /** Kickoff の中を探して開く AI のツール（下の palette。ゴミ箱の中身を登録する） */
+  palette: Pick<PaletteApi, "addAiItems">;
   /** 新しいプロジェクトのノートのフォルダ名（notes の決まり。組み立てが渡す） */
   noteFolderName: NoteFolderName;
 }
@@ -49,6 +53,8 @@ export interface ProjectsApi {
 export function createProjects(k: Kernel, deps: ProjectsDeps): CoreFeature<ProjectsApi> {
   const store = createProjectStore(k.db, (e) => k.bus.publish(e));
   deps.trash.addOriginResolver((origin) => store.list().find((p) => isInside(realPathLoose(p.repo_path), origin))?.id ?? null);
+  // AI の探すツール・画面を開くツールに、ゴミ箱の中身を渡す（ゴミ箱の画面を出すのは projects）
+  deps.palette.addAiItems(trashAiItems({ list: (id) => deps.trash.list(id), repoPath: (id) => store.get(id)?.repo_path ?? null }));
   const busyChecks: ProjectHooks["isBusy"][] = [];
   const updated: ProjectHooks["afterUpdate"][] = [];
   const repoMoved: ProjectHooks["afterRepoMove"][] = [];

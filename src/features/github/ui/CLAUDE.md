@@ -12,7 +12,7 @@
 | `MergeDialog`・`githubCheckout.ts`・`GitHubReview.tsx` | 書く操作 |
 | `ci/`・`prNotice/` | CI の画面・PR の知らせ（`prNotice/CLAUDE.md`）。ほかの機能は行き先 `githubItem`・`ciRun` で開く |
 | `allGitHub/` | 全 GitHub の画面（並び `allGitHubModel.ts`） |
-| `paletteSources.ts`・`githubItemPaletteSource.tsx`・`ci/ciRunPaletteSource.tsx` | ⌘K の PR・Issue・CI の実行の節（計算は `githubPaletteModel.ts`、API は `api/palette.ts`） |
+| `paletteSources.ts`・`githubItemPaletteSource.tsx`・`ci/ciRunPaletteSource.tsx` | ⌘K の PR・Issue・CI の実行の節（計算は `githubPaletteModel.ts`、API は `api/palette.ts`）と AI の `open_tool_view` の開き方（`githubItemAiItem`・`ciRunAiItem`） |
 
 ## 決まり
 

@@ -2,13 +2,14 @@
 import type { SettingsItemName, SettingsSectionName } from "@shared/settings/settingsNames";
 import { TASK_PROMPT_KIND_LABELS, type TaskPromptKind } from "./prompts";
 
-export const TASK_PROMPT_SECTION_NAME = { scope: "project", id: "tasks", label: "タスクの頼み方", words: ["たすくのたのみかた", "tanomikata", "task", "tasks", "prompt"] } as const satisfies SettingsSectionName;
+export const TASK_PROMPT_SECTION_NAME = { scope: "project", id: "tasks", common: true, label: "タスクの頼み方", words: ["たすくのたのみかた", "tanomikata", "task", "tasks", "prompt"] } as const satisfies SettingsSectionName;
 
 /** 「タスクの頼み方」の節が自分で描く、種類ごとの頼み方の欄（画面の上から順。名前は欄の名前「「<ボタンの名前>」の頼み方」。共通の設定にも出す） */
 const taskPrompt = (kind: TaskPromptKind, words: readonly string[]): SettingsItemName => ({
   scope: "project",
   section: "tasks",
   id: `tasks.${kind}Prompt`,
+  common: true,
   label: `「${TASK_PROMPT_KIND_LABELS[kind]}」の頼み方`,
   words,
 });

@@ -4,6 +4,7 @@
 
 ## 地図
 - `core/service.ts`: 登録 `connections`・つなぐ先 `target`・木 `browse`・SQL のタブ `sqlTabs`・AI の SQL `aiQuery`・金庫 `secrets`。`core/workerClient.ts`（`DbWorkerClient`）
+- `core/paletteItems.ts`: palette の `open_tool_view` が指す接続・テーブル（見せない接続は名前を出さずに断る。テーブルはそのチャットの作業場所でつないで引く）
 - 画面（`ui/`）の地図と落とし穴は `ui/CLAUDE.md`
 
 ## 決まり

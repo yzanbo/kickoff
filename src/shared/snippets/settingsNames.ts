@@ -2,7 +2,7 @@
 import type { SettingsItemName, SettingsSectionName } from "@shared/settings/settingsNames";
 
 export const SNIPPETS_SECTION_NAME = { scope: "app", id: "snippets", label: "定型文", words: ["ていけいぶん", "teikeibun", "snippet", "snippets", "template", "テンプレート"] } as const satisfies SettingsSectionName;
-export const PROJECT_SNIPPETS_SECTION_NAME = { scope: "project", id: "snippets", label: "定型文", words: ["ていけいぶん", "teikeibun", "snippet", "snippets", "template", "テンプレート"] } as const satisfies SettingsSectionName;
+export const PROJECT_SNIPPETS_SECTION_NAME = { scope: "project", id: "snippets", common: true, label: "定型文", words: ["ていけいぶん", "teikeibun", "snippet", "snippets", "template", "テンプレート"] } as const satisfies SettingsSectionName;
 /** アプリの設定の「表示」の欄 */
 export const SNIPPET_ROW_ITEM_NAME = { scope: "app", section: "display", id: "snippets.row", label: "定型文の列", words: ["ていけいぶんのれつ", "teikeibun", "snippet", "snippets", "row"] } as const satisfies SettingsItemName;
 
@@ -22,6 +22,7 @@ export const SNIPPET_LIST_ITEM_NAMES = {
     scope: "project",
     section: "snippets",
     id: "snippets.projectList",
+    common: true,
     label: "定型文を追加",
     words: ["ていけいぶんをついか", "ついか", "tsuika", "add snippet", "new snippet", "edit", "へんしゅう"],
   },

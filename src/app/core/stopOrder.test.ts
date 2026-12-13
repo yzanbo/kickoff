@@ -19,5 +19,5 @@ test("組み立てた機能を止める順: 通知 → エージェント（チ�
   const recorded = features.map((f) => ({ ...f, stop: async () => (order.push(f.name), await f.stop?.()) }));
   await stopFeatures(k, recorded);
   const rest = ["ports", "browser", "terminal", "database", "tasks", "notes", "github", "worktrees", "docker", "git", "files", "projectTrust", "queue", "workplaceMove", "providerSwitch", "remoteImages", "visuals", "childChats", "subagents", "compact", "guard"];
-  assert.deepEqual(order, ["notifications", "chat", "streams", ...rest, "devices", "voice", "userView", "snippets", "attachments", "ai", "groups", "projects", "trash", "settings"]);
+  assert.deepEqual(order, ["notifications", "chat", "streams", ...rest, "devices", "voice", "userView", "snippets", "attachments", "ai", "groups", "projects", "trash", "palette", "settings"]);
 });

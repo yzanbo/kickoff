@@ -1,7 +1,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { makeChat } from "@shared/chat/testing";
-import { aiOpenedSqlRecent, dbConnectionIdOf, dbConnectionRecentRef, dbTableOf, dbTableRecentRef, dbTablesOf, type DbTableTarget } from "./dbPaletteModel";
+import { aiOpenedSqlRecent, dbConnectionIdOf, dbConnectionRecentRef, dbTableOf, dbTableRecentRef, dbTablesOf, dbTableTargetOf, type DbTableTarget } from "./dbPaletteModel";
 
 test("DB の接続・テーブルの最近開いたものは、ID から接続とテーブルを読み戻せる（名前にコロンや引用符があっても）", () => {
   const connection = dbConnectionRecentRef(3, 12, "/repo/wt");
@@ -57,4 +57,10 @@ test("aiOpenedSqlRecent: AI が SQL のタブを開いた接続は、頼んだ�
   assert.deepEqual(aiOpenedSqlRecent({ kind: "sql", project_id: 5, connection_id: 7, sql: "select 1", lineage }), dbConnectionRecentRef(5, 7, "/wt"));
   assert.deepEqual(aiOpenedSqlRecent({ kind: "sql", project_id: 5, connection_id: 7, sql: "select 1", lineage: [] }), dbConnectionRecentRef(5, 7, null));
   assert.equal(aiOpenedSqlRecent({ kind: "commit", project_id: 5, worktree: null, hash: "abc", path: null, lineage: [] }), null);
+});
+
+test("AI の open_tool_view が指したテーブル（コアの形）は ⌘K と同じテーブルの形になり、最近開いたものから読み戻せる", () => {
+  const target = dbTableTargetOf({ connection_id: 4, database: "app", schema: null, name: "orders", object: "view" });
+  assert.deepEqual(target, { connectionId: 4, path: { database: "app", schema: null }, name: "orders", object: "view" });
+  assert.deepEqual(dbTableOf(dbTableRecentRef(3, target, "/repo/wt")), target);
 });

@@ -4,8 +4,8 @@ import { drawnSettingsItems, type SettingsSectionDef } from "@/features/settings
 import { ProjectAiSection } from "./ProjectAiSection";
 import { PROJECT_AI_DEFAULTS_ITEM_NAME, PROJECT_AI_SECTION_NAME, PROJECT_PROVIDER_ITEM_NAME } from "@shared/ai/settingsNames";
 
-export const projectAiSection: SettingsSectionDef = { ...PROJECT_AI_SECTION_NAME, icon: Bot, order: 30, common: true, Component: ProjectAiSection };
+export const projectAiSection: SettingsSectionDef = { ...PROJECT_AI_SECTION_NAME, icon: Bot, order: 30, Component: ProjectAiSection };
 export const projectAiItems = drawnSettingsItems([
-  { ...PROJECT_PROVIDER_ITEM_NAME, common: true },
-  { ...PROJECT_AI_DEFAULTS_ITEM_NAME, common: true },
+  PROJECT_PROVIDER_ITEM_NAME,
+  PROJECT_AI_DEFAULTS_ITEM_NAME,
 ]);

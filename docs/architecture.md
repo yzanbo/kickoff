@@ -64,7 +64,7 @@ scripts/  docs/    道具と文書
 |---|---|---|
 | 1 | `settings` | 設定の画面（入れ物。節と項目は各機能が登録）・ショートカット・設定のルート |
 | 2 | `panel` | タブの入れ物（欄・ペインの分割・タブの列・種類の登録） |
-| 3 | `palette` | コマンドパレット（⌘K・全文検索。対象は各機能が登録） |
+| 3 | `palette` | コマンドパレット（⌘K・全文検索。対象は各機能が登録）と AI の探す・開くツール |
 | 4 | `trash` | ゴミ箱（一覧・戻す・消す。種類は各機能が登録） |
 | 5 | `projects` | プロジェクト（印・並び・新規・編集・プロジェクトの画面とその表・ツールパネル） |
 | 6 | `groups` | グループ |
@@ -145,7 +145,7 @@ scripts/  docs/    道具と文書
 | `statusBarItems`・`appHosts` | 土台 `shell` | ステータスバーの項目・アプリの根に置く物 |
 | `composerSlots` | `composer` | 入力欄の上の行・ピル・道具・メニュー |
 | `messageActions`・`toolRowViews` | `conversation` | 発言の操作・ツールの行の中身 |
-| `aiToolViews`・`chatFileLinks` | `chat` | Kickoff の AI のツールの表示・ファイルのリンク |
+| `aiToolViews`・`chatFileLinks`・`aiOpenRecents`・`aiToolViewItems` | `chat` | Kickoff の AI のツールの表示・ファイルのリンク・AI が開いたものの最近開いたものの形・画面の 1 件の開き方 |
 | `chatSideAdds` | `chatPanel` | チャットの右の欄の「＋ ▾」 |
 | `handOffTargets` | `attachments` | 「AI に渡す」の渡し先 |
 | `openTargets`・`popoutKinds`・`routeLeaveGuards` | 土台 `navigation` | 「開く」の行き先・別ウィンドウの種類・離れる前の確かめ |

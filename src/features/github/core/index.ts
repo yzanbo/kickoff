@@ -9,6 +9,7 @@ import type { ChatApi } from "@/features/chat/core/index";
 import type { WorktreesApi } from "@/features/worktrees/core/index";
 import type { GitApi } from "@/features/git/core/index";
 import type { NotificationsApi } from "@/features/notifications/core/index";
+import type { PaletteApi } from "@/features/palette/core/index";
 import { CiService } from "./ci";
 import { mergedPullRequestOf, type MergedPullRequest } from "./pulls";
 import { runAsGitHubAccount } from "./account";
@@ -24,6 +25,7 @@ import { worktreePrRoutes } from "./routes/worktreePrs";
 import { prRoutes } from "./routes/pulls";
 import { mineRoutes } from "./routes/mine";
 import { paletteRoutes } from "./routes/palette";
+import { ciRunAiItems, githubItemAiItems } from "./paletteItems";
 import { createGitHubStores } from "./db/stores";
 
 export type { WorktreePrWatch } from "./prWatch";
@@ -67,6 +69,8 @@ export function createGitHub(
     projects: ProjectsApi;
     chat: Pick<ChatApi, "store" | "addTurnContributor" | "runner" | "chatRemover">;
     notifications: Pick<NotificationsApi, "announce">;
+    /** Kickoff の中を探して開く AI のツール（下の palette。PR・Issue と CI の実行を引くものを登録する） */
+    palette: Pick<PaletteApi, "addAiItems">;
   },
   env: GitHubEnv,
 ): CoreFeature<GitHubApi> {
@@ -87,6 +91,9 @@ export function createGitHub(
   // PR のブランチのワークツリーを作ったら、実行環境を整える
   const github = new GitHubService({ ...env.service, createWorktree: deps.worktrees.create }, k.workplace.git);
   const ci = new CiService(github, env.ci);
+  // AI の画面を開くツールに、「GitHub」の PR・Issue と「CI」の実行を渡す（画面と同じ連携先で引く）
+  deps.palette.addAiItems(githubItemAiItems({ github, project: (id) => store.projects.get(id) }));
+  deps.palette.addAiItems(ciRunAiItems({ ci, project: (id) => store.projects.get(id) }));
   // 全 GitHub の「自分に関わるもの」（連携先・GitHub に聞く関数は GitHub の画面と同じ）
   const mine = new GitHubMineSearch(env.service);
   // ワークツリーの PR の見張り（GitHub でマージされた・閉じられたことを、5 分ごととウィンドウに戻ったときに確かめる）。

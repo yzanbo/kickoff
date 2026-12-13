@@ -21,6 +21,8 @@ export interface ToolViewOpenRequestMap {
   commit: { commit: CommitTarget };
   /** 「ゴミ箱」の画面でその行までスクロールして光らせる（id はゴミ箱の ID。戻すのは利用者） */
   trashItem: { id: string };
+  /** 作業場所に付く画面を、その作業場所に切り替えて開くだけ（AI のツールが画面だけを開くとき。worktree はワークツリーで、本体なら省く。中身は受けず、ツールパネルが片付ける） */
+  workplace: { worktree?: string };
 }
 
 export type ToolViewOpenRequest = { [K in keyof ToolViewOpenRequestMap]: { kind: K } & ToolViewOpenRequestMap[K] }[keyof ToolViewOpenRequestMap];

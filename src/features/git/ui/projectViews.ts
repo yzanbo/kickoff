@@ -6,7 +6,6 @@ import { EditorViewPage } from "@/features/files/ui";
 import { HistoryViewPage, useChangesBadge } from "./projectViewPages";
 
 export const changesView: ProjectViewDef = {
-  id: "changes",
   ...GIT_VIEW_NAMES.changes,
   icon: FileDiff,
   group: "code",
@@ -19,7 +18,6 @@ export const changesView: ProjectViewDef = {
 };
 
 export const historyView: ProjectViewDef = {
-  id: "history",
   ...GIT_VIEW_NAMES.history,
   icon: History,
   group: "code",

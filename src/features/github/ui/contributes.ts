@@ -24,7 +24,8 @@ import { allGitHubUserView } from "./allGitHub/allGitHubUserView";
 import { userViewAllViews } from "@/features/userView/ui";
 import { githubKeys } from "./keys";
 import { paletteSources } from "@/features/palette/ui";
-import { githubPaletteSources } from "./paletteSources";
+import { ciRunAiItem, githubItemAiItem, githubPaletteSources } from "./paletteSources";
+import { aiToolViewItems } from "@/features/chat/ui";
 
 export const contributes = [
   // 消したプロジェクトのコメント・issue の書きかけを片付ける
@@ -56,4 +57,7 @@ export const contributes = [
   ...keyItems(githubKeys),
   // ⌘K の PR・Issue・CI の実行（画面の中の仲間・初めは OFF）
   ...githubPaletteSources.map((s) => paletteSources.item(s)),
+  // AI の open_tool_view で開く issue・PR・CI の実行（選んで画面を開き、最近開いたものに AI が開いたと載せる）
+  aiToolViewItems.item(githubItemAiItem),
+  aiToolViewItems.item(ciRunAiItem),
 ];

@@ -10,13 +10,11 @@ import { TrashViewPage } from "./trashViewPage";
 import { TRASHED_PROJECTS_ITEM_NAME } from "@shared/projects/settingsNames";
 
 export const trashView: ProjectViewDef = {
-  id: "trash",
   ...TRASH_VIEW_NAME,
   tip: `ゴミ箱（${TRASH_KEEP_DAYS} 日で消えます）`,
   icon: Trash2,
   group: "trash",
   order: 120,
-  common: true,
   places: ["toolPanel", "chatSide"],
   chatSide: { hint: () => `ゴミ箱（${TRASH_KEEP_DAYS} 日で消えます）`, bare: true },
   Page: TrashViewPage,

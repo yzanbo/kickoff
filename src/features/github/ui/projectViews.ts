@@ -5,7 +5,6 @@ import type { ProjectViewDef } from "@/features/projects/ui";
 import { CiViewPage, GitHubViewPage } from "./projectViewPages";
 
 export const githubView: ProjectViewDef = {
-  id: "github",
   ...GITHUB_VIEW_NAMES.github,
   icon: GitPullRequest,
   group: "github",
@@ -17,7 +16,6 @@ export const githubView: ProjectViewDef = {
 };
 
 export const ciView: ProjectViewDef = {
-  id: "ci",
   ...GITHUB_VIEW_NAMES.ci,
   tip: "CI の結果",
   icon: Workflow,

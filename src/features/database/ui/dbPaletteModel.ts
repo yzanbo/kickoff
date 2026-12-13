@@ -23,6 +23,14 @@ export const dbTableRecentRef = (projectId: number, t: DbTableTarget, worktree: 
   worktree,
 });
 
+/** AI の open_tool_view が指したテーブル・ビュー（コアが引いた接続・場所・名前） */
+export const dbTableTargetOf = (item: { connection_id: number; database: string | null; schema: string | null; name: string; object: DbObjectKind }): DbTableTarget => ({
+  connectionId: item.connection_id,
+  path: { database: item.database, schema: item.schema },
+  name: item.name,
+  object: item.object,
+});
+
 /** AI のツールが SQL のタブを開いた接続を最近開いたものに載せる形（頼んだチャットの作業場所で。ほかの種類は null） */
 export const aiOpenedSqlRecent = (request: OpenViewRequest): RecentRef | null =>
   request.kind === "sql" ? dbConnectionRecentRef(request.project_id, request.connection_id, request.lineage.at(-1)?.worktree_path ?? null) : null;

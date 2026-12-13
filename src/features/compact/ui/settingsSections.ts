@@ -4,8 +4,8 @@ import { drawnSettingsItems, type SettingsSectionDef } from "@/features/settings
 import { CompactPromptSettings } from "./CompactPromptSettings";
 import { POST_COMPACT_PROMPT_ITEM_NAMES, PRE_COMPACT_PROMPT_ITEM_NAMES, PROJECT_COMPACT_SECTION_NAME } from "@shared/compact/settingsNames";
 
-export const projectCompactSection: SettingsSectionDef = { ...PROJECT_COMPACT_SECTION_NAME, icon: Shrink, order: 60, common: true, Component: CompactPromptSettings };
+export const projectCompactSection: SettingsSectionDef = { ...PROJECT_COMPACT_SECTION_NAME, icon: Shrink, order: 60, Component: CompactPromptSettings };
 export const projectCompactItems = drawnSettingsItems([
-  { ...PRE_COMPACT_PROMPT_ITEM_NAMES.project, common: true },
-  { ...POST_COMPACT_PROMPT_ITEM_NAMES.project, common: true },
+  PRE_COMPACT_PROMPT_ITEM_NAMES.project,
+  POST_COMPACT_PROMPT_ITEM_NAMES.project,
 ]);

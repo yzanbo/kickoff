@@ -4,7 +4,7 @@
 
 ## 地図
 - files の登録先 `filesGit.ts`・変更・差分（`ChangesPane`・`DiffView`・`ChangedFiles`・`DiffStack`。表は土台 `diff/`）・履歴（`history/`。確かめの表 `BRANCH_ACTION_UI`・操作 `GitCommandPalette`・右クリック `Commit*Menu`・詳細 `useHistoryDetail`。ワークツリーの印 `workplaceDecor`）。
-- ⌘K のコミット・ブランチの節 `paletteSource.tsx`（計算 `gitPaletteModel.ts`）。コミットはコアの `commitSearch.ts` が履歴と同じ範囲を ⌘K と同じ照合で探す（`git log --grep` は表記の揺れを当てられない）。ブランチは頼み `branch` を履歴が受け、左の一覧のその行とコミットを選ぶ（checkout しない。`history/useOpenBranchRequest.ts`）。
+- ⌘K のコミット・ブランチの節 `paletteSource.tsx`（計算 `gitPaletteModel.ts`）。コミットはコアの `commitSearch.ts` が履歴と同じ範囲を ⌘K と同じ照合で探す（`git log --grep` は表記の揺れを当てられない）。ブランチは頼み `branch` を履歴が受け、左の一覧のその行とコミットを選ぶ（checkout しない。`history/useOpenBranchRequest.ts`）。AI の `open_tool_view` も同じ頼みで開く（`branchAiItem`）。
 
 ## 落とし穴
 - Git の状態は作業場所ごとの店 `statusStore.ts` 1 つ。知らせが続いても最初から 1.5 秒で取り直す。

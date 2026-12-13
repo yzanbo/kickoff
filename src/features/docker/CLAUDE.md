@@ -9,6 +9,7 @@
 | `core/list.ts`・`operations.ts`・`watch.ts` | 読み `DockerLister`（一覧のもとは同時 1 回＋1 秒）・操作 `DockerOperations`・events とログ `DockerWatch`。呼び方は `DockerCli`、compose の覚えは `ComposeConfigCache`。ほかの機能には `DockerApi` だけ |
 | `core/outside.ts` | 全 Docker の数と外のコンテナの操作 `DockerOutside` |
 | `core/actions.ts`・`listing.ts`・`overview.ts` | 操作のコマンド・一覧の見出し・全 Docker の数と外のコンテナ（純粋） |
+| `core/paletteItems.ts` | palette の AI の探す・開く（サービスは `名前@組の名前`。そのチャットの作業場所の compose を先に） |
 | `core/facts.ts`・`core/guard/` | AI の守りが見る様子・守り（`src/features/guard/CLAUDE.md`） |
 | `ui/` | 画面（地図は `ui/CLAUDE.md`） |
 

@@ -16,6 +16,7 @@ import { AI_ARCHIVE_CHAT_TOOL, AI_DELETE_CHAT_TOOL } from "@shared/chat/aiChatRe
 import { NOTIFY_USER_VIEW } from "@shared/notifications/tools";
 import { TASK_TOOLS } from "@shared/tasks/tools";
 import { aiToolId } from "@shared/foundation/aiToolView";
+import { AI_OPEN_SETTINGS_TOOL, AI_OPEN_TOOL_VIEW_TOOL, AI_SEARCH_KICKOFF_TOOL } from "@shared/palette/aiOpen";
 
 const { describeApprovalInput, describeTool, toolLabel } = createToolText(AI_TOOL_VIEWS);
 
@@ -133,4 +134,11 @@ test("ブラウザと DB のツールは表示名と記録の行の 1 文で出�
   assert.equal(describeTool("mcp__kickoff_browser__browser_read", { tab_id: 1 }), "ページを読む");
   assert.equal(describeTool("mcp__kickoff_db__db_query", { connection: "開発", sql: "SELECT 1\nFROM t" }), "SQL を流す: 開発: SELECT 1");
   assert.equal(toolLabel("mcp__kickoff_db__db_connections"), "DB の接続を確かめる");
+});
+
+test("Kickoff の中を探して開くツール: 行は探した言葉・開いた画面とその 1 件・設定の id", () => {
+  assert.equal(describeTool(AI_SEARCH_KICKOFF_TOOL, { query: "テーマ" }), "Kickoff の中を探す: 「テーマ」");
+  assert.equal(describeTool(AI_OPEN_TOOL_VIEW_TOOL, { view: "docker", item: "db" }), "画面を開く: docker（db）");
+  assert.equal(describeTool(AI_OPEN_TOOL_VIEW_TOOL, { view: "trash" }), "画面を開く: trash");
+  assert.equal(describeTool(AI_OPEN_SETTINGS_TOOL, { id: "app:display/settings.theme" }), "設定を開く: app:display/settings.theme");
 });

@@ -4,6 +4,7 @@ import { afterAll, test, vi } from "vitest";
 import { useTestContributions } from "@/foundation/ui/testing/contributions";
 import { panelSurfaces, panelTabs, type PanelSurface, type PanelTab } from "@/features/panel/ui";
 import { userViewTabs } from "@/features/userView/ui";
+import type { ToolViewItem } from "@shared/palette/aiOpen";
 import { registryContributions } from "./registry";
 
 // GitHub の本文の部品は DOMPurify（画面のもの）を読み込みで使う（登録の網羅だけを確かめる）
@@ -62,6 +63,57 @@ test("設定の項目の名前: どの欄も入る節があり、節と欄の名
   );
   assert.equal(settingsSections.items().length, 28);
   assert.equal(settingsItems.items().length, 125);
+});
+
+test("AI の探すツールに渡す名前（paletteNames.ts）: ツールパネルの画面・設定の節と欄の登録と、id・名前・探す言葉・共通にも出すかがそろう（足した画面・欄を束ね忘れないように）", async () => {
+  useTestContributions(registryContributions());
+  const { settingsItems, settingsSections } = await import("@/features/settings/ui");
+  const { projectViews } = await import("@/features/projects/ui");
+  const { PALETTE_NAMES } = await import("@/app/shared/paletteNames");
+  const shape = (n: { id: string; label: string; words?: readonly string[]; common?: boolean; scope?: string; section?: string }) =>
+    JSON.stringify([n.scope ?? null, n.section ?? null, n.id, n.label, n.words ?? [], n.common === true]);
+  const sorted = (list: readonly string[]) => [...list].sort();
+  const toolViews = projectViews.items().filter((v) => v.places.includes("toolPanel"));
+  assert.deepEqual(sorted(PALETTE_NAMES.views.map(shape)), sorted(toolViews.map(shape)));
+  assert.deepEqual(sorted(PALETTE_NAMES.sections.map(shape)), sorted(settingsSections.items().map(shape)));
+  assert.deepEqual(sorted(PALETTE_NAMES.items.map(shape)), sorted(settingsItems.items().map(shape)));
+});
+
+test("AI の open_tool_view で開く 1 件: コアが引く種類 8 つは、どれも画面に開き方が 1 つずつ登録され、最近開いたものは種類ごとの形（作業場所にあるものは AI が開いたときの作業場所。違う種類は null）", async () => {
+  useTestContributions(registryContributions());
+  const { aiToolViewItems } = await import("@/features/chat/ui");
+  const { aiToolViewRecents } = await import("@/features/chat/ui/open/aiToolViewItems");
+  const items: ToolViewItem[] = [
+    { kind: "task", number: 63 },
+    { kind: "branch", name: "feat/login" },
+    { kind: "container", compose: "c1", service: "db", worktree: "/repo/wt-c" },
+    { kind: "db_connection", connection_id: 4 },
+    { kind: "db_table", connection_id: 4, database: "app", schema: "public", name: "users", object: "table" },
+    { kind: "github_item", item_kind: "pr", number: 12 },
+    { kind: "ci_run", run_id: 99 },
+    { kind: "trash_item", id: "t-1" },
+  ];
+  assert.deepEqual(aiToolViewItems.items().map((d) => d.kind).sort(), items.map((i) => i.kind).sort());
+  const opened = (item: ToolViewItem | null, view = "x") => aiToolViewRecents({ kind: "tool_view", project_id: 3, worktree: "/repo/wt", view, item, lineage: [] });
+  assert.deepEqual(
+    items.map((item) => opened(item).map((r) => [r.kind, r.projectId, r.worktree ?? null])),
+    [
+      [["task", 3, null]],
+      [["branch", 3, "/repo/wt"]],
+      [["container", 3, "/repo/wt-c"]],
+      [["dbConnection", 3, "/repo/wt"]],
+      [["dbTable", 3, "/repo/wt"]],
+      [["githubItem", 3, null]],
+      [["ciRun", 3, null]],
+      [["trashItem", 3, null]],
+    ],
+  );
+  // 画面だけなら画面、設定は節か欄（アプリの設定はプロジェクトなし）
+  assert.deepEqual(opened(null, "docker"), [{ kind: "view", id: "3:docker", projectId: 3 }]);
+  assert.deepEqual(aiToolViewRecents({ kind: "settings", project_id: null, section: "display", item: "settings.theme", lineage: [] }), [{ kind: "settingsItem", id: "app:settings.theme", projectId: null }]);
+  assert.deepEqual(aiToolViewRecents({ kind: "settings", project_id: 3, section: "git", item: null, lineage: [] }), [{ kind: "settings", id: "project:3:git", projectId: 3 }]);
+  const container = aiToolViewItems.items().find((d) => d.kind === "container");
+  assert.equal(container?.recent({ kind: "task", number: 1 }, { projectId: 3, worktree: null }), null);
 });
 
 /** 設定の名前の書き出し（定数の名前 → 項目の id。名前の表なら中の項目の id を全部） */

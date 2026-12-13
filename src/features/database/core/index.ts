@@ -7,6 +7,7 @@ import type { ChatApi } from "@/features/chat/core/index";
 import type { DockerApi } from "@/features/docker/core/index";
 import type { GuardApi } from "@/features/guard/core/index";
 import type { NotesApi } from "@/features/notes/core/index";
+import type { PaletteApi } from "@/features/palette/core/index";
 import type { ProjectsApi } from "@/features/projects/core/index";
 import { hiddenDbRuleSource, readableProjectsOf } from "./guard/hiddenDb";
 import type { WorktreesApi } from "@/features/worktrees/core/index";
@@ -15,6 +16,7 @@ import { DbSecretVault } from "./secrets";
 import { createDatabaseService } from "./service";
 import { createDatabaseStores } from "./db/stores";
 import { databaseRoutes } from "./routes/databases";
+import { dbAiItems } from "./paletteItems";
 import { dbToolGroup, openSqlToolGroup } from "./tools";
 
 /** ワーカーのつなぎ（組み立てが渡す。単体のコア・テストはソースの worker/main.ts を fork する） */
@@ -36,6 +38,8 @@ export interface DatabaseDeps {
   worktrees: WorktreesApi;
   /** 見せない DB の守りを登録する */
   guard: Pick<GuardApi, "addRuleSource">;
+  /** Kickoff の中を探して開く AI のツール（下の palette。「DB」の画面の接続とテーブルを引くものを登録する） */
+  palette: Pick<PaletteApi, "addAiItems">;
 }
 
 export interface DatabaseEnv {
@@ -60,6 +64,8 @@ export function createDatabase(k: Kernel, deps: DatabaseDeps, env: DatabaseEnv):
   if (env.cleanExports) databases.cleanExports();
   deps.chat.onChatsPurged((ids) => databases.forgetChatExports(ids));
   deps.guard.addRuleSource(hiddenDbRuleSource(databases.hiddenTargets, readableProjectsOf(store.projects)));
+  // AI の画面を開くツールに、「DB」の画面の接続とテーブルを渡す（AI に見せる接続だけ）
+  deps.palette.addAiItems(dbAiItems({ databases, project: (id) => store.projects.get(id) }));
   deps.notes.onMoved((e) => stores.dbConnections.remapNotePath(e.project_id, e.from, e.to));
   // ワークツリーを消したら、その DB から作った接続を、選ばれていれば消し、残すなら結び付きだけ外す
   deps.worktrees.useDbConnections((folder) => stores.dbConnections.ofWorktree(folder).map((conn) => ({ id: conn.id, name: conn.name })));

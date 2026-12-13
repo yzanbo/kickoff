@@ -4,10 +4,12 @@ import type { CoreFeature } from "@/foundation/core/feature";
 import type { Kernel } from "@/foundation/core/kernel";
 import { gitCommonDir } from "@/foundation/core/workplace/reads";
 import type { ChatApi } from "@/features/chat/core/index";
+import type { PaletteApi } from "@/features/palette/core/index";
 import type { ProjectsApi } from "@/features/projects/core/index";
 import type { TrashApi } from "@/features/trash/core/index";
 import { pushBranch } from "./branches";
 import { pullBranch } from "./changes";
+import { branchAiItems } from "./paletteItems";
 import { registerResetTrash } from "./resetTrash";
 import { createRepoLock, type RepoLockKind } from "./repoLock";
 import { gitRoutes } from "./routes/git";
@@ -32,7 +34,7 @@ export interface GitApi {
 }
 
 /** 作業場所の Git（状態・変更・コミット・履歴・ブランチのルート。ブランチの PR は github の prRoutes.ts） */
-export function createGit(k: Kernel, deps: { projects: Pick<ProjectsApi, "param" | "store">; chat: Pick<ChatApi, "store">; trash: TrashApi }): CoreFeature<GitApi> {
+export function createGit(k: Kernel, deps: { projects: Pick<ProjectsApi, "param" | "store">; chat: Pick<ChatApi, "store">; trash: TrashApi; palette: Pick<PaletteApi, "addAiItems"> }): CoreFeature<GitApi> {
   const lock = createRepoLock(k.clock, { autoFetchMinMs: AUTO_FETCH_MIN_MS });
   // 鍵は共通の .git（Git でなければ、そのフォルダ）
   const keyOf = (dir: string) => gitCommonDir(dir).catch(() => dir);
@@ -44,6 +46,8 @@ export function createGit(k: Kernel, deps: { projects: Pick<ProjectsApi, "param"
   };
   // リセットで外れたコミットをゴミ箱から戻す（ブランチを作り直す）
   registerResetTrash(deps.trash, { projects: deps.projects.store, withRepoLock: (dir, run) => api.withRepoLock(dir, "user", run) });
+  // AI の画面を開くツールに、「履歴」のブランチを渡す
+  deps.palette.addAiItems(branchAiItems());
   /** 自動のフェッチ（間がない・フェッチの途中・利用者の操作中なら飛ばす。失敗は知らせない） */
   const autoFetch = async (dir: string, run: () => Promise<void>) => {
     const key = await keyOf(dir);

@@ -4,6 +4,7 @@
 
 ## 地図
 - `ui/`: 描く `CommandPalette`・状態と操作 `usePaletteState.ts`・探す対象 `sources.ts`・並べ方 `arrangeModel.ts`（照合は `@shared/foundation/search/nameMatch`。AI の探すツールも同じ）・最近開いたもの `recents.ts`。地図と画面の中のものの節の決まりは `ui/CLAUDE.md`
+- `core/`: AI が Kickoff の中を探して開くツール（`core/CLAUDE.md`）
 - 全文検索は conversation の `search/SearchPanel`・⇧⌘A は chatList の `activeChats/`
 
 ## 決まり

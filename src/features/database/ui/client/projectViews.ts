@@ -5,7 +5,6 @@ import type { ProjectViewDef } from "@/features/projects/ui";
 import { DatabaseViewPage } from "./projectViewPages";
 
 export const databaseView: ProjectViewDef = {
-  id: "db",
   ...DATABASE_VIEW_NAME,
   tip: "DB クライアント",
   icon: Database,

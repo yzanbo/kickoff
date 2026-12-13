@@ -175,6 +175,7 @@
 | LST-102 | ⌘K のターミナル（この Mac のアプリの中だけ。ツールバーのプロジェクトの下のパネルのタブとターミナルの別ウィンドウをタブの名前で当て、右にある所とフォルダかコマンド。↵ は下のパネルならその欄の画面へ移ってタブを出し、別ウィンドウなら前に出す。⌘↵ は下のパネルのタブを別ウィンドウへ移す） | terminal | T:terminalPaletteModel,M |
 | LST-104 | 別ウィンドウの ⌘K・⇧⌘A・全文検索はその上に開き、中身のプロジェクトと作業場所で探す | palette | T:windowPlaceModel,commands,M |
 | LST-103 | ⌘K の PR・Issue・CI の実行（初めは OFF。前に読んだものからすぐ出し、打つのが止まってから GitHub の検索の行を下に足して、選んでいる行は変えない。聞けなければ前に読んだものだけ。続きは検索の 1,000 件・新しい 1,000 件の実行まで。↵ は「GitHub」「CI」でその 1 件、⌘↵ は別ウィンドウ） | github | T:routes.palette,githubPaletteModel,M |
+| LST-105 | AI の search_kickoff でツールパネルの画面・設定の欄と項目・ゴミ箱の中身・コンテナを ⌘K と同じ照合で探し、open_tool_view・open_settings で画面（その 1 件も）・設定を開く（聞かない。見せない DB の接続・ノートは出さず断る。開いたものは AI の印で最近開いたものに） | palette | T:aiSearch,tools,paletteItems,registry,M |
 | LST-069 | やり取りを全文検索する | palette | M |
 | LST-070 | ⇧⌘A・状態ごとの一覧を状態・プロジェクトごとに並べる | chatList | T:activeChatGroups |
 | LST-071 | 前に見た画面・チャットへ戻る・進む | 土台:ui | M |

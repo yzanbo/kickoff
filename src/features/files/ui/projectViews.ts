@@ -7,5 +7,5 @@ import { EditorViewPage } from "./projectViewPages";
 
 const code = { group: "code", places: ["toolPanel", "chatSide"], followsWorkplace: true, Page: EditorViewPage } as const;
 
-export const filesView: ProjectViewDef = { id: "files", ...FILES_VIEW_NAMES.files, icon: Files, order: 30, ...code };
-export const searchView: ProjectViewDef = { id: "search", ...FILES_VIEW_NAMES.search, icon: Search, order: 40, openCommand: codeSearchCommand.value.id, ...code };
+export const filesView: ProjectViewDef = { ...FILES_VIEW_NAMES.files, icon: Files, order: 30, ...code };
+export const searchView: ProjectViewDef = { ...FILES_VIEW_NAMES.search, icon: Search, order: 40, openCommand: codeSearchCommand.value.id, ...code };

@@ -19,8 +19,8 @@ import { allDbUserView } from "@/features/database/ui/allDb/allDbUserView";
 import { userViewAllViews } from "@/features/userView/ui";
 import { databaseKeys } from "./keys";
 import { paletteSources } from "@/features/palette/ui";
-import { dbConnectionPaletteSource, dbTablePaletteSource } from "./paletteSources";
-import { aiOpenRecents } from "@/features/chat/ui";
+import { dbConnectionAiItem, dbConnectionPaletteSource, dbTableAiItem, dbTablePaletteSource } from "./paletteSources";
+import { aiOpenRecents, aiToolViewItems } from "@/features/chat/ui";
 import { aiOpenedSqlRecent } from "./dbPaletteModel";
 
 export const contributes = [
@@ -52,4 +52,7 @@ export const contributes = [
   paletteSources.item(dbConnectionPaletteSource),
   // AI のツールが SQL のタブを開いた接続を、⌘K の最近開いたものに載せる
   aiOpenRecents.item(aiOpenedSqlRecent),
+  // AI の open_tool_view で開く接続・テーブル（「DB」で選んで、最近開いたものに AI が開いたと載せる）
+  aiToolViewItems.item(dbConnectionAiItem),
+  aiToolViewItems.item(dbTableAiItem),
 ];

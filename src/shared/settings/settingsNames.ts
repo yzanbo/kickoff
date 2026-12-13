@@ -9,6 +9,8 @@ export type SettingsScope = "app" | "project";
 export interface SettingsSectionName extends SearchName {
   scope: SettingsScope;
   id: string;
+  /** 共通の設定にも出す（scope が project の節だけ。付けない節は共通では出さない: GitHub・削除） */
+  common?: boolean;
 }
 
 /** 設定の項目（節の中の 1 つの欄・まとまり。入る節を scope と section で指す。id は画面の目印と ⌘K の行の鍵で、変えない） */
@@ -16,6 +18,21 @@ export interface SettingsItemName extends SearchName {
   id: string;
   scope: SettingsScope;
   section: string;
+  /** 共通の設定にも出す（scope が project の欄だけ。付けない欄は共通では出さない） */
+  common?: boolean;
+}
+
+const isScope = (v: unknown): v is SettingsScope => v === "app" || v === "project";
+const isName = (v: unknown): v is SettingsSectionName | SettingsItemName =>
+  typeof v === "object" && v !== null && "scope" in v && isScope(v.scope) && "id" in v && typeof v.id === "string" && "label" in v && typeof v.label === "string" && "words" in v && Array.isArray(v.words);
+
+/**
+ * 設定の名前のモジュール（src/shared/<機能>/settingsNames.ts の書き出し）から、節と欄を集める（名前 1 つの定数と、名前の表の定数のどちらも読む。欄は section を持つもの）。
+ * AI の探すツールに渡す束（src/app/shared/paletteNames.ts）と、設定の登録と合うかのテストが同じ集め方をする
+ */
+export function settingsNamesIn(modules: readonly Record<string, unknown>[]): { sections: SettingsSectionName[]; items: SettingsItemName[] } {
+  const names = modules.flatMap((m) => Object.values(m).flatMap((v) => (isName(v) ? [v] : typeof v === "object" && v !== null ? Object.values(v).filter(isName) : [])));
+  return { sections: names.filter((n) => !("section" in n)), items: names.filter((n): n is SettingsItemName => "section" in n) };
 }
 
 export const DISPLAY_SECTION_NAME = { scope: "app", id: "display", label: "表示", words: ["ひょうじ", "hyouji", "display", "appearance", "みため", "見た目"] } as const satisfies SettingsSectionName;

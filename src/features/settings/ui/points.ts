@@ -17,30 +17,26 @@ export interface SettingsPartProps {
   focus?: string;
 }
 
-/** 設定の節（id・scope・名前・探す言葉は settingsNames.ts の値。id は開くときに選ぶ項目で、同じ scope で重ねない） */
+/** 設定の節（id・scope・名前・探す言葉・共通にも出すか common は settingsNames.ts の値。id は開くときに選ぶ項目で、同じ scope で重ねない） */
 export interface SettingsSectionDef extends SettingsSectionName {
   icon: LucideIcon;
   order: number;
   /** 削除など（一覧のいちばん下に置き、選ぶと赤くする） */
   danger?: boolean;
-  /** 共通の設定にも出す（scope が project の節だけ。付けない節は共通では出さない: GitHub・削除） */
-  common?: boolean;
   Component: ComponentType<SettingsPartProps>;
 }
 
 /**
- * 節の中の欄（id・入る節・名前・探す言葉は settingsNames.ts の値。⌘K で探して開ける）。
+ * 節の中の欄（id・入る節・名前・探す言葉・共通にも出すか common は settingsNames.ts の値。⌘K・AI の探すツールで探して開ける）。
  * Component のある欄は節が SettingsItems で目印を付けて並べ、ない欄は節が自分で描いて SettingsMark で包む（`drawnSettingsItems` で登録する）
  */
 export interface SettingsItemDef extends SettingsItemName {
   order: number;
-  /** 共通の設定にも出す（scope が project の欄だけ。付けない欄は共通では出さない） */
-  common?: boolean;
   Component?: ComponentType<SettingsPartProps>;
 }
 
 /** 節が自分で描く欄の登録（Component を持たない。並びは渡した順で、⌘K の行の並びにだけ使う） */
-export const drawnSettingsItems = (names: readonly (SettingsItemName & { common?: boolean })[]): SettingsItemDef[] => names.map((n, i) => ({ ...n, order: i }));
+export const drawnSettingsItems = (names: readonly SettingsItemName[]): SettingsItemDef[] => names.map((n, i) => ({ ...n, order: i }));
 
 /**
  * 節の外の決まった場所（上の機能が settingsSlots に入れる。設定の項目ではないので名前を持たず、⌘K にも出さない）:

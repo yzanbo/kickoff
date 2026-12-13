@@ -5,7 +5,8 @@ import { dockerView } from "./projectViews";
 import { allDockerUserView } from "./allDocker/allDockerUserView";
 import { userViewAllViews } from "@/features/userView/ui";
 import { paletteSources } from "@/features/palette/ui";
-import { containerPaletteSource } from "./paletteSources";
+import { containerAiItem, containerPaletteSource } from "./paletteSources";
+import { aiToolViewItems } from "@/features/chat/ui";
 
 export const contributes = [
   ...toolViewContributions(dockerView),
@@ -15,4 +16,6 @@ export const contributes = [
   userViewAllViews.item(allDockerUserView),
   // ⌘K のコンテナ（「Docker」の画面のサービス）
   paletteSources.item(containerPaletteSource),
+  // AI の open_tool_view で開くサービス（その行を光らせ、最近開いたものに AI が開いたと載せる）
+  aiToolViewItems.item(containerAiItem),
 ];

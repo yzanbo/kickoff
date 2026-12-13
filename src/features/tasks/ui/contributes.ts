@@ -5,6 +5,7 @@ import { keyItems } from "@/foundation/ui/commands";
 import { lazyPart } from "@/foundation/ui/points";
 import { openTargets } from "@/foundation/ui/navigation/open";
 import { chatMenuActions, chatTaskSources, type ChatMenuActionProps } from "@/features/chatList/ui";
+import { aiToolViewItems } from "@/features/chat/ui";
 import { toolRowViews, type ToolRowProps } from "@/features/conversation/ui";
 import { toolViewContributions } from "@/features/projects/ui";
 import { noteTaskSources } from "@/features/notes/ui";
@@ -14,7 +15,7 @@ import { chatTaskSource } from "./chatTaskSource";
 import { taskNoteSource } from "./noteTasks";
 import { tasksKeys } from "./keys";
 import { taskTarget } from "./openTargets";
-import { taskPaletteSource } from "./paletteSources";
+import { taskAiItem, taskPaletteSource } from "./paletteSources";
 import { tasksView } from "./projectViews";
 import { projectTaskPromptItems, projectTaskPromptSection } from "./settingsSections";
 
@@ -28,6 +29,8 @@ export const contributes = [
   openTargets.item(taskTarget),
   // ⌘K の「タスク」（全プロジェクトの番号の付いたタスク。↵ はツールパネル・⌘↵ はタスクの画面の別ウィンドウでその 1 件を開く）
   paletteSources.item(taskPaletteSource),
+  // AI の open_tool_view で開くタスク（⌘K の行と同じ所でその 1 件を開き、最近開いたものに AI が開いたと載せる）
+  aiToolViewItems.item(taskAiItem),
   // チャットの右クリックの「タスクにつなぐ…」「ほかのタスクにつなぎ替える…」「タスクから外す」
   chatMenuActions.item({
     id: "tasks.link",

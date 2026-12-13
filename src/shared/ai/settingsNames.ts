@@ -5,7 +5,7 @@ import { PROVIDER_LABELS, type ProviderId } from "@shared/settings/types";
 export const USAGE_SECTION_NAME = { scope: "app", id: "usage", label: "使用状況", words: ["しようじょうきょう", "shiyoujoukyou", "usage", "limits", "quota", "plan", "プラン", "しようりょう", "使用量"] } as const satisfies SettingsSectionName;
 export const CONNECTION_SECTION_NAME = { scope: "app", id: "connection", label: "接続", words: ["せつぞく", "setsuzoku", "connection", "login", "ログイン", "cli", "account", "アカウント"] } as const satisfies SettingsSectionName;
 export const AI_DEFAULTS_SECTION_NAME = { scope: "app", id: "ai", label: "AI の既定", words: ["えーあいのきてい", "きてい", "kitei", "ai", "defaults", "model", "モデル", "provider"] } as const satisfies SettingsSectionName;
-export const PROJECT_AI_SECTION_NAME = { scope: "project", id: "ai", label: "AI", words: ["えーあい", "ai", "model", "モデル", "provider"] } as const satisfies SettingsSectionName;
+export const PROJECT_AI_SECTION_NAME = { scope: "project", id: "ai", common: true, label: "AI", words: ["えーあい", "ai", "model", "モデル", "provider"] } as const satisfies SettingsSectionName;
 
 /** 「使用状況」の節が自分で描く項目（画面の上から順） */
 export const USAGE_REFRESH_ITEM_NAME = {
@@ -113,6 +113,7 @@ export const PROJECT_PROVIDER_ITEM_NAME = {
   scope: "project",
   section: "ai",
   id: "ai.project.provider",
+  common: true,
   label: "使う AI",
   words: ["つかうえーあい", "tsukau", "provider", "ぷろばいだー", "choose ai", "えーあいをえらぶ"],
 } as const satisfies SettingsItemName;
@@ -121,6 +122,7 @@ export const PROJECT_AI_DEFAULTS_ITEM_NAME = {
   scope: "project",
   section: "ai",
   id: "ai.project.defaults",
+  common: true,
   label: "AI の既定",
   words: ["えーあいのきてい", "きてい", "kitei", "defaults", "model", "もでる", "effort", "permission mode"],
 } as const satisfies SettingsItemName;

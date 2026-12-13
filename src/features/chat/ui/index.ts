@@ -46,6 +46,7 @@ export { chatFileLinks, chatFileLinksPort, ChatFileLinksContext, openByClick, us
 export { CHAT_SIDE_SURFACE, CHATS_SURFACE, chatSidePanel, chatsPanel, openChatTab, useShownInChatSide } from "./places";
 export { chatRecent } from "./open/chatRecent";
 export { aiOpenRecents } from "./open/aiOpenRecents";
+export { aiToolViewItems, defineAiToolViewItem, type AiToolViewAt } from "./open/aiToolViewItems";
 export { childCardAttach, createdChildPlace, openAskChild, openChat, type AskChildTarget, openCreatedChild, openInRootSide, resolveOpenPlace } from "./open/openChat";
 export { addChat, addChats, knownChat } from "./store/knownChats";
 export { appendBlock, quoteCode, quoteComment } from "./quote";

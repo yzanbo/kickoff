@@ -5,7 +5,6 @@ import type { ProjectViewDef } from "@/features/projects/ui";
 import { DockerViewPage } from "./projectViewPages";
 
 export const dockerView: ProjectViewDef = {
-  id: "docker",
   ...DOCKER_VIEW_NAME,
   icon: Container,
   group: "docker",

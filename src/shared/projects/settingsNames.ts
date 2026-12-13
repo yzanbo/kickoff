@@ -1,8 +1,8 @@
 // projects の設定の節と項目の名前と探す言葉（設定の登録・欄の文言・⌘K・AI の探すツールが読む）
 import type { SettingsItemName, SettingsSectionName } from "@shared/settings/settingsNames";
 
-export const BASIC_SECTION_NAME = { scope: "project", id: "basic", label: "基本情報", words: ["きほんじょうほう", "kihonjouhou", "basic", "general", "name", "なまえ", "folder", "フォルダ"] } as const satisfies SettingsSectionName;
-export const REFERENCES_SECTION_NAME = { scope: "project", id: "refs", label: "参照資料", words: ["さんしょうしりょう", "sanshoushiryou", "references", "refs", "docs"] } as const satisfies SettingsSectionName;
+export const BASIC_SECTION_NAME = { scope: "project", id: "basic", common: true, label: "基本情報", words: ["きほんじょうほう", "kihonjouhou", "basic", "general", "name", "なまえ", "folder", "フォルダ"] } as const satisfies SettingsSectionName;
+export const REFERENCES_SECTION_NAME = { scope: "project", id: "refs", common: true, label: "参照資料", words: ["さんしょうしりょう", "sanshoushiryou", "references", "refs", "docs"] } as const satisfies SettingsSectionName;
 export const DELETE_SECTION_NAME = { scope: "project", id: "danger", label: "削除", words: ["さくじょ", "sakujo", "delete", "remove"] } as const satisfies SettingsSectionName;
 
 /** プロジェクトの設定の「基本情報」「参照資料」「削除」の節が自分で描く項目（節ごとに画面の上から順。共通の設定に出るのは概要と参照資料の追加だけ） */
@@ -17,6 +17,7 @@ export const PROJECT_DESCRIPTION_ITEM_NAME = {
   scope: "project",
   section: "basic",
   id: "projects.description",
+  common: true,
   label: "概要",
   words: ["がいよう", "gaiyou", "description", "summary", "せつめい", "ぷろじぇくとのせつめい"],
 } as const satisfies SettingsItemName;
@@ -52,6 +53,7 @@ export const ADD_REFERENCE_ITEM_NAME = {
   scope: "project",
   section: "refs",
   id: "projects.addReference",
+  common: true,
   label: "フォルダ・ファイルを追加",
   words: ["ふぉるだふぁいるをついか", "ついか", "tsuika", "add reference", "references", "さんしょうしりょう", "path"],
 } as const satisfies SettingsItemName;

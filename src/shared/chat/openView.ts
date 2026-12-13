@@ -1,4 +1,5 @@
 // AI が画面に頼む「開く」と「下書きを入れる」の中身（SSE の open_view・chat_draft）
+import type { PaletteOpenRequest } from "@shared/palette/aiOpen";
 import type { HandoffFrom } from "./chatEvent";
 import type { Chat } from "./types";
 
@@ -21,7 +22,9 @@ export type OpenViewRequest =
   /** 頼んだチャットの作業場所の履歴（ツールパネル）で、そのコミットを選ぶ（hash は解いた番号の全体。path はそのコミットで変わったファイルで、詳細でその差分を出す） */
   | { kind: "commit"; project_id: number; worktree: string | null; hash: string; path: string | null; lineage: Chat[] }
   /** 頼んだチャットの右の欄の DB クライアントの、その接続の新しい SQL のタブに sql を入れて開く（流さない） */
-  | { kind: "sql"; project_id: number; connection_id: number; sql: string; lineage: Chat[] };
+  | { kind: "sql"; project_id: number; connection_id: number; sql: string; lineage: Chat[] }
+  /** ツールパネルの画面とその 1 件・設定の節と欄（palette の search_kickoff で探したものを open_tool_view・open_settings で開く。形は @shared/palette/aiOpen.ts） */
+  | (PaletteOpenRequest & { lineage: Chat[] });
 
 /**
  * AI が家系のチャットの入力欄に入れる下書き（書きかけの後ろに空行を挟んで足す。送るのは利用者）。lineage はいちばん上の親チャットから入れる先のチャットまで、
