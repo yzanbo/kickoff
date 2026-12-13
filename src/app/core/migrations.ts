@@ -5,7 +5,7 @@ import { CHAT_SCHEMA_V1, CHAT_SCHEMA_V7, CHAT_SCHEMA_V8 } from "@/features/chat/
 import { DATABASE_SCHEMA_V1 } from "@/features/database/core/schema";
 import { DEVICES_SCHEMA_V1, DEVICES_SCHEMA_V13 } from "@/features/devices/core/schema";
 import { GITHUB_SCHEMA_V1 } from "@/features/github/core/schema";
-import { MEETING_RECORDING_SCHEMA_V17 } from "@/features/meetingRecording/core/schema";
+import { MEETING_RECORDING_SCHEMA_V17, MEETING_RECORDING_SCHEMA_V18 } from "@/features/meetingRecording/core/schema";
 import { GROUPS_SCHEMA_V1 } from "@/features/groups/core/schema";
 import { PROJECTS_SCHEMA_V1, PROJECTS_SCHEMA_V2, PROJECTS_SCHEMA_V4 } from "@/features/projects/core/schema";
 import { PROJECT_TRUST_SCHEMA_V11 } from "@/features/projectTrust/core/schema";
@@ -55,4 +55,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 15, sql: TASKS_SCHEMA_V15 },
   { version: 16, sql: TASKS_SCHEMA_V16 },
   { version: 17, sql: MEETING_RECORDING_SCHEMA_V17 },
+  { version: 18, sql: MEETING_RECORDING_SCHEMA_V18 },
 ];

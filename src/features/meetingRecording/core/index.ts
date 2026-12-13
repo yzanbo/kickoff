@@ -1,13 +1,45 @@
 // 会議の録音の機能のコアの入口（ほかの機能はここだけを読む）
-import type { MeetingRecordingStatus } from "@shared/meetingRecording/types";
+import path from "node:path";
+import { errorMessage } from "@shared/foundation/errors";
+import { MEETING_RECORDING_DATA_FOLDER, type MeetingRecordingSpeakers } from "@shared/meetingRecording/types";
+import type { Project } from "@shared/projects/types";
 import type { CoreFeature } from "@/foundation/core/feature";
 import type { Kernel } from "@/foundation/core/kernel";
+import { isInside } from "@/foundation/core/system/paths";
+import { Conflict } from "@/foundation/core/errors";
 import type { VoiceApi } from "@/features/voice/core/index";
+import type { NotesApi } from "@/features/notes/core/index";
+import type { GuardApi } from "@/features/guard/core/index";
+import { createAfterStop } from "./afterStop";
+import { helperDiarize, helperMerge, type Diarize, type MergeSegments } from "./helpers";
+import type { MeetingRecordingHost } from "./host";
+import { audioPathFor, resolvePlace } from "./notePlace";
+import { createNoteWriter, placeOfNote } from "./noteWriter";
+import { socketRecorderConnect, type RecorderConnect } from "./recorderClient";
+import { createRecordingSession } from "./service";
+import { createRecordingStore, summaryOf, type RecordingRow } from "./store";
 import { meetingRecordingRoutes } from "./routes/meetingRecording";
 
-/** 会議の録音が使う下の機能（文字起こしは voice の時刻付きの文字起こしを使う） */
+export type { MeetingRecordingHost } from "./host";
+
+/** 会議の録音が使う下の機能（文字起こしは voice、録音のノートは notes、録音のコマンドの pid は guard） */
 export interface MeetingRecordingDeps {
   voice: VoiceApi;
+  notes: Pick<NotesApi, "areaFiles" | "commonProject" | "addWriteHold" | "addSaveMerge">;
+  guard: Pick<GuardApi, "addProtectedPid" | "removeProtectedPid">;
+  project(id: number): Project | undefined;
+}
+
+/** 本物とテストで違うもの（省けば本物） */
+export interface MeetingRecordingEnv {
+  /** メインに頼むこと（Electron のないコアだけの起動では null = 録音のボタンを出さない） */
+  host: MeetingRecordingHost | null;
+  /** 補助コマンドの場所（作れなかった Mac では null） */
+  diarizerHelper?: string | null;
+  recorderHelper?: string | null;
+  connect?: RecorderConnect;
+  diarize?: Diarize;
+  merge?: MergeSegments;
 }
 
 /** ほかの機能・組み立てに出す API */
@@ -16,13 +48,115 @@ export interface MeetingRecordingApi {
   recording(): boolean;
 }
 
-/** 会議の録音（いまは設定の方法で録り始められるかの確かめだけ。録音・文字起こし・話者分離は順に足す） */
-export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps): CoreFeature<MeetingRecordingApi> {
-  const status = async (): Promise<MeetingRecordingStatus> => {
-    const s = k.settings.get();
-    const reason = await deps.voice.timedUnreadyReason({ method: s.meeting_recording_method, language: s.meeting_recording_language, model: s.meeting_recording_model });
-    return { ready: reason === null, reason };
+/** AI に書かせない間の断りの文（読むのはかまわない） */
+const HELD_REASON = "このノートは会議の録音中か、話者を付けている途中なので、いまは書き換えられません（読むのはかまいません）。録音が済んでから書いてください";
+
+export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, env: MeetingRecordingEnv): CoreFeature<MeetingRecordingApi> {
+  const folder = path.join(k.paths.dataDir, MEETING_RECORDING_DATA_FOLDER);
+  const store = createRecordingStore(k.db);
+  const publish = (e: Parameters<typeof k.bus.publish>[0]) => k.bus.publish(e);
+  const resolve = (place: RecordingRow["place"]) => resolvePlace(place, { project: deps.project, commonProject: deps.notes.commonProject });
+  const writer = createNoteWriter({ store, notes: deps.notes, resolve, publish });
+  // 話者を付けている・遅れた文を書いている録音（アプリの中の更新を待たせる）
+  const busy = new Set<number>();
+  const afterStop = createAfterStop({
+    store,
+    writer,
+    notes: deps.notes,
+    resolve,
+    diarize: env.diarize ?? helperDiarize(env.diarizerHelper ?? null, path.join(k.paths.dataDir, "models", "diarizer")),
+    merge: env.merge ?? helperMerge(env.recorderHelper ?? null),
+    folder,
+    publish,
+    log: k.log,
+    busy: (id, on) => {
+      const before = busy.size > 0;
+      if (on) busy.add(id);
+      else busy.delete(id);
+      if (before !== busy.size > 0) env.host?.setBusy(busy.size > 0);
+    },
+  });
+  const session = createRecordingSession({
+    k,
+    store,
+    writer,
+    afterStop,
+    voice: deps.voice,
+    notes: deps.notes,
+    resolve,
+    protectPid: (pid, on) => (on ? deps.guard.addProtectedPid(pid) : deps.guard.removeProtectedPid(pid)),
+    host: env.host,
+    connect: env.connect ?? socketRecorderConnect(folder, k.clock, (m) => k.log.warn(m)),
+    folder,
+  });
+
+  // AI に書かせないノート（録音中・止めたあとの続きの間）。ノートと音声の絶対パスを、録音の様子が変わるたびに引き直す
+  let held: string[] = [];
+  const refreshHeld = async () => {
+    const paths: string[] = [];
+    for (const row of store.unfinished()) {
+      try {
+        const place = resolve(row.place);
+        const dir = await deps.notes.areaFiles.dir(place.project, place.area);
+        paths.push(path.join(dir, row.note_path), ...row.audio_files.map((f) => path.join(dir, audioPathFor(row.note_path, f.name))));
+      } catch {
+        // 置き場所がなくなった（プロジェクトを消した）録音は守れない
+      }
+    }
+    held = paths;
   };
-  // まだ録らないので、いつも録音中でない
-  return { name: "meetingRecording", api: { recording: () => false }, routes: [meetingRecordingRoutes({ status })] };
+  deps.notes.addWriteHold((target) => (held.some((p) => p === target || isInside(target, p)) ? HELD_REASON : null));
+  deps.notes.addSaveMerge((e) => writer.merge(e));
+  k.bus.subscribe((e) => {
+    if (e.type === "meeting_recording") void refreshHeld();
+  });
+
+  /** 話者に名前を付ける（前の名前の「名前: 」を新しい名前にする） */
+  async function setNames(row: RecordingRow, names: Record<string, string>): Promise<MeetingRecordingSpeakers> {
+    const speakers = row.speakers;
+    if (!speakers) throw new Conflict("まだ話者を分けていません");
+    const next: Record<string, string> = {};
+    for (const label of speakers.labels) {
+      const name = names[label]?.trim();
+      if (name && name !== label) next[label] = name;
+      const from = speakers.names[label] ?? label;
+      const to = next[label] ?? label;
+      if (from !== to) await writer.apply(row, { kind: "rename", audio: row.audio_files.map((f) => f.name), from, to });
+    }
+    const updated = store.update(row.id, { speakers: { ...speakers, names: next } });
+    if (updated) publish({ type: "meeting_recording", recording: summaryOf(updated) });
+    return summaryOf(updated ?? row).speakers!;
+  }
+
+  // ほかのアプリの上でも効くキー: 前回の置き場所（AI に見せない欄は除く）と音で、聞かずに録り始める
+  env.host?.onKeyPressed(() => {
+    const s = k.settings.get();
+    const place = s.meeting_recording_last_place;
+    const fail = (why: string) => env.host?.notify("会議の録音を始められませんでした", why);
+    if (!place || place.kind === "hidden") return fail("メニューバーの Kickoff の「会議の録音を始める」から置き場所を選んでください");
+    session.start({ place, source: s.meeting_recording_last_source ?? { kind: "none" } }).catch((e: unknown) => fail(errorMessage(e)));
+  });
+
+  return {
+    name: "meetingRecording",
+    api: { recording: session.recording },
+    routes: [
+      meetingRecordingRoutes({
+        session,
+        get: (id) => store.get(id),
+        setNames,
+        rediarize: (row, counts) => {
+          if (row.state === "recording" || row.state === "processing" || row.state === "diarizing") throw new Conflict("録音中か、話者を付けている途中です");
+          void afterStop.diarize(row, counts);
+          return summaryOf(store.get(row.id) ?? row);
+        },
+        settled: (body) => {
+          const project = deps.project(body.project_id);
+          if (project) writer.settle(placeOfNote(project, body.area), body.path, body.fingerprint);
+        },
+      }),
+    ],
+    start: () => void session.resume().then(refreshHeld, (e: unknown) => k.log.warn("会議の録音の続きを流せませんでした", e)),
+    stop: () => session.close(),
+  };
 }

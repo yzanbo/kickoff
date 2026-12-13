@@ -22,6 +22,8 @@
   "docker_changed",
   "group",
   "group_deleted",
+  "meeting_recording",
+  "meeting_recording_note_op",
   "note_image_hosts",
   "notes",
   "open_view",

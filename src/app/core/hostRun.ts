@@ -13,7 +13,7 @@ import { startStallWatch, type StallRecord } from "@/foundation/core/system/stal
 import { RPC_TIMEOUTS, timeoutOf, type AwakeNeeds, type CoreEvents, type CoreInit, type CoreMethods, type CoreToHost, type HostEvents, type HostMethods } from "@/foundation/core/host/protocol";
 import type { RpcPort } from "@/foundation/core/host/ports";
 import { createRpc } from "@/foundation/core/host/rpc";
-import { hostDbWorker, remoteBrowser, remoteCipher, remoteNotify } from "./hostRemote";
+import { hostDbWorker, remoteBrowser, remoteCipher, remoteMeetingRecording, remoteNotify } from "./hostRemote";
 
 export interface CoreHostDeps {
   startCore: (opts: CoreOptions) => Promise<Core>;
@@ -140,6 +140,7 @@ export async function runCoreHost(parent: RpcPort, deps: CoreHostDeps): Promise<
       hostPid: init.hostPid,
       recoveredReason: init.recoveredReason,
       browser: remoteBrowser(rpc),
+      meetingRecording: { host: remoteMeetingRecording(rpc), recorderHelper: init.recorderHelper, diarizerHelper: init.diarizerHelper },
       secretCipher: remoteCipher(rpc),
       notify: remoteNotify(rpc),
       dbWorker: hostDbWorker(rpc, parent),

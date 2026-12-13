@@ -29,6 +29,8 @@ const SSE_TYPES = {
   settings: true,
   usage: true,
   voice_model: true,
+  meeting_recording: true,
+  meeting_recording_note_op: true,
   notes: true,
   tasks: true,
   task_prompts: true,

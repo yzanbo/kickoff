@@ -26,6 +26,7 @@ import type { PushResult } from "@/features/devices/core/push";
 import type { Notice } from "@shared/foundation/ipc/notifications";
 import type { FetchedImage } from "@/features/remoteImages/core/fetchImage";
 import { fakeTerminals } from "@/features/terminal/core/testing/fakeTerminal";
+import { fakeMeetingRecording } from "@/features/meetingRecording/core/testing";
 import type { VoiceTools } from "@/features/voice/core/tools";
 import type { AudioInput, LocalOptions, OpenAiOptions, OsSpeechStatus } from "@/features/voice/core/types";
 import type { SpeechOptions } from "@/features/voice/core/speech";
@@ -104,6 +105,8 @@ export function testFakes(dataDir: string) {
     notifyFake: { notified: [] as Notice[], pushed: [] as { push: DevicePush; title: string; body: string; host_id: string }[], result: "sent" as PushResult },
     // Tailscale: コマンドの場所（null なら入っていない。テストは答えを書いた小さなスクリプトを置く）
     tailscaleFake: { cli: null as string | null },
+    // 会議の録音: メイン・録音のコマンド・話者分離は偽物（meetingRecordingFake.emit で録音のコマンドの知らせを送る）
+    meetingRecordingFake: fakeMeetingRecording(),
     // 内蔵ターミナル: シェルは偽物（terminalFake.spawned に作ったシェル）
     terminalFake: fakeTerminals(),
     // チャット欄の外の画像: 外へは取りに行かず、imageFake.images の URL → 画像を返す（なければ 400 の文。取った URL は imageFake.fetched）
@@ -215,6 +218,7 @@ export function testEnv(f: TestFakes, { secretCipher = null, claudeSdk, provider
       },
     },
     ports: { afterTurnMs: 20, stopWaitMs: 50 },
+    meetingRecording: f.meetingRecordingFake.env(),
     terminal: { spawn: f.terminalFake.spawn },
     remoteImages: {
       fetcher: async (url) => {

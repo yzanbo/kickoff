@@ -147,7 +147,9 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
   // チャットの 1 回の実行が終わったら、通知の判断へ（通知は chat より下の機能なので、組み立てがつなぐ）
   const turnEndNotices = slot("notifications", () => chat().api.runner.onTurnEnded((chatId, outcome) => notifications().api.turnEnded(chatId, outcome.status)));
   const ports = slot("ports", () => createPorts(k, { worktrees: worktrees().api, projects: projects().api, chat: chat().api }, { selfPid: env.hostPid, ...env.ports }));
-  const meetingRecording = slot("meetingRecording", () => createMeetingRecording(k, { voice: voice().api }));
+  const meetingRecording = slot("meetingRecording", () =>
+    createMeetingRecording(k, { voice: voice().api, notes: notes().api, guard: guard().api, project: (id) => projects().api.store.get(id) }, env.meetingRecording),
+  );
   /** 並べる順（始める順・止める順の元） */
   const listed: Slot<CoreFeature>[] = [settings, palette, trash, projects, groups, ai, attachments, snippets, userView, notifications, voice, devices, chat, guard, compact, subagents, childChats, visuals, remoteImages, providerSwitch, workplaceMove, queue, projectTrust, files, git, docker, worktrees, github, notes, tasks, database, terminal, browser, ports, meetingRecording];
   if (only) {

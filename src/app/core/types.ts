@@ -26,6 +26,7 @@ import type { ChatImageServiceOptions } from "@/features/remoteImages/core/chatI
 import type { DatabaseEnv } from "@/features/database/core/index";
 import type { WorkerChannel } from "@/features/database/core/index";
 import type { SelfInfo } from "@/features/guard/core/guard/selfProtection";
+import type { MeetingRecordingEnv, MeetingRecordingHost } from "@/features/meetingRecording/core/index";
 
 export interface CoreOptions {
   dataDir: string;
@@ -56,6 +57,10 @@ export interface CoreOptions {
   recoveredReason?: RecoveredReason;
   /** 起こした子プロセス（エージェントの CLI・DB ワーカーの子）の知らせ（コアのプロセスがメインへ送る。system/childProcesses.ts） */
   onChildProcess?: (note: ChildProcessNote) => void;
+  /**
+   * 会議の録音がメインに頼むことと、補助コマンドの場所（Electron のアプリのコアのプロセスだけが渡す。daemon・一時のコアは渡さない = 録音のボタンを出さない）
+   */
+  meetingRecording?: { host: MeetingRecordingHost; recorderHelper: string; diarizerHelper: string };
   /** 起動の段階（DB を開いた・待ち受けを始めた）の時刻を受ける（起動の時刻の記録） */
   onStage?: (stage: "dbOpened" | "listening") => void;
 }
@@ -122,6 +127,7 @@ export interface CoreEnv {
   docker: Omit<DockerEnv, "engine">;
   /** 自分の pid は hostPid */
   ports: Omit<PortsEnv, "selfPid">;
+  meetingRecording: MeetingRecordingEnv;
   /** ログインのシェルは platformParts.terminalShell */
   terminal: Omit<TerminalEnv, "shell">;
   remoteImages: Pick<ChatImageServiceOptions, "fetcher">;

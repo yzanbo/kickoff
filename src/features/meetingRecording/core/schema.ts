@@ -37,3 +37,12 @@ CREATE TABLE meeting_recording_note_ops (
 ) STRICT;
 CREATE INDEX idx_meeting_recording_note_ops_recording ON meeting_recording_note_ops(recording_id, id);
 `;
+
+/**
+ * 会議の録音（v18）。recorder_id は録音のコマンドの区切りの置き場の名前（会議の録音のフォルダの中。「続きを録る」で替わる）、
+ * error は話者を付けられなかった・起こせなかったときの理由（なければ NULL）
+ */
+export const MEETING_RECORDING_SCHEMA_V18 = `
+ALTER TABLE meeting_recordings ADD COLUMN recorder_id TEXT CHECK (recorder_id <> '');
+ALTER TABLE meeting_recordings ADD COLUMN error TEXT CHECK (error <> '');
+`;

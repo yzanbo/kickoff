@@ -212,6 +212,10 @@
     "device": "none"
   },
   {
+    "route": "GET /api/meeting-recordings/:recordingId",
+    "device": "none"
+  },
+  {
     "route": "GET /api/notes/defaults",
     "device": "open"
   },
@@ -856,6 +860,26 @@
     "device": "none"
   },
   {
+    "route": "POST /api/meeting-recording/continue",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/meeting-recording/note-settled",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/meeting-recording/start",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/meeting-recording/stop",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/meeting-recordings/:recordingId/diarize",
+    "device": "none"
+  },
+  {
     "route": "POST /api/orphan-sessions/trash",
     "device": "none"
   },
@@ -1302,6 +1326,10 @@
   {
     "route": "PUT /api/devices/self/push",
     "device": "open"
+  },
+  {
+    "route": "PUT /api/meeting-recordings/:recordingId/speakers",
+    "device": "none"
   },
   {
     "route": "PUT /api/projects/:id/github/items/:number/labels",

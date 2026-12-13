@@ -37,10 +37,58 @@ export type MeetingRecordingSource = { kind: "none" } | { kind: "all" } | { kind
 
 /** 会議の録音の状態（GET /api/meeting-recording） */
 export interface MeetingRecordingStatus {
+  /**
+   * この起動で会議の録音を使えるか（録音のコマンドを起こすメインのない、コアだけの起動では false = 録音のボタンを出さない。
+   * 録音の確かめは開発版でする）
+   */
+  available: boolean;
   /** 設定の方法・言語・モデルで録り始められるか（足りなければ、録音を始めずに理由と準備を案内する） */
   ready: boolean;
   /** 録り始められない理由（録り始められるなら null） */
   reason: string | null;
+  /** いま録っている録音（なければ null。録音は同時に 1 つ） */
+  current: MeetingRecordingSummary | null;
+}
+
+/**
+ * 録音 1 回の様子。recording = 録っている / processing = 止めたあと、残りの区切りを起こして音声をノートの隣に置いている /
+ * diarizing = 話者を分けている（初めてはモデルを落とす）/ done = 済んだ / no_speakers = 話者を付けられなかった（文は残る。「話者を分け直す」を出す）
+ */
+export const MEETING_RECORDING_STATES = ["recording", "processing", "diarizing", "done", "no_speakers"] as const;
+export type MeetingRecordingState = (typeof MEETING_RECORDING_STATES)[number];
+
+/** 録り始める頼み（POST /api/meeting-recording/start） */
+export interface MeetingRecordingStartRequest {
+  place: MeetingRecordingPlace;
+  source: MeetingRecordingSource;
+}
+
+/** 話者の情報（「話者の名前」の欄）。labels は分けた話者（話者 1〜）、names は付けた名前（付けていなければ入らない）、samples は声の見本の時刻（録音の頭からの ms） */
+export interface MeetingRecordingSpeakers {
+  labels: string[];
+  names: Record<string, string>;
+  samples: Record<string, number>;
+  /** 側ごとに人数を入れて分け直したときの人数（任せたなら null） */
+  counts: { mic: number | null; app: number | null };
+}
+
+/** 録音 1 回（画面に出す形） */
+export interface MeetingRecordingSummary {
+  id: number;
+  place: MeetingRecordingPlace;
+  /** ノートのフォルダからの相対パス */
+  note_path: string;
+  state: MeetingRecordingState;
+  source: MeetingRecordingSource;
+  /** 音声のファイルの並び（ノートの隣。2 本目からは続き。まだまとめていなければ duration_ms は null） */
+  audio_files: { name: string; duration_ms: number | null }[];
+  speakers: MeetingRecordingSpeakers | null;
+  /** 止まった理由（RECORDER_STOP_REASONS。録音中・利用者が止めたときは null） */
+  stop_reason: string | null;
+  /** 話者を付けられなかった・起こせなかったときの理由（なければ null） */
+  error: string | null;
+  started_at: string;
+  ended_at: string | null;
 }
 
 /**

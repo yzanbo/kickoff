@@ -20,7 +20,10 @@ const HELPERS = [
 ] as const;
 
 /** Swift のパッケージで作る補助コマンド（依存のバージョンは native/<名前>/Package.resolved で固定する） */
-const PACKAGE_HELPERS: readonly PackageHelper[] = [];
+const PACKAGE_HELPERS: readonly PackageHelper[] = [
+  // 会議の録音の話者分離（コアが停止のあとに呼ぶ。src/features/meetingRecording/core/helpers.ts）。FluidAudio の Diarizer の trait だけを入れる
+  { name: "kickoff-diarizer", product: "kickoff-diarizer", lost: "会議の録音の話者分離は使えません" },
+];
 
 /** 例外から、コマンドの標準エラー（なければ例外の文）を取り出す */
 const failureText = (e: unknown) => String((e as { stderr?: unknown } | null)?.stderr || e).trim();

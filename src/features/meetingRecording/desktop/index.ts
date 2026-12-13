@@ -44,6 +44,8 @@ export function createMeetingRecordingDesktop() {
   let tick: TimerHandle | null = null;
   let menubarChanged = () => {};
   let busy = false;
+  /** コアが停止のあとの仕事（話者分離など）をしている間。コアが落ちたら仕事も止まるので false に戻す */
+  let coreBusy = false;
   const busyListeners = new Set<(busy: boolean) => void>();
 
   const session = (): RecorderSession | null => link?.session() ?? null;
@@ -56,8 +58,8 @@ export function createMeetingRecordingDesktop() {
       tick = null;
     }
     if (!s && !spawning) place = null;
-    // 録音のコマンドが動いている間（起こしている・録っている・まとめている）は、アプリの中の更新を待たせる
-    const next = s !== null || spawning;
+    // 録音のコマンドが動いている間（起こしている・録っている・まとめている）と、コアが話者を分けている間は、アプリの中の更新を待たせる
+    const next = s !== null || spawning || coreBusy;
     if (next !== busy) {
       busy = next;
       for (const fn of busyListeners) fn(busy);
@@ -162,7 +164,18 @@ export function createMeetingRecordingDesktop() {
     connectCore(next) {
       core = next;
       next.on("meetingRecording.hotkey", (value) => hotkey.set(meetingRecordingHotkeyOf(value, dev)));
-      next.onState((state) => setCoreDown(state === "failed"));
+      next.on("meetingRecording.busy", (value) => {
+        coreBusy = value;
+        changed();
+      });
+      next.on("meetingRecording.notice", (n) => notifyFromMain(n.title, n.body));
+      next.onState((state) => {
+        if (state === "failed" && coreBusy) {
+          coreBusy = false;
+          changed();
+        }
+        setCoreDown(state === "failed");
+      });
     },
   });
 

@@ -20,6 +20,7 @@ import { areaDirDecided, type NoteDirs } from "./noteDir";
 import type { NoteCreated, NoteMoved, NoteMovedAcross, NoteTrashed } from "./noteEvents";
 import { searchNoteTexts } from "./noteSearch";
 import { NoteWatcher } from "./noteWatcher";
+import type { NoteSaveConflict } from "./noteSaveMerge";
 
 /** 一覧に出す数の上限（大きなフォルダを指しても重くならないように） */
 const MAX_ENTRIES = 5000;
@@ -38,6 +39,8 @@ interface NoteServiceOptions {
   trashBin: Pick<TrashApi, "putPath" | "putCopy">;
   /** AI に見せないノートを使えない理由（使えるなら null。aiHiddenNotes.ts） */
   hiddenUnavailable(): AiHiddenNotesUnavailable | null;
+  /** 保存が指紋で断られたときに当て直した中身（当て直せなければ null = 409。noteSaveMerge.ts） */
+  mergeOnConflict?(e: NoteSaveConflict): string | null;
 }
 
 export class NoteService {
@@ -156,7 +159,13 @@ export class NoteService {
 
   /** ノートを保存する（開いたときの指紋 baseHash といまの中身が違えば 409。null なら上書き。隠しファイルは見るだけなので 400） */
   async write(project: Project, file: string, content: string, baseHash: string | null, area: NoteArea = "notes"): Promise<SavedFile> {
-    const saved = await noteFiles(await this.existingDir(project, true, area)).write(file, content, baseHash);
+    const files = noteFiles(await this.existingDir(project, true, area));
+    const saved = await files.write(file, content, baseHash).catch(async (e: unknown) => {
+      // 上の機能が中身を当て直せるなら（会議の録音の後からの書き込みと ⌘S が重なった）、いまの指紋で書き直す（409 にしない）
+      const merged = e instanceof Conflict && baseHash !== null ? (this.opts.mergeOnConflict?.({ project, area, path: file, content, baseHash }) ?? null) : null;
+      if (merged === null) throw e;
+      return files.write(file, merged, (await files.read(file)).hash);
+    });
     this.changed(project, file, {}, area);
     return saved;
   }
