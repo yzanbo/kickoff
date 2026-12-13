@@ -5,5 +5,6 @@
 ## 地図
 - `store/`: 店・知っているチャット `knownChats.ts`・回答待ち `approvals.ts`・セレクター `defineChatSelector`
 - `chatActions.ts`（アーカイブ・削除・移動）・キーの操作 `chatCommands.ts`・`closeChat.ts`・`places.ts`（右の欄・パネルの住所）
-- `open/aiOpenRequests.ts`: AI の開く頼み（`open_view`）を、画面のいまの開き方で開く。開いた画面の中のもの（ファイル・差分・コミット・SQL の接続）は、持ち主の機能が登録先 `aiOpenRecents`（`open/aiOpenRecents.ts`）に形を登録し、頼んだチャットの作業場所と AI が開いた印を付けて ⌘K の最近開いたものに載せる（chat は形を知らない。共通のチャットのものは載せない。チャット・ノートは開く先が載せる）
+- `open/aiOpenRequests.ts`: AI の開く頼み（`open_view`）を、画面のいまの開き方で開く。開く前に `recordAiOpened`（`open/aiOpenRecents.ts`）が、AI が開いた印を付けて ⌘K の最近開いたものに載せる（開く受け手は印を知らない）
+- ノート・画面の中のもの（ファイル・差分・コミット・SQL の接続。頼んだチャットの作業場所で）の最近開いたものの形は、持ち主の機能が登録先 `aiOpenRecents` に登録する（chat は形を知らない）。共通のチャットのものは `common` を付けた形（ノート）だけ載せる。チャットは chat 自身の形
 - `open/aiToolViewItems.ts`: palette の `open_tool_view`・`open_settings` の頼みを、ツールバーのアイコン・⌘K と同じ所に開く。画面の 1 件の開き方と最近開いたものの形は、持ち主が登録先 `aiToolViewItems` に `defineAiToolViewItem` で登録する（⌘K の行の ↵ と同じ開き方。ゴミ箱の行は chat）。画面だけなら、作業場所に付く画面を頼んだチャットの作業場所へ切り替える（頼み `workplace`）。最近開いたものには、共通のチャットが開いた画面・1 件・設定も載せる

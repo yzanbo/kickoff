@@ -51,14 +51,14 @@ function openWorkFile(request: Extract<OpenViewRequest, { kind: "file" | "diff" 
   open({ kind: "file", projectId: request.project_id, path: request.path, line: request.line ?? undefined, worktree: request.worktree });
 }
 
-/** AI の頼み（open_view）を、画面のいまの開き方で開く（画面の中のものは、開いた作業場所と一緒に最近開いたものに載せる） */
+/** AI の頼み（open_view）を、画面のいまの開き方で開く（開く前に、AI が開いた印を付けて最近開いたものに載せる。画面の中のものは開いた作業場所と一緒に） */
 function openRequested(request: OpenViewRequest) {
   learnLineage(request.lineage);
   recordAiOpened(request);
   if (request.kind === "note") {
     // 頼んだチャット（子チャットなら、いちばん上の親の右の欄。ノートのチャットならノートのタブ）から開くのと同じ
     const from = request.lineage.at(-1);
-    open({ kind: "note", projectId: request.project_id, path: request.path, ...(request.place ? { place: request.place } : {}) }, { fromChatId: from?.id ?? null, byAi: true });
+    open({ kind: "note", projectId: request.project_id, path: request.path, ...(request.place ? { place: request.place } : {}) }, { fromChatId: from?.id ?? null });
     return;
   }
   if (request.kind === "file" || request.kind === "diff") return openWorkFile(request);
@@ -72,7 +72,7 @@ function openRequested(request: OpenViewRequest) {
   // SQL は、頼んだチャットの右の欄の DB クライアントの新しい SQL のタブ（ツールの行の「SQL のタブで開く」と同じ）
   if (request.kind === "sql") return void open({ kind: "databaseSql", chat: target, connectionId: request.connection_id, sql: request.sql });
   // 子チャットは選んだ場所（省けば設定の開き方）、親のないチャットはチャットのパネル
-  open({ kind: "chat", projectId: target.project_id, chatId: target.id, place: target.parent_chat_id !== null ? (request.place ?? "auto") : "tab" }, { byAi: true });
+  open({ kind: "chat", projectId: target.project_id, chatId: target.id, place: target.parent_chat_id !== null ? (request.place ?? "auto") : "tab" });
 }
 
 /**

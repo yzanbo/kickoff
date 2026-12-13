@@ -33,6 +33,6 @@ export const contributes = [
   ...keyItems(gitKeys),
   paletteSources.item(commitPaletteSource),
   paletteSources.item(branchPaletteSource),
-  aiOpenRecents.item(aiOpenedCommitRecent),
+  aiOpenRecents.item({ recent: aiOpenedCommitRecent }),
   aiToolViewItems.item(branchAiItem),
 ];

@@ -4,6 +4,7 @@ import { afterAll, test, vi } from "vitest";
 import { useTestContributions } from "@/foundation/ui/testing/contributions";
 import { panelSurfaces, panelTabs, type PanelSurface, type PanelTab } from "@/features/panel/ui";
 import { userViewTabs } from "@/features/userView/ui";
+import type { OpenViewRequest } from "@shared/chat/openView";
 import type { ToolViewItem } from "@shared/palette/aiOpen";
 import { registryContributions } from "./registry";
 
@@ -130,6 +131,35 @@ test("AI の open_tool_view で開く 1 件: コアが引く種類 8 つは、�
   assert.deepEqual(aiToolViewRecents({ kind: "settings", project_id: 3, section: "git", item: null, lineage: [] }), [{ kind: "settings", id: "git", projectId: 3 }]);
   const container = aiToolViewItems.items().find((d) => d.kind === "container");
   assert.equal(container?.recent({ kind: "task", number: 1 }, { projectId: 3, worktree: null }), null);
+});
+
+test("AI の開く頼みで最近開いたものに載せる形: ノート・ファイル・差分・コミット・SQL の接続は持ち主が 1 つずつ登録し、共通のチャットが開いたものも載せるのはノートだけ（チャットは chat 自身の形）", async () => {
+  useTestContributions(registryContributions());
+  const { aiOpenRecents } = await import("@/features/chat/ui");
+  const requests: OpenViewRequest[] = [
+    { kind: "note", project_id: 3, path: "a.md", place: null, lineage: [] },
+    { kind: "file", project_id: 3, worktree: "/repo/wt", path: "src/a.ts", line: 2, place: null, lineage: [] },
+    { kind: "diff", project_id: 3, worktree: null, path: "src/a.ts", place: null, lineage: [] },
+    { kind: "diff", project_id: 3, worktree: null, path: null, place: null, lineage: [] },
+    { kind: "commit", project_id: 3, worktree: "/repo/wt", hash: "abc123", path: null, lineage: [] },
+    { kind: "sql", project_id: 3, connection_id: 4, sql: "select 1", lineage: [] },
+    { kind: "chat", place: null, lineage: [] },
+  ];
+  const shapes = aiOpenRecents.items();
+  const refsOf = (request: OpenViewRequest) =>
+    shapes.flatMap((s) => {
+      const r = s.recent(request);
+      return r ? [[r.kind, r.id, r.worktree ?? null, s.common === true]] : [];
+    });
+  assert.deepEqual(requests.map(refsOf), [
+    [["note", "notes:a.md", null, true]],
+    [["file", "src/a.ts", "/repo/wt", false]],
+    [["diff", "src/a.ts", null, false]],
+    [["view", "changes", null, false]],
+    [["commit", "abc123", "/repo/wt", false]],
+    [["dbConnection", "4", null, false]],
+    [],
+  ]);
 });
 
 /** 設定の名前の書き出し（定数の名前 → 項目の id。名前の表なら中の項目の id を全部） */

@@ -51,7 +51,7 @@ export const contributes = [
   paletteSources.item(dbTablePaletteSource),
   paletteSources.item(dbConnectionPaletteSource),
   // AI のツールが SQL のタブを開いた接続を、⌘K の最近開いたものに載せる
-  aiOpenRecents.item(aiOpenedSqlRecent),
+  aiOpenRecents.item({ recent: aiOpenedSqlRecent }),
   // AI の open_tool_view で開く接続・テーブル（「DB」で選んで、最近開いたものに AI が開いたと載せる）
   aiToolViewItems.item(dbConnectionAiItem),
   aiToolViewItems.item(dbTableAiItem),

@@ -42,5 +42,5 @@ export const contributes = [
   editorKeyLists.item({ id: "monaco", label: "ファイルのエディタ", places: placesOf(filesKeys.find), order: 0, load: () => import("./monacoKeyList").then((m) => m.monacoKeyRows()) }),
   paletteSources.item(filePaletteSource),
   // ファイルを指さない差分は「変更」の画面（持ち主は git）
-  aiOpenRecents.item((request) => aiOpenedFileRecent(request, (projectId) => viewRecentRef(projectId, "changes"))),
+  aiOpenRecents.item({ recent: (request) => aiOpenedFileRecent(request, (projectId) => viewRecentRef(projectId, "changes")) }),
 ];

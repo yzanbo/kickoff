@@ -7,6 +7,8 @@ import { messageActions, type MessageMenuContext, type SelectionContext } from "
 import { composerSlots } from "@/features/composer/ui";
 import { panelSurfaces, panelTabs } from "@/features/panel/ui";
 import { noteFromVisualTarget, noteTarget } from "./openTargets";
+import { aiOpenedNoteRecent } from "./noteRecent";
+import { aiOpenRecents } from "@/features/chat/ui";
 import { noteTabKind } from "./noteTabKind";
 import { noteSurface } from "./noteSurface";
 import { allViewContributions, newProjectNoteField, projectTrashChoices, toolViewContributions } from "@/features/projects/ui";
@@ -40,6 +42,8 @@ export const contributes = [
   panelSurfaces.item(noteSurface),
   openTargets.item(noteTarget),
   openTargets.item(noteFromVisualTarget),
+  // AI の open_note で開いたノートを最近開いたものに載せる形（共通のノートも ⌘K から開き直せるので、共通のチャットが開いたものも載せる）
+  aiOpenRecents.item({ recent: aiOpenedNoteRecent, common: true }),
   ...toolViewContributions(notesView),
   chatSideAdds.item(notesChatSideAdd),
   // 発言の右クリックの「ノート」の項目と、会話の文を選んだときの「ノート ▾」
