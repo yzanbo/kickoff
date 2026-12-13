@@ -1,7 +1,7 @@
 // ⌘K の打ったときの行の並べ方（純粋）。打った言葉との合い方（@shared/foundation/search/nameMatch）と使い方（./recentModel.ts の usageBoosts）を
 // 合わせた点数の順に並べ、名前がぴったりの行は使い方によらず必ず先頭に置く。名前の行は探す対象（種類）の順でなく点数の順にするので、種類ごとに上限を置き、
 // ある種類の行がほかの種類に押し出されて丸ごと消えないようにする。画面の中のもの（ファイル・コミットなど）は種類ごとの節の中を同じ点数で並べる（節は ./viewSections.tsx）。
-// 一覧の並びは 名前の行 → 画面の中のものの節 → 中の文で見つかった行（組むのは ./usePaletteState.ts）。何も打たないときの行は ⌘K が最近開いたものから作る。
+// 一覧の並びは 名前の行 → 画面の中のものの節 → 中の文で見つかった行（組むのは ./listModel.ts）。何も打たないときの行は ⌘K が最近開いたものから作る。
 // cache は照合の作り置き（⌘K を開いている間だけ持つ。@shared/foundation/search/nameMatch の FoldCache）
 import { nameMatcher, type FoldCache, type NameMatch, type NameMatchTarget } from "@shared/foundation/search/nameMatch";
 import type { PaletteItem } from "./paletteItem";

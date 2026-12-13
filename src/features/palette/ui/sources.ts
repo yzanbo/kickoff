@@ -2,7 +2,6 @@
 import type { ReactNode } from "react";
 import { definePoint } from "@/foundation/ui/points";
 import type { PaletteItem } from "./paletteItem";
-import type { PaletteFamily } from "./pillModel";
 
 interface PaletteSourceBase {
   id: string;
@@ -56,22 +55,29 @@ export interface PaletteTextSource extends PaletteSourceBase {
 
 export type PaletteSource = PaletteNamedSource | PaletteViewSource | PaletteTextSource;
 
-/** 探す対象のピルの仲間 */
-export const familyOf = (s: PaletteSource): PaletteFamily => ("search" in s ? "text" : "useSection" in s ? "inView" : "name");
-
 /** ⌘K の探す対象（key は id） */
 export const paletteSources = definePoint<PaletteSource>("paletteSources", { key: (s) => s.id, order: (a, b) => a.order - b.order });
 
-/** 名前で探す対象の hook（id で引く。対象ごとの部品が 1 つずつ呼ぶ。登録は起動で 1 回なので、同じ id はいつも同じ hook） */
-export function useNamedSourceItems(id: string, enabled: boolean, query: string): readonly PaletteItem[] {
-  const source = paletteSources.items().find((s): s is PaletteNamedSource => s.id === id && "useItems" in s);
-  if (!source) throw new Error(`⌘K の探す対象 ${id} がありません`);
-  return source.useItems(enabled, query);
+/** 仲間を付けた探す対象（family を見れば source の形が分かる。ピルの元 PillSource にもなる） */
+export type FamilySource = Pick<PaletteSourceBase, "id" | "label" | "byDefault"> &
+  ({ family: "name"; source: PaletteNamedSource } | { family: "inView"; source: PaletteViewSource } | { family: "text"; source: PaletteTextSource });
+
+/** 探す対象に仲間を付ける（仲間は形で決まる。形で見分けるのはここだけ） */
+export function withFamily(s: PaletteSource): FamilySource {
+  const base = { id: s.id, label: s.label, byDefault: s.byDefault };
+  if ("search" in s) return { ...base, family: "text", source: s };
+  if ("useSection" in s) return { ...base, family: "inView", source: s };
+  return { ...base, family: "name", source: s };
 }
 
-/** 画面の中のもので探す対象の hook（id で引く。対象ごとの部品が 1 つずつ呼ぶ） */
-export function useViewSection(id: string, enabled: boolean, query: string, wanted: number): PaletteSection {
-  const source = paletteSources.items().find((s): s is PaletteViewSource => s.id === id && "useSection" in s);
-  if (!source) throw new Error(`⌘K の探す対象 ${id} がありません`);
-  return source.useSection(enabled, query, wanted);
+/** 対象 1 つから読んだもの: 名前の仲間は行、画面の中の仲間は節 */
+export type SourceRows = readonly PaletteItem[] | PaletteSection;
+
+/**
+ * 名前の行か、画面の中のものの節を読む（対象ごとの部品が 1 つずつ呼ぶ。部品の対象と仲間は ⌘K を開いている間は変わらないので、
+ * 部品ごとに呼ぶ hook はいつも同じ）。部品の中で source の hook を直に呼ぶと、React Compiler が「描くたびに変わりうる hook」として
+ * 部品の最適化を外すので、ここで呼ぶ
+ */
+export function useSourceRows(s: Extract<FamilySource, { family: "name" | "inView" }>, enabled: boolean, query: string, wanted: number): SourceRows {
+  return s.family === "name" ? s.source.useItems(enabled, query) : s.source.useSection(enabled, query, wanted);
 }

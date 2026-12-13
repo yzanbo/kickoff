@@ -13,29 +13,20 @@ import { paletteKeys } from "./keys";
 import type { PaletteItem } from "./paletteItem";
 import { actionLabel, footerHint, type RowAction } from "./rowModel";
 
+/** 行で起きたこと: 押す（pick）・右クリック（menu）・「キーを付ける」（bindKey） */
+type RowInput = "pick" | "menu" | "bindKey";
+/** 行の受け手（どの行にも同じものを渡す。行ごとに作り直すと、↑↓ で一覧を描き直すたびに全部の行の中を描き直すため） */
+export type RowHandler = (input: RowInput, item: PaletteItem, index: number, e: MouseEvent) => void;
+
 /**
- * 1 行。右端に行のキー（keys か、keyCommand のいまのキー）を出し、選んでいる行（マウスを乗せた行も）で「キーを付ける」を出せる行は、その右にボタンを置く
- * （⌘K を閉じて設定の「ショートカット」のその行を開く。専用のキーは作らない）
+ * 1 行（index は一覧の中の位置）。右端に行のキー（keys か、keyCommand のいまのキー）を出し、選んでいる行（マウスを乗せた行も）で「キーを付ける」を出せる行は、
+ * その右にボタンを置く（⌘K を閉じて設定の「ショートカット」のその行を開く。専用のキーは作らない）
  */
-export function PaletteRow({
-  item,
-  active,
-  optionProps,
-  onPick,
-  onMenu,
-  onBindKey,
-}: {
-  item: PaletteItem;
-  active: boolean;
-  optionProps: OptionProps;
-  onPick: () => void;
-  onMenu: (e: MouseEvent) => void;
-  onBindKey: () => void;
-}) {
+export function PaletteRow({ item, index, active, optionProps, onRow }: { item: PaletteItem; index: number; active: boolean; optionProps: OptionProps; onRow: RowHandler }) {
   const bindable = active && item.keyCommand !== undefined;
   return (
-    <li role="option" {...optionProps} className={cx("palette-row", bindable && "bindable")} onContextMenu={onMenu}>
-      <button className={cx("palette-item", active && "active")} onClick={onPick}>
+    <li role="option" {...optionProps} className={cx("palette-row", bindable && "bindable")} onContextMenu={(e) => onRow("menu", item, index, e)}>
+      <button className={cx("palette-item", active && "active")} onClick={(e) => onRow("pick", item, index, e)}>
         {item.icon}
         <span className="palette-label">{item.label}</span>
         {item.chips}
@@ -45,7 +36,7 @@ export function PaletteRow({
         </span>
         <span className="palette-keys">{item.keys !== undefined ? item.keys : item.keyCommand !== undefined && <KeyHint command={item.keyCommand} />}</span>
       </button>
-      {bindable && <IconButton icon={Keyboard} size="sm" label="キーを付ける" className="palette-bind" onClick={onBindKey} />}
+      {bindable && <IconButton icon={Keyboard} size="sm" label="キーを付ける" className="palette-bind" onClick={(e) => onRow("bindKey", item, index, e)} />}
       {item.onNear && <NearTrigger onNear={item.onNear} />}
     </li>
   );
