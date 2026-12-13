@@ -3,6 +3,7 @@
 // ↵ はツールバーのアイコンと同じ所の「ゴミ箱」で、その行までスクロールして光らせ（戻すのは利用者）、⌘↵ は「ゴミ箱」の画面だけの別ウィンドウで同じに開く
 import { File } from "lucide-react";
 import type { Project } from "@shared/projects/types";
+import { trashFolderOf } from "@shared/trash/origin";
 import type { TrashItem } from "@shared/trash/types";
 import { formatDayTime } from "@/foundation/ui/lib/time";
 import { Tag } from "@/foundation/ui/kit/Tag";
@@ -12,7 +13,7 @@ import { useWindowProject, viewRowOpeners } from "./toolPanel/toolBarViews";
 import { trashItemRequest } from "./toolPanel/toolViewRequest";
 import { recentRowParts, useProjectRecents } from "./toolPanel/toolViewSearch";
 import { recentProjectIds } from "./toolPanel/toolViewSearchModel";
-import { trashFolderOf, trashItemRecentRef } from "./trashPaletteModel";
+import { trashItemRecentRef } from "./trashPaletteModel";
 import { trashView } from "./trashView";
 
 const NO_IDS: readonly number[] = [];
@@ -21,7 +22,7 @@ const NO_IDS: readonly number[] = [];
 function trashRow(project: Project, item: TrashItem, recent: boolean): PaletteItem {
   const view = trashKindView(item.kind);
   const Icon = view?.icon(item) ?? File;
-  const folder = trashFolderOf(item, project.repo_path);
+  const folder = trashFolderOf(item.origin, project.repo_path);
   return {
     key: `trash:${project.id}:${item.id}`,
     label: item.label,

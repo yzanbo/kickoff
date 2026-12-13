@@ -1,4 +1,5 @@
 // テーブルを名前で探す元を読む（「テーブル・列を探す」（⌘⇧O）と、⌘K の「DB のテーブル」で同じ場所を読む）
+import { defaultObjectPath } from "@shared/database/defaultPath";
 import type { DbConnection, DbObjectPath } from "@shared/database/types";
 import { uniqueBy } from "@shared/foundation/record";
 import { dbApi, dbAt } from "@/features/database/ui/api";
@@ -31,7 +32,7 @@ export async function loadDbFindSources({ projectId, connections, treeOpen, firs
       if (paths.length > 0) return { c, paths };
       // 木で場所を開いていなければ既定の DB（PostgreSQL は public のスキーマ）
       const dbs = await dbApi("GET /api/projects/:projectId/db-connections/:connectionId/databases", dbAt(projectId, c.id, worktreeOf(c.id))).catch(() => null);
-      return dbs ? { c, paths: [{ database: dbs.current ?? dbs.databases[0] ?? null, schema: dbs.has_schemas ? "public" : null }] } : null;
+      return dbs ? { c, paths: [defaultObjectPath(dbs)] } : null;
     }),
   );
   let failed = found.filter((f) => f === null).length;

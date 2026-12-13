@@ -13,7 +13,7 @@
 | `allDocker/` | 全 Docker（欄の並びと文は `allDockerModel.ts`） |
 | `dockerView.ts`・`dockerLogView.ts` | 表示の文と行の形（純粋） |
 | `useOpenDockerDb.ts` | 「DB で開く」（受け手・ルート・案は database） |
-| `paletteSource.tsx`・`dockerPaletteModel.ts`・`paletteSources.ts` | ⌘K のコンテナの節（ツールバーのプロジェクトの compose のサービスと、最近開いたもの）と計算・登録と AI の `open_tool_view` の開き方 `containerAiItem` |
+| `paletteSource.tsx`・`dockerPaletteModel.ts`・`paletteSources.ts` | ⌘K のコンテナの節（ツールバーのプロジェクトの compose のサービスと、最近開いたもの。サービスの並びは AI と同じ `@shared/docker/services`）と計算・登録と AI の `open_tool_view` の開き方 `containerAiItem` |
 | `useRevealDockerService.ts` | 頼み `dockerService` を受け、そのサービスの行までスクロールして光らせる（`DockerTab`） |
 
 ## 決まり

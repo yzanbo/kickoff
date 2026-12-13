@@ -1,6 +1,7 @@
 // AI の画面を開くツール（palette の open_tool_view）に渡す、「DB」の画面の接続とテーブル（AI に見せる接続だけ。見せない接続は名前を出さずに断る）。
 // 接続とテーブルは AI の db_connections・db_objects で探せるので、探すツールには出さない。テーブルはつないで確かめる（つなぐ作業場所はチャットの作業場所）
 import type { PaletteAiItems, PaletteChatPlace } from "@/features/palette/core/index";
+import { defaultObjectPath } from "@shared/database/defaultPath";
 import { DATABASE_VIEW_NAME } from "@shared/database/viewNames";
 import type { DbConnection, DbDatabases, DbObject, DbObjectPath } from "@shared/database/types";
 import type { Project } from "@shared/projects/types";
@@ -19,11 +20,11 @@ export function splitDbItem(connections: readonly Pick<DbConnection, "name">[], 
   return at > 0 ? { connection: given.slice(0, at), table: given.slice(at + 1) || null } : { connection: given, table: null };
 }
 
-/** テーブルの指定（PostgreSQL は「スキーマ.テーブル」も。スキーマを省けば public） */
-const tableIn = (given: string, hasSchemas: boolean): { schema: string | null; name: string } => {
+/** テーブルの指定（PostgreSQL は「スキーマ.テーブル」も。スキーマを省けば既定の場所 base のスキーマ = public。スキーマのない DB は base.schema が null） */
+const tableIn = (given: string, base: DbObjectPath): { schema: string | null; name: string } => {
   const at = given.indexOf(".");
-  if (!hasSchemas) return { schema: null, name: given };
-  return at > 0 ? { schema: given.slice(0, at), name: given.slice(at + 1) } : { schema: "public", name: given };
+  if (base.schema === null) return { schema: null, name: given };
+  return at > 0 ? { schema: given.slice(0, at), name: given.slice(at + 1) } : { schema: base.schema, name: given };
 };
 
 /** palette に登録するもの */
@@ -47,9 +48,10 @@ export function dbAiItems(d: {
       if (table === null) return { item: { kind: "db_connection", connection_id: c.id }, label: `DB の接続「${c.name}」` };
       return askUserIfLocked(async () => {
         const scope = { connection: c, project, workdir: place.worktree };
-        const dbs = await d.databases.databases(scope);
-        const database = dbs.current ?? dbs.databases[0] ?? null;
-        const { schema, name } = tableIn(table, dbs.has_schemas);
+        // DB は ⌘K の「DB のテーブル」・ER 図と同じ既定の場所（いまつないでいる DB）
+        const base = defaultObjectPath(await d.databases.databases(scope));
+        const { database } = base;
+        const { schema, name } = tableIn(table, base);
         const found = (await d.databases.objects(scope, { database, schema })).find((o) => o.name === name && (o.kind === "table" || o.kind === "view"));
         if (!found || (found.kind !== "table" && found.kind !== "view")) throw new Invalid(`接続「${c.name}」に「${table}」というテーブル・ビューはありません（db_objects で一覧）`);
         return { item: { kind: "db_table", connection_id: c.id, database, schema, name: found.name, object: found.kind }, label: `${found.kind === "view" ? "ビュー" : "テーブル"}「${found.name}」` };

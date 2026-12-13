@@ -1,6 +1,7 @@
 // ゴミ箱の 1 行と操作（プロジェクトの「ゴミ箱」の画面・設定の「ゴミ箱と整理」のプロジェクトとプロジェクトのないもの）。種類ごとの違いは trashKinds の登録から
 import "./TrashRow.css";
 import { Bot, File, RotateCcw, Trash2, User } from "lucide-react";
+import { trashOriginText } from "@shared/trash/origin";
 import type { TrashItem } from "@shared/trash/types";
 import { formatBytes } from "@shared/foundation/text/bytes";
 import { open } from "@/foundation/ui/navigation/open";
@@ -10,13 +11,6 @@ import { useAction } from "@/foundation/ui/hooks/useAction";
 import { trashKindView, type TrashKindView } from "./points";
 import { emptyTrash, purgeFromTrash, restoreFromTrash } from "./trashActions";
 import { remainingText } from "./trashText";
-
-/** 元の場所の見せ方（プロジェクトフォルダの中なら、そこからの場所） */
-function originText(origin: string | null, repoPath: string | undefined): string | null {
-  if (!origin) return null;
-  if (repoPath && origin.startsWith(`${repoPath}/`)) return origin.slice(repoPath.length + 1);
-  return origin;
-}
 
 /** 誰が消したか（チャットの AI が消したものはそのチャットを開くボタン。ほかは種類の登録、なければ「あなた」） */
 function TrashBy({ item, By }: { item: TrashItem; By: TrashKindView["By"] }) {
@@ -43,8 +37,8 @@ function TrashBy({ item, By }: { item: TrashItem; By: TrashKindView["By"] }) {
 export function TrashRow({ item, repoPath }: { item: TrashItem; repoPath?: string }) {
   const view = trashKindView(item.kind);
   const Icon = view?.icon(item) ?? File;
-  // 元の場所（名前だけと同じ = プロジェクトフォルダのいちばん上なら出さない）
-  const shown = originText(item.origin, repoPath);
+  // 元の場所（プロジェクトフォルダの中ならそこから。名前だけと同じ = プロジェクトフォルダのいちばん上なら出さない）
+  const shown = trashOriginText(item.origin, repoPath);
   const where = shown === item.label ? null : shown;
   return (
     <li className="trash-row" data-trash-id={item.id}>
