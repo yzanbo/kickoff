@@ -22,6 +22,7 @@ import { markMain, startMetricsLog } from "@/foundation/desktop/app/bootRecorder
 import { coreDesktop, foundationDesktop, registerIpc } from "@/foundation/desktop/foundationPart";
 import { mergeParts, type DesktopPart } from "@/foundation/desktop/parts";
 import { NATIVE_API } from "@/app/shared/ipc";
+import { DEV_DATA_SEED_RULES } from "@/app/shared/devData";
 import { confirmReload, setTerminalCore } from "@/foundation/desktop/terminal/terminals";
 import { timed } from "@/foundation/core/system/stallWatch";
 
@@ -39,10 +40,10 @@ watchChildProcesses();
 // 画面が応答しなくなったとき、止まっている JavaScript の場所を取れるようにする（app/hangWatch.ts）
 enableHangStacks();
 // 2. 開発のデータがまだなければ、本番のデータから一度だけ写す（起動中の印を作る前に）
-timed("boot:seedDevData", seedDevDataOnce)();
+timed("boot:seedDevData", () => seedDevDataOnce(DEV_DATA_SEED_RULES))();
 // 3. 機能の部品の起動の初めの分（埋め込みブラウザの安全設定・コンソールの見張りは、ウィンドウを作る前に登録しておく）
-// メニューバーの「アップデートを確認…」は updates（上の機能）の動きなので、ここで渡す
-const menubar = createMenubarDesktop({ checkForUpdates: checkUpdatesFromMenu });
+// メニューバーの「アップデートを確認…」は updates（上の機能）の動きなので、ここで渡す。ほかの機能が足す行（contributions）も上の機能が作ってここで渡す
+const menubar = createMenubarDesktop({ checkForUpdates: checkUpdatesFromMenu, contributions: [] });
 // 新しい版の知らせ（設定の ⚙ の印と同じ決まり）を、メニューバーの印・ツールチップ・メニューの先頭の行にも出す
 watchUpdateNotice((version) => menubar.setUpdate(version));
 const featureParts: DesktopPart[] = [browserDesktop, diagnosticsDesktop, updatesDesktop, menubar.part];
@@ -137,10 +138,12 @@ app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
 });
 
-// 5. 終了時の片付け（shutdown.ts。before-quit の流れは変えない）。終了が決まったら、Pinstage のバッジを消し、メニューバーの補助コマンドを止める
+// 5. 終了時の片付け（shutdown.ts。before-quit の流れは変えない）。終了が決まったら、Pinstage のバッジを消し、メニューバーの補助コマンドを止める。
+// 終える前に聞くもの（作業中のチャットのあと）は機能の部品が quitChecks で出す
 registerShutdown(
   () => core,
   async () => {
     await Promise.all([pinstageBadges.close(), menubar.close()]);
   },
+  mergeParts(featureParts).quitChecks,
 );

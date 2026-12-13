@@ -1,5 +1,6 @@
 // 製品版・開発版の Kickoff の様子（npm run install-app・npm run publish が使う）: どの Kickoff のターミナルから流したか・プロセスが動いているか・
-// 実行中のチャットの数（/api/status の agents.running。子チャットも入る）。金庫を開ける前と製品版を終了する前に、AI が動いていないことを確かめる
+// 実行中のチャットの数（/api/status の agents.running。子チャットも入る）・会議の録音中か（/api/status の meeting_recording）。
+// 金庫を開ける前と製品版を終了する前に、AI が動いていないこと・製品版が録音中でないことを確かめる
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import os from "node:os";
@@ -31,29 +32,48 @@ export function processRunning(pattern) {
   }
 }
 
-/**
- * その Kickoff で実行中のチャットの数。動いていない（つながらない・token がない）ときは 0。
- * 動いているのに答えが読めないときは、数えられないので null
- */
-export async function runningChatsOf(app) {
+/** 動いていない（つながらない・token がない）ときの印 */
+const DOWN = Symbol("down");
+
+/** その Kickoff の /api/status の答え（動いていなければ DOWN、動いているのに読めなければ null） */
+async function statusOf(app) {
   let token;
   try {
     token = readFileSync(path.join(app.dir, "token"), "utf8").trim();
   } catch {
-    return 0;
+    return DOWN;
   }
   let res;
   try {
     res = await fetch(`http://127.0.0.1:${app.port}/api/status`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(5000) });
   } catch {
-    return 0;
+    return DOWN;
   }
   try {
-    const running = (await res.json())?.agents?.running;
-    return Number.isInteger(running) ? running : null;
+    return await res.json();
   } catch {
     return null;
   }
+}
+
+/**
+ * その Kickoff で実行中のチャットの数。動いていない（つながらない・token がない）ときは 0。
+ * 動いているのに答えが読めないときは、数えられないので null
+ */
+export async function runningChatsOf(app) {
+  const status = await statusOf(app);
+  if (status === DOWN) return 0;
+  const running = status?.agents?.running;
+  return Number.isInteger(running) ? running : null;
+}
+
+/**
+ * その Kickoff が会議の録音中か。動いていない・答えが読めない・欄がない（録音のない前の版）ときは false
+ * （読めない答えは、同じ所で確かめる実行中のチャットの数が止める）
+ */
+export async function meetingRecordingOf(app) {
+  const status = await statusOf(app);
+  return status !== DOWN && status?.meeting_recording === true;
 }
 
 /** 実行中のチャットがあれば止める理由の文（なければ null） */
@@ -62,6 +82,22 @@ export function busyMessage(results) {
   if (busy.length === 0) return null;
   const parts = busy.map((r) => (r.running === null ? `${r.label}（数えられません）` : `${r.label}（${r.running} 件）`));
   return `実行中のチャットがあります: ${parts.join("・")}。終わってからもう一度実行してください`;
+}
+
+/** 会議の録音中で止める理由の文（録音中でなければ null） */
+export const meetingRecordingMessage = (recording) =>
+  recording ? "会議の録音中です。Kickoff のメニューバー（Kickoff がいなければ会議の録音の項目）で停止してから実行してください" : null;
+
+/**
+ * 製品版が会議の録音中でないことを確かめる（録音中なら終了コード 1 で止める。入れ替えると動いている録音のコマンドの下でアプリが替わるため）。
+ * 開発版の録音では止めない（製品版を入れ替えても開発版の録音は続く）。いまはコアに聞くだけで、Kickoff が止まっている間の録音のコマンドには聞かない
+ */
+export async function assertNoMeetingRecording(app = KICKOFF_APPS[0]) {
+  const message = meetingRecordingMessage(await meetingRecordingOf(app));
+  if (message) {
+    console.error(message);
+    process.exit(1);
+  }
 }
 
 /** 製品版と開発版に実行中のチャットがないことを確かめる（あれば終了コード 1 で止める） */

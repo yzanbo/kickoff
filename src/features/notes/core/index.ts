@@ -18,6 +18,7 @@ import type { SettingsApi } from "@/features/settings/core/index";
 import type { TrashApi } from "@/features/trash/core/index";
 import type { WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
 import type { RemoteImagesApi } from "@/features/remoteImages/core/index";
+import type { GuardApi } from "@/features/guard/core/index";
 import { createCommonNotes } from "./commonNotes";
 import { areaDirDecided, createNoteDirs } from "./noteDir";
 import { AI_HIDDEN_ATTACH_DENIED, AI_HIDDEN_TRASH_FOLDER, aiHiddenDirs, aiHiddenUnavailable, purgeAiHiddenOf } from "./aiHiddenNotes";
@@ -30,6 +31,7 @@ import { createNoteTransfer, type NoteTransferGuard } from "./noteTransfer";
 import { createNoteAreaMove } from "./noteAreaMove";
 import { createNoteImport } from "./noteImport";
 import { createNoteRelocation, type NoteRelocator } from "./noteRelocate";
+import { createNoteWriteHolds, heldNoteRuleSource, type NoteWriteHold } from "./noteWriteHold";
 import { noteRoutes } from "./routes/notes";
 import { moveNoteToolGroup, openNoteToolGroup, projectNoteDirToolGroup } from "./tools";
 import { writeProjectNoteToolGroup } from "./projectNoteWrite";
@@ -37,6 +39,7 @@ import { noteTurnParts } from "./turnParts";
 
 export type { NoteMoved, NoteTrashed } from "./noteEvents";
 export type { NoteRelocator } from "./noteRelocate";
+export type { NoteWriteHold } from "./noteWriteHold";
 
 /** Word・PowerPoint を描く閉じた枠のページ（認証の外。中のスクリプトだけを、その文字の SHA-256 で許す。@shared/notes/officeFrame.ts） */
 const officeFramePage = framePage(renderFrameCsp(inlineScriptHash(OFFICE_FRAME_SCRIPT)), OFFICE_FRAME_HTML);
@@ -75,6 +78,8 @@ export interface NotesApi {
   addRelocator(fn: NoteRelocator): void;
   /** ほかの欄へ動かせないものを足す（理由の文を返すと 409。tasks が番号付きのタスクのフォルダとタスクの置き場を断る） */
   addTransferGuard(fn: NoteTransferGuard): void;
+  /** いま AI に書かせないノートを答える関数を足す（会議の録音が録音中のノートを返す。AI のツールと Claude の Write・Edit が断る） */
+  addWriteHold(fn: NoteWriteHold): void;
 }
 
 export interface NotesDeps {
@@ -93,6 +98,8 @@ export interface NotesDeps {
   workplaceMove: Pick<WorkplaceMoveApi, "move">;
   /** ノートの外の画像の表示の許可（ノートごと）を、動かしたら付け替え、ゴミ箱に入れたら忘れる */
   remoteImages: RemoteImagesApi;
+  /** いま書かせないノートを、Claude の書き込みのツールでも断る（門に守りを足す） */
+  guard: Pick<GuardApi, "addRuleSource">;
 }
 
 /** プロジェクトのノート（保存先はプロジェクトの外。外での変更の見張りは止めるときに閉じる） */
@@ -156,7 +163,10 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
   });
   // 見つからないノートの探し方（上の機能が登録する）
   const relocation = createNoteRelocation(dirs.dirOf);
-  const toolDeps = { store: chat.store, dirOf: dirs.dirOf, transfer, common, publish, hiddenDirs, relocation };
+  // いま AI に書かせないノート（上の機能が登録する）。ノートの AI のツールと、門の守り（Write・Edit など）の両方で断る
+  const writeHolds = createNoteWriteHolds();
+  deps.guard.addRuleSource(heldNoteRuleSource(writeHolds));
+  const toolDeps = { store: chat.store, dirOf: dirs.dirOf, transfer, common, publish, hiddenDirs, relocation, writeHold: writeHolds.reasonFor };
   const ai = createNoteAi({ notes, providers: deps.ai.providers });
   return {
     name: "notes",
@@ -176,6 +186,7 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
       hiddenDirs,
       addRelocator: (fn) => relocation.add(fn),
       addTransferGuard: (fn) => void transferGuards.push(fn),
+      addWriteHold: writeHolds.add,
     },
     routes: [noteRoutes({ projectParam: deps.projects.param, chatParam: chat.chatParam, dirs, notes, transfer, areaMove, importNotes, common, hiddenUnavailable, ai, chat: createNoteChat({ notes, chat }), uploads: deps.attachments.uploads })],
     aiTools: [openNoteToolGroup(toolDeps), projectNoteDirToolGroup(toolDeps), moveNoteToolGroup(toolDeps), writeProjectNoteToolGroup({ ...toolDeps, notes })],

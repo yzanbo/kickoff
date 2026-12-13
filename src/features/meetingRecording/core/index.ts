@@ -10,12 +10,19 @@ export interface MeetingRecordingDeps {
   voice: VoiceApi;
 }
 
+/** ほかの機能・組み立てに出す API */
+export interface MeetingRecordingApi {
+  /** 会議の録音中か（/api/status の meeting_recording。npm run install-app が入れ替えを断る） */
+  recording(): boolean;
+}
+
 /** 会議の録音（いまは設定の方法で録り始められるかの確かめだけ。録音・文字起こし・話者分離は順に足す） */
-export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps): CoreFeature<null> {
+export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps): CoreFeature<MeetingRecordingApi> {
   const status = async (): Promise<MeetingRecordingStatus> => {
     const s = k.settings.get();
     const reason = await deps.voice.timedUnreadyReason({ method: s.meeting_recording_method, language: s.meeting_recording_language, model: s.meeting_recording_model });
     return { ready: reason === null, reason };
   };
-  return { name: "meetingRecording", api: null, routes: [meetingRecordingRoutes({ status })] };
+  // まだ録らないので、いつも録音中でない
+  return { name: "meetingRecording", api: { recording: () => false }, routes: [meetingRecordingRoutes({ status })] };
 }

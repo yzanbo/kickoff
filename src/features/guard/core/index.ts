@@ -5,7 +5,7 @@ import type { TrashApi } from "@/features/trash/core/index";
 import type { AiApi } from "@/features/ai/core/index";
 import type { ChatApi } from "@/features/chat/core/index";
 import { toolGateFactory } from "./gate";
-import type { SelfInfo } from "./guard/selfProtection";
+import { createProtectedSelf, type SelfInfo } from "./guard/selfProtection";
 import type { AgentSandboxRules } from "./platformRules";
 import type { BashSandboxDeps } from "./sandbox/bashSandbox";
 import type { NetworkRelay } from "./sandbox/networkRelay";
@@ -39,6 +39,10 @@ export interface GuardEnv {
 export interface GuardApi {
   /** 上の機能が守りの決まりを出す関数を足す（database = 見せない DB・docker = ほかの作業場所の Docker） */
   addRuleSource(source: GuardRuleSource): void;
+  /** AI に止めさせないプロセスを足す（会議の録音のコマンドなど、起動のあとにつないだもの。自分を守る守りがないテストでは何もしない） */
+  addProtectedPid(pid: number): void;
+  /** 足したプロセスを外す（止まったとき。起動のときに決めたコア・メインは外れない） */
+  removeProtectedPid(pid: number): void;
 }
 
 /**
@@ -47,6 +51,7 @@ export interface GuardApi {
  */
 export function createGuard(deps: { trash: TrashApi; ai: Pick<AiApi, "providers">; chat: Pick<ChatApi, "addTurnContributor" | "onForget" | "store"> }, env: GuardEnv): CoreFeature<GuardApi> {
   const sources: GuardRuleSource[] = [];
+  const self = env.self ? createProtectedSelf(env.self) : null;
   const bashSandbox: BashSandboxDeps | undefined = env.sandbox
     ? {
         rules: env.rules,
@@ -57,7 +62,7 @@ export function createGuard(deps: { trash: TrashApi; ai: Pick<AiApi, "providers"
       }
     : undefined;
   const contributor = guardTurnParts({
-    toolGate: toolGateFactory(env.self, sources),
+    toolGate: toolGateFactory(self?.self, sources),
     bashSandbox,
     diagnostics: env.sandbox ? env.diagnostics : undefined,
     deleteGuard: env.trashCommandFile !== undefined,
@@ -69,7 +74,11 @@ export function createGuard(deps: { trash: TrashApi; ai: Pick<AiApi, "providers"
   deps.chat.onForget((chatId) => contributor.forget(chatId));
   return {
     name: "guard",
-    api: { addRuleSource: (source) => void sources.push(source) },
+    api: {
+      addRuleSource: (source) => void sources.push(source),
+      addProtectedPid: (pid) => self?.add(pid),
+      removeProtectedPid: (pid) => self?.remove(pid),
+    },
     aiTools: [diagnosticToolGroup],
     stop: async () => {
       await env.relay?.close();

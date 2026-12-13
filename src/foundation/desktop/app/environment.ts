@@ -2,7 +2,7 @@ import path from "node:path";
 import { app } from "electron";
 import { DRAWIO_EDITOR_FILES } from "@shared/foundation/drawioEditor";
 import { APP_ENVS } from "@/foundation/core/system/appEnv";
-import { seedDevData } from "@/foundation/core/db/devData";
+import { seedDevData, type DevDataSeedRules } from "@/foundation/core/db/devData";
 
 // 起動したアプリの環境: 本番（インストールしたアプリ）と開発（npm run dev）で、名前・保存先・ポートを分ける（同時に動かせるように。core/system/appEnv.ts）
 
@@ -58,7 +58,10 @@ function measureDataDir(): string | null {
   return dir && !app.isPackaged ? path.resolve(dir) : null;
 }
 
-/** 開発のデータがまだなければ、本番のデータから一度だけ写す（起動中の印を保存先に作る前に呼ぶ。測るための一時の保存先には写さない = 製品版の DB を読まない） */
-export function seedDevDataOnce() {
-  if (!app.isPackaged && !measureDataDir()) seedDevData(path.join(app.getPath("appData"), APP_ENVS.production.name), app.getPath("userData"));
+/**
+ * 開発のデータがまだなければ、本番のデータから一度だけ写す（起動中の印を保存先に作る前に呼ぶ。測るための一時の保存先には写さない = 製品版の DB を読まない）。
+ * rules は機能が足す写し方の決まり（src/app が渡す）
+ */
+export function seedDevDataOnce(rules: DevDataSeedRules) {
+  if (!app.isPackaged && !measureDataDir()) seedDevData(path.join(app.getPath("appData"), APP_ENVS.production.name), app.getPath("userData"), rules);
 }

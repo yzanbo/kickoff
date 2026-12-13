@@ -1,6 +1,6 @@
 # ノート（`features/notes`）
 
-ツールパネルの「ノート」・チャットからノートを作る・開く・足す・共通のノート（`core/`）。ノートはプロジェクトの外のフォルダのファイル（種類は拡張子。編集 `noteKindOf`・表示 `noteFileKindOf`。DB に入れない）。
+ツールパネルの「ノート」・チャットからノートを作る・開く・足す・共通のノート。ノートはプロジェクトの外のフォルダのファイル（種類は拡張子。編集 `noteKindOf`・表示 `noteFileKindOf`。DB に入れない）。
 
 ## 地図
 
@@ -11,7 +11,7 @@
 | `ui/document/` | 開いたノート `NoteView`・編集 `NoteEditor`・保存 `useNoteDocument` |
 | `ui/chat/`・`ui/links/` | ノートのチャット `NoteChat`・置き方 `NoteChatBody`・文をノートに `addToNote.ts`・ノートを足す `attachNote.ts`（開き方は `ui/openNote.ts`） |
 
-一覧は `ui/store.ts`（操作のあとは待たずに `invalidateNoteList`）。
+一覧は `ui/store.ts`（操作のあとは `invalidateNoteList`）。
 
 ## 決まり
 
@@ -20,7 +20,7 @@
 - 離れる・名前を変える・動かす・ゴミ箱に入れる前に `noteLeave.ts` で聞く（開いているノートは未保存の登録簿へ）。
 - ノートのチャット（`chats.note_path`。一覧に並べない = `selectChats`）はどの種類にも作り（隠しファイルは 400）、AI に種類ごとの読み方を伝える。送る・添付する前に書きかけを保存する（できなければしない）。
 - ノートのフォルダ（共通のも）は、どのチャットでも書ける場所に足し、システムプロンプトで伝える。AI に渡すパスは区切りが分かる形に。AI に見せないノートは `hiddenDirs` に出し（プロンプトに書かない。Claude の砂場の設定は場所を AI に見せる）、ツールも断る。
-- 共通のチャットはプロジェクトのノートを `write_project_note`・`move_note` の `project` で書く（承認）。
+- 共通のチャットはプロジェクトのノートを `write_project_note`・`move_note` の `project` で書く（承認）。いま書かせないノート（`addWriteHold`）はツールと門で断る。
 - 既存のノートへの追記・AI で組み込むは Markdown だけ（HTML の最後はページの外。コアも 400）。
 - ノートを足すときは付けたときの写し（`note/snapshot`。`taken_at`。文字だけ）。足すのは `appendToDraft`。
 
@@ -30,4 +30,3 @@
 - 作る（入れるも）・動かす・ゴミ箱は `onCreated`・`onMoved`・`onMovedAcross`（欄の間）・`onTrashed` で知らせ（`by` は人か AI か）、ノートのチャット（`noteChats`）・DB の手順ノート・外の画像の許可が付いていく（kickoff-trash でも）。画面は SSE の `notes`（`moved`・`trashed`）で付け替える。
 - 外の変更の知らせは重なって届くので、画面は指紋で読み直しを省く。保存は開いたときの指紋と比べる（`checkFresh`）。
 - ノートのチャットの欄とノートの下の入力欄は同じ下書き（`chatComposerDraft`）。欄は閉じても描いたまま置く。
-- テスト: `core/routes.test.ts`（`noteFake`）。

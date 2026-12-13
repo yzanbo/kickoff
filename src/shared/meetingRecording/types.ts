@@ -1,5 +1,8 @@
 // 会議の録音の型と値の一覧（コア・画面で同じ）
 
+/** データのフォルダの中の、会議の録音のフォルダの名前（区切りの音声・録音のコマンドとのソケット・合言葉を置く。コア・メイン・開発版の写しで同じ） */
+export const MEETING_RECORDING_DATA_FOLDER = "meetingRecordings";
+
 /**
  * 会議の録音の文字起こしの方法（local = この Mac の whisper-cli / macos = macOS の音声認識）。
  * OpenAI は出さない（会議の音声を Mac の外に出さない・時刻を返すモデルが止まるため）

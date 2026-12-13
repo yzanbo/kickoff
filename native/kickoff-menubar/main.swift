@@ -40,6 +40,8 @@ struct MenuEntry: Decodable {
   let symbol: String?
   /// ⌘ と合わせて出すキー（"," "q"）
   let shortcut: String?
+  /// 入れ子のメニュー（nil = なし。欄のない前の形の指示も nil と読む）
+  let submenu: [MenuEntry]?
 }
 
 struct Command: Decodable {
@@ -272,8 +274,12 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
   /// メニューを開くたびに、最新の指示から作り直す（開いたときの数・設定に合わせるため）
   func menuNeedsUpdate(_ menu: NSMenu) {
+    fill(menu, entries: command?.menu ?? [])
+  }
+
+  /// メニュー 1 つ分の行を並べる（入れ子のメニューも同じ並べ方。右に小さく出す文はメニューごとにそろえる）
+  private func fill(_ menu: NSMenu, entries: [MenuEntry]) {
     menu.removeAllItems()
-    let entries = command?.menu ?? []
     let font = NSFont.menuFont(ofSize: 0)
     let detailFont = NSFont.menuFont(ofSize: NSFont.smallSystemFontSize)
     // 右に小さく出す文を、いちばん長い名前の右にそろえる
@@ -303,7 +309,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     let item = NSMenuItem(title: entry.title ?? "", action: entry.id == nil ? nil : #selector(select(_:)), keyEquivalent: entry.shortcut ?? "")
     item.target = self
     item.representedObject = entry.id
-    item.isEnabled = entry.id != nil
+    // 入れ子のある行は、選べなくても開けるようにする（行そのものは選ばれない）
+    item.isEnabled = entry.id != nil || entry.submenu != nil
     if entry.shortcut != nil { item.keyEquivalentModifierMask = .command }
     if let dot = entry.dot { item.image = dotImage(dot) }
     if let symbol = entry.symbol { item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) }
@@ -313,6 +320,12 @@ final class StatusItemController: NSObject, NSMenuDelegate {
       let text = NSMutableAttributedString(string: entry.title ?? "", attributes: [.font: font, .paragraphStyle: style])
       text.append(NSAttributedString(string: "\t" + detail, attributes: [.font: detailFont, .foregroundColor: NSColor.secondaryLabelColor, .paragraphStyle: style]))
       item.attributedTitle = text
+    }
+    if let entries = entry.submenu {
+      let submenu = NSMenu()
+      submenu.autoenablesItems = false
+      fill(submenu, entries: entries)
+      item.submenu = submenu
     }
     return item
   }

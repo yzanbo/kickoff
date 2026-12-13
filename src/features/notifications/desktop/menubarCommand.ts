@@ -18,6 +18,8 @@ export interface MenubarCommandInput {
   update: { version: string } | null;
   /** 開発版か（製品版と並んだときに見分ける） */
   dev: boolean;
+  /** ほかの機能が足した行（並び順に、メニューの先頭 = チャットの一覧の前に出す。空なら今までと同じメニュー） */
+  contributed: readonly { source: string; items: readonly MenubarHelperMenuItem[] }[];
 }
 
 const SEPARATOR: MenubarHelperMenuItem = { kind: "separator" };
@@ -27,11 +29,26 @@ type ItemExtra = Partial<Pick<HelperItem, "detail" | "dot" | "symbol" | "shortcu
 
 /** 選べる行（action を ID にして渡し、選ばれたら menubarActionOf で読み戻す） */
 function actionItem(action: MenubarAction, title: string, extra: ItemExtra = {}): HelperItem {
-  return { kind: "item", id: menubarActionId(action), title, detail: null, dot: null, symbol: null, shortcut: null, ...extra };
+  return { kind: "item", id: menubarActionId(action), title, detail: null, dot: null, symbol: null, shortcut: null, submenu: null, ...extra };
 }
 
 /** 選べない行 */
-const disabledItem = (title: string): HelperItem => ({ kind: "item", id: null, title, detail: null, dot: null, symbol: null, shortcut: null });
+const disabledItem = (title: string): HelperItem => ({ kind: "item", id: null, title, detail: null, dot: null, symbol: null, shortcut: null, submenu: null });
+
+/**
+ * ほかの機能が足した行の ID を、足した機能の名前で包む（入れ子の中も）。選ばれたら menubarActionOf が読み戻し、その機能に元の ID を渡す
+ * （機能どうしで ID が重なっても取り違えない。メニューを開いている間に指示が変わっても、開いていたときの行で動く）
+ */
+function contributedItems(source: string, items: readonly MenubarHelperMenuItem[]): MenubarHelperMenuItem[] {
+  return items.map((item) => {
+    if (item.kind !== "item") return item;
+    return {
+      ...item,
+      id: item.id === null ? null : menubarActionId({ kind: "contributed", source, id: item.id }),
+      submenu: item.submenu === null ? null : contributedItems(source, item.submenu),
+    };
+  });
+}
 
 /** チャットの一覧の部分（見出し・行・「ほか N 件…」。空なら選べない 1 行） */
 function chatItems(model: MenubarModel | null, byStatus: boolean): MenubarHelperMenuItem[] {
@@ -51,11 +68,14 @@ function chatItems(model: MenubarModel | null, byStatus: boolean): MenubarHelper
   ]);
 }
 
-/** メニューの並び（新しい版・チャットの一覧・開く・設定・終了） */
+/** メニューの並び（新しい版・ほかの機能が足した行・チャットの一覧・開く・設定・終了） */
 function menubarMenu(input: MenubarCommandInput, model: MenubarModel | null): MenubarHelperMenuItem[] {
   const common = input.snapshot?.projects.find((p) => p.common) ?? null;
+  // 足した機能ごとに区切り線で分ける（行のない機能は出さない）
+  const contributed = input.contributed.filter((c) => c.items.length > 0).flatMap((c) => [...contributedItems(c.source, c.items), SEPARATOR]);
   return [
     ...(input.update ? [actionItem({ kind: "checkUpdates" }, `新しいバージョン ${input.update.version} があります…`, { symbol: UPDATE_SYMBOL }), SEPARATOR] : []),
+    ...contributed,
     ...chatItems(model, (input.snapshot?.prefs.order ?? "status") === "status"),
     SEPARATOR,
     actionItem({ kind: "open" }, "Kickoff を開く"),

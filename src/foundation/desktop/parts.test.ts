@@ -13,6 +13,14 @@ test("mergeParts: IPC のまとまり・引数の形・RPC を合わせ、メニ
   assert.deepEqual(Object.keys(merged.hostMethods), ["browser.tabs"]);
   assert.deepEqual(merged.menu.map((m) => m.label), ["1", "2", "3"]);
   assert.deepEqual(merged.appMenu.map((m) => m.label), ["更新"]);
+  // 終える前に聞くものは、出す部品がなければ空（作業中のチャットだけを聞く今までどおり）
+  assert.deepEqual(merged.quitChecks, []);
+});
+
+test("mergeParts: 終える前に聞くものは部品の並び順につなぐ", () => {
+  const ask = async () => null;
+  const merged = mergeParts([{ name: "a", quitChecks: [{ name: "x", ask }] }, { name: "b" }, { name: "c", quitChecks: [{ name: "y", ask }] }]);
+  assert.deepEqual(merged.quitChecks.map((c) => c.name), ["x", "y"]);
 });
 
 test("mergeParts: 同じまとまり・同じ RPC の名前を 2 つの部品が出していれば投げる", () => {

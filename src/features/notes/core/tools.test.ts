@@ -11,6 +11,7 @@ import { callDef, testTurn } from "@/foundation/core/testing/toolCalls";
 import { createNoteDirs } from "./noteDir";
 import { createNoteTransfer } from "./noteTransfer";
 import { createNoteRelocation } from "./noteRelocate";
+import { createNoteWriteHolds } from "./noteWriteHold";
 import { NoteService } from "./service";
 import { moveNoteToolGroup, notePathIn, openNoteToolGroup, projectNoteDirToolGroup } from "./tools";
 import { writeProjectNoteToolGroup } from "./projectNoteWrite";
@@ -57,8 +58,10 @@ function setup() {
   const hidden: string[] = [];
   // 見つからないノートの探し方（テストが足す）
   const relocation = createNoteRelocation(dirs.dirOf);
-  const deps = { store, dirOf: dirs.dirOf, transfer, common, publish: (e: BusEvent) => published.push(e), hiddenDirs: () => hidden, relocation };
-  return { hidden, relocation, ctx, root, child, grandchild, noteChat, dir, commonDir, commonProject, commonState, busy, published, open: openNoteToolGroup(deps), move: moveNoteToolGroup(deps), noteDir: projectNoteDirToolGroup(deps), write: writeProjectNoteToolGroup({ ...deps, notes: service }) };
+  // いま書かせないノート（テストが足す）
+  const holds = createNoteWriteHolds();
+  const deps = { store, dirOf: dirs.dirOf, transfer, common, publish: (e: BusEvent) => published.push(e), hiddenDirs: () => hidden, relocation, writeHold: holds.reasonFor };
+  return { hidden, relocation, holds, ctx, root, child, grandchild, noteChat, dir, commonDir, commonProject, commonState, busy, published, open: openNoteToolGroup(deps), move: moveNoteToolGroup(deps), noteDir: projectNoteDirToolGroup(deps), write: writeProjectNoteToolGroup({ ...deps, notes: service }) };
 }
 
 test("notePathIn: 相対・中の絶対パスはノートのフォルダからの相対パスに、外・フォルダそのもの・「.」で始まる名前は断る", () => {
@@ -273,4 +276,25 @@ test("AI に見せないノート: open_note・move_note・write_project_note �
   assert.equal(fs.readFileSync(path.join(secret, "p", "鍵.md"), "utf8"), "x");
   // ノートのフォルダの外にある（ふつうの置き場所の）AI に見せないノートは、外として断る
   assert.throws(() => notePathIn(dir, path.join(tempDir(), "_ai-hidden", "a.md"), [secret]), /外です/);
+});
+
+test("いま書かせないノート: 登録したら move_note（元・行き先・中に持つフォルダ）と write_project_note を、聞く前に理由で断る", async () => {
+  const { ctx, root, dir, commonProject, holds, move, write } = setup();
+  const held = path.join(dir, "済", "前の案.md");
+  // 中に書かせないノートを持つフォルダも断る（どこまで断るかは登録した関数が決める）
+  holds.add((target) => (target === held || held.startsWith(`${target}/`) ? "会議の録音中のノートです" : null));
+  await assert.rejects(callIn(move, root.id, { from: "済/前の案.md", to: "前の案.md" }), /会議の録音中のノートです/);
+  await assert.rejects(callIn(move, root.id, { from: "済", to: "archive" }), /会議の録音中のノートです/);
+  assert.ok(fs.existsSync(held));
+  // 行き先が書かせないノートの場所でも断る（いまないファイルでも）
+  fs.renameSync(held, path.join(dir, "退避.md"));
+  await assert.rejects(callIn(move, root.id, { from: "退避.md", to: "済/前の案.md" }), /会議の録音中のノートです/);
+  assert.ok(fs.existsSync(path.join(dir, "退避.md")));
+  // ほかのノートは動かせる
+  assert.match(await callIn(move, root.id, { from: "案.md", to: "案2.md" }), /動かしました/);
+  const { cards, call, answer } = commonCaller(ctx, commonProject.id);
+  answer({ action: "allow" });
+  await assert.rejects(call(write, { project: "p", path: "済/前の案.md", content: "x" }), /会議の録音中のノートです/);
+  assert.equal(cards.length, 0);
+  assert.equal(fs.existsSync(held), false);
 });

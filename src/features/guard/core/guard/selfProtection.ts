@@ -42,6 +42,26 @@ export function currentSelf(dataDir: string, port: number, platform: Pick<HostPl
   };
 }
 
+/**
+ * 止めさせない pid をあとから足し引きできる自分の情報。起動のときの pid（コア・メイン）は外さない。
+ * メインがあとから起こして、コアがつないだときに pid を知るプロセス（会議の録音のコマンド）を守るため。
+ * self.pids は同じ配列を書き換えるので、作業の途中で足した pid も次の呼び出しから効く
+ */
+export function createProtectedSelf(base: SelfInfo): { self: SelfInfo; add(pid: number): void; remove(pid: number): void } {
+  const pids = [...base.pids];
+  return {
+    self: { ...base, pids },
+    add(pid) {
+      if (Number.isInteger(pid) && pid > 0 && !pids.includes(pid)) pids.push(pid);
+    },
+    remove(pid) {
+      if (base.pids.includes(pid)) return;
+      const at = pids.indexOf(pid);
+      if (at >= 0) pids.splice(at, 1);
+    },
+  };
+}
+
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** シェルの書き方の違い（~・$HOME・\ で区切った空白）をそろえて、パスを探しやすくする */

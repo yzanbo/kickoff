@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import os from "node:os";
 import { test } from "vitest";
 import { MACOS_SELF_GUARD } from "@/features/guard/core/macosRules";
-import { currentSelf, evaluateSelfProtection, type SelfInfo } from "./selfProtection";
+import { createProtectedSelf, currentSelf, evaluateSelfProtection, selfRule, type SelfInfo } from "./selfProtection";
 
 const home = os.homedir();
 const prod: SelfInfo = {
@@ -89,4 +89,25 @@ test("currentSelf: メインプロセスの pid を渡せば、コアのプロ�
   const platform = { appBundleOf: () => null };
   assert.deepEqual(currentSelf("/tmp/Kickoff Dev", 4318, platform, MACOS_SELF_GUARD, 1).pids, [process.pid, 1]);
   assert.deepEqual(currentSelf("/tmp/Kickoff Dev", 4318, platform, MACOS_SELF_GUARD).pids, [process.pid]);
+});
+
+test("createProtectedSelf: 足さなければ起動のときの pid だけを守る。足した pid は次の呼び出しから断り、外せば通す（起動のときの pid は外れない）", async () => {
+  const guarded = createProtectedSelf(prod);
+  // 守りの決まりは作ったあとに足した pid も見る（実行の途中で録音のコマンドがつながっても効く）
+  const rule = selfRule(guarded.self);
+  const kill = async (pid: number) => (await rule.check({ name: "Bash", input: { command: `kill -TERM ${pid}` }, cwd: home })).kind;
+  assert.equal(await kill(5555), "pass");
+  guarded.add(5555);
+  guarded.add(5555);
+  assert.deepEqual(guarded.self.pids, [4242, 4100, 5555]);
+  assert.equal(await kill(5555), "deny");
+  guarded.remove(5555);
+  guarded.remove(4242);
+  assert.equal(await kill(5555), "pass");
+  assert.equal(await kill(4242), "deny");
+  // 正しくない pid は足さない。元の自分の情報は書き換えない
+  guarded.add(0);
+  guarded.add(-1);
+  assert.deepEqual(guarded.self.pids, [4242, 4100]);
+  assert.deepEqual(prod.pids, [4242, 4100]);
 });

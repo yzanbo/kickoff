@@ -19,6 +19,7 @@ import type { CommonNotes } from "./commonNotes";
 import type { NoteDirs } from "./noteDir";
 import type { NoteTransfer } from "./noteTransfer";
 import type { NoteRelocation } from "./noteRelocate";
+import { assertNoteWritable } from "./noteWriteHold";
 
 /**
  * AI が渡したパスを、ノートのフォルダからの相対パス（「/」区切り）にする。絶対パスはノートのフォルダの中だけ（リンクを解いた形でも比べる）。
@@ -55,6 +56,8 @@ export interface NoteToolDeps {
   hiddenDirs(): string[];
   /** 見つからないノートを探し直す（上の機能が登録した探し方） */
   relocation: Pick<NoteRelocation, "findFile">;
+  /** いま AI に書かせない理由（上の機能が登録した関数。null は書かせてよい。noteWriteHold.ts） */
+  writeHold(target: string): string | null;
 }
 
 /** AI が渡したパスが指すノート（持ち主のプロジェクト・ノートのフォルダ・そこからの相対パス） */
@@ -163,6 +166,9 @@ export function moveNoteToolGroup(d: NoteToolDeps): AiToolGroup {
             throw new Error(`拡張子は変えられません（${path.extname(from) || "なし"} → ${path.extname(to) || "なし"}）。名前と場所だけを変えてください`);
           }
           if (!across && from === to) return `ノート「${from}」は、もともとその名前です。`;
+          // いま書かせないノート（録音中など）は、動かす元も行き先も断る（聞く前に）
+          assertNoteWritable(d.writeHold, source.dir, from);
+          assertNoteWritable(d.writeHold, dest.dir, to);
           // 共通のチャットがほかのプロジェクトのノートを動かす・ほかのプロジェクトへ動かすなら、設定に従って聞く（先に全部確かめてから）
           const self = toolChat(d.store.chats, chatId).self();
           if ([source.project, dest.project].some((p) => isOtherProjectWrite(d.store.projects, self, p))) {

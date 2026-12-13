@@ -1,6 +1,7 @@
 // メインプロセスの部品の形（土台の部品と機能の desktop/index.ts が出し、src/app/desktop/index.ts が mergeParts で並べて土台へ渡す。土台は機能を読まない）
 import type { MenuItemConstructorOptions } from "electron";
 import type { CoreProcess, HostHandlers } from "@/foundation/desktop/app/coreProcess";
+import type { QuitCheck } from "@/foundation/desktop/app/quitConfirm";
 import type { IpcArgSchemas, IpcHandlers } from "@/foundation/desktop/ipc/register";
 
 /** メインの部品（土台・コアの状態の知らせ・機能） */
@@ -16,6 +17,8 @@ export interface DesktopPart {
   appMenu?: MenuItemConstructorOptions[];
   /** コア → メインの RPC の処理（browser.* など） */
   hostMethods?: Partial<HostHandlers>;
+  /** 終える前に聞くもの（⌘Q などで、作業中のチャットのあとに並び順に聞く。shutdown.ts） */
+  quitChecks?: QuitCheck<CoreProcess>[];
   /** 起動の初め、ウィンドウを作る前に呼ぶ（webview の守り・見張りなど） */
   start?(): void;
   /** コアのプロセスを作ったら呼ぶ（コアからの知らせを受ける） */
@@ -36,6 +39,7 @@ export interface MergedParts {
   hostMethods: Partial<HostHandlers>;
   menu: MenuItemConstructorOptions[];
   appMenu: MenuItemConstructorOptions[];
+  quitChecks: QuitCheck<CoreProcess>[];
 }
 
 /** 表を 1 つに合わせる（同じキーが 2 つの部品にあれば投げる = 起動のときに分かる） */
@@ -53,7 +57,7 @@ function mergeTables(parts: readonly DesktopPart[], pick: (p: DesktopPart) => ob
   return out;
 }
 
-/** 部品を並び順に合わせる（IPC のまとまり・引数の形・RPC の名前が重なれば投げる。メニューの項目は並び順につなぐ）。全部のまとまりがそろったかは登録のときに確かめる */
+/** 部品を並び順に合わせる（IPC のまとまり・引数の形・RPC の名前が重なれば投げる。メニューの項目と終える前に聞くものは並び順につなぐ）。全部のまとまりがそろったかは登録のときに確かめる */
 export function mergeParts(parts: readonly DesktopPart[]): MergedParts {
   return {
     ipc: mergeTables(parts, (p) => p.ipc, "IPC のまとまり") as IpcHandlers,
@@ -61,5 +65,6 @@ export function mergeParts(parts: readonly DesktopPart[]): MergedParts {
     hostMethods: mergeTables(parts, (p) => p.hostMethods, "コアから呼ばれる受け手") as Partial<HostHandlers>,
     menu: parts.flatMap((p) => p.menu ?? []),
     appMenu: parts.flatMap((p) => p.appMenu ?? []),
+    quitChecks: parts.flatMap((p) => p.quitChecks ?? []),
   };
 }

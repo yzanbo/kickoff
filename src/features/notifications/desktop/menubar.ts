@@ -2,6 +2,7 @@
 // 何を出すかは menubarCommand.ts、描くのは補助コマンド（native/kickoff-menubar）、起動と話す関数は foundation/desktop/app/statusTray.ts
 import { app } from "electron";
 import type { MenubarSnapshot } from "@shared/notifications/menubar";
+import type { MenubarHelperMenuItem } from "@shared/notifications/menubarHelper";
 import type { MenubarOpenTarget } from "@shared/notifications/ipc";
 import { MENUBAR_HELPER } from "@/foundation/desktop/app/environment";
 import { openChatInMainWindow } from "@/foundation/desktop/app/notifications";
@@ -15,9 +16,26 @@ import { menubarActionOf, type MenubarAction } from "./menubarActions";
 import { menubarCommand } from "./menubarCommand";
 import { menubarArgs } from "./ipcArgs";
 
+/**
+ * ほかの機能がメニューバーのメニューに足す行（会議の録音中の行・始める入れ子のメニューなど）。上の機能が作り、src/app/desktop が渡す。
+ * 材料はコアの notifications.menubar の外（メインが持つ様子）なので、変わったら知らせてもらって描き直す
+ */
+export interface MenubarContribution {
+  /** 足す機能の名前（行の ID を包む。ほかの機能と重ねない） */
+  source: string;
+  /** いま出す行（メニューの先頭 = チャットの一覧の前。id はこの機能の中で選ばれた行を見分けるもの。空なら出さない） */
+  items(): MenubarHelperMenuItem[];
+  /** 行が選ばれた（id は items で付けたもの） */
+  select(id: string): void;
+  /** 行が変わったら呼ぶ関数を受ける（補助コマンドを起こすときに 1 回だけ渡す） */
+  watch(changed: () => void): void;
+}
+
 export interface MenubarDesktopDeps {
   /** 「アップデートを確認…」（updates の checkUpdatesFromMenu。updates は上の機能なので src/app/desktop が渡す） */
   checkForUpdates(): void;
+  /** ほかの機能が足す行（並び順に出す） */
+  contributions: readonly MenubarContribution[];
 }
 
 /** メニューバーの部品と、終了が決まったときに補助コマンドを止める close */
@@ -33,7 +51,11 @@ export function createMenubarDesktop(deps: MenubarDesktopDeps) {
     notify: () => sendEvent(mainWindow()?.webContents, "menubar", "onOpenRequested"),
   });
 
-  const render = () => tray?.show(menubarCommand({ snapshot, update, dev: !app.isPackaged }));
+  const render = () => {
+    if (!tray) return;
+    const contributed = deps.contributions.map((c) => ({ source: c.source, items: c.items() }));
+    tray.show(menubarCommand({ snapshot, update, dev: !app.isPackaged, contributed }));
+  };
 
   // メニューは補助コマンド（別のアプリ）のものなので、選んでも Kickoff は前に来ない。前に出すのはウィンドウを出す showMainWindow
   const run = (action: MenubarAction) => {
@@ -52,6 +74,11 @@ export function createMenubarDesktop(deps: MenubarDesktopDeps) {
       case "quit":
         // 作業中のチャットがあれば確かめる流れ（shutdown.ts）はそのまま
         return app.quit();
+      case "contributed": {
+        const source = deps.contributions.find((c) => c.source === action.source);
+        if (source) return source.select(action.id);
+        return startupLog(`メニューバーで、足した機能の分からない行が選ばれました: ${action.source}`);
+      }
     }
   };
 
@@ -79,6 +106,7 @@ export function createMenubarDesktop(deps: MenubarDesktopDeps) {
         snapshot = next;
         render();
       });
+      for (const contribution of deps.contributions) contribution.watch(render);
       render();
     },
   });

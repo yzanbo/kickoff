@@ -43,3 +43,10 @@ test("設定: 方法に OpenAI・言語に自動は選べない。置き場所�
   assert.deepEqual(settings.meeting_recording_last_source, { kind: "app", bundle_id: "us.zoom.xos", name: "zoom.us" });
   assert.equal(settings.meeting_recording_hotkey, null);
 });
+
+test("接続の状態: 会議の録音中かを返す（まだ録らないので false。会議の録音を組み立てていなくても false）", async () => {
+  const withFeature = setup({ features: ["meetingRecording", "settings"] });
+  assert.equal((await withFeature.call("GET", "/api/status")).body.meeting_recording, false);
+  const without = setup({ features: ["settings"] });
+  assert.equal((await without.call("GET", "/api/status")).body.meeting_recording, false);
+});

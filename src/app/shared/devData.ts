@@ -1,0 +1,14 @@
+// 開発版の保存先を作るときに製品版のデータを写す決まりの、機能の分（土台の seedDevData に渡す。メインと単体のコアの両方が同じものを渡す）
+import type { meetingRecordingSettings } from "@shared/meetingRecording/settings";
+import { MEETING_RECORDING_DATA_FOLDER } from "@shared/meetingRecording/types";
+
+/** 既定に戻す設定のキー（設定の表にあるキーだけを書けるように） */
+type SettingKey = keyof typeof meetingRecordingSettings;
+
+export const DEV_DATA_SEED_RULES = {
+  // 会議の録音: 開発版が製品版の止まった録音を続けないよう、録音のフォルダ（区切り・ソケット・合言葉）を写さず、録音の表を空にする（子の表を先に）。
+  // ほかのアプリの上でも効くキーは、製品版で変えたキーが写ると開発版と取り合うので既定に戻す
+  skip: [MEETING_RECORDING_DATA_FOLDER],
+  emptyTables: ["meeting_recording_note_ops", "meeting_recordings"],
+  resetSettings: ["meeting_recording_hotkey"] satisfies SettingKey[],
+};

@@ -1,6 +1,6 @@
 # メインプロセスの土台（`src/foundation/desktop`）
 
-Electron のメインプロセスと preload の土台。ウィンドウ・OS の API・仲立ちだけを持ち、コアは別のプロセス（`utilityProcess`）で動かす（メインの糸は画面の入力の道なので重さを乗せない）。入口は `src/app/desktop/`（起動の順と理由は `index.ts`）。
+Electron のメインプロセスと preload の土台。ウィンドウ・OS の API・仲立ちだけを持ち、コアは別のプロセス（`utilityProcess`）で動かす（メインの糸は画面の入力の道なので重さを乗せない）。入口は `src/app/desktop/index.ts`。
 
 ## API の一覧
 - `parts.ts`（`DesktopPart`。土台は `foundationPart.ts`、機能は各機能の `desktop/index.ts`。app が `mergeParts` で並べる）
@@ -13,7 +13,7 @@ Electron のメインプロセスと preload の土台。ウィンドウ・OS �
 - IPC は登録 `register.ts` を通す（送り手と引数の zod をそこで確かめる）。チャンネル名は手書きしない。足すときは表 → 引数の形（機能は `desktop/ipcArgs.ts`。末尾の `Same` で表と比べる）→ 処理の順。
 - `src/shared/foundation/ipc` と機能の `ipc.ts` は zod を読まない（preload の砂場に束ねる）。値は種類だけを持つ（型の引数は必ず書く）。
 - 画面から届いたパスは解決してから比べる。
-- 外のページは、リンクの判定（`@shared/foundation/linkTarget` の `webLinkOf`）で読み直した http(s) の URL だけを開く。開くのは `externalApps.openWebUrl`・外部のブラウザ `openBrowser`（`default` と開けないときは既定のブラウザ）・埋め込みブラウザの新しいウィンドウ（`features/browser/desktop/browser.ts`）だけ。アプリのウィンドウの分は断る（`denyNewWindows`）。
+- 外のページは、リンクの判定（`@shared/foundation/linkTarget` の `webLinkOf`）で読み直した http(s) の URL だけを開く。開くのは `externalApps.openWebUrl`・外部のブラウザ `openBrowser`（開けなければ既定）・埋め込みブラウザの新しいウィンドウ（`features/browser/desktop/browser.ts`）だけ。アプリのウィンドウの分は断る（`denyNewWindows`）。
 - アプリのウィンドウはアプリの出どころ（開発版は dev サーバー）の外へ移らせない（`guardAppNavigation`）。枠が出どころへ移れるのは、画面の文書が作った枠の最初の読み込みだけ（読んだ枠は移れず、枠の中の枠は srcdoc・空のページ・PDF ビューアーだけ。`urls.ts`）。許可（`mediaPermission.ts`）も出どころにだけ出す。
 - メインはログインシェルの PATH・localStorage・SQL を読まない（地の色のテーマは画面から受ける）。通知の要否と文・シェルはコア。
 - 画面が読み込み直される・落ちる・閉じるときの持ち物（Dock のアイコン・ターミナル）の片付けは `createRendererLifetimeWatcher`。
@@ -22,7 +22,7 @@ Electron のメインプロセスと preload の土台。ウィンドウ・OS �
 - CDP は `KICKOFF_REMOTE_DEBUG` のときだけ。`KICKOFF_USER_DATA_DIR` は開発時だけ見る（製品版の DB を読まない）。ログイン時に起動は OS の設定を読む（DB に持たない）。
 
 ## 落とし穴
-- メインはコアのプロセスを直接止めない（RPC の `close` を頼んで待つ）。片付けは `registerShutdown` 1 か所（子の Electron → コアの `close` → 終了。上限 5 秒、コアに裏の仕事があれば 30 秒 `shutdownLimit.ts`）。`reallyExit` は後片付けを飛ばすのでコアを必ず先に終わらせる。`app.quit()` を呼び直さない。
+- メインはコアのプロセスを直接止めない（RPC の `close` を頼んで待つ）。片付けは `registerShutdown` 1 か所（部品の `quitChecks` を聞き了承分の `beforeClose` → 子の Electron → コアの `close` → 終了。上限 5 秒、コアに裏の仕事があれば 30 秒 `shutdownLimit.ts`）。`reallyExit` は後片付けを飛ばすのでコアを必ず先に終わらせる。`app.quit()` を呼び直さない。
 - 終了が決まったらウィンドウを閉じずに隠し（画面は localStorage を書き出す）、アプリも隠す（Dock は残す）。片付け中は出さない（`isQuitting`）。手順ごとの時間は `shutdownTimeline.ts` が起動の記録へ書く。
 - 終了時のファイル片付け（機能が渡す）は終了が確定してから始め、同じ上限に収める。
 - 子の Electron のアプリはメインプロセスにだけ SIGTERM（シェルを先に止めると開発版の localStorage が消える）。
