@@ -6,6 +6,7 @@ import type { WorkerChannel } from "@/features/database/core/index";
 import type { WorkerCancel, WorkerEvent, WorkerRequest, WorkerResponse } from "@shared/database/workerProtocol";
 import type { Notice } from "@shared/foundation/ipc/notifications";
 import type { UpdatePrefs } from "@shared/updates/types";
+import type { MeetingRecordingSpawnRequest, MeetingRecordingSpawnResult } from "@shared/meetingRecording/types";
 import type { MenubarSnapshot } from "@shared/notifications/menubar";
 import type { DesktopNotify } from "@/features/notifications/core/index";
 import { SECRET_METHODS, type SecretCipher } from "@/foundation/core/system/sealedSecret";
@@ -21,13 +22,21 @@ declare module "@/foundation/core/host/protocol" {
     extends Prefixed<"diagnostics", { start(): Promise<void>; stop(): Promise<CoreDiagnostics> }>,
       Prefixed<"terminal", { closeOwnedBy(owner: string): Promise<void>; countOwnedBy(owner: string): Promise<number> }>,
       Prefixed<"updates", { settings(): Promise<UpdatePrefs> }> {}
-  /** コア → メイン: 埋め込みブラウザの操作とキーチェーンの鍵 */
-  interface HostFeatureMethods extends Prefixed<"browser", Omit<BrowserControl, "touch">>, Prefixed<"secret", SecretCipher> {}
-  /** コア → メインの知らせ: Mac の通知と、AI が操作したタブの印と、メニューバーの材料（変わったときだけ） */
+  /** コア → メイン: 埋め込みブラウザの操作とキーチェーンの鍵と、会議の録音のコマンドを起こす（起こすのはメインだけ。コアの子にしないため） */
+  interface HostFeatureMethods
+    extends Prefixed<"browser", Omit<BrowserControl, "touch">>,
+      Prefixed<"secret", SecretCipher>,
+      Prefixed<"meetingRecording", { spawn(request: MeetingRecordingSpawnRequest): Promise<MeetingRecordingSpawnResult> }> {}
+  /** コア → メインの知らせ: Mac の通知と、AI が操作したタブの印と、メニューバーの材料と、会議の録音のキーの設定（どれも変わったときだけ。キーは null = 既定） */
   interface CoreFeatureEvents {
     notify: Notice;
     "notifications.menubar": MenubarSnapshot;
     "browser.touch": number;
+    "meetingRecording.hotkey": string | null;
+  }
+  /** メイン → コアの知らせ: 録音していないときに、ほかのアプリの上でも効くキーが押された（前回の置き場所で録り始めるかはコアが決める） */
+  interface HostEvents {
+    "meetingRecording.keyPressed": null;
   }
 }
 

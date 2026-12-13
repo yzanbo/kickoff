@@ -42,3 +42,18 @@ export interface MeetingRecordingStatus {
   /** 録り始められない理由（録り始められるなら null） */
   reason: string | null;
 }
+
+/**
+ * コアがメインに録音のコマンドを起こさせる頼み（RPC の meetingRecording.spawn。起こすのはメインだけ: Kickoff の終了・コアが落ちたときの片付けで止めないため）。
+ * id はコアが決める（区切りの置き場 <会議の録音のフォルダ>/<id>/ の名前）。watch はディスクの空きを見るほかの場所（ノートの置き場）、
+ * place はメニューバーに出す置き場所の名前（「kickoff のノート」。どこに録っているかを録音中ずっと出すため）
+ */
+export interface MeetingRecordingSpawnRequest {
+  id: string;
+  source: MeetingRecordingSource;
+  watch: string[];
+  place: string;
+}
+
+/** 起こした結果（ok = 録音のコマンドとつながって録り始めたのを受けた。error は画面に出す文） */
+export type MeetingRecordingSpawnResult = { ok: true; pid: number } | { ok: false; error: string };

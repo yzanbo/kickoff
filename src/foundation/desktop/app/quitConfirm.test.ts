@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { deferred } from "@shared/foundation/testing/async";
-import { collectQuitQuestions, createQuitRequest, quitConfirmText, runBeforeClose, runningChatsQuestion, type QuitQuestion } from "./quitConfirm";
+import { collectQuitQuestions, createQuitRequest, mergeQuitQuestions, quitConfirmText, quitReasonOf, runClosing, runningChatsQuestion, type QuitQuestion, type QuitReason } from "./quitConfirm";
 
 test("終了してよいかの文: 件数を見出しに、名前を 5 件まで並べ、残りは数だけ（名前のないチャットの既定の名前はコアが付ける）", () => {
   const one = quitConfirmText([{ title: "調べもの" }]);
@@ -13,7 +13,26 @@ test("終了してよいかの文: 件数を見出しに、名前を 5 件まで
 });
 
 /** 聞くもの 1 つ（見出しで見分ける） */
-const question = (message: string, beforeClose?: () => Promise<void>): QuitQuestion => ({ message, detail: "", quitLabel: "終了する", ...(beforeClose ? { beforeClose } : {}) });
+const question = (message: string, quitLabel = "終了する"): QuitQuestion => ({ message, detail: `${message}の本文`, quitLabel });
+
+test("終わり方: 印がなければ ⌘Q など、重なったら Mac の終了 → 更新 → シグナルの順", () => {
+  const none = { system: false, update: false, signal: false };
+  assert.equal(quitReasonOf(none), "user");
+  assert.equal(quitReasonOf({ ...none, signal: true }), "signal");
+  assert.equal(quitReasonOf({ ...none, update: true, signal: true }), "update");
+  assert.equal(quitReasonOf({ system: true, update: true, signal: true }), "system");
+});
+
+test("聞くものを 1 つのダイアログにまとめる: なければ聞かず、1 つはそのまま、重なれば文をつなぎ、ボタンは後ろのもの", () => {
+  assert.equal(mergeQuitQuestions([]), null);
+  const chats = question("作業中のチャットが 1 件あります");
+  assert.equal(mergeQuitQuestions([chats]), chats);
+  assert.deepEqual(mergeQuitQuestions([chats, question("会議の録音中です（1:05）", "会議の録音を止めて終了")]), {
+    message: "作業中のチャットが 1 件あります\n会議の録音中です（1:05）",
+    detail: "作業中のチャットが 1 件ありますの本文\n\n会議の録音中です（1:05）の本文",
+    quitLabel: "会議の録音を止めて終了",
+  });
+});
 
 test("作業中のチャットのダイアログ: なければ聞かず、あれば件数の文と［終了する］", () => {
   assert.equal(runningChatsQuestion([]), null);
@@ -31,25 +50,35 @@ test("終える前に聞くもの: 登録がなければ何も聞かない。登
   assert.deepEqual(asked.map((q) => q.message), ["core:a", "b"]);
 });
 
-test("終える前の処理: あるものを全部待ち、1 つが失敗してもほかは待つ", async () => {
+test("終える前の処理: 終わり方を渡して、あるものを全部待ち、1 つが失敗してもほかは待つ", async () => {
   const done: string[] = [];
-  const results = await runBeforeClose([question("a", async () => void done.push("a")), question("none"), question("b", () => Promise.reject(new Error("x"))), question("c", async () => void done.push("c"))]);
-  assert.deepEqual(done, ["a", "c"]);
+  const ask = async () => null;
+  const results = await runClosing(
+    [
+      { name: "a", ask, closing: async (reason) => void done.push(`a:${reason}`) },
+      { name: "none", ask },
+      { name: "b", ask, closing: () => Promise.reject(new Error("x")) },
+      { name: "c", ask, closing: async (reason) => void done.push(`c:${reason}`) },
+    ],
+    "signal",
+  );
+  assert.deepEqual(done, ["a:signal", "c:signal"]);
   assert.deepEqual(results.map((r) => r.status), ["fulfilled", "rejected", "fulfilled"]);
 });
 
-test("了承したら聞いたものを片付けに渡し、聞かずに終えるとき（Mac の終了・シグナル）は空で渡す", async () => {
-  const closed: string[][] = [];
+test("⌘Q などは聞くものを 1 つのダイアログで聞いてから片付け、Mac の終了・更新・シグナルは聞かずに終わり方を渡す", async () => {
+  const shown: string[] = [];
+  const closed: QuitReason[] = [];
   const make = () =>
     createQuitRequest({
       begin: () => null,
       questions: async () => [question("チャット"), question("会議の録音")],
-      confirm: async () => true,
-      close: (_core: string, _attempt, asked) => void closed.push(asked.map((q) => q.message)),
+      confirm: async (q) => (shown.push(q.message), true),
+      close: (_core: string, _attempt, reason) => void closed.push(reason),
     });
-  await make()("core", false);
-  await make()("core", true);
-  assert.deepEqual(closed, [["チャット", "会議の録音"], []]);
+  for (const reason of ["user", "system", "update", "signal"] as const) await make()("core", reason);
+  assert.deepEqual(shown, ["チャット\n会議の録音"]);
+  assert.deepEqual(closed, ["user", "system", "update", "signal"]);
 });
 
 test("聞くものがなければ確かめずに終える", async () => {
@@ -61,7 +90,7 @@ test("聞くものがなければ確かめずに終える", async () => {
     confirm: async () => (++confirmations, false),
     close: (core: string) => void closed.push(core),
   });
-  await quit("core", false);
+  await quit("core", "user");
   assert.equal(confirmations, 0);
   assert.deepEqual(closed, ["core"]);
 });
@@ -76,13 +105,13 @@ test("終了をやめたときは片付けず、次に了承したときだけ�
     confirm: async () => ++confirmations === 1 ? answer.promise : true,
     close: (core) => void closed.push(core),
   });
-  const cancelled = quit("最初", false);
+  const cancelled = quit("最初", "user");
   assert.deepEqual(closed, []);
   answer.resolve(false);
   await cancelled;
   assert.deepEqual(closed, []);
-  await quit("了承", false);
-  await quit("もう一度", true);
+  await quit("了承", "user");
+  await quit("もう一度", "signal");
   assert.deepEqual(closed, ["了承"]);
 });
 
@@ -99,9 +128,9 @@ test("確認中の再度の終了では先に片付け、遅れて確認が戻�
     },
     close: (core) => void closed.push(core),
   });
-  const first = quit("最初", false);
+  const first = quit("最初", "user");
   await asked.promise;
-  await quit("再度", false);
+  await quit("再度", "user");
   answer.resolve(true);
   await first;
   assert.deepEqual(closed, ["再度"]);
@@ -124,10 +153,10 @@ test("終了の頼みごとに持ち物を作り、確認中の再度の終了�
     close: (_core, attempt) => void seen.push({ stage: "close", attempt }),
   });
   // 1 回目はやめる → 2 回目は新しい持ち物で聞き、確認中の再度の終了は 2 回目の持ち物で片付ける
-  await quit("core", false);
-  const second = quit("core", false);
+  await quit("core", "user");
+  const second = quit("core", "user");
   await asked.promise;
-  await quit("core", false);
+  await quit("core", "user");
   answer.resolve(true);
   await second;
   assert.equal(made, 2);

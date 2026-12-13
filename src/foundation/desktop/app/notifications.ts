@@ -67,6 +67,9 @@ export function notifyFromCore(notice: Notice): void {
   void show({ title: notice.title, body: notice.body, ...target });
 }
 
+/** メインが自分で決めた知らせ（コアが止まっていても出す。押したら Kickoff を前に出す） */
+export const notifyFromMain = (title: string, body: string): void => void show({ title, body });
+
 /** 通知（IPC の notifications。設定の「テスト通知を送る」・Mac の通知の設定・Dock のアイコン） */
 export function notificationHandlers(setStateBadges: IpcHandlers["notifications"]["setStateBadges"]): IpcHandlers["notifications"] {
   // 前回までに出して、まだ通知センターに残っているものも、押したらそのチャットを開けるようにする

@@ -19,6 +19,8 @@ const nativeHelper = (name: string) => path.join(outDir, "native", name).replace
 export const SPEECH_HELPER = nativeHelper("kickoff-speech");
 /** メニューバーの項目の補助コマンド（メインが起動して話す） */
 export const MENUBAR_HELPER = nativeHelper("kickoff-menubar");
+/** 会議の録音のコマンド（メインが切り離して起こす） */
+export const RECORDER_HELPER = nativeHelper("kickoff-recorder");
 /** DB クライアントの DB ワーカー（ビルドが out/main/dbWorker.js に作る。作るのはメイン（utilityProcess）、話すのはコアのプロセス） */
 export const DB_WORKER_FILE = path.join(outDir, "main", "dbWorker.js");
 /** コアのプロセス（ビルドが out/main/core.js に作る。メインが utilityProcess で起動する。src/app/core/hostMain.ts） */

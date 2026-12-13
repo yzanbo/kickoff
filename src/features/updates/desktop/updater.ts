@@ -1,6 +1,6 @@
 // 新しい版を確かめて入れる仕組み（electron-updater の上の殻。様子の移り変わりは updateModel.ts）。
 // 起動して少しあとと 1 時間ごとに確かめ、見つけたら裏でダウンロードする。ウィンドウ・ダイアログ・通知は出さず、様子を画面へ知らせる（⚙ の印と設定の更新の知らせ）。
-// ［更新して開き直す］で作業中のチャットがあれば、なくなるまで待ってから入れる（数え方は install-app と同じ /api/status の agents.running）
+// ［更新して開き直す］で作業中のチャットか会議の録音があれば、なくなるまで待ってから入れる（数え方は install-app と同じ /api/status の agents.running）
 import type { Clock, TimerHandle } from "@/foundation/core/clock";
 import type { UpdatePrefs, UpdateState } from "@shared/updates/types";
 import { blocksCheck, updateVersionOf } from "@shared/updates/state";
@@ -33,6 +33,9 @@ export interface UpdateControllerDeps {
   /** いま作業中のチャットの数と、その変わり目（やめるときは返り値を呼ぶ） */
   running(): number;
   onRunning(fn: (running: number) => void): () => void;
+  /** 会議の録音のコマンドが動いているかと、その変わり目 */
+  recording(): boolean;
+  onRecording(fn: (recording: boolean) => void): () => void;
   publish(state: UpdateState): void;
   log(message: string): void;
 }
@@ -41,7 +44,12 @@ export function createUpdateController(deps: UpdateControllerDeps) {
   let state: UpdateState = { kind: "idle" };
   let timer: TimerHandle | null = null;
   let checking: Promise<void> | null = null;
-  let offRunning: (() => void) | null = null;
+  /** 待つのをやめるときに呼ぶもの（作業中のチャットと会議の録音の見張り） */
+  let offWait: (() => void)[] = [];
+  const stopWaiting = () => {
+    for (const off of offWait) off();
+    offWait = [];
+  };
 
   const apply = (event: UpdateEvent) => {
     const next = nextUpdateState(state, event);
@@ -63,8 +71,7 @@ export function createUpdateController(deps: UpdateControllerDeps) {
   }
 
   function install() {
-    offRunning?.();
-    offRunning = null;
+    stopWaiting();
     deps.log(`新しい版 ${updateVersionOf(state)} を入れて開き直します`);
     deps.port.quitAndInstall();
   }
@@ -115,23 +122,25 @@ export function createUpdateController(deps: UpdateControllerDeps) {
       if (timer === null) schedule(FIRST_CHECK_MS);
     },
     check,
-    /** ［更新して開き直す］: 作業中のチャットがあれば、なくなったら入れる */
+    /** ［更新して開き直す］: 作業中のチャットか会議の録音があれば、なくなったら入れる */
     requestInstall() {
       if (state.kind !== "ready") return;
       const running = deps.running();
-      if (running > 0) offRunning = deps.onRunning((n) => apply({ type: "runningChanged", running: n }));
-      apply({ type: "installRequested", running });
+      const recording = deps.recording();
+      if (running > 0 || recording) {
+        offWait = [deps.onRunning((n) => apply({ type: "runningChanged", running: n })), deps.onRecording((r) => apply({ type: "recordingChanged", recording: r }))];
+      }
+      apply({ type: "installRequested", running, recording });
     },
     cancelInstall() {
-      offRunning?.();
-      offRunning = null;
+      stopWaiting();
       apply({ type: "installCancelled" });
     },
     skip: () => apply({ type: "skipped" }),
     stop() {
       deps.clock.clearTimeout(timer);
       timer = null;
-      offRunning?.();
+      stopWaiting();
     },
   };
 }

@@ -22,7 +22,7 @@ Electron のメインプロセスと preload の土台。ウィンドウ・OS �
 - CDP は `KICKOFF_REMOTE_DEBUG` のときだけ。`KICKOFF_USER_DATA_DIR` は開発時だけ見る（製品版の DB を読まない）。ログイン時に起動は OS の設定を読む（DB に持たない）。
 
 ## 落とし穴
-- メインはコアのプロセスを直接止めない（RPC の `close` を頼んで待つ）。片付けは `registerShutdown` 1 か所（部品の `quitChecks` を聞き了承分の `beforeClose` → 子の Electron → コアの `close` → 終了。上限 5 秒、コアに裏の仕事があれば 30 秒 `shutdownLimit.ts`）。`reallyExit` は後片付けを飛ばすのでコアを必ず先に終わらせる。`app.quit()` を呼び直さない。
+- メインはコアのプロセスを直接止めない（RPC の `close` を頼んで待つ）。片付けは `registerShutdown` 1 か所（`quitChecks` を 1 回で聞き終わり方つきの `closing` → 子の Electron → コアの `close` → 終了。上限 5 秒、コアに裏の仕事があれば 30 秒 `shutdownLimit.ts`）。`reallyExit` は後片付けを飛ばすのでコアを必ず先に終わらせる。`app.quit()` を呼び直さない。
 - 終了が決まったらウィンドウを閉じずに隠し（画面は localStorage を書き出す）、アプリも隠す（Dock は残す）。片付け中は出さない（`isQuitting`）。手順ごとの時間は `shutdownTimeline.ts` が起動の記録へ書く。
 - 終了時のファイル片付け（機能が渡す）は終了が確定してから始め、同じ上限に収める。
 - 子の Electron のアプリはメインプロセスにだけ SIGTERM（シェルを先に止めると開発版の localStorage が消える）。

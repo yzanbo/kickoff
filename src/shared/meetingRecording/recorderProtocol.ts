@@ -10,6 +10,14 @@ export const RECORDER_STATE_FORMAT = 1;
 
 /** 会議の録音のフォルダ（MEETING_RECORDING_DATA_FOLDER）の中のソケットの名前。録音は同時に 1 つなので 1 つだけ */
 export const RECORDER_SOCKET_NAME = "recorder.sock";
+/**
+ * 合言葉のファイル（会議の録音のフォルダの中。0600）。メインが起こすたびに新しく作って fd 3 でも渡し、メインとコアはつなぐときにここから読む
+ * （メイン・コアが作り直されても、動いている録音のコマンドにつなぎ直すため）
+ */
+export const RECORDER_SECRET_FILE = "recorder.secret";
+/** 相手が送る間（ms）と、黙ったまま切る・つながっていないと見なす長さ（ms）。Swift の Timings の heartbeat・clientSilence と同じ */
+export const RECORDER_PING_MS = 10_000;
+export const RECORDER_SILENCE_MS = 30_000;
 /** id のフォルダの中の、状態・まとめた音声の名前（区切りは seg-0001.caf から） */
 export const RECORDER_STATE_FILE = "recorder.json";
 export const RECORDER_AUDIO_FILE = "audio.m4a";

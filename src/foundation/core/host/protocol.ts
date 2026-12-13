@@ -162,4 +162,6 @@ export const RPC_TIMEOUTS = {
   "dbWorker.*": 10_000,
   "secret.*": null,
   "diagnostics.*": null,
+  // 録音のコマンドを起こしてつながるまで（初めはマイクの許可のダイアログを待つ。待つ上限はメインが持つ）
+  "meetingRecording.spawn": null,
 } as const satisfies TimeoutTable<CoreMethods & HostMethods>;

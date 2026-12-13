@@ -10,7 +10,7 @@ const all: UpdateState[] = [
   { kind: "unreachable" },
   { kind: "downloading", version: "1.0.1", percent: 0 },
   { kind: "ready", version: "1.0.1" },
-  { kind: "waiting", version: "1.0.1", running: 1 },
+  { kind: "waiting", version: "1.0.1", running: 1, recording: false },
   { kind: "installing", version: "1.0.1" },
   { kind: "failed", version: "1.0.1" },
 ];

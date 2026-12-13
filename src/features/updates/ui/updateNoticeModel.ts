@@ -22,6 +22,11 @@ export interface UpdateNoticeContent {
   actions: NoticeAction[];
 }
 
+/** 開き直すのを待っているもの（「作業中のチャット 2 件・会議の録音中」。ないものは出さない） */
+function waitingText(state: { running: number; recording: boolean }): string {
+  return [...(state.running > 0 ? [`作業中のチャット ${state.running} 件`] : []), ...(state.recording ? ["会議の録音中"] : [])].join("・");
+}
+
 /** 更新の知らせの中身（出さないときは null。currentVersion は「最新のバージョンです」に添える、いまのバージョン） */
 export function noticeOf(state: UpdateState, currentVersion: string): UpdateNoticeContent | null {
   const info = (text: string, actions: NoticeAction[] = [], percent: number | null = null): UpdateNoticeContent => ({ tone: "info", text, percent, actions });
@@ -39,7 +44,7 @@ export function noticeOf(state: UpdateState, currentVersion: string): UpdateNoti
     case "ready":
       return info(`新しいバージョン ${state.version} があります`, ["install", "skip", "notes"]);
     case "waiting":
-      return info(`作業が終わったら開き直します（作業中のチャット ${state.running} 件）`, ["cancel"]);
+      return info(`作業が終わったら開き直します（${waitingText(state)}）`, ["cancel"]);
     case "installing":
       return info(`新しいバージョン ${state.version} を入れて開き直しています…`);
     case "failed":

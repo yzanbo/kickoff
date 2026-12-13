@@ -10,7 +10,7 @@ const states: UpdateState[] = [
   { kind: "unreachable" },
   { kind: "downloading", version: "0.1.0-beta.2", percent: 42.7 },
   { kind: "ready", version: "0.1.0-beta.2" },
-  { kind: "waiting", version: "0.1.0-beta.2", running: 2 },
+  { kind: "waiting", version: "0.1.0-beta.2", running: 2, recording: false },
   { kind: "installing", version: "0.1.0-beta.2" },
   { kind: "failed", version: "0.1.0-beta.2" },
 ];
@@ -31,6 +31,13 @@ test("noticeOf: 様子ごとの知らせの文とボタン", () => {
     "info | 新しいバージョン 0.1.0-beta.2 を入れて開き直しています… | - | ",
     "error | 新しいバージョン 0.1.0-beta.2 を入れられませんでした。ダウンロードのページから入れ直してください | - | releases,skip",
   ]);
+});
+
+test("noticeOf: 開き直すのを待っているものを並べ、ないものは出さない", () => {
+  const text = (running: number, recording: boolean) => noticeOf({ kind: "waiting", version: "0.1.0-beta.2", running, recording }, "0.1.0-beta.1")?.text;
+  assert.equal(text(2, true), "作業が終わったら開き直します（作業中のチャット 2 件・会議の録音中）");
+  assert.equal(text(0, true), "作業が終わったら開き直します（会議の録音中）");
+  assert.equal(text(1, false), "作業が終わったら開き直します（作業中のチャット 1 件）");
 });
 
 test("showsBadge: 入れるか飛ばすまで印を残し、ダウンロード中・確かめた結果だけでは付けない", () => {

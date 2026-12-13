@@ -15,7 +15,8 @@ import { allowHangStacks, enableHangStacks, logDisplayEvents } from "@/foundatio
 import { isQuitting, mainWindow, openMainWindow, setMainWindowUrl, showMainWindow } from "@/foundation/desktop/app/window";
 import { browserDesktop } from "@/features/browser/desktop";
 import { diagnosticsDesktop } from "@/features/diagnostics/desktop";
-import { checkUpdatesFromMenu, updatesDesktop, watchUpdateNotice } from "@/features/updates/desktop";
+import { checkUpdatesFromMenu, updatesDesktop, waitForMeetingRecording, watchUpdateNotice } from "@/features/updates/desktop";
+import { createMeetingRecordingDesktop } from "@/features/meetingRecording/desktop";
 import { createMenubarDesktop, createPinstageBadges } from "@/features/notifications/desktop";
 import { watchMainStalls } from "@/foundation/desktop/app/stalls";
 import { markMain, startMetricsLog } from "@/foundation/desktop/app/bootRecorder";
@@ -43,10 +44,14 @@ enableHangStacks();
 timed("boot:seedDevData", () => seedDevDataOnce(DEV_DATA_SEED_RULES))();
 // 3. 機能の部品の起動の初めの分（埋め込みブラウザの安全設定・コンソールの見張りは、ウィンドウを作る前に登録しておく）
 // メニューバーの「アップデートを確認…」は updates（上の機能）の動きなので、ここで渡す。ほかの機能が足す行（contributions）も上の機能が作ってここで渡す
-const menubar = createMenubarDesktop({ checkForUpdates: checkUpdatesFromMenu, contributions: [] });
+// 会議の録音はメインが録音のコマンドから直に受けて、メニューバーの行（経過・止める）を出す（コアが止まっていても出すため）
+const meetingRecording = createMeetingRecordingDesktop();
+// アプリの中の更新は会議の録音のあとに回し、入れ始めたら録り始めさせない（updates は上の機能なので、ここでつなぐ）
+waitForMeetingRecording(meetingRecording);
+const menubar = createMenubarDesktop({ checkForUpdates: checkUpdatesFromMenu, contributions: [meetingRecording.menubar] });
 // 新しい版の知らせ（設定の ⚙ の印と同じ決まり）を、メニューバーの印・ツールチップ・メニューの先頭の行にも出す
 watchUpdateNotice((version) => menubar.setUpdate(version));
-const featureParts: DesktopPart[] = [browserDesktop, diagnosticsDesktop, updatesDesktop, menubar.part];
+const featureParts: DesktopPart[] = [browserDesktop, diagnosticsDesktop, meetingRecording.part, updatesDesktop, menubar.part];
 for (const part of featureParts) part.start?.();
 
 let core: CoreProcess | undefined;
@@ -112,6 +117,11 @@ async function start() {
     startupLog(`コアを起動しました ${r.localUrl} pid=${r.pid}`);
   } catch (e) {
     startupLog(`コアを起動できません: ${errorMessage(e)}`);
+    // 会議の録音中なら終えずに、待たない出し方で知らせ、メニューバーの経過と「止める」を残す（読み込めない画面のウィンドウは閉じる）
+    if (await meetingRecording.holdWithoutCore(errorMessage(e))) {
+      for (const win of BrowserWindow.getAllWindows()) win.destroy();
+      return;
+    }
     dialog.showErrorBox("Kickoff を起動できません", `コアの起動に失敗しました（ポート ${port}）。\n${errorMessage(e)}`);
     app.quit();
     return;

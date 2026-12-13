@@ -35,6 +35,8 @@ function setup(prefs: UpdatePrefs | null = { autoCheck: true, skippedVersion: nu
   const states: UpdateState[] = [];
   let running = 0;
   const runningListeners = new Set<(n: number) => void>();
+  let recording = false;
+  const recordingListeners = new Set<(r: boolean) => void>();
   const controller = createUpdateController({
     port: updater.port,
     clock,
@@ -43,6 +45,11 @@ function setup(prefs: UpdatePrefs | null = { autoCheck: true, skippedVersion: nu
     onRunning: (fn) => {
       runningListeners.add(fn);
       return () => runningListeners.delete(fn);
+    },
+    recording: () => recording,
+    onRecording: (fn) => {
+      recordingListeners.add(fn);
+      return () => recordingListeners.delete(fn);
     },
     publish: (s) => states.push(s),
     log: () => {},
@@ -59,7 +66,11 @@ function setup(prefs: UpdatePrefs | null = { autoCheck: true, skippedVersion: nu
     running = n;
     for (const fn of runningListeners) fn(n);
   };
-  return { clock, controller, updater, states, setRunning, runningListeners, manualCheck };
+  const setRecording = (r: boolean) => {
+    recording = r;
+    for (const fn of recordingListeners) fn(r);
+  };
+  return { clock, controller, updater, states, setRunning, runningListeners, setRecording, recordingListeners, manualCheck };
 }
 
 test("起動して少しあとと 1 時間ごとに確かめ、見つけたら裏でダウンロードして ready にする", async () => {
@@ -122,7 +133,7 @@ test("更新して開き直す: 作業中のチャットがなくなってから
   await until(() => controller.state().kind === "ready");
   setRunning(2);
   controller.requestInstall();
-  assert.deepEqual(controller.state(), { kind: "waiting", version: "0.1.0-beta.2", running: 2 });
+  assert.deepEqual(controller.state(), { kind: "waiting", version: "0.1.0-beta.2", running: 2, recording: false });
   controller.cancelInstall();
   assert.equal(controller.state().kind, "ready");
   assert.equal(runningListeners.size, 0);
@@ -136,6 +147,21 @@ test("更新して開き直す: 作業中のチャットがなくなってから
   // Squirrel が印鑑の違う版を断ったら error で届き、アプリは終わらない
   updater.events.emit("error", new Error("code failed to satisfy specified code requirement(s)"));
   assert.deepEqual(controller.state(), { kind: "failed", version: "0.1.0-beta.2" });
+});
+
+test("更新して開き直す: 会議の録音のコマンドが終わるまで待ち、終わったら入れる", async () => {
+  const { controller, updater, setRecording, recordingListeners, runningListeners, manualCheck } = setup();
+  updater.port.latest = "0.1.0-beta.2";
+  await manualCheck();
+  await until(() => controller.state().kind === "ready");
+  setRecording(true);
+  controller.requestInstall();
+  assert.deepEqual(controller.state(), { kind: "waiting", version: "0.1.0-beta.2", running: 0, recording: true });
+  assert.equal(updater.calls.includes("install"), false);
+  setRecording(false);
+  assert.equal(controller.state().kind, "installing");
+  assert.equal(updater.calls.filter((c) => c === "install").length, 1);
+  assert.equal(recordingListeners.size + runningListeners.size, 0);
 });
 
 test("確かめ・ダウンロードの失敗の error は、入れていないときは何も変えない", async () => {

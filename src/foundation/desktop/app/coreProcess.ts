@@ -5,7 +5,7 @@ import { errorMessage } from "@shared/foundation/errors";
 import type { CoreState } from "@shared/foundation/ipc";
 import { createSignal, type Signal } from "@shared/foundation/signal";
 import { systemClock, type Clock, type TimerHandle } from "@/foundation/core/clock";
-import type { AwakeNeeds, CoreEvents, CoreMethods, CoreReady, RecoveredReason } from "@/foundation/core/host/protocol";
+import type { AwakeNeeds, CoreEvents, CoreMethods, CoreReady, HostEvents, RecoveredReason } from "@/foundation/core/host/protocol";
 import type { ChildProcessNote } from "@/foundation/core/system/childProcesses";
 import type { CoreRpc } from "@/foundation/core/host/rpc";
 import { applyChildNote, type CoreChildren } from "./coreChildren";
@@ -19,7 +19,7 @@ import { DbWorkerPool } from "./dbWorkers";
 import { stopLeftovers } from "./leftovers";
 
 /** コアからの知らせのうち、メインの部品へ配るもの */
-const FORWARDED = ["notify", "awake", "browser.touch", "stall", "children", "notifications.menubar"] as const;
+const FORWARDED = ["notify", "awake", "browser.touch", "stall", "children", "notifications.menubar", "meetingRecording.hotkey"] as const;
 
 /** 終了の結果: exited = 待つ上限までに終わった・terminated = 終わらず SIGTERM を送った・none = コアのプロセスがなかった */
 export type CoreCloseResult = "exited" | "terminated" | "none";
@@ -77,6 +77,11 @@ export class CoreProcess {
   call<M extends keyof CoreMethods & string>(method: M, ...args: Parameters<CoreMethods[M]>): ReturnType<CoreMethods[M]> {
     if (!this.rpc) return Promise.reject(new Error("Kickoff のコアが動いていません")) as ReturnType<CoreMethods[M]>;
     return this.rpc.call(method, ...args);
+  }
+
+  /** コアへ返事のない知らせを送る（いまのコアがなければ捨てる） */
+  emit<E extends keyof HostEvents & string>(name: E, payload: HostEvents[E]): void {
+    this.rpc?.emit(name, payload);
   }
 
   /** 最初の起動（失敗したら投げる。メインは「Kickoff を起動できません」を出して終える） */

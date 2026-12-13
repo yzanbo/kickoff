@@ -22,6 +22,23 @@ const supported = process.platform === "darwin" && app.isPackaged && (info.kind 
 
 let controller: UpdateController | null = null;
 
+/** 会議の録音（下の機能のメイン。読めないので src/app/desktop が waitForMeetingRecording で渡す） */
+interface MeetingRecordingGate {
+  busy(): boolean;
+  onBusy(fn: (busy: boolean) => void): () => void;
+  /** 録り始めさせない理由（null = 始められる） */
+  setStartBlock(reason: string | null): void;
+}
+let meetingRecording: MeetingRecordingGate | null = null;
+
+/**
+ * 会議の録音をつなぐ: ［更新して開き直す］は録音のコマンドが終わるまで待ち、入れ始めたら（Squirrel が確かめている間も）どの入口からも録り始めさせない
+ * （動いている録音のコマンドの下でアプリが入れ替わるのを避けるため）
+ */
+export function waitForMeetingRecording(gate: MeetingRecordingGate) {
+  meetingRecording = gate;
+}
+
 const snapshot = (): UpdatesSnapshot => ({ build: info, supported, state: controller?.state() ?? { kind: "idle" } });
 
 /** 知らせる新しい版（メニューバーの印。なければ null）と、変わったら受ける人 */
@@ -30,6 +47,7 @@ const noticeListeners = new Set<(version: string | null) => void>();
 
 const publish = () => {
   const value = snapshot();
+  meetingRecording?.setStartBlock(value.state.kind === "installing" ? "更新を入れています" : null);
   for (const win of BrowserWindow.getAllWindows()) sendEvent(win.webContents, "updates", "onState", value);
   const next = noticeVersionOf(value.state);
   if (next === notice) return;
@@ -62,6 +80,8 @@ function createController(core: CoreProcess): UpdateController {
     prefs: () => core.call("updates.settings"),
     running: () => core.lastAwake?.running ?? 0,
     onRunning: (fn) => core.on("awake", (needs) => fn(needs.running)),
+    recording: () => meetingRecording?.busy() ?? false,
+    onRecording: (fn) => meetingRecording?.onBusy(fn) ?? (() => {}),
     publish,
     log: startupLog,
   });

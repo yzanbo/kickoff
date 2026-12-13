@@ -13,6 +13,7 @@
 - ウィンドウ・ダイアログ・通知・音は出さない。通信の失敗は何も出さず次の回（印も消さない）。手で確かめたときだけ結果を更新の知らせに出す（確認中は 0.5 秒以上）。
 - 見つけても自動では取りに行かず、飛ばした版でなければ取りに行く（`autoDownload: false`）。終了のときに黙って入れない（`autoInstallOnAppQuit: false`）。`channel` は代入しない（`allowDowngrade` が true になる）。
 - 作業中のチャットの数はコアの `awake` の `running`（install-app と同じ数え方）。
+- ［更新して開き直す］は会議の録音のコマンドが終わるまでも待ち、入れ始めたら（Squirrel の確かめの間も）録り始めさせない（動いている録音のコマンドの下で入れ替えない。app が `waitForMeetingRecording` でつなぐ）。
 - 作り方は環境変数 `KICKOFF_BUILD_KIND`。知らない値はビルドを止める。
 
 ## 落とし穴

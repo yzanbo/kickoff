@@ -173,8 +173,18 @@ export async function runCoreHost(parent: RpcPort, deps: CoreHostDeps): Promise<
     lastAwake = next;
     rpc.emit("awake", next);
   };
+  // 会議の録音のほかのアプリの上でも効くキー（メインが登録する。ウィンドウがなくても効くよう、設定はコアに置く）。変わったときだけ
+  let lastHotkey: string | null | undefined;
+  const reportHotkey = () => {
+    const next = started.settings().meeting_recording_hotkey;
+    if (closing || next === lastHotkey) return;
+    lastHotkey = next;
+    rpc.emit("meetingRecording.hotkey", next);
+  };
   started.bus.subscribe((e) => {
-    if (e.type === "settings") reportAwake();
+    if (e.type !== "settings") return;
+    reportAwake();
+    reportHotkey();
   });
   started.turns.onTurnStarted(reportAwake);
   started.turns.onTurnEnded(reportAwake);
@@ -202,6 +212,7 @@ export async function runCoreHost(parent: RpcPort, deps: CoreHostDeps): Promise<
     },
   });
   reportAwake();
+  reportHotkey();
   rpc.emit("notifications.menubar", started.menubar.snapshot());
   deps.onReady?.();
   deps.onTerminate?.(() => void closeAndExit());

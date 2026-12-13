@@ -47,14 +47,29 @@ test("手で確かめる: 確認中 → 最新の版です / 確かめられな�
 });
 
 test("更新して開き直す: 作業中のチャットがあれば待ち、なくなったら入れる。取り消せば ready に戻る", () => {
-  assert.deepEqual(run(ready, { type: "installRequested", running: 0 }), { kind: "installing", version: "0.1.0-beta.2" });
-  const waiting = run(ready, { type: "installRequested", running: 2 });
-  assert.deepEqual(waiting, { kind: "waiting", version: "0.1.0-beta.2", running: 2 });
-  assert.deepEqual(run(waiting, { type: "runningChanged", running: 1 }), { kind: "waiting", version: "0.1.0-beta.2", running: 1 });
+  assert.deepEqual(run(ready, { type: "installRequested", running: 0, recording: false }), { kind: "installing", version: "0.1.0-beta.2" });
+  const waiting = run(ready, { type: "installRequested", running: 2, recording: false });
+  assert.deepEqual(waiting, { kind: "waiting", version: "0.1.0-beta.2", running: 2, recording: false });
+  assert.deepEqual(run(waiting, { type: "runningChanged", running: 1 }), { kind: "waiting", version: "0.1.0-beta.2", running: 1, recording: false });
   assert.deepEqual(run(waiting, { type: "runningChanged", running: 0 }), { kind: "installing", version: "0.1.0-beta.2" });
   assert.deepEqual(run(waiting, { type: "installCancelled" }), ready);
-  // 待っていないときの作業中の数は関係ない
+  // 待っていないときの作業中の数・会議の録音は関係ない
   assert.deepEqual(run(ready, { type: "runningChanged", running: 0 }), ready);
+  assert.deepEqual(run(ready, { type: "recordingChanged", recording: false }), ready);
+});
+
+test("更新して開き直す: 会議の録音中も待ち、作業中のチャットと会議の録音の両方が終わってから入れる", () => {
+  const recording = run(ready, { type: "installRequested", running: 0, recording: true });
+  assert.deepEqual(recording, { kind: "waiting", version: "0.1.0-beta.2", running: 0, recording: true });
+  assert.deepEqual(run(recording, { type: "recordingChanged", recording: false }), { kind: "installing", version: "0.1.0-beta.2" });
+  const both = run(ready, { type: "installRequested", running: 1, recording: true });
+  const chatsDone = run(both, { type: "runningChanged", running: 0 });
+  assert.deepEqual(chatsDone, { kind: "waiting", version: "0.1.0-beta.2", running: 0, recording: true });
+  const recordingDone = run(both, { type: "recordingChanged", recording: false });
+  assert.deepEqual(recordingDone, { kind: "waiting", version: "0.1.0-beta.2", running: 1, recording: false });
+  assert.deepEqual(run(chatsDone, { type: "recordingChanged", recording: false }), { kind: "installing", version: "0.1.0-beta.2" });
+  // 待っている間に録り始めたら、また待つ
+  assert.deepEqual(run(recordingDone, { type: "recordingChanged", recording: true }), both);
 });
 
 test("入れられなかった: 入れている途中の失敗だけを failed にし、同じ版は取り直さない", () => {
