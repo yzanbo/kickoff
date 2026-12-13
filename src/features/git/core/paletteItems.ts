@@ -13,7 +13,7 @@ export function branchNameIn(given: string): string {
 }
 
 /** palette に登録するもの（ブランチはチャットの作業場所の Git で確かめる） */
-export function branchAiItems(): PaletteAiItems {
+export function branchAiItems(): PaletteAiItems<unknown> {
   return {
     view: GIT_VIEW_NAMES.history.id,
     help: "ローカルのブランチの名前（「main」「feature/x」）。左の一覧のその行と、その先頭のコミットを選ぶ（checkout しない）",

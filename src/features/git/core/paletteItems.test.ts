@@ -15,7 +15,7 @@ test("branchAiItems: チャットの作業場所のローカルのブランチ�
   const { dir, git } = gitRepo({ files: { "a.txt": "a" } });
   git("branch", "feature/x");
   const branches = branchAiItems();
-  const place = { projectId: 1, worktree: null, workdir: dir, common: false };
+  const place = { project: null, projectId: 1, worktree: null, workdir: dir, common: false };
   assert.deepEqual(await branches.resolve(place, "feature/x"), { item: { kind: "branch", name: "feature/x" }, label: "ブランチ「feature/x」" });
   await assert.rejects(branches.resolve(place, "origin/main"), /ブランチ「origin\/main」がありません（履歴で選べるのはローカルのブランチだけ/);
   const plain = tempDir();

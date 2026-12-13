@@ -20,7 +20,7 @@ export { compactPrompt } from "./schemas";
 export interface ProjectsDeps {
   trash: TrashApi;
   /** Kickoff の中を探して開く AI のツール（下の palette。ゴミ箱の中身を登録する） */
-  palette: Pick<PaletteApi, "addAiItems">;
+  palette: Pick<PaletteApi<Project>, "addAiItems">;
   /** 新しいプロジェクトのノートのフォルダ名（notes の決まり。組み立てが渡す） */
   noteFolderName: NoteFolderName;
 }
@@ -54,7 +54,7 @@ export function createProjects(k: Kernel, deps: ProjectsDeps): CoreFeature<Proje
   const store = createProjectStore(k.db, (e) => k.bus.publish(e));
   deps.trash.addOriginResolver((origin) => store.list().find((p) => isInside(realPathLoose(p.repo_path), origin))?.id ?? null);
   // AI の探すツール・画面を開くツールに、ゴミ箱の中身を渡す（ゴミ箱の画面を出すのは projects）
-  deps.palette.addAiItems(trashAiItems({ list: (id) => deps.trash.list(id), repoPath: (id) => store.get(id)?.repo_path ?? null }));
+  deps.palette.addAiItems(trashAiItems({ list: (id) => deps.trash.list(id) }));
   const busyChecks: ProjectHooks["isBusy"][] = [];
   const updated: ProjectHooks["afterUpdate"][] = [];
   const repoMoved: ProjectHooks["afterRepoMove"][] = [];

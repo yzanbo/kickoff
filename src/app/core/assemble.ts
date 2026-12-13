@@ -37,6 +37,7 @@ import { createTasks } from "@/features/tasks/core/index";
 import { createDatabase } from "@/features/database/core/index";
 import { createBrowser } from "@/features/browser/core/index";
 import { deviceEventTypes } from "@shared/foundation/contract";
+import type { Project } from "@shared/projects/types";
 import { ALL_EVENT_TABLES } from "@/app/shared/contracts";
 import { PALETTE_NAMES } from "@/app/shared/paletteNames";
 import type { CorePrepared } from "./prepare";
@@ -101,8 +102,8 @@ function existing<T>(s: Slot<T>): T {
  */
 export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = { relay: null }, only?: readonly FeatureName[]): AppAssembly {
   const settings = slot("settings", () => createSettings(k, { schemas: SETTING_SCHEMAS }));
-  // Kickoff の中を探して開く AI のツール（チャットの所と画面の中の 1 件は、上の機能が作るときに登録する）
-  const palette = slot("palette", () => createPalette({ names: PALETTE_NAMES }));
+  // Kickoff の中を探して開く AI のツール（チャットの所と画面の中の 1 件は、上の機能が作るときに登録する。所にはチャットのプロジェクトを入れて渡す）
+  const palette = slot("palette", () => createPalette<Project>({ names: PALETTE_NAMES }));
   // 下の機能があとで作る上の機能の店を読む所は、呼ばれたときに引く関数を渡す（仮の関数。作る順は止める順も決めるので変えない）
   const trash: Slot<ReturnType<typeof createTrash>> = slot("trash", () => createTrash(k, { projects: () => existing(projects).api.store }, env.trash));
   const projects: Slot<ReturnType<typeof createProjects>> = slot("projects", () => createProjects(k, { trash: trash().api, palette: palette().api, noteFolderName: projectNoteFolder }));

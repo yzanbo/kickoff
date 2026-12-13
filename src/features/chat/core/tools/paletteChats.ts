@@ -3,13 +3,14 @@
 import type { PaletteChats } from "@/features/palette/core/index";
 import type { BusEvent } from "@shared/foundation/contract";
 import { isCommonProject } from "@shared/projects/kinds";
+import type { Project } from "@shared/projects/types";
 import { lineageOf } from "@/features/chat/core/family";
 import type { ChatStoreDeps } from "@/features/chat/core/stores";
 import { workdirOf } from "@/features/chat/core/workdir";
 import { toolChat } from "./context";
 
-export function paletteChats(store: Pick<ChatStoreDeps, "chats" | "projects">, publish: (event: BusEvent) => void): PaletteChats {
-  // 呼ぶたびに引き直す（作業場所を移した・プロジェクトを消したあとも、いまの所で答える）
+export function paletteChats(store: Pick<ChatStoreDeps, "chats" | "projects">, publish: (event: BusEvent) => void): PaletteChats<Project> {
+  // 呼ぶたびに引き直す（作業場所を移した・プロジェクトを消したあとも、いまの所で答える）。プロジェクトはここで確かめて所に入れ、画面の中の 1 件の持ち主は引き直さない
   const chatOf = (chatId: number) => {
     const self = toolChat(store.chats, chatId).self();
     const project = store.projects.get(self.project_id);
@@ -19,7 +20,7 @@ export function paletteChats(store: Pick<ChatStoreDeps, "chats" | "projects">, p
   return {
     place(chatId) {
       const { self, project } = chatOf(chatId);
-      return { projectId: project.id, worktree: self.worktree_path, workdir: workdirOf(self, project), common: isCommonProject(project) };
+      return { project, projectId: project.id, worktree: self.worktree_path, workdir: workdirOf(self, project), common: isCommonProject(project) };
     },
     open(chatId, request) {
       const { self } = chatOf(chatId);

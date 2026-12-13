@@ -18,6 +18,7 @@ import { gitOpenToolGroup } from "@/features/git/core/tools";
 import { snippetToolGroup } from "@/features/snippets/core/tools";
 import { taskToolGroup } from "@/features/tasks/core/tools";
 import type { BusEvent } from "@shared/foundation/contract";
+import type { Project } from "@shared/projects/types";
 import { usageToolGroup } from "@/features/ai/core/tools";
 import { createChatToolGroup } from "@/features/childChats/core/tools";
 import { worktreeToolGroup } from "@/features/worktrees/core/tools";
@@ -138,7 +139,7 @@ async function toolsSeenBy(send: (core: Core) => Promise<number>, options: Runne
 
 /** Kickoff の中を探して開くツールの組（組み立てと同じ持ち主を登録する。一覧を出すだけなので、持ち主の中身は呼ばない） */
 function paletteGroup(core: Core): AiToolGroup {
-  const palette = createPalette({ names: PALETTE_NAMES });
+  const palette = createPalette<Project>({ names: PALETTE_NAMES });
   palette.api.provideChats(paletteChats(core.store, (e) => core.bus.publish(e)));
   const items = [trashAiItems(unused("trash")), branchAiItems(), dockerAiItems(unused("docker")), githubItemAiItems(unused("github")), ciRunAiItems(unused("ci")), taskAiItems(unused("tasks")), dbAiItems(unused("database"))];
   for (const i of items) palette.api.addAiItems(i);

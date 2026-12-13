@@ -10,19 +10,19 @@ import { usableSettings } from "@shared/settings/settingsNames";
 import { aiSearchText, findSettings, findView, hitCandidates, nameCandidates, rankCandidates, settingsPlaceLabel, usableViews, type AiSearchCandidate } from "./aiSearch";
 import type { PaletteAiItems, PaletteChats, ResolvedToolViewItem } from "./aiTargets";
 
-export interface PaletteToolDeps {
+export interface PaletteToolDeps<P> {
   names: PaletteNames;
   /** chat が登録したチャットの所と頼み方（まだなければツールを出さない） */
-  chats(): PaletteChats | null;
+  chats(): PaletteChats<P> | null;
   /** 画面の中の 1 件の持ち主が登録したもの */
-  items(): readonly PaletteAiItems[];
+  items(): readonly PaletteAiItems<P>[];
 }
 
 /** 開いたと答える文の結び（画面に頼むだけで、開けたかは待たない） */
 const ASKED = "開くよう、画面に頼みました（開けたかは返りません）。";
 
 /** 使い方の文（item の書き方は登録した持ち主ごとに 1 つ。並びは画面の並びで、作る順によらない） */
-function instructionsOf(d: PaletteToolDeps): string[] {
+function instructionsOf<P>(d: PaletteToolDeps<P>): string[] {
   const items = d.items();
   const helps = d.names.views.flatMap((v) => items.filter((i) => i.view === v.id).map((i) => `${v.label}（${v.id}）は${i.help}`));
   return [
@@ -33,7 +33,7 @@ function instructionsOf(d: PaletteToolDeps): string[] {
 }
 
 /** Kickoff の中を探して開くツールの組（kickoff_chat の開く組。DB の SQL を開く（45）の次 = 46） */
-export function paletteToolGroup(d: PaletteToolDeps): AiToolGroup {
+export function paletteToolGroup<P>(d: PaletteToolDeps<P>): AiToolGroup {
   return {
     server: "kickoff_chat",
     order: 46,
@@ -45,7 +45,7 @@ export function paletteToolGroup(d: PaletteToolDeps): AiToolGroup {
   };
 }
 
-function paletteTools(d: PaletteToolDeps, chats: PaletteChats) {
+function paletteTools<P>(d: PaletteToolDeps<P>, chats: PaletteChats<P>) {
   return [
     defineAiTool({
       server: "kickoff_chat",
@@ -95,7 +95,7 @@ function paletteTools(d: PaletteToolDeps, chats: PaletteChats) {
 }
 
 /** 画面・設定と、持ち主が返す 1 件（その画面を開けるチャットだけ）をまとめて探す。持ち主が読めなかったものは断りを添えて残りを返す */
-async function searchKickoff(d: PaletteToolDeps, chats: PaletteChats, query: string, turn: AiTurn): Promise<string> {
+async function searchKickoff<P>(d: PaletteToolDeps<P>, chats: PaletteChats<P>, query: string, turn: AiTurn): Promise<string> {
   const place = chats.place(turn.chatId);
   const views = usableViews(d.names.views, place.common);
   const sources = d.items().flatMap((i) => (i.search && views.some((v) => v.id === i.view) ? [{ view: i.view, search: i.search }] : []));

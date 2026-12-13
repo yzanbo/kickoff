@@ -46,7 +46,7 @@ export interface TasksDeps {
   /** 作業の終わりの通知に添える行の登録先（AI がレビュー待ち・確認待ちへ移したタスク） */
   notifications: Pick<NotificationsApi, "addTurnNote">;
   /** Kickoff の中を探して開く AI のツール（下の palette。「タスク」の画面の 1 件を番号で引くものを登録する） */
-  palette: Pick<PaletteApi, "addAiItems">;
+  palette: Pick<PaletteApi<Project>, "addAiItems">;
 }
 
 /** 外での変更（Finder・AI のシェル）を続けて知らされたとき、置き場を読み直すまで待つ（ミリ秒） */
@@ -128,7 +128,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   // AI に渡すタスクの中身（送るたびの文脈と AI のツールで同じ）。AI に見せないノートの場所を指すものは渡さない
   const views = createTaskAiViews({ service, notesDir: deps.notes.dirOf, hiddenDirs: deps.notes.hiddenDirs, chats: store.chats, projects: store.projects });
   // AI の画面を開くツールに、「タスク」の画面の 1 件を番号で引くものを渡す
-  deps.palette.addAiItems(taskAiItems({ service, views, project: projectOf }));
+  deps.palette.addAiItems(taskAiItems({ service, views }));
   const turnParts = createTaskTurnParts({ service, chats, views, projectName: (id) => projectOf(id)?.name ?? null, log: k.log });
   deps.chat.addTurnContributor(turnParts.contributor);
   // AI が人の番へ移したタスクを、その作業が終わった通知に添える

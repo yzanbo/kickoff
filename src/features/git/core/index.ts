@@ -35,7 +35,7 @@ export interface GitApi {
 }
 
 /** 作業場所の Git（状態・変更・コミット・履歴・ブランチのルート。ブランチの PR は github の prRoutes.ts） */
-export function createGit(k: Kernel, deps: { projects: Pick<ProjectsApi, "param" | "store">; chat: Pick<ChatApi, "store">; trash: TrashApi; palette: Pick<PaletteApi, "addAiItems"> }): CoreFeature<GitApi> {
+export function createGit(k: Kernel, deps: { projects: Pick<ProjectsApi, "param" | "store">; chat: Pick<ChatApi, "store">; trash: TrashApi; palette: Pick<PaletteApi<unknown>, "addAiItems"> }): CoreFeature<GitApi> {
   const lock = createRepoLock(k.clock, { autoFetchMinMs: AUTO_FETCH_MIN_MS });
   // 鍵は共通の .git（Git でなければ、そのフォルダ）
   const keyOf = (dir: string) => gitCommonDir(dir).catch(() => dir);

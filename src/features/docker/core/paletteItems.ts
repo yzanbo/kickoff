@@ -21,7 +21,7 @@ function hintOf(hit: DockerListedService): string {
  * AI の渡した値のサービス（「名前」か「名前@組」）。同じ名前が複数あれば、チャットの作業場所の compose → 本体の compose の順に選ぶ。
  * それでも決まらなければ、指し直す値を添えて断る
  */
-export function pickDockerService(list: DockerList, place: Pick<PaletteChatPlace, "worktree">, given: string): DockerListedService {
+export function pickDockerService(list: DockerList, place: Pick<PaletteChatPlace<Project>, "worktree">, given: string): DockerListedService {
   const at = given.lastIndexOf("@");
   const name = at > 0 ? given.slice(0, at) : given;
   const group = at > 0 ? given.slice(at + 1) : null;
@@ -34,13 +34,9 @@ export function pickDockerService(list: DockerList, place: Pick<PaletteChatPlace
   throw new Error(`Docker の画面に「${given}」というサービスはありません（compose のサービスの名前か「名前@組の名前」。search_kickoff で探せる）`);
 }
 
-/** palette に登録するもの（一覧は「Docker」の画面と同じ読み方。プロジェクトは呼ぶたびに引く） */
-export function dockerAiItems(d: { list(project: Project): Promise<DockerList>; project(id: number): Project | undefined }): PaletteAiItems {
-  const listOf = (place: PaletteChatPlace) => {
-    const project = d.project(place.projectId);
-    if (!project) throw new Error("このチャットのプロジェクトが見つかりません");
-    return d.list(project);
-  };
+/** palette に登録するもの（一覧は「Docker」の画面と同じ読み方。プロジェクトはチャットの所のもの） */
+export function dockerAiItems(d: { list(project: Project): Promise<DockerList> }): PaletteAiItems<Project> {
+  const listOf = (place: PaletteChatPlace<Project>) => d.list(place.project);
   return {
     view: DOCKER_VIEW_NAME.id,
     help: "compose のサービスの名前（同じ名前が複数の compose にあれば「名前@組の名前」）。そのサービスの行までスクロールして光らせる（ログ・操作は開かない）",

@@ -52,7 +52,7 @@ export interface DockerEnv {
 }
 
 /** Docker の画面と全 Docker（docker events は見ている画面があるときだけ動かす。チャットの AI の Docker の守りも、これで相手を引く） */
-export function createDocker(k: Kernel, deps: { projects: Pick<ProjectsApi, "param" | "store">; guard: Pick<GuardApi, "addRuleSource">; palette: Pick<PaletteApi, "addAiItems"> }, env: DockerEnv): CoreFeature<DockerApi & { parts: DockerParts }> {
+export function createDocker(k: Kernel, deps: { projects: Pick<ProjectsApi, "param" | "store">; guard: Pick<GuardApi, "addRuleSource">; palette: Pick<PaletteApi<Project>, "addAiItems"> }, env: DockerEnv): CoreFeature<DockerApi & { parts: DockerParts }> {
   const cli = env.cli ?? new DockerCli();
   const ports = new DockerPorts(k.platform.listeningSockets);
   if (env.portProbe) ports.probe = env.portProbe;
@@ -75,7 +75,7 @@ export function createDocker(k: Kernel, deps: { projects: Pick<ProjectsApi, "par
   // ほかの作業場所・プロジェクトの Docker の守りを登録する
   deps.guard.addRuleSource(dockerRuleSource(facts));
   // AI の探すツール・画面を開くツールに、画面のサービスを渡す
-  deps.palette.addAiItems(dockerAiItems({ list: (project) => lister.list(project), project: (id) => deps.projects.store.get(id) }));
+  deps.palette.addAiItems(dockerAiItems({ list: (project) => lister.list(project) }));
   const api = {
     dbCandidate: (project: Project, composeKey: string, service: string) => lister.dbSource(project, composeKey, service),
     compose: composeReader(configs, cli),

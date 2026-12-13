@@ -15,18 +15,16 @@ export function taskNumberIn(given: string): number | null {
   return Number.isInteger(n) && n > 0 ? n : null;
 }
 
-/** palette に登録するもの */
-export function taskAiItems(d: { service: Pick<TaskService, "require">; views: Pick<TaskAiViews, "assertVisible">; project(id: number): Project | undefined }): PaletteAiItems {
+/** palette に登録するもの（プロジェクトはチャットの所のもの） */
+export function taskAiItems(d: { service: Pick<TaskService, "require">; views: Pick<TaskAiViews, "assertVisible"> }): PaletteAiItems<Project> {
   return {
     view: TASKS_VIEW_NAME.id,
     help: "タスクの番号（「63」「0063」）。そのタスクの 1 件の画面を開く",
     async resolve(place, item) {
       const number = taskNumberIn(item);
       if (number === null) throw new Error(`タスクの番号「${item}」が読めません（「63」「0063」のように番号で指す。番号は list_tasks で分かる）`);
-      const project = d.project(place.projectId);
-      if (!project) throw new Error("このチャットのプロジェクトが見つかりません");
-      d.views.assertVisible(project);
-      const row = d.service.require(project, number);
+      d.views.assertVisible(place.project);
+      const row = d.service.require(place.project, number);
       return { item: { kind: "task", number }, label: `タスク ${formatTaskNumber(number)}「${taskNameOf(row.folder)}」` };
     },
   };

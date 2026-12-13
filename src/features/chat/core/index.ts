@@ -35,6 +35,7 @@ import { turnRoutes } from "./routes/turns";
 import { databaseStats } from "./db/stats";
 import type { DatabaseStats } from "@shared/chat/databaseStats";
 import type { Chat } from "@shared/chat/types";
+import type { Project } from "@shared/projects/types";
 import { createChatStores, type ChatStoreDeps } from "./stores";
 import { createFileSnapshotStore } from "./db/fileSnapshots";
 import { FILE_SNAPSHOTS_FOLDER, FileSnapshots } from "./snapshots/fileSnapshots";
@@ -87,7 +88,7 @@ export interface ChatDeps {
   /** 全部の機能が出した AI のツールの組（CoreFeature.aiTools。実行ごとに引く。組み立てが集める） */
   aiTools: () => readonly AiToolGroup[];
   /** Kickoff の中を探して開く AI のツール（下の palette。チャットの所と画面への頼み方を登録する） */
-  palette: PaletteApi;
+  palette: PaletteApi<Project>;
 }
 
 export interface ChatEnv extends Pick<RunnerDeps, "reconnect" | "usageLimit" | "editHoldTtlMs"> {

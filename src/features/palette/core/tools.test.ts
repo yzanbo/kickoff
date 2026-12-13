@@ -20,14 +20,14 @@ const names: PaletteNames = {
   items: [{ scope: "app", section: "display", id: "settings.theme", label: "テーマ", words: ["theme"] }],
 };
 
-/** チャット 1 はプロジェクト 7 のワークツリー、2 は共通のチャット */
-const places: Record<number, PaletteChatPlace> = {
-  1: { projectId: 7, worktree: "/wt/a", workdir: "/wt/a", common: false },
-  2: { projectId: 1, worktree: null, workdir: "/common", common: true },
+/** チャット 1 はプロジェクト 7 のワークツリー、2 は共通のチャット（プロジェクトの中身は持ち主が読むもので、palette は見ないので null） */
+const places: Record<number, PaletteChatPlace<null>> = {
+  1: { project: null, projectId: 7, worktree: "/wt/a", workdir: "/wt/a", common: false },
+  2: { project: null, projectId: 1, worktree: null, workdir: "/common", common: true },
 };
 
 /** 偽物: ゴミ箱は「メモ.md」と AI に見せないノート（持ち主が外す）、Docker は「db」 */
-const trashItems: PaletteAiItems = {
+const trashItems: PaletteAiItems<null> = {
   view: "trash",
   help: "ゴミ箱の ID",
   search: { kind: "ゴミ箱", list: async () => [{ label: "メモ.md", hint: "ゴミ箱・ファイル", item: "t1" }] },
@@ -36,17 +36,17 @@ const trashItems: PaletteAiItems = {
     return { item: { kind: "trash_item", id: "t1" }, label: "ゴミ箱の「メモ.md」" };
   },
 };
-const dockerItems: PaletteAiItems = {
+const dockerItems: PaletteAiItems<null> = {
   view: "docker",
   help: "サービスの名前",
   search: { kind: "コンテナ", list: async () => [{ label: "db", extras: ["postgres"], hint: "Docker・本体", item: "db@app" }] },
   resolve: async (place, item) => ({ item: { kind: "container", compose: "c", service: item, worktree: place.worktree }, label: `コンテナ「${item}」` }),
 };
 
-function setup(items: readonly PaletteAiItems[] = [trashItems, dockerItems]) {
-  const feature = createPalette({ names });
+function setup(items: readonly PaletteAiItems<null>[] = [trashItems, dockerItems]) {
+  const feature = createPalette<null>({ names });
   const opened: { chatId: number; request: PaletteOpenRequest }[] = [];
-  const chats: PaletteChats = {
+  const chats: PaletteChats<null> = {
     place: (chatId) => {
       const place = places[chatId];
       if (!place) throw new Error("チャットが見つかりません");
@@ -67,7 +67,7 @@ function setup(items: readonly PaletteAiItems[] = [trashItems, dockerItems]) {
 }
 
 test("palette のツール: チャットの所を登録するまでは出さない。同じ画面に 2 つ登録したら投げる。使い方の文に item の書き方を並べる", () => {
-  const feature = createPalette({ names });
+  const feature = createPalette<null>({ names });
   const group = (feature.aiTools ?? [])[0] as AiToolGroup;
   assert.equal(group.open(testTurn()), null);
   const { group: ready, feature: withItems } = setup();
@@ -97,7 +97,7 @@ test("search_kickoff: 画面・設定と持ち主の 1 件を合い方の順で�
 });
 
 test("search_kickoff: 持ち主が読めなかったものは断りを添え、ほかの結果は返す", async () => {
-  const broken: PaletteAiItems = { ...dockerItems, search: { kind: "コンテナ", list: () => Promise.reject(new Error("docker が動いていない")) } };
+  const broken: PaletteAiItems<null> = { ...dockerItems, search: { kind: "コンテナ", list: () => Promise.reject(new Error("docker が動いていない")) } };
   const { call } = setup([trashItems, broken]);
   const text = await call("search_kickoff", { query: "ごみばこ" });
   assert.match(text, /- 画面「ゴミ箱」（ツールパネル） → open_tool_view view="trash"/);

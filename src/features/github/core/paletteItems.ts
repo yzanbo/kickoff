@@ -1,6 +1,6 @@
 // AI の画面を開くツール（palette の open_tool_view）に渡す、「GitHub」の画面の PR・Issue と「CI」の画面の実行（番号・ID で指す。GitHub の画面と同じ連携先で引く）。
 // PR・Issue・CI は AI が gh で探せるので、探すツールには出さない
-import type { PaletteAiItems, PaletteChatPlace } from "@/features/palette/core/index";
+import type { PaletteAiItems } from "@/features/palette/core/index";
 import { GITHUB_VIEW_NAMES } from "@shared/github/viewNames";
 import type { Project } from "@shared/projects/types";
 import type { CiService } from "./ci";
@@ -25,14 +25,8 @@ export function ciRunIdIn(given: string): number | null {
   return m ? Number(m[1]) : null;
 }
 
-const projectOf = (project: (id: number) => Project | undefined, place: PaletteChatPlace): Project => {
-  const found = project(place.projectId);
-  if (!found) throw new Error("このチャットのプロジェクトが見つかりません");
-  return found;
-};
-
-/** palette に登録するもの（「GitHub」の PR・Issue） */
-export function githubItemAiItems(d: { github: GitHubService; project(id: number): Project | undefined }): PaletteAiItems {
+/** palette に登録するもの（「GitHub」の PR・Issue。プロジェクトはチャットの所のもの） */
+export function githubItemAiItems(d: { github: GitHubService }): PaletteAiItems<Project> {
   return {
     view: GITHUB_VIEW_NAMES.github.id,
     help: "PR・Issue の番号（「12」「pr 12」「issue 12」か GitHub の URL）。その 1 件の詳細を開く",
@@ -41,22 +35,22 @@ export function githubItemAiItems(d: { github: GitHubService; project(id: number
       if (!ref) throw new Error(`PR・Issue の番号「${item}」が読めません（「12」「pr 12」「issue 12」のように番号で指す）`);
       // 番号は PR と Issue で重ならないので、種類を省いたら両方で引く（あるほうだけが返る）
       const kinds = ref.kind ? [ref.kind] : (["pr", "issue"] as const);
-      const [found] = await lookupItems(d.github, projectOf(d.project, place), kinds.map((kind) => ({ kind, number: ref.number })));
+      const [found] = await lookupItems(d.github, place.project, kinds.map((kind) => ({ kind, number: ref.number })));
       if (!found) throw new Error(`${ref.kind === "issue" ? "Issue" : ref.kind === "pr" ? "PR" : "PR・Issue"} #${ref.number} が見つかりません（このプロジェクトの GitHub の連携先にないか、GitHub と連携していない）`);
       return { item: { kind: "github_item", item_kind: found.kind, number: found.number }, label: `${found.kind === "pr" ? "PR" : "Issue"} #${found.number}「${found.title}」` };
     },
   };
 }
 
-/** palette に登録するもの（「CI」の実行） */
-export function ciRunAiItems(d: { ci: Pick<CiService, "lookupRuns">; project(id: number): Project | undefined }): PaletteAiItems {
+/** palette に登録するもの（「CI」の実行。プロジェクトはチャットの所のもの） */
+export function ciRunAiItems(d: { ci: Pick<CiService, "lookupRuns"> }): PaletteAiItems<Project> {
   return {
     view: GITHUB_VIEW_NAMES.ci.id,
     help: "実行の ID（gh run list の ID か、実行の URL）。その実行の中身を開く",
     async resolve(place, item) {
       const id = ciRunIdIn(item);
       if (id === null) throw new Error(`CI の実行の ID「${item}」が読めません（gh run list の ID か、実行の URL で指す）`);
-      const [run] = await d.ci.lookupRuns(projectOf(d.project, place), [id]);
+      const [run] = await d.ci.lookupRuns(place.project, [id]);
       if (!run) throw new Error(`CI の実行 ${id} が見つかりません（このプロジェクトの GitHub の連携先にないか、GitHub と連携していない）`);
       return { item: { kind: "ci_run", run_id: run.id }, label: `CI の実行「${run.workflow} #${run.number}」` };
     },

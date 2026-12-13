@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { StoredTrashItem } from "@/features/trash/core/index";
+import { makeProject } from "@shared/projects/testing";
 import type { TrashKind } from "@shared/trash/types";
 import { pickTrashItem, trashAiItems } from "./paletteItems";
 
@@ -43,9 +44,9 @@ test("trashAiItems: 探すツールに AI に見せないノートを出さず�
       read.push(projectId);
       return items;
     },
-    repoPath: () => "/repo",
   });
-  const place = { projectId: 7, worktree: null, workdir: "/repo", common: false };
+  // 元のフォルダは、チャットの所のプロジェクトのフォルダから見た場所
+  const place = { project: makeProject(7, { repo_path: "/repo" }), projectId: 7, worktree: null, workdir: "/repo", common: false };
   const hits = (await trash.search?.list(place)) ?? [];
   assert.deepEqual(
     hits.map((h) => [h.label, h.hint, h.item]),

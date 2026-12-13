@@ -1,6 +1,6 @@
 // AI の画面を開くツール（palette の open_tool_view）に渡す、「DB」の画面の接続とテーブル（AI に見せる接続だけ。見せない接続は名前を出さずに断る）。
 // 接続とテーブルは AI の db_connections・db_objects で探せるので、探すツールには出さない。テーブルはつないで確かめる（つなぐ作業場所はチャットの作業場所）
-import type { PaletteAiItems, PaletteChatPlace } from "@/features/palette/core/index";
+import type { PaletteAiItems } from "@/features/palette/core/index";
 import { defaultObjectPath } from "@shared/database/defaultPath";
 import { DATABASE_VIEW_NAME } from "@shared/database/viewNames";
 import type { DbConnection, DbDatabases, DbObject, DbObjectPath } from "@shared/database/types";
@@ -27,21 +27,15 @@ const tableIn = (given: string, base: DbObjectPath): { schema: string | null; na
   return at > 0 ? { schema: given.slice(0, at), name: given.slice(at + 1) } : { schema: base.schema, name: given };
 };
 
-/** palette に登録するもの */
+/** palette に登録するもの（プロジェクトはチャットの所のもの） */
 export function dbAiItems(d: {
   databases: Pick<DatabaseService, "aiConnections" | "findAiConnection"> & { databases(scope: DbScope): Promise<DbDatabases>; objects(scope: DbScope, path: DbObjectPath): Promise<readonly DbObject[]> };
-  project(id: number): Project | undefined;
-}): PaletteAiItems {
-  const projectOf = (place: PaletteChatPlace) => {
-    const project = d.project(place.projectId);
-    if (!project) throw new Error("このチャットのプロジェクトが見つかりません");
-    return project;
-  };
+}): PaletteAiItems<Project> {
   return {
     view: DATABASE_VIEW_NAME.id,
     help: "AI に見せる接続の名前（db_connections の名前。その接続を開く）か「接続の名前/テーブル」（PostgreSQL は「接続の名前/スキーマ.テーブル」も。そのテーブルのタブを開く）",
     async resolve(place, item) {
-      const project = projectOf(place);
+      const { project } = place;
       const { connection, table } = splitDbItem(d.databases.aiConnections(project.id), item);
       // 見せない接続は名前を出さずに断る（DB のツール・open_sql と同じ断り）
       const c = d.databases.findAiConnection(project.id, connection, { connecting: table !== null });

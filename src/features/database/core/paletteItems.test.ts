@@ -38,9 +38,8 @@ test("dbAiItems: AI に見せる接続とそのテーブル・ビューを引き
       },
       objects: async () => objects,
     },
-    project: (id) => store.projects.get(id),
   });
-  const place = { projectId: project.id, worktree: "/wt/a", workdir: "/wt/a", common: false };
+  const place = { project, projectId: project.id, worktree: "/wt/a", workdir: "/wt/a", common: false };
   assert.deepEqual(await items.resolve(place, "開発"), { item: { kind: "db_connection", connection_id: dev.id }, label: "DB の接続「開発」" });
   assert.deepEqual(await items.resolve(place, "開発/users"), {
     item: { kind: "db_table", connection_id: dev.id, database: "main", schema: null, name: "users", object: "table" },

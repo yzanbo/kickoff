@@ -2,6 +2,7 @@
 // AI に見せないノート（ai_hidden_note）は、あることも知らせない（探しても出さず、ID で指されても「ない」と答える）
 import type { PaletteAiItems } from "@/features/palette/core/index";
 import type { StoredTrashItem } from "@/features/trash/core/index";
+import type { Project } from "@shared/projects/types";
 import { TRASH_VIEW_NAME } from "@shared/projects/viewNames";
 import { trashFolderOf } from "@shared/trash/origin";
 import { TRASH_KIND_LABELS } from "@shared/trash/types";
@@ -10,7 +11,7 @@ import { TRASH_KIND_LABELS } from "@shared/trash/types";
 const shownToAi = (item: StoredTrashItem): boolean => item.kind !== "ai_hidden_note";
 
 /** 行に添える文（種類・元の場所のフォルダ・消した時刻。フォルダは ⌘K の行と同じ @shared/trash/origin） */
-function hintOf(item: StoredTrashItem, repoPath: string | null): string {
+function hintOf(item: StoredTrashItem, repoPath: string): string {
   const word = item.kind === "file" && item.is_dir ? "フォルダ" : TRASH_KIND_LABELS[item.kind];
   return ["ゴミ箱", word, trashFolderOf(item.origin, repoPath), `消した時刻 ${item.trashed_at}`].filter(Boolean).join("・");
 }
@@ -26,17 +27,14 @@ export function pickTrashItem(items: readonly StoredTrashItem[], given: string):
   throw new Error(`ゴミ箱に「${given}」はありません（もう戻した・消えたものと、AI に見せないノートは開けない。search_kickoff で探せる）`);
 }
 
-/** palette に登録するもの（ゴミ箱はプロジェクトごと。共通のチャットは共通のゴミ箱） */
-export function trashAiItems(d: { list(projectId: number): Promise<StoredTrashItem[]>; repoPath(projectId: number): string | null }): PaletteAiItems {
+/** palette に登録するもの（ゴミ箱はプロジェクトごと。共通のチャットは共通のゴミ箱。プロジェクトはチャットの所のもの） */
+export function trashAiItems(d: { list(projectId: number): Promise<StoredTrashItem[]> }): PaletteAiItems<Project> {
   return {
     view: TRASH_VIEW_NAME.id,
     help: "ゴミ箱の ID（search_kickoff の返す値）か、行の名前（同じ名前が 1 つだけのとき）。その行までスクロールして光らせる（戻す・消すのは利用者）",
     search: {
       kind: "ゴミ箱",
-      list: async (place) => {
-        const repoPath = d.repoPath(place.projectId);
-        return (await d.list(place.projectId)).filter(shownToAi).map((item) => ({ label: item.label, extras: item.origin ? [item.origin] : [], hint: hintOf(item, repoPath), item: item.id }));
-      },
+      list: async (place) => (await d.list(place.projectId)).filter(shownToAi).map((item) => ({ label: item.label, extras: item.origin ? [item.origin] : [], hint: hintOf(item, place.project.repo_path), item: item.id })),
     },
     async resolve(place, item) {
       const found = pickTrashItem(await d.list(place.projectId), item);

@@ -42,8 +42,14 @@ test("pickDockerService: 名前か「名前@組」で引く。同じ名前はチ
 
 test("dockerAiItems: 探すツールにサービスを組・作業場所・動いているかを添えて出し、開くのは compose のキーとその作業場所", async () => {
   const project = makeProject(3);
-  const docker = dockerAiItems({ list: async () => all, project: (id) => (id === 3 ? project : undefined) });
-  const place = { projectId: 3, worktree: "/wt/login", workdir: "/wt/login", common: false };
+  const listed: number[] = [];
+  const docker = dockerAiItems({
+    list: async (p) => {
+      listed.push(p.id);
+      return all;
+    },
+  });
+  const place = { project, projectId: 3, worktree: "/wt/login", workdir: "/wt/login", common: false };
   const hits = (await docker.search?.list(place)) ?? [];
   assert.deepEqual(
     hits.slice(0, 3).map((h) => [h.label, h.hint, h.item, h.extras]),
@@ -54,5 +60,6 @@ test("dockerAiItems: 探すツールにサービスを組・作業場所・動�
     ],
   );
   assert.deepEqual(await docker.resolve(place, "db"), { item: { kind: "container", compose: "wt", service: "db", worktree: "/wt/login" }, label: "コンテナ「db」" });
-  await assert.rejects(docker.resolve({ ...place, projectId: 9 }, "db"), /このチャットのプロジェクトが見つかりません/);
+  // 一覧はチャットの所のプロジェクトで読む（プロジェクトがあるかは chat が所を引くときに確かめる）
+  assert.deepEqual(listed, [3, 3]);
 });
