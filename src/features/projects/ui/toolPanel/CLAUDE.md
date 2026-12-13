@@ -7,7 +7,7 @@
 - 見ている画面 `toolView.ts`・作業場所 `useToolPanelWorktree.ts`・並び `useToolBarOrder.ts`・出す辺 `toolPanelLayoutModel.ts`・キー `toolViewKeys.ts`・⌘K の画面の行の決まり `toolBarViews.ts`（`ToolBar` と同じ計算 `toolBarViewsModel.ts`）
 - 1 件を開く頼み: 形と作る関数 `toolViewRequest.ts`・覚える所と `openToolView`（`toolViewOpenRequests.ts`）・別ウィンドウへ届ける `toolViewDelivery.ts`
 - ⌘K のウィンドウのプロジェクト `useWindowProject`・`useWindowProjectId`・行の開き方 `viewRowOpeners`（`toolBarViews.ts`）・ツールパネルを描くか `drawsToolPanel`・ほかのウィンドウにツールパネルの作業場所を聞く `toolPanelWorktreeAsk.ts`
-- ⌘K の画面の中のものの持ち主が使う決まり `toolViewSearch.tsx`: 探す所 `useToolPanelPlace`（このウィンドウのプロジェクトと作業場所）・プロジェクトと組の最近開いたもの `useProjectRecents`（まだ開けるものは `useToolViewRecents`）・行の添え物 `recentRowParts`・作業場所のチップ `PlaceChip`
+- ⌘K の画面の中のものの持ち主が使う決まり `toolViewSearch.tsx`: 探す所 `useToolPanelPlace(enabled)`（このウィンドウのプロジェクトと作業場所）・プロジェクトと組の最近開いたもの `useProjectRecents`（まだ開けるものは `useToolViewRecents`）・行の添え物 `recentRowParts`・作業場所のチップ `PlaceChip`
 
 ## 決まり
 - 画面の持ち主が、画面の表 `projectViews` に入れるのと一緒に `toolViewContributions(def)` を出す（ツールバーのボタン・開閉の項目）。並びは ⌘1〜⌘9・⌘K の画面の行も同じ。

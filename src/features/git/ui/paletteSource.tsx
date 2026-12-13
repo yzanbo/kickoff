@@ -34,7 +34,7 @@ function commitRow(project: Project, hit: GitCommitHit, worktree: string | null,
 
 /** ⌘K の「コミット」の節（enabled の間だけ、打った言葉でコアに聞く。届くまでは前の結果で探す） */
 export function useCommitSection(enabled: boolean, query: string): PaletteSection {
-  const place = useToolPanelPlace();
+  const place = useToolPanelPlace(enabled);
   const q = query.trim();
   const at = place && { projectId: place.project.id, worktree: place.worktree };
   // 結果の組は描くたびに作り直されるので、値だけを取り出して使う（節の値が毎回変わると ⌘K が描き直し続ける）
@@ -88,7 +88,7 @@ function branchRow(project: Project, name: string, worktree: string | null, rece
  * 履歴の左の一覧（git/refs）は追いかけている先との差・リモート・退避まで読むので使わない）
  */
 export function useBranchSection(enabled: boolean): PaletteSection {
-  const place = useToolPanelPlace();
+  const place = useToolPanelPlace(enabled);
   const at = place && { projectId: place.project.id, worktree: place.worktree };
   const { data: found, loading } = useQuery(enabled && at ? ["git-palette-branches", at.projectId, at.worktree] : null, () => gitApi("GET /api/projects/:projectId/git/branch-names", workdirInput(at!)), {
     keepPrevious: true,

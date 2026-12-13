@@ -1,6 +1,8 @@
 // ツールパネルを描かない別ウィンドウ（ノート・ターミナル・ブラウザ・サイドバーなど）の ⌘K が、そのプロジェクトのツールパネルが見ている作業場所を、
 // ツールパネルを描くウィンドウに聞く（ツールパネルの作業場所はウィンドウごとにメモリにだけあり、ほかのウィンドウからは読めないため）
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import { realTimers, type Timers } from "@shared/foundation/time";
+import { createCell, useCell, type Cell } from "@/foundation/ui/store";
 import { thisWindowId } from "@/foundation/ui/navigation/windowId";
 import { onWindowMessage, postWindowMessage } from "@/foundation/ui/navigation/windowBus";
 import type { AppHost } from "@/foundation/ui/shell/points";
@@ -25,33 +27,86 @@ let asks = 0;
 /** 聞くたびに新しい印（このウィンドウと聞いた回） */
 const nextAsker = () => `${thisWindowId()}:${++asks}`;
 
+/** ほかのウィンドウへ送る関数と、ほかのウィンドウから受ける関数（テストは createWindowBus に偽の channel を渡したもの） */
+interface AskBus {
+  post: typeof postWindowMessage;
+  on: typeof onWindowMessage;
+}
+
+/** 作業場所の聞き方（使っている間の答えと、使い始める関数） */
+interface WorktreeAsks {
+  /** 届いた答え（プロジェクトごと。null は本体。聞いている間はない） */
+  answers: Cell<ReadonlyMap<number, string | null>>;
+  /** 使い始める（同じプロジェクトを聞いている・答えを持っているなら、その 1 回を一緒に使う）。返り値で使うのをやめる */
+  use(projectId: number): () => void;
+}
+
 /**
- * そのプロジェクトのツールパネルが見ている作業場所を、ツールパネルを描くウィンドウに聞く（enabled の間だけ。プロジェクトが変わったら聞き直す）。
- * 届くまでは undefined、本体は null
+ * 作業場所の聞き方を作る。⌘K の節はどれも同じウィンドウの同じプロジェクトを探すので、聞くのはプロジェクトにつき 1 回にして、答えを節で分ける。
+ * 最後の 1 つが使うのをやめたら答えを捨てる（ツールパネルの作業場所はあとで変わりうるので、次に ⌘K を開いたときは聞き直す）
  */
-export function useAskedToolPanelWorktree(projectId: number | undefined, enabled: boolean): string | null | undefined {
-  const [answer, setAnswer] = useState<{ projectId: number; worktree: string | null } | null>(null);
-  useEffect(() => {
-    if (!enabled || projectId === undefined) return undefined;
-    const asker = nextAsker();
+export function createWorktreeAsks(bus: AskBus, timers: Pick<Timers, "timer"> = realTimers, newAsker: () => string = nextAsker): WorktreeAsks {
+  const answers = createCell<ReadonlyMap<number, string | null>>(new Map());
+  // 聞いているか答えを持っているプロジェクトと、使っている数・聞くのをやめる関数
+  const shared = new Map<number, { users: number; stop: () => void }>();
+
+  function ask(projectId: number): () => void {
+    const asker = newAsker();
     let answered = false;
     const settle = (worktree: string | null) => {
+      if (answered) return;
       answered = true;
-      setAnswer({ projectId, worktree });
+      answers.set((prev) => new Map(prev).set(projectId, worktree));
     };
-    const off = onWindowMessage("toolPanelWorktreeIs", (m) => {
-      if (m.asker === asker && !answered) settle(m.worktree);
+    const off = bus.on("toolPanelWorktreeIs", (m) => {
+      if (m.asker === asker) settle(m.worktree);
     });
-    const timer = setTimeout(() => {
-      if (!answered) settle(null);
-    }, ASK_WAIT_MS);
-    postWindowMessage("toolPanelWorktreeAsk", { projectId, asker });
+    const cancel = timers.timer(() => settle(null), ASK_WAIT_MS);
+    bus.post("toolPanelWorktreeAsk", { projectId, asker });
     return () => {
       off();
-      clearTimeout(timer);
+      cancel();
     };
-  }, [enabled, projectId]);
-  return answer !== null && answer.projectId === projectId ? answer.worktree : undefined;
+  }
+
+  function forget(projectId: number) {
+    answers.set((prev) => {
+      const next = new Map(prev);
+      next.delete(projectId);
+      return next;
+    });
+  }
+
+  return {
+    answers,
+    use(projectId) {
+      const current = shared.get(projectId);
+      if (current) current.users++;
+      else shared.set(projectId, { users: 1, stop: ask(projectId) });
+      let released = false;
+      return () => {
+        if (released) return;
+        released = true;
+        const entry = shared.get(projectId);
+        if (!entry || --entry.users > 0) return;
+        entry.stop();
+        shared.delete(projectId);
+        forget(projectId);
+      };
+    },
+  };
+}
+
+/** このウィンドウの聞き方（⌘K の節がみなこれを使う） */
+const windowAsks = createWorktreeAsks({ post: postWindowMessage, on: onWindowMessage });
+
+/**
+ * そのプロジェクトのツールパネルが見ている作業場所を、ツールパネルを描くウィンドウに聞く（enabled の間だけ。プロジェクトが変わったら聞き直す。
+ * 同時に使う節とは 1 回を分ける）。届くまでは undefined、本体は null
+ */
+export function useAskedToolPanelWorktree(projectId: number | undefined, enabled: boolean): string | null | undefined {
+  useEffect(() => (enabled && projectId !== undefined ? windowAsks.use(projectId) : undefined), [enabled, projectId]);
+  return useCell(windowAsks.answers, (answers) => (enabled && projectId !== undefined ? answers.get(projectId) : undefined));
 }
 
 /** ツールパネルを描くウィンドウ（本体か、ツールパネルの別ウィンドウ）: 聞かれたら、このウィンドウのツールパネルの作業場所を答える */

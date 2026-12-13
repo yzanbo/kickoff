@@ -58,7 +58,7 @@ const matchOnly = (run: CiRun): PaletteItem => ({ key: String(run.id), label: ru
  */
 export function useCiRunSection(enabled: boolean, query: string, wanted: number): PaletteSection {
   const on = enabled && inDesktopApp();
-  const place = useToolPanelPlace();
+  const place = useToolPanelPlace(on);
   const project = on ? (place?.project ?? null) : null;
   const id = project?.id ?? NO_PROJECT_ID;
   const { data: seen } = useQuery(project ? ["ci-palette-seen", id] : null, () => githubPaletteApi.ciSeen(id));

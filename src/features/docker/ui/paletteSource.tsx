@@ -42,7 +42,7 @@ const dockerServiceKey = ({ target }: DockerServiceHit) => `${target.compose}:${
  */
 export function useContainerSection(enabled: boolean): PaletteSection {
   const on = enabled && inDesktopApp();
-  const place = useToolPanelPlace();
+  const place = useToolPanelPlace(on);
   const recents = useToolViewRecents("container", on);
   const ids = on ? recentProjectIds(recents, place?.project) : NO_IDS;
   // 一覧はプロジェクトごとに読む（読めなければそのプロジェクトは空）。結果は ID と組にして、前の組の結果を出している間も取り違えない

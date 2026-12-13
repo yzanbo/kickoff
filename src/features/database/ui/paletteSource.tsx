@@ -59,8 +59,9 @@ function useDbRecents(kind: "dbTable" | "dbConnection", enabled: boolean) {
 
 /** ⌘K の「DB のテーブル」の節（enabled の間だけ、いまつないでいる接続のテーブル・ビューを読む。開くたびに取り直し、届くまでは前の一覧で探す） */
 export function useDbTableSection(enabled: boolean): PaletteSection {
-  const place = useToolPanelPlace();
-  const active = enabled && place !== null && inDesktopApp();
+  const on = enabled && inDesktopApp();
+  const place = useToolPanelPlace(on);
+  const active = on && place !== null;
   const projectId = place?.project.id ?? NO_PROJECT_ID;
   const connections = useDbConnections(projectId, active).data;
   const connected = useDbConnectedIds(projectId, active).data;
@@ -93,8 +94,9 @@ export function useDbTableSection(enabled: boolean): PaletteSection {
 
 /** ⌘K の「DB の接続」の節（ツールバーのプロジェクトの接続。enabled の間だけ一覧を読む） */
 export function useDbConnectionSection(enabled: boolean): PaletteSection {
-  const place = useToolPanelPlace();
-  const active = enabled && place !== null && inDesktopApp();
+  const on = enabled && inDesktopApp();
+  const place = useToolPanelPlace(on);
+  const active = on && place !== null;
   const projectId = place?.project.id ?? NO_PROJECT_ID;
   const { data: connections, loading } = useDbConnections(projectId, active);
   const connected = useDbConnectedIds(projectId, active).data;

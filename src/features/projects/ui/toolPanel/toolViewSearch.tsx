@@ -25,15 +25,16 @@ const NO_IDS: readonly number[] = [];
 
 /**
  * 画面の中のものを探す所: ⌘K が探すプロジェクト（別ウィンドウはその中身の）と作業場所（決め方は searchedWorktree。ツールパネルを描かない別ウィンドウは、
- * ツールパネルを描くウィンドウに聞く）。プロジェクトがない・共通なら null（共通には画面の中のものの画面がない）。聞いている間も null
+ * ツールパネルを描くウィンドウに聞く。聞くのは探す節（enabled）だけで、節どうしは 1 回の答えを分ける）。プロジェクトがない・共通なら null
+ * （共通には画面の中のものの画面がない）。聞いている間と、聞く別ウィンドウで enabled でない間も null
  */
-export function useToolPanelPlace(): ToolPanelPlace | null {
+export function useToolPanelPlace(enabled: boolean): ToolPanelPlace | null {
   const place = useWindowPlace();
   const projectId = useWindowProjectId();
   const project = useWindowProject();
   const [local] = useToolPanelWorktree(projectId ?? NO_PROJECT_ID);
   const popout = isPopoutWindow();
-  const asked = useAskedToolPanelWorktree(projectId, popout && place?.worktree === undefined);
+  const asked = useAskedToolPanelWorktree(projectId, enabled && popout && place?.worktree === undefined);
   const worktree = searchedWorktree({ popout, declared: place?.worktree, local, asked });
   if (!project || !isUserProject(project) || worktree === undefined) return null;
   return { project, worktree };

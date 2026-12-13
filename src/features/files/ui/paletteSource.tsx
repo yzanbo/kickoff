@@ -49,7 +49,7 @@ function changeRow(project: Project, path: string, worktree: string | null): Pal
 
 /** ⌘K の「ファイル」の節（enabled の間だけ、ツールパネルの作業場所のファイルの一覧を読む。開くたびに取り直し、届くまでは前の一覧で探す） */
 export function useFileSection(enabled: boolean): PaletteSection {
-  const place = useToolPanelPlace();
+  const place = useToolPanelPlace(enabled);
   const active = enabled && place !== null;
   const files = useWorkplaceFiles(place ? { projectId: place.project.id, worktree: place.worktree } : NO_PLACE, { active, version: 0 });
   const recents = useToolViewRecents("file", enabled);

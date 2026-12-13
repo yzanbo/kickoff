@@ -61,7 +61,7 @@ const RECENT_ITEMS: Record<GitHubKind, RecentLookup<GitHubItemRef, GitHubItem>> 
  */
 function useGitHubItemSection(kind: GitHubKind, enabled: boolean, query: string, wanted: number): PaletteSection {
   const on = enabled && inDesktopApp();
-  const place = useToolPanelPlace();
+  const place = useToolPanelPlace(on);
   const project = on ? (place?.project ?? null) : null;
   const id = project?.id ?? NO_PROJECT_ID;
   const seen = useGitHubSeen(project?.id);
