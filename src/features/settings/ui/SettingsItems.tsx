@@ -3,7 +3,7 @@ import "./SettingsItems.css";
 import { useEffect, type ReactNode } from "react";
 import type { SettingsScope } from "@shared/settings/settingsNames";
 import { revealWhenShown } from "@/foundation/ui/kit/reveal";
-import { settingsItemsOf, settingsWatchers, type SettingsPartProps, type SettingsPlace } from "./points";
+import { isSettingsItem, settingsItemsOf, settingsWatchers, type SettingsPartProps, type SettingsPlace } from "./points";
 
 /**
  * 設定の項目の目印（⌘K・AI のツールが項目を指して開いたとき、ここまでスクロールして光らせる）。
@@ -33,9 +33,14 @@ export function SettingsItems({ scope, section, ...props }: { scope: SettingsSco
   );
 }
 
-/** 開いたときに見せる項目（SettingsMark の id）が描かれたら、そこまでスクロールして少し光らせる（ダイアログが開いたあとに 1 回） */
-export function useRevealSettingsItem(focus: string | undefined): void {
+/**
+ * 設定のダイアログに外から指して渡した focus（初めに開く節 initial の中で見せるもの。ショートカットの行・項目の目印）を、節ごとに配る（ほかの節へ移ったら渡さない）。
+ * 項目（SettingsMark の id）が描かれたらそこまでスクロールして少し光らせ（ダイアログが開いたあとに 1 回）、項目を指したときは初めの節を項目として知らせる（⌘K の最近開いたものに、節でなく項目を載せる）
+ */
+export function useSettingsFocus(focus: string | undefined, initial: string | undefined): (section: string) => { focus: string | undefined; item: string | null } {
   useEffect(() => (focus ? revealWhenShown(`[data-settings-item="${CSS.escape(focus)}"] > *`) : undefined), [focus]);
+  const item = focus !== undefined && isSettingsItem(focus) ? focus : null;
+  return (section) => (section === initial ? { focus, item } : { focus: undefined, item: null });
 }
 
 /** 見せている節を上の機能に知らせる（節を選び直すたびに 1 回。ダイアログの中身と一緒に描く） */

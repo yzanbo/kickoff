@@ -1,6 +1,6 @@
 import type { Project } from "@shared/projects/types";
 import { isCommonProject } from "@shared/projects/kinds";
-import { isSettingsItem, projectSettingsSections, SettingsShown, useRevealSettingsItem } from "@/features/settings/ui";
+import { projectSettingsSections, SettingsShown, useSettingsFocus } from "@/features/settings/ui";
 import { TabbedDialog } from "@/foundation/ui/kit/TabbedDialog";
 import { EditedProjectContext } from "./editedProject";
 
@@ -13,9 +13,7 @@ import { EditedProjectContext } from "./editedProject";
 export function ProjectEditDialog({ project, initial, focus, onClose }: { project: Project; initial?: string; focus?: string; onClose: () => void }) {
   const common = isCommonProject(project);
   const sections = projectSettingsSections(common);
-  useRevealSettingsItem(focus);
-  // 項目を指して開いたときは、初めの節を項目として知らせる（⌘K の最近開いたものに、節でなく項目を載せる）
-  const item = focus !== undefined && isSettingsItem(focus) ? focus : null;
+  const focusOf = useSettingsFocus(focus, initial);
   return (
     <EditedProjectContext.Provider value={project}>
       <TabbedDialog
@@ -27,10 +25,11 @@ export function ProjectEditDialog({ project, initial, focus, onClose }: { projec
       >
         {(id) => {
           const Section = sections.find((s) => s.id === id)?.Component;
+          const shown = focusOf(id);
           return (
             <>
-              <SettingsShown scope="project" section={id} item={id === initial ? item : null} projectId={project.id} />
-              {Section && <Section projectId={project.id} focus={id === initial ? focus : undefined} />}
+              <SettingsShown scope="project" section={id} item={shown.item} projectId={project.id} />
+              {Section && <Section projectId={project.id} focus={shown.focus} />}
             </>
           );
         }}
