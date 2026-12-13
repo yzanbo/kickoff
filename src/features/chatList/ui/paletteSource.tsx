@@ -15,9 +15,10 @@ export function useChatItems(enabled: boolean): PaletteRows {
   const { chats } = useChats();
   const { stateOf } = useChatStates();
   const { projectName } = useProjects();
-  // ブランチ名・グループ名で当てるために、チャットのあるプロジェクトのワークツリーとグループを読む（探さないときは読まない）
+  // ブランチ名・グループ名で当てるために、ワークツリーとグループを読む（探さないときは読まない）。ブランチ名を手がかりにするのは
+  // ワークツリーで動くチャットだけ（chatSearchExtras）なので、ワークツリーはそのチャットのあるプロジェクトだけを読む
   const projectIds = enabled ? projectIdsOf(chats) : NO_IDS;
-  const worktreesOf = useWorktreesOf(projectIds);
+  const worktreesOf = useWorktreesOf(enabled ? projectIdsOf(chats.filter(inWorktree)) : NO_IDS);
   const groupsOf = useGroupsOf(projectIds);
   if (!enabled) return EMPTY_ROWS;
   // タスクのチャットは番号と状態のバッジを添え、番号でも探せる（「0063」「63」）。全体から探すので、番号の前にプロジェクトの名前を付ける（「kickoff 0063」）
@@ -48,3 +49,5 @@ export function useChatItems(enabled: boolean): PaletteRows {
 const NO_IDS: readonly number[] = [];
 
 const projectIdsOf = (chats: readonly Chat[]) => [...new Set(chats.map((c) => c.project_id))];
+
+const inWorktree = (chat: Chat) => chat.worktree_path !== null;
