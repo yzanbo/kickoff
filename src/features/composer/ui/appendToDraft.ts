@@ -8,6 +8,7 @@ import { showToast } from "@/foundation/ui/kit/toast";
 import { chatTargetName, knownChat, openChat, screenOfChat } from "@/features/chat/ui";
 import { appendDraft, chatComposerDraft, forgetChatDraft } from "./composerDraft";
 import { composerFieldOf, focusComposer, focusFieldAt } from "./composerFields";
+import { spliceText } from "./spliceText";
 
 /**
  * そのチャットの下書きの後ろに足す（送るのは自分で）。このウィンドウにそのチャットの画面があれば、その入力欄にピントを移す（focus: false なら移さない）。
@@ -44,8 +45,9 @@ export function caretInserter(chatId: number): (text: string) => void {
   return (text) => {
     const el = chatFieldOf(chatId);
     if (!el || !saved || el.value !== saved.value) return appendToDraft(chatId, text, [], { flash: true });
-    chatComposerDraft(chatId).write({ text: saved.value.slice(0, saved.start) + text + saved.value.slice(saved.end) });
-    focusFieldAt(el, saved.start + text.length);
+    const next = spliceText(saved.value, saved, text);
+    chatComposerDraft(chatId).write({ text: next.text });
+    focusFieldAt(el, next.caret);
   };
 }
 

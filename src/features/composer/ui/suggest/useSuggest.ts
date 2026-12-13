@@ -8,6 +8,7 @@ import { createKeyedStore } from "@/foundation/ui/store/keyedStore";
 import { listWorkplaceFiles } from "@/foundation/ui/workplace/workplaceFiles";
 import { useKeyedStore } from "@/foundation/ui/store/useStore";
 import { composerKeys } from "@/features/composer/ui/keys";
+import { spliceText } from "@/features/composer/ui/spliceText";
 import { findTrigger, matchCommands, matchFiles } from "./suggestMatch";
 import { ChatProviderContext, useFeatureBlock, providersApi } from "@/features/ai/ui";
 import type { ProviderId } from "@shared/settings/types";
@@ -114,14 +115,13 @@ export function useSuggest({
   const accept = (item: SuggestItem) => {
     if (!trigger) return;
     const insert = item.kind === "slash" ? `/${item.command.name} ` : `@${item.path} `;
-    const next = text.slice(0, trigger.start) + insert + text.slice(caret);
-    const pos = trigger.start + insert.length;
-    setText(next);
-    setCaret(pos);
+    const next = spliceText(text, { start: trigger.start, end: caret }, insert);
+    setText(next.text);
+    setCaret(next.caret);
     requestAnimationFrame(() => {
       const el = textareaRef.current;
       el?.focus();
-      el?.setSelectionRange(pos, pos);
+      el?.setSelectionRange(next.caret, next.caret);
     });
   };
 

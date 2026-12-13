@@ -27,6 +27,7 @@ import { useComposerSend } from "./useComposerSend";
 import { ChatContextButton } from "./ChatContextButton";
 import { useComposerTextMenu } from "./useComposerTextMenu";
 import { useComposerBarFit } from "./useComposerBarFit";
+import { spliceText } from "./spliceText";
 
 interface Props {
   /** どこの入力欄か（候補の作業場所・「ほかのチャットを参照」で除くチャット・差し込み） */
@@ -81,14 +82,12 @@ export function Composer({ place, draft, send, options, history, voiceMode, head
   const insert = (value: string) => {
     const el = textareaRef.current;
     const current = el?.value ?? text;
-    const start = el?.selectionStart ?? current.length;
-    const end = el?.selectionEnd ?? current.length;
-    const at = start + value.length;
-    setText(current.slice(0, start) + value + current.slice(end));
+    const next = spliceText(current, { start: el?.selectionStart ?? current.length, end: el?.selectionEnd ?? current.length }, value);
+    setText(next.text);
     requestAnimationFrame(() => {
       const target = textareaRef.current;
       target?.focus();
-      target?.setSelectionRange(at, at);
+      target?.setSelectionRange(next.caret, next.caret);
     });
   };
   // 文を書く欄の右クリック（切り取り・コピー・貼り付けと、差し込みの項目）
