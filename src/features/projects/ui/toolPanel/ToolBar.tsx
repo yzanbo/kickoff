@@ -16,7 +16,6 @@ import { useProjects } from "@/features/projects/ui/stores/projects";
 import { useToolBarOrder } from "./useToolBarOrder";
 import { useIsCommonProject } from "@/features/projects/ui/currentProject";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
-import { toolBarGroupsOf } from "./toolBarGroups";
 import { showToolView, useToolView, type ToolView } from "./toolView";
 import { canOpenViewWindow, openViewWindow } from "./viewWindow";
 import { useToolPanelWorktree } from "./useToolPanelWorktree";
@@ -24,19 +23,19 @@ import { ToolPanelPositionMenu } from "./ToolPanelPositionMenu";
 import type { ToolPanelPosition } from "@/features/projects/ui/toolPanelPositions";
 import { toolBarFlow } from "./toolPanelLayoutModel";
 import { toolViewKeys, toolViewNth } from "./toolViewKeys";
-import { flatTabOrder } from "./toolBarOrder";
+import { toolBarGroupsOf, toolBarOpening, toolBarViewOrder } from "./toolBarViewsModel";
 import { useToolViewKeys, type ToolViewKeys } from "./useToolViewKeys";
 
 /**
  * ツールバーの並べ替えの全体のまとまり（ツールパネルに置ける画面。共通でも絞らない）と、ツールバーのまとまり（そこからこのプロジェクトで出せる画面だけ）、
- * いつも先頭の画面（ブラウザ = keepAlive。並べ替えない）
+ * いつも先頭の画面（ブラウザ = keepAlive。並べ替えない）。⌘K の画面の行も同じ toolBarGroupsOf で数える
  */
 function useToolBarGroups(common: boolean) {
   return useMemo(() => {
+    // 乗せたときの名前は、長い名前（tip）があればそれ
+    const all = toolBarOrderGroups().map((g) => ({ ...g, tabs: g.tabs.map(({ tab, def }) => ({ tab, label: def.tip ?? def.label, icon: def.icon })) }));
     // ツールバーは出せる画面だけ（共通はノート・ゴミ箱）。全体のまとまりは並べ替えを覚えるためのもので、共通でも絞らない
-    const placeable = availableProjectViews("toolPanel", common);
-    const all = toolBarOrderGroups().map((g) => ({ ...g, tabs: g.tabs.map(({ tab, def }) => ({ tab, label: def.label, tip: def.tip, icon: def.icon })) }));
-    return { all, toolBar: toolBarGroupsOf<LucideIcon>(all, (tab) => placeable.some((v) => v.id === tab)), own: placeable.filter((v) => v.keepAlive) };
+    return { all, ...toolBarGroupsOf(availableProjectViews("toolPanel", common), all) };
   }, [common]);
 }
 
@@ -151,11 +150,9 @@ export function ToolBar({ projectId, position, open, held = false, inWindow = fa
   // 右クリックのメニュー（値は新しいウィンドウで開ける画面の名前。空き・開けない画面の上は null で、位置の選び直しだけ）
   const menu = useContextMenu<ToolView | null>();
   const shown = open || held || inWindow;
-  // 右上のツールパネルのボタンの既定の動き（別ウィンドウを開けない画面（ブラウザで開いたもの）では欄で開く）
+  // 押したときの開き方（右上のツールパネルのボタンの既定の動きにそろえる。⌘K の画面の行も同じ決まり）
   const [buttonAction] = useSetting(storage.settings.sideButtonAction);
-  const opensWindow = !inWindow && buttonAction === "window" && canPopout();
-  // 開いている中身のアイコンをもう一度押すと閉じるか（メインのウィンドウの欄に開いているときだけ）
-  const closesOnRepeat = !held && !inWindow && !opensWindow;
+  const { opensWindow, closesOnRepeat } = toolBarOpening({ inWindow, held, buttonAction, canPopout: canPopout() });
   const pick = (next: ToolView) => {
     if (closesOnRepeat && open && view === next) return setPanelOpen(panelKey("side", projectId), false);
     showToolView(projectId, next, { toWindow: opensWindow });
@@ -165,8 +162,8 @@ export function ToolBar({ projectId, position, open, held = false, inWindow = fa
     if (!availableProjectViews("toolPanel", common).some((v) => v.id === next)) return false;
     pick(next);
   });
-  // ⌘1〜⌘9 は描く並びの n 番目（いつも先頭の画面、その後ろは並べ替えた並び。⌘K の画面の行も同じ決まり toolBarViewOrder で数える）
-  const viewOrder = [...groups.own.map((v) => v.id), ...flatTabOrder(order.groups)];
+  // ⌘1〜⌘9 は描く並びの n 番目（いつも先頭の画面、その後ろは並べ替えた並び。⌘K の画面の行も同じ toolBarViewOrder で数える）
+  const viewOrder = toolBarViewOrder(groups.own, order.groups);
   useCommandHandler(toolViewNth, (at: number) => {
     const next = viewOrder[at];
     if (next === undefined) return false;

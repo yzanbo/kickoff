@@ -1,21 +1,41 @@
-// ツールバーに見えている画面の並びと、画面を開く・閉じるキーの表示（純粋）。ツールバー（ToolBar）・⌘1〜⌘9・⌘K の画面の行が同じ決まりで読む
-import { applyTabOrder, flatTabOrder, type TabGroup } from "./toolBarOrder";
+// ツールバーの決まり（純粋）: まとまり・見えている画面の並び・アイコンを押したときの開き方・画面を開く・閉じるキーの表示。
+// ツールバー（ToolBar）・⌘1〜⌘9・⌘K の画面の行が同じものを読む
+import type { PaneButtonAction } from "@shared/foundation/paneButton";
+import { flatTabOrder, type TabGroup } from "./toolBarOrder";
 
 /** ⌘1〜⌘9 で開ける数（10 番目から後ろは番号のキーがない） */
 export const TOOL_VIEW_DIGITS = 9;
 
 /**
- * ツールバーに見えている画面の名前の並び（ToolBar が描く並びと同じ: いつも先頭の画面（ブラウザ = keepAlive）、その後ろは出せる画面だけのまとまりを覚えた並びで）。
- * views: このプロジェクトで出せる画面・all: 並べ替えの全体のまとまり（共通でも絞らない）・saved: 覚えた並び
+ * ツールバーのまとまり。views: このプロジェクトでツールパネルに出せる画面・all: 並べ替えの全体のまとまり（共通でも絞らない）。
+ * own はいつも先頭の画面（ブラウザ = keepAlive。並べ替えない）、toolBar は all から出せない画面（共通の Git・DB など）を除いたまとまり
+ * （中身がなくなったまとまりは出さない。まとまりの名前などはそのまま）
  */
-export function toolBarViewOrder(views: readonly { id: string; keepAlive?: boolean }[], all: readonly TabGroup<{ tab: string }>[], saved: readonly string[]): string[] {
+export function toolBarGroupsOf<V extends { id: string; keepAlive?: boolean }, G extends TabGroup<{ tab: string }>>(views: readonly V[], all: readonly G[]): { own: V[]; toolBar: G[] } {
   const shown = new Set(views.map((v) => v.id));
-  // 出せない画面を除き、中身がなくなったまとまりは出さない（toolBarGroupsOf と同じ。除いてから並べるので、まとまりの位置も ToolBar と同じ）
-  const groups = all.flatMap((g) => {
+  const toolBar = all.flatMap((g) => {
     const tabs = g.tabs.filter((t) => shown.has(t.tab));
-    return tabs.length > 0 ? [{ key: g.key, tabs }] : [];
+    return tabs.length > 0 ? [{ ...g, tabs }] : [];
   });
-  return [...views.filter((v) => v.keepAlive).map((v) => v.id), ...flatTabOrder(applyTabOrder(groups, saved))];
+  return { own: views.filter((v) => v.keepAlive), toolBar };
+}
+
+/** ツールバーに見えている画面の名前の並び（ToolBar が描く並び: いつも先頭の画面 own、その後ろは覚えた並びで並べたまとまり ordered。⌘1〜⌘9 の番号もこの並び） */
+export const toolBarViewOrder = (own: readonly { id: string }[], ordered: readonly TabGroup<{ tab: string }>[]): string[] => [...own.map((v) => v.id), ...flatTabOrder(ordered)];
+
+/**
+ * ツールバーのアイコンを押したときの開き方（opensWindow: ツールパネルの別ウィンドウに開く・closesOnRepeat: 開いている中身をもう一度押すと閉じる）。
+ * ToolBar のアイコンとキー、⌘K の画面の行（↵ の開く所と、行の右のキー）が読む。
+ * inWindow: ツールパネルの別ウィンドウの中・held: ツールパネルを別ウィンドウへ移している・buttonAction: 右上のツールパネルのボタンの既定の動き・canPopout: 別ウィンドウを開けるか
+ */
+export function toolBarOpening({ inWindow, held, buttonAction, canPopout }: { inWindow: boolean; held: boolean; buttonAction: PaneButtonAction; canPopout: boolean }): {
+  opensWindow: boolean;
+  closesOnRepeat: boolean;
+} {
+  // ボタンの既定の動きが別ウィンドウなら、どのアイコンもツールパネルの別ウィンドウに開く（ボタンと同じ動きにそろえる。別ウィンドウを開けない画面（ブラウザで開いたもの）では欄で開く）
+  const opensWindow = !inWindow && buttonAction === "window" && canPopout;
+  // 閉じるのはメインのウィンドウの欄に開いているときだけ（別ウィンドウの中・移している間・別ウィンドウに開くときは、切り替えるだけ）
+  return { opensWindow, closesOnRepeat: !held && !inWindow && !opensWindow };
 }
 
 /**

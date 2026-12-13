@@ -1,6 +1,7 @@
 // ⌘K の画面の行と、画面の中のものの行が使う、ツールバーと同じ決まり（ツールバーのプロジェクト・見えている並び・いまキーを押すと閉じる画面・開き方・
-// 新しいウィンドウ）。ツールバー（ToolBar）と同じ保存の値・欄の状態を読み、⌘K からはいつも開く（開いている画面を閉じない）
+// 新しいウィンドウ）。ツールバー（ToolBar）と同じ保存の値・欄の状態を読み、同じ計算（./toolBarViewsModel.ts）に渡す。⌘K からはいつも開く（開いている画面を閉じない）
 import { useState, useSyncExternalStore } from "react";
+import type { PaneButtonAction } from "@shared/foundation/paneButton";
 import type { Project } from "@shared/projects/types";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { canPopout } from "@/foundation/ui/navigation/popout";
@@ -12,7 +13,8 @@ import { useExistingProject, useFallbackProject, useIsCommonProject } from "@/fe
 import { availableProjectViews, projectViewOf, toolBarOrderGroups } from "@/features/projects/ui/projectViews";
 import { storage } from "@/features/projects/ui/storage";
 import { useProjects } from "@/features/projects/ui/stores/projects";
-import { toolBarViewOrder } from "./toolBarViewsModel";
+import { applyTabOrder } from "./toolBarOrder";
+import { toolBarGroupsOf, toolBarOpening, toolBarViewOrder } from "./toolBarViewsModel";
 import { useToolView } from "./toolView";
 import { inToolPanelWindow, openToolView } from "./toolViewOpenRequests";
 import { canOpenViewWindow, openViewWindow } from "./viewWindow";
@@ -45,8 +47,8 @@ export function useWindowProject(): Project | undefined {
   return id === undefined ? undefined : projectsById.get(id);
 }
 
-/** 右上のツールパネルのボタンの既定の動きが別ウィンドウか（ツールバーのアイコンも ⌘K も、ツールパネルの別ウィンドウに開く） */
-const opensToolPanelWindow = (buttonAction: string): boolean => !inToolPanelWindow() && buttonAction === "window" && canPopout();
+/** このウィンドウのツールバーのアイコンを押したときの開き方（ToolBar と同じ決まり。ツールパネルの別ウィンドウの中は、そのウィンドウのツールバーと同じ） */
+const openingHere = (buttonAction: PaneButtonAction, held: boolean) => toolBarOpening({ inWindow: inToolPanelWindow(), held, buttonAction, canPopout: canPopout() });
 
 /** ツールパネルの欄でいま見ているブラウザのタブ（新しいウィンドウへ移せるときだけ。ToolBar の ⌘クリックと同じく、移すのはこのタブ） */
 function poppableTab(sideKey: string): string | null {
@@ -59,8 +61,8 @@ function poppableTab(sideKey: string): string | null {
 export const NO_PROJECT_ID = -1;
 
 /**
- * そのプロジェクトのツールバーの見えている並び（ToolBar が描く並び）と、いまキーを押すと閉じる画面（本体の欄に開いている画面。
- * 欄を別ウィンドウへ移している・既定の動きが別ウィンドウなら閉じない。ToolBar の closesOnRepeat と同じ）・ブラウザのいま見ているタブ（新しいウィンドウへ移せるときだけ）
+ * そのプロジェクトのツールバーの見えている並び（ToolBar が描く並び）と、いまキーを押すと閉じる画面（ToolBar の closesOnRepeat と同じ決まりで、
+ * 本体の欄に開いている画面）・ブラウザのいま見ているタブ（新しいウィンドウへ移せるときだけ）
  */
 export function useToolBarViews(projectId: number | undefined) {
   const common = useIsCommonProject(projectId ?? NO_PROJECT_ID);
@@ -73,9 +75,9 @@ export function useToolBarViews(projectId: number | undefined) {
   const [held] = useState(sidePanelsHandedOut);
   const browserTab = useSyncExternalStore(subscribePanels, () => (sideKey === undefined || held ? null : poppableTab(sideKey)));
   if (projectId === undefined) return { order: [], closing: null, browserTab: null };
-  const order = toolBarViewOrder(availableProjectViews("toolPanel", common), toolBarOrderGroups(), saved);
-  // ツールパネルの別ウィンドウのツールバーは、切り替えるだけで閉じない（ToolBar の inWindow）
-  const closing = open && !held && !inToolPanelWindow() && !opensToolPanelWindow(buttonAction) ? shown : null;
+  const { own, toolBar } = toolBarGroupsOf(availableProjectViews("toolPanel", common), toolBarOrderGroups());
+  const order = toolBarViewOrder(own, applyTabOrder(toolBar, saved));
+  const closing = open && openingHere(buttonAction, held).closesOnRepeat ? shown : null;
   return { order, closing, browserTab };
 }
 
@@ -85,8 +87,8 @@ export function useToolBarViews(projectId: number | undefined) {
  * request があれば、その画面でその 1 件を開く（作業場所のあるものは、開く所のツールパネルをその作業場所に切り替える）
  */
 export function openViewFromPalette(projectId: number, view: string, request: ToolViewOpenRequest | null = null): void {
-  const toWindow = opensToolPanelWindow(readSetting(storage.settings.sideButtonAction));
-  openToolView(projectId, view, request, { toWindow, focus: true });
+  const { opensWindow } = openingHere(readSetting(storage.settings.sideButtonAction), sidePanelsHandedOut());
+  openToolView(projectId, view, request, { toWindow: opensWindow, focus: true });
 }
 
 /**
