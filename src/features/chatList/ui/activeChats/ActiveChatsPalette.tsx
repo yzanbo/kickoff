@@ -86,7 +86,10 @@ export function ActiveChatsPalette<D extends ActiveDraft>({
     else openChat(item.chat);
   }
   const nav = useRovingList({ mode: "activeDescendant", keys: items, onPick: go });
-  useEffect(() => nav.setIndex(0), [query, selected, showArchived, shownStates, byProject]);
+  // 選ぶ行を先頭へ戻す（打った言葉・プロジェクトの絞り込み・アーカイブ済みを出すか・並べる状態・まとめ方を変えたとき）。
+  // 並べる状態は中身で比べる（Set は描くたびに作り直すので、そのまま比べると ↑↓・ポインタで選んだ行もすぐ先頭へ戻る）
+  const shownKey = [...shownStates].join(",");
+  useEffect(() => nav.setIndex(0), [query, selected, showArchived, shownKey, byProject]);
   // 入力欄の絞り込みのキー（paletteFilterKeys。既定は Tab / ⇧Tab）でプロジェクトの絞り込みを順に切り替える（ほかのキーは候補の一覧のキー）
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => paletteFilterKey(e, (step) => setProject(cycleProjectFilter(selected, options, step)));
 
