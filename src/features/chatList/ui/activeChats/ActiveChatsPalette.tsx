@@ -138,7 +138,6 @@ export function ActiveChatsPalette<D extends ActiveDraft>({
                 <li key={item.key} role="option" {...nav.optionProps(i)}>
                   <button
                     className={`palette-item ${i === nav.index ? "active" : ""}`}
-                    onMouseEnter={() => nav.setIndex(i)}
                     onClick={() => go(item)}
                   >
                     {item.kind === "draft" ? (

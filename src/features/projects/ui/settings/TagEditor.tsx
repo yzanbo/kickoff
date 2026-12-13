@@ -140,7 +140,6 @@ export function TagEditor({ project }: { project: Project }) {
                   className={cx("tag-suggest-item", i === nav.index && "active")}
                   // 押しても入力欄からピントを外さない（外すと候補が閉じる）
                   onMouseDown={(e) => e.preventDefault()}
-                  onMouseEnter={() => nav.setIndex(i)}
                   onClick={() => void add(item.value)}
                 >
                   {item.isNew ? <Plus size={13} aria-hidden /> : <Tag size={13} aria-hidden />}

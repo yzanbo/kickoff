@@ -88,7 +88,7 @@ export function SearchPanel({ chatId, projectId, onClose }: Props) {
       {query.trim() && !loading && hits.length === 0 && <li className="palette-empty">見つかりません</li>}
       {hits.map((hit, i) => (
         <li key={hit.event_id} role="option" {...nav.optionProps(i)}>
-          <button className={`search-hit ${i === nav.index ? "active" : ""}`} onMouseEnter={() => nav.setIndex(i)} onClick={() => open(hit)}>
+          <button className={`search-hit ${i === nav.index ? "active" : ""}`} onClick={() => open(hit)}>
             <div className="search-hit-head">
               {hit.type === "user" ? <User size={13} aria-label="自分" /> : <Bot size={13} aria-label="AI" />}
               <span className="search-hit-title">{chatTitle(hit.chat_title)}</span>

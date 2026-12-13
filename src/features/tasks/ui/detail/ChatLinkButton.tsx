@@ -7,7 +7,7 @@ import type { TaskSummary } from "@shared/tasks/types";
 import { cx } from "@/foundation/ui/lib/cx";
 import { relativeTime } from "@/foundation/ui/lib/time";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
-import { useRovingList } from "@/foundation/ui/kit/list/useRovingList";
+import { hoverSelect, useRovingList } from "@/foundation/ui/kit/list/useRovingList";
 import { Popover, usePopover } from "@/foundation/ui/kit/Popover";
 import { SearchField } from "@/foundation/ui/kit/SearchField";
 import { ChatLabel, ChatStateMark, useProjectChatsWithNoteChats } from "@/features/chat/ui";
@@ -47,7 +47,7 @@ function ChatPickList({ projectId, task, onPick }: { projectId: number; task: Ta
         <ul className="task-chat-pick-list">
           {shown.map((chat, i) => (
             <li key={chat.id}>
-              <button type="button" className={cx("list-item task-chat-pick-row", i === nav.index && "selected")} onMouseEnter={() => nav.setIndex(i)} onClick={() => onPick(chat)}>
+              <button type="button" className={cx("list-item task-chat-pick-row", i === nav.index && "selected")} {...hoverSelect(() => nav.setIndex(i))} onClick={() => onPick(chat)}>
                 <ChatStateMark chat={chat} />
                 <span className="task-chat-pick-text">
                   <span className="task-chat-pick-name">

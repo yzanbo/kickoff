@@ -72,7 +72,7 @@ export function DbFindPalette({ connections, activeTab, onClose }: { connections
       )}
       {items.map((item, i) => (
         <li key={item.key} role="option" {...nav.optionProps(i)}>
-          <button type="button" className={`palette-item ${i === nav.index ? "active" : ""}`} onMouseEnter={() => nav.setIndex(i)} onClick={() => go(item)}>
+          <button type="button" className={`palette-item ${i === nav.index ? "active" : ""}`} onClick={() => go(item)}>
             {item.column ? <Columns3 size={13} className="muted" aria-hidden /> : <TabObjectIcon object={item.kind} />}
             <span className="palette-label">
               {item.column ? (

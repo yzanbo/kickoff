@@ -76,7 +76,6 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
             item={item}
             active={i === nav.index}
             optionProps={nav.optionProps(i)}
-            onHover={() => nav.setIndex(i)}
             onPick={() => p.go(item)}
             onMenu={(e) => p.openMenu(e, item, i)}
             onBindKey={() => p.bindKey(item)}

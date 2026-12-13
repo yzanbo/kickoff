@@ -5,6 +5,7 @@ import { KeyHint, useCommandKeys } from "@/foundation/ui/commands";
 import { useNearViewport } from "@/foundation/ui/hooks/useNearViewport";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { pickerKeys } from "@/foundation/ui/kit/keys";
+import type { OptionProps } from "@/foundation/ui/kit/list/useRovingList";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { cx } from "@/foundation/ui/lib/cx";
 import type { Placement } from "@/foundation/ui/lib/floating";
@@ -20,15 +21,13 @@ export function PaletteRow({
   item,
   active,
   optionProps,
-  onHover,
   onPick,
   onMenu,
   onBindKey,
 }: {
   item: PaletteItem;
   active: boolean;
-  optionProps: { id: string; "aria-selected": boolean };
-  onHover: () => void;
+  optionProps: OptionProps;
   onPick: () => void;
   onMenu: (e: MouseEvent) => void;
   onBindKey: () => void;
@@ -36,7 +35,7 @@ export function PaletteRow({
   const bindable = active && item.keyCommand !== undefined;
   return (
     <li role="option" {...optionProps} className={cx("palette-row", bindable && "bindable")} onContextMenu={onMenu}>
-      <button className={cx("palette-item", active && "active")} onMouseEnter={onHover} onClick={onPick}>
+      <button className={cx("palette-item", active && "active")} onClick={onPick}>
         {item.icon}
         <span className="palette-label">{item.label}</span>
         {item.chips}
