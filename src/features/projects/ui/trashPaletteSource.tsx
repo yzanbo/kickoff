@@ -6,7 +6,7 @@ import type { Project } from "@shared/projects/types";
 import type { TrashItem } from "@shared/trash/types";
 import { formatDayTime } from "@/foundation/ui/lib/time";
 import { Tag } from "@/foundation/ui/kit/Tag";
-import { EMPTY_SECTION, type PaletteItem, type PaletteSection } from "@/features/palette/ui";
+import { EMPTY_ROWS, type PaletteItem, type PaletteSection } from "@/features/palette/ui";
 import { trashKindView, useProjectTrashes } from "@/features/trash/ui";
 import { useWindowProject, viewRowOpeners } from "./toolPanel/toolBarViews";
 import { trashItemRequest } from "./toolPanel/toolViewRequest";
@@ -41,12 +41,12 @@ export function useTrashSection(enabled: boolean): PaletteSection {
   const windowProject = useWindowProject();
   const recents = useProjectRecents("trashItem");
   const trashOf = useProjectTrashes(enabled ? recentProjectIds(recents, windowProject) : NO_IDS, enabled);
-  if (!enabled) return EMPTY_SECTION;
+  if (!enabled) return EMPTY_ROWS;
   const here = windowProject ? trashOf(windowProject.id) : null;
   const items = windowProject && here?.data ? here.data.map((item) => trashRow(windowProject, item, false)) : [];
   const recentRows = recents.flatMap(({ entry, project }) => {
     const item = trashOf(project.id).data?.find((i) => i.id === entry.id);
     return item ? [trashRow(project, item, true)] : [];
   });
-  return { items: [...items, ...recentRows], loading: Boolean(windowProject) && !here?.loaded };
+  return { items, recentRows, loading: Boolean(windowProject) && !here?.loaded };
 }

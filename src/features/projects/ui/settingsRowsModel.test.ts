@@ -21,8 +21,10 @@ const projects: SettingsRowsInput["projects"] = [
   { id: 2, name: "pinshot", common: false },
   { id: 3, name: "共通", common: true },
 ];
-const summary = (input: Partial<SettingsRowsInput>) =>
-  settingsRows({ sections, items, projects, projectId: 1, ...input }).map((r) => [r.label, r.hint, r.recentOnly ? "最近だけ" : "打てば出す"]);
+const summary = (input: Partial<SettingsRowsInput>) => {
+  const rows = settingsRows({ sections, items, projects, projectId: 1, ...input });
+  return [...rows.items.map((r) => [r.label, r.hint, "打てば出す"]), ...rows.recentRows.map((r) => [r.label, r.hint, "最近だけ"])];
+};
 
 test("設定の行: アプリの設定の節と項目、ツールバーのプロジェクトの設定（打てば出す）、ほかのプロジェクトの設定（最近開いたものにだけ）。項目の右には入っている節の名前", () => {
   assert.deepEqual(summary({}), [
@@ -60,7 +62,8 @@ test("設定の行: ツールバーのプロジェクトが共通ならそれを
 });
 
 test("設定の行: 同じ名前の節もアプリとプロジェクトで別の行・別の最近開いたもの。鍵はどれも重ならない", () => {
-  const rows = settingsRows({ sections, items, projects, projectId: 1 });
+  const { items: typed, recentRows } = settingsRows({ sections, items, projects, projectId: 1 });
+  const rows = [...typed, ...recentRows];
   const snippets = rows.filter((r) => r.label === "定型文").slice(0, 2);
   assert.deepEqual(
     snippets.map((r) => [r.projectId, r.recent]),

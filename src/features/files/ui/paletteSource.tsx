@@ -4,7 +4,7 @@
 import type { Project } from "@shared/projects/types";
 import { FileDiff } from "lucide-react";
 import { FileIcon } from "@/foundation/ui/code/FileIcon";
-import { EMPTY_SECTION, type PaletteItem, type PaletteSection } from "@/features/palette/ui";
+import { EMPTY_ROWS, type PaletteItem, type PaletteSection } from "@/features/palette/ui";
 import { NO_PROJECT_ID, PlaceChip, recentRowParts, useToolPanelPlace, useToolViewRecents, viewRowOpeners } from "@/features/projects/ui";
 import { diffRecentRef, fileRecentRef, recentFilesToShow, splitPath } from "./filePaletteModel";
 import { useWorkplaceFiles } from "./filesStore";
@@ -54,7 +54,7 @@ export function useFileSection(enabled: boolean): PaletteSection {
   const files = useWorkplaceFiles(place ? { projectId: place.project.id, worktree: place.worktree } : NO_PLACE, { active, version: 0 });
   const recents = useToolViewRecents("file", enabled);
   const diffRecents = useToolViewRecents("diff", enabled);
-  if (!enabled) return EMPTY_SECTION;
+  if (!enabled) return EMPTY_ROWS;
   const list = active ? files.data : undefined;
   const items = place && list ? list.files.map((path) => fileRow(place.project, path, place.worktree, false)) : [];
   const current = place && list ? { projectId: place.project.id, worktree: place.worktree, files: new Set(list.files) } : null;
@@ -62,7 +62,8 @@ export function useFileSection(enabled: boolean): PaletteSection {
   // 変更はもうなくても出す（選ぶと「変更」の画面を開く。消したファイルの変更もある）
   const changeRows = diffRecents.map(({ entry, project }) => changeRow(project, entry.id, entry.worktree ?? null));
   return {
-    items: [...items, ...recentRows, ...changeRows],
+    items,
+    recentRows: [...recentRows, ...changeRows],
     chip: place && <PlaceChip projectId={place.project.id} worktree={place.worktree} />,
     loading: active && !list && files.loading,
     ...(list?.truncated ? { note: "ファイルが多いので途中まで" } : {}),

@@ -7,7 +7,7 @@ import type { GitCommitHit } from "@shared/git/types";
 import { useQuery } from "@/foundation/ui/query";
 import { relativeTime } from "@/foundation/ui/lib/time";
 import { workdirInput } from "@/foundation/ui/api/workdir";
-import { EMPTY_SECTION, type PaletteItem, type PaletteSection } from "@/features/palette/ui";
+import { EMPTY_ROWS, type PaletteItem, type PaletteSection } from "@/features/palette/ui";
 import { commitRequest, PlaceChip, recentRowParts, useToolPanelPlace, useToolViewRecents, viewRowOpeners, type ProjectRecent } from "@/features/projects/ui";
 import { gitApi } from "./api";
 import { branchRecentRef, branchRequest, commitRecentRef, commitSubjectGroups } from "./gitPaletteModel";
@@ -43,10 +43,11 @@ export function useCommitSection(enabled: boolean, query: string): PaletteSectio
     keepPrevious: true,
   });
   const recent = useRecentCommits(enabled);
-  if (!enabled) return EMPTY_SECTION;
+  if (!enabled) return EMPTY_ROWS;
   const items = place && q && found ? found.commits.map((hit) => commitRow(place.project, hit, place.worktree, false)) : [];
   return {
-    items: [...items, ...recent],
+    items,
+    recentRows: recent,
     chip: place && <PlaceChip projectId={place.project.id} worktree={place.worktree} />,
     loading: Boolean(q) && loading,
     ...(q && found?.truncated ? { note: "多いので途中まで" } : {}),
@@ -90,7 +91,7 @@ export function useBranchSection(enabled: boolean): PaletteSection {
     keepPrevious: true,
   });
   const recents = useToolViewRecents("branch", enabled);
-  if (!enabled) return EMPTY_SECTION;
+  if (!enabled) return EMPTY_ROWS;
   const branches = place && refs ? refs.branches : [];
   const items = place ? branches.map((b) => branchRow(place.project, b.name, place.worktree, false, b.current ? "いまのブランチ" : undefined)) : [];
   // いま探している作業場所のブランチは、一覧にないもの（消したブランチ）を除く（ほかの作業場所の一覧は読まないので確かめない）
@@ -98,7 +99,8 @@ export function useBranchSection(enabled: boolean): PaletteSection {
   const here = ({ entry, project }: ProjectRecent) => place !== null && refs !== undefined && project.id === place.project.id && (entry.worktree ?? null) === place.worktree;
   const recentRows = recents.flatMap((r) => (!here(r) || names.has(r.entry.id) ? [branchRow(r.project, r.entry.id, r.entry.worktree ?? null, true)] : []));
   return {
-    items: [...items, ...recentRows],
+    items,
+    recentRows,
     chip: place && <PlaceChip projectId={place.project.id} worktree={place.worktree} />,
     loading: Boolean(place) && loading && !refs,
   };

@@ -43,7 +43,7 @@ function expandRow(id: string, expand: SectionExpand, rest: string | null, shown
 
 /**
  * 節の行と見出し（heads は一覧の行の位置 → その行の前に置く見出し。start は節の前に並ぶ行の数。cache は照合の作り置き）。当たる行のない節は出さない
- * （まだ読んでいない続きがあっても）。最近開いたものにだけ出す行（recentOnly）は探さない
+ * （まだ読んでいない続きがあっても）。最近開いたものにだけ出す行（recentRows）は探さない
  */
 export function viewSectionRows(
   sections: readonly ViewSectionInput[],

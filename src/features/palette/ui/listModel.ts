@@ -10,7 +10,7 @@ import type { PaletteItem } from "./paletteItem";
 import { recentItems } from "./recentItems";
 import { recentKey, usageBoosts, type PickEntry, type RecentEntry } from "./recentModel";
 import { FEW_SIZE, type SectionSize } from "./sectionModel";
-import { EMPTY_SECTION, type FamilySource, type PaletteSection, type SourceRows } from "./sources";
+import { EMPTY_ROWS, type FamilySource, type PaletteRows, type SourceRows } from "./sources";
 import { viewSectionRows, type ViewSectionInput } from "./viewSections";
 
 /** 対象ごとに届いた行か節と、それを作ったときの言葉（打った言葉を変えた 1 回目の描画では、まだ前の言葉の値を持っている。描く前に届き直す） */
@@ -57,54 +57,51 @@ export interface PaletteList {
   sectionsLoading: boolean;
 }
 
-const NO_ITEMS: readonly PaletteItem[] = [];
-/** 届いた名前の行（まだ届いていなければ空） */
-const itemsOf = (r: Reported | undefined): readonly PaletteItem[] => (r && !("items" in r.value) ? r.value : NO_ITEMS);
-/** 届いた節（まだ届いていなければ空） */
-const sectionOf = (r: Reported | undefined): PaletteSection => (r && "items" in r.value ? r.value : EMPTY_SECTION);
+/** 届いた行・節（まだ届いていなければ空） */
+const rowsOf = (r: Reported | undefined): SourceRows => r?.value ?? EMPTY_ROWS;
+/** 最近開いたものの行を引く元（探す行 → 最近開いたものにだけ出す行の順。同じものはあとの行が勝つ） */
+const lookupRows = (rows: PaletteRows): readonly PaletteItem[] => (rows.recentRows ? [...rows.items, ...rows.recentRows] : rows.items);
 
 /** 一覧（打ったときは名前の行 → 画面の中のものの節 → 中の文の行。何も打たないときは最近開いたもの、その下に見出しを持つ対象の行） */
 export function paletteList(input: PaletteListInput): PaletteList {
   const { sources, targets, query, viewQuery, reports } = input;
   const groups: PaletteGroup[] = [];
+  // 名前の対象の行（最近開いたものを引く元。探す対象の順）
+  const named: PaletteRows[] = [];
   const idle: IdleSection[] = [];
   const sections: ViewSectionInput[] = [];
   let caughtUp = true;
   for (const s of sources) {
     if (!targets.includes(s.id)) continue;
     const r = reports[s.id];
+    const rows = rowsOf(r);
     if (s.family === "name") {
-      const items = itemsOf(r);
-      groups.push({ id: s.id, items });
-      if (s.source.idleHeading !== undefined) idle.push({ id: s.id, heading: s.source.idleHeading, rows: items });
+      groups.push({ id: s.id, items: rows.items });
+      named.push(rows);
+      if (s.source.idleHeading !== undefined) idle.push({ id: s.id, heading: s.source.idleHeading, rows: rows.items });
       caughtUp &&= r?.query === query;
     } else if (s.family === "inView") {
-      sections.push({ id: s.id, label: s.label, section: sectionOf(r) });
+      sections.push({ id: s.id, label: s.label, section: rows });
       caughtUp &&= r?.query === viewQuery;
     }
   }
   const sectionsLoading = sections.some((s) => s.section.loading === true);
-  const rows = query.trim() === "" ? idleList(input, groups, sections, idle) : typedList(input, groups, sections);
-  return { ...rows, caughtUp, sectionsLoading };
+  const list = query.trim() === "" ? idleList(input, named, sections, idle) : typedList(input, groups, sections);
+  return { ...list, caughtUp, sectionsLoading };
 }
 
-/** 何も打たないとき: 最近開いたもの（持ち主の行から引く）、その下に見出しを持つ対象の行 */
-function idleList({ recents, shown, more, onMore }: PaletteListInput, groups: readonly PaletteGroup[], sections: readonly ViewSectionInput[], idle: readonly IdleSection[]) {
-  const recent = recentItems(recents, [...groups.flatMap((g) => g.items), ...sections.flatMap((s) => s.section.items)], { shown, more, onMore });
+/** 何も打たないとき: 最近開いたもの（持ち主の行から引く。名前の対象 → 画面の中のものの節の順）、その下に見出しを持つ対象の行 */
+function idleList({ recents, shown, more, onMore }: PaletteListInput, named: readonly PaletteRows[], sections: readonly ViewSectionInput[], idle: readonly IdleSection[]) {
+  const recent = recentItems(recents, [...named.flatMap(lookupRows), ...sections.flatMap((s) => lookupRows(s.section))], { shown, more, onMore });
   return idleRows(recent, idle);
 }
 
-/** 打ったとき: 名前の行（最近開いたものにだけ出す行は除く）→ 画面の中のものの節 → 中の文の行 */
+/** 打ったとき: 名前の行 → 画面の中のものの節 → 中の文の行（最近開いたものにだけ出す行は出さない） */
 function typedList({ query, viewQuery, texts, recents, picks, now, sizes, onSize, cache }: PaletteListInput, groups: readonly PaletteGroup[], sections: readonly ViewSectionInput[]) {
   // 使い方の点数（打った言葉ごとに 1 回求めて、行は鍵で引く）
   const boosts = usageBoosts(recents, picks, query, now);
   const boost = (item: PaletteItem) => (item.recent ? (boosts.get(recentKey(item.recent)) ?? 0) : 0);
-  const names = arrangePaletteItems(
-    groups.map((g) => ({ ...g, items: g.items.filter((item) => !item.recentOnly) })),
-    query,
-    boost,
-    cache,
-  );
+  const names = arrangePaletteItems(groups, query, boost, cache);
   const view = viewSectionRows(sections, viewQuery, { start: names.length, boost, sizeOf: (id) => sizes[id] ?? FEW_SIZE, onSize, cache });
   return { items: [...names, ...view.items, ...texts], heads: new Map(view.heads) };
 }

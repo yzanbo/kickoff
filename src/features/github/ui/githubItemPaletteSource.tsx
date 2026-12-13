@@ -6,7 +6,7 @@ import type { GitHubItem } from "@shared/github/types";
 import type { Project } from "@shared/projects/types";
 import { useCursorPages, useQuery } from "@/foundation/ui/query";
 import { inDesktopApp } from "@/foundation/ui/lib/desktopApp";
-import { EMPTY_SECTION, matchedCount, type PaletteItem, type PaletteSection } from "@/features/palette/ui";
+import { EMPTY_ROWS, matchedCount, type PaletteItem, type PaletteSection } from "@/features/palette/ui";
 import { NO_PROJECT_ID, recentRowParts, useToolPanelPlace, viewRowOpeners } from "@/features/projects/ui";
 import { githubPaletteApi } from "./api/palette";
 import type { GitHubItemRef } from "./githubLinks";
@@ -72,15 +72,15 @@ function useGitHubItemSection(kind: GitHubKind, enabled: boolean, query: string,
   // 検索の行はどれも当たるので、読んだ数が wanted（GitHub の検索の上限まで）に足りなければ続きを読む
   useLoadMoreWhileShort(page, more, (p) => p.items.length < Math.min(wanted, GITHUB_SEARCH_LIMIT));
   const recentRows = useRecentLookupRows(RECENT_ITEMS[kind], on);
-  if (!on) return EMPTY_SECTION;
+  if (!on) return EMPTY_ROWS;
   const seenRows = project && q !== "" ? (seen?.items ?? []).filter((i) => i.kind === kind).map((i) => itemRow(project, i, "seen")) : [];
   const foundRows = project && q !== "" ? (page?.items ?? []).map((i) => itemRow(project, i, "found")) : [];
-  const searched = [...seenRows, ...foundRows];
   const foundKeys = new Set(foundRows.map((row) => row.key));
   const rest = page ? searchRest(page, matchedCount(seenRows.filter((row) => !foundKeys.has(row.key)), query)) : null;
   const note = findError || more.moreError ? GITHUB_OFFLINE_NOTE : rest?.limited ? `GitHub の検索で読めるのは ${GITHUB_SEARCH_LIMIT.toLocaleString("ja-JP")} 件まで` : undefined;
   return {
-    items: [...searched, ...recentRows],
+    items: [...seenRows, ...foundRows],
+    recentRows,
     loading: finding || more.loadingMore,
     ...(note ? { note } : {}),
     ...(rest?.unread !== undefined ? { unread: rest.unread } : {}),

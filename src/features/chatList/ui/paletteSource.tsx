@@ -1,5 +1,5 @@
 import type { Chat } from "@shared/chat/types";
-import type { PaletteItem } from "@/features/palette/ui";
+import { EMPTY_ROWS, type PaletteItem, type PaletteRows } from "@/features/palette/ui";
 import { open } from "@/foundation/ui/navigation/open";
 import { workplaceOf } from "@/foundation/ui/workplace/workplace";
 import { useWorktreesOf } from "@/foundation/ui/workplace/worktreesStore";
@@ -11,8 +11,7 @@ import { useProjects } from "@/features/projects/ui";
 import { chatSearchExtras } from "./chatPaletteModel";
 import { PaletteChatChips, PaletteProjectMark } from "./PaletteChatParts";
 
-
-export function useChatItems(enabled: boolean): readonly PaletteItem[] {
+export function useChatItems(enabled: boolean): PaletteRows {
   const { chats } = useChats();
   const { stateOf } = useChatStates();
   const { projectName } = useProjects();
@@ -20,9 +19,9 @@ export function useChatItems(enabled: boolean): readonly PaletteItem[] {
   const projectIds = enabled ? projectIdsOf(chats) : NO_IDS;
   const worktreesOf = useWorktreesOf(projectIds);
   const groupsOf = useGroupsOf(projectIds);
-  if (!enabled) return NONE;
+  if (!enabled) return EMPTY_ROWS;
   // タスクのチャットは番号と状態のバッジを添え、番号でも探せる（「0063」「63」）。全体から探すので、番号の前にプロジェクトの名前を付ける（「kickoff 0063」）
-  return chats.map((r) => {
+  const items = chats.map((r): PaletteItem => {
     const project = projectName(r.project_id);
     // 名前がぴったりなら先頭に出すので、名前そのものを照合の名前にし、番号つきの名前はほかの言い方にする
     const name = chatLabelParts(r, "ui").name;
@@ -43,9 +42,9 @@ export function useChatItems(enabled: boolean): readonly PaletteItem[] {
       openInWindow: () => void open({ kind: "chatWindow", projectId: r.project_id, chatId: r.id }),
     };
   });
+  return { items };
 }
 
-const NONE: readonly PaletteItem[] = [];
 const NO_IDS: readonly number[] = [];
 
 const projectIdsOf = (chats: readonly Chat[]) => [...new Set(chats.map((c) => c.project_id))];

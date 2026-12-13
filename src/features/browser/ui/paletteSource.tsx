@@ -7,7 +7,7 @@ import type { Project } from "@shared/projects/types";
 import { canPopout } from "@/foundation/ui/navigation/popout";
 import { focusWindow } from "@/foundation/ui/navigation/openPopouts";
 import { panelKey } from "@/features/panel/ui";
-import { EMPTY_SECTION, type PaletteItem, type PaletteSection } from "@/features/palette/ui";
+import { EMPTY_ROWS, type PaletteItem, type PaletteSection } from "@/features/palette/ui";
 import { openViewFromPalette, recentProjectIds, recentRowParts, useProjectRecents, useWindowProject } from "@/features/projects/ui";
 import { useSavedSideTabs } from "./panel/browserSession";
 import { browserTabRecentRef, browserTabsOf, tabAddress, tabTitleOf, type PlacedBrowserTab, type SharedBrowserTab } from "./browserPaletteModel";
@@ -54,12 +54,12 @@ export function useBrowserTabSection(enabled: boolean): PaletteSection {
   const recents = useProjectRecents("browserTab");
   const saved = useSavedSideTabs(enabled ? recentProjectIds(recents, windowProject) : NO_IDS);
   const windows = useBrowserWindowTabs(enabled);
-  if (!enabled) return EMPTY_SECTION;
+  if (!enabled) return EMPTY_ROWS;
   const sideTabs = new Map<number, readonly SharedBrowserTab[]>([...saved].map(([id, tabs]) => [id, tabs.map(sharedTab)]));
   const items = windowProject ? browserTabsOf(windowProject.id, sideTabs, windows).map((placed) => tabRow(windowProject, placed, false)) : [];
   const recentRows = recents.flatMap(({ entry, project }) => {
     const placed = browserTabsOf(project.id, sideTabs, windows).find((p) => p.tab.key === entry.id);
     return placed ? [tabRow(project, placed, true)] : [];
   });
-  return { items: [...items, ...recentRows] };
+  return { items, recentRows };
 }

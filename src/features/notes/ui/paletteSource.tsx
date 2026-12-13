@@ -9,7 +9,7 @@ import { useProjects } from "@/features/projects/ui";
 import type { Project } from "@shared/projects/types";
 import { noteOwnerName } from "./commonNotes";
 import { openNoteFromChat, showNote } from "./openNote";
-import type { PaletteItem } from "@/features/palette/ui";
+import { EMPTY_ROWS, type PaletteItem, type PaletteRows } from "@/features/palette/ui";
 import { useAiHiddenNotes } from "./aiHiddenNotes";
 import { noteHitRow, paletteNoteRows, type PaletteNoteRow } from "./paletteNoteModel";
 import { noteRecent } from "./noteRecent";
@@ -20,21 +20,20 @@ function noteIcon(area: NoteArea, path: string) {
   return noteKindOf(path) === "html" ? <FileCode2 size={15} aria-label="HTML のノート" /> : <StickyNote size={15} aria-label="ノート" />;
 }
 
-export function usePaletteNotes(enabled: boolean): readonly PaletteItem[] {
+export function usePaletteNotes(enabled: boolean): PaletteRows {
   const { projects, projectsById } = useProjects();
   const ids = projects.map((p) => p.id);
   // AI に見せないノートは使えるときだけ読む（使えなければ欄も出さない）
   const hiddenReady = useAiHiddenNotes().state === "ready";
   const notes = useKeyedStores(noteListStore("notes"), enabled ? ids : [], { active: enabled });
   const hidden = useKeyedStores(noteListStore("ai_hidden"), enabled && hiddenReady ? ids : [], { active: enabled && hiddenReady });
-  if (!enabled) return NONE;
+  if (!enabled) return EMPTY_ROWS;
   const listOf = (area: NoteArea, id: number) => (area === "notes" ? notes(id) : hiddenReady ? hidden(id) : null)?.data?.entries ?? [];
   const lists = ids.flatMap((projectId) => NOTE_AREAS.map((area) => ({ projectId, area, entries: listOf(area, projectId) })));
   // 照合の名前はファイル名（ぴったり・頭から合うか）、ノートのフォルダからのパスはほかの言い方（フォルダの名前でも探せる）
-  return paletteNoteRows(lists, (id) => noteOwnerName(projectsById.get(id))).map((row) => ({ ...itemOf(row, row.label), text: row.label, aliases: [row.text], recent: noteRecent(row.projectId, row.area, row.path) }));
+  const items = paletteNoteRows(lists, (id) => noteOwnerName(projectsById.get(id))).map((row) => ({ ...itemOf(row, row.label), text: row.label, aliases: [row.text], recent: noteRecent(row.projectId, row.area, row.path) }));
+  return { items };
 }
-
-const NONE: readonly PaletteItem[] = [];
 
 /**
  * ⌘K の行（押したときの開き方: AI の open_note・ノートのリンクと同じ関数 showNote。ふつうはそのプロジェクトのツールパネルのノート、

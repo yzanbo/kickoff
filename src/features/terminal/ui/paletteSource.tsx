@@ -9,7 +9,7 @@ import { canPopout } from "@/foundation/ui/navigation/popout";
 import { focusWindow, useOpenPopouts } from "@/foundation/ui/navigation/openPopouts";
 import { navigate } from "@/foundation/ui/navigation/router";
 import { allPanels, closeTab, isPanelMounted, ownsPanel, panelScreen, parsePanelKey, popOutTab, setPanelOpen, showTab, subscribePanels, terminalTitle, type TerminalTarget } from "@/features/panel/ui";
-import { EMPTY_SECTION, type PaletteItem, type PaletteSection } from "@/features/palette/ui";
+import { EMPTY_ROWS, type PaletteItem, type PaletteSection } from "@/features/palette/ui";
 import { recentRowParts, useProjectRecents, useWindowProject } from "@/features/projects/ui";
 import { isDesktopApp } from "./native";
 import { folderTail, terminalRecentRef, terminalsOf, type BottomTerminals, type PlacedTerminal, type ShownTerminal, type TerminalWindow } from "./terminalPaletteModel";
@@ -74,11 +74,11 @@ export function useTerminalSection(enabled: boolean): PaletteSection {
   const recents = useProjectRecents("terminal");
   const bottoms = useBottomTerminals(on);
   const windows = useTerminalWindows();
-  if (!on) return EMPTY_SECTION;
+  if (!on) return EMPTY_ROWS;
   const items = windowProject ? terminalsOf(windowProject.id, bottoms, windows).map((placed) => terminalRow(windowProject, placed, false)) : [];
   const recentRows = recents.flatMap(({ entry, project }) => {
     const placed = terminalsOf(project.id, bottoms, windows).find((p) => p.terminal.key === entry.id);
     return placed ? [terminalRow(project, placed, true)] : [];
   });
-  return { items: [...items, ...recentRows] };
+  return { items, recentRows };
 }

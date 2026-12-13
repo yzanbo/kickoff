@@ -13,17 +13,26 @@ interface PaletteSourceBase {
   byDefault?: boolean;
 }
 
-/** 名前で探す対象: 行の一覧を返す hook（enabled の間だけ読み込む。query は「何か入力したときだけ出す行」に使い、絞り込みは ⌘K がする）。ピルの仲間は名前 */
+/** 名前で探す対象: 行を返す hook（enabled の間だけ読み込む。query は「何か入力したときだけ出す行」に使い、絞り込みは ⌘K がする）。ピルの仲間は名前 */
 export interface PaletteNamedSource extends PaletteSourceBase {
-  /** 何も打たないとき、最近開いたものの下にこの見出しで行を並べる（画面の「このプロジェクトの画面」。recentOnly の行は除く） */
+  /** 何も打たないとき、最近開いたものの下にこの見出しで行を並べる（画面の「このプロジェクトの画面」。items の行だけ） */
   idleHeading?: string;
-  useItems(enabled: boolean, query: string): readonly PaletteItem[];
+  useItems(enabled: boolean, query: string): PaletteRows;
+}
+
+/** 探す対象 1 つの行 */
+export interface PaletteRows {
+  /** 探す行（ツールパネルの作業場所のものなど） */
+  items: readonly PaletteItem[];
+  /**
+   * 何も打たないときの「最近開いたもの」にだけ出す行（ほかの作業場所・プロジェクトのもの・「全〇〇」の画面。打ったときの結果と、
+   * 見出しの下の並びには出さない）。最近開いたものの行は items → recentRows の順に引き、同じものはあとの行が勝つ
+   */
+  recentRows?: readonly PaletteItem[];
 }
 
 /** 画面の中のものの節 1 つ（見出しは探す対象の名前） */
-export interface PaletteSection {
-  /** 探す行（ツールパネルの作業場所のものなど）と、最近開いたものにだけ出す行（recentOnly。ほかの作業場所・プロジェクトのもの） */
-  items: readonly PaletteItem[];
+export interface PaletteSection extends PaletteRows {
   /** 見出しの右のチップ（探している作業場所） */
   chip?: ReactNode;
   /** まだ読み込んでいる（見出しの右に回る印） */
@@ -37,8 +46,8 @@ export interface PaletteSection {
   unread?: number | null;
 }
 
-/** 空の節（OFF の間・探す所がないときに返す。いつも同じ値なので、⌘K が受け直さない） */
-export const EMPTY_SECTION: PaletteSection = { items: [] };
+/** 空の行・節（OFF の間・探す所がないときに返す。いつも同じ値なので、⌘K が受け直さない） */
+export const EMPTY_ROWS: PaletteSection = { items: [] };
 
 /**
  * 画面の中のもので探す対象（ファイル・コミットなど）: 節を返す hook（enabled の間だけ読み込む）。打った言葉が 2 文字以上のときだけ、名前の行の下に
@@ -73,8 +82,8 @@ export function withFamily(s: PaletteSource): FamilySource {
   return { ...base, family: "name", source: s };
 }
 
-/** 対象 1 つから読んだもの: 名前の仲間は行、画面の中の仲間は節 */
-export type SourceRows = readonly PaletteItem[] | PaletteSection;
+/** 対象 1 つから読んだもの（名前の仲間は行だけで、節の見出しの欄は持たない） */
+export type SourceRows = PaletteSection;
 
 /**
  * 名前の行か、画面の中のものの節を読む（対象ごとの部品が 1 つずつ呼ぶ。部品の対象と仲間は ⌘K を開いている間は変わらないので、

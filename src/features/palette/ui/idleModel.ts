@@ -1,7 +1,7 @@
 // ⌘K の何も打たないときの並び（純粋）: 最近開いたもの、その下に見出しを持つ探す対象の行（画面の「このプロジェクトの画面」）
 import type { PaletteItem } from "./paletteItem";
 
-/** 見出しを持つ探す対象 1 つの行（rows は持ち主の行の全部。recentOnly の行を除くのはここ） */
+/** 見出しを持つ探す対象 1 つの行（rows は持ち主の探す行。最近開いたものにだけ出す行は入れない） */
 export interface IdleSection {
   id: string;
   heading: string;
@@ -25,10 +25,9 @@ export function idleRows(recent: readonly PaletteItem[], sections: readonly Idle
   const heads = new Map<number, string>();
   if (recent.length > 0) heads.set(0, RECENT_HEADING);
   for (const section of sections) {
-    const rows = section.rows.filter((r) => !r.recentOnly);
-    if (rows.length === 0) continue;
+    if (section.rows.length === 0) continue;
     heads.set(items.length, section.heading);
-    items.push(...rows.map((r) => ({ ...r, key: `${section.id}-idle-${r.key}` })));
+    items.push(...section.rows.map((r) => ({ ...r, key: `${section.id}-idle-${r.key}` })));
   }
   return { items, heads };
 }

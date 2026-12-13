@@ -55,11 +55,10 @@ export function useToolViewRecents(kind: string, enabled: boolean): ProjectRecen
 }
 
 /**
- * 最近開いたものの行に添えるもの（最近開いたものにだけ出す印と、プロジェクトの印。worktree を渡すと、ワークツリーならそのチップ。
+ * 最近開いたものにだけ出す行に添えるもの（プロジェクトの印。worktree を渡すと、ワークツリーならそのチップ。
  * どのプロジェクト・作業場所で開き直すかが行で分かるように）
  */
-export const recentRowParts = (project: Project, worktree: string | null = null): Pick<PaletteItem, "recentOnly" | "hintMark" | "chips"> => ({
-  recentOnly: true,
+export const recentRowParts = (project: Project, worktree: string | null = null): Pick<PaletteItem, "hintMark" | "chips"> => ({
   hintMark: <ProjectMark project={project} />,
   ...(worktree ? { chips: <PlaceChip projectId={project.id} worktree={worktree} /> } : {}),
 });

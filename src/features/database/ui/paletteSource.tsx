@@ -8,7 +8,7 @@ import { DB_ENGINE_LABELS, DB_ENVIRONMENT_LABELS, type DbConnection } from "@sha
 import { useQuery } from "@/foundation/ui/query";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { inDesktopApp } from "@/foundation/ui/lib/desktopApp";
-import { EMPTY_SECTION, type PaletteItem, type PaletteSection } from "@/features/palette/ui";
+import { EMPTY_ROWS, type PaletteItem, type PaletteSection } from "@/features/palette/ui";
 import { NO_PROJECT_ID, PlaceChip, recentProjectIds, recentRowParts, useToolPanelPlace, useToolViewRecents, viewRowOpeners, type ProjectRecent } from "@/features/projects/ui";
 import { databaseView } from "./client/projectViews";
 import { loadDbFindSources } from "./client/dbFindSources";
@@ -74,7 +74,7 @@ export function useDbTableSection(enabled: boolean): PaletteSection {
     { keepPrevious: true },
   );
   const { recents, connectionOf } = useDbRecents("dbTable", active);
-  if (!active || !place) return EMPTY_SECTION;
+  if (!active || !place) return EMPTY_ROWS;
   const byId = new Map((connections ?? []).map((c) => [c.id, c]));
   const items = targets.length > 0 && loaded ? dbTablesOf(loaded.sources).map((t) => tableRow(place.project, t, byId.get(t.connectionId), worktree, false)) : [];
   const recentRows = recents.flatMap((r) => {
@@ -83,7 +83,8 @@ export function useDbTableSection(enabled: boolean): PaletteSection {
     return table && connection ? [tableRow(r.project, table, connection, r.entry.worktree ?? null, true)] : [];
   });
   return {
-    items: [...items, ...recentRows],
+    items,
+    recentRows,
     chip: <PlaceChip projectId={place.project.id} worktree={worktree} />,
     loading: targets.length > 0 && loading && !loaded,
     ...(loaded && loaded.failed > 0 ? { note: `${loaded.failed} か所は読めませんでした` } : {}),
@@ -98,14 +99,15 @@ export function useDbConnectionSection(enabled: boolean): PaletteSection {
   const { data: connections, loading } = useDbConnections(projectId, active);
   const connected = useDbConnectedIds(projectId, active).data;
   const { recents, connectionOf } = useDbRecents("dbConnection", active);
-  if (!active || !place) return EMPTY_SECTION;
+  if (!active || !place) return EMPTY_ROWS;
   const items = (connections ?? []).map((c) => connectionRow(place.project, c, place.worktree, false, connected?.includes(c.id) ?? false));
   const recentRows = recents.flatMap((r) => {
     const connection = connectionOf(r, dbConnectionIdOf(r.entry));
     return connection ? [connectionRow(r.project, connection, r.entry.worktree ?? null, true, false)] : [];
   });
   return {
-    items: [...items, ...recentRows],
+    items,
+    recentRows,
     chip: <PlaceChip projectId={place.project.id} worktree={place.worktree} />,
     loading: loading && !connections,
   };

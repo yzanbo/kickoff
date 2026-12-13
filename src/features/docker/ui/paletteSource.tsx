@@ -6,7 +6,7 @@ import type { DockerList } from "@shared/docker/types";
 import type { Project } from "@shared/projects/types";
 import { useQuery } from "@/foundation/ui/query";
 import { inDesktopApp } from "@/foundation/ui/lib/desktopApp";
-import { EMPTY_SECTION, type PaletteItem, type PaletteSection } from "@/features/palette/ui";
+import { EMPTY_ROWS, type PaletteItem, type PaletteSection } from "@/features/palette/ui";
 import { PlaceChip, recentProjectIds, recentRowParts, useToolPanelPlace, useToolViewRecents, viewRowOpeners } from "@/features/projects/ui";
 import { dockerApi } from "./api/docker";
 import { containerRecentRef, containerTargetOf, dockerServiceRequest, dockerServicesOf, findDockerService, type DockerServiceHit } from "./dockerPaletteModel";
@@ -49,7 +49,7 @@ export function useContainerSection(enabled: boolean): PaletteSection {
   const { data: lists, loading } = useQuery(ids.length > 0 ? ["docker-palette-lists", ...ids] : null, () => Promise.all(ids.map(async (id) => [id, await dockerApi.dockerList(id).catch(() => null)] as const)), {
     keepPrevious: true,
   });
-  if (!on) return EMPTY_SECTION;
+  if (!on) return EMPTY_ROWS;
   const listOf = new Map<number, DockerList | null>(lists ?? []);
   const items = place ? dockerServicesOf(listOf.get(place.project.id)).map((hit) => containerRow(place.project, hit, false)) : [];
   const recentRows = recents.flatMap(({ entry, project }) => {
@@ -57,5 +57,5 @@ export function useContainerSection(enabled: boolean): PaletteSection {
     const hit = target ? findDockerService(listOf.get(project.id), target) : null;
     return hit ? [containerRow(project, hit, true)] : [];
   });
-  return { items: [...items, ...recentRows], loading: Boolean(place) && loading && !lists };
+  return { items, recentRows, loading: Boolean(place) && loading && !lists };
 }

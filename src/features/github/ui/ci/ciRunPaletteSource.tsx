@@ -6,7 +6,7 @@ import { CI_PALETTE_PAGE_SIZE, CI_PALETTE_PAGES, type CiRun } from "@shared/gith
 import type { Project } from "@shared/projects/types";
 import { useCursorPages, useQuery } from "@/foundation/ui/query";
 import { inDesktopApp } from "@/foundation/ui/lib/desktopApp";
-import { EMPTY_SECTION, matchedCount, type PaletteItem, type PaletteSection } from "@/features/palette/ui";
+import { EMPTY_ROWS, matchedCount, type PaletteItem, type PaletteSection } from "@/features/palette/ui";
 import { NO_PROJECT_ID, recentRowParts, useToolPanelPlace, viewRowOpeners } from "@/features/projects/ui";
 import { githubPaletteApi } from "@/features/github/ui/api/palette";
 import { CheckStateIcon } from "@/features/github/ui/CheckStateIcon";
@@ -69,13 +69,14 @@ export function useCiRunSection(enabled: boolean, query: string, wanted: number)
   // 打っている間、当たる行が wanted に足りなければ次の頁を読む（言葉・広さ・最後に読んだものが変わったときも決め直す）
   useLoadMoreWhileShort(page, more, (p) => q !== "" && matchedCount(runsToMatch(p.items, seen?.runs ?? NO_RUNS).map(matchOnly), query) < wanted);
   const recentRows = useRecentLookupRows(RECENT_RUNS, on);
-  if (!on) return EMPTY_SECTION;
+  if (!on) return EMPTY_ROWS;
   const rows = project && q !== "" ? runsToMatch(page?.items ?? NO_RUNS, seen?.runs ?? NO_RUNS).map((run) => runRow(project, run, false)) : [];
   const matched = rows.length > 0 ? matchedCount(rows, query) : 0;
   const rest = page && q !== "" ? ciRest(page, matched, wanted) : null;
   const note = pageError || more.moreError ? GITHUB_OFFLINE_NOTE : rest?.limited ? CI_LIMIT_NOTE : undefined;
   return {
-    items: [...rows, ...recentRows],
+    items: rows,
+    recentRows,
     loading: (paging && q !== "") || more.loadingMore,
     ...(note ? { note } : {}),
     ...(rest?.unread === null ? { unread: null } : {}),
