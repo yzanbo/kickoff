@@ -58,7 +58,12 @@ export function marksFrom(reader: MarksReader, chatId: number): TurnMarks {
   };
 }
 
+/** 最後の圧縮かコンテキストの消去の記録の ID（AI の会話では、それより前は要約になったか消えた。どちらもなければ 0） */
+export function lastCutId(marks: TurnMarks): number {
+  return Math.max(marks.lastCompactId, marks.lastClearedId);
+}
+
 /** 前の圧縮（またはコンテキストの消去）のあとで、もう圧縮前指示を送ったか（次の圧縮まで、自動の圧縮の前にもう足さない） */
 export function preCompactSent(marks: TurnMarks): boolean {
-  return marks.lastPreCompactId > Math.max(marks.lastCompactId, marks.lastClearedId);
+  return marks.lastPreCompactId > lastCutId(marks);
 }

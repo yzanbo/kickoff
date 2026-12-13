@@ -1,4 +1,4 @@
-// AI に見せるタスクの中身を集める（参考資料の場所の引き当てと、AI に見せないノートの場所を除く）。送るたびの指示（turnParts.ts）と
+// AI に見せるタスクの中身を集める（参考資料の場所の引き当てと、AI に見せないノートの場所を除く）。指示に添える文脈（turnParts.ts）と
 // AI のツール（aiTaskReads.ts・aiTaskWrites.ts）で同じものを使う。AI に見せないノートは AI と関わらない場所なので、指す参考資料は渡さず、足させない。
 // 参考資料のタスク・チャットは読み手のチャットから見て書く（読めないプロジェクトの名前は出さない・共通のチャットでは番号だけなら共通のタスク）
 import path from "node:path";
@@ -112,7 +112,7 @@ export function createTaskAiViews(d: TaskAiViewDeps) {
     assertVisible(project: Project): void {
       if (isHidden(s.rootOf(project), d.hiddenDirs())) throw new Error(hiddenRefused(`プロジェクト「${project.name}」のタスクの置き場`));
     },
-    /** タスクの置き場を AI に見せてよいか（見せないなら送るたびの文脈を添えない。dirs = もう読んだ AI に見せないノートの場所） */
+    /** タスクの置き場を AI に見せてよいか（見せないなら文脈を添えず、前に添えた文脈も使わせない。dirs = もう読んだ AI に見せないノートの場所） */
     visible: (project: Project, dirs: readonly string[] = d.hiddenDirs()): boolean => !isHidden(s.rootOf(project), dirs),
     /** AI に見せないノートの場所（読むたびにフォルダを読むので、1 回の送信の中では 1 回だけ読んで visible・taskView に渡す） */
     hiddenDirs: (): readonly string[] => d.hiddenDirs(),

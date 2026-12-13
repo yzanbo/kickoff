@@ -12,6 +12,6 @@ Agent SDK の `query` で動かす実装。外の形を写すのは `wire.ts`（
 - Claude Code が見ない置き場（`.codex`・`.agents`・`.gemini`）は、砂場の `denyWrite` に足し（`claudeUnwatchedDirs`。書ける場所を含むものは除く）、ファイルの変更はフックで権限モードに関係なく承認カードにする（`unwatchedTargets`。計画モード・砂場なしは聞かない）。
 
 ## 落とし穴
-- 入力を閉じるのは `session_state_changed` の `idle` で裏の作業がないとき（`result` だけでは閉じない）。`promptId` を渡す（巻き戻しの目印）。送るたびの文脈は `turnContextHook`。承認の待ち時間は `APPROVAL_WAIT_S`。圧縮は要約の `compact` を先に出す。
+- 入力を閉じるのは `session_state_changed` の `idle` で裏の作業がないとき（`result` だけでは閉じない）。`promptId` を渡す（巻き戻しの目印）。指示に添える文脈は `turnContextHook`。承認の待ち時間は `APPROVAL_WAIT_S`。圧縮は要約の `compact` を先に出す。
 - `auto_mode_unchecked` の拒否による is_error の success は断った訳を失敗の理由に（`turnTracker.ts`）。`unfinished_at_resume` は記録しない（前の作業は終わりで閉じた）。
 - 実行の外（使用枠・モデル・/ のコマンド）は送らないセッション `withIdleSession`。/ のコマンドは作業場所を読まない扱い（`CommandsScope`。信頼していない・まだ聞いていない）なら一時フォルダで自分の設定だけを読み、読むなら止める MCP を実行と同じく止める（`commandsSessionOf`）。使用枠とプラン種別は SDK の実験的な API だけで取る。`askOnce` は空の一時フォルダで動かす。分岐は直近の区切りだけを写す。
