@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { asRecord } from "@shared/foundation/record";
@@ -21,7 +22,7 @@ export const GEMINI_NOT_LOGGED_IN = `${PROVIDER_LABELS.gemini} にログイン�
 export const GEMINI_API_KEY_MISSING = `${PROVIDER_LABELS.gemini} のログインの仕方が「${PROVIDER_AUTH_MODE_LABELS.api_key}」ですが、API キーが置かれていません。設定の「接続」で Gemini の API キーを置くか、ログインの仕方を「${PROVIDER_AUTH_MODE_LABELS.subscription}」にしてください`;
 
 /**
- * 包んだ砂場の中で agy 自身が書く置き場（実体のパス）: ~/.gemini（会話の記録・計画の文書・設定・キャッシュ。agy の置き場の既定）と
+ * 包んだ砂場の中で agy 自身が書く置き場（実体のパス）: ~/.gemini（会話の記録・計画の文書・設定・キャッシュ。agy の置き場の既定。中の設定は agyOwnConfig で止める）と
  * ~/Library/Caches（Go の os.UserCacheDir）。~/Library/Application Support は Kickoff の DB もあるので入れない
  * （agy 1.5.24 の本体の文字列で、そこを指すのは Go の os.UserConfigDir と、読むだけの全体の /Library/Application Support/Antigravity/admin_settings.json だけ。
  * ログインの鍵は go-keyring が /usr/bin/security でキーチェーンに置く）
@@ -29,6 +30,25 @@ export const GEMINI_API_KEY_MISSING = `${PROVIDER_LABELS.gemini} のログイン
 function agyOwnDirs(): string[] {
   const home = os.homedir();
   return [path.join(home, ".gemini"), path.join(home, "Library", "Caches")].map(realPathLoose);
+}
+
+/** その場所と、シンボリックリンクならその実体（砂場はリンクの置き換えをリンクの場所で、中身の書き込みを実体で止めるので、両方を止める） */
+const linkAndTarget = (p: string) => [path.join(realPathLoose(path.dirname(p)), path.basename(p)), realPathLoose(p)];
+
+/**
+ * agy の置き場の中でも、包んだ砂場で書かせない agy の設定（実体のパス）: CLI の settings.json（権限の規則 permissions・toolPermission など）と
+ * ~/.gemini/config（全体で共有する設定 config.json・プロジェクトごとの権限の規則 projects/・フック hooks.json・MCP mcp_config.json・プラグイン・サイドカーなど）。
+ * agy acp はこの 3 つの権限の規則を合わせて当て、allow に合う呼び出しや toolPermission の always-proceed は権限の頼みを出さずに動かすので、
+ * AI が書くと次の会話から Kickoff の守りを通らない。ACP の会話では agy はどちらにも書かない（どちらも agy 1.5.30 で確かめた）。
+ * まだない場所は止めない（agy が初めて動くときに作る。上のフォルダの作り直しを止めると作れなくなるため。ふつうは Kickoff のログインの確かめなど、包まない起動で先に作られる）
+ */
+function agyOwnConfig(): string[] {
+  const gemini = path.join(os.homedir(), ".gemini");
+  const settings = path.join(gemini, "antigravity-cli", "settings.json");
+  const config = path.join(gemini, "config");
+  // settings.json はまだなくても、CLI の置き場があれば作らせない
+  const places = [...(fs.existsSync(path.dirname(settings)) ? [settings] : []), ...(fs.existsSync(config) ? [config] : [])];
+  return [...new Set(places.flatMap(linkAndTarget))];
 }
 
 /**
@@ -69,6 +89,7 @@ const agySystemPrompt = (text: string) => ({ antigravity: { systemPrompt: { appe
  * agy がキーを AI のコマンドの環境から外すかは、使い始める前に確かめる。
  * 起動は --process-per-session（付けると初期化の答えで http の MCP を受けると言い、AI の操作ツールを渡せる。付けないと言わない）。
  * agy の --sandbox は使わず、まるごと Kickoff の砂場（sandbox-exec）で包む（agy の砂場はネットワークも切り、包んだうえで重ねるとコマンドが全部失敗する）。
+ * 包んだ砂場は agy の置き場（~/.gemini）に書かせるが、その中の権限の規則・フックなどの agy の設定は書かせない（agyOwnConfig）。
  * agy はどの権限の頼みにも allow_once と reject_once しか出さないが、覚えるのはいつも Kickoff の側にする。
  * 作業中に次の指示を送ると、agy はいまの作業を end_turn で区切り、同じ会話で両方に答える（agy 1.5.24 で確かめた）ので、伝えた発言はすぐ送る。
  * モデルと考える深さは設定の選択肢（model・thought_level の low〜xhigh）で選び、/ のコマンドは available_commands_update で届く（agy 1.5.24 で確かめた）。
@@ -89,6 +110,7 @@ const GEMINI_SPEC: AcpProviderSpec = {
   // ログインと確かめは --process-per-session を付けない（会話のための働き手を起こさずに、1 つのプロセスで答えさせる）
   login: { methodId: "oauth-personal", args: ["acp"], notLoggedIn: GEMINI_NOT_LOGGED_IN, planOf: agyPlanOf },
   sandboxOwnDirs: agyOwnDirs,
+  sandboxOwnConfig: agyOwnConfig,
   updates: "agy",
   models: true,
   commands: true,

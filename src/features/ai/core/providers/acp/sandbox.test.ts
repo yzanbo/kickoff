@@ -19,6 +19,7 @@ test("決まり: 書ける場所は Kickoff の一覧・OS の一時フォルダ
   const { protectedPlaces, ...rest } = policy;
   assert.deepEqual(rest, {
     writable: ["/w", "/notes", "/private/tmp", "/w/.kickoff-tmp", "/private/var/folders", "/dev", ...own],
+    ownConfig: [],
     readOnly: ["/kickoff/uploads"],
     deniedRead: ["/notes/_ai-hidden"],
     store: null,
@@ -62,6 +63,35 @@ test("守る置き場の上のフォルダ: 書ける場所の中にある作業
   assert.ok(lines.includes('(deny file-write-unlink file-write-create (literal "/t/p") (literal "/t"))'), lines.join("\n"));
   // 守る置き場がなければ（計画モード）付けない
   assert.ok(!seatbeltProfile(seatbeltPolicy(plan(), { ownDirs: own, planMode: true })).includes("file-write-unlink"));
+});
+
+test("CLI の設定: CLI の置き場の中でも、権限の規則・フックなどの CLI の設定は書けない（CLI の置き場を許した後に止める。計画モードでも、作業場所がホームフォルダでも）", () => {
+  const ownConfig = ["/Users/u/.gemini/antigravity-cli/settings.json", "/Users/u/.gemini/config"];
+  for (const [planMode, writableDirs] of [[false, ["/w"]], [false, ["/w", "/Users/u"]], [true, ["/w"]]] as const) {
+    const policy = seatbeltPolicy(plan({ writableDirs: [...writableDirs] }), { ownDirs: own, ownConfig, planMode });
+    const label = `planMode=${planMode} ${writableDirs.join(",")}`;
+    for (const p of ["/Users/u/.gemini/antigravity-cli/settings.json", "/Users/u/.gemini/config/hooks.json", "/Users/u/.gemini/config/projects/p.json", "/Users/u/.gemini/config"]) {
+      assert.equal(seatbeltWritable(policy, p), false, `${label} ${p}`);
+      assert.equal(seatbeltProtected(policy, p), true, `${label} ${p}`);
+    }
+    // 砂場と同じく、字面だけが違う書き方も同じ場所
+    assert.equal(seatbeltProtected(policy, "/Users/u/.GEMINI/Config/mcp_config.json"), true, label);
+    // CLI が会話で書く場所（会話の記録など）と、名前の頭が同じだけの場所は書ける
+    for (const p of ["/Users/u/.gemini/antigravity-cli/brain/a.md", "/Users/u/.gemini/antigravity-cli/settings.json.bak", "/Users/u/.gemini/configs/a"]) {
+      assert.equal(seatbeltWritable(policy, p), true, `${label} ${p}`);
+      assert.equal(seatbeltProtected(policy, p), false, `${label} ${p}`);
+    }
+    const lines = seatbeltProfile(policy).split("\n");
+    const deny = lines.indexOf('(deny file-write* (subpath "/Users/u/.gemini/antigravity-cli/settings.json") (subpath "/Users/u/.gemini/config"))');
+    const lastAllow = Math.max(...lines.map((l, i) => (l.startsWith("(allow file-write* ") ? i : -1)));
+    assert.ok(deny > lastAllow, `${label}\n${lines.join("\n")}`);
+    // 上のフォルダの名前を変えて止める場所の外で書いてから戻す道も止める
+    const ancestors = lines.find((l) => l.startsWith("(deny file-write-unlink file-write-create "));
+    for (const dir of ["/Users/u/.gemini/antigravity-cli", "/Users/u/.gemini"]) assert.ok(ancestors?.includes(`(literal "${dir}")`), `${label} ${dir}\n${ancestors}`);
+  }
+  // 計画モードで守る置き場がなくても、CLI の設定の上のフォルダは止める
+  const planning = seatbeltProfile(seatbeltPolicy(plan(), { ownDirs: own, ownConfig, planMode: true })).split("\n");
+  assert.ok(planning.includes('(deny file-write-unlink file-write-create (literal "/Users/u/.gemini/antigravity-cli") (literal "/Users/u/.gemini") (literal "/Users/u") (literal "/Users"))'), planning.join("\n"));
 });
 
 test("計画モード: 書けるのは CLI の置き場と一時フォルダだけ（作業場所・ノートフォルダは書かせない）", () => {
@@ -133,7 +163,7 @@ test("決まりの文字列: \\ と \" は \\ を付けて書き、制御文字�
   assert.equal(sbplString('/a "b"\\c'), '"/a \\"b\\"\\\\c"');
   assert.equal(sbplString("/日本語 のフォルダ"), '"/日本語 のフォルダ"');
   assert.throws(() => sbplString("/a\nb"), /砂場の決まりに書けない文字/);
-  assert.throws(() => seatbeltProfile({ writable: ["/a\u0000"], protectedPlaces: { paths: [], except: [] }, readOnly: [], deniedRead: [], store: null }), /砂場の決まりに書けない文字/);
+  assert.throws(() => seatbeltProfile({ writable: ["/a\u0000"], protectedPlaces: { paths: [], except: [] }, ownConfig: [], readOnly: [], deniedRead: [], store: null }), /砂場の決まりに書けない文字/);
 });
 
 test("起動の引数: sandbox-exec -p <決まり> <CLI の実体> <CLI の引数>", () => {

@@ -151,7 +151,7 @@ export class AcpProvider implements AgentProvider {
     if (!ownDirs || !params.sandbox || params.sandboxOff) return { launch: { spawn: this.spawnFor(executable), args }, sandbox: null };
     if (!this.sandboxExec) return { error: SANDBOX_UNAVAILABLE };
     try {
-      const sandbox = seatbeltPolicy(params.sandbox, { ownDirs: ownDirs(), planMode: params.permissionMode === "plan" });
+      const sandbox = seatbeltPolicy(params.sandbox, { ownDirs: ownDirs(), ownConfig: this.spec.sandboxOwnConfig?.() ?? [], planMode: params.permissionMode === "plan" });
       const real = this.opts.spawn ? executable : realPathOrSelf(executable);
       return { launch: { spawn: this.spawnFor(this.sandboxExec), args: seatbeltArgs(seatbeltProfile(sandbox), real, args) }, sandbox };
     } catch (e) {

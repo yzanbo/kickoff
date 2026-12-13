@@ -1,7 +1,8 @@
 // ACP の CLI をまるごと macOS の砂場（sandbox-exec。Seatbelt）で包む決まり（純粋な関数）。
 // CLI に自分の砂場がない・使えないとき（agy の --sandbox はネットワークも切り、Kickoff の砂場と重ねるとコマンドが全部失敗する）に、
 // CLI 自身もそのコマンドもファイルのツールも同じ決まりの中で動かす。読むのとネットワークは絞らず（Claude の砂場と同じ）、書くのは書ける場所だけ、
-// 書ける場所の中でも守る置き場（3 つの AI の設定の置き場・git のフックと設定）は書かせず、Kickoff の保存先（中の例外のほか）と AI に見せないノートは読みも止める
+// 書ける場所の中でも守る置き場（3 つの AI の設定の置き場・git のフックと設定）と、CLI 自身の置き場の中の CLI の設定（権限の規則・フックなど）は書かせず、
+// Kickoff の保存先（中の例外のほか）と AI に見せないノートは読みも止める
 import path from "node:path";
 import { isInside } from "@/foundation/core/system/paths";
 import { foldPlacePath, protectedPlacesOf, type ProtectedPlaces } from "@/features/ai/core/providers/shared/protectedPlaces";
@@ -26,6 +27,11 @@ export interface SeatbeltPolicy {
    * （Claude Code のサブエージェントのワークツリー・CLI 自身の置き場）。CLI は砂場の中で自分で書くので、承認しても書けない
    */
   protectedPlaces: ProtectedPlaces;
+  /**
+   * CLI 自身の置き場の中でも書かせない CLI の設定（権限の規則・フック・MCP など）。CLI の置き場を書ける場所・守る置き場の中の書ける場所として許した後に止めるので、
+   * 承認しても、コマンドからも書けない（計画モードでも止める）
+   */
+  ownConfig: string[];
   /** 書ける場所の中にあっても書かせない場所（添付の保存先・参照資料・共通のチャットから見た利用者のプロジェクト） */
   readOnly: string[];
   /** 読みも書きも止める場所（AI に見せないノート。保存先の中の例外の中でも止める） */
@@ -37,12 +43,13 @@ export interface SeatbeltPolicy {
 const unique = (dirs: readonly string[]) => [...new Set(dirs.filter((d) => d !== ""))];
 
 /**
- * Kickoff の砂場の一覧（guard の bashSandboxFor）を、包む砂場の決まりにする。ownDirs は CLI 自身が書く置き場（会話の記録・設定・キャッシュ）。
+ * Kickoff の砂場の一覧（guard の bashSandboxFor）を、包む砂場の決まりにする。ownDirs は CLI 自身が書く置き場（会話の記録・キャッシュなど）、
+ * ownConfig はその中でも書かせない CLI の設定（spec.sandboxOwnConfig）。
  * 計画モードは、書ける場所を CLI の置き場と OS の一時フォルダだけにする（作業場所に書けないので、承認したコマンドも読むだけになる）。
  * commandTempDir は作業場所の中なのでふだんは書ける場所に入っているが、念のため足す（一時フォルダの中の利用者のプロジェクトは readOnly が後から止める）。
  * 守る置き場は書ける場所（作業場所が先頭）の直下に置く。CLI 自身の置き場は中にあっても書ける（作業場所をホームフォルダにしたときの ~/.gemini など）
  */
-export function seatbeltPolicy(plan: SandboxPlan, opts: { ownDirs: readonly string[]; planMode: boolean }): SeatbeltPolicy {
+export function seatbeltPolicy(plan: SandboxPlan, opts: { ownDirs: readonly string[]; ownConfig?: readonly string[]; planMode: boolean }): SeatbeltPolicy {
   const work = opts.planMode ? [] : [...plan.writableDirs, ...(plan.commandTempDir ? [plan.commandTempDir] : [])];
   const places = protectedPlacesOf(work);
   // 計画モードは保存先の中の書ける例外（ゴミ箱など）も読むだけにする（作業場所と同じく書かせない）
@@ -52,6 +59,7 @@ export function seatbeltPolicy(plan: SandboxPlan, opts: { ownDirs: readonly stri
   return {
     writable: unique([...work, ...OS_WRITABLE, ...opts.ownDirs]),
     protectedPlaces: { paths: places.paths, except: unique([...places.except, ...opts.ownDirs]) },
+    ownConfig: unique(opts.ownConfig ?? []),
     readOnly: unique(plan.readOnlyDirs),
     deniedRead: unique(plan.deniedReadDirs ?? []),
     store,
@@ -71,8 +79,8 @@ const subpaths = (dirs: readonly string[]) => dirs.map((d) => `(subpath ${sbplSt
 const literals = (paths: readonly string[]) => paths.map((p) => `(literal ${sbplString(p)})`).join(" ");
 
 /**
- * 守る置き場の上のフォルダ（/ は除く）。名前の付け替え・削除・作り直しを止める（書ける場所の中にある作業場所で、上のフォルダの名前を変え、
- * 守る置き場の外になったところで書いてから戻す道を止めるため。Claude Code の砂場も、書かせない場所の上のフォルダは同じく止める）
+ * 守る置き場と CLI の設定の上のフォルダ（/ は除く）。名前の付け替え・削除・作り直しを止める（書ける場所の中にある作業場所や CLI の置き場で、上のフォルダの名前を変え、
+ * 止める場所の外になったところで書いてから戻す道を止めるため。Claude Code の砂場も、書かせない場所の上のフォルダは同じく止める）
  */
 function ancestorsOf(places: readonly string[]): string[] {
   const out = new Set<string>();
@@ -82,12 +90,13 @@ function ancestorsOf(places: readonly string[]): string[] {
 
 /**
  * sandbox-exec に渡す決まり（SBPL）。後に書いた規則が勝つので、「書くのは全部止める → 書ける場所を許す → 守る置き場を止める → その中の書ける場所を戻す →
- * 守る置き場の上のフォルダの名前の付け替え・削除を止める → Kickoff の保存先を読みも書きも止める → 保存先の中の例外を戻す（読むだけ・読み書き）→ 書かせない場所を止める（保存先の中の書ける例外より後なので勝つ）→
+ * CLI の置き場の中の CLI の設定を止める（CLI の置き場を許した後なので勝つ）→
+ * 守る置き場と CLI の設定の上のフォルダの名前の付け替え・削除を止める → Kickoff の保存先を読みも書きも止める → 保存先の中の例外を戻す（読むだけ・読み書き）→ 書かせない場所を止める（保存先の中の書ける例外より後なので勝つ）→
  * 見せない場所は読みも止める（いちばん後なので、例外の中でも勝つ）」の順に並べる。ほか（読む・ネットワーク・プロセス・キーチェーンなどのサービス）は allow default のまま通す
  */
 export function seatbeltProfile(policy: SeatbeltPolicy): string {
   const { store, protectedPlaces: places } = policy;
-  const ancestors = ancestorsOf(places.paths);
+  const ancestors = ancestorsOf([...places.paths, ...policy.ownConfig]);
   return [
     "(version 1)",
     "(allow default)",
@@ -95,6 +104,7 @@ export function seatbeltProfile(policy: SeatbeltPolicy): string {
     `(allow file-write* ${subpaths(policy.writable)})`,
     ...(places.paths.length > 0 ? [`(deny file-write* ${subpaths(places.paths)})`] : []),
     ...(places.paths.length > 0 && places.except.length > 0 ? [`(allow file-write* ${subpaths(places.except)})`] : []),
+    ...(policy.ownConfig.length > 0 ? [`(deny file-write* ${subpaths(policy.ownConfig)})`] : []),
     ...(ancestors.length > 0 ? [`(deny file-write-unlink file-write-create ${literals(ancestors)})`] : []),
     ...(store ? [`(deny file-read* file-write* ${subpaths([store.dir])})`] : []),
     ...(store && store.readable.length > 0 ? [`(allow file-read* ${subpaths(store.readable)})`] : []),
@@ -109,9 +119,9 @@ const insideAny = (dirs: readonly string[], target: string) => dirs.some((d) => 
 /** 大文字・小文字（と同じ名前になる ſ など）を畳んで、中か（砂場は macOS の既定のディスクと同じく、それを区別せずに比べる） */
 const insideFolded = (dirs: readonly string[], target: string) => dirs.some((d) => isInside(foldPlacePath(d), foldPlacePath(target)));
 
-/** その場所（実体のパス）が守る置き場の中か（中の書ける場所は外す。砂場と同じく、字面だけが違う書き方も同じ場所） */
+/** その場所（実体のパス）が守る置き場（中の書ける場所は外す）か CLI の設定の中か（砂場と同じく、字面だけが違う書き方も同じ場所） */
 export const seatbeltProtected = (policy: SeatbeltPolicy, target: string): boolean =>
-  insideFolded(policy.protectedPlaces.paths, target) && !insideFolded(policy.protectedPlaces.except, target);
+  (insideFolded(policy.protectedPlaces.paths, target) && !insideFolded(policy.protectedPlaces.except, target)) || insideFolded(policy.ownConfig, target);
 
 /** その場所（実体のパス）に、包んだ砂場の中から書けるか（seatbeltProfile と同じ順の判定） */
 export function seatbeltWritable(policy: SeatbeltPolicy, target: string): boolean {

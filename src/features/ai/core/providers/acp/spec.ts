@@ -77,6 +77,11 @@ export interface AcpProviderSpec extends AcpAgentSpec {
    * 包むのは実行に砂場の一覧（params.sandbox）があり、チャットで砂場なしを選んでいないときだけ
    */
   sandboxOwnDirs?(): string[];
+  /**
+   * CLI 自身の置き場の中でも、包んだ砂場で書かせない CLI の設定（実体のパス。権限の規則・フック・MCP など、書くと次の会話から Kickoff の守りを通らずに動くもの）。
+   * 起動のたびに聞く。省けば止めない
+   */
+  sandboxOwnConfig?(): string[];
   /** 新しい版を知らせる CLI（@shared/ai/cliUpdates の名前。設定の「接続」に最新の版と上げるコマンドを出す。省けば知らせない） */
   updates?: UpdatableCli;
   /** 会話を開いた答えの設定の選択肢（model・thought_level）から、チャット欄のモデルの一覧を作る（acp/catalog.ts） */
