@@ -1,4 +1,4 @@
-// 名前で探すときの照合と点数（純粋）。⌘K の行の並べ方と AI の探すツールが同じこの関数を使う。
+// 名前で探すときの照合と点数（純粋）。⌘K の行の並べ方と AI の探すツール・コミットの検索が同じこの関数を使う。
 // 表記の揺れ（ひらがなとカタカナ・全角と半角・大文字と小文字）をそろえてから、打った言葉が名前にどう含まれるかで合い方を決める。
 // 読みの辞書は持たない（漢字の名前を読みで当てるのは、読みを名前のほかの言い方として渡したときだけ）。
 // 1 文字の打ち間違い（入れ替え・抜け・余分）は許さない（数の多いファイル・コミットで 1 文字違いの名前がたくさん当たり、並びが乱れるため）
@@ -39,54 +39,109 @@ const MAX_SUBSEQ_STARTS = 8;
 
 /** 言葉の区切りになる文字（NFKC のあと。全角の記号は半角になっている） */
 const SEPARATOR = /[\s/\\_\-.:,;()[\]{}<>「」『』【】・、。#@+&|'"`~!?=*]/;
-const isLower = (c: string) => c >= "a" && c <= "z";
-const isUpper = (c: string) => c >= "A" && c <= "Z";
-const isDigit = (c: string) => c >= "0" && c <= "9";
-const isAlpha = (c: string) => isLower(c) || isUpper(c);
+/** UTF-16 の 1 単位ごとの区切りか（0 はまだ調べていない・1 は区切りでない・2 は区切り。言葉の頭を見るたびに正規表現を通さない） */
+const separatorTable = new Uint8Array(0x10000);
+function isSeparator(code: number): boolean {
+  let kind = separatorTable[code];
+  if (kind === 0) separatorTable[code] = kind = SEPARATOR.test(String.fromCharCode(code)) ? 2 : 1;
+  return kind === 2;
+}
+const isLower = (code: number) => code >= 0x61 && code <= 0x7a;
+const isUpper = (code: number) => code >= 0x41 && code <= 0x5a;
+const isDigit = (code: number) => code >= 0x30 && code <= 0x39;
+const isAlpha = (code: number) => isLower(code) || isUpper(code);
 
 /** カタカナ（ァ〜ヶ・ヽヾ）をひらがなにする差 */
 const KANA_SHIFT = 0x60;
 const foldKana = (code: number): number => ((code >= 0x30a1 && code <= 0x30f6) || code === 0x30fd || code === 0x30fe ? code - KANA_SHIFT : code);
 
-/** 比べる形にした名前と、言葉の頭の位置（UTF-16 の位置。indexOf と同じ数え方） */
+/**
+ * 比べる形にした名前。text はそろえた文で、nfkc（NFKC のあとの文字）と長さも位置も同じ。言葉の頭は nfkc の文字で決める
+ * （小文字にする前の大文字で境目を見るため。位置ごとに覚えると、数の多いファイルの名前で作り置きが大きくなるので、要るときに見る）
+ */
 interface Folded {
   text: string;
-  starts: ReadonlySet<number>;
+  nfkc: string;
+}
+
+/** ASCII だけの文（NFKC で変わらず、1 文字ずつ小文字にしても文ごと小文字にしても同じになる） */
+const ASCII_ONLY = /^[\u0000-\u007f]*$/;
+
+/** UTF-16 の 1 単位ごとの比べる形（0 はまだ求めていない。文字の種類だけで決まり、大きさは決まっているので、名前の数によらない） */
+const unitTable = new Uint16Array(0x10000);
+/** 1 単位を小文字にしてカタカナをひらがなに（小文字で長さが変わる文字はそのまま。前後の文字は見ない） */
+function foldUnit(code: number): number {
+  const made = unitTable[code];
+  if (made !== 0) return made;
+  const c = String.fromCharCode(code);
+  const lower = c.toLowerCase();
+  const folded = foldKana((lower.length === 1 ? lower : c).charCodeAt(0));
+  unitTable[code] = folded;
+  return folded;
+}
+/** 一度に文字にする単位の数（String.fromCharCode に渡せる引数の数より十分小さく） */
+const UNIT_CHUNK = 4096;
+
+/** ASCII だけの文の比べる形（NFKC で変わらず、文ごと小文字にしても 1 単位ずつと同じ。パスなどの数の多い文で速い） */
+const foldAscii = (raw: string): Folded => ({ text: raw.toLowerCase(), nfkc: raw });
+
+/** ASCII でない文の比べる形（1 単位ずつ置き換え、まとめて文字にする。1 単位ずつつなぐより速い） */
+function foldOther(raw: string): Folded {
+  const nfkc = raw.normalize("NFKC");
+  const units: number[] = new Array(nfkc.length);
+  for (let i = 0; i < nfkc.length; i++) units[i] = foldUnit(nfkc.charCodeAt(i));
+  let text = "";
+  for (let at = 0; at < units.length; at += UNIT_CHUNK) text += String.fromCharCode.apply(null, units.length <= UNIT_CHUNK ? units : units.slice(at, at + UNIT_CHUNK));
+  return { text, nfkc };
 }
 
 /**
  * 比べる形にそろえる（NFKC で全角の英数と半角のカナをそろえ、小文字にし、カタカナをひらがなにする）。
- * 1 文字ずつ置き換えて長さを変えない（言葉の頭の位置を NFKC のあとの文字で決めるため。小文字で長さが変わる文字はそのまま）
+ * 1 単位ずつ置き換えて長さを変えない（言葉の頭の位置を NFKC のあとの文字で決めるため。小文字で長さが変わる文字はそのまま）
  */
-function fold(raw: string): Folded {
-  const nfkc = raw.normalize("NFKC");
-  const starts = new Set<number>();
-  let text = "";
-  for (let i = 0; i < nfkc.length; i++) {
-    const c = nfkc[i];
-    const prev = i > 0 ? nfkc[i - 1] : "";
-    if (!SEPARATOR.test(c) && (i === 0 || SEPARATOR.test(prev) || (isLower(prev) && isUpper(c)) || (isAlpha(prev) && isDigit(c)) || (isDigit(prev) && isAlpha(c)))) starts.add(i);
-    const lower = c.toLowerCase();
-    const one = lower.length === 1 ? lower : c;
-    text += String.fromCharCode(foldKana(one.charCodeAt(0)));
-  }
-  return { text, starts };
+const foldText = (raw: string): Folded => (ASCII_ONLY.test(raw) ? foldAscii(raw) : foldOther(raw));
+
+/** 言葉の頭か（UTF-16 の位置。indexOf と同じ数え方）: 区切りの次・小文字から大文字・英字と数字の境目。区切りそのものは頭でない */
+function isWordStart(f: Folded, at: number): boolean {
+  const c = f.nfkc.charCodeAt(at);
+  if (isSeparator(c)) return false;
+  if (at === 0) return true;
+  const prev = f.nfkc.charCodeAt(at - 1);
+  return isSeparator(prev) || (isLower(prev) && isUpper(c)) || (isAlpha(prev) && isDigit(c)) || (isDigit(prev) && isAlpha(c));
 }
 
-/** 比べる形の覚え（同じ名前を打つたびにそろえ直さない。多すぎたら捨てて作り直す） */
-const foldedCache = new Map<string, Folded>();
-const FOLDED_CACHE_LIMIT = 50_000;
-function folded(raw: string): Folded {
-  const hit = foldedCache.get(raw);
-  if (hit) return hit;
-  if (foldedCache.size >= FOLDED_CACHE_LIMIT) foldedCache.clear();
-  const f = fold(raw);
-  foldedCache.set(raw, f);
-  return f;
+/** 作り置きに入れる文の長さの上限（名前・題は入り、本文は入らない。本文は数が多く 1 つが大きいので、覚えるとメモリを使いすぎる） */
+const FOLD_CACHE_TEXT_MAX = 256;
+/** 作り置きの数の上限（超えたら捨てて作り直す） */
+const FOLD_CACHE_LIMIT = 50_000;
+
+/**
+ * 比べる形の作り置き（ASCII でない名前を、打つたびにそろえ直さない）。寿命は呼ぶ側が持つ（⌘K を開いている間など）。
+ * 覚えた名前は、その元の文字列も掴んだままにする（split で切り出した名前なら元の出力全体）ので、モジュールの中にずっとは持たない
+ */
+export interface FoldCache {
+  /** raw の比べる形（覚えていなければそろえて覚える。ASCII だけの文と長い文は覚えない） */
+  readonly fold: (raw: string) => Folded;
+}
+
+export function createFoldCache(): FoldCache {
+  const folded = new Map<string, Folded>();
+  const fold = (raw: string): Folded => {
+    // ASCII だけの文は、覚えた形を引くより作り直すほうが速い（2 万件のパスを覚えると、引くたびに表の中を飛び回って遅く、大きくもなる）
+    if (ASCII_ONLY.test(raw)) return foldAscii(raw);
+    if (raw.length > FOLD_CACHE_TEXT_MAX) return foldOther(raw);
+    const hit = folded.get(raw);
+    if (hit) return hit;
+    if (folded.size >= FOLD_CACHE_LIMIT) folded.clear();
+    const f = foldOther(raw);
+    folded.set(raw, f);
+    return f;
+  };
+  return { fold };
 }
 
 /** 打った言葉を比べる形にして、空白で言葉に分ける（空なら空の配列） */
-const queryWords = (query: string): string[] => fold(query).text.split(/\s+/).filter(Boolean);
+const queryWords = (query: string): string[] => foldText(query).text.split(/\s+/).filter(Boolean);
 
 /** 打った言葉を比べる形にそろえる（表記の揺れをそろえ、空白を 1 つに。打った言葉と選んだ行の組を覚えるときの鍵） */
 export const foldQuery = (query: string): string => queryWords(query).join(" ");
@@ -100,7 +155,7 @@ function subsequence(q: string, f: Folded): number | null {
   let tries = 0;
   for (let s = t.indexOf(q[0]); s >= 0 && tries < MAX_SUBSEQ_STARTS; s = t.indexOf(q[0], s + 1), tries++) {
     let at = s;
-    let boundaries = f.starts.has(s) ? 1 : 0;
+    let boundaries = isWordStart(f, s) ? 1 : 0;
     let ok = true;
     for (let k = 1; k < q.length; k++) {
       at = t.indexOf(q[k], at + 1);
@@ -108,7 +163,7 @@ function subsequence(q: string, f: Folded): number | null {
         ok = false;
         break;
       }
-      if (f.starts.has(at)) boundaries++;
+      if (isWordStart(f, at)) boundaries++;
     }
     if (!ok) continue;
     const span = at - s + 1;
@@ -126,7 +181,7 @@ function matchOne(q: string, f: Folded, allowSubsequence: boolean): NameMatch | 
   if (t.startsWith(q)) return { kind: "prefix", score: BASE.prefix + tight };
   const first = t.indexOf(q);
   if (first >= 0) {
-    for (let at = first; at >= 0; at = t.indexOf(q, at + 1)) if (f.starts.has(at)) return { kind: "wordPrefix", score: BASE.wordPrefix + tight };
+    for (let at = first; at >= 0; at = t.indexOf(q, at + 1)) if (isWordStart(f, at)) return { kind: "wordPrefix", score: BASE.wordPrefix + tight };
     return { kind: "substring", score: BASE.substring + tight };
   }
   if (!allowSubsequence) return null;
@@ -144,26 +199,33 @@ function matchExtra(q: string, f: Folded): NameMatch | null {
 
 const better = (a: NameMatch | null, b: NameMatch | null): NameMatch | null => (!a ? b : !b ? a : b.score > a.score ? b : a);
 
-/** 言葉 1 つと相手の、いちばんよい合い方 */
-function matchWord(q: string, target: NameMatchTarget, allowSubsequence: boolean): NameMatch | null {
+/** 言葉 1 つと相手の、いちばんよい合い方（名前がぴったりなら手がかりはそろえない） */
+function matchWord(q: string, target: NameMatchTarget, foldOf: (raw: string) => Folded): NameMatch | null {
   let best: NameMatch | null = null;
-  for (const name of target.names) best = better(best, matchOne(q, folded(name), allowSubsequence));
+  for (const name of target.names) best = better(best, matchOne(q, foldOf(name), true));
   if (best?.kind === "exact") return best;
-  for (const extra of target.extras ?? []) best = better(best, matchExtra(q, folded(extra)));
+  for (const extra of target.extras ?? []) best = better(best, matchExtra(q, foldOf(extra)));
   return best;
 }
 
 const rankOf = (kind: NameMatchKind) => NAME_MATCH_KINDS.indexOf(kind);
 
-/** 言葉が 2 つ以上のときの合い方（matchName の説明のとおり。whole は言葉を空白 1 つでつないだもの） */
-function matchWords(words: readonly string[], whole: string, target: NameMatchTarget): NameMatch | null {
+/**
+ * 言葉が 2 つ以上のときの合い方（matchName の説明のとおり。whole は言葉を空白 1 つでつないだもの）。
+ * 相手の文は 1 回だけそろえて言葉ごとに使い回す（作り置きに入らない長い本文を、言葉の数だけそろえ直さない）
+ */
+function matchWords(words: readonly string[], whole: string, target: NameMatchTarget, foldOf: (raw: string) => Folded): NameMatch | null {
+  const names = target.names.map(foldOf);
   let wholeMatch: NameMatch | null = null;
-  for (const name of target.names) wholeMatch = better(wholeMatch, matchOne(whole, folded(name), false));
+  for (const f of names) wholeMatch = better(wholeMatch, matchOne(whole, f, false));
   if (wholeMatch) return wholeMatch;
+  let extras: readonly Folded[] | null = null;
   let total = 0;
   let worst: NameMatchKind = "prefix";
   for (const w of words) {
-    const m = matchWord(w, target, true);
+    let m: NameMatch | null = null;
+    for (const f of names) m = better(m, matchOne(w, f, true));
+    if (m?.kind !== "exact") for (const f of (extras ??= (target.extras ?? []).map(foldOf))) m = better(m, matchExtra(w, f));
     if (!m) return null;
     total += m.score;
     const kind = m.kind === "exact" ? "prefix" : m.kind;
@@ -176,17 +238,18 @@ const NO_MATCH = (): null => null;
 
 /**
  * 打った言葉 1 つで、たくさんの相手を照合する関数（打った言葉をそろえるのは作るときの 1 回だけ。数の多いファイルの名前などを打つたびに照合するため）。
- * 合い方は matchName と同じ
+ * 合い方は matchName と同じ。cache を渡せば相手の名前のそろえた形を覚え、次からそろえ直さない（寿命は FoldCache の説明）
  */
-export function nameMatcher(query: string): (target: NameMatchTarget) => NameMatch | null {
+export function nameMatcher(query: string, cache?: FoldCache): (target: NameMatchTarget) => NameMatch | null {
   const words = queryWords(query);
   if (words.length === 0) return NO_MATCH;
+  const foldOf = cache ? cache.fold : foldText;
   if (words.length === 1) {
     const word = words[0];
-    return (target) => matchWord(word, target, true);
+    return (target) => matchWord(word, target, foldOf);
   }
   const whole = words.join(" ");
-  return (target) => matchWords(words, whole, target);
+  return (target) => matchWords(words, whole, target, foldOf);
 }
 
 /**

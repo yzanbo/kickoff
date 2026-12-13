@@ -1,6 +1,7 @@
 // ⌘K の状態と操作（描くのは ./CommandPalette.tsx）: 打った言葉・ピル・探す対象ごとの行・画面の中のものの節・中の文の結果・並べた行・
 // 選んだときの動き（Enter・⌘Enter・右クリック・「キーを付ける」）
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { createFoldCache } from "@shared/foundation/search/nameMatch";
 import { matchKeyOf } from "@/foundation/ui/commands";
 import { useDebouncedSearch } from "@/foundation/ui/hooks/useDebouncedSearch";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
@@ -68,6 +69,8 @@ export function usePaletteState() {
   const shown = useShownKeys();
   // 「もっと見る」で広げたか（開き直すと 5 件に戻る）
   const [more, setMore] = useState(false);
+  // 照合の作り置き（⌘K を開いている間だけ持つ。閉じたら捨てる）
+  const [cache] = useState(createFoldCache);
 
   // 名前で探す対象ごとの行と、画面の中のものの節（対象の順。OFF のピルの対象は、何も打たないときも出さない）
   const named = sources.filter(isNamed).filter((s) => targets.includes(s.id));
@@ -94,12 +97,14 @@ export function usePaletteState() {
       groups.map((g) => ({ ...g, items: g.items.filter((item) => !item.recentOnly) })),
       query,
       boost,
+      cache,
     );
     const view = viewSectionRows(sections, viewQuery, {
       start: names.length,
       boost,
       sizeOf,
       onSize: (id, size) => setSizes((prev) => ({ ...prev, [id]: size })),
+      cache,
     });
     return { items: [...names, ...view.items, ...texts.results], heads: new Map(view.heads) };
   }

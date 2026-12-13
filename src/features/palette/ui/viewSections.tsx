@@ -3,6 +3,7 @@
 // 持ち主がほかで見つけた行（foundOutside。GitHub の検索）は、照合した行の下に届いた順で足す（あとから届いても上の行を動かさない）
 import { ChevronDown, ChevronsDown } from "lucide-react";
 import type { ReactNode } from "react";
+import type { FoldCache } from "@shared/foundation/search/nameMatch";
 import { sectionRows } from "./arrangeModel";
 import type { PaletteItem } from "./paletteItem";
 import { grownSize, sectionSlice, type SectionExpand, type SectionSize } from "./sectionModel";
@@ -41,18 +42,18 @@ function expandRow(id: string, expand: SectionExpand, rest: string | null, shown
 }
 
 /**
- * 節の行と見出し（heads は一覧の行の位置 → その行の前に置く見出し。start は節の前に並ぶ行の数）。当たる行のない節は出さない
+ * 節の行と見出し（heads は一覧の行の位置 → その行の前に置く見出し。start は節の前に並ぶ行の数。cache は照合の作り置き）。当たる行のない節は出さない
  * （まだ読んでいない続きがあっても）。最近開いたものにだけ出す行（recentOnly）は探さない
  */
 export function viewSectionRows(
   sections: readonly ViewSectionInput[],
   query: string,
-  { start, boost, sizeOf, onSize }: { start: number; boost: (item: PaletteItem) => number; sizeOf: (id: string) => SectionSize; onSize: (id: string, size: SectionSize) => void },
+  { start, boost, sizeOf, onSize, cache }: { start: number; boost: (item: PaletteItem) => number; sizeOf: (id: string) => SectionSize; onSize: (id: string, size: SectionSize) => void; cache?: FoldCache },
 ): { items: PaletteItem[]; heads: [number, ReactNode][] } {
   const items: PaletteItem[] = [];
   const heads: [number, ReactNode][] = [];
   for (const { id, label, section } of sections) {
-    const rows = sectionRows(section.items, query, boost);
+    const rows = sectionRows(section.items, query, boost, cache);
     if (rows.length === 0) continue;
     heads.push([start + items.length, <SectionHead label={label} section={section} />]);
     const size = sizeOf(id);

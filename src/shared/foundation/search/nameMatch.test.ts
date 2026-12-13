@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { matchName, nameMatcher, type NameMatchTarget } from "./nameMatch";
+import { createFoldCache, matchName, nameMatcher, type NameMatchTarget } from "./nameMatch";
 
 const named = (...names: string[]): NameMatchTarget => ({ names });
 const kindOf = (query: string, target: NameMatchTarget) => matchName(query, target)?.kind ?? null;
@@ -75,4 +75,25 @@ test("nameMatcher: 同じ言葉でたくさんの相手を照合しても、matc
     const match = nameMatcher(query);
     for (const target of targets) assert.deepEqual(match(target), matchName(query, target), `${query} / ${target.names[0]}`);
   }
+});
+
+test("nameMatcher: 作り置き（createFoldCache）を渡しても、覚えた形を使う 2 回目も、渡さないときと同じ合い方", () => {
+  // ASCII だけのパス（覚えない）・日本語（覚える）・全角・長い本文（覚えない）・小文字で長さが変わる文字
+  const body = "ログインの画面を直した。".repeat(40);
+  const targets: NameMatchTarget[] = [
+    { names: ["CommandPalette.tsx", "src/features/palette/ui/CommandPalette.tsx"], extras: ["src/features/palette/ui"] },
+    { names: ["ログインを直す"], extras: ["kickoff", body] },
+    { names: ["ＤＯＣＫＥＲの設定"] },
+    { names: ["İstanbul"] },
+  ];
+  const cache = createFoldCache();
+  for (const query of ["pal", "cmdpal", "ろぐいん", "docker", "画面", "直した ろぐ", "palette ui", "istanbul", "i"]) {
+    const plain = nameMatcher(query);
+    for (const pass of ["1 回目", "2 回目"]) {
+      const cached = nameMatcher(query, cache);
+      for (const target of targets) assert.deepEqual(cached(target), plain(target), `${pass}: ${query} / ${target.names[0]}`);
+    }
+  }
+  // 長い本文の中の言葉も当てる（作り置きに入らなくても照合はする）
+  assert.equal(kindOf("直した", { names: ["ログインを直す"], extras: [body] }), "substring");
 });
