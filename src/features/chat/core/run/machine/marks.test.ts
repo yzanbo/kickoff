@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { ChatEvent } from "@shared/chat/chatEvent";
-import { advanceMarks, emptyMarks, marksFrom, preCompactSent, type MarksReader } from "./marks";
+import { advanceMarks, emptyMarks, lastCutId, marksFrom, preCompactSent, type MarksReader } from "./marks";
 
 const ev = (id: number, type: ChatEvent["type"], data: Record<string, unknown> = {}) => ({ id, chat_id: 1, type, data, created_at: "2026-11-21T00:00:00.000Z" }) as ChatEvent;
 
@@ -19,6 +19,15 @@ test("圧縮前指示を送ったかは記録から導く: 圧縮前指示のあ
   // 使用枠の上限の終わり方も覚える
   marks = advanceMarks(marks, ev(5, "result", { status: "failed", usage_limit: { resets_at: "2026-11-21T10:00:00.000Z" } }));
   assert.deepEqual([marks.lastResultId, marks.lastResult?.usageLimitResetsAt], [5, "2026-11-21T10:00:00.000Z"]);
+});
+
+test("最後の圧縮か消去の位置は、どちらか新しいほう（なければ 0。指示に添える様子の文脈を、届けたあとに要約・消去したかの目印）", () => {
+  assert.equal(lastCutId(emptyMarks), 0);
+  const compacted = advanceMarks(emptyMarks, ev(3, "compact", { trigger: "manual", pre_tokens: 1 }));
+  assert.equal(lastCutId(compacted), 3);
+  assert.equal(lastCutId(advanceMarks(compacted, ev(5, "context_cleared"))), 5);
+  // 作業の終わり・自分の発言では動かない
+  assert.equal(lastCutId(advanceMarks(advanceMarks(compacted, ev(6, "user", { text: "x" })), ev(7, "result", { status: "completed" }))), 3);
 });
 
 test("状態を作るときは、記録を読む API（MarksReader）のいちばん新しい ID から作る（全記録を読まない）", () => {
