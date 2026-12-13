@@ -6,7 +6,7 @@ import { FileDiff } from "lucide-react";
 import { FileIcon } from "@/foundation/ui/code/FileIcon";
 import type { PaletteItem, PaletteSection } from "@/features/palette/ui";
 import { openViewFromPalette, PlaceChip, ProjectMark, useProjects, useToolPanelPlace, useToolViewRecents, viewWindowOpener } from "@/features/projects/ui";
-import { diffRecentRef, filePathOf, fileRecentRef, recentFilesToShow, splitPath } from "./filePaletteModel";
+import { diffRecentRef, fileRecentRef, recentFilesToShow, splitPath } from "./filePaletteModel";
 import { useWorkplaceFiles } from "./filesStore";
 import { filesView } from "./projectViews";
 
@@ -73,12 +73,12 @@ export function useFileSection(enabled: boolean): PaletteSection {
   const current = place && list ? { projectId: place.project.id, worktree: place.worktree, files: new Set(list.files) } : null;
   const recentRows = recentFilesToShow(recents, current).flatMap((e) => {
     const project = e.projectId === null ? undefined : projectsById.get(e.projectId);
-    return project ? [fileRow(project, filePathOf(e), e.worktree ?? null, true)] : [];
+    return project ? [fileRow(project, e.id, e.worktree ?? null, true)] : [];
   });
   // 変更はもうなくても出す（選ぶと「変更」の画面を開く。消したファイルの変更もある）
   const changeRows = diffRecents.flatMap((e) => {
     const project = e.projectId === null ? undefined : projectsById.get(e.projectId);
-    return project ? [changeRow(project, filePathOf(e), e.worktree ?? null)] : [];
+    return project ? [changeRow(project, e.id, e.worktree ?? null)] : [];
   });
   return {
     items: [...items, ...recentRows, ...changeRows],

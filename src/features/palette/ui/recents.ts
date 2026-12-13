@@ -12,7 +12,7 @@ const shownCell = createCell<readonly string[]>([]);
 
 /** 開いたことを覚える（何をいつ開いたかだけ。byAi は AI のツールが開いたとき） */
 export function recordOpened(ref: RecentRef, { byAi = false }: { byAi?: boolean } = {}): void {
-  writeSetting(storage.settings.recents, addOpened(readSetting(storage.settings.recents), ref, { now: Date.now(), byAi }));
+  writeSetting(storage.settings.opened, addOpened(readSetting(storage.settings.opened), ref, { now: Date.now(), byAi }));
 }
 
 /** ⌘K で打った言葉と選んだ行の組を覚える（空の言葉は覚えない） */
@@ -22,14 +22,14 @@ export function recordPicked(query: string, ref: RecentRef): void {
 
 /** 最近開いたものと使い方の点数をすべて消す（並びは初めに戻る） */
 export function clearRecents(): void {
-  writeSetting(storage.settings.recents, []);
+  writeSetting(storage.settings.opened, []);
   writeSetting(storage.settings.picks, []);
 }
 
 /** 1 件を最近開いたものから消す（その行の使い方の点数も消す） */
 export function forgetOpened(ref: RecentRef): void {
-  const next = forgetRecent(readSetting(storage.settings.recents), readSetting(storage.settings.picks), recentKey(ref));
-  writeSetting(storage.settings.recents, next.entries);
+  const next = forgetRecent(readSetting(storage.settings.opened), readSetting(storage.settings.picks), recentKey(ref));
+  writeSetting(storage.settings.opened, next.entries);
   writeSetting(storage.settings.picks, next.picks);
 }
 
@@ -74,6 +74,6 @@ export const useShownKeys = (): readonly string[] => useCell(shownCell);
  * 探す行にないもの（ほかの作業場所・プロジェクトのもの）の行を作るのに読む
  */
 export function useRecentOf(kind: string): readonly RecentEntry[] {
-  const [recents] = useSetting(storage.settings.recents);
+  const [recents] = useSetting(storage.settings.opened);
   return recents.filter((e) => e.kind === kind).slice(0, RECENT_MORE);
 }

@@ -10,7 +10,7 @@ import { workdirInput } from "@/foundation/ui/api/workdir";
 import type { PaletteItem, PaletteSection, RecentEntry } from "@/features/palette/ui";
 import { openViewFromPalette, PlaceChip, ProjectMark, useProjects, useToolPanelPlace, useToolViewRecents, viewWindowOpener, type ToolViewOpenRequest } from "@/features/projects/ui";
 import { gitApi } from "./api";
-import { branchRecentRef, commitRecentRef, commitSubjectGroups, refNameOf } from "./gitPaletteModel";
+import { branchRecentRef, commitRecentRef, commitSubjectGroups } from "./gitPaletteModel";
 import { historyView } from "./projectViews";
 
 const EMPTY: PaletteSection = { items: [] };
@@ -117,7 +117,7 @@ export function useBranchSection(enabled: boolean): PaletteSection {
   const here = (e: RecentEntry) => place !== null && refs !== undefined && e.projectId === place.project.id && (e.worktree ?? null) === place.worktree;
   const recentRows = recents.flatMap((e) => {
     const project = e.projectId === null ? undefined : projectsById.get(e.projectId);
-    return project && (!here(e) || names.has(refNameOf(e))) ? [branchRow(project, refNameOf(e), e.worktree ?? null, true)] : [];
+    return project && (!here(e) || names.has(e.id)) ? [branchRow(project, e.id, e.worktree ?? null, true)] : [];
   });
   return {
     items: [...items, ...recentRows],

@@ -63,14 +63,14 @@ test("設定の行: 同じ名前の節もアプリとプロジェクトで別の
   const rows = settingsRows({ sections, items, projects, projectId: 1 });
   const snippets = rows.filter((r) => r.label === "定型文").slice(0, 2);
   assert.deepEqual(
-    snippets.map((r) => [r.projectId, r.recent.kind, r.recent.id]),
+    snippets.map((r) => [r.projectId, r.recent]),
     [
-      [null, "settings", "app:snippets"],
-      [1, "settings", "project:1:snippets"],
+      [null, { kind: "settings", id: "snippets", projectId: null }],
+      [1, { kind: "settings", id: "snippets", projectId: 1 }],
     ],
   );
   const theme = rows.find((r) => r.item === "settings.theme");
-  assert.deepEqual([theme?.section, theme?.recent.kind, theme?.recent.id], ["display", "settingsItem", "app:settings.theme"]);
+  assert.deepEqual([theme?.section, theme?.recent], ["display", { kind: "settingsItem", id: "settings.theme", projectId: null }]);
   assert.equal(new Set(rows.map((r) => r.key)).size, rows.length);
-  assert.equal(new Set(rows.map((r) => `${r.recent.kind}:${r.recent.id}`)).size, rows.length);
+  assert.equal(new Set(rows.map((r) => JSON.stringify([r.recent.kind, r.recent.projectId, r.recent.id]))).size, rows.length);
 });

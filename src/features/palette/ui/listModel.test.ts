@@ -4,7 +4,7 @@ import { createFoldCache } from "@shared/foundation/search/nameMatch";
 import { RECENT_HEADING } from "./idleModel";
 import { paletteList, type PaletteListInput, type Reported } from "./listModel";
 import type { PaletteItem } from "./paletteItem";
-import type { RecentEntry } from "./recentModel";
+import { recentKey, type RecentEntry } from "./recentModel";
 import { withFamily, type PaletteSection, type SourceRows } from "./sources";
 
 const item = (key: string, text: string, extra: Partial<PaletteItem> = {}): PaletteItem => ({ key, label: text, text, hint: "", icon: null, ...extra });
@@ -73,7 +73,7 @@ test("paletteList: 何も打たないときは最近開いたもの（名前の�
     [2, "このプロジェクトの画面"],
   ]);
   // いま見ているものは最近開いたものから除く
-  assert.deepEqual(keys(at(["file:a.ts"]).items), ["c1", "views-idle-v1"]);
+  assert.deepEqual(keys(at([recentKey({ kind: "file", id: "a.ts", projectId: 1 })]).items), ["c1", "views-idle-v1"]);
 });
 
 test("paletteList: 読み込んでいる節があるかは ON の対象の節だけで見る", () => {

@@ -8,7 +8,7 @@ export const storage = defineSettings("palette", {
   /** 前の保存: ⌘K で ON にしていた探す対象だけ（pills を覚える前の形。pills が覚えていない、そのころからあるピルを読むときだけ使う） */
   targets: list(),
   /** ⌘K の最近開いたもの（新しい順。何をいつ開いたかと使い方の重みだけ。./recentModel.ts） */
-  recents: single(arrayOf(parseRecents), { ids: true }),
+  opened: single(arrayOf(parseRecents), { ids: true }),
   /** ⌘K で打った言葉と選んだ行の組（使い方の点数） */
   picks: single(arrayOf(parsePicks), { ids: true }),
   /** ⌘⇧A（作業中・待ちのチャットの一覧）に、アーカイブ済みのプロジェクトのチャットも出すか */

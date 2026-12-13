@@ -5,7 +5,7 @@ import { aiOpenedSqlRecent, dbConnectionIdOf, dbConnectionRecentRef, dbTableOf, 
 
 test("DB の接続・テーブルの最近開いたものは、ID から接続とテーブルを読み戻せる（名前にコロンや引用符があっても）", () => {
   const connection = dbConnectionRecentRef(3, 12, "/repo/wt");
-  assert.deepEqual(connection, { kind: "dbConnection", id: "3:12", projectId: 3, worktree: "/repo/wt" });
+  assert.deepEqual(connection, { kind: "dbConnection", id: "12", projectId: 3, worktree: "/repo/wt" });
   assert.equal(dbConnectionIdOf(connection), 12);
 
   const table: DbTableTarget = { connectionId: 12, path: { database: "app", schema: "public" }, name: 'a:"b"', object: "view" };
@@ -20,13 +20,13 @@ test("DB の接続・テーブルの最近開いたものは、ID から接続�
 
 test("読めない ID の最近開いたものは null（壊れた JSON・形の違い・知らない種類・数でない接続）", () => {
   const bad = (id: string) => ({ kind: "dbTable", id, projectId: 1 });
-  assert.equal(dbTableOf(bad("1:{")), null);
-  assert.equal(dbTableOf(bad('1:[1,null,null,"table"]')), null);
-  assert.equal(dbTableOf(bad('1:[1,null,null,"index","users"]')), null);
-  assert.equal(dbTableOf(bad('1:["1",null,null,"table","users"]')), null);
-  assert.equal(dbTableOf(bad('1:[1,2,null,"table","users"]')), null);
-  assert.equal(dbConnectionIdOf({ kind: "dbConnection", id: "1:x", projectId: 1 }), null);
-  assert.equal(dbConnectionIdOf({ kind: "dbConnection", id: "1:0", projectId: 1 }), null);
+  assert.equal(dbTableOf(bad("{")), null);
+  assert.equal(dbTableOf(bad('[1,null,null,"table"]')), null);
+  assert.equal(dbTableOf(bad('[1,null,null,"index","users"]')), null);
+  assert.equal(dbTableOf(bad('["1",null,null,"table","users"]')), null);
+  assert.equal(dbTableOf(bad('[1,2,null,"table","users"]')), null);
+  assert.equal(dbConnectionIdOf({ kind: "dbConnection", id: "x", projectId: 1 }), null);
+  assert.equal(dbConnectionIdOf({ kind: "dbConnection", id: "0", projectId: 1 }), null);
 });
 
 test("探す元から開けるテーブル・ビューを並べる（関数・列挙型は除き、同じ接続・場所の同じ名前は 1 つ）", () => {

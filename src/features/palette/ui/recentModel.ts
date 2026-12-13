@@ -3,7 +3,10 @@
 // 打った言葉と選んだ行の組（「へ」→「変更」）も同じ形で覚え、打った言葉が同じ・頭が同じときに点数を足す
 import { foldQuery } from "@shared/foundation/search/nameMatch";
 
-/** 開いたものを指すもの（kind は持ち主が決める種類・id はその中の ID。作業場所はワークツリーのフォルダ、本体・持たないものは null） */
+/**
+ * 開いたものを指すもの（kind は持ち主が決める種類・id はその種類の中の ID で、プロジェクト・作業場所は入れない。
+ * projectId はそのもののプロジェクトで、プロジェクトに属さないもの（アプリの設定・「全〇〇」の画面）は null。作業場所はワークツリーのフォルダ、本体・持たないものは null）
+ */
 export interface RecentRef {
   kind: string;
   id: string;
@@ -44,8 +47,8 @@ export const HALF_LIFE_MS = 3 * 24 * 60 * 60 * 1000;
 const OPEN_BOOST = 20;
 const PICK_BOOST = 15;
 
-/** 開いたものの鍵（同じものは 1 行にまとめる。作業場所が違えば別のもの） */
-export const recentKey = (r: Pick<RecentRef, "kind" | "id" | "worktree">): string => (r.worktree ? `${r.kind}:${r.id}@${r.worktree}` : `${r.kind}:${r.id}`);
+/** 開いたものの鍵（同じものは 1 行にまとめる。プロジェクト・作業場所が違えば別のもの。JSON の配列なので、id に何が入っていてもほかの欄と混ざらない） */
+export const recentKey = (r: RecentRef): string => JSON.stringify([r.kind, r.projectId, r.id, r.worktree ?? null]);
 
 /** at の時点の重みを now まで減らした値 */
 export const decayed = (weight: number, at: number, now: number): number => weight * 2 ** (-Math.max(0, now - at) / HALF_LIFE_MS);
@@ -119,11 +122,24 @@ export function parseRecents(value: unknown): RecentEntry[] | undefined {
   });
 }
 
+/** recentKey の形の鍵か（形の違う鍵はどの行にも当たらず、点数を足さないまま上限の数を埋めるので読まない） */
+function isRecentKey(key: string): boolean {
+  let value: unknown;
+  try {
+    value = JSON.parse(key);
+  } catch {
+    return false;
+  }
+  if (!Array.isArray(value) || value.length !== 4) return false;
+  const [kind, projectId, id, worktree] = value as unknown[];
+  return isString(kind) && (projectId === null || isNumber(projectId)) && isString(id) && (worktree === null || isString(worktree));
+}
+
 export function parsePicks(value: unknown): PickEntry[] | undefined {
   if (!Array.isArray(value)) return undefined;
   return value.flatMap((v): PickEntry[] => {
     if (!v || typeof v !== "object") return [];
     const { query, key, at, weight } = v as Record<string, unknown>;
-    return isString(query) && isString(key) && isNumber(at) && isNumber(weight) ? [{ query, key, at, weight }] : [];
+    return isString(query) && isString(key) && isRecentKey(key) && isNumber(at) && isNumber(weight) ? [{ query, key, at, weight }] : [];
   });
 }

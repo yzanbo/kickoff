@@ -36,18 +36,19 @@ const run = (patch: Partial<CiRun> = {}): CiRun => ({
   ...patch,
 });
 
-test("最近開いたもの: issue・PR はプロジェクトと種類と番号、CI の実行はプロジェクトと ID で指し、読み戻す（読めなければ null）", () => {
+test("最近開いたもの: issue・PR は種類と番号、CI の実行は ID で指し（プロジェクトは自分の欄）、読み戻す（読めなければ null）", () => {
   const pr = githubItemRecentRef(3, { kind: "pr", number: 12 });
-  assert.deepEqual(pr, { kind: "githubItem", id: "3:pr:12", projectId: 3, worktree: null });
+  assert.deepEqual(pr, { kind: "githubItem", id: "pr:12", projectId: 3, worktree: null });
   assert.deepEqual(githubItemOfRecent(pr), { kind: "pr", number: 12 });
   assert.deepEqual(githubItemOfRecent(githubItemRecentRef(3, { kind: "issue", number: 5 })), { kind: "issue", number: 5 });
-  assert.equal(githubItemOfRecent({ id: "3:discussion:5" }), null);
-  assert.equal(githubItemOfRecent({ id: "pr:5" }), null);
+  assert.equal(githubItemOfRecent({ id: "discussion:5" }), null);
+  assert.equal(githubItemOfRecent({ id: "3:pr:5" }), null);
 
   const ci = ciRunRecentRef(3, 43377548818);
-  assert.deepEqual(ci, { kind: "ciRun", id: "3:43377548818", projectId: 3, worktree: null });
+  assert.deepEqual(ci, { kind: "ciRun", id: "43377548818", projectId: 3, worktree: null });
   assert.equal(ciRunIdOfRecent(ci), 43377548818);
-  assert.equal(ciRunIdOfRecent({ id: "3:x" }), null);
+  assert.equal(ciRunIdOfRecent({ id: "x" }), null);
+  assert.equal(ciRunIdOfRecent({ id: "3:43377548818" }), null);
 });
 
 test("行の文: issue・PR は題を名前に #番号をほかの言い方に（PR は右にブランチも）、CI の実行は題を名前に「ワークフロー #回」と #回をほかの言い方に", () => {

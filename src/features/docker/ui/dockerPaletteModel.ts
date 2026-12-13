@@ -19,12 +19,12 @@ export interface DockerServiceHit {
 export const dockerServiceMark = (target: DockerServiceTarget): string => JSON.stringify([target.compose, target.service]);
 
 /**
- * 最近開いたもので Docker のサービスを指す形（鍵は種類と id だけなので、id にプロジェクトを入れる。
+ * 最近開いたもので Docker のサービスを指す形（id は画面の行の目印と同じ値。
  * 作業場所は compose のワークツリーで、本体なら null = 行に作業場所のチップを出さない）
  */
 export const containerRecentRef = (projectId: number, target: DockerServiceTarget, worktree: string | null): RecentRef => ({
   kind: "container",
-  id: `${projectId}:${dockerServiceMark(target)}`,
+  id: dockerServiceMark(target),
   projectId,
   worktree,
 });
@@ -32,7 +32,7 @@ export const containerRecentRef = (projectId: number, target: DockerServiceTarge
 /** 最近開いたもので指したサービス（読めなければ null） */
 export function containerTargetOf(ref: Pick<RecentRef, "id">): DockerServiceTarget | null {
   try {
-    const value: unknown = JSON.parse(ref.id.slice(ref.id.indexOf(":") + 1));
+    const value: unknown = JSON.parse(ref.id);
     return Array.isArray(value) && value.length === 2 && typeof value[0] === "string" && typeof value[1] === "string" ? { compose: value[0], service: value[1] } : null;
   } catch {
     return null;

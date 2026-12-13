@@ -1,17 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { RecentEntry } from "@/features/palette/ui";
-import { aiOpenedCommitRecent, branchRecentRef, commitRecentRef, commitSubjectGroups, refNameOf } from "./gitPaletteModel";
+import { aiOpenedCommitRecent, branchRecentRef, commitRecentRef, commitSubjectGroups } from "./gitPaletteModel";
 
 const entry = (ref: ReturnType<typeof commitRecentRef>, at: number): RecentEntry => ({ ...ref, at, weight: 1 });
 
-test("コミット・ブランチを指す形: id にプロジェクトを入れ、後ろから番号・ブランチ名を読める（ブランチ名の / もそのまま）", () => {
-  const commit = commitRecentRef(3, "abc1234", null);
-  assert.deepEqual(commit, { kind: "commit", id: "3:abc1234", projectId: 3, worktree: null });
-  assert.equal(refNameOf(commit), "abc1234");
-  const branch = branchRecentRef(3, "feat/login:x", "/wt");
-  assert.equal(branch.kind, "branch");
-  assert.equal(refNameOf(branch), "feat/login:x");
+test("コミット・ブランチを指す形: id は番号・ブランチ名のまま（ブランチ名の / と : もそのまま）で、プロジェクトは自分の欄に持つ", () => {
+  assert.deepEqual(commitRecentRef(3, "abc1234", null), { kind: "commit", id: "abc1234", projectId: 3, worktree: null });
+  assert.deepEqual(branchRecentRef(3, "feat/login:x", "/wt"), { kind: "branch", id: "feat/login:x", projectId: 3, worktree: "/wt" });
 });
 
 test("commitSubjectGroups: 最近開いたコミットを、プロジェクトと作業場所ごとにまとめる（最近開いた順の初めの組から）", () => {

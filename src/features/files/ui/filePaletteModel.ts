@@ -3,14 +3,11 @@
 import type { OpenViewRequest } from "@shared/chat/openView";
 import type { RecentEntry, RecentRef } from "@/features/palette/ui";
 
-/** 最近開いたものでファイルを指す形（鍵は種類と id だけなので、id にプロジェクトを入れる。作業場所は本体なら null） */
-export const fileRecentRef = (projectId: number, path: string, worktree: string | null): RecentRef => ({ kind: "file", id: `${projectId}:${path}`, projectId, worktree });
+/** 最近開いたものでファイルを指す形（id は作業場所の中のパス。作業場所は本体なら null） */
+export const fileRecentRef = (projectId: number, path: string, worktree: string | null): RecentRef => ({ kind: "file", id: path, projectId, worktree });
 
-/** 最近開いたもので「変更」の画面のファイル（AI の open_diff で開いた差分）を指す形（id はファイルと同じ決め方） */
-export const diffRecentRef = (projectId: number, path: string, worktree: string | null): RecentRef => ({ kind: "diff", id: `${projectId}:${path}`, projectId, worktree });
-
-/** 最近開いたファイル・変更のファイルのパス（id のプロジェクトの後ろ） */
-export const filePathOf = (ref: Pick<RecentRef, "id">): string => ref.id.slice(ref.id.indexOf(":") + 1);
+/** 最近開いたもので「変更」の画面のファイル（AI の open_diff で開いた差分）を指す形（id はファイルと同じくパス） */
+export const diffRecentRef = (projectId: number, path: string, worktree: string | null): RecentRef => ({ kind: "diff", id: path, projectId, worktree });
 
 /**
  * AI のツールが開いたファイル・差分を最近開いたものに載せる形（開いたチャットの作業場所で。ファイルを指さない差分は「変更」の画面そのもの = changesView）。
@@ -33,5 +30,5 @@ export function splitPath(path: string): { name: string; dir: string } {
  * 一覧にないもの（消したファイル）を除く（ほかの作業場所の一覧は読まないので確かめない）
  */
 export function recentFilesToShow(entries: readonly RecentEntry[], current: { projectId: number; worktree: string | null; files: ReadonlySet<string> } | null): RecentEntry[] {
-  return entries.filter((e) => !current || e.projectId !== current.projectId || (e.worktree ?? null) !== current.worktree || current.files.has(filePathOf(e)));
+  return entries.filter((e) => !current || e.projectId !== current.projectId || (e.worktree ?? null) !== current.worktree || current.files.has(e.id));
 }

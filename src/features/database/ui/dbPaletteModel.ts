@@ -12,13 +12,13 @@ export interface DbTableTarget {
   object: DbObjectKind;
 }
 
-/** 最近開いた接続（ID はプロジェクトと接続） */
-export const dbConnectionRecentRef = (projectId: number, connectionId: number, worktree: string | null): RecentRef => ({ kind: "dbConnection", id: `${projectId}:${connectionId}`, projectId, worktree });
+/** 最近開いた接続（ID は接続の ID） */
+export const dbConnectionRecentRef = (projectId: number, connectionId: number, worktree: string | null): RecentRef => ({ kind: "dbConnection", id: String(connectionId), projectId, worktree });
 
-/** 最近開いたテーブル（ID はプロジェクトのあとに、接続・場所・種類・名前を JSON で。名前に何が入っていても読み戻せるように） */
+/** 最近開いたテーブル（ID は接続・場所・種類・名前の JSON。名前に何が入っていても読み戻せるように） */
 export const dbTableRecentRef = (projectId: number, t: DbTableTarget, worktree: string | null): RecentRef => ({
   kind: "dbTable",
-  id: `${projectId}:${JSON.stringify([t.connectionId, t.path.database, t.path.schema, t.object, t.name])}`,
+  id: JSON.stringify([t.connectionId, t.path.database, t.path.schema, t.object, t.name]),
   projectId,
   worktree,
 });
@@ -35,11 +35,9 @@ export const dbTableTargetOf = (item: { connection_id: number; database: string 
 export const aiOpenedSqlRecent = (request: OpenViewRequest): RecentRef | null =>
   request.kind === "sql" ? dbConnectionRecentRef(request.project_id, request.connection_id, request.lineage.at(-1)?.worktree_path ?? null) : null;
 
-const afterProject = (id: string) => id.slice(id.indexOf(":") + 1);
-
 /** 最近開いた接続の ID（読めなければ null） */
 export function dbConnectionIdOf(ref: RecentRef): number | null {
-  const id = Number(afterProject(ref.id));
+  const id = Number(ref.id);
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
@@ -50,7 +48,7 @@ const isObjectKind = (v: unknown): v is DbObjectKind => (DB_OBJECT_KINDS as read
 export function dbTableOf(ref: RecentRef): DbTableTarget | null {
   let value: unknown;
   try {
-    value = JSON.parse(afterProject(ref.id));
+    value = JSON.parse(ref.id);
   } catch {
     return null;
   }

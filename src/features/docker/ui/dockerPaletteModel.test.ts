@@ -26,14 +26,14 @@ const list = (composes: DockerCompose[], engine: DockerList["engine"] = "ok"): D
 const MAIN = "/repo\napp\n/repo/compose.yaml";
 const WT = "/wt/login\napp\n/wt/login/compose.yaml";
 
-test("containerRecentRef・containerTargetOf: 改行を含む compose のキーとサービスの名前を、プロジェクトの後ろに入れて読み戻す", () => {
+test("containerRecentRef・containerTargetOf: 改行を含む compose のキーとサービスの名前を id に入れて読み戻す（プロジェクトは自分の欄）", () => {
   const ref = containerRecentRef(3, { compose: MAIN, service: "db" }, null);
-  assert.deepEqual(ref, { kind: "container", id: `3:${JSON.stringify([MAIN, "db"])}`, projectId: 3, worktree: null });
+  assert.deepEqual(ref, { kind: "container", id: JSON.stringify([MAIN, "db"]), projectId: 3, worktree: null });
   assert.deepEqual(containerTargetOf(ref), { compose: MAIN, service: "db" });
   assert.equal(containerRecentRef(3, { compose: WT, service: "db" }, "/wt/login").worktree, "/wt/login");
   // 読めない id は null（形の違う値・壊れた JSON）
-  assert.equal(containerTargetOf({ id: "3:[1,2]" }), null);
-  assert.equal(containerTargetOf({ id: "3:{" }), null);
+  assert.equal(containerTargetOf({ id: "[1,2]" }), null);
+  assert.equal(containerTargetOf({ id: "{" }), null);
 });
 
 test("dockerServicesOf: compose の並び → サービスの並び。エンジンが動いていなければ空", () => {
@@ -57,7 +57,7 @@ test("findDockerService: 同じ名前のサービスも compose で見分け、�
   assert.equal(findDockerService(undefined, { compose: MAIN, service: "db" }), null);
 });
 
-test("dockerServiceMark: 画面の行の目印と最近開いたものの id の後ろは同じ値", () => {
+test("dockerServiceMark: 画面の行の目印と最近開いたものの id は同じ値", () => {
   const target = { compose: MAIN, service: "db" };
-  assert.equal(containerRecentRef(1, target, null).id, `1:${dockerServiceMark(target)}`);
+  assert.equal(containerRecentRef(1, target, null).id, dockerServiceMark(target));
 });

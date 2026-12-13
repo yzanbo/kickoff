@@ -12,7 +12,7 @@ import { ProjectMark } from "./ProjectMark";
 import { useProjects } from "./stores/projects";
 import { openViewFromPalette, useWindowProject, viewWindowOpener } from "./toolPanel/toolBarViews";
 import type { ToolViewOpenRequest } from "./toolPanel/toolViewRequest";
-import { trashFolderOf, trashIdOf, trashItemRecentRef } from "./trashPaletteModel";
+import { trashFolderOf, trashItemRecentRef } from "./trashPaletteModel";
 import { trashView } from "./trashView";
 
 const EMPTY: PaletteSection = { items: [] };
@@ -52,8 +52,7 @@ export function useTrashSection(enabled: boolean): PaletteSection {
   const items = windowProject && here?.data ? here.data.map((item) => trashRow(windowProject, item, false)) : [];
   const recentRows = recents.flatMap((e) => {
     const project = e.projectId === null ? undefined : projectsById.get(e.projectId);
-    const id = trashIdOf(e);
-    const item = project ? trashOf(project.id).data?.find((i) => i.id === id) : undefined;
+    const item = project ? trashOf(project.id).data?.find((i) => i.id === e.id) : undefined;
     return project && item ? [trashRow(project, item, true)] : [];
   });
   return { items: [...items, ...recentRows], loading: Boolean(windowProject) && !here?.loaded };

@@ -64,7 +64,7 @@ export function usePaletteState() {
   const texts = useDebouncedSearch(textSources.length > 0 ? query : "", (q) => Promise.all(textSources.map((s) => s.search(q).catch(() => []))).then((r) => r.flat()), 200, targetKey);
   // 使い方の点数と最近開いたもの（点数の時刻は開いたときの 1 回だけ読む。描くたびに時刻を読まない）
   const [now] = useState(() => Date.now());
-  const [recents] = useSetting(storage.settings.recents);
+  const [recents] = useSetting(storage.settings.opened);
   const [picks] = useSetting(storage.settings.picks);
   const shown = useShownKeys();
   // 「もっと見る」で広げたか（開き直すと 5 件に戻る）

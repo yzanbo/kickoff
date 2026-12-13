@@ -125,9 +125,9 @@ test("AI の open_tool_view で開く 1 件: コアが引く種類 8 つは、�
     ],
   );
   // 画面だけなら画面、設定は節か欄（アプリの設定はプロジェクトなし）
-  assert.deepEqual(opened(null, "docker"), [{ kind: "view", id: "3:docker", projectId: 3 }]);
-  assert.deepEqual(aiToolViewRecents({ kind: "settings", project_id: null, section: "display", item: "settings.theme", lineage: [] }), [{ kind: "settingsItem", id: "app:settings.theme", projectId: null }]);
-  assert.deepEqual(aiToolViewRecents({ kind: "settings", project_id: 3, section: "git", item: null, lineage: [] }), [{ kind: "settings", id: "project:3:git", projectId: 3 }]);
+  assert.deepEqual(opened(null, "docker"), [{ kind: "view", id: "docker", projectId: 3 }]);
+  assert.deepEqual(aiToolViewRecents({ kind: "settings", project_id: null, section: "display", item: "settings.theme", lineage: [] }), [{ kind: "settingsItem", id: "settings.theme", projectId: null }]);
+  assert.deepEqual(aiToolViewRecents({ kind: "settings", project_id: 3, section: "git", item: null, lineage: [] }), [{ kind: "settings", id: "git", projectId: 3 }]);
   const container = aiToolViewItems.items().find((d) => d.kind === "container");
   assert.equal(container?.recent({ kind: "task", number: 1 }, { projectId: 3, worktree: null }), null);
 });
