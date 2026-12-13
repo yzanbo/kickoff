@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { RecentEntry } from "@/features/palette/ui";
-import { aiOpenedFileRecent, diffRecentRef, fileRecentRef, recentFilesToShow, splitPath } from "./filePaletteModel";
+import { aiOpenedFileRecent, diffRecentRef, fileRecentRef, openedPathsIn, recentFilesToShow, splitPath } from "./filePaletteModel";
 
 const opened = (projectId: number, path: string, worktree: string | null): { entry: RecentEntry } => ({ entry: { ...fileRecentRef(projectId, path, worktree), at: 1, weight: 1 } });
 
@@ -33,4 +33,14 @@ test("aiOpenedFileRecent: AI が開いたファイルは「ファイル」、差
   assert.deepEqual(aiOpenedFileRecent({ kind: "diff", ...common, path: "src/a.ts" }, view), diffRecentRef(2, "src/a.ts", "/wt"));
   assert.deepEqual(aiOpenedFileRecent({ kind: "diff", ...common, path: null }, view), { kind: "view", id: "changes", projectId: 2 });
   assert.equal(aiOpenedFileRecent({ kind: "commit", project_id: 2, worktree: null, hash: "abc", path: null, lineage: [] }, view), null);
+});
+
+test("openedPathsIn: いま探している作業場所の一覧のうち、そこで最近開いたファイルだけを一覧の順に（本体は worktree を持たない形も同じ）", () => {
+  const { worktree: _, ...mainWithout } = opened(1, "c.ts", null).entry;
+  const entries = [opened(1, "c.ts", "/wt").entry, opened(1, "a.ts", null).entry, opened(1, "b.ts", "/wt").entry, opened(2, "b.ts", null).entry, opened(1, "gone.ts", null).entry, mainWithout];
+  const files = ["a.ts", "b.ts", "c.ts", "d.ts"];
+  assert.deepEqual(openedPathsIn(entries, { projectId: 1, worktree: null }, files), ["a.ts", "c.ts"]);
+  assert.deepEqual(openedPathsIn(entries, { projectId: 1, worktree: "/wt" }, files), ["b.ts", "c.ts"]);
+  assert.deepEqual(openedPathsIn(entries, { projectId: 3, worktree: null }, files), []);
+  assert.deepEqual(openedPathsIn([], { projectId: 1, worktree: null }, files), []);
 });

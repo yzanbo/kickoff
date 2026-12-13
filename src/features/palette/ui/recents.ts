@@ -71,9 +71,11 @@ export const useShownKeys = (): readonly string[] => useCell(shownCell);
 
 /**
  * 最近開いたもののうち、その種類のもの（新しい順に、何も打たないときに出せる数まで）。画面の中のもの（ファイル・コミットなど）の持ち主が、
- * 探す行にないもの（ほかの作業場所・プロジェクトのもの）の行を作るのに読む
+ * 探す行にないもの（ほかの作業場所・プロジェクトのもの）の行を作るのに読む。all なら覚えている全部（何も打たないときに出す行は、いま見ているもの・
+ * 出せないものを除いてから数えるので、新しい順で後ろのものも出ることがある。持ち主が、探す行のうち ⌘K が引くものだけを作るのに読む）
  */
-export function useRecentOf(kind: string): readonly RecentEntry[] {
+export function useRecentOf(kind: string, { all = false }: { all?: boolean } = {}): readonly RecentEntry[] {
   const [recents] = useSetting(storage.settings.opened);
-  return recents.filter((e) => e.kind === kind).slice(0, RECENT_MORE);
+  const ofKind = recents.filter((e) => e.kind === kind);
+  return all ? ofKind : ofKind.slice(0, RECENT_MORE);
 }

@@ -14,3 +14,4 @@
 - Monaco の選択はページの選択にならない（チャットに足す選択は `registerCodeSelection`）。
 - 右クリックは Monaco のメニューを切り `useCodeMenu` にそろえる。`.code-editor` の `monaco-component` は外さない（入れ物の下の shadow DOM へ色の変数を届ける）。
 - チップの開く関数は同じものにして Markdown を描き直させない。remark の差し込みは一覧を受け取らず、開けるかはリンクの部品が `createFileLookup` から読む。
+- ⌘K のファイルの節は、一覧の全部の行を打ったときだけ作る（何も打たないときは、⌘K が最近開いたものの行を引く分だけ。`openedPathsIn`）。行の計算には打った言葉でなく打っているかを渡す（言葉を入れると、打つたびに 2 万行を作り直す）。

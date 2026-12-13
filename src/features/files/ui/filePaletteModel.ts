@@ -32,3 +32,12 @@ export function splitPath(path: string): { name: string; dir: string } {
 export function recentFilesToShow<T extends { entry: RecentEntry }>(recents: readonly T[], current: { projectId: number; worktree: string | null; files: ReadonlySet<string> } | null): T[] {
   return recents.filter(({ entry: e }) => !current || e.projectId !== current.projectId || (e.worktree ?? null) !== current.worktree || current.files.has(e.id));
 }
+
+/**
+ * 何も打たないときに作る、探す行のパス: いま探している作業場所の一覧（files。並びもそのまま）のうち、最近開いたファイル（opened。覚えている全部）にあるもの。
+ * 何も打たないとき ⌘K が探す行から引くのは最近開いたものの行だけなので、一覧の全部（2 万行）は打ったときだけ作る
+ */
+export function openedPathsIn(opened: readonly RecentEntry[], place: { projectId: number; worktree: string | null }, files: readonly string[]): string[] {
+  const here = new Set(opened.flatMap((e) => (e.projectId === place.projectId && (e.worktree ?? null) === place.worktree ? [e.id] : [])));
+  return here.size === 0 ? [] : files.filter((path) => here.has(path));
+}
