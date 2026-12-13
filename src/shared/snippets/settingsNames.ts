@@ -1,5 +1,5 @@
 // snippets の設定の節と項目の名前と探す言葉（設定の登録・欄の文言・⌘K・AI の探すツールが読む）
-import type { SettingsItemName, SettingsSectionName } from "@shared/settings/settingsNames";
+import type { FeatureSettingsNames, SettingsItemName, SettingsSectionName } from "@shared/settings/settingsNames";
 
 export const SNIPPETS_SECTION_NAME = { scope: "app", id: "snippets", label: "定型文", words: ["ていけいぶん", "teikeibun", "snippet", "snippets", "template", "テンプレート"] } as const satisfies SettingsSectionName;
 export const PROJECT_SNIPPETS_SECTION_NAME = { scope: "project", id: "snippets", common: true, label: "定型文", words: ["ていけいぶん", "teikeibun", "snippet", "snippets", "template", "テンプレート"] } as const satisfies SettingsSectionName;
@@ -31,3 +31,9 @@ export const SNIPPET_LIST_ITEM_NAMES = {
 export const SNIPPETS_DRAWN_ITEMS: readonly SettingsItemName[] = [SNIPPET_LIST_ITEM_NAMES.app];
 /** プロジェクトの設定の「定型文」の節が自分で描く項目の並び（画面の上から順。drawnSettingsItems でこの順に登録する） */
 export const PROJECT_SNIPPETS_DRAWN_ITEMS: readonly SettingsItemName[] = [SNIPPET_LIST_ITEM_NAMES.project];
+
+/** snippets の設定の名前の束（画面の並び） */
+export const SNIPPETS_SETTINGS_NAMES: FeatureSettingsNames = {
+  sections: [SNIPPETS_SECTION_NAME, PROJECT_SNIPPETS_SECTION_NAME],
+  items: [SNIPPET_ROW_ITEM_NAME, ...SNIPPETS_DRAWN_ITEMS, ...PROJECT_SNIPPETS_DRAWN_ITEMS],
+};

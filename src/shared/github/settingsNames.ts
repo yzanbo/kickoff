@@ -1,5 +1,5 @@
 // github の設定の節と項目の名前と探す言葉（設定の登録・欄の文言・⌘K・AI の探すツールが読む）
-import type { SettingsItemName, SettingsSectionName } from "@shared/settings/settingsNames";
+import type { FeatureSettingsNames, SettingsItemName, SettingsSectionName } from "@shared/settings/settingsNames";
 
 export const GITHUB_SECTION_NAME = { scope: "project", id: "github", label: "GitHub", words: ["ぎっとはぶ", "github", "pr", "ci", "account", "アカウント"] } as const satisfies SettingsSectionName;
 
@@ -34,3 +34,9 @@ export const CI_WATCH_ITEM_NAME = {
 } as const satisfies SettingsItemName;
 /** プロジェクトの設定の「GitHub」の節が自分で描く項目の並び（画面の上から順。drawnSettingsItems でこの順に登録する） */
 export const GITHUB_DRAWN_ITEMS: readonly SettingsItemName[] = [GITHUB_REMOTE_ITEM_NAME, GITHUB_ACCOUNT_ITEM_NAME, PR_WATCH_ITEM_NAME, CI_WATCH_ITEM_NAME];
+
+/** github の設定の名前の束（画面の並び） */
+export const GITHUB_SETTINGS_NAMES: FeatureSettingsNames = {
+  sections: [GITHUB_SECTION_NAME],
+  items: [...GITHUB_DRAWN_ITEMS],
+};

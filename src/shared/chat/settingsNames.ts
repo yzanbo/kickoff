@@ -1,5 +1,5 @@
 // chat の設定の節と項目の名前と探す言葉（設定の登録・欄の文言・⌘K・AI の探すツールが読む）
-import type { SettingsItemName, SettingsSectionName } from "@shared/settings/settingsNames";
+import type { FeatureSettingsNames, SettingsItemName, SettingsSectionName } from "@shared/settings/settingsNames";
 import { AI_WRITE_SETTING_LABELS } from "./aiWritePolicy";
 
 export const CHATS_SECTION_NAME = { scope: "app", id: "chats", label: "チャット", words: ["chatto", "chat", "chats", "archive"] } as const satisfies SettingsSectionName;
@@ -93,3 +93,9 @@ export const CHATS_DRAWN_ITEMS: readonly SettingsItemName[] = [
   AI_CREATE_CHAT_ITEM_NAME,
   AI_WRITE_OTHER_PROJECTS_ITEM_NAME,
 ];
+
+/** chat の設定の名前の束（画面の並び） */
+export const CHAT_SETTINGS_NAMES: FeatureSettingsNames = {
+  sections: [CHATS_SECTION_NAME],
+  items: [...CHATS_DRAWN_ITEMS, ARCHIVE_CLEANUP_ITEM_NAME, ORPHAN_SESSIONS_ITEM_NAME],
+};

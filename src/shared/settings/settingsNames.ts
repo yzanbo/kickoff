@@ -1,5 +1,5 @@
 // 設定の節と項目の名前と探す言葉の形（持ち主の機能が src/shared/<機能>/settingsNames.ts に as const で置き、設定の登録・⌘K・AI の探すツールが同じものを読む）、
-// どの置き場で使えるかの絞り方と行に添える文（⌘K と AI の探すツールで同じ）と、settings 自身の節と項目の名前
+// 機能ごとの名前の束の形、どの置き場で使えるかの絞り方と行に添える文（⌘K と AI の探すツールで同じ）と、settings 自身の節と項目の名前
 import type { SearchName } from "@shared/foundation/search/searchName";
 
 /** 設定のダイアログ（app = アプリの設定、project = プロジェクトの設定） */
@@ -20,6 +20,15 @@ export interface SettingsItemName extends SearchName {
   section: string;
   /** 共通の設定にも出す（scope が project の欄だけ。付けない欄は共通では出さない） */
   common?: boolean;
+}
+
+/**
+ * 1 つの機能の設定の名前の束（持ち主が settingsNames.ts の末尾に …_SETTINGS_NAMES として置き、AI の探すツールに渡す束 src/app/shared/paletteNames.ts が機能の順に並べる）。
+ * 並びは画面の並び（アプリの設定 → プロジェクトの設定。節は左の一覧の順、欄は入る節の順・節の中は上から）で、AI の探すツールは点数が同じものをこの順に出す
+ */
+export interface FeatureSettingsNames {
+  sections: readonly SettingsSectionName[];
+  items: readonly SettingsItemName[];
 }
 
 /**
@@ -44,20 +53,6 @@ export function usableSettings<S extends SettingsSectionName, I extends Settings
 
 /** 欄の行に添える文（置き場の呼び名と入る節の名前。置き場の呼び名は ⌘K（「〇〇 の設定」）と AI（「このプロジェクトの設定」）で違うので、呼び手が渡す） */
 export const settingsItemHint = (place: string, sectionLabel: string): string => `${place}の「${sectionLabel}」`;
-
-const isScope = (v: unknown): v is SettingsScope => v === "app" || v === "project";
-const isName = (v: unknown): v is SettingsSectionName | SettingsItemName =>
-  typeof v === "object" && v !== null && "scope" in v && isScope(v.scope) && "id" in v && typeof v.id === "string" && "label" in v && typeof v.label === "string" && "words" in v && Array.isArray(v.words);
-
-/**
- * 設定の名前のモジュール（src/shared/<機能>/settingsNames.ts の書き出し）から、節と欄を集める（名前 1 つの定数と、名前の表の定数のどちらも読む。欄は section を持つもの）。
- * 節が自分で描く項目の並びの配列（…_DRAWN_ITEMS）は、同じ名前をもう一度持つので読まない。
- * AI の探すツールに渡す束（src/app/shared/paletteNames.ts）と、設定の登録と合うかのテストが同じ集め方をする
- */
-export function settingsNamesIn(modules: readonly Record<string, unknown>[]): { sections: SettingsSectionName[]; items: SettingsItemName[] } {
-  const names = modules.flatMap((m) => Object.values(m).flatMap((v) => (isName(v) ? [v] : typeof v === "object" && v !== null && !Array.isArray(v) ? Object.values(v).filter(isName) : [])));
-  return { sections: names.filter((n) => !("section" in n)), items: names.filter((n): n is SettingsItemName => "section" in n) };
-}
 
 export const DISPLAY_SECTION_NAME = { scope: "app", id: "display", label: "表示", words: ["ひょうじ", "hyouji", "display", "appearance", "みため", "見た目"] } as const satisfies SettingsSectionName;
 export const SHORTCUTS_SECTION_NAME = {
@@ -132,3 +127,9 @@ export const SHORTCUTS_DRAWN_ITEMS: readonly SettingsItemName[] = [
   SHORTCUT_RESET_ALL_ITEM_NAME,
   EDITOR_KEYS_ITEM_NAME,
 ];
+
+/** settings の設定の名前の束（画面の並び） */
+export const SETTINGS_SETTINGS_NAMES: FeatureSettingsNames = {
+  sections: [DISPLAY_SECTION_NAME, SHORTCUTS_SECTION_NAME],
+  items: [THEME_ITEM_NAME, STATUS_BAR_ITEM_NAME, ...SHORTCUTS_DRAWN_ITEMS],
+};

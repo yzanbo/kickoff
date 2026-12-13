@@ -1,5 +1,5 @@
 // diagnostics の設定の節と項目の名前と探す言葉（設定の登録・欄の文言・⌘K・AI の探すツールが読む）
-import type { SettingsItemName, SettingsSectionName } from "@shared/settings/settingsNames";
+import type { FeatureSettingsNames, SettingsItemName, SettingsSectionName } from "@shared/settings/settingsNames";
 
 export const DIAGNOSTICS_SECTION_NAME = { scope: "app", id: "diagnostics", label: "診断", words: ["しんだん", "shindan", "diagnostics", "debug", "log", "logs", "ログ"] } as const satisfies SettingsSectionName;
 
@@ -39,3 +39,9 @@ export const DIAGNOSTICS_DRAWN_ITEMS: readonly SettingsItemName[] = [
   DIAGNOSTICS_SAVE_DIR_ITEM_NAME,
   RECENT_RECORDS_ITEM_NAME,
 ];
+
+/** diagnostics の設定の名前の束（画面の並び） */
+export const DIAGNOSTICS_SETTINGS_NAMES: FeatureSettingsNames = {
+  sections: [DIAGNOSTICS_SECTION_NAME],
+  items: [...DIAGNOSTICS_DRAWN_ITEMS],
+};

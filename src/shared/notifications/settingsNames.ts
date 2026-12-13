@@ -1,5 +1,5 @@
 // notifications の設定の節と項目の名前と探す言葉（設定の登録・欄の文言・⌘K・AI の探すツールが読む）
-import type { SettingsItemName, SettingsSectionName } from "@shared/settings/settingsNames";
+import type { FeatureSettingsNames, SettingsItemName, SettingsSectionName } from "@shared/settings/settingsNames";
 
 export const NOTIFICATIONS_SECTION_NAME = { scope: "app", id: "notifications", label: "通知", words: ["つうち", "tsuuchi", "notification", "notifications", "sound", "おと", "音"] } as const satisfies SettingsSectionName;
 
@@ -47,3 +47,9 @@ export const NOTIFICATIONS_DRAWN_ITEMS: readonly SettingsItemName[] = [
   MENUBAR_COUNTS_ITEM_NAME,
   MENUBAR_ORDER_ITEM_NAME,
 ];
+
+/** notifications の設定の名前の束（画面の並び） */
+export const NOTIFICATIONS_SETTINGS_NAMES: FeatureSettingsNames = {
+  sections: [NOTIFICATIONS_SECTION_NAME],
+  items: [...NOTIFICATIONS_DRAWN_ITEMS],
+};

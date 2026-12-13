@@ -1,5 +1,5 @@
 // sidebar の設定の節と項目の名前と探す言葉（設定の登録・欄の文言・⌘K・AI の探すツールが読む）
-import type { SettingsItemName, SettingsSectionName } from "@shared/settings/settingsNames";
+import type { FeatureSettingsNames, SettingsItemName, SettingsSectionName } from "@shared/settings/settingsNames";
 
 export const SIDEBAR_SECTION_NAME = { scope: "app", id: "sidebar", label: "サイドバー", words: ["saidobaa", "sidebar", "view", "ビュー"] } as const satisfies SettingsSectionName;
 /** アプリの設定の「表示」の欄 */
@@ -15,3 +15,9 @@ export const SIDEBAR_VIEWS_ITEM_NAME = {
 } as const satisfies SettingsItemName;
 /** 「サイドバー」の節が自分で描く項目の並び（画面の上から順。drawnSettingsItems でこの順に登録する） */
 export const SIDEBAR_DRAWN_ITEMS: readonly SettingsItemName[] = [SIDEBAR_VIEWS_ITEM_NAME];
+
+/** sidebar の設定の名前の束（画面の並び） */
+export const SIDEBAR_SETTINGS_NAMES: FeatureSettingsNames = {
+  sections: [SIDEBAR_SECTION_NAME],
+  items: [NAV_ROWS_ITEM_NAME, ...SIDEBAR_DRAWN_ITEMS],
+};

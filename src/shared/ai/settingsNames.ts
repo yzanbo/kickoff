@@ -1,5 +1,5 @@
 // ai の設定の節と項目の名前と探す言葉（設定の登録・欄の文言・⌘K・AI の探すツールが読む）
-import type { SettingsItemName, SettingsSectionName } from "@shared/settings/settingsNames";
+import type { FeatureSettingsNames, SettingsItemName, SettingsSectionName } from "@shared/settings/settingsNames";
 import { PROVIDER_IDS, PROVIDER_LABELS, type ProviderId } from "@shared/settings/types";
 
 export const USAGE_SECTION_NAME = { scope: "app", id: "usage", label: "使用状況", words: ["しようじょうきょう", "shiyoujoukyou", "usage", "limits", "quota", "plan", "プラン", "しようりょう", "使用量"] } as const satisfies SettingsSectionName;
@@ -144,3 +144,9 @@ export const PROJECT_AI_DEFAULTS_ITEM_NAME = {
 } as const satisfies SettingsItemName;
 /** プロジェクトの設定の「AI」の節が自分で描く項目の並び（画面の上から順。drawnSettingsItems でこの順に登録する） */
 export const PROJECT_AI_DRAWN_ITEMS: readonly SettingsItemName[] = [PROJECT_PROVIDER_ITEM_NAME, PROJECT_AI_DEFAULTS_ITEM_NAME];
+
+/** ai の設定の名前の束（画面の並び） */
+export const AI_SETTINGS_NAMES: FeatureSettingsNames = {
+  sections: [USAGE_SECTION_NAME, CONNECTION_SECTION_NAME, AI_DEFAULTS_SECTION_NAME, PROJECT_AI_SECTION_NAME],
+  items: [...USAGE_DRAWN_ITEMS, ...CONNECTION_DRAWN_ITEMS, ...AI_DEFAULTS_DRAWN_ITEMS, ...PROJECT_AI_DRAWN_ITEMS],
+};

@@ -1,5 +1,5 @@
 // projects の設定の節と項目の名前と探す言葉（設定の登録・欄の文言・⌘K・AI の探すツールが読む）
-import type { SettingsItemName, SettingsSectionName } from "@shared/settings/settingsNames";
+import type { FeatureSettingsNames, SettingsItemName, SettingsSectionName } from "@shared/settings/settingsNames";
 
 export const BASIC_SECTION_NAME = { scope: "project", id: "basic", common: true, label: "基本情報", words: ["きほんじょうほう", "kihonjouhou", "basic", "general", "name", "なまえ", "folder", "フォルダ"] } as const satisfies SettingsSectionName;
 export const REFERENCES_SECTION_NAME = { scope: "project", id: "refs", common: true, label: "参照資料", words: ["さんしょうしりょう", "sanshoushiryou", "references", "refs", "docs"] } as const satisfies SettingsSectionName;
@@ -77,3 +77,9 @@ export const PROJECT_SETTINGS_DRAWN_ITEMS: readonly SettingsItemName[] = [
 ];
 /** アプリの設定の「ゴミ箱と整理」の欄 */
 export const TRASHED_PROJECTS_ITEM_NAME = { scope: "app", section: "trash", id: "projects-trashed", label: "ゴミ箱のプロジェクト", words: ["ごみばこのぷろじぇくと", "gomibako", "trash", "trashed", "projects"] } as const satisfies SettingsItemName;
+
+/** projects の設定の名前の束（画面の並び） */
+export const PROJECTS_SETTINGS_NAMES: FeatureSettingsNames = {
+  sections: [BASIC_SECTION_NAME, REFERENCES_SECTION_NAME, DELETE_SECTION_NAME],
+  items: [TRASHED_PROJECTS_ITEM_NAME, ...PROJECT_SETTINGS_DRAWN_ITEMS],
+};

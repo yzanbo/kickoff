@@ -1,5 +1,5 @@
 // remoteImages の設定の節と項目の名前と探す言葉（設定の登録・欄の文言・⌘K・AI の探すツールが読む）
-import type { SettingsItemName, SettingsSectionName } from "@shared/settings/settingsNames";
+import type { FeatureSettingsNames, SettingsItemName, SettingsSectionName } from "@shared/settings/settingsNames";
 
 export const LINKS_SECTION_NAME = { scope: "app", id: "links", label: "リンクと画像", words: ["りんくとがぞう", "がぞう", "rinku", "gazou", "link", "links", "image", "images"] } as const satisfies SettingsSectionName;
 
@@ -27,3 +27,9 @@ export const TRUSTED_LINK_DOMAINS_ITEM_NAME = {
 } as const satisfies SettingsItemName;
 /** 「リンクと画像」の節が自分で描く項目の並び（画面の上から順。drawnSettingsItems でこの順に登録する） */
 export const LINKS_DRAWN_ITEMS: readonly SettingsItemName[] = [LINK_OPEN_IN_ITEM_NAME, EXTERNAL_BROWSER_ITEM_NAME, TRUSTED_LINK_DOMAINS_ITEM_NAME];
+
+/** remoteImages の設定の名前の束（画面の並び） */
+export const REMOTE_IMAGES_SETTINGS_NAMES: FeatureSettingsNames = {
+  sections: [LINKS_SECTION_NAME],
+  items: [...LINKS_DRAWN_ITEMS],
+};

@@ -57,6 +57,13 @@ test("nameCandidates・rankCandidates: 読み・英語・ひらがなでも当�
   ]);
   assert.deepEqual(labels(rankCandidates("db", hits)), ["db", "web"]);
   assert.deepEqual(rankCandidates("db", hits)[0].open, { tool: "open_tool_view", view: "docker", item: "db" });
+  // 点数が同じものは渡した順（設定の名前は、組み立てが機能ごとの束を画面の並びで渡す）
+  const twins = hitCandidates("画面", "files", [
+    { label: "同じ名前", hint: "先", item: "a" },
+    { label: "同じ名前", hint: "後", item: "b" },
+  ]);
+  assert.deepEqual(rankCandidates("同じ名前", twins).map((c) => c.hint), ["先", "後"]);
+  assert.deepEqual(rankCandidates("同じ名前", [...twins].reverse()).map((c) => c.hint), ["後", "先"]);
 });
 
 test("aiSearchText: 1 行に 1 件で開くツールと引数を書き、上限を超えた数・読めなかったものの断りを添える。なければ探した範囲を言う", () => {

@@ -1,5 +1,5 @@
 // voice の設定の節と項目の名前と探す言葉（設定の登録・欄の文言・⌘K・AI の探すツールが読む）
-import type { SettingsItemName, SettingsSectionName } from "@shared/settings/settingsNames";
+import type { FeatureSettingsNames, SettingsItemName, SettingsSectionName } from "@shared/settings/settingsNames";
 
 export const VOICE_SECTION_NAME = { scope: "app", id: "voice", label: "音声入力", words: ["おんせいにゅうりょく", "onseinyuuryoku", "voice", "dictation", "speech", "mic", "マイク"] } as const satisfies SettingsSectionName;
 
@@ -63,3 +63,9 @@ export const VOICE_DRAWN_ITEMS: readonly SettingsItemName[] = [
   VOICE_OPENAI_SETUP_ITEM_NAME,
   VOICE_SPEECH_ITEM_NAME,
 ];
+
+/** voice の設定の名前の束（画面の並び） */
+export const VOICE_SETTINGS_NAMES: FeatureSettingsNames = {
+  sections: [VOICE_SECTION_NAME],
+  items: [...VOICE_DRAWN_ITEMS],
+};

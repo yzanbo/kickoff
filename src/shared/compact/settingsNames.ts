@@ -1,5 +1,5 @@
 // compact の設定の節と項目の名前と探す言葉（設定の登録・欄の文言・⌘K・AI の探すツールが読む）
-import type { SettingsItemName, SettingsSectionName } from "@shared/settings/settingsNames";
+import type { FeatureSettingsNames, SettingsItemName, SettingsSectionName } from "@shared/settings/settingsNames";
 
 export const COMPACT_SECTION_NAME = { scope: "app", id: "compact", label: "圧縮前・圧縮後指示", words: ["あっしゅくまえあっしゅくごしじ", "あっしゅく", "asshuku", "shiji", "compact", "compaction", "prompt"] } as const satisfies SettingsSectionName;
 export const PROJECT_COMPACT_SECTION_NAME = { scope: "project", id: "compact", common: true, label: "圧縮前・圧縮後指示", words: ["あっしゅくまえあっしゅくごしじ", "あっしゅく", "asshuku", "shiji", "compact", "compaction", "prompt"] } as const satisfies SettingsSectionName;
@@ -48,3 +48,9 @@ export const POST_COMPACT_PROMPT_ITEM_NAMES = {
 export const COMPACT_DRAWN_ITEMS: readonly SettingsItemName[] = [PRE_COMPACT_PROMPT_ITEM_NAMES.app, POST_COMPACT_PROMPT_ITEM_NAMES.app];
 /** プロジェクトの設定の「圧縮前・圧縮後指示」の節が自分で描く項目の並び（画面の上から順。drawnSettingsItems でこの順に登録する） */
 export const PROJECT_COMPACT_DRAWN_ITEMS: readonly SettingsItemName[] = [PRE_COMPACT_PROMPT_ITEM_NAMES.project, POST_COMPACT_PROMPT_ITEM_NAMES.project];
+
+/** compact の設定の名前の束（画面の並び） */
+export const COMPACT_SETTINGS_NAMES: FeatureSettingsNames = {
+  sections: [COMPACT_SECTION_NAME, PROJECT_COMPACT_SECTION_NAME],
+  items: [AUTO_COMPACT_ITEM_NAME, ...COMPACT_DRAWN_ITEMS, ...PROJECT_COMPACT_DRAWN_ITEMS],
+};

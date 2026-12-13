@@ -1,7 +1,9 @@
-// 設定の並びのテスト: 設定のダイアログの節と欄の並び（登録の order）
+// 設定の並びのテスト: 設定のダイアログの節と欄の並び（登録の order）と、AI の探すツールに渡す設定の名前の並び（機能ごとの名前の束）
 import assert from "node:assert/strict";
 import { afterAll, test, vi } from "vitest";
+import type { FeatureSettingsNames } from "@shared/settings/settingsNames";
 import { useTestContributions } from "@/foundation/ui/testing/contributions";
+import { PALETTE_NAMES } from "@/app/shared/paletteNames";
 import { registryContributions } from "./registry";
 
 // GitHub の本文の部品は DOMPurify（画面のもの）を読み込みで使う（登録の並びだけを確かめる）
@@ -52,4 +54,38 @@ test("設定の画面: アプリの節 19 がいまの並びで重ならず、�
     "project:tasks": "tasks.researchPrompt@0 tasks.executePrompt@1 tasks.continuePrompt@2 tasks.reviewPrompt@3",
     "project:danger": "projects.delete@7",
   });
+});
+
+/** 設定の名前の書き出し（機能ごと） */
+const settingsNameModules = import.meta.glob<Record<string, unknown>>("../../shared/*/settingsNames.ts", { eager: true });
+
+test("AI の探すツールに渡す設定の名前: どの機能も名前の束（…_SETTINGS_NAMES）を 1 つ持ち、束の中は画面の並び（アプリの設定 → プロジェクトの設定、節は左の一覧の順、欄は入る節の順・節の中は上から）", async () => {
+  useTestContributions(registryContributions());
+  const { settingsItems, settingsSectionsOf } = await import("@/features/settings/ui");
+  const sectionKeys = (["app", "project"] as const).flatMap((scope) => settingsSectionsOf(scope).map((s) => `${scope}:${s.id}`));
+  const itemIds = sectionKeys.flatMap((key) => settingsItems.items().filter((i) => `${i.scope}:${i.section}` === key).map((i) => i.id));
+  const inScreenOrder = (keys: readonly string[], screen: readonly string[]) => [...keys].sort((a, b) => screen.indexOf(a) - screen.indexOf(b));
+  for (const [file, m] of Object.entries(settingsNameModules)) {
+    const bundles = Object.entries(m).filter(([name]) => name.endsWith("_SETTINGS_NAMES"));
+    assert.equal(bundles.length, 1, file);
+    const [[, bundle]] = bundles;
+    const { sections, items } = bundle as FeatureSettingsNames;
+    const sectionsOf = sections.map((s) => `${s.scope}:${s.id}`);
+    const itemsOf = items.map((i) => i.id);
+    assert.deepEqual(sectionsOf, inScreenOrder(sectionsOf, sectionKeys), file);
+    assert.deepEqual(itemsOf, inScreenOrder(itemsOf, itemIds), file);
+  }
+});
+
+test("AI の探すツールに渡す設定の名前（paletteNames.ts）: 束を機能の順に並べるので、点数が同じものはどの束ね方でも画面の並び（モジュールの書き出しの名前の順によらない）", () => {
+  // 3 つの節に同じ名前の欄（AI ごとのカード）がある: 左の一覧の順（使用状況 → 接続 → AI の既定）
+  assert.deepEqual(
+    PALETTE_NAMES.items.filter((i) => i.label === "Claude Code").map((i) => `${i.scope}:${i.section}`),
+    ["app:usage", "app:connection", "app:ai"],
+  );
+  // 圧縮前指示 → 圧縮後指示（節の中は上から）、アプリの設定 → プロジェクトの設定
+  assert.deepEqual(
+    PALETTE_NAMES.items.filter((i) => i.section === "compact").map((i) => i.id),
+    ["compact.prePrompt", "compact.postPrompt", "compact.projectPrePrompt", "compact.projectPostPrompt"],
+  );
 });
