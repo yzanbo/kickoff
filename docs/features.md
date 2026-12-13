@@ -440,6 +440,12 @@
 | VOI-014 | OpenAI で起こす | voice | T:voice/routes |
 | VOI-015 | 読み上げの声と速さを選ぶ | voice | M |
 
+### 会議の録音（一部）
+| ID | 機能 | 持ち主 | 確かめ方 |
+|---|---|---|---|
+| VOI-016 | 会議の録音の方法・言語・モデルを選び、録り始められるかを見る | meetingRecording | T:meetingRecording/routes |
+| VOI-017 | 時刻付きで起こす（whisper は語ごと・macOS は時間の範囲） | voice | T:timed |
+
 ## NOTE ノート
 
 ### ノートの画面・書く

@@ -13,6 +13,7 @@ import { createAttachments, type UploadStore } from "@/features/attachments/core
 import { createUserView, type UserViewRegistry } from "@/features/userView/core/index";
 import { createNotifications, type NotificationsApi } from "@/features/notifications/core/index";
 import { createVoice } from "@/features/voice/core/index";
+import { createMeetingRecording } from "@/features/meetingRecording/core/index";
 import { createDevices, type DevicesApi } from "@/features/devices/core/index";
 import { createChat, type ChatApi } from "@/features/chat/core/index";
 import { createGuard } from "@/features/guard/core/index";
@@ -146,8 +147,9 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
   // チャットの 1 回の実行が終わったら、通知の判断へ（通知は chat より下の機能なので、組み立てがつなぐ）
   const turnEndNotices = slot("notifications", () => chat().api.runner.onTurnEnded((chatId, outcome) => notifications().api.turnEnded(chatId, outcome.status)));
   const ports = slot("ports", () => createPorts(k, { worktrees: worktrees().api, projects: projects().api, chat: chat().api }, { selfPid: env.hostPid, ...env.ports }));
+  const meetingRecording = slot("meetingRecording", () => createMeetingRecording(k, { voice: voice().api }));
   /** 並べる順（始める順・止める順の元） */
-  const listed: Slot<CoreFeature>[] = [settings, palette, trash, projects, groups, ai, attachments, snippets, userView, notifications, voice, devices, chat, guard, compact, subagents, childChats, visuals, remoteImages, providerSwitch, workplaceMove, queue, projectTrust, files, git, docker, worktrees, github, notes, tasks, database, terminal, browser, ports];
+  const listed: Slot<CoreFeature>[] = [settings, palette, trash, projects, groups, ai, attachments, snippets, userView, notifications, voice, devices, chat, guard, compact, subagents, childChats, visuals, remoteImages, providerSwitch, workplaceMove, queue, projectTrust, files, git, docker, worktrees, github, notes, tasks, database, terminal, browser, ports, meetingRecording];
   if (only) {
     for (const name of only) {
       const found = listed.find((s) => s.label === name);
@@ -157,7 +159,7 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
     if (chat.built && notifications.built) turnEndNotices();
   } else {
     // 作る順（並べる順と違う所がある: 通知・端末はチャットより先に作り、利用者が見ているものはチャットのあと）
-    for (const make of [settings, palette, trash, projects, groups, ai, attachments, snippets, notifications, voice, devices, providerHandoffs, chat, userView, guard, compact, subagents, childChats, visuals, remoteImages, providerSwitch, workplaceMove, queue, projectTrust, files, git, docker, worktrees, github, notes, tasks, database, terminal, browser, turnEndNotices, ports]) make();
+    for (const make of [settings, palette, trash, projects, groups, ai, attachments, snippets, notifications, voice, devices, providerHandoffs, chat, userView, guard, compact, subagents, childChats, visuals, remoteImages, providerSwitch, workplaceMove, queue, projectTrust, files, git, docker, worktrees, github, notes, tasks, database, terminal, browser, turnEndNotices, ports, meetingRecording]) make();
   }
   const features = listed.filter((s) => s.built).map((s) => s());
   return {

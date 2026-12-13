@@ -12,7 +12,7 @@ export type FeatureName =
   | "settings" | "palette" | "trash" | "projects" | "groups" | "ai" | "chat" | "guard" | "attachments" | "snippets" | "compact" | "subagents"
   | "childChats" | "visuals" | "remoteImages" | "providerSwitch" | "workplaceMove" | "queue" | "projectTrust" | "userView" | "notifications"
   | "files" | "git" | "worktrees" | "github" | "docker" | "database" | "notes" | "tasks" | "terminal" | "browser" | "ports" | "voice"
-  | "devices" | "diagnostics";
+  | "meetingRecording" | "devices" | "diagnostics";
 
 export interface CoreFeature<Api = unknown> {
   readonly name: FeatureName;

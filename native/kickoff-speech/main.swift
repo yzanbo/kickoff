@@ -1,8 +1,10 @@
 // macOS の音声認識（SpeechAnalyzer。macOS 26 以上）で、音声のファイルを文字にする小さなコマンド。
-// Kickoff のコアが、音声入力の文字起こしの方法「macOS の音声認識」で呼ぶ（src/features/voice/core/macos.ts）。
+// Kickoff のコアが、音声入力と会議の録音の文字起こしの方法「macOS の音声認識」で呼ぶ（src/features/voice/core/macos.ts・timed.ts）。
 //
 //   kickoff-speech check <言語>               使えるかを JSON で返す {"available":…,"locale":…,"installed":…}
 //   kickoff-speech transcribe <言語> <ファイル>  起こした文を標準出力に書く（失敗は標準エラーに理由を書いて 1 で終わる）
+//   kickoff-speech transcribe-timed <言語> <ファイル>
+//       時刻付きで起こして JSON で書く {"segments":[{"start":秒,"end":秒,"text":…,"tokens":[{"start":…,"end":…,"text":…}]}]}
 //
 // 言語は Kickoff の設定の値（ja・en・zh・ko・auto）。auto は自動の判別ができないので、Mac の言語で起こす
 import AVFoundation
@@ -65,7 +67,34 @@ func transcribe(_ language: String, _ path: String) async throws {
   print(try await text)
 }
 
-let usage = "使い方: kickoff-speech check <言語> | transcribe <言語> <ファイル>"
+/** 時刻付きで起こす（発言ごとの時間の範囲と、その中の語ごとの時間の範囲。会議の録音の区切りが使う） */
+@available(macOS 26.0, *)
+func transcribeTimed(_ language: String, _ path: String) async throws {
+  guard SpeechTranscriber.isAvailable else { fail("この Mac では macOS の音声認識を使えません。") }
+  guard let locale = await resolveLocale(language) else { fail("macOS の音声認識は、選んだ言語に対応していません。") }
+  // 確かな結果だけを受け取り（途中の結果は要らない）、語ごとの時間の範囲を付けてもらう
+  let transcriber = SpeechTranscriber(locale: locale, transcriptionOptions: [], reportingOptions: [], attributeOptions: [.audioTimeRange])
+  if let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
+    try await request.downloadAndInstall()
+  }
+  let analyzer = SpeechAnalyzer(modules: [transcriber])
+  let file = try AVAudioFile(forReading: URL(fileURLWithPath: path))
+  async let segments: [[String: Any]] = transcriber.results.reduce(into: []) { acc, result in
+    let tokens: [[String: Any]] = result.text.runs.compactMap { run in
+      guard let range = run.audioTimeRange else { return nil }
+      return ["start": range.start.seconds, "end": range.end.seconds, "text": String(result.text[run.range].characters)]
+    }
+    acc.append(["start": result.range.start.seconds, "end": result.range.end.seconds, "text": String(result.text.characters), "tokens": tokens])
+  }
+  if let last = try await analyzer.analyzeSequence(from: file) {
+    try await analyzer.finalizeAndFinish(through: last)
+  } else {
+    await analyzer.cancelAndFinishNow()
+  }
+  printJson(["segments": try await segments])
+}
+
+let usage = "使い方: kickoff-speech check <言語> | transcribe <言語> <ファイル> | transcribe-timed <言語> <ファイル>"
 
 @available(macOS 26.0, *)
 func run(_ arguments: [String]) async {
@@ -75,6 +104,12 @@ func run(_ arguments: [String]) async {
   case "transcribe" where arguments.count >= 4:
     do {
       try await transcribe(arguments[2], arguments[3])
+    } catch {
+      fail(error.localizedDescription)
+    }
+  case "transcribe-timed" where arguments.count >= 4:
+    do {
+      try await transcribeTimed(arguments[2], arguments[3])
     } catch {
       fail(error.localizedDescription)
     }

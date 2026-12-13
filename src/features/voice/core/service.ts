@@ -7,9 +7,10 @@ import { WHISPER_MODELS } from "@shared/voice/models";
 import { modelFile } from "./models";
 import { transcribeOpenAi } from "./openai";
 import { synthesizeOpenAi } from "./speech";
-import { voiceUnreadyReason } from "./readiness";
+import { macUnreadyReason, voiceUnreadyReason } from "./readiness";
+import { transcribeLocalTimed, type TimedSegment } from "./timed";
 import { findVoiceTools, type VoiceTools } from "./tools";
-import type { AudioInput, TranscribeEngines } from "./types";
+import type { AudioInput, TimedOptions, TranscribeEngines } from "./types";
 import { Invalid } from "@/foundation/core/errors";
 import type { OsSpeech } from "./types";
 
@@ -27,6 +28,9 @@ interface VoiceServiceOptions {
   fetch?: typeof fetch;
 }
 
+/** macOS の音声認識を確かめなかったとき（方法が local。macUnreadyReason は方法が macos のときだけ読む） */
+const MAC_UNCHECKED = { helper: false, available: false, locale: null, installed: false };
+
 /** 音声入力の文字起こし（設定の provider で、この Mac の whisper-cli・macOS の音声認識・OpenAI に振り分ける）と、モデルの管理 */
 export class VoiceService {
   private readonly store: Pick<Kernel, "settings" | "secrets">;
@@ -39,7 +43,7 @@ export class VoiceService {
   constructor(opts: VoiceServiceOptions) {
     this.store = opts.store;
     this.modelsDir = opts.modelsDir;
-    this.engines = opts.engines ?? { local: transcribeLocal, openai: (audio, o) => transcribeOpenAi(audio, o), speech: (text, o) => synthesizeOpenAi(text, o) };
+    this.engines = opts.engines ?? { local: transcribeLocal, localTimed: (file, o) => transcribeLocalTimed(file, o), openai: (audio, o) => transcribeOpenAi(audio, o), speech: (text, o) => synthesizeOpenAi(text, o) };
     this.findTools = opts.findTools ?? findVoiceTools;
     this.speech = opts.speech;
     this.downloads = new ModelDownloads(
@@ -88,6 +92,21 @@ export class VoiceService {
       return this.engines.openai(audio, { key, baseUrl: settings.voice_openai_base_url, model: settings.voice_openai_model, language: lang });
     }
     return this.engines.local(audio, { whisper: tools.whisper!, ffmpeg: tools.ffmpeg!, model: modelFile(this.modelsDir, settings.voice_model), language: lang });
+  }
+
+  /** 会議の録音の方法・言語・モデルで起こせないときの理由（起こせるなら null。音声入力のオン・オフは見ない） */
+  async timedUnreadyReason(opts: TimedOptions): Promise<string | null> {
+    const [tools, macos] = await Promise.all([this.findTools(), opts.method === "macos" ? this.speech.check(opts.language) : null]);
+    return macUnreadyReason({ method: opts.method, model: opts.model, tools, modelDownloaded: this.downloads.isDownloaded(opts.model), macos: macos ?? MAC_UNCHECKED });
+  }
+
+  /** 音声のファイルを時刻付きで起こす（会議の録音の区切り。準備ができていなければ理由で 400。起こせなかったときも理由で 400） */
+  async transcribeTimed(file: string, opts: TimedOptions): Promise<TimedSegment[]> {
+    const reason = await this.timedUnreadyReason(opts);
+    if (reason) throw new Invalid(reason);
+    if (opts.method === "macos") return this.speech.transcribeTimed(file, opts.language);
+    const tools = await this.findTools();
+    return this.engines.localTimed(file, { whisper: tools.whisper!, ffmpeg: tools.ffmpeg!, model: modelFile(this.modelsDir, opts.model), language: opts.language });
   }
 
   /** 音声モードの返答を OpenAI の声で読み上げた mp3（音声入力がオフ・API キーがなければ 400。この Mac の声は画面が直接使う） */

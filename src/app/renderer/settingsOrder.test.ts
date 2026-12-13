@@ -11,12 +11,12 @@ vi.mock("@/features/github/ui/GitHubHtml", () => ({ GitHubHtml: () => null })); 
 // 全部の機能の部品を読み込むので、同じプロセスで続けて流れるファイルのモック（vi.mock）が効くよう、読み込んだものを捨てる
 afterAll(() => vi.resetModules());
 
-test("設定の画面: アプリの節 19 がいまの並びで重ならず、どの節の欄もいまの順と order（節が自分で描く欄は持ち主の settingsNames.ts の …_DRAWN_ITEMS の順に 0 から。⌘K の行もこの order の順）", async () => {
+test("設定の画面: アプリの節 20 がいまの並びで重ならず、どの節の欄もいまの順と order（節が自分で描く欄は持ち主の settingsNames.ts の …_DRAWN_ITEMS の順に 0 から。⌘K の行もこの order の順）", async () => {
   useTestContributions(registryContributions());
   const { settingsItems, settingsSections, settingsSectionsOf } = await import("@/features/settings/ui");
   assert.deepEqual(
     settingsSectionsOf("app").map((s) => s.id),
-    ["usage", "display", "sidebar", "shortcuts", "connection", "ai", "chats", "snippets", "compact", "notes", "links", "voice", "notifications", "terminal", "browser", "mobile", "trash", "diagnostics", "about"],
+    ["usage", "display", "sidebar", "shortcuts", "connection", "ai", "chats", "snippets", "compact", "notes", "links", "voice", "meetingRecording", "notifications", "terminal", "browser", "mobile", "trash", "diagnostics", "about"],
   );
   const itemsOf = (scope: string, section: string) =>
     settingsItems
@@ -37,6 +37,7 @@ test("設定の画面: アプリの節 19 がいまの並びで重ならず、�
     "app:notes": "notes.saveDir@0 notes.commonDir@1 notes.confirmTrash@2",
     "app:links": "remoteImages.linkOpenIn@0 remoteImages.externalBrowser@1 remoteImages.trustedDomains@2",
     "app:voice": "voice.enabled@0 voice.provider@1 voice.language@2 voice.localSetup@3 voice.macosSetup@4 voice.openaiSetup@5 voice.speech@6",
+    "app:meetingRecording": "meetingRecording.method@0 meetingRecording.language@1 meetingRecording.localSetup@2 meetingRecording.macosSetup@3",
     "app:notifications": "notifications.desktop@0 notifications.dockBadge@1 notifications.test@2 notifications.menubarCounts@3 notifications.menubarOrder@4",
     "app:terminal": "terminal.externalApp@0",
     "app:browser": "browser.addedExtensions@0 browser.knownExtensions@1 browser.extensionFolder@2",

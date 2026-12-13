@@ -25,6 +25,7 @@ import { TASKS_SETTINGS_NAMES } from "@shared/tasks/settingsNames";
 import { TERMINAL_SETTINGS_NAMES } from "@shared/terminal/settingsNames";
 import { BROWSER_SETTINGS_NAMES } from "@shared/browser/settingsNames";
 import { VOICE_SETTINGS_NAMES } from "@shared/voice/settingsNames";
+import { MEETING_RECORDING_SETTINGS_NAMES } from "@shared/meetingRecording/settingsNames";
 import { DEVICES_SETTINGS_NAMES } from "@shared/devices/settingsNames";
 import { DIAGNOSTICS_SETTINGS_NAMES } from "@shared/diagnostics/settingsNames";
 import { UPDATES_SETTINGS_NAMES } from "@shared/updates/settingsNames";
@@ -63,6 +64,7 @@ const SETTINGS_NAMES: readonly FeatureSettingsNames[] = [
   TERMINAL_SETTINGS_NAMES,
   BROWSER_SETTINGS_NAMES,
   VOICE_SETTINGS_NAMES,
+  MEETING_RECORDING_SETTINGS_NAMES,
   DEVICES_SETTINGS_NAMES,
   DIAGNOSTICS_SETTINGS_NAMES,
   UPDATES_SETTINGS_NAMES,

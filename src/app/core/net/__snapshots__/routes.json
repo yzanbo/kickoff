@@ -208,6 +208,10 @@
     "device": "none"
   },
   {
+    "route": "GET /api/meeting-recording",
+    "device": "none"
+  },
+  {
     "route": "GET /api/notes/defaults",
     "device": "open"
   },
