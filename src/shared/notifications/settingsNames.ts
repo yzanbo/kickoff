@@ -39,3 +39,11 @@ export const MENUBAR_ORDER_ITEM_NAME = {
   label: "一覧の並べ方",
   words: ["いちらんのならべかた", "ならべかた", "めにゅーばー", "menubar", "menu bar", "order", "sort", "メニューバー"],
 } as const satisfies SettingsItemName;
+/** 「通知」の節が自分で描く項目の並び（画面の上から順。drawnSettingsItems でこの順に登録する） */
+export const NOTIFICATIONS_DRAWN_ITEMS: readonly SettingsItemName[] = [
+  DESKTOP_NOTIFY_ITEM_NAME,
+  DOCK_BADGE_ITEM_NAME,
+  TEST_NOTIFY_ITEM_NAME,
+  MENUBAR_COUNTS_ITEM_NAME,
+  MENUBAR_ORDER_ITEM_NAME,
+];

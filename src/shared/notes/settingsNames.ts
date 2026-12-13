@@ -25,6 +25,8 @@ export const CONFIRM_NOTE_TRASH_ITEM_NAME = {
   label: "ノートをゴミ箱に入れる前に確かめる",
   words: ["のーとをごみばこにいれるまえにたしかめる", "たしかめる", "かくにん", "gomibako", "confirm", "trash", "delete", "確認"],
 } as const satisfies SettingsItemName;
+/** 「ノート」の節が自分で描く項目の並び（画面の上から順。drawnSettingsItems でこの順に登録する） */
+export const NOTES_DRAWN_ITEMS: readonly SettingsItemName[] = [NOTES_SAVE_DIR_ITEM_NAME, COMMON_NOTES_DIR_ITEM_NAME, CONFIRM_NOTE_TRASH_ITEM_NAME];
 /** アプリの設定の「表示」の欄 */
 export const NOTE_OPEN_ITEM_NAME = { scope: "app", section: "display", id: "notes.openIn", label: "チャットからノートを開く場所", words: ["ちゃっとからのーとをひらくばしょ", "ひらくばしょ", "hirakubasho", "note", "notes", "open"] } as const satisfies SettingsItemName;
 /** アプリの設定の「ゴミ箱と整理」の欄 */

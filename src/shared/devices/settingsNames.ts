@@ -46,5 +46,14 @@ export const PAIRED_DEVICES_ITEM_NAME = {
   label: "つないだ端末",
   words: ["つないだたんまつ", "たんまつ", "tanmatsu", "paired devices", "devices", "revoke", "とりけす"],
 } as const satisfies SettingsItemName;
+/** 「スマホ連携」の節が自分で描く項目の並び（画面の上から順。drawnSettingsItems でこの順に登録する） */
+export const MOBILE_DRAWN_ITEMS: readonly SettingsItemName[] = [
+  MOBILE_ENABLED_ITEM_NAME,
+  OPEN_AT_LOGIN_ITEM_NAME,
+  TAILSCALE_ITEM_NAME,
+  MOBILE_URL_ITEM_NAME,
+  PAIRING_ITEM_NAME,
+  PAIRED_DEVICES_ITEM_NAME,
+];
 /** アプリの設定の「接続」の欄 */
 export const SERVER_STATUS_ITEM_NAME = { scope: "app", section: "connection", id: "devices.server", label: "Kickoff サーバー", words: ["きっくおふさーばー", "saabaa", "server", "kickoff", "core"] } as const satisfies SettingsItemName;

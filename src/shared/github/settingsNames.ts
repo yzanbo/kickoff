@@ -32,3 +32,5 @@ export const CI_WATCH_ITEM_NAME = {
   label: "CI の失敗を知らせる",
   words: ["しーあいのしっぱいをしらせる", "しっぱい", "shippai", "ci", "github actions", "failure", "つうち"],
 } as const satisfies SettingsItemName;
+/** プロジェクトの設定の「GitHub」の節が自分で描く項目の並び（画面の上から順。drawnSettingsItems でこの順に登録する） */
+export const GITHUB_DRAWN_ITEMS: readonly SettingsItemName[] = [GITHUB_REMOTE_ITEM_NAME, GITHUB_ACCOUNT_ITEM_NAME, PR_WATCH_ITEM_NAME, CI_WATCH_ITEM_NAME];

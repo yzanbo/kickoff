@@ -2,10 +2,7 @@
 import { Shrink } from "lucide-react";
 import { drawnSettingsItems, type SettingsSectionDef } from "@/features/settings/ui";
 import { CompactPromptSettings } from "./CompactPromptSettings";
-import { POST_COMPACT_PROMPT_ITEM_NAMES, PRE_COMPACT_PROMPT_ITEM_NAMES, PROJECT_COMPACT_SECTION_NAME } from "@shared/compact/settingsNames";
+import { PROJECT_COMPACT_DRAWN_ITEMS, PROJECT_COMPACT_SECTION_NAME } from "@shared/compact/settingsNames";
 
 export const projectCompactSection: SettingsSectionDef = { ...PROJECT_COMPACT_SECTION_NAME, icon: Shrink, order: 60, Component: CompactPromptSettings };
-export const projectCompactItems = drawnSettingsItems([
-  PRE_COMPACT_PROMPT_ITEM_NAMES.project,
-  POST_COMPACT_PROMPT_ITEM_NAMES.project,
-]);
+export const projectCompactItems = drawnSettingsItems(PROJECT_COMPACT_DRAWN_ITEMS);

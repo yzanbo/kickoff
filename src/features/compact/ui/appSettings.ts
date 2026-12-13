@@ -3,10 +3,10 @@ import { Shrink } from "lucide-react";
 import { drawnSettingsItems, type SettingsItemDef, type SettingsSectionDef } from "@/features/settings/ui";
 import { AutoCompactSetting } from "./AutoCompactSetting";
 import { CompactPromptSettings } from "./CompactPromptSettings";
-import { AUTO_COMPACT_ITEM_NAME, COMPACT_SECTION_NAME, POST_COMPACT_PROMPT_ITEM_NAMES, PRE_COMPACT_PROMPT_ITEM_NAMES } from "@shared/compact/settingsNames";
+import { AUTO_COMPACT_ITEM_NAME, COMPACT_DRAWN_ITEMS, COMPACT_SECTION_NAME } from "@shared/compact/settingsNames";
 
 export const compactAppSection: SettingsSectionDef = { ...COMPACT_SECTION_NAME, icon: Shrink, order: 80, Component: CompactPromptSettings };
-export const compactAppItems = drawnSettingsItems([PRE_COMPACT_PROMPT_ITEM_NAMES.app, POST_COMPACT_PROMPT_ITEM_NAMES.app]);
+export const compactAppItems = drawnSettingsItems(COMPACT_DRAWN_ITEMS);
 
 /** 「チャット」の節（chat の ChatSettings）の、自動のアーカイブの次に置く欄 */
 export const autoCompactItem: SettingsItemDef = { ...AUTO_COMPACT_ITEM_NAME, order: 10, Component: AutoCompactSetting };

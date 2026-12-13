@@ -13,3 +13,5 @@ export const SIDEBAR_VIEWS_ITEM_NAME = {
   label: "サイドバーのビュー",
   words: ["さいどばーのびゅー", "びゅー", "byuu", "views", "sidebar view", "あたらしいびゅー", "new view", "tabs"],
 } as const satisfies SettingsItemName;
+/** 「サイドバー」の節が自分で描く項目の並び（画面の上から順。drawnSettingsItems でこの順に登録する） */
+export const SIDEBAR_DRAWN_ITEMS: readonly SettingsItemName[] = [SIDEBAR_VIEWS_ITEM_NAME];

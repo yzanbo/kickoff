@@ -1,6 +1,6 @@
 // tasks の設定の節と項目の名前と探す言葉（設定の登録・欄の文言・⌘K・AI の探すツールが読む）
 import type { SettingsItemName, SettingsSectionName } from "@shared/settings/settingsNames";
-import { TASK_PROMPT_KIND_LABELS, type TaskPromptKind } from "./prompts";
+import { TASK_PROMPT_KIND_LABELS, TASK_PROMPT_KINDS, type TaskPromptKind } from "./prompts";
 
 export const TASK_PROMPT_SECTION_NAME = { scope: "project", id: "tasks", common: true, label: "タスクの頼み方", words: ["たすくのたのみかた", "tanomikata", "task", "tasks", "prompt"] } as const satisfies SettingsSectionName;
 
@@ -19,3 +19,5 @@ export const TASK_PROMPT_ITEM_NAMES = {
   continue: taskPrompt("continue", ["つづけるのたのみかた", "つづける", "tsuzukeru", "continue", "resume", "prompt"]),
   review: taskPrompt("review", ["れびゅーをたのむのたのみかた", "れびゅー", "rebyuu", "review", "code review", "prompt"]),
 } as const satisfies Record<TaskPromptKind, SettingsItemName>;
+/** 「タスクの頼み方」の節が自分で描く項目の並び（画面の上から順。drawnSettingsItems でこの順に登録する） */
+export const TASK_PROMPT_DRAWN_ITEMS: readonly SettingsItemName[] = TASK_PROMPT_KINDS.map((kind) => TASK_PROMPT_ITEM_NAMES[kind]);

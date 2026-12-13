@@ -25,3 +25,5 @@ export const EXTENSION_FOLDER_ITEM_NAME = {
   label: "フォルダを指定…",
   words: ["ふぉるだをしてい", "してい", "shitei", "load unpacked", "unpacked extension", "folder", "かくちょうきのうをついか"],
 } as const satisfies SettingsItemName;
+/** 「ブラウザの拡張機能」の節が自分で描く項目の並び（画面の上から順。drawnSettingsItems でこの順に登録する） */
+export const BROWSER_DRAWN_ITEMS: readonly SettingsItemName[] = [ADDED_EXTENSIONS_ITEM_NAME, KNOWN_EXTENSIONS_ITEM_NAME, EXTENSION_FOLDER_ITEM_NAME];

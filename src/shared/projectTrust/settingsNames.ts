@@ -25,3 +25,5 @@ export const TRUST_FOUND_ITEM_NAME = {
   label: "本体の作業場所で見つけたもの",
   words: ["ほんたいのさぎょうばしょでみつけたもの", "みつけたもの", "mitsuketamono", "found", "hooks", "plugins", "ふっく", "ぷらぐいん"],
 } as const satisfies SettingsItemName;
+/** プロジェクトの設定の「信頼」の節が自分で描く項目の並び（画面の上から順。drawnSettingsItems でこの順に登録する） */
+export const TRUST_DRAWN_ITEMS: readonly SettingsItemName[] = [TRUST_STATE_ITEM_NAME, TRUST_MCP_SERVERS_ITEM_NAME, TRUST_FOUND_ITEM_NAME];

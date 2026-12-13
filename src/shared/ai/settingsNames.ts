@@ -1,6 +1,6 @@
 // ai の設定の節と項目の名前と探す言葉（設定の登録・欄の文言・⌘K・AI の探すツールが読む）
 import type { SettingsItemName, SettingsSectionName } from "@shared/settings/settingsNames";
-import { PROVIDER_LABELS, type ProviderId } from "@shared/settings/types";
+import { PROVIDER_IDS, PROVIDER_LABELS, type ProviderId } from "@shared/settings/types";
 
 export const USAGE_SECTION_NAME = { scope: "app", id: "usage", label: "使用状況", words: ["しようじょうきょう", "shiyoujoukyou", "usage", "limits", "quota", "plan", "プラン", "しようりょう", "使用量"] } as const satisfies SettingsSectionName;
 export const CONNECTION_SECTION_NAME = { scope: "app", id: "connection", label: "接続", words: ["せつぞく", "setsuzoku", "connection", "login", "ログイン", "cli", "account", "アカウント"] } as const satisfies SettingsSectionName;
@@ -30,6 +30,8 @@ export const USAGE_SERVICE_ITEM_NAMES = {
   copilot: usageService("copilot", ["こぱいろっと", "kopairotto", "copilot", "github copilot", "しようわく", "usage"]),
   cursor: usageService("cursor", ["かーそる", "kaasoru", "cursor", "しようわく", "usage"]),
 } as const satisfies Record<ProviderId, SettingsItemName>;
+/** 「使用状況」の節が自分で描く項目の並び（画面の上から順。drawnSettingsItems でこの順に登録する） */
+export const USAGE_DRAWN_ITEMS: readonly SettingsItemName[] = [USAGE_REFRESH_ITEM_NAME, ...PROVIDER_IDS.map((p) => USAGE_SERVICE_ITEM_NAMES[p])];
 
 /** 「接続」の節が自分で描く項目（画面の上から順） */
 export const CONNECTION_RECHECK_ITEM_NAME = {
@@ -68,6 +70,13 @@ export const PROVIDER_AUTH_ITEM_NAME = {
   label: "AI のログインの仕方",
   words: ["えーあいのろぐいんのしかた", "eeainoroguinnoshikata", "ろぐいんのしかた", "roguin", "login", "api key", "apikey", "subscription", "さぶすく", "API キー", "サブスク", "えーぴーあいきー"],
 } as const satisfies SettingsItemName;
+/** 「接続」の節が自分で描く項目の並び（画面の上から順。drawnSettingsItems でこの順に登録する） */
+export const CONNECTION_DRAWN_ITEMS: readonly SettingsItemName[] = [
+  CONNECTION_RECHECK_ITEM_NAME,
+  ...PROVIDER_IDS.map((p) => CONNECTION_CARD_ITEM_NAMES[p]),
+  GITHUB_CLI_ITEM_NAME,
+  PROVIDER_AUTH_ITEM_NAME,
+];
 
 /** 「AI の既定」の節が自分で描く項目（画面の上から順） */
 export const NEW_PROJECT_PROVIDER_ITEM_NAME = {
@@ -107,6 +116,13 @@ export const EDIT_SCOPE_DEFAULT_ITEM_NAME = {
   label: "チャットの編集先を制限する",
   words: ["ちゃっとのへんしゅうさきをせいげんする", "へんしゅうさき", "henshuusaki", "edit scope", "write guard", "せいげん", "restriction"],
 } as const satisfies SettingsItemName;
+/** 「AI の既定」の節が自分で描く項目の並び（画面の上から順。drawnSettingsItems でこの順に登録する） */
+export const AI_DEFAULTS_DRAWN_ITEMS: readonly SettingsItemName[] = [
+  NEW_PROJECT_PROVIDER_ITEM_NAME,
+  ...Object.values(AI_DEFAULTS_CARD_ITEM_NAMES),
+  SANDBOX_DEFAULT_ITEM_NAME,
+  EDIT_SCOPE_DEFAULT_ITEM_NAME,
+];
 
 /** プロジェクトの設定の「AI」の節が自分で描く項目（画面の上から順。どちらも共通の設定にも出す） */
 export const PROJECT_PROVIDER_ITEM_NAME = {
@@ -126,3 +142,5 @@ export const PROJECT_AI_DEFAULTS_ITEM_NAME = {
   label: "AI の既定",
   words: ["えーあいのきてい", "きてい", "kitei", "defaults", "model", "もでる", "effort", "permission mode"],
 } as const satisfies SettingsItemName;
+/** プロジェクトの設定の「AI」の節が自分で描く項目の並び（画面の上から順。drawnSettingsItems でこの順に登録する） */
+export const PROJECT_AI_DRAWN_ITEMS: readonly SettingsItemName[] = [PROJECT_PROVIDER_ITEM_NAME, PROJECT_AI_DEFAULTS_ITEM_NAME];

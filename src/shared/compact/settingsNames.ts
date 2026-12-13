@@ -44,3 +44,7 @@ export const POST_COMPACT_PROMPT_ITEM_NAMES = {
     words: ["あっしゅくごしじ", "asshukugoshiji", "post compact", "postcompact", "after compact", "このぷろじぇくと", "this project"],
   },
 } as const satisfies Record<"app" | "project", SettingsItemName>;
+/** アプリの設定の「圧縮前・圧縮後指示」の節が自分で描く項目の並び（画面の上から順。drawnSettingsItems でこの順に登録する） */
+export const COMPACT_DRAWN_ITEMS: readonly SettingsItemName[] = [PRE_COMPACT_PROMPT_ITEM_NAMES.app, POST_COMPACT_PROMPT_ITEM_NAMES.app];
+/** プロジェクトの設定の「圧縮前・圧縮後指示」の節が自分で描く項目の並び（画面の上から順。drawnSettingsItems でこの順に登録する） */
+export const PROJECT_COMPACT_DRAWN_ITEMS: readonly SettingsItemName[] = [PRE_COMPACT_PROMPT_ITEM_NAMES.project, POST_COMPACT_PROMPT_ITEM_NAMES.project];

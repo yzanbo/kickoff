@@ -2,7 +2,7 @@
 import { ShieldCheck } from "lucide-react";
 import { drawnSettingsItems, type SettingsSectionDef } from "@/features/settings/ui";
 import { TrustSection } from "./TrustSection";
-import { TRUST_FOUND_ITEM_NAME, TRUST_MCP_SERVERS_ITEM_NAME, TRUST_SECTION_NAME, TRUST_STATE_ITEM_NAME } from "@shared/projectTrust/settingsNames";
+import { TRUST_DRAWN_ITEMS, TRUST_SECTION_NAME } from "@shared/projectTrust/settingsNames";
 
 export const projectTrustSection: SettingsSectionDef = { ...TRUST_SECTION_NAME, icon: ShieldCheck, order: 35, Component: TrustSection };
-export const projectTrustItems = drawnSettingsItems([TRUST_STATE_ITEM_NAME, TRUST_MCP_SERVERS_ITEM_NAME, TRUST_FOUND_ITEM_NAME]);
+export const projectTrustItems = drawnSettingsItems(TRUST_DRAWN_ITEMS);

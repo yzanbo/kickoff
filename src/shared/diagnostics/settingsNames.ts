@@ -32,3 +32,10 @@ export const RECENT_RECORDS_ITEM_NAME = {
   label: "最近の記録（新しい順）",
   words: ["さいきんのきろくあたらしいじゅん", "さいきんのきろく", "saikin", "recent records", "history", "profiles"],
 } as const satisfies SettingsItemName;
+/** 「診断」の節が自分で描く項目の並び（画面の上から順。drawnSettingsItems でこの順に登録する） */
+export const DIAGNOSTICS_DRAWN_ITEMS: readonly SettingsItemName[] = [
+  RECORD_PERFORMANCE_ITEM_NAME,
+  ALWAYS_RECORDED_ITEM_NAME,
+  DIAGNOSTICS_SAVE_DIR_ITEM_NAME,
+  RECENT_RECORDS_ITEM_NAME,
+];

@@ -27,3 +27,7 @@ export const SNIPPET_LIST_ITEM_NAMES = {
     words: ["ていけいぶんをついか", "ついか", "tsuika", "add snippet", "new snippet", "edit", "へんしゅう"],
   },
 } as const satisfies Record<"app" | "project", SettingsItemName>;
+/** アプリの設定の「定型文」の節が自分で描く項目の並び（画面の上から順。drawnSettingsItems でこの順に登録する） */
+export const SNIPPETS_DRAWN_ITEMS: readonly SettingsItemName[] = [SNIPPET_LIST_ITEM_NAMES.app];
+/** プロジェクトの設定の「定型文」の節が自分で描く項目の並び（画面の上から順。drawnSettingsItems でこの順に登録する） */
+export const PROJECT_SNIPPETS_DRAWN_ITEMS: readonly SettingsItemName[] = [SNIPPET_LIST_ITEM_NAMES.project];

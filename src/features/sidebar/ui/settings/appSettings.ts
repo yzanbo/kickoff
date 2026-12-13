@@ -3,10 +3,10 @@ import { PanelLeft } from "lucide-react";
 import { drawnSettingsItems, type SettingsItemDef, type SettingsSectionDef } from "@/features/settings/ui";
 import { NavRowsField } from "@/features/sidebar/ui/NavRowsField";
 import { SidebarViewSettings } from "@/features/sidebar/ui/SidebarViewSettings";
-import { NAV_ROWS_ITEM_NAME, SIDEBAR_SECTION_NAME, SIDEBAR_VIEWS_ITEM_NAME } from "@shared/sidebar/settingsNames";
+import { NAV_ROWS_ITEM_NAME, SIDEBAR_DRAWN_ITEMS, SIDEBAR_SECTION_NAME } from "@shared/sidebar/settingsNames";
 
 export const sidebarSection: SettingsSectionDef = { ...SIDEBAR_SECTION_NAME, icon: PanelLeft, order: 30, Component: SidebarViewSettings };
-export const sidebarItems = drawnSettingsItems([SIDEBAR_VIEWS_ITEM_NAME]);
+export const sidebarItems = drawnSettingsItems(SIDEBAR_DRAWN_ITEMS);
 
 // サイドバーのビュー（⚙ のポップオーバーの見え方の組）には入れない（ビューを替えるたびに上の行が出たり消えたりして分かりにくい）ので、節「サイドバー」でなく「表示」に置く
 export const navRowsItem: SettingsItemDef = { ...NAV_ROWS_ITEM_NAME, order: 180, Component: NavRowsField };

@@ -80,3 +80,16 @@ export const AI_WRITE_OTHER_PROJECTS_ITEM_NAME = {
   label: AI_WRITE_SETTING_LABELS.ai_write_other_projects,
   words: ["きょうつうのちゃっとがほかのぷろじぇくとにかくとき", "きょうつう", "kyoutsuu", "common chat", "other projects", "write", "approval"],
 } as const satisfies SettingsItemName;
+/** 「チャット」の節が自分で描く項目の並び（画面の上から順。drawnSettingsItems でこの順に登録する） */
+export const CHATS_DRAWN_ITEMS: readonly SettingsItemName[] = [
+  READ_TIMING_ITEM_NAME,
+  AUTO_ARCHIVE_ITEM_NAME,
+  AUTO_RESUME_ITEM_NAME,
+  CLOSE_ACTION_ITEM_NAME,
+  CONFIRM_ARCHIVE_ITEM_NAME,
+  CONFIRM_RESTORE_ITEM_NAME,
+  CONFIRM_DELETE_ITEM_NAME,
+  BUSY_WORKPLACE_ITEM_NAME,
+  AI_CREATE_CHAT_ITEM_NAME,
+  AI_WRITE_OTHER_PROJECTS_ITEM_NAME,
+];

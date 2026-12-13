@@ -4,16 +4,9 @@ import { drawnSettingsItems, type SettingsItemDef, type SettingsSectionDef } fro
 import { NoteSettings } from "./NoteSettings";
 import { NoteOpenField } from "./DisplayFields";
 import { CommonNotesTrash } from "./CommonNotesTrash";
-import {
-  COMMON_NOTES_DIR_ITEM_NAME,
-  COMMON_NOTES_TRASH_ITEM_NAME,
-  CONFIRM_NOTE_TRASH_ITEM_NAME,
-  NOTE_OPEN_ITEM_NAME,
-  NOTES_SAVE_DIR_ITEM_NAME,
-  NOTES_SECTION_NAME,
-} from "@shared/notes/settingsNames";
+import { COMMON_NOTES_TRASH_ITEM_NAME, NOTE_OPEN_ITEM_NAME, NOTES_DRAWN_ITEMS, NOTES_SECTION_NAME } from "@shared/notes/settingsNames";
 
 export const notesSection: SettingsSectionDef = { ...NOTES_SECTION_NAME, icon: StickyNote, order: 90, Component: NoteSettings };
-export const notesItems = drawnSettingsItems([NOTES_SAVE_DIR_ITEM_NAME, COMMON_NOTES_DIR_ITEM_NAME, CONFIRM_NOTE_TRASH_ITEM_NAME]);
+export const notesItems = drawnSettingsItems(NOTES_DRAWN_ITEMS);
 export const noteOpenItem: SettingsItemDef = { ...NOTE_OPEN_ITEM_NAME, order: 160, Component: NoteOpenField };
 export const commonNotesTrashItem: SettingsItemDef = { ...COMMON_NOTES_TRASH_ITEM_NAME, order: 35, Component: CommonNotesTrash };

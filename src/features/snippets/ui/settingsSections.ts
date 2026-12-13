@@ -2,7 +2,7 @@
 import { MessageSquareQuote } from "lucide-react";
 import { drawnSettingsItems, type SettingsSectionDef } from "@/features/settings/ui";
 import { SnippetSettings } from "./SnippetSettings";
-import { PROJECT_SNIPPETS_SECTION_NAME, SNIPPET_LIST_ITEM_NAMES } from "@shared/snippets/settingsNames";
+import { PROJECT_SNIPPETS_DRAWN_ITEMS, PROJECT_SNIPPETS_SECTION_NAME } from "@shared/snippets/settingsNames";
 
 export const projectSnippetsSection: SettingsSectionDef = { ...PROJECT_SNIPPETS_SECTION_NAME, icon: MessageSquareQuote, order: 50, Component: SnippetSettings };
-export const projectSnippetsItems = drawnSettingsItems([SNIPPET_LIST_ITEM_NAMES.project]);
+export const projectSnippetsItems = drawnSettingsItems(PROJECT_SNIPPETS_DRAWN_ITEMS);

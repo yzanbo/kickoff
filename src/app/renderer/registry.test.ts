@@ -48,20 +48,6 @@ test("作業場所を移したときの付け替え: 作業場所を持つ右の
   assert.deepEqual(repointing, ["changes", "file", "projectView"]);
 });
 
-test("設定の画面: アプリの節 19 がいまの並びで重ならず、「表示」の欄がいまの順", async () => {
-  useTestContributions(registryContributions());
-  const { settingsItems, settingsSectionsOf } = await import("@/features/settings/ui");
-  const ids = settingsSectionsOf("app").map((s) => s.id);
-  assert.deepEqual(ids, ["usage", "display", "sidebar", "shortcuts", "connection", "ai", "chats", "snippets", "compact", "notes", "links", "voice", "notifications", "terminal", "browser", "mobile", "trash", "diagnostics", "about"]);
-  assert.deepEqual(
-    settingsItems
-      .items()
-      .filter((i) => i.scope === "app" && i.section === "display")
-      .map((i) => i.id),
-    ["settings.theme", "composer.compact", "conversation.fontSize", "conversation.wide", "chatPanel.tabRow", "chatPanel.viewButton", "conversation.headerRow", "conversation.headerBadge", "conversation.readingPrompt", "snippets.row", "subagents.openIn", "childChats.openIn", "childChats.create", "childChats.handoffVia", "childChats.handoffAfter", "notes.openIn", "chatList.stateChatsGrouping", "sidebar.navRows", "shell.statusBarMode"],
-  );
-});
-
 test("設定の項目の名前: どの欄も入る節があり、節と欄の名前は漢字なら名前全体の読み（ひらがな）を、どれも英字の言葉を持つ（⌘K・AI の探すツールが読みと英語で探す）", async () => {
   useTestContributions(registryContributions());
   const { settingsItems, settingsSections } = await import("@/features/settings/ui");

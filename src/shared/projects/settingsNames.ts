@@ -64,5 +64,16 @@ export const DELETE_PROJECT_ITEM_NAME = {
   label: "プロジェクトを削除",
   words: ["ぷろじぇくとをさくじょ", "さくじょ", "sakujo", "delete project", "remove project", "trash", "ごみばこ"],
 } as const satisfies SettingsItemName;
+/** プロジェクトの設定の「基本情報」「参照資料」「削除」の節が自分で描く項目の並び（節の順・節の中は画面の上から順。drawnSettingsItems でこの順に 1 つの並びとして登録する） */
+export const PROJECT_SETTINGS_DRAWN_ITEMS: readonly SettingsItemName[] = [
+  PROJECT_NAME_ITEM_NAME,
+  PROJECT_DESCRIPTION_ITEM_NAME,
+  PROJECT_FOLDER_ITEM_NAME,
+  PROJECT_ICON_ITEM_NAME,
+  PROJECT_COLOR_ITEM_NAME,
+  PROJECT_TAGS_ITEM_NAME,
+  ADD_REFERENCE_ITEM_NAME,
+  DELETE_PROJECT_ITEM_NAME,
+];
 /** アプリの設定の「ゴミ箱と整理」の欄 */
 export const TRASHED_PROJECTS_ITEM_NAME = { scope: "app", section: "trash", id: "projects-trashed", label: "ゴミ箱のプロジェクト", words: ["ごみばこのぷろじぇくと", "gomibako", "trash", "trashed", "projects"] } as const satisfies SettingsItemName;

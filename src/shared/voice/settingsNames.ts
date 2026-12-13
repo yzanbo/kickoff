@@ -53,3 +53,13 @@ export const VOICE_SPEECH_ITEM_NAME = {
   label: "読み上げ（音声モード）",
   words: ["よみあげおんせいもーど", "よみあげ", "yomiage", "voice mode", "text to speech", "tts", "こえ", "はやさ"],
 } as const satisfies SettingsItemName;
+/** 「音声入力」の節が自分で描く項目の並び（画面の上から順。drawnSettingsItems でこの順に登録する） */
+export const VOICE_DRAWN_ITEMS: readonly SettingsItemName[] = [
+  VOICE_ENABLED_ITEM_NAME,
+  VOICE_PROVIDER_ITEM_NAME,
+  VOICE_LANGUAGE_ITEM_NAME,
+  VOICE_LOCAL_SETUP_ITEM_NAME,
+  VOICE_MACOS_SETUP_ITEM_NAME,
+  VOICE_OPENAI_SETUP_ITEM_NAME,
+  VOICE_SPEECH_ITEM_NAME,
+];

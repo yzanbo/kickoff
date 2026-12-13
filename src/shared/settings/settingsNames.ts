@@ -51,10 +51,11 @@ const isName = (v: unknown): v is SettingsSectionName | SettingsItemName =>
 
 /**
  * 設定の名前のモジュール（src/shared/<機能>/settingsNames.ts の書き出し）から、節と欄を集める（名前 1 つの定数と、名前の表の定数のどちらも読む。欄は section を持つもの）。
+ * 節が自分で描く項目の並びの配列（…_DRAWN_ITEMS）は、同じ名前をもう一度持つので読まない。
  * AI の探すツールに渡す束（src/app/shared/paletteNames.ts）と、設定の登録と合うかのテストが同じ集め方をする
  */
 export function settingsNamesIn(modules: readonly Record<string, unknown>[]): { sections: SettingsSectionName[]; items: SettingsItemName[] } {
-  const names = modules.flatMap((m) => Object.values(m).flatMap((v) => (isName(v) ? [v] : typeof v === "object" && v !== null ? Object.values(v).filter(isName) : [])));
+  const names = modules.flatMap((m) => Object.values(m).flatMap((v) => (isName(v) ? [v] : typeof v === "object" && v !== null && !Array.isArray(v) ? Object.values(v).filter(isName) : [])));
   return { sections: names.filter((n) => !("section" in n)), items: names.filter((n): n is SettingsItemName => "section" in n) };
 }
 
@@ -123,3 +124,11 @@ export const EDITOR_KEYS_ITEM_NAME = {
   label: "エディタの専用のキー",
   words: ["えでぃたのせんようのきー", "えでぃた", "editaa", "editor keys", "monaco", "codemirror", "かえられない"],
 } as const satisfies SettingsItemName;
+/** 「ショートカット」の節が自分で描く項目の並び（画面の上から順。drawnSettingsItems でこの順に登録する） */
+export const SHORTCUTS_DRAWN_ITEMS: readonly SettingsItemName[] = [
+  SHORTCUT_EXPORT_ITEM_NAME,
+  SHORTCUT_IMPORT_ITEM_NAME,
+  SHORTCUT_SEARCH_ITEM_NAME,
+  SHORTCUT_RESET_ALL_ITEM_NAME,
+  EDITOR_KEYS_ITEM_NAME,
+];

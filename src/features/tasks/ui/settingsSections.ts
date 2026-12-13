@@ -2,8 +2,7 @@
 import { ClipboardList } from "lucide-react";
 import { drawnSettingsItems, type SettingsSectionDef } from "@/features/settings/ui";
 import { TaskPromptSettings } from "./settings/TaskPromptSettings";
-import { TASK_PROMPT_ITEM_NAMES, TASK_PROMPT_SECTION_NAME } from "@shared/tasks/settingsNames";
-import { TASK_PROMPT_KINDS } from "@shared/tasks/prompts";
+import { TASK_PROMPT_DRAWN_ITEMS, TASK_PROMPT_SECTION_NAME } from "@shared/tasks/settingsNames";
 
 export const projectTaskPromptSection: SettingsSectionDef = { ...TASK_PROMPT_SECTION_NAME, icon: ClipboardList, order: 65, Component: TaskPromptSettings };
-export const projectTaskPromptItems = drawnSettingsItems(TASK_PROMPT_KINDS.map((kind) => TASK_PROMPT_ITEM_NAMES[kind]));
+export const projectTaskPromptItems = drawnSettingsItems(TASK_PROMPT_DRAWN_ITEMS);

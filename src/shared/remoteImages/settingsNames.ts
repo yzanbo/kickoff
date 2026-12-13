@@ -25,3 +25,5 @@ export const TRUSTED_LINK_DOMAINS_ITEM_NAME = {
   label: "確認せずに開くドメイン",
   words: ["かくにんせずにひらくどめいん", "どめいん", "domein", "trusted domains", "domain", "allowlist", "こんごかくにんしない"],
 } as const satisfies SettingsItemName;
+/** 「リンクと画像」の節が自分で描く項目の並び（画面の上から順。drawnSettingsItems でこの順に登録する） */
+export const LINKS_DRAWN_ITEMS: readonly SettingsItemName[] = [LINK_OPEN_IN_ITEM_NAME, EXTERNAL_BROWSER_ITEM_NAME, TRUSTED_LINK_DOMAINS_ITEM_NAME];

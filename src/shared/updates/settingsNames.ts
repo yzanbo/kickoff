@@ -25,3 +25,5 @@ export const CHECK_UPDATES_ITEM_NAME = {
   label: "アップデートを確認",
   words: ["あっぷでーとをかくにん", "かくにん", "kakunin", "check for updates", "update", "こうしん", "upgrade"],
 } as const satisfies SettingsItemName;
+/** 「Kickoff について」の節が自分で描く項目の並び（画面の上から順。drawnSettingsItems でこの順に登録する） */
+export const ABOUT_DRAWN_ITEMS: readonly SettingsItemName[] = [APP_VERSION_ITEM_NAME, AUTO_CHECK_UPDATES_ITEM_NAME, CHECK_UPDATES_ITEM_NAME];

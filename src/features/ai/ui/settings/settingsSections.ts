@@ -2,10 +2,7 @@
 import { Bot } from "lucide-react";
 import { drawnSettingsItems, type SettingsSectionDef } from "@/features/settings/ui";
 import { ProjectAiSection } from "./ProjectAiSection";
-import { PROJECT_AI_DEFAULTS_ITEM_NAME, PROJECT_AI_SECTION_NAME, PROJECT_PROVIDER_ITEM_NAME } from "@shared/ai/settingsNames";
+import { PROJECT_AI_DRAWN_ITEMS, PROJECT_AI_SECTION_NAME } from "@shared/ai/settingsNames";
 
 export const projectAiSection: SettingsSectionDef = { ...PROJECT_AI_SECTION_NAME, icon: Bot, order: 30, Component: ProjectAiSection };
-export const projectAiItems = drawnSettingsItems([
-  PROJECT_PROVIDER_ITEM_NAME,
-  PROJECT_AI_DEFAULTS_ITEM_NAME,
-]);
+export const projectAiItems = drawnSettingsItems(PROJECT_AI_DRAWN_ITEMS);

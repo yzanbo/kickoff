@@ -35,7 +35,7 @@ export interface SettingsItemDef extends SettingsItemName {
   Component?: ComponentType<SettingsPartProps>;
 }
 
-/** 節が自分で描く欄の登録（Component を持たない。並びは渡した順で、⌘K の行の並びにだけ使う） */
+/** 節が自分で描く欄の登録（Component を持たない。渡すのは持ち主の settingsNames.ts の画面の上から順の配列 …_DRAWN_ITEMS で、並びは ⌘K の行の並びにだけ使う） */
 export const drawnSettingsItems = (names: readonly SettingsItemName[]): SettingsItemDef[] => names.map((n, i) => ({ ...n, order: i }));
 
 /**
