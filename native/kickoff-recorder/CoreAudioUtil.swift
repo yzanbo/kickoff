@@ -44,16 +44,16 @@ func defaultDevice(_ selector: AudioObjectPropertySelector) -> AudioObjectID? {
 func deviceUID(_ device: AudioObjectID) -> String? { readString(device, kAudioDevicePropertyDeviceUID) }
 func deviceName(_ device: AudioObjectID) -> String { readString(device, kAudioObjectPropertyName) ?? "名前のない装置" }
 
-/// 装置の入力の束の数（まとめの装置では、子の装置の入力の束がこの数ずつ並ぶ）
-func inputBufferCount(_ device: AudioObjectID) -> Int {
+/// 装置の入力の束ごとのチャンネルの数（まとめの装置では、子の装置の入力の束がこの並びのまま続き、タップの束が最後に付く）
+func inputChannels(_ device: AudioObjectID) -> [Int] {
   var address = propertyAddress(kAudioDevicePropertyStreamConfiguration, kAudioObjectPropertyScopeInput)
   var size: UInt32 = 0
-  guard AudioObjectGetPropertyDataSize(device, &address, 0, nil, &size) == noErr, size > 0 else { return 0 }
+  guard AudioObjectGetPropertyDataSize(device, &address, 0, nil, &size) == noErr, size > 0 else { return [] }
   let raw = UnsafeMutableRawPointer.allocate(byteCount: Int(size), alignment: MemoryLayout<AudioBufferList>.alignment)
   defer { raw.deallocate() }
-  guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, raw) == noErr else { return 0 }
+  guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, raw) == noErr else { return [] }
   let list = UnsafeMutableAudioBufferListPointer(raw.assumingMemoryBound(to: AudioBufferList.self))
-  return list.filter { $0.mNumberChannels > 0 }.count
+  return list.map { Int($0.mNumberChannels) }
 }
 
 /// 音を扱うプロセス（Core Audio のプロセスの一覧。バンドル ID・マイクと出力を使っているかは許可なしで読める）

@@ -47,6 +47,9 @@ struct Timings {
   var fallbackSilence = 180.0
   /// 録るプロセスが音を出しているのにタップが全くの 0 のまま続いたら、許可がない見込みと知らせる
   var silentTap = 10.0
+  /// まとめの装置を動かして（作り直して）から初めの音を待つ。許可があれば 0.1 秒ほどで届く。
+  /// タップを入れて届かなければ許可が効いていないので、マイクだけに切り替える（待った間は 0 で埋まるので長くしない）
+  var firstAudio = 5.0
   /// 区切りの短い側・長さの上限・上限のときにいちばん小さい所を探す最後の秒数
   var segmentMin = 15.0
   var segmentMax = 30.0
@@ -66,6 +69,7 @@ struct Timings {
       case "fallbackAfter": fallbackAfter = value
       case "fallbackSilence": fallbackSilence = value
       case "silentTap": silentTap = value
+      case "firstAudio": firstAudio = value
       case "segmentMin": segmentMin = value
       case "segmentMax": segmentMax = value
       case "quietSearch": quietSearch = value

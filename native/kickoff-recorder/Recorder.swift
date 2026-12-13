@@ -27,6 +27,8 @@ final class Recorder {
   var tapZeroSince: Double?
   /// タップから 0 でない音が一度でも来たか（来ていれば Mac の音の許可はある）
   var tapHeardSound = false
+  /// タップを入れたまとめの装置から、音が一度でも届いたか（届いていれば、あとで止まっても許可ではなく装置の都合と見る）
+  var tapDelivered = false
   /// 音が来ないので続けて作り直した回数
   var deviceLostRebuilds = 0
   var appProcesses: [AudioProcess] = []
@@ -68,7 +70,7 @@ final class Recorder {
     }
     try capture.start(processes: appProcesses.map(\.id).sorted())
     state.micName = capture.micDevice.map(deviceName)
-    log("録り始めた: 音の装置 \(capture.deviceRate)Hz マイク \(state.micName ?? "なし") 録る音 \(options.source.json)")
+    log("録り始めた: 音の装置 \(capture.deviceRate)Hz マイク \(state.micName ?? "なし") 録る音 \(options.source.json) / \(capture.stats.summary)")
     server.onAuthenticated = { [unowned self] client, hello in
       log("つながった: \(client.role) バージョン \(hello["version"] ?? "?")")
       server.send(client, ["type": "welcome", "version": protocolVersion, "state": stateJson()])
@@ -146,9 +148,22 @@ final class Recorder {
     let began = Date()
     do {
       try capture.rebuild(cause: cause) { drain() }
-      log("まとめの装置を作り直した（\(cause)）: \(Int(Date().timeIntervalSince(began) * 1000))ms \(capture.deviceRate)Hz")
+      log("まとめの装置を作り直した（\(cause)）: \(Int(Date().timeIntervalSince(began) * 1000))ms \(capture.deviceRate)Hz / \(capture.stats.summary)")
     } catch {
       log("まとめの装置を作り直せない: \(error)")
+      state.error = "\(error)"
+      stop("error")
+    }
+  }
+
+  /// Mac の音をあきらめてマイクだけで録る（作り直せなければ保存して止める）
+  func dropTap() {
+    do {
+      try capture.dropTap { drain() }
+      log("マイクだけで録り直した: \(capture.deviceRate)Hz / \(capture.stats.summary)")
+      notice("no_system_audio", "no_callbacks")
+    } catch {
+      log("マイクだけで録り直せない: \(error)")
       state.error = "\(error)"
       stop("error")
     }
@@ -169,7 +184,7 @@ final class Recorder {
   /// 保存して止める。merge が false なら .m4a にまとめない（Mac の終了・眠り。時間がないので、次に Kickoff を開いたときに merge でまとめる）
   func stop(_ reason: String, merge: Bool = true) {
     guard state.state == "recording" else { return }
-    log("止める: \(reason)")
+    log("止める: \(reason) / \(capture.stats.summary)")
     state.state = "finishing"
     state.stopReason = reason
     timer?.cancel()

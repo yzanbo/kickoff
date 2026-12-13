@@ -34,8 +34,8 @@ final class Capture {
   private static let maxGapSeconds = 30.0
 
   let ring = SampleRing(capacityFrames: 96_000 * 20)
-  /// タップを使うか（Mac の音すべて・選んだアプリ）と、Mac の音すべてか
-  let wantsTap: Bool
+  /// タップを使うか（Mac の音すべて・選んだアプリ）と、Mac の音すべてか。Mac の音が届かずにタップを外したら false
+  private(set) var wantsTap: Bool
   let global: Bool
   private(set) var deviceRate: Double = 48_000
   private(set) var micDevice: AudioObjectID?
@@ -58,9 +58,8 @@ final class Capture {
   private var gapCause = ""
   private let gapLock = OSAllocatedUnfairLock()
   private var gaps: [CaptureGap] = []
-  /// 最後に音が届いた時刻（mach_absolute_time。装置が消えたのを見分ける）
-  private(set) var lastCallbackHostTime: UInt64 = 0
-  private(set) var layout = ""
+  /// 音が届いているかと、届かないときにどこで止まっているか
+  let stats = CaptureStats()
 
   init(wantsTap: Bool, global: Bool) {
     self.wantsTap = wantsTap
@@ -88,6 +87,23 @@ final class Capture {
     beforeStart()
     gapFromHostTime = lastEndHostTime
     gapCause = cause
+    try createAggregate()
+  }
+
+  /// タップを外し、マイクだけで録り直す。Mac の音を録る許可が効いていないと、macOS は無音も渡さず、同じまとめの装置のマイクも止まるため。
+  /// 待っていた間は、作り直したあとの初めの音で 0 で埋める（録音の時刻を Mac の時計に合わせたままにする）
+  func dropTap(beforeStart: () -> Void) throws {
+    let waitedFrom = stats.builtHostTime
+    destroyAggregate()
+    if tap != kAudioObjectUnknown {
+      AudioHardwareDestroyProcessTap(tap)
+      tap = AudioObjectID(kAudioObjectUnknown)
+    }
+    wantsTap = false
+    tapProcesses = []
+    beforeStart()
+    gapFromHostTime = waitedFrom
+    gapCause = "no_system_audio"
     try createAggregate()
   }
 
@@ -189,13 +205,13 @@ final class Capture {
       guard let output = defaultDevice(kAudioHardwarePropertyDefaultSystemOutputDevice), let outputUID = deviceUID(output) else { throw CaptureError.noOutputDevice }
       mainUID = outputUID
       subDevices.append([kAudioSubDeviceUIDKey: outputUID])
-      var index = inputBufferCount(output)
+      var index = inputChannels(output).count
       if let mic, let micUID {
         if micUID == outputUID {
           micBuffer = index > 0 ? 0 : nil
         } else {
           subDevices.append([kAudioSubDeviceUIDKey: micUID, kAudioSubDeviceDriftCompensationKey: true])
-          let count = inputBufferCount(mic)
+          let count = inputChannels(mic).count
           micBuffer = count > 0 ? index : nil
           index += count
         }
@@ -227,16 +243,18 @@ final class Capture {
     micDevice = micBuffer == nil ? nil : mic
     deviceRate = readProperty(id, kAudioDevicePropertyNominalSampleRate, Float64(48_000))
     expectedSampleTime = -1
-    layout = ""
+    // 束の位置は子の装置の並びから決めるので、まとめの装置が実際に持つ束の並びと組み立てを残す（合わないと片方が録れない）
+    let names = readObjectList(id, kAudioAggregateDevicePropertyActiveSubDeviceList).map(deviceName)
+    stats.reset(composition: "時計の元 \(mainUID == micUID ? "マイク" : "出力") 子 \(names) 束 \(inputChannels(id)) マイクの束 \(micBuffer.map(String.init) ?? "なし") タップの束 \(tapBuffer.map(String.init) ?? "なし")")
     AudioDeviceCreateIOProcIDWithBlock(&ioProc, id, nil) { [unowned self] _, input, time, _, _ in
       self.receive(input, time)
     }
+    stats.builtHostTime = mach_absolute_time()
     let started = AudioDeviceStart(id, ioProc)
     guard started == noErr else {
       destroyAggregate()
       throw CaptureError.start(started)
     }
-    lastCallbackHostTime = mach_absolute_time()
   }
 
   private func destroyAggregate() {
@@ -257,7 +275,7 @@ final class Capture {
   /// 音の装置のスレッド。左右を輪に書き、途切れは 0 で埋める
   private func receive(_ input: UnsafePointer<AudioBufferList>, _ time: UnsafePointer<AudioTimeStamp>) {
     let buffers = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input))
-    if layout.isEmpty { layout = buffers.map { "\($0.mNumberChannels)ch" }.joined(separator: ",") }
+    stats.called(buffers)
     func channel(_ index: Int?) -> (UnsafePointer<Float>, Int, Int)? {
       guard let index, index < buffers.count, let data = buffers[index].mData, buffers[index].mNumberChannels > 0 else { return nil }
       let stride = Int(buffers[index].mNumberChannels)
@@ -266,7 +284,10 @@ final class Capture {
     let mic = channel(micBuffer)
     let app = channel(tapBuffer)
     let frames = min(mic?.2 ?? Int.max, app?.2 ?? Int.max)
-    guard frames != Int.max, frames > 0 else { return }
+    guard frames != Int.max, frames > 0 else {
+      stats.unmatched += 1
+      return
+    }
     let stamp = time.pointee
     let hasHost = stamp.mFlags.contains(.hostTimeValid)
     if gapFromHostTime != 0, hasHost, stamp.mHostTime > gapFromHostTime {
@@ -288,6 +309,6 @@ final class Capture {
     expectedSampleTime = stamp.mSampleTime + Double(frames)
     if hasHost { lastEndHostTime = stamp.mHostTime + UInt64(Double(frames) / deviceRate * hostTicksPerSecond) }
     ring.write(mic: mic?.0, micStride: mic?.1 ?? 1, app: app?.0, appStride: app?.1 ?? 1, frames: frames)
-    lastCallbackHostTime = mach_absolute_time()
+    stats.wrote()
   }
 }

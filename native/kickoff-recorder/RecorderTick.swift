@@ -19,11 +19,21 @@ extension Recorder {
     }
     for action in watchers.update(watchInput(now)) { perform(action) }
     guard state.state == "recording" else { return }
-    // 装置が消えた（出力の装置を抜いたなど）と見えたら作り直す。作り直しても音が来なければ、保存して止める
-    let silentFor = Double(mach_absolute_time() - capture.lastCallbackHostTime) / hostTicksPerSecond
-    if silentFor < 0.5 { deviceLostRebuilds = 0 }
-    if silentFor > 2 {
+    // 装置が消えた（出力の装置を抜いたなど）と見えたら作り直す。作り直しても音が来なければ、保存して止める。
+    // 初めの音は少し長く待つ（短く見切って作り直すと待ちが始めからになり、いつまでも録れない）。数え直すのは本当に音が書けたときだけ
+    let silentFor = capture.stats.silentSeconds
+    if capture.stats.deliversAudio && silentFor < 0.5 { deviceLostRebuilds = 0 }
+    if capture.wantsTap && capture.stats.deliversAudio { tapDelivered = true }
+    if silentFor > (capture.stats.deliversAudio ? 2 : options.timings.firstAudio) {
+      // タップを入れてから 1 度も音が来ないのは、Mac の音を録る許可が効いていないとき（一覧でオンでも、許可の主が違うと効かない）。
+      // マイクだけに切り替えて録り続け、許可を確かめる知らせを出す
+      if capture.wantsTap && !tapDelivered {
+        log("Mac の音が届かないので、マイクだけで録り直す: \(capture.stats.summary)")
+        dropTap()
+        return
+      }
       deviceLostRebuilds += 1
+      log("音が届かない: \(capture.stats.summary)")
       guard deviceLostRebuilds <= 3 else {
         state.error = "no_audio"
         stop("error")
