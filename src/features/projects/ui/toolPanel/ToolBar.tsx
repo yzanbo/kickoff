@@ -10,7 +10,7 @@ import { MenuSeparator } from "@/foundation/ui/kit/menuParts";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { storage } from "@/features/projects/ui/storage";
-import { canPopOut, closeTab, focusedPane, panelKey, popOutTab, setPanelOpen, usePanelState } from "@/features/panel/ui";
+import { canPopOut, focusedPane, panelKey, popOutTab, setPanelOpen, usePanelState } from "@/features/panel/ui";
 import { toolBarOrderGroups, availableProjectViews, projectViewOf, type ProjectViewBadge, type ProjectViewBadgeProps, type ProjectViewDef } from "@/features/projects/ui/projectViews";
 import { useProjects } from "@/features/projects/ui/stores/projects";
 import { useToolBarOrder } from "./useToolBarOrder";
@@ -186,7 +186,7 @@ export function ToolBar({ projectId, position, open, held = false, inWindow = fa
   const openWindow = (v: ToolView) => {
     const way = windowableOf(v);
     const def = projectViewOf(v);
-    if (way === "tab" && shownBrowserTab !== null) popOutTab({ key: sideKey, closeTab: (key, opts) => closeTab(sideKey, key, opts) }, shownBrowserTab);
+    if (way === "tab" && shownBrowserTab !== null) popOutTab(sideKey, shownBrowserTab);
     else if (way === "view" && def && project) openViewWindow(project, def);
   };
   const tabState = (v: ToolView) => {

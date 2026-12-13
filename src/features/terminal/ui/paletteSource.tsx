@@ -7,8 +7,7 @@ import { SquareTerminal } from "lucide-react";
 import type { Project } from "@shared/projects/types";
 import { canPopout } from "@/foundation/ui/navigation/popout";
 import { focusWindow, useOpenPopouts } from "@/foundation/ui/navigation/openPopouts";
-import { navigate } from "@/foundation/ui/navigation/router";
-import { allPanels, closeTab, isPanelMounted, ownsPanel, panelScreen, parsePanelKey, popOutTab, setPanelOpen, showTab, subscribePanels, terminalTitle, type TerminalTarget } from "@/features/panel/ui";
+import { allPanels, ownsPanel, parsePanelKey, popOutTab, showPanelTab, subscribePanels, terminalTitle, type TerminalTarget } from "@/features/panel/ui";
 import { EMPTY_ROWS, type PaletteItem, type PaletteSection } from "@/features/palette/ui";
 import { recentRowParts, useProjectRecents, useWindowProject } from "@/features/projects/ui";
 import { isDesktopApp } from "./native";
@@ -38,16 +37,10 @@ function useTerminalWindows(): TerminalWindow[] {
   return useOpenPopouts().flatMap(({ id, route }) => (route.kind === "terminal" ? [{ window: id, terminal: shownTerminal(route) }] : []));
 }
 
-/** ↵: ターミナルのある所で前に出す（下のパネルは、画面に出ていなければその欄の画面へ移ってから） */
+/** ↵: ターミナルのある所で前に出す（下のパネルは、画面に出ていなければその欄の画面へ移ってから。下書きのタブを開くのと同じ showPanelTab） */
 function revealTerminal({ terminal, place }: PlacedTerminal): void {
-  if (place.kind === "window") {
-    focusWindow(place.window);
-    return;
-  }
-  const screen = isPanelMounted(place.panel) ? undefined : panelScreen(place.panel);
-  if (screen) navigate(screen);
-  setPanelOpen(place.panel, true);
-  showTab(place.panel, terminal.key);
+  if (place.kind === "window") focusWindow(place.window);
+  else showPanelTab(place.panel, terminal.key);
 }
 
 /** ターミナルの 1 行（名前はタブの名前。右にある所とフォルダ（決まったコマンドのタブはそのコマンド）） */
@@ -62,7 +55,7 @@ function terminalRow(project: Project, placed: PlacedTerminal, recent: boolean):
     icon: <SquareTerminal size={15} aria-hidden />,
     recent: terminalRecentRef(project.id, terminal.key),
     run: () => revealTerminal(placed),
-    ...(place.kind === "bottom" && canPopout() ? { openInWindow: () => popOutTab({ key: place.panel, closeTab: (k, opts) => closeTab(place.panel, k, opts) }, terminal.key) } : {}),
+    ...(place.kind === "bottom" && canPopout() ? { openInWindow: () => popOutTab(place.panel, terminal.key) } : {}),
     ...(recent ? recentRowParts(project) : {}),
   };
 }

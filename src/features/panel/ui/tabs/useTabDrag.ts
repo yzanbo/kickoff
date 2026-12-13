@@ -98,7 +98,7 @@ export function useTabDrag(panel: PanelController) {
         // ウィンドウの外で離した: 別ウィンドウで開く（開けないタブは何もしない）。新しいウィンドウの最初のタブが、離したときのタブの位置にぴったり重なるように置く
         const end = { clientX: e.clientX, clientY: e.clientY, dropEffect: e.dataTransfer.dropEffect };
         if (endedOutsideWindow(end, { width: window.innerWidth, height: window.innerHeight }))
-          popOutTab(panel, key, { x: e.screenX - grab.x, y: e.screenY - grab.y });
+          popOutTab(panel.key, key, { x: e.screenX - grab.x, y: e.screenY - grab.y });
       },
     }),
     /**

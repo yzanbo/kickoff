@@ -8,7 +8,7 @@ import { canPopout } from "@/foundation/ui/navigation/popout";
 import { routeProjectId, useRoute } from "@/foundation/ui/navigation/router";
 import { useWindowPlace } from "@/foundation/ui/navigation/windowPlace";
 import { readSetting } from "@/foundation/ui/storage";
-import { canPopOut, closeTab, focusedPane, panelKey, panelStateOf, popOutTab, sidePanelsHandedOut, subscribePanels, usePanelOpen } from "@/features/panel/ui";
+import { canPopOut, focusedPane, panelKey, panelStateOf, popOutTab, sidePanelsHandedOut, subscribePanels, usePanelOpen } from "@/features/panel/ui";
 import { useExistingProject, useFallbackProject, useIsCommonProject } from "@/features/projects/ui/currentProject";
 import { availableProjectViews, projectViewOf, toolBarOrderGroups } from "@/features/projects/ui/projectViews";
 import { storage } from "@/features/projects/ui/storage";
@@ -105,8 +105,7 @@ export function viewWindowOpener(
   if (!def || !canPopout()) return undefined;
   if (canOpenViewWindow(def)) return () => openViewWindow(project, def, request);
   if (browserTab === null) return undefined;
-  const sideKey = panelKey("side", project.id);
-  return () => popOutTab({ key: sideKey, closeTab: (key, opts) => closeTab(sideKey, key, opts) }, browserTab);
+  return () => popOutTab(panelKey("side", project.id), browserTab);
 }
 
 /**

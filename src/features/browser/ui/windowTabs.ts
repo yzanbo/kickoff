@@ -10,7 +10,7 @@ import { useOpenPopouts, windowIsOpen } from "@/foundation/ui/navigation/openPop
 import { MAIN_WINDOW_ID, thisWindowId } from "@/foundation/ui/navigation/windowId";
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
 import type { AppHost } from "@/foundation/ui/shell/points";
-import { closeTab, isSidePanel, ownsPanel, panelStateOf, peekPanel, popOutTab, projectOfPanel, setPanelOpen, showTab, sidePanelsHandedOut, subscribePanels, tabWindowPanel, type PanelTab } from "@/features/panel/ui";
+import { isSidePanel, ownsPanel, panelStateOf, peekPanel, popOutTab, projectOfPanel, showTab, sidePanelsHandedOut, subscribePanels, tabWindowPanel, type PanelTab } from "@/features/panel/ui";
 import type { BrowserWindowTabs, SharedBrowserTab } from "./browserPaletteModel";
 
 type BrowserTab = Extract<PanelTab, { kind: "browser" }>;
@@ -63,12 +63,9 @@ function actOnOwnedTab(panel: string, key: string, popOut: boolean): boolean {
   if (!ownsPanel(panel)) return false;
   const state = isSidePanel(panel) ? panelStateOf(panel) : peekPanel(panel);
   if (!state?.tabs.some((t) => t.key === key)) return false;
-  if (popOut) {
-    popOutTab({ key: panel, closeTab: (k, opts) => closeTab(panel, k, opts) }, key);
-    return true;
-  }
-  setPanelOpen(panel, true);
-  showTab(panel, key);
+  // タブがあるのは確かめたので、showTab だけで欄も開く
+  if (popOut) popOutTab(panel, key);
+  else showTab(panel, key);
   return true;
 }
 
