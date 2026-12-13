@@ -58,7 +58,7 @@ export function changeAsTool(change: FileUpdateChange): { name: string; input: R
 }
 
 /** 項目が始まった（ツールの呼び出しを記録する・圧縮中を立てる） */
-export function itemStarted(item: ThreadItem, cb: ProviderCallbacks, state: ItemState): void {
+export function itemStarted(item: ThreadItem, cb: Pick<ProviderCallbacks, "emit" | "compacting">, state: ItemState): void {
   switch (item.type) {
     case "commandExecution": {
       const it = item as Extract<ThreadItem, { type: "commandExecution" }>;
@@ -78,7 +78,7 @@ export function itemStarted(item: ThreadItem, cb: ProviderCallbacks, state: Item
 }
 
 /** 項目が終わった（文・思考・ツールの結果を記録する） */
-export function itemCompleted(item: ThreadItem, cb: ProviderCallbacks, state: ItemState): void {
+export function itemCompleted(item: ThreadItem, cb: Pick<ProviderCallbacks, "emit" | "compacting">, state: ItemState): void {
   switch (item.type) {
     case "agentMessage": {
       const text = (item as Extract<ThreadItem, { type: "agentMessage" }>).text;
@@ -139,6 +139,6 @@ export function itemCompleted(item: ThreadItem, cb: ProviderCallbacks, state: It
 }
 
 /** 実行中のコマンドの出力が増えた（最後の行を画面に流す。保存しない） */
-export function commandOutputDelta(itemId: string, delta: string, cb: ProviderCallbacks, state: ItemState): void {
+export function commandOutputDelta(itemId: string, delta: string, cb: Pick<ProviderCallbacks, "commandOutput">, state: ItemState): void {
   state.outputs.append(itemId, delta, cb);
 }

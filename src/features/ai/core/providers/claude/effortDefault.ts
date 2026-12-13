@@ -1,7 +1,8 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import type { EffortDefault } from "@shared/ai/types";
-import { EFFORT_LEVELS, type EffortLevel } from "@shared/settings/types";
+import type { EffortLevel } from "@shared/settings/types";
+import { isEffortLevel } from "@shared/ai/effort";
 import { CLAUDE_ENV, claudeSettingsFiles } from "./internals";
 
 /** 設定ファイルの中身のうち、推論の深さにかかわるところ */
@@ -10,7 +11,7 @@ interface EffortSettings {
   modelSettings?: Record<string, { effortLevel?: unknown } | undefined>;
 }
 
-const asEffort = (value: unknown): EffortLevel | undefined => (EFFORT_LEVELS.includes(value as EffortLevel) ? (value as EffortLevel) : undefined);
+const asEffort = (value: unknown): EffortLevel | undefined => (isEffortLevel(value) ? value : undefined);
 
 async function readSettings(file: string): Promise<EffortSettings | undefined> {
   try {

@@ -9,13 +9,14 @@ import { startHookServer, type HookServer } from "./hookServer";
 import { assertHookActive, kickoffHookTrust, withHookTrust } from "./hookTrust";
 import { commandOutputDelta, createItemState, itemCompleted, itemStarted } from "./items";
 import { creditsNoteOf } from "./catalog";
-import type { CodexErrorInfo, McpServerStatusUpdatedNotification, RateLimitsUpdatedNotification, ThreadItem, ThreadResponse, ThreadResumeParams, ThreadSettingsUpdatedNotification, ThreadStartParams, ThreadTokenUsage, Turn, TurnError, TurnStartParams, TurnSteerParams } from "./protocol";
+import { CODEX_FAST_SERVICE_TIER, CODEX_STANDARD_SERVICE_TIER, type CodexErrorInfo, McpServerStatusUpdatedNotification, RateLimitsUpdatedNotification, ThreadItem, ThreadResponse, ThreadResumeParams, ThreadSettingsUpdatedNotification, ThreadStartParams, ThreadTokenUsage, Turn, TurnError, TurnStartParams, TurnSteerParams } from "./protocol";
 import { StdioRpcError, type StdioRpc, type StdioSpawn } from "@/features/ai/core/providers/stdioRpc";
 import { createPreToolUseHandler } from "./preToolUse";
-import { openSession } from "./session";
+import { listCodexModels, openSession } from "./session";
 import { stoppedServerTables } from "./projectMcps";
 import { createCodexMcpStatus } from "./mcpStatus";
 import { createCodexEffortTracker } from "./effort";
+import { createCodexSubagents } from "./subagents";
 
 /** app-server 0.169 の thread/resume が返す、対象 ID の履歴なしを示す応答だけを認める。 */
 export function confirmedMissingResume(error: unknown, sessionId: string | null): boolean {
@@ -59,7 +60,9 @@ export async function runCodexTurn(deps: TurnDeps, params: ProviderTurnParams, c
   const state = createItemState();
   const items = new Map<string, ThreadItem>();
   // 実際に動いている深さ（開いた応答と、設定が変わった知らせ。effort.ts）
-  const effort = createCodexEffortTracker((event) => cb.emit(event), codexEffort(params.effort));
+  const effort = createCodexEffortTracker((event) => cb.emit(event));
+  // サブエージェント（中の作業はサブエージェントのスレッドの知らせで届く。subagents.ts）
+  const subagents = createCodexSubagents(cb);
   let threadId: string | null = params.resumeSessionId;
   let turnId: string | null = null;
   let lastText = "";
@@ -105,7 +108,12 @@ export async function runCodexTurn(deps: TurnDeps, params: ProviderTurnParams, c
       return;
     }
     const p = raw as Record<string, unknown> & { threadId?: string };
-    if (!ours(p)) return;
+    if (!ours(p)) {
+      // サブエージェントの項目も覚える（サブエージェントのファイルの変更の承認も、項目から変えるファイルを読むため。approvals.ts）
+      const known = typeof p.threadId === "string" && subagents.notify(p.threadId, method, p);
+      if (known && (method === "item/started" || method === "item/completed")) items.set((p.item as ThreadItem).id, p.item as ThreadItem);
+      return;
+    }
     switch (method) {
       case "turn/started": {
         if (turnId) return;
@@ -127,6 +135,7 @@ export async function runCodexTurn(deps: TurnDeps, params: ProviderTurnParams, c
       case "item/completed": {
         const item = p.item as ThreadItem;
         items.set(item.id, item);
+        if (subagents.item(null, item)) return;
         if (item.type === "agentMessage") lastText = (item as Extract<ThreadItem, { type: "agentMessage" }>).text;
         const wasCompacting = state.compacting;
         itemCompleted(item, cb, state);
@@ -191,8 +200,12 @@ export async function runCodexTurn(deps: TurnDeps, params: ProviderTurnParams, c
     if (!permissionsActive(overrides.permissions, opened)) throw new Error(PERMISSIONS_INACTIVE);
     // 守りのフックが効いていなければ動かさない（守りなしで砂場の中のコマンドが流れるため）
     await assertHookActive(rpc, threadId);
-    cb.emit({ type: "init", session_id: threadId, model: opened.model, permission_mode: params.permissionMode, effort: codexEffort(params.effort) });
-    effort.opened(opened.reasoningEffort);
+    // 深さはそのモデルが持つ中に寄せ、ファストモードはそのモデルが速さの区分を持つときだけ（モデルの一覧が読めなければ、深さはそのまま・ファストモードは送らない）
+    const model = await listCodexModels(rpc, true).then((all) => all.find((m) => m.model === opened.model) ?? null, () => null);
+    const requestedEffort = codexEffort(params.effort, model?.supportedReasoningEfforts.map((e) => e.reasoningEffort) ?? []);
+    const fast = params.fastMode && (model?.serviceTiers ?? []).some((t) => t.id === CODEX_FAST_SERVICE_TIER);
+    cb.emit({ type: "init", session_id: threadId, model: opened.model, permission_mode: params.permissionMode, effort: requestedEffort });
+    effort.opened(opened.reasoningEffort, requestedEffort);
     stopper = createStopper(signal, { interrupt, onForced: () => finish({ id: turnId ?? "", status: "interrupted", error: null }) });
     // 起動の途中（ここまで）で止められていたら、指示を送らずに中断で返す
     if (signal.aborted) return { status: "cancelled", sessionId: threadId };
@@ -209,7 +222,9 @@ export async function runCodexTurn(deps: TurnDeps, params: ProviderTurnParams, c
         // 続きのスレッドに前の砂場が残っていても、このターンから Kickoff の権限プロファイルにする
         permissions: overrides.permissions,
         model: params.model,
-        effort: codexEffort(params.effort),
+        effort: requestedEffort,
+        // 速さの区分は、このターンとこれから（オフなら標準の速さに戻す。前の作業でオンにしたもの・利用者の config.toml の指定を残さない）
+        serviceTier: fast ? CODEX_FAST_SERVICE_TIER : CODEX_STANDARD_SERVICE_TIER,
       } satisfies TurnStartParams);
       turnId ??= started.turn.id;
       for (const text of pendingSteers.splice(0)) steerNow(text);
@@ -221,6 +236,7 @@ export async function runCodexTurn(deps: TurnDeps, params: ProviderTurnParams, c
     const message = errorMessage(e);
     return { status: signal.aborted ? "cancelled" : "failed", sessionId: threadId, error: message, ...(!signal.aborted && confirmedMissingResume(e, params.resumeSessionId) ? { resumeSessionMissing: true as const } : {}), ...(isNetworkError(message) ? { network: true } : {}) };
   } finally {
+    subagents.end();
     stopper?.dispose();
     cb.control?.(null);
     if (state.compacting) cb.compacting?.(false);

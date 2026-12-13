@@ -5,7 +5,7 @@ import { claudeSessionStore, findSessionFile, removeSession, writeRecentSegments
 import { errorMessage } from "@shared/foundation/errors";
 import { TERMINAL_ONLY_COMMANDS } from "./labels";
 import type { ProviderCliStatus, SlashCommandOption, EffortDefault, ModelOption } from "@shared/ai/types";
-import { EFFORT_LEVELS, type EffortLevel } from "@shared/settings/types";
+import { isEffortLevel } from "@shared/ai/effort";
 import { agentEnv } from "./env";
 import { authStatusPlan, type ClaudeAuthStatus } from "./internals";
 import { subagentLogOf } from "./subagentLog";
@@ -75,7 +75,7 @@ export class ClaudeProvider implements AgentProvider {
           ...(m.resolvedModel ? { resolved_model: m.resolvedModel } : {}),
           label: m.displayName,
           description: m.description,
-          efforts: (m.supportedEffortLevels ?? []).filter((e): e is EffortLevel => EFFORT_LEVELS.includes(e)),
+          efforts: (m.supportedEffortLevels ?? []).filter(isEffortLevel),
           supports_auto_mode: Boolean(m.supportsAutoMode),
           supports_fast_mode: m.supportsFastMode ?? null,
         }));

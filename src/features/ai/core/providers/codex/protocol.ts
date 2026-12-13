@@ -102,6 +102,8 @@ export interface TurnStartParams {
   permissions?: string | null;
   model?: string | null;
   effort?: string | null;
+  /** 速さの区分（このターンとこれから。null は標準の速さに戻す） */
+  serviceTier?: string | null;
 }
 export interface TurnSteerParams {
   threadId: string;
@@ -150,6 +152,10 @@ export type ThreadItem = { startedAtMs?: number | null; completedAtMs?: number |
     }
   | { type: "webSearch"; id: string; query?: string }
   | { type: "contextCompaction"; id: string }
+  /** サブエージェントの出来事（起動・やりとり・止めた・終わった）。中の作業は agentThreadId のスレッドの知らせで届く */
+  | { type: "subAgentActivity"; id: string; kind: "started" | "interacted" | "interrupted" | "completed"; agentThreadId: string; agentPath: string; model: string | null; reasoningEffort: string | null }
+  /** サブエージェントを動かすツール（起動・待つ・指示を足すなど）。起動（spawnAgent）なら receiverThreadIds が新しいスレッド、prompt が任せた文 */
+  | { type: "collabAgentToolCall"; id: string; tool: string; status: string; senderThreadId: string; receiverThreadIds: string[]; prompt: string | null; model: string | null; reasoningEffort: string | null }
   | { type: string; id: string }
 );
 
@@ -261,7 +267,14 @@ export interface CodexModel {
   supportedReasoningEfforts: { reasoningEffort: string; description: string }[];
   defaultReasoningEffort: string;
   isDefault: boolean;
+  /** 選べる速さの区分（ファストモードは CODEX_FAST_SERVICE_TIER） */
+  serviceTiers?: { id: string; name: string; description: string }[];
 }
+
+/** ファストモードの速さの区分の ID（model/list の serviceTiers で名前が "Fast"。0.177.4 のどのモデルもこの ID） */
+export const CODEX_FAST_SERVICE_TIER = "priority";
+/** 標準の速さの区分の ID（null は上書きを外すだけで、config.toml の service_tier に戻りうるため、オフははっきりこれを送る。型の説明の「標準の速さは "default"」） */
+export const CODEX_STANDARD_SERVICE_TIER = "default";
 export interface ModelListResponse {
   data: CodexModel[];
   nextCursor: string | null;

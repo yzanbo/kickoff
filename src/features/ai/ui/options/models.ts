@@ -85,9 +85,14 @@ export function modelOptionLabel(item: Pick<ModelGroup["items"][number], "versio
   return `${item.version || item.label} — ${item.description}`;
 }
 
-/** そのモデルで選べる推論の深さ（モデルが分からなければすべて） */
-export function effortsFor(model: ModelOption | undefined): readonly EffortLevel[] {
-  return model?.efforts ?? EFFORT_LEVELS;
+/**
+ * そのモデルで選べる推論の深さ。モデルが分からなければ（既定のモデル・一覧にない）、その AI のどれかのモデルが持つもの
+ * （ほかの AI だけの深さ（Codex の Ultra など）を出さないように）。一覧もまだなければすべて
+ */
+export function effortsFor(model: ModelOption | undefined, models: readonly ModelOption[]): readonly EffortLevel[] {
+  if (model) return model.efforts;
+  const known = EFFORT_LEVELS.filter((level) => models.some((m) => m.efforts.includes(level)));
+  return known.length > 0 ? known : EFFORT_LEVELS;
 }
 
 /** 対応の通知がない場合を、非対応や対応済みと混同しない。 */

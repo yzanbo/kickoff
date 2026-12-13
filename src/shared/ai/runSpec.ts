@@ -2,7 +2,8 @@
 // 分からない項目は推測で埋めない（出さずに、乗せたときの文で「分からない」と言う）
 import { PROVIDERS, providerCan } from "@shared/ai/providers";
 import type { ModelOption } from "@shared/ai/types";
-import { EFFORT_LABELS, EFFORT_LEVELS, PERMISSION_LABELS, PERMISSION_MODES, type EffortLevel, type PermissionMode, type ProviderId } from "@shared/settings/types";
+import { effortWithin, isEffortLevel } from "@shared/ai/effort";
+import { EFFORT_LABELS, PERMISSION_LABELS, PERMISSION_MODES, type EffortLevel, type PermissionMode, type ProviderId } from "@shared/settings/types";
 
 /** バッジの項目（並びはこの順。fast はオンのときだけ出す） */
 export const RUN_SPEC_KEYS = ["provider", "model", "effort", "mode", "fast"] as const;
@@ -62,7 +63,6 @@ export interface RunSpecItem {
   changed?: true;
 }
 
-const isEffort = (v: unknown): v is EffortLevel => typeof v === "string" && (EFFORT_LEVELS as readonly string[]).includes(v);
 const isMode = (v: unknown): v is PermissionMode => typeof v === "string" && (PERMISSION_MODES as readonly string[]).includes(v);
 
 /** モデルの一覧から、その値（選んだ値・別名・AI が知らせた ID。日付付きの ID も）のモデルを探す */
@@ -70,12 +70,8 @@ export function findModel(models: readonly ModelOption[], value: string): ModelO
   return models.find((m) => m.value === value) ?? models.find((m) => m.resolved_model !== undefined && (value === m.resolved_model || value.startsWith(`${m.resolved_model}-`)));
 }
 
-/** 実際に動く深さ: そのモデルで選べない深さ（Max のないモデルの Max など）は、選べる中のいちばん深いものに寄せる。モデルが分からなければそのまま */
-function effectiveEffort(level: EffortLevel, model: ModelOption | undefined): EffortLevel {
-  if (!model || model.efforts.length === 0 || model.efforts.includes(level)) return level;
-  const upTo = EFFORT_LEVELS.slice(0, EFFORT_LEVELS.indexOf(level) + 1).filter((l) => model.efforts.includes(l));
-  return upTo.at(-1) ?? model.efforts[0];
-}
+/** 実際に動く深さ: そのモデルで選べない深さ（Max のないモデルの Max など）は、送るときと同じく寄せる（effortWithin）。モデルが分からなければそのまま */
+const effectiveEffort = (level: EffortLevel, model: ModelOption | undefined): EffortLevel => (model ? effortWithin(level, model.efforts) : level);
 
 /** 実際の値を知らせる AI の深さ: 実際の値が届いていればそれ（予定を添える）、まだなら出さない（effortPending） */
 function actualEffortOf(actual: string | null, planned: string | null): Pick<RunSpec, "effort" | "effortPending"> {
@@ -91,14 +87,15 @@ export function chatRunSpec(chat: RunSpecSource, runtime: { model: string | null
   const value = chat.model ?? fallback;
   const option = value === null ? undefined : findModel(models, value);
   const noEffort = option !== undefined && option.efforts.length === 0;
-  const level = chat.effort ?? (isEffort(runtime?.effort) ? runtime.effort : isEffort(option?.default_effort) ? option.default_effort : null);
+  const level = chat.effort ?? (isEffortLevel(runtime?.effort) ? runtime.effort : isEffortLevel(option?.default_effort) ? option.default_effort : null);
   const effort = turn ? actualEffortOf(turn.actual, turn.planned) : { effort: level === null ? null : { level: effectiveEffort(level, option), preset: chat.effort === null } };
   return {
     provider: chat.provider,
     model: value === null ? null : { label: option?.label ?? value, preset: chat.model === null },
     ...(noEffort ? { effort: null, noEffort: true } : effort),
     mode: { mode: chat.permission_mode, preset: false },
-    fast: chat.fast_mode && providerCan(chat.provider, "fast_mode"),
+    // そのモデルが持たないと分かっていれば出さない（送らないため。Codex は速さの区分 priority のないモデル）
+    fast: chat.fast_mode && providerCan(chat.provider, "fast_mode") && option?.supports_fast_mode !== false,
   };
 }
 
@@ -116,7 +113,7 @@ export function subagentRunSpec(
   const option = value === null ? undefined : findModel(models, value);
   const effort = providerCan(chat.provider, "actual_effort")
     ? actualEffortOf(entry.runEffort ?? null, entry.effort ?? entry.parentEffort ?? null)
-    : { effort: isEffort(entry.effort) ? { level: effectiveEffort(entry.effort, option), preset: false } : null };
+    : { effort: isEffortLevel(entry.effort) ? { level: effectiveEffort(entry.effort, option), preset: false } : null };
   return {
     provider: chat.provider,
     model: value === null ? null : { label: option?.label ?? value, preset: false },
@@ -152,7 +149,7 @@ function differs(spec: RunSpec, parent: RunSpec | null, key: RunSpecKey): boolea
 }
 
 /** 深さの表示名（Kickoff の一覧にない値 = AI が知らせた minimal などは、そのまま） */
-const effortLabel = (level: string) => (isEffort(level) ? EFFORT_LABELS[level] : level);
+const effortLabel = (level: string) => (isEffortLevel(level) ? EFFORT_LABELS[level] : level);
 
 /** 実際の値が、その作業の予定と違うか（予定が分からなければ違うとは言わない） */
 const effortChanged = (effort: RunSpecEffort | null) => effort?.planned != null && effort.planned !== effort.level;

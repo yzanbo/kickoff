@@ -25,7 +25,11 @@ test("チャットのバッジ: AI → モデル → 深さ → モードの順�
   const chat = makeChat(1, { model: "opus", effort: "xhigh", permission_mode: "auto", fast_mode: true });
   assert.deepEqual(texts(runSpecItems(chatRunSpec(chat, null, CLAUDE), null)), ["provider=Claude Code", "model=Opus 5.5", "effort=Extra high", "mode=Auto mode", "fast=Fast"]);
   const codex = makeChat(2, { provider: "codex", model: "gpt-5.5", effort: "medium", permission_mode: "plan", fast_mode: true });
-  assert.deepEqual(texts(runSpecItems(chatRunSpec(codex, null, CODEX), null)), ["provider=Codex", "model=GPT-5.5", "effort=Medium", "mode=計画のみ"]);
+  assert.deepEqual(texts(runSpecItems(chatRunSpec(codex, null, CODEX), null)), ["provider=Codex", "model=GPT-5.5", "effort=Medium", "mode=計画のみ", "fast=Fast"]);
+  const slow = makeChat(4, { provider: "codex", model: "gpt-slow", effort: null, fast_mode: true });
+  assert.equal(chatRunSpec(slow, null, [model("gpt-slow", "GPT slow", { efforts: [], supports_fast_mode: false })]).fast, false);
+  const gemini = makeChat(3, { provider: "gemini", model: null, effort: null, permission_mode: "plan", fast_mode: true });
+  assert.equal(texts(runSpecItems(chatRunSpec(gemini, null, []), null)).some((t) => t.startsWith("fast=")), false);
 });
 
 test("チャットのバッジ: 選んでいない（既定）ときは、実際に動いた値・一覧の既定を出して「既定」と添える。どれも分からなければ出さない", () => {
@@ -46,7 +50,7 @@ test("チャットのバッジ: そのモデルで選べない深さは、実際
   assert.deepEqual(chatRunSpec(max, null, CODEX).effort, { level: "xhigh", preset: false });
   const mini = chatRunSpec(makeChat(2, { provider: "codex", model: "gpt-mini", effort: "high" }), null, CODEX);
   assert.equal(mini.effort, null);
-  assert.equal(runSpecTip(mini, null), "AI: Codex\nモデル: GPT mini\nモード: 毎回確認");
+  assert.equal(runSpecTip(mini, null), "AI: Codex\nモデル: GPT mini\nモード: 毎回確認\nFast: オフ");
 });
 
 test("親と違う項目: 違うものだけに印を付け、乗せたときの文に親の値を添える（分からない項目は違うと言わない）", () => {
@@ -55,7 +59,7 @@ test("親と違う項目: 違うものだけに印を付け、乗せたときの
   assert.ok(runSpecItems(same, parent).every((i) => !i.differs));
   const child = chatRunSpec(makeChat(3, { provider: "codex", model: "gpt-5.5", effort: "medium", permission_mode: "auto" }), null, CODEX);
   assert.deepEqual(texts(runSpecItems(child, parent)), ["provider=Codex*", "model=GPT-5.5*", "effort=Medium*", "mode=Auto mode"]);
-  assert.equal(runSpecTip(child, parent), "AI: Codex（親は Claude Code）\nモデル: GPT-5.5（親は Opus 5.5）\n推論の深さ: Medium（親は High）\nモード: Auto mode");
+  assert.equal(runSpecTip(child, parent), "AI: Codex（親は Claude Code）\nモデル: GPT-5.5（親は Opus 5.5）\n推論の深さ: Medium（親は High）\nモード: Auto mode\nFast: オフ");
   const fast = chatRunSpec(makeChat(4, { model: "opus", effort: "high", permission_mode: "auto", fast_mode: true }), null, CLAUDE);
   assert.match(runSpecTip(fast, parent), /Fast: オン（親は オフ）$/);
   const unknown = chatRunSpec(makeChat(5, { model: null, effort: null, permission_mode: "auto" }), null, []);

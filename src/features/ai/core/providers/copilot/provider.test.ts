@@ -274,3 +274,20 @@ test("作業中に足した発言を送れなかったら、届かなかった�
   await new CopilotProvider({ clientFactory: factory }).run(turnParams(), rec.cb, new AbortController().signal);
   assert.match(rec.events.find((e) => e.type === "notice").message, /届けられませんでした.*session closed/);
 });
+
+test("推論の深さ: そのモデルが持つ中に寄せて送り（画面のバッジと同じ）、一覧が読めなければそのまま", async () => {
+  const fake = fakeCopilotClient();
+  const caps = { supports: { vision: false, reasoningEffort: true }, limits: { max_context_window_tokens: 1 } };
+  fake.models = [{ id: "gpt", name: "GPT", capabilities: caps, supportedReasoningEfforts: ["low", "medium", "high"] }];
+  fake.onSend = (s) => {
+    s.emit("user.message", { content: "x" });
+    s.idle();
+  };
+  const provider = new CopilotProvider({ clientFactory: fake.factory });
+  const rec = recorder();
+  await guardedRun(provider, params({ model: "gpt", effort: "max" }), rec.cb, new AbortController().signal);
+  assert.equal(configOf(fake.sessions[0]).reasoningEffort, "high");
+  assert.equal(rec.events.find((e) => e.type === "init" && "effort" in e)?.effort, "high");
+  await guardedRun(provider, params({ model: "other", effort: "max" }), recorder().cb, new AbortController().signal);
+  assert.equal(configOf(fake.sessions[1]).reasoningEffort, "max");
+});

@@ -1,6 +1,7 @@
 import type { ModelOption, SlashCommandOption } from "@shared/ai/types";
 import { withTimeout } from "@shared/foundation/time";
-import { EFFORT_LEVELS, type EffortLevel } from "@shared/settings/types";
+import type { EffortLevel } from "@shared/settings/types";
+import { isEffortLevel } from "@shared/ai/effort";
 import type { AvailableCommand, SessionConfigOption, SetConfigOptionResponse } from "./protocol";
 
 /**
@@ -8,8 +9,6 @@ import type { AvailableCommand, SessionConfigOption, SetConfigOptionResponse } f
  * Kickoff の形にして覚える。どちらも ACP に一覧を聞くメソッドがないので、会話を開いたときに届いたものを使い、
  * まだ何も届いていない・モデルごとの考える深さが揃っていないときは一時フォルダで 1 回だけ確かめる
  */
-
-const isEffort = (value: string): value is EffortLevel => (EFFORT_LEVELS as readonly string[]).includes(value);
 
 /** あるモデルを選んだときに選べる考える深さと既定の深さ */
 export interface ModelThought {
@@ -33,8 +32,8 @@ export const selectOf = (options: SessionConfigOption[], category: string): Sess
 /** 設定の選択肢から、いま選ばれているモデルの考える深さ（thought_level）を読む（なければ深さなし） */
 function thoughtOf(options: SessionConfigOption[]): ModelThought {
   const thought = selectOf(options, "thought_level");
-  const efforts = thought ? choicesOf(thought).map((c) => c.value).filter(isEffort) : [];
-  const defaultEffort = typeof thought?.currentValue === "string" && isEffort(thought.currentValue) ? thought.currentValue : null;
+  const efforts = thought ? choicesOf(thought).map((c) => c.value).filter(isEffortLevel) : [];
+  const defaultEffort = typeof thought?.currentValue === "string" && isEffortLevel(thought.currentValue) ? thought.currentValue : null;
   return { efforts, defaultEffort };
 }
 

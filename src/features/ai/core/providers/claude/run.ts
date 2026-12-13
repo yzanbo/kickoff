@@ -1,5 +1,5 @@
 // Claude の 1 回の実行（SDK の query を開き、メッセージを 1 件ずつ記録係 turnTracker と部品に配る）
-import { MCP_SERVERS_DELIVERY, SETTINGS_DELIVERY } from "./wire";
+import { claudeEffort, MCP_SERVERS_DELIVERY, SETTINGS_DELIVERY } from "./wire";
 import type { ClaudeSdk } from "./sdk";
 import { createBackgroundTracker } from "./background";
 import { createTurnOver } from "./turnOver";
@@ -85,7 +85,7 @@ export async function runClaudeTurn(deps: ClaudeRunDeps, params: ProviderTurnPar
         additionalDirectories: params.additionalDirectories,
         model: params.model || undefined,
         // 決めていなければ指定しない（SDK とモデルの既定に任せる）
-        effort: params.effort ?? undefined,
+        effort: claudeEffort(params.effort),
         systemPrompt: { type: "preset", preset: "claude_code", append: params.systemPrompt },
         // ユーザーの ~/.claude（CLAUDE.md・スキル等）とリポジトリの設定を Claude Code と同様に読み込む
         settingSources: ["user", "project", "local"],

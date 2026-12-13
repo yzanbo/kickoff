@@ -3,7 +3,9 @@
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import type { Options, Query, SDKMessage, SDKRateLimitInfo } from "@anthropic-ai/claude-agent-sdk";
+import type { EffortLevel as SdkEffortLevel, Options, Query, SDKMessage, SDKRateLimitInfo } from "@anthropic-ai/claude-agent-sdk";
+import type { EffortLevel } from "@shared/settings/types";
+import { effortWithin } from "@shared/ai/effort";
 
 export type {
   CanUseTool,
@@ -78,6 +80,12 @@ export const MCP_SERVERS_DELIVERY = { mcpServersDelivery: "initialize" as const 
  * 渡す設定がないときは何も送らない
  */
 export const SETTINGS_DELIVERY = { settingsDelivery: "initialize" } as const satisfies Pick<Options, "settingsDelivery">;
+
+/** Claude Code が受ける推論の深さ（SDK の EffortLevel。ほかの AI だけの深さ ultra・persistent はない） */
+const CLAUDE_EFFORTS: readonly SdkEffortLevel[] = ["low", "medium", "high", "xhigh", "max"];
+
+/** Kickoff の推論の深さを Claude Code に渡す値にする（ほかの AI の深さを受け継いだチャットでも、Claude Code の持つ中でいちばん深いものに寄せる） */
+export const claudeEffort = (level: EffortLevel | null): SdkEffortLevel | undefined => (level === null ? undefined : (effortWithin(level, CLAUDE_EFFORTS) as SdkEffortLevel));
 
 /** init の知らせの、実際に使う推論の深さ（型に出ていない欄。設定・モデルの既定を通したあとの値。CLI が知らせるときだけ） */
 export const initEffort = (msg: SDKMessage): string | null | undefined => (msg as { effort?: string | null }).effort;

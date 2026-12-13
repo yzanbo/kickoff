@@ -127,7 +127,7 @@ test("Gemini（agy）の複数モデル一覧: 確かめの会話でモデルご
   }
 });
 
-test("Gemini（agy）の実行: モデルを切り替えたあとの設定の選択肢で考える深さを決める（既定の違う Carbon に high を送り、選べない xhigh や Orchestrator の深さは送らない）", async () => {
+test("Gemini（agy）の実行: モデルを切り替えたあとの設定の選択肢で考える深さを決める（既定の違う Carbon に high を送り、選べない xhigh は持つ中でいちばん深い high に寄せ、深さのない Orchestrator には送らない）", async () => {
   const carbonHigh = multiModelAgent();
   await geminiProvider({ spawn: carbonHigh.spawn }).run(agyParams({ model: "gemini-4-carbon", effort: "high" }), recorder().cb, new AbortController().signal);
   assert.deepEqual(
@@ -139,7 +139,7 @@ test("Gemini（agy）の実行: モデルを切り替えたあとの設定の選
   await geminiProvider({ spawn: carbonXhigh.spawn }).run(agyParams({ model: "gemini-4-carbon", effort: "xhigh" }), recorder().cb, new AbortController().signal);
   assert.deepEqual(
     carbonXhigh.requests.filter((r) => r.method === "session/set_config_option").map((r) => [r.params.configId, r.params.value]),
-    [["model", "gemini-4-carbon"]],
+    [["model", "gemini-4-carbon"], ["thought_level", "high"]],
   );
 
   const orch = multiModelAgent();

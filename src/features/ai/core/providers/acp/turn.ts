@@ -7,7 +7,7 @@ import type { StdioRpc } from "@/features/ai/core/providers/stdioRpc";
 import type { SeatbeltPolicy } from "./sandbox";
 import type { ApprovalContext } from "@/features/ai/core/permissionMode";
 import type { ProviderCallbacks, ProviderTurnParams, ProviderTurnResult, TurnImage } from "@/features/ai/core/providers/types";
-import { configChoiceFor, acpEnv, modeFor, promptBlocks, sessionRequest } from "./config";
+import { configChoiceFor, acpEnv, currentChoice, effortSent, modeFor, promptBlocks, sessionRequest } from "./config";
 import { answerPermission, isRejection } from "./permissions";
 import { promptLoop } from "./prompting";
 import type { RequestPermissionRequest, SessionConfigOption, SessionNotification, SessionResponse, SetConfigOptionResponse, StopReason } from "./protocol";
@@ -164,10 +164,10 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
     const id: string = sessionId;
     // 会話を開けたので、サブスクならログインしている（状態の覚えを、聞き直さずに直す）
     deps.login?.opened(session, params);
-    cb.emit({ type: "init", session_id: id, ...(params.model ? { model: params.model } : {}), permission_mode: params.permissionMode, effort: params.effort });
     if (session.configOptions && session.configOptions.length > 0) currentOptions = session.configOptions;
     const mode = session.modes ? modeFor(session.modes.availableModes, params.permissionMode) : null;
-    if (mode && mode !== session.modes?.currentModeId) await rpc.request("session/set_mode", { sessionId: id, modeId: mode });
+    // モードを変えられなければ始めない（守りがモードに頼るため）が、会話の ID を残すため、開始の知らせを出してから失敗にする
+    const modeError: unknown = mode && mode !== session.modes?.currentModeId ? await rpc.request("session/set_mode", { sessionId: id, modeId: mode }).then(() => null, (e: unknown) => e ?? new Error("session/set_mode が失敗しました")) : null;
     // モデルを先に切り替え、その応答（または config_option_update）で更新された選択肢に対して考える深さを送る
     const modelChoice = configChoiceFor(currentOptions, "model", params.model);
     if (modelChoice) {
@@ -178,9 +178,12 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
       }
     }
     const effortChoice = configChoiceFor(currentOptions, "thought_level", params.effort);
-    if (effortChoice) {
-      await rpc.request("session/set_config_option", { sessionId: id, ...effortChoice }).catch(() => {});
-    }
+    // 深さを送れなければ、エージェントのいまの値のまま
+    const effortSet = effortChoice ? await rpc.request("session/set_config_option", { sessionId: id, ...effortChoice }).then(() => true, () => false) : true;
+    // 開始の知らせの深さは、寄せたあとの送った値（モデルが深さを持たなければ null。深さを知らせない AI の作業中の表示が、選んだ値でなく実際の値を出すように）
+    const effort = effortSet ? effortSent(currentOptions, params.effort) : effortSent(currentOptions, currentChoice(currentOptions, "thought_level"));
+    cb.emit({ type: "init", session_id: id, ...(params.model ? { model: params.model } : {}), permission_mode: params.permissionMode, effort });
+    if (modeError) throw modeError;
 
     stopper = createStopper(turnSignal, { interrupt: () => rpc?.notify("session/cancel", { sessionId: id }), onForced: cancelled });
     // 起動の途中（ここまで）で止められていたら、指示を送らずに中断で返す

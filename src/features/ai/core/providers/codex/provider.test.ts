@@ -203,6 +203,29 @@ test("書き込み先: 作業場所の外のファイルは Auto mode でも聞�
   assert.equal(allowed.size, 1);
 });
 
+test("サブエージェント: 中の作業は Agent の行の下に出し、中のファイルの変更の承認も、そのサブエージェントの項目から変えるファイルを読んで聞く", async () => {
+  const server = fakeCodexServer();
+  let answer: unknown;
+  onTurn(server, async (s) => {
+    s.notify("turn/started", { threadId: "thr-1", turn: { id: "turn-1", status: "inProgress", error: null } });
+    s.notify("item/completed", { threadId: "thr-1", turnId: "turn-1", item: { type: "subAgentActivity", id: "a1", kind: "started", agentThreadId: "child", agentPath: "/root/check", model: null, reasoningEffort: null } });
+    s.notify("item/started", { threadId: "child", turnId: "turn-c", item: { type: "fileChange", id: "f1", status: "inProgress", changes: [{ path: "/elsewhere/a.txt", kind: { type: "add" }, diff: "+x" }] } });
+    answer = await s.request("item/fileChange/requestApproval", { threadId: "child", turnId: "turn-c", itemId: "f1" });
+    s.notify("item/completed", { threadId: "child", turnId: "turn-c", item: { type: "agentMessage", id: "m1", text: "書いた" } });
+    s.notify("item/completed", { threadId: "thr-1", turnId: "turn-1", item: { type: "subAgentActivity", id: "a2", kind: "completed", agentThreadId: "child", agentPath: "/root/check", model: null, reasoningEffort: null } });
+    complete(s);
+  });
+  const rec = recorder(() => ({ action: "allow" }));
+  await guardedRun(new CodexProvider({ spawn: server.spawn }), params({ permissionMode: "auto", cwd: "/w" }), rec.cb, new AbortController().signal, {
+    writeScope: { writableDirs: [], workplaces: async () => [], allowed: new Set() },
+  });
+  assert.deepEqual(answer, { decision: "accept" });
+  assert.equal(rec.approvals.length, 1);
+  assert.ok(rec.events.some((e) => e.type === "tool_use" && e.id === "a1" && e.name === "Agent"));
+  assert.ok(rec.events.some((e) => e.type === "text" && e.text === "書いた" && e.parent === "a1"));
+  assert.ok(rec.events.some((e) => e.type === "tool_result" && e.tool_use_id === "a1" && e.content === "書いた" && !e.is_error));
+});
+
 test("AI からの質問: 質問カードに写し、答えを質問の ID ごとに返す", async () => {
   const server = fakeCodexServer();
   let answer: any;
@@ -325,4 +348,28 @@ test("作業中に足した発言の turn/steer が断られたら、届かな�
   assert.match(rec.events.find((e) => e.type === "notice").message, /届けられませんでした.*turn already finished/);
   ac.abort();
   await running;
+});
+
+test("深さとファストモード: 開いたスレッドのモデルが持つ中に深さを寄せ、速さの区分 priority を持つモデルだけ serviceTier で送る（オフは default で標準に戻す）", async () => {
+  const model = (efforts: string[], tiers: string[]) => ({
+    id: "gpt-fake", model: "gpt-fake", displayName: "Fake", description: "", hidden: false, isDefault: true, defaultReasoningEffort: "medium",
+    supportedReasoningEfforts: efforts.map((reasoningEffort) => ({ reasoningEffort, description: "" })),
+    serviceTiers: tiers.map((id) => ({ id, name: id, description: "" })),
+  });
+  const runWith = async (extra: Partial<ProviderTurnParams>, listed: ReturnType<typeof model> | null) => {
+    const server = fakeCodexServer();
+    if (listed) server.handle("model/list", () => ({ data: [listed], nextCursor: null }));
+    onTurn(server, (s) => complete(s));
+    const rec = recorder();
+    await new CodexProvider({ spawn: server.spawn, env: { PATH: "/bin" } }).run(params(extra), rec.cb, new AbortController().signal);
+    const turn = server.requests.find((r) => r.method === "turn/start")!.params;
+    const init = rec.events.find((e) => e.type === "init");
+    return [turn.effort, turn.serviceTier, init && "effort" in init ? init.effort : undefined];
+  };
+  const luna = model(["low", "medium", "high", "xhigh", "max"], ["priority"]);
+  assert.deepEqual(await runWith({ effort: "ultra", fastMode: true }, luna), ["max", "priority", "max"]);
+  assert.deepEqual(await runWith({ effort: "persistent", fastMode: false }, model(["low", "max", "ultra", "persistent"], ["priority"])), ["persistent", "default", "persistent"]);
+  // 速さの区分のないモデルにはファストモードを送らない。一覧が読めなければ深さはそのまま・ファストモードは送らない
+  assert.deepEqual(await runWith({ effort: "high", fastMode: true }, model(["low", "high"], [])), ["high", "default", "high"]);
+  assert.deepEqual(await runWith({ effort: "ultra", fastMode: true }, null), ["ultra", "default", "ultra"]);
 });

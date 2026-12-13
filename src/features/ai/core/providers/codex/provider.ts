@@ -7,10 +7,10 @@ import type { AgentProvider, AskModel, ProjectMcpRef, ProviderCallbacks, Provide
 import { askModelOf, toModelOptions } from "./catalog";
 import { appServerLaunch, forkConfig } from "./config";
 import { startChatgptLogin } from "./login";
-import type { AccountResponse, CodexModel, ModelListResponse, RateLimitsResponse, ThreadForkParams, ThreadItem, ThreadResponse, Turn } from "./protocol";
+import type { AccountResponse, CodexModel, RateLimitsResponse, ThreadForkParams, ThreadItem, ThreadResponse, Turn } from "./protocol";
 import { spawnStdio, type StdioSpawn } from "@/features/ai/core/providers/stdioRpc";
 import { stoppedServerTables } from "./projectMcps";
-import { withSession } from "./session";
+import { listCodexModels, withSession } from "./session";
 import { runCodexTurn } from "./turn";
 import { CliUpdateCheck } from "@/features/ai/core/providers/shared/cliUpdate";
 import { noCodexUsage, normalizeCodexUsage } from "./usage";
@@ -19,9 +19,6 @@ import { parseCliVersion } from "@shared/ai/cliUpdates";
 import { withTimeout } from "@shared/foundation/time";
 import { ASK_TIMEOUT_MS } from "@/features/ai/core/providers/shared/turnLifecycle";
 import { PROVIDERS } from "@shared/ai/providers";
-
-/** モデルの一覧を読む頁の上限（安全のため） */
-const MAX_MODEL_PAGES = 5;
 
 export interface CodexProviderOpts {
   /** app-server の起動（テストは偽物。省けば PATH の codex） */
@@ -100,19 +97,9 @@ export class CodexProvider implements AgentProvider {
     }, os.homedir(), USAGE_QUERY_TIMEOUT_MS);
   }
 
-  /** 隠すものも含めた一覧（ask のモデル選びにも使う） */
-  private async catalog(): Promise<CodexModel[]> {
-    return this.session(async (rpc) => {
-      const all: CodexModel[] = [];
-      let cursor: string | null = null;
-      for (let page = 0; page < MAX_MODEL_PAGES; page++) {
-        const res: ModelListResponse = await rpc.request<ModelListResponse>("model/list", { cursor, includeHidden: false });
-        all.push(...res.data);
-        cursor = res.nextCursor;
-        if (!cursor) break;
-      }
-      return all;
-    });
+  /** 見せるモデルの一覧（ask のモデル選びにも使う） */
+  private catalog(): Promise<CodexModel[]> {
+    return this.session((rpc) => listCodexModels(rpc, false));
   }
 
   async models(): Promise<ModelOption[]> {

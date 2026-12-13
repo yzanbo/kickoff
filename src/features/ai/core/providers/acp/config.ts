@@ -1,4 +1,5 @@
 import type { ToolEndpoint } from "@/foundation/core/aiTools/host";
+import { effortWithin, isEffortLevel } from "@shared/ai/effort";
 import type { ProviderTurnParams } from "@/features/ai/core/providers/types";
 import type { AgentCapabilities, ContentBlock, McpServerHttp, SessionConfigOption, SessionMode, SessionRequestBase } from "./protocol";
 import { launchEnv } from "@/features/ai/core/providers/shared/process";
@@ -30,7 +31,8 @@ export function modeFor(modes: SessionMode[], permissionMode: ProviderTurnParams
 
 /**
  * 選びたい値（モデル・考える深さ）を、エージェントが出した設定の項目に当てる（その値を選べるときだけ。null は指定しない）。
- * 深さの max は、選べずに xhigh を選べるなら xhigh に直す（Codex と同じ。agy の考える深さは low〜xhigh）。
+ * 深さは、そのモデルが持たなければ持つ中で選んだものより浅いうちのいちばん深いものに寄せる（effortWithin。画面のバッジと同じ寄せ方。
+ * agy の考える深さはモデルごとに low〜high・low〜xhigh など）。
  * モデルを切り替えると thought_level の選択肢や既定が変わるため、呼び出し側で model を先に適用した応答の options に対して thought_level を選ぶ
  */
 export function configChoiceFor(
@@ -41,9 +43,28 @@ export function configChoiceFor(
   const option = value ? selectOf(options, category) : null;
   if (!value || !option) return null;
   const values = choicesOf(option).map((c) => c.value);
-  const chosen = values.includes(value) ? value : category === "thought_level" && value === "max" && values.includes("xhigh") ? "xhigh" : null;
+  const wanted = category === "thought_level" && isEffortLevel(value) ? effortWithin(value, values) : value;
+  const chosen = values.includes(wanted) ? wanted : null;
   if (!chosen || option.currentValue === chosen) return null;
   return { configId: option.id, value: chosen };
+}
+
+/** エージェントが出した設定の項目のいまの値（項目がない・値が文字でなければ null） */
+export function currentChoice(options: SessionConfigOption[], category: "model" | "thought_level"): string | null {
+  const value = selectOf(options, category)?.currentValue;
+  return typeof value === "string" ? value : null;
+}
+
+/**
+ * 実際に使う深さ（configChoiceFor と同じ寄せ方）。指定しない・エージェントが深さの項目を出さない（深さのないモデル）なら null、
+ * 寄せた値も選べなければエージェントのいまの値
+ */
+export function effortSent(options: SessionConfigOption[], effort: string | null): string | null {
+  const option = effort ? selectOf(options, "thought_level") : null;
+  if (!effort || !option) return null;
+  const values = choicesOf(option).map((c) => c.value);
+  const wanted = isEffortLevel(effort) ? effortWithin(effort, values) : effort;
+  return values.includes(wanted) ? wanted : currentChoice(options, "thought_level");
 }
 
 const text = (value: string): ContentBlock => ({ type: "text", text: value });

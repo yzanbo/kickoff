@@ -1,7 +1,7 @@
 import "./OptionChoice.css";
 import { Brain, Shield, Zap } from "lucide-react";
 import type { EffortDefault } from "@shared/ai/types";
-import { providerCan } from "@shared/ai/providers";
+import { PROVIDERS, providerCan } from "@shared/ai/providers";
 import { EFFORT_LABELS, PERMISSION_LABELS, PROVIDER_LABELS, type EffortLevel, type PermissionMode, type ProviderId } from "@shared/settings/types";
 import { effortsFor, groupModels, modelDisplayName, permissionChoices } from "./models";
 import { OptionChoice } from "./OptionChoice";
@@ -51,7 +51,7 @@ const PERMISSION_HINTS: Partial<Record<PermissionMode, string>> = {
 /** 入力欄の下に並べる選択（モデル / 推論の深さ / 権限モード / ファストモード） */
 export function ChatOptionsBar({ state, disabled }: { state: ChatOptionsState; disabled?: boolean }) {
   const { provider, models, current, model, setModel, effort, setEffort, permission, setPermission, fastMode, fastSupport, setFastMode, effortDefault } = state;
-  const efforts = effortsFor(current);
+  const efforts = effortsFor(current, models);
   const fastSupported = fastSupport === "supported";
   // そのチャットの AI でモデルを選べなければ、押せない形にして理由を出す
   const modelBlock = useFeatureBlock("models");
@@ -111,7 +111,7 @@ export function ChatOptionsBar({ state, disabled }: { state: ChatOptionsState; d
         ]}
         onChange={setPermission}
       />
-      {/* 非対応と分かったモデル（Codex など）では出さない。取得中・不明のときは押せない形で残す */}
+      {/* 非対応と分かったモデルでは出さない。取得中・不明のときは押せない形で残す */}
       {fastSupport !== "unsupported" && (
         <IconButton
           type="button"
@@ -125,7 +125,7 @@ export function ChatOptionsBar({ state, disabled }: { state: ChatOptionsState; d
               ? "ファストモード（モデルの対応状況を確認中です）"
               : fastSupport === "unknown"
                 ? "ファストモード（このモデルの対応状況を確認できません。対応しているモデルを選んでください）"
-                : `ファストモード: ${fastMode ? "オン" : "オフ"}（応答が速くなる代わりに、追加の使用枠から消費します。押すと${fastMode ? "オフ" : "オン"}にします）`
+                : `ファストモード: ${fastMode ? "オン" : "オフ"}（押すと${fastMode ? "オフ" : "オン"}にします）${PROVIDERS[provider].fastModeNote ? `\n${PROVIDERS[provider].fastModeNote}` : ""}`
           }
           disabled={disabled || !fastSupported}
           onClick={() => setFastMode(!fastMode)}

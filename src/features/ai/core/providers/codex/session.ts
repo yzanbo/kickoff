@@ -1,6 +1,23 @@
 import { StdioRpc, type StdioSpawn, type ServerRequestHandler } from "@/features/ai/core/providers/stdioRpc";
 import { withTimeout } from "@shared/foundation/time";
 import { CLIENT_INFO } from "@/features/ai/core/providers/shared/process";
+import type { CodexModel, ModelListResponse } from "./protocol";
+
+/** モデルの一覧を読むページの上限（1 ページに全部来るが、続きの印が止まらないときに回り続けないため） */
+const MAX_MODEL_PAGES = 5;
+
+/** 開いた app-server にモデルの一覧を聞く（includeHidden: 隠すモデルも。続けた会話が隠すモデルのことがあるため、実行の深さを合わせるときに使う） */
+export async function listCodexModels(rpc: Pick<StdioRpc, "request">, includeHidden: boolean): Promise<CodexModel[]> {
+  const all: CodexModel[] = [];
+  let cursor: string | null = null;
+  for (let page = 0; page < MAX_MODEL_PAGES; page++) {
+    const res: ModelListResponse = await rpc.request<ModelListResponse>("model/list", { cursor, includeHidden });
+    all.push(...res.data);
+    cursor = res.nextCursor;
+    if (!cursor) break;
+  }
+  return all;
+}
 
 export interface SessionOpts {
   spawn: StdioSpawn;

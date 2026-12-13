@@ -84,6 +84,8 @@ export interface ProviderInfo {
    * 上限のある AI には、利用者を待つツールなどが切られる前に「まだ終わっていません」と答え、結果は次の指示で伝える（earlyToolAnswerMs）
    */
   mcpToolTimeoutMs: number | null;
+  /** ファストモードの説明（何と引き換えに速くなるか。できること fast_mode の AI だけ。画面の切り替えの説明と設定の欄の説明に出す） */
+  fastModeNote: string | null;
 }
 
 /** つながったかを確かめる先の既定（Anthropic の API。ほかの AI は、その AI の先が決まるまでこれ） */
@@ -101,6 +103,7 @@ export const PROVIDERS = {
     reachability: ANTHROPIC_API,
     loginNotice: null,
     mcpToolTimeoutMs: null,
+    fastModeNote: "応答が速くなる代わりに、Claude のプランの追加の使用枠（extra usage）から消費されます。追加の使用枠が無効な場合は通常の速度で動き、チャットに理由が表示されます。",
   },
   codex: {
     label: PROVIDER_LABELS.codex,
@@ -109,10 +112,12 @@ export const PROVIDERS = {
     hue: 160,
     mark: "letter",
     installHint: "codex CLI が見つかりません（brew install codex）",
-    capabilities: ["fork", "models", "ask", "login", "sandbox_off", "sandbox_diagnostics", "switch", "plan_usage", "pay_as_you_go", "credits", "actual_effort", "workplace_resume", "mcp_stop_each", "mcp_status"],
+    capabilities: ["fork", "models", "ask", "login", "sandbox_off", "sandbox_diagnostics", "switch", "fast_mode", "plan_usage", "pay_as_you_go", "credits", "actual_effort", "workplace_resume", "mcp_stop_each", "mcp_status"],
     reachability: "https://api.openai.com/",
     loginNotice: null,
     mcpToolTimeoutMs: null,
+    // 速さの区分 priority（モデルの一覧の説明は「1.5x speed」〜「2x speed, increased usage」）
+    fastModeNote: "応答が速くなります（モデルにより 1.5〜2 倍）。モデルによっては、ChatGPT のプランの使用枠を多く消費します。",
   },
   gemini: {
     label: PROVIDER_LABELS.gemini,
@@ -130,8 +135,9 @@ export const PROVIDERS = {
     },
     // agy は MCP のツールを 3 分で切る（"timed out after 3m0s"。agy 1.5.24 で確かめた）
     mcpToolTimeoutMs: 180_000,
+    fastModeNote: null,
   },
-  copilot: { label: PROVIDER_LABELS.copilot, short: "Copilot", cli: "copilot", hue: 280, mark: "letter", installHint: null, capabilities: ["fork", "models", "ask"], reachability: ANTHROPIC_API, loginNotice: null, mcpToolTimeoutMs: null },
+  copilot: { label: PROVIDER_LABELS.copilot, short: "Copilot", cli: "copilot", hue: 280, mark: "letter", installHint: null, capabilities: ["fork", "models", "ask"], reachability: ANTHROPIC_API, loginNotice: null, mcpToolTimeoutMs: null, fastModeNote: null },
   cursor: {
     label: PROVIDER_LABELS.cursor,
     short: null,
@@ -143,6 +149,7 @@ export const PROVIDERS = {
     reachability: ANTHROPIC_API,
     loginNotice: null,
     mcpToolTimeoutMs: null,
+    fastModeNote: null,
   },
 } as const satisfies Record<ProviderId, ProviderInfo>;
 

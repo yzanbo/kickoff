@@ -15,10 +15,15 @@ const NAME = "kickoff-test";
 const threadOverrides = (p: ProviderTurnParams) => overridesNamed(p, NAME);
 const codexPermissions = (p: ProviderTurnParams) => permissionsNamed(p, NAME);
 
-test("推論の深さ: max は xhigh、null は指定しない", () => {
-  assert.equal(codexEffort(null), null);
-  assert.equal(codexEffort("high"), "high");
-  assert.equal(codexEffort("max"), "xhigh");
+test("推論の深さ: 名前はそのまま（max・ultra・persistent も）。モデルが持たなければ持つ中に寄せ、一覧が分からなければそのまま。null は指定しない", () => {
+  const astra = ["low", "medium", "high", "xhigh", "max", "ultra", "persistent"];
+  const luna = ["low", "medium", "high", "xhigh", "max"];
+  assert.equal(codexEffort(null, astra), null);
+  assert.equal(codexEffort("high", astra), "high");
+  assert.equal(codexEffort("max", astra), "max");
+  assert.equal(codexEffort("persistent", astra), "persistent");
+  assert.equal(codexEffort("persistent", luna), "max");
+  assert.equal(codexEffort("ultra", []), "ultra");
 });
 
 test("AI の操作ツール: mcp_servers.<名前> に URL・鍵の見出し・長い待ち時間・聞かずに使わせるツールの approve を入れる", () => {
@@ -260,6 +265,11 @@ test("モデル: 隠すものを除き、深さは Kickoff の段階だけ。1 �
   assert.equal(options[0].default_effort, "medium");
   assert.equal(toModelOptions([model({ defaultReasoningEffort: "" })])[0].default_effort, undefined);
   assert.equal(toModelOptions([model({ defaultReasoningEffort: "future" })])[0].default_effort, "future");
+  // ファストモードは速さの区分 priority を持つモデルだけ（ほかの区分・区分なしは持たない）
+  const tiers = (ids: string[]) => toModelOptions([model({ serviceTiers: ids.map((id) => ({ id, name: id, description: "" })) })])[0].supports_fast_mode;
+  assert.deepEqual([tiers(["priority"]), tiers(["flex"]), tiers([])], [true, false, false]);
+  assert.equal(toModelOptions([model({})])[0].supports_fast_mode, false);
+  assert.deepEqual(toModelOptions([model({ supportedReasoningEfforts: ["max", "ultra", "persistent", "future"].map((reasoningEffort) => ({ reasoningEffort, description: "" })) })])[0].efforts, ["max", "ultra", "persistent"]);
   assert.deepEqual(askModelOf(models, "standard"), { model: "gpt-big", effort: "medium" });
   assert.deepEqual(askModelOf(models, "light"), { model: "gpt-big-mini", effort: "low" });
   assert.deepEqual(askModelOf([], "light"), { model: null, effort: "low" });

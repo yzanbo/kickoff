@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { effortWithin } from "@shared/ai/effort";
 import path from "node:path";
 import type { EffortLevel } from "@shared/settings/types";
 import type { ToolEndpoint } from "@/foundation/core/aiTools/host";
@@ -18,10 +19,12 @@ import { APPROVAL_WAIT_S } from "@/features/ai/core/providers/shared/turnLifecyc
 /** MCP のツールの待ち時間（秒。承認を待つツールのため長く。Claude Code の MCP_TOOL_TIMEOUT と同じ 7 日） */
 export const CODEX_MCP_TOOL_TIMEOUT_S = APPROVAL_WAIT_S;
 
-/** Kickoff の推論の深さ → Codex の reasoning effort（Codex に max はないので xhigh。null は指定しない） */
-export function codexEffort(effort: EffortLevel | null): string | null {
-  if (effort === null) return null;
-  return effort === "max" ? "xhigh" : effort;
+/**
+ * Kickoff の推論の深さ → Codex の reasoning effort（名前は同じ。null は指定しない）。そのモデルが持たない深さ（persistent のないモデルの persistent など）は、
+ * 持つ中で寄せる（effortWithin。画面のバッジと同じ）。modelEfforts はモデルの一覧のそのモデルの supportedReasoningEfforts（分からなければ空 = そのまま）
+ */
+export function codexEffort(effort: EffortLevel | null, modelEfforts: readonly string[]): string | null {
+  return effort === null ? null : effortWithin(effort, modelEfforts);
 }
 
 /**

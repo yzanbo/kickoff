@@ -1,7 +1,7 @@
 // ACP の形に直す純粋関数
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { configChoiceFor, acpEnv, modeFor } from "./config";
+import { configChoiceFor, acpEnv, currentChoice, effortSent, modeFor } from "./config";
 import { optionFor } from "./permissions";
 import { callAsTools, commandOf, mcpToolOf, pathsOf } from "./updates";
 import { AGY_THOUGHT_LEVEL } from "@/features/ai/core/providers/testing/acp";
@@ -23,11 +23,24 @@ test("設定の項目: 選んだモデル・考える深さは、エージェン
   assert.deepEqual(configChoiceFor(options, "model", "m2"), { configId: "model", value: "m2" });
   assert.deepEqual(configChoiceFor(options, "thought_level", "high"), { configId: "think", value: "high" });
   assert.equal(configChoiceFor(options, "model", "m1"), null, "いまの値は送らない");
-  assert.equal(configChoiceFor(options, "thought_level", "max"), null, "選べない値は送らない");
+  assert.deepEqual(configChoiceFor(options, "thought_level", "max"), { configId: "think", value: "high" }, "持たない深さは、持つ中で浅いうちのいちばん深いものに寄せる（画面のバッジと同じ）");
+  assert.equal(configChoiceFor(options, "thought_level", "medium"), null, "寄せた先がいまの値なら送らない");
   assert.equal(configChoiceFor(options, "model", null), null);
   assert.equal(configChoiceFor(options, "thought_level", null), null);
-  // agy の考える深さは low〜xhigh: max は xhigh に直す（Codex と同じ）
+  // agy の考える深さはモデルごとに low〜xhigh・low〜high: Max・Ultra は持つ中でいちばん深いものに
   assert.deepEqual(configChoiceFor([AGY_THOUGHT_LEVEL], "thought_level", "max"), { configId: "thought_level", value: "xhigh" });
+  assert.deepEqual(configChoiceFor([AGY_THOUGHT_LEVEL], "thought_level", "ultra"), { configId: "thought_level", value: "xhigh" });
+});
+
+test("開始の知らせの深さ: 寄せたあとの送った値。指定しない・深さの項目がない（深さのないモデル）なら null", () => {
+  const think = { id: "think", name: "Thinking", category: "thought_level", type: "select", currentValue: "medium", options: [{ value: "low", name: "Low" }, { value: "medium", name: "Medium" }, { value: "high", name: "High" }] };
+  assert.equal(effortSent([think], "max"), "high");
+  assert.equal(effortSent([think], "medium"), "medium");
+  assert.equal(effortSent([think], null), null);
+  assert.equal(effortSent([], "high"), null);
+  // 送れなかったときに知らせる、エージェントのいまの値
+  assert.equal(currentChoice([think], "thought_level"), "medium");
+  assert.equal(currentChoice([], "thought_level"), null);
 });
 
 test("起動の環境変数: 鍵の変数は外し、API キーのときだけ決めた変数に入れる。Kickoff の変数（GH_TOKEN など）は重ねる", () => {

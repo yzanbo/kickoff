@@ -3,6 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
 import { claudeEffortDefault } from "./effortDefault";
+import { claudeEffort } from "./wire";
+import type { EffortLevel } from "@shared/settings/types";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 
 const tmp = () => tempDir();
@@ -35,4 +37,9 @@ test("既定の深さ: どこにもない・壊れた設定・知らない値は
   write(cwd, "settings.local.json", "{ 壊れた");
   write(cwd, "settings.json", { effortLevel: "turbo" });
   assert.deepEqual(await claudeEffortDefault(null, cwd, {}, home), { effort: null, source: null });
+});
+
+test("渡す深さ: Claude Code の持つ 5 つはそのまま、ほかの AI の深さ（ultra・persistent）は max に寄せ、null は渡さない", () => {
+  assert.deepEqual(["low", "max", "ultra", "persistent"].map((l) => claudeEffort(l as EffortLevel)), ["low", "max", "max", "max"]);
+  assert.equal(claudeEffort(null), undefined);
 });

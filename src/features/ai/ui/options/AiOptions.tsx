@@ -31,10 +31,10 @@ export function providerDefaultModelLabel(provider: ProviderId, models: ModelOpt
 export const EFFORT_UNSET_LABEL = "指定しない（モデルの既定）";
 
 /** そのモデルで選べる推論の深さの選択肢 */
-export function EffortOptions({ model }: { model: ModelOption | undefined }) {
+export function EffortOptions({ model, models }: { model: ModelOption | undefined; models: readonly ModelOption[] }) {
   return (
     <>
-      {effortsFor(model).map((level) => (
+      {effortsFor(model, models).map((level) => (
         <option key={level} value={level}>
           {EFFORT_LABELS[level]}
         </option>

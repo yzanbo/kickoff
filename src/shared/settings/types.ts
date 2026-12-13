@@ -21,7 +21,11 @@ export const PROVIDER_LABELS: Record<ProviderId, string> = {
   cursor: "Cursor",
 };
 
-export const EFFORT_LEVELS = ["low", "medium", "high", "xhigh", "max"] as const;
+/**
+ * 推論の深さ（浅い順。AI が出す値の名前のまま）。ultra（深く考え、自分から作業をサブエージェントに任せる）と persistent（長い作業を続ける）は Codex の一部のモデルだけ。
+ * モデルが持たない深さは、持つ中でいちばん深いものに寄せる（effortWithin）
+ */
+export const EFFORT_LEVELS = ["low", "medium", "high", "xhigh", "max", "ultra", "persistent"] as const;
 export type EffortLevel = (typeof EFFORT_LEVELS)[number];
 
 export const EFFORT_LABELS: Record<EffortLevel, string> = {
@@ -30,6 +34,8 @@ export const EFFORT_LABELS: Record<EffortLevel, string> = {
   high: "High",
   xhigh: "Extra high",
   max: "Max",
+  ultra: "Ultra",
+  persistent: "Persistent",
 };
 
 /** 権限モード（Claude Code の permissionMode と同じ意味。ファイルの編集を自動で承認するかもこれだけで決まる） */

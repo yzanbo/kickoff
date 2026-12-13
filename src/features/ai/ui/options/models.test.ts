@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { ModelOption } from "@shared/ai/types";
-import { fastSupportOf, groupModels, modelDisplayName, modelOptionLabel, splitModelLabel } from "./models";
+import { EFFORT_LEVELS, type EffortLevel } from "@shared/settings/types";
+import { effortsFor, fastSupportOf, groupModels, modelDisplayName, modelOptionLabel, splitModelLabel } from "./models";
 
 const m = (value: string, label: string): ModelOption => ({ value, label, description: "", efforts: [], supports_auto_mode: true, supports_fast_mode: false });
 
@@ -154,4 +155,12 @@ test("設定欄の選択肢表記は説明の有無と世代の有無で崩れ�
   assert.equal(modelOptionLabel({ version: "", label: "Custom model", description: "カスタム説明" }), "Custom model — カスタム説明");
   assert.equal(modelOptionLabel({ version: "4.0", label: "Neon 4.0", description: "" }), "Neon 4.0");
   assert.equal(modelOptionLabel({ version: "", label: "Custom model", description: "" }), "Custom model");
+});
+
+test("選べる推論の深さ: モデルが分かればその深さ。分からなければその AI のどれかのモデルが持つもの（ほかの AI だけの深さは出さない）、一覧もなければすべて", () => {
+  const opt = (efforts: EffortLevel[]): ModelOption => ({ value: "x", label: "x", description: "", efforts, supports_auto_mode: true, supports_fast_mode: false });
+  const claude = [opt(["low", "high"]), opt(["low", "medium", "max"]), opt([])];
+  assert.deepEqual(effortsFor(claude[0], claude), ["low", "high"]);
+  assert.deepEqual(effortsFor(undefined, claude), ["low", "medium", "high", "max"]);
+  assert.deepEqual(effortsFor(undefined, []), EFFORT_LEVELS);
 });

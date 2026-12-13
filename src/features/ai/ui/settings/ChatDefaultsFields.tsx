@@ -1,4 +1,4 @@
-import { providerCan } from "@shared/ai/providers";
+import { PROVIDERS } from "@shared/ai/providers";
 import { fastNote, inheritLabels, modelOf, offersProviderDefaultModel, showsFast } from "./chatDefaultsModel";
 import type { ModelOption } from "@shared/ai/types";
 import { type ChatOptions, type ChatOptionsPatch, type EffortLevel, type PermissionMode, type ProviderId } from "@shared/settings/types";
@@ -19,7 +19,7 @@ type ChatDefaultsFieldsProps =
 
 /**
  * AI の新しいチャットの既定の欄（モデル・推論の深さ・権限モード・ファストモード）。アプリの設定の「AI の既定」とプロジェクトの設定の「AI」が使う。
- * モデルの「その AI の既定」（null）は Claude Code のほかの AI だけ。ファストモードは Claude Code と、モデルのどれかが対応している AI だけ出す（Codex は持たない）
+ * モデルの「その AI の既定」（null）は Claude Code のほかの AI だけ。ファストモードは、ファストモードを持つ AI（Claude Code・Codex）と、モデルのどれかが対応している AI だけ出す
  */
 export function ChatDefaultsFields(props: ChatDefaultsFieldsProps) {
   const models = useModels(props.provider);
@@ -42,7 +42,7 @@ function AppFields({ provider, value, onChange, models }: Extract<ChatDefaultsFi
         <Field label="推論の深さ（effort）">
           <select value={value.effort ?? ""} onChange={(e) => set({ effort: (e.target.value || null) as EffortLevel | null })}>
             <option value="">{EFFORT_UNSET_LABEL}</option>
-            <EffortOptions model={currentModel} />
+            <EffortOptions model={currentModel} models={models} />
           </select>
         </Field>
         <Field label="権限モード" help={claude ? "参照資料へのファイル編集ツールによる書き込みは、どのモードでも断ります。" : "参照資料への書き込みは、どのモードでも断ります。"}>
@@ -56,9 +56,9 @@ function AppFields({ provider, value, onChange, models }: Extract<ChatDefaultsFi
           className="ai-defaults-fast"
           label="ファストモードを使う"
           help={
-            providerCan(provider, "fast_mode") ? (
+            PROVIDERS[provider].fastModeNote ? (
               <>
-                応答が速くなる代わりに、Claude のプランの追加の使用枠（extra usage）から消費されます。追加の使用枠が無効な場合は通常の速度で動き、チャットに理由が表示されます。
+                {PROVIDERS[provider].fastModeNote}
                 {fastNote(currentModel)}
               </>
             ) : undefined
@@ -102,7 +102,7 @@ function InheritFields({ provider, value, onChange, inherit, models }: Extract<C
         >
           <option value={INHERIT}>アプリの設定に従う（{app.effort}）</option>
           <option value="">{EFFORT_UNSET_LABEL}</option>
-          <EffortOptions model={currentModel} />
+          <EffortOptions model={currentModel} models={models} />
         </select>
       </Field>
       <Field label="権限モード">

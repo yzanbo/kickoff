@@ -373,7 +373,7 @@
 ### サブエージェント・子チャット・親に渡す
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| SUB-001 | 流れの中のサブエージェントのカード（Gemini は 1 行と中のツール） | subagents | T:gemini/tools,M |
+| SUB-001 | 流れの中のサブエージェントのカード（Gemini・Codex は 1 行と中のツール） | subagents | T:gemini/tools,codex/subagents,M |
 | SUB-002 | 「サブエージェント n 件」のピルと一覧 | subagents | M |
 | SUB-003 | 右の欄・別ウィンドウで見る | conversation | M |
 | SUB-004 | 状態・入れ子・色で見分ける | subagents | T:subagentTree |

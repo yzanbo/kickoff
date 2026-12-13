@@ -1,15 +1,13 @@
 import type { ModelOption } from "@shared/ai/types";
-import { EFFORT_LEVELS, type EffortLevel } from "@shared/settings/types";
+import { isEffortLevel } from "@shared/ai/effort";
 import { limitReachedOf, type SpendingNote } from "@shared/ai/usage";
 import type { AskModel } from "@/features/ai/core/providers/types";
-import type { CodexModel, RateLimitSnapshot, RateLimitWindow } from "./protocol";
+import { CODEX_FAST_SERVICE_TIER, type CodexModel, type RateLimitSnapshot, type RateLimitWindow } from "./protocol";
 import { creditBalanceOf } from "./usage";
 
 /** Codex の答え（モデルの一覧・実行中の使用枠の知らせ）を Kickoff の形にする（純粋関数） */
 
-const isEffort = (value: string): value is EffortLevel => (EFFORT_LEVELS as readonly string[]).includes(value);
-
-/** チャット欄のモデルの一覧（隠すものは除く。ファストモードは Codex の速さの区分の名前を確かめるまで出さない） */
+/** チャット欄のモデルの一覧（隠すものは除く。ファストモードは速さの区分 CODEX_FAST_SERVICE_TIER を持つモデル） */
 export function toModelOptions(models: CodexModel[]): ModelOption[] {
   return models
     .filter((m) => !m.hidden)
@@ -17,10 +15,10 @@ export function toModelOptions(models: CodexModel[]): ModelOption[] {
       value: m.model,
       label: m.displayName || m.model,
       description: m.description,
-      efforts: m.supportedReasoningEfforts.map((e) => e.reasoningEffort).filter(isEffort),
+      efforts: m.supportedReasoningEfforts.map((e) => e.reasoningEffort).filter(isEffortLevel),
       ...(m.defaultReasoningEffort ? { default_effort: m.defaultReasoningEffort } : {}),
       supports_auto_mode: true,
-      supports_fast_mode: false,
+      supports_fast_mode: (m.serviceTiers ?? []).some((t) => t.id === CODEX_FAST_SERVICE_TIER),
       ...(m.isDefault ? { is_default: true } : {}),
     }));
 }

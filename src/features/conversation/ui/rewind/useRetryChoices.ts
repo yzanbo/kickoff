@@ -13,7 +13,7 @@ import { failedTurn } from "./selectors";
 export function useRetryChoices(chatId: number, busy: boolean, options: ChatOptionsState): RetryChoices | null {
   const latest = failedTurn.useFor(chatId);
   const failed = busy ? undefined : latest;
-  const lower = lowerEffort(options.effort, options.effortDefault?.effort ?? null, effortsFor(options.current));
+  const lower = lowerEffort(options.effort, options.effortDefault?.effort ?? null, effortsFor(options.current, options.models));
   const current = options.model;
   const allModels = options.models;
   const provider = options.provider;

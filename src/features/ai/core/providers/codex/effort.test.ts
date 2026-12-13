@@ -5,7 +5,8 @@ import { createCodexEffortTracker } from "./effort";
 
 const track = (requested: string | null) => {
   const events: AgentEvent[] = [];
-  return { events, tracker: createCodexEffortTracker((e) => events.push(e), requested) };
+  const tracker = createCodexEffortTracker((e) => events.push(e));
+  return { events, tracker: { opened: (level: string | null | undefined) => tracker.opened(level, requested), settingsUpdated: tracker.settingsUpdated } };
 };
 
 test("Codex の実際の深さ: 指定しないなら、開いた応答の値を残し、設定が変わったら新しい値を残す（同じ値は残さない）", () => {

@@ -11,11 +11,12 @@ test("プロジェクトの AI の既定: 「アプリの設定に従う」の�
   assert.deepEqual(inheritLabels("codex", [], null), { model: "…", effort: "…", permission: "…", fast: "…" });
 });
 
-test("Claude Code は「その AI の既定のモデル」を選べず、ファストモードを持つ。Codex は既定のモデルを選べ、ファストモードを持たない（対応するモデルがない）", () => {
+test("Claude Code は「その AI の既定のモデル」を選べず、ファストモードを持つ。Codex は既定のモデルを選べ、ファストモードを持つ。Gemini はファストモードを持たない", () => {
   assert.equal(offersProviderDefaultModel("claude"), false);
   assert.equal(offersProviderDefaultModel("codex"), true);
   assert.equal(showsFast("claude", []), true);
-  assert.equal(showsFast("codex", []), false);
+  assert.equal(showsFast("codex", []), true);
+  assert.equal(showsFast("gemini", []), false);
 });
 
 test("新しいチャットの既定: Claude Code と、Kickoff のチャットで使えるほかの AI だけを並べる（状態が届く前は Claude Code だけ）", () => {

@@ -1,3 +1,4 @@
+import { effortWithin } from "@shared/ai/effort";
 import { errorMessage } from "@shared/foundation/errors";
 import { isNetworkError } from "@shared/ai/networkErrors";
 import { createStopper, failureFlags, type Stopper } from "@/features/ai/core/providers/shared/turnLifecycle";
@@ -29,7 +30,7 @@ export function turnResult(state: EventState, sessionId: string, aborted: boolea
 }
 
 /** セッションの設定（作るときと続けるときで同じ。続けるときも砂場・MCP・承認の関数は渡し直す） */
-function sessionConfig(params: ProviderTurnParams, cb: ProviderCallbacks, signal: AbortSignal): SessionConfig {
+function sessionConfig(params: ProviderTurnParams, cb: ProviderCallbacks, signal: AbortSignal, effort: string | null): SessionConfig {
   const deps = { params, cb, signal };
   const byok = byokProvider(params.auth, params.model);
   const model = byok?.model ?? params.model;
@@ -45,7 +46,7 @@ function sessionConfig(params: ProviderTurnParams, cb: ProviderCallbacks, signal
     onUserInputRequest: createUserInputHandler(deps),
     hooks: { onPreToolUse: createPreToolUseHook(deps) },
     ...(model ? { model } : {}),
-    ...(params.effort ? { reasoningEffort: params.effort } : {}),
+    ...(effort ? { reasoningEffort: effort } : {}),
     ...(params.systemPrompt ? { systemMessage: { content: params.systemPrompt } } : {}),
     ...(tools.length > 0 ? { mcpServers: mcpServersOf(tools) } : {}),
     ...(sandbox ? { sandboxConfig: sandbox } : {}),
@@ -76,7 +77,9 @@ export async function runCopilotTurn(deps: TurnDeps, params: ProviderTurnParams,
     client = deps.clientFactory({ env: runtimeEnv(deps.baseEnv, params.env), cwd: params.cwd });
     const pid = await client.start();
     if (pid !== null) params.onAgentSpawned?.(pid);
-    const config = sessionConfig(params, cb, signal);
+    // 深さはそのモデルが持つ中に寄せる（画面のバッジと同じ effortWithin。一覧が読めなければそのまま）
+    const effort = params.effort && params.model ? effortWithin(params.effort, (await client.listModels().catch(() => [])).find((m) => m.id === params.model)?.supportedReasoningEfforts ?? []) : params.effort;
+    const config = sessionConfig(params, cb, signal, effort);
     session = sessionId ? await client.resumeSession(sessionId, config) : await client.createSession(config);
     sessionId = session.sessionId;
     session.on((event) => {
@@ -89,7 +92,7 @@ export async function runCopilotTurn(deps: TurnDeps, params: ProviderTurnParams,
       // 送る前の手の空き（続けたときの知らせなど）は数えない
       if (event.type === "session.idle" && started) finish(Boolean(event.data.aborted));
     });
-    cb.emit({ type: "init", session_id: sessionId, ...(config.model ? { model: config.model } : {}), permission_mode: params.permissionMode, effort: params.effort });
+    cb.emit({ type: "init", session_id: sessionId, ...(config.model ? { model: config.model } : {}), permission_mode: params.permissionMode, effort });
     stopper = createStopper(signal, { interrupt: () => void session?.abort().catch(() => {}), onForced: () => finish(true) });
     // 起動の途中（ここまで）で止められていたら、指示を送らずに中断で返す
     if (signal.aborted) return { status: "cancelled", sessionId };
