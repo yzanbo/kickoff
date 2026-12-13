@@ -63,27 +63,32 @@ function viewing(): "allNotes" | "project" | "none" {
 
 /**
  * ノートを見せる（チャットからでなく開くとき。⌘K・ノートのリンク・AI の open_note の行へ移る頼みなど）: 全ノートの画面ならその中、
- * そうでなければツールパネルのノート（共通のノート・AI に見せないノートは見ているプロジェクトのツールパネル。noteShowPlace）。line はそのノートで移る行。area を省けばふつうのノート
+ * そうでなければツールパネルのノート（共通のノート・AI に見せないノートは見ているプロジェクトのツールパネル。noteShowPlace）。line はそのノートで移る行。area を省けばふつうのノート。
+ * 返すのは、このウィンドウに見せたか（openToolView と同じ。別ウィンドウから頼まれたメインのウィンドウの受け手が、前に出すかを決める）
  */
-export function showNote(projectId: number, path: string, { line, replace, area = "notes" }: { line?: number; replace?: boolean; area?: NoteArea } = {}) {
+export function showNote(projectId: number, path: string, { line, replace, area = "notes" }: { line?: number; replace?: boolean; area?: NoteArea } = {}): boolean {
   // 別ウィンドウ（⌘K など）からは、メインのウィンドウに頼む（見せる所はメインのウィンドウの画面で決まる。前に出すかは受け手が決める）
-  if (parsePopout(location.hash)) return postWindowMessage("showNote", { projectId, area, path, ...(line ? { line } : {}) });
+  if (parsePopout(location.hash)) {
+    postWindowMessage("showNote", { projectId, area, path, ...(line ? { line } : {}) });
+    return false;
+  }
   const hidden = isCommonProjectId(projectId);
   const place = noteShowPlace(viewing(), hidden);
   if (place === "allNotes") return showInAllNotes(projectId, area, path, hidden, { line, replace });
   // 共通のノートは見えないプロジェクトのものなので、見ているプロジェクトのツールパネルに開く（もうなければ全ノートの画面）
   const screen = place === "project" ? projectId : screenProjectFor(projectId);
   if (screen === undefined) return showInAllNotes(projectId, area, path, true, { line, replace });
-  openToolView(screen, "notes", { kind: "note", projectId, area, path, ...(line ? { line } : {}) }, { replace });
+  return openToolView(screen, "notes", { kind: "note", projectId, area, path, ...(line ? { line } : {}) }, { replace });
 }
 
-/** 全ノートの画面で開く（入った欄を開いてから右のタブの欄に直に開き、まだ見ていなければ画面を移る） */
-function showInAllNotes(projectId: number, area: NoteArea, path: string, hidden: boolean, { line, replace }: { line?: number; replace?: boolean }) {
+/** 全ノートの画面で開く（入った欄を開いてから右のタブの欄に直に開き、まだ見ていなければ画面を移る）。このウィンドウの画面に見せるので、いつも true を返す（showNote の戻り値） */
+function showInAllNotes(projectId: number, area: NoteArea, path: string, hidden: boolean, { line, replace }: { line?: number; replace?: boolean }): true {
   if (line) requestNoteReveal(projectId, area, path, line);
   setFold(ALL_NOTES_FOLD_PLACE, allNotesFoldKey(projectId, hidden, area), true);
   void openNoteInPanel(projectId, area, path, true, ALL_NOTES_PANEL_KEY);
   revealNoteFolders(projectId, area, path);
   if (!isAllNotesRoute(parse(location.hash))) navigate(ALL_NOTES_ROUTE, { replace });
+  return true;
 }
 
 /** ツールパネルのノートでそのノートを開く（DB クライアントの手順ノートのタブの「ツールパネルのノートで開く」。別ウィンドウの中からはメインのウィンドウに頼む） */

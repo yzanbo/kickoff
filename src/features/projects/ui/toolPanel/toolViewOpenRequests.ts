@@ -90,21 +90,26 @@ interface OpenToolViewOptions {
  * ほかの別ウィンドウから頼まれたらメインのウィンドウに送る（ツールパネルの別ウィンドウの中なら、そのウィンドウが見せているプロジェクトの画面はそのウィンドウで開き、
  * ほかのプロジェクトの画面はメインのウィンドウをそのプロジェクトに移してから）。メインのウィンドウを前に出すのは、メインのウィンドウの欄に開くときだけ。
  * toWindow: ツールパネルの別ウィンドウで開く（右上のツールパネルのボタンの既定の動きが別ウィンドウのときに、ツールバーのアイコンと同じ所へ開く ⌘K）。
- * focus: メインのウィンドウの欄に開いたら、ピントをその画面へ移す（⌘K）
+ * focus: メインのウィンドウの欄に開いたら、ピントをその画面へ移す（⌘K）。
+ * 返すのは、このウィンドウに見せたか（ツールパネルの別ウィンドウ・メインのウィンドウに頼んだら false）。別ウィンドウから頼まれたメインのウィンドウの受け手
+ * （showRequested・notes の showNote の受け手）は、これが true のときだけメインのウィンドウを前に出す（どこに見せたかを受け手が読み直さない）
  */
-export function openToolView(projectId: number, view: ToolView, request: ToolViewOpenRequest | null = null, options: OpenToolViewOptions = {}): void {
+export function openToolView(projectId: number, view: ToolView, request: ToolViewOpenRequest | null = null, options: OpenToolViewOptions = {}): boolean {
   const popout = parsePopout(location.hash);
   if (popout?.kind === "side" && (currentWindowPlace()?.projectId ?? projectId) === projectId) {
     writeSetting(storage.settings.sideView(projectId), view);
     if (request) requestToolViewOpen(projectId, view, request);
-    return;
+    return true;
   }
   const { toWindow, focus } = options;
-  if (popout) return postWindowMessage("toolViewShow", { projectId, view, request, ...(toWindow ? { toWindow } : {}), ...(focus ? { focus } : {}) });
-  openInMainWindow(projectId, view, request, options);
+  if (popout) {
+    postWindowMessage("toolViewShow", { projectId, view, request, ...(toWindow ? { toWindow } : {}), ...(focus ? { focus } : {}) });
+    return false;
+  }
+  return openInMainWindow(projectId, view, request, options);
 }
 
-/** メインのウィンドウ: ツールパネル（移している・toWindow なら、その別ウィンドウ）で見せて、頼みを渡す。ツールパネルの別ウィンドウで見せたかを返す */
+/** メインのウィンドウ: ツールパネル（移している・toWindow なら、その別ウィンドウ）で見せて、頼みを渡す。このウィンドウの欄に見せたかを返す（ツールパネルの別ウィンドウなら false） */
 function openInMainWindow(projectId: number, view: ToolView, request: ToolViewOpenRequest | null, { replace, toWindow, focus }: OpenToolViewOptions): boolean {
   if (routeProjectId(parse(location.hash)) !== projectId) navigate({ name: "project", id: projectId, tab: "board" }, { replace });
   const inWindow = showToolView(projectId, view, { toWindow });
@@ -113,12 +118,12 @@ function openInMainWindow(projectId: number, view: ToolView, request: ToolViewOp
     if (inWindow) sendToWindow({ target: SIDE_WINDOW, projectId, view, request });
     else requestToolViewOpen(projectId, view, request);
   }
-  return inWindow;
+  return !inWindow;
 }
 
-/** メインのウィンドウ: 別ウィンドウから頼まれた画面を開き、メインのウィンドウの欄に開いたら前に出す（ツールパネルの別ウィンドウに開いたら、そちらが前に出る） */
+/** メインのウィンドウ: 別ウィンドウから頼まれた画面を開き、このウィンドウの欄に開いたら前に出す（ツールパネルの別ウィンドウに開いたら、そちらが前に出る） */
 function showRequested({ projectId, view, request, toWindow, focus }: { projectId: number; view: ToolView; request: ToolViewOpenRequest | null; toWindow?: boolean; focus?: boolean }): void {
-  if (!openInMainWindow(projectId, view, request, { toWindow, focus })) focusWindow(MAIN_WINDOW_ID);
+  if (openInMainWindow(projectId, view, request, { toWindow, focus })) focusWindow(MAIN_WINDOW_ID);
 }
 
 /** ツールパネルへの頼みの受け手（メインのウィンドウはほかの別ウィンドウからの頼み。別ウィンドウへの頼みの受け手と送り直しは toolViewDelivery） */

@@ -2,11 +2,8 @@
 import { useEffect } from "react";
 import type { AppHost } from "@/foundation/ui/shell/points";
 import { focusWindow } from "@/foundation/ui/navigation/openPopouts";
-import { parse } from "@/foundation/ui/navigation/router";
 import { MAIN_WINDOW_ID } from "@/foundation/ui/navigation/windowId";
 import { onWindowMessage } from "@/foundation/ui/navigation/windowBus";
-import { sidePanelsHandedOut } from "@/features/panel/ui";
-import { isAllNotesRoute } from "./allNotes/allNotesView";
 import { openNoteFromChat, showNote } from "./openNote";
 import { forgetNoteDrafts } from "./chat/noteChatStartDraft";
 import { followMovedNote } from "./tree/useNoteActions";
@@ -17,15 +14,14 @@ import { areaOrNotes } from "@shared/notes/areas";
 
 /**
  * 別ウィンドウ（チャット・ノートの「ノートで開く」・⌘K）から頼まれたノートを、このウィンドウで開く。見せるノートは、メインのウィンドウの画面・欄に開いたら
- * メインのウィンドウを前に出す（ツールパネルの別ウィンドウに開いたら、そちらが前に出る）
+ * メインのウィンドウを前に出す（ツールパネルの別ウィンドウに開いたら、そちらが前に出る。どこに見せたかは showNote が返す。projects の toolViewShow の受け手と同じ）
  */
 function useNoteWindowMessages() {
   useEffect(() => {
     const offs = [
       onWindowMessage("openNote", (m) => openNoteFromChat(m)),
       onWindowMessage("showNote", ({ projectId, area, path, line }) => {
-        showNote(projectId, path, { area, ...(line ? { line } : {}) });
-        if (!sidePanelsHandedOut() || isAllNotesRoute(parse(location.hash))) focusWindow(MAIN_WINDOW_ID);
+        if (showNote(projectId, path, { area, ...(line ? { line } : {}) })) focusWindow(MAIN_WINDOW_ID);
       }),
     ];
     return () => offs.forEach((off) => off());
