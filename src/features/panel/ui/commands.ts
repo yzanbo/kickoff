@@ -9,7 +9,7 @@ export const reopenClosedTabCommand = commands.item({
   title: "閉じたタブを開き直す",
   group: "操作",
   icon: Undo2,
-  keywords: "とじた tojita たぶ tabu ひらきなおす hirakinaosu もどす modosu reopen closed tab undo",
+  keywords: "とじたたぶをひらきなおす tojitatabuwohirakinaosu とじた tojita たぶ tabu ひらきなおす hirakinaosu もどす modosu reopen closed tab undo",
   keys: "shift+mod+t",
   windows: "both",
   run: () => reopenClosedTab(),

@@ -7,6 +7,7 @@ import type { AllViewDef } from "@/features/projects/ui";
 export const allGitHubView: AllViewDef = {
   id: "github",
   label: "全 GitHub",
+  reading: ["ぜんぎっとはぶ", "zengittohabu"],
   words: GITHUB_VIEW_NAMES.github.words,
   icon: GitPullRequest,
   order: 30,

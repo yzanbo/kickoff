@@ -15,6 +15,8 @@ export interface AllViewDef {
   /** 呼び名（左のサイドバーの行・表示の切り替えのチェック・⌘K の「〜を開く」・画面の見出し） */
   label: string;
   icon: LucideIcon;
+  /** 呼び名の読み（ひらがなとローマ字 1 語ずつ。⌘K の「〜を開く」は、後ろに「をひらく」を足した名前全体の読みでも探す。変換前の読みを最後まで打っても出るように） */
+  reading: readonly [kana: string, romaji: string];
   /** 名前のほかの言い方（読み・ローマ字・英語。⌘K の「〜を開く」で探す言葉。「ぜん」「all」はどれにも足す） */
   words?: readonly string[];
   /** 左のサイドバーの上の行の並び（小さいほど上） */
@@ -73,7 +75,7 @@ export const allViewContributions = (def: AllViewDef) => [
     title: afterName(def.label, "を開く"),
     group: "操作",
     icon: def.icon,
-    keywords: [...ALL_WORDS, ...(def.words ?? [])].join(" "),
+    keywords: [`${def.reading[0]}をひらく`, `${def.reading[1]}wohiraku`, ...ALL_WORDS, ...(def.words ?? [])].join(" "),
     fromPopout: "main",
     when: () => canShowAllView(def),
     run: () => navigate({ name: "allView", id: def.id }),

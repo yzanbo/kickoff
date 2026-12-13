@@ -10,7 +10,7 @@ export const switchViewCommand = commands.item({
   title: "ボードとチャットの切り替え",
   group: "操作",
   icon: ArrowLeftRight,
-  keywords: "ぼーど boodo bodo ちゃっと chatto きりかえ kirikae board chats switch kanban",
+  keywords: "ぼーどとちゃっとのきりかえ boodotochattonokirikae ぼーど boodo bodo ちゃっと chatto きりかえ kirikae board chats switch kanban",
   // 見出しの切り替えはプロジェクトの画面（ボード・チャット）にだけある
   when: ({ projectId }) => projectId !== null,
   run: () => viewSwitches.run(),

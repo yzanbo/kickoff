@@ -36,8 +36,9 @@ export interface Command {
    * 選んだら run でその相手に走らせる（⌘K を閉じたあとのピントで相手が変わらないように）。null は相手がないので ⌘K に出さない（省けば添えない）
    */
   paletteTarget?(ctx: CommandContext): PaletteTarget | null;
-  /** ⌘K の行の印と、名前のほかに絞り込みに使う言葉 */
+  /** ⌘K の行の印 */
   icon?: ComponentType<{ size?: number }>;
+  /** ⌘K で名前のほかに絞り込みに使う言葉（空白で区切る。漢字の名前は、名前全体の読みをひらがな 1 語とローマ字 1 語でも書く。語ごとの読みだけでは、変換前の読みを最後まで打つと当たらない） */
   keywords?: string;
   /** 既定のキー（なければキーのない操作） */
   keys?: KeyCombo | readonly KeyCombo[];

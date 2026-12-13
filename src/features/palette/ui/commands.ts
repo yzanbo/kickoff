@@ -11,7 +11,7 @@ export const contentSearchCommand = commands.item({
   title: "チャット内の文言の全文検索",
   group: "操作",
   icon: TextSearch,
-  keywords: "ぜんぶんけんさく zenbunkensaku けんさく kensaku さがす sagasu もんごん mongon search full text messages grep",
+  keywords: "ちゃっとないのもんごんのぜんぶんけんさく chattonainomongonnozenbunkensaku ぜんぶんけんさく zenbunkensaku けんさく kensaku さがす sagasu もんごん mongon search full text messages grep",
   // 別ウィンドウでは、そのウィンドウの上に開く
   windows: "both",
   run: openContentSearch,
@@ -23,7 +23,7 @@ export const clearRecentsCommand = commands.item({
   title: "最近開いたものをすべて消す",
   group: "操作",
   icon: History,
-  keywords: "さいきん saikin りれき rireki 履歴 けす kesu 消す clear recent history",
+  keywords: "さいきんひらいたものをすべてけす saikinhiraitamonowosubetekesu さいきん saikin りれき rireki 履歴 けす kesu 消す clear recent history",
   run: () =>
     void confirm({ title: "最近開いたものをすべて消しますか？", message: "⌘K の「最近開いたもの」と、よく開くものを上に並べる使い方の記録を消します。チャット・ノートは消えません。", confirmLabel: "消す", danger: true }).then((ok) => {
       if (ok) clearRecents();

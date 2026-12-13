@@ -56,8 +56,8 @@ const chatCommand = (action: ChatCommandAction, id: string, title: string, icon:
 
 /** チャットに効く操作（既定のキーはなく、利用者がキーを付ける。⌘K にも出す） */
 export const chatCommands: Record<ChatCommandAction, Command> = {
-  newChild: chatCommand("newChild", "chat.newChild", "子チャットを作成", MessageSquarePlus, "こちゃっと kochatto さくせい sakusei つくる tsukuru new child chat subchat"),
-  rename: chatCommand("rename", "chat.rename", "チャットの名前を変更", Pencil, "なまえ namae へんこう henkou かえる kaeru rename title"),
+  newChild: chatCommand("newChild", "chat.newChild", "子チャットを作成", MessageSquarePlus, "こちゃっとをさくせい kochattowosakusei こちゃっと kochatto さくせい sakusei つくる tsukuru new child chat subchat"),
+  rename: chatCommand("rename", "chat.rename", "チャットの名前を変更", Pencil, "ちゃっとのなまえをへんこう chattononamaewohenkou なまえ namae へんこう henkou かえる kaeru rename title"),
   archive: chatCommand("archive", "chat.archive", "チャットをアーカイブ", Archive, "あーかいぶ akaibu aakaibu しまう shimau archive"),
 };
 

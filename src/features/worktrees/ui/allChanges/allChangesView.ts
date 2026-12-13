@@ -7,6 +7,7 @@ import type { AllViewDef } from "@/features/projects/ui";
 export const allChangesView: AllViewDef = {
   id: "changes",
   label: "全変更",
+  reading: ["ぜんへんこう", "zenhenkou"],
   words: GIT_VIEW_NAMES.changes.words,
   icon: FileDiff,
   order: 50,

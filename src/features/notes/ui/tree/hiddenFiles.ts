@@ -19,7 +19,7 @@ export const hiddenFilesCommand = commands.item({
   title: "ノートの隠しファイルを表示 / 隠す",
   group: "操作",
   icon: Eye,
-  keywords: "かくしふぁいる kakushifairu かくす kakusu ひょうじ hyouji どっと dotto dotfiles hidden files show",
+  keywords: "のーとのかくしふぁいるをひょうじかくす nootonokakushifairuwohyoujikakusu かくしふぁいる kakushifairu かくす kakusu ひょうじ hyouji どっと dotto dotfiles hidden files show",
   // Shift を押すと「.」が「>」になるので、キーの位置で見る
   keys: "mod+shift+code:Period",
   // ノートの一覧のある別ウィンドウ（ツールパネル・ノートの画面）でも効く

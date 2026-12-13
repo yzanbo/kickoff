@@ -9,7 +9,7 @@ export const activeChatsCommand = commands.item({
   title: "作業中・回答待ち・未読・失敗の一覧",
   group: "操作",
   icon: Activity,
-  keywords: "さぎょうちゅう sagyouchuu かいとうまち kaitoumachi みどく midoku しっぱい shippai いちらん ichiran active working waiting unread failed",
+  keywords: "さぎょうちゅうかいとうまちみどくしっぱいのいちらん sagyouchuukaitoumachimidokushippainoichiran さぎょうちゅう sagyouchuu かいとうまち kaitoumachi みどく midoku しっぱい shippai いちらん ichiran active working waiting unread failed",
   keys: "mod+shift+a",
   // 別ウィンドウでは、そのウィンドウの上に開く
   windows: "both",

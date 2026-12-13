@@ -20,7 +20,7 @@ export const sidebarCommands = [
     title: "サイドバーの開閉",
     group: "操作",
     icon: PanelLeft,
-    keywords: "さいどばー saidoba saidobaa かいへい kaihei ひらく hiraku とじる tojiru かくす kakusu sidebar toggle",
+    keywords: "さいどばーのかいへい saidobaanokaihei さいどばー saidoba saidobaa かいへい kaihei ひらく hiraku とじる tojiru かくす kakusu sidebar toggle",
     keys: "mod+b",
     run: () => writeSetting(storage.settings.open, !readSetting(storage.settings.open)),
   }),

@@ -66,7 +66,7 @@ export const toggleSideCommand = commands.item({
   title: "右の欄の開閉",
   group: "操作",
   icon: PanelRight,
-  keywords: "みぎのらん miginoran みぎ migi かいへい kaihei ひらく hiraku とじる tojiru こちゃっと kochatto right side panel toggle",
+  keywords: "みぎのらんのかいへい miginorannokaihei みぎのらん miginoran みぎ migi かいへい kaihei ひらく hiraku とじる tojiru こちゃっと kochatto right side panel toggle",
   windows: "both",
   run: (ctx) => {
     const side = shownSide(ctx);

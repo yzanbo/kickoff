@@ -9,21 +9,21 @@ export const DESKTOP_NOTIFY_ITEM_NAME = {
   section: "notifications",
   id: "notifications.desktop",
   label: "Mac の通知で知らせる",
-  words: ["つうちでしらせる", "まっくのつうち", "tsuuchi", "mac", "desktop notification", "notify", "banner", "ばなー"],
+  words: ["まっくのつうちでしらせる", "makkunotsuuchideshiraseru", "つうちでしらせる", "まっくのつうち", "tsuuchi", "mac", "desktop notification", "notify", "banner", "ばなー"],
 } as const satisfies SettingsItemName;
 export const DOCK_BADGE_ITEM_NAME = {
   scope: "app",
   section: "notifications",
   id: "notifications.dockBadge",
   label: "Dock のアイコンに状態の数を出す",
-  words: ["どっく", "あいこん", "じょうたいのかず", "dokku", "dock", "badge", "icon", "count", "ばっじ"],
+  words: ["どっくのあいこんにじょうたいのかずをだす", "dokkunoaikonnijoutainokazuwodasu", "どっく", "あいこん", "じょうたいのかず", "dokku", "dock", "badge", "icon", "count", "ばっじ"],
 } as const satisfies SettingsItemName;
 export const TEST_NOTIFY_ITEM_NAME = {
   scope: "app",
   section: "notifications",
   id: "notifications.test",
   label: "テスト通知を送る",
-  words: ["てすとつうち", "おくる", "tesuto", "test notification", "macのつうちのせってい", "notification settings", "きょか", "許可"],
+  words: ["てすとつうちをおくる", "tesutotsuuchiwookuru", "てすとつうち", "おくる", "tesuto", "test notification", "macのつうちのせってい", "notification settings", "きょか", "許可"],
 } as const satisfies SettingsItemName;
 export const MENUBAR_COUNTS_ITEM_NAME = {
   scope: "app",

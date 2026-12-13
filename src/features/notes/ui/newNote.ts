@@ -16,7 +16,7 @@ export const newNoteCommand = commands.item({
   title: "新しいノート",
   group: "操作",
   icon: FilePlus,
-  keywords: "あたらしい atarashii のーと noto nooto しんき shinki 新規 メモ memo つくる tsukuru new note",
+  keywords: "あたらしいのーと atarashiinooto あたらしい atarashii のーと noto nooto しんき shinki 新規 メモ memo つくる tsukuru new note",
   windows: "both",
   // 別ウィンドウはノートの画面があるときだけ（ない別ウィンドウでは何もしないので、⌘K にも出さない）
   when: ({ window }) => window === "main" || shownNoteViews.has(),

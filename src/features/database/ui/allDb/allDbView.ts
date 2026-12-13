@@ -10,6 +10,7 @@ import { ALL_DB_SURFACE } from "@/features/database/ui/state/allDbLeave";
 export const allDbView: AllViewDef = {
   id: ALL_DB_ROUTE.id,
   label: "全 DB",
+  reading: ["ぜんでーたべーす", "zendeetabeesu"],
   words: DATABASE_VIEW_NAME.words,
   icon: Database,
   order: 60,

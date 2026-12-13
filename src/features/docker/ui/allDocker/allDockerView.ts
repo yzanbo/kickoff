@@ -7,6 +7,7 @@ import type { AllViewDef } from "@/features/projects/ui";
 export const allDockerView: AllViewDef = {
   id: "docker",
   label: "全 Docker",
+  reading: ["ぜんどっかー", "zendokkaa"],
   words: DOCKER_VIEW_NAME.words,
   icon: Container,
   order: 40,

@@ -15,6 +15,22 @@ afterAll(() => vi.resetModules());
 /** パネルのタブの種類（panelTypes.ts の PanelTab の kind）と欄（surface.ts の PanelSurface）のすべて */
 const KINDS: readonly PanelTab["kind"][] = ["chat", "new", "subagent", "changes", "file", "projectView", "projectFile", "note", "child", "newChild", "browser", "terminal"];
 const SURFACES: readonly PanelSurface[] = ["kanban", "side", "bottom", "agents", "notes", "files", "win", "cwin"];
+
+/**
+ * 漢字の名前が、名前全体の読み（ひらがな 1 語）を探す言葉に持つか（変換前の読みを最後まで打っても ⌘K・AI の探すツールで出るように。語ごとの読みだけでは「あたらしいちゃっと」が当たらない）。
+ * 漢字の並びは 1 文字以上の読み、英数字・記号は読んでも読まなくてもよく（AI → えーあい・✕ → ばつ）、空白とかっこの中は読み飛ばす。カタカナはひらがなにそろえて比べる
+ */
+function readsWhole(label: string, words: readonly string[]): boolean {
+  const kana = label.normalize("NFKC").toLowerCase().replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60)).replace(/[（(][^）)]*[）)]/g, "");
+  let pattern = "";
+  for (const run of kana.match(/\p{Script=Han}+|[ぁ-ゖー]+|\s+|[^\p{Script=Han}ぁ-ゖー\s]+/gu) ?? []) {
+    if (/\p{Script=Han}/u.test(run)) pattern += ".+";
+    else if (/^[ぁ-ゖー]+$/.test(run)) pattern += run;
+    else if (!/^\s+$/.test(run)) pattern += ".*";
+  }
+  const whole = new RegExp(`^${pattern}$`);
+  return words.some((w) => /^[ぁ-ゖー]+$/.test(w) && whole.test(w));
+}
 test("登録の網羅: タブの種類 12 と欄 8 がどれも 1 つずつ登録され（同じ id は点が断る）、どの種類にも AI への説明がある", () => {
   useTestContributions(registryContributions());
   assert.deepEqual(panelTabs.items().map((k) => k.id).sort(), [...KINDS].sort());
@@ -45,7 +61,7 @@ test("設定の画面: アプリの節 19 がいまの並びで重ならず、�
   );
 });
 
-test("設定の項目の名前: どの欄も入る節があり、節と欄の名前は漢字なら読み（ひらがな）を、どれも英字の言葉を持つ（⌘K・AI の探すツールが読みと英語で探す）", async () => {
+test("設定の項目の名前: どの欄も入る節があり、節と欄の名前は漢字なら名前全体の読み（ひらがな）を、どれも英字の言葉を持つ（⌘K・AI の探すツールが読みと英語で探す）", async () => {
   useTestContributions(registryContributions());
   const { settingsItems, settingsSections } = await import("@/features/settings/ui");
   const sections = new Set(settingsSections.items().map((s) => `${s.scope}:${s.id}`));
@@ -58,7 +74,7 @@ test("設定の項目の名前: どの欄も入る節があり、節と欄の名
   );
   const named = [...settingsSections.items().map((s) => ({ key: `${s.scope}:${s.id}`, label: s.label, words: s.words })), ...settingsItems.items().map((i) => ({ key: i.id, label: i.label, words: i.words }))];
   assert.deepEqual(
-    named.filter((n) => (/\p{Script=Han}/u.test(n.label) && !n.words.some((w) => /[ぁ-ゖ]/.test(w))) || !n.words.some((w) => /[a-z]/i.test(w))).map((n) => n.key),
+    named.filter((n) => (/\p{Script=Han}/u.test(n.label) && !readsWhole(n.label, n.words)) || !n.words.some((w) => /[a-z]/i.test(w))).map((n) => n.key),
     [],
   );
   assert.equal(settingsSections.items().length, 28);
@@ -277,7 +293,7 @@ test("アプリの根: 置く物が前の App・PopoutApp の並び（order）�
   assert.deepEqual(appHosts.items().flatMap((h) => (h.dialog ? [h.dialog.id] : [])).sort(), ["activeChats", "commandPalette", "contentSearch", "newProject", "noProjectsGuide", "projectSettings", "settings", "snippetForm"]);
 });
 
-test("⌘K に出す操作の線引き: group を持つのは、どこで開いても同じ結果の操作と、相手（いま見ているチャット・⌘K を開く前の欄で開き直すタブ）を添える操作だけ。漢字の名前には読み、どれにも英字の言葉がある", async () => {
+test("⌘K に出す操作の線引き: group を持つのは、どこで開いても同じ結果の操作と、相手（いま見ているチャット・⌘K を開く前の欄で開き直すタブ）を添える操作だけ。漢字の名前には名前全体の読み、どれにも英字の言葉がある", async () => {
   useTestContributions(registryContributions());
   const { commands, isCommand } = await import("@/foundation/ui/commands");
   const listed = commands.items().filter(isCommand).filter((c) => c.group !== undefined);
@@ -298,9 +314,9 @@ test("⌘K に出す操作の線引き: group を持つのは、どこで開い�
     listed.filter((c) => c.paletteTarget !== undefined).map((c) => c.id).sort(),
     [...aimed].sort(),
   );
-  const words = (c: (typeof listed)[number]) => c.keywords ?? "";
+  const words = (c: (typeof listed)[number]) => (c.keywords ?? "").split(/\s+/).filter(Boolean);
   assert.deepEqual(
-    listed.filter((c) => (/\p{Script=Han}/u.test(c.title) && !/[ぁ-ゖ]/.test(words(c))) || !/[a-z]/i.test(words(c))).map((c) => c.id),
+    listed.filter((c) => (/\p{Script=Han}/u.test(c.title) && !readsWhole(c.title, words(c))) || !words(c).some((w) => /[a-z]/i.test(w))).map((c) => c.id),
     [],
   );
 });

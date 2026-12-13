@@ -21,7 +21,7 @@ export const shortcutsCommand = commands.item({
   title: "ショートカットの一覧",
   group: "操作",
   icon: Keyboard,
-  keywords: "しょーとかっと shootokatto いちらん ichiran きー kii キーボード わりあて wariate 割り当て かえる kaeru shortcut keyboard keybinding",
+  keywords: "しょーとかっとのいちらん shootokattonoichiran しょーとかっと shootokatto いちらん ichiran きー kii キーボード わりあて wariate 割り当て かえる kaeru shortcut keyboard keybinding",
   keys: "mod+/",
   fromPopout: "main",
   run: () => openSettings(shortcutsSection.id),

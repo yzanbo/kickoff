@@ -13,7 +13,7 @@ export const newChatCommand = commands.item({
   title: "新しいチャット",
   group: "操作",
   icon: SquarePen,
-  keywords: "あたらしい atarashii ちゃっと chatto しんき shinki 新規 つくる tsukuru new chat",
+  keywords: "あたらしいちゃっと atarashiichatto あたらしい atarashii ちゃっと chatto しんき shinki 新規 つくる tsukuru new chat",
   keys: ["mod+n", "mod+t"],
   windows: "both",
   fromPopout: "main",

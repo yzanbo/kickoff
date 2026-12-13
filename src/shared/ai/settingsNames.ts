@@ -66,7 +66,7 @@ export const PROVIDER_AUTH_ITEM_NAME = {
   section: "connection",
   id: "ai.connection.auth",
   label: "AI のログインの仕方",
-  words: ["ろぐいんのしかた", "roguin", "login", "api key", "apikey", "subscription", "さぶすく", "API キー", "サブスク", "えーぴーあいきー"],
+  words: ["えーあいのろぐいんのしかた", "eeainoroguinnoshikata", "ろぐいんのしかた", "roguin", "login", "api key", "apikey", "subscription", "さぶすく", "API キー", "サブスク", "えーぴーあいきー"],
 } as const satisfies SettingsItemName;
 
 /** 「AI の既定」の節が自分で描く項目（画面の上から順） */

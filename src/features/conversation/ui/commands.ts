@@ -9,7 +9,7 @@ export const headerRowCommand = commands.item({
   title: "チャットの見出しの行の表示・非表示",
   group: "操作",
   icon: PanelTop,
-  keywords: "みだし midashi ぎょう gyou ひょうじ hyouji ひひょうじ hihyouji へっだー heddaa ヘッダー header row show hide",
+  keywords: "ちゃっとのみだしのぎょうのひょうじひひょうじ chattonomidashinogyounohyoujihihyouji みだし midashi ぎょう gyou ひょうじ hyouji ひひょうじ hihyouji へっだー heddaa ヘッダー header row show hide",
   // ⌥ を押すと文字が変わるので、キーの位置で見る（Finder・Safari の「ツールバーを隠す」と同じキー）
   keys: "alt+mod+code:KeyT",
   evenIfHandled: true,

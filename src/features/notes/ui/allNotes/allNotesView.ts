@@ -14,6 +14,7 @@ export const isAllNotesRoute = (route: Route): boolean => route.name === "allVie
 export const allNotesView: AllViewDef = {
   id: ALL_NOTES_ROUTE.id,
   label: "全ノート",
+  reading: ["ぜんのーと", "zennooto"],
   words: NOTES_VIEW_NAME.words,
   icon: StickyNote,
   order: 20,

@@ -40,7 +40,7 @@ export const appCommands = [
     title: "すべて保存",
     group: "操作",
     icon: SaveAll,
-    keywords: "すべて subete ぜんぶ zenbu ほぞん hozon save all",
+    keywords: "すべてほぞん subetehozon すべて subete ぜんぶ zenbu ほぞん hozon save all",
     keys: "mod+shift+s",
     windows: "both",
     run: () => void saveAll(),

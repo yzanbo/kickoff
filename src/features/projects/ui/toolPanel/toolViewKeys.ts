@@ -12,7 +12,7 @@ export const toggleToolPanelCommand = commands.item({
   title: "ツールパネルの開閉",
   group: "操作",
   icon: ToolPanelToggleIcon,
-  keywords: "つーるぱねる tsuurupaneru tsurupaneru かいへい kaihei ひらく hiraku とじる tojiru つーるばー tsuuruba tool panel toolbar toggle",
+  keywords: "つーるぱねるのかいへい tsuurupanerunokaihei つーるぱねる tsuurupaneru tsurupaneru かいへい kaihei ひらく hiraku とじる tojiru つーるばー tsuuruba tool panel toolbar toggle",
   // ⌥ を押すと文字が変わるので、キーの位置で見る
   keys: "alt+mod+code:KeyB",
   evenIfHandled: true,

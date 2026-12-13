@@ -28,7 +28,7 @@ export const codeSearchCommand = commands.item({
   title: "プロジェクトのファイルの中を探す",
   group: "操作",
   icon: Search,
-  keywords: "けんさく kensaku さがす sagasu ふぁいる fairu こーど koodo コード search find in files grep code",
+  keywords: "ぷろじぇくとのふぁいるのなかをさがす purojekutonofairunonakawosagasu けんさく kensaku さがす sagasu ふぁいる fairu こーど koodo コード search find in files grep code",
   keys: "mod+shift+f",
   windows: "both",
   fromPopout: "main",
