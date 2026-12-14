@@ -26,6 +26,8 @@ export interface ToolDef {
   description: string;
   shape: z.ZodRawShape;
   handler: (args: Record<string, unknown>) => Promise<ToolResult>;
+  /** 入力スキーマ（zod）の検証に失敗したときに呼ぶ（返した文字列があればエラー応答として使う） */
+  onInvalidInput?: (rawArgs: Record<string, unknown>, message: string) => void | string | Promise<void | string>;
   annotations?: ToolAnnotations;
 }
 
@@ -94,6 +96,8 @@ export interface AiToolDef {
   /** この作業で出すか（省けば出す） */
   available?(turn: AiTurn): boolean;
   run(args: Record<string, unknown>, turn: AiTurn): Promise<ToolResult>;
+  /** 入力スキーマの検証に失敗したときに呼ぶ（返した文字列があればエラー応答として使う） */
+  onInvalidInput?(rawArgs: Record<string, unknown>, message: string, turn: AiTurn): void | string | Promise<void | string>;
 }
 
 /** ツールを定義する（入力の形から中身の引数の型を決める。投げた失敗は理由の文の結果にする） */
@@ -109,12 +113,14 @@ export function defineAiTool<S extends z.ZodRawShape>(spec: {
   auto?: boolean;
   available?(turn: AiTurn): boolean;
   run(args: z.infer<z.ZodObject<S>>, turn: AiTurn): string | AiToolContent[] | Promise<string | AiToolContent[]>;
+  onInvalidInput?(rawArgs: Record<string, unknown>, message: string, turn: AiTurn): void | string | Promise<void | string>;
 }): AiToolDef {
-  const { run, readOnly = false, auto = true, ...rest } = spec;
+  const { run, onInvalidInput, readOnly = false, auto = true, ...rest } = spec;
   return {
     ...rest,
     readOnly,
     auto,
+    ...(onInvalidInput ? { onInvalidInput } : {}),
     async run(args, turn) {
       try {
         const out = await run(args as z.infer<z.ZodObject<S>>, turn);

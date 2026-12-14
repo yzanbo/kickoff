@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { testStore } from "@/app/core/testing/testStore";
 import { makeAttachment } from "@shared/chat/testing";
+import { indexCacheOf } from "../chatIndexCache";
 
 /** 記録を足したチャット（ほかのチャットの記録も混ぜる） */
 function seeded() {
@@ -116,4 +117,22 @@ test("pendingTranscriptHandoff: 記録で引き継ぐ文（作業場所を移し
   assert.equal(store.events.pendingTranscriptHandoff(chat.id), "記録 5");
   store.events.add(chat.id, { type: "result", status: "completed", session_id: "s3" });
   assert.equal(store.events.pendingTranscriptHandoff(chat.id), null);
+});
+
+test("setParent: parent が空の記録だけを更新し、索引キャッシュの破棄と結果返却を行う", () => {
+  const store = testStore();
+  const project = store.projects.create({ name: "p", repo_path: "/tmp/p", provider: "claude" });
+  const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "c", status: "running" });
+  const vis = store.events.add(chat.id, { type: "visual", action: "show", visual_id: "v-11111111", kind: "svg", code: "<svg/>", lead: "図" });
+  const tail = store.events.add(chat.id, { type: "result", status: "completed" });
+  const cache = indexCacheOf(store);
+  const noCtx = { approvalCallIds: [], backgroundCallIds: [] };
+  const before = cache.index(chat.id, tail.id + 1, noCtx);
+  assert.equal(before[0].type === "visual" ? before[0].data.parent : undefined, undefined);
+
+  const updated = store.events.setParent(chat.id, vis.id, "visual", "agent-1");
+  assert.equal(updated?.type === "visual" ? updated.data.parent : undefined, "agent-1");
+  assert.equal(store.events.setParent(chat.id, vis.id, "visual", "agent-2"), null, "すでに parent がある記録は上書きしない");
+  const after = cache.index(chat.id, tail.id + 1, noCtx);
+  assert.equal(after[0].type === "visual" ? after[0].data.parent : undefined, "agent-1");
 });

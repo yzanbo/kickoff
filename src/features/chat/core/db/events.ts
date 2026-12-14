@@ -5,6 +5,7 @@ import type { ChatEventMeta } from "@shared/chat/chatIndex";
 import type { Notify, Row } from "@/foundation/core/db/common";
 import type { RememberedSessionIds } from "@/features/chat/core/ports";
 import type { LogRevisions } from "./logRevisions";
+import { findVisualTitle } from "./visualEvents";
 
 interface EventRow {
   id: number;
@@ -227,6 +228,18 @@ export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (i
     patchData(chatId: number, eventId: number, type: ChatEventType, data: Record<string, unknown>): void {
       db.prepare("UPDATE chat_events SET data = json_patch(data, ?) WHERE id = ? AND chat_id = ? AND type = ?").run(JSON.stringify(data), eventId, chatId, type);
     },
+    /** サブエージェントの呼び出し紐づけ後に parent を事後確定する（まだ parent がない場合だけ更新し、索引キャッシュ破棄と SSE 配信を行う） */
+    setParent(chatId: number, eventId: number, type: ChatEventType, parent: string): ChatEvent | null {
+      const res = db
+        .prepare("UPDATE chat_events SET data = json_patch(data, ?) WHERE id = ? AND chat_id = ? AND type = ? AND json_extract(data, '$.parent') IS NULL")
+        .run(JSON.stringify({ parent }), eventId, chatId, type);
+      if (res.changes === 0) return null;
+      revisions?.changed(chatId);
+      const updated = toEvent(db.prepare(`SELECT ${EVENT_COLUMNS} FROM chat_events WHERE id = ?`).get(eventId) as unknown as EventRow);
+      const chat = getChat(chatId);
+      if (chat) onChange({ type: "chat_event", project_id: chat.project_id, event: updated });
+      return updated;
+    },
     /** 記録を 1 件（なければ null） */
     get(eventId: number): ChatEvent | null {
       const row = db.prepare(`SELECT ${EVENT_COLUMNS} FROM chat_events WHERE id = ?`).get(eventId) as unknown as EventRow | undefined;
@@ -293,8 +306,10 @@ export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (i
     hasBefore: (chatId: number, id: number) => exists(chatId, { before: id }),
     /** そのチャットの記録か（巻き戻しで消えていれば false） */
     has: (chatId: number, id: number) => exists(chatId, { id }),
-    /** そのチャットに、結果の文に text を含む失敗でないツールの結果があるか（AI が描いた図の ID を確かめる。`@shared/chat/aiVisual` の visualIdLine） */
+    /** そのチャットに、結果の文に text を含む失敗でないツールの結果があるか（AI が描いた図の ID を確かめる。`@shared/chat/visualEvent` の visualIdLine） */
     hasToolResultWith: (chatId: number, text: string) => exists(chatId, { toolResultContains: text }),
+    /** 指定した図 ID が存在するか（新記録と過去チャット旧記録の双方）と最新の確定題名 */
+    findVisualTitle: (chatId: number, visualId: string) => findVisualTitle(db, chatId, visualId),
     /**
      * 会話を読む分の記録（自分の発言・AI の文・失敗・ツールの呼び出し）。AI がほかのチャットの会話を読むツール（read_chat）が使う。
      * ツールの呼び出しは数えるだけなので、引数は読まずに空にする

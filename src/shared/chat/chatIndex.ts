@@ -1,5 +1,5 @@
 import type { ChatEvent, ChatEventType } from "@shared/chat/chatEvent";
-import { INDEX_TOOLS } from "./indexedTools";
+import { DRAWING_TOOLS, INDEX_TOOLS } from "./indexedTools";
 
 /*
  * 記録の索引。画面は最新の数十ターン分（末尾 tail）だけを中身のまま持ち、
@@ -11,7 +11,7 @@ import { INDEX_TOOLS } from "./indexedTools";
  * ChatEventMeta の項目（とコアの覆う索引の列）と同値のテストを同じコミットで直す。
  *
  * R1 種類が INDEX_TYPES のもの（ターン・サブエージェントの数に比例）→ すべて（result の text は失敗のときだけ）
- * R2 名前が INDEX_TOOLS の tool_use と、その tool_result → すべて
+ * R2 名前が INDEX_TOOLS の tool_use と、その tool_result → すべて（ただし visual の記録があるターンの図ツールは二重索引になるため除く）
  * R3 ほかの記録・コアの状態が ID で指す tool_use（subagent の tool_use_id・task_id、回答待ち・裏の作業の呼び出し）→ 軽く（input は {}）
  * R4 parent ごとに、中の最後の text / thinking / tool_use / tool_result（軽く）と、最後の tool_use（input を残す。カードの「いま」）
  * R5 報告（subagent の completed・SubagentHandback）のあと、次の result までの親（parent なし）の最初の text / thinking / tool_use → 軽く
@@ -56,6 +56,7 @@ const INDEX_TYPES: ReadonlySet<ChatEventType> = new Set<ChatEventType>([
   "subagent",
   "approval_resolved",
   "handoff",
+  "visual",
   // 推論の深さ（作業ごとの予定と、メイン・サブエージェントごとの実際の値。変わったときだけなので作業の数に比例する）
   "effort",
 ]);
@@ -87,10 +88,15 @@ export function selectIndexIds(metas: readonly ChatEventMeta[], start: number, c
   const pick = (id: number, keep: IndexKeep) => {
     if (picked.get(id) !== "full") picked.set(id, keep);
   };
-  // R3 の指される呼び出し ID（subagent は呼び出しのあとに届くので、先に集める）
+  // R3 の指される呼び出し ID（subagent は呼び出しのあとに届くので、先に集める）。
+  // 同じ走査で、コアの図イベント（visual）を含むターンも集め、旧形式の図ツール呼び出し（200KB 超の code）との二重索引を防ぐ
   const refs = new Set<string>([...ctx.approvalCallIds, ...ctx.backgroundCallIds]);
+  const visualTurns = new Set<number>();
+  let turn = 0;
   for (const m of metas) {
     if (m.id >= start) break;
+    if (m.type === "visual") visualTurns.add(turn);
+    else if (m.type === "result") turn++;
     if (m.type !== "subagent") continue;
     if (m.toolUseId) refs.add(m.toolUseId);
     if (m.taskId) refs.add(m.taskId);
@@ -101,11 +107,12 @@ export function selectIndexIds(metas: readonly ChatEventMeta[], start: number, c
   const lastCall = new Map<string, number>();
   // R5: 報告のあと、親がまだ動いていない
   let reportPending = false;
+  turn = 0;
   for (const m of metas) {
     if (m.id >= start) break;
     if (INDEX_TYPES.has(m.type)) pick(m.id, "full");
     if (m.type === "tool_use" && m.callId !== null) {
-      if (m.name !== null && INDEX_TOOLS.has(m.name)) {
+      if (m.name !== null && INDEX_TOOLS.has(m.name) && !(DRAWING_TOOLS.has(m.name) && visualTurns.has(turn))) {
         indexCalls.add(m.callId);
         pick(m.id, "full");
       }
@@ -120,6 +127,7 @@ export function selectIndexIds(metas: readonly ChatEventMeta[], start: number, c
       reportPending = true;
     } else if (m.type === "result") {
       reportPending = false;
+      turn++;
     } else if (reportPending && m.parent === null && PARENT_MOVE_TYPES.has(m.type)) {
       pick(m.id, "slim");
       reportPending = false;

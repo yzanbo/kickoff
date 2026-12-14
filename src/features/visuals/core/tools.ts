@@ -3,9 +3,13 @@
 import { defineAiTool, type AiToolDef, type AiToolGroup } from "@/foundation/core/aiTools/tool";
 import { z } from "zod";
 import { VISUAL_CODE_MAX, VISUAL_GUIDE_TOPICS, VISUAL_KINDS, VISUAL_LEAD_MAX, VISUAL_TITLE_MAX } from "@shared/visuals/aiVisual";
+import { planVisualBindings } from "@shared/visuals/visualTimeline";
 import type { PromptSection, TurnContributor, ChatStoreDeps } from "@/features/chat/core/index";
 import { createAiVisualTools, type AiVisualTools } from "./aiVisual";
 import { VISUAL_PLACEMENT_RULE } from "./visualGuide";
+
+/** 1 回の作業の中で、まだ呼び出し元の parent が確定していない図イベントの ID 集合を入れるキー */
+const PENDING_VISUAL_PARENT_KEY = "visuals:pendingParent";
 
 /** 図のツールの使い方（MCP の instructions として AI に渡す） */
 const VISUAL_INSTRUCTIONS = [
@@ -27,14 +31,44 @@ export const VISUAL_SECTION: PromptSection = {
   ],
 };
 
-/** システムプロンプトに「図と数式」の節を足す（どのチャットにも） */
-export function visualTurnParts(): TurnContributor {
-  return { name: "visuals", order: 40, contribute: () => ({ promptSections: [VISUAL_SECTION] }) };
+/** システムプロンプトに「図と数式」の節を足し、tool_result 到着時にサブエージェントの図イベントの parent を事後確定する（どのチャットにも） */
+export function visualTurnParts(store?: Pick<ChatStoreDeps, "events">): TurnContributor {
+  return {
+    name: "visuals",
+    order: 40,
+    contribute: (ctx) => {
+      if (!store) return { promptSections: [VISUAL_SECTION] };
+      const turnStartId = store.events.latestId(ctx.chat.id) ?? 0;
+      return {
+        promptSections: [VISUAL_SECTION],
+        onRecord: (event) => {
+          if (event.type !== "tool_result") return;
+          const pending = ctx.perTurn<Set<number>>(PENDING_VISUAL_PARENT_KEY, () => new Set());
+          if (pending.size === 0) return;
+          const turnEvents = store.events.list(ctx.chat.id, { after: turnStartId });
+          const plan = planVisualBindings(turnEvents);
+          const matched = plan.byCallId.get(event.data.tool_use_id);
+          if (!matched || !pending.has(matched.id)) return;
+          pending.delete(matched.id);
+          const ownerParent = event.data.parent ?? plan.ownerParentByVisualId.get(matched.id);
+          if (ownerParent) store.events.setParent(ctx.chat.id, matched.id, "visual", ownerParent);
+        },
+      };
+    },
+  };
 }
 
 /** 返答の中に図（SVG・HTML・Mermaid）を描くツールの組（画面とスマホが記録から描く。どのチャットにも出す） */
 export function visualToolGroup(store: Pick<ChatStoreDeps, "chats" | "events" | "settings" | "projects" | "snippets">): AiToolGroup {
-  return { server: "kickoff_chat", order: 80, instructions: VISUAL_INSTRUCTIONS, open: ({ chatId }) => visualTools(createAiVisualTools(store, chatId)) };
+  return {
+    server: "kickoff_chat",
+    order: 80,
+    instructions: VISUAL_INSTRUCTIONS,
+    open: (turn) => {
+      const pending = turn.perTurn<Set<number>>(PENDING_VISUAL_PARENT_KEY, () => new Set());
+      return visualTools(createAiVisualTools(store, turn.chatId, { signal: turn.signal, onRecorded: (id) => pending.add(id) }));
+    },
+  };
 }
 
 /** 図のツール（聞かずに使う） */
@@ -60,6 +94,7 @@ function visualTools(visual: AiVisualTools): AiToolDef[] {
         title,
       },
       run: (args) => visual.show(args),
+      onInvalidInput: (rawArgs, message) => visual.recordInvalid("show", rawArgs, message),
     }),
     defineAiTool({
       server: "kickoff_chat",
@@ -67,6 +102,7 @@ function visualTools(visual: AiVisualTools): AiToolDef[] {
       description: "このチャットで前に描いた図を、元の位置で描き直す（中身の全体を渡す）",
       input: { visual_id: z.string().describe("show_visual が返した visual_id"), code, title },
       run: (args) => visual.update(args),
+      onInvalidInput: (rawArgs, message) => visual.recordInvalid("update", rawArgs, message),
     }),
   ];
 }

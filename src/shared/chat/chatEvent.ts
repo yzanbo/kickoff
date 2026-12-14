@@ -4,6 +4,7 @@ import type { ApprovalKind } from "@shared/ai/approvals";
 import type { Attachment, ChatStatus } from "./types";
 import type { ProviderId } from "@shared/settings/types";
 import type { AgentEvent } from "@shared/ai/turnEvents";
+import type { VisualEventData } from "./visualEvent";
 
 /** 作業の終わり方（作業中を除いた状態） */
 export type TurnEndStatus = Exclude<ChatStatus, "running">;
@@ -11,6 +12,7 @@ export type TurnEndStatus = Exclude<ChatStatus, "running">;
 /** 記録の中身（type ごとに形が決まる）。AI の実行が出す記録（AgentEvent）と、コアが作る記録の合併 */
 export type ChatEventData =
   | AgentEvent
+  | VisualEventData
   /**
    * message_uuid: AI に渡した発言の ID（ファイルの控えを、この発言で始めた作業として探す目印）。
    * handover: この発言に添えて渡した、届いていなかったサブエージェントの報告（一覧の行のキー）。
