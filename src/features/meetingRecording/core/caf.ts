@@ -75,3 +75,28 @@ export function cafChannelToWav(buf: Buffer, channel: number, fromMs: number, to
   for (let i = from; i < to; i++) out.writeInt16LE(buf.readInt16LE(caf.dataOffset + i * caf.bytesPerFrame + channel * 2), (i - from) * 2);
   return Buffer.concat([wavHeader(Math.round(caf.sampleRate), out.length), out]);
 }
+
+/** 左右の音の大きさ（dB）を frameMs ごとに出す（二重を音でも見分けるため。1 チャンネルなら app は空） */
+export function cafFrameLevels(buf: Buffer, frameMs: number): { mic: number[]; app: number[] } {
+  const caf = readCafHeader(buf);
+  const frames = Math.floor(caf.dataBytes / caf.bytesPerFrame);
+  const per = Math.max(1, Math.round((caf.sampleRate * frameMs) / 1000));
+  const out = { mic: [] as number[], app: [] as number[] };
+  const level = (sum: number) => 10 * Math.log10(sum / per / (32768 * 32768) + 1e-10);
+  for (let start = 0; start + per <= frames; start += per) {
+    let left = 0;
+    let right = 0;
+    for (let i = start; i < start + per; i++) {
+      const at = caf.dataOffset + i * caf.bytesPerFrame;
+      const l = buf.readInt16LE(at);
+      left += l * l;
+      if (caf.channels > 1) {
+        const r = buf.readInt16LE(at + 2);
+        right += r * r;
+      }
+    }
+    out.mic.push(level(left));
+    if (caf.channels > 1) out.app.push(level(right));
+  }
+  return out;
+}

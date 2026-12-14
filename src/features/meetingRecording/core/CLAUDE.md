@@ -8,10 +8,10 @@
 |---|---|
 | `service.ts`・`starter.ts` | 始める・続きを録る・止める・続ける・落ちたら録り直す・起動の `resume` |
 | `liveAlerts.ts`・`recorderState.ts`・`recorderClient.ts` | 問いと知らせ・残した状態・ソケット |
-| `segmentTranscriber.ts`・`transcriptModel.ts`・`echoModel.ts`・`caf.ts` | 側ごとに起こし、二重を落として行にする |
+| `segmentTranscriber.ts`・`transcriptModel.ts`・`echoModel.ts`・`caf.ts` | 側ごとに起こし、二重を落とす |
 | `noteWriter.ts`・`store.ts` | ノートへの書き込み・表の店 |
 | `afterStop.ts`・`speakers.ts`・`speakerModel.ts`・`helpers.ts`・`recorderLogs.ts` | 音声を置く・話者分離（`kickoff-diarizer`）・起こし直す・ログ |
-| `notePlace.ts`・`holds.ts`・`noteFollow.ts` | 置き場所と名前・済むまでの守り・動かしたノートに付いていく |
+| `notePlace.ts`・`holds.ts`・`noteFollow.ts` | 置き場所と名前・済むまでの守り・ノートの移動 |
 
 偽物は `testing.ts` の `fakeMeetingRecording`。
 
@@ -19,7 +19,7 @@
 
 - コアだけの起動（`host` が null）は `available: false` で、録り始めは 409。
 - 左 = マイク・右 = アプリの音で、側ごとに話し声だけを起こす。行の時刻は音声の頭からの ms（`#t=`）と、ノート全体の経過（続きは `offset_ms` を足す）。
-- 二重はマイクの側の文と前後 3 秒のアプリの側の文の 2 文字の組の重なりが 0.6 以上なら落とす。
+- 二重は、前後 3 秒のアプリの側の文と 2 文字の組が 0.6 以上重なるか、マイクの音の 9 割以上がアプリの音の響きなら落とす。
 - ノートへは繰り返しても同じ結果になる `MeetingNoteOp` を順に当て、人が直した行は残す。指紋と操作を表に残し、古い指紋の保存は `addSaveMerge` が当て直す。開いている編集には SSE の `meeting_recording_note_op`、閉じている間の書きかけには `ops-after`。
 - 済むまでは、ノートと音声の書き込み・移動・ゴミ箱と、プロジェクトの削除・ノートのフォルダの変更を断る。Kickoff の中の移動・ゴミ箱は組の音声も一緒にし、表と本文のリンクを付け替える。
 - 止めたら起こし終えるのを待ち、音声をノートの隣へ動かして（まとめずに止まっていれば `kickoff-recorder merge`）区切りを消す（ログは `logs/` に残す）。話者分離は録音の行・側ごとで、番号はノートに出る順。人数があれば pyannote、なければ Sortformer。行の途中で話者が 1 秒以上替われば行を分ける。
@@ -33,4 +33,4 @@
 ## 落とし穴
 
 - 録り始めには録音の方法の準備が要る（テストは `meeting_recording_method` を `macos` にする）。
-- テスト: `routes.recording`・`routes.trouble`・`routes.notes`・`routes`・`*Model`・`helpers`・`recorderState`（手順は `testing/recordingSteps`）。共通は `@shared/meetingRecording/noteOps.test.ts`。
+- テスト: `routes.recording`・`routes.trouble`・`routes.notes`・`routes`・`*Model`・`helpers`・`recorderState`（手順 `testing/recordingSteps`）。共通は `@shared/meetingRecording/noteOps.test.ts`。

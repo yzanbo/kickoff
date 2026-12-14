@@ -7,8 +7,8 @@ import { errorMessage } from "@shared/foundation/errors";
 import type { RecorderSegment } from "@shared/meetingRecording/recorderProtocol";
 import type { MeetingNoteOp } from "@shared/meetingRecording/noteOps";
 import type { TimedOptions, VoiceApi } from "@/features/voice/core/index";
-import { cafChannelToWav } from "./caf";
-import { dropEchoes } from "./echoModel";
+import { cafChannelToWav, cafFrameLevels } from "./caf";
+import { dropEchoes, LEVEL_FRAME_MS } from "./echoModel";
 import type { AppendMeta } from "./store";
 import { noteLinesOf, orderUtterances, SIDE_CHANNEL, speechWindow, untranscribedLineOf, utterancesOf, type LinePlace, type RecordingSide, type Utterance } from "./transcriptModel";
 
@@ -46,7 +46,7 @@ export async function transcribeSegment(
     const caf = await fs.readFile(path.join(input.folder, segment.file));
     const mic = await transcribeSide(d.voice, caf, segment, "mic", input.opts);
     const app = segment.speech.app ? await transcribeSide(d.voice, caf, segment, "app", input.opts) : [];
-    const echo = dropEchoes(mic, [...input.previousApp, ...app]);
+    const echo = dropEchoes(mic, [...input.previousApp, ...app], app.length > 0 ? { ...cafFrameLevels(caf, LEVEL_FRAME_MS), originMs: segment.start_ms } : null);
     const utterances = orderUtterances([...echo.kept, ...app]);
     return {
       op: { kind: "append", segment: segment.index, lines: noteLinesOf(utterances, place) },
