@@ -1,6 +1,6 @@
 # Kickoff の書き方の決まり
 
-構成・機能の一覧・語彙は `docs/architecture.md`、受け入れの一覧は `docs/features.md`、コマンドは `README.md`。機能の決まりは、そのフォルダの `AGENTS.md`。
+構成・機能の一覧・語彙は `docs/architecture.md`、受け入れの一覧は `docs/features.md`、コマンドは `README.md`、開発・確かめ手順は `docs/dev-guide.md`、運用・設計の決まりは `docs/work-rules.md`。機能の決まりは、そのフォルダの `AGENTS.md`。
 
 ## 置き場所
 - `src/shared`: 純粋な土台（`foundation/`）と機能の取り決め（`<機能>/` の `contract.ts`・`events.ts`・`settings.ts`・`types.ts`）。コア・画面・スマホで同じ決まりはここに 1 つ。Node・DOM・React・Electron・npm のパッケージ（zod も）を読まない。
@@ -40,12 +40,12 @@
 ## 確かめ方
 - `npm run typecheck`（使わない import・変数を残さない）・`npm test`・`npm run knip`・`npm run build`。`mobile/` を触ったら `npm run mobile:typecheck`。作業中は `npm run test:changed`。
 - これらと構造・文書・テストの書き方の検査を、コミットと push のたびに `.githooks/` が流す（コミットしない変更が混ざると止まる）。フックを飛ばす書き方（`--no-verify`・`git commit -n`・`core.hooksPath` の書き換え）は使わない。
-- 画面の変更は開発版（`npm run dev:cdp`。CDP は 9333。VAR=値・パイプ・リダイレクトを付けず単独で流す）で確かめる。見た目を変えないはずの変更は `node scripts/ui-snapshot.mjs` で前後を比べる。利用者の localStorage を書き換えたら元に戻す。
+- 画面の変更は開発版（`npm run dev:cdp`。CDP 9333。環境変数・パイプ等を付けず単独実行）で確かめ、見た目不変は `node scripts/ui-snapshot.mjs` で比較。localStorage は元に戻す（詳細 `docs/dev-guide.md`）。
 - コミットは区切りごとに日本語で「種類: 内容」（`feat`・`fix`・`refactor`・`test`・`docs`）。不具合の修正はリファクタと別のコミット。
 
 ## 製品版の Kickoff で Kickoff を作るとき
-このリポジトリのチャットは、製品版の Kickoff（`/Applications/Kickoff.app`。データ `~/Library/Application Support/Kickoff`・ポート 4317）の中で動くことがある。作って確かめるのは開発版（データ `Kickoff Dev`・ポート 4318）だけ。チャットの AI とシェルはコアのプロセス（`--service-name=Kickoff Core`）の子。
-- 製品版を止めない・入れ替えない（`pkill` / `killall` は禁止）。開発版を止めるときは `/api/status` で作業中のチャットがないことを見て、`pgrep -f "Electron.app/Contents/MacOS/Electron \."` のメインプロセスに `kill -TERM` だけを送る（まとめて止めると書きかけの localStorage が消える。コアは止めない）。
+このチャットは製品版（`/Applications/Kickoff.app`・`~/Library/Application Support/Kickoff`・4317）の中で動くことがある。確かめは開発版（`Kickoff Dev`・4318）か `dev:fixture`（4319）だけ。AI とシェルはコア（`--service-name=Kickoff Core`）の子。
+- 製品版を止めない・入れ替えない（`pkill` / `killall` 禁止）。開発版停止は `/api/status` で作業中 0 を確認後、`pgrep -f "Electron.app/Contents/MacOS/Electron \."` のメインへ `kill -TERM` のみ（詳細 `docs/dev-guide.md`）。
 - `npm run install-app` は製品版の中のチャット・ターミナルから流さない（利用者が macOS のターミナルで流す）。
 - 同じ作業場所を複数のチャットで書き換えない（チャットごとにワークツリー）。終わらないコマンドを裏で動かしたまま返答を終えない。
 - 自分を壊すツールの呼び出しは guard の `selfProtection.ts` が断るが、避ける書き方は見抜けないので上の決まりも守る。
