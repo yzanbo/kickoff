@@ -9,16 +9,18 @@ import type { NoteBannerProps } from "@/features/notes/ui";
 import { meetingRecordingApi } from "../api";
 import { openLicenses } from "../LicensesDialog";
 import { answerContinue, openPrivacy, recordContinuation, retranscribe, stopRecording } from "../recordingActions";
-import { useMeetingRecordingStatus, useNoteRecording } from "../store";
+import { useMeetingRecordingStatus, useNoteRecordings } from "../store";
+import { allRecordings } from "../statusModel";
 import { bannerOf, SUMMARY_REQUEST } from "./bannerModel";
 import { openSpeakerNames } from "./SpeakerNamesDialog";
 
 export function RecordingBanner({ projectId, area, path, askChat, play }: NoteBannerProps) {
-  const recording = useNoteRecording(projectId, area, path);
+  const recordings = useNoteRecordings(projectId, area, path);
+  const recording = recordings?.recording;
   const status = useMeetingRecordingStatus().data;
   const canRecount = status?.can_recount ?? false;
   useTicker(recording?.state === "recording" ? TICK_SECOND : null);
-  if (!recording) return null;
+  if (!recordings || !recording) return null;
   const banner = bannerOf(recording, Date.now(), area === "ai_hidden", (status?.current ?? null) !== null && status?.current?.id !== recording.id);
   const rediarize = () =>
     meetingRecordingApi("POST /api/meeting-recordings/:recordingId/diarize", { params: { recordingId: String(recording.id) }, body: { counts: { mic: null, app: null } } }).catch((e: unknown) =>
@@ -58,7 +60,7 @@ export function RecordingBanner({ projectId, area, path, askChat, play }: NoteBa
         </button>
       )}
       {banner.canName && (
-        <button type="button" className="btn" data-size="sm" onClick={() => openSpeakerNames(recording, { play, canRecount })}>
+        <button type="button" className="btn" data-size="sm" onClick={() => openSpeakerNames(allRecordings(recordings), { play, canRecount })}>
           話者の名前
         </button>
       )}

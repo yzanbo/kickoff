@@ -20,6 +20,8 @@ import { createWorkspace, initGitRepo, inspectWorkspace, prepareImportedWorkspac
 export interface ProjectHooks {
   /** 作業中のチャットがあるか（chat が登録） */
   isBusy(projectId: number): boolean;
+  /** ノートのフォルダごと変わる・消える操作を断る理由（なければ null。meetingRecording が登録: 録音中・話者を付けている間のノートがある） */
+  folderLock(projectId: number): string | null;
   /** 設定を変えたあと（変えた項目の名前。github が登録: PR の見張りを聞き直す） */
   afterUpdate(project: Project, changed: readonly string[]): void;
   /** 本体のフォルダを変えたあと（変える前のプロジェクトと、ワークツリーの作業場所の付け替え先。workplaceMove が登録: 作業場所を移す） */
@@ -55,6 +57,12 @@ type Defaulted<T> = Omit<T, "description" | "init_git"> & { description: string 
 /** プロジェクトに作業中のチャットがあれば 409（フォルダを変える・git の管理を始めるなど、フォルダごと変わる操作の前に） */
 function requireNoBusyChat(ctx: ProjectsCtx, projectId: number, refusal: string) {
   if (ctx.hooks.isBusy(projectId)) throw new Conflict(`作業中のチャットがあるので、${refusal}。終わってから（または中断してから）行ってください`);
+}
+
+/** ノートのフォルダを動かせない間なら 409（中で動いている録音などが、ノートを見失わないように） */
+function requireNoFolderLock(ctx: ProjectsCtx, projectId: number, refusal: string) {
+  const reason = ctx.hooks.folderLock(projectId);
+  if (reason) throw new Conflict(`${reason}ので、${refusal}。済んでから行ってください`);
 }
 
 /**
@@ -142,6 +150,7 @@ export async function importProject(ctx: ProjectsCtx, input: Defaulted<ImportPro
 export function updateProject(ctx: ProjectsCtx, project: Project, input: ProjectPatch): Project {
   requirePatchable(project, input);
   requireIconPatchUsable(project, input);
+  if (input.note_dir !== undefined && input.note_dir !== project.note_dir) requireNoFolderLock(ctx, project.id, "ノートのフォルダを変えられません");
   const { reference_paths, archived, ...patch } = input;
   const updated = ctx.projects.update(project.id, {
     ...patch,
@@ -184,6 +193,7 @@ export async function changeProjectFolder(ctx: ProjectsCtx, project: Project, in
 export async function changeOwnedProjectFolder(ctx: ProjectsCtx, project: Project, folders: { repo_path: string; note_dir: string | null }): Promise<Project> {
   if (isUserProject(project)) throw new Conflict("利用者が作ったプロジェクトのフォルダは、プロジェクトの設定から変えてください");
   requireNoBusyChat(ctx, project.id, "フォルダを変えられません");
+  if (folders.note_dir !== project.note_dir) requireNoFolderLock(ctx, project.id, "ノートのフォルダを変えられません");
   if (folders.repo_path === project.repo_path) return ctx.projects.update(project.id, folders);
   const moves = await worktreeMoves(project.repo_path, folders.repo_path);
   const updated = ctx.projects.update(project.id, folders);
@@ -208,6 +218,7 @@ export async function startProjectGit(ctx: ProjectsCtx, project: Project): Promi
 export function trashProjectById(ctx: ProjectsCtx, project: Project, choices: Record<string, string> = {}): { trash_id: string } {
   requireUserProject(project, "削除できません");
   requireNoBusyChat(ctx, project.id, "プロジェクトを削除できません");
+  requireNoFolderLock(ctx, project.id, "プロジェクトを削除できません");
   // 登録のない選択・取れない値は断る（本当に消すときに読む機能が、知らない値で取り違えないように）
   for (const [key, value] of Object.entries(choices)) {
     if (!ctx.hooks.trashChoices.some((c) => c.key === key && c.values.includes(value))) throw new Invalid(`ゴミ箱に入れるときの選択「${key}=${value}」は使えません`);

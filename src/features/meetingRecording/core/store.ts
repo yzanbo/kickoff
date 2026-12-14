@@ -176,6 +176,19 @@ export function createRecordingStore(db: DatabaseSync) {
     /** そのノートの録音（新しい順） */
     ofNote: (place: MeetingRecordingPlace, notePath: string): RecordingRow[] =>
       (db.prepare(`${select} WHERE place = ? AND project_id IS ? AND note_path = ? ORDER BY id DESC`).all(place.kind, place.kind === "common" ? null : place.project_id, notePath) as unknown as Raw[]).map(toRow),
+    /** その置き場所の録音（動かしたノート・音声の付け替えで、パスの前の部分で探す） */
+    inPlace: (place: MeetingRecordingPlace): RecordingRow[] =>
+      (db.prepare(`${select} WHERE place = ? AND project_id IS ? ORDER BY id`).all(place.kind, place.kind === "common" ? null : place.project_id) as unknown as Raw[]).map(toRow),
+    /** Kickoff の中でノートを動かした（置き場所・ノートのパス・音声の名前を付け替える） */
+    relocate(id: number, place: MeetingRecordingPlace, notePath: string, audioFiles: StoredAudioFile[]): void {
+      db.prepare(`UPDATE meeting_recordings SET project_id = ?, place = ?, note_path = ?, audio_files = ?, updated_at = ${NOW} WHERE id = ?`).run(
+        place.kind === "common" ? null : place.project_id,
+        place.kind,
+        notePath,
+        JSON.stringify(audioFiles),
+        id,
+      );
+    },
     insert(row: Pick<RecordingRow, "place" | "note_path" | "method" | "language" | "model" | "source" | "recorder_id">): RecordingRow {
       const projectId = row.place.kind === "common" ? null : row.place.project_id;
       const { lastInsertRowid } = db
@@ -208,6 +221,11 @@ export function createRecordingStore(db: DatabaseSync) {
        */
       deleteBefore: (recordingId: number, opId: number) =>
         void db.prepare(`DELETE FROM meeting_recording_note_ops WHERE recording_id = ? AND id < ? AND ${WITHOUT_META}`).run(recordingId, opId),
+      /** 音声の名前を変えた（添え物の音声の名前も付け替える: 話者を分け直す・起こし直すときに、行の音声の名前で探すため） */
+      renameAudio: (recordingId: number, from: string, to: string) =>
+        void db
+          .prepare("UPDATE meeting_recording_note_ops SET op = json_set(op, '$.meta.audio', ?) WHERE recording_id = ? AND json_extract(op, '$.meta.audio') = ?")
+          .run(to, recordingId, from),
       /** 古い操作を消す（話者を分けるのに要る、添え物のある操作は残す） */
       prune: () => void db.prepare(`DELETE FROM meeting_recording_note_ops WHERE created_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-${OP_KEEP_DAYS} days') AND ${WITHOUT_META}`).run(),
     },

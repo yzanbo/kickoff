@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { applyNoteOp, applyNoteOps, type MeetingNoteOp } from "./noteOps";
-import { formatTimedLine, lineKey, parseTimedLine, recordingNoteTemplate, restartedLine, untranscribedLine } from "./transcript";
+import { formatTimedLine, lineKey, parseTimedLine, recordingNoteTemplate, relinkAudio, restartedLine, untranscribedLine } from "./transcript";
 
 const AUDIO = "2026-12-13 10-00.m4a";
 const line = (ms: number, text: string, speaker: string | null = null) => formatTimedLine({ audio: AUDIO, fileMs: ms, clockMs: ms, speaker, text });
@@ -108,4 +108,9 @@ test("重ね方: 利用者の書きかけ（まとめ・直した文）に、ま
   assert.ok(merged.includes(line(31_000, "議題は 2 つ", "話者 2")));
   // 当て済みの操作を含めて全部を当て直しても同じ（二重にならない）
   assert.equal(applyNoteOps(merged, ops), merged);
+});
+
+test("relinkAudio: 本文の時刻のリンクの音声だけを付け替える（符号にした空白も。ほかの文・ほかの音声は触らない）", () => {
+  const text = "# 会議\n[0:00:01](a%20b.m4a#t=1) 山田: a b.m4a の話\n[0:00:02](c.m4a#t=2) 文\n";
+  assert.equal(relinkAudio(text, "a b.m4a", "定例.m4a"), "# 会議\n[0:00:01](定例.m4a#t=1) 山田: a b.m4a の話\n[0:00:02](c.m4a#t=2) 文\n");
 });

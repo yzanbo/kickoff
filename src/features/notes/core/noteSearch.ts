@@ -3,7 +3,11 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { noteExtensionOf } from "@shared/notes/kinds";
 import type { NoteArea } from "@shared/notes/areas";
-import type { NoteSearchHit, NoteSearchResult } from "@shared/notes/types";
+import type { NoteList, NoteSearchHit, NoteSearchResult } from "@shared/notes/types";
+import { NOTE_AREAS } from "@shared/notes/areas";
+import type { Project } from "@shared/projects/types";
+import { realPathLoose } from "@/foundation/core/system/paths";
+import { areaDirDecided } from "./noteDir";
 
 /** 返す数の上限・1 つのノートから返す数の上限・読むノートの大きさの上限（バイト）・行の文の長さの上限 */
 const MAX_HITS = 100;
@@ -62,4 +66,32 @@ export async function searchNoteTexts(sources: readonly { projectId: number; are
     }
   }
   return result;
+}
+
+/**
+ * 探すノートの一覧（アーカイブしたものを除くすべてのプロジェクトのノートと、使えるときだけ AI に見せないノート）。
+ * まだノートのフォルダを決めていないプロジェクトは探さない（探すだけでフォルダ名を決めないように）。同じフォルダを指すプロジェクトは 1 回だけ
+ */
+export async function noteSearchSources(d: {
+  projects: readonly Project[];
+  /** AI に見せないノートを使えるか（1 回だけ確かめ、プロジェクトごとには確かめ直さない） */
+  hidden: boolean;
+  dirOf(project: Project, area: NoteArea): string;
+  list(projectId: number, area: NoteArea, dir: string): Promise<NoteList>;
+}): Promise<Parameters<typeof searchNoteTexts>[0][number][]> {
+  const seen = new Set<string>();
+  const sources: Parameters<typeof searchNoteTexts>[0][number][] = [];
+  for (const project of d.projects) {
+    if (project.archived_at) continue;
+    for (const area of NOTE_AREAS) {
+      if (!areaDirDecided(project, area) || (area === "ai_hidden" && !d.hidden)) continue;
+      const dir = d.dirOf(project, area);
+      const real = realPathLoose(dir);
+      if (seen.has(real)) continue;
+      seen.add(real);
+      const list = await d.list(project.id, area, dir);
+      if (list.exists) sources.push({ projectId: project.id, area, dir: list.dir, files: list.entries.filter((e) => !e.dir).map((e) => e.path) });
+    }
+  }
+  return sources;
 }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { MeetingRecordingSummary } from "@shared/meetingRecording/types";
-import { initialNames, namesToSave, readCount, sampleOf } from "./speakersModel";
+import { initialNames, namesToSave, readCount, recordingHeading, sampleOf } from "./speakersModel";
 
 const recording: MeetingRecordingSummary = {
   id: 1,
@@ -36,4 +36,8 @@ test("readCount: 空は任せる・1〜20 の整数だけを受ける", () => {
 test("sampleOf: 1 本目の音声のノートの隣のパスと時刻（見本のない話者は null）", () => {
   assert.deepEqual(sampleOf(recording, "話者 1"), { audio: "録音/2026-12-13 10-00.m4a", ms: 1500 });
   assert.equal(sampleOf(recording, "話者 2"), null);
+});
+
+test("recordingHeading: 録音が分かれたノートの見出しは、音声の名前（-続き2）と同じ数え方", () => {
+  assert.deepEqual([0, 1, 2].map(recordingHeading), ["はじめの録音", "続き 2", "続き 3"]);
 });

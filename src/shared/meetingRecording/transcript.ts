@@ -33,6 +33,9 @@ export const encodeAudioLink = (name: string) => name.replace(/[%\s()#?]/g, (c) 
 /** 秒の書き方（10ms まで。末尾の 0 は落とす。行を見分ける鍵にもなるので、同じ時刻はいつも同じ字になる） */
 export const formatSeconds = (ms: number) => String(Math.round(Math.max(0, ms) / 10) / 100);
 
+/** 本文の時刻のリンクの音声を付け替える（Kickoff の中で音声の名前を変えたとき。リンクの音声だけを替え、ほかの文は触らない） */
+export const relinkAudio = (text: string, from: string, to: string) => text.split(`](${encodeAudioLink(from)}#t=`).join(`](${encodeAudioLink(to)}#t=`);
+
 /** 行の鍵（音声のファイルの名前＋ファイルの頭からの秒） */
 export const lineKey = (audio: string, fileMs: number) => `${audio}#t=${formatSeconds(fileMs)}`;
 

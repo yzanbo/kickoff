@@ -7,7 +7,7 @@ import path from "node:path";
 import type { Actor } from "@shared/foundation/actors";
 import type { FileContent, SavedFile } from "@shared/foundation/fileTypes";
 import type { AiHiddenNotesUnavailable, NoteEntry, NoteList, NoteSearchResult, NoteRef } from "@shared/notes/types";
-import { areaField, NOTE_AREAS, type NoteArea } from "@shared/notes/areas";
+import { areaField, type NoteArea } from "@shared/notes/areas";
 import type { Project } from "@shared/projects/types";
 import type { BusEvent } from "@shared/foundation/contract";
 import type { NoteMovedEvent } from "@shared/notes/events";
@@ -15,12 +15,13 @@ import type { TrashApi } from "@/features/trash/core/index";
 import type { ProjectStore } from "@/features/projects/core/index";
 import { Conflict, NotFound } from "@/foundation/core/errors";
 import { folderFiles, type FolderFiles } from "@/foundation/core/files/folderFiles";
-import { isDirectory, realPathLoose } from "@/foundation/core/system/paths";
-import { areaDirDecided, type NoteDirs } from "./noteDir";
+import { isDirectory } from "@/foundation/core/system/paths";
+import type { NoteDirs } from "./noteDir";
 import type { NoteCreated, NoteMoved, NoteMovedAcross, NoteTrashed } from "./noteEvents";
-import { searchNoteTexts } from "./noteSearch";
+import { noteSearchSources, searchNoteTexts } from "./noteSearch";
 import { NoteWatcher } from "./noteWatcher";
 import type { NoteSaveConflict } from "./noteSaveMerge";
+import { createNoteCompanions, type NoteCompanions, type NoteSpot } from "./noteCompanions";
 
 /** 一覧に出す数の上限（大きなフォルダを指しても重くならないように） */
 const MAX_ENTRIES = 5000;
@@ -41,6 +42,8 @@ interface NoteServiceOptions {
   hiddenUnavailable(): AiHiddenNotesUnavailable | null;
   /** 保存が指紋で断られたときに当て直した中身（当て直せなければ null = 409。noteSaveMerge.ts） */
   mergeOnConflict?(e: NoteSaveConflict): string | null;
+  /** ノートと組のファイル（会議の録音の音声。動かす・ゴミ箱に入れるときに一緒にする。省けば組はない） */
+  companions?: NoteCompanions;
 }
 
 export class NoteService {
@@ -50,7 +53,10 @@ export class NoteService {
   private readonly movedAcross: ((e: NoteMovedAcross) => void)[] = [];
   // Kickoff の外（Finder・ほかのアプリ）での変更も知らせる見張り（置き場ごと。消したプロジェクトのものは、次に変わったときにやめる）
   private readonly watchers: Record<NoteArea, NoteWatcher> = { notes: this.watcherOf("notes"), ai_hidden: this.watcherOf("ai_hidden") };
-  constructor(private readonly opts: NoteServiceOptions) {}
+  private readonly companions: NoteCompanions;
+  constructor(private readonly opts: NoteServiceOptions) {
+    this.companions = opts.companions ?? createNoteCompanions();
+  }
 
   /** 見張りをすべてやめる（コアを止めるとき） */
   close(): void {
@@ -115,27 +121,14 @@ export class NoteService {
     return { dir, exists, entries, truncated };
   }
 
-  /**
-   * すべてのプロジェクト（アーカイブしたものを除く）のノートと AI に見せないノート（使えるときだけ）の中の文を探す（⌘K の「ノート内の文言」。人の画面だけが使う関数で、AI には渡さない）。
-   * まだノートのフォルダを決めていないプロジェクトは探さない（探すだけでフォルダ名を決めないように）。同じフォルダを指すプロジェクトは 1 回だけ
-   */
+  /** ノートの中の文を探す（⌘K の「ノート内の文言」。探す所は noteSearchSources。人の画面だけが使う関数で、AI には渡さない） */
   async search(query: string): Promise<NoteSearchResult> {
-    const seen = new Set<string>();
-    const sources: Parameters<typeof searchNoteTexts>[0][number][] = [];
-    const hidden = this.opts.hiddenUnavailable() === null;
-    for (const project of this.opts.projects.list()) {
-      if (project.archived_at) continue;
-      for (const area of NOTE_AREAS) {
-        if (!areaDirDecided(project, area) || (area === "ai_hidden" && !hidden)) continue;
-        // 使えるかは上で 1 回だけ確かめたので、プロジェクトごとに確かめ直さない（dirFor・list は毎回確かめる）
-        const dir = this.peekDirOf(project, area);
-        const real = realPathLoose(dir);
-        if (seen.has(real)) continue;
-        seen.add(real);
-        const list = await this.listIn(project.id, area, dir);
-        if (list.exists) sources.push({ projectId: project.id, area, dir: list.dir, files: list.entries.filter((e) => !e.dir).map((e) => e.path) });
-      }
-    }
+    const sources = await noteSearchSources({
+      projects: this.opts.projects.list(),
+      hidden: this.opts.hiddenUnavailable() === null,
+      dirOf: (project, area) => this.peekDirOf(project, area),
+      list: (projectId, area, dir) => this.listIn(projectId, area, dir),
+    });
     return searchNoteTexts(sources, query);
   }
 
@@ -195,7 +188,8 @@ export class NoteService {
 
   /** 名前を変える・ほかのフォルダへ動かす（行き先に同じ名前があれば 409。by は知らせに添える人か AI か） */
   async move(project: Project, from: string, to: string, area: NoteArea = "notes", by: Actor | null = null): Promise<NoteRef> {
-    await noteFiles(await this.existingDir(project, true, area)).move(from, to);
+    const files = noteFiles(await this.existingDir(project, true, area));
+    await this.moveWithCompanions(files, files, { project, area, path: from }, { project, area, path: to });
     // ノートのチャット・DB の接続の手順ノートも新しい名前へ付け替える（フォルダなら中のノートのものも）
     if (area === "notes") for (const fn of this.moved) fn({ project_id: project.id, from, to, by });
     this.changed(project, to, { moved: { from, to, to_project_id: project.id } }, area);
@@ -211,7 +205,7 @@ export class NoteService {
     // 行き先のノートのフォルダは、まだなければフォルダ名を決めて作る
     const dir = this.opts.dirs.ensureNoteDir(target);
     await fs.mkdir(dir, { recursive: true });
-    await files.moveTo(from, noteFiles(dir), to);
+    await this.moveWithCompanions(files, noteFiles(dir), { project: source, area: "notes", path: from }, { project: target, area: "notes", path: to });
     for (const fn of this.movedAcross) fn({ project_id: source.id, from, to_project_id: target.id, to, by });
     this.changed(source, null, { moved: { from, to, to_project_id: target.id } });
     this.changed(target, to);
@@ -225,7 +219,7 @@ export class NoteService {
     const files = noteFiles(await this.existingDir(project, true, fromArea));
     const dir = this.dirFor(project, toArea, true);
     await fs.mkdir(dir, { recursive: true });
-    await files.moveTo(from, noteFiles(dir), to);
+    await this.moveWithCompanions(files, noteFiles(dir), { project, area: fromArea, path: from }, { project, area: toArea, path: to });
     this.changed(project, null, { moved: { from, to, to_project_id: project.id, to_area: toArea } }, fromArea);
     this.changed(project, to, {}, toArea);
   }
@@ -246,17 +240,28 @@ export class NoteService {
   /** Kickoff のゴミ箱へ入れる（3 日は元に戻せる）。入れたゴミ箱の ID を返す（画面の「元に戻す」） */
   async trash(project: Project, file: string, area: NoteArea = "notes"): Promise<string> {
     const files = noteFiles(await this.existingDir(project, true, area));
+    // 組のファイル（会議の録音の音声）も同じ行に入れる（戻すと一緒に戻る）
+    const companions = await Promise.all((await this.companions.plan(files, { project, area, path: file }, null)).map((p) => files.resolve(p.from)));
     if (area === "ai_hidden") {
       // AI に読ませない別の置き場へ（種類 ai_hidden_note の置き場。notes の index.ts が登録する）。ノートのチャットなどはないので onTrashed を出さない
-      const hidden = await files.trash(file, (target) => this.opts.trashBin.putPath(target, { projectId: project.id, kind: "ai_hidden_note", details: { note: file } }));
+      const hidden = await files.trash(file, (target) => this.opts.trashBin.putPath(target, { projectId: project.id, kind: "ai_hidden_note", details: { note: file }, companions }));
       this.changed(project, null, { trashed: file }, area);
       return hidden.id;
     }
-    const item = await files.trash(file, (target) => this.opts.trashBin.putPath(target, { projectId: project.id, details: { note: file } }));
+    const item = await files.trash(file, (target) => this.opts.trashBin.putPath(target, { projectId: project.id, details: { note: file }, companions }));
     // ノートのチャットもノートと一緒にゴミ箱へ（一覧には 1 行。戻すと一緒に戻り、3 日たてば一緒に消える。作業中のものはそのまま）
     for (const fn of this.trashed) fn({ project_id: project.id, path: file, trash_id: item.id });
     this.changed(project, null, { trashed: file });
     return item.id;
+  }
+
+  /** 組のファイル（会議の録音の音声）と一緒に動かし、持ち主へ知らせる（本文のリンク・表の付け替え）。dest が files と同じなら同じ置き場の中 */
+  private async moveWithCompanions(files: FolderFiles, dest: FolderFiles, from: NoteSpot, to: NoteSpot): Promise<void> {
+    const pairs = await this.companions.plan(files, from, { files: dest, path: to.path });
+    const move = (a: string, b: string) => (dest === files ? files.move(a, b) : files.moveTo(a, dest, b));
+    await move(from.path, to.path);
+    for (const p of pairs) await move(p.from, p.to);
+    await this.companions.moved({ from, to, companions: pairs });
   }
 
   /** 置き場のフォルダ（write なら書く前なのでフォルダ名を決めて覚える）。AI に見せないノートを使えなければ 409 */

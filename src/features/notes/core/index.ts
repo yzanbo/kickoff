@@ -36,6 +36,7 @@ import { createNoteImport } from "./noteImport";
 import { createNoteRelocation, type NoteRelocator } from "./noteRelocate";
 import { createNoteWriteHolds, heldNoteRuleSource, type NoteWriteHold } from "./noteWriteHold";
 import { createNoteSaveMerges, type NoteSaveMerge } from "./noteSaveMerge";
+import { createNoteCompanions, type NoteCompanionSource } from "./noteCompanions";
 import { noteRoutes } from "./routes/notes";
 import { moveNoteToolGroup, openNoteToolGroup, projectNoteDirToolGroup } from "./tools";
 import { writeProjectNoteToolGroup } from "./projectNoteWrite";
@@ -45,6 +46,7 @@ export type { NoteMoved, NoteTrashed } from "./noteEvents";
 export type { NoteRelocator } from "./noteRelocate";
 export type { NoteWriteHold } from "./noteWriteHold";
 export type { NoteSaveConflict, NoteSaveMerge } from "./noteSaveMerge";
+export type { NoteCompanionSource, NoteFollowMoved } from "./noteCompanions";
 
 /** Word・PowerPoint を描く閉じた枠のページ（認証の外。中のスクリプトだけを、その文字の SHA-256 で許す。@shared/notes/officeFrame.ts） */
 const officeFramePage = framePage(renderFrameCsp(inlineScriptHash(OFFICE_FRAME_SCRIPT)), OFFICE_FRAME_HTML);
@@ -87,6 +89,8 @@ export interface NotesApi {
   addWriteHold(fn: NoteWriteHold): void;
   /** 保存が指紋で断られる前に中身を当て直す関数を足す（会議の録音が、まだ見ていない後からの書き込みを当て直す） */
   addSaveMerge(fn: NoteSaveMerge): void;
+  /** ノートと組のファイルを足す（会議の録音が音声を返す。Kickoff の中で動かす・名前を変える・ゴミ箱に入れるときに一緒にし、動かしたら moved で知らせる） */
+  addCompanions(source: NoteCompanionSource): void;
   /**
    * 置き場ごとのノートの読み書き（会議の録音が録音のノートを作り、後から書き足し、音声をノートの隣に置く。AI に見せないノートも扱う）。
    * 書く・作る・置くは画面の操作と同じく SSE の notes を出す
@@ -146,7 +150,9 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
   chat.addProjectPurgeStep((project, choices) => purgeAiHiddenOf({ dirs, projects }, project, choices[PROJECT_TRASH_AI_HIDDEN_KEY]));
   // 保存が指紋で断られたときの当て直し（上の機能が登録する）
   const saveMerges = createNoteSaveMerges();
-  const notes = new NoteService({ dirs, projects, publish, trashBin: trash, hiddenUnavailable, mergeOnConflict: saveMerges.merge });
+  // ノートと組のファイル（上の機能が登録する）
+  const companions = createNoteCompanions();
+  const notes = new NoteService({ dirs, projects, publish, trashBin: trash, hiddenUnavailable, mergeOnConflict: saveMerges.merge, companions });
   // 共通のノート（見えないプロジェクト）: 起動したときに用意し、フォルダの設定を変えたら付け替える
   const common = createCommonNotes({ projects: deps.projects, settings: () => k.settings.get(), defaultRoot: env.defaultDir, noteDirOwners: dirs.noteDirOwners });
   deps.settings.onUpdate(common.settingsHook);
@@ -213,6 +219,7 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
       addTransferGuard: (fn) => void transferGuards.push(fn),
       addWriteHold: writeHolds.add,
       addSaveMerge: saveMerges.add,
+      addCompanions: companions.add,
       areaFiles: {
         dir: (project, area) => notes.writableDir(project, area),
         exists: async (project, area, file) => noteFiles(await notes.writableDir(project, area)).exists(file),

@@ -23,7 +23,7 @@ export interface MeetingRecordingRouteDeps {
   session: RecordingSession;
   get(id: number): RecordingRow | null;
   apps(): Promise<{ apps: MeetingRecordingApp[] }>;
-  ofNote(q: { project_id: number; area: (typeof NOTE_AREAS)[number]; path: string }): { recording: MeetingRecordingSummary | null };
+  ofNote(q: { project_id: number; area: (typeof NOTE_AREAS)[number]; path: string }): { recording: MeetingRecordingSummary | null; earlier: MeetingRecordingSummary[] };
   setNames(row: RecordingRow, names: Record<string, string>): Promise<MeetingRecordingSpeakers>;
   rediarize(row: RecordingRow, counts: { mic: number | null; app: number | null }): MeetingRecordingSummary;
   retranscribe(row: RecordingRow): MeetingRecordingSummary;

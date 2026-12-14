@@ -208,7 +208,7 @@ function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, a
       </header>
       <Banner projectId={projectId} area={area} path={path} askChat={askChat} play={(audio, ms) => extras.play({ audio, ms })} />
       {extras.playing && (
-        <NoteAudioBar play={extras.playing} url={noteFileUrl(location.origin, projectId, area, "raw", extras.playing.audio)} onTime={extras.onTime} onClose={extras.stop} />
+        <NoteAudioBar play={extras.playing} url={noteFileUrl(location.origin, projectId, area, "raw", extras.playing.audio)} onTime={extras.onTime} onEnded={extras.onEnded} onClose={extras.stop} />
       )}
       {doc.status === "conflict" && (
         <DocumentConflictNotice onReload={() => void doc.reload()} onOverwrite={() => void doc.save({ force: true })}>

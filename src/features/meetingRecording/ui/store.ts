@@ -6,7 +6,7 @@ import { createStore } from "@/foundation/ui/store/createStore";
 import { createKeyedStore } from "@/foundation/ui/store/keyedStore";
 import { useKeyedStore, useStore } from "@/foundation/ui/store/useStore";
 import { meetingRecordingApi } from "./api";
-import { noteStoreKey, readNoteStoreKey, withRecording } from "./statusModel";
+import { noteStoreKey, readNoteStoreKey, withNoteRecording, withRecording, type NoteRecordings } from "./statusModel";
 
 export const meetingRecordingStatusStore = createStore<MeetingRecordingStatus>({
   load: () => meetingRecordingApi("GET /api/meeting-recording"),
@@ -18,19 +18,21 @@ export const meetingRecordingStatusStore = createStore<MeetingRecordingStatus>({
 export const useMeetingRecordingStatus = () => useStore(meetingRecordingStatusStore);
 
 /** ノートごとの、そのノートを書いた録音（録音のノートでなければ null）。録音の様子の知らせで同じ録音を入れ替える */
-const noteRecordings = createKeyedStore<string, MeetingRecordingSummary | null>({
+const noteRecordings = createKeyedStore<string, NoteRecordings | null>({
   load: (key) => {
     const note = readNoteStoreKey(key);
-    return meetingRecordingApi("GET /api/meeting-recording/of-note", { query: { project_id: note.projectId, area: note.area, path: note.path } }).then((r) => r.recording);
+    return meetingRecordingApi("GET /api/meeting-recording/of-note", { query: { project_id: note.projectId, area: note.area, path: note.path } }).then((r) =>
+      r.recording ? { recording: r.recording, earlier: r.earlier } : null,
+    );
   },
-  reduce: { meeting_recording: (data, e) => (data && data.id === e.recording.id ? e.recording : data) },
+  reduce: { meeting_recording: (data, e) => withNoteRecording(data, e.recording) },
   // まだ録音のノートと知らない所（作ったばかり）は、そのパスの録音が届いたら取り直す
   reloadOn: { meeting_recording: (e, key) => readNoteStoreKey(key).path === e.recording.note_path },
 });
 
-/** そのノートを書いた録音（録音のノートでなければ null。読むまでは undefined） */
-export const useNoteRecording = (projectId: number, area: NoteArea, path: string) => useKeyedStore(noteRecordings, noteStoreKey(projectId, area, path)).data;
+/** そのノートを書いた録音（いまの録音と、続きを録る前の録音。録音のノートでなければ null。読むまでは undefined） */
+export const useNoteRecordings = (projectId: number, area: NoteArea, path: string) => useKeyedStore(noteRecordings, noteStoreKey(projectId, area, path)).data;
 
 /** 届いている、そのノートを書いた録音（まだ読んでいない・録音のノートでなければ null） */
 export const knownNoteRecording = (projectId: number, area: NoteArea, path: string): MeetingRecordingSummary | null =>
-  noteRecordings.get(noteStoreKey(projectId, area, path)).data ?? null;
+  noteRecordings.get(noteStoreKey(projectId, area, path)).data?.recording ?? null;

@@ -27,6 +27,8 @@ export interface NoteAddonState {
   lock: string | null;
   /** 時刻のリンクで音声を鳴らせない理由（null は鳴らせる。録音中・音声をまとめている間など） */
   playBlock: string | null;
+  /** 鳴らし終えた音声（置き場のフォルダからのパス）の次に続けて鳴らす音声（なければ null。会議の録音の続きの音声） */
+  nextAudio(audio: string): string | null;
 }
 
 /** 開いたノートの上の行に渡すもの */
@@ -62,7 +64,7 @@ export interface NoteAddon {
 
 export const noteAddons = definePoint<NoteAddon>("noteAddons", { key: () => "addon" });
 
-const NO_STATE: NoteAddonState = { lock: null, playBlock: null };
+const NO_STATE: NoteAddonState = { lock: null, playBlock: null, nextAudio: () => null };
 const NO_ADDON: NoteAddon = { SectionTool: () => null, Banner: () => null, useNote: () => NO_STATE, settled: () => {}, restore: async () => null };
 
 /** 登録された実装（登録は描く前に済んでいて、あとで変わらない。hook の名前にしない理由は files の filesGit.ts の filesGitImpl） */

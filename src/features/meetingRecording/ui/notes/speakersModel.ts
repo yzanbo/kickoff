@@ -2,6 +2,9 @@
 import type { MeetingRecordingSummary } from "@shared/meetingRecording/types";
 import { audioPathFor } from "@shared/meetingRecording/transcript";
 
+/** 録音が分かれたノートの、録音の見出し（index は古い順の番号。音声の名前「-続き2」と同じ数え方） */
+export const recordingHeading = (index: number) => (index === 0 ? "はじめの録音" : `続き ${index + 1}`);
+
 /** 欄の初めの値（付けた名前。なければ空） */
 export const initialNames = (r: MeetingRecordingSummary): Record<string, string> =>
   Object.fromEntries((r.speakers?.labels ?? []).map((l) => [l, r.speakers?.names[l] ?? ""]));

@@ -59,9 +59,14 @@ export function useNoteExtras({ projectId, area, path, editor, doc }: Options) {
     if (!playing || text === null) return;
     editor.current?.markPlaying(playingLineOf(text, path, { audio: playing.audio, ms }), true);
   };
+  /** 鳴らし終えた: 続きの音声があれば、その頭から続けて鳴らす（なければ止まったまま） */
+  const onEnded = () => {
+    const next = playing ? state.nextAudio(playing.audio) : null;
+    if (next) setPlaying((p) => ({ audio: next, ms: 0, seq: (p?.seq ?? 0) + 1 }));
+  };
   const stop = () => {
     setPlaying(null);
     editor.current?.markPlaying(null, false);
   };
-  return { lock: state.lock, playing, play, onTime, stop };
+  return { lock: state.lock, playing, play, onTime, onEnded, stop };
 }

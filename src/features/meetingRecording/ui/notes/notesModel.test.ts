@@ -3,7 +3,7 @@ import { test } from "vitest";
 import type { MeetingRecordingSummary } from "@shared/meetingRecording/types";
 import { bannerOf, lockOf, playBlockOf } from "./bannerModel";
 import { initialSourceKey, sourceLabel, sourceOptions } from "./sourceModel";
-import { placeOfSection, samePlace, withRecording } from "../statusModel";
+import { nextAudioOf, placeOfSection, samePlace, withNoteRecording, withRecording } from "../statusModel";
 
 const recording = (patch: Partial<MeetingRecordingSummary> = {}): MeetingRecordingSummary => ({
   id: 1,
@@ -118,4 +118,20 @@ test("録る音の呼び名: 英字で終わるアプリの名前だけ「の」
   assert.equal(sourceLabel({ kind: "app", bundle_id: "us.zoom.xos", name: "zoom.us" }), "zoom.us の音");
   assert.equal(sourceLabel({ kind: "app", bundle_id: "com.apple.systempreferences", name: "システム設定" }), "システム設定の音");
   assert.equal(sourceLabel({ kind: "none" }), "なし（マイクだけ）");
+});
+
+test("続けて再生（A7・A36）: 1 本目を鳴らし終えたら続きの音声の頭へ。まだまとめていない続き・最後の音声・知らない音声のあとは続けない", () => {
+  const first = recording({ id: 1, state: "done", audio_files: [{ name: "2026-12-13 10-00.m4a", duration_ms: 45_000 }] });
+  const second = recording({ id: 2, state: "done", audio_files: [{ name: "2026-12-13 10-00-続き2.m4a", duration_ms: 30_000 }] });
+  const data = { recording: second, earlier: [first] };
+  assert.equal(nextAudioOf(data, "録音/2026-12-13 10-00.m4a"), "録音/2026-12-13 10-00-続き2.m4a");
+  assert.equal(nextAudioOf(data, "録音/2026-12-13 10-00-続き2.m4a"), null);
+  assert.equal(nextAudioOf(data, "録音/ほか.m4a"), null);
+  const merging = { recording: recording({ id: 2, state: "processing", audio_files: [{ name: "2026-12-13 10-00-続き2.m4a", duration_ms: null }] }), earlier: [first] };
+  assert.equal(nextAudioOf(merging, "録音/2026-12-13 10-00.m4a"), null);
+  assert.equal(nextAudioOf(null, "録音/2026-12-13 10-00.m4a"), null);
+  // 録音の様子の知らせは、前の録音にも当てる（知らない録音は当てない）
+  const named = { ...first, error: "x" };
+  assert.deepEqual(withNoteRecording(data, named)?.earlier, [named]);
+  assert.equal(withNoteRecording(data, recording({ id: 9 })), data);
 });

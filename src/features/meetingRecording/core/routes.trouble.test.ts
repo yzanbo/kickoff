@@ -1,49 +1,13 @@
 // API のテスト: 会議の録音がうまくいかないとき（止め忘れ・会議の終わりの問い・知らせと出し直し・止まった理由・続きを録る・落ちたあとの録り直し・
-// 古い記録・起こし直す・人の移動とゴミ箱を断る・許可の設定を開く。共通の準備は testing/testServer.ts）
+// 古い記録・起こし直す・人の移動とゴミ箱を断る・許可の設定を開く。共通の準備は testing/testServer.ts と testing/recordingSteps.ts）
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
 import { MEETING_RECORDING_DATA_FOLDER } from "@shared/meetingRecording/types";
-import type { RecorderState } from "@shared/meetingRecording/recorderProtocol";
 import { setup, until } from "@/app/core/testing/testServer";
-import { testCaf, testRecorderState } from "./testing";
-
-type Setup = ReturnType<typeof setup>;
-
-/** 録り始めて、録音のコマンドとつながった様子にする（方法は準備の要らない macOS の音声認識） */
-async function startRecording(s: Setup, state: Partial<RecorderState> = {}) {
-  await s.call("PUT", "/api/settings", { meeting_recording_method: "macos" });
-  const res = await s.api("POST /api/meeting-recording/start", { body: { place: { kind: "notes", project_id: s.project.id }, source: { kind: "all" } } });
-  assert.equal(res.status, 201, JSON.stringify(res.body));
-  const id = s.meetingRecordingFake.spawned.at(-1)!.id;
-  const dir = path.join(s.k.paths.dataDir, MEETING_RECORDING_DATA_FOLDER, id);
-  fs.mkdirSync(dir, { recursive: true });
-  s.meetingRecordingFake.emit({ type: "welcome", version: 1, state: testRecorderState({ id, dir, ...state }) });
-  return { recording: res.body, id, dir };
-}
-
-/** 区切りのファイル（30 秒・左右。readable が false なら書かない = 起こせない）と知らせ */
-function emitSegment(s: Setup, at: { id: string; dir: string }, index: number, readable = true) {
-  const file = `seg-${String(index).padStart(4, "0")}.caf`;
-  if (readable) fs.writeFileSync(path.join(at.dir, file), testCaf({ sampleRate: 1000, frames: 30_000, channels: 2, sample: () => 0 }));
-  const segment = { index, file, start_ms: (index - 1) * 30_000, end_ms: index * 30_000, speech: { mic: [[0, 1200]] as [number, number][], app: [] as [number, number][] } };
-  s.meetingRecordingFake.emit({ type: "segment", segment });
-  return segment;
-}
-
-const readNote = async (s: Setup, notePath: string): Promise<string> =>
-  (await s.api("GET /api/projects/:projectId/note", { params: { projectId: s.project.id }, query: { path: notePath } })).body.content;
-const getRecording = async (s: Setup, id: number) => (await s.api("GET /api/meeting-recordings/:recordingId", { params: { recordingId: id } })).body;
-const ofNote = async (s: Setup, notePath: string) =>
-  (await s.api("GET /api/meeting-recording/of-note", { query: { project_id: s.project.id, area: "notes", path: notePath } })).body.recording;
-
-/** 止めて、音声をノートの隣に置き終えるまで待つ（区切りの置き場にまとめた音声を置く） */
-async function stopWith(s: Setup, at: { id: string; dir: string; recordingId: number }, reason: RecorderState["stop_reason"], elapsedMs = 30_000) {
-  fs.writeFileSync(path.join(at.dir, "audio.m4a"), "m4a");
-  s.meetingRecordingFake.emit({ type: "stopped", state: testRecorderState({ id: at.id, dir: at.dir, state: "stopped", stop_reason: reason, audio: "audio.m4a", elapsed_ms: elapsedMs }) });
-  await until(async () => ["done", "no_speakers"].includes((await getRecording(s, at.recordingId)).state));
-}
+import { emitSegment, getRecording, ofNote, readNote, startRecording, stopWith } from "@/features/meetingRecording/testing/recordingSteps";
+import { testRecorderState } from "./testing";
 
 test("止め忘れ・会議の終わりの問い（Q7c-1・Q12）と知らせ（A8）: 上の行に出し、Mac の通知は 1 つにつき 1 回。Kickoff がいない間に出た分は、つないだときに出し直す（A66）", async () => {
   const s = setup({ features: ["meetingRecording", "settings"] });
@@ -96,8 +60,10 @@ test("続きを録る（A7・A36・A53）: 同じノートに同じ音で録り�
   assert.equal(res.body.note_path, first.recording.note_path);
   assert.deepEqual(res.body.audio_files, [{ name: `${stem}-続き2.m4a`, duration_ms: null }]);
   assert.deepEqual(s.meetingRecordingFake.spawned.at(-1)!.source, { kind: "all" });
-  // 上の行はノートのいちばん新しい録音（続き）を見る
+  // 上の行はノートのいちばん新しい録音（続き）を見る。前の録音は earlier に古い順に（話者の名前の欄・続けて再生）
   assert.equal((await ofNote(s, first.recording.note_path))?.id, res.body.id);
+  const both = await s.api("GET /api/meeting-recording/of-note", { query: { project_id: s.project.id, area: "notes", path: first.recording.note_path } });
+  assert.deepEqual(both.body.earlier.map((r) => r.id), [first.recording.id]);
   const second = { id: s.meetingRecordingFake.spawned.at(-1)!.id, dir: "" };
   second.dir = path.join(s.k.paths.dataDir, MEETING_RECORDING_DATA_FOLDER, second.id);
   fs.mkdirSync(second.dir, { recursive: true });

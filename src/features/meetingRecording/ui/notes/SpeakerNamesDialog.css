@@ -1,8 +1,18 @@
-/* ==== 「話者の名前」の欄（SpeakerNamesDialog）: 話者ごとに番号・名前の欄・声の見本のボタンを 1 行に並べる ==== */
+/* ==== 「話者の名前」の欄（SpeakerNamesDialog）: 話者ごとに番号・名前の欄・声の見本のボタンを 1 行に並べる（録音が分かれたノートは録音ごとの見出しの下に） ==== */
 @layer feature {
   .meeting-recording-speakers {
     display: grid;
     gap: 6px;
+  }
+
+  .meeting-recording-speakers + .meeting-recording-speakers {
+    margin-top: 10px;
+  }
+
+  .meeting-recording-speakers-heading {
+    margin: 0;
+    font-size: var(--fs-12);
+    font-weight: 600;
   }
 
   .meeting-recording-speaker {

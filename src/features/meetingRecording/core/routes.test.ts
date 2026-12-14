@@ -68,5 +68,5 @@ test("アプリの一覧とノートの録音: 録る音に選べるアプリを
   const s = setup({ features: ["meetingRecording", "settings"], fakes: first });
   assert.deepEqual((await s.api("GET /api/meeting-recording/apps")).body, { apps: [{ bundle_id: "us.zoom.xos", name: "zoom.us" }] });
   const none = await s.api("GET /api/meeting-recording/of-note", { query: { project_id: s.project.id, area: "notes", path: "a.md" } });
-  assert.deepEqual(none.body, { recording: null });
+  assert.deepEqual(none.body, { recording: null, earlier: [] });
 });

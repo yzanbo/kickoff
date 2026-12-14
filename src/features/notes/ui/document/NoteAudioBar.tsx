@@ -12,9 +12,9 @@ export interface NoteAudioPlay {
 
 /**
  * ノートの上の再生のバー（時刻のリンク・声の見本から鳴らす）。押した時刻から鳴らし、鳴っている所を onTime で知らせる（ノートの行の印と送り）。
- * 読めない音声（まだまとめていない・消した）は、バーの中に理由を出す
+ * 鳴らし終えたら onEnded（続きの音声へ続ける）。読めない音声（まだまとめていない・消した）は、バーの中に理由を出す
  */
-export function NoteAudioBar({ play, url, onTime, onClose }: { play: NoteAudioPlay; url: string; onTime: (ms: number) => void; onClose: () => void }) {
+export function NoteAudioBar({ play, url, onTime, onEnded, onClose }: { play: NoteAudioPlay; url: string; onTime: (ms: number) => void; onEnded: () => void; onClose: () => void }) {
   const media = useRef<HTMLAudioElement>(null);
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   // 押すたびに頭出しして鳴らす（ファイルが替われば src が替わり、読み終えてから頭出しする）
@@ -32,7 +32,7 @@ export function NoteAudioBar({ play, url, onTime, onClose }: { play: NoteAudioPl
   return (
     <div className="note-audio-bar" role="region" aria-label="音声の再生">
       <span className="note-audio-name">{baseName(play.audio)}</span>
-      <audio ref={media} src={url} controls preload="metadata" onTimeUpdate={(e) => onTime(e.currentTarget.currentTime * 1000)} onError={() => setFailedUrl(url)} />
+      <audio ref={media} src={url} controls preload="metadata" onTimeUpdate={(e) => onTime(e.currentTarget.currentTime * 1000)} onEnded={onEnded} onError={() => setFailedUrl(url)} />
       {failedUrl === url && <span className="note-audio-error">音声を読み込めません（会議の録音の音声は、止めたあとにまとめ終えると鳴らせます）</span>}
       <IconButton icon={X} iconSize={14} label="再生のバーを閉じる" onClick={onClose} />
     </div>

@@ -37,6 +37,8 @@ export interface ProjectsApi {
   addBusyCheck(check: ProjectHooks["isBusy"]): void;
   /** 作業中のチャットがあるか（登録された確かめのどれかが true） */
   isBusy(projectId: number): boolean;
+  /** ノートのフォルダごと変わる・消える操作（ゴミ箱に入れる・ノートのフォルダを変える）を断る理由を足す（meetingRecording が登録。理由の文を返すと 409） */
+  addFolderLock(check: ProjectHooks["folderLock"]): void;
   /** 見えないプロジェクトのフォルダ（本体とノートのフォルダ）を変える（持ち主の機能だけ。作業中なら 409。チャットはフォルダを変えたときと同じく移す） */
   changeOwnedFolder(project: Project, folders: { repo_path: string; note_dir: string | null }): Promise<Project>;
   /** 設定を変えたあと（github が登録: GitHub の連携・アーカイブを変えたら PR の見張りを聞き直す） */
@@ -56,12 +58,14 @@ export function createProjects(k: Kernel, deps: ProjectsDeps): CoreFeature<Proje
   // AI の探すツール・画面を開くツールに、ゴミ箱の中身を渡す（ゴミ箱の画面を出すのは projects）
   deps.palette.addAiItems(trashAiItems({ list: (id) => deps.trash.list(id) }));
   const busyChecks: ProjectHooks["isBusy"][] = [];
+  const folderLocks: ProjectHooks["folderLock"][] = [];
   const updated: ProjectHooks["afterUpdate"][] = [];
   const repoMoved: ProjectHooks["afterRepoMove"][] = [];
   const trashed: ProjectHooks["trashed"][] = [];
   const trashChoices: ProjectTrashChoice[] = [];
   const hooks: ProjectHooks = {
     isBusy: (projectId) => busyChecks.some((check) => check(projectId)),
+    folderLock: (projectId) => folderLocks.reduce<string | null>((found, check) => found ?? check(projectId), null),
     afterUpdate: (project, changed) => {
       for (const fn of updated) fn(project, changed);
     },
@@ -82,6 +86,7 @@ export function createProjects(k: Kernel, deps: ProjectsDeps): CoreFeature<Proje
       require: (id) => requireProject({ projects: store }, id),
       param,
       addBusyCheck: (check) => void busyChecks.push(check),
+      addFolderLock: (check) => void folderLocks.push(check),
       isBusy: hooks.isBusy,
       changeOwnedFolder: (project, folders) => changeOwnedProjectFolder(ctx, project, folders),
       afterUpdate: (fn) => void updated.push(fn),

@@ -5,18 +5,20 @@ import { applyNoteOp, applyNoteOps } from "@shared/meetingRecording/noteOps";
 import { useServerEvent } from "@/foundation/ui/api/events";
 import type { NoteAddon, NoteAddonState, NotePatch, NoteRef } from "@/features/notes/ui";
 import { meetingRecordingApi } from "../api";
-import { knownNoteRecording, useNoteRecording } from "../store";
+import { knownNoteRecording, useNoteRecordings } from "../store";
+import { nextAudioOf } from "../statusModel";
 import { lockOf, playBlockOf } from "./bannerModel";
 import { RecordButton } from "./RecordButton";
 import { RecordingBanner } from "./RecordingBanner";
 
 function useNote(note: NoteRef, onPatch: (patch: NotePatch) => void): NoteAddonState {
-  const recording = useNoteRecording(note.projectId, note.area, note.path);
+  const recordings = useNoteRecordings(note.projectId, note.area, note.path);
+  const recording = recordings === undefined ? undefined : (recordings?.recording ?? null);
   useServerEvent("meeting_recording_note_op", (e) => {
     if (e.project_id !== note.projectId || e.area !== note.area || e.path !== note.path) return;
     onPatch({ edit: (text) => applyNoteOp(text, e.op), from: e.base, to: e.fingerprint });
   });
-  return { lock: lockOf(recording), playBlock: playBlockOf(recording) };
+  return { lock: lockOf(recording), playBlock: playBlockOf(recording), nextAudio: (audio) => nextAudioOf(recordings, audio) };
 }
 
 /**

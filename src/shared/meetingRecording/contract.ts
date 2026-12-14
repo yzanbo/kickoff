@@ -21,8 +21,11 @@ export const meetingRecordingContract = {
   "POST /api/meeting-recording/open-privacy": empty<{ pane: PrivacyPane }>(),
   /** 録る音に選べるアプリ（いま動いているアプリ。録音のコマンドに聞く。聞けなければ空） */
   "GET /api/meeting-recording/apps": route<never, { apps: MeetingRecordingApp[] }>(),
-  /** そのノートを書いた録音（録音のノートでなければ recording は null。ノートの上の行・話者の名前の欄が読む） */
-  "GET /api/meeting-recording/of-note": route<never, { recording: MeetingRecordingSummary | null }, { project_id: number; area: NoteArea; path: string }>(),
+  /**
+   * そのノートを書いた録音（録音のノートでなければ recording は null。ノートの上の行・話者の名前の欄・続けて再生が読む）。
+   * recording はいちばん新しい録音、earlier は「続きを録る」の前の録音（古い順）
+   */
+  "GET /api/meeting-recording/of-note": route<never, { recording: MeetingRecordingSummary | null; earlier: MeetingRecordingSummary[] }, { project_id: number; area: NoteArea; path: string }>(),
   /** 録音 1 回の様子 */
   "GET /api/meeting-recordings/:recordingId": route<never, MeetingRecordingSummary>(),
   /** 話者に名前を付ける（names は 話者 1 → 名前。空の名前は外す。ノートの「話者 1: 」を名前に置き換える。分けていなければ 409） */
