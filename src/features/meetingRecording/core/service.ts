@@ -11,7 +11,7 @@ import { Conflict } from "@/foundation/core/errors";
 import type { AfterStop } from "./afterStop";
 import type { LiveAlerts } from "./liveAlerts";
 import type { RecorderConnect, RecorderConnection } from "./recorderClient";
-import { readRecorderState, type ReadState } from "./recorderState";
+import { readRecorderState, unlistedSegments, type ReadState } from "./recorderState";
 import { transcribeSegment } from "./segmentTranscriber";
 import { startContinuation, startNew, type StarterDeps } from "./starter";
 import type { RecordingRow } from "./store";
@@ -164,8 +164,11 @@ export function createRecordingSession(d: RecordingSessionDeps) {
     incompatible = false;
     const read = wasIncompatible ? await waitOldStopped(row.recorder_id) : await readState(row.recorder_id);
     if (read.kind === "unreadable") return giveUp(row);
-    const state = read.kind === "state" ? read.state : null;
-    if (state) for (const segment of state.segments ?? []) enqueue(row, segment);
+    const listed = read.kind === "state" ? read.state : null;
+    // 録っている途中で落ちたら、書きかけだった区切りもファイルから拾う
+    const lost = listed?.state === "recording" ? await unlistedSegments(path.join(d.folder, row.recorder_id), listed.segments ?? []) : [];
+    const state = listed ? { ...listed, segments: [...(listed.segments ?? []), ...lost] } : null;
+    if (state) for (const segment of state.segments) enqueue(row, segment);
     if (wasIncompatible) return finish(row, { audio: state?.state === "stopped" ? state.audio : null, elapsed_ms: state?.elapsed_ms ?? 0, stop_reason: INCOMPATIBLE_STOP_REASON as RecorderState["stop_reason"] });
     if (state?.state === "stopped") return finish(row, state);
     const crashed = !state || state.state === "recording";
