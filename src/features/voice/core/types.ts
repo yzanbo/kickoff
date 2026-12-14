@@ -33,6 +33,11 @@ export interface LocalOptions {
   language: string;
 }
 
+/** 時刻付きで起こすとき（dtw は whisper-cli の --dtw に渡すモデルの型。null なら語の時刻を声に合わせない） */
+export interface LocalTimedOptions extends LocalOptions {
+  dtw: string | null;
+}
+
 /** macOS の音声認識で起こすときに渡す値（language は設定の値のまま。"auto" は Mac の言語） */
 export interface MacosOptions {
   /** 補助コマンド（kickoff-speech）の場所 */
@@ -53,7 +58,7 @@ export interface OpenAiOptions {
 export interface TranscribeEngines {
   local: (audio: AudioInput, opts: LocalOptions) => Promise<string>;
   /** この Mac の whisper-cli で、音声のファイルを時刻付きで起こす（会議の録音の区切り） */
-  localTimed: (file: string, opts: LocalOptions) => Promise<TimedSegment[]>;
+  localTimed: (file: string, opts: LocalTimedOptions) => Promise<TimedSegment[]>;
   openai: (audio: AudioInput, opts: OpenAiOptions) => Promise<string>;
   speech: (text: string, opts: SpeechOptions) => Promise<Uint8Array>;
 }

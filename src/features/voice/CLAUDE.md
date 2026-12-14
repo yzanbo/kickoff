@@ -5,7 +5,7 @@
 ## 地図
 
 - `core/service.ts`: `VoiceService` が設定の `voice_provider` で `local`（`whisper-cli`＋`ffmpeg`）/ `macos`（`core/macos.ts` の `macosSpeech`）/ `openai` に振り分ける。準備の確かめは `readiness.ts`、WebM は `webmToOgg.ts` で Ogg に詰め替える。
-- 時刻付きの文字起こし（会議の録音の区切り）は `core/timed.ts`。whisper-cli は `-ojf` の語ごとの時刻を読み、字の途中で分かれた語はバイトのままつなぐ。macOS は補助コマンドの `transcribe-timed`。準備の確かめは音声入力と同じ `macUnreadyReason` で、音声入力のオン・オフは見ない。ほかの機能には `core/index.ts` の `VoiceApi`、画面は `ui/index.ts`（モデルの一覧）で出す。
+- 時刻付きの文字起こし（会議の録音の区切り）は `core/timed.ts`。whisper-cli は `-ojf` の語ごとの時刻を読み、字の途中で分かれた語はバイトのままつなぐ。語の時刻はモデルの `dtw` で声に合わせる（`--dtw`。flash attention は切る）。macOS は補助コマンドの `transcribe-timed`。準備の確かめは音声入力と同じ `macUnreadyReason` で、音声入力のオン・オフは見ない。ほかの機能には `core/index.ts` の `VoiceApi`、画面は `ui/index.ts`（モデルの一覧）で出す。
 - macOS は補助コマンド `kickoff-speech`（`native/kickoff-speech/main.swift`）。取り決めは `@shared/voice/contract.ts`（モデルの表は `@shared/voice/models.ts`）。
 - `ui/`: 入力欄への差し込み `ComposerVoice.tsx`（composer の `composerSlots` の `voice` に `ui/contributes.ts` が登録。文を書く欄 `MessageField` ごとのマイク・チャット欄の音声モード・新しいチャットからの引き継ぎ `claimHandoff`。hooks なので遅延読み込みにしない）。
 - `ui/` のフォルダ: `capture/`（録音・声の見分け・音量 `levelChannel`・準備の確かめ `ensureVoiceReady`）・`dictation/`（マイク。入れ方 `insertDictation`）・`mode/`（音声モード `voiceSession.ts` は React に依存しない・読み上げ `speaker.ts`・読む文 `speakableText`）・`settings/`。呼び手は `ui/api.ts`、準備の状態は `ui/store.ts` の `useVoiceStatus`。

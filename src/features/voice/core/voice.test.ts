@@ -41,6 +41,12 @@ test("モデル: おすすめは 1 つだけで、Hugging Face の whisper.cpp �
   assert.equal(modelFile("/data/models", "base"), "/data/models/ggml-base.bin");
 });
 
+test("モデル: どれも語の時刻を声に合わせる型（whisper-cli の --dtw が知っている名前）を持ち、量子化したものは元のモデルの型を使う", () => {
+  const known = ["tiny", "base", "small", "medium", "large.v3.turbo"];
+  for (const m of WHISPER_MODELS) assert.ok(known.includes(m.dtw), m.id);
+  assert.equal(WHISPER_MODELS.find((m) => m.id === "large-v3-turbo-q5_0")?.dtw, "large.v3.turbo");
+});
+
 test("OpenAI: URL は Base URL（空なら OpenAI）の後ろに付け、言語が自動なら送らない", async () => {
   assert.equal(transcriptionUrl(""), "https://api.openai.com/v1/audio/transcriptions");
   assert.equal(transcriptionUrl("http://localhost:8000/v1/"), "http://localhost:8000/v1/audio/transcriptions");

@@ -3,7 +3,7 @@ import type { SecretSaved, VoiceStatus } from "@shared/voice/types";
 import type { BusEvent } from "@shared/foundation/contract";
 import { ModelDownloads } from "./downloads";
 import { transcribeLocal } from "./local";
-import { WHISPER_MODELS } from "@shared/voice/models";
+import { findWhisperModel, WHISPER_MODELS } from "@shared/voice/models";
 import { modelFile } from "./models";
 import { transcribeOpenAi } from "./openai";
 import { synthesizeOpenAi } from "./speech";
@@ -106,7 +106,8 @@ export class VoiceService {
     if (reason) throw new Invalid(reason);
     if (opts.method === "macos") return this.speech.transcribeTimed(file, opts.language);
     const tools = await this.findTools();
-    return this.engines.localTimed(file, { whisper: tools.whisper!, ffmpeg: tools.ffmpeg!, model: modelFile(this.modelsDir, opts.model), language: opts.language });
+    const dtw = findWhisperModel(opts.model)?.dtw ?? null;
+    return this.engines.localTimed(file, { whisper: tools.whisper!, ffmpeg: tools.ffmpeg!, model: modelFile(this.modelsDir, opts.model), language: opts.language, dtw });
   }
 
   /** 音声モードの返答を OpenAI の声で読み上げた mp3（音声入力がオフ・API キーがなければ 400。この Mac の声は画面が直接使う） */

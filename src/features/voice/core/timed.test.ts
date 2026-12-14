@@ -4,13 +4,13 @@ import { test } from "vitest";
 import { parseSpeechTimed, parseWhisperTimed, whisperTimedArgs } from "./timed";
 
 /** whisper-cli の -ojf の形（語の text はバイトのまま書かれる。テストでは UTF-8 のバイト列を latin1 の文字にして JSON に入れる） */
-function whisperJson(segments: { from: number; to: number; tokens: { text: Buffer | string; from: number; to: number }[] }[]): Buffer {
+function whisperJson(segments: { from: number; to: number; tokens: { text: Buffer | string; from: number; to: number; dtw?: number }[] }[]): Buffer {
   const latin = (t: Buffer | string) => (typeof t === "string" ? Buffer.from(t, "utf8") : t).toString("latin1");
   const doc = {
     transcription: segments.map((s) => ({
       offsets: { from: s.from, to: s.to },
       text: s.tokens.map((t) => latin(t.text)).join(""),
-      tokens: s.tokens.map((t) => ({ text: latin(t.text), offsets: { from: t.from, to: t.to } })),
+      tokens: s.tokens.map((t) => ({ text: latin(t.text), offsets: { from: t.from, to: t.to }, t_dtw: t.dtw ?? -1 })),
     })),
   };
   return Buffer.from(JSON.stringify(doc), "latin1");
@@ -39,6 +39,35 @@ test("whisper: 特別な語（[_BEG_]・[_TT_n]）を除き、語ごとの時刻
         { startMs: 0, endMs: 180, text: "お" },
         { startMs: 180, endMs: 900, text: "抹茶" },
         { startMs: 900, endMs: 2000, text: "?" },
+      ],
+    },
+  ]);
+});
+
+test("whisper: 語の時刻を声に合わせてあれば（t_dtw。10 ミリ秒の単位）語の始めにし、終わりは次の語の始め、発言の始めは最初の語にする", () => {
+  // ふつうの時刻（from）は声より 3 秒早い。話者の分かれ目（30 秒）より前に置かれると、行が前の人になる
+  const raw = whisperJson([
+    {
+      from: 27000,
+      to: 32000,
+      tokens: [
+        { text: "[_BEG_]", from: 27000, to: 27000 },
+        { text: "水", from: 27000, to: 27300, dtw: 3030 },
+        { text: "曜日", from: 27300, to: 28200, dtw: 3050 },
+        { text: "です", from: 28200, to: 29000, dtw: 3140 },
+        { text: "[_TT_250]", from: 32000, to: 32000 },
+      ],
+    },
+  ]);
+  assert.deepEqual(parseWhisperTimed(raw), [
+    {
+      startMs: 30300,
+      endMs: 32000,
+      text: "水曜日です",
+      tokens: [
+        { startMs: 30300, endMs: 30500, text: "水" },
+        { startMs: 30500, endMs: 31400, text: "曜日" },
+        { startMs: 31400, endMs: 32000, text: "です" },
       ],
     },
   ]);
@@ -84,10 +113,17 @@ test("whisper: 無音の印だけの発言は落とし、印は語からも除�
 });
 
 test("whisper: 語ごとの時刻つきの JSON（-ojf）を書かせ、途中経過は出させない", () => {
-  const args = whisperTimedArgs({ model: "/m.bin", wav: "/a.wav", language: "ja", outBase: "/out/r", threads: 4 });
+  const args = whisperTimedArgs({ model: "/m.bin", wav: "/a.wav", language: "ja", outBase: "/out/r", threads: 4, dtw: null });
   assert.ok(args.includes("-ojf") && args.includes("-np"));
   assert.ok(!args.includes("-nt"));
   assert.deepEqual(args.slice(args.indexOf("-of"), args.indexOf("-of") + 2), ["-of", "/out/r"]);
+  assert.ok(!args.includes("--dtw"));
+});
+
+test("whisper: モデルの型があれば語の時刻を声に合わせさせ、flash attention を切る（入れたままだと --dtw が効かない）", () => {
+  const args = whisperTimedArgs({ model: "/m.bin", wav: "/a.wav", language: "ja", outBase: "/out/r", threads: 4, dtw: "large.v3.turbo" });
+  assert.deepEqual(args.slice(args.indexOf("--dtw"), args.indexOf("--dtw") + 2), ["--dtw", "large.v3.turbo"]);
+  assert.ok(args.includes("-nfa"));
 });
 
 test("macOS: 秒をミリ秒にし、空の発言と空の語は落とす", () => {
