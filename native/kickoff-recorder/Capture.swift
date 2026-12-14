@@ -90,7 +90,7 @@ final class Capture {
     try createAggregate()
   }
 
-  /// タップを外し、マイクだけで録り直す。Mac の音を録る許可が効いていないと、macOS は無音も渡さず、同じまとめの装置のマイクも止まるため。
+  /// タップを外し、マイクだけで録り直す。タップ入りのまとめの装置が音を 1 回も渡さないとき（同じまとめの装置のマイクも止まる）の守り。
   /// 待っていた間は、作り直したあとの初めの音で 0 で埋める（録音の時刻を Mac の時計に合わせたままにする）
   func dropTap(beforeStart: () -> Void) throws {
     let waitedFrom = stats.builtHostTime
@@ -233,7 +233,9 @@ final class Capture {
       kAudioAggregateDeviceSubDeviceListKey: subDevices,
     ]
     if tap != kAudioObjectUnknown {
-      description[kAudioAggregateDeviceTapAutoStartKey] = true
+      // 自動で始めない: true だと、どのアプリも音を出していない間はまとめの装置ごと（マイクも）動かず、
+      // 録り始めに何も鳴っていない会議で 1 回も音が届かないため（false なら、無音の間はタップから 0 が届く）
+      description[kAudioAggregateDeviceTapAutoStartKey] = false
       description[kAudioAggregateDeviceTapListKey] = [[kAudioSubTapDriftCompensationKey: true, kAudioSubTapUIDKey: tapUUID.uuidString]]
     }
     var id = AudioObjectID(kAudioObjectUnknown)

@@ -37,6 +37,8 @@ final class Recorder {
   var lastDiskCheck = -100.0
   var warnedDisk = false
   var lastStatus = 0.0
+  /// 自分のメニューバーの項目を出しているか（出し入れをログに残すため）
+  var statusShown = false
   /// Kickoff とつながっていなくなった時刻（systemUptime。つながっていれば nil）
   var disconnectedSince: TimeInterval? = ProcessInfo.processInfo.systemUptime
   var noticeCounter = 0

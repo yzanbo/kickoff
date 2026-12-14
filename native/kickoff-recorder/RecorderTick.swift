@@ -25,8 +25,8 @@ extension Recorder {
     if capture.stats.deliversAudio && silentFor < 0.5 { deviceLostRebuilds = 0 }
     if capture.wantsTap && capture.stats.deliversAudio { tapDelivered = true }
     if silentFor > (capture.stats.deliversAudio ? 2 : options.timings.firstAudio) {
-      // タップを入れてから 1 度も音が来ないのは、Mac の音を録る許可が効いていないとき（一覧でオンでも、許可の主が違うと効かない）。
-      // マイクだけに切り替えて録り続け、許可を確かめる知らせを出す
+      // タップを入れてから 1 度も音が来ないときは、タップ入りのまとめの装置が動いていない（自動で始めないので、ふつうは無音でも 0 が届く）。
+      // マイクごと止まっているので、マイクだけに切り替えて録り続け、許可を確かめる知らせを出す
       if capture.wantsTap && !tapDelivered {
         log("Mac の音が届かないので、マイクだけで録り直す: \(capture.stats.summary)")
         dropTap()
@@ -235,6 +235,10 @@ extension Recorder {
     let model = StatusModel(
       visible: shown && state.state == "recording", elapsedSeconds: Int(elapsedSeconds), remainingSeconds: remaining,
       question: state.question?.kind, notices: state.notices.reversed().map { noticeText($0.kind, $0.detail) }, dev: options.dev)
+    if model.visible != statusShown {
+      statusShown = model.visible
+      log(model.visible ? "メニューバーに自分の項目を出した（Kickoff とつながっていない）" : "メニューバーの自分の項目を消した")
+    }
     DispatchQueue.main.async { [statusItem] in statusItem.render(model) }
   }
 }
