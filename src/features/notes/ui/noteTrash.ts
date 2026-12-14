@@ -2,7 +2,7 @@
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
 import { baseName } from "@shared/foundation/path";
 import { areaField, type NoteArea } from "@shared/notes/areas";
-import { reportFailure, type ConfirmOptions } from "@/foundation/ui/kit/ask";
+import { confirm, reportFailure, type ConfirmOptions } from "@/foundation/ui/kit/ask";
 import { confirmUnlessSkipped } from "@/foundation/ui/kit/confirmUnlessSkipped";
 import { mapTabs } from "@/features/panel/ui";
 import { isCommonProjectId } from "@/features/projects/ui";
@@ -12,6 +12,8 @@ import { confirmLeaveNotesUnder } from "./noteLeave";
 import { trashedNoteTab } from "./notePanel";
 import { storage } from "./storage";
 import { invalidateNoteList } from "./store";
+import { noteAddonImpl } from "./noteAddons";
+import { companionTrashPlan } from "./noteTrashModel";
 
 /** ゴミ箱に入れる前の確かめの、戻せる期間と場所（共通のノートはプロジェクトの「ゴミ箱」の画面がないので、欄の「…」から開く。AI に見せないノートは AI に渡さない別の置き場に入る） */
 export function trashNotice(projectId: number, area: NoteArea): string {
@@ -26,6 +28,19 @@ export function trashNotice(projectId: number, area: NoteArea): string {
  */
 export const confirmTrash = (options: ConfirmOptions) =>
   confirmUnlessSkipped(storage.settings.confirmTrash, { ...options, confirmLabel: "ゴミ箱に入れる", danger: true }, { label: "次からは確かめずにゴミ箱に入れる", backIn: "ノート" });
+
+/** ゴミ箱に入れるものと組のファイル（会議の録音の音声）を調べる（組のノートといっしょに入るファイルは除き、ファイルだけを入れるなら確かめに添える文を返す） */
+export async function planCompanionTrash<T extends { path: string; dir: boolean }>(projectId: number, area: NoteArea, targets: readonly T[]) {
+  const files = targets.filter((t) => !t.dir);
+  const pairs = await Promise.all(files.map(async (t) => [t.path, await noteAddonImpl().companionOf({ projectId, area, path: t.path })] as const));
+  return companionTrashPlan(targets, new Map(pairs));
+}
+
+/** 確かめ（やめたら false）。組の音声だけを入れるときは、確かめを省く設定でも聞く（ノートの時刻から再生できなくなり、気づきにくいため） */
+export async function confirmTrashWith(options: ConfirmOptions, warning: string | null): Promise<boolean> {
+  if (warning === null) return confirmTrash(options);
+  return (await confirm({ ...options, message: `${warning}${options.message ?? ""}`, confirmLabel: "ゴミ箱に入れる", danger: true })) !== null;
+}
 
 /**
  * 確かめのあとの 1 つ分（1 件とまとめての両方で同じ）。開いているノートの書きかけを聞いてから入れ、開いているタブ（右の欄・別ウィンドウも）を閉じる。
@@ -44,10 +59,9 @@ export async function moveNoteToTrash(projectId: number, area: NoteArea, path: s
  * 入れたら一覧を取り直して「元に戻す」の知らせを出し、true を返す（やめた・失敗したら false。失敗はお知らせで出す）
  */
 export async function trashNote(projectId: number, area: NoteArea, path: string, dir: boolean, contents = "中のノートもすべてゴミ箱に入ります。"): Promise<boolean> {
-  const ok = await confirmTrash({
-    title: dir ? `フォルダ「${baseName(path)}」をゴミ箱に入れますか？` : `「${baseName(path)}」をゴミ箱に入れますか？`,
-    message: `${dir ? contents : ""}${trashNotice(projectId, area)}`,
-  });
+  const { warning } = await planCompanionTrash(projectId, area, [{ path, dir }]);
+  const title = dir ? `フォルダ「${baseName(path)}」をゴミ箱に入れますか？` : `「${baseName(path)}」をゴミ箱に入れますか？`;
+  const ok = await confirmTrashWith({ title, message: `${dir ? contents : ""}${trashNotice(projectId, area)}` }, warning);
   if (!ok) return false;
   try {
     const trashId = await moveNoteToTrash(projectId, area, path);

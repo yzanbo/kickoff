@@ -24,6 +24,7 @@ import { createRecordingSession } from "./service";
 import { createLiveAlerts } from "./liveAlerts";
 import { createRecordingStore, summaryOf, untranscribedOf, type RecordingRow } from "./store";
 import { meetingRecordingRoutes } from "./routes/meetingRecording";
+import { audioPathFor } from "@shared/meetingRecording/transcript";
 
 export type { MeetingRecordingHost } from "./host";
 
@@ -194,6 +195,12 @@ export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, en
           // 新しい順で返るので、先頭がいまの録音、残りを古い順に
           const [row, ...older] = project ? store.ofNote(placeOfNote(project, q.area), q.path) : [];
           return { recording: row ? summarize(row) : null, earlier: older.reverse().map(summarize) };
+        },
+        ofAudio: (q) => {
+          const project = projectOf(q.project_id);
+          const rows = project ? store.inPlace(placeOfNote(project, q.area)) : [];
+          const row = rows.find((r) => r.audio_files.some((f) => audioPathFor(r.note_path, f.name) === q.path));
+          return { note_path: row?.note_path ?? null };
         },
         setNames,
         rediarize: (row, counts) => {

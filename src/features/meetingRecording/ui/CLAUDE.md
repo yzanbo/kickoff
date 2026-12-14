@@ -8,7 +8,7 @@
 |---|---|
 | `store.ts`・`statusModel.ts`・`api.ts` | 状態の店（SSE の `meeting_recording` で直す）・ノートごとの録音 `useNoteRecordings` |
 | `recordingActions.ts` | 始める（準備が足りなければ設定へ案内し、始めたらノートを開く）・止める・続ける・続きを録る・起こし直す・許可を開く |
-| `notes/noteAddon.ts` | notes の `noteAddons` の実装（`RecordButton`・`RecordingBanner`・`useNote`・`settled`） |
+| `notes/noteAddon.ts` | notes の `noteAddons` の実装（`RecordButton`・`RecordingBanner`・`useNote`・`settled`・組の音声 `companionOf`） |
 | `notes/RecordButton`・`sourceModel` | 欄の見出しのボタンと録る音のメニュー |
 | `notes/RecordingBanner`・`bannerModel` | 上の行（経過・問いと「続ける」・知らせ・止める・続きを録る・起こし直す・話者の名前・分け直す・AI でまとめる）と書かせない間 `lockOf` |
 | `notes/SpeakerNamesDialog`・`speakersModel` | 話者の名前（続きを録ったノートは録音ごと）・声の見本・人数を入れて分け直す |

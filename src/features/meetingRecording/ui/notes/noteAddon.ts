@@ -1,6 +1,6 @@
 // notes の登録先 noteAddons への会議の録音の実装: 欄の「会議の録音を始める」・録音のノートの上の行・書かせない間と鳴らせない間・
 // 後からの書き込み（SSE の meeting_recording_note_op）を開いている編集へ渡す・書きかけを片付けたらコアへ知らせる（note-settled）・
-// 閉じている間の書きかけに、その間の後からの書き込みを当て直す（ops-after）
+// 閉じている間の書きかけに、その間の後からの書き込みを当て直す（ops-after）・音声だけをゴミ箱に入れる前の確かめに、組のノートを答える（of-audio）
 import { applyNoteOp, applyNoteOps } from "@shared/meetingRecording/noteOps";
 import { useServerEvent } from "@/foundation/ui/api/events";
 import type { NoteAddon, NoteAddonState, NotePatch, NoteRef } from "@/features/notes/ui";
@@ -39,4 +39,11 @@ async function restore(note: NoteRef, draftBase: string): Promise<NotePatch | nu
   return { edit: (text) => applyNoteOps(text, ops), from: draftBase, to: got.to };
 }
 
-export const meetingRecordingNoteAddon: NoteAddon = { SectionTool: RecordButton, Banner: RecordingBanner, useNote, settled, restore };
+/** そのファイルが組になっている録音のノート（音声でなければ聞かない。聞けなければ null = ふつうの確かめ） */
+async function companionOf(file: NoteRef): Promise<string | null> {
+  if (!/\.m4a$/i.test(file.path)) return null;
+  const query = { project_id: file.projectId, area: file.area, path: file.path };
+  return (await meetingRecordingApi("GET /api/meeting-recording/of-audio", { query }).catch(() => null))?.note_path ?? null;
+}
+
+export const meetingRecordingNoteAddon: NoteAddon = { SectionTool: RecordButton, Banner: RecordingBanner, useNote, settled, restore, companionOf };

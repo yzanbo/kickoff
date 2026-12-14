@@ -24,6 +24,7 @@ export interface MeetingRecordingRouteDeps {
   get(id: number): RecordingRow | null;
   apps(): Promise<{ apps: MeetingRecordingApp[] }>;
   ofNote(q: { project_id: number; area: (typeof NOTE_AREAS)[number]; path: string }): { recording: MeetingRecordingSummary | null; earlier: MeetingRecordingSummary[] };
+  ofAudio(q: { project_id: number; area: (typeof NOTE_AREAS)[number]; path: string }): { note_path: string | null };
   setNames(row: RecordingRow, names: Record<string, string>): Promise<MeetingRecordingSpeakers>;
   rediarize(row: RecordingRow, counts: { mic: number | null; app: number | null }): MeetingRecordingSummary;
   retranscribe(row: RecordingRow): MeetingRecordingSummary;
@@ -45,6 +46,10 @@ export function meetingRecordingRoutes(d: MeetingRecordingRouteDeps) {
     "GET /api/meeting-recording/of-note": {
       query: z.object({ project_id: z.coerce.number().int().positive(), area: z.enum(NOTE_AREAS), path: z.string().min(1).max(1000) }),
       run: ({ query }) => d.ofNote(query),
+    },
+    "GET /api/meeting-recording/of-audio": {
+      query: z.object({ project_id: z.coerce.number().int().positive(), area: z.enum(NOTE_AREAS), path: z.string().min(1).max(1000) }),
+      run: ({ query }) => d.ofAudio(query),
     },
     "GET /api/meeting-recording/ops-after": {
       query: z.object({ project_id: z.coerce.number().int().positive(), area: z.enum(NOTE_AREAS), path: z.string().min(1).max(1000), fingerprint: z.string().min(1).max(200) }),

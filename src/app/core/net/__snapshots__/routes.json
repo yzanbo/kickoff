@@ -216,6 +216,10 @@
     "device": "none"
   },
   {
+    "route": "GET /api/meeting-recording/of-audio",
+    "device": "none"
+  },
+  {
     "route": "GET /api/meeting-recording/of-note",
     "device": "none"
   },

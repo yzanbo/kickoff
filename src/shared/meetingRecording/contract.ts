@@ -26,6 +26,11 @@ export const meetingRecordingContract = {
    * recording はいちばん新しい録音、earlier は「続きを録る」の前の録音（古い順）
    */
   "GET /api/meeting-recording/of-note": route<never, { recording: MeetingRecordingSummary | null; earlier: MeetingRecordingSummary[] }, { project_id: number; area: NoteArea; path: string }>(),
+  /**
+   * そのファイルが組になっている録音のノート（録音のノートの隣の音声「会議.m4a」「会議-続き2.m4a」なら、そのノートの置き場のフォルダからのパス。組でなければ null）。
+   * 画面が音声だけをゴミ箱に入れる前に「ノートの時刻から再生できなくなります」と確かめるのに読む
+   */
+  "GET /api/meeting-recording/of-audio": route<never, { note_path: string | null }, { project_id: number; area: NoteArea; path: string }>(),
   /** 録音 1 回の様子 */
   "GET /api/meeting-recordings/:recordingId": route<never, MeetingRecordingSummary>(),
   /** 話者に名前を付ける（names は 話者 1 → 名前。空の名前は外す。ノートの「話者 1: 」を名前に置き換える。分けていなければ 409） */

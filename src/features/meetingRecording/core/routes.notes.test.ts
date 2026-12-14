@@ -45,6 +45,10 @@ test("組の音声も一緒に動かす（A12・A31・A37）: 名前を変えれ
   assert.equal((await s.api("POST /api/projects/:projectId/notes", { params, body: { path: "会議2/別 音声.m4a", content: "x" } })).status, 201);
   assert.equal((await s.api("POST /api/projects/:projectId/notes/move", { params, body: { from: "会議2/定例.md", to: "会議2/別.md" } })).status, 409);
   assert.deepEqual(await filesOf(s), ["会議2/別 音声.m4a", "会議2/定例 音声.m4a", "会議2/定例.md"]);
+  // 画面が音声だけをゴミ箱に入れる前の確かめ: 組のノートを答える（組でないファイルは null）
+  const ofAudio = async (file: string) => (await s.api("GET /api/meeting-recording/of-audio", { query: { project_id: s.project.id, area: "notes", path: file } })).body.note_path;
+  assert.equal(await ofAudio("会議2/定例 音声.m4a"), "会議2/定例.md");
+  assert.equal(await ofAudio("会議2/別 音声.m4a"), null);
   // ゴミ箱: 組の音声も同じ行に入れ、戻すと一緒に戻る
   const trashed = await s.api("DELETE /api/projects/:projectId/note", { params, query: { path: "会議2/定例.md" } });
   assert.equal(trashed.status, 200);

@@ -17,7 +17,7 @@ import { mapTabs } from "@/features/panel/ui";
 import { postWindowMessage } from "@/foundation/ui/navigation/windowBus";
 import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
 import { createOncePerMove, foldersAfterTransfer, foldersShowing, noteMoveKey } from "./noteMoveModel";
-import { confirmTrash, moveNoteToTrash, trashNote, trashNotice } from "@/features/notes/ui/noteTrash";
+import { confirmTrashWith, moveNoteToTrash, planCompanionTrash, trashNote, trashNotice } from "@/features/notes/ui/noteTrash";
 import { confirmLeaveNotesUnder } from "@/features/notes/ui/noteLeave";
 import { moveNoteDrafts } from "@/features/notes/ui/chat/noteChatStartDraft";
 
@@ -172,17 +172,21 @@ export function useNoteActions(
   /** 一覧で選んだいくつかのノート・フォルダを、1 回だけ確かめてからまとめてゴミ箱に入れる（1 つならほかの機能の一覧からと同じ trashNote） */
   const trashMany = async (nodes: readonly { path: string; dir: boolean }[]) => {
     const tops = new Set(topLevelPaths(nodes.map((n) => n.path)));
-    const targets = nodes.filter((n) => tops.has(n.path));
+    // 組のノートといっしょに入る音声は別に入れない（ノートと組で動く）。音声だけを入れるなら確かめに添える
+    const { rest: targets, warning } = await planCompanionTrash(projectId, area, nodes.filter((n) => tops.has(n.path)));
     if (targets.length <= 1) {
       if (targets[0] && (await trashNote(projectId, area, targets[0].path, targets[0].dir))) onTrashed?.(targets[0].path);
       return;
     }
     const names = targets.slice(0, 10).map((n) => `・${baseName(n.path)}${n.dir ? "（フォルダ）" : ""}`);
     if (targets.length > names.length) names.push(`ほか ${targets.length - names.length} 件`);
-    const ok = await confirmTrash({
-      title: `${targets.length} 件をゴミ箱に入れますか？`,
-      message: `${names.join("\n")}\n\n${targets.some((n) => n.dir) ? "フォルダの中のノートもすべてゴミ箱に入ります。" : ""}${trashNotice(projectId, area)}`,
-    });
+    const ok = await confirmTrashWith(
+      {
+        title: `${targets.length} 件をゴミ箱に入れますか？`,
+        message: `${names.join("\n")}\n\n${targets.some((n) => n.dir) ? "フォルダの中のノートもすべてゴミ箱に入ります。" : ""}${trashNotice(projectId, area)}`,
+      },
+      warning,
+    );
     if (!ok) return;
     const trashed: { id: string; label: string }[] = [];
     const { failed } = await runEach(targets, async ({ path }) => {

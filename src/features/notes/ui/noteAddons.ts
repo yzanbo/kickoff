@@ -60,12 +60,14 @@ export interface NoteAddon {
    * 当てると書きかけの元がいまのファイルになり、⌘S が 409 にならない
    */
   restore(note: NoteRef, draftBase: string): Promise<NotePatch | null>;
+  /** そのファイルが組になっているノート（会議の録音のノートの隣の音声なら、そのノートのパス。組でない・分からなければ null。ゴミ箱に入れる前の確かめに使う） */
+  companionOf(file: NoteRef): Promise<string | null>;
 }
 
 export const noteAddons = definePoint<NoteAddon>("noteAddons", { key: () => "addon" });
 
 const NO_STATE: NoteAddonState = { lock: null, playBlock: null, nextAudio: () => null };
-const NO_ADDON: NoteAddon = { SectionTool: () => null, Banner: () => null, useNote: () => NO_STATE, settled: () => {}, restore: async () => null };
+const NO_ADDON: NoteAddon = { SectionTool: () => null, Banner: () => null, useNote: () => NO_STATE, settled: () => {}, restore: async () => null, companionOf: async () => null };
 
 /** 登録された実装（登録は描く前に済んでいて、あとで変わらない。hook の名前にしない理由は files の filesGit.ts の filesGitImpl） */
 export const noteAddonImpl = (): NoteAddon => noteAddons.items()[0] ?? NO_ADDON;
