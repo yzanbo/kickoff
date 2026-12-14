@@ -52,7 +52,12 @@ final class SegmentWriter {
   /// 音を書き足す（left と right は同じ長さ）
   func append(left l: [Float], right r: [Float]) throws {
     guard !l.isEmpty else { return }
-    if file == nil { file = try openFile(Self.fileName(index)) }
+    if file == nil {
+      let opened = try openFile(Self.fileName(index))
+      // 切るのに失敗して閉じたあとは、開き直すとファイルが空になる。手元の音を先に書き直し、ファイルと記録の長さをそろえる
+      if let held = buffer(left[...], channels == 2 ? right[...] : []) { try opened.write(from: held) }
+      file = opened
+    }
     if let buffer = buffer(l[...], r[...]) { try file?.write(from: buffer) }
     left.append(contentsOf: l)
     if channels == 2 { right.append(contentsOf: r) }
