@@ -63,7 +63,8 @@ final class Recorder {
   /// 録り始める（作業の列で呼ぶ）
   func start() throws {
     if case .app(let id) = options.source {
-      appProcesses = audioProcesses().filter { belongsToApp($0.bundleID, id) }
+      let paths = appBundlePaths(id)
+      appProcesses = audioProcesses().filter { belongsToApp($0, id, bundlePaths: paths) }
       state.appRunning = !appProcesses.isEmpty
     }
     try capture.start(processes: appProcesses.map(\.id).sorted())

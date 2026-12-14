@@ -1,4 +1,5 @@
 // Core Audio の読み書きの補助（装置・プロセスの一覧・属性の見張り）
+import AppKit
 import CoreAudio
 import Foundation
 
@@ -61,24 +62,44 @@ struct AudioProcess {
   let id: AudioObjectID
   let pid: pid_t
   let bundleID: String
+  /// 実行ファイルのパス（読めなければ空）
+  let path: String
   let usingInput: Bool
   let usingOutput: Bool
 }
 
+/// プロセスの実行ファイルのパス（読めなければ空）
+private func executablePath(_ pid: pid_t) -> String {
+  guard pid > 0 else { return "" }
+  var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4)
+  return proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 ? String(cString: buffer) : ""
+}
+
 func audioProcesses() -> [AudioProcess] {
   readObjectList(systemObject, kAudioHardwarePropertyProcessObjectList).map { id in
-    AudioProcess(
+    let pid = readProperty(id, kAudioProcessPropertyPID, pid_t(-1))
+    return AudioProcess(
       id: id,
-      pid: readProperty(id, kAudioProcessPropertyPID, pid_t(-1)),
+      pid: pid,
       bundleID: readString(id, kAudioProcessPropertyBundleID) ?? "",
+      path: executablePath(pid),
       usingInput: readProperty(id, kAudioProcessPropertyIsRunningInput, UInt32(0)) != 0,
       usingOutput: readProperty(id, kAudioProcessPropertyIsRunningOutput, UInt32(0)) != 0)
   }
 }
 
-/// 選んだアプリのプロセスか（補助のプロセスは「アプリのバンドル ID.」で始まる ID を持つので、同じ頭のものをまとめる）
-func belongsToApp(_ bundleID: String, _ app: String) -> Bool {
-  bundleID == app || bundleID.hasPrefix(app + ".")
+/// アプリの .app の場所（動いているものと、入っているもの。同じアプリが 2 か所にあることもある）
+func appBundlePaths(_ app: String) -> [String] {
+  let running = NSRunningApplication.runningApplications(withBundleIdentifier: app).compactMap { $0.bundleURL?.path }
+  let installed = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app).map { [$0.path] } ?? []
+  return Array(Set(running + installed))
+}
+
+/// 選んだアプリのプロセスか。補助のプロセスは「アプリのバンドル ID.」で始まる ID を持つことが多いが、ブラウザの音を鳴らす補助のように
+/// 別の ID のもの（Dia の音は company.thebrowser.browser.helper が鳴らす）もあるので、.app の中の実行ファイルもまとめる
+func belongsToApp(_ process: AudioProcess, _ app: String, bundlePaths: [String]) -> Bool {
+  if process.bundleID == app || process.bundleID.hasPrefix(app + ".") { return true }
+  return !process.path.isEmpty && bundlePaths.contains { process.path.hasPrefix($0 + "/") }
 }
 
 /// 属性が変わったら queue で handler を呼ぶ（止めるときは戻り値で外す）

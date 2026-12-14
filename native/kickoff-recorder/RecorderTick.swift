@@ -149,7 +149,8 @@ extension Recorder {
     let me = getpid()
     switch options.source {
     case .app(let id):
-      appProcesses = all.filter { belongsToApp($0.bundleID, id) }
+      let paths = appBundlePaths(id)
+      appProcesses = all.filter { belongsToApp($0, id, bundlePaths: paths) }
       let ids = appProcesses.map(\.id).sorted()
       if ids != capture.tapProcesses {
         let began = Date()
