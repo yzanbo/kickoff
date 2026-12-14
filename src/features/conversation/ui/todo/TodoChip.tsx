@@ -28,6 +28,24 @@ import { TodoRow } from "./TodoRow";
 /** 指示の一覧から引く、まとまりの見出しの指示（指示の一覧 promptList の byId を受ける） */
 type PromptsById = ReadonlyMap<number, { id: number; label: string; at: string }>;
 
+/** 手動操作をコアへ送り、失敗時はトーストで知らせる（React Compiler が try/finally を最適化できないためコンポーネント外に置く） */
+async function sendTodoResolutions(
+  chatId: number,
+  targets: ReturnType<typeof resolutionTarget>[],
+  setSubmitting: (active: boolean) => void,
+  afterSuccess?: () => void,
+): Promise<void> {
+  setSubmitting(true);
+  try {
+    await chatsApi.resolveTodos(chatId, targets);
+    afterSuccess?.();
+  } catch (error) {
+    showToast(errorMessage(error));
+  } finally {
+    setSubmitting(false);
+  }
+}
+
 export function TodoChip({ chatId, prompts, busy = false }: { chatId: number; prompts: PromptsById; busy?: boolean }) {
   const list = todoList.useFor(chatId);
   const [hidden, setHidden] = useSetting(storage.settings.todoHidden(chatId));
@@ -42,17 +60,9 @@ export function TodoChip({ chatId, prompts, busy = false }: { chatId: number; pr
   const finished = visibility === "done";
   const carriedOnly = visibility === "carried";
 
-  const submitResolutions = async (targets: ReturnType<typeof resolutionTarget>[], afterSuccess?: () => void) => {
+  const submitResolutions = (targets: ReturnType<typeof resolutionTarget>[], afterSuccess?: () => void) => {
     if (submitting || targets.length === 0) return;
-    setSubmitting(true);
-    try {
-      await chatsApi.resolveTodos(chatId, targets);
-      afterSuccess?.();
-    } catch (error) {
-      showToast(errorMessage(error));
-    } finally {
-      setSubmitting(false);
-    }
+    void sendTodoResolutions(chatId, targets, setSubmitting, afterSuccess);
   };
 
   const handleAskFix = (todo: TodoItem) => {
