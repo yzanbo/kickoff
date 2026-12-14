@@ -43,6 +43,16 @@ test("list: 範囲・種類・ID・件数・向き・サブエージェントを
   assert.deepEqual(e.before(chat.id, ids[5], 2), e.list(chat.id, { from: ids[3], to: ids[5] }));
   assert.deepEqual(e.before(chat.id, null, 2), e.list(chat.id, { after: ids[5] }));
   assert.deepEqual(idsOf(e.mainTexts(chat.id, ids[6])), [0, 4]);
+  // mainTexts はメインの visual(show / update) も code を空にして返し、error と parent 付きは除外する
+  const vShow = e.add(chat.id, { type: "visual", action: "show", visual_id: "v-11111111", kind: "svg", code: "<svg>big</svg>", lead: "前文", title: "題" });
+  const vUpd = e.add(chat.id, { type: "visual", action: "update", visual_id: "v-11111111", code: "<svg>big2</svg>", title: "題改", title_changed: true });
+  e.add(chat.id, { type: "visual", action: "error", tool: "show", error: "失敗", code: "<svg>err</svg>" });
+  e.add(chat.id, { type: "visual", action: "show", visual_id: "v-22222222", kind: "svg", code: "<svg/>", lead: "サブ", parent: "t0" });
+  const afterTexts = e.mainTexts(chat.id, Number.MAX_SAFE_INTEGER);
+  assert.deepEqual(afterTexts.filter((x) => x.type === "visual").map((x) => [x.id, x.type === "visual" && "code" in x.data ? x.data.code : undefined]), [
+    [vShow.id, ""],
+    [vUpd.id, ""],
+  ]);
   assert.deepEqual(e.workplaceMoves(chat.id), []);
 });
 

@@ -162,8 +162,8 @@ export interface SearchHit {
   chat_id: number;
   project_id: number;
   chat_title: string;
-  /** user: 自分の発言 / text: AI の返答 */
-  type: "user" | "text";
+  /** user: 自分の発言 / text: AI の返答 / visual: AI が描いた図の前の文・題名 */
+  type: "user" | "text" | "visual";
   /** キーワードの前後を切り出した文（match_start〜match_end がキーワード） */
   snippet: string;
   match_start: number;

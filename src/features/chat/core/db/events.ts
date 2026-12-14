@@ -300,8 +300,18 @@ export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (i
     },
     /** そのチャットの、from 以上 to 未満に記録があるか */
     hasBetween: (chatId: number, from: number, to: number) => exists(chatId, { from, to }),
-    /** チャットの中の検索で読む本文: before より前の、自分の発言（user）とメインエージェントの返答（parent のない text）だけ（古い順） */
-    mainTexts: (chatId: number, before: number) => list(chatId, { before, types: ["user", "text"], mainOnly: true }),
+    /** チャットの中の検索で読む本文: before より前の、自分の発言（user）・メインエージェントの返答（parent のない text）・メインの図の前の文と題名（code を除いた show / update）だけ（古い順） */
+    mainTexts: (chatId: number, before: number) =>
+      readRows(
+        `SELECT id, chat_id, type,
+           CASE WHEN type = 'visual' THEN json_set(data, '$.code', '') ELSE data END AS data,
+           created_at
+         FROM chat_events INDEXED BY idx_chat_events_meta
+         WHERE chat_id = ? AND id < ? AND type IN ('user', 'text', 'visual') AND ${MAIN_ONLY}
+           AND (type <> 'visual' OR json_extract(data, '$.action') IN ('show', 'update'))
+         ORDER BY id`,
+        [chatId, before],
+      ),
     /** そのチャットの、id より前の記録があるか */
     hasBefore: (chatId: number, id: number) => exists(chatId, { before: id }),
     /** そのチャットの記録か（巻き戻しで消えていれば false） */

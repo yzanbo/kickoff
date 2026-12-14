@@ -71,7 +71,7 @@ export type ChatEventsQuery =
   | { after: number; turns: number; until?: number }
   | { parents: string; ids?: string; before: number };
 
-/** チャットの中の検索で読む本文（GET /api/chats/:chatId/texts?before=<記録の ID>）。自分の発言（user）とメインエージェントの返答（parent のない text）だけ、古い順 */
+/** チャットの中の検索で読む本文（GET /api/chats/:chatId/texts?before=<記録の ID>）。自分の発言（user）・メインエージェントの返答（parent のない text）・メインの図の前の文と題名（code を除いた visual show/update）だけ、古い順 */
 export interface ChatTexts {
   events: ChatEvent[];
 }

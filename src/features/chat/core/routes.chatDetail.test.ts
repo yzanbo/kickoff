@@ -172,9 +172,22 @@ test("記録の一部分（/events）の 5 つの形と、検索の本文（/tex
   for (const q of ["", `?before=${ends[2]}`, `?before=${ends[2]}&turns=2&since=1`, "?around=abc&turns=2", `?parents=agent`]) {
     assert.equal((await call("GET", `/api/chats/${chat.id}/events${q}`)).status, 400, q);
   }
-  // 検索の本文: before より前の自分の発言とメインの返答だけ（サブエージェントの文は入れない）
+  // 検索の本文: before より前の自分の発言とメインの返答とメインの図の show / update（code 除外・error とサブエージェント除外）
+  store.events.add(chat.id, { type: "visual", action: "show", visual_id: "v-11111111", kind: "svg", code: "<svg>大きすぎる中身</svg>", title: "構成図", lead: "図0" });
+  store.events.add(chat.id, { type: "visual", action: "update", visual_id: "v-11111111", code: "<svg>改</svg>", title: "改構成図", title_changed: true });
+  store.events.add(chat.id, { type: "visual", action: "error", tool: "show", error: "失敗", title: "失敗" });
+  store.events.add(chat.id, { type: "visual", action: "show", visual_id: "v-22222222", kind: "svg", code: "<svg>sub</svg>", title: "サブ図", lead: "サブ図0", parent: "agent" });
   const texts = (await api("GET /api/chats/:chatId/texts", { params: { chatId: chat.id }, query: { before: ends[1] } })).body as { events: { type: string; data: { text: string } }[] };
   assert.deepEqual(texts.events.map((e) => e.data.text), ["指示0", "返答0", "指示1", "返答1"]);
+  const withVisuals = (await api("GET /api/chats/:chatId/texts", { params: { chatId: chat.id }, query: { before: Number.MAX_SAFE_INTEGER } })).body as {
+    events: { type: string; data: { text?: string; action?: string; code?: string; lead?: string; title?: string } }[];
+  };
+  const visualTexts = withVisuals.events.filter((e) => e.type === "visual");
+  assert.equal(visualTexts.length, 2);
+  assert.equal(visualTexts[0].data.code, "");
+  assert.equal(visualTexts[0].data.lead, "図0");
+  assert.equal(visualTexts[1].data.code, "");
+  assert.equal(visualTexts[1].data.title, "改構成図");
   assert.equal((await call("GET", `/api/chats/${chat.id}/texts`)).status, 400);
 });
 
