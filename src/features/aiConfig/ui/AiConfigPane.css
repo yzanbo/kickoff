@@ -78,7 +78,7 @@
     border: 1px solid var(--border);
     border-radius: 5px;
     background: var(--bg);
-    color: var(--fg);
+    color: var(--text);
     font-size: var(--fs-11);
   }
 
@@ -119,12 +119,12 @@
 
   .aiconfig-banner-warn {
     background: color-mix(in srgb, var(--warn) 12%, transparent);
-    color: var(--fg);
+    color: var(--text);
   }
 
   .aiconfig-banner-ok {
     background: color-mix(in srgb, var(--ok) 12%, transparent);
-    color: var(--fg);
+    color: var(--text);
   }
 
   .aiconfig-body {
@@ -149,7 +149,7 @@
   .aiconfig-secret-mask {
     color: var(--muted);
     font-family: var(--mono);
-    font-size: 12px;
+    font-size: var(--fs-12);
     letter-spacing: 1px;
   }
 

@@ -31,8 +31,8 @@
   }
 
   .aiconfig-refresh-btn:hover {
-    background: var(--hover);
-    color: var(--fg);
+    background: var(--fill-hover);
+    color: var(--text);
   }
 
   .aiconfig-list-scroll {
@@ -58,7 +58,7 @@
     border: none;
     border-radius: 4px;
     background: transparent;
-    color: var(--fg);
+    color: var(--text);
     font-weight: 600;
     font-size: var(--fs-12);
     text-align: left;
@@ -66,7 +66,7 @@
   }
 
   .aiconfig-section-head:hover {
-    background: var(--hover);
+    background: var(--fill-hover);
   }
 
   .aiconfig-section-title {
@@ -94,11 +94,11 @@
   }
 
   .aiconfig-row:hover {
-    background: var(--hover);
+    background: var(--fill-hover);
   }
 
   .aiconfig-row.is-selected {
-    background: var(--selected);
+    background: var(--fill-selected);
   }
 
   .aiconfig-row.is-missing {
@@ -158,14 +158,14 @@
     display: inline-block;
     padding: 0 5px;
     border-radius: 3px;
-    background: var(--bg-soft);
+    background: var(--fill-chip);
     color: var(--muted);
-    font-size: 10px;
+    font-size: var(--fs-10);
     line-height: 16px;
   }
 
   .aiconfig-badge-link {
-    color: var(--accent);
+    color: var(--accent-fg);
   }
 
   .aiconfig-badge-warn {
@@ -187,13 +187,13 @@
     border: 1px solid var(--border);
     border-radius: 4px;
     background: var(--bg);
-    color: var(--fg);
-    font-size: 11px;
+    color: var(--text);
+    font-size: var(--fs-11);
     cursor: pointer;
   }
 
   .aiconfig-mini-btn:hover {
-    background: var(--hover);
+    background: var(--fill-hover);
   }
 
   .aiconfig-create-folder-btn {
@@ -205,13 +205,13 @@
     border: 1px dashed var(--border);
     border-radius: 4px;
     background: transparent;
-    color: var(--accent);
+    color: var(--accent-fg);
     font-size: var(--fs-11);
     cursor: pointer;
   }
 
   .aiconfig-create-folder-btn:hover {
-    background: var(--hover);
+    background: var(--fill-hover);
   }
 
   .aiconfig-row-sub {
@@ -248,7 +248,7 @@
   }
 
   .aiconfig-fold-btn:hover {
-    color: var(--fg);
+    color: var(--text);
   }
 
   .aiconfig-unmanaged-list {
