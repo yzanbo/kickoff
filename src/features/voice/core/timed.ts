@@ -66,7 +66,8 @@ function completeUtf8(bytes: Buffer): boolean {
 /**
  * whisper-cli の -ojf の出力を発言の並びにする。whisper は語を字の途中（UTF-8 のバイトの途中）で分けることがあり、そのまま UTF-8 で読むと
  * 字が化けるので、ファイルをバイトのまま（latin1）読み、字が切れている語は次の語とつないで 1 語にする（時刻は最初の語の始めから最後の語の終わり）。
- * 語の時刻を声に合わせてあれば（t_dtw。10 ミリ秒の単位で、-1 はなし）それを語の始めにし、語の終わりは次の語の始め（最後の語は発言の終わり）にする
+ * 語の時刻を声に合わせてあれば（t_dtw。10 ミリ秒の単位で、-1 はなし）それを語の始めにし、長さはふつうの時刻の語の長さのまま、
+ * 次の語の始め（最後の語は発言の終わり）を超えないようにする（発言の終わりの無音まで延ばすと、最後の語が次の人の区間に入るため）
  */
 export function parseWhisperTimed(raw: Buffer): TimedSegment[] {
   const doc = JSON.parse(raw.toString("latin1")) as WhisperJson;
@@ -80,7 +81,8 @@ export function parseWhisperTimed(raw: Buffer): TimedSegment[] {
       if (SPECIAL_TOKEN.test(latin)) continue;
       const bytes = Buffer.from(latin, "latin1");
       const startMs = aligned && (tok.t_dtw ?? -1) >= 0 ? tok.t_dtw! * 10 : (tok.offsets?.from ?? 0);
-      const endMs = aligned ? startMs : (tok.offsets?.to ?? startMs);
+      const ownMs = Math.max(0, (tok.offsets?.to ?? 0) - (tok.offsets?.from ?? 0));
+      const endMs = aligned ? startMs + ownMs : (tok.offsets?.to ?? startMs);
       pending = pending ? { bytes: Buffer.concat([pending.bytes, bytes]), startMs: pending.startMs, endMs } : { bytes, startMs, endMs };
       if (!completeUtf8(pending.bytes)) continue;
       tokens.push({ startMs: pending.startMs, endMs: pending.endMs, text: pending.bytes.toString("utf8") });
@@ -90,10 +92,10 @@ export function parseWhisperTimed(raw: Buffer): TimedSegment[] {
     if (pending) tokens.push({ startMs: pending.startMs, endMs: pending.endMs, text: pending.bytes.toString("utf8") });
     const segEndMs = seg.offsets?.to;
     if (aligned) {
-      // 声に合わせた時刻は語の始めの点なので、語の終わりを次の語の始めまで延ばす（時刻が戻る語は始めにそろえる）
+      // 語の終わりは次の語の始め（最後の語は発言の終わり）まで。時刻が戻る語は始めにそろえる
       for (let i = 0; i < tokens.length; i++) {
-        const next = tokens[i + 1]?.startMs ?? Math.max(segEndMs ?? tokens[i].startMs, tokens[i].startMs);
-        tokens[i].endMs = Math.max(tokens[i].startMs, next);
+        const limit = tokens[i + 1]?.startMs ?? segEndMs ?? tokens[i].endMs;
+        tokens[i].endMs = Math.max(tokens[i].startMs, Math.min(tokens[i].endMs, limit));
       }
     }
     const kept = tokens.map((t) => ({ ...t, text: t.text.replace(NOISE_MARK, "") })).filter((t) => t.text.trim());

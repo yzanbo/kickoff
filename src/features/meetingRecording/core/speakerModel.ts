@@ -117,6 +117,9 @@ interface Run {
 
 const runLength = (r: Run) => r.tokens.at(-1)!.endMs - r.tokens[0].startMs;
 
+/** 句読点・記号だけの語（声の時刻があいまいで、話者を決める手がかりにならない） */
+const MARK_ONLY = /^[\p{P}\p{S}\s]+$/u;
+
 /** 同じ話者の続きをまとめる */
 function joinRuns(runs: Run[]): Run[] {
   const out: Run[] = [];
@@ -132,11 +135,11 @@ function joinRuns(runs: Run[]): Run[] {
 export function assignSpeakers(u: Utterance, turns: readonly LabeledTurn[]): SpeakerPart[] {
   const whole: SpeakerPart = { startMs: u.startMs, endMs: u.endMs, text: u.text, speaker: dominantLabel(turns, u.startMs, u.endMs) };
   if (u.tokens.length < 2) return [whole];
-  // 語ごとの話者（重ならない語は前の語と同じ話者）
+  // 語ごとの話者（重ならない語・句読点だけの語は前の語と同じ話者。行の終わりの「。」だけが次の人の行にならないように）
   let runs: Run[] = [];
   let current: string | null = null;
   for (const t of u.tokens) {
-    current = dominantLabel(turns, t.startMs, Math.max(t.endMs, t.startMs + 1)) ?? current;
+    if (current === null || !MARK_ONLY.test(t.text)) current = dominantLabel(turns, t.startMs, Math.max(t.endMs, t.startMs + 1)) ?? current;
     runs.push({ speaker: current, tokens: [t] });
   }
   runs = joinRuns(runs);

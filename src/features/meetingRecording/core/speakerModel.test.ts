@@ -66,6 +66,15 @@ test("話者の差し込み: 別の話者が 1 秒未満なら分けず、重な
   assert.equal(assignSpeakers(utter([tok(10, 11, "遠く")]), turns)[0].speaker, null);
 });
 
+test("話者の差し込み: 句読点だけの語は前の語の話者のまま（終わりの「。」が次の人の区間に 1 秒以上かかっても、それだけの行を作らない）", () => {
+  const turns = [
+    { startMs: 0, endMs: 3000, label: "話者 1" },
+    { startMs: 3000, endMs: 6000, label: "話者 2" },
+  ];
+  const u = utter([tok(0.5, 1.5, "スマホから"), tok(1.5, 2.8, "話しかけてみます"), tok(2.8, 4.5, "。")]);
+  assert.deepEqual(assignSpeakers(u, turns), [{ startMs: 500, endMs: 4500, text: "スマホから話しかけてみます。", speaker: "話者 1" }]);
+});
+
 test("renumberByUse はノートに出てくる順に「話者 1」から振り直し、出てこない話者を後ろに回す", () => {
   const first = labelTurns({ mic: [turn(0, 4, 0), turn(5, 9, 1)], app: [turn(0, 9, 0)] });
   const { turns, labels } = renumberByUse(first, ["話者 3", "話者 3"]);
