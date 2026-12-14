@@ -70,7 +70,7 @@ test("seedDevData: 本番のデータベースが前の系統（200 ＋ 版）�
   assert.ok(!fs.existsSync(path.join(dev, "kickoff.db")));
 });
 
-test("seedDevData: 機能が足した決まりで、保存先の直下のものを写さず、写した DB の表を空にし、設定を既定に戻す（決まりがなければ今までと同じ）", () => {
+test("seedDevData: 機能が足した決まりで、保存先の直下のものを写さず、写した DB の表を空にし、設定を既定に戻す（決まりがなければ、どれも写したまま）", () => {
   const root = tempDir();
   const prod = path.join(root, "Kickoff");
   fs.mkdirSync(path.join(prod, "meetingRecordings", "1"), { recursive: true });

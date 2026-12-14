@@ -22,20 +22,20 @@ const supported = process.platform === "darwin" && app.isPackaged && (info.kind 
 
 let controller: UpdateController | null = null;
 
-/** 会議の録音（下の機能のメイン。読めないので src/app/desktop が waitForMeetingRecording で渡す） */
-interface MeetingRecordingGate {
+/** 会議の録音（下の機能のメイン。読めないので src/app/desktop が setRecordingGate で渡す） */
+interface RecordingGate {
   busy(): boolean;
   onBusy(fn: (busy: boolean) => void): () => void;
   /** 録り始めさせない理由（null = 始められる） */
   setStartBlock(reason: string | null): void;
 }
-let meetingRecording: MeetingRecordingGate | null = null;
+let meetingRecording: RecordingGate | null = null;
 
 /**
- * 会議の録音をつなぐ: ［更新して開き直す］は録音のコマンドが終わるまで待ち、入れ始めたら（Squirrel が確かめている間も）どの入口からも録り始めさせない
+ * 会議の録音を渡す: ［更新して開き直す］は録音のコマンドが終わるまで待ち、入れ始めたら（Squirrel が確かめている間も）どの入口からも録り始めさせない
  * （動いている録音のコマンドの下でアプリが入れ替わるのを避けるため）
  */
-export function waitForMeetingRecording(gate: MeetingRecordingGate) {
+export function setRecordingGate(gate: RecordingGate) {
   meetingRecording = gate;
 }
 

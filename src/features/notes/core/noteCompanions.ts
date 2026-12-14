@@ -47,25 +47,39 @@ export function companionTarget(noteFrom: string, noteTo: string, companion: str
 
 export function createNoteCompanions() {
   const sources: NoteCompanionSource[] = [];
+
+  /**
+   * 一緒に動かす組のファイル（いまあるものだけ）。target が null ならゴミ箱へ入れる分（to は使わない）。
+   * 行き先に同じ名前があれば、ノートに触る前に 409（ノートだけが動いて組が離れないように）
+   */
+  async function plan(files: FolderFiles, from: NoteSpot, target: { files: FolderFiles; path: string } | null): Promise<CompanionMove[]> {
+    const moves: CompanionMove[] = [];
+    for (const companion of sources.flatMap((s) => s.of(from))) {
+      if (companion === from.path || !(await files.exists(companion))) continue;
+      const to = target ? companionTarget(from.path, target.path, companion) : companion;
+      if (target && (to === target.path || (await target.files.exists(to)))) throw new Conflict(`行き先に同じ名前のファイルがあるので、組の音声を一緒に動かせません: ${to}`);
+      moves.push({ from: companion, to });
+    }
+    return moves;
+  }
+
   return {
     add: (source: NoteCompanionSource) => void sources.push(source),
     /**
-     * 一緒に動かす組のファイル（いまあるものだけ）。toPath が null ならゴミ箱へ入れる分（to は使わない）。
-     * 行き先に同じ名前があれば、ノートに触る前に 409（ノートだけが動いて組が離れないように）
+     * ノートを組のファイルと一緒に動かし、動かし終えたら登録の順に知らせて待つ（持ち主が本文のリンク・表を付け替える）。
+     * files は元の置き場、dest は行き先の置き場（files と同じなら同じ置き場の中で動かす）
      */
-    async plan(files: FolderFiles, from: NoteSpot, target: { files: FolderFiles; path: string } | null): Promise<CompanionMove[]> {
-      const moves: CompanionMove[] = [];
-      for (const companion of sources.flatMap((s) => s.of(from))) {
-        if (companion === from.path || !(await files.exists(companion))) continue;
-        const to = target ? companionTarget(from.path, target.path, companion) : companion;
-        if (target && (to === target.path || (await target.files.exists(to)))) throw new Conflict(`行き先に同じ名前のファイルがあるので、組の音声を一緒に動かせません: ${to}`);
-        moves.push({ from: companion, to });
-      }
-      return moves;
+    async moveWith(files: FolderFiles, dest: FolderFiles, from: NoteSpot, to: NoteSpot): Promise<void> {
+      const pairs = await plan(files, from, { files: dest, path: to.path });
+      const move = (a: string, b: string) => (dest === files ? files.move(a, b) : files.moveTo(a, dest, b));
+      await move(from.path, to.path);
+      for (const p of pairs) await move(p.from, p.to);
+      const moved: NoteFollowMoved = { from, to, companions: pairs };
+      for (const source of sources) await source.moved(moved);
     },
-    /** 動かし終えた（登録の順に待つ） */
-    async moved(e: NoteFollowMoved): Promise<void> {
-      for (const source of sources) await source.moved(e);
+    /** ゴミ箱へ一緒に入れる組のファイルの実体のパス（ノートと同じ行に入れ、戻すと一緒に戻るように） */
+    async trashPaths(files: FolderFiles, note: NoteSpot): Promise<string[]> {
+      return Promise.all((await plan(files, note, null)).map((p) => files.resolve(p.from)));
     },
   };
 }

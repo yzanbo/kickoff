@@ -129,7 +129,7 @@ test("menubarCommand: 新しい版があれば右下の印・ツールチップ�
 /** ほかの機能が足す行（submenu を渡せば入れ子） */
 const helperItem = (id: string | null, title: string, submenu: MenubarHelperMenuItem[] | null = null): MenubarHelperMenuItem => ({ kind: "item", id, title, detail: null, dot: null, symbol: null, shortcut: null, submenu });
 
-test("menubarCommand: ほかの機能が足した行がない・空なら、メニューは今までと同じ", () => {
+test("menubarCommand: ほかの機能が足した行がない・空なら、足した行がないときのメニューと同じ", () => {
   const base = menubarCommand({ snapshot: snapshot([chat(1, "running")]), update: { version: "1" }, dev: false, contributed: [] });
   const empty = menubarCommand({ snapshot: snapshot([chat(1, "running")]), update: { version: "1" }, dev: false, contributed: [{ source: "x", items: [] }] });
   assert.deepEqual(empty, base);

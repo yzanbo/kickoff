@@ -1,4 +1,5 @@
 // プロジェクトの機能のコアの入口（ほかの機能はここだけを読む）
+import { firstAnswer } from "@shared/foundation/firstAnswer";
 import type { Project } from "@shared/projects/types";
 import type { CoreFeature } from "@/foundation/core/feature";
 import { idParam, type Param } from "@/foundation/core/http/implement";
@@ -65,7 +66,7 @@ export function createProjects(k: Kernel, deps: ProjectsDeps): CoreFeature<Proje
   const trashChoices: ProjectTrashChoice[] = [];
   const hooks: ProjectHooks = {
     isBusy: (projectId) => busyChecks.some((check) => check(projectId)),
-    folderLock: (projectId) => folderLocks.reduce<string | null>((found, check) => found ?? check(projectId), null),
+    folderLock: (projectId) => firstAnswer(folderLocks, (check) => check(projectId)),
     afterUpdate: (project, changed) => {
       for (const fn of updated) fn(project, changed);
     },

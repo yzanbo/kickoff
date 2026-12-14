@@ -23,7 +23,7 @@ const SKIP = new Set([
 
 /**
  * 機能が足す、写すときの決まり（土台は機能の名前を持たないので、src/app が並べて渡す）。
- * 製品版の動いている途中の仕事（会議の録音など）を開発版が続けない・製品版と取り合わないために使う
+ * 製品版の動いている途中の仕事を開発版が続けない・製品版と取り合わない（同じキーを取り合うなど）ために使う
  */
 export interface DevDataSeedRules {
   /** 写さないもの（保存先の直下からの相対パス。「/」区切り。フォルダなら中も） */
@@ -88,7 +88,7 @@ function becomeAnotherHost(file: string, rules: DevDataSeedRules): void {
       // 製品版がまだその表を作っていない（前の版）なら、開発版が作るときに空で作る
       if (exists.get(table)) db.exec(`DELETE FROM ${table}`);
     }
-    // 決まりがなければ設定の表に触らない（今までと同じ写し方）
+    // 戻す設定がなければ設定の表に触らない（設定の表がない DB でも写せるように。prepare は表がなければ投げる）
     if (rules.resetSettings.length > 0) {
       const reset = db.prepare("DELETE FROM settings WHERE key = ?");
       for (const key of rules.resetSettings) reset.run(key);

@@ -13,7 +13,7 @@ export interface MeetingRecordingHost {
   setPlaces(places: MeetingRecordingMenuPlace[]): void;
   /** 話者を付けている・遅れた文を書いている間か（アプリの中の更新は、録音のコマンドが終わったあとも、これが済むまで待つ） */
   setBusy(busy: boolean): void;
-  /** Mac の通知（キーから録り始められなかったとき。ウィンドウがなくても届くように、メインが出す） */
+  /** Mac の通知（キー・メニューバーから録り始められなかった・止まった・問いと知らせ・録り直しの結果など。ウィンドウがなくても届くように、メインが出す） */
   notify(title: string, body: string): void;
   /** キーから始められず、置き場所を選んでもらう: Mac の通知を出し、メニューバーのメニューを開く（「会議の録音を始める」から選べる） */
   askPlace(title: string, body: string): void;

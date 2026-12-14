@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { deferred } from "@shared/foundation/testing/async";
-import { collectQuitQuestions, createQuitRequest, mergeQuitQuestions, quitConfirmText, quitReasonOf, runClosing, runningChatsQuestion, type QuitQuestion, type QuitReason } from "./quitConfirm";
+import { closingChecksOf, collectQuitQuestions, createQuitRequest, mergeQuitQuestions, quitConfirmText, quitReasonOf, runClosing, runningChatsQuestion, type QuitQuestion, type QuitReason } from "./quitConfirm";
 
 test("終了してよいかの文: 件数を見出しに、名前を 5 件まで並べ、残りは数だけ（名前のないチャットの既定の名前はコアが付ける）", () => {
   const one = quitConfirmText([{ title: "調べもの" }]);
@@ -27,10 +27,10 @@ test("聞くものを 1 つのダイアログにまとめる: なければ聞か
   assert.equal(mergeQuitQuestions([]), null);
   const chats = question("作業中のチャットが 1 件あります");
   assert.equal(mergeQuitQuestions([chats]), chats);
-  assert.deepEqual(mergeQuitQuestions([chats, question("会議の録音中です（1:05）", "会議の録音を止めて終了")]), {
-    message: "作業中のチャットが 1 件あります\n会議の録音中です（1:05）",
-    detail: "作業中のチャットが 1 件ありますの本文\n\n会議の録音中です（1:05）の本文",
-    quitLabel: "会議の録音を止めて終了",
+  assert.deepEqual(mergeQuitQuestions([chats, question("書き出し中です（1:05）", "書き出しを止めて終了")]), {
+    message: "作業中のチャットが 1 件あります\n書き出し中です（1:05）",
+    detail: "作業中のチャットが 1 件ありますの本文\n\n書き出し中です（1:05）の本文",
+    quitLabel: "書き出しを止めて終了",
   });
 });
 
@@ -50,18 +50,17 @@ test("終える前に聞くもの: 登録がなければ何も聞かない。登
   assert.deepEqual(asked.map((q) => q.message), ["core:a", "b"]);
 });
 
-test("終える前の処理: 終わり方を渡して、あるものを全部待ち、1 つが失敗してもほかは待つ", async () => {
+test("終える前の処理: 持つものだけを選び、終わり方を渡して全部待ち、1 つが失敗してもほかは待つ", async () => {
   const done: string[] = [];
   const ask = async () => null;
-  const results = await runClosing(
-    [
-      { name: "a", ask, closing: async (reason) => void done.push(`a:${reason}`) },
-      { name: "none", ask },
-      { name: "b", ask, closing: () => Promise.reject(new Error("x")) },
-      { name: "c", ask, closing: async (reason) => void done.push(`c:${reason}`) },
-    ],
-    "signal",
-  );
+  const checks = closingChecksOf<null>([
+    { name: "a", ask, closing: async (reason) => void done.push(`a:${reason}`) },
+    { name: "none", ask },
+    { name: "b", ask, closing: () => Promise.reject(new Error("x")) },
+    { name: "c", ask, closing: async (reason) => void done.push(`c:${reason}`) },
+  ]);
+  assert.deepEqual(checks.map((c) => c.name), ["a", "b", "c"]);
+  const results = await runClosing(checks, "signal");
   assert.deepEqual(done, ["a:signal", "c:signal"]);
   assert.deepEqual(results.map((r) => r.status), ["fulfilled", "rejected", "fulfilled"]);
 });
@@ -72,12 +71,12 @@ test("⌘Q などは聞くものを 1 つのダイアログで聞いてから片
   const make = () =>
     createQuitRequest({
       begin: () => null,
-      questions: async () => [question("チャット"), question("会議の録音")],
+      questions: async () => [question("チャット"), question("書き出し")],
       confirm: async (q) => (shown.push(q.message), true),
       close: (_core: string, _attempt, reason) => void closed.push(reason),
     });
   for (const reason of ["user", "system", "update", "signal"] as const) await make()("core", reason);
-  assert.deepEqual(shown, ["チャット\n会議の録音"]);
+  assert.deepEqual(shown, ["チャット\n書き出し"]);
   assert.deepEqual(closed, ["user", "system", "update", "signal"]);
 });
 

@@ -6,6 +6,7 @@ import type { Kernel } from "@/foundation/core/kernel";
 import { isInside, isInsideAnyLoose, realPathLoose } from "@/foundation/core/system/paths";
 import type { Project } from "@shared/projects/types";
 import type { Actor } from "@shared/foundation/actors";
+import { firstAnswer } from "@shared/foundation/firstAnswer";
 import type { NoteRef } from "@shared/notes/types";
 import type { NoteArea } from "@shared/notes/areas";
 import type { FileContent, SavedFile } from "@shared/foundation/fileTypes";
@@ -180,7 +181,7 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
   chat.addTurnContributor(noteTurnParts({ dirOf: dirs.ensureNoteDir, peekDirsOf: dirs.dirsOf, projects: () => projects.list(), commonProject: common.project, hiddenDirs, publish }));
   // 欄の間で動かす（ノートのチャットごと）。同じプロジェクトの中ならふつうの移動。動かせないもの（上の機能が登録する）は、ファイルに触る前に断る
   const transferGuards: NoteTransferGuard[] = [];
-  const refusalOf: NoteTransferGuard = (source, from, target) => transferGuards.reduce<string | null>((found, guard) => found ?? guard(source, from, target), null);
+  const refusalOf: NoteTransferGuard = (source, from, target) => firstAnswer(transferGuards, (guard) => guard(source, from, target));
   const transfer = createNoteTransfer({ notes, store: chat.store, isBusy: (chatId) => chat.runner.isBusy(chatId), moveChat: deps.workplaceMove.move, common, refusalOf });
   // 同じプロジェクトの中で置き場をまたぐ（AI に見せないノートへ入れるときは、ノートのチャットをノートから外す）
   const areaMove = createNoteAreaMove({ notes, store: chat.store, isBusy: (chatId) => chat.runner.isBusy(chatId), noteChats: chat.noteChats, forgetImages: (projectId, path) => void deps.remoteImages.noteTrashed(projectId, path) });

@@ -8,4 +8,4 @@ export { noteTaskSources, type NoteTaskBadge, type NoteTaskLookup, type NoteTask
 export { NOTE_DRAG } from "./tree/noteDrag";
 export { openInDocsWindow } from "./docsWindow";
 export { currentNoteAreas } from "./commonNotes";
-export { noteAddons, type NoteAddon, type NoteAddonState, type NoteBannerProps, type NotePatch, type NoteRef, type NoteSectionToolProps } from "./noteAddons";
+export { noteAddons, type NoteAddon, type NoteAddonState, type NoteBannerProps, type NotePatch, type NoteSectionToolProps, type OpenNoteRef } from "./noteAddons";

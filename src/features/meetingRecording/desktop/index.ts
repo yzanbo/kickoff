@@ -1,37 +1,28 @@
-// 会議の録音のメインの部品（src/app/desktop が並べる）: 録音のコマンドを起こして切り離す・メインからもつなぐ・終わり方ごとの扱い・
-// メニューバーの行・ほかのアプリの上でも効くキー・コアが止まったときの知らせ。録音を始める判断・ノート・文字起こしはコア
+// 会議の録音のメインの部品（src/app/desktop が並べる）: 録音のコマンドを起こす（recorderLauncher.ts）・メインからもつなぐ（recorderLink.ts）・終わり方ごとの扱い・
+// メニューバーの行（menubar.ts）・ほかのアプリの上でも効くキー・コアが止まったときの知らせ。録音を始める判断・ノート・文字起こしはコア
 import path from "node:path";
 import { app, dialog, shell } from "electron";
 import { errorMessage } from "@shared/foundation/errors";
+import { createSignal } from "@shared/foundation/signal";
 import { meetingRecordingHotkeyOf } from "@shared/meetingRecording/hotkey";
-import {
-  MEETING_RECORDING_DATA_FOLDER,
-  type MeetingRecordingMenuPlace,
-  type MeetingRecordingSpawnRequest,
-  type MeetingRecordingSpawnResult,
-} from "@shared/meetingRecording/types";
-import type { MenubarHelperMenuItem } from "@shared/notifications/menubarHelper";
-import { systemClock, type TimerHandle } from "@/foundation/core/clock";
+import { MEETING_RECORDING_DATA_FOLDER, type MeetingRecordingSpawnRequest, type MeetingRecordingSpawnResult } from "@shared/meetingRecording/types";
+import { systemClock } from "@/foundation/core/clock";
 import type { CoreProcess } from "@/foundation/desktop/app/coreProcess";
 import { RECORDER_HELPER } from "@/foundation/desktop/app/environment";
 import { notifyFromMain } from "@/foundation/desktop/app/notifications";
+import { signalProcess } from "@/foundation/desktop/app/processes";
 import type { QuitReason } from "@/foundation/desktop/app/quitConfirm";
 import { startupLog } from "@/foundation/desktop/app/startupLog";
 import { defineDesktopPart } from "@/foundation/desktop/parts";
 import { createHotkey } from "./hotkey";
-import { RECORDING_MENU_IDS, recordingMenuItems, startKeyOf, TRANSCRIPTION_STOPPED_TEXT } from "./menuModel";
+import { createRecordingMenubar } from "./menubar";
+import { TRANSCRIPTION_STOPPED_TEXT } from "./menuModel";
 import { createRecorderLink, type RecorderLink } from "./recorderLink";
-import { launchRecorder, recorderFailure } from "./recorderLauncher";
+import { startRecorder } from "./recorderLauncher";
 import { elapsedOf, PRIVACY_URLS, recorderQuitAction, recordingQuitQuestion, spawnErrorText, type RecorderSession } from "./recorderModel";
 
 /** 止めて最後の区切りを書き終えるのを待つ上限（終了の片付けの 5 秒に収める） */
 const STOP_WAIT_MS = 3000;
-/** 起こしてから録り始めるまで待つ上限（初めての録音は、録り始める前にマイクの許可のダイアログを待つ） */
-const SPAWN_WAIT_MS = 180_000;
-/** 起こしたあと、ソケットができたかを見直す間 */
-const SPAWN_POLL_MS = 200;
-/** 録っている間、メニューバーの経過を描き直す間 */
-const TICK_MS = 1000;
 
 export function createMeetingRecordingDesktop() {
   const dev = !app.isPackaged;
@@ -43,44 +34,46 @@ export function createMeetingRecordingDesktop() {
   let place: { id: string; label: string } | null = null;
   /** コアが止まって作り直されない（起動のときに起こせなかったときも） */
   let coreDown = false;
-  /** メニューバーの「会議の録音を始める」に並べる置き場所（コアが送る。届くまでは空 = 出さない） */
-  let places: MeetingRecordingMenuPlace[] = [];
   /** 録り始めさせない理由（アプリの中の更新を入れ始めた。null = 始められる） */
   let startBlock: string | null = null;
   let spawning = false;
-  let tick: TimerHandle | null = null;
-  let menubarChanged = () => {};
-  /** メニューバーのメニューを開く（補助コマンドを起こすときに notifications が渡す） */
-  let openMenubar = () => {};
   let busy = false;
   /** コアが停止のあとの仕事（話者分離など）をしている間。コアが落ちたら仕事も止まるので false に戻す */
   let coreBusy = false;
-  const busyListeners = new Set<(busy: boolean) => void>();
+  const busyChanged = createSignal<boolean>();
 
   const session = (): RecorderSession | null => link?.session() ?? null;
+  const menubar = createRecordingMenubar({
+    state: () => {
+      const s = session();
+      return { session: s, place: s && place?.id === s.id ? place.label : null, coreDown, spawning };
+    },
+    stop: () => requestStop(),
+    continueRecording: () => void link?.send({ type: "continue" }),
+    openPrivacy: () => openPrivacy("system_audio"),
+    // 始めるかの判断（音・方法の準備）はコア。できなければコアが Mac の通知で知らせる
+    startAt: (chosen) => {
+      if (!session() && !spawning) core?.emit("meetingRecording.startAt", chosen);
+    },
+  });
 
   const changed = () => {
     const s = session();
-    if (s?.phase === "recording" && !tick) tick = systemClock.setInterval(() => menubarChanged(), TICK_MS);
-    if (s?.phase !== "recording" && tick) {
-      systemClock.clearInterval(tick);
-      tick = null;
-    }
     if (!s && !spawning) place = null;
     // 録音のコマンドが動いている間（起こしている・録っている・まとめている）と、コアが話者を分けている間は、アプリの中の更新を待たせる
     const next = s !== null || spawning || coreBusy;
     if (next !== busy) {
       busy = next;
-      for (const fn of busyListeners) fn(busy);
+      busyChanged.emit(busy);
     }
-    menubarChanged();
+    menubar.changed(s?.phase === "recording");
   };
 
-  const setCoreDown = (down: boolean) => {
-    if (down === coreDown) return;
+  /** コアが止まったかを覚える（変わったら true。知らせと描き直しは呼ぶ側） */
+  const setCoreDown = (down: boolean): boolean => {
+    if (down === coreDown) return false;
     coreDown = down;
-    if (down && session()?.phase === "recording") notifyFromMain("会議の録音", TRANSCRIPTION_STOPPED_TEXT);
-    menubarChanged();
+    return true;
   };
 
   /** コアの頼みで録音のコマンドを起こし、録り始めたのを受けるまで待つ（録音は同時に 1 つ） */
@@ -91,29 +84,16 @@ export function createMeetingRecordingDesktop() {
     spawning = true;
     changed();
     try {
-      const launched = await launchRecorder({ helper: RECORDER_HELPER, dir: dir(), id: request.id, source: request.source, watch: request.watch, dev });
-      place = { id: request.id, label: request.place };
-      let exited = false;
-      void launched.exited.then(() => (exited = true));
-      const deadline = systemClock.now() + SPAWN_WAIT_MS;
-      while (!exited && systemClock.now() < deadline) {
-        if ((await link.connect()) && link.session()?.id === request.id) return { ok: true, pid: launched.pid };
-        await systemClock.sleep(SPAWN_POLL_MS);
-      }
-      // 待ちきれなければ止める（ソケットを開く前なので、ふつうの SIGTERM で終わる）
-      if (!exited) {
-        try {
-          process.kill(launched.pid, "SIGTERM");
-        } catch {
-          // もう終わっている
-        }
-        return { ok: false, error: "会議の録音のコマンドが応答しませんでした" };
-      }
-      const code = await recorderFailure(dir(), request.id);
-      return { ok: false, error: code ? spawnErrorText(code) : "会議の録音のコマンドが始めてすぐに終わりました" };
-    } catch (e) {
-      startupLog(`会議の録音のコマンドを起こせません: ${errorMessage(e)}`);
-      return { ok: false, error: errorMessage(e) };
+      return await startRecorder({
+        helper: RECORDER_HELPER,
+        dir: dir(),
+        request,
+        dev,
+        link,
+        clock: systemClock,
+        log: startupLog,
+        launched: () => (place = { id: request.id, label: request.place }),
+      });
     } finally {
       spawning = false;
       changed();
@@ -131,13 +111,7 @@ export function createMeetingRecordingDesktop() {
     const action = recorderQuitAction(reason, s);
     if (action !== "none") startupLog(`会議の録音: 終わり方 ${reason} → ${action}`);
     if (action === "stop") requestStop();
-    if (action === "terminate" && s) {
-      try {
-        process.kill(s.pid, "SIGTERM");
-      } catch {
-        // もう終わっている
-      }
-    }
+    if (action === "terminate" && s) signalProcess({ pid: s.pid, group: false }, "SIGTERM");
     if (action === "stop" || action === "terminate") await link?.until((x) => x?.phase !== "recording", STOP_WAIT_MS);
     link?.detach();
   }
@@ -180,19 +154,20 @@ export function createMeetingRecordingDesktop() {
       });
       next.on("meetingRecording.notice", (n) => {
         notifyFromMain(n.title, n.body);
-        if (n.openMenu) openMenubar();
+        if (n.openMenu) menubar.openMenu();
       });
       next.on("meetingRecording.openPrivacy", (pane) => openPrivacy(pane));
-      next.on("meetingRecording.places", (value) => {
-        places = value;
-        menubarChanged();
-      });
+      next.on("meetingRecording.places", (value) => menubar.setPlaces(value));
       next.onState((state) => {
-        if (state === "failed" && coreBusy) {
-          coreBusy = false;
-          changed();
-        }
-        setCoreDown(state === "failed");
+        const failed = state === "failed";
+        // コアが落ちたら、コアの停止のあとの仕事も止まる
+        const busyEnded = failed && coreBusy;
+        if (busyEnded) coreBusy = false;
+        const downChanged = setCoreDown(failed);
+        if (downChanged && failed && session()?.phase === "recording") notifyFromMain("会議の録音", TRANSCRIPTION_STOPPED_TEXT);
+        // 描き直しは 1 回（busy が変われば changed が描き直す）
+        if (busyEnded) changed();
+        else if (downChanged) menubar.redraw();
       });
     },
   });
@@ -200,31 +175,10 @@ export function createMeetingRecordingDesktop() {
   return {
     part,
     /** メニューバーに足す行（notifications の MenubarContribution の形。src/app/desktop が渡す） */
-    menubar: {
-      source: "meetingRecording",
-      items: (): MenubarHelperMenuItem[] => {
-        const s = session();
-        return recordingMenuItems({ session: s, now: systemClock.now(), place: s && place?.id === s.id ? place.label : null, coreDown, spawning, places });
-      },
-      select(id: string) {
-        if (id === RECORDING_MENU_IDS.stop) return requestStop();
-        if (id === RECORDING_MENU_IDS.continue) return void link?.send({ type: "continue" });
-        if (id === RECORDING_MENU_IDS.privacy) return openPrivacy("system_audio");
-        // 置き場所を選んだ: 始めるかの判断（音・方法の準備）はコア。できなければコアが Mac の通知で知らせる
-        const chosen = places.find((p) => p.key === startKeyOf(id));
-        if (chosen && !session() && !spawning) core?.emit("meetingRecording.startAt", chosen.place);
-      },
-      watch(fn: () => void, openMenu: () => void) {
-        menubarChanged = fn;
-        openMenubar = openMenu;
-      },
-    },
+    menubar: menubar.contribution,
     /** 録音のコマンドが動いているか（アプリの中の更新の待ち）と、その変わり目（やめるときは返り値を呼ぶ） */
     busy: () => busy,
-    onBusy(fn: (busy: boolean) => void): () => void {
-      busyListeners.add(fn);
-      return () => void busyListeners.delete(fn);
-    },
+    onBusy: (fn: (busy: boolean) => void): (() => void) => busyChanged.subscribe(fn),
     /** 録り始めさせない理由（アプリの中の更新を入れ始めたら「更新を入れています」。null で戻す） */
     setStartBlock(reason: string | null) {
       startBlock = reason;
@@ -235,9 +189,9 @@ export function createMeetingRecordingDesktop() {
      */
     async holdWithoutCore(message: string): Promise<boolean> {
       if (!(await link?.connect()) || session()?.phase !== "recording") return false;
-      // 文字起こしが止まったことはダイアログに書くので、setCoreDown の知らせは重ねない
-      coreDown = true;
-      menubarChanged();
+      // 文字起こしが止まったことはダイアログに書くので、コアが落ちたときの知らせは重ねない
+      setCoreDown(true);
+      menubar.redraw();
       notifyFromMain("Kickoff のコアを起動できません", "会議の録音は続いています。メニューバーの Kickoff から止められます");
       void dialog.showMessageBox({
         type: "warning",

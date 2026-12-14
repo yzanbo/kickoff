@@ -5,7 +5,7 @@ import type { NoteArea } from "@shared/notes/areas";
 import { definePoint } from "@/foundation/ui/points";
 
 /** 開いたノート 1 つ（プロジェクトと置き場と、置き場のフォルダからの相対パス） */
-export interface NoteRef {
+export interface OpenNoteRef {
   projectId: number;
   area: NoteArea;
   path: string;
@@ -32,7 +32,7 @@ export interface NoteAddonState {
 }
 
 /** 開いたノートの上の行に渡すもの */
-export interface NoteBannerProps extends NoteRef {
+export interface NoteBannerProps extends OpenNoteRef {
   /** ノートのチャットを開いて、入力欄に text を足す（送るのは利用者。AI に見せないノート・隠しファイルでは null） */
   askChat: ((text: string) => void) | null;
   /** 音声のファイル（置き場のフォルダからの相対）を ms から鳴らす（声の見本） */
@@ -52,16 +52,16 @@ export interface NoteAddon {
   /** 開いたノートの見出しの下の行（出すものがなければ null を描く） */
   Banner: ComponentType<NoteBannerProps>;
   /** 開いたノートの様子を読み、そのノートへの後からの書き込みを onPatch で渡す（描くたびに呼ぶ hook） */
-  useNote(note: NoteRef, onPatch: (patch: NotePatch) => void): NoteAddonState;
+  useNote(note: OpenNoteRef, onPatch: (patch: NotePatch) => void): NoteAddonState;
   /** そのノートの書きかけを保存した・捨てた・後からの書き込みを当てた（fingerprint は残っている書きかけの元の指紋。書きかけがなければ null） */
-  settled(note: NoteRef, fingerprint: string | null): void;
+  settled(note: OpenNoteRef, fingerprint: string | null): void;
   /**
    * 閉じている間の書きかけ（元の指紋 draftBase）を、ほかで変わったとして戻した: その後の後からの書き込み（当て直せなければ null）。
    * 当てると書きかけの元がいまのファイルになり、⌘S が 409 にならない
    */
-  restore(note: NoteRef, draftBase: string): Promise<NotePatch | null>;
+  restore(note: OpenNoteRef, draftBase: string): Promise<NotePatch | null>;
   /** そのファイルが組になっているノート（会議の録音のノートの隣の音声なら、そのノートのパス。組でない・分からなければ null。ゴミ箱に入れる前の確かめに使う） */
-  companionOf(file: NoteRef): Promise<string | null>;
+  companionOf(file: OpenNoteRef): Promise<string | null>;
 }
 
 export const noteAddons = definePoint<NoteAddon>("noteAddons", { key: () => "addon" });
@@ -73,6 +73,6 @@ const NO_ADDON: NoteAddon = { SectionTool: () => null, Banner: () => null, useNo
 export const noteAddonImpl = (): NoteAddon => noteAddons.items()[0] ?? NO_ADDON;
 
 /** 開いたノートの様子（書かせない理由・鳴らせない理由）と、後からの書き込みの受け取り */
-export function useNoteAddon(note: NoteRef, onPatch: (patch: NotePatch) => void): NoteAddonState {
+export function useNoteAddon(note: OpenNoteRef, onPatch: (patch: NotePatch) => void): NoteAddonState {
   return noteAddonImpl().useNote(note, onPatch);
 }

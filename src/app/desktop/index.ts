@@ -15,7 +15,7 @@ import { allowHangStacks, enableHangStacks, logDisplayEvents } from "@/foundatio
 import { isQuitting, mainWindow, openMainWindow, setMainWindowUrl, showMainWindow } from "@/foundation/desktop/app/window";
 import { browserDesktop } from "@/features/browser/desktop";
 import { diagnosticsDesktop } from "@/features/diagnostics/desktop";
-import { checkUpdatesFromMenu, updatesDesktop, waitForMeetingRecording, watchUpdateNotice } from "@/features/updates/desktop";
+import { checkUpdatesFromMenu, setRecordingGate, updatesDesktop, watchUpdateNotice } from "@/features/updates/desktop";
 import { createMeetingRecordingDesktop } from "@/features/meetingRecording/desktop";
 import { createMenubarDesktop, createPinstageBadges } from "@/features/notifications/desktop";
 import { watchMainStalls } from "@/foundation/desktop/app/stalls";
@@ -47,7 +47,7 @@ timed("boot:seedDevData", () => seedDevDataOnce(DEV_DATA_SEED_RULES))();
 // 会議の録音はメインが録音のコマンドから直に受けて、メニューバーの行（経過・止める）を出す（コアが止まっていても出すため）
 const meetingRecording = createMeetingRecordingDesktop();
 // アプリの中の更新は会議の録音のあとに回し、入れ始めたら録り始めさせない（updates は上の機能なので、ここでつなぐ）
-waitForMeetingRecording(meetingRecording);
+setRecordingGate(meetingRecording);
 const menubar = createMenubarDesktop({ checkForUpdates: checkUpdatesFromMenu, contributions: [meetingRecording.menubar] });
 // 新しい版の知らせ（設定の ⚙ の印と同じ決まり）を、メニューバーの印・ツールチップ・メニューの先頭の行にも出す
 watchUpdateNotice((version) => menubar.setUpdate(version));

@@ -2,7 +2,7 @@ import { app, autoUpdater, BrowserWindow, dialog, powerMonitor, session } from "
 import type { CoreProcess } from "./coreProcess";
 import { desktopPlatform, hostPlatform } from "@/foundation/desktop/platform/index";
 import { stopChildElectronApps } from "./childApps";
-import { collectQuitQuestions, createQuitRequest, quitReasonOf, runClosing, runningChatsQuestion, type QuitCheck, type QuitQuestion, type QuitReason } from "./quitConfirm";
+import { closingChecksOf, collectQuitQuestions, createQuitRequest, quitReasonOf, runClosing, runningChatsQuestion, type QuitCheck, type QuitQuestion, type QuitReason } from "./quitConfirm";
 import { shutdownLimitMs } from "./shutdownLimit";
 import { childAppsNote, coreCloseNote, createShutdownTimeline, type ShutdownTimeline } from "./shutdownTimeline";
 import { startupLog } from "./startupLog";
@@ -25,6 +25,8 @@ const CORE_CLOSE_MARGIN_MS = 300;
  * Mac の終了・再起動・ログアウトと、アプリの中の更新と、シグナル（kill -TERM・Ctrl+C）では聞かない（止めた作業は、次に起動したときの再開の確かめで聞く）
  */
 export function registerShutdown(core: () => CoreProcess | undefined, cleanupLocalFiles: () => Promise<void>, quitChecks: readonly QuitCheck<CoreProcess>[]) {
+  /** 終了が決まったときの処理を持つもの（登録は起動のときに決まり、あとで変わらない） */
+  const closingChecks = closingChecksOf(quitChecks);
   /** 届いた終わり方の印（どれもなければ ⌘Q などの user） */
   const seen = { system: false, update: false, signal: false };
   // Mac の終了・再起動・ログアウト: 聞くと Mac の終了を止めてしまう
@@ -56,9 +58,9 @@ export function registerShutdown(core: () => CoreProcess | undefined, cleanupLoc
     const deadline = Date.now() + limitMs;
     startupLog(`終わり方: ${reason}`);
     const stopProcesses = async () => {
-      // 機能の終える前の処理（会議の録音を止める・切り離すなど）は、コアを止める前に済ませる（コアに頼む処理もあるため）
-      if (quitChecks.some((c) => c.closing)) {
-        const results = await timeline.measure("before_close", () => runClosing(quitChecks, reason), (all) => `${all.length} 件`);
+      // 機能の終える前の処理（動いている仕事を止める・切り離すなど）は、コアを止める前に済ませる（コアに頼む処理もあるため）。あるときだけ測る
+      if (closingChecks.length > 0) {
+        const results = await timeline.measure("before_close", () => runClosing(closingChecks, reason), (all) => `${all.length} 件`);
         for (const result of results) {
           if (result.status === "rejected") console.error("[main] 終える前の処理に失敗しました", result.reason);
         }

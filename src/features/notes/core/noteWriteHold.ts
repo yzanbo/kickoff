@@ -17,9 +17,9 @@ export function createNoteWriteHolds() {
   const holds: NoteWriteHold[] = [];
   return {
     add: (fn: NoteWriteHold) => void holds.push(fn),
-    /** 登録があるか（なければ守りを付けない = 今までと同じ守りの並び） */
+    /** 登録があるか（なければ門に守りを足さない。書かせないノートがない間は、守りの並びを変えないため） */
     any: () => holds.length > 0,
-    /** 書かせない理由（なければ null。登録がなければいつも null = 今までどおり） */
+    /** 書かせない理由（なければ null。登録がなければいつも null = どのノートも書ける） */
     reasonFor(target: string): string | null {
       if (holds.length === 0) return null;
       for (const candidate of pathAndReal(target)) {

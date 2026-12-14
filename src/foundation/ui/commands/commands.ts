@@ -42,7 +42,7 @@ export interface Command {
    * 選んだら run でその相手に走らせる（⌘K を閉じたあとのピントで相手が変わらないように）。null は相手がないので ⌘K に出さない（省けば添えない）
    */
   paletteTarget?(ctx: CommandContext): PaletteTarget | null;
-  /** ⌘K の行の相手をいくつも出す（相手ごとに 1 行。置き場所ごとの「会議の録音を始める」など。空なら ⌘K に出さない。読む時は paletteTarget と同じ） */
+  /** ⌘K の行の相手をいくつも出す（相手ごとに 1 行。置き場所ごとの「〇〇を始める」など。空なら ⌘K に出さない。読む時は paletteTarget と同じ） */
   paletteTargets?(ctx: CommandContext): readonly PaletteTarget[];
   /** ⌘K の行の印 */
   icon?: ComponentType<{ size?: number }>;

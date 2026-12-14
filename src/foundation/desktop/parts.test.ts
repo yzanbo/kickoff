@@ -13,7 +13,7 @@ test("mergeParts: IPC のまとまり・引数の形・RPC を合わせ、メニ
   assert.deepEqual(Object.keys(merged.hostMethods), ["browser.tabs"]);
   assert.deepEqual(merged.menu.map((m) => m.label), ["1", "2", "3"]);
   assert.deepEqual(merged.appMenu.map((m) => m.label), ["更新"]);
-  // 終える前に聞くものは、出す部品がなければ空（作業中のチャットだけを聞く今までどおり）
+  // 終える前に聞くものは、出す部品がなければ空（終了のときは作業中のチャットだけを聞く）
   assert.deepEqual(merged.quitChecks, []);
 });
 

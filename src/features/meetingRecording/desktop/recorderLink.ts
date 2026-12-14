@@ -19,7 +19,7 @@ import { recorderAlive, sessionAfter, type RecorderSession } from "./recorderMod
 /** つながりが切れてから、つなぎ直すまで（録音のコマンドが固まった相手として切ったとき・メインが一時固まったとき） */
 const RECONNECT_MS = 1000;
 
-export interface RecorderLinkOptions {
+interface RecorderLinkOptions {
   /** 会議の録音のフォルダ（ソケットと合言葉のファイルがある） */
   dir: string;
   clock: Clock;
@@ -136,8 +136,6 @@ export function createRecorderLink(opts: RecorderLinkOptions) {
     connect,
     send,
     session: () => session,
-    /** つながっていて、知らせが届いている */
-    alive: () => socket !== null && recorderAlive(lastHeardAt, opts.clock.now()),
     /** 様子が pred になるまで待つ（ms を過ぎたら待つのをやめる）。なったら true */
     until(pred: (s: RecorderSession | null) => boolean, ms: number): Promise<boolean> {
       if (pred(session)) return Promise.resolve(true);

@@ -3,7 +3,7 @@
 // 閉じている間の書きかけに、その間の後からの書き込みを当て直す（ops-after）・音声だけをゴミ箱に入れる前の確かめに、組のノートを答える（of-audio）
 import { applyNoteOp, applyNoteOps } from "@shared/meetingRecording/noteOps";
 import { useServerEvent } from "@/foundation/ui/api/events";
-import type { NoteAddon, NoteAddonState, NotePatch, NoteRef } from "@/features/notes/ui";
+import type { NoteAddon, NoteAddonState, NotePatch, OpenNoteRef } from "@/features/notes/ui";
 import { meetingRecordingApi } from "../api";
 import { knownNoteRecording, useNoteRecordings } from "../store";
 import { nextAudioOf } from "../statusModel";
@@ -11,7 +11,7 @@ import { lockOf, playBlockOf } from "./bannerModel";
 import { RecordButton } from "./RecordButton";
 import { RecordingBanner } from "./RecordingBanner";
 
-function useNote(note: NoteRef, onPatch: (patch: NotePatch) => void): NoteAddonState {
+function useNote(note: OpenNoteRef, onPatch: (patch: NotePatch) => void): NoteAddonState {
   const recordings = useNoteRecordings(note.projectId, note.area, note.path);
   const recording = recordings === undefined ? undefined : (recordings?.recording ?? null);
   useServerEvent("meeting_recording_note_op", (e) => {
@@ -25,13 +25,13 @@ function useNote(note: NoteRef, onPatch: (patch: NotePatch) => void): NoteAddonS
  * 書きかけを保存した・捨てた・後からの書き込みを当てた: 録音のノートのときだけコアへ知らせる（それより古い操作を消すため。
  * 届かなくても、コアが要らなくなった操作を持ち続けるだけなので、失敗は黙って捨てる）
  */
-function settled(note: NoteRef, fingerprint: string | null): void {
+function settled(note: OpenNoteRef, fingerprint: string | null): void {
   if (!knownNoteRecording(note.projectId, note.area, note.path)) return;
   meetingRecordingApi("POST /api/meeting-recording/note-settled", { body: { project_id: note.projectId, area: note.area, path: note.path, fingerprint } }).catch(() => {});
 }
 
 /** 閉じている間の書きかけに当て直す操作（録音のノートでない・つながりが分からない・読めなければ null = 書きかけはそのまま conflict で戻る） */
-async function restore(note: NoteRef, draftBase: string): Promise<NotePatch | null> {
+async function restore(note: OpenNoteRef, draftBase: string): Promise<NotePatch | null> {
   const query = { project_id: note.projectId, area: note.area, path: note.path, fingerprint: draftBase };
   const got = await meetingRecordingApi("GET /api/meeting-recording/ops-after", { query }).catch(() => null);
   const ops = got?.ops;
@@ -40,7 +40,7 @@ async function restore(note: NoteRef, draftBase: string): Promise<NotePatch | nu
 }
 
 /** そのファイルが組になっている録音のノート（音声でなければ聞かない。聞けなければ null = ふつうの確かめ） */
-async function companionOf(file: NoteRef): Promise<string | null> {
+async function companionOf(file: OpenNoteRef): Promise<string | null> {
   if (!/\.m4a$/i.test(file.path)) return null;
   const query = { project_id: file.projectId, area: file.area, path: file.path };
   return (await meetingRecordingApi("GET /api/meeting-recording/of-audio", { query }).catch(() => null))?.note_path ?? null;

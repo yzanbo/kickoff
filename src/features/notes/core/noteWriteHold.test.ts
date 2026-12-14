@@ -17,7 +17,7 @@ async function judge(holds: Holds, name: string, input: Record<string, unknown>)
   return (await rule.check(call)).kind;
 }
 
-test("登録がなければ、どのノートも書かせてよく、門に守りを足さない（今までと同じ守りの並び）", async () => {
+test("登録がなければ、どのノートも書かせてよく、門に守りを足さない（守りの並びを変えない）", async () => {
   const holds = createNoteWriteHolds();
   assert.equal(holds.reasonFor("/notes/a.md"), null);
   assert.equal(await judge(holds, "Write", { file_path: "/notes/a.md" }), "no-rule");

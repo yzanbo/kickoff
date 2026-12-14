@@ -11,7 +11,7 @@ export type QuitReason = "user" | "system" | "update" | "signal";
 
 /**
  * 届いた印から終わり方を決める（重なったら Mac の終了 → 更新 → シグナルの順: Mac の終了は、そこまでを保存して止めないと、
- * 続けた録音などが Mac に切られるため。更新はシグナルより先に必ず開き直す）
+ * 動いている仕事が Mac に切られるため。更新はシグナルより先に必ず開き直す）
  */
 export function quitReasonOf(seen: { system: boolean; update: boolean; signal: boolean }): QuitReason {
   if (seen.system) return "system";
@@ -37,8 +37,8 @@ export interface QuitCheck<Core> {
   /** いま聞くべきなら、ダイアログの文（null = 聞かない）。投げたら聞かない（コアが詰まっていても終えられるように） */
   ask(core: Core): Promise<QuitQuestion | null>;
   /**
-   * 終了が決まったら、聞いた・聞かないにかかわらず、子やコアを止める前に待つ処理（終わり方で扱いを分ける: 会議の録音は ⌘Q で止め、
-   * 更新・シグナルでは続ける）。終了の機能は土台にあり、機能の印（更新など）を読めないので、終わり方は土台が見分けて渡す
+   * 終了が決まったら、聞いた・聞かないにかかわらず、子やコアを止める前に待つ処理（終わり方で扱いを分けられる: Mac の終了は待ってもらえないので
+   * まとめずに止め、ほかの終わり方では止めてまとめるなど）。終了の機能は土台にあり、機能の印（更新など）を読めないので、終わり方は土台が見分けて渡す
    */
   closing?(reason: QuitReason): Promise<void>;
 }
@@ -63,8 +63,8 @@ export async function collectQuitQuestions<Core>(core: Core, checks: readonly Qu
 }
 
 /**
- * 聞くものを 1 つのダイアログにまとめる（作業中のチャットと会議の録音が重なっても 1 回で聞く。どれかを「やめる」と分けて答える場面はないため）。
- * 終える側のボタンは後ろのもの（機能のボタンの方が「会議の録音を止めて終了」のように、終えると何が起きるかを書くため）
+ * 聞くものを 1 つのダイアログにまとめる（作業中のチャットと機能の問いが重なっても 1 回で聞く。どれかを「やめる」と分けて答える場面はないため）。
+ * 終える側のボタンは後ろのもの（機能のボタンの方が「〇〇を止めて終了」のように、終えると何が起きるかを書くため）
  */
 export function mergeQuitQuestions(questions: readonly QuitQuestion[]): QuitQuestion | null {
   const last = questions.at(-1);
@@ -73,8 +73,14 @@ export function mergeQuitQuestions(questions: readonly QuitQuestion[]): QuitQues
   return { message: questions.map((q) => q.message).join("\n"), detail: questions.map((q) => q.detail).join("\n\n"), quitLabel: last.quitLabel };
 }
 
+/** 終了が決まったときの処理を持つもの */
+type ClosingCheck<Core> = QuitCheck<Core> & Required<Pick<QuitCheck<Core>, "closing">>;
+
+/** 終了が決まったときの処理を持つものだけ（登録の順） */
+export const closingChecksOf = <Core>(checks: readonly QuitCheck<Core>[]): ClosingCheck<Core>[] => checks.filter((c): c is ClosingCheck<Core> => c.closing !== undefined);
+
 /** 終了が決まったときの処理を全部待つ（1 つが失敗しても、ほかは待つ。失敗は呼ぶ側が記録に書く） */
-export const runClosing = <Core>(checks: readonly QuitCheck<Core>[], reason: QuitReason) => Promise.allSettled(checks.flatMap((c) => (c.closing ? [c.closing(reason)] : [])));
+export const runClosing = <Core>(checks: readonly ClosingCheck<Core>[], reason: QuitReason) => Promise.allSettled(checks.map((c) => c.closing(reason)));
 
 /**
  * 終了が決まるまで片付けを始めない。確認中にもう一度終了を頼まれたら、そのまま終える。
@@ -99,8 +105,7 @@ export function createQuitRequest<Core, Attempt>({ begin, questions, confirm, cl
       close(core, attempt, how);
     };
     if (reason !== "user" || asking) return finish(reason);
-    const current = { attempt };
-    asking = current;
+    asking = { attempt };
     try {
       const question = mergeQuitQuestions(await questions(core, attempt).catch(() => []));
       if (closing) return;

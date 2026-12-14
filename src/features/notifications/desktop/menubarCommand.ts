@@ -18,7 +18,7 @@ export interface MenubarCommandInput {
   update: { version: string } | null;
   /** 開発版か（製品版と並んだときに見分ける） */
   dev: boolean;
-  /** ほかの機能が足した行（並び順に、メニューの先頭 = チャットの一覧の前に出す。空なら今までと同じメニュー） */
+  /** ほかの機能が足した行（並び順に、メニューの先頭 = チャットの一覧の前に出す。空ならチャットの一覧からのメニューだけ） */
   contributed: readonly { source: string; items: readonly MenubarHelperMenuItem[] }[];
 }
 
