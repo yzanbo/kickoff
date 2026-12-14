@@ -1,185 +1,196 @@
-// チャットの ToDo（エージェントが TodoWrite / TaskCreate・TaskUpdate で付けた作業の一覧）
+// チャットの ToDo（Claude Code のツール呼び出しと、ほかの AI の todo_snapshot、手で付けた印 todo_resolution から組み立てる）
 import type { ChatEvent } from "./chatEvent";
-import { todoStatusOf, type TodoStatus } from "@shared/ai/todoStatus";
+import { todoStatusOf } from "@shared/ai/todoStatus";
+import {
+  activeSessionOf,
+  liveOf,
+  makeSession,
+  type CollectorState,
+  type InternalTodo,
+  type TodoGroup,
+  type TodoItem,
+  type TodoList,
+} from "./todoListTypes";
+import {
+  applyFullTodoList,
+  applyTodoResolution,
+  clearCarriedTodo,
+  closeAllTodoSessions,
+  finalizeTodoList,
+  parkActiveSession,
+  syncHold,
+} from "./todoListOps";
 
+export type { TodoGroup, TodoItem, TodoList };
 
-export interface TodoItem {
-  key: string;
-  /** やること */
-  content: string;
-  /** 作業中の言い方（「テストを流しています」など。なければ content） */
-  activeForm?: string;
-  status: TodoStatus;
-  /** 付けたときの作業を始めた自分の指示（記録の ID。指示より前なら null）。これまでの ToDo を指示ごとにまとめる */
-  promptId: number | null;
-  /** 最後に付けた・変えた記録の ID */
-  touchedAt: number;
-}
-
-/** これまでの ToDo の 1 つのまとまり（同じ指示の作業で付けたもの） */
-export interface TodoGroup {
-  promptId: number | null;
-  items: TodoItem[];
-}
-
-/**
- * チャットの ToDo を 3 つに分けたもの。
- * items = いまの作業（未完了と、いまの作業の中で完了したもの。ピルの数はこれだけで数える）/
- * stale = 前の作業から残っているもの（完了にならないまま、そのあと 2 回の作業で触られていない・前のセッションで完了しなかった。AI の付け忘れが多い）/
- * history = これまでの完了した ToDo（指示ごと。新しい指示が先）
- */
-export interface TodoList {
-  items: TodoItem[];
-  stale: TodoItem[];
-  history: TodoGroup[];
-}
-
-/** 未完了のまま、付けた・変えた作業のあと、この回数の作業で触られていなければ「前の作業から残っているもの」にする */
-const STALE_AFTER_RESULTS = 2;
-
-/**
- * メインエージェントのツールの呼び出しから ToDo を組み立てる。
- * TodoWrite は毎回すべてを書き直す（最後のものが今の一覧。消えた完了済みはこれまでの ToDo に移す）。TaskCreate は 1 件ずつ足し（番号は結果の「Task #3」から）、
- * TaskUpdate は番号で状態を変える（deleted は消す）。TodoWrite と Task の両方があれば、後に使った方を今の一覧にする。
- * Claude Code のセッションが替わる（コンテキストの消去など）と番号は #1 から振り直されるので、それまでの分は締めて、新しい番号と混ぜない。
- * 作業の始まりは、作業の終わり（result）のあとの最初の自分の発言（作業中に伝えた発言は、同じ作業の続き）
- */
+/** チャットの記録全体から ToDo の一覧（いまの作業・持ち越し・残っているもの・これまでの ToDo）を組み立てる */
 export function collectTodoList(events: readonly ChatEvent[]): TodoList {
-  let written: TodoItem[] = [];
-  const tasks = new Map<string, TodoItem>();
-  const pendingCreate = new Map<string, { content: string; activeForm?: string }>();
-  // 締めた分（前のセッション・書き直しで消えた完了済み・使わなくなった方の一覧）
-  const closed: TodoItem[] = [];
-  let last: "write" | "task" | null = null;
-  let session: string | null = null;
-  let epoch = 0;
-  let serial = 0;
-  let turnStart: number | null = null;
-  let turnEnded = true;
-  const results: number[] = [];
-
-  const closeSession = () => {
-    closed.push(...written, ...tasks.values());
-    written = [];
-    tasks.clear();
-    pendingCreate.clear();
-    last = null;
-    epoch++;
+  const st: CollectorState = {
+    sessions: new Map(),
+    anon: makeSession(null, 0),
+    activeId: null,
+    nextEpoch: 1,
+    serial: 0,
+    turnStart: null,
+    turnIndex: 0,
+    turnEnded: true,
+    results: [],
+    closed: [],
+    carriedFailed: [],
   };
 
   for (const e of events) {
     if (e.type === "user") {
-      if (turnEnded) turnStart = e.id;
-      turnEnded = false;
+      if (st.turnEnded) {
+        const cur = activeSessionOf(st);
+        if (cur.heldTurnStart !== null && !liveOf(cur).some((t) => t.status === "failed" && !t.manual)) cur.heldTurnStart = null;
+        st.turnStart = e.id;
+        st.turnIndex++;
+      }
+      st.turnEnded = false;
       continue;
     }
     if (e.type === "result") {
-      turnEnded = true;
-      results.push(e.id);
+      st.turnEnded = true;
+      st.results.push(e.id);
       continue;
     }
     if (e.type === "context_cleared") {
-      closeSession();
-      session = null;
+      closeAllTodoSessions(st);
+      continue;
+    }
+    if (e.type === "provider_switched") {
+      parkActiveSession(st);
       continue;
     }
     if (e.type === "init") {
-      if (session !== null && session !== e.data.session_id) closeSession();
-      session = e.data.session_id;
+      const sid = e.data.session_id;
+      if (st.activeId === sid) continue;
+      parkActiveSession(st);
+      const existing = st.sessions.get(sid);
+      if (existing) {
+        existing.restored = true;
+        existing.heldTurnStart = null;
+      } else {
+        st.sessions.set(sid, makeSession(sid, st.nextEpoch++));
+      }
+      st.activeId = sid;
       continue;
     }
-    // サブエージェントの ToDo は数えない
+    if (e.type === "todo_snapshot") {
+      const sid = e.data.session_id;
+      let target = st.sessions.get(sid);
+      if (!target) {
+        target = makeSession(sid, st.nextEpoch++);
+        st.sessions.set(sid, target);
+      }
+      if (st.activeId !== sid) {
+        parkActiveSession(st);
+        st.activeId = sid;
+      }
+      applyFullTodoList(
+        st,
+        target,
+        "snapshot",
+        e.id,
+        e.data.items.map((item) => ({ itemId: item.id, content: item.content, status: item.status, ...(item.description ? { description: item.description } : {}) })),
+        e.data.explanation,
+      );
+      continue;
+    }
+    if (e.type === "todo_resolution") {
+      applyTodoResolution(st, e);
+      continue;
+    }
     if (e.type === "tool_result") {
-      if (e.data.parent || !pendingCreate.has(e.data.tool_use_id)) continue;
-      const created = pendingCreate.get(e.data.tool_use_id)!;
-      pendingCreate.delete(e.data.tool_use_id);
+      const s = activeSessionOf(st);
+      if (e.data.parent || !s.pendingCreate.has(e.data.tool_use_id)) continue;
+      const created = s.pendingCreate.get(e.data.tool_use_id)!;
+      s.pendingCreate.delete(e.data.tool_use_id);
       const id = /Task #(\w+)/.exec(e.data.content)?.[1];
       if (!e.data.is_error && id) {
-        tasks.set(id, { key: `s${epoch}t${id}`, ...created, status: "pending", promptId: turnStart, touchedAt: e.id });
-        last = "task";
+        s.restored = false;
+        s.tasks.set(id, { key: `s${s.epoch}t${id}`, sessionId: s.sessionId, itemId: id, ...created, status: "pending", aiStatus: "pending", promptId: st.turnStart, touchedAt: e.id });
+        s.last = "task";
+        s.hasPriorList = true;
+        s.lastListTurnIndex = st.turnIndex;
+        s.lastListPromptId = st.turnStart;
+        s.lastListEventId = e.id;
       }
       continue;
     }
     if (e.type !== "tool_use" || e.data.parent) continue;
+    const s = activeSessionOf(st);
     const { name } = e.data;
     const input = (e.data.input ?? {}) as Record<string, unknown>;
     if (name === "TodoWrite") {
-      const todos = Array.isArray(input.todos) ? (input.todos as Record<string, unknown>[]) : [];
-      const previous = [...written];
-      written = todos.map((t) => {
-        const content = String(t.content ?? "");
-        const status = todoStatusOf(t.status);
-        // 前の一覧の同じ文のものを引き継ぐ（付けた指示・最後に変えた時を保つ）
-        const index = previous.findIndex((p) => p.content === content);
-        const prev = index === -1 ? undefined : previous.splice(index, 1)[0];
-        return {
-          key: prev?.key ?? `s${epoch}w${serial++}`,
-          content,
-          activeForm: typeof t.activeForm === "string" ? t.activeForm : undefined,
-          status,
-          promptId: prev?.promptId ?? turnStart,
-          touchedAt: prev && prev.status === status ? prev.touchedAt : e.id,
-        };
-      });
-      // 書き直しで消えたもの: 完了済みはこれまでの ToDo に残し、未完了は AI が外したものとして捨てる
-      closed.push(...previous.filter((p) => p.status === "completed"));
-      last = "write";
+      const raw = Array.isArray(input.todos) ? (input.todos as Record<string, unknown>[]) : [];
+      applyFullTodoList(
+        st,
+        s,
+        "write",
+        e.id,
+        raw.map((t) => ({
+          itemId: null,
+          content: String(t.content ?? ""),
+          status: todoStatusOf(t.status),
+          ...(typeof t.activeForm === "string" ? { activeForm: t.activeForm } : {}),
+        })),
+      );
     } else if (name === "TaskCreate") {
-      pendingCreate.set(e.data.id, {
+      s.restored = false;
+      if (s.heldTurnStart !== null && s.heldTurnIndex < st.turnIndex) s.heldTurnStart = null;
+      const desc = typeof input.description === "string" && input.description.trim() ? input.description.trim() : undefined;
+      s.pendingCreate.set(e.data.id, {
         content: String(input.subject ?? input.description ?? ""),
-        activeForm: typeof input.activeForm === "string" ? input.activeForm : undefined,
+        ...(typeof input.activeForm === "string" ? { activeForm: input.activeForm } : {}),
+        ...(desc ? { description: desc } : {}),
       });
     } else if (name === "TaskUpdate") {
       const id = String(input.taskId ?? "");
-      const task = tasks.get(id);
+      const task = s.tasks.get(id);
       if (!task) continue;
-      if (input.status === "deleted") tasks.delete(id);
+      s.restored = false;
+      if (input.status === "deleted") s.tasks.delete(id);
       else {
-        tasks.set(id, {
+        const nextStatus = input.status ? todoStatusOf(input.status) : task.status;
+        const nextDesc = typeof input.description === "string" && input.description.trim() ? input.description.trim() : task.description;
+        const updated: InternalTodo = {
           ...task,
           ...(typeof input.subject === "string" ? { content: input.subject } : {}),
           ...(typeof input.activeForm === "string" ? { activeForm: input.activeForm } : {}),
-          ...(input.status ? { status: todoStatusOf(input.status) } : {}),
+          ...(nextDesc ? { description: nextDesc } : {}),
+          status: nextStatus,
+          aiStatus: nextStatus,
           touchedAt: e.id,
-        });
+        };
+        s.tasks.set(id, updated);
+        if (nextStatus === "completed" || nextStatus === "cancelled") clearCarriedTodo(st, updated);
       }
-      last = "task";
+      s.last = "task";
+      syncHold(st, s);
     }
   }
 
-  const live = last === "task" ? [...tasks.values()] : written;
-  // 使わなくなった方の一覧（TodoWrite のあとで Task を使ったなど）も締める
-  const unused = last === "task" ? written : [...tasks.values()];
-  const items: TodoItem[] = [];
-  const stale: TodoItem[] = [];
-  const done: TodoItem[] = [];
-  // 触ったあとに終わった作業の数（触った作業そのものの終わりは数えない）
-  const endedSince = (at: number) => Math.max(0, results.filter((r) => r > at).length - 1);
-  for (const t of [...closed, ...unused]) (t.status === "completed" ? done : stale).push(t);
-  for (const t of live) {
-    if (t.status === "completed") (t.touchedAt > (turnStart ?? -1) ? items : done).push(t);
-    else (endedSince(t.touchedAt) >= STALE_AFTER_RESULTS ? stale : items).push(t);
-  }
-  return { items, stale, history: groupByPrompt(done) };
+  return finalizeTodoList(st);
 }
 
-/** 指示ごとにまとめる（新しい指示が先。指示より前のものは最後。まとまりの中は付けた順） */
-function groupByPrompt(items: readonly TodoItem[]): TodoGroup[] {
-  const groups = new Map<number | null, TodoItem[]>();
-  for (const t of items) groups.set(t.promptId, [...(groups.get(t.promptId) ?? []), t]);
-  return [...groups.entries()].map(([promptId, list]) => ({ promptId, items: list })).sort((a, b) => (b.promptId ?? -1) - (a.promptId ?? -1));
-}
-
-/** 一覧の中身の印（手で隠した一覧と同じかを見分ける。中身・状態が変わったら別の印になり、また出す） */
-export const todoSignature = (items: readonly TodoItem[]): string => items.map((t) => `${t.key}\t${t.status}\t${t.content}`).join("\n");
+/** 一覧の中身の印（手で隠した一覧と同じかを見分ける。中身・状態・手の印が変わったら別の印になり、また出す） */
+export const todoSignature = (items: readonly TodoItem[]): string =>
+  items.map((t) => `${t.key}\t${t.status}\t${t.manual ?? ""}\t${t.content}`).join("\n");
 
 /**
- * ToDo のピルの出し方: full = ふつう / done = いまの作業がすべて完了（控えめに）/ hidden = 出さない。
- * いまの作業がない（すべて完了したあとに自分が次の指示を送ると、前の作業の分はこれまでの ToDo に移る）・手で隠した一覧のまま（hidden が今の印と同じ）なら出さない。
- * 前の作業から残っているもの・これまでの ToDo だけでは出さない（いまの作業があるときに一覧の下で見る）
+ * ToDo のピルの出し方:
+ * full = ふつう / done = いまの作業がすべて完了（控えめに）/ carried = 持ち越しのできなかった項目だけ / hidden = 出さない。
+ * 取りやめ（cancelled）は分母・分子から外し、取りやめだけでいまの作業が終われば 0/0 は出さない。
+ * できなかった項目が items か持ち越しに残っていれば、done にはせず full または carried を保つ
  */
-export function todoVisibility(list: TodoList, hidden: string): "full" | "done" | "hidden" {
-  if (list.items.length === 0) return "hidden";
-  if (hidden !== "" && hidden === todoSignature(list.items)) return "hidden";
-  return list.items.every((t) => t.status === "completed") ? "done" : "full";
+export function todoVisibility(list: TodoList, hidden: string): "full" | "done" | "carried" | "hidden" {
+  const countable = list.items.filter((t) => t.status !== "cancelled");
+  const hasFailedInItems = countable.some((t) => t.status === "failed");
+  const hasCarried = list.carriedFailed.length > 0;
+  const itemsHidden = countable.length === 0 || (hidden !== "" && hidden === todoSignature(list.items));
+  if (itemsHidden) return hasCarried ? "carried" : "hidden";
+  if (hasFailedInItems || hasCarried) return "full";
+  return countable.every((t) => t.status === "completed") ? "done" : "full";
 }

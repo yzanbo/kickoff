@@ -145,3 +145,93 @@ test("ToDo: TodoWrite の書き直しで消えた完了済みはこれまでの 
   assert.deepEqual(list.items.map((t) => [t.content, t.promptId]), [["B", first.id], ["C", second.id]]);
   assert.deepEqual(list.history.map((g) => [g.promptId, g.items.map((t) => t.content)]), [[first.id, ["A"]]]);
 });
+
+test("ToDo（todo_snapshot）: id と説明を引き継ぎ、2 回目の頭で新登場の完了・取りやめはこれまでの ToDo に入れる（作業中からの完了は残す）", () => {
+  const e = eventSequence();
+  const u1 = e("user", { text: "1 つ目", message_uuid: "u1" });
+  const snap = (sid: string, items: { id: string | null; content: string; status: "pending" | "in_progress" | "completed" | "failed" | "cancelled"; description?: string }[], explanation?: string) =>
+    e("todo_snapshot", { session_id: sid, items, ...(explanation ? { explanation } : {}) });
+  const events = [
+    u1,
+    e("init", { session_id: "cx-1" }),
+    snap("cx-1", [{ id: "1", content: "ファイルを読む", status: "completed" }, { id: "2", content: "直す", status: "in_progress", description: "本体を直す" }], "手順1"),
+    e("result", { status: "completed" }),
+  ];
+  const u2 = e("user", { text: "2 つ目", message_uuid: "u2" });
+  events.push(
+    u2,
+    e("init", { session_id: "cx-1" }),
+    snap("cx-1", [
+      // 前回あった項目は言い換えても id が同じなら前の作業のまま
+      { id: null, content: "ファイルの内容を確認した", status: "completed" },
+      // 前の回から作業中だったものは id で一致し、この回の完了として残る
+      { id: "2", content: "直す", status: "completed" },
+      { id: null, content: "不要になった手順", status: "cancelled" },
+      { id: "3", content: "テスト", status: "pending" },
+    ], "手順2"),
+  );
+  const list = collectTodoList(events);
+  assert.equal(list.explanation, "手順2");
+  assert.deepEqual(list.items.map((t) => [t.content, t.status, t.description]), [["直す", "completed", undefined], ["テスト", "pending", undefined]]);
+  assert.deepEqual(list.history.map((g) => [g.promptId, g.items.map((t) => [t.content, t.status])]), [
+    [u1.id, [["ファイルを読む", "completed"], ["ファイルの内容を確認した", "completed"], ["不要になった手順", "cancelled"]]],
+  ]);
+  // 会話の最初の一覧から完了で出ても、前の回がないのでいまの作業に入る
+  const firstOnly = collectTodoList([e("init", { session_id: "s-first" }), snap("s-first", [{ id: null, content: "即完了", status: "completed" }])]);
+  assert.equal(firstOnly.items.length, 1);
+  assert.equal(todoVisibility(firstOnly, ""), "done");
+});
+
+test("ToDo（取りやめ）: 分子・分母から外し、取りやめだけでいまの作業が終われば 0/0 のピルは出さない", () => {
+  const e = eventSequence();
+  const onlyCancelled = collectTodoList([
+    e("user", { text: "やって", message_uuid: "u1" }),
+    e("init", { session_id: "cur-1" }),
+    e("todo_snapshot", { session_id: "cur-1", items: [{ id: "1", content: "やめる手順", status: "cancelled" }] }),
+  ]);
+  assert.equal(onlyCancelled.items.length, 1);
+  assert.equal(todoVisibility(onlyCancelled, ""), "hidden");
+
+  // 前の回でできなかったものがあれば、取りやめだけでも持ち越しピルを出す
+  const withCarried = collectTodoList([
+    e("user", { text: "1", message_uuid: "u1" }),
+    e("init", { session_id: "s1" }),
+    e("todo_snapshot", { session_id: "s1", items: [{ id: "f1", content: "失敗", status: "failed" }] }),
+    e("result", { status: "completed" }),
+    e("user", { text: "2", message_uuid: "u2" }),
+    e("init", { session_id: "s1" }),
+    e("todo_snapshot", { session_id: "s1", items: [{ id: "2", content: "やめる", status: "cancelled" }] }),
+  ]);
+  assert.equal(todoVisibility(withCarried, ""), "carried");
+  assert.deepEqual(withCarried.carriedFailed.map((t) => t.content), ["失敗"]);
+});
+
+test("ToDo（AI 切り替え）: 替えたら畳み、同じ AI に戻したら触るまで前の作業から残っているものに出す", () => {
+  const e = eventSequence();
+  const events = [
+    e("user", { text: "1", message_uuid: "u1" }),
+    e("init", { session_id: "claude-1" }),
+    e("tool_use", { id: "w1", name: "TodoWrite", input: { todos: [{ content: "途中まで", status: "in_progress" }, { content: "済み", status: "completed" }] } }),
+    e("result", { status: "completed" }),
+    e("provider_switched", { from: "claude", to: "codex" }),
+    e("user", { text: "2", message_uuid: "u2" }),
+    e("init", { session_id: "codex-1" }),
+    e("todo_snapshot", { session_id: "codex-1", items: [{ id: null, content: "Codex 作業", status: "pending" }] }),
+    e("result", { status: "completed" }),
+  ];
+  const switched = collectTodoList(events);
+  assert.deepEqual(switched.items.map((t) => t.content), ["Codex 作業"]);
+  assert.deepEqual(switched.stale.map((t) => t.content), ["途中まで"]);
+  assert.deepEqual(switched.history.flatMap((g) => g.items.map((t) => t.content)), ["済み"]);
+
+  // 元の AI に戻った直後（まだ ToDo を触っていない）は残っているものに出て、触ったらいまの作業に復帰する
+  events.push(e("provider_switched", { from: "codex", to: "claude" }), e("user", { text: "3", message_uuid: "u3" }), e("init", { session_id: "claude-1" }));
+  const backBeforeTouch = collectTodoList(events);
+  assert.deepEqual(backBeforeTouch.items, []);
+  assert.deepEqual(backBeforeTouch.stale.map((t) => t.content), ["途中まで", "Codex 作業"]);
+
+  events.push(e("tool_use", { id: "w2", name: "TodoWrite", input: { todos: [{ content: "途中まで", status: "completed" }, { content: "次", status: "in_progress" }] } }));
+  const backAfterTouch = collectTodoList(events);
+  assert.deepEqual(backAfterTouch.items.map((t) => [t.content, t.status]), [["途中まで", "completed"], ["次", "in_progress"]]);
+  assert.deepEqual(backAfterTouch.stale.map((t) => t.content), ["Codex 作業"]);
+});

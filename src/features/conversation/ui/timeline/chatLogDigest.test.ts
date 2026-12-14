@@ -82,3 +82,20 @@ test("途中の一部分を下へ伸ばして末尾につないだら、流れ�
   const joined = focusLater(focused.range, focused.tail, { events: events.slice(6, 9), has_earlier: true, has_later: false, head_partial: false });
   assert.equal(itemIndexOfEvent(groupEvents(joined.tail), 4), 0);
 });
+
+test("todo_snapshot と todo_resolution が前の記録にあっても、索引 ＋ 末尾から作った ToDo が全件と同じ", () => {
+  const events: ChatEvent[] = [
+    makeEvent(1, "user", { text: "1", message_uuid: "u1" }),
+    makeEvent(2, "init", { session_id: "ag-1" }),
+    makeEvent(3, "todo_snapshot", { session_id: "ag-1", items: [{ id: null, content: "失敗", status: "failed" }, { id: null, content: "済み", status: "completed" }] }),
+    makeEvent(4, "result", { status: "completed" }),
+    makeEvent(5, "todo_resolution", { session_id: "ag-1", item_id: null, content: "失敗", resolution: "hidden" }),
+    makeEvent(6, "user", { text: "2", message_uuid: "u2" }),
+    makeEvent(7, "init", { session_id: "ag-1" }),
+    makeEvent(8, "todo_snapshot", { session_id: "ag-1", items: [{ id: null, content: "今の失敗", status: "failed" }] }),
+    makeEvent(9, "result", { status: "completed" }),
+  ];
+  const full = screenResults(events);
+  const { range, tail } = openedAt(events, 5);
+  assert.deepEqual(screenResults(digestOf(range, tail)), full);
+});
