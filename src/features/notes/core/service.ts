@@ -20,15 +20,14 @@ import { areaDirDecided, type NoteDirs } from "./noteDir";
 import type { NoteCreated, NoteMoved, NoteMovedAcross, NoteTrashed } from "./noteEvents";
 import { searchNoteTexts } from "./noteSearch";
 import { NoteWatcher } from "./noteWatcher";
+import { MAX_NOTE_ASSET_BYTES } from "@shared/notes/fileKinds";
+import { attachImage } from "./attachImage";
 
 /** 一覧に出す数の上限（大きなフォルダを指しても重くならないように） */
 const MAX_ENTRIES = 5000;
 
-/** HTML のノートが読むファイル（CSS・画像・フォント）の大きさの上限（バイト） */
-const MAX_ASSET_BYTES = 50 * 1024 * 1024;
-
 /** ノートのフォルダの中のファイルの操作（「.」で始まる名前は読むだけ。Finder から入れる noteImport.ts も同じ守りで置く） */
-export const noteFiles = (dir: string): FolderFiles => folderFiles(dir, { outsideMessage: "ノートのフォルダの外のファイルです", maxAssetBytes: MAX_ASSET_BYTES, rejectDotNames: true });
+export const noteFiles = (dir: string): FolderFiles => folderFiles(dir, { outsideMessage: "ノートのフォルダの外のファイルです", maxAssetBytes: MAX_NOTE_ASSET_BYTES, rejectDotNames: true });
 
 interface NoteServiceOptions {
   dirs: NoteDirs;
@@ -171,6 +170,13 @@ export class NoteService {
     const saved = await noteFiles(await this.existingDir(project, true, area)).write(file, data, baseHash, { beforeWrite: backup });
     this.changed(project, file, {}, area);
     return saved;
+  }
+
+  async attachImage(project: Project, note: string, file: unknown, area: NoteArea = "notes"): Promise<NoteRef> {
+    const files = noteFiles(await this.existingDir(project, true, area));
+    const path = await attachImage(files, note, file);
+    this.imported(project, [{ path, dir: false }], area, "user");
+    return { path };
   }
 
   /** 新しいノート・フォルダを作る（同じ名前があれば 409。途中のフォルダも作る。いまある途中のフォルダのリンクが外を指せば 400。by は知らせに添える人か AI か） */

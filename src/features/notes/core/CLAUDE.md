@@ -1,8 +1,9 @@
 # ノートのコア（共通のノート・AI に見せないノート）
 
-共通のノート = Kickoff が用意するプロジェクト「共通」（`kind: "common"`）のノート。API・チャット・見張り・検索・ゴミ箱はノートと同じ。
+共通は `kind: "common"` のプロジェクト。
 
 ## 地図
+- `attachImage.ts`（書類と同じ場所に画像を排他作成）
 - `commonNotes.ts`: 共通を用意する・付け替える `sync`・使えない理由 `unavailable`・設定の変更に挟む `settingsHook`
 - `turnParts.ts`（書ける場所とプロンプト）・`tools.ts`（`open_note`・`move_note` の `scope`・`project`・`get_project_note_dir`）
 - `noteTransfer.ts`（欄の間。`to_project_id`・`move_note`）・`noteAreaMove.ts`（置き場をまたぐ。`to_area`）

@@ -33,7 +33,7 @@ export interface FolderFiles {
    */
   write(rel: string, content: string | Uint8Array, baseHash: string | null, o?: { beforeWrite?: (real: string) => Promise<unknown> }): Promise<SavedFile>;
   /** 作る（途中のフォルダも作る。同じ名前があれば Conflict。いまある途中のフォルダのリンクが外を指せば Invalid） */
-  create(rel: string, kind: { dir: boolean; content?: string }): Promise<void>;
+  create(rel: string, kind: { dir: boolean; content?: string | Uint8Array }): Promise<void>;
   /** 同じフォルダの中で名前を変える（大文字・小文字だけの変更は許す）。変えたあとの相対パスを返す */
   rename(rel: string, name: string): Promise<string>;
   /** ほかのフォルダへ動かす（フォルダをその中へは動かさない。行き先に同じ名前があれば Conflict。大文字・小文字だけなら動かす。行き先の途中のフォルダのリンクが外を指せば Invalid） */
