@@ -102,10 +102,10 @@ export function useNoteEditMenu(
         at,
         pageSelection === undefined
           ? {
+              pasteFromClipboard: editor.current?.prepareClipboardPaste?.(),
               editorItems: editor.current?.contextItems() ?? [],
               text: editor.current?.selectedText() ?? "",
               lines: editor.current?.selectedLines() ?? null,
-              pasteFromClipboard: editor.current?.pasteFromClipboard,
               insert: editor.current?.insert ?? null,
             }
           : { text: pageSelection, insert: null },

@@ -77,6 +77,8 @@ const menuTargets = new WeakMap<EditorView, OpenCell>();
 
 export const setTableMenuTarget = (main: EditorView, target: OpenCell | null) => void (target ? menuTargets.set(main, target) : menuTargets.delete(main));
 
+export const tableMenuTarget = (main: EditorView): OpenCell | null => menuTargets.get(main) ?? null;
+
 /** 右クリックした表のセルを受け取る（受け取ったら消す。表の外の右クリックなら null） */
 export function takeTableMenuTarget(main: EditorView): OpenCell | null {
   const target = menuTargets.get(main) ?? null;

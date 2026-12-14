@@ -15,14 +15,14 @@ import { placesOf } from "@/foundation/ui/commands";
 import { notesKeys } from "@/features/notes/ui/keys";
 import { useLatest } from "@/foundation/ui/hooks/useLatest";
 import { cx } from "@/foundation/ui/lib/cx";
-import { imageInput, readNoteClipboard, receiveImages, type ImageActions } from "./imageInput";
+import { imageInput, imageReceiver, readNoteClipboard, receiveImages, type ImageActions } from "./imageInput";
 import { previewDecorations } from "./previewDecorations";
 import { blockWidgets } from "./blockWidgets";
-import { cellEditorOf } from "./cellEditor";
+import { cellEditorOf, imageCellEditor } from "./cellEditor";
 import { codeHighlight } from "./codeHighlight";
 import { linkPopover, noteLinkOpenerFacet, type NoteLinkOpener } from "./linkPopover";
 import { insertTable, tableMenuItems } from "./tableActions";
-import { editorContextMenuFacet, setTableMenuTarget, takeTableMenuTarget, type EditorMenuItem } from "./tableField";
+import { editorContextMenuFacet, openCellOf, setTableMenuTarget, tableMenuTarget, takeTableMenuTarget, type EditorMenuItem } from "./tableField";
 import { previewRich } from "./previewRich";
 import type { NoteLines } from "./noteAttachment";
 import { NOTE_MARKDOWN_EXTENSIONS } from "./noteMarkdown";
@@ -38,7 +38,7 @@ export interface NoteEditorHandle {
   selectionRect: () => { left: number; top: number; width: number } | null;
   /** 選んでいる所を text に置き換える（選んでいなければカーソルの位置に入れる。⌘Z で戻せる）。見るだけの部品では null */
   insert: ((text: string) => void) | null;
-  pasteFromClipboard?: () => void;
+  prepareClipboardPaste?: () => () => void;
   /** その行（1 から）を選んで真ん中に見せる（⌘K の「ノート内の文言」から開いたとき。行が足りなければ最後の行） */
   revealLine: (line: number) => void;
   /** 右クリックした所の項目（表のセルなら表の操作、Markdown の本文なら「表を入れる」）。メニューを開くときに 1 回読む */
@@ -184,7 +184,20 @@ export default function NoteEditor({ initialValue, kind, preview, hidden = false
           // 1 行の中なら選んだ幅の真ん中、行をまたげば選び始めの上
           return { left: start.left, top: start.top, width: end && end.top === start.top ? end.left - start.left : 0 };
         },
-        pasteFromClipboard: receive ? () => receive(v, readNoteClipboard()) : undefined,
+        prepareClipboardPaste: receive ? () => {
+          const target = tableMenuTarget(v);
+          if (!target) return () => receive(v, readNoteClipboard());
+          const open = openCellOf(v.state);
+          const selection = open?.tableFrom === target.tableFrom && open.row === target.row && open.col === target.col
+            ? cellEditorOf(v)?.state.selection : undefined;
+          const doc = v.state.doc;
+          return () => {
+            const cell = v.state.doc === doc ? imageCellEditor(v, target) : null;
+            if (!cell) return;
+            if (selection) cell.dispatch({ selection });
+            cell.state.facet(imageReceiver)?.(cell, readNoteClipboard());
+          };
+        } : undefined,
         insert: readOnly
           ? null
           : (text) => {

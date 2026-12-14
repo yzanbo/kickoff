@@ -1,9 +1,10 @@
-import { createContext, useContext, useLayoutEffect, useRef, type ComponentProps, type MouseEvent } from "react";
+import { createContext, useContext, useLayoutEffect, useRef, type ComponentProps, type DragEvent, type MouseEvent } from "react";
 import type { EditorView } from "@codemirror/view";
 import type { Components } from "react-markdown";
 import { COMPONENTS } from "@/foundation/ui/markdown/markdownComponents";
 import { openNoteLink } from "./linkPopover";
-import { createCellEditor, destroyCellEditor } from "./cellEditor";
+import { createCellEditor, destroyCellEditor, imageCellEditor } from "./cellEditor";
+import { imageFiles, imageReceiver } from "./imageInput";
 import { openCell } from "./cellKeys";
 import { editorContextMenuFacet, setTableMenuTarget } from "./tableField";
 import type { CellAddress } from "./tableModel";
@@ -66,8 +67,18 @@ function TableCell({ node, children, ...props }: CellProps) {
     e.preventDefault();
     openCell(view, view.posAtDOM(e.currentTarget), { row, col }, "end");
   };
+  const drop = (e: DragEvent<HTMLElement>) => {
+    const files = imageFiles(e.dataTransfer.files);
+    if (!files.length || !view.state.facet(imageReceiver)) return;
+    e.preventDefault();
+    const cell = imageCellEditor(view, { tableFrom: view.posAtDOM(e.currentTarget), row, col });
+    // 閉じたセルは本文が出ていないので、開いてその末尾に入れる。
+    if (cell) cell.state.facet(imageReceiver)?.(cell, Promise.resolve(files));
+  };
   return (
-    <Tag {...props} className={matches && `;${matches};`.includes(`;${row},${col};`) ? "note-cell-match" : undefined} onMouseDown={press} onContextMenu={menu}>
+    <Tag {...props} className={matches && `;${matches};`.includes(`;${row},${col};`) ? "note-cell-match" : undefined} onMouseDown={press} onContextMenu={menu} onDragOver={(e) => {
+      if (view.state.facet(imageReceiver) && e.dataTransfer.types.includes("Files")) e.preventDefault();
+    }} onDrop={drop}>
       {children}
     </Tag>
   );

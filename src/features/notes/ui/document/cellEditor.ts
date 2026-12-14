@@ -4,15 +4,17 @@
 import { defaultKeymap } from "@codemirror/commands";
 import { Annotation, EditorState, Transaction, type ChangeSpec } from "@codemirror/state";
 import { drawSelection, EditorView, keymap, runScopeHandlers, ViewPlugin, type ViewUpdate } from "@codemirror/view";
+import { flushSync } from "react-dom";
 import { matchKeyOf } from "@/foundation/ui/commands";
 import { documentKeys } from "@/foundation/ui/kit/keys";
 import { syncEditorFocus } from "./editorFocus";
-import { openCellRangeOf, openCellTable, takeFocusRequest } from "./tableField";
-import { cellKeymap } from "./cellKeys";
+import { openCellOf, openCellRangeOf, openCellTable, takeFocusRequest } from "./tableField";
+import { cellKeymap, openCell } from "./cellKeys";
 import { escapeCellInput, fillMissingCell } from "./tableEdit";
 import { bodyRows, cellRange } from "./tableModel";
 import { docText } from "./noteDoc";
-import { editTable, fromCell, openCellRange } from "./tableState";
+import { editTable, fromCell, openCellRange, type OpenCell } from "./tableState";
+import { imageInput, imageReceiver } from "./imageInput";
 
 /** 本体から写した書き換え（本体へ送り返さない） */
 const fromMain = Annotation.define<boolean>();
@@ -21,6 +23,17 @@ const editorsByMain = new WeakMap<EditorView, EditorView>();
 
 /** 開いているセルの書く部品（なければ null） */
 export const cellEditorOf = (main: EditorView): EditorView | null => editorsByMain.get(main) ?? null;
+
+/** ドロップやメニューから閉じたセルに添付するときも、そのセルを編集して本体の履歴に入れる。 */
+export function imageCellEditor(main: EditorView, target: OpenCell): EditorView | null {
+  if (!main.dom.isConnected || !main.dom.getClientRects().length || main.state.readOnly || !main.state.facet(imageReceiver)) return null;
+  const isTarget = () => {
+    const open = openCellOf(main.state);
+    return open?.tableFrom === target.tableFrom && open.row === target.row && open.col === target.col;
+  };
+  if (!isTarget()) flushSync(() => openCell(main, target.tableFrom, target, "end"));
+  return isTarget() ? cellEditorOf(main) : null;
+}
 
 /** 本体のキーのうち、セルの中でも本体で動かす CodeMirror の既定のキー（検索・元に戻す。⌘ / Ctrl と一緒の文字）。保存は文書の保存のキー（forwardedToMain） */
 const FORWARDED_KEYS = new Set(["f", "g", "z", "y"]);
@@ -67,6 +80,7 @@ function mirrorSelection(main: EditorView, update: ViewUpdate) {
 
 /** 開いているセルの中に書く部品を作る（中身は本体のそのセルの元の文字。足りないセルは空） */
 export function createCellEditor(main: EditorView, parent: HTMLElement): EditorView {
+  const receive = main.state.facet(imageReceiver);
   const range = openCellRangeOf(main.state);
   const text = range ? main.state.sliceDoc(range.from, range.to) : "";
   const sel = main.state.selection.main;
@@ -77,6 +91,7 @@ export function createCellEditor(main: EditorView, parent: HTMLElement): EditorV
       doc: text,
       selection: { anchor: local(sel.anchor), head: local(sel.head) },
       extensions: [
+        receive ? imageInput((view, input, at) => receive(view, input, at, true)) : [],
         EditorView.lineWrapping,
         // ピントが ⌘F の欄にあっても、当たった文字を選んだ範囲として見せる
         drawSelection(),
