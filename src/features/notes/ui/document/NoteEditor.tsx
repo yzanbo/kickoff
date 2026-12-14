@@ -15,6 +15,7 @@ import { placesOf } from "@/foundation/ui/commands";
 import { notesKeys } from "@/features/notes/ui/keys";
 import { useLatest } from "@/foundation/ui/hooks/useLatest";
 import { cx } from "@/foundation/ui/lib/cx";
+import { imageInput, readNoteClipboard, type ReceiveImages } from "./imageInput";
 import { previewDecorations } from "./previewDecorations";
 import { blockWidgets } from "./blockWidgets";
 import { cellEditorOf } from "./cellEditor";
@@ -37,6 +38,7 @@ export interface NoteEditorHandle {
   selectionRect: () => { left: number; top: number; width: number } | null;
   /** 選んでいる所を text に置き換える（選んでいなければカーソルの位置に入れる。⌘Z で戻せる）。見るだけの部品では null */
   insert: ((text: string) => void) | null;
+  pasteFromClipboard?: () => void;
   /** その行（1 から）を選んで真ん中に見せる（⌘K の「ノート内の文言」から開いたとき。行が足りなければ最後の行） */
   revealLine: (line: number) => void;
   /** 右クリックした所の項目（表のセルなら表の操作、Markdown の本文なら「表を入れる」）。メニューを開くときに 1 回読む */
@@ -65,6 +67,7 @@ interface Props {
   hidden?: boolean;
   /** 見るだけ（隠しファイル。選ぶ・コピー・⌘F だけ。作ったときだけ読む） */
   readOnly?: boolean;
+  receiveImages?: ReceiveImages;
   onChange: (text: string) => void;
   /** ⌘S */
   onSave: () => void;
@@ -114,12 +117,13 @@ const NOTE_KEY_PLACES = [...new Set([notesKeys.intoTableBelow, notesKeys.tableNe
  * 太字・取り消し線は返答の表示と同じ日本語向けの決まりで読む（cjkEmphasis.ts）。行を折り返し、Enter でリスト・引用を続ける（lang-markdown の決まり）。大きいので、ノートを開いたときに初めて読み込む（default export）
  * 右クリックは自前のメニュー（onContextMenu。チャットに追加・コピーなど）。
  */
-export default function NoteEditor({ initialValue, kind, preview, hidden = false, readOnly = false, onChange, onSave, handleRef, onContextMenu, onReady, linkOpener }: Props) {
+export default function NoteEditor({ initialValue, kind, preview, hidden = false, readOnly = false, receiveImages, onChange, onSave, handleRef, onContextMenu, onReady, linkOpener }: Props) {
   // 渡される関数は描くたびに変わるので、いつも最新を呼ぶ
   const handlers = useLatest({ onSave, onContextMenu, linkOpener });
   // 表などを置き換えて描く飾りの中身（React の部品）を、この木から描く関数
   const [portals] = useState(createWidgetPortals);
 
+  const receive = readOnly || kind === "text" ? undefined : receiveImages;
   const { host } = useCodeMirror({
     initialValue,
     onChange,
@@ -129,6 +133,7 @@ export default function NoteEditor({ initialValue, kind, preview, hidden = false
     extensions: () => [
       baseExtensions({ findPlaceholder: kind === "text" ? "このファイルを検索" : "このノートを検索", onSave: () => handlers.current.onSave(), places: NOTE_KEY_PLACES }),
       languageExtensions(kind),
+      receive ? imageInput(receive) : [],
       readOnly ? readOnlyExtensions : [],
       EditorView.lineWrapping,
       widgetPortalsFacet.of(portals),
@@ -179,6 +184,7 @@ export default function NoteEditor({ initialValue, kind, preview, hidden = false
           // 1 行の中なら選んだ幅の真ん中、行をまたげば選び始めの上
           return { left: start.left, top: start.top, width: end && end.top === start.top ? end.left - start.left : 0 };
         },
+        pasteFromClipboard: receive ? () => receive(v, readNoteClipboard()) : undefined,
         insert: readOnly
           ? null
           : (text) => {

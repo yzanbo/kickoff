@@ -17,6 +17,7 @@ interface NoteMenuSource {
   text: string;
   lines?: NoteLines | null;
   insert: ((text: string) => void) | null;
+  pasteFromClipboard?: () => void;
   copyAll?: string;
 }
 
@@ -104,6 +105,7 @@ export function useNoteEditMenu(
               editorItems: editor.current?.contextItems() ?? [],
               text: editor.current?.selectedText() ?? "",
               lines: editor.current?.selectedLines() ?? null,
+              pasteFromClipboard: editor.current?.pasteFromClipboard,
               insert: editor.current?.insert ?? null,
             }
           : { text: pageSelection, insert: null },
@@ -135,6 +137,7 @@ export function useNoteEditMenu(
           lines={shown.value.lines ?? null}
           onCut={insert ? () => insert("") : undefined}
           onPaste={insert ?? undefined}
+          pasteFromClipboard={shown.value.pasteFromClipboard}
         />
         <EditorItems groups={shown.value.editorItems} place="bottom" />
         {issue && (

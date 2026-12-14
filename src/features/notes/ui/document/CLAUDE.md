@@ -1,12 +1,12 @@
 # 開いたノート（`features/notes/ui/document`）
 
-開いたノートの見出し・編集の部品（CodeMirror）・Markdown で表示・HTML のページ。ノート全体は `../../CLAUDE.md`。
+ノート全体は `../../CLAUDE.md`。
 
 ## 地図
 
 | ファイル | 中身 |
 |---|---|
-| `NoteView`・`useNoteDocument`・`NoteEditor` | 枠・保存・表示の切り替え・編集の部品（下の飾りは Markdown 表示だけ） |
+| `NoteView`・`useNoteDocument`・`NoteEditor` | 枠・保存・表示の切り替え・編集の部品 |
 | `previewMarks`・`previewDecorations`・`inlineSyntax`・`InlineHtml` | 行の中の飾り（場所は `previewMarks`。中の HTML は返答と同じ処理） |
 | `previewRich.ts`・`mermaidBlocks.ts` | 数式と Mermaid を置き換えて描く |
 | `codeHighlight.tsx`・`codeBlocks.ts` | コードの塊の色（返答と同じ部品）とコードの見出し |
@@ -23,7 +23,7 @@
 
 - Markdown で表示は見た目だけ。書き換えるのは書いたとき・チェックボックスを押したときだけ。
 - 返答（`@/foundation/ui/markdown`）と同じ所を飾る。読み取り（lezer）は返答（micromark）と別物なので、ずれは `markdownParity.test.ts` に見本を足してノートで合わせる。
-- 表はカーソルが入っても表のまま。開いているセルだけ元の文字を書く部品にし、変更は本体の書き換えにして送る（履歴は本体の 1 本）。本体の選んだ範囲もセルに写す（行番号・選んだ文は本体から）。
+- 表はカーソルが入っても表のまま。開いているセルだけ元の文字を書く部品にし、変更は本体の書き換えにして送る（履歴は本体の 1 本）。本体の選んだ範囲もセルに写す。
 - 書き戻しは表の書き方に合わせる（詰めた表は書いた所だけ、そろえた表は見た目の幅でそろえたまま）。
 - 置き換えて描く物の中に、ほかの飾り（数式・図）を重ねない。
 - 外の画像の許可のボタンは同じホストの最初の 1 枚に（件数はノート全体。返答と同じ）。
@@ -35,3 +35,4 @@
 - セルの部品は layout effect で作ってピントを移す（隙にピントが外へ出ると閉じる）。開いている間は列の幅を固定。表の枠は `contain: inline-size`（本文を横に広げない）。
 - セルの右クリックは本体と同じメニュー（`editorContextMenuFacet`・`takeTableMenuTarget`）。⌘F の色は置き換えた所に出ないので、当たりのセルに印を付ける。
 - コードの色は遅れて届くので、前の色を動かして残す。
+- `imageInput.ts` で編集できる本文だけ画像を受ける。右クリックは文字も読む。
