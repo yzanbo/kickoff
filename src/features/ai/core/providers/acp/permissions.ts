@@ -2,7 +2,7 @@ import path from "node:path";
 import { asRecord } from "@shared/foundation/record";
 import { PLAN_MODE_DECLINED } from "@/features/ai/core/permissionMode";
 import { realPathLoose } from "@/foundation/core/system/paths";
-import type { GateCall, GateOutcome, ToolGate } from "@/features/ai/core/providers/types";
+import type { GateAsk, GateCall, GateOutcome, ToolGate } from "@/features/ai/core/providers/types";
 import type { ToolEndpoint } from "@/foundation/core/aiTools/host";
 import type { PermissionMode } from "@shared/settings/types";
 import type { PermissionOptionKind, RequestPermissionRequest, RequestPermissionResponse, ToolCall } from "./protocol";
@@ -67,9 +67,9 @@ export function optionFor(request: RequestPermissionRequest, outcome: GateOutcom
 const what = (call: ToolCall) => `「${(call.title ?? call.name ?? call.kind ?? "ツール").slice(0, 200)}」`;
 
 /** 権限モードの答え（Kickoff が覚えた呼び出しは聞き直さない。「このセッションの間は許す」を選ばれたら覚える） */
-async function byMode(deps: PermissionDeps, key: string, kind: "command" | "edit", call: GateCall, toolUseId: string): Promise<GateOutcome> {
+async function byMode(deps: PermissionDeps, key: string, kind: "command" | "edit", call: GateCall, ask: GateAsk): Promise<GateOutcome> {
   if (deps.remembered?.has(key)) return { allow: true };
-  const outcome = await deps.gate.byMode(kind, call, { toolUseId });
+  const outcome = await deps.gate.byMode(kind, call, ask);
   if (outcome.allow && outcome.forSession) deps.remembered?.add(key);
   return outcome;
 }
@@ -92,7 +92,7 @@ async function decideWrite(deps: PermissionDeps, call: ToolCall, shown: GateCall
   }
   const guarded = await deps.gate.guardWrites(paths, { toolUseId: id });
   if (guarded && !guarded.allow) return guarded;
-  return guarded ? { allow: true } : byMode(deps, `edit:${paths.join("\n")}`, "edit", shown, id);
+  return guarded ? { allow: true } : byMode(deps, `edit:${paths.join("\n")}`, "edit", shown, { toolUseId: id });
 }
 
 /** 頼まれたツールを守りと権限モードで決める */
@@ -106,15 +106,17 @@ async function decide(deps: PermissionDeps, call: ToolCall): Promise<GateOutcome
   if (mcp) {
     const endpoint = deps.tools.find((t) => t.name === mcp.server);
     if (endpoint?.autoAllow.includes(mcp.tool)) return { allow: true };
-    return byMode(deps, `mcp:${mcp.server}/${mcp.tool}`, "command", shown, id);
+    return byMode(deps, `mcp:${mcp.server}/${mcp.tool}`, "command", shown, { toolUseId: id });
   }
   // 外部 MCP は砂場で包んだシェルとは実行先が異なる。承認を覚えるときも呼び先ごとに分ける。
   if (call.name === "call_mcp_tool") {
     const { ServerName: server, ToolName: tool } = asRecord(call.rawInput);
-    const key = typeof server === "string" && typeof tool === "string"
-      ? `other:mcp:${JSON.stringify([server, tool])}`
-      : `other:mcp:${id}`;
-    return byMode(deps, key, "command", shown, id);
+    if (typeof server === "string" && typeof tool === "string") {
+      const key = `other:mcp:${JSON.stringify([server, tool])}`;
+      // 入力の description とは別に、ラッパーから得た呼び先をカードの見出しへ渡す。
+      return byMode(deps, key, "command", shown, { toolUseId: id, title: `MCP ${server} / ${tool}` });
+    }
+    return byMode(deps, `other:mcp:${id}`, "command", shown, { toolUseId: id });
   }
   if (call.kind === "execute") {
     const command = commandOf(call);
@@ -122,7 +124,7 @@ async function decide(deps: PermissionDeps, call: ToolCall): Promise<GateOutcome
     const guarded = await gate.guard(bash, { toolUseId: id });
     if (guarded) return guarded;
     if (deps.sandbox && deps.permissionMode === "plan") return { allow: true };
-    return byMode(deps, `execute:${command}`, "command", bash, id);
+    return byMode(deps, `execute:${command}`, "command", bash, { toolUseId: id });
   }
   if (call.kind && READ_KINDS.has(call.kind)) {
     for (const target of pathsOf(call)) {
@@ -133,7 +135,7 @@ async function decide(deps: PermissionDeps, call: ToolCall): Promise<GateOutcome
   }
   if (call.kind === "edit" || call.kind === "delete" || call.kind === "move") return decideWrite(deps, call, shown);
   // 種類の分からないツールは、コマンドと同じく権限モードに任せる
-  return byMode(deps, `other:${call.title ?? call.name ?? ""}`, "command", shown, id);
+  return byMode(deps, `other:${call.title ?? call.name ?? ""}`, "command", shown, { toolUseId: id });
 }
 
 /** 答えが断る選択肢か（止めた cancelled は断ったに数えない） */

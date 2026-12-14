@@ -74,6 +74,27 @@ test("Gemini（agy）の Lazy MCP: 図とノートは自動許可し、ほかの
   ]);
 });
 
+test("Gemini（agy）の外部 Lazy MCP: 引数が同じでもサーバーとツールを見出しで区別し、許可は呼び先ごとに覚える", async () => {
+  const agent = agyAgent();
+  const args = { description: "確認する" };
+  const answers = permissionAnswers(agent, agyPermission, [
+    agyMcpCall("m1", "catalog", "lookup", args),
+    agyMcpCall("m2", "catalog", "lookup", args),
+    agyMcpCall("m3", "archive", "lookup", args),
+    agyMcpCall("m4", "catalog", "preview", args),
+  ]);
+  const rec = recorder((approval) => approval.title === "MCP catalog / lookup"
+    ? { action: "allow_always" }
+    : { action: "deny", message: "" });
+  await guardedRun(geminiProvider({ spawn: agent.spawn }), agyParams(), rec.cb, new AbortController().signal);
+  assert.deepEqual(answers, ["allow-once", "allow-once", "reject-once", "reject-once"]);
+  assert.deepEqual(rec.approvals.map((a) => [a.title, a.toolName, a.input]), [
+    ["MCP catalog / lookup", "call_mcp_tool", args],
+    ["MCP archive / lookup", "call_mcp_tool", args],
+    ["MCP catalog / preview", "call_mcp_tool", args],
+  ]);
+});
+
 test("Gemini（agy）の守る置き場: 3 つの AI の設定の置き場と git のフック・設定は包んだ砂場で書かせず、ファイルの変更の頼みは Auto mode でもカードを出さずに理由を添えて断る", async () => {
   const agent = agyAgent();
   const answers = permissionAnswers(agent, agyPermission, [

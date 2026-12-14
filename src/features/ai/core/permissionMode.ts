@@ -39,6 +39,7 @@ export async function modeVerdict(ctx: ApprovalContext & { permissionMode: Permi
     kind: "permission",
     toolName: call.name,
     input: call.input,
+    ...(ask.title ? { title: ask.title } : {}),
     ...(ask.description ? { description: ask.description } : {}),
     canRemember: true,
     ...(ask.toolUseId ? { toolUseId: ask.toolUseId } : {}),

@@ -9,7 +9,7 @@ Agent Client Protocol で話す AI（Cursor の `agent acp`・Gemini の `agy ac
 
 ## 決まり
 - agy 1.5.30 の Lazy MCP は `call_mcp_tool` で届く。サーバー名が完全一致するコアのツール名と `Arguments`（JSON 文字列も可）を `updates.ts` で正規化する。定義ファイルの `read_file` は読み取りとして扱う。
-- コアの MCP は `autoAllow` が効く。外部のラッパーは権限モードに従い、計画モードで自動許可しない。承認を覚えるのはサーバーとツールの組ごと（`permissions.ts`）。
+- コアの MCP は `autoAllow` が効く。外部のラッパーは権限モードに従い、計画モードで自動許可しない。承認カードに呼び先を出し、サーバーとツールの組で許可を覚える。
 - CLI に保存した聞かずに動かす規則（`savedRulesProblem`）があれば始めず、見落として頼みなしに流す・書く呼び出しが動いたら止める（`unaskedExemptDirs`。`ask` も）。
 - 作業中の発言は次の指示で送る（`steer` 対応ならすぐ）。断った理由も次の指示で送り、その際に止まったツール（中身のない failed）は `SKIPPED_AFTER_REJECT` と出す。添付画像は `promptCapabilities.image` があれば image の塊でも渡す。
 - `ask`（名前付け・要約）は一時フォルダの新しい会話で聞き、消す API がなければ閉じるだけ（agy は `~/.gemini` に残る）。
