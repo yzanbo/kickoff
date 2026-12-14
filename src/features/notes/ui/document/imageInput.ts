@@ -2,7 +2,7 @@ import { Facet } from "@codemirror/state";
 import { EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import { noteFileKindOf } from "@shared/notes/fileKinds";
 import { alert, reportFailure } from "@/foundation/ui/kit/ask";
-import { PendingPaste } from "./pendingPaste";
+import { PasteQueue } from "./pendingPaste";
 
 // メニューではクリップボードを読む前に挿入先を覚える。キー操作の文字の貼り付けは CodeMirror に任せる。
 type ReceiveImages = (view: EditorView, input: Promise<File[] | string>, dropAt?: number, inCell?: boolean) => void;
@@ -53,13 +53,12 @@ export function imageInput(receive: ReceiveImages) {
 
 // 挿入先はエディタごとに管理する。ノートを閉じた後は、遅れて届いた画像をほかの本文に書き込まない。
 const pending = ViewPlugin.define(() => ({
-  pastes: new Set<PendingPaste>(),
+  queue: new PasteQueue(),
   update(update: ViewUpdate) {
-    if (update.docChanged) for (const paste of this.pastes) paste.map(update.changes);
+    if (update.docChanged) this.queue.map(update.changes);
   },
   destroy() {
-    for (const paste of this.pastes) paste.range = null;
-    this.pastes.clear();
+    this.queue.cancel();
   },
 }));
 
@@ -73,15 +72,13 @@ export function receiveImages(actions: ImageActions): ReceiveImages {
     const tracker = view.plugin(pending);
     if (!tracker) return;
     const { from, to } = view.state.selection.main;
-    const paste = new PendingPaste({ from: dropAt ?? from, to: dropAt ?? to });
-    tracker.pastes.add(paste);
     if (!view.hasFocus) view.focus();
-    void paste.run(input, {
+    void tracker.queue.run({ from: dropAt ?? from, to: dropAt ?? to }, input, {
       active: () => view.dom.isConnected && view.dom.getClientRects().length > 0 && !view.state.readOnly,
       save: actions.save,
       insert: (range, content) => actions.insert(view, range, content, inCell),
     }).then((errors) => {
       if (errors.length) void alert("画像を添付できませんでした", errors.join("\n"));
-    }, reportFailure("貼り付けられませんでした")).finally(() => tracker.pastes.delete(paste));
+    }, reportFailure("貼り付けられませんでした"));
   };
 }
