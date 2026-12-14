@@ -170,9 +170,11 @@ final class SocketServer {
   }
 
   /// 黙ったままの相手と、hello を送らない相手を切る（作業の列から定期に呼ぶ）
-  func expire(silence: TimeInterval) {
+  /// 黙った相手を切る（keep の役目は、合言葉を済ませていれば黙っても切らない）
+  func expire(silence: TimeInterval, keep: String) {
     let now = ProcessInfo.processInfo.systemUptime
     for client in Array(clients.values) {
+      if client.authenticated && client.role == keep { continue }
       let limit = client.authenticated ? silence : Self.helloTimeout
       if now - (client.authenticated ? client.lastHeard : client.connectedAt) > limit {
         log("応答のない相手を切った: \(client.role)")

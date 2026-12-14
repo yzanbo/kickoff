@@ -41,7 +41,9 @@ extension Recorder {
       }
       rebuild(cause: "device_lost")
     }
-    server.expire(silence: options.timings.clientSilence)
+    // メインは黙っても切らない（⌘Q などの確かめのダイアログを前のウィンドウなしで出すと、閉じるまでメインのタイマーが止まる。
+    // メインがいなくなったら録音を止めるので、切ると「やめる」を選んでも止まってしまう）。メインが終われば、ソケットが閉じて分かる
+    server.expire(silence: options.timings.clientSilence, keep: "main")
     if let since = disconnectedSince, uptime - since >= options.timings.disconnect {
       // Kickoff が閉じた・落ちた・固まった（30 秒黙ってメインが切られた）ら、そこまでを保存して止める
       stop("disconnected")
