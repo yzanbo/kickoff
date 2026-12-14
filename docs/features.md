@@ -237,7 +237,7 @@
 | CHT-029 | 作業中の行（段階の文と経過時間） | conversation | M |
 | CHT-030 | 作業中の行に今回の実行の選択 | conversation | M |
 | CHT-031 | 長く動きのない作業を知らせる | chat | T:stall |
-| CHT-032 | ToDo のピルと一覧 | conversation | M |
+| CHT-032 | 5 つの AI の ToDo（5 状態）をピルと一覧に出し、できなかった項目は持ち越して手で「直すよう頼む」「できたにする」「戻す」「隠す」を行い、AI 切り替え時も引き継ぐ | conversation | T:todoList,todoListFailed,todoChipModel,todoHandoff,M |
 | CHT-033 | コンテキストの使用率メーター | compact | M |
 
 ### 指示・検索・文の操作・動き

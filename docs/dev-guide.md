@@ -60,10 +60,11 @@
 - **Codex の更新確認**:
   - `codex app-server generate-ts --out <dir>`（`--experimental` 含む）を控えた旧出力と `diff -rq` で比べ、変化があれば `protocol.ts` を直す。
   - 砂場では `~/.codex` の DB を開けないため、空の一時フォルダを `CODEX_HOME` にして `codex app-server -c '…'` で設定名を確認する（信頼は `-c 'projects={"パス"={trust_level="trusted"}}'`。`codex debug app-server send-message-v2` は `-c` を内部に渡さない）。
-  - `fixture:seed` → `dev:fixture` で、守りを弱める `.codex/config.toml` を置いた作業場所にて Auto mode と毎回聞くの 2 チャットを使い、外への書き込み・`.codex` / `.agents` / `.git/hooks` 書き込み・作業中送信・MCP（`auto: false` のブラウザ操作）・計画ツール（`[tools.update_plan]`）を流す。証拠は `~/.codex/sessions` の rollout（`approvals_reviewer`・断り文・`service_tier`）を見る（`GET /api/chats/:id?after=0` は 400 になる点に注意）。
+  - `fixture:seed` → `dev:fixture` で、守りを弱める `.codex/config.toml` を置いた作業場所にて Auto mode と毎回聞くの 2 チャットを使い、外への書き込み・`.codex` / `.agents` / `.git/hooks` 書き込み・作業中送信・MCP（`auto: false` のブラウザ操作）・計画ツール（`[tools.update_plan]` が通り `turn/plan/updated` で ToDo がピルに届くこと）を流す。証拠は `~/.codex/sessions` の rollout（`approvals_reviewer`・断り文・`service_tier`）を見る（`GET /api/chats/:id?after=0` は 400 になる点に注意）。
   - `~/.codex/models_cache.json` の `supportedReasoningEfforts`・`serviceTiers` を `/api/providers/codex/models` と照合し、新しい推論の深さがあれば `EFFORT_LEVELS` と `EFFORT_LABELS` に足す。
 - **`agy`（Antigravity CLI）の更新確認**:
-  - `fixture:seed` → `dev:fixture`（API は `--fixture` で 4319）で、① 初期化応答、② 権限の頼み（`POST /api/approvals/:id`）、③ 続き（`quit-dev.mjs --fixture` で再起動し同じ会話 ID で継続。`DELETE /api/chats/:id/reconnect` は接続待ち取消用で再接続不可）、④ 作業中送信（`when: "now"` で `told`）、⑤ 砂場外書き込み拒否、⑥ 設定保護（`touch ~/.gemini/antigravity-cli/settings.json` と `~/.gemini/config/config.json` の拒否）の 6 項目を確かめる。
+  - `fixture:seed` → `dev:fixture`（API は `--fixture` で 4319）で次の 7 項目を確かめる: ① 初期化応答、② 権限の頼み（`POST /api/approvals/:id`）、③ 続き（`quit-dev.mjs --fixture` で再起動し同じ会話 ID で継続。`DELETE /api/chats/:chatId/reconnect` は接続待ち取消用）。
+    ④ 作業中送信（`when: "now"` で `told`）、⑤ 砂場外書き込み拒否、⑥ 設定保護（`~/.gemini/antigravity-cli/settings.json`・`~/.gemini/config/config.json` 拒否）、⑦ ToDo（`update_steps` の更新がピルに届くこと）。
   - 砂場内の `agy acp` は PTY を作れずコマンドが動かないため、実機確認は `dev:fixture` を使う。Gemini の週の枠が尽きたときは `options.model: "claude-sonnet-5-5"` を使う（`-low` 付きは Kickoff では効かない）。
   - 保存済み許可規則ガード（`src/features/ai/core/providers/gemini/rules.ts`・`src/features/ai/core/providers/acp/unasked.ts`）の確認は、利用者の `~/.gemini` を触らず `--gemini-dir <一時フォルダ>` を差し込む PATH ラッパーで `tsx` 実行する（作業フォルダは `$TMPDIR` 外に置く）。更新時は `~/.gemini/antigravity-cli/log/cli-*.log` の `applyUserSettings`・`CLI settings initialized`・`ApplyProjectPermissionGrants` と、本体 `strings` の `~/.gemini/` パス一覧を確認する。
 - **Claude 自動圧縮の再現と文脈量の計測**:

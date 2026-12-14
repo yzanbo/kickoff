@@ -19,14 +19,13 @@
 - 承認の SQL・依頼は全文。質問は 1 問ずつ。拒否の理由は「その他」と同じ欄。書きかけは `approvalDraftStore` に残す。
 
 ## 落とし穴
-- `ChatScreen` と殻は記録を読まない（隠れている間も殻ごと描き直す）。`ChatColumn` は `Activity` の hidden で止め（ノートのチャット・別ウィンドウは除く）、`resting` で外す（作業中・`keepAlive` を除く。戻す値は `timelineView`）。
-- 項目は 1 つずつ `.timeline-row`（`content-visibility` の単位）。仮想スクロールの外は測った高さか見積もりの箱。選択中・ピントのある・書く欄のある行は残す。
-- 読み足しは読んだ範囲の頭の手前から（端だと慣性が止まる）。位置はスクロールアンカーに任せ、scrollTop 0 で前に増えたときだけ直す。
-- 付いていきは大きさの知らせで（`scrollHeight` を毎フレーム読まない）。上へ戻す操作は先に付いていきをやめる（`holdUp`）。
-- 途中の文を消すときは知らせずに世代を進め、記録の差し替えで `streamGen` を進める（確定と消えを 1 回で描く）。
-- 書きかけで補う印・HTML のタグは表示と同じ判定（`cjkFlanking`・`htmlAllowlist`）。
-- 動いているかは最後に届いた時刻（`stall.ts`）。中断は裏の作業も止まると確かめてから。
-- ToDo は会話が替わると番号が振り直るので前の分を締める。指示の一覧は `promptListOf` 1 回で作る。
+- `ChatScreen` と殻は記録を読まない。`ChatColumn` は `Activity` の hidden で止め、`resting` で外す（戻す値は `timelineView`）。
+- 項目は `.timeline-row`（`content-visibility` 単位）。選択中・ピント・書く欄のある行は残す。
+- 読み足しは範囲の手前から。位置はスクロールアンカーに任せ、scrollTop 0 増加時だけ直す。
+- 付いていきは大きさの知らせで（上へ戻す操作は `holdUp`）。
+- 途中の文を消すときは `streamGen` を進める。補う印・HTML タグは表示と同じ判定（`cjkFlanking`・`htmlAllowlist`）。
+- 動いているかは最後の時刻（`stall.ts`）。中断は裏の作業も止まると確かめてから。
+- ToDo（`todo/`・計算は `@shared/chat/todoList*` と `todoChipModel.ts`）は 5 状態で、`cancelled` を数から外し、未解決の `failed` は持ち越して手で「直すよう頼む」「できたにする」「戻す」「隠す」を行える。指示一覧は `promptListOf` 1 回。
 - 検索の印は描いた行だけに CSS Custom Highlight API で付ける（DOM を書き換えない）。正規表現はコアで流さない。
 - 区切りより前の行は `PastWorkplace`（そのときの作業場所から開く）。
 - テスト: `ui/**/*.test.ts`（索引＋末尾は `chatLogDigest.test.ts`）。
