@@ -15,14 +15,15 @@ import { placesOf } from "@/foundation/ui/commands";
 import { notesKeys } from "@/features/notes/ui/keys";
 import { useLatest } from "@/foundation/ui/hooks/useLatest";
 import { cx } from "@/foundation/ui/lib/cx";
-import { imageInput, imageReceiver, readNoteClipboard, receiveImages, type ImageActions } from "./imageInput";
+import { imageInput, readNoteClipboard, receiveImages, type ImageActions } from "./imageInput";
 import { previewDecorations } from "./previewDecorations";
 import { blockWidgets } from "./blockWidgets";
-import { cellEditorOf, imageCellEditor } from "./cellEditor";
+import { cellEditorOf, prepareCellPaste } from "./cellEditor";
 import { codeHighlight } from "./codeHighlight";
 import { linkPopover, noteLinkOpenerFacet, type NoteLinkOpener } from "./linkPopover";
 import { insertTable, tableMenuItems } from "./tableActions";
-import { editorContextMenuFacet, openCellOf, setTableMenuTarget, tableMenuTarget, takeTableMenuTarget, type EditorMenuItem } from "./tableField";
+import { editorContextMenuFacet, type EditorMenuItem } from "./tableField";
+import type { OpenCell } from "./tableState";
 import { previewRich } from "./previewRich";
 import type { NoteLines } from "./noteAttachment";
 import { NOTE_MARKDOWN_EXTENSIONS } from "./noteMarkdown";
@@ -38,11 +39,11 @@ export interface NoteEditorHandle {
   selectionRect: () => { left: number; top: number; width: number } | null;
   /** 選んでいる所を text に置き換える（選んでいなければカーソルの位置に入れる。⌘Z で戻せる）。見るだけの部品では null */
   insert: ((text: string) => void) | null;
-  prepareClipboardPaste?: () => () => void;
+  prepareClipboardPaste?: (target: OpenCell | null) => () => void;
   /** その行（1 から）を選んで真ん中に見せる（⌘K の「ノート内の文言」から開いたとき。行が足りなければ最後の行） */
   revealLine: (line: number) => void;
   /** 右クリックした所の項目（表のセルなら表の操作、Markdown の本文なら「表を入れる」）。メニューを開くときに 1 回読む */
-  contextItems: () => EditorMenuGroup[];
+  contextItems: (target: OpenCell | null) => EditorMenuGroup[];
 }
 
 /** 編集の部品が右クリックのメニューに足す項目の組 */
@@ -74,7 +75,7 @@ interface Props {
   /** 外から動かす API を入れる入れ物 */
   handleRef?: MutableRefObject<NoteEditorHandle | null>;
   /** 本文の右クリック（画面の位置。ノートの右クリックのメニューを開く） */
-  onContextMenu?: (at: { x: number; y: number }) => void;
+  onContextMenu?: (at: { x: number; y: number }, target: OpenCell | null) => void;
   /** 作り終えた（外から動かす API が使えるようになった。頼まれていた行へ移るのに使う） */
   onReady?: () => void;
   /** リンクの行き先の説明と開き方（Markdown 表示のリンクのポップオーバー・⌘ ＋クリック） */
@@ -138,7 +139,7 @@ export default function NoteEditor({ initialValue, kind, preview, hidden = false
       EditorView.lineWrapping,
       widgetPortalsFacet.of(portals),
       // 表のセルの右クリックも、ノートの右クリックのメニューで開く
-      editorContextMenuFacet.of((at) => handlers.current.onContextMenu?.(at)),
+      editorContextMenuFacet.of((at, target) => handlers.current.onContextMenu?.(at, target)),
       // リンクの開き方はいつも最新の画面のものを使う（ノートの一覧が変われば、行き先があるかも変わる）
       noteLinkOpenerFacet.of({
         describe: (href) => handlers.current.linkOpener?.describe(href) ?? { label: href, problem: null },
@@ -148,13 +149,11 @@ export default function NoteEditor({ initialValue, kind, preview, hidden = false
       EditorView.contentAttributes.of({ "aria-label": readOnly ? `${EDITOR_LABELS[kind]}（見るだけ）` : EDITOR_LABELS[kind] }),
       // 右クリックは自前のメニュー（選んだ範囲はそのまま残す）
       EditorView.domEventHandlers({
-        contextmenu: (e, view) => {
+        contextmenu: (e) => {
           const open = handlers.current.onContextMenu;
           if (!open) return false;
           e.preventDefault();
-          // 本文の右クリック（表のセルでない）
-          setTableMenuTarget(view, null);
-          open({ x: e.clientX, y: e.clientY });
+          open({ x: e.clientX, y: e.clientY }, null);
           return true;
         },
       }),
@@ -184,28 +183,14 @@ export default function NoteEditor({ initialValue, kind, preview, hidden = false
           // 1 行の中なら選んだ幅の真ん中、行をまたげば選び始めの上
           return { left: start.left, top: start.top, width: end && end.top === start.top ? end.left - start.left : 0 };
         },
-        prepareClipboardPaste: receive ? () => {
-          const target = tableMenuTarget(v);
-          if (!target) return () => receive(v, readNoteClipboard());
-          const open = openCellOf(v.state);
-          const selection = open?.tableFrom === target.tableFrom && open.row === target.row && open.col === target.col
-            ? cellEditorOf(v)?.state.selection : undefined;
-          const doc = v.state.doc;
-          return () => {
-            const cell = v.state.doc === doc ? imageCellEditor(v, target) : null;
-            if (!cell) return;
-            if (selection) cell.dispatch({ selection });
-            cell.state.facet(imageReceiver)?.(cell, readNoteClipboard());
-          };
-        } : undefined,
+        prepareClipboardPaste: receive ? (target) => target ? prepareCellPaste(v, target) : () => receive(v, readNoteClipboard()) : undefined,
         insert: readOnly
           ? null
           : (text) => {
               v.dispatch(v.state.replaceSelection(text), { scrollIntoView: true, userEvent: "input.paste" });
               v.focus();
             },
-        contextItems: () => {
-          const target = takeTableMenuTarget(v);
+        contextItems: (target) => {
           // 見るだけの部品は表を書き換える項目を出さない
           if (readOnly) return [];
           if (target) return [{ place: "top", label: "表", items: tableMenuItems(v, target) }];

@@ -5,6 +5,7 @@ import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { IssueFromTextItem } from "@/features/github/ui";
 import type { NoteLines } from "./noteAttachment";
 import type { EditorMenuGroup, NoteEditorHandle } from "./NoteEditor";
+import type { OpenCell } from "./tableState";
 import { canOpenExternal, openExternal } from "@/foundation/ui/external/native";
 
 /**
@@ -67,6 +68,7 @@ export function useNoteEditMenu(
   issue?: { projectId: number; body: () => string },
 ): {
   open: (at: { x: number; y: number }, pageSelection?: string) => void;
+  openEditor: (at: { x: number; y: number }, target: OpenCell | null) => void;
   openFor: (at: { x: number; y: number }, source: NoteMenuSource) => void;
   element: ReactNode;
 } {
@@ -95,21 +97,20 @@ export function useNoteEditMenu(
     },
     { key: "path", label: "パスをチャットに追加", title: (name) => `このノートのファイルのフルパスを、${name}の入力欄に足します`, run: (target) => target.addPath() },
   ];
+  // 引用する文やセルの貼り付け先はメニューが開いた時点で覚える。
+  const openEditor = (at: { x: number; y: number }, target: OpenCell | null) => {
+    const current = editor.current;
+    menu.openAt(at, {
+      pasteFromClipboard: current?.prepareClipboardPaste?.(target),
+      editorItems: current?.contextItems(target) ?? [],
+      text: current?.selectedText() ?? "",
+      lines: current?.selectedLines() ?? null,
+      insert: current?.insert ?? null,
+    });
+  };
   return {
-    // 開いたときに選んでいた文を覚える（メニューを押すまでに選択が変わっても、開いたときの文を使う）
-    open: (at, pageSelection) =>
-      menu.openAt(
-        at,
-        pageSelection === undefined
-          ? {
-              pasteFromClipboard: editor.current?.prepareClipboardPaste?.(),
-              editorItems: editor.current?.contextItems() ?? [],
-              text: editor.current?.selectedText() ?? "",
-              lines: editor.current?.selectedLines() ?? null,
-              insert: editor.current?.insert ?? null,
-            }
-          : { text: pageSelection, insert: null },
-      ),
+    open: (at, pageSelection) => pageSelection === undefined ? openEditor(at, null) : menu.openAt(at, { text: pageSelection, insert: null }),
+    openEditor,
     openFor: (at, source) => menu.openAt(at, source),
     element: shown && (
       <PopupMenu at={shown.at} label="ノートの本文の操作" onClose={menu.close}>

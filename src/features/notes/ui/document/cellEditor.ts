@@ -14,7 +14,7 @@ import { escapeCellInput, fillMissingCell } from "./tableEdit";
 import { bodyRows, cellRange } from "./tableModel";
 import { docText } from "./noteDoc";
 import { editTable, fromCell, openCellRange, type OpenCell } from "./tableState";
-import { imageInput, imageReceiver } from "./imageInput";
+import { imageInput, imageReceiver, readNoteClipboard } from "./imageInput";
 
 /** 本体から写した書き換え（本体へ送り返さない） */
 const fromMain = Annotation.define<boolean>();
@@ -27,12 +27,25 @@ export const cellEditorOf = (main: EditorView): EditorView | null => editorsByMa
 /** ドロップやメニューから閉じたセルに添付するときも、そのセルを編集して本体の履歴に入れる。 */
 export function imageCellEditor(main: EditorView, target: OpenCell): EditorView | null {
   if (!main.dom.isConnected || !main.dom.getClientRects().length || main.state.readOnly || !main.state.facet(imageReceiver)) return null;
-  const isTarget = () => {
-    const open = openCellOf(main.state);
-    return open?.tableFrom === target.tableFrom && open.row === target.row && open.col === target.col;
-  };
+  const isTarget = () => sameCell(openCellOf(main.state), target);
   if (!isTarget()) flushSync(() => openCell(main, target.tableFrom, target, "end"));
   return isTarget() ? cellEditorOf(main) : null;
+}
+
+function sameCell(open: OpenCell | null, target: OpenCell): boolean {
+  return open?.tableFrom === target.tableFrom && open.row === target.row && open.col === target.col;
+}
+
+/** メニューにピントが移るとセルが閉じるので、開き直すときに選択範囲を戻す。 */
+export function prepareCellPaste(main: EditorView, target: OpenCell): () => void {
+  const doc = main.state.doc;
+  const selection = sameCell(openCellOf(main.state), target) ? cellEditorOf(main)?.state.selection : undefined;
+  return () => {
+    const cell = main.state.doc === doc ? imageCellEditor(main, target) : null;
+    if (!cell) return;
+    if (selection) cell.dispatch({ selection });
+    cell.state.facet(imageReceiver)?.(cell, readNoteClipboard());
+  };
 }
 
 /** 本体のキーのうち、セルの中でも本体で動かす CodeMirror の既定のキー（検索・元に戻す。⌘ / Ctrl と一緒の文字）。保存は文書の保存のキー（forwardedToMain） */

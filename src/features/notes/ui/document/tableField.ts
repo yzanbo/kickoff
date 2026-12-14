@@ -61,8 +61,9 @@ export function dispatchOpeningCell(main: EditorView, ...specs: TransactionSpec[
 /** ピントを移す頼みを受け取る（あれば true。受け取ったら消す） */
 export const takeFocusRequest = (main: EditorView) => focusRequests.delete(main);
 
-/** 編集の部品の右クリックのメニューを開く関数（表のセルの右クリックから呼ぶ。本体の右クリックは NoteEditor が受ける） */
-export const editorContextMenuFacet = Facet.define<(at: { x: number; y: number }) => void, ((at: { x: number; y: number }) => void) | null>({
+/** 表の操作と貼り付けが、同じ右クリック先のセルを使う。 */
+type OpenCellMenu = (at: { x: number; y: number }, target: OpenCell) => void;
+export const editorContextMenuFacet = Facet.define<OpenCellMenu, OpenCellMenu | null>({
   combine: (values) => values[0] ?? null,
 });
 
@@ -70,18 +71,4 @@ export const editorContextMenuFacet = Facet.define<(at: { x: number; y: number }
 export interface EditorMenuItem {
   label: string;
   run: () => void;
-}
-
-/** 右クリックした表のセル（メニューを開くときに 1 回だけ読む） */
-const menuTargets = new WeakMap<EditorView, OpenCell>();
-
-export const setTableMenuTarget = (main: EditorView, target: OpenCell | null) => void (target ? menuTargets.set(main, target) : menuTargets.delete(main));
-
-export const tableMenuTarget = (main: EditorView): OpenCell | null => menuTargets.get(main) ?? null;
-
-/** 右クリックした表のセルを受け取る（受け取ったら消す。表の外の右クリックなら null） */
-export function takeTableMenuTarget(main: EditorView): OpenCell | null {
-  const target = menuTargets.get(main) ?? null;
-  menuTargets.delete(main);
-  return target;
 }

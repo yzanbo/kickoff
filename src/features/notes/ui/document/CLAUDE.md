@@ -33,6 +33,6 @@
 - HTML のノートのページは srcdoc（sandbox は `allow-same-origin` だけ。中のキーは `HtmlFrame` が渡し直す）。Word などは閉じた枠（`officeFrame`。部品が `innerHTML` で書く）、Excel は保存で消える部品があれば見るだけ。
 - 行をまたいで置き換える飾りは StateField で出し、描いたあとに `requestMeasure`。portal の key は要素ごとに変えない。
 - セルの部品は layout effect で作ってピントを移す（隙にピントが外へ出ると閉じる）。開いている間は列の幅を固定。表の枠は `contain: inline-size`（本文を横に広げない）。
-- セルの右クリックは本体と同じメニュー（`editorContextMenuFacet`・`takeTableMenuTarget`）。⌘F の色は置き換えた所に出ないので、当たりのセルに印を付ける。
+- 右クリックのセルは `editorContextMenuFacet` でメニューに渡す。⌘F の当たりはセルに印を付ける。
 - コードの色は遅れて届くので、前の色を動かして残す。
 - 画像はデコードしてから添付する。`pendingPaste.ts` で本文・セルの位置を追い、相対パスを操作順に入れる。

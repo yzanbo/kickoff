@@ -6,7 +6,7 @@ import { openNoteLink } from "./linkPopover";
 import { createCellEditor, destroyCellEditor, imageCellEditor } from "./cellEditor";
 import { imageFiles, imageReceiver } from "./imageInput";
 import { openCell } from "./cellKeys";
-import { editorContextMenuFacet, setTableMenuTarget } from "./tableField";
+import { editorContextMenuFacet } from "./tableField";
 import type { CellAddress } from "./tableModel";
 
 /** 描いている表の様子（編集の部品と、この表で開いているセル） */
@@ -52,8 +52,7 @@ function TableCell({ node, children, ...props }: CellProps) {
     if (!openMenu) return;
     e.preventDefault();
     e.stopPropagation();
-    setTableMenuTarget(view, { tableFrom: view.posAtDOM(e.currentTarget), row, col });
-    openMenu({ x: e.clientX, y: e.clientY });
+    openMenu({ x: e.clientX, y: e.clientY }, { tableFrom: view.posAtDOM(e.currentTarget), row, col });
   };
   if (open && open.row === row && open.col === col) {
     return (

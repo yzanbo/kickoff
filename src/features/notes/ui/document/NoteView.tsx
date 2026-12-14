@@ -242,7 +242,7 @@ function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, a
                     onChange={doc.setText}
                     onSave={save}
                     handleRef={editor}
-                    onContextMenu={editMenu.open}
+                    onContextMenu={editMenu.openEditor}
                     onReady={revealSoon}
                     linkOpener={links.opener}
                   />
