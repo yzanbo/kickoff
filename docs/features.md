@@ -590,11 +590,11 @@
 ### AI の設定
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| CODE-053 | ツールパネルの「AI の設定」に各 AI の管理者・このプロジェクト・すべてのプロジェクトの設定を表と実物から並べる（共通にも出す・Mac だけ） | aiConfig | T:aiConfig/core/scan,M |
-| CODE-054 | AI の設定を開いて保存する（形式の誤りを保存前に知らせる・CLI が書くファイルは変えた所だけ重ねる・いつ効くかを知らせる） | aiConfig | T:aiConfig/core/merge,aiConfig/core/routes,M |
-| CODE-055 | すべてのプロジェクト・管理者の分の秘密の値を名前と値の形で伏せて出し、押したとき・カーソルがあるときだけ見せる（AI に渡す道は伏せ字・コピーは本物） | aiConfig | T:shared/aiConfig/secrets,M |
-| CODE-056 | 保存と削除の前の中身を AI の読めない置き場に残し（20 件・30 日・初めの中身）、違いを見て戻せる（このプロジェクトの削除はゴミ箱・リンクはリンクだけ消す） | aiConfig | T:aiConfig/core/snapshots,aiConfig/core/routes,M |
-| CODE-057 | 外からの変更を見張って反映し、信頼の確かめ・AI のツール `open_ai_config` から AI の設定のタブで開く | aiConfig | T:aiConfig/core/routes,M |
+| CODE-053 | ツールパネルの「AI の設定」に各 AI の管理者・このプロジェクト・すべてのプロジェクトの設定を表と実物から並べる（共通にも出す・Mac だけ） | aiConfig | T:aiConfig/core/scan,aiConfig/ui/aiConfigModel,M |
+| CODE-054 | AI の設定を開いて保存する（形式の誤りを保存前に知らせる・CLI が書くファイルは変えた所だけ重ねる・いつ効くかを知らせる） | aiConfig | T:aiConfig/core/merge,aiConfig/core/routes,aiConfig/ui/validateSyntax,M |
+| CODE-055 | すべてのプロジェクト・管理者の分の秘密の値を名前と値の形で伏せて出し、押したとき・カーソルがあるときだけ見せる（AI に渡す道は伏せ字・コピーは本物） | aiConfig | T:shared/aiConfig/secrets,aiConfig/ui/secretMaskModel,codePick,M |
+| CODE-056 | 保存と削除の前の中身を AI の読めない置き場に残し（20 件・30 日・初めの中身）、違いを見て戻せる（このプロジェクトの削除はゴミ箱・リンクはリンクだけ消す） | aiConfig | T:aiConfig/core/snapshots,aiConfig/core/routes,aiConfig/ui/aiConfigModel,M |
+| CODE-057 | 外からの変更を見張って反映し、信頼の確かめ・AI のツール `open_ai_config` から AI の設定のタブで開く | aiConfig | T:aiConfig/core/routes,aiConfig/ui/viewDescriber,trustFileOpener,M |
 
 ### 変更とコミット・右の欄
 | ID | 機能 | 持ち主 | 確かめ方 |
