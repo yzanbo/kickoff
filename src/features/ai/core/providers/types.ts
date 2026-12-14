@@ -5,7 +5,7 @@ import type { ProviderAuth } from "./keys";
 import type { ProviderCliStatus, SlashCommandOption, EffortDefault, ModelOption } from "@shared/ai/types";
 import type { ProviderUsage, SpendingNote } from "@shared/ai/usage";
 import type { ApprovalKind, ApprovalReply, RememberScope } from "@shared/ai/approvals";
-import type { AgentEvent, CommandOutput, SubagentInfo, ApiRetryInfo, BackgroundState } from "@shared/ai/turnEvents";
+import type { AgentEvent, CommandOutput, SubagentInfo, ApiRetryInfo, BackgroundState, TodoUpdate } from "@shared/ai/turnEvents";
 import type { McpServerStatus } from "@shared/ai/mcpStatus";
 import type { EffortLevel, PermissionMode, ProviderId } from "@shared/settings/types";
 
@@ -390,6 +390,8 @@ export interface ProviderCallbacks {
   preCompactSent?(uuid: string): void;
   /** 圧縮前指示の合図のあと、裏の作業の終わりだけを待って止まったので、圧縮を走らせる発言（preCompact.nudge）を足した（記録はコアが残す） */
   preCompactNudged?(uuid: string): void;
+  /** AI が知らせた ToDo 一覧（Claude Code 以外の AI。コアが重ね・重複排除して todo_snapshot として記録に残す） */
+  todos?(update: TodoUpdate): void;
 }
 
 export interface ProviderTurnResult {

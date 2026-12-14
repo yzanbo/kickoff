@@ -1,0 +1,72 @@
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import { nextTodoSnapshot, type StoredTodoSnapshot } from "./todoSnapshot";
+
+test("nextTodoSnapshot: 初回の空一覧と直前と同じ一覧は書かず、正規化した写しだけを返す", () => {
+  assert.equal(nextTodoSnapshot(undefined, { session_id: "s1", items: [] }), null);
+
+  const first = nextTodoSnapshot(undefined, {
+    session_id: "s1",
+    items: [
+      { id: "", content: "調べる", status: "done" as never, description: "  詳細  " },
+      { id: "2", content: "直す", status: "blocked" as never, description: "   " },
+    ],
+    explanation: "  最初の方針  ",
+  });
+  assert.deepEqual(first, {
+    items: [
+      { id: null, content: "調べる", status: "completed", description: "詳細" },
+      { id: "2", content: "直す", status: "failed" },
+    ],
+    explanation: "最初の方針",
+  });
+
+  // 同じ中身（表記違いの別名を含む）は記録を増やさない
+  assert.equal(
+    nextTodoSnapshot(first!, {
+      session_id: "s1",
+      items: [
+        { id: null, content: "調べる", status: "completed", description: "詳細" },
+        { id: "2", content: "直す", status: "failed" },
+      ],
+      explanation: "最初の方針",
+    }),
+    null,
+  );
+});
+
+test("nextTodoSnapshot: merge が真なら前の写しへ id・文で重ね、偽で空になれば空一覧を返す", () => {
+  const prev: StoredTodoSnapshot = {
+    items: [
+      { id: "a", content: "読む", status: "in_progress", description: "先頭から" },
+      { id: null, content: "書く", status: "pending" },
+    ],
+    explanation: "作業中",
+  };
+  const merged = nextTodoSnapshot(prev, {
+    session_id: "s1",
+    merge: true,
+    items: [
+      { id: "a", content: "", status: "completed" },
+      { id: "b", content: "確かめる", status: "inProgress" as never },
+      { id: null, content: "書く", status: "skipped" as never },
+    ],
+  });
+  assert.deepEqual(merged, {
+    items: [
+      { id: "a", content: "読む", status: "completed", description: "先頭から" },
+      { id: null, content: "書く", status: "cancelled" },
+      { id: "b", content: "確かめる", status: "in_progress" },
+    ],
+    explanation: "作業中",
+  });
+
+  // merge で何も変わらなければ null
+  assert.equal(
+    nextTodoSnapshot(merged!, { session_id: "s1", merge: true, items: [{ id: "a", content: "読む", status: "completed" }] }),
+    null,
+  );
+
+  // すでに写しがある状態から丸ごと空になったら空一覧を残す
+  assert.deepEqual(nextTodoSnapshot(merged!, { session_id: "s1", items: [] }), { items: [] });
+});

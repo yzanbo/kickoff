@@ -1,4 +1,5 @@
-// AI の実行が出す記録（AgentEvent）と、知らせる途中の様子（サブエージェント・コマンドの出力・通信の再試行・裏の作業）。型のみ
+// AI の実行が出す記録（AgentEvent）と、知らせる途中の様子（サブエージェント・コマンドの出力・通信の再試行・裏の作業・ToDo 一覧）。型のみ
+import type { TodoStatus } from "./todoStatus";
 
 /**
  * AI の実行が出す記録（プロバイダーが出す 9 種類。effort の予定だけはコアが作業の始めに残す。チャットの記録 chat_events にこの形のまま残る。
@@ -91,4 +92,22 @@ export interface BackgroundTask {
 export interface BackgroundState {
   tasks: BackgroundTask[];
   replied: boolean;
+}
+
+/** プロバイダーが知らせる ToDo 一覧の 1 項目（コアが重ね・重複排除して todo_snapshot に残す） */
+export interface TodoSnapshotItem {
+  id: string | null;
+  content: string;
+  status: TodoStatus;
+  description?: string;
+}
+
+/** プロバイダーからコアへ渡す ToDo 一覧の知らせ（AgentEvent には足さず、この形で渡す） */
+export interface TodoUpdate {
+  session_id: string;
+  items: TodoSnapshotItem[];
+  /** true なら同じ会話の直前の一覧に id（なければ文）で重ね、false・省略なら丸ごと置き換える */
+  merge?: boolean;
+  /** 計画全体の説明（Codex の turn/plan/updated など） */
+  explanation?: string;
 }

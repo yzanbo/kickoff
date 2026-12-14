@@ -8,7 +8,7 @@ import { flag, optionalId } from "@/foundation/core/http/zodParts";
 import { chatTranscript } from "@/features/chat/core/transcript";
 import { workdirOf } from "@/features/chat/core/workdir";
 import { trashChat } from "@/features/chat/core/sessions/chatTrash";
-import type { ChatEvent } from "@shared/chat/chatEvent";
+import { TODO_RESOLUTIONS, type ChatEvent, type ChatEventOf } from "@shared/chat/chatEvent";
 import { chatContract } from "@shared/chat/contract";
 import { CHAT_DETAIL_LIMIT_MAX, CHAT_TAIL_MAX_BYTES, type ChatDetail, type ChatDetailQuery, type ChatEventPage, type ChatEventsQuery } from "@shared/chat/detail";
 import type { Chat } from "@shared/chat/types";
@@ -58,6 +58,21 @@ const chatPatchSchema = z
     archived: z.boolean(),
   })
   .partial();
+
+/** 手で付けた ToDo の印（できたにする・隠す・戻す） */
+const todoResolutionSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        session_id: z.string().min(1).nullable(),
+        item_id: z.string().min(1).nullable(),
+        content: z.string().min(1).max(2000),
+        resolution: z.enum(TODO_RESOLUTIONS),
+      }),
+    )
+    .min(1)
+    .max(100),
+});
 
 /**
  * チャット（エージェントとの会話）の資源: 一覧・始める・詳細・変更（名前・グループ・固定・アーカイブ）・既読・削除・検索（取り決めは @shared/chat/contract.ts の chatContract）。
@@ -157,6 +172,14 @@ export function chatRoutes({ store, streamingText, runner, approvals, startNewCh
     // 削除 = Kickoff のゴミ箱へ（子チャット（子・孫…）・会話の記録・会話記録のファイル・添付ごと。3 日は戻せ、3 日たったら本当に消す。
     // 作業中のものがあれば消せない）。入れたゴミ箱の ID を返す（画面の「元に戻す」）
     "DELETE /api/chats/:chatId": { run: ({ chatId: chat }) => ({ trash_id: trashChat({ store, trashBin, runner }, chat).id }) },
+    // ToDo に手で印を付ける（できたにする・隠す・戻す。作業中は断り、書いたら SSE で画面に知らせる）
+    "POST /api/chats/:chatId/todo-resolutions": {
+      body: todoResolutionSchema,
+      run: ({ chatId: chat, body }) => {
+        runner.requireIdle(chat.id, "ToDo を変更");
+        return body.items.map((item) => store.events.add(chat.id, { type: "todo_resolution", ...item }) as ChatEventOf<"todo_resolution">);
+      },
+    },
   });
 }
 

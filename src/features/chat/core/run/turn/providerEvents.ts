@@ -13,6 +13,18 @@ import type { ProviderCallbacks } from "@/features/ai/core/index";
 import type { RunnerDeps } from "@/features/chat/core/run/runner";
 import { recordEvent } from "@/features/chat/core/run/record";
 import type { ChatRun } from "@/features/chat/core/run/chatRun";
+import { nextTodoSnapshot, type StoredTodoSnapshot } from "./todoSnapshot";
+
+/** そのセッションの直前の todo_snapshot を DB から引く（セッション乗り換えや再開時の merge・重複排除用。消去より前は読まない） */
+function loadLastTodoSnapshot(store: RunnerDeps["store"], chatId: number, sessionId: string): StoredTodoSnapshot | null {
+  for (const ev of store.events.list(chatId, { types: ["todo_snapshot", "context_cleared"], desc: true })) {
+    if (ev.type === "context_cleared") break;
+    if (ev.type === "todo_snapshot" && ev.data.session_id === sessionId) {
+      return { items: ev.data.items, ...(ev.data.explanation ? { explanation: ev.data.explanation } : {}) };
+    }
+  }
+  return null;
+}
 
 /**
  * プロバイダーからの知らせ: 途中経過は配るだけ、作業中の様子は run に書き（殻が画面に配る）、イベントは記録、承認依頼は回答を待つ（待つ間は回答待ち）
@@ -30,6 +42,7 @@ export function callbacksFor(
 ): ProviderCallbacks {
   const chatId = chat.id;
   const projectId = chat.project_id;
+  const lastTodos = new Map<string, StoredTodoSnapshot | null>();
   return {
     subagentProgress: (subagent) => {
       bus?.publish({ type: "chat_subagent", project_id: projectId, chat_id: chatId, subagent });
@@ -101,6 +114,22 @@ export function callbacksFor(
       const answer = await decision;
       recordEvent(store, runtime, resolvedRecord(approval, answer));
       return answer;
+    },
+    // Claude Code 以外の AI が知らせた ToDo 一覧を同じ会話の直前の写しに重ね、変化があれば todo_snapshot として残す
+    todos: (update) => {
+      if (!lastTodos.has(update.session_id)) {
+        lastTodos.set(update.session_id, loadLastTodoSnapshot(store, chatId, update.session_id));
+      }
+      const prev = lastTodos.get(update.session_id) ?? undefined;
+      const next = nextTodoSnapshot(prev, update);
+      if (!next) return;
+      lastTodos.set(update.session_id, next);
+      recordEvent(store, runtime, {
+        type: "todo_snapshot",
+        session_id: update.session_id,
+        items: next.items,
+        ...(next.explanation ? { explanation: next.explanation } : {}),
+      });
     },
   };
 }

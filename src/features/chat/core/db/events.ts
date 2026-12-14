@@ -398,13 +398,13 @@ export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (i
     /** 作業場所を移した区切り（古い順。ID と中身。区切りより前の発言の画像・ファイルを、そのときの作業場所から読むため） */
     workplaceMoves: (chatId: number) => list(chatId, { types: ["workplace_moved"] }).flatMap((e) => (e.type === "workplace_moved" ? [{ id: e.id, data: e.data }] : [])),
     /**
-     * このチャットの記録の init・result が指すセッション from を to に付け替える（長いチャットを直近の区切りだけの新しいセッションに乗り換えたとき。
-     * 発言の ID は新しいセッションでも同じなので、残した区切りの中の起点からは分岐・巻き戻しができる）
+     * このチャットの記録の init・result・workplace_moved・ToDo の写しと手の印が指すセッション from を to に付け替える
+     * （長いチャットを直近の区切りだけの新しいセッションに乗り換えたとき。発言の ID は新しいセッションでも同じなので、残した区切りの中の起点からは分岐・巻き戻しができる）
      */
     remapSession(chatId: number, from: string, to: string): void {
       db.prepare(
         `UPDATE chat_events SET data = json_set(data, '$.session_id', ?)
-         WHERE chat_id = ? AND type IN ('init', 'result', 'workplace_moved') AND json_extract(data, '$.session_id') = ?`,
+         WHERE chat_id = ? AND type IN ('init', 'result', 'workplace_moved', 'todo_snapshot', 'todo_resolution') AND json_extract(data, '$.session_id') = ?`,
       ).run(to, chatId, from);
       revisions?.changed(chatId);
     },

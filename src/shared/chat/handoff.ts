@@ -72,8 +72,19 @@ export function lastReplyBefore(events: readonly ChatEvent[], end: number): stri
       parts.unshift(e.data.text);
       continue;
     }
-    // 飛ばすもの: サブエージェントの中の記録・思考・サブエージェントの知らせ・お知らせ・承認の依頼と回答・セッションの始まり・渡したことの印
-    if (parent || e.type === "thinking" || e.type === "subagent" || e.type === "notice" || e.type === "approval" || e.type === "init" || e.type === "handoff") continue;
+    // 飛ばすもの: サブエージェントの中の記録・思考・サブエージェントの知らせ・お知らせ・承認の依頼と回答・セッションの始まり・渡したことの印・ToDo の写しと手の印
+    if (
+      parent ||
+      e.type === "thinking" ||
+      e.type === "subagent" ||
+      e.type === "notice" ||
+      e.type === "approval" ||
+      e.type === "init" ||
+      e.type === "handoff" ||
+      e.type === "todo_snapshot" ||
+      e.type === "todo_resolution"
+    )
+      continue;
     break;
   }
   const text = parts.join("\n\n").trim();
