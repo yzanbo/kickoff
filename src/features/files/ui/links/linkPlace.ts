@@ -1,26 +1,36 @@
-// チャットの中のファイルを押したときに開く場所（右の欄・別ウィンドウ・ファイルの画面）を決める
+// チャットの中のファイル・変更を押したときに開く場所（ツールパネル / 別ウィンドウ）を決める
+import type { FileOpenPlace } from "@/features/chat/ui";
 
-/** 開く場所（side: チャットの画面の右の欄 / window: そのファイルだけの別ウィンドウ / toolPanel: ツールパネルのファイル） */
-export type FileLinkPlace = "side" | "window" | "toolPanel";
+/** 開く場所（toolPanel: ツールパネルのファイル・変更 / window: 別ウィンドウ） */
+export type FileLinkPlace = FileOpenPlace;
 
-/** 開く場所を決める材料（side: 右の欄を置けるか / toolPanelFiles: そのプロジェクトでツールパネルのファイルに開けるか = リンクの openInEditor が null でない。共通にはない） */
-interface FileLinkCan {
-  side: boolean;
+/** 開く場所を決める材料 */
+export interface FileLinkCan {
+  /** 設定「ファイルを開く場所」 */
+  setting: FileLinkPlace;
+  /** そのプロジェクトでツールパネルのファイルに開けるか（共通のチャットは false） */
   toolPanelFiles: boolean;
-}
-
-/** 右の欄を置ければ右の欄。置けなければ、ファイルのタブがあればファイルのタブ、なければ（共通のチャット）別ウィンドウ */
-export function fileLinkPlaceOf({ side, toolPanelFiles }: FileLinkCan): FileLinkPlace {
-  if (side) return "side";
-  return toolPanelFiles ? "toolPanel" : "window";
+  /** 別ウィンドウを開けるか（ブラウザから使っているときなどは false） */
+  canWindow: boolean;
+  /** ファイル・変更の別ウィンドウの中のリンクか（設定によらず別ウィンドウで開く） */
+  alwaysWindow?: boolean;
 }
 
 /**
- * 右クリックのメニューに出す開き方の項目（並びのとおり）。押したときの開き方を出し、ファイルのタブがあればファイルの画面も足す
- * （共通のチャットはファイルの画面がないので、右の欄を置けなければ「別ウィンドウで開く」だけ）
+ * 押したときに開く場所を決める。
+ * - 共通のチャット（toolPanelFiles = false）: 設定によらず別ウィンドウ。別ウィンドウを開けないときは null（開けない）。
+ * - プロジェクトのチャット: 別ウィンドウを開けないときは設定によらずツールパネル。開ければ設定（ファイル・変更の別ウィンドウの中なら常に別ウィンドウ）に従う
  */
-export function fileMenuPlaces({ side, toolPanelFiles }: FileLinkCan): FileLinkPlace[] {
-  const click = fileLinkPlaceOf({ side, toolPanelFiles });
-  if (!toolPanelFiles) return [click];
-  return click === "side" ? ["side", "toolPanel"] : ["toolPanel"];
+export function fileLinkPlaceOf({ setting, toolPanelFiles, canWindow, alwaysWindow = false }: FileLinkCan): FileLinkPlace | null {
+  if (!toolPanelFiles) return canWindow ? "window" : null;
+  if (!canWindow) return "toolPanel";
+  return alwaysWindow || setting === "window" ? "window" : "toolPanel";
+}
+
+/**
+ * 右クリックのメニューに出す開き方の項目（並びのとおり）。
+ * ツールパネルのファイルで開く・別ウィンドウで開くの 2 つ（共通のチャットは別ウィンドウだけ、別ウィンドウを開けないときはツールパネルだけ）
+ */
+export function fileMenuPlaces({ toolPanelFiles, canWindow }: Pick<FileLinkCan, "toolPanelFiles" | "canWindow">): FileLinkPlace[] {
+  return [...(toolPanelFiles ? (["toolPanel"] as const) : []), ...(canWindow ? (["window"] as const) : [])];
 }

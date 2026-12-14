@@ -10,16 +10,21 @@ export interface ChatFileRef {
   line?: number;
 }
 
+/** チャットの中のファイル・変更を開く場所（ツールパネル / 別ウィンドウ） */
+export type FileOpenPlace = "toolPanel" | "window";
+
 /** チャットの中のファイルを押して開く API（ChatFileLinksPort の Provider が配る） */
 export interface ChatFileLinks {
   /** 作業場所のフォルダ（この中のパスだけをリンクにする） */
   root: string;
-  /** 押したとき: 右の欄があれば右の欄（行の番号があればファイルのタブ、コミットしていない変更があれば変更のタブ）、なければファイルの画面（共通のチャットは別ウィンドウ） */
+  /** 押したとき: 設定の開き先（行の番号があれば中身、コミットしていない変更があれば差分、なければ中身。共通のチャットは設定によらず別ウィンドウ） */
   open: (ref: ChatFileRef) => void;
-  /** ファイルの画面で開く（⌘クリック・右クリックのメニュー・右の欄の「ファイルの画面で開く」）。null = ファイルの画面がない（共通のチャット。⌘クリックも open と同じ） */
+  /** ツールパネルのファイルで開く（⌘クリック・右クリックのメニュー）。null = ファイルの画面がない（共通のチャット。⌘クリックも open と同じ） */
   openInEditor: ((ref: ChatFileRef) => void) | null;
-  /** 右の欄の変更のタブを開く（focus のファイルの位置へ。右の欄がなければファイルの画面） */
+  /** 変更を開く（focus のファイルの位置へ。ツールパネルなら「変更」でそのファイルを選び、別ウィンドウなら変更の別ウィンドウ） */
   openChanges: (focus?: string) => void;
+  /** 押したときの開き先（null = 共通のチャットで別ウィンドウを開けないとき） */
+  place: FileOpenPlace | null;
   /** 右の欄に開くか */
   side: boolean;
   /** 右クリックのメニュー（開き方・外のアプリ・パスのコピー） */
@@ -50,8 +55,6 @@ export interface ChatFileLinksPort {
   sourceFor(place: ChatFilePlace & { root: string }, files: ProjectFiles): ChatFileSource;
   /** そのときの作業場所がもうないときの元（チップはいまの一覧の名前で出し、押すと tell） */
   goneSource(current: ChatFileSource, root: string | undefined, tell: () => void): ChatFileSource;
-  /** 別ウィンドウの開き方に直す */
-  popout(source: ChatFileSource, place: { chatId: number; projectId: number; worktree?: string }): ChatFileSource;
 }
 
 export const chatFileLinks = definePoint<ChatFileLinksPort>("chatFileLinks");
@@ -61,7 +64,6 @@ const NO_FILE_LINKS: ChatFileLinksPort = {
   useSource: () => undefined,
   sourceFor: (place) => ({ side: place.side }),
   goneSource: (current) => current,
-  popout: (source) => source,
 };
 
 /** 登録された API（なければリンクにしない API） */
@@ -78,7 +80,7 @@ export const ChatFileLinksContext = createContext<ChatFileLinks | undefined>(und
 /** チャットの中のファイルのリンク（チャットの外・登録がなければ undefined = リンクにしない） */
 export const useChatFileLinks = (): ChatFileLinks | undefined => useContext(ChatFileLinksContext);
 
-/** 押したとき: ⌘ を押しながらならファイルの画面（なければ open）、そうでなければ open（右の欄） */
+/** 押したとき: ⌘ を押しながらならツールパネルのファイル（なければ open）、そうでなければ open（設定の開き先） */
 export function openByClick(links: ChatFileLinks, e: MouseEvent, ref: ChatFileRef) {
   if (e.metaKey && links.openInEditor) links.openInEditor(ref);
   else links.open(ref);

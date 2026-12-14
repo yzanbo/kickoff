@@ -1,23 +1,25 @@
 import { useMemo } from "react";
 import type { ProjectFiles } from "@shared/foundation/fileTypes";
+import { useSetting } from "@/foundation/ui/hooks/useSetting";
+import { baseName } from "@/foundation/ui/lib/format";
 import { open } from "@/foundation/ui/navigation/open";
-import { openPopout } from "@/foundation/ui/navigation/popout";
+import { canPopout, openPopout } from "@/foundation/ui/navigation/popout";
 import { filesGitImpl } from "@/features/files/ui/filesGit";
 import { useWorkplaceFiles } from "@/features/files/ui/filesStore";
-import { changesTab, fileTab, openTab, reopenOf } from "@/features/panel/ui";
-import { chatSidePanel } from "@/features/chat/ui";
-import { useIsCommonProject } from "@/features/projects/ui";
-import type { ChatFileLinks, ChatFilePlace, ChatFileSource } from "@/features/chat/ui";
+import { openToolView, useIsCommonProject } from "@/features/projects/ui";
+import { chatSettings, type ChatFileLinks, type ChatFilePlace, type ChatFileSource, type FileOpenPlace } from "@/features/chat/ui";
 import { buildFileIndex, type FileIndex, type FileRef } from "./fileRefs";
-import { fileLinkPlaceOf } from "./linkPlace";
+import { fileLinkPlaceOf, type FileLinkPlace } from "./linkPlace";
 
 /** リンクの元（チャットの拡張点の ChatFileSource の中身）: 作業場所のファイルの一覧（ここにあるものだけをチップにする。root は作業場所のフォルダ）と開き方。右クリックのメニューは FileLinksProvider が足す */
-export interface FileLinkSource extends ChatFileSource, Pick<ChatFileLinks, "open" | "openInEditor" | "openChanges"> {
+export interface FileLinkSource extends ChatFileSource, Pick<ChatFileLinks, "open" | "openInEditor" | "openChanges" | "place"> {
   index: FileIndex;
+  /** 右クリックの「別ウィンドウで開く」（変わったファイルなら変更の別ウィンドウ、なければ中身。別ウィンドウを開けないときは null） */
+  openInWindow: ((ref: FileRef) => void) | null;
 }
 
 /**
- * 押したファイルの開き方を決める（右の欄・別ウィンドウで共通）: 行の番号があれば中身（その行を目立たせる）、作業場所にコミットしていない変更があれば
+ * 押したファイルの開き方を決める（ツールパネル・別ウィンドウで共通）: 行の番号があれば中身（その行を目立たせる）、作業場所にコミットしていない変更があれば
  * 変更のそのファイルの位置、なければ中身（Git の状態が読めなければ中身）
  */
 export function openFileRef(ref: FileRef, place: { projectId: number; worktree?: string }, to: { file: (ref: FileRef) => void; changes: (focus: string) => void }) {
@@ -30,20 +32,27 @@ export function openFileRef(ref: FileRef, place: { projectId: number; worktree?:
 /**
  * チャットの中のファイルを押して開くための情報（FileLinksProvider に渡す）。
  * チャットの作業場所（ワークツリーならそのフォルダ、なければ本体）のファイルの一覧を読み、作業が終わるたびに読み直す（新しく作ったファイルもチップにする）。
- * side（チャットの画面の右の欄を置ける）なら、押したファイルを右の欄に開き、会話は左に残す（コミットしていない変更があれば変更のタブのその位置、
- * なければ・行の番号があればファイルのタブ）。置けなければファイルの画面（共通のチャットは別ウィンドウ）。一覧が読めない（フォルダが消えたなど）間は undefined（チップにしない）
+ * 設定「ファイルを開く場所」（ツールパネル / 別ウィンドウ）に従い、変わったファイルなら差分・変わっていなければ中身を開く。共通のチャットは設定によらず別ウィンドウ。
+ * 一覧が読めない（フォルダが消えたなど）間は undefined（チップにしない）
  */
 export function useFileLinks(place: ChatFilePlace, version: unknown): FileLinkSource | undefined {
   const { chatId, projectId, worktree, root, side } = place;
   const common = useIsCommonProject(projectId);
+  const [setting] = useSetting(chatSettings.fileOpenIn);
   const { data } = useWorkplaceFiles({ projectId, worktree: worktree ?? null }, { version });
-  return useMemo(() => (data && root ? fileLinksFor({ files: data, root, projectId, worktree, chatId, side, common }) : undefined), [data, root, projectId, worktree, chatId, side, common]);
+  return useMemo(
+    () => (data && root ? fileLinksFor({ files: data, root, projectId, worktree, chatId, side, common, setting }) : undefined),
+    [data, root, projectId, worktree, chatId, side, common, setting],
+  );
 }
 
+/** 変更の別ウィンドウの見出し */
+export const changesWindowTitle = (worktree?: string): string => `変更 — ${worktree ? `ワークツリー ${baseName(worktree)}` : "本体"}`;
+
 /**
- * 作業場所のファイルの一覧から、押して開くための情報を作る（いまの作業場所と、作業場所を移す前の作業場所（pastWorkplaces.tsx）で同じ形）。
+ * 作業場所のファイルの一覧から、押して開くための情報を作る（いまの作業場所と、作業場所を移す前の作業場所（pastWorkplace.tsx）で同じ形）。
  * 開くのはその作業場所（worktree。本体なら undefined）のファイル・変更。共通のチャット（common）は共通の画面にファイルのタブがないので、
- * 右の欄を置けなければそのファイルだけの別ウィンドウで開き、「ファイルの画面で開く」は出さない（openInEditor が null）
+ * 設定によらず別ウィンドウで開き、「ツールパネルのファイルで開く」は出さない（openInEditor が null）
  */
 export function fileLinksFor({
   files,
@@ -53,6 +62,8 @@ export function fileLinksFor({
   chatId,
   side,
   common,
+  setting,
+  canWindow = canPopout(),
 }: {
   files: ProjectFiles;
   root: string;
@@ -61,29 +72,37 @@ export function fileLinksFor({
   chatId: number;
   side: boolean;
   common: boolean;
+  setting: FileOpenPlace;
+  canWindow?: boolean;
 }): FileLinkSource {
   const place = { projectId, ...(worktree ? { worktree } : {}) };
-  const at = fileLinkPlaceOf({ side, toolPanelFiles: !common });
+  const at: FileLinkPlace | null = fileLinkPlaceOf({ setting, toolPanelFiles: !common, canWindow });
   const openInToolPanel = (ref: FileRef) => open({ kind: "file", projectId, ...ref, worktree });
-  // 別ウィンドウの中のリンクも別ウィンドウで開く（PopoutFiles の popoutFileLinks）
-  const openInWindow = (ref: FileRef) => openPopout({ kind: "file", chatId, ...place, ...ref }, ref.path);
-  const openOffSide = at === "window" ? openInWindow : openInToolPanel;
-  const sidePanel = chatSidePanel(chatId);
+  const openChangesInToolPanel = (focus?: string) =>
+    openToolView(
+      projectId,
+      "changes",
+      focus ? { kind: "change", path: focus, ...(worktree ? { worktree } : {}) } : worktree ? { kind: "workplace", worktree } : null,
+    );
+  const openFileWindow = (ref: FileRef) => openPopout({ kind: "file", chatId, ...place, ...ref }, ref.path);
+  const openChangesWindow = (focus?: string) => openPopout({ kind: "changes", chatId, ...place, ...(focus ? { focus } : {}) }, changesWindowTitle(worktree));
+  const openInWindow = canWindow ? (ref: FileRef) => openFileRef(ref, place, { file: openFileWindow, changes: openChangesWindow }) : null;
   const openChanges = (focus?: string) => {
-    if (at !== "side") return focus ? openOffSide({ path: focus }) : undefined;
-    const tab = changesTab({ chatId, ...place, ...(focus ? { focus } : {}) });
-    openTab(sidePanel, tab, reopenOf(tab));
+    if (at === "window") openChangesWindow(focus);
+    else if (at === "toolPanel") openChangesInToolPanel(focus);
   };
-  const openFile = (ref: FileRef) => {
-    const tab = fileTab({ chatId, ...place, ...ref });
-    openTab(sidePanel, tab, reopenOf(tab));
+  const openDefault = (ref: FileRef) => {
+    if (at === "window") openFileRef(ref, place, { file: openFileWindow, changes: openChangesWindow });
+    else if (at === "toolPanel") openFileRef(ref, place, { file: openInToolPanel, changes: openChangesInToolPanel });
   };
   return {
     index: buildFileIndex(files.files, root, files.truncated),
     side,
+    place: at,
     // ファイルのタブがない（共通）印も兼ねる（開き方の項目・説明は FileLinksProvider がこれで決める。別ウィンドウ・開けないリンクに直しても null のまま）
     openInEditor: common ? null : openInToolPanel,
+    openInWindow,
     openChanges,
-    open: (ref: FileRef) => (at === "side" ? openFileRef(ref, place, { file: openFile, changes: openChanges }) : openOffSide(ref)),
+    open: openDefault,
   };
 }

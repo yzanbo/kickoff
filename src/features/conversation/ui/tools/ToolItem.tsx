@@ -70,19 +70,21 @@ export function toolRowProps(call: ToolCall, rel: (s: string) => string): ToolRo
 }
 
 /**
- * ファイルを変えるツールの行のファイル名。作業場所の中のファイルなら押して開ける（右の欄。コミットしていない変更があれば変更のタブのその位置、なければ中身。
- * ⌘クリックでファイルの画面・右クリックでほかの開き方）。行の開閉はしない
+ * ファイルを変えるツールの行のファイル名。作業場所の中のファイルなら押して開ける（設定の開き先。コミットしていない変更があれば差分、なければ中身。
+ * ⌘クリックでツールパネルのファイル・右クリックでほかの開き方）。行の開閉はしない
  */
 function ToolFileArg({ path, label }: { path: string; label: string }) {
   const links = useChatFileLinks();
   const root = links ? `${links.root}/` : undefined;
   if (!links || !root || !path.startsWith(root)) return <ToolPath path={label} />;
   const ref = { path: path.slice(root.length) };
+  const hint = links.openInEditor ? "⌘クリックでツールパネルのファイル・右クリックでほかの開き方" : "右クリックでパスのコピーなど";
+  const title = links.place ? `${ref.path} を${links.place === "window" ? "別ウィンドウ" : "ツールパネル"}で開く（${hint}）` : `${ref.path}（${hint}）`;
   return (
     <button
       type="button"
       className="link-button hover-bg tool-file-link"
-      title={`${ref.path} を${links.side ? "右の欄" : "ツールパネルのファイル"}で開く（⌘クリックでツールパネルのファイル・右クリックでほかの開き方）`}
+      title={title}
       onClick={(e) => {
         e.preventDefault();
         openByClick(links, e, ref);

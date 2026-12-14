@@ -19,7 +19,8 @@ import { workplaceFilesSources } from "@/foundation/ui/workplace/workplaceFiles"
 import { workdirInput } from "@/foundation/ui/api/workdir";
 import { filesApi } from "./api";
 import { filesKeys } from "./keys";
-import { editorKeyLists } from "@/features/settings/ui";
+import { editorKeyLists, settingsItems } from "@/features/settings/ui";
+import { fileOpenItem } from "./settings/appSettings";
 import { paletteSources } from "@/features/palette/ui";
 import { filePaletteSource } from "./paletteSources";
 import { aiOpenedFileRecent } from "./filePaletteModel";
@@ -43,4 +44,5 @@ export const contributes = [
   paletteSources.item(filePaletteSource),
   // ファイルを指さない差分は「変更」の画面（持ち主は git）
   aiOpenRecents.item({ recent: (request) => aiOpenedFileRecent(request, (projectId) => viewRecentRef(projectId, "changes")) }),
+  settingsItems.item(fileOpenItem),
 ];

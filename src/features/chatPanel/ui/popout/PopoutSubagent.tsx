@@ -1,7 +1,7 @@
 import { useInsertionEffect, useRef, useState } from "react";
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
-import { chatFileLinksPort, useChatFileSource, useOpenChat } from "@/features/chat/ui";
+import { useChatFileSource, useOpenChat } from "@/features/chat/ui";
 import { SideScope, SubagentScreen, windowSubagentNav } from "@/features/conversation/ui";
 import type { PopoutRoute } from "@/foundation/ui/navigation/popout";
 import { useDeclareWindowPlace } from "@/foundation/ui/navigation/windowPlace";
@@ -42,22 +42,18 @@ function PopoutSubagentView({ agentKey, chat, project }: { agentKey: string; cha
   useInsertionEffect(() => {
     nav.rewind.setSend({ options, sendOther: send.sendOther });
   });
-  const port = chatFileLinksPort();
   const worktree = chat.worktree_path || undefined;
   const fileLinks = useChatFileSource({ chatId: chat.id, projectId: chat.project_id, worktree, root: worktree ?? project?.repo_path, side: false }, chat.status);
-  // 別ウィンドウの開き方に直す（作業場所を移す前の行は、そのときの作業場所の別ウィンドウで開く）
-  const links = fileLinks && port.popout(fileLinks, { chatId: chat.id, projectId: chat.project_id, worktree: chat.worktree_path ?? undefined });
   return (
-    // チャットの画面と同じものを配る（作業場所を移す前の行は、そのときの作業場所の別ウィンドウで開く）
+    // チャットの画面と同じものを配る（ファイル・変更の開き先は D1 の設定に従う）
     <ChatEnvironment
       chat={chat}
       host={{ surface: "window", pausable: false, side: null, mainChatId: chat.id }}
       ports={{ root, subagents: nav.subagents, activity: nav.activity }}
       timeline={null}
       rewind={nav.rewind.actions}
-      links={links}
+      links={fileLinks}
       side={false}
-      adaptPast={(l, place) => port.popout(l, { chatId: chat.id, ...place })}
     >
       <div className="popout-body">
         <SubagentScreen chatId={chat.id} agentKey={agentKey} />

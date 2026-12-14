@@ -162,8 +162,6 @@ interface ChatEnvironmentProps {
   links: ChatFileSource | undefined;
   /** 右の欄に開けるか（作業場所を移す前の行の開き方） */
   side: boolean;
-  /** 作業場所を移す前の行の開き方を直す（別ウィンドウ） */
-  adaptPast?: (links: ChatFileSource, place: { projectId: number; worktree?: string }) => ChatFileSource;
   children: ReactNode;
 }
 
@@ -171,13 +169,13 @@ interface ChatEnvironmentProps {
  * チャットの画面の中で部品が読むもの（チャットの AI・ファイルのリンク・作業場所を移す前の行・外の画像・画面の値・操作・止めない理由の持ち主）を、
  * 1 か所でまとめて配る（チャットの画面 ChatScreen と、別ウィンドウのサブエージェントの画面が同じものを使う）
  */
-export function ChatEnvironment({ chat, host, ports, timeline, rewind, links, side, adaptPast, children }: ChatEnvironmentProps) {
+export function ChatEnvironment({ chat, host, ports, timeline, rewind, links, side, children }: ChatEnvironmentProps) {
   const screen: ChatScreenValue = { chatId: chat.id, projectId: chat.project_id, role: chatRoleOf(chat), host, root: ports.root };
   const FileLinks = chatFileLinksPort().Provider;
   return (
     <ChatProviderContext.Provider value={chat.provider}>
       <FileLinks source={links}>
-        <PastWorkplacesProvider chatId={chat.id} current={links} side={side} adapt={adaptPast}>
+        <PastWorkplacesProvider chatId={chat.id} current={links} side={side}>
           <ChatImagesProvider chatId={chat.id}>
             <ChatScreenContext.Provider value={screen}>
               <TimelineNavContext.Provider value={timeline}>

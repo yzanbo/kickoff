@@ -42,7 +42,7 @@ export { TimelineBusyContext, useTimelineBusy } from "./timeline/timelineBusy";
 export type { RenderScope, ToolCall } from "./timeline/toolCall";
 export { useMainChat } from "./screen/mainChat";
 export { addTargetsOf } from "./screen/addTargets";
-export { chatFileLinks, chatFileLinksPort, ChatFileLinksContext, openByClick, useChatFileLinks, useChatFileSource, type ChatFileLinks, type ChatFileLinksPort, type ChatFilePlace, type ChatFileSource } from "./screen/fileLinks";
+export { chatFileLinks, chatFileLinksPort, ChatFileLinksContext, openByClick, useChatFileLinks, useChatFileSource, type ChatFileLinks, type ChatFileLinksPort, type ChatFilePlace, type ChatFileSource, type FileOpenPlace } from "./screen/fileLinks";
 export { CHAT_SIDE_SURFACE, CHATS_SURFACE, chatSidePanel, chatsPanel, openChatTab, useShownInChatSide } from "./places";
 export { chatRecent } from "./open/chatRecent";
 export { aiOpenRecents } from "./open/aiOpenRecents";
@@ -83,7 +83,12 @@ export { chatKeys } from "./keys";
 export { chatCommandOf, chatCommands, chatRenameRequests, runChatCommand, shownChatOf, shownChatSources, type ShownChatSource } from "./chatCommands";
 
 /** ほかの機能も読む保存の設定（宣言は ./storage.ts） */
-export const chatSettings = { childOpenOnCreate: storage.settings.childOpenOnCreate, subagentOpenIn: storage.settings.subagentOpenIn, childOpenIn: storage.settings.childOpenIn };
+export const chatSettings = {
+  childOpenOnCreate: storage.settings.childOpenOnCreate,
+  subagentOpenIn: storage.settings.subagentOpenIn,
+  childOpenIn: storage.settings.childOpenIn,
+  fileOpenIn: storage.settings.fileOpenIn,
+};
 export { busyBlockReason } from "./state/chatBusy";
 export { useChatRename } from "./useChatRename";
 export { workingFor } from "./currentWork";
