@@ -140,14 +140,13 @@ test("グループ: 作成順に並び、作る・名前を変える・並べ替
   assert.deepEqual(events.map((e) => e.type), ["chat", "group_deleted"]);
 });
 
-test("プロジェクトの既定は AI ごとの行に JSON で保存され、空にするとその AI の行を消す。説明のないは null", () => {
+test("プロジェクトの既定は AI ごとの行に JSON で保存され、空にするとその AI の行を消す", () => {
   const { store, project } = setup();
-  assert.deepEqual([store.aiDefaults.of(project.id), project.description], [{}, null]);
+  assert.deepEqual(store.aiDefaults.of(project.id), {});
   store.aiDefaults.set(project.id, "claude", { model: "haiku", effort: null });
   assert.deepEqual(store.aiDefaults.set(project.id, "codex", { model: null }), { claude: { model: "haiku", effort: null }, codex: { model: null } });
   assert.deepEqual(store.aiDefaults.set(project.id, "codex", {}), { claude: { model: "haiku", effort: null } });
   assert.throws(() => store.db.exec(`UPDATE project_ai_defaults SET options = '[]' WHERE project_id = ${project.id}`), /CHECK constraint failed/);
-  assert.throws(() => store.db.exec(`UPDATE projects SET description = '' WHERE id = ${project.id}`), /CHECK constraint failed/);
 });
 
 test("プロジェクトの並び順: 作った順に付き、並べ替えられる", () => {

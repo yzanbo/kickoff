@@ -8,7 +8,7 @@ import { col, table } from "@/foundation/core/db/table";
 /**
  * プロジェクト（v1）。position は 1 始まり。note_folder は親フォルダの下のノートのフォルダ名（初めてノートを使ったときに決める）、
  * note_dir はこのプロジェクトだけ別の場所にするときの絶対パス（どちらも仮の置き場所で、notes の表へ移す）。AI ごとのチャットの既定は ai の表 project_ai_defaults。
- * description のないは NULL。圧縮前指示・圧縮後指示は設定の共通の指示のあとにつなぐ（オフでも文は残す）。
+ * description は v19 で消した。圧縮前指示・圧縮後指示は設定の共通の指示のあとにつなぐ（オフでも文は残す）。
  * github_account・github_remote は null なら gh で有効なアカウント・自動の remote。trashed_at はゴミ箱に入れた時刻（店の中だけ）
  */
 export const PROJECTS_SCHEMA_V1 = `
@@ -63,13 +63,15 @@ CREATE TABLE project_icons (
 ) STRICT;
 `;
 
+/** v19: 概要の列 description を消す（AI への指示は人が AGENTS.md に書く。画面の欄も消した） */
+export const PROJECTS_SCHEMA_V19 = "ALTER TABLE projects DROP COLUMN description;";
+
 /** projects の表の列（行の型は Project。ゴミ箱に入れたもの = trashed_at がある行は既定で隠す。並びは 1 始まり） */
 export const projectsTable = table(
   "projects",
   {
     id: col.int(),
     name: col.text(),
-    description: col.text().nullable(),
     repo_path: col.text(),
     provider: col.text<ProviderId>(),
     hue: col.int(),
