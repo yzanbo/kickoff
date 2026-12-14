@@ -7,11 +7,37 @@ import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import type { FolderFiles } from "@/foundation/core/files/folderFiles";
 import { contentTypeOf } from "@/foundation/core/http/assets";
 
+/** JPEG の画像サイズを持つフレームが、画素のスキャンより先にあることを確かめる。 */
+function hasJpegFrame(data: Buffer): boolean {
+  let offset = 2;
+  let frame = false;
+  while (data[offset] === 0xff) {
+    while (data[offset] === 0xff) offset++;
+    const marker = data[offset++];
+    if (marker === undefined || marker === 0xd9 || offset + 2 > data.length) return false;
+    if (marker === 0x01) continue;
+    const length = data.readUInt16BE(offset);
+    const end = offset + length;
+    if (length < 2 || end > data.length) return false;
+    if (marker === 0xda) return frame && length >= 6 && end < data.length;
+    // C4 はハフマン表、C8 は拡張用、CC は算術符号化の表。画像サイズは入っていない。
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+      if (length < 8 || data.readUInt16BE(offset + 5) === 0) return false;
+      frame = true;
+    }
+    offset = end;
+  }
+  return false;
+}
+
 // 名前・申告された MIME だけでは決めない。SVG などの文書は新規添付しない。
 function imageExtension(data: Buffer): string {
   const head = data.subarray(0, 12).toString("hex");
   if (head.startsWith("89504e470d0a1a0a") && data.toString("latin1", 12, 16) === "IHDR" && data.length >= 33) return "png";
-  if (head.startsWith("ffd8ff") && data.length >= 4) return "jpg";
+  if (head.startsWith("ffd8ff")) {
+    if (!hasJpegFrame(data)) throw new Invalid("JPEG の画像データを読み込めません");
+    return "jpg";
+  }
   if (/^47494638(37|39)61/.test(head) && data.length >= 13) return "gif";
   if (head.startsWith("52494646") && head.endsWith("57454250") && data.length >= 20) return "webp";
   if (head.startsWith("424d") && data.length >= 26) return "bmp";

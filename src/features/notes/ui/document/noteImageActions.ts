@@ -30,6 +30,13 @@ export function imageChange(state: EditorState, range: { from: number; to: numbe
 export function noteImageActions(projectId: number, area: NoteArea, path: string, kind: NoteKind): ImageActions {
   return {
     async save(file) {
+      // 実際に表示する Chromium で読めることを確かめ、壊れた参照を本文に残さない。
+      try {
+        const bitmap = await createImageBitmap(file);
+        bitmap.close();
+      } catch {
+        throw new Error("画像のデータを読み込めません");
+      }
       // 無名の画像は Blob として送り、コアで形式に合う拡張子と日時を付ける。
       const saved = await notesApi("POST /api/projects/:projectId/note/image", {
         params: { projectId },

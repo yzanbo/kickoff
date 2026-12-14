@@ -54,6 +54,15 @@ test("画像でないデータ・拡張子違い・見られるだけの書類�
   assert.deepEqual(fs.readdirSync(dir), ["メモ.html"]);
 });
 
+test("JPEG の印だけで画像データがないときは保存しない", async () => {
+  const { dir, post } = await imageSetup("メモ.md");
+  const broken = await post("壊れた.jpg", Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+  assert.equal(broken.status, 400);
+  assert.match((await broken.json()).error, /JPEG.*読み込めません/);
+  assert.equal((await post("正常.png")).status, 201);
+  assert.deepEqual(fs.readdirSync(dir).sort(), ["メモ.md", "正常.png"]);
+});
+
 for (const common of [false, true]) {
   for (const folder of ["", "調査/"]) {
     test(`画像を添付して読み直す（${common ? "共通" : "プロジェクト"}・${folder || "最上位"}）`, async () => {
