@@ -25,6 +25,7 @@ import { createWorkplaceMove } from "@/features/workplaceMove/core/index";
 import { createQueue } from "@/features/queue/core/index";
 import { createProjectTrust } from "@/features/projectTrust/core/index";
 import { createFiles } from "@/features/files/core/index";
+import { createAiConfig } from "@/features/aiConfig/core/index";
 import { createGit } from "@/features/git/core/index";
 import { createDocker, type DockerApi, type DockerParts } from "@/features/docker/core/index";
 import { createWorktrees, type WorktreesApi } from "@/features/worktrees/core/index";
@@ -135,6 +136,7 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
   const queue = slot("queue", () => createQueue({ chat: chat().api }));
   const projectTrust = slot("projectTrust", () => createProjectTrust(k, { projects: projects().api, ai: ai().api, chat: chat().api }));
   const files = slot("files", () => createFiles(k, { trash: trash().api, projects: projects().api, chat: chat().api }));
+  const aiConfig = slot("aiConfig", () => createAiConfig(k, { projects: projects().api, ai: ai().api, chat: chat().api, trash: trash().api, projectTrust: projectTrust().api }, env.aiConfig));
   const git = slot("git", () => createGit(k, { projects: projects().api, chat: chat().api, trash: trash().api, palette: palette().api }));
   const docker = slot("docker", () => createDocker(k, { projects: projects().api, guard: guard().api, palette: palette().api }, { engine: env.platformParts.dockerEngine, ...env.docker }));
   const worktrees = slot("worktrees", () => createWorktrees(k, { trash: trash().api, projects: projects().api, ai: ai().api, git: git().api, docker: docker().api, chat: chat().api, workplaceMove: workplaceMove().api }));
@@ -151,7 +153,7 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
     createMeetingRecording(k, { voice: voice().api, notes: notes().api, guard: guard().api, projects: projects().api, settings: settings().api }, env.meetingRecording),
   );
   /** 並べる順（始める順・止める順の元） */
-  const listed: Slot<CoreFeature>[] = [settings, palette, trash, projects, groups, ai, attachments, snippets, userView, notifications, voice, devices, chat, guard, compact, subagents, childChats, visuals, remoteImages, providerSwitch, workplaceMove, queue, projectTrust, files, git, docker, worktrees, github, notes, tasks, database, terminal, browser, ports, meetingRecording];
+  const listed: Slot<CoreFeature>[] = [settings, palette, trash, projects, groups, ai, attachments, snippets, userView, notifications, voice, devices, chat, guard, compact, subagents, childChats, visuals, remoteImages, providerSwitch, workplaceMove, queue, projectTrust, files, aiConfig, git, docker, worktrees, github, notes, tasks, database, terminal, browser, ports, meetingRecording];
   if (only) {
     for (const name of only) {
       const found = listed.find((s) => s.label === name);
@@ -161,7 +163,7 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
     if (chat.built && notifications.built) turnEndNotices();
   } else {
     // 作る順（並べる順と違う所がある: 通知・端末はチャットより先に作り、利用者が見ているものはチャットのあと）
-    for (const make of [settings, palette, trash, projects, groups, ai, attachments, snippets, notifications, voice, devices, providerHandoffs, chat, userView, guard, compact, subagents, childChats, visuals, remoteImages, providerSwitch, workplaceMove, queue, projectTrust, files, git, docker, worktrees, github, notes, tasks, database, terminal, browser, turnEndNotices, ports, meetingRecording]) make();
+    for (const make of [settings, palette, trash, projects, groups, ai, attachments, snippets, notifications, voice, devices, providerHandoffs, chat, userView, guard, compact, subagents, childChats, visuals, remoteImages, providerSwitch, workplaceMove, queue, projectTrust, files, aiConfig, git, docker, worktrees, github, notes, tasks, database, terminal, browser, turnEndNotices, ports, meetingRecording]) make();
   }
   const features = listed.filter((s) => s.built).map((s) => s());
   return {

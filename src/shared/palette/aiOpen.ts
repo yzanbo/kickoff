@@ -22,7 +22,8 @@ export type ToolViewItem =
   | { kind: "db_table"; connection_id: number; database: string | null; schema: string | null; name: string; object: "table" | "view" }
   | { kind: "github_item"; item_kind: "pr" | "issue"; number: number }
   | { kind: "ci_run"; run_id: number }
-  | { kind: "trash_item"; id: string };
+  | { kind: "trash_item"; id: string }
+  | { kind: "ai_config_file"; path: string; line: number | null };
 
 /** AI が画面に頼む「開く」のうち、palette のツールが頼むもの（頼んだチャットの系譜 lineage は chat が足す） */
 export type PaletteOpenRequest =

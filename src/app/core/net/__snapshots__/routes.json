@@ -36,6 +36,10 @@
     "device": "none"
   },
   {
+    "route": "DELETE /api/projects/:projectId/ai-config/file",
+    "device": "none"
+  },
+  {
     "route": "DELETE /api/projects/:projectId/db-connections/:connectionId",
     "device": "none"
   },
@@ -313,6 +317,22 @@
   },
   {
     "route": "GET /api/projects/:id/github/pulls/:number/files",
+    "device": "none"
+  },
+  {
+    "route": "GET /api/projects/:projectId/ai-config/file",
+    "device": "none"
+  },
+  {
+    "route": "GET /api/projects/:projectId/ai-config/list",
+    "device": "none"
+  },
+  {
+    "route": "GET /api/projects/:projectId/ai-config/snapshot",
+    "device": "none"
+  },
+  {
+    "route": "GET /api/projects/:projectId/ai-config/snapshots",
     "device": "none"
   },
   {
@@ -980,6 +1000,14 @@
     "device": "none"
   },
   {
+    "route": "POST /api/projects/:projectId/ai-config/create",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/projects/:projectId/ai-config/restore",
+    "device": "none"
+  },
+  {
     "route": "POST /api/projects/:projectId/candidate-folders",
     "device": "none"
   },
@@ -1365,6 +1393,10 @@
   },
   {
     "route": "PUT /api/projects/:id/github/items/:number/labels",
+    "device": "none"
+  },
+  {
+    "route": "PUT /api/projects/:projectId/ai-config/file",
     "device": "none"
   },
   {
