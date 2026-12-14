@@ -33,7 +33,7 @@
 ### プロジェクトの設定
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| PRJ-013 | 名前・概要・色・ノートのフォルダを変える | projects | M |
+| PRJ-013 | 名前・色・ノートのフォルダを変える | projects | M |
 | PRJ-014 | プロジェクトのフォルダを変える | projects | M |
 | PRJ-015 | git の管理を始める | projects | M |
 | PRJ-016 | 参照資料（AI が読むフォルダ・ファイル）を足す | projects | M |
@@ -930,12 +930,13 @@
 | BASE-054 | AI が配る版の印鑑の金庫に触る・金庫を開ける publish・install-app を流すのを断る | guard | T:vaultGuard |
 | BASE-025 | 参照資料・作業場所の外への書き込みを断る | guard | T:scope |
 | BASE-026 | Git 管理外だけ書けるチャット | guard | T:scope |
-| BASE-027 | AI のファイルの書き込みを作業場所・ノート・例外だけにする | guard | T:writeScope |
+| BASE-027 | AI のファイルの書き込みを作業場所・ノート・例外（計画など）だけにする（Claude のメモリの置き場は聞く） | guard | T:writeScope,gate |
 | BASE-028 | AI の Bash を砂場に入れ書ける場所を絞る（Codex は権限プロファイル・Gemini は agy ごと） | guard | T:acp/sandbox,codex/config,M |
 | BASE-058 | AI の設定の置き場と git のフック・設定は、どの AI でも砂場で書かせず、ファイルの変更は Claude・Codex は承認カード（Claude の自分の置き場は判定役）・agy は断る | ai | T:protectedWrites,claude/policy,claude/sandbox,acp/sandbox,gemini/provider,codex/config |
 | BASE-029 | 砂場で断られた書き込みを AI に説明する | guard | T:sandboxDenied |
 | BASE-057 | 砂場で Kickoff の保存先（DB・token・控え）の読み書きを止める（添付・ゴミ箱などは例外） | guard | T:bashSandbox,claude/sandbox,acp/sandbox |
 | BASE-030 | AI に会話ごと作業場所を移させない（Claude Code の EnterWorktree） | ai | T:policy |
+| BASE-059 | Kickoff のチャットでは AI 自身のメモリを使わせない（Claude・Codex・Copilot は起動で切る） | ai | T:claude/internals,codex/config,copilot/provider |
 | BASE-031 | AI に git のフックを飛ばさせない | guard | T:gitHookGuard |
 | BASE-032 | AI に NODE_COMPILE_CACHE を設定させない | guard | T:compileCacheGuard |
 | BASE-033 | 製品版の中に入る道を閉じる | 道具 | M |
