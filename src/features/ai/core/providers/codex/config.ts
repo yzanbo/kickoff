@@ -243,6 +243,7 @@ const CODEX_KEY_VARS = ["CODEX_API_KEY", "OPENAI_API_KEY", "CODEX_ACCESS_TOKEN"]
 
 /**
  * app-server の起動の引数と環境変数。
+ * Kickoff のチャットでは Codex 自身のメモリを切る（-c features.memories=false。起動の 4 か所すべてここを通る）。
  * サブスク: Codex のログイン（~/.codex の資格情報）のまま。鍵の環境変数は外す。
  * API キー: CODEX_API_KEY で渡し、forced_login_method="api" で API キーのログインにする。account/login/start の apiKey は使わない
  * （Codex の資格情報の置き場（~/.codex/auth.json）を書き換え、利用者のサブスクのログインを消すため）。鍵の入る変数は、Codex の既定（shell_environment_policy）が
@@ -259,6 +260,6 @@ export function appServerLaunch(
     drop: [...CODEX_KEY_VARS, HOOK_URL_ENV, HOOK_TOKEN_ENV],
     set: { ...(hook ? { [HOOK_URL_ENV]: hook.url, [HOOK_TOKEN_ENV]: hook.token } : {}), ...(apiKey ? { CODEX_API_KEY: apiKey } : {}) },
   });
-  const args = apiKey ? ["app-server", "-c", 'forced_login_method="api"'] : ["app-server"];
+  const args = ["app-server", "-c", "features.memories=false", ...(apiKey ? ["-c", 'forced_login_method="api"'] : [])];
   return { args, env };
 }

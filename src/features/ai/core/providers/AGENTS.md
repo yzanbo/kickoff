@@ -21,7 +21,7 @@ AI ごとの CLI・SDK のつなぎ方。共通の型は `types.ts`、共有は 
 
 ## 落とし穴
 - 中断済みの signal は後から登録しても知らせが来ない（起動の途中は `turnLifecycle.ts` が先に見る）。
-- Copilot: ランタイムの環境から GitHub のトークンを外す。使用枠は実験的な `account.getQuota` だけ（SDK の認証に触れない）。短い用事は `withClient`（使用枠は期限付き）。
+- Copilot: 環境から GitHub トークンを外し、`memory: { enabled: false }` と `memory` 拒否でメモリを切る。使用枠は `account.getQuota`（認証に触れない）。用事は `withClient`（期限付き）。
 - Gemini: 使用枠は `agy usage --json`（`gemini/usage.ts`）。
 - 実際の推論の深さ（`actual_effort`）は Claude がフックの `effort`、Codex が開いた応答と `thread/settings/updated`（`effort.ts`）。
 - `tell` は受け付けた時点で true（記録も残る）。届かなければ `tellFailedNotice` で知らせる。
