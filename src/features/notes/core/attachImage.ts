@@ -3,7 +3,7 @@ import path from "node:path";
 import { extensionOf, joinPath, numberedName, parentPath } from "@shared/foundation/path";
 import { isHiddenNotePath, MAX_NOTE_ASSET_BYTES } from "@shared/notes/fileKinds";
 import { noteExtensionOf } from "@shared/notes/kinds";
-import { Conflict, Invalid } from "@/foundation/core/errors";
+import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import type { FolderFiles } from "@/foundation/core/files/folderFiles";
 import { contentTypeOf } from "@/foundation/core/http/assets";
 
@@ -41,19 +41,31 @@ export async function attachImage(files: FolderFiles, note: string, file: unknow
   if (file.size > MAX_NOTE_ASSET_BYTES) throw new Invalid("添付できる画像は 1 枚 50 MiB までです");
   const data = Buffer.from(await file.arrayBuffer());
   const original = imageName(file, imageExtension(data));
-  const { path: real } = await files.rawFile(note);
-  await fs.access(real, fs.constants.W_OK);
+  const identity = async () => {
+    const { path: real } = await files.rawFile(note);
+    const { dev, ino } = await fs.stat(real);
+    await fs.access(real, fs.constants.W_OK);
+    return { real, dev, ino };
+  };
+  const originalNote = await identity();
+  const checkNote = async () => {
+    const current = await identity();
+    if (current.real !== originalNote.real || current.dev !== originalNote.dev || current.ino !== originalNote.ino) {
+      throw new NotFound("添付先のノートが移動したか、置き換わりました");
+    }
+  };
   const folder = parentPath(note);
   const key = (name: string) => name.normalize("NFC").toLowerCase();
-  const taken = new Set((await fs.readdir(path.dirname(real))).map(key));
+  const taken = new Set((await fs.readdir(path.dirname(await files.inside(note)))).map(key));
   const exists = (name: string) => taken.has(key(name));
   for (;;) {
     const name = exists(original) ? numberedName(original, exists) : original;
     const rel = joinPath(folder, name);
     try {
-      await files.create(rel, { dir: false, content: data });
+      await files.create(rel, { dir: false, content: data }, checkNote);
       return rel;
     } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") throw new NotFound("添付先のフォルダまたはノートがなくなりました");
       // 一覧を読んだあとに同名が増えた場合も、排他的な新規作成で競合したものだけを採番し直す。
       if (!(error instanceof Conflict) && (error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
       taken.add(key(name));

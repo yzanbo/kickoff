@@ -32,8 +32,8 @@ export interface FolderFiles {
    * beforeWrite は確かめたあと・書く前に、ファイルの実体のパスで呼ぶ（元を控えるなど。投げたら書かない）
    */
   write(rel: string, content: string | Uint8Array, baseHash: string | null, o?: { beforeWrite?: (real: string) => Promise<unknown> }): Promise<SavedFile>;
-  /** 作る（途中のフォルダも作る。同じ名前があれば Conflict。いまある途中のフォルダのリンクが外を指せば Invalid） */
-  create(rel: string, kind: { dir: boolean; content?: string | Uint8Array }): Promise<void>;
+  /** 作る。beforeCreate を渡した場合は親を作らず、名前と境界を確認してから作成直前に呼ぶ。 */
+  create(rel: string, kind: { dir: boolean; content?: string | Uint8Array }, beforeCreate?: () => Promise<void>): Promise<void>;
   /** 同じフォルダの中で名前を変える（大文字・小文字だけの変更は許す）。変えたあとの相対パスを返す */
   rename(rel: string, name: string): Promise<string>;
   /** ほかのフォルダへ動かす（フォルダをその中へは動かさない。行き先に同じ名前があれば Conflict。大文字・小文字だけなら動かす。行き先の途中のフォルダのリンクが外を指せば Invalid） */
@@ -150,13 +150,14 @@ export function folderFiles(root: string, opts: FolderFilesOptions): FolderFiles
       await fs.writeFile(real, data);
       return { hash: hashOf(data) };
     },
-    async create(rel, kind) {
+    async create(rel, kind, beforeCreate) {
       checkDots(rel);
       if (rel.split("/").some(badSegment)) throw new Invalid("その名前は使えません");
       const target = await inside(rel);
       if (await lstatOrNull(target)) throw new Conflict(`「${baseName(rel)}」はもうあります`);
       await assertParentsInside(target);
-      await fs.mkdir(path.dirname(target), { recursive: true });
+      if (beforeCreate) await beforeCreate();
+      else await fs.mkdir(path.dirname(target), { recursive: true });
       if (kind.dir) await fs.mkdir(target);
       else await fs.writeFile(target, kind.content ?? "", { flag: "wx" });
     },

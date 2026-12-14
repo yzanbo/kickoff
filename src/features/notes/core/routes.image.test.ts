@@ -91,6 +91,36 @@ test("置き場の外を指すリンク先に書き込まない", async () => {
   assert.deepEqual(fs.readdirSync(outside), ["別.md"]);
 });
 
+test("画像を作る直前に親フォルダが移動すると添付を止め、元のフォルダを作り直さない", async () => {
+  const { dir } = await imageSetup("調査/書類.md");
+  const files = noteFiles(dir);
+  const moved = {
+    ...files,
+    async create(...args: Parameters<typeof files.create>) {
+      fs.renameSync(path.join(dir, "調査"), path.join(dir, "移動先"));
+      return files.create(...args);
+    },
+  };
+  await assert.rejects(attachImage(moved, "調査/書類.md", new File([new Uint8Array(png)], "図.png")), /見つかりません/);
+  assert.deepEqual(fs.readdirSync(dir), ["移動先"]);
+  assert.deepEqual(fs.readdirSync(path.join(dir, "移動先")), ["書類.md"]);
+});
+
+test("画像を作る直前に同じ名前で別の書類が置かれても添付しない", async () => {
+  const { dir } = await imageSetup("書類.md");
+  const files = noteFiles(dir);
+  const replaced = {
+    ...files,
+    async create(...args: Parameters<typeof files.create>) {
+      fs.renameSync(path.join(dir, "書類.md"), path.join(dir, "変更前.md"));
+      fs.writeFileSync(path.join(dir, "書類.md"), "別の書類");
+      return files.create(...args);
+    },
+  };
+  await assert.rejects(attachImage(replaced, "書類.md", new File([new Uint8Array(png)], "図.png")), /置き換わりました/);
+  assert.equal(fs.existsSync(path.join(dir, "図.png")), false);
+});
+
 test("容量超過は読み込む前に断り、画像を作らない", async () => {
   const { dir } = await imageSetup("メモ.md");
   class LargeImage extends File {
