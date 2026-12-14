@@ -10,29 +10,10 @@ func extractRange(_ input: URL, fromMs: Int, toMs: Int, to output: URL) throws -
   let channels = Int(file.processingFormat.channelCount)
   let start = AVAudioFramePosition(Double(max(0, fromMs)) / 1000 * rate)
   let end = min(file.length, AVAudioFramePosition(Double(max(fromMs, toMs)) / 1000 * rate))
-  let settings: [String: Any] = [
-    AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: rate, AVNumberOfChannelsKey: channels,
-    AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false, AVLinearPCMIsNonInterleaved: false,
-  ]
-  // 書きかけを読ませないよう、別の名前に書いてから置き換える
-  let temporary = output.deletingLastPathComponent().appendingPathComponent("partial-" + output.lastPathComponent)
-  try? FileManager.default.removeItem(at: temporary)
-  var total = 0
-  do {
-    let out = try AVAudioFile(forWriting: temporary, settings: settings, commonFormat: .pcmFormatFloat32, interleaved: false)
-    if start < end {
-      file.framePosition = start
-      let chunk = AVAudioFrameCount(rate * 10)
-      while file.framePosition < end {
-        let want = AVAudioFrameCount(min(AVAudioFramePosition(chunk), end - file.framePosition))
-        guard let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: want) else { break }
-        try file.read(into: buffer, frameCount: want)
-        if buffer.frameLength == 0 { break }
-        try out.write(from: buffer)
-        total += Int(buffer.frameLength)
-      }
-    }
+  return try writeReplacing(output) { temporary in
+    let out = try AVAudioFile(forWriting: temporary, settings: pcm16Settings(sampleRate: rate, channels: channels), commonFormat: .pcmFormatFloat32, interleaved: false)
+    guard start < end else { return 0 }
+    file.framePosition = start
+    return try copyFrames(from: file, to: out, end: end)
   }
-  try replaceFile(temporary, output)
-  return total
 }

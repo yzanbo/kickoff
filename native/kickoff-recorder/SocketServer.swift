@@ -46,8 +46,6 @@ final class SocketServer {
     self.queue = queue
   }
 
-  /// 合言葉が合った相手の数
-  var authenticatedCount: Int { clients.values.filter(\.authenticated).count }
   var roles: [String] { clients.values.filter(\.authenticated).map(\.role).sorted() }
 
   static func address(_ path: String) -> sockaddr_un? {
@@ -169,8 +167,7 @@ final class SocketServer {
     onClientsChanged()
   }
 
-  /// 黙ったままの相手と、hello を送らない相手を切る（作業の列から定期に呼ぶ）
-  /// 黙った相手を切る（keep の役目は、合言葉を済ませていれば黙っても切らない）
+  /// 黙ったままの相手と、hello を送らない相手を切る（作業の列から定期に呼ぶ。keep の役目は、合言葉を済ませていれば黙っても切らない）
   func expire(silence: TimeInterval, keep: String) {
     let now = ProcessInfo.processInfo.systemUptime
     for client in Array(clients.values) {

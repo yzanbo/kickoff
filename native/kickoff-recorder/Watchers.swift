@@ -40,7 +40,7 @@ enum WatchAction {
 
 struct Watchers {
   let timings: Timings
-  private(set) var question: Question?
+  private var question: Question?
   private var counter = 0
   /// 「続ける」を押した所（止め忘れはここから数え直す）
   private var continuedAt = 0.0
@@ -49,7 +49,7 @@ struct Watchers {
   private var releasedAt: Double?
   private var askedForRelease = false
   /// マイクを使ったと見えないアプリのための、代わりの判定にしているか
-  private(set) var fallback = false
+  private var fallback = false
   private var askedForFallback = false
   private var outputtingSince: Double?
   private var warnedSilentTap = false

@@ -68,6 +68,9 @@ final class Capture {
     self.global = global
   }
 
+  /// ログに出す様子（音が届いているか・装置の組み立て・落とした音）
+  var summary: String { stats.summary(droppedFrames: ring.droppedFrames) }
+
   /// タップを入れてから、音が一度でも届いたか（タップを入れる前のマイクだけの音は数えない）
   var tapDeliversAudio: Bool { tapSinceHostTime != 0 && stats.lastAudioHostTime > tapSinceHostTime }
 
@@ -87,9 +90,7 @@ final class Capture {
   func rebuild(cause: String, beforeStart: () -> Void) throws {
     destroyAggregate()
     beforeStart()
-    gapFromHostTime = lastEndHostTime
-    gapCause = cause
-    try createAggregate()
+    try restartAggregate(gapFrom: lastEndHostTime, cause: cause)
   }
 
   /// タップを外し、マイクだけで録り直す。タップ入りのまとめの装置が音を 1 回も渡さないとき（同じまとめの装置のマイクも止まる）の守り。
@@ -102,9 +103,7 @@ final class Capture {
     destroyTap()
     wantsTap = false
     beforeStart()
-    gapFromHostTime = waitedFrom
-    gapCause = "no_system_audio"
-    try createAggregate()
+    try restartAggregate(gapFrom: waitedFrom, cause: "no_system_audio")
   }
 
   /// タップの対象のプロセスを差し替える。まとめの装置はそのまま（差し替えられなければ作り直す）。差し替えたら true
@@ -131,10 +130,15 @@ final class Capture {
     beforeRebuild()
     destroyTap()
     try createTap(processes)
-    gapFromHostTime = lastEndHostTime
-    gapCause = "tap_rebuilt"
-    try createAggregate()
+    try restartAggregate(gapFrom: lastEndHostTime, cause: "tap_rebuilt")
     return false
+  }
+
+  /// まとめの装置を動かし直す。新しい装置の初めの音で、gapFrom（mach_absolute_time）からの途切れを cause として 0 で埋める
+  private func restartAggregate(gapFrom: UInt64, cause: String) throws {
+    gapFromHostTime = gapFrom
+    gapCause = cause
+    try createAggregate()
   }
 
   /// たまった途切れの記録を取り出す
@@ -201,7 +205,7 @@ final class Capture {
     tapBuffer = nil
     tapIndex = nil
     if wantsTap {
-      // タップの時計は出力の装置のものなので、出力の装置を時計の元にし、マイクはずれを補正させる（試しで左右の時計がそろった形。別々に録ると始まりが 2.5 秒ずれた）
+      // タップの時計は出力の装置のものなので、出力の装置を時計の元にし、マイクはずれを補正させる（左右を 1 つの時計で受け取るため。マイクとタップを別々の装置で録ると、左右の始まりが秒の単位でずれる）
       guard let output = defaultDevice(kAudioHardwarePropertyDefaultSystemOutputDevice), let outputUID = deviceUID(output) else { throw CaptureError.noOutputDevice }
       mainUID = outputUID
       subDevices.append([kAudioSubDeviceUIDKey: outputUID])

@@ -27,12 +27,7 @@ func printJson(_ value: [String: Any]) {
 func fail(_ code: String, _ folder: URL?) -> Never {
   log("始められない: \(code)")
   // 起こした側は標準出力を見ないので、状態のファイルに理由を残す
-  if let folder {
-    let value: [String: Any] = ["format": stateFormat, "protocol": protocolVersion, "pid": Int(getpid()), "state": "failed", "error": code]
-    if let data = try? JSONSerialization.data(withJSONObject: value, options: [.sortedKeys]) {
-      try? data.write(to: folder.appendingPathComponent("recorder.json"), options: .atomic)
-    }
-  }
+  if let folder { writeStateFile(["format": stateFormat, "protocol": protocolVersion, "pid": Int(getpid()), "state": "failed", "error": code], in: folder) }
   FileHandle.standardError.write((code + "\n").data(using: .utf8)!)
   exit(1)
 }
@@ -96,13 +91,13 @@ case "apps":
 case "merge":
   guard arguments.count == 3 else { fail(usage, nil) }
   let folder = URL(fileURLWithPath: arguments[2], isDirectory: true)
-  openLog(folder.appendingPathComponent("recorder.log"))
+  openLog(folder.appendingPathComponent(logFileName))
   let files = ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [])
     .filter { $0.hasPrefix("seg-") && $0.hasSuffix(".caf") }.sorted().map { folder.appendingPathComponent($0) }
   let channels = files.first.flatMap { try? AVAudioFile(forReading: $0) }.map { Int($0.fileFormat.channelCount) } ?? 2
   do {
-    let frames = try mergeSegments(files, to: folder.appendingPathComponent("audio.m4a"), channels: channels)
-    printJson(["audio": "audio.m4a", "duration_ms": Int(Double(frames) / recordingRate * 1000), "segments": files.count])
+    let frames = try mergeSegments(files, to: folder.appendingPathComponent(audioFileName), channels: channels)
+    printJson(["audio": audioFileName, "duration_ms": Int(Double(frames) / recordingRate * 1000), "segments": files.count])
     exit(0)
   } catch {
     fail("merge_failed: \(error)", nil)
@@ -131,12 +126,12 @@ signal(SIGPIPE, SIG_IGN)
 umask(0o077)
 guard let options = Options.parse(arguments.dropFirst(2)) else { fail(usage, nil) }
 do {
-  try prepareFolder(options.base)
+  try prepareFolder(options.recordingsFolder)
   try prepareFolder(options.folder)
 } catch {
   fail("folder: \(error)", nil)
 }
-openLog(options.folder.appendingPathComponent("recorder.log"))
+openLog(options.folder.appendingPathComponent(logFileName))
 log("起動: pid \(getpid()) id \(options.id)\(options.dev ? " 開発版" : "")")
 guard let secret = readSecret() else { fail("no_secret", options.folder) }
 // 同じデータのフォルダでは同時に 1 つだけ録る

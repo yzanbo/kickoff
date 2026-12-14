@@ -6,6 +6,10 @@ import Foundation
 let protocolVersion = 1
 /// 状態のファイルの形のバージョン
 let stateFormat = 1
+/// id のフォルダの中の、状態・まとめた音声・ログの名前（状態と音声は recorderProtocol.ts の RECORDER_STATE_FILE・RECORDER_AUDIO_FILE と同じ）
+let stateFileName = "recorder.json"
+let audioFileName = "audio.m4a"
+let logFileName = "recorder.log"
 
 enum RecorderError: Error, CustomStringConvertible {
   case socket(String)
@@ -90,17 +94,18 @@ struct RecordingState {
     ]
   }
 
-  /// 別の名前に書いてから置き換える（書いている途中で落ちても、前の状態が読める）
-  func save(clients: [String]) {
-    guard let data = try? JSONSerialization.data(withJSONObject: json(clients: clients), options: [.sortedKeys, .prettyPrinted]) else { return }
-    let url = folder.appendingPathComponent("recorder.json")
-    let temporary = folder.appendingPathComponent("tmp-recorder.json")
-    do {
-      try data.write(to: temporary)
-      try replaceFile(temporary, url)
-    } catch {
-      log("状態を書けない: \(error)")
-    }
+  func save(clients: [String]) { writeStateFile(json(clients: clients), in: folder) }
+}
+
+/// 状態のファイルを書く。別の名前に書いてから置き換える（書いている途中で落ちても、前の状態が読める）
+func writeStateFile(_ value: [String: Any], in folder: URL) {
+  guard let data = try? JSONSerialization.data(withJSONObject: value, options: [.sortedKeys, .prettyPrinted]) else { return }
+  let temporary = folder.appendingPathComponent("tmp-" + stateFileName)
+  do {
+    try data.write(to: temporary)
+    try replaceFile(temporary, folder.appendingPathComponent(stateFileName))
+  } catch {
+    log("状態を書けない: \(error)")
   }
 }
 

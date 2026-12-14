@@ -1,9 +1,5 @@
 // 0.1 秒ごとの処理: 届いた音を区切りのファイルと話し声の見分けに渡し、切れ目が来たら区切りをコアへ知らせ、見張り・生存の知らせ・ディスクの空きを見る
-import AVFoundation
 import Foundation
-
-/// アプリの音が鳴っていると見なす大きさ（0.1 秒の RMS。およそ -50dBFS）
-private let appSoundLevel: Float = 0.003
 
 extension Recorder {
   func tick() {
@@ -28,17 +24,13 @@ extension Recorder {
       // タップを入れてから 1 度も音が来ないときは、タップ入りのまとめの装置が動いていない（自動で始めないので、ふつうは無音でも 0 が届く）。
       // マイクごと止まっているので、マイクだけに切り替えて録り続け、許可を確かめる知らせを出す
       if capture.wantsTap && !tapDelivered {
-        log("Mac の音が届かないので、マイクだけで録り直す: \(capture.stats.summary)")
+        log("Mac の音が届かないので、マイクだけで録り直す: \(capture.summary)")
         dropTap()
         return
       }
       deviceLostRebuilds += 1
-      log("音が届かない: \(capture.stats.summary)")
-      guard deviceLostRebuilds <= 3 else {
-        state.error = "no_audio"
-        stop("error")
-        return
-      }
+      log("音が届かない: \(capture.summary)")
+      guard deviceLostRebuilds <= 3 else { return abort("no_audio") }
       rebuild(cause: "device_lost")
     }
     // メインは黙っても切らない（⌘Q などの確かめのダイアログを前のウィンドウなしで出すと、閉じるまでメインのタイマーが止まる。
@@ -79,9 +71,7 @@ extension Recorder {
       try writer.append(left: left, right: right)
     } catch {
       log("区切りを書けない: \(error)")
-      state.error = "write_failed"
-      stop("error")
-      return
+      return abort("write_failed")
     }
     micTrack.feed(left)
     appTrack?.feed(right)
@@ -94,21 +84,7 @@ extension Recorder {
         tapZeroSince = startSeconds
       }
     }
-    let blockFrames = Int(recordingRate * energyBlockSeconds)
-    for i in 0..<left.count {
-      energyLeft += left[i] * left[i]
-      energyRight += right[i] * right[i]
-      energyCount += 1
-      if energyCount == blockFrames {
-        let l = (energyLeft / Float(blockFrames)).squareRoot()
-        let r = (energyRight / Float(blockFrames)).squareRoot()
-        energy.append(max(l, r))
-        if r >= appSoundLevel { lastAppSound = Double(energy.count) * energyBlockSeconds }
-        energyLeft = 0
-        energyRight = 0
-        energyCount = 0
-      }
-    }
+    energy.add(left, right)
   }
 
   private func cutSegments() {
@@ -119,7 +95,7 @@ extension Recorder {
       let cut = chooseCut(
         start: start, analyzed: analyzed, buffered: elapsedSeconds, rules: rules,
         isSpeech: { [micTrack, appTrack] in micTrack.isSpeech(block: $0) || appTrack?.isSpeech(block: $0) == true },
-        energy: { [energy] in $0 >= 0 && $0 < energy.count ? energy[$0] : .greatestFiniteMagnitude })
+        energy: { [energy] in energy.level($0) })
       guard let cut else { return }
       do {
         guard let segment = try writer.cut(at: Int(cut * recordingRate)) else { return }
@@ -146,11 +122,9 @@ extension Recorder {
   /// 選んだアプリのプロセスの増減を追い、タップの対象を差し替える
   private func pollProcesses() {
     let all = audioProcesses()
-    let me = getpid()
     switch options.source {
     case .app(let id):
-      let paths = appBundlePaths(id)
-      appProcesses = all.filter { belongsToApp($0, id, bundlePaths: paths) }
+      appProcesses = appAudioProcesses(id, from: all)
       let ids = appProcesses.map(\.id).sorted()
       if capture.wantsTap, ids != capture.tapProcesses {
         let began = Date()
@@ -169,6 +143,7 @@ extension Recorder {
         save()
       }
     case .all:
+      let me = getpid()
       appProcesses = all.filter { $0.pid != me }
     case .none:
       appProcesses = []
@@ -182,7 +157,7 @@ extension Recorder {
     if case .app = options.source { appUsingMic = appProcesses.contains(where: \.usingInput) }
     return WatchInput(
       now: now, lastSpeech: [micLast, appLast].compactMap { $0 }.max(), lastMicSpeech: micLast, firstAppSpeech: appTrack?.firstSpeechStart,
-      lastAppSound: lastAppSound, appUsingMic: appUsingMic, appOutputting: appProcesses.contains(where: \.usingOutput), tapZeroSince: tapZeroSince)
+      lastAppSound: energy.lastAppSound, appUsingMic: appUsingMic, appOutputting: appProcesses.contains(where: \.usingOutput), tapZeroSince: tapZeroSince)
   }
 
   private func perform(_ action: WatchAction) {
@@ -193,9 +168,7 @@ extension Recorder {
       server.broadcast(["type": "question", "question": questionJson(question)])
       save()
     case .clear(let question):
-      state.question = nil
-      server.broadcast(["type": "question_cleared", "id": question.id, "answer": NSNull()])
-      save()
+      clearQuestion(question, answer: nil)
     case .notice(let kind, let detail):
       notice(kind, detail)
     case .stop(let reason):
@@ -226,40 +199,5 @@ extension Recorder {
     let low = Double(free) < perSecond * 1_800
     if low && !warnedDisk { notice("disk_low", String(Int(Double(free) / perSecond / 60))) }
     warnedDisk = low
-  }
-}
-
-/// 装置の速さの音を録音の速さ（48kHz）に直す（左右とも同じ変換）
-final class Resampler {
-  private var converter: AVAudioConverter?
-  private var inputRate = 0.0
-
-  func convert(_ left: [Float], _ right: [Float], from rate: Double) -> ([Float], [Float]) {
-    guard rate != recordingRate, rate > 0 else { return (left, right) }
-    if rate != inputRate || converter == nil {
-      let input = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: rate, channels: 2, interleaved: false)!
-      let output = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: recordingRate, channels: 2, interleaved: false)!
-      converter = AVAudioConverter(from: input, to: output)
-      inputRate = rate
-    }
-    guard let converter, let source = AVAudioPCMBuffer(pcmFormat: converter.inputFormat, frameCapacity: AVAudioFrameCount(left.count)) else { return (left, right) }
-    source.frameLength = AVAudioFrameCount(left.count)
-    left.withUnsafeBufferPointer { source.floatChannelData![0].update(from: $0.baseAddress!, count: left.count) }
-    right.withUnsafeBufferPointer { source.floatChannelData![1].update(from: $0.baseAddress!, count: right.count) }
-    let capacity = AVAudioFrameCount(Double(left.count) * recordingRate / rate) + 64
-    guard let out = AVAudioPCMBuffer(pcmFormat: converter.outputFormat, frameCapacity: capacity) else { return (left, right) }
-    var fed = false
-    var error: NSError?
-    converter.convert(to: out, error: &error) { _, status in
-      if fed {
-        status.pointee = .noDataNow
-        return nil
-      }
-      fed = true
-      status.pointee = .haveData
-      return source
-    }
-    let n = Int(out.frameLength)
-    return (Array(UnsafeBufferPointer(start: out.floatChannelData![0], count: n)), Array(UnsafeBufferPointer(start: out.floatChannelData![1], count: n)))
   }
 }

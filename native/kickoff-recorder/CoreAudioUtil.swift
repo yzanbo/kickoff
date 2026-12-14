@@ -89,7 +89,7 @@ func audioProcesses() -> [AudioProcess] {
 }
 
 /// アプリの .app の場所（動いているものと、入っているもの。同じアプリが 2 か所にあることもある）
-func appBundlePaths(_ app: String) -> [String] {
+private func appBundlePaths(_ app: String) -> [String] {
   let running = NSRunningApplication.runningApplications(withBundleIdentifier: app).compactMap { $0.bundleURL?.path }
   let installed = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app).map { [$0.path] } ?? []
   return Array(Set(running + installed))
@@ -97,9 +97,15 @@ func appBundlePaths(_ app: String) -> [String] {
 
 /// 選んだアプリのプロセスか。補助のプロセスは「アプリのバンドル ID.」で始まる ID を持つことが多いが、ブラウザの音を鳴らす補助のように
 /// 別の ID のもの（Dia の音は company.thebrowser.browser.helper が鳴らす）もあるので、.app の中の実行ファイルもまとめる
-func belongsToApp(_ process: AudioProcess, _ app: String, bundlePaths: [String]) -> Bool {
+private func belongsToApp(_ process: AudioProcess, _ app: String, bundlePaths: [String]) -> Bool {
   if process.bundleID == app || process.bundleID.hasPrefix(app + ".") { return true }
   return !process.path.isEmpty && bundlePaths.contains { process.path.hasPrefix($0 + "/") }
+}
+
+/// processes のうち、選んだアプリ（バンドル ID が id）のプロセス（補助のプロセスも含む）
+func appAudioProcesses(_ id: String, from processes: [AudioProcess]) -> [AudioProcess] {
+  let paths = appBundlePaths(id)
+  return processes.filter { belongsToApp($0, id, bundlePaths: paths) }
 }
 
 /// 属性が変わったら queue で handler を呼ぶ（止めるときは戻り値で外す）

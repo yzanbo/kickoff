@@ -52,9 +52,10 @@ final class CaptureStats {
   /// 音を書けていない秒数（動かしてからまだ書けていなければ、動かしてからの秒数）
   var silentSeconds: Double { Double(mach_absolute_time() - max(lastAudioHostTime, builtHostTime)) / hostTicksPerSecond }
 
-  var summary: String {
+  /// ログの文。droppedFrames は輪が落とした音（録り始めからの通し。輪はまとめの装置を作り直しても替わらない）
+  func summary(droppedFrames: Int) -> String {
     let (layout, composition) = lock.withLock { (self.layout, self.composition) }
     let first = firstAudioHostTime == 0 ? "まだ" : String(format: "%.2f 秒", Double(firstAudioHostTime - builtHostTime) / hostTicksPerSecond)
-    return "初めの音まで \(first)・呼ばれた \(callbacks) 回・書けた \(written) 回・束が合わない \(unmatched) 回・届いた束 \(layout) / \(composition)"
+    return "初めの音まで \(first)・呼ばれた \(callbacks) 回・書けた \(written) 回・束が合わない \(unmatched) 回・届いた束 \(layout)・落とした音 \(droppedFrames) フレーム / \(composition)"
   }
 }

@@ -7,14 +7,20 @@ import {
   encodeRecorderRequest,
   RECORDER_NOTICE_KINDS,
   RECORDER_AUDIO_FILE,
+  RECORDER_PING_MS,
   RECORDER_PROTOCOL_VERSION,
   RECORDER_QUESTION_KINDS,
+  RECORDER_SILENCE_MS,
   RECORDER_SOCKET_NAME,
   RECORDER_STATE_FILE,
   RECORDER_STATE_FORMAT,
   RECORDER_STOP_REASONS,
   recorderArgs,
   recorderLineReader,
+  type RecorderEvent,
+  type RecorderNotice,
+  type RecorderQuestion,
+  type RecorderSegment,
   type RecorderState,
 } from "./recorderProtocol";
 
@@ -24,6 +30,8 @@ const swift = readdirSync(SWIFT_DIR)
   .map((name) => readFileSync(path.join(SWIFT_DIR, name), "utf8"))
   .join("\n");
 const matches = (pattern: RegExp) => new Set([...swift.matchAll(pattern)].map((m) => m[1]));
+/** pattern の 1 つ目の組が拾った Swift の文の中の、辞書のキー（並べ替えたもの） */
+const swiftKeys = (pattern: RegExp) => [...(pattern.exec(swift)?.[1] ?? "").matchAll(/"(\w+)": /g)].map((m) => m[1]).sort();
 
 test("録音のコマンドの引数: 録る音・ディスクを見る場所・開発版の印", () => {
   assert.deepEqual(recorderArgs({ dir: "/d/meetingRecordings", id: "12", source: { kind: "none" }, watch: [], dev: false }), ["record", "--dir", "/d/meetingRecordings", "--id", "12", "--source", "none"]);
@@ -109,4 +117,20 @@ test("状態の欄の名前は、録音のコマンドの状態のファイル�
   };
   const block = /func json\(clients: \[String\]\) -> \[String: Any\] \{([\s\S]*?)\n {2}\}/.exec(swift)?.[1] ?? "";
   assert.deepEqual([...block.matchAll(/"(\w+)": /g)].map((m) => m[1]).sort(), Object.keys(state).sort());
+});
+
+test("送る形の欄の名前と、相手が送る間・黙ったまま切る長さは、録音のコマンドと同じ", () => {
+  // 生存の知らせの間と、黙った相手を切る長さ（Swift の Timings の既定の秒）
+  assert.equal(Number(/var heartbeat = ([\d.]+)/.exec(swift)?.[1]) * 1000, RECORDER_PING_MS);
+  assert.equal(Number(/var clientSilence = ([\d.]+)/.exec(swift)?.[1]) * 1000, RECORDER_SILENCE_MS);
+  const segment: RecorderSegment = { index: 1, file: "seg-0001.caf", start_ms: 0, end_ms: 1, speech: { mic: [], app: null } };
+  assert.deepEqual(swiftKeys(/struct SegmentRecord \{[\s\S]*?var json: \[String: Any\] \{([\s\S]*?)\n {2}\}/), [...Object.keys(segment), ...Object.keys(segment.speech)].sort());
+  const notice: RecorderNotice = { id: "n1", kind: "disk_low", at_ms: 0, detail: null };
+  assert.deepEqual(swiftKeys(/struct NoticeRecord \{[\s\S]*?var json: \[String: Any\] \{([^\n]*)\}/), Object.keys(notice).sort());
+  const question: RecorderQuestion = { id: "q1", kind: "idle", asked_ms: 0, stop_ms: 1 };
+  assert.deepEqual(swiftKeys(/func questionJson\(_ q: Question\) -> \[String: Any\] \{([\s\S]*?)\n\}/), Object.keys(question).sort());
+  const alive: Extract<RecorderEvent, { type: "alive" }> = { type: "alive", elapsed_ms: 0, app_running: null, segments: 0 };
+  assert.deepEqual(swiftKeys(/(\["type": "alive"[^\n]*\])/), Object.keys(alive).sort());
+  const gap: RecorderState["gaps"][number] = { at_ms: 0, length_ms: 1, cause: "skipped" };
+  assert.deepEqual(swiftKeys(/state\.gaps\.append\((\[[^\n]*\])\)/), Object.keys(gap).sort());
 });

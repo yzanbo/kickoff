@@ -10,7 +10,7 @@ final class SampleRing {
   private var written = 0
   private var read = 0
   /// 読み手が遅れて上書きしたフレームの数（落とした音。ログに出す）
-  private(set) var dropped = 0
+  private var dropped = 0
   /// 音の装置のスレッドで待たないよう、短く持つ錠を使う
   private let lock = OSAllocatedUnfairLock()
 
@@ -56,6 +56,9 @@ final class SampleRing {
       read = written - capacity
     }
   }
+
+  /// 録り始めから落としたフレームの数（音の装置のスレッドが書くので錠の中で読む）
+  var droppedFrames: Int { lock.withLock { dropped } }
 
   /// たまった分をすべて取り出す
   func drain() -> (left: [Float], right: [Float]) {

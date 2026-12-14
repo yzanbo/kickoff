@@ -27,7 +27,7 @@ enum Source {
   }
 }
 
-/// 待ち時間（秒）。既定は仕様の値で、試しのときだけ --timings 名前=秒,… で縮める
+/// 待ち時間（秒）。既定は製品で使う値で、試しのときだけ --timings 名前=秒,… で縮める（本物の長さを待たずに見張りを確かめるため）
 struct Timings {
   /// Kickoff のメインとつながらないまま、保存して止めるまで（Kickoff が閉じたら録音も止める。起こされてからつなぐまでの間だけ待つ）
   var disconnect = 5.0
@@ -81,9 +81,9 @@ struct Timings {
 }
 
 struct Options {
-  /// データのフォルダの中の会議の録音のフォルダ（ソケットを置く。ほかの利用者が入れない 0700）
-  var base: URL
-  /// 録音の id（Kickoff が決める。区切りと状態は <base>/<id>/ に置く）
+  /// データのフォルダの中の会議の録音のフォルダ（--dir。ソケットを置く。ほかの利用者が入れない 0700）
+  var recordingsFolder: URL
+  /// 録音の id（Kickoff が決める。区切りと状態は <recordingsFolder>/<id>/ に置く）
   var id: String
   var source: Source
   /// ディスクの空きを見るほかの場所（ノートの置き場）
@@ -92,19 +92,19 @@ struct Options {
   var dev = false
   var timings = Timings()
 
-  var folder: URL { base.appendingPathComponent(id, isDirectory: true) }
-  var socketPath: String { base.appendingPathComponent("recorder.sock").path }
+  var folder: URL { recordingsFolder.appendingPathComponent(id, isDirectory: true) }
+  var socketPath: String { recordingsFolder.appendingPathComponent("recorder.sock").path }
 
   static func parse(_ arguments: ArraySlice<String>) -> Options? {
-    var base: String?
+    var dir: String?
     var id: String?
     var source: Source?
-    var options = Options(base: URL(fileURLWithPath: "/"), id: "", source: .none)
+    var options = Options(recordingsFolder: URL(fileURLWithPath: "/"), id: "", source: .none)
     var rest = arguments.makeIterator()
     while let key = rest.next() {
       switch key {
       case "--dev": options.dev = true
-      case "--dir": base = rest.next()
+      case "--dir": dir = rest.next()
       case "--id": id = rest.next()
       case "--source": source = rest.next().flatMap(Source.init)
       case "--watch": if let path = rest.next() { options.watch.append(path) }
@@ -113,8 +113,8 @@ struct Options {
       }
     }
     // id はフォルダの名前になるので、区切りの文字を許さない
-    guard let base, let id, let source, !id.isEmpty, id.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }) else { return nil }
-    options.base = URL(fileURLWithPath: base, isDirectory: true)
+    guard let dir, let id, let source, !id.isEmpty, id.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }) else { return nil }
+    options.recordingsFolder = URL(fileURLWithPath: dir, isDirectory: true)
     options.id = id
     options.source = source
     return options

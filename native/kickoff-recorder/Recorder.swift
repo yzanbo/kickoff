@@ -17,12 +17,9 @@ final class Recorder {
   var watchers: Watchers
   let resampler = Resampler()
 
-  // 音の処理の途中の値（RecorderTick.swift）
-  var energy: [Float] = []
-  var energyLeft: Float = 0
-  var energyRight: Float = 0
-  var energyCount = 0
-  var lastAppSound: Double?
+  // 音の処理と見張りの途中の値（RecorderTick.swift）
+  var energy = EnergyMeter()
+  /// タップの音が全くの 0 のまま続いている所の頭（録音の頭からの秒。Mac の音の許可がない見込みを見る）
   var tapZeroSince: Double?
   /// タップから 0 でない音が一度でも来たか（来ていれば Mac の音の許可はある）
   var tapHeardSound = false
@@ -51,7 +48,7 @@ final class Recorder {
     server = SocketServer(path: options.socketPath, secret: secret, queue: queue)
     capture = Capture(wantsTap: wantsTap, global: global)
     let channels = wantsTap ? 2 : 1
-    writer = SegmentWriter(folder: options.folder, channels: channels, nextIndex: 1, startFrame: 0)
+    writer = SegmentWriter(folder: options.folder, channels: channels)
     micTrack = try SpeechTrack(sampleRate: recordingRate, label: "mic")
     appTrack = wantsTap ? try SpeechTrack(sampleRate: recordingRate, label: "app") : nil
     state = RecordingState(id: options.id, folder: options.folder, source: options.source, channels: channels)
@@ -63,13 +60,12 @@ final class Recorder {
   /// 録り始める（作業の列で呼ぶ）
   func start() throws {
     if case .app(let id) = options.source {
-      let paths = appBundlePaths(id)
-      appProcesses = audioProcesses().filter { belongsToApp($0, id, bundlePaths: paths) }
+      appProcesses = appAudioProcesses(id, from: audioProcesses())
       state.appRunning = !appProcesses.isEmpty
     }
     try capture.start(processes: appProcesses.map(\.id).sorted())
     state.micName = capture.micDevice.map(deviceName)
-    log("録り始めた: 音の装置 \(capture.deviceRate)Hz マイク \(state.micName ?? "なし") 録る音 \(options.source.json) / \(capture.stats.summary)")
+    log("録り始めた: 音の装置 \(capture.deviceRate)Hz マイク \(state.micName ?? "なし") 録る音 \(options.source.json) / \(capture.summary)")
     server.onAuthenticated = { [unowned self] client, hello in
       log("つながった: \(client.role) バージョン \(hello["version"] ?? "?")")
       server.send(client, ["type": "welcome", "version": protocolVersion, "state": stateJson()])
@@ -114,8 +110,13 @@ final class Recorder {
   /// 「続ける」（止め忘れ・会議の終わりの問いに答えた）
   private func answer() {
     guard let question = watchers.answer(at: elapsedSeconds) else { return }
+    clearQuestion(question, answer: "continue")
+  }
+
+  /// 問いを取り下げる（answer は continue = 答えた / nil = 話し声が戻ったなどで見張りが取り下げた）
+  func clearQuestion(_ question: Question, answer: String?) {
     state.question = nil
-    server.broadcast(["type": "question_cleared", "id": question.id, "answer": "continue"])
+    server.broadcast(["type": "question_cleared", "id": question.id, "answer": answer as Any? ?? NSNull()])
     save()
   }
 
@@ -138,11 +139,10 @@ final class Recorder {
     let began = Date()
     do {
       try capture.rebuild(cause: cause) { drain() }
-      log("まとめの装置を作り直した（\(cause)）: \(Int(Date().timeIntervalSince(began) * 1000))ms \(capture.deviceRate)Hz / \(capture.stats.summary)")
+      log("まとめの装置を作り直した（\(cause)）: \(Int(Date().timeIntervalSince(began) * 1000))ms \(capture.deviceRate)Hz / \(capture.summary)")
     } catch {
       log("まとめの装置を作り直せない: \(error)")
-      state.error = "\(error)"
-      stop("error")
+      abort("\(error)")
     }
   }
 
@@ -152,12 +152,11 @@ final class Recorder {
       try capture.dropTap { drain() }
       // タップがなくなったので、許可がない見込み（右が 0 のまま）はもう見ない。知らせはここで 1 回だけ出す
       tapZeroSince = nil
-      log("マイクだけで録り直した: \(capture.deviceRate)Hz / \(capture.stats.summary)")
+      log("マイクだけで録り直した: \(capture.deviceRate)Hz / \(capture.summary)")
       notice("no_system_audio", "no_callbacks")
     } catch {
       log("マイクだけで録り直せない: \(error)")
-      state.error = "\(error)"
-      stop("error")
+      abort("\(error)")
     }
   }
 
@@ -172,10 +171,16 @@ final class Recorder {
 
   // MARK: - 止める
 
+  /// 録れなくなったので、理由を状態に残して保存して止める
+  func abort(_ error: String) {
+    state.error = error
+    stop("error")
+  }
+
   /// 保存して止める。merge が false なら .m4a にまとめない（Mac の終了・眠り。時間がないので、次に Kickoff を開いたときに merge でまとめる）
   func stop(_ reason: String, merge: Bool = true) {
     guard state.state == "recording" else { return }
-    log("止める: \(reason) / \(capture.stats.summary)")
+    log("止める: \(reason) / \(capture.summary)")
     state.state = "finishing"
     state.stopReason = reason
     timer?.cancel()
@@ -199,9 +204,9 @@ final class Recorder {
     let channels = state.channels
     DispatchQueue.global(qos: .userInitiated).async { [self] in
       do {
-        let frames = try mergeSegments(files, to: options.folder.appendingPathComponent("audio.m4a"), channels: channels)
+        let frames = try mergeSegments(files, to: options.folder.appendingPathComponent(audioFileName), channels: channels)
         log("まとめた: \(Double(frames) / recordingRate) 秒")
-        queue.async { self.state.audio = "audio.m4a"; self.finished() }
+        queue.async { self.state.audio = audioFileName; self.finished() }
       } catch {
         log("まとめられない: \(error)")
         queue.async { self.state.error = "merge_failed"; self.finished() }

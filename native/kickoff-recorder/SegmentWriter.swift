@@ -18,19 +18,18 @@ final class SegmentWriter {
   /// 2 = 左マイク・右アプリの音、1 = マイクだけ（アプリを「なし」で始めたとき）
   let channels: Int
   private let format: AVAudioFormat
-  private(set) var index: Int
+  /// いまの区切りの番号（1 から）
+  private(set) var index = 1
   /// いまの区切りの頭（録音の頭からのフレーム）
-  private(set) var startFrame: Int
+  private(set) var startFrame = 0
   private var left: [Float] = []
   private var right: [Float] = []
   private var file: AVAudioFile?
 
-  init(folder: URL, channels: Int, nextIndex: Int, startFrame: Int) {
+  init(folder: URL, channels: Int) {
     self.folder = folder
     self.channels = channels
     format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: recordingRate, channels: AVAudioChannelCount(channels), interleaved: false)!
-    index = nextIndex
-    self.startFrame = startFrame
   }
 
   /// 録音の頭からの通しのフレームの数（書いた所まで）
@@ -38,16 +37,8 @@ final class SegmentWriter {
 
   static func fileName(_ index: Int) -> String { String(format: "seg-%04d.caf", index) }
 
-  /// 16bit の PCM（2 時間で左右 1.4GB。停止で .m4a にまとめたあと、区切りを消すのはコア）
-  private var settings: [String: Any] {
-    [
-      AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: recordingRate, AVNumberOfChannelsKey: channels,
-      AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false, AVLinearPCMIsNonInterleaved: false,
-    ]
-  }
-
   private func openFile(_ name: String) throws -> AVAudioFile {
-    try AVAudioFile(forWriting: folder.appendingPathComponent(name), settings: settings, commonFormat: .pcmFormatFloat32, interleaved: false)
+    try AVAudioFile(forWriting: folder.appendingPathComponent(name), settings: pcm16Settings(sampleRate: recordingRate, channels: channels), commonFormat: .pcmFormatFloat32, interleaved: false)
   }
 
   private func buffer(_ l: ArraySlice<Float>, _ r: ArraySlice<Float>) -> AVAudioPCMBuffer? {
@@ -112,11 +103,9 @@ func mergeSegments(_ files: [URL], to output: URL, channels: Int) throws -> Int 
     // 1 チャンネル 64kbps（左右で 1 時間およそ 58MB）
     AVEncoderBitRateKey: 64_000 * channels,
   ]
-  let temporary = output.deletingLastPathComponent().appendingPathComponent("partial-" + output.lastPathComponent)
-  try? FileManager.default.removeItem(at: temporary)
-  var total = 0
-  do {
+  return try writeReplacing(output) { temporary in
     let out = try AVAudioFile(forWriting: temporary, settings: settings, commonFormat: .pcmFormatFloat32, interleaved: false)
+    var total = 0
     for url in files {
       // 読めない区切り（書き始めた直後に落ちたなど）は飛ばす。時刻がずれないよう、読めた長さだけを数える
       guard let input = try? AVAudioFile(forReading: url, commonFormat: .pcmFormatFloat32, interleaved: false) else {
@@ -127,16 +116,8 @@ func mergeSegments(_ files: [URL], to output: URL, channels: Int) throws -> Int 
         log("形の違う区切りを飛ばした: \(url.lastPathComponent) \(input.processingFormat)")
         continue
       }
-      let chunk = AVAudioFrameCount(recordingRate * 10)
-      while input.framePosition < input.length {
-        guard let buffer = AVAudioPCMBuffer(pcmFormat: input.processingFormat, frameCapacity: chunk) else { break }
-        try input.read(into: buffer, frameCount: chunk)
-        if buffer.frameLength == 0 { break }
-        try out.write(from: buffer)
-        total += Int(buffer.frameLength)
-      }
+      total += try copyFrames(from: input, to: out, end: input.length)
     }
+    return total
   }
-  try replaceFile(temporary, output)
-  return total
 }
