@@ -125,7 +125,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     chatOf: (id) => store.chats.get(id),
     renameChat: (id, title) => void store.chats.update(id, { title }),
   });
-  // AI に渡すタスクの中身（送るたびの文脈と AI のツールで同じ）。AI に見せないノートの場所を指すものは渡さない
+  // AI に渡すタスクの中身（指示に添える文脈と AI のツールで同じ）。AI に見せないノートの場所を指すものは渡さない
   const views = createTaskAiViews({ service, notesDir: deps.notes.dirOf, hiddenDirs: deps.notes.hiddenDirs, chats: store.chats, projects: store.projects });
   // AI の画面を開くツールに、「タスク」の画面の 1 件を番号で引くものを渡す
   deps.palette.addAiItems(taskAiItems({ service, views }));

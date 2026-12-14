@@ -1,5 +1,5 @@
 // 子チャットが実行に足すもの: AI のツール create_chat（kickoff_chat の order 20。中身は aiCreateChat.ts）と、
-// 家系の文脈（このチャットの名前と親チャットなど。contributor "childChats"・turnContext の order 10）
+// 家系の文脈（このチャットの名前と親チャットなど。contributor "childChats"・いまの様子の文脈 standingContext の order 10）
 import { z } from "zod";
 import { defineAiTool, type AiToolDef, type AiToolGroup } from "@/foundation/core/aiTools/tool";
 import { AI_CHAT_RELATIONS } from "@shared/chat/aiCreateChat";
@@ -8,7 +8,7 @@ import { PROVIDER_IDS } from "@shared/settings/types";
 import { providerCan } from "@shared/ai/providers";
 import { isCommonChatTurn, projectRefInput, type TurnContributor, type ChatStoreDeps } from "@/features/chat/core/index";
 import { canCreateChat, createAiCreateChatTools, type AiCreateChatDeps, type AiCreateChatTools } from "./aiCreateChat";
-import { chatContextNote, chatContextOf } from "./context";
+import { chatContextNote, chatContextOf, FAMILY_CONTEXT_GONE } from "./context";
 
 /** 使うとき（利用者が頼んだときだけ） */
 const WHEN_TO_CREATE = "使うのは、利用者がチャットの中で頼んだときだけ（「子チャットで」「新しいチャットで」「兄弟チャットを作って」「ワークツリーで子チャットを作って」など）。";
@@ -80,7 +80,10 @@ export function createChatToolGroup(deps: AiCreateChatDeps): AiToolGroup {
   };
 }
 
-/** 指示に添える家系の文脈（送るたびに。移動の知らせ・一度だけ添える知らせより前） */
+/**
+ * 指示に添える家系の文脈（移動の知らせ・一度だけ添える知らせより前）。いまの様子なので、前に AI に届けた文と同じとき・手で圧縮する実行には
+ * chat が添えない（圧縮のあとの作業で添え直す）
+ */
 export function childChatTurnParts(store: Pick<ChatStoreDeps, "chats" | "events" | "settings" | "projects" | "snippets">): TurnContributor {
-  return { name: "childChats", order: 10, contribute: ({ chat }) => ({ turnContext: chatContextNote(chatContextOf(store, chat)) }) };
+  return { name: "childChats", order: 10, contribute: ({ chat }) => ({ standingContext: { text: chatContextNote(chatContextOf(store, chat)), gone: FAMILY_CONTEXT_GONE } }) };
 }

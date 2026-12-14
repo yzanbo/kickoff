@@ -17,12 +17,15 @@ export function ClipboardItems({
   lines = null,
   onCut,
   onPaste,
+  pasteFromClipboard,
 }: {
   text: string;
   selection?: string;
   path: string | null;
   lines?: { from: number; to: number } | null;
   onCut?: () => void;
+  /** 画像なども貼れる部品は、読み取りから自分で行う */
+  pasteFromClipboard?: () => void;
   onPaste?: (text: string) => void;
 }) {
   return (
@@ -51,7 +54,7 @@ export function ClipboardItems({
         </>
       )}
       {onPaste && (
-        <MenuItem command="app.paste" onSelect={() => void navigator.clipboard.readText().then(onPaste, reportFailure("貼り付けられませんでした"))}>
+        <MenuItem command="app.paste" onSelect={pasteFromClipboard ?? (() => void navigator.clipboard.readText().then(onPaste, reportFailure("貼り付けられませんでした")))}>
           貼り付け
         </MenuItem>
       )}

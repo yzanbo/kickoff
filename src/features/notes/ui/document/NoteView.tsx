@@ -16,6 +16,7 @@ import { openEditorFind } from "@/foundation/ui/code/editorFind";
 import { PopOutTabButton } from "@/features/panel/ui";
 import { HtmlNotePage, type HtmlNotePageHandle } from "./HtmlNotePage";
 import type { NoteEditorHandle } from "./NoteEditor";
+import { noteImageActions } from "./noteImageActions";
 import { NoteChatBody, NoteChatHeadToggle, useNoteChat } from "@/features/notes/ui/chat/NoteChatBody";
 import { useNoteChatTargets } from "./noteChatTargets";
 import { NoteSelectionAttach } from "./NoteSelectionAttach";
@@ -251,7 +252,8 @@ function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, a
                   <NoteEditor
                     // 書かせない間（会議の録音中）が変わったら作り直す（見るだけかは作るときだけ読む）。作り直す・遅れて作るときは、
                     // 書き始めの中身でなくいまの中身から（その間に後からの書き込みを当てていても、古い中身に戻さない）
-                    key={`${path}:${doc.revision}:${readOnly ? "view" : "edit"}`}
+                    key={`${projectId}:${area}:${path}:${doc.revision}:${readOnly ? "view" : "edit"}`}
+                    imageActions={viewer === "document" && !readOnly ? noteImageActions(projectId, area, path, noteKind) : undefined}
                     initialValue={doc.text() ?? doc.initial}
                     kind={kind}
                     preview={view === "preview"}
@@ -260,7 +262,7 @@ function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, a
                     onChange={doc.setText}
                     onSave={save}
                     handleRef={editor}
-                    onContextMenu={editMenu.open}
+                    onContextMenu={editMenu.openEditor}
                     onReady={revealSoon}
                     linkOpener={links.opener}
                   />

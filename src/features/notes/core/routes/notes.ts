@@ -1,4 +1,4 @@
-// プロジェクトのノートのルート（取り決めは @shared/notes/contract.ts。Finder から入れるルートのほかは端末にも開く）: 一覧・中身・保存・作成・名前の変更と移動・ゴミ箱・
+// プロジェクトのノートのルート（取り決めは @shared/notes/contract.ts。Finder からの取り込みと画像添付のほかは端末にも開く）: 一覧・中身・保存・作成・名前の変更と移動・ゴミ箱・
 // Finder から入れる・チャットの文から作る・ノートのチャットを始める・AI のフォルダの整理案（動かさない）。パスはノートのフォルダからの相対。
 // 一覧・中身・保存・作成・名前の変更・ゴミ箱は置き場（area。省けば notes）を受け、移動は同じプロジェクトの置き場の間（to_area）も受ける。
 // AI に見せないノートは AI と関わらない場所なので、ノートのチャットは作らせない
@@ -162,6 +162,11 @@ export function noteRoutes({ projectParam, chatParam, dirs, notes, transfer, are
       body: formFields,
       query: binaryQuery,
       run: async ({ projectId: project, body, query }) => notes.writeBinary(project, query.path, await xlsxBytesOf(query.path, body.file), query.base_hash ?? null, query.area),
+    },
+    "POST /api/projects/:projectId/note/image": {
+      body: formFields,
+      query: pathQuery.extend({ area }),
+      run: ({ projectId: project, body, query }) => notes.attachImage(project, query.path, body.file, query.area),
     },
     "POST /api/projects/:projectId/notes": { body: createSchema, run: ({ projectId: project, body }) => notes.create(project, body.path, { dir: body.dir ?? false, content: body.content }, body.area, "user") },
     "POST /api/projects/:projectId/notes/move": {

@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { testStore } from "@/app/core/testing/testStore";
-import { chatContextNote, chatContextOf } from "./context";
+import { setup as setupServer, until } from "@/app/core/testing/testServer";
+import { sendAndWait, untilIdle } from "@/features/chat/core/testing";
+import { chatContextNote, chatContextOf, FAMILY_CONTEXT_GONE } from "./context";
 import { HANDOFF_CONTEXT_RULE } from "@shared/chat/handoff";
 
 function setup() {
@@ -74,6 +76,8 @@ test("添える文: 親も子もないチャットは null、子チャットは�
   assert.ok(note.includes("この発言から聞きました: 「設計はこうします」"));
   // 親だけなら系譜の行は出さない
   const child = chatContextNote({ id: 9, title: "x", ancestors: [{ id: 4, title: "子", sessionId: null }], askedFrom: null, children: [], moreChildren: 0 })!;
+  // 前に届けた文と同じなら添えないので、添えていない回は最後に添えたものを使うよう頭に書く
+  assert.equal(child.split("\n")[0], "Kickoff からの家系の文脈（利用者の発言ではありません。変わったときだけ Kickoff が添え直します。添えていない回は、最後に添えたものがいまの中身です）:");
   assert.ok(!child.includes("系譜"));
   assert.ok(child.includes("作った子チャットです。"));
   // 親に渡す依頼文を頼まれたら、依頼文の全文だけを書く（利用者が自分の言葉で頼み直しても同じ形に）
@@ -141,4 +145,28 @@ test("添える文: 親のないチャットでも子があれば、子・孫を
   })!;
   assert.ok(middle.includes("- 親チャット: 「メイン」"));
   assert.ok(middle.includes("  - 孫チャット「孫」（Kickoff のチャット ID: 6、状態: 終わった）"));
+});
+
+test("指示に添える家系の文脈: 前に届けた文と同じなら添えず、手で圧縮する実行には添えずに圧縮のあと添え直す。親から外して家系が無くなったら 1 回だけ伝える", async () => {
+  const ctx = setupServer({ features: ["childChats", "compact"] });
+  // 本物の AI と同じく、手で圧縮したら要約の記録を残す
+  ctx.provider.emitCompactOnCompact = true;
+  const parentId = await sendAndWait(ctx, { projectId: ctx.project.id, text: "親の質問" });
+  const childId = await sendAndWait(ctx, { projectId: ctx.project.id, text: "子の質問", parentChatId: parentId });
+  assert.match(ctx.provider.lastTurnContext ?? "", /^Kickoff からの家系の文脈（/);
+  const send = async (text: string) => {
+    await ctx.api("POST /api/chats/:chatId/messages", { params: { chatId: childId }, body: { text } });
+    await untilIdle(ctx, childId);
+    return ctx.provider.lastTurnContext;
+  };
+  assert.equal(await send("続き"), null);
+
+  assert.equal((await ctx.api("POST /api/chats/:chatId/compact", { params: { chatId: childId } })).status, 200);
+  await until(() => ctx.provider.prompts.at(-1) === "/compact" && !ctx.runner.isBusy(childId));
+  assert.equal(ctx.provider.lastTurnContext, null);
+  assert.match((await send("圧縮のあと")) ?? "", /^Kickoff からの家系の文脈（/);
+
+  assert.equal((await ctx.api("POST /api/chats/:chatId/detach", { params: { chatId: childId }, body: { parent_chat_id: null } })).status, 200);
+  assert.equal(await send("外したあと"), FAMILY_CONTEXT_GONE);
+  assert.equal(await send("もう一度"), null);
 });

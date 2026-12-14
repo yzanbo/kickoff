@@ -3,6 +3,7 @@ import type { ProviderCallbacks } from "@/features/ai/core/index";
 import { initialRunState } from "@/features/chat/core/run/machine/state";
 import type { ChatRunState, Lane, RunEvent, TurnOutcome } from "@/features/chat/core/run/machine/types";
 import type { TurnMarks } from "@/features/chat/core/run/machine/marks";
+import type { StandingMemory } from "@/features/chat/core/run/turn/standing";
 import type { ProviderHandoff, WorkplaceMoveReservation } from "@shared/chat/chatLive";
 import type { Outbox } from "@shared/chat/outbox";
 import { EDIT_HOLD_TTL_MS } from "@shared/chat/queueEditHolds";
@@ -52,6 +53,11 @@ export class ChatRun {
   pendingNote: string | null = null;
   /** 記録から導く印（記録を足すたびに recordEvent が進める。もう圧縮前指示を送ったかは preCompactSent(marks)） */
   marks: TurnMarks;
+  /**
+   * 前に AI に届けた様子の文脈（家系・タスクの中身）の覚え（作業が最後まで終わったら execute.ts が覚え直す。決め方は turn/standing.ts）。
+   * 保存しない: 起動し直したら覚えがなく、次の実行で添え直す
+   */
+  standing: StandingMemory | null = null;
   /** AI が予約した作業場所の移動（ChatLive の workplace_move。中身は workplaceReservation.ts が持つ） */
   private moveShown: WorkplaceMoveReservation | null = null;
   /** 最後に終わった実行の結果の状態（作業していないに戻ったときに chats.status へ書く。続けて次の作業を動かしたら、その作業の結果で置き換える） */

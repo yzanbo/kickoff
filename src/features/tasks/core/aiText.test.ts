@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { proposalIdOf } from "@shared/tasks/tools";
 import { makeCandidateItem, makeTaskProposal, makeTaskStep, makeTaskSummary } from "@shared/tasks/testing";
 import type { TaskStep, TaskSummary } from "@shared/tasks/types";
-import { answeredProposals, candidateListLine, proposalText, taskBodyLines, taskDetailText, taskListLine, taskListText, taskContext, type AiTaskView } from "./aiText";
+import { answeredProposals, candidateListLine, proposalResultsContext, proposalText, taskBodyLines, taskDetailText, taskListLine, taskListText, taskContext, type AiTaskView } from "./aiText";
 
 const step = (id: number, text: string, checkedBy: TaskStep["checked_by"] = null, patch: Partial<TaskStep> = {}): TaskStep =>
   makeTaskStep(id, text, { checked_at: checkedBy ? "2026-12-02T00:00:00Z" : null, checked_by: checkedBy, ...patch });
@@ -66,19 +66,20 @@ test("タスクの中身: 状態と確定・取消の理由・フォルダ・ス
   assert.deepEqual(restored, ["- 状態: 検討中（実行のリストは確定前）", "- 前に取消にしたときの理由: 保留", "- フォルダ: 見つかりません（名前を変えた・動かした・ゴミ箱に入れたなど。利用者に確かめてください）", "- 実行のリスト: まだありません"]);
 });
 
-test("指示に添える文脈: タスクのチャットは中身・確かめ・次にすること・使い方。つながっていなければ自分の確かめだけ、何もなければ出さない", () => {
+test("指示に添える文脈: タスクのチャットは中身・押されていない確かめ・次にすること・使い方（押した結果は入れない）。つながっていなければ自分の確かめだけ、何もなければ出さない", () => {
   const pending = makeTaskProposal(7, { task_number: 63 });
-  const accepted = makeTaskProposal(6, { task_number: 63, status: "accepted", resolved_at: "2026-12-03T00:00:00Z" });
-  const text = taskContext({ task: { view: running({ pending: [pending] }), link: "inherited" }, otherPending: [], results: { list: [accepted], recent: false } }) ?? "";
+  const text = taskContext({ task: { view: running({ pending: [pending] }), link: "inherited" }, otherPending: [] }) ?? "";
   assert.match(
     text,
-    /^Kickoff からのタスクの文脈（利用者の発言ではありません。送るたびに Kickoff が書き直します）:\nこのチャットは、Kickoff のタスク「0063 設計」（ツールパネルの「タスク」の 1 件）の子チャット（親のチャットのつながりを引き継いだ）です。/,
+    /^Kickoff からのタスクの文脈（利用者の発言ではありません。変わったときだけ Kickoff が添え直します。添えていない回は、最後に添えたものがいまの中身です）:\nこのチャットは、Kickoff のタスク「0063 設計」（ツールパネルの「タスク」の 1 件）の子チャット（親のチャットのつながりを引き継いだ）です。/,
   );
   assert.match(text, /- まだ押されていない確かめ（押すのは利用者）:\n {2}- タスク 0063 の「完了にする」（確かめ ID: 7）/);
-  assert.match(text, /- 前に送ったあとの確かめの結果:\n {2}- タスク 0063 の「完了にする」（確かめ ID: 6）→ 利用者が押しました/);
+  // 押した結果は一度だけの知らせ（proposalResultsContext）で添える（中に入れると、結果が載る回と消える回で文が 2 回変わる）
+  assert.ok(!text.includes("確かめの結果"));
   assert.match(text, /check_step/);
+  assert.match(text, /結果は次に送るときに Kickoff が知らせます/);
   // 実行中は終えたらレビュー待ちへ、検討中は実行待ちにする確かめを、レビュー中はレビューのファイルと確認待ちへ、完了は確認待ちか検討中へ戻すよう添える
-  const contextOf = (summary: Partial<TaskSummary>) => taskContext({ task: { view: running({ summary: { ...running().summary, ...summary } }), link: "direct" }, otherPending: [], results: { list: [], recent: true } }) ?? "";
+  const contextOf = (summary: Partial<TaskSummary>) => taskContext({ task: { view: running({ summary: { ...running().summary, ...summary } }), link: "direct" }, otherPending: [] }) ?? "";
   assert.match(contextOf({ steps_checked: 2 }), /全部チェック済みです。.*edit_task の state でレビュー待ち（review_waiting）/);
   assert.match(contextOf({}), /作業を終えたら.*レビュー待ち（review_waiting）/);
   assert.match(contextOf({ state: "considering", steps_confirmed_at: null }), /confirm_steps/);
@@ -89,20 +90,33 @@ test("指示に添える文脈: タスクのチャットは中身・確かめ・
   assert.match(contextOf({ state: "cancelled" }), /このタスクは取消です。.*restore/);
 
   const candidate = makeTaskProposal(9, { task_number: null, candidate_path: "案.md", payload: { kind: "candidate_done" } });
-  const rejected = makeTaskProposal(8, { status: "rejected", resolved_at: "2026-12-03T00:00:00Z" });
-  const own = taskContext({ task: null, otherPending: [candidate], results: { list: [rejected], recent: true } });
+  const own = taskContext({ task: null, otherPending: [candidate] });
   assert.deepEqual(own?.split("\n"), [
-    "Kickoff からのタスクの文脈（利用者の発言ではありません。送るたびに Kickoff が書き直します）:",
+    "Kickoff からのタスクの文脈（利用者の発言ではありません。変わったときだけ Kickoff が添え直します。添えていない回は、最後に添えたものがいまの中身です）:",
     "このチャットはどのタスクにもつながっていません。このチャットが出した Kickoff のタスクの確かめ:",
     "- まだ押されていない確かめ（押すのは利用者）:",
     "  - タスク候補「案.md」の「候補を完了にする」（確かめ ID: 9）",
-    "- 最近の確かめの結果（前に伝えたものを含むことがあります）:",
-    "  - タスク 0001 の「完了にする」（確かめ ID: 8）→ 利用者は［しない］で閉じました",
   ]);
-  assert.equal(taskContext({ task: null, otherPending: [], results: { list: [], recent: true } }), null);
+  assert.equal(taskContext({ task: null, otherPending: [] }), null);
   // projectOf: 共通のチャットがほかのプロジェクトに出した確かめだけ、番号の前にプロジェクトの名前を付ける
-  const mixed = taskContext({ task: null, otherPending: [makeTaskProposal(5, { project_id: 2 }), makeTaskProposal(6)], results: { list: [], recent: true }, projectOf: (p) => (p.project_id === 2 ? "kickoff" : null) }) ?? "";
+  const mixed = taskContext({ task: null, otherPending: [makeTaskProposal(5, { project_id: 2 }), makeTaskProposal(6)], projectOf: (p) => (p.project_id === 2 ? "kickoff" : null) }) ?? "";
   assert.match(mixed, /  - タスク kickoff 0001 の「完了にする」（確かめ ID: 5）\n  - タスク 0001 の「完了にする」（確かめ ID: 6）/);
+});
+
+test("確かめの結果の知らせ: 前に送ったあとの結果（前が分からなければ最近の結果）を、タスクの文脈と別の文で一度だけ。なければ出さない", () => {
+  const accepted = makeTaskProposal(6, { task_number: 63, status: "accepted", resolved_at: "2026-12-03T00:00:00Z" });
+  assert.deepEqual(proposalResultsContext({ list: [accepted], recent: false })?.split("\n"), [
+    "Kickoff からのタスクの確かめの結果（利用者の発言ではありません）:",
+    "- 前に送ったあとの確かめの結果:",
+    "  - タスク 0063 の「完了にする」（確かめ ID: 6）→ 利用者が押しました",
+  ]);
+  const rejected = makeTaskProposal(8, { status: "rejected", resolved_at: "2026-12-03T00:00:00Z", project_id: 2 });
+  assert.deepEqual(proposalResultsContext({ list: [rejected], recent: true }, (p) => (p.project_id === 2 ? "kickoff" : null))?.split("\n"), [
+    "Kickoff からのタスクの確かめの結果（利用者の発言ではありません）:",
+    "- 最近の確かめの結果（前に伝えたものを含むことがあります）:",
+    "  - タスク kickoff 0001 の「完了にする」（確かめ ID: 8）→ 利用者は［しない］で閉じました",
+  ]);
+  assert.equal(proposalResultsContext({ list: [], recent: true }), null);
 });
 
 test("ツールの結果: 一覧は除いた数・探した文・タスク候補・取り込み待ち、1 件はタスクのチャットとこのチャットのつながり", () => {

@@ -1,4 +1,4 @@
-// ノートの取り決め（ルートは src/features/notes/core/routes/notes.ts）。Finder から入れるルートのほかは端末（スマホ）にも開く。パスはノートのフォルダからの相対
+// ノートの取り決め（ルートは src/features/notes/core/routes/notes.ts）。Finder からの取り込みと画像添付のほかは端末（スマホ）にも開く。パスはノートのフォルダからの相対
 import { form, raw, route, type Contract } from "@shared/foundation/contract";
 import type { Chat, NoteAttachment } from "@shared/chat/types";
 import type { FileContent, SavedFile } from "@shared/foundation/fileTypes";
@@ -42,6 +42,8 @@ export const notesContract = {
    * base_hash は開いたときの中身の指紋（SHA-1。違えば 409。省けば上書き）。隠しファイル・ほかの種類は 400
    */
   "PUT /api/projects/:projectId/note/binary": form<SavedFile, PathQuery & AreaQuery & { base_hash?: string }>(device),
+  /** 画像をノートの隣に新規保存し、採番後の相対パスを返す */
+  "POST /api/projects/:projectId/note/image": form<NoteRef, PathQuery & AreaQuery>({ status: 201 }),
   /** 新しいノート・フォルダ（同じ名前があれば 409。途中のフォルダも作る） */
   "POST /api/projects/:projectId/notes": route<NoteCreateBody, NoteRef>({ ...device, status: 201 }),
   /** 名前を変える・ほかのフォルダへ動かす（行き先に同じ名前があれば 409）。to_project_id でほかの欄へ（ノートのチャットごと。作業中なら 409）。to_area で同じプロジェクトの置き場の間へ */

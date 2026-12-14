@@ -1188,6 +1188,10 @@
     "device": "open"
   },
   {
+    "route": "POST /api/projects/:projectId/note/image",
+    "device": "none"
+  },
+  {
     "route": "POST /api/projects/:projectId/note/snapshot",
     "device": "open"
   },
