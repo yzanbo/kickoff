@@ -20,7 +20,12 @@ export function createHotkey(opts: { onPress(): void; log(message: string): void
       } catch (e) {
         error = errorMessage(e);
       }
-      if (error === null || failed === accelerator) return;
+      // 登録できたら覚えを消す（別のキーに替えてから戻して、また登録できないときも知らせるため）
+      if (error === null) {
+        failed = null;
+        return;
+      }
+      if (failed === accelerator) return;
       failed = accelerator;
       opts.log(`会議の録音のキー ${accelerator} を登録できません: ${error}`);
       opts.notify("会議の録音のキーを使えません", `${accelerator} を登録できませんでした（${error}）。設定で別のキーにしてください`);

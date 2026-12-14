@@ -23,7 +23,7 @@ extension Recorder {
     // 初めの音は少し長く待つ（短く見切って作り直すと待ちが始めからになり、いつまでも録れない）。数え直すのは本当に音が書けたときだけ
     let silentFor = capture.stats.silentSeconds
     if capture.stats.deliversAudio && silentFor < 0.5 { deviceLostRebuilds = 0 }
-    if capture.wantsTap && capture.stats.deliversAudio { tapDelivered = true }
+    if capture.tapDeliversAudio { tapDelivered = true }
     if silentFor > (capture.stats.deliversAudio ? 2 : options.timings.firstAudio) {
       // タップを入れてから 1 度も音が来ないときは、タップ入りのまとめの装置が動いていない（自動で始めないので、ふつうは無音でも 0 が届く）。
       // マイクごと止まっているので、マイクだけに切り替えて録り続け、許可を確かめる知らせを出す
@@ -86,7 +86,7 @@ extension Recorder {
     micTrack.feed(left)
     appTrack?.feed(right)
     // 許可がない見込みは、タップから一度も音が来ていないときだけ見る（会議のアプリは、誰も話さない間に全くの 0 を出し続けることがあるため）
-    if appTrack != nil, !tapHeardSound {
+    if capture.wantsTap, appTrack != nil, !tapHeardSound {
       if right.contains(where: { $0 != 0 }) {
         tapHeardSound = true
         tapZeroSince = nil
@@ -152,7 +152,7 @@ extension Recorder {
       let paths = appBundlePaths(id)
       appProcesses = all.filter { belongsToApp($0, id, bundlePaths: paths) }
       let ids = appProcesses.map(\.id).sorted()
-      if ids != capture.tapProcesses {
+      if capture.wantsTap, ids != capture.tapProcesses {
         let began = Date()
         let before = capture.tapProcesses.count
         do {

@@ -110,6 +110,7 @@ export function buildPackageHelper(helper, { root, outDir, cacheDir, run, warn }
     fs.writeFileSync(stampFile, fingerprint);
     return "built";
   } catch (e) {
+    fs.rmSync(`${output}.tmp-${process.pid}`, { force: true });
     fs.rmSync(output, { force: true });
     fs.rmSync(stampFile, { force: true });
     lost(failureText(e));

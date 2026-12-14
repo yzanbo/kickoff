@@ -150,6 +150,8 @@ final class Recorder {
   func dropTap() {
     do {
       try capture.dropTap { drain() }
+      // タップがなくなったので、許可がない見込み（右が 0 のまま）はもう見ない。知らせはここで 1 回だけ出す
+      tapZeroSince = nil
       log("マイクだけで録り直した: \(capture.deviceRate)Hz / \(capture.stats.summary)")
       notice("no_system_audio", "no_callbacks")
     } catch {
@@ -193,9 +195,11 @@ final class Recorder {
     server.broadcast(["type": "finishing", "reason": reason])
     let files = state.segments.map { options.folder.appendingPathComponent($0.file) }
     guard merge, !files.isEmpty else { return finished() }
+    // 状態は作業の列だけが触る（まとめている間も、つながりの増減で書き換わる）ので、ほかの列へは値を写して渡す
+    let channels = state.channels
     DispatchQueue.global(qos: .userInitiated).async { [self] in
       do {
-        let frames = try mergeSegments(files, to: options.folder.appendingPathComponent("audio.m4a"), channels: state.channels)
+        let frames = try mergeSegments(files, to: options.folder.appendingPathComponent("audio.m4a"), channels: channels)
         log("まとめた: \(Double(frames) / recordingRate) 秒")
         queue.async { self.state.audio = "audio.m4a"; self.finished() }
       } catch {

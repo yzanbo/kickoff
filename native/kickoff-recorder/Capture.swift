@@ -44,6 +44,8 @@ final class Capture {
   private var tapUUID = UUID()
   private var ioProc: AudioDeviceIOProcID?
   private(set) var tapProcesses: [AudioObjectID] = []
+  /// タップを入れた時刻（mach_absolute_time。0 = タップがない）。選んだアプリが後から動いたときは、動いているまとめの装置に足した時刻
+  private var tapSinceHostTime: UInt64 = 0
 
   // 音の装置のスレッドが読む値（装置を動かす前に決め、動いている間はタップを足すときだけ変える）
   private var micBuffer: Int?
@@ -66,6 +68,9 @@ final class Capture {
     self.global = global
   }
 
+  /// タップを入れてから、音が一度でも届いたか（タップを入れる前のマイクだけの音は数えない）
+  var tapDeliversAudio: Bool { tapSinceHostTime != 0 && stats.lastAudioHostTime > tapSinceHostTime }
+
   /// 録り始める。選んだアプリが動いていなければタップなしでマイクだけを録り、動いたらタップを足す
   /// （空のタップを入れたまとめの装置は、対象のプロセスが現れるまで音を 1 つも渡さず、マイクも録れないため）
   func start(processes: [AudioObjectID]) throws {
@@ -75,10 +80,7 @@ final class Capture {
 
   func stop() {
     destroyAggregate()
-    if tap != kAudioObjectUnknown {
-      AudioHardwareDestroyProcessTap(tap)
-      tap = AudioObjectID(kAudioObjectUnknown)
-    }
+    destroyTap()
   }
 
   /// まとめの装置を作り直す（beforeStart は古い装置を止めたあと・新しい装置を動かす前に呼ぶ。たまった音を古い速さのまま読み切るため）
@@ -93,14 +95,12 @@ final class Capture {
   /// タップを外し、マイクだけで録り直す。タップ入りのまとめの装置が音を 1 回も渡さないとき（同じまとめの装置のマイクも止まる）の守り。
   /// 待っていた間は、作り直したあとの初めの音で 0 で埋める（録音の時刻を Mac の時計に合わせたままにする）
   func dropTap(beforeStart: () -> Void) throws {
-    let waitedFrom = stats.builtHostTime
     destroyAggregate()
-    if tap != kAudioObjectUnknown {
-      AudioHardwareDestroyProcessTap(tap)
-      tap = AudioObjectID(kAudioObjectUnknown)
-    }
+    // 埋め始めは、まだ埋めていない途切れの頭・最後に書けた音の終わり・（何も書けていなければ）装置を動かした時刻の順に選ぶ
+    // （動いている装置にタップを足していたときは、それまでのマイクの音が書けているので、そこから先だけを埋める）
+    let waitedFrom = gapFromHostTime != 0 ? gapFromHostTime : (lastEndHostTime != 0 ? lastEndHostTime : stats.builtHostTime)
+    destroyTap()
     wantsTap = false
-    tapProcesses = []
     beforeStart()
     gapFromHostTime = waitedFrom
     gapCause = "no_system_audio"
@@ -129,8 +129,7 @@ final class Capture {
     }
     destroyAggregate()
     beforeRebuild()
-    if tap != kAudioObjectUnknown { AudioHardwareDestroyProcessTap(tap) }
-    tap = AudioObjectID(kAudioObjectUnknown)
+    destroyTap()
     try createTap(processes)
     gapFromHostTime = lastEndHostTime
     gapCause = "tap_rebuilt"
@@ -190,6 +189,7 @@ final class Capture {
     guard status == noErr else { throw CaptureError.tap(status) }
     tap = id
     tapProcesses = global ? [] : processes
+    tapSinceHostTime = mach_absolute_time()
   }
 
   private func createAggregate() throws {
@@ -257,6 +257,13 @@ final class Capture {
       destroyAggregate()
       throw CaptureError.start(started)
     }
+  }
+
+  private func destroyTap() {
+    if tap != kAudioObjectUnknown { AudioHardwareDestroyProcessTap(tap) }
+    tap = AudioObjectID(kAudioObjectUnknown)
+    tapProcesses = []
+    tapSinceHostTime = 0
   }
 
   private func destroyAggregate() {
