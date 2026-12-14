@@ -103,8 +103,12 @@ export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, en
       if (before !== busy.size > 0) env.host?.setBusy(busy.size > 0);
     },
   });
+  // 録音中・止めたあとの続きの間の守り（AI に書かせない・人の移動とゴミ箱・プロジェクトの削除・ノートのフォルダの変更を断る）
+  const holds = createRecordingHolds({ store, resolve, notes: deps.notes, projects: deps.projects, settings: deps.settings });
+  const refreshHeld = holds.refresh;
   const session = createRecordingSession({
     k,
+    refreshHeld,
     store,
     writer,
     afterStop,
@@ -126,9 +130,6 @@ export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, en
     },
   });
 
-  // 録音中・止めたあとの続きの間の守り（AI に書かせない・人の移動とゴミ箱・プロジェクトの削除・ノートのフォルダの変更を断る）
-  const holds = createRecordingHolds({ store, resolve, notes: deps.notes, projects: deps.projects, settings: deps.settings });
-  const refreshHeld = holds.refresh;
   // Kickoff の中でノートを動かす・ゴミ箱に入れるときは組の音声も一緒にし、表と本文のリンクを付け替える
   deps.notes.addCompanions(
     noteCompanionSource({ store, notes: deps.notes, changed: (row) => publish({ type: "meeting_recording", recording: summarize(row) }), warn: (m, e) => k.log.warn(m, e) }),

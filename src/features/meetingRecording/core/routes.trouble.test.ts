@@ -154,8 +154,8 @@ test("人の移動・ゴミ箱を断る（A12・A54）: 録音中は録音のノ
   const at = await startRecording(s);
   const params = { projectId: s.project.id };
   const move = (from: string, to: string) => s.api("POST /api/projects/:projectId/notes/move", { params, body: { from, to } });
-  // 守りは録音のコマンドとつないでから付くので、負荷で遅れうる（ほかの録音の待ちと同じ 5 秒）
-  await until(async () => (await move(at.recording.note_path, "ほか.md")).status === 409, 5000);
+  // 守りはノートを作る前に付く（始めた応答のすぐあとに動かしても断る）
+  assert.equal((await move(at.recording.note_path, "ほか.md")).status, 409);
   assert.equal((await move("録音", "録音2")).status, 409);
   assert.equal((await s.api("DELETE /api/projects/:projectId/note", { params, query: { path: at.recording.note_path } })).status, 409);
   await stopWith(s, { ...at, recordingId: at.recording.id }, "user");

@@ -21,6 +21,8 @@ export interface StarterDeps {
   notes: Pick<NotesApi, "areaFiles">;
   resolve(place: MeetingRecordingPlace): ResolvedPlace;
   host: MeetingRecordingHost | null;
+  /** 守り（AI に書かせない・人の移動とゴミ箱を断る）を表から引き直す。録音の行を足したら、ノートを作る前に待つ（守りの前に動かされないように） */
+  refreshHeld(): Promise<void>;
 }
 
 /** 録り始める前の確かめ（使えない起動・録音中・方法の準備）。録音の方法・言語・モデルを返す */
@@ -42,6 +44,7 @@ async function spawnFor(d: StarterDeps, row: RecordingRow, place: ResolvedPlace)
   const spawned = await d.host!.spawn({ id: row.recorder_id!, source: row.source, watch: [dir], place: place.label }).catch((e: unknown) => ({ ok: false as const, error: errorMessage(e) }));
   if (!spawned.ok) {
     d.store.delete(row.id);
+    await d.refreshHeld();
     throw new Error(spawned.error);
   }
   return spawned.pid;
@@ -55,6 +58,7 @@ export async function startNew(d: StarterDeps, req: { place: MeetingRecordingPla
   const notePath = await recordingNotePath(at, (file) => d.notes.areaFiles.exists(place.project, place.area, file));
   let row = d.store.insert({ place: req.place, note_path: notePath, ...opts, source: req.source, recorder_id: newRecorderId(at) });
   row = d.store.update(row.id, { audio_files: [{ name: audioNameFor(notePath, 0), duration_ms: null, offset_ms: 0 }] }) ?? row;
+  await d.refreshHeld();
   const pid = await spawnFor(d, row, place);
   try {
     await d.notes.areaFiles.create(place.project, place.area, notePath, recordingNoteTemplate(recordingTitle(at)));
@@ -63,6 +67,7 @@ export async function startNew(d: StarterDeps, req: { place: MeetingRecordingPla
     // ノートを作れなければ録らない（録った音の行き先がない）
     await stopNow();
     d.store.delete(row.id);
+    await d.refreshHeld();
     throw e;
   }
   d.k.settings.update({ meeting_recording_last_place: req.place, meeting_recording_last_source: req.source });
@@ -84,6 +89,7 @@ export async function startContinuation(d: StarterDeps, prev: RecordingRow, prev
   const offset = (last?.offset_ms ?? 0) + prevDurationMs;
   let row = d.store.insert({ place: prev.place, note_path: prev.note_path, ...opts, source: prev.source, recorder_id: newRecorderId(new Date(d.k.clock.now())) });
   row = d.store.update(row.id, { audio_files: [{ name: audioNameFor(prev.note_path, files.length), duration_ms: null, offset_ms: offset }] }) ?? row;
+  await d.refreshHeld();
   const pid = await spawnFor(d, row, place);
   // 区切りを足す所の頭に、作った直後の指紋を残す（書きかけに当て直す操作を、この録音の操作から選べるように）
   await d.writer.apply(row, { kind: "created" });
