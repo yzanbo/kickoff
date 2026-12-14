@@ -9,7 +9,7 @@ import { toolUse } from "@shared/ai/claudeTools";
  * ACP の session/update を Kickoff の記録（ChatEvent）にする。名前と入力の形は Claude Code にそろえる（Codex・Copilot と同じ決まり。
  * 画面のツールの表示・ターンの変更カードが Claude Code の名前を前提にしているため）: 流す = Bash（command）、ファイルの変更 = Write（新しいファイル）/
  * Edit（old_string / new_string）/ 消す = MultiEdit（deleted）、読む = Read、探す = Grep、取ってくる = WebFetch、
- * MCP のツール = mcp__<サーバー>__<ツール>（名前・題にコアの MCP サーバーの名前があれば）
+ * MCP のツール = mcp__<サーバー>__<ツール>（コアの MCP サーバーの呼び出しと分かれば）
  */
 
 /** 1 回の実行の間だけ持つ変換の状態 */
@@ -106,6 +106,18 @@ const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&
  * （ほかの MCP サーバーのツールの名前の途中にコアのサーバーの名前があっても、コアのツールとして聞かずに通さないため）
  */
 export function mcpToolOf(call: ToolCall, servers: string[]): { server: string; tool: string } | null {
+  // ラッパーの呼び先は入力にある。外部サーバーや不正な入力を、表示用の題でコアの呼び出しと判定し直さない。
+  if (call.name === "call_mcp_tool") {
+    const { ServerName: server, ToolName: tool } = asRecord(call.rawInput);
+    return typeof server === "string" && servers.includes(server) && typeof tool === "string" && /^[A-Za-z0-9_-]+$/.test(tool)
+      ? { server, tool }
+      : null;
+  }
+  // agy は Lazy MCP のツール定義を read_file で読む。その題にサーバー名が入っても、ファイルの読み取りの守りを当てる。
+  if (call.name === "read_file" && call.kind === "read") return null;
+  const runMcp = /^Run ([A-Za-z0-9_-]+) from MCP server (\S+)$/;
+  const explicit = runMcp.exec(call.title ?? "") ?? runMcp.exec(call.name ?? "");
+  if (explicit) return servers.includes(explicit[2]) ? { server: explicit[2], tool: explicit[1] } : null;
   const label = `${call.name ?? ""} ${call.title ?? ""}`;
   const prefixed = /mcp__([A-Za-z0-9_-]+?)__([A-Za-z0-9_-]+)/.exec(label);
   if (prefixed && servers.includes(prefixed[1])) return { server: prefixed[1], tool: prefixed[2] };
@@ -116,9 +128,23 @@ export function mcpToolOf(call: ToolCall, servers: string[]): { server: string; 
   return null;
 }
 
+function mcpArguments(rawInput: unknown): Record<string, unknown> {
+  const args = asRecord(rawInput).Arguments;
+  if (typeof args !== "string") return asRecord(args);
+  try {
+    return asRecord(JSON.parse(args));
+  } catch {
+    return {};
+  }
+}
+
 /** ツールの呼び出しを Claude Code の形（名前・入力）にする（ファイルの変更は差分ごとに分ける） */
 export function callAsTools(call: ToolCall, servers: string[]): { name: string; input: Record<string, unknown> }[] {
   const mcp = mcpToolOf(call, servers);
+  if (call.name === "call_mcp_tool") {
+    const name = mcp ? `mcp__${mcp.server}__${mcp.tool}` : call.name;
+    return [{ name, input: mcpArguments(call.rawInput) }];
+  }
   if (mcp) return [{ name: `mcp__${mcp.server}__${mcp.tool}`, input: asRecord(call.rawInput) }];
   const diffs = (call.content ?? []).filter((c): c is Extract<ToolCallContent, { type: "diff" }> => c.type === "diff");
   const path = pathsOf(call)[0] ?? "";

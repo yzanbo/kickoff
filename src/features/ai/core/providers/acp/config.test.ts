@@ -80,3 +80,46 @@ test("agy の入力の欄: コマンドは CommandLine、読む先は Path、書
   assert.deepEqual(pathsOf({ toolCallId: "t", kind: "edit", rawInput: { TargetFile: "/w/a.ts", CodeContent: "x" } }), ["/w/a.ts"]);
   assert.deepEqual(callAsTools({ toolCallId: "t", kind: "read", rawInput: { Path: "/w/hello.txt" } }, []), [{ name: "Read", input: { file_path: "/w/hello.txt" } }]);
 });
+
+test("Lazy MCP: コアの図とノートを、展開した Arguments とコアのツール名で記録する", () => {
+  const servers = ["kickoff_chat"];
+  const call = { toolCallId: "t", kind: "execute", name: "call_mcp_tool" } as const;
+  const visual = { kind: "html", code: "<p>図</p>", lead: "図の説明" };
+  const show = { ...call, title: "MCP Tool show_visual", rawInput: { ServerName: "kickoff_chat", ToolName: "show_visual", Arguments: visual } };
+  assert.deepEqual(mcpToolOf(show, servers), { server: "kickoff_chat", tool: "show_visual" });
+  assert.deepEqual(callAsTools(show, servers), [{ name: "mcp__kickoff_chat__show_visual", input: visual }]);
+
+  const note = { path: "図.html", place: "side", scope: "project" };
+  const open = { ...call, title: "MCP Tool open_note", rawInput: { ServerName: "kickoff_chat", ToolName: "open_note", Arguments: JSON.stringify(note) } };
+  assert.deepEqual(mcpToolOf(open, servers), { server: "kickoff_chat", tool: "open_note" });
+  assert.deepEqual(callAsTools(open, servers), [{ name: "mcp__kickoff_chat__open_note", input: note }]);
+});
+
+test("Lazy MCP: 外部サーバーをコアとも Bash とも扱わず、不正なツール名と引数を安全に扱う", () => {
+  const servers = ["kickoff_chat"];
+  const input = { path: "図.html" };
+  const call = {
+    toolCallId: "t", kind: "execute", name: "call_mcp_tool", title: "Run open_note from MCP server kickoff_chat",
+    rawInput: { ServerName: "kickoff_chat_external", ToolName: "open_note", Arguments: JSON.stringify(input) },
+  } as const;
+  assert.equal(mcpToolOf(call, servers), null);
+  assert.deepEqual(callAsTools(call, servers), [{ name: "call_mcp_tool", input }]);
+
+  const invalid = { ...call, rawInput: { ServerName: "kickoff_chat", ToolName: "open_note/extra", Arguments: "{" } };
+  assert.equal(mcpToolOf(invalid, servers), null);
+  assert.deepEqual(callAsTools(invalid, servers), [{ name: "call_mcp_tool", input: {} }]);
+});
+
+test("MCP の呼び先が題に明記される形では、サーバー名を完全一致で確かめる", () => {
+  const servers = ["kickoff_chat"];
+  const call = { toolCallId: "t", title: "Run open_note from MCP server kickoff_chat", rawInput: { path: "図.html" } };
+  assert.deepEqual(callAsTools(call, servers), [{ name: "mcp__kickoff_chat__open_note", input: { path: "図.html" } }]);
+  assert.equal(mcpToolOf({ ...call, title: "Run mcp__kickoff_chat__open_note from MCP server external" }, servers), null);
+});
+
+test("agy の Lazy MCP の定義ファイルを読むときは Read として扱う", () => {
+  const path = "/u/.gemini/antigravity-cli/mcp/kickoff_chat/show_visual.json";
+  const call = { toolCallId: "t", name: "read_file", kind: "read", title: `File ${path}`, rawInput: { Path: path } } as const;
+  assert.equal(mcpToolOf(call, ["kickoff_chat"]), null);
+  assert.deepEqual(callAsTools(call, ["kickoff_chat"]), [{ name: "Read", input: { file_path: path } }]);
+});

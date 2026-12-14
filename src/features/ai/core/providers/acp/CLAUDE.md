@@ -8,12 +8,14 @@ Agent Client Protocol で話す AI（Cursor の `agent acp`・Gemini の `agy ac
 - `auth.ts`・`loginState.ts`（ログインと覚えの直し `acpLoginWatch`）。
 
 ## 決まり
+- agy 1.5.30 の Lazy MCP は `call_mcp_tool` で届く。サーバー名が完全一致するコアのツール名と `Arguments`（JSON 文字列も可）を `updates.ts` で正規化する。定義ファイルの `read_file` は読み取りとして扱う。
+- コアの MCP は `autoAllow` が効く。外部のラッパーは権限モードに従い、計画モードで自動許可しない。承認を覚えるのはサーバーとツールの組ごと（`permissions.ts`）。
 - CLI に保存した聞かずに動かす規則（`savedRulesProblem`）があれば始めず、見落として頼みなしに流す・書く呼び出しが動いたら止める（`unaskedExemptDirs`。`ask` も）。
-- 作業中の発言・断った理由は指示の後に次の指示で送る（`steer` の CLI は発言をすぐ）。断ったあと CLI が止めた一緒に頼んだツール（いまの指示の中身のない failed）は `SKIPPED_AFTER_REJECT` と出す。画像は `promptCapabilities.image` のときだけ image の塊でも渡す。
+- 作業中の発言は次の指示で送る（`steer` 対応ならすぐ）。断った理由も次の指示で送り、その際に止まったツール（中身のない failed）は `SKIPPED_AFTER_REJECT` と出す。添付画像は `promptCapabilities.image` があれば image の塊でも渡す。
 - `ask`（名前付け・要約）は一時フォルダの新しい会話で聞き、消す API がなければ閉じるだけ（agy は `~/.gemini` に残る）。
-- モデル・深さ・コマンドは ACP に一覧を聞く API がないので、`AcpCatalog` に覚える。モデルごとの深さ（`thought_level`）は、一時フォルダの確かめの会話で各モデルへ `session/set_config_option` して返った `configOptions`・`config_option_update` から集める（失敗したら 5 分は確かめ直さない）。実行時もモデルを先に切り替えて、その応答の `configOptions` から深さ（持たないものは `effortWithin` で寄せる）を送る。
-- 手での圧縮は `/compact` の文だけを送る（`compact.ts`）。圧縮の知らせ（`compaction_update`）が来ず、/ のコマンドに `compact` があれば、`end_turn` で Kickoff が圧縮の記録を出す。自動の圧縮は知らせがなければ出さない。
-- サブエージェント（`subagentOf`）は Agent の 1 行にし、結果は作業の終わりに出す。ほかの会話から届いたツールだけをその下に出す（発言・使用量は出さない）。計画モードで書いた計画の文書（`planFileOf`）は、作業の終わりに ExitPlanMode の形で出す（承認は聞かない）。
+- モデル・深さ・コマンドの一覧は `AcpCatalog` に覚える。モデルごとの深さ（`thought_level`）は一時会話で `session/set_config_option` し、`configOptions`・`config_option_update` から集める（失敗後 5 分は再取得しない）。実行時もモデルを先に替え、その応答の `configOptions` に合わせて深さを送る（`effortWithin`）。
+- 手での圧縮は `/compact` だけを送る（`compact.ts`）。コマンド一覧にあり `compaction_update` がなければ、`end_turn` で手動の圧縮を記録する。自動圧縮は知らせを受けて記録する。
+- サブエージェント（`subagentOf`）は Agent の下にツールだけを出し、結果は作業の終わりに出す。計画の文書（`planFileOf`）は作業の終わりに ExitPlanMode の形で出す（承認なし）。
 - 会話を写すのは `session/fork`（`sessionCapabilities.fork` のときだけ）。agy は丸ごと写す（時点は指せない）ので `spec.sessionFork: "whole"` で `copySession` にし、chat は会話の最後の時点からだけ使う。ACP が時点を指す分岐を出したら、印を足して `fork` を持たせる。
-- 使用枠は ACP の外の CLI のコマンド（`spec.usage`）で読む（`usage_update` は枠ではない）。入っていない・API キー・ログインしていない（覚えか、ログインの確かめの答え）ときは起動せずに理由を返し、CLI がログインしていないと答えたら覚えを直す。失敗は CLI のログを出さずに短い理由で投げる。
+- 使用枠は `spec.usage` の CLI コマンドで読む（`usage_update` は文脈量）。CLI 未導入・API キー・未ログインでは起動しない。CLI が未ログインと答えたら覚えを直し、失敗は短い理由で返す。
 - プランは `spec.login.planOf` で整えた値を `AcpLoginState` に覚え、`status()` の `plan`・`detail` と `readAcpUsage` の `ProviderUsage.plan` へ反映する。

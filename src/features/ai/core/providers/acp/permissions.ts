@@ -1,4 +1,5 @@
 import path from "node:path";
+import { asRecord } from "@shared/foundation/record";
 import { PLAN_MODE_DECLINED } from "@/features/ai/core/permissionMode";
 import { realPathLoose } from "@/foundation/core/system/paths";
 import type { GateCall, GateOutcome, ToolGate } from "@/features/ai/core/providers/types";
@@ -106,6 +107,14 @@ async function decide(deps: PermissionDeps, call: ToolCall): Promise<GateOutcome
     const endpoint = deps.tools.find((t) => t.name === mcp.server);
     if (endpoint?.autoAllow.includes(mcp.tool)) return { allow: true };
     return byMode(deps, `mcp:${mcp.server}/${mcp.tool}`, "command", shown, id);
+  }
+  // 外部 MCP は砂場で包んだシェルとは実行先が異なる。承認を覚えるときも呼び先ごとに分ける。
+  if (call.name === "call_mcp_tool") {
+    const { ServerName: server, ToolName: tool } = asRecord(call.rawInput);
+    const key = typeof server === "string" && typeof tool === "string"
+      ? `other:mcp:${JSON.stringify([server, tool])}`
+      : `other:mcp:${id}`;
+    return byMode(deps, key, "command", shown, id);
   }
   if (call.kind === "execute") {
     const command = commandOf(call);
