@@ -107,7 +107,7 @@ export function ChatComposerArea({
   const chips = (
     <div className={cx("composer-chips", compact && "compact")}>
       <PromptsChip prompts={prompts.history} />
-      <TodoChip chatId={chat.id} prompts={prompts.byId} />
+      <TodoChip chatId={chat.id} prompts={prompts.byId} busy={busy} />
       <SubagentChip entries={subagents} chat={chat} busy={busy} models={options.models} />
       {/* 子孫のチャットからの呼びかけ（回答待ち）は、ここで知らせる（送ったら縮める） */}
       <ChildCallNotice chatId={chat.id} sentKey={prompts.entries.at(-1)?.id ?? null} />
