@@ -5,10 +5,10 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import type { ApprovalReply } from "@shared/ai/approvals";
 import { fakeAcpAgent, type FakeAcpAgent } from "@/features/ai/core/testing/fakeStdioServer";
-import { until } from "@/app/core/testing/testCore";
+import { collectAgentVisuals, until } from "@/app/core/testing/testCore";
 import { tempDir } from "@/foundation/core/testing/tempDir";
-import { recorder } from "@/features/ai/core/providers/testing/contract";
-import { acpParams as params, guardedRun, onPrompt, permissionAnswers, promptsOf, tick, update } from "@/features/ai/core/providers/testing/acp";
+import { chatToolEndpoint, recorder } from "@/features/ai/core/providers/testing/contract";
+import { acpParams as params, agyMcpCall, guardedRun, onPrompt, permissionAnswers, promptsOf, tick, update } from "@/features/ai/core/providers/testing/acp";
 import { cursorProvider } from "@/features/ai/core/providers/cursor/provider";
 import { geminiProvider } from "@/features/ai/core/providers/gemini/provider";
 
@@ -287,4 +287,23 @@ test("作業中に伝える: 預かった発言を送る前に指示が失敗し
   const result = await cursorProvider({ spawn: agent.spawn }).run(params(), rec.cb, new AbortController().signal);
   assert.equal(result.status, "failed");
   assert.match(rec.events.find((e) => e.type === "notice")?.message ?? "", /作業中に足した発言を AI に届けられませんでした/);
+});
+
+test("ACP: Lazy MCP の show_visual の呼び出しと結果から、説明付きの HTML の図を組み立てられる", async () => {
+  const agent = fakeAcpAgent({ mcpCapabilities: { http: true } });
+  const visual = { kind: "html", code: "<p>描画内容</p>", title: "図の題", lead: "図の前の説明" };
+  const call = agyMcpCall("draw", "kickoff_chat", "show_visual", visual);
+  const id = "v-abcd1234";
+  const answers: string[] = [];
+  onPrompt(agent, async (s, n) => {
+    if (n > 0) return;
+    update(s, { sessionUpdate: "tool_call", ...call, status: "pending" });
+    answers.push((await permission(s, call)).outcome.optionId);
+    update(s, { sessionUpdate: "tool_call_update", toolCallId: call.toolCallId, status: "completed", rawOutput: `visual_id: ${id}` });
+  });
+  const rec = recorder(() => ({ action: "deny", message: "" }));
+  await guardedRun(cursorProvider({ spawn: agent.spawn }), params({ tools: [chatToolEndpoint(["show_visual"])] }), rec.cb, new AbortController().signal);
+  assert.deepEqual(answers, ["allow-once"]);
+  assert.equal(rec.approvals.length, 0);
+  assert.deepEqual([...collectAgentVisuals(rec.events).values()], [{ id, ...visual, shownBy: call.toolCallId, updatedBy: [] }]);
 });

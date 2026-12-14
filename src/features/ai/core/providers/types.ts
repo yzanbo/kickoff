@@ -184,10 +184,11 @@ export interface GateCall {
   input: Record<string, unknown>;
 }
 
-/** 承認カードに添えるもの（ツールの呼び出し ID・サブエージェント・カードの説明・待つのをやめる合図。合図を省けば実行の signal） */
+/** 承認カードに添える呼び出し情報と、待つのをやめる合図（省けば実行の signal） */
 export interface GateAsk {
   toolUseId?: string;
   agentId?: string;
+  title?: string;
   description?: string | null;
   signal?: AbortSignal;
 }

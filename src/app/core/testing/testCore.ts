@@ -3,6 +3,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { vi } from "vitest";
+import type { AgentEvent } from "@shared/ai/turnEvents";
+import { makeEvent } from "@shared/chat/testing";
+import { collectVisuals } from "@shared/visuals/aiVisual";
 import type { ApprovalDecision } from "@shared/chat/approvalTypes";
 import type { Project } from "@shared/projects/types";
 import { systemClock, type Clock } from "@/foundation/core/clock";
@@ -216,4 +219,11 @@ export function watchTools(core: { bus: Bus; approvals: ApprovalCenter }, host: 
   const watch = watches.get(host) ?? startWatch(core, host);
   watches.set(host, watch);
   return watch;
+}
+
+/** プロバイダーのツール記録を、図を組み立てる側と同じ形で読む */
+export function collectAgentVisuals(events: readonly AgentEvent[]) {
+  return collectVisuals(events
+    .filter((event) => event.type === "tool_use" || event.type === "tool_result")
+    .map(({ type, ...data }, index) => makeEvent(index + 1, type, data)));
 }

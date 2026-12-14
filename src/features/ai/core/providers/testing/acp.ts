@@ -78,3 +78,12 @@ export const agyPermission = (s: FakeAcpAgent, toolCall: Record<string, unknown>
       { optionId: "reject-once", name: "Reject", kind: "reject_once" },
     ],
   });
+
+/** agy の Lazy MCP 呼び出し（更新と権限の頼みで同じ中身が届く） */
+export const agyMcpCall = (toolCallId: string, server: string, tool: string, args: Record<string, unknown> = {}) => ({
+  toolCallId,
+  name: "call_mcp_tool",
+  kind: "execute",
+  title: `MCP Tool ${tool}`,
+  rawInput: { ServerName: server, ToolName: tool, Arguments: args },
+});

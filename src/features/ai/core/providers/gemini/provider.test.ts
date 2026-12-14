@@ -6,8 +6,8 @@ import assert from "node:assert/strict";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { fakeAcpAgent } from "@/features/ai/core/testing/fakeStdioServer";
 import { until } from "@/app/core/testing/testCore";
-import { recorder } from "@/features/ai/core/providers/testing/contract";
-import { agyAgent, agyParams, agyPermission, guardedRun, onPrompt, permissionAnswers, promptsOf, promptText, rpcError, tick, update } from "@/features/ai/core/providers/testing/acp";
+import { chatToolEndpoint, recorder } from "@/features/ai/core/providers/testing/contract";
+import { agyAgent, agyMcpCall, agyParams, agyPermission, guardedRun, onPrompt, permissionAnswers, promptsOf, promptText, rpcError, tick, update } from "@/features/ai/core/providers/testing/acp";
 import { SANDBOX_UNAVAILABLE } from "@/features/ai/core/providers/acp/provider";
 import { cursorProvider } from "@/features/ai/core/providers/cursor/provider";
 import { StdioRpcError } from "@/features/ai/core/providers/stdioRpc";
@@ -53,6 +53,46 @@ test("Gemini（agy）の権限の頼み: Kickoff の MCP（Run mcp_<サーバー
   assert.deepEqual(answers, ["allow-once", "reject-once", "reject-once", "reject-once"]);
   assert.deepEqual(rec.approvals.map((a) => a.toolName), ["Run mcp_evil_kickoff_chat_list_family_chats"], "ほかの MCP サーバーのツールはコアのツールとして通さない（権限モードで聞く）");
   assert.match(promptText(agent, 1), /［Kickoff］「Edit \.zshrc」を断りました: Kickoff の砂場の外なので書けません.*利用者に示して頼んでください/);
+});
+
+test("Gemini（agy）の Lazy MCP: 図とノートは自動許可し、ほかの呼び出しは権限モードで決める", async () => {
+  const agent = agyAgent();
+  const note = { path: "図.html", place: "side", scope: "project" };
+  const answers = permissionAnswers(agent, agyPermission, [
+    agyMcpCall("m1", "kickoff_chat", "show_visual", { kind: "html", code: "<p>図</p>", lead: "図の説明" }),
+    agyMcpCall("m2", "kickoff_chat", "open_note", note),
+    agyMcpCall("m3", "kickoff_chat", "open_file", { path: "README.md" }),
+    agyMcpCall("m4", "other_server", "open_note", note),
+  ]);
+  const rec = recorder(() => ({ action: "deny", message: "" }));
+  const params = agyParams({ tools: [chatToolEndpoint(["show_visual", "open_note"])] });
+  await guardedRun(geminiProvider({ spawn: agent.spawn }), params, rec.cb, new AbortController().signal);
+  assert.deepEqual(answers, ["allow-once", "allow-once", "reject-once", "reject-once"]);
+  assert.deepEqual(rec.approvals.map((a) => [a.toolName, a.input]), [
+    ["mcp__kickoff_chat__open_file", { path: "README.md" }],
+    ["call_mcp_tool", note],
+  ]);
+});
+
+test("Gemini（agy）の外部 Lazy MCP: 引数が同じでもサーバーとツールを見出しで区別し、許可は呼び先ごとに覚える", async () => {
+  const agent = agyAgent();
+  const args = { description: "確認する" };
+  const answers = permissionAnswers(agent, agyPermission, [
+    agyMcpCall("m1", "catalog", "lookup", args),
+    agyMcpCall("m2", "catalog", "lookup", args),
+    agyMcpCall("m3", "archive", "lookup", args),
+    agyMcpCall("m4", "catalog", "preview", args),
+  ]);
+  const rec = recorder((approval) => approval.title === "MCP catalog / lookup"
+    ? { action: "allow_always" }
+    : { action: "deny", message: "" });
+  await guardedRun(geminiProvider({ spawn: agent.spawn }), agyParams(), rec.cb, new AbortController().signal);
+  assert.deepEqual(answers, ["allow-once", "allow-once", "reject-once", "reject-once"]);
+  assert.deepEqual(rec.approvals.map((a) => [a.title, a.toolName, a.input]), [
+    ["MCP catalog / lookup", "call_mcp_tool", args],
+    ["MCP archive / lookup", "call_mcp_tool", args],
+    ["MCP catalog / preview", "call_mcp_tool", args],
+  ]);
 });
 
 test("Gemini（agy）の守る置き場: 3 つの AI の設定の置き場と git のフック・設定は包んだ砂場で書かせず、ファイルの変更の頼みは Auto mode でもカードを出さずに理由を添えて断る", async () => {
@@ -208,10 +248,13 @@ test("Gemini（agy）の計画モード: 包んだ砂場が作業場所に書か
     { toolCallId: "c1", title: "ls -la", kind: "execute", rawInput: { command: "ls -la" } },
     { toolCallId: "c2", title: "rm -rf build", kind: "execute", rawInput: { command: "rm -rf build" } },
     { toolCallId: "e1", title: "Edit a.ts", kind: "edit", locations: [{ path: "/w/a.ts" }] },
+    agyMcpCall("m1", "other_server", "open_note", { path: "図.html" }),
+    agyMcpCall("m2", "kickoff_chat", "open_note", { path: "図.html" }),
   ]);
   const rec = recorder();
-  await guardedRun(geminiProvider({ spawn: agent.spawn }), agyParams({ permissionMode: "plan" }), rec.cb, new AbortController().signal, { deleteGuard: true });
-  assert.deepEqual(answers, ["allow-once", "reject-once", "reject-once"]);
+  const params = agyParams({ permissionMode: "plan", tools: [chatToolEndpoint(["open_note"])] });
+  await guardedRun(geminiProvider({ spawn: agent.spawn }), params, rec.cb, new AbortController().signal, { deleteGuard: true });
+  assert.deepEqual(answers, ["allow-once", "reject-once", "reject-once", "reject-once", "allow-once"]);
   assert.equal(rec.approvals.length, 0);
   assert.ok(!agent.spawned[0].args[1].includes('(subpath "/w")'), "計画モードは作業場所を書ける場所に入れない");
   assert.equal(promptsOf(agent).length, 2, "消すコマンドを断った理由だけ伝え直す");
