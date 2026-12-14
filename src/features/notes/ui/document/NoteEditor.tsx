@@ -15,7 +15,7 @@ import { placesOf } from "@/foundation/ui/commands";
 import { notesKeys } from "@/features/notes/ui/keys";
 import { useLatest } from "@/foundation/ui/hooks/useLatest";
 import { cx } from "@/foundation/ui/lib/cx";
-import { imageInput, readNoteClipboard, type ReceiveImages } from "./imageInput";
+import { imageInput, readNoteClipboard, receiveImages, type ImageActions } from "./imageInput";
 import { previewDecorations } from "./previewDecorations";
 import { blockWidgets } from "./blockWidgets";
 import { cellEditorOf } from "./cellEditor";
@@ -67,7 +67,7 @@ interface Props {
   hidden?: boolean;
   /** 見るだけ（隠しファイル。選ぶ・コピー・⌘F だけ。作ったときだけ読む） */
   readOnly?: boolean;
-  receiveImages?: ReceiveImages;
+  imageActions?: ImageActions;
   onChange: (text: string) => void;
   /** ⌘S */
   onSave: () => void;
@@ -117,13 +117,13 @@ const NOTE_KEY_PLACES = [...new Set([notesKeys.intoTableBelow, notesKeys.tableNe
  * 太字・取り消し線は返答の表示と同じ日本語向けの決まりで読む（cjkEmphasis.ts）。行を折り返し、Enter でリスト・引用を続ける（lang-markdown の決まり）。大きいので、ノートを開いたときに初めて読み込む（default export）
  * 右クリックは自前のメニュー（onContextMenu。チャットに追加・コピーなど）。
  */
-export default function NoteEditor({ initialValue, kind, preview, hidden = false, readOnly = false, receiveImages, onChange, onSave, handleRef, onContextMenu, onReady, linkOpener }: Props) {
+export default function NoteEditor({ initialValue, kind, preview, hidden = false, readOnly = false, imageActions, onChange, onSave, handleRef, onContextMenu, onReady, linkOpener }: Props) {
   // 渡される関数は描くたびに変わるので、いつも最新を呼ぶ
   const handlers = useLatest({ onSave, onContextMenu, linkOpener });
   // 表などを置き換えて描く飾りの中身（React の部品）を、この木から描く関数
   const [portals] = useState(createWidgetPortals);
 
-  const receive = readOnly || kind === "text" ? undefined : receiveImages;
+  const receive = readOnly || kind === "text" || !imageActions ? undefined : receiveImages(imageActions);
   const { host } = useCodeMirror({
     initialValue,
     onChange,

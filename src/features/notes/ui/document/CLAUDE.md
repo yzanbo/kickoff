@@ -35,4 +35,4 @@
 - セルの部品は layout effect で作ってピントを移す（隙にピントが外へ出ると閉じる）。開いている間は列の幅を固定。表の枠は `contain: inline-size`（本文を横に広げない）。
 - セルの右クリックは本体と同じメニュー（`editorContextMenuFacet`・`takeTableMenuTarget`）。⌘F の色は置き換えた所に出ないので、当たりのセルに印を付ける。
 - コードの色は遅れて届くので、前の色を動かして残す。
-- `imageInput.ts` で編集できる本文だけ画像を受ける。右クリックは文字も読む。
+- `imageInput.ts` で編集できる本文だけ画像を受ける。`pendingPaste.ts` で保存中も位置を追う。
