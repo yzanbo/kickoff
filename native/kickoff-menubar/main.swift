@@ -44,6 +44,11 @@ struct MenuEntry: Decodable {
   let submenu: [MenuEntry]?
 }
 
+/// 指示の種類だけを先に読む（state のほかは欄を持たない、その場かぎりの指示）
+struct CommandKind: Decodable {
+  let type: String
+}
+
 struct Command: Decodable {
   let type: String
   let dots: [Dot]
@@ -248,6 +253,11 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     render()
   }
 
+  /// メニューを開く（項目を押したのと同じ。ほかのアプリが前にあっても開く）
+  func openMenu() {
+    statusItem.button?.performClick(nil)
+  }
+
   private func render() {
     guard let button = statusItem.button else { return }
     renderedDark = isDark(button.effectiveAppearance)
@@ -349,8 +359,14 @@ Thread.detachNewThread {
   while let line = readLine() {
     guard let data = line.data(using: .utf8) else { continue }
     do {
+      let kind = try JSONDecoder().decode(CommandKind.self, from: data)
+      if kind.type == "openMenu" {
+        DispatchQueue.main.async { controller.openMenu() }
+        continue
+      }
+      // 知らない指示は読み飛ばす（新しい Kickoff と前の補助コマンドの組み合わせの逆も同じ）
+      guard kind.type == "state" else { continue }
       let command = try JSONDecoder().decode(Command.self, from: data)
-      guard command.type == "state" else { continue }
       DispatchQueue.main.async { controller.apply(command) }
     } catch {
       FileHandle.standardError.write("指示を読めません: \(error)\n".data(using: .utf8)!)

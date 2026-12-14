@@ -20,7 +20,7 @@ export function fakeMeetingRecording() {
     running: false,
     sent: [] as RecorderRequest[],
     busy: [] as boolean[],
-    notices: [] as { title: string; body: string }[],
+    notices: [] as { title: string; body: string; openMenu: boolean }[],
     pressKey: () => {},
     /** メニューバーで置き場所を選ぶ */
     startAt: (_place: MeetingRecordingPlace) => {},
@@ -57,7 +57,8 @@ export function fakeMeetingRecording() {
               onStartAt: (fn) => void (fake.startAt = fn),
               setPlaces: (places) => void fake.places.push(places),
               setBusy: (busy) => void fake.busy.push(busy),
-              notify: (title, body) => void fake.notices.push({ title, body }),
+              notify: (title, body) => void fake.notices.push({ title, body, openMenu: false }),
+              askPlace: (title, body) => void fake.notices.push({ title, body, openMenu: true }),
             },
         connect: async (h) => {
           if (!fake.running) return null;

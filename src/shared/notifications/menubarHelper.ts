@@ -56,6 +56,14 @@ export interface MenubarHelperCommand {
   menu: MenubarHelperMenuItem[];
 }
 
+/**
+ * メイン → 補助コマンドの、その場かぎりの指示: メニューを開く（キーから会議の録音を始められず、置き場所を選んでもらうとき）。
+ * 前の補助コマンドは state でない指示を読み飛ばすので、新しい指示を足しても互いに読める
+ */
+export interface MenubarHelperOpenMenu {
+  type: "openMenu";
+}
+
 /** 補助コマンド → メインの出来事（メニューの行を選んだ） */
 export interface MenubarHelperEvent {
   type: "select";

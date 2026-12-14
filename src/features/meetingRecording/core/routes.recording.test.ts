@@ -186,12 +186,21 @@ test("保存との重ね方: 開いたあとにコアが書き足していても
   assert.equal((await s.api("POST /api/meeting-recording/note-settled", { body: { project_id: s.project.id, area: "notes", path: recording.note_path, fingerprint: null } })).status, 204);
 });
 
-test("ほかのアプリの上でも効くキー: 前回の置き場所と音ですぐ録り始め、前回がなければ録らずに知らせる", async () => {
+test("ほかのアプリの上でも効くキー: 前回の置き場所と音ですぐ録り始め、前回がない・使えなければ録らずに知らせてメニューバーのメニューを開く", async () => {
   const s = setup({ features: ["meetingRecording", "settings"] });
   await useMacSpeech(s);
   s.meetingRecordingFake.pressKey();
   await until(() => s.meetingRecordingFake.notices.length === 1);
   assert.equal(s.meetingRecordingFake.notices[0].title, "会議の録音を始められませんでした");
+  assert.equal(s.meetingRecordingFake.notices[0].openMenu, true);
+  for (const place of [{ kind: "notes", project_id: 999 }, { kind: "hidden", project_id: s.project.id }]) {
+    await s.call("PUT", "/api/settings", { meeting_recording_last_place: place });
+    const before = s.meetingRecordingFake.notices.length;
+    s.meetingRecordingFake.pressKey();
+    await until(() => s.meetingRecordingFake.notices.length === before + 1);
+    assert.equal(s.meetingRecordingFake.notices.at(-1)!.openMenu, true);
+  }
+  assert.equal(s.meetingRecordingFake.spawned.length, 0);
   await s.call("PUT", "/api/settings", { meeting_recording_last_place: { kind: "notes", project_id: s.project.id }, meeting_recording_last_source: { kind: "all" } });
   s.meetingRecordingFake.pressKey();
   await until(() => s.meetingRecordingFake.spawned.length === 1);

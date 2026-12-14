@@ -4,6 +4,7 @@ import type { NoteArea } from "@shared/notes/areas";
 import type { Project } from "@shared/projects/types";
 import { placeLabel } from "@shared/meetingRecording/places";
 import { RECORDING_NOTE_FOLDER } from "@shared/meetingRecording/transcript";
+import { errorMessage } from "@shared/foundation/errors";
 import { Conflict, NotFound } from "@/foundation/core/errors";
 
 export interface ResolvedPlace {
@@ -50,4 +51,22 @@ export async function recordingNotePath(at: Date, exists: (file: string) => Prom
 export function audioNameFor(notePath: string, index: number): string {
   const base = notePath.split("/").at(-1)!.replace(/\.md$/i, "");
   return index === 0 ? `${base}.m4a` : `${base}-続き${index + 1}.m4a`;
+}
+
+/** キーから始められないときに添える、置き場所の選び方 */
+const CHOOSE_PLACE = "メニューバーの Kickoff の「会議の録音を始める」から置き場所を選んでください";
+
+/**
+ * キーから始める置き場所（前回の置き場所）。前回がない・AI に見せないノート（キーとメニューバーでは選ばない）・使えない
+ * （プロジェクトを消した・アーカイブした・共通のノートを使えない）ときは始めず、その訳と選び方を返す（メニューバーのメニューを開いて選んでもらう）
+ */
+export function keyStartPlace(place: MeetingRecordingPlace | null, resolve: (place: MeetingRecordingPlace) => unknown): { place: MeetingRecordingPlace } | { reason: string } {
+  if (!place) return { reason: `まだ会議を録っていません。${CHOOSE_PLACE}` };
+  if (place.kind === "hidden") return { reason: `前回は AI に見せないノートに録りました（キーからは録りません）。${CHOOSE_PLACE}` };
+  try {
+    resolve(place);
+    return { place };
+  } catch (e) {
+    return { reason: `前回の置き場所を使えません（${errorMessage(e)}）。${CHOOSE_PLACE}` };
+  }
 }

@@ -50,6 +50,8 @@ export function createMeetingRecordingDesktop() {
   let spawning = false;
   let tick: TimerHandle | null = null;
   let menubarChanged = () => {};
+  /** メニューバーのメニューを開く（補助コマンドを起こすときに notifications が渡す） */
+  let openMenubar = () => {};
   let busy = false;
   /** コアが停止のあとの仕事（話者分離など）をしている間。コアが落ちたら仕事も止まるので false に戻す */
   let coreBusy = false;
@@ -175,7 +177,10 @@ export function createMeetingRecordingDesktop() {
         coreBusy = value;
         changed();
       });
-      next.on("meetingRecording.notice", (n) => notifyFromMain(n.title, n.body));
+      next.on("meetingRecording.notice", (n) => {
+        notifyFromMain(n.title, n.body);
+        if (n.openMenu) openMenubar();
+      });
       next.on("meetingRecording.places", (value) => {
         places = value;
         menubarChanged();
@@ -206,8 +211,9 @@ export function createMeetingRecordingDesktop() {
         const chosen = places.find((p) => p.key === startKeyOf(id));
         if (chosen && !session() && !spawning) core?.emit("meetingRecording.startAt", chosen.place);
       },
-      watch(fn: () => void) {
+      watch(fn: () => void, openMenu: () => void) {
         menubarChanged = fn;
+        openMenubar = openMenu;
       },
     },
     /** 録音のコマンドが動いているか（アプリの中の更新の待ち）と、その変わり目（やめるときは返り値を呼ぶ） */

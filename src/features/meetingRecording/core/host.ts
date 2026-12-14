@@ -14,4 +14,6 @@ export interface MeetingRecordingHost {
   setBusy(busy: boolean): void;
   /** Mac の通知（キーから録り始められなかったとき。ウィンドウがなくても届くように、メインが出す） */
   notify(title: string, body: string): void;
+  /** キーから始められず、置き場所を選んでもらう: Mac の通知を出し、メニューバーのメニューを開く（「会議の録音を始める」から選べる） */
+  askPlace(title: string, body: string): void;
 }

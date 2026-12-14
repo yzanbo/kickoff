@@ -2,7 +2,7 @@
 // 何を出すかは menubarCommand.ts、描くのは補助コマンド（native/kickoff-menubar）、起動と話す関数は foundation/desktop/app/statusTray.ts
 import { app } from "electron";
 import type { MenubarSnapshot } from "@shared/notifications/menubar";
-import type { MenubarHelperMenuItem } from "@shared/notifications/menubarHelper";
+import type { MenubarHelperMenuItem, MenubarHelperOpenMenu } from "@shared/notifications/menubarHelper";
 import type { MenubarOpenTarget } from "@shared/notifications/ipc";
 import { MENUBAR_HELPER } from "@/foundation/desktop/app/environment";
 import { openChatInMainWindow } from "@/foundation/desktop/app/notifications";
@@ -27,8 +27,11 @@ export interface MenubarContribution {
   items(): MenubarHelperMenuItem[];
   /** 行が選ばれた（id は items で付けたもの） */
   select(id: string): void;
-  /** 行が変わったら呼ぶ関数を受ける（補助コマンドを起こすときに 1 回だけ渡す） */
-  watch(changed: () => void): void;
+  /**
+   * 行が変わったら呼ぶ関数と、メニューを開く関数を受ける（補助コマンドを起こすときに 1 回だけ渡す。開くのは、
+   * 会議の録音をキーから始められず、メニューから置き場所を選んでもらうときなど。補助コマンドがなければ何もしない）
+   */
+  watch(changed: () => void, openMenu: () => void): void;
 }
 
 export interface MenubarDesktopDeps {
@@ -106,7 +109,8 @@ export function createMenubarDesktop(deps: MenubarDesktopDeps) {
         snapshot = next;
         render();
       });
-      for (const contribution of deps.contributions) contribution.watch(render);
+      const openMenu = () => tray?.post({ type: "openMenu" } satisfies MenubarHelperOpenMenu);
+      for (const contribution of deps.contributions) contribution.watch(render, openMenu);
       render();
     },
   });

@@ -67,6 +67,8 @@ export interface StatusTrayOptions {
 export interface StatusTray {
   /** いまの見た目とメニューを送る（前に送ったものと同じなら送らない。起こし直したら最後のものを送り直す） */
   show(state: object): void;
+  /** その場かぎりの指示を送る（覚えず、起こし直しても送り直さない。動いていなければ捨てる） */
+  post(message: object): void;
   /** 止める（終了が決まったとき。もう起こし直さない） */
   close(): void;
 }
@@ -80,7 +82,7 @@ export function createStatusTray(options: StatusTrayOptions): StatusTray {
   const start = options.start ?? spawnHelper;
   if (!(options.exists ?? existsSync)(options.helper)) {
     options.log(`メニューバーの補助コマンドがありません（${options.helper}）。メニューバーにアイコンを出しません`);
-    return { show: () => {}, close: () => {} };
+    return { show: () => {}, post: () => {}, close: () => {} };
   }
   let proc: HelperProcess | null = null;
   /** 最後に頼まれた指示（JSON の 1 行。起こし直したら送り直す） */
@@ -136,6 +138,9 @@ export function createStatusTray(options: StatusTrayOptions): StatusTray {
     show(state) {
       latest = JSON.stringify(state);
       send();
+    },
+    post(message) {
+      proc?.writeLine(JSON.stringify(message));
     },
     close() {
       closed = true;

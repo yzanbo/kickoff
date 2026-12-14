@@ -15,7 +15,7 @@ import type { GuardApi } from "@/features/guard/core/index";
 import { createAfterStop } from "./afterStop";
 import { helperApps, helperDiarize, helperMerge, macSupport, type Diarize, type MergeSegments } from "./helpers";
 import type { MeetingRecordingHost } from "./host";
-import { resolvePlace } from "./notePlace";
+import { keyStartPlace, resolvePlace } from "./notePlace";
 import { createNoteWriter, placeOfNote } from "./noteWriter";
 import { socketRecorderConnect, type RecorderConnect } from "./recorderClient";
 import { createRecordingSession } from "./service";
@@ -146,9 +146,9 @@ export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, en
     session.start({ place, source: k.settings.get().meeting_recording_last_source ?? { kind: "none" } }).catch((e: unknown) => fail(errorMessage(e)));
   };
   env.host?.onKeyPressed(() => {
-    const place = k.settings.get().meeting_recording_last_place;
-    if (!place || place.kind === "hidden") return fail("メニューバーの Kickoff の「会議の録音を始める」から置き場所を選んでください");
-    startAt(place);
+    const got = keyStartPlace(k.settings.get().meeting_recording_last_place, resolve);
+    if ("reason" in got) return env.host?.askPlace("会議の録音を始められませんでした", got.reason);
+    startAt(got.place);
   });
   env.host?.onStartAt(startAt);
 
