@@ -3,6 +3,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
 import { AUTH, setup } from "@/app/core/testing/testServer";
+import { tempDir } from "@/foundation/core/testing/tempDir";
+import { MAX_NOTE_ASSET_BYTES } from "@shared/notes/fileKinds";
+import { attachImage } from "./attachImage";
+import { noteFiles } from "./service";
 import type { NoteArea } from "@shared/notes/areas";
 
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAADElEQVR42mNgoBwAAABEAAHpHptRAAAAAElFTkSuQmCC", "base64");
@@ -48,4 +52,50 @@ test("画像でないデータ・拡張子違い・見られるだけの書類�
   assert.equal((await post("図.png", png, "別.txt")).status, 400);
   assert.equal((await post("図.png", png, "なし.md")).status, 404);
   assert.deepEqual(fs.readdirSync(dir), ["メモ.html"]);
+});
+
+for (const common of [false, true]) {
+  for (const folder of ["", "調査/"]) {
+    test(`画像を添付して読み直す（${common ? "共通" : "プロジェクト"}・${folder || "最上位"}）`, async () => {
+      const note = folder + "書類.md";
+      const { dir, post, api, params, app } = await imageSetup(note, "notes", common);
+      const name = "画面 (試作) #50%.png";
+      const rel = folder + name;
+      const res = await post(name);
+      assert.equal(res.status, 201);
+      assert.deepEqual(await res.json(), { path: rel });
+      const encoded = rel.split("/").map(encodeURIComponent).join("/");
+      const file = await app.request(`/api/projects/${params.projectId}/note/file/${encoded}`, { headers: AUTH });
+      assert.equal(file.status, 200);
+      assert.equal(file.headers.get("content-type"), "image/png");
+      assert.deepEqual(Buffer.from(await file.arrayBuffer()), png);
+
+      const area = "ai_hidden";
+      await api("POST /api/projects/:projectId/notes", { params, body: { path: note, area } });
+      const hidden = (await api("GET /api/projects/:projectId/notes", { params, query: { area } })).body.dir;
+      assert.notEqual(dir, hidden);
+      assert.equal(fs.existsSync(path.join(hidden, rel)), false);
+      assert.deepEqual(await (await post(name, png, note, area)).json(), { path: rel });
+      assert.deepEqual(fs.readFileSync(path.join(hidden, rel)), png);
+      assert.deepEqual(fs.readFileSync(path.join(dir, rel)), png);
+    });
+  }
+}
+
+test("置き場の外を指すリンク先に書き込まない", async () => {
+  const { dir, post } = await imageSetup("メモ.md");
+  const outside = tempDir();
+  fs.writeFileSync(path.join(outside, "別.md"), "");
+  fs.symlinkSync(outside, path.join(dir, "リンク"));
+  assert.equal((await post("図.png", png, "リンク/別.md")).status, 400);
+  assert.deepEqual(fs.readdirSync(outside), ["別.md"]);
+});
+
+test("容量超過は読み込む前に断り、画像を作らない", async () => {
+  const { dir } = await imageSetup("メモ.md");
+  class LargeImage extends File {
+    override get size() { return MAX_NOTE_ASSET_BYTES + 1; }
+  }
+  await assert.rejects(attachImage(noteFiles(dir), "メモ.md", new LargeImage([new Uint8Array(png)], "図.png")), /50 MiB/);
+  assert.deepEqual(fs.readdirSync(dir), ["メモ.md"]);
 });
