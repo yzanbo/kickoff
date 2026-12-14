@@ -39,13 +39,13 @@ function fakeSwift(root, version = SWIFT_62) {
     if (args[0] === "--version") return version;
     if (args.includes("--show-bin-path")) return `${bin}\n`;
     mkdirSync(bin, { recursive: true });
-    writeFileSync(path.join(bin, "fake"), `built ${calls.length}`);
+    writeFileSync(path.join(bin, "kickoff-fake"), `built ${calls.length}`);
     return "";
   };
   return { calls, run };
 }
 
-const helper = { name: "kickoff-fake", product: "fake", traits: ["Diarizer"], lost: "試しの機能は使えません" };
+const helper = { name: "kickoff-fake", lost: "試しの機能は使えません" };
 
 test("パッケージの補助コマンドが 1 つもなければ、Swift を呼ばずに何もしない", () => {
   const root = tempDir();
@@ -64,7 +64,7 @@ test("作って out に置き、入力が変わらなければ作り直さず、
   assert.equal(buildPackageHelper(helper, options), "built");
   assert.equal(readFileSync(path.join(root, "out", "kickoff-fake"), "utf8"), "built 2");
   const build = calls.find((c) => c.startsWith("swift build") && !c.includes("--show-bin-path")) ?? "";
-  for (const part of ["--product fake", "--only-use-versions-from-resolved-file", "--traits Diarizer", `--scratch-path ${path.join(root, "cache", "kickoff-fake")}`]) assert.ok(build.includes(part), part);
+  for (const part of ["--product kickoff-fake", "--only-use-versions-from-resolved-file", `--scratch-path ${path.join(root, "cache", "kickoff-fake")}`]) assert.ok(build.includes(part), part);
   // SwiftPM が作るフォルダは入力に数えない
   mkdirSync(path.join(dir, ".build"), { recursive: true });
   writeFileSync(path.join(dir, ".build", "x"), "y");
@@ -75,14 +75,13 @@ test("作って out に置き、入力が変わらなければ作り直さず、
   assert.equal(buildPackageHelper(helper, options), "built");
 });
 
-test("指紋は中身・trait・Swift のバージョンで変わる", () => {
+test("指紋は中身と作り方（Swift のバージョン・対象の macOS）で変わる", () => {
   const { dir } = fakeRoot();
-  const base = sourceFingerprint(dir, { traits: ["A", "B"], swift: "6.2" });
-  assert.equal(sourceFingerprint(dir, { traits: ["B", "A"], swift: "6.2" }), base);
-  assert.notEqual(sourceFingerprint(dir, { traits: ["A"], swift: "6.2" }), base);
-  assert.notEqual(sourceFingerprint(dir, { traits: ["A", "B"], swift: "6.3" }), base);
+  const base = sourceFingerprint(dir, "6.2");
+  assert.equal(sourceFingerprint(dir, "6.2"), base);
+  assert.notEqual(sourceFingerprint(dir, "6.3"), base);
   writeFileSync(path.join(dir, "Sources", "main", "main.swift"), 'print("z")\n');
-  assert.notEqual(sourceFingerprint(dir, { traits: ["A", "B"], swift: "6.2" }), base);
+  assert.notEqual(sourceFingerprint(dir, "6.2"), base);
 });
 
 test("Swift 6.2 より古い・Package.resolved がない・作れないときは、警告してビルドを止めない", () => {

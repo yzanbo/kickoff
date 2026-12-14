@@ -1,11 +1,8 @@
 // native-packages.mjs の型（scripts/native-helpers.ts から読むため）
 
-/** Swift のパッケージで作る補助コマンド（native/<name>/Package.swift の実行ファイルの product を out/native/<name> に置く） */
+/** Swift のパッケージで作る補助コマンド（native/<name>/Package.swift の、name と同じ名前の実行ファイルの product を out/native/<name> に置く） */
 export interface PackageHelper {
   name: string;
-  product: string;
-  /** swift build --traits に渡す trait（パッケージ自身の trait。依存の trait は Package.swift で選ぶ） */
-  traits?: string[];
   /** 作れなかったときに使えなくなるもの（警告の文） */
   lost: string;
 }
@@ -23,6 +20,11 @@ export interface PackageBuildOptions {
 export const MIN_SWIFT: [number, number];
 export function parseSwiftVersion(text: string): [number, number] | null;
 export function swiftAtLeast(version: [number, number] | null, min?: [number, number]): boolean;
-export function sourceFingerprint(dir: string, options?: { traits?: string[]; swift?: string }): string;
+export function sourceFingerprint(dir: string, buildKey: string): string;
+export function buildInPlace(
+  helper: { name: string; lost: string },
+  options: { output: string; cacheDir: string; fingerprint: string; warn: (message: string) => void },
+  make: (temporary: string) => void,
+): "fresh" | "built" | "failed";
 export function buildPackageHelper(helper: PackageHelper, options: PackageBuildOptions & { run: (command: string, args: string[]) => string }): PackageBuildResult;
 export function buildPackageHelpers(helpers: readonly PackageHelper[], options: PackageBuildOptions): PackageBuildResult[];
