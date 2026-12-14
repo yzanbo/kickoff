@@ -125,3 +125,60 @@ export function shortcutReportRows(entries: readonly KeyEntry[], overrides: KeyO
     })),
   );
 }
+
+/** ほかのアプリの上でも効くキーのまとまりの名前と、その行の効く場所（キーの登録の一覧のまとまりの下に別に並べる） */
+export const GLOBAL_KEYS_LABEL = "ほかのアプリの上でも効くキー";
+export const GLOBAL_KEYS_WHERE = "ほかのアプリの上でも";
+
+/** ほかのアプリの上でも効くキーの持ち主が渡すもの（GlobalKeyRowDef の計算に使う所。S はアプリの設定） */
+interface GlobalKeySource<S> {
+  title: string;
+  keyLabels(settings: S): readonly string[];
+  defaultKeyLabels(): readonly string[];
+}
+
+/** ほかのアプリの上でも効くキーの 1 行（def は持ち主の機能が入れた行。labels はいまのキーの表示） */
+export interface GlobalKeyRow<D> {
+  def: D;
+  labels: readonly string[];
+  found: { title: TextMarks; where: TextMarks } | null;
+}
+
+/** 絞り込んだ、ほかのアプリの上でも効くキーのまとまり（labelMarks はまとまりの名前の見つかった所） */
+export interface GlobalKeyGroupView<D> {
+  labelMarks: TextMarks;
+  rows: GlobalKeyRow<D>[];
+}
+
+/**
+ * ほかのアプリの上でも効くキーのまとまり（絞り込みは一覧と同じ shortcutRowHits。合う行がなければ null）。
+ * settings は届く前なら null（キーが分からないので、キーでは合わない）
+ */
+export function globalKeyGroup<S, D extends GlobalKeySource<S>>(
+  defs: readonly D[],
+  settings: S | null,
+  query: string,
+  target: ShortcutSearchTarget = "all",
+): GlobalKeyGroupView<D> | null {
+  const hits = shortcutRowHits(query, target);
+  const blank = query.trim() === "";
+  let labelMarks: TextMarks = [];
+  const rows = defs.flatMap((def) => {
+    const labels = settings === null ? [] : def.keyLabels(settings);
+    const hit = hits({ title: def.title, where: GLOBAL_KEYS_WHERE, group: GLOBAL_KEYS_LABEL, each_keys: [...labels] });
+    if (!hit) return [];
+    labelMarks = hit.group;
+    return [{ def, labels, found: blank ? null : { title: hit.title, where: hit.where } }];
+  });
+  return rows.length > 0 ? { labelMarks, rows } : null;
+}
+
+/** ほかのアプリの上でも効くキーの、コアに知らせる行（AI の list_shortcuts。変えられ、既定と違えば changed） */
+export function globalKeyReportRows<S>(defs: readonly GlobalKeySource<S>[], settings: S): ShortcutReportRow[] {
+  return defs.map((def) => {
+    const keys = [...def.keyLabels(settings)];
+    const defaults = [...def.defaultKeyLabels()];
+    const changed = keys.join(" ") !== defaults.join(" ");
+    return { group: GLOBAL_KEYS_LABEL, title: def.title, where: GLOBAL_KEYS_WHERE, keys, each_keys: keys, default_keys: changed ? defaults : [], changed, changeable: true };
+  });
+}

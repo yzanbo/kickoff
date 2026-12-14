@@ -21,7 +21,7 @@ export interface GuardCall {
 export type DenyVerdict = Exclude<GuardVerdict, { kind: "ask" }>;
 
 /** 当てる順は全体で 1 つ。断る守りを先に全部、聞く守り（docker・writeScope）はそのあと（judge.ts の judgeCall） */
-export const GUARD_ORDER = ["self", "reference", "untracked", "hiddenDb", "delete", "gitHook", "compileCache", "vault", "aiHidden", "docker", "writeScope"] as const;
+export const GUARD_ORDER = ["self", "reference", "untracked", "hiddenDb", "delete", "gitHook", "compileCache", "vault", "aiHidden", "heldNote", "docker", "writeScope"] as const;
 export type GuardName = (typeof GUARD_ORDER)[number];
 
 /** 守りの決まり 1 つ（実行ごとに材料から作る） */
@@ -34,7 +34,7 @@ export interface GuardRule {
   check(call: GuardCall): GuardVerdict | Promise<GuardVerdict>;
 }
 
-/** 実行ごとに守りの決まりを出す関数（上の機能 docker・database が、自分の createX の中で guard の addRuleSource に登録する） */
+/** 実行ごとに守りの決まりを出す関数（上の機能 docker・database・notes が、自分の createX の中で guard の addRuleSource に登録する） */
 export interface GuardRuleSource {
   name: GuardName;
   rulesFor(materials: GuardMaterials): GuardRule[];

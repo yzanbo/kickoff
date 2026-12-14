@@ -69,7 +69,7 @@ export function runFirstMatch(
   return true;
 }
 
-/** ⌘K に出すコマンドと、その相手（paletteTarget を持つコマンドだけ） */
+/** ⌘K に出すコマンドと、その相手（paletteTarget・paletteTargets を持つコマンドだけ） */
 interface PaletteCommand {
   readonly command: Command;
   readonly target?: PaletteTarget;
@@ -85,6 +85,7 @@ const reachable = (command: Command, ctx: CommandContext): boolean => allowed(co
 export const paletteCommands = (ctx: CommandContext = commandContext()): PaletteCommand[] =>
   commands.items().flatMap((c): PaletteCommand[] => {
     if (!isCommand(c) || c.group === undefined || !reachable(c, ctx)) return [];
+    if (c.paletteTargets) return c.paletteTargets(ctx).map((target) => ({ command: c, target }));
     if (c.paletteTarget === undefined) return [{ command: c }];
     const target = c.paletteTarget(ctx);
     return target === null ? [] : [{ command: c, target }];

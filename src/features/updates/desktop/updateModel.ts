@@ -13,9 +13,10 @@ export type UpdateEvent =
   | { type: "progress"; percent: number }
   | { type: "downloaded"; version: string }
   | { type: "downloadFailed" }
-  /** ［更新して開き直す］を押した（running はそのときの作業中のチャットの数） */
-  | { type: "installRequested"; running: number }
+  /** ［更新して開き直す］を押した（running はそのときの作業中のチャットの数・recording は会議の録音のコマンドが動いているか） */
+  | { type: "installRequested"; running: number; recording: boolean }
   | { type: "runningChanged"; running: number }
+  | { type: "recordingChanged"; recording: boolean }
   | { type: "installCancelled" }
   | { type: "installFailed" }
   | { type: "skipped" };
@@ -25,6 +26,13 @@ const settled = (s: UpdateState): UpdateState => (s.kind === "checking" ? s.prev
 
 /** 更新の知らせに何も出していない（手で確かめた結果だけの）様子 */
 const isQuiet = (s: UpdateState) => s.kind === "idle" || s.kind === "latest" || s.kind === "unreachable";
+
+/**
+ * 作業中のチャットも会議の録音もなければ入れ、どちらかがあれば待つ（動いている録音のコマンドの下でアプリを入れ替えないため。
+ * 録音が終わったとは、録音のコマンドが終わったとき）
+ */
+const waitOrInstall = (version: string, running: number, recording: boolean): UpdateState =>
+  running > 0 || recording ? { kind: "waiting", version, running, recording } : { kind: "installing", version };
 
 /** 出来事から次の様子を決める（当てはまらない出来事は、いまの様子のまま） */
 export function nextUpdateState(state: UpdateState, event: UpdateEvent): UpdateState {
@@ -51,11 +59,11 @@ export function nextUpdateState(state: UpdateState, event: UpdateEvent): UpdateS
     case "downloadFailed":
       return state.kind === "downloading" ? { kind: "idle" } : state;
     case "installRequested":
-      if (state.kind !== "ready") return state;
-      return event.running > 0 ? { kind: "waiting", version: state.version, running: event.running } : { kind: "installing", version: state.version };
+      return state.kind === "ready" ? waitOrInstall(state.version, event.running, event.recording) : state;
     case "runningChanged":
-      if (state.kind !== "waiting") return state;
-      return event.running > 0 ? { ...state, running: event.running } : { kind: "installing", version: state.version };
+      return state.kind === "waiting" ? waitOrInstall(state.version, event.running, state.recording) : state;
+    case "recordingChanged":
+      return state.kind === "waiting" ? waitOrInstall(state.version, state.running, event.recording) : state;
     case "installCancelled":
       return state.kind === "waiting" ? { kind: "ready", version: state.version } : state;
     case "installFailed":

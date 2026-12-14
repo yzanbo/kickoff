@@ -18,10 +18,16 @@ export interface CommandContext {
   /** 1〜9 をまとめて持つ項目（digits）をそのキーで走らせたとき、押した数字の何番目か（0 から） */
   readonly digit?: number;
 }
-/** ⌘K の行の相手（Command の paletteTarget） */
+/** ⌘K の行の相手（Command の paletteTarget・paletteTargets） */
 export interface PaletteTarget {
-  /** 行の名前の後ろに「（name）」と添える相手の名前 */
+  /** 行の名前の後ろに「（name）」と添える相手の名前（detail があれば添えず、行の右の薄い文を detail にする） */
   readonly name: string;
+  /** 行の右の薄い文（相手ごとに行を出すとき。省けば group）。照合では名前より低い手がかり */
+  readonly detail?: string;
+  /** 相手ごとの行の見分け（paletteTargets の相手どうしで重ねない） */
+  readonly key?: string;
+  /** 行の右端に出すキーの表示（null はキーを出さない。省けばコマンドのいまのキー） */
+  readonly keys?: string | null;
   /** その相手に走らせる */
   run(): void;
 }
@@ -36,6 +42,8 @@ export interface Command {
    * 選んだら run でその相手に走らせる（⌘K を閉じたあとのピントで相手が変わらないように）。null は相手がないので ⌘K に出さない（省けば添えない）
    */
   paletteTarget?(ctx: CommandContext): PaletteTarget | null;
+  /** ⌘K の行の相手をいくつも出す（相手ごとに 1 行。置き場所ごとの「〇〇を始める」など。空なら ⌘K に出さない。読む時は paletteTarget と同じ） */
+  paletteTargets?(ctx: CommandContext): readonly PaletteTarget[];
   /** ⌘K の行の印 */
   icon?: ComponentType<{ size?: number }>;
   /** ⌘K で名前のほかに絞り込みに使う言葉（空白で区切る。漢字の名前は、名前全体の読みをひらがな 1 語とローマ字 1 語でも書く。語ごとの読みだけでは、変換前の読みを最後まで打つと当たらない） */

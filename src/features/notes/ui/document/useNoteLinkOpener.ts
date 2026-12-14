@@ -12,10 +12,26 @@ import type { NoteArea } from "@shared/notes/areas";
 import type { NoteEntry } from "@shared/notes/types";
 import { useNoteTasks } from "@/features/notes/ui/noteTasks";
 import { existingCandidate } from "@/features/notes/ui/noteRelocateModel";
+import { audioMomentOf, type AudioMoment } from "./noteAudioModel";
 
 const MISSING = "リンク先が見つかりません";
 
-export function useNoteLinkOpener({ projectId, area, path, dir, onOpenNote }: { projectId: number; area: NoteArea; path: string; dir: string; onOpenNote: (path: string) => void }) {
+export function useNoteLinkOpener({
+  projectId,
+  area,
+  path,
+  dir,
+  onOpenNote,
+  onPlay,
+}: {
+  projectId: number;
+  area: NoteArea;
+  path: string;
+  dir: string;
+  onOpenNote: (path: string) => void;
+  /** 音声の時刻のリンクを押した（再生のバーで鳴らす） */
+  onPlay: (at: AudioMoment) => void;
+}) {
   // リンク先は同じ置き場の中（AI に見せないノートのリンクは AI に見せないノートのフォルダの中）
   const list = useNoteList(projectId, true, area);
   const entries = list.data?.entries;
@@ -52,6 +68,11 @@ export function useNoteLinkOpener({ projectId, area, path, dir, onOpenNote }: { 
       if (target.kind === "web") link.open({ metaKey: invert, ctrlKey: false }, target.url, "text", text);
       else if (target.kind === "note" || target.kind === "file") openInNotes(target.path);
       else if (target.kind === "none") void alert("このリンクは開けません", target.reason);
+    },
+    plays: (href) => audioMomentOf(href, path) !== null,
+    play(href) {
+      const at = audioMomentOf(href, path);
+      if (at) onPlay(at);
     },
     menu(href, text, e) {
       // 外のサイトだけリンクのメニュー（ノートのフォルダの中・見出しはノートの右クリックのメニューのまま）

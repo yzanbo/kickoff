@@ -13,7 +13,7 @@ import { startStallWatch, type StallRecord } from "@/foundation/core/system/stal
 import { RPC_TIMEOUTS, timeoutOf, type AwakeNeeds, type CoreEvents, type CoreInit, type CoreMethods, type CoreToHost, type HostEvents, type HostMethods } from "@/foundation/core/host/protocol";
 import type { RpcPort } from "@/foundation/core/host/ports";
 import { createRpc } from "@/foundation/core/host/rpc";
-import { hostDbWorker, remoteBrowser, remoteCipher, remoteNotify } from "./hostRemote";
+import { hostDbWorker, remoteBrowser, remoteCipher, remoteMeetingRecording, remoteNotify } from "./hostRemote";
 
 export interface CoreHostDeps {
   startCore: (opts: CoreOptions) => Promise<Core>;
@@ -140,6 +140,7 @@ export async function runCoreHost(parent: RpcPort, deps: CoreHostDeps): Promise<
       hostPid: init.hostPid,
       recoveredReason: init.recoveredReason,
       browser: remoteBrowser(rpc),
+      meetingRecording: { host: remoteMeetingRecording(rpc), recorderHelper: init.recorderHelper, diarizerHelper: init.diarizerHelper },
       secretCipher: remoteCipher(rpc),
       notify: remoteNotify(rpc),
       dbWorker: hostDbWorker(rpc, parent),
@@ -173,8 +174,18 @@ export async function runCoreHost(parent: RpcPort, deps: CoreHostDeps): Promise<
     lastAwake = next;
     rpc.emit("awake", next);
   };
+  // 会議の録音のほかのアプリの上でも効くキー（メインが登録する。ウィンドウがなくても効くよう、設定はコアに置く）。変わったときだけ
+  let lastHotkey: string | null | undefined;
+  const reportHotkey = () => {
+    const next = started.settings().meeting_recording_hotkey;
+    if (closing || next === lastHotkey) return;
+    lastHotkey = next;
+    rpc.emit("meetingRecording.hotkey", next);
+  };
   started.bus.subscribe((e) => {
-    if (e.type === "settings") reportAwake();
+    if (e.type !== "settings") return;
+    reportAwake();
+    reportHotkey();
   });
   started.turns.onTurnStarted(reportAwake);
   started.turns.onTurnEnded(reportAwake);
@@ -202,6 +213,7 @@ export async function runCoreHost(parent: RpcPort, deps: CoreHostDeps): Promise<
     },
   });
   reportAwake();
+  reportHotkey();
   rpc.emit("notifications.menubar", started.menubar.snapshot());
   deps.onReady?.();
   deps.onTerminate?.(() => void closeAndExit());

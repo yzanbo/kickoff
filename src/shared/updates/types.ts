@@ -41,8 +41,8 @@ export type UpdateState =
   | { kind: "unreachable" }
   | { kind: "downloading"; version: string; percent: number }
   | { kind: "ready"; version: string }
-  /** 作業中のチャットがあるので、終わったら開き直す（running は作業中の数） */
-  | { kind: "waiting"; version: string; running: number }
+  /** 作業中のチャットか会議の録音があるので、終わったら開き直す（running は作業中の数・recording は会議の録音のコマンドが動いているか） */
+  | { kind: "waiting"; version: string; running: number; recording: boolean }
   | { kind: "installing"; version: string }
   /** 入れられなかった（印鑑が違う・置き場所に書けないなど） */
   | { kind: "failed"; version: string };

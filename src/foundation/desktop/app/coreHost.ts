@@ -12,7 +12,7 @@ import { SECRET_METHODS, type SecretCipher } from "@/foundation/core/system/seal
 import { prepareCoreCompileCache } from "./compileCache";
 import { broadcast } from "./popouts";
 import { CoreProcess, type HostHandlers } from "./coreProcess";
-import { CORE_FILE, DB_WORKER_FILE, DRAWIO_EDITOR_DIR, RENDERER_DIR, SPEECH_HELPER } from "./environment";
+import { CORE_FILE, DB_WORKER_FILE, DRAWIO_EDITOR_DIR, RENDERER_DIR, SPEECH_HELPER, RECORDER_HELPER, DIARIZER_HELPER } from "./environment";
 import { logsDir } from "./logs";
 import { safeStorageCipher } from "./secretCipher";
 import { startupLog } from "./startupLog";
@@ -42,6 +42,8 @@ export function createCoreProcess(opts: { port: number; devUrl: string | undefin
       // 内蔵ターミナルのシェルに、どちらの Kickoff のターミナルかを渡す（npm run install-app が、製品版のターミナルから流されたのを見分ける）
       terminalEnv: { KICKOFF_TERMINAL_OF: app.isPackaged ? "production" : "development" },
       speechHelper: SPEECH_HELPER,
+      recorderHelper: RECORDER_HELPER,
+      diarizerHelper: DIARIZER_HELPER,
       hostPid: process.pid,
       logsDir: logsDir(),
       hostStartedAt: performance.timeOrigin,

@@ -97,3 +97,15 @@ test("createStatusTray: close で標準入力を閉じ、そのあと終わっ�
   await clock.advance(60_000);
   assert.equal(helpers.length, 1);
 });
+
+test("createStatusTray: その場かぎりの指示は覚えた指示の重ねとは別に送り、起こし直しても送り直さない", async () => {
+  const { tray, helpers, clock } = setup();
+  tray.show({ type: "state", n: 1 });
+  tray.post({ type: "openMenu" });
+  tray.post({ type: "openMenu" });
+  assert.deepEqual(helpers[0]?.written, ['{"type":"state","n":1}', '{"type":"openMenu"}', '{"type":"openMenu"}']);
+  helpers[0]?.exit();
+  tray.post({ type: "openMenu" });
+  await clock.advance(60_000);
+  assert.deepEqual(helpers[1]?.written, ['{"type":"state","n":1}']);
+});

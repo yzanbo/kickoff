@@ -6,7 +6,11 @@ import type { Kernel } from "@/foundation/core/kernel";
 import { isInside, isInsideAnyLoose, realPathLoose } from "@/foundation/core/system/paths";
 import type { Project } from "@shared/projects/types";
 import type { Actor } from "@shared/foundation/actors";
+import { firstAnswer } from "@shared/foundation/firstAnswer";
 import type { NoteRef } from "@shared/notes/types";
+import type { NoteArea } from "@shared/notes/areas";
+import type { FileContent, SavedFile } from "@shared/foundation/fileTypes";
+import { movePath } from "@/foundation/core/files/folderFiles";
 import { PROJECT_TRASH_AI_HIDDEN, PROJECT_TRASH_AI_HIDDEN_KEY } from "@shared/notes/areas";
 import { renderFrameCsp } from "@shared/foundation/renderFrame";
 import { OFFICE_FRAME_HTML, OFFICE_FRAME_PATH, OFFICE_FRAME_SCRIPT } from "@shared/notes/officeFrame";
@@ -18,18 +22,22 @@ import type { SettingsApi } from "@/features/settings/core/index";
 import type { TrashApi } from "@/features/trash/core/index";
 import type { WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
 import type { RemoteImagesApi } from "@/features/remoteImages/core/index";
+import type { GuardApi } from "@/features/guard/core/index";
 import { createCommonNotes } from "./commonNotes";
 import { areaDirDecided, createNoteDirs } from "./noteDir";
 import { AI_HIDDEN_ATTACH_DENIED, AI_HIDDEN_TRASH_FOLDER, aiHiddenDirs, aiHiddenUnavailable, purgeAiHiddenOf } from "./aiHiddenNotes";
 import { followNoteDirChanges } from "./noteDirChanges";
 import type { NoteCreated, NoteMoved, NoteMovedAcross, NoteTrashed } from "./noteEvents";
-import { NoteService } from "./service";
+import { NoteService, noteFiles } from "./service";
 import { createNoteAi } from "./noteAi";
 import { createNoteChat } from "./noteChat";
 import { createNoteTransfer, type NoteTransferGuard } from "./noteTransfer";
 import { createNoteAreaMove } from "./noteAreaMove";
 import { createNoteImport } from "./noteImport";
 import { createNoteRelocation, type NoteRelocator } from "./noteRelocate";
+import { createNoteWriteHolds, heldNoteRuleSource, type NoteWriteHold } from "./noteWriteHold";
+import { createNoteSaveMerges, type NoteSaveMerge } from "./noteSaveMerge";
+import { createNoteCompanions, type NoteCompanionSource } from "./noteCompanions";
 import { noteRoutes } from "./routes/notes";
 import { moveNoteToolGroup, openNoteToolGroup, projectNoteDirToolGroup } from "./tools";
 import { writeProjectNoteToolGroup } from "./projectNoteWrite";
@@ -37,6 +45,9 @@ import { noteTurnParts } from "./turnParts";
 
 export type { NoteMoved, NoteTrashed } from "./noteEvents";
 export type { NoteRelocator } from "./noteRelocate";
+export type { NoteWriteHold } from "./noteWriteHold";
+export type { NoteSaveConflict, NoteSaveMerge } from "./noteSaveMerge";
+export type { NoteCompanionSource, NoteFollowMoved } from "./noteCompanions";
 
 /** Word・PowerPoint を描く閉じた枠のページ（認証の外。中のスクリプトだけを、その文字の SHA-256 で許す。@shared/notes/officeFrame.ts） */
 const officeFramePage = framePage(renderFrameCsp(inlineScriptHash(OFFICE_FRAME_SCRIPT)), OFFICE_FRAME_HTML);
@@ -75,6 +86,28 @@ export interface NotesApi {
   addRelocator(fn: NoteRelocator): void;
   /** ほかの欄へ動かせないものを足す（理由の文を返すと 409。tasks が番号付きのタスクのフォルダとタスクの置き場を断る） */
   addTransferGuard(fn: NoteTransferGuard): void;
+  /** いま AI に書かせないノートを答える関数を足す（会議の録音が録音中のノートを返す。AI のツールと Claude の Write・Edit が断る） */
+  addWriteHold(fn: NoteWriteHold): void;
+  /** 保存が指紋で断られる前に中身を当て直す関数を足す（会議の録音が、まだ見ていない後からの書き込みを当て直す） */
+  addSaveMerge(fn: NoteSaveMerge): void;
+  /** ノートと組のファイルを足す（会議の録音が音声を返す。Kickoff の中で動かす・名前を変える・ゴミ箱に入れるときに一緒にし、動かしたら moved で知らせる） */
+  addCompanions(source: NoteCompanionSource): void;
+  /**
+   * 置き場ごとのノートの読み書き（会議の録音が録音のノートを作り、後から書き足し、音声をノートの隣に置く。AI に見せないノートも扱う）。
+   * 書く・作る・置くは画面の操作と同じく SSE の notes を出す
+   */
+  areaFiles: {
+    /** 置き場のフォルダ（まだなければ名前を決めて作る。AI に見せないノートを使えなければ 409） */
+    dir(project: Project, area: NoteArea): Promise<string>;
+    exists(project: Project, area: NoteArea, file: string): Promise<boolean>;
+    read(project: Project, area: NoteArea, file: string): Promise<FileContent>;
+    write(project: Project, area: NoteArea, file: string, content: string, baseHash: string | null): Promise<SavedFile>;
+    create(project: Project, area: NoteArea, file: string, content: string): Promise<void>;
+    /** ノートのフォルダの外のファイル（source）を、file へ動かして置く（同じ名前があれば 409） */
+    place(project: Project, area: NoteArea, file: string, source: string): Promise<void>;
+  };
+  /** 共通のノートのプロジェクト（まだ用意していない・使えなければ null） */
+  commonProject(): Project | null;
 }
 
 export interface NotesDeps {
@@ -93,6 +126,8 @@ export interface NotesDeps {
   workplaceMove: Pick<WorkplaceMoveApi, "move">;
   /** ノートの外の画像の表示の許可（ノートごと）を、動かしたら付け替え、ゴミ箱に入れたら忘れる */
   remoteImages: RemoteImagesApi;
+  /** いま書かせないノートを、Claude の書き込みのツールでも断る（門に守りを足す） */
+  guard: Pick<GuardApi, "addRuleSource">;
 }
 
 /** プロジェクトのノート（保存先はプロジェクトの外。外での変更の見張りは止めるときに閉じる） */
@@ -114,7 +149,11 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
   // プロジェクトをゴミ箱に入れるときに AI に見せないノートを残すか聞き、「一緒に消す」なら本当に消すときにフォルダを消す
   deps.projects.addTrashChoice({ key: PROJECT_TRASH_AI_HIDDEN_KEY, values: PROJECT_TRASH_AI_HIDDEN });
   chat.addProjectPurgeStep((project, choices) => purgeAiHiddenOf({ dirs, projects }, project, choices[PROJECT_TRASH_AI_HIDDEN_KEY]));
-  const notes = new NoteService({ dirs, projects, publish, trashBin: trash, hiddenUnavailable });
+  // 保存が指紋で断られたときの当て直し（上の機能が登録する）
+  const saveMerges = createNoteSaveMerges();
+  // ノートと組のファイル（上の機能が登録する）
+  const companions = createNoteCompanions();
+  const notes = new NoteService({ dirs, projects, publish, trashBin: trash, hiddenUnavailable, mergeOnConflict: saveMerges.merge, companions });
   // 共通のノート（見えないプロジェクト）: 起動したときに用意し、フォルダの設定を変えたら付け替える
   const common = createCommonNotes({ projects: deps.projects, settings: () => k.settings.get(), defaultRoot: env.defaultDir, noteDirOwners: dirs.noteDirOwners });
   deps.settings.onUpdate(common.settingsHook);
@@ -142,7 +181,7 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
   chat.addTurnContributor(noteTurnParts({ dirOf: dirs.ensureNoteDir, peekDirsOf: dirs.dirsOf, projects: () => projects.list(), commonProject: common.project, hiddenDirs, publish }));
   // 欄の間で動かす（ノートのチャットごと）。同じプロジェクトの中ならふつうの移動。動かせないもの（上の機能が登録する）は、ファイルに触る前に断る
   const transferGuards: NoteTransferGuard[] = [];
-  const refusalOf: NoteTransferGuard = (source, from, target) => transferGuards.reduce<string | null>((found, guard) => found ?? guard(source, from, target), null);
+  const refusalOf: NoteTransferGuard = (source, from, target) => firstAnswer(transferGuards, (guard) => guard(source, from, target));
   const transfer = createNoteTransfer({ notes, store: chat.store, isBusy: (chatId) => chat.runner.isBusy(chatId), moveChat: deps.workplaceMove.move, common, refusalOf });
   // 同じプロジェクトの中で置き場をまたぐ（AI に見せないノートへ入れるときは、ノートのチャットをノートから外す）
   const areaMove = createNoteAreaMove({ notes, store: chat.store, isBusy: (chatId) => chat.runner.isBusy(chatId), noteChats: chat.noteChats, forgetImages: (projectId, path) => void deps.remoteImages.noteTrashed(projectId, path) });
@@ -156,7 +195,10 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
   });
   // 見つからないノートの探し方（上の機能が登録する）
   const relocation = createNoteRelocation(dirs.dirOf);
-  const toolDeps = { store: chat.store, dirOf: dirs.dirOf, transfer, common, publish, hiddenDirs, relocation };
+  // いま AI に書かせないノート（上の機能が登録する）。ノートの AI のツールと、門の守り（Write・Edit など）の両方で断る
+  const writeHolds = createNoteWriteHolds();
+  deps.guard.addRuleSource(heldNoteRuleSource(writeHolds));
+  const toolDeps = { store: chat.store, dirOf: dirs.dirOf, transfer, common, publish, hiddenDirs, relocation, writeHold: writeHolds.reasonFor };
   const ai = createNoteAi({ notes, providers: deps.ai.providers });
   return {
     name: "notes",
@@ -176,8 +218,31 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
       hiddenDirs,
       addRelocator: (fn) => relocation.add(fn),
       addTransferGuard: (fn) => void transferGuards.push(fn),
+      addWriteHold: writeHolds.add,
+      addSaveMerge: saveMerges.add,
+      addCompanions: companions.add,
+      areaFiles: {
+        dir: (project, area) => notes.writableDir(project, area),
+        exists: async (project, area, file) => noteFiles(await notes.writableDir(project, area)).exists(file),
+        read: (project, area, file) => notes.read(project, file, area),
+        write: (project, area, file, content, baseHash) => notes.write(project, file, content, baseHash, area),
+        create: async (project, area, file, content) => void (await notes.create(project, file, { dir: false, content }, area)),
+        place: async (project, area, file, source) => {
+          const target = await noteFiles(await notes.writableDir(project, area)).placeFor(file);
+          await movePath(source, target);
+          notes.imported(project, [{ path: file, dir: false }], area);
+        },
+      },
+      commonProject: () => common.project(),
     },
-    routes: [noteRoutes({ projectParam: deps.projects.param, chatParam: chat.chatParam, dirs, notes, transfer, areaMove, importNotes, common, hiddenUnavailable, ai, chat: createNoteChat({ notes, chat }), uploads: deps.attachments.uploads })],
+    routes: [
+      noteRoutes({
+        projectParam: deps.projects.param, chatParam: chat.chatParam, dirs, notes, transfer, areaMove, importNotes, common, hiddenUnavailable, ai,
+        chat: createNoteChat({ notes, chat }),
+        uploads: deps.attachments.uploads,
+        heldReason: async (project, area, file) => (writeHolds.any() ? writeHolds.reasonFor(path.join(await notes.writableDir(project, area), file)) : null),
+      }),
+    ],
     aiTools: [openNoteToolGroup(toolDeps), projectNoteDirToolGroup(toolDeps), moveNoteToolGroup(toolDeps), writeProjectNoteToolGroup({ ...toolDeps, notes })],
     pages: { [OFFICE_FRAME_PATH]: officeFramePage },
     start: () => void common.sync(),

@@ -38,6 +38,11 @@ export type MenubarHelperMenuItem =
       symbol: string | null;
       /** ⌘ と合わせて出すキー（"," "q"。押すと選んだのと同じ） */
       shortcut: string | null;
+      /**
+       * 入れ子のメニュー（null = なし。あれば行は選べず、開くと並ぶ）。前の補助コマンドは知らない欄を読み飛ばし、
+       * 新しい補助コマンドは欄がなくても null と読む（どちらの組み合わせでも読める）
+       */
+      submenu: MenubarHelperMenuItem[] | null;
     };
 
 /** メイン → 補助コマンドの指示（いまの見た目とメニューの全部。届くたびに入れ替える） */
@@ -49,6 +54,14 @@ export interface MenubarHelperCommand {
   title: MenubarHelperTitlePart[];
   tooltip: string;
   menu: MenubarHelperMenuItem[];
+}
+
+/**
+ * メイン → 補助コマンドの、その場かぎりの指示: メニューを開く（キーから会議の録音を始められず、置き場所を選んでもらうとき）。
+ * 前の補助コマンドは state でない指示を読み飛ばすので、新しい指示を足しても互いに読める
+ */
+export interface MenubarHelperOpenMenu {
+  type: "openMenu";
 }
 
 /** 補助コマンド → メインの出来事（メニューの行を選んだ） */

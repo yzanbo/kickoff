@@ -23,6 +23,8 @@ const actionSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("checkUpdates") }),
   /** Kickoff を終了 */
   z.object({ kind: z.literal("quit") }),
+  /** ほかの機能が足した行（source = 足した機能の名前・id = その機能が付けた行の ID。選ばれたら、その機能の select に渡す） */
+  z.object({ kind: z.literal("contributed"), source: z.string().min(1), id: z.string() }),
 ]);
 
 export type MenubarAction = z.infer<typeof actionSchema>;

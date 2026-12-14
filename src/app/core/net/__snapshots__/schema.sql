@@ -1,5 +1,5 @@
 -- application_id: 1263092555
--- user_version: 316
+-- user_version: 318
 CREATE INDEX idx_candidate_events_path ON candidate_events(project_id, path, id);
 CREATE INDEX idx_chat_events_meta ON chat_events( chat_id, id, type, json_extract(data, '$.id'), json_extract(data, '$.name'), json_extract(data, '$.parent'), json_extract(data, '$.tool_use_id'), json_extract(data, '$.task_id'), json_extract(data, '$.status'), length(data) );
 CREATE INDEX idx_chat_groups_project ON chat_groups(project_id, position);
@@ -17,6 +17,8 @@ CREATE INDEX idx_db_connections_project ON db_connections(project_id, position);
 CREATE INDEX idx_db_prep_runs_connection ON db_prep_runs(connection_id, id);
 CREATE INDEX idx_db_query_history_connection ON db_query_history(connection_id, id);
 CREATE INDEX idx_file_snapshots_chat ON file_snapshots(chat_id, id);
+CREATE INDEX idx_meeting_recording_note_ops_recording ON meeting_recording_note_ops(recording_id, id);
+CREATE INDEX idx_meeting_recordings_note ON meeting_recordings(project_id, place, note_path);
 CREATE INDEX idx_note_image_cache_fetched ON note_image_cache(fetched_at);
 CREATE UNIQUE INDEX idx_snippet_scopes_project ON snippet_scopes(snippet_id, project_id) WHERE project_id IS NOT NULL;
 CREATE INDEX idx_snippet_scopes_project_id ON snippet_scopes(project_id);
@@ -55,6 +57,8 @@ CREATE TABLE db_query_history ( id INTEGER PRIMARY KEY AUTOINCREMENT, connection
 CREATE TABLE devices ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL CHECK (name <> ''), token_hash TEXT NOT NULL UNIQUE CHECK (token_hash <> ''), push TEXT CHECK (push IS NULL OR (json_valid(push) AND json_type(push) = 'object')), created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), last_used_at TEXT ) STRICT;
 CREATE TABLE file_snapshots ( id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE, kind TEXT NOT NULL CHECK (kind <> ''), prompt_id TEXT CHECK (prompt_id <> ''), position INTEGER NOT NULL CHECK (position >= 0), workdir TEXT NOT NULL CHECK (workdir <> ''), tree TEXT CHECK (tree <> ''), skipped TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(skipped) AND json_type(skipped) = 'array'), created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')) ) STRICT;
 CREATE TABLE github_ci_notices ( project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, run_id INTEGER NOT NULL CHECK (run_id > 0), notified_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), PRIMARY KEY (project_id, run_id) ) STRICT;
+CREATE TABLE meeting_recording_note_ops ( id INTEGER PRIMARY KEY AUTOINCREMENT, recording_id INTEGER NOT NULL REFERENCES meeting_recordings(id) ON DELETE CASCADE, op TEXT NOT NULL CHECK (json_valid(op) AND json_type(op) = 'object'), fingerprint TEXT NOT NULL CHECK (fingerprint <> ''), created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')) ) STRICT;
+CREATE TABLE meeting_recordings ( id INTEGER PRIMARY KEY AUTOINCREMENT, project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE, place TEXT NOT NULL, note_path TEXT NOT NULL CHECK (note_path <> ''), state TEXT NOT NULL, method TEXT NOT NULL, language TEXT NOT NULL, model TEXT NOT NULL CHECK (model <> ''), source TEXT NOT NULL CHECK (json_valid(source) AND json_type(source) = 'object'), audio_files TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(audio_files) AND json_type(audio_files) = 'array'), speakers TEXT CHECK (speakers IS NULL OR (json_valid(speakers) AND json_type(speakers) = 'object')), stop_reason TEXT CHECK (stop_reason <> ''), started_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), ended_at TEXT, updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')) , recorder_id TEXT CHECK (recorder_id <> ''), error TEXT CHECK (error <> '')) STRICT;
 CREATE TABLE meta ( key TEXT PRIMARY KEY, value TEXT NOT NULL ) STRICT;
 CREATE TABLE note_image_cache ( scope_id INTEGER NOT NULL REFERENCES note_image_scopes(id) ON DELETE CASCADE, key TEXT NOT NULL CHECK (key <> ''), host TEXT NOT NULL CHECK (host <> ''), content_type TEXT NOT NULL CHECK (content_type <> ''), size INTEGER NOT NULL CHECK (size >= 0), fetched_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), PRIMARY KEY (scope_id, key) ) STRICT;
 CREATE TABLE note_image_hosts ( scope_id INTEGER NOT NULL REFERENCES note_image_scopes(id) ON DELETE CASCADE, host TEXT NOT NULL CHECK (host <> ''), allowed_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), PRIMARY KEY (scope_id, host) ) STRICT;

@@ -1,4 +1,4 @@
-// ノートのリンクの開き方: ふつうのクリックはカーソルを置き、カーソルがリンクの中にあって何も選んでいない間、
+// ノートのリンクの開き方: ふつうのクリックはカーソルを置き（音声の時刻のリンクだけは押すとすぐ再生のバーで鳴らし、ポップオーバーを出さない）、カーソルがリンクの中にあって何も選んでいない間、
 // リンクの下にポップオーバー（行き先・開く・コピー）を出す。⌘ を押しながらのクリックはすぐ開く（⌘ を押している間はリンクの上で指の形）。
 // 外のサイトへのリンクの右クリックはリンクのメニュー。行き先ごとの開き方は開いたノートの画面（NoteView）が決める（noteLinkOpenerFacet）。# の行き先はこのノートの見出しへ移る
 import { syntaxTree } from "@codemirror/language";
@@ -21,6 +21,10 @@ export interface NoteLinkOpener {
   open(href: string, text: string, invert: boolean): void;
   /** 右クリック（外のサイトならリンクのメニューを出して true。ほかは false で、ノートの右クリックのメニューに任せる） */
   menu(href: string, text: string, e: MouseEvent): boolean;
+  /** 押すとすぐ鳴らすリンク（音声のファイルの #t= 付き）か */
+  plays(href: string): boolean;
+  /** 鳴らす（plays のリンクだけ） */
+  play(href: string): void;
 }
 
 export const noteLinkOpenerFacet = Facet.define<NoteLinkOpener, NoteLinkOpener | null>({ combine: (values) => values[0] ?? null });
@@ -99,6 +103,8 @@ function popoverOf(state: EditorState): Tooltip | null {
   const tree = syntaxTree(state);
   const text = docText(state);
   const link = linkAt(tree, text, sel.head);
+  // 音声の時刻のリンクは押すと鳴らすので、行き先の小さな画面を出さない
+  if (link && state.facet(noteLinkOpenerFacet)?.plays(link.href)) return null;
   if (!link) {
     const note = footnoteAt(footnotes(tree, text), sel.head);
     return note && popoverWith(note.ref.from, (view) => <FootnotePopover view={view} number={note.ref.number} text={note.def.text} defFrom={note.def.from} />);
@@ -142,10 +148,18 @@ const linkMenu = Prec.high(
  */
 const metaClick = EditorView.domEventHandlers({
   mousedown(e, view) {
-    if (!e.metaKey || e.button !== 0) return false;
+    if (e.button !== 0) return false;
     const pos = view.posAtCoords({ x: e.clientX, y: e.clientY });
     const link = pos === null ? null : linkAt(syntaxTree(view.state), docText(view.state), pos);
     if (!link) return false;
+    const opener = view.state.facet(noteLinkOpenerFacet);
+    // 音声の時刻のリンクは、ふつうのクリックですぐ鳴らす（カーソルを置かない。⌘ ＋クリックはいままでどおり開く）
+    if (!e.metaKey && opener?.plays(link.href)) {
+      e.preventDefault();
+      opener.play(link.href);
+      return true;
+    }
+    if (!e.metaKey) return false;
     e.preventDefault();
     // invert: false（上のとおり、ノートの ⌘ ＋クリックは開き先を入れ替えない）
     openNoteLink(view, link.href, link.text, false);

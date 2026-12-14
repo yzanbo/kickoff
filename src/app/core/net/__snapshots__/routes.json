@@ -208,6 +208,30 @@
     "device": "none"
   },
   {
+    "route": "GET /api/meeting-recording",
+    "device": "none"
+  },
+  {
+    "route": "GET /api/meeting-recording/apps",
+    "device": "none"
+  },
+  {
+    "route": "GET /api/meeting-recording/of-audio",
+    "device": "none"
+  },
+  {
+    "route": "GET /api/meeting-recording/of-note",
+    "device": "none"
+  },
+  {
+    "route": "GET /api/meeting-recording/ops-after",
+    "device": "none"
+  },
+  {
+    "route": "GET /api/meeting-recordings/:recordingId",
+    "device": "none"
+  },
+  {
     "route": "GET /api/notes/defaults",
     "device": "open"
   },
@@ -852,6 +876,38 @@
     "device": "none"
   },
   {
+    "route": "POST /api/meeting-recording/continue",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/meeting-recording/note-settled",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/meeting-recording/open-privacy",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/meeting-recording/start",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/meeting-recording/stop",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/meeting-recordings/:recordingId/continuation",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/meeting-recordings/:recordingId/diarize",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/meeting-recordings/:recordingId/retranscribe",
+    "device": "none"
+  },
+  {
     "route": "POST /api/orphan-sessions/trash",
     "device": "none"
   },
@@ -1302,6 +1358,10 @@
   {
     "route": "PUT /api/devices/self/push",
     "device": "open"
+  },
+  {
+    "route": "PUT /api/meeting-recordings/:recordingId/speakers",
+    "device": "none"
   },
   {
     "route": "PUT /api/projects/:id/github/items/:number/labels",

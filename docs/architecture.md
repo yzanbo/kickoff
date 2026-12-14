@@ -99,12 +99,13 @@ scripts/  docs/    道具と文書
 | 35 | `terminal` | ターミナルと下のパネル |
 | 36 | `browser` | 埋め込みブラウザと AI のブラウザ操作 |
 | 37 | `ports` | ポートを使っているプロセス |
-| 38 | `voice` | 音声入力・音声モード・読み上げ |
-| 39 | `devices` | スマホ連携（ペアリング・端末・Tailscale・プッシュ） |
-| 40 | `diagnostics` | 診断 |
-| 41 | `updates` | 版と更新（版・ビルド番号の表示・新しい版を確かめて入れる） |
-| 42 | `sidebar` | サイドバー |
-| 43 | `board` | ボード |
+| 38 | `voice` | 音声入力・音声モード・読み上げ・時刻付きの文字起こし |
+| 39 | `meetingRecording` | 会議の録音（ノートに録りながら文字にする・話者を分ける） |
+| 40 | `devices` | スマホ連携（ペアリング・端末・Tailscale・プッシュ） |
+| 41 | `diagnostics` | 診断 |
+| 42 | `updates` | 版と更新（版・ビルド番号の表示・新しい版を確かめて入れる） |
+| 43 | `sidebar` | サイドバー |
+| 44 | `board` | ボード |
 
 機能ではなく土台に置くもの:
 
@@ -247,6 +248,8 @@ scripts/  docs/    道具と文書
 | 画面の保存 | `defineSettings`・`useSetting` | 機能の `ui/storage.ts`。キーは `kickoff:<機能>:<名前>` |
 | アプリの設定 | `setting`・`AppSettings` | 機能ごとに宣言する |
 | どこでも効くキー / その場所だけで効くキー / 変えられないキー / 2 回押すキー | `Command` / `localKey` / `fixedKey` / `keySequence` | キーの登録の一覧の項目。2 回押すキーは ⇧⇧・⌘K ⌘S |
+| ほかのアプリの上でも効くキー | `meeting_recording_hotkey` | Kickoff が前に出ていなくても効くキー（会議の録音を始める・止める） |
+| 会議の録音 | `meetingRecording`・`MeetingRecordingStatus` | ノートに会議を録りながら文字にする。チャット欄の音声入力の録音と呼び分ける |
 | ピル / 名前・画面の中・中の文 | `paletteSources`・`PaletteFamily` | ⌘K の上の探す対象とその仲間 |
 | 最近開いたもの / AI が開いた | `RecentRef`・`recordOpened`・`byAi` | 何も打たないときの ⌘K。開いた作業場所で開き直す |
 | 使い方の点数 | `usageBoosts` | 最近・よく開いたものと、打った言葉と選んだ行の組 |

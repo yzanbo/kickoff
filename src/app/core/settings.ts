@@ -6,6 +6,7 @@ import { notificationSettingSchemas } from "@/features/notifications/core/settin
 import { projectSettingSchemas } from "@/features/projects/core/settings";
 import { chatSettingSchemas } from "@/features/chat/core/settings";
 import { voiceSettingSchemas } from "@/features/voice/core/settings";
+import { meetingRecordingSettingSchemas } from "@/features/meetingRecording/core/settings";
 import { noteSettingSchemas } from "@/features/notes/core/settings";
 import { compactSettingSchemas } from "@/features/compact/core/settings";
 import { childChatSettingSchemas } from "@/features/childChats/core/settings";
@@ -20,6 +21,7 @@ export const SETTING_SCHEMAS = {
   ...projectSettingSchemas,
   ...chatSettingSchemas,
   ...voiceSettingSchemas,
+  ...meetingRecordingSettingSchemas,
   ...noteSettingSchemas,
   ...compactSettingSchemas,
   ...childChatSettingSchemas,

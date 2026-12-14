@@ -22,6 +22,7 @@ import { contributes as snippets } from "@/features/snippets/ui/contributes";
 import { contributes as tasks } from "@/features/tasks/ui/contributes";
 import { contributes as terminal } from "@/features/terminal/ui/contributes";
 import { contributes as voice } from "@/features/voice/ui/contributes";
+import { contributes as meetingRecording } from "@/features/meetingRecording/ui/contributes";
 import { contributes as settings } from "@/features/settings/ui/contributes";
 import { contributes as panel } from "@/features/panel/ui/contributes";
 import { contributes as palette } from "@/features/palette/ui/contributes";
@@ -54,7 +55,7 @@ import { AI_TOOL_VIEWS } from "@/app/shared/aiToolViews";
  * AI のツールの表示の表（src/app/shared/aiToolViews.ts）は最後。registry.test.ts が網羅を確かめる
  */
 export const registryContributions = () => [
-  ...settings, ...panel, ...palette, ...trash, ...projects, ...groups, ...ai, ...chat, ...composer, ...snippets, ...compact, ...subagents, ...childChats, ...remoteImages, ...workplaceMove, ...queue, ...projectTrust, ...userView, ...notifications, ...conversation, ...chatList, ...chatPanel, ...files, ...git, ...docker, ...worktrees, ...github, ...notes, ...tasks, ...database, ...terminal, ...browser, ...ports, ...voice, ...devices, ...diagnostics, ...updates, ...sidebar, ...board,
+  ...settings, ...panel, ...palette, ...trash, ...projects, ...groups, ...ai, ...chat, ...composer, ...snippets, ...compact, ...subagents, ...childChats, ...remoteImages, ...workplaceMove, ...queue, ...projectTrust, ...userView, ...notifications, ...conversation, ...chatList, ...chatPanel, ...files, ...git, ...docker, ...worktrees, ...github, ...notes, ...tasks, ...database, ...terminal, ...browser, ...ports, ...voice, ...meetingRecording, ...devices, ...diagnostics, ...updates, ...sidebar, ...board,
   ...appCommands, settingsItems.item(statusBarModeItem), statusBarItems.item(offlineStatusBarItem), ...AI_TOOL_VIEWS.map((v) => aiToolViews.item(v)),
 ];
 

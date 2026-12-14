@@ -6,8 +6,11 @@ import type { WorkerChannel } from "@/features/database/core/index";
 import type { WorkerCancel, WorkerEvent, WorkerRequest, WorkerResponse } from "@shared/database/workerProtocol";
 import type { Notice } from "@shared/foundation/ipc/notifications";
 import type { UpdatePrefs } from "@shared/updates/types";
+import type { MeetingRecordingMenuPlace, MeetingRecordingPlace, MeetingRecordingSpawnRequest, MeetingRecordingSpawnResult } from "@shared/meetingRecording/types";
+import type { PrivacyPane } from "@shared/meetingRecording/alerts";
 import type { MenubarSnapshot } from "@shared/notifications/menubar";
 import type { DesktopNotify } from "@/features/notifications/core/index";
+import type { MeetingRecordingHost } from "@/features/meetingRecording/core/index";
 import { SECRET_METHODS, type SecretCipher } from "@/foundation/core/system/sealedSecret";
 import { shellPathSettled } from "@/foundation/core/system/exec";
 import { errorMessage } from "@shared/foundation/errors";
@@ -21,13 +24,30 @@ declare module "@/foundation/core/host/protocol" {
     extends Prefixed<"diagnostics", { start(): Promise<void>; stop(): Promise<CoreDiagnostics> }>,
       Prefixed<"terminal", { closeOwnedBy(owner: string): Promise<void>; countOwnedBy(owner: string): Promise<number> }>,
       Prefixed<"updates", { settings(): Promise<UpdatePrefs> }> {}
-  /** コア → メイン: 埋め込みブラウザの操作とキーチェーンの鍵 */
-  interface HostFeatureMethods extends Prefixed<"browser", Omit<BrowserControl, "touch">>, Prefixed<"secret", SecretCipher> {}
-  /** コア → メインの知らせ: Mac の通知と、AI が操作したタブの印と、メニューバーの材料（変わったときだけ） */
+  /** コア → メイン: 埋め込みブラウザの操作とキーチェーンの鍵と、会議の録音のコマンドを起こす（起こすのはメインだけ。コアの子にしないため） */
+  interface HostFeatureMethods
+    extends Prefixed<"browser", Omit<BrowserControl, "touch">>,
+      Prefixed<"secret", SecretCipher>,
+      Prefixed<"meetingRecording", { spawn(request: MeetingRecordingSpawnRequest): Promise<MeetingRecordingSpawnResult> }> {}
+  /**
+   * コア → メインの知らせ: Mac の通知と、AI が操作したタブの印と、メニューバーの材料と、会議の録音のキーの設定（どれも変わったときだけ。キーは null = 既定）と、
+   * 会議の録音の止めたあとの続き（話者を付けている・遅れた文を書いている）の間か（アプリの中の更新を待たせる）と、キーから録り始められなかった知らせ（openMenu はメニューバーのメニューを開いて置き場所を選んでもらう）と、
+   * メニューバーの「会議の録音を始める」に並べる置き場所（プロジェクトの名前・前回の置き場所はコアが知っている）と、システム設定の許可の項目を開く頼み（開けるのはメイン）
+   */
   interface CoreFeatureEvents {
     notify: Notice;
     "notifications.menubar": MenubarSnapshot;
     "browser.touch": number;
+    "meetingRecording.hotkey": string | null;
+    "meetingRecording.busy": boolean;
+    "meetingRecording.notice": { title: string; body: string; openMenu: boolean };
+    "meetingRecording.places": MeetingRecordingMenuPlace[];
+    "meetingRecording.openPrivacy": PrivacyPane;
+  }
+  /** メイン → コアの知らせ: 録音していないときに、ほかのアプリの上でも効くキーが押された（前回の置き場所で録り始めるかはコアが決める）・メニューバーで置き場所を選んだ */
+  interface HostEvents {
+    "meetingRecording.keyPressed": null;
+    "meetingRecording.startAt": MeetingRecordingPlace;
   }
 }
 
@@ -36,6 +56,20 @@ export const remoteBrowser = (rpc: HostRpc): BrowserControl => prefixedClient<Br
 
 /** DB のパスワード・AI の API キーの暗号化（safeStorage はメインだけ。キーチェーンの許可の画面を待つので時間の上限なし） */
 export const remoteCipher = (rpc: HostRpc): SecretCipher => prefixedClient<SecretCipher>(rpc, "secret", SECRET_METHODS);
+
+/** 会議の録音がメインに頼むこと（録音のコマンドを起こす・キーとメニューバーの選択を受ける・止めたあとの続きの間とメニューバーの置き場所を知らせる・Mac の通知） */
+export function remoteMeetingRecording(rpc: HostRpc): MeetingRecordingHost {
+  return {
+    spawn: (request) => rpc.call("meetingRecording.spawn", request),
+    onKeyPressed: (fn) => void rpc.on("meetingRecording.keyPressed", () => fn()),
+    onStartAt: (fn) => void rpc.on("meetingRecording.startAt", (place) => fn(place)),
+    setPlaces: (places) => rpc.emit("meetingRecording.places", places),
+    setBusy: (busy) => rpc.emit("meetingRecording.busy", busy),
+    notify: (title, body) => rpc.emit("meetingRecording.notice", { title, body, openMenu: false }),
+    askPlace: (title, body) => rpc.emit("meetingRecording.notice", { title, body, openMenu: true }),
+    openPrivacy: (pane) => rpc.emit("meetingRecording.openPrivacy", pane),
+  };
+}
 
 /** Mac の通知（出すかはコアが決め、出すのはメイン。返事なし） */
 export function remoteNotify(rpc: HostRpc): DesktopNotify {

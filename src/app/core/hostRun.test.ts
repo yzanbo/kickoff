@@ -22,6 +22,8 @@ const init: CoreInit = {
   drawioEditorDir: "/x/drawio",
   terminalEnv: { KICKOFF_TERMINAL_OF: "development" },
   speechHelper: "/x/kickoff-speech",
+  recorderHelper: "/x/kickoff-recorder",
+  diarizerHelper: "/x/kickoff-diarizer",
   hostPid: 4100,
   logsDir: "/tmp/kickoff-core-test-logs",
   hostStartedAt: 1000,

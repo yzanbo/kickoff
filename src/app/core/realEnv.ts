@@ -34,6 +34,9 @@ export function realEnv(opts: CoreOptions): CoreEnv {
     notifications: { notify: opts.notify },
     docker: {},
     ports: {},
+    meetingRecording: opts.meetingRecording
+      ? { host: opts.meetingRecording.host, recorderHelper: opts.meetingRecording.recorderHelper, diarizerHelper: opts.meetingRecording.diarizerHelper }
+      : { host: null },
     terminal: { env: opts.terminalEnv },
     remoteImages: {},
     github: { service: {}, ci: {}, prWatch: { listPullRequests } },

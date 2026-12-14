@@ -4,7 +4,7 @@
 
 ## 地図
 - `commands.ts`: 一覧 `commands`・宣言 `localKey`・`fixedKey`・`keyItems`・場所 `placesOf`・既定 `defaultKeysOf`・いまのキー `currentKeysOf`・チップ `keyChipsOf`・判定 `matchKeyOf`・`matchDigitOf`・変える `setKeysOf`・`setEntryKeys`・`resetAllKeys`
-- `runCommands.ts`: 殻 `runCommandKey`・`commandContext`・⌘K の行 `paletteCommands`（相手は `paletteTarget`）・`runCommand`
+- `runCommands.ts`: 殻 `runCommandKey`・`commandContext`・⌘K の行 `paletteCommands`（相手 `paletteTarget(s)`）・`runCommand`
 - `keyRules.ts`: 付ける前の守り `judgeKeys`・行の知らせ `shadowNotesOf`・`canLeaveKeys`・`isShellSpareKey`。2 回押すキーの守り `sequenceRules.ts`
 - `keyCombo.ts`: 読む `splitCombo`・判定 `matchKey`・表示 `keyLabel`・押したキーから `comboOf`・比べる `sameCombo`・1〜9 の `digitKeys`
 - 2 回押すキー: 書き方 `keySteps.ts`（`doubleTap`・`keySequence`）・待つ・走らせる `keySequences.ts`（`pendingStep`・`runSequenceKey`・`runDoubleTap`）

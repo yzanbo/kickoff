@@ -5,6 +5,7 @@ import type { VoiceStatus } from "@shared/voice/types";
 import { runCommand } from "@/foundation/core/system/exec";
 import { Invalid } from "@/foundation/core/errors";
 import { audioExtension, commandFailure } from "./local";
+import { transcribeMacosTimed } from "./timed";
 import { webmToOgg } from "./webmToOgg";
 import type { AudioInput, MacosOptions, OsSpeech } from "./types";
 
@@ -76,5 +77,6 @@ export function macosSpeech(helper: string | null): OsSpeech {
   return {
     check: (language) => checkMacosSpeech(helper, language),
     transcribe: (audio, language) => transcribeMacos(audio, { helper: helper ?? "", language }),
+    transcribeTimed: (file, language) => transcribeMacosTimed(file, { helper: helper ?? "", language }),
   };
 }

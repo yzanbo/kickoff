@@ -441,6 +441,22 @@
 | VOI-014 | OpenAI で起こす | voice | T:voice/routes |
 | VOI-015 | 読み上げの声と速さを選ぶ | voice | M |
 
+### 会議の録音（一部）
+| ID | 機能 | 持ち主 | 確かめ方 |
+|---|---|---|---|
+| VOI-016 | 会議の録音の方法・言語・モデルを選び、録り始められるかを見る | meetingRecording | T:meetingRecording/routes |
+| VOI-017 | 時刻付きで起こす（whisper は語ごと・macOS は時間の範囲） | voice | T:timed |
+| VOI-018 | 録音中の終了（⌘Q は聞く・Mac の終了は保存・更新とシグナルは続く） | meetingRecording | T:recorderModel,M |
+| VOI-019 | ノートの欄から会議の録音を始め、録る音を選ぶ（前回の音・モデルを落とす前のライセンスの案内） | meetingRecording | T:sourceModel,M |
+| VOI-020 | 録音のノートの上の行（経過・止める・見るだけ・AI でまとめる） | meetingRecording | T:bannerModel,M |
+| VOI-021 | 時刻のリンクで音声を鳴らし、鳴っている行に印を付ける | notes | T:noteAudioModel,M |
+| VOI-022 | 話者に名前を付け、人数を入れて分け直す（macOS 15 以上） | meetingRecording | T:speakersModel,routes.recording |
+| VOI-023 | 後からの書き込みを開いている編集と閉じている間の書きかけに当てる（⌘S・⌘Z とぶつからない） | meetingRecording | T:routes.recording,M |
+| VOI-024 | ⌘K の「会議の録音を始める」（置き場所ごと）・「止める」とキー | meetingRecording | T:paletteModel |
+| VOI-025 | メニューバーの「会議の録音を始める」（置き場所の入れ子のメニュー）と録音中の行 | meetingRecording | T:menuModel,places |
+| VOI-026 | ほかのアプリの上でも効くキー（設定の欄とショートカットの一覧で変える） | meetingRecording | T:hotkeyModel,shortcutsModel |
+| VOI-027 | 話者分離のライセンスの一覧 | meetingRecording | M |
+
 ## NOTE ノート
 
 ### ノートの画面・書く
@@ -873,7 +889,7 @@
 | SET-025 | 詰まりと起動の時刻を見る | diagnostics | M |
 | SET-029 | 設定とメニューの「Kickoff について」にバージョン・ビルド番号・短い SHA・手元ビルドか | updates | T:buildLabel |
 | SET-030 | 署名した製品版だけ起動後と 1 時間ごとに更新を確かめ、裏で落として ⚙ とメニューバーに印 | updates | T:updater,updateModel |
-| SET-031 | 更新の知らせに進み具合・［更新して開き直す］［このバージョンは飛ばす］・変わった点。作業中のチャットを待つ | updates | T:updateNoticeModel,updateModel,M |
+| SET-031 | 更新の知らせに進み具合・［更新して開き直す］［このバージョンは飛ばす］・変わった点。作業中のチャットと録音を待つ | updates | T:updateNoticeModel,updateModel,M |
 | SET-032 | メニューの「アップデートを確認…」（確認中は 0.5 秒以上・なければ「最新のバージョンです」） | updates | T:updater,M |
 | SET-033 | 入れられなければ知らせでダウンロードのページへ導き、ビルドが変わった初回に HTTP キャッシュを消す | updates | T:updater,cacheReset |
 

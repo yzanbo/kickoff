@@ -1,0 +1,15 @@
+/* ==== 話者分離のライセンスの一覧（LicenseList）: 1 行ずつ名前・表示の文・リンク ==== */
+@layer feature {
+  .meeting-recording-licenses {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .meeting-recording-license-links {
+    display: flex;
+    gap: 12px;
+  }
+}

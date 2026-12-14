@@ -26,9 +26,11 @@ import type { PushResult } from "@/features/devices/core/push";
 import type { Notice } from "@shared/foundation/ipc/notifications";
 import type { FetchedImage } from "@/features/remoteImages/core/fetchImage";
 import { fakeTerminals } from "@/features/terminal/core/testing/fakeTerminal";
+import { fakeMeetingRecording } from "@/features/meetingRecording/core/testing";
 import type { VoiceTools } from "@/features/voice/core/tools";
 import type { AudioInput, LocalOptions, OpenAiOptions, OsSpeechStatus } from "@/features/voice/core/types";
 import type { SpeechOptions } from "@/features/voice/core/speech";
+import type { TimedSegment } from "@/features/voice/core/timed";
 import type { CoreEnv } from "@/app/core/types";
 
 /** Claude のプランの使用枠は取れない（ネットワークに出ない。API キーで使っているときと同じ unavailable） */
@@ -57,6 +59,9 @@ export function testFakes(dataDir: string) {
       /** macOS の音声認識の様子（確かめで返す） */
       speech: { helper: true, available: true, locale: "ja-JP", installed: true } as OsSpeechStatus,
       calls: [] as { engine: "local" | "macos" | "openai"; audio: AudioInput; opts: LocalOptions | { language: string } | OpenAiOptions }[],
+      /** 時刻付きで起こしたファイルと値（会議の録音の区切り）と、返す発言 */
+      timedCalls: [] as { engine: "local" | "macos"; file: string; opts: LocalOptions | { language: string } }[],
+      timed: [{ startMs: 0, endMs: 1200, text: "時刻付きの文", tokens: [{ startMs: 0, endMs: 1200, text: "時刻付きの文" }] }] as TimedSegment[],
       /** 読み上げを頼まれた文と値 */
       speeches: [] as { text: string; opts: SpeechOptions }[],
       /** ダウンロードで返す中身（Response を返す関数） */
@@ -100,6 +105,8 @@ export function testFakes(dataDir: string) {
     notifyFake: { notified: [] as Notice[], pushed: [] as { push: DevicePush; title: string; body: string; host_id: string }[], result: "sent" as PushResult },
     // Tailscale: コマンドの場所（null なら入っていない。テストは答えを書いた小さなスクリプトを置く）
     tailscaleFake: { cli: null as string | null },
+    // 会議の録音: メイン・録音のコマンド・話者分離は偽物（meetingRecordingFake.emit で録音のコマンドの知らせを送る）
+    meetingRecordingFake: fakeMeetingRecording(),
     // 内蔵ターミナル: シェルは偽物（terminalFake.spawned に作ったシェル）
     terminalFake: fakeTerminals(),
     // チャット欄の外の画像: 外へは取りに行かず、imageFake.images の URL → 画像を返す（なければ 400 の文。取った URL は imageFake.fetched）
@@ -145,6 +152,7 @@ export function testEnv(f: TestFakes, { secretCipher = null, claudeSdk, provider
       speech: {
         check: async () => f.voiceFake.speech,
         transcribe: async (audio, language) => (f.voiceFake.calls.push({ engine: "macos", audio, opts: { language } }), "macOS の文"),
+        transcribeTimed: async (file, language) => (f.voiceFake.timedCalls.push({ engine: "macos", file, opts: { language } }), f.voiceFake.timed),
       },
       selfGuard: { killByName: /$^/, scripting: { pattern: /$^/, label: "" } },
       agentSandbox: { tempDirs: [], writableDirs: async () => [], unsandboxedCommands: [] },
@@ -184,6 +192,7 @@ export function testEnv(f: TestFakes, { secretCipher = null, claudeSdk, provider
     voice: {
       engines: {
         local: async (audio, opts) => (f.voiceFake.calls.push({ engine: "local", audio, opts }), "ローカルの文"),
+        localTimed: async (file, opts) => (f.voiceFake.timedCalls.push({ engine: "local", file, opts }), f.voiceFake.timed),
         openai: async (audio, opts) => (f.voiceFake.calls.push({ engine: "openai", audio, opts }), "OpenAI の文"),
         speech: async (text, opts) => (f.voiceFake.speeches.push({ text, opts }), new Uint8Array([9, 8, 7])),
       },
@@ -209,6 +218,7 @@ export function testEnv(f: TestFakes, { secretCipher = null, claudeSdk, provider
       },
     },
     ports: { afterTurnMs: 20, stopWaitMs: 50 },
+    meetingRecording: f.meetingRecordingFake.env(),
     terminal: { spawn: f.terminalFake.spawn },
     remoteImages: {
       fetcher: async (url) => {

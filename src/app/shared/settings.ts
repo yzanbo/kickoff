@@ -7,6 +7,7 @@ import { notificationSettings } from "@shared/notifications/settings";
 import { projectSettings } from "@shared/projects/settings";
 import { chatSettings } from "@shared/chat/settings";
 import { voiceSettings } from "@shared/voice/settings";
+import { meetingRecordingSettings } from "@shared/meetingRecording/settings";
 import { noteSettings } from "@shared/notes/settings";
 import { compactSettings } from "@shared/compact/settings";
 import { childChatSettings } from "@shared/childChats/settings";
@@ -22,6 +23,7 @@ export const ALL_SETTINGS = {
   ...projectSettings,
   ...chatSettings,
   ...voiceSettings,
+  ...meetingRecordingSettings,
   ...noteSettings,
   ...compactSettings,
   ...childChatSettings,

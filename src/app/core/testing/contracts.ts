@@ -27,6 +27,7 @@ import { databaseContract } from "@shared/database/contract";
 import { terminalContract } from "@shared/terminal/contract";
 import { portsContract } from "@shared/ports/contract";
 import { voiceContract } from "@shared/voice/contract";
+import { meetingRecordingContract } from "@shared/meetingRecording/contract";
 import { devicesContract } from "@shared/devices/contract";
 
 export const ALL_CONTRACTS = {
@@ -70,5 +71,6 @@ export const ALL_CONTRACTS = {
   ...terminalContract,
   ...portsContract,
   ...voiceContract,
+  ...meetingRecordingContract,
   ...devicesContract,
 } as const;

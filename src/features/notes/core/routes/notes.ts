@@ -105,9 +105,16 @@ export interface NoteRouteDeps {
   ai: ReturnType<typeof createNoteAi>;
   chat: ReturnType<typeof createNoteChat>;
   uploads: UploadStore;
+  /** いま動かす・ゴミ箱に入れるのを断るノートかフォルダか（会議の録音中など。断るなら理由、よければ null。AI に書かせない間と同じ） */
+  heldReason(project: Project, area: NoteArea, file: string): Promise<string | null>;
 }
 
-export function noteRoutes({ projectParam, chatParam, dirs, notes, transfer, areaMove, importNotes, common, hiddenUnavailable, ai, chat, uploads }: NoteRouteDeps) {
+export function noteRoutes({ projectParam, chatParam, dirs, notes, transfer, areaMove, importNotes, common, hiddenUnavailable, ai, chat, uploads, heldReason }: NoteRouteDeps) {
+  /** 人が動かす・ゴミ箱に入れる前に確かめる（断るなら 409） */
+  const assertMovable = async (project: Project, area: NoteArea, file: string) => {
+    const reason = await heldReason(project, area, file);
+    if (reason !== null) throw new Conflict(reason);
+  };
   /** ルートの前置きの後ろの、置き場のフォルダからの相対パス */
   const fileOf = (c: RawContext, prefix: RegExp) => repoPath.parse(decodeLevels(new URL(c.req.url).pathname.replace(prefix, "")));
   // HTML のノートが読むファイル（中身はそのまま返し、ページとして開かれても何も動かないよう sandbox の CSP を付ける）
@@ -164,8 +171,9 @@ export function noteRoutes({ projectParam, chatParam, dirs, notes, transfer, are
     "POST /api/projects/:projectId/notes": { body: createSchema, run: ({ projectId: project, body }) => notes.create(project, body.path, { dir: body.dir ?? false, content: body.content }, body.area, "user") },
     "POST /api/projects/:projectId/notes/move": {
       body: moveSchema,
-      run: ({ projectId: project, body }) => {
+      run: async ({ projectId: project, body }) => {
         const fromArea = areaOrNotes(body.area);
+        await assertMovable(project, fromArea, body.from);
         const toArea = body.to_area ?? fromArea;
         const toProjectId = body.to_project_id ?? project.id;
         if (fromArea === "notes" && toArea === "notes") return transfer(project, body.from, toProjectId, body.to, "user");
@@ -177,7 +185,13 @@ export function noteRoutes({ projectParam, chatParam, dirs, notes, transfer, are
     },
     // 端末には開かない（取り決めで device を付けない）。スマホから Mac の好きなファイルをノートのフォルダへ動かせると、note/raw/* で中身を持ち出せてしまうため
     "POST /api/projects/:projectId/notes/import": { body: importSchema, run: ({ projectId: project, body }) => importNotes(project, body, "user") },
-    "DELETE /api/projects/:projectId/note": { query: pathQuery.extend({ area }), run: async ({ projectId: project, query }) => ({ trash_id: await notes.trash(project, query.path, query.area) }) },
+    "DELETE /api/projects/:projectId/note": {
+      query: pathQuery.extend({ area }),
+      run: async ({ projectId: project, query }) => {
+        await assertMovable(project, areaOrNotes(query.area), query.path);
+        return { trash_id: await notes.trash(project, query.path, query.area) };
+      },
+    },
     // 送るときは写しと元のノートのパスを AI に伝える。写しは AI が読む置き場に入るので、ふつうのノートだけを解く（画面は AI に見せないノートでは出さない）
     "POST /api/projects/:projectId/note/snapshot": {
       body: z.object({ path: notePathSchema, area }),

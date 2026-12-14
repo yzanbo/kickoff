@@ -1,12 +1,12 @@
 // 手元ビルドを作って、この Mac の /Applications/Kickoff.app（製品版）を入れ替える: npm run install-app（印鑑なしは ADHOC=1 npm run install-app）
 // 配る版と同じ ID・同じ金庫の印鑑で署名するので、Mac からも更新の仕組みからも同じアプリに見える（配った版のほうが新しければ知らせが出る）。
-// 順番: 実行中のチャットがないか → ビルド → 製品版を終了（片付けを待つ）→ 開発版にも実行中のチャットがないか → 金庫を開けて組み立てと署名 → 金庫を閉める → 入れ替えて開き直す。
+// 順番: 実行中のチャット・製品版の会議の録音がないか → ビルド → 製品版を終了（片付けを待つ）→ 開発版にも実行中のチャットがないか → 金庫を開けて組み立てと署名 → 金庫を閉める → 入れ替えて開き直す。
 // 金庫は AI が動いていない間だけ開けるので、製品版を終了してから開ける。開発アプリ（Kickoff Dev）には触らない。
 // macOS のターミナルか開発版のターミナルから流す（製品版の中のチャット・ターミナルからは止める）
 import { execFileSync } from "node:child_process";
 import { existsSync, rmSync } from "node:fs";
 import { checkAgentUpdates } from "./check-agent-updates.mjs";
-import { assertNoRunningChats, kickoffTerminalOf, processRunning } from "./kickoff-status.mjs";
+import { assertNoMeetingRecording, assertNoRunningChats, kickoffTerminalOf, processRunning } from "./kickoff-status.mjs";
 import { bundleIdOf, cdhashOf, PRODUCTION_BUNDLE_ID, resetPrivacyPermissions } from "./mac-privacy.mjs";
 import { buildCode, builtApp, packageApp } from "./package-app.mjs";
 import { adhocRequested } from "./signing.mjs";
@@ -38,6 +38,8 @@ if (adhoc) {
 }
 
 await assertNoRunningChats();
+// 製品版が会議の録音中なら、ビルドの前に止める（入れ替えは録音を止めてから）
+await assertNoMeetingRecording();
 buildCode(adhoc ? "adhoc" : "local");
 // ビルドの間に始まったチャットがないか、もう一度確かめる
 await assertNoRunningChats();
@@ -46,6 +48,8 @@ await assertNoRunningChats();
 const installed = existsSync(target);
 const previousId = installed ? bundleIdOf(target) : null;
 const previousHash = installed ? cdhashOf(target) : null;
+// ビルドの間に始まった会議の録音がないか、終了を頼む直前にもう一度確かめる
+await assertNoMeetingRecording();
 const wasRunning = isRunning();
 if (wasRunning) {
   // ⌘Q と同じ終わり方（before-quit の片付けが走る。片付けは 5 秒で打ち切られる）

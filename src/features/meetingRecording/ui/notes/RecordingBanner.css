@@ -1,0 +1,40 @@
+/* ==== 録音のノートの上の行（RecordingBanner）: 文と操作を 1 行に並べ、色は録音の様子ごと（知らせの型の --notice-tone） ==== */
+@layer feature {
+  .meeting-recording-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 6px var(--gutter);
+    font-size: var(--fs-12);
+  }
+
+  .meeting-recording-banner[data-tone="recording"] {
+    --notice-tone: var(--dot-failed);
+  }
+
+  .meeting-recording-banner[data-tone="busy"] {
+    --notice-tone: var(--dot-running);
+  }
+
+  .meeting-recording-banner[data-tone="done"] {
+    --notice-tone: var(--dot-unread);
+  }
+
+  .meeting-recording-banner[data-tone="warn"] {
+    --notice-tone: var(--dot-needs-input);
+  }
+
+  .meeting-recording-banner-text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* 問いと知らせは文の下に 1 つずつ（止める・続けるのボタンは右に並ぶ） */
+  .meeting-recording-banner-alert {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 2px;
+  }
+}

@@ -1,0 +1,29 @@
+/* ==== ノートの上の再生のバー（NoteAudioBar。音声の時刻のリンク・声の見本から鳴らす）: 名前・再生の欄・閉じるを 1 行に、読めない理由は下の行に ==== */
+@layer feature {
+  .note-audio-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    padding: 4px var(--gutter) 4px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .note-audio-bar audio {
+    flex: 1;
+    min-width: 200px;
+    height: 32px;
+  }
+
+  .note-audio-name {
+    max-width: 30%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .note-audio-error {
+    flex-basis: 100%;
+    color: var(--state-failed);
+  }
+}

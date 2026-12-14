@@ -2,6 +2,7 @@
 export {
   drawnSettingsItems,
   editorKeyLists,
+  globalKeyRows,
   projectSettingsSections,
   SETTINGS_SLOTS,
   settingsItems,
@@ -10,7 +11,7 @@ export {
   settingsSlots,
   settingsWatchers,
 } from "./points";
-export type { EditorKeyRow, SettingsItemDef, SettingsSectionDef, SettingsSlotDef, SettingsWatcher } from "./points";
+export type { EditorKeyRow, GlobalKeyRowDef, SettingsItemDef, SettingsSectionDef, SettingsSlotDef, SettingsWatcher } from "./points";
 export { SettingsItems, SettingsMark, SettingsShown, useSettingsFocus } from "./SettingsItems";
 export { OpenPlaceField } from "./DisplaySettings";
 export { DEFAULT_SETTINGS_SECTION, openSettings, openShortcutRow } from "./openSettings";

@@ -12,7 +12,7 @@ export type FeatureName =
   | "settings" | "palette" | "trash" | "projects" | "groups" | "ai" | "chat" | "guard" | "attachments" | "snippets" | "compact" | "subagents"
   | "childChats" | "visuals" | "remoteImages" | "providerSwitch" | "workplaceMove" | "queue" | "projectTrust" | "userView" | "notifications"
   | "files" | "git" | "worktrees" | "github" | "docker" | "database" | "notes" | "tasks" | "terminal" | "browser" | "ports" | "voice"
-  | "devices" | "diagnostics";
+  | "meetingRecording" | "devices" | "diagnostics";
 
 export interface CoreFeature<Api = unknown> {
   readonly name: FeatureName;
@@ -43,8 +43,8 @@ export interface ServeHooks {
   deviceAuth?: DeviceAuth;
   /** 端末の SSE に届けてよい知らせか（機能の SSE の表の access。この Mac の画面への頼み・端末に開いていない知らせは届けない） */
   deviceMaySee(event: BusEvent): boolean;
-  /** /api/status の機能の分（作業中の数・スマホ連携のオン） */
-  status(): Pick<ServerStatus, "agents" | "mobile_enabled">;
+  /** /api/status の機能の分（作業中の数・スマホ連携のオン・会議の録音中か） */
+  status(): Pick<ServerStatus, "agents" | "mobile_enabled" | "meeting_recording">;
   /** AI の操作ツールの MCP のルート（/mcp/<名前>。実行ごとの鍵で受ける） */
   mcp?: { handle(server: string, req: Request): Response | Promise<Response> };
 }

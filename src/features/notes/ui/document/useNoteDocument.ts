@@ -12,6 +12,7 @@ import { areaField, areaOrNotes, type NoteArea } from "@shared/notes/areas";
 import { noteDocKey, noteFileRoot } from "@/features/notes/ui/noteLeave";
 import { isNoteMoving, trackOpenNote } from "@/features/notes/ui/noteMoving";
 import { renamedPath } from "@/features/notes/ui/notePaths";
+import { noteAddonImpl } from "@/features/notes/ui/noteAddons";
 
 /**
  * 開いているノート 1 つを文書の土台（useDocument）で開く。保存は ⌘S（と保存のボタン・⌘⇧S）だけで、書いている間は保存しない。
@@ -31,6 +32,9 @@ export function useNoteDocument(projectId: number, area: NoteArea, path: string,
     // 欄の間で動かしている途中は元の場所を読み直さない（もうないので 404。タブを付け替えたら行き先のノートとして開き直す）
     refetchOn: { notes: (e) => e.project_id === projectId && areaOrNotes(e.area) === area && (e.path === null || e.path === path) && !isNoteMoving(projectId, area, path) },
     draft: readOnly ? undefined : storage.settings.draft,
+    // 書きかけを片付けたら登録先に知らせる（会議の録音が、書きかけに当て直すために残した後からの書き込みを消す）
+    onSaved: () => noteAddonImpl().settled({ projectId, area, path }, null),
+    onDiscarded: () => noteAddonImpl().settled({ projectId, area, path }, null),
     title: baseName(path),
     surface: "notes",
     file: { root: noteFileRoot(projectId, area), path },

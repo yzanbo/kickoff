@@ -18,6 +18,9 @@ export interface CoreInit {
   terminalEnv: Record<string, string>;
   /** macOS の音声認識の補助コマンドの場所 */
   speechHelper: string;
+  /** 会議の録音のコマンドと話者分離の補助コマンドの場所（コアは merge と話者分離に使う。録音を起こすのはメイン） */
+  recorderHelper: string;
+  diarizerHelper: string;
   /** メインプロセスの pid（自分を守る仕組み・ポートの一覧が、メインも自分として扱う） */
   hostPid: number;
   /** ログの場所（~/Library/Logs/<アプリ名>。コアの詰まりの記録 stalls.jsonl を書き足す） */
@@ -162,4 +165,6 @@ export const RPC_TIMEOUTS = {
   "dbWorker.*": 10_000,
   "secret.*": null,
   "diagnostics.*": null,
+  // 録音のコマンドを起こしてつながるまで（初めはマイクの許可のダイアログを待つ。待つ上限はメインが持つ）
+  "meetingRecording.spawn": null,
 } as const satisfies TimeoutTable<CoreMethods & HostMethods>;

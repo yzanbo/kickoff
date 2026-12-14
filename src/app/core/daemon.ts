@@ -5,6 +5,7 @@ import { macosPlatform } from "@/foundation/core/platform/macos/index";
 import { APP_ENVS, appDataDir } from "@/foundation/core/system/appEnv";
 import { seedDevData } from "@/foundation/core/db/devData";
 import { waitForShellPath } from "@/foundation/core/system/exec";
+import { DEV_DATA_SEED_RULES } from "@/app/shared/devData";
 import { macosParts } from "./platform";
 import { startCore } from "./startCore";
 
@@ -15,7 +16,7 @@ const platformParts = macosParts(platform, { speechHelper: path.resolve("out/nat
 const dataDir = process.env.KICKOFF_DATA_DIR ?? appDataDir(platform.appDataRoot, "development");
 const port = Number(process.env.KICKOFF_PORT ?? APP_ENVS.development.port);
 // 開発のデータがまだなければ、本番のデータから一度だけ写す
-if (!process.env.KICKOFF_DATA_DIR) seedDevData(appDataDir(platform.appDataRoot, "production"), dataDir);
+if (!process.env.KICKOFF_DATA_DIR) seedDevData(appDataDir(platform.appDataRoot, "production"), dataDir, DEV_DATA_SEED_RULES);
 // PATH: 前回の値を先に入れ、ログインシェルの読み直しは裏で始める（待つのは外部コマンドを起こす所だけ。コアのプロセスと同じ）
 waitForShellPath(platform.startShellPath(dataDir).ready);
 
