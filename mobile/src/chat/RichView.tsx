@@ -81,13 +81,14 @@ export function ReplyText({ text, math }: { text: string; math: boolean }) {
 }
 
 /** AI が描いた図（図の前の文（lead）を返答の文と同じ見た目で上に出し、その下に題名・種類と中身。Mermaid も WebView で描く） */
-export function VisualView({ visual, onPrompt }: { visual: ChatVisual; onPrompt?: (text: string) => void }) {
+export function VisualView({ visual, unknownOwner, onPrompt }: { visual: ChatVisual; unknownOwner?: boolean; onPrompt?: (text: string) => void }) {
   const card = <VisualCard visual={visual} onPrompt={onPrompt} />;
-  if (!visual.lead) return card;
+  if (!visual.lead && !unknownOwner) return card;
   return (
     <View style={{ gap: 8 }}>
-      <ReplyText text={visual.lead} math={hasMath(visual.lead)} />
+      {visual.lead && <ReplyText text={visual.lead} math={hasMath(visual.lead)} />}
       {card}
+      {unknownOwner && <Text style={[ui.muted, { fontSize: 11 }]}>描いた AI は不明</Text>}
     </View>
   );
 }

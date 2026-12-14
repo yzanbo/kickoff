@@ -1,9 +1,10 @@
 // スマホのチャットの画面に出す行（縦 1 列。メインエージェントの発言・ツールの 1 行・終わり。サブエージェントの中身は出さない）。
 // 記録（ChatEvent）を持ち、本体の知らせ（chat_event・chat_events_deleted・chat_delta）でその場で直す。純粋な関数でテストする
-import type { ChatEvent, TurnEndStatus } from "@shared/chat/chatEvent";
+import type { ChatEvent, ChatEventOf, TurnEndStatus } from "@shared/chat/chatEvent";
 import type { ProviderId } from "@shared/settings/types";
 import type { BusEvent } from "@shared/foundation/contract";
-import { AI_SHOW_VISUAL_TOOL, AI_UPDATE_VISUAL_TOOL, collectVisuals, visualIdOf, type ChatVisual } from "@shared/visuals/aiVisual";
+import { AI_SHOW_VISUAL_TOOL, collectVisuals, visualIdOf, type ChatVisual } from "@shared/visuals/aiVisual";
+import { isKnownVisualTool, planVisualBindings } from "@shared/visuals/visualTimeline";
 import { workplaceMoveLine } from "@shared/workplaceMove/workplaceMoves";
 import { TRANSCRIPT_HANDOFF_LINE } from "@shared/chat/boundaries";
 import { providerAtEvent, providerBoundaries, providerSwitchLine } from "@shared/providerSwitch/providerSwitch";
@@ -18,7 +19,7 @@ export type TimelineItem =
   /** math: 数式を含む（WebView で描く） */
   | { kind: "assistant"; id: number; text: string; math: boolean; provider?: ProviderId }
   /** AI が描いた図（いちばん新しい中身。書いている途中・失敗なら visual が null で text に様子） */
-  | { kind: "visual"; id: number; visual: ChatVisual | null; text: string }
+  | { kind: "visual"; id: number; visual: ChatVisual | null; text: string; failed?: true; unknownOwner?: true }
   /** note: 行の下に添える文（AI が出したタスクの確かめは、押す場所。スマホには押すカードを出さない） */
   | { kind: "tool"; id: number; name: string; summary: string; state: "running" | "ok" | "error"; note?: string }
   /** 自分が答えた内容（label: 吹き出しの上のバッジ。「質問への回答」か「拒否の理由」） */
@@ -27,7 +28,7 @@ export type TimelineItem =
   | { kind: "end"; id: number; status: string; text: string | null; completed: boolean }
   /** 子チャットのカード（id は子チャットの ID。聞いた記録の区切りの下に withChildCards が入れる） */
   | { kind: "child"; id: number }
-  | { kind: "notice"; id: number; text: string };
+  | { kind: "notice"; id: number; text: string; unknownOwner?: true };
 
 /** 記録を足す（同じ ID は後から届いたもので置き換え、ID の順に並べる） */
 export function mergeEvents(current: readonly ChatEvent[], incoming: readonly ChatEvent[]): ChatEvent[] {
@@ -49,13 +50,32 @@ export const toolText = createToolText(AI_TOOL_VIEWS);
 
 const TURN_END_LABELS: Record<TurnEndStatus, string> = { completed: "終わりました", failed: "失敗しました", cancelled: "止めました" };
 
-/** 記録から画面の行を作る（サブエージェントの中の発言・ツール・思考・セッションの始まりは出さない） */
+/** コア記録の visual イベント（show / update / error）からスマホのタイムライン行を作る */
+function visualItemFromEvent(v: ChatEventOf<"visual">, visuals: ReadonlyMap<string, ChatVisual>, unknownOwner?: true): Extract<TimelineItem, { kind: "visual" | "notice" }> {
+  const d = v.data;
+  const unknown = unknownOwner ? { unknownOwner: true as const } : {};
+  if (d.action === "error") {
+    const prefix = d.tool === "update" ? "図を描き直せませんでした" : "図を描けませんでした";
+    return { kind: "visual", id: v.id, visual: null, text: `${prefix}: ${d.error}`, failed: true, ...unknown };
+  }
+  if (d.action === "update") {
+    // 直近 60 件の範囲外にある図の描き直しでも、コア記録に保存した確定済みの題名を使って表示する
+    const title = visuals.get(d.visual_id)?.title ?? d.title ?? null;
+    return { kind: "notice", id: v.id, text: `${title ? `「${title}」` : "図"}を描き直しました`, ...unknown };
+  }
+  const visual = visuals.get(d.visual_id);
+  if (!visual) return { kind: "visual", id: v.id, visual: null, text: "図を描けませんでした", failed: true, ...unknown };
+  return { kind: "visual", id: v.id, visual, text: "図を描いています…", ...unknown };
+}
+
+/** 記録から画面の行を作る（サブエージェントの中の発言・ツール・思考・セッションの始まり・サブエージェントの図は出さない） */
 export function timelineOf(events: readonly ChatEvent[], currentProvider?: ProviderId): TimelineItem[] {
   const items: TimelineItem[] = [];
   // 呼び出し ID → 行と、ツールの名前（結果が届いたときに添える文を決めるため）
   const tools = new Map<string, { item: Extract<TimelineItem, { kind: "tool" }>; name: string }>();
   // AI が描いた図（描いた呼び出しの位置に、いちばん新しい中身で出す。描き直しの位置は 1 行のお知らせ）
   const visuals = collectVisuals(events);
+  const visualPlan = planVisualBindings(events);
   const visualCalls = new Map<string, Extract<TimelineItem, { kind: "visual" | "notice" }>>();
   const boundaries = providerBoundaries(events);
   for (const e of events) {
@@ -69,8 +89,14 @@ export function timelineOf(events: readonly ChatEvent[], currentProvider?: Provi
       case "text":
         if (!e.data.parent && e.data.text.trim()) items.push({ kind: "assistant", id: e.id, text: e.data.text, math: hasMath(e.data.text), ...(currentProvider ? { provider: providerAtEvent(boundaries, e.id, currentProvider) } : {}) });
         break;
-      case "tool_use":
-        if (!e.data.parent && (e.data.name === AI_SHOW_VISUAL_TOOL || e.data.name === AI_UPDATE_VISUAL_TOOL)) {
+      case "tool_use": {
+        const bound = visualPlan.byCallId.get(e.data.id);
+        if (bound) {
+          // サブエージェントの図はスマホには詳細画面がないため出さない
+          if (!e.data.parent && !bound.data.parent) items.push(visualItemFromEvent(bound, visuals));
+          break;
+        }
+        if (!e.data.parent && isKnownVisualTool(e.data.name)) {
           const item =
             e.data.name === AI_SHOW_VISUAL_TOOL
               ? { kind: "visual" as const, id: e.id, visual: null, text: "図を描いています…" }
@@ -83,6 +109,7 @@ export function timelineOf(events: readonly ChatEvent[], currentProvider?: Provi
           items.push(item);
         }
         break;
+      }
       case "tool_result": {
         const tool = tools.get(e.data.tool_use_id);
         if (tool) {
@@ -93,9 +120,14 @@ export function timelineOf(events: readonly ChatEvent[], currentProvider?: Provi
         const drawn = visualCalls.get(e.data.tool_use_id);
         if (drawn) {
           const visual = visuals.get(visualIdOf(e.data.content) ?? "");
-          if (e.data.is_error || !visual) drawn.text = drawn.kind === "visual" ? "図を描けませんでした" : "図を描き直せませんでした";
-          else if (drawn.kind === "visual") drawn.visual = visual;
-          else drawn.text = `${visual.title ? `「${visual.title}」` : "図"}を描き直しました`;
+          if (e.data.is_error || !visual) {
+            drawn.text = drawn.kind === "visual" ? "図を描けませんでした" : "図を描き直せませんでした";
+            if (drawn.kind === "visual" && e.data.is_error) drawn.failed = true;
+          } else if (drawn.kind === "visual") {
+            drawn.visual = visual;
+          } else {
+            drawn.text = `${visual.title ? `「${visual.title}」` : "図"}を描き直しました`;
+          }
         }
         break;
       }
@@ -111,6 +143,9 @@ export function timelineOf(events: readonly ChatEvent[], currentProvider?: Provi
         }
         break;
       case "result":
+        for (const v of visualPlan.fallbackBeforeResult.get(e.id) ?? []) {
+          items.push(visualItemFromEvent(v, visuals, true));
+        }
         items.push({ kind: "end", id: e.id, status: TURN_END_LABELS[e.data.status], text: e.data.status === "failed" ? (e.data.text ?? null) : null, completed: e.data.status === "completed" });
         break;
       case "error":

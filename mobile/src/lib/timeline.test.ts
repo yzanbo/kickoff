@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { makeEvent } from "@shared/chat/testing";
+import { eventSequence, makeEvent } from "@shared/chat/testing";
+import { SHOW_VISUAL_RESULT_MARK, UPDATE_VISUAL_RESULT_MARK, visualIdLine } from "@shared/chat/visualEvent";
 import { applyEventToLog, lastEventId, mergeEvents, timelineOf, toolText } from "./timeline";
 
 test("AI 切り替えの前後の返答は、それぞれの AI を表示する", () => {
@@ -107,4 +108,43 @@ test("timelineOf: AI が出したタスクの確かめは、出せたときだ�
       ["タスクの確かめを出す", "0063 完了にする", null],
     ],
   );
+});
+
+test("timelineOf: コア記録主導の図・未知ラッパー置換・末尾フォールバック（描いた AI は不明）・60件範囲外の更新題名・失敗・サブエージェント非表示", () => {
+  const ev = eventSequence();
+  const items = timelineOf([
+    ev("user", { text: "描いて" }),
+    // 1. 未知ラッパーが通常位置でコア記録の図に置換される（元のツール行と二重にならない）
+    ev("tool_use", { id: "wrap1", name: "call_mcp_tool", input: { name: "show_visual" } }),
+    ev("visual", { action: "show", visual_id: "v-11111111", kind: "svg", code: "<svg/>", lead: "通常位置", title: "初期" }),
+    ev("tool_result", { tool_use_id: "wrap1", content: `${SHOW_VISUAL_RESULT_MARK}${visualIdLine("v-11111111")}`, is_error: false }),
+    // 2. 直近 60 件範囲外の図に対する描き直し（show が events に無くても確定題名で表示）
+    ev("tool_use", { id: "wrap2", name: "call_mcp_tool", input: { name: "update_visual" } }),
+    ev("visual", { action: "update", visual_id: "v-old60out", code: "<svg>2</svg>", title: "前の図の確定題名" }),
+    ev("tool_result", { tool_use_id: "wrap2", content: `${UPDATE_VISUAL_RESULT_MARK}${visualIdLine("v-old60out")}`, is_error: false }),
+    // 3. サブエージェントの図はスマホには出さない
+    ev("visual", { action: "show", visual_id: "v-subsub11", kind: "svg", code: "<svg/>", lead: "サブ図", parent: "sub1" }),
+    // 4. 未紐づけ図・描き直し・エラー（作業中は出さず、result 直前に描いた AI は不明で出る）
+    ev("visual", { action: "show", visual_id: "v-22222222", kind: "mermaid", code: "flowchart TD\nA-->B", lead: "末尾図", title: "末尾" }),
+    ev("visual", { action: "update", visual_id: "v-11111111", code: "<svg>3</svg>", title: "上書き後" }),
+    ev("visual", { action: "error", tool: "show", error: "lead が空です" }),
+    ev("result", { status: "completed" }),
+  ]);
+
+  assert.deepEqual(
+    items.map((i) => [i.kind, "text" in i ? (i.text ?? "") : "", "failed" in i ? Boolean(i.failed) : false, "unknownOwner" in i ? Boolean(i.unknownOwner) : false]),
+    [
+      ["user", "描いて", false, false],
+      ["visual", "図を描いています…", false, false],
+      ["notice", "「前の図の確定題名」を描き直しました", false, false],
+      ["visual", "図を描いています…", false, true],
+      ["notice", "「上書き後」を描き直しました", false, true],
+      ["visual", "図を描けませんでした: lead が空です", true, true],
+      ["end", "", false, false],
+    ],
+  );
+  // 元のツールのラッパー行が混ざらず、上書き後の題名・コードも反映され、サブエージェントの図は含まれない
+  assert.equal(items[1].kind === "visual" && items[1].visual?.title, "上書き後");
+  assert.equal(items[1].kind === "visual" && items[1].visual?.code, "<svg>3</svg>");
+  assert.equal(items.some((i) => i.kind === "visual" && i.visual?.id === "v-subsub11"), false);
 });
