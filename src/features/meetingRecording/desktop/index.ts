@@ -125,7 +125,7 @@ export function createMeetingRecordingDesktop() {
     if (!link?.send({ type: "stop" })) startupLog("会議の録音のコマンドとつながっていないので、止められませんでした");
   };
 
-  /** 終わり方ごとの扱い（recorderQuitAction）。止めるときは、最後の区切りを書き終えるまで待ってから切り離す */
+  /** 終わり方ごとの扱い（recorderQuitAction）。止めるときは、最後の区切りを書き終えるまで待ってから閉じる（待ちきれなくても、メインがいなくなれば録音のコマンドが自分で止まる） */
   async function closing(reason: QuitReason) {
     const s = session();
     const action = recorderQuitAction(reason, s);

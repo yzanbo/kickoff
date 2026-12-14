@@ -66,11 +66,11 @@ test("時計の文字: 1 時間を超えたら時も出す", () => {
   assert.equal(clockText(3_723_000), "1:02:03");
 });
 
-test("終わり方ごとの扱い: ⌘Q などは止め、Mac の終了はまとめずに止め、更新・シグナルは録音を続ける", () => {
+test("終わり方ごとの扱い: Kickoff が終わるときはどの終わり方でも止める（Mac の終了だけはまとめずに止める）", () => {
   assert.equal(recorderQuitAction("user", recording), "stop");
   assert.equal(recorderQuitAction("system", recording), "terminate");
-  assert.equal(recorderQuitAction("update", recording), "detach");
-  assert.equal(recorderQuitAction("signal", recording), "detach");
+  assert.equal(recorderQuitAction("update", recording), "stop");
+  assert.equal(recorderQuitAction("signal", recording), "stop");
   // 止めてまとめている最中は、どの終わり方でも切り離すだけ（録音のコマンドが書き終えて自分で終わる）
   for (const reason of ["user", "system", "update", "signal"] as const) {
     assert.equal(recorderQuitAction(reason, { ...recording, phase: "finishing" }), "detach");

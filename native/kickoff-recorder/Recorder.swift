@@ -13,7 +13,6 @@ final class Recorder {
   let writer: SegmentWriter
   let micTrack: SpeechTrack
   let appTrack: SpeechTrack?
-  let statusItem = RecorderStatusItem()
   var state: RecordingState
   var watchers: Watchers
   let resampler = Resampler()
@@ -36,10 +35,7 @@ final class Recorder {
   var lastHeartbeat = 0.0
   var lastDiskCheck = -100.0
   var warnedDisk = false
-  var lastStatus = 0.0
-  /// 自分のメニューバーの項目を出しているか（出し入れをログに残すため）
-  var statusShown = false
-  /// Kickoff とつながっていなくなった時刻（systemUptime。つながっていれば nil）
+  /// Kickoff のメインとつながっていなくなった時刻（systemUptime。つながっていれば nil）。コアだけでは録り続けない
   var disconnectedSince: TimeInterval? = ProcessInfo.processInfo.systemUptime
   var noticeCounter = 0
   private var timer: DispatchSourceTimer?
@@ -84,7 +80,6 @@ final class Recorder {
     unobserve.append(observeProperty(systemObject, kAudioHardwarePropertyDefaultInputDevice, queue: queue) { [unowned self] in micChanged() })
     // 録音中は Mac を眠らせない。ふたを閉じたときの眠りは防げないので、眠る前に保存して止める
     IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleSystemSleep as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn), "Kickoff の会議の録音" as CFString, &powerAssertion)
-    statusItem.onSelect = { [unowned self] id in queue.async { self.selected(id) } }
     let timer = DispatchSource.makeTimerSource(queue: queue)
     timer.schedule(deadline: .now() + 0.1, repeating: 0.1)
     timer.setEventHandler { [unowned self] in tick() }
@@ -115,27 +110,19 @@ final class Recorder {
     }
   }
 
-  /// 自分のメニューバーの項目で選んだ行
-  private func selected(_ id: String) {
-    if id == "stop" { stop("user") }
-    if id == "continue" { answer() }
-  }
-
   /// 「続ける」（止め忘れ・会議の終わりの問いに答えた）
   private func answer() {
     guard let question = watchers.answer(at: elapsedSeconds) else { return }
     state.question = nil
     server.broadcast(["type": "question_cleared", "id": question.id, "answer": "continue"])
     save()
-    updateStatus(force: true)
   }
 
   private func clientsChanged() {
-    let connected = server.authenticatedCount > 0
+    let connected = server.roles.contains("main")
     if connected { disconnectedSince = nil } else if disconnectedSince == nil { disconnectedSince = ProcessInfo.processInfo.systemUptime }
     log("つながっている相手: \(server.roles)")
     save()
-    updateStatus(force: true)
   }
 
   private func micChanged() {
@@ -178,7 +165,6 @@ final class Recorder {
     log("知らせ: \(kind) \(detail ?? "")")
     server.broadcast(["type": "notice", "notice": record.json])
     save()
-    updateStatus(force: true)
   }
 
   // MARK: - 止める

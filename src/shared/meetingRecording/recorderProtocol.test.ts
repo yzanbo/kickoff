@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
-import { recorderAlertText } from "./alerts";
 import {
   canTalkToRecorder,
   encodeRecorderRequest,
@@ -110,12 +109,4 @@ test("状態の欄の名前は、録音のコマンドの状態のファイル�
   };
   const block = /func json\(clients: \[String\]\) -> \[String: Any\] \{([\s\S]*?)\n {2}\}/.exec(swift)?.[1] ?? "";
   assert.deepEqual([...block.matchAll(/"(\w+)": /g)].map((m) => m[1]).sort(), Object.keys(state).sort());
-});
-
-test("問いと知らせの文: Kickoff がいない間に録音のコマンドが出す文（StatusItem.swift の noticeText）と、Kickoff が出す文が同じ", () => {
-  const block = /func noticeText\([\s\S]*?\n\}/.exec(swift)?.[0] ?? "";
-  for (const kind of [...RECORDER_QUESTION_KINDS, ...RECORDER_NOTICE_KINDS]) {
-    const text = new RegExp(`case "${kind}": return "(.*)"`).exec(block)?.[1]?.replace(/\\\(detail \?\? "\?"\)/g, "?");
-    assert.equal(text, recorderAlertText(kind, null), kind);
-  }
 });

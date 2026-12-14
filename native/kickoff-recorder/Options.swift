@@ -29,8 +29,8 @@ enum Source {
 
 /// 待ち時間（秒）。既定は仕様の値で、試しのときだけ --timings 名前=秒,… で縮める
 struct Timings {
-  /// Kickoff（メインとコアのどちらも）とつながらないまま、保存して止めるまで
-  var disconnect = 180.0
+  /// Kickoff のメインとつながらないまま、保存して止めるまで（Kickoff が閉じたら録音も止める。起こされてからつなぐまでの間だけ待つ）
+  var disconnect = 5.0
   /// 相手から何も届かなければ切る（10 秒ごとの生存の知らせを 3 回落とした）
   var clientSilence = 30.0
   /// 生存の知らせの間
@@ -88,7 +88,7 @@ struct Options {
   var source: Source
   /// ディスクの空きを見るほかの場所（ノートの置き場）
   var watch: [String] = []
-  /// 開発版の録音のコマンド（メニューバーの項目に開発版の印を付ける）
+  /// 開発版から起こされた（起動のログに残す）
   var dev = false
   var timings = Timings()
 

@@ -23,7 +23,7 @@ export const RECORDER_STATE_FILE = "recorder.json";
 export const RECORDER_AUDIO_FILE = "audio.m4a";
 
 /** 止まった理由（user = 利用者が止めた / unanswered = 止め忘れ・会議の終わりの問いに答えなかった / disk = ディスクの空きが尽きる前 /
- * disconnected = Kickoff と 3 分つながらなかった / sleep = Mac が眠る前 / terminated = Mac の終了・ログアウト・シグナル（まとめていない）/ error = 録れなくなった） */
+ * disconnected = Kickoff のメインがいなくなった（閉じた・落ちた・固まった） / sleep = Mac が眠る前 / terminated = Mac の終了・ログアウト・シグナル（まとめていない）/ error = 録れなくなった） */
 export const RECORDER_STOP_REASONS = ["user", "unanswered", "disk", "disconnected", "sleep", "terminated", "error"] as const;
 export type RecorderStopReason = (typeof RECORDER_STOP_REASONS)[number];
 

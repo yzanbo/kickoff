@@ -50,7 +50,7 @@ export function sessionAfter(session: RecorderSession | null, event: RecorderEve
 /** 録音のコマンドがつながっていると見なせるか（最後に何か届いてから RECORDER_SILENCE_MS 以内。固まった相手を、つながっていると見なさない） */
 export const recorderAlive = (lastHeardAt: number | null, now: number): boolean => lastHeardAt !== null && now - lastHeardAt < RECORDER_SILENCE_MS;
 
-/** 時計の文字（1:02:03・12:34。録音のコマンドのメニューバーの項目と同じ形） */
+/** 時計の文字（1:02:03・12:34） */
 export function clockText(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000));
   const mm = String(Math.floor(s / 60) % 60).padStart(2, "0");
@@ -60,17 +60,15 @@ export function clockText(ms: number): string {
 
 /**
  * 終わり方ごとの録音のコマンドの扱い。stop = 止めてまとめさせる / terminate = SIGTERM で、まとめずにそこまでを保存して止める /
- * detach = つながりを閉じるだけで録音は続ける（録音のコマンドが自分のメニューバーの項目を出し、3 分つながらなければ保存して止める）/ none = 何もしない
- * - ⌘Q など: 聞いたうえで止める（Kickoff を閉じたあとに裏で録り続けない）
- * - Mac の終了・再起動・ログアウト: 聞かずに止め、まとめは次に開いたときに続ける（Mac が待たないため）
- * - アプリの中の更新・シグナル（開発版の作り直し・端末の Ctrl+C）: 録音を続け、開き直した Kickoff がつなぎ直す
- * - 止めてまとめている最中は、どの終わり方でも切り離す（録音のコマンドが書き終えて自分で終わる）
+ * detach = つながりを閉じるだけ（止めてまとめている最中。録音のコマンドが書き終えて自分で終わる）/ none = 何もしない。
+ * Kickoff が終わるときは、どの終わり方でも録音を止める（Kickoff がいないのに裏で録り続けない）
+ * - Mac の終了・再起動・ログアウト: まとめずに止め、まとめは次に開いたときに続ける（Mac が待たないため）
+ * - ⌘Q など（聞いたうえで）・アプリの中の更新・シグナル（開発版の作り直し・端末の Ctrl+C）: 止めてまとめさせる
  */
 export function recorderQuitAction(reason: QuitReason, session: RecorderSession | null): "stop" | "terminate" | "detach" | "none" {
   if (!session) return "none";
   if (session.phase !== "recording") return "detach";
-  if (reason === "user") return "stop";
-  return reason === "system" ? "terminate" : "detach";
+  return reason === "system" ? "terminate" : "stop";
 }
 
 /** ⌘Q などで録音中のときに聞く文（作業中のチャットと重なれば、土台が 1 つのダイアログにまとめる） */

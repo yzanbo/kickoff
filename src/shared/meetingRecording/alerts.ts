@@ -1,5 +1,4 @@
-// 会議の録音の知らせの文（録音のノートの上の行・メニューバー・Mac の通知の 3 か所で同じ文にする。
-// 問いと知らせの文は、Kickoff がいない間に録音のコマンドが自分のメニューバーの項目に出す文（StatusItem.swift の noticeText）と同じにする）
+// 会議の録音の知らせの文（録音のノートの上の行・メニューバー・Mac の通知の 3 か所で同じ文にする）
 
 /** 問い（RECORDER_QUESTION_KINDS）と知らせ（RECORDER_NOTICE_KINDS）の文。detail は知らせに添えた値（残りの分・マイクの名前） */
 export function recorderAlertText(kind: string, detail: string | null): string {
@@ -28,7 +27,7 @@ export const INCOMPATIBLE_STOP_REASON = "incompatible";
 export const STOP_REASON_TEXTS: Record<string, string> = {
   unanswered: "止め忘れの問いに答えがなかったので止まりました",
   disk: "ディスクの空きが少なくなったので止まりました",
-  disconnected: "Kickoff と 3 分つながらなかったので止まりました",
+  disconnected: "Kickoff が閉じたので止まりました",
   sleep: "会議の録音はスリープで止まりました",
   terminated: "Mac の終了で止まりました",
   error: "会議の録音が途中で止まりました",

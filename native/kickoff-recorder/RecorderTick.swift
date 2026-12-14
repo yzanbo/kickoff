@@ -43,7 +43,7 @@ extension Recorder {
     }
     server.expire(silence: options.timings.clientSilence)
     if let since = disconnectedSince, uptime - since >= options.timings.disconnect {
-      // Kickoff が戻らない（落ちたまま開かれない）ときに録り続けないため
+      // Kickoff が閉じた・落ちた・固まった（30 秒黙ってメインが切られた）ら、そこまでを保存して止める
       stop("disconnected")
       return
     }
@@ -56,7 +56,6 @@ extension Recorder {
       lastDiskCheck = uptime
       checkDisk()
     }
-    updateStatus(force: false)
   }
 
   /// 輪にたまった音を取り出し、録音の速さに直して処理する
@@ -190,12 +189,10 @@ extension Recorder {
       log("聞く: \(question.kind)")
       server.broadcast(["type": "question", "question": questionJson(question)])
       save()
-      updateStatus(force: true)
     case .clear(let question):
       state.question = nil
       server.broadcast(["type": "question_cleared", "id": question.id, "answer": NSNull()])
       save()
-      updateStatus(force: true)
     case .notice(let kind, let detail):
       notice(kind, detail)
     case .stop(let reason):
@@ -226,24 +223,6 @@ extension Recorder {
     let low = Double(free) < perSecond * 1_800
     if low && !warnedDisk { notice("disk_low", String(Int(Double(free) / perSecond / 60))) }
     warnedDisk = low
-  }
-
-  /// 自分のメニューバーの項目（Kickoff とつながっていない間だけ。force でなければ 1 秒ごと）
-  func updateStatus(force: Bool) {
-    let uptime = ProcessInfo.processInfo.systemUptime
-    guard force || uptime - lastStatus >= 1 else { return }
-    lastStatus = uptime
-    let remaining = disconnectedSince.map { Int(options.timings.disconnect - (uptime - $0)) } ?? Int(options.timings.disconnect)
-    // 切れてすぐは出さない（起動の直後や Kickoff の作り直しで、つなぎ直すまでの数秒ごとに出たり消えたりしないため）
-    let shown = disconnectedSince.map { uptime - $0 >= 5 } ?? false
-    let model = StatusModel(
-      visible: shown && state.state == "recording", elapsedSeconds: Int(elapsedSeconds), remainingSeconds: remaining,
-      question: state.question?.kind, notices: state.notices.reversed().map { noticeText($0.kind, $0.detail) }, dev: options.dev)
-    if model.visible != statusShown {
-      statusShown = model.visible
-      log(model.visible ? "メニューバーに自分の項目を出した（Kickoff とつながっていない）" : "メニューバーの自分の項目を消した")
-    }
-    DispatchQueue.main.async { [statusItem] in statusItem.render(model) }
   }
 }
 

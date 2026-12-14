@@ -154,7 +154,7 @@ export function createRecorderLink(opts: RecorderLinkOptions) {
         waiters.add(check);
       });
     },
-    /** 録音を止めずに、つながりだけを閉じる（終了のとき。録音のコマンドは 3 分待ち、開き直した Kickoff がつなぎ直す） */
+    /** つながりを閉じる（終了のとき。録音中なら録音のコマンドはメインがいなくなったのを見て、そこまでを保存して止まる） */
     detach() {
       detached = true;
       stopPing();

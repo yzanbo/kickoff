@@ -137,7 +137,7 @@ do {
   fail("folder: \(error)", nil)
 }
 openLog(options.folder.appendingPathComponent("recorder.log"))
-log("起動: pid \(getpid()) id \(options.id)")
+log("起動: pid \(getpid()) id \(options.id)\(options.dev ? " 開発版" : "")")
 guard let secret = readSecret() else { fail("no_secret", options.folder) }
 // 同じデータのフォルダでは同時に 1 つだけ録る
 if SocketServer.isLive(options.socketPath) { fail("already_running", options.folder) }
@@ -175,5 +175,4 @@ workspace.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, q
 workspace.addObserver(forName: NSWorkspace.willPowerOffNotification, object: nil, queue: nil) { _ in
   recorder.queue.sync { recorder.stop("terminated", merge: false) }
 }
-recorder.queue.async { recorder.updateStatus(force: true) }
 app.run()

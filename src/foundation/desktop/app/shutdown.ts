@@ -21,7 +21,7 @@ const CORE_CLOSE_MARGIN_MS = 300;
  * reallyExit はメインの後片付けを飛ばすので、コアは必ず先に終わらせる（メインが先に消えると、コアは片付けの途中で止まる）。
  * 作業中のチャットがあれば、片付けの前に終了してよいかを聞く（⌘Q・メニュー・Dock・AppleScript の quit。名前はコアに RPC の runningChats で聞く）。
  * 機能が登録した「終える前に聞くもの」（quitChecks）もチャットのあとに集め、1 つのダイアログで聞く。終了が決まったら、終わり方（QuitReason）を
- * 渡して機能の closing を、子やコアを止める前に待つ（会議の録音は ⌘Q で止め、更新・シグナルでは続ける。機能の印は土台が読めないので、ここで見分ける）。
+ * 渡して機能の closing を、子やコアを止める前に待つ（扱いを終わり方で変える機能のため。機能の印は土台が読めないので、ここで見分ける）。
  * Mac の終了・再起動・ログアウトと、アプリの中の更新と、シグナル（kill -TERM・Ctrl+C）では聞かない（止めた作業は、次に起動したときの再開の確かめで聞く）
  */
 export function registerShutdown(core: () => CoreProcess | undefined, cleanupLocalFiles: () => Promise<void>, quitChecks: readonly QuitCheck<CoreProcess>[]) {
