@@ -154,36 +154,4 @@
   .note-body.with-chat .md-editor {
     min-width: 0;
   }
-
-  /* 再生のバー（音声の時刻のリンクから鳴らす。NoteAudioBar） */
-
-  .note-audio-bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    align-items: center;
-    padding: 4px var(--gutter) 4px 16px;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .note-audio-bar audio {
-    flex: 1;
-    min-width: 200px;
-    height: 32px;
-  }
-
-  .note-audio-name {
-    max-width: 30%;
-    overflow: hidden;
-    font-size: var(--fs-12);
-    color: var(--muted);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .note-audio-error {
-    flex-basis: 100%;
-    font-size: var(--fs-12);
-    color: var(--state-failed);
-  }
 }

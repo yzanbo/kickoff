@@ -1,5 +1,6 @@
-// 会議の録音の状態の直し方・ノートの欄から録るときの置き場所・ノートの店の鍵（純粋な関数）
-import type { MeetingRecordingPlace, MeetingRecordingStatus, MeetingRecordingSummary } from "@shared/meetingRecording/types";
+// 会議の録音の状態の直し方・経過・置き場所とノートの欄の行き来・前回の音・ノートの店の鍵（純粋な関数）
+import { placeKey } from "@shared/meetingRecording/places";
+import { FIRST_RECORDING_SOURCE, type MeetingRecordingPlace, type MeetingRecordingSource, type MeetingRecordingStatus, type MeetingRecordingSummary } from "@shared/meetingRecording/types";
 import { readNoteArea, type NoteArea } from "@shared/notes/areas";
 import { audioPathFor } from "@shared/meetingRecording/transcript";
 
@@ -43,9 +44,21 @@ export function placeOfSection(projectId: number, area: NoteArea, common: boolea
   return common ? { kind: "common" } : { kind: "notes", project_id: projectId };
 }
 
+/** 録り始める所のノートのプロジェクトと置き場（共通のノートは共通のプロジェクト。commonProjectId が null = 共通のノートを使えないなら null） */
+export function noteOfPlace(place: MeetingRecordingPlace, commonProjectId: number | null): { projectId: number; area: NoteArea } | null {
+  if (place.kind === "common") return commonProjectId === null ? null : { projectId: commonProjectId, area: "notes" };
+  return { projectId: place.project_id, area: place.kind === "hidden" ? "ai_hidden" : "notes" };
+}
+
 /** 同じ置き場所か */
-export const samePlace = (a: MeetingRecordingPlace | null, b: MeetingRecordingPlace | null): boolean =>
-  a !== null && b !== null && a.kind === b.kind && (a.kind === "common" || (b.kind !== "common" && a.project_id === b.project_id));
+export const samePlace = (a: MeetingRecordingPlace | null, b: MeetingRecordingPlace | null): boolean => a !== null && b !== null && placeKey(a) === placeKey(b);
+
+/** ⌘K・キーで録り始める音（前回の音。まだ録ったことがない・設定が届く前は「Mac の音すべて」） */
+export const lastSourceOf = (settings: { meeting_recording_last_source: MeetingRecordingSource | null } | null | undefined): MeetingRecordingSource =>
+  settings?.meeting_recording_last_source ?? FIRST_RECORDING_SOURCE;
+
+/** 経過（録り始めから now まで。ms） */
+export const elapsedOf = (r: MeetingRecordingSummary, now: number) => Math.max(0, now - Date.parse(r.started_at));
 
 /** ノートの店の鍵（読み込みに要る値をそのまま持つ） */
 export const noteStoreKey = (projectId: number, area: NoteArea, path: string) => JSON.stringify([projectId, area, path]);

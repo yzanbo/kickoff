@@ -1,18 +1,16 @@
 // ⌘K の会議の録音の操作（行の並びは ./paletteModel.ts）: 録っていなければ置き場所ごとの「会議の録音を始める」、録音中は「会議の録音を止める」だけ。
 // 音は前回と同じ（メニューバーと同じ）。ショートカットの一覧でキーを付けたときは、ほかのアプリの上でも効くキーと同じく、前回の置き場所に録り始める・止める
 import { Disc, Square } from "lucide-react";
-import { hotkeyLabel, meetingRecordingHotkeyOf } from "@shared/meetingRecording/hotkey";
 import { placeLabel } from "@shared/meetingRecording/places";
-import { FIRST_RECORDING_SOURCE, type MeetingRecordingPlace } from "@shared/meetingRecording/types";
-import type { NoteArea } from "@shared/notes/areas";
 import { formatClock } from "@shared/meetingRecording/transcript";
 import { isActiveUserProject } from "@shared/projects/kinds";
 import { commands } from "@/foundation/ui/commands";
 import { settingsStore } from "@/foundation/ui/settings/appSettings";
 import { currentNoteAreas } from "@/features/notes/ui";
 import { currentProjectsIndex } from "@/features/projects/ui";
-import { elapsedOf } from "../notes/bannerModel";
 import { startRecording, stopRecording } from "../recordingActions";
+import { hotkeyText } from "../settings/hotkeyText";
+import { elapsedOf, lastSourceOf, noteOfPlace } from "../statusModel";
 import { meetingRecordingStatusStore } from "../store";
 import { startRows } from "./paletteModel";
 
@@ -20,14 +18,8 @@ const GROUP = "会議の録音";
 /** 探す言葉（短い呼び方・英語。名前全体の読みは行ごとに足す） */
 const KEYWORDS = "かいぎのろくおん kaiginorokuon ろくおん rokuon kaigi meeting record recording";
 
-/** いまのキーの表示（設定の値。既定は開発版と製品版で別） */
-const hotkeyText = () => hotkeyLabel(meetingRecordingHotkeyOf(settingsStore.get().data?.meeting_recording_hotkey ?? null, import.meta.env.DEV));
-
-/** 録り始める所のノートのプロジェクトと置き場（共通のノートは共通のプロジェクト。使えなければ null） */
-function noteOfPlace(place: MeetingRecordingPlace, commonProjectId: number | null): { projectId: number; area: NoteArea } | null {
-  if (place.kind === "common") return commonProjectId === null ? null : { projectId: commonProjectId, area: "notes" };
-  return { projectId: place.project_id, area: place.kind === "hidden" ? "ai_hidden" : "notes" };
-}
+/** いまのキーの表示（設定の値） */
+const currentHotkeyText = () => hotkeyText(settingsStore.get().data?.meeting_recording_hotkey ?? null);
 
 /** 前回の置き場所に前回の音で録り始める（キーから。録音中・前回がない・使えないときは走らせない） */
 function startAtLastPlace(): boolean {
@@ -39,7 +31,7 @@ function startAtLastPlace(): boolean {
   if (!status?.available || status.current || !last) return false;
   const note = noteOfPlace(last, currentNoteAreas().commonProjectId);
   if (!note) return false;
-  void startRecording(last, settings?.meeting_recording_last_source ?? FIRST_RECORDING_SOURCE, note);
+  void startRecording(last, lastSourceOf(settings), note);
   return true;
 }
 
@@ -65,9 +57,9 @@ export const startRecordingCommand = commands.item({
       hidden: areas.hiddenReady,
       last: settings?.meeting_recording_last_place ?? null,
       viewing: ctx.projectId,
-      hotkey: hotkeyText(),
+      hotkey: currentHotkeyText(),
     });
-    const source = settings?.meeting_recording_last_source ?? FIRST_RECORDING_SOURCE;
+    const source = lastSourceOf(settings);
     return rows.map((row) => ({
       key: row.key,
       name: row.projectName ?? row.detail,
@@ -97,6 +89,6 @@ export const stopRecordingCommand = commands.item({
     if (!current) return [];
     const project = current.place.kind === "common" ? null : currentProjectsIndex().projectName(current.place.project_id);
     const where = placeLabel(current.place, project ?? "");
-    return [{ key: "current", name: where, detail: `${formatClock(elapsedOf(current, Date.now()))}・${where}`, keys: hotkeyText(), run: stopRecording }];
+    return [{ key: "current", name: where, detail: `${formatClock(elapsedOf(current, Date.now()))}・${where}`, keys: currentHotkeyText(), run: stopRecording }];
   },
 });

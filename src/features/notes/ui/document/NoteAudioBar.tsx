@@ -1,3 +1,4 @@
+import "./NoteAudioBar.css";
 import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { baseName } from "@shared/foundation/path";
@@ -31,9 +32,9 @@ export function NoteAudioBar({ play, url, onTime, onEnded, onClose }: { play: No
   }, [play.seq, play.ms, url]);
   return (
     <div className="note-audio-bar" role="region" aria-label="音声の再生">
-      <span className="note-audio-name">{baseName(play.audio)}</span>
+      <span className="note-audio-name muted small">{baseName(play.audio)}</span>
       <audio ref={media} src={url} controls preload="metadata" onTimeUpdate={(e) => onTime(e.currentTarget.currentTime * 1000)} onEnded={onEnded} onError={() => setFailedUrl(url)} />
-      {failedUrl === url && <span className="note-audio-error">音声を読み込めません（会議の録音の音声は、止めたあとにまとめ終えると鳴らせます）</span>}
+      {failedUrl === url && <span className="note-audio-error small">音声を読み込めません（会議の録音の音声は、止めたあとにまとめ終えると鳴らせます）</span>}
       <IconButton icon={X} iconSize={14} label="再生のバーを閉じる" onClick={onClose} />
     </div>
   );

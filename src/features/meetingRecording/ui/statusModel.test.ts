@@ -1,0 +1,57 @@
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import { makeRecordingSummary as recording } from "@shared/meetingRecording/testing";
+import { elapsedOf, lastSourceOf, nextAudioOf, noteOfPlace, placeOfSection, samePlace, withNoteRecording, withRecording } from "./statusModel";
+
+test("状態と置き場所: 録り始めた録音をいまの録音にし、止まったら外す。欄の置き場所は共通・AI に見せない・ふつうで分ける", () => {
+  const status = { available: true, can_recount: true, ready: true, reason: null, current: null };
+  const started = withRecording(status, recording());
+  assert.equal(started.current?.id, 1);
+  assert.equal(withRecording(started, recording({ state: "processing" })).current, null);
+  assert.equal(withRecording(started, recording({ id: 2, state: "done" })).current?.id, 1);
+  assert.deepEqual(placeOfSection(3, "notes", false), { kind: "notes", project_id: 3 });
+  assert.deepEqual(placeOfSection(9, "notes", true), { kind: "common" });
+  assert.deepEqual(placeOfSection(3, "ai_hidden", false), { kind: "hidden", project_id: 3 });
+});
+
+test("同じ置き場所か: 種類とプロジェクトが同じときだけ（共通のノートはプロジェクトを見ない・null はどれとも違う）", () => {
+  assert.equal(samePlace({ kind: "common" }, { kind: "common" }), true);
+  assert.equal(samePlace({ kind: "notes", project_id: 3 }, { kind: "notes", project_id: 3 }), true);
+  assert.equal(samePlace({ kind: "notes", project_id: 3 }, { kind: "hidden", project_id: 3 }), false);
+  assert.equal(samePlace({ kind: "notes", project_id: 3 }, { kind: "notes", project_id: 4 }), false);
+  assert.equal(samePlace({ kind: "common" }, { kind: "notes", project_id: 3 }), false);
+  assert.equal(samePlace(null, { kind: "common" }), false);
+  assert.equal(samePlace(null, null), false);
+});
+
+test("録り始める所のノート: 共通のノートは共通のプロジェクト（使えなければ null）・AI に見せないノートはその置き場", () => {
+  assert.deepEqual(noteOfPlace({ kind: "notes", project_id: 3 }, 9), { projectId: 3, area: "notes" });
+  assert.deepEqual(noteOfPlace({ kind: "hidden", project_id: 3 }, 9), { projectId: 3, area: "ai_hidden" });
+  assert.deepEqual(noteOfPlace({ kind: "common" }, 9), { projectId: 9, area: "notes" });
+  assert.equal(noteOfPlace({ kind: "common" }, null), null);
+});
+
+test("前回の音と経過: 前回がなければ Mac の音すべて。経過は録り始めからで、時計が戻っても 0 より小さくしない", () => {
+  const zoom = { kind: "app" as const, bundle_id: "us.zoom.xos", name: "zoom.us" };
+  assert.deepEqual(lastSourceOf({ meeting_recording_last_source: zoom }), zoom);
+  assert.deepEqual(lastSourceOf({ meeting_recording_last_source: null }), { kind: "all" });
+  assert.deepEqual(lastSourceOf(undefined), { kind: "all" });
+  assert.equal(elapsedOf(recording(), Date.parse("2026-12-13T01:12:30.000Z")), 750_000);
+  assert.equal(elapsedOf(recording(), Date.parse("2026-12-13T00:59:00.000Z")), 0);
+});
+
+test("続けて再生: 1 本目を鳴らし終えたら続きの音声の頭へ。まだまとめていない続き・最後の音声・知らない音声のあとは続けない", () => {
+  const first = recording({ id: 1, state: "done", audio_files: [{ name: "2026-12-13 10-00.m4a", duration_ms: 45_000 }] });
+  const second = recording({ id: 2, state: "done", audio_files: [{ name: "2026-12-13 10-00-続き2.m4a", duration_ms: 30_000 }] });
+  const data = { recording: second, earlier: [first] };
+  assert.equal(nextAudioOf(data, "録音/2026-12-13 10-00.m4a"), "録音/2026-12-13 10-00-続き2.m4a");
+  assert.equal(nextAudioOf(data, "録音/2026-12-13 10-00-続き2.m4a"), null);
+  assert.equal(nextAudioOf(data, "録音/ほか.m4a"), null);
+  const merging = { recording: recording({ id: 2, state: "processing", audio_files: [{ name: "2026-12-13 10-00-続き2.m4a", duration_ms: null }] }), earlier: [first] };
+  assert.equal(nextAudioOf(merging, "録音/2026-12-13 10-00.m4a"), null);
+  assert.equal(nextAudioOf(null, "録音/2026-12-13 10-00.m4a"), null);
+  // 録音の様子の知らせは、前の録音にも当てる（知らない録音は当てない）
+  const named = { ...first, error: "x" };
+  assert.deepEqual(withNoteRecording(data, named)?.earlier, [named]);
+  assert.equal(withNoteRecording(data, recording({ id: 9 })), data);
+});

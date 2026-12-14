@@ -8,6 +8,7 @@ import { Highlight } from "@/foundation/ui/kit/Highlight";
 import type { ShortcutSearchTarget } from "@shared/settings/shortcutQuery";
 import { editorKeyLists } from "@/features/settings/ui/points";
 import { editorKeyRowsOf, type LoadedEditorKeys } from "./editorKeysModel";
+import { ShortcutGroup } from "./ShortcutGroup";
 import { KeyTags } from "./ShortcutTags";
 import { EDITOR_KEYS_ITEM_NAME } from "@shared/settings/settingsNames";
 
@@ -71,41 +72,43 @@ export function EditorKeyGroups({
         const open = searching || opened.has(item.list.id);
         const count = loaded === null ? "読み込み中…" : item.rows === null ? "読み込めませんでした" : String(searching ? rows.length : item.rows.length);
         return (
-          <section key={item.list.id} className="shortcut-group shortcut-editor-group" aria-label={item.list.label}>
-            <h3 className="shortcut-group-title">
+          <ShortcutGroup
+            key={item.list.id}
+            label={item.list.label}
+            editor
+            title={
               <button type="button" className="shortcut-editor-toggle" aria-expanded={open} disabled={searching} onClick={() => toggle(item.list.id)}>
                 {open ? <ChevronDown size={13} aria-hidden /> : <ChevronRight size={13} aria-hidden />}
                 {item.list.label}（{count}）
                 <span className="muted small">{EDITOR_KEYS_ITEM_NAME.label}・変えられない</span>
               </button>
-            </h3>
-            {open && (
-              <ul className="shortcut-rows">
-                {rows.map(({ row, chips, note, found }) => (
-                  <li key={row.id} className="shortcut-row">
-                    <span className="shortcut-row-name">
-                      <span className="shortcut-row-title">
-                        <Highlight text={row.title} marks={found?.title ?? []} />
+            }
+            rows={
+              open
+                ? rows.map(({ row, chips, note, found }) => (
+                    <li key={row.id} className="shortcut-row">
+                      <span className="shortcut-row-name">
+                        <span className="shortcut-row-title">
+                          <Highlight text={row.title} marks={found?.title ?? []} />
+                        </span>
                       </span>
-                    </span>
-                    <span className="shortcut-row-keys">
-                      <KeyTags chips={chips} found={found?.chips} />
-                    </span>
-                    {note && <span className="shortcut-row-note">{note}</span>}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+                      <span className="shortcut-row-keys">
+                        <KeyTags chips={chips} found={found?.chips} />
+                      </span>
+                      {note && <span className="shortcut-row-note">{note}</span>}
+                    </li>
+                  ))
+                : undefined
+            }
+          />
         );
       })}
       {!searching && (
-        <section className="shortcut-group shortcut-editor-group" aria-label="ターミナル">
-          <h3 className="shortcut-group-title">ターミナル</h3>
+        <ShortcutGroup label="ターミナル" editor>
           <p className="muted small shortcut-terminal-note">
             ターミナルの中のキーは、中で動かすシェル・コマンドで変わるので載せていません。⌘ のないキーはシェルへ送り、⌘ のキーは Kickoff が先に受けます。
           </p>
-        </section>
+        </ShortcutGroup>
       )}
     </>
   );

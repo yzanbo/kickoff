@@ -1,7 +1,7 @@
 // 会議の録音を始める・止める（ノートの欄のボタン・⌘K の行から）。準備が足りなければ始めずに理由と設定を案内し、始めたら録音のノートを開く
 import { errorMessage } from "@shared/foundation/errors";
 import { MICROPHONE_DENIED_TEXT, type PrivacyPane } from "@shared/meetingRecording/alerts";
-import type { MeetingRecordingPlace, MeetingRecordingSource } from "@shared/meetingRecording/types";
+import type { MeetingRecordingPlace, MeetingRecordingSource, MeetingRecordingStatus, MeetingRecordingSummary } from "@shared/meetingRecording/types";
 import { MEETING_RECORDING_SECTION_NAME } from "@shared/meetingRecording/settingsNames";
 import type { NoteArea } from "@shared/notes/areas";
 import { alert, confirm } from "@/foundation/ui/kit/ask";
@@ -10,10 +10,19 @@ import { openSettings } from "@/features/settings/ui";
 import { meetingRecordingApi } from "./api";
 import { meetingRecordingStatusStore } from "./store";
 
-/** 準備が足りないとき: 理由を出し、設定の「会議の録音」を開けるようにする（Q10b。録音と文字起こしはそろえる） */
-export async function explainUnready(reason: string): Promise<void> {
+/** 準備が足りないとき: 理由を出し、設定の「会議の録音」を開けるようにする（準備と方法の変更はそこでするため） */
+async function explainUnready(reason: string): Promise<void> {
   const ok = await confirm({ title: "会議の録音を始められません", message: `${reason}\n\n準備と方法の変更は、設定の「会議の録音」でできます。`, confirmLabel: "設定を開く" });
   if (ok) openSettings(MEETING_RECORDING_SECTION_NAME.id);
+}
+
+/**
+ * 録り始める前の確かめ: 準備が足りなければ理由と設定への案内を出し、その案内を閉じるまでの Promise を返す。
+ * 足りている・状態がまだ届いていなければ null（進めてよい。足りなければコアが断り、その理由を出す）
+ */
+export function explainIfUnready(status: MeetingRecordingStatus | undefined = meetingRecordingStatusStore.get().data): Promise<void> | null {
+  if (!status || status.ready) return null;
+  return explainUnready(status.reason ?? "準備ができていません");
 }
 
 /**
@@ -21,9 +30,9 @@ export async function explainUnready(reason: string): Promise<void> {
  * 録り始めた・失敗したかを返す（失敗はダイアログで知らせ済み）
  */
 export async function startRecording(place: MeetingRecordingPlace, source: MeetingRecordingSource, note: { projectId: number; area: NoteArea }): Promise<boolean> {
-  const status = meetingRecordingStatusStore.get().data;
-  if (status && !status.ready) {
-    await explainUnready(status.reason ?? "準備ができていません");
+  const unready = explainIfUnready();
+  if (unready) {
+    await unready;
     return false;
   }
   try {
@@ -55,8 +64,8 @@ export function answerContinue(): void {
 
 /** 止まった録音と同じノートの続きに録る（ノートはもう開いている） */
 export async function recordContinuation(recordingId: number): Promise<void> {
-  const status = meetingRecordingStatusStore.get().data;
-  if (status && !status.ready) return explainUnready(status.reason ?? "準備ができていません");
+  const unready = explainIfUnready();
+  if (unready) return unready;
   try {
     await meetingRecordingApi("POST /api/meeting-recordings/:recordingId/continuation", { params: { recordingId: String(recordingId) } });
   } catch (e) {
@@ -69,6 +78,11 @@ export function retranscribe(recordingId: number): void {
   meetingRecordingApi("POST /api/meeting-recordings/:recordingId/retranscribe", { params: { recordingId: String(recordingId) } }).catch((e: unknown) =>
     alert("起こし直せませんでした", errorMessage(e)),
   );
+}
+
+/** 話者を分け直す（counts は側ごとの人数。null の側は任せる）。断られたら投げる（出し方は呼ぶ側が決める） */
+export function rediarize(recordingId: number, counts: { mic: number | null; app: number | null }): Promise<MeetingRecordingSummary> {
+  return meetingRecordingApi("POST /api/meeting-recordings/:recordingId/diarize", { params: { recordingId: String(recordingId) }, body: { counts } });
 }
 
 /** 録音を止める（止めたことは録音の様子の知らせで届く） */

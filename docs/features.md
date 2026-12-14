@@ -447,8 +447,8 @@
 | VOI-016 | 会議の録音の方法・言語・モデルを選び、録り始められるかを見る | meetingRecording | T:meetingRecording/routes |
 | VOI-017 | 時刻付きで起こす（whisper は語ごと・macOS は時間の範囲） | voice | T:timed |
 | VOI-018 | 録音中の終了（⌘Q は聞く・Mac の終了は保存・更新とシグナルは続く） | meetingRecording | T:recorderModel,M |
-| VOI-019 | ノートの欄から会議の録音を始め、録る音を選ぶ（前回の音・モデルを落とす前のライセンスの案内） | meetingRecording | T:notesModel,M |
-| VOI-020 | 録音のノートの上の行（経過・止める・見るだけ・AI でまとめる） | meetingRecording | T:notesModel,M |
+| VOI-019 | ノートの欄から会議の録音を始め、録る音を選ぶ（前回の音・モデルを落とす前のライセンスの案内） | meetingRecording | T:sourceModel,M |
+| VOI-020 | 録音のノートの上の行（経過・止める・見るだけ・AI でまとめる） | meetingRecording | T:bannerModel,M |
 | VOI-021 | 時刻のリンクで音声を鳴らし、鳴っている行に印を付ける | notes | T:noteAudioModel,M |
 | VOI-022 | 話者に名前を付け、人数を入れて分け直す（macOS 15 以上） | meetingRecording | T:speakersModel,routes.recording |
 | VOI-023 | 後からの書き込みを開いている編集と閉じている間の書きかけに当てる（⌘S・⌘Z とぶつからない） | meetingRecording | T:routes.recording,M |

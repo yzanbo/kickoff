@@ -6,9 +6,8 @@ import { TICK_SECOND, useTicker } from "@/foundation/ui/hooks/useTicker";
 import { alert } from "@/foundation/ui/kit/ask";
 import { Notice } from "@/foundation/ui/kit/Notice";
 import type { NoteBannerProps } from "@/features/notes/ui";
-import { meetingRecordingApi } from "../api";
 import { openLicenses } from "../LicensesDialog";
-import { answerContinue, openPrivacy, recordContinuation, retranscribe, stopRecording } from "../recordingActions";
+import { answerContinue, openPrivacy, recordContinuation, rediarize, retranscribe, stopRecording } from "../recordingActions";
 import { useMeetingRecordingStatus, useNoteRecordings } from "../store";
 import { allRecordings } from "../statusModel";
 import { bannerOf, SUMMARY_REQUEST } from "./bannerModel";
@@ -21,17 +20,15 @@ export function RecordingBanner({ projectId, area, path, askChat, play }: NoteBa
   const canRecount = status?.can_recount ?? false;
   useTicker(recording?.state === "recording" ? TICK_SECOND : null);
   if (!recordings || !recording) return null;
-  const banner = bannerOf(recording, Date.now(), area === "ai_hidden", (status?.current ?? null) !== null && status?.current?.id !== recording.id);
-  const rediarize = () =>
-    meetingRecordingApi("POST /api/meeting-recordings/:recordingId/diarize", { params: { recordingId: String(recording.id) }, body: { counts: { mic: null, app: null } } }).catch((e: unknown) =>
-      alert("話者を分け直せませんでした", errorMessage(e)),
-    );
+  const banner = bannerOf(recording, Date.now(), area === "ai_hidden", status?.current ?? null);
+  // 人数は任せて分け直す（人数を入れて分け直すのは話者の名前の欄）
+  const rediarizeAll = () => rediarize(recording.id, { mic: null, app: null }).catch((e: unknown) => alert("話者を分け直せませんでした", errorMessage(e)));
   const summarize = banner.summarize;
   return (
     <Notice look="full" className="meeting-recording-banner" data-tone={banner.tone} role="status">
       <span className="meeting-recording-banner-text">
         {banner.text}
-        {banner.stopped && <span className="meeting-recording-banner-stopped">（{banner.stopped}）</span>}
+        {banner.stopped && <span className="muted">（{banner.stopped}）</span>}
         {banner.question && <span className="meeting-recording-banner-alert">{banner.question}</span>}
         {banner.notices.map((n) => (
           <span key={n.id} className="meeting-recording-banner-alert">
@@ -44,7 +41,7 @@ export function RecordingBanner({ projectId, area, path, askChat, play }: NoteBa
           </span>
         ))}
       </span>
-      {recording.state === "diarizing" && (
+      {banner.licenses && (
         <button type="button" className="link-button" onClick={openLicenses}>
           ライセンス
         </button>
@@ -75,7 +72,7 @@ export function RecordingBanner({ projectId, area, path, askChat, play }: NoteBa
         </button>
       )}
       {banner.canRediarize && (
-        <button type="button" className="btn" data-size="sm" onClick={() => void rediarize()}>
+        <button type="button" className="btn" data-size="sm" onClick={() => void rediarizeAll()}>
           話者を分け直す
         </button>
       )}

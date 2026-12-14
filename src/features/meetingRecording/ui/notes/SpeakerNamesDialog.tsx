@@ -14,6 +14,7 @@ import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { openDialog } from "@/foundation/ui/kit/openDialog";
 import { meetingRecordingApi } from "../api";
 import { openLicenses } from "../LicensesDialog";
+import { rediarize } from "../recordingActions";
 import { initialNames, namesToSave, readCount, recordingHeading, sampleOf } from "./speakersModel";
 
 interface Options {
@@ -35,7 +36,6 @@ function SpeakerNamesDialog({ recordings, play, canRecount, onClose }: { recordi
   const [counts, setCounts] = useState({ mic: "", app: "" });
   const [error, setError] = useState<string | null>(null);
   const action = useAction<"names" | "recount">();
-  const params = { recordingId: recording.id };
   // 録音ごとに付ける（話者の番号は録音ごと）。どれかで断られたら、そこで止めて理由を出す
   const save = () =>
     void action
@@ -52,7 +52,7 @@ function SpeakerNamesDialog({ recordings, play, canRecount, onClose }: { recordi
     const app = hasApp ? readCount(counts.app) : null;
     if (mic === "invalid" || app === "invalid") return setError("人数は 1〜20 で入れてください（空なら任せます）");
     void action
-      .run("recount", () => meetingRecordingApi("POST /api/meeting-recordings/:recordingId/diarize", { params, body: { counts: { mic, app } } }))
+      .run("recount", () => rediarize(recording.id, { mic, app }))
       .then(onClose, (e: unknown) => setError(errorMessage(e)));
   };
   return (

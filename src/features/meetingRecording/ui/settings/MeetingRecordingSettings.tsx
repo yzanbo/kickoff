@@ -23,7 +23,7 @@ import { saveSettings, useAppSettings } from "@/foundation/ui/settings/appSettin
 import { SettingsMark } from "@/features/settings/ui";
 import { useVoiceStatus, VoiceModelList } from "@/features/voice/ui";
 import { MEETING_RECORDING_LICENSES } from "@shared/meetingRecording/licenses";
-import { LicenseList } from "../LicenseList";
+import { LICENSE_LIST_HELP, LicenseList } from "../LicenseList";
 import { useMeetingRecordingStatus } from "../store";
 import { HotkeyField } from "./HotkeyField";
 
@@ -103,7 +103,7 @@ export function MeetingRecordingSettings() {
       </SettingsMark>
 
       <SettingsMark id={MEETING_RECORDING_LICENSES_ITEM_NAME.id}>
-        <Field as="div" label={MEETING_RECORDING_LICENSES_ITEM_NAME.label} help="話者分離のコマンドに入れている部品と、初めて使うときにこの Mac にダウンロードするモデルです。">
+        <Field as="div" label={MEETING_RECORDING_LICENSES_ITEM_NAME.label} help={LICENSE_LIST_HELP}>
           <LicenseList licenses={MEETING_RECORDING_LICENSES} />
         </Field>
       </SettingsMark>

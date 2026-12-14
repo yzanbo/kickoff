@@ -13,12 +13,11 @@ import { RecordingBanner } from "./RecordingBanner";
 
 function useNote(note: OpenNoteRef, onPatch: (patch: NotePatch) => void): NoteAddonState {
   const recordings = useNoteRecordings(note.projectId, note.area, note.path);
-  const recording = recordings === undefined ? undefined : (recordings?.recording ?? null);
   useServerEvent("meeting_recording_note_op", (e) => {
     if (e.project_id !== note.projectId || e.area !== note.area || e.path !== note.path) return;
     onPatch({ edit: (text) => applyNoteOp(text, e.op), from: e.base, to: e.fingerprint });
   });
-  return { lock: lockOf(recording), playBlock: playBlockOf(recording), nextAudio: (audio) => nextAudioOf(recordings, audio) };
+  return { lock: lockOf(recordings?.recording), playBlock: playBlockOf(recordings?.recording), nextAudio: (audio) => nextAudioOf(recordings, audio) };
 }
 
 /**

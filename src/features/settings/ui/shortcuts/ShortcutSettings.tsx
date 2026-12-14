@@ -13,6 +13,7 @@ import { globalKeyRows, type SettingsPartProps } from "@/features/settings/ui/po
 import { SettingsMark } from "@/features/settings/ui/SettingsItems";
 import { EditorKeyGroups, useEditorKeyLists } from "./EditorKeyGroups";
 import { editorKeyRowsOf } from "./editorKeysModel";
+import { ShortcutGroup } from "./ShortcutGroup";
 import { ShortcutRow } from "./ShortcutRow";
 import { ShortcutSearch } from "./ShortcutSearch";
 import { GlobalKeyGroup } from "./GlobalKeyGroup";
@@ -120,25 +121,23 @@ export function ShortcutSettings({ focus }: SettingsPartProps) {
       </p>
       {groups.length === 0 && !global && !(editorKeys ?? []).some((item) => editorKeyRowsOf(item, entries, overrides, query, target).length > 0) && <p className="empty-note">「{query}」に合うショートカットはありません。{EMPTY_HINTS[target]}</p>}
       {groups.map((group) => (
-        <section key={group.category} className="shortcut-group" aria-label={group.label}>
-          <h3 className="shortcut-group-title">
-            <Highlight text={group.label} marks={group.labelMarks} />
-          </h3>
-          <ul className="shortcut-rows">
-            {group.rows.map(({ row, found }) => (
-              <ShortcutRow
-                key={row.entry.id}
-                row={row}
-                found={found}
-                overrides={overrides}
-                notice={notices[row.entry.id] ?? null}
-                onNotice={showNotices}
-                onShowRow={showRow}
-                editorKeys={editorKeys}
-              />
-            ))}
-          </ul>
-        </section>
+        <ShortcutGroup
+          key={group.category}
+          label={group.label}
+          title={<Highlight text={group.label} marks={group.labelMarks} />}
+          rows={group.rows.map(({ row, found }) => (
+            <ShortcutRow
+              key={row.entry.id}
+              row={row}
+              found={found}
+              overrides={overrides}
+              notice={notices[row.entry.id] ?? null}
+              onNotice={showNotices}
+              onShowRow={showRow}
+              editorKeys={editorKeys}
+            />
+          ))}
+        />
       ))}
       {global && <GlobalKeyGroup group={global} />}
       <SettingsMark id={EDITOR_KEYS_ITEM_NAME.id}>

@@ -13,7 +13,8 @@
 | `notes/RecordingBanner`・`bannerModel` | 上の行（経過・問いと「続ける」・知らせ・止める・続きを録る・起こし直す・話者の名前・分け直す・AI でまとめる）と書かせない間 `lockOf` |
 | `notes/SpeakerNamesDialog`・`speakersModel` | 話者の名前（続きを録ったノートは録音ごと）・声の見本・人数を入れて分け直す |
 | `palette/commands.ts`・`paletteModel` | ⌘K の「会議の録音を始める」（置き場所ごと）・「止める」 |
-| `settings/` | 設定の節・キー `HotkeyField`（`hotkeyModel`）・ライセンス `LicenseList` |
+| `settings/` | 設定の節・キー `HotkeyField`（`hotkeyModel`・表示 `hotkeyText`） |
+| `LicenseList`・`LicensesDialog` | ライセンスの一覧（設定の欄・ダイアログ） |
 
 ## 決まり
 

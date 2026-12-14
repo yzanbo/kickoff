@@ -4,6 +4,9 @@ import "./LicenseList.css";
 import type { MeetingRecordingLicense } from "@shared/meetingRecording/licenses";
 import { openLink } from "@/foundation/ui/external/linkOpen";
 
+/** 一覧に添える説明（設定の欄の説明とダイアログの頭で同じ） */
+export const LICENSE_LIST_HELP = "話者分離のコマンドに入れている部品と、初めて使うときにこの Mac にダウンロードするモデルです。";
+
 const openUrl = (url: string) => void openLink({ url, origin: "app", projectId: undefined });
 
 function LinkButton({ url, children }: { url: string; children: string }) {
@@ -22,7 +25,7 @@ export function LicenseList({ licenses }: { licenses: readonly MeetingRecordingL
           <div>
             <strong>{l.name}</strong>（{l.use}）: {l.license}
           </div>
-          {l.notice && <div className="meeting-recording-license-notice">{l.notice}</div>}
+          {l.notice && <div className="small">{l.notice}</div>}
           <div className="meeting-recording-license-links">
             <LinkButton url={l.licenseUrl}>ライセンスの本文</LinkButton>
             <LinkButton url={l.sourceUrl}>出どころ</LinkButton>

@@ -2,6 +2,7 @@
 import { recorderAlertText, stopReasonText } from "@shared/meetingRecording/alerts";
 import type { MeetingRecordingSummary } from "@shared/meetingRecording/types";
 import { formatClock } from "@shared/meetingRecording/transcript";
+import { elapsedOf } from "../statusModel";
 
 /** 上の行の様子（tone は見た目の色。recording = 録っている・busy = 止めたあとの続き・done = 済んだ・warn = 話者を付けられなかったなど） */
 export interface BannerModel {
@@ -25,6 +26,8 @@ export interface BannerModel {
   retry: number;
   /** 「AI でまとめる」を押せない理由（押せるなら null。出さないときは hidden） */
   summarize: { blocked: string | null } | "hidden";
+  /** 「ライセンス」を出す（話者を付けている間。初めてならモデルを落とすので、その前の案内） */
+  licenses: boolean;
 }
 
 /** 上の行に出す知らせの数（新しいほうから。マイクの切り替えが続いても行を長くしない） */
@@ -46,16 +49,14 @@ export function playBlockOf(r: MeetingRecordingSummary | null | undefined): stri
   return null;
 }
 
-/** 経過（録り始めから now まで。ms） */
-export const elapsedOf = (r: MeetingRecordingSummary, now: number) => Math.max(0, now - Date.parse(r.started_at));
-
 /** 話者の数の文（「話者 3 人」） */
 const speakersText = (r: MeetingRecordingSummary) => (r.speakers && r.speakers.labels.length > 0 ? `・話者 ${r.speakers.labels.length} 人` : "");
 
-/** 上の行（hidden = AI に見せないノートの欄。「AI でまとめる」を出さない。recordingElsewhere = いまほかで録っている = 続きを録れない） */
-export function bannerOf(r: MeetingRecordingSummary, now: number, hidden: boolean, recordingElsewhere: boolean): BannerModel {
+/** 上の行（hidden = AI に見せないノートの欄。「AI でまとめる」を出さない。current = いまの録音で、ほかの録音なら続きを録れない） */
+export function bannerOf(r: MeetingRecordingSummary, now: number, hidden: boolean, current: MeetingRecordingSummary | null): BannerModel {
   const stopped = r.stop_reason ? stopReasonText(r.stop_reason) : null;
   const settled = r.state === "done" || r.state === "no_speakers";
+  const recordingElsewhere = current !== null && current.id !== r.id;
   const base = {
     stopped,
     canStop: false,
@@ -65,6 +66,7 @@ export function bannerOf(r: MeetingRecordingSummary, now: number, hidden: boolea
     canRediarize: false,
     canContinue: settled && stopped !== null && !recordingElsewhere,
     retry: settled ? r.untranscribed : 0,
+    licenses: r.state === "diarizing",
   };
   const busy = "話者を付けています";
   const summarize = (blocked: string | null) => (hidden ? ("hidden" as const) : { blocked });

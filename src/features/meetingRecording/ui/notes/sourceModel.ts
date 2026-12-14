@@ -6,8 +6,6 @@ export interface SourceOption {
   key: string;
   label: string;
   source: MeetingRecordingSource;
-  /** 前回の音で、いまは動いていないアプリ（録り始めてから起動を待つ） */
-  waiting: boolean;
 }
 
 /** 録る音の鍵 */
@@ -16,7 +14,7 @@ export const sourceKey = (s: MeetingRecordingSource): string => (s.kind === "app
 /** アプリの名前のあとの区切り（英字・数字で終わる名前だけ「の」の前に空白を入れる。「Zoom の音」「システム設定の音」） */
 const appWord = (name: string) => (/[\x21-\x7e]$/.test(name) ? `${name} ` : name);
 
-/** 録る音の呼び名（メニューバー・⌘K と同じ） */
+/** 録る音の呼び名（録る音のメニューの行） */
 export function sourceLabel(s: MeetingRecordingSource): string {
   if (s.kind === "none") return "なし（マイクだけ）";
   if (s.kind === "all") return "Mac の音すべて";
@@ -31,13 +29,13 @@ export function sourceOptions(running: readonly MeetingRecordingApp[], last: Mee
   const waiting = last?.kind === "app" && !running.some((a) => a.bundle_id === last.bundle_id) ? [last] : [];
   const app = (a: MeetingRecordingApp, wait: boolean): SourceOption => {
     const source: MeetingRecordingSource = { kind: "app", bundle_id: a.bundle_id, name: a.name };
-    return { key: sourceKey(source), label: wait ? `${appWord(a.name)}の音（起動を待ちます）` : sourceLabel(source), source, waiting: wait };
+    return { key: sourceKey(source), label: wait ? `${appWord(a.name)}の音（起動を待ちます）` : sourceLabel(source), source };
   };
   return [
-    { key: "all", label: sourceLabel({ kind: "all" }), source: { kind: "all" }, waiting: false },
+    { key: "all", label: sourceLabel({ kind: "all" }), source: { kind: "all" } },
     ...waiting.map((a) => app(a, true)),
     ...running.map((a) => app(a, false)),
-    { key: "none", label: sourceLabel({ kind: "none" }), source: { kind: "none" }, waiting: false },
+    { key: "none", label: sourceLabel({ kind: "none" }), source: { kind: "none" } },
   ];
 }
 

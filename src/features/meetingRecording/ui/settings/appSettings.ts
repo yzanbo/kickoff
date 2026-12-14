@@ -2,7 +2,8 @@
 import { Disc } from "lucide-react";
 import { drawnSettingsItems, type GlobalKeyRowDef, type SettingsSectionDef } from "@/features/settings/ui";
 import { MEETING_RECORDING_DRAWN_ITEMS, MEETING_RECORDING_SECTION_NAME } from "@shared/meetingRecording/settingsNames";
-import { HotkeyShortcutKeys, hotkeyText } from "./HotkeyField";
+import { HotkeyShortcutKeys } from "./HotkeyField";
+import { hotkeyText } from "./hotkeyText";
 import { MeetingRecordingSettings } from "./MeetingRecordingSettings";
 
 /** 音声入力（110）のすぐ下に置く（どちらも声を文字にする設定なので並べる） */

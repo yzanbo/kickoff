@@ -3,7 +3,6 @@
 import "./HotkeyField.css";
 import { useState, type KeyboardEvent } from "react";
 import type { AppSettings } from "@shared/foundation/contract/settings";
-import { hotkeyLabel, meetingRecordingHotkeyOf } from "@shared/meetingRecording/hotkey";
 import { MEETING_RECORDING_HOTKEY_ITEM_NAME } from "@shared/meetingRecording/settingsNames";
 import { keyCaptureProps } from "@/foundation/ui/commands";
 import { Field } from "@/foundation/ui/kit/Field";
@@ -12,9 +11,7 @@ import { consumeKey } from "@/foundation/ui/lib/keys";
 import { saveSettings, useAppSettings } from "@/foundation/ui/settings/appSettings";
 import { useAction } from "@/foundation/ui/hooks/useAction";
 import { hotkeyOfPress } from "./hotkeyModel";
-
-/** いまのキーの表示（null = 既定のキー。開発版と製品版で既定が違う） */
-export const hotkeyText = (value: string | null): string => hotkeyLabel(meetingRecordingHotkeyOf(value, import.meta.env.DEV));
+import { hotkeyText } from "./hotkeyText";
 
 /** いまのキーと「キーを変える」「既定に戻す」（value が null なら既定のキー） */
 function HotkeyKeys({ value, onChange }: { value: string | null; onChange: (next: string | null) => void }) {

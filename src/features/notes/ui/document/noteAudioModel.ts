@@ -42,12 +42,3 @@ export function playingLineOf(text: string, notePath: string, playing: AudioMome
   }
   return best?.line ?? null;
 }
-
-/** 経過の秒を 0:12:30 の形にする（再生のバーの時刻。時は桁を詰めない） */
-export function clockOf(seconds: number): string {
-  const total = Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0));
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const s = total % 60;
-  return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-}

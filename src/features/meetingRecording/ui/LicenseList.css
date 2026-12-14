@@ -8,10 +8,6 @@
     list-style: none;
   }
 
-  .meeting-recording-license-notice {
-    font-size: var(--fs-12);
-  }
-
   .meeting-recording-license-links {
     display: flex;
     gap: 12px;

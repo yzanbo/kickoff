@@ -13,7 +13,7 @@ import type { NoteSectionToolProps } from "@/features/notes/ui";
 import { isCommonProjectId } from "@/features/projects/ui";
 import { meetingRecordingApi } from "../api";
 import { openLicenses } from "../LicensesDialog";
-import { explainUnready, startRecording, stopRecording } from "../recordingActions";
+import { explainIfUnready, startRecording, stopRecording } from "../recordingActions";
 import { placeOfSection } from "../statusModel";
 import { useMeetingRecordingStatus } from "../store";
 import { initialSourceKey, sourceOptions } from "./sourceModel";
@@ -25,9 +25,9 @@ export function RecordButton({ projectId, area, title }: NoteSectionToolProps) {
   /** 動いているアプリ（開くたびに録音のコマンドに聞く。届くまでは null で、Mac の音すべて・なしだけを出す） */
   const [apps, setApps] = useState<readonly MeetingRecordingApp[] | null>(null);
   if (!status?.available) return null;
-  if (status.current) return <IconButton icon={Square} iconSize={14} label={`会議の録音を止める（${title}）`} className="meeting-recording-stop" onClick={stopRecording} />;
+  if (status.current) return <IconButton icon={Square} iconSize={14} label={`会議の録音を止める（${title}）`} onClick={stopRecording} />;
   const onOpen = (e: MouseEvent<HTMLElement>) => {
-    if (!status.ready) return void explainUnready(status.reason ?? "準備ができていません");
+    if (explainIfUnready(status)) return;
     if (!menu.isOpen) {
       setApps(null);
       meetingRecordingApi("GET /api/meeting-recording/apps").then((r) => setApps(r.apps), () => setApps([]));
@@ -42,7 +42,7 @@ export function RecordButton({ projectId, area, title }: NoteSectionToolProps) {
     <>
       <IconButton icon={Disc} iconSize={14} label={`会議の録音を始める（${title}）`} className="meeting-recording-start" aria-haspopup="menu" aria-expanded={menu.isOpen} onClick={onOpen} />
       {menu.menu && (
-        <PopupMenu at={menu.menu.at} label="録る音" className="meeting-recording-sources" onClose={menu.close} ignore=".meeting-recording-start">
+        <PopupMenu at={menu.menu.at} label="録る音" onClose={menu.close} ignore=".meeting-recording-start">
           <div className="menu-label">マイクと一緒に録る音</div>
           {options.map((o) => (
             <MenuItem key={o.key} checked={o.key === chosen} radio onSelect={() => start(o.source)}>
