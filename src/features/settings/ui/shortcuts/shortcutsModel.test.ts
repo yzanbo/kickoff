@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { digitKeys, fixedKey, localKey, type Command, type KeyEntry } from "@/foundation/ui/commands";
-import { allShortcutGroups, filterShortcutGroups, rowOf, shortcutReportRows } from "./shortcutsModel";
+import { allShortcutGroups, filterShortcutGroups, globalKeyGroup, globalKeyReportRows, rowOf, shortcutReportRows } from "./shortcutsModel";
 
 const command = (id: string, title: string, keys?: string | string[]): Command => ({ id, title, keys, run: () => {} });
 
@@ -144,4 +144,26 @@ test("filterShortcutGroups の探す対象: 名前だけ・キーだけに絞り
     ["composer.send", "composer.sendLater", "composer.newline"],
   );
   assert.deepEqual(found("チャット欄", "key"), []);
+});
+
+/** ほかのアプリの上でも効くキーの行（値は設定の hotkey。null は既定 ⌃⌥⌘R） */
+const globalKey = { title: "会議の録音を始める・止める", keyLabels: (s: { hotkey: string | null }) => [s.hotkey ?? "⌃⌥⌘R"], defaultKeyLabels: () => ["⌃⌥⌘R"] };
+
+test("ほかのアプリの上でも効くキー: 名前・まとまりの名前・キーで絞り、設定が届く前はキーでは合わない", () => {
+  const all = globalKeyGroup([globalKey], { hotkey: null }, "");
+  assert.deepEqual(all?.rows.map((r) => [r.labels, r.found]), [[["⌃⌥⌘R"], null]]);
+  assert.deepEqual(globalKeyGroup([globalKey], { hotkey: null }, "録音")?.rows[0]?.found?.title, [[3, 5]]);
+  assert.ok(globalKeyGroup([globalKey], { hotkey: null }, "ほかのアプリ")?.labelMarks.length);
+  assert.equal(globalKeyGroup([globalKey], { hotkey: null }, "録音", "key"), null);
+  assert.ok(globalKeyGroup([globalKey], { hotkey: null }, "⌃⌥⌘R", "key"));
+  assert.equal(globalKeyGroup<{ hotkey: string | null }, typeof globalKey>([globalKey], null, "⌃⌥⌘R", "key"), null);
+  assert.equal(globalKeyGroup([globalKey], { hotkey: null }, "チャット"), null);
+});
+
+test("ほかのアプリの上でも効くキー: AI に知らせる行は、既定から変えたら既定のキーも添える", () => {
+  assert.deepEqual(globalKeyReportRows([globalKey], { hotkey: null }), [
+    { group: "ほかのアプリの上でも効くキー", title: "会議の録音を始める・止める", where: "ほかのアプリの上でも", keys: ["⌃⌥⌘R"], each_keys: ["⌃⌥⌘R"], default_keys: [], changed: false, changeable: true },
+  ]);
+  const changed = globalKeyReportRows([globalKey], { hotkey: "⌃⌥⌘M" })[0];
+  assert.deepEqual([changed?.keys, changed?.default_keys, changed?.changed], [["⌃⌥⌘M"], ["⌃⌥⌘R"], true]);
 });

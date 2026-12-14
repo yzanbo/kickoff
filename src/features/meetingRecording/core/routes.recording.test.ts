@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
 import type { BusEvent } from "@shared/foundation/contract";
+import { applyNoteOps } from "@shared/meetingRecording/noteOps";
 import { MEETING_RECORDING_DATA_FOLDER } from "@shared/meetingRecording/types";
 import type { TimedSegment } from "@/features/voice/core/index";
 import { errorOf, setup, until } from "@/app/core/testing/testServer";
@@ -195,4 +196,33 @@ test("ほかのアプリの上でも効くキー: 前回の置き場所と音で
   s.meetingRecordingFake.pressKey();
   await until(() => s.meetingRecordingFake.spawned.length === 1);
   assert.deepEqual(s.meetingRecordingFake.spawned[0].source, { kind: "all" });
+});
+
+test("メニューバーの置き場所: プロジェクトの名前を付けて並べて送り、選んだ置き場所と前回の音で録り始め、そこを先頭に送り直す", async () => {
+  const s = setup({ features: ["meetingRecording", "settings"] });
+  await useMacSpeech(s);
+  await until(() => s.meetingRecordingFake.places.length > 0);
+  const key = `notes:${s.project.id}`;
+  assert.ok(s.meetingRecordingFake.places.at(-1)!.some((p) => p.key === key && p.label === `${s.project.name} のノート`));
+  await s.call("PUT", "/api/settings", { meeting_recording_last_source: { kind: "all" } });
+  s.meetingRecordingFake.startAt({ kind: "notes", project_id: s.project.id });
+  await until(() => s.meetingRecordingFake.spawned.length === 1);
+  assert.deepEqual(s.meetingRecordingFake.spawned[0].source, { kind: "all" });
+  await until(() => s.meetingRecordingFake.places.at(-1)![0]?.key === key);
+});
+
+test("閉じている間の書きかけ: 書きかけの元の指紋より後の操作と、当てたあとの指紋を返す（録音のノートでなければ null）", async () => {
+  const s = setup({ features: ["meetingRecording", "settings"] });
+  const { recording, id, dir } = await startRecording(s);
+  const opened = await readNote(s, recording.note_path);
+  sideTexts(s.voiceFake, [seg(0, 1000, "閉じている間の文")], []);
+  emitSegment(s, { id, dir }, 1, { mic: [[0, 1000]], app: null });
+  await until(async () => (await readNote(s, recording.note_path)).content.includes("閉じている間の文"));
+  const query = { project_id: s.project.id, area: "notes" as const, path: recording.note_path, fingerprint: opened.hash };
+  const after = (await s.api("GET /api/meeting-recording/ops-after", { query })).body;
+  assert.equal(after.to, (await readNote(s, recording.note_path)).hash);
+  const draft = opened.content.replace("## まとめ\n", "## まとめ\n\n- 利用者のメモ\n");
+  const rebased = applyNoteOps(draft, after.ops ?? []);
+  assert.ok(rebased.includes("- 利用者のメモ") && rebased.includes("閉じている間の文"));
+  assert.deepEqual((await s.api("GET /api/meeting-recording/ops-after", { query: { ...query, path: "ほか.md" } })).body, { ops: null, to: null });
 });

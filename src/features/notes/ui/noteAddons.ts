@@ -1,5 +1,5 @@
 // notes ⇄ 上の機能の登録先 noteAddons: ノートの欄の見出しに置く操作・開いたノートの上の行・いま書かせない理由・後からの書き込みの受け取り・
-// 書きかけを片付けた知らせ。会議の録音（上の機能）が contributes.ts で 1 つだけ登録する（登録がなければ何も足さない）
+// 書きかけを片付けた知らせ・閉じている間の書きかけへの当て直し。会議の録音（上の機能）が contributes.ts で 1 つだけ登録する（登録がなければ何も足さない）
 import type { ComponentType } from "react";
 import type { NoteArea } from "@shared/notes/areas";
 import { definePoint } from "@/foundation/ui/points";
@@ -53,12 +53,17 @@ export interface NoteAddon {
   useNote(note: NoteRef, onPatch: (patch: NotePatch) => void): NoteAddonState;
   /** そのノートの書きかけを保存した・捨てた・後からの書き込みを当てた（fingerprint は残っている書きかけの元の指紋。書きかけがなければ null） */
   settled(note: NoteRef, fingerprint: string | null): void;
+  /**
+   * 閉じている間の書きかけ（元の指紋 draftBase）を、ほかで変わったとして戻した: その後の後からの書き込み（当て直せなければ null）。
+   * 当てると書きかけの元がいまのファイルになり、⌘S が 409 にならない
+   */
+  restore(note: NoteRef, draftBase: string): Promise<NotePatch | null>;
 }
 
 export const noteAddons = definePoint<NoteAddon>("noteAddons", { key: () => "addon" });
 
 const NO_STATE: NoteAddonState = { lock: null, playBlock: null };
-const NO_ADDON: NoteAddon = { SectionTool: () => null, Banner: () => null, useNote: () => NO_STATE, settled: () => {} };
+const NO_ADDON: NoteAddon = { SectionTool: () => null, Banner: () => null, useNote: () => NO_STATE, settled: () => {}, restore: async () => null };
 
 /** 登録された実装（登録は描く前に済んでいて、あとで変わらない。hook の名前にしない理由は files の filesGit.ts の filesGitImpl） */
 export const noteAddonImpl = (): NoteAddon => noteAddons.items()[0] ?? NO_ADDON;

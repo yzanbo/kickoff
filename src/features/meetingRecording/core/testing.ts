@@ -1,6 +1,6 @@
 // 会議の録音のテストの補助（区切りのファイルを作る・録音のコマンドの偽物）。テストからだけ使う
 import type { RecorderEvent, RecorderRequest, RecorderState } from "@shared/meetingRecording/recorderProtocol";
-import type { MeetingRecordingApp, MeetingRecordingSpawnRequest, MeetingRecordingSpawnResult } from "@shared/meetingRecording/types";
+import type { MeetingRecordingApp, MeetingRecordingMenuPlace, MeetingRecordingPlace, MeetingRecordingSpawnRequest, MeetingRecordingSpawnResult } from "@shared/meetingRecording/types";
 import type { DiarizeRequest } from "./helpers";
 import type { MeetingRecordingEnv } from "./index";
 import type { RecorderHandlers } from "./recorderClient";
@@ -22,6 +22,10 @@ export function fakeMeetingRecording() {
     busy: [] as boolean[],
     notices: [] as { title: string; body: string }[],
     pressKey: () => {},
+    /** メニューバーで置き場所を選ぶ */
+    startAt: (_place: MeetingRecordingPlace) => {},
+    /** メニューバーに送った置き場所の並び（送るたびに足す） */
+    places: [] as MeetingRecordingMenuPlace[][],
     diarized: [] as DiarizeRequest[],
     turns: { 0: [], 1: [] } as Record<number, DiarTurn[]>,
     diarizeError: null as string | null,
@@ -50,6 +54,8 @@ export function fakeMeetingRecording() {
                 return fake.spawnResult;
               },
               onKeyPressed: (fn) => void (fake.pressKey = fn),
+              onStartAt: (fn) => void (fake.startAt = fn),
+              setPlaces: (places) => void fake.places.push(places),
               setBusy: (busy) => void fake.busy.push(busy),
               notify: (title, body) => void fake.notices.push({ title, body }),
             },

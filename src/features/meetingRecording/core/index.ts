@@ -2,7 +2,8 @@
 import os from "node:os";
 import path from "node:path";
 import { errorMessage } from "@shared/foundation/errors";
-import { MEETING_RECORDING_DATA_FOLDER, type MeetingRecordingApp, type MeetingRecordingSpeakers } from "@shared/meetingRecording/types";
+import { menuPlaces } from "@shared/meetingRecording/places";
+import { MEETING_RECORDING_DATA_FOLDER, type MeetingRecordingApp, type MeetingRecordingPlace, type MeetingRecordingSpeakers } from "@shared/meetingRecording/types";
 import type { Project } from "@shared/projects/types";
 import type { CoreFeature } from "@/foundation/core/feature";
 import type { Kernel } from "@/foundation/core/kernel";
@@ -30,6 +31,8 @@ export interface MeetingRecordingDeps {
   notes: Pick<NotesApi, "areaFiles" | "commonProject" | "addWriteHold" | "addSaveMerge">;
   guard: Pick<GuardApi, "addProtectedPid" | "removeProtectedPid">;
   project(id: number): Project | undefined;
+  /** プロジェクトの一覧（メニューバーの「会議の録音を始める」に並べる） */
+  projects(): Project[];
 }
 
 /** 本物とテストで違うもの（省けば本物） */
@@ -136,15 +139,31 @@ export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, en
     return summaryOf(updated ?? row).speakers!;
   }
 
-  // ほかのアプリの上でも効くキー: 前回の置き場所（AI に見せない欄は除く）と音で、聞かずに録り始める
+  // ほかのアプリの上でも効くキー・メニューバーの置き場所: 前回の音で、聞かずに録り始める（キーは前回の置き場所。AI に見せない欄は除く）
   const listApps = env.listApps ?? helperApps(env.recorderHelper ?? null);
-
+  const fail = (why: string) => env.host?.notify("会議の録音を始められませんでした", why);
+  const startAt = (place: MeetingRecordingPlace) => {
+    session.start({ place, source: k.settings.get().meeting_recording_last_source ?? { kind: "none" } }).catch((e: unknown) => fail(errorMessage(e)));
+  };
   env.host?.onKeyPressed(() => {
-    const s = k.settings.get();
-    const place = s.meeting_recording_last_place;
-    const fail = (why: string) => env.host?.notify("会議の録音を始められませんでした", why);
+    const place = k.settings.get().meeting_recording_last_place;
     if (!place || place.kind === "hidden") return fail("メニューバーの Kickoff の「会議の録音を始める」から置き場所を選んでください");
-    session.start({ place, source: s.meeting_recording_last_source ?? { kind: "none" } }).catch((e: unknown) => fail(errorMessage(e)));
+    startAt(place);
+  });
+  env.host?.onStartAt(startAt);
+
+  // メニューバーに並べる置き場所（プロジェクトと前回の置き場所が変わったときだけ送る。メインは名前を持たないので、呼び名もここで付ける）
+  let lastPlaces = "";
+  const reportPlaces = () => {
+    if (!env.host || !support.record) return;
+    const places = menuPlaces({ projects: deps.projects(), common: deps.notes.commonProject() !== null, last: k.settings.get().meeting_recording_last_place });
+    const text = JSON.stringify(places);
+    if (text === lastPlaces) return;
+    lastPlaces = text;
+    env.host.setPlaces(places);
+  };
+  k.bus.subscribe((e) => {
+    if (e.type === "project" || e.type === "project_deleted" || e.type === "settings") reportPlaces();
   });
 
   return {
@@ -170,9 +189,16 @@ export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, en
           const project = deps.project(body.project_id);
           if (project) writer.settle(placeOfNote(project, body.area), body.path, body.fingerprint);
         },
+        opsAfter: (q) => {
+          const project = deps.project(q.project_id);
+          return project ? writer.after(placeOfNote(project, q.area), q.path, q.fingerprint) : { ops: null, to: null };
+        },
       }),
     ],
-    start: () => void session.resume().then(refreshHeld, (e: unknown) => k.log.warn("会議の録音の続きを流せませんでした", e)),
+    start: () => {
+      reportPlaces();
+      void session.resume().then(refreshHeld, (e: unknown) => k.log.warn("会議の録音の続きを流せませんでした", e));
+    },
     stop: () => session.close(),
   };
 }

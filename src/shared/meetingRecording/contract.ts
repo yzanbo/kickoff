@@ -1,6 +1,7 @@
 // 会議の録音の取り決め（ルートは src/features/meetingRecording/core/routes/meetingRecording.ts）。どれも端末には開かない
 import { empty, route, type Contract } from "@shared/foundation/contract";
 import type { NoteArea } from "@shared/notes/areas";
+import type { MeetingNoteOp } from "./noteOps";
 import type { MeetingRecordingApp, MeetingRecordingSpeakers, MeetingRecordingStartRequest, MeetingRecordingStatus, MeetingRecordingSummary } from "./types";
 
 export const meetingRecordingContract = {
@@ -25,6 +26,11 @@ export const meetingRecordingContract = {
   "PUT /api/meeting-recordings/:recordingId/speakers": route<{ names: Record<string, string> }, MeetingRecordingSpeakers>(),
   /** 話者を分け直す（counts は側ごとの人数。null は任せる。人数を入れた側は pyannote で分ける。録音中・分けている間は 409） */
   "POST /api/meeting-recordings/:recordingId/diarize": route<{ counts: { mic: number | null; app: number | null } }, MeetingRecordingSummary>({ status: 202 }),
+  /**
+   * 閉じている間の書きかけ（元の指紋 fingerprint）に当て直す後からの書き込み: その指紋より後の操作と、当てたあとのファイルの指紋 to
+   * （録音のノートでない・指紋のつながりが分からなければ ops は null）。画面はノートを開いて書きかけを戻したときに読む
+   */
+  "GET /api/meeting-recording/ops-after": route<never, { ops: MeetingNoteOp[] | null; to: string | null }, { project_id: number; area: NoteArea; path: string; fingerprint: string }>(),
   /**
    * 画面がそのノートの書きかけを保存した・捨てた（fingerprint は残っている書きかけの元の指紋。なければ null）。
    * それより古い後からの書き込みの操作を消す（書きかけに当て直す分は要らなくなったため）

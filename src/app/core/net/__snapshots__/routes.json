@@ -220,6 +220,10 @@
     "device": "none"
   },
   {
+    "route": "GET /api/meeting-recording/ops-after",
+    "device": "none"
+  },
+  {
     "route": "GET /api/meeting-recordings/:recordingId",
     "device": "none"
   },

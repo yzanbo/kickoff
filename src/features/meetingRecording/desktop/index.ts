@@ -4,7 +4,12 @@ import path from "node:path";
 import { app, dialog } from "electron";
 import { errorMessage } from "@shared/foundation/errors";
 import { meetingRecordingHotkeyOf } from "@shared/meetingRecording/hotkey";
-import { MEETING_RECORDING_DATA_FOLDER, type MeetingRecordingSpawnRequest, type MeetingRecordingSpawnResult } from "@shared/meetingRecording/types";
+import {
+  MEETING_RECORDING_DATA_FOLDER,
+  type MeetingRecordingMenuPlace,
+  type MeetingRecordingSpawnRequest,
+  type MeetingRecordingSpawnResult,
+} from "@shared/meetingRecording/types";
 import type { MenubarHelperMenuItem } from "@shared/notifications/menubarHelper";
 import { systemClock, type TimerHandle } from "@/foundation/core/clock";
 import type { CoreProcess } from "@/foundation/desktop/app/coreProcess";
@@ -14,7 +19,7 @@ import type { QuitReason } from "@/foundation/desktop/app/quitConfirm";
 import { startupLog } from "@/foundation/desktop/app/startupLog";
 import { defineDesktopPart } from "@/foundation/desktop/parts";
 import { createHotkey } from "./hotkey";
-import { RECORDING_MENU_IDS, recordingMenuItems, TRANSCRIPTION_STOPPED_TEXT } from "./menuModel";
+import { RECORDING_MENU_IDS, recordingMenuItems, startKeyOf, TRANSCRIPTION_STOPPED_TEXT } from "./menuModel";
 import { createRecorderLink, type RecorderLink } from "./recorderLink";
 import { launchRecorder, recorderFailure } from "./recorderLauncher";
 import { elapsedOf, recorderQuitAction, recordingQuitQuestion, spawnErrorText, type RecorderSession } from "./recorderModel";
@@ -38,6 +43,8 @@ export function createMeetingRecordingDesktop() {
   let place: { id: string; label: string } | null = null;
   /** コアが止まって作り直されない（起動のときに起こせなかったときも） */
   let coreDown = false;
+  /** メニューバーの「会議の録音を始める」に並べる置き場所（コアが送る。届くまでは空 = 出さない） */
+  let places: MeetingRecordingMenuPlace[] = [];
   /** 録り始めさせない理由（アプリの中の更新を入れ始めた。null = 始められる） */
   let startBlock: string | null = null;
   let spawning = false;
@@ -169,6 +176,10 @@ export function createMeetingRecordingDesktop() {
         changed();
       });
       next.on("meetingRecording.notice", (n) => notifyFromMain(n.title, n.body));
+      next.on("meetingRecording.places", (value) => {
+        places = value;
+        menubarChanged();
+      });
       next.onState((state) => {
         if (state === "failed" && coreBusy) {
           coreBusy = false;
@@ -186,11 +197,14 @@ export function createMeetingRecordingDesktop() {
       source: "meetingRecording",
       items: (): MenubarHelperMenuItem[] => {
         const s = session();
-        return recordingMenuItems({ session: s, now: systemClock.now(), place: s && place?.id === s.id ? place.label : null, coreDown });
+        return recordingMenuItems({ session: s, now: systemClock.now(), place: s && place?.id === s.id ? place.label : null, coreDown, spawning, places });
       },
       select(id: string) {
-        if (id === RECORDING_MENU_IDS.stop) requestStop();
-        else if (id === RECORDING_MENU_IDS.continue) link?.send({ type: "continue" });
+        if (id === RECORDING_MENU_IDS.stop) return requestStop();
+        if (id === RECORDING_MENU_IDS.continue) return void link?.send({ type: "continue" });
+        // 置き場所を選んだ: 始めるかの判断（音・方法の準備）はコア。できなければコアが Mac の通知で知らせる
+        const chosen = places.find((p) => p.key === startKeyOf(id));
+        if (chosen && !session() && !spawning) core?.emit("meetingRecording.startAt", chosen.place);
       },
       watch(fn: () => void) {
         menubarChanged = fn;

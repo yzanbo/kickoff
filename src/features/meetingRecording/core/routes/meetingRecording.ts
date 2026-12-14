@@ -1,6 +1,7 @@
 // 会議の録音のルート（取り決めは @shared/meetingRecording/contract.ts）
 import { z } from "zod";
 import { meetingRecordingContract } from "@shared/meetingRecording/contract";
+import type { MeetingNoteOp } from "@shared/meetingRecording/noteOps";
 import type { MeetingRecordingApp, MeetingRecordingSpeakers, MeetingRecordingSummary } from "@shared/meetingRecording/types";
 import { NOTE_AREAS } from "@shared/notes/areas";
 import { idParam, implement } from "@/foundation/core/http/implement";
@@ -25,6 +26,7 @@ export interface MeetingRecordingRouteDeps {
   setNames(row: RecordingRow, names: Record<string, string>): Promise<MeetingRecordingSpeakers>;
   rediarize(row: RecordingRow, counts: { mic: number | null; app: number | null }): MeetingRecordingSummary;
   settled(body: { project_id: number; area: (typeof NOTE_AREAS)[number]; path: string; fingerprint: string | null }): void;
+  opsAfter(q: { project_id: number; area: (typeof NOTE_AREAS)[number]; path: string; fingerprint: string }): { ops: MeetingNoteOp[] | null; to: string | null };
 }
 
 export function meetingRecordingRoutes(d: MeetingRecordingRouteDeps) {
@@ -38,6 +40,10 @@ export function meetingRecordingRoutes(d: MeetingRecordingRouteDeps) {
     "GET /api/meeting-recording/of-note": {
       query: z.object({ project_id: z.coerce.number().int().positive(), area: z.enum(NOTE_AREAS), path: z.string().min(1).max(1000) }),
       run: ({ query }) => d.ofNote(query),
+    },
+    "GET /api/meeting-recording/ops-after": {
+      query: z.object({ project_id: z.coerce.number().int().positive(), area: z.enum(NOTE_AREAS), path: z.string().min(1).max(1000), fingerprint: z.string().min(1).max(200) }),
+      run: ({ query }) => d.opsAfter(query),
     },
     "GET /api/meeting-recordings/:recordingId": { run: ({ recordingId }) => summaryOf(recordingId) },
     "PUT /api/meeting-recordings/:recordingId/speakers": {

@@ -3,18 +3,20 @@
 import "./ShortcutSettings.css";
 import { useEffect, useRef, useState } from "react";
 import { commands, resetAllKeys, useKeyOverrides } from "@/foundation/ui/commands";
+import { useAppSettings } from "@/foundation/ui/settings/appSettings";
 import { confirm } from "@/foundation/ui/kit/ask";
 import { Highlight } from "@/foundation/ui/kit/Highlight";
 import { revealElement } from "@/foundation/ui/kit/reveal";
 import { tipProps } from "@/foundation/ui/kit/HoverTip";
 import type { ShortcutSearchTarget } from "@shared/settings/shortcutQuery";
-import type { SettingsPartProps } from "@/features/settings/ui/points";
+import { globalKeyRows, type SettingsPartProps } from "@/features/settings/ui/points";
 import { SettingsMark } from "@/features/settings/ui/SettingsItems";
 import { EditorKeyGroups, useEditorKeyLists } from "./EditorKeyGroups";
 import { editorKeyRowsOf } from "./editorKeysModel";
 import { ShortcutRow } from "./ShortcutRow";
 import { ShortcutSearch } from "./ShortcutSearch";
-import { allShortcutGroups, filterShortcutGroups } from "./shortcutsModel";
+import { GlobalKeyGroup } from "./GlobalKeyGroup";
+import { allShortcutGroups, filterShortcutGroups, globalKeyGroup } from "./shortcutsModel";
 import { useShortcutFile } from "./useShortcutFile";
 import { EDITOR_KEYS_ITEM_NAME, SHORTCUT_EXPORT_ITEM_NAME, SHORTCUT_IMPORT_ITEM_NAME, SHORTCUT_RESET_ALL_ITEM_NAME, SHORTCUT_SEARCH_ITEM_NAME } from "@shared/settings/settingsNames";
 
@@ -43,6 +45,8 @@ export function ShortcutSettings({ focus }: SettingsPartProps) {
   const all = allShortcutGroups(entries, overrides);
   const editorKeys = useEditorKeyLists();
   const groups = filterShortcutGroups(all, query, target);
+  // ほかのアプリの上でも効くキー（値はアプリの設定。キーの登録の一覧の外なので、まとまりの下に別に並べる）
+  const global = globalKeyGroup(globalKeyRows.items(), useAppSettings().data ?? null, query, target);
   // 既定から変えている操作の数（どの項目も、どれか 1 つのまとまりにちょうど 1 回並ぶ）
   const changed = all.reduce((count, group) => count + group.rows.filter((row) => row.changed).length, 0);
   // hook が返す ref（input）は分けて受ける（まとめた値を描く中で読むと、React Compiler が ref を読むとみなして最適化をやめる）
@@ -114,7 +118,7 @@ export function ShortcutSettings({ focus }: SettingsPartProps) {
       <p className="shortcut-announce" role="status">
         {Object.values(notices).flat().join("。") || result}
       </p>
-      {groups.length === 0 && !(editorKeys ?? []).some((item) => editorKeyRowsOf(item, entries, overrides, query, target).length > 0) && <p className="empty-note">「{query}」に合うショートカットはありません。{EMPTY_HINTS[target]}</p>}
+      {groups.length === 0 && !global && !(editorKeys ?? []).some((item) => editorKeyRowsOf(item, entries, overrides, query, target).length > 0) && <p className="empty-note">「{query}」に合うショートカットはありません。{EMPTY_HINTS[target]}</p>}
       {groups.map((group) => (
         <section key={group.category} className="shortcut-group" aria-label={group.label}>
           <h3 className="shortcut-group-title">
@@ -136,6 +140,7 @@ export function ShortcutSettings({ focus }: SettingsPartProps) {
           </ul>
         </section>
       ))}
+      {global && <GlobalKeyGroup group={global} />}
       <SettingsMark id={EDITOR_KEYS_ITEM_NAME.id}>
         <EditorKeyGroups loaded={editorKeys} entries={entries} overrides={overrides} query={query} target={target} />
       </SettingsMark>

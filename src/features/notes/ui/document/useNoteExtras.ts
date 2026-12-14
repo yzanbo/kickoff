@@ -1,9 +1,13 @@
 // 開いたノートに登録先（noteAddons。会議の録音）が足すものと、音声の時刻のリンクの再生: いま書かせない理由・後からの書き込みを開いている編集に当てる・
 // 再生のバーで鳴らす所と、鳴っている発言の行の印
-import { useState, type RefObject } from "react";
+import { useEffect, useEffectEvent, useState, type RefObject } from "react";
 import type { NoteArea } from "@shared/notes/areas";
+import type { DocumentFile, DocumentStatus } from "@/foundation/ui/document/documentState";
 import { alert } from "@/foundation/ui/kit/ask";
+import { readSetting } from "@/foundation/ui/storage";
 import { noteAddonImpl, useNoteAddon, type NotePatch } from "@/features/notes/ui/noteAddons";
+import { noteDocKey } from "@/features/notes/ui/noteLeave";
+import { storage } from "@/features/notes/ui/storage";
 import type { NoteEditorHandle } from "./NoteEditor";
 import type { NoteAudioPlay } from "./NoteAudioBar";
 import { playingLineOf, type AudioMoment } from "./noteAudioModel";
@@ -13,8 +17,14 @@ interface Options {
   area: NoteArea;
   path: string;
   editor: RefObject<NoteEditorHandle | null>;
-  /** 開いている文書（後からの書き込みを保存の元と書きかけに当てる・鳴っている行を探す） */
-  doc: { rebase(edit: (text: string) => string, from: string | null, to: string): string | null; text(): string | null };
+  /** 開いている文書（後からの書き込みを保存の元と書きかけに当てる・鳴っている行を探す・開いたときに戻した書きかけを見る） */
+  doc: {
+    rebase(edit: (text: string) => string, from: string | null, to: string): string | null;
+    text(): string | null;
+    status: DocumentStatus;
+    base: DocumentFile | null;
+    revision: number;
+  };
 }
 
 export function useNoteExtras({ projectId, area, path, editor, doc }: Options) {
@@ -28,6 +38,16 @@ export function useNoteExtras({ projectId, area, path, editor, doc }: Options) {
     noteAddonImpl().settled(note, patch.to);
   };
   const state = useNoteAddon(note, onPatch);
+  // 開いて書きかけを戻したら（revision が増える）、ほかで変わっていて conflict なら、閉じている間の後からの書き込みを当て直してもらう。
+  // 戻したばかりの書きかけは、書き始めるまで（DRAFT_DELAY_MS より前は）閉じたときの元の指紋のまま残っている
+  const restore = useEffectEvent(() => {
+    const draftBase = doc.status === "conflict" && doc.base ? readSetting(storage.settings.draft(noteDocKey(projectId, area, path)))?.hash : undefined;
+    if (!draftBase || draftBase === doc.base?.hash) return;
+    void noteAddonImpl()
+      .restore(note, draftBase)
+      .then((patch) => patch && onPatch(patch));
+  });
+  useEffect(() => restore(), [doc.revision]);
   /** 鳴らす（録音中など鳴らせないときは理由を出す） */
   const play = (at: AudioMoment) => {
     if (state.playBlock) return void alert("まだ鳴らせません", state.playBlock);

@@ -3,6 +3,7 @@
 // 宣言はその値を広げて書く（⌘K・AI の探すツールも同じ名前を読む）
 import type { LucideIcon } from "lucide-react";
 import type { ComponentType } from "react";
+import type { AppSettings } from "@shared/foundation/contract/settings";
 import { shownInCommon, type SettingsItemName, type SettingsScope, type SettingsSectionName } from "@shared/settings/settingsNames";
 import type { KeyCombo } from "@/foundation/ui/commands";
 import { definePoint } from "@/foundation/ui/points";
@@ -107,3 +108,19 @@ export interface EditorKeyList {
 }
 
 export const editorKeyLists = definePoint<EditorKeyList>("editorKeyLists", { key: (l) => l.id, order: (a, b) => a.order - b.order });
+
+/**
+ * ショートカットの一覧に載せる、ほかのアプリの上でも効くキー（メインが OS に登録するのでキーの登録の一覧の外。値は持ち主の機能のアプリの設定にあり、
+ * 一覧の行は同じ値を読み書きするだけ。上の機能が入れる）。keyLabels はいまのキーの表示（キーで探すとき・AI の list_shortcuts。設定が届く前は呼ばない）、
+ * defaultKeyLabels は既定のキーの表示、Keys は行の右のキーの欄（いまのキー・変える・既定に戻す）
+ */
+export interface GlobalKeyRowDef {
+  id: string;
+  title: string;
+  order: number;
+  keyLabels(settings: AppSettings): readonly string[];
+  defaultKeyLabels(): readonly string[];
+  Keys: ComponentType;
+}
+
+export const globalKeyRows = definePoint<GlobalKeyRowDef>("globalKeyRows", { key: (r) => r.id, order: (a, b) => a.order - b.order });

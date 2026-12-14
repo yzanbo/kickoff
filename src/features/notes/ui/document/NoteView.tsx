@@ -249,9 +249,10 @@ function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, a
               <Suspense fallback={<p className="muted small note-message">編集の準備中…</p>}>
                 {!diagram && (
                   <NoteEditor
-                    // 書かせない間（会議の録音中）が変わったら作り直す（見るだけかは作るときだけ読む）
+                    // 書かせない間（会議の録音中）が変わったら作り直す（見るだけかは作るときだけ読む）。作り直す・遅れて作るときは、
+                    // 書き始めの中身でなくいまの中身から（その間に後からの書き込みを当てていても、古い中身に戻さない）
                     key={`${path}:${doc.revision}:${readOnly ? "view" : "edit"}`}
-                    initialValue={viewer === "drawio" ? (doc.text() ?? doc.initial) : doc.initial}
+                    initialValue={doc.text() ?? doc.initial}
                     kind={kind}
                     preview={view === "preview"}
                     hidden={page || table}

@@ -3,12 +3,11 @@
 アプリの設定のダイアログ `SettingsDialog`（`openSettings(section)`。開いていればその節へ）と、設定の値の宣言の束ね。受け入れ: `docs/features.md` の `SET-`。
 
 ## 地図
-- `ui/points.ts`: 拡張点 `settingsSections`・`settingsItems`（`scope` は `app` か `project`（`ProjectEditDialog`）。共通に出すのは `common: true`）・節の外の場所 `settingsSlots`（updates）・見せた節を受ける `settingsWatchers`（projects が ⌘K へ）・エディタの専用のキー `editorKeyLists`（files・notes）
+- `ui/points.ts`: 拡張点 `settingsSections`・`settingsItems`（`scope` は `app` か `project`。共通に出すのは `common: true`）・節の外の場所 `settingsSlots`（updates）・見せた節を受ける `settingsWatchers`（projects が ⌘K へ）・エディタの専用のキー `editorKeyLists`（files・notes）・ほかのアプリの上でも効くキー `globalKeyRows`（meetingRecording）
 - `ui/SettingsItems.tsx`: 欄を並べる `SettingsItems`・目印 `SettingsMark`・指した項目を見せる `useSettingsFocus`・見せた節の知らせ `SettingsShown`
-- 設定の店 `useAppSettings` は土台の `@/foundation/ui/settings/appSettings.ts`
-- 節と欄の部品は各機能の `ui/settings/`
+- 設定の店は土台の `useAppSettings`。節と欄の部品は各機能の `ui/settings/`
 - `ui/shortcuts/`: 「ショートカット」の節 `ShortcutSettings`（行・キーを覚える欄 `KeyCaptureField`・探す欄・エディタのキー・書き出し / 読み込み・計算 `*Model.ts`・コアへの知らせ `report.ts`）。まとまりと並び `layout.ts`。その行を開く `openShortcutRow`。⌘/ は `ui/commands.ts`
-- `core/`: AI の `list_shortcuts`（知らされた一覧を覚えるだけ。絞り方は探す欄と同じ `@shared/settings/shortcutQuery.ts`）
+- `core/`: AI の `list_shortcuts`（知らされた一覧を覚えるだけ。絞り方は探す欄と同じ `shortcutQuery`）
 - 値の表 `@shared/<機能>/settings.ts`（`setting({ default })`）・PUT の zod は機能の `core/settings.ts`（`defineSettingSchemas`。漏れは型検査で落ちる）。束ね `@/app/shared/settings.ts`・`@/app/core/settings.ts`
 
 ## 決まり

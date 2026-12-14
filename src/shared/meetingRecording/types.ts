@@ -32,6 +32,13 @@ export const MEETING_RECORDING_LANGUAGE_LABELS: Record<MeetingRecordingLanguage,
  */
 export type MeetingRecordingPlace = { kind: "notes" | "hidden"; project_id: number } | { kind: "common" };
 
+/** メニューバーの「会議の録音を始める」の入れ子のメニューの 1 行（コアが並べてメインへ送る。key は選んだ行を見分ける ID） */
+export interface MeetingRecordingMenuPlace {
+  key: string;
+  label: string;
+  place: MeetingRecordingPlace;
+}
+
 /** 録る音に選べるアプリ（いま動いている、Dock に出るアプリ。name は画面に出す名前） */
 export interface MeetingRecordingApp {
   bundle_id: string;

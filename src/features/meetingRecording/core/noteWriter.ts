@@ -96,6 +96,17 @@ export function createNoteWriter(d: NoteWriterDeps) {
       }
       return null;
     },
+    /** 閉じている間の書きかけ（元の指紋 base）に当て直す操作と、当てたあとのファイルの指紋（つながりが分からなければ ops は null） */
+    after(place: MeetingRecordingPlace, notePath: string, base: string): { ops: MeetingNoteOp[] | null; to: string | null } {
+      for (const row of d.store.ofNote(place, notePath)) {
+        const stored = d.store.ops.of(row.id);
+        const ops = opsAfter(stored, base);
+        // ノートが消えていて書けなかった操作のあとは、当てたあとのファイルがない
+        const last = stored.at(-1)?.fingerprint ?? null;
+        if (ops) return { ops, to: last === MISSING ? null : last };
+      }
+      return { ops: null, to: null };
+    },
     /** 書きかけを保存した・捨てた: 残る書きかけの元の指紋より前の操作を消す（null = 書きかけがない。いちばん新しい操作だけを残す） */
     settle(place: MeetingRecordingPlace, notePath: string, fingerprint: string | null): void {
       for (const row of d.store.ofNote(place, notePath)) {
