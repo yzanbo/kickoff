@@ -1,0 +1,8 @@
+/* ==== 設定の「会議の録音を始める・止めるキー」（HotkeyField）: いまのキーとボタンを横に並べる ==== */
+@layer feature {
+  .meeting-recording-hotkey {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+}

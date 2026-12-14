@@ -37,7 +37,7 @@ test("設定の画面: アプリの節 20 がいまの並びで重ならず、�
     "app:notes": "notes.saveDir@0 notes.commonDir@1 notes.confirmTrash@2",
     "app:links": "remoteImages.linkOpenIn@0 remoteImages.externalBrowser@1 remoteImages.trustedDomains@2",
     "app:voice": "voice.enabled@0 voice.provider@1 voice.language@2 voice.localSetup@3 voice.macosSetup@4 voice.openaiSetup@5 voice.speech@6",
-    "app:meetingRecording": "meetingRecording.method@0 meetingRecording.language@1 meetingRecording.localSetup@2 meetingRecording.macosSetup@3",
+    "app:meetingRecording": "meetingRecording.method@0 meetingRecording.language@1 meetingRecording.localSetup@2 meetingRecording.macosSetup@3 meetingRecording.hotkey@4 meetingRecording.licenses@5",
     "app:notifications": "notifications.desktop@0 notifications.dockBadge@1 notifications.test@2 notifications.menubarCounts@3 notifications.menubarOrder@4",
     "app:terminal": "terminal.externalApp@0",
     "app:browser": "browser.addedExtensions@0 browser.knownExtensions@1 browser.extensionFolder@2",

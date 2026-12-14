@@ -1,7 +1,7 @@
 // 会議の録音の取り決め（ルートは src/features/meetingRecording/core/routes/meetingRecording.ts）。どれも端末には開かない
 import { empty, route, type Contract } from "@shared/foundation/contract";
 import type { NoteArea } from "@shared/notes/areas";
-import type { MeetingRecordingSpeakers, MeetingRecordingStartRequest, MeetingRecordingStatus, MeetingRecordingSummary } from "./types";
+import type { MeetingRecordingApp, MeetingRecordingSpeakers, MeetingRecordingStartRequest, MeetingRecordingStatus, MeetingRecordingSummary } from "./types";
 
 export const meetingRecordingContract = {
   /** 会議の録音の状態（使えるか・設定の方法・言語・モデルで録り始められるか・いまの録音） */
@@ -15,6 +15,10 @@ export const meetingRecordingContract = {
   "POST /api/meeting-recording/stop": empty(),
   /** 止め忘れ・会議の終わりの問いに「続ける」と答える（録っていなければ 409） */
   "POST /api/meeting-recording/continue": empty(),
+  /** 録る音に選べるアプリ（いま動いているアプリ。録音のコマンドに聞く。聞けなければ空） */
+  "GET /api/meeting-recording/apps": route<never, { apps: MeetingRecordingApp[] }>(),
+  /** そのノートを書いた録音（録音のノートでなければ recording は null。ノートの上の行・話者の名前の欄が読む） */
+  "GET /api/meeting-recording/of-note": route<never, { recording: MeetingRecordingSummary | null }, { project_id: number; area: NoteArea; path: string }>(),
   /** 録音 1 回の様子 */
   "GET /api/meeting-recordings/:recordingId": route<never, MeetingRecordingSummary>(),
   /** 話者に名前を付ける（names は 話者 1 → 名前。空の名前は外す。ノートの「話者 1: 」を名前に置き換える。分けていなければ 409） */

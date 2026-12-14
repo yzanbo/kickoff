@@ -100,6 +100,8 @@ export const SHORTCUT_LAYOUT: Record<ShortcutCategory, readonly string[]> = {
     ...dirs("notes", ["sheetUp", "sheetDown", "sheetLeft", "sheetRight", "sheetEdit", "sheetClear", "sheetCommitDown", "sheetCommitRight", "sheetCommitLeft", "sheetCancelEdit"]),
     "notes.clearSelection",
     "notes.planCreate",
+    "meetingRecording.start",
+    "meetingRecording.stop",
   ],
   files: [
     ...dirs("files", ["find", "findReplace", "toggleWrap", "clearSelection", "searchRerun", "searchOlder", "searchNewer", "searchReplaceAll"]),

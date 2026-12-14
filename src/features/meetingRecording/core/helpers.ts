@@ -2,6 +2,7 @@
 // どちらも Mac の中だけで動く（モデルは初めて分けるときに Hugging Face から落とし、データのフォルダの models/diarizer に置く）
 import { runCommand } from "@/foundation/core/system/exec";
 import { Invalid } from "@/foundation/core/errors";
+import type { MeetingRecordingApp } from "@shared/meetingRecording/types";
 import type { DiarTurn } from "./speakerModel";
 
 /** 話者分離の頼み（audio は左右の .m4a、channel は 0 = マイク・1 = アプリの音。speakers は人数（null は任せる = Sortformer、数なら pyannote）。mute は外す時間（ms）） */
@@ -65,4 +66,32 @@ export function helperMerge(helper: string | null): MergeSegments {
     if (typeof doc.audio !== "string" || typeof doc.duration_ms !== "number") throw new Invalid("音声のまとめの答えを読めません");
     return { audio: doc.audio, duration_ms: doc.duration_ms };
   };
+}
+
+/** アプリの一覧を待つ上限（NSWorkspace を読むだけなので、すぐ返る） */
+const APPS_TIMEOUT_MS = 10_000;
+
+/** kickoff-recorder apps の答え（{"apps":[{"bundle_id","name"}]}）を読む（形の合わない行は捨て、名前の順に並べる） */
+export function parseAppsOutput(stdout: string): MeetingRecordingApp[] {
+  const doc = JSON.parse(stdout) as { apps?: { bundle_id?: unknown; name?: unknown }[] };
+  const apps = (doc.apps ?? []).flatMap((a) => (typeof a.bundle_id === "string" && a.bundle_id && typeof a.name === "string" && a.name ? [{ bundle_id: a.bundle_id, name: a.name }] : []));
+  return apps.sort((a, b) => a.name.localeCompare(b.name, "ja"));
+}
+
+/** kickoff-recorder apps で、録る音に選べるアプリを聞く（コマンドがない・聞けなければ空。音を選ぶ画面は「Mac の音すべて」「なし」だけになる） */
+export function helperApps(helper: string | null): () => Promise<MeetingRecordingApp[]> {
+  return async () => {
+    if (!helper) return [];
+    return runCommand(helper, ["apps"], { timeout: APPS_TIMEOUT_MS }).then(parseAppsOutput, () => []);
+  };
+}
+
+/**
+ * Darwin のリリース（os.release()。null は Mac でない）から、この Mac で使えるもの。録音はプロセスのタップが入った macOS 14.2（Darwin 23.2）以上、
+ * 人数を入れて分け直す（pyannote の道）は macOS 14 で落ちる不具合があるので macOS 15（Darwin 24）以上
+ */
+export function macSupport(darwinRelease: string | null): { record: boolean; recount: boolean } {
+  const [major = 0, minor = 0] = (darwinRelease ?? "").split(".").map((n) => Number.parseInt(n, 10) || 0);
+  const atLeast = (m: number, n: number) => darwinRelease !== null && (major > m || (major === m && minor >= n));
+  return { record: atLeast(23, 2), recount: atLeast(24, 0) };
 }

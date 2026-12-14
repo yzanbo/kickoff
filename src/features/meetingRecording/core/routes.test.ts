@@ -21,7 +21,7 @@ test("状態: macOS の音声認識は、会議の録音の言語で確かめる
   const { call, api, voiceFake } = setup({ features: ["meetingRecording", "settings"] });
   await call("PUT", "/api/settings", { meeting_recording_method: "macos", meeting_recording_language: "en" });
   const ok = (await api("GET /api/meeting-recording")).body;
-  assert.deepEqual(ok, { available: true, ready: true, reason: null, current: null });
+  assert.deepEqual(ok, { available: true, can_recount: true, ready: true, reason: null, current: null });
   voiceFake.speech = { helper: true, available: true, locale: null, installed: false };
   const unsupported = (await api("GET /api/meeting-recording")).body;
   assert.equal(unsupported.ready, false);
@@ -49,4 +49,24 @@ test("接続の状態: 会議の録音中かを返す（まだ録らないので
   assert.equal((await withFeature.call("GET", "/api/status")).body.meeting_recording, false);
   const without = setup({ features: ["settings"] });
   assert.equal((await without.call("GET", "/api/status")).body.meeting_recording, false);
+});
+
+test("状態: macOS 14.2 より古い Mac では使えず、人数を入れて分け直すのは macOS 15 以上だけ", async () => {
+  const first = setup({ features: ["meetingRecording", "settings"] });
+  first.meetingRecordingFake.darwinRelease = "23.1.0";
+  first.meetingRecordingFake.apps = [{ bundle_id: "us.zoom.xos", name: "zoom.us" }];
+  const old = setup({ features: ["meetingRecording", "settings"], fakes: first });
+  const body = (await old.api("GET /api/meeting-recording")).body;
+  assert.equal(body.available, false);
+  assert.equal(body.can_recount, false);
+  assert.deepEqual((await old.api("GET /api/meeting-recording/apps")).body, { apps: [] });
+});
+
+test("アプリの一覧とノートの録音: 録る音に選べるアプリを返し、録音のノートでなければ recording は null", async () => {
+  const first = setup({ features: ["meetingRecording", "settings"] });
+  first.meetingRecordingFake.apps = [{ bundle_id: "us.zoom.xos", name: "zoom.us" }];
+  const s = setup({ features: ["meetingRecording", "settings"], fakes: first });
+  assert.deepEqual((await s.api("GET /api/meeting-recording/apps")).body, { apps: [{ bundle_id: "us.zoom.xos", name: "zoom.us" }] });
+  const none = await s.api("GET /api/meeting-recording/of-note", { query: { project_id: s.project.id, area: "notes", path: "a.md" } });
+  assert.deepEqual(none.body, { recording: null });
 });

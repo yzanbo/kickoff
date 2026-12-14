@@ -17,15 +17,20 @@ export function useCommandItems(enabled: boolean, query: string): PaletteRows {
   const items = listed.map(({ command: c, target }): PaletteItem => {
     const Icon = c.icon;
     // 右端にいまのキー（利用者が変えたキー・2 回押すキーも）を出し、「キーを付ける」でショートカットのこの行を開ける。照合は操作の名前だけ（相手の名前では探さない）
+    // 相手ごとに行を出す操作（detail を持つ相手）は、名前はそのままで右の薄い文を相手にし、相手の名前でも絞れる
+    const own = target?.detail !== undefined;
+    const id = target?.key ? `${c.id}:${target.key}` : c.id;
     return {
-      key: `cmd-${c.id}`,
-      label: target ? `${c.title}（${target.name}）` : c.title,
+      key: `cmd-${id}`,
+      label: target && !own ? `${c.title}（${target.name}）` : c.title,
       text: c.title,
       aliases: c.keywords?.split(/\s+/).filter(Boolean),
-      hint: c.group ?? "",
+      hint: (own ? target.detail : c.group) ?? "",
+      extras: own ? [target.name] : undefined,
       icon: Icon ? <Icon size={15} /> : null,
-      recent: { kind: "command", id: c.id, projectId: null },
-      keyCommand: c.id,
+      recent: { kind: "command", id, projectId: null },
+      // 相手ごとの行のキーは相手が決める（キーの登録の一覧の外のキーなので「キーを付ける」は出さない）
+      ...(own ? { keys: target.keys ? <kbd aria-hidden>{target.keys}</kbd> : null } : { keyCommand: c.id }),
       pickLabel: "実行",
       run: target ? target.run : () => void runCommand(c.id),
     };

@@ -8,7 +8,9 @@ import {
   type MeetingRecordingMethod,
 } from "@shared/meetingRecording/types";
 import {
+  MEETING_RECORDING_HOTKEY_ITEM_NAME,
   MEETING_RECORDING_LANGUAGE_ITEM_NAME,
+  MEETING_RECORDING_LICENSES_ITEM_NAME,
   MEETING_RECORDING_LOCAL_SETUP_ITEM_NAME,
   MEETING_RECORDING_MACOS_SETUP_ITEM_NAME,
   MEETING_RECORDING_METHOD_ITEM_NAME,
@@ -20,7 +22,10 @@ import { StatusDot } from "@/foundation/ui/kit/StatusDot";
 import { saveSettings, useAppSettings } from "@/foundation/ui/settings/appSettings";
 import { SettingsMark } from "@/features/settings/ui";
 import { useVoiceStatus, VoiceModelList } from "@/features/voice/ui";
+import { MEETING_RECORDING_LICENSES } from "@shared/meetingRecording/licenses";
+import { LicenseList } from "../LicenseList";
 import { useMeetingRecordingStatus } from "../store";
+import { HotkeyField } from "./HotkeyField";
 
 /** 方法ごとのひとこと（どちらもこの Mac の中で起こし、会議の音声を外に出さない） */
 const METHOD_HELP: Record<MeetingRecordingMethod, string> = {
@@ -92,6 +97,16 @@ export function MeetingRecordingSettings() {
         <StatusDot tone={status === undefined ? "pending" : status.ready ? "ok" : "ng"} />{" "}
         {status === undefined ? "確認中…" : status.ready ? "会議の録音を始められます。" : status.reason}
       </p>
+
+      <SettingsMark id={MEETING_RECORDING_HOTKEY_ITEM_NAME.id}>
+        <HotkeyField value={settings.meeting_recording_hotkey} onChange={(next) => apply({ meeting_recording_hotkey: next })} />
+      </SettingsMark>
+
+      <SettingsMark id={MEETING_RECORDING_LICENSES_ITEM_NAME.id}>
+        <Field as="div" label={MEETING_RECORDING_LICENSES_ITEM_NAME.label} help="話者分離のコマンドに入れている部品と、初めて使うときにこの Mac にダウンロードするモデルです。">
+          <LicenseList licenses={MEETING_RECORDING_LICENSES} />
+        </Field>
+      </SettingsMark>
     </section>
   );
 }

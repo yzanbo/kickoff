@@ -1,0 +1,8 @@
+/* ==== 録る音のメニュー（RecordButton）: 落とす前の案内の文は幅を決めて折り返す ==== */
+@layer feature {
+  .meeting-recording-sources-note {
+    max-width: 280px;
+    padding: 6px 10px;
+    font-size: var(--fs-12);
+  }
+}

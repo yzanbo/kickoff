@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { draftOf, freshAction, startDocument, statusAfterEdit } from "./documentState";
+import { draftOf, freshAction, rebaseDocument, startDocument, statusAfterEdit } from "./documentState";
 
 const file = { content: "本文", hash: "h1" };
 
@@ -27,4 +27,19 @@ test("freshAction: ほかで変わったら、書きかけがなければ読み�
 test("draftOf: 保存したものと同じなら残さない", () => {
   assert.equal(draftOf("本文", file), null);
   assert.deepEqual(draftOf("書きかけ", file), { text: "書きかけ", hash: "h1" });
+});
+
+test("rebaseDocument: 保存の元が当てる前か後の指紋のときだけ、元と書きかけに当てて元の指紋を新しくする。届いた中身がその指紋なら conflict を解く", () => {
+  const add = (t: string) => (t.includes("足した") ? t : `${t}\n足した`);
+  const clean = rebaseDocument({ base: file, text: "本文", status: "saved", loadedHash: "h1" }, add, "h1", "h2");
+  assert.deepEqual(clean, { base: { content: "本文\n足した", hash: "h2" }, text: "本文\n足した", status: "saved", changedOnDisk: false });
+  // 書きかけは残したまま当てる（繰り返しても二重にならない）
+  const dirty = rebaseDocument({ base: { content: "本文\n足した", hash: "h2" }, text: "直した本文\n足した", status: "dirty", loadedHash: "h2" }, add, "h1", "h2");
+  assert.equal(dirty?.text, "直した本文\n足した");
+  assert.equal(dirty?.status, "dirty");
+  // 先に外の変更の知らせで conflict になっていても、届いた中身がこの書き込みのあとなら解く
+  assert.equal(rebaseDocument({ base: file, text: "直した", status: "conflict", loadedHash: "h2" }, add, "h1", "h2")?.status, "dirty");
+  assert.equal(rebaseDocument({ base: file, text: "直した", status: "conflict", loadedHash: "h3" }, add, "h1", "h2")?.status, "conflict");
+  // 指紋のつながりが切れていれば当てない
+  assert.equal(rebaseDocument({ base: { content: "x", hash: "h9" }, text: "x", status: "saved", loadedHash: "h9" }, add, "h1", "h2"), null);
 });

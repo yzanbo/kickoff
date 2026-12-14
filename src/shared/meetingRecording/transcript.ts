@@ -9,6 +9,12 @@ export const TRANSCRIPT_HEADING = "## 文字起こし";
 /** 録音のノートを入れるフォルダ（ノートのフォルダから） */
 export const RECORDING_NOTE_FOLDER = "録音";
 
+/** ノートのフォルダからの音声のパス（ノートと同じフォルダ。コアの置き場と、画面の声の見本で同じ） */
+export function audioPathFor(notePath: string, audioName: string): string {
+  const dir = notePath.includes("/") ? notePath.slice(0, notePath.lastIndexOf("/") + 1) : "";
+  return `${dir}${audioName}`;
+}
+
 /** 経過のミリ秒を 0:12:30 の形にする（時は桁を詰めない） */
 export function formatClock(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000));

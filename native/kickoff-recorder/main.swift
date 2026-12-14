@@ -10,11 +10,13 @@
 //       区切りを 1 つの audio.m4a にまとめる（Mac の終了などで、まとめずに止めた録音を次に開いたときに）。結果を JSON で書く
 //   kickoff-recorder version
 //       話せるやり取りの形と状態のファイルの形を JSON で書く（Kickoff が起こす前に、話せる相手かを確かめる）
+//   kickoff-recorder apps
+//       録る音に選べるアプリ（いま動いている、Dock に出るアプリ）を JSON で書く（音を選ぶ画面の一覧）
 import AppKit
 import AVFoundation
 import Foundation
 
-let usage = "使い方: kickoff-recorder record --dir <フォルダ> --id <id> --source none|all|app:<バンドル ID> [--watch <パス>]… [--dev] [--timings 名前=秒,…] | merge <id のフォルダ> | version"
+let usage = "使い方: kickoff-recorder record --dir <フォルダ> --id <id> --source none|all|app:<バンドル ID> [--watch <パス>]… [--dev] [--timings 名前=秒,…] | merge <id のフォルダ> | version | apps"
 
 func printJson(_ value: [String: Any]) {
   if let line = jsonLine(value) { FileHandle.standardOutput.write(line) }
@@ -78,6 +80,16 @@ let arguments = CommandLine.arguments
 switch arguments.count > 1 ? arguments[1] : "" {
 case "version":
   printJson(["protocol": protocolVersion, "state_format": stateFormat])
+  exit(0)
+case "apps":
+  // Dock に出るアプリだけ（ブラウザなどが音を出す裏の補助のプロセスは、選んだアプリのタップが一緒に録るので並べない）
+  let apps = NSWorkspace.shared.runningApplications
+    .filter { $0.activationPolicy == .regular }
+    .compactMap { app -> [String: Any]? in
+      guard let id = app.bundleIdentifier, let name = app.localizedName else { return nil }
+      return ["bundle_id": id, "name": name]
+    }
+  printJson(["apps": apps])
   exit(0)
 case "merge":
   guard arguments.count == 3 else { fail(usage, nil) }

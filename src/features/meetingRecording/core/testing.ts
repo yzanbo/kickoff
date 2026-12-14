@@ -1,6 +1,6 @@
 // 会議の録音のテストの補助（区切りのファイルを作る・録音のコマンドの偽物）。テストからだけ使う
 import type { RecorderEvent, RecorderRequest, RecorderState } from "@shared/meetingRecording/recorderProtocol";
-import type { MeetingRecordingSpawnRequest, MeetingRecordingSpawnResult } from "@shared/meetingRecording/types";
+import type { MeetingRecordingApp, MeetingRecordingSpawnRequest, MeetingRecordingSpawnResult } from "@shared/meetingRecording/types";
 import type { DiarizeRequest } from "./helpers";
 import type { MeetingRecordingEnv } from "./index";
 import type { RecorderHandlers } from "./recorderClient";
@@ -26,6 +26,10 @@ export function fakeMeetingRecording() {
     turns: { 0: [], 1: [] } as Record<number, DiarTurn[]>,
     diarizeError: null as string | null,
     merged: [] as string[],
+    /** 録る音に選べるアプリ（録音のコマンドの apps の偽物） */
+    apps: [] as MeetingRecordingApp[],
+    /** Darwin のリリース（既定は macOS 15。人数を入れて分け直せる） */
+    darwinRelease: "24.0.0" as string | null,
     /** 録音のコマンドから知らせを送る（つないでいなければ何もしない） */
     emit: (event: RecorderEvent) => handlers?.onEvent(event),
     /** 録音のコマンドが終わった（ソケットが閉じた） */
@@ -59,6 +63,8 @@ export function fakeMeetingRecording() {
           if (fake.diarizeError) throw new Error(fake.diarizeError);
           return fake.turns[request.channel] ?? [];
         },
+        listApps: async () => fake.apps,
+        darwinRelease: fake.darwinRelease,
         merge: async (folder) => {
           fake.merged.push(folder);
           return { audio: "audio.m4a", duration_ms: 0 };

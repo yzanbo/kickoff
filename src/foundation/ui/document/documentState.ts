@@ -46,3 +46,22 @@ export function freshAction(base: DocumentFile, text: string, fresh: DocumentFil
 export function draftOf(text: string, base: DocumentFile): DocumentDraft | null {
   return text === base.content ? null : { text, hash: base.hash };
 }
+
+/**
+ * ほかで当てた書き込み（edit。繰り返しても同じ結果になる書き換え）を、開いている文書の保存の元と書きかけにも当てる。from は当てる前のファイルの指紋（分からなければ null）、
+ * to は当てたあとの指紋。保存の元が from か to のときだけ当てる（それ以外は null = 指紋のつながりが切れたので、外の変更の知らせに任せる）。
+ * 届いた中身（loadedHash）がこの書き込みのあとの指紋なら、ほかで変わったのはこの書き込みだけなので conflict を解く
+ */
+export function rebaseDocument(
+  doc: { base: DocumentFile; text: string; status: DocumentStatus; loadedHash: string | null },
+  edit: (text: string) => string,
+  from: string | null,
+  to: string,
+): { base: DocumentFile; text: string; status: DocumentStatus; changedOnDisk: boolean } | null {
+  if (doc.base.hash !== to && doc.base.hash !== from) return null;
+  const base = { content: edit(doc.base.content), hash: to };
+  const text = edit(doc.text);
+  const changedOnDisk = doc.status === "conflict" && doc.loadedHash !== null && doc.loadedHash !== to;
+  if (changedOnDisk || doc.status === "saving") return { base, text, status: doc.status, changedOnDisk };
+  return { base, text, status: text === base.content ? "saved" : "dirty", changedOnDisk };
+}

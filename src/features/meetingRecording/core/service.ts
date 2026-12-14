@@ -35,6 +35,8 @@ export interface RecordingSessionDeps {
   /** 録音のコマンドを守る pid に足す・外す（guard。自分を守る仕組みに止めさせない） */
   protectPid(pid: number, on: boolean): void;
   host: MeetingRecordingHost | null;
+  /** 人数を入れて分け直せる macOS か（status の can_recount） */
+  canRecount: boolean;
   connect: RecorderConnect;
   folder: string;
 }
@@ -151,7 +153,7 @@ export function createRecordingSession(d: RecordingSessionDeps) {
       const s = k.settings.get();
       const reason = await d.voice.timedUnreadyReason({ method: s.meeting_recording_method, language: s.meeting_recording_language, model: s.meeting_recording_model });
       const current = store.current();
-      return { available: d.host !== null, ready: reason === null, reason, current: current ? summaryOf(current) : null };
+      return { available: d.host !== null, can_recount: d.canRecount, ready: reason === null, reason, current: current ? summaryOf(current) : null };
     },
     /** 録り始める（録音は同時に 1 つ。準備が足りなければ録音のコマンドを起こさない） */
     async start(req: MeetingRecordingStartRequest): Promise<MeetingRecordingSummary> {

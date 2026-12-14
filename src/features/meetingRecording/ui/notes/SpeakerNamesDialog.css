@@ -1,0 +1,27 @@
+/* ==== 「話者の名前」の欄（SpeakerNamesDialog）: 話者ごとに番号・名前の欄・声の見本のボタンを 1 行に並べる ==== */
+@layer feature {
+  .meeting-recording-speakers {
+    display: grid;
+    gap: 6px;
+  }
+
+  .meeting-recording-speaker {
+    display: grid;
+    grid-template-columns: 6em 1fr auto;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .meeting-recording-recount {
+    display: grid;
+    gap: 6px;
+    margin: 12px 0 0;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+  }
+
+  .meeting-recording-recount > .btn {
+    justify-self: start;
+  }
+}

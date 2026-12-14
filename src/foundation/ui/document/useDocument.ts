@@ -4,7 +4,7 @@ import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
 import { useQuery, type QueryOptions } from "@/foundation/ui/query/useQuery";
 import { toError } from "@/foundation/ui/query/queryState";
 import { readSetting, writeSetting, type SettingFamily } from "@/foundation/ui/storage";
-import { draftOf, freshAction, startDocument, statusAfterEdit, type DocumentDraft, type DocumentFile, type DocumentStatus } from "./documentState";
+import { draftOf, freshAction, rebaseDocument, startDocument, statusAfterEdit, type DocumentDraft, type DocumentFile, type DocumentStatus } from "./documentState";
 import { notifyUnsavedChange, registerUnsaved, useUnsavedSurface, type UnsavedEntry } from "./unsaved";
 
 /** 文書の読み書きの API（ファイル・ノートが渡す。F は読んだ中身の形で、中身と指紋のほかを持ってよい） */
@@ -27,6 +27,8 @@ export interface UseDocumentOptions<F extends DocumentFile = DocumentFile> {
   refetchOnFocus?: boolean;
   /** 保存できたとき（どこから保存しても。⌘⇧S・閉じる前の確かめも） */
   onSaved?(): void;
+  /** 書きかけを捨てたとき（どこから捨てても。離れる前の確かめも） */
+  onDiscarded?(): void;
   /** 書きかけを保存に残す（ノートは残す・ファイルは渡さない＝残さない） */
   draft?: SettingFamily<DocumentDraft | null>;
   /** 未保存の登録簿に出す名前・置き場所（入れ物が UnsavedSurfaceContext で渡していればそちら） */
@@ -61,6 +63,8 @@ export interface DocumentState<F extends DocumentFile = DocumentFile> {
   reload(): Promise<void>;
   /** 書きかけを捨てる（書いたものを保存したものに戻し、残した書きかけも消す。閉じるときにまた残さない） */
   discard(): void;
+  /** ほかで当てた書き込みを保存の元と書きかけにも当てる（決まりは documentState の rebaseDocument。⌘S が 409 にならない）。当てたら新しい書きかけ、当てなければ null */
+  rebase(edit: (text: string) => string, from: string | null, to: string): string | null;
 }
 
 /** 書いたものを書きかけとして残すまで（ミリ秒。打つたびに書かない） */
@@ -84,6 +88,7 @@ export function useDocument<F extends DocumentFile = DocumentFile>({
   deps,
   refetchOnFocus = true,
   onSaved,
+  onDiscarded,
   draft,
   title,
   surface: ownSurface,
@@ -165,6 +170,7 @@ export function useDocument<F extends DocumentFile = DocumentFile>({
   }, [file]);
 
   const afterSave = useEffectEvent(() => onSaved?.());
+  const afterDiscard = useEffectEvent(() => onDiscarded?.());
   const save = async ({ force = false }: { force?: boolean } = {}): Promise<boolean> => {
     const now = current.current;
     const content = text.current;
@@ -205,7 +211,6 @@ export function useDocument<F extends DocumentFile = DocumentFile>({
     return true;
   };
   const saveNow = useEffectEvent(() => save());
-
   const setText = (value: string) => {
     text.current = value;
     const now = current.current;
@@ -223,7 +228,6 @@ export function useDocument<F extends DocumentFile = DocumentFile>({
     if (draft) writeSetting(draft(key), null);
     startFrom({ key, base: fresh }, fresh.content, "saved");
   };
-
   /** 書きかけを待たずに残す（別の文書へ移る・閉じる・ページを離れるとき。保存はしない）。of は開いていた文書の見分け */
   const flush = (of: string) => {
     const now = current.current;
@@ -231,7 +235,6 @@ export function useDocument<F extends DocumentFile = DocumentFile>({
   };
   useEffect(() => () => flush(key), [key]);
   useWindowEvent("pagehide", () => flush(key), Boolean(draft));
-
   const discard = () => {
     clearTimeout(draftTimer.current);
     // 書いたものを保存したものに戻す（閉じるときに、捨てた書きかけをまた残さないように）
@@ -239,8 +242,21 @@ export function useDocument<F extends DocumentFile = DocumentFile>({
     if (now?.key === key) text.current = now.base.content;
     setDirty(false);
     if (draft) writeSetting(draft(key), null);
+    afterDiscard();
   };
   const discardNow = useEffectEvent(discard);
+  const rebase = (edit: (text: string) => string, from: string | null, to: string): string | null => {
+    const now = current.current;
+    const next = now?.key === key ? rebaseDocument({ base: now.base, text: text.current ?? now.base.content, status, loadedHash: loaded.data?.hash ?? null }, edit, from, to) : null;
+    if (!next) return null;
+    changeBase({ key, base: next.base });
+    text.current = next.text;
+    setDirty(next.text !== next.base.content);
+    setStatus(next.status);
+    setChangedOnDisk(next.changedOnDisk);
+    if (draft) writeDraft({ key, base: next.base });
+    return next.text;
+  };
 
   // ⌘⇧S・離れる前の確かめが数えるよう、この文書の様子と操作を登録簿に出す
   useEffect(
@@ -279,5 +295,6 @@ export function useDocument<F extends DocumentFile = DocumentFile>({
     save,
     reload,
     discard,
+    rebase,
   };
 }

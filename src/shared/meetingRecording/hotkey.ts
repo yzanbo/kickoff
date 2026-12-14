@@ -11,3 +11,19 @@ export const MEETING_RECORDING_DEFAULT_HOTKEYS = {
 
 /** 設定の値（null = 既定）から、登録するキー */
 export const meetingRecordingHotkeyOf = (value: string | null, dev: boolean): string => value ?? MEETING_RECORDING_DEFAULT_HOTKEYS[dev ? "development" : "production"];
+
+/** 修飾キーの印（Mac の並び ⌃⌥⇧⌘ の順に出す） */
+const MODIFIERS: [RegExp, string][] = [
+  [/^(control|ctrl)$/i, "⌃"],
+  [/^(option|alt)$/i, "⌥"],
+  [/^shift$/i, "⇧"],
+  [/^(command|cmd|commandorcontrol|cmdorctrl|super|meta)$/i, "⌘"],
+];
+
+/** キーの表示（Electron の accelerator の形 Control+Option+Command+R を ⌃⌥⌘R に。⌘K の行・設定の欄が出す） */
+export function hotkeyLabel(accelerator: string): string {
+  const parts = accelerator.split("+").filter(Boolean);
+  const marks = MODIFIERS.map(([re, mark]) => (parts.some((p) => re.test(p)) ? mark : "")).join("");
+  const key = parts.filter((p) => !MODIFIERS.some(([re]) => re.test(p))).join("+");
+  return `${marks}${key.length === 1 ? key.toUpperCase() : key}`;
+}

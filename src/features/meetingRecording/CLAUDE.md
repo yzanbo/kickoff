@@ -4,12 +4,12 @@
 
 ## 地図
 
-- 取り決め `@shared/meetingRecording/`（`types.ts`・`settings.ts`・`contract.ts`・`settingsNames.ts`・キー `hotkey.ts`）。
+- 取り決め `@shared/meetingRecording/`（`types`・`settings`・`contract`・`settingsNames`・キー `hotkey`・呼び名 `places`・`licenses`）。
 - `core/index.ts`: `createMeetingRecording(k, { voice, notes, guard, project }, env)`。`recording()` は /api/status の `meeting_recording`。文字起こしは voice の `timedUnreadyReason`・`transcribeTimed`、下の登録先は guard の `addProtectedPid`・notes の `addWriteHold`・`addSaveMerge`。
 - 話者分離のコマンド `native/kickoff-diarizer/`（Swift のパッケージ）。
 - `desktop/index.ts`（`createMeetingRecordingDesktop`）: 起こす `recorderLauncher.ts`・つなぐ `recorderLink.ts`・様子と終わり方 `recorderModel.ts`・メニューバーの行 `menuModel.ts`・キー `hotkey.ts`。app が終了の `quitChecks`・メニューバーの `contributions`・updates の `waitForMeetingRecording` に渡す。
 - 録音のコマンド `native/kickoff-recorder/`（Swift・14.2 以上。流れは `Recorder`）。形は `@shared/meetingRecording/recorderProtocol`（Swift と名前をテストが比べる）。置き場は録音のフォルダの `recorder.sock`・`recorder.secret` と `<id>/`（`seg-NNNN.caf`・`recorder.json`・`recorder.log`・`audio.m4a`）
-- `ui/`: 設定の節 `ui/settings/`（モデルは voice の `VoiceModelList`）・店 `ui/store.ts`。
+- `ui/`: 画面（`ui/CLAUDE.md`）。
 
 ## 決まり
 

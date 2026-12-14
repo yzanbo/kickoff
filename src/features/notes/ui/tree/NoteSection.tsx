@@ -18,6 +18,7 @@ import { AI_HIDDEN_NOTES_LABEL, showAiHiddenHelp, showAiHiddenUnavailable } from
 import { notesKeys } from "@/features/notes/ui/keys";
 import { noteListDropProps, useSpringOpenHead } from "./noteDrag";
 import { useNoteSection, type NoteSectionFold, type NoteSectionProps } from "./useNoteSection";
+import { noteAddonImpl } from "@/features/notes/ui/noteAddons";
 
 /**
  * ノートの欄 1 つ（見出し = 名前・開閉・作る操作と、1 つのプロジェクトのノートのフォルダの木）。持ち主（共通のノート・プロジェクト）ごとにふつうのノートの欄が見出しになり、
@@ -34,6 +35,7 @@ export function NoteSection(props: NoteSectionProps & { children?: ReactNode }) 
   const drop = noteListDropProps({ section: s.section, onDropInto: s.dropInto, onDropTarget: s.setDropTarget, onImport: s.importFiles });
   // 閉じた行にドラッグを重ねて待つと開く（行の形のときだけ。説明は作る・入れる前の確かめに任せ、ここでは出さない）
   const spring = useSpringOpenHead(s.section, s.fold.open, () => s.fold.set(true));
+  const { SectionTool } = noteAddonImpl();
   return (
     <section
       className={cx("note-section", s.asRow && "note-section-row", s.dropTarget === "" && "drop-target")}
@@ -76,6 +78,8 @@ export function NoteSection(props: NoteSectionProps & { children?: ReactNode }) 
         {...(s.asRow ? spring : {})}
         actions={
           <>
+            {/* 登録先（会議の録音）の操作。この欄に録る */}
+            <SectionTool projectId={projectId} area={props.area} title={title} />
             <NoteSectionTools
               title={title}
               hasNotes={s.hasNotes}

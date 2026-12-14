@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
-import { diarizerArgs, parseDiarizerOutput } from "./helpers";
+import { diarizerArgs, macSupport, parseAppsOutput, parseDiarizerOutput } from "./helpers";
 
 const SWIFT_MAIN = path.join(process.cwd(), "native/kickoff-diarizer/Sources/kickoff-diarizer/main.swift");
 
@@ -40,4 +40,20 @@ test("話者分離の答え: 最後の行の JSON を読み、形の合わない
     { startMs: 1300, endMs: 4000, speaker: 1 },
   ]);
   assert.deepEqual(parseDiarizerOutput(JSON.stringify({})), []);
+});
+
+test("アプリの一覧: 形の合わないものを捨て、名前の順に並べる", () => {
+  const out = JSON.stringify({ apps: [{ bundle_id: "us.zoom.xos", name: "zoom.us" }, { bundle_id: "", name: "空" }, { name: "ID なし" }, { bundle_id: "com.google.Chrome", name: "Google Chrome" }] });
+  assert.deepEqual(parseAppsOutput(out), [
+    { bundle_id: "com.google.Chrome", name: "Google Chrome" },
+    { bundle_id: "us.zoom.xos", name: "zoom.us" },
+  ]);
+});
+
+test("使える macOS: 録音は 14.2（Darwin 23.2）以上、人数を入れて分け直すのは 15（Darwin 24）以上。Mac でなければどちらも使えない", () => {
+  assert.deepEqual(macSupport("23.1.0"), { record: false, recount: false });
+  assert.deepEqual(macSupport("23.2.0"), { record: true, recount: false });
+  assert.deepEqual(macSupport("24.0.0"), { record: true, recount: true });
+  assert.deepEqual(macSupport("25.1.0"), { record: true, recount: true });
+  assert.deepEqual(macSupport(null), { record: false, recount: false });
 });

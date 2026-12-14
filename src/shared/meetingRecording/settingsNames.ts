@@ -37,12 +37,28 @@ export const MEETING_RECORDING_MACOS_SETUP_ITEM_NAME = {
   label: "会議の録音の macOS の音声認識の準備",
   words: ["かいぎのろくおんのまっくおーえすのおんせいにんしきのじゅんび", "おんせいにんしき", "onseininshiki", "macos", "speech recognition", "じゅんび"],
 } as const satisfies SettingsItemName;
+export const MEETING_RECORDING_HOTKEY_ITEM_NAME = {
+  scope: "app",
+  section: "meetingRecording",
+  id: "meetingRecording.hotkey",
+  label: "会議の録音を始める・止めるキー",
+  words: ["かいぎのろくおんをはじめるとめるきー", "ほかのあぷりのうえでもきくきー", "きー", "kii", "hotkey", "shortcut", "global shortcut", "start", "stop"],
+} as const satisfies SettingsItemName;
+export const MEETING_RECORDING_LICENSES_ITEM_NAME = {
+  scope: "app",
+  section: "meetingRecording",
+  id: "meetingRecording.licenses",
+  label: "話者分離のライセンス",
+  words: ["わしゃぶんりのらいせんす", "らいせんす", "raisensu", "license", "nvidia", "sortformer", "pyannote", "fluidaudio", "speaker diarization"],
+} as const satisfies SettingsItemName;
 /** 「会議の録音」の節が自分で描く項目の並び（画面の上から順。drawnSettingsItems でこの順に登録する） */
 export const MEETING_RECORDING_DRAWN_ITEMS: readonly SettingsItemName[] = [
   MEETING_RECORDING_METHOD_ITEM_NAME,
   MEETING_RECORDING_LANGUAGE_ITEM_NAME,
   MEETING_RECORDING_LOCAL_SETUP_ITEM_NAME,
   MEETING_RECORDING_MACOS_SETUP_ITEM_NAME,
+  MEETING_RECORDING_HOTKEY_ITEM_NAME,
+  MEETING_RECORDING_LICENSES_ITEM_NAME,
 ];
 
 /** meetingRecording の設定の名前の束（画面の並び） */

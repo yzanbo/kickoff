@@ -8,11 +8,12 @@ import type { BusEvent } from "@shared/foundation/contract";
 import type { Log } from "@/foundation/core/kernel";
 import type { NotesApi } from "@/features/notes/core/index";
 import type { Diarize, MergeSegments } from "./helpers";
-import { audioPathFor, type ResolvedPlace } from "./notePlace";
+import type { ResolvedPlace } from "./notePlace";
 import type { NoteWriter } from "./noteWriter";
 import { diarizeSides, planSpeakers } from "./speakers";
 import { summaryOf, type AppendMeta, type RecordingRow, type RecordingStore, type StoredSpeakers } from "./store";
 import type { MeetingRecordingPlace } from "@shared/meetingRecording/types";
+import { audioPathFor } from "@shared/meetingRecording/transcript";
 
 export interface AfterStopDeps {
   store: RecordingStore;

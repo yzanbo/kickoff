@@ -26,6 +26,7 @@ import { previewRich } from "./previewRich";
 import type { NoteLines } from "./noteAttachment";
 import { NOTE_MARKDOWN_EXTENSIONS } from "./noteMarkdown";
 import { createWidgetPortals, WidgetPortalOutlet, widgetPortalsFacet } from "./widgetPortals";
+import { externalEdit, markPlayingLine, playingLine, replaceQuietly } from "./noteExternal";
 
 /** 外から編集の部品を動かす API（右クリックのメニュー。選んだ文を読む・選んだ所に入れる） */
 export interface NoteEditorHandle {
@@ -41,6 +42,10 @@ export interface NoteEditorHandle {
   revealLine: (line: number) => void;
   /** 右クリックした所の項目（表のセルなら表の操作、Markdown の本文なら「表を入れる」）。メニューを開くときに 1 回読む */
   contextItems: () => EditorMenuGroup[];
+  /** 中身を外からの書き換え（後からの書き込み）に置き換える（⌘Z の履歴に入れない。見るだけの部品にも当てる） */
+  replaceQuietly: (next: string) => void;
+  /** 再生している発言の行（1 から。null は印を外す）に印を付け、follow ならその行まで送る（本文にピントがある間は送らない） */
+  markPlaying: (line: number | null, follow: boolean) => void;
 }
 
 /** 編集の部品が右クリックのメニューに足す項目の組 */
@@ -89,9 +94,9 @@ const EDITOR_LABELS: Record<NoteEditorKind, string> = { markdown: "ノート", h
 
 /**
  * 見るだけの部品: 打つ・貼る・切り取るを止め（readOnly）、表のセル・チェックボックスなど部品の中からの書き換えも通さない
- * （readOnly は利用者の入力だけを止めるため）。選ぶ・コピー・⌘F はできる
+ * （readOnly は利用者の入力だけを止めるため）。外からの書き換え（会議の録音中の後からの書き込み）だけは通す。選ぶ・コピー・⌘F はできる
  */
-const readOnlyExtensions = [EditorState.readOnly.of(true), EditorState.transactionFilter.of((tr) => (tr.docChanged ? [] : tr))];
+const readOnlyExtensions = [EditorState.readOnly.of(true), EditorState.transactionFilter.of((tr) => (tr.docChanged && !tr.annotation(externalEdit) ? [] : tr))];
 
 /** HTML のソースの色分け（アプリの色の変数で、ダークでもライトでも読める色に。Markdown のノートには付けない） */
 const htmlHighlight = HighlightStyle.define([
@@ -131,6 +136,7 @@ export default function NoteEditor({ initialValue, kind, preview, hidden = false
       languageExtensions(kind),
       readOnly ? readOnlyExtensions : [],
       EditorView.lineWrapping,
+      playingLine,
       widgetPortalsFacet.of(portals),
       // 表のセルの右クリックも、ノートの右クリックのメニューで開く
       editorContextMenuFacet.of((at) => handlers.current.onContextMenu?.(at)),
@@ -139,6 +145,8 @@ export default function NoteEditor({ initialValue, kind, preview, hidden = false
         describe: (href) => handlers.current.linkOpener?.describe(href) ?? { label: href, problem: null },
         open: (href, text, invert) => handlers.current.linkOpener?.open(href, text, invert),
         menu: (href, text, e) => handlers.current.linkOpener?.menu(href, text, e) ?? false,
+        plays: (href) => handlers.current.linkOpener?.plays(href) ?? false,
+        play: (href) => handlers.current.linkOpener?.play(href),
       }),
       EditorView.contentAttributes.of({ "aria-label": readOnly ? `${EDITOR_LABELS[kind]}（見るだけ）` : EDITOR_LABELS[kind] }),
       // 右クリックは自前のメニュー（選んだ範囲はそのまま残す）
@@ -192,6 +200,8 @@ export default function NoteEditor({ initialValue, kind, preview, hidden = false
           if (target) return [{ place: "top", label: "表", items: tableMenuItems(v, target) }];
           return kind === "markdown" ? [{ place: "bottom", label: "表", items: [{ label: "表を入れる", run: () => insertTable(v) }] }] : [];
         },
+        replaceQuietly: (next) => replaceQuietly(v, next),
+        markPlaying: (line, follow) => markPlayingLine(v, line, follow),
         revealLine: (line) => {
           const target = v.state.doc.line(Math.min(Math.max(1, line), v.state.doc.lines));
           v.dispatch({ selection: { anchor: target.from, head: target.to }, effects: EditorView.scrollIntoView(target.from, { y: "center" }) });

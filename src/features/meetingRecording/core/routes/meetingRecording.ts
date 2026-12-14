@@ -1,7 +1,7 @@
 // 会議の録音のルート（取り決めは @shared/meetingRecording/contract.ts）
 import { z } from "zod";
 import { meetingRecordingContract } from "@shared/meetingRecording/contract";
-import type { MeetingRecordingSpeakers, MeetingRecordingSummary } from "@shared/meetingRecording/types";
+import type { MeetingRecordingApp, MeetingRecordingSpeakers, MeetingRecordingSummary } from "@shared/meetingRecording/types";
 import { NOTE_AREAS } from "@shared/notes/areas";
 import { idParam, implement } from "@/foundation/core/http/implement";
 import type { RecordingSession } from "../service";
@@ -20,6 +20,8 @@ const countSchema = z.number().int().min(1).max(20).nullable();
 export interface MeetingRecordingRouteDeps {
   session: RecordingSession;
   get(id: number): RecordingRow | null;
+  apps(): Promise<{ apps: MeetingRecordingApp[] }>;
+  ofNote(q: { project_id: number; area: (typeof NOTE_AREAS)[number]; path: string }): { recording: MeetingRecordingSummary | null };
   setNames(row: RecordingRow, names: Record<string, string>): Promise<MeetingRecordingSpeakers>;
   rediarize(row: RecordingRow, counts: { mic: number | null; app: number | null }): MeetingRecordingSummary;
   settled(body: { project_id: number; area: (typeof NOTE_AREAS)[number]; path: string; fingerprint: string | null }): void;
@@ -32,6 +34,11 @@ export function meetingRecordingRoutes(d: MeetingRecordingRouteDeps) {
     "POST /api/meeting-recording/start": { body: z.object({ place: placeSchema, source: sourceSchema }), run: ({ body }) => d.session.start(body) },
     "POST /api/meeting-recording/stop": { run: () => d.session.stop() },
     "POST /api/meeting-recording/continue": { run: () => d.session.continueRecording() },
+    "GET /api/meeting-recording/apps": { run: () => d.apps() },
+    "GET /api/meeting-recording/of-note": {
+      query: z.object({ project_id: z.coerce.number().int().positive(), area: z.enum(NOTE_AREAS), path: z.string().min(1).max(1000) }),
+      run: ({ query }) => d.ofNote(query),
+    },
     "GET /api/meeting-recordings/:recordingId": { run: ({ recordingId }) => summaryOf(recordingId) },
     "PUT /api/meeting-recordings/:recordingId/speakers": {
       body: z.object({ names: z.record(z.string().max(100), z.string().max(100)) }),

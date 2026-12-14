@@ -2,6 +2,7 @@
 import type { MeetingRecordingPlace } from "@shared/meetingRecording/types";
 import type { NoteArea } from "@shared/notes/areas";
 import type { Project } from "@shared/projects/types";
+import { placeLabel } from "@shared/meetingRecording/places";
 import { RECORDING_NOTE_FOLDER } from "@shared/meetingRecording/transcript";
 import { Conflict, NotFound } from "@/foundation/core/errors";
 
@@ -17,12 +18,12 @@ export function resolvePlace(place: MeetingRecordingPlace, d: { project(id: numb
   if (place.kind === "common") {
     const project = d.commonProject();
     if (!project) throw new Conflict("共通のノートを使えません");
-    return { project, area: "notes", label: "共通のノート" };
+    return { project, area: "notes", label: placeLabel(place, project.name) };
   }
   const project = d.project(place.project_id);
   if (!project) throw new NotFound("プロジェクトが見つかりません");
   if (project.archived_at) throw new Conflict("アーカイブしたプロジェクトには録音できません");
-  return place.kind === "hidden" ? { project, area: "ai_hidden", label: `${project.name} の AI に見せないノート` } : { project, area: "notes", label: `${project.name} のノート` };
+  return { project, area: place.kind === "hidden" ? "ai_hidden" : "notes", label: placeLabel(place, project.name) };
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -49,10 +50,4 @@ export async function recordingNotePath(at: Date, exists: (file: string) => Prom
 export function audioNameFor(notePath: string, index: number): string {
   const base = notePath.split("/").at(-1)!.replace(/\.md$/i, "");
   return index === 0 ? `${base}.m4a` : `${base}-続き${index + 1}.m4a`;
-}
-
-/** ノートのフォルダからの音声のパス（ノートと同じフォルダ） */
-export function audioPathFor(notePath: string, audioName: string): string {
-  const dir = notePath.includes("/") ? notePath.slice(0, notePath.lastIndexOf("/") + 1) : "";
-  return `${dir}${audioName}`;
 }

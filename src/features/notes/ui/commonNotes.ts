@@ -23,6 +23,15 @@ export type CommonNotes = { state: "loading" } | { state: "ready"; projectId: nu
 
 const LOADING: CommonNotes = { state: "loading" };
 
+/**
+ * 届いている、共通のノートの id と AI に見せないノートを使えるか（描く外で読む ⌘K の行。まだ届いていなければ読み始め、届くまでは使えないものとする）
+ */
+export function currentNoteAreas(): { commonProjectId: number | null; hiddenReady: boolean } {
+  defaultsStore.ensure();
+  const data = defaultsStore.get().data;
+  return { commonProjectId: data?.common_project_id ?? null, hiddenReady: data !== undefined && !data.ai_hidden_unavailable };
+}
+
 /** ノートの既定の場所と共通のノートの様子（設定のノートの節。届くまでは undefined） */
 export const useNoteDefaults = (): NoteDefaults | undefined => useStore(defaultsStore).data;
 

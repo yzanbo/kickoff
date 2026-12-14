@@ -1,7 +1,8 @@
 // 会議の録音の機能のコアの入口（ほかの機能はここだけを読む）
+import os from "node:os";
 import path from "node:path";
 import { errorMessage } from "@shared/foundation/errors";
-import { MEETING_RECORDING_DATA_FOLDER, type MeetingRecordingSpeakers } from "@shared/meetingRecording/types";
+import { MEETING_RECORDING_DATA_FOLDER, type MeetingRecordingApp, type MeetingRecordingSpeakers } from "@shared/meetingRecording/types";
 import type { Project } from "@shared/projects/types";
 import type { CoreFeature } from "@/foundation/core/feature";
 import type { Kernel } from "@/foundation/core/kernel";
@@ -11,14 +12,15 @@ import type { VoiceApi } from "@/features/voice/core/index";
 import type { NotesApi } from "@/features/notes/core/index";
 import type { GuardApi } from "@/features/guard/core/index";
 import { createAfterStop } from "./afterStop";
-import { helperDiarize, helperMerge, type Diarize, type MergeSegments } from "./helpers";
+import { helperApps, helperDiarize, helperMerge, macSupport, type Diarize, type MergeSegments } from "./helpers";
 import type { MeetingRecordingHost } from "./host";
-import { audioPathFor, resolvePlace } from "./notePlace";
+import { resolvePlace } from "./notePlace";
 import { createNoteWriter, placeOfNote } from "./noteWriter";
 import { socketRecorderConnect, type RecorderConnect } from "./recorderClient";
 import { createRecordingSession } from "./service";
 import { createRecordingStore, summaryOf, type RecordingRow } from "./store";
 import { meetingRecordingRoutes } from "./routes/meetingRecording";
+import { audioPathFor } from "@shared/meetingRecording/transcript";
 
 export type { MeetingRecordingHost } from "./host";
 
@@ -40,6 +42,10 @@ export interface MeetingRecordingEnv {
   connect?: RecorderConnect;
   diarize?: Diarize;
   merge?: MergeSegments;
+  /** 録る音に選べるアプリ（省けば録音のコマンドに聞く） */
+  listApps?: () => Promise<MeetingRecordingApp[]>;
+  /** Darwin のリリース（省けば os.release()。null は Mac でない） */
+  darwinRelease?: string | null;
 }
 
 /** ほかの機能・組み立てに出す API */
@@ -59,6 +65,7 @@ export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, en
   const writer = createNoteWriter({ store, notes: deps.notes, resolve, publish });
   // 話者を付けている・遅れた文を書いている録音（アプリの中の更新を待たせる）
   const busy = new Set<number>();
+  const support = macSupport(env.darwinRelease !== undefined ? env.darwinRelease : process.platform === "darwin" ? os.release() : null);
   const afterStop = createAfterStop({
     store,
     writer,
@@ -85,7 +92,8 @@ export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, en
     notes: deps.notes,
     resolve,
     protectPid: (pid, on) => (on ? deps.guard.addProtectedPid(pid) : deps.guard.removeProtectedPid(pid)),
-    host: env.host,
+    host: support.record ? env.host : null,
+    canRecount: support.recount,
     connect: env.connect ?? socketRecorderConnect(folder, k.clock, (m) => k.log.warn(m)),
     folder,
   });
@@ -129,6 +137,8 @@ export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, en
   }
 
   // ほかのアプリの上でも効くキー: 前回の置き場所（AI に見せない欄は除く）と音で、聞かずに録り始める
+  const listApps = env.listApps ?? helperApps(env.recorderHelper ?? null);
+
   env.host?.onKeyPressed(() => {
     const s = k.settings.get();
     const place = s.meeting_recording_last_place;
@@ -144,6 +154,12 @@ export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, en
       meetingRecordingRoutes({
         session,
         get: (id) => store.get(id),
+        apps: async () => ({ apps: support.record && env.host ? await listApps() : [] }),
+        ofNote: (q) => {
+          const project = deps.project(q.project_id);
+          const row = project ? store.ofNote(placeOfNote(project, q.area), q.path)[0] : undefined;
+          return { recording: row ? summaryOf(row) : null };
+        },
         setNames,
         rediarize: (row, counts) => {
           if (row.state === "recording" || row.state === "processing" || row.state === "diarizing") throw new Conflict("録音中か、話者を付けている途中です");

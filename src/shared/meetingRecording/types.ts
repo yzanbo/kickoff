@@ -32,16 +32,24 @@ export const MEETING_RECORDING_LANGUAGE_LABELS: Record<MeetingRecordingLanguage,
  */
 export type MeetingRecordingPlace = { kind: "notes" | "hidden"; project_id: number } | { kind: "common" };
 
+/** 録る音に選べるアプリ（いま動いている、Dock に出るアプリ。name は画面に出す名前） */
+export interface MeetingRecordingApp {
+  bundle_id: string;
+  name: string;
+}
+
 /** 録る音（マイクのほかに録るもの）。none = マイクだけ / all = Mac の音すべて / app = 選んだアプリの音（bundle_id で見分け、name は画面に出す名前） */
 export type MeetingRecordingSource = { kind: "none" } | { kind: "all" } | { kind: "app"; bundle_id: string; name: string };
 
 /** 会議の録音の状態（GET /api/meeting-recording） */
 export interface MeetingRecordingStatus {
   /**
-   * この起動で会議の録音を使えるか（録音のコマンドを起こすメインのない、コアだけの起動では false = 録音のボタンを出さない。
-   * 録音の確かめは開発版でする）
+   * この起動で会議の録音を使えるか（録音のコマンドを起こすメインのない、コアだけの起動と、プロセスのタップがない macOS 14.2 より古い Mac では
+   * false = 録音のボタンを出さない。録音の確かめは開発版でする）
    */
   available: boolean;
+  /** 話者の人数を入れて分け直せるか（pyannote の道は macOS 14 で落ちる不具合があるので、macOS 15 以上だけ。false なら「人数を入れて分け直す」を出さない） */
+  can_recount: boolean;
   /** 設定の方法・言語・モデルで録り始められるか（足りなければ、録音を始めずに理由と準備を案内する） */
   ready: boolean;
   /** 録り始められない理由（録り始められるなら null） */

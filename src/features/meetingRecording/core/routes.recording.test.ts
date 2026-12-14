@@ -55,6 +55,9 @@ test("録り始める: 録音のノートを作り、メインに録音のコマ
   const status = (await s.api("GET /api/meeting-recording")).body;
   assert.equal(status.available, true);
   assert.equal(status.current?.id, recording.id);
+  // ノートの上の行は、ノートのパスから録音を引く
+  const ofNote = await s.api("GET /api/meeting-recording/of-note", { query: { project_id: s.project.id, area: "notes", path: recording.note_path } });
+  assert.equal(ofNote.body.recording?.id, recording.id);
   assert.equal((await s.call("GET", "/api/status")).body.meeting_recording, true);
   const settings = (await s.call("GET", "/api/settings")).body;
   assert.deepEqual(settings.meeting_recording_last_place, { kind: "notes", project_id: s.project.id });

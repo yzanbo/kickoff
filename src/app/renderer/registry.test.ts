@@ -65,7 +65,7 @@ test("設定の項目の名前: どの欄も入る節があり、節と欄の名
     [],
   );
   assert.equal(settingsSections.items().length, 29);
-  assert.equal(settingsItems.items().length, 129);
+  assert.equal(settingsItems.items().length, 131);
 });
 
 test("AI の探すツールに渡す名前（paletteNames.ts）: ツールパネルの画面・設定の節と欄の登録と、id・名前・探す言葉・共通にも出すかがそろう（足した画面・欄を束ね忘れないように）", async () => {
@@ -309,7 +309,7 @@ test("アプリの根: 置く物が前の App・PopoutApp の並び（order）�
   assert.deepEqual(appHosts.items().flatMap((h) => (h.dialog ? [h.dialog.id] : [])).sort(), ["activeChats", "commandPalette", "contentSearch", "newProject", "noProjectsGuide", "projectSettings", "settings", "snippetForm"]);
 });
 
-test("⌘K に出す操作の線引き: group を持つのは、どこで開いても同じ結果の操作と、相手（いま見ているチャット・⌘K を開く前の欄で開き直すタブ）を添える操作だけ。漢字の名前には名前全体の読み、どれにも英字の言葉がある", async () => {
+test("⌘K に出す操作の線引き: group を持つのは、どこで開いても同じ結果の操作と、相手（いま見ているチャット・⌘K を開く前の欄で開き直すタブ）を添える操作と、相手ごとに行を出す操作だけ。漢字の名前には名前全体の読み、どれにも英字の言葉がある", async () => {
   useTestContributions(registryContributions());
   const { commands, isCommand } = await import("@/foundation/ui/commands");
   const listed = commands.items().filter(isCommand).filter((c) => c.group !== undefined);
@@ -322,13 +322,20 @@ test("⌘K に出す操作の線引き: group を持つのは、どこで開い�
     ["document.saveAll", "palette.clearRecents"],
   ].flat();
   const aimed = ["chat.newChild", "chat.rename", "chat.archive", "chatPanel.toggleSide", "panel.reopenClosedTab"];
+  // 相手ごとに 1 行ずつ出す操作（置き場所ごとの「会議の録音を始める」と、録音中の「止める」）
+  const perTarget = ["meetingRecording.start", "meetingRecording.stop"];
+  const aimedAt = (c: (typeof listed)[number]) => c.paletteTarget !== undefined || c.paletteTargets !== undefined;
   assert.deepEqual(
-    listed.filter((c) => c.paletteTarget === undefined).map((c) => c.id).sort(),
+    listed.filter((c) => !aimedAt(c)).map((c) => c.id).sort(),
     [...anywhere].sort(),
   );
   assert.deepEqual(
     listed.filter((c) => c.paletteTarget !== undefined).map((c) => c.id).sort(),
     [...aimed].sort(),
+  );
+  assert.deepEqual(
+    listed.filter((c) => c.paletteTargets !== undefined).map((c) => c.id).sort(),
+    [...perTarget].sort(),
   );
   const words = (c: (typeof listed)[number]) => (c.keywords ?? "").split(/\s+/).filter(Boolean);
   assert.deepEqual(

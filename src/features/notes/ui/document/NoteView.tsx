@@ -35,6 +35,10 @@ import { NoteFileView } from "./viewers/NoteFileView";
 import { NoteOutsideButtons } from "./viewers/NoteOutsideButtons";
 import { NoteHeadMore, useNoteHeadFit } from "./NoteHeadMore";
 import { cx } from "@/foundation/ui/lib/cx";
+import { noteAddonImpl } from "@/features/notes/ui/noteAddons";
+import { noteFileUrl } from "@/features/notes/ui/notePaths";
+import { NoteAudioBar } from "./NoteAudioBar";
+import { useNoteExtras } from "./useNoteExtras";
 
 /** 見出しの「〜に追加」の説明（見出しのボタンと「…」のメニューで同じ） */
 const ADD_TO_CHAT_TITLE = "このノートの押した時点の中身を、開いたチャットの入力欄にチップで足します（送ると AI が写しを読みます。元のノートを直してほしいときはそう頼んでください）";
@@ -103,11 +107,14 @@ export function NoteView(props: NoteViewProps) {
  * 隠しファイルは見るだけ（書けない部品・題名・「見るだけ」の印。⌘S・書きかけを残す・離れる前の確かめもない）。文字として読めないファイルは枠（NoteFileView）の中の案内にする
  */
 function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, attachTo = null, onOpenInToolPanel, viewer }: NoteViewProps & { viewer: NoteTextViewer }) {
-  const readOnly = isHiddenNotePath(path);
-  const doc = useNoteDocument(projectId, area, path, readOnly);
+  const hiddenFile = isHiddenNotePath(path);
+  const doc = useNoteDocument(projectId, area, path, hiddenFile);
   const aiHidden = area === "ai_hidden";
   // 編集の部品を外から動かす API（右クリックのメニュー）
   const editor = useRef<NoteEditorHandle | null>(null);
+  // 登録先（会議の録音）が足すもの: 録音中などに書かせない・後からの書き込みを開いている編集に当てる。音声の時刻のリンクの再生のバーも
+  const extras = useNoteExtras({ projectId, area, path, editor, doc });
+  const readOnly = hiddenFile || extras.lock !== null;
   const pageHandle = useRef<HtmlNotePageHandle | null>(null);
   // ノートのチャット（読めたノートで、AI に見せないノート・隠しファイルでないとき。読めないファイルは下で枠に替える）。送る前に書きかけの本文を保存する（AI はファイルを読むので）
   const chat = useNoteChat({ shown: doc.initial !== null && noteSharesWithAi(area, path), save: () => doc.save() });
@@ -131,7 +138,7 @@ function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, a
   // 題名（⌘S・保存のボタン・⌘⇧S で、本文を保存してから題名が変わっていればファイルの名前を変える。離れる前の確かめでも数える）
   const { title, setTitle, savedTitle, titleChanged, saveNow } = useNoteTitle({ projectId, area, path, save: () => doc.save(), rename: doc.rename, onRenamed });
   // リンクの開き方（Markdown のノートのリンクのポップオーバー・⌘ ＋クリックと、HTML のノートのページでノートのフォルダの中へのリンクを押したとき）
-  const links = useNoteLinkOpener({ projectId, area, path, dir, onOpenNote });
+  const links = useNoteLinkOpener({ projectId, area, path, dir, onOpenNote, onPlay: extras.play });
   const openLink = links.openInNotes;
   const [noteView, setNoteView] = useSetting(storage.settings.view);
   const [csvView, setCsvView] = useSetting(storage.settings.csvView);
@@ -157,6 +164,13 @@ function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, a
   const drawioEdit = diagram && !readOnly && doc.initial !== null ? { editing, set: (on: boolean) => setEditingPath(on ? path : null) } : null;
   const mainTarget = doc.initial !== null ? targets.main : null;
   const addToChat = mainTarget && { label: `${mainTarget.name}に追加`, title: ADD_TO_CHAT_TITLE, run: () => mainTarget.add("", null) };
+  const { Banner } = noteAddonImpl();
+  const askChat = chat.shown
+    ? (text: string) => {
+        chat.layout.setChatOpen(true);
+        chat.handle.current?.add(text);
+      }
+    : null;
   const { ref: headRef, ...headFit } = useNoteHeadFit([doc.status, titleChanged, viewKind, drawioEdit !== null, editing, addToChat !== null, chat.shown, readOnly].join("|"));
   // 文字として読めない種類（zip など）・大きすぎる文字のファイルは、画像などと同じ枠の中の案内にする（編集の見出しを出さない）
   if (doc.file && unreadable) {
@@ -192,6 +206,10 @@ function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, a
         {/* 右の欄のタブのときだけ、右端に「別ウィンドウで開く」 */}
         <PopOutTabButton />
       </header>
+      <Banner projectId={projectId} area={area} path={path} askChat={askChat} play={(audio, ms) => extras.play({ audio, ms })} />
+      {extras.playing && (
+        <NoteAudioBar play={extras.playing} url={noteFileUrl(location.origin, projectId, area, "raw", extras.playing.audio)} onTime={extras.onTime} onClose={extras.stop} />
+      )}
       {doc.status === "conflict" && (
         <DocumentConflictNotice onReload={() => void doc.reload()} onOverwrite={() => void doc.save({ force: true })}>
           開いたあとで、ほかでこのノートが変わりました（チャットからの追記・ほかのアプリなど）。
@@ -231,7 +249,8 @@ function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, a
               <Suspense fallback={<p className="muted small note-message">編集の準備中…</p>}>
                 {!diagram && (
                   <NoteEditor
-                    key={`${path}:${doc.revision}`}
+                    // 書かせない間（会議の録音中）が変わったら作り直す（見るだけかは作るときだけ読む）
+                    key={`${path}:${doc.revision}:${readOnly ? "view" : "edit"}`}
                     initialValue={viewer === "drawio" ? (doc.text() ?? doc.initial) : doc.initial}
                     kind={kind}
                     preview={view === "preview"}

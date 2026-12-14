@@ -195,3 +195,9 @@
   font-size: 0.75em;
   color: var(--accent-fg);
 }
+
+/* 再生している発言の行（時刻のリンクから鳴らしている間。noteExternal.ts の playingLine） */
+
+.md-editor .note-playing-line {
+  background: var(--fill-selected);
+}
