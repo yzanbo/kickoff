@@ -1,7 +1,7 @@
 // 録音のノートへの後からの書き込みの操作（話者の差し込み・遅れて届いた文・行の置き換え）。どれも繰り返して当てても同じになる形にする:
 // コアがファイルに当てたものを、開いている編集・閉じている間の書きかけ・⌘S と重なった保存にも、もう一度当てるため（二重にならない）。
 // 利用者が直した行は、見分けの鍵（時刻のリンク）と、置き換えなら元の文が合うときだけ触る（直した文を上書きしない）
-import { parseTimedLine, TRANSCRIPT_HEADING, UNTRANSCRIBED_PREFIX } from "./transcript";
+import { parseTimedLine, RESTARTED_PREFIX, TRANSCRIPT_HEADING, UNTRANSCRIBED_PREFIX } from "./transcript";
 
 export type MeetingNoteOp =
   /** 録音のノートを作った（当てても何もしない。作った直後の指紋を残し、その指紋から先の操作を選ぶため） */
@@ -18,7 +18,7 @@ export type MeetingNoteOp =
 /** 文字起こしの見出しの行の番号（なければ -1） */
 const transcriptHeadingIndex = (lines: string[]) => lines.findIndex((l) => l.trim() === TRANSCRIPT_HEADING);
 
-/** 足す所（文字起こしの所の最後の時刻付きの行・起こせなかった行の次。まだなければ見出しの下の空行の次）。見出しがなければ末尾に見出しを足す */
+/** 足す所（文字起こしの所の最後の時刻付きの行・起こせなかった行・録り直した行の次。まだなければ見出しの下の空行の次）。見出しがなければ末尾に見出しを足す */
 function appendPoint(lines: string[]): { lines: string[]; at: number } {
   const heading = transcriptHeadingIndex(lines);
   if (heading < 0) {
@@ -32,7 +32,7 @@ function appendPoint(lines: string[]): { lines: string[]; at: number } {
   for (let i = heading + 1; i < lines.length; i++) {
     // 次の見出し（同じかより上の）で文字起こしの所が終わる
     if (/^#{1,2} /.test(lines[i])) break;
-    if (parseTimedLine(lines[i]) || lines[i].startsWith(UNTRANSCRIBED_PREFIX)) at = i + 1;
+    if (parseTimedLine(lines[i]) || lines[i].startsWith(UNTRANSCRIBED_PREFIX) || lines[i].startsWith(RESTARTED_PREFIX)) at = i + 1;
   }
   return { lines, at };
 }

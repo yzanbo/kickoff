@@ -65,7 +65,7 @@ export function planSpeakers(input: {
 
 /**
  * 側ごとに分ける。1 回の録音は 1 本の音声なので、分けるのは録音の音声（audio_files の先頭）だけ
- * （「続きを録る」の音声は別の録音の行になり、その録音で分ける）
+ * （「続きを録る」の音声は別の録音の行になり、その録音で分ける。行の時刻は offset_ms を足す）
  */
 export async function diarizeSides(
   diarize: Diarize,

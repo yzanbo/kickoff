@@ -13,6 +13,9 @@ const recording: MeetingRecordingSummary = {
   speakers: { labels: ["話者 1", "話者 2"], names: { "話者 1": "山田" }, samples: { "話者 1": 1500 }, counts: { mic: null, app: null } },
   stop_reason: null,
   error: null,
+  question: null,
+  notices: [],
+  untranscribed: 0,
   started_at: "2026-12-13T01:00:00.000Z",
   ended_at: "2026-12-13T01:01:00.000Z",
 };

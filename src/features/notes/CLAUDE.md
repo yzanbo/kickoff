@@ -6,7 +6,7 @@
 
 | ファイル | 中身 |
 |---|---|
-| `core/service.ts`・`noteDir.ts`・`noteAi.ts`・`noteChat.ts`・`noteWatcher.ts`・`noteImport.ts`・`noteRelocate.ts` | 一覧・読み書き・移動・ゴミ箱・場所（書く前に `ensureNoteDir`）・AI・チャット・外の変更・Finder から入れる・見つからないときの探し直し（tasks が `addRelocator`。画面は `noteTaskSources`） |
+| `core/service.ts`・`noteDir.ts`・`noteAi.ts`・`noteChat.ts`・`noteWatcher.ts`・`noteImport.ts`・`noteRelocate.ts` | 一覧・読み書き・移動・ゴミ箱・場所（書く前に `ensureNoteDir`）・AI・チャット・外の変更・Finder から入れる・探し直し（tasks が `addRelocator`。画面は `noteTaskSources`） |
 | `ui/tree/` | ノートの画面 `NoteTab`・欄 `NoteSection`・木 `NoteTree`・操作 `useNoteActions` |
 | `ui/document/` | 開いたノート `NoteView`・編集 `NoteEditor`・保存 `useNoteDocument` |
 | `ui/chat/`・`ui/links/` | ノートのチャット `NoteChat`・置き方 `NoteChatBody`・文をノートに `addToNote.ts`・ノートを足す `attachNote.ts`（開き方は `ui/openNote.ts`） |
@@ -20,7 +20,7 @@
 - 離れる・名前を変える・動かす・ゴミ箱に入れる前に `noteLeave.ts` で聞く（開いているノートは未保存の登録簿へ）。
 - ノートのチャット（`chats.note_path`。一覧に並べない）はどの種類にも作り（隠しファイルは 400）、AI に種類ごとの読み方を伝える。送る・添付する前に書きかけを保存する（できなければしない）。
 - ノートのフォルダ（共通のも）は、どのチャットでも書ける場所に足し、システムプロンプトで伝える。AI に渡すパスは区切りが分かる形に。AI に見せないノートは `hiddenDirs` に出し（プロンプトに書かない。Claude の砂場の設定は場所を AI に見せる）、ツールも断る。
-- 共通のチャットはプロジェクトのノートを `write_project_note`・`move_note` の `project` で書く（承認）。いま書かせないノート（`addWriteHold`）はツールと門で断り、保存のぶつかりは `addSaveMerge` で重ねる。
+- 共通のチャットはプロジェクトのノートを `write_project_note`・`move_note` の `project` で書く（承認）。いま書かせないノート（`addWriteHold`）はツール・門・人の移動とゴミ箱で断り、保存のぶつかりは `addSaveMerge` で重ねる。
 - ノートへの追記・AI で組み込むは Markdown だけ（コアも 400）。
 - ノートを足すときは付けたときの写し（`note/snapshot`。`taken_at`。文字だけ）。足すのは `appendToDraft`。
 

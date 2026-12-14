@@ -8,6 +8,8 @@
 //       ソケットは <会議の録音のフォルダ>/recorder.sock、区切り・状態・ログは <会議の録音のフォルダ>/<id>/
 //   kickoff-recorder merge <id のフォルダ>
 //       区切りを 1 つの audio.m4a にまとめる（Mac の終了などで、まとめずに止めた録音を次に開いたときに）。結果を JSON で書く
+//   kickoff-recorder extract <まとめた .m4a> --from <ms> --to <ms> --out <.caf>
+//       まとめた音声の一部を区切りと同じ形の CAF に書き出す（起こせなかった区切りを起こし直すとき）。結果を JSON で書く
 //   kickoff-recorder version
 //       話せるやり取りの形と状態のファイルの形を JSON で書く（Kickoff が起こす前に、話せる相手かを確かめる）
 //   kickoff-recorder apps
@@ -16,7 +18,7 @@ import AppKit
 import AVFoundation
 import Foundation
 
-let usage = "使い方: kickoff-recorder record --dir <フォルダ> --id <id> --source none|all|app:<バンドル ID> [--watch <パス>]… [--dev] [--timings 名前=秒,…] | merge <id のフォルダ> | version | apps"
+let usage = "使い方: kickoff-recorder record --dir <フォルダ> --id <id> --source none|all|app:<バンドル ID> [--watch <パス>]… [--dev] [--timings 名前=秒,…] | merge <id のフォルダ> | extract <音声> --from <ms> --to <ms> --out <CAF> | version | apps"
 
 func printJson(_ value: [String: Any]) {
   if let line = jsonLine(value) { FileHandle.standardOutput.write(line) }
@@ -104,6 +106,18 @@ case "merge":
     exit(0)
   } catch {
     fail("merge_failed: \(error)", nil)
+  }
+case "extract":
+  // 引数は extract <音声> --from <ms> --to <ms> --out <CAF> の並びだけ
+  guard arguments.count == 9, arguments[3] == "--from", arguments[5] == "--to", arguments[7] == "--out",
+    let from = Int(arguments[4]), let to = Int(arguments[6])
+  else { fail(usage, nil) }
+  do {
+    let frames = try extractRange(URL(fileURLWithPath: arguments[2]), fromMs: from, toMs: to, to: URL(fileURLWithPath: arguments[8]))
+    printJson(["frames": frames])
+    exit(0)
+  } catch {
+    fail("extract_failed: \(error)", nil)
   }
 case "record":
   break

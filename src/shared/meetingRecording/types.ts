@@ -67,9 +67,10 @@ export interface MeetingRecordingStatus {
 
 /**
  * 録音 1 回の様子。recording = 録っている / processing = 止めたあと、残りの区切りを起こして音声をノートの隣に置いている /
- * diarizing = 話者を分けている（初めてはモデルを落とす）/ done = 済んだ / no_speakers = 話者を付けられなかった（文は残る。「話者を分け直す」を出す）
+ * diarizing = 話者を分けている（初めてはモデルを落とす）/ done = 済んだ / no_speakers = 話者を付けられなかった（文は残る。「話者を分け直す」を出す）/
+ * failed = 止めたあとの続きを扱えなかった（残した状態を読めない。区切りはノートの隣の「<ノートの名前>-区切り」に移した）
  */
-export const MEETING_RECORDING_STATES = ["recording", "processing", "diarizing", "done", "no_speakers"] as const;
+export const MEETING_RECORDING_STATES = ["recording", "processing", "diarizing", "done", "no_speakers", "failed"] as const;
 export type MeetingRecordingState = (typeof MEETING_RECORDING_STATES)[number];
 
 /** 録り始める頼み（POST /api/meeting-recording/start） */
@@ -102,6 +103,12 @@ export interface MeetingRecordingSummary {
   stop_reason: string | null;
   /** 話者を付けられなかった・起こせなかったときの理由（なければ null） */
   error: string | null;
+  /** 答えを待つ問い（止め忘れ・会議の終わり。kind は RECORDER_QUESTION_KINDS。録音中だけ。なければ null） */
+  question: { id: string; kind: string } | null;
+  /** 録音中に出た知らせ（kind は RECORDER_NOTICE_KINDS。出た順。録音中だけ） */
+  notices: { id: string; kind: string; detail: string | null }[];
+  /** まだ起こせていない区切りの数（「起こし直す」を出す。0 なら出さない） */
+  untranscribed: number;
   started_at: string;
   ended_at: string | null;
 }

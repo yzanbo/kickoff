@@ -880,6 +880,10 @@
     "device": "none"
   },
   {
+    "route": "POST /api/meeting-recording/open-privacy",
+    "device": "none"
+  },
+  {
     "route": "POST /api/meeting-recording/start",
     "device": "none"
   },
@@ -888,7 +892,15 @@
     "device": "none"
   },
   {
+    "route": "POST /api/meeting-recordings/:recordingId/continuation",
+    "device": "none"
+  },
+  {
     "route": "POST /api/meeting-recordings/:recordingId/diarize",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/meeting-recordings/:recordingId/retranscribe",
     "device": "none"
   },
   {

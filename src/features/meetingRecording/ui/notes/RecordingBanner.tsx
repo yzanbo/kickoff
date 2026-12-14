@@ -8,17 +8,18 @@ import { Notice } from "@/foundation/ui/kit/Notice";
 import type { NoteBannerProps } from "@/features/notes/ui";
 import { meetingRecordingApi } from "../api";
 import { openLicenses } from "../LicensesDialog";
-import { stopRecording } from "../recordingActions";
+import { answerContinue, openPrivacy, recordContinuation, retranscribe, stopRecording } from "../recordingActions";
 import { useMeetingRecordingStatus, useNoteRecording } from "../store";
 import { bannerOf, SUMMARY_REQUEST } from "./bannerModel";
 import { openSpeakerNames } from "./SpeakerNamesDialog";
 
 export function RecordingBanner({ projectId, area, path, askChat, play }: NoteBannerProps) {
   const recording = useNoteRecording(projectId, area, path);
-  const canRecount = useMeetingRecordingStatus().data?.can_recount ?? false;
+  const status = useMeetingRecordingStatus().data;
+  const canRecount = status?.can_recount ?? false;
   useTicker(recording?.state === "recording" ? TICK_SECOND : null);
   if (!recording) return null;
-  const banner = bannerOf(recording, Date.now(), area === "ai_hidden");
+  const banner = bannerOf(recording, Date.now(), area === "ai_hidden", (status?.current ?? null) !== null && status?.current?.id !== recording.id);
   const rediarize = () =>
     meetingRecordingApi("POST /api/meeting-recordings/:recordingId/diarize", { params: { recordingId: String(recording.id) }, body: { counts: { mic: null, app: null } } }).catch((e: unknown) =>
       alert("話者を分け直せませんでした", errorMessage(e)),
@@ -29,10 +30,26 @@ export function RecordingBanner({ projectId, area, path, askChat, play }: NoteBa
       <span className="meeting-recording-banner-text">
         {banner.text}
         {banner.stopped && <span className="meeting-recording-banner-stopped">（{banner.stopped}）</span>}
+        {banner.question && <span className="meeting-recording-banner-alert">{banner.question}</span>}
+        {banner.notices.map((n) => (
+          <span key={n.id} className="meeting-recording-banner-alert">
+            {n.text}
+            {n.privacy && (
+              <button type="button" className="link-button" onClick={() => openPrivacy("system_audio")}>
+                Mac の音の許可を開く
+              </button>
+            )}
+          </span>
+        ))}
       </span>
       {recording.state === "diarizing" && (
         <button type="button" className="link-button" onClick={openLicenses}>
           ライセンス
+        </button>
+      )}
+      {banner.question && (
+        <button type="button" className="btn" data-size="sm" onClick={answerContinue}>
+          会議の録音を続ける
         </button>
       )}
       {banner.canStop && (
@@ -43,6 +60,16 @@ export function RecordingBanner({ projectId, area, path, askChat, play }: NoteBa
       {banner.canName && (
         <button type="button" className="btn" data-size="sm" onClick={() => openSpeakerNames(recording, { play, canRecount })}>
           話者の名前
+        </button>
+      )}
+      {banner.retry > 0 && (
+        <button type="button" className="btn" data-size="sm" onClick={() => retranscribe(recording.id)}>
+          起こし直す（{banner.retry} か所）
+        </button>
+      )}
+      {banner.canContinue && (
+        <button type="button" className="btn" data-size="sm" onClick={() => void recordContinuation(recording.id)}>
+          続きを録る
         </button>
       )}
       {banner.canRediarize && (

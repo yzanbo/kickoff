@@ -1,6 +1,7 @@
 // 会議の録音の取り決め（ルートは src/features/meetingRecording/core/routes/meetingRecording.ts）。どれも端末には開かない
 import { empty, route, type Contract } from "@shared/foundation/contract";
 import type { NoteArea } from "@shared/notes/areas";
+import type { PrivacyPane } from "./alerts";
 import type { MeetingNoteOp } from "./noteOps";
 import type { MeetingRecordingApp, MeetingRecordingSpeakers, MeetingRecordingStartRequest, MeetingRecordingStatus, MeetingRecordingSummary } from "./types";
 
@@ -16,6 +17,8 @@ export const meetingRecordingContract = {
   "POST /api/meeting-recording/stop": empty(),
   /** 止め忘れ・会議の終わりの問いに「続ける」と答える（録っていなければ 409） */
   "POST /api/meeting-recording/continue": empty(),
+  /** システム設定の許可の項目を開く（マイクを断られた・Mac の音を録れていないとき。開くのはメイン） */
+  "POST /api/meeting-recording/open-privacy": empty<{ pane: PrivacyPane }>(),
   /** 録る音に選べるアプリ（いま動いているアプリ。録音のコマンドに聞く。聞けなければ空） */
   "GET /api/meeting-recording/apps": route<never, { apps: MeetingRecordingApp[] }>(),
   /** そのノートを書いた録音（録音のノートでなければ recording は null。ノートの上の行・話者の名前の欄が読む） */
@@ -26,6 +29,13 @@ export const meetingRecordingContract = {
   "PUT /api/meeting-recordings/:recordingId/speakers": route<{ names: Record<string, string> }, MeetingRecordingSpeakers>(),
   /** 話者を分け直す（counts は側ごとの人数。null は任せる。人数を入れた側は pyannote で分ける。録音中・分けている間は 409） */
   "POST /api/meeting-recordings/:recordingId/diarize": route<{ counts: { mic: number | null; app: number | null } }, MeetingRecordingSummary>({ status: 202 }),
+  /**
+   * 続きを録る（止まった録音と同じノートの続きに、同じ音で録る。音声は次のファイル「<ノートの名前>-続き2.m4a」。新しい録音を返す）。
+   * 使えない起動・録音中・話者を付け終えていない・もっと新しい続きがあれば 409、準備が足りなければ 400
+   */
+  "POST /api/meeting-recordings/:recordingId/continuation": route<never, MeetingRecordingSummary>({ status: 201 }),
+  /** 起こせなかった区切りを起こし直す（その区切りの行だけを置き換える。音声をまとめ終えていなければ 409。済んだことは SSE の meeting_recording で届く） */
+  "POST /api/meeting-recordings/:recordingId/retranscribe": route<never, MeetingRecordingSummary>({ status: 202 }),
   /**
    * 閉じている間の書きかけ（元の指紋 fingerprint）に当て直す後からの書き込み: その指紋より後の操作と、当てたあとのファイルの指紋 to
    * （録音のノートでない・指紋のつながりが分からなければ ops は null）。画面はノートを開いて書きかけを戻したときに読む

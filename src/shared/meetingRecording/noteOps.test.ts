@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { applyNoteOp, applyNoteOps, type MeetingNoteOp } from "./noteOps";
-import { formatTimedLine, lineKey, parseTimedLine, recordingNoteTemplate, untranscribedLine } from "./transcript";
+import { formatTimedLine, lineKey, parseTimedLine, recordingNoteTemplate, restartedLine, untranscribedLine } from "./transcript";
 
 const AUDIO = "2026-12-13 10-00.m4a";
 const line = (ms: number, text: string, speaker: string | null = null) => formatTimedLine({ audio: AUDIO, fileMs: ms, clockMs: ms, speaker, text });
@@ -29,6 +29,14 @@ test("後に足す: 繰り返しても二重にならない（同じ鍵の行は
   assert.equal(applyNoteOp(once, op), once);
   const edited = once.replace("おはようございます", "おはようございます（直した）");
   assert.equal(applyNoteOp(edited, op), edited);
+});
+
+test("後に足す: 録り直した所の行（録音のコマンドが落ちたあと）も文字起こしの行として数え、続きの行はその後ろに足す", () => {
+  const restarted = restartedLine(30_000, 4_400);
+  assert.equal(restarted, "（会議の録音のコマンドが止まったので、続きを録り直しました。0:00:30 のあと約 4 秒は録れていません）");
+  const base = `${recordingNoteTemplate("会議")}${line(0, "前の文")}\n${restarted}\n\n利用者のメモ\n`;
+  const next = formatTimedLine({ audio: "2026-12-13 10-00-続き2.m4a", fileMs: 0, clockMs: 30_000, speaker: null, text: "続きの文" });
+  assert.equal(applyNoteOp(base, { kind: "append", segment: 1, lines: [next] }), `${recordingNoteTemplate("会議")}${line(0, "前の文")}\n${restarted}\n${next}\n\n利用者のメモ\n`);
 });
 
 test("後に足す: 文字起こしの見出しを消されていたら、末尾に見出しを足してから足す", () => {

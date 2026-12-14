@@ -15,6 +15,8 @@ export interface DiarizeRequest {
 
 export type Diarize = (request: DiarizeRequest) => Promise<DiarTurn[]>;
 export type MergeSegments = (folder: string) => Promise<{ audio: string; duration_ms: number }>;
+/** まとめた音声（.m4a）の一部を、区切りと同じ形の CAF（16bit・左右）に書き出す（起こせなかった区切りを起こし直すため。時刻は音声の頭からの ms） */
+export type ExtractAudio = (request: { audio: string; fromMs: number; toMs: number; out: string }) => Promise<void>;
 
 /** 2 時間の録音を分けるのを待つ上限（初めてはモデルを落とす分も） */
 const DIARIZE_TIMEOUT_MS = 90 * 60_000;
@@ -65,6 +67,19 @@ export function helperMerge(helper: string | null): MergeSegments {
     const doc = JSON.parse(out) as { audio?: unknown; duration_ms?: unknown };
     if (typeof doc.audio !== "string" || typeof doc.duration_ms !== "number") throw new Invalid("音声のまとめの答えを読めません");
     return { audio: doc.audio, duration_ms: doc.duration_ms };
+  };
+}
+
+/** 書き出しを待つ上限（区切りは 30 秒ほどなので、すぐ済む） */
+const EXTRACT_TIMEOUT_MS = 60_000;
+
+/** kickoff-recorder extract で書き出す（区切りを消したあとなので、まとめた音声から取る） */
+export function helperExtract(helper: string | null): ExtractAudio {
+  return async (r) => {
+    if (!helper) throw new Invalid("会議の録音のコマンドがありません");
+    await runCommand(helper, ["extract", r.audio, "--from", String(Math.round(r.fromMs)), "--to", String(Math.round(r.toMs)), "--out", r.out], { timeout: EXTRACT_TIMEOUT_MS }).catch(
+      failure("音声の書き出し"),
+    );
   };
 }
 

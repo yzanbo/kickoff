@@ -2,8 +2,8 @@ import { NOW } from "@/foundation/core/db/db";
 
 /**
  * 会議の録音（v17）。録音の中身（区切りのファイル・録音のコマンドとのやり取り）はデータのフォルダに置き、ここは録音ごとの管理の情報だけを持つ。
- * - meeting_recordings: 録音 1 回（始めてから止めるまで。「続きを録る」は同じ行に音声のファイルを足す）。project_id が NULL の行は共通のノート。
- *   note_path は置き場所（place）のノートのフォルダからの相対パス。audio_files は音声のファイルの並び（[{ "name", "duration_ms" }]。2 本目からは続き）。
+ * - meeting_recordings: 録音 1 回（始めてから止めるまで。「続きを録る」は同じノートの新しい行）。project_id が NULL の行は共通のノート。
+ *   note_path は置き場所（place）のノートのフォルダからの相対パス。audio_files は音声のファイル（[{ "name", "duration_ms", "offset_ms" }]。offset_ms は続きの頭のノート全体の経過）。
  *   speakers は話者の情報（どの時間がどの話者か・名前の対応・声の見本の時刻。まだ分けていなければ NULL）。stop_reason が NULL なのは、録音中か利用者が止めたとき
  * - meeting_recording_note_ops: ノートへの後からの書き込み（話者の差し込み・遅れて届いた文字など）。繰り返しても同じになる操作を、当てる順（id）に残す。
  *   fingerprint は当てたあとのファイルの指紋（開いている編集が、外の変更の知らせを自分の当てた操作と見分ける）
@@ -39,7 +39,7 @@ CREATE INDEX idx_meeting_recording_note_ops_recording ON meeting_recording_note_
 `;
 
 /**
- * 会議の録音（v18）。recorder_id は録音のコマンドの区切りの置き場の名前（会議の録音のフォルダの中。「続きを録る」で替わる）、
+ * 会議の録音（v18）。recorder_id は録音のコマンドの区切りの置き場の名前（会議の録音のフォルダの中）、
  * error は話者を付けられなかった・起こせなかったときの理由（なければ NULL）
  */
 export const MEETING_RECORDING_SCHEMA_V18 = `

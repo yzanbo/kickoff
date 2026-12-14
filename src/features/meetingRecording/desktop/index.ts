@@ -1,7 +1,7 @@
 // 会議の録音のメインの部品（src/app/desktop が並べる）: 録音のコマンドを起こして切り離す・メインからもつなぐ・終わり方ごとの扱い・
 // メニューバーの行・ほかのアプリの上でも効くキー・コアが止まったときの知らせ。録音を始める判断・ノート・文字起こしはコア
 import path from "node:path";
-import { app, dialog } from "electron";
+import { app, dialog, shell } from "electron";
 import { errorMessage } from "@shared/foundation/errors";
 import { meetingRecordingHotkeyOf } from "@shared/meetingRecording/hotkey";
 import {
@@ -22,7 +22,7 @@ import { createHotkey } from "./hotkey";
 import { RECORDING_MENU_IDS, recordingMenuItems, startKeyOf, TRANSCRIPTION_STOPPED_TEXT } from "./menuModel";
 import { createRecorderLink, type RecorderLink } from "./recorderLink";
 import { launchRecorder, recorderFailure } from "./recorderLauncher";
-import { elapsedOf, recorderQuitAction, recordingQuitQuestion, spawnErrorText, type RecorderSession } from "./recorderModel";
+import { elapsedOf, PRIVACY_URLS, recorderQuitAction, recordingQuitQuestion, spawnErrorText, type RecorderSession } from "./recorderModel";
 
 /** 止めて最後の区切りを書き終えるのを待つ上限（終了の片付けの 5 秒に収める） */
 const STOP_WAIT_MS = 3000;
@@ -149,6 +149,7 @@ export function createMeetingRecordingDesktop() {
     if (s || spawning) return;
     core?.emit("meetingRecording.keyPressed", null);
   };
+  const openPrivacy = (pane: keyof typeof PRIVACY_URLS) => void shell.openExternal(PRIVACY_URLS[pane]).catch((e: unknown) => startupLog(`システム設定を開けません: ${errorMessage(e)}`));
   const hotkey = createHotkey({ onPress: pressed, log: startupLog, notify: notifyFromMain });
 
   const part = defineDesktopPart({
@@ -181,6 +182,7 @@ export function createMeetingRecordingDesktop() {
         notifyFromMain(n.title, n.body);
         if (n.openMenu) openMenubar();
       });
+      next.on("meetingRecording.openPrivacy", (pane) => openPrivacy(pane));
       next.on("meetingRecording.places", (value) => {
         places = value;
         menubarChanged();
@@ -207,6 +209,7 @@ export function createMeetingRecordingDesktop() {
       select(id: string) {
         if (id === RECORDING_MENU_IDS.stop) return requestStop();
         if (id === RECORDING_MENU_IDS.continue) return void link?.send({ type: "continue" });
+        if (id === RECORDING_MENU_IDS.privacy) return openPrivacy("system_audio");
         // 置き場所を選んだ: 始めるかの判断（音・方法の準備）はコア。できなければコアが Mac の通知で知らせる
         const chosen = places.find((p) => p.key === startKeyOf(id));
         if (chosen && !session() && !spawning) core?.emit("meetingRecording.startAt", chosen.place);

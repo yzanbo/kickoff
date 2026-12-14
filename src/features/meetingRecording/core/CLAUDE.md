@@ -6,28 +6,31 @@
 
 | ファイル | 中身 |
 |---|---|
-| `service.ts` | 録り始める（`spawn` を頼み、ノートと pid の守り）・止める・続ける・起動のときの続き `resume` |
-| `recorderClient.ts` | 録音のコマンドへのソケット（`role: core`） |
-| `segmentTranscriber.ts`・`transcriptModel.ts`・`echoModel.ts`・`caf.ts` | 区切りを側ごとに WAV にして起こし、二重を落として行にする |
-| `noteWriter.ts`・`store.ts` | ノートへの書き込み（操作を表に残し、保存とぶつかれば重ね直す）・表の店 |
-| `afterStop.ts`・`speakers.ts`・`speakerModel.ts`・`helpers.ts` | 音声をノートの隣に置く・話者分離（`kickoff-diarizer`）・行への当て方 |
+| `service.ts`・`starter.ts` | 始める・続きを録る・止める・続ける・落ちたら録り直す・起動の `resume` |
+| `liveAlerts.ts`・`recorderState.ts`・`recorderClient.ts` | 問いと知らせ・残した状態・ソケット |
+| `segmentTranscriber.ts`・`transcriptModel.ts`・`echoModel.ts`・`caf.ts` | 側ごとに起こし、二重を落として行にする |
+| `noteWriter.ts`・`store.ts` | ノートへの書き込み・表の店 |
+| `afterStop.ts`・`speakers.ts`・`speakerModel.ts`・`helpers.ts` | 音声を置く・話者分離（`kickoff-diarizer`）・起こし直す |
 | `notePlace.ts` | 置き場所の欄・ノートと音声の名前 |
 
-テストの偽物は `testing.ts` の `fakeMeetingRecording`（テストの env にある）。
+偽物は `testing.ts` の `fakeMeetingRecording`。
 
 ## 決まり
 
 - コアだけの起動（`host` が null）は `available: false` で、録り始めは 409。
-- 区切りは左 = マイク・右 = アプリの音。側ごとに話し声の範囲だけを起こす。行の時刻はファイルの頭からの ms（音声のリンクの `#t=`）と、録り始めからの時計。
-- 二重はマイクの側の文ごとに、前後 3 秒のアプリの側の文と 2 文字の組の重なりで見る。0.6 以上は落とし（その時間は話者分離でも無音にする）、それ未満は残す。
-- ノートへは `MeetingNoteOp` を順に当てる。どれも繰り返しても同じ結果になる形で、人が直した行はそのまま残す。コアが書いたときの指紋と操作を表に残し、画面が古い指紋で保存したら `addSaveMerge` が後ろの操作を当て直す（⌘S と ⌘Z は人のもの）。開いている編集には SSE の `meeting_recording_note_op` で渡し、画面は当てたら `note-settled` を返す。閉じている間の書きかけは、開いたときに `ops-after` で後の操作を渡す。
-- 録音中と止めたあとの続きの間は、ノートと音声を `addWriteHold` で AI に書かせない（読むのはよい）。録音のコマンドの pid は guard の `addProtectedPid` で守る。
-- 止めたら起こし終えるのを待ち、音声をノートの隣へ動かして（Mac の終了・眠りでまとめずに止まっていれば `kickoff-recorder merge`）区切りを消す。話者分離は側ごと（マイクは出た順に「話者 1」から、続けてアプリの側）。人数を渡せば pyannote、なければ Sortformer。モデルは初めて分けるときにデータのフォルダの `models/diarizer` へ落とす。
-- 行の話者は語ごとに区間で見て、1 秒より短い続きは前後にまとめる。行の途中で話者が替われば行を分ける。名前は「話者 n: 」を置き換える操作。
-- 話者を付けている間は `meetingRecording.busy` でメインに伝え、アプリの中の更新を待たせる。キー（`meetingRecording.keyPressed`）は前回の置き場所（AI に見せない欄は覚えない）と音で録り始め、できなければ Mac の通知（`notice`。前回の置き場所を使えなければ `askPlace` でメニューも開く）。メニューバーの置き場所（`menuPlaces`）は変わったら送り、選ばれたら前回の音で始める。
-- 操作の記録は 30 日で消す（区切りを足す操作は、ノートを組み直せるよう残す）。
+- 区切りは左 = マイク・右 = アプリの音。側ごとに話し声の範囲だけを起こす。行の時刻は音声の頭からの ms（`#t=`）と、ノート全体の経過（続きは `offset_ms` を足す）。
+- 二重はマイクの側の文と前後 3 秒のアプリの側の文の 2 文字の組の重なりが 0.6 以上なら落とす。
+- ノートへは繰り返しても同じ結果になる `MeetingNoteOp` を順に当て、人が直した行は残す。指紋と操作を表に残し、古い指紋の保存は `addSaveMerge` が当て直す。開いている編集には SSE の `meeting_recording_note_op`、閉じている間の書きかけには `ops-after`。
+- 録音中と止めたあとの続き（起こし直しも）の間は、ノートと音声を `addWriteHold` で AI に書かせず、人の移動・ゴミ箱も notes が断る。録音のコマンドの pid は guard の `addProtectedPid` で守る。
+- 止めたら起こし終えるのを待ち、音声をノートの隣へ動かして（まとめずに止まっていれば `kickoff-recorder merge`）区切りを消す。話者分離は録音の行・側ごと（マイク、アプリの側の順に「話者 1」から）。人数があれば pyannote、なければ Sortformer（モデルは `models/diarizer`）。行の途中で話者が 1 秒以上替われば行を分ける。
+- 話者を付けている間は `meetingRecording.busy`。キーは前回の置き場所と音で録り始め、できなければ `notice`（`askPlace` はメニューも開く）。メニューバーの置き場所（`menuPlaces`）は変わったら送る。
+- 操作の記録は 30 日で消す（添え物のある操作は話者を分け直すのに要るので残す）。
+- 問いと知らせは上の行に出し、Mac の通知は 1 つにつき 1 回（出した ID は `<id>/notified.json`）。利用者が止めたのでなければ、止まった理由と「続きを録る」を通知する。
+- 「続きを録る」は同じノートの新しい録音の行（`-続き2.m4a`）。Kickoff が動いている間に落ちたら、30 秒以上録れていれば続きに録り直し、抜けた時間の行を置く。
+- 起こせなかった区切りは添え物の `failed` に残し、「起こし直す」は `kickoff-recorder extract` で切り出してその行を置き換える。
+- 残した状態を読めなければ、区切りをノートの隣の `<ノートの名前>-区切り` に移して `failed` に。話せない古い録音のコマンドは、止まり終えるのを待って `incompatible` に。
 
 ## 落とし穴
 
 - 録り始めには録音の方法の準備が要る（テストは `meeting_recording_method` を `macos` にする）。
-- テスト: `routes.recording`・`routes`・`*Model`・`helpers`（`.test.ts`）。共通の操作は `@shared/meetingRecording/noteOps.test.ts`。
+- テスト: `routes.recording`・`routes.trouble`・`routes`・`*Model`・`helpers`・`recorderState`。共通は `@shared/meetingRecording/noteOps.test.ts`。

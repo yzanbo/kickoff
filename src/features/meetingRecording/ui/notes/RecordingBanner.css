@@ -33,4 +33,12 @@
   .meeting-recording-banner-stopped {
     color: var(--muted);
   }
+
+  /* 問いと知らせは文の下に 1 つずつ（止める・続けるのボタンは右に並ぶ） */
+  .meeting-recording-banner-alert {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 2px;
+  }
 }

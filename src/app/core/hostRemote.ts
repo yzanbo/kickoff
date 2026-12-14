@@ -7,6 +7,7 @@ import type { WorkerCancel, WorkerEvent, WorkerRequest, WorkerResponse } from "@
 import type { Notice } from "@shared/foundation/ipc/notifications";
 import type { UpdatePrefs } from "@shared/updates/types";
 import type { MeetingRecordingMenuPlace, MeetingRecordingPlace, MeetingRecordingSpawnRequest, MeetingRecordingSpawnResult } from "@shared/meetingRecording/types";
+import type { PrivacyPane } from "@shared/meetingRecording/alerts";
 import type { MenubarSnapshot } from "@shared/notifications/menubar";
 import type { DesktopNotify } from "@/features/notifications/core/index";
 import type { MeetingRecordingHost } from "@/features/meetingRecording/core/index";
@@ -31,7 +32,7 @@ declare module "@/foundation/core/host/protocol" {
   /**
    * コア → メインの知らせ: Mac の通知と、AI が操作したタブの印と、メニューバーの材料と、会議の録音のキーの設定（どれも変わったときだけ。キーは null = 既定）と、
    * 会議の録音の止めたあとの続き（話者を付けている・遅れた文を書いている）の間か（アプリの中の更新を待たせる）と、キーから録り始められなかった知らせ（openMenu はメニューバーのメニューを開いて置き場所を選んでもらう）と、
-   * メニューバーの「会議の録音を始める」に並べる置き場所（プロジェクトの名前・前回の置き場所はコアが知っている）
+   * メニューバーの「会議の録音を始める」に並べる置き場所（プロジェクトの名前・前回の置き場所はコアが知っている）と、システム設定の許可の項目を開く頼み（開けるのはメイン）
    */
   interface CoreFeatureEvents {
     notify: Notice;
@@ -41,6 +42,7 @@ declare module "@/foundation/core/host/protocol" {
     "meetingRecording.busy": boolean;
     "meetingRecording.notice": { title: string; body: string; openMenu: boolean };
     "meetingRecording.places": MeetingRecordingMenuPlace[];
+    "meetingRecording.openPrivacy": PrivacyPane;
   }
   /** メイン → コアの知らせ: 録音していないときに、ほかのアプリの上でも効くキーが押された（前回の置き場所で録り始めるかはコアが決める）・メニューバーで置き場所を選んだ */
   interface HostEvents {
@@ -65,6 +67,7 @@ export function remoteMeetingRecording(rpc: HostRpc): MeetingRecordingHost {
     setBusy: (busy) => rpc.emit("meetingRecording.busy", busy),
     notify: (title, body) => rpc.emit("meetingRecording.notice", { title, body, openMenu: false }),
     askPlace: (title, body) => rpc.emit("meetingRecording.notice", { title, body, openMenu: true }),
+    openPrivacy: (pane) => rpc.emit("meetingRecording.openPrivacy", pane),
   };
 }
 

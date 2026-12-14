@@ -71,6 +71,13 @@ export const UNTRANSCRIBED_PREFIX = "（ここは起こせませんでした";
 /** 起こせなかった区切りの行（その区切りの「起こし直す」で置き換える） */
 export const untranscribedLine = (fromClockMs: number, toClockMs: number) => `${UNTRANSCRIBED_PREFIX} ${formatClock(fromClockMs)}〜${formatClock(toClockMs)}）`;
 
+/** 録音のコマンドが落ちて録り直した所の行の頭（足す所を探すときに、文字起こしの行として数える: 続きの行をこの行の後ろに足すため） */
+export const RESTARTED_PREFIX = "（会議の録音のコマンドが止まったので、続きを録り直しました";
+
+/** 録り直した所の行（atClockMs はノート全体の経過で録れた所の終わり、lostMs は録れなかった長さ。Mac の時計で） */
+export const restartedLine = (atClockMs: number, lostMs: number) =>
+  `${RESTARTED_PREFIX}。${formatClock(atClockMs)} のあと約 ${Math.max(1, Math.round(lostMs / 1000))} 秒は録れていません）`;
+
 /** 録音のノートの初めの中身（題・まとめ・文字起こしの見出し。文字起こしの見出しの下に後から足していく） */
 export function recordingNoteTemplate(title: string): string {
   return `# ${title}\n\n${SUMMARY_HEADING}\n\n${TRANSCRIPT_HEADING}\n\n`;

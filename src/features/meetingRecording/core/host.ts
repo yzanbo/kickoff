@@ -1,4 +1,5 @@
 // 会議の録音がメインのプロセスに頼むこと（Electron のアプリのコアのプロセスだけにある。daemon・一時のコアでは null = 録音のボタンを出さない）
+import type { PrivacyPane } from "@shared/meetingRecording/alerts";
 import type { MeetingRecordingMenuPlace, MeetingRecordingPlace, MeetingRecordingSpawnRequest, MeetingRecordingSpawnResult } from "@shared/meetingRecording/types";
 
 export interface MeetingRecordingHost {
@@ -16,4 +17,6 @@ export interface MeetingRecordingHost {
   notify(title: string, body: string): void;
   /** キーから始められず、置き場所を選んでもらう: Mac の通知を出し、メニューバーのメニューを開く（「会議の録音を始める」から選べる） */
   askPlace(title: string, body: string): void;
+  /** システム設定の許可の項目を開く（マイクを断られた・Mac の音を録れていないときの案内。画面から頼まれる） */
+  openPrivacy(pane: PrivacyPane): void;
 }

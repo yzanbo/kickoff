@@ -50,14 +50,15 @@ export async function transcribeSegment(
     const utterances = orderUtterances([...echo.kept, ...app]);
     return {
       op: { kind: "append", segment: segment.index, lines: noteLinesOf(utterances, place) },
-      meta: { audio: place.audio, utterances, dropped: echo.dropped.map((u) => [u.startMs, u.endMs]) },
+      meta: { audio: place.audio, utterances, dropped: echo.dropped.map((u) => [u.startMs, u.endMs]), segment: segment.index, failed: null },
       app,
       error: null,
     };
   } catch (e) {
+    const line = untranscribedLineOf(segment, place);
     return {
-      op: { kind: "append", segment: segment.index, lines: [untranscribedLineOf(segment, place)] },
-      meta: { audio: place.audio, utterances: [], dropped: [] },
+      op: { kind: "append", segment: segment.index, lines: [line] },
+      meta: { audio: place.audio, utterances: [], dropped: [], segment: segment.index, failed: { start_ms: segment.start_ms, end_ms: segment.end_ms, speech: segment.speech, line } },
       app: [],
       error: errorMessage(e),
     };

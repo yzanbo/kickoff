@@ -4,7 +4,7 @@ import type { MenubarHelperMenuItem } from "@shared/notifications/menubarHelper"
 import { recordingMenuItems, startKeyOf } from "./menuModel";
 import type { RecorderSession } from "./recorderModel";
 
-const recording: RecorderSession = { id: "r1", pid: 1, phase: "recording", elapsedMs: 60_000, elapsedAt: 0, question: null };
+const recording: RecorderSession = { id: "r1", pid: 1, phase: "recording", elapsedMs: 60_000, elapsedAt: 0, question: null, notices: [] };
 /** 行を「文 | 右の文 | 選んだときの ID」で見る */
 const view = (items: MenubarHelperMenuItem[]) => items.map((i) => (i.kind === "item" ? `${i.title} | ${i.detail ?? "-"} | ${i.id ?? "-"}` : i.kind));
 
@@ -40,6 +40,21 @@ test("メニューバーの行: 録っている間は経過と置き場所と「
     "会議の録音中 1:00 | - | -",
     "会議が終わったようです。止めますか？ | - | -",
     "会議の録音を続ける | - | continue",
+    "会議の録音を止める | - | stop",
+  ]);
+});
+
+test("メニューバーの行: 新しい知らせ 2 つを出し、Mac の音を録れていなければ許可を開く行を足す", () => {
+  const notices = [
+    { id: "n1", kind: "mic_switched", at_ms: 0, detail: "AirPods" },
+    { id: "n2", kind: "no_system_audio", at_ms: 0, detail: "no_callbacks" },
+    { id: "n3", kind: "disk_low", at_ms: 0, detail: "25" },
+  ];
+  assert.deepEqual(view(recordingMenuItems({ session: { ...recording, notices }, now: 0, place: null, coreDown: false, spawning: false, places: [] })), [
+    "会議の録音中 1:00 | - | -",
+    "ディスクの空きが少なくなっています（残り 25 分ほど） | - | -",
+    "Mac の音を録れていません（許可を確かめてください） | - | -",
+    "Mac の音の許可を開く | - | privacy",
     "会議の録音を止める | - | stop",
   ]);
 });

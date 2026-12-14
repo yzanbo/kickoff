@@ -22,6 +22,8 @@ export interface RecorderHandlers {
   onEvent(event: RecorderEvent): void;
   /** 切れた（録音のコマンドが終わった・固まった・コアが閉じた） */
   onClose(): void;
+  /** 話せない古い形の録音のコマンドだった（つながらずに null を返す前に呼ぶ。止めるのはメイン。ノートに「Kickoff の作り直しで止まりました」を出すため） */
+  onIncompatible(version: number): void;
 }
 
 export interface RecorderConnection {
@@ -64,6 +66,7 @@ export function socketRecorderConnect(dir: string, clock: Clock, log: (message: 
           if (event.type === "welcome" && !linked) {
             // 話せない古い形は、メインがどの形でも変えない stop を送って止める（コアは話さない）
             if (!canTalkToRecorder(event.version)) {
+              handlers.onIncompatible(event.version);
               s.destroy();
               return;
             }

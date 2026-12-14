@@ -23,13 +23,23 @@ export interface RecordingRow {
   language: string;
   model: string;
   source: MeetingRecordingSource;
-  audio_files: { name: string; duration_ms: number | null }[];
+  audio_files: StoredAudioFile[];
   speakers: StoredSpeakers | null;
   stop_reason: string | null;
   recorder_id: string | null;
   error: string | null;
   started_at: string;
   ended_at: string | null;
+}
+
+/**
+ * DB に持つ音声のファイル（画面に出す name・duration_ms と、offset_ms = その頭がノート全体の経過のどこか。
+ * 「続きを録る」の行の先頭に見せる時刻は、前の音声の長さを足すため。v18 までに書いた行は 0）
+ */
+export interface StoredAudioFile {
+  name: string;
+  duration_ms: number | null;
+  offset_ms: number;
 }
 
 /** DB に持つ話者の情報（画面に出す分と、分けた区間。区間は名前の付け直し・声の見本・分け直しで使う） */
@@ -41,11 +51,24 @@ export interface StoredSpeakers extends MeetingRecordingSpeakers {
 
 /** 後に足す操作に添えて残すもの（話者を分けるときに、行の発言・語の時刻と、二重として消した時間を読む） */
 export interface AppendMeta {
-  /** 音声のファイルの名前と、その録音の頭が音声のファイルの頭からどこか（続きの音声も、その録音の頭から数える） */
+  /** 音声のファイルの名前（1 回の録音は 1 本の音声で、時刻はその頭から数える） */
   audio: string;
   utterances: Utterance[];
   /** 二重として消したマイクの側の時間（話者分離で外す） */
   dropped: [number, number][];
+  /** 区切りの番号（起こし直した結果も、同じ番号で後から足す。v18 までの操作にはない） */
+  segment?: number;
+  /** 起こせなかった区切り（起こし直す所。起こせたなら null。後に同じ区切りの起こせた添え物が来れば、起こし直し済み） */
+  failed?: UntranscribedSegment | null;
+}
+
+/** 起こせなかった区切り（音声のファイルの頭からの時間と、側ごとの話し声の範囲。区切りのファイルの頭から） */
+export interface UntranscribedSegment {
+  start_ms: number;
+  end_ms: number;
+  speech: { mic: [number, number][]; app: [number, number][] | null };
+  /** ノートに置いた「起こせませんでした」の行（起こし直すときに、この行だけを置き換える） */
+  line: string;
 }
 
 /** DB に残す操作（当てる前の指紋 base と、後に足す操作の添え物） */
@@ -88,7 +111,7 @@ const toRow = (r: Raw): RecordingRow => ({
   language: r.language,
   model: r.model,
   source: JSON.parse(r.source) as MeetingRecordingSource,
-  audio_files: JSON.parse(r.audio_files) as RecordingRow["audio_files"],
+  audio_files: (JSON.parse(r.audio_files) as (Omit<StoredAudioFile, "offset_ms"> & { offset_ms?: number })[]).map((f) => ({ ...f, offset_ms: f.offset_ms ?? 0 })),
   speakers: r.speakers === null ? null : (JSON.parse(r.speakers) as StoredSpeakers),
   stop_reason: r.stop_reason,
   recorder_id: r.recorder_id,
@@ -97,20 +120,41 @@ const toRow = (r: Raw): RecordingRow => ({
   ended_at: r.ended_at,
 });
 
-/** 画面に出す形（区間は出さない） */
-export function summaryOf(row: RecordingRow): MeetingRecordingSummary {
+/** 画面に出す形に足すもの（録音中の問いと知らせはコアが録音のコマンドから受けて持ち、起こせていない区切りは操作の記録から数える） */
+export type SummaryExtra = Pick<MeetingRecordingSummary, "question" | "notices" | "untranscribed">;
+
+const NO_EXTRA: SummaryExtra = { question: null, notices: [], untranscribed: 0 };
+
+/** 画面に出す形（区間・ノート全体の経過は出さない） */
+export function summaryOf(row: RecordingRow, extra: SummaryExtra = NO_EXTRA): MeetingRecordingSummary {
   const speakers = row.speakers === null ? null : { labels: row.speakers.labels, names: row.speakers.names, samples: row.speakers.samples, counts: row.speakers.counts };
-  const { method: _m, language: _l, model: _model, recorder_id: _r, ...rest } = row;
-  return { ...rest, speakers };
+  const { method: _m, language: _l, model: _model, recorder_id: _r, audio_files, ...rest } = row;
+  return { ...rest, ...extra, audio_files: audio_files.map((f) => ({ name: f.name, duration_ms: f.duration_ms })), speakers };
+}
+
+/**
+ * まだ起こせていない区切り（起こせなかった区切りの添え物のうち、後に同じ音声・同じ番号の起こせた添え物が来ていないもの）。
+ * 添え物は操作の記録の順（当てた順）に渡す
+ */
+export function untranscribedOf(metas: readonly AppendMeta[]): (UntranscribedSegment & { audio: string; segment: number })[] {
+  const last = new Map<string, AppendMeta>();
+  for (const m of metas) if (m.segment !== undefined) last.set(`${m.audio}#${m.segment}`, m);
+  return [...last.values()].flatMap((m) => (m.failed && m.segment !== undefined ? [{ ...m.failed, audio: m.audio, segment: m.segment }] : []));
 }
 
 export type RecordingPatch = Partial<Pick<RecordingRow, "state" | "audio_files" | "speakers" | "stop_reason" | "recorder_id" | "error" | "ended_at" | "note_path">>;
 
 /** 後からの書き込みの操作を残す長さ（書きかけがあっても消す。そのときの書きかけは、いまの conflict の扱いで選んでもらう） */
 const OP_KEEP_DAYS = 30;
+/** 添え物のない操作（消してよい操作）の条件 */
+const WITHOUT_META = "COALESCE(json_type(op, '$.meta'), 'null') <> 'object'";
 
 export function createRecordingStore(db: DatabaseSync) {
   const select = "SELECT id, project_id, place, note_path, state, method, language, model, source, audio_files, speakers, stop_reason, recorder_id, error, started_at, ended_at FROM meeting_recordings";
+  const opsOf = (recordingId: number): StoredOp[] => {
+    const rows = db.prepare("SELECT id, op, fingerprint FROM meeting_recording_note_ops WHERE recording_id = ? ORDER BY id").all(recordingId) as { id: number; op: string; fingerprint: string }[];
+    return rows.map((r) => ({ id: r.id, fingerprint: r.fingerprint, ...(JSON.parse(r.op) as { op: MeetingNoteOp; base: string | null; meta: AppendMeta | null }) }));
+  };
   const get = (id: number): RecordingRow | null => {
     const r = db.prepare(`${select} WHERE id = ?`).get(id) as Raw | undefined;
     return r ? toRow(r) : null;
@@ -155,18 +199,17 @@ export function createRecordingStore(db: DatabaseSync) {
         db.prepare("INSERT INTO meeting_recording_note_ops (recording_id, op, fingerprint) VALUES (?, ?, ?)").run(recordingId, JSON.stringify({ op, base, meta }), fingerprint);
       },
       /** 録音の操作（当てた順） */
-      of(recordingId: number): StoredOp[] {
-        const rows = db.prepare("SELECT id, op, fingerprint FROM meeting_recording_note_ops WHERE recording_id = ? ORDER BY id").all(recordingId) as { id: number; op: string; fingerprint: string }[];
-        return rows.map((r) => ({ id: r.id, fingerprint: r.fingerprint, ...(JSON.parse(r.op) as { op: MeetingNoteOp; base: string | null; meta: AppendMeta | null }) }));
-      },
+      of: opsOf,
+      /** 録音の添え物（行の発言と語の時刻・起こせなかった区切り）を、当てた順に */
+      metas: (recordingId: number): AppendMeta[] => opsOf(recordingId).flatMap((o) => (o.meta ? [o.meta] : [])),
       /**
-       * 録音の opId より前の操作を消す（書きかけに当て直す分が要らなくなった）。後に足す操作は、行の発言と語の時刻（話者を分け直すのに要る）を持つので残す
-       * （当て直すのは、書きかけの元の指紋の操作より後だけなので、残しても二重にならない）
+       * 録音の opId より前の操作を消す（書きかけに当て直す分が要らなくなった）。添え物のある操作（区切りを足す・起こし直す）は、行の発言と語の時刻
+       * （話者を分け直すのに要る）と起こせなかった区切りを持つので残す（当て直すのは、書きかけの元の指紋の操作より後だけなので、残しても二重にならない）
        */
       deleteBefore: (recordingId: number, opId: number) =>
-        void db.prepare("DELETE FROM meeting_recording_note_ops WHERE recording_id = ? AND id < ? AND json_extract(op, '$.op.kind') <> 'append'").run(recordingId, opId),
-      /** 古い操作を消す（話者を分けるのに要る、後に足す操作は残す） */
-      prune: () => void db.prepare(`DELETE FROM meeting_recording_note_ops WHERE created_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-${OP_KEEP_DAYS} days') AND json_extract(op, '$.op.kind') <> 'append'`).run(),
+        void db.prepare(`DELETE FROM meeting_recording_note_ops WHERE recording_id = ? AND id < ? AND ${WITHOUT_META}`).run(recordingId, opId),
+      /** 古い操作を消す（話者を分けるのに要る、添え物のある操作は残す） */
+      prune: () => void db.prepare(`DELETE FROM meeting_recording_note_ops WHERE created_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-${OP_KEEP_DAYS} days') AND ${WITHOUT_META}`).run(),
     },
   };
 }

@@ -1,4 +1,5 @@
 // 会議の録音のテストの補助（区切りのファイルを作る・録音のコマンドの偽物）。テストからだけ使う
+import { writeFile } from "node:fs/promises";
 import type { RecorderEvent, RecorderRequest, RecorderState } from "@shared/meetingRecording/recorderProtocol";
 import type { MeetingRecordingApp, MeetingRecordingMenuPlace, MeetingRecordingPlace, MeetingRecordingSpawnRequest, MeetingRecordingSpawnResult } from "@shared/meetingRecording/types";
 import type { DiarizeRequest } from "./helpers";
@@ -18,9 +19,13 @@ export function fakeMeetingRecording() {
     spawned: [] as MeetingRecordingSpawnRequest[],
     spawnResult: { ok: true, pid: 4242 } as MeetingRecordingSpawnResult,
     running: false,
+    /** 録音のコマンドが話せない古い形を名乗る（つながらない） */
+    incompatible: false,
     sent: [] as RecorderRequest[],
     busy: [] as boolean[],
     notices: [] as { title: string; body: string; openMenu: boolean }[],
+    /** 開くよう頼んだシステム設定の許可の項目 */
+    privacy: [] as string[],
     pressKey: () => {},
     /** メニューバーで置き場所を選ぶ */
     startAt: (_place: MeetingRecordingPlace) => {},
@@ -30,6 +35,8 @@ export function fakeMeetingRecording() {
     turns: { 0: [], 1: [] } as Record<number, DiarTurn[]>,
     diarizeError: null as string | null,
     merged: [] as string[],
+    /** 区切りから書き出した音声（起こし直す。録音のコマンドの extract の偽物）: [音声, 頭の ms, 終わりの ms] */
+    extracted: [] as [string, number, number][],
     /** 録る音に選べるアプリ（録音のコマンドの apps の偽物） */
     apps: [] as MeetingRecordingApp[],
     /** Darwin のリリース（既定は macOS 15。人数を入れて分け直せる） */
@@ -59,9 +66,14 @@ export function fakeMeetingRecording() {
               setBusy: (busy) => void fake.busy.push(busy),
               notify: (title, body) => void fake.notices.push({ title, body, openMenu: false }),
               askPlace: (title, body) => void fake.notices.push({ title, body, openMenu: true }),
+              openPrivacy: (pane) => void fake.privacy.push(pane),
             },
         connect: async (h) => {
           if (!fake.running) return null;
+          if (fake.incompatible) {
+            h.onIncompatible(0);
+            return null;
+          }
           handlers = h;
           return { send: (request) => (fake.sent.push(request), true), close: () => {} };
         },
@@ -75,6 +87,11 @@ export function fakeMeetingRecording() {
         merge: async (folder) => {
           fake.merged.push(folder);
           return { audio: "audio.m4a", duration_ms: 0 };
+        },
+        extract: async (request) => {
+          fake.extracted.push([request.audio, request.fromMs, request.toMs]);
+          const frames = Math.max(0, request.toMs - request.fromMs);
+          await writeFile(request.out, testCaf({ sampleRate: 1000, frames, channels: 2, sample: () => 0 }));
         },
       };
     },

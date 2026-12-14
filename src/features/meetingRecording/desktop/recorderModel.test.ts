@@ -28,7 +28,7 @@ const state = (over: Partial<RecorderState> = {}): RecorderState => ({
   ...over,
 });
 
-const recording: RecorderSession = { id: "r1", pid: 4321, phase: "recording", elapsedMs: 5000, elapsedAt: 1000, question: null };
+const recording: RecorderSession = { id: "r1", pid: 4321, phase: "recording", elapsedMs: 5000, elapsedAt: 1000, question: null, notices: [] };
 
 test("様子: 状態が丸ごと届けば入れ替え、止まった・始められなかったら null", () => {
   assert.deepEqual(sessionAfter(null, { type: "welcome", version: 1, state: state() }, 1000), recording);
@@ -38,7 +38,7 @@ test("様子: 状態が丸ごと届けば入れ替え、止まった・始めら
   assert.equal(sessionAfter(null, { type: "alive", elapsed_ms: 1, app_running: null, segments: 0 }, 2000), null);
 });
 
-test("様子: 経過は受けた時刻から足して描き、問いは同じ id の取り下げで消し、止め始めたら経過を止める", () => {
+test("様子: 経過は受けた時刻から足して描き、問いは同じ id の取り下げで消し、知らせは足していき、止め始めたら経過を止める", () => {
   const alive = sessionAfter(recording, { type: "alive", elapsed_ms: 20_000, app_running: true, segments: 1 }, 21_000);
   assert.deepEqual(alive, { ...recording, elapsedMs: 20_000, elapsedAt: 21_000 });
   assert.equal(elapsedOf(alive!, 23_500), 22_500);
@@ -46,6 +46,9 @@ test("様子: 経過は受けた時刻から足して描き、問いは同じ id
   const asked = sessionAfter(alive, { type: "question", question }, 22_000)!;
   assert.equal(sessionAfter(asked, { type: "question_cleared", id: "q0", answer: null }, 22_000), asked);
   assert.equal(sessionAfter(asked, { type: "question_cleared", id: "q1", answer: "continue" }, 22_000)?.question, null);
+  // 知らせは出た順に足す（メニューバーが新しいほうから出す）
+  const notice = { id: "n1", kind: "disk_low", at_ms: 30_000, detail: "20" };
+  assert.deepEqual(sessionAfter(asked, { type: "notice", notice }, 23_000)?.notices, [notice]);
   const finishing = sessionAfter(alive, { type: "finishing", reason: "user" }, 25_000)!;
   assert.deepEqual(finishing, { ...alive, phase: "finishing", elapsedMs: 24_000, elapsedAt: 25_000 });
   assert.equal(elapsedOf(finishing, 99_000), 24_000);

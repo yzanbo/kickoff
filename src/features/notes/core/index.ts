@@ -227,7 +227,14 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
       },
       commonProject: () => common.project(),
     },
-    routes: [noteRoutes({ projectParam: deps.projects.param, chatParam: chat.chatParam, dirs, notes, transfer, areaMove, importNotes, common, hiddenUnavailable, ai, chat: createNoteChat({ notes, chat }), uploads: deps.attachments.uploads })],
+    routes: [
+      noteRoutes({
+        projectParam: deps.projects.param, chatParam: chat.chatParam, dirs, notes, transfer, areaMove, importNotes, common, hiddenUnavailable, ai,
+        chat: createNoteChat({ notes, chat }),
+        uploads: deps.attachments.uploads,
+        heldReason: async (project, area, file) => (writeHolds.any() ? writeHolds.reasonFor(path.join(await notes.writableDir(project, area), file)) : null),
+      }),
+    ],
     aiTools: [openNoteToolGroup(toolDeps), projectNoteDirToolGroup(toolDeps), moveNoteToolGroup(toolDeps), writeProjectNoteToolGroup({ ...toolDeps, notes })],
     pages: { [OFFICE_FRAME_PATH]: officeFramePage },
     start: () => void common.sync(),

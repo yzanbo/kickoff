@@ -13,13 +13,14 @@ import type { VoiceApi } from "@/features/voice/core/index";
 import type { NotesApi } from "@/features/notes/core/index";
 import type { GuardApi } from "@/features/guard/core/index";
 import { createAfterStop } from "./afterStop";
-import { helperApps, helperDiarize, helperMerge, macSupport, type Diarize, type MergeSegments } from "./helpers";
+import { helperApps, helperDiarize, helperExtract, helperMerge, macSupport, type Diarize, type ExtractAudio, type MergeSegments } from "./helpers";
 import type { MeetingRecordingHost } from "./host";
 import { keyStartPlace, resolvePlace } from "./notePlace";
 import { createNoteWriter, placeOfNote } from "./noteWriter";
 import { socketRecorderConnect, type RecorderConnect } from "./recorderClient";
 import { createRecordingSession } from "./service";
-import { createRecordingStore, summaryOf, type RecordingRow } from "./store";
+import { createLiveAlerts } from "./liveAlerts";
+import { createRecordingStore, summaryOf, untranscribedOf, type RecordingRow } from "./store";
 import { meetingRecordingRoutes } from "./routes/meetingRecording";
 import { audioPathFor } from "@shared/meetingRecording/transcript";
 
@@ -45,6 +46,7 @@ export interface MeetingRecordingEnv {
   connect?: RecorderConnect;
   diarize?: Diarize;
   merge?: MergeSegments;
+  extract?: ExtractAudio;
   /** 録る音に選べるアプリ（省けば録音のコマンドに聞く） */
   listApps?: () => Promise<MeetingRecordingApp[]>;
   /** Darwin のリリース（省けば os.release()。null は Mac でない） */
@@ -58,7 +60,7 @@ export interface MeetingRecordingApi {
 }
 
 /** AI に書かせない間の断りの文（読むのはかまわない） */
-const HELD_REASON = "このノートは会議の録音中か、話者を付けている途中なので、いまは書き換えられません（読むのはかまいません）。録音が済んでから書いてください";
+const HELD_REASON = "このノートは会議の録音中か、話者を付けている・文字を起こしている途中なので、いまは書き換え・移動・削除ができません（読むのはかまいません）。済んでからにしてください";
 
 export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, env: MeetingRecordingEnv): CoreFeature<MeetingRecordingApi> {
   const folder = path.join(k.paths.dataDir, MEETING_RECORDING_DATA_FOLDER);
@@ -66,6 +68,17 @@ export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, en
   const publish = (e: Parameters<typeof k.bus.publish>[0]) => k.bus.publish(e);
   const resolve = (place: RecordingRow["place"]) => resolvePlace(place, { project: deps.project, commonProject: deps.notes.commonProject });
   const writer = createNoteWriter({ store, notes: deps.notes, resolve, publish });
+  const alerts = createLiveAlerts({
+    folder,
+    notify: (title, body) => env.host?.notify(title, body),
+    changed: (recorderId) => {
+      const row = store.byRecorderId(recorderId);
+      if (row) publish({ type: "meeting_recording", recording: summarize(row) });
+    },
+  });
+  /** 画面に出す形（録音中の問いと知らせ・起こせていない区切りの数を足す） */
+  const summarize = (row: RecordingRow) =>
+    summaryOf(row, { ...(row.state === "recording" ? alerts.of(row.recorder_id) : { question: null, notices: [] }), untranscribed: untranscribedOf(store.ops.metas(row.id)).length });
   // 話者を付けている・遅れた文を書いている録音（アプリの中の更新を待たせる）
   const busy = new Set<number>();
   const support = macSupport(env.darwinRelease !== undefined ? env.darwinRelease : process.platform === "darwin" ? os.release() : null);
@@ -76,6 +89,9 @@ export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, en
     resolve,
     diarize: env.diarize ?? helperDiarize(env.diarizerHelper ?? null, path.join(k.paths.dataDir, "models", "diarizer")),
     merge: env.merge ?? helperMerge(env.recorderHelper ?? null),
+    extract: env.extract ?? helperExtract(env.recorderHelper ?? null),
+    voice: deps.voice,
+    summarize,
     folder,
     publish,
     log: k.log,
@@ -99,11 +115,22 @@ export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, en
     canRecount: support.recount,
     connect: env.connect ?? socketRecorderConnect(folder, k.clock, (m) => k.log.warn(m)),
     folder,
+    alerts,
+    summarize,
+    keepSegments: async (row) => {
+      // 区切りをノートの隣の「<ノートの名前>-区切り」へ（A67。音声を失わないため。録音のフォルダから外すので、開発版の写しや片付けで消えない）
+      const place = resolve(row.place);
+      const stem = row.note_path.replace(/\.md$/i, "");
+      await deps.notes.areaFiles.place(place.project, place.area, `${stem}-区切り`, path.join(folder, row.recorder_id!));
+    },
   });
 
   // AI に書かせないノート（録音中・止めたあとの続きの間）。ノートと音声の絶対パスを、録音の様子が変わるたびに引き直す
   let held: string[] = [];
+  /** 引き直しの回数（重なった引き直しのうち、最後に始めたものだけを使う: 古い様子で上書きしないため） */
+  let heldRound = 0;
   const refreshHeld = async () => {
+    const round = ++heldRound;
     const paths: string[] = [];
     for (const row of store.unfinished()) {
       try {
@@ -114,7 +141,7 @@ export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, en
         // 置き場所がなくなった（プロジェクトを消した）録音は守れない
       }
     }
-    held = paths;
+    if (round === heldRound) held = paths;
   };
   deps.notes.addWriteHold((target) => (held.some((p) => p === target || isInside(target, p)) ? HELD_REASON : null));
   deps.notes.addSaveMerge((e) => writer.merge(e));
@@ -135,7 +162,7 @@ export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, en
       if (from !== to) await writer.apply(row, { kind: "rename", audio: row.audio_files.map((f) => f.name), from, to });
     }
     const updated = store.update(row.id, { speakers: { ...speakers, names: next } });
-    if (updated) publish({ type: "meeting_recording", recording: summaryOf(updated) });
+    if (updated) publish({ type: "meeting_recording", recording: summarize(updated) });
     return summaryOf(updated ?? row).speakers!;
   }
 
@@ -177,14 +204,25 @@ export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, en
         ofNote: (q) => {
           const project = deps.project(q.project_id);
           const row = project ? store.ofNote(placeOfNote(project, q.area), q.path)[0] : undefined;
-          return { recording: row ? summaryOf(row) : null };
+          return { recording: row ? summarize(row) : null };
         },
         setNames,
         rediarize: (row, counts) => {
           if (row.state === "recording" || row.state === "processing" || row.state === "diarizing") throw new Conflict("録音中か、話者を付けている途中です");
           void afterStop.diarize(row, counts);
-          return summaryOf(store.get(row.id) ?? row);
+          return summarize(store.get(row.id) ?? row);
         },
+        retranscribe: (row) => {
+          if (row.state !== "done" && row.state !== "no_speakers") throw new Conflict("録音中か、話者を付けている途中です");
+          if (untranscribedOf(store.ops.metas(row.id)).length === 0) throw new Conflict("起こし直す所がありません");
+          void afterStop.retranscribe(row).catch((e: unknown) => k.log.warn(`会議の録音 ${row.id} を起こし直せませんでした`, e));
+          return summarize(store.get(row.id) ?? row);
+        },
+        openPrivacy: (pane) => {
+          if (!env.host) throw new Conflict("この起動では会議の録音を使えません");
+          env.host.openPrivacy(pane);
+        },
+        summarize,
         settled: (body) => {
           const project = deps.project(body.project_id);
           if (project) writer.settle(placeOfNote(project, body.area), body.path, body.fingerprint);

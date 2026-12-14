@@ -1,5 +1,6 @@
 // メインから見た会議の録音の様子と、終わり方ごとの扱い（純粋な関数。録音のコマンドとつなぐのは recorderLink.ts、組み立ては index.ts）
-import { RECORDER_SILENCE_MS, type RecorderEvent, type RecorderQuestion, type RecorderState } from "@shared/meetingRecording/recorderProtocol";
+import { MICROPHONE_DENIED_TEXT, type PrivacyPane } from "@shared/meetingRecording/alerts";
+import { RECORDER_SILENCE_MS, type RecorderEvent, type RecorderNotice, type RecorderQuestion, type RecorderState } from "@shared/meetingRecording/recorderProtocol";
 import type { QuitQuestion, QuitReason } from "@/foundation/desktop/app/quitConfirm";
 
 /** 動いている録音 1 つ（録音のコマンドから届いた知らせで移す。止まった・始められなかったら null） */
@@ -13,11 +14,13 @@ export interface RecorderSession {
   elapsedAt: number;
   /** 答えを待つ問い（止め忘れ・会議の終わり） */
   question: RecorderQuestion | null;
+  /** 録音中に出た知らせ（出た順。Kickoff がいない間に出た分も、つないだときの状態で届く） */
+  notices: RecorderNotice[];
 }
 
 const fromState = (state: RecorderState, now: number): RecorderSession | null =>
   state.state === "recording" || state.state === "finishing"
-    ? { id: state.id, pid: state.pid, phase: state.state, elapsedMs: state.elapsed_ms, elapsedAt: now, question: state.question }
+    ? { id: state.id, pid: state.pid, phase: state.state, elapsedMs: state.elapsed_ms, elapsedAt: now, question: state.question, notices: state.notices ?? [] }
     : null;
 
 /** いまの経過（録っている間は、最後に受けた経過に受けてからの時間を足す） */
@@ -33,6 +36,8 @@ export function sessionAfter(session: RecorderSession | null, event: RecorderEve
       return { ...session, elapsedMs: event.elapsed_ms, elapsedAt: now };
     case "question":
       return { ...session, question: event.question };
+    case "notice":
+      return { ...session, notices: [...session.notices, event.notice] };
     case "question_cleared":
       return session.question?.id === event.id ? { ...session, question: null } : session;
     case "finishing":
@@ -77,7 +82,13 @@ export const recordingQuitQuestion = (elapsedMs: number): QuitQuestion => ({
 
 /** 録音のコマンドが始められなかった理由（recorder.json の error）を、画面に出す文にする */
 export function spawnErrorText(code: string): string {
-  if (code === "microphone_denied") return "マイクの許可がありません。システム設定の「プライバシーとセキュリティ」→「マイク」で Kickoff をオンにしてください";
+  if (code === "microphone_denied") return `${MICROPHONE_DENIED_TEXT}。システム設定の「プライバシーとセキュリティ」→「マイク」で Kickoff をオンにしてください`;
   if (code === "already_running") return "会議の録音はもう動いています";
   return `会議の録音を始められませんでした（${code}）`;
 }
+
+/** システム設定の許可の項目の URL（microphone = マイク / system_audio = 画面と“システムオーディオ”の録音。Mac の音の許可はここに並ぶ） */
+export const PRIVACY_URLS: Record<PrivacyPane, string> = {
+  microphone: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone",
+  system_audio: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture",
+};

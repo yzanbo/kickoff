@@ -45,7 +45,7 @@ export const orderUtterances = (list: readonly Utterance[]) =>
 /** 行に書く場所: 音声のファイル（ノートからの相対）と、その頭が録音の頭からどこか、ノート全体の経過では前の音声の長さをいくつ足すか */
 export interface LinePlace {
   audio: string;
-  /** 録音の頭 = 音声のファイルの頭（1 回の録音は 1 本の音声）なので 0。続きの音声も、その録音の頭から数える */
+  /** ノート全体の経過で、この音声の頭がどこか（1 本目は 0。「続きを録る」の音声は前の音声の長さを足した所。リンクの #t= は音声の頭から数える） */
   clockOffsetMs: number;
 }
 

@@ -1,12 +1,13 @@
 // 会議の録音のルート（取り決めは @shared/meetingRecording/contract.ts）
 import { z } from "zod";
+import { PRIVACY_PANES, type PrivacyPane } from "@shared/meetingRecording/alerts";
 import { meetingRecordingContract } from "@shared/meetingRecording/contract";
 import type { MeetingNoteOp } from "@shared/meetingRecording/noteOps";
 import type { MeetingRecordingApp, MeetingRecordingSpeakers, MeetingRecordingSummary } from "@shared/meetingRecording/types";
 import { NOTE_AREAS } from "@shared/notes/areas";
 import { idParam, implement } from "@/foundation/core/http/implement";
 import type { RecordingSession } from "../service";
-import { summaryOf, type RecordingRow } from "../store";
+import type { RecordingRow } from "../store";
 
 const projectId = z.number().int().positive();
 const placeSchema = z.discriminatedUnion("kind", [z.object({ kind: z.enum(["notes", "hidden"]), project_id: projectId }), z.object({ kind: z.literal("common") })]);
@@ -25,6 +26,9 @@ export interface MeetingRecordingRouteDeps {
   ofNote(q: { project_id: number; area: (typeof NOTE_AREAS)[number]; path: string }): { recording: MeetingRecordingSummary | null };
   setNames(row: RecordingRow, names: Record<string, string>): Promise<MeetingRecordingSpeakers>;
   rediarize(row: RecordingRow, counts: { mic: number | null; app: number | null }): MeetingRecordingSummary;
+  retranscribe(row: RecordingRow): MeetingRecordingSummary;
+  openPrivacy(pane: PrivacyPane): void;
+  summarize(row: RecordingRow): MeetingRecordingSummary;
   settled(body: { project_id: number; area: (typeof NOTE_AREAS)[number]; path: string; fingerprint: string | null }): void;
   opsAfter(q: { project_id: number; area: (typeof NOTE_AREAS)[number]; path: string; fingerprint: string }): { ops: MeetingNoteOp[] | null; to: string | null };
 }
@@ -37,6 +41,7 @@ export function meetingRecordingRoutes(d: MeetingRecordingRouteDeps) {
     "POST /api/meeting-recording/stop": { run: () => d.session.stop() },
     "POST /api/meeting-recording/continue": { run: () => d.session.continueRecording() },
     "GET /api/meeting-recording/apps": { run: () => d.apps() },
+    "POST /api/meeting-recording/open-privacy": { body: z.object({ pane: z.enum(PRIVACY_PANES) }), run: ({ body }) => d.openPrivacy(body.pane) },
     "GET /api/meeting-recording/of-note": {
       query: z.object({ project_id: z.coerce.number().int().positive(), area: z.enum(NOTE_AREAS), path: z.string().min(1).max(1000) }),
       run: ({ query }) => d.ofNote(query),
@@ -45,7 +50,9 @@ export function meetingRecordingRoutes(d: MeetingRecordingRouteDeps) {
       query: z.object({ project_id: z.coerce.number().int().positive(), area: z.enum(NOTE_AREAS), path: z.string().min(1).max(1000), fingerprint: z.string().min(1).max(200) }),
       run: ({ query }) => d.opsAfter(query),
     },
-    "GET /api/meeting-recordings/:recordingId": { run: ({ recordingId }) => summaryOf(recordingId) },
+    "GET /api/meeting-recordings/:recordingId": { run: ({ recordingId }) => d.summarize(recordingId) },
+    "POST /api/meeting-recordings/:recordingId/continuation": { run: ({ recordingId }) => d.session.continueInNote(recordingId) },
+    "POST /api/meeting-recordings/:recordingId/retranscribe": { run: ({ recordingId }) => d.retranscribe(recordingId) },
     "PUT /api/meeting-recordings/:recordingId/speakers": {
       body: z.object({ names: z.record(z.string().max(100), z.string().max(100)) }),
       run: ({ recordingId, body }) => d.setNames(recordingId, body.names),
