@@ -52,19 +52,19 @@ function VisualItem({ call }: { call: ToolCall }) {
   if (!visual) return null;
   if (update) return <UpdatedRow visual={visual} />;
   return (
-    <>
+    <div className="visual-block" id={`ev-${use.id}`}>
       {visual.lead && <VisualLead text={visual.lead} />}
-      <VisualCard visual={visual} eventId={use.id} />
-    </>
+      <VisualCard visual={visual} />
+    </div>
   );
 }
 
 export const MemoVisualItem = memo(VisualItem, (a, b) => a.call.use === b.call.use && a.call.result === b.call.result);
 
-/** 図の前の文（返答の文と同じ見た目で、図のすぐ上に出す） */
+/** 図の前の文（返答の文と同じ見た目で、図のすぐ上に出す。右クリックから「図の説明全体をコピー」「子チャットで聞く」対象にする） */
 function VisualLead({ text }: { text: string }) {
   return (
-    <div className="visual-lead">
+    <div className="visual-lead" data-quote-text={text} data-quote-noun="図の説明" data-quote-rich="">
       <Markdown>{text}</Markdown>
     </div>
   );
@@ -152,7 +152,7 @@ function UpdatedRow({ visual }: { visual: ChatVisual }) {
 }
 
 /** 図のカード（上の図の見出し: 題名・種類・ソース・コピー・全画面・ノートに保存） */
-function VisualCard({ visual, eventId }: { visual: ChatVisual; eventId: number }) {
+function VisualCard({ visual }: { visual: ChatVisual }) {
   const screen = useOptionalChatScreen();
   const [showSource, setShowSource] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
@@ -180,7 +180,7 @@ function VisualCard({ visual, eventId }: { visual: ChatVisual; eventId: number }
     open({ kind: "noteFromVisual", projectId: screen.projectId, visual, onError: (message) => setError({ code: visual.code, message: `ノートに保存できませんでした: ${message}` }) }, { fromChatId: screen.chatId });
   };
   return (
-    <div className="visual-card" id={`ev-${eventId}`} data-keep-row={touched ? "" : undefined}>
+    <div className="visual-card" data-keep-row={touched ? "" : undefined}>
       <div className="visual-card-head">
         <span className="visual-card-title">{title}</span>
         <span className="visual-card-kind tag" data-look="outline">{VISUAL_KIND_LABELS[visual.kind]}</span>

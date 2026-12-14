@@ -1,26 +1,17 @@
 // コアの MCP ハンドラが保存した図イベント（visual）と、AI の記録のツール呼び出し（既知・未知ラッパー）を 1 対 1 で照合する（PC・コア・スマホ共通）
-import { claudeToolOf, isSubagentTool, toolKindOf } from "@shared/ai/claudeTools";
 import type { ChatEvent, ChatEventOf } from "@shared/chat/chatEvent";
 import { AI_SHOW_VISUAL_TOOL, AI_UPDATE_VISUAL_TOOL } from "@shared/chat/indexedTools";
-import { SHOW_VISUAL_RESULT_MARK, UPDATE_VISUAL_RESULT_MARK, splitVisualTurns, visualIdOf } from "@shared/chat/visualEvent";
+import {
+  errorResultMatches,
+  isKnownVisualTool,
+  isNonVisualKnownTool,
+  SHOW_VISUAL_RESULT_MARK,
+  splitVisualTurns,
+  UPDATE_VISUAL_RESULT_MARK,
+  visualIdOf,
+} from "@shared/chat/visualEvent";
 
-/** 既知の図を描く／描き直すツールか */
-export function isKnownVisualTool(name: string): boolean {
-  return name === AI_SHOW_VISUAL_TOOL || name === AI_UPDATE_VISUAL_TOOL;
-}
-
-/** 既知の図以外のツール（組み込みツールや他の Kickoff MCP ツール）。未知ラッパー照合の誤爆を防ぐため候補から外す */
-function isNonVisualKnownTool(name: string): boolean {
-  return !isKnownVisualTool(name) && (toolKindOf(name) !== null || claudeToolOf(name) !== null || isSubagentTool(name) || name.startsWith("mcp__kickoff_"));
-}
-
-/** 失敗ツールの結果文字列がコアのエラー文を含むか（生の文字と JSON エスケープ後の両方を許容） */
-function errorResultMatches(content: string, errorText: string): boolean {
-  if (!errorText) return false;
-  if (content.includes(errorText)) return true;
-  const escaped = JSON.stringify(errorText).slice(1, -1);
-  return escaped !== "" && content.includes(escaped);
-}
+export { isKnownVisualTool };
 
 interface TurnCallPair {
   use: ChatEventOf<"tool_use">;

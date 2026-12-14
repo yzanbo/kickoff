@@ -1,4 +1,6 @@
 // コアの MCP ハンドラが chat_events に直接保存する図の記録の形と共通判定（shared/chat と shared/visuals・mobile の両方から読む）
+import { claudeToolOf, isSubagentTool, toolKindOf } from "@shared/ai/claudeTools";
+import { AI_SHOW_VISUAL_TOOL, AI_UPDATE_VISUAL_TOOL } from "./indexedTools";
 
 /** 図の種類（SVG・HTML・Mermaid） */
 export const VISUAL_KINDS = ["svg", "html", "mermaid"] as const;
@@ -20,6 +22,24 @@ export function visualIdOf(result: string): string | null {
 /** show_visual / update_visual の成功応答に含まれる特徴の文（未知ラッパー照合で描く／描き直しを見分ける） */
 export const SHOW_VISUAL_RESULT_MARK = "を返答のこの位置に描きました。";
 export const UPDATE_VISUAL_RESULT_MARK = "図を元の位置で描き直しました。";
+
+/** 既知の図を描く／描き直すツールか */
+export function isKnownVisualTool(name: string): boolean {
+  return name === AI_SHOW_VISUAL_TOOL || name === AI_UPDATE_VISUAL_TOOL;
+}
+
+/** 既知の図以外のツール（組み込みツールや他の Kickoff MCP ツール）。未知ラッパー照合の誤爆を防ぐため候補から外す */
+export function isNonVisualKnownTool(name: string): boolean {
+  return !isKnownVisualTool(name) && (toolKindOf(name) !== null || claudeToolOf(name) !== null || isSubagentTool(name) || name.startsWith("mcp__kickoff_"));
+}
+
+/** 失敗ツールの結果文字列がコアのエラー文を含むか（生の文字と JSON エスケープ後の両方を許容） */
+export function errorResultMatches(content: string, errorText: string): boolean {
+  if (!errorText) return false;
+  if (content.includes(errorText)) return true;
+  const escaped = JSON.stringify(errorText).slice(1, -1);
+  return escaped !== "" && content.includes(escaped);
+}
 
 /**
  * コアの MCP ハンドラ（show_visual / update_visual）が chat_events に直接残す追記型の図イベント。

@@ -1,6 +1,45 @@
-import type { DatabaseSync } from "node:sqlite";
+import type { DatabaseSync, SQLInputValue } from "node:sqlite";
+import type { ChatEvent, ChatEventOf } from "@shared/chat/chatEvent";
 import { AI_SHOW_VISUAL_TOOL, AI_UPDATE_VISUAL_TOOL } from "@shared/chat/indexedTools";
 import { visualIdLine } from "@shared/chat/visualEvent";
+
+/** ツールの呼び出しは名前と ID だけにする（過去チャットの図のツールは code だけ除き前の文と題名を残す）。コアの図も code を空にする */
+export const EVENT_LIGHT_DATA = `CASE
+  WHEN type = 'tool_use' AND json_extract(data, '$.name') IN ('${AI_SHOW_VISUAL_TOOL}', '${AI_UPDATE_VISUAL_TOOL}') THEN
+    json_set(data, '$.input', CASE WHEN json_type(data, '$.input') = 'object' THEN json_remove(json_extract(data, '$.input'), '$.code') ELSE json('{}') END)
+  WHEN type = 'tool_use' THEN
+    json_patch(json_object('id', json_extract(data, '$.id'), 'name', json_extract(data, '$.name'), 'input', json('{}')), json_object('parent', json_extract(data, '$.parent')))
+  WHEN type = 'visual' THEN
+    json_set(data, '$.code', '')
+  ELSE data END`;
+
+/** 会話を読む用（read_chat）の軽い記録に、過去チャットの図の tool_result を ID 順で混ぜて返す */
+export function withOldVisualResults(
+  chatId: number,
+  events: ChatEvent[],
+  readRows: (sql: string, params: SQLInputValue[]) => ChatEvent[],
+  columns: string,
+  mainOnly: string,
+): ChatEvent[] {
+  const callIds = events
+    .filter((e): e is ChatEventOf<"tool_use"> => e.type === "tool_use" && !e.data.parent && (e.data.name === AI_SHOW_VISUAL_TOOL || e.data.name === AI_UPDATE_VISUAL_TOOL))
+    .map((e) => e.data.id);
+  if (callIds.length === 0) return events;
+  const extra: ChatEvent[] = [];
+  for (let i = 0; i < callIds.length; i += 500) {
+    const chunk = callIds.slice(i, i + 500);
+    extra.push(
+      ...readRows(
+        `SELECT ${columns} FROM chat_events INDEXED BY idx_chat_events_meta
+         WHERE chat_id = ? AND type = 'tool_result' AND ${mainOnly}
+           AND json_extract(data, '$.tool_use_id') IN (${chunk.map(() => "?").join(", ")})
+         ORDER BY id`,
+        [chatId, ...chunk],
+      ),
+    );
+  }
+  return extra.length === 0 ? events : [...events, ...extra].sort((a, b) => a.id - b.id);
+}
 
 const nonEmptyTitle = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : null);
 

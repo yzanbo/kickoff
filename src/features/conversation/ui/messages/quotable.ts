@@ -47,27 +47,42 @@ export function selectionWithin(container: Element | null, { quotable = false }:
   return { text, markdown: text.trim(), range, rich: false };
 }
 
-/**
- * 右クリックした所の、選んでいなくても丸ごと足せるまとまり（なければ null）。
- * 質問・質問への回答など、文を組み立てて持つもの（`data-quote-text` と `data-quote-noun`）を先に、なければ開閉する行（ツールの行・サブエージェントのカードの見出し）の文
- */
-export function quoteBlockAt(target: EventTarget | null, container: Element): { text: string; noun: string } | null {
-  const at = elementOf(target as Node | null);
-  const block = at?.closest<HTMLElement>("[data-quote-text]");
-  if (block && container.contains(block) && block.dataset.quoteText) return { text: block.dataset.quoteText, noun: block.dataset.quoteNoun ?? "項目" };
-  const row = at?.closest<HTMLElement>(TOGGLE_ROW_SELECTOR);
-  const text = row && container.contains(row) ? row.innerText.replace(/\s*\n\s*/g, " ").trim() : "";
-  return text ? { text, noun: "行" } : null;
-}
-
 /** 流れの行が持つ、記録の ID の印（`id="ev-<記録の ID>"`） */
 const EVENT_ID_PREFIX = "ev-";
 
-/** 選んだ範囲の始まりがある行の記録の ID（発言・返答など。行の外・ID を持たない行なら null） */
-export function eventIdOfRange(range: Range): number | null {
-  const row = elementOf(range.startContainer)?.closest<HTMLElement>(`[id^="${EVENT_ID_PREFIX}"]`);
+/** 要素自身または祖先にある流れの行から記録の ID を取る（なければ null） */
+export function eventIdOfElement(el: Element | null): number | null {
+  const row = el?.closest<HTMLElement>(`[id^="${EVENT_ID_PREFIX}"]`);
   const id = row ? Number(row.id.slice(EVENT_ID_PREFIX.length)) : NaN;
   return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+/** 選んだ範囲の始まりがある行の記録の ID（発言・返答など。行の外・ID を持たない行なら null） */
+export function eventIdOfRange(range: Range): number | null {
+  return eventIdOfElement(elementOf(range.startContainer));
+}
+
+/** 右クリックした所の、選んでいなくても丸ごと足せるまとまり（`data-quote-text`・`data-quote-noun`・`data-quote-rich`・行の記録 ID） */
+export interface QuotedBlock {
+  text: string;
+  noun: string;
+  rich: boolean;
+  eventId: number | null;
+}
+
+/**
+ * 右クリックした所の、選んでいなくても丸ごと足せるまとまり（なければ null）。
+ * 質問・質問への回答・図の説明など、文を組み立てて持つもの（`data-quote-text` と `data-quote-noun`）を先に、なければ開閉する行（ツールの行・サブエージェントのカードの見出し）の文
+ */
+export function quoteBlockAt(target: EventTarget | null, container: Element): QuotedBlock | null {
+  const at = elementOf(target as Node | null);
+  const block = at?.closest<HTMLElement>("[data-quote-text]");
+  if (block && container.contains(block) && block.dataset.quoteText) {
+    return { text: block.dataset.quoteText, noun: block.dataset.quoteNoun ?? "項目", rich: "quoteRich" in block.dataset, eventId: eventIdOfElement(block) };
+  }
+  const row = at?.closest<HTMLElement>(TOGGLE_ROW_SELECTOR);
+  const text = row && container.contains(row) ? row.innerText.replace(/\s*\n\s*/g, " ").trim() : "";
+  return text ? { text, noun: "行", rich: false, eventId: eventIdOfElement(row ?? null) } : null;
 }
 
 /** 右クリックが書く欄の上か（そのときは、この右クリックのメニューを出さない） */

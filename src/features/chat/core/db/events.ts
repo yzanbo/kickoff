@@ -5,7 +5,7 @@ import type { ChatEventMeta } from "@shared/chat/chatIndex";
 import type { Notify, Row } from "@/foundation/core/db/common";
 import type { RememberedSessionIds } from "@/features/chat/core/ports";
 import type { LogRevisions } from "./logRevisions";
-import { findVisualTitle } from "./visualEvents";
+import { EVENT_LIGHT_DATA, findVisualTitle, withOldVisualResults } from "./visualEvents";
 
 interface EventRow {
   id: number;
@@ -126,11 +126,6 @@ interface Where {
 /** サブエージェントでない（式は覆う索引 idx_chat_events_meta と同じ書き方にする。違うと索引を使わずに全行の JSON を解く） */
 const MAIN_ONLY = "json_extract(data, '$.parent') IS NULL";
 
-/** ツールの呼び出しは名前と ID だけにする（引数は空のオブジェクト） */
-const LIGHT_DATA = `CASE WHEN type = 'tool_use'
-  THEN json_patch(json_object('id', json_extract(data, '$.id'), 'name', json_extract(data, '$.name'), 'input', json('{}')), json_object('parent', json_extract(data, '$.parent')))
-  ELSE data END`;
-
 /** そのチャットの、id の範囲の条件 */
 function rangeWhere(chatId: number, q: IdRange & { id?: number }): Where {
   const where: Where = { conds: ["chat_id = ?"], params: [chatId] };
@@ -170,7 +165,7 @@ export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (i
     if (q.limit !== undefined) where.params.push(q.limit);
     // サブエージェントを外すときは、種類と parent を覆う索引で絞ってから行を読む（生成列 text は VIRTUAL なので、text で探すと全行の JSON を解く）
     return readRows(
-      `SELECT id, chat_id, type, ${q.light ? LIGHT_DATA : "data"} AS data, created_at FROM chat_events${q.mainOnly ? " INDEXED BY idx_chat_events_meta" : ""}
+      `SELECT id, chat_id, type, ${q.light ? EVENT_LIGHT_DATA : "data"} AS data, created_at FROM chat_events${q.mainOnly ? " INDEXED BY idx_chat_events_meta" : ""}
        WHERE ${where.conds.join(" AND ")} ORDER BY id${q.desc ? " DESC" : ""}${q.limit !== undefined ? " LIMIT ?" : ""}`,
       where.params,
     );
@@ -321,10 +316,11 @@ export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (i
     /** 指定した図 ID が存在するか（新記録と過去チャット旧記録の双方）と最新の確定題名 */
     findVisualTitle: (chatId: number, visualId: string) => findVisualTitle(db, chatId, visualId),
     /**
-     * 会話を読む分の記録（自分の発言・AI の文・失敗・ツールの呼び出し）。AI がほかのチャットの会話を読むツール（read_chat）が使う。
-     * ツールの呼び出しは数えるだけなので、引数は読まずに空にする
+     * 会話を読む分の記録（自分の発言・AI の文・失敗・ツールの呼び出し・図。過去チャットの図だけは対応する tool_result も足す）。
+     * AI がほかのチャットの会話を読むツール（read_chat）が使う。ツールの呼び出しは引数を空にし、図の中身 code は読まない
      */
-    conversation: (chatId: number) => list(chatId, { types: ["user", "text", "error", "tool_use"], light: true }),
+    conversation: (chatId: number): ChatEvent[] =>
+      withOldVisualResults(chatId, list(chatId, { types: ["user", "text", "error", "tool_use", "visual", "result"], light: true }), readRows, EVENT_COLUMNS, MAIN_ONLY),
     /** いちばん新しい自分の発言（user）の記録の id（なければ null） */
     latestUserId: (chatId: number) => latestId(chatId, { type: "user" }),
     /** いちばん新しい作業の終わり（result）の記録の id（なければ null） */

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { testStore } from "@/app/core/testing/testStore";
+import { AI_SHOW_VISUAL_TOOL } from "@shared/chat/indexedTools";
+import { visualIdLine } from "@shared/chat/visualEvent";
 import { makeAttachment } from "@shared/chat/testing";
 import { indexCacheOf } from "../chatIndexCache";
 
@@ -145,4 +147,26 @@ test("setParent: parent が空の記録だけを更新し、索引キャッシ�
   assert.equal(store.events.setParent(chat.id, vis.id, "visual", "agent-2"), null, "すでに parent がある記録は上書きしない");
   const after = cache.index(chat.id, tail.id + 1, noCtx);
   assert.equal(after[0].type === "visual" ? after[0].data.parent : undefined, "agent-1");
+});
+
+test("conversation: visual と過去図ツールは code を省いて返し、過去図に対応するメインの tool_result だけを ID 順に統合する", () => {
+  const store = testStore();
+  const project = store.projects.create({ name: "p", repo_path: "/tmp/p", provider: "claude" });
+  const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "conv", status: "completed" });
+  store.events.add(chat.id, { type: "user", text: "描いて", message_uuid: "u1" });
+  store.events.add(chat.id, { type: "tool_use", id: "read1", name: "Read", input: { file_path: "/tmp/a.ts" } });
+  store.events.add(chat.id, { type: "tool_result", tool_use_id: "read1", content: "通常結果", is_error: false });
+  store.events.add(chat.id, { type: "tool_use", id: "oldv", name: AI_SHOW_VISUAL_TOOL, input: { kind: "svg", code: "<svg>BIG</svg>", lead: "旧", title: "旧題" } });
+  store.events.add(chat.id, { type: "tool_result", tool_use_id: "oldv", content: visualIdLine("v-aaaaaaaa"), is_error: false });
+  store.events.add(chat.id, { type: "visual", action: "show", visual_id: "v-bbbbbbbb", kind: "svg", code: "<svg>BIG2</svg>", lead: "新", title: "新題" });
+
+  const conv = store.events.conversation(chat.id);
+  const readUse = conv.find((e) => e.type === "tool_use" && e.data.id === "read1");
+  assert.deepEqual(readUse?.type === "tool_use" ? readUse.data.input : undefined, {});
+  const oldUse = conv.find((e) => e.type === "tool_use" && e.data.id === "oldv");
+  assert.deepEqual(oldUse?.type === "tool_use" ? oldUse.data.input : undefined, { kind: "svg", lead: "旧", title: "旧題" });
+  const vis = conv.find((e) => e.type === "visual");
+  assert.equal(vis?.type === "visual" && "code" in vis.data ? vis.data.code : undefined, "");
+  assert.equal(conv.some((e) => e.type === "tool_result" && e.data.tool_use_id === "read1"), false);
+  assert.equal(conv.some((e) => e.type === "tool_result" && e.data.tool_use_id === "oldv"), true);
 });

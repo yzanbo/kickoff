@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { eventSequence } from "@shared/chat/testing";
+import { AI_SHOW_VISUAL_TOOL } from "@shared/chat/indexedTools";
+import { SHOW_VISUAL_RESULT_MARK, visualIdLine } from "@shared/chat/visualEvent";
 import { autoHandoffVia, handoffAfterFor, handoffRequestExtra, handoffRequestPrompt, lastReplyOfTurn } from "./handoff";
 
 test("handoffRequestPrompt: 子チャットの名前を頭の文に入れる（名前がなければ Untitled Chat）", () => {
@@ -66,4 +68,29 @@ test("autoHandoffVia: 「書けたら渡す」の頼みに答えて最後まで�
   assert.equal(autoHandoffVia(told, told.at(-1)!.id), null);
   const compacted = [ask(), ev("user", { text: "圧縮後指示", message_uuid: "u3", post_compact: true }), ev("text", { text: "次をお願いします。" }), ev("result", { status: "completed" })];
   assert.equal(autoHandoffVia(compacted, compacted.at(-1)!.id), "queue");
+});
+
+test("lastReplyOfTurn: 最後の返答に図（新記録・未知ラッパー・過去図）を含め、別のツールの手前では区切る", () => {
+  const ev = eventSequence();
+  const events = [
+    ev("user", { text: "依頼文を", message_uuid: "u1" }),
+    ev("text", { text: "先に調べます" }),
+    ev("tool_use", { id: "r1", name: "Read", input: {} }),
+    ev("tool_result", { tool_use_id: "r1", content: "ok", is_error: false }),
+    ev("text", { text: "前文です。" }),
+    ev("tool_use", { id: "w1", name: "call_mcp_tool", input: {} }),
+    ev("visual", { action: "show", visual_id: "v-11111111", kind: "svg", code: "<svg/>", lead: "構成図の解説", title: "構成図" }),
+    ev("tool_result", { tool_use_id: "w1", content: `${SHOW_VISUAL_RESULT_MARK}${visualIdLine("v-11111111")}`, is_error: false }),
+    ev("text", { text: "以上です。" }),
+    ev("result", { status: "completed" }),
+  ];
+  assert.equal(lastReplyOfTurn(events, events.at(-1)!.id), "前文です。\n\n構成図の解説\n\n（図: 構成図）\n\n以上です。");
+
+  const oldEvents = [
+    ev("user", { text: "旧依頼", message_uuid: "u2" }),
+    ev("tool_use", { id: "o1", name: AI_SHOW_VISUAL_TOOL, input: { kind: "svg", code: "<svg/>", lead: "旧解説", title: "旧図" } }),
+    ev("tool_result", { tool_use_id: "o1", content: visualIdLine("v-22222222"), is_error: false }),
+    ev("result", { status: "completed" }),
+  ];
+  assert.equal(lastReplyOfTurn(oldEvents, oldEvents.at(-1)!.id), "旧解説\n\n（図: 旧図）");
 });
