@@ -1,7 +1,7 @@
 // ツールパネルの「AI の設定」タブの本体（左の一覧＋右の Monaco 編集・秘密の伏せ字・前の中身・作成と削除）
 import "./AiConfigPane.css";
 import { Eye, EyeOff, History, Save, Trash2 } from "lucide-react";
-import { Suspense, useCallback } from "react";
+import { Suspense } from "react";
 import { AI_CONFIG_SCOPE_LABELS } from "@shared/aiConfig/types";
 import { CodeEditor, useCodeMenu } from "@/features/files/ui";
 import type { ProjectViewContext } from "@/features/projects/ui";
@@ -32,14 +32,11 @@ export function AiConfigPane(ctx: ProjectViewContext) {
     revealed: vm.revealed,
   });
 
-  const transformQuoteCode = useCallback(
-    (code: string, fromLine: number, toLine: number) => {
-      if (!vm.file?.mask_secrets) return code;
-      const full = vm.valueRef.current?.() ?? vm.draft;
-      return quoteMaskedLines(full, vm.file.format, fromLine, toLine, true);
-    },
-    [vm.draft, vm.file, vm.valueRef],
-  );
+  const transformQuoteCode = (code: string, fromLine: number, toLine: number) => {
+    if (!vm.file?.mask_secrets) return code;
+    const full = vm.valueRef.current?.() ?? vm.draft;
+    return quoteMaskedLines(full, vm.file.format, fromLine, toLine, true);
+  };
 
   const shared = vm.file ? sharedWithLabel(vm.file.shared_with) : null;
 

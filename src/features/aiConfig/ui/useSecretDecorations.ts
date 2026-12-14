@@ -1,6 +1,6 @@
 // Monaco エディタ上の秘密の値を装飾で伏せ字（●●●）にする。
 // 👁 で全表示、クリック・矢印キーでカーソルが入った値だけ一時表示、⌘F の検索移動では見せない
-import { useCallback, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { findSecretSpans, SECRET_MASK } from "@shared/aiConfig/secrets";
 import type { AiConfigFormat } from "@shared/aiConfig/types";
 import type { MonacoEditorInstance, MonacoTextModel } from "@/features/files/ui";
@@ -22,8 +22,7 @@ export function useSecretDecorations(args: { format: AiConfigFormat; maskSecrets
     paintRef.current?.();
   }, [args.format, args.maskSecrets, args.revealed]);
 
-  return useCallback(
-    (editor: MonacoEditorInstance, model: MonacoTextModel) => {
+  return (editor: MonacoEditorInstance, model: MonacoTextModel) => {
       const decorations = editor.createDecorationsCollection();
       let fromFind = false;
 
@@ -88,7 +87,5 @@ export function useSecretDecorations(args: { format: AiConfigFormat; maskSecrets
         keySub.dispose();
         decorations.clear();
       };
-    },
-    [stateRef],
-  );
+    };
 }

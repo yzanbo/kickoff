@@ -1,5 +1,5 @@
 // AI の設定タブのファイル作成・削除・前の中身と復元の操作フック
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import type {
   AiConfigEntry,
   AiConfigFileContent,
@@ -28,139 +28,116 @@ export function useAiConfigActions(args: {
   const [restoring, setRestoring] = useState(false);
   const latest = useLatest(args);
 
-  const loadSnapshots = useCallback(
-    async (filePath: string) => {
-      const { projectId, worktree } = latest.current;
-      try {
-        const res = await aiConfigApi("GET /api/projects/:projectId/ai-config/snapshots", {
-          params: { projectId },
-          query: { ...(worktree ? { worktree } : {}), path: filePath },
-        });
-        setSnapshots(res.snapshots);
-      } catch {
-        setSnapshots([]);
-      }
-    },
-    [latest],
-  );
+  const loadSnapshots = async (filePath: string) => {
+    const { projectId, worktree } = latest.current;
+    const query = worktree ? { worktree, path: filePath } : { path: filePath };
+    try {
+      const res = await aiConfigApi("GET /api/projects/:projectId/ai-config/snapshots", { params: { projectId }, query });
+      setSnapshots(res.snapshots);
+    } catch {
+      setSnapshots([]);
+    }
+  };
 
-  const createEntry = useCallback(
-    async (entry: AiConfigEntry) => {
-      const { projectId, worktree, loadList, openPath, onError } = latest.current;
-      if (entry.create_warnings.length > 0) {
-        const ok = await confirm({
-          title: `「${entry.display_path}」を作りますか？`,
-          message: entry.create_warnings.join("\n"),
-          confirmLabel: "作る",
-        });
-        if (!ok) return;
-      }
-      let folderName: string | undefined;
-      if (entry.create_folder_template) {
-        const ans = await prompt({
-          title: entry.create_folder_template.label,
-          label: "スキルのフォルダ名",
-          placeholder: "my-skill",
-          confirmLabel: "作る",
-        });
-        if (!ans || !ans.value.trim()) return;
-        folderName = ans.value.trim();
-      }
-      onError(null);
-      try {
-        const created = await aiConfigApi("POST /api/projects/:projectId/ai-config/create", {
-          params: { projectId },
-          query: worktree ? { worktree } : {},
-          body: { path: entry.path, ...(folderName ? { folder_name: folderName } : {}) },
-        });
-        await loadList();
-        await openPath(created.path, undefined, { skipConfirm: true });
-      } catch (e) {
-        onError(errorMessage(e));
-      }
-    },
-    [latest],
-  );
+  const createEntry = async (entry: AiConfigEntry) => {
+    const { projectId, worktree, loadList, openPath, onError } = latest.current;
+    if (entry.create_warnings.length > 0) {
+      const ok = await confirm({
+        title: `「${entry.display_path}」を作りますか？`,
+        message: entry.create_warnings.join("\n"),
+        confirmLabel: "作る",
+      });
+      if (!ok) return;
+    }
+    let folderName: string | undefined;
+    if (entry.create_folder_template) {
+      const ans = await prompt({
+        title: entry.create_folder_template.label,
+        label: "スキルのフォルダ名",
+        placeholder: "my-skill",
+        confirmLabel: "作る",
+      });
+      if (!ans || !ans.value.trim()) return;
+      folderName = ans.value.trim();
+    }
+    onError(null);
+    const query = worktree ? { worktree } : {};
+    const body = folderName ? { path: entry.path, folder_name: folderName } : { path: entry.path };
+    try {
+      const created = await aiConfigApi("POST /api/projects/:projectId/ai-config/create", { params: { projectId }, query, body });
+      await loadList();
+      await openPath(created.path, undefined, { skipConfirm: true });
+    } catch (e) {
+      onError(errorMessage(e));
+    }
+  };
 
-  const deleteCurrent = useCallback(async () => {
+  const deleteCurrent = async () => {
     const { projectId, worktree, file, loadList, onError, onClearedFile } = latest.current;
     if (!file || file.read_only) return;
     const copy = deleteConfirmCopy(file, file.linked_by);
     const ok = await confirm({ title: copy.title, message: copy.message, confirmLabel: copy.confirmLabel, danger: true });
     if (!ok) return;
     onError(null);
+    const query = worktree ? { worktree, path: file.path } : { path: file.path };
     try {
-      await aiConfigApi("DELETE /api/projects/:projectId/ai-config/file", {
-        params: { projectId },
-        query: { ...(worktree ? { worktree } : {}), path: file.path },
-      });
+      await aiConfigApi("DELETE /api/projects/:projectId/ai-config/file", { params: { projectId }, query });
       setActiveSnapshot(null);
       onClearedFile();
       await loadList();
     } catch (e) {
       onError(errorMessage(e));
     }
-  }, [latest]);
+  };
 
-  const viewSnapshot = useCallback(
-    async (targetPath: string, id: string) => {
-      const { projectId, worktree, onError } = latest.current;
-      onError(null);
-      try {
-        const snap = await aiConfigApi("GET /api/projects/:projectId/ai-config/snapshot", {
-          params: { projectId },
-          query: { ...(worktree ? { worktree } : {}), path: targetPath, id },
-        });
-        setActiveSnapshot(snap);
-      } catch (e) {
-        onError(errorMessage(e));
-      }
-    },
-    [latest],
-  );
+  const viewSnapshot = async (targetPath: string, id: string) => {
+    const { projectId, worktree, onError } = latest.current;
+    onError(null);
+    const query = worktree ? { worktree, path: targetPath, id } : { path: targetPath, id };
+    try {
+      const snap = await aiConfigApi("GET /api/projects/:projectId/ai-config/snapshot", { params: { projectId }, query });
+      setActiveSnapshot(snap);
+    } catch (e) {
+      onError(errorMessage(e));
+    }
+  };
 
-  const openDeletedHistory = useCallback(
-    async (entry: AiConfigEntry) => {
-      const { projectId, worktree, onSelectDeleted } = latest.current;
-      setDeletedTargetPath(entry.path);
-      onSelectDeleted(entry.path);
-      const res = await aiConfigApi("GET /api/projects/:projectId/ai-config/snapshots", {
-        params: { projectId },
-        query: { ...(worktree ? { worktree } : {}), path: entry.path },
-      }).catch(() => ({ snapshots: [] }));
-      setSnapshots(res.snapshots);
-      if (res.snapshots[0]) await viewSnapshot(entry.path, res.snapshots[0].id);
-    },
-    [latest, viewSnapshot],
-  );
+  const openDeletedHistory = async (entry: AiConfigEntry) => {
+    const { projectId, worktree, onSelectDeleted } = latest.current;
+    setDeletedTargetPath(entry.path);
+    onSelectDeleted(entry.path);
+    const query = worktree ? { worktree, path: entry.path } : { path: entry.path };
+    const res = await aiConfigApi("GET /api/projects/:projectId/ai-config/snapshots", { params: { projectId }, query }).catch(() => ({
+      snapshots: [],
+    }));
+    setSnapshots(res.snapshots);
+    if (res.snapshots[0]) await viewSnapshot(entry.path, res.snapshots[0].id);
+  };
 
-  const restoreActiveSnapshot = useCallback(async () => {
+  const restoreActiveSnapshot = async () => {
     const { projectId, worktree, file, loadList, openPath, onError } = latest.current;
     const targetPath = file?.path ?? deletedTargetPath;
     if (!targetPath || !activeSnapshot) return;
     setRestoring(true);
     onError(null);
+    const query = worktree ? { worktree } : {};
+    const body = { path: targetPath, id: activeSnapshot.meta.id };
     try {
-      await aiConfigApi("POST /api/projects/:projectId/ai-config/restore", {
-        params: { projectId },
-        query: worktree ? { worktree } : {},
-        body: { path: targetPath, id: activeSnapshot.meta.id },
-      });
+      await aiConfigApi("POST /api/projects/:projectId/ai-config/restore", { params: { projectId }, query, body });
       setActiveSnapshot(null);
       setDeletedTargetPath(null);
       await loadList();
       await openPath(targetPath, undefined, { skipConfirm: true });
     } catch (e) {
       onError(errorMessage(e));
-    } finally {
-      setRestoring(false);
     }
-  }, [activeSnapshot, deletedTargetPath, latest]);
+    setRestoring(false);
+  };
 
-  const resetHistoryState = useCallback(() => {
+  const resetHistoryState = () => {
     setActiveSnapshot(null);
     setDeletedTargetPath(null);
-  }, []);
+  };
 
   return {
     snapshots,
