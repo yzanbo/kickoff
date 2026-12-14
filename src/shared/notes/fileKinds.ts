@@ -3,6 +3,9 @@
 import { DRAWIO_EXTENSIONS } from "@shared/foundation/drawioEditor";
 import { extensionOf } from "@shared/foundation/path";
 
+/** ノート本文で読み込むファイルと添付画像の上限（バイト） */
+export const MAX_NOTE_ASSET_BYTES = 50 * 1024 * 1024;
+
 /**
  * 表示の種類。markdown・html = ノート / csv = 表（.csv・.tsv）/ drawio = draw.io の図（.drawio・.dio。中身は XML の文字）/
  * image・pdf・video・audio = Chromium がそのまま出せるもの /
