@@ -1,0 +1,79 @@
+// AI の設定タブの画面の文言・確認ダイアログ・表示中の状態（get_user_view 用）の純粋モデル
+import {
+  AI_CONFIG_EFFECT_LABELS,
+  type AiConfigEffect,
+  type AiConfigEntry,
+  type AiConfigScope,
+  type AiConfigSymlink,
+} from "@shared/aiConfig/types";
+import { PROVIDER_LABELS, type ProviderId } from "@shared/settings/types";
+import type { UserViewSelection } from "@shared/userView/types";
+import { createCell } from "@/foundation/ui/store";
+
+/** 保存後の「いつから効くか」の知らせ（作業中のチャットがあればその数も添える） */
+export function effectNoticeText(effect: AiConfigEffect, busyChats: number): string {
+  const base = AI_CONFIG_EFFECT_LABELS[effect];
+  return busyChats > 0 ? `${base}（いま作業中のチャット ${busyChats} 件は、いまの作業が終わるまで前の設定のままです）` : base;
+}
+
+/** 共用バッジの文（「Codex・Gemini も読む」） */
+export function sharedWithLabel(sharedWith: readonly ProviderId[]): string | null {
+  if (sharedWith.length === 0) return null;
+  return `${sharedWith.map((p) => PROVIDER_LABELS[p]).join("・")} も読む`;
+}
+
+/** シンボリックリンクの行き先の表示文 */
+export function symlinkLabel(link: AiConfigSymlink): string {
+  if (link.is_global_all) return "→ すべての AI のファイル";
+  return link.broken ? `→ ${link.display_target}（行き先なし）` : `→ ${link.display_target}`;
+}
+
+/** 削除時の確認ダイアログの文言（リンク・すべてのプロジェクト・このプロジェクト・参照元 AI の警告） */
+export function deleteConfirmCopy(
+  entry: Pick<AiConfigEntry, "display_path" | "scope" | "symlink">,
+  linkedBy: readonly ProviderId[],
+): { title: string; message: string; confirmLabel: string } {
+  if (entry.symlink) {
+    return {
+      title: `リンク「${entry.display_path}」を消しますか？`,
+      message: "リンクだけを消します（行き先のファイルの中身は残ります）。戻したくなったら同じ行の「作る」でリンクを作り直せます。",
+      confirmLabel: "リンクを消す",
+    };
+  }
+  const linkWarn =
+    linkedBy.length > 0
+      ? `${linkedBy.map((p) => PROVIDER_LABELS[p]).join("・")} がこのファイルを読んでいます。\n`
+      : "";
+  if (entry.scope === "user") {
+    return {
+      title: `「${entry.display_path}」を消しますか？`,
+      message: `${linkWarn}ゴミ箱には入れず、AI の設定のタブの中で 30 日まで戻せます。`,
+      confirmLabel: "消す",
+    };
+  }
+  return {
+    title: `「${entry.display_path}」をゴミ箱に入れますか？`,
+    message: `${linkWarn}Kickoff のゴミ箱に入り、3 日は元に戻せます。`,
+    confirmLabel: "ゴミ箱に入れる",
+  };
+}
+
+/** 画面を読むツール（get_user_view）に渡す、表面ごとのいま開いている AI の設定の状態（中身は持たない） */
+export interface ActiveAiConfigState {
+  path: string | null;
+  scope: AiConfigScope | null;
+  readCursor: (() => { line: number | null; selection: UserViewSelection | null } | null) | null;
+}
+
+const activeBySurface = createCell<Readonly<Record<string, ActiveAiConfigState>>>({});
+
+export function setActiveAiConfigView(surface: string, state: ActiveAiConfigState | null): void {
+  const next = { ...activeBySurface.get() };
+  if (state) next[surface] = state;
+  else delete next[surface];
+  activeBySurface.set(next);
+}
+
+export function getActiveAiConfigView(surface: string): ActiveAiConfigState | null {
+  return activeBySurface.get()[surface] ?? null;
+}

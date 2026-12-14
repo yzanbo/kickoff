@@ -13,6 +13,7 @@ export const aiConfigView: ProjectViewDef = {
   group: "code",
   places: ["toolPanel"],
   desktopOnly: true,
+  common: true,
   followsWorkplace: true,
   Page: AiConfigPaneLazy,
 };

@@ -1,0 +1,267 @@
+/* ==== AI の設定タブの左の一覧（AiConfigList） ==== */
+@layer feature {
+  .aiconfig-list {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+  }
+
+  .aiconfig-list-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .aiconfig-refresh-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    margin-left: auto;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+  }
+
+  .aiconfig-refresh-btn:hover {
+    background: var(--hover);
+    color: var(--fg);
+  }
+
+  .aiconfig-list-scroll {
+    flex: 1;
+    overflow: auto;
+    padding: 6px;
+  }
+
+  .aiconfig-empty {
+    padding: 12px 8px;
+  }
+
+  .aiconfig-section {
+    margin-bottom: 10px;
+  }
+
+  .aiconfig-section-head {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+    padding: 4px 6px;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--fg);
+    font-weight: 600;
+    font-size: var(--fs-12);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .aiconfig-section-head:hover {
+    background: var(--hover);
+  }
+
+  .aiconfig-section-title {
+    flex: 1;
+  }
+
+  .aiconfig-scope {
+    padding-left: 8px;
+    margin-top: 4px;
+  }
+
+  .aiconfig-scope-label {
+    padding: 2px 6px;
+    color: var(--muted);
+    font-size: var(--fs-11);
+    font-weight: 600;
+  }
+
+  .aiconfig-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    border-radius: 4px;
+    padding: 2px 4px;
+  }
+
+  .aiconfig-row:hover {
+    background: var(--hover);
+  }
+
+  .aiconfig-row.is-selected {
+    background: var(--selected);
+  }
+
+  .aiconfig-row.is-missing {
+    opacity: 0.72;
+  }
+
+  .aiconfig-row.is-unread .aiconfig-row-path {
+    text-decoration: line-through;
+  }
+
+  .aiconfig-row-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 2px 4px;
+    border: none;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .aiconfig-row-main:disabled {
+    cursor: default;
+  }
+
+  .aiconfig-row-head {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .aiconfig-icon {
+    flex-shrink: 0;
+    color: var(--muted);
+  }
+
+  .aiconfig-row-path {
+    font-family: var(--mono);
+    font-size: var(--fs-11);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .aiconfig-row-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding-left: 17px;
+  }
+
+  .aiconfig-badge {
+    display: inline-block;
+    padding: 0 5px;
+    border-radius: 3px;
+    background: var(--bg-soft);
+    color: var(--muted);
+    font-size: 10px;
+    line-height: 16px;
+  }
+
+  .aiconfig-badge-link {
+    color: var(--accent);
+  }
+
+  .aiconfig-badge-warn {
+    color: var(--warn);
+  }
+
+  .aiconfig-row-ops {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .aiconfig-mini-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 6px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--bg);
+    color: var(--fg);
+    font-size: 11px;
+    cursor: pointer;
+  }
+
+  .aiconfig-mini-btn:hover {
+    background: var(--hover);
+  }
+
+  .aiconfig-create-folder-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    padding: 4px 6px;
+    border: 1px dashed var(--border);
+    border-radius: 4px;
+    background: transparent;
+    color: var(--accent);
+    font-size: var(--fs-11);
+    cursor: pointer;
+  }
+
+  .aiconfig-create-folder-btn:hover {
+    background: var(--hover);
+  }
+
+  .aiconfig-row-sub {
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 10px;
+  }
+
+  .aiconfig-subblock {
+    margin-top: 4px;
+    padding-left: 4px;
+  }
+
+  .aiconfig-sub-label {
+    padding: 2px 4px;
+    color: var(--muted);
+    font-size: 10px;
+  }
+
+  .aiconfig-more {
+    padding: 2px 8px;
+  }
+
+  .aiconfig-fold-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 4px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: var(--fs-11);
+    cursor: pointer;
+  }
+
+  .aiconfig-fold-btn:hover {
+    color: var(--fg);
+  }
+
+  .aiconfig-unmanaged-list {
+    margin: 2px 0 4px 16px;
+    padding: 0;
+    list-style: none;
+  }
+
+  .aiconfig-unmanaged-item {
+    padding: 1px 0;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 11px;
+    opacity: 0.75;
+  }
+}

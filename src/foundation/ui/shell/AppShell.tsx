@@ -14,7 +14,7 @@ import { popoutKey } from "@/foundation/ui/navigation/popout";
 import { dockPopout } from "@/foundation/ui/navigation/popoutDock";
 import { receiveForwarded } from "@/foundation/ui/navigation/popoutNavigation";
 import { onWindowMessage, postWindowMessage } from "@/foundation/ui/navigation/windowBus";
-import { appHosts, onAppDialogRequested, type AppHost } from "./points";
+import { appHosts, onAppDialogCloseRequested, onAppDialogRequested, type AppHost } from "./points";
 import { startAppMenu } from "./appMenu";
 import { startKeyWaitHint } from "./keyWaitHint";
 
@@ -58,7 +58,7 @@ function receiveShellRequests(window: ShellWindow): () => void {
   const openDialog = ({ id, detail }: { id: string; detail: unknown }) => {
     if (dialogIds.has(id)) openDialogs.set({ ...openDialogs.get(), [id]: detail });
   };
-  const offs = [onAppDialogRequested(openDialog, { fromPopouts: main })];
+  const offs = [onAppDialogRequested(openDialog, { fromPopouts: main }), onAppDialogCloseRequested((id) => closeDialog(id))];
   if (main) {
     offs.push(
       receiveForwarded(),

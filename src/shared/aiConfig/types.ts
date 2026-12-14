@@ -29,6 +29,12 @@ export type AiConfigFormat = (typeof AI_CONFIG_FORMATS)[number];
 export const AI_CONFIG_EFFECTS = ["next_send", "new_chat_maybe", "default"] as const;
 export type AiConfigEffect = (typeof AI_CONFIG_EFFECTS)[number];
 
+export const AI_CONFIG_EFFECT_LABELS: Record<AiConfigEffect, string> = {
+  next_send: "次に送るときから効きます",
+  new_chat_maybe: "多くは次に送るときから効きます（指示の文書は新しいチャットから効くことがあります）",
+  default: "多くは次に送るときから効きます",
+};
+
 /** シンボリックリンクの情報 */
 export interface AiConfigSymlink {
   /** リンクが指す実体のパス（行き先がないときは親の実体にファイル名を足したパス） */
