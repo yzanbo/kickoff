@@ -14,7 +14,7 @@ import { usePopover } from "@/foundation/ui/kit/Popover";
 import { ChipWord, ComposerChip, useOptionalTimelineNav } from "@/features/chat/ui";
 import { todoList } from "./selectors";
 import { TODO_STATUS_LABELS, type TodoStatus } from "@shared/chat/todoStatus";
-import { todoSignature, todoVisibility, type TodoGroup, type TodoItem } from "./todoList";
+import { todoSignature, todoVisibility, type TodoGroup, type TodoItem } from "@shared/chat/todoList";
 
 const STATUS_ICONS: Record<TodoStatus, typeof Circle> = { pending: Circle, in_progress: CircleDot, completed: CheckCircle2 };
 

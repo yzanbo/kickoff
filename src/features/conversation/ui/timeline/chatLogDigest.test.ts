@@ -8,7 +8,7 @@ import { indexOfEvents, type IndexContext } from "@shared/chat/chatIndex";
 import { digestOf, focusLater, prefaceOf, prependTail, rangeFromDetail, shrinkTail, withFocus, type LogRange } from "@/features/chat/ui/testing";
 import { chatVisualsOf } from "@/features/visuals/ui";
 import { promptListOf } from "@/features/conversation/ui/promptList/promptHistory";
-import { collectTodoList } from "@/features/conversation/ui/todo/todoList";
+import { collectTodoList } from "@shared/chat/todoList";
 import { lastResultIdOf } from "@/features/conversation/ui/working/workingLabel";
 import { failedTurnOf } from "@/features/conversation/ui/rewind/retryActions";
 import { groupEvents, type TimelineItem } from "@/features/conversation/ui/timelineItems";
