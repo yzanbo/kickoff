@@ -1,19 +1,17 @@
 // 会議の録音のノートの書き方（コアが書き、画面が開いている編集に同じ操作を当て・時刻のリンクで再生する）。
 // 1 行 1 発言で、先頭に時刻のリンク（[0:12:30](<音声>#t=秒)）を置き、話者を付けたら「名前: 」を続ける。
 // 行は時刻のリンクの「音声のファイル＋秒」で見分ける（話者の差し込み・行の置き換えが、利用者が直した文の中から同じ行を探すため）
+import { joinPath, parentPath } from "@shared/foundation/path";
 
 /** 録音のノートの見出し（「AI でまとめる」の結果を入れる所と、起こした文の所。起こし直すときは文字起こしの所だけを置き換える） */
-export const SUMMARY_HEADING = "## まとめ";
+const SUMMARY_HEADING = "## まとめ";
 export const TRANSCRIPT_HEADING = "## 文字起こし";
 
 /** 録音のノートを入れるフォルダ（ノートのフォルダから） */
 export const RECORDING_NOTE_FOLDER = "録音";
 
 /** ノートのフォルダからの音声のパス（ノートと同じフォルダ。コアの置き場と、画面の声の見本で同じ） */
-export function audioPathFor(notePath: string, audioName: string): string {
-  const dir = notePath.includes("/") ? notePath.slice(0, notePath.lastIndexOf("/") + 1) : "";
-  return `${dir}${audioName}`;
-}
+export const audioPathFor = (notePath: string, audioName: string): string => joinPath(parentPath(notePath), audioName);
 
 /** 経過のミリ秒を 0:12:30 の形にする（時は桁を詰めない） */
 export function formatClock(ms: number): string {
@@ -28,10 +26,10 @@ export function formatClock(ms: number): string {
  * リンクに書く音声のファイルの名前（ノートからの相対）。Markdown のリンクを壊す字（空白・かっこ）と、URL の区切りの字（%・#・?）だけを符号にする
  * （日本語の名前はそのまま読めるように残す）
  */
-export const encodeAudioLink = (name: string) => name.replace(/[%\s()#?]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`);
+const encodeAudioLink = (name: string) => name.replace(/[%\s()#?]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`);
 
 /** 秒の書き方（10ms まで。末尾の 0 は落とす。行を見分ける鍵にもなるので、同じ時刻はいつも同じ字になる） */
-export const formatSeconds = (ms: number) => String(Math.round(Math.max(0, ms) / 10) / 100);
+const formatSeconds = (ms: number) => String(Math.round(Math.max(0, ms) / 10) / 100);
 
 /** 本文の時刻のリンクの音声を付け替える（Kickoff の中で音声の名前を変えたとき。リンクの音声だけを替え、ほかの文は触らない） */
 export const relinkAudio = (text: string, from: string, to: string) => text.split(`](${encodeAudioLink(from)}#t=`).join(`](${encodeAudioLink(to)}#t=`);

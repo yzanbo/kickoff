@@ -1,6 +1,6 @@
 // 二重の落とし方: スピーカーから鳴った相手の声がマイクにも入ると、同じ言葉がマイクの側とアプリの側の両方に起こされる。
-// マイクの側の発言ごとに、前後 WINDOW_MS のアプリの側の文と 2 文字の組の重なりを見て、確かな二重（DROP 以上）だけを消す。
-// 迷う所（AMBIGUOUS〜DROP）は残す（こちらの発言を消さない）。イヤホンかは見分けず、いつも当てる（二重がなければ何も消えない）。
+// マイクの側の発言ごとに、前後 WINDOW_MS のアプリの側の文と 2 文字の組の重なりを見て、確かな二重（ECHO_DROP 以上）だけを消す。
+// 迷う所（それ未満）は残す（こちらの発言を消さない）。イヤホンかは見分けず、いつも当てる（二重がなければ何も消えない）。
 // マイクで起こした文は崩れやすく（「お部屋が二つ」→「おへややふたぶん」）文では見分けられないので、音の大きさでも見る:
 // スピーカーの声がマイクに入る量（響きの量）を区切りから見積もり、マイクの音のほとんどが響きで説明できる発言も消す
 import type { Utterance } from "./transcriptModel";
@@ -14,7 +14,7 @@ const MARGIN_DB = 10;
 /** マイクは遅れて届くので、アプリの側の今と少し前（0・100・200ms）のいちばん大きい音と比べる */
 const LAG_FRAMES = [0, 5, 10];
 /** 響きで説明できない音の割合がこれ未満なら、相手の声の写りとして消す（こちらが話した発言は 0.5 前後、写りは 0.05 以下だった） */
-export const ACOUSTIC_DROP = 0.1;
+const ACOUSTIC_DROP = 0.1;
 /** 見分けに使う最低の音の数（これより少なければ音では決めない） */
 const MIN_FRAMES = 25;
 
@@ -55,15 +55,13 @@ export function unexplainedShare(levels: EchoLevels, gain: number, startMs: numb
 /** アプリの側の文を集める、マイクの側の発言の前後の幅 */
 const WINDOW_MS = 3000;
 /** これ以上重なれば、相手の声の写りとして消す */
-export const ECHO_DROP = 0.6;
-/** これ以上 ECHO_DROP 未満は迷う（残す） */
-export const ECHO_AMBIGUOUS = 0.3;
+const ECHO_DROP = 0.6;
 
 /** 比べる前にそろえる（全角・半角と大文字・小文字をそろえ、空白・句読点・記号を落とす） */
 const normalize = (text: string) => text.normalize("NFKC").toLowerCase().replace(/[\s\p{P}\p{S}]/gu, "");
 
 /** 2 文字の組（並びの重なりは数えず、組の有無だけを見る） */
-export function bigrams(text: string): Set<string> {
+function bigrams(text: string): Set<string> {
   const chars = [...normalize(text)];
   const out = new Set<string>();
   for (let i = 0; i + 1 < chars.length; i++) out.add(chars[i] + chars[i + 1]);
@@ -84,8 +82,6 @@ export interface EchoJudged {
   kept: Utterance[];
   /** 消した発言（その時間はマイクの側の話者分離からも外す: スピーカーの声を話者に数えないため） */
   dropped: Utterance[];
-  /** 迷って残した発言 */
-  ambiguous: Utterance[];
 }
 
 /**
@@ -93,17 +89,14 @@ export interface EchoJudged {
  * levels は区切りの音の大きさ（なければ文だけで見る）
  */
 export function dropEchoes(mic: readonly Utterance[], app: readonly Utterance[], levels: EchoLevels | null = null): EchoJudged {
-  const out: EchoJudged = { kept: [], dropped: [], ambiguous: [] };
+  const out: EchoJudged = { kept: [], dropped: [] };
   const gain = levels ? echoGain(levels) : null;
   for (const u of mic) {
     const near = app.filter((a) => a.endMs >= u.startMs - WINDOW_MS && a.startMs <= u.endMs + WINDOW_MS).map((a) => a.text);
     const score = near.length === 0 ? 0 : echoOverlap(u.text, near.join(""));
     const share = levels && gain !== null ? unexplainedShare(levels, gain, u.startMs, u.endMs) : null;
     if (score >= ECHO_DROP || (share !== null && share < ACOUSTIC_DROP)) out.dropped.push(u);
-    else {
-      out.kept.push(u);
-      if (score >= ECHO_AMBIGUOUS) out.ambiguous.push(u);
-    }
+    else out.kept.push(u);
   }
   return out;
 }

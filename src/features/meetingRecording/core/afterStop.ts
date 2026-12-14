@@ -5,8 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { errorMessage } from "@shared/foundation/errors";
 import type { RecorderState } from "@shared/meetingRecording/recorderProtocol";
-import type { BusEvent } from "@shared/foundation/contract";
-import type { MeetingRecordingSummary } from "@shared/meetingRecording/types";
+import type { MeetingRecordingPlace } from "@shared/meetingRecording/types";
 import type { VoiceApi } from "@/features/voice/core/index";
 import type { Log } from "@/foundation/core/kernel";
 import type { NotesApi } from "@/features/notes/core/index";
@@ -16,8 +15,7 @@ import type { NoteWriter } from "./noteWriter";
 import { keepRecorderLog } from "./recorderLogs";
 import { diarizeSides, planSpeakers } from "./speakers";
 import { transcribeSegment } from "./segmentTranscriber";
-import { untranscribedOf, type RecordingRow, type RecordingStore, type StoredSpeakers } from "./store";
-import type { MeetingRecordingPlace } from "@shared/meetingRecording/types";
+import { timedOptionsOfRow, untranscribedOf, type RecordingRow, type RecordingStore, type StoredSpeakers } from "./store";
 import { audioPathFor } from "@shared/meetingRecording/transcript";
 
 export interface AfterStopDeps {
@@ -29,11 +27,10 @@ export interface AfterStopDeps {
   merge: MergeSegments;
   extract: ExtractAudio;
   voice: VoiceApi;
-  /** 画面に出す形（起こせていない区切りの数などを足す） */
-  summarize(row: RecordingRow): MeetingRecordingSummary;
+  /** 録音の様子を画面へ（SSE の meeting_recording。null は何もしない） */
+  publishRow(row: RecordingRow | null): void;
   /** 会議の録音のフォルダ（区切りの置き場 <recorder_id>/ がある） */
   folder: string;
-  publish(e: BusEvent): void;
   log: Log;
   /** 話者を付けている・遅れた文を書いている間（AI に書かせない・アプリの中の更新を待たせる）の出入り */
   busy(id: number, on: boolean): void;
@@ -41,7 +38,7 @@ export interface AfterStopDeps {
 
 export function createAfterStop(d: AfterStopDeps) {
   const changed = (row: RecordingRow | null) => {
-    if (row) d.publish({ type: "meeting_recording", recording: d.summarize(row) });
+    d.publishRow(row);
     return row;
   };
   const metasOf = (id: number) => d.store.ops.metas(id);
@@ -59,7 +56,7 @@ export function createAfterStop(d: AfterStopDeps) {
       const audioPaths = new Map(await Promise.all(current.audio_files.map(async (f) => [f.name, await audioAbs(current, f.name)] as const)));
       const sides = await diarizeSides(d.diarize, current, metas, (name) => audioPaths.get(name)!, counts);
       const offset = current.audio_files[0]?.offset_ms ?? 0;
-      const plan = planSpeakers({ metas, turns: sides, clockOffsetOf: () => offset, previous: current.speakers, counts });
+      const plan = planSpeakers({ metas, turns: sides, clockOffsetMs: offset, previous: current.speakers, counts });
       for (const op of plan.ops) await d.writer.apply(current, op);
       current = changed(d.store.update(row.id, { state: "done", speakers: plan.speakers })) ?? current;
     } catch (e) {
@@ -108,7 +105,7 @@ export function createAfterStop(d: AfterStopDeps) {
         const file = `seg-${p.segment}.caf`;
         await d.extract({ audio: await audioAbs(row, p.audio), fromMs: p.start_ms, toMs: p.end_ms, out: path.join(dir, file) });
         const segment = { index: p.segment, file, start_ms: p.start_ms, end_ms: p.end_ms, speech: p.speech };
-        const t = await transcribeSegment({ voice: d.voice }, { folder: dir, segment, opts: { method: row.method, language: row.language, model: row.model }, place: { audio: p.audio, clockOffsetMs: offset }, previousApp: [] });
+        const t = await transcribeSegment({ voice: d.voice }, { folder: dir, segment, opts: timedOptionsOfRow(row), place: { audio: p.audio, clockOffsetMs: offset }, previousApp: [] });
         if (t.error) {
           d.log.warn(`会議の録音 ${row.id} の区切り ${p.segment} をまた起こせませんでした: ${t.error}`);
           continue;
@@ -117,7 +114,7 @@ export function createAfterStop(d: AfterStopDeps) {
       }
       const current = d.store.get(row.id) ?? row;
       if (current.speakers) {
-        const plan = planSpeakers({ metas: metasOf(row.id), turns: current.speakers.turns, clockOffsetOf: () => offset, previous: current.speakers, counts: current.speakers.counts });
+        const plan = planSpeakers({ metas: metasOf(row.id), turns: current.speakers.turns, clockOffsetMs: offset, previous: current.speakers, counts: current.speakers.counts });
         for (const op of plan.ops) await d.writer.apply(current, op);
         d.store.update(row.id, { speakers: plan.speakers });
       }

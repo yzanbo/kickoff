@@ -13,19 +13,19 @@ export interface SpeakerPlan {
 }
 
 /**
- * 分けた区間から、ノートへの操作と話者の情報を作る（純粋）。names は前に付けた名前（同じ番号の話者に残す）、previous は前に分けた結果
- * （前に付けた「名前: 」を置き換えるため。初めてなら null）
+ * 分けた区間から、ノートへの操作と話者の情報を作る（純粋）。previous は前に分けた結果（前に付けた名前を同じ番号の話者に残し、
+ * 前に付けた「名前: 」を置き換えるため。初めてなら null）。clockOffsetMs は録音の音声の頭のノート全体の経過（1 回の録音は 1 本の音声なので 1 つ）
  */
 export function planSpeakers(input: {
   metas: readonly AppendMeta[];
   turns: { mic: DiarTurn[]; app: DiarTurn[] };
-  clockOffsetOf: (audio: string) => number;
+  clockOffsetMs: number;
   previous: StoredSpeakers | null;
   counts: StoredSpeakers["counts"];
 }): SpeakerPlan {
   const first = labelTurns(input.turns);
   // ノートに出てくる順（行の時刻の順）に番号を振り直す
-  const lines = input.metas.flatMap((m) => m.utterances.map((u) => ({ u, at: u.startMs + input.clockOffsetOf(m.audio) }))).sort((a, b) => a.at - b.at);
+  const lines = input.metas.flatMap((m) => m.utterances.map((u) => ({ u, at: u.startMs + input.clockOffsetMs }))).sort((a, b) => a.at - b.at);
   const used = lines.flatMap(({ u }) => assignSpeakers(u, first.turns[u.side]).map((p) => p.speaker)).filter((l): l is string => l !== null);
   const { turns: labeled, labels } = renumberByUse(first, used);
   const oldNames = input.previous?.names ?? {};
@@ -35,7 +35,6 @@ export function planSpeakers(input: {
   const entries: Extract<MeetingNoteOp, { kind: "speaker" }>["entries"] = [];
   const assigned: Record<string, string> = {};
   for (const meta of input.metas) {
-    const offset = input.clockOffsetOf(meta.audio);
     for (const u of meta.utterances) {
       const key = lineKey(meta.audio, u.startMs);
       const previous = shown(input.previous?.assigned[key] ?? null, oldNames);
@@ -43,8 +42,8 @@ export function planSpeakers(input: {
       if (parts.length > 1) {
         // 行を分ける（元の行が利用者に直されていなければ。直されていれば分けずに先頭の話者だけを付ける）
         const line = (p: { startMs: number; speaker: string | null; text: string }) =>
-          formatTimedLine({ audio: meta.audio, fileMs: p.startMs, clockMs: p.startMs + offset, speaker: shown(p.speaker, names), text: p.text });
-        const before = formatTimedLine({ audio: meta.audio, fileMs: u.startMs, clockMs: u.startMs + offset, speaker: previous, text: u.text });
+          formatTimedLine({ audio: meta.audio, fileMs: p.startMs, clockMs: p.startMs + input.clockOffsetMs, speaker: shown(p.speaker, names), text: p.text });
+        const before = formatTimedLine({ audio: meta.audio, fileMs: u.startMs, clockMs: u.startMs + input.clockOffsetMs, speaker: previous, text: u.text });
         ops.push({ kind: "replace", expect: [before], lines: parts.map(line) });
         for (const p of parts.slice(1)) if (p.speaker) assigned[lineKey(meta.audio, p.startMs)] = p.speaker;
       }

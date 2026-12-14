@@ -9,7 +9,7 @@ import { setup, until } from "@/app/core/testing/testServer";
 import { emitSegment, getRecording, ofNote, readNote, startRecording, stopWith } from "@/features/meetingRecording/testing/recordingSteps";
 import { testRecorderState } from "./testing";
 
-test("止め忘れ・会議の終わりの問い（Q7c-1・Q12）と知らせ（A8）: 上の行に出し、Mac の通知は 1 つにつき 1 回。Kickoff がいない間に出た分は、つないだときに出し直す（A66）", async () => {
+test("止め忘れ・会議の終わりの問いと知らせ: 上の行に出し、Mac の通知は 1 つにつき 1 回。Kickoff がいない間に出た分は、つないだときに出し直す", async () => {
   const s = setup({ features: ["meetingRecording", "settings"] });
   // つなぐ前（Kickoff がいない間）に出ていた知らせ
   const early = { id: "n1", kind: "mic_switched", at_ms: 1000, detail: "AirPods" };
@@ -47,7 +47,7 @@ test("止まった理由（スリープ・ディスク・Mac の終了など）:
   assert.match(s.meetingRecordingFake.notices.at(-1)!.body, /^Mac の終了で止まりました。録音のノートの上の行の「続きを録る」/);
 });
 
-test("続きを録る（A7・A36・A53）: 同じノートに同じ音で録り、音声は「-続き2.m4a」、行の時刻は前の音声の長さを足す。録音中・まとめ終える前・古い録音からは録れない", async () => {
+test("続きを録る: 同じノートに同じ音で録り、音声は「-続き2.m4a」、行の時刻は前の音声の長さを足す。録音中・まとめ終える前・古い録音からは録れない", async () => {
   const s = setup({ features: ["meetingRecording", "settings"] });
   const first = await startRecording(s);
   const params = { recordingId: first.recording.id };
@@ -77,7 +77,7 @@ test("続きを録る（A7・A36・A53）: 同じノートに同じ音で録り�
   assert.equal((await s.api("POST /api/meeting-recordings/:recordingId/continuation", { params })).status, 409);
 });
 
-test("録音のコマンドが落ちた（Q7c 表・A7）: Kickoff が動いていれば同じノートの続きに録り直し、録れなかった時間をノートと知らせに出す。すぐ落ちた録音は録り直さない", async () => {
+test("録音のコマンドが落ちた: Kickoff が動いていれば同じノートの続きに録り直し、録れなかった時間をノートと知らせに出す。すぐ落ちた録音は録り直さない", async () => {
   const s = setup({ features: ["meetingRecording", "settings"] });
   const { recording, id, dir } = await startRecording(s);
   const segment = emitSegment(s, { id, dir }, 1);
@@ -105,7 +105,7 @@ test("録音のコマンドが落ちた（Q7c 表・A7）: Kickoff が動いて�
   assert.equal(s2.meetingRecordingFake.spawned.length, 1);
 });
 
-test("古い記録（A67）: 残した状態を読めなければ区切りをノートの隣の「-区切り」に移して知らせ、話せない古い録音のコマンドは止めて「Kickoff の作り直しで止まりました」にする", async () => {
+test("古い記録: 残した状態を読めなければ区切りをノートの隣の「-区切り」に移して知らせ、話せない古い録音のコマンドは止めて「Kickoff の作り直しで止まりました」にする", async () => {
   const s = setup({ features: ["meetingRecording", "settings"] });
   const { recording, id, dir } = await startRecording(s);
   emitSegment(s, { id, dir }, 1);
@@ -135,7 +135,7 @@ test("古い記録（A67）: 残した状態を読めなければ区切りをノ
   assert.equal(s2.meetingRecordingFake.merged.length, 0);
 });
 
-test("起こし直す（Q7c 表・A32）: 起こせなかった区切りの数を返し、まとめた音声からその区切りを書き出して起こし、その行だけを置き換える", async () => {
+test("起こし直す: 起こせなかった区切りの数を返し、まとめた音声からその区切りを書き出して起こし、その行だけを置き換える", async () => {
   const s = setup({ features: ["meetingRecording", "settings"] });
   const at = await startRecording(s);
   emitSegment(s, at, 1, false);
@@ -153,7 +153,7 @@ test("起こし直す（Q7c 表・A32）: 起こせなかった区切りの数�
   assert.equal((await s.api("POST /api/meeting-recordings/:recordingId/retranscribe", { params: { recordingId: at.recording.id } })).status, 409);
 });
 
-test("人の移動・ゴミ箱を断る（A12・A54）: 録音中は録音のノートと音声とそのフォルダを動かせず、ゴミ箱にも入れられない。済めばできる。許可の設定はメインに開いてもらう", async () => {
+test("人の移動・ゴミ箱を断る: 録音中は録音のノートと音声とそのフォルダを動かせず、ゴミ箱にも入れられない。済めばできる。許可の設定はメインに開いてもらう", async () => {
   const s = setup({ features: ["meetingRecording", "settings"] });
   const at = await startRecording(s);
   const params = { projectId: s.project.id };

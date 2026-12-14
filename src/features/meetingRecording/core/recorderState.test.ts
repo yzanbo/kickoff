@@ -8,7 +8,7 @@ import { canReadStateFormat, parseRecorderState, unlistedSegments } from "./reco
 import { testCaf } from "./testing";
 import { untranscribedOf, type AppendMeta } from "./store";
 
-test("状態のファイル（A67）: 今の形と 1 つ前まで読み、新しい・古い・壊れた中身は読めない（続きを扱えない）とする", () => {
+test("状態のファイル: 今の形と 1 つ前まで読み、新しい・古い・壊れた中身は読めない（続きを扱えない）とする", () => {
   assert.equal(canReadStateFormat(RECORDER_STATE_FORMAT), true);
   assert.equal(canReadStateFormat(RECORDER_STATE_FORMAT + 1), false);
   assert.equal(canReadStateFormat(RECORDER_STATE_FORMAT - 2), false);

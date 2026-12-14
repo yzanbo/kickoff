@@ -22,7 +22,7 @@ export interface LabeledTurn {
   label: string;
 }
 
-export const speakerLabel = (n: number) => `話者 ${n}`;
+const speakerLabel = (n: number) => `話者 ${n}`;
 
 const len = (t: { startMs: number; endMs: number }) => t.endMs - t.startMs;
 
@@ -90,7 +90,7 @@ export function renumberByUse(
 }
 
 /** 範囲といちばん長く重なる話者（重ならなければ null） */
-export function dominantLabel(turns: readonly LabeledTurn[], startMs: number, endMs: number): string | null {
+function dominantLabel(turns: readonly LabeledTurn[], startMs: number, endMs: number): string | null {
   const total = new Map<string, number>();
   for (const t of turns) {
     const overlap = Math.min(endMs, t.endMs) - Math.max(startMs, t.startMs);

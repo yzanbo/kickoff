@@ -3,10 +3,11 @@
 import { randomBytes } from "node:crypto";
 import { errorMessage } from "@shared/foundation/errors";
 import { recordingNoteTemplate } from "@shared/meetingRecording/transcript";
+import type { AppSettings } from "@shared/foundation/contract/settings";
 import type { MeetingRecordingPlace, MeetingRecordingSource } from "@shared/meetingRecording/types";
 import type { Kernel } from "@/foundation/core/kernel";
 import { Conflict, Invalid } from "@/foundation/core/errors";
-import type { VoiceApi } from "@/features/voice/core/index";
+import type { TimedOptions, VoiceApi } from "@/features/voice/core/index";
 import type { NotesApi } from "@/features/notes/core/index";
 import type { MeetingRecordingHost } from "./host";
 import { audioNameFor, recordingNotePath, recordingStamp, recordingTitle, type ResolvedPlace } from "./notePlace";
@@ -25,12 +26,15 @@ export interface StarterDeps {
   refreshHeld(): Promise<void>;
 }
 
+/** 設定の録音の方法・言語・モデル（録り始める・録り始められるかの確かめで同じ値にする） */
+export const timedOptionsOf = (s: Pick<AppSettings, "meeting_recording_method" | "meeting_recording_language" | "meeting_recording_model">) =>
+  ({ method: s.meeting_recording_method, language: s.meeting_recording_language, model: s.meeting_recording_model }) satisfies TimedOptions;
+
 /** 録り始める前の確かめ（使えない起動・録音中・方法の準備）。録音の方法・言語・モデルを返す */
 async function readyOptions(d: StarterDeps) {
   if (!d.host) throw new Conflict("この起動では会議の録音を使えません（Kickoff のアプリから使ってください）");
   if (d.store.current()) throw new Conflict("会議の録音中です。止めてから始めてください");
-  const s = d.k.settings.get();
-  const opts = { method: s.meeting_recording_method, language: s.meeting_recording_language, model: s.meeting_recording_model };
+  const opts = timedOptionsOf(d.k.settings.get());
   const reason = await d.voice.timedUnreadyReason(opts);
   if (reason) throw new Invalid(reason);
   return opts;

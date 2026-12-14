@@ -3,25 +3,17 @@
 // ⌘S が指紋で断られるときは、利用者が開いたときの指紋より後の操作を、利用者の文に当て直して保存させる（409 にしない）
 import { applyNoteOp, applyNoteOps, type MeetingNoteOp } from "@shared/meetingRecording/noteOps";
 import type { MeetingRecordingPlace } from "@shared/meetingRecording/types";
-import type { NoteArea } from "@shared/notes/areas";
 import type { BusEvent } from "@shared/foundation/contract";
-import { isCommonProject } from "@shared/projects/kinds";
-import type { Project } from "@shared/projects/types";
+import { createSerial } from "@shared/foundation/serial";
 import { Conflict, NotFound } from "@/foundation/core/errors";
 import type { NoteSaveConflict, NotesApi } from "@/features/notes/core/index";
-import type { ResolvedPlace } from "./notePlace";
+import { placeOfNote, type ResolvedPlace } from "./notePlace";
 import type { AppendMeta, RecordingRow, RecordingStore, StoredOp } from "./store";
 
 /** ノートが消えていて書けなかった操作の指紋（表の CHECK で空にできないため） */
 const MISSING = "missing";
 /** 書く間に保存が重なったときに、読み直して当て直す回数 */
 const RETRIES = 3;
-
-/** ノートの欄とプロジェクトから、録音の置き場所の形にする（共通のノートのプロジェクトは common） */
-export function placeOfNote(project: Project, area: NoteArea): MeetingRecordingPlace {
-  if (area === "ai_hidden") return { kind: "hidden", project_id: project.id };
-  return isCommonProject(project) ? { kind: "common" } : { kind: "notes", project_id: project.id };
-}
 
 /** 書きかけ（元の指紋 base）に当て直す操作: 元の指紋で終わる操作より後のもの（元の指紋が分からなければ null = 当て直さない） */
 export function opsAfter(ops: readonly StoredOp[], base: string): MeetingNoteOp[] | null {
@@ -41,8 +33,8 @@ export interface NoteWriterDeps {
 }
 
 export function createNoteWriter(d: NoteWriterDeps) {
-  /** 録音ごとに 1 つずつ当てる（順を入れ替えない） */
-  const chains = new Map<number, Promise<void>>();
+  /** 録音ごとに 1 つずつ当てる（順を入れ替えない。失敗しても次を当てる） */
+  const serial = createSerial<number>();
   /** いまコア自身が書いている中身（自分の書き込みが断られたときに、当て直しの登録先が上書きしないように） */
   const writing = new Set<string>();
 
@@ -80,13 +72,9 @@ export function createNoteWriter(d: NoteWriterDeps) {
 
   return {
     /** 操作を当てる（録音ごとに順に。失敗は投げる） */
-    apply(row: RecordingRow, op: MeetingNoteOp, meta: AppendMeta | null = null): Promise<void> {
-      const run = (chains.get(row.id) ?? Promise.resolve()).catch(() => {}).then(() => applyNow(row, op, meta));
-      chains.set(row.id, run);
-      return run;
-    },
-    /** 当て終えるのを待つ */
-    settled: (id: number) => (chains.get(id) ?? Promise.resolve()).catch(() => {}),
+    apply: (row: RecordingRow, op: MeetingNoteOp, meta: AppendMeta | null = null): Promise<void> => serial(row.id, () => applyNow(row, op, meta)),
+    /** それまでに頼んだ操作を当て終える（失敗しても済む）のを待つ */
+    settled: (id: number): Promise<void> => serial(id, () => Promise.resolve()),
     /** ⌘S が指紋で断られたときの当て直し（notes の addSaveMerge に登録する。録音のノートでなければ null） */
     merge(e: NoteSaveConflict): string | null {
       if (writing.has(e.content)) return null;

@@ -24,7 +24,7 @@ export function recorderAlertText(kind: string, detail: string | null): string {
 export const INCOMPATIBLE_STOP_REASON = "incompatible";
 
 /** 止まった理由ごとの文（利用者が止めたときは出さない。知らない理由は error の文） */
-export const STOP_REASON_TEXTS: Record<string, string> = {
+const STOP_REASON_TEXTS: Record<string, string> = {
   unanswered: "止め忘れの問いに答えがなかったので止まりました",
   disk: "ディスクの空きが少なくなったので止まりました",
   disconnected: "Kickoff が閉じたので止まりました",
@@ -35,6 +35,9 @@ export const STOP_REASON_TEXTS: Record<string, string> = {
 };
 
 export const stopReasonText = (reason: string) => STOP_REASON_TEXTS[reason] ?? STOP_REASON_TEXTS.error;
+
+/** 止まった知らせに、続きの録り方を添える（Mac の通知は押すと Kickoff を開くだけなので、ボタンの場所を書く） */
+export const withContinueHint = (text: string) => `${text}。録音のノートの上の行の「続きを録る」で、同じノートの続きに録れます`;
 
 /** マイクの許可がないときの文の頭（メインが録り始められなかった理由に使い、画面はこの頭で「システム設定を開く」を出す） */
 export const MICROPHONE_DENIED_TEXT = "マイクの許可がありません";

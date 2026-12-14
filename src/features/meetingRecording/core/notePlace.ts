@@ -1,7 +1,9 @@
 // 録音の置き場所（プロジェクトのノート・AI に見せないノート・共通のノート）を、ノートの欄とプロジェクトに引き当てる。録音のノートの名前もここで決める
 import type { MeetingRecordingPlace } from "@shared/meetingRecording/types";
 import type { NoteArea } from "@shared/notes/areas";
+import { isCommonProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
+import { baseName } from "@shared/foundation/path";
 import { placeLabel } from "@shared/meetingRecording/places";
 import { RECORDING_NOTE_FOLDER } from "@shared/meetingRecording/transcript";
 import { errorMessage } from "@shared/foundation/errors";
@@ -12,6 +14,12 @@ export interface ResolvedPlace {
   area: NoteArea;
   /** メニューバーに出す名前（どこに録っているかを録音中ずっと出す） */
   label: string;
+}
+
+/** ノートの欄とプロジェクトから、録音の置き場所の形にする（共通のノートのプロジェクトは common） */
+export function placeOfNote(project: Project, area: NoteArea): MeetingRecordingPlace {
+  if (area === "ai_hidden") return { kind: "hidden", project_id: project.id };
+  return isCommonProject(project) ? { kind: "common" } : { kind: "notes", project_id: project.id };
 }
 
 /** 置き場所をプロジェクトと欄にする（ない・アーカイブした・共通のノートを使えなければ投げる） */
@@ -49,7 +57,7 @@ export async function recordingNotePath(at: Date, exists: (file: string) => Prom
 
 /** ノートの隣に置く音声の名前（ノートからの相対。1 本目はノートと同じ名前、続きは「-続き2」） */
 export function audioNameFor(notePath: string, index: number): string {
-  const base = notePath.split("/").at(-1)!.replace(/\.md$/i, "");
+  const base = baseName(notePath).replace(/\.md$/i, "");
   return index === 0 ? `${base}.m4a` : `${base}-続き${index + 1}.m4a`;
 }
 

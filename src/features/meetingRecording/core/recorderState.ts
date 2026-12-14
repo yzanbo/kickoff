@@ -1,5 +1,5 @@
 // 録音のコマンドが残した状態のファイル（<id のフォルダ>/recorder.json）を読む。つなげないとき（落ちた・止まったあと・コアを作り直したあと）に、
-// 続き（まとめ・残りの文字起こし）を決めるのに使う。読めるのは今の形と 1 つ前の形まで（A67。それより新しい・古い・壊れたものは unreadable）
+// 続き（まとめ・残りの文字起こし）を決めるのに使う。読めるのは今の形と 1 つ前の形まで（それより新しい・古い・壊れたものは unreadable）
 import fs from "node:fs/promises";
 import path from "node:path";
 import { RECORDER_STATE_FORMAT, type RecorderSegment, type RecorderState } from "@shared/meetingRecording/recorderProtocol";

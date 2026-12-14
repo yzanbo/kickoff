@@ -1,11 +1,10 @@
 // 時刻付きの文字起こし（会議の録音が区切りごとに使う）。チャット欄の音声入力（時刻なしの 1 回きり）とは別の形で、
 // whisper-cli は語ごとの時刻（-ojf）、macOS の音声認識は補助コマンドの transcribe-timed の時間の範囲を読む
 import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
 import { runCommand } from "@/foundation/core/system/exec";
 import { Invalid } from "@/foundation/core/errors";
-import { commandFailure, ffmpegArgs } from "./local";
+import { commandFailure, NOISE_MARK, runWhisper } from "./local";
+import type { LocalTimedOptions } from "./types";
 
 /** 時刻付きの文字起こしの 1 語（時刻はファイルの頭からのミリ秒） */
 export interface TimedToken {
@@ -19,14 +18,11 @@ export interface TimedSegment extends TimedToken {
   tokens: TimedToken[];
 }
 
-/** 区切り 1 つの文字起こしを打ち切るまでの時間（区切りは 30 秒まで。初めて使う言語は macOS がモデルを落とすのを待つ） */
+/** macOS の音声認識で区切り 1 つを起こすのを打ち切るまでの時間（区切りは 30 秒まで。初めて使う言語は macOS がモデルを落とすのを待つ） */
 const TIMEOUT_MS = 10 * 60_000;
 
 /** whisper の特別な語（[_BEG_]・[_TT_100] など。文ではない） */
 const SPECIAL_TOKEN = /^\[_[A-Z]+_?\d*\]$/;
-
-/** 無音・音楽などのときに whisper が出す印（文ではない。local.ts の joinSegments と同じ印） */
-const NOISE_MARK = /\[(BLANK_AUDIO|MUSIC|NOISE|SILENCE)\]|\((音楽|拍手|笑)\)/gi;
 
 /**
  * whisper-cli の引数: 語ごとの時刻つきの JSON（-ojf）を outBase.json に書く。途中経過は出さない。
@@ -127,23 +123,14 @@ export function parseSpeechTimed(output: string): TimedSegment[] {
     .filter((seg) => seg.text);
 }
 
-/** この Mac の whisper-cli で、ファイルを時刻付きで起こす（ffmpeg で 16kHz の wav にしてから。一時ファイルは必ず消す）。失敗したら 400 */
-export async function transcribeLocalTimed(file: string, opts: { whisper: string; ffmpeg: string; model: string; language: string; dtw: string | null }): Promise<TimedSegment[]> {
-  const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "kickoff-timed-"));
-  try {
-    const wav = path.join(dir, "audio.wav");
-    const outBase = path.join(dir, "result");
-    await runCommand(opts.ffmpeg, ffmpegArgs(file, wav), { timeout: TIMEOUT_MS }).catch((e: unknown) => {
-      throw new Invalid(commandFailure("ffmpeg", e));
-    });
-    const threads = Math.max(1, Math.min(8, os.availableParallelism() - 2));
-    await runCommand(opts.whisper, whisperTimedArgs({ model: opts.model, wav, language: opts.language, outBase, threads, dtw: opts.dtw }), { timeout: TIMEOUT_MS }).catch((e: unknown) => {
-      throw new Invalid(commandFailure("whisper-cli", e));
-    });
-    return parseWhisperTimed(await fs.promises.readFile(`${outBase}.json`));
-  } finally {
-    await fs.promises.rm(dir, { recursive: true, force: true });
-  }
+/** この Mac の whisper-cli で、ファイルを時刻付きで起こす（ファイルはそのまま ffmpeg に渡す）。失敗したら 400 */
+export function transcribeLocalTimed(file: string, opts: LocalTimedOptions): Promise<TimedSegment[]> {
+  return runWhisper(opts, {
+    tempPrefix: "kickoff-timed-",
+    input: async () => file,
+    args: (files) => whisperTimedArgs({ model: opts.model, language: opts.language, dtw: opts.dtw, ...files }),
+    read: async (outBase) => parseWhisperTimed(await fs.promises.readFile(`${outBase}.json`)),
+  });
 }
 
 /** macOS の音声認識で、ファイルを時刻付きで起こす（m4a・caf・wav はそのまま読める）。失敗したら 400 */

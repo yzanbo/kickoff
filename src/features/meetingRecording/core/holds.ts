@@ -32,7 +32,8 @@ export function createRecordingHolds(d: HoldDeps): { refresh(): Promise<void> } 
   let held: string[] = [];
   /** 引き直しの回数（重なった引き直しのうち、最後に始めたものだけを使う: 古い様子で上書きしないため） */
   let round = 0;
-  d.notes.addWriteHold((target) => (held.some((p) => p === target || isInside(target, p)) ? HELD_REASON : null));
+  // 守るパスそのものか、それを含むフォルダへの書き込み・移動を断る（isInside は同じパスにも当たる）
+  d.notes.addWriteHold((target) => (held.some((p) => isInside(target, p)) ? HELD_REASON : null));
   // プロジェクトの ID（共通のノートは共通のプロジェクト。プロジェクトの店の ID で比べる）
   const projectIdOf = (row: RecordingRow) => (row.place.kind === "common" ? (d.notes.commonProject()?.id ?? null) : row.place.project_id);
   d.projects.addFolderLock((projectId) => (d.store.unfinished().some((row) => projectIdOf(row) === projectId) ? FOLDER_LOCK_REASON : null));

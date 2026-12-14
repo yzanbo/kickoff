@@ -34,7 +34,7 @@ export interface RecordingRow {
 
 /**
  * DB に持つ音声のファイル（画面に出す name・duration_ms と、offset_ms = その頭がノート全体の経過のどこか。
- * 「続きを録る」の行の先頭に見せる時刻は、前の音声の長さを足すため。v18 までに書いた行は 0）
+ * 「続きを録る」の行の先頭に見せる時刻は、前の音声の長さを足すため。offset_ms のない古い行は 0）
  */
 export interface StoredAudioFile {
   name: string;
@@ -56,7 +56,7 @@ export interface AppendMeta {
   utterances: Utterance[];
   /** 二重として消したマイクの側の時間（話者分離で外す） */
   dropped: [number, number][];
-  /** 区切りの番号（起こし直した結果も、同じ番号で後から足す。v18 までの操作にはない） */
+  /** 区切りの番号（起こし直した結果も、同じ番号で後から足す。区切りの番号を残す前の古い操作にはない） */
   segment?: number;
   /** 起こせなかった区切り（起こし直す所。起こせたなら null。後に同じ区切りの起こせた添え物が来れば、起こし直し済み） */
   failed?: UntranscribedSegment | null;
@@ -102,6 +102,9 @@ interface Raw {
 const toPlace = (r: Pick<Raw, "place" | "project_id">): MeetingRecordingPlace =>
   r.place === "common" || r.project_id === null ? { kind: "common" } : { kind: r.place === "hidden" ? "hidden" : "notes", project_id: r.project_id };
 
+/** 表の project_id（共通のノートはプロジェクトの店の ID を持たないので null） */
+const projectIdOf = (place: MeetingRecordingPlace): number | null => (place.kind === "common" ? null : place.project_id);
+
 const toRow = (r: Raw): RecordingRow => ({
   id: r.id,
   place: toPlace(r),
@@ -119,6 +122,9 @@ const toRow = (r: Raw): RecordingRow => ({
   started_at: r.started_at,
   ended_at: r.ended_at,
 });
+
+/** 録音の行の方法・言語・モデル（録り始めたときの値で、区切りを起こす・起こし直す） */
+export const timedOptionsOfRow = (row: Pick<RecordingRow, "method" | "language" | "model">) => ({ method: row.method, language: row.language, model: row.model });
 
 /** 画面に出す形に足すもの（録音中の問いと知らせはコアが録音のコマンドから受けて持ち、起こせていない区切りは操作の記録から数える） */
 export type SummaryExtra = Pick<MeetingRecordingSummary, "question" | "notices" | "untranscribed">;
@@ -155,34 +161,29 @@ export function createRecordingStore(db: DatabaseSync) {
     const rows = db.prepare("SELECT id, op, fingerprint FROM meeting_recording_note_ops WHERE recording_id = ? ORDER BY id").all(recordingId) as { id: number; op: string; fingerprint: string }[];
     return rows.map((r) => ({ id: r.id, fingerprint: r.fingerprint, ...(JSON.parse(r.op) as { op: MeetingNoteOp; base: string | null; meta: AppendMeta | null }) }));
   };
-  const get = (id: number): RecordingRow | null => {
-    const r = db.prepare(`${select} WHERE id = ?`).get(id) as Raw | undefined;
+  const one = (where: string, ...args: (string | number | null)[]): RecordingRow | null => {
+    const r = db.prepare(`${select} ${where}`).get(...args) as Raw | undefined;
     return r ? toRow(r) : null;
   };
+  const many = (where: string, ...args: (string | number | null)[]): RecordingRow[] => (db.prepare(`${select} ${where}`).all(...args) as unknown as Raw[]).map(toRow);
+  const get = (id: number): RecordingRow | null => one("WHERE id = ?", id);
   return {
     get,
     /** 録っている録音（同時に 1 つ） */
-    current: (): RecordingRow | null => {
-      const r = db.prepare(`${select} WHERE state = 'recording' ORDER BY id DESC LIMIT 1`).get() as Raw | undefined;
-      return r ? toRow(r) : null;
-    },
+    current: (): RecordingRow | null => one("WHERE state = 'recording' ORDER BY id DESC LIMIT 1"),
     /** 録音のコマンドの区切りの置き場の名前の録音 */
-    byRecorderId: (recorderId: string): RecordingRow | null => {
-      const r = db.prepare(`${select} WHERE recorder_id = ?`).get(recorderId) as Raw | undefined;
-      return r ? toRow(r) : null;
-    },
+    byRecorderId: (recorderId: string): RecordingRow | null => one("WHERE recorder_id = ?", recorderId),
     /** 済んでいない録音（コアを作り直したあとに続きを流す） */
-    unfinished: (): RecordingRow[] => (db.prepare(`${select} WHERE state IN ('recording', 'processing', 'diarizing') ORDER BY id`).all() as unknown as Raw[]).map(toRow),
+    unfinished: (): RecordingRow[] => many("WHERE state IN ('recording', 'processing', 'diarizing') ORDER BY id"),
     /** そのノートの録音（新しい順） */
     ofNote: (place: MeetingRecordingPlace, notePath: string): RecordingRow[] =>
-      (db.prepare(`${select} WHERE place = ? AND project_id IS ? AND note_path = ? ORDER BY id DESC`).all(place.kind, place.kind === "common" ? null : place.project_id, notePath) as unknown as Raw[]).map(toRow),
+      many("WHERE place = ? AND project_id IS ? AND note_path = ? ORDER BY id DESC", place.kind, projectIdOf(place), notePath),
     /** その置き場所の録音（動かしたノート・音声の付け替えで、パスの前の部分で探す） */
-    inPlace: (place: MeetingRecordingPlace): RecordingRow[] =>
-      (db.prepare(`${select} WHERE place = ? AND project_id IS ? ORDER BY id`).all(place.kind, place.kind === "common" ? null : place.project_id) as unknown as Raw[]).map(toRow),
+    inPlace: (place: MeetingRecordingPlace): RecordingRow[] => many("WHERE place = ? AND project_id IS ? ORDER BY id", place.kind, projectIdOf(place)),
     /** Kickoff の中でノートを動かした（置き場所・ノートのパス・音声の名前を付け替える） */
     relocate(id: number, place: MeetingRecordingPlace, notePath: string, audioFiles: StoredAudioFile[]): void {
       db.prepare(`UPDATE meeting_recordings SET project_id = ?, place = ?, note_path = ?, audio_files = ?, updated_at = ${NOW} WHERE id = ?`).run(
-        place.kind === "common" ? null : place.project_id,
+        projectIdOf(place),
         place.kind,
         notePath,
         JSON.stringify(audioFiles),
@@ -190,10 +191,9 @@ export function createRecordingStore(db: DatabaseSync) {
       );
     },
     insert(row: Pick<RecordingRow, "place" | "note_path" | "method" | "language" | "model" | "source" | "recorder_id">): RecordingRow {
-      const projectId = row.place.kind === "common" ? null : row.place.project_id;
       const { lastInsertRowid } = db
         .prepare("INSERT INTO meeting_recordings (project_id, place, note_path, state, method, language, model, source, recorder_id) VALUES (?, ?, ?, 'recording', ?, ?, ?, ?, ?)")
-        .run(projectId, row.place.kind, row.note_path, row.method, row.language, row.model, JSON.stringify(row.source), row.recorder_id);
+        .run(projectIdOf(row.place), row.place.kind, row.note_path, row.method, row.language, row.model, JSON.stringify(row.source), row.recorder_id);
       return get(Number(lastInsertRowid))!;
     },
     update(id: number, patch: RecordingPatch): RecordingRow | null {

@@ -18,7 +18,7 @@ async function doneRecording(s: Setup) {
   return at;
 }
 
-test("組の音声も一緒に動かす（A12・A31・A37）: 名前を変えれば音声の名前と本文のリンクも変え、フォルダへ動かせば音声も付いていく。音声だけの名前の変更もリンクを直す。ゴミ箱には一緒に入れる", async () => {
+test("組の音声も一緒に動かす: 名前を変えれば音声の名前と本文のリンクも変え、フォルダへ動かせば音声も付いていく。音声だけの名前の変更もリンクを直す。ゴミ箱には一緒に入れる", async () => {
   const s = setup({ features: ["meetingRecording", "settings"] });
   const at = await doneRecording(s);
   const params = { projectId: s.project.id };
@@ -57,7 +57,7 @@ test("組の音声も一緒に動かす（A12・A31・A37）: 名前を変えれ
   assert.deepEqual(await filesOf(s), ["会議2/別 音声.m4a", "会議2/定例 音声.m4a", "会議2/定例.md"]);
 });
 
-test("録音中・話者を付けている間は、そのプロジェクトの削除・ノートのフォルダの変更・ノートの親フォルダの設定の変更を断る（A12・A37・A54）。済めばできる", async () => {
+test("録音中・話者を付けている間は、そのプロジェクトの削除・ノートのフォルダの変更・ノートの親フォルダの設定の変更を断る。済めばできる", async () => {
   const s = setup({ features: ["meetingRecording", "settings"] });
   const at = await startRecording(s);
   const params = { projectId: s.project.id };

@@ -3,6 +3,7 @@
 // 出した ID は区切りの置き場の notified.json に残す（コアを作り直したあとに、同じ知らせを出し直さないため）
 import fs from "node:fs/promises";
 import path from "node:path";
+import { createSerial } from "@shared/foundation/serial";
 import { recorderAlertText } from "@shared/meetingRecording/alerts";
 import type { RecorderEvent, RecorderNotice, RecorderQuestion, RecorderState } from "@shared/meetingRecording/recorderProtocol";
 import type { SummaryExtra } from "./store";
@@ -31,7 +32,7 @@ interface Live {
 }
 
 /** 通知の本文（問いには答え方を添える。Mac の通知は押すと Kickoff を開くだけなので、ボタンの場所を書く） */
-export function alertBody(kind: string, detail: string | null, question: boolean): string {
+function alertBody(kind: string, detail: string | null, question: boolean): string {
   const text = recorderAlertText(kind, detail);
   return question ? `${text}（メニューバーの Kickoff か、録音のノートの上の行で答えられます。答えなければ 5 分後に止めます）` : text;
 }
@@ -40,8 +41,8 @@ export function createLiveAlerts(d: LiveAlertsDeps) {
   const live = new Map<string, Live>();
   /** 通知を出した問いと知らせの ID（録音ごと。初めて受けたときにファイルから読む） */
   const notified = new Map<string, Promise<Set<string>>>();
-  /** 録音ごとの、ファイルに書く順の鎖 */
-  const writes = new Map<string, Promise<void>>();
+  /** 録音ごとに、ファイルに 1 つずつ書く（重ねて書くとファイルが混ざる） */
+  const writes = createSerial<string>();
   /** いまつないでいる録音（問い・知らせの知らせは録音の id を持たないため） */
   let currentId: string | null = null;
 
@@ -64,10 +65,8 @@ export function createLiveAlerts(d: LiveAlertsDeps) {
     if (seen.has(id)) return;
     seen.add(id);
     d.notify("会議の録音", body);
-    // 書くのは 1 つずつ（重ねて書くとファイルが混ざる）。区切りの置き場がもうない（止めて片付けた）ときは残さない
-    const write = (writes.get(recorderId) ?? Promise.resolve()).then(() => writeAtomic(fileOf(recorderId), JSON.stringify([...seen])).catch(() => {}));
-    writes.set(recorderId, write);
-    await write;
+    // 区切りの置き場がもうない（止めて片付けた）ときは残さない
+    await writes(recorderId, () => writeAtomic(fileOf(recorderId), JSON.stringify([...seen])).catch(() => {}));
   }
 
   function syncState(state: RecorderState) {
@@ -111,7 +110,6 @@ export function createLiveAlerts(d: LiveAlertsDeps) {
     forget(recorderId: string) {
       live.delete(recorderId);
       notified.delete(recorderId);
-      writes.delete(recorderId);
       if (currentId === recorderId) currentId = null;
     },
   };
