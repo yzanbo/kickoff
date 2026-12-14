@@ -208,7 +208,11 @@ extension Recorder {
     let keys: Set<URLResourceKey> = [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey]
     let free = ([options.folder.path] + options.watch).compactMap { path -> Int64? in
       guard let values = try? URL(fileURLWithPath: path).resourceValues(forKeys: keys) else { return nil }
-      return values.volumeAvailableCapacityForImportantUsage ?? values.volumeAvailableCapacity.map(Int64.init)
+      // 起動ディスクの外（外付け・ディスクイメージ）では「大事な用途の空き」が 0 で返るので、大きいほうを空きとする
+      let important = values.volumeAvailableCapacityForImportantUsage
+      let plain = values.volumeAvailableCapacity.map(Int64.init)
+      if important == nil && plain == nil { return nil }
+      return max(important ?? 0, plain ?? 0)
     }.min()
     guard let free else { return }
     let channels = Double(state.channels)
