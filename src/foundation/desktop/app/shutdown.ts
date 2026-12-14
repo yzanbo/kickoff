@@ -34,13 +34,16 @@ export function registerShutdown(core: () => CoreProcess | undefined, cleanupLoc
     autoUpdater.on("before-quit-for-update", () => (seen.update = true));
     autoUpdater.on("error", () => (seen.update = false));
   }
-  // シグナル（開発版を kill -TERM で止める・ターミナルの Ctrl+C）: 聞く相手がいないので、聞かずに終える
-  for (const signal of ["SIGTERM", "SIGINT"] as const) {
-    process.on(signal, () => {
-      seen.signal = true;
-      app.quit();
-    });
-  }
+  // シグナル（開発版を kill -TERM で止める・ターミナルの Ctrl+C）: 聞く相手がいないので、聞かずに終える。
+  // ready の後に置く: Electron は起動の途中で自分の受け手を置き、それより前の Node の受け手は呼ばれずに印のないまま終わる（⌘Q と同じに聞いてしまう）
+  void app.whenReady().then(() => {
+    for (const signal of ["SIGTERM", "SIGINT"] as const) {
+      process.on(signal, () => {
+        seen.signal = true;
+        app.quit();
+      });
+    }
+  });
 
   const cleanupAndExit = async (coreToClose: CoreProcess, timeline: ShutdownTimeline, reason: QuitReason) => {
     // 確認のダイアログ（ウィンドウのシート）が済んでから隠す。Dock のアイコンは残し、終わるまでの間も「まだ動いている」と分かるようにする
