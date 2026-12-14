@@ -48,6 +48,9 @@ export interface MeetingRecordingApp {
 /** 録る音（マイクのほかに録るもの）。none = マイクだけ / all = Mac の音すべて / app = 選んだアプリの音（bundle_id で見分け、name は画面に出す名前） */
 export type MeetingRecordingSource = { kind: "none" } | { kind: "all" } | { kind: "app"; bundle_id: string; name: string };
 
+/** まだ録ったことがないときの録る音（ノートの欄のメニュー・⌘K・キー・メニューバーで同じ。一覧の先頭の「Mac の音すべて」） */
+export const FIRST_RECORDING_SOURCE: MeetingRecordingSource = { kind: "all" };
+
 /** 会議の録音の状態（GET /api/meeting-recording） */
 export interface MeetingRecordingStatus {
   /**

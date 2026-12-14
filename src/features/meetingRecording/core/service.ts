@@ -209,7 +209,11 @@ export function createRecordingSession(d: RecordingSessionDeps) {
           protect(null);
           // 録っている途中で切れたら、つなぎ直してみて、だめなら状態のファイルで続きを決める
           if (closed || !store.current()) return;
-          k.clock.setTimeout(() => void connect().then((ok) => (ok ? undefined : recoverWithoutLink(true))), RECONNECT_MS);
+          k.clock.setTimeout(() => {
+            // 待つ間に閉じたら、つなぎ直さない（閉じたあとに録り直しを起こさないため）
+            if (closed) return;
+            void connect().then((ok) => (ok ? undefined : recoverWithoutLink(true)));
+          }, RECONNECT_MS);
         },
       });
       return conn !== null;

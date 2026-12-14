@@ -3,7 +3,7 @@
 import { Disc, Square } from "lucide-react";
 import { hotkeyLabel, meetingRecordingHotkeyOf } from "@shared/meetingRecording/hotkey";
 import { placeLabel } from "@shared/meetingRecording/places";
-import type { MeetingRecordingPlace } from "@shared/meetingRecording/types";
+import { FIRST_RECORDING_SOURCE, type MeetingRecordingPlace } from "@shared/meetingRecording/types";
 import type { NoteArea } from "@shared/notes/areas";
 import { formatClock } from "@shared/meetingRecording/transcript";
 import { isActiveUserProject } from "@shared/projects/kinds";
@@ -31,13 +31,15 @@ function noteOfPlace(place: MeetingRecordingPlace, commonProjectId: number | nul
 
 /** 前回の置き場所に前回の音で録り始める（キーから。録音中・前回がない・使えないときは走らせない） */
 function startAtLastPlace(): boolean {
+  // まだ届いていなければ読み始める（届くまでは走らせない。次に押したときから効く）
+  meetingRecordingStatusStore.ensure();
   const status = meetingRecordingStatusStore.get().data;
   const settings = settingsStore.get().data;
   const last = settings?.meeting_recording_last_place ?? null;
   if (!status?.available || status.current || !last) return false;
   const note = noteOfPlace(last, currentNoteAreas().commonProjectId);
   if (!note) return false;
-  void startRecording(last, settings?.meeting_recording_last_source ?? { kind: "none" }, note);
+  void startRecording(last, settings?.meeting_recording_last_source ?? FIRST_RECORDING_SOURCE, note);
   return true;
 }
 
@@ -65,7 +67,7 @@ export const startRecordingCommand = commands.item({
       viewing: ctx.projectId,
       hotkey: hotkeyText(),
     });
-    const source = settings?.meeting_recording_last_source ?? { kind: "none" as const };
+    const source = settings?.meeting_recording_last_source ?? FIRST_RECORDING_SOURCE;
     return rows.map((row) => ({
       key: row.key,
       name: row.projectName ?? row.detail,

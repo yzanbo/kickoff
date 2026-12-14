@@ -1,5 +1,5 @@
 // 録る音の選び方（純粋な関数）: 一覧の並び（Mac の音すべて → 動いているアプリ → なし）と、初めに選んでおく音（前回と同じ）
-import type { MeetingRecordingApp, MeetingRecordingSource } from "@shared/meetingRecording/types";
+import { FIRST_RECORDING_SOURCE, type MeetingRecordingApp, type MeetingRecordingSource } from "@shared/meetingRecording/types";
 
 /** 選ぶ行 1 つ（key は選んだかを比べる鍵） */
 export interface SourceOption {
@@ -43,6 +43,6 @@ export function sourceOptions(running: readonly MeetingRecordingApp[], last: Mee
 
 /** 初めに選んでおく行の鍵（前回の音。まだ録ったことがなければ「Mac の音すべて」） */
 export const initialSourceKey = (options: readonly SourceOption[], last: MeetingRecordingSource | null): string => {
-  const key = last ? sourceKey(last) : "all";
+  const key = sourceKey(last ?? FIRST_RECORDING_SOURCE);
   return options.some((o) => o.key === key) ? key : "all";
 };

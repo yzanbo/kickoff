@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { errorMessage } from "@shared/foundation/errors";
 import { menuPlaces } from "@shared/meetingRecording/places";
-import { MEETING_RECORDING_DATA_FOLDER, type MeetingRecordingApp, type MeetingRecordingPlace, type MeetingRecordingSpeakers } from "@shared/meetingRecording/types";
+import { FIRST_RECORDING_SOURCE, MEETING_RECORDING_DATA_FOLDER, type MeetingRecordingApp, type MeetingRecordingPlace, type MeetingRecordingSpeakers } from "@shared/meetingRecording/types";
 import type { CoreFeature } from "@/foundation/core/feature";
 import type { Kernel } from "@/foundation/core/kernel";
 import { Conflict } from "@/foundation/core/errors";
@@ -160,7 +160,7 @@ export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, en
   const listApps = env.listApps ?? helperApps(env.recorderHelper ?? null);
   const fail = (why: string) => env.host?.notify("会議の録音を始められませんでした", why);
   const startAt = (place: MeetingRecordingPlace) => {
-    session.start({ place, source: k.settings.get().meeting_recording_last_source ?? { kind: "none" } }).catch((e: unknown) => fail(errorMessage(e)));
+    session.start({ place, source: k.settings.get().meeting_recording_last_source ?? FIRST_RECORDING_SOURCE }).catch((e: unknown) => fail(errorMessage(e)));
   };
   env.host?.onKeyPressed(() => {
     const got = keyStartPlace(k.settings.get().meeting_recording_last_place, resolve);
@@ -205,7 +205,8 @@ export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, en
         },
         setNames,
         rediarize: (row, counts) => {
-          if (row.state === "recording" || row.state === "processing" || row.state === "diarizing") throw new Conflict("録音中か、話者を付けている途中です");
+          // 分け直せるのは音声を置き終えた録音だけ（扱えなかった録音は音声がノートの隣にない）
+          if (row.state !== "done" && row.state !== "no_speakers") throw new Conflict("録音中か、話者を付けている途中です");
           void afterStop.diarize(row, counts);
           return summarize(store.get(row.id) ?? row);
         },

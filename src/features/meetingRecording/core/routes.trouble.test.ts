@@ -117,8 +117,12 @@ test("古い記録（A67）: 残した状態を読めなければ区切りをノ
   assert.ok(fs.existsSync(path.join(notesDir, `${recording.note_path.slice(0, -3)}-区切り`, "seg-0001.caf")));
   assert.equal(fs.existsSync(dir), false);
   assert.equal(s.meetingRecordingFake.notices.at(-1)!.body, "この録音の続きを扱えませんでした（音声は残しました）");
+  // 扱えなかった録音は音声を置いていないので、人数を入れて分け直せない（分け直すと「扱えなかった」が消える）
+  const again = await s.api("POST /api/meeting-recordings/:recordingId/diarize", { params: { recordingId: String(recording.id) }, body: { counts: { mic: 2, app: null } } });
+  assert.equal(again.status, 409);
+  assert.equal((await getRecording(s, recording.id)).state, "failed");
 
-  const s2 = setup({ features: ["meetingRecording", "settings"] });
+  const s2 =setup({ features: ["meetingRecording", "settings"] });
   const old = await startRecording(s2);
   fs.writeFileSync(path.join(old.dir, "audio.m4a"), "m4a");
   fs.writeFileSync(path.join(old.dir, "recorder.json"), JSON.stringify(testRecorderState({ id: old.id, dir: old.dir, state: "stopped", stop_reason: "user", audio: "audio.m4a" })));
