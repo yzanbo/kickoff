@@ -1,5 +1,5 @@
 import "./TodoChip.css";
-import { CheckCircle2, Circle, CircleDashed, CircleDot, EyeOff, ListChecks, ListTodo, MessageSquare } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Circle, CircleDashed, CircleDot, CircleSlash, EyeOff, ListChecks, ListTodo, MessageSquare } from "lucide-react";
 import { useState } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
 import { formatMessageTime } from "@/foundation/ui/lib/time";
@@ -13,10 +13,10 @@ import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { usePopover } from "@/foundation/ui/kit/Popover";
 import { ChipWord, ComposerChip, useOptionalTimelineNav } from "@/features/chat/ui";
 import { todoList } from "./selectors";
-import { TODO_STATUS_LABELS, type TodoStatus } from "@shared/chat/todoStatus";
+import { TODO_STATUS_LABELS, type TodoStatus } from "@shared/ai/todoStatus";
 import { todoSignature, todoVisibility, type TodoGroup, type TodoItem } from "@shared/chat/todoList";
 
-const STATUS_ICONS: Record<TodoStatus, typeof Circle> = { pending: Circle, in_progress: CircleDot, completed: CheckCircle2 };
+const STATUS_ICONS: Record<TodoStatus, typeof Circle> = { pending: Circle, in_progress: CircleDot, completed: CheckCircle2, failed: AlertTriangle, cancelled: CircleSlash };
 
 function TodoRow({ todo }: { todo: TodoItem }) {
   const Icon = STATUS_ICONS[todo.status];

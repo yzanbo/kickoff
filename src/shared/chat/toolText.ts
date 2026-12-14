@@ -3,7 +3,7 @@
 import { claudeToolLabel, isEditTool, isSubagentTool, toolKindOf, type ToolKind } from "@shared/ai/claudeTools";
 import { aiToolId, type AiToolView } from "@shared/foundation/aiToolView";
 import { isCreateChatTool } from "./aiCreateChat";
-import { TODO_STATUS_LABELS } from "./todoStatus";
+import { parseChecklistTodos, TODO_STATUS_LABELS, todoStatusOf, type TodoStatus } from "@shared/ai/todoStatus";
 
 type Input = Record<string, unknown>;
 
@@ -60,12 +60,46 @@ export function describeUnknownInput(input: Input, maxPairs = 4): string {
   return pairs.join("、");
 }
 
-/** TodoWrite の ToDo の件数（「5件（完了 2・作業中 1）」） */
-function describeTodos(todos: unknown): string {
+type TodoToolKind = "claude" | "agy" | "copilot" | "cursor";
+
+/** ToDo を書くツールの呼び出しか（Claude Code とほかの AI のツールを同じ文にするため） */
+function todoToolKind(name: string): TodoToolKind | null {
+  if (name === "TodoWrite") return "claude";
+  if (name === "update_steps" || name === "Run update_steps") return "agy";
+  if (name === "update_todo") return "copilot";
+  if (name === "update_todos" || name.startsWith("Update TODOs")) return "cursor";
+  return null;
+}
+
+/** ToDo 一覧の件数（「5件（完了 2・作業中 1）」など。merge なら「3件を更新（…）」） */
+function describeTodos(todos: unknown, opts: { merge?: boolean } = {}): string {
   if (!Array.isArray(todos)) return "";
-  const count = (status: string) => todos.filter((t) => (t as { status?: string } | null)?.status === status).length;
-  const detail = [count("completed") > 0 && `完了 ${count("completed")}`, count("in_progress") > 0 && `作業中 ${count("in_progress")}`].filter(Boolean);
-  return `${todos.length}件${detail.length > 0 ? `（${detail.join("・")}）` : ""}`;
+  const counts: Record<TodoStatus, number> = { pending: 0, in_progress: 0, completed: 0, failed: 0, cancelled: 0 };
+  for (const t of todos) counts[todoStatusOf((t as { status?: unknown } | null)?.status)] += 1;
+  const detail = [
+    counts.completed > 0 && `完了 ${counts.completed}`,
+    counts.in_progress > 0 && `作業中 ${counts.in_progress}`,
+    counts.failed > 0 && `できなかった ${counts.failed}`,
+    counts.cancelled > 0 && `取りやめ ${counts.cancelled}`,
+  ].filter(Boolean);
+  const head = opts.merge ? `${todos.length}件を更新` : `${todos.length}件`;
+  return `${head}${detail.length > 0 ? `（${detail.join("・")}）` : ""}`;
+}
+
+/** ほかの AI の ToDo ツールの入力を TodoWrite と同じ文にする */
+function describeOtherTodos(name: string, input: Input): string | null {
+  switch (todoToolKind(name)) {
+    case "agy":
+      return Array.isArray(input.steps) ? describeTodos(input.steps) : "";
+    case "copilot":
+      if (typeof input.todos === "string") return describeTodos(parseChecklistTodos(input.todos));
+      return Array.isArray(input.todos) ? describeTodos(input.todos) : "";
+    case "cursor":
+      if (Array.isArray(input.todos)) return describeTodos(input.todos, { merge: input.merge === true });
+      return typeof input.description === "string" && input.description !== name ? input.description : "";
+    default:
+      return null;
+  }
 }
 
 /** TaskUpdate の変更（「#1 → 完了（名前: 新しい名前）」） */
@@ -192,7 +226,7 @@ function summarizeTools(calls: readonly ToolCallText[]): string {
   for (const t of calls) {
     const input = (t.input ?? {}) as Input;
     const file = String(input.file_path ?? input.notebook_path ?? t.id);
-    const kind = toolKindOf(t.name);
+    const kind = toolKindOf(t.name) ?? (todoToolKind(t.name) !== null ? "todoUpdate" : null);
     const counted = kind === null ? undefined : COUNT_OF.get(kind);
     if (isEditTool(t.name)) edited.add(file);
     else if (kind === "read") read.add(file);
@@ -218,13 +252,15 @@ function summarizeTools(calls: readonly ToolCallText[]): string {
 /** Kickoff のツールの表（各機能の AiToolView）を受けて、ツールの文の関数を作る */
 export function createToolText(kickoff: readonly AiToolView[]): ToolText {
   const views = new Map(kickoff.map((v) => [aiToolId(v), v]));
-  const toolLabel = (name: string) => claudeToolLabel(name) ?? views.get(name)?.label ?? splitMcp(name)?.server ?? name;
+  const toolLabel = (name: string) => (todoToolKind(name) !== null ? "ToDo" : claudeToolLabel(name) ?? views.get(name)?.label ?? splitMcp(name)?.server ?? name);
   const describeToolInput = (name: string, input: Input): string => {
     // 表で持つ Kickoff のツールは表の 1 文
     const view = views.get(name);
     if (view) return clip(view.describe?.(input) ?? "");
     const known = describeClaude(name, input);
     if (known !== null) return known;
+    const otherTodos = describeOtherTodos(name, input);
+    if (otherTodos !== null) return otherTodos;
     const mcp = splitMcp(name);
     if (mcp) return [mcp.tool, describeUnknownInput(input)].filter(Boolean).join(" ");
     if (typeof input.file_path === "string") return input.file_path;

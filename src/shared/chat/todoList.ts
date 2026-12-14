@@ -1,6 +1,6 @@
 // チャットの ToDo（エージェントが TodoWrite / TaskCreate・TaskUpdate で付けた作業の一覧）
 import type { ChatEvent } from "./chatEvent";
-import { todoStatusOf, type TodoStatus } from "./todoStatus";
+import { todoStatusOf, type TodoStatus } from "@shared/ai/todoStatus";
 
 
 export interface TodoItem {
