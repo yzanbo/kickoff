@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { assignSpeakers, labelTurns, smoothTurns, type DiarTurn } from "./speakerModel";
+import { assignSpeakers, labelTurns, renumberByUse, smoothTurns, type DiarTurn } from "./speakerModel";
 import type { TimedToken, Utterance } from "./transcriptModel";
 
 const s = (sec: number) => Math.round(sec * 1000);
@@ -64,4 +64,12 @@ test("話者の差し込み: 別の話者が 1 秒未満なら分けず、重な
   const u = utter([tok(0.5, 1.5, "今日は"), tok(1.5, 2.9, "いい天気"), tok(3.0, 3.7, "ですね")]);
   assert.deepEqual(assignSpeakers(u, turns), [{ startMs: 500, endMs: 3700, text: "今日はいい天気ですね", speaker: "話者 1" }]);
   assert.equal(assignSpeakers(utter([tok(10, 11, "遠く")]), turns)[0].speaker, null);
+});
+
+test("renumberByUse はノートに出てくる順に「話者 1」から振り直し、出てこない話者を後ろに回す", () => {
+  const first = labelTurns({ mic: [turn(0, 4, 0), turn(5, 9, 1)], app: [turn(0, 9, 0)] });
+  const { turns, labels } = renumberByUse(first, ["話者 3", "話者 3"]);
+  assert.deepEqual(labels, ["話者 1", "話者 2", "話者 3"]);
+  assert.deepEqual(turns.app.map((t) => t.label), ["話者 1"]);
+  assert.deepEqual(turns.mic.map((t) => t.label), ["話者 2", "話者 3"]);
 });

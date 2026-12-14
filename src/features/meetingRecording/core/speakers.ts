@@ -3,7 +3,7 @@
 import { formatTimedLine, lineKey } from "@shared/meetingRecording/transcript";
 import type { MeetingNoteOp } from "@shared/meetingRecording/noteOps";
 import type { Diarize } from "./helpers";
-import { assignSpeakers, labelTurns, type DiarTurn } from "./speakerModel";
+import { assignSpeakers, labelTurns, renumberByUse, type DiarTurn } from "./speakerModel";
 import type { AppendMeta, RecordingRow, StoredSpeakers } from "./store";
 import { SIDE_CHANNEL, type RecordingSide } from "./transcriptModel";
 
@@ -23,7 +23,11 @@ export function planSpeakers(input: {
   previous: StoredSpeakers | null;
   counts: StoredSpeakers["counts"];
 }): SpeakerPlan {
-  const { turns: labeled, labels } = labelTurns(input.turns);
+  const first = labelTurns(input.turns);
+  // ノートに出てくる順（行の時刻の順）に番号を振り直す
+  const lines = input.metas.flatMap((m) => m.utterances.map((u) => ({ u, at: u.startMs + input.clockOffsetOf(m.audio) }))).sort((a, b) => a.at - b.at);
+  const used = lines.flatMap(({ u }) => assignSpeakers(u, first.turns[u.side]).map((p) => p.speaker)).filter((l): l is string => l !== null);
+  const { turns: labeled, labels } = renumberByUse(first, used);
   const oldNames = input.previous?.names ?? {};
   const names = Object.fromEntries(Object.entries(oldNames).filter(([label]) => labels.includes(label)));
   const shown = (label: string | null, from: Record<string, string>) => (label === null ? null : (from[label] ?? label));

@@ -13,6 +13,7 @@ import type { NotesApi } from "@/features/notes/core/index";
 import type { Diarize, ExtractAudio, MergeSegments } from "./helpers";
 import type { ResolvedPlace } from "./notePlace";
 import type { NoteWriter } from "./noteWriter";
+import { keepRecorderLog } from "./recorderLogs";
 import { diarizeSides, planSpeakers } from "./speakers";
 import { transcribeSegment } from "./segmentTranscriber";
 import { untranscribedOf, type RecordingRow, type RecordingStore, type StoredSpeakers } from "./store";
@@ -86,7 +87,8 @@ export function createAfterStop(d: AfterStopDeps) {
       duration = merged.duration_ms;
     }
     await d.notes.areaFiles.place(place.project, place.area, target, path.join(source, audio));
-    // 区切り（2 時間で左右 1.4GB）は、音声をノートの隣に置き、文字にし終えてから消す
+    // 区切り（2 時間で左右 1.4GB）は、音声をノートの隣に置き、文字にし終えてから消す（ログだけは原因を追えるよう残す）
+    await keepRecorderLog(d.folder, row.recorder_id);
     await fs.rm(source, { recursive: true, force: true });
     return d.store.update(row.id, { audio_files: [{ ...file, duration_ms: duration }, ...row.audio_files.slice(1)] }) ?? row;
   }

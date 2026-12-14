@@ -75,6 +75,20 @@ export function labelTurns(sides: Partial<Record<RecordingSide, readonly DiarTur
   return { turns, labels };
 }
 
+/**
+ * 番号を、ノートに出てくる順（used は行の時刻の順に並べた話者）に振り直す。行に出てこない話者は後ろに回す
+ * （マイクの側の話者が二重として消えると、ノートが「話者 3」から始まって見えるため）
+ */
+export function renumberByUse(
+  labeled: { turns: Record<RecordingSide, LabeledTurn[]>; labels: string[] },
+  used: readonly string[],
+): { turns: Record<RecordingSide, LabeledTurn[]>; labels: string[] } {
+  const order = [...new Set([...used.filter((l) => labeled.labels.includes(l)), ...labeled.labels])];
+  const map = new Map(order.map((old, i) => [old, speakerLabel(i + 1)]));
+  const relabel = (list: LabeledTurn[]) => list.map((t) => ({ ...t, label: map.get(t.label) ?? t.label }));
+  return { turns: { mic: relabel(labeled.turns.mic), app: relabel(labeled.turns.app) }, labels: order.map((l) => map.get(l)!) };
+}
+
 /** 範囲といちばん長く重なる話者（重ならなければ null） */
 export function dominantLabel(turns: readonly LabeledTurn[], startMs: number, endMs: number): string | null {
   const total = new Map<string, number>();
