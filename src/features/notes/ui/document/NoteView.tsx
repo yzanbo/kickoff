@@ -16,6 +16,7 @@ import { openEditorFind } from "@/foundation/ui/code/editorFind";
 import { PopOutTabButton } from "@/features/panel/ui";
 import { HtmlNotePage, type HtmlNotePageHandle } from "./HtmlNotePage";
 import type { NoteEditorHandle } from "./NoteEditor";
+import { noteImageActions } from "./noteImageActions";
 import { NoteChatBody, NoteChatHeadToggle, useNoteChat } from "@/features/notes/ui/chat/NoteChatBody";
 import { useNoteChatTargets } from "./noteChatTargets";
 import { NoteSelectionAttach } from "./NoteSelectionAttach";
@@ -231,7 +232,8 @@ function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, a
               <Suspense fallback={<p className="muted small note-message">編集の準備中…</p>}>
                 {!diagram && (
                   <NoteEditor
-                    key={`${path}:${doc.revision}`}
+                    key={`${projectId}:${area}:${path}:${doc.revision}`}
+                    imageActions={viewer === "document" && !readOnly ? noteImageActions(projectId, area, path, noteKind) : undefined}
                     initialValue={viewer === "drawio" ? (doc.text() ?? doc.initial) : doc.initial}
                     kind={kind}
                     preview={view === "preview"}
