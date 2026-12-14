@@ -1,6 +1,6 @@
 # AI のつなぎ込み（`features/ai`）
 
-プロバイダー・ログイン・モデルと選択・使用状況。チャットの実行はプロバイダーの API だけを使い、SDK・CLI を直に呼ばない。実装ごとの違いは `core/providers/CLAUDE.md`。受け入れの一覧: `docs/features.md` の `AIT-`。
+プロバイダー・ログイン・モデルと選択・使用状況。チャットの実行はプロバイダーの API だけを使い、SDK・CLI を直に呼ばない。実装ごとの違いは `core/providers/AGENTS.md`。受け入れの一覧: `docs/features.md` の `AIT-`。
 
 ## 地図
 - `core/providers/types.ts`: API `AgentProvider`・`ProviderTurnParams`・`ProviderCallbacks`。足す所は `providers/index.ts` の `createProviders`
@@ -21,7 +21,7 @@
 ## 落とし穴
 - Copilot・Cursor は `KICKOFF_EXPERIMENTAL_PROVIDERS` のときだけ本物（ほかは `planned.ts`）。AI を足したら適合テストの adapter（`core/testing/providerAdapters.ts`）も足す。
 - その AI にない機能は `useFeatureBlock` で理由を読んで止める（文はコアと同じ `providerFeatureMissing`）。前に出したチャットの AI は裏のタブで上書きしない。
-- 使用状況の取り方と見張り（get_usage も）は `core/usage/CLAUDE.md`。
+- 使用状況の取り方と見張り（get_usage も）は `core/usage/AGENTS.md`。
 - ステータスバーと設定の「使用状況」の自動更新は、使う間だけ共有の店が行う（枠は `planUsageStore`）。
 - Claude のプランは、Claude Code が名前を変える前の種別で答える（Ultra でも `/usage` と `auth status` は `max`）。使用枠は `accountInfo()` の表示名（`planOfDisplayName`）、ログイン状態は種類 `max_20x`（`authStatusPlan`）で `ultra` と読む。
 - ステータスバーの使用状況（`StatusBarUsage.css`）は情報なしの枠を省き、3 AI 以上または 5 枠以上でバーを常時省く（通常は 1000px 以下でバー、820px 以下・密なときは 1100px 以下で名前を隠し、説明と詳細に残す）。入らなければステータスバーの中で切る。

@@ -1,14 +1,14 @@
 # Kickoff の書き方の決まり
 
-構成・機能の一覧・語彙は `docs/architecture.md`、受け入れの一覧は `docs/features.md`、コマンドは `README.md`。機能の決まりは、そのフォルダの `CLAUDE.md`。
+構成・機能の一覧・語彙は `docs/architecture.md`、受け入れの一覧は `docs/features.md`、コマンドは `README.md`。機能の決まりは、そのフォルダの `AGENTS.md`。
 
 ## 置き場所
 - `src/shared`: 純粋な土台（`foundation/`）と機能の取り決め（`<機能>/` の `contract.ts`・`events.ts`・`settings.ts`・`types.ts`）。コア・画面・スマホで同じ決まりはここに 1 つ。Node・DOM・React・Electron・npm のパッケージ（zod も）を読まない。
-- `src/foundation/{core,ui,desktop}`: 土台（機能の言葉を持たない）。API の一覧は各 `CLAUDE.md`、CSS は `src/foundation/ui/styles/CLAUDE.md`。
+- `src/foundation/{core,ui,desktop}`: 土台（機能の言葉を持たない）。API の一覧は各 `AGENTS.md`、CSS は `src/foundation/ui/styles/AGENTS.md`。
 - `src/features/<機能>/{core,ui,desktop,worker}`: 機能。並び順は `scripts/structure.config.mjs` の `FEATURES`。
-- `src/app`: 組み立て。機能を並べるだけ（`CLAUDE.md` も置かない）。
-- `mobile/`: スマホ（`mobile/CLAUDE.md`）。読んでよいのは `src/shared` と `src/app/shared`。
-- 振る舞いを変えたら、その機能の `CLAUDE.md` も同じコミットで直す。
+- `src/app`: 組み立て。機能を並べるだけ（`AGENTS.md` も置かない）。
+- `mobile/`: スマホ（`mobile/AGENTS.md`）。読んでよいのは `src/shared` と `src/app/shared`。
+- 振る舞いを変えたら、その機能の `AGENTS.md` も同じコミットで直す。
 
 ## 層と依存の向き
 - 下の機能は上の機能を、土台は機能を、機能は `src/app` を読まない。下が上の力を要るときは、下が登録先を宣言し、上が登録して `src/app` が渡す。import した時の副作用で登録しない。
@@ -16,10 +16,10 @@
 - 兄弟のフォルダどうしを循環させない。1 ファイル 300 行まで（テスト 400・宣言だけ 500）。大きな部品は「状態と操作の hook」と「描く部品」に分ける。
 - import は同じフォルダなら `./`、それ以外は `@shared/…`・`@/…`（`../` と `.js` は付けない）。
 - SQL は自分の機能の表だけを書く（ほかの表は持ち主の関数で読む）。CSS は自分の領域のクラスだけ。`window.kickoff` は `src/foundation/ui` と機能の `ui/native.ts` だけが触る。
-- 書く前に共有の部品・補助（各 `CLAUDE.md`）で足りないか探す。2 か所目は共有にしてから使う。
+- 書く前に共有の部品・補助（各 `AGENTS.md`）で足りないか探す。2 か所目は共有にしてから使う。
 
 ## 機能を足すとき
-1. `FEATURES`・`docs/architecture.md` の機能の表（同じ並び）・`docs/features.md` に足し、`CLAUDE.md` を置く。
+1. `FEATURES`・`docs/architecture.md` の機能の表（同じ並び）・`docs/features.md` に足し、`AGENTS.md` を置く。
 2. 取り決めは `src/shared/<機能>/`（SSE と設定の表は `src/app/shared` に並べる）。
 3. コアは `core/index.ts` の `createX(k, deps, env)` を `src/app/core/assemble.ts` に足す。表は `core/schema.ts`、AI のツールは `core/tools.ts` の `defineAiTool`。
 4. 画面は `ui/index.ts`・`ui/storage.ts`・`ui/contributes.ts`（拡張点への登録。読むのは `src/app/renderer/registry.ts` だけ）。

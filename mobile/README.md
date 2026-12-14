@@ -35,4 +35,4 @@ Android から、Tailscale 経由で Mac の Kickoff のチャットを使うア
 
 - `npm install`（xterm の素材も作ります）→ `npm run typecheck`。
 - 実機で確かめるときは APK を作って入れます（Expo Go ではプッシュが使えません）。本体は開発版を別のポートで出します: `tailscale serve --bg --https=8443 http://127.0.0.1:4318`（製品版の 4317 は使いません）。
-- 書き方の決まりは `CLAUDE.md`。
+- 書き方の決まりは `AGENTS.md`。

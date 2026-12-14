@@ -14,7 +14,7 @@ const HELPERS = [
   { name: "kickoff-speech", lost: "音声入力の「macOS の音声認識」は使えません", macos: "12.0" },
   // メニューバーの項目（メインが起動して話す。src/foundation/desktop/app/statusTray.ts）
   { name: "kickoff-menubar", lost: "メニューバーにアイコンが出ません", macos: "12.0" },
-  // 会議の録音（メインが切り離して起こし、メインとコアがソケットでつなぐ。src/features/meetingRecording/CLAUDE.md）。
+  // 会議の録音（メインが切り離して起こし、メインとコアがソケットでつなぐ。src/features/meetingRecording/AGENTS.md）。
   // Core Audio のプロセスのタップを使うので 14.2 から（それより古い Mac では会議の録音のボタンを出さない）
   { name: "kickoff-recorder", lost: "会議の録音は使えません", macos: "14.2" },
 ] as const;

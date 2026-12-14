@@ -10,7 +10,7 @@
 | `useGitHubDetail`・`GitHubDetail`・`GitHubPullChanges`・`GitHubHtml` | 中身・PR の変更（git の `DiffStack`）・本文 |
 | `githubHandoff.ts`・`githubPrompt.ts` | AI に渡す |
 | `MergeDialog`・`githubCheckout.ts`・`GitHubReview.tsx` | 書く操作 |
-| `ci/`・`prNotice/` | CI の画面・PR の知らせ（`prNotice/CLAUDE.md`）。ほかの機能は行き先 `githubItem`・`ciRun` で開く |
+| `ci/`・`prNotice/` | CI の画面・PR の知らせ（`prNotice/AGENTS.md`）。ほかの機能は行き先 `githubItem`・`ciRun` で開く |
 | `allGitHub/` | 全 GitHub の画面（並び `allGitHubModel.ts`） |
 | `paletteSources.ts`・`githubItemPaletteSource.tsx`・`ci/ciRunPaletteSource.tsx` | ⌘K の PR・Issue・CI の実行の節（同じ形の hook は `githubPaletteHooks.ts`、計算は `githubPaletteModel.ts`、API は `api/palette.ts`）と AI の `open_tool_view` の開き方（`githubItemAiItem`・`ciRunAiItem`） |
 

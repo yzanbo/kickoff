@@ -25,7 +25,7 @@ function brokenRefsIn(file, text, files, markdown, aliases) {
  */
 export function measureDocs({ docs, markdown = docs, code = new Map(), files, config, only = null }) {
   const limits = config.limits ?? [];
-  const claudeDocs = new Set([...files].filter((f) => f === "CLAUDE.md" || f.endsWith("/CLAUDE.md")));
+  const agentDocs = new Set([...files].filter((f) => f === "AGENTS.md" || f.endsWith("/AGENTS.md")));
   const measured = { files: {}, limits: {}, comments: {}, vocabulary: 0, forbiddenFiles: [], features: [], details: [] };
   const detail = (metric, file, message, line) => measured.details.push({ metric, file, line, message });
 
@@ -38,11 +38,11 @@ export function measureDocs({ docs, markdown = docs, code = new Map(), files, co
   if (only === "comments") return measured;
 
   for (const [file, text] of [...docs].sort(([a], [b]) => (a < b ? -1 : 1))) {
-    const isClaude = claudeDocs.has(file);
+    const isAgentDoc = agentDocs.has(file);
     const values = { bytes: bytesOf(text) };
     const limit = { bytes: limitFor(file, limits) };
-    if (isClaude) {
-      values.ancestors = ancestorDocs(file, claudeDocs).reduce((sum, doc) => sum + bytesOf(markdown.get(doc) ?? docs.get(doc) ?? ""), 0);
+    if (isAgentDoc) {
+      values.ancestors = ancestorDocs(file, agentDocs).reduce((sum, doc) => sum + bytesOf(markdown.get(doc) ?? docs.get(doc) ?? ""), 0);
       limit.ancestors = config.ancestorsLimit ?? null;
     }
     const long = longLinesIn(text, config.lineLimit ?? Infinity);
@@ -52,14 +52,19 @@ export function measureDocs({ docs, markdown = docs, code = new Map(), files, co
     measured.files[file] = values;
     measured.limits[file] = limit;
     if (limit.bytes !== null && values.bytes > limit.bytes) detail("bytes", file, `大きさ ${values.bytes} バイト（上限 ${limit.bytes}）`);
-    if (isClaude && limit.ancestors !== null && values.ancestors > limit.ancestors) detail("ancestors", file, `祖先の CLAUDE.md と合わせて ${values.ancestors} バイト（上限 ${limit.ancestors}）`);
+    if (isAgentDoc && limit.ancestors !== null && values.ancestors > limit.ancestors) detail("ancestors", file, `祖先の AGENTS.md と合わせて ${values.ancestors} バイト（上限 ${limit.ancestors}）`);
     for (const line of long) detail("longLines", file, `${config.lineLimit} バイトを超える行`, line);
     for (const v of forbidden) detail("forbidden", file, `書かない言葉: ${v.label}`, v.line);
     for (const message of broken) detail("brokenRefs", file, `切れた参照: ${message}`);
   }
 
-  measured.forbiddenFiles = (config.forbiddenFiles ?? []).filter((f) => files.has(f)).sort();
-  for (const f of measured.forbiddenFiles) detail("forbiddenFiles", f, "置かない CLAUDE.md（中間の層の CLAUDE.md は毎回読み込まれる）");
+  measured.forbiddenFiles = [...files].filter((f) => matchesAny(f, config.forbiddenFiles ?? [])).sort();
+  for (const f of measured.forbiddenFiles) {
+    const msg = /(?:^|\/)CLAUDE(?:\.local)?\.md$/.test(f)
+      ? "置かない CLAUDE.md（置くと Claude Code が AGENTS.md を読まなくなる）"
+      : "置かない AGENTS.md（中間の層の AGENTS.md は毎回読み込まれる）";
+    detail("forbiddenFiles", f, msg);
+  }
 
   if (config.features && markdown.has(config.features)) {
     measured.features = checkFeatures(markdown.get(config.features), files);

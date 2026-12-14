@@ -1,6 +1,6 @@
 # 開いたノート（`features/notes/ui/document`）
 
-ノート全体は `../../CLAUDE.md`。
+ノート全体は `../../AGENTS.md`。
 
 ## 地図
 

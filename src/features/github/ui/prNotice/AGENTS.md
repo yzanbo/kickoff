@@ -7,7 +7,7 @@
 - スマホの片付け: `core/prCleanup.ts`（`PrNoticeCleanup`。確かめて 202 で返し、消す・チャットのアーカイブ・削除・後片付けの済むのを待つのはコア。結果は notifications の `announce` で Mac の通知とプッシュ）。
 - 決め方: `@shared/worktrees/prNotice`（選ぶもの・初めの値・注意・片付けられない条件。Mac とスマホで同じ）。消す前の注意とチェックの文は `@shared/worktrees/removal`。
 - 画面: `PrNoticeHost`（置く所と開く知らせの決め方 `prNoticeHostModel.ts`）・`PrNoticeDialog`・`PrNoticeMark`。知らせの店と `openPrNotice` は worktrees の `prNoticeStore.ts`。
-- スマホ: 印と片付けのボトムシート（`mobile/src/chat/CLAUDE.md`）。端末に開くのは知らせの一覧・片付け・見張りを止める `stop-watching`・ワークツリーの一覧・消す前の確かめ。
+- スマホ: 印と片付けのボトムシート（`mobile/src/chat/AGENTS.md`）。端末に開くのは知らせの一覧・片付け・見張りを止める `stop-watching`・ワークツリーの一覧・消す前の確かめ。
 
 ## 決まり
 - 片付けのダイアログはどのウィンドウにも置き、印・「片付ける」を押したウィンドウに開く（`openPrNotice` はウィンドウの中だけの値）。ひとりでに開くのはメインウィンドウだけ（`PrNoticeHost`。別ウィンドウは `PrNoticeRequestHost`）。

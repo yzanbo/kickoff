@@ -26,20 +26,20 @@ const FORBIDDEN = [
 
 test("上限は上から最初に合ったもの", () => {
   const limits = [
-    { glob: "CLAUDE.md", bytes: 8192 },
-    { glob: "src/foundation/*/CLAUDE.md", bytes: 6144 },
-    { glob: "**/CLAUDE.md", bytes: 4096 },
+    { glob: "AGENTS.md", bytes: 8192 },
+    { glob: "src/foundation/*/AGENTS.md", bytes: 6144 },
+    { glob: "**/AGENTS.md", bytes: 4096 },
   ];
-  assert.equal(limitFor("CLAUDE.md", limits), 8192);
-  assert.equal(limitFor("src/foundation/ui/CLAUDE.md", limits), 6144);
-  assert.equal(limitFor("src/features/chat/CLAUDE.md", limits), 4096);
+  assert.equal(limitFor("AGENTS.md", limits), 8192);
+  assert.equal(limitFor("src/foundation/ui/AGENTS.md", limits), 6144);
+  assert.equal(limitFor("src/features/chat/AGENTS.md", limits), 4096);
   assert.equal(limitFor("docs/notes.md", limits), null);
 });
 
-test("祖先の CLAUDE.md は、ある分だけ近い順にリポジトリの直下まで", () => {
-  const docs = new Set(["CLAUDE.md", "src/a/CLAUDE.md", "src/a/b/c/CLAUDE.md"]);
-  assert.deepEqual(ancestorDocs("src/a/b/c/CLAUDE.md", docs), ["src/a/b/c/CLAUDE.md", "src/a/CLAUDE.md", "CLAUDE.md"]);
-  assert.deepEqual(ancestorDocs("CLAUDE.md", docs), ["CLAUDE.md"]);
+test("祖先の AGENTS.md は、ある分だけ近い順にリポジトリの直下まで", () => {
+  const docs = new Set(["AGENTS.md", "src/a/AGENTS.md", "src/a/b/c/AGENTS.md"]);
+  assert.deepEqual(ancestorDocs("src/a/b/c/AGENTS.md", docs), ["src/a/b/c/AGENTS.md", "src/a/AGENTS.md", "AGENTS.md"]);
+  assert.deepEqual(ancestorDocs("AGENTS.md", docs), ["AGENTS.md"]);
 });
 
 test("長い行はバイトで数え、表の行とコードの囲みの中は数えない", () => {
@@ -86,9 +86,9 @@ test("ファイルの参照: / と決めた拡張子があるものだけ。形�
 
 test("参照の見つけ方: 直下からの相対・文書のフォルダからの相対・後ろの一致（/ の境目）・別名", () => {
   const files = new Set(["src/core/chat/runner.ts", "src/x/y.md", "src/shared/b.ts"]);
-  const doc = "src/a/CLAUDE.md";
+  const doc = "src/a/AGENTS.md";
   assert.ok(refExists("src/core/chat/runner.ts", doc, files));
-  assert.ok(refExists("./src/x/y.md", "CLAUDE.md", files));
+  assert.ok(refExists("./src/x/y.md", "AGENTS.md", files));
   assert.ok(refExists("../x/y.md", doc, files));
   assert.ok(refExists("chat/runner.ts", doc, files));
   assert.ok(!refExists("hat/runner.ts", doc, files));
@@ -98,10 +98,10 @@ test("参照の見つけ方: 直下からの相対・文書のフォルダから
 });
 
 test("見出しの参照: 「`….md` の「見出し」」を拾い、見出しの中の「」もそのまま", () => {
-  const text = "画面全体の `src/renderer/src/CLAUDE.md` の「性能」と `features/trash/CLAUDE.md` の「会話の中の「元に戻す」」・`docs/architecture.md`の「語彙」";
+  const text = "画面全体の `src/renderer/src/AGENTS.md` の「性能」と `features/trash/AGENTS.md` の「会話の中の「元に戻す」」・`docs/architecture.md`の「語彙」";
   assert.deepEqual(headingRefsIn(text), [
-    { doc: "src/renderer/src/CLAUDE.md", heading: "性能" },
-    { doc: "features/trash/CLAUDE.md", heading: "会話の中の「元に戻す」" },
+    { doc: "src/renderer/src/AGENTS.md", heading: "性能" },
+    { doc: "features/trash/AGENTS.md", heading: "会話の中の「元に戻す」" },
     { doc: "docs/architecture.md", heading: "語彙" },
   ]);
   assert.deepEqual(headingsOf(["# 題", "## 1. 語彙", "- 箇条", "```", "# 囲みの中", "```", "### 性能 ###"].join("\n")), ["題", "1. 語彙", "性能"]);
@@ -109,16 +109,16 @@ test("見出しの参照: 「`….md` の「見出し」」を拾い、見出し
 
 test("見出しの参照は、どれかの候補の見出しの行にあれば通す（箇条の言葉は見出しではない）", () => {
   const docs = new Map([
-    ["CLAUDE.md", ["# 決まり", "- 性能: 箇条"].join("\n")],
-    ["src/r/CLAUDE.md", ["# 画面", "## 性能"].join("\n")],
-    ["src/r/x/CLAUDE.md", "画面全体の `CLAUDE.md` の「性能」と `src/r/CLAUDE.md` の「置き場所」"],
+    ["AGENTS.md", ["# 決まり", "- 性能: 箇条"].join("\n")],
+    ["src/r/AGENTS.md", ["# 画面", "## 性能"].join("\n")],
+    ["src/r/x/AGENTS.md", "画面全体の `AGENTS.md` の「性能」と `src/r/AGENTS.md` の「置き場所」"],
   ]);
   const files = new Set(docs.keys());
   const measured = measureDocs({ docs, files, config: {} });
-  assert.equal(measured.files["src/r/x/CLAUDE.md"].brokenRefs, 1);
+  assert.equal(measured.files["src/r/x/AGENTS.md"].brokenRefs, 1);
   assert.deepEqual(
     measured.details.filter((d) => d.metric === "brokenRefs").map((d) => d.message),
-    ["切れた参照: `src/r/CLAUDE.md` の「置き場所」がない"],
+    ["切れた参照: `src/r/AGENTS.md` の「置き場所」がない"],
   );
 });
 
@@ -232,11 +232,11 @@ test("機能の並び: 見出しの下の表の名前が並びと同じなら空
   assert.deepEqual(order(["settings", "chat", "board"]), ["docs/a.md: 「機能の一覧」の表の 3 番目が （ない）（並びは board）"]);
 });
 
-test("読んだ中身から数える: 大きさ・祖先との合計・置かない CLAUDE.md・語彙・コメント", () => {
+test("読んだ中身から数える: 大きさ・祖先との合計・置かない AGENTS.md・語彙・コメント", () => {
   const docs = new Map([
-    ["CLAUDE.md", "a".repeat(50)],
-    ["src/x/CLAUDE.md", `${"b".repeat(30)}\n前は\n<!-- 行き先: 前は -->`],
-    ["src/shared/CLAUDE.md", "c"],
+    ["AGENTS.md", "a".repeat(50)],
+    ["src/x/AGENTS.md", `${"b".repeat(30)}\n前は\n<!-- 行き先: 前は -->`],
+    ["src/shared/AGENTS.md", "c"],
     ["docs/architecture.md", ["## 語彙", "| 言葉 | コード |", "|---|---|", "| チャット | `Chat`・`Missing` |"].join("\n")],
   ]);
   const code = new Map([
@@ -244,24 +244,24 @@ test("読んだ中身から数える: 大きさ・祖先との合計・置かな
     ["src/a.test.ts", "// 前は"],
   ]);
   const config = {
-    limits: [{ glob: "CLAUDE.md", bytes: 60 }, { glob: "**/CLAUDE.md", bytes: 40 }],
+    limits: [{ glob: "AGENTS.md", bytes: 60 }, { glob: "**/AGENTS.md", bytes: 40 }],
     ancestorsLimit: 70,
     lineLimit: 600,
     forbidden: FORBIDDEN,
     commentForbidden: COMMENT_RULES,
     commentFiles: ["src/**/*.ts"],
     commentExclude: ["**/*.test.ts"],
-    forbiddenFiles: ["src/shared/CLAUDE.md", "src/features/CLAUDE.md"],
+    forbiddenFiles: ["src/shared/AGENTS.md", "src/features/AGENTS.md"],
     vocabulary: { file: "docs/architecture.md", heading: "語彙", column: 2, search: ["src"] },
   };
   const files = new Set([...docs.keys(), ...code.keys()]);
   const measured = measureDocs({ docs, code, files, config });
-  assert.deepEqual(measured.files["CLAUDE.md"], { bytes: 50, ancestors: 50, longLines: 0, forbidden: 0, brokenRefs: 0 });
-  assert.deepEqual(measured.files["src/x/CLAUDE.md"], { bytes: 64, ancestors: 114, longLines: 0, forbidden: 1, brokenRefs: 0 });
+  assert.deepEqual(measured.files["AGENTS.md"], { bytes: 50, ancestors: 50, longLines: 0, forbidden: 0, brokenRefs: 0 });
+  assert.deepEqual(measured.files["src/x/AGENTS.md"], { bytes: 64, ancestors: 114, longLines: 0, forbidden: 1, brokenRefs: 0 });
   assert.deepEqual(measured.files["docs/architecture.md"].ancestors, undefined);
   assert.deepEqual(measured.comments, { "src/a.ts": 1 });
   assert.equal(measured.vocabulary, 1);
-  assert.deepEqual(measured.forbiddenFiles, ["src/shared/CLAUDE.md"]);
+  assert.deepEqual(measured.forbiddenFiles, ["src/shared/AGENTS.md"]);
   assert.deepEqual(summarize(measured), {
     files: 4,
     overBytes: 1,
@@ -279,21 +279,21 @@ test("読んだ中身から数える: 大きさ・祖先との合計・置かな
 });
 
 /** 決まりの値ごとに「通る・止まる」を見るための、小さな決まりと文書 */
-function verdict(docs, { code = new Map(), limits = [{ glob: "**/CLAUDE.md", bytes: 10 }], ancestorsLimit = 100 } = {}) {
+function verdict(docs, { code = new Map(), limits = [{ glob: "**/AGENTS.md", bytes: 10 }], ancestorsLimit = 100 } = {}) {
   const config = { limits, ancestorsLimit, lineLimit: 40, forbidden: FORBIDDEN, commentForbidden: COMMENT_RULES, commentFiles: ["src/**/*.ts"] };
   const files = new Set([...docs.keys(), ...code.keys()]);
   return summarize(measureDocs({ docs: new Map(docs), code, files, config })).total;
 }
 
 test("止める: 上限はちょうどまで通り、1 バイト超えで止まる", () => {
-  assert.equal(verdict(new Map([["CLAUDE.md", "a".repeat(10)]])), 0);
-  assert.equal(verdict(new Map([["CLAUDE.md", "a".repeat(11)]])), 1);
+  assert.equal(verdict(new Map([["AGENTS.md", "a".repeat(10)]])), 0);
+  assert.equal(verdict(new Map([["AGENTS.md", "a".repeat(11)]])), 1);
 });
 
-test("止める: 祖先の CLAUDE.md との合計はちょうどまで通り、超えると止まる", () => {
-  const limits = [{ glob: "**/CLAUDE.md", bytes: 100 }];
-  assert.equal(verdict(new Map([["CLAUDE.md", "a".repeat(10)], ["src/CLAUDE.md", "b".repeat(10)]]), { limits, ancestorsLimit: 20 }), 0);
-  assert.equal(verdict(new Map([["CLAUDE.md", "a".repeat(10)], ["src/CLAUDE.md", "b".repeat(11)]]), { limits, ancestorsLimit: 20 }), 1);
+test("止める: 祖先の AGENTS.md との合計はちょうどまで通り、超えると止まる", () => {
+  const limits = [{ glob: "**/AGENTS.md", bytes: 100 }];
+  assert.equal(verdict(new Map([["AGENTS.md", "a".repeat(10)], ["src/AGENTS.md", "b".repeat(10)]]), { limits, ancestorsLimit: 20 }), 0);
+  assert.equal(verdict(new Map([["AGENTS.md", "a".repeat(10)], ["src/AGENTS.md", "b".repeat(11)]]), { limits, ancestorsLimit: 20 }), 1);
 });
 
 test("止める: 1 行の上限・書かない言葉。docs-ignore の行と次の行は見逃す", () => {
@@ -308,4 +308,34 @@ test("止める: コメントの書かない言葉。comment-rules-ignore の行
   const docs = new Map();
   assert.equal(verdict(docs, { code: new Map([["src/a.ts", "// 前は別の形"]]) }), 1);
   assert.equal(verdict(docs, { code: new Map([["src/a.ts", "// 前は別の形 comment-rules-ignore: 例"]]) }), 0);
+});
+
+test("止める: docs.config.mjs の forbiddenFiles は中間の層の AGENTS.md とすべての CLAUDE.md 系を止める", async () => {
+  const { forbiddenFiles } = (await import("./docs.config.mjs")).default;
+  const files = new Set([
+    "AGENTS.md",
+    "src/features/chat/AGENTS.md",
+    "src/shared/AGENTS.md",
+    "CLAUDE.md",
+    "src/features/chat/CLAUDE.md",
+    ".claude/CLAUDE.md",
+    "src/features/chat/.claude/CLAUDE.md",
+    "CLAUDE.local.md",
+    "src/features/chat/CLAUDE.local.md",
+  ]);
+  const measured = measureDocs({ docs: new Map(), files, config: { forbiddenFiles } });
+  assert.deepEqual(measured.forbiddenFiles, [
+    ".claude/CLAUDE.md",
+    "CLAUDE.local.md",
+    "CLAUDE.md",
+    "src/features/chat/.claude/CLAUDE.md",
+    "src/features/chat/CLAUDE.local.md",
+    "src/features/chat/CLAUDE.md",
+    "src/shared/AGENTS.md",
+  ]);
+  const messages = Object.fromEntries(measured.details.filter((d) => d.metric === "forbiddenFiles").map((d) => [d.file, d.message]));
+  assert.equal(messages["CLAUDE.md"], "置かない CLAUDE.md（置くと Claude Code が AGENTS.md を読まなくなる）");
+  assert.equal(messages[".claude/CLAUDE.md"], "置かない CLAUDE.md（置くと Claude Code が AGENTS.md を読まなくなる）");
+  assert.equal(messages["CLAUDE.local.md"], "置かない CLAUDE.md（置くと Claude Code が AGENTS.md を読まなくなる）");
+  assert.equal(messages["src/shared/AGENTS.md"], "置かない AGENTS.md（中間の層の AGENTS.md は毎回読み込まれる）");
 });

@@ -3,7 +3,7 @@
 作業場所の Git とその画面。
 
 ## 地図
-- `core/index.ts` が入口（`GitApi`。`status.ts`・`changes.ts`・`history.ts`・`compare.ts`・操作の表 `branches.ts`（`commitActions.ts`・`forcePush.ts` を広げる。共通は `actionKit.ts`）・`resetTrash.ts`（控えの参照 `trashRefs.ts`）・`repoLock.ts`・⌘K のコミット探し `commitSearch.ts`）。取り決めは `@shared/git/contract.ts`（ブランチの PR は github）、画面は `ui/api.ts`（地図は `ui/CLAUDE.md`）。ファイルと検索は files。
+- `core/index.ts` が入口（`GitApi`。`status.ts`・`changes.ts`・`history.ts`・`compare.ts`・操作の表 `branches.ts`（`commitActions.ts`・`forcePush.ts` を広げる。共通は `actionKit.ts`）・`resetTrash.ts`（控えの参照 `trashRefs.ts`）・`repoLock.ts`・⌘K のコミット探し `commitSearch.ts`）。取り決めは `@shared/git/contract.ts`（ブランチの PR は github）、画面は `ui/api.ts`（地図は `ui/AGENTS.md`）。ファイルと検索は files。
 - `core/tools.ts`: AI の `open_diff`・`open_commit`（パスは files の `workPathIn`）。palette の `open_tool_view` が指すブランチは `core/paletteItems.ts`（そのチャットの作業場所の手元のブランチだけ）。
 
 ## 決まり

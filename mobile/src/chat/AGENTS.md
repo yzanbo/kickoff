@@ -1,6 +1,6 @@
 # 会話の部品（`mobile/src/chat/`）
 
-チャットの画面（`src/app/[host]/chat/[id].tsx`）と一覧が使う部品。全体の決まりは `mobile/CLAUDE.md`。
+チャットの画面（`src/app/[host]/chat/[id].tsx`）と一覧が使う部品。全体の決まりは `mobile/AGENTS.md`。
 
 ## 決まり
 - 子チャットは親の流れの中の読むだけのカード（置き場と中身は `src/lib/childCards.ts`、要約は本体の `child-cards`）。押すと子チャットを開く。子孫の回答待ちは入力欄の上の回答待ちの知らせ（`ChildCallNotice`）で伝え、子チャットの作業の終わりから「親チャットに渡す」。

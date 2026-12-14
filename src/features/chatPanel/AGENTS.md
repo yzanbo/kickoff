@@ -1,6 +1,6 @@
 # チャットのパネル（`features/chatPanel`）
 
-チャットのタブの種類と、チャットを並べる欄（チャットのパネル `kanban`・右の欄 `agents`・別ウィンドウ `cwin`）。入れ物は `src/features/panel/CLAUDE.md`。受け入れの一覧: `docs/features.md` の `LST-`。
+チャットのタブの種類と、チャットを並べる欄（チャットのパネル `kanban`・右の欄 `agents`・別ウィンドウ `cwin`）。入れ物は `src/features/panel/AGENTS.md`。受け入れの一覧: `docs/features.md` の `LST-`。
 
 ## 地図
 - `ui/chatTabKinds.ts`: チャット・新しいチャット・サブエージェント・子チャット・新しい子チャット（中身 `chatTabPages`・見た目 `chatTabFaces`・右クリック `chatTabMenus`）

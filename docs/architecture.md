@@ -1,6 +1,6 @@
 # Kickoff の設計
 
-書き方の決まりはルートの `CLAUDE.md`、機能の地図と決まりは各 `CLAUDE.md`、受け入れの一覧は `docs/features.md`、コマンドは `README.md`。
+書き方の決まりはルートの `AGENTS.md`、機能の地図と決まりは各 `AGENTS.md`、受け入れの一覧は `docs/features.md`、コマンドは `README.md`。
 
 ## 0. この文書の役目
 
@@ -23,7 +23,7 @@ src/
     ui/            画面の部分（index.ts・contributes.ts・storage.ts・api・部品と隣の CSS・testing.ts）
     desktop/       メインの部分（browser・diagnostics・updates だけ）
     worker/        別プロセスの入口（database だけ）
-    CLAUDE.md      地図・決まり・落とし穴（4KB まで）
+    AGENTS.md      地図・決まり・落とし穴（4KB まで）
   app/             組み立て（ここだけが全機能を知る。並べるだけで仕組みは書かない）
     shared/        純粋な束ね（contracts.ts・settings.ts・ipc.ts・aiToolViews.ts）
     core/          startCore.ts・assemble.ts（機能の組み立て）・migrations.ts・daemon.ts・hostMain.ts・net/（網のテスト）・scenarios/・testing/
@@ -34,7 +34,7 @@ scripts/  docs/    道具と文書
 ```
 
 - 1 つの機能は `src/shared/<機能>/`（純粋な取り決め）と `src/features/<機能>/`（コア・画面・説明）の 2 か所で完結する。純粋な部分を別の木にするのはスマホと preload が読む範囲をフォルダ 1 つで守るため。
-- 別名は 2 つ: `@shared/*` → `src/shared/*`、`@/*` → `src/*`。中間の層と `src/app` には `CLAUDE.md` を置かない（検査で止める）。
+- 別名は 2 つ: `@shared/*` → `src/shared/*`、`@/*` → `src/*`。中間の層と `src/app` には `AGENTS.md` を置かない（検査で止める）。
 
 ## 2. 層と import
 

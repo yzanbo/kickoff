@@ -1,4 +1,4 @@
-// 構造の検査（scripts/check-structure.mjs）の決まり。層と依存の向き（ルートの CLAUDE.md）と機能の並び（下の FEATURES）を書く。
+// 構造の検査（scripts/check-structure.mjs）の決まり。層と依存の向き（ルートの AGENTS.md）と機能の並び（下の FEATURES）を書く。
 // 違反は 1 つも残さない（基準線は持たない。決まりの例外は、その決まりに理由つきで書く）。禁じる書き方（patterns）・SQL・CSS の持ち主は、持ち主の側が足す
 
 /**
@@ -265,7 +265,8 @@ export default {
   ],
   placement: [
     { name: "feature-root-no-code", deny: ["src/features/*/*.{ts,tsx,css}"], message: "機能の直下にコードを置かない（core・ui・desktop・worker の下へ。直下はどの tsconfig にも入らない）" },
-    { name: "middle-no-claude-md", deny: ["src/features/CLAUDE.md", "src/foundation/CLAUDE.md", "src/shared/CLAUDE.md"], message: "中間の層に CLAUDE.md を置かない（祖先の CLAUDE.md は毎回読み込まれる）" },
+    { name: "middle-no-agents-md", deny: ["src/features/AGENTS.md", "src/foundation/AGENTS.md", "src/shared/AGENTS.md"], message: "中間の層に AGENTS.md を置かない（祖先の AGENTS.md は毎回読み込まれる）" },
+    { name: "no-claude-md", deny: ["**/CLAUDE.md", "**/.claude/CLAUDE.md", "**/CLAUDE.local.md"], message: "CLAUDE.md を置かない（1 つでもあると Claude Code が AGENTS.md を読まなくなる。決まりは AGENTS.md に書く）" },
   ],
   // 土台に置くのは 2 つ以上の機能が使うもの。1 つの機能だけが読むなら、その機能へ戻す（警告だけ）
   singleUse: {

@@ -1,6 +1,6 @@
 # 画面の土台（`src/foundation/ui`）
 
-機能の言葉を持たない画面の部品と仕組み（2 つ以上の機能が使い、機能の型・クラス名を持たない）。機能のものは `src/features/<機能>/ui`、CSS・Markdown は `styles/`・`markdown/` の CLAUDE.md、App・起動・ステータスバーは `@/app/renderer/`。
+機能の言葉を持たない画面の部品と仕組み（2 つ以上の機能が使い、機能の型・クラス名を持たない）。機能のものは `src/features/<機能>/ui`、CSS・Markdown は `styles/`・`markdown/` の AGENTS.md、App・起動・ステータスバーは `@/app/renderer/`。
 
 ## API の一覧
 - `store/`: `createStore`・`createKeyedStore`・`createCell`・`createSignal`・`createRegistry`・`useController`（店はこれだけ）・`settings/appSettings`
@@ -20,7 +20,7 @@
 - 浮かぶもの・メニュー・ダイアログ・タブの列・木・並べ替えは `kit` を使う（骨組みを手書きしない）。説明は `data-tip`（title と重ねない）。空の画面は `EmptyState`（なぜ空かと次にできること）、取り直すは `RefreshButton`（⌘R の範囲は `refreshScopeProps`）。
 - アイコンだけの操作には名前を付ける（`IconButton` の `label`）。選択肢の組は radiogroup、開閉は aria-expanded。同じ意味には同じ lucide のアイコン（表は `kit/icons.ts`）。
 - アーカイブする・戻すは、いつも確認ダイアログを出す。操作はいつも出すか右クリックに入れる。状態は出す・隠すでなく見た目で分ける。新しいチャットの入力欄に文をあらかじめ入れない。
-- キーは決め打ちせず `ui/keys.ts` に宣言する（判定と表示が同じ宣言を読む。`commands/CLAUDE.md`）。
+- キーは決め打ちせず `ui/keys.ts` に宣言する（判定と表示が同じ宣言を読む。`commands/AGENTS.md`）。
 - リンクは `external` の `openLink`（部品は `useLinkOpener`）を通す（外から来た文は確認・アプリの URL はそのまま。警告は毎回）。
 - 手書きの `useMemo`・`useCallback`・`memo` は書かない（残すなら `// 残す: 理由`）。
 

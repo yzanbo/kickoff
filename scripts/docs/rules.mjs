@@ -1,4 +1,4 @@
-// 文書の検査（scripts/check-docs.mjs）の決まりのうち、文書の外も見るもの: 上限・祖先の CLAUDE.md・機能の一覧・コードのコメント・語彙の名前。
+// 文書の検査（scripts/check-docs.mjs）の決まりのうち、文書の外も見るもの: 上限・祖先の AGENTS.md・機能の一覧・コードのコメント・語彙の名前。
 // どれも入出力をしない純粋な関数（テストは scripts/check-docs.test.mjs）
 import path from "node:path";
 import { matchesAny, parseCode } from "../structure/parse.mjs";
@@ -9,12 +9,12 @@ export function limitFor(file, limits) {
   return limits.find((limit) => matchesAny(file, [limit.glob]))?.bytes ?? null;
 }
 
-/** 自分と祖先のフォルダの CLAUDE.md（リポジトリの直下まで。ある分だけ、近い順） */
+/** 自分と祖先のフォルダの AGENTS.md（リポジトリの直下まで。ある分だけ、近い順） */
 export function ancestorDocs(file, docFiles) {
   const out = [];
   let dir = path.posix.dirname(file);
   for (;;) {
-    const doc = dir === "." ? "CLAUDE.md" : `${dir}/CLAUDE.md`;
+    const doc = dir === "." ? "AGENTS.md" : `${dir}/AGENTS.md`;
     if (docFiles.has(doc)) out.push(doc);
     if (dir === ".") return out;
     dir = path.posix.dirname(dir);

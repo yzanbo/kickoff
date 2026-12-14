@@ -1,11 +1,11 @@
 # DB クライアント（`features/database`）
 
-ツールパネルの「DB」・チャットの右の欄の DB のタブ・その別ウィンドウ・「全 DB」。ワーカーは `worker/CLAUDE.md`。受け入れ: `docs/features.md` の `DB-`。
+ツールパネルの「DB」・チャットの右の欄の DB のタブ・その別ウィンドウ・「全 DB」。ワーカーは `worker/AGENTS.md`。受け入れ: `docs/features.md` の `DB-`。
 
 ## 地図
 - `core/service.ts`: 登録 `connections`・つなぐ先 `target`・木 `browse`・SQL のタブ `sqlTabs`・AI の SQL `aiQuery`・金庫 `secrets`。`core/workerClient.ts`（`DbWorkerClient`）
 - `core/paletteItems.ts`: palette の `open_tool_view` が指す接続・テーブル（見せない接続は名前を出さずに断る。テーブルはそのチャットの作業場所でつないで引く）
-- 画面（`ui/`）の地図と落とし穴は `ui/CLAUDE.md`
+- 画面（`ui/`）の地図と落とし穴は `ui/AGENTS.md`
 
 ## 決まり
 - この Mac のアプリの中だけ（`window.kickoff` がなければ「DB」も ⌘K の節も出さない）。開くまで画面と色付けを読み込まない。⌘K からはつなぎに行かない（テーブルはつないでいる接続だけ）。

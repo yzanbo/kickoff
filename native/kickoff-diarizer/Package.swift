@@ -1,5 +1,5 @@
 // swift-tools-version: 6.2
-// 会議の録音の話者分離（コアが停止のあとに流す。src/features/meetingRecording/CLAUDE.md）。
+// 会議の録音の話者分離（コアが停止のあとに流す。src/features/meetingRecording/AGENTS.md）。
 // FluidAudio は trait で話者分離だけを入れる（TTS などの重い部品を入れない）。バージョンは Package.resolved で固定する
 import PackageDescription
 

@@ -1,5 +1,5 @@
 // 長い一覧の通しの確かめ（sidebar-*・board-find）が共通に使う準備: 画面の fetch を差し替えて偽のチャット 1,000・グループ 8 を足し、
-// サイドバーの一覧・ボードを開いた直後（残りの行を描く前）に操作する（段階に分けて描く決まり。画面の CLAUDE.md の「性能」）
+// サイドバーの一覧・ボードを開いた直後（残りの行を描く前）に操作する（段階に分けて描く決まり。画面の AGENTS.md の「性能」）
 
 import { STORAGE_IMPORTS } from "../devtools/cdp.mjs";
 import { shimSource } from "../devtools/listShim.mjs";

@@ -5,7 +5,7 @@ Android から Tailscale 経由で本体（Mac の Kickoff）のチャットを�
 ## 地図
 - `src/app/`: 画面（Expo Router。1 ファイル = 1 画面。画面でないものは外へ）
 - `src/lib/`: 純粋な関数（API `hostApi.ts`・SSE `sse.ts`・つながり `connection.ts`・版 `version.ts`）
-- `src/state/`（本体ごとのつながり・本体の一覧・プッシュ）・`src/chat/`（会話の部品。決まりは `src/chat/CLAUDE.md`）・`src/ui/colors.ts`
+- `src/state/`（本体ごとのつながり・本体の一覧・プッシュ）・`src/chat/`（会話の部品。決まりは `src/chat/AGENTS.md`）・`src/ui/colors.ts`
 
 ## 決まり
 - 別の npm のまとまり（`package.json`・`node_modules` も別。React の版・依存が違うので混ぜない）。本体からは import しない。

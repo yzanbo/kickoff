@@ -1,6 +1,6 @@
 # 会議の録音（`features/meetingRecording`）
 
-ノートの欄から会議を録り、区切りごとに文字にして新しいノートに書く。停止のあとに話者を分ける（コアは `core/CLAUDE.md`）。画面の言葉は「会議の録音」（音声入力の「録音」と呼び分ける）。
+ノートの欄から会議を録り、区切りごとに文字にして新しいノートに書く。停止のあとに話者を分ける（コアは `core/AGENTS.md`）。画面の言葉は「会議の録音」（音声入力の「録音」と呼び分ける）。
 
 ## 地図
 
@@ -9,7 +9,7 @@
 - 話者分離のコマンド `native/kickoff-diarizer/`（Swift のパッケージ）。
 - `desktop/index.ts`: 起こす `recorderLauncher.ts`・つなぐ `recorderLink.ts`・様子と終わり方 `recorderModel.ts`・メニューバー `menubar.ts`・`menuModel.ts`・キー `hotkey.ts`。app が終了の `quitChecks`・メニューバーの `contributions`・updates の `setRecordingGate` へ渡す。
 - 録音のコマンド `native/kickoff-recorder/`（Swift・14.2 以上）。形は `@shared/meetingRecording/recorderProtocol`（Swift とテストで比べる）。置き場は録音のフォルダの `recorder.sock`・`recorder.secret` と `<id>/`（区切り・`recorder.json`・`recorder.log`・`audio.m4a`）
-- `ui/`: 画面（`ui/CLAUDE.md`）。
+- `ui/`: 画面（`ui/AGENTS.md`）。
 
 ## 決まり
 

@@ -16,7 +16,7 @@ const COPILOT_MCP_TOOL_TIMEOUT_MS = APPROVAL_WAIT_S * 1000;
 /**
  * Copilot のランタイムが自分のログインに使う環境変数。ランタイムの環境に入っていると、Copilot のログインの代わりにそれで動く
  * （プロジェクトで選んだ GitHub のアカウントの GH_TOKEN などは Copilot の権限がなく、別のアカウントにもなるため）ので外す。
- * そのため Copilot のチャットの gh・git は、プロジェクトで選んだアカウントでなく gh で有効なアカウントで動く（providers/CLAUDE.md）
+ * そのため Copilot のチャットの gh・git は、プロジェクトで選んだアカウントでなく gh で有効なアカウントで動く（providers/AGENTS.md）
  */
 const COPILOT_AUTH_VARS = ["COPILOT_GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"];
 

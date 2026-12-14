@@ -1,5 +1,5 @@
 // 文書の検査。決まりは scripts/docs.config.mjs。違反が 1 つでもあれば終了コード 1（コミット時のフックが止める）。
-// 見るもの: 大きさの上限・祖先の CLAUDE.md との合計・長い行・書かない言葉・切れた参照・置かない CLAUDE.md・docs/features.md の形・
+// 見るもの: 大きさの上限・祖先の AGENTS.md との合計・長い行・書かない言葉・切れた参照・置かない AGENTS.md・CLAUDE.md・docs/features.md の形・
 // docs/architecture.md の語彙の名前がコードにあるか・機能の表の並びが FEATURES と同じか・コードのコメントの書かない言葉
 // node scripts/check-docs.mjs             … 確かめる（違反を 1 つずつ出す）
 // node scripts/check-docs.mjs --comments  … コードのコメントの検査だけを流す
@@ -15,7 +15,7 @@ export { countForbidden, countLongLines, headingRefsIn, headingsOf, pathRefsIn, 
 export { ancestorDocs, checkFeatures, commentViolations, limitFor, missingNames, orderErrors } from "./docs/rules.mjs";
 export { measureDocs, summarize } from "./docs/measure.mjs";
 
-/** コメントと語彙の名前を探すファイル（文字のファイルだけ。CLAUDE.md などの文書は語彙の名前の実在に数えない） */
+/** コメントと語彙の名前を探すファイル（文字のファイルだけ。AGENTS.md などの文書は語彙の名前の実在に数えない） */
 const SOURCE_FILE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|css|html|json)$/;
 
 function readRepo(root, config) {
@@ -35,13 +35,13 @@ function readRepo(root, config) {
 
 const LABELS = {
   overBytes: "上限を超えたファイル",
-  overAncestors: "祖先との合計が上限を超えた CLAUDE.md",
+  overAncestors: "祖先との合計が上限を超えた AGENTS.md",
   longLines: "長い行",
   forbidden: "書かない言葉",
   brokenRefs: "切れた参照",
   comments: "コメントの書かない言葉",
   vocabulary: "コードにない語彙",
-  forbiddenFiles: "置かない CLAUDE.md",
+  forbiddenFiles: "置かない AGENTS.md・CLAUDE.md",
   features: "機能の一覧の誤り",
 };
 

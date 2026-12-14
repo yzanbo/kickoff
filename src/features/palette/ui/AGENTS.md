@@ -1,6 +1,6 @@
 # パレットの画面（`features/palette/ui`）
 
-⌘K の部品・状態・並べ方。機能全体の決まりは `../CLAUDE.md`。
+⌘K の部品・状態・並べ方。機能全体の決まりは `../AGENTS.md`。
 
 ## 地図
 - `CommandPalette`（描く。対象ごとの hook は `SourceReport` が読む）・`usePaletteState.ts`（状態と操作）・`sources.ts`: 探す対象 `paletteSources`（持ち主が登録。仲間は `withFamily`。操作の行は `group` を持つコマンドで、`commandSources.ts`・行は `commandSource.tsx`）

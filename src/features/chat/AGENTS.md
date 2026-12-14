@@ -1,6 +1,6 @@
 # チャット（`features/chat`）
 
-会話（`Chat`・表 `chats`）と記録（`ChatEvent`・表 `chat_events`）、実行（`core/CLAUDE.md`）、画面の店と操作（`ui/CLAUDE.md`）。受け入れ: `docs/features.md` の `CHT-`・`RUN-`。
+会話（`Chat`・表 `chats`）と記録（`ChatEvent`・表 `chat_events`）、実行（`core/AGENTS.md`）、画面の店と操作（`ui/AGENTS.md`）。受け入れ: `docs/features.md` の `CHT-`・`RUN-`。
 
 ## 地図
 - `@shared/chat/`: 取り決め `contract.ts`・記録 `chatEvent.ts`・状態 `state.ts`・索引 `chatIndex.ts`・出す箱 `outbox.ts`・書きかけ `streamingRules.ts`

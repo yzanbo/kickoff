@@ -3,8 +3,8 @@
 キーで開いて探して移る一覧（⌘K）と、AI が Kickoff の中を探して開くツール。開くのはコマンド `palette.open`（`ui/contributes.ts`）。受け入れ: `docs/features.md` の `LST-`。
 
 ## 地図
-- `ui/`: ⌘K の部品・状態・並べ方・ピル・最近開いたもの（地図と、行・節の決まりは `ui/CLAUDE.md`）
-- `core/`: AI の `search_kickoff`・`open_tool_view`・`open_settings`（`core/CLAUDE.md`）
+- `ui/`: ⌘K の部品・状態・並べ方・ピル・最近開いたもの（地図と、行・節の決まりは `ui/AGENTS.md`）
+- `core/`: AI の `search_kickoff`・`open_tool_view`・`open_settings`（`core/AGENTS.md`）
 - 照合は `@shared/foundation/search/nameMatch`、並べ方は `nameRank`（⌘K と AI の探すツールで同じ）。全文検索は conversation の `search/SearchPanel`・⇧⌘A は chatList の `activeChats/`
 - 探す対象の持ち主: プロジェクト・画面・設定の欄と項目・ゴミ箱は projects、チャットは chatList、ノートとノート内の文言は notes、チャット内の文言は conversation、操作は palette（コマンドの `group`）。タスク・定型文・ファイル・コミット・ブランチ・コンテナ・DB・PR / Issue / CI・ブラウザのタブ・ターミナルはそれぞれの機能
 

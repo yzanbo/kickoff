@@ -151,7 +151,7 @@ function suffixesOf(files) {
 
 /**
  * 参照が指しうるファイルの全部: リポジトリの直下からの相対・文書のフォルダからの相対・import の別名（`@shared/…` など）・
- * ファイルの後ろの一致（/ の境目で）。「`CLAUDE.md` の「性能」」のように、どれを指すか文書からは決まらないものがあるので、全部を返す
+ * ファイルの後ろの一致（/ の境目で）。「`AGENTS.md` の「性能」」のように、どれを指すか文書からは決まらないものがあるので、全部を返す
  */
 export function resolveRef(ref, docFile, files, aliases = {}) {
   const bare = ref.replace(/^\.\//, "");

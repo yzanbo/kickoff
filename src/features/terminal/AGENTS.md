@@ -1,11 +1,11 @@
 # ターミナル（`features/terminal`）
 
-内蔵ターミナル。画面で開くのは下のパネル（チャットパネルの下の欄）のタブだけで、そこから別ウィンドウに出せる。チャットの右の欄・ツールパネルには開かない（開くボタンは、殻が `frame.terminals` を渡す下のパネルだけ）。スマホからも始められる。メインプロセスの側は `src/foundation/desktop/CLAUDE.md`。
+内蔵ターミナル。画面で開くのは下のパネル（チャットパネルの下の欄）のタブだけで、そこから別ウィンドウに出せる。チャットの右の欄・ツールパネルには開かない（開くボタンは、殻が `frame.terminals` を渡す下のパネルだけ）。スマホからも始められる。メインプロセスの側は `src/foundation/desktop/AGENTS.md`。
 
 ## 地図
 
-- `core/sessions.ts`: シェルを動かす `TerminalSessions`（シェルは `core/shell.ts` の形。macOS の値は `core/macosShell.ts`）。出力と snapshot は `core/output.ts`、AI に読ませる API は `core/control.ts`（AI のツールは `core/tools.ts`・`aiTerminal.ts`。決まりは `src/features/chat/core/CLAUDE.md`）。
-- `ui/`: 画面（地図は `ui/CLAUDE.md`）。
+- `core/sessions.ts`: シェルを動かす `TerminalSessions`（シェルは `core/shell.ts` の形。macOS の値は `core/macosShell.ts`）。出力と snapshot は `core/output.ts`、AI に読ませる API は `core/control.ts`（AI のツールは `core/tools.ts`・`aiTerminal.ts`。決まりは `src/features/chat/core/AGENTS.md`）。
+- `ui/`: 画面（地図は `ui/AGENTS.md`）。
 
 ## 決まり
 

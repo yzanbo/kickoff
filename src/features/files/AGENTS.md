@@ -1,10 +1,10 @@
 # ファイル（`features/files`）
 
-プロジェクトの「ファイル」「検索」と、チャットの右の欄のファイル・返答のファイルのチップ。変更・履歴は `src/features/git/CLAUDE.md`。受け入れ: `docs/features.md` の `CODE-`。
+プロジェクトの「ファイル」「検索」と、チャットの右の欄のファイル・返答のファイルのチップ。変更・履歴は `src/features/git/AGENTS.md`。受け入れ: `docs/features.md` の `CODE-`。
 
 ## 地図
 - `core/files.ts`（読み書き。土台の `workplaceFiles`、ほかの機能へは `FilesApi`）・`core/search.ts`・`core/routes/files.ts`（`@shared/files/contract.ts`・`workdirInput`）・`core/tools.ts`（`open_file`）
-- 画面（`ui/`）の地図と落とし穴は `ui/CLAUDE.md`
+- 画面（`ui/`）の地図と落とし穴は `ui/AGENTS.md`
 
 ## 決まり
 - ファイルの操作は `@/foundation/core/files`。開き方は `openFileTab` 1 つ（キーは `fileTabKeyOf`）。木の行は `FILE_DRAG` で運ぶ（フォルダも。tasks が読む）。

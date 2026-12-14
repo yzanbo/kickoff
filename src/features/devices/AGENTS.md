@@ -1,6 +1,6 @@
 # スマホ連携（`features/devices`）
 
-ペアリング・端末・Tailscale の案内・プッシュ。スマホのアプリは `mobile/CLAUDE.md`。受け入れの一覧: `docs/features.md` の `MOB-`。
+ペアリング・端末・Tailscale の案内・プッシュ。スマホのアプリは `mobile/AGENTS.md`。受け入れの一覧: `docs/features.md` の `MOB-`。
 
 ## 地図
 - `core/auth.ts`（`deviceAuth`。土台の `@/foundation/core/http/caller.ts` の `DeviceAuth`）・`core/pairing.ts`・`core/token.ts`・`core/db/devices.ts`・`core/tailscale.ts`・`core/pushSink.ts`

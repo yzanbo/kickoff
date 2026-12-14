@@ -8,7 +8,7 @@
 
 - 機能の一覧（受け入れの一覧と前提）: [docs/features.md](docs/features.md)
 - 設計（構成・機能の一覧と向き・語彙）: [docs/architecture.md](docs/architecture.md)
-- 書き方の決まり: `CLAUDE.md`（ルートと各フォルダ）
+- 書き方の決まり: `AGENTS.md`（ルートと各フォルダ）
 
 ## 入れ方
 
@@ -97,7 +97,7 @@ node scripts/ui-snapshot.mjs take <名前>   # 画面の DOM とスタイルを�
 |---|---|
 | `src/shared` | 純粋な型と関数（Node・DOM・Electron・React に依らない）。コア・画面・メイン・preload・スマホが読む |
 | `src/foundation` | 機能の言葉を持たない土台（コア `core/`・画面 `ui/`・メインと preload `desktop/`） |
-| `src/features` | 機能ごとのフォルダ（中は `core/`・`ui/`・`desktop/`・`worker/` と `CLAUDE.md`） |
+| `src/features` | 機能ごとのフォルダ（中は `core/`・`ui/`・`desktop/`・`worker/` と `AGENTS.md`） |
 | `src/app` | 組み立て（コア・メイン・画面の入口）。ここだけが全部の機能を知る |
 | `mobile` | スマホのアプリ（Android・Expo。別の npm のまとまり） |
 | `native`・`build`・`scripts` | 音声認識の補助コマンド（Swift。`swiftc` がなければ作らずにビルドを続ける）・アイコン・道具 |

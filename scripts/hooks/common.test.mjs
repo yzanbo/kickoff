@@ -4,12 +4,12 @@ import { commandEnv, isCodeFile, preCommitChecks, pushesCommits, splitNul } from
 
 test("型・knip・テストに関係するファイルだけを、コミット時に確かめる理由にする", () => {
   for (const f of ["src/features/chat/core/a.ts", "src/features/chat/ui/A.tsx", "scripts/x.mjs", "scripts/render-icon.cjs", "package.json", "knip.json"]) assert.equal(isCodeFile(f), true, f);
-  for (const f of ["README.md", "CLAUDE.md", "src/app/renderer/styles/app.css", "build/icon.icns", ".githooks/pre-commit"]) assert.equal(isCodeFile(f), false, f);
+  for (const f of ["README.md", "AGENTS.md", "src/app/renderer/styles/app.css", "build/icon.icns", ".githooks/pre-commit"]) assert.equal(isCodeFile(f), false, f);
 });
 
 test("コミット時は文書の検査をいつも流し、コードを含むときだけ構造の検査から先を流す", () => {
   const labels = (staged, mobileDeps = true) => preCommitChecks(staged, { mobileDeps }).map(([label]) => label);
-  assert.deepEqual(labels(["CLAUDE.md", "docs/architecture.md"]), ["文書"]);
+  assert.deepEqual(labels(["AGENTS.md", "docs/architecture.md"]), ["文書"]);
   assert.deepEqual(labels(["src/features/chat/core/a.ts", "README.md"]), ["文書", "構造", "型", "使っていない export・ファイル・依存（knip）", "テストの書き方", "関係するテスト（ファイルごと）"]);
   assert.ok(labels(["mobile/src/a.ts"]).includes("スマホのアプリの型"));
   assert.ok(!labels(["mobile/src/a.ts"], false).includes("スマホのアプリの型"));

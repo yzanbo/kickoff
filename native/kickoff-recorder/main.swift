@@ -1,6 +1,6 @@
 // 会議の録音のコマンド（macOS 14.2 以上。Core Audio のプロセスのタップを使うため）。
 // Kickoff のメインのプロセスが切り離して起こし、メインとコアが UNIX ソケットでつなぐ。
-// 地図と決まりは src/features/meetingRecording/CLAUDE.md、やり取りの形は src/shared/meetingRecording/recorderProtocol.ts。
+// 地図と決まりは src/features/meetingRecording/AGENTS.md、やり取りの形は src/shared/meetingRecording/recorderProtocol.ts。
 //
 //   kickoff-recorder record --dir <会議の録音のフォルダ> --id <録音の id> --source none|all|app:<バンドル ID>
 //                           [--watch <パス>]… [--dev] [--timings 名前=秒,…]

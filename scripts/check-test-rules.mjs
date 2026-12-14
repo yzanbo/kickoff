@@ -72,7 +72,7 @@ export function checkTestRules(files, root = process.cwd()) {
       console.error(`${file}:${v.line}: ${v.message}\n    ${v.text}`);
     }
   }
-  if (count > 0) console.error(`\nテストの書き方の決まりに合わない行が ${count} か所あります（決まりは CLAUDE.md の「確かめ方」。要る行は「// ${IGNORE} 理由」で見逃せます）`);
+  if (count > 0) console.error(`\nテストの書き方の決まりに合わない行が ${count} か所あります（決まりは AGENTS.md の「確かめ方」。要る行は「// ${IGNORE} 理由」で見逃せます）`);
   return count;
 }
 
