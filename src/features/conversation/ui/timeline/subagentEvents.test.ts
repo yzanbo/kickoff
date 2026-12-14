@@ -5,6 +5,7 @@ import { collectSubagents } from "@shared/chat/subagents";
 import { relayMessage, relayedText } from "@shared/chat/prompts";
 import { scenarioChat } from "@shared/chat/testing/chatScenarios";
 import { eventSequence, makeEvent } from "@shared/chat/testing";
+import { SHOW_VISUAL_RESULT_MARK, visualIdLine } from "@shared/chat/visualEvent";
 import { scopeOf, subagentEvents } from "@/features/subagents/ui";
 import { groupEvents } from "@/features/conversation/ui/timelineItems";
 
@@ -89,4 +90,20 @@ test("末尾より前に伝えた指示も、digest から拾って混ぜる（�
     ["前に伝えた", "末尾で伝えた"],
   );
   assert.deepEqual(groupEvents(picked, ["c1"]), itemsFromAll(all, ["c1"], "c1", "abc1"));
+});
+
+test("サブエージェント内の図イベント（ラッパー結びつき・孤立）も subagentEvents と全体とで一致する", () => {
+  const add = eventSequence();
+  const events: ChatEvent[] = [
+    add("tool_use", { id: "c1", name: "Agent", input: { description: "描く", prompt: "図" } }),
+    add("tool_use", { id: "wrap", name: "call_mcp_tool", input: {}, parent: "c1" }),
+    add("visual", { action: "show", visual_id: "v-11111111", kind: "svg", code: "<svg/>", lead: "図1", parent: "c1" }),
+    add("tool_result", { tool_use_id: "wrap", content: `${SHOW_VISUAL_RESULT_MARK}${visualIdLine("v-11111111")}`, is_error: false, parent: "c1" }),
+    add("visual", { action: "error", tool: "show", error: "失敗", parent: "c1" }),
+    add("visual", { action: "show", visual_id: "v-22222222", kind: "svg", code: "<svg/>", lead: "別" }),
+    add("result", { status: "completed" }),
+  ];
+  const picked = subagentEvents(events, events, ["c1"], "c1", undefined);
+  assert.deepEqual(groupEvents(picked, ["c1"]), itemsFromAll(events, ["c1"], "c1", undefined));
+  assert.equal(groupEvents(picked, ["c1"]).filter((i) => i.kind === "visual").length, 2);
 });

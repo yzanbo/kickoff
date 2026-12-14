@@ -76,6 +76,12 @@ export { isVisualId, visualIdLine, visualIdOf };
 /** コア記録の図イベントの識別キー（shownBy / updatedBy で tool_use の呼び出し ID と区別する） */
 const visualEventKey = (eventId: number) => `visual:${eventId}`;
 
+/** `visual:<eventId>` から記録の ID を取り出す（過去チャットの tool_use 呼び出し ID は null） */
+export function visualEventIdOf(key: string): number | null {
+  const m = /^visual:(\d+)$/.exec(key);
+  return m ? Number(m[1]) : null;
+}
+
 /** 描いた図（記録から組み立てた、いちばん新しい中身） */
 export interface ChatVisual {
   id: string;
