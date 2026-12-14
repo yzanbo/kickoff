@@ -3,7 +3,7 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import type { ProviderTurnParams } from "@/features/ai/core/providers/types";
 import { turnParams } from "@/features/ai/core/providers/testing/contract";
-import { appServerLaunch, codexEffort, codexFilesystem, codexPermissions as permissionsNamed, mcpServerOverrides, newCodexProfileName, permissionsActive, threadOverrides as overridesNamed, turnInput, CODEX_MCP_TOOL_TIMEOUT_S } from "./config";
+import { appServerLaunch, codexEffort, codexFilesystem, codexPermissions as permissionsNamed, forkConfig, mcpServerOverrides, newCodexProfileName, permissionsActive, threadOverrides as overridesNamed, turnInput, CODEX_MCP_TOOL_TIMEOUT_S } from "./config";
 import { changeAsTool, diffEdits } from "./items";
 import { askModelOf, creditsNoteOf, toModelOptions } from "./catalog";
 import { turnResult } from "./turn";
@@ -65,6 +65,9 @@ test("砂場と上書き: 渡した名前の権限プロファイルを選び、
   assert.equal(over.developerInstructions, "文脈");
   assert.equal(over.config?.["shell_environment_policy.ignore_default_excludes"], undefined);
   assert.equal(threadOverrides(params({ auth: { mode: "api_key", apiKey: "k" } })).config?.["shell_environment_policy.ignore_default_excludes"], false);
+  // 既定で切れている計画のツール（update_plan）を threadOverrides・forkConfig の両方で有効にする
+  assert.equal(over.config?.["tools.update_plan.enabled"], true);
+  assert.equal(forkConfig("/w", {})["tools.update_plan.enabled"], true);
 });
 
 test("ファイルの扱い: 書けるフォルダの .git などは read・書けるフォルダは write・その中の書かせないフォルダは read・AI に見せないノートは deny（後のものが勝つ）", () => {

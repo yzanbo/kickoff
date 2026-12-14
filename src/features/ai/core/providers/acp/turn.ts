@@ -76,7 +76,7 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
   const tools = params.tools ?? [];
   const state = createUpdateState(
     tools.map((t) => t.name),
-    { subagentOf: deps.spec.subagentOf, planFileOf: deps.spec.planFileOf, cwd: params.cwd },
+    { subagentOf: deps.spec.subagentOf, planFileOf: deps.spec.planFileOf, todosOf: deps.spec.todosOf, cwd: params.cwd },
   );
   const denials: string[] = [];
   let sessionId: string | null = params.resumeSessionId;
@@ -91,7 +91,10 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
   const remembered = deps.spec.allowOnceOnly ? new Set<string>() : null;
 
   const onNotification = (method: string, raw: unknown) => {
-    if (method !== "session/update") return;
+    if (method !== "session/update") {
+      deps.spec.notification?.(method, raw, { sessionId, loading, isSubagentToolCall: (id) => state.foreignToolCalls.has(id), cb });
+      return;
+    }
     const p = raw as SessionNotification;
     // ほかの会話（CLI がサブエージェントに開いた会話）のツールは、起動したサブエージェントの下に出す
     if (sessionId && p.sessionId !== sessionId) {
@@ -162,6 +165,7 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
     }
     if (!sessionId) throw new Error(`${deps.spec.label} がセッションの ID を返しませんでした`);
     const id: string = sessionId;
+    state.sessionId = id;
     // 会話を開けたので、サブスクならログインしている（状態の覚えを、聞き直さずに直す）
     deps.login?.opened(session, params);
     if (session.configOptions && session.configOptions.length > 0) currentOptions = session.configOptions;

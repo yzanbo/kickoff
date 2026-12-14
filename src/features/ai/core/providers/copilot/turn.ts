@@ -1,6 +1,7 @@
 import { effortWithin } from "@shared/ai/effort";
 import { errorMessage } from "@shared/foundation/errors";
 import { isNetworkError } from "@shared/ai/networkErrors";
+import { todoStatusOf } from "@shared/ai/todoStatus";
 import { createStopper, failureFlags, type Stopper } from "@/features/ai/core/providers/shared/turnLifecycle";
 import { setCompacting, tellFailedNotice } from "@/features/ai/core/providers/shared/events";
 import type { ProviderCallbacks, ProviderTurnParams, ProviderTurnResult } from "@/features/ai/core/providers/types";
@@ -70,6 +71,7 @@ export async function runCopilotTurn(deps: TurnDeps, params: ProviderTurnParams,
   let compacts = 0;
   let finish!: (aborted: boolean) => void;
   const done = new Promise<boolean>((resolve) => (finish = resolve));
+  let todoReadChain: Promise<void> = Promise.resolve();
 
   // 止めたら abort。手が空かなければ（session.idle が来なければ）、待ったあとに中断で返す
   let stopper: Stopper | null = null;
@@ -82,9 +84,33 @@ export async function runCopilotTurn(deps: TurnDeps, params: ProviderTurnParams,
     const config = sessionConfig(params, cb, signal, effort);
     session = sessionId ? await client.resumeSession(sessionId, config) : await client.createSession(config);
     sessionId = session.sessionId;
+    state.sessionId = sessionId;
+    const activeSession = session;
+    const activeId = sessionId;
     session.on((event) => {
       if (event.type === "user.message" || event.type === "assistant.turn_start" || event.type === "session.error") started = true;
       if (event.type === "session.compaction_complete" && event.data.success) compacts++;
+      if (event.type === "session.todos_changed") {
+        // Copilot の SQL 表はサブエージェントも書き換えるため agentId に関わらず読み直す（空・失敗では前の一覧を残す）
+        todoReadChain = todoReadChain.then(async () => {
+          if (signal.aborted) return;
+          const rows = await activeSession.readSqlTodos().catch(() => []);
+          if (signal.aborted || rows.length === 0) return;
+          cb.todos?.({
+            session_id: activeId,
+            items: rows.map((r) => {
+              const description = typeof r.description === "string" ? r.description.trim() : "";
+              return {
+                id: typeof r.id === "string" && r.id ? r.id : null,
+                content: String(r.title ?? ""),
+                status: todoStatusOf(r.status),
+                ...(description ? { description } : {}),
+              };
+            }),
+            merge: false,
+          });
+        });
+      }
       // 1 件の処理に名前を付けて詰まりの見張りに知らせる（system/stallWatch.ts）
       const start = syncStart();
       handleEvent(event, cb, state);
@@ -119,6 +145,21 @@ export async function runCopilotTurn(deps: TurnDeps, params: ProviderTurnParams,
       stopTask: async () => {},
     });
     const aborted = (await done) || signal.aborted;
+    if (!aborted) {
+      let onAbort!: () => void;
+      try {
+        await Promise.race([
+          todoReadChain,
+          new Promise<void>((resolve) => {
+            onAbort = resolve;
+            if (signal.aborted) resolve();
+            else signal.addEventListener("abort", onAbort, { once: true });
+          }),
+        ]);
+      } finally {
+        signal.removeEventListener("abort", onAbort);
+      }
+    }
     return turnResult(state, sessionId, aborted);
   } catch (e) {
     const message = errorMessage(e);

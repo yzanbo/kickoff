@@ -1,5 +1,5 @@
 // 台本どおりに振る舞う偽の Copilot SDK のクライアント（本物のランタイム・アカウントは使わない）
-import type { CopilotClientFactory, CopilotClientLike, CopilotQuota, CopilotSessionLike, ModelInfo, ResumeSessionConfig, SessionConfig, SessionEvent } from "@/features/ai/core/providers/copilot/sdk";
+import type { CopilotClientFactory, CopilotClientLike, CopilotQuota, CopilotSessionLike, CopilotSqlTodoRow, ModelInfo, ResumeSessionConfig, SessionConfig, SessionEvent } from "@/features/ai/core/providers/copilot/sdk";
 
 /** 偽のセッション（届けたイベントは記録に残し、getEvents で返す） */
 export interface FakeCopilotSession extends CopilotSessionLike {
@@ -33,6 +33,8 @@ export interface FakeCopilot {
   history: Map<string, { id: string; type: string }[]>;
   /** start が返すランタイムの pid（省けば null = 読めなかった） */
   runtimePid: number | null;
+  /** session.todos_changed で readSqlTodos が返す行 */
+  sqlTodos: CopilotSqlTodoRow[] | (() => Promise<CopilotSqlTodoRow[]> | CopilotSqlTodoRow[]);
 }
 
 export function fakeCopilotClient(): FakeCopilot {
@@ -54,6 +56,7 @@ export function fakeCopilotClient(): FakeCopilot {
     forks: [],
     history: new Map(),
     runtimePid: null,
+    sqlTodos: [],
     factory: ({ env, cwd }) => {
       const record = { env, cwd, started: false, stopped: false };
       fake.clients.push(record);
@@ -98,6 +101,9 @@ export function fakeCopilotClient(): FakeCopilot {
           },
           async compact() {
             return fake.compactResult;
+          },
+          async readSqlTodos() {
+            return typeof fake.sqlTodos === "function" ? await fake.sqlTodos() : fake.sqlTodos;
           },
         };
         fake.sessions.push(session);

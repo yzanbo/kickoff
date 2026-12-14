@@ -1,4 +1,5 @@
 import fs from "node:fs/promises";
+import type { TodoSnapshotItem } from "@shared/ai/turnEvents";
 import type { ProviderCallbacks } from "@/features/ai/core/providers/types";
 import { toolUse } from "@shared/ai/claudeTools";
 import type { StopReason, ToolCall } from "./protocol";
@@ -25,6 +26,7 @@ export interface AcpPlanFile {
 export interface DelegationHooks {
   subagentOf?(call: ToolCall): AcpSubagentCall | null;
   planFileOf?(call: ToolCall, cwd: string): AcpPlanFile | null;
+  todosOf?(call: ToolCall): TodoSnapshotItem[] | null;
   cwd: string;
 }
 

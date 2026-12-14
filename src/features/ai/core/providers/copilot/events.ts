@@ -1,4 +1,5 @@
 import { cleanTerminalText } from "@shared/foundation/text/terminal";
+import { parseChecklistTodos } from "@shared/ai/todoStatus";
 import type { ProviderCallbacks } from "@/features/ai/core/providers/types";
 import { clipToolResult, createCommandOutputTail, setCompacting, type CommandOutputTail } from "@/features/ai/core/providers/shared/events";
 import type { SessionEvent } from "./sdk";
@@ -13,6 +14,7 @@ import { toolUse } from "@shared/ai/claudeTools";
 
 /** 1 回の実行の間だけ持つ変換の状態 */
 export interface EventState {
+  sessionId: string;
   /** 実行中のコマンドの出力（届いた分） */
   outputs: CommandOutputTail;
   /** 最後のメインの返答の文 */
@@ -26,7 +28,7 @@ export interface EventState {
   error: { message: string; type: string; code?: string } | null;
 }
 
-export const createEventState = (): EventState => ({ outputs: createCommandOutputTail(), lastText: "", lastEventId: null, usage: null, compacting: false, error: null });
+export const createEventState = (sessionId = ""): EventState => ({ sessionId, outputs: createCommandOutputTail(), lastText: "", lastEventId: null, usage: null, compacting: false, error: null });
 
 const str = (v: unknown): string | null => (typeof v === "string" ? v : null);
 
@@ -68,6 +70,13 @@ export function handleEvent(event: SessionEvent, cb: ProviderCallbacks, state: E
     case "tool.execution_start": {
       const d = event.data;
       if (d.parentToolCallId) return;
+      if (d.toolName === "update_todo" && state.sessionId) {
+        const rawTodos = d.arguments && typeof d.arguments === "object" ? (d.arguments as Record<string, unknown>).todos : undefined;
+        if (typeof rawTodos === "string") {
+          const items = parseChecklistTodos(rawTodos).map((t) => ({ id: null, content: t.content, status: t.status }));
+          if (items.length > 0) cb.todos?.({ session_id: state.sessionId, items, merge: false });
+        }
+      }
       const tool = toolAsKickoff(d.toolName, d.arguments, { server: d.mcpServerName, tool: d.mcpToolName });
       cb.emit({ type: "tool_use", id: d.toolCallId, name: tool.name, input: tool.input });
       return;

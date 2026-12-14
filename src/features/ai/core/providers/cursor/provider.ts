@@ -1,7 +1,7 @@
 import { PROVIDER_LABELS } from "@shared/settings/types";
 import { AcpProvider, type AcpProviderOpts } from "@/features/ai/core/providers/acp/provider";
 import type { AcpProviderSpec } from "@/features/ai/core/providers/acp/spec";
-import { cursorExtension } from "./extensions";
+import { cursorExtension, cursorNotification } from "./extensions";
 import { PROVIDERS } from "@shared/ai/providers";
 
 /**
@@ -20,6 +20,7 @@ const CURSOR_SPEC: AcpProviderSpec = {
   keys: { keyVars: ["CURSOR_API_KEY", "CURSOR_AUTH_TOKEN"], apiKeyVar: "CURSOR_API_KEY" },
   authMethod: () => "cursor_login",
   extension: cursorExtension,
+  notification: cursorNotification,
 };
 
 export const cursorProvider = (opts: AcpProviderOpts = {}) => new AcpProvider(CURSOR_SPEC, opts);

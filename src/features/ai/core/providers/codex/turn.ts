@@ -1,6 +1,7 @@
 import { errorMessage } from "@shared/foundation/errors";
 import { tellFailedNotice } from "@/features/ai/core/providers/shared/events";
 import { isNetworkError } from "@shared/ai/networkErrors";
+import { todoStatusOf } from "@shared/ai/todoStatus";
 import { createStopper, failureFlags, type Stopper } from "@/features/ai/core/providers/shared/turnLifecycle";
 import type { ProviderCallbacks, ProviderTurnParams, ProviderTurnResult } from "@/features/ai/core/providers/types";
 import { createApprovalHandler } from "./approvals";
@@ -9,7 +10,7 @@ import { startHookServer, type HookServer } from "./hookServer";
 import { assertHookActive, kickoffHookTrust, withHookTrust } from "./hookTrust";
 import { commandOutputDelta, createItemState, itemCompleted, itemStarted } from "./items";
 import { creditsNoteOf } from "./catalog";
-import { CODEX_FAST_SERVICE_TIER, CODEX_STANDARD_SERVICE_TIER, type CodexErrorInfo, McpServerStatusUpdatedNotification, RateLimitsUpdatedNotification, ThreadItem, ThreadResponse, ThreadResumeParams, ThreadSettingsUpdatedNotification, ThreadStartParams, ThreadTokenUsage, Turn, TurnError, TurnStartParams, TurnSteerParams } from "./protocol";
+import { CODEX_FAST_SERVICE_TIER, CODEX_STANDARD_SERVICE_TIER, type CodexErrorInfo, McpServerStatusUpdatedNotification, RateLimitsUpdatedNotification, ThreadItem, ThreadResponse, ThreadResumeParams, ThreadSettingsUpdatedNotification, ThreadStartParams, ThreadTokenUsage, Turn, TurnError, TurnPlanUpdatedNotification, TurnStartParams, TurnSteerParams } from "./protocol";
 import { StdioRpcError, type StdioRpc, type StdioSpawn } from "@/features/ai/core/providers/stdioRpc";
 import { createPreToolUseHandler } from "./preToolUse";
 import { listCodexModels, openSession } from "./session";
@@ -160,6 +161,18 @@ export async function runCodexTurn(deps: TurnDeps, params: ProviderTurnParams, c
       case "thread/tokenUsage/updated":
         state.usage = p.tokenUsage as ThreadTokenUsage;
         return;
+      case "turn/plan/updated": {
+        const n = p as unknown as TurnPlanUpdatedNotification;
+        if (!threadId || !Array.isArray(n.plan)) return;
+        const explanation = n.explanation?.trim();
+        cb.todos?.({
+          session_id: threadId,
+          items: n.plan.map((item) => ({ id: null, content: String(item.step ?? ""), status: todoStatusOf(item.status) })),
+          merge: false,
+          ...(explanation ? { explanation } : {}),
+        });
+        return;
+      }
       case "error": {
         const error = p.error as TurnError;
         if (p.willRetry) cb.retry?.({ attempt: ++retries, max_retries: 0, retry_delay_ms: 0, at: new Date().toISOString() });
