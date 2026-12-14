@@ -28,7 +28,8 @@ function startAtLastPlace(): boolean {
   const status = meetingRecordingStatusStore.get().data;
   const settings = settingsStore.get().data;
   const last = settings?.meeting_recording_last_place ?? null;
-  if (!status?.available || status.current || !last) return false;
+  // AI に見せないノートには、キーからは録らない（ほかのアプリの上でも効くキーと同じ。キーは前回の置き場所を見せずに録り始めるため）
+  if (!status?.available || status.current || !last || last.kind === "hidden") return false;
   const note = noteOfPlace(last, currentNoteAreas().commonProjectId);
   if (!note) return false;
   void startRecording(last, lastSourceOf(settings), note);
