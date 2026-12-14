@@ -37,7 +37,10 @@ export function useTrustGate(place: TrustPlace): TrustGate {
   if (!input) return { confirm: null, blocked: undefined };
   const trustConfirm = trustConfirmOf(input, new Set((stopped ?? []).map(mcpKey)));
   const label = PROVIDER_LABELS[place.provider];
-  return { confirm: trustConfirm && <TrustConfirm projectId={place.projectId} trustConfirm={trustConfirm} found={input.found} providerLabel={label} />, blocked: blockReason(trustConfirm, label) };
+  return {
+    confirm: trustConfirm && <TrustConfirm projectId={place.projectId} worktree={place.worktree} trustConfirm={trustConfirm} found={input.found} providerLabel={label} />,
+    blocked: blockReason(trustConfirm, label),
+  };
 }
 
 /**

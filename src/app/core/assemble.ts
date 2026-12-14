@@ -136,7 +136,12 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
   const queue = slot("queue", () => createQueue({ chat: chat().api }));
   const projectTrust = slot("projectTrust", () => createProjectTrust(k, { projects: projects().api, ai: ai().api, chat: chat().api }));
   const files = slot("files", () => createFiles(k, { trash: trash().api, projects: projects().api, chat: chat().api }));
-  const aiConfig = slot("aiConfig", () => createAiConfig(k, { projects: projects().api, ai: ai().api, chat: chat().api, trash: trash().api, projectTrust: projectTrust().api }, env.aiConfig));
+  const aiConfig = slot("aiConfig", () => {
+    const feature = createAiConfig(k, { projects: projects().api, ai: ai().api, chat: chat().api, trash: trash().api, projectTrust: projectTrust().api }, env.aiConfig);
+    // 「ファイル」のタブから AI の設定ファイルを保存したときも同じ写しを取る
+    files().api.addBeforeWrite((dir, file) => feature.api.beforeProjectFileWrite(dir, file));
+    return feature;
+  });
   const git = slot("git", () => createGit(k, { projects: projects().api, chat: chat().api, trash: trash().api, palette: palette().api }));
   const docker = slot("docker", () => createDocker(k, { projects: projects().api, guard: guard().api, palette: palette().api }, { engine: env.platformParts.dockerEngine, ...env.docker }));
   const worktrees = slot("worktrees", () => createWorktrees(k, { trash: trash().api, projects: projects().api, ai: ai().api, git: git().api, docker: docker().api, chat: chat().api, workplaceMove: workplaceMove().api }));

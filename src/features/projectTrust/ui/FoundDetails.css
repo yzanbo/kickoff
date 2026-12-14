@@ -35,6 +35,20 @@
     font-size: var(--fs-11);
   }
 
+  .trust-found-file-btn {
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--accent);
+    font-size: var(--fs-11);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  .trust-found-file-btn:hover {
+    opacity: 0.85;
+  }
+
   .trust-found-code {
     flex-basis: 100%;
     font-family: var(--mono);
