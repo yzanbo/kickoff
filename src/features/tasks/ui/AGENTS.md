@@ -7,7 +7,7 @@
 - `stores.ts`・`*Actions.ts`・`*Model.ts`・`chatMenu/`・`parts/`: 店・操作・計算・チャット右クリック・小部品
 - `proposal/`: 確かめカード `ProposalCard`・ツール行の下 `ToolCards.tsx`
 - `detail/TaskStartButton.tsx`: 頼むボタンとポップオーバー（`useTaskStart`・`startTask.ts`）。確認待ちの案内は `TaskReviewFile`
-- `detail/TaskSteps.tsx`: 実装ステップとレビューの観点（`useTaskSteps`・`stepDrafts.ts`・`taskStepsModel.ts`）。開閉キーは `taskFoldKeys.ts`
+- `detail/TaskSteps.tsx`・`StepTextEditor.tsx`: 実装ステップ（複数行編集含む）とレビューの観点（`useTaskSteps`・`stepDrafts.ts`・`taskStepsModel.ts`）。開閉キーは `taskFoldKeys.ts`
 - `detail/TaskReviews.tsx`・`TaskFindingRow.tsx`・`TaskReviewFixButton.tsx`: レビュー回数・履歴・指摘・修正対象選択と修正開始・過去のレビュー資料（`taskReviewsModel.ts`）
 - `detail/TaskGitHubLinks.tsx`: 複数の GitHub PR・Issue 紐づけ欄（`taskGitHubModel.ts`）
 - `settings/`: ⚙「タスクの頼み方」（5 種類）。`chatTaskSource.ts`・`noteTasks.ts`: タスク別・ノート連携

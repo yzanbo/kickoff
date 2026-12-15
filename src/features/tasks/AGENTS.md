@@ -8,7 +8,7 @@
 - `core/service.ts`・`summaries.ts`: 芯（店・読み直し `sync`・控え・知らせ・`serial`）
 - `core/structure.ts`・`candidateFolders.ts`: フォルダの作成・改名・削除・候補の追従
 - `core/edits.ts`・`stateEdits.ts`・`findingEdits.ts`・`githubLinkEdits.ts`・`proposals.ts`・`chats.ts`: 状態・レビュー指摘・GitHub 紐づけ・ステップ・参考資料・確かめ・つながり（`chatLinks.ts`）
-- `core/start.ts`・`db/`: ボタン依頼・ブランチ案 / 表ごとの店（`schema`・`db/reviews`・`db/githubLinks`）
+- `core/start.ts`・`db/`: ボタン依頼（既存チャット指摘修正 `fix-chat` と失敗時ロールバック含む）・ブランチ案 / 表ごとの店（`schema`・`db/reviews`・`db/githubLinks`）
 - `core/folders.ts`・`backup.ts`・`pending.ts`・`imports.ts`・`candidateCarryOver.ts`: 置き場同期・控え・取り込み待ち・取り込み
 
 ## 決まり
