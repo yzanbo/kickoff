@@ -4,6 +4,7 @@ import type { KeyboardEvent } from "react";
 import type { Attachment } from "@shared/chat/types";
 import type { SubagentEntry } from "@shared/chat/subagents";
 import { relayMessage } from "@shared/chat/prompts";
+import { providerCan } from "@shared/ai/providers";
 import { PROVIDER_LABELS } from "@shared/settings/types";
 import { matchKeyOf, useCommandKeys } from "@/foundation/ui/commands";
 import { consumeKey } from "@/foundation/ui/lib/keys";
@@ -51,6 +52,9 @@ export function SubagentTellComposer({ entry, view, autoFocus, onSent }: { entry
   // 案内の送るキーは、チャット欄と同じ送るキー（キーがなければ案内から省く）
   const sendKey = useCommandKeys(composerKeys.send);
   const sendHint = sendKey ? `。${sendKey} で送信` : "";
+  if (!providerCan(view.provider, "claude_code_tools")) {
+    return <p className="muted small">{`${PROVIDER_LABELS[view.provider]} のサブエージェントには直接伝えられません。`}</p>;
+  }
   if (!agentId) return <p className="muted small">{`このサブエージェントには伝えられません（${PROVIDER_LABELS[view.provider]} がサブエージェントの ID を知らせていないため）。`}</p>;
   // 伝える: メインエージェントの作業中に「あとで」なら、メインのチャットの送信待ちに入れる（それ以外は止めずに伝える / すぐ送る）
   const relay = async (text: string, attachments: Attachment[], sendMode?: SendWhen) => {

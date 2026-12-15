@@ -70,17 +70,14 @@ export interface SubagentEntry {
 
 /** サブエージェントの種類（起動のときに指定しなければ Claude Code の既定の general-purpose で動く） */
 export const subagentTypeOf = (s: Pick<SubagentEntry, "subagentType">): string => s.subagentType ?? "general-purpose";
+const nonEmpty = (v: unknown): string | undefined => (typeof v === "string" && v.trim() !== "" ? v.trim() : undefined);
 
 /** 失敗の文が、出力の上限（max_output_tokens）で止まったものか（通信の切断とは別。同じやり方では、再開しても同じところで止まる） */
 export function isOutputLimitError(message: string | null | undefined): boolean {
   return Boolean(message) && /max_output_tokens|output token maximum/i.test(message!);
 }
 
-/**
- * チャットのサブエージェントの一覧を組み立てる。保存されたイベント（Agent の呼び出しと結果、開始・終了の通知）と、画面にだけ届く途中経過（progress: トークン数・直近のツール）を合わせる。
- * 作業の終わりの記録（result）の時点で動いていたものと、busy でないときの終わっていないものは、止まったとみなす（報告を渡していれば完了、なければ中断）。
- * コア（作業の終わりのお知らせ・通信が戻ったときの再開 = unfinishedSubagents / networkStoppedSubagents、報告の受け渡し = reportHandover.ts）と画面の一覧が同じこの数え方を使う。変えたら subagents.test.ts と chatIndex.test.ts を通す
- */
+/** チャットのサブエージェントの一覧を組み立てる。保存されたイベントと途中経過（progress）を合わせ、作業終わり・busy 終了時に未終了を止まったとみなす。コアと画面で共通 */
 export function collectSubagents(events: ChatEvent[], progress: Record<string, SubagentInfo>, busy: boolean, live?: Set<string>): SubagentEntry[] {
   const map = new Map<string, SubagentEntry>();
   // 裏で動かした（起動の知らせ・再開）サブエージェントと、いちばん新しく始まったあとに報告（SubagentHandback）を渡したか
@@ -120,7 +117,8 @@ export function collectSubagents(events: ChatEvent[], progress: Record<string, S
     const entry = e.data.parent ? map.get(keyOf(e.data.parent)) : undefined;
     if (!entry) return;
     entry.lastActivityAt = e.created_at;
-    if ("model" in e.data && e.data.model) entry.runModel = e.data.model;
+    const model = "model" in e.data ? nonEmpty(e.data.model) : undefined;
+    if (model) entry.runModel = model;
     entry.pendingTool = e.type === "tool_use" ? e.data.name : undefined;
     bubble(entry, e.created_at);
   };
@@ -215,6 +213,7 @@ export function collectSubagents(events: ChatEvent[], progress: Record<string, S
       const entry = map.get(key) ?? { key, description: d.description || "サブエージェント", status: d.status };
       // 再開した回は、ここから始まり直す
       const restarted = d.status === "running" && resumed;
+      const runModel = nonEmpty(d.model) ?? entry.runModel;
       const next: SubagentEntry = {
         ...entry,
         startEventId: restarted ? e.id : (entry.startEventId ?? e.id),
@@ -225,6 +224,7 @@ export function collectSubagents(events: ChatEvent[], progress: Record<string, S
         pendingTool: restarted ? undefined : entry.pendingTool,
         description: entry.description || d.description,
         subagentType: entry.subagentType ?? d.subagent_type,
+        ...(runModel ? { runModel } : {}),
         status: resumed || !(d.status === "running" && entry.status !== "running") ? d.status : entry.status,
         tokens: d.tokens ?? entry.tokens,
         toolUses: d.tool_uses ?? entry.toolUses,
@@ -257,7 +257,8 @@ export function collectSubagents(events: ChatEvent[], progress: Record<string, S
   for (const p of Object.values(progress)) {
     const entry = map.get(taskToKey.get(p.task_id) ?? p.tool_use_id ?? p.task_id);
     if (!entry || entry.status !== "running") continue;
-    map.set(entry.key, { ...entry, tokens: p.tokens ?? entry.tokens, toolUses: p.tool_uses ?? entry.toolUses, lastTool: p.last_tool });
+    const runModel = nonEmpty(p.model) ?? entry.runModel;
+    map.set(entry.key, { ...entry, ...(runModel ? { runModel } : {}), tokens: p.tokens ?? entry.tokens, toolUses: p.tool_uses ?? entry.toolUses, lastTool: p.last_tool });
   }
   // 動いていないのに終わっていないもの: Claude Code が終わった、または裏で動いているものの一覧から消えた（終わりの知らせを取りこぼした）。
   // 報告を渡していれば完了、なければ中断とみなす（一覧は裏で動かしたものだけなので、待つ形のものには使わない）

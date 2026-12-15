@@ -105,7 +105,7 @@ test("区切りの置き直し: 起点と引き継ぎを外した写しにし、
     ev("provider_switched", { from: "claude", to: "codex", handoff_context: "記録", handoff_status: "delivered", queued_ids: ["q"] }),
   ];
   assert.deepEqual(keptBoundaries(events, 1), [
-    { type: "workplace_moved", from: here, to: there, reason: "ai", carried: true, replayed: true },
+    { type: "workplace_moved", from: here, to: there, reason: "ai", carried: true },
     { type: "provider_switched", from: "claude", to: "codex" },
   ]);
   assert.deepEqual(keptBoundaries(events, 4), []);

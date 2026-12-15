@@ -54,9 +54,9 @@ test("useUnsaved: 開いている文書のうち当てはまるものを読む",
   assert.equal(renderToString(createElement(Probe)), "a");
 });
 
-test("dirtyUnder: 置き場所を問わず、その作業場所のファイル・フォルダの中の書きかけのあるファイルを返す（右の欄のファイルも数える）", () => {
+test("dirtyUnder: 置き場所を問わず、その作業場所のファイル・フォルダの中の書きかけのあるファイルを返す（別の画面の欄のファイルも数える）", () => {
   open({ key: "1::src/a.ts", surface: "files", file: { root: "1:", path: "src/a.ts" } });
-  open({ key: "1::src/b.ts", surface: "agents", dirty: () => true, file: { root: "1:", path: "src/b.ts" } });
+  open({ key: "1::src/b.ts", surface: "side", dirty: () => true, file: { root: "1:", path: "src/b.ts" } });
   open({ key: "1:/wt:src/c.ts", surface: "files", dirty: () => true, file: { root: "1:/wt", path: "src/c.ts" } });
   assert.equal(dirtyUnder("1:", "src"), "src/b.ts");
   assert.equal(dirtyUnder("1:", "src/b.ts"), "src/b.ts");

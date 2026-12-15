@@ -12,7 +12,7 @@ import { allPanels, dispatchPanel, isPanelMounted, kindOf, panelStateOf } from "
 
 const changeLayout = (panel: string, change: (layout: PaneLayout) => PaneLayout) => dispatchPanel(panel, { type: "layout", change });
 
-/** もう開いていたときに変える中身（種類の reopen。チャットは強調する発言・変更は移るファイル・ファイルは目立たせる行。openTab の reopen に渡す） */
+/** もう開いていたときに変える中身（種類の reopen。チャットは強調する発言・ファイルは目立たせる行。openTab の reopen に渡す） */
 export const reopenOf = (tab: PanelTab): TabPatch | undefined => kindOf(tab).reopen?.(tab);
 
 /** タブを開く（なければピントのあるペインに足し、あればそのペインで表示する。reopen はもう開いていたときに変える中身）。欄も開く */
@@ -39,7 +39,7 @@ export function showPanelTab(panel: string, key: string): void {
 type TabOf<K extends PanelTab["kind"]> = Extract<PanelTab, { kind: K }>;
 
 /**
- * 一覧から開く（ノート・ファイルのタブの右の欄）: 開いていればそのタブを表示する（changed なら確かめてから中身を替える）。newTab（⌘クリック・新しく作ったとき・
+ * 一覧から開く（ツールパネルのノート・ファイルのタブの欄）: 開いていればそのタブを表示する（changed なら確かめてから中身を替える）。newTab（⌘クリック・新しく作ったとき・
  * ほかから来たとき）なら新しいタブ、ふだんはピントのあるペインで表示中の同じ種類のタブを入れ替える（confirmReplace が false ならやめる。表示中が同じ種類でなければ新しいタブ）
  */
 export async function openInFocusedPane<T extends PanelTab>(

@@ -20,9 +20,10 @@
 - ステップは実装の回（`round`）ごとに実行・レビューの 2 リスト。レビューの回（`task_reviews`）・指摘（`task_review_findings`）・経緯（`task_review_finding_entries`）はタスク単位で保持し、`reviewing → confirming` は IMMEDIATE トランザクションで件数を固定する。
 - GitHub 紐づけ（`task_github_links`）は URL 正規化と一意制約で重複を防ぎ、GitHub 接続とは独立して保存・控え復元する。
 - 頼み方は変えた種類だけ `task_prompts`。取り込み待ちは人が押したときだけ取り込む。確かめは `task_proposals`。つながりは `task_chats`（1 チャット 1 行）。
+- `localCommand` では文脈と確かめの結果を次の指示まで残す。
 
 ## 落とし穴
 
 - 作成時に .md を置けなければフォルダごとゴミ箱へ。改名・印外しは `moveTaskFolder` を `selfMoves` で。
 - 消したタスクは一覧からだけ外す（開いた 1 件は 404 にしない）。
-- テスト: `core/`・`@shared/tasks/`・`ui/**/*Model.test.ts`。
+- テストは `core/`・`@shared/tasks/`・`ui/**/*Model.test.ts`。

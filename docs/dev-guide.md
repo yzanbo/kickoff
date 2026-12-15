@@ -68,10 +68,16 @@
   - 砂場内の `agy acp` は PTY を作れずコマンドが動かないため、実機確認は `dev:fixture` を使う。Gemini の週の枠が尽きたときは `options.model: "claude-sonnet-5-5"` を使う（`-low` 付きは Kickoff では効かない）。
   - 保存済み許可規則ガード（`src/features/ai/core/providers/gemini/rules.ts`・`src/features/ai/core/providers/acp/unasked.ts`）の確認は、利用者の `~/.gemini` を触らず `--gemini-dir <一時フォルダ>` を差し込む PATH ラッパーで `tsx` 実行する（作業フォルダは `$TMPDIR` 外に置く）。更新時は `~/.gemini/antigravity-cli/log/cli-*.log` の `applyUserSettings`・`CLI settings initialized`・`ApplyProjectPermissionGrants` と、本体 `strings` の `~/.gemini/` パス一覧を確認する。
   - 利用者の設定（`~/.gemini/config/config.json` の `userSettings.nativeMemoryEnabled: false`）でメモリの道具（`memory_write` など）が出ていないことも確かめる。
+  - 子チャットで `/usage` を送り、使用状況が表示され、親チャットの説明は次の通常の指示で届くことを確かめる。
 - **Claude 自動圧縮の再現と文脈量の計測**:
   - 再現は `CLAUDE_CODE_AUTO_COMPACT_WINDOW=100000 CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=40 KICKOFF_REMOTE_DEBUG=9333 npm run dev` で起動する（最小 100k、しきい値は `min(コンテキストウィンドウ × pct%, コンテキストウィンドウ - 13000)`）。`/tmp` の一時 Git フォルダに約 80KB のテキスト 2 つを置き、Haiku チャットで両方 Read させる。終わったら一時プロジェクト削除と開発版停止。
   - 圧縮が多いときは `~/.claude/projects/…/*.jsonl` の `compact_boundary` の `compactMetadata` と `attachment.type`（`hook_additional_context`・`instructions`・`tool_result`）を集計する（外部フックの `hook_success` は AI に送られない）。記録ファイル名はセッション ID と異なることがあるため `grep` で探す。
   - 3 AI に添えた文脈の重複確認：Claude は上記 `.jsonl` の `hook_additional_context`、Codex は `~/.codex/sessions` rollout の `role=user`、agy は `~/.gemini/antigravity-cli/conversations/<ID>.db` を `$TMPDIR` へ写して `steps.step_payload` を数え、protobuf の 2 箇所重複分を 2 で割る。
+- **MCP 実機疎通プローブ（`npm run probe:mcp`）**:
+  - Electron を起動せず `src/features/ai/core/mcpProbe/` が仮 HTTP MCP サーバー（`onInvalidInput` 経路付き `show_visual` 等）を立て、空の一時フォルダで本物の CLI / SDK（サブスク既定）を流す。砂場外（macOS 標準のターミナル等）で手動実行する（`npm test`・Git フック外）。
+  - 実行: `npm run probe:mcp`（全 3 AI）、個別は `npm run probe:mcp -- agy|codex|claude`。枠切れ回避・軽量モデル指定は `--model <モデル名>`、伏せ字済み JSON 保存は `--out <パス>`、1 ケースあたりの上限変更は `--timeout <ms>`（既定 `120000`）。
+  - 確認項目: ① コア自動許可（`show_visual` 複数引数・`open_note` の `tool_use` 抽出と誤分類なし、`tool_result` の `is_error: false`・`visual_id`・結果文面印の保持、承認カードなし）、② コア承認あり（`probe_manual` が自動通過せず停止）、③ 外部 MCP（同名 `open_note` がコア自動許可へ誤爆せず、通常・計画モードとも自動許可されないこと。`agy` は `seatbeltPolicy` 付き計画モードで `PLAN_MODE_DECLINED` 拒否）。
+  - 終了コード: `0` = 全 OK / `1` = プロトコル・判定 NG / `2` = 環境要因（未導入・未ログイン・利用枠切れ・ツール未呼び出し等）。
 
 ## 5. 砂場とワークツリーの操作上の注意
 

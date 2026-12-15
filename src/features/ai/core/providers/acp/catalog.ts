@@ -187,6 +187,11 @@ export class AcpCatalog {
     return (this.commandsByCwd.get(cwd) ?? this.lastCommands ?? []).map((c) => c.name);
   }
 
+  /** 覚えているモデル ID の一覧（session/resume で選択肢が空のときの補完に使う） */
+  knownModelIds(): string[] {
+    return this.modelIds();
+  }
+
   async models(): Promise<ModelOption[]> {
     if (this.needsModelProbe()) await this.ensure();
     return modelOptionsOf(this.configOptions ?? [], this.thoughtsByModel);

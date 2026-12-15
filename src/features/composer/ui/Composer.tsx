@@ -46,6 +46,10 @@ interface Props {
   header?: ReactNode;
   /** 使う AI のチップ（下の行のモデルの左に置く） */
   providerChip?: ReactNode;
+  /** チャットの制限ボタン（下の行のオプションの右に置く） */
+  restrictionControl?: ReactNode;
+  /** 下の行の幅フィットを再計測する追加キー（制限ラベルの変化など） */
+  barFitKey?: string;
   placeholder: string;
   autoFocus?: boolean;
   /** 文を書く欄のキー（省けばチャット欄の送る・いま・あとで。預かった指示の書き直しは、書き直しを保存するキー） */
@@ -65,7 +69,7 @@ const ignoreStop = () => {};
  * 文を書く欄は MessageField、送る処理は useComposerSend、右下の操作（中断・送信・送り方の切り替え）は ComposerActions。
  * 定型文の列・右クリックの項目・右下のメーターは差し込み（composerSlots）で、place.slots で出さないものを選ぶ
  */
-export function Composer({ place, draft, send, options, history, voiceMode, header, providerChip, placeholder, autoFocus, fieldKeys = CHAT_FIELD_KEYS }: Props) {
+export function Composer({ place, draft, send, options, history, voiceMode, header, providerChip, restrictionControl, barFitKey, placeholder, autoFocus, fieldKeys = CHAT_FIELD_KEYS }: Props) {
   const parts = composerParts();
   const shows = { topRow: place.slots?.topRow !== false, meter: place.slots?.meter !== false, menu: place.slots?.menu !== false };
   // 新しいチャットも含め、入力欄は空から始める（あらかじめ文を入れない）。既存のチャットだけは、自分が書きかけていた文を戻す
@@ -153,7 +157,7 @@ export function Composer({ place, draft, send, options, history, voiceMode, head
   const keys = useComposerKeys({ busy: send.busy, onStop: send.stopping ? ignoreStop : send.stop, options });
   // 下の行を 1 行に収める段階（入らなくなったらアイコンだけにする。中身の幅が変わるものが変わったら測り直す）
   const { ref: barRef, className: barClass } = useComposerBarFit(
-    [send.busy, send.stopping, keys.stopArmed, sender.queueing, send.holdsQueue, send.compacting, compact, send.blocked ?? send.label, options?.model, options?.effort, options?.permission, options?.fastMode].join("|"),
+    [send.busy, send.stopping, keys.stopArmed, sender.queueing, send.holdsQueue, send.compacting, compact, send.blocked ?? send.label, options?.model, options?.effort, options?.permission, options?.fastMode, barFitKey].join("|"),
   );
 
   /**
@@ -205,6 +209,7 @@ export function Composer({ place, draft, send, options, history, voiceMode, head
           <ChatContextButton projectId={place.projectId} exclude={place.chatId ?? undefined} onPick={attach.addChat} />
           {providerChip}
           {options && <ChatOptionsBar state={options} />}
+          {restrictionControl}
         </div>
         <ComposerActions
           busy={send.busy}

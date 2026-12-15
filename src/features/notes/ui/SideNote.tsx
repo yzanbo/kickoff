@@ -5,6 +5,7 @@ import { confirmLeaveNote } from "./noteLeave";
 import { NoteView } from "@/features/notes/ui/document/NoteView";
 import { openNoteInToolPanel } from "./openNote";
 import type { NoteArea } from "@shared/notes/areas";
+import { useMainChat } from "@/features/chat/ui";
 
 /**
  * チャットの画面の右の欄・別ウィンドウで開いたノート（ノートのタブの右と同じ。⌘S で保存）。
@@ -28,6 +29,7 @@ export function SideNote({
   sidebarButton?: boolean;
 }) {
   const list = useNoteList(projectId, true, area);
+  const main = useMainChat();
   const [path, setPath] = useState(opened);
   if (!list.data) return <div className="page muted">{list.error ?? "読み込み中…"}</div>;
   return (
@@ -38,7 +40,7 @@ export function SideNote({
         area={area}
         path={path}
         dir={list.data.dir}
-        attachTo={chatId}
+        attachTo={chatId ?? main}
         onOpenInToolPanel={sidebarButton ? () => openNoteInToolPanel(projectId, area, path) : undefined}
         onRenamed={(to) => {
           setPath(to);

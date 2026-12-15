@@ -23,9 +23,9 @@ function htmlRootOf(range: Range): Element | null {
 
 /**
  * 中身の本文・コメント（GitHubHtml）への操作（GitHubDetail の本文の入れ物に付ける）:
- * - リンクを押す: このリポジトリの issue・PR（「#12」など）なら Kickoff の中で開く（selectItem。いま見ている GitHub の画面・右の欄・全 GitHub の右で、
+ * - リンクを押す: このリポジトリの issue・PR（「#12」など）なら Kickoff の中で開く（selectItem。いま見ている GitHub の画面・ツールパネル・全 GitHub の右で、
  *   そのものに切り替える）。ほかは外のブラウザ。⌘・Shift などを押しながらなら、このリポジトリのものも外のブラウザ（GitHub で見たいとき）
- * - 文を選んで右クリック: 「このチャットに追加」（右の欄ではその欄のチャット）・「ほかのチャットに追加 ▸」（最近動いたチャットから選ぶ。画面は移らない）で、
+ * - 文を選んで右クリック: 「いま見ているチャットに追加」／「このチャットに追加」・「ほかのチャットに追加 ▸」（最近動いたチャットから選ぶ。画面は移らない）で、
  *   どの issue・PR の文かを添えた引用を入力欄の後ろに足す（チップにはしない。チャットは結び付けない）。コピーも。文を選んでいなければ何もしない
  */
 export function useGitHubBodyActions(projectId: number, detail: GitHubIssueDetail, selectItem: (ref: GitHubItemRef) => void) {

@@ -22,7 +22,7 @@
 ## 落とし穴
 - タグの絞り込み（`useProjectTagFilter`）は一覧・ショートカット・要対応の数・⇧⌘A に効く。
 - もうないプロジェクト（`missing`）は中身を出さない。
-- プロジェクトの画面は `projectViews` に登録し（`@shared/<機能>/viewNames.ts`）、どこも `ProjectViewHost` で描く（違いは `place`。右の欄は `chatSideView.ts`）。出すかは `canShowProjectView`。書きかけは `viewLeave.ts`。
+- プロジェクトの画面は `projectViews` に登録し（名前は `@shared/<機能>/viewNames.ts`）、どこも `ProjectViewHost` で描く（違いは `place`）。出すかは `canShowProjectView`。書きかけは `viewLeave.ts`。
 - 中央はボード・チャットだけ（`ProjectViewSwitch`・キー `viewSwitchKeys.ts`。見出しの行はいつも出す）。ほかはツールパネル（`ui/toolPanel/AGENTS.md`）。
 - 「全」の画面は `allViewContributions` で登録（⌘K・離れる前の確かめも）、`AllViewHost` で描く。
 - テスト: `core/*.test.ts`（API は `routes.*`）・`ui/**/*.test.ts`。

@@ -1,5 +1,6 @@
 // 殻の受け手のうち、起動したときの再開の確かめ（前回の終了で作業の途中で止まった・自動で送るまま送信待ちが残ったチャットに、続けるかを聞く）
 import { Invalid } from "@/foundation/core/errors";
+import { providerCan } from "@shared/ai/providers";
 import { resumeMomentsOf, stoppedSubagentsOf } from "@/features/chat/core/log/restartMoments";
 import type { RestartResume, RestartResumeAction } from "@shared/chat/chatLive";
 import type { RunShell } from "./shell";
@@ -12,8 +13,10 @@ export function restartResumes(shell: RunShell) {
 
   /** 前回の終了で作業の途中で止まったサブエージェント（最後の自分の指示より後の記録から） */
   const stoppedSubagents = (chatId: number) => {
+    const chat = store.chats.get(chatId);
+    if (!chat) return [];
     const since = store.events.latestUserId(chatId) ?? 0;
-    return stoppedSubagentsOf(store.events.after(chatId, since), since);
+    return stoppedSubagentsOf(store.events.after(chatId, since), since, { canResume: providerCan(chat.provider, "claude_code_tools") });
   };
 
   /** 起動したときの再開の確かめに答えた・聞くことがなくなった: 印を外す（次の起動でも聞かない） */

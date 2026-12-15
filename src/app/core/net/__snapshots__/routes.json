@@ -1408,6 +1408,10 @@
     "device": "open"
   },
   {
+    "route": "PUT /api/chats/:chatId/restrictions",
+    "device": "none"
+  },
+  {
     "route": "PUT /api/devices/self/push",
     "device": "open"
   },

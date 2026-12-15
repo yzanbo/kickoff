@@ -75,7 +75,7 @@
 
   /*
    * 下の行が 1 行に入らないとき（useComposerBarFit の 1 段階目。欄の幅ではなく、実際に入るかで決める）: 折り返さずに詰め、▾ を消し、
-   * 推論の深さ・権限モードはアイコンだけにする（いまの値は、乗せると説明に出る）。2 段階目 .fit-tight は QueueModeToggle.css
+   * 推論の深さ・権限モード・制限はアイコンだけにする（いまの値は、乗せると説明に出る）。2 段階目 .fit-tight は QueueModeToggle.css
    */
 
   .composer-bar.fit-narrow .composer-tools,
@@ -93,7 +93,7 @@
     padding: 0 6px;
   }
 
-  .composer-bar.fit-narrow .chat-options .option-menu:not(.model-menu) .option-label {
+  .composer-bar.fit-narrow .option-menu:not(.model-menu) .option-label {
     display: none;
   }
 

@@ -79,7 +79,7 @@ export interface CodeEditorProps {
  * original があれば差分の編集（左は元の中身で読むだけ、右を編集する。変えるたびに差分を計算し直す）。
  * カーソルのある行の右に、その行をいつ誰が変えたか（VS Code の GitLens と同じ「誰, いつ • メッセージ」。乗せると詳しく）を薄く出す
  * （保存した中身で取った記録なので、未保存の変更がある間は出さない）。
- * 入れ物の `data-quote-path` に選んでいる所の読み方を置く（右の欄で選んだ行をチャットに足す。codeSelection.ts）
+ * 入れ物の `data-quote-path` に選んでいる所の読み方を置く（ツールパネル・別ウィンドウで選んだ行をチャットに足す。codeSelection.ts）
  */
 export default function CodeEditor({
   path,
@@ -257,7 +257,7 @@ export default function CodeEditor({
     editorRef.current?.setPosition({ lineNumber: line, column: 1 });
   }, [line]);
 
-  // data-quote-path: 右クリックのメニュー（useCodeMenu）と、右の欄・別ウィンドウで選んだ行をチャットに足すとき（SideSelectionAttach）に読む
+  // data-quote-path: 右クリックのメニュー（useCodeMenu）と、ツールパネル・別ウィンドウで選んだ行をチャットに足すとき（SideSelectionAttach）に読む
   // monaco-component: Monaco は右クリックのメニューをこの入れ物の下の shadow DOM に描き、テーマの色の変数は
   // .monaco-editor・.monaco-component にだけ置く。入れ物に付けないと、メニューの背景・枠・間隔の変数が届かず崩れる
   return (

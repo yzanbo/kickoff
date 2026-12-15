@@ -17,7 +17,9 @@ export function chatOpenToolGroups(d: { store: Pick<ChatStoreDeps, "chats" | "pr
     openGroup(41, ["open_chat は、このチャットと同じ家系のチャット（list_family_chats の一覧）を Kickoff の画面に開く。子チャット・孫チャットは右の欄か別ウィンドウ、いちばん上の親チャットはチャットのパネルに開く。"], (chatId) => [family(chatId).openChat]),
     openGroup(
       44,
-      ["place は side（いちばん上の親チャットの画面の右の欄。子チャットの中からでも親の右の欄に開く）か window（別ウィンドウ）。利用者が「右で」「右の欄で」「サイドで」と言ったら side、「別ウィンドウで」「新しいウィンドウで」と言ったら window。場所を言われなければ省く（ノート・チャットは利用者の設定の開き方、ファイル・差分は右の欄）。"],
+      [
+        "place の選び方: ノート・チャット（open_note・open_chat）は side（いちばん上の親チャットの画面の右の欄。子チャットの中からでも親の右の欄に開く）か window（別ウィンドウ）。ファイル・差分（open_file・open_diff）は tool_panel（ツールパネルのファイル・変更。ツールパネルは上下左右のどこに置いてあっても画面の中で開く所）か window（別ウィンドウ）。利用者が「右で」「右の欄で」「サイドで」と言ったら、ノート・チャットは side、ファイル・差分は tool_panel。「別ウィンドウで」「新しいウィンドウで」と言ったら window。場所を言われなければ省く（どれも利用者の設定の開き方に従う）。",
+      ],
       () => [],
     ),
     openGroup(

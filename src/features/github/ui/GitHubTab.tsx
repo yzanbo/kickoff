@@ -28,7 +28,7 @@ import { githubItemRecentRef } from "./githubPaletteModel";
 import { useLinkOpener } from "@/foundation/ui/external/LinkOpenerProvider";
 import { ExternalAnchor } from "@/foundation/ui/external/ExternalAnchor";
 
-/** 中身の欄に残したい最小の幅。一覧の幅を足してこれが入らないときは、一覧と中身を切り替えて 1 つずつ出す（チャットの右の欄など。CI の画面も同じ） */
+/** 中身の欄に残したい最小の幅。一覧の幅を足してこれが入らないときは、一覧と中身を切り替えて 1 つずつ出す（狭いツールパネルなど。CI の画面も同じ） */
 export const DETAIL_MIN_WIDTH = 440;
 
 /** 開いているもの（「issue:12」「pr:5」）を読む */

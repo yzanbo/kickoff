@@ -8,13 +8,13 @@ import { noteTabOf, sideNoteScope } from "./notePanel";
 import { readNoteArea } from "@shared/notes/areas";
 
 /** ツールパネルの右のタブの欄はツールパネルだけの範囲（画面だけの別ウィンドウは、さらに別）。頼まれたノート・新しいノートはツールパネルが渡す */
-export function NotesViewPage({ place, project, request, takeRequest, windowed }: ProjectViewContext) {
+export function NotesViewPage({ project, request, takeRequest, windowed }: ProjectViewContext) {
   const note = request?.kind === "note" ? request : undefined;
   return (
     <NoteTab
       key={project.id}
       projectId={project.id}
-      scope={place !== "toolPanel" ? undefined : windowed ? viewWindowScope(project.id, "notes") : sideNoteScope(project.id)}
+      scope={windowed ? viewWindowScope(project.id, "notes") : sideNoteScope(project.id)}
       openNote={note && { ...note, area: readNoteArea(note.area) }}
       newNote={request?.kind === "newNote"}
       takeRequest={takeRequest}

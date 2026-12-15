@@ -72,7 +72,7 @@ export function AiDefaultsSettings() {
       </div>
       <div className="ai-defaults-heading">
         <h3>新しいチャットの制限</h3>
-        <p>Claude Code・Codex の新しいチャットに適用します。既存のチャットは、ここで再びオンにしても変わりません。共通のチャットでは、どちらもいつも効きます。</p>
+        <p>新しいチャットを作るときの初期値です（Claude Code・Codex・Gemini などの対応 AI に適用）。各チャットの入力欄からも個別に変更できます。既存のチャットは、ここで切り替えても変わりません。共通のチャットでは、どちらもいつも効きます。</p>
       </div>
       <div className="form ai-defaults-card-form">
         <SettingsMark id={SANDBOX_DEFAULT_ITEM_NAME.id}>
@@ -91,7 +91,7 @@ export function AiDefaultsSettings() {
             onChange={(on) => applySettings({ edit_scope_enabled_by_default: on })}
           />
         </SettingsMark>
-        <p className="muted small">オフにした制限は新しいチャットの入力欄に表示します。Auto mode などの承認の設定は別です。Claude Code・Codex 以外は、砂場オフの指定に未対応の場合、守りを外して実行せずに知らせます。</p>
+        <p className="muted small">オフにした制限はチャットの入力欄に表示し、入力欄の「制限」から個別に切り替えられます。Auto mode などの承認の設定は別です。サンドボックスをオフにする設定に未対応の AI では、守りを外して実行せずに知らせます。</p>
       </div>
     </section>
   );

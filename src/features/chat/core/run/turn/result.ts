@@ -7,7 +7,16 @@ import { recordEvent } from "@/features/chat/core/run/record";
 import type { ChatRun } from "@/features/chat/core/run/chatRun";
 
 /** 結果をチャットに反映する（状態・費用・回数・コンテキスト・未読） */
-export function applyResult(store: Pick<ChatStoreDeps, "chats" | "events" | "settings" | "projects" | "groups">, runtime: ChatRun, result: ProviderTurnResult, compact: boolean, since: number, network: boolean) {
+export function applyResult(
+  store: Pick<ChatStoreDeps, "chats" | "events" | "settings" | "projects" | "groups">,
+  runtime: ChatRun,
+  result: ProviderTurnResult,
+  compact: boolean,
+  since: number,
+  network: boolean,
+  localCommand: boolean,
+  compactOnly = false,
+) {
   const { chatId } = runtime;
   const current = store.chats.get(chatId)!;
   // 状態（result.status）は、作業の終わりにすることが済んで作業していないに戻ったときに殻が書く（chats.status は段階の写し）
@@ -31,7 +40,9 @@ export function applyResult(store: Pick<ChatStoreDeps, "chats" | "events" | "set
     status: result.status,
     text: result.status === "completed" ? result.result : result.error,
     ...(network ? { network: true } : {}),
+    ...(localCommand ? { local_command: true } : {}),
     ...(result.usageLimit ? { usage_limit: { resets_at: result.usageLimit.resetsAt ?? null } } : {}),
+    ...(compactOnly ? { compact: true as const } : {}),
     ...resumePointOf(result),
   };
   recordTurnEnd(store, chatId, { since: compact || network ? null : since, result: compact && result.status === "completed" ? null : end }, (event) => void recordEvent(store, runtime, event));

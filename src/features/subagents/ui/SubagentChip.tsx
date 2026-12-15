@@ -13,7 +13,7 @@ import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { TICK_ACTIVITY, useTicker } from "@/foundation/ui/hooks/useTicker";
 import { readSetting } from "@/foundation/ui/storage";
 import { storage } from "./storage";
-import { ClaudeMark, modelDisplayName, RunSpecEffort } from "@/features/ai/ui";
+import { ClaudeMark, RunSpecEffort } from "@/features/ai/ui";
 import { SubagentStatusText } from "./SubagentStatusText";
 import { SubagentActions } from "./SubagentActions";
 import { usePopover } from "@/foundation/ui/kit/Popover";
@@ -93,7 +93,7 @@ export function SubagentChip({ entries, chat, busy, models }: { entries: Subagen
     const spec = subagentRunSpec(s, chat, models);
     const meta = [
       subagentTypeOf(s),
-      modelDisplayName(models, s.model ?? chat.model),
+      spec.model?.label ?? null,
       spec.effort ? <RunSpecEffort spec={spec} /> : null,
       s.tokens !== undefined ? `${formatTokens(s.tokens)} tokens` : null,
     ].filter((part): part is NonNullable<typeof part> => Boolean(part));
@@ -124,6 +124,7 @@ export function SubagentChip({ entries, chat, busy, models }: { entries: Subagen
       below: (
         <SubagentActions
           chatId={chat.id}
+          provider={chat.provider}
           entry={s}
           busy={busy}
           onOpen={(key) => {

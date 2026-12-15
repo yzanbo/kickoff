@@ -21,7 +21,7 @@ import { chatSideAdds, type ChatSideAdd } from "@/features/chatPanel/ui/chatSide
 /**
  * 右の欄のタブの列の新しいタブのボタン: 「新しい子チャット」と、横の ▾ で、ほかに右の欄に開けるもののメニュー（2 つを 1 つのボタンに見せる .panel-split-button）。
  * メニューは 新しい子チャット ｜ 子チャット ▸（このチャットの子）・サブエージェント ▸（アーカイブしたものは除く）｜ ノート ▸（持ち主の機能が chatSideAdds で出す、最近変えた 12 件）。
- * メインのウィンドウとチャットの別ウィンドウで同じ（ほかのプロジェクトの画面はツールパネルで開く。前に右の欄に開いたタブは閉じるまで残る）。
+ * メインのウィンドウとチャットの別ウィンドウで同じ（ほかのプロジェクトの画面はツールパネルで開く）。
  * どれも設定の開き方によらず、この右の欄に開く（▸ の一覧が空なら押せない）。欄のチャットが子チャットを作れないとき（useNewChild）は出さない
  */
 export function AgentPanelAdds({ panel, pane }: { panel: PanelController; pane: PaneLeaf }) {

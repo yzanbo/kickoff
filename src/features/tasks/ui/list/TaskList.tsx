@@ -42,7 +42,7 @@ function TaskListBody({ s }: { s: TaskListState }) {
   );
 }
 
-/** ツールパネル・チャットの右の欄の「タスク」の一覧（上に検索、下に取り込み待ち・タスク候補・タスクの状態のまとまり） */
+/** ツールパネルの「タスク」の一覧（上に検索、下に取り込み待ち・タスク候補・タスクの状態のまとまり） */
 export function TaskList({ nav }: { nav: TaskNav }) {
   const s = useTaskList(nav);
   return (

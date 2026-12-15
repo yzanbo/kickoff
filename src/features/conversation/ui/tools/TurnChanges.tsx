@@ -19,8 +19,8 @@ function ChangeCounts({ added, removed }: { added: number; removed: number }) {
 
 /**
  * ターンの変更カード: その作業で変えたファイルの数と、足した・消した行の合計。開くとファイルの一覧で、
- * 押すと右の欄でそのファイルを開く（コミットしていない変更があれば変更のタブのその位置、なければ中身。⌘クリックはファイルの画面・右クリックでほかの開き方）。
- * 見出しの「差分を見る」は、右の欄の変更のタブを、この作業で変えた最初のファイルの位置で開く。作業場所の外のファイル・一覧が読めないときは、押せない行にする
+ * 押すと設定の開き先でそのファイルを開く（コミットしていない変更があれば差分、なければ中身。⌘クリックはツールパネルのファイル・右クリックでほかの開き方）。
+ * 見出しの「差分を見る」は、設定の開き先（ツールパネルの「変更」か変更の別ウィンドウ）を、この作業で変えた最初のファイルの位置で開く。作業場所の外のファイル・一覧が読めないときは、押せない行にする
  */
 export function TurnChanges({ files, chatId, resultId }: { files: FileChange[]; chatId: number; resultId: number }) {
   // 開閉は流れの見え方の店（キーは作業の終わりの記録 ID）
@@ -43,11 +43,15 @@ export function TurnChanges({ files, chatId, resultId }: { files: FileChange[]; 
           <ChevronRight size={13} className="tool-chevron" />
           <span>{files.length} 個のファイルを変更</span>
           <ChangeCounts added={added} removed={removed} />
-          {links && first && (
+          {links && links.place && first && (
             <button
               type="button"
               className="link-button turn-changes-diff"
-              title={links.side ? "この作業の変更を、右の欄の「変更」で見ます（変えた最初のファイルの位置へ）" : "変えた最初のファイルを、ツールパネルのファイルで見ます"}
+              title={
+                links.place === "window"
+                  ? "この作業の変更を、別ウィンドウで見ます（変えた最初のファイルの位置へ）"
+                  : "この作業の変更を、ツールパネルの「変更」で見ます（変えた最初のファイルの位置へ）"
+              }
               onClick={(e) => {
                 // 見出しの開閉はしない
                 e.preventDefault();
@@ -79,7 +83,11 @@ export function TurnChanges({ files, chatId, resultId }: { files: FileChange[]; 
                   <button
                     type="button"
                     className="turn-change-file"
-                    title={`${rel} を${links.side ? "右の欄" : "ツールパネルのファイル"}で開く（変わっていれば差分。⌘クリックでツールパネルのファイル・右クリックでほかの開き方）`}
+                    title={
+                      links.place
+                        ? `${rel} を${links.place === "window" ? "別ウィンドウ" : "ツールパネル"}で開く（変わっていれば差分。${links.openInEditor ? "⌘クリックでツールパネルのファイル・右クリックでほかの開き方" : "右クリックでパスのコピーなど"}）`
+                        : `${rel}（右クリックでパスのコピーなど）`
+                    }
                     onClick={(e) => openByClick(links, e, { path: rel })}
                     onContextMenu={(e) => links.showMenu(e, { path: rel })}
                   >

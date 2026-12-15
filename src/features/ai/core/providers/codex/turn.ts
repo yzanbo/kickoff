@@ -222,8 +222,8 @@ export async function runCodexTurn(deps: TurnDeps, params: ProviderTurnParams, c
     const model = await listCodexModels(rpc, true).then((all) => all.find((m) => m.model === opened.model) ?? null, () => null);
     const requestedEffort = codexEffort(params.effort, model?.supportedReasoningEfforts.map((e) => e.reasoningEffort) ?? []);
     const fast = params.fastMode && (model?.serviceTiers ?? []).some((t) => t.id === CODEX_FAST_SERVICE_TIER);
-    cb.emit({ type: "init", session_id: threadId, model: opened.model, permission_mode: params.permissionMode, effort: requestedEffort });
-    effort.opened(opened.reasoningEffort, requestedEffort);
+    cb.emit({ type: "init", session_id: threadId, model: opened.model, permission_mode: params.permissionMode, effort: compactOnly ? null : requestedEffort });
+    if (!compactOnly) effort.opened(opened.reasoningEffort, requestedEffort);
     stopper = createStopper(signal, { interrupt, onForced: () => finish({ id: turnId ?? "", status: "interrupted", error: null }) });
     // 起動の途中（ここまで）で止められていたら、指示を送らずに中断で返す
     if (signal.aborted) return { status: "cancelled", sessionId: threadId };

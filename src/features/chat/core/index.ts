@@ -53,7 +53,7 @@ export { appendSections } from "./prompt/compose";
 export { readOnlyReferences } from "./turnFolders";
 export { preCompactSent } from "./run/machine/marks";
 export { depthOf, descendantsOf, lineageOf, lineageUpward } from "./family";
-export { openPlaceInput } from "./tools/open";
+export { openPlaceInput, workOpenPlaceInput } from "./tools/open";
 export { toolChat } from "./tools/context";
 export { isCommonChatTurn, isOtherProjectWrite, moveTargetProject, projectForTool, projectRefInput, projectRefSchema, readableProjects, userProjectsForCommonChat } from "./tools/projectScope";
 export { approveAiWrite, assertAiWriteAllowed } from "./tools/aiWriteApproval";
@@ -66,7 +66,8 @@ export type { ChatAttachments, ChatDetachPort, ChatTaskOf, ChatTrustGate, Provid
 export { archiveChatFamily } from "./update";
 export type { ChatStoreDeps, ChatStores } from "./stores";
 export type { NoteChatLink } from "./notesLink";
-export { attachmentSourceSchema, CONTENT_REQUIRED, hasContent, messageShape, messageText, notePathSchema } from "./routes/schemas";
+export { attachmentSourceSchema, CONTENT_REQUIRED, hasContent, messageShape, messageText, notePathSchema, restrictionsShape } from "./routes/schemas";
+export { assertCreateRestrictions } from "./restrictions";
 
 /** 前のコアの終わり方ごとの、中断したチャットに残す文 */
 const RECOVERED_MESSAGES: Record<RecoveredReason, string> = {

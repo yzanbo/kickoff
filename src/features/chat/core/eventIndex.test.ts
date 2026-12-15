@@ -51,6 +51,7 @@ function readStatements() {
   e.sessionRecords(chat.id);
   e.pendingWorkplaceMove(chat.id);
   e.pendingTranscriptHandoff(chat.id);
+  e.pendingRestrictionChange(chat.id);
   e.workplaceMoves(chat.id);
   e.uploadIdsIn([chat.id, other.id]);
   e.list(chat.id, { after: a, types: ["user"], limit: 1 });

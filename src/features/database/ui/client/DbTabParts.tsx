@@ -83,7 +83,6 @@ export function DbTabStrip({
   connectionOf,
   surfaceKey,
   start,
-  end,
   onPin,
   onClose,
 }: {
@@ -91,9 +90,8 @@ export function DbTabStrip({
   state: DbClientTabs;
   connectionOf: (id: number) => DbConnection | undefined;
   surfaceKey: string;
-  /** 左端（一覧を出すボタン）・右端（別ウィンドウで開く） */
+  /** 左端（一覧を出すボタン） */
   start: ReactNode;
-  end: ReactNode;
   onPin: (key: string) => void;
   onClose: (tab: DbClientTab) => void;
 }) {
@@ -119,7 +117,6 @@ export function DbTabStrip({
           </div>
         );
       })}
-      <span className="db-tabs-end">{end}</span>
     </div>
   );
 }

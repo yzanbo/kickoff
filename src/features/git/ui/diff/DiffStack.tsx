@@ -8,12 +8,10 @@ export interface StackFold {
   override: boolean | undefined;
   byDefault: boolean;
   set: (open: boolean) => void;
-  /** 自分で開閉したことを忘れて、決まりに戻す */
-  reset: () => void;
 }
 
 /**
- * ファイルごとの差分を縦に積む（チャットの右の欄の「変更」）。開閉を覚え、ファイルが openAllMax より多ければ移る先のファイルだけ開く。
+ * ファイルごとの差分を縦に積む（変更の別ウィンドウ・PR の変更）。開閉を覚え、ファイルが openAllMax より多ければ移る先のファイルだけ開く。
  * focus のファイルへ移る（focusAt が変わるたびに。一覧が届くのを待つ）。ファイルの包みは pathAttr にパスを書く（移る先を探す）
  */
 export function DiffStack<F extends { path: string }>({
@@ -38,12 +36,6 @@ export function DiffStack<F extends { path: string }>({
 }) {
   const [toggled, setToggled] = useState<ReadonlyMap<string, boolean>>(new Map());
   const setOpen = (path: string, open: boolean) => setToggled((m) => new Map(m).set(path, open));
-  const reset = (path: string) =>
-    setToggled((m) => {
-      const next = new Map(m);
-      next.delete(path);
-      return next;
-    });
   /** そのファイルの差分の位置へ移る（畳んでいれば開く） */
   const reveal = (path: string) => {
     setOpen(path, true);
@@ -70,7 +62,6 @@ export function DiffStack<F extends { path: string }>({
             override: toggled.get(file.path),
             byDefault: files.length <= openAllMax || file.path === focus,
             set: (open) => setOpen(file.path, open),
-            reset: () => reset(file.path),
           })}
         </Fragment>
       ))}

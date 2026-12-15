@@ -49,8 +49,7 @@ const CATALOG_COMMANDS_WAIT_MS = 3000;
 export const SANDBOX_UNAVAILABLE = "Kickoff の砂場（macOS の sandbox-exec）を起こせないので、砂場なしでは動かさずに止めました";
 
 /**
- * ACP（Agent Client Protocol）のエージェントを動かす共通のプロバイダー。
- * Cursor（`agent acp`）と Gemini（Antigravity CLI の `agy acp`）が、CLI ごとの違い（AcpProviderSpec）だけを決めて使う。
+ * Cursor と Gemini の ACP プロバイダー。CLI ごとの違いは AcpProviderSpec に持つ。
  * 会話 = ACP のセッション（Kickoff のセッション ID = ACP の sessionId）。時点を指す分岐は ACP にメソッドがないので持たず、丸ごと写す（spec.sessionFork）だけ。使用枠は ACP の外の CLI のコマンドで読む（spec.usage の CLI だけ）。
  * モデルの一覧と / のコマンドは、ACP に聞くメソッドがないので届いたものを覚えて出す（spec.models・spec.commands の CLI だけ。acp/catalog.ts）。
  * Kickoff から始めるログイン（spec.login）がある CLI は、ブラウザでのログイン（login）を持ち、状態はログインしているかを CLI に聞いて見分ける（acp/auth.ts・loginState.ts）。
@@ -67,7 +66,6 @@ export class AcpProvider implements AgentProvider {
   /** サブスクのログインの様子の覚えと、会話を開いた・断られたときにそれを直す見張り（Kickoff から始めるログインがない CLI は null = いつもログイン済み） */
   private readonly loginState: AcpLoginState | null = null;
   private readonly loginWatch: AcpLoginWatch | null = null;
-  /** 実行の外の用事でエージェントを起こすのに要るもの */
   private readonly outside: AcpOutsideDeps;
   private readonly updates: CliUpdateCheck | null;
   /** 届いたモデルの一覧とコマンドの覚え（どちらも出さない CLI は null） */
@@ -75,6 +73,7 @@ export class AcpProvider implements AgentProvider {
   readonly login?: () => Promise<ProviderLogin>;
   readonly models?: () => Promise<ModelOption[]>;
   readonly commands?: (cwd: string) => Promise<SlashCommandOption[]>;
+  readonly isLocalCommand?: (prompt: string) => boolean;
   readonly usage?: () => Promise<ProviderUsage>;
   readonly copySession?: (sessionId: string, cwd: string) => Promise<string>;
 
@@ -104,6 +103,8 @@ export class AcpProvider implements AgentProvider {
     this.catalog = catalog;
     if (catalog && spec.models) this.models = () => catalog.models();
     if (catalog && spec.commands) this.commands = (cwd) => catalog.commands(cwd);
+    const localCommands = spec.localCommands;
+    if (localCommands) this.isLocalCommand = (prompt) => localCommands.has(prompt.trim());
     const usage = spec.usage;
     if (usage) this.usage = () => this.readUsage(usage);
     this.outside = { executable: this.executable, spawnFor: this.spawnFor, spec, baseEnv: this.baseEnv, authFor: opts.authFor };

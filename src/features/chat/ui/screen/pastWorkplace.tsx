@@ -7,7 +7,9 @@ import { workplaceBoundaries as boundariesOf, workplaceGoneText, type WorkplaceB
 import { createKeyedStore } from "@/foundation/ui/store/keyedStore";
 import { listWorkplaceFiles } from "@/foundation/ui/workplace/workplaceFiles";
 import { useKeyedStores } from "@/foundation/ui/store/useStore";
+import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { showToast } from "@/foundation/ui/kit/toast";
+import { storage } from "@/features/chat/ui/storage";
 import { chatFileLinksPort, type ChatFileSource } from "./fileLinks";
 import { memoLast } from "@/features/chat/ui/store/chatSelector";
 import { defineChatSelector } from "@/features/chat/ui/store/useChatStore";
@@ -62,19 +64,15 @@ const pastFiles = createKeyedStore<string, ProjectFiles>({
 export function PastWorkplacesProvider({
   chatId,
   current,
-  side,
-  adapt,
   children,
 }: {
   chatId: number;
   current: ChatFileSource | undefined;
-  side: boolean;
-  /** 開き方を直す（別ウィンドウ: そのときの作業場所の別ウィンドウで開く） */
-  adapt?: (links: ChatFileSource, place: { projectId: number; worktree?: string }) => ChatFileSource;
   children: ReactNode;
 }) {
   const boundaries = workplaceBoundaries.useFor(chatId);
   const { projectsById } = useProjects();
+  const [fileOpenIn] = useSetting(storage.settings.fileOpenIn);
   const stateOf = useKeyedStores(
     pastFiles,
     boundaries.map((b) => placeKey(b.from)),
@@ -84,7 +82,6 @@ export function PastWorkplacesProvider({
     if (boundaries.length === 0) return null;
     const map = new Map<number, PastPlace>();
     const port = chatFileLinksPort();
-    const adaptLinks = (links: ChatFileSource, place: { projectId: number; worktree?: string }) => (adapt ? adapt(links, place) : links);
     for (const b of boundaries) {
       const state = stateOf(placeKey(b.from));
       const worktree = b.from.worktree_path ?? undefined;
@@ -92,7 +89,7 @@ export function PastWorkplacesProvider({
       const gone = state.data === undefined && state.error !== undefined;
       const links =
         state.data && root
-          ? adaptLinks(port.sourceFor({ chatId, projectId: b.from.project_id, worktree, root, side }, state.data), { projectId: b.from.project_id, ...(worktree ? { worktree } : {}) })
+          ? port.sourceFor({ chatId, projectId: b.from.project_id, worktree, root }, state.data)
           : gone && current
             ? // そのときの作業場所がもうない: チップはいまの一覧の名前で出し、押すと開けないと知らせる
               port.goneSource(current, root, () => showToast(workplaceGoneText(b.fromLabel)))
@@ -100,7 +97,7 @@ export function PastWorkplacesProvider({
       map.set(b.id, { at: b.id - 1, links, gone });
     }
     return map;
-  }, [boundaries, stateOf, projectsById, chatId, side, current, adapt]);
+  }, [boundaries, stateOf, projectsById, chatId, current, fileOpenIn]);
   return <PastWorkplacesContext.Provider value={value}>{children}</PastWorkplacesContext.Provider>;
 }
 

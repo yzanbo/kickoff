@@ -1,5 +1,5 @@
 import "./SideChanges.css";
-import { Check, ChevronRight, FileCheck2, SquareArrowOutUpRight } from "lucide-react";
+import { ChevronRight, FileCheck2, SquareArrowOutUpRight } from "lucide-react";
 import { useRef } from "react";
 import type { GitFileChange } from "@shared/git/types";
 import { open as openTarget } from "@/foundation/ui/navigation/open";
@@ -12,20 +12,20 @@ import { useChatFileLinks } from "@/features/chat/ui";
 import { WorkplaceProvider } from "@/foundation/ui/workplace/workplaceContext";
 import { DiffLayoutToggle } from "@/foundation/ui/diff/DiffLayoutToggle";
 import { GIT_CHANGE_LABELS } from "@shared/git/labels";
-import { DiffView, useFileDiff } from "./DiffView";
+import { DiffView } from "./DiffView";
 import { FileIcon } from "@/foundation/ui/code/FileIcon";
 import { changedFiles } from "@/features/git/ui/changes/changeGroups";
-import { useViewedFiles, type ViewedFiles } from "@/features/git/ui/diff/useViewedFiles";
 import { DiffStack, type StackFold } from "@/features/git/ui/diff/DiffStack";
 import { useGitStatus } from "./useGitStatus";
-import { useProjects, GitInitNotice } from "@/features/projects/ui";
-import { useCodeMenu } from "@/features/files/ui";
-import { PopOutTabButton } from "@/features/panel/ui";
+import { useIsCommonProject, useProjects, GitInitNotice } from "@/features/projects/ui";
+import { resolveSideEditorOpener, useCodeMenu } from "@/features/files/ui";
 
 interface Props {
   projectId: number;
   /** チャットの作業場所のワークツリーのフォルダ（本体ならなし） */
   worktree?: string;
+  /** 共通のチャットから開いた別ウィンドウか（ツールパネルのファイルへ開くボタンを出さない） */
+  noDock?: number;
   /** 移るファイル（作業場所からの相対パス） */
   focus?: string;
   /** 移るように頼んだ時刻（同じファイルを押し直しても移る） */
@@ -33,9 +33,9 @@ interface Props {
 }
 
 /**
- * チャットの画面の右の欄の「変更」: チャットの作業場所のコミットしていない変更のあるファイルを、上に一覧、下に差分を縦に並べて出す。
+ * 変更の別ウィンドウの「変更」: 作業場所のコミットしていない変更のあるファイルを、上に一覧、下に差分を縦に並べて出す。
  * 押したファイル（focus）の位置へ移る。ファイルごとに畳め、一覧を押すとそのファイルへ移る。差分はファイルの画面と同じ（DiffView。表示のしかたも共通）。
- * チャットが動いた・ウィンドウに戻ったら取り直す（useGitStatus）
+ * ウィンドウに戻ったら取り直す（useGitStatus）
  */
 export function SideChanges(props: Props) {
   return (
@@ -45,14 +45,12 @@ export function SideChanges(props: Props) {
   );
 }
 
-function ChangesStack({ projectId, worktree, focus, focusAt }: Props) {
+function ChangesStack({ projectId, worktree, noDock, focus, focusAt }: Props) {
   const git = useGitStatus({ projectId, worktree: worktree ?? null });
   // 差分の行の右クリックは「メインのチャット」に足すメニュー（パスは作業場所のフルパス）
   const { projectsById } = useProjects();
   const codeMenu = useCodeMenu({ projectId, dir: worktree ?? projectsById.get(projectId)?.repo_path });
   const files = changedFiles(git.status).map(({ file, staged }) => ({ path: file.path, file, staged }));
-  // 確認済みにしたファイル（作業場所ごとに覚える。もう変更のないファイルの印は外す）
-  const viewed = useViewedFiles(`${projectId}:${worktree ?? ""}`, git.status ? files.map((f) => f.path) : null);
   const scroller = useRef<HTMLDivElement>(null);
   // ファイルの右クリックのメニュー（開き方・外のアプリ・パスのコピー。チャットの画面のファイルのリンクと同じもの）
   const links = useChatFileLinks();
@@ -64,16 +62,10 @@ function ChangesStack({ projectId, worktree, focus, focusAt }: Props) {
     <div className="side-changes">
       <header className="side-changes-head bar">
         <span className="side-changes-count">{git.status ? `${files.length} 個のファイルを変更` : "読み込み中…"}</span>
-        {files.length > 0 && (
-          <span className="muted small" title="見出しの「確認済み」で、確認したファイルを畳めます（あとで変わると知らせます）">
-            確認済み {viewed.count}/{files.length}
-          </span>
-        )}
         <span className="muted small">{worktree ? "ワークツリー" : "本体"}・コミットしていない変更</span>
         <span className="spacer" />
         <DiffLayoutToggle />
         <RefreshButton label="取り直す" busy={git.refreshing} onClick={git.refresh} />
-        <PopOutTabButton />
       </header>
       <ErrorText message={git.error} className="side-changes-error" />
       <div ref={scroller} className="side-changes-body" onContextMenu={codeMenu.onContextMenu}>
@@ -101,7 +93,6 @@ function ChangesStack({ projectId, worktree, focus, focusAt }: Props) {
                     >
                       <FileIcon name={file.path} />
                       <PathParts path={file.path} nameClass="side-changes-name" dirClass="side-changes-dir" />
-                      {viewed.stateOf(file.path) === "viewed" && <Check size={12} className="side-changes-viewed" aria-label="確認済み" />}
                       <span className="change-kind side-changes-kind" data-kind={file.kind}>
                         {GIT_CHANGE_LABELS[file.kind]}
                       </span>
@@ -110,7 +101,7 @@ function ChangesStack({ projectId, worktree, focus, focusAt }: Props) {
                 ))}
               </ul>
             )}
-            section={({ file, staged }, fold) => <ChangeSection projectId={projectId} worktree={worktree} file={file} staged={staged} version={git.version} fold={fold} viewed={viewed} />}
+            section={({ file, staged }, fold) => <ChangeSection projectId={projectId} worktree={worktree} noDock={noDock} file={file} staged={staged} version={git.version} fold={fold} />}
           />
         )}
       </div>
@@ -119,28 +110,34 @@ function ChangesStack({ projectId, worktree, focus, focusAt }: Props) {
   );
 }
 
-/**
- * 1 つのファイルの見出し（開閉・名前・変更の種類・確認済み・エディタで開く）と差分。確認済みのファイルは畳んでいても差分を読み（確認したあとで変わったかを見るため）、
- * 開いていれば同じものを出す。確認済みは確認したときの差分の指紋と比べ、変わっていれば「確認後に変更」と出して開く
- */
-function ChangeSection({ projectId, worktree, file, staged, version, fold, viewed }: { projectId: number; worktree?: string; file: GitFileChange; staged: boolean; version: number; fold: StackFold; viewed: ViewedFiles }) {
-  const state = viewed.stateOf(file.path);
-  // 差分を読むのは、開いている・確認済みの印がある（あとで変わったかを見る）ファイルだけ（畳んだファイルが多くても、取り直すたびに全部は読まない）
-  const source = useFileDiff({ projectId, file, staged, version, active: state !== "none" || (fold.override ?? fold.byDefault), onLoad: (diff) => viewed.noteDiff(file.path, diff) });
-  const fingerprint = viewed.fingerprintOf(file.path);
-  const open = fold.override ?? (state === "viewed" ? false : fold.byDefault || state === "changed");
+/** 1 つのファイルの見出し（開閉・名前・変更の種類・ツールパネルのファイルで開く）と差分 */
+function ChangeSection({
+  projectId,
+  worktree,
+  noDock,
+  file,
+  staged,
+  version,
+  fold,
+}: {
+  projectId: number;
+  worktree?: string;
+  noDock?: number;
+  file: GitFileChange;
+  staged: boolean;
+  version: number;
+  fold: StackFold;
+}) {
+  const open = fold.override ?? fold.byDefault;
   const links = useChatFileLinks();
-  const openInEditor = () => (links ? links.openInEditor?.({ path: file.path }) : openTarget({ kind: "file", projectId, path: file.path, worktree }));
-  const mark = (on: boolean) => {
-    if (on) {
-      viewed.mark(file.path);
-      // 確認したファイルは畳む（決まりに戻すので、あとで変わったらまた開く）
-      fold.reset();
-    } else {
-      viewed.unmark(file.path);
-      fold.set(true);
-    }
-  };
+  const common = useIsCommonProject(projectId);
+  // 共通のチャット（noDock）にはツールパネルのファイルがないため、リンクの読込中もボタンとフォールバックを出さない
+  const openInEditor = resolveSideEditorOpener({
+    links,
+    common,
+    noDock,
+    fallback: (ref) => openTarget({ kind: "file", projectId, path: ref.path, worktree }),
+  });
   return (
     // data-quote-path: 差分の行を選んでチャットに足すとき（useCodeMenu・SideSelectionAttach）に読む
     <section className="side-change" data-change-path={file.path} data-quote-path={file.path}>
@@ -153,23 +150,9 @@ function ChangeSection({ projectId, worktree, file, staged, version, fold, viewe
             {GIT_CHANGE_LABELS[file.kind]}・{staged ? "ステージ済み" : "未ステージ"}
           </span>
         </button>
-        {state === "changed" && (
-          <span className="side-change-changed" title="確認済みにしたあとで、このファイルの差分が変わりました">
-            確認後に変更
-          </span>
-        )}
-        <label
-          className={cx("side-change-viewed", state === "viewed" && "on")}
-          title={
-            state === "viewed" ? "確認済みを外す" : fingerprint === undefined ? "差分を開くと、確認済みにできます" : "確認済みにする（差分を畳み、あとで変わったら知らせます）"
-          }
-        >
-          <input type="checkbox" checked={state === "viewed"} disabled={fingerprint === undefined} onChange={(e) => mark(e.target.checked)} />
-          確認済み
-        </label>
-        <IconButton icon={SquareArrowOutUpRight} iconSize={13} label="ツールパネルのファイルで開く" onClick={openInEditor} />
+        {openInEditor && <IconButton icon={SquareArrowOutUpRight} iconSize={13} label="ツールパネルのファイルで開く" onClick={() => openInEditor({ path: file.path })} />}
       </div>
-      {open && <DiffView projectId={projectId} file={file} staged={staged} version={version} bare source={source} />}
+      {open && <DiffView projectId={projectId} file={file} staged={staged} version={version} bare />}
     </section>
   );
 }

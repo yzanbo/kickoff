@@ -140,7 +140,7 @@ scripts/  docs/    道具と文書
 | 拡張点 | 持ち主 | 登録するもの |
 |---|---|---|
 | `panelTabs`・`panelSurfaces` | `panel` | タブの種類・欄 |
-| `projectViews`・`allViews`・`projectHeaderStats` | `projects` | プロジェクトの画面（真ん中・ツールパネル・右の欄）・「全」の画面 |
+| `projectViews`・`allViews`・`projectHeaderStats` | `projects` | 画面（真ん中・ツールパネル）・「全」の画面 |
 | `commands` | 土台 `commands` | コマンド（⌘K・ショートカット・キーの表示） |
 | `paletteSources` | `palette` | ⌘K で探す対象 |
 | `settingsSections`・`settingsItems` | `settings` | 設定の節と項目 |
@@ -241,11 +241,12 @@ scripts/  docs/    道具と文書
 | タブの入れ物 | `Panel`・`panelTabs` | パネル・ツールパネル・下のパネル |
 | 欄 | `panelSurfaces`・`surface` | 入れ物の置き場所（DB の場所は `scope`） |
 | チャットの置き場所 | `ChatHost`・`ChatScreen` | タブ・右の欄・別ウィンドウの違いを 1 つの値に |
-| ツールパネル | `ToolPanel`・`ToolView`・`openToolView` | 上下左右に置ける欄 |
+| いま見ているチャット | `ViewingChatContext`・`useViewingChat` | ツールパネルが足す先 |
+| ツールパネル | `ToolPanel`・`ToolView`・`openToolView` | 上下左右の欄 |
 | ツールバー | `ToolBar` | 中身を選ぶアイコンの列 |
 | プロジェクトの画面 | `projectViews` | ボード・チャット・ツールパネル |
-| アイコン（印） | `ProjectMark`・`ProjectIconKind` | プロジェクトの頭文字（null）・文字・画像 |
-| チップ / バッジ | `AttachmentChip` / `RunSpecBadge` | 押せる・外せるラベル / 見るだけの表示（形は `Tag`） |
+| 印 | `ProjectMark`・`ProjectIconKind` | 頭文字（null）・文字・画像 |
+| チップ / バッジ | `AttachmentChip` / `RunSpecBadge` | 押せる・外せるラベル / 見るだけ（`Tag`） |
 | メインウィンドウ / 別ウィンドウ | `popoutKinds`・`PopoutApp` | |
 | 開く | `open`・`OpenTarget`・`openTargets` | 行き先の表 |
 | 登録先 / 拡張点 | `addTurnContributor` / `definePoint` | 上が登録する所 / その画面の仕組み |

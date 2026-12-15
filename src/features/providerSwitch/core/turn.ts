@@ -18,10 +18,12 @@ export function providerHandoffTurnParts(d: { store: SwitchStore; uploads?: Uplo
   return {
     name: "providerSwitch",
     order: 40,
-    contribute({ chat, request, signal, perTurn, record }) {
+    contribute({ chat, request, signal, perTurn, record, localCommand }) {
+      if (localCommand && request.claimedHandoffEventId === undefined) return null;
       const turn = perTurn<HandoffTurn>(HANDOFF_KEY, () => ({ handoff: store.chatProviderHandoffs.get(chat.id), claimed: false }));
       const { handoff } = turn;
       if (!handoff) return null;
+      if (localCommand) throw new Error("引き継ぎを再送するには、通常の指示を送ってください");
       const claimedEventId = request.claimedHandoffEventId;
       if (request.compact || (handoff.state !== "ready" && !(handoff.state === "sending" && handoff.eventId === claimedEventId)) || handoff.provider !== chat.provider) throw new Error("AI の引き継ぎを確認するまで、この操作はできません");
       return {
@@ -49,7 +51,8 @@ export function providerHandoffTurnParts(d: { store: SwitchStore; uploads?: Uplo
         },
       };
     },
-    async afterTurn({ chatId, request, status, sessionId, error, perTurn }) {
+    async afterTurn({ chatId, request, status, sessionId, error, perTurn, localCommand }) {
+      if (localCommand && request.claimedHandoffEventId === undefined) return;
       // 集める前に失敗・中断したときは、始めたときの保留を読む（送信中の印はまだ取っていない）
       const { handoff, claimed } = perTurn<HandoffTurn>(HANDOFF_KEY, () => ({ handoff: store.chatProviderHandoffs.get(chatId), claimed: false }));
       if (!handoff) return;

@@ -17,12 +17,13 @@ export function chatTurnParts(deps: RunnerDeps, runtime: ChatRun): TurnContribut
   return {
     name: "chat",
     order: 30,
-    contribute({ chat, project, cwd, kind, perTurn }) {
+    contribute({ chat, project, cwd, kind, localCommand, perTurn }) {
       // 次に送るものに一度だけ添える知らせ（利用者が作業場所を移す予約を取り消したときなど）。手で圧縮する実行には添えず、取り出したら外す
-      const note = kind === "compact" ? null : runtime.pendingNote;
-      if (kind !== "compact") runtime.pendingNote = null;
+      const sendsContext = kind !== "compact" && !localCommand;
+      const note = sendsContext ? runtime.pendingNote : null;
+      if (sendsContext) runtime.pendingNote = null;
       // 記録で引き継ぐ文（巻き戻し・分岐・子チャット・作業場所を移したので新しい会話にした AI）。新しい会話で作業が最後まで終わるまで送るたびに添える（手での圧縮には添えない）
-      const handoff = kind === "compact" ? null : deps.store.events.pendingTranscriptHandoff(chat.id);
+      const handoff = sendsContext ? deps.store.events.pendingTranscriptHandoff(chat.id) : null;
       const references = referenceSection(project);
       // 共通のチャット（ノートのチャットはノートの横で話すので除く）には、利用者のプロジェクトの名前を伝える（送るたびに引き直す。一覧は notes・guard と同じもの）
       const common = isCommonProject(project);

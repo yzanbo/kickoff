@@ -5,7 +5,7 @@ import type { ProviderCallbacks, ProviderTurnParams } from "@/features/ai/core/p
 import type { ProviderId } from "@shared/settings/types";
 import type { UpdatableCli } from "@shared/ai/cliUpdates";
 import type { SessionResponse, ToolCall } from "./protocol";
-import type { AcpPlanFile, AcpSubagentCall } from "./delegation";
+import type { AcpPlanFile, AcpSubagentCall, AcpSubagentTracker } from "./delegation";
 import type { AcpUsageSpec } from "./usage";
 
 /** Kickoff から始めるログイン（サブスク。acp/auth.ts） */
@@ -63,12 +63,22 @@ export interface AcpAgentSpec {
    * 省けば預かって、いまの指示が終わってから送る
    */
   steer?: boolean;
+  /** 文脈を添えずに送るコマンドと、モデルを呼ばずに処理できる最初の CLI バージョン */
+  localCommands?: ReadonlyMap<string, string>;
   /** システムプロンプトに足す文を、標準の systemPrompt の代わりに渡す CLI 独自の _meta（新しい会話と続きの両方で渡す） */
   systemPromptMeta?(text: string): Record<string, unknown>;
   /** 続ける会話がもうないと答えた失敗か（session/resume・session/load の失敗。AI を替えて続ける・作業場所を移すの戻り道が新しい会話に替える） */
   sessionMissing?(error: unknown): boolean;
   /** サブエージェントを起動するツールの呼び出しか（あれば Agent の形の 1 行にし、ほかの会話から届いたツールをその下に出す。違えば null） */
   subagentOf?(call: ToolCall): AcpSubagentCall | null;
+  /** サブエージェントの個体（会話 ID）と実行モデル・深さをローカル実行記録から補う係を作る（ACP に流れない CLI だけ） */
+  createSubagentTracker?(ctx: {
+    sessionId: string;
+    env: Record<string, string | undefined>;
+    knownModels: () => readonly string[];
+    cb: Pick<ProviderCallbacks, "emit">;
+    onLinked: (subSessionId: string, toolCallId: string) => void;
+  }): AcpSubagentTracker;
   /** 計画モードで書いた計画の文書か（あれば、計画モードの作業の終わりに ExitPlanMode の形で出す。違えば null。cwd は作業フォルダ） */
   planFileOf?(call: ToolCall, cwd: string): AcpPlanFile | null;
   /** ツールの呼び出しから ToDo 一覧を拾う（違えば null） */

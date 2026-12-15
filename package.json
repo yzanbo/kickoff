@@ -21,12 +21,13 @@
     "icon": "node scripts/build-icon.mjs",
     "postinstall": "chmod +x node_modules/node-pty/prebuilds/darwin-*/spawn-helper && node scripts/dev-app-identity.mjs && node scripts/install-git-hooks.mjs",
     "test:db": "node scripts/test-db.mjs",
+    "probe:mcp": "node scripts/probe-mcp.mjs",
     "knip": "knip",
     "mobile:typecheck": "npm --prefix mobile run typecheck"
   },
   "description": "Claude Agent SDK で要件定義〜実装〜テスト〜デプロイを一元管理するローカルアプリ",
   "dependencies": {
-    "@anthropic-ai/claude-agent-sdk": "^0.3.346",
+    "@anthropic-ai/claude-agent-sdk": "^0.3.347",
     "@github/copilot-sdk": "^1.0.34",
     "@hono/node-server": "^2.1.5",
     "@modelcontextprotocol/sdk": "^1.32.2",

@@ -15,7 +15,9 @@ import { fileURLToPath } from "node:url";
 import { CLI_INSTALLS, cliInstallOf, cliLatestOf, compareVersions, parseCliVersion } from "../src/shared/ai/cliUpdates.ts";
 
 const SDK = "@anthropic-ai/claude-agent-sdk";
-/** agy の確かめた版を書いたファイル（リポジトリからの場所。TESTED_VERSION の行を読む） */
+/** 確かめた版（TESTED_VERSION）を書いたファイル（リポジトリからの場所） */
+const CLAUDE_TESTED_FILE = path.join("src", "features", "ai", "core", "providers", "claude", "wire.ts");
+const CODEX_TESTED_FILE = path.join("src", "features", "ai", "core", "providers", "codex", "protocol.ts");
 const AGY_TESTED_FILE = path.join("src", "features", "ai", "core", "providers", "gemini", "provider.ts");
 const CLAUDE_LATEST_URL = `https://registry.npmjs.org/${SDK}/latest`;
 const FETCH_TIMEOUT_MS = 3000;
@@ -47,20 +49,21 @@ export function hookContext(agent, local, latest, command = null, source = null)
   if (agent === "claude") {
     return (
       `Kickoff の Claude Code に新しい版が出ています（いま ${local} → 最新 ${latest}）。` +
-      "返答の最初に利用者へ短く知らせ、上げるかは利用者に任せてください（上げるときは package.json の @anthropic-ai/claude-agent-sdk を上げる）。"
+      "返答の最初に利用者へ短く知らせ、上げるかは利用者に任せてください（上げるときは package.json の @anthropic-ai/claude-agent-sdk を上げて `npm install` し、" +
+      `砂場外で \`npm run probe:mcp -- claude\` と開発版チャット確認を行い、${CLAUDE_TESTED_FILE} の TESTED_VERSION を直す）。`
     );
   }
   if (agent === "agy") {
     return (
       `Gemini の Antigravity CLI（agy）に、Kickoff で確かめた版より新しい版が出ています（確かめた ${local} → 最新 ${latest}）。` +
       `返答の最初に利用者へ短く知らせ、上げるかは利用者に任せてください（上げるときは \`${command}\` を前後に何も付けずに単独で流す。` +
-      `上げたら開発版で Gemini のチャットを 1 回動かし、ACP のやり取りが変わっていないか確かめてから ${AGY_TESTED_FILE} の TESTED_VERSION を直す）。`
+      `上げたら砂場外で \`npm run probe:mcp -- agy\` と開発版チャット確認を行い、ACP のやり取りが変わっていないか確かめてから ${AGY_TESTED_FILE} の TESTED_VERSION を直す）。`
     );
   }
   return (
     `Codex に新しい版が出ています（いま ${local} → 最新 ${latest}。${source}）。` +
     `返答の最初に利用者へ短く知らせ、上げるかは利用者に任せてください（上げるときは \`${command}\` を前後に何も付けずに単独で流す。` +
-    "上げたら開発版で Codex のチャットを 1 回動かし、app-server とのやり取りが変わっていないか確かめる）。"
+    `上げたら砂場外で \`npm run probe:mcp -- codex\` と開発版チャット確認を行い、app-server とのやり取りが変わっていないか確かめてから ${CODEX_TESTED_FILE} の TESTED_VERSION を直す）。`
   );
 }
 

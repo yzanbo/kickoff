@@ -3,7 +3,7 @@
 プロジェクトの画面を開く欄とツールバー（置く辺は設定 `toolPanelPosition`。全体で 1 つ）。受け入れ: `docs/features.md` の `LST-074`〜`LST-083`・`LST-090`・`LST-093`・`LST-104`。
 
 ## 地図
-- `ToolPanel.tsx`（欄）・`ToolBar.tsx`・`ToolViewBody.tsx`（中身 1 つ）・`PopoutToolPanel.tsx`（ツールパネルの別ウィンドウ）・`PopoutProjectView.tsx`（画面だけの別ウィンドウ。開く `viewWindow.ts`）
+- `ToolPanel.tsx`（欄・`TOOL_PANEL_SCOPE_SELECTOR`）・`ToolBar.tsx`・`ToolViewBody.tsx`（`InToolPanelContext` の `useInToolPanel`）・`PopoutToolPanel.tsx`・`PopoutProjectView.tsx`（`viewWindow.ts`）
 - 見ている画面 `toolView.ts`・作業場所 `useToolPanelWorktree.ts`・並び `useToolBarOrder.ts`・出す辺 `toolPanelLayoutModel.ts`・キー `toolViewKeys.ts`・⌘K の画面の行の決まりと開き方 `viewRowOpeners`（`toolBarViews.ts`。`ToolBar` と同じ計算は `toolBarViewsModel.ts`）
 - 1 件を開く頼み: 形と作る関数 `toolViewRequest.ts`・覚える所と `openToolView`（`toolViewOpenRequests.ts`）・別ウィンドウへ届ける `toolViewDelivery.ts`
 - ⌘K のウィンドウのプロジェクト `useWindowProject`・`useWindowProjectId`・ツールパネルを描くか `drawsToolPanel`・ツールパネルの作業場所を聞く `toolPanelWorktreeAsk.ts`
@@ -17,7 +17,7 @@
 - 作業場所にあるものは、どの種類も頼みの `worktree` に持つ。作業場所に付く画面は先にそこへ切り替えてから渡す（確かめは `ProjectViewHost`。ほかの作業場所のものを開かない）。切り替えるだけの頼みは `workplace`。
 - 別ウィンドウへは知らせ `toolViewOpenRequest` で送り、読み込み中で受けられなかった頼みは、開いた知らせ `toolViewReady` で送り直す（20 秒まで）。URL には入れない（別ウィンドウはルートごとに 1 つで使い回すため）。
 - 画面だけの別ウィンドウはプロジェクトと画面ごとに 1 つ。⌘K の ⌘↵ で開いても、本体のツールパネルの画面・作業場所は変えない（作業場所はウィンドウごと）。
-- 中身には見せているか（`visible`。閉じた欄・裏の画面は false）を渡す。最近開いたものに数えるのは見せている間だけ。
+- `ToolViewContent` が `InToolPanelContext` を入れる（ツールパネル・別ウィンドウ共通）。`visible` が真の間だけ最近開いたものに数える。
 
 ## 落とし穴
 - 作業場所に付く画面の頼みは、受け取った中身の部品より後にツールパネルが片付ける。中身は受けたら覚えておき、読み終えてから使う（`usePendingRequest`）。

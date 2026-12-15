@@ -43,6 +43,8 @@ export interface SubagentInfo {
   tool_use_id?: string;
   description: string;
   subagent_type?: string;
+  /** 実際に動いたモデル（起動の知らせなどで AI が知らせたもの） */
+  model?: string;
   status: "running" | "completed" | "failed" | "stopped";
   tokens?: number;
   tool_uses?: number;

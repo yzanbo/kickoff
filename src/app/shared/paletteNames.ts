@@ -19,6 +19,7 @@ import { NOTIFICATIONS_SETTINGS_NAMES } from "@shared/notifications/settingsName
 import { CONVERSATION_SETTINGS_NAMES } from "@shared/conversation/settingsNames";
 import { CHAT_LIST_SETTINGS_NAMES } from "@shared/chatList/settingsNames";
 import { CHAT_PANEL_SETTINGS_NAMES } from "@shared/chatPanel/settingsNames";
+import { FILES_SETTINGS_NAMES } from "@shared/files/settingsNames";
 import { GITHUB_SETTINGS_NAMES } from "@shared/github/settingsNames";
 import { NOTES_SETTINGS_NAMES } from "@shared/notes/settingsNames";
 import { TASKS_SETTINGS_NAMES } from "@shared/tasks/settingsNames";
@@ -59,6 +60,7 @@ const SETTINGS_NAMES: readonly FeatureSettingsNames[] = [
   CONVERSATION_SETTINGS_NAMES,
   CHAT_LIST_SETTINGS_NAMES,
   CHAT_PANEL_SETTINGS_NAMES,
+  FILES_SETTINGS_NAMES,
   GITHUB_SETTINGS_NAMES,
   NOTES_SETTINGS_NAMES,
   TASKS_SETTINGS_NAMES,

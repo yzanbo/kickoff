@@ -148,7 +148,7 @@
 |---|---|---|---|
 | LST-059 | チャットの右の欄にタブを開く | chatPanel | M |
 | LST-060 | 右の欄のタブの中を探す | chatPanel | M |
-| LST-061 | 右の欄のタブを別ウィンドウで開く | app | M |
+| LST-061 | 右の欄のタブ（子チャット・サブエージェント・ノート）を別ウィンドウで開いて右の欄に戻し、ファイル・変更の別ウィンドウをツールパネルに戻す | app | M |
 | LST-062 | 別ウィンドウから元のチャットへ足す | 土台:ui | M |
 | LST-063 | タブを外へドラッグして別ウィンドウで開く | panel | T:tabDragOut |
 | LST-064 | チャットのパネルのチャットを別ウィンドウ（タブの列つき）で開く | panel | T:tabTransfer |
@@ -192,7 +192,7 @@
 | LST-078 | ファイル・検索・変更・履歴がチャットの作業場所に付く（タブは作業場所ごと） | projects | M |
 | LST-079 | ツールパネルを別ウィンドウへ移し元のツールバーで中身を替える | projects | M |
 | LST-080 | ほかから開く画面・ファイル・ノートはツールパネルで開く（別ウィンドウならそこ） | projects | M |
-| LST-081 | チャットの右の欄の「＋ ▾」は新しい子チャット・子チャット・サブエージェント・ノート（メインのウィンドウと別ウィンドウで同じ。プロジェクトの画面はツールパネル・開いたタブは閉じるまで残る） | chatPanel | M |
+| LST-081 | チャットの右の欄の「＋ ▾」は新しい子チャット・子チャット・サブエージェント・ノート（メインのウィンドウと別ウィンドウで同じ。プロジェクトの画面はツールパネル） | chatPanel | M |
 | LST-082 | ツールバーの「変更」に変更のあるファイルの数 | projects | M |
 | LST-083 | ツールバーの ⌘クリック・右クリックで別ウィンドウ | projects | M |
 
@@ -231,7 +231,7 @@
 | CHT-024 | 読む・検索・編集の中身を見やすく出す | conversation | M |
 | CHT-025 | ツールの結果の画像を出す（一部） | conversation | M |
 | CHT-026 | 作業ごとの変更カード（ファイル・行数） | conversation | M |
-| CHT-027 | 返答のファイルを押して開く | files | M |
+| CHT-027 | 返答のファイルを押して設定の場所（ツールパネル / 別ウィンドウ）に開く | files | M |
 | CHT-028 | ファイルの右クリック（外で開く・コピー） | files | M |
 | CHT-062 | 断られたツールと一緒に止まったツールは「実行されませんでした」 | ai | T:acp/provider |
 | CHT-029 | 作業中の行（段階の文と経過時間） | conversation | M |
@@ -297,7 +297,7 @@
 | RUN-013 | AI ごとのセッションを持ち前の AI に戻したら続きから | chat | T:chatProviderSessions |
 | RUN-014 | 引き継ぎに失敗したら元の指示を残して直す | providerSwitch | M |
 | RUN-015 | その AI にない機能を理由付きで押せない形にする | ai | T:routes.providerAuth |
-| RUN-064 | Gemini のモデル・深さ・/ のコマンドは agy の選択肢から。/compact の圧縮にも区切り | ai | T:acp/catalog,compact |
+| RUN-064 | Gemini のモデル・深さ・/ のコマンドは agy の選択肢から。/compact の圧縮にも区切り。/usage は文脈を添えずに実行 | ai | T:acp/catalog,gemini/catalog,compact |
 
 ### 作業中・承認と質問
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -368,6 +368,7 @@
 | RUN-060 | GitHub Copilot で動かす（一部） | ai | T:copilot/provider |
 | RUN-061 | Gemini（Antigravity。agy のログインか API キー）・Cursor（一部）で動かす | ai | T:acp/provider,gemini/provider,gemini/rules |
 | RUN-069 | 指示に添える家系・タスクの文脈は、変わった・別のセッション・圧縮か消去のあとだけ添え直す（手での圧縮には添えない） | chat | T:standing,runnerProviderSwitch,tasks/turnParts |
+| RUN-070 | チャットの制限（コマンドの砂場・編集先）を途中や送る前に Mac から個別に切り替え、次の送信から反映して AI へ知らせる（外部端末は 403） | chat | T:routes.restrictions,routes.createRestrictions,restrictionTurns,chatRestrictionsModel,M |
 
 ## SUB サブエージェント・子チャット
 
@@ -412,7 +413,7 @@
 | ATT-004 | 添付を 1 行にまとめて見せる | attachments | M |
 | ATT-005 | ほかのチャットを参照して添える | composer | M |
 | ATT-006 | 選んだ文を引用でチャット欄に足す | conversation | M |
-| ATT-007 | 右の欄・別ウィンドウから足す | composer | M |
+| ATT-007 | 右の欄・別ウィンドウ・ツールパネルから足す（いま見ているチャット・ノートのチャット・新しいチャット） | composer | M |
 | ATT-008 | 押した時点の中身をチップにして渡す | attachments | T:uploads |
 | ATT-009 | 渡し先を選ぶ | attachments | M |
 | ATT-010 | 定型文の列から定型文を入れる・すぐ送る | snippets | M |
@@ -527,7 +528,7 @@
 | TSK-004 | タスク候補・フォルダの行の「＋」と右クリックで入れる（空でも行を出す）・フォルダを作る・名前を変える・消す（中の候補ごとゴミ箱）。候補の完了・取消・戻す・ゴミ箱 | tasks | T:tasks/routes,routes.candidateFolders,boardModel,M |
 | TSK-005 | 候補をタスク化する（次の番号のフォルダへ .md を移す） | tasks | T:tasks/routes,M |
 | TSK-006 | ツールパネルで開いた 1 件を覚える（欄はファイル・GitHub・参考資料・チャット・ステップ・レビュー指摘・記録の順） | tasks | M |
-| TSK-007 | 状態を移す（9 つ。実行中を実装中とし、レビュー指摘修正中を追加。実行待ち・完了は確かめる。完了は人だけ・初回レビュー待ちか確認待ちから。修正後のレビュー待ちと未対応指摘ありは完了を拒否。取消の理由・戻す・アーカイブ・ワークツリーを消す） | tasks | T:tasks/routes,routes.reviews,tasks/routes.chats,taskStateModel,M |
+| TSK-007 | 状態を移す（9 つ。実装中・レビュー指摘修正中を含む。実行待ち・完了は確認。完了は人だけで修正後の再レビュー未完了・未対応指摘は拒否。取消理由・戻す・アーカイブ・ワークツリー削除） | tasks | T:tasks/routes,routes.reviews,tasks/routes.chats,taskStateModel,M |
 | TSK-008 | ステップ（チェックと誰がいつ・直す・消す・並べ替え・足す・全部済むと知らせ） | tasks | T:tasks/routes,M |
 | TSK-009 | 参考資料（ノート・タスク（ほかのプロジェクトも）・ファイル・URL・チャット。理由のメモ・押して開く・落として足す・ない先は見つからない） | tasks | T:tasks/routes,routes.refs,refModel,refDropModel,M |
 | TSK-010 | フォルダの中を木で見て開く | tasks | T:fileTreeModel,M |
@@ -558,16 +559,16 @@
 | TSK-035 | 確認待ちの 1 件の画面に、いちばん新しい「レビュー N.md」を開く行 | tasks | T:fileTreeModel,tasks/names,M |
 | TSK-036 | AI が人の番へ移した作業の完了の通知に「タスク 0095 はレビュー待ちです」（Mac だけ） | tasks | T:turnNotes,notifications/routes |
 | TSK-037 | ステップは回ごとに実行・レビューの 2 つのリスト（直しで戻すと空の新しい回・前の回はたたむ・進みはいまの回。レビューのリストは AI が聞かずに書く） | tasks | T:tasks/steps,routes.rounds,taskStepsModel,tasks/tools,M |
-| TSK-038 | 実装中・レビュー中・レビュー指摘修正中のタスクに進みのバー（一覧は行の下の端・1 件の画面はステップ欄またはレビュー指摘欄の見出しの下。数は残す） | tasks | T:tasks/steps,M |
+| TSK-038 | 実装中・レビュー中・レビュー指摘修正中に進みバー（一覧行下端・詳細はステップ/指摘見出し下。数維持） | tasks | T:tasks/steps,M |
 | TSK-039 | 一覧の行を状態の小見出しへ落として移す（流れでつながる先だけ・ほかは薄く。実行待ち・完了・取消は確かめる。運ぶ間は空の状態・たたんだ見出しへも） | tasks | T:stateDropModel,taskStateModel,M |
 | TSK-040 | 1 件の画面の「＋」・一覧の行の右クリックの「新しいチャット」（入力欄が空のタブ。送ると最初の作業の前に直につなぐ・状態は移さない） | tasks | T:routes.start,newChatDrafts,M |
 | TSK-041 | AI に頼んで作ったタスク（create_task。候補からも）にそのチャットをつなぐ（ほかのタスクにつながっていれば、つなぎ替えの確かめのカード） | tasks | T:tools.proposals,tasks/tools |
 | TSK-042 | 「タスクを実行する」の新しいワークツリーの［✨ AI に考えてもらう］（押したときだけ軽い AI に 1 回。task/0095-英語の短い名前・使っていれば -2。失敗は知らせて欄はそのまま。聞けない AI は出さない） | tasks | T:routes.start,branches,askPrompts,taskStartModel,M |
 | TSK-043 | 候補・ファイル・参考資料のノートを資料のウィンドウにタブで開く（プロジェクトごとに 1 つ・本体より前・最後のタブを閉じると閉じる） | notes | T:docsWindowModel,M |
 | TSK-044 | 中央のチャット・右の欄の子チャットを開いたとき、表示中のツールパネル（別ウィンドウも）の同一プロジェクトの別タスク詳細を紐づくタスクへ切り替える（一覧・閉じたパネル・手動選択は保つ。ステップ追加欄の書きかけは 3 択で確認し、再移動で古い確認を閉じる） | tasks | T:chatSelectionModel,taskFollowModel,stepDrafts,askQueue,M |
-| TSK-045 | タスク詳細でステップ（実装ステップ・レビューの観点）とレビュー指摘を別欄に分け、完了したレビュー回数・各回履歴・再指摘経緯・過去のレビュー資料を表示し、欄・回・リスト・各行の開閉を独立保存する | tasks | T:tasks/reviews,db/reviews,taskFoldKeys,taskReviewsModel,taskStepsModel,migrations.v21,M |
-| TSK-046 | 確認待ちで未対応の指摘を選んで「レビュー指摘修正中」へ移し（レビュー時の作業場所を引き継ぎ、使えない・不明なら利用者が選ぶ）、選んだ指摘だけを修正してレビュー待ちへ戻し再レビューを経て確認待ちへ進む | tasks | T:tasks/flow,routes.reviews,routes.imports,taskStartModel,M |
-| TSK-047 | タスク詳細の「GitHub」欄で複数の PR・Issue を URL から紐づけ・解除する（URL 正規化と重複防止、連携先一致かつ接続可なら Kickoff の GitHub で開き、それ以外や個別取得エラー時は保存 URL を開く。控えから復元する） | tasks | T:tasks/githubLinks,routes.githubLinks,taskGitHubModel,migrations.v22,M |
+| TSK-045 | 詳細でステップ（実装・観点）と指摘を別欄化し完了回数・履歴・経緯・過去資料を表示、欄・回・リスト・行の開閉を独立保存 | tasks | T:tasks/reviews,db/reviews,taskFoldKeys,taskReviewsModel,taskStepsModel,migrations.v21,M |
+| TSK-046 | 確認待ちで未対応指摘を選び修正中へ（作業場所引継・不可/不明は選択）、対象指摘だけ直しレビュー待ち経由で再レビュー | tasks | T:tasks/flow,routes.reviews,routes.imports,taskStartModel,M |
+| TSK-047 | 「GitHub」欄で PR・Issue を複数紐づけ・解除（URL 正規化・重複防止・一致接続可はアプリ内、他は保存 URL・控え復元） | tasks | T:tasks/githubLinks,routes.githubLinks,taskGitHubModel,migrations.v22,M |
 
 ## CODE コードと Git
 
@@ -600,7 +601,7 @@
 | CODE-056 | 保存と削除の前の中身を AI の読めない置き場に残し（20 件・30 日・初めの中身）、違いを見て戻せる（このプロジェクトの削除はゴミ箱・リンクはリンクだけ消す） | aiConfig | T:aiConfig/core/snapshots,aiConfig/core/routes,aiConfig/ui/aiConfigModel,M |
 | CODE-057 | 外からの変更を見張って反映し、信頼の確かめ・AI のツール `open_ai_config` から AI の設定のタブで開く | aiConfig | T:aiConfig/core/routes,aiConfig/ui/viewDescriber,trustFileOpener,M |
 
-### 変更とコミット・右の欄
+### 変更とコミット・変更の別ウィンドウ
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | CODE-017 | 変更の一覧と差分を見る | git | E:open-diff |
@@ -609,8 +610,8 @@
 | CODE-020 | 修正・プッシュ・同期つきのコミット | git | M |
 | CODE-021 | プル・プッシュ・フェッチ | git | M |
 | CODE-022 | マージの衝突を解く | git | M |
-| CODE-023 | 右の欄で変更を見る・確認済みにする | git | M |
-| CODE-024 | 右の欄でファイルを開いて直す | files | M |
+| CODE-023 | 変更の別ウィンドウで全部の差分を並べて見る | git | M |
+| CODE-024 | ツールパネル・別ウィンドウのファイルで開いて直す | files | M |
 | CODE-026 | 差分・コードの選択をチャットに追加 | files | M |
 
 ### 履歴とブランチ・ワークツリー
@@ -686,7 +687,7 @@
 ### 木と探す・テーブル・SQL・ER 図・AI と DB
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| DB-015 | ツールパネル・チャットの右の欄・別ウィンドウで開く | database | M |
+| DB-015 | ツールパネル・DB だけの別ウィンドウ・全 DB で開く | database | M |
 | DB-016 | 木で DB・テーブル・列をたどる | database | E:db-table |
 | DB-017 | テーブルをピン留めする | database | T:dbPins |
 | DB-018 | テーブル・列を名前で探す | database | M |
@@ -714,7 +715,7 @@
 | DB-039 | AI に見せるかを接続ごとに決める | database | M |
 | DB-040 | AI の SQL を承認カードで確かめる | database | M |
 | DB-041 | AI の大きな結果を CSV に書き出す | database | T:csvExport |
-| DB-042 | AI の SQL を SQL のタブで開く | database | M |
+| DB-042 | AI の SQL をツールパネルの DB の SQL のタブで開く | database | M |
 | DB-043 | 見せない DB に AI が直接つなぐのを断る | database | T:hiddenDb |
 | DB-069 | 共通の接続は共通のチャットの AI だけが使う | database | T:aiTools,database/tools,hiddenDb |
 
@@ -797,8 +798,8 @@
 | AIT-006 | 利用者に知らせる | notifications | T:notifications/routes |
 | AIT-007 | 利用者が見ているもの（「全」の画面も）を読む | userView | M |
 | AIT-008 | AI がチャットの作業場所を移す | workplaceMove | M |
-| AIT-009 | ノート・チャット・ファイル・差分・コミットを開く | chat | T:chat/open |
-| AIT-010 | SQL のタブに SQL を入れて開く | database | T:database/tools |
+| AIT-009 | ノート・チャット・ファイル・差分・コミットを開く（ファイル・差分はツールパネル / 別ウィンドウ） | chat | T:chat/open |
+| AIT-010 | ツールパネルの DB の SQL のタブに SQL を入れて開く | database | T:database/tools |
 
 ### プロジェクト・診断・つなぎ方・表示・図
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -859,7 +860,7 @@
 | SET-001 | 設定のダイアログを開く | settings | E:settings-open |
 | SET-002 | テーマ（ダーク・ライト・システム） | 土台:ui | M |
 | SET-003 | 見出しの出し方を選ぶ | settings | M |
-| SET-004 | サブエージェント・子チャット・ノートを開く場所 | ai | M |
+| SET-004 | サブエージェント・子チャット・ノート・ファイルを開く場所 | ai | M |
 | SET-005 | 新しいチャットの AI の既定を決める | ai | T:chatDefaultsModel |
 | SET-006 | 新しいチャットの制限（コマンドの砂場・編集先）の既定を選ぶ | ai | M |
 | SET-007 | ✕ と作業中の作業場所での扱いを選ぶ | chat | M |

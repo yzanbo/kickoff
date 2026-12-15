@@ -1,6 +1,6 @@
 # タスクの画面（`features/tasks/ui`）
 
-ツールパネル・右の欄の「タスク」とチャット内の部品（確かめカード・つないだ行・右クリック）。受け入れ: `docs/features.md` の `TSK-`。
+ツールパネルの「タスク」とチャット内の部品（確かめカード・つないだ行・右クリック）。受け入れ: `docs/features.md` の `TSK-`。
 
 ## 地図
 - `TasksViewPage.tsx`: 画面（`projectViews.ts`・`openTargets.ts`）。一覧 `list/` か 1 件 `detail/`。自動切替 `useTaskChatFollow.ts`・`taskFollowModel.ts`。⌘K `paletteSource.tsx`
@@ -13,7 +13,7 @@
 - `settings/`: ⚙「タスクの頼み方」（5 種類）。`chatTaskSource.ts`・`noteTasks.ts`: タスク別・ノート連携
 
 ## 決まり
-- 開いている番号はパネル・右の欄・別ウィンドウで別に覚える。欄はファイル・GitHub・参考資料・チャット・ステップ・レビュー指摘・記録の順。
+- 開いている番号はツールパネルと別ウィンドウで別に覚える。欄はファイル・GitHub・参考資料・チャット・ステップ・レビュー指摘・記録の順。
 - ステップ・レビュー指摘・GitHub の各欄、実装/レビューの回、リスト、各行は `useFold` で独立保存する（親を閉じて戻しても子の開閉を復元）。
 - ツールパネル表示中の同一プロジェクトでチャット選択が変わると別タスク詳細へ自動切替する。ステップ追加欄に書きかけがあるときは保存・破棄・キャンセルの 3 択で確認する。
 - 候補・ファイル・参考資料のノートは資料のウィンドウへ（`openNoteFrom`）。「チャット」の「＋」は `openTaskChat`（送信で直結・状態不変）、🔗 は `ChatLinkButton`。
