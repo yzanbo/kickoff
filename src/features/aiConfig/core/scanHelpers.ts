@@ -183,7 +183,7 @@ export function walkPlaceDir(
         if (depth < OTHER_MAX_DEPTH) walk(childAbs, childRel, depth + 1);
         continue;
       }
-      if (knownAbsPaths.has(childAbs) || knownAbsPaths.has(info.realPath)) continue;
+      if (knownAbsPaths.has(childAbs) || (!info.isSymlink && knownAbsPaths.has(info.realPath))) continue;
       if (shownInDir >= OTHER_MAX_PER_DIR) {
         otherMore++;
         continue;

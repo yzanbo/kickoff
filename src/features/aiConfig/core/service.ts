@@ -279,6 +279,9 @@ export class AiConfigService {
       throw new Error(`AI の設定の一覧にないパスか、開けないファイルです: ${trimmed}`);
     }
     if (resolved.isDir) throw new Error("フォルダは開けません。ファイルを指定してください");
+    if (!resolved.exists || resolved.symlink?.broken) {
+      throw new Error(`ファイルが存在しないため開けません: ${resolved.displayPath}`);
+    }
     return { logicalPath: resolved.logicalPath, displayPath: resolved.displayPath };
   }
 

@@ -158,3 +158,32 @@ test("置き場内の .git・node_modules・*.db-wal・mcp/・.tmp/ はその他
   assert.equal(codexUser.other.some((e) => e.path.includes("/.tmp/")), false);
   assert.ok(codexUser.unmanaged.some((e) => e.display_path === "~/.codex/.tmp"));
 });
+
+test("深い階層の ③（*.lock・.git・*.sqlite・skills/synced・worktrees）を指すリンクも断る", () => {
+  const env = makeEnv();
+  const pathEnv = { homeDir: env.homeDir, workdir: env.workdir, dataDir: env.dataDir };
+
+  const lockFile = path.join(env.homeDir, ".copilot", "ide", "app.lock");
+  const gitCfg = path.join(env.homeDir, ".claude", "sub", ".git", "config");
+  const sqlite = path.join(env.homeDir, ".codex", "sub", "data.sqlite");
+  const synced = path.join(env.homeDir, ".claude", "skills", "synced", "s.md");
+  const wtFile = path.join(env.workdir, ".claude", "worktrees", "wt1", "settings.json");
+  for (const p of [lockFile, gitCfg, sqlite, synced, wtFile]) {
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    fs.writeFileSync(p, "x");
+  }
+
+  fs.mkdirSync(path.join(env.workdir, ".claude"), { recursive: true });
+  const linkTargets = [
+    ["l1.json", lockFile],
+    ["l2.json", gitCfg],
+    ["l3.json", sqlite],
+    ["l4.md", synced],
+    ["l5.json", wtFile],
+  ] as const;
+  for (const [name, target] of linkTargets) {
+    const lp = path.join(env.workdir, ".claude", name);
+    fs.symlinkSync(target, lp);
+    assert.equal(evaluateLinkPolicy(lp, "project", pathEnv).allowed, false, `${name} should be denied`);
+  }
+});

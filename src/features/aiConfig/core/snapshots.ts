@@ -61,17 +61,21 @@ export class AiConfigSnapshotStore {
     await fsp.writeFile(this.linksFile, JSON.stringify(links, null, 2), "utf8");
   }
 
-  /** 実体パスの写しが 1 件以上あるか（同期で一覧組み立てから呼ぶ） */
+  /** 実体パスの有効な写しが 1 件以上あるか（同期で一覧組み立てから呼ぶ） */
   hasSnapshot(realPath: string): boolean {
-    const meta = this.readMeta(this.entryDir(realPath));
-    return meta !== null && (meta.initial !== null || meta.saved.length > 0 || meta.deleted !== null);
+    return this.list(realPath).length > 0;
+  }
+
+  /** 消したリンクの記録を返す（期限切れなら null） */
+  rememberedLinkRecord(linkAbsPath: string): RememberedLink | null {
+    const rec = this.readLinks()[linkAbsPath];
+    if (!rec) return null;
+    return this.clock.now() - rec.deletedAt > SNAPSHOT_TTL_MS ? null : rec;
   }
 
   /** 消したリンクの行き先を覚えていれば返す（期限切れなら null） */
   rememberedLink(linkAbsPath: string): string | null {
-    const rec = this.readLinks()[linkAbsPath];
-    if (!rec) return null;
-    return this.clock.now() - rec.deletedAt > SNAPSHOT_TTL_MS ? null : rec.target;
+    return this.rememberedLinkRecord(linkAbsPath)?.target ?? null;
   }
 
   /** 消したリンクの行き先を 30 日覚える */
@@ -168,11 +172,22 @@ export class AiConfigSnapshotStore {
     return snap;
   }
 
-  /** ファイル 1 件の写し一覧を返す（新しい順） */
+  /** ファイル 1 件の有効な写し一覧を返す（新しい順。30 日超過分は cleanup 前でも除外） */
   list(realPath: string): AiConfigSnapshotMeta[] {
     const meta = this.readMeta(this.entryDir(realPath));
     if (!meta) return [];
-    return [...(meta.deleted ? [meta.deleted] : []), ...meta.saved, ...(meta.initial ? [meta.initial] : [])];
+    const cutoff = this.clock.now() - SNAPSHOT_TTL_MS;
+    if (!fs.existsSync(meta.realPath)) {
+      const latestTs = Math.max(
+        meta.deleted ? Date.parse(meta.deleted.saved_at) : 0,
+        meta.saved[0] ? Date.parse(meta.saved[0].saved_at) : 0,
+        meta.initial ? Date.parse(meta.initial.saved_at) : 0,
+      );
+      if (latestTs > 0 && latestTs < cutoff) return [];
+    }
+    const deleted = meta.deleted && Date.parse(meta.deleted.saved_at) >= cutoff ? [meta.deleted] : [];
+    const saved = meta.saved.filter((s) => Date.parse(s.saved_at) >= cutoff);
+    return [...deleted, ...saved, ...(meta.initial ? [meta.initial] : [])];
   }
 
   /** 写しの中身を読む */
@@ -181,16 +196,18 @@ export class AiConfigSnapshotStore {
     const hit = this.list(realPath).find((s) => s.id === id);
     if (!hit) throw new NotFound("前の中身が見つかりません");
     if (hit.dir_files !== null) {
-      const parsed = JSON.parse(await fsp.readFile(path.join(dir, `${id}.dir.json`), "utf8")) as StoredDirSnapshot;
+      const parsed = JSON.parse(await fsp.readFile(path.join(dir, `${hit.id}.dir.json`), "utf8")) as StoredDirSnapshot;
       return { meta: hit, content: parsed.files.map((f) => `--- ${f.rel} ---\n${f.content}`).join("\n\n") };
     }
-    return { meta: hit, content: await fsp.readFile(path.join(dir, `${id}.content`), "utf8") };
+    return { meta: hit, content: await fsp.readFile(path.join(dir, `${hit.id}.content`), "utf8") };
   }
 
-  /** フォルダ削除の写しをファイル一覧として読む（復元用） */
+  /** フォルダ削除の写しをファイル一覧として読む（復元用。list にある ID のみ受け付ける） */
   async readDirSnapshot(realPath: string, id: string): Promise<StoredDirSnapshot | null> {
+    const hit = this.list(realPath).find((s) => s.id === id && s.dir_files !== null);
+    if (!hit) return null;
     try {
-      return JSON.parse(await fsp.readFile(path.join(this.entryDir(realPath), `${id}.dir.json`), "utf8")) as StoredDirSnapshot;
+      return JSON.parse(await fsp.readFile(path.join(this.entryDir(realPath), `${hit.id}.dir.json`), "utf8")) as StoredDirSnapshot;
     } catch {
       return null;
     }

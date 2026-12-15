@@ -175,7 +175,70 @@ test("見張りの SSE（ai_config_changed）と AI のツール open_ai_config"
   const opened = events.find((e) => e.type === "open_view" && e.request.kind === "tool_view" && e.request.item?.kind === "ai_config_file");
   assert.ok(opened);
 
-  // 保護されたファイルはエラーで断る
+  // 保護されたファイル・未作成の既知ファイルはエラーで断る
   fs.writeFileSync(path.join(home, ".claude", ".credentials.json"), "secret");
   await assert.rejects(() => tools.call("open_ai_config", { path: "~/.claude/.credentials.json" }));
+  await assert.rejects(() => tools.call("open_ai_config", { path: ".codex/hooks.json" }));
+});
+
+test("写し境界・id 照合・1MB 超削除拒否・ファイルタブ保存前フックの抜け対策", async () => {
+  const ctx = setup({ features: ["aiConfig", "files"] });
+  const { api, project, aiConfigFake, k } = ctx;
+  const home = aiConfigFake.homeDir;
+  const params = { projectId: project.id };
+
+  // 一覧外・未保持パスの写し取得・復元を 400 で断る
+  fs.writeFileSync(path.join(project.repo_path, "README.md"), "readme");
+  fs.mkdirSync(path.join(home, "Desktop"), { recursive: true });
+  fs.writeFileSync(path.join(home, "Desktop", "memo.json"), "{}");
+  assert.equal((await api("GET /api/projects/:projectId/ai-config/snapshots", { params, query: { path: "README.md" } })).status, 400);
+  assert.equal((await api("GET /api/projects/:projectId/ai-config/snapshots", { params, query: { path: "~/Desktop/memo.json" } })).status, 400);
+  assert.equal((await api("POST /api/projects/:projectId/ai-config/restore", { params, body: { path: "~/Desktop/memo.json", id: "snap-1" } })).status, 400);
+
+  // 不正な snapshot id（../ 等）で復元しようとしたら 404 で断る
+  await api("POST /api/projects/:projectId/ai-config/create", { params, body: { path: "~/.claude/settings.json" } });
+  const badRestore = await api("POST /api/projects/:projectId/ai-config/restore", {
+    params,
+    body: { path: "~/.claude/settings.json", id: "../../evil" },
+  });
+  assert.equal(badRestore.status, 404);
+
+  // 1MB を超えるユーザー設定ファイルは画面（API）から削除させない
+  fs.mkdirSync(path.join(home, ".claude"), { recursive: true });
+  fs.writeFileSync(path.join(home, ".claude", "huge.json"), "a".repeat(1024 * 1024 + 10));
+  assert.equal((await api("DELETE /api/projects/:projectId/ai-config/file", { params, query: { path: "~/.claude/huge.json" } })).status, 400);
+
+  // プロジェクト内の記憶リンクを作り直すと scope: "project" を返す
+  fs.mkdirSync(path.join(project.repo_path, ".claude"), { recursive: true });
+  fs.writeFileSync(path.join(project.repo_path, "AGENTS.md"), "# agents");
+  fs.symlinkSync(path.join(project.repo_path, "AGENTS.md"), path.join(project.repo_path, ".claude", "linked-agents.md"));
+  assert.equal((await api("DELETE /api/projects/:projectId/ai-config/file", { params, query: { path: ".claude/linked-agents.md" } })).status, 200);
+  const recreatedProjLink = await api("POST /api/projects/:projectId/ai-config/create", { params, body: { path: ".claude/linked-agents.md" } });
+  assert.equal(recreatedProjLink.status, 201);
+  assert.equal(recreatedProjLink.body.scope, "project");
+  assert.equal(recreatedProjLink.body.created_link, true);
+
+  // 「ファイル」タブからの保存前フック（P12）: サブフォルダ AGENTS.md・.github/instructions/ を写し、.cc-writes・workflows を除く
+  fs.mkdirSync(path.join(project.repo_path, "sub"), { recursive: true });
+  fs.writeFileSync(path.join(project.repo_path, "sub", "AGENTS.md"), "# old sub");
+  fs.mkdirSync(path.join(project.repo_path, ".github", "instructions", "nested"), { recursive: true });
+  fs.writeFileSync(path.join(project.repo_path, ".github", "instructions", "nested", "a.instructions.md"), "# old inst");
+  fs.mkdirSync(path.join(project.repo_path, ".claude", ".cc-writes"), { recursive: true });
+  fs.writeFileSync(path.join(project.repo_path, ".claude", ".cc-writes", "tmp.txt"), "old");
+  fs.mkdirSync(path.join(project.repo_path, ".github", "workflows"), { recursive: true });
+  fs.writeFileSync(path.join(project.repo_path, ".github", "workflows", "ci.yml"), "name: old");
+
+  await api("PUT /api/projects/:projectId/file", { params, body: { path: "sub/AGENTS.md", content: "# new sub", base_hash: null } });
+  await api("PUT /api/projects/:projectId/file", {
+    params,
+    body: { path: ".github/instructions/nested/a.instructions.md", content: "# new inst", base_hash: null },
+  });
+  const subSnaps = await api("GET /api/projects/:projectId/ai-config/snapshots", { params, query: { path: "sub/AGENTS.md" } });
+  assert.equal(subSnaps.body.snapshots.length, 1);
+
+  const entriesRoot = path.join(k.paths.dataDir, "file-snapshots", "ai-config", "entries");
+  const countBeforeExcluded = fs.readdirSync(entriesRoot).length;
+  await api("PUT /api/projects/:projectId/file", { params, body: { path: ".claude/.cc-writes/tmp.txt", content: "new", base_hash: null } });
+  await api("PUT /api/projects/:projectId/file", { params, body: { path: ".github/workflows/ci.yml", content: "name: new", base_hash: null } });
+  assert.equal(fs.readdirSync(entriesRoot).length, countBeforeExcluded);
 });

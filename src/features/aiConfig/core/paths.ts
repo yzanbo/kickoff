@@ -7,6 +7,7 @@ import {
   DENIED_LINK_HOME_PATHS,
   GLOBAL_ALL_FILE,
   MANAGED_AI_DIRS,
+  SKIP_PROJECT_SUBPATHS,
   isUnmanagedName,
 } from "@shared/aiConfig/rules";
 import type { AiConfigScope, AiConfigSymlink } from "@shared/aiConfig/types";
@@ -143,30 +144,39 @@ export function isInManagedPlace(absPath: string): boolean {
   return false;
 }
 
+const PROJECT_UNMANAGED_BASES = [".claude", ".codex", ".agents", ".gemini", ".cursor"] as const;
+
+/** 相対パスの全セグメントをたどり、途中フォルダまたはファイルが ③ 対象なら true */
+function hasUnmanagedSegment(baseKey: string, relApiPath: string): boolean {
+  const parts = relApiPath.split("/").filter(Boolean);
+  let prefix = baseKey;
+  for (const seg of parts) {
+    if (isUnmanagedName(prefix, seg)) return true;
+    prefix = `${prefix}/${seg}`;
+  }
+  return false;
+}
+
 /** 絶対パスが ③（ログインの証明・人が直さないもの）に当たるか */
 export function isUnmanagedAbsPath(absPath: string, env: PathEnv): boolean {
   const realTarget = realPathLoose(absPath);
-  const homeDirs = ALL_HOME_AI_DIRS.map((d) => ({ key: d, abs: realPathLoose(expandHome(d, env.homeDir)) }));
-  // サブフォルダのルール（~/.claude/skills・~/.codex/plugins・~/.gemini/antigravity-cli・~/.gemini/config）も直下で確認
-  const subKeys = ["~/.claude/skills", "~/.codex/plugins", "~/.gemini/antigravity-cli", "~/.gemini/config"];
-  for (const key of subKeys) {
-    const abs = realPathLoose(expandHome(key, env.homeDir));
+  for (const dir of ALL_HOME_AI_DIRS) {
+    const abs = realPathLoose(expandHome(dir, env.homeDir));
     if (isInside(abs, realTarget) && realTarget !== abs) {
-      const first = toApiPath(path.relative(abs, realTarget)).split("/")[0]!;
-      if (isUnmanagedName(key, first)) return true;
-    }
-  }
-  for (const { key, abs } of homeDirs) {
-    if (isInside(abs, realTarget) && realTarget !== abs) {
-      const first = toApiPath(path.relative(abs, realTarget)).split("/")[0]!;
-      if (isUnmanagedName(key, first)) return true;
+      if (hasUnmanagedSegment(dir, toApiPath(path.relative(abs, realTarget)))) return true;
     }
   }
   if (env.workdir) {
-    const claudeDir = realPathLoose(path.join(env.workdir, ".claude"));
-    if (isInside(claudeDir, realTarget) && realTarget !== claudeDir) {
-      const first = toApiPath(path.relative(claudeDir, realTarget)).split("/")[0]!;
-      if (isUnmanagedName(".claude", first)) return true;
+    const realWorkdir = realPathLoose(env.workdir);
+    for (const sub of SKIP_PROJECT_SUBPATHS) {
+      const skipAbs = realPathLoose(path.join(realWorkdir, sub));
+      if (isInside(skipAbs, realTarget)) return true;
+    }
+    for (const rel of PROJECT_UNMANAGED_BASES) {
+      const dirAbs = realPathLoose(path.join(realWorkdir, rel));
+      if (isInside(dirAbs, realTarget) && realTarget !== dirAbs) {
+        if (hasUnmanagedSegment(rel, toApiPath(path.relative(dirAbs, realTarget)))) return true;
+      }
     }
   }
   return false;

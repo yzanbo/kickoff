@@ -2,21 +2,38 @@
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
-import { emptyContentFor, inferFormat } from "@shared/aiConfig/rules";
+import {
+  AI_CONFIG_RULES,
+  PROJECT_AI_DIRS,
+  PROJECT_INSTRUCTION_FILENAMES,
+  SKIP_PROJECT_SUBPATHS,
+  emptyContentFor,
+  isUnmanagedName,
+} from "@shared/aiConfig/rules";
 import type {
   AiConfigCreateResult,
   AiConfigDeleteResult,
   AiConfigRestoreResult,
+  AiConfigScope,
   AiConfigSnapshotContent,
   AiConfigSnapshotMeta,
 } from "@shared/aiConfig/types";
 import type { Project } from "@shared/projects/types";
-import { PROVIDER_IDS, type ProviderId } from "@shared/settings/types";
 import type { TrashApi } from "@/features/trash/core/index";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
-import { isInside, realPathLoose } from "@/foundation/core/system/paths";
+import { isInside, realPathLoose, toApiPath } from "@/foundation/core/system/paths";
 import { writeAtomicPreserveMode } from "./merge";
-import { evaluateLinkPolicy, inspectPath, isDeniedTarget, toAbsPath, toLogicalPath, type PathEnv } from "./paths";
+import {
+  AI_CONFIG_MAX_BYTES,
+  evaluateLinkPolicy,
+  inspectPath,
+  isDeniedTarget,
+  isInHomeAiPlace,
+  isUnmanagedAbsPath,
+  toAbsPath,
+  toLogicalPath,
+  type PathEnv,
+} from "./paths";
 import { resolveRequestedConfig, type ScanResult } from "./scan";
 import type { AiConfigSnapshotStore } from "./snapshots";
 import type { AiConfigWatcher } from "./watcher";
@@ -67,13 +84,13 @@ export async function createConfigFile(
   if (!resolved) {
     // 削除済みその他リンクの作り直しを確認
     const abs = toAbsPath(rawPath, env);
-    const remembered = abs ? ctx.snapshots.rememberedLink(abs) : null;
-    if (abs && remembered && !inspectPath(abs).exists) {
-      if (isDeniedTarget(remembered, env)) throw new Invalid("保護された場所へのリンクは作れません");
+    const rec = abs ? ctx.snapshots.rememberedLinkRecord(abs) : null;
+    if (abs && rec && !inspectPath(abs).exists) {
+      if (isDeniedTarget(rec.target, env)) throw new Invalid("保護された場所へのリンクは作れません");
       await fsp.mkdir(path.dirname(abs), { recursive: true });
-      await fsp.symlink(remembered, abs);
+      await fsp.symlink(rec.target, abs);
       await ctx.snapshots.forgetDeletedLink(abs);
-      return { path: rawPath, display_path: rawPath, scope: "user", created_link: true };
+      return { path: rawPath, display_path: rawPath, scope: rec.scope, created_link: true };
     }
     throw new Invalid("このパスには設定ファイルを作れません");
   }
@@ -138,6 +155,9 @@ export async function deleteConfigFile(
   }
 
   // すべてのプロジェクトの分はゴミ箱に入れず、AI が読めない写しの置き場へ残して消す
+  if (!info.isDir && (resolved.tooLarge || info.size > AI_CONFIG_MAX_BYTES)) {
+    throw new Invalid("1MB を超えているため、この画面からは消せません");
+  }
   if (info.isDir) {
     const snap = await ctx.snapshots.recordDirectoryDelete({
       realPath: resolved.realPath,
@@ -160,30 +180,39 @@ export async function deleteConfigFile(
   return { kind: "snapshot", trash_id: null, snapshot_id: snap.id };
 }
 
-/** 写し一覧・読み取り・復元の対象を解決する（削除済みの表外ファイルも写しがあれば通す） */
-function resolveSnapshotTarget(scan: ScanResult, env: PathEnv, rawPath: string): { realPath: string; logicalPath: string; scope: "managed" | "project" | "user" } {
+/** 写し一覧・読み取り・復元の対象を解決する（一覧にあるものか、既存写しを持つ許可範囲内のパスのみ） */
+function resolveSnapshotTarget(
+  ctx: OpsContext,
+  scan: ScanResult,
+  env: PathEnv,
+  rawPath: string,
+): { realPath: string; logicalPath: string; scope: AiConfigScope } {
   const resolved = resolveRequestedConfig(scan, rawPath, env);
   if (resolved) return { realPath: resolved.realPath, logicalPath: resolved.logicalPath, scope: resolved.scope };
   const abs = toAbsPath(rawPath, env);
-  if (!abs) throw new Invalid("このパスの前の中身は読めません");
-  const policy = evaluateLinkPolicy(abs, rawPath.startsWith("~/") ? "user" : "project", env);
+  if (!abs || isUnmanagedAbsPath(abs, env)) throw new Invalid("このパスの前の中身は読めません");
+  const inHome = isInHomeAiPlace(abs, env.homeDir);
+  const inWorkdir = env.workdir !== null && isInside(realPathLoose(env.workdir), realPathLoose(abs));
+  if (!inHome && !inWorkdir) throw new Invalid("このパスの前の中身は読めません");
+  const policy = evaluateLinkPolicy(abs, inHome ? "user" : "project", env);
   if (!policy.allowed) throw new Invalid(policy.reason ?? "このパスの前の中身は読めません");
-  return { realPath: policy.realPath, logicalPath: rawPath, scope: policy.effectiveScope };
+  if (!ctx.snapshots.hasSnapshot(policy.realPath)) throw new Invalid("このパスの前の中身は読めません");
+  return { realPath: policy.realPath, logicalPath: toLogicalPath(abs, policy.effectiveScope, env), scope: policy.effectiveScope };
 }
 
 export function listConfigSnapshots(ctx: OpsContext, scan: ScanResult, env: PathEnv, rawPath: string): AiConfigSnapshotMeta[] {
-  const target = resolveSnapshotTarget(scan, env, rawPath);
+  const target = resolveSnapshotTarget(ctx, scan, env, rawPath);
   return ctx.snapshots.list(target.realPath);
 }
 
 export async function readConfigSnapshot(ctx: OpsContext, scan: ScanResult, env: PathEnv, rawPath: string, id: string): Promise<AiConfigSnapshotContent> {
-  const target = resolveSnapshotTarget(scan, env, rawPath);
+  const target = resolveSnapshotTarget(ctx, scan, env, rawPath);
   return ctx.snapshots.read(target.realPath, id);
 }
 
 /** 写しから元に戻す（いまファイルがあれば戻す前の中身も写しに残す） */
 export async function restoreConfigSnapshot(ctx: OpsContext, scan: ScanResult, env: PathEnv, rawPath: string, id: string): Promise<AiConfigRestoreResult> {
-  const target = resolveSnapshotTarget(scan, env, rawPath);
+  const target = resolveSnapshotTarget(ctx, scan, env, rawPath);
   if (target.scope === "managed") throw new Invalid("管理者の設定は戻せません");
   if (isDeniedTarget(target.realPath, env)) throw new Invalid("保護された場所には戻せません");
 
@@ -216,19 +245,37 @@ export async function restoreConfigSnapshot(ctx: OpsContext, scan: ScanResult, e
   return { path: target.logicalPath, hash };
 }
 
+const PROJECT_AI_PREFIXES = new Set(Object.values(PROJECT_AI_DIRS).flat());
+
+/** 作業場所相対パスが AI の設定一覧の対象ファイルか（③・worktrees 等を除く） */
+function isProjectAiConfigRel(norm: string): boolean {
+  const parts = norm.split("/").filter(Boolean);
+  if (parts.length === 0) return false;
+  for (const sub of SKIP_PROJECT_SUBPATHS) {
+    if (norm === sub || norm.startsWith(`${sub}/`)) return false;
+  }
+  if (parts.some((seg) => isUnmanagedName("", seg))) return false;
+  const baseName = parts[parts.length - 1]!;
+  if ((PROJECT_INSTRUCTION_FILENAMES as readonly string[]).includes(baseName)) return true;
+  if (PROJECT_AI_PREFIXES.has(parts[0]!) && parts.length >= 2) return true;
+  return AI_CONFIG_RULES.some((rule) => {
+    if (rule.scope !== "project") return false;
+    if (rule.kind === "file") return norm === rule.path;
+    if (rule.kind === "dir_glob") return norm.startsWith(`${rule.path}/`) && (!rule.ext || norm.endsWith(rule.ext));
+    return norm.startsWith(`${rule.path}/`) && norm.endsWith("/SKILL.md");
+  });
+}
+
 /** 「ファイル」のタブからの保存前に呼ばれ、AI の設定ファイルなら写しを残す */
 export async function recordExternalFileWrite(snapshots: AiConfigSnapshotStore, absPath: string, env: PathEnv): Promise<void> {
   const info = inspectPath(absPath);
-  if (!info.exists || info.isDir || info.size > 1024 * 1024) return;
-  const rel = env.workdir && isInside(realPathLoose(env.workdir), info.realPath) ? path.relative(env.workdir, absPath) : null;
-  if (!rel) return;
-  const norm = rel.replace(/\\/g, "/");
-  const isAiConfig =
-    norm === "CLAUDE.md" || norm === "CLAUDE.local.md" || norm === "AGENTS.md" || norm === "AGENTS.override.md" ||
-    norm === "GEMINI.md" || norm === ".mcp.json" ||
-    norm.startsWith(".claude/") || norm.startsWith(".codex/") || norm.startsWith(".agents/") ||
-    norm.startsWith(".gemini/") || norm.startsWith(".cursor/") || norm.startsWith(".github/copilot");
-  if (!isAiConfig) return;
+  if (!info.exists || info.isDir || info.size > AI_CONFIG_MAX_BYTES) return;
+  if (!env.workdir) return;
+  const realWorkdir = realPathLoose(env.workdir);
+  if (!isInside(realWorkdir, info.realPath) || !isInside(realWorkdir, realPathLoose(absPath))) return;
+  if (isDeniedTarget(info.realPath, env) || isUnmanagedAbsPath(absPath, env)) return;
+  const norm = toApiPath(path.relative(env.workdir, absPath));
+  if (!norm || norm.startsWith("..") || path.posix.isAbsolute(norm) || !isProjectAiConfigRel(norm)) return;
   const content = await fsp.readFile(info.realPath, "utf8").catch(() => null);
   if (content === null) return;
   await snapshots.recordFile({
@@ -237,23 +284,4 @@ export async function recordExternalFileWrite(snapshots: AiConfigSnapshotStore, 
     scope: "project",
     content,
   });
-  // 拡張子判定の未使用警告防止ではなく整合のため型だけ確認
-  void inferFormat(norm);
-}
-
-/** 各 AI の CLI が入っているかを非同期でまとめる補助 */
-export async function readInstalledProviders(
-  providers: Record<ProviderId, { status(): Promise<{ installed: boolean }> }>,
-): Promise<Record<ProviderId, boolean>> {
-  const entries = await Promise.all(
-    PROVIDER_IDS.map(async (id) => {
-      try {
-        const st = await providers[id].status();
-        return [id, st.installed === true] as const;
-      } catch {
-        return [id, false] as const;
-      }
-    }),
-  );
-  return Object.fromEntries(entries) as Record<ProviderId, boolean>;
 }

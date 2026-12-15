@@ -9,7 +9,7 @@ import type { CoreFeature } from "@/foundation/core/feature";
 import type { Kernel } from "@/foundation/core/kernel";
 import { aiConfigRoutes } from "./routes";
 import { AiConfigService } from "./service";
-import { readInstalledProviders } from "./serviceOps";
+import { readInstalledProviders } from "./serviceEnv";
 import { openAiConfigToolGroup } from "./tools";
 import { AiConfigWatcher } from "./watcher";
 
