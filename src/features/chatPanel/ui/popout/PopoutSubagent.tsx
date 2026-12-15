@@ -43,7 +43,7 @@ function PopoutSubagentView({ agentKey, chat, project }: { agentKey: string; cha
     nav.rewind.setSend({ options, sendOther: send.sendOther });
   });
   const worktree = chat.worktree_path || undefined;
-  const fileLinks = useChatFileSource({ chatId: chat.id, projectId: chat.project_id, worktree, root: worktree ?? project?.repo_path, side: false }, chat.status);
+  const fileLinks = useChatFileSource({ chatId: chat.id, projectId: chat.project_id, worktree, root: worktree ?? project?.repo_path }, chat.status);
   return (
     // チャットの画面と同じものを配る（ファイル・変更の開き先は D1 の設定に従う）
     <ChatEnvironment
@@ -53,7 +53,6 @@ function PopoutSubagentView({ agentKey, chat, project }: { agentKey: string; cha
       timeline={null}
       rewind={nav.rewind.actions}
       links={fileLinks}
-      side={false}
     >
       <div className="popout-body">
         <SubagentScreen chatId={chat.id} agentKey={agentKey} />

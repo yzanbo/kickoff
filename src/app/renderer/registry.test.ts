@@ -14,7 +14,7 @@ vi.mock("@/features/github/ui/GitHubHtml", () => ({ GitHubHtml: () => null })); 
 afterAll(() => vi.resetModules());
 
 /** パネルのタブの種類（panelTypes.ts の PanelTab の kind）と欄（surface.ts の PanelSurface）のすべて */
-const KINDS: readonly PanelTab["kind"][] = ["chat", "new", "subagent", "changes", "file", "projectView", "projectFile", "note", "child", "newChild", "browser", "terminal"];
+const KINDS: readonly PanelTab["kind"][] = ["chat", "new", "subagent", "projectFile", "note", "child", "newChild", "browser", "terminal"];
 const SURFACES: readonly PanelSurface[] = ["kanban", "side", "bottom", "agents", "notes", "files", "win", "cwin"];
 
 /**
@@ -32,7 +32,7 @@ function readsWhole(label: string, words: readonly string[]): boolean {
   const whole = new RegExp(`^${pattern}$`);
   return words.some((w) => /^[ぁ-ゖー]+$/.test(w) && whole.test(w));
 }
-test("登録の網羅: タブの種類 12 と欄 8 がどれも 1 つずつ登録され（同じ id は点が断る）、どの種類にも AI への説明がある", () => {
+test("登録の網羅: タブの種類 9 と欄 8 がどれも 1 つずつ登録され（同じ id は点が断る）、どの種類にも AI への説明がある", () => {
   useTestContributions(registryContributions());
   assert.deepEqual(panelTabs.items().map((k) => k.id).sort(), [...KINDS].sort());
   assert.deepEqual(panelSurfaces.items().map((s) => s.id).sort(), [...SURFACES].sort());
@@ -40,12 +40,6 @@ test("登録の網羅: タブの種類 12 と欄 8 がどれも 1 つずつ登�
   assert.deepEqual(KINDS.filter((k) => !described.has(k)), []);
   // 欄の呼び名（AI に返す「どこのペインか」）は欄ごとに違う
   assert.equal(new Set(panelSurfaces.items().map((s) => s.label)).size, SURFACES.length);
-});
-
-test("作業場所を移したときの付け替え: 作業場所を持つ右の欄の種類（変更・ファイル・プロジェクトの画面）は repoint を持つ", () => {
-  useTestContributions(registryContributions());
-  const repointing = panelTabs.items().filter((k) => k.repoint).map((k) => k.id).sort();
-  assert.deepEqual(repointing, ["changes", "file", "projectView"]);
 });
 
 test("設定の項目の名前: どの欄も入る節があり、節と欄の名前は漢字なら名前全体の読み（ひらがな）を、どれも英字の言葉を持つ（⌘K・AI の探すツールが読みと英語で探す）", async () => {

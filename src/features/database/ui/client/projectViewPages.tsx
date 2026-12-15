@@ -6,11 +6,11 @@ import { useDbOpenRequest } from "./useDbOpenRequest";
 
 /**
  * SQLite のファイルは、見ている作業場所の中を開く。開いているタブ・木の開き具合は置き場所ごとに覚える（ツールパネルはプロジェクトごと、
- * チャットの右の欄はチャットごと。右の欄は別ウィンドウと同じ。ツールパネルの DB だけの別ウィンドウはツールパネルと別）。作業場所を変えたら初めから。
+ * ツールパネルの DB だけの別ウィンドウはツールパネルと別）。作業場所を変えたら初めから。
  * ⌘K で選んだ接続・テーブルの頼みは、ツールパネルがその作業場所に切り替えてから渡す
  */
-export function DatabaseViewPage({ place, project, chatId, worktree, windowed, request, visible }: ProjectViewContext) {
-  const surface: DbSurface = place === "toolPanel" ? { kind: windowed ? "window" : "side", projectId: project.id } : { kind: "chat", chatId: chatId ?? 0 };
+export function DatabaseViewPage({ project, worktree, windowed, request, visible }: ProjectViewContext) {
+  const surface: DbSurface = { kind: windowed ? "window" : "side", projectId: project.id };
   useDbOpenRequest(dbSurfaceKey(surface), request?.kind === "dbConnection" || request?.kind === "dbTable" || request?.kind === "dbSql" ? request : undefined);
   return <LazyDatabaseClient key={worktree ?? ""} projectId={project.id} surface={surface} worktree={worktree} shown={visible !== false} />;
 }

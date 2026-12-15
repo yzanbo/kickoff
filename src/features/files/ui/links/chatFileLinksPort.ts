@@ -18,7 +18,6 @@ export const filesChatFileLinks: ChatFileLinksPort = {
       projectId: place.projectId,
       worktree: place.worktree,
       chatId: place.chatId,
-      side: place.side,
       common: isCommonProjectId(place.projectId),
       setting: readSetting(chatSettings.fileOpenIn),
     }),
@@ -27,7 +26,6 @@ export const filesChatFileLinks: ChatFileLinksPort = {
     const links = own(current);
     return {
       index: { ...links.index, root: root ?? links.index.root },
-      side: links.side,
       place: links.place,
       open: tell,
       openInEditor: links.openInEditor && tell,

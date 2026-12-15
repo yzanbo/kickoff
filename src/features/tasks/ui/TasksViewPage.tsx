@@ -9,9 +9,9 @@ import { storage } from "./storage";
 import type { TaskNav } from "./taskNav";
 import { taskRecentRef } from "./taskRecent";
 
-/** 開いている 1 件は、チャットの右の欄ならチャットごと、画面だけの別ウィンドウ・ほか（ツールパネルとその別ウィンドウ）はプロジェクトごとに別に覚える */
-const openSettingOf = ({ place, chatId, project, windowed }: ProjectViewContext) =>
-  place === "chatSide" && chatId !== undefined ? storage.settings.chatOpen(chatId) : windowed ? storage.settings.windowOpen(project.id) : storage.settings.panelOpen(project.id);
+/** 開いている 1 件は、画面だけの別ウィンドウとそれ以外（ツールパネルとその別ウィンドウ）でプロジェクトごとに別に覚える */
+const openSettingOf = ({ project, windowed }: ProjectViewContext) =>
+  windowed ? storage.settings.windowOpen(project.id) : storage.settings.panelOpen(project.id);
 
 export function TasksViewPage(props: ProjectViewContext) {
   const [open, setOpen] = useSetting(openSettingOf(props));

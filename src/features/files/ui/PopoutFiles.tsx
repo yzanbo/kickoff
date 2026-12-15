@@ -13,7 +13,7 @@ import { useProjects } from "@/features/projects/ui";
  * 別ウィンドウのファイル（作業場所の変更・中身）の開き方: 変更・中身は設定によらず別ウィンドウで開き、「ツールパネルのファイルで開く」はメインのウィンドウで開く
  * （見ているウィンドウの外のメインのウィンドウを動かさないため。共通のチャットはメインのウィンドウにもないので出さない）
  */
-export function usePopoutFileLinks(base: FileLinkSource | undefined, place: { chatId: number; projectId: number; worktree?: string; noDock?: number }): FileLinkSource | undefined {
+function usePopoutFileLinks(base: FileLinkSource | undefined, place: { chatId: number; projectId: number; worktree?: string; noDock?: number }): FileLinkSource | undefined {
   const { chatId, projectId, worktree, noDock } = place;
   return useMemo(() => (base ? popoutFileLinks(base, { chatId, projectId, worktree, noDock }) : undefined), [base, chatId, projectId, worktree, noDock]);
 }
@@ -26,7 +26,6 @@ function popoutFileLinks(base: FileLinkSource, { chatId, projectId, worktree, no
   const openWindow = (ref: FileRef) => openFileRef(ref, { projectId, ...(worktree ? { worktree } : {}) }, { file: openFile, changes: openChanges });
   return {
     ...base,
-    side: false,
     place: canPopout() ? "window" : base.place,
     openChanges,
     openInEditor: base.openInEditor && ((ref) => openTarget({ kind: "file", projectId, ...ref, ...(worktree ? { worktree } : {}) }, { surface: "page" })),
@@ -38,7 +37,7 @@ function popoutFileLinks(base: FileLinkSource, { chatId, projectId, worktree, no
 /** 別ウィンドウの変更・ファイルの枠: ファイルのリンクを別ウィンドウの開き方にし、右の欄と同じく開いたチャットを「メインのチャット」にする（SideScope） */
 export function PopoutFilesFrame({ chatId, projectId, worktree, noDock, children }: { chatId: number; projectId: number; worktree?: string; noDock?: number; children: ReactNode }) {
   const { projectsById } = useProjects();
-  const base = useFileLinks({ chatId, projectId, worktree, root: worktree ?? projectsById.get(projectId)?.repo_path, side: false }, "");
+  const base = useFileLinks({ chatId, projectId, worktree, root: worktree ?? projectsById.get(projectId)?.repo_path }, "");
   const links = usePopoutFileLinks(base, { chatId, projectId, worktree, noDock });
   return (
     <SideScope mainChatId={chatId}>

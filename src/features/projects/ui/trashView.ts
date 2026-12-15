@@ -15,8 +15,7 @@ export const trashView: ProjectViewDef = {
   icon: Trash2,
   group: "trash",
   order: 120,
-  places: ["toolPanel", "chatSide"],
-  chatSide: { hint: () => `ゴミ箱（${TRASH_KEEP_DAYS} 日で消えます）`, bare: true },
+  places: ["toolPanel"],
   Page: TrashViewPage,
 };
 

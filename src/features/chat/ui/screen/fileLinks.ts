@@ -25,16 +25,12 @@ export interface ChatFileLinks {
   openChanges: (focus?: string) => void;
   /** 押したときの開き先（null = 共通のチャットで別ウィンドウを開けないとき） */
   place: FileOpenPlace | null;
-  /** 右の欄に開くか */
-  side: boolean;
   /** 右クリックのメニュー（開き方・外のアプリ・パスのコピー） */
   showMenu: (e: MouseEvent, ref: ChatFileRef) => void;
 }
 
 /** files が作るリンクの元（作業場所のファイルの一覧と開き方。中身は files だけが読む） */
-export interface ChatFileSource {
-  readonly side: boolean;
-}
+export interface ChatFileSource {}
 
 /** チャットの場所（作業場所のファイルの一覧を読む・開く先） */
 export interface ChatFilePlace {
@@ -43,7 +39,6 @@ export interface ChatFilePlace {
   worktree: string | undefined;
   /** 作業場所のフォルダ（読めなければ undefined） */
   root: string | undefined;
-  side: boolean;
 }
 
 export interface ChatFileLinksPort {
@@ -62,7 +57,7 @@ export const chatFileLinks = definePoint<ChatFileLinksPort>("chatFileLinks");
 const NO_FILE_LINKS: ChatFileLinksPort = {
   Provider: ({ children }) => children,
   useSource: () => undefined,
-  sourceFor: (place) => ({ side: place.side }),
+  sourceFor: () => ({}),
   goneSource: (current) => current,
 };
 

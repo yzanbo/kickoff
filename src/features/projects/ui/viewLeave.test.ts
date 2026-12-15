@@ -4,10 +4,9 @@ import { registerUnsaved } from "@/foundation/ui/document/unsaved";
 import { setAskHost, type AskRequest } from "@/foundation/ui/kit/ask";
 import { confirmLeaveView, projectViewSurface } from "./viewLeave";
 
-test("置き場所の名前: 真ん中・ツールパネルはプロジェクトごと、チャットの右の欄はチャットごと、画面ごとに分かれる", () => {
+test("置き場所の名前: 真ん中・ツールパネルはプロジェクトごと、画面ごとに分かれる", () => {
   assert.equal(projectViewSurface({ place: "center", projectId: 3, view: "db" }), "project-view:center-3:db");
   assert.equal(projectViewSurface({ place: "toolPanel", projectId: 3, view: "db" }), "project-view:toolPanel-3:db");
-  assert.equal(projectViewSurface({ place: "chatSide", projectId: 3, chatId: 9, view: "db" }), "project-view:chat-9:db");
   assert.notEqual(projectViewSurface({ place: "center", projectId: 3, view: "db" }), projectViewSurface({ place: "center", projectId: 3, view: "files" }));
 });
 

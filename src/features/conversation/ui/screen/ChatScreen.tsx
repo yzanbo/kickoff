@@ -111,9 +111,9 @@ function ChatShell({ chat, project, host, focus, visible, columnState }: { chat:
   const shell = useChatShell({ chatId: chat.id, focus, canOpenSide, beforeReveal: () => hostRef.current.chipsPortal?.reveal?.() });
   // 登録簿（タブの右クリックの会話 / 動き・別ウィンドウからの知らせ・最後に押した画面）。隠れた画面で移る・動きを開くを受けたら、先にこのタブを表に出す
   useRegisterScreen(chat.id, shell.ports, host.slot, host.bringToFront);
-  // 返答の中のファイルのパス・変更カード・ツールの行のファイルを、押して右の欄（置けなければファイルの画面）で開けるようにする（作業場所のファイルだけ）
+  // 返答の中のファイルのパス・変更カード・ツールの行のファイルを、押して開けるようにする（作業場所のファイルだけ）
   const worktree = chat.worktree_path || undefined;
-  const fileLinks = useChatFileSource({ chatId: chat.id, projectId: chat.project_id, worktree, root: worktree ?? project?.repo_path, side: canOpenSide }, chat.status);
+  const fileLinks = useChatFileSource({ chatId: chat.id, projectId: chat.project_id, worktree, root: worktree ?? project?.repo_path }, chat.status);
   // そのチャットの AI の状態（できること・ログインの仕方。中の部品は読み込みを頼まずに読むので、ここで 1 回頼む）
   useProviderStatus(chat.provider, { load: true });
   // 表に出したチャットの AI を、ステータスバーの使用状況に出す（触ったときも。分けたペインで隣のチャットへ移ったとき）
@@ -131,7 +131,7 @@ function ChatShell({ chat, project, host, focus, visible, columnState }: { chat:
       <div className="page muted">読み込み中…</div>
     ) : null;
   return (
-    <ChatEnvironment chat={chat} host={host} ports={shell.ports} timeline={shell.timeline} rewind={shell.rewind} links={fileLinks} side={canOpenSide}>
+    <ChatEnvironment chat={chat} host={host} ports={shell.ports} timeline={shell.timeline} rewind={shell.rewind} links={fileLinks}>
       {side ? (
         <side.Frame scope={chat.id} handleRef={shell.side}>
           {column}
@@ -160,8 +160,6 @@ interface ChatEnvironmentProps {
   rewind: RewindActions | null;
   /** 返答の中のファイルのパスを押して開く関数（作業場所のファイルだけ） */
   links: ChatFileSource | undefined;
-  /** 右の欄に開けるか（作業場所を移す前の行の開き方） */
-  side: boolean;
   children: ReactNode;
 }
 
@@ -169,13 +167,13 @@ interface ChatEnvironmentProps {
  * チャットの画面の中で部品が読むもの（チャットの AI・ファイルのリンク・作業場所を移す前の行・外の画像・画面の値・操作・止めない理由の持ち主）を、
  * 1 か所でまとめて配る（チャットの画面 ChatScreen と、別ウィンドウのサブエージェントの画面が同じものを使う）
  */
-export function ChatEnvironment({ chat, host, ports, timeline, rewind, links, side, children }: ChatEnvironmentProps) {
+export function ChatEnvironment({ chat, host, ports, timeline, rewind, links, children }: ChatEnvironmentProps) {
   const screen: ChatScreenValue = { chatId: chat.id, projectId: chat.project_id, role: chatRoleOf(chat), host, root: ports.root };
   const FileLinks = chatFileLinksPort().Provider;
   return (
     <ChatProviderContext.Provider value={chat.provider}>
       <FileLinks source={links}>
-        <PastWorkplacesProvider chatId={chat.id} current={links} side={side}>
+        <PastWorkplacesProvider chatId={chat.id} current={links}>
           <ChatImagesProvider chatId={chat.id}>
             <ChatScreenContext.Provider value={screen}>
               <TimelineNavContext.Provider value={timeline}>

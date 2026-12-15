@@ -4,10 +4,8 @@ import { open } from "@/foundation/ui/navigation/open";
 import { useChatFileLinks } from "@/features/chat/ui";
 import { WorkplaceProvider } from "@/foundation/ui/workplace/workplaceContext";
 import { FileView } from "./FileView";
-import { fileTabPlace } from "./fileTabs";
 import { useFilesGitStatus } from "./filesGit";
 import { useProjects } from "@/features/projects/ui";
-import { PopOutTabButton } from "@/features/panel/ui";
 
 interface Props {
   projectId: number;
@@ -17,14 +15,12 @@ interface Props {
   path: string;
   /** 目立たせる行 */
   line?: number;
-  /** 右の欄のタブ（書きかけの印を覚える。作業場所を移したとき、書きかけのタブは付け替えずに残すため。別ウィンドウにはない） */
-  tabOf?: { panelKey: string; tabKey: string };
 }
 
 /**
- * チャットの画面の右の欄の「ファイル」: 作業場所のファイルの中身（ファイルの画面と同じ FileView。編集・保存もできる）。行の番号があればその行を目立たせる。
- * 欄の見出しに、コミットしていない変更があれば「差分を見る」（右の欄の変更のタブのそのファイルの位置へ）と、「ファイルの画面で開く」（共通のチャットはファイルの画面がないので出さない）。
- * 中身の行の右クリックは FileView のメニュー（useCodeMenu。このチャットに足す項目も出る）
+ * 別ウィンドウの「ファイル」: 作業場所のファイルの中身（ツールパネルのファイルと同じ FileView。編集・保存もできる）。行の番号があればその行を目立たせる。
+ * 見出しに、コミットしていない変更があれば「差分を見る」（変更の別ウィンドウへ）と、「ツールパネルのファイルで開く」（共通のチャットはファイルの画面がないので出さない）。
+ * 中身の行の右クリックは FileView のメニュー（useCodeMenu。チャットに足す項目も出る）
  */
 export function SideFileView(props: Props) {
   return (
@@ -34,7 +30,7 @@ export function SideFileView(props: Props) {
   );
 }
 
-function SideFileBody({ projectId, worktree, path, line, tabOf }: Props) {
+function SideFileBody({ projectId, worktree, path, line }: Props) {
   const { projectsById } = useProjects();
   const git = useFilesGitStatus({ projectId, worktree: worktree ?? null }, false);
   const links = useChatFileLinks();
@@ -47,7 +43,7 @@ function SideFileBody({ projectId, worktree, path, line, tabOf }: Props) {
     <div className="side-file">
       <div className="side-file-bar bar">
         {changed && (
-          <button type="button" className="btn" data-size="sm" title="このファイルのコミットしていない変更を、右の欄の「変更」で見ます" onClick={() => links?.openChanges(path)}>
+          <button type="button" className="btn" data-size="sm" title="このファイルのコミットしていない変更を、変更の別ウィンドウで見ます" onClick={() => links?.openChanges(path)}>
             <FileDiff size={13} aria-hidden /> 差分を見る
           </button>
         )}
@@ -57,7 +53,6 @@ function SideFileBody({ projectId, worktree, path, line, tabOf }: Props) {
             <SquareArrowOutUpRight size={13} aria-hidden /> ツールパネルのファイルで開く
           </button>
         )}
-        <PopOutTabButton />
       </div>
       <FileView
         key={`${path}:${line ?? ""}`}
@@ -67,7 +62,6 @@ function SideFileBody({ projectId, worktree, path, line, tabOf }: Props) {
         line={line}
         git={git}
         onSaved={() => void git.refresh()}
-        tab={tabOf && fileTabPlace(tabOf.panelKey, tabOf.tabKey)}
       />
     </div>
   );

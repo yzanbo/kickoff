@@ -36,13 +36,13 @@ export function openFileRef(ref: FileRef, place: { projectId: number; worktree?:
  * 一覧が読めない（フォルダが消えたなど）間は undefined（チップにしない）
  */
 export function useFileLinks(place: ChatFilePlace, version: unknown): FileLinkSource | undefined {
-  const { chatId, projectId, worktree, root, side } = place;
+  const { chatId, projectId, worktree, root } = place;
   const common = useIsCommonProject(projectId);
   const [setting] = useSetting(chatSettings.fileOpenIn);
   const { data } = useWorkplaceFiles({ projectId, worktree: worktree ?? null }, { version });
   return useMemo(
-    () => (data && root ? fileLinksFor({ files: data, root, projectId, worktree, chatId, side, common, setting }) : undefined),
-    [data, root, projectId, worktree, chatId, side, common, setting],
+    () => (data && root ? fileLinksFor({ files: data, root, projectId, worktree, chatId, common, setting }) : undefined),
+    [data, root, projectId, worktree, chatId, common, setting],
   );
 }
 
@@ -60,7 +60,6 @@ export function fileLinksFor({
   projectId,
   worktree,
   chatId,
-  side,
   common,
   setting,
   canWindow = canPopout(),
@@ -70,7 +69,6 @@ export function fileLinksFor({
   projectId: number;
   worktree: string | undefined;
   chatId: number;
-  side: boolean;
   common: boolean;
   setting: FileOpenPlace;
   canWindow?: boolean;
@@ -98,7 +96,6 @@ export function fileLinksFor({
   };
   return {
     index: buildFileIndex(files.files, root, files.truncated),
-    side,
     place: at,
     // ファイルのタブがない（共通）印も兼ねる（開き方の項目・説明は FileLinksProvider がこれで決める。別ウィンドウ・開けないリンクに直しても null のまま）
     openInEditor: common ? null : openInToolPanel,

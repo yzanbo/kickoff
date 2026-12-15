@@ -20,7 +20,6 @@ import { DiffStack, type StackFold } from "@/features/git/ui/diff/DiffStack";
 import { useGitStatus } from "./useGitStatus";
 import { useProjects, GitInitNotice } from "@/features/projects/ui";
 import { useCodeMenu } from "@/features/files/ui";
-import { PopOutTabButton } from "@/features/panel/ui";
 
 interface Props {
   projectId: number;
@@ -73,7 +72,6 @@ function ChangesStack({ projectId, worktree, focus, focusAt }: Props) {
         <span className="spacer" />
         <DiffLayoutToggle />
         <RefreshButton label="取り直す" busy={git.refreshing} onClick={git.refresh} />
-        <PopOutTabButton />
       </header>
       <ErrorText message={git.error} className="side-changes-error" />
       <div ref={scroller} className="side-changes-body" onContextMenu={codeMenu.onContextMenu}>

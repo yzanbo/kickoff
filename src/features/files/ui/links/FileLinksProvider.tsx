@@ -26,7 +26,7 @@ export function FileLinksProvider({ source, children }: { source: ChatFileSource
   const openMenu = useLatest(menu.open);
   const showMenu = useCallback((e: MouseEvent, ref: FileRef) => openMenu.current(e, ref), [openMenu]);
   const links = useMemo<ChatFileLinks | undefined>(
-    () => (value ? { root: value.index.root, side: value.side, place: value.place, open: value.open, openInEditor: value.openInEditor, openChanges: value.openChanges, showMenu } : undefined),
+    () => (value ? { root: value.index.root, place: value.place, open: value.open, openInEditor: value.openInEditor, openChanges: value.openChanges, showMenu } : undefined),
     [value, showMenu],
   );
   // ファイルの一覧を引き当てる関数。一覧はこの描き直しのうちに入れ（同じ描き直しで描くリンクが読む）、知らせは描いたあとに出す（memo して描き直らないリンクのため）

@@ -83,7 +83,11 @@ export function TurnChanges({ files, chatId, resultId }: { files: FileChange[]; 
                   <button
                     type="button"
                     className="turn-change-file"
-                    title={`${rel} を${links.side ? "右の欄" : "ツールパネルのファイル"}で開く（変わっていれば差分。⌘クリックでツールパネルのファイル・右クリックでほかの開き方）`}
+                    title={
+                      links.place
+                        ? `${rel} を${links.place === "window" ? "別ウィンドウ" : "ツールパネル"}で開く（変わっていれば差分。${links.openInEditor ? "⌘クリックでツールパネルのファイル・右クリックでほかの開き方" : "右クリックでパスのコピーなど"}）`
+                        : `${rel}（右クリックでパスのコピーなど）`
+                    }
                     onClick={(e) => openByClick(links, e, { path: rel })}
                     onContextMenu={(e) => links.showMenu(e, { path: rel })}
                   >

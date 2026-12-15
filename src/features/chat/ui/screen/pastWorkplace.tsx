@@ -64,12 +64,10 @@ const pastFiles = createKeyedStore<string, ProjectFiles>({
 export function PastWorkplacesProvider({
   chatId,
   current,
-  side,
   children,
 }: {
   chatId: number;
   current: ChatFileSource | undefined;
-  side: boolean;
   children: ReactNode;
 }) {
   const boundaries = workplaceBoundaries.useFor(chatId);
@@ -91,7 +89,7 @@ export function PastWorkplacesProvider({
       const gone = state.data === undefined && state.error !== undefined;
       const links =
         state.data && root
-          ? port.sourceFor({ chatId, projectId: b.from.project_id, worktree, root, side }, state.data)
+          ? port.sourceFor({ chatId, projectId: b.from.project_id, worktree, root }, state.data)
           : gone && current
             ? // そのときの作業場所がもうない: チップはいまの一覧の名前で出し、押すと開けないと知らせる
               port.goneSource(current, root, () => showToast(workplaceGoneText(b.fromLabel)))
@@ -99,7 +97,7 @@ export function PastWorkplacesProvider({
       map.set(b.id, { at: b.id - 1, links, gone });
     }
     return map;
-  }, [boundaries, stateOf, projectsById, chatId, side, current, fileOpenIn]);
+  }, [boundaries, stateOf, projectsById, chatId, current, fileOpenIn]);
   return <PastWorkplacesContext.Provider value={value}>{children}</PastWorkplacesContext.Provider>;
 }
 

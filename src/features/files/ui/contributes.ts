@@ -1,11 +1,11 @@
-// files が拡張点に出すもの（app/renderer/registry.ts が入れる）: ファイルのタブの種類 2 つ（と AI に返す説明）・ファイルの右の欄と、ファイルの行き先、プロジェクトの画面のファイル・検索、⌘⇧F、
+// files が拡張点に出すもの（app/renderer/registry.ts が入れる）: ファイルのタブの種類（と AI に返す説明）・ファイルの右の欄と、ファイルの行き先、プロジェクトの画面のファイル・検索、⌘⇧F、
 // 会話の中のファイルのリンク・作業場所のファイルの一覧を読む関数・その場所だけで効くキー（keys.ts）・ショートカットの一覧に載せるエディタの専用のキー（monacoKeyList.ts）・
 // ⌘K の「ファイル」の節（paletteSources.ts）・AI のツールが開いたファイル・差分を最近開いたものに載せる形（filePaletteModel.ts）
 import { keyItems, placesOf } from "@/foundation/ui/commands";
 import { openTargets } from "@/foundation/ui/navigation/open";
 import { panelSurfaces, panelTabs } from "@/features/panel/ui";
 import { fileTarget } from "./openTargets";
-import { fileTabKind, projectFileTabKind } from "./fileTabKinds";
+import { projectFileTabKind } from "./fileTabKinds";
 import { fileSurface } from "./fileSurface";
 import { toolViewContributions, viewRecentRef } from "@/features/projects/ui";
 import { filesView, searchView } from "./projectViews";
@@ -26,9 +26,7 @@ import { filePaletteSource } from "./paletteSources";
 import { aiOpenedFileRecent } from "./filePaletteModel";
 
 export const contributes = [
-  panelTabs.item(fileTabKind),
   panelTabs.item(projectFileTabKind),
-  userViewTabs.item(describeTab("file", (t) => editorView(t.projectId, t.path, t.worktree ?? null, t.line))),
   userViewTabs.item(describeTab("projectFile", (t) => editorView(t.projectId, t.path, null, t.line))),
   panelSurfaces.item(fileSurface),
   openTargets.item(fileTarget),
