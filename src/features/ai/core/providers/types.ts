@@ -257,12 +257,10 @@ export interface StoreGuard {
   unwritable?: string[];
 }
 
-/** CLI の決まりでいつも書ける場所（実体のパス。Claude Code の計画とメモリ）。書き込み先の守りが聞かずに通す */
+/** CLI の決まりでいつも書ける場所（実体のパス。Claude Code の計画）。書き込み先の守りが聞かずに通す */
 export interface WriteExceptions {
   /** いつも書けるフォルダ（Claude Code の計画 ~/.claude/plans） */
   writableDirs: string[];
-  /** この下の「<名前>/memory」の中を書けるフォルダ（Claude Code のメモリ ~/.claude/projects/<プロジェクト>/memory） */
-  memoryParents: string[];
 }
 
 /** 書き込み先の守りに chat が渡すもの（guard の writeScope.ts が、その AI の決まりの例外を足して判定の様子にする） */

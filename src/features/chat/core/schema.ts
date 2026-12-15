@@ -152,10 +152,10 @@ CREATE INDEX idx_chats_awaiting_resume ON chats(failure_handling) WHERE failure_
 `;
 
 /**
- * やり取りの全文検索に、これから描く新しい図（visual の show の lead・title と、update で題名が変わったときの title）を加える（v19）。
+ * やり取りの全文検索に、これから描く新しい図（visual の show の lead・title と、update で題名が変わったときの title）を加える（v20）。
  * サブエージェントの図（parent あり）・失敗（error）・過去の tool_use の図・題名の変わらない update は対象外
  */
-export const CHAT_SCHEMA_V19 = `
+export const CHAT_SCHEMA_V20 = `
 DROP TRIGGER IF EXISTS chat_events_search_insert;
 DROP TRIGGER IF EXISTS chat_events_search_delete;
 DROP TRIGGER IF EXISTS chat_events_search_update;

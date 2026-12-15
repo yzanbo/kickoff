@@ -51,8 +51,11 @@ export interface ProjectsCtx {
   noteFolderName: NoteFolderName;
 }
 
-/** 新しいプロジェクト・取り込みの入力（省いた項目は既定を入れたあと） */
-type Defaulted<T> = Omit<T, "description" | "init_git"> & { description: string | null; init_git: boolean };
+/** 新しいプロジェクトの入力（省いた項目は既定を入れたあと） */
+type DefaultedNewProject = Omit<NewProjectBody, "idea" | "init_git"> & { idea: string | null; init_git: boolean };
+
+/** 取り込みの入力（省いた項目は既定を入れたあと） */
+type DefaultedImportProject = Omit<ImportProjectBody, "init_git"> & { init_git: boolean };
 
 /** プロジェクトに作業中のチャットがあれば 409（フォルダを変える・git の管理を始めるなど、フォルダごと変わる操作の前に） */
 function requireNoBusyChat(ctx: ProjectsCtx, projectId: number, refusal: string) {
@@ -74,11 +77,10 @@ function requireUserProject(project: Project, refusal: string) {
 }
 
 /**
- * 共通でも変えられる項目（共通の設定に出す節の分: 概要・AI・参照資料・圧縮前／圧縮後指示）。名前・色・タグ・固定・ノートのフォルダ・アーカイブは
+ * 共通でも変えられる項目（共通の設定に出す節の分: AI・参照資料・圧縮前／圧縮後指示）。名前・色・タグ・固定・ノートのフォルダ・アーカイブは
  * 持ち主の機能（ノート）と一覧の決まり（いつも先頭）が決めるので断り、GitHub の項目は共通に Git がないので断る
  */
 const COMMON_PATCH_KEYS: ReadonlySet<string> = new Set([
-  "description",
   "provider",
   "reference_paths",
   "pre_compact_prompt",
@@ -91,7 +93,7 @@ const COMMON_PATCH_KEYS: ReadonlySet<string> = new Set([
 function requirePatchable(project: Project, input: ProjectPatch) {
   if (isUserProject(project)) return;
   const refused = Object.entries(input).some(([key, value]) => value !== undefined && !COMMON_PATCH_KEYS.has(key));
-  if (refused) throw new Conflict("Kickoff が用意したプロジェクトなので、名前・色・タグ・固定・フォルダ・アーカイブ・GitHub は変えられません（変えられるのは概要・AI・参照資料・圧縮前／圧縮後指示だけ）");
+  if (refused) throw new Conflict("Kickoff が用意したプロジェクトなので、名前・色・タグ・固定・フォルダ・アーカイブ・GitHub は変えられません（変えられるのは AI・参照資料・圧縮前／圧縮後指示だけ）");
 }
 
 /**
@@ -121,13 +123,13 @@ function withNoteDir(ctx: ProjectsCtx, project: Project, input: { note_folder?: 
 const providerOf = (ctx: ProjectsCtx, provider?: ProviderId) => provider ?? ctx.settings.get().default_provider;
 
 /** 新しいプロジェクト（フォルダを作り、作った親フォルダを次の既定にする） */
-export async function createProject(ctx: ProjectsCtx, input: Defaulted<NewProjectBody>): Promise<Project> {
+export async function createProject(ctx: ProjectsCtx, input: DefaultedNewProject): Promise<Project> {
   // 作る場所がほかのプロジェクトのフォルダなら断る（空のフォルダだと createWorkspace は通り、同じフォルダに 2 つ目のプロジェクトができていた）
   const folder = toFolderName(input.folder_name);
   const registered = folder ? projectAt(ctx, realPathLoose(path.join(path.resolve(expandHome(input.parent_dir)), folder))) : undefined;
   if (registered) throw new Conflict(`このフォルダは「${registered.name}」として登録済みです`);
-  const repoPath = await createWorkspace({ parentDir: input.parent_dir, folderName: input.folder_name, name: input.name, description: input.description, initGit: input.init_git });
-  const project = withNoteDir(ctx, ctx.projects.create({ name: input.name, description: input.description, repo_path: repoPath, provider: providerOf(ctx, input.provider) }), input);
+  const repoPath = await createWorkspace({ parentDir: input.parent_dir, folderName: input.folder_name, name: input.name, idea: input.idea, initGit: input.init_git });
+  const project = withNoteDir(ctx, ctx.projects.create({ name: input.name, repo_path: repoPath, provider: providerOf(ctx, input.provider) }), input);
   ctx.settings.update({ projects_dir: input.parent_dir });
   return project;
 }
@@ -139,11 +141,11 @@ export async function inspectFolder(ctx: ProjectsCtx, folder: string): Promise<F
 }
 
 /** 既存のフォルダを取り込む */
-export async function importProject(ctx: ProjectsCtx, input: Defaulted<ImportProjectBody>): Promise<Project> {
+export async function importProject(ctx: ProjectsCtx, input: DefaultedImportProject): Promise<Project> {
   const repoPath = await prepareImportedWorkspace(input.path, input.init_git);
   const existing = projectAt(ctx, repoPath);
   if (existing) throw new Conflict(`このフォルダは「${existing.name}」として登録済みです`);
-  return withNoteDir(ctx, ctx.projects.create({ name: input.name, description: input.description, repo_path: repoPath, provider: providerOf(ctx, input.provider) }), input);
+  return withNoteDir(ctx, ctx.projects.create({ name: input.name, repo_path: repoPath, provider: providerOf(ctx, input.provider) }), input);
 }
 
 /** 書いた項目だけ変える（参照資料はパスを調べ、アーカイブは時刻にする）。変えた項目は上の機能に知らせる */

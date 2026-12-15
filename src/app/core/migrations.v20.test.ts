@@ -8,12 +8,12 @@ import { tempDir } from "@/foundation/core/testing/tempDir";
 import { testStore } from "@/app/core/testing/testStore";
 import { MIGRATIONS } from "./migrations";
 
-test("移行 v19: v18 の DB を開くと新しい図の本文・題名が全文検索に入り、過去図・失敗・サブエージェント・題名無変更の描き直しは除外され整合性が保たれる", () => {
+test("移行 v20: v19 の DB を開くと新しい図の本文・題名が全文検索に入り、過去図・失敗・サブエージェント・題名無変更の描き直しは除外され整合性が保たれる", () => {
   const file = path.join(tempDir(), DB_FILE);
-  const v18 = openDb(file, MIGRATIONS.slice(0, 18));
-  const project = Number(v18.prepare("INSERT INTO projects (name, repo_path, provider, hue, position) VALUES ('p', '/tmp/p', 'claude', 0, 1) RETURNING id").get()!.id);
-  const chat = Number(v18.prepare("INSERT INTO chats (project_id, provider, permission_mode, title, status) VALUES (?, 'claude', 'default', 'c', 'completed') RETURNING id").get(project)!.id);
-  const insert = v18.prepare("INSERT INTO chat_events (chat_id, type, data) VALUES (?, ?, ?) RETURNING id");
+  const v19 = openDb(file, MIGRATIONS.slice(0, 19));
+  const project = Number(v19.prepare("INSERT INTO projects (name, repo_path, provider, hue, position) VALUES ('p', '/tmp/p', 'claude', 0, 1) RETURNING id").get()!.id);
+  const chat = Number(v19.prepare("INSERT INTO chats (project_id, provider, permission_mode, title, status) VALUES (?, 'claude', 'default', 'c', 'completed') RETURNING id").get(project)!.id);
+  const insert = v19.prepare("INSERT INTO chat_events (chat_id, type, data) VALUES (?, ?, ?) RETURNING id");
   const ins = (type: string, data: Record<string, unknown>) => Number(insert.get(chat, type, JSON.stringify(data))!.id);
 
   const userId = ins("user", { text: "構成を図にして" });
@@ -24,11 +24,11 @@ test("移行 v19: v18 の DB を開くと新しい図の本文・題名が全文
   ins("visual", { action: "update", visual_id: "v-22222222", code: "<svg>3</svg>", title: "無変更再保存" });
   ins("visual", { action: "error", tool: "show", error: "移行前エラー除外文", title: "移行前失敗題名" });
   ins("visual", { action: "show", visual_id: "v-33333333", kind: "svg", code: "<svg/>", title: "サブ図除外題名", lead: "サブ図除外前文", parent: "agent-1" });
-  v18.close();
+  v19.close();
 
   const db = openDb(file, MIGRATIONS);
   try {
-    assert.equal((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version, USER_VERSION_BASE + 19);
+    assert.equal((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version, USER_VERSION_BASE + 20);
     db.prepare("INSERT INTO chat_event_search(chat_event_search) VALUES('integrity-check')").run();
 
     const searchIds = (kw: string) =>

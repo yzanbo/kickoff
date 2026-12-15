@@ -10,7 +10,7 @@ import { Invalid } from "@/foundation/core/errors";
 import { implement, type Param } from "@/foundation/core/http/implement";
 import { formFields, idsBody } from "@/foundation/core/http/zodParts";
 import { ABSOLUTE_FOLDER, isAbsoluteFolder } from "@/foundation/core/http/zodParts";
-import { compactPrompt, projectDescription, projectName } from "./schemas";
+import { compactPrompt, projectIdea, projectName } from "./schemas";
 import type { ProjectIconStore } from "./db/projectIcons";
 import { checkedIcon, iconInfo, removeProjectIcon, saveProjectIcon, storedIcon } from "./icon";
 import { changeProjectFolder, createProject, importProject, inspectFolder, reorderProjects, startProjectGit, trashProjectById, updateProject, type ProjectsCtx } from "./service";
@@ -21,11 +21,11 @@ const noteDirFields = {
   note_dir: z.string().trim().min(1).max(1000).refine(isAbsoluteFolder, ABSOLUTE_FOLDER).optional(),
 };
 
-// 新しいプロジェクト（description は README の「アイデア」にも書く）
+// 新しいプロジェクト（idea は README の「アイデア」に書くだけ）
 const newProjectSchema = z.object({
   ...noteDirFields,
   name: projectName,
-  description: projectDescription.default(null),
+  idea: projectIdea.default(null),
   parent_dir: z.string().trim().min(1),
   folder_name: z.string().trim().min(1).max(100),
   provider: z.enum(PROVIDER_IDS).optional(),
@@ -36,7 +36,6 @@ const importProjectSchema = z.object({
   ...noteDirFields,
   path: z.string().trim().min(1),
   name: projectName,
-  description: projectDescription.default(null),
   init_git: z.boolean().default(false),
   provider: z.enum(PROVIDER_IDS).optional(),
 });
@@ -51,7 +50,6 @@ const repoPathSchema = z.object({
 const projectPatchSchema = z
   .object({
     name: projectName,
-    description: projectDescription,
     provider: z.enum(PROVIDER_IDS),
     // プロジェクトの色（色の一覧から選ぶ）
     hue: z.number().int().refine((h) => (PROJECT_HUES as readonly number[]).includes(h), "色は一覧から選んでください"),

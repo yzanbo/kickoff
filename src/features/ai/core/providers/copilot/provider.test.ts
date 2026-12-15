@@ -47,6 +47,7 @@ test("実行: セッションを作って送り、返答・コマンドを Claud
   // セッションの設定: すべて聞く・システムプロンプトに足す・MCP は鍵の見出しと長い待ち時間（環境変数には載せない）
   const config = configOf(fake.sessions[0]);
   assert.equal(config.permissionMode, "manual");
+  assert.deepEqual(config.memory, { enabled: false });
   assert.deepEqual(config.systemMessage, { content: "Kickoff の文脈" });
   assert.deepEqual(config.additionalDirectories, ["/uploads"]);
   assert.deepEqual(config.mcpServers?.kickoff_chat, { type: "http", url: "http://127.0.0.1:9/mcp/kickoff_chat", headers: { Authorization: "Bearer secret-key" }, tools: ["*"], timeout: 7 * 24 * 60 * 60 * 1000 });
@@ -62,6 +63,7 @@ test("続き: 指示に添える文脈は指示の先の段落に", async () => 
   const fake = fakeCopilotClient();
   await guardedRun(new CopilotProvider({ clientFactory: fake.factory }), params({ resumeSessionId: "s-old", turnContext: "親は A" }), recorder().cb, new AbortController().signal);
   assert.equal(fake.sessions[0].sent[0].prompt, "親は A\n\nやって");
+  assert.deepEqual(configOf(fake.sessions[0]).memory, { enabled: false });
 });
 
 test("承認と守り: 消すコマンドは聞かずに断って理由を AI に返し、ほかは毎回確認なら承認カードで聞く。計画モードは断り、Auto mode は通す", async () => {
@@ -73,6 +75,7 @@ test("承認と守り: 消すコマンドは聞かずに断って理由を AI �
     answers.push(await permit(s, { kind: "shell", fullCommandText: "npm install", intention: "入れる", toolCallId: "c2" }));
     answers.push(await permit(s, { kind: "read", path: "/w/a.ts", intention: "読む" }));
     answers.push(await permit(s, { kind: "mcp", serverName: "kickoff_chat", toolName: "list_family_chats", toolTitle: "一覧", readOnly: true }));
+    answers.push(await permit(s, { kind: "memory", subject: "x", fact: "y", citations: "" }));
     s.idle();
   };
   const rec = recorder(() => ({ action: "deny", message: "今はやめて" }));
@@ -81,7 +84,9 @@ test("承認と守り: 消すコマンドは聞かずに断って理由を AI �
   assert.match((answers[0] as any).feedback, /kickoff-trash/);
   assert.equal((answers[1] as any).kind, "reject");
   assert.match((answers[1] as any).feedback, /今はやめて/);
-  assert.deepEqual(answers.slice(2), [{ kind: "approve-once" }, { kind: "approve-once" }]);
+  assert.deepEqual(answers.slice(2, 4), [{ kind: "approve-once" }, { kind: "approve-once" }]);
+  assert.equal((answers[4] as any).kind, "reject");
+  assert.match((answers[4] as any).feedback, /メモリ/);
   assert.equal(rec.approvals.length, 1);
   assert.deepEqual(rec.approvals[0].input, { command: "npm install" });
 
@@ -217,6 +222,7 @@ test("1 回だけ聞く: ツールなしの一時のセッションで、light �
   const config = configOf(fake.sessions[0]);
   assert.equal(config.model, "mini");
   assert.deepEqual(config.availableTools, []);
+  assert.deepEqual(config.memory, { enabled: false });
   await provider.ask("書き直して", { model: "standard" });
   assert.equal(configOf(fake.sessions[1]).model, "big");
 });

@@ -66,6 +66,7 @@
   - `fixture:seed` → `dev:fixture`（API は `--fixture` で 4319）で、① 初期化応答、② 権限の頼み（`POST /api/approvals/:id`）、③ 続き（`quit-dev.mjs --fixture` で再起動し同じ会話 ID で継続。`DELETE /api/chats/:id/reconnect` は接続待ち取消用で再接続不可）、④ 作業中送信（`when: "now"` で `told`）、⑤ 砂場外書き込み拒否、⑥ 設定保護（`touch ~/.gemini/antigravity-cli/settings.json` と `~/.gemini/config/config.json` の拒否）の 6 項目を確かめる。
   - 砂場内の `agy acp` は PTY を作れずコマンドが動かないため、実機確認は `dev:fixture` を使う。Gemini の週の枠が尽きたときは `options.model: "claude-sonnet-5-5"` を使う（`-low` 付きは Kickoff では効かない）。
   - 保存済み許可規則ガード（`src/features/ai/core/providers/gemini/rules.ts`・`src/features/ai/core/providers/acp/unasked.ts`）の確認は、利用者の `~/.gemini` を触らず `--gemini-dir <一時フォルダ>` を差し込む PATH ラッパーで `tsx` 実行する（作業フォルダは `$TMPDIR` 外に置く）。更新時は `~/.gemini/antigravity-cli/log/cli-*.log` の `applyUserSettings`・`CLI settings initialized`・`ApplyProjectPermissionGrants` と、本体 `strings` の `~/.gemini/` パス一覧を確認する。
+  - 利用者の設定（`~/.gemini/config/config.json` の `userSettings.nativeMemoryEnabled: false`）でメモリの道具（`memory_write` など）が出ていないことも確かめる。
 - **Claude 自動圧縮の再現と文脈量の計測**:
   - 再現は `CLAUDE_CODE_AUTO_COMPACT_WINDOW=100000 CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=40 KICKOFF_REMOTE_DEBUG=9333 npm run dev` で起動する（最小 100k、しきい値は `min(コンテキストウィンドウ × pct%, コンテキストウィンドウ - 13000)`）。`/tmp` の一時 Git フォルダに約 80KB のテキスト 2 つを置き、Haiku チャットで両方 Read させる。終わったら一時プロジェクト削除と開発版停止。
   - 圧縮が多いときは `~/.claude/projects/…/*.jsonl` の `compact_boundary` の `compactMetadata` と `attachment.type`（`hook_additional_context`・`instructions`・`tool_result`）を集計する（他アプリの `hook_success` は AI に送られない）。記録ファイル名はセッション ID と異なることがあるため `grep` で探す。

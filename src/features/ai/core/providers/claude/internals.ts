@@ -13,6 +13,8 @@ export const CLAUDE_ENV = {
   mcpToolTimeout: "MCP_TOOL_TIMEOUT",
   /** Bash などの子プロセスから Anthropic の鍵の環境変数を外す */
   subprocessEnvScrub: "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB",
+  /** Claude Code 自身の自動のメモリを切る */
+  disableAutoMemory: "CLAUDE_CODE_DISABLE_AUTO_MEMORY",
   /** API キー・トークン（サブスクで動かすときは外す） */
   apiKey: "ANTHROPIC_API_KEY",
   authToken: "ANTHROPIC_AUTH_TOKEN",

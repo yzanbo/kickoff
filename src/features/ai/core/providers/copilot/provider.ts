@@ -123,6 +123,8 @@ export class CopilotProvider implements AgentProvider {
         workingDirectory: cwd,
         availableTools: [],
         enableSessionStore: false,
+        // 既定で覚えたことをシステムプロンプトに入れるのを止める（Claude の askOnce とそろえる）
+        memory: { enabled: false },
         onPermissionRequest: () => ({ kind: "reject", feedback: "ツールは使わずに答えてください" }),
         ...(model ? { model } : {}),
       });
