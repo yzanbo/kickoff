@@ -27,6 +27,12 @@ export const FINDING_STATUS_LABELS: Record<FindingStatus, string> = {
 /** 指摘の経緯の種類（reported = 初回報告・fixed = 修正済み・wont_fix = 見送り・reopened = 再レビューで再指摘） */
 export const FINDING_ENTRY_KINDS = ["reported", "fixed", "wont_fix", "reopened"] as const;
 export type FindingEntryKind = (typeof FINDING_ENTRY_KINDS)[number];
+export const FINDING_ENTRY_KIND_LABELS: Record<FindingEntryKind, string> = {
+  reported: "報告",
+  fixed: "修正済み",
+  wont_fix: "見送り",
+  reopened: "再指摘",
+};
 
 /** レビューの回（タスク全体で 1 から連番。実装の回が変わっても累計と過去の履歴を引き継ぐ） */
 export interface TaskReview {

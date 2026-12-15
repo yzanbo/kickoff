@@ -28,6 +28,11 @@
     list-style: none;
   }
 
+  .task-step-item {
+    display: flex;
+    flex-direction: column;
+  }
+
   .task-step {
     position: relative;
     display: flex;
@@ -37,6 +42,48 @@
     padding: 2px 4px;
     border-radius: var(--radius-sm);
     font-size: var(--fs-13);
+  }
+
+  .task-step-toggle {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-xs);
+    color: var(--muted);
+    background: none;
+    cursor: pointer;
+  }
+
+  .task-step-toggle:hover,
+  .task-step-toggle:focus-visible {
+    color: var(--text);
+    background: var(--hover);
+  }
+
+  .task-step-toggle-spacer {
+    flex: none;
+    width: 18px;
+    height: 18px;
+  }
+
+  .task-step-details {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0 0 6px 42px;
+    padding: 4px 8px;
+    border-left: 2px solid var(--border);
+  }
+
+  .task-step-body {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
 
   .task-step-grip {
@@ -63,7 +110,7 @@
   }
 
   /* 線は文だけに引く（添え書きの「完了条件」には引かない） */
-  .task-step[data-checked] .task-step-label {
+  .task-step-item[data-checked] .task-step-label {
     text-decoration: line-through;
   }
 

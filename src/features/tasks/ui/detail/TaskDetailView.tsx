@@ -14,6 +14,7 @@ import { CancelReason, TaskNotices } from "./TaskNotices";
 import { TaskProposals } from "./TaskProposals";
 import { TaskRefs } from "./TaskRefs";
 import { TaskReviewFile } from "./TaskReviewFile";
+import { TaskReviews } from "./TaskReviews";
 import { TaskStartButton } from "./TaskStartButton";
 import type { StepDraftsController } from "./stepDrafts";
 import { TaskSteps } from "./TaskSteps";
@@ -68,6 +69,7 @@ export function TaskDetailView({ nav, number, stepDrafts }: { nav: TaskNav; numb
         <TaskRefs nav={nav} detail={data} />
         <TaskChats nav={nav} detail={data} />
         <TaskSteps projectId={nav.projectId} detail={data} stepDrafts={stepDrafts} />
+        <TaskReviews nav={nav} detail={data} />
         <TaskHistory events={data.events} />
       </div>
     </div>

@@ -10,11 +10,12 @@ import { cx } from "@/foundation/ui/lib/cx";
 export function StepProgressBar({ task, className }: { task: Pick<TaskSummary, "state" | "steps_checked" | "steps_total">; className?: string }) {
   const ratio = progressRatioOf(task.state, task.steps_checked, task.steps_total);
   if (ratio === null) return null;
+  const label = task.state === "review_fixing" ? "レビュー指摘修正の進み" : task.state === "reviewing" ? "レビューの観点の進み" : "実装ステップの進み";
   return (
     <span
       className={cx("task-progress", className)}
       role="progressbar"
-      aria-label="ステップの進み"
+      aria-label={label}
       aria-valuemin={0}
       aria-valuemax={task.steps_total}
       aria-valuenow={task.steps_checked}

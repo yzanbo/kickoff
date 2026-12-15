@@ -75,7 +75,16 @@ function TaskRow({ s, task }: { s: TaskListState; task: TaskSummary }) {
       </span>
       <FixBadge count={task.fix_count} />
       {progress && (
-        <span className="task-row-progress muted" data-tip={`ステップ ${progress}（チェック済み / 全部）`}>
+        <span
+          className="task-row-progress muted"
+          data-tip={
+            task.state === "review_fixing"
+              ? `修正対象の指摘 ${progress}（対応済み / 選択）`
+              : task.state === "reviewing"
+                ? `レビューの観点 ${progress}（確認済み / 全部）`
+                : `実装ステップ ${progress}（チェック済み / 全部）`
+          }
+        >
           {progress}
         </span>
       )}

@@ -1,7 +1,13 @@
-// 1 件の画面のステップの欄の計算: いまの回の 2 つのリスト・たたんだ前の回・リストの見出し・1 つのリストの中の並べ替え
+// 1 件の画面のステップの欄の計算: いまの回の 2 つのリスト・たたんだ前の回・リストの見出し・各行のタイトルと詳細・並べ替え
 import { stepProgress } from "@shared/tasks/flow";
-import { countSteps, roundSummary, STEP_KIND_LABELS, stepRounds, type StepKind, type StepRound } from "@shared/tasks/steps";
+import { countSteps, roundSummary, stepRounds, type StepKind, type StepRound } from "@shared/tasks/steps";
 import type { TaskDetail, TaskStep } from "@shared/tasks/types";
+
+/** ステップ欄のリスト名（画面の言葉: 実装ステップ・レビューの観点） */
+export const STEP_LIST_TITLES: Record<StepKind, string> = {
+  run: "実装ステップ",
+  review: "レビューの観点",
+};
 
 export interface StepsView {
   current: StepRound<TaskStep>;
@@ -11,19 +17,35 @@ export interface StepsView {
   roundHead: string | null;
 }
 
+/** ステップ 1 行の表示（1 行なら全文をタイトル、複数行なら先頭行をタイトル・残りを詳細。詳細かチェック記録があるとき開閉を出す） */
+export interface StepRowDisplay {
+  title: string;
+  body: string | null;
+  hasDetails: boolean;
+}
+
+export function stepDisplayOf(step: Pick<TaskStep, "text" | "checked_at">): StepRowDisplay {
+  const nl = step.text.indexOf("\n");
+  if (nl < 0) return { title: step.text, body: null, hasDetails: step.checked_at !== null };
+  const title = step.text.slice(0, nl).trim() || step.text.trim();
+  const rest = step.text.slice(nl + 1).trim();
+  return { title, body: rest || null, hasDetails: rest !== "" || step.checked_at !== null };
+}
+
 /** 欄に出す回（いまの回を詳しく、前の回は「1 回目（実行 5/5・レビュー 3/3）」の見出しでたたむ） */
 export function stepsViewOf(detail: Pick<TaskDetail, "task" | "steps">): StepsView {
   const rounds = stepRounds(detail.steps, detail.task.round);
   const current = rounds.at(-1) ?? { round: detail.task.round, run: [], review: [] };
   const past = rounds.slice(0, -1).map((r) => ({ round: r.round, label: `${r.round} 回目（${roundSummary(r)}）`, steps: r }));
-  return { current, past, roundHead: rounds.length > 1 ? `${current.round} 回目` : null };
+  const currentSummary = roundSummary(current);
+  return { current, past, roundHead: rounds.length > 1 ? `${current.round} 回目${currentSummary ? `（${currentSummary}）` : ""}` : null };
 }
 
-/** リストの見出し（「実行 2/5」。ステップがなければ数を付けない） */
+/** リストの見出し（「実装ステップ 2/5」「レビューの観点 1/3」。ステップがなければ数を付けない） */
 export function listHeadOf(kind: StepKind, steps: readonly TaskStep[]): string {
   const { checked, total } = countSteps(steps);
   const progress = stepProgress(checked, total);
-  return progress ? `${STEP_KIND_LABELS[kind]} ${progress}` : STEP_KIND_LABELS[kind];
+  return progress ? `${STEP_LIST_TITLES[kind]} ${progress}` : STEP_LIST_TITLES[kind];
 }
 
 /** 1 つのリストの並べ替えを、タスクの全部のステップに当てる（ids のステップの場所に ids の順で入れ直し、ほかのリストの場所は変えない） */
