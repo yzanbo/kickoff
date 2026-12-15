@@ -40,6 +40,7 @@ function readStatements() {
   e.has(chat.id, a);
   e.findVisualTitle(chat.id, "v-11111111");
   e.findVisualTitle(chat.id, "v-22222222");
+  e.turnVisualBindingEvents(chat.id, a);
   e.conversation(chat.id);
   e.latestUserId(chat.id);
   e.latestResultId(chat.id);

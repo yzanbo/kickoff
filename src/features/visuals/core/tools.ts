@@ -3,13 +3,16 @@
 import { defineAiTool, type AiToolDef, type AiToolGroup } from "@/foundation/core/aiTools/tool";
 import { z } from "zod";
 import { VISUAL_CODE_MAX, VISUAL_GUIDE_TOPICS, VISUAL_KINDS, VISUAL_LEAD_MAX, VISUAL_TITLE_MAX } from "@shared/visuals/aiVisual";
-import { planVisualBindings } from "@shared/visuals/visualTimeline";
+import { isNonVisualKnownTool } from "@shared/chat/visualEvent";
+import { hasPendingParallelErrorCandidate, planVisualBindings } from "@shared/chat/visualTimeline";
 import type { PromptSection, TurnContributor, ChatStoreDeps } from "@/features/chat/core/index";
 import { createAiVisualTools, type AiVisualTools } from "./aiVisual";
 import { VISUAL_PLACEMENT_RULE } from "./visualGuide";
 
 /** 1 回の作業の中で、まだ呼び出し元の parent が確定していない図イベントの ID 集合を入れるキー */
 const PENDING_VISUAL_PARENT_KEY = "visuals:pendingParent";
+const TURN_START_ID_KEY = "visuals:turnStartId";
+const NON_VISUAL_CALL_IDS_KEY = "visuals:nonVisualCalls";
 
 /** 図のツールの使い方（MCP の instructions として AI に渡す） */
 const VISUAL_INSTRUCTIONS = [
@@ -31,29 +34,58 @@ export const VISUAL_SECTION: PromptSection = {
   ],
 };
 
-/** システムプロンプトに「図と数式」の節を足し、tool_result 到着時にサブエージェントの図イベントの parent を事後確定する（どのチャットにも） */
+function resolvePendingVisualParents(
+  store: Pick<ChatStoreDeps, "events">,
+  chatId: number,
+  turnStartId: number,
+  pending: Set<number>,
+  flushAll: boolean,
+): void {
+  if (pending.size === 0) return;
+  const turnEvents = store.events.turnVisualBindingEvents(chatId, turnStartId);
+  const plan = planVisualBindings(turnEvents);
+  for (const [callId, matched] of plan.byCallId) {
+    if (!pending.has(matched.id)) continue;
+    // 同じエラー文言を持つ並列呼び出しの完了前なら、先着結果への誤紐づけを避けるため保留し、次の結果または作業終了時に確定する
+    if (!flushAll && matched.data.action === "error" && hasPendingParallelErrorCandidate(turnEvents, matched, callId)) continue;
+    pending.delete(matched.id);
+    const ownerParent = plan.ownerParentByVisualId.get(matched.id);
+    if (ownerParent) store.events.setParent(chatId, matched.id, "visual", ownerParent);
+  }
+}
+
+/** システムプロンプトに「図と数式」の節を足し、tool_result 到着時・ターン終了時にサブエージェントの図イベントの parent を事後確定する（どのチャットにも） */
 export function visualTurnParts(store?: Pick<ChatStoreDeps, "events">): TurnContributor {
   return {
     name: "visuals",
     order: 40,
     contribute: (ctx) => {
       if (!store) return { promptSections: [VISUAL_SECTION] };
-      const turnStartId = store.events.latestId(ctx.chat.id) ?? 0;
+      const turnStartId = ctx.perTurn(TURN_START_ID_KEY, () => store.events.latestId(ctx.chat.id) ?? 0);
       return {
         promptSections: [VISUAL_SECTION],
         onRecord: (event) => {
+          const nonVisual = ctx.perTurn<Set<string>>(NON_VISUAL_CALL_IDS_KEY, () => new Set());
+          if (event.type === "tool_use") {
+            if (isNonVisualKnownTool(event.data.name)) nonVisual.add(event.data.id);
+            return;
+          }
           if (event.type !== "tool_result") return;
+          if (nonVisual.has(event.data.tool_use_id)) {
+            nonVisual.delete(event.data.tool_use_id);
+            return;
+          }
           const pending = ctx.perTurn<Set<number>>(PENDING_VISUAL_PARENT_KEY, () => new Set());
-          if (pending.size === 0) return;
-          const turnEvents = store.events.list(ctx.chat.id, { after: turnStartId });
-          const plan = planVisualBindings(turnEvents);
-          const matched = plan.byCallId.get(event.data.tool_use_id);
-          if (!matched || !pending.has(matched.id)) return;
-          pending.delete(matched.id);
-          const ownerParent = event.data.parent ?? plan.ownerParentByVisualId.get(matched.id);
-          if (ownerParent) store.events.setParent(ctx.chat.id, matched.id, "visual", ownerParent);
+          resolvePendingVisualParents(store, ctx.chat.id, turnStartId, pending, false);
         },
       };
+    },
+    afterTurn: async (end) => {
+      if (!store) return;
+      const pending = end.perTurn<Set<number>>(PENDING_VISUAL_PARENT_KEY, () => new Set());
+      if (pending.size === 0) return;
+      const turnStartId = end.perTurn(TURN_START_ID_KEY, () => end.since);
+      resolvePendingVisualParents(store, end.chatId, turnStartId, pending, true);
     },
   };
 }

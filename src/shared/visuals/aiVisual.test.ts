@@ -163,3 +163,47 @@ test("planVisualBindings: 失敗（通常・未知ラッパー・CLI 文言改�
   assert.equal(plan.fallbackBeforeResult.size, 1);
   assert.deepEqual([...plan.orphanInScope], [events[16].id]);
 });
+
+test("planVisualBindings: 並列同一エラー文の input 照合・Pass 5 狭い挟まれ優先・外部 MCP 成功非誤爆・中断時未結果の重複防止", () => {
+  const ev = eventSequence();
+  const msg = "lead が空です";
+  const events: ChatEvent[] = [
+    ev("user", { text: "並列テスト" }),
+    // 1. 同一エラー文の並列呼び出しでも title が交差する場合に取り違えない
+    ev("tool_use", { id: "err-a", name: AI_SHOW_VISUAL_TOOL, input: { kind: "svg", title: "図A", lead: " " }, parent: "agent-1" }),
+    ev("tool_use", { id: "err-b", name: AI_SHOW_VISUAL_TOOL, input: { kind: "svg", title: "図B", lead: " " } }),
+    ev("visual", { action: "error", tool: "show", kind: "svg", title: "図B", error: msg }),
+    ev("visual", { action: "error", tool: "show", kind: "svg", title: "図A", error: msg }),
+    ev("tool_result", { tool_use_id: "err-a", content: msg, is_error: true, parent: "agent-1" }),
+    ev("tool_result", { tool_use_id: "err-b", content: msg, is_error: true }),
+    // 2. CLI 事前拒否（title: 拒否図）の中に、別呼び出し（title: 実行図）の改変エラーが挟まれても Pass 5 で誤吸着しない
+    ev("tool_use", { id: "deny-outer", name: AI_SHOW_VISUAL_TOOL, input: { kind: "svg", title: "拒否図", lead: "x" } }),
+    ev("tool_use", { id: "exec-inner", name: AI_SHOW_VISUAL_TOOL, input: { kind: "svg", title: "実行図", lead: "x" } }),
+    ev("visual", { action: "error", tool: "show", kind: "svg", title: "実行図", error: "内部失敗" }),
+    ev("tool_result", { tool_use_id: "exec-inner", content: "rewritten error", is_error: true }),
+    ev("tool_result", { tool_use_id: "deny-outer", content: "permission denied", is_error: true }),
+    // 3. 外部 MCP ツールが同じエラー文字列を正常応答（is_error: false）で返しても置換しない
+    ev("visual", { action: "error", tool: "show", error: "外部ログと偶然一致" }),
+    ev("tool_use", { id: "ext-ok", name: "mcp__external__search", input: {} }),
+    ev("tool_result", { tool_use_id: "ext-ok", content: "外部ログと偶然一致", is_error: false }),
+    // 4. tool_result 到着前に中断された既知呼び出しはターン終了後に Pass 6 で結びつき末尾へ二重出ししない
+    ev("tool_use", { id: "abort-show", name: AI_SHOW_VISUAL_TOOL, input: { kind: "svg", title: "中断図", lead: "中断前文" } }),
+    ev("visual", { action: "show", visual_id: "v-88888888", kind: "svg", code: "<svg/>", title: "中断図", lead: "中断前文" }),
+    ev("result", { status: "cancelled" }),
+  ];
+
+  const plan = planVisualBindings(events);
+  const res = events.at(-1)!;
+  assert.equal(plan.byCallId.get("err-a")?.id, events[4].id);
+  assert.equal(plan.ownerParentByVisualId.get(events[4].id), "agent-1");
+  assert.equal(plan.byCallId.get("err-b")?.id, events[3].id);
+  assert.equal(plan.byCallId.has("deny-outer"), false);
+  assert.equal(plan.byCallId.get("exec-inner")?.id, events[9].id);
+  assert.equal(plan.byCallId.has("ext-ok"), false);
+  assert.equal(plan.byCallId.get("abort-show")?.id, events[16].id);
+  // 未紐づけの「外部ログと偶然一致」のみ末尾へ出る（中断図 v-88888888 は重複出ししない）
+  assert.deepEqual(
+    plan.fallbackBeforeResult.get(res.id)?.map((v) => v.id),
+    [events[12].id],
+  );
+});

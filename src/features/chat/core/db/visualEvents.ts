@@ -13,6 +13,43 @@ export const EVENT_LIGHT_DATA = `CASE
     json_set(data, '$.code', '')
   ELSE data END`;
 
+/** parent 事後確定のターン内照合だけで使う軽量イベント（code・無関係な input・result 本文を省く） */
+const BINDING_LIGHT_DATA = `CASE
+  WHEN type = 'visual' AND json_extract(data, '$.code') IS NOT NULL THEN json_set(data, '$.code', '')
+  WHEN type = 'tool_use' THEN
+    json_patch(
+      json_object(
+        'id', json_extract(data, '$.id'),
+        'name', json_extract(data, '$.name'),
+        'input', json_patch(
+          '{}',
+          json_object(
+            'kind', json_extract(data, '$.input.kind'),
+            'title', json_extract(data, '$.input.title'),
+            'visual_id', json_extract(data, '$.input.visual_id')
+          )
+        )
+      ),
+      json_object('parent', json_extract(data, '$.parent'))
+    )
+  WHEN type = 'result' THEN json_patch('{}', json_object('status', json_extract(data, '$.status')))
+  ELSE data END`;
+
+/** parent 事後確定のターン内照合に必要な軽量イベントだけを読む */
+export function turnVisualBindingEvents(
+  chatId: number,
+  afterId: number,
+  readRows: (sql: string, params: SQLInputValue[]) => ChatEvent[],
+): ChatEvent[] {
+  return readRows(
+    `SELECT id, chat_id, type, ${BINDING_LIGHT_DATA} AS data, created_at
+     FROM chat_events INDEXED BY idx_chat_events_meta
+     WHERE chat_id = ? AND id > ? AND type IN ('tool_use', 'tool_result', 'visual', 'result')
+     ORDER BY id`,
+    [chatId, afterId],
+  );
+}
+
 /** SQLite の IN 句の上限を避けるために配列を一定件数ずつに分ける */
 function chunked<T>(items: readonly T[], size = 500): T[][] {
   const out: T[][] = [];
