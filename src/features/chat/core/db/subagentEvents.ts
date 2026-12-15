@@ -6,7 +6,7 @@ import { isSubagentTool, SUBAGENT_TOOL_NAMES } from "@shared/ai/claudeTools";
 import type { ChatEvent, ChatEventData } from "@shared/chat/chatEvent";
 
 /** 数え方が見る種類 */
-const TYPES = ["user", "text", "thinking", "tool_use", "tool_result", "subagent", "result"] as const;
+const TYPES = ["user", "text", "thinking", "tool_use", "tool_result", "subagent", "effort", "result"] as const;
 
 /** 引数ごと読むツール（サブエージェントの起動と、サブエージェントが親へ報告を渡すツール） */
 const FULL_TOOLS = [...SUBAGENT_TOOL_NAMES, "SubagentHandback"];

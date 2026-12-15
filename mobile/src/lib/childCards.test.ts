@@ -50,13 +50,28 @@ test("カードの中身: 状態・2 行目・動かし方のバッジ（親と�
   assert.equal(handed.line, null);
 });
 
-test("カードの推論の深さ: 実際の値が届くまでは出さず、届いたら実際の値（予定と違えば changed）", () => {
+test("カードの推論の深さとモデル: 実際の値が届くまでは選択値で補わず、前回実行値は次回用設定を変えても保つ", () => {
   const parent = makeChat(1, { provider: "claude" });
-  const child = makeChat(2, { parent_chat_id: 1, provider: "claude", effort: "high" });
-  const base = { chat_id: 2, parent_chat_id: 1, activity: null, reply: null, handed: null, failure: null, last_activity_at: null, runtime: null, origin_note: null, quote: null, ai_generation: 0 };
+  const child = makeChat(2, { parent_chat_id: 1, provider: "claude", model: "haiku", effort: "low" });
+  const base = { chat_id: 2, parent_chat_id: 1, activity: null, reply: null, handed: null, failure: null, last_activity_at: null, runtime: null, effort: null, origin_note: null, quote: null, ai_generation: 0 };
   const effortOf = (effort: { actual: string | null; planned: string | null }) => childCardView(child, parent, { ...base, effort }, null).spec.find((s) => s.key === "effort");
   assert.equal(effortOf({ actual: null, planned: "high" }), undefined);
   assert.deepEqual(effortOf({ actual: "medium", planned: "high" }), { key: "effort", text: "Medium", differs: false, changed: true });
+  const none = childCardView(child, parent, base, null).spec;
+  assert.equal(none.some((s) => s.key === "model" || s.key === "effort"), false);
+  const kept = childCardView(child, parent, { ...base, runtime: { model: "claude-opus-5-5", effort: null, permission_mode: "default" }, effort: { actual: "high", planned: "high" } }, null).spec;
+  assert.deepEqual(kept.filter((s) => s.key === "model" || s.key === "effort").map((s) => `${s.key}=${s.text}`), ["model=claude-opus-5-5", "effort=High"]);
+
+  // 親の実行値（parentRuntime）があれば、親の次回用設定を変えても differs は反転しない
+  const parentNextLow = makeChat(1, { provider: "claude", model: "haiku", effort: "low" });
+  const stableSpec = childCardView(
+    child,
+    parentNextLow,
+    { ...base, runtime: { model: "claude-opus-5-5", effort: null, permission_mode: "default" }, effort: { actual: "high", planned: "high" } },
+    null,
+    { model: "claude-opus-5-5", initEffort: null, permissionMode: "default", effort: { actual: "high", planned: "high" } },
+  ).spec;
+  assert.equal(stableSpec.some((s) => s.differs), false);
 });
 
 test("カードの名前: パソコンと同じく、見える名前は名前だけ（空なら代わりの名前）、読み上げの名前にはタスクの番号と状態を添える", () => {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { eventSequence } from "@shared/chat/testing";
-import { resumeMomentsOf, toolLine } from "./restartMoments";
+import { resumeMomentsOf, stoppedSubagentsOf, toolLine } from "./restartMoments";
 
 test("止まったところ: 最後の自分の指示から後ろの、メインエージェントの最後の返答・ツールを拾う（サブエージェントのもの・前の作業のものは拾わない）", () => {
   const ev = eventSequence();
@@ -28,4 +28,15 @@ test("ツールの 1 行: 何をしたかが分かる項目を添え、長けれ
   assert.equal(toolLine("Bash", { command: "npm  test\n  --watch" }), "Bash: npm test --watch");
   assert.equal(toolLine("TodoWrite", { todos: [] }), "TodoWrite");
   assert.match(toolLine("Bash", { command: "x".repeat(300) }), /…$/);
+});
+
+test("止まったサブエージェント: SendMessage 非対応 AI（canResume: false）では再開一覧を空にする", () => {
+  const ev = eventSequence();
+  const events = [
+    ev("user", { text: "調べて", message_uuid: "u1" }),
+    ev("tool_use", { id: "a1", name: "Agent", input: { description: "Alpha" } }),
+    ev("subagent", { task_id: "th-1", tool_use_id: "a1", description: "Alpha", status: "running" }),
+  ];
+  assert.deepEqual(stoppedSubagentsOf(events, 0), [{ description: "Alpha", agent_id: "th-1" }]);
+  assert.deepEqual(stoppedSubagentsOf(events, 0, { canResume: false }), []);
 });

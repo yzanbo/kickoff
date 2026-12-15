@@ -100,6 +100,47 @@ export function chatRunSpec(chat: RunSpecSource, runtime: { model: string | null
 }
 
 /**
+ * 子チャットのカード（親の流れのカード・孫の行・スマホ）の動かし方。
+ * モデルと推論の深さは CLI が適用した実行値（runtime・turn）だけを表示し、取得できない項目を次回用の選択値・一覧の既定・親の値で補わない。
+ * 作業の終了後や次回用の設定変更後も、次の作業の実行値が届くまでは前回の実行値を保つ（cards.ts の latestTurnRuntime が渡す）
+ */
+export function childCardRunSpec(
+  chat: RunSpecSource,
+  runtime: { model: string | null; effort: string | null } | null,
+  models: readonly ModelOption[],
+  turn: TurnEffort | null = null,
+): RunSpec {
+  const value = runtime?.model ?? null;
+  const option = value === null ? undefined : findModel(models, value);
+  const noEffort = option !== undefined && option.efforts.length === 0;
+  const actualEffort = turn ? turn.actual : (runtime?.effort ?? null);
+  const effort: Pick<RunSpec, "effort" | "effortPending"> =
+    actualEffort !== null
+      ? { effort: { level: actualEffort, preset: false, ...(turn ? { planned: turn.planned } : {}) } }
+      : { effort: null, ...(turn !== null && providerCan(chat.provider, "actual_effort") ? { effortPending: true } : {}) };
+  return {
+    provider: chat.provider,
+    model: value === null ? null : { label: option?.label ?? value, preset: false },
+    ...(noEffort ? { effort: null, noEffort: true } : effort),
+    mode: { mode: chat.permission_mode, preset: false },
+    fast: chat.fast_mode && providerCan(chat.provider, "fast_mode") && option?.supports_fast_mode !== false,
+  };
+}
+
+/**
+ * 親との比較に使う親の動かし方。親に確認できた実行値（runtime）があればそれを基準にし（親が次回用の設定を変えても
+ * 既存の子チャット・サブエージェントカードの差分表示を反転させない）、まだ実行値がなければ親の選択・既定から求める
+ */
+export function parentRunSpec(
+  parent: RunSpecSource,
+  runtime: { model: string | null; initEffort: string | null; effort: TurnEffort | null } | null,
+  models: readonly ModelOption[],
+): RunSpec {
+  if (runtime) return childCardRunSpec(parent, { model: runtime.model, effort: runtime.initEffort }, models, runtime.effort);
+  return chatRunSpec(parent, null, models);
+}
+
+/**
  * サブエージェントの動かし方。AI とモードは起動したチャットのもの（モードは受け継ぐので preset）。モデルは実際に動いたもの（runModel）、
  * なければ起動のときの指定（model）。深さは実際の値を知らせる AI なら実際に動いている値（runEffort）だけを出し、予定（起動のときの指定 effort、
  * なければ起動したエージェントの深さ parentEffort。subagentEffort.ts）と違えば目立たせる。知らせない AI は指定があるときだけ

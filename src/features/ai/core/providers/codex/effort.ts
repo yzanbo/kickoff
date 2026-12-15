@@ -8,19 +8,23 @@ import type { ProviderCallbacks } from "@/features/ai/core/providers/types";
  */
 export function createCodexEffortTracker(emit: ProviderCallbacks["emit"]) {
   let last: string | null = null;
+  let updated = false;
   const note = (level: unknown) => {
-    if (typeof level !== "string" || level === "" || level === last) return;
-    last = level;
-    emit({ type: "effort", level });
+    const value = typeof level === "string" && level.trim() !== "" ? level.trim() : null;
+    if (value === null || value === last) return;
+    last = value;
+    emit({ type: "effort", level: value });
   };
   return {
-    /** スレッドを開いた（thread/start・thread/resume の応答） */
+    /** スレッドを開いた（thread/start・thread/resume の応答。先行して thread/settings/updated が届いていれば上書きしない） */
     opened(level: string | null | undefined, requested: string | null) {
+      if (updated) return;
       if (requested !== null && level !== requested) return;
       note(level);
     },
     /** 設定が変わった（thread/settings/updated） */
     settingsUpdated(level: string | null | undefined) {
+      if (typeof level === "string" && level.trim() !== "") updated = true;
       note(level);
     },
   };

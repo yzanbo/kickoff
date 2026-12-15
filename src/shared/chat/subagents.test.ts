@@ -37,15 +37,18 @@ test("入れ子のサブエージェントの結果は、起動したサブエ�
   assert.equal(finished.find((s) => s.key === "inner")?.status, "completed");
 });
 
-test("サブエージェント: 起動のときの深さの指定と、中の最初の記録が知らせた実際に動いたモデルを拾う", () => {
+test("サブエージェント: 起動のときの深さの指定と、中の最初の記録・起動通知が知らせた実際に動いたモデルを拾う", () => {
   const events = [
     makeEvent(1, "tool_use", { id: "tu1", name: "Agent", input: { description: "調査", model: "haiku", effort: "low" } }),
     makeEvent(2, "text", { text: "見ます", parent: "tu1", model: "claude-haiku-5-5-20261001" }),
     makeEvent(3, "tool_use", { id: "tu2", name: "Agent", input: { description: "指定なし" } }),
+    makeEvent(4, "tool_use", { id: "tu3", name: "Agent", input: { description: "起動通知のみ" } }),
+    makeEvent(5, "subagent", { task_id: "t3", tool_use_id: "tu3", description: "起動通知のみ", status: "running", model: "gpt-6.3-astra" }),
   ];
-  const [named, plain] = collectSubagents(events, {}, true);
+  const [named, plain, notified] = collectSubagents(events, {}, true);
   assert.deepEqual([named.model, named.runModel, named.effort], ["haiku", "claude-haiku-5-5-20261001", "low"]);
   assert.deepEqual([plain.model, plain.runModel, plain.effort], [undefined, undefined, undefined]);
+  assert.deepEqual([notified.agentId, notified.runModel], ["t3", "gpt-6.3-astra"]);
 });
 
 test("サブエージェント: 呼び出し・通知・途中経過をまとめ、止まったものは中断にする", () => {
@@ -382,7 +385,8 @@ test("サブエージェント: 止まった時刻は、ツールの結果・終
   assert.deepEqual([a.endedAt, b.endedAt], ["2026-11-05T12:03:00Z", "2026-11-05T12:06:00Z"]);
 });
 
-test("サブエージェントの種類: 起動のときに指定しなければ general-purpose", () => {
-  assert.equal(subagentTypeOf({ subagentType: "Explore" }), "Explore");
-  assert.equal(subagentTypeOf({}), "general-purpose");
+test("サブエージェントの種類とモデル空白: 種類未指定は general-purpose、空白モデルは runModel に載せない", () => {
+  assert.deepEqual([subagentTypeOf({ subagentType: "Explore" }), subagentTypeOf({})], ["Explore", "general-purpose"]);
+  const rows = collectSubagents([makeEvent(1, "tool_use", { id: "tu", name: "Agent", input: {} }), makeEvent(2, "subagent", { task_id: "t", tool_use_id: "tu", description: "d", status: "running", model: "   " }), makeEvent(3, "text", { text: "a", parent: "tu", model: " \t " })], {}, true);
+  assert.equal(rows[0].runModel, undefined);
 });

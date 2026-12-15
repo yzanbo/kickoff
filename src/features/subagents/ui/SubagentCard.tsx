@@ -2,6 +2,7 @@ import "./SubagentCard.css";
 import { ChevronRight } from "lucide-react";
 import { memo } from "react";
 import type { SubagentEntry } from "@shared/chat/subagents";
+import { providerCan } from "@shared/ai/providers";
 import { cx } from "@/foundation/ui/lib/cx";
 import { TICK_ACTIVITY, useTicker } from "@/foundation/ui/hooks/useTicker";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
@@ -55,6 +56,8 @@ function SubagentCardView({ call, rel, renderScope }: CardProps) {
   const { canWindow } = usePlaceCaps();
   const inSide = useShownInChatSide(view?.chatId ?? 0, agentTabKey(key));
   if (!view || !entry) return <PlainCard call={call} />;
+  // 伝える・再開・止めるは SendMessage 等を使う Claude Code 専用の操作（他 AI の subagent task_id で誤発動させない）
+  const canClaudeSubagent = providerCan(view.provider, "claude_code_tools");
 
   const path = pathOf(view.tree, key);
   const depth = path.length - 1;
@@ -109,13 +112,13 @@ function SubagentCardView({ call, rel, renderScope }: CardProps) {
         <div className="subagent-card-now">
           {running ? <NowLine entry={entry} view={view} rel={rel} /> : <Summary entry={entry} view={view} />}
           <span className="subagent-card-actions">
-            <SubagentActions chatId={view.chatId} entry={entry} busy={view.busy} onOpen={(k) => nav?.open(k)} />
+            <SubagentActions chatId={view.chatId} provider={view.provider} entry={entry} busy={view.busy} onOpen={(k) => nav?.open(k)} />
             {/* 流れの中での開閉は左の ＞。設定が右の欄のときは、上の 2 行を押せば右の欄に開くので出さない */}
             <SubagentLinkActions
               links={{
                 ...(nav && how.sideLink ? { side: () => nav.openSide(key) } : {}),
                 ...(activity ? { activity: () => activity.focus(key) } : {}),
-                ...(nav && entry.agentId ? { tell: { open: telling, toggle: () => (telling ? nav.closeTell(key) : nav.tell(key)) } } : {}),
+                ...(nav && canClaudeSubagent && entry.agentId ? { tell: { open: telling, toggle: () => (telling ? nav.closeTell(key) : nav.tell(key)) } } : {}),
               }}
             />
           </span>
@@ -126,7 +129,7 @@ function SubagentCardView({ call, rel, renderScope }: CardProps) {
         <SubagentChildRows entry={entry} view={view} onOpen={(k) => nav.open(k)} onMore={() => nav.toggle(key, true)} />
       )}
       {open && <SubagentCardBody entry={entry} view={view} renderScope={renderScope} windowed={depth === 0} />}
-      {nav && telling && <SubagentTellBox entry={entry} view={view} onClose={() => nav.closeTell(key)} />}
+      {nav && canClaudeSubagent && telling && <SubagentTellBox entry={entry} view={view} onClose={() => nav.closeTell(key)} />}
     </div>
   );
 }

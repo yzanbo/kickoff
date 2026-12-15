@@ -10,6 +10,7 @@ import type { SessionResponse } from "@/features/ai/core/providers/acp/protocol"
 import { StdioRpcError } from "@/features/ai/core/providers/stdioRpc";
 import { PROVIDERS } from "@shared/ai/providers";
 import { agyPlanFileOf, agySubagentOf, agyTodosOf } from "./tools";
+import { agyDataDir, createAgySubagentTracker } from "./subagents";
 import { agyNotLoggedIn, agyUsageOf } from "./usage";
 import { agySavedRulesProblem } from "./rules";
 
@@ -127,6 +128,8 @@ const GEMINI_SPEC: AcpProviderSpec = {
   systemPromptMeta: agySystemPrompt,
   sessionMissing: agySessionMissing,
   subagentOf: agySubagentOf,
+  createSubagentTracker: ({ sessionId, env, knownModels, cb, onLinked }) =>
+    createAgySubagentTracker({ sessionId, agyDir: agyDataDir(env), knownModels, cb, onLinked }),
   planFileOf: agyPlanFileOf,
   todosOf: agyTodosOf,
   sessionFork: "whole",

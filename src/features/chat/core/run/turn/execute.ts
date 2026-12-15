@@ -167,7 +167,9 @@ export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: T
     await endTurn({ status: result.status, network, sessionId: result.sessionId ?? null, error: result.error ?? null });
     const usageLimit = result.status === "failed" && !network ? result.usageLimit : undefined;
     if (!network) return { status: result.status, network, ...(usageLimit ? { usageLimit } : {}) };
-    const stoppedAgents = networkStoppedSubagents(store.events.forSubagents(chatId), since).map((s) => ({ agentId: s.agentId!, description: s.description }));
+    const stoppedAgents = providerCan(chat.provider, "claude_code_tools")
+      ? networkStoppedSubagents(store.events.forSubagents(chatId), since).map((s) => ({ agentId: s.agentId!, description: s.description }))
+      : [];
     return { status: result.status, network, stoppedAgents };
   } catch (e) {
     const message = errorMessage(e);

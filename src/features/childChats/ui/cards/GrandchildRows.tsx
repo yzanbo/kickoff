@@ -1,5 +1,5 @@
 import "./GrandchildRows.css";
-import { chatRunSpec, type RunSpec } from "@shared/ai/runSpec";
+import { childCardRunSpec, type RunSpec } from "@shared/ai/runSpec";
 import { chatLabelText } from "@shared/chat/chatLabel";
 import { STATE_LOOKS } from "@shared/chat/stateLooks";
 import type { Chat } from "@shared/chat/types";
@@ -47,7 +47,7 @@ function GrandchildRow({ chat, parentSpec }: { chat: Chat; parentSpec: RunSpec }
       <button type="button" className={cx("child-card-row", state === "needs_input" && "calling")} data-tip={`${childDepthLabel(2)}「${chatLabelText(chat, "ui")}」を開く`} onClick={() => openChat(chat)}>
         <ChatLabel chat={chat} nameClassName="child-card-row-name" />
         <span className="child-card-row-kind">{childDepthLabel(2)}</span>
-        <RunSpecBadge spec={chatRunSpec(chat, card?.runtime ?? null, models, card?.effort ?? null)} parent={parentSpec} />
+        <RunSpecBadge spec={childCardRunSpec(chat, card?.runtime ?? null, models, card?.effort ?? null)} parent={parentSpec} />
         <span className={cx("child-card-state", `child-${state}`)}>
           <ChatStateMark chat={chat} />
           {STATE_LOOKS[state].label}

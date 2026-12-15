@@ -1,5 +1,9 @@
 // チャットの店の、chat 自身のセレクター（部品は記録の配列を props で受けず、要るものをここか持ち主のセレクターで読む）
+import { providerCan } from "@shared/ai/providers";
+import type { ChatEvent } from "@shared/chat/chatEvent";
+import { latestTurnRuntime } from "@shared/chat/turnRuntime";
 import { memoLast } from "./chatSelector";
+import { knownChat } from "./knownChats";
 import { defineChatSelector } from "./useChatStore";
 
 /** 流れに出す記録の範囲と読み足しの様子（chatWindow） */
@@ -33,3 +37,12 @@ export const chatWindow = defineChatSelector(["log"], () => {
 
 /** 記録の末尾（最新のターンから終わりまで。作業中の行・既読・一番下へ戻るボタン・チャットの中の検索が読む） */
 export const chatTail = defineChatSelector(["log"], () => (src, chatId) => src.log(chatId).tail);
+
+/** チャットの直近の確認済み実行値（モデル・推論の深さ。子チャット・サブエージェントの親比較に使う） */
+export const chatRuntime = defineChatSelector(["detail", "log"], () => {
+  const calc = memoLast((digest: ChatEvent[], actualEffort: boolean) => latestTurnRuntime(digest, { actualEffort }));
+  return (src, chatId) => {
+    const provider = src.detail(chatId).chat?.provider ?? knownChat(chatId)?.provider;
+    return calc(src.log(chatId).digest, provider ? providerCan(provider, "actual_effort") : false);
+  };
+});

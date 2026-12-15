@@ -1,5 +1,5 @@
 // 親の流れの中の、子チャットのカードの状態と操作（描くのは ChildChatCard）: 畳むか・2 行目・目立たせる操作・時刻・開いている場所・押したときの開き方
-import { chatRunSpec } from "@shared/ai/runSpec";
+import { childCardRunSpec, parentRunSpec } from "@shared/ai/runSpec";
 import type { Chat } from "@shared/chat/types";
 import { cardActionOf, cardLineOf, isFoldedCard } from "@shared/childChats/cardModel";
 import { TICK_ACTIVITY, useTicker } from "@/foundation/ui/hooks/useTicker";
@@ -8,7 +8,7 @@ import { formatTokens } from "@/foundation/ui/lib/format";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { usePopoutOpen } from "@/foundation/ui/navigation/openPopouts";
 import { useModels } from "@/features/ai/ui";
-import { chatSettings, openChat, openKey, toolText, useApprovals, useChatStates, useKnownChat, useMainChat, useShownInChatSide, useTimelineOpen } from "@/features/chat/ui";
+import { chatRuntime, chatSettings, openChat, openKey, toolText, useApprovals, useChatStates, useKnownChat, useMainChat, useShownInChatSide, useTimelineOpen } from "@/features/chat/ui";
 import { childTabKey } from "@/features/panel/ui";
 import { useChildCard } from "./childCards";
 
@@ -22,6 +22,7 @@ export function useChildChatCard(chat: Chat, parentId: number) {
   const approval = useApprovals().find((a) => a.chat_id === chat.id) ?? null;
   const card = useChildCard(parentId, chat.id) ?? null;
   const parent = useKnownChat(parentId);
+  const parentRuntime = chatRuntime.useFor(parentId);
   const models = useModels(chat.provider);
   const parentModels = useModels(parent?.provider);
   const archived = Boolean(chat.archived_at);
@@ -51,8 +52,8 @@ export function useChildChatCard(chat: Chat, parentId: number) {
     fold: foldable ? () => setExpanded(false) : null,
     line: cardLineOf({ state, approval, card, error: chat.error, describeTool: (name, input) => toolText().describeTool(name, input) }),
     action: cardActionOf(state, card, archived),
-    spec: chatRunSpec(chat, card?.runtime ?? null, models, card?.effort ?? null),
-    parentSpec: parent ? chatRunSpec(parent, null, parentModels) : null,
+    spec: childCardRunSpec(chat, card?.runtime ?? null, models, card?.effort ?? null),
+    parentSpec: parent ? parentRunSpec(parent, parentRuntime, parentModels) : null,
     // 作業中は「始めた時刻〜 · かかっている時間」、待っている・終わったものは最後に動いてからの時間（どのくらい放っておいたか）
     time: running ? `${formatClock(startedAt)}〜 · ${formatDuration(Math.max(0, Date.now() - Date.parse(startedAt)))}` : relativeTime(lastAt),
     details: [

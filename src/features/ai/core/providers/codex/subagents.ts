@@ -22,6 +22,8 @@ interface Agent {
   parent?: string;
   description: string;
   model: string | null;
+  /** 最後に記録した推論の深さ（2 度目の補完や同値通知の重複を防ぐ） */
+  lastEffort: string | null;
   /** 最後の発言（結果に出す） */
   lastText: string;
   toolUses: number;
@@ -31,6 +33,7 @@ interface Agent {
 
 /** サブエージェントの名前（agentPath "/root/check" の最後。なければ「サブエージェント」） */
 const nameOf = (agentPath: string) => agentPath.split("/").filter(Boolean).at(-1) ?? "サブエージェント";
+const nonEmpty = (v: unknown): string | null => (typeof v === "string" && v.trim() !== "" ? v.trim() : null);
 
 export function createCodexSubagents(cb: Pick<ProviderCallbacks, "emit" | "commandOutput" | "subagentProgress">) {
   /** サブエージェントのスレッドの ID → 行 */
@@ -67,7 +70,7 @@ export function createCodexSubagents(cb: Pick<ProviderCallbacks, "emit" | "comma
       ...(status === "running" ? {} : { summary: agent.lastText }),
     });
 
-  /** サブエージェントが起動した（同じスレッドを 2 度知らされたら 1 つ目だけ） */
+  /** サブエージェントが起動した（同じスレッドを 2 度知らされたら行は 1 つだけ。後から届いたモデル・深さがあれば補う） */
   const start = (
     from: string | null,
     threadId: string,
@@ -79,13 +82,35 @@ export function createCodexSubagents(cb: Pick<ProviderCallbacks, "emit" | "comma
       effort: string | null;
     },
   ) => {
-    if (agents.has(threadId)) return;
+    const model = nonEmpty(extra.model);
+    const effort = nonEmpty(extra.effort);
+    const existing = agents.get(threadId);
+    if (existing) {
+      if (existing.done) return;
+      if (!existing.model && model) {
+        existing.model = model;
+        cb.emit({
+          type: "subagent",
+          task_id: threadId,
+          tool_use_id: existing.toolId,
+          description: existing.description,
+          status: "running",
+          model,
+        });
+      }
+      if (!existing.lastEffort && effort) {
+        existing.lastEffort = effort;
+        cb.emit({ type: "effort", level: effort, agent_id: threadId });
+      }
+      return;
+    }
     const parent = from === null ? undefined : agents.get(from)?.toolId;
     const agent: Agent = {
       toolId,
       ...(parent ? { parent } : {}),
       description,
-      model: extra.model,
+      model,
+      lastEffort: effort,
       lastText: "",
       toolUses: 0,
       done: false,
@@ -98,7 +123,16 @@ export function createCodexSubagents(cb: Pick<ProviderCallbacks, "emit" | "comma
       ...toolUse.agent(description, extra.prompt ? { prompt: extra.prompt } : {}),
       ...(parent ? { parent } : {}),
     });
-    if (extra.effort) cb.emit({ type: "effort", level: extra.effort, agent_id: threadId });
+    // 子スレッド ID とカード（tool_use_id）・実行モデルを対応付けて残す（発言前からバッジに出て、開き直しても残る）
+    cb.emit({
+      type: "subagent",
+      task_id: threadId,
+      tool_use_id: toolId,
+      description,
+      status: "running",
+      ...(model ? { model } : {}),
+    });
+    if (effort) cb.emit({ type: "effort", level: effort, agent_id: threadId });
     progress(threadId, agent, "running");
   };
 
@@ -160,8 +194,11 @@ export function createCodexSubagents(cb: Pick<ProviderCallbacks, "emit" | "comma
         if (!item(threadId, done)) itemCompleted(done, ccb, agent.items);
       } else if (method === "item/commandExecution/outputDelta") commandOutputDelta(String(p.itemId), String(p.delta ?? ""), ccb, agent.items);
       else if (method === "thread/settings/updated") {
-        const level = (p.threadSettings as { effort?: unknown } | undefined)?.effort;
-        if (typeof level === "string" && level) cb.emit({ type: "effort", level, agent_id: threadId });
+        const level = nonEmpty((p.threadSettings as { effort?: unknown } | undefined)?.effort);
+        if (level && level !== agent.lastEffort) {
+          agent.lastEffort = level;
+          cb.emit({ type: "effort", level, agent_id: threadId });
+        }
       }
       return true;
     },

@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { compareVersions } from "@shared/ai/cliUpdates";
 import { errorMessage } from "@shared/foundation/errors";
+import { providerCan } from "@shared/ai/providers";
 import { tellFailedNotice } from "@/features/ai/core/providers/shared/events";
 import { createStopper, failureFlags, type Stopper } from "@/features/ai/core/providers/shared/turnLifecycle";
 import type { StdioRpc } from "@/features/ai/core/providers/stdioRpc";
@@ -14,7 +15,7 @@ import { promptLoop } from "./prompting";
 import type { RequestPermissionRequest, SessionConfigOption, SessionNotification, SessionResponse, SetConfigOptionResponse, StopReason } from "./protocol";
 import { createUpdateState, flushText, foreignUpdate, sessionUpdate } from "./updates";
 import { emitOrQueueTodos, emitPlan, endSubagents } from "./delegation";
-import type { AcpCatalog } from "./catalog";
+import { choicesOf, selectOf, type AcpCatalog } from "./catalog";
 import type { AcpLoginWatch } from "./auth";
 import { manualCompaction } from "./compact";
 import { openAgent, type AgentLaunch } from "./agent";
@@ -30,7 +31,7 @@ export interface AcpTurnDeps {
   /** 会話を開いた・ログインが要ると断られたときに、サブスクのログインの様子を覚えに渡す（Kickoff がログインに関わらない CLI は省く） */
   login?: AcpLoginWatch | null;
   /** 届いたモデルの一覧とコマンドの覚え（acp/catalog.ts。モデル・コマンドを出さない CLI は省く） */
-  catalog?: Pick<AcpCatalog, "noteConfig" | "noteConfigUpdate" | "noteCommands" | "commandNames">;
+  catalog?: Pick<AcpCatalog, "noteConfig" | "noteConfigUpdate" | "noteCommands" | "commandNames" | "knownModelIds">;
 }
 
 /** 指示の終わりの理由を Kickoff の結果にする */
@@ -82,6 +83,10 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
   const denials: string[] = [];
   let sessionId: string | null = params.resumeSessionId;
   let currentOptions: SessionConfigOption[] = [];
+  let lastEffort: string | null = null;
+  let initialized = false;
+  let configUpdateSeq = 0;
+  const tracksActualEffort = providerCan(deps.spec.id, "actual_effort");
   let loading = false;
   let rpc: StdioRpc | null = null;
   let closedReason: string | null = null;
@@ -108,12 +113,20 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
       if (Array.isArray(commands)) deps.catalog?.noteCommands(params.cwd, commands);
       return;
     }
-    // 設定の選択肢の更新（モデル切り替えに伴う thought_level の変化など）を覚える
+    // 設定の選択肢の更新（モデル切り替えに伴う thought_level の変化など）を覚える（init 確定前の途中更新からは effort を記録しない）
     if (p.update.sessionUpdate === "config_option_update") {
       const opts = (p.update as { configOptions?: unknown }).configOptions;
       if (Array.isArray(opts) && opts.length > 0) {
         currentOptions = opts as SessionConfigOption[];
+        configUpdateSeq++;
         deps.catalog?.noteConfigUpdate(currentOptions);
+        if (initialized && !loading && tracksActualEffort) {
+          const nextEffort = currentChoice(currentOptions, "thought_level");
+          if (nextEffort && nextEffort !== lastEffort) {
+            lastEffort = nextEffort;
+            cb.emit({ type: "effort", level: nextEffort });
+          }
+        }
       }
       return;
     }
@@ -172,6 +185,18 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
     if (!sessionId) throw new Error(`${deps.spec.label} がセッションの ID を返しませんでした`);
     const id: string = sessionId;
     state.sessionId = id;
+    state.subagentTracker =
+      deps.spec.createSubagentTracker?.({
+        sessionId: id,
+        env,
+        knownModels: () => {
+          const opt = selectOf(currentOptions, "model");
+          const current = opt ? choicesOf(opt).map((c) => c.value) : [];
+          return current.length > 0 ? current : (deps.catalog?.knownModelIds() ?? []);
+        },
+        cb,
+        onLinked: (subSessionId, toolCallId) => state.subagentSessions.set(subSessionId, toolCallId),
+      }) ?? null;
     // 会話を開けたので、サブスクならログインしている（状態の覚えを、聞き直さずに直す）
     deps.login?.opened(session, params);
     if (session.configOptions && session.configOptions.length > 0) currentOptions = session.configOptions;
@@ -180,19 +205,45 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
     const modeError: unknown = mode && mode !== session.modes?.currentModeId ? await rpc.request("session/set_mode", { sessionId: id, modeId: mode }).then(() => null, (e: unknown) => e ?? new Error("session/set_mode が失敗しました")) : null;
     // モデルを先に切り替え、その応答（または config_option_update）で更新された選択肢に対して考える深さを送る
     const modelChoice = configChoiceFor(currentOptions, "model", params.model);
+    let modelStale = false;
     if (modelChoice) {
+      const seqBefore = configUpdateSeq;
       const res = await rpc.request<SetConfigOptionResponse>("session/set_config_option", { sessionId: id, ...modelChoice }).catch(() => null);
       if (res?.configOptions && res.configOptions.length > 0) {
         currentOptions = res.configOptions;
         deps.catalog?.noteConfigUpdate(currentOptions, modelChoice.value);
+      } else if (res !== null && configUpdateSeq === seqBefore) {
+        // 切替成功にもかかわらず新しい選択肢も更新通知も来なかったため、旧モデルの選択肢を誤って出さない
+        modelStale = true;
       }
     }
-    const effortChoice = configChoiceFor(currentOptions, "thought_level", params.effort);
-    // 深さを送れなければ、エージェントのいまの値のまま
-    const effortSet = effortChoice ? await rpc.request("session/set_config_option", { sessionId: id, ...effortChoice }).then(() => true, () => false) : true;
-    // 開始の知らせの深さは、寄せたあとの送った値（モデルが深さを持たなければ null。深さを知らせない AI の作業中の表示が、選んだ値でなく実際の値を出すように）
-    const effort = effortSet ? effortSent(currentOptions, params.effort) : effortSent(currentOptions, currentChoice(currentOptions, "thought_level"));
-    cb.emit({ type: "init", session_id: id, ...(params.model ? { model: params.model } : {}), permission_mode: params.permissionMode, effort });
+    const effortChoice = modelStale ? null : configChoiceFor(currentOptions, "thought_level", params.effort);
+    // 深さを送れなければ、エージェントのいまの値のまま。応答または config_option_update に新しい選択肢が返れば CLI の適用値を優先する
+    let effortSet = true;
+    let effortUpdated = false;
+    if (effortChoice) {
+      const seqBefore = configUpdateSeq;
+      const res = await rpc.request<SetConfigOptionResponse>("session/set_config_option", { sessionId: id, ...effortChoice }).catch(() => null);
+      if (res === null) effortSet = false;
+      else if (res.configOptions && res.configOptions.length > 0) {
+        currentOptions = res.configOptions;
+        effortUpdated = true;
+      } else if (configUpdateSeq > seqBefore) {
+        effortUpdated = true;
+      }
+    }
+    const appliedModel = modelStale ? null : currentChoice(currentOptions, "model");
+    const appliedEffort = modelStale
+      ? null
+      : effortChoice && effortSet && !effortUpdated
+        ? effortSent(currentOptions, params.effort)
+        : currentChoice(currentOptions, "thought_level");
+    cb.emit({ type: "init", session_id: id, ...(appliedModel ? { model: appliedModel } : {}), permission_mode: params.permissionMode, effort: appliedEffort });
+    initialized = true;
+    if (tracksActualEffort && !params.compact && appliedEffort !== null && appliedEffort !== lastEffort) {
+      lastEffort = appliedEffort;
+      cb.emit({ type: "effort", level: appliedEffort });
+    }
     if (modeError) throw modeError;
 
     stopper = createStopper(turnSignal, { interrupt: () => rpc?.notify("session/cancel", { sessionId: id }), onForced: cancelled });
@@ -214,6 +265,7 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
     let stop: StopReason = await prompts.run(compaction?.blocks ?? blocks);
     if (turnSignal.aborted) stop = "cancelled";
     compaction?.finish(stop, deps.catalog?.commandNames(params.cwd) ?? []);
+    state.subagentTracker?.stop();
     endSubagents(cb, state, stop);
     if (params.permissionMode === "plan") await emitPlan(cb, state.planFile, stop, `plan-${params.promptId ?? randomUUID()}`);
     // 止めたので送らなかった預かりの発言は、届かなかったことを知らせる
@@ -231,6 +283,7 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
     const missing = !signal.aborted && params.resumeSessionId !== null && deps.spec.sessionMissing?.(e) ? { resumeSessionMissing: true as const } : {};
     return { status: signal.aborted && !unasked ? "cancelled" : "failed", sessionId, error: message, ...missing, ...failureFlags(message) };
   } finally {
+    state.subagentTracker?.stop();
     stopper?.dispose();
     cb.control?.(null);
     if (state.compacting) cb.compacting?.(false);

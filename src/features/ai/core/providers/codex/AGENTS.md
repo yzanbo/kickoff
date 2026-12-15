@@ -10,7 +10,7 @@
 - 砂場は実行ごとの権限プロファイル（`codexPermissions`）。名前は `newCodexProfileName` で毎回変える（設定重ねと `.codex/config.toml` 同名表の混入防止）。書ける場所直下の `.git`・`.aws` と守る置き場（`shared/protectedPlaces.ts`、`.claude/worktrees` は深い指定で書ける）、書ける `.git` の `hooks`・`config` は読むだけ（AI 設定と git フックは砂場外で動くため）。効かなければ始めない（`PERMISSIONS_INACTIVE`）。
 - 守る場所（`codexProtectedPlaces`）へのファイル変更と追加権限は権限モードに関係なく（Auto mode も）承認カードで聞く（AI が書いた MCP・フックが次会話から砂場外で動くため。単独 Codex も聞く）。計画モードは断る。
 - 深さは開いたスレッドのモデル一覧（`listCodexModels`）に寄せ（`codexEffort`）、ファストモードは `priority` があるときだけ `turn/start` の `serviceTier` で送る（オフは `default` で標準に戻す。`null` は config.toml の指定に戻りうる）。
-- サブエージェント（`subAgentActivity`・`spawnAgent`）は Agent の 1 行にし、中の作業はそのスレッド ID 付きの知らせで届くので、その行の下に出す（`subagents.ts`）。中の操作もメインと同じフックで守る。
+- サブエージェント（`subAgentActivity`・`spawnAgent`）は Agent の 1 行と `subagent`（子スレッド ID・モデル）・`effort`（`agent_id`）を残し、中の作業はそのスレッド ID 付きの知らせでその行の下に出す（`subagents.ts`）。中の操作もメインと同じフックで守る。
 - 計画ツール（`PLAN_TOOL_OVERRIDE` / `tools.update_plan.enabled`）を start・resume・fork に入れ、`turn/plan/updated` はメインだけ `cb.todos` に渡す（行は出さない）。起動引数に `-c features.memories=false` を付けメモリを切る。
 - `protocol.ts` の `TESTED_VERSION` を上げる際は、砂場外で `npm run probe:mcp -- codex` を流し、`mcpToolCall`・`tool_result` の `visual_id`・`elicitation` 承認停止・計画モード非自動許可を確かめる（手順 `docs/dev-guide.md`）。
 

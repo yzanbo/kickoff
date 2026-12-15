@@ -5,7 +5,7 @@ import { CARD_EXCERPT_MAX, childCardOf, excerptOf, hasFreshReply, leadingQuote, 
 
 /** 材料（省いた項目は「何もない」） */
 function source(patch: Partial<ChildCardSource> & Pick<ChildCardSource, "tail">, chat: Parameters<typeof makeChat>[1] = {}): ChildCardSource {
-  return { chat: makeChat(2, { parent_chat_id: 1, ...chat }), handoff: null, handedEventId: null, init: null, efforts: [], firstNotice: null, firstUser: null, lastActivityAt: null, aiGeneration: 0, ...patch };
+  return { chat: makeChat(2, { parent_chat_id: 1, ...chat }), handoff: null, handedEventId: null, runtimeEvents: [], firstNotice: null, firstUser: null, lastActivityAt: null, aiGeneration: 0, ...patch };
 }
 
 test("書き出し: 空白をまとめて 1 行にし、上限で切る", () => {
@@ -60,7 +60,7 @@ test("要約: 渡した記録・実際に動いた値・始めたときのお知
       tail: [end],
       handoff,
       handedEventId: 77,
-      init: ev("init", { session_id: "s", model: "m-1", effort: null }),
+      runtimeEvents: [ev("init", { session_id: "s", model: "m-1", effort: null })],
       firstNotice: ev("notice", { message: "親のチャット「親」の会話を引き継いで始めました" }),
       lastActivityAt: "2026-01-02T03:04:06.000Z",
       aiGeneration: 1,
@@ -91,9 +91,25 @@ test("渡したあとの新しい答え: いちばん新しい返答が、最後
   assert.equal(hasFreshReply({ reply: null, handed }), false);
 });
 
-test("カードの推論の深さ: 記録 effort から、いちばん新しい作業の実際の値と予定を読む（記録がなければ null）", () => {
+test("カードの実行値: 次の作業の実行値が届くまで前回のモデルと深さを保ち、切り替えたらその作業で確認できた項目だけを出す", () => {
   const ev = eventSequence();
   assert.equal(childCardOf(source({ tail: [] }), 1).effort, null);
-  const efforts = [ev("effort", { level: "low", planned: true }), ev("effort", { level: "low" }), ev("effort", { level: "high", planned: true })];
-  assert.deepEqual(childCardOf(source({ tail: [], efforts }), 1).effort, { actual: null, planned: "high" });
+  assert.equal(childCardOf(source({ tail: [] }), 1).runtime, null);
+  const turn1 = [
+    ev("user", { text: "1" }),
+    ev("effort", { level: "high", planned: true }),
+    ev("init", { session_id: "s1", model: "gpt-6.3-astra", permission_mode: "auto" }),
+    ev("effort", { level: "high" }),
+    ev("result", { status: "completed" }),
+  ];
+  // 2 回目の予定だけ届いた段階では 1 回目の実行値を保つ
+  const pendingTurn2 = [...turn1, ev("user", { text: "2" }), ev("effort", { level: "low", planned: true })];
+  const kept = childCardOf(source({ tail: [], runtimeEvents: pendingTurn2 }, { provider: "codex" }), 1);
+  assert.equal(kept.runtime?.model, "gpt-6.3-astra");
+  assert.deepEqual(kept.effort, { actual: "high", planned: "high" });
+  // 2 回目のモデルだけ届いたら 2 回目に切り替え、1 回目の high は残さない
+  const partialTurn2 = [...pendingTurn2, ev("init", { session_id: "s1", model: "gpt-6.3-mini", permission_mode: "auto" })];
+  const switched = childCardOf(source({ tail: [], runtimeEvents: partialTurn2 }, { provider: "codex" }), 1);
+  assert.equal(switched.runtime?.model, "gpt-6.3-mini");
+  assert.deepEqual(switched.effort, { actual: null, planned: "low" });
 });

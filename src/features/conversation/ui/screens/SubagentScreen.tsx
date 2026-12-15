@@ -176,7 +176,7 @@ function ScreenHead({ entry, view, nav }: { entry: SubagentEntry; view: Subagent
       <div className="subagent-screen-now">
         {running ? <NowLine entry={entry} view={view} rel={view.rel} /> : <Summary entry={entry} view={view} />}
         <span className="subagent-card-actions">
-          <SubagentActions chatId={view.chatId} entry={entry} busy={view.busy} onOpen={(k) => nav.subagents.openSide(k)} />
+          <SubagentActions chatId={view.chatId} provider={view.provider} entry={entry} busy={view.busy} onOpen={(k) => nav.subagents.openSide(k)} />
           <SubagentLinkActions links={{ flow: () => nav.subagents.reveal(entry.key), activity: () => nav.activity.focus(entry.key) }} />
         </span>
       </div>
