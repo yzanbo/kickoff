@@ -439,7 +439,7 @@
 | VOI-012 | whisper の準備とモデルを入れる | voice | T:voice/routes |
 | VOI-013 | macOS の音声認識で起こす | voice | M |
 | VOI-014 | OpenAI で起こす | voice | T:voice/routes |
-| VOI-015 | 読み上げの声と速さを選ぶ | voice | M |
+| VOI-015 | 読み上げのこの Mac の声と速さを選ぶ | voice | M |
 
 ### 会議の録音（一部）
 | ID | 機能 | 持ち主 | 確かめ方 |

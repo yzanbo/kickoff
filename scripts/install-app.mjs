@@ -84,6 +84,6 @@ const staleIds = [...(previousId && previousId !== PRODUCTION_BUNDLE_ID ? [previ
 if (staleIds.length > 0 && resetPrivacyPermissions(staleIds).length > 0) console.log("アクセシビリティ・画面収録の許可を消しました（次に使うときに macOS が聞き直します）");
 if (wasRunning) execFileSync("open", ["-a", target]);
 
-// Claude Code（同梱の SDK）・Codex（入れた CLI）に新しい版が出ていれば 1 行ずつ知らせる（入れ替えは止めない）
+// Claude Code（同梱の SDK）・Codex・agy の新しい版と、OpenAI の文字起こしのモデルの停止日（deprecations のページを 1 日 1 回）を 1 行ずつ知らせる（入れ替えは止めない）
 const agentNotice = await checkAgentUpdates().catch(() => null);
 if (agentNotice) console.log(agentNotice);

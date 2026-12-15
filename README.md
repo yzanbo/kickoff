@@ -13,7 +13,7 @@
 ## 入れ方
 
 1. [GitHub の Releases](https://github.com/nexy-apps/kickoff/releases) から `Kickoff-<版>-arm64.dmg` をダウンロードし、Kickoff を「アプリケーション」へ入れる。本物はここからだけ配っている（ほかの場所の Kickoff は入れない）。
-2. 初めて開くときは止められるので、システム設定の「プライバシーとセキュリティ」で［このまま開く］を押す（Apple の公証をしていないため。2 回目からと、アプリの中の更新では出ない）。
+2. 初回起動は止められるため、システム設定の「プライバシーとセキュリティ」で［このまま開く］を押す（Apple の公証なし。2 回目以降とアプリ内更新では出ない）。
 3. 新しい版が出ると、左下の ⚙ に印が付く。⚙ を押して設定の上の［更新して開き直す］を選ぶ（作業中のチャットがあれば、終わってから開き直す）。
 
 ## 使い方
@@ -59,7 +59,7 @@ npm run probe:mcp         # AI CLI 更新時の MCP 実機疎通確認（砂場�
 node scripts/ui-snapshot.mjs take <名前>   # 画面 DOM・スタイル記録（diff 比較）
 ```
 
-コミットと push のたびに git のフック（`.githooks/`。`npm install` が設定する）が確かめを流し、落ちたら止める。コミット時は文書の検査と、コードを含めば構造の検査・型・knip・テストの書き方の見張り・関係するテスト。push 時は文書と構造の検査・`npm test`・ビルド。コミットしない変更が混ざっていると止まる。
+コミット・push ごとに git フック（`.githooks/`）が検査を流し、失敗で止める（未ステージの変更も止める）。コミットは文書・構造・型・knip・テスト規約・関係テスト、push は文書・構造・`npm test`・ビルド。
 
 インストールしたアプリ（製品版）と開発版は、名前・保存先・ポートを分けてあり、同時に動かせる（`src/foundation/core/system/appEnv.ts`）。開発版のデータは、初めて起動したときに製品版のデータから一度だけ写す。
 
@@ -75,11 +75,11 @@ node scripts/ui-snapshot.mjs take <名前>   # 画面 DOM・スタイル記録�
 ### 製品版を作る（作る人向け。macOS のターミナルで流す）
 
 - `npm run install-app`: 手元ビルドを金庫の印鑑で作って製品版を入れ替える（製品版を終了してから金庫のパスワードを聞く）。
-- `ADHOC=1 npm run install-app`: 金庫のない Mac（clone した人）が、印鑑なしで製品版を作る。入れ替えるたびに許可を聞き直し、新しい版の知らせは出ない。
+- `ADHOC=1 npm run install-app`: 金庫のない Mac 向けに印鑑なしで製品版を作る（毎回許可を聞き直し、新しい版の知らせなし）。
 - `npm run publish`: 配る（`release-notes/<版>.md` が要る。dmg と zip を Releases へ、版の一覧を Pages へ置く）。
 - データを引き継がない版へ上げるときは、先に保存先の `Kickoff` を `Kickoff.old` に退避する（知らない版の DB は開かない）。
 
-`.claude/settings.json` の SessionStart フックは、Claude Code・Codex・agy の新しい版を知らせる（`scripts/check-agent-updates.mjs`）。
+`.claude/settings.json` の SessionStart フックは、Claude Code・Codex・agy の新しい版と、OpenAI の文字起こしのモデルの停止日（deprecations のページを 1 日 1 回）を知らせる（`scripts/check-agent-updates.mjs`）。
 
 | 環境変数 | 説明 |
 |---|---|
