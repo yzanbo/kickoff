@@ -79,7 +79,7 @@
 | LST-009 | 行の 1 行 / 2 行・見出しの色を選ぶ | sidebar | M |
 | LST-010 | チャットの行で開き状態と経過時間を見る | sidebar | M |
 | LST-011 | アーカイブ済みを出す・ドラッグでアーカイブ | sidebar | M |
-| LST-084 | 上の新しいチャット・「全」の行・検索を行ごとに切り替える（右クリック・設定）。すべて隠すと区切り線も消え、設定から戻せる。検索は ⌘K でも開く | sidebar | T:allViewRowsModel,router,M |
+| LST-084 | 上部 3 行の表示（右クリック・設定）。全行を隠すと区切り線も消え、検索は ⌘K でも開く | sidebar | T:allViewRowsModel,router,M |
 | LST-012 | 要対応のチャットを上にまとめて出す | sidebar | M |
 | LST-013 | ビューのタブで見え方を切り替える | sidebar | M |
 | LST-014 | 見え方を調整してビューに保存する | sidebar | M |

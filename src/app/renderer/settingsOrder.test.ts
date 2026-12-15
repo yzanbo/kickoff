@@ -26,7 +26,7 @@ test("設定の画面: アプリの節 20 がいまの並びで重ならず、�
       .join(" ");
   assert.deepEqual(Object.fromEntries(settingsSections.items().map((s) => [`${s.scope}:${s.id}`, itemsOf(s.scope, s.id)])), {
     "app:usage": "ai.usage.refresh@0 ai.usage.claude@1 ai.usage.codex@2 ai.usage.gemini@3 ai.usage.copilot@4 ai.usage.cursor@5",
-    "app:display": "settings.theme@10 composer.compact@20 conversation.fontSize@30 conversation.wide@40 chatPanel.tabRow@50 chatPanel.viewButton@60 conversation.headerRow@70 conversation.headerBadge@80 conversation.readingPrompt@90 snippets.row@100 subagents.openIn@110 childChats.openIn@120 childChats.create@130 childChats.handoffVia@140 childChats.handoffAfter@150 notes.openIn@160 chatList.stateChatsGrouping@175 sidebar.navRows@180 shell.statusBarMode@200",
+    "app:display": "settings.theme@10 composer.compact@20 conversation.fontSize@30 conversation.wide@40 chatPanel.tabRow@50 chatPanel.viewButton@60 conversation.headerRow@70 conversation.headerBadge@80 conversation.readingPrompt@90 snippets.row@100 subagents.openIn@110 subagents.confirmArchive@115 childChats.openIn@120 childChats.create@130 childChats.handoffVia@140 childChats.handoffAfter@150 notes.openIn@160 chatList.stateChatsGrouping@175 sidebar.navRows@180 shell.statusBarMode@200",
     "app:sidebar": "sidebar.views@0",
     "app:shortcuts": "settings.shortcutExport@0 settings.shortcutImport@1 settings.shortcutSearch@2 settings.shortcutResetAll@3 settings.editorKeys@4",
     "app:connection": "ai.connection.recheck@0 ai.connection.claude@1 ai.connection.codex@2 ai.connection.gemini@3 ai.connection.copilot@4 ai.connection.cursor@5 ai.connection.github@6 ai.connection.auth@7 devices.server@10",
