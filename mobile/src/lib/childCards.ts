@@ -1,9 +1,10 @@
 // 子チャットのカードを、親の流れのどこに出すか・カードに出す文（純粋）。決まりはパソコンの画面と同じ（聞いた記録の区切りの下。要約はコアが作る）
-import { chatRunSpec, childCardRunSpec, runSpecItems, type RunSpecItem } from "@shared/ai/runSpec";
+import { childCardRunSpec, parentRunSpec, runSpecItems, type RunSpecItem } from "@shared/ai/runSpec";
 import type { Approval } from "@shared/chat/approvalTypes";
 import { chatLabelText } from "@shared/chat/chatLabel";
 import { agentStateOf } from "@shared/chat/state";
 import { STATE_LOOKS } from "@shared/chat/stateLooks";
+import type { TurnRuntime } from "@shared/chat/turnRuntime";
 import { chatName, type AgentState, type Chat } from "@shared/chat/types";
 import type { ChildCard } from "@shared/childChats/cards";
 import { CARD_LINE_LABELS, cardLineOf, isFoldedCard } from "@shared/childChats/cardModel";
@@ -65,7 +66,7 @@ export interface ChildCardView {
 }
 
 /** カードの中身を決める（パソコンのカードと同じ決まり。モデルの一覧はスマホにないので、モデルは選んだ値・実際に動いた値のまま出す） */
-export function childCardView(chat: Chat, parent: Chat | null, card: ChildCard | null, approval: Approval | null): ChildCardView {
+export function childCardView(chat: Chat, parent: Chat | null, card: ChildCard | null, approval: Approval | null, parentRuntime: TurnRuntime | null = null): ChildCardView {
   const state = agentStateOf(chat, approval !== null);
   const archived = chat.archived_at !== null;
   const folded = isFoldedCard(state, card, archived);
@@ -75,7 +76,7 @@ export function childCardView(chat: Chat, parent: Chat | null, card: ChildCard |
     label: chatLabelText(chat, "ui"),
     state,
     stateLabel: archived ? "アーカイブ済み" : folded ? "親チャットに渡しました" : STATE_LOOKS[state].label,
-    spec: runSpecItems(childCardRunSpec(chat, card?.runtime ?? null, [], card?.effort ?? null), parent ? chatRunSpec(parent, null, []) : null),
+    spec: runSpecItems(childCardRunSpec(chat, card?.runtime ?? null, [], card?.effort ?? null), parent ? parentRunSpec(parent, parentRuntime, []) : null),
     line: folded || !line ? null : { label: CARD_LINE_LABELS[line.kind], text: line.text },
     folded,
   };

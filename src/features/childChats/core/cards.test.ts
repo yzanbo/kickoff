@@ -87,3 +87,23 @@ test("readChildCard: 深さが init より先に届く順序・調整された�
   assert.equal(turn2Both.runtime?.model, "gemini-4-neon");
   assert.deepEqual(turn2Both.effort, { actual: "low", planned: "low" });
 });
+
+test("readChildCard: サブエージェントの effort が 250 件以上あってもメインの実行値を押し出さない", () => {
+  const store = testStore();
+  const project = store.projects.create({ name: "p", repo_path: "/tmp", provider: "codex" });
+  const parent = store.chats.create({ project_id: project.id, provider: "codex", title: "親", status: "completed", model: "gpt-6.3-astra", effort: "high" });
+  const child = store.chats.create({ project_id: project.id, parent_chat_id: parent.id, provider: "codex", title: "子", status: "completed", model: null, effort: null });
+
+  store.events.add(child.id, { type: "user", text: "1 回目", message_uuid: "u-1" });
+  store.events.add(child.id, { type: "effort", level: "high", planned: true });
+  store.events.add(child.id, { type: "init", session_id: "th-1", model: "gpt-6.3-astra", permission_mode: "auto", effort: null });
+  store.events.add(child.id, { type: "effort", level: "high" });
+  for (let i = 0; i < 250; i++) {
+    store.events.add(child.id, { type: "effort", level: "low", agent_id: `sub-${i}` });
+  }
+  store.events.add(child.id, { type: "result", status: "completed" });
+
+  const card = readChildCard(store, child, parent.id);
+  assert.equal(card.runtime?.model, "gpt-6.3-astra");
+  assert.deepEqual(card.effort, { actual: "high", planned: "high" });
+});

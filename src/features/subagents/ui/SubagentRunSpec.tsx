@@ -1,7 +1,7 @@
-import { chatRunSpec, subagentRunSpec } from "@shared/ai/runSpec";
+import { parentRunSpec, subagentRunSpec } from "@shared/ai/runSpec";
 import { subagentTypeOf, type SubagentEntry } from "@shared/chat/subagents";
 import { RunSpecBadge, useModels } from "@/features/ai/ui";
-import { useKnownChat } from "@/features/chat/ui";
+import { chatRuntime, useKnownChat } from "@/features/chat/ui";
 
 /**
  * サブエージェントの動かし方のバッジ（AI の印・動いたモデル・推論の深さ・起動したチャットから受け継いだモード）。
@@ -10,7 +10,8 @@ import { useKnownChat } from "@/features/chat/ui";
  */
 export function SubagentRunSpec({ entry, chatId }: { entry: SubagentEntry; chatId: number }) {
   const chat = useKnownChat(chatId);
+  const runtime = chatRuntime.useFor(chatId);
   const models = useModels(chat?.provider);
   if (!chat) return null;
-  return <RunSpecBadge spec={subagentRunSpec(entry, chat, models)} parent={chatRunSpec(chat, null, models)} tipHead={`種類: ${subagentTypeOf(entry)}`} />;
+  return <RunSpecBadge spec={subagentRunSpec(entry, chat, models)} parent={parentRunSpec(chat, runtime, models)} tipHead={`種類: ${subagentTypeOf(entry)}`} />;
 }

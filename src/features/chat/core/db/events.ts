@@ -95,6 +95,8 @@ export interface EventListQuery extends IdRange {
   ids?: readonly number[];
   /** サブエージェントの記録（parent のあるもの）を外す */
   mainOnly?: boolean;
+  /** サブエージェントの推論の深さ（agent_id のある effort）を外す */
+  excludeSubagentEffort?: boolean;
   /** ツールの呼び出しの引数（書き込む中身など大きいことがある）を読まずに空にする */
   light?: boolean;
 }
@@ -160,6 +162,7 @@ export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (i
     }
     if (q.types) where.conds.push(typeIn(where, q.types));
     if (q.mainOnly) where.conds.push(MAIN_ONLY);
+    if (q.excludeSubagentEffort) where.conds.push("(type <> 'effort' OR json_extract(data, '$.agent_id') IS NULL)");
     if (q.limit !== undefined) where.params.push(q.limit);
     // サブエージェントを外すときは、種類と parent を覆う索引で絞ってから行を読む（生成列 text は VIRTUAL なので、text で探すと全行の JSON を解く）
     return readRows(

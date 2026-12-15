@@ -17,10 +17,12 @@ interface TurnBucket {
   model: string | null;
   initEffort: string | null;
   permissionMode: string | null;
+  hasInit: boolean;
   hasPlannedEffort: boolean;
   plannedEffort: string | null;
   actualEffort: string | null;
   hasRuntimeEvent: boolean;
+  manualCompact: boolean;
 }
 
 const nonEmpty = (v: unknown): string | null => (typeof v === "string" && v.trim() !== "" ? v.trim() : null);
@@ -30,15 +32,18 @@ function emptyTurn(): TurnBucket {
     model: null,
     initEffort: null,
     permissionMode: null,
+    hasInit: false,
     hasPlannedEffort: false,
     plannedEffort: null,
     actualEffort: null,
     hasRuntimeEvent: false,
+    manualCompact: false,
   };
 }
 
-/** その作業で確認できた推論の深さ（actual_effort ありの作業で予定だけある場合は init.effort を実行値とみなさない） */
-function confirmedEffortOf(turn: TurnBucket): string | null {
+/** その作業で確認できた推論の深さ（actual_effort 対応 AI では init.effort の要求値・選択値を実行値として採用しない） */
+function confirmedEffortOf(turn: TurnBucket, actualEffort: boolean): string | null {
+  if (actualEffort) return turn.actualEffort;
   if (turn.actualEffort !== null) return turn.actualEffort;
   if (turn.hasPlannedEffort) return null;
   return turn.initEffort;
@@ -71,7 +76,17 @@ export function latestTurnRuntime(events: readonly ChatEvent[], opts: { actualEf
   for (let i = start; i < events.length; i++) {
     const e = events[i];
     if (e.type === "user") {
-      current = openTurn();
+      // 自動・手動の圧縮前指示と作業中の追加発言（tell）で進行中の作業を分断しない
+      if (e.data.pre_compact) continue;
+      if (!current) current = openTurn();
+      continue;
+    }
+    if (e.type === "compact") {
+      if (e.data.trigger === "manual") {
+        current ??= openTurn();
+        current.manualCompact = true;
+        current = null;
+      }
       continue;
     }
     if (e.type === "result") {
@@ -95,7 +110,8 @@ export function latestTurnRuntime(events: readonly ChatEvent[], opts: { actualEf
       continue;
     }
     if (e.type === "init") {
-      current ??= openTurn();
+      if (!current || current.hasInit) current = openTurn();
+      current.hasInit = true;
       const model = nonEmpty(e.data.model);
       const initEffort = nonEmpty(e.data.effort);
       const permissionMode = nonEmpty(e.data.permission_mode);
@@ -108,14 +124,11 @@ export function latestTurnRuntime(events: readonly ChatEvent[], opts: { actualEf
 
   for (let i = turns.length - 1; i >= 0; i--) {
     const turn = turns[i];
-    const confirmedEffort = confirmedEffortOf(turn);
+    if (turn.manualCompact) continue;
+    const confirmedEffort = confirmedEffortOf(turn, Boolean(opts.actualEffort));
     if (turn.model === null && confirmedEffort === null) continue;
-    const usesEffortEvents = turn.actualEffort !== null || turn.hasPlannedEffort;
-    const effort: TurnEffort | null = usesEffortEvents
-      ? { actual: turn.actualEffort, planned: turn.plannedEffort }
-      : opts.actualEffort && turn.initEffort === null
-        ? { actual: null, planned: null }
-        : null;
+    const usesEffortEvents = Boolean(opts.actualEffort) || turn.actualEffort !== null || turn.hasPlannedEffort;
+    const effort: TurnEffort | null = usesEffortEvents ? { actual: turn.actualEffort, planned: turn.plannedEffort } : null;
     return {
       model: turn.model,
       initEffort: usesEffortEvents ? null : turn.initEffort,

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { ModelOption } from "@shared/ai/types";
-import { chatRunSpec, childCardRunSpec, findModel, runSpecItems, runSpecTip, subagentRunSpec, type RunSpecSource } from "./runSpec";
+import { chatRunSpec, childCardRunSpec, findModel, parentRunSpec, runSpecItems, runSpecTip, subagentRunSpec, type RunSpecSource } from "./runSpec";
 
 /** チャットの選択（既定は Claude・指定なし・毎回確認） */
 const makeChat = (_id: number, patch: Partial<RunSpecSource> = {}): RunSpecSource => ({ provider: "claude", model: null, effort: null, permission_mode: "default", fast_mode: false, ...patch });
@@ -125,9 +125,17 @@ test("子チャットカードのバッジ: CLI が適用した実行値だけ�
   const effortOnly = childCardRunSpec(childChangedNext, null, CODEX, { actual: "low", planned: "low" });
   assert.deepEqual(texts(runSpecItems(effortOnly, parent)), ["provider=Codex", "effort=Low*", "mode=Auto mode"]);
 
-  // 選択値しか残っていない過去の記録（実行値なし）: モデルも深さも出さない
+  // 選択値しか残っていない過去の記録（実行値なし）: モデルも深さも出さず、ツールチップにも「分からない」を出す
   const selectionOnly = childCardRunSpec(makeChat(3, { provider: "claude", model: "opus", effort: "high" }), null, CLAUDE, null);
   assert.deepEqual(texts(runSpecItems(selectionOnly, null)), ["provider=Claude Code", "mode=毎回確認"]);
+  assert.match(runSpecTip(selectionOnly, null), /モデル: 分からない（記録にない）\n推論の深さ: 分からない（記録にない）/);
+
+  // 親比較（parentRunSpec）: 親の次回用設定を変更しても、親の実行値がある場合は差異表示を反転させない
+  const parentNextLow = makeChat(5, { provider: "codex", model: "gpt-mini", effort: "low", permission_mode: "auto" });
+  const parentRanHigh = parentRunSpec(parentNextLow, { model: "gpt-5.5", initEffort: null, effort: { actual: "high", planned: "high" } }, CODEX);
+  assert.deepEqual(texts(runSpecItems(kept, parentRanHigh)), ["provider=Codex", "model=GPT-5.5", "effort=High", "mode=Auto mode"]);
+  const childRanLow = childCardRunSpec(childChangedNext, { model: "gpt-5.5", effort: null }, CODEX, { actual: "low", planned: "low" });
+  assert.deepEqual(texts(runSpecItems(childRanLow, parentRanHigh)), ["provider=Codex", "model=GPT-5.5", "effort=Low*", "mode=Auto mode"]);
 
   // 選択した深さが CLI に調整された場合は changed が付く
   const adjusted = childCardRunSpec(makeChat(4, { provider: "gemini", model: null, effort: "xhigh" }), { model: "claude-sonnet-5-5", effort: "high" }, [model("claude-sonnet-5-5", "Claude Sonnet 5.5", { efforts: ["low", "medium", "high"] })], { actual: "high", planned: "xhigh" });

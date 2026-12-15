@@ -117,7 +117,7 @@ export function childCardRunSpec(
   const effort: Pick<RunSpec, "effort" | "effortPending"> =
     actualEffort !== null
       ? { effort: { level: actualEffort, preset: false, ...(turn ? { planned: turn.planned } : {}) } }
-      : { effort: null, ...(providerCan(chat.provider, "actual_effort") ? { effortPending: true } : {}) };
+      : { effort: null, ...(turn !== null && providerCan(chat.provider, "actual_effort") ? { effortPending: true } : {}) };
   return {
     provider: chat.provider,
     model: value === null ? null : { label: option?.label ?? value, preset: false },
@@ -125,6 +125,19 @@ export function childCardRunSpec(
     mode: { mode: chat.permission_mode, preset: false },
     fast: chat.fast_mode && providerCan(chat.provider, "fast_mode") && option?.supports_fast_mode !== false,
   };
+}
+
+/**
+ * 親との比較に使う親の動かし方。親に確認できた実行値（runtime）があればそれを基準にし（親が次回用の設定を変えても
+ * 既存の子チャット・サブエージェントカードの差分表示を反転させない）、まだ実行値がなければ親の選択・既定から求める
+ */
+export function parentRunSpec(
+  parent: RunSpecSource,
+  runtime: { model: string | null; initEffort: string | null; effort: TurnEffort | null } | null,
+  models: readonly ModelOption[],
+): RunSpec {
+  if (runtime) return childCardRunSpec(parent, { model: runtime.model, effort: runtime.initEffort }, models, runtime.effort);
+  return chatRunSpec(parent, null, models);
 }
 
 /**

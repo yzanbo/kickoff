@@ -25,6 +25,7 @@ import { chatLabelText } from "@shared/chat/chatLabel";
 import { chatRestrictions, restrictionNotice } from "@shared/chat/restrictionNotice";
 import { isCommonProjectIn } from "@shared/projects/kinds";
 import { childCallsOf } from "@shared/childChats/calls";
+import { latestTurnRuntime } from "@shared/chat/turnRuntime";
 import { providerCan } from "@shared/ai/providers";
 import { blockReason, type TrustRequest } from "@shared/projectTrust/confirm";
 import { mcpKey, trustConfirmOf } from "@shared/projectTrust/found";
@@ -48,6 +49,10 @@ export default function ChatScreen() {
   // 直接の子チャット（流れの中にカードを出す）と、コアが作るカード用の要約
   const children = useMemo(() => state.chats.filter((c) => c.parent_chat_id === chatId), [state.chats, chatId]);
   const cards = useChildCards(session, chatId);
+  const parentRuntime = useMemo(
+    () => (chat ? latestTurnRuntime(events, { actualEffort: providerCan(chat.provider, "actual_effort") }) : null),
+    [events, chat?.provider],
+  );
   const items = useMemo(() => withChildCards(timelineOf(events, chat?.provider), children, hasEarlier).reverse(), [events, chat?.provider, children, hasEarlier]);
   // 子孫のチャットからの呼びかけ（回答待ち）。自動では開かず、入力欄の上の回答待ちの知らせで伝える
   const calls = childCallsOf(chatId, (id) => state.chats.filter((c) => c.parent_chat_id === id), state.approvals);
@@ -122,7 +127,7 @@ export default function ChatScreen() {
           if (item.kind === "child") {
             const child = children.find((c) => c.id === item.id);
             if (!child) return null;
-            const view = childCardView(child, chat, cards.find((c) => c.chat_id === child.id) ?? null, state.approvals.find((a) => a.chat_id === child.id) ?? null);
+            const view = childCardView(child, chat, cards.find((c) => c.chat_id === child.id) ?? null, state.approvals.find((a) => a.chat_id === child.id) ?? null, parentRuntime);
             return <ChildChatCard view={view} onOpen={() => openChat(child.id)} />;
           }
           return (

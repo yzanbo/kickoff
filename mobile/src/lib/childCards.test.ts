@@ -61,6 +61,17 @@ test("カードの推論の深さとモデル: 実際の値が届くまでは選
   assert.equal(none.some((s) => s.key === "model" || s.key === "effort"), false);
   const kept = childCardView(child, parent, { ...base, runtime: { model: "claude-opus-5-5", effort: null, permission_mode: "default" }, effort: { actual: "high", planned: "high" } }, null).spec;
   assert.deepEqual(kept.filter((s) => s.key === "model" || s.key === "effort").map((s) => `${s.key}=${s.text}`), ["model=claude-opus-5-5", "effort=High"]);
+
+  // 親の実行値（parentRuntime）があれば、親の次回用設定を変えても differs は反転しない
+  const parentNextLow = makeChat(1, { provider: "claude", model: "haiku", effort: "low" });
+  const stableSpec = childCardView(
+    child,
+    parentNextLow,
+    { ...base, runtime: { model: "claude-opus-5-5", effort: null, permission_mode: "default" }, effort: { actual: "high", planned: "high" } },
+    null,
+    { model: "claude-opus-5-5", initEffort: null, permissionMode: "default", effort: { actual: "high", planned: "high" } },
+  ).spec;
+  assert.equal(stableSpec.some((s) => s.differs), false);
 });
 
 test("カードの名前: パソコンと同じく、見える名前は名前だけ（空なら代わりの名前）、読み上げの名前にはタスクの番号と状態を添える", () => {

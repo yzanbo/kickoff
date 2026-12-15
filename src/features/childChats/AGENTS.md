@@ -9,7 +9,7 @@
 ## 決まり
 - 子チャットは `parent_chat_id`・`parent_event_id` を持つふつうのチャット。親が作業中でも作れる。選択は親から引き継がず設定どおり（`resolveChatOptions`）。
 - 聞いた記録（`parent_event_id`）は必ず入れる: 指さなければ親のいちばん新しい記録（`anchorEventId`）、AI はその呼び出し（`ownCallEventId`）。親を巻き戻したらお知らせへ付け替える（`reanchorChildren`）。
-- カードは聞いた記録の区切りの下に出し、親は子の記録を読まない（`useChildCard`）。モデルと深さは作業ごとの実行値（`latestTurnRuntime`・`childCardRunSpec`）を出し、次の実行値が届くまで前回値を保つ（未取得は選択値・親で補わない）。答える・送るのは子の中。回答待ちは入力欄の上で知らせ、右の欄・別ウィンドウで表示中の子は重ねない。
+- カードは聞いた記録の区切りの下に出し、親は子の記録を読まない（`useChildCard`）。モデルと深さは作業ごとの実行値（`latestTurnRuntime`・`childCardRunSpec`）を出し、次の実行値まで前回値を保つ（未取得は補わず、親比較は `parentRunSpec`）。答える・送るのは子の中。回答待ちは入力欄の上で知らせ、右の欄・別ウィンドウで表示中の子は重ねない。
 - 引き継ぐのは親のいまの作業より前に終わったところまで（写せない時点・失敗も記録で。`continuationAt`）。写すのは作ってから（`inheritThenExecute`）で、その間は作業中（`preparing_for: inherit`）で「いま」は預かる。
 - 親と違う AI ならお知らせを残して引き継がない。写すのは直近の区切りだけ（`CHILD_FORK_KEEP`）。親子の文脈は変わったときだけ添える。
 - 移動・削除・アーカイブは子孫ごと。アーカイブは `store.chats.archive` だけで変え、戻すのは `archived_with_parent` の印のあるものだけ。
