@@ -292,7 +292,7 @@
 | RUN-009 | 権限モード・ファストモードを選ぶ | ai | M |
 | RUN-066 | 計画の承認がない AI（Gemini）は計画モードの終わりに計画の文書と「この計画で進める」 | conversation | T:planReady |
 | RUN-010 | チャットごとに AI を選ぶ | ai | T:providerChoice |
-| RUN-011 | 途中で AI（Gemini も）を替えて会話を続ける（全会話を記録で渡す） | providerSwitch | T:core/providerSwitch |
+| RUN-011 | 途中で AI（Gemini も）を替えて会話を続ける（全会話を記録で渡す。確認は省ける） | providerSwitch | T:core/providerSwitch,ProviderSwitchChip |
 | RUN-012 | AI を替えた区切りと返答ごとの担当 AI | providerSwitch | T:ProviderSwitchRecord |
 | RUN-013 | AI ごとのセッションを持ち前の AI に戻したら続きから | chat | T:chatProviderSessions |
 | RUN-014 | 引き継ぎに失敗したら元の指示を残して直す | providerSwitch | M |

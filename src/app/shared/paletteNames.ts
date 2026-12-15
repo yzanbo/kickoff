@@ -14,6 +14,7 @@ import { COMPACT_SETTINGS_NAMES } from "@shared/compact/settingsNames";
 import { SUBAGENTS_SETTINGS_NAMES } from "@shared/subagents/settingsNames";
 import { CHILD_CHATS_SETTINGS_NAMES } from "@shared/childChats/settingsNames";
 import { REMOTE_IMAGES_SETTINGS_NAMES } from "@shared/remoteImages/settingsNames";
+import { PROVIDER_SWITCH_SETTINGS_NAMES } from "@shared/providerSwitch/settingsNames";
 import { PROJECT_TRUST_SETTINGS_NAMES } from "@shared/projectTrust/settingsNames";
 import { NOTIFICATIONS_SETTINGS_NAMES } from "@shared/notifications/settingsNames";
 import { CONVERSATION_SETTINGS_NAMES } from "@shared/conversation/settingsNames";
@@ -55,6 +56,7 @@ const SETTINGS_NAMES: readonly FeatureSettingsNames[] = [
   SUBAGENTS_SETTINGS_NAMES,
   CHILD_CHATS_SETTINGS_NAMES,
   REMOTE_IMAGES_SETTINGS_NAMES,
+  PROVIDER_SWITCH_SETTINGS_NAMES,
   PROJECT_TRUST_SETTINGS_NAMES,
   NOTIFICATIONS_SETTINGS_NAMES,
   CONVERSATION_SETTINGS_NAMES,

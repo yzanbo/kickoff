@@ -2,24 +2,42 @@ import { Bot } from "lucide-react";
 import type { CSSProperties } from "react";
 import { PROVIDERS, SWITCHABLE_PROVIDERS, type SwitchableProvider } from "@shared/ai/providers";
 import type { ProviderStatus } from "@shared/ai/types";
+import { CHATS_SECTION_NAME } from "@shared/chat/settingsNames";
+import type { ProviderSwitchPreview } from "@shared/providerSwitch/types";
 import { PERMISSION_LABELS, type ProviderId } from "@shared/settings/types";
 import { payNote, providerChipName, providerLabel, providerSwitchBlock, statusOf, useProviders } from "@/features/ai/ui";
 import { useActionButton } from "@/features/chat/ui";
 import { ChipPicker } from "@/foundation/ui/kit/ChipPicker";
-import { alert, confirm } from "@/foundation/ui/kit/ask";
+import { alert } from "@/foundation/ui/kit/ask";
+import { confirmUnlessSkipped } from "@/foundation/ui/kit/confirmUnlessSkipped";
 import { providerSwitchApi } from "./api";
+import { storage } from "./storage";
 
-/** 確かめのダイアログ（権限モード・送信待ち・作業中の子チャット・切り替え前への巻き戻しは記録で引き継ぐこと）を出してから切り替える */
+/** 切り替えの確かめ（権限モード・送信待ち・作業中の子チャット・切り替え前への巻き戻しは記録で引き継ぐこと）を出し、省く設定ならそのまま true を返す */
+export function confirmProviderSwitch(preview: ProviderSwitchPreview, label: string): Promise<boolean> {
+  return confirmUnlessSkipped(
+    storage.settings.confirmSwitch,
+    {
+      title: `${label} に切り替えますか？`,
+      confirmLabel: "切り替える",
+      message: [
+        `${label} の権限モード: ${PERMISSION_LABELS[preview.options.permission_mode]}`,
+        preview.queued_ids.length ? `送信待ちの ${preview.queued_ids.length} 件は、切り替え後の ${label} に送ります。` : "",
+        preview.busy_child_ids.length ? `同じ作業場所で子チャット ${preview.busy_child_ids.length} 件が作業中です。子チャットはそのまま続きます。` : "",
+        "切り替え前の発言への巻き戻し・分岐は、会話を記録で引き継ぎます。",
+        "会話の引き継ぎは、切り替え後の最初の指示に添えます。",
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    },
+    { label: "次回以降表示しない", backIn: CHATS_SECTION_NAME.label },
+  );
+}
+
+/** 確かめのダイアログ（設定で切ったときは確認なし）を出してから切り替える */
 async function switchWithConfirmation(chatId: number, target: SwitchableProvider, label: string): Promise<void> {
   const preview = await providerSwitchApi("GET /api/chats/:chatId/provider-switch", { params: { chatId }, query: { target } });
-  const ok = await confirm({ title: `${label} に切り替えますか？`, confirmLabel: "切り替える", message: [
-    `${label} の権限モード: ${PERMISSION_LABELS[preview.options.permission_mode]}`,
-    preview.queued_ids.length ? `送信待ちの ${preview.queued_ids.length} 件は、切り替え後の ${label} に送ります。` : "",
-    preview.busy_child_ids.length ? `同じ作業場所で子チャット ${preview.busy_child_ids.length} 件が作業中です。子チャットはそのまま続きます。` : "",
-    "切り替え前の発言への巻き戻し・分岐は、会話を記録で引き継ぎます。",
-    "会話の引き継ぎは、切り替え後の最初の指示に添えます。",
-  ].filter(Boolean).join("\n") });
-  if (!ok) return;
+  if (!(await confirmProviderSwitch(preview, label))) return;
   const result = await providerSwitchApi("POST /api/chats/:chatId/provider-switch", { params: { chatId }, body: { target, confirmation: preview.confirmation } });
   if (result.warning) await alert("AI を切り替えました", result.warning);
 }

@@ -31,7 +31,7 @@ test("設定の画面: アプリの節 20 がいまの並びで重ならず、�
     "app:shortcuts": "settings.shortcutExport@0 settings.shortcutImport@1 settings.shortcutSearch@2 settings.shortcutResetAll@3 settings.editorKeys@4",
     "app:connection": "ai.connection.recheck@0 ai.connection.claude@1 ai.connection.codex@2 ai.connection.gemini@3 ai.connection.copilot@4 ai.connection.cursor@5 ai.connection.github@6 ai.connection.auth@7 devices.server@10",
     "app:ai": "ai.defaults.newProjectProvider@0 ai.defaults.claude@1 ai.defaults.codex@2 ai.defaults.gemini@3 ai.defaults.sandbox@4 ai.defaults.editScope@5",
-    "app:chats": "chat.readTiming@0 chat.autoArchive@1 chat.autoResume@2 chat.closeAction@3 chat.confirmArchive@4 chat.confirmRestore@5 chat.confirmDelete@6 chat.busyWorkplace@7 chat.aiCreateChat@8 chat.aiWriteOtherProjects@9 compact-auto-compact@10",
+    "app:chats": "chat.readTiming@0 chat.autoArchive@1 chat.autoResume@2 chat.closeAction@3 chat.confirmArchive@4 chat.confirmRestore@5 chat.confirmDelete@6 chat.busyWorkplace@7 chat.aiCreateChat@8 chat.aiWriteOtherProjects@9 compact-auto-compact@10 providerSwitch.confirmSwitch@20",
     "app:snippets": "snippets.list@0",
     "app:compact": "compact.prePrompt@0 compact.postPrompt@1",
     "app:notes": "notes.saveDir@0 notes.commonDir@1 notes.confirmTrash@2",

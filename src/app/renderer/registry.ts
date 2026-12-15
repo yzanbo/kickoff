@@ -30,6 +30,7 @@ import { contributes as palette } from "@/features/palette/ui/contributes";
 import { contributes as conversation } from "@/features/conversation/ui/contributes";
 import { contributes as ports } from "@/features/ports/ui/contributes";
 import { contributes as remoteImages } from "@/features/remoteImages/ui/contributes";
+import { contributes as providerSwitch } from "@/features/providerSwitch/ui/contributes";
 import { contributes as notifications } from "@/features/notifications/ui/contributes";
 import { contributes as devices } from "@/features/devices/ui/contributes";
 import { contributes as trash } from "@/features/trash/ui/contributes";
@@ -55,7 +56,7 @@ import { AI_TOOL_VIEWS } from "@/app/shared/aiToolViews";
  * AI のツールの表示の表（src/app/shared/aiToolViews.ts）は最後。registry.test.ts が網羅を確かめる
  */
 export const registryContributions = () => [
-  ...settings, ...panel, ...palette, ...trash, ...projects, ...groups, ...ai, ...chat, ...composer, ...snippets, ...compact, ...subagents, ...childChats, ...remoteImages, ...queue, ...projectTrust, ...userView, ...notifications, ...conversation, ...chatList, ...chatPanel, ...files, ...aiConfig, ...git, ...docker, ...worktrees, ...github, ...notes, ...tasks, ...database, ...terminal, ...browser, ...ports, ...voice, ...meetingRecording, ...devices, ...diagnostics, ...updates, ...sidebar, ...board,
+  ...settings, ...panel, ...palette, ...trash, ...projects, ...groups, ...ai, ...chat, ...composer, ...snippets, ...compact, ...subagents, ...childChats, ...remoteImages, ...providerSwitch, ...queue, ...projectTrust, ...userView, ...notifications, ...conversation, ...chatList, ...chatPanel, ...files, ...aiConfig, ...git, ...docker, ...worktrees, ...github, ...notes, ...tasks, ...database, ...terminal, ...browser, ...ports, ...voice, ...meetingRecording, ...devices, ...diagnostics, ...updates, ...sidebar, ...board,
   ...appCommands, settingsItems.item(statusBarModeItem), statusBarItems.item(offlineStatusBarItem), ...AI_TOOL_VIEWS.map((v) => aiToolViews.item(v)),
 ];
 
