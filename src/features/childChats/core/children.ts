@@ -122,7 +122,7 @@ export async function startChildChat(
         : `チャット「${parentName}」から作りました（引き継げる会話がまだないので、依頼の文だけで始めました）`;
     }
   }
-  // 親の会話を実際に引き継ぐとき、親と子の実効制限が異なれば最初のお知らせに制限変化の目印を付ける（AI に新しい制限を知らせる）
+  // 親の会話を実際に引き継ぐとき、親と子の実効制限が異なるか親に未通知の制限変更が残っていれば、最初のお知らせに制限変化の目印を付ける（AI に新しい制限を知らせる）
   const defaults = store.settings.get();
   const parentRestrictions = chatRestrictions(parent, Boolean(project && isCommonProject(project)));
   const childRestrictions = chatRestrictions(
@@ -130,7 +130,10 @@ export async function startChildChat(
     isCommonProject(targetProject),
   );
   const noticeRestrictionsChanged: true | undefined =
-    Boolean(fork || transcript) && (parentRestrictions.sandboxEnabled !== childRestrictions.sandboxEnabled || parentRestrictions.editScopeEnabled !== childRestrictions.editScopeEnabled)
+    Boolean(fork || transcript) &&
+    (parentRestrictions.sandboxEnabled !== childRestrictions.sandboxEnabled ||
+      parentRestrictions.editScopeEnabled !== childRestrictions.editScopeEnabled ||
+      store.events.pendingRestrictionChange(parent.id))
       ? true
       : undefined;
   // 聞くことがない: 会話を引き継いだ子チャットを作るだけ（動かさない。名前は最初に送った文から付ける runner.send）

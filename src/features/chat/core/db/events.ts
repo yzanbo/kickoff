@@ -422,7 +422,7 @@ export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (i
       const sql = `SELECT 1 FROM chat_events m WHERE m.chat_id = $chat AND m.type = 'notice' AND json_extract(m.data, '$.restrictions_changed') = 1
         AND NOT EXISTS (SELECT 1 FROM chat_events r WHERE r.chat_id = $chat AND r.id > m.id
           AND ((r.type = 'result' AND json_extract(r.data, '$.status') = 'completed' AND coalesce(json_extract(r.data, '$.compact'), 0) = 0)
-            OR r.type IN ('provider_switched', 'context_cleared'))) LIMIT 1`;
+            OR r.type IN ('provider_switched', 'context_cleared'))) ORDER BY m.id DESC LIMIT 1`;
       return db.prepare(sql).get({ chat: chatId }) !== undefined;
     },
     /** 作業場所を移した区切り（古い順。ID と中身。区切りより前の発言の画像・ファイルを、そのときの作業場所から読むため） */

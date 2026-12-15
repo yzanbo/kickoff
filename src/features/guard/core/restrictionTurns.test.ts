@@ -173,3 +173,36 @@ test("再起動（StandingMemory が空の状態）でも未通知の restrictio
   assert.equal(provider.calls[0].turnContext, RESTRICTION_RESTORED_NOTICE);
   assert.equal(store.events.pendingRestrictionChange(savedChatId), false);
 });
+
+test("親チャットに未通知の制限変更がある状態で会話を引き継ぐ子チャットを作ると、オン復旧通知を引き継ぐ", async () => {
+  const provider = new ScriptedProvider(async (params) => ({ status: "completed", sessionId: params.resumeSessionId ?? "s-parent", turns: 1, result: "ok" }));
+  const { api, store, project } = setup({ features: ["chat", "childChats", "guard"], provider });
+
+  // 親をオフで 1 ターン完了させた直後に両方オンへ変更（まだ完了ターンなし）
+  const parentRes = await api("POST /api/projects/:projectId/chats", {
+    params: { projectId: project.id },
+    body: { text: "オフで実行", sandbox_enabled: false, edit_scope_enabled: false },
+  });
+  const parentId = parentRes.body.id;
+  await until(() => store.chats.get(parentId)?.status === "completed");
+  await api("PUT /api/chats/:chatId/restrictions", { params: { chatId: parentId }, body: { sandbox_enabled: true, edit_scope_enabled: true } });
+  assert.equal(store.events.pendingRestrictionChange(parentId), true);
+
+  // 親と子の現在値はどちらもオンだが、引き継ぐ会話はオフ時代のため通知を引き継ぐ（通常送信）
+  const beforeSend = provider.calls.length;
+  const childRes = await api("POST /api/chats/:chatId/children", {
+    params: { chatId: parentId },
+    body: { text: "オンの子チャット", inherit: true, sandbox_enabled: true, edit_scope_enabled: true },
+  });
+  await until(() => store.chats.get(childRes.body.id)?.status === "completed");
+  assert.equal(store.events.list(childRes.body.id).find((e) => e.type === "notice")?.data.restrictions_changed, true);
+  assert.match(provider.calls[beforeSend].turnContext ?? "", /どちらもオンになりました/);
+
+  // 引き継いで開く（openOnly）でも同様に未通知フラグを引き継ぐ
+  const openedRes = await api("POST /api/chats/:chatId/children", {
+    params: { chatId: parentId },
+    body: { text: "", inherit: true, sandbox_enabled: true, edit_scope_enabled: true },
+  });
+  assert.equal(store.events.list(openedRes.body.id).find((e) => e.type === "notice")?.data.restrictions_changed, true);
+  assert.equal(store.events.pendingRestrictionChange(openedRes.body.id), true);
+});
