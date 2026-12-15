@@ -9,6 +9,8 @@ import type {
   CandidateFolderRenameBody,
   CandidateItem,
   CandidatePatch,
+  FixTaskChatBody,
+  FixTaskChatResult,
   LinkChatBody,
   NewCandidateBody,
   NewCandidateFolderBody,
@@ -82,6 +84,8 @@ export const taskContract = {
    * （このプロジェクトのワークツリーでなければ 400 / 404。共通は 409。両方は 400）
    */
   "POST /api/projects/:projectId/tasks/:number/new-chat": route<NewTaskChatBody, NewTaskChatResult>({ status: 201 }),
+  /** 確認待ちから既存チャットでレビュー指摘の修正を始める（状態・対象変更・送信・失敗時ロールバックをコアで一貫処理する） */
+  "POST /api/projects/:projectId/tasks/:number/fix-chat": route<FixTaskChatBody, FixTaskChatResult>(),
   /**
    * 新しいワークツリーのブランチの名前の案を AI に 1 回だけ聞く（「タスクを実行する」の［AI に考えてもらう］。案の元はタスクの名前と .md の頭。
    * 名前を聞けない AI・答えから名前を作れない・聞けなかったら 400。ないタスクは 404）

@@ -1292,6 +1292,10 @@
     "device": "none"
   },
   {
+    "route": "POST /api/projects/:projectId/tasks/:number/fix-chat",
+    "device": "none"
+  },
+  {
     "route": "POST /api/projects/:projectId/tasks/:number/github-links",
     "device": "none"
   },

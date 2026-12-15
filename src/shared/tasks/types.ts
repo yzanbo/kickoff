@@ -1,6 +1,7 @@
 // タスクの取り決めの型（ルートは src/features/tasks/core/routes.ts）。タスク = 番号付きのフォルダ（資料の置き場）と、DB に持つ管理の情報の組。
 // 番号がタスクの ID（プロジェクトごとの通し番号）。名前は DB に持たず、フォルダの名前の番号より後ろを読む
 import type { Actor } from "@shared/foundation/actors";
+import type { TellResult } from "@shared/chat/send";
 import type { Chat } from "@shared/chat/types";
 import type { TaskState } from "@shared/chat/chatTask";
 import type { ProviderId } from "@shared/settings/types";
@@ -368,6 +369,20 @@ export interface TaskBranchNameBody {
 /** AI が考えたブランチの名前の案（task/0095-<英語の短い名前>。ワークツリーと重ならないようにするのは画面） */
 export interface TaskBranchNameResult {
   branch: string;
+}
+
+/** 確認待ちから既存チャットでレビュー指摘の修正を始める入力 */
+export interface FixTaskChatBody {
+  chat_id: number;
+  text: string;
+  fix_finding_ids: number[];
+}
+
+/** 既存チャットでレビュー指摘の修正を始めた結果 */
+export interface FixTaskChatResult {
+  result: TellResult["result"];
+  chat: Chat;
+  detail: TaskDetail;
 }
 
 /** 新しいチャットで頼んだ結果（作ったチャットと、つないだあとの 1 件） */

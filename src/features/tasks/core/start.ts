@@ -5,14 +5,16 @@ import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import type { BusEvent } from "@shared/foundation/contract";
 import { TASK_STATE_LABELS } from "@shared/chat/chatTask";
+import type { SendResult } from "@shared/chat/send";
+import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import type { ProviderId } from "@shared/settings/types";
 import { aiTaskBranch } from "@shared/tasks/branches";
 import { reviewFileNumber, taskNameOf } from "@shared/tasks/names";
 import { startMoveOf } from "@shared/tasks/flow";
 import { promptKindOf, taskPromptsOf, type TaskPrompt, type TaskPromptKind } from "@shared/tasks/prompts";
-import type { NewTaskChatBody, NewTaskChatResult, TaskBranchNameResult } from "@shared/tasks/types";
-import { asInvalid, Conflict, Invalid } from "@/foundation/core/errors";
+import type { FixTaskChatBody, FixTaskChatResult, NewTaskChatBody, NewTaskChatResult, TaskBranchNameResult } from "@shared/tasks/types";
+import { asInvalid, Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import type { Log } from "@/foundation/core/kernel";
 import { askBranchSlug, canAsk, type AgentProvider } from "@/features/ai/core/index";
 import type { StartNewChat } from "@/features/chat/core/index";
@@ -30,6 +32,10 @@ export interface TaskStartDeps {
   edits: Pick<TaskEdits, "setState" | "recordReviewWorkplace" | "startFix" | "finishFixStart" | "rollbackFixStart">;
   /** 新しいチャットを作って最初の依頼を送る（chat の startNewChat。共通のワークツリーの断り・ワークツリーを作るのもここ） */
   startChat: StartNewChat;
+  /** チャットを引く */
+  chatOf(chatId: number): Chat | undefined;
+  /** 既存チャットへ依頼を送る（作業中なら送信待ちへ） */
+  sendChat(chatId: number, text: string): Promise<SendResult>;
   /** AI ごとのプロバイダー（ブランチの名前の案を 1 回だけ聞く） */
   providers: Record<ProviderId, AgentProvider>;
   /** タスクの置き場を AI に見せてよいか（AI に見せないノートの中なら、.md を案の元にしない） */
@@ -107,6 +113,27 @@ export function createTaskStart(d: TaskStartDeps) {
       // 移せなくてもチャットはもう動いているので、断らずに残す（1 件の画面は移す前の状態のまま）
       await Promise.all(moving.map((p) => p.catch((err: unknown) => d.log.warn("頼んだタスクの状態を移せませんでした", err))));
       return { chat, detail: await d.service.detail(project, number) };
+    },
+    /**
+     * 確認待ちから既存チャットでレビュー指摘の修正を始める。
+     * 先に対象・状態を DB へ仮確定してメッセージを送り、送信成功後に控え・SSE を反映する。送信失敗時は確認待ちと履歴を元に戻す
+     */
+    async fixInChat(project: Project, number: number, body: FixTaskChatBody): Promise<FixTaskChatResult> {
+      const task = d.service.require(project, number);
+      if (task.state !== "confirming") throw new Conflict("確認待ちのタスクだけレビュー指摘の修正を始められます");
+      const target = d.chatOf(body.chat_id);
+      if (!target) throw new NotFound("チャットが見つかりません");
+      if (target.project_id !== project.id) throw new Invalid("別のプロジェクトのチャットでは修正を始められません");
+      if (target.archived_at !== null) throw new Conflict("アーカイブ済みのチャットでは修正を始められません");
+      const started = d.edits.startFix(project, number, body.fix_finding_ids, "user");
+      try {
+        const sent = await d.sendChat(target.id, body.text);
+        await d.edits.finishFixStart(project, started.row);
+        return { result: sent.result, chat: sent.chat, detail: await d.service.detail(project, number) };
+      } catch (err) {
+        await d.edits.rollbackFixStart(project, number, started.prevChangedAt, started.eventIds).catch(() => undefined);
+        throw err;
+      }
     },
     /**
      * 新しいワークツリーのブランチの名前の案（task/0095-<英語の短い名前>）。チャットの名前を付けるのと同じく軽い AI に 1 回だけ聞く

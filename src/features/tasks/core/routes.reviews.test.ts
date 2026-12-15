@@ -7,6 +7,7 @@ import type { TaskDetail } from "@shared/tasks/types";
 import { gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { sendAndWait, untilIdle } from "@/features/chat/core/testing";
+import { until } from "@/foundation/core/testing/until";
 import { errorOf, setup, watchTools } from "@/app/core/testing/testServer";
 
 function setupReviews() {
@@ -228,4 +229,69 @@ test("修正中の未対応戻しでは選択対象を保持し、取消時は�
 
   const cancelled = await patch(n, { state: "cancelled", cancel_reason: "中止" });
   assert.equal(cancelled.body.findings[0]?.selected_for_fix, false);
+});
+
+test("fix-chat: 確認待ちから既存チャットで修正を始められ、待機中は即時・作業中は送信待ちに入り、異常入力では状態を変えない", async () => {
+  const t = setup({ features: ["tasks"] });
+  const { api, call, project, provider } = t;
+  const projectId = project.id;
+  const detail = async (number: number) => (await api("GET /api/projects/:projectId/tasks/:number", { params: { projectId, number } })).body as TaskDetail;
+  const patch = (number: number, body: Parameters<typeof api<"PATCH /api/projects/:projectId/tasks/:number">>[1]["body"]) =>
+    api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number }, body });
+
+  const n = (await api("POST /api/projects/:projectId/tasks", { params: { projectId }, body: { name: "既存チャット修正" } })).body.task.number as number;
+  await api("POST /api/projects/:projectId/tasks/:number/steps", { params: { projectId, number: n }, body: { text: "実装" } });
+  await api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number: n } });
+  await patch(n, { state: "running" });
+  await patch(n, { state: "review_waiting" });
+  await patch(n, { state: "reviewing" });
+  const added = await api("POST /api/projects/:projectId/tasks/:number/findings", { params: { projectId, number: n }, body: { title: "指摘 1" } });
+  const fId = added.body.findings[0]!.id;
+  await patch(n, { state: "confirming" });
+
+  const c1 = await sendAndWait(t, { projectId, text: "下準備" });
+  await api("POST /api/projects/:projectId/tasks/:number/chats", { params: { projectId, number: n }, body: { chat_id: c1 } });
+
+  // 別プロジェクトのチャット・アーカイブ済み・存在しないチャット・空指摘は拒否され、確認待ちのまま
+  const otherProj = t.store.projects.create({ name: "別", repo_path: tempDir(), provider: "claude" });
+  const otherChat = t.store.chats.create({ project_id: otherProj.id, provider: "claude", title: "別", status: "completed" });
+  const archivedChat = t.store.chats.create({ project_id: projectId, provider: "claude", title: "旧", status: "completed" });
+  t.store.chats.archive(archivedChat.id, true);
+  assert.equal((await api("POST /api/projects/:projectId/tasks/:number/fix-chat", { params: { projectId, number: n }, body: { chat_id: 99999, text: "直す", fix_finding_ids: [fId] } })).status, 404);
+  assert.equal((await api("POST /api/projects/:projectId/tasks/:number/fix-chat", { params: { projectId, number: n }, body: { chat_id: otherChat.id, text: "直す", fix_finding_ids: [fId] } })).status, 400);
+  assert.equal((await api("POST /api/projects/:projectId/tasks/:number/fix-chat", { params: { projectId, number: n }, body: { chat_id: archivedChat.id, text: "直す", fix_finding_ids: [fId] } })).status, 409);
+  assert.equal((await api("POST /api/projects/:projectId/tasks/:number/fix-chat", { params: { projectId, number: n }, body: { chat_id: c1, text: "直す", fix_finding_ids: [] } })).status, 400);
+  assert.equal((await detail(n)).task.state, "confirming");
+
+  // 正常系 1: 待機中チャット → result: "sent" で即時開始し、AI 文脈に修正対象が入る
+  const sent = await api("POST /api/projects/:projectId/tasks/:number/fix-chat", {
+    params: { projectId, number: n },
+    body: { chat_id: c1, text: "指摘 1 を修正してください", fix_finding_ids: [fId] },
+  });
+  assert.equal(sent.status, 200);
+  assert.equal(sent.body.result, "sent");
+  assert.equal(sent.body.detail.task.state, "review_fixing");
+  assert.equal(sent.body.detail.findings[0]?.selected_for_fix, true);
+  // 確認待ち以外の状態（review_fixing）からの fix-chat は 409 で拒否される
+  assert.equal((await api("POST /api/projects/:projectId/tasks/:number/fix-chat", { params: { projectId, number: n }, body: { chat_id: c1, text: "再送", fix_finding_ids: [fId] } })).status, 409);
+  await untilIdle({ call }, c1);
+  assert.match(provider.lastTurnContext ?? "", /状態: レビュー指摘修正中/);
+  assert.match(provider.lastTurnContext ?? "", /今回修正対象のレビュー指摘/);
+
+  // 正常系 2: 作業中チャット → result: "queued" で送信待ちに入り、状態も review_fixing になる
+  await patch(n, { state: "review_waiting" });
+  await patch(n, { state: "reviewing" });
+  await patch(n, { state: "confirming" });
+  const release = provider.hold();
+  const c2 = (await api("POST /api/projects/:projectId/chats", { params: { projectId }, body: { text: "作業中" } })).body.id as number;
+  await until(() => t.runner.isBusy(c2));
+  const queued = await api("POST /api/projects/:projectId/tasks/:number/fix-chat", {
+    params: { projectId, number: n },
+    body: { chat_id: c2, text: "続けて指摘修正", fix_finding_ids: [fId] },
+  });
+  assert.equal(queued.status, 200);
+  assert.equal(queued.body.result, "queued");
+  assert.equal(queued.body.detail.task.state, "review_fixing");
+  release();
+  await untilIdle({ call }, c2);
 });

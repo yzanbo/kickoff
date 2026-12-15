@@ -111,6 +111,8 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     chats,
     edits,
     startChat: deps.chat.startNewChat,
+    chatOf: (chatId) => store.chats.get(chatId),
+    sendChat: (chatId, text) => runner.message(chatId, { text, options: {}, attachments: [], when: "later" }),
     providers: deps.ai.providers,
     visible: (project) => views.visible(project),
   });
