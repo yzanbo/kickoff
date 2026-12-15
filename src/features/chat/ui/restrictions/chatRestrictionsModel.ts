@@ -1,5 +1,6 @@
 // チャットの制限ボタン・ポップオーバー・確認ダイアログの純粋計算（コンポーネントとテストで共有）
 import { providerCan } from "@shared/ai/providers";
+import type { ChatRestrictionsBody } from "@shared/chat/types";
 import type { PermissionMode, ProviderId } from "@shared/settings/types";
 import type { ConfirmOptions } from "@/foundation/ui/kit/ask";
 
@@ -85,4 +86,46 @@ export function confirmDisableRestriction(kind: "sandbox" | "editScope", draft: 
     confirmLabel: "オフにする",
     danger: true,
   };
+}
+
+/**
+ * 下書き画面（送る前）の実効制限と送信ペイロードを計算する。
+ * - 手動変更した項目だけ override に持ち、未変更はアプリ既定へ追従する
+ * - 共通プロジェクトでは両方オン表示・ボタン無効・送信ペイロード空
+ * - sandbox_off 未対応 AI ではサンドボックスをオン表示（チェック無効）にし、送信時は override.sandbox_enabled を無視して
+ *   アプリ既定がオフのときだけ sandbox_enabled: true を明示送信する（400 回避）
+ */
+export function resolveDraftRestrictions({
+  settings,
+  common,
+  provider,
+  override,
+}: {
+  settings: { sandbox_enabled_by_default: boolean; edit_scope_enabled_by_default: boolean } | undefined;
+  common: boolean;
+  provider: ProviderId;
+  override: ChatRestrictionsBody;
+}): {
+  loaded: boolean;
+  sandboxEnabled: boolean;
+  editScopeEnabled: boolean;
+  disabledReason: string | null;
+  payload: ChatRestrictionsBody;
+} {
+  const loaded = settings !== undefined;
+  const disabledReason = restrictionDisabledReason({ loading: !loaded, common });
+  if (!loaded || common) {
+    return { loaded, sandboxEnabled: true, editScopeEnabled: true, disabledReason, payload: {} };
+  }
+  const canSandboxOff = providerCan(provider, "sandbox_off");
+  const sandboxEnabled = canSandboxOff ? (override.sandbox_enabled ?? settings.sandbox_enabled_by_default) : true;
+  const editScopeEnabled = override.edit_scope_enabled ?? settings.edit_scope_enabled_by_default;
+  const payload: ChatRestrictionsBody = {};
+  if (canSandboxOff) {
+    if (override.sandbox_enabled !== undefined) payload.sandbox_enabled = override.sandbox_enabled;
+  } else if (settings.sandbox_enabled_by_default === false) {
+    payload.sandbox_enabled = true;
+  }
+  if (override.edit_scope_enabled !== undefined) payload.edit_scope_enabled = override.edit_scope_enabled;
+  return { loaded, sandboxEnabled, editScopeEnabled, disabledReason, payload };
 }

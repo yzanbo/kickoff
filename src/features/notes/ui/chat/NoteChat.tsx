@@ -11,7 +11,7 @@ import { forgetNoteChatStartDraft, noteChatStartDraft } from "./noteChatStartDra
 import { useChatOptions } from "@/features/ai/ui";
 import { cx } from "@/foundation/ui/lib/cx";
 import { ChatScreen, useWideText } from "@/features/conversation/ui";
-import { screenOfChat, useNoteChatOf, type ChipsPortal } from "@/features/chat/ui";
+import { addChat, ChatRestrictionsControl, RestrictionNotice, screenOfChat, useDraftRestrictionsPopover, useNoteChatOf, type ChipsPortal, type DraftRestrictionsState } from "@/features/chat/ui";
 import { useTrustGate } from "@/features/projectTrust/ui";
 
 /** 外からノートのチャットの欄を動かす API（本文の右クリックの「ノートのチャット」の組） */
@@ -40,6 +40,7 @@ export function NoteChat({
   onHide,
   onQuickOnly,
   chipsPortal,
+  draftRestrictions,
 }: {
   projectId: number;
   path: string;
@@ -55,6 +56,7 @@ export function NoteChat({
   onQuickOnly: () => void;
   /** 欄を閉じている間に、上のピルの列を描く先（ノートの下の入力欄の上。開いている間は null） */
   chipsPortal: ChipsPortal | null;
+  draftRestrictions: DraftRestrictionsState;
 }) {
   const stored = useNoteChatOf(projectId, path);
   // 作ったばかりのチャット（一覧の知らせが届くまでの間も、そのチャットを出す）
@@ -98,9 +100,15 @@ export function NoteChat({
             projectId={projectId}
             textual={isTextNoteKind(noteFileKindOf(path))}
             draft={startDraft}
+            draftRestrictions={draftRestrictions}
             onStart={async (text, attachments, options) => {
               await beforeSend();
-              const chat = await notesApi("POST /api/projects/:projectId/note/chat", { params: { projectId }, body: { path, text, options, attachments } });
+              const chat = await notesApi("POST /api/projects/:projectId/note/chat", {
+                params: { projectId },
+                body: { path, text, options, attachments, ...draftRestrictions.payload },
+              });
+              draftRestrictions.reset();
+              addChat(chat);
               // 作ったら書きかけを消す（最初の指示の入力欄はすぐ会話に替わり、送ったあとの片付けが添付まで届かないため）
               forgetNoteChatStartDraft(projectId, path);
               setCreated({ path, id: chat.id });
@@ -126,14 +134,17 @@ function NoteChatStart({
   projectId,
   textual,
   draft,
+  draftRestrictions,
   onStart,
 }: {
   projectId: number;
   textual: boolean;
   draft: ComposerDraft;
+  draftRestrictions: DraftRestrictionsState;
   onStart: (text: string, attachments: Attachment[], options: ChatOptions) => Promise<void>;
 }) {
   const options = useChatOptions({ projectId });
+  const restrictionPopover = useDraftRestrictionsPopover(draftRestrictions, options.permission);
   // プロジェクトの信頼の確かめ（ノートのチャットはプロジェクトの本体で動く）
   const trust = useTrustGate({ projectId, worktree: null, provider: options.provider });
   // 会話の横幅はチャットの画面と同じ（標準なら上限で真ん中、広げるなら幅いっぱい。ノートの下の入力欄とも同じ）
@@ -159,11 +170,24 @@ function NoteChatStart({
         </div>
       </div>
       <div className="chat-composer">
+        {draftRestrictions.loaded ? (
+          <RestrictionNotice
+            draft
+            sandboxEnabled={draftRestrictions.sandboxEnabled}
+            editScopeEnabled={draftRestrictions.editScopeEnabled}
+            onOpen={restrictionPopover.openPopover}
+            noticeId={restrictionPopover.noticeId}
+          />
+        ) : (
+          <p className="composer-notice small">制限の設定を読み込み中です。</p>
+        )}
         {trust.confirm}
         <Composer
           // 会話が始まったあとのチャット欄と同じく、定型文の列（右クリックで出す・隠す）とコンテキストのメーター（まだ 0%）
           place={{ projectId, worktree: null, chatId: null }}
           options={options}
+          restrictionControl={<ChatRestrictionsControl {...restrictionPopover.controlProps} />}
+          barFitKey={draftRestrictions.barFitKey}
           draft={draft}
           placeholder={hints ? `${ask}。${hints}` : ask}
           send={{ submit: ({ text, attachments }) => onStart(text, attachments, options.options), sendOther: trust.blocked ? undefined : (text) => onStart(text, [], options.options), blocked: trust.blocked }}

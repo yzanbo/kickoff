@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { confirmDisableRestriction, restrictionButtonView, restrictionDisabledReason, sandboxCheckState } from "./chatRestrictionsModel";
+import { confirmDisableRestriction, resolveDraftRestrictions, restrictionButtonView, restrictionDisabledReason, sandboxCheckState } from "./chatRestrictionsModel";
 
 test("restrictionDisabledReason: 優先順どおりに無効理由を返す", () => {
   assert.equal(restrictionDisabledReason({}), null);
@@ -50,4 +50,56 @@ test("confirmDisableRestriction: オフ確認ダイアログは danger で、既
   const editDraft = confirmDisableRestriction("editScope", true);
   assert.equal(editDraft.danger, true);
   assert.doesNotMatch(editDraft.message ?? "", /次の送信から反映されます/);
+});
+
+test("resolveDraftRestrictions: 設定読込中・既定追従・共通・未対応 AI 切替時のペイロード", () => {
+  // 読込中
+  const loading = resolveDraftRestrictions({ settings: undefined, common: false, provider: "claude", override: {} });
+  assert.equal(loading.loaded, false);
+  assert.ok(loading.disabledReason !== null);
+  assert.deepEqual(loading.payload, {});
+
+  // 共通プロジェクト: 両方オン・ボタン無効・payload 空
+  const common = resolveDraftRestrictions({
+    settings: { sandbox_enabled_by_default: false, edit_scope_enabled_by_default: false },
+    common: true,
+    provider: "claude",
+    override: { sandbox_enabled: false, edit_scope_enabled: false },
+  });
+  assert.equal(common.sandboxEnabled, true);
+  assert.equal(common.editScopeEnabled, true);
+  assert.match(common.disabledReason ?? "", /共通/);
+  assert.deepEqual(common.payload, {});
+
+  // 片方だけ手動変更: 未変更のもう片方は既定に追従
+  const partial = resolveDraftRestrictions({
+    settings: { sandbox_enabled_by_default: true, edit_scope_enabled_by_default: false },
+    common: false,
+    provider: "claude",
+    override: { sandbox_enabled: false },
+  });
+  assert.equal(partial.sandboxEnabled, false);
+  assert.equal(partial.editScopeEnabled, false);
+  assert.deepEqual(partial.payload, { sandbox_enabled: false });
+
+  // 手動でサンドボックスオフ後に未対応 AI（cursor）へ切替: アプリ既定がオンなら sandbox_enabled は送らず、既定がオフなら true を明示送信
+  const switchDefaultOn = resolveDraftRestrictions({
+    settings: { sandbox_enabled_by_default: true, edit_scope_enabled_by_default: true },
+    common: false,
+    provider: "cursor",
+    override: { sandbox_enabled: false, edit_scope_enabled: false },
+  });
+  assert.equal(switchDefaultOn.sandboxEnabled, true);
+  assert.equal(switchDefaultOn.editScopeEnabled, false);
+  assert.deepEqual(switchDefaultOn.payload, { edit_scope_enabled: false });
+
+  const switchDefaultOff = resolveDraftRestrictions({
+    settings: { sandbox_enabled_by_default: false, edit_scope_enabled_by_default: true },
+    common: false,
+    provider: "cursor",
+    override: { sandbox_enabled: false, edit_scope_enabled: false },
+  });
+  assert.equal(switchDefaultOff.sandboxEnabled, true);
+  assert.equal(switchDefaultOff.editScopeEnabled, false);
+  assert.deepEqual(switchDefaultOff.payload, { sandbox_enabled: true, edit_scope_enabled: false });
 });

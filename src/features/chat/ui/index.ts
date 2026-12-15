@@ -102,3 +102,4 @@ export { BusyNeighborsNotice } from "./workplace/BusyNeighborsNotice";
 export { useBusyNeighbors } from "./workplace/useBusyNeighbors";
 export { ChatRestrictionsControl, useChatRestrictionsControl } from "./restrictions/ChatRestrictionsControl";
 export { RestrictionNotice } from "./restrictions/RestrictionNotice";
+export { useDraftRestrictions, useDraftRestrictionsPopover, type DraftRestrictionsState } from "./restrictions/useDraftRestrictions";
