@@ -1,9 +1,9 @@
 # ファイルの画面（`features/files/ui`）
 
-ツールパネルの「ファイル」「検索」・チャットの右の欄のファイル・返答のファイルのチップと、⌘K のファイルの節。
+ツールパネルの「ファイル」「検索」・別ウィンドウの「ファイル」・返答のファイルのチップと、⌘K のファイルの節。
 
 ## 地図
-- `EditorTab`（worktrees の全変更も読む）・`FilesPane`・`FileTree`・`useFileOps`・`fileMenuItems`（パスの組は `PathMenuItems`）・`fileTabKinds.ts`・`useFileTabs`・`ProjectFileTab`
+- `EditorTab`（worktrees の全変更も読む）・`FilesPane`・`FileTree`・`useFileOps`・`fileMenuItems`（パスの組は `PathMenuItems`）・`fileTabKinds.ts`（`projectFileTabKind`）・`useFileTabs`・`ProjectFileTab`
 - `FileView`（プレビューの種類 `usePreviewMode`。draw.io は土台 `kit/drawio`）・`useFileDocument`・`CodeEditor`（`readOnly`・`transformQuoteCode`・`onEditorReady`。入口 `ui/index.ts` から `LazyCodeEditor` と `useCodeMenu` を公開）・`monacoEditor.ts`（付け足し `codeEditorParts.ts`・キー `monacoKeys.ts`・キーの一覧 `monacoKeyList.ts`）・`editorModels.ts`・`SideFileView`
 - `useProjectSearch`・`useSearchReplace`・`filesStore.ts`（作業場所ごとの一覧の店）・`links/`（chat の `chatFileLinks` の実装）・土台の `workplaceFilesSources`（下の機能が読む一覧）
 - Git の状態・差分のタブは拡張点 `filesGit.ts` で受ける（git が登録。files は git を読まない）

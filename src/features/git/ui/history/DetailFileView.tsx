@@ -7,7 +7,8 @@ import { cx } from "@/foundation/ui/lib/cx";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
 import { useWorkplace } from "@/foundation/ui/workplace/workplaceContext";
 import { workplaceKey } from "@/foundation/ui/workplace/workplace";
-import { ReadOnlyCode } from "@/features/files/ui";
+import { useProjects } from "@/features/projects/ui";
+import { ReadOnlyCode, useCodeMenu } from "@/features/files/ui";
 import { commitInput, gitApi } from "@/features/git/ui/api";
 import { DiffView, type DiffCompare } from "@/features/git/ui/DiffView";
 import type { HistoryDetail } from "./useHistoryDetail";
@@ -31,6 +32,8 @@ function CommitFileAtView({ projectId, hash, file, view, onViewChange }: { proje
   const message = got ? fileAtMessage(got) : null;
   // 狭い欄では見出しを折り返す（差分の見出しと同じ幅で。DiffView）
   const { ref, narrow } = useNarrowerThan<HTMLDivElement>(SPLIT_MIN_WIDTH);
+  const { projectsById } = useProjects();
+  const codeMenu = useCodeMenu({ projectId, dir: target.worktree ?? projectsById.get(projectId)?.repo_path });
 
   return (
     <div ref={ref} className={cx("diff-view", narrow && "diff-narrow")}>
@@ -42,7 +45,7 @@ function CommitFileAtView({ projectId, hash, file, view, onViewChange }: { proje
         <span className="spacer" />
         <DetailViewToggle value={view} onChange={onViewChange} />
       </header>
-      <div className="diff-body">
+      <div className="diff-body" onContextMenu={codeMenu.onContextMenu}>
         {loaded.error ? (
           <ErrorText message={errorText(loaded.error)} className="diff-message" />
         ) : !got ? (
@@ -53,6 +56,7 @@ function CommitFileAtView({ projectId, hash, file, view, onViewChange }: { proje
           <ReadOnlyCode path={file.path} content={got.content} wrap />
         )}
       </div>
+      {codeMenu.element}
     </div>
   );
 }

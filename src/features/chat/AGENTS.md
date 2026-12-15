@@ -3,7 +3,7 @@
 会話（`Chat`・表 `chats`）と記録（`ChatEvent`・表 `chat_events`）、実行（`core/AGENTS.md`）、画面の店と操作（`ui/AGENTS.md`）。受け入れ: `docs/features.md` の `CHT-`・`RUN-`。
 
 ## 地図
-- `@shared/chat/`: `contract.ts`・`chatEvent.ts`（`visualEvent.ts`）・`state.ts`・`chatIndex.ts`・`visualReplies.ts`・`outbox.ts`・`streamingRules.ts`
+- `@shared/chat/`: `contract.ts`・`chatEvent.ts`（`visualEvent.ts`）・`state.ts`・`chatIndex.ts`・`visualReplies.ts`・`outbox.ts`・`streamingRules.ts`・`openView.ts`（`WORK_OPEN_PLACES`: `tool_panel`/`window`）
 - `core/`: `run/`・`routes/`・`family.ts`・`chatLogQuery.ts`・`rewind.ts`・`tools/`
 
 ## 決まり

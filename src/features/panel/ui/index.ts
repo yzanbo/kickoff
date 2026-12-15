@@ -22,7 +22,7 @@ export { activeTabKeyOf } from "./tabs/shownTabOrder";
 export { adoptSidePanels, handSidePanelsOut, isSidePanel, ownScopedPanelsOnly, ownSidePanelsAgain, ownSidePanelsOnly, sidePanelsHandedOut, takeSidePanelsBack } from "./state/panelHandOff";
 export { isTabShown, panelOfTab } from "./state/tabPlace";
 export { defineSurface, draftScope, panelKey, panelSurfaces, parsePanelKey } from "./surface";
-export { defineTabKind, panelTabs, repointedAt, type TabFaceProps, type TabMenuProps, type TabPageProps, type WorkplaceMove } from "./kind";
+export { defineTabKind, panelTabs, type TabFaceProps, type TabMenuProps, type TabPageProps } from "./kind";
 export { projectOfPanel } from "./surfaces";
 export { panelKeys } from "./keys";
 export { tabKeysPanelKey } from "./panelHost";
@@ -47,16 +47,14 @@ export {
   usePanelOpen,
   usePanelState,
 } from "./state/panelStore";
-export { addTabBehind, closeTab, mapTabs, openInFocusedPane, openTab, patchTab, reopenInPanel, reopenOf, replaceTab, setPanelOpen, showPanelTab, showTab, splitPane, syncPanel, togglePanel } from "./state/actions";
+export { addTabBehind, closeTab, mapTabs, openInFocusedPane, openTab, patchTab, reopenInPanel, reopenOf, setPanelOpen, showPanelTab, showTab, splitPane, syncPanel, togglePanel } from "./state/actions";
 export {
   agentTabKey,
   browserTab,
-  changesTab,
   chatKey,
   chatTab,
   childTab,
   childTabKey,
-  fileTab,
   hostOf,
   newChatTab,
   newChildTab,

@@ -11,6 +11,7 @@ const RIGHT_PANE: PopoutDockLabel = { label: "右の欄に戻す", tip: "メイ�
  */
 export function PopoutDockButton({ route }: { route: PopoutRoute }) {
   const kind = popoutKindOf(route.kind) as PopoutKind | undefined;
+  if (kind?.canDock && !kind.canDock(route as never)) return null;
   const { label, tip, left } = kind?.dockLabel?.(route as never) ?? RIGHT_PANE;
   return (
     <button

@@ -4,6 +4,7 @@ import { storage } from "./storage";
 export { EditorViewPage } from "./projectViewPages";
 export { EditorTab } from "./EditorTab";
 export { PopoutFilesFrame } from "./PopoutFiles";
+export { resolveSideEditorOpener } from "./links/linkPlace";
 
 /** ほかの機能も読む保存の設定（宣言は ./storage.ts） */
 export const filesSettings = { listWidth: storage.settings.listWidth } as const;

@@ -1,10 +1,9 @@
-/* ==== DB クライアント（プロジェクトの「DB」の画面・右の欄・別ウィンドウ。左に接続の一覧と木、右にタブ） ==== */
+/* ==== DB クライアント（プロジェクトの「DB」の画面・別ウィンドウ・全 DB の右。左に接続の一覧と木、右にタブ） ==== */
 @layer feature {
   .db-client {
     position: relative;
     display: flex;
     flex: 1;
-    /* 右の欄のタブの中身（ブロックの入れ物）でも高さいっぱいに */
     height: 100%;
     min-width: 0;
     min-height: 0;

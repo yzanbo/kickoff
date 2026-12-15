@@ -15,14 +15,15 @@
 - 移動・削除・アーカイブは子孫ごと。アーカイブは `store.chats.archive` だけで変え、戻すのは `archived_with_parent` の印のあるものだけ。
 - 分岐は完了作業からだけでファイルは戻さない（分岐点後の `restrictions_changed` は引き継ぐ）。外すは親なしか先祖の子だけ（作業中不可）で `child_moved` を残し右の欄タブを閉じる。
 - サブエージェントについて聞くは記録を添付にし、会話は引き継がない。
-- 親に渡すのはその作業の最後の返答（`lastReplyOfTurn`）だけ。操作は `HandBackButton` 1 つ。親の発言に `handoff_from`、子に `handoff` を残し、子を既読にする。まとめは書けたら自動で渡す（`autoHandoffVia`）。渡したあとの削除は、今すぐ送った・送信待ちに入れたときだけ（`handoffAfterFor`）。
+- 親に渡すのは最後の返答（`lastReplyOfTurn`）だけ（`HandBackButton`）。親に `handoff_from`、子に `handoff`、子を既読。自動渡しは `autoHandoffVia`、あと削除は今すぐ・送信待ち時だけ（`handoffAfterFor`）。
 - 一覧（`selectChats`）に出さず、親の中だけに置く（`useChildChats`）。子孫の数え方は `descendantStates`。引用は入力欄の文に入れて送る。
 
 ## 落とし穴
 - 作った子チャットは、知らせを待たずに `addChat` で一覧に入れてから開く。別ウィンドウからはメインのウィンドウに頼む。
 - カードへ移るのは `revealChildCard`。
 - 右の欄の子チャットには右の欄を重ねない（`ChatHost.side` を null）。親の画面が見えていなければ先に開く（`openInRootSide`）。
-- 親のチップの 1 回押しは待つ（`useClickOrDouble`）。新しい子の明滅（`freshChildren`）は、会話の欄を隠している間は出さない。
-- 親への依頼文の頼み方は `@shared/chat/handoff` と `core/context.ts` の 1 行（変えたら両方）。
-- タブの印は `role="button"` の span、一覧は body に出す（中のクリック・キーをタブに届かせない。Esc は止めない）。
+- ツールパネルの「AI に渡す」の「新しい子チャットで聞く」（`childChatHandOff`）はいちばん上の親のみ出す（子チャットだと親へ画面が移るため）。
+- 親のチップ 1 回押しは待つ（`useClickOrDouble`）。新しい子の明滅（`freshChildren`）は会話欄を隠す間出さない。
+- 親への依頼文は `@shared/chat/handoff` と `core/context.ts` の 1 行。
+- タブの印は `role="button"` の span、一覧は body に出す（Esc は止めない）。
 - テスト: `core/`・`ui/`・`@shared/childChats/` の `*.test.ts`。

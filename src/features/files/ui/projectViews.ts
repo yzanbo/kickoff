@@ -5,7 +5,7 @@ import type { ProjectViewDef } from "@/features/projects/ui";
 import { codeSearchCommand } from "./codeSearchFocus";
 import { EditorViewPage } from "./projectViewPages";
 
-const code = { group: "code", places: ["toolPanel", "chatSide"], followsWorkplace: true, Page: EditorViewPage } as const;
+const code = { group: "code", places: ["toolPanel"], followsWorkplace: true, Page: EditorViewPage } as const;
 
 export const filesView: ProjectViewDef = { ...FILES_VIEW_NAMES.files, icon: Files, order: 30, ...code };
 export const searchView: ProjectViewDef = { ...FILES_VIEW_NAMES.search, icon: Search, order: 40, openCommand: codeSearchCommand.value.id, ...code };

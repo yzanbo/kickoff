@@ -23,7 +23,7 @@ import { projectTaskPromptItems, projectTaskPromptSection } from "./settingsSect
 const succeeded = ({ result }: ToolRowProps): boolean => result !== undefined && !result.is_error;
 
 export const contributes = [
-  // ツールパネル・チャットの右の欄の「タスク」の画面（ツールバーのアイコンと、開く・閉じるの項目も）
+  // ツールパネルの「タスク」の画面（ツールバーのアイコンと、開く・閉じるの項目も）
   ...toolViewContributions(tasksView),
   // タスクを開く行き先（チャットの見出しの番号・状態のチップから。ツールパネルのタスクでその 1 件を開く）
   openTargets.item(taskTarget),

@@ -53,7 +53,7 @@ void prepareStorage(STORAGE_GROUPS)
     // 入力欄の差し込み（定型文の列・メーター・ピル・音声）を最初の描画の前に読み終える（描くときに待たない）
     await loadComposerSlots();
     const root = createRoot(document.getElementById("root")!);
-    // 別ウィンドウ（右の欄の変更・ファイル・サブエージェント）は、メインの App ではなく、その中身だけの画面を描く
+    // 別ウィンドウ（ファイル・変更・サブエージェント・子チャット・ノートなど）は、メインの App ではなく、その中身だけの画面を描く
     const { parsePopout } = await import("@/foundation/ui/navigation/popout");
     const popout = parsePopout(location.hash);
     if (popout) {

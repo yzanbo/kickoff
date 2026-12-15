@@ -5,7 +5,7 @@ import { isPopoutOpen } from "./openPopouts";
 import { popoutKinds, popoutPath, type PopoutKind } from "./popout";
 import { MAIN_WINDOW_ID, windowIdOf } from "./windowId";
 
-const changes: PopoutKind<"changes"> = { kind: "changes", fields: { chatId: "number", projectId: "number", worktree: "string?", focus: "string?" }, label: "", Page: () => null };
+const changes: PopoutKind<"changes"> = { kind: "changes", fields: { chatId: "number", projectId: "number", worktree: "string?", noDock: "number?", focus: "string?" }, label: "", Page: () => null };
 
 test("開いている別ウィンドウ: 開くときに渡すのと同じ URL のハッシュで、一覧にあるかを見る（別の行き先・空の一覧は false）", () => {
   useTestContributions([popoutKinds.item(changes)]);

@@ -16,7 +16,6 @@ import { storage } from "@/features/database/ui/storage";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { useDbConnections } from "@/features/database/ui/state/connectionsStore";
 import { SideNote } from "@/features/notes/ui";
-import { PopOutTabButton } from "@/features/panel/ui";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { EmptyState } from "@/foundation/ui/kit/EmptyState";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
@@ -41,7 +40,7 @@ import { finishSession } from "@/features/database/ui/state/sqlSessions";
 import { unsavedKey, unsavedTables } from "@/features/database/ui/state/tabFlags";
 
 /**
- * DB クライアント（左に接続の一覧と木、右にタブ（テーブル・SQL））。プロジェクトの「DB」の画面・チャットの右の欄・別ウィンドウで同じものを使い、
+ * DB クライアント（左に接続の一覧と木、右にタブ（テーブル・SQL））。プロジェクトの「DB」の画面・その別ウィンドウ・全 DB で同じものを使い、
  * 開いているタブと木の開き具合は置き場所（surface）ごとに覚える。worktree: SQLite のファイルを開く作業場所（null なら本体）。狭い所では左の一覧を隠し（左上のボタンで重ねて出す）、タブの上にパンくずを出す。
  * 表の変更は、入れ物が渡す未保存の登録簿の置き場所の名前（UnsavedSurfaceContext。なければ置き場所ごとの名前）で出す（入れ物が離れる前に聞く）。
  * inside: 全 DB の右（surface が all）で、全 DB の左で選んだ接続。渡せば左の一覧はその接続の中身だけにし、接続の一覧のホームも出さない（接続は全 DB の左に並ぶ）。
@@ -116,6 +115,16 @@ export function DatabaseClient({ projectId, surface, worktree, inside, shown = f
     setOverlay(false);
   };
 
+  /** 新しい SQL のタブを開く（sql があれば書きかけに書いてからタブを足す。接続の一覧が届く前にも呼べる） */
+  const openSqlOf = (connectionId: number, sql?: string) => {
+    update((s) => {
+      const next = openNewSqlTab(s, connectionId); // SQL のタブは開いたときに書きかけを読むので、タブを足す前に書いておく
+      if (sql && next.active) writeSetting(storage.settings.sqlDraft(`${surfaceKey}:${next.active}`), sql);
+      return next;
+    });
+    setOverlay(false);
+  };
+
   const actions: DbClientActions = {
     projectId,
     surfaceKey,
@@ -124,14 +133,7 @@ export function DatabaseClient({ projectId, surface, worktree, inside, shown = f
     worktreeOf: (id) => (mainOnly.has(id) ? null : worktree),
     openMain: (id) => setMainOnly((s) => new Set([...s, id])),
     openTable: (c, path, name, object, filter, preview) => openTableOf(c.id, path, name, object, filter, preview),
-    openSql: (c, sql) => {
-      update((s) => {
-        const next = openNewSqlTab(s, c.id); // SQL のタブは開いたときに書きかけを読むので、タブを足す前に書いておく
-        if (sql && next.active) writeSetting(storage.settings.sqlDraft(`${surfaceKey}:${next.active}`), sql);
-        return next;
-      });
-      setOverlay(false);
-    },
+    openSql: (c, sql) => openSqlOf(c.id, sql),
     switchSqlConnection: async (tabKey, c) => {
       const tab = state.tabs.find((t) => t.key === tabKey);
       const old = tab && byId.get(tab.connection_id);
@@ -165,6 +167,8 @@ export function DatabaseClient({ projectId, surface, worktree, inside, shown = f
         return actions.openNote(r.connection);
       case "table":
         return openTableOf(r.connectionId, r.path, r.name, r.object);
+      case "sqlDraft":
+        return openSqlOf(r.connectionId, r.sql);
     }
   });
 
@@ -236,8 +240,6 @@ export function DatabaseClient({ projectId, surface, worktree, inside, shown = f
             connectionOf={(id) => byId.get(id)}
             surfaceKey={surfaceKey}
             start={!listShown && <IconButton icon={PanelLeftOpen} label={inside === undefined ? "接続の一覧を表示" : "テーブルの一覧を表示"} onClick={() => (overlayList ? setOverlay(true) : setHidden(false))} />}
-            // 右の欄では「別ウィンドウで開く」（ほかのタブの中身と同じく右端）
-            end={<PopOutTabButton />}
             onPin={(key) => update((s) => keepTab(s, key))}
             onClose={(t) => void closeDbTab(t)}
           />

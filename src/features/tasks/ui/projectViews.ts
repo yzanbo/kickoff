@@ -4,4 +4,4 @@ import { TASKS_VIEW_NAME } from "@shared/tasks/viewNames";
 import type { ProjectViewDef } from "@/features/projects/ui";
 import { TasksViewPage } from "./TasksViewPage";
 
-export const tasksView: ProjectViewDef = { ...TASKS_VIEW_NAME, icon: ClipboardList, group: "tasks", order: 75, places: ["toolPanel", "chatSide"], Page: TasksViewPage };
+export const tasksView: ProjectViewDef = { ...TASKS_VIEW_NAME, icon: ClipboardList, group: "tasks", order: 75, places: ["toolPanel"], Page: TasksViewPage };

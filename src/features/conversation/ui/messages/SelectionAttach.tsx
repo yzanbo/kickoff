@@ -4,13 +4,14 @@ import { matchKeyOf } from "@/foundation/ui/commands";
 import { useDismiss } from "@/foundation/ui/hooks/useDismiss";
 import { popoverKeys } from "@/foundation/ui/kit/keys";
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
-import { openAskChild, useMainChat, knownChat, chatTargetName, quoteComment } from "@/features/chat/ui";
+import { openAskChild, useMainChat, useViewingChat, knownChat, chatTargetName, quoteComment } from "@/features/chat/ui";
 import { appendToDraft } from "@/features/composer/ui";
 import { addTargetsOf, askInNewChatOf, chatRoleOf, useChatScreen } from "@/features/chat/ui";
 import { eventIdOfRange, selectionWithin } from "./quotable";
 import { currentRange, pickedInCode } from "@/features/attachments/ui";
 import { SelectionTargetButton } from "./SelectionTargetButton";
 import { preloadMessageActions, selectionActions, type SelectionContext } from "./messageActions";
+import { selectionAttachButtons } from "./selectionAttachModel";
 import { placeAbove, SelectionBox } from "@/foundation/ui/kit/floating/SelectionBox";
 import { MAX_ASK_CHILD_QUOTE } from "@/features/childChats/ui";
 
@@ -67,38 +68,39 @@ function SelectionActions(props: SelectionContext) {
  * チャットの画面の会話の中の文（発言・質問のカード・ツールの行・サブエージェントのカードなど。`data-quotable` の中）を選ぶと、その上にボタンを並べる:
  * 「チャットに追加」（すぐこのチャットの入力欄の文の後ろに引用を足す。何件か足してから、まとめて送れる。送るのは自分で）・
  * 「新しい子チャットで聞く」（引用を入れた子チャットを作り、このチャットの作業を止めずに横で聞く。発言の右クリックと同じ）・
- * 「新しいチャットで聞く」（チャットのタブが入っているパネルの中だけ。引用を入力欄に入れた新しいチャット）・「ノート ▾」（SelectionNoteButton。押すとノートへの入れ方のメニュー）。
- * 右の欄・別ウィンドウの中のチャット（子チャット・ノートのチャット）では出さない（SideSelectionAttach が足す先のチャットと両方に足せるボタンを出す）
+ * 「新しいチャットで聞く」（チャットのタブが入っているパネル・ツールパネルのノートのチャットの中だけ。引用を入力欄に入れた新しいチャット）・「ノート ▾」（SelectionNoteButton。押すとノートへの入れ方のメニュー）。
+ * 右の欄・別ウィンドウの中のチャット（子チャット・ノートのチャット）では出さない（SideSelectionAttach が足す先のチャットと両方に足せるボタンを出す）。
+ * ツールパネルのノートのチャット（inToolPanel）では「いま見ているチャットに追加・ノートのチャットに追加・新しいチャットで聞く」（＋「ノート ▾」）を出す
  */
 export function SelectionAttach() {
   const screen = useChatScreen();
   const { root, chatId, projectId } = screen;
+  const viewingChatId = useViewingChat();
   const askInNewChat = askInNewChatOf(screen);
   const inSide = useMainChat() !== null;
   if (inSide) return null;
-  const targets = (): AddTarget[] => [
-    ...addTargetsOf({ chatId, mainChatId: null, role: screen.role, mainName: "" }).map((t) => ({
-      label: `${t.name}に追加`,
-      title: "選択部分を引用して、チャットの入力欄に足します（送るのは自分で）",
-      onAdd: (text: string) => appendToDraft(t.chatId, text),
-    })),
-    {
-      label: "新しい子チャットで聞く",
-      title: "選択部分を引用した子チャットを作り、このチャットの作業を止めずに横で聞きます（送るのは自分で）",
-      icon: MessagesSquare,
-      onAdd: (_text, picked) => openAskChild({ parentId: chatId, eventId: picked.eventId ?? null, quote: (picked.markdown ?? picked.quote).slice(0, MAX_ASK_CHILD_QUOTE) }),
-    },
-    ...(askInNewChat
-      ? [
-          {
-            label: "新しいチャットで聞く",
-            title: "選択部分の引用を入力欄に入れた新しいチャットを開きます（送るのは自分で）",
-            icon: SquarePen,
-            onAdd: (text: string) => askInNewChat({ text, attachments: [] }),
-          },
-        ]
-      : []),
-  ];
+  const targets = (): AddTarget[] =>
+    selectionAttachButtons({
+      chatId,
+      role: screen.role,
+      inToolPanel: screen.host.inToolPanel === true,
+      viewingChatId,
+      viewingChatName: viewingChatId === null ? "" : chatTargetName(knownChat(viewingChatId)),
+      canAskNewChat: askInNewChat !== undefined,
+    }).map((button) => {
+      if (button.kind === "append") {
+        return { label: button.label, title: button.title, onAdd: (text: string) => appendToDraft(button.chatId, text) };
+      }
+      if (button.kind === "askChild") {
+        return {
+          label: button.label,
+          title: button.title,
+          icon: MessagesSquare,
+          onAdd: (_text, picked) => openAskChild({ parentId: chatId, eventId: picked.eventId ?? null, quote: (picked.markdown ?? picked.quote).slice(0, MAX_ASK_CHILD_QUOTE) }),
+        };
+      }
+      return { label: button.label, title: button.title, icon: SquarePen, onAdd: (text: string) => void askInNewChat?.({ text, attachments: [] }) };
+    });
   return (
     <SelectionAttachBox
       pick={() => pickedInQuotable(root.current)}
@@ -110,38 +112,68 @@ export function SelectionAttach() {
 
 /**
  * 右の欄・別ウィンドウ（container の中）で、会話の文（子チャットの流れ・サブエージェントの画面の手順）・差分・ファイルの中身の行を選ぶと、その上に「チャットに追加」を出し、押すとメインのチャット（mainChatId）の入力欄に足す。
- * ボタンの名前は足す先のチャットの名前（「「機能開発」に追加」。右の欄のどのタブでも同じ呼び方）。
+ * ボタンの名前は足す先のチャットの名前（「「機能開発」に追加」。ツールパネルの中では「いま見ているチャットに追加」）。
  * 子チャット・ノートのチャットの中で選んだときは、それと、そのチャットに足すボタン（「子チャットに追加」「ノートのチャットに追加」）の 2 つ。
+ * ツールパネルのノートのチャットの中はノートのチャット自身の SelectionAttach が 3 つのボタン＋「ノート ▾」を出すので、excludeNoteChat で範囲から外す。
  * 子チャット・サブエージェントの会話の文なら、横に「ノート ▾」も出す（出どころは子チャットならその子、サブエージェントなら足す先のチャット。ノートのチャット・コードの行では出さない）。
  * ノートの本文は NoteSelectionAttach が出す
  */
-export function SideSelectionAttach({ mainChatId, container }: { mainChatId: number; container: () => Element | null }) {
-  // 選んだ所の中のチャットの画面（足す先と別のチャットなら、その ID と種類）
-  const innerChat = () => {
+/**
+ * 右の欄・別ウィンドウ・ツールパネルでの選択範囲を決める（SideSelectionAttach から切り出した純粋な手順）。
+ * ツールパネルのノートのチャット（excludeNoteChat && role === "note"）は、コードの選択（pickCode）より先に外す
+ */
+export function pickSideSelection({
+  root,
+  mainChatId,
+  excludeNoteChat,
+  selectedChat,
+  pickCode = pickedInCode,
+  pickQuotable = pickedInQuotable,
+}: {
+  root: Element | null;
+  mainChatId: number;
+  excludeNoteChat: boolean;
+  selectedChat: { chatId: number; role: ReturnType<typeof chatRoleOf> | null } | undefined;
+  pickCode?: (root: Element | null) => Picked | undefined;
+  pickQuotable?: (root: Element | null) => Picked | undefined;
+}): Picked | undefined {
+  if (excludeNoteChat && selectedChat?.role === "note") return undefined;
+  const code = pickCode(root);
+  if (code) return code;
+  const picked = pickQuotable(root);
+  if (!picked) return undefined;
+  const inner = selectedChat && selectedChat.chatId !== mainChatId ? selectedChat : undefined;
+  return inner?.role === "note" ? picked : { ...picked, noteChatId: inner?.chatId ?? mainChatId };
+}
+
+export function SideSelectionAttach({ mainChatId, container, excludeNoteChat = false }: { mainChatId: number; container: () => Element | null; excludeNoteChat?: boolean }) {
+  const viewingChatId = useViewingChat();
+  // 選んだ所の中のチャットの画面（種類も含めて読む）
+  const selectedChat = () => {
     const root = container();
     const page = currentRange()?.element?.closest<HTMLElement>(".chat-page[data-chat-id]");
     const chatId = Number(page?.dataset.chatId);
-    if (!page || !root?.contains(page) || chatId === mainChatId) return undefined;
+    if (!page || !root?.contains(page) || !Number.isFinite(chatId)) return undefined;
     const chat = knownChat(chatId);
     return { chatId, role: chat ? chatRoleOf(chat) : null };
   };
-  // 会話の文なら、ノートの出どころのチャットも覚える（ノートのチャットの中は除く）
-  const pick = (): Picked | undefined => {
-    const code = pickedInCode(container());
-    if (code) return code;
-    const picked = pickedInQuotable(container());
-    if (!picked) return undefined;
-    const inner = innerChat();
-    return inner?.role === "note" ? picked : { ...picked, noteChatId: inner?.chatId ?? mainChatId };
+  // 足す先と別のチャットなら、その ID と種類
+  const innerChat = () => {
+    const chat = selectedChat();
+    return chat && chat.chatId !== mainChatId ? chat : undefined;
   };
+  // 会話の文なら、ノートの出どころのチャットも覚える（ノートのチャットの中は除く）。ツールパネルのノートのチャットは丸ごと外す
+  const pick = (): Picked | undefined => pickSideSelection({ root: container(), mainChatId, excludeNoteChat, selectedChat: selectedChat() });
   return (
     <SelectionAttachBox
       pick={pick}
       targets={() => {
         const inner = innerChat();
-        return addTargetsOf({ chatId: inner?.chatId ?? null, mainChatId, role: inner?.role ?? null, mainName: chatTargetName(knownChat(mainChatId)) }).map((t) => ({
-          label: `${t.name}に追加`,
-          title: `選択部分を引用して、${t.kind === "main" ? t.name : "このチャット"}の入力欄に足します（送るのは自分で）`,
+        const mainName = chatTargetName(knownChat(mainChatId));
+        const viewing = viewingChatId === mainChatId;
+        return addTargetsOf({ chatId: inner?.chatId ?? null, mainChatId, role: inner?.role ?? null, mainName }).map((t) => ({
+          label: `${t.kind === "main" && viewing ? "いま見ているチャット" : t.name}に追加`,
+          title: `選択部分を引用して、${t.kind === "main" ? mainName : "このチャット"}の入力欄に足します（送るのは自分で）`,
           onAdd: (text: string) => appendToDraft(t.chatId, text),
         }));
       }}

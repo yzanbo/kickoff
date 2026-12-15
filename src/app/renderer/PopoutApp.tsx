@@ -11,7 +11,7 @@ import { usePopoutForwarding } from "@/foundation/ui/navigation/popoutNavigation
 import { AppHosts, AppShell } from "@/foundation/ui/shell/AppShell";
 
 /**
- * 別ウィンドウ（チャットの画面の右の欄の変更・ファイル・サブエージェント・子チャット・ノート・DB クライアントと左のサイドバー）の画面。メインのウィンドウの App は使わない
+ * 別ウィンドウ（ファイル・変更・サブエージェント・子チャット・ノート・ツールパネル・画面だけの別ウィンドウ・左のサイドバーなど）の画面。メインのウィンドウの App は使わない
  * （サイドバー・通知・ステータスバーなどを 2 つ動かさないため）。殻（AppShell）は別ウィンドウにも置くと決めた物（appHosts の windows）だけを置く。
  * 表示の設定は localStorage をメインのウィンドウと共有し、書き換えは storage の知らせでそろう（lib/storage）。
  * ⌘F は、ウィンドウの中を探す（ファイル・ノートはエディタの検索、ほかは右上の検索の欄。子チャットはチャットの中の検索が先に受け取る）

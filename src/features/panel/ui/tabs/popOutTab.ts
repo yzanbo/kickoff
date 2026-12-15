@@ -6,7 +6,7 @@ import { focusedTabOf } from "@/features/panel/ui/state/panelState";
 import { panelStateOf } from "@/features/panel/ui/state/panelStore";
 import { kindOf } from "@/features/panel/ui/state/panelStore";
 
-/** 別ウィンドウで開けるタブか（Mac のアプリで、チャットの画面の右の欄のサブエージェント・変更・ファイルなどのタブと、パネルのブラウザ・ターミナルのタブ） */
+/** 別ウィンドウで開けるタブか（Mac のアプリで、チャットの画面の右の欄のサブエージェント・子チャット・ノートなどのタブと、パネルのチャット・ブラウザ・ターミナルのタブ） */
 export const canPopOut = (tab: PanelTab | undefined, panel: string): boolean => canPopout() && tab !== undefined && kindOf(tab).popout?.(tab, panel) !== undefined;
 
 /**

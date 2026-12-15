@@ -16,19 +16,6 @@
     align-self: center;
   }
 
-  /* タブの列の右端（右の欄の「別ウィンドウで開く」） */
-
-  .db-tabs-end {
-    display: flex;
-    flex: none;
-    align-items: center;
-    margin-left: auto;
-  }
-
-  .db-tabs-end:empty {
-    display: none;
-  }
-
   .db-tab {
     position: relative;
     display: flex;

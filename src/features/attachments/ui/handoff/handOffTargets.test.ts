@@ -15,7 +15,7 @@ const target = (id: HandOffTargetId, needsChat: boolean, more: Partial<HandOffTa
 });
 const targets = [target("new", false), target("this", true), target("child", true), target("other", false)];
 const item: HandOffItem = { projectId: 1, what: "issue #1", text: "直して" };
-const at = (mainChat: Chat | null, inner: HandOffPlace["inner"] = null): HandOffPlace => ({ mainChat, inner });
+const at = (mainChat: Chat | null, inner: HandOffPlace["inner"] = null, viewing = false): HandOffPlace => ({ mainChat, inner, viewing });
 
 test("visibleHandOffTargets: 足す先のチャットがなければ this・child を出さない", () => {
   assert.deepEqual(visibleHandOffTargets(targets, item, at(null)).map((t) => t.id), ["new", "other"]);

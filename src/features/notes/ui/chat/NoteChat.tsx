@@ -11,7 +11,9 @@ import { forgetNoteChatStartDraft, noteChatStartDraft } from "./noteChatStartDra
 import { useChatOptions } from "@/features/ai/ui";
 import { cx } from "@/foundation/ui/lib/cx";
 import { ChatScreen, useWideText } from "@/features/conversation/ui";
-import { addChat, ChatRestrictionsControl, RestrictionNotice, screenOfChat, useDraftRestrictionsPopover, useNoteChatOf, type ChipsPortal, type DraftRestrictionsState } from "@/features/chat/ui";
+import { addChat, ChatRestrictionsControl, MainChatContext, RestrictionNotice, screenOfChat, useDraftRestrictionsPopover, useNoteChatOf, type ChipsPortal, type DraftRestrictionsState } from "@/features/chat/ui";
+import { startNoteNewChat } from "@/features/notes/ui/noteChatStart";
+import { useInToolPanel } from "@/features/projects/ui";
 import { useTrustGate } from "@/features/projectTrust/ui";
 
 /** 外からノートのチャットの欄を動かす API（本文の右クリックの「ノートのチャット」の組） */
@@ -122,11 +124,34 @@ export function NoteChat({
   );
 }
 
-/** ノートのチャットの会話（ふつうのチャットの画面。右の欄は重ねない。ピルの列と送信待ちは、欄を閉じている間ノートの下の入力欄の上に出す） */
+/**
+ * ノートのチャットの会話（ふつうのチャットの画面。右の欄は重ねない。ピルの列と送信待ちは、欄を閉じている間ノートの下の入力欄の上に出す）。
+ * ツールパネルの中は、MainChatContext を null で包み直して独立のノートのチャットとして動かし、inToolPanel と新しいチャットで聞くの開き先を渡す
+ * （子チャットを作ると真ん中の画面がノートのチャットへ移るため、子チャットの入口を出さずにボタンを 3 つ並べる）
+ */
 function NoteChatView({ chatId, visible, beforeSend, chipsPortal }: { chatId: number; visible: boolean; beforeSend: () => Promise<void>; chipsPortal: ChipsPortal | null }) {
-  return (
-    <ChatScreen chatId={chatId} visible={visible} host={{ surface: "note", pausable: false, side: null, beforeSend, chipsPortal, mainChatId: null }} />
-  );
+  const inToolPanel = useInToolPanel();
+  if (inToolPanel) {
+    return (
+      <MainChatContext.Provider value={null}>
+        <ChatScreen
+          chatId={chatId}
+          visible={visible}
+          host={{
+            surface: "note",
+            pausable: false,
+            side: null,
+            inToolPanel: true,
+            openNewChat: (place, seed) => startNoteNewChat(place.projectId, seed ?? { text: "", attachments: [] }),
+            beforeSend,
+            chipsPortal,
+            mainChatId: null,
+          }}
+        />
+      </MainChatContext.Provider>
+    );
+  }
+  return <ChatScreen chatId={chatId} visible={visible} host={{ surface: "note", pausable: false, side: null, beforeSend, chipsPortal, mainChatId: null }} />;
 }
 
 /** まだチャットがないときの、最初の指示の入力欄（メインの新しいチャットと同じ入力欄。送るとノートのチャットを作る）。textual = 文字のまま書くファイル（ノート・文字のファイル・CSV） */

@@ -27,8 +27,10 @@ interface NoteMenuSource {
  * addQuote: 作った引用（ファイルのフルパスと行番号付き）をそのまま足す（本文で選んだときの上のボタン）/ addPath: ノートのパスを足す
  */
 export interface NoteChatTarget {
-  /** 見出し・ボタンに出す呼び名（開いたチャットは名前。「機能開発」など） */
+  /** 見出し・ボタンに出す呼び名（開いたチャットは名前。「機能開発」など。ツールパネルのときは「いま見ているチャット」） */
   name: string;
+  /** 乗せたときの説明に出すチャットの名前（なければ name） */
+  titleName?: string;
   add: (selection: string, lines: NoteLines | null) => void;
   addQuote: (quote: string) => void;
   addPath: () => void;
@@ -119,7 +121,7 @@ export function useNoteEditMenu(
           <Fragment key={group.key}>
             <div className="menu-label">{group.label}</div>
             {targets.chats.map((target) => (
-              <MenuItem key={target.name} title={group.title(target.name)} onSelect={() => group.run(target)}>
+              <MenuItem key={target.name} title={group.title(target.titleName ?? target.name)} onSelect={() => group.run(target)}>
                 {target.name}に追加
               </MenuItem>
             ))}

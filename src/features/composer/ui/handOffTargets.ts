@@ -1,5 +1,5 @@
 // 「AI に渡す」の渡し先のうち、入力欄に足すもの（attachments の handOffTargets に contributes.ts で登録する）:
-// このチャット（右の欄・別ウィンドウの足す先のチャット）に追加 / 中のチャット（右の欄の中の子チャット・ノートのチャット）に追加 / それぞれにパスを追加 / ほかのチャットに追加（画面は移さない）
+// このチャット（右の欄・別ウィンドウ・ツールパネルの足す先のチャット）に追加 / 中のチャット（右の欄の中の子チャット・ノートのチャット）に追加 / それぞれにパスを追加 / ほかのチャットに追加（画面は移さない）
 import type { Chat } from "@shared/chat/types";
 import { captureOf, linkChat, type HandOffItem, type HandOffTarget } from "@/features/attachments/ui";
 import { chatTargetName, chatTitle, screenOfChat } from "@/features/chat/ui";
@@ -23,18 +23,24 @@ async function appendPath(item: HandOffItem, chat: Chat | null) {
 const textTitle = (item: HandOffItem, chat: Chat | null) => `${item.what}を「${chatTitle(chat?.title)}」の入力欄に足す`;
 const pathTitle = (_item: HandOffItem, chat: Chat | null) => `ファイルのフルパスを「${chatTitle(chat?.title)}」の入力欄に足す`;
 
-export const thisChatHandOff: HandOffTarget = { id: "this", order: 20, label: ({ mainChat }) => (mainChat ? "このチャットに追加" : null), title: textTitle, run: appendItem };
+export const thisChatHandOff: HandOffTarget = {
+  id: "this",
+  order: 20,
+  label: ({ mainChat, viewing }) => (mainChat ? (viewing ? "いま見ているチャットに追加" : "このチャットに追加") : null),
+  title: textTitle,
+  run: appendItem,
+};
 
 export const thisChatPathHandOff: HandOffTarget = {
   id: "thisPath",
   order: 22,
   hands: "path",
-  label: ({ mainChat }) => (mainChat ? "パスをこのチャットに追加" : null),
+  label: ({ mainChat, viewing }) => (mainChat ? (viewing ? "パスをいま見ているチャットに追加" : "パスをこのチャットに追加") : null),
   title: pathTitle,
   run: appendPath,
 };
 
-/** 右の欄の中の子チャット・ノートのチャットの中なら、そのチャット（呼び名は addTargetsOf） */
+/** 右の欄・ツールパネルの中の子チャット・ノートのチャットの中なら、そのチャット（呼び名は addTargetsOf） */
 export const innerChatHandOff: HandOffTarget = {
   id: "inner",
   order: 24,

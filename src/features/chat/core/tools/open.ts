@@ -3,7 +3,7 @@
 // open_view・chat_draft で頼み、Mac のアプリのメインのウィンドウが、画面のいまの開き方（右の欄 / 別ウィンドウ）で開く（画面が開いたかは待たない）
 import { z } from "zod";
 import { defineAiTool, type AiToolDef } from "@/foundation/core/aiTools/tool";
-import { OPEN_PLACE_LABELS, OPEN_PLACES, type OpenPlace } from "@shared/chat/openView";
+import { OPEN_PLACE_LABELS, OPEN_PLACES, WORK_OPEN_PLACES, type OpenPlace } from "@shared/chat/openView";
 import { chatName, type Chat } from "@shared/chat/types";
 import type { BusEvent } from "@shared/foundation/contract";
 import type { ChatStoreDeps } from "@/features/chat/core/stores";
@@ -16,8 +16,12 @@ const DRAFT_MAX = 50_000;
 /** 開く場所の言葉（省いたら設定の開き方） */
 const placeText = (place: OpenPlace | undefined, setting: string) => (place ? OPEN_PLACE_LABELS[place] : `設定の「${setting}」の場所`);
 
-/** 開く場所の入力（開くツールで同じ形） */
+/** ノート・チャットを開く場所の入力（open_note・open_chat で同じ形） */
 export const openPlaceInput = () => z.enum(OPEN_PLACES).optional().describe("side = 右の欄（いちばん上の親チャットの画面）/ window = 別ウィンドウ。利用者が場所を言わなければ省く");
+
+/** ファイル・変更を開く場所の入力（open_file・open_diff で同じ形） */
+export const workOpenPlaceInput = () =>
+  z.enum(WORK_OPEN_PLACES).optional().describe("tool_panel = ツールパネル（ファイル・変更）/ window = 別ウィンドウ。利用者が場所を言わなければ省く");
 
 /** chatId のチャットの AI に渡す、家系のチャットを開く・下書きを入れるツール（家系は呼ぶたびに引き直す） */
 export function chatOpenTools({ store, publish }: { store: Pick<ChatStoreDeps, "chats" | "projects">; publish: (event: BusEvent) => void }, chatId: number): { openChat: AiToolDef; addDraft: AiToolDef } {

@@ -5,7 +5,7 @@
 export interface PanelTabValues {}
 type ValueOf<K extends string> = K extends keyof PanelTabValues ? PanelTabValues[K] : never;
 
-/** パネルのタブ（チャット・新しいチャット・サブエージェント・変更・ファイル・ノート・子チャット・新しい子チャット・ブラウザ・ターミナル。種類ごとの違いは tabKinds.ts の表） */
+/** パネルのタブ（チャット・新しいチャット・サブエージェント・ファイル（プロジェクトの画面用）・ノート・子チャット・新しい子チャット・ブラウザ・ターミナル。種類ごとの違いは tabKinds.ts の表） */
 export type PanelTab =
   /** title: タブに出すチャットの名前（開いたとき・チャットの画面が読み込んだときに入れる）。チャットそのものは持たず、ID で知っているチャットから引く */
   | { key: string; kind: "chat"; id: number; projectId: number; focus?: number; title?: string }
@@ -17,21 +17,6 @@ export type PanelTab =
    * path: サブエージェントの中で起動したもの（入れ子）の、外側からの道筋（「調査 › 洗い出し」。名前の前に「↳」を付け、乗せると出す。入れ子でなければない）
    */
   | { key: string; kind: "subagent"; chatId: number; agentKey: string; title: string; path?: string }
-  /**
-   * チャットの画面の右の欄に開いた、作業場所のコミットしていない変更（変更のあるファイルの差分を縦に並べる。作業場所ごとに 1 つ）。chatId: どのチャットから開いたか。
-   * worktree: チャットの作業場所のワークツリーのフォルダ（本体ならない）。focus: 移るファイル（作業場所からの相対パス）。focusAt: 移るように頼んだ時刻（同じファイルを押し直しても移る）
-   */
-  | { key: string; kind: "changes"; chatId: number; projectId: number; worktree?: string; focus?: string; focusAt?: number }
-  /**
-   * チャットの画面の右の欄に開いた、作業場所のファイルの中身（変更のないファイル・返答のチップに行の番号があったとき）。
-   * path: 作業場所からの相対パス。line: 目立たせる行
-   */
-  | { key: string; kind: "file"; chatId: number; projectId: number; worktree?: string; path: string; line?: number }
-  /**
-   * チャットの画面の右の欄に開いた、プロジェクトの画面（view = projects の画面の表 projectViews の名前。ファイル・検索・履歴・DB・GitHub・CI・Docker・ゴミ箱。画面ごとに欄に 1 つ）。
-   * chatId: どのチャットの右の欄か。worktree: 初めに見る作業場所のワークツリーのフォルダ（本体ならない。作業場所に付く画面だけ使い、中で切り替えられる）
-   */
-  | { key: string; kind: "projectView"; chatId: number; projectId: number; worktree?: string; view: string }
   /**
    * プロジェクトの「ファイル」「検索」「変更」の画面の右（パネルの files）に開いたファイル（features/editor/fileTabs.ts）。path: 作業場所からの相対パス。
    * staged: 変更の一覧から開いた差分（ステージ済みか。なければ中身）。line: 検索の行から開いたときの行。edit: 差分を見ながら編集する。focus: 開いたら編集の部品にピントを置く

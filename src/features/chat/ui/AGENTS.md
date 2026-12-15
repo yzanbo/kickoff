@@ -4,7 +4,7 @@
 
 ## 地図
 - `store/`: 店・知っているチャット `knownChats.ts`・回答待ち `approvals.ts`・セレクター `defineChatSelector`
-- `chatActions.ts`（アーカイブ・削除・移動）・キーの操作 `chatCommands.ts`・`closeChat.ts`・`places.ts`（右の欄・パネルの住所）
+- `chatActions.ts`（アーカイブ・削除・移動）・キーの操作 `chatCommands.ts`・`closeChat.ts`・`places.ts`（右の欄・パネルの住所）・`screen/mainChat.ts`（`MainChatContext`・ツールパネルが見ているチャット `ViewingChatContext`）・`screen/chatHost.ts`（`ChatHost.inToolPanel`）・設定 `storage.ts` の `fileOpenIn`（既定 `toolPanel`）
 - `restrictions/`: 制限ボタンとポップオーバー `ChatRestrictionsControl`・警告 `RestrictionNotice`・下書き選択 `useDraftRestrictions`・純粋計算 `chatRestrictionsModel`（`provider` は props で受け、オフ時のみ確認ダイアログ）
 - `open/aiOpenRequests.ts`: AI の開く頼み（`open_view`）を、画面のいまの開き方で開く。開く前に `recordAiOpened`（`open/aiOpenRecents.ts`）が、AI が開いた印を付けて ⌘K の最近開いたものに載せる（開く受け手は印を知らない）
 - ノート・画面の中のもの（ファイル・差分・コミット・SQL の接続。頼んだチャットの作業場所で）の最近開いたものの形は、持ち主の機能が登録先 `aiOpenRecents` に登録する（chat は形を知らない）。共通のチャットのものは `common` を付けた形（ノート）だけ載せる。チャットは chat 自身の形

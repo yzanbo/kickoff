@@ -33,7 +33,7 @@ const chatsSurface = defineSurface({
   onChatCreated: (chat) => openTarget({ kind: "chat", projectId: chat.project_id, chatId: chat.id }, { replace: true }),
 });
 
-/** チャットの画面の右の欄（サブエージェントの画面と、変更したファイル・返答に出てきたファイルを並べる。チャットのタブの中に入れ子で置く） */
+/** チャットの画面の右の欄（子チャット・サブエージェント・ノートを並べる。チャットのタブの中に入れ子で置く） */
 const chatSideSurface = defineSurface({
   id: "agents",
   label: "チャットの画面の右の欄",
@@ -45,7 +45,7 @@ const chatSideSurface = defineSurface({
   // 左の会話を覆って横幅いっぱいに広げる ⇔ 元の幅に戻す（タブの列の左端）
   maximize: "width",
   emptyHint:
-    "サブエージェントのカードの「右の欄で開く」・変更したファイル・返答のファイル・子チャット・ノートのチップを押すと、ここに開きます。タブをドラッグすると、上下・左右に分けて並べられます。",
+    "サブエージェントのカードの「右の欄で開く」・子チャット・ノートのチップを押すと、ここに開きます。タブをドラッグすると、上下・左右に分けて並べられます。",
   // 新しいタブのボタンの代わりに、新しい子チャットと、右の欄に開けるもののメニュー（タブがないときの案内にも新しい子チャット）
   Adds: AgentPanelAdds,
   EmptyHint: AgentPanelEmpty,

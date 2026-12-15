@@ -4,7 +4,7 @@ import { fixedKey, localKey } from "@/foundation/ui/commands";
 
 export const databaseKeys = {
   /**
-   * DB クライアント（ツールパネル・チャットの右の欄・別ウィンドウ・全 DB の右）の中にピントがあり、探せる接続があるとき。
+   * DB クライアント（ツールパネル・別ウィンドウ・全 DB の右）の中にピントがあり、探せる接続があるとき。
    * ⇧ を押すと文字が変わるので、キーの位置で見る
    */
   find: localKey({ id: "database.find", title: "テーブル・列を探す", keys: "mod+shift+code:KeyO", where: "DB クライアント" }),

@@ -99,7 +99,7 @@ function useColumnMode(chatId: number, visible: boolean, pausable: boolean): "vi
 
 /**
  * 1 つのチャットの画面の殻: 子の部品への操作（チャットごとに 1 回だけ作る）と画面の値を ChatEnvironment で配り、右の欄（置ける場所なら host.side の殻）を持ち、
- * 会話の欄（ChatColumn）を React の Activity で包む。裏のタブでは会話の欄だけを止め、右の欄の中のファイル・ノート・DB などのタブ（エディタの元に戻すの履歴・選択）は止めない。
+ * 会話の欄（ChatColumn）を React の Activity で包む。裏のタブでは会話の欄だけを止め、右の欄の中のノートなどのタブ（エディタの元に戻すの履歴・選択）は止めない。
  * 殻は会話の欄を隠しても動き続けるので、登録簿への登録（タブの右クリックの会話 / 動き・別ウィンドウからの知らせ・キーを受け取る画面）はここ。
  * 読むのはチャット（名前・状態）だけで、記録・途中の文は読まない（読むと、隠れている間も記録が届くたびに殻ごと描き直す）
  */
@@ -111,9 +111,9 @@ function ChatShell({ chat, project, host, focus, visible, columnState }: { chat:
   const shell = useChatShell({ chatId: chat.id, focus, canOpenSide, beforeReveal: () => hostRef.current.chipsPortal?.reveal?.() });
   // 登録簿（タブの右クリックの会話 / 動き・別ウィンドウからの知らせ・最後に押した画面）。隠れた画面で移る・動きを開くを受けたら、先にこのタブを表に出す
   useRegisterScreen(chat.id, shell.ports, host.slot, host.bringToFront);
-  // 返答の中のファイルのパス・変更カード・ツールの行のファイルを、押して右の欄（置けなければファイルの画面）で開けるようにする（作業場所のファイルだけ）
+  // 返答の中のファイルのパス・変更カード・ツールの行のファイルを、押して開けるようにする（作業場所のファイルだけ）
   const worktree = chat.worktree_path || undefined;
-  const fileLinks = useChatFileSource({ chatId: chat.id, projectId: chat.project_id, worktree, root: worktree ?? project?.repo_path, side: canOpenSide }, chat.status);
+  const fileLinks = useChatFileSource({ chatId: chat.id, projectId: chat.project_id, worktree, root: worktree ?? project?.repo_path }, chat.status);
   // そのチャットの AI の状態（できること・ログインの仕方。中の部品は読み込みを頼まずに読むので、ここで 1 回頼む）
   useProviderStatus(chat.provider, { load: true });
   // 表に出したチャットの AI を、ステータスバーの使用状況に出す（触ったときも。分けたペインで隣のチャットへ移ったとき）
@@ -131,7 +131,7 @@ function ChatShell({ chat, project, host, focus, visible, columnState }: { chat:
       <div className="page muted">読み込み中…</div>
     ) : null;
   return (
-    <ChatEnvironment chat={chat} host={host} ports={shell.ports} timeline={shell.timeline} rewind={shell.rewind} links={fileLinks} side={canOpenSide}>
+    <ChatEnvironment chat={chat} host={host} ports={shell.ports} timeline={shell.timeline} rewind={shell.rewind} links={fileLinks}>
       {side ? (
         <side.Frame scope={chat.id} handleRef={shell.side}>
           {column}
@@ -160,10 +160,6 @@ interface ChatEnvironmentProps {
   rewind: RewindActions | null;
   /** 返答の中のファイルのパスを押して開く関数（作業場所のファイルだけ） */
   links: ChatFileSource | undefined;
-  /** 右の欄に開けるか（作業場所を移す前の行の開き方） */
-  side: boolean;
-  /** 作業場所を移す前の行の開き方を直す（別ウィンドウ） */
-  adaptPast?: (links: ChatFileSource, place: { projectId: number; worktree?: string }) => ChatFileSource;
   children: ReactNode;
 }
 
@@ -171,13 +167,13 @@ interface ChatEnvironmentProps {
  * チャットの画面の中で部品が読むもの（チャットの AI・ファイルのリンク・作業場所を移す前の行・外の画像・画面の値・操作・止めない理由の持ち主）を、
  * 1 か所でまとめて配る（チャットの画面 ChatScreen と、別ウィンドウのサブエージェントの画面が同じものを使う）
  */
-export function ChatEnvironment({ chat, host, ports, timeline, rewind, links, side, adaptPast, children }: ChatEnvironmentProps) {
+export function ChatEnvironment({ chat, host, ports, timeline, rewind, links, children }: ChatEnvironmentProps) {
   const screen: ChatScreenValue = { chatId: chat.id, projectId: chat.project_id, role: chatRoleOf(chat), host, root: ports.root };
   const FileLinks = chatFileLinksPort().Provider;
   return (
     <ChatProviderContext.Provider value={chat.provider}>
       <FileLinks source={links}>
-        <PastWorkplacesProvider chatId={chat.id} current={links} side={side} adapt={adaptPast}>
+        <PastWorkplacesProvider chatId={chat.id} current={links}>
           <ChatImagesProvider chatId={chat.id}>
             <ChatScreenContext.Provider value={screen}>
               <TimelineNavContext.Provider value={timeline}>

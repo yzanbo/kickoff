@@ -127,8 +127,6 @@ export type ChatEventData =
       busy?: number;
       /** 先にこのチャットのワークツリーを片付けてから移した（AI の移す予約と片付けの予約が重なったとき） */
       after_finish?: true;
-      /** 巻き戻し・分岐で置き直した写し（移したのは前なので、画面の右の欄のタブは付け替えない） */
-      replayed?: true;
       session_id?: string;
       message_id?: string;
       /**

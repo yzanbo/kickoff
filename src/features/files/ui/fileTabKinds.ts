@@ -1,31 +1,10 @@
-// ファイルのタブの種類: チャットの画面の右の欄のファイル（file）と、プロジェクトの「ファイル」「検索」「変更」の画面の右のファイル（projectFile）。ui/contributes.ts が panelTabs に入れる
+// ファイルのタブの種類: プロジェクトの「ファイル」「検索」「変更」の画面の右のファイル（projectFile）。ui/contributes.ts が panelTabs に入れる
 import { FileText } from "lucide-react";
 import { baseName } from "@/foundation/ui/lib/format";
 import { defineTabKind } from "@/features/panel/ui";
 import { FileTabLead } from "./FileTabLead";
-import { FilePage, ProjectFileFace, ProjectFilePage, type FileTab, type ProjectFileTabData } from "./fileTabPages";
+import { ProjectFileFace, ProjectFilePage, type ProjectFileTabData } from "./fileTabPages";
 import { confirmCloseFileTab } from "./fileTabs";
-import { repointFileTab } from "./fileTabModel";
-
-export const fileTabKind = defineTabKind<FileTab>({
-  id: "file",
-  icon: FileText,
-  // アイコンはエディタと同じファイルの種類のアイコン
-  Lead: FileTabLead,
-  label: (t) => baseName(t.path),
-  hint: (t) => (t.line ? `${t.path}（${t.line} 行目）` : t.path),
-  projectOf: (t) => t.projectId,
-  // 開いたチャットを消したら閉じる（チャットごとの欄なので、欄ごと使われなくなる）
-  ownerChatId: (t) => t.chatId,
-  popout: (t) => ({
-    route: { kind: "file", chatId: t.chatId, projectId: t.projectId, path: t.path, ...(t.worktree ? { worktree: t.worktree } : {}), ...(t.line ? { line: t.line } : {}) },
-    title: t.path,
-  }),
-  // 開き直したら目立たせる行だけ変える
-  reopen: (t) => ({ kind: "file", fields: { line: t.line } }),
-  repoint: repointFileTab,
-  Page: FilePage,
-});
 
 export const projectFileTabKind = defineTabKind<ProjectFileTabData>({
   id: "projectFile",

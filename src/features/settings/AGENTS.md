@@ -14,8 +14,8 @@
 - 欄を足すときは、名前・探す言葉を持ち主の `@shared/<機能>/settingsNames.ts` に置いて束 `…_SETTINGS_NAMES` に画面の並びで入れ、宣言・文言・⌘K・AI が読む（漢字には読み、どれにも英字）。節が自分で描く欄は `…_DRAWN_ITEMS`（画面の上から順）を `drawnSettingsItems` で登録し、`SettingsMark` で包む（`openSettings(節, { focus })` で光る。漏れは `registry.test.ts` が見る）。
 - 上の機能が設定の変更に挟む処理は `SettingsApi.onUpdate`（`before` は保存前で throw すれば断る、`after` は保存後で応答の前に待つ。PUT /api/settings だけ）。
 - アプリの設定は下書きにせず、選んだらすぐ `saveSettings`（応答を待たずに店へ入れ、失敗したら読み直して投げる）。待たずにお知らせで済ませる欄は `applySettings`。
-- テキストの欄は `CommitInput`（欄の外を押す・Enter で保存）。選ぶ欄は `ChoiceField`・`SwitchField`。キーの文字は `useCommandKeys`。
-- API キーは保存したら欄を消し、置いたか（`has_api_key`）だけを出す。
+- 欄は `CommitInput`（欄外・Enter で保存）・`ChoiceField`・`SwitchField`・`OpenPlaceField`（選択肢と文言を受ける）。キー表示は `useCommandKeys`。
+- API キーは保存後に欄を消し、`has_api_key` だけ出す。
 - キーの登録の一覧に項目を足したら、`SHORTCUT_LAYOUT` のまとまりにもちょうど 1 回足す（`registry.test.ts` が見る）。変えられないキーは各まとまりの下に見るだけで並ぶ。
 - キーを覚える欄・押したキーで探す欄は `keyCaptureProps` と `useKeyCapture` で、殻のキーを走らせず覚えるだけにする。Enter・Esc はその欄を閉じるだけ、Tab は欄の外へ動く。修飾キー 2 回は ⇧⇧、⌘⌥⌃ 付きのキーのあとは 1 秒だけ 2 つ目を待つ（`sequenceCaptureModel.ts`）。
 - 覚えたキーと既定に戻すキーは `judgeKeys` にかける: 断るなら理由を出して待ち、同じ場所のほかの操作が使うなら「付け替える」（既定に戻すときは確かめのダイアログ）で相手から外す（`reassignChanges`）。付け替え元は待つ間に見せ（`reassignModel.ts`）、外したキーなどの知らせは両方の行の下に、次に変えるまで出す。

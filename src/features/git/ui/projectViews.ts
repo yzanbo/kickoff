@@ -22,7 +22,7 @@ export const historyView: ProjectViewDef = {
   icon: History,
   group: "code",
   order: 60,
-  places: ["toolPanel", "chatSide"],
+  places: ["toolPanel"],
   followsWorkplace: true,
   Page: HistoryViewPage,
 };

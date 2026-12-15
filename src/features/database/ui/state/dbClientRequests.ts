@@ -12,7 +12,9 @@ export type DbClientRequest =
   | { kind: "er"; connection: DbConnection; path: DbObjectPath; focus: string | null }
   | { kind: "note"; connection: DbConnection }
   /** 接続は ID だけで頼む（⌘K の頼みは、開いた DB クライアントが接続の一覧を読み終える前にも届く） */
-  | { kind: "table"; connectionId: number; path: DbObjectPath; name: string; object: DbObjectKind };
+  | { kind: "table"; connectionId: number; path: DbObjectPath; name: string; object: DbObjectKind }
+  /** 新しい SQL のタブに sql を入れて開く（AI の open_sql・ツールの行の「SQL のタブで開く」。接続の一覧が届く前にも届く） */
+  | { kind: "sqlDraft"; connectionId: number; sql: string };
 
 const pending = new Map<string, DbClientRequest[]>();
 const listeners = new Map<string, (request: DbClientRequest) => void>();

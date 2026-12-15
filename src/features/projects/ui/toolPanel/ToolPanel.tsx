@@ -16,6 +16,9 @@ import { toolPanelAxis } from "./toolPanelLayoutModel";
 import { useOpenedHere } from "@/features/palette/ui";
 import { viewRecentRef } from "@/features/projects/ui/recentRefs";
 
+/** ツールパネルの選んだ文をチャットへ足す範囲（閉じている間の inert 要素と、チャットの会話や右の欄に出ないように） */
+export const TOOL_PANEL_SCOPE_SELECTOR = "[data-tool-panel-scope]:not([inert])";
+
 /**
  * ツールパネル。チャットパネルの設定した辺（panel.shown）に置き、ブラウザのタブはチャットタブと同じタブ（Panel）で、＋からブラウザを開ける。
  * チャットパネルとの境目のつまみで大きさ（左右は幅・上下は高さ）を変える。閉じても要素は残し（大きさ 0）、開いていたページ・書きかけをなくさない。
@@ -31,6 +34,7 @@ export function ToolPanel({ panel }: { panel: ToolPanelController }) {
     <aside
       ref={sizePaneRef}
       className={cx("tool-panel slide-pane", panel.open && "open", maximized && "maximized", size.resizing && "resizing")}
+      data-tool-panel-scope=""
       data-axis={axis}
       data-position={shown}
       // 開閉は大きさの動きで見せる（中身は開いたときの大きさのまま。動いている間に中身の並びが崩れないように）

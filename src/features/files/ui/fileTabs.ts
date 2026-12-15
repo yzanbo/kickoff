@@ -1,6 +1,6 @@
 // プロジェクトの「ファイル」「検索」「変更」の画面の右（パネルの files。開いたファイル・差分をタブで並べ、ドラッグで上下・左右に分けられる）の操作
 import { openInFocusedPane, panelStateOf, type PanelTab, beginExternalTabDrag, endExternalTabDrag, EXTERNAL_TAB_MIME } from "@/features/panel/ui";
-import { confirmLeave as confirmUnsavedLeave, hasUnsaved, useHasUnsaved, type UnsavedEntry } from "@/foundation/ui/document/unsaved";
+import { confirmLeave as confirmUnsavedLeave, useHasUnsaved, type UnsavedEntry } from "@/foundation/ui/document/unsaved";
 import { startDragGhost } from "@/foundation/ui/kit/dragGhost";
 import { dragKind, jsonCodec, projectPathsOf, type ProjectPaths } from "@/foundation/ui/kit/drag/dragKind";
 import type { DragEvent } from "react";
@@ -46,9 +46,6 @@ const inTab = (panelKey: string, tabKey: string) => {
   const place = fileTabPlace(panelKey, tabKey);
   return (e: UnsavedEntry) => e.tab === place;
 };
-
-/** そのタブに保存していない変更があるか（作業場所を移したときに、書きかけのファイルのタブを付け替えずに残す） */
-export const isFileTabDirty = (panelKey: string, tabKey: string) => hasUnsaved(inTab(panelKey, tabKey));
 
 /** そのタブに保存していない変更があるか（タブの × の代わりに「●」を出す。VS Code と同じ） */
 export function useFileTabDirty(panelKey: string, tabKey: string): boolean {
