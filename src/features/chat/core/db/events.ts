@@ -389,7 +389,7 @@ export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (i
       const row = db
         .prepare(
           `SELECT m.data AS data FROM chat_events m WHERE m.chat_id = $chat AND m.type = 'workplace_moved'
-             AND NOT EXISTS (SELECT 1 FROM chat_events r WHERE r.chat_id = $chat AND r.type = 'result' AND r.id > m.id)
+             AND NOT EXISTS (SELECT 1 FROM chat_events r WHERE r.chat_id = $chat AND r.type = 'result' AND r.id > m.id AND json_extract(r.data, '$.local_command') IS NOT 1)
            ORDER BY m.id DESC LIMIT 1`,
         )
         .get({ chat: chatId }) as { data: string } | undefined;
@@ -406,7 +406,8 @@ export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (i
           `SELECT coalesce(json_extract(m.data, '$.handoff_context'), json_extract(m.data, '$.context')) AS context FROM chat_events m
            WHERE m.chat_id = $chat AND ((m.type = 'workplace_moved' AND json_extract(m.data, '$.handoff_context') IS NOT NULL) OR m.type = 'transcript_handoff')
              AND NOT EXISTS (SELECT 1 FROM chat_events r WHERE r.chat_id = $chat AND r.id > m.id
-               AND ((r.type = 'result' AND json_extract(r.data, '$.status') = 'completed') OR r.type IN ('provider_switched', 'context_cleared')))
+               AND ((r.type = 'result' AND json_extract(r.data, '$.status') = 'completed' AND json_extract(r.data, '$.local_command') IS NOT 1)
+                 OR r.type IN ('provider_switched', 'context_cleared')))
            ORDER BY m.id DESC LIMIT 1`,
         )
         .get({ chat: chatId }) as { context: string } | undefined;

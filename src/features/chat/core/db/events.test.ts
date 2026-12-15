@@ -109,9 +109,13 @@ test("pendingTranscriptHandoff: 記録で引き継ぐ文（作業場所を移し
   // 新しい会話の前にもう一度移した（会話がないので引き継ぎを作らない）: 前の区切りの文を渡す
   moved();
   assert.equal(store.events.pendingTranscriptHandoff(chat.id), "記録 1");
+  store.events.add(chat.id, { type: "result", status: "completed", local_command: true, session_id: "s2" });
+  assert.ok(store.events.pendingWorkplaceMove(chat.id));
+  assert.equal(store.events.pendingTranscriptHandoff(chat.id), "記録 1");
   store.events.add(chat.id, { type: "result", status: "failed", session_id: "s2" });
   assert.equal(store.events.pendingTranscriptHandoff(chat.id), "記録 1");
   store.events.add(chat.id, { type: "result", status: "completed", session_id: "s2" });
+  assert.equal(store.events.pendingWorkplaceMove(chat.id), null);
   assert.equal(store.events.pendingTranscriptHandoff(chat.id), null);
   moved("記録 2");
   store.events.add(chat.id, { type: "provider_switched", from: "gemini", to: "claude" });

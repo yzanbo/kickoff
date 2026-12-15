@@ -297,7 +297,7 @@
 | RUN-013 | AI ごとのセッションを持ち前の AI に戻したら続きから | chat | T:chatProviderSessions |
 | RUN-014 | 引き継ぎに失敗したら元の指示を残して直す | providerSwitch | M |
 | RUN-015 | その AI にない機能を理由付きで押せない形にする | ai | T:routes.providerAuth |
-| RUN-064 | Gemini のモデル・深さ・/ のコマンドは agy の選択肢から。/compact の圧縮にも区切り | ai | T:acp/catalog,compact |
+| RUN-064 | Gemini のモデル・深さ・/ のコマンドは agy の選択肢から。/compact の圧縮にも区切り。/usage は文脈を添えずに実行 | ai | T:acp/catalog,gemini/catalog,compact |
 
 ### 作業中・承認と質問
 | ID | 機能 | 持ち主 | 確かめ方 |

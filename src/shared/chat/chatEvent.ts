@@ -70,6 +70,8 @@ export type ChatEventData =
       session_id?: string;
       message_id?: string;
       network?: boolean;
+      /** モデルを呼ばないコマンドの終わり（保留している文脈は届いていない） */
+      local_command?: true;
       usage_limit?: { resets_at: string | null };
     }
   | { type: "error"; message: string }

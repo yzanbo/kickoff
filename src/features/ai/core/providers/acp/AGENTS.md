@@ -19,3 +19,4 @@ Agent Client Protocol で話す AI（Cursor の `agent acp`・Gemini の `agy ac
 - ToDo は `spec.todosOf`（agy `update_steps`）と `spec.notification`（Cursor `cursor/update_todos`）で `cb.todos` へ渡す。他セッションの呼び出し ID は `foreignToolCalls` に控え、サブエージェント分を捨てる。
 - 会話を写すのは `session/fork`。agy は `spec.sessionFork: "whole"` で `copySession` にする。
 - 使用枠・プランは `spec.usage` と `spec.login.planOf` で読む。API キー・未ログインでは枠を起動しない。
+- agy の `/usage` は `spec.localCommands` で 1.5.31 以降に限り単独で送る。文脈を前に付けるとモデルに届く。設定の使用枠は引き続き `agy usage --json` で読む。
