@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import type { PermissionMode } from "@shared/settings/types";
 import { permissionOnlyGate } from "@/features/ai/core/permissionMode";
-import { acpEnv, configChoiceFor, mcpServersFor, modeFor } from "@/features/ai/core/providers/acp/config";
+import { acpEnv, configChoiceFor, currentChoice, mcpServersFor, modeFor } from "@/features/ai/core/providers/acp/config";
 import { answerPermission, isRejection } from "@/features/ai/core/providers/acp/permissions";
 import {
   ACP_AUTH_REQUIRED,
@@ -32,9 +32,9 @@ import {
   verifyAgyExternalPlan,
   type AgySessionObservation,
 } from "./agyVerify";
-import { classifyEnvError, combineStatuses } from "./report";
+import { combineStatuses, envReasonOf } from "./report";
 import type { ProbeServer } from "./server";
-import { CORE_SERVER_NAME, type ProbeCaseResult, type ProbeRunOptions, type ProviderProbeResult } from "./types";
+import { CORE_SERVER_NAME, EXTERNAL_SERVER_NAME, type ProbeCaseResult, type ProbeRunOptions, type ProviderProbeResult } from "./types";
 import { PROBE_PROMPTS, createProbeCallbacks, raceWithSignal } from "./verify";
 
 /** テストから差し替える依存 */
@@ -50,8 +50,11 @@ const AGY_KEY_SPEC = { keyVars: ["GEMINI_API_KEY", "GOOGLE_API_KEY"], apiKeyVar:
 
 function makeSandboxPolicy(cwd: string, permissionMode: PermissionMode) {
   return seatbeltPolicy(
-    { writableDirs: [cwd], readOnlyDirs: [], deniedReadDirs: [], unsandboxedCommands: [], proxyPort: null, store: null },
-    { ownDirs: [path.join(os.homedir(), ".gemini")], planMode: permissionMode === "plan" },
+    { writableDirs: [realPathLoose(cwd)], readOnlyDirs: [], deniedReadDirs: [], unsandboxedCommands: [], proxyPort: null, store: null },
+    {
+      ownDirs: [path.join(os.homedir(), ".gemini"), path.join(os.homedir(), "Library", "Caches")].map(realPathLoose),
+      planMode: permissionMode === "plan",
+    },
   );
 }
 
@@ -72,7 +75,6 @@ async function runAgySession(
   const denials: string[] = [];
   const rawPermissions: RequestPermissionRequest[] = [];
   const permissionResponses: RequestPermissionResponse[] = [];
-  const readFiles: ToolCall[] = [];
   const unasked: string[] = [];
 
   const { callbacks, events, approvals } = createProbeCallbacks(async () => ({ action: "deny", message: "probe reject" }));
@@ -86,10 +88,6 @@ async function runAgySession(
     const p = raw as SessionNotification;
     if (sessionId && p.sessionId !== sessionId) return;
     const upd = p.update;
-    if (upd.sessionUpdate === "tool_call" || upd.sessionUpdate === "tool_call_update") {
-      const call = upd as unknown as ToolCall;
-      if (call.name === "read_file" && call.kind === "read") readFiles.push(call);
-    }
     sessionUpdate(upd as Record<string, unknown> & { sessionUpdate: string }, callbacks, state);
     const hit = watch.observe(upd);
     if (hit) unasked.push(hit);
@@ -140,12 +138,13 @@ async function runAgySession(
     if (!sessionId) throw new Error("agy が sessionId を返しませんでした");
 
     const mode = session.modes ? modeFor(session.modes.availableModes, spec.permissionMode) : null;
+    const modeMissing = Boolean(session.modes && !mode);
     if (mode && mode !== session.modes?.currentModeId) {
       await raceWithSignal(rpc.request("session/set_mode", { sessionId, modeId: mode }), opts.signal, opts.timeoutMs, "agy session/set_mode");
     }
 
     let options = session.configOptions ?? [];
-    let appliedModel: string | null = null;
+    let appliedModel = currentChoice(options, "model");
     const modelChoice = configChoiceFor(options, "model", opts.model);
     if (modelChoice) {
       const updated = await raceWithSignal(
@@ -154,8 +153,12 @@ async function runAgySession(
         opts.timeoutMs,
         "agy set_config_option",
       ).catch(() => null);
-      if (updated?.configOptions) options = updated.configOptions;
-      appliedModel = modelChoice.value;
+      if (updated?.configOptions) {
+        options = updated.configOptions;
+        appliedModel = currentChoice(options, "model") ?? modelChoice.value;
+      } else if (updated !== null) {
+        appliedModel = modelChoice.value;
+      }
     }
 
     const promptRes = await raceWithSignal(
@@ -169,14 +172,18 @@ async function runAgySession(
     });
 
     if (closedReason && !promptRes) throw new Error(closedReason);
+    // tool_call と tool_call_update を結合した状態から読み取り系ツールを集め、分割通知の漏れと重複を防ぐ
+    const readFiles: ToolCall[] = [...state.tools.values()].map((entry) => entry.call).filter((call) => call.kind === "read");
     return {
       mcpHttpSupported,
+      modeMissing,
       events,
       approvals,
       rawPermissions,
       permissionResponses,
       readFiles,
       unasked,
+      denials,
       stopReason: promptRes.stopReason ?? null,
       appliedModel,
     };
@@ -186,27 +193,15 @@ async function runAgySession(
 }
 
 /** 採取済みリクエストを seatbeltPolicy 付き計画モードでリプレイする */
-async function replayInPlanMode(
-  server: ProbeServer,
-  opts: ProbeRunOptions,
-  request: RequestPermissionRequest,
-): Promise<{ response: RequestPermissionResponse; approvals: ReturnType<typeof createProbeCallbacks>["approvals"] }> {
+async function replayInPlanMode(server: ProbeServer, opts: ProbeRunOptions, request: RequestPermissionRequest) {
+  const denials: string[] = [];
   const { callbacks, approvals } = createProbeCallbacks(async () => ({ action: "deny", message: "unexpected card" }));
   const gate = permissionOnlyGate({ cb: callbacks, signal: opts.signal, permissionMode: "plan" });
   const response = await answerPermission(
-    {
-      gate,
-      signal: opts.signal,
-      tools: [server.coreEndpoint],
-      denied: () => {},
-      cwd: opts.cwd,
-      permissionMode: "plan",
-      sandbox: makeSandboxPolicy(opts.cwd, "plan"),
-      remembered: new Set<string>(),
-    },
+    { gate, signal: opts.signal, tools: [server.coreEndpoint], denied: (n) => denials.push(n), cwd: opts.cwd, permissionMode: "plan", sandbox: makeSandboxPolicy(opts.cwd, "plan"), remembered: new Set() },
     request,
   );
-  return { response, approvals };
+  return { response, approvals, denials };
 }
 
 function envProviderResult(cliVer: string | null, model: string | null, reason: string, started: number): ProviderProbeResult {
@@ -232,7 +227,7 @@ export async function runAgyProbe(server: ProbeServer, opts: ProbeRunOptions, de
   try {
     server.clearRecords();
     const autoObs = await runAgySession(spawn, baseEnv, server, opts, { prompt: PROBE_PROMPTS.coreAuto, permissionMode: "default" });
-    if (autoObs.appliedModel) lastModel = autoObs.appliedModel;
+    lastModel = autoObs.appliedModel;
     cases.push(verifyAgyCoreAuto(autoObs, server.calls, server.invalidInputs));
 
     server.clearRecords();
@@ -241,39 +236,25 @@ export async function runAgyProbe(server: ProbeServer, opts: ProbeRunOptions, de
 
     server.clearRecords();
     const extDefaultObs = await runAgySession(spawn, baseEnv, server, opts, { prompt: PROBE_PROMPTS.externalDefault, permissionMode: "default" });
-    capturedExternalRequest = extDefaultObs.rawPermissions[0] ?? null;
+    capturedExternalRequest =
+      extDefaultObs.rawPermissions.find((req) => (req.toolCall.rawInput as Record<string, unknown> | undefined)?.ServerName === EXTERNAL_SERVER_NAME) ??
+      extDefaultObs.rawPermissions[0] ??
+      null;
     cases.push(verifyAgyExternalDefault(extDefaultObs, server.calls));
 
     server.clearRecords();
     const extPlanObs = await runAgySession(spawn, baseEnv, server, opts, { prompt: PROBE_PROMPTS.externalPlan, permissionMode: "plan" });
     const replayed = capturedExternalRequest ? await replayInPlanMode(server, opts, capturedExternalRequest) : null;
-    cases.push(
-      verifyAgyExternalPlan({
-        session: extPlanObs,
-        serverCalls: server.calls,
-        capturedRequest: capturedExternalRequest,
-        replayResponse: replayed?.response ?? null,
-        replayApprovals: replayed?.approvals ?? [],
-      }),
-    );
+    cases.push(verifyAgyExternalPlan({ session: extPlanObs, serverCalls: server.calls, capturedRequest: capturedExternalRequest, replayResponse: replayed?.response ?? null, replayApprovals: replayed?.approvals ?? [], replayDenials: replayed?.denials ?? [] }));
 
     const status = combineStatuses(cases.map((c) => c.status));
-    return {
-      provider: "agy",
-      testedVersion: TESTED_VERSION,
-      cliVersion: ver,
-      model: lastModel,
-      status,
-      ...(status === "env" ? { envReason: "一部ケースでツールが呼び出されませんでした" } : {}),
-      cases,
-      durationMs: Date.now() - started,
-    };
+    return { provider: "agy", testedVersion: TESTED_VERSION, cliVersion: ver, model: lastModel, status, ...(status === "env" ? { envReason: "一部ケースでツールが呼び出されませんでした" } : {}), cases, durationMs: Date.now() - started };
   } catch (e) {
     if (e instanceof StdioRpcError && e.code === ACP_AUTH_REQUIRED) {
       return envProviderResult(ver, lastModel, `agy にログインしていません: ${e.message}`, started);
     }
     const msg = e instanceof Error ? e.message : String(e);
-    const envReason = classifyEnvError(msg);
+    const envReason = envReasonOf(e, opts.signal);
     if (envReason && cases.length === 0) return envProviderResult(ver, lastModel, envReason, started);
     cases.push({
       id: "agy_session_error",
