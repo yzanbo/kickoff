@@ -50,7 +50,7 @@ test("フックの出力は SessionStart の additionalContext で、知らせ�
     ]),
   );
   assert.equal(out.hookSpecificOutput.hookEventName, "SessionStart");
-  assert.match(out.hookSpecificOutput.additionalContext, /2\.1\.322 → 最新 2\.1\.323.*npm run probe:mcp -- claude.*claude\/wire\.ts.*TESTED_VERSION/);
+  assert.match(out.hookSpecificOutput.additionalContext, /2\.1\.322 → 最新 2\.1\.323.*npm install.*npm run probe:mcp -- claude.*claude\/wire\.ts.*TESTED_VERSION/);
   assert.match(out.hookSpecificOutput.additionalContext, /Codex に新しい版.*0\.169\.0 → 最新 0\.170\.0.*brew upgrade --cask codex.*npm run probe:mcp -- codex.*codex\/protocol\.ts.*TESTED_VERSION/);
   assert.match(out.hookSpecificOutput.additionalContext, /agy）に.*確かめた 1\.5\.24 → 最新 1\.5\.25.*npm run probe:mcp -- agy.*gemini\/provider\.ts.*TESTED_VERSION/);
 });
@@ -115,4 +115,16 @@ test("agy の確かめた版は gemini/provider.ts の TESTED_VERSION の行か�
   const source = readFileSync(path.join(root, "src/features/ai/core/providers/gemini/provider.ts"), "utf8");
   assert.ok(source.includes(`export const TESTED_VERSION = "${tested}";`));
   assert.equal(readAgyTestedVersion(tempDir()), null);
+});
+
+test("Claude と Codex の TESTED_VERSION 宣言ファイルが存在し、宣言行と通知先パスが一致する", () => {
+  const root = path.join(import.meta.dirname, "..");
+  const claudeRel = "src/features/ai/core/providers/claude/wire.ts";
+  const codexRel = "src/features/ai/core/providers/codex/protocol.ts";
+  for (const rel of [claudeRel, codexRel]) {
+    const source = readFileSync(path.join(root, rel), "utf8");
+    assert.match(source, /^export const TESTED_VERSION = "[^"]+";$/m);
+  }
+  assert.ok(hookContext("claude", "1", "2").includes(claudeRel));
+  assert.ok(hookContext("codex", "1", "2", "cmd", "src").includes(codexRel));
 });

@@ -14,8 +14,8 @@ Agent Client Protocol の AI（Cursor `agent acp`・Gemini `agy acp`）の共通
 - 保存済みの聞かずに動かす規則（`savedRulesProblem`）があれば始めず、頼みなしの実行・変更が動いたら止める（`unaskedExemptDirs`・`ask` も）。
 - 作業中発言は次の指示で送る（`steer` 対応なら即送信）。断り理由も次の指示で送り、巻き添え停止ツール（空 failed）は `SKIPPED_AFTER_REJECT` を出す。添付画像は `promptCapabilities.image` 時に image 塊も渡す。
 - `ask` は一時フォルダの新規会話で聞き、削除 API がなければ閉じるだけ（agy は `~/.gemini` に残る）。
-- モデル・深さ・コマンドは `AcpCatalog` に覚える。モデルごとの `thought_level` は一時会話の `session/set_config_option` から集める（失敗後 5 分は再取得しない）。実行時もモデル先替え後の `configOptions` に合わせて `effortWithin` で深さを送る。
-- 手動圧縮は `/compact` のみ送る（`compact.ts`）。`compaction_update` がなければ `end_turn` で記録、自動圧縮は知らせで記録。
+- モデル・深さ・コマンドは `AcpCatalog` に覚える。モデルごとの `thought_level` は一時会話の `session/set_config_option`（応答の `configOptions` や `config_option_update`）から集める（失敗後 5 分は再取得しない）。実行時もモデル先替え後の `configOptions` に合わせて `effortWithin` で深さを送る。
+- 手動圧縮は `/compact` のみ送る（`compact.ts`）。`compaction_update` がなく `/compact` がコマンド一覧にあり `end_turn` なら記録、自動圧縮は知らせで記録。
 - サブエージェント（`subagentOf`）は Agent 下にツールだけ出し結果は終わりに、計画文書（`planFileOf`）は終わりに承認なし ExitPlanMode で出す。
 - 会話複製は `session/fork`（`sessionCapabilities.fork` 時）。agy は丸ごと複写のため `spec.sessionFork: "whole"` で `copySession` にし、chat は最後時点のみ使う。時点指定分岐対応時に印を足し `fork` を持たせる。
 - 使用枠は `spec.usage` の CLI コマンドで読む（`usage_update` は文脈量）。未導入・API キー・未ログインでは起動せず、未ログイン応答時は覚えを直し短い理由を返す。
