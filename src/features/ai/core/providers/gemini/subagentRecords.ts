@@ -2,7 +2,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
-import { isEffortLevel } from "@shared/ai/effort";
 import type { EffortLevel } from "@shared/settings/types";
 
 /**
@@ -11,6 +10,9 @@ import type { EffortLevel } from "@shared/settings/types";
 
 /** protobuf の入れ子をたどる深さの上限 */
 const MAX_PROTO_DEPTH = 3;
+/** agy 1.5.30 の thought_level 候補（Codex 固有の ultra / persistent 等をモデル名から誤分割しない） */
+const AGY_THOUGHT_LEVELS: ReadonlySet<EffortLevel> = new Set(["low", "medium", "high", "xhigh"]);
+const isAgyThoughtLevel = (value: string): value is EffortLevel => AGY_THOUGHT_LEVELS.has(value as EffortLevel);
 
 export interface AgySubagentLink {
   toolCallId: string;
@@ -21,6 +23,13 @@ export interface AgySubagentLink {
 export interface ParsedAgyModel {
   model: string;
   effort: EffortLevel | null;
+}
+
+export interface ReadParentSubagentLinksOptions {
+  afterIdx?: number;
+  onCursor?: (idx: number) => void;
+  /** 対象 ID 以外も含め、解決できたリンクを通知する（先行 DB 書込をキャッシュしカーソル進行後に取りこぼさないため） */
+  onAnyLink?: (link: AgySubagentLink) => void;
 }
 
 /**
@@ -35,7 +44,7 @@ export function parseAgyTranscriptModel(raw: string, knownModels: readonly strin
   const dash = trimmed.lastIndexOf("-");
   if (dash > 0) {
     const suffix = trimmed.slice(dash + 1);
-    if (isEffortLevel(suffix)) {
+    if (isAgyThoughtLevel(suffix)) {
       const base = trimmed.slice(0, dash);
       if (knownModels.includes(base)) return { model: base, effort: suffix };
       const untiered = base.endsWith("-tiered") ? base.slice(0, -"-tiered".length) : base;
@@ -55,6 +64,15 @@ function readVarint(buf: Uint8Array, offset: number): { value: number; next: num
     value += (b & 0x7f) * 2 ** shift;
     if ((b & 0x80) === 0) return { value, next: i };
     shift += 7;
+  }
+  return null;
+}
+
+/** protobuf の wire=0 varint を最大 10 バイトまで読み飛ばす（負の int32/int64 や 64bit 値も扱える） */
+function skipVarint(buf: Uint8Array, offset: number): number | null {
+  let i = offset;
+  for (let count = 0; count < 10 && i < buf.length; count++) {
+    if ((buf[i++] & 0x80) === 0) return i;
   }
   return null;
 }
@@ -85,9 +103,9 @@ function protoBytesFields(buf: Uint8Array): { field: number; bytes: Uint8Array }
     const wire = tag.value & 7;
     if (field <= 0) return null;
     if (wire === 0) {
-      const v = readVarint(buf, i);
-      if (!v) return null;
-      i = v.next;
+      const next = skipVarint(buf, i);
+      if (next === null) return null;
+      i = next;
     } else if (wire === 1) {
       if (i + 8 > buf.length) return null;
       i += 8;
@@ -108,20 +126,95 @@ function protoBytesFields(buf: Uint8Array): { field: number; bytes: Uint8Array }
   return out;
 }
 
-/** JSON 文字列の断片から conversationId と logAbsoluteUri を取り出す */
+/** JSON 文字列の断片から conversationId と logAbsoluteUri を取り出す（Go encoding/json のエスケープを JSON.parse で復元する） */
 function parseCreatedSubagentOutput(text: string): { conversationId: string; logPath: string | null } | null {
-  const cid = /"conversationId"\s*:\s*"([^"]+)"/.exec(text)?.[1]?.trim();
-  if (!cid) return null;
-  const uri = /"logAbsoluteUri"\s*:\s*"([^"]+)"/.exec(text)?.[1]?.trim();
-  let logPath: string | null = null;
-  if (uri && uri.startsWith("file://")) {
-    try {
-      logPath = fileURLToPath(uri);
-    } catch {
-      logPath = null;
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start < 0 || end <= start) return null;
+  try {
+    const parsed = JSON.parse(text.slice(start, end + 1)) as { conversationId?: unknown; logAbsoluteUri?: unknown };
+    const cid = typeof parsed.conversationId === "string" ? parsed.conversationId.trim() : "";
+    if (!cid) return null;
+    const uri = typeof parsed.logAbsoluteUri === "string" ? parsed.logAbsoluteUri.trim() : "";
+    let logPath: string | null = null;
+    if (uri.startsWith("file://")) {
+      try {
+        logPath = fileURLToPath(uri);
+      } catch {
+        logPath = null;
+      }
+    }
+    return { conversationId: cid, logPath };
+  } catch {
+    return null;
+  }
+}
+
+/** 入力メタデータ（f5）配下から invoke_subagent の toolCallId を探す */
+function findInvokeToolCallId(buf: Uint8Array, depth: number): string | null {
+  const fields = protoBytesFields(buf);
+  if (!fields) return null;
+  let f1: string | null = null;
+  let f2: string | null = null;
+  for (const item of fields) {
+    if (item.field === 1 && item.bytes.length > 0 && item.bytes.length <= 200) f1 ??= decodeText(item.bytes);
+    else if (item.field === 2 && item.bytes.length === "invoke_subagent".length) f2 ??= decodeText(item.bytes);
+  }
+  if (f1 && f2 === "invoke_subagent") return f1;
+  if (depth >= MAX_PROTO_DEPTH) return null;
+  for (const item of fields) {
+    if (item.bytes.length < 4) continue;
+    const nested = findInvokeToolCallId(item.bytes, depth + 1);
+    if (nested) return nested;
+  }
+  return null;
+}
+
+/** 出力フィールド（f5 以外）配下から Created subagent JSON を探す */
+function findCreatedOutput(buf: Uint8Array, depth: number): { conversationId: string; logPath: string | null } | null {
+  if (buf.length >= 20) {
+    const direct = decodeText(buf);
+    if (direct && direct.includes('"conversationId"')) {
+      const parsed = parseCreatedSubagentOutput(direct);
+      if (parsed) return parsed;
     }
   }
-  return { conversationId: cid, logPath };
+  const fields = protoBytesFields(buf);
+  if (!fields) return null;
+  for (const item of fields) {
+    if (item.bytes.length >= 20) {
+      const text = decodeText(item.bytes);
+      if (text && text.includes('"conversationId"')) {
+        const parsed = parseCreatedSubagentOutput(text);
+        if (parsed) return parsed;
+      }
+    }
+    if (depth < MAX_PROTO_DEPTH && item.bytes.length >= 4) {
+      const nested = findCreatedOutput(item.bytes, depth + 1);
+      if (nested) return nested;
+    }
+  }
+  return null;
+}
+
+/**
+ * 親会話 DB の step_payload 1 行から invoke_subagent の toolCallId と出力（conversationId・logPath）を分離して調べる。
+ * 入力（f5）と出力（f140 等）を分けることで Prompt 内の例示 JSON による誤抽出を防ぐ
+ */
+function inspectInvokeSubagentStep(payload: Uint8Array): { toolCallId: string | null; link: AgySubagentLink | null } {
+  const root = protoBytesFields(payload);
+  if (!root) return { toolCallId: null, link: null };
+  let toolCallId: string | null = null;
+  let created: { conversationId: string; logPath: string | null } | null = null;
+  for (const item of root) {
+    if (item.field === 5) {
+      if (!toolCallId && item.bytes.length >= 4) toolCallId = findInvokeToolCallId(item.bytes, 1);
+    } else if (!created && item.bytes.length >= 4) {
+      created = findCreatedOutput(item.bytes, 1);
+    }
+  }
+  if (!toolCallId || !created) return { toolCallId, link: null };
+  return { toolCallId, link: { toolCallId, conversationId: created.conversationId, logPath: created.logPath } };
 }
 
 /**
@@ -129,50 +222,41 @@ function parseCreatedSubagentOutput(text: string): { conversationId: string; log
  * 同じ step に両方が入っている場合だけ返す（並行起動しても別個体の行とは混ざらない）
  */
 export function extractInvokeSubagentLink(payload: Uint8Array): AgySubagentLink | null {
-  let toolCallId: string | null = null;
-  let created: { conversationId: string; logPath: string | null } | null = null;
-
-  const walk = (buf: Uint8Array, depth: number) => {
-    const fields = protoBytesFields(buf);
-    if (!fields) return;
-    let f1: string | null = null;
-    let f2: string | null = null;
-    for (const item of fields) {
-      if (item.field === 1 && item.bytes.length > 0 && item.bytes.length <= 200) f1 ??= decodeText(item.bytes);
-      else if (item.field === 2 && item.bytes.length === "invoke_subagent".length) f2 ??= decodeText(item.bytes);
-    }
-    if (f1 && f2 === "invoke_subagent") toolCallId ??= f1;
-
-    for (const item of fields) {
-      if (!created && item.bytes.length >= 20) {
-        const text = decodeText(item.bytes);
-        if (text && text.includes('"conversationId"')) created = parseCreatedSubagentOutput(text);
-      }
-      if (depth < MAX_PROTO_DEPTH && item.bytes.length >= 4 && (!toolCallId || !created)) {
-        walk(item.bytes, depth + 1);
-      }
-    }
-  };
-
-  walk(payload, 0);
-  if (!toolCallId || !created) return null;
-  const found: { conversationId: string; logPath: string | null } = created;
-  return { toolCallId, conversationId: found.conversationId, logPath: found.logPath };
+  return inspectInvokeSubagentStep(payload).link;
 }
 
 /** 親会話の SQLite DB から、対象 toolCallId に対応する子会話 ID を読み取る（読み取り専用・失敗時は空） */
-export function readParentSubagentLinks(dbPath: string, wantedToolCallIds: ReadonlySet<string>): Map<string, AgySubagentLink> {
+export function readParentSubagentLinks(
+  dbPath: string,
+  wantedToolCallIds: ReadonlySet<string>,
+  opts?: ReadParentSubagentLinksOptions,
+): Map<string, AgySubagentLink> {
   const result = new Map<string, AgySubagentLink>();
   if (wantedToolCallIds.size === 0 || !fs.existsSync(dbPath)) return result;
+  const afterIdx = opts?.afterIdx ?? -1;
   let db: DatabaseSync | null = null;
   try {
     db = new DatabaseSync(dbPath, { readOnly: true });
-    const rows = db.prepare("SELECT step_payload FROM steps WHERE step_payload IS NOT NULL ORDER BY idx").all() as { step_payload: unknown }[];
-    for (const row of rows) {
-      if (!(row.step_payload instanceof Uint8Array)) continue;
-      const link = extractInvokeSubagentLink(row.step_payload);
-      if (link && wantedToolCallIds.has(link.toolCallId)) result.set(link.toolCallId, link);
+    db.exec("PRAGMA busy_timeout = 200;");
+    const stmt = db.prepare("SELECT idx, step_payload FROM steps WHERE idx > ? AND step_payload IS NOT NULL ORDER BY idx");
+    let nextCursor = afterIdx;
+    let cursorBlocked = false;
+    for (const row of stmt.iterate(afterIdx) as Iterable<{ idx: number; step_payload: unknown }>) {
+      const idx = typeof row.idx === "number" ? row.idx : null;
+      if (row.step_payload instanceof Uint8Array) {
+        const { toolCallId, link } = inspectInvokeSubagentStep(row.step_payload);
+        if (link) {
+          opts?.onAnyLink?.(link);
+          if (wantedToolCallIds.has(link.toolCallId)) result.set(link.toolCallId, link);
+        } else if (toolCallId) {
+          // まだ出力（f140）が書き込まれていない invoke_subagent 行があればカーソルを止める
+          cursorBlocked = true;
+        }
+      }
+      if (!cursorBlocked && idx !== null) nextCursor = idx;
+      if (result.size === wantedToolCallIds.size) break;
     }
+    if (nextCursor > afterIdx) opts?.onCursor?.(nextCursor);
   } catch {
     // 書き込み直後のロックや未作成時は次の周期で読み直す
   } finally {

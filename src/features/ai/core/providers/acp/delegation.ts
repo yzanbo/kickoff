@@ -19,6 +19,7 @@ export interface AcpSubagentCall {
 /** サブエージェントの個体と実行値（会話 ID・モデル・深さ）を裏の記録から補う係 */
 export interface AcpSubagentTracker {
   noteLaunch(toolCallId: string, call: AcpSubagentCall): void;
+  dropLaunch?(toolCallId: string): void;
   resolveSession(subSessionId: string): string | null;
   stop(): void;
 }

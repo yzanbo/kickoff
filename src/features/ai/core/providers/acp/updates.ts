@@ -224,7 +224,7 @@ function toolUpdate(update: ToolCall, cb: ProviderCallbacks, state: UpdateState,
     const failed = call.status === "failed";
     // 起動できたサブエージェントの結果は、中のツールが届き終わる作業の終わりまで待つ
     if (subagent && !failed) { state.subagentTracker?.noteLaunch(key, subagent); return; }
-    if (subagent) state.subagents = state.subagents.filter((id) => id !== key);
+    if (subagent) { state.subagents = state.subagents.filter((id) => id !== key); state.subagentTracker?.dropLaunch?.(key); }
     // 中身のない failed は、いまの指示でほかのツールを断ったあとなら CLI が止めたもの（断ったツールそのものは CLI が理由を書いてくる）
     const skipped = failed && state.rejected.size > 0 && !state.rejected.has(update.toolCallId);
     const content = clipToolResult(resultText(call)) || (skipped ? SKIPPED_AFTER_REJECT : failed ? "失敗しました" : "");

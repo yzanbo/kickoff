@@ -2,7 +2,14 @@ import os from "node:os";
 import path from "node:path";
 import type { ProviderCallbacks } from "@/features/ai/core/providers/types";
 import type { AcpSubagentCall, AcpSubagentTracker } from "@/features/ai/core/providers/acp/delegation";
-import { defaultTranscriptPath, parseAgyTranscriptModel, readParentSubagentLinks, readTranscriptModel, type ParsedAgyModel } from "./subagentRecords";
+import {
+  defaultTranscriptPath,
+  parseAgyTranscriptModel,
+  readParentSubagentLinks,
+  readTranscriptModel,
+  type AgySubagentLink,
+  type ParsedAgyModel,
+} from "./subagentRecords";
 
 /** 実行中に未解決のサブエージェントを確かめる間隔（ms） */
 const POLL_INTERVAL_MS = 500;
@@ -39,10 +46,13 @@ export interface AgySubagentTrackerOptions {
 export function createAgySubagentTracker(opts: AgySubagentTrackerOptions): AcpSubagentTracker {
   const byToolId = new Map<string, TrackedSubagent>();
   const byConvId = new Map<string, string>();
+  /** noteLaunch より先に DB へ書かれていたリンク（カーソル前進後も拾えるよう保持する） */
+  const cachedLinks = new Map<string, AgySubagentLink>();
   const dbPath = path.join(opts.agyDir, "conversations", `${opts.sessionId}.db`);
   const pollMs = opts.pollMs ?? POLL_INTERVAL_MS;
   let timer: ReturnType<typeof setInterval> | null = null;
   let stopped = false;
+  let lastScannedIdx = -1;
 
   const hasPending = () => [...byToolId.values()].some((t) => !t.conversationId || !t.emittedModel);
 
@@ -53,20 +63,32 @@ export function createAgySubagentTracker(opts: AgySubagentTrackerOptions): AcpSu
     }
   };
 
-  const sync = () => {
+  const applyLink = (item: TrackedSubagent, link: AgySubagentLink) => {
+    item.conversationId = link.conversationId;
+    item.logPath = link.logPath;
+    byConvId.set(link.conversationId, item.toolCallId);
+    opts.onLinked(link.conversationId, item.toolCallId);
+  };
+
+  const sync = (refreshModels = false) => {
     const needLink = new Set<string>();
     for (const item of byToolId.values()) {
-      if (!item.conversationId) needLink.add(item.toolCallId);
+      if (item.conversationId) continue;
+      const cached = cachedLinks.get(item.toolCallId);
+      if (cached) applyLink(item, cached);
+      else needLink.add(item.toolCallId);
     }
     if (needLink.size > 0) {
-      const links = readParentSubagentLinks(dbPath, needLink);
+      const links = readParentSubagentLinks(dbPath, needLink, {
+        afterIdx: lastScannedIdx,
+        onCursor: (idx) => {
+          if (idx > lastScannedIdx) lastScannedIdx = idx;
+        },
+        onAnyLink: (link) => cachedLinks.set(link.toolCallId, link),
+      });
       for (const [toolCallId, link] of links) {
         const item = byToolId.get(toolCallId);
-        if (!item) continue;
-        item.conversationId = link.conversationId;
-        item.logPath = link.logPath;
-        byConvId.set(link.conversationId, toolCallId);
-        opts.onLinked(link.conversationId, toolCallId);
+        if (item) applyLink(item, link);
       }
     }
 
@@ -74,22 +96,26 @@ export function createAgySubagentTracker(opts: AgySubagentTrackerOptions): AcpSu
     for (const item of byToolId.values()) {
       if (!item.conversationId) continue;
       let parsed: ParsedAgyModel | null = null;
-      if (!item.emittedModel) {
-        const raw = readTranscriptModel(item.logPath ?? defaultTranscriptPath(opts.agyDir, item.conversationId));
+      if (refreshModels || !item.emittedModel) {
+        const raw =
+          (item.logPath ? readTranscriptModel(item.logPath) : null) ??
+          readTranscriptModel(defaultTranscriptPath(opts.agyDir, item.conversationId));
         if (raw) parsed = parseAgyTranscriptModel(raw, models);
       }
       if (parsed) {
-        item.emittedLink = true;
-        item.emittedModel = parsed.model;
-        opts.cb.emit({
-          type: "subagent",
-          task_id: item.conversationId,
-          tool_use_id: item.toolCallId,
-          description: item.description,
-          ...(item.subagentType ? { subagent_type: item.subagentType } : {}),
-          status: "running",
-          model: parsed.model,
-        });
+        if (!item.emittedLink || parsed.model !== item.emittedModel) {
+          item.emittedLink = true;
+          item.emittedModel = parsed.model;
+          opts.cb.emit({
+            type: "subagent",
+            task_id: item.conversationId,
+            tool_use_id: item.toolCallId,
+            description: item.description,
+            ...(item.subagentType ? { subagent_type: item.subagentType } : {}),
+            status: "running",
+            model: parsed.model,
+          });
+        }
         if (parsed.effort && item.emittedEffort !== parsed.effort) {
           item.emittedEffort = parsed.effort;
           opts.cb.emit({ type: "effort", level: parsed.effort, agent_id: item.conversationId });
@@ -112,7 +138,7 @@ export function createAgySubagentTracker(opts: AgySubagentTrackerOptions): AcpSu
 
   const ensureTimer = () => {
     if (stopped || timer !== null || pollMs <= 0 || !hasPending()) return;
-    timer = setInterval(sync, pollMs);
+    timer = setInterval(() => sync(), pollMs);
     timer.unref?.();
   };
 
@@ -133,6 +159,13 @@ export function createAgySubagentTracker(opts: AgySubagentTrackerOptions): AcpSu
       sync();
       ensureTimer();
     },
+    dropLaunch(toolCallId: string): void {
+      const item = byToolId.get(toolCallId);
+      byToolId.delete(toolCallId);
+      cachedLinks.delete(toolCallId);
+      if (item?.conversationId) byConvId.delete(item.conversationId);
+      if (!hasPending()) stopTimer();
+    },
     resolveSession(subSessionId: string): string | null {
       const known = byConvId.get(subSessionId);
       if (known) return known;
@@ -143,7 +176,7 @@ export function createAgySubagentTracker(opts: AgySubagentTrackerOptions): AcpSu
       if (stopped) return;
       stopped = true;
       stopTimer();
-      sync();
+      sync(true);
     },
   };
 }

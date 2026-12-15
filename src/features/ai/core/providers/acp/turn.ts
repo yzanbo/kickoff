@@ -30,7 +30,7 @@ export interface AcpTurnDeps {
   /** 会話を開いた・ログインが要ると断られたときに、サブスクのログインの様子を覚えに渡す（Kickoff がログインに関わらない CLI は省く） */
   login?: AcpLoginWatch | null;
   /** 届いたモデルの一覧とコマンドの覚え（acp/catalog.ts。モデル・コマンドを出さない CLI は省く） */
-  catalog?: Pick<AcpCatalog, "noteConfig" | "noteConfigUpdate" | "noteCommands" | "commandNames">;
+  catalog?: Pick<AcpCatalog, "noteConfig" | "noteConfigUpdate" | "noteCommands" | "commandNames" | "knownModelIds">;
 }
 
 /** 指示の終わりの理由を Kickoff の結果にする */
@@ -182,7 +182,8 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
         env,
         knownModels: () => {
           const opt = selectOf(currentOptions, "model");
-          return opt ? choicesOf(opt).map((c) => c.value) : [];
+          const current = opt ? choicesOf(opt).map((c) => c.value) : [];
+          return current.length > 0 ? current : (deps.catalog?.knownModelIds() ?? []);
         },
         cb,
         onLinked: (subSessionId, toolCallId) => state.subagentSessions.set(subSessionId, toolCallId),
