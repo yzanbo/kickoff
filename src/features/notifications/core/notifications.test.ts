@@ -14,7 +14,7 @@ test("noticeChatName: 子チャット・ノートのチャットは頭に添え�
 
 test("noticeChatName: タスクのチャットは番号を前に付けて状態を添える（子チャットの頭はその前。スマホのプッシュの名前も同じ）", () => {
   const task = makeChatTask(63, "inherited", { state: "running" });
-  assert.equal(noticeChatName(makeChat(4, { title: "移行", parent_chat_id: 1, task })), "子チャット: 0063 移行 ［実行中］");
+  assert.equal(noticeChatName(makeChat(4, { title: "移行", parent_chat_id: 1, task })), "子チャット: 0063 移行 ［実装中］");
   const done = chatNotice(makeChat(5, { title: "調査", status: "completed", task: makeChatTask(7) }), "P")!;
   assert.equal(done.title, "✓ 完了: 0007 調査 ［検討中］");
   assert.deepEqual(done.push, { title: "0007 調査 ［検討中］", body: "終わりました" });

@@ -4,7 +4,7 @@ import type { Actor } from "@shared/foundation/actors";
 import type { Chat } from "@shared/chat/types";
 import type { TaskState } from "@shared/chat/chatTask";
 import type { ProviderId } from "@shared/settings/types";
-import type { FindingStatus, TaskReview, TaskReviewFinding } from "./reviews";
+import type { FindingStatus, ReviewWorkplace, TaskReview, TaskReviewFinding } from "./reviews";
 import type { StepKind } from "./steps";
 
 export type { TaskState } from "@shared/chat/chatTask";
@@ -305,13 +305,17 @@ export const TASK_SEARCH_MAX = 200;
 /** タスクを作る（name か、タスク候補 from_candidate のどちらか） */
 export type NewTaskBody = { name: string; from_candidate?: never } | { from_candidate: string; name?: never };
 
-/** タスクを変える（書いた項目だけ。state は人の操作の移り方だけ。取消には cancel_reason が要る） */
+/** タスクを変える（書いた項目だけ。state は人の操作の移り方だけ。取消には cancel_reason、レビュー指摘修正中への移行には fix_finding_ids が要る） */
 export interface TaskPatch {
   state?: TaskState;
   cancel_reason?: string;
   name?: string;
   /** 完了・取消にしたあと、つないだチャットもアーカイブする（作業中のものは除く。ほかの移り方では何もしない） */
   archive_chats?: boolean;
+  /** レビュー指摘修正中へ移すときに直す未対応の指摘の ID（1 件以上） */
+  fix_finding_ids?: number[];
+  /** レビュー開始・続行時に記録する、レビュー対象になった作業場所 */
+  review_workplace?: ReviewWorkplace;
 }
 
 /** いまの回のステップを足す（kind のリストの after の後ろに。null なら先頭、省けば最後。kind を省けば実行のリスト） */
@@ -346,6 +350,8 @@ export interface NewTaskChatBody {
   text: string;
   new_worktree_branch?: string;
   worktree_path?: string;
+  /** 確認待ちからレビュー指摘の修正を始めるときに選んだ未対応の指摘の ID（1 件以上） */
+  fix_finding_ids?: number[];
 }
 
 /** ブランチの名前の案を聞く AI（頼む先のチャットの AI。新しいチャットならプロジェクトの AI。チャットの名前を付ける AI と同じ決め方） */

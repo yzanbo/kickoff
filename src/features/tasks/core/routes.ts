@@ -18,9 +18,11 @@ import type { TaskStructure } from "./structure";
 import {
   candidateFolderRenameSchema,
   candidatePatchSchema,
+  findingPatchSchema,
   linkChatSchema,
   newCandidateFolderSchema,
   newCandidateSchema,
+  newFindingSchema,
   newRefSchema,
   newTaskChatSchema,
   taskBranchNameSchema,
@@ -60,7 +62,7 @@ export function taskRoutes(d: {
 }) {
   const { service: s, structure, edits, proposals, chats, start, imports } = d;
   return implement(taskContract, {
-    context: { projectId: d.projectParam, number: numberParam, stepId: numberParam, refId: numberParam, proposalId: numberParam, chatId: numberParam, kind: kindParam },
+    context: { projectId: d.projectParam, number: numberParam, stepId: numberParam, findingId: numberParam, refId: numberParam, proposalId: numberParam, chatId: numberParam, kind: kindParam },
     "GET /api/tasks": { run: () => s.index() },
     "GET /api/projects/:projectId/tasks": { run: ({ projectId }) => s.board(projectId) },
     "GET /api/projects/:projectId/task-search": { query: searchQuery, run: ({ projectId, query }) => s.search(projectId, query.q ?? "") },
@@ -76,8 +78,16 @@ export function taskRoutes(d: {
       body: taskPatchSchema,
       run: async ({ projectId, number, body }) => {
         if (body.name !== undefined) await structure.rename(projectId, number, body.name, "user");
-        if (body.state !== undefined) await edits.setState(projectId, number, body.state, "user", { reason: body.cancel_reason });
-        else if (body.cancel_reason !== undefined) await edits.setCancelReason(projectId, number, body.cancel_reason, "user");
+        if (body.state !== undefined) {
+          await edits.setState(projectId, number, body.state, "user", {
+            reason: body.cancel_reason,
+            fixFindingIds: body.fix_finding_ids,
+            workplace: body.review_workplace,
+          });
+        } else {
+          if (body.cancel_reason !== undefined) await edits.setCancelReason(projectId, number, body.cancel_reason, "user");
+          if (body.review_workplace !== undefined) await edits.recordReviewWorkplace(projectId, number, body.review_workplace);
+        }
         // 状態を変えられてから（移せなければ上で 400 になり、チャットはそのまま）
         if (body.archive_chats && (body.state === "done" || body.state === "cancelled")) await chats.archiveChats(projectId, s.require(projectId, number));
         return s.detail(projectId, number);
@@ -115,6 +125,20 @@ export function taskRoutes(d: {
     "DELETE /api/projects/:projectId/tasks/:number/steps/:stepId": {
       run: async ({ projectId, number, stepId }) => {
         await edits.steps.remove(projectId, number, stepId, "user");
+        return s.detail(projectId, number);
+      },
+    },
+    "POST /api/projects/:projectId/tasks/:number/findings": {
+      body: newFindingSchema,
+      run: async ({ projectId, number, body }) => {
+        await edits.findings.add(projectId, number, body, "user");
+        return s.detail(projectId, number);
+      },
+    },
+    "PATCH /api/projects/:projectId/tasks/:number/findings/:findingId": {
+      body: findingPatchSchema,
+      run: async ({ projectId, number, findingId, body }) => {
+        await edits.findings.update(projectId, number, findingId, body, "user");
         return s.detail(projectId, number);
       },
     },

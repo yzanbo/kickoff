@@ -123,3 +123,16 @@ export function findingsInReview(findings: readonly TaskReviewFinding[], reviewN
 export function standaloneFindings(findings: readonly TaskReviewFinding[]): TaskReviewFinding[] {
   return findings.filter((f) => !f.entries.some((e) => e.review_number !== null && (e.kind === "reported" || e.kind === "reopened")));
 }
+
+/** レビュー指摘を新しく登録する本文 */
+export interface NewFindingBody {
+  title: string;
+  body?: string;
+  evidence?: string | null;
+}
+
+/** レビュー指摘の状態を変える本文（見送りには理由 note が要る） */
+export interface FindingPatch {
+  status: FindingStatus;
+  note?: string | null;
+}

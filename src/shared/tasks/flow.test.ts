@@ -19,15 +19,18 @@ test("人が移せるのは流れの順と取消・戻すだけ。完了はレ�
     "reviewing→confirming",
     "reviewing→cancelled",
     "confirming→considering",
+    "confirming→review_fixing",
     "confirming→done",
     "confirming→cancelled",
+    "review_fixing→review_waiting",
+    "review_fixing→cancelled",
     "done→considering",
     "done→confirming",
     "cancelled→considering",
   ]);
   assert.deepEqual(
     TASK_STATES.filter((s) => canCancel(s)),
-    ["considering", "ready", "running", "review_waiting", "reviewing", "confirming"],
+    ["considering", "ready", "running", "review_waiting", "reviewing", "confirming", "review_fixing"],
   );
 });
 
@@ -40,6 +43,7 @@ test("AI が聞かずに移せるのは、始める・終えた・頼まれた�
     "review_waiting→reviewing",
     "reviewing→confirming",
     "confirming→considering",
+    "review_fixing→review_waiting",
     "done→considering",
     "done→confirming",
   ]);
@@ -53,7 +57,7 @@ test("AI が聞かずに移せるのは、始める・終えた・頼まれた�
 test("頼むと送る前に移す先は、実行待ち → 実行中・レビュー待ち → レビュー中だけ。戻す確かめは取消 → 検討中だけ", () => {
   assert.deepEqual(
     TASK_STATES.map((s) => startMoveOf(s)),
-    [null, "running", null, "reviewing", null, null, null, null],
+    [null, "running", null, "reviewing", null, null, null, null, null],
   );
   assert.equal(restoreTarget("cancelled"), "considering");
   assert.equal(restoreTarget("done"), null);

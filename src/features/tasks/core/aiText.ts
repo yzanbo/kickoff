@@ -3,9 +3,11 @@
 import { TASK_STATE_LABELS, taskNumberLabel, taskTitle, type TaskLink } from "@shared/chat/chatTask";
 import { standingContextGone, standingContextHead } from "@shared/chat/prompts";
 import { stepProgress } from "@shared/tasks/flow";
+import type { TaskReview, TaskReviewFinding } from "@shared/tasks/reviews";
 import { roundSummary, stepRounds } from "@shared/tasks/steps";
 import { proposalMark } from "@shared/tasks/tools";
 import { CANDIDATE_STATE_LABELS, PROPOSAL_KIND_LABELS, type CandidateItem, type TaskProposal, type TaskStep, type TaskSummary } from "@shared/tasks/types";
+import { reviewLines } from "./aiReviewText";
 
 /** AI に見せるタスクの中身（場所は引き当て済み。AI に見せないノートの場所を指す参考資料は除いてある） */
 export interface AiTaskView {
@@ -14,6 +16,10 @@ export interface AiTaskView {
   folder: string | null;
   /** ステップ（前の回も。文は回ごとにまとめ、いまの回を詳しく・前の回は数だけにする） */
   steps: TaskStep[];
+  /** レビューの回（省略時は空） */
+  reviews?: TaskReview[];
+  /** レビュー指摘（省略時は空） */
+  findings?: TaskReviewFinding[];
   /** 参考資料（where = 種類と場所の文・missing = ノート・ファイルの先が見つからない） */
   refs: { id: number; where: string; memo: string | null; missing: boolean }[];
   /** まだ押されていない確かめ（このタスクの分） */
@@ -60,11 +66,13 @@ const LINK_TEXTS: Record<TaskLink, string> = {
  */
 export function taskListLine(t: TaskSummary): string {
   const progress = stepProgress(t.steps_checked, t.steps_total);
+  const progressLabel = t.state === "review_fixing" ? "指摘修正" : t.state === "reviewing" ? "レビュー" : "ステップ";
   const marks = [
     TASK_STATE_LABELS[t.state],
     t.round > 1 && `${t.round} 回目`,
     t.fix_count > 0 && `完了から戻した ${t.fix_count} 回`,
-    progress && `${t.state === "reviewing" ? "レビュー" : "ステップ"} ${progress}`,
+    progress && `${progressLabel} ${progress}`,
+    t.open_findings_count > 0 && `未対応指摘 ${t.open_findings_count}`,
     t.pending_proposals > 0 && `押されていない確かめ ${t.pending_proposals}`,
     t.folder_missing && "フォルダが見つからない",
   ].filter(Boolean);
@@ -145,6 +153,7 @@ export function taskBodyLines(v: AiTaskView): string[] {
   if (t.cancel_reason) lines.push(`- ${t.state === "cancelled" ? "取消の理由" : "前に取消にしたときの理由"}: ${oneLine(t.cancel_reason)}`);
   lines.push(v.folder === null ? "- フォルダ: 見つかりません（名前を変えた・動かした・ゴミ箱に入れたなど。利用者に確かめてください）" : `- フォルダ（資料の置き場。中の資料は要るときに読む）: \`${v.folder}\``);
   lines.push(...stepLines(v));
+  lines.push(...reviewLines(t, v.reviews ?? [], v.findings ?? []));
   if (v.refs.length > 0) lines.push("- 参考資料:", ...v.refs.map((r) => `  - ID ${r.id} ${r.where}${r.missing ? `（${REF_MISSING}）` : ""}${r.memo ? ` — ${oneLine(r.memo)}` : ""}`));
   return lines;
 }
@@ -214,17 +223,23 @@ function nextStepHint(v: AiTaskView): string {
         ? `- 直しの ${t.round} 回目の検討中です。いちばん新しいレビューのファイル（${REVIEW_FILE_NAMES}の番号の大きいもの）の指摘をもとに、新しい回の実行のステップを下書きして、実行待ちにする確かめ（propose_task の confirm_steps）を出してください。`
         : "- 検討中のタスクです。実行を頼まれたら、先にステップを下書きして、実行待ちにする確かめ（propose_task の confirm_steps）を出してください。";
     case "ready":
-      return "- 実行待ちのタスクです。作業を始めるときは edit_task の state で実行中（running）にしてください。";
+      return "- 実行待ちのタスクです。作業を始めるときは edit_task の state で実装中（running）にしてください。";
     case "running":
       return t.steps_total > 0 && t.steps_checked === t.steps_total
         ? "- ステップは全部チェック済みです。作業を終えたなら、edit_task の state でレビュー待ち（review_waiting）にしてください（聞かずに移す）。"
         : "- 作業を終えたら（ステップに全部チェックを入れたら）、edit_task の state でレビュー待ち（review_waiting）にしてください（聞かずに移す）。";
     case "review_waiting":
-      return "- レビュー待ちです（レビューを頼むか、そのまま完了にするかは利用者が決めます）。レビューを頼まれたら edit_task の state でレビュー中（reviewing）にしてから始め、直すよう頼まれたら検討中（considering）へ戻してください。";
+      return t.needs_re_review
+        ? "- 指摘修正後のレビュー待ちです（再レビューを済ませるまで完了できません）。再レビューを頼まれたら edit_task の state でレビュー中（reviewing）にしてから始め、方針から直すよう頼まれたら検討中（considering）へ戻してください。"
+        : "- レビュー待ちです（レビューを頼むか、そのまま完了にするかは利用者が決めます）。レビューを頼まれたら edit_task の state でレビュー中（reviewing）にしてから始め、直すよう頼まれたら検討中（considering）へ戻してください。";
     case "reviewing":
-      return `- レビュー中です。始めにいまの回のレビューのリストに、このタスクで見る観点を書きます（edit_task の write_review_steps。新しく頼まれてやり直すなら書き直し、このチャットで書いたリストの続きならそのまま）。見たら check_step でチェックを入れ、コードは直さずに見て、見つけたことを${REVIEW_FILES}にまとめ、要点をチャットにも答えてください。終えたら edit_task の state で確認待ち（confirming）にしてください（聞かずに移す）。`;
+      return `- レビュー中です。始めにいまの回のレビューのリストに見る観点を書き（edit_task の write_review_steps）、見たら check_step でチェックを入れます。見つけた問題は edit_task の add_finding で登録し、修正済みの指摘に同じ問題が残っていれば edit_task の update_finding（finding_status: open）で再指摘します。必要に応じて${REVIEW_FILES}にもまとめ、要点をチャットにも答えてください。終えたら edit_task の state で確認待ち（confirming）にしてください（聞かずに移す）。`;
     case "confirming":
-      return "- 確認待ちです（利用者がレビューの指摘を読み、完了にするか直すかを決めます）。直すよう頼まれたら edit_task の state で検討中（considering）へ戻し（ステップの新しい回が始まる）、レビューのファイルの指摘をもとに新しい回のステップを下書きしてください。";
+      return "- 確認待ちです（利用者がレビュー指摘を読み、指摘を選んで修正するか、見送るか、完了にするかを決めます）。追加要件や方針見直しで直すよう頼まれたら edit_task の state で検討中（considering）へ戻してください。";
+    case "review_fixing":
+      return t.fix_selected_total > 0 && t.fix_selected_done >= t.fix_selected_total
+        ? "- 選んだレビュー指摘の対応が全部済みました。作業を終えたら、edit_task の state でレビュー待ち（review_waiting）に戻してください（聞かずに移す）。"
+        : "- レビュー指摘修正中です。今回修正対象として選ばれた指摘だけを直し（実装の回と確定済みステップは変えない）、1 件直すたびに edit_task の update_finding（finding_status: fixed、note に修正内容）で修正済みにしてください。全部終えたら edit_task の state でレビュー待ち（review_waiting）に戻してください。";
     case "done":
       return "- このタスクは完了です。続き・直しを頼まれたら、edit_task の state で確認待ち（confirming。もう一度見る）か検討中（considering。直す）へ戻してください。";
     case "cancelled":

@@ -2,7 +2,7 @@
 import { TASK_STATE_LABELS, TASK_STATES, taskTitle, type TaskState } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import type { GitWorktree } from "@shared/foundation/workplace";
-import { canMove } from "@shared/tasks/flow";
+import { canMove, doneBlockReason, REVIEW_FIX_NEED_FINDINGS } from "@shared/tasks/flow";
 import { PROPOSAL_KIND_LABELS, type TaskSummary } from "@shared/tasks/types";
 
 /** confirm = 実行待ちにする（ステップを確定する）・move = ほかの状態へ進める・戻す・done = 完了へ（確かめる）・cancel = 取消へ（理由を聞く） */
@@ -22,11 +22,14 @@ export const NEED_STEPS = "実行のステップを 1 つ以上書くと実行�
 
 const order = (state: TaskState): number => TASK_STATES.indexOf(state);
 
+/** stateActionsOf・stateDropOf で参照するタスクの最小項目 */
+export type StateActionTask = Pick<TaskSummary, "state" | "steps_total"> & Partial<Pick<TaskSummary, "needs_re_review" | "open_findings_count">>;
+
 /**
  * いまの状態から人が移せる先（進める先を流れの順に、戻す先を近い順に、取消をいつも最後に）。
- * 実行待ちにするのはステップが 1 つ以上あるときだけ押せる。実行待ち・完了・取消の文は AI の確かめのカードのボタンと同じ（ダイアログが開く完了・取消は「…」を付ける）
+ * 実行待ちにするのはステップが 1 つ以上あるときだけ押せる。完了・レビュー指摘修正中への移行条件もコア（doneBlockReason・REVIEW_FIX_NEED_FINDINGS）と同じ
  */
-export function stateActionsOf(task: Pick<TaskSummary, "state" | "steps_total">): StateAction[] {
+export function stateActionsOf(task: StateActionTask): StateAction[] {
   const from = task.state;
   const targets = TASK_STATES.filter((to) => to !== "cancelled" && canMove(from, to));
   const forward = targets.filter((to) => order(to) > order(from));
@@ -34,7 +37,11 @@ export function stateActionsOf(task: Pick<TaskSummary, "state" | "steps_total">)
   const actions = [...forward, ...back].map((to): StateAction => {
     const label = TASK_STATE_LABELS[to];
     if (to === "ready" && from === "considering") return { kind: "confirm", to, label: PROPOSAL_KIND_LABELS.confirm_steps, disabled: task.steps_total === 0 ? NEED_STEPS : null };
-    if (to === "done") return { kind: "done", to, label: `${PROPOSAL_KIND_LABELS.done}…`, disabled: null };
+    if (to === "done") {
+      const disabled = doneBlockReason({ state: from, needs_re_review: task.needs_re_review ?? false, open_findings_count: task.open_findings_count ?? 0 });
+      return { kind: "done", to, label: `${PROPOSAL_KIND_LABELS.done}…`, disabled };
+    }
+    if (to === "review_fixing") return { kind: "move", to, label: `${label}にする`, disabled: REVIEW_FIX_NEED_FINDINGS };
     return { kind: "move", to, label: order(to) < order(from) ? `${label}に戻す` : `${label}にする`, disabled: null };
   });
   if (canMove(from, "cancelled")) actions.push({ kind: "cancel", to: "cancelled", label: `${PROPOSAL_KIND_LABELS.cancel}…`, disabled: null });

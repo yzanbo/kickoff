@@ -2,6 +2,7 @@
 // 変える操作は、変えたあとの 1 件の画面を返す（画面は知らせを待たずに入れ替える）。スマホには開かない（スマホはチャットの名前の番号とバッジだけ）
 import { empty, route, type Contract } from "@shared/foundation/contract";
 import type { TaskPrompt, TaskPromptBody } from "./prompts";
+import type { FindingPatch, NewFindingBody } from "./reviews";
 import type {
   CandidateFolderRef,
   CandidateFolderRenameBody,
@@ -56,6 +57,10 @@ export const taskContract = {
   "PUT /api/projects/:projectId/tasks/:number/steps/order": route<{ ids: number[] }, TaskDetail>(),
   "PATCH /api/projects/:projectId/tasks/:number/steps/:stepId": route<StepPatch, TaskDetail>(),
   "DELETE /api/projects/:projectId/tasks/:number/steps/:stepId": route<never, TaskDetail>(),
+  /** レビュー指摘を登録する（レビュー中ならいまのレビューの回に紐づけ、ほかは手動登録） */
+  "POST /api/projects/:projectId/tasks/:number/findings": route<NewFindingBody, TaskDetail>({ status: 201 }),
+  /** レビュー指摘の状態を変える（修正済み・見送り・未対応へ戻す。見送りには理由 note が要る） */
+  "PATCH /api/projects/:projectId/tasks/:number/findings/:findingId": route<FindingPatch, TaskDetail>(),
   "POST /api/projects/:projectId/tasks/:number/refs": route<NewRefBody, TaskDetail>({ status: 201 }),
   "PATCH /api/projects/:projectId/tasks/:number/refs/:refId": route<{ memo: string | null }, TaskDetail>(),
   "DELETE /api/projects/:projectId/tasks/:number/refs/:refId": route<never, TaskDetail>(),

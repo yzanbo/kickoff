@@ -39,6 +39,7 @@ export const TASK_STATE_COLORS: Record<TaskState, string> = {
   review_waiting: colors.warn,
   reviewing: colors.running,
   confirming: colors.warn,
+  review_fixing: colors.running,
   done: colors.ok,
   cancelled: colors.muted,
 };

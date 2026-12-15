@@ -1,0 +1,140 @@
+// タスクの状態変更とレビューの回・修正対象の原子的な更新（DB トランザクション内で確定し、控えと通知は確定後に更新する）
+import type { Project } from "@shared/projects/types";
+import { TASK_STATE_LABELS, type TaskState } from "@shared/chat/chatTask";
+import { aiCanMove, canMove, doneBlockReason, opensNewRound, proposalApplies, REVIEW_FIX_NEED_FINDINGS } from "@shared/tasks/flow";
+import type { ReviewWorkplace } from "@shared/tasks/reviews";
+import type { Actor } from "@shared/tasks/types";
+import type { Clock } from "@/foundation/core/clock";
+import { tx } from "@/foundation/core/db/tx";
+import { Conflict, Invalid } from "@/foundation/core/errors";
+import type { TaskRow } from "./db/tasks";
+import { validateFixFindingIds } from "./findingEdits";
+import type { TaskService } from "./service";
+
+/** 状態変更の追加引数（押している最中の確かめ・取消理由・修正対象の指摘・レビューの作業場所） */
+export interface SetStateOptions {
+  except?: number;
+  reason?: string | null;
+  fixFindingIds?: readonly number[];
+  workplace?: ReviewWorkplace | null;
+}
+
+const reasonOf = (reason?: string | null): string | null => reason?.trim() || null;
+
+export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">) {
+  const staleProposals = (row: TaskRow, except?: number): void =>
+    void s.records.proposals.staleWhere({ taskId: row.id }, (p) => p.id !== except && !proposalApplies(p.payload, { task: row, candidate: null }));
+
+  /** 実行待ちにする（検討中で、実行のステップが 1 つ以上あるとき。ステップを確定して実行待ちへ） */
+  async function confirm(project: Project, number: number, actor: Actor, opts: { except?: number } = {}): Promise<TaskRow> {
+    const row = tx(
+      s.db,
+      () => {
+        const t = s.require(project, number);
+        if (t.state !== "considering") throw new Conflict("検討中のタスクだけを実行待ちにできます");
+        if (s.tasks.runStepCount(t.id) === 0) throw new Invalid("実行のステップを 1 つ以上書いてから実行待ちにしてください");
+        const now = clock.iso();
+        const next = s.tasks.update(t.id, { state: "ready", steps_confirmed_at: now, state_changed_at: now });
+        s.records.events.add(t.id, actor, { kind: "state", from: "considering", to: "ready", reason: null });
+        staleProposals(next, opts.except);
+        return next;
+      },
+      "immediate",
+    );
+    await s.afterTaskChange(project, row, { chats: true });
+    return row;
+  }
+
+  /**
+   * 状態を変える（人は canMove、AI は aiCanMove）。
+   * レビュー開始・完了・修正対象選択・再レビュー要否は同じ IMMEDIATE トランザクションで記録し、
+   * 既に同じ状態なら冪等に何もしない（同時操作や完了の再試行でレビュー回数を二重に増やさない）
+   */
+  async function setState(project: Project, number: number, to: TaskState, actor: Actor, opts: SetStateOptions = {}): Promise<TaskRow> {
+    const initial = s.require(project, number);
+    if (initial.state === "considering" && to === "ready" && actor === "user") return confirm(project, number, actor, opts);
+    const result = tx(
+      s.db,
+      () => {
+        const t = s.require(project, number);
+        if (t.state === to) {
+          if (to === "reviewing" && opts.workplace) s.reviews.recordReviewWorkplace(t.id, opts.workplace);
+          return { row: t, changed: false };
+        }
+        if (!(actor === "user" ? canMove(t.state, to) : aiCanMove(t.state, to))) {
+          throw new Invalid(`${TASK_STATE_LABELS[t.state]}から${TASK_STATE_LABELS[to]}には移せません`);
+        }
+        if (to === "done") {
+          const blocked = doneBlockReason({ state: t.state, needs_re_review: t.needs_re_review, open_findings_count: s.reviews.findingSummaryOf(t.id).open });
+          if (blocked) throw new Conflict(blocked);
+        }
+        const reason = to === "cancelled" ? reasonOf(opts.reason) : null;
+        if (to === "cancelled" && !reason) throw new Invalid("取消の理由を書いてください");
+        const fixIds = to === "review_fixing" ? (opts.fixFindingIds === undefined ? null : validateFixFindingIds(s, t, opts.fixFindingIds)) : null;
+        if (to === "review_fixing" && fixIds === null) throw new Invalid(REVIEW_FIX_NEED_FINDINGS);
+
+        const now = clock.iso();
+        if (to === "reviewing") {
+          s.reviews.startOrResumeReview(t.id, t.round, opts.workplace);
+        } else if (t.state === "reviewing" && to === "confirming") {
+          s.reviews.completeActiveReview(t.id, t.round, now);
+          s.reviews.clearFixTargets(t.id);
+        } else if (t.state === "reviewing") {
+          s.reviews.cancelActiveReview(t.id);
+        }
+        if (fixIds !== null) {
+          s.reviews.setFixTargets(t.id, fixIds);
+          s.records.events.add(t.id, actor, { kind: "fix_targets_selected", count: fixIds.length });
+        }
+        if (to === "considering" || to === "done") s.reviews.clearFixTargets(t.id);
+
+        const nextNeedsReReview =
+          t.state === "review_fixing" && to === "review_waiting"
+            ? true
+            : (t.state === "reviewing" && to === "confirming") || to === "considering" || to === "done"
+              ? false
+              : undefined;
+
+        const row = s.tasks.update(t.id, {
+          state: to,
+          state_changed_at: now,
+          ...(reason ? { cancel_reason: reason } : {}),
+          ...(to === "considering" ? { steps_confirmed_at: null } : {}),
+          ...(opensNewRound(t.state, to) ? { round: t.round + 1 } : {}),
+          ...(nextNeedsReReview !== undefined ? { needs_re_review: nextNeedsReReview } : {}),
+        });
+        s.records.events.add(t.id, actor, { kind: "state", from: t.state, to, reason });
+        staleProposals(row, opts.except);
+        return { row, changed: true };
+      },
+      "immediate",
+    );
+    if (result.changed || (to === "reviewing" && opts.workplace)) await s.afterTaskChange(project, result.row, { chats: result.changed });
+    return result.row;
+  }
+
+  /** 進行中のレビューの作業場所を更新する（レビュー中にチャットで続行したとき） */
+  async function recordReviewWorkplace(project: Project, number: number, workplace: ReviewWorkplace): Promise<void> {
+    const t = s.require(project, number);
+    if (t.state !== "reviewing") return;
+    s.reviews.startOrResumeReview(t.id, t.round, workplace);
+    await s.afterTaskChange(project, t);
+  }
+
+  /** 新しいチャットの起動に失敗したとき、直前の確認待ち → レビュー指摘修正中を取り消す */
+  async function rollbackFixStart(project: Project, number: number, prevChangedAt: string): Promise<void> {
+    const row = tx(
+      s.db,
+      () => {
+        const t = s.require(project, number);
+        if (t.state !== "review_fixing") return t;
+        s.reviews.clearFixTargets(t.id);
+        return s.tasks.update(t.id, { state: "confirming", state_changed_at: prevChangedAt });
+      },
+      "immediate",
+    );
+    await s.afterTaskChange(project, row, { chats: true });
+  }
+
+  return { confirm, setState, recordReviewWorkplace, rollbackFixStart };
+}

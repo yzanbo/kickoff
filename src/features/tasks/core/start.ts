@@ -27,7 +27,7 @@ export interface TaskStartDeps {
   publish(event: BusEvent): void;
   service: Pick<TaskService, "require" | "detail" | "folderPathOf">;
   chats: Pick<TaskChats, "link">;
-  edits: Pick<TaskEdits, "setState">;
+  edits: Pick<TaskEdits, "setState" | "recordReviewWorkplace" | "rollbackFixStart">;
   /** 新しいチャットを作って最初の依頼を送る（chat の startNewChat。共通のワークツリーの断り・ワークツリーを作るのもここ） */
   startChat: StartNewChat;
   /** AI ごとのプロバイダー（ブランチの名前の案を 1 回だけ聞く） */
@@ -71,23 +71,40 @@ export function createTaskStart(d: TaskStartDeps) {
     },
     /**
      * 新しいチャットで頼む。つなぐのは作ったあと・最初の作業の前（beforeRun）にし、最初の作業の文脈からタスクの中身が入るようにする。
-     * 実行待ち・レビュー待ちなら同じところで実行中・レビュー中へ移す（startMoveOf。人の移り方。最初の作業の文脈も移した状態で書く）
+     * 確認待ちからのレビュー指摘修正（fix_finding_ids）は、先にコアで対象と状態を保存してから起動する（失敗時は依頼を始めない）。
+     * 実行待ち・レビュー待ちなら同じところで実装中・レビュー中へ移し、レビュー時は実際の作業場所を記録する
      */
     async newChat(project: Project, number: number, body: NewTaskChatBody): Promise<NewTaskChatResult> {
       const task = d.service.require(project, number);
-      if (promptKindOf(task.state) === null) throw new Conflict(`${TASK_STATE_LABELS[task.state]}のタスクには頼めません`);
+      const startingFix = task.state === "confirming" && body.fix_finding_ids !== undefined;
+      if (!startingFix && promptKindOf(task.state) === null) throw new Conflict(`${TASK_STATE_LABELS[task.state]}のタスクには頼めません`);
+      if (startingFix) {
+        await d.edits.setState(project, number, "review_fixing", "user", { fixFindingIds: body.fix_finding_ids });
+      }
       const moving: Promise<unknown>[] = [];
-      const chat = await d.startChat(project, {
-        prompt: body.text,
-        newWorktreeBranch: body.new_worktree_branch,
-        worktreePath: body.worktree_path,
-        beforeRun: (made) => {
-          d.chats.link(project, number, made.id, "user", false);
-          // ワークツリーを作っている間に状態が変わっていることがあるので、読み直してから
-          const moveTo = startMoveOf(d.service.require(project, number).state);
-          if (moveTo !== null) moving.push(d.edits.setState(project, number, moveTo, "user"));
-        },
-      });
+      let chat;
+      try {
+        chat = await d.startChat(project, {
+          prompt: body.text,
+          newWorktreeBranch: body.new_worktree_branch,
+          worktreePath: body.worktree_path,
+          beforeRun: (made) => {
+            d.chats.link(project, number, made.id, "user", false);
+            // ワークツリーを作っている間に状態が変わっていることがあるので、読み直してから
+            const current = d.service.require(project, number);
+            const workplace = made.worktree_path ? { kind: "worktree" as const, worktree_path: made.worktree_path } : { kind: "main" as const, worktree_path: null };
+            const moveTo = startMoveOf(current.state);
+            if (moveTo !== null) {
+              moving.push(d.edits.setState(project, number, moveTo, "user", moveTo === "reviewing" ? { workplace } : {}));
+            } else if (current.state === "reviewing") {
+              moving.push(d.edits.recordReviewWorkplace(project, number, workplace));
+            }
+          },
+        });
+      } catch (err) {
+        if (startingFix) await d.edits.rollbackFixStart(project, number, task.state_changed_at).catch(() => undefined);
+        throw err;
+      }
       // 移せなくてもチャットはもう動いているので、断らずに残す（1 件の画面は移す前の状態のまま）
       await Promise.all(moving.map((p) => p.catch((err: unknown) => d.log.warn("頼んだタスクの状態を移せませんでした", err))));
       return { chat, detail: await d.service.detail(project, number) };

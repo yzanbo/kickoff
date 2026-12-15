@@ -78,7 +78,7 @@ test("新しいチャットで頼む: 最初の作業の前に直につなぎ（
   await untilIdle({ call }, chat.id);
   assert.equal(provider.prompts.at(-1), "実行して");
   assert.match(provider.lastTurnContext ?? "", /Kickoff のタスク「0001 設計」/);
-  assert.match(provider.lastTurnContext ?? "", /- 状態: 実行中/);
+  assert.match(provider.lastTurnContext ?? "", /- 状態: 実装中/);
   assert.equal((await api("GET /api/projects/:projectId/tasks/:number", { params: { projectId, number: n } })).body.task.state, "running");
 });
 

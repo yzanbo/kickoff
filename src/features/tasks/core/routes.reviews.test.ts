@@ -1,0 +1,170 @@
+// API・AI ツールのテスト: レビューの回・指摘・修正対象の選択・レビュー指摘修正中・再レビュー必須・作業場所記録・再試行と同時完了
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import type { TaskDetail } from "@shared/tasks/types";
+import { sendAndWait, untilIdle } from "@/features/chat/core/testing";
+import { errorOf, setup, watchTools } from "@/app/core/testing/testServer";
+
+function setupReviews() {
+  const t = setup({ features: ["tasks"] });
+  const projectId = t.project.id;
+  const tools = watchTools(t, t.mcpTools);
+  const create = async (name: string) => (await t.api("POST /api/projects/:projectId/tasks", { params: { projectId }, body: { name } })).body.task.number as number;
+  const detail = async (number: number) => (await t.api("GET /api/projects/:projectId/tasks/:number", { params: { projectId, number } })).body as TaskDetail;
+  const patch = (number: number, body: Parameters<typeof t.api<"PATCH /api/projects/:projectId/tasks/:number">>[1]["body"]) =>
+    t.api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number }, body });
+  const prepareToReviewWaiting = async (name: string) => {
+    const n = await create(name);
+    const s = await t.api("POST /api/projects/:projectId/tasks/:number/steps", { params: { projectId, number: n }, body: { text: "実装する" } });
+    const stepId = s.body.steps[0]!.id;
+    await t.api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number: n } });
+    await patch(n, { state: "running" });
+    await t.api("PATCH /api/projects/:projectId/tasks/:number/steps/:stepId", { params: { projectId, number: n, stepId }, body: { checked: true } });
+    await patch(n, { state: "review_waiting" });
+    return { n, stepId };
+  };
+  const openTools = async () => {
+    await sendAndWait(t, { projectId, text: "x" });
+    const servers = tools.lastTools();
+    return (name: string, input: Record<string, unknown>) => tools.call(name, input, servers);
+  };
+  return { ...t, projectId, create, detail, patch, prepareToReviewWaiting, openTools };
+}
+
+test("初回レビュー待ちは直接完了でき、指摘修正後のレビュー待ちは再レビュー完了まで直接完了を拒否する", async () => {
+  const { api, projectId, detail, patch, prepareToReviewWaiting, openTools } = setupReviews();
+  const tool = await openTools();
+
+  // 初回レビュー待ちからはそのまま完了できる
+  const first = await prepareToReviewWaiting("初回完了");
+  assert.equal((await patch(first.n, { state: "done" })).status, 200);
+  assert.equal((await detail(first.n)).task.state, "done");
+
+  // レビュー → 指摘 2 件 → 確認待ち → 1 件選択して修正 → レビュー待ち（再レビュー必須）→ 再レビュー → 再指摘 → 0 件レビュー
+  const { n, stepId } = await prepareToReviewWaiting("指摘修正の流れ");
+  await patch(n, { state: "reviewing", review_workplace: { kind: "main", worktree_path: null } });
+  await tool("edit_task", { kind: "add_finding", number: n, title: "境界値漏れ", body: "0 件で落ちる", evidence: "src/a.ts:10" });
+  await tool("edit_task", { kind: "add_finding", number: n, title: "表現の揺れ", body: "統一する" });
+  await tool("edit_task", { kind: "state", number: n, state: "confirming" });
+
+  const afterReview1 = await detail(n);
+  assert.equal(afterReview1.task.review_completed_count, 1);
+  assert.equal(afterReview1.task.open_findings_count, 2);
+  assert.equal(afterReview1.reviews[0]?.finding_count, 2);
+  assert.equal(afterReview1.reviews[0]?.workplace_kind, "main");
+  const [f1, f2] = afterReview1.findings;
+  assert.ok(f1 && f2);
+
+  // 未対応の指摘が残っている間は完了できない
+  const blockedDone = await patch(n, { state: "done" });
+  assert.equal(blockedDone.status, 409);
+  assert.match(errorOf(blockedDone), /未対応のレビュー指摘が 2 件/);
+
+  // 指摘を選ばずにはレビュー指摘修正中へ移せない
+  const noTargets = await patch(n, { state: "review_fixing" });
+  assert.equal(noTargets.status, 400);
+
+  // 指摘 1 だけを選んで修正開始（実装の回とチェック済みステップは変わらない）
+  assert.equal((await patch(n, { state: "review_fixing", fix_finding_ids: [f1.id] })).status, 200);
+  const fixing = await detail(n);
+  assert.equal(fixing.task.round, 1);
+  assert.equal(fixing.steps.find((s) => s.id === stepId)?.checked_at !== null, true);
+  assert.deepEqual([fixing.task.steps_total, fixing.task.steps_checked], [1, 0]);
+
+  // AI は見送りできず、修正内容を添えて修正済みにする
+  await assert.rejects(tool("edit_task", { kind: "update_finding", number: n, finding_id: f1.id, finding_status: "wont_fix", note: "省略" }), /利用者だけ/);
+  await assert.rejects(tool("edit_task", { kind: "update_finding", number: n, finding_id: f1.id, finding_status: "fixed" }), /修正内容を note/);
+  await tool("edit_task", { kind: "update_finding", number: n, finding_id: f1.id, finding_status: "fixed", note: "0 件ガードを追加" });
+  assert.deepEqual([(await detail(n)).task.steps_total, (await detail(n)).task.steps_checked], [1, 1]);
+
+  // AI が修正完了してレビュー待ちへ戻す → 再レビュー必須になり直接完了は拒否される
+  await tool("edit_task", { kind: "state", number: n, state: "review_waiting" });
+  const waiting = await detail(n);
+  assert.equal(waiting.task.needs_re_review, true);
+  const blockedAfterFix = await patch(n, { state: "done" });
+  assert.equal(blockedAfterFix.status, 409);
+  assert.match(errorOf(blockedAfterFix), /再レビューを済ませてから完了/);
+
+  // 再レビュー（2 回目）: 同じ実装回のまま f1 を再指摘し、履歴に修正記録と再指摘の両方が残る
+  await tool("edit_task", { kind: "state", number: n, state: "reviewing" });
+  await tool("edit_task", { kind: "update_finding", number: n, finding_id: f1.id, finding_status: "open", note: "負数ケースが残る" });
+  await tool("edit_task", { kind: "state", number: n, state: "confirming" });
+  const afterReview2 = await detail(n);
+  assert.equal(afterReview2.task.review_completed_count, 2);
+  assert.equal(afterReview2.task.needs_re_review, false);
+  assert.deepEqual(afterReview2.reviews.map((r) => [r.review_number, r.finding_count]), [[1, 2], [2, 1]]);
+  assert.deepEqual(
+    afterReview2.findings.find((f) => f.id === f1.id)?.entries.map((e) => [e.kind, e.review_number, e.note]),
+    [
+      ["reported", 1, null],
+      ["fixed", null, "0 件ガードを追加"],
+      ["reopened", 2, "負数ケースが残る"],
+    ],
+  );
+
+  // 残りの指摘を修正・見送り（理由必須）すると完了できる
+  const missingReason = await api("PATCH /api/projects/:projectId/tasks/:number/findings/:findingId", {
+    params: { projectId, number: n, findingId: f2.id },
+    body: { status: "wont_fix", note: "  " },
+  });
+  assert.equal(missingReason.status, 400);
+  await api("PATCH /api/projects/:projectId/tasks/:number/findings/:findingId", {
+    params: { projectId, number: n, findingId: f2.id },
+    body: { status: "wont_fix", note: "別タスクで対応" },
+  });
+  await api("PATCH /api/projects/:projectId/tasks/:number/findings/:findingId", {
+    params: { projectId, number: n, findingId: f1.id },
+    body: { status: "fixed", note: "負数も対応" },
+  });
+  assert.equal((await patch(n, { state: "done" })).status, 200);
+});
+
+test("修正開始の検証失敗ではチャットを作らず、0 件レビュー・完了再試行・同時操作でもレビュー回数が重複しない", async () => {
+  const { api, call, projectId, detail, patch, prepareToReviewWaiting, store } = setupReviews();
+  const { n } = await prepareToReviewWaiting("並行と再試行");
+  const other = await prepareToReviewWaiting("別タスク");
+
+  // 1 回目: 指摘 0 件で完了 → 回数が 1 に増え、finding_count = 0。同じ完了操作を並行・再試行しても 1 回のまま
+  await patch(n, { state: "reviewing" });
+  const [r1, r2] = await Promise.all([patch(n, { state: "confirming" }), patch(n, { state: "confirming" })]);
+  assert.deepEqual([r1.status, r2.status], [200, 200]);
+  await patch(n, { state: "confirming" });
+  assert.equal((await detail(n)).task.review_completed_count, 1);
+  assert.equal((await detail(n)).reviews[0]?.finding_count, 0);
+
+  // 別タスクの指摘や空配列で new-chat による修正開始を呼んでも失敗し、チャットは作られない
+  const otherFinding = (
+    await api("POST /api/projects/:projectId/tasks/:number/findings", {
+      params: { projectId, number: other.n },
+      body: { title: "別タスクの指摘" },
+    })
+  ).body.findings[0]!;
+  const beforeChats = store.chats.list({ projectId, includeArchived: true }).length;
+  const bad1 = await api("POST /api/projects/:projectId/tasks/:number/new-chat", {
+    params: { projectId, number: n },
+    body: { text: "直して", fix_finding_ids: [] },
+  });
+  const bad2 = await api("POST /api/projects/:projectId/tasks/:number/new-chat", {
+    params: { projectId, number: n },
+    body: { text: "直して", fix_finding_ids: [otherFinding.id] },
+  });
+  assert.deepEqual([bad1.status, bad2.status], [400, 400]);
+  assert.equal(store.chats.list({ projectId, includeArchived: true }).length, beforeChats);
+  assert.equal((await detail(n)).task.state, "confirming");
+
+  // 正しい未対応指摘を登録して new-chat で修正開始 → 先に状態と対象が保存されてチャットが起動する
+  const ownFinding = (
+    await api("POST /api/projects/:projectId/tasks/:number/findings", {
+      params: { projectId, number: n },
+      body: { title: "このタスクの指摘" },
+    })
+  ).body.findings[0]!;
+  const started = await api("POST /api/projects/:projectId/tasks/:number/new-chat", {
+    params: { projectId, number: n },
+    body: { text: "直して", fix_finding_ids: [ownFinding.id] },
+  });
+  assert.equal(started.status, 201);
+  assert.equal(started.body.detail.task.state, "review_fixing");
+  assert.equal(started.body.detail.findings[0]?.selected_for_fix, true);
+  await untilIdle({ call }, started.body.chat.id);
+});

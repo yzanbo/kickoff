@@ -19,7 +19,7 @@ const running = (patch: Partial<AiTaskView> = {}): AiTaskView => ({
 });
 
 test("一覧の行: 番号・名前・状態・ステップの進み・押されていない確かめ・見つからないフォルダ。取消は理由も、候補は完了・取消の印", () => {
-  assert.equal(taskListLine(makeTaskSummary(63, { name: "設計", state: "running", steps_total: 12, steps_checked: 3, pending_proposals: 1 })), "- 0063 設計［実行中・ステップ 3/12・押されていない確かめ 1］");
+  assert.equal(taskListLine(makeTaskSummary(63, { name: "設計", state: "running", steps_total: 12, steps_checked: 3, pending_proposals: 1 })), "- 0063 設計［実装中・ステップ 3/12・押されていない確かめ 1］");
   assert.equal(taskListLine(makeTaskSummary(5, { name: "直す", state: "considering", fix_count: 2 })), "- 0005 直す［検討中・完了から戻した 2 回］");
   // 2 回目からは回を添え、レビュー中の進みはレビューのリスト
   assert.equal(taskListLine(makeTaskSummary(7, { name: "見る", state: "reviewing", round: 2, steps_total: 3, steps_checked: 1 })), "- 0007 見る［レビュー中・2 回目・レビュー 1/3］");
@@ -51,7 +51,7 @@ test("確かめ: 対象と種類と印（印から ID を読める）。押し�
 
 test("タスクの中身: 状態と確定・取消の理由・フォルダ・ステップ（ID とチェックした人）・参考資料", () => {
   assert.deepEqual(taskBodyLines(running()), [
-    "- 状態: 実行中（実行のリストは確定済み）",
+    "- 状態: 実装中（実行のリストは確定済み）",
     "- フォルダ（資料の置き場。中の資料は要るときに読む）: `/notes/タスク/0063_設計`",
     "- 実行のリスト（[x] はチェック済み。最後の行が完了条件）:",
     "  - [x] ID 1: 調べる（AI がチェック）",
@@ -84,8 +84,9 @@ test("指示に添える文脈: タスクのチャットは中身・押されて
   assert.match(contextOf({}), /作業を終えたら.*レビュー待ち（review_waiting）/);
   assert.match(contextOf({ state: "considering", steps_confirmed_at: null }), /confirm_steps/);
   assert.match(contextOf({ state: "review_waiting" }), /レビュー待ちです.*レビュー中（reviewing）/);
-  assert.match(contextOf({ state: "reviewing" }), /コードは直さずに見て.*`レビュー\.md`.*`レビュー 2\.md`.*確認待ち（confirming）/);
-  assert.match(contextOf({ state: "confirming" }), /確認待ちです.*検討中（considering）へ戻し/);
+  assert.match(contextOf({ state: "reviewing" }), /add_finding.*`レビュー\.md`.*`レビュー 2\.md`.*確認待ち（confirming）/);
+  assert.match(contextOf({ state: "confirming" }), /確認待ちです.*検討中（considering）へ戻してください/);
+  assert.match(contextOf({ state: "review_fixing", fix_selected_total: 2, fix_selected_done: 1 }), /レビュー指摘修正中です.*update_finding.*レビュー待ち（review_waiting）/);
   assert.match(contextOf({ state: "done" }), /このタスクは完了です。.*確認待ち（confirming。もう一度見る）か検討中（considering。直す）/);
   assert.match(contextOf({ state: "cancelled" }), /このタスクは取消です。.*restore/);
 
@@ -152,6 +153,6 @@ test("ツールの結果: 一覧は除いた数・探した文・タスク候補
     results: { list: [], recent: true },
     self: "- このチャット: このタスクにつながっています（直につないだ）。",
   });
-  assert.match(detail, /^タスク「0063 設計」（プロジェクト「p」）\n- 状態: 実行中/);
+  assert.match(detail, /^タスク「0063 設計」（プロジェクト「p」）\n- 状態: 実装中/);
   assert.match(detail, /- このタスクのチャット:\n {2}- チャット ID 3「調査」（直につないだ）\n {2}- チャット ID 4「古い」（子チャット・アーカイブ済み）\n- このチャット: このタスクにつながっています/);
 });

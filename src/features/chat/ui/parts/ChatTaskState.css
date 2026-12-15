@@ -44,8 +44,8 @@
     --task-color: var(--dot-needs-input);
   }
 
-  .chat-task-state:is([data-task-state="running"], [data-task-state="reviewing"]),
-  .chat-task-tone:is([data-task-state="running"], [data-task-state="reviewing"]) {
+  .chat-task-state:is([data-task-state="running"], [data-task-state="reviewing"], [data-task-state="review_fixing"]),
+  .chat-task-tone:is([data-task-state="running"], [data-task-state="reviewing"], [data-task-state="review_fixing"]) {
     --task-color: var(--dot-running);
   }
 

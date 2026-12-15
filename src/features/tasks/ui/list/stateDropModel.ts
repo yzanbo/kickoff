@@ -2,7 +2,7 @@
 import { TASK_STATES, type TaskState } from "@shared/chat/chatTask";
 import type { TaskSummary } from "@shared/tasks/types";
 import type { StateGroupView } from "@/features/tasks/ui/boardModel";
-import { stateActionsOf, type StateAction } from "@/features/tasks/ui/taskStateModel";
+import { stateActionsOf, type StateAction, type StateActionTask } from "@/features/tasks/ui/taskStateModel";
 import type { TaskDragData } from "@/features/tasks/ui/refDropModel";
 
 /**
@@ -12,7 +12,7 @@ import type { TaskDragData } from "@/features/tasks/ui/refDropModel";
 export type StateDrop = { kind: "self" } | { kind: "ok"; action: StateAction } | { kind: "blocked"; reason: string | null };
 
 /** タスクを to の状態の見出しへ落としたときの扱い（移せる先は状態のメニュー stateActionsOf と同じ。流れを飛ばすとステップの確定やレビューが抜けるので、つながっていない先へは落とせない） */
-export function stateDropOf(task: Pick<TaskSummary, "state" | "steps_total">, to: TaskState): StateDrop {
+export function stateDropOf(task: StateActionTask, to: TaskState): StateDrop {
   if (task.state === to) return { kind: "self" };
   const action = stateActionsOf(task).find((a) => a.to === to);
   if (!action) return { kind: "blocked", reason: null };

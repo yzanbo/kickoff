@@ -20,7 +20,7 @@ export function summarizeTask(
   findings: FindingCounts,
 ): TaskSummary {
   const stepCounts = counts?.[progressKindOf(t.state)];
-  const fixing = t.state === ("review_fixing" as string);
+  const fixing = t.state === "review_fixing";
   return {
     number: t.number,
     name: taskNameOf(t.folder),

@@ -101,6 +101,8 @@ export function createTaskAiViews(d: TaskAiViewDeps) {
         summary,
         folder: summary.folder_missing || isHidden(folder, dirs) ? null : folder,
         steps: s.tasks.steps.list(current.id),
+        reviews: s.reviews.listReviews(current.id),
+        findings: s.reviews.listFindings(current.id),
         refs: refs.flat(),
         pending: (known.proposals ?? s.records.proposals.ofTask(current.id)).filter((p) => p.status === "pending"),
       };

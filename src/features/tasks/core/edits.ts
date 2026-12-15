@@ -2,8 +2,8 @@
 // AI に許す範囲（確定したステップは足すだけ・聞かずに移せる状態など）は AI のツールが先に確かめ、ここは流れの決まりで確かめる
 import { webUrlOf } from "@shared/foundation/linkTarget";
 import type { Project } from "@shared/projects/types";
-import { TASK_STATE_LABELS, taskNumberLabel, type TaskState } from "@shared/chat/chatTask";
-import { aiCanMove, canMove, opensNewRound, proposalApplies } from "@shared/tasks/flow";
+import { taskNumberLabel } from "@shared/chat/chatTask";
+import { proposalApplies } from "@shared/tasks/flow";
 import { taskNameOf } from "@shared/tasks/names";
 import { parseTaskRefTarget, positiveIdOf, taskRefTarget } from "@shared/tasks/refs";
 import { STEP_KIND_LABELS, type StepKind } from "@shared/tasks/steps";
@@ -11,7 +11,9 @@ import { CANDIDATE_STATE_LABELS, type Actor, type CandidateItem, type CandidateS
 import type { Clock } from "@/foundation/core/clock";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import type { TaskRow } from "./db/tasks";
+import { createFindingEdits } from "./findingEdits";
 import type { TaskService } from "./service";
+import { createStateEdits } from "./stateEdits";
 
 export type TaskEdits = ReturnType<typeof createTaskEdits>;
 
@@ -73,9 +75,8 @@ export interface EditNames {
 }
 
 export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names: EditNames) {
-  /** まだ押されていない確かめのうち、いまのタスクに合わなくなったものを「済んでいます」にする */
-  const staleProposals = (row: TaskRow, except?: number): void =>
-    void s.records.proposals.staleWhere({ taskId: row.id }, (p) => p.id !== except && !proposalApplies(p.payload, { task: row, candidate: null }));
+  const states = createStateEdits(s, clock);
+  const findings = createFindingEdits(s);
   /** タスク候補の確かめのうち、いまの候補の状態に合わなくなったものを「済んでいます」にする */
   const staleCandidateProposals = (project: Project, rel: string, except?: number): void => {
     const candidate = { state: s.candidates.get(project.id, rel)?.state ?? ("open" as const) };
@@ -116,46 +117,12 @@ export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names
     return t;
   };
 
-  /** 実行待ちにする（検討中で、ステップが 1 つ以上あるとき。ステップを確定して実行待ちへ） */
-  async function confirm(project: Project, number: number, actor: Actor, opts: Except = {}): Promise<TaskRow> {
-    const t = s.require(project, number);
-    if (t.state !== "considering") throw new Conflict("検討中のタスクだけを実行待ちにできます");
-    if (s.tasks.runStepCount(t.id) === 0) throw new Invalid("実行のステップを 1 つ以上書いてから実行待ちにしてください");
-    const now = clock.iso();
-    const row = s.tasks.update(t.id, { state: "ready", steps_confirmed_at: now, state_changed_at: now });
-    s.records.events.add(t.id, actor, { kind: "state", from: "considering", to: "ready", reason: null });
-    staleProposals(row, opts.except);
-    await s.afterTaskChange(project, row, { chats: true });
-    return row;
-  }
-
-  /**
-   * 状態を変える（人は canMove、AI は aiCanMove。検討中 → 実行待ちはステップの確定。取消には理由が要る）。検討中へ戻すと確定前になり、
-   * 直し（opensNewRound）なら新しい回を始める（前の回のステップは残し、進みと実行待ちにできるかは新しい回で数える）
-   */
-  async function setState(project: Project, number: number, to: TaskState, actor: Actor, opts: Except & { reason?: string | null } = {}): Promise<TaskRow> {
-    const t = s.require(project, number);
-    if (t.state === to) return t;
-    if (!(actor === "user" ? canMove(t.state, to) : aiCanMove(t.state, to))) throw new Invalid(`${TASK_STATE_LABELS[t.state]}から${TASK_STATE_LABELS[to]}には移せません`);
-    if (t.state === "considering" && to === "ready") return confirm(project, number, actor, opts);
-    const reason = to === "cancelled" ? reasonOf(opts.reason) : null;
-    if (to === "cancelled" && !reason) throw new Invalid("取消の理由を書いてください");
-    const row = s.tasks.update(t.id, {
-      state: to,
-      state_changed_at: clock.iso(),
-      ...(reason ? { cancel_reason: reason } : {}),
-      ...(to === "considering" ? { steps_confirmed_at: null } : {}),
-      ...(opensNewRound(t.state, to) ? { round: t.round + 1 } : {}),
-    });
-    s.records.events.add(t.id, actor, { kind: "state", from: t.state, to, reason });
-    staleProposals(row, opts.except);
-    await s.afterTaskChange(project, row, { chats: true });
-    return row;
-  }
-
   return {
-    confirm,
-    setState,
+    confirm: states.confirm,
+    setState: states.setState,
+    recordReviewWorkplace: states.recordReviewWorkplace,
+    rollbackFixStart: states.rollbackFixStart,
+    findings,
     /** 取消の理由を直す（取消でなくても、次に取消にするときの下書きになる） */
     async setCancelReason(project: Project, number: number, reason: string, actor: Actor): Promise<TaskRow> {
       const t = s.require(project, number);

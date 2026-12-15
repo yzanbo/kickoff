@@ -123,10 +123,10 @@ test("edit_task: 確定前はステップを書く・直す・消す、確定し
   assert.equal((await detail(n)).steps.length, 3);
 
   const move = (state: TaskState) => call("edit_task", { kind: "state", number: n, state });
-  assert.equal(await move("running"), "タスク 0001「設計」を実行中にしました。");
+  assert.equal(await move("running"), "タスク 0001「設計」を実装中にしました。");
   assert.equal((await detail(n)).task.state, "running");
   assert.deepEqual(await lastEvent(n).then((e) => [e.actor, e.detail]), ["ai", { kind: "state", from: "ready", to: "running", reason: null }]);
-  assert.match(await move("running"), /もう実行中です/);
+  assert.match(await move("running"), /もう実装中です/);
   // 終えたらレビュー待ち・レビューを始める・終えたら確認待ちへ、聞かずに移す。完了・取消は利用者
   assert.match(await move("review_waiting"), /をレビュー待ちにしました。レビューを頼むか/);
   // 人の番へ移した作業が終わったら、この Mac の完了の通知の本文に 1 行添える（読んだら忘れる）
@@ -138,7 +138,7 @@ test("edit_task: 確定前はステップを書く・直す・消す、確定し
   assert.match(await move("reviewing"), /をレビュー中にしました。始めにいまの回のレビューのリストに見る観点を書き/);
   await assert.rejects(move("cancelled"), /propose_task の cancel/);
   assert.match(await move("confirming"), /を確認待ちにしました。/);
-  await assert.rejects(move("running"), /確認待ちなので、実行中には移せません/);
+  await assert.rejects(move("running"), /確認待ちなので、実装中には移せません/);
   // 頼まれた戻し: 確認待ち → 検討中（ステップは確定前に）
   assert.match(await move("considering"), /を検討中にしました。ステップの新しい回を始めました/);
   assert.equal((await detail(n)).task.steps_confirmed_at, null);

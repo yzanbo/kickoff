@@ -64,13 +64,14 @@ test("タスクの状態: 流れの順（8 つの状態 → タスクなし）�
     ["ts:review_waiting", []],
     ["ts:reviewing", []],
     ["ts:confirming", []],
+    ["ts:review_fixing", []],
     ["ts:done", [2]],
     ["ts:cancelled", [5]],
     ["ts:none", [1]],
   ]);
   assert.deepEqual(
     list.map((b) => b.label),
-    ["検討中", "実行待ち", "実行中", "レビュー待ち", "レビュー中", "確認待ち", "完了", "取消", "タスクなし"],
+    ["検討中", "実行待ち", "実装中", "レビュー待ち", "レビュー中", "確認待ち", "レビュー指摘修正中", "完了", "取消", "タスクなし"],
   );
   // プロジェクトの中で分けるときは、プロジェクトの下のキー。下書きは入れない
   const inProject = bucketChats([chat(1, running)], { pending, by: "taskState", project: 1, drafts: [{ projectId: 1 }] });
