@@ -1,6 +1,6 @@
 # タスクの画面（`features/tasks/ui`）
 
-ツールパネル・右の欄の「タスク」とチャットの中の部品（確かめのカード・つないだ行・右クリック）。受け入れ: `docs/features.md` の `TSK-`。
+ツールパネルの「タスク」とチャットの中の部品（確かめのカード・つないだ行・右クリック）。受け入れ: `docs/features.md` の `TSK-`。
 
 ## 地図
 - `TasksViewPage.tsx`: 画面（登録は `projectViews.ts`・開く先 `task` は `openTargets.ts`）。一覧 `list/` か 1 件 `detail/`。⌘K の行 `paletteSource.tsx`（全プロジェクトのタスク）
@@ -12,7 +12,7 @@
 - `chatTaskSource.ts`・`noteTasks.ts`: chatList の `chatTaskSources`（タスク別）・notes の `noteTaskSources`
 
 ## 決まり
-- 開いている番号はツールパネル・右の欄・別ウィンドウで別に覚える。応答の 1 件は `putTaskDetail` で一覧にも入れる。欄はファイル・参考資料・チャット・ステップ・記録の順。
+- 開いている番号はツールパネルと別ウィンドウで別に覚える。応答の 1 件は `putTaskDetail` で一覧にも入れる。欄はファイル・参考資料・チャット・ステップ・記録の順。
 - 候補・ファイル・参考資料のノートは資料のウィンドウへ（`openNoteFrom`）。
 - 「チャット」の欄の「＋」と一覧の行の右クリックの「新しいチャット」は `openTaskChat`（空の下書き。送るとルートの `task_number` でつながる。状態は移さない）、🔗 は `ChatLinkButton`。
 - 確かめのカードは 3 か所で同じ部品: propose_task・create_task の行の下（結果の確かめ ID から）・1 件の画面・候補の行の下（押されていないもの）。

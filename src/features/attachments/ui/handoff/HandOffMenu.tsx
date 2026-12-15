@@ -62,7 +62,7 @@ export function HandOffButton({
 
 /**
  * 「AI に渡す」の渡し先（メニューの中で使う。開いている間だけ描くので、チャットの一覧はこのときだけ読む）。並びは登録の order の順:
- * 新しいチャットで始める（作業場所を選ぶ）・このチャットに追加と新しい子チャットで聞く（右の欄・別ウィンドウで、足す先のチャットがあるとき）・ほかのチャットに追加 ▸。
+ * 新しいチャットで始める（作業場所を選ぶ）・このチャットに追加（ツールパネルではいま見ているチャットに追加）と新しい子チャットで聞く（右の欄・別ウィンドウ・ツールパネルで、足す先のチャットがあるとき）・ほかのチャットに追加 ▸。
  * 右の欄の中の子チャット・ノートのチャットの中なら、そのチャットに追加も。item.path があれば、足す先のチャットごとに「パスを〜に追加」も
  */
 export function HandOffItems({ item, onPick }: { item: HandOffItem; onPick?: () => void }) {
@@ -86,7 +86,7 @@ export function HandOffItems({ item, onPick }: { item: HandOffItem; onPick?: () 
   });
 }
 
-/** 開いた所（足す先のチャットと、右の欄の中の別のチャット。決め方は addTargetsOf） */
+/** 開いた所（足す先のチャットと、右の欄の中の別のチャットと、ツールパネルがいま見ているチャットか。決め方は addTargetsOf） */
 function useHandOffPlace(): HandOffPlace {
   const mainChatId = useMainChat();
   const viewingChatId = useViewingChat();

@@ -6,7 +6,7 @@ import { dbClientLayout, type DbClientLayout } from "./narrowModel";
 /**
  * DB クライアントの狭いときの並べ方（dbClientLayout）。ref は DB クライアント全体の要素に渡す。
  * 幅は共有の見張り observeSize で測り直し、並べ方が変わったときだけ描き直す（幅が変わるたびには描き直さない）。
- * 隠れて幅 0 の間は前の値のまま（右の欄の裏のタブなど。useNarrowerThan と同じ）
+ * 隠れて幅 0 の間は前の値のまま（裏の画面など。useNarrowerThan と同じ）
  */
 export function useDbClientLayout(kind: DbSurface["kind"], listWidth: number) {
   const ref = useRef<HTMLDivElement>(null);

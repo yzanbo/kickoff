@@ -6,7 +6,7 @@ import { reportFailure } from "@/foundation/ui/kit/ask";
 import { definePoint } from "@/foundation/ui/points";
 
 /**
- * 渡し先: 新しいチャットで始める / このチャット（右の欄の足す先のチャット）に追加 / パスをこのチャットに追加 / 中のチャット（右の欄の中の子チャット・ノートのチャット）に追加 /
+ * 渡し先: 新しいチャットで始める / このチャット（右の欄・別ウィンドウ・ツールパネルの足す先のチャット）に追加 / パスをこのチャットに追加 / 中のチャット（右の欄の中の子チャット・ノートのチャット）に追加 /
  * パスを中のチャットに追加 / 新しい子チャットで聞く / ほかのチャットに追加
  */
 export const HAND_OFF_TARGET_IDS = ["new", "this", "thisPath", "inner", "innerPath", "child", "other"] as const;

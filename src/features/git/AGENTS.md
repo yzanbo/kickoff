@@ -4,7 +4,8 @@
 
 ## 地図
 - `core/index.ts` が入口（`GitApi`。`status.ts`・`changes.ts`・`history.ts`・`compare.ts`・操作の表 `branches.ts`（`commitActions.ts`・`forcePush.ts` を広げる。共通は `actionKit.ts`）・`resetTrash.ts`（控えの参照 `trashRefs.ts`）・`repoLock.ts`・⌘K のコミット探し `commitSearch.ts`）。取り決めは `@shared/git/contract.ts`（ブランチの PR は github）、画面は `ui/api.ts`（地図は `ui/AGENTS.md`）。ファイルと検索は files。
-- `core/tools.ts`: AI の `open_diff`・`open_commit`（パスは files の `workPathIn`）。palette の `open_tool_view` が指すブランチは `core/paletteItems.ts`（そのチャットの作業場所の手元のブランチだけ）。
+- `core/tools.ts`: `open_diff`（`WORK_OPEN_PLACES` の `tool_panel`/`window`。省けば `fileOpenIn`）・`open_commit`（`workPathIn`）。`core/paletteItems.ts` のブランチは作業場所の手元のものだけ。
+- 別ウィンドウ `ChangesPopoutPage` の「ツールパネルに戻す」（共通チャットは `noDock`）はツールパネル「変更」で選択。`DiffView`・`CommitFileAtView` は `data-quote-path`・`useCodeMenu` を持つ。
 
 ## 決まり
 - ファイルとパスは土台の `workplaceFiles`（外を断る。保存は開いた時の指紋と比べて 409）。消すのはゴミ箱へ。

@@ -40,7 +40,7 @@ import { finishSession } from "@/features/database/ui/state/sqlSessions";
 import { unsavedKey, unsavedTables } from "@/features/database/ui/state/tabFlags";
 
 /**
- * DB クライアント（左に接続の一覧と木、右にタブ（テーブル・SQL））。プロジェクトの「DB」の画面・チャットの右の欄・別ウィンドウで同じものを使い、
+ * DB クライアント（左に接続の一覧と木、右にタブ（テーブル・SQL））。プロジェクトの「DB」の画面・その別ウィンドウ・全 DB で同じものを使い、
  * 開いているタブと木の開き具合は置き場所（surface）ごとに覚える。worktree: SQLite のファイルを開く作業場所（null なら本体）。狭い所では左の一覧を隠し（左上のボタンで重ねて出す）、タブの上にパンくずを出す。
  * 表の変更は、入れ物が渡す未保存の登録簿の置き場所の名前（UnsavedSurfaceContext。なければ置き場所ごとの名前）で出す（入れ物が離れる前に聞く）。
  * inside: 全 DB の右（surface が all）で、全 DB の左で選んだ接続。渡せば左の一覧はその接続の中身だけにし、接続の一覧のホームも出さない（接続は全 DB の左に並ぶ）。

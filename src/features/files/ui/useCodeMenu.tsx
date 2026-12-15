@@ -19,17 +19,17 @@ interface CodeMenuSource {
 }
 
 /**
- * コードの行（`[data-quote-path]` の中。ファイルの中身の編集の部品・読むだけの表、右の欄の「変更」の差分）の右クリックのメニュー。
+ * コードの行（`[data-quote-path]` の中。ファイルの中身の編集の部品・読むだけの表、ツールパネル・別ウィンドウの「変更」「履歴」の差分）の右クリックのメニュー。
  * 編集の部品（Monaco）も自分のメニューは出さず、どこでもこのメニューにそろえる（ほかの右クリックと同じ見た目）。
  * 「AI に渡す」の渡し先（HandOffItems。選んでいれば、パスと行番号付きのコードの引用を新しいチャット・ほかのチャットなどへ。
- * 右の欄・別ウィンドウなら、このチャット・子チャットと「パスをこのチャットに追加」= dir からのフルパスも）と「クリップボード」の組
+ * ツールパネル・別ウィンドウなら、いま見ている / このチャット・子チャットと「パスを〜に追加」= dir からのフルパスも）と「クリップボード」の組
  * （ClipboardItems: 切り取り・コピー・パスを含めてコピー（行を選んでいれば `パス:12-14` と行のコード）・パスをコピー・貼り付け。切り取り・貼り付けは編集の部品だけ）
  */
 export function useCodeMenu({ projectId, dir }: { projectId: number; dir: string | undefined }): {
   onContextMenu: (e: MouseEvent<HTMLElement>) => void;
   element: ReactNode;
 } {
-  // 足す先のチャット（右の欄・別ウィンドウ）がなく、選んでもいなければ、渡し先が 1 つもない（visibleHandOffTargets）ので「AI に渡す」の組を出さない
+  // 足す先のチャット（ツールパネル・別ウィンドウ）がなく、選んでもいなければ、渡し先が 1 つもない（visibleHandOffTargets）ので「AI に渡す」の組を出さない
   const mainChat = useMainChat();
   const menu = useContextMenu<CodeMenuSource>();
   const shown = menu.menu;

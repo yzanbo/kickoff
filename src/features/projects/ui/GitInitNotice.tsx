@@ -28,7 +28,7 @@ export async function startProjectGit(projectId: number): Promise<boolean> {
 }
 
 /**
- * git で管理していないプロジェクトの案内（ファイル・変更・履歴のタブ、右の欄の「変更」）と「git の管理を始める」ボタン。
+ * git で管理していないプロジェクトの案内（ファイル・変更・履歴のタブ、変更の別ウィンドウ）と「git の管理を始める」ボタン。
  * 始めたら onStarted（Git の状態を取り直す）
  */
 export function GitInitNotice({ projectId, onStarted, className }: { projectId: number; onStarted: () => void; className?: string }) {

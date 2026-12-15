@@ -1,5 +1,5 @@
 // 「AI に渡す」の渡し先のうち、入力欄に足すもの（attachments の handOffTargets に contributes.ts で登録する）:
-// このチャット（右の欄・別ウィンドウの足す先のチャット）に追加 / 中のチャット（右の欄の中の子チャット・ノートのチャット）に追加 / それぞれにパスを追加 / ほかのチャットに追加（画面は移さない）
+// このチャット（右の欄・別ウィンドウ・ツールパネルの足す先のチャット）に追加 / 中のチャット（右の欄の中の子チャット・ノートのチャット）に追加 / それぞれにパスを追加 / ほかのチャットに追加（画面は移さない）
 import type { Chat } from "@shared/chat/types";
 import { captureOf, linkChat, type HandOffItem, type HandOffTarget } from "@/features/attachments/ui";
 import { chatTargetName, chatTitle, screenOfChat } from "@/features/chat/ui";
@@ -40,7 +40,7 @@ export const thisChatPathHandOff: HandOffTarget = {
   run: appendPath,
 };
 
-/** 右の欄の中の子チャット・ノートのチャットの中なら、そのチャット（呼び名は addTargetsOf） */
+/** 右の欄・ツールパネルの中の子チャット・ノートのチャットの中なら、そのチャット（呼び名は addTargetsOf） */
 export const innerChatHandOff: HandOffTarget = {
   id: "inner",
   order: 24,

@@ -1,9 +1,9 @@
 # DB クライアントの画面（`features/database/ui`）
 
-ツールパネルの「DB」・チャットの右の欄の DB のタブ・その別ウィンドウ・「全 DB」の画面と、⌘K の DB の節。
+ツールパネルの「DB」・その別ウィンドウ・「全 DB」の画面と、⌘K の DB の節。
 
 ## 地図
-- `client/`（殻 `DatabaseClient`。読むのは `LazyDatabaseClient`）・`state/`（`connectionsStore.ts`・`useDbClient`・`DbSurface`・`requestDbClient`）・`api.ts`（`dbApi`）
+- `client/`（殻 `DatabaseClient`。読むのは `LazyDatabaseClient`）・`state/`（`connectionsStore.ts`・`useDbClient`・`DbSurface`・`requestDbClient`・起動時の `chat-` 片付け `chatDbCleanupHost`）・`api.ts`（`dbApi`）
 - `connection/`・`tree/`・`table/`・`sql/`・`write/`・`er/`・`ai/`（state → write → connection → tree・ai → table → sql・er → client の向きに読む）
 - `allDb/`: 全 DB（欄は `all-<プロジェクト>`。右の木は選んだ接続だけ）
 - ⌘K の「DB のテーブル」「DB の接続」の節 `paletteSource.tsx`（計算 `dbPaletteModel.ts`。読む場所は ⌘⇧O と同じ `client/dbFindSources.ts`。既定の場所は ER 図・AI と同じ `@shared/database/defaultPath`）。頼み `dbConnection`・`dbTable` は `client/useDbOpenRequest.ts` が DB クライアントに渡す（AI の `open_tool_view` も同じ頼み。`dbConnectionAiItem`・`dbTableAiItem`）

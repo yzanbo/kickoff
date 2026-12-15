@@ -34,7 +34,7 @@ function popoutFileLinks(base: FileLinkSource, { chatId, projectId, worktree, no
   };
 }
 
-/** 別ウィンドウの変更・ファイルの枠: ファイルのリンクを別ウィンドウの開き方にし、右の欄と同じく開いたチャットを「メインのチャット」にする（SideScope） */
+/** 別ウィンドウの変更・ファイルの枠: ファイルのリンクを別ウィンドウの開き方にし、開いたチャットを「メインのチャット」にする（SideScope） */
 export function PopoutFilesFrame({ chatId, projectId, worktree, noDock, children }: { chatId: number; projectId: number; worktree?: string; noDock?: number; children: ReactNode }) {
   const { projectsById } = useProjects();
   const base = useFileLinks({ chatId, projectId, worktree, root: worktree ?? projectsById.get(projectId)?.repo_path }, "");
@@ -48,7 +48,7 @@ export function PopoutFilesFrame({ chatId, projectId, worktree, noDock, children
   );
 }
 
-/** 別ウィンドウの「ファイル」（チャットの画面の右の欄と同じ中身） */
+/** 別ウィンドウの「ファイル」（ファイルの編集・表示の画面） */
 export function FilePopoutPage({ route }: { route: Extract<PopoutRoute, { kind: "file" }> }) {
   // このウィンドウの ⌘K は、このファイルのプロジェクトと作業場所のものを探す
   useDeclareWindowPlace({ projectId: route.projectId, worktree: route.worktree ?? null });

@@ -16,7 +16,7 @@
 
 ## 決まり
 
-- 絞り込みと開いているものはプロジェクトごとに覚え、タブと右の欄で同じ値（`github:filters`・`github:selected`）。全 GitHub は別（place `"allGitHub"`。中の #番号もその右で開く `onSelectItem`）。
+- 絞り込みと開いているものはプロジェクトごとにツールパネルで覚える（`github:filters`・`github:selected`）。全 GitHub は別（place `"allGitHub"`。中の #番号もその右で開く `onSelectItem`）。
 - AI に渡すのは入力欄に入れるだけ。チップは外から来た中身（`uploadsApi.capture`）。選んだ文は引用にしてチップにしない。
 - 書くボタンは GitHub が許すときだけ出す（`viewer`・`can_*`）。マージはいつも確認し、見ていた `head_sha` で頼む。
 - ダイアログは `openNewIssue`・`openMergeDialog`（タブの外からも）。

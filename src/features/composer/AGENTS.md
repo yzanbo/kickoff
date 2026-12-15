@@ -4,14 +4,14 @@
 
 ## 地図
 - `ui/ChatComposerArea`: 上から 流れ → 作業中の知らせ → ピル → 定型文の列 → 送信待ち → 入力欄
-- `ui/Composer`（props 11。送る関数 `ComposerSend`・送れるか `composerModel`）・書く欄 `MessageField`（キーの順は `messageFieldModel`、キーは呼ぶ側の `keys`）
+- `ui/Composer`（props 11。`ComposerSend`・`composerModel`）・`MessageField`（`messageFieldModel`・`keys`）
 - キーの宣言 `ui/keys.ts`（書き直しの欄の queue・conversation・compact も読む）。案内のキーはいまのキーから作り、ないものは省く（土台の `keyHints`。送る・改行の案内は `useSendKeyHints`）
 - `ui/useChatSend`（`createChatSend` が `when`・`hold` を決める）・`sendModeOf`・`useEditHold`
-- 下書きの店 `chatComposerDraft`（新しいチャットは `newChatDrafts`）・`appendToDraft`・`caretInserter`・`focusComposer`
+- 下書き `chatComposerDraft`（新チャット `newChatDrafts`）・`appendToDraft`・`caretInserter`・`focusComposer`・`handOffTargets.ts`（`viewing` で「いま見ているチャットに追加」）
 - 差し込み `composerSlots`（`topRow`・右クリック・メーター・ピル・音声。`load` で渡し `loadComposerSlots` が描く前に読む）
 
 ## 決まり
-- 送り方は `useChatSend` 1 本。出どころ `handoff_from` は入力欄から送るもの（`submit`）だけで、定型文の「すぐ送る」は `sendOther`。
+- 送り方は `useChatSend` 1 本。`handoff_from` は `submit` だけ、定型文「すぐ送る」は `sendOther`。
 - 作業中の扱いは `composer:queue-mode`（`now` = いま / `later` = あとで）と ⌘Enter / ⇧⌘Enter。作業していなくて送信待ちが残るときは「すぐ送る / ためておく」。
 - 送信ボタンの右のボタン（`ComposerSend.sendMenu`。右クリックも同じ）は置く側が渡すほかの送り先（チャットの画面は「子チャット」）。確かめでやめたら `SendCancelled`（失敗を出さない）。送れない理由 `blocked` があればどれも送らない。
 - ピルの一覧は開いたときだけ呼ぶ関数で渡し、言葉は `ChipWord`・`.chip-detail`・`.chip-short-icon` の形（狭い所でアイコンと数だけ）。

@@ -5,28 +5,21 @@
 ## 地図
 - `screen/`: `ChatScreen` → 殻 `ChatShell` → 会話の欄 `ChatColumn`・操作 `createScreenActions`。見出しと「表示」は `display/`、キーは `keys.ts`・`chatHotkeys.ts`・`useReadControls`
 - `timeline/`・`streaming/`: 項目 `ui/timelineItems.ts`・種類の表 `rowKinds.tsx`・仮想スクロール `useTimelineWindow`・付いていき `useFollowBottom`・書きかけ `StreamingReply`・子のチップ `childCardHosts.ts`
-- `messages/`（引用 `quotable.ts`）・`tools/`（`toolText`・`toolRowViewOf`・出力の店 `commandOutputs.ts`）
+- `messages/`（`quotable.ts`・`SelectionAttach`・`selectionAttachModel.ts`）・`tools/`（`toolText`・`toolRowViewOf`・`commandOutputs.ts`）・`SideScope.tsx`（`SideScope`・`ToolPanelChatScope`）
 - `working/`・`background/`・`todo/`・`activity/`・`approvals/`・`promptList/`・`find/`・`rewind/`（失敗を直す `failedTurnOf`・`FileRestoreDialog`）・`plan/`（`planReadyOf`）
 
 ## 決まり
 - チャットの画面は `ChatScreen` 1 つ。置き場所の違いは `ChatHost` で受ける。店はチャットごとに 1 つ（読み込みと SSE は 1 回）。
-- 部品は要るチャンネルだけ `useSyncExternalStore` で読む。記録から作るものは持ち主の `defineChatSelector` で読み、記録の配列・流れ全体に効く値を項目の props で渡さない（作業中かは `TimelineBusyContext`）。
-- 途中の文は state・props に入れず店から読む（見えない間は rAF を回さない）。
-- 操作は持ち主ごとの API（`TimelineNav` など）で配る。props で中継せず DOM を探さない。移る処理は `reveal(ID)` を待ってから。
-- 行の文は `toolText()`（生の JSON を出さない）。上の機能の行は拡張点 `toolRowViews`（`Card` は閉じても出す）、発言の操作は `messageActions`。
-- 選択部分は「追加」（「添付」はファイル全体だけ）。引用は下書きの後ろに足す `appendToDraft`。
-- 見出しはドラッグ領域にしない。会話の文字は `--chat-fs-N`。
-- 承認の SQL・依頼は全文。質問は 1 問ずつ。拒否の理由は「その他」と同じ欄。書きかけは `approvalDraftStore` に残す。
+- 部品は要るチャンネルだけ `useSyncExternalStore` で読む（記録は `defineChatSelector`、作業中は `TimelineBusyContext` で props に渡さない）。
+- 途中の文は店から読む（不可視時は rAF を回さない）。操作は `TimelineNav` 等で配り、移動は `reveal(ID)` を待つ。
+- 行は `toolText()`。拡張点は `toolRowViews`（`Card` は閉じても出す）・`messageActions`。
+- 選択は「追加」、引用は `appendToDraft`。`ToolPanelChatScope`（`[data-tool-panel-scope]`。値だけ替える）が `ViewingChatContext` へ「いま見ているチャットに追加」。
+- ツールパネルのノートのチャット（`ChatHost.inToolPanel`）は `SideSelectionAttach` を `excludeNoteChat` で外し、自身の `SelectionAttach`（`selectionAttachButtons`）で 3 ボタン＋「ノート ▾」を出す。`useMessageMenu` は子チャットを隠し、`AddToChatItems` は「いま見ている／ノートのチャットに追加」。
+- 見出しはドラッグ領域にしない。文字は `--chat-fs-N`。承認の SQL は全文、質問は 1 問ずつ、拒否理由は `approvalDraftStore`。
 
 ## 落とし穴
-- `ChatScreen` と殻は記録を読まない（隠れている間も殻ごと描き直す）。`ChatColumn` は `Activity` の hidden で止め（ノートのチャット・別ウィンドウは除く）、`resting` で外す（作業中・`keepAlive` を除く。戻す値は `timelineView`）。
-- 項目は 1 つずつ `.timeline-row`（`content-visibility` の単位）。仮想スクロールの外は測った高さか見積もりの箱。選択中・ピントのある・書く欄のある行は残す。
-- 読み足しは読んだ範囲の頭の手前から（端だと慣性が止まる）。位置はスクロールアンカーに任せ、scrollTop 0 で前に増えたときだけ直す。
-- 付いていきは大きさの知らせで（`scrollHeight` を毎フレーム読まない）。上へ戻す操作は先に付いていきをやめる（`holdUp`）。
-- 途中の文を消すときは知らせずに世代を進め、記録の差し替えで `streamGen` を進める（確定と消えを 1 回で描く）。
-- 書きかけで補う印・HTML のタグは表示と同じ判定（`cjkFlanking`・`htmlAllowlist`）。
-- 動いているかは最後に届いた時刻（`stall.ts`）。中断は裏の作業も止まると確かめてから。
-- ToDo は会話が替わると番号が振り直るので前の分を締める。指示の一覧は `promptListOf` 1 回で作る。
-- 検索の印は描いた行だけに CSS Custom Highlight API で付ける（DOM を書き換えない）。正規表現はコアで流さない。
-- 区切りより前の行は `PastWorkplace`（そのときの作業場所から開く）。
+- `ChatScreen` と殻は記録を読まない（隠れても殻ごと描き直す）。`ChatColumn` は `Activity` の hidden で止め（ノート・別ウィンドウは除く）、`resting` で外す（作業中・`keepAlive` 除く。`timelineView`）。
+- `.timeline-row` が仮想スクロール単位（選択中・ピント・書く欄は残す）。読み足しは範囲の手前から、scrollTop 0 増加時のみ直す。
+- 付いていきは大きさの知らせで（上へ戻す時は先に `holdUp`）。消すときは世代、差し替えで `streamGen` を進める。
+- 動いているかは `stall.ts`。ToDo は会話替わりで締め、`promptListOf` 1 回。検索は Custom Highlight、区切りより前の行は `PastWorkplace`。
 - テスト: `ui/**/*.test.ts`（索引＋末尾は `chatLogDigest.test.ts`）。

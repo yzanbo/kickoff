@@ -1,4 +1,4 @@
-// 右の欄・別ウィンドウのコードの行（差分・ファイルの中身）で選んだ所を、パスと行番号付きの引用にする（選んだときのボタン SelectionAttach と右クリック useCodeMenu が読む）
+// ツールパネル・別ウィンドウのコードの行（差分・ファイルの中身）で選んだ所を、パスと行番号付きの引用にする（選んだときのボタン SelectionAttach と右クリック useCodeMenu が読む）
 import { quoteCode } from "@/features/chat/ui";
 import { focusedCodeSelection } from "@/foundation/ui/code/codeSelection";
 import { DIFF_ROW_ATTRS, diffCellOf } from "@/foundation/ui/diff/diffModel";
@@ -20,7 +20,7 @@ export function currentRange(): { selection: Selection; range: Range; element: E
 }
 
 /**
- * 選んでいる範囲が、root の中の 1 つのファイルのコードの行（右の欄・別ウィンドウの「変更」の差分・「ファイル」の中身。`[data-quote-path]` の中の
+ * 選んでいる範囲が、root の中の 1 つのファイルのコードの行（ツールパネル・別ウィンドウの「変更」の差分・「ファイル」の中身。`[data-quote-path]` の中の
  * `.diff-code[data-no]`。ファイルの中身を編集の部品で開いていれば、その部品で選んだ行）にあれば、その行と位置（パスと行番号付きでコードを引用する）。差分は、変更後の行を選んでいれば変更後の行だけ、なければ変更前の行を使う
  * （左右に並べた表では、行ごと選ばれて両側が入るため）。ファイルの中身の行には側がない
  */

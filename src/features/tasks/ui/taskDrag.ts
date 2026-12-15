@@ -7,7 +7,7 @@ import { taskDragOf, type TaskDragData } from "./refDropModel";
 
 export const TASK_DRAG = dragKind<TaskDragData>("application/x-kickoff-task", jsonCodec(taskDragOf));
 
-/** いま運んでいるタスク（ドラッグの間だけ出す空の状態の見出しに使う。ツールパネルと右の欄の一覧がどちらも読む。運んでいなければ null） */
+/** いま運んでいるタスク（ドラッグの間だけ出す空の状態の見出しに使う。ツールパネルの一覧が読む。運んでいなければ null） */
 const dragging = createCell<TaskDragData | null>(null);
 
 /**
