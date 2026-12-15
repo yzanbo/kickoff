@@ -30,6 +30,10 @@ export interface AttachContext {
   toggleWrap(): void;
   /** 検索の欄に渡すエディタ（外したら null） */
   showFind(editor: monaco.editor.IStandaloneCodeEditor | null): void;
+  /** 読むだけか（管理者の設定など。書き換え方を登録せず、保存キーも流さない） */
+  readOnly: boolean;
+  /** AI に渡す引用用の文を差し替える関数（秘密を伏せたい画面だけ渡す。コピーは元の文のまま） */
+  transformQuoteCode?: (code: string, fromLine: number, toLine: number) => string;
   /** 付け直す関数を入れる（テーマ・元の中身・記録が変わったとき。外したら null） */
   setRefresh(kind: "quickDiff" | "blame", refresh: (() => void) | null): void;
 }
@@ -116,7 +120,7 @@ let keyCommandCount = 0;
  * Monaco は登録したときのキーで受けるので、利用者がキーを変えたらキーの登録だけを付け直す
  */
 export const attachSaveKeys: EditorAttachment = (editor, _model, ctx) => {
-  const own: EditorKeyActions = { save: () => ctx.save(editor.getValue()), toggleWrap: () => ctx.toggleWrap() };
+  const own: EditorKeyActions = { save: () => { if (!ctx.readOnly) ctx.save(editor.getValue()); }, toggleWrap: () => ctx.toggleWrap() };
   keyActions.set(ctx.host, own);
   // ピントのあるエディタ（検索の欄・差分の左も入れ物の中。見つからなければこのエディタ）
   const focused = () => keyActions.get(document.activeElement?.closest(".code-editor") ?? ctx.host) ?? own;
@@ -151,10 +155,10 @@ export const attachKeyPlaces: EditorAttachment = (_editor, _model, ctx) => dispo
 
 /** 選んでいる所の読み方と書き換え方を入れ物に登録する（選んだ行をチャットに足す・右クリックの切り取りと貼り付け。codeSelection.ts） */
 export const attachSelection: EditorAttachment = (editor, _model, ctx) => {
-  const unread = registerCodeSelection(ctx.host, () => readSelection(editor));
-  const unedit = registerCodeEdit(ctx.host, (text) => replaceSelections(editor, text));
+  const unread = registerCodeSelection(ctx.host, () => readSelection(editor, ctx.transformQuoteCode));
+  const unedit = ctx.readOnly ? null : registerCodeEdit(ctx.host, (text) => replaceSelections(editor, text));
   return disposable(() => {
-    unedit();
+    unedit?.();
     unread();
   });
 };
@@ -202,7 +206,10 @@ export function quickDiffDecorations(hunks: QuickDiffHunk[]): monaco.editor.IMod
 }
 
 /** 選んでいる所（行・文・画面の位置。選んでいなければ null） */
-export function readSelection(editor: monaco.editor.ICodeEditor): CodeSelection | null {
+export function readSelection(
+  editor: monaco.editor.ICodeEditor,
+  transformQuoteCode?: (code: string, fromLine: number, toLine: number) => string,
+): CodeSelection | null {
   const model = editor.getModel();
   const selection = editor.getSelection();
   const node = editor.getDomNode();
@@ -215,11 +222,13 @@ export function readSelection(editor: monaco.editor.ICodeEditor): CodeSelection 
   const start = editor.getScrolledVisiblePosition(selection.getStartPosition());
   const end = editor.getScrolledVisiblePosition(selection.getEndPosition());
   const left = Math.min(start?.left ?? 0, end?.left ?? 0);
+  const code = model.getValueInRange({ startLineNumber: from, startColumn: 1, endLineNumber: to, endColumn: model.getLineMaxColumn(to) });
   return {
     from,
     to,
     text: model.getValueInRange(selection),
-    code: model.getValueInRange({ startLineNumber: from, startColumn: 1, endLineNumber: to, endColumn: model.getLineMaxColumn(to) }),
+    code,
+    ...(transformQuoteCode ? { aiCode: transformQuoteCode(code, from, to) } : {}),
     // 選び始めが上へ隠れていれば、部品の上の端に出す
     rect: { left: box.left + left, top: box.top + Math.max(0, Math.min(start?.top ?? 0, box.height)), width: Math.abs((end?.left ?? left) - (start?.left ?? left)) },
   };

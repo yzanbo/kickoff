@@ -1,4 +1,5 @@
 [
+  "ai_config_changed",
   "ai_notice",
   "approval",
   "approval_resolved",

@@ -16,6 +16,8 @@ export type UserViewTab = (
   | { kind: "new_chat" }
   | { kind: "subagent"; title: string }
   | { kind: "editor"; path: string; worktree: string | null; line: number | null; selection: UserViewSelection | null }
+  /** AI の設定のタブ（パス・範囲・行・選択位置だけ。中身は渡さない） */
+  | { kind: "ai_config"; path: string | null; scope: "managed" | "project" | "user" | null; line: number | null; selection: UserViewSelection | null }
   | { kind: "changes"; worktree: string | null; focus: string | null }
   | { kind: "note"; path: string; selected_text: string | null }
   /** AI に見せないノート（名前・選んだ文は名前にも中身が出ることがあるので持たない。AI には開いていることだけを返す） */

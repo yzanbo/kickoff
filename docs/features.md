@@ -79,7 +79,7 @@
 | LST-009 | 行の 1 行 / 2 行・見出しの色を選ぶ | sidebar | M |
 | LST-010 | チャットの行で開き状態と経過時間を見る | sidebar | M |
 | LST-011 | アーカイブ済みを出す・ドラッグでアーカイブ | sidebar | M |
-| LST-084 | 上の新しいチャット・「全」の行・検索を行ごとに切り替える（右クリック・設定）。すべて隠すと区切り線も消え、設定から戻せる。検索は ⌘K でも開く | sidebar | T:allViewRowsModel,router,M |
+| LST-084 | 上部 3 行の表示（右クリック・設定）。全行を隠すと区切り線も消え、検索は ⌘K でも開く | sidebar | T:allViewRowsModel,router,M |
 | LST-012 | 要対応のチャットを上にまとめて出す | sidebar | M |
 | LST-013 | ビューのタブで見え方を切り替える | sidebar | M |
 | LST-014 | 見え方を調整してビューに保存する | sidebar | M |
@@ -588,6 +588,15 @@
 | CODE-015 | 含める・除くファイルを指定する | files | M |
 | CODE-016 | 検索結果を置き換える | files | M |
 
+### AI の設定
+| ID | 機能 | 持ち主 | 確かめ方 |
+|---|---|---|---|
+| CODE-053 | ツールパネルの「AI の設定」に各 AI の管理者・このプロジェクト・すべてのプロジェクトの設定を表と実物から並べる（共通にも出す・Mac だけ） | aiConfig | T:aiConfig/core/scan,aiConfig/ui/aiConfigModel,M |
+| CODE-054 | AI の設定を開いて保存する（形式の誤りを保存前に知らせる・CLI が書くファイルは変えた所だけ重ねる・いつ効くかを知らせる） | aiConfig | T:aiConfig/core/merge,aiConfig/core/routes,aiConfig/ui/validateSyntax,M |
+| CODE-055 | すべてのプロジェクト・管理者の分の秘密の値を名前と値の形で伏せて出し、押したとき・カーソルがあるときだけ見せる（AI に渡す道は伏せ字・コピーは本物） | aiConfig | T:shared/aiConfig/secrets,aiConfig/ui/secretMaskModel,codePick,M |
+| CODE-056 | 保存と削除の前の中身を AI の読めない置き場に残し（20 件・30 日・初めの中身）、違いを見て戻せる（このプロジェクトの削除はゴミ箱・リンクはリンクだけ消す） | aiConfig | T:aiConfig/core/snapshots,aiConfig/core/routes,aiConfig/ui/aiConfigModel,M |
+| CODE-057 | 外からの変更を見張って反映し、信頼の確かめ・AI のツール `open_ai_config` から AI の設定のタブで開く | aiConfig | T:aiConfig/core/routes,aiConfig/ui/viewDescriber,trustFileOpener,M |
+
 ### 変更とコミット・右の欄
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
@@ -800,6 +809,7 @@
 | AIT-017 | ツールの呼び出しを文で見せる | chat | T:toolText |
 | AIT-018 | 返答に図を描く・描き直す | visuals | T:visuals/aiVisual,shared/visuals/aiVisual |
 | AIT-019 | いまのショートカットを読む | settings | T:shortcuts,routes.shortcuts |
+| AIT-020 | AI の設定のファイルをツールパネルのタブで開く（`open_ai_config`・開くだけ） | aiConfig | T:aiConfig/core/routes |
 
 ## MOB スマホ連携
 

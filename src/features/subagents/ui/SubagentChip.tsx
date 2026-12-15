@@ -5,10 +5,13 @@ import type { ModelOption } from "@shared/ai/types";
 import { subagentRunSpec } from "@shared/ai/runSpec";
 import { subagentTypeOf, type SubagentEntry } from "@shared/chat/subagents";
 import { subagentState, type SubagentState } from "@shared/chat/subagentState";
+import { DISPLAY_SECTION_NAME } from "@shared/settings/settingsNames";
 import { confirm } from "@/foundation/ui/kit/ask";
+import { confirmUnlessSkipped } from "@/foundation/ui/kit/confirmUnlessSkipped";
 import { formatTokens } from "@/foundation/ui/lib/format";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { TICK_ACTIVITY, useTicker } from "@/foundation/ui/hooks/useTicker";
+import { readSetting } from "@/foundation/ui/storage";
 import { storage } from "./storage";
 import { ClaudeMark, modelDisplayName, RunSpecEffort } from "@/features/ai/ui";
 import { SubagentStatusText } from "./SubagentStatusText";
@@ -40,7 +43,8 @@ export function SubagentChip({ entries, chat, busy, models }: { entries: Subagen
   // 最後の動きの表示を進める（開いている間だけ）
   useTicker(popover.open ? TICK_ACTIVITY : null);
   // アーカイブしたサブエージェント（チャットごとに覚える。一覧と件数から外す）
-  const [archivedKeys, saveArchived] = useSetting(storage.settings.archived(chat.id));
+  const archivedSetting = storage.settings.archived(chat.id);
+  const [archivedKeys, saveArchived] = useSetting(archivedSetting);
   const archived = useMemo(() => new Set(archivedKeys), [archivedKeys]);
   // 色はカード・動きと同じ（隠したものも含めた一覧全体の、起動した順）
   const hues = useMemo(() => agentHues(entries), [entries]);
@@ -65,19 +69,23 @@ export function SubagentChip({ entries, chat, busy, models }: { entries: Subagen
   const awaiting = count((st) => st.detail === "awaiting");
   const undelivered = count((st) => st.detail === "undelivered");
 
-  // アーカイブ・戻すは、どこから押しても必ず確かめる
+  // 確かめを待つ間に別のペインで同じ一覧が変わることがあるので、保存直前の値に反映する
   const archive = async (keys: string[]) => {
-    const ok = await confirm({
-      title: keys.length === 1 ? "このサブエージェントをアーカイブしますか？" : `完了した ${keys.length} 件のサブエージェントをアーカイブしますか？`,
-      message: "一覧から隠れます。いちばん下の「アーカイブ済み」を開くと出し、戻せます。",
-      confirmLabel: "アーカイブ",
-    });
-    if (ok) saveArchived([...new Set([...archived, ...keys])]);
+    const ok = await confirmUnlessSkipped(
+      storage.settings.confirmArchive,
+      {
+        title: keys.length === 1 ? "このサブエージェントをアーカイブしますか？" : `完了した ${keys.length} 件のサブエージェントをアーカイブしますか？`,
+        message: "一覧から隠れます。いちばん下の「アーカイブ済み」を開くと出し、戻せます。",
+        confirmLabel: "アーカイブ",
+      },
+      { label: "次回から確認しない", backIn: DISPLAY_SECTION_NAME.label },
+    );
+    if (ok) saveArchived([...new Set([...readSetting(archivedSetting), ...keys])]);
   };
   const restore = async (key: string) => {
     const ok = await confirm({ title: "このサブエージェントを一覧に戻しますか？", message: "アーカイブから戻し、一覧に、また出るようになります。", confirmLabel: "戻す" });
     if (!ok) return;
-    saveArchived(archivedKeys.filter((k) => k !== key));
+    saveArchived(readSetting(archivedSetting).filter((k) => k !== key));
   };
 
   const rowOf = (s: SubagentEntry, isArchived: boolean, depth = 0): AgentListRow => {

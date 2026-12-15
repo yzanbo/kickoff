@@ -90,8 +90,19 @@ export function trashProjectFile<T>(repo: string, file: string, trash: (target: 
  * ファイルを保存する（いまあるファイルだけ）。baseHash は開いたときの指紋で、いまの中身と違えば上書きせずに
  * 409 にする（開いたあとで、ほかで（エージェントなどが）変えていた。エージェントの作業を消さないため）。null なら確かめずに上書きする
  */
-export function writeProjectFile(repo: string, file: string, content: string, baseHash: string | null): Promise<SavedFile> {
-  return workplaceFiles(repo).write(file, content, baseHash);
+export function writeProjectFile(
+  repo: string,
+  file: string,
+  content: string,
+  baseHash: string | null,
+  beforeWrite?: () => Promise<void> | void,
+): Promise<SavedFile> {
+  return workplaceFiles(repo).write(
+    file,
+    content,
+    baseHash,
+    beforeWrite ? { beforeWrite: async () => { await beforeWrite(); } } : {},
+  );
 }
 
 /**

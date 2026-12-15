@@ -1,7 +1,10 @@
+import { useEffect } from "react";
 import type { Project } from "@shared/projects/types";
 import { isCommonProject } from "@shared/projects/kinds";
 import { projectSettingsSections, SettingsShown, useSettingsFocus } from "@/features/settings/ui";
+import { useLatest } from "@/foundation/ui/hooks/useLatest";
 import { TabbedDialog } from "@/foundation/ui/kit/TabbedDialog";
+import { onAppDialogCloseRequested } from "@/foundation/ui/shell/points";
 import { EditedProjectContext } from "./editedProject";
 
 /**
@@ -14,6 +17,15 @@ export function ProjectEditDialog({ project, initial, focus, onClose }: { projec
   const common = isCommonProject(project);
   const sections = projectSettingsSections(common);
   const focusOf = useSettingsFocus(focus, initial);
+  const onCloseRef = useLatest(onClose);
+  // 歯車・右クリック等から直接開いたときも、外からの閉じる頼み（信頼のファイルを開く等）で閉じる
+  useEffect(
+    () =>
+      onAppDialogCloseRequested((id) => {
+        if (id === "projectSettings") onCloseRef.current();
+      }),
+    [onCloseRef],
+  );
   return (
     <EditedProjectContext.Provider value={project}>
       <TabbedDialog
