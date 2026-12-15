@@ -58,7 +58,7 @@ export function stoppedMcpOverrides(tables: Record<string, Record<string, JsonVa
  * Kickoff はリポジトリに AI の設定の置き場（.codex など）があれば、利用者が信頼したプロジェクトでだけ AI を動かすので、いつも信頼する
  * （リポジトリの .codex/ も読む。まだ答えていない・使わないにした MCP は stoppedMcpOverrides で止める）。パスに「.」が入っても区切らないよう入れ子で渡す
  */
-const trustedFolder = (cwd: string): Record<string, JsonValue> => ({ projects: { [cwd]: { trust_level: "trusted" } } });
+export const trustedFolder = (cwd: string): Record<string, JsonValue> => ({ projects: { [cwd]: { trust_level: "trusted" } } });
 
 /**
  * 会話を写す thread/fork の上書き。写すときも新しいスレッドが作業場所の設定を読み、MCP サーバーを起動するので、作業と同じく止める MCP を止め

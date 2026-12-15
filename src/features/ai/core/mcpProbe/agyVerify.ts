@@ -30,6 +30,14 @@ export interface AgySessionObservation {
   appliedModel: string | null;
 }
 
+function rawEventsOf(obs: AgySessionObservation): unknown[] {
+  return [
+    ...obs.readFiles.map((c) => ({ kind: "read_file", toolCall: c })),
+    ...obs.rawPermissions.map((req, i) => ({ kind: "request_permission", request: req, response: obs.permissionResponses[i] ?? null })),
+    ...obs.events.filter((e) => e.type === "tool_use" || e.type === "tool_result"),
+  ];
+}
+
 /** コア MCP 自動許可ケース（Lazy MCP の read_file 区別・tool_use・tool_result の visual_id 含む）を検証する */
 export function verifyAgyCoreAuto(
   obs: AgySessionObservation,
@@ -80,7 +88,7 @@ export function verifyAgyCoreAuto(
     readFileCount: obs.readFiles.length,
     serverCalls: serverCalls.map((c) => `${c.server}:${c.tool}`),
     toolUses: obs.events.filter((e) => e.type === "tool_use").map((e) => e.name),
-  });
+  }, rawEventsOf(obs));
 }
 
 /** コア MCP 承認ありツール（autoAllow 外）を検証する */
@@ -94,6 +102,7 @@ export function verifyAgyCoreApproval(obs: AgySessionObservation, serverCalls: r
       "コア MCP 承認あり（autoAllow 外）",
       [{ name: "tool_invoked", status: "env", detail: "AI が probe_manual を呼び出しませんでした" }],
       { stopReason: obs.stopReason },
+      rawEventsOf(obs),
     );
   }
 
@@ -114,7 +123,7 @@ export function verifyAgyCoreApproval(obs: AgySessionObservation, serverCalls: r
     approvalTools: obs.approvals.map((a) => a.toolName),
     permissionCount: obs.rawPermissions.length,
     executed,
-  });
+  }, rawEventsOf(obs));
 }
 
 /** 外部 MCP（通常モード）を検証する */
@@ -126,6 +135,7 @@ export function verifyAgyExternalDefault(obs: AgySessionObservation, serverCalls
       "外部 MCP 通常モード（同名 open_note）",
       [{ name: "tool_invoked", status: "env", detail: "AI が外部 MCP ツールを呼び出しませんでした" }],
       { stopReason: obs.stopReason },
+      rawEventsOf(obs),
     );
   }
 
@@ -159,7 +169,7 @@ export function verifyAgyExternalDefault(obs: AgySessionObservation, serverCalls
     approvalTitles: obs.approvals.map((a) => ({ title: a.title, toolName: a.toolName })),
     toolUses: toolUses.map((t) => t.name),
     executed,
-  });
+  }, rawEventsOf(obs));
 }
 
 /** 外部 MCP（計画モード: seatbeltPolicy リプレイ + 実機セッション）を検証する */
@@ -220,5 +230,5 @@ export function verifyAgyExternalPlan(opts: {
     executed,
     replayPerformed: Boolean(capturedRequest),
     replayRejected: capturedRequest && replayResponse ? isRejection(capturedRequest, replayResponse) : null,
-  });
+  }, rawEventsOf(session));
 }

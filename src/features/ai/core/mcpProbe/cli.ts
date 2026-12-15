@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { runAgyProbe } from "./agy";
+import { runCodexProbe } from "./codex";
 import { buildJsonReport, classifyEnvError, exitCodeFor, formatReport } from "./report";
 import { startProbeServer, type ProbeServer } from "./server";
 import {
@@ -130,7 +131,7 @@ function unimplementedRunner(provider: ProbeTarget): ProbeRunner {
 
 const DEFAULT_RUNNERS: Record<ProbeTarget, ProbeRunner> = {
   agy: runAgyProbe,
-  codex: unimplementedRunner("codex"),
+  codex: runCodexProbe,
   claude: unimplementedRunner("claude"),
 };
 
