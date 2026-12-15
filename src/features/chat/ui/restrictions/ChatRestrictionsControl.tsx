@@ -53,8 +53,16 @@ export function ChatRestrictionsControl({
 }: ChatRestrictionsControlProps) {
   const anchor = useRef<HTMLButtonElement>(null);
   const busyRef = useRef(false);
+  const mountedRef = useRef(true);
   const [confirming, setConfirming] = useState(false);
   const close = useEffectEvent(() => onOpenChange(false));
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   // ポップオーバーを開いている最中に作業中・アーカイブ済み等の変更不可状態へ移ったら自動で閉じる
   useEffect(() => {
@@ -64,9 +72,9 @@ export function ChatRestrictionsControl({
   const disabled = disabledReason !== null;
   const view = restrictionButtonView({ sandboxEnabled, editScopeEnabled, disabledReason });
   const sandboxState = sandboxCheckState({ provider, effectiveSandbox: sandboxEnabled, permissionMode });
-  const latest = useLatest({ disabled, sandboxDisabled: sandboxState.disabled, onChange });
+  const latest = useLatest({ disabled, open, sandboxDisabled: sandboxState.disabled, onChange });
 
-  // 再レンダー前の連打による二重確認・二重送信を ref で同期ガードし、確認後に最新状態が変更不可へ移っていたら中断する
+  // 再レンダー前の連打による二重確認・二重送信を ref で同期ガードし、確認後に閉じ・アンマウント・変更不可へ移っていたら中断する
   const toggle = (kind: "sandbox" | "editScope", next: boolean) => {
     if (busyRef.current || disabled || saving || confirming) return;
     busyRef.current = true;
@@ -74,10 +82,12 @@ export function ChatRestrictionsControl({
     const run = async () => {
       if (!next) {
         setConfirming(true);
-        const ok = await confirm(confirmDisableRestriction(kind, draft)).finally(() => setConfirming(false));
+        const ok = await confirm(confirmDisableRestriction(kind, draft)).finally(() => {
+          if (mountedRef.current) setConfirming(false);
+        });
         if (!ok) return;
         const cur = latest.current;
-        if (cur.disabled || (kind === "sandbox" && cur.sandboxDisabled)) return;
+        if (!mountedRef.current || !cur.open || cur.disabled || (kind === "sandbox" && cur.sandboxDisabled)) return;
         await cur.onChange(patch);
         return;
       }
@@ -156,7 +166,11 @@ export function useChatRestrictionsControl({
   busy: boolean;
   permissionMode: PermissionMode;
 }) {
-  const [open, setOpen] = useState(false);
+  const chatId = chat?.id ?? null;
+  const [openState, setOpenState] = useState<{ chatId: number | null; open: boolean }>({ chatId, open: false });
+  const open = openState.chatId === chatId ? openState.open : false;
+  if (openState.chatId !== chatId) setOpenState({ chatId, open: false });
+  const setOpen = (next: boolean) => setOpenState({ chatId, open: next });
   const [saving, setSaving] = useState(false);
   const noticeId = useId();
   if (!chat) return null;
@@ -179,7 +193,7 @@ export function useChatRestrictionsControl({
     disabledReason,
     noticeId,
     open,
-    openPopover: disabledReason === null ? () => setOpen((o) => !o) : undefined,
+    openPopover: disabledReason === null ? () => setOpenState((prev) => ({ chatId, open: prev.chatId === chatId ? !prev.open : true })) : undefined,
     barFitKey: `${effective.sandboxEnabled ? 1 : 0}${effective.editScopeEnabled ? 1 : 0}`,
     controlProps: {
       provider: chat.provider,
