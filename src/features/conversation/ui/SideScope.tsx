@@ -32,7 +32,7 @@ export function ToolPanelChatScope({ viewingChatId, children }: { viewingChatId:
     <MainChatContext.Provider value={viewingChatId}>
       <ViewingChatContext.Provider value={viewingChatId}>
         {children}
-        {viewingChatId !== null && <SideSelectionAttach mainChatId={viewingChatId} container={toolPanelScopeContainer} />}
+        {viewingChatId !== null && <SideSelectionAttach mainChatId={viewingChatId} container={toolPanelScopeContainer} excludeNoteChat />}
       </ViewingChatContext.Provider>
     </MainChatContext.Provider>
   );

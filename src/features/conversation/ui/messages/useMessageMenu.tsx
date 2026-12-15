@@ -81,7 +81,7 @@ export function useQuoteMenu(extra?: ReactNode) {
           </MenuItem>
         )}
         {extra}
-        {screen && (
+        {screen && !screen.host.inToolPanel && (
           <>
             <div className="menu-separator" role="separator" />
             {/* 選んだ文（なければ項目の全体）を引用して、このチャットの作業を止めずに横で聞く */}

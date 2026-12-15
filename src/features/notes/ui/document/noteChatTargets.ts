@@ -3,17 +3,14 @@
 import type { MutableRefObject } from "react";
 import type { Attachment } from "@shared/chat/types";
 import { lineLocation } from "@/foundation/ui/lib/pathCopy";
-import { alert, choose, reportFailure } from "@/foundation/ui/kit/ask";
+import { alert, reportFailure } from "@/foundation/ui/kit/ask";
 import { chatTargetName, knownChat } from "@/features/chat/ui";
 import { attachNoteToChat } from "@/features/notes/ui/links/attachNote";
 import { noteQuote } from "./noteAttachment";
 import type { NoteChatHandle } from "@/features/notes/ui/chat/NoteChat";
 import type { NoteChatTarget, NoteChatTargets, NoteNewChat } from "./useNoteEditMenu";
 import { notesApi } from "@/features/notes/ui/api";
-import { openSeededChat } from "@/features/chatPanel/ui";
-import { viewedUserProject } from "@/features/notes/ui/commonNotes";
-import { isCommonProjectId } from "@/features/projects/ui";
-import { noteChatStartChoices, noteChatStartOf } from "./noteChatStartModel";
+import { startNoteNewChat } from "@/features/notes/ui/noteChatStart";
 import type { NoteArea } from "@shared/notes/areas";
 import { noteSharesWithAi } from "./viewers/noteViewerModel";
 
@@ -74,18 +71,7 @@ export function useNoteChatTargets({
     addQuote: (quote) => toNoteChat(quote),
     addPath: () => toNoteChat(file),
   };
-  const startIn = (chatProject: number, quote: string) => openSeededChat(chatProject, { kind: "main" }, { text: quote });
-  const startQuote = (quote: string) => {
-    const start = noteChatStartOf({ noteProjectId: projectId, commonNote: isCommonProjectId(projectId), viewing: viewedUserProject() });
-    if (start.kind === "open") return startIn(start.projectId, quote);
-    void choose({
-      title: "新しいチャットをどこで始めますか",
-      message: "選んだ文を入れた新しいチャットを開きます。送る前に、入力欄の上の作成先で選び直すこともできます。",
-      choices: noteChatStartChoices(start.viewing.name),
-    }).then((picked) => {
-      if (picked) startIn(picked.value === "viewing" ? start.viewing.id : start.common, quote);
-    });
-  };
+  const startQuote = (quote: string) => startNoteNewChat(projectId, { text: quote });
   const newChat: NoteNewChat = {
     start: (selection, lines) => {
       if (selection.trim()) startQuote(quoteOf(selection, lines));

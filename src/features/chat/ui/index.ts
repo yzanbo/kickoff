@@ -13,7 +13,7 @@ export { chatsApi } from "./api/chats";
 export { turnsApi } from "./api/turns";
 export { approvalsApi } from "./api/approvals";
 export { readApprovals, subscribeApprovals, useApprovals } from "./store/approvals";
-export { chatRoleOf, type ChatHost, type NewChatPlace, type NewChatSeed, type SidePanelHandle, type SidePanelPort } from "./screen/chatHost";
+export { chatRoleOf, type ChatHost, type ChatRole, type NewChatPlace, type NewChatSeed, type SidePanelHandle, type SidePanelPort } from "./screen/chatHost";
 export { NewChatItem, NewChatPlaceBadges, useNewChatPlace } from "./open/NewChatItem";
 export { askInNewChatOf, ChatScreenContext, useChatScreen, useOptionalChatScreen, type ChatScreenValue } from "./screen/chatScreen";
 export { activeChatScreen, isScreenShown, lastPressedElement, lastPressedScreen, screenAt, screenOfChat, shownChatIds, useRegisterScreen, type ScreenPorts } from "./screen/chatScreens";

@@ -56,6 +56,8 @@ export interface ChatHost {
   readonly beforeSend?: () => Promise<void>;
   /** ピルの列と送信待ちを画面の外に描く先（ノートのチャット） */
   readonly chipsPortal?: ChipsPortal | null;
+  /** ツールパネル（その別ウィンドウ・画面だけの別ウィンドウを含む）の中のチャットか（子チャットを作る入口を隠し、ボタンと右クリックの言葉を替える） */
+  readonly inToolPanel?: boolean;
   /** 足す先のチャット（右の欄・別ウィンドウの中ならその右の欄を持つ / 開いたチャット。ほかは null で、外の MainChatContext を使う） */
   readonly mainChatId: number | null;
 }

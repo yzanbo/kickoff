@@ -34,10 +34,11 @@ test("ToolPanelChatScope: 真ん中がチャットのときだけ値を入れ、
   // 選んだときの浮かぶボタン（SideSelectionAttach）はチャットを見ているときだけ描き、ツールパネルの枠を範囲にする
   assert.equal(innerNull.props.children[1], false);
   const attach = innerChat.props.children[1];
-  assert.ok(isValidElement<{ mainChatId: number; container: () => Element | null }>(attach));
+  assert.ok(isValidElement<{ mainChatId: number; container: () => Element | null; excludeNoteChat?: boolean }>(attach));
   assert.equal(attach.type, SideSelectionAttach);
   assert.equal(attach.props.mainChatId, 42);
   assert.equal(attach.props.container, toolPanelScopeContainer);
+  assert.equal(attach.props.excludeNoteChat, true);
 });
 
 test("toolPanelScopeContainer: 範囲はツールパネルの枠だけで、外のコードを選んでも拾わない", () => {
