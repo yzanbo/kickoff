@@ -5,12 +5,15 @@ import { useChatFileLinks } from "@/features/chat/ui";
 import { WorkplaceProvider } from "@/foundation/ui/workplace/workplaceContext";
 import { FileView } from "./FileView";
 import { useFilesGitStatus } from "./filesGit";
-import { useProjects } from "@/features/projects/ui";
+import { resolveSideEditorOpener } from "./links/linkPlace";
+import { useIsCommonProject, useProjects } from "@/features/projects/ui";
 
 interface Props {
   projectId: number;
   /** チャットの作業場所のワークツリーのフォルダ（本体ならなし） */
   worktree?: string;
+  /** 共通のチャットから開いた別ウィンドウか（ツールパネルのファイルへ開くボタンを出さない） */
+  noDock?: number;
   /** 作業場所からの相対パス */
   path: string;
   /** 目立たせる行 */
@@ -30,14 +33,15 @@ export function SideFileView(props: Props) {
   );
 }
 
-function SideFileBody({ projectId, worktree, path, line }: Props) {
+function SideFileBody({ projectId, worktree, noDock, path, line }: Props) {
   const { projectsById } = useProjects();
+  const common = useIsCommonProject(projectId);
   const git = useFilesGitStatus({ projectId, worktree: worktree ?? null }, false);
   const links = useChatFileLinks();
   const changed = git.changeOf(path) !== null;
   const ref = { path, ...(line ? { line } : {}) };
-  // 共通のチャットにはファイルの画面がない（links.openInEditor が null）
-  const openInEditor = links ? links.openInEditor : () => open({ kind: "file", projectId, ...ref, worktree });
+  // 共通のチャット（noDock）にはファイルの画面がない（リンク読込中もフォールバックを出さない）
+  const openInEditor = resolveSideEditorOpener({ links, common, noDock, fallback: (target) => open({ kind: "file", projectId, ...target, worktree }) });
   const repoPath = projectsById.get(projectId)?.repo_path ?? "";
   return (
     <div className="side-file">

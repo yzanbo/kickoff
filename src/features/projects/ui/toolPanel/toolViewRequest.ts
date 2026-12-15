@@ -27,8 +27,12 @@ export type ToolViewOpenRequest = { [K in keyof ToolViewOpenRequestMap]: { kind:
 /** 「ファイル」でファイルを開く頼み（⌘K の行と open({ kind: "file" }) で同じ。worktree はファイルのある作業場所のワークツリーで、本体なら null） */
 export const fileRequest = (path: string, worktree: string | null, line?: number): ToolViewOpenRequest => ({ kind: "file", path, ...(line ? { line } : {}), ...(worktree ? { worktree } : {}) });
 
-/** 「変更」でそのファイルの変更を選ぶ頼み（チャット・AI の open_diff・⌘K・別ウィンドウの「ツールパネルに戻す」で同じ。worktree は本体なら null） */
-export const changeRequest = (path: string, worktree: string | null): ToolViewOpenRequest => ({ kind: "change", path, ...(worktree ? { worktree } : {}) });
+/**
+ * 「変更」をその作業場所で開く頼み（path があればそのファイルを選び、なければ作業場所だけ切り替える）。
+ * worktree がない（本体）ときも { kind: "workplace" } を返し、ツールパネルが別のワークツリーを表示中なら本体へ戻す
+ */
+export const changesRequest = (path: string | null | undefined, worktree: string | null | undefined): ToolViewOpenRequest =>
+  path ? { kind: "change", path, ...(worktree ? { worktree } : {}) } : { kind: "workplace", ...(worktree ? { worktree } : {}) };
 
 /** 「履歴」でコミットを選ぶ頼み（⌘K の行と AI の open_commit で同じ。worktree は作業場所のワークツリーで、本体なら null） */
 export const commitRequest = (hash: string, path: string | null, worktree: string | null): ToolViewOpenRequest => ({ kind: "commit", hash, path, ...(worktree ? { worktree } : {}) });

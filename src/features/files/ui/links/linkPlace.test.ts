@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { fileLinkPlaceOf, fileMenuPlaces } from "./linkPlace";
+import { fileLinkPlaceOf, fileMenuPlaces, resolveSideEditorOpener } from "./linkPlace";
 
 test("fileLinkPlaceOf: プロジェクトのチャットは設定に従う（ツールパネル / 別ウィンドウ）", () => {
   assert.equal(fileLinkPlaceOf({ setting: "toolPanel", toolPanelFiles: true, canWindow: true }), "toolPanel");
@@ -29,4 +29,15 @@ test("fileMenuPlaces: ツールパネルのファイルで開く・別ウィン�
   assert.deepEqual(fileMenuPlaces({ toolPanelFiles: true, canWindow: false }), ["toolPanel"]);
   assert.deepEqual(fileMenuPlaces({ toolPanelFiles: false, canWindow: true }), ["window"]);
   assert.deepEqual(fileMenuPlaces({ toolPanelFiles: false, canWindow: false }), []);
+});
+
+test("resolveSideEditorOpener: 共通チャットまたは noDock ではリンク読込中でもフォールバックを出さない", () => {
+  const fromLinks = () => {};
+  const fallback = () => {};
+  assert.equal(resolveSideEditorOpener({ links: { openInEditor: fromLinks }, common: false, fallback }), fromLinks);
+  assert.equal(resolveSideEditorOpener({ links: undefined, common: false, fallback }), fallback);
+  assert.equal(resolveSideEditorOpener({ links: { openInEditor: null }, common: false, fallback }), null);
+  assert.equal(resolveSideEditorOpener({ links: undefined, common: true, fallback }), null);
+  assert.equal(resolveSideEditorOpener({ links: undefined, common: false, noDock: 1, fallback }), null);
+  assert.equal(resolveSideEditorOpener({ links: { openInEditor: fromLinks }, common: false, noDock: 1, fallback }), null);
 });

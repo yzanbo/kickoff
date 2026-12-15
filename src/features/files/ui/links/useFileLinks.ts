@@ -6,7 +6,7 @@ import { open } from "@/foundation/ui/navigation/open";
 import { canPopout, openPopout } from "@/foundation/ui/navigation/popout";
 import { filesGitImpl } from "@/features/files/ui/filesGit";
 import { useWorkplaceFiles } from "@/features/files/ui/filesStore";
-import { openToolView, useIsCommonProject } from "@/features/projects/ui";
+import { changesRequest, openToolView, useIsCommonProject } from "@/features/projects/ui";
 import { chatSettings, type ChatFileLinks, type ChatFilePlace, type ChatFileSource, type FileOpenPlace } from "@/features/chat/ui";
 import { buildFileIndex, type FileIndex, type FileRef } from "./fileRefs";
 import { fileLinkPlaceOf, type FileLinkPlace } from "./linkPlace";
@@ -76,12 +76,7 @@ export function fileLinksFor({
   const place = { projectId, ...(worktree ? { worktree } : {}) };
   const at: FileLinkPlace | null = fileLinkPlaceOf({ setting, toolPanelFiles: !common, canWindow });
   const openInToolPanel = (ref: FileRef) => open({ kind: "file", projectId, ...ref, worktree });
-  const openChangesInToolPanel = (focus?: string) =>
-    openToolView(
-      projectId,
-      "changes",
-      focus ? { kind: "change", path: focus, ...(worktree ? { worktree } : {}) } : worktree ? { kind: "workplace", worktree } : null,
-    );
+  const openChangesInToolPanel = (focus?: string) => openToolView(projectId, "changes", changesRequest(focus, worktree));
   const noDock = common ? { noDock: 1 } : {};
   const openFileWindow = (ref: FileRef) => openPopout({ kind: "file", chatId, ...place, ...ref, ...noDock }, ref.path);
   const openChangesWindow = (focus?: string) => openPopout({ kind: "changes", chatId, ...place, ...noDock, ...(focus ? { focus } : {}) }, changesWindowTitle(worktree));

@@ -99,7 +99,7 @@ export function SelectionAttach() {
           onAdd: (_text, picked) => openAskChild({ parentId: chatId, eventId: picked.eventId ?? null, quote: (picked.markdown ?? picked.quote).slice(0, MAX_ASK_CHILD_QUOTE) }),
         };
       }
-      return { label: button.label, title: button.title, icon: SquarePen, onAdd: (text: string) => askInNewChat?.({ text, attachments: [] }) };
+      return { label: button.label, title: button.title, icon: SquarePen, onAdd: (text: string) => void askInNewChat?.({ text, attachments: [] }) };
     });
   return (
     <SelectionAttachBox

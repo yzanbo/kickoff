@@ -8,7 +8,7 @@ import { rootChatOf } from "@/features/chat/ui/state/descendants";
 import { canPopout, openPopout } from "@/foundation/ui/navigation/popout";
 import { open } from "@/foundation/ui/navigation/open";
 import { inDesktopApp } from "@/foundation/ui/lib/desktopApp";
-import { changeRequest, commitRequest, isCommonProjectId, openToolView } from "@/features/projects/ui";
+import { changesRequest, commitRequest, isCommonProjectId, openToolView } from "@/features/projects/ui";
 import { recordAiOpened } from "./aiOpenRecents";
 import { openAiSettings, openAiToolView } from "./aiToolViewItems";
 
@@ -52,11 +52,7 @@ function openWorkFile(request: Extract<OpenViewRequest, { kind: "file" | "diff" 
     open({ kind: "file", projectId: request.project_id, path: request.path, line: request.line ?? undefined, worktree: request.worktree });
     return;
   }
-  openToolView(
-    request.project_id,
-    "changes",
-    request.path ? changeRequest(request.path, request.worktree) : request.worktree ? { kind: "workplace", worktree: request.worktree } : null,
-  );
+  openToolView(request.project_id, "changes", changesRequest(request.path, request.worktree));
 }
 
 /** AI の頼み（open_view）を、画面のいまの開き方で開く（開く前に、AI が開いた印を付けて最近開いたものに載せる。画面の中のものは開いた作業場所と一緒に） */

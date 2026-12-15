@@ -17,13 +17,15 @@ import { FileIcon } from "@/foundation/ui/code/FileIcon";
 import { changedFiles } from "@/features/git/ui/changes/changeGroups";
 import { DiffStack, type StackFold } from "@/features/git/ui/diff/DiffStack";
 import { useGitStatus } from "./useGitStatus";
-import { useProjects, GitInitNotice } from "@/features/projects/ui";
-import { useCodeMenu } from "@/features/files/ui";
+import { useIsCommonProject, useProjects, GitInitNotice } from "@/features/projects/ui";
+import { resolveSideEditorOpener, useCodeMenu } from "@/features/files/ui";
 
 interface Props {
   projectId: number;
   /** チャットの作業場所のワークツリーのフォルダ（本体ならなし） */
   worktree?: string;
+  /** 共通のチャットから開いた別ウィンドウか（ツールパネルのファイルへ開くボタンを出さない） */
+  noDock?: number;
   /** 移るファイル（作業場所からの相対パス） */
   focus?: string;
   /** 移るように頼んだ時刻（同じファイルを押し直しても移る） */
@@ -43,7 +45,7 @@ export function SideChanges(props: Props) {
   );
 }
 
-function ChangesStack({ projectId, worktree, focus, focusAt }: Props) {
+function ChangesStack({ projectId, worktree, noDock, focus, focusAt }: Props) {
   const git = useGitStatus({ projectId, worktree: worktree ?? null });
   // 差分の行の右クリックは「メインのチャット」に足すメニュー（パスは作業場所のフルパス）
   const { projectsById } = useProjects();
@@ -99,7 +101,7 @@ function ChangesStack({ projectId, worktree, focus, focusAt }: Props) {
                 ))}
               </ul>
             )}
-            section={({ file, staged }, fold) => <ChangeSection projectId={projectId} worktree={worktree} file={file} staged={staged} version={git.version} fold={fold} />}
+            section={({ file, staged }, fold) => <ChangeSection projectId={projectId} worktree={worktree} noDock={noDock} file={file} staged={staged} version={git.version} fold={fold} />}
           />
         )}
       </div>
@@ -109,10 +111,33 @@ function ChangesStack({ projectId, worktree, focus, focusAt }: Props) {
 }
 
 /** 1 つのファイルの見出し（開閉・名前・変更の種類・ツールパネルのファイルで開く）と差分 */
-function ChangeSection({ projectId, worktree, file, staged, version, fold }: { projectId: number; worktree?: string; file: GitFileChange; staged: boolean; version: number; fold: StackFold }) {
+function ChangeSection({
+  projectId,
+  worktree,
+  noDock,
+  file,
+  staged,
+  version,
+  fold,
+}: {
+  projectId: number;
+  worktree?: string;
+  noDock?: number;
+  file: GitFileChange;
+  staged: boolean;
+  version: number;
+  fold: StackFold;
+}) {
   const open = fold.override ?? fold.byDefault;
   const links = useChatFileLinks();
-  const openInEditor = () => (links ? links.openInEditor?.({ path: file.path }) : openTarget({ kind: "file", projectId, path: file.path, worktree }));
+  const common = useIsCommonProject(projectId);
+  // 共通のチャット（noDock）にはツールパネルのファイルがないため、リンクの読込中もボタンとフォールバックを出さない
+  const openInEditor = resolveSideEditorOpener({
+    links,
+    common,
+    noDock,
+    fallback: (ref) => openTarget({ kind: "file", projectId, path: ref.path, worktree }),
+  });
   return (
     // data-quote-path: 差分の行を選んでチャットに足すとき（useCodeMenu・SideSelectionAttach）に読む
     <section className="side-change" data-change-path={file.path} data-quote-path={file.path}>
@@ -125,7 +150,7 @@ function ChangeSection({ projectId, worktree, file, staged, version, fold }: { p
             {GIT_CHANGE_LABELS[file.kind]}・{staged ? "ステージ済み" : "未ステージ"}
           </span>
         </button>
-        <IconButton icon={SquareArrowOutUpRight} iconSize={13} label="ツールパネルのファイルで開く" onClick={openInEditor} />
+        {openInEditor && <IconButton icon={SquareArrowOutUpRight} iconSize={13} label="ツールパネルのファイルで開く" onClick={() => openInEditor({ path: file.path })} />}
       </div>
       {open && <DiffView projectId={projectId} file={file} staged={staged} version={version} bare />}
     </section>

@@ -6,8 +6,8 @@ import { isCommonProjectId } from "@/features/projects/ui";
 import { choose } from "@/foundation/ui/kit/ask";
 import { noteChatStartChoices, noteChatStartOf } from "./noteChatStartModel";
 
-/** ノートのプロジェクト・または共通で見ているプロジェクトに応じて新しいチャットのタブを開く（共通でプロジェクトを見ていれば聞く） */
-export function startNoteNewChat(noteProjectId: number, seed: Pick<NewChatSeed, "text"> & Partial<Omit<NewChatSeed, "text">>): void {
+/** ノートのプロジェクト・または共通で見ているプロジェクトに応じて新しいチャットのタブを開く（共通でプロジェクトを見ていれば聞く。開いたら true・キャンセルしたら false） */
+export async function startNoteNewChat(noteProjectId: number, seed: Pick<NewChatSeed, "text"> & Partial<Omit<NewChatSeed, "text">>): Promise<boolean> {
   const openIn = (chatProject: number) =>
     openSeededChat(chatProject, { kind: "main" }, {
       text: seed.text,
@@ -15,12 +15,16 @@ export function startNoteNewChat(noteProjectId: number, seed: Pick<NewChatSeed, 
       ...(seed.github ? { link: seed.github } : {}),
     });
   const start = noteChatStartOf({ noteProjectId, commonNote: isCommonProjectId(noteProjectId), viewing: viewedUserProject() });
-  if (start.kind === "open") return openIn(start.projectId);
-  void choose({
+  if (start.kind === "open") {
+    openIn(start.projectId);
+    return true;
+  }
+  const picked = await choose({
     title: "新しいチャットをどこで始めますか",
-    message: "選んだ文を入れた新しいチャットを開きます。送る前に、入力欄の上の作成先で選び直すこともできます。",
+    message: "この内容を入れた新しいチャットを開きます。送る前に、入力欄の上の作成先で選び直すこともできます。",
     choices: noteChatStartChoices(start.viewing.name),
-  }).then((picked) => {
-    if (picked) openIn(picked.value === "viewing" ? start.viewing.id : start.common);
   });
+  if (!picked) return false;
+  openIn(picked.value === "viewing" ? start.viewing.id : start.common);
+  return true;
 }

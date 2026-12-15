@@ -34,3 +34,22 @@ export function fileLinkPlaceOf({ setting, toolPanelFiles, canWindow, alwaysWind
 export function fileMenuPlaces({ toolPanelFiles, canWindow }: Pick<FileLinkCan, "toolPanelFiles" | "canWindow">): FileLinkPlace[] {
   return [...(toolPanelFiles ? (["toolPanel"] as const) : []), ...(canWindow ? (["window"] as const) : [])];
 }
+
+/**
+ * ファイル・変更の別ウィンドウで「ツールパネルのファイルで開く」の実行関数を決める。
+ * 共通のチャット（common または noDock）にはツールパネルのファイルがないため、リンク一覧の読込中（links === undefined）も含めて常に null を返す
+ */
+export function resolveSideEditorOpener<T>({
+  links,
+  common,
+  noDock,
+  fallback,
+}: {
+  links: { openInEditor: ((ref: T) => void) | null } | undefined;
+  common: boolean;
+  noDock?: number;
+  fallback: (ref: T) => void;
+}): ((ref: T) => void) | null {
+  if (common || noDock) return null;
+  return links ? links.openInEditor : fallback;
+}

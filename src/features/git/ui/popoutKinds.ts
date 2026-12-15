@@ -1,6 +1,6 @@
 // git の別ウィンドウの種類（URL の項目・中身・戻し方。ui/contributes.ts が popoutKinds に入れる）
 import type { PopoutKind } from "@/foundation/ui/navigation/popout";
-import { changeRequest, openToolView } from "@/features/projects/ui";
+import { changesRequest, openToolView } from "@/features/projects/ui";
 import { ChangesPopoutPage } from "./ChangesPopoutPage";
 
 declare module "@/foundation/ui/navigation/popout" {
@@ -19,11 +19,6 @@ export const changesPopout: PopoutKind<"changes"> = {
   Page: ChangesPopoutPage,
   dockLabel: () => ({ label: "ツールパネルに戻す", tip: "メインのウィンドウのツールパネルの変更で開き直して、このウィンドウを閉じる" }),
   canDock: (route) => !route.noDock,
-  // 共通のチャット（noDock）以外を、メインのウィンドウのツールパネルの「変更」で開き直す（focus があればそのファイルを選ぶ）
-  dock: (route) =>
-    void openToolView(
-      route.projectId,
-      "changes",
-      route.focus ? changeRequest(route.focus, route.worktree ?? null) : route.worktree ? { kind: "workplace", worktree: route.worktree } : null,
-    ),
+  // 共通のチャット（noDock）以外を、メインのウィンドウのツールパネルの「変更」で開き直す（focus があればそのファイルを選び、なくても作業場所を切り替える）
+  dock: (route) => void openToolView(route.projectId, "changes", changesRequest(route.focus, route.worktree)),
 };

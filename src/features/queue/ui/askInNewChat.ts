@@ -18,6 +18,19 @@ export function seedOf(queue: QueuedMessage[], ids: string[]): NewChatSeed {
   };
 }
 
+/** 新しいチャットを開いて、開けたときだけ（remove なら）送信待ちから外す。ダイアログ等でキャンセル（false）されたときは外さない */
+export async function runAskInNewChat(
+  askInNewChat: (seed: NewChatSeed) => boolean | Promise<boolean> | void,
+  seed: NewChatSeed,
+  remove: boolean,
+  removeQueued: () => Promise<unknown>,
+): Promise<boolean> {
+  const opened = await askInNewChat(seed);
+  if (opened === false) return false;
+  if (remove) await removeQueued();
+  return true;
+}
+
 /**
  * 送信待ちの指示を新しいチャットで聞く操作（チャットのタブが入っているパネルの外では undefined で、メニューに出さない）。
  * 作成先は元のチャットと同じプロジェクト・グループ（新しいチャットの見出しで選び直せる）。
@@ -28,8 +41,6 @@ export function useAskInNewChat(queue: QueuedMessage[], c: QueueController) {
   const askInNewChat = askInNewChatOf(screen);
   if (!askInNewChat) return undefined;
   return (ids: string[], remove: boolean) => {
-    askInNewChat(seedOf(queue, ids));
-    if (!remove) return;
-    void c.run({ op: "remove", ids }, reportFailure("送信待ちから外せませんでした"));
+    void runAskInNewChat(askInNewChat, seedOf(queue, ids), remove, () => c.run({ op: "remove", ids }, reportFailure("送信待ちから外せませんでした")));
   };
 }
