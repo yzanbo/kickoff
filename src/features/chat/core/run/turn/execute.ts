@@ -15,6 +15,7 @@ import { isCommonProject } from "@shared/projects/kinds";
 import type { McpToolHost } from "@/foundation/core/aiTools/host";
 import { AiToolRegistry } from "@/foundation/core/aiTools/registry";
 import { resolveWorkdir } from "@/features/chat/core/turnFolders";
+import { SANDBOX_OFF_UNSUPPORTED } from "@/features/chat/core/restrictions";
 import { CHAT_TOOLS_HEAD, chatToolGroups } from "@/features/chat/core/tools/chatTools";
 import { aiTurnOf } from "@/features/chat/core/tools/aiTurn";
 import { knownModel, type ProviderTurnParams, type ProviderTurnResult } from "@/features/ai/core/index";
@@ -83,7 +84,7 @@ export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: T
     const postCompactText = compactPromptFor("post", store.settings.get(), project);
     // 砂場をかけるか（計画モード・［AI で整える］・共通のチャットは、チャットの値によらずかける）。砂場なしにできない AI は動かさない
     const useSandbox = turnRestrictions(chat, isCommonProject(project)).sandbox;
-    if (!useSandbox && !providerCan(chat.provider, "sandbox_off")) throw new Error("この AI は、Kickoff からサンドボックスをオフにする設定にまだ対応していません");
+    if (!useSandbox && !providerCan(chat.provider, "sandbox_off")) throw new Error(SANDBOX_OFF_UNSUPPORTED);
 
     // 動かし始める前（作業場所・ブランチを調べている間）に止められたら、プロバイダーを動かさずに中断で終える（中断済みの signal には abort の知らせが来ない）
     const result: ProviderTurnResult = signal.aborted ? { status: "cancelled", sessionId: chat.session_id } : await runProvider();

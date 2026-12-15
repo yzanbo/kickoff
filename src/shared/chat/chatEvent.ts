@@ -15,7 +15,9 @@ export type TurnEndStatus = Exclude<ChatStatus, "running">;
 
 /** 記録の中身（type ごとに形が決まる）。AI の実行が出す記録（AgentEvent）と、コアが作る記録の合併 */
 export type ChatEventData =
-  | AgentEvent
+  | Exclude<AgentEvent, { type: "notice" }>
+  /** お知らせ。restrictions_changed = チャットの制限変更や引き継ぎ（次の完了ターンまで AI へ 1 回知らせる目印） */
+  | { type: "notice"; message: string; restrictions_changed?: true }
   | VisualEventData
   /**
    * message_uuid: AI に渡した発言の ID（ファイルの控えを、この発言で始めた作業として探す目印）。

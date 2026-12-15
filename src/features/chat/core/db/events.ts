@@ -213,6 +213,11 @@ export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (i
       const { type, ...data } = event;
       return Number(db.prepare("INSERT INTO chat_events (chat_id, type, data) VALUES (?, ?, ?)").run(chatId, type, JSON.stringify(data)).lastInsertRowid);
     },
+    /** 読んだばかりの記録をそのまま知らせる（write のあと、トランザクションのコミット後に呼ぶ） */
+    publish(chatId: number, event: ChatEvent): void {
+      const chat = getChat(chatId);
+      if (chat) onChange({ type: "chat_event", project_id: chat.project_id, event });
+    },
     /** 記録の中身の項目を知らせずに書き換える（その種類の記録でなければ変えない。トランザクションの中で使い、知らせは呼ぶ側） */
     patchData(chatId: number, eventId: number, type: ChatEventType, data: Record<string, unknown>): void {
       db.prepare("UPDATE chat_events SET data = json_patch(data, ?) WHERE id = ? AND chat_id = ? AND type = ?").run(JSON.stringify(data), eventId, chatId, type);
