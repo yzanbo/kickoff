@@ -8,6 +8,7 @@ import { flag, optionalId } from "@/foundation/core/http/zodParts";
 import { chatTranscript } from "@/features/chat/core/transcript";
 import { workdirOf } from "@/features/chat/core/workdir";
 import { trashChat } from "@/features/chat/core/sessions/chatTrash";
+import { TODO_CONTENT_MAX } from "@shared/ai/todoStatus";
 import { TODO_RESOLUTIONS, type ChatEvent, type ChatEventOf } from "@shared/chat/chatEvent";
 import { chatContract } from "@shared/chat/contract";
 import { CHAT_DETAIL_LIMIT_MAX, CHAT_TAIL_MAX_BYTES, type ChatDetail, type ChatDetailQuery, type ChatEventPage, type ChatEventsQuery } from "@shared/chat/detail";
@@ -66,7 +67,7 @@ const todoResolutionSchema = z.object({
       z.object({
         session_id: z.string().min(1).nullable(),
         item_id: z.string().min(1).nullable(),
-        content: z.string().min(1).max(2000),
+        content: z.string().min(1).max(TODO_CONTENT_MAX),
         resolution: z.enum(TODO_RESOLUTIONS),
       }),
     )

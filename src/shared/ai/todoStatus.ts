@@ -3,6 +3,9 @@
 export const TODO_STATUSES = ["pending", "in_progress", "completed", "failed", "cancelled"] as const;
 export type TodoStatus = (typeof TODO_STATUSES)[number];
 
+/** ToDo の 1 項目の文の最大文字数（保存と手動解決 API の上限をそろえる） */
+export const TODO_CONTENT_MAX = 2000;
+
 /** 状態の表示名（TaskUpdate の deleted も。ツールの行の「→ 完了」や一覧の読み上げ・引き継ぎ文で使う） */
 export const TODO_STATUS_LABELS: Record<TodoStatus | "deleted", string> = {
   pending: "未着手",

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { TODO_CONTENT_MAX } from "@shared/ai/todoStatus";
 import type { BusEvent } from "@shared/foundation/contract";
 import { setup, until } from "@/app/core/testing/testServer";
 
@@ -100,4 +101,37 @@ test("ProviderCallbacks.todos と索引（INDEX_TYPES）: 重複排除・merge �
   assert.ok(afterSnapshots.every((e) => e.type === "todo_snapshot" && e.data.session_id === "s1-new"));
   assert.equal(afterResolutions[0].type === "todo_resolution" && afterResolutions[0].data.session_id, "s1-new");
   assert.equal(afterResolutions[1].type === "todo_resolution" && afterResolutions[1].data.session_id, null);
+});
+
+test("todoSnapshot と todo-resolutions: 空の項目を除き上限超の文を丸めて保存するため 400 にならず手で片付けられる", async () => {
+  const { call, api, project, runner, provider, store } = setup({ features: ["chat", "settings"] });
+  const tooLong = "x".repeat(TODO_CONTENT_MAX + 123);
+  const clipped = "x".repeat(TODO_CONTENT_MAX);
+  provider.todoUpdates = [
+    {
+      session_id: "s-long",
+      items: [
+        { id: "blank", content: "  ", status: "failed" },
+        { id: "over", content: tooLong, status: "failed" },
+      ],
+    },
+  ];
+  const created = await api("POST /api/projects/:projectId/chats", { params: { projectId: project.id }, body: { text: "境界確認" } });
+  const chatId = created.body.id;
+  await until(() => !runner.isBusy(chatId));
+
+  const snapshots = store.events.list(chatId, { types: ["todo_snapshot"] });
+  assert.equal(snapshots.length, 1);
+  assert.deepEqual((snapshots[0].data as { items: unknown[] }).items, [{ id: "over", content: clipped, status: "failed" }]);
+
+  // 丸められた文そのままなら 200 で片付けられ、上限超を直接送ると 400 で弾く
+  const okRes = await api("POST /api/chats/:chatId/todo-resolutions", {
+    params: { chatId },
+    body: { items: [{ session_id: "s-long", item_id: "over", content: clipped, resolution: "done" }] },
+  });
+  assert.equal(okRes.status, 200);
+  const tooLongRes = await call("POST", `/api/chats/${chatId}/todo-resolutions`, {
+    items: [{ session_id: "s-long", item_id: "over", content: `${clipped}a`, resolution: "done" }],
+  });
+  assert.equal(tooLongRes.status, 400);
 });

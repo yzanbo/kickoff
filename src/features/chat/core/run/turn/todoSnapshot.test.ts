@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { TODO_CONTENT_MAX } from "@shared/ai/todoStatus";
 import { nextTodoSnapshot, type StoredTodoSnapshot } from "./todoSnapshot";
 
 test("nextTodoSnapshot: 初回の空一覧と直前と同じ一覧は書かず、正規化した写しだけを返す", () => {
@@ -69,4 +70,31 @@ test("nextTodoSnapshot: merge が真なら前の写しへ id・文で重ね、�
 
   // すでに写しがある状態から丸ごと空になったら空一覧を残す
   assert.deepEqual(nextTodoSnapshot(merged!, { session_id: "s1", items: [] }), { items: [] });
+});
+
+test("nextTodoSnapshot: 空・空白の content は merge 後も除外し、上限超の文は TODO_CONTENT_MAX に丸める", () => {
+  // 初回に空・空白だけの failed が来ても記録しない
+  assert.equal(nextTodoSnapshot(undefined, { session_id: "s1", items: [{ id: "1", content: "   ", status: "failed" }] }), null);
+
+  const longText = `  ${"あ".repeat(TODO_CONTENT_MAX + 50)}  `;
+  const clipped = "あ".repeat(TODO_CONTENT_MAX);
+  const first = nextTodoSnapshot(undefined, {
+    session_id: "s1",
+    items: [
+      { id: "empty", content: "", status: "failed" },
+      { id: "long", content: longText, status: "failed" },
+    ],
+  });
+  assert.deepEqual(first, { items: [{ id: "long", content: clipped, status: "failed" }] });
+
+  // merge: true でも新規の空項目は除き、既存項目への空 content は元の文を残す
+  const merged = nextTodoSnapshot(first!, {
+    session_id: "s1",
+    merge: true,
+    items: [
+      { id: "long", content: "", status: "completed" },
+      { id: "new-empty", content: " \n ", status: "failed" },
+    ],
+  });
+  assert.deepEqual(merged, { items: [{ id: "long", content: clipped, status: "completed" }] });
 });

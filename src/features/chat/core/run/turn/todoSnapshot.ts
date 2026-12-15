@@ -1,4 +1,4 @@
-import { todoStatusOf } from "@shared/ai/todoStatus";
+import { TODO_CONTENT_MAX, todoStatusOf } from "@shared/ai/todoStatus";
 import type { TodoSnapshotItem, TodoUpdate } from "@shared/ai/turnEvents";
 
 /** DB に残す直前の ToDo の写し */
@@ -14,7 +14,7 @@ export function normalizeTodoItems(items: readonly TodoSnapshotItem[]): TodoSnap
     const description = typeof item.description === "string" ? item.description.trim() : "";
     return {
       id,
-      content: String(item.content ?? ""),
+      content: String(item.content ?? "").trim().slice(0, TODO_CONTENT_MAX),
       status: todoStatusOf(item.status),
       ...(description ? { description } : {}),
     };
@@ -62,7 +62,7 @@ export function sameTodoSnapshot(a: StoredTodoSnapshot, b: StoredTodoSnapshot): 
  */
 export function nextTodoSnapshot(prev: StoredTodoSnapshot | undefined, update: TodoUpdate): StoredTodoSnapshot | null {
   const normalized = normalizeTodoItems(update.items);
-  const items = update.merge ? mergeTodoItems(prev?.items ?? [], normalized) : normalized;
+  const items = (update.merge ? mergeTodoItems(prev?.items ?? [], normalized) : normalized).filter((item) => item.content !== "");
   const explanation = (update.merge && update.explanation === undefined ? prev?.explanation : update.explanation?.trim()) || undefined;
   const next: StoredTodoSnapshot = { items, ...(explanation ? { explanation } : {}) };
   if (prev === undefined && next.items.length === 0) return null;
