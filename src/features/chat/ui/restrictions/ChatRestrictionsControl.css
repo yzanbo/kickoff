@@ -37,12 +37,17 @@
   }
 
   .chat-restrictions-notice {
+    align-items: flex-start;
     border: none;
     background: transparent;
     font: inherit;
     text-align: left;
     cursor: pointer;
     border-radius: var(--radius-sm);
+  }
+
+  .chat-restrictions-notice svg {
+    margin-top: 2px;
   }
 
   .chat-restrictions-notice:hover {

@@ -152,15 +152,12 @@ export function useChatRestrictionsControl({
     common,
     untrackedOnly: chat.untracked_only,
   });
-  const onChange = async (patch: ChatRestrictionsBody) => {
+  const onChange = (patch: ChatRestrictionsBody) => {
     setSaving(true);
-    try {
-      addChat(await chatsApi.updateRestrictions(chat.id, patch));
-    } catch (e) {
-      await reportFailure("制限を変更できませんでした")(e);
-    } finally {
-      setSaving(false);
-    }
+    return chatsApi
+      .updateRestrictions(chat.id, patch)
+      .then(addChat, reportFailure("制限を変更できませんでした"))
+      .finally(() => setSaving(false));
   };
   return {
     effective,
