@@ -118,6 +118,34 @@ export function SelectionAttach() {
  * 子チャット・サブエージェントの会話の文なら、横に「ノート ▾」も出す（出どころは子チャットならその子、サブエージェントなら足す先のチャット。ノートのチャット・コードの行では出さない）。
  * ノートの本文は NoteSelectionAttach が出す
  */
+/**
+ * 右の欄・別ウィンドウ・ツールパネルでの選択範囲を決める（SideSelectionAttach から切り出した純粋な手順）。
+ * ツールパネルのノートのチャット（excludeNoteChat && role === "note"）は、コードの選択（pickCode）より先に外す
+ */
+export function pickSideSelection({
+  root,
+  mainChatId,
+  excludeNoteChat,
+  selectedChat,
+  pickCode = pickedInCode,
+  pickQuotable = pickedInQuotable,
+}: {
+  root: Element | null;
+  mainChatId: number;
+  excludeNoteChat: boolean;
+  selectedChat: { chatId: number; role: ReturnType<typeof chatRoleOf> | null } | undefined;
+  pickCode?: (root: Element | null) => Picked | undefined;
+  pickQuotable?: (root: Element | null) => Picked | undefined;
+}): Picked | undefined {
+  if (excludeNoteChat && selectedChat?.role === "note") return undefined;
+  const code = pickCode(root);
+  if (code) return code;
+  const picked = pickQuotable(root);
+  if (!picked) return undefined;
+  const inner = selectedChat && selectedChat.chatId !== mainChatId ? selectedChat : undefined;
+  return inner?.role === "note" ? picked : { ...picked, noteChatId: inner?.chatId ?? mainChatId };
+}
+
 export function SideSelectionAttach({ mainChatId, container, excludeNoteChat = false }: { mainChatId: number; container: () => Element | null; excludeNoteChat?: boolean }) {
   const viewingChatId = useViewingChat();
   // 選んだ所の中のチャットの画面（種類も含めて読む）
@@ -135,15 +163,7 @@ export function SideSelectionAttach({ mainChatId, container, excludeNoteChat = f
     return chat && chat.chatId !== mainChatId ? chat : undefined;
   };
   // 会話の文なら、ノートの出どころのチャットも覚える（ノートのチャットの中は除く）。ツールパネルのノートのチャットは丸ごと外す
-  const pick = (): Picked | undefined => {
-    if (excludeNoteChat && selectedChat()?.role === "note") return undefined;
-    const code = pickedInCode(container());
-    if (code) return code;
-    const picked = pickedInQuotable(container());
-    if (!picked) return undefined;
-    const inner = innerChat();
-    return inner?.role === "note" ? picked : { ...picked, noteChatId: inner?.chatId ?? mainChatId };
-  };
+  const pick = (): Picked | undefined => pickSideSelection({ root: container(), mainChatId, excludeNoteChat, selectedChat: selectedChat() });
   return (
     <SelectionAttachBox
       pick={pick}
