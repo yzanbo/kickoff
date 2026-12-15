@@ -52,6 +52,7 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
   const cursorRef = useRef<(() => EditorCursor | null) | null>(null);
   const loadSnapshotsRef = useRef<((p: string) => Promise<void>) | null>(null);
   const resetHistoryRef = useRef<(() => void) | null>(null);
+  const openSeqRef = useRef(0);
 
   const dirty = file !== null && !file.read_only && draft !== file.content;
   const latest = useLatest({ projectId, worktree, file, draft, dirty, selectedPath, surface });
@@ -70,7 +71,7 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
     setListLoading(false);
   };
 
-  const openPath = async (filePath: string, line?: number, opts: { skipConfirm?: boolean } = {}) => {
+  const openPath = async (filePath: string, line?: number, opts: { skipConfirm?: boolean; silent?: boolean } = {}) => {
     const cur = latest.current;
     if (!opts.skipConfirm && cur.dirty && cur.selectedPath !== filePath) {
       const ok = await confirmLeave((e) => e.surface === cur.surface && e.key === `aiconfig:${cur.projectId}:${cur.selectedPath}`, {
@@ -78,22 +79,38 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
       });
       if (!ok) return;
     }
-    setLoadingFile(true);
-    setError(null);
-    setSyntaxError(null);
-    setSaveNotice(null);
-    setExternalChanged(false);
-    resetHistoryRef.current?.();
-    setRevealed(false);
-    setSelectedPath(filePath);
-    setOpenLine(line);
+    const seq = opts.silent ? openSeqRef.current : ++openSeqRef.current;
+    if (!opts.silent) {
+      setLoadingFile(true);
+      setError(null);
+      setSyntaxError(null);
+      setSaveNotice(null);
+      setExternalChanged(false);
+      resetHistoryRef.current?.();
+      setRevealed(false);
+      setSelectedPath(filePath);
+      setOpenLine(line);
+    }
     const query = cur.worktree ? { worktree: cur.worktree, path: filePath } : { path: filePath };
     let loaded: AiConfigFileContent | null = null;
+    let fetchError: string | null = null;
     try {
       loaded = await aiConfigApi("GET /api/projects/:projectId/ai-config/file", { params: { projectId: cur.projectId }, query });
     } catch (e) {
-      setError(errorMessage(e));
+      fetchError = errorMessage(e);
     }
+    if (seq !== openSeqRef.current) return;
+    if (opts.silent) {
+      // 静かな読み直しでは、開いたままの中身と一致していれば画面の状態を触らない
+      const now = latest.current;
+      if (loaded && !now.dirty && now.selectedPath === filePath && now.file?.hash !== loaded.hash) {
+        setFile(loaded);
+        setDraft(loaded.content);
+        void loadSnapshotsRef.current?.(loaded.path);
+      }
+      return;
+    }
+    if (fetchError) setError(fetchError);
     if (loaded) {
       setFile(loaded);
       setDraft(loaded.content);
@@ -144,19 +161,20 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
     },
   });
 
-  const refreshFromOutside = useEffectEvent((changedPath: string | null) => {
+  const refreshFromOutside = useEffectEvent((changedScope: string, changedPath: string | null) => {
     void loadList();
     const cur = latest.current;
     if (!cur.file) return;
+    if (changedPath === null && changedScope !== cur.file.scope) return;
     if (changedPath && changedPath !== cur.file.path && changedPath !== cur.file.display_path) return;
-    if (!cur.dirty) void openPath(cur.file.path, undefined, { skipConfirm: true });
+    if (!cur.dirty) void openPath(cur.file.path, undefined, { skipConfirm: true, silent: true });
     else if (!cur.file.merge_on_save) setExternalChanged(true);
   });
 
   useEffect(() => {
     const offConfig = onServerEvent("ai_config_changed", (e) => {
       if (e.project_id !== null && e.project_id !== projectId) return;
-      refreshFromOutside(e.path);
+      refreshFromOutside(e.scope, e.path);
     });
     const offChat = onServerEvent(["chat", "chat_event"], () => reloadListEffect());
     const onFocus = () => reloadListEffect();

@@ -15,7 +15,7 @@ import type {
 import { isCommonProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
 import type { TrustState } from "@shared/projectTrust/types";
-import { PROVIDER_IDS, type ProviderId } from "@shared/settings/types";
+import type { ProviderId } from "@shared/settings/types";
 import type { TrashApi } from "@/features/trash/core/index";
 import type { Clock } from "@/foundation/core/clock";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
@@ -41,6 +41,8 @@ export interface AiConfigServiceDeps {
   watcher: AiConfigWatcher;
   trash: Pick<TrashApi, "putPath">;
   installedProviders: () => Promise<Record<ProviderId, boolean>>;
+  /** CLI のインストール有無を覚える時間（ミリ秒。毎回コマンド起動を避けるため既定 60 秒） */
+  installedCacheTtlMs?: number;
   trustStateOf: (projectId: number) => TrustState | null;
   busyChatsOf: (projectId: number) => number;
 }
@@ -54,20 +56,51 @@ function isEmptySkillFile(logicalPath: string, content: string): boolean {
 export class AiConfigService {
   readonly homeDir: string;
   readonly snapshots: AiConfigSnapshotStore;
+  private installedCache: { value: Record<ProviderId, boolean>; fetchedAt: number } | null = null;
+  private installedInFlight: Promise<Record<ProviderId, boolean>> | null = null;
+  private readonly installedCacheTtlMs: number;
 
   constructor(private readonly deps: AiConfigServiceDeps) {
     this.homeDir = deps.homeDir ?? os.homedir();
     this.snapshots = new AiConfigSnapshotStore(deps.dataDir, deps.clock);
+    this.installedCacheTtlMs = deps.installedCacheTtlMs ?? 60_000;
   }
 
   private envOf(project: Project, workdir: string | null): PathEnv {
     return { homeDir: this.homeDir, workdir: isCommonProject(project) ? null : workdir, dataDir: this.deps.dataDir };
   }
 
-  private async scanFor(project: Project, workdir: string | null, worktree: string | null): Promise<{ scan: ScanResult; env: PathEnv }> {
+  private refreshInstalledProviders(): Promise<Record<ProviderId, boolean>> {
+    if (this.installedInFlight) return this.installedInFlight;
+    const p = this.deps
+      .installedProviders()
+      .then((value) => {
+        this.installedCache = { value, fetchedAt: this.deps.clock.now() };
+        return value;
+      })
+      .finally(() => {
+        if (this.installedInFlight === p) this.installedInFlight = null;
+      });
+    this.installedInFlight = p;
+    return p;
+  }
+
+  private async getInstalledProviders(allowStale: boolean): Promise<Record<ProviderId, boolean>> {
+    const cached = this.installedCache;
+    if (cached) {
+      const expired = this.deps.clock.now() - cached.fetchedAt >= this.installedCacheTtlMs;
+      if (!expired || allowStale) {
+        if (expired) void this.refreshInstalledProviders();
+        return cached.value;
+      }
+    }
+    return this.refreshInstalledProviders();
+  }
+
+  private async scanFor(project: Project, workdir: string | null, worktree: string | null, allowStaleProviders = true): Promise<{ scan: ScanResult; env: PathEnv }> {
     const isCommon = isCommonProject(project);
     const env = this.envOf(project, workdir);
-    const installedProviders = await this.deps.installedProviders();
+    const installedProviders = await this.getInstalledProviders(allowStaleProviders);
     const scan = scanAiConfig({
       homeDir: this.homeDir,
       workdir: env.workdir,
@@ -249,25 +282,9 @@ export class AiConfigService {
     return { logicalPath: resolved.logicalPath, displayPath: resolved.displayPath };
   }
 
-  /** 起動時の片付け */
+  /** 起動時の片付けと、初回の CLI 有無確認の先読み */
   cleanup(): void {
     void this.snapshots.cleanup();
+    void this.refreshInstalledProviders().catch(() => {});
   }
-}
-
-/** 各 AI の CLI が入っているかを非同期でまとめる補助 */
-export async function readInstalledProviders(
-  providers: Record<ProviderId, { status(): Promise<{ installed: boolean }> }>,
-): Promise<Record<ProviderId, boolean>> {
-  const entries = await Promise.all(
-    PROVIDER_IDS.map(async (id) => {
-      try {
-        const st = await providers[id].status();
-        return [id, st.installed === true] as const;
-      } catch {
-        return [id, false] as const;
-      }
-    }),
-  );
-  return Object.fromEntries(entries) as Record<ProviderId, boolean>;
 }

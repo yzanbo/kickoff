@@ -8,7 +8,8 @@ import type { TrashApi } from "@/features/trash/core/index";
 import type { CoreFeature } from "@/foundation/core/feature";
 import type { Kernel } from "@/foundation/core/kernel";
 import { aiConfigRoutes } from "./routes";
-import { AiConfigService, readInstalledProviders } from "./service";
+import { AiConfigService } from "./service";
+import { readInstalledProviders } from "./serviceOps";
 import { openAiConfigToolGroup } from "./tools";
 import { AiConfigWatcher } from "./watcher";
 

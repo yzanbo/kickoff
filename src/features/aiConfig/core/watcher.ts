@@ -1,8 +1,8 @@
 // AI の設定の置き場フォルダ直下の外からの変更を見張り、SSE の ai_config_changed を流す。
-// Kickoff 自身の保存（ハッシュ一致）と一時ファイルは知らせない。ホーム直下は .claude.json、作業場所直下は .mcp.json だけ見る
+// ③（人が直さない記録・キャッシュ・DB の WAL など）と Kickoff 自身の保存・一時ファイルは知らせない。ホーム直下は .claude.json、作業場所直下は .mcp.json だけ見る
 import fs from "node:fs";
 import path from "node:path";
-import { ALL_HOME_AI_DIRS } from "@shared/aiConfig/rules";
+import { ALL_HOME_AI_DIRS, isUnmanagedName } from "@shared/aiConfig/rules";
 import type { AiConfigScope } from "@shared/aiConfig/types";
 import type { BusEvent } from "@shared/foundation/contract";
 import type { Clock } from "@/foundation/core/clock";
@@ -21,6 +21,15 @@ interface WatchMeta {
   projectId: number | null;
   scope: AiConfigScope;
   dirAbs: string;
+}
+
+/** 置き場フォルダ内の見張り対象外（一時ファイル・③ 人が直さないもの）か判定する */
+function shouldIgnoreWatchedFile(dirKey: string, file: string): boolean {
+  const base = path.posix.basename(file);
+  const head = file.split("/")[0]!;
+  if (base.startsWith(AI_CONFIG_TMP_PREFIX) || file.startsWith(AI_CONFIG_TMP_PREFIX)) return true;
+  if (isUnmanagedName(dirKey, head) || isUnmanagedName(dirKey, base)) return true;
+  return false;
 }
 
 export class AiConfigWatcher {
@@ -60,7 +69,7 @@ export class AiConfigWatcher {
       const abs = expandHome(d, this.homeDir);
       const key = `user:${d}`;
       this.metas.set(key, { projectId: null, scope: "user", dirAbs: abs });
-      this.watcher.watch(key, abs, { recursive: false, ignore: (file) => file.startsWith(AI_CONFIG_TMP_PREFIX) });
+      this.watcher.watch(key, abs, { recursive: false, ignore: (file) => shouldIgnoreWatchedFile(d, file) });
     }
     // ~/.claude.json はホーム直下を名前で絞って見張る（原子的 rename でファイル単位の見張りが外れないように）
     const homeKey = "user:~/.claude.json";
@@ -80,7 +89,7 @@ export class AiConfigWatcher {
       const abs = path.join(workdir, rel);
       const key = `project:${projectId}:${rel}`;
       this.metas.set(key, { projectId, scope: "project", dirAbs: abs });
-      this.watcher.watch(key, abs, { recursive: false, ignore: (file) => file.startsWith(AI_CONFIG_TMP_PREFIX) });
+      this.watcher.watch(key, abs, { recursive: false, ignore: (file) => shouldIgnoreWatchedFile(rel, file) });
     }
     const mcpKey = `project:${projectId}:.mcp.json`;
     this.metas.set(mcpKey, { projectId, scope: "project", dirAbs: workdir });
@@ -135,7 +144,12 @@ export class AiConfigWatcher {
       externalPaths.push(meta.scope === "user" ? shortenHome(abs, this.homeDir) : file);
     }
     if (externalPaths.length === 0) return;
-    const single = externalPaths.length === 1 ? externalPaths[0]! : null;
-    this.publish({ type: "ai_config_changed", project_id: meta.projectId, scope: meta.scope, path: single });
+    if (externalPaths.includes(null)) {
+      this.publish({ type: "ai_config_changed", project_id: meta.projectId, scope: meta.scope, path: null });
+      return;
+    }
+    for (const p of new Set(externalPaths)) {
+      this.publish({ type: "ai_config_changed", project_id: meta.projectId, scope: meta.scope, path: p });
+    }
   }
 }

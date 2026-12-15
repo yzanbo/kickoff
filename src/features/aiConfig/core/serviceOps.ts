@@ -11,6 +11,7 @@ import type {
   AiConfigSnapshotMeta,
 } from "@shared/aiConfig/types";
 import type { Project } from "@shared/projects/types";
+import { PROVIDER_IDS, type ProviderId } from "@shared/settings/types";
 import type { TrashApi } from "@/features/trash/core/index";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import { isInside, realPathLoose } from "@/foundation/core/system/paths";
@@ -238,4 +239,21 @@ export async function recordExternalFileWrite(snapshots: AiConfigSnapshotStore, 
   });
   // 拡張子判定の未使用警告防止ではなく整合のため型だけ確認
   void inferFormat(norm);
+}
+
+/** 各 AI の CLI が入っているかを非同期でまとめる補助 */
+export async function readInstalledProviders(
+  providers: Record<ProviderId, { status(): Promise<{ installed: boolean }> }>,
+): Promise<Record<ProviderId, boolean>> {
+  const entries = await Promise.all(
+    PROVIDER_IDS.map(async (id) => {
+      try {
+        const st = await providers[id].status();
+        return [id, st.installed === true] as const;
+      } catch {
+        return [id, false] as const;
+      }
+    }),
+  );
+  return Object.fromEntries(entries) as Record<ProviderId, boolean>;
 }

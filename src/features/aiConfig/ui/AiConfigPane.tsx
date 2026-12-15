@@ -5,8 +5,10 @@ import { Suspense } from "react";
 import { AI_CONFIG_SCOPE_LABELS } from "@shared/aiConfig/types";
 import { CodeEditor, useCodeMenu } from "@/features/files/ui";
 import type { ProjectViewContext } from "@/features/projects/ui";
+import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { useDragSize } from "@/foundation/ui/kit/drag/useDragSize";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
+import { ListRail } from "@/foundation/ui/kit/ListRail";
 import { cx } from "@/foundation/ui/lib/cx";
 import { formatFullDateTime } from "@/foundation/ui/lib/time";
 import { AiConfigHistoryView } from "./AiConfigHistoryView";
@@ -20,7 +22,8 @@ import { useSecretDecorations } from "./useSecretDecorations";
 export function AiConfigPane(ctx: ProjectViewContext) {
   const projectId = ctx.project.id;
   const vm = useAiConfigPane(ctx);
-  const { paneRef: listPaneRef, ...listSize } = useDragSize({ setting: storage.settings.listWidth, min: 180, max: 460 });
+  const { paneRef: listPaneRef, ...listSize } = useDragSize({ setting: storage.settings.listWidth, min: 140, keep: 160 });
+  const [listHidden, setListHidden] = useSetting(storage.settings.listHidden);
   const codeMenu = useCodeMenu({
     projectId,
     dir: vm.file?.scope === "project" ? (ctx.worktree ?? ctx.project.repo_path) : undefined,
@@ -42,23 +45,30 @@ export function AiConfigPane(ctx: ProjectViewContext) {
 
   return (
     <div className={cx("aiconfig-pane", listSize.resizing && "is-resizing")}>
-      <aside ref={listPaneRef} className="aiconfig-sidebar" style={{ width: listSize.size }} aria-label="AI の設定の一覧">
-        <AiConfigList
-          projectId={projectId}
-          worktree={ctx.worktree}
-          worktreeVersion={vm.listVersion}
-          onWorktreeChange={ctx.setWorktree}
-          data={vm.list}
-          loading={vm.listLoading}
-          selectedPath={vm.selectedPath}
-          dirtyPath={vm.dirty ? vm.selectedPath : null}
-          onSelect={(entry) => void vm.openPath(entry.path)}
-          onCreate={(entry) => void vm.createEntry(entry)}
-          onOpenDeletedHistory={(entry) => void vm.openDeletedHistory(entry)}
-          onRefresh={() => void vm.loadList()}
-        />
-      </aside>
-      <div className="aiconfig-splitter" {...listSize.handle} />
+      {listHidden ? (
+        <ListRail label="AI の設定の一覧を表示" onShow={() => setListHidden(false)} />
+      ) : (
+        <>
+          <aside ref={listPaneRef} className="aiconfig-sidebar" style={{ width: listSize.size }} aria-label="AI の設定の一覧">
+            <AiConfigList
+              projectId={projectId}
+              worktree={ctx.worktree}
+              worktreeVersion={vm.listVersion}
+              onWorktreeChange={ctx.setWorktree}
+              data={vm.list}
+              loading={vm.listLoading}
+              selectedPath={vm.selectedPath}
+              dirtyPath={vm.dirty ? vm.selectedPath : null}
+              onSelect={(entry) => void vm.openPath(entry.path)}
+              onCreate={(entry) => void vm.createEntry(entry)}
+              onOpenDeletedHistory={(entry) => void vm.openDeletedHistory(entry)}
+              onRefresh={() => void vm.loadList()}
+              onHideList={() => setListHidden(true)}
+            />
+          </aside>
+          <div className="aiconfig-splitter" {...listSize.handle} />
+        </>
+      )}
       <main className="aiconfig-main" onContextMenu={codeMenu.onContextMenu}>
         {vm.file && (
           <header className="aiconfig-header">

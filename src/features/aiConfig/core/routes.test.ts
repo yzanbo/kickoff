@@ -154,6 +154,18 @@ test("見張りの SSE（ai_config_changed）と AI のツール open_ai_config"
   fs.writeFileSync(path.join(home, ".claude", "settings.json"), '{"a":2}');
   await until(() => events.some((e) => e.type === "ai_config_changed" && e.scope === "user"));
 
+  // ③（人が直さないログ・DB WAL 等）の書き換えでは ai_config_changed が鳴らない
+  events.length = 0;
+  fs.mkdirSync(path.join(home, ".gemini", "antigravity-cli"), { recursive: true });
+  fs.writeFileSync(path.join(home, ".gemini", "antigravity-cli", "cli.log"), "log line\n");
+  fs.writeFileSync(path.join(home, ".gemini", "antigravity-cli", "conversation_summaries.db-wal"), "wal");
+  fs.writeFileSync(path.join(home, ".claude", "settings.json"), '{"a":3}');
+  await until(() => events.some((e) => e.type === "ai_config_changed" && e.path === "~/.claude/settings.json"));
+  assert.equal(
+    events.some((e) => e.type === "ai_config_changed" && (e.path === null || e.path.includes("cli.log") || e.path.includes(".db-wal"))),
+    false,
+  );
+
   // プロジェクトを信頼済みにしてチャットを実行し、AI のツール open_ai_config で open_view（tool_view / ai_config_file）が流れることを確かめる
   await api("PUT /api/projects/:projectId/trust", { params: { projectId: project.id }, body: { trust: "trusted", mcps: [] } });
   const tools = watchTools(ctx, ctx.mcpTools);

@@ -132,3 +132,28 @@ test("ホームフォルダをプロジェクトにしたとき: ホームの AI
   assert.ok(!projGroup.known.some((e) => e.path === ".claude/settings.json"));
   assert.ok(userGroup.known.some((e) => e.path === "~/.claude/settings.json" && e.exists));
 });
+
+test("置き場内の .git・node_modules・*.db-wal・mcp/・.tmp/ はその他に出ず除外される", () => {
+  const env = makeEnv();
+  fs.mkdirSync(path.join(env.homeDir, ".config", "agents", ".git", "objects"), { recursive: true });
+  fs.writeFileSync(path.join(env.homeDir, ".config", "agents", ".git", "HEAD"), "ref: refs/heads/main");
+  fs.writeFileSync(path.join(env.homeDir, ".config", "agents", "AGENTS.md"), "# all");
+  fs.mkdirSync(path.join(env.homeDir, ".claude", "mcp-servers", "demo", "node_modules", "pkg"), { recursive: true });
+  fs.writeFileSync(path.join(env.homeDir, ".claude", "mcp-servers", "demo", "node_modules", "pkg", "index.js"), "");
+  fs.mkdirSync(path.join(env.homeDir, ".gemini", "antigravity-cli", "mcp", "srv"), { recursive: true });
+  fs.writeFileSync(path.join(env.homeDir, ".gemini", "antigravity-cli", "mcp", "srv", "tool.json"), "{}");
+  fs.writeFileSync(path.join(env.homeDir, ".gemini", "antigravity-cli", "conversation_summaries.db-wal"), "wal");
+  fs.mkdirSync(path.join(env.homeDir, ".codex", ".tmp"), { recursive: true });
+  fs.writeFileSync(path.join(env.homeDir, ".codex", ".tmp", "temp.txt"), "x");
+
+  const result = scanAiConfig(baseOpts(env));
+  const allOther = result.list.sections.find((s) => s.id === "all")!.groups[0]!.other;
+  assert.equal(allOther.some((e) => e.path.includes(".git")), false);
+  const claudeOther = result.list.sections.find((s) => s.id === "claude")!.groups.find((g) => g.scope === "user")!.other;
+  assert.equal(claudeOther.some((e) => e.path.includes("node_modules")), false);
+  const geminiUser = result.list.sections.find((s) => s.id === "gemini")!.groups.find((g) => g.scope === "user")!;
+  assert.equal(geminiUser.other.some((e) => e.path.includes("/mcp/") || e.path.endsWith(".db-wal")), false);
+  const codexUser = result.list.sections.find((s) => s.id === "codex")!.groups.find((g) => g.scope === "user")!;
+  assert.equal(codexUser.other.some((e) => e.path.includes("/.tmp/")), false);
+  assert.ok(codexUser.unmanaged.some((e) => e.display_path === "~/.codex/.tmp"));
+});

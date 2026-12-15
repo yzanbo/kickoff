@@ -10,7 +10,7 @@ const UNMANAGED_NAMES: Record<string, readonly string[]> = {
     "projects", "history.jsonl", "file-history", "todos", "tasks", "plans", "sessions", "session-env",
     "shell-snapshots", "statsig", "telemetry", "cache", "stats-cache.json", "debug", "backups", "ide",
     "state", "plugins", "daemon", "seed-admin", "bridge-spawn", "ssh", ".anthropic", ".cc-writes",
-    "child-logs", ".credentials.json",
+    "child-logs", ".credentials.json", "chrome", ".last-cleanup",
   ],
   "~/.claude/skills": ["synced"],
   ".claude": [".cc-writes"],
@@ -19,18 +19,20 @@ const UNMANAGED_NAMES: Record<string, readonly string[]> = {
     "dictation-history", "memories", "log", "cache", "models_cache.json", "shell_snapshots", "sqlite",
     "ipc", "tmp", "version.json", "installation_id", "vendor_imports", "ambient-suggestions",
     "node_repl", "pets", "rollout-migrations", "thread-writer-locks",
+    ".tmp", "computer-use", ".personality_migration", ".sandbox_migration",
   ],
   "~/.codex/plugins": ["cache"],
   "~/.gemini": [
     "antigravity", "antigravity-ide", "antigravity-backup", "antigravity-oauth-token", "mcp_oauth_tokens.json", ".migrated",
+    "tmp", "bin", "state.json",
   ],
   "~/.gemini/antigravity-cli": [
     "brain", "conversations", "implicit", "annotations", "code_tracker", "context_state",
     "conversation_summaries.db", "log", "cli.log", "crashes", "daemon", "presence",
     "persistent_terminals", "cache", "bin", "lib", "builtin", "playground", "plugin_data",
-    "sidecar_data", "installation_id", "antigravity-oauth-token", "mcp_oauth_tokens.json",
+    "sidecar_data", "installation_id", "antigravity-oauth-token", "mcp_oauth_tokens.json", "mcp",
   ],
-  "~/.gemini/config": ["projects", "node_modules", "sidecars"],
+  "~/.gemini/config": ["projects", "node_modules", "sidecars", ".migrated"],
   "~/.copilot": ["session-state", "logs", "installed-plugins", "permissions-config.json"],
   "~/.cursor": [
     "agent-cli-state.json", "ide_state.json", "statsig-cache.json", "ai-tracking", "projects",
@@ -43,9 +45,11 @@ export const SKIP_PROJECT_SUBPATHS = new Set([".claude/worktrees"]);
 
 /** 名前パターンで「人が直さないもの」とみなす判定 */
 export function isUnmanagedName(dirKey: string, name: string): boolean {
+  if (name === ".git" || name === "node_modules") return true;
   const exact = UNMANAGED_NAMES[dirKey];
   if (exact?.includes(name)) return true;
   if (name.endsWith(".sqlite") || name.endsWith(".sqlite-wal") || name.endsWith(".sqlite-shm")) return true;
+  if (name.endsWith(".db") || name.endsWith(".db-wal") || name.endsWith(".db-shm")) return true;
   if (name.endsWith(".lock") || name.endsWith(".bak") || name.includes(".bak.")) return true;
   if (name.endsWith(".pb") || name.endsWith(".pbtxt")) return true;
   if (name === ".DS_Store") return true;

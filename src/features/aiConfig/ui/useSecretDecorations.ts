@@ -11,7 +11,7 @@ import { hiddenSpansForCursor } from "./secretMaskModel";
 function isFocusInFindBar(): boolean {
   const el = document.activeElement;
   if (!(el instanceof Element)) return false;
-  return Boolean(el.closest(".monaco-find-bar, .find-widget"));
+  return Boolean(el.closest(".monaco-find, .find-box, .find-widget"));
 }
 
 export function useSecretDecorations(args: { format: AiConfigFormat; maskSecrets: boolean; revealed: boolean }) {
@@ -64,8 +64,8 @@ export function useSecretDecorations(args: { format: AiConfigFormat; maskSecrets
       paint();
 
       const cursorSub = editor.onDidChangeCursorPosition((e) => {
-        // source === "api" か検索バーにフォーカスがあるときは検索による移動とみなし、伏せたままにする
-        fromFind = isFocusInFindBar() || e.source === "api";
+        // source === "api"・検索バーにフォーカス中・エディタ外フォーカス中の移動は検索等による自動移動とみなし、伏せたままにする
+        fromFind = isFocusInFindBar() || e.source === "api" || !editor.hasTextFocus();
         paint();
       });
       const contentSub = model.onDidChangeContent(() => {

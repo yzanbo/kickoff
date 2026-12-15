@@ -4,6 +4,7 @@ import { ChevronDown, ChevronRight, FileText, FolderPlus, History, Link2, Lock, 
 import { useState } from "react";
 import type { AiConfigEntry, AiConfigList as AiConfigListData, AiConfigScopeGroup, AiConfigSection } from "@shared/aiConfig/types";
 import { cx } from "@/foundation/ui/lib/cx";
+import { ListHideButton } from "@/foundation/ui/kit/ListRail";
 import { WorktreePicker } from "@/foundation/ui/workplace/WorktreePicker";
 import { sharedWithLabel, symlinkLabel } from "./aiConfigModel";
 
@@ -20,6 +21,7 @@ interface Props {
   onCreate(entry: AiConfigEntry): void;
   onOpenDeletedHistory(entry: AiConfigEntry): void;
   onRefresh(): void;
+  onHideList(): void;
 }
 
 function EntryRow({
@@ -239,6 +241,7 @@ export function AiConfigList({
   onCreate,
   onOpenDeletedHistory,
   onRefresh,
+  onHideList,
 }: Props) {
   return (
     <div className="aiconfig-list">
@@ -249,6 +252,7 @@ export function AiConfigList({
         <button type="button" className="aiconfig-refresh-btn" onClick={onRefresh} disabled={loading} title="一覧を読み直す">
           <RefreshCw size={13} />
         </button>
+        <ListHideButton label="AI の設定の一覧を隠す" size={14} onHide={onHideList} />
       </div>
       <div className="aiconfig-list-scroll">
         {!data && loading && <p className="muted small aiconfig-empty">読み込み中…</p>}
