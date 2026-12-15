@@ -3,7 +3,7 @@ import type { GitApi } from "@/features/git/core/index";
 import { gitBlame } from "@/features/git/core/blame";
 import { mergePreview, pushBranch, resolveConflict, runBranchAction, runOperationAction } from "@/features/git/core/branches";
 import { commitStaged, discardPaths, fetchRemote, gitDiff, gitOriginal, pullBranch, stagePaths, unstagePaths } from "@/features/git/core/changes";
-import { gitBranchNames, gitCommitContains, gitCommitDetail, gitCommitDiff, gitCommitPatch, gitFileAt, gitLog, gitRefs } from "@/features/git/core/history";
+import { gitBranchNames, gitCommitContains, gitCommitDetail, gitCommitDiff, gitCommitPatch, gitFileAt, gitLog, gitLogThrough, gitRefs } from "@/features/git/core/history";
 import { commitSubjects, type CommitSearch } from "@/features/git/core/commitSearch";
 import { workplaceFiles } from "@/foundation/core/files/folderFiles";
 import { GIT_RESET_MODES } from "@shared/git/labels";
@@ -111,6 +111,10 @@ export function gitRoutes({ remoteGit, projectParam, withRepoLock, autoFetch, tr
     "GET /api/projects/:projectId/git/log": {
       query: workdirQuery.extend({ skip: z.coerce.number().int().min(0).default(0), path: repoPath.optional() }),
       run: ({ workdir, query }) => gitLog(workdir, query.skip, undefined, query.path),
+    },
+    "GET /api/projects/:projectId/git/log-through": {
+      query: workdirQuery.extend({ hash: commitHash }),
+      run: ({ workdir, query }) => gitLogThrough(workdir, query.hash),
     },
     // ⌘K のコミットの節（題・本文・番号で探す）と、最近開いたコミットの題・ブランチの節（名前といまのブランチか）
     "GET /api/projects/:projectId/git/commit-search": { query: workdirQuery.extend({ q: z.string().max(200) }), run: ({ workdir, query }) => commitSearch.search(workdir, query.q) },

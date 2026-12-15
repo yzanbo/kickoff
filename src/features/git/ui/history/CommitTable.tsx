@@ -51,6 +51,8 @@ function GraphCell({ row, merge }: { row: GraphRow; merge: boolean }) {
 export function CommitTable({
   log,
   primary,
+  reveal,
+  jumping,
   selected,
   onClick,
   onRefMenu,
@@ -59,6 +61,8 @@ export function CommitTable({
   log: GitLogController;
   /** 下の詳細に出している主のコミット */
   primary?: string;
+  reveal: number;
+  jumping: boolean;
   /** 選んでいるコミット（主のコミットも含む） */
   selected: ReadonlySet<string>;
   /** 行のクリック（⌘ は足す・外す、Shift は間をまとめて足す。Ctrl も ⌘ と同じに扱う） */
@@ -73,7 +77,7 @@ export function CommitTable({
   const ready = log.commits !== undefined;
   useEffect(() => {
     primaryRef.current?.scrollIntoView({ block: "nearest" });
-  }, [primary, ready, log.file]);
+  }, [primary, ready, log.file, reveal]);
 
   if (!log.commits) return <p className="muted small changes-empty">読み込み中…</p>;
   if (log.commits.length === 0) return <p className="muted small changes-empty">まだコミットがありません。</p>;
@@ -115,7 +119,7 @@ export function CommitTable({
       })}
       {log.more && (
         <li>
-          <button className="history-more" disabled={log.loadingMore} onClick={() => void log.loadMore()}>
+          <button className="history-more" disabled={log.loadingMore || jumping} onClick={() => void log.loadMore()}>
             {log.loadingMore ? "読み込み中…" : "さらに読み込む"}
           </button>
         </li>

@@ -41,6 +41,8 @@ export function parseCommit(record: string): GitCommit {
  * 「[h]」は、記号のない glob の末尾に git が「/*」を足して refs/stash そのものに当たらなくなるのを避けるため）
  */
 export const LOG_REVISIONS: readonly string[] = ["--branches", "--remotes", "--tags", "HEAD", "--glob=refs/stas[h]"];
+const LOG_PAGE_SIZE = 200;
+const logScope = async (repo: string) => (await gitPrefix(repo)) ? ["--", "."] : ["--"];
 
 /**
  * 履歴（ブランチ・リモート・タグ・HEAD・退避。新しい順で、親より子が先。skip 件目から limit 件）。リポジトリの中のフォルダなら、その中を変えたコミットだけ
@@ -48,17 +50,28 @@ export const LOG_REVISIONS: readonly string[] = ["--branches", "--remotes", "--t
  * file を渡せば、そのファイルを変えたコミットだけ（ファイルの履歴。名前を変える前もたどる --follow で、コミットごとにそのときの名前を file_path に。
  * --follow は親をつなぎ直さないので、parents は本当の親のまま。マージのコミットは出ない（git log の既定どおり差分を見ないため））
  */
-export async function gitLog(repo: string, skip = 0, limit = 200, file?: string): Promise<GitLog> {
+export async function gitLog(repo: string, skip = 0, limit = LOG_PAGE_SIZE, file?: string): Promise<GitLog> {
   // コミットがまだなければ空
   if (!(await hasRef(repo, "HEAD"))) return { commits: [], more: false };
   if (file) await workplaceFiles(repo).inside(file);
   // 「--」で参照とパスを分ける（作業場所に HEAD という名前のファイルがあっても、参照として読む）
-  const scope = (await gitPrefix(repo)) ? ["--", "."] : ["--"];
   // --follow は出したコミットで名前の変更を見つけて追うので、--skip で飛ばすと名前を変えたところより前が抜ける。ファイルの履歴は頭から読んで切る
   const commits = file
     ? readFollowLog(await git(repo).run(["log", ...LOG_REVISIONS, "--topo-order", "-n", String(skip + limit + 1), "--follow", "--relative", "--name-only", "-z", `--format=%x1e${LOG_FORMAT.replace("%x1e", "")}%x00`, "--", file])).slice(skip)
-    : readLog(await git(repo).run(["log", ...LOG_REVISIONS, "--topo-order", `--skip=${skip}`, "-n", String(limit + 1), `--format=${LOG_FORMAT}`, ...scope]));
+    : readLog(await git(repo).run(["log", ...LOG_REVISIONS, "--topo-order", `--skip=${skip}`, "-n", String(limit + 1), `--format=${LOG_FORMAT}`, ...await logScope(repo)]));
   return { commits: commits.slice(0, limit), more: commits.length > limit };
+}
+
+/** 番号だけで履歴の並びを調べ、グラフを先頭からつなげるため、目的の行を含むページの末尾まで読む */
+export async function gitLogThrough(repo: string, hash: string): Promise<GitLog | null> {
+  assertCommitHash(hash);
+  if (!(await hasRef(repo, "HEAD"))) return null;
+  const hashes = await git(repo).lines(["log", ...LOG_REVISIONS, "--topo-order", "--format=%H", ...await logScope(repo)]);
+  const index = hashes.indexOf(hash);
+  if (index < 0) return null;
+  const log = await gitLog(repo, 0, Math.ceil((index + 1) / LOG_PAGE_SIZE) * LOG_PAGE_SIZE);
+  // 2 回の git log の間にブランチが動いても、目的の行が入っているときだけ使う
+  return log.commits.some((commit) => commit.hash === hash) ? log : null;
 }
 
 /** git log の出力を読む（同期の処理なので詰まりの見張りに名前を付ける。system/stallWatch.ts） */

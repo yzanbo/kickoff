@@ -26,6 +26,7 @@ export function HistoryMain({
   version,
   detail,
   commit,
+  refJump,
   selected,
   onSelect,
   onRowClick,
@@ -42,6 +43,8 @@ export function HistoryMain({
   detail: HistoryDetail;
   /** 下の詳細に出す主のコミット */
   commit?: GitCommit;
+  /** 左の一覧からの移動（同じコミットを押し直したときも表の行を表示する） */
+  refJump: { pending: boolean; reveal: number };
   /** 表で選んでいるコミット（主のコミットも含む） */
   selected: ReadonlySet<string>;
   /** 1 つだけ選ぶ（詳細の親を押したとき） */
@@ -75,7 +78,7 @@ export function HistoryMain({
           <HistoryViewRow label="ファイル:" text={detail.fileFilter} closeLabel="ファイルの絞り込みを外す" onClose={detail.clearFilter} />
         )}
         <div className="history-table-scroll">
-          <CommitTable log={log} primary={commit?.hash} selected={selected} onClick={onRowClick} onRefMenu={onRefMenu} onCommitMenu={onRowMenu} />
+          <CommitTable log={log} primary={commit?.hash} reveal={refJump.reveal} jumping={refJump.pending} selected={selected} onClick={onRowClick} onRefMenu={onRefMenu} onCommitMenu={onRowMenu} />
         </div>
       </div>
       <div className="pane-resizer-y" aria-label="コミットの表の高さを変える" {...split.handle} />

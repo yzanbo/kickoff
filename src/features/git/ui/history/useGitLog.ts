@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import type { GitCommit, GitRefs } from "@shared/git/types";
+import type { GitCommit, GitLog, GitRefs } from "@shared/git/types";
 import { errorText, useQuery } from "@/foundation/ui/query";
 import { useServerEvent } from "@/foundation/ui/api/events";
 import { useWorktrees, worktreesStore } from "@/foundation/ui/workplace/worktreesStore";
@@ -60,7 +60,11 @@ export function useGitLog(projectId: number, active: boolean, version: number, f
   const commits = log.data?.commits ?? (log.error ? NO_COMMITS : undefined);
   const more = Boolean(log.data?.more);
   const graph = useMemo(() => layoutGraph(file === null ? (commits ?? NO_COMMITS) : linearChain(commits ?? NO_COMMITS, more)), [commits, file, more]);
-  return { worktrees, refs: refs.data, commits, more, file, error: errorText(log.error), graph, loadMore, loadingMore, refresh: () => setReload((n) => n + 1) };
+  const showRange = (next: GitLog) => {
+    log.setData(next);
+    setRange({ at: logKey, count: next.commits.length });
+  };
+  return { worktrees, refs: refs.data, commits, more, file, loading: log.loading, error: errorText(log.error), graph, loadMore, loadingMore, showRange, refresh: () => setReload((n) => n + 1) };
 }
 
 const sameJson = (a: GitRefs, b: GitRefs) => JSON.stringify(a) === JSON.stringify(b);

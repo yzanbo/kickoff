@@ -23,6 +23,7 @@ import { CommitMenu } from "./CommitMenu";
 import { CommitSelectionMenu } from "./CommitSelectionMenu";
 import { useCommitSelection } from "./useCommitSelection";
 import { useHistoryDetail } from "./useHistoryDetail";
+import { useHistoryRefJump } from "./useHistoryRefJump";
 import { CommitFileMenu, type CommitFileTarget } from "./CommitFileMenu";
 import { GitInitNotice, useProjects } from "@/features/projects/ui";
 import type { OpenCommitRequest } from "./openCommitModel";
@@ -66,18 +67,23 @@ export function HistoryTab({
   // 表で選んでいるコミット（いくつでも。下の詳細は最後にクリックした主のコミット）
   const selection = useCommitSelection(projectId, log);
   const { commit } = selection;
-  useOpenCommitRequest(projectId, openCommit, { log, detail, selectOne: selection.selectOne });
+  const refJump = useHistoryRefJump(projectId, log, selection.selectOne);
+  const selectOne = (picked: GitCommit) => {
+    refJump.cancel();
+    selection.selectOne(picked);
+  };
+  useOpenCommitRequest(projectId, openCommit, { log, detail, selectOne });
   // 左の一覧で押した行（⌘K で頼まれたブランチは、その行を選んで、そのコミットを選ぶ）
   const [pickedKey, setPickedKey] = useState<string | null>(null);
   const branchCommit = useOpenBranchRequest(openBranch, log, setPickedKey);
-  useOpenCommitRequest(projectId, branchCommit, { log, detail, selectOne: selection.selectOne });
+  useOpenCommitRequest(projectId, branchCommit, { log, detail, selectOne });
   // 詳細に出しているコミットは ⌘K の「いま見ているもの」にする（覚えるのは ⌘K・AI のツールから開いたときだけ）
   useShownHere(visible && commit ? commitRecentRef(projectId, commit.hash, worktree ?? null) : null);
   const shownBranch = pickedBranchOf(pickedKey, commit?.hash, log.refs?.branches ?? [], log.worktrees ?? []);
   useShownHere(visible && shownBranch !== null ? branchRecentRef(projectId, shownBranch, worktree ?? null) : null);
   const setCommit = (picked: GitCommit) => {
     detail.closeCompare();
-    selection.selectOne(picked);
+    selectOne(picked);
   };
   // 左の一覧の幅（右端のつまみをドラッグで変える。ダブルクリックで元に戻す。ファイルの画面の一覧と同じ幅を覚える）
   const { paneRef: listPaneRef, ...list } = useDragSize({ setting: filesSettings.listWidth, min: 200, keep: 320 });
@@ -133,15 +139,22 @@ export function HistoryTab({
               <HistorySidebar
                 projectId={projectId}
                 log={log}
-                busy={ops.busy}
+                busy={ops.busy ?? (refJump.pending ? "コミットを検索" : null)}
                 worktreeActions={worktreeActions}
                 selectedHash={commit?.hash}
                 pickedKey={{ value: pickedKey, set: setPickedKey }}
                 onRefMenu={refMenu.open}
                 onStashMenu={stashMenu.open}
-                onPick={(hash) => {
-                  const found = log.commits?.find((c) => c.hash === hash);
-                  if (found) setCommit(found);
+                onPick={(key, hash) => {
+                  if (key.startsWith("tag:") || key.startsWith("stash:")) {
+                    refJump.cancel();
+                    const found = log.commits?.find((c) => c.hash === hash);
+                    if (found) setCommit(found);
+                  } else {
+                    detail.clearFilter();
+                    detail.closeCompare();
+                    refJump.jump(hash);
+                  }
                 }}
               />
             </aside>
@@ -155,14 +168,17 @@ export function HistoryTab({
             version={git.version}
             detail={detail}
             commit={commit}
+            refJump={refJump}
             selected={selection.selected}
             onSelect={setCommit}
             onRowClick={(picked, keys) => {
+              refJump.cancel();
               detail.closeCompare();
               selection.click(picked, keys);
             }}
             onRefMenu={refMenu.open}
             onRowMenu={(e, picked) => {
+              refJump.cancel();
               const many = selection.menuTargets(picked);
               if (many) commitsMenu.open(e, many);
               else commitMenu.open(e, picked);
@@ -194,7 +210,19 @@ export function HistoryTab({
       )}
       {commitMenu.menu && <CommitMenu at={commitMenu.menu.at} commit={commitMenu.menu.value} actions={commitActions} detail={detail} onClose={commitMenu.close} />}
       {commitsMenu.menu && <CommitSelectionMenu at={commitsMenu.menu.at} commits={commitsMenu.menu.value} actions={commitActions} detail={detail} onClose={commitsMenu.close} />}
-      {fileMenu.menu && <CommitFileMenu at={fileMenu.menu.at} target={fileMenu.menu.value} actions={commitActions} onShowContent={detail.showContent} onShowHistory={detail.showHistory} onClose={fileMenu.close} />}
+      {fileMenu.menu && (
+        <CommitFileMenu
+          at={fileMenu.menu.at}
+          target={fileMenu.menu.value}
+          actions={commitActions}
+          onShowContent={detail.showContent}
+          onShowHistory={(target) => {
+            refJump.cancel();
+            detail.showHistory(target);
+          }}
+          onClose={fileMenu.close}
+        />
+      )}
       {stashMenu.menu && (
         <PopupMenu at={stashMenu.menu.at} label="退避のメニュー" onClose={stashMenu.close}>
           <MenuItem title="作業場所に戻して、退避の一覧から消します" onSelect={() => void stashActions.pop(stashMenu.menu!.value)}>

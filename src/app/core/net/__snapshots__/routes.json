@@ -496,6 +496,10 @@
     "device": "none"
   },
   {
+    "route": "GET /api/projects/:projectId/git/log-through",
+    "device": "none"
+  },
+  {
     "route": "GET /api/projects/:projectId/git/merge-preview",
     "device": "none"
   },

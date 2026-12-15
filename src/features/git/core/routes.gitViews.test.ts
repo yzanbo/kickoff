@@ -6,6 +6,7 @@ import { test } from "vitest";
 import { setup } from "@/app/core/testing/testServer";
 import { gitLog } from "@/features/git/core/history";
 import { gitRepo, commitFile } from "@/foundation/core/testing/gitRepo";
+import { runCommand } from "@/foundation/core/system/exec";
 
 /** プロジェクトのフォルダに main と最初のコミットを作り、履歴のルートを呼ぶ関数を返す */
 function historySetup(files: Record<string, string> = { "a.txt": "one\n" }) {
@@ -111,4 +112,27 @@ test("ファイルの履歴: そのファイルを変えたコミットだけを
   assert.ok((await get(`/log`)).commits.every((c: { file_path?: string }) => c.file_path === undefined));
 
   assert.equal((await call("GET", `${base}/log?path=../x`)).status, 400);
+});
+
+test("履歴の移動: ブランチの先端を含むページまで、通常の履歴と同じ並びで読む", async () => {
+  const { call, base, dir, git, get } = historySetup();
+  const first = git("rev-parse", "HEAD").trim();
+  const history = Array.from({ length: 205 }, (_, i) => {
+    const parent = i === 0 ? `from ${first}\n` : "";
+    return `commit refs/heads/main\ncommitter Test <test@example.com> ${1_800_000_000 + i} +0000\ndata 1\nx\n${parent}\n`;
+  });
+  await runCommand("git", ["fast-import", "--quiet"], { cwd: dir, input: history.join("") });
+  git("branch", "older", "HEAD~200");
+  const hash = git("rev-parse", "older").trim();
+
+  const firstPage = await get("/log");
+  assert.equal(firstPage.commits.length, 200);
+  assert.ok(firstPage.commits.every((commit: { hash: string }) => commit.hash !== hash));
+  assert.deepEqual(await get(`/log-through?hash=${firstPage.commits[0].hash}`), firstPage);
+  const nextPage = await get("/log?skip=200");
+  assert.equal(nextPage.commits[0].hash, hash);
+  assert.deepEqual(await get(`/log-through?hash=${hash}`), { commits: [...firstPage.commits, ...nextPage.commits], more: false });
+  assert.equal(await get(`/log-through?hash=${"0".repeat(40)}`), null);
+  assert.equal((await call("GET", `${base}/log-through?hash=--all`)).status, 400);
+  assert.equal(git("branch", "--show-current").trim(), "main");
 });

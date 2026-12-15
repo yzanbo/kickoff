@@ -127,7 +127,7 @@ export function HistorySidebar({
    * 重なっても、押した 1 行だけを選ぶ。表でほかのコミットを選んだら、どの行も選ばない
    */
   pickedKey: { value: string | null; set: (key: string) => void };
-  onPick: (hash: string) => void;
+  onPick: (key: string, hash: string) => void;
   onRefMenu: (e: MouseEvent, target: RefTarget) => void;
   /** 退避の行の右クリック（戻す・適用・削除。ref は "stash@{0}" の形） */
   onStashMenu: (e: MouseEvent, ref: string) => void;
@@ -136,7 +136,7 @@ export function HistorySidebar({
   const rows: RowPick = {
     pick: (key, hash) => {
       pickedKey.set(key);
-      onPick(hash);
+      onPick(key, hash);
     },
     isPicked: (key, hash) => pickedKey.value === key && selectedHash === hash,
   };
