@@ -10,7 +10,7 @@
 
 ## 決まり
 - チャットの画面は `ChatScreen` 1 つ。置き場所の違いは `ChatHost` で受ける。店はチャットごとに 1 つ（読み込みと SSE は 1 回）。
-- 部品は要るチャンネルだけ `useSyncExternalStore` で読む。記録から作るものは持ち主の `defineChatSelector` で読み、記録の配列・流れ全体に効く値を項目の props で渡さない（作業中かは `TimelineBusyContext`）。
+- 部品は要るチャンネルだけ `useSyncExternalStore` で読む。記録から作るものは持ち主の `defineChatSelector` で読み、記録の配列・流れ全体に効く値を項目の props で渡さない（作業中かは `TimelineBusyContext`）。制限の警告・操作は `chat/ui` を用い、`DraftChatPage` は `restrictionNotice` を受け取る。
 - 途中の文は state・props に持たず店から読む（非表示時は rAF を回さない）。
 - 操作は `TimelineNav` 等で配る（props 中継・DOM 探索しない）。移動は `reveal(ID)` 完了後。
 - 文言は `toolText()`（生 JSON 不可）。拡張点は `toolRowViews`（`Card` は閉じても表示）・`messageActions`。選択は「追加」（「添付」はファイル全体）。引用は `appendToDraft`。
