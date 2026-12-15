@@ -15,7 +15,7 @@ export interface UseTaskChatFollowOptions {
   /** タスク番号を切り替える */
   switchTo: (number: number) => void;
   /** 切り替え実行時のハンドラ（書きかけ確認など。省けばそのまま switchTo を呼ぶ） */
-  onIntent?: (intent: TaskFollowIntent, signal: AbortSignal, isValid: () => boolean) => Promise<void> | void;
+  onIntent?: (intent: TaskFollowIntent, signal: AbortSignal, isValid: () => boolean) => Promise<unknown> | void;
 }
 
 /**
