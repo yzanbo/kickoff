@@ -123,6 +123,10 @@ interface RowContext {
   extras: ReadonlyMap<number, TurnExtras>;
 }
 
+function isToolRunning(pending: boolean, latestStart: string, owner: SubagentEntry | undefined, ctx: RowContext): boolean {
+  return pending && (owner ? owner.status === "running" : ctx.busy && Date.parse(latestStart) > ctx.mainFloor);
+}
+
 /** 流れの項目 1 つを、動きの 1 行にする（考えた行・裏のサブエージェントの終わりの 1 行など、出さないものは null） */
 function rowOf(item: TimelineItem, agent: string | null, owner: SubagentEntry | undefined, ctx: RowContext): ActivityRow | null {
   // 図（show_visual / update_visual / コア記録）・子チャットを作った呼び出しは、動きではツールの 1 行と同じ（「図を描く: 構成図（SVG）」）
@@ -135,13 +139,14 @@ function rowOf(item: TimelineItem, agent: string | null, owner: SubagentEntry | 
     const text = detail ? `${label}: ${detail}` : label;
     const call = item.call;
     const span = call ? toolSpan([call]) : undefined;
-    const running = Boolean(call && !call.result && (owner ? owner.status === "running" : ctx.busy && span && Date.parse(span.latestStart) > ctx.mainFloor));
+    const durationMs = call?.result && span ? elapsed(span.start, span.end) : undefined;
+    const running = Boolean(call && span && isToolRunning(!call.result, span.latestStart, owner, ctx));
     return {
       key: item.key,
       kind: "tools",
       agent,
       at: call ? call.use.created_at : item.visual.created_at,
-      ...(call && !call.result ? {} : call ? { durationMs: elapsed(span!.start, span!.end) } : {}),
+      ...(durationMs !== undefined ? { durationMs } : {}),
       text,
       eventId: item.visual.id,
       ...(call ? { tools: [call] } : {}),
@@ -153,7 +158,7 @@ function rowOf(item: TimelineItem, agent: string | null, owner: SubagentEntry | 
     const { tools } = item;
     const span = toolSpan(tools);
     const pending = tools.some((t) => !t.result);
-    const running = pending && (owner ? owner.status === "running" : ctx.busy && Date.parse(span.latestStart) > ctx.mainFloor);
+    const running = isToolRunning(pending, span.latestStart, owner, ctx);
     const first = tools[0].use.data;
     return {
       key: item.key,

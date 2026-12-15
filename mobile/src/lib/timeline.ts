@@ -3,7 +3,7 @@
 import type { ChatEvent, ChatEventOf, TurnEndStatus } from "@shared/chat/chatEvent";
 import type { ProviderId } from "@shared/settings/types";
 import type { BusEvent } from "@shared/foundation/contract";
-import { AI_SHOW_VISUAL_TOOL, collectVisuals, visualIdOf, type ChatVisual } from "@shared/visuals/aiVisual";
+import { AI_SHOW_VISUAL_TOOL, collectVisuals, visualFailedText, visualIdOf, visualUpdatedText, type ChatVisual } from "@shared/visuals/aiVisual";
 import { isKnownVisualTool, planVisualBindings } from "@shared/visuals/visualTimeline";
 import { workplaceMoveLine } from "@shared/workplaceMove/workplaceMoves";
 import { TRANSCRIPT_HANDOFF_LINE } from "@shared/chat/boundaries";
@@ -55,16 +55,15 @@ function visualItemFromEvent(v: ChatEventOf<"visual">, visuals: ReadonlyMap<stri
   const d = v.data;
   const unknown = unknownOwner ? { unknownOwner: true as const } : {};
   if (d.action === "error") {
-    const prefix = d.tool === "update" ? "図を描き直せませんでした" : "図を描けませんでした";
-    return { kind: "visual", id: v.id, visual: null, text: `${prefix}: ${d.error}`, failed: true, ...unknown };
+    return { kind: "visual", id: v.id, visual: null, text: visualFailedText(d.tool, d.error), failed: true, ...unknown };
   }
   if (d.action === "update") {
     // 直近 60 件の範囲外にある図の描き直しでも、コア記録に保存した確定済みの題名を使って表示する
     const title = visuals.get(d.visual_id)?.title ?? d.title ?? null;
-    return { kind: "notice", id: v.id, text: `${title ? `「${title}」` : "図"}を描き直しました`, ...unknown };
+    return { kind: "notice", id: v.id, text: visualUpdatedText(title), ...unknown };
   }
   const visual = visuals.get(d.visual_id);
-  if (!visual) return { kind: "visual", id: v.id, visual: null, text: "図を描けませんでした", failed: true, ...unknown };
+  if (!visual) return { kind: "visual", id: v.id, visual: null, text: visualFailedText("show"), failed: true, ...unknown };
   return { kind: "visual", id: v.id, visual, text: "図を描いています…", ...unknown };
 }
 
@@ -121,12 +120,12 @@ export function timelineOf(events: readonly ChatEvent[], currentProvider?: Provi
         if (drawn) {
           const visual = visuals.get(visualIdOf(e.data.content) ?? "");
           if (e.data.is_error || !visual) {
-            drawn.text = drawn.kind === "visual" ? "図を描けませんでした" : "図を描き直せませんでした";
+            drawn.text = visualFailedText(drawn.kind === "visual" ? "show" : "update");
             if (drawn.kind === "visual" && e.data.is_error) drawn.failed = true;
           } else if (drawn.kind === "visual") {
             drawn.visual = visual;
           } else {
-            drawn.text = `${visual.title ? `「${visual.title}」` : "図"}を描き直しました`;
+            drawn.text = visualUpdatedText(visual.title);
           }
         }
         break;

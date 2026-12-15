@@ -77,6 +77,27 @@ function replaceUpdatedEvent(list: readonly ChatEvent[], incoming: ChatEvent): C
   return next;
 }
 
+/** 読んだ範囲（索引・フォーカス・サブエージェント）の中で同じ ID の記録があれば更新する（見つかったかと更新後の範囲） */
+function replaceEventInRange(range: LogRange, incoming: ChatEvent): { found: boolean; range: LogRange } {
+  const indexNext = replaceUpdatedEvent(range.index, incoming);
+  const focusNext = range.focus ? replaceUpdatedEvent(range.focus.events, incoming) : null;
+  const scopesNext = replaceUpdatedEvent(range.scopes, incoming);
+  const found = indexNext !== null || focusNext !== null || scopesNext !== null;
+  const indexChanged = indexNext !== null && indexNext !== range.index;
+  const focusChanged = focusNext !== null && focusNext !== range.focus?.events;
+  const scopesChanged = scopesNext !== null && scopesNext !== range.scopes;
+  if (!indexChanged && !focusChanged && !scopesChanged) return { found, range };
+  return {
+    found,
+    range: {
+      ...range,
+      ...(indexChanged ? { index: indexNext! } : {}),
+      ...(focusChanged && range.focus ? { focus: { ...range.focus, events: focusNext! } } : {}),
+      ...(scopesChanged ? { scopes: scopesNext! } : {}),
+    },
+  };
+}
+
 /**
  * 知らせで中身を直す（このチャットのものでなければ、そのまま返す）。同じ知らせを 2 回当てても同じになる
  * （記録は ID で重ねない。ただし parent の事後確定などで data が変わったときは同じ ID でも更新する）ので、
@@ -88,27 +109,12 @@ export function reduceChatDetail(state: ChatDetailState, event: BusEvent, chatId
     case "chat_event": {
       const incoming = event.event;
       const tailNext = replaceUpdatedEvent(state.events, incoming);
-      const indexNext = replaceUpdatedEvent(state.range.index, incoming);
-      const focusNext = state.range.focus ? replaceUpdatedEvent(state.range.focus.events, incoming) : null;
-      const scopesNext = replaceUpdatedEvent(state.range.scopes, incoming);
-      if (tailNext !== null || indexNext !== null || focusNext !== null || scopesNext !== null) {
-        const rangeChanged =
-          (indexNext !== null && indexNext !== state.range.index) ||
-          (focusNext !== null && focusNext !== state.range.focus?.events) ||
-          (scopesNext !== null && scopesNext !== state.range.scopes);
+      const inRange = replaceEventInRange(state.range, incoming);
+      if (tailNext !== null || inRange.found) {
         const tailChanged = tailNext !== null && tailNext !== state.events;
+        const rangeChanged = inRange.range !== state.range;
         if (!tailChanged && !rangeChanged) return state;
-        const range = rangeChanged
-          ? {
-              ...state.range,
-              ...(indexNext !== null && indexNext !== state.range.index ? { index: indexNext } : {}),
-              ...(focusNext !== null && state.range.focus && focusNext !== state.range.focus.events
-                ? { focus: { ...state.range.focus, events: focusNext } }
-                : {}),
-              ...(scopesNext !== null && scopesNext !== state.range.scopes ? { scopes: scopesNext } : {}),
-            }
-          : state.range;
-        return { ...state, ...(tailChanged ? { events: tailNext! } : {}), range };
+        return { ...state, ...(tailChanged ? { events: tailNext! } : {}), range: inRange.range };
       }
       return { ...state, events: [...state.events, incoming] };
     }

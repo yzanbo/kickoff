@@ -73,8 +73,6 @@ test("latestId・exists・latestResult: 種類・メインの返答・範囲で�
   assert.equal(e.exists(chat.id, { id: ids[2] }), true);
   assert.equal(e.exists(chat.id, { id: ids[7] + 1 }), false);
   assert.equal(e.exists(chat.id, { from: ids[7] + 1 }), false);
-  assert.equal(e.exists(chat.id, { toolResultContains: "visual: v1" }), true);
-  assert.equal(e.exists(chat.id, { toolResultContains: "visual: v2" }), false);
   assert.equal(e.latestResult(chat.id)?.id, ids[7]);
   assert.equal(e.latestResult(chat.id, { withSession: true })?.id, ids[5]);
   assert.equal(e.latestResult(chat.id, { before: ids[5] }), null);

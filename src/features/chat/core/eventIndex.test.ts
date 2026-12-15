@@ -38,7 +38,6 @@ function readStatements() {
   e.mainTexts(chat.id, b);
   e.hasBefore(chat.id, b);
   e.has(chat.id, a);
-  e.hasToolResultWith(chat.id, "x");
   e.findVisualTitle(chat.id, "v-11111111");
   e.findVisualTitle(chat.id, "v-22222222");
   e.conversation(chat.id);

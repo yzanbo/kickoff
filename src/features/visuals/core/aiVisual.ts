@@ -41,32 +41,19 @@ function newVisualId(): string {
   return `v-${[...randomBytes(8)].map((b) => digits[b % digits.length]).join("")}`;
 }
 
-/** 図の前の文を確かめる（図の上に返答の文として出すので、なければ図が説明なしで並ぶ） */
-function checkLead(lead: string | undefined) {
-  if (!lead?.trim()) throw new Error("lead が空です。図の前の文（何の図か・前提）を lead に書いてください");
-  if (lead.length > VISUAL_LEAD_MAX) throw new Error(`lead は ${VISUAL_LEAD_MAX} 文字までです。長い説明は図のあとの本文に書いてください`);
-}
-
-/** 中身と題名を確かめる */
-function checkCode(code: string, title: string | undefined) {
-  if (!code.trim()) throw new Error("code が空です。図の中身（SVG・HTML・Mermaid の文）を渡してください");
-  if (code.length > VISUAL_CODE_MAX) throw new Error(`code が長すぎます（${code.length} 文字。${VISUAL_CODE_MAX} 文字まで）。小さく分けて描いてください`);
-  if (title !== undefined && title.length > VISUAL_TITLE_MAX) throw new Error(`title は ${VISUAL_TITLE_MAX} 文字までです`);
-}
-
-/** zod スキーマ検証の失敗を、既存ハンドラと同じ日本語エラー文に整える（該当しなければ元の文） */
-function formatInvalidInput(tool: "show" | "update", raw: Record<string, unknown>, defaultMessage: string): string {
+/** show_visual / update_visual の入力エラーを確かめる（実行時チェックと zod スキーマ検証失敗の両方で共有する。妥当なら null） */
+function visualInputError(tool: "show" | "update", raw: Record<string, unknown>): string | null {
   if (tool === "show") {
     if (typeof raw.kind !== "string" || !isVisualKind(raw.kind)) return `kind は ${VISUAL_KINDS.join(" / ")} のどれかです`;
     if (typeof raw.lead !== "string" || !raw.lead.trim()) return "lead が空です。図の前の文（何の図か・前提）を lead に書いてください";
     if (raw.lead.trim().length > VISUAL_LEAD_MAX) return `lead は ${VISUAL_LEAD_MAX} 文字までです。長い説明は図のあとの本文に書いてください`;
   } else if (typeof raw.visual_id !== "string") {
-    return defaultMessage;
+    return null;
   }
   if (typeof raw.code !== "string" || !raw.code.trim()) return "code が空です。図の中身（SVG・HTML・Mermaid の文）を渡してください";
   if (raw.code.length > VISUAL_CODE_MAX) return `code が長すぎます（${raw.code.length} 文字。${VISUAL_CODE_MAX} 文字まで）。小さく分けて描いてください`;
   if (raw.title !== undefined && typeof raw.title === "string" && raw.title.length > VISUAL_TITLE_MAX) return `title は ${VISUAL_TITLE_MAX} 文字までです`;
-  return defaultMessage;
+  return null;
 }
 
 export function createAiVisualTools(store: Pick<ChatStoreDeps, "chats" | "events">, chatId: number, opts: AiVisualOptions = {}): AiVisualTools {
@@ -98,16 +85,14 @@ export function createAiVisualTools(store: Pick<ChatStoreDeps, "chats" | "events
   return {
     guide: (topics) => visualGuide(topics),
     show(input) {
-      const { kind, code, title, lead } = input;
-      try {
-        if (!isVisualKind(kind)) throw new Error(`kind は ${VISUAL_KINDS.join(" / ")} のどれかです`);
-        checkLead(lead);
-        checkCode(code, title);
-      } catch (e) {
-        recordError("show", input as unknown as Record<string, unknown>, errorMessage(e));
-        throw e;
+      const raw = input as unknown as Record<string, unknown>;
+      const invalid = visualInputError("show", raw);
+      if (invalid) {
+        recordError("show", raw, invalid);
+        throw new Error(invalid);
       }
       if (opts.signal?.aborted) throw new Error("作業を中断したため図を描きませんでした");
+      const { kind, code, title, lead } = input;
       const id = newVisualId();
       const trimmedTitle = title?.trim() || undefined;
       save({ action: "show", visual_id: id, kind, code, ...(trimmedTitle ? { title: trimmedTitle } : {}), lead: lead.trim() });
@@ -116,6 +101,7 @@ export function createAiVisualTools(store: Pick<ChatStoreDeps, "chats" | "events
     },
     update(input) {
       const { visual_id, code, title } = input;
+      const raw = input as unknown as Record<string, unknown>;
       let existingTitle: string | null = null;
       try {
         const found = isVisualId(visual_id) ? store.events.findVisualTitle(chatId, visual_id) : { exists: false, title: null };
@@ -123,9 +109,10 @@ export function createAiVisualTools(store: Pick<ChatStoreDeps, "chats" | "events
           throw new Error(`visual_id「${visual_id}」の図はこのチャットにありません。show_visual が返した visual_id を渡してください（ほかのチャットの図は描き直せません）`);
         }
         existingTitle = found.title;
-        checkCode(code, title);
+        const invalid = visualInputError("update", raw);
+        if (invalid) throw new Error(invalid);
       } catch (e) {
-        recordError("update", input as unknown as Record<string, unknown>, errorMessage(e));
+        recordError("update", raw, errorMessage(e));
         throw e;
       }
       if (opts.signal?.aborted) throw new Error("作業を中断したため図を描き直しませんでした");
@@ -142,7 +129,7 @@ export function createAiVisualTools(store: Pick<ChatStoreDeps, "chats" | "events
       return `${UPDATE_VISUAL_RESULT_MARK}${visualIdLine(visual_id)}`;
     },
     recordInvalid(tool, raw, defaultMessage) {
-      const message = formatInvalidInput(tool, raw, defaultMessage);
+      const message = visualInputError(tool, raw) ?? defaultMessage;
       recordError(tool, raw, message);
       return message;
     },

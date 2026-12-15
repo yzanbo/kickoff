@@ -2,7 +2,7 @@ import "./VisualItem.css";
 import { RotateCcw } from "lucide-react";
 import { memo } from "react";
 import type { ChatEventOf } from "@shared/chat/chatEvent";
-import { AI_UPDATE_VISUAL_TOOL } from "@shared/visuals/aiVisual";
+import { AI_UPDATE_VISUAL_TOOL, visualFailedText, visualUpdatedText } from "@shared/visuals/aiVisual";
 import { Markdown } from "@/foundation/ui/markdown/Markdown";
 import { useOptionalTimelineNav, type ToolCall } from "@/features/chat/ui";
 import { SOURCE_LANG, VisualCard, VisualError } from "./VisualCard";
@@ -37,9 +37,8 @@ function VisualItem({ call, visual, unknownOwner }: VisualItemProps) {
   if (visual) {
     const d = visual.data;
     if (d.action === "error") {
-      const prefix = d.tool === "update" ? "図を描き直せませんでした" : "図を描けませんでした";
       const source = d.code ? { code: d.code, lang: d.kind === "svg" || d.kind === "html" ? SOURCE_LANG[d.kind] : undefined, truncated: d.code_truncated } : null;
-      return <VisualFailed id={`ev-${visual.id}`} toolIds={toolIds} text={`${prefix}: ${d.error}`} source={source} unknownOwner={unknownOwner} />;
+      return <VisualFailed id={`ev-${visual.id}`} toolIds={toolIds} text={visualFailedText(d.tool, d.error)} source={source} unknownOwner={unknownOwner} />;
     }
     if (d.action === "update") {
       const resolvedTitle = visuals.byId.get(d.visual_id)?.title ?? d.title ?? null;
@@ -61,7 +60,7 @@ function VisualItem({ call, visual, unknownOwner }: VisualItemProps) {
   const update = use.data.name === AI_UPDATE_VISUAL_TOOL;
   if (!result) return update ? <VisualNote busy text="図を描き直しています…" /> : <VisualPending title={titleOf(use.data.input)} />;
   if (result.data.is_error) {
-    return <VisualFailed id={`ev-${use.id}`} toolIds={toolIds} text={`${update ? "図を描き直せませんでした" : "図を描けませんでした"}: ${result.data.content}`} source={sourceOf(use.data.input)} />;
+    return <VisualFailed id={`ev-${use.id}`} toolIds={toolIds} text={visualFailedText(update ? "update" : "show", result.data.content)} source={sourceOf(use.data.input)} />;
   }
   const id = visuals.byCall.get(use.data.id);
   const resolved = id !== undefined ? visuals.byId.get(id) : undefined;
@@ -142,16 +141,16 @@ function VisualFailed({
 /** 描き直した位置の 1 行（押すと元の図へ移る） */
 function UpdatedRow({ id, toolIds, title, target, unknownOwner }: { id: string; toolIds?: string; title: string | null; target: number | undefined; unknownOwner?: true }) {
   const timeline = useOptionalTimelineNav();
-  const name = title ? `「${title}」` : "図";
+  const label = visualUpdatedText(title);
   return (
     <div className="visual-note" id={id} data-tool-ids={toolIds}>
       <RotateCcw size={14} aria-hidden />
       {timeline && target !== undefined ? (
         <button type="button" className="link-button hover-bg" onClick={() => timeline.jumpTo(target)} title="元の図へ移る">
-          {name}を描き直しました
+          {label}
         </button>
       ) : (
-        <span>{name}を描き直しました</span>
+        <span>{label}</span>
       )}
       {unknownOwner && <span className="visual-unknown-owner">（描いた AI は不明）</span>}
     </div>

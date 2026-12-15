@@ -113,8 +113,6 @@ interface LatestIdQuery {
 interface ExistsQuery extends IdRange {
   id?: number;
   type?: ChatEventType;
-  /** 結果の文にこの文字を含む、失敗でないツールの結果（tool_result） */
-  toolResultContains?: string;
 }
 
 /** 組み立て中の WHERE（条件と、その順の値） */
@@ -189,10 +187,6 @@ export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (i
     if (q.type !== undefined) {
       where.conds.push("type = ?");
       where.params.push(q.type);
-    }
-    if (q.toolResultContains !== undefined) {
-      where.conds.push("type = 'tool_result' AND json_extract(data, '$.is_error') = 0 AND instr(json_extract(data, '$.content'), ?) > 0");
-      where.params.push(q.toolResultContains);
     }
     return db.prepare(`SELECT 1 FROM chat_events WHERE ${where.conds.join(" AND ")} LIMIT 1`).get(...where.params) !== undefined;
   }
@@ -311,8 +305,6 @@ export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (i
     hasBefore: (chatId: number, id: number) => exists(chatId, { before: id }),
     /** そのチャットの記録か（巻き戻しで消えていれば false） */
     has: (chatId: number, id: number) => exists(chatId, { id }),
-    /** そのチャットに、結果の文に text を含む失敗でないツールの結果があるか（AI が描いた図の ID を確かめる。`@shared/chat/visualEvent` の visualIdLine） */
-    hasToolResultWith: (chatId: number, text: string) => exists(chatId, { toolResultContains: text }),
     /** 指定した図 ID が存在するか（新記録と過去チャット旧記録の双方）と最新の確定題名 */
     findVisualTitle: (chatId: number, visualId: string) => findVisualTitle(db, chatId, visualId),
     /**

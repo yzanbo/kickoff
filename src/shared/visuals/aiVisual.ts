@@ -155,3 +155,13 @@ export function describeVisual(input: Record<string, unknown>): string {
   const kind = isVisualKind(input.kind) ? VISUAL_KIND_LABELS[input.kind] : null;
   return [title, kind ? `（${kind}）` : ""].filter(Boolean).join("");
 }
+
+/** 図の描き直しの 1 行に出す文（PC・スマホ共通） */
+export function visualUpdatedText(title: string | null | undefined): string {
+  return `${title ? `「${title}」` : "図"}を描き直しました`;
+}
+
+/** 図を描けなかった／描き直せなかったときの文（PC・スマホ共通） */
+export function visualFailedText(action: "show" | "update", error?: string): string {
+  return `${action === "update" ? "図を描き直せませんでした" : "図を描けませんでした"}${error ? `: ${error}` : ""}`;
+}
