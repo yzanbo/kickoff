@@ -18,11 +18,11 @@ AI ごとの CLI・SDK のつなぎ方。共通の型は `types.ts`、共有は 
 - 見せないノートと保存先（`store`。例外は `storeGuardOf`）は Claude・Gemini・Codex の砂場で読みも止める（ほかは門だけ）。Claude は `allowRead` で例外を戻し、書ける場所が保存先を含めば `unwritable` を止める。見せないノートは deny にも。
 - 設定は各 CLI と同じく読む（Claude は `settingSources`、Codex はスレッドの上書き）。MCP の停止（`stoppedMcps`）は `*/projectMcps.ts`、様子は `*/mcpStatus.ts`。持たない深さは `effortWithin` で寄せる。
 - 鍵は引数・環境変数に載せない（ACP の MCP は `mcpCapabilities.http` のみ）。Codex の API キーは `CODEX_API_KEY`。Gemini は agy のログインか API キー（`acp/auth.ts`）。
-- ToDo 通知は `ProviderCallbacks.todos?` へ共通形で渡す（ツール名を `TodoWrite` に変えない）。Cursor は `cursor/update_todos` を受け、`session/load` 中とサブエージェント分は捨てる。
+- ToDo 通知は `ProviderCallbacks.todos?` へ共通形で渡す（ツール名を `TodoWrite` に変えない）。Cursor は `cursor/update_todos` を受け、`session/load` 中とサブエージェント分は捨てる（`toolCallId` 付きは親の `tool_call` 観測まで保留）。
 
 ## 落とし穴
 - 中断済みの signal は後から登録しても知らせが来ない（起動の途中は `turnLifecycle.ts` が先に見る）。
-- Copilot: 環境から GitHub トークンを外し、`memory: { enabled: false }` と `memory` 拒否でメモリを切る。使用枠は `account.getQuota`（認証に触れない）。用事は `withClient`（期限付き）。`session.todos_changed` はターン終了前に `readSqlTodos` を待ち、`update_todo` も拾う。
+- Copilot: 環境から GitHub トークンを外し、`memory: { enabled: false }` と `memory` 拒否でメモリを切る。使用枠は `account.getQuota`（認証に触れない）。用事は `withClient`（期限付き）。`session.todos_changed` はターン終了前に期限付きで `readSqlTodos` を待ち、終了時遮断・`update_todo`（`event.agentId` でも除外）との世代共有で古い結果を捨てる。
 - Gemini: 使用枠は `agy usage --json`（`gemini/usage.ts`）。
 - 実際の深さ（`actual_effort`）は Claude がフック、Codex が開いた応答と `thread/settings/updated`。
 - `tell` は受け付けた時点で true。届かなければ `tellFailedNotice` で知らせる。
