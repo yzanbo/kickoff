@@ -158,3 +158,140 @@ test("名前が番号で始まるチャット（2 つの形・アーカイブし
   assert.deepEqual([store.chats.get(taken.id)?.title, store.chats.get(unrelated.id)?.title], ["0083_ほかにつないだ", "0084_番号の違う"]);
   assert.equal((await detail(other)).chats.some((c) => c.id === taken.id), true);
 });
+
+test("旧控えと新控えの取り込み: 完了回数が重複せず、レビュー履歴・再指摘・修正対象・再レビュー要否を往復復元できる", async () => {
+  const { root, detail, importFolders, folder } = setupImports();
+
+  // 1. 旧控え（reviews なし）: history の reviewing → confirming から 2 回を復元し、新控えを書き出す
+  const legacyBackup = {
+    kind: "kickoff-task",
+    version: 1,
+    number: 70,
+    name: "旧控え",
+    state: "confirming",
+    state_changed_at: "2026-11-05T00:00:00.000Z",
+    cancel_reason: null,
+    steps_confirmed_at: "2026-11-01T00:00:00.000Z",
+    round: 2,
+    steps: [{ text: "実装する", round: 1, kind: "run", checked_at: "2026-11-02T00:00:00.000Z", checked_by: "ai" }],
+    refs: [],
+    history: [
+      { from: "reviewing", to: "confirming", reason: null, actor: "ai", at: "2026-11-02T01:00:00.000Z" },
+      { from: "confirming", to: "considering", reason: null, actor: "user", at: "2026-11-03T00:00:00.000Z" },
+      { from: "reviewing", to: "confirming", reason: null, actor: "ai", at: "2026-11-05T00:00:00.000Z" },
+    ],
+  };
+  folder("0070_旧控え", { ".kickoff-task.json": JSON.stringify(legacyBackup) });
+  assert.deepEqual(await importFolders("0070_旧控え"), { imported: [70], failed: [] });
+  const d70 = await detail(70);
+  assert.equal(d70.task.review_completed_count, 2);
+  assert.deepEqual(
+    d70.reviews.map((r) => [r.review_number, r.impl_round, r.status, r.finding_count, r.completed_at]),
+    [
+      [1, 1, "completed", null, "2026-11-02T01:00:00.000Z"],
+      [2, 2, "completed", null, "2026-11-05T00:00:00.000Z"],
+    ],
+  );
+
+  // 書き出された新控えを別番号フォルダへ写して再取り込みしても、history と二重カウントされない
+  const rewritten = JSON.parse(fs.readFileSync(path.join(root, "0070_旧控え", ".kickoff-task.json"), "utf8"));
+  folder("0071_再取り込み", { ".kickoff-task.json": JSON.stringify({ ...rewritten, number: 71, name: "再取り込み" }) });
+  assert.deepEqual(await importFolders("0071_再取り込み"), { imported: [71], failed: [] });
+  const d71 = await detail(71);
+  assert.equal(d71.task.review_completed_count, 2);
+  assert.equal(d71.reviews.length, 2);
+
+  // 2. 新控え（レビュー 2 回・再指摘・修正対象・needs_re_review=true）を往復復元しても重複しない
+  const richBackup = {
+    kind: "kickoff-task",
+    version: 1,
+    number: 72,
+    name: "新控え",
+    state: "review_waiting",
+    state_changed_at: "2026-11-10T03:00:00.000Z",
+    cancel_reason: null,
+    steps_confirmed_at: "2026-11-10T00:00:00.000Z",
+    round: 1,
+    needs_re_review: true,
+    steps: [{ text: "実装", round: 1, kind: "run", checked_at: "2026-11-10T00:30:00.000Z", checked_by: "ai" }],
+    reviews: [
+      {
+        review_number: 1,
+        impl_round: 1,
+        status: "completed",
+        workplace_kind: "worktree",
+        worktree_path: "/tmp/wt-72",
+        finding_count: 1,
+        started_at: "2026-11-10T01:00:00.000Z",
+        completed_at: "2026-11-10T01:30:00.000Z",
+      },
+      {
+        review_number: 2,
+        impl_round: 1,
+        status: "completed",
+        workplace_kind: "worktree",
+        worktree_path: "/tmp/wt-72",
+        finding_count: 1,
+        started_at: "2026-11-10T02:00:00.000Z",
+        completed_at: "2026-11-10T02:30:00.000Z",
+      },
+    ],
+    findings: [
+      {
+        first_review_number: 1,
+        title: "null チェック漏れ",
+        body: "未入力時に例外",
+        evidence: "src/foo.ts:42",
+        status: "fixed",
+        resolution: "ガードを足した",
+        selected_for_fix: true,
+        created_by: "ai",
+        updated_by: "ai",
+        created_at: "2026-11-10T01:10:00.000Z",
+        updated_at: "2026-11-10T02:50:00.000Z",
+        entries: [
+          { review_number: 1, kind: "reported", note: null, actor: "ai", created_at: "2026-11-10T01:10:00.000Z" },
+          { review_number: null, kind: "fixed", note: "1 回目の修正", actor: "ai", created_at: "2026-11-10T01:40:00.000Z" },
+          { review_number: 2, kind: "reopened", note: "空文字も漏れていた", actor: "ai", created_at: "2026-11-10T02:10:00.000Z" },
+          { review_number: null, kind: "fixed", note: "ガードを足した", actor: "ai", created_at: "2026-11-10T02:50:00.000Z" },
+        ],
+      },
+    ],
+    refs: [],
+    history: [
+      { from: "reviewing", to: "confirming", reason: null, actor: "ai", at: "2026-11-10T01:30:00.000Z" },
+      { from: "reviewing", to: "confirming", reason: null, actor: "ai", at: "2026-11-10T02:30:00.000Z" },
+    ],
+  };
+  folder("0072_新控え", { ".kickoff-task.json": JSON.stringify(richBackup) });
+  assert.deepEqual(await importFolders("0072_新控え"), { imported: [72], failed: [] });
+  const d72 = await detail(72);
+  assert.equal(d72.task.needs_re_review, true);
+  assert.equal(d72.task.review_completed_count, 2);
+  assert.equal(d72.task.fix_selected_total, 1);
+  assert.equal(d72.task.fix_selected_done, 1);
+  assert.equal(d72.reviews.length, 2);
+  assert.equal(d72.findings.length, 1);
+  assert.deepEqual(
+    d72.findings[0]?.entries.map((e) => [e.kind, e.review_number, e.note]),
+    [
+      ["reported", 1, null],
+      ["fixed", null, "1 回目の修正"],
+      ["reopened", 2, "空文字も漏れていた"],
+      ["fixed", null, "ガードを足した"],
+    ],
+  );
+
+  // 作業場所の組み合わせが不整合（worktree なのに worktree_path: null）な控えは DB 制約違反前に無効な控えとして弾く
+  const invalidWpBackup = {
+    ...richBackup,
+    number: 73,
+    name: "不正作業場所控え",
+    reviews: [{ ...richBackup.reviews[0], workplace_kind: "worktree", worktree_path: null }],
+  };
+  folder("0073_不正作業場所控え", { ".kickoff-task.json": JSON.stringify(invalidWpBackup) });
+  assert.deepEqual(await importFolders("0073_不正作業場所控え"), { imported: [73], failed: [] });
+  const d73 = await detail(73);
+  assert.equal(d73.task.state, "considering");
+  assert.equal(d73.reviews.length, 0);
+});

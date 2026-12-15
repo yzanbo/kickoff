@@ -124,7 +124,14 @@ function GitHubBrowser({ projectId, host, repo, visible }: { projectId: number; 
       }
       detail={
         selected ? (
-          <GitHubDetail key={selectedText} projectId={projectId} kind={selected.kind} number={selected.number} onBack={narrow ? () => setSelectedText("") : undefined} />
+          <GitHubDetail
+            key={selectedText}
+            projectId={projectId}
+            kind={selected.kind}
+            number={selected.number}
+            fallbackUrl={`${githubRepoUrl(host, repo)}/${selected.kind === "pr" ? "pull" : "issues"}/${selected.number}`}
+            onBack={narrow ? () => setSelectedText("") : undefined}
+          />
         ) : (
           <EmptyState icon={GitPullRequest} title="issue・PR を選んでください">
             <p>左の一覧から選ぶと、本文と会話をここに出します。開いている間は 1 分ごとに GitHub から取り直します。</p>

@@ -3,11 +3,17 @@
 import { formatTaskNumber, type TaskState } from "@shared/chat/chatTask";
 import { taskFolderPath } from "./names";
 
-/** 頼み方の種類（状態ごとのボタン。検討中は調べる・実行待ちは実行する・実行中は続ける・レビュー待ちはレビューを頼む） */
-export const TASK_PROMPT_KINDS = ["research", "execute", "continue", "review"] as const;
+/** 頼み方の種類（状態ごとのボタン。検討中は調べる・実行待ちは実行する・実装中は続ける・レビュー待ちはレビューを頼む・レビュー指摘修正はレビュー指摘を直す） */
+export const TASK_PROMPT_KINDS = ["research", "execute", "continue", "review", "review_fix"] as const;
 export type TaskPromptKind = (typeof TASK_PROMPT_KINDS)[number];
 /** ボタンの名前・⚙ の欄の名前 */
-export const TASK_PROMPT_KIND_LABELS: Record<TaskPromptKind, string> = { research: "調べる", execute: "実行する", continue: "続ける", review: "レビューを頼む" };
+export const TASK_PROMPT_KIND_LABELS: Record<TaskPromptKind, string> = {
+  research: "調べる",
+  execute: "実行する",
+  continue: "続ける",
+  review: "レビューを頼む",
+  review_fix: "レビュー指摘を直す",
+};
 
 export const isTaskPromptKind = (value: string): value is TaskPromptKind => (TASK_PROMPT_KINDS as readonly string[]).includes(value);
 
@@ -26,6 +32,8 @@ export function promptKindOf(state: TaskState): TaskPromptKind | null {
     case "review_waiting":
     case "reviewing":
       return "review";
+    case "review_fixing":
+      return "review_fix";
     case "confirming":
     case "done":
     case "cancelled":
@@ -33,11 +41,11 @@ export function promptKindOf(state: TaskState): TaskPromptKind | null {
   }
 }
 
-/** その状態のボタンの名前（レビュー中は、レビューの頼み方で「続ける」。頼まない状態は null） */
+/** その状態のボタンの名前（レビュー中・レビュー指摘修正中は、それぞれの頼み方で「続ける」。頼まない状態は null） */
 export function promptButtonLabel(state: TaskState): string | null {
   const kind = promptKindOf(state);
   if (kind === null) return null;
-  return state === "reviewing" ? TASK_PROMPT_KIND_LABELS.continue : TASK_PROMPT_KIND_LABELS[kind];
+  return state === "reviewing" || state === "review_fixing" ? TASK_PROMPT_KIND_LABELS.continue : TASK_PROMPT_KIND_LABELS[kind];
 }
 
 /** 頼み方の 1 つ（custom = 既定から変えた。変えていなければ text は既定の文） */
@@ -71,7 +79,9 @@ export const DEFAULT_TASK_PROMPTS: Record<TaskPromptKind, string> = {
   continue:
     "ノートフォルダの「{フォルダ}」にあるタスク {番号}「{名前}」の続きを進めてください。まずステップのチェックとフォルダの .md の更新記録で済んだところを確かめ、残りのステップを順に進めます。1 つ終えるたびに check_step でチェックを入れます。区切りごとに日本語の「種類: 内容」でコミットし、フックは飛ばしません。進みは .md の更新記録に書きます。画面は開発版で確かめ、終わったら止めます。push と PR は聞いてから行います。",
   review:
-    "ノートフォルダの「{フォルダ}」にあるタスク {番号}「{名前}」をレビューしてください。仕様はフォルダの .md、やったことはタスクのステップと変更・コミットです。コードは直さずに見て、見つけたことをまとめるだけにします。始めに、このタスクで見る観点をいまの回のレビューのリストに書き（edit_task の write_review_steps。前に書いたリストは書き直します）、見たら check_step でチェックを入れます。指摘はタスクのフォルダの「レビュー.md」に書きます（もうあれば「レビュー 2.md」「レビュー 3.md」と次の番号。このレビューで書きかけたファイルがあれば、その続きに書きます）。要点はチャットにも答えます。終えたら edit_task の state で確認待ちにします。",
+    "ノートフォルダの「{フォルダ}」にあるタスク {番号}「{名前}」をレビューしてください。仕様はフォルダの .md、やったことはタスクのステップと変更・コミットです。コードは直さずに見て、見つけたことをまとめるだけにします。始めに、このタスクで見る観点をいまの回のレビューのリストに書き（edit_task の write_review_steps。前に書いたリストは書き直します）、見たら check_step でチェックを入れます。見つけた問題は edit_task の add_finding でレビュー指摘として登録します（再レビューで修正済みの指摘に同じ問題が残っていれば edit_task の update_finding で未対応に戻します）。必要に応じて「レビュー.md」（2 回目以降は「レビュー 2.md」…）にもまとめ、要点はチャットにも答えます。終えたら edit_task の state で確認待ちにします。",
+  review_fix:
+    "ノートフォルダの「{フォルダ}」にあるタスク {番号}「{名前}」の、今回修正対象として選ばれたレビュー指摘を直してください。実装の回や確定済みの実装ステップは変えず、選んだ指摘だけを直します。1 件直すたびに edit_task の update_finding（finding_status: fixed、note に修正内容）で修正済みにします。区切りごとに日本語の「種類: 内容」でコミットし、フックは飛ばしません。選んだ指摘の対応を全部終えたら、edit_task の state でレビュー待ち（review_waiting）に戻してください。push と PR は聞いてから行います。",
 };
 
 /** 保存した文（種類ごと。変えていない種類はない）に既定を重ねたもの（並びは TASK_PROMPT_KINDS） */

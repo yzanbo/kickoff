@@ -1,0 +1,83 @@
+import assert from "node:assert/strict";
+import { test, vi } from "vitest";
+import { makeChat } from "@shared/chat/testing";
+import { makeTaskDetail, makeTaskSummary } from "@shared/tasks/testing";
+import { fixInExistingChat, startInChat, type FixChatEffects } from "./startTask";
+
+test("fixInExistingChat: fix-chat 成功後にのみ画面状態を更新し、queued のとき送信待ちを通知する", async () => {
+  const calls: string[] = [];
+  const nextDetail = makeTaskDetail(12, { task: makeTaskSummary(12, { state: "review_fixing" }) });
+  const chat = makeChat(9);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push(`fetch:${init?.method}:${url}`);
+      return Response.json({ result: "queued", chat, detail: nextDetail });
+    }),
+  );
+
+  const applied: number[] = [];
+  const opened: number[] = [];
+  const notified: number[] = [];
+  const effects: FixChatEffects = {
+    applyDetail: (projectId, detail) => {
+      calls.push(`apply:${projectId}:${detail.task.state}`);
+      applied.push(detail.task.number);
+    },
+    showChat: (c) => {
+      calls.push(`open:${c.id}`);
+      opened.push(c.id);
+    },
+    notifyQueued: (c) => {
+      calls.push(`queued:${c.id}`);
+      notified.push(c.id);
+    },
+  };
+
+  const res = await fixInExistingChat(1, 12, 9, "修正をお願いします", [101], effects);
+  assert.equal(res.result, "queued");
+  assert.deepEqual(applied, [12]);
+  assert.deepEqual(opened, [9]);
+  assert.deepEqual(notified, [9]);
+  assert.deepEqual(calls, ["fetch:POST:/api/projects/1/tasks/12/fix-chat", "apply:1:review_fixing", "open:9", "queued:9"]);
+});
+
+test("startInChat: fix-chat が失敗したときはエラーをそのまま投げ、ストアを確認待ちのまま保てるようにする", async () => {
+  const calls: string[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push(`${init?.method}:${url}`);
+      return Response.json({ error: "送信に失敗しました" }, { status: 409 });
+    }),
+  );
+
+  const confirmingTask = makeTaskSummary(12, { state: "confirming" });
+  await assert.rejects(
+    startInChat(1, confirmingTask, makeChat(7), "修正", null, { fixFindingIds: [101] }),
+    /送信に失敗しました/,
+  );
+  // PATCH や /messages を個別に叩かず fix-chat のみ呼ぶ
+  assert.deepEqual(calls, ["POST:/api/projects/1/tasks/12/fix-chat"]);
+
+  let touched = false;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Response.json({ error: "送信に失敗しました" }, { status: 409 })),
+  );
+  await assert.rejects(
+    fixInExistingChat(1, 12, 7, "修正", [101], {
+      applyDetail: () => {
+        touched = true;
+      },
+      showChat: () => {
+        touched = true;
+      },
+      notifyQueued: () => {
+        touched = true;
+      },
+    }),
+    /送信に失敗しました/,
+  );
+  assert.equal(touched, false);
+});

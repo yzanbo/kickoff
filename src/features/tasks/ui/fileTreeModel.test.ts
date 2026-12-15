@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { NoteEntry } from "@shared/notes/types";
-import { taskFileTree, taskReviewFile, type TaskFileNode } from "./fileTreeModel";
+import { taskFileTree, taskReviewFile, taskReviewFiles, type TaskFileNode } from "./fileTreeModel";
 
 const entry = (path: string, dir = false): NoteEntry => ({ path, dir, modified_at: "2026-12-01T00:00:00Z" });
 
@@ -38,5 +38,7 @@ test("レビューのファイル: タスクのフォルダの直下で番号の
     entry("タスク/0063_一覧/レビュー 3.md", true),
   ];
   assert.equal(taskReviewFile(entries, "0063_一覧"), "レビュー 2.md");
+  assert.deepEqual(taskReviewFiles(entries, "0063_一覧"), ["レビュー 2.md", "レビュー.md"]);
   assert.equal(taskReviewFile(entries, "0065_なし"), null);
+  assert.deepEqual(taskReviewFiles(entries, "0065_なし"), []);
 });

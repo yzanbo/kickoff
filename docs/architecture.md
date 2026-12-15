@@ -287,11 +287,13 @@ scripts/  docs/    道具と文書
 | ノートの置き場 / AI に見せないノート | `NoteArea`・`NOTE_AREAS`（`ai_hidden`） | 後者はデータのフォルダの中。AI に渡さない |
 | タスク | `TaskSummary`・表 `tasks`・`TASK_ROOT` | ノートの `タスク/` の番号付きのフォルダと DB の情報の組。番号が ID |
 | タスク候補 / そのフォルダ | `CandidateItem`・`CANDIDATE_FOLDER` / `heading` | タスク化する前の思いつき（1 つの .md）。置き場 `タスク/タスク候補/`。番号なし / 中の仕分け（コードは見出し） |
-| タスクの状態 | `TaskState`・`canMove`・`aiCanMove` | 検討中 → 実行待ち → 実行中 → レビュー待ち → レビュー中 → 確認待ち → 完了・取消。待ちは人・中は AI の番 |
+| タスクの状態 | `TaskState`・`canMove`・`aiCanMove`・`doneBlockReason` | 検討中 → 実行待ち → 実装中 → レビュー待ち → レビュー中 → 確認待ち → レビュー指摘修正中 → 完了・取消。待ちは人・中は AI の番 |
 | タスク化 | `create_task` | タスクを作る（候補から・AI に頼んで。検討中に） |
-| ステップ / 実行待ちにする | `TaskStep` / `steps_confirmed_at` | やる順の区切り（AI の ToDo とは別）/ 実行のリストを確定する |
-| 回 / 実行のリスト / レビューのリスト | `round` / `run` / `review` | 直しで検討中へ戻すたびに増える / やること / レビュー中に AI が見る観点 |
-| 進みのバー | `StepProgressBar` | 実行中・レビュー中だけ |
+| ステップ / 実行待ちにする | `TaskStep` / `steps_confirmed_at` | 実装ステップとレビューの観点（AI の ToDo とは別）/ 実行のリストを確定する |
+| 回 / 実行のリスト / レビューのリスト | `round` / `run` / `review` | 直しで検討中へ戻すたびに増える / 実装ステップ / レビュー中に AI が見る観点 |
+| レビューの回 / レビュー指摘 | `TaskReview`・表 `task_reviews` / `TaskReviewFinding`・表 `task_review_findings` | 完了回数と各回の履歴（指摘数を固定・作業場所を保持）/ 未対応・修正済み・見送りと再指摘の経緯 |
+| タスクの GitHub 紐づけ | `TaskGitHubLink`・表 `task_github_links` | タスクに関連する複数の PR・Issue（ホスト・リポジトリ・種類・番号で重複防止） |
+| 進みのバー | `StepProgressBar` | 実装中・レビュー中・レビュー指摘修正中だけ |
 | 控え | `TASK_BACKUP_FILE`・`writeTaskBackup` | 管理の情報をフォルダに書き出した隠しファイル。正は DB |
 | 取り込み待ち | `PendingFolder` | `タスク/` にあって DB にない番号付きのフォルダ |
 | 確かめ | `TaskProposal`・表 `task_proposals` | AI が出し、人が押すと変わる。AI を待たせない（承認とは別） |
@@ -301,7 +303,7 @@ scripts/  docs/    道具と文書
 | 資料のウィンドウ | `openInDocsWindow`・`DocsWindowPage` | タスクの資料（ノート）をタブで並べる別ウィンドウ。プロジェクトごとに 1 つ・本体より前 |
 | ブランチの名前の案 | `askBranchSlug`・`aiTaskBranch` | 「タスクを実行する」で AI に考えてもらう新しいワークツリーの名前（task/0095-英語） |
 | タスク別 / タスクなし | まとめ方 `task` / `untasked` | つないだタスクで見出しに分ける / どのタスクにもつながっていないチャット |
-| 頼み方 / 頼む文 | `TaskPrompt`・表 `task_prompts` / `renderTaskPrompt` | 1 件の画面のボタン（調べる・実行する・続ける・レビューを頼む）で送る文のもと（⚙ で直す）/ そこから作り、直して送る文 |
+| 頼み方 / 頼む文 | `TaskPrompt`・表 `task_prompts` / `renderTaskPrompt` | 1 件の画面のボタン（調べる・実行する・続ける・レビューを頼む・レビュー指摘を直す）で送る文のもと（⚙ で直す）/ そこから作り、直して送る文 |
 | 「全」の画面 | Route `allView`・`allViews` | 全プロジェクト（`#/`）・全ノート・全 GitHub・全 Docker・全変更・全 DB（`#/<id>`） |
 | 自分に関わるもの / 失敗している実行 | `GitHubMinePage`・`CiFailingPage` | 全 GitHub の上の欄（連携先だけ） |
 | 見えないプロジェクト | `isUserProject`・`projects.kind` | Kickoff が用意するもの（いまは共通だけ）。操作させず一覧の先頭に並べる（`commonFirst`） |

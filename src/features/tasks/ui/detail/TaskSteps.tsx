@@ -1,62 +1,94 @@
 import "./TaskSteps.css";
-import { useState } from "react";
-import { GripVertical, ListChecks, Square, SquareCheck, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronRight, GripVertical, ListChecks, Square, SquareCheck, Trash2 } from "lucide-react";
 import { stepProgress } from "@shared/tasks/flow";
-import { isGoalStep, type StepKind } from "@shared/tasks/steps";
+import { countSteps, isGoalStep, progressKindOf, type StepKind } from "@shared/tasks/steps";
 import { ACTOR_LABELS, TASK_TEXT_MAX, type TaskDetail, type TaskStep } from "@shared/tasks/types";
 import { matchKeyOf } from "@/foundation/ui/commands";
 import { useFold } from "@/foundation/ui/hooks/useFold";
 import { Collapse } from "@/foundation/ui/kit/Collapse";
 import { FOLD_ROW, FoldHead, FoldSection } from "@/foundation/ui/kit/FoldHead";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
-import { InlineName } from "@/foundation/ui/kit/InlineName";
 import { fieldKeys } from "@/foundation/ui/kit/keys";
 import { formatDayTime, formatFullDateTime } from "@/foundation/ui/lib/time";
 import { StepProgressBar } from "@/features/tasks/ui/parts/StepProgressBar";
 import type { StepDraftsController } from "./stepDrafts";
-import { listHeadOf, stepsViewOf } from "./taskStepsModel";
+import { StepTextEditor } from "./StepTextEditor";
+import { implRoundFoldKey, stepListFoldKey, stepRowFoldKey, taskSectionFoldKey } from "./taskFoldKeys";
+import { listHeadOf, stepDisplayOf, stepsViewOf } from "./taskStepsModel";
 import { useTaskSteps, type TaskStepsState } from "./useTaskSteps";
 
-/** 誰がいつチェックしたか */
-function CheckedBy({ step }: { step: TaskStep }) {
-  if (!step.checked_at) return null;
-  const by = ACTOR_LABELS[step.checked_by ?? "user"];
+/** 行の詳細（複数行の 2 行目以降と、チェックした人・時刻） */
+function StepDetails({ step, body }: { step: TaskStep; body: string | null }) {
+  const by = step.checked_at ? ACTOR_LABELS[step.checked_by ?? "user"] : null;
   return (
-    <span className="task-step-by muted small" data-tip={`${by}が ${formatFullDateTime(step.checked_at)} にチェック`}>
-      {by}・{formatDayTime(step.checked_at)}
-    </span>
+    <div className="task-step-details small">
+      {body && <p className="task-step-body">{body}</p>}
+      {step.checked_at && by && (
+        <span className="task-step-check-record muted" data-tip={`${by}が ${formatFullDateTime(step.checked_at)} にチェック`}>
+          {by}が {formatFullDateTime(step.checked_at)} にチェック
+        </span>
+      )}
+    </div>
   );
 }
 
-/** ステップ 1 行（つまみ・チェック・文（押すとその場で直す）・実行のリストの最後の行は完了条件・誰がいつチェックしたか・消す） */
-function StepRow({ s, step, goal }: { s: TaskStepsState; step: TaskStep; goal: boolean }) {
+/** ステップ 1 行（開閉ボタンはチェック・編集と別操作。閉じていてもタイトルとチェック状態が見える） */
+function StepRow({ projectId, number, s, step, goal }: { projectId: number; number: number; s: TaskStepsState; step: TaskStep; goal: boolean }) {
   const checked = step.checked_at !== null;
   const editing = s.editing === step.id;
+  const display = stepDisplayOf(step);
+  const fold = useFold("tasks", stepRowFoldKey(projectId, number, step.id), { defaultOpen: false });
   return (
-    <li className="task-step" data-checked={checked || undefined} {...(editing ? {} : s.drag.itemProps(step.id))}>
-      <GripVertical className="task-step-grip muted" size={12} aria-hidden />
-      <input type="checkbox" className="task-step-check" checked={checked} aria-label={checked ? `「${step.text}」のチェックを外す` : `「${step.text}」をチェックする`} onChange={(e) => s.toggle(step, e.target.checked)} />
-      {editing ? (
-        <InlineName className="task-step-field" initial={step.text} maxLength={TASK_TEXT_MAX} onSubmit={(text) => s.saveText(step, text)} onCancel={() => s.setEditing(null)} />
-      ) : (
-        <button type="button" className="task-step-text" data-tip="押して直す" onClick={() => s.setEditing(step.id)}>
-          <span className="task-step-label">{step.text}</span>
-          {goal && <span className="task-step-goal muted small">完了条件</span>}
-        </button>
-      )}
-      <CheckedBy step={step} />
-      <IconButton icon={Trash2} size="xs" iconSize={12} label="ステップを消す" onClick={() => s.remove(step)} />
+    <li className="task-step-item" data-checked={checked || undefined} {...(editing ? {} : s.drag.itemProps(step.id))}>
+      <div className="task-step" data-editing={editing || undefined}>
+        <GripVertical className="task-step-grip muted" size={12} aria-hidden />
+        <input
+          type="checkbox"
+          className="task-step-check"
+          checked={checked}
+          aria-label={checked ? `「${display.title}」のチェックを外す` : `「${display.title}」をチェックする`}
+          onChange={(e) => s.toggle(step, e.target.checked)}
+        />
+        {display.hasDetails ? (
+          <button
+            type="button"
+            className="task-step-toggle"
+            aria-expanded={fold.open}
+            aria-label={fold.open ? `「${display.title}」の詳細を閉じる` : `「${display.title}」の詳細を開く`}
+            onClick={fold.toggle}
+          >
+            {fold.open ? <ChevronDown size={12} aria-hidden /> : <ChevronRight size={12} aria-hidden />}
+          </button>
+        ) : (
+          <span className="task-step-toggle-spacer" aria-hidden />
+        )}
+        {editing ? (
+          <StepTextEditor className="task-step-field" initial={step.text} maxLength={TASK_TEXT_MAX} onSubmit={(text) => s.saveText(step, text)} onCancel={() => s.setEditing(null)} />
+        ) : (
+          <button type="button" className="task-step-text" data-tip="押して直す" onClick={() => s.setEditing(step.id)}>
+            <span className="task-step-label">{display.title}</span>
+            {goal && <span className="task-step-goal muted small">完了条件</span>}
+          </button>
+        )}
+        {step.checked_at && !fold.open && (
+          <span className="task-step-by muted small" data-tip={`${ACTOR_LABELS[step.checked_by ?? "user"]}が ${formatFullDateTime(step.checked_at)} にチェック`}>
+            {ACTOR_LABELS[step.checked_by ?? "user"]}・{formatDayTime(step.checked_at)}
+          </span>
+        )}
+        <IconButton icon={Trash2} size="xs" iconSize={12} label="ステップを消す" onClick={() => s.remove(step)} />
+      </div>
+      {display.hasDetails && fold.open && <StepDetails step={step} body={display.body} />}
     </li>
   );
 }
 
 /** リストごとの空のときの説明と、足す欄の文 */
 const LIST_TEXTS: Record<StepKind, { empty: string; add: string }> = {
-  run: { empty: "やる順に区切りを書きます。最後の行が完了条件です。実行のステップが 1 つ以上あると実行待ちにできます。", add: "＋ ステップを足す（Enter）" },
+  run: { empty: "やる順に区切りを書きます。最後の行が完了条件です。実装ステップが 1 つ以上あると実行待ちにできます。", add: "＋ 実装ステップを足す（Enter）" },
   review: { empty: "レビュー中に AI が、このタスクで見る観点を書きます。", add: "＋ レビューの観点を足す（Enter）" },
 };
 
-/** いまの回の 1 つのリスト（見出し・行・下に足す欄） */
+/** いまの回の 1 つのリスト（独立して開閉を保存する） */
 function StepList({
   projectId,
   detail,
@@ -70,16 +102,17 @@ function StepList({
   steps: readonly TaskStep[];
   stepDrafts: StepDraftsController;
 }) {
+  const { number, round } = detail.task;
+  const fold = useFold("tasks", stepListFoldKey(projectId, number, round, kind), { defaultOpen: true });
   const s = useTaskSteps(projectId, detail, kind, steps, stepDrafts);
   const texts = LIST_TEXTS[kind];
   return (
-    <div className="task-step-list">
-      <div className="task-step-list-head muted small">{listHeadOf(kind, steps)}</div>
+    <FoldSection look={FOLD_ROW} wrapClassName="task-step-list" label={listHeadOf(kind, steps)} open={fold.open} onToggle={fold.toggle}>
       {steps.length === 0 && <p className="task-detail-note muted small">{texts.empty}</p>}
       {steps.length > 0 && (
         <ol className="task-steps">
           {steps.map((step, i) => (
-            <StepRow key={step.id} s={s} step={step} goal={isGoalStep(kind, i, steps.length)} />
+            <StepRow key={step.id} projectId={projectId} number={number} s={s} step={step} goal={isGoalStep(kind, i, steps.length)} />
           ))}
         </ol>
       )}
@@ -91,71 +124,111 @@ function StepList({
         aria-busy={s.saving || undefined}
         maxLength={TASK_TEXT_MAX}
         placeholder={texts.add}
-        aria-label={kind === "run" ? "ステップを足す" : "レビューの観点を足す"}
+        aria-label={kind === "run" ? "実装ステップを足す" : "レビューの観点を足す"}
         onChange={(e) => s.setDraft(e.target.value)}
         onKeyDown={(e) => {
           if (s.saving) return;
-          // 日本語入力の変換を決める Enter では足さない（matchKeyOf が合わせない）
           if (!matchKeyOf(e, fieldKeys.commit)) return;
           e.preventDefault();
           s.add();
         }}
       />
-    </div>
+    </FoldSection>
   );
 }
 
-/** 前の回の、見るだけのリスト（変えられないので、チェックの印と誰がいつだけ） */
-function PastList({ kind, steps }: { kind: StepKind; steps: readonly TaskStep[] }) {
+/** 前の回の 1 行（見るだけ。詳細・チェック記録があれば開閉可能） */
+function PastStepRow({ projectId, number, step, goal }: { projectId: number; number: number; step: TaskStep; goal: boolean }) {
+  const display = stepDisplayOf(step);
+  const fold = useFold("tasks", stepRowFoldKey(projectId, number, step.id), { defaultOpen: false });
+  return (
+    <li className="task-step-item" data-checked={step.checked_at !== null || undefined}>
+      <div className="task-step">
+        {step.checked_at ? <SquareCheck size={13} aria-label="チェック済み" /> : <Square size={13} className="muted" aria-label="チェックなし" />}
+        {display.hasDetails ? (
+          <button
+            type="button"
+            className="task-step-toggle"
+            aria-expanded={fold.open}
+            aria-label={fold.open ? `「${display.title}」の詳細を閉じる` : `「${display.title}」の詳細を開く`}
+            onClick={fold.toggle}
+          >
+            {fold.open ? <ChevronDown size={12} aria-hidden /> : <ChevronRight size={12} aria-hidden />}
+          </button>
+        ) : (
+          <span className="task-step-toggle-spacer" aria-hidden />
+        )}
+        <span className="task-step-text">
+          <span className="task-step-label">{display.title}</span>
+          {goal && <span className="task-step-goal muted small">完了条件</span>}
+        </span>
+        {step.checked_at && !fold.open && (
+          <span className="task-step-by muted small">{ACTOR_LABELS[step.checked_by ?? "user"]}・{formatDayTime(step.checked_at)}</span>
+        )}
+      </div>
+      {display.hasDetails && fold.open && <StepDetails step={step} body={display.body} />}
+    </li>
+  );
+}
+
+/** 前の回の、見るだけのリスト（独立して開閉を保存する） */
+function PastList({ projectId, number, round, kind, steps }: { projectId: number; number: number; round: number; kind: StepKind; steps: readonly TaskStep[] }) {
+  const fold = useFold("tasks", stepListFoldKey(projectId, number, round, kind), { defaultOpen: true });
   if (steps.length === 0) return null;
   return (
-    <div className="task-step-list">
-      <div className="task-step-list-head muted small">{listHeadOf(kind, steps)}</div>
+    <FoldSection look={FOLD_ROW} wrapClassName="task-step-list" label={listHeadOf(kind, steps)} open={fold.open} onToggle={fold.toggle}>
       <ol className="task-steps">
         {steps.map((step, i) => (
-          <li key={step.id} className="task-step" data-checked={step.checked_at !== null || undefined}>
-            {step.checked_at ? <SquareCheck size={13} aria-label="チェック済み" /> : <Square size={13} className="muted" aria-label="チェックなし" />}
-            <span className="task-step-text">
-              <span className="task-step-label">{step.text}</span>
-              {isGoalStep(kind, i, steps.length) && <span className="task-step-goal muted small">完了条件</span>}
-            </span>
-            <CheckedBy step={step} />
-          </li>
+          <PastStepRow key={step.id} projectId={projectId} number={number} step={step} goal={isGoalStep(kind, i, steps.length)} />
         ))}
       </ol>
-    </div>
+    </FoldSection>
   );
 }
 
-/** たたんだ前の回（開けば見るだけのリスト） */
-function PastRound({ label, run, review }: { label: string; run: readonly TaskStep[]; review: readonly TaskStep[] }) {
-  const [open, setOpen] = useState(false);
+/** たたんだ前の実装の回（初めて開くときは閉じ、開閉を保存する） */
+function PastRound({ projectId, number, round, label, run, review }: { projectId: number; number: number; round: number; label: string; run: readonly TaskStep[]; review: readonly TaskStep[] }) {
+  const fold = useFold("tasks", implRoundFoldKey(projectId, number, round), { defaultOpen: false });
   return (
-    <FoldSection look={FOLD_ROW} label={label} open={open} onToggle={() => setOpen((o) => !o)}>
-      <PastList kind="run" steps={run} />
-      <PastList kind="review" steps={review} />
+    <FoldSection look={FOLD_ROW} label={label} open={fold.open} onToggle={fold.toggle}>
+      <PastList projectId={projectId} number={number} round={round} kind="run" steps={run} />
+      <PastList projectId={projectId} number={number} round={round} kind="review" steps={review} />
     </FoldSection>
   );
 }
 
 /**
- * 「ステップ」の欄（進み・いまの回の実行とレビューの 2 つのリスト・たたんだ前の回。回が 1 つなら回の見出しは出さない）。
- * 実行中・レビュー中は見出しのすぐ下に欄の幅いっぱいの進みのバー（字下げした中身より上に置くので、FoldSection を開いて組む。畳んでも出す）
+ * 「ステップ」の欄: 実装ステップとレビューの観点を回ごとに表示し、欄・回・リスト・各行の開閉を独立して保存する。
+ * 実装中・レビュー中は見出しの下に進みのバーを出す（レビュー指摘修正中の進みはレビュー指摘欄に出す）
  */
 export function TaskSteps({ projectId, detail, stepDrafts }: { projectId: number; detail: TaskDetail; stepDrafts: StepDraftsController }) {
-  const fold = useFold("tasks", "detail:steps");
+  const { number, state, round } = detail.task;
+  const fold = useFold("tasks", taskSectionFoldKey(projectId, number, "steps"), { defaultOpen: true });
+  const roundFold = useFold("tasks", implRoundFoldKey(projectId, number, round), { defaultOpen: true });
   const view = stepsViewOf(detail);
-  const progress = stepProgress(detail.task.steps_checked, detail.task.steps_total);
+  const activeCounts = countSteps(progressKindOf(state) === "review" ? view.current.review : view.current.run);
+  const progress = stepProgress(activeCounts.checked, activeCounts.total);
+  const showStepBar = state === "running" || state === "reviewing";
+  const currentLists = (
+    <>
+      <StepList projectId={projectId} detail={detail} kind="run" steps={view.current.run} stepDrafts={stepDrafts} />
+      <StepList projectId={projectId} detail={detail} kind="review" steps={view.current.review} stepDrafts={stepDrafts} />
+    </>
+  );
   return (
     <div className={FOLD_ROW.wrap}>
       <FoldHead look={FOLD_ROW} icon={ListChecks} label={progress ? `ステップ ${progress}` : "ステップ"} open={fold.open} onToggle={fold.toggle} />
-      <StepProgressBar task={detail.task} className="task-steps-bar" />
+      {showStepBar && <StepProgressBar task={{ state, steps_checked: activeCounts.checked, steps_total: activeCounts.total }} className="task-steps-bar" />}
       <Collapse open={fold.open} indent>
-        {view.roundHead && <div className="task-step-round">{view.roundHead}</div>}
-        <StepList projectId={projectId} detail={detail} kind="run" steps={view.current.run} stepDrafts={stepDrafts} />
-        <StepList projectId={projectId} detail={detail} kind="review" steps={view.current.review} stepDrafts={stepDrafts} />
+        {view.roundHead ? (
+          <FoldSection look={FOLD_ROW} label={view.roundHead} open={roundFold.open} onToggle={roundFold.toggle}>
+            {currentLists}
+          </FoldSection>
+        ) : (
+          currentLists
+        )}
         {view.past.map((p) => (
-          <PastRound key={p.round} label={p.label} run={p.steps.run} review={p.steps.review} />
+          <PastRound key={p.round} projectId={projectId} number={number} round={p.round} label={p.label} run={p.steps.run} review={p.steps.review} />
         ))}
       </Collapse>
     </div>

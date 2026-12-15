@@ -57,7 +57,7 @@ test("list_project_chats: タスクのチャットには画面の名前（番号
   type Listed = { id: number; title: string; display_title?: string };
   const byId = new Map<number, Listed>(listed.chats.map((c: Listed) => [c.id, c]));
   const named = (id: number) => [byId.get(id)?.title, byId.get(id)?.display_title ?? null];
-  assert.deepEqual(named(ctx.root.id), ["根", "0063 根 ［実行中］"]);
+  assert.deepEqual(named(ctx.root.id), ["根", "0063 根 ［実装中］"]);
   assert.deepEqual(named(ctx.other.id), ["よそ", null]);
   assert.match(listed.note, /display_title は、タスクにつながるチャットの画面の名前/);
   // タスクのチャットがなければ説明も足さない

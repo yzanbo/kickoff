@@ -7,6 +7,7 @@ import { folderName } from "@shared/chat/workplaceBoundaries";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import { taskBranchBase, unusedBranch } from "@shared/tasks/branches";
 import type { TaskPromptKind } from "@shared/tasks/prompts";
+import type { TaskReview } from "@shared/tasks/reviews";
 import { byActive } from "@/features/chat/ui";
 
 /** 頼む先（チャットの ID か、新しいチャット） */
@@ -40,6 +41,41 @@ export function taskWorktreeOf(chats: readonly Chat[], worktrees: readonly GitWo
   return found && !found.main && !found.prunable && !found.folder_missing ? found : null;
 }
 
+/** レビュー対象になった作業場所の解決結果（修正開始時の既定の作業場所を決める） */
+export type ReviewedWorkplace =
+  | { kind: "loading" }
+  | { kind: "worktree"; worktree: GitWorktree }
+  | { kind: "main" }
+  | { kind: "unavailable"; missingPath: string }
+  | { kind: "unknown" };
+
+/** 完了した最新レビューの作業場所が、いまのワークツリー一覧で使えるか調べる */
+export function reviewedWorkplaceOf(reviews: readonly TaskReview[], worktrees: readonly GitWorktree[] | undefined): ReviewedWorkplace {
+  const latest = reviews.filter((r) => r.status === "completed").at(-1);
+  if (!latest || latest.workplace_kind === null) return { kind: "unknown" };
+  if (latest.workplace_kind === "main") return { kind: "main" };
+  const target = latest.worktree_path;
+  if (!target) return { kind: "unknown" };
+  if (worktrees === undefined) return { kind: "loading" };
+  const found = worktrees.find((w) => w.path === target);
+  if (found && !found.main && !found.prunable && !found.folder_missing) return { kind: "worktree", worktree: found };
+  return { kind: "unavailable", missingPath: target };
+}
+
+/** 頼むときに使う既存のワークツリー（review_fix で本体レビュー済みなら、古い実行ワークツリーへ戻さず本体にする） */
+export function startTaskWorktreeOf(
+  kind: TaskPromptKind,
+  reviews: readonly TaskReview[],
+  chats: readonly Chat[],
+  worktrees: readonly GitWorktree[] | undefined,
+): GitWorktree | null {
+  if (kind !== "review_fix") return taskWorktreeOf(chats, worktrees);
+  const reviewed = reviewedWorkplaceOf(reviews, worktrees);
+  if (reviewed.kind === "worktree") return reviewed.worktree;
+  if (reviewed.kind === "main") return null;
+  return taskWorktreeOf(chats, worktrees);
+}
+
 /** 実行したワークツリーの呼び名（フォルダの名前とブランチ） */
 export const taskWorktreeLabel = (w: GitWorktree): string => (w.branch ? `${folderName(w.path)} · ${w.branch}` : folderName(w.path));
 
@@ -58,7 +94,9 @@ export function placeChoiceOf(
   moveBlock: string | null,
   taskWorktree: GitWorktree | null = null,
 ): PlaceChoice | null {
-  if (kind === "review") return chat === null && taskWorktree !== null ? { kind: "task_worktree", initial: "task_worktree", blocked: null, worktree: taskWorktree } : null;
+  if (kind === "review" || kind === "review_fix") {
+    return chat === null && taskWorktree !== null ? { kind: "task_worktree", initial: "task_worktree", blocked: null, worktree: taskWorktree } : null;
+  }
   if (kind !== "execute" || !hasGitWorkplace) return null;
   if (moveBlock !== null) return { kind: "new_worktree", initial: "current", blocked: moveBlock };
   return { kind: "new_worktree", initial: chat?.worktree_path ? "current" : "new_worktree", blocked: null };
@@ -88,10 +126,12 @@ export function branchAskProviderOf(chat: Pick<Chat, "provider"> | null, project
 /** 始めるボタンの名前（頼む先のチャットが作業中なら、送信待ちに入れる） */
 export const startButtonLabel = (busy: boolean): string => (busy ? "送信待ちに入れる" : "始める");
 
-/** ポップオーバーの見出し（レビューは「タスクのレビューを頼む」「タスクのレビューを続ける」・ほかは「タスクを調べる」など） */
+/** ポップオーバーの見出し（レビュー・指摘修正は専用文言・ほかは「タスクを調べる」など） */
 export function startTitleOf(state: TaskState, label: string): string {
   if (state === "review_waiting") return "タスクのレビューを頼む";
-  return state === "reviewing" ? "タスクのレビューを続ける" : `タスクを${label}`;
+  if (state === "reviewing") return "タスクのレビューを続ける";
+  if (state === "review_fixing") return "レビュー指摘の修正を続ける";
+  return `タスクを${label}`;
 }
 
 /**

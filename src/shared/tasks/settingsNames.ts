@@ -18,6 +18,7 @@ export const TASK_PROMPT_ITEM_NAMES = {
   execute: taskPrompt("execute", ["じっこうするのたのみかた", "じっこう", "jikkou", "execute", "run", "prompt"]),
   continue: taskPrompt("continue", ["つづけるのたのみかた", "つづける", "tsuzukeru", "continue", "resume", "prompt"]),
   review: taskPrompt("review", ["れびゅーをたのむのたのみかた", "れびゅー", "rebyuu", "review", "code review", "prompt"]),
+  review_fix: taskPrompt("review_fix", ["れびゅーしてきをなおすのたのみかた", "れびゅーしてき", "してきしゅうせい", "review fix", "findings", "prompt"]),
 } as const satisfies Record<TaskPromptKind, SettingsItemName>;
 /** 「タスクの頼み方」の節が自分で描く項目の並び（画面の上から順。drawnSettingsItems でこの順に登録する） */
 export const TASK_PROMPT_DRAWN_ITEMS: readonly SettingsItemName[] = TASK_PROMPT_KINDS.map((kind) => TASK_PROMPT_ITEM_NAMES[kind]);

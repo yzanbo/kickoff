@@ -14,17 +14,24 @@ export function TaskReviewFile({ nav, task }: { nav: TaskNav; task: TaskSummary 
   const list = useNoteList(nav.projectId, shown);
   if (!shown || !list.data) return null;
   const file = taskReviewFile(list.data.entries, task.folder);
+  if (file === null && task.total_findings_count === 0 && task.review_completed_count === 0) {
+    return (
+      <Notice look="boxed" className="task-notice task-notice-review" role="status">
+        <span>AI のレビューのファイル（{reviewFileName(1)}）やレビュー指摘がまだありません。</span>
+      </Notice>
+    );
+  }
   return (
     <Notice look="boxed" className="task-notice task-notice-review" role="status">
-      {file === null ? (
-        <span>AI のレビューのファイル（{reviewFileName(1)}）が、タスクのフォルダにありません。</span>
-      ) : (
-        <>
-          <span>AI のレビューを読んで、完了にするか直すかを決めてください。</span>
-          <button type="button" className="link-button" onClick={() => openNoteFrom(nav, taskFolderPath(task.folder, file))}>
-            {file}を開く
-          </button>
-        </>
+      <span>
+        {task.open_findings_count > 0
+          ? `未対応のレビュー指摘が ${task.open_findings_count} 件あります。指摘を選んで修正するか、理由を添えて見送ってから完了にしてください。`
+          : "レビュー結果を確認し、問題がなければ完了にしてください。"}
+      </span>
+      {file !== null && (
+        <button type="button" className="link-button" onClick={() => openNoteFrom(nav, taskFolderPath(task.folder, file))}>
+          {file}を開く
+        </button>
       )}
     </Notice>
   );

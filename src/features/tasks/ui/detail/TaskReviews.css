@@ -1,0 +1,183 @@
+/*
+ * 1 件の画面のレビュー指摘（features/tasks/detail/TaskReviews・TaskFindingRow・TaskReviewFixButton）:
+ * レビュー完了回数・未対応件数・各回（新しい順）・指摘ごとの開閉と詳細・修正対象選択バー・過去のレビュー資料
+ */
+@layer feature {
+  .task-review-head-label {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .task-review-head-meta {
+    font-weight: normal;
+  }
+
+  .task-review-fix-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 4px 4px 8px;
+  }
+
+  .task-review-round + .task-review-round {
+    margin-top: 6px;
+  }
+
+  .task-review-round-head {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .task-review-add-form {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 4px 4px 10px;
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+  }
+
+  .task-review-add-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  .task-review-wp-notice {
+    margin-bottom: 6px;
+  }
+
+  .task-review-files {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .task-review-file-link {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    padding: 4px 6px;
+    font-size: var(--fs-13);
+  }
+
+  .task-findings {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .task-finding-item {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .task-finding-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: var(--row-tight);
+    padding: 3px 4px;
+    border-radius: var(--radius-sm);
+    font-size: var(--fs-13);
+  }
+
+  .task-finding-select {
+    flex: none;
+    margin: 0;
+  }
+
+  .task-finding-toggle {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-xs);
+    color: var(--muted);
+    background: none;
+    cursor: pointer;
+  }
+
+  .task-finding-toggle:hover,
+  .task-finding-toggle:focus-visible {
+    color: var(--text);
+    background: var(--hover);
+  }
+
+  .task-finding-title {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .task-finding-item[data-status="fixed"] .task-finding-title,
+  .task-finding-item[data-status="wont_fix"] .task-finding-title {
+    color: var(--muted);
+    text-decoration: line-through;
+  }
+
+  .task-finding-badge {
+    flex: none;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: var(--fs-11);
+    line-height: 16px;
+    background: var(--surface-elev);
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .task-finding-badge[data-status="open"] {
+    color: var(--dot-needs-input);
+    background: color-mix(in srgb, var(--dot-needs-input) 16%, transparent);
+  }
+
+  .task-finding-badge[data-status="fixed"] {
+    color: var(--dot-unread);
+    background: color-mix(in srgb, var(--dot-unread) 16%, transparent);
+  }
+
+  .task-finding-target {
+    color: var(--dot-running);
+    background: color-mix(in srgb, var(--dot-running) 16%, transparent);
+  }
+
+  .task-finding-details {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0 0 8px 26px;
+    padding: 6px 8px;
+    border-left: 2px solid var(--border);
+  }
+
+  .task-finding-body,
+  .task-finding-meta {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .task-finding-history {
+    margin: 0;
+    padding-left: 16px;
+  }
+
+  .task-finding-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+}

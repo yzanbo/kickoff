@@ -22,6 +22,7 @@ test("stateDropOf: 検討中からは実行待ち（ステップの確定）と�
     review_waiting: "blocked",
     reviewing: "blocked",
     confirming: "blocked",
+    review_fixing: "blocked",
     done: "blocked",
     cancelled: "ok:cancel",
   });
@@ -39,6 +40,7 @@ test("stateDropOf: レビュー待ちからは完了（確かめる）・検討�
     review_waiting: "self",
     reviewing: "ok:move",
     confirming: "blocked",
+    review_fixing: "blocked",
     done: "ok:done",
     cancelled: "ok:cancel",
   });

@@ -2,18 +2,19 @@
 // チャットの取り決めは上の機能の取り決めを読めないため。@shared/tasks もここから読む）
 
 /**
- * タスクの状態（流れの順: 検討中 → 実行待ち → 実行中 → レビュー待ち → レビュー中 → 確認待ち → 完了。完了・取消のほかはどれからも取消へ）。
+ * タスクの状態（流れの順: 検討中 → 実行待ち → 実装中 → レビュー待ち → レビュー中 → 確認待ち → レビュー指摘修正中 → 完了。完了・取消のほかはどれからも取消へ）。
  * 「待ち」は人の番・「中」は AI の番。タスクの一覧の状態のまとまり・ボードの列・タスク別の見出しもこの順に並べる
  */
-export const TASK_STATES = ["considering", "ready", "running", "review_waiting", "reviewing", "confirming", "done", "cancelled"] as const;
+export const TASK_STATES = ["considering", "ready", "running", "review_waiting", "reviewing", "confirming", "review_fixing", "done", "cancelled"] as const;
 export type TaskState = (typeof TASK_STATES)[number];
 export const TASK_STATE_LABELS: Record<TaskState, string> = {
   considering: "検討中",
   ready: "実行待ち",
-  running: "実行中",
+  running: "実装中",
   review_waiting: "レビュー待ち",
   reviewing: "レビュー中",
   confirming: "確認待ち",
+  review_fixing: "レビュー指摘修正中",
   done: "完了",
   cancelled: "取消",
 };

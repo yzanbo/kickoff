@@ -26,7 +26,7 @@ type ProposeTaskInput = {
 /** いまの状態で出せないときに添える、出せる場合と次にすること */
 const WHEN_APPLIES: Record<AiProposalKind, string> = {
   confirm_steps: "実行待ちにできるのは検討中のタスクだけ",
-  edit_steps: "確定したステップを変えられるのは実行待ち・実行中のタスクだけ",
+  edit_steps: "確定したステップを変えられるのは実行待ち・実装中のタスクだけ",
   cancel: "取消にできるのは完了・取消のほかのタスクだけ",
   restore: "確かめで戻すのは取消のタスクだけ。完了からは、頼まれたら edit_task の state で確認待ちか検討中へ聞かずに戻す",
   relink_chat: "つなぎ替えられるのは同じプロジェクトのタスクだけ",

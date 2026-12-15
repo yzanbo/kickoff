@@ -1,9 +1,12 @@
 // タスクの取り決めの型（ルートは src/features/tasks/core/routes.ts）。タスク = 番号付きのフォルダ（資料の置き場）と、DB に持つ管理の情報の組。
 // 番号がタスクの ID（プロジェクトごとの通し番号）。名前は DB に持たず、フォルダの名前の番号より後ろを読む
 import type { Actor } from "@shared/foundation/actors";
+import type { TellResult } from "@shared/chat/send";
 import type { Chat } from "@shared/chat/types";
 import type { TaskState } from "@shared/chat/chatTask";
 import type { ProviderId } from "@shared/settings/types";
+import type { TaskGitHubLink, TaskGitHubLinkKind } from "./githubLinks";
+import type { FindingStatus, ReviewWorkplace, TaskReview, TaskReviewFinding } from "./reviews";
 import type { StepKind } from "./steps";
 
 export type { TaskState } from "@shared/chat/chatTask";
@@ -74,6 +77,18 @@ export interface TaskSummary {
   pending_proposals: number;
   /** 完了から戻した回数（「直し」のバッジ。記録の状態の移り変わりから数え、もう一度完了にしても減らない。0 ならバッジを出さない） */
   fix_count: number;
+  /** レビュー指摘修正後のレビュー待ちで、完了前に再レビューが必要か */
+  needs_re_review: boolean;
+  /** 完了したレビューの累計（実装の回が変わっても引き継ぐ） */
+  review_completed_count: number;
+  /** 未対応のレビュー指摘の数 */
+  open_findings_count: number;
+  /** レビュー指摘の全件数 */
+  total_findings_count: number;
+  /** 今回の修正対象として選んだ指摘の数 */
+  fix_selected_total: number;
+  /** 今回の修正対象のうち対応済み（修正済み・見送り）の指摘の数 */
+  fix_selected_done: number;
 }
 
 /** タスク候補の状態（open = タスク候補にある。完了・取消にしても .md は動かさない） */
@@ -240,6 +255,13 @@ export type TaskEventDetail =
   | { kind: "steps_reordered" }
   /** レビューのリストを丸ごと書き直した（count は書いたあとの数。AI がレビューを始める・やり直すとき） */
   | { kind: "review_steps_written"; count: number }
+  /** レビュー指摘の追加・状態変更・修正対象の選択 */
+  | { kind: "finding_added"; title: string; review_number: number | null }
+  | { kind: "finding_status"; title: string; from: FindingStatus; to: FindingStatus; note: string | null }
+  | { kind: "fix_targets_selected"; count: number }
+  /** GitHub の PR・Issue 紐づけの追加・解除 */
+  | { kind: "github_link_added"; repo: string; link_kind: TaskGitHubLinkKind; number: number; url: string }
+  | { kind: "github_link_removed"; repo: string; link_kind: TaskGitHubLinkKind; number: number; url: string }
   /**
    * 参考資料（ref_kind・target は TaskRef と同じ。title はそのときのタスク・チャットの名前で、ほかの種類と見つからなかったときは null。
    * project はほかのプロジェクトのタスクのときの、そのときのプロジェクトの名前で、ほかは null）
@@ -263,6 +285,12 @@ export interface TaskEvent {
 export interface TaskDetail {
   task: TaskSummary;
   steps: TaskStep[];
+  /** レビューの回（古い順。画面では完了した各回を新しい順に表示する） */
+  reviews: TaskReview[];
+  /** レビュー指摘（ID の順。各指摘に報告・修正・見送り・再指摘の経緯を持つ） */
+  findings: TaskReviewFinding[];
+  /** 紐づけた GitHub の PR・Issue */
+  github_links: TaskGitHubLink[];
   refs: TaskRefView[];
   /** タスクのチャット（直につないだもの・その子孫・フォルダの中のファイルのノートのチャット。アーカイブしたものも） */
   chats: Chat[];
@@ -284,13 +312,17 @@ export const TASK_SEARCH_MAX = 200;
 /** タスクを作る（name か、タスク候補 from_candidate のどちらか） */
 export type NewTaskBody = { name: string; from_candidate?: never } | { from_candidate: string; name?: never };
 
-/** タスクを変える（書いた項目だけ。state は人の操作の移り方だけ。取消には cancel_reason が要る） */
+/** タスクを変える（書いた項目だけ。state は人の操作の移り方だけ。取消には cancel_reason、レビュー指摘修正中への移行には fix_finding_ids が要る） */
 export interface TaskPatch {
   state?: TaskState;
   cancel_reason?: string;
   name?: string;
   /** 完了・取消にしたあと、つないだチャットもアーカイブする（作業中のものは除く。ほかの移り方では何もしない） */
   archive_chats?: boolean;
+  /** レビュー指摘修正中へ移すときに直す未対応の指摘の ID（1 件以上） */
+  fix_finding_ids?: number[];
+  /** レビュー開始・続行時に記録する、レビュー対象になった作業場所 */
+  review_workplace?: ReviewWorkplace;
 }
 
 /** いまの回のステップを足す（kind のリストの after の後ろに。null なら先頭、省けば最後。kind を省けば実行のリスト） */
@@ -325,6 +357,8 @@ export interface NewTaskChatBody {
   text: string;
   new_worktree_branch?: string;
   worktree_path?: string;
+  /** 確認待ちからレビュー指摘の修正を始めるときに選んだ未対応の指摘の ID（1 件以上） */
+  fix_finding_ids?: number[];
 }
 
 /** ブランチの名前の案を聞く AI（頼む先のチャットの AI。新しいチャットならプロジェクトの AI。チャットの名前を付ける AI と同じ決め方） */
@@ -335,6 +369,20 @@ export interface TaskBranchNameBody {
 /** AI が考えたブランチの名前の案（task/0095-<英語の短い名前>。ワークツリーと重ならないようにするのは画面） */
 export interface TaskBranchNameResult {
   branch: string;
+}
+
+/** 確認待ちから既存チャットでレビュー指摘の修正を始める入力 */
+export interface FixTaskChatBody {
+  chat_id: number;
+  text: string;
+  fix_finding_ids: number[];
+}
+
+/** 既存チャットでレビュー指摘の修正を始めた結果 */
+export interface FixTaskChatResult {
+  result: TellResult["result"];
+  chat: Chat;
+  detail: TaskDetail;
 }
 
 /** 新しいチャットで頼んだ結果（作ったチャットと、つないだあとの 1 件） */

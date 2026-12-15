@@ -2,6 +2,7 @@
 // コア・画面・スマホで共有する名前・種類の引数と、記録の行に出す文。確かめを出したツールの結果には確かめの印（proposalMark）を書く
 import { aiToolId, aiToolViewOf, type AiToolView } from "@shared/foundation/aiToolView";
 import { TASK_STATE_LABELS, taskNumberLabel } from "@shared/chat/chatTask";
+import { FINDING_STATUS_LABELS } from "./reviews";
 import { PROPOSAL_KIND_LABELS } from "./types";
 
 /**
@@ -25,13 +26,27 @@ const FOLDER_EDIT_KINDS: readonly unknown[] = ["add_folder", "rename_folder", "t
  * タスクの変え方（edit_task の kind。どれもいまの回のステップだけ。実行のリストの edit_step・remove_step は確定する前だけで、レビューのリストはいつでも。
  * write_review_steps はいまの回のレビューのリストを丸ごと書き直す。state は聞かずに移せる先へ状態を移す（flow.ts の aiCanMove））
  */
-export const TASK_EDIT_KINDS = ["add_step", "edit_step", "remove_step", "write_review_steps", "add_ref", "remove_ref", "rename", "cancel_reason", "state"] as const;
+export const TASK_EDIT_KINDS = [
+  "add_step",
+  "edit_step",
+  "remove_step",
+  "write_review_steps",
+  "add_finding",
+  "update_finding",
+  "add_ref",
+  "remove_ref",
+  "rename",
+  "cancel_reason",
+  "state",
+] as const;
 export type TaskEditKind = (typeof TASK_EDIT_KINDS)[number];
 const TASK_EDIT_KIND_LABELS: Record<TaskEditKind, string> = {
   add_step: "ステップを足す",
   edit_step: "ステップを直す",
   remove_step: "ステップを消す",
   write_review_steps: "レビューのリストを書き直す",
+  add_finding: "レビュー指摘を登録する",
+  update_finding: "レビュー指摘を更新する",
   add_ref: "参考資料を足す",
   remove_ref: "参考資料を外す",
   rename: "名前を変える",
@@ -70,9 +85,9 @@ const inProject = (input: Record<string, unknown>, text: string): string => {
 const labelOf = <K extends string>(labels: Record<K, string>, value: unknown): string => (typeof value === "string" && Object.hasOwn(labels, value) ? labels[value as K] : "");
 const joinParts = (...parts: string[]): string => parts.filter(Boolean).join(" ");
 
-/** edit_task の行（「0063 状態を移す → レビュー待ち」。state の先は知らない値なら出さない） */
+/** edit_task の行（「0063 状態を移す → レビュー待ち」「0063 レビュー指摘を更新する → 修正済み」） */
 function describeEditTask(input: Record<string, unknown>): string {
-  const to = input.kind === "state" ? labelOf(TASK_STATE_LABELS, input.state) : "";
+  const to = input.kind === "state" ? labelOf(TASK_STATE_LABELS, input.state) : input.kind === "update_finding" ? labelOf(FINDING_STATUS_LABELS, input.finding_status) : "";
   return joinParts(numberOf(input), labelOf(TASK_EDIT_KIND_LABELS, input.kind), to && `→ ${to}`);
 }
 

@@ -52,7 +52,7 @@ test("設定の画面: アプリの節 20 がいまの並びで重ならず、�
     "project:github": "github.remote@0 github.account@1 github.prWatch@2 github.ciWatch@3",
     "project:snippets": "snippets.projectList@0",
     "project:compact": "compact.projectPrePrompt@0 compact.projectPostPrompt@1",
-    "project:tasks": "tasks.researchPrompt@0 tasks.executePrompt@1 tasks.continuePrompt@2 tasks.reviewPrompt@3",
+    "project:tasks": "tasks.researchPrompt@0 tasks.executePrompt@1 tasks.continuePrompt@2 tasks.reviewPrompt@3 tasks.review_fixPrompt@4",
     "project:danger": "projects.delete@6",
   });
 });

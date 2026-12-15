@@ -3,7 +3,8 @@ import type { TaskState } from "@shared/chat/chatTask";
 import type { CandidateState, ProposalPayload } from "./types";
 
 /**
- * 人が移せる先。進める: 検討中 → 実行待ち（ステップの確定）→ 実行中 → レビュー待ち →（レビューを頼む）レビュー中 → 確認待ち → 完了（軽いものはレビュー待ちから完了）。
+ * 人が移せる先。進める: 検討中 → 実行待ち（ステップの確定）→ 実装中 → レビュー待ち →（レビューを頼む）レビュー中 → 確認待ち → 完了（初回の軽いものはレビュー待ちから完了）。
+ * 確認待ちから指摘を選んでレビュー指摘修正中 → 修正後はレビュー待ちへ戻して再レビュー。
  * 戻す: レビュー待ち・確認待ち・完了 → 検討中（直す）、完了 → 確認待ち（もう一度見る）、取消 → 検討中。完了・取消のほかはどれからも取消へ
  */
 const MOVES: Record<TaskState, readonly TaskState[]> = {
@@ -12,7 +13,8 @@ const MOVES: Record<TaskState, readonly TaskState[]> = {
   running: ["review_waiting", "cancelled"],
   review_waiting: ["reviewing", "done", "considering", "cancelled"],
   reviewing: ["confirming", "cancelled"],
-  confirming: ["done", "considering", "cancelled"],
+  confirming: ["review_fixing", "done", "considering", "cancelled"],
+  review_fixing: ["review_waiting", "cancelled"],
   done: ["confirming", "considering"],
   cancelled: ["considering"],
 };
@@ -21,19 +23,34 @@ const MOVES: Record<TaskState, readonly TaskState[]> = {
 export const canMove = (from: TaskState, to: TaskState): boolean => MOVES[from].includes(to);
 
 /**
- * AI が聞かずに移せる先（「from>to」）。始める（実行待ち → 実行中・レビュー待ち → レビュー中）・終えた（実行中 → レビュー待ち・レビュー中 → 確認待ち）と、
- * チャットで頼まれたときの戻し（レビュー待ち・確認待ち・完了 → 検討中・完了 → 確認待ち）。実行待ちにする・完了・取消・取消から戻すのは人だけ
+ * AI が聞かずに移せる先（「from>to」）。始める（実行待ち → 実装中・レビュー待ち → レビュー中）・終えた（実装中 → レビュー待ち・レビュー中 → 確認待ち・レビュー指摘修正中 → レビュー待ち）と、
+ * チャットで頼まれたときの戻し（レビュー待ち・確認待ち・完了 → 検討中・完了 → 確認待ち）。実行待ちにする・レビュー指摘修正を始める・完了・取消・取消から戻すのは人だけ
  */
 const AI_MOVES: ReadonlySet<string> = new Set([
   "ready>running",
   "review_waiting>reviewing",
   "running>review_waiting",
   "reviewing>confirming",
+  "review_fixing>review_waiting",
   "review_waiting>considering",
   "confirming>considering",
   "done>considering",
   "done>confirming",
 ]);
+
+/** レビュー指摘修正中へ直接移そうとしたときの理由（未対応の指摘を選んでから始める） */
+export const REVIEW_FIX_NEED_FINDINGS = "レビュー指摘欄で未対応の指摘を選んで「レビュー指摘を直す」から始めてください";
+
+/** 完了にできない理由（完了にできるなら null。コアの状態変更・画面のメニュー・一覧のドラッグで同じ条件を使う） */
+export function doneBlockReason(task: { state: TaskState; needs_re_review: boolean; open_findings_count: number }): string | null {
+  if (task.state === "review_waiting" && task.needs_re_review) {
+    return "レビュー指摘の修正後は、再レビューを済ませてから完了にしてください";
+  }
+  if (task.open_findings_count > 0) {
+    return `未対応のレビュー指摘が ${task.open_findings_count} 件あります。修正するか、理由を添えて見送ってから完了にしてください`;
+  }
+  return null;
+}
 
 /** AI が聞かずに移せるか */
 export const aiCanMove = (from: TaskState, to: TaskState): boolean => AI_MOVES.has(`${from}>${to}`);

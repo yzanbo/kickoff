@@ -1,0 +1,89 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { test } from "vitest";
+import type { BusEvent } from "@shared/foundation/contract";
+import type { TaskDetail } from "@shared/tasks/types";
+import type { Log } from "@/foundation/core/kernel";
+import { Conflict } from "@/foundation/core/errors";
+import { manualClock } from "@/foundation/core/testing/manualClock";
+import { tempDir } from "@/foundation/core/testing/tempDir";
+import { testStore } from "@/app/core/testing/testStore";
+import { createTaskEdits } from "./edits";
+import { createTaskService, type TaskNotes } from "./service";
+import { createTaskStart } from "./start";
+
+test("fixInChat: sendChat が失敗したら確認待ち・選択なし・不発イベント除去・控え整合へロールバックする", async () => {
+  const store = testStore();
+  try {
+    const clock = manualClock(Date.parse("2026-12-01T00:00:00.000Z"));
+    const rootDir = tempDir();
+    const project = store.projects.create({ name: "p", repo_path: tempDir(), provider: "claude" });
+    const busEvents: BusEvent[] = [];
+    const notes: TaskNotes = {
+      dirOf: (p) => path.join(rootDir, p.name),
+      create: async () => undefined,
+      move: async () => undefined,
+      trash: async () => "",
+      watch: () => undefined,
+    };
+    const noopLog: Log = { info: () => undefined, warn: () => undefined, error: () => undefined };
+    const service = createTaskService({
+      db: store.db,
+      clock,
+      log: noopLog,
+      publish: (e) => busEvents.push(e),
+      notes,
+      chatsOf: () => [],
+      chatsChanged: () => undefined,
+      importChats: () => new Map(),
+    });
+    const task = service.tasks.insert({ project_id: project.id, number: 1, folder: "0001_修正開始失敗", state: "confirming" });
+    const taskDir = service.folderPathOf(project, task.folder);
+    fs.mkdirSync(taskDir, { recursive: true });
+    const r1 = service.reviews.startOrResumeReview(task.id, 1, { kind: "main", worktree_path: null });
+    const f1 = service.reviews.addFinding(task.id, { reviewId: r1.id, title: "修正対象A", body: "本文", evidence: null, actor: "ai" });
+    service.reviews.completeActiveReview(task.id, 1, clock.iso());
+    await service.backupTask(project, task.id);
+
+    const edits = createTaskEdits(service, clock, { chatTitle: () => null, projectName: () => null });
+    const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "作業チャット", status: "completed" });
+    const beforeEvents = service.records.events.list(task.id).map((e) => e.id);
+    const start = createTaskStart({
+      db: store.db,
+      log: noopLog,
+      publish: (e) => busEvents.push(e),
+      service,
+      chats: { link: () => undefined },
+      edits,
+      startChat: async () => chat,
+      chatOf: (id) => store.chats.get(id),
+      sendChat: async () => {
+        // sendChat が呼ばれる瞬間は DB が review_fixing かつ修正対象設定済み（AI 文脈に反映される）
+        const mid = await service.detail(project, 1);
+        assert.equal(mid.task.state, "review_fixing");
+        assert.equal(mid.findings[0]?.selected_for_fix, true);
+        throw new Conflict("送信に失敗しました");
+      },
+      providers: {} as never,
+      visible: () => true,
+    });
+
+    await assert.rejects(
+      start.fixInChat(project, 1, { chat_id: chat.id, text: "直して", fix_finding_ids: [f1.id] }),
+      /送信に失敗しました/,
+    );
+
+    const after: TaskDetail = await service.detail(project, 1);
+    assert.equal(after.task.state, "confirming");
+    assert.equal(after.task.state_changed_at, task.state_changed_at);
+    assert.equal(after.findings[0]?.selected_for_fix, false);
+    assert.deepEqual(after.events.map((e) => e.id), beforeEvents);
+
+    const backup = JSON.parse(fs.readFileSync(path.join(taskDir, ".kickoff-task.json"), "utf8"));
+    assert.equal(backup.state, "confirming");
+    assert.deepEqual(backup.history, []);
+  } finally {
+    store.close();
+  }
+});

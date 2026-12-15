@@ -18,9 +18,13 @@ import type { TaskStructure } from "./structure";
 import {
   candidateFolderRenameSchema,
   candidatePatchSchema,
+  findingPatchSchema,
+  fixTaskChatSchema,
   linkChatSchema,
   newCandidateFolderSchema,
   newCandidateSchema,
+  newFindingSchema,
+  newGitHubLinkSchema,
   newRefSchema,
   newTaskChatSchema,
   taskBranchNameSchema,
@@ -60,7 +64,7 @@ export function taskRoutes(d: {
 }) {
   const { service: s, structure, edits, proposals, chats, start, imports } = d;
   return implement(taskContract, {
-    context: { projectId: d.projectParam, number: numberParam, stepId: numberParam, refId: numberParam, proposalId: numberParam, chatId: numberParam, kind: kindParam },
+    context: { projectId: d.projectParam, number: numberParam, stepId: numberParam, findingId: numberParam, linkId: numberParam, refId: numberParam, proposalId: numberParam, chatId: numberParam, kind: kindParam },
     "GET /api/tasks": { run: () => s.index() },
     "GET /api/projects/:projectId/tasks": { run: ({ projectId }) => s.board(projectId) },
     "GET /api/projects/:projectId/task-search": { query: searchQuery, run: ({ projectId, query }) => s.search(projectId, query.q ?? "") },
@@ -76,8 +80,16 @@ export function taskRoutes(d: {
       body: taskPatchSchema,
       run: async ({ projectId, number, body }) => {
         if (body.name !== undefined) await structure.rename(projectId, number, body.name, "user");
-        if (body.state !== undefined) await edits.setState(projectId, number, body.state, "user", { reason: body.cancel_reason });
-        else if (body.cancel_reason !== undefined) await edits.setCancelReason(projectId, number, body.cancel_reason, "user");
+        if (body.state !== undefined) {
+          await edits.setState(projectId, number, body.state, "user", {
+            reason: body.cancel_reason,
+            fixFindingIds: body.fix_finding_ids,
+            workplace: body.review_workplace,
+          });
+        } else {
+          if (body.cancel_reason !== undefined) await edits.setCancelReason(projectId, number, body.cancel_reason, "user");
+          if (body.review_workplace !== undefined) await edits.recordReviewWorkplace(projectId, number, body.review_workplace);
+        }
         // 状態を変えられてから（移せなければ上で 400 になり、チャットはそのまま）
         if (body.archive_chats && (body.state === "done" || body.state === "cancelled")) await chats.archiveChats(projectId, s.require(projectId, number));
         return s.detail(projectId, number);
@@ -118,6 +130,33 @@ export function taskRoutes(d: {
         return s.detail(projectId, number);
       },
     },
+    "POST /api/projects/:projectId/tasks/:number/findings": {
+      body: newFindingSchema,
+      run: async ({ projectId, number, body }) => {
+        await edits.findings.add(projectId, number, body, "user");
+        return s.detail(projectId, number);
+      },
+    },
+    "PATCH /api/projects/:projectId/tasks/:number/findings/:findingId": {
+      body: findingPatchSchema,
+      run: async ({ projectId, number, findingId, body }) => {
+        await edits.findings.update(projectId, number, findingId, body, "user");
+        return s.detail(projectId, number);
+      },
+    },
+    "POST /api/projects/:projectId/tasks/:number/github-links": {
+      body: newGitHubLinkSchema,
+      run: async ({ projectId, number, body }) => {
+        await edits.githubLinks.add(projectId, number, body.url, "user");
+        return s.detail(projectId, number);
+      },
+    },
+    "DELETE /api/projects/:projectId/tasks/:number/github-links/:linkId": {
+      run: async ({ projectId, number, linkId }) => {
+        await edits.githubLinks.remove(projectId, number, linkId, "user");
+        return s.detail(projectId, number);
+      },
+    },
     "POST /api/projects/:projectId/tasks/:number/refs": {
       body: newRefSchema,
       run: async ({ projectId, number, body }) => {
@@ -152,6 +191,7 @@ export function taskRoutes(d: {
       },
     },
     "POST /api/projects/:projectId/tasks/:number/new-chat": { body: newTaskChatSchema, run: ({ projectId, number, body }) => start.newChat(projectId, number, body) },
+    "POST /api/projects/:projectId/tasks/:number/fix-chat": { body: fixTaskChatSchema, run: ({ projectId, number, body }) => start.fixInChat(projectId, number, body) },
     "POST /api/projects/:projectId/tasks/:number/branch-name": { body: taskBranchNameSchema, run: ({ projectId, number, body }) => start.branchName(projectId, number, body.provider) },
     "GET /api/projects/:projectId/task-prompts": { run: ({ projectId }) => start.prompts(projectId) },
     "PUT /api/projects/:projectId/task-prompts/:kind": { body: taskPromptSchema, run: ({ projectId, kind, body }) => start.setPrompt(projectId, kind, body.text) },

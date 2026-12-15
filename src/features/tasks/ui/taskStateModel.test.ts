@@ -13,28 +13,39 @@ test("状態を移す操作: 人が移せる先だけを、進める先は流れ
     ["cancel", "cancelled", "取消にする…", null],
   ]);
   assert.deepEqual(actions({ state: "ready" }), [
-    ["move", "running", "実行中にする", null],
+    ["move", "running", "実装中にする", null],
     ["cancel", "cancelled", "取消にする…", null],
   ]);
   assert.deepEqual(actions({ state: "running" }), [
     ["move", "review_waiting", "レビュー待ちにする", null],
     ["cancel", "cancelled", "取消にする…", null],
   ]);
-  // レビュー待ちからは、レビューを飛ばして完了にも・直すなら検討中へも
+  // 初回レビュー待ちからは、レビューを飛ばして完了にも・直すなら検討中へも
   assert.deepEqual(actions({ state: "review_waiting" }), [
     ["move", "reviewing", "レビュー中にする", null],
     ["done", "done", "完了にする…", null],
     ["move", "considering", "検討中に戻す", null],
     ["cancel", "cancelled", "取消にする…", null],
   ]);
+  // 修正後のレビュー待ちは再レビューが済むまで完了を無効にする
+  const afterFixDone = stateActionsOf(makeTaskSummary(1, { state: "review_waiting", needs_re_review: true })).find((a) => a.to === "done");
+  assert.match(afterFixDone?.disabled ?? "", /再レビューを済ませてから完了/);
   // レビューをやめて自分で見るときは確認待ちへ
   assert.deepEqual(actions({ state: "reviewing" }), [
     ["move", "confirming", "確認待ちにする", null],
     ["cancel", "cancelled", "取消にする…", null],
   ]);
   assert.deepEqual(actions({ state: "confirming" }), [
+    ["move", "review_fixing", "レビュー指摘修正中にする", "レビュー指摘欄で未対応の指摘を選んで「レビュー指摘を直す」から始めてください"],
     ["done", "done", "完了にする…", null],
     ["move", "considering", "検討中に戻す", null],
+    ["cancel", "cancelled", "取消にする…", null],
+  ]);
+  // 未対応指摘が残る確認待ちは完了を無効にする
+  const openDone = stateActionsOf(makeTaskSummary(1, { state: "confirming", open_findings_count: 2 })).find((a) => a.to === "done");
+  assert.match(openDone?.disabled ?? "", /未対応のレビュー指摘が 2 件/);
+  assert.deepEqual(actions({ state: "review_fixing" }), [
+    ["move", "review_waiting", "レビュー待ちに戻す", null],
     ["cancel", "cancelled", "取消にする…", null],
   ]);
   // 完了からは確認待ち（もう一度見る）か検討中（直す）へ、取消からは検討中へ戻す

@@ -1,0 +1,75 @@
+/*
+ * 1 件の画面の GitHub 欄（features/tasks/detail/TaskGitHubLinks）:
+ * 関連する PR・Issue の URL 追加フォームと一覧（種類・リポジトリ名・番号・Kickoff 内/保存 URL で開く・外す）
+ */
+@layer feature {
+  .task-github-add {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 4px 4px 10px;
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+  }
+
+  .task-github-add-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  .task-github-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .task-github-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-height: var(--row-tight);
+  }
+
+  .task-github-open {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 6px;
+    font-size: var(--fs-13);
+  }
+
+  .task-github-icon {
+    flex: none;
+  }
+
+  .task-github-kind {
+    flex: none;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--surface-elev);
+    color: var(--muted);
+    font-size: var(--fs-11);
+    line-height: 16px;
+  }
+
+  .task-github-repo {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .task-github-number {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .task-github-external,
+  .task-github-remove {
+    flex: none;
+  }
+}

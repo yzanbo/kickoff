@@ -6,12 +6,12 @@ import { DEFAULT_TASK_PROMPTS, isTaskPromptKind, promptButtonLabel, promptKindOf
 test("状態のボタンの頼み方: 検討中は調べる・実行待ちは実行する・実行中は続ける・レビュー待ちとレビュー中はレビュー。確認待ち・完了・取消は頼まない", () => {
   assert.deepEqual(
     TASK_STATES.map((s) => promptKindOf(s)),
-    ["research", "execute", "continue", "review", "review", null, null, null],
+    ["research", "execute", "continue", "review", "review", null, "review_fix", null, null],
   );
-  // レビュー中のボタンは「続ける」（レビューの頼み方で続ける・やり直す）
+  // レビュー中・レビュー指摘修正中のボタンは「続ける」
   assert.deepEqual(
     TASK_STATES.map((s) => promptButtonLabel(s)),
-    ["調べる", "実行する", "続ける", "レビューを頼む", "続ける", null, null, null],
+    ["調べる", "実行する", "続ける", "レビューを頼む", "続ける", null, "続ける", null, null],
   );
   assert.equal(isTaskPromptKind("execute"), true);
   assert.equal(isTaskPromptKind("done"), false);
@@ -49,6 +49,7 @@ test("保存した文に既定を重ねる（変えたものは custom。並び�
       ["execute", true],
       ["continue", false],
       ["review", false],
+      ["review_fix", false],
     ],
   );
   assert.equal(prompts[1]?.text, "実行して {番号}");

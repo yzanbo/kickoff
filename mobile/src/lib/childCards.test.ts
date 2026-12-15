@@ -78,7 +78,7 @@ test("カードの名前: パソコンと同じく、見える名前は名前だ
   const parent = makeChat(1);
   const viewOf = (patch: Parameters<typeof makeChat>[1]) => childCardView(makeChat(2, { parent_chat_id: 1, ...patch }), parent, null, null);
   const task = viewOf({ title: "原因調べ", task: makeChatTask(63, "inherited", { state: "running" }) });
-  assert.deepEqual([task.title, task.label], ["原因調べ", "0063 原因調べ ［実行中］"]);
+  assert.deepEqual([task.title, task.label], ["原因調べ", "0063 原因調べ ［実装中］"]);
   const plain = viewOf({ title: "", task: null });
   assert.deepEqual([plain.title, plain.label], ["Untitled Chat", "Untitled Chat"]);
 });

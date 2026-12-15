@@ -4,27 +4,28 @@ import type { DatabaseSync } from "node:sqlite";
 import type { Project } from "@shared/projects/types";
 import type { BusEvent } from "@shared/foundation/contract";
 import { compareTasks } from "@shared/chat/chatTask";
-import { parentPath } from "@shared/foundation/path";
 import { createSerial } from "@shared/foundation/serial";
 import type { Chat } from "@shared/chat/types";
 import { CANDIDATE_FOLDER, TASK_ROOT, candidateItemName, taskNameOf } from "@shared/tasks/names";
 import { matchesWords, queryWords, taskNumberTexts } from "@shared/tasks/search";
-import { progressKindOf } from "@shared/tasks/steps";
 import type { Actor, CandidateItem, TaskBoard, TaskDetail, TaskIndexEntry, TaskProposal, TaskSearchResult, TaskSummary } from "@shared/tasks/types";
 import type { Clock } from "@/foundation/core/clock";
 import { NotFound } from "@/foundation/core/errors";
 import type { Log } from "@/foundation/core/kernel";
 import { isDirectory } from "@/foundation/core/system/paths";
-import { createCandidateStore, type CandidateRow, type StoredCandidateEvent } from "./db/candidates";
+import { createCandidateStore, type StoredCandidateEvent } from "./db/candidates";
+import { createGitHubLinkStore } from "./db/githubLinks";
 import { createLinkStore } from "./db/links";
 import { createTaskRecords, type StoredProposal } from "./db/records";
-import { createTaskStore, type RoundCounts, type TaskRow } from "./db/tasks";
+import { createReviewStore } from "./db/reviews";
+import { createTaskStore, type TaskRow } from "./db/tasks";
 import { readTaskBackup, taskBackupOf, writeCandidateBackup, writeTaskBackup, type TaskBackup } from "./backup";
 import { candidateExists, largestNumber, resolveFolders, scanTaskRoot, type FolderResolution, type TaskRootScan } from "./folders";
 import { carryOverLegacyCandidates } from "./candidateCarryOver";
 import { pendingFoldersOf, type ImportChats } from "./pending";
 import { refViewOf } from "./refPresence";
 import { createSelfMoves } from "./selfMoves";
+import { candidateItemOf, EMPTY_FINDING_COUNTS, summarizeTask } from "./summaries";
 
 /**
  * ノートの機能から借りるもの（ノートのフォルダと、その中のものの操作。ノートの操作と同じ道を通り、ノートのチャットの付け替えと知らせの notes も出る）。
@@ -80,6 +81,8 @@ export function createTaskService(deps: TaskServiceDeps) {
   const { db, clock, log } = deps;
   const tasks = createTaskStore(db, clock);
   const records = createTaskRecords(db, clock);
+  const reviews = createReviewStore(db, clock);
+  const githubLinks = createGitHubLinkStore(db, clock);
   const candidates = createCandidateStore(db, clock);
   const links = createLinkStore(db, clock);
   // 番号を付ける・名前を変える・消す・取り込むは、プロジェクトごとに 1 つずつ流す（同じ番号を 2 つのフォルダに付けないため）
@@ -107,7 +110,12 @@ export function createTaskService(deps: TaskServiceDeps) {
   const backupTask = (project: Project, taskId: number): Promise<void> =>
     writer(`task:${taskId}`, async () => {
       const t = tasks.byId(taskId);
-      if (t) await writeTaskBackup(folderPathOf(project, t.folder), taskBackupOf(t, tasks.steps.list(t.id), tasks.refs.list(t.id), records.events.stateChanges(t.id)));
+      if (t) {
+        await writeTaskBackup(
+          folderPathOf(project, t.folder),
+          taskBackupOf(t, tasks.steps.list(t.id), tasks.refs.list(t.id), records.events.stateChanges(t.id), reviews.listReviews(t.id), reviews.listFindings(t.id), githubLinks.list(t.id)),
+        );
+      }
     });
 
   /** タスク候補の控えを書き直す（候補の状態と記録） */
@@ -168,35 +176,6 @@ export function createTaskService(deps: TaskServiceDeps) {
     return { scan, resolution, backups, backupNumbers, tasks: known.map((t) => renamed.get(t.id) ?? t) };
   };
 
-  // 進みの数は、いまの回の、状態で決まるリスト（レビュー中はレビューのリスト）
-  const summarize = (t: TaskRow, folderFound: boolean, counts: RoundCounts | undefined, pending: number, fixes: number): TaskSummary => ({
-    number: t.number,
-    name: taskNameOf(t.folder),
-    folder: t.folder,
-    folder_missing: !folderFound,
-    state: t.state,
-    state_changed_at: t.state_changed_at,
-    cancel_reason: t.cancel_reason,
-    steps_confirmed_at: t.steps_confirmed_at,
-    round: t.round,
-    steps_total: counts?.[progressKindOf(t.state)]?.total ?? 0,
-    steps_checked: counts?.[progressKindOf(t.state)]?.checked ?? 0,
-    pending_proposals: pending,
-    fix_count: fixes,
-  });
-
-  const candidateItemOf = (rel: string, row: CandidateRow | undefined, pending: number, events: readonly StoredCandidateEvent[]): CandidateItem => ({
-    path: rel,
-    name: candidateItemName(rel),
-    heading: parentPath(rel),
-    state: row?.state ?? "open",
-    state_changed_at: row && row.state !== "open" ? row.state_changed_at : null,
-    cancel_reason: row?.cancel_reason ?? null,
-    pending_proposals: pending,
-    added_by: events.find((e) => e.detail.kind === "added")?.actor ?? null,
-    events: events.map(({ path: _path, ...e }) => e),
-  });
-
   /** 1 つのタスクの行（フォルダがあるかだけ確かめる。なければ置き場を読んで見つけ直す） */
   const summaryOf = async (project: Project, number: number): Promise<{ row: TaskRow; summary: TaskSummary }> => {
     let row = require(project, number);
@@ -206,17 +185,22 @@ export function createTaskService(deps: TaskServiceDeps) {
       row = require(project, number);
       found = resolution.found.get(row.id) != null;
     }
-    return { row, summary: summarize(row, found, tasks.stepCountOf(row.id), records.proposals.pending({ taskId: row.id }).length, records.events.fixCountOf(row.id)) };
+    return {
+      row,
+      summary: summarizeTask(row, found, tasks.stepCountOf(row.id), records.proposals.pending({ taskId: row.id }).length, records.events.fixCountOf(row.id), reviews.completedCountOf(row.id), reviews.findingSummaryOf(row.id)),
+    };
   };
 
   /** 一覧のうち取り込み待ちの中身を除いたものと、そのとき置き場を読んだ結果（AI の一覧は、取り込み待ちの数と探すのにタスク候補だけを使う） */
   const overview = async (project: Project): Promise<{ board: Omit<TaskBoard, "pending">; sync: TaskSync }> => {
     const found = await sync(project);
-    const [counts, fixes] = [tasks.stepCounts(project.id), records.events.fixCounts(project.id)];
+    const [counts, fixes, reviewCounts, findingCounts] = [tasks.stepCounts(project.id), records.events.fixCounts(project.id), reviews.completedCounts(project.id), reviews.findingSummaries(project.id)];
     const proposals = records.proposals.pending({ projectId: project.id });
     const byTask = countBy(proposals, (p) => p.task_id);
     const byCandidate = countBy(proposals, (p) => p.candidate_path);
-    const list = found.tasks.map((t) => summarize(t, found.resolution.found.get(t.id) != null, counts.get(t.id), byTask.get(t.id) ?? 0, fixes.get(t.id) ?? 0)).sort(compareTasks);
+    const list = found.tasks
+      .map((t) => summarizeTask(t, found.resolution.found.get(t.id) != null, counts.get(t.id), byTask.get(t.id) ?? 0, fixes.get(t.id) ?? 0, reviewCounts.get(t.id) ?? 0, findingCounts.get(t.id) ?? EMPTY_FINDING_COUNTS))
+      .sort(compareTasks);
     const rows = new Map(candidates.list(project.id).map((r) => [r.path, r]));
     const events = new Map<string, StoredCandidateEvent[]>();
     for (const e of candidates.events(project.id)) {
@@ -230,8 +214,11 @@ export function createTaskService(deps: TaskServiceDeps) {
   };
 
   return {
+    db,
     tasks,
     records,
+    reviews,
+    githubLinks,
     candidates,
     links,
     rootOf,
@@ -264,6 +251,9 @@ export function createTaskService(deps: TaskServiceDeps) {
       return {
         task: summary,
         steps: tasks.steps.list(row.id),
+        reviews: reviews.listReviews(row.id),
+        findings: reviews.listFindings(row.id),
+        github_links: githubLinks.list(row.id),
         refs: await Promise.all(tasks.refs.list(row.id).map((r) => refViewOf(bases, r, tasks.get))),
         chats: deps.chatsOf(project, row),
         proposals: records.proposals.ofTask(row.id).map(publicProposal),

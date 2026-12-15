@@ -35,6 +35,8 @@ export interface NewTaskRow {
   steps_confirmed_at?: string | null;
   /** 省けば 1 回目 */
   round?: number;
+  /** 修正後の再レビューが必要か（省けば false） */
+  needs_re_review?: boolean;
   state_changed_at?: string;
 }
 
@@ -85,7 +87,7 @@ export function createTaskStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
         return inserted;
       });
     },
-    update: (id: number, patch: Partial<Pick<TaskRow, "folder" | "state" | "cancel_reason" | "steps_confirmed_at" | "round" | "state_changed_at">>): TaskRow => tasks.update(id, patch),
+    update: (id: number, patch: Partial<Pick<TaskRow, "folder" | "state" | "cancel_reason" | "steps_confirmed_at" | "round" | "needs_re_review" | "state_changed_at">>): TaskRow => tasks.update(id, patch),
     remove: (id: number): boolean => tasks.remove(id),
     /** タスクごとの、いまの回のリストごとのステップの数（ステップのないタスクは入らない） */
     stepCounts(projectId: number): Map<number, RoundCounts> {
