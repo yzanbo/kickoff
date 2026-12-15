@@ -126,7 +126,7 @@ export const PROVIDERS = {
     hue: 45,
     mark: "letter",
     installHint: "Antigravity CLI（agy）が見つかりません（brew install --cask antigravity-cli）",
-    capabilities: ["commands", "models", "ask", "login", "sandbox_off", "switch", "plan_usage", "wrapped_sandbox"],
+    capabilities: ["commands", "models", "ask", "login", "sandbox_off", "switch", "plan_usage", "actual_effort", "wrapped_sandbox"],
     // agy がサブスクで話す先（Gemini Code Assist の API。agy 1.5.24 の本体の文字列で確かめた）
     reachability: "https://cloudcode-pa.googleapis.com/",
     loginNotice: {

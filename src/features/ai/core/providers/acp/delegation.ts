@@ -16,6 +16,13 @@ export interface AcpSubagentCall {
   subagentType: string | null;
 }
 
+/** サブエージェントの個体と実行値（会話 ID・モデル・深さ）を裏の記録から補う係 */
+export interface AcpSubagentTracker {
+  noteLaunch(toolCallId: string, call: AcpSubagentCall): void;
+  resolveSession(subSessionId: string): string | null;
+  stop(): void;
+}
+
 /** 計画モードで CLI が書いた計画の文書（場所と、ツールの入力に載っていた中身。なければ null） */
 export interface AcpPlanFile {
   path: string;

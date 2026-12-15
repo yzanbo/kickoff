@@ -3,7 +3,7 @@ import type { ProviderCallbacks } from "@/features/ai/core/providers/types";
 import type { TodoUpdate } from "@shared/ai/turnEvents";
 import { blockText, clipToolResult, setCompacting } from "@/features/ai/core/providers/shared/events";
 import type { ToolCall, ToolCallContent } from "./protocol";
-import { subagentTool, type AcpPlanFile, type DelegationHooks } from "./delegation";
+import { subagentTool, type AcpPlanFile, type AcpSubagentTracker, type DelegationHooks } from "./delegation";
 import { toolUse } from "@shared/ai/claudeTools";
 
 /**
@@ -42,8 +42,12 @@ export interface UpdateState {
   mcpServers: string[];
   /** CLI ごとのサブエージェント・計画の文書の見分け */
   hooks: DelegationHooks;
-  /** この作業で起動したサブエージェントの呼び出し ID（結果は作業の終わりに出す。ほかの会話のツールは最後のものの下に出す） */
+  /** この作業で起動したサブエージェントの呼び出し ID（結果は作業の終わりに出す） */
   subagents: string[];
+  /** サブエージェントの会話 ID → 起動した呼び出し ID（並行起動時に個々のカードを取り違えないための対応表） */
+  subagentSessions: Map<string, string>;
+  /** ローカル実行記録からサブエージェントの会話 ID・モデル・深さを補う係 */
+  subagentTracker: AcpSubagentTracker | null;
   /** この作業で書いた計画の文書（最後のもの） */
   planFile: AcpPlanFile | null;
   /**
@@ -56,7 +60,7 @@ export interface UpdateState {
 export const createUpdateState = (mcpServers: string[], hooks: DelegationHooks = { cwd: "" }): UpdateState => ({
   tools: new Map(), sessionId: null, ownToolCalls: new Set(), foreignToolCalls: new Set(), pendingTodos: new Map(),
   text: "", thought: "", lastText: "", usage: null, costUsd: undefined,
-  compacting: false, manualCompact: false, compacted: false, mcpServers, hooks, subagents: [], planFile: null, rejected: new Set(),
+  compacting: false, manualCompact: false, compacted: false, mcpServers, hooks, subagents: [], subagentSessions: new Map(), subagentTracker: null, planFile: null, rejected: new Set(),
 });
 
 /** 一緒に頼んだツールが断られ、CLI が止めたツールの結果の文（中身のない failed。何が起きたかを AI と利用者に分かるように） */
@@ -213,13 +217,13 @@ function toolUpdate(update: ToolCall, cb: ProviderCallbacks, state: UpdateState,
   if (!entry.emitted && !waitsForDiff(call)) {
     entry.emitted = true;
     tools.forEach((t, i) => cb.emit({ type: "tool_use", id: ids[i], name: t.name, input: t.input, ...parent }));
-    if (subagent) state.subagents.push(key);
+    if (subagent) { state.subagents.push(key); state.subagentTracker?.noteLaunch(key, subagent); }
   }
   if (entry.emitted && !entry.done && (call.status === "completed" || call.status === "failed")) {
     entry.done = true;
     const failed = call.status === "failed";
     // 起動できたサブエージェントの結果は、中のツールが届き終わる作業の終わりまで待つ
-    if (subagent && !failed) return;
+    if (subagent && !failed) { state.subagentTracker?.noteLaunch(key, subagent); return; }
     if (subagent) state.subagents = state.subagents.filter((id) => id !== key);
     // 中身のない failed は、いまの指示でほかのツールを断ったあとなら CLI が止めたもの（断ったツールそのものは CLI が理由を書いてくる）
     const skipped = failed && state.rejected.size > 0 && !state.rejected.has(update.toolCallId);
@@ -236,7 +240,8 @@ export function foreignUpdate(update: Record<string, unknown> & { sessionUpdate:
   if (update.sessionUpdate !== "tool_call" && update.sessionUpdate !== "tool_call_update") return;
   const callId = str(update.toolCallId);
   if (callId) { state.foreignToolCalls.add(callId); state.pendingTodos.delete(callId); }
-  const parent = state.subagents.at(-1);
+  // 並行起動時は会話 ID と対応付いたカードにだけ流し、未対応の複数起動で別カードへ混ぜない
+  const parent = state.subagentSessions.get(sessionId) ?? state.subagentTracker?.resolveSession(sessionId) ?? (state.subagents.length === 1 ? state.subagents[0] : undefined);
   if (!parent) return;
   toolUpdate(update as unknown as ToolCall, cb, state, { parent, sessionId });
 }

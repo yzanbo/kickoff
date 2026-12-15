@@ -14,7 +14,7 @@ Agent Client Protocol で話す AI（Cursor の `agent acp`・Gemini の `agy ac
 - `ask` は一時フォルダの新しい会話で聞き、消す API がなければ閉じるだけ。
 - モデル・深さ・コマンドは `AcpCatalog` に覚える。モデルごとの深さ（`thought_level`）は一時会話で集め、実行時もモデルを先に替えて応答に合わせ `effortWithin` で送る。
 - 手動圧縮は `/compact` を送り（`compact.ts`）、`compaction_update` がなければ `end_turn` で記録する。
-- サブエージェント（`subagentOf`）は Agent 下にツールだけ出し終わりに出す。計画文書（`planFileOf`）は終わりに ExitPlanMode で出す。
+- サブエージェント（`subagentOf`）は Agent 下にツールだけ出し終わりに出す。`createSubagentTracker` を持つ CLI（agy）はローカル実行記録から会話 ID・実行モデル・深さを補い、並行起動でも会話 ID で個々のカードへ振り分ける。計画文書（`planFileOf`）は終わりに ExitPlanMode で出す。
 - ToDo は `spec.todosOf`（agy `update_steps`）と `spec.notification`（Cursor `cursor/update_todos`）で `cb.todos` へ渡す。他セッションの呼び出し ID は `foreignToolCalls` に控え、サブエージェント分を捨てる。
 - 会話を写すのは `session/fork`。agy は `spec.sessionFork: "whole"` で `copySession` にする。
 - 使用枠・プランは `spec.usage` と `spec.login.planOf` で読む。API キー・未ログインでは枠を起動しない。
