@@ -113,4 +113,8 @@ test("nextTodoSnapshot: 空・空白の content は merge 後も除外し、上�
       { id: "new-item", content: "追加項目", status: "pending" },
     ],
   });
+
+  // allowDuplicate: true なら非空の同一一覧も 1 回分の写しとして返し、空一覧同士は書かない
+  assert.deepEqual(nextTodoSnapshot(keepStatus!, { session_id: "s1", items: keepStatus!.items }, { allowDuplicate: true }), keepStatus);
+  assert.equal(nextTodoSnapshot({ items: [] }, { session_id: "s1", items: [] }, { allowDuplicate: true }), null);
 });

@@ -18,7 +18,7 @@ import {
 } from "./todoListTypes";
 
 /** 未完了のまま、付けた・変えた作業のあと、この回数の作業で触られていなければ「前の作業から残っているもの」にする */
-const STALE_AFTER_RESULTS = 2;
+export const STALE_AFTER_RESULTS = 2;
 
 export interface IncomingTodoEntry {
   itemId: string | null;
@@ -93,8 +93,11 @@ export function applyFullTodoList(
   incoming: IncomingTodoEntry[],
   explanation?: string,
 ): void {
+  const wasRestored = s.restored;
   s.restored = false;
   const isNewTurnList = s.hasPriorList && s.lastListTurnIndex < st.turnIndex;
+  const wasStale = s.hasPriorList && Math.max(0, st.results.filter((r) => r > s.lastListEventId).length - 1) >= STALE_AFTER_RESULTS;
+  const refreshIncomplete = wasRestored || wasStale;
   if (s.heldTurnStart !== null && s.heldTurnIndex < st.turnIndex) s.heldTurnStart = null;
   const previous = kind === "write" ? [...s.written] : [...s.snapshot];
   const nextList = incoming.map((raw): InternalTodo => {
@@ -108,7 +111,8 @@ export function applyFullTodoList(
     // 回の最初の一覧で、前の一覧になかったのに最初から済んで現れた項目は前の作業の分として扱う
     const q33 = isNewTurnList && !prev && (status === "completed" || status === "cancelled") && !manual;
     const promptId = q33 ? s.lastListPromptId : (prev?.promptId ?? st.turnStart);
-    const touchedAt = q33 ? s.lastListEventId : prev && prev.status === status && prev.manual === manual ? prev.touchedAt : eventId;
+    const keepTouched = prev && prev.status === status && prev.manual === manual && !(refreshIncomplete && (status === "pending" || status === "in_progress"));
+    const touchedAt = q33 ? s.lastListEventId : keepTouched ? prev.touchedAt : eventId;
     return {
       key: prev?.key ?? `s${s.epoch}w${st.serial++}`,
       sessionId: s.sessionId,

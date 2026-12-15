@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import type { ChatEvent } from "./chatEvent";
 import { eventSequence } from "@shared/chat/testing";
 import { collectTodoList, todoSignature, todoVisibility } from "./todoList";
 
@@ -234,4 +235,52 @@ test("ToDo（AI 切り替え）: 替えたら畳み、同じ AI に戻したら�
   const backAfterTouch = collectTodoList(events);
   assert.deepEqual(backAfterTouch.items.map((t) => [t.content, t.status]), [["途中まで", "completed"], ["次", "in_progress"]]);
   assert.deepEqual(backAfterTouch.stale.map((t) => t.content), ["Codex 作業"]);
+});
+
+test("ToDo（todo_snapshot 再記録復帰）: AI を戻した直後や stale 後に同じ内容の一覧を再送すると未完了がいまの作業へ戻る", () => {
+  // 1) AI を切り替えて戻したあと（restored = true）、元の一覧と同じ内容が再送されたとき
+  const e1 = eventSequence();
+  const switchBackEvents: ChatEvent[] = [
+    e1("user", { text: "1", message_uuid: "u1" }),
+    e1("init", { session_id: "cx-1" }),
+    e1("todo_snapshot", { session_id: "cx-1", items: [{ id: "1", content: "済み", status: "completed" }, { id: "2", content: "残作業", status: "in_progress" }] }),
+    e1("result", { status: "completed" }),
+    e1("provider_switched", { from: "codex", to: "gemini" }),
+    e1("user", { text: "2", message_uuid: "u2" }),
+    e1("init", { session_id: "ag-1" }),
+    e1("todo_snapshot", { session_id: "ag-1", items: [{ id: null, content: "別作業", status: "completed" }] }),
+    e1("result", { status: "completed" }),
+    e1("provider_switched", { from: "gemini", to: "codex" }),
+    e1("user", { text: "3", message_uuid: "u3" }),
+    e1("init", { session_id: "cx-1" }),
+    e1("todo_snapshot", { session_id: "cx-1", items: [{ id: "1", content: "済み", status: "completed" }, { id: "2", content: "残作業", status: "in_progress" }] }),
+  ];
+  const restored = collectTodoList(switchBackEvents);
+  assert.deepEqual(restored.items.map((t) => [t.content, t.status]), [["残作業", "in_progress"]]);
+  assert.deepEqual(restored.stale, []);
+  assert.equal(restored.history.some((g) => g.items.some((t) => t.content === "済み")), true);
+
+  // 2) 同じ会話で 2 ターン未更新（stale）になったあと、同じ内容の一覧が再送されたとき
+  const e2 = eventSequence();
+  const staleEvents: ChatEvent[] = [
+    e2("user", { text: "1", message_uuid: "u1" }),
+    e2("init", { session_id: "cp-1" }),
+    e2("todo_snapshot", { session_id: "cp-1", items: [{ id: "1", content: "済み", status: "completed" }, { id: "2", content: "未完了", status: "pending" }] }),
+    e2("result", { status: "completed" }),
+    e2("user", { text: "2", message_uuid: "u2" }),
+    e2("init", { session_id: "cp-1" }),
+    e2("result", { status: "completed" }),
+    e2("user", { text: "3", message_uuid: "u3" }),
+    e2("init", { session_id: "cp-1" }),
+    e2("result", { status: "completed" }),
+  ];
+  assert.deepEqual(collectTodoList(staleEvents).stale.map((t) => t.content), ["未完了"]);
+  staleEvents.push(
+    e2("user", { text: "4", message_uuid: "u4" }),
+    e2("init", { session_id: "cp-1" }),
+    e2("todo_snapshot", { session_id: "cp-1", items: [{ id: "1", content: "済み", status: "completed" }, { id: "2", content: "未完了", status: "pending" }] }),
+  );
+  const refreshed = collectTodoList(staleEvents);
+  assert.deepEqual(refreshed.items.map((t) => t.content), ["未完了"]);
+  assert.deepEqual(refreshed.stale, []);
 });

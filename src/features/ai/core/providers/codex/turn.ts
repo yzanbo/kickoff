@@ -162,12 +162,17 @@ export async function runCodexTurn(deps: TurnDeps, params: ProviderTurnParams, c
         state.usage = p.tokenUsage as ThreadTokenUsage;
         return;
       case "turn/plan/updated": {
-        const n = p as unknown as TurnPlanUpdatedNotification;
-        if (!threadId || !Array.isArray(n.plan)) return;
-        const explanation = n.explanation?.trim();
+        const n = p as Partial<TurnPlanUpdatedNotification>;
+        const rawPlan: unknown = n.plan;
+        if (!threadId || !Array.isArray(rawPlan)) return;
+        const explanationRaw: unknown = n.explanation;
+        const explanation = typeof explanationRaw === "string" ? explanationRaw.trim() : "";
+        const items = rawPlan
+          .filter((item): item is Record<string, unknown> => item !== null && typeof item === "object")
+          .map((item) => ({ id: null, content: typeof item.step === "string" ? item.step : "", status: todoStatusOf(item.status) }));
         cb.todos?.({
           session_id: threadId,
-          items: n.plan.map((item) => ({ id: null, content: String(item.step ?? ""), status: todoStatusOf(item.status) })),
+          items,
           merge: false,
           ...(explanation ? { explanation } : {}),
         });

@@ -18,10 +18,11 @@ import {
   closeAllTodoSessions,
   finalizeTodoList,
   parkActiveSession,
+  STALE_AFTER_RESULTS,
   syncHold,
 } from "./todoListOps";
 
-export type { TodoGroup, TodoItem, TodoList };
+export { STALE_AFTER_RESULTS, type TodoGroup, type TodoItem, type TodoList };
 
 /** チャットの記録全体から ToDo の一覧（いまの作業・持ち越し・残っているもの・これまでの ToDo）を組み立てる */
 export function collectTodoList(events: readonly ChatEvent[]): TodoList {

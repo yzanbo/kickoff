@@ -13,17 +13,57 @@ import type { ProviderCallbacks } from "@/features/ai/core/index";
 import type { RunnerDeps } from "@/features/chat/core/run/runner";
 import { recordEvent } from "@/features/chat/core/run/record";
 import type { ChatRun } from "@/features/chat/core/run/chatRun";
+import { STALE_AFTER_RESULTS } from "@shared/chat/todoList";
 import { nextTodoSnapshot, type StoredTodoSnapshot } from "./todoSnapshot";
 
-/** そのセッションの直前の todo_snapshot を DB から引く（セッション乗り換えや再開時の merge・重複排除用。消去より前は読まない） */
-function loadLastTodoSnapshot(store: RunnerDeps["store"], chatId: number, sessionId: string): StoredTodoSnapshot | null {
-  for (const ev of store.events.list(chatId, { types: ["todo_snapshot", "context_cleared"], desc: true })) {
-    if (ev.type === "context_cleared") break;
-    if (ev.type === "todo_snapshot" && ev.data.session_id === sessionId) {
-      return { items: ev.data.items, ...(ev.data.explanation ? { explanation: ev.data.explanation } : {}) };
+interface LoadedTodoSnapshot {
+  snapshot: StoredTodoSnapshot | null;
+  allowDuplicate: boolean;
+}
+
+/** DB から直近の写しを探すときのページサイズと最大ページ数（超長期チャットで全件読まない） */
+const TODO_LOOKUP_PAGE = 50;
+const TODO_LOOKUP_MAX_PAGES = 10;
+
+/** そのセッションの直前の todo_snapshot を DB から引く（消去より前は読まず、切り替えや stale 経過の境界も返す） */
+function loadLastTodoSnapshot(store: RunnerDeps["store"], chatId: number, sessionId: string): LoadedTodoSnapshot {
+  let before: number | undefined;
+  let switched = false;
+  for (let page = 0; page < TODO_LOOKUP_MAX_PAGES; page++) {
+    const batch = store.events.list(chatId, {
+      types: ["todo_snapshot", "context_cleared", "provider_switched"],
+      desc: true,
+      limit: TODO_LOOKUP_PAGE,
+      ...(before !== undefined ? { before } : {}),
+    });
+    if (batch.length === 0) break;
+    for (const ev of batch) {
+      if (ev.type === "context_cleared") return { snapshot: null, allowDuplicate: false };
+      if (ev.type === "provider_switched") {
+        switched = true;
+        continue;
+      }
+      if (ev.type !== "todo_snapshot") continue;
+      if (ev.data.session_id !== sessionId) {
+        switched = true;
+        continue;
+      }
+      const snapshot: StoredTodoSnapshot = {
+        items: ev.data.items,
+        ...(ev.data.explanation ? { explanation: ev.data.explanation } : {}),
+      };
+      if (switched) return { snapshot, allowDuplicate: true };
+      const resultsAfter = store.events.list(chatId, {
+        types: ["result"],
+        after: ev.id,
+        limit: STALE_AFTER_RESULTS + 1,
+      });
+      return { snapshot, allowDuplicate: resultsAfter.length > STALE_AFTER_RESULTS };
     }
+    if (batch.length < TODO_LOOKUP_PAGE) break;
+    before = batch[batch.length - 1].id;
   }
-  return null;
+  return { snapshot: null, allowDuplicate: false };
 }
 
 /**
@@ -42,7 +82,7 @@ export function callbacksFor(
 ): ProviderCallbacks {
   const chatId = chat.id;
   const projectId = chat.project_id;
-  const lastTodos = new Map<string, StoredTodoSnapshot | null>();
+  const lastTodos = new Map<string, LoadedTodoSnapshot>();
   return {
     subagentProgress: (subagent) => {
       bus?.publish({ type: "chat_subagent", project_id: projectId, chat_id: chatId, subagent });
@@ -115,15 +155,17 @@ export function callbacksFor(
       recordEvent(store, runtime, resolvedRecord(approval, answer));
       return answer;
     },
-    // Claude Code 以外の AI が知らせた ToDo 一覧を同じ会話の直前の写しに重ね、変化があれば todo_snapshot として残す
+    // Claude Code 以外の AI が知らせた ToDo 一覧を同じ会話の直前の写しに重ね、変化や境界経過があれば todo_snapshot として残す
     todos: (update) => {
-      if (!lastTodos.has(update.session_id)) {
-        lastTodos.set(update.session_id, loadLastTodoSnapshot(store, chatId, update.session_id));
+      if (!update.session_id) return;
+      let cached = lastTodos.get(update.session_id);
+      if (!cached) {
+        cached = loadLastTodoSnapshot(store, chatId, update.session_id);
+        lastTodos.set(update.session_id, cached);
       }
-      const prev = lastTodos.get(update.session_id) ?? undefined;
-      const next = nextTodoSnapshot(prev, update);
+      const next = nextTodoSnapshot(cached.snapshot ?? undefined, update, { allowDuplicate: cached.allowDuplicate });
       if (!next) return;
-      lastTodos.set(update.session_id, next);
+      lastTodos.set(update.session_id, { snapshot: next, allowDuplicate: false });
       recordEvent(store, runtime, {
         type: "todo_snapshot",
         session_id: update.session_id,

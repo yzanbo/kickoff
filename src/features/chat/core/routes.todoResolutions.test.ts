@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { TODO_CONTENT_MAX } from "@shared/ai/todoStatus";
+import { collectTodoList, STALE_AFTER_RESULTS } from "@shared/chat/todoList";
 import type { BusEvent } from "@shared/foundation/contract";
 import { setup, until } from "@/app/core/testing/testServer";
 
@@ -134,4 +135,54 @@ test("todoSnapshot と todo-resolutions: 空の項目を除き上限超の文を
     items: [{ session_id: "s-long", item_id: "over", content: `${clipped}a`, resolution: "done" }],
   });
   assert.equal(tooLongRes.status, 400);
+});
+
+test("ProviderCallbacks.todos: 空 session_id は無視し、AI 戻しと stale 経過後だけは同一内容でも 1 回再記録する", async () => {
+  const { api, project, runner, provider, store } = setup({ features: ["chat", "settings"] });
+  // 1) 空 session_id は記録しない + 初回一覧を残す
+  provider.todoUpdates = [
+    { session_id: "", items: [{ id: "0", content: "無視", status: "pending" }] },
+    { session_id: "s1", items: [{ id: "1", content: "進める作業", status: "in_progress" }] },
+  ];
+  const created = await api("POST /api/projects/:projectId/chats", { params: { projectId: project.id }, body: { text: "1 ターン目" } });
+  const chatId = created.body.id;
+  await until(() => !runner.isBusy(chatId));
+  assert.equal(store.events.list(chatId, { types: ["todo_snapshot"] }).length, 1);
+
+  // 2) AI 切り替え → 別セッション → 元の AI へ戻し、同じ内容を同じターン内に 2 回送っても 1 回だけ再記録される（merge: true 同内容も含む）
+  store.events.add(chatId, { type: "provider_switched", from: "gemini", to: "codex" });
+  store.events.add(chatId, { type: "provider_switched", from: "codex", to: "gemini" });
+  provider.todoUpdates = [
+    { session_id: "s1", merge: true, items: [{ id: "1", content: "進める作業", status: "in_progress" }] },
+    { session_id: "s1", items: [{ id: "1", content: "進める作業", status: "in_progress" }] },
+  ];
+  await api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: "戻し後" } });
+  await until(() => !runner.isBusy(chatId));
+  assert.equal(store.events.list(chatId, { types: ["todo_snapshot"] }).length, 2);
+  assert.deepEqual(collectTodoList(store.events.list(chatId)).items.map((t) => t.content), ["進める作業"]);
+
+  // 3) stale 未満（途中のターン）では同一内容を再送しても増えず、STALE_AFTER_RESULTS を超えたターンだけ再記録して復帰する
+  for (let i = 0; i < STALE_AFTER_RESULTS - 1; i++) {
+    provider.todoUpdates = [];
+    await api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: `経過 ${i}` } });
+    await until(() => !runner.isBusy(chatId));
+  }
+  // まだ stale 未満: 同じ内容の再送は重複排除される
+  provider.todoUpdates = [{ session_id: "s1", items: [{ id: "1", content: "進める作業", status: "in_progress" }] }];
+  await api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: "まだ stale 前" } });
+  await until(() => !runner.isBusy(chatId));
+  assert.equal(store.events.list(chatId, { types: ["todo_snapshot"] }).length, 2);
+  assert.deepEqual(collectTodoList(store.events.list(chatId)).stale.map((t) => t.content), ["進める作業"]);
+
+  // 上の 1 ターンも含め STALE_AFTER_RESULTS 回を超えるターンが完了済み → ここで同内容再送すると再記録されて「いまの作業」へ復帰
+  provider.todoUpdates = [
+    { session_id: "s1", items: [{ id: "1", content: "進める作業", status: "in_progress" }] },
+    { session_id: "s1", items: [{ id: "1", content: "進める作業", status: "in_progress" }] },
+  ];
+  await api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: "stale 後の再送" } });
+  await until(() => !runner.isBusy(chatId));
+  assert.equal(store.events.list(chatId, { types: ["todo_snapshot"] }).length, 3);
+  const afterStale = collectTodoList(store.events.list(chatId));
+  assert.deepEqual(afterStale.items.map((t) => t.content), ["進める作業"]);
+  assert.deepEqual(afterStale.stale, []);
 });

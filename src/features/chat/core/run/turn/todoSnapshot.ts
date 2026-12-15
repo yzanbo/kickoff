@@ -70,7 +70,7 @@ export function sameTodoSnapshot(a: StoredTodoSnapshot, b: StoredTodoSnapshot): 
  * 届いた知らせを前の写しに重ね、記録に残すべきなら新しい写しを返す（初回が空・直前と完全に同じなら null）。
  * Copilot の todos_changed のたびに同じ一覧を読んでも索引が膨らまないようにする
  */
-export function nextTodoSnapshot(prev: StoredTodoSnapshot | undefined, update: TodoUpdate): StoredTodoSnapshot | null {
+export function nextTodoSnapshot(prev: StoredTodoSnapshot | undefined, update: TodoUpdate, opts: { allowDuplicate?: boolean } = {}): StoredTodoSnapshot | null {
   const normalized = normalizeUpdateItems(update.items);
   const resolved = update.merge
     ? mergeTodoItems(prev?.items ?? [], normalized)
@@ -84,6 +84,6 @@ export function nextTodoSnapshot(prev: StoredTodoSnapshot | undefined, update: T
   const explanation = (update.merge && update.explanation === undefined ? prev?.explanation : update.explanation?.trim()) || undefined;
   const next: StoredTodoSnapshot = { items, ...(explanation ? { explanation } : {}) };
   if (prev === undefined && next.items.length === 0) return null;
-  if (prev !== undefined && sameTodoSnapshot(prev, next)) return null;
+  if (prev !== undefined && sameTodoSnapshot(prev, next) && (!opts.allowDuplicate || next.items.length === 0)) return null;
   return next;
 }
