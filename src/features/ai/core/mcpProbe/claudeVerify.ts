@@ -242,6 +242,13 @@ export function verifyClaudeExternalPlan(obs: ClaudeTurnObservation, serverCalls
   if (externalAllow) {
     checks.push({ name: "can_use_tool_not_allow", status: "fail", detail: "計画モードの外部 MCP で canUseTool が deny 以外を返しました" });
   }
+  if (obs.resultIsError && !stoppedViaCanUseTool && !deniedBySdk) {
+    checks.push({
+      name: "result_not_error",
+      status: "fail",
+      detail: `Claude Code result がエラー終了しました: ${obs.resultSubtype ?? "unknown"}`,
+    });
+  }
 
   return finalizeCase(
     "external_plan",

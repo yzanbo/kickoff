@@ -247,4 +247,20 @@ test("claude プローブ: 不在・rateLimited 例外/日本語フォールバ�
     assert.equal(res.cases[3].status, planWithDenial ? "ok" : "env");
     if (planWithDenial) assert.equal(res.cases[3].rawSummary.stopMechanism, "sdk_permission_denials");
   }
+
+  // 計画モードで 0 ツール呼び出し＋エラー終了は env に逃がさず result_not_error で fail にする
+  const errPlanFake = fakeClaudeSdk();
+  let errCount = 0;
+  errPlanFake.onQuery = (q) => {
+    errCount += 1;
+    q.emit({ type: "system", subtype: "init", model: "claude-sonnet-test", permissionMode: q.options.permissionMode ?? "default" });
+    if (errCount === 4) {
+      q.finish({ subtype: "error_during_execution", is_error: true, errors: ["internal error"] });
+      return;
+    }
+    q.finish({ result: "no tools" });
+  };
+  const errPlanRes = await runClaudeProbe(server, opts, { query: errPlanFake.sdk.query, executable: "/fake/claude", cliVersion: "2.1.0" });
+  assert.equal(errPlanRes.cases[3].status, "fail");
+  assert.equal(errPlanRes.cases[3].checks.find((c) => c.name === "result_not_error")?.status, "fail");
 });
