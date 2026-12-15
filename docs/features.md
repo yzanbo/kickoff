@@ -79,7 +79,7 @@
 | LST-009 | 行の 1 行 / 2 行・見出しの色を選ぶ | sidebar | M |
 | LST-010 | チャットの行で開き状態と経過時間を見る | sidebar | M |
 | LST-011 | アーカイブ済みを出す・ドラッグでアーカイブ | sidebar | M |
-| LST-084 | 上の新しいチャット・「全」の行を行ごとに隠す（右クリック・設定）。⌘K でも開く | sidebar | T:allViewRowsModel,router |
+| LST-084 | 上部 3 行の表示（右クリック・設定）。全行を隠すと区切り線も消え、検索は ⌘K でも開く | sidebar | T:allViewRowsModel,router,M |
 | LST-012 | 要対応のチャットを上にまとめて出す | sidebar | M |
 | LST-013 | ビューのタブで見え方を切り替える | sidebar | M |
 | LST-014 | 見え方を調整してビューに保存する | sidebar | M |
@@ -237,7 +237,7 @@
 | CHT-029 | 作業中の行（段階の文と経過時間） | conversation | M |
 | CHT-030 | 作業中の行に今回の実行の選択 | conversation | M |
 | CHT-031 | 長く動きのない作業を知らせる | chat | T:stall |
-| CHT-032 | ToDo のピルと一覧 | conversation | M |
+| CHT-032 | 5 AI の ToDo（5 状態）・できなかった持ち越し・手動操作（直すよう頼む/できたにする/戻す/隠す）・切り替え引継 | conversation | T:todoList,todoListFailed,todoChipModel,todoHandoff,M |
 | CHT-033 | コンテキストの使用率メーター | compact | M |
 
 ### 指示・検索・文の操作・動き
@@ -564,6 +564,7 @@
 | TSK-041 | AI に頼んで作ったタスク（create_task。候補からも）にそのチャットをつなぐ（ほかのタスクにつながっていれば、つなぎ替えの確かめのカード） | tasks | T:tools.proposals,tasks/tools |
 | TSK-042 | 「タスクを実行する」の新しいワークツリーの［✨ AI に考えてもらう］（押したときだけ軽い AI に 1 回。task/0095-英語の短い名前・使っていれば -2。失敗は知らせて欄はそのまま。聞けない AI は出さない） | tasks | T:routes.start,branches,askPrompts,taskStartModel,M |
 | TSK-043 | 候補・ファイル・参考資料のノートを資料のウィンドウにタブで開く（プロジェクトごとに 1 つ・本体より前・最後のタブを閉じると閉じる） | notes | T:docsWindowModel,M |
+| TSK-044 | 中央のチャット・右の欄の子チャットを開いたとき、表示中のツールパネル（別ウィンドウも）の同一プロジェクトの別タスク詳細を紐づくタスクへ切り替える（一覧・閉じたパネル・手動選択は保つ。ステップ追加欄の書きかけは 3 択で確認し、再移動で古い確認を閉じる） | tasks | T:chatSelectionModel,taskFollowModel,stepDrafts,askQueue,M |
 
 ## CODE コードと Git
 
@@ -586,6 +587,15 @@
 | CODE-014 | プロジェクトのファイルの中を探す | files | M |
 | CODE-015 | 含める・除くファイルを指定する | files | M |
 | CODE-016 | 検索結果を置き換える | files | M |
+
+### AI の設定
+| ID | 機能 | 持ち主 | 確かめ方 |
+|---|---|---|---|
+| CODE-053 | ツールパネルの「AI の設定」に各 AI の管理者・このプロジェクト・すべてのプロジェクトの設定を表と実物から並べる（共通にも出す・Mac だけ） | aiConfig | T:aiConfig/core/scan,aiConfig/ui/aiConfigModel,M |
+| CODE-054 | AI の設定を開いて保存する（形式の誤りを保存前に知らせる・CLI が書くファイルは変えた所だけ重ねる・いつ効くかを知らせる） | aiConfig | T:aiConfig/core/merge,aiConfig/core/routes,aiConfig/ui/validateSyntax,M |
+| CODE-055 | すべてのプロジェクト・管理者の分の秘密の値を名前と値の形で伏せて出し、押したとき・カーソルがあるときだけ見せる（AI に渡す道は伏せ字・コピーは本物） | aiConfig | T:shared/aiConfig/secrets,aiConfig/ui/secretMaskModel,codePick,M |
+| CODE-056 | 保存と削除の前の中身を AI の読めない置き場に残し（20 件・30 日・初めの中身）、違いを見て戻せる（このプロジェクトの削除はゴミ箱・リンクはリンクだけ消す） | aiConfig | T:aiConfig/core/snapshots,aiConfig/core/routes,aiConfig/ui/aiConfigModel,M |
+| CODE-057 | 外からの変更を見張って反映し、信頼の確かめ・AI のツール `open_ai_config` から AI の設定のタブで開く | aiConfig | T:aiConfig/core/routes,aiConfig/ui/viewDescriber,trustFileOpener,M |
 
 ### 変更とコミット・右の欄
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -799,6 +809,7 @@
 | AIT-017 | ツールの呼び出しを文で見せる | chat | T:toolText |
 | AIT-018 | 返答に図を描く・描き直す | visuals | T:visuals/aiVisual,shared/visuals/aiVisual |
 | AIT-019 | いまのショートカットを読む | settings | T:shortcuts,routes.shortcuts |
+| AIT-020 | AI の設定のファイルをツールパネルのタブで開く（`open_ai_config`・開くだけ） | aiConfig | T:aiConfig/core/routes |
 
 ## MOB スマホ連携
 

@@ -1,4 +1,6 @@
 import { asRecord } from "@shared/foundation/record";
+import { todoStatusOf } from "@shared/ai/todoStatus";
+import type { TodoSnapshotItem } from "@shared/ai/turnEvents";
 import path from "node:path";
 import type { AcpPlanFile, AcpSubagentCall } from "@/features/ai/core/providers/acp/delegation";
 import type { ToolCall } from "@/features/ai/core/providers/acp/protocol";
@@ -35,4 +37,16 @@ export function agyPlanFileOf(call: ToolCall, cwd: string): AcpPlanFile | null {
   if (!file) return null;
   const content = asRecord(call.rawInput).Content;
   return { path: file, content: typeof content === "string" ? content : null };
+}
+
+/** ToDo 一覧の更新（update_steps）: kind=other・題 "Run update_steps"・rawInput.steps に毎回全部（{ title, status }[]）が載る */
+export function agyTodosOf(call: ToolCall): TodoSnapshotItem[] | null {
+  if (!/\bupdate_steps\b/.test(`${call.name ?? ""} ${call.title ?? ""}`)) return null;
+  const raw = asRecord(call.rawInput);
+  if (!Array.isArray(raw.steps)) return null;
+  return raw.steps.flatMap((step) => {
+    const r = asRecord(step);
+    const content = typeof r.title === "string" ? r.title.trim() : "";
+    return content ? [{ id: null, content, status: todoStatusOf(r.status) }] : [];
+  });
 }

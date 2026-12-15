@@ -19,7 +19,19 @@ const detailsOf = (trustConfirm: Confirm, found: FoundConfig): FoundConfig => (t
  * 入力欄の上の信頼の確かめ（信頼する／しない・信頼していない・増えた MCP を使う／使わない・使わないにした MCP）。
  * 答えるまで送れないものは、置く側が入力欄の送れない理由（ComposerSend.blocked）にも渡す（useTrustGate）
  */
-export function TrustConfirm({ projectId, trustConfirm, found, providerLabel }: { projectId: number; trustConfirm: Confirm; found: FoundConfig; providerLabel: string }) {
+export function TrustConfirm({
+  projectId,
+  worktree = null,
+  trustConfirm,
+  found,
+  providerLabel,
+}: {
+  projectId: number;
+  worktree?: string | null;
+  trustConfirm: Confirm;
+  found: FoundConfig;
+  providerLabel: string;
+}) {
   const action = useAction<TrustAction>();
   const press = (a: TrustAction) => void action.run(a, () => sendTrust(projectId, trustRequestOf(a, trustConfirm, found)));
   const text = confirmText(trustConfirm, found, providerLabel);
@@ -31,7 +43,7 @@ export function TrustConfirm({ projectId, trustConfirm, found, providerLabel }: 
         <span className="trust-confirm-title">{text.title}</span>
         {text.mcps && <span className="trust-confirm-mcps">{text.mcps}</span>}
         {text.note && <span className="trust-confirm-note">{text.note}</span>}
-        <FoundDetails found={detailsOf(trustConfirm, found)} />
+        <FoundDetails found={detailsOf(trustConfirm, found)} projectId={projectId} worktree={worktree} />
         <ErrorText message={action.error} />
       </div>
       <span className="trust-confirm-actions">

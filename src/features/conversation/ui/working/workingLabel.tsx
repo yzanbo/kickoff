@@ -75,7 +75,7 @@ function StalledAgentsLabel({ agents }: { agents: SubagentEntry[] }) {
 function lastActivityAt(item: TimelineItem | undefined): string | null {
   if (!item) return null;
   if (item.kind === "event" || item.kind === "subagentEnd") return item.event.created_at;
-  if (item.kind === "visual") return item.call ? (item.call.result ?? item.call.use).created_at : item.visual!.created_at;
+  if (item.kind === "visual") return item.call ? (item.call.result ?? item.call.use).created_at : (item.visual?.created_at ?? null);
   const call = item.kind === "tools" ? item.tools[item.tools.length - 1] : item.call;
   return (call.result ?? call.use).created_at;
 }

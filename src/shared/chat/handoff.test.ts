@@ -93,4 +93,14 @@ test("lastReplyOfTurn: 最後の返答に図（新記録・未知ラッパー・
     ev("result", { status: "completed" }),
   ];
   assert.equal(lastReplyOfTurn(oldEvents, oldEvents.at(-1)!.id), "旧解説\n\n（図: 旧図）");
+
+  const crossTurn = [
+    ev("user", { text: "描いて", message_uuid: "u3" }),
+    ev("visual", { action: "show", visual_id: "v-33333333", kind: "svg", code: "<svg/>", lead: "全体解説", title: "仮題" }),
+    ev("result", { status: "completed" }),
+    ev("user", { text: "改題して", message_uuid: "u4" }),
+    ev("visual", { action: "update", visual_id: "v-33333333", code: "<svg>2</svg>", title: "確定題", title_changed: true }),
+    ev("result", { status: "completed" }),
+  ];
+  assert.equal(lastReplyOfTurn(crossTurn, crossTurn[2].id), "全体解説\n\n（図: 確定題）");
 });

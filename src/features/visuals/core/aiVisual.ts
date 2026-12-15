@@ -68,7 +68,7 @@ export function createAiVisualTools(store: Pick<ChatStoreDeps, "chats" | "events
     const truncated = rawCode !== undefined && rawCode.length > VISUAL_ERROR_CODE_MAX;
     const code = rawCode === undefined ? undefined : truncated ? rawCode.slice(0, VISUAL_ERROR_CODE_MAX) : rawCode;
     const title = typeof raw.title === "string" && raw.title.trim() ? raw.title.trim().slice(0, VISUAL_TITLE_MAX) : undefined;
-    const visualId = tool === "update" && typeof raw.visual_id === "string" && raw.visual_id.trim() ? raw.visual_id : undefined;
+    const visualId = tool === "update" && typeof raw.visual_id === "string" && raw.visual_id.trim() ? raw.visual_id.trim().slice(0, VISUAL_TITLE_MAX) : undefined;
     const kind = tool === "show" && isVisualKind(raw.kind) ? raw.kind : undefined;
     save({
       action: "error",

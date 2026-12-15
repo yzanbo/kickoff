@@ -1,15 +1,8 @@
 // コピー・書き出し・会話引き継ぎ・read_chat で使う、メイン側で成功した図の文言と図ツール呼び出し判定
-import type { ChatEvent, ChatEventOf } from "./chatEvent";
+import type { ChatEvent } from "./chatEvent";
 import { AI_SHOW_VISUAL_TOOL } from "./indexedTools";
-import {
-  errorResultMatches,
-  isKnownVisualTool,
-  isNonVisualKnownTool,
-  SHOW_VISUAL_RESULT_MARK,
-  splitVisualTurns,
-  UPDATE_VISUAL_RESULT_MARK,
-  visualIdOf,
-} from "./visualEvent";
+import { splitVisualTurns, visualIdOf } from "./visualEvent";
+import { isKnownVisualTool, planVisualBindings } from "./visualTimeline";
 
 const nonEmpty = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : null);
 
@@ -77,31 +70,11 @@ export function mainVisualReplies(events: readonly ChatEvent[]): Map<number, str
   return out;
 }
 
-/** 記録内の図ツール呼び出し ID（既知の show_visual / update_visual と、同一ターン内の visual 記録と照合できた未知ラッパー）の集合 */
+/** 記録内の図ツール呼び出し ID（既知の show_visual / update_visual と、同一ターン内の visual 記録と 1 対 1 照合できた呼び出し）の集合 */
 export function visualCallIdsIn(events: readonly ChatEvent[]): Set<string> {
-  const ids = new Set<string>();
-  for (const turn of splitVisualTurns(events)) {
-    const coreVisuals = turn.events.filter((e): e is ChatEventOf<"visual"> => e.type === "visual");
-    const turnVisualIds = new Set(coreVisuals.flatMap((v) => ("visual_id" in v.data && v.data.visual_id ? [v.data.visual_id] : [])));
-    const errors = coreVisuals.flatMap((v) => (v.data.action === "error" ? [v.data.error] : []));
-    const candidates = new Map<string, { content: string; is_error: boolean } | null>();
-
-    for (const e of turn.events) {
-      if (e.type === "tool_use") {
-        if (isKnownVisualTool(e.data.name)) ids.add(e.data.id);
-        else if (coreVisuals.length > 0 && !isNonVisualKnownTool(e.data.name)) candidates.set(e.data.id, null);
-      } else if (e.type === "tool_result" && candidates.has(e.data.tool_use_id)) {
-        candidates.set(e.data.tool_use_id, e.data);
-      }
-    }
-
-    for (const [callId, result] of candidates) {
-      if (!result) continue;
-      const vid = visualIdOf(result.content);
-      const ok = !result.is_error && ((vid !== null && turnVisualIds.has(vid)) || result.content.includes(SHOW_VISUAL_RESULT_MARK) || result.content.includes(UPDATE_VISUAL_RESULT_MARK));
-      const err = errors.some((msg) => errorResultMatches(result.content, msg));
-      if (ok || err) ids.add(callId);
-    }
+  const ids = new Set<string>(planVisualBindings(events).byCallId.keys());
+  for (const e of events) {
+    if (e.type === "tool_use" && isKnownVisualTool(e.data.name)) ids.add(e.data.id);
   }
   return ids;
 }

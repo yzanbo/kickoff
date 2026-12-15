@@ -101,6 +101,8 @@ export interface ChatVisual {
 
 const textOf = (v: unknown) => (typeof v === "string" ? v : null);
 
+const cleanTitle = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : null);
+
 /**
  * 記録から描いた図を組み立てる（図の ID → 中身）。
  * ターン（result 区切り）ごとに `visual` イベントがあればそれを正とし、ない過去のターンは `tool_use` / `tool_result` から組み立てる。
@@ -115,11 +117,11 @@ export function collectVisuals(events: readonly ChatEvent[]): Map<string, ChatVi
       for (const e of coreEvents) {
         const d = e.data;
         if (d.action === "show") {
-          visuals.set(d.visual_id, { id: d.visual_id, kind: d.kind, code: d.code, title: d.title ?? null, lead: d.lead.trim() || null, shownBy: visualEventKey(e.id), updatedBy: [] });
+          visuals.set(d.visual_id, { id: d.visual_id, kind: d.kind, code: d.code, title: cleanTitle(d.title), lead: d.lead.trim() || null, shownBy: visualEventKey(e.id), updatedBy: [] });
         } else if (d.action === "update") {
           const shown = visuals.get(d.visual_id);
           if (!shown) continue;
-          visuals.set(d.visual_id, { ...shown, code: d.code, title: d.title ?? shown.title, updatedBy: [...shown.updatedBy, visualEventKey(e.id)] });
+          visuals.set(d.visual_id, { ...shown, code: d.code, title: cleanTitle(d.title) ?? shown.title, updatedBy: [...shown.updatedBy, visualEventKey(e.id)] });
         }
       }
       continue;
@@ -138,11 +140,11 @@ export function collectVisuals(events: readonly ChatEvent[]): Map<string, ChatVi
       if (!id || code === null) continue;
       if (use.name === AI_SHOW_VISUAL_TOOL) {
         if (!isVisualKind(use.input.kind)) continue;
-        visuals.set(id, { id, kind: use.input.kind, code, title: textOf(use.input.title), lead: textOf(use.input.lead)?.trim() || null, shownBy: e.data.tool_use_id, updatedBy: [] });
+        visuals.set(id, { id, kind: use.input.kind, code, title: cleanTitle(use.input.title), lead: textOf(use.input.lead)?.trim() || null, shownBy: e.data.tool_use_id, updatedBy: [] });
       } else {
         const shown = visuals.get(id);
         if (!shown) continue;
-        visuals.set(id, { ...shown, code, title: textOf(use.input.title) ?? shown.title, updatedBy: [...shown.updatedBy, e.data.tool_use_id] });
+        visuals.set(id, { ...shown, code, title: cleanTitle(use.input.title) ?? shown.title, updatedBy: [...shown.updatedBy, e.data.tool_use_id] });
       }
     }
   }

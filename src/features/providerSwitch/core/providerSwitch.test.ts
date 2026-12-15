@@ -100,3 +100,55 @@ test("Gemini へも替えられ、離れている間に作業場所を移して�
   const toCodex = await prepareAndCommitProviderSwitch(deps, { chatId: chat.id, expectedProvider: "gemini", target: "codex", queueWasPaused: false });
   assert.equal(toCodex.chat.session_id, "codex-old");
 });
+
+test("ToDo を引き継ぎに添える: 通常の切り替えと再試行（blocked からの回復）の両方で、替える前の AI の未完了と持ち越しのできなかった項目を含める", async () => {
+  const { store, project } = setupCore(new ScriptedProvider(async () => ({ status: "completed", sessionId: "x" })));
+  const chat = store.chats.create({ project_id: project.id, provider: "gemini", title: "c", status: "completed" });
+  store.chats.update(chat.id, { session_id: "ag-1" });
+  store.events.add(chat.id, { type: "user", text: "直して", message_uuid: "1" });
+  store.events.add(chat.id, { type: "init", session_id: "ag-1" });
+  store.events.add(chat.id, {
+    type: "todo_snapshot",
+    session_id: "ag-1",
+    items: [
+      { id: null, content: "完了済み", status: "completed" },
+      { id: null, content: "未完の実装", status: "in_progress" },
+      { id: null, content: "テスト失敗", status: "failed" },
+      { id: null, content: "手で済ませた", status: "failed" },
+    ],
+  });
+  store.events.add(chat.id, { type: "result", status: "completed", session_id: "ag-1" });
+  store.events.add(chat.id, { type: "todo_resolution", session_id: "ag-1", item_id: null, content: "手で済ませた", resolution: "done" });
+
+  // 1) 初回の切り替え準備が失敗（長文ファイルの保存失敗）しても、再試行で provider_switched.from（gemini）と区切り前の全記録から ToDo を添える
+  const longText = "長".repeat(20_001);
+  store.events.add(chat.id, { type: "user", text: longText, message_uuid: "2" });
+  store.events.add(chat.id, { type: "result", status: "completed", session_id: "ag-1" });
+  const uploads = new UploadStore(tempDir());
+  await prepareAndCommitProviderSwitch(
+    { store, uploads: { save: async () => { throw new Error("保存失敗"); }, resolve: (id) => uploads.resolve(id), remove: (id) => uploads.remove(id) }, requireIdle: () => {}, git },
+    { chatId: chat.id, expectedProvider: "gemini", target: "codex", queueWasPaused: false },
+  );
+  // 切り替え後・再試行前に別の記録が入っても、再試行は切り替え時点（before: pending.eventId）だけを見る
+  store.events.add(chat.id, { type: "user", text: "あとから", message_uuid: "3" });
+  await retryProviderHandoffPreparation({ store, uploads, requireIdle: () => {}, git }, chat.id);
+  const retriedContext = store.chatProviderHandoffs.get(chat.id)!.context;
+  assert.match(retriedContext, /前の AI（Gemini（Antigravity））の未完了の ToDo:/);
+  assert.match(retriedContext, /- \[作業中\] 未完の実装/);
+  assert.match(retriedContext, /- \[できなかった\] テスト失敗/);
+  assert.doesNotMatch(retriedContext, /完了済み|手で済ませた/);
+
+  // 2) 通常の切り替え（持ち越し失敗が残っている状態）でも添わり、元の AI に戻すときは前のセッション ID が戻る
+  store.chats.update(chat.id, { session_id: "cx-1" });
+  store.events.add(chat.id, { type: "init", session_id: "cx-1" });
+  store.events.add(chat.id, { type: "todo_snapshot", session_id: "cx-1", items: [{ id: null, content: "Codex 作業", status: "pending" }] });
+  store.events.add(chat.id, { type: "result", status: "completed", session_id: "cx-1" });
+  const back = await prepareAndCommitProviderSwitch(
+    { store, uploads, requireIdle: () => {}, git },
+    { chatId: chat.id, expectedProvider: "codex", target: "gemini", queueWasPaused: false },
+  );
+  assert.equal(back.chat.session_id, "ag-1");
+  const forwardCtx = store.chatProviderHandoffs.get(chat.id)!.context;
+  assert.match(forwardCtx, /前の AI（Codex）の未完了の ToDo:\n- \[未着手\] Codex 作業/);
+  assert.match(forwardCtx, /前の作業でできなかった ToDo:\n- \[できなかった\] テスト失敗/);
+});

@@ -104,13 +104,13 @@ export function groupEvents(events: readonly ChatEvent[], scope?: readonly strin
       // 中身があるか、しばらく考えたものだけ出す（短い思考でツールのまとまりを細切れにしない）
       const { text, duration_ms } = e.data;
       if (text.trim() || (duration_ms ?? 0) >= THINKING_MIN_MS) items.push({ kind: "event", key: `e${e.id}`, event: e });
-    } else if (e.type !== "init" && e.type !== "approval" && e.type !== "handoff" && e.type !== "child_moved") {
+    } else if (e.type !== "init" && e.type !== "approval" && e.type !== "handoff" && e.type !== "child_moved" && e.type !== "todo_snapshot" && e.type !== "todo_resolution") {
       if (e.type === "result" && scope === undefined) {
         for (const v of visualPlan.fallbackBeforeResult.get(e.id) ?? []) {
           items.push({ kind: "visual", key: `visual-${v.id}`, visual: v, unknownOwner: true });
         }
       }
-      // init・承認の頼み・親へ渡した記録は出さない。子チャットを外した記録は、その記録の位置でなく聞いた記録の下に出す
+      // init・承認の頼み・親へ渡した記録・ToDo の写しと手の印は出さない。子チャットを外した記録は、その記録の位置でなく聞いた記録の下に出す
       items.push({ kind: "event", key: `e${e.id}`, event: e });
     }
   }

@@ -34,9 +34,11 @@ export interface TurnExtrasOptions {
   partialHead?: boolean;
   /**
    * 前の回の答え。終わった作業の付け足しは変わらないので前の物を使い（変更カードを数え直さない・memo した終わりの行を描き直させない）、
-   * 渡した記録だけ、増えたら新しくする
+   * 渡した記録や後続ターンによる図の改題で文が変わったときだけ新しくする
    */
   prev?: ReadonlyMap<number, TurnExtras>;
+  /** 全体（digest。途中表示 focus 中でも末尾側の改題を最新題名へ反映するために使う。省けば events） */
+  allEvents?: readonly ChatEvent[];
 }
 
 /** 渡した記録を作業の終わりの記録の ID ごとに（渡した記録は作業の終わりより後ろに付くので、先にまとめる） */
@@ -58,7 +60,7 @@ const sameHandoffs = (a: readonly ChatEvent[] | undefined, b: readonly ChatEvent
 export function turnExtrasOf(events: readonly ChatEvent[], opts: TurnExtrasOptions = {}): ReadonlyMap<number, TurnExtras> {
   const out = new Map<number, TurnExtras>();
   const handoffs = handoffsByTurn(events);
-  const visualReplies = mainVisualReplies(events);
+  const visualReplies = mainVisualReplies(opts.allEvents ?? events);
   let start: string | undefined;
   let texts: string[] = [];
   // その作業に、親への依頼文の頼みの発言があったか
@@ -80,10 +82,10 @@ export function turnExtrasOf(events: readonly ChatEvent[], opts: TurnExtrasOptio
     else if (e.type === "result") {
       if (partial) partial = false;
       else {
-        const extras = extrasOf(e, opts.prev?.get(e.id), handoffs.get(e.id), () => {
-          const text = texts.join("\n\n");
+        const text = texts.join("\n\n");
+        const extras = extrasOf(text, opts.prev?.get(e.id), handoffs.get(e.id), () => {
           const changes = changesOf([...edits.values()]);
-          const reply = lastReplyBefore(events, index);
+          const reply = lastReplyBefore(events, index, visualReplies);
           return {
             ...(start ? { start } : {}),
             ...(text ? { text } : {}),
@@ -102,10 +104,16 @@ export function turnExtrasOf(events: readonly ChatEvent[], opts: TurnExtrasOptio
   return out;
 }
 
-/** 作業の終わり 1 つの付け足し（前の回の物があれば渡した記録だけ見直す。何もなければ undefined） */
-function extrasOf(end: ChatEvent, prev: TurnExtras | undefined, handoffs: ChatEventOf<"handoff">[] | undefined, make: () => TurnExtras): TurnExtras | undefined {
-  if (prev && sameHandoffs(prev.handoffs, handoffs)) return prev;
-  const { handoffs: _old, ...base } = prev ?? make();
+/** 作業の終わり 1 つの付け足し（前の回の物があれば、本文が変わっていないときだけ渡した記録を見直す。何もなければ undefined） */
+function extrasOf(
+  text: string,
+  prev: TurnExtras | undefined,
+  handoffs: ChatEventOf<"handoff">[] | undefined,
+  make: () => TurnExtras,
+): TurnExtras | undefined {
+  const sameContent = prev !== undefined && (prev.text ?? "") === text;
+  if (sameContent && sameHandoffs(prev.handoffs, handoffs)) return prev;
+  const { handoffs: _old, ...base } = sameContent ? prev : make();
   const extras: TurnExtras = handoffs ? { ...base, handoffs } : base;
   return Object.keys(extras).length > 0 ? extras : undefined;
 }

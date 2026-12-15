@@ -1,5 +1,5 @@
 // 台本どおりに振る舞う偽の Copilot SDK のクライアント（本物のランタイム・アカウントは使わない）
-import type { CopilotClientFactory, CopilotClientLike, CopilotQuota, CopilotSessionLike, ModelInfo, ResumeSessionConfig, SessionConfig, SessionEvent } from "@/features/ai/core/providers/copilot/sdk";
+import type { CopilotClientFactory, CopilotClientLike, CopilotQuota, CopilotSessionLike, CopilotSqlTodoRow, ModelInfo, ResumeSessionConfig, SessionConfig, SessionEvent } from "@/features/ai/core/providers/copilot/sdk";
 
 /** 偽のセッション（届けたイベントは記録に残し、getEvents で返す） */
 export interface FakeCopilotSession extends CopilotSessionLike {
@@ -8,8 +8,8 @@ export interface FakeCopilotSession extends CopilotSessionLike {
   sent: { prompt: string; mode?: string }[];
   aborted: boolean;
   disconnected: boolean;
-  /** イベントを届ける（ID は自動で振る。ephemeral なら記録に残さない） */
-  emit(type: string, data: Record<string, unknown>, opts?: { ephemeral?: boolean }): string;
+  /** イベントを届ける（ID は自動で振る。ephemeral なら記録に残さない・agentId はサブエージェント識別子） */
+  emit(type: string, data: Record<string, unknown>, opts?: { ephemeral?: boolean; agentId?: string }): string;
   /** 手を空ける（session.idle） */
   idle(aborted?: boolean): void;
 }
@@ -33,6 +33,8 @@ export interface FakeCopilot {
   history: Map<string, { id: string; type: string }[]>;
   /** start が返すランタイムの pid（省けば null = 読めなかった） */
   runtimePid: number | null;
+  /** session.todos_changed で readSqlTodos が返す行 */
+  sqlTodos: CopilotSqlTodoRow[] | (() => Promise<CopilotSqlTodoRow[]> | CopilotSqlTodoRow[]);
 }
 
 export function fakeCopilotClient(): FakeCopilot {
@@ -54,6 +56,7 @@ export function fakeCopilotClient(): FakeCopilot {
     forks: [],
     history: new Map(),
     runtimePid: null,
+    sqlTodos: [],
     factory: ({ env, cwd }) => {
       const record = { env, cwd, started: false, stopped: false };
       fake.clients.push(record);
@@ -74,7 +77,15 @@ export function fakeCopilotClient(): FakeCopilot {
           emit(type, data, opts) {
             const id = `e-${++seq}`;
             if (!opts?.ephemeral) events.push({ id, type });
-            const event = { id, type, data, timestamp: new Date().toISOString(), parentId: null, ...(opts?.ephemeral ? { ephemeral: true } : {}) } as unknown as SessionEvent;
+            const event = {
+              id,
+              type,
+              data,
+              timestamp: new Date().toISOString(),
+              parentId: null,
+              ...(opts?.ephemeral ? { ephemeral: true } : {}),
+              ...(opts?.agentId ? { agentId: opts.agentId } : {}),
+            } as unknown as SessionEvent;
             for (const h of handlers) h(event);
             return id;
           },
@@ -98,6 +109,9 @@ export function fakeCopilotClient(): FakeCopilot {
           },
           async compact() {
             return fake.compactResult;
+          },
+          async readSqlTodos() {
+            return typeof fake.sqlTodos === "function" ? await fake.sqlTodos() : fake.sqlTodos;
           },
         };
         fake.sessions.push(session);

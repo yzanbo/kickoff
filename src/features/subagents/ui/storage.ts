@@ -1,5 +1,5 @@
 // subagents の画面の保存（キーは kickoff:subagents:<名前の kebab>。ほかの機能が読むものは ui/index.ts から出す）
-import { choice, defineSettings, family, list, text } from "@/foundation/ui/storage";
+import { choice, defineSettings, family, flag, list, text } from "@/foundation/ui/storage";
 
 export const storage = defineSettings("subagents", {
   /** サブエージェントに伝える入力欄の書きかけの文（キーは「チャット:サブエージェントの行のキー」。カードの「伝える」と右の欄の画面で共通。送った・空にしたら消す） */
@@ -11,4 +11,6 @@ export const storage = defineSettings("subagents", {
   askMode: choice(["relay", "child"], "relay"),
   /** チャットごとの、アーカイブしたサブエージェント（呼び出し ID） */
   archived: family(list(), { ids: true }),
+  /** サブエージェントをアーカイブする前に確かめるか（すべてのチャットで共通） */
+  confirmArchive: flag(true),
 });

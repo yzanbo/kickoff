@@ -1,7 +1,7 @@
 import { MessageSquarePlus, MessagesSquare } from "lucide-react";
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
-import type { ChatLive } from "@shared/chat/chatLive";
+import { isBusyPhase, type ChatLive } from "@shared/chat/chatLive";
 import type { Chat } from "@shared/chat/types";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { cx } from "@/foundation/ui/lib/cx";
@@ -48,6 +48,7 @@ export function ChatComposerArea({
   onDock: (dock: HTMLSpanElement | null) => void;
 }) {
   const busy = chat.status === "running";
+  const todoBusy = busy || isBusyPhase(live.phase);
   // チャットのサブエージェント（チャット欄の上のピル）
   const { entries: subagents } = chatSubagents.useFor(chat.id);
   const busyNeighbors = useBusyNeighbors(chat.project_id, chat.worktree_path, chat.id);
@@ -107,7 +108,7 @@ export function ChatComposerArea({
   const chips = (
     <div className={cx("composer-chips", compact && "compact")}>
       <PromptsChip prompts={prompts.history} />
-      <TodoChip chatId={chat.id} prompts={prompts.byId} />
+      <TodoChip chatId={chat.id} prompts={prompts.byId} busy={todoBusy} />
       <SubagentChip entries={subagents} chat={chat} busy={busy} models={options.models} />
       {/* 子孫のチャットからの呼びかけ（回答待ち）は、ここで知らせる（送ったら縮める） */}
       <ChildCallNotice chatId={chat.id} sentKey={prompts.entries.at(-1)?.id ?? null} />

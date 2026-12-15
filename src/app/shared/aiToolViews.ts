@@ -10,6 +10,7 @@ import { WORKPLACE_MOVE_TOOL_VIEWS } from "@shared/workplaceMove/tools";
 import { USER_VIEW_TOOL_VIEWS } from "@shared/userView/tools";
 import { NOTIFICATION_TOOL_VIEWS } from "@shared/notifications/tools";
 import { FILE_TOOL_VIEWS } from "@shared/files/tools";
+import { AI_CONFIG_TOOL_VIEWS } from "@shared/aiConfig/tools";
 import { GIT_TOOL_VIEWS } from "@shared/git/tools";
 import { WORKTREE_TOOL_VIEWS } from "@shared/worktrees/tools";
 import { NOTE_TOOL_VIEWS } from "@shared/notes/tools";
@@ -30,6 +31,7 @@ export const AI_TOOL_VIEWS: readonly AiToolView[] = [
   ...USER_VIEW_TOOL_VIEWS,
   ...NOTIFICATION_TOOL_VIEWS,
   ...FILE_TOOL_VIEWS,
+  ...AI_CONFIG_TOOL_VIEWS,
   ...GIT_TOOL_VIEWS,
   ...WORKTREE_TOOL_VIEWS,
   ...NOTE_TOOL_VIEWS,

@@ -126,7 +126,7 @@ export const ROW_KINDS: { [K in TimelineItem["kind"]]: RowKind<Extract<TimelineI
     contains: (item, eventId) => item.visual?.id === eventId || (item.call ? callsContain([item.call], eventId) : false),
     estimateKind: (item) => ((item.visual ? item.visual.data.action === "update" : item.call?.use.data.name === AI_UPDATE_VISUAL_TOOL) ? "note" : "visual"),
     estimate: (item) => ((item.visual ? item.visual.data.action === "update" : item.call?.use.data.name === AI_UPDATE_VISUAL_TOOL) ? ROW_ESTIMATES.note() : ROW_ESTIMATES.visual()),
-    render: (item) => <MemoVisualItem call={item.call} visual={item.visual} unknownOwner={item.unknownOwner} />,
+    render: (item, ctx) => <MemoVisualItem call={item.call} visual={item.visual} unknownOwner={item.unknownOwner} live={ctx.live} />,
   },
   subagentEnd: {
     firstEventId: (item) => item.event.id,

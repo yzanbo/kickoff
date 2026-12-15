@@ -8,6 +8,7 @@ import { indexOfEvents, mergeById, metaOfEvent, selectIndexIds, slimIndexEvent, 
 import { collectSubagents } from "./subagents";
 import { subagentReport } from "./subagentReport";
 import { subagentAskers } from "./subagentState";
+import { collectTodoList } from "./todoList";
 
 /** 記録の中の呼び出しから、回答待ち・裏の作業が指す呼び出しを種で決めて選ぶ（R3 を確かめる） */
 function contextOf(events: readonly ChatEvent[]): IndexContext {
@@ -22,7 +23,7 @@ const digestAt = (events: readonly ChatEvent[], s: number, ctx: IndexContext) =>
 /** 記録全体から作るもの（@shared の関数）を、同じ記録の並びに流した結果 */
 function digestResults(events: ChatEvent[], ctx: IndexContext) {
   const approvals = ctx.approvalCallIds.map((id) => ({ id, kind: "permission" as const, tool_use_id: id }));
-  const out: unknown[] = [];
+  const out: unknown[] = [collectTodoList(events)];
   for (const busy of [true, false]) {
     for (const live of [undefined, new Set<string>()]) {
       const entries = collectSubagents(events, {}, busy, live);
@@ -105,4 +106,29 @@ test("索引: コアの図イベント（visual）があるターンは図のツ
     index.map((e) => (e.type === "tool_use" ? `tool_use:${e.data.id}` : e.type === "tool_result" ? `tool_result:${e.data.tool_use_id}` : e.type)),
     ["user", "tool_use:old1", "tool_result:old1", "result", "user", "visual", "visual", "tool_use:todo1", "tool_result:todo1", "result"],
   );
+});
+
+test("todo_snapshot・todo_resolution・provider_switched・context_cleared を含む記録も、どの切れ目の索引 ＋ 末尾でも collectTodoList が全件と同じ", () => {
+  const ev = eventSequence();
+  const events: ChatEvent[] = [
+    ev("user", { text: "1", message_uuid: "u1" }),
+    ev("init", { session_id: "cx-1" }),
+    ev("todo_snapshot", { session_id: "cx-1", items: [{ id: "1", content: "調査", status: "completed" }, { id: "2", content: "失敗", status: "failed" }] }),
+    ev("result", { status: "completed" }),
+    ev("todo_resolution", { session_id: "cx-1", item_id: "2", content: "失敗", resolution: "hidden" }),
+    ev("provider_switched", { from: "codex", to: "cursor" }),
+    ev("user", { text: "2", message_uuid: "u2" }),
+    ev("init", { session_id: "cr-1" }),
+    ev("todo_snapshot", { session_id: "cr-1", items: [{ id: "a", content: "修正", status: "failed" }] }),
+    ev("result", { status: "completed" }),
+    ev("context_cleared", {}),
+    ev("user", { text: "3", message_uuid: "u3" }),
+    ev("init", { session_id: "ag-1" }),
+    ev("todo_snapshot", { session_id: "ag-1", items: [{ id: null, content: "仕上げ", status: "in_progress" }] }),
+  ];
+  const ctx: IndexContext = { approvalCallIds: [], backgroundCallIds: [] };
+  const full = collectTodoList(events);
+  for (let s = 0; s <= events.length; s++) {
+    assert.deepEqual(collectTodoList(digestAt(events, s, ctx)), full, `切れ目 ${s}`);
+  }
 });

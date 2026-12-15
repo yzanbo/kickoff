@@ -5,7 +5,7 @@ import type { ChatEventMeta } from "@shared/chat/chatIndex";
 import type { Notify, Row } from "@/foundation/core/db/common";
 import type { RememberedSessionIds } from "@/features/chat/core/ports";
 import type { LogRevisions } from "./logRevisions";
-import { EVENT_LIGHT_DATA, findVisualTitle, withOldVisualResults } from "./visualEvents";
+import { EVENT_LIGHT_DATA, findVisualTitle, parentedVisualsInRange, turnVisualBindingEvents, withOldVisualResults } from "./visualEvents";
 
 interface EventRow {
   id: number;
@@ -305,8 +305,12 @@ export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (i
     hasBefore: (chatId: number, id: number) => exists(chatId, { before: id }),
     /** そのチャットの記録か（巻き戻しで消えていれば false） */
     has: (chatId: number, id: number) => exists(chatId, { id }),
-    /** 指定した図 ID が存在するか（新記録と過去チャット旧記録の双方）と最新の確定題名 */
-    findVisualTitle: (chatId: number, visualId: string) => findVisualTitle(db, chatId, visualId),
+    /** 指定した図 ID が存在するか（新記録と過去チャット旧記録の双方）と最新の確定題名（mainOnly: サブエージェント除外） */
+    findVisualTitle: (chatId: number, visualId: string, opts?: { mainOnly?: boolean }) => findVisualTitle(db, chatId, visualId, opts),
+    /** ?after= のつなぎ直し用に、指定範囲内で後から parent が確定した図イベントだけを読む */
+    parentedVisualsInRange: (chatId: number, afterId: number, upToId: number) => parentedVisualsInRange(chatId, afterId, upToId, readRows, EVENT_COLUMNS),
+    /** ターン内の図の parent 事後確定照合に必要な軽量記録だけを読む */
+    turnVisualBindingEvents: (chatId: number, afterId: number) => turnVisualBindingEvents(chatId, afterId, readRows),
     /**
      * 会話を読む分の記録（自分の発言・AI の文・失敗・ツールの呼び出し・図。過去チャットの図だけは対応する tool_result も足す）。
      * AI がほかのチャットの会話を読むツール（read_chat）が使う。ツールの呼び出しは引数を空にし、図の中身 code は読まない
@@ -411,13 +415,13 @@ export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (i
     /** 作業場所を移した区切り（古い順。ID と中身。区切りより前の発言の画像・ファイルを、そのときの作業場所から読むため） */
     workplaceMoves: (chatId: number) => list(chatId, { types: ["workplace_moved"] }).flatMap((e) => (e.type === "workplace_moved" ? [{ id: e.id, data: e.data }] : [])),
     /**
-     * このチャットの記録の init・result が指すセッション from を to に付け替える（長いチャットを直近の区切りだけの新しいセッションに乗り換えたとき。
-     * 発言の ID は新しいセッションでも同じなので、残した区切りの中の起点からは分岐・巻き戻しができる）
+     * このチャットの記録の init・result・workplace_moved・ToDo の写しと手の印が指すセッション from を to に付け替える
+     * （長いチャットを直近の区切りだけの新しいセッションに乗り換えたとき。発言の ID は新しいセッションでも同じなので、残した区切りの中の起点からは分岐・巻き戻しができる）
      */
     remapSession(chatId: number, from: string, to: string): void {
       db.prepare(
         `UPDATE chat_events SET data = json_set(data, '$.session_id', ?)
-         WHERE chat_id = ? AND type IN ('init', 'result', 'workplace_moved') AND json_extract(data, '$.session_id') = ?`,
+         WHERE chat_id = ? AND type IN ('init', 'result', 'workplace_moved', 'todo_snapshot', 'todo_resolution') AND json_extract(data, '$.session_id') = ?`,
       ).run(to, chatId, from);
       revisions?.changed(chatId);
     },

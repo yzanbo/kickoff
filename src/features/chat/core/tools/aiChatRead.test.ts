@@ -231,4 +231,12 @@ test("read_chat: 新しい図・過去チャットの図の前の文と最新題
 
   assert.throws(() => tools.readChat({ chat_id: ctx.other.id, event_id: errVis.id }), /読める発言がありません/);
   assert.throws(() => tools.readChat({ chat_id: ctx.other.id, event_id: subVis.id }), /読める発言がありません/);
+
+  // サブエージェントがメイン図を書き直しても、read_chat の一覧と単発取得はメイン題名で一致する
+  ctx.store.events.add(ctx.other.id, { type: "visual", action: "update", visual_id: "v-bbbbbbbb", code: "flowchart LR\nA-->D", title: "サブ上書き題", title_changed: true, parent: "a1" });
+  const convAfterSub = tools.readChat({ chat_id: ctx.other.id });
+  assert.doesNotMatch(convAfterSub, /サブ上書き題/);
+  assert.match(convAfterSub, /（図: 決定図）/);
+  const singleAfterSub = JSON.parse(tools.readChat({ chat_id: ctx.other.id, event_id: newShow.id }));
+  assert.equal(singleAfterSub.text, "新規の図前\n\n（図: 決定図）");
 });

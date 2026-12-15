@@ -39,7 +39,15 @@ const ASSET_PREFIX = /^\/api\/projects\/[^/]+\/file\/asset\/([^/]+)\/(.+)$/;
 const rawSegment: Param<string> = { parse: (raw) => raw };
 
 /** 作業場所のファイル（エクスプローラーの一覧・中身・検索・置換・保存・作る・名前の変更・ゴミ箱） */
-export function filesRoutes({ projectParam, trashBin }: { projectParam: Param<Project>; trashBin: TrashApi }) {
+export function filesRoutes({
+  projectParam,
+  trashBin,
+  writeFile = writeProjectFile,
+}: {
+  projectParam: Param<Project>;
+  trashBin: TrashApi;
+  writeFile?: (repo: string, file: string, content: string, baseHash: string | null) => Promise<import("@shared/foundation/fileTypes").SavedFile>;
+}) {
   return implement(filesContract, {
     context: { projectId: projectParam, place: rawSegment, "*": rawSegment },
     "GET /api/projects/:projectId/files": { query: workdirQuery, run: ({ workdir }) => listProjectFiles(workdir) },
@@ -76,7 +84,7 @@ export function filesRoutes({ projectParam, trashBin }: { projectParam: Param<Pr
     "PUT /api/projects/:projectId/file": {
       query: workdirQuery,
       body: z.object({ path: repoPath, content: z.string().max(5_000_000), base_hash: z.string().max(100).nullable() }),
-      run: ({ workdir, body }) => writeProjectFile(workdir, body.path, body.content, body.base_hash),
+      run: ({ workdir, body }) => writeFile(workdir, body.path, body.content, body.base_hash),
     },
     "POST /api/projects/:projectId/file/rename": {
       query: workdirQuery,

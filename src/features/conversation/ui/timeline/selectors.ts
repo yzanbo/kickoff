@@ -17,13 +17,13 @@ export const timelineItems = defineChatSelector(["log"], () => {
   };
 });
 
-/** 作業の終わりの記録の ID → 付け足し（作業の終わりの行は自分の分だけを useWith で読む。終わった作業の分は前の物のまま） */
+/** 作業の終わりの記録の ID → 付け足し（作業の終わりの行は自分の分だけを useWith で読む。終わった作業の分は前の物のまま、途中表示中も全体から改題を拾う） */
 export const turnExtras = defineChatSelector(["log"], () => {
   let prev: ReadonlyMap<number, TurnExtras> | undefined;
-  const extras = memoLast((events: ChatEvent[], partialHead: boolean) => (prev = turnExtrasOf(events, { partialHead, prev })));
+  const extras = memoLast((events: ChatEvent[], partialHead: boolean, digest: ChatEvent[]) => (prev = turnExtrasOf(events, { partialHead, prev, allEvents: digest })));
   return (src, chatId) => {
-    const { events, headPartial } = src.log(chatId);
-    return extras(events, headPartial);
+    const { events, digest, headPartial } = src.log(chatId);
+    return extras(events, headPartial, digest);
   };
 });
 

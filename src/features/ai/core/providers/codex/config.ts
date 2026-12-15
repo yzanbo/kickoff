@@ -60,12 +60,15 @@ export function stoppedMcpOverrides(tables: Record<string, Record<string, JsonVa
  */
 export const trustedFolder = (cwd: string): Record<string, JsonValue> => ({ projects: { [cwd]: { trust_level: "trusted" } } });
 
+/** 計画のツールを有効にする上書き（Codex の既定では切れているため有効にし、利用者の頼みに応じて update_plan を使えるようにする） */
+const PLAN_TOOL_OVERRIDE: Record<string, JsonValue> = { "tools.update_plan.enabled": true };
+
 /**
  * 会話を写す thread/fork の上書き。写すときも新しいスレッドが作業場所の設定を読み、MCP サーバーを起動するので、作業と同じく止める MCP を止め
- * （stoppedTables）、作業フォルダの信頼を伝える
+ * （stoppedTables）、作業フォルダの信頼と計画のツールの有効化を伝える
  */
 export function forkConfig(cwd: string, stoppedTables: Record<string, Record<string, JsonValue>>): Record<string, JsonValue> {
-  return { ...stoppedMcpOverrides(stoppedTables), ...trustedFolder(cwd) };
+  return { ...stoppedMcpOverrides(stoppedTables), ...trustedFolder(cwd), ...PLAN_TOOL_OVERRIDE };
 }
 
 /**
@@ -226,6 +229,7 @@ export function threadOverrides(params: ProviderTurnParams, profileName: string,
       ...permissions.config,
       "shell_environment_policy.exclude": HIDDEN_FROM_COMMANDS,
       ...trustedFolder(params.cwd),
+      ...PLAN_TOOL_OVERRIDE,
       ...(apiKey ? { "shell_environment_policy.ignore_default_excludes": false } : {}),
       ...(Object.keys(envSet).length > 0 ? { "shell_environment_policy.set": envSet } : {}),
     },

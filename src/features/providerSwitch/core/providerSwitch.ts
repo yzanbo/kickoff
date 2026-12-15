@@ -1,6 +1,7 @@
 import type { Chat } from "@shared/chat/types";
 import type { ProviderId } from "@shared/settings/types";
 import { resolveChatOptions } from "@shared/ai/chatOptions";
+import { todoHandoffContext } from "@shared/chat/todoHandoff";
 import { errorMessage } from "@shared/foundation/errors";
 import type { SwitchStore } from "./store";
 import { providerHandoffGit } from "./providerHandoffGit";
@@ -51,10 +52,11 @@ export async function prepareAndCommitProviderSwitch(
   } catch (error) {
     preparationError = `会話の引き継ぎを準備できませんでした: ${errorMessage(error)}`;
   }
+  const todoContext = todoHandoffContext(events, chat.provider);
   const git = await (deps.git ?? providerHandoffGit)(workdirOf(chat, project));
   try {
     deps.requireIdle(input.chatId);
-    const context = [prepared?.context, git.context].filter(Boolean).join("\n\n");
+    const context = [prepared?.context, todoContext, git.context].filter(Boolean).join("\n\n");
     const result = store.providerSwitch.commit({
       chatId: chat.id,
       expectedProvider: chat.provider,
@@ -93,11 +95,14 @@ export async function retryProviderHandoffPreparation(
   const project = store.projects.get(chat.project_id);
   if (!project) throw new Error("プロジェクトが見つかりません");
   const events = store.events.list(chatId, { before: pending.eventId });
+  const switchEvent = store.events.get(pending.eventId);
+  const fromProvider = switchEvent?.type === "provider_switched" ? switchEvent.data.from : null;
+  const todoContext = fromProvider ? todoHandoffContext(events, fromProvider) : null;
   const prepared = await prepareTranscriptHandoff({ files: transcriptFilesOf(uploads), events: store.events }, chatId, events, { after: pending.lastEventId ?? 0 });
   try {
     const git = await (deps.git ?? providerHandoffGit)(workdirOf(chat, project));
     deps.requireIdle(chatId);
-    if (!store.providerSwitch.retry(chatId, pending.eventId, pending.provider, [prepared.context, git.context].filter(Boolean).join("\n\n"), prepared.created, claim)) throw new Error("AI の引き継ぎ状態が変わったため、再試行できません");
+    if (!store.providerSwitch.retry(chatId, pending.eventId, pending.provider, [prepared.context, todoContext, git.context].filter(Boolean).join("\n\n"), prepared.created, claim)) throw new Error("AI の引き継ぎ状態が変わったため、再試行できません");
     const missing = prepared.missing.length ? `添付 ${prepared.missing.length} 件が見つかりません` : null;
     return { warning: [git.warning, missing].filter(Boolean).join("。") || null };
   } catch (error) {
