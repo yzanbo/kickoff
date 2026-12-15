@@ -159,7 +159,7 @@ export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: T
     }
     const network = result.status === "failed" && Boolean(result.network);
     await rememberEndBranch();
-    applyResult(store, runtime, result, compact, since, network);
+    applyResult(store, runtime, result, compact, since, network, !compact && prompt.trim() === "/compact");
     // 作業の終わりにすること（引き継ぎの後始末・圧縮した作業の会話記録の乗り換えなど。登録した contributor の afterTurn）
     await endTurn({ status: result.status, network, sessionId: result.sessionId ?? null, error: result.error ?? null });
     const usageLimit = result.status === "failed" && !network ? result.usageLimit : undefined;

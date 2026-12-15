@@ -2,7 +2,9 @@
 // 結果は自分で選んで親に渡す）。親の会話を引き継ぐなら、親のいまの作業より前に終わったところまでを写して始める（写せなければ記録で引き継ぐ）。
 // 聞くことがなければ（文も添付もない）、会話を引き継いだ子チャットを作るだけで動かさない（開いてから書いて送る）
 import { chatName, type Attachment, type Chat, type ChatOptionsPatch } from "@shared/chat/types";
+import { chatRestrictions } from "@shared/chat/restrictionNotice";
 import type { ChatEventDataOf } from "@shared/chat/chatEvent";
+import { isCommonProject } from "@shared/projects/kinds";
 import type { ProviderId } from "@shared/settings/types";
 import { resolveChatOptions } from "@shared/ai/chatOptions";
 import type { AiChatRelation } from "@shared/chat/aiCreateChat";
@@ -120,6 +122,17 @@ export async function startChildChat(
         : `チャット「${parentName}」から作りました（引き継げる会話がまだないので、依頼の文だけで始めました）`;
     }
   }
+  // 親の会話を実際に引き継ぐとき、親と子の実効制限が異なれば最初のお知らせに制限変化の目印を付ける（AI に新しい制限を知らせる）
+  const defaults = store.settings.get();
+  const parentRestrictions = chatRestrictions(parent, Boolean(project && isCommonProject(project)));
+  const childRestrictions = chatRestrictions(
+    { sandbox_enabled: input.sandboxEnabled ?? defaults.sandbox_enabled_by_default, edit_scope_enabled: input.editScopeEnabled ?? defaults.edit_scope_enabled_by_default },
+    isCommonProject(targetProject),
+  );
+  const noticeRestrictionsChanged: true | undefined =
+    Boolean(fork || transcript) && (parentRestrictions.sandboxEnabled !== childRestrictions.sandboxEnabled || parentRestrictions.editScopeEnabled !== childRestrictions.editScopeEnabled)
+      ? true
+      : undefined;
   // 聞くことがない: 会話を引き継いだ子チャットを作るだけ（動かさない。名前は最初に送った文から付ける runner.send）
   if (!input.text.trim() && !input.attachments?.length) {
     if (!fork && !transcript) throw new Invalid(input.inherit ? `親のチャット「${parentName}」には引き継げる会話がまだありません。聞きたいことを書いてください` : "メッセージか添付ファイルが必要です");
@@ -129,6 +142,7 @@ export async function startChildChat(
       transcript,
       copied,
       notice,
+      noticeRestrictionsChanged,
       eventId: anchorEventId(store, parent.id, input.eventId),
       options: input.options,
       sandboxEnabled: input.sandboxEnabled,
@@ -156,6 +170,7 @@ export async function startChildChat(
     // 会話を写すのは作ったあとで待たずに（写し終えるまで作業中として見せ、終わったら送る Runner.start）
     prepareSession: fork,
     notice,
+    noticeRestrictionsChanged,
     transcript,
     copied,
   });
@@ -182,6 +197,7 @@ function openChildChat(
     transcript?: ChatEventDataOf<"transcript_handoff">;
     copied?: ChatEventDataOf<"conversation_copied">;
     notice: string;
+    noticeRestrictionsChanged?: true;
     eventId: number | null;
     options?: ChatOptionsPatch;
     sandboxEnabled?: boolean;
@@ -204,7 +220,7 @@ function openChildChat(
     sandbox_enabled: init.sandboxEnabled,
     edit_scope_enabled: init.editScopeEnabled,
   });
-  store.events.add(created.id, { type: "notice", message: init.notice });
+  store.events.add(created.id, { type: "notice", message: init.notice, ...(init.noticeRestrictionsChanged ? { restrictions_changed: true } : {}) });
   if (init.transcript) store.events.add(created.id, { type: "transcript_handoff", ...init.transcript });
   if (init.copied) store.events.add(created.id, { type: "conversation_copied", ...init.copied });
   return store.chats.update(created.id, { session_id: init.sessionId, branch: parent.branch, context_window: parent.context_window });

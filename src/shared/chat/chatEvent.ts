@@ -73,6 +73,8 @@ export type ChatEventData =
       message_id?: string;
       network?: boolean;
       usage_limit?: { resets_at: string | null };
+      /** チャット欄から /compact を直接送った圧縮だけの実行（通常ターンの完了と区別する） */
+      compact?: true;
     }
   | { type: "error"; message: string }
   /**
