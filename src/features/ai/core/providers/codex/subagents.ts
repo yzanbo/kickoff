@@ -22,6 +22,8 @@ interface Agent {
   parent?: string;
   description: string;
   model: string | null;
+  /** このサブエージェントの推論の深さを記録したか（2 度目の起動通知で後から届いたときだけ補う） */
+  effortEmitted: boolean;
   /** 最後の発言（結果に出す） */
   lastText: string;
   toolUses: number;
@@ -67,7 +69,7 @@ export function createCodexSubagents(cb: Pick<ProviderCallbacks, "emit" | "comma
       ...(status === "running" ? {} : { summary: agent.lastText }),
     });
 
-  /** サブエージェントが起動した（同じスレッドを 2 度知らされたら 1 つ目だけ） */
+  /** サブエージェントが起動した（同じスレッドを 2 度知らされたら行は 1 つだけ。後から届いたモデル・深さがあれば補う） */
   const start = (
     from: string | null,
     threadId: string,
@@ -79,13 +81,33 @@ export function createCodexSubagents(cb: Pick<ProviderCallbacks, "emit" | "comma
       effort: string | null;
     },
   ) => {
-    if (agents.has(threadId)) return;
+    const existing = agents.get(threadId);
+    if (existing) {
+      if (existing.done) return;
+      if (!existing.model && extra.model) {
+        existing.model = extra.model;
+        cb.emit({
+          type: "subagent",
+          task_id: threadId,
+          tool_use_id: existing.toolId,
+          description: existing.description,
+          status: "running",
+          model: extra.model,
+        });
+      }
+      if (!existing.effortEmitted && extra.effort) {
+        existing.effortEmitted = true;
+        cb.emit({ type: "effort", level: extra.effort, agent_id: threadId });
+      }
+      return;
+    }
     const parent = from === null ? undefined : agents.get(from)?.toolId;
     const agent: Agent = {
       toolId,
       ...(parent ? { parent } : {}),
       description,
       model: extra.model,
+      effortEmitted: Boolean(extra.effort),
       lastText: "",
       toolUses: 0,
       done: false,
@@ -97,6 +119,15 @@ export function createCodexSubagents(cb: Pick<ProviderCallbacks, "emit" | "comma
       id: toolId,
       ...toolUse.agent(description, extra.prompt ? { prompt: extra.prompt } : {}),
       ...(parent ? { parent } : {}),
+    });
+    // 子スレッド ID とカード（tool_use_id）・実行モデルを対応付けて残す（発言前からバッジに出て、開き直しても残る）
+    cb.emit({
+      type: "subagent",
+      task_id: threadId,
+      tool_use_id: toolId,
+      description,
+      status: "running",
+      ...(extra.model ? { model: extra.model } : {}),
     });
     if (extra.effort) cb.emit({ type: "effort", level: extra.effort, agent_id: threadId });
     progress(threadId, agent, "running");
@@ -161,7 +192,10 @@ export function createCodexSubagents(cb: Pick<ProviderCallbacks, "emit" | "comma
       } else if (method === "item/commandExecution/outputDelta") commandOutputDelta(String(p.itemId), String(p.delta ?? ""), ccb, agent.items);
       else if (method === "thread/settings/updated") {
         const level = (p.threadSettings as { effort?: unknown } | undefined)?.effort;
-        if (typeof level === "string" && level) cb.emit({ type: "effort", level, agent_id: threadId });
+        if (typeof level === "string" && level) {
+          agent.effortEmitted = true;
+          cb.emit({ type: "effort", level, agent_id: threadId });
+        }
       }
       return true;
     },

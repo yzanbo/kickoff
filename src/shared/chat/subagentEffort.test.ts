@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { eventSequence } from "@shared/chat/testing";
+import type { ChatEvent } from "@shared/chat/chatEvent";
+import { eventSequence, makeEvent } from "@shared/chat/testing";
+import { indexOfEvents } from "./chatIndex";
 import { collectSubagents } from "./subagents";
 
 const pick = (events: Parameters<typeof collectSubagents>[0]) =>
@@ -38,4 +40,26 @@ test("サブエージェントの深さ: 入れ子は起動したサブエージ
   assert.equal(pick(events).find((s) => s.key === "outer")?.parentEffort, "high");
   const plain = eventSequence();
   assert.deepEqual(pick([plain("tool_use", { id: "u1", name: "Agent", input: { description: "調べる" } })]), [{ key: "u1", effort: undefined, runEffort: undefined, parentEffort: undefined }]);
+});
+
+test("サブエージェントの起動通知: 子の発言前からモデルと深さがカードに付き、並行起動や索引経由の再表示でも保たれる", () => {
+  const events = [
+    makeEvent(1, "tool_use", { id: "act-a", name: "Agent", input: { description: "alpha" } }),
+    makeEvent(2, "subagent", { task_id: "th-a", tool_use_id: "act-a", description: "alpha", status: "running", model: "gpt-6.3-astra" }),
+    makeEvent(3, "effort", { level: "high", agent_id: "th-a" }),
+    makeEvent(4, "tool_use", { id: "act-b", name: "Agent", input: { description: "beta" } }),
+    makeEvent(5, "subagent", { task_id: "th-b", tool_use_id: "act-b", description: "beta", status: "running", model: "gpt-6.3-mini" }),
+    makeEvent(6, "effort", { level: "low", agent_id: "th-b" }),
+    makeEvent(7, "tool_use", { id: "act-c", name: "Agent", input: { description: "gamma" } }),
+    makeEvent(8, "subagent", { task_id: "th-c", tool_use_id: "act-c", description: "gamma", status: "running" }),
+  ];
+  const expected = [
+    { key: "act-a", agentId: "th-a", runModel: "gpt-6.3-astra", runEffort: "high" },
+    { key: "act-b", agentId: "th-b", runModel: "gpt-6.3-mini", runEffort: "low" },
+    { key: "act-c", agentId: "th-c", runModel: undefined, runEffort: undefined },
+  ];
+  const pickRows = (list: ChatEvent[]) => collectSubagents(list, {}, true).map((s) => ({ key: s.key, agentId: s.agentId, runModel: s.runModel, runEffort: s.runEffort }));
+  assert.deepEqual(pickRows(events), expected);
+  const indexed = indexOfEvents(events, Number.MAX_SAFE_INTEGER, { approvalCallIds: [], backgroundCallIds: [] });
+  assert.deepEqual(pickRows(indexed), expected);
 });

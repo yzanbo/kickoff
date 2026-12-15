@@ -215,6 +215,7 @@ export function collectSubagents(events: ChatEvent[], progress: Record<string, S
       const entry = map.get(key) ?? { key, description: d.description || "サブエージェント", status: d.status };
       // 再開した回は、ここから始まり直す
       const restarted = d.status === "running" && resumed;
+      const runModel = d.model || entry.runModel;
       const next: SubagentEntry = {
         ...entry,
         startEventId: restarted ? e.id : (entry.startEventId ?? e.id),
@@ -225,6 +226,7 @@ export function collectSubagents(events: ChatEvent[], progress: Record<string, S
         pendingTool: restarted ? undefined : entry.pendingTool,
         description: entry.description || d.description,
         subagentType: entry.subagentType ?? d.subagent_type,
+        ...(runModel ? { runModel } : {}),
         status: resumed || !(d.status === "running" && entry.status !== "running") ? d.status : entry.status,
         tokens: d.tokens ?? entry.tokens,
         toolUses: d.tool_uses ?? entry.toolUses,
@@ -257,7 +259,8 @@ export function collectSubagents(events: ChatEvent[], progress: Record<string, S
   for (const p of Object.values(progress)) {
     const entry = map.get(taskToKey.get(p.task_id) ?? p.tool_use_id ?? p.task_id);
     if (!entry || entry.status !== "running") continue;
-    map.set(entry.key, { ...entry, tokens: p.tokens ?? entry.tokens, toolUses: p.tool_uses ?? entry.toolUses, lastTool: p.last_tool });
+    const runModel = p.model || entry.runModel;
+    map.set(entry.key, { ...entry, ...(runModel ? { runModel } : {}), tokens: p.tokens ?? entry.tokens, toolUses: p.tool_uses ?? entry.toolUses, lastTool: p.last_tool });
   }
   // 動いていないのに終わっていないもの: Claude Code が終わった、または裏で動いているものの一覧から消えた（終わりの知らせを取りこぼした）。
   // 報告を渡していれば完了、なければ中断とみなす（一覧は裏で動かしたものだけなので、待つ形のものには使わない）
