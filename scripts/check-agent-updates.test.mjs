@@ -3,7 +3,38 @@ import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test, vi } from "vitest";
 import { tempDir } from "../src/foundation/core/testing/tempDir.ts";
-import { checkAgentUpdates, hookContext, hookOutput, needsFetch, readAgyTestedVersion, shouldNotify } from "./check-agent-updates.mjs";
+import {
+  checkAgentUpdates,
+  hookContext,
+  hookOutput,
+  needsFetch,
+  readAgyTestedVersion,
+  shouldNotify,
+} from "./check-agent-updates.mjs";
+import { UNREADABLE_DEPRECATIONS_NOTICE } from "./openai-deprecations.mjs";
+
+const DEPRECATIONS_URL = "https://developers.openai.com/api/docs/deprecations.md";
+
+const SAMPLE_DEPRECATIONS_MD = `## Upcoming deprecations
+
+| Shutdown date | Affected model | Status | Recommended replacement | Notice date |
+| --- | --- | --- | --- | --- |
+| **Feb 26, 2027** | \`gpt-4o-transcribe\`, \`whisper-1\` | Upcoming | \`gpt-live-transcribe\` or [\`gpt-transcribe\`](/api/docs/models/gpt-transcribe) | Aug 26, 2026 |
+
+## Past deprecations
+
+| Shutdown date | Affected model | Listed replacement | Notice date |
+| --- | --- | --- | --- |
+| **Mar 26, 2026** | \`gpt-4-0314\` | \`gpt-4o\` | Jun 6, 2024 |
+`;
+
+function setupSdkRoot(claudeVersion = "2.1.326") {
+  const root = tempDir();
+  const sdk = path.join(root, "node_modules", "@anthropic-ai", "claude-agent-sdk");
+  mkdirSync(sdk, { recursive: true });
+  writeFileSync(path.join(sdk, "package.json"), JSON.stringify({ claudeCodeVersion: claudeVersion }));
+  return root;
+}
 
 const at = (s) => Date.parse(s);
 
@@ -71,15 +102,15 @@ test("Codex: 入れ方の聞く先に問い合わせ、新しい版があれば�
     return new Response(JSON.stringify(body), { status: 200 });
   });
   const now = at("2026-11-18T03:00:00Z");
-  const out = await checkAgentUpdates({ hook: true, start: root, now, codexPath: codex });
+  const out = await checkAgentUpdates({ hook: true, start: root, now, codexPath: codex, deprecationsUrl: null });
   assert.ok(out);
   const context = JSON.parse(out).hookSpecificOutput.additionalContext;
   assert.match(context, /Codex に新しい版.*0\.169\.0 → 最新 0\.170\.0/);
   assert.doesNotMatch(context, /Claude Code/);
   assert.ok(asked.includes("https://formulae.brew.sh/api/cask/codex.json"));
   // 同じ日の 2 回目のフックは黙る（ターミナルの 1 行は出す）
-  assert.equal(await checkAgentUpdates({ hook: true, start: root, now: now + 60_000, codexPath: codex }), null);
-  assert.match(await checkAgentUpdates({ start: root, now: now + 60_000, codexPath: codex }), /Codex 0\.170\.0 が出ています（いま 0\.169\.0）/);
+  assert.equal(await checkAgentUpdates({ hook: true, start: root, now: now + 60_000, codexPath: codex, deprecationsUrl: null }), null);
+  assert.match(await checkAgentUpdates({ start: root, now: now + 60_000, codexPath: codex, deprecationsUrl: null }), /Codex 0\.170\.0 が出ています（いま 0\.169\.0）/);
 });
 
 test("agy: Kickoff で確かめた版（TESTED_VERSION）より新しい版が Homebrew の cask に出たら、手元の入れ方の上げ方で知らせる", async () => {
@@ -97,14 +128,14 @@ test("agy: Kickoff で確かめた版（TESTED_VERSION）より新しい版が H
     return new Response(JSON.stringify(body), { status: 200 });
   });
   const now = at("2026-12-05T03:00:00Z");
-  const out = await checkAgentUpdates({ hook: true, start: root, now, codexPath: null, agyPath: agy, agyTested: "1.5.24" });
+  const out = await checkAgentUpdates({ hook: true, start: root, now, codexPath: null, agyPath: agy, agyTested: "1.5.24", deprecationsUrl: null });
   assert.ok(out);
   const context = JSON.parse(out).hookSpecificOutput.additionalContext;
   assert.match(context, /agy）に、Kickoff で確かめた版より新しい版.*確かめた 1\.5\.24 → 最新 1\.5\.25.*brew upgrade --cask antigravity-cli.*TESTED_VERSION を直す/);
   assert.ok(asked.includes("https://formulae.brew.sh/api/cask/antigravity-cli.json"));
   // 確かめた版が最新なら黙る。ターミナルの 1 行は確かめた版と比べる
-  assert.equal(await checkAgentUpdates({ start: root, now: now + 60_000, codexPath: null, agyPath: agy, agyTested: "1.5.25" }), null);
-  assert.match(await checkAgentUpdates({ start: root, now: now + 60_000, codexPath: null, agyPath: null, agyTested: "1.5.24" }), /Antigravity CLI（agy）1\.5\.25 が出ています（Kickoff で確かめたのは 1\.5\.24）.*brew upgrade --cask antigravity-cli/);
+  assert.equal(await checkAgentUpdates({ start: root, now: now + 60_000, codexPath: null, agyPath: agy, agyTested: "1.5.25", deprecationsUrl: null }), null);
+  assert.match(await checkAgentUpdates({ start: root, now: now + 60_000, codexPath: null, agyPath: null, agyTested: "1.5.24", deprecationsUrl: null }), /Antigravity CLI（agy）1\.5\.25 が出ています（Kickoff で確かめたのは 1\.5\.24）.*brew upgrade --cask antigravity-cli/);
 });
 
 test("agy の確かめた版は gemini/provider.ts の TESTED_VERSION の行から読む（読めなければ知らせない）", () => {
@@ -127,4 +158,127 @@ test("Claude と Codex の TESTED_VERSION 宣言ファイルが存在し、宣�
   }
   assert.ok(hookContext("claude", "1", "2").includes(claudeRel));
   assert.ok(hookContext("codex", "1", "2", "cmd", "src").includes(codexRel));
+});
+
+test("OpenAI 停止日: 表の行を覚え、同じ日の 2 回目のフックは黙り、ターミナルの 1 行・翌日・モデル差し替え後に正しく動く", async () => {
+  const root = setupSdkRoot();
+  vi.stubGlobal("fetch", async (url) => {
+    if (String(url) === DEPRECATIONS_URL) return new Response(SAMPLE_DEPRECATIONS_MD, { status: 200 });
+    return new Response(JSON.stringify({ claudeCodeVersion: "2.1.326" }), { status: 200 });
+  });
+  const day1 = new Date(2026, 11, 15, 9, 0).getTime();
+  const base = { start: root, codexPath: null, agyTested: null };
+
+  const out = await checkAgentUpdates({ ...base, hook: true, now: day1, openaiModels: ["gpt-4o-transcribe"] });
+  assert.ok(out);
+  const context = JSON.parse(out).hookSpecificOutput.additionalContext;
+  assert.match(context, /gpt-4o-transcribe.*2027-02-26 に止まります（あと 73 日。後継: gpt-live-transcribe or gpt-transcribe/);
+  assert.match(context, /src\/shared\/voice\/openaiModels\.ts/);
+
+  // 覚えには表の全行が入るため、同じキャッシュのまま gpt-transcribe に替えれば即座に黙る
+  assert.equal(
+    await checkAgentUpdates({ ...base, hook: true, now: day1 + 60_000, openaiModels: ["gpt-transcribe"] }),
+    null,
+  );
+  // 同じ日の 2 回目のフックは黙り、ターミナル（hook: false）は 1 行で出す
+  assert.equal(
+    await checkAgentUpdates({ ...base, hook: true, now: day1 + 60_000, openaiModels: ["gpt-4o-transcribe"] }),
+    null,
+  );
+  const line = await checkAgentUpdates({ ...base, hook: false, now: day1 + 60_000, openaiModels: ["gpt-4o-transcribe"] });
+  assert.match(line, /^`gpt-4o-transcribe`（OpenAI の文字起こし）は 2027-02-26 に止まります（あと 73 日。後継: gpt-live-transcribe or gpt-transcribe）。/);
+
+  // 翌日はフックでも再び知らせる
+  const day2 = new Date(2026, 11, 16, 9, 0).getTime();
+  const nextOut = await checkAgentUpdates({ ...base, hook: true, now: day2, openaiModels: ["gpt-4o-transcribe"] });
+  assert.ok(nextOut);
+  assert.match(JSON.parse(nextOut).hookSpecificOutput.additionalContext, /あと 72 日/);
+});
+
+test("OpenAI 停止日: 初回取得失敗は黙り、2 日目に取れなくても前の行で知らせ続けて 1 時間後に聞き直す", async () => {
+  const emptyRoot = setupSdkRoot();
+  vi.stubGlobal("fetch", async (url) => {
+    if (String(url) === DEPRECATIONS_URL) return new Response("error", { status: 503 });
+    return new Response(JSON.stringify({ claudeCodeVersion: "2.1.326" }), { status: 200 });
+  });
+  const day1 = new Date(2026, 11, 15, 9, 0).getTime();
+  assert.equal(await checkAgentUpdates({ hook: true, start: emptyRoot, now: day1, codexPath: null, agyTested: null, openaiModels: ["gpt-4o-transcribe"] }), null);
+
+  const root = setupSdkRoot();
+  let failDeprecations = false;
+  let depFetchCount = 0;
+  vi.stubGlobal("fetch", async (url) => {
+    if (String(url) === DEPRECATIONS_URL) {
+      depFetchCount++;
+      if (failDeprecations) return new Response("unavailable", { status: 503 });
+      return new Response(SAMPLE_DEPRECATIONS_MD, { status: 200 });
+    }
+    return new Response(JSON.stringify({ claudeCodeVersion: "2.1.326" }), { status: 200 });
+  });
+  const base = { start: root, codexPath: null, agyTested: null, openaiModels: ["gpt-4o-transcribe"] };
+  assert.ok(await checkAgentUpdates({ ...base, hook: true, now: day1 }));
+  assert.equal(depFetchCount, 1);
+
+  failDeprecations = true;
+  const day2 = new Date(2026, 11, 16, 10, 0).getTime();
+  const fallbackOut = await checkAgentUpdates({ ...base, hook: true, now: day2 });
+  assert.equal(depFetchCount, 2);
+  assert.ok(fallbackOut);
+  const ctx = JSON.parse(fallbackOut).hookSpecificOutput.additionalContext;
+  assert.match(ctx, /gpt-4o-transcribe.*2027-02-26/);
+  assert.doesNotMatch(ctx, /読めなくなりました/);
+
+  // 失敗から 1 時間未満は聞き直さず、1 時間を過ぎたら聞き直す
+  await checkAgentUpdates({ ...base, hook: false, now: day2 + 30 * 60_000 });
+  assert.equal(depFetchCount, 2);
+  failDeprecations = false;
+  await checkAgentUpdates({ ...base, hook: false, now: day2 + 61 * 60_000 });
+  assert.equal(depFetchCount, 3);
+});
+
+test("OpenAI 停止日: 表が読めないときは警告を 24 時間覚え、停止日当日は止まりましたの文になる", async () => {
+  const root = setupSdkRoot();
+  let depFetchCount = 0;
+  vi.stubGlobal("fetch", async (url) => {
+    if (String(url) === DEPRECATIONS_URL) {
+      depFetchCount++;
+      return new Response("<html>changed</html>", { status: 200 });
+    }
+    return new Response(JSON.stringify({ claudeCodeVersion: "2.1.326" }), { status: 200 });
+  });
+  const day1 = new Date(2026, 11, 15, 9, 0).getTime();
+  const base = { start: root, codexPath: null, agyTested: null, openaiModels: ["gpt-transcribe"] };
+  const warnHook = await checkAgentUpdates({ ...base, hook: true, now: day1 });
+  assert.equal(JSON.parse(warnHook).hookSpecificOutput.additionalContext, UNREADABLE_DEPRECATIONS_NOTICE);
+  assert.equal(await checkAgentUpdates({ ...base, hook: true, now: day1 + 2 * 3600_000 }), null);
+  assert.equal(await checkAgentUpdates({ ...base, hook: false, now: day1 + 2 * 3600_000 }), UNREADABLE_DEPRECATIONS_NOTICE);
+  assert.equal(depFetchCount, 1);
+
+  const rootStopped = setupSdkRoot();
+  vi.stubGlobal("fetch", async (url) => {
+    if (String(url) === DEPRECATIONS_URL) return new Response(SAMPLE_DEPRECATIONS_MD, { status: 200 });
+    return new Response(JSON.stringify({ claudeCodeVersion: "2.1.326" }), { status: 200 });
+  });
+  const shutdownDay = new Date(2027, 1, 26, 9, 0).getTime();
+  const stoppedHook = await checkAgentUpdates({
+    hook: true,
+    start: rootStopped,
+    now: shutdownDay,
+    codexPath: null,
+    agyTested: null,
+    openaiModels: ["gpt-4o-transcribe"],
+  });
+  assert.match(
+    JSON.parse(stoppedHook).hookSpecificOutput.additionalContext,
+    /^`gpt-4o-transcribe` は 2027-02-26 に止まりました。OpenAI の音声入力は失敗します/,
+  );
+  const stoppedLine = await checkAgentUpdates({
+    hook: false,
+    start: rootStopped,
+    now: shutdownDay,
+    codexPath: null,
+    agyTested: null,
+    openaiModels: ["gpt-4o-transcribe"],
+  });
+  assert.match(stoppedLine, /^`gpt-4o-transcribe`（OpenAI の文字起こし）は 2027-02-26 に止まりました。OpenAI の音声入力は失敗します/);
 });
