@@ -12,6 +12,14 @@ export const EXIT_OK = 0;
 export const EXIT_FAIL = 1;
 export const EXIT_ENV = 2;
 
+/** 未ログイン・利用枠上限・中断・タイムアウトなど環境要因による停止を表す例外 */
+export class ProbeEnvError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ProbeEnvError";
+  }
+}
+
 /** 1 つの検査項目の結果 */
 export interface ProbeCheck {
   name: string;

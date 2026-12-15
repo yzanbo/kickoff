@@ -4,6 +4,7 @@ import {
   EXIT_ENV,
   EXIT_FAIL,
   EXIT_OK,
+  ProbeEnvError,
   type ProbeCaseResult,
   type ProbeCaseStatus,
   type ProbeCheck,
@@ -14,11 +15,11 @@ const REDACTED = "[REDACTED]";
 const SECRET_KEY_PATTERN = /^(?:authorization|.*(?:secret|password|cookie|api[-_]?key|auth[-_]?token|hook[-_]?token|access[-_]?token|refresh[-_]?token)|token)$/i;
 const HEADER_NAME_PATTERN = /^(?:authorization|cookie|x-api-key|x-auth-token)$/i;
 
-/** 文字列に含まれる既知の秘密値と Bearer トークンを伏せる */
+/** 文字列に含まれる既知の秘密値と Bearer トークンを伏せる（接頭辞関係に備え長い秘密値から置換する） */
 function redactText(text: string, secrets: readonly string[]): string {
-  let out = text.replace(/Bearer\s+[A-Za-z0-9._~+/-]+=*/gi, `Bearer ${REDACTED}`);
-  for (const secret of secrets) {
-    if (!secret) continue;
+  let out = text.replace(/Bearer\s+[A-Za-z0-9._~+/-]{8,}=*/gi, `Bearer ${REDACTED}`);
+  const ordered = [...secrets].filter(Boolean).sort((a, b) => b.length - a.length);
+  for (const secret of ordered) {
     if (out.includes(secret)) out = out.split(secret).join(REDACTED);
   }
   return out;
@@ -58,10 +59,15 @@ export function exitCodeFor(results: readonly ProviderProbeResult[]): 0 | 1 | 2 
   return status === "fail" ? EXIT_FAIL : EXIT_ENV;
 }
 
-/** 失敗メッセージが環境要因（未導入・未ログイン・利用枠切れ・タイムアウト・砂場制限等）かを判定し理由文を返す */
+/** 失敗メッセージが環境要因（未導入・未ログイン・利用枠切れ・タイムアウト・中断・砂場制限等）かを判定し理由文を返す */
 export function classifyEnvError(message: string): string | null {
   if (!message.trim()) return null;
-  if (isUsageLimitError(message) || /usage.?limit|hit your (?:\w+\s+)*limit|weekly limit|rate.?limit|usageLimitExceeded|\b429\b|quota.?exceeded|insufficient_quota/i.test(message)) {
+  if (
+    isUsageLimitError(message) ||
+    /usage.?limit|hit your (?:\w+\s+)*limit|weekly limit|rate.?limit|usageLimitExceeded|\b429\b|quota.?exceeded|insufficient_quota|利用枠(?:の上限|上限|に達しました)|レート制限/i.test(
+      message,
+    )
+  ) {
     return `利用枠またはレート制限に達しました: ${message}`;
   }
   if (/\bENOENT\b|見つかりません|command not found|not installed/i.test(message)) {
@@ -76,10 +82,23 @@ export function classifyEnvError(message: string): string | null {
   if (/タイムアウト|timed out|\btimeout\b/i.test(message)) {
     return `CLI の応答がタイムアウトしました: ${message}`;
   }
-  if (/Operation not permitted|\bEPERM\b|sandbox/i.test(message)) {
+  if (/中断されました|aborted by user|\bAbortError\b/i.test(message)) {
+    return `CLI の実行が中断されました: ${message}`;
+  }
+  if (/Operation not permitted|\bEPERM\b|sandbox(?:ed|ing)?\s+(?:denied|restricted|blocked|error|violation)|seatbelt/i.test(message)) {
     return `サンドボックス・環境制限により実行できませんでした: ${message}`;
   }
   return null;
+}
+
+/** 例外や中断シグナルから環境要因の理由文を抽出する（プロトコル・判定 NG なら null） */
+export function envReasonOf(error: unknown, signal?: AbortSignal): string | null {
+  if (error instanceof ProbeEnvError) return error.message;
+  const msg = error instanceof Error ? error.message : String(error);
+  if (signal?.aborted) {
+    return msg.trim() ? `中断またはタイムアウトにより実行を打ち切りました: ${msg}` : "中断またはタイムアウトにより実行を打ち切りました";
+  }
+  return classifyEnvError(msg);
 }
 
 /** 検査項目一覧からケース結果を組み立てる */

@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { runAgyProbe } from "./agy";
 import { runClaudeProbe } from "./claude";
 import { runCodexProbe } from "./codex";
-import { buildJsonReport, classifyEnvError, exitCodeFor, formatReport } from "./report";
+import { buildJsonReport, envReasonOf, exitCodeFor, formatReport } from "./report";
 import { startProbeServer, type ProbeServer } from "./server";
 import {
   EXIT_ENV,
@@ -30,6 +30,8 @@ export interface ParsedProbeArgs {
 }
 
 const DEFAULT_TIMEOUT_MS = 120_000;
+const MAX_TIMER_MS = 2_147_483_647;
+const MAX_TIMEOUT_MS = Math.floor(MAX_TIMER_MS / 5);
 
 /** 使い方ヘルプ文字列 */
 export function probeUsageText(): string {
@@ -92,14 +94,18 @@ export function parseProbeArgs(argv: readonly string[]): ParsedProbeArgs {
       addTarget(targets, takeValue(flag, inline, argv[i + 1], () => { i++; }));
     } else if (flag === "--model") {
       const value = takeValue(flag, inline, argv[i + 1], () => { i++; });
-      model = value.trim() || null;
+      if (!value.trim()) throw new Error("--model には空でないモデル名を指定してください");
+      model = value.trim();
     } else if (flag === "--out") {
       const value = takeValue(flag, inline, argv[i + 1], () => { i++; });
-      out = value.trim() || null;
+      if (!value.trim()) throw new Error("--out には空でない出力パスを指定してください");
+      out = value.trim();
     } else if (flag === "--timeout") {
       const raw = takeValue(flag, inline, argv[i + 1], () => { i++; });
       const parsed = Number(raw);
-      if (!Number.isInteger(parsed) || parsed <= 0) throw new Error(`--timeout は正の整数（ミリ秒）で指定してください: ${raw}`);
+      if (!Number.isInteger(parsed) || parsed <= 0 || parsed > MAX_TIMEOUT_MS) {
+        throw new Error(`--timeout は 1 以上 ${MAX_TIMEOUT_MS} 以下の整数（ミリ秒）で指定してください: ${raw}`);
+      }
       timeoutMs = parsed;
     } else if (arg.startsWith("-")) {
       throw new Error(`不明なオプションです: ${arg}`);
@@ -139,8 +145,8 @@ export async function runProbeCli(
     return EXIT_OK;
   }
 
-  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "kickoff-mcp-probe-"));
-  const server = await (deps.startServer ?? startProbeServer)();
+  // macOS では os.tmpdir() が /var/folders になるため、実体パスへ揃えて起動する
+  const cwd = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "kickoff-mcp-probe-")));
   const controller = new AbortController();
   const onSignal = () => controller.abort();
   const useSignals = deps.registerSignals ?? true;
@@ -149,9 +155,11 @@ export async function runProbeCli(
     process.on("SIGTERM", onSignal);
   }
 
+  let server: ProbeServer | null = null;
   const runners = { ...DEFAULT_RUNNERS, ...deps.runners };
   const results: ProviderProbeResult[] = [];
   try {
+    server = await (deps.startServer ?? startProbeServer)();
     for (const target of args.targets) {
       if (controller.signal.aborted) {
         results.push({
@@ -183,7 +191,7 @@ export async function runProbeCli(
         results.push(res);
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
-        const envReason = classifyEnvError(msg);
+        const envReason = envReasonOf(e, targetController.signal);
         results.push({
           provider: target,
           testedVersion: "unknown",
@@ -208,20 +216,24 @@ export async function runProbeCli(
       }
     }
 
+    // --out 書き込み失敗時でも標準出力サマリーが欠けないよう先に表示する
+    writeStdout(formatReport(results, server.secrets));
     if (args.out) {
       const outPath = path.resolve(args.out);
       fs.mkdirSync(path.dirname(outPath), { recursive: true });
       fs.writeFileSync(outPath, buildJsonReport(results, server.secrets), "utf8");
     }
-    writeStdout(formatReport(results, server.secrets));
     return exitCodeFor(results);
   } finally {
     if (useSignals) {
       process.off("SIGINT", onSignal);
       process.off("SIGTERM", onSignal);
     }
-    await server.close();
-    fs.rmSync(cwd, { recursive: true, force: true });
+    try {
+      await server?.close();
+    } finally {
+      fs.rmSync(cwd, { recursive: true, force: true });
+    }
   }
 }
 

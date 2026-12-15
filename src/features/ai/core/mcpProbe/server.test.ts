@@ -54,14 +54,21 @@ test("仮サーバーは本番と同じ show_visual 印・visual_id を返し、
   assert.equal(visualCheck.ok, true, visualCheck.detail);
   assert.equal(visualCheck.visualId, "v-prb00001");
 
-  // onInvalidInput が CallToolRequestSchema 差し替え経路で呼ばれる
+  // onInvalidInput が CallToolRequestSchema 差し替え経路で呼ばれる（空や空白のみも捕捉する）
   const invalidRes = await coreClient.callTool({
     name: PROBE_SHOW_VISUAL,
     arguments: { kind: "mermaid", lead: "", code: "" },
   });
   assert.equal(invalidRes.isError, true);
   assert.match(firstText(invalidRes.content), /^show_visual の入力エラー:/);
-  assert.equal(server.invalidInputs.length, 1);
+
+  const blankRes = await coreClient.callTool({
+    name: PROBE_SHOW_VISUAL,
+    arguments: { kind: "mermaid", lead: "   ", code: " \n " },
+  });
+  assert.equal(blankRes.isError, true);
+  assert.match(firstText(blankRes.content), /^show_visual の入力エラー:/);
+  assert.equal(server.invalidInputs.length, 2);
   assert.equal(server.invalidInputs[0].tool, PROBE_SHOW_VISUAL);
 
   const noteRes = await coreClient.callTool({ name: PROBE_OPEN_NOTE, arguments: { path: "probe/a.md" } });
@@ -104,6 +111,27 @@ test("外部役サーバーの同名 open_note を分けて受けられ、不正
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
   });
   assert.equal(wrongRes.status, 401);
+
+  const wrongReverseRes = await fetch(server.externalEndpoint.url, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      ...server.coreEndpoint.headers,
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+  });
+  assert.equal(wrongReverseRes.status, 401);
+
+  const noAuthRes = await fetch(server.coreEndpoint.url, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+  });
+  assert.equal(noAuthRes.status, 401);
 
   server.clearRecords();
   assert.equal(server.calls.length, 0);

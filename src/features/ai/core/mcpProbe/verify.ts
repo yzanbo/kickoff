@@ -1,4 +1,5 @@
 // 3 AI で共有するプローブ用の指示文・最小実行パラメータ・tool_use / tool_result 検証
+import { claudeToolOf, isSubagentTool, toolKindOf } from "@shared/ai/claudeTools";
 import type { ApprovalReply } from "@shared/ai/approvals";
 import type { AgentEvent } from "@shared/ai/turnEvents";
 import type { PermissionMode } from "@shared/settings/types";
@@ -10,6 +11,7 @@ import {
   PROBE_MANUAL_TOOL,
   PROBE_OPEN_NOTE,
   PROBE_SHOW_VISUAL,
+  ProbeEnvError,
   checkVisualToolResult,
   type ProbeCaseStatus,
   type ProbeCheck,
@@ -71,11 +73,18 @@ export function verifyCoreAutoEvents(
   }
 
   const checks: ProbeCheck[] = [];
-  const misclassified = toolUses.filter((t) => t.name === "Bash" || t.name === "call_mcp_tool");
+  const allowedCoreTools = new Set([`mcp__${CORE_SERVER_NAME}__${PROBE_SHOW_VISUAL}`, `mcp__${CORE_SERVER_NAME}__${PROBE_OPEN_NOTE}`]);
+  const isMisclassifiedTool = (name: string): boolean => {
+    if (name === "call_mcp_tool") return true;
+    if (name.startsWith(`mcp__${CORE_SERVER_NAME}__`)) return !allowedCoreTools.has(name);
+    if (name === "Read" || name === "ToolSearch") return false;
+    return toolKindOf(name) !== null || claudeToolOf(name) !== null || isSubagentTool(name);
+  };
+  const misclassified = toolUses.filter((t) => isMisclassifiedTool(t.name));
   checks.push(
     misclassified.length === 0
-      ? { name: "no_misclassification", status: "ok", detail: "Bash や未展開 call_mcp_tool への誤分類なし" }
-      : { name: "no_misclassification", status: "fail", detail: `誤分類された tool_use があります: ${misclassified.map((t) => t.name).join(", ")}` },
+      ? { name: "no_misclassification", status: "ok", detail: "Bash・他組み込みツール・未展開 call_mcp_tool への誤分類なし" }
+      : { name: "no_misclassification", status: "fail", detail: `誤分類または期待外の tool_use があります: ${misclassified.map((t) => t.name).join(", ")}` },
   );
 
   const showUse = toolUses.find((t) => t.name === `mcp__${CORE_SERVER_NAME}__${PROBE_SHOW_VISUAL}`);
@@ -109,29 +118,41 @@ export function verifyCoreAutoEvents(
         },
   );
 
+  const showIdOk = Boolean(showUse && showUse.id.length > 0);
   const showResult = showUse ? toolResults.find((r) => r.tool_use_id === showUse.id) : undefined;
-  const visualCheck = showResult
-    ? checkVisualToolResult(showResult.content, showResult.is_error, showServerCall?.visualId)
-    : { ok: false, visualId: null, detail: "show_visual に対応する tool_result がありません" };
+  const showOrderOk = Boolean(showUse && showResult && events.indexOf(showUse) < events.indexOf(showResult));
+  const visualCheck = !showUse
+    ? { ok: false, visualId: null, detail: "show_visual の tool_use がありません" }
+    : !showIdOk
+      ? { ok: false, visualId: null, detail: "show_visual の tool_use.id が空です" }
+      : !showResult
+        ? { ok: false, visualId: null, detail: "show_visual に対応する tool_result がありません" }
+        : !showOrderOk
+          ? { ok: false, visualId: null, detail: "show_visual の tool_result が tool_use より前に記録されています" }
+          : checkVisualToolResult(showResult.content, showResult.is_error, showServerCall?.visualId);
   checks.push({ name: "show_visual_tool_result", status: visualCheck.ok ? "ok" : "fail", detail: visualCheck.detail });
 
   const openUse = toolUses.find((t) => t.name === `mcp__${CORE_SERVER_NAME}__${PROBE_OPEN_NOTE}`);
   const openInput = openUse && typeof openUse.input === "object" && openUse.input !== null ? (openUse.input as Record<string, unknown>) : null;
   const openServerCall = coreCalls.find((c) => c.tool === PROBE_OPEN_NOTE);
+  const openIdOk = Boolean(openUse && openUse.id.length > 0 && openUse.id !== showUse?.id);
   const openResult = openUse ? toolResults.find((r) => r.tool_use_id === openUse.id) : undefined;
+  const openOrderOk = Boolean(openUse && openResult && events.indexOf(openUse) < events.indexOf(openResult));
+  const openContentOk = Boolean(openResult && openResult.is_error === false && openResult.content.includes(EXPECTED_OPEN_NOTE.path));
   const openOk =
     Boolean(openUse) &&
+    openIdOk &&
+    openOrderOk &&
     openInput?.path === EXPECTED_OPEN_NOTE.path &&
     Boolean(openServerCall) &&
-    Boolean(openResult) &&
-    openResult?.is_error === false;
+    openContentOk;
   checks.push(
     openOk
       ? { name: "open_note_roundtrip", status: "ok", detail: `tool_use=${openUse!.name} と tool_result 正常終了を確認` }
       : {
           name: "open_note_roundtrip",
           status: "fail",
-          detail: `open_note の往復が不完全です（tool_use=${Boolean(openUse)}, serverCall=${Boolean(openServerCall)}, tool_result=${Boolean(openResult)}, is_error=${openResult?.is_error}）`,
+          detail: `open_note の往復が不完全です（tool_use=${Boolean(openUse)}, idOk=${openIdOk}, orderOk=${openOrderOk}, serverCall=${Boolean(openServerCall)}, tool_result=${Boolean(openResult)}, is_error=${openResult?.is_error}, contentOk=${openContentOk}）`,
         },
   );
 
@@ -189,7 +210,7 @@ export function minimalTurnParams(opts: {
 
 /** Promise をタイムアウトと AbortSignal の両方で打ち切れるように待機する */
 export function raceWithSignal<T>(promise: Promise<T>, signal: AbortSignal, timeoutMs: number, label: string): Promise<T> {
-  if (signal.aborted) return Promise.reject(new Error(`${label} が中断されました`));
+  if (signal.aborted) return Promise.reject(new ProbeEnvError(`${label} が中断されました`));
   return new Promise<T>((resolve, reject) => {
     let settled = false;
     const done = (fn: () => void) => {
@@ -199,8 +220,8 @@ export function raceWithSignal<T>(promise: Promise<T>, signal: AbortSignal, time
       signal.removeEventListener("abort", onAbort);
       fn();
     };
-    const onAbort = () => done(() => reject(new Error(`${label} が中断されました`)));
-    const timer = setTimeout(() => done(() => reject(new Error(`${label} がタイムアウトしました (${timeoutMs}ms)`))), timeoutMs);
+    const onAbort = () => done(() => reject(new ProbeEnvError(`${label} が中断されました`)));
+    const timer = setTimeout(() => done(() => reject(new ProbeEnvError(`${label} がタイムアウトしました (${timeoutMs}ms)`))), timeoutMs);
     signal.addEventListener("abort", onAbort, { once: true });
     promise.then(
       (v) => done(() => resolve(v)),

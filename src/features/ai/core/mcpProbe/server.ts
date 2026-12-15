@@ -52,9 +52,9 @@ export async function startProbeServer(): Promise<ProbeServer> {
         description: "返答の中に図を描く（プローブ用の仮実装）",
         shape: {
           kind: z.enum(["svg", "html", "mermaid"]),
-          code: z.string().min(1),
+          code: z.string().trim().min(1),
           title: z.string().optional(),
-          lead: z.string().min(1),
+          lead: z.string().trim().min(1),
         },
         // 本番の CallToolRequestSchema 差し替え経路を必ず通すため onInvalidInput を定義する
         onInvalidInput: (rawArgs, message) => {
@@ -115,7 +115,7 @@ export async function startProbeServer(): Promise<ProbeServer> {
       },
       {
         name: PROBE_EXT_PING,
-        description: "外部サーバーの疏通確認用ツール",
+        description: "外部サーバーの疎通確認用ツール",
         shape: { label: z.string().min(1) },
         handler: async (args) => {
           calls.push({ server: EXTERNAL_SERVER_NAME, tool: PROBE_EXT_PING, args, at: new Date().toISOString() });
