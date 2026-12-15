@@ -71,6 +71,11 @@
   - 再現は `CLAUDE_CODE_AUTO_COMPACT_WINDOW=100000 CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=40 KICKOFF_REMOTE_DEBUG=9333 npm run dev` で起動する（最小 100k、しきい値は `min(コンテキストウィンドウ × pct%, コンテキストウィンドウ - 13000)`）。`/tmp` の一時 Git フォルダに約 80KB のテキスト 2 つを置き、Haiku チャットで両方 Read させる。終わったら一時プロジェクト削除と開発版停止。
   - 圧縮が多いときは `~/.claude/projects/…/*.jsonl` の `compact_boundary` の `compactMetadata` と `attachment.type`（`hook_additional_context`・`instructions`・`tool_result`）を集計する（他アプリの `hook_success` は AI に送られない）。記録ファイル名はセッション ID と異なることがあるため `grep` で探す。
   - 3 AI に添えた文脈の重複確認：Claude は上記 `.jsonl` の `hook_additional_context`、Codex は `~/.codex/sessions` rollout の `role=user`、agy は `~/.gemini/antigravity-cli/conversations/<ID>.db` を `$TMPDIR` へ写して `steps.step_payload` を数え、protobuf の 2 箇所重複分を 2 で割る。
+- **MCP 実機疎通プローブ（`npm run probe:mcp`）**:
+  - Electron を起動せず `src/features/ai/core/mcpProbe/` が仮 HTTP MCP サーバー（`onInvalidInput` 経路付き `show_visual` 等）を立て、空の一時フォルダで本物の CLI / SDK（サブスク既定）を流す。砂場外（macOS 標準のターミナル等）で手動実行する（`npm test`・Git フック外）。
+  - 実行: `npm run probe:mcp`（全 3 AI）、個別は `npm run probe:mcp -- agy|codex|claude`。枠切れ回避・軽量モデル指定は `--model <モデル名>`、伏せ字済み JSON 保存は `--out <パス>`、1 ケースあたりの上限変更は `--timeout <ms>`（既定 `120000`）。
+  - 確認項目: ① コア自動許可（`show_visual` 複数引数・`open_note` の `tool_use` 抽出と誤分類なし、`tool_result` の `is_error: false`・`visual_id`・結果文面印の保持、承認カードなし）、② コア承認あり（`probe_manual` が自動通過せず停止）、③ 外部 MCP（同名 `open_note` がコア自動許可へ誤爆せず、通常・計画モードとも自動許可されないこと。`agy` は `seatbeltPolicy` 付き計画モードで `PLAN_MODE_DECLINED` 拒否）。
+  - 終了コード: `0` = 全 OK / `1` = プロトコル・判定 NG / `2` = 環境要因（未導入・未ログイン・利用枠切れ・ツール未呼び出し等）。
 
 ## 5. 砂場とワークツリーの操作上の注意
 
