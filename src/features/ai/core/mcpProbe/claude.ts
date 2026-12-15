@@ -152,7 +152,7 @@ async function runClaudeCase(
         finalResult = msg;
         if (msg.is_error) {
           const text = msg.subtype === "success" ? msg.result : msg.errors.join("\n");
-          if (isUsageLimitError(text)) {
+          if (isUsageLimitError(text) || Boolean(classifyEnvError(text))) {
             rateLimited = true;
             limitMessage = text;
           }

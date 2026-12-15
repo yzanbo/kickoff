@@ -61,7 +61,7 @@ export function exitCodeFor(results: readonly ProviderProbeResult[]): 0 | 1 | 2 
 /** 失敗メッセージが環境要因（未導入・未ログイン・利用枠切れ・タイムアウト・砂場制限等）かを判定し理由文を返す */
 export function classifyEnvError(message: string): string | null {
   if (!message.trim()) return null;
-  if (isUsageLimitError(message) || /usage.?limit|rate.?limit|usageLimitExceeded|\b429\b|quota.?exceeded|insufficient_quota/i.test(message)) {
+  if (isUsageLimitError(message) || /usage.?limit|hit your (?:\w+\s+)*limit|weekly limit|rate.?limit|usageLimitExceeded|\b429\b|quota.?exceeded|insufficient_quota/i.test(message)) {
     return `利用枠またはレート制限に達しました: ${message}`;
   }
   if (/\bENOENT\b|見つかりません|command not found|not installed/i.test(message)) {

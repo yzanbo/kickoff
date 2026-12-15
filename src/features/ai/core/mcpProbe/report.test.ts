@@ -86,6 +86,7 @@ test("combineStatuses / exitCodeFor / classifyEnvError は 0 / 1 / 2 を正し�
   assert.ok(classifyEnvError("spawn codex ENOENT")?.includes("見つかりません"));
   assert.ok(classifyEnvError("auth_required: please login")?.includes("未ログイン"));
   assert.ok(classifyEnvError("You have hit your limit for Claude")?.includes("利用枠"));
+  assert.ok(classifyEnvError("Claude Code returned an error result: You've hit your weekly limit · resets Dec 16 at 8pm (Asia/Tokyo)")?.includes("利用枠"));
   assert.ok(classifyEnvError("Operation not permitted")?.includes("サンドボックス"));
   assert.equal(classifyEnvError("unexpected schema mismatch"), null);
 });
