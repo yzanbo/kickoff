@@ -11,7 +11,7 @@ import { useForegroundProvider } from "./useForegroundProvider";
 import { ChatFontSizeButton } from "@/features/conversation/ui/display/ChatFontSizeButton";
 import { TextWidthToggle, useWideText } from "@/features/conversation/ui/display/TextWidthToggle";
 import { useAppSettings } from "@/foundation/ui/settings/appSettings";
-import { RestrictionNotice } from "./RestrictionNotice";
+import { RestrictionNotice } from "@/features/chat/ui";
 import { chatRestrictions } from "@shared/chat/restrictionNotice";
 import { useIsCommonProject } from "@/features/projects/ui";
 import { TabVisibleContext } from "@/features/panel/ui";

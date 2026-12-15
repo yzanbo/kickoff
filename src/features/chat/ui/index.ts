@@ -100,3 +100,5 @@ export { byActive, useChatsByProject, useChatsLoaded, useChatsValue } from "./st
 export type { ChatTitleEditor } from "./useChatRename";
 export { BusyNeighborsNotice } from "./workplace/BusyNeighborsNotice";
 export { useBusyNeighbors } from "./workplace/useBusyNeighbors";
+export { ChatRestrictionsControl, useChatRestrictionsControl } from "./restrictions/ChatRestrictionsControl";
+export { RestrictionNotice } from "./restrictions/RestrictionNotice";

@@ -8,7 +8,8 @@ import { chatComposerDraft, Composer, useSendKeyHints } from "@/features/compose
 import { useChatOptions } from "@/features/ai/ui";
 import { useChatSend } from "@/features/composer/ui";
 import { handBackFromOf } from "@/features/childChats/ui";
-import { addChat, ChatStateMark, useChatStates, useNoteChatOf } from "@/features/chat/ui";
+import { addChat, ChatRestrictionsControl, ChatStateMark, RestrictionNotice, useChatRestrictionsControl, useChatStates, useNoteChatOf } from "@/features/chat/ui";
+import { useIsCommonProject } from "@/features/projects/ui";
 import { useWideText } from "@/features/conversation/ui";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useOverflowLevel } from "@/foundation/ui/hooks/useOverflowCompact";
@@ -153,6 +154,8 @@ function NoteQuickComposer({
     provider: chat?.provider,
   });
   const busy = chat?.status === "running";
+  const common = useIsCommonProject(projectId);
+  const existingRestrictions = useChatRestrictionsControl({ chat, common, busy: Boolean(busy), permissionMode: options.permission });
   // プロジェクトの信頼の確かめ（信頼するか・増えた MCP を使うか決めるまで送れない）
   const trust = useTrustGate({ projectId, worktree: chat?.worktree_path ?? null, provider: options.provider, chatId: chat?.id });
   // 停止を押して、止まるのを待っている（止まったら戻す）
@@ -183,6 +186,8 @@ function NoteQuickComposer({
   };
   return (
     <div className="chat-composer">
+      {/* 制限の警告（.note-quick-queue より上に置き、NoteQuickChat.css の隣接セレクタを壊さない） */}
+      {existingRestrictions && <RestrictionNotice {...existingRestrictions.effective} onOpen={existingRestrictions.openPopover} noticeId={existingRestrictions.noticeId} />}
       {/* プロジェクトの信頼の確かめ（送信待ちと入力欄の 1 枚の枠を切らないよう、その上） */}
       {trust.confirm}
       {/* ノートのチャットの送信待ち（閉じている欄の中のチャットの画面がここに描く。入力欄とつなげて 1 枚の枠に見せる） */}
@@ -190,6 +195,8 @@ function NoteQuickComposer({
       <Composer
         place={{ projectId, worktree: chat?.worktree_path ?? null, chatId: chat?.id ?? null }}
         options={options}
+        restrictionControl={existingRestrictions && <ChatRestrictionsControl {...existingRestrictions.controlProps} />}
+        barFitKey={existingRestrictions?.barFitKey}
         // 作業中・止めている送信待ちがあるときは、送り方（いま / あとで）に合わせた案内と送信ボタンの説明（チャット欄と同じ）
         placeholder={busy || queued ? send.placeholder : hints ? `${ask}。${hints}` : ask}
         send={{

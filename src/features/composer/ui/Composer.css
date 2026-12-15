@@ -93,7 +93,7 @@
     padding: 0 6px;
   }
 
-  .composer-bar.fit-narrow .chat-options .option-menu:not(.model-menu) .option-label {
+  .composer-bar.fit-narrow .option-menu:not(.model-menu) .option-label {
     display: none;
   }
 

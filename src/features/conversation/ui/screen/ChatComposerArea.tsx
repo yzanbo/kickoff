@@ -12,7 +12,7 @@ import { PromptsChip } from "@/features/conversation/ui/promptList/PromptsChip";
 import { QueuedMessages, RestartResumeConfirm } from "@/features/queue/ui";
 import { TodoChip } from "@/features/conversation/ui/todo/TodoChip";
 import { childChatsApi, INHERIT_LABELS, inheritHelp, ChildCallNotice, ChildChatsChip, ChildCreatedNotice } from "@/features/childChats/ui";
-import { openCreatedChild, BusyNeighborsNotice, useBusyNeighbors, useChipsPortal } from "@/features/chat/ui";
+import { openCreatedChild, BusyNeighborsNotice, ChatRestrictionsControl, RestrictionNotice, useBusyNeighbors, useChatRestrictionsControl, useChipsPortal } from "@/features/chat/ui";
 import { ComposerHandBackChip } from "@/features/childChats/ui";
 import { chatSubagents, SubagentChip } from "@/features/subagents/ui";
 import { voiceReplies } from "@/features/composer/ui";
@@ -20,8 +20,6 @@ import { ProviderSwitchChip } from "@/features/providerSwitch/ui";
 import { useHeldEdit, HeldEditComposer } from "@/features/compact/ui";
 import { useIsCommonProject } from "@/features/projects/ui";
 import { useTrustGate } from "@/features/projectTrust/ui";
-import { RestrictionNotice } from "./RestrictionNotice";
-import { chatRestrictions } from "@shared/chat/restrictionNotice";
 
 /** 「子チャット（会話を引き継ぐ / 新しく始める）」の説明（始め方の説明は子チャットを作る画面の切り替えと同じ） */
 const childSendTitle = (inherit: boolean) =>
@@ -62,6 +60,7 @@ export function ChatComposerArea({
   const noteOrArchived = Boolean(chat.note_path) || chat.archived_at !== null;
   // 共通のチャットは編集先の制限がいつも入（コアの守り guard/turnParts.ts）なので、オフの知らせを出さない
   const common = useIsCommonProject(chat.project_id);
+  const restrictions = useChatRestrictionsControl({ chat, common, busy: busy || live.phase !== "idle", permissionMode: options.permission })!;
   const sendToChild = (inherit: boolean) => async ({ text, attachments }: OutgoingMessage) => {
     openCreatedChild(await childChatsApi("POST /api/chats/:chatId/children", { params: { chatId: chat.id }, body: { text, attachments, quote: null, inherit, event_id: null } }));
   };
@@ -121,13 +120,8 @@ export function ChatComposerArea({
       {!portal?.target && <span ref={onDock} className="composer-chips-dock" />}
     </div>
   );
-  // 制限の知らせとピルの列（外に描く先があればそこへ）
-  const aboveComposer = (
-    <>
-      <RestrictionNotice {...chatRestrictions(chat, common)} />
-      {chips}
-    </>
-  );
+  // 制限の警告（NoteQuickChat の 1 行バーへはポータルせず、チャット画面の入力欄上にだけ出す）
+  const notice = <RestrictionNotice {...restrictions.effective} onOpen={restrictions.openPopover} noticeId={restrictions.noticeId} />;
   // 起動したときの再開の確かめ: 送信待ちを聞いていれば送信待ちの上に、作業の途中で止まったことだけなら入力欄の上に出す
   const resume = live.restart_resume;
   const queuedList = <QueuedMessages queue={live.queue} busy={busy} childChats={!noteOrArchived} resume={resume?.queued ? resume : null} />;
@@ -140,8 +134,9 @@ export function ChatComposerArea({
         ピルに混ぜず、その上の 1 行に分ける（ピルの横に並べると、ピルの一つに見え、狭いと折り返してピルの間に入る）
       */}
       <BusyNeighborsNotice count={busyNeighbors} />
-      {/* チャット欄のすぐ上に、このチャットのサブエージェントなどをピルで並べる（外に描く先があればそこへ。一番下へ戻るボタンは流れの側に残す） */}
-      {portal?.target ? createPortal(aboveComposer, portal.target) : aboveComposer}
+      {/* チャット欄のすぐ上に、このチャットのサブエージェントなどをピルで並べる（外に描く先があればピルだけそこへ。警告はチャット画面側に残す） */}
+      {!portal?.target && notice}
+      {portal?.target ? createPortal(chips, portal.target) : chips}
       {/* 送信待ちの指示は入力欄のすぐ上（流れ → チャットの情報 → 次に送るもの → いま書いているもの の順。外に描く先があれば、そこの入力欄の上へ） */}
       {/* 作業の途中で止まったことだけを聞いているときの再開の確かめは、送信待ち・入力欄の上（送信待ちと入力欄の 1 枚の枠を切らない） */}
       {resume && !resume.queued && <RestartResumeConfirm chatId={chat.id} resume={resume} standalone />}
@@ -159,6 +154,8 @@ export function ChatComposerArea({
         options={options}
         // チャットの AI（どのチャットでもいつも出す。押すと Claude Code・Codex を切り替える）
         providerChip={<ProviderSwitchChip chat={chat} busy={busy} />}
+        restrictionControl={<ChatRestrictionsControl {...restrictions.controlProps} />}
+        barFitKey={restrictions.barFitKey}
         placeholder={send.placeholder}
         send={composerSend}
         // 入力欄に入れた子チャットからの依頼の出どころのチップ（送ると発言のチップになる）。その下に定型文の列（差し込み）
