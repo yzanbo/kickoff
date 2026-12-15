@@ -1,6 +1,6 @@
 // ACP の CLI ごとの違い（cursor/・gemini/ が決める。宣言だけ）
 import type { ApprovalContext } from "@/features/ai/core/permissionMode";
-import type { TodoSnapshotItem } from "@shared/ai/turnEvents";
+import type { TodoSnapshotItem, TodoUpdate } from "@shared/ai/turnEvents";
 import type { ProviderCallbacks, ProviderTurnParams } from "@/features/ai/core/providers/types";
 import type { ProviderId } from "@shared/settings/types";
 import type { UpdatableCli } from "@shared/ai/cliUpdates";
@@ -24,7 +24,7 @@ export interface AcpLogin {
 export interface AcpNotificationContext {
   sessionId: string | null;
   loading: boolean;
-  isSubagentToolCall(toolCallId: string): boolean;
+  emitTodos(update: TodoUpdate, toolCallId?: string): void;
   cb: ProviderCallbacks;
 }
 

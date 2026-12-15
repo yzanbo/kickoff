@@ -62,15 +62,17 @@ export function cursorNotification(method: string, params: unknown, ctx: AcpNoti
   if (method !== "cursor/update_todos" || ctx.loading || !ctx.sessionId) return;
   const p = asRecord(params);
   if (typeof p.sessionId === "string" && p.sessionId !== ctx.sessionId) return;
-  if (typeof p.toolCallId === "string" && ctx.isSubagentToolCall(p.toolCallId)) return;
   if (!Array.isArray(p.todos)) return;
+  const merge = Boolean(p.merge);
   const items = p.todos.map((raw) => {
     const t = asRecord(raw);
+    const hasStatus = t.status !== undefined && t.status !== null && t.status !== "";
     return {
       id: typeof t.id === "string" && t.id ? t.id : null,
       content: String(t.content ?? ""),
-      status: todoStatusOf(t.status),
+      ...(!merge || hasStatus ? { status: todoStatusOf(t.status) } : {}),
     };
   });
-  ctx.cb.todos?.({ session_id: ctx.sessionId, items, merge: Boolean(p.merge) });
+  const toolCallId = typeof p.toolCallId === "string" && p.toolCallId ? p.toolCallId : undefined;
+  ctx.emitTodos({ session_id: ctx.sessionId, items, merge }, toolCallId);
 }

@@ -1,5 +1,5 @@
 import fs from "node:fs/promises";
-import type { TodoSnapshotItem } from "@shared/ai/turnEvents";
+import type { TodoSnapshotItem, TodoUpdate } from "@shared/ai/turnEvents";
 import type { ProviderCallbacks } from "@/features/ai/core/providers/types";
 import { toolUse } from "@shared/ai/claudeTools";
 import type { StopReason, ToolCall } from "./protocol";
@@ -56,4 +56,29 @@ export async function emitPlan(cb: Pick<ProviderCallbacks, "emit">, plan: AcpPla
   const read = stat && stat.size <= MAX_PLAN_BYTES ? await fs.readFile(plan.path, "utf8").catch(() => null) : null;
   cb.emit({ type: "tool_use", id, ...toolUse.exitPlanMode(read ?? plan.content ?? "", plan.path) });
   cb.emit({ type: "tool_result", tool_use_id: id, content: "", is_error: false });
+}
+
+/**
+ * toolCallId 付き ToDo 通知を親の tool_call 観測まで保留し、サブエージェントの分なら破棄する
+ * （session/update と cursor/update_todos のどちらが先に届いても漏らさない）
+ */
+export interface PendingTodoState {
+  ownToolCalls: Set<string>;
+  foreignToolCalls: Set<string>;
+  pendingTodos: Map<string, TodoUpdate[]>;
+}
+
+export function emitOrQueueTodos(state: PendingTodoState, cb: Pick<ProviderCallbacks, "todos">, update: TodoUpdate, toolCallId?: string): void {
+  if (!toolCallId) {
+    cb.todos?.(update);
+    return;
+  }
+  if (state.foreignToolCalls.has(toolCallId)) return;
+  if (state.ownToolCalls.has(toolCallId)) {
+    cb.todos?.(update);
+    return;
+  }
+  const list = state.pendingTodos.get(toolCallId);
+  if (list) list.push(update);
+  else state.pendingTodos.set(toolCallId, [update]);
 }

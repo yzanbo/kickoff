@@ -97,4 +97,20 @@ test("nextTodoSnapshot: 空・空白の content は merge 後も除外し、上�
     ],
   });
   assert.deepEqual(merged, { items: [{ id: "long", content: clipped, status: "completed" }] });
+
+  // merge: true で status を省略した既存項目は元の状態を保ち、新規項目で省略されたときは pending にする
+  const keepStatus = nextTodoSnapshot(merged!, {
+    session_id: "s1",
+    merge: true,
+    items: [
+      { id: "long", content: "更新後の文" },
+      { id: "new-item", content: "追加項目" },
+    ],
+  });
+  assert.deepEqual(keepStatus, {
+    items: [
+      { id: "long", content: "更新後の文", status: "completed" },
+      { id: "new-item", content: "追加項目", status: "pending" },
+    ],
+  });
 });

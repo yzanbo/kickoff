@@ -67,7 +67,7 @@ function todoToolKind(name: string): TodoToolKind | null {
   if (name === "TodoWrite") return "claude";
   if (name === "update_steps" || name === "Run update_steps") return "agy";
   if (name === "update_todo") return "copilot";
-  if (name === "update_todos" || name.startsWith("Update TODOs")) return "cursor";
+  if (name === "update_todos" || name === "Update TODOs" || name.startsWith("Update TODOs:") || name.startsWith("Update TODOs ")) return "cursor";
   return null;
 }
 
@@ -94,9 +94,12 @@ function describeOtherTodos(name: string, input: Input): string | null {
     case "copilot":
       if (typeof input.todos === "string") return describeTodos(parseChecklistTodos(input.todos));
       return Array.isArray(input.todos) ? describeTodos(input.todos) : "";
-    case "cursor":
+    case "cursor": {
       if (Array.isArray(input.todos)) return describeTodos(input.todos, { merge: input.merge === true });
-      return typeof input.description === "string" && input.description !== name ? input.description : "";
+      const raw = typeof input.description === "string" && input.description !== name ? input.description : name;
+      const body = /^Update TODOs[: ]\s*(.*)$/.exec(raw)?.[1]?.trim();
+      return body !== undefined ? body : raw !== name && raw !== "Update TODOs" ? raw : "";
+    }
     default:
       return null;
   }

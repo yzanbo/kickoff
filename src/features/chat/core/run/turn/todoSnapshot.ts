@@ -1,5 +1,5 @@
-import { TODO_CONTENT_MAX, todoStatusOf } from "@shared/ai/todoStatus";
-import type { TodoSnapshotItem, TodoUpdate } from "@shared/ai/turnEvents";
+import { TODO_CONTENT_MAX, todoStatusOf, type TodoStatus } from "@shared/ai/todoStatus";
+import type { TodoSnapshotItem, TodoUpdate, TodoUpdateItem } from "@shared/ai/turnEvents";
 
 /** DB に残す直前の ToDo の写し */
 export interface StoredTodoSnapshot {
@@ -7,22 +7,25 @@ export interface StoredTodoSnapshot {
   explanation?: string;
 }
 
-/** プロバイダーから届いた項目を共通の 5 状態と id（空は null）・説明にそろえる */
-export function normalizeTodoItems(items: readonly TodoSnapshotItem[]): TodoSnapshotItem[] {
+type NormalizedTodoUpdateItem = Omit<TodoSnapshotItem, "status"> & { status?: TodoStatus };
+
+/** プロバイダーから届いた項目を共通の 5 状態（merge 時は省略保持のため未定を残す）・id（空は null）・文上限にそろえる */
+function normalizeUpdateItems(items: readonly TodoUpdateItem[]): NormalizedTodoUpdateItem[] {
   return items.map((item) => {
     const id = typeof item.id === "string" && item.id.trim() !== "" ? item.id : null;
     const description = typeof item.description === "string" ? item.description.trim() : "";
+    const status = item.status !== undefined ? todoStatusOf(item.status) : undefined;
     return {
       id,
       content: String(item.content ?? "").trim().slice(0, TODO_CONTENT_MAX),
-      status: todoStatusOf(item.status),
+      ...(status !== undefined ? { status } : {}),
       ...(description ? { description } : {}),
     };
   });
 }
 
 /** 変わった分だけ送る AI（Cursor の merge）のために、前の写しへ id（なければ文）で重ねる */
-export function mergeTodoItems(prev: readonly TodoSnapshotItem[], incoming: readonly TodoSnapshotItem[]): TodoSnapshotItem[] {
+function mergeTodoItems(prev: readonly TodoSnapshotItem[], incoming: readonly NormalizedTodoUpdateItem[]): TodoSnapshotItem[] {
   const next = prev.map((item) => ({ ...item }));
   for (const inc of incoming) {
     const index =
@@ -30,14 +33,21 @@ export function mergeTodoItems(prev: readonly TodoSnapshotItem[], incoming: read
         ? next.findIndex((p) => p.id === inc.id)
         : next.findIndex((p) => p.id === null && p.content === inc.content);
     if (index < 0) {
-      next.push(inc);
+      next.push({
+        id: inc.id,
+        content: inc.content,
+        status: inc.status ?? "pending",
+        ...(inc.description !== undefined ? { description: inc.description } : {}),
+      });
       continue;
     }
     const current = next[index];
+    const description = inc.description !== undefined ? inc.description : current.description;
     next[index] = {
-      ...inc,
+      id: inc.id,
       content: inc.content !== "" ? inc.content : current.content,
-      ...(inc.description !== undefined ? { description: inc.description } : current.description !== undefined ? { description: current.description } : {}),
+      status: inc.status ?? current.status,
+      ...(description !== undefined ? { description } : {}),
     };
   }
   return next;
@@ -61,8 +71,16 @@ export function sameTodoSnapshot(a: StoredTodoSnapshot, b: StoredTodoSnapshot): 
  * Copilot の todos_changed のたびに同じ一覧を読んでも索引が膨らまないようにする
  */
 export function nextTodoSnapshot(prev: StoredTodoSnapshot | undefined, update: TodoUpdate): StoredTodoSnapshot | null {
-  const normalized = normalizeTodoItems(update.items);
-  const items = (update.merge ? mergeTodoItems(prev?.items ?? [], normalized) : normalized).filter((item) => item.content !== "");
+  const normalized = normalizeUpdateItems(update.items);
+  const resolved = update.merge
+    ? mergeTodoItems(prev?.items ?? [], normalized)
+    : normalized.map((item): TodoSnapshotItem => ({
+        id: item.id,
+        content: item.content,
+        status: item.status ?? "pending",
+        ...(item.description !== undefined ? { description: item.description } : {}),
+      }));
+  const items = resolved.filter((item) => item.content !== "");
   const explanation = (update.merge && update.explanation === undefined ? prev?.explanation : update.explanation?.trim()) || undefined;
   const next: StoredTodoSnapshot = { items, ...(explanation ? { explanation } : {}) };
   if (prev === undefined && next.items.length === 0) return null;

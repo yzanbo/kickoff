@@ -94,7 +94,15 @@ export interface BackgroundState {
   replied: boolean;
 }
 
-/** プロバイダーが知らせる ToDo 一覧の 1 項目（コアが重ね・重複排除して todo_snapshot に残す） */
+/** プロバイダーが知らせる ToDo 一覧の 1 項目（コアが重ね・重複排除して todo_snapshot に残す。merge 時は status 省略可） */
+export interface TodoUpdateItem {
+  id: string | null;
+  content: string;
+  status?: TodoStatus;
+  description?: string;
+}
+
+/** DB の todo_snapshot に保存される確定済みの 1 項目（必ず 5 状態の status を持つ） */
 export interface TodoSnapshotItem {
   id: string | null;
   content: string;
@@ -105,7 +113,7 @@ export interface TodoSnapshotItem {
 /** プロバイダーからコアへ渡す ToDo 一覧の知らせ（AgentEvent には足さず、この形で渡す） */
 export interface TodoUpdate {
   session_id: string;
-  items: TodoSnapshotItem[];
+  items: TodoUpdateItem[];
   /** true なら同じ会話の直前の一覧に id（なければ文）で重ね、false・省略なら丸ごと置き換える */
   merge?: boolean;
   /** 計画全体の説明（Codex の turn/plan/updated など） */

@@ -12,7 +12,7 @@ import { answerPermission, isRejection } from "./permissions";
 import { promptLoop } from "./prompting";
 import type { RequestPermissionRequest, SessionConfigOption, SessionNotification, SessionResponse, SetConfigOptionResponse, StopReason } from "./protocol";
 import { createUpdateState, flushText, foreignUpdate, sessionUpdate } from "./updates";
-import { emitPlan, endSubagents } from "./delegation";
+import { emitOrQueueTodos, emitPlan, endSubagents } from "./delegation";
 import type { AcpCatalog } from "./catalog";
 import type { AcpLoginWatch } from "./auth";
 import { manualCompaction } from "./compact";
@@ -92,7 +92,7 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
 
   const onNotification = (method: string, raw: unknown) => {
     if (method !== "session/update") {
-      deps.spec.notification?.(method, raw, { sessionId, loading, isSubagentToolCall: (id) => state.foreignToolCalls.has(id), cb });
+      deps.spec.notification?.(method, raw, { sessionId, loading, emitTodos: (u, toolCallId) => emitOrQueueTodos(state, cb, u, toolCallId), cb });
       return;
     }
     const p = raw as SessionNotification;

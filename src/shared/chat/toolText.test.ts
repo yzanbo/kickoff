@@ -61,6 +61,10 @@ test("ToDo のツール: 追加・更新・一覧・確認を文にする", () =
     }),
     "ToDo: 3件を更新（完了 2・作業中 1）",
   );
+  // rawInput.todos がない Cursor の行はタイトルの後半を表示し、Update TODOs だけのときは ToDo のみにする
+  assert.equal(describeTool("Update TODOs: 2 items", { description: "Update TODOs: 2 items" }), "ToDo: 2 items");
+  assert.equal(describeTool("Update TODOs", { description: "Update TODOs" }), "ToDo");
+  assert.equal(describeTool("Update TODOsSomething", {}), "Update TODOsSomething");
 });
 
 test("ツール検索・スキル・計画・質問・Web・メッセージ", () => {
