@@ -4,7 +4,7 @@
 
 ## 地図
 - `core/service.ts`（HTTP を知らない手順）・`core/routes.ts`（取り決め `@shared/projects/contract.ts`）・登録先 `ProjectsApi`
-- `ui/page/`（プロジェクトの画面）・`ui/projectViews.ts`（拡張点 `projectViews`）・`ui/settings/`（外から開く `openProjectSettings`）・`ui/new/`・`ui/toolPanel/`・`ui/allViews/`（拡張点 `allViews`）
+- `ui/page/`（プロジェクトの画面）・`ui/projectViews.ts`（拡張点 `projectViews`）・`ui/settings/`（`openProjectSettings` と `ProjectEditDialog` の `onAppDialogCloseRequested("projectSettings")`）・`ui/new/`・`ui/toolPanel/`・`ui/allViews/`（拡張点 `allViews`）
 - `ProjectMark`（名前と並べるなら `ProjectMarkedName`）・`projectOrder.ts`・作成先 `projectTargets.ts`・⌘K の行 `paletteSources.ts`（設定の計算 `settingsRowsModel.ts`。ゴミ箱の中身 `trashPaletteSource.tsx` は画面を出す projects が持ち、頼み `trashItem` で行を光らせる。AI の探す・開くは `core/paletteItems.ts` で、見せないノートは除く）・最近開いたもの `recentRefs.ts`
 
 ## 決まり
@@ -16,13 +16,13 @@
 - 印の中身は `@shared/projects/icon.ts`、欄と切り抜きは `settings/icon/`。画像は表 `project_icons`（一覧に入れない。`core/icon.ts`）。
 - タグの整え方は `@shared/projects/tags.ts`、名前の変更・削除は `tagActions.ts`。
 - フォルダの被りは `folderOverlaps.ts`（ノートは `NoteOverlapNotice`）で出す。
-- `openNewProject(request)` で開く（作ったあとの処理は値で渡す）。プロジェクトがなければ先に `NoProjectsGuide`。
+- `openNewProject(request)` で開く（完了後の処理は値で渡す）。0 件なら先に `NoProjectsGuide`。
 - 上の機能の力は `ProjectsApi` に登録する（作業中か・ゴミ箱は chat、ノートのフォルダを動かせない間（`addFolderLock`）は meetingRecording、確かめの選択は notes（`addTrashChoice`・`projectTrashChoices`。値は行に持ち chat の `addProjectPurgeStep` へ）、フォルダ・設定の変更後は workplaceMove・github）。画面の拡張点: `projectGit`・`projectChats`・`projectGroups`・`newProjectAfters`。
 
 ## 落とし穴
 - タグの絞り込み（`useProjectTagFilter`）は一覧・ショートカット・要対応の数・⇧⌘A に効く。
 - もうないプロジェクト（`missing`）は中身を出さない。
-- プロジェクトの画面は `projectViews` に登録し（名前は `@shared/<機能>/viewNames.ts`）、どこも `ProjectViewHost` で描く（違いは `place`。右の欄は `chatSideView.ts`）。出すかは `canShowProjectView`。書きかけは `viewLeave.ts`。
+- プロジェクトの画面は `projectViews` に登録し（`@shared/<機能>/viewNames.ts`）、どこも `ProjectViewHost` で描く（違いは `place`。右の欄は `chatSideView.ts`）。出すかは `canShowProjectView`。書きかけは `viewLeave.ts`。
 - 中央はボード・チャットだけ（`ProjectViewSwitch`・キー `viewSwitchKeys.ts`。見出しの行はいつも出す）。ほかはツールパネル（`ui/toolPanel/AGENTS.md`）。
 - 「全」の画面は `allViewContributions` で登録（⌘K・離れる前の確かめも）、`AllViewHost` で描く。
 - テスト: `core/*.test.ts`（API は `routes.*`）・`ui/**/*.test.ts`。
