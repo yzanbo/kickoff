@@ -25,8 +25,8 @@ export interface StepDraftsController {
   hasInFlight(): boolean;
   /** 入力欄から 1 件追加する（送信中の二重追加を防ぎ、失敗したら入力欄へ文を戻す） */
   submit(kind: StepKind, send: (text: string) => Promise<boolean>): Promise<boolean>;
-  /** 実行・レビューの書きかけを順に保存する（送信中ならそれを待ち、成功した欄はクリア・失敗した欄は残す） */
-  saveAll(send: (kind: StepKind, text: string) => Promise<boolean>): Promise<boolean>;
+  /** 実行・レビューの書きかけを順に保存する（送信中ならそれを待ち、成功した欄はクリア・失敗した欄は残す。shouldContinue が false なら次の送信へ進まず中断する） */
+  saveAll(send: (kind: StepKind, text: string) => Promise<boolean>, options?: { shouldContinue?: () => boolean }): Promise<boolean>;
   /** 進行中の送信をすべて待つ（すべて成功なら true） */
   waitInFlight(): Promise<boolean>;
   /** 未送信の書きかけをすべて破棄する */
@@ -85,15 +85,18 @@ export function createStepDrafts(): StepDraftsController {
       return promise;
     },
 
-    async saveAll(send) {
+    async saveAll(send, options) {
+      const shouldContinue = options?.shouldContinue ?? (() => true);
       for (const kind of STEP_KINDS) {
+        if (!shouldContinue()) return false;
         const entry = entries[kind];
         if (entry.inFlight) {
           const ok = await entry.inFlight.promise;
-          if (!ok) return false;
+          if (!ok || !shouldContinue()) return false;
         }
         const text = entry.draft.trim();
         if (!text) continue;
+        if (!shouldContinue()) return false;
         // 確認からの保存中は入力を残し、成功した欄だけクリアする（失敗した入力は残す）
         const promise = send(kind, text).then(
           (ok) => {

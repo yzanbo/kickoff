@@ -87,12 +87,14 @@ function StepList({
         type="text"
         className="task-step-add"
         value={s.draft}
-        disabled={s.saving}
+        readOnly={s.saving}
+        aria-busy={s.saving || undefined}
         maxLength={TASK_TEXT_MAX}
         placeholder={texts.add}
         aria-label={kind === "run" ? "ステップを足す" : "レビューの観点を足す"}
         onChange={(e) => s.setDraft(e.target.value)}
         onKeyDown={(e) => {
+          if (s.saving) return;
           // 日本語入力の変換を決める Enter では足さない（matchKeyOf が合わせない）
           if (!matchKeyOf(e, fieldKeys.commit)) return;
           e.preventDefault();

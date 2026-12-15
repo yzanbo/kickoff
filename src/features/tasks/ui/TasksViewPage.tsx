@@ -56,19 +56,22 @@ export function TasksViewPage(props: ProjectViewContext) {
           return picked?.value ?? null;
         },
         saveDrafts: () =>
-          stepDrafts.saveAll(async (kind, text) => {
-            try {
-              const next = await tasksApi("POST /api/projects/:projectId/tasks/:number/steps", {
-                params: { projectId: intent.projectId, number: intent.fromTask },
-                body: { text, kind },
-              });
-              putTaskDetail(intent.projectId, next);
-              return true;
-            } catch (e: unknown) {
-              void failedStepSave(e);
-              return false;
-            }
-          }),
+          stepDrafts.saveAll(
+            async (kind, text) => {
+              try {
+                const next = await tasksApi("POST /api/projects/:projectId/tasks/:number/steps", {
+                  params: { projectId: intent.projectId, number: intent.fromTask },
+                  body: { text, kind },
+                });
+                putTaskDetail(intent.projectId, next);
+                return true;
+              } catch (e: unknown) {
+                void failedStepSave(e);
+                return false;
+              }
+            },
+            { shouldContinue: () => !signal.aborted && isValid() },
+          ),
         waitInFlight: () => stepDrafts.waitInFlight(),
         discardDrafts: () => stepDrafts.discardAll(),
         switchTo: setOpen,

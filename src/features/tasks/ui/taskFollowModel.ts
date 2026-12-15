@@ -186,9 +186,9 @@ export async function runTaskFollowIntent(
   }
 
   const saved = await deps.saveDrafts();
-  if (!saved) return "failed";
-  // 保存中に対象が変わった場合は、古い行き先へ切り替えない
+  // 保存中に対象が変わった場合は、中断による false でも失敗ではなく stale として扱い古い行き先へ切り替えない
   if (signal.aborted || !deps.isValid()) return "stale";
+  if (!saved) return "failed";
   deps.switchTo(intent.toTask);
   return "switched";
 }
