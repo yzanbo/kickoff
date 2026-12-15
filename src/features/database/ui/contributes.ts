@@ -5,8 +5,6 @@ import { toolRowViews, type ToolRowProps } from "@/features/conversation/ui";
 import { lazyPart } from "@/foundation/ui/points";
 import { allViewContributions, toolViewContributions } from "@/features/projects/ui";
 import { databaseView } from "@/features/database/ui/client/projectViews";
-import { popoutKinds } from "@/foundation/ui/navigation/popout";
-import { databasePopout } from "@/features/database/ui/client/popoutKinds";
 import { appHosts } from "@/foundation/ui/shell/points";
 import { dbUnlockHost } from "@/features/database/ui/connection/appHosts";
 import { openTargets } from "@/foundation/ui/navigation/open";
@@ -25,7 +23,6 @@ import { aiOpenedSqlRecent } from "./dbPaletteModel";
 
 export const contributes = [
   ...toolViewContributions(databaseView),
-  popoutKinds.item(databasePopout),
   // チャットの AI が DB に流した SQL: 開くと全文と「SQL のタブで開く」（結果の文も下に出す）。承認カードは SQL を全文 SQL の色で
   toolRowViews.item({
     match: (name, input) => name === AI_DB_QUERY_TOOL && typeof input.sql === "string",

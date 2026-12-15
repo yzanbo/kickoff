@@ -14,7 +14,7 @@ const install = () =>
   useTestContributions(
     [
       view("files", { followsWorkplace: true }),
-      view("db", { followsWorkplace: true, chatSide: { hint: (where) => `DB（${where}）`, popout: (at, where) => ({ route: { kind: "database", ...at }, title: `DB — ${where}` }) } }),
+      view("db", { followsWorkplace: true, chatSide: { hint: (where) => `DB（${where}）`, popout: (at, where) => ({ route: { kind: "changes", ...at }, title: `DB — ${where}` }) } }),
       view("trash"),
     ].map((v) => projectViews.item(v)),
   );
@@ -28,7 +28,7 @@ test("右の欄のプロジェクトの画面のタブ: 画面ごとに欄に 1 
   assert.equal(projectViewTabKind.popout?.(files, "agents:1"), undefined);
   const db = projectViewTab({ chatId: 1, projectId: 2, view: "db" });
   assert.equal(projectViewTabKind.hint?.(db), "DB（本体）");
-  assert.deepEqual(projectViewTabKind.popout?.(db, "agents:1"), { route: { kind: "database", chatId: 1, projectId: 2 }, title: "DB — 本体" });
+  assert.deepEqual(projectViewTabKind.popout?.(db, "agents:1"), { route: { kind: "changes", chatId: 1, projectId: 2 }, title: "DB — 本体" });
 });
 
 test("作業場所を移したら、作業場所に付く画面だけ新しい作業場所へ付け替える", () => {

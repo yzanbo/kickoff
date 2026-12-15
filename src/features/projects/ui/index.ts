@@ -19,7 +19,6 @@ export { noteOverlapLines } from "./folderOverlaps";
 export { ProjectMark, ProjectMarkedName } from "./ProjectMark";
 export { ProjectIcon } from "./ProjectIconView";
 export { useProjectHue } from "./projectColor";
-export { projectViewTab } from "./chatSideView";
 export { viewWindowScope } from "./toolPanel/viewWindow";
 export { canShowProjectView, projectViewOf, projectViews } from "./projectViews";
 export { projectHeaderStats, type ProjectHeaderStat } from "./projectHeaderStats";

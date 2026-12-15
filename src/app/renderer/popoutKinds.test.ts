@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterAll, test, vi } from "vitest";
-import { parsePopout, popoutKey, popoutKinds, popoutPath, type PopoutRoute } from "@/foundation/ui/navigation/popout";
+import { parsePopout, popoutKey, popoutKindOf, popoutKinds, popoutPath, type PopoutRoute } from "@/foundation/ui/navigation/popout";
 import { useTestContributions } from "@/foundation/ui/testing/contributions";
 import { registryContributions } from "./registry";
 
@@ -9,19 +9,18 @@ vi.mock("@/features/github/ui/GitHubHtml", () => ({ GitHubHtml: () => null })); 
 // 全部の機能の部品を読み込むので、同じプロセスで続けて流れるファイルのモック（vi.mock）が効くよう、読み込んだものを捨てる
 afterAll(() => vi.resetModules());
 
-/** 12 種の行き先と、表にする前の popoutPath が作っていた URL（同じものは同じ文字になり、メインプロセスが同じウィンドウを前に出すので変えない） */
+/** 11 種の行き先と、表にする前の popoutPath が作っていた URL（同じものは同じ文字になり、メインプロセスが同じウィンドウを前に出すので変えない） */
 const ROUTES: [PopoutRoute, string][] = [
     [{ kind: "changes", chatId: 3, projectId: 1 }, "/popout/changes?chat=3&project=1"],
+    [{ kind: "changes", chatId: 3, projectId: 1, noDock: 1 }, "/popout/changes?chat=3&project=1&noDock=1"],
     [{ kind: "changes", chatId: 3, projectId: 1, worktree: "/tmp/wt a", focus: "src/a.ts" }, "/popout/changes?chat=3&project=1&worktree=%2Ftmp%2Fwt+a&focus=src%2Fa.ts"],
     [{ kind: "file", chatId: 3, projectId: 1, path: "src/a b.ts", line: 12 }, "/popout/file?chat=3&project=1&path=src%2Fa+b.ts&line=12"],
-    [{ kind: "file", chatId: 3, projectId: 1, worktree: "/tmp/wt", path: "README.md" }, "/popout/file?chat=3&project=1&worktree=%2Ftmp%2Fwt&path=README.md"],
+    [{ kind: "file", chatId: 3, projectId: 1, worktree: "/tmp/wt", path: "README.md", noDock: 1 }, "/popout/file?chat=3&project=1&worktree=%2Ftmp%2Fwt&path=README.md&noDock=1"],
     [{ kind: "subagent", chatId: 3, agentKey: "toolu_01" }, "/popout/subagent?chat=3&agent=toolu_01"],
     [{ kind: "chat", chatId: 7 }, "/popout/chat?chat=7"],
     [{ kind: "note", projectId: 2, path: "設計/ノート 1.md" }, "/popout/note?project=2&path=%E8%A8%AD%E8%A8%88%2F%E3%83%8E%E3%83%BC%E3%83%88+1.md"],
     [{ kind: "note", projectId: 2, path: "設計/ノート 1.md", chatId: 5 }, "/popout/note?project=2&path=%E8%A8%AD%E8%A8%88%2F%E3%83%8E%E3%83%BC%E3%83%88+1.md&chat=5"],
     [{ kind: "docs", projectId: 4 }, "/popout/docs?project=4"],
-    [{ kind: "database", chatId: 3, projectId: 1 }, "/popout/database?chat=3&project=1"],
-    [{ kind: "database", chatId: 3, projectId: 1, worktree: "/tmp/wt" }, "/popout/database?chat=3&project=1&worktree=%2Ftmp%2Fwt"],
     [{ kind: "sidebar" }, "/popout/sidebar"],
     [{ kind: "side" }, "/popout/side"],
     [{ kind: "view", projectId: 6, view: "files" }, "/popout/view?project=6&view=files"],
@@ -33,7 +32,7 @@ const ROUTES: [PopoutRoute, string][] = [
     [{ kind: "terminal", panel: "bottom:1", key: "term:2", cwd: "/repo", label: "p1", projectId: 1, command: "docker compose exec web sh", title: "web", env: { A: "1" } }, "/popout/terminal?panel=bottom%3A1&key=term%3A2&project=1&cwd=%2Frepo&label=p1&command=docker+compose+exec+web+sh&title=web&env=%7B%22A%22%3A%221%22%7D"],
 ];
 
-test("popoutPath / parsePopout: 12 種を表にする前と同じ URL にし、読み戻すと同じ行き先", () => {
+test("popoutPath / parsePopout: 11 種を表にする前と同じ URL にし、読み戻すと同じ行き先", () => {
   useTestContributions(registryContributions());
   for (const [route, path] of ROUTES) {
     assert.equal(popoutPath(route), path);
@@ -64,10 +63,22 @@ test("popoutKey: 変更は移るファイルによらず同じウィンドウ（
   assert.equal(popoutKey({ kind: "file", chatId: 3, projectId: 1, path: "a.ts", line: 2 }), "/popout/file?chat=3&project=1&path=a.ts&line=2");
 });
 
-test("別ウィンドウの種類: 12 種を持ち主が 1 つずつ登録し、どれも名前と中身を持つ。戻し方のないのはツールパネル（欄ごと戻す）だけ", () => {
+test("別ウィンドウの種類: 11 種を持ち主が 1 つずつ登録し、どれも名前と中身を持つ。戻し方のないのはツールパネル（欄ごと戻す）だけ", () => {
   useTestContributions(registryContributions());
   const kinds = popoutKinds.items();
   assert.deepEqual(kinds.map((k) => k.kind).sort(), [...new Set(ROUTES.map(([r]) => r.kind))].sort());
   assert.equal(new Set(kinds.map((k) => k.label)).size, kinds.length);
   assert.deepEqual(kinds.filter((k) => !k.dock).map((k) => k.kind), ["side"]);
+});
+
+test("file・changes の別ウィンドウ: ツールパネルに戻す名前を持ち、noDock: 1（共通のチャット）では戻せない", () => {
+  useTestContributions(registryContributions());
+  const file = popoutKindOf("file")!;
+  const changes = popoutKindOf("changes")!;
+  assert.equal(file.dockLabel?.({ kind: "file", chatId: 1, projectId: 2, path: "a.ts" }).label, "ツールパネルに戻す");
+  assert.equal(changes.dockLabel?.({ kind: "changes", chatId: 1, projectId: 2 }).label, "ツールパネルに戻す");
+  assert.equal(file.canDock?.({ kind: "file", chatId: 1, projectId: 2, path: "a.ts" }), true);
+  assert.equal(file.canDock?.({ kind: "file", chatId: 1, projectId: 2, path: "a.ts", noDock: 1 }), false);
+  assert.equal(changes.canDock?.({ kind: "changes", chatId: 1, projectId: 2 }), true);
+  assert.equal(changes.canDock?.({ kind: "changes", chatId: 1, projectId: 2, noDock: 1 }), false);
 });

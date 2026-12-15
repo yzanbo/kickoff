@@ -16,7 +16,6 @@ export const databaseView: ProjectViewDef = {
   chatSide: {
     hint: (where) => `DB クライアント（SQLite は${where}のファイル）`,
     bare: true,
-    popout: (at, where) => ({ route: { kind: "database", ...at }, title: `DB — ${where}` }),
   },
   Page: DatabaseViewPage,
 };

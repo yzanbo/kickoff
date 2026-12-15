@@ -1,6 +1,6 @@
-// 別ウィンドウ（チャットの画面の右の欄の変更・ファイル・サブエージェント・子チャット・ノート・DB クライアント、左のサイドバー、
-// 右端のチャット欄とそのブラウザ・ターミナルのタブを、メインのウィンドウの外に出して見る）の行き先。
-// 種類は持ち主の機能が ui/popoutKinds.ts で PopoutParamsMap に足し、URL の項目の表を popoutKinds に入れる
+/** 別ウィンドウ（チャットの画面のファイル・変更・サブエージェント・子チャット・ノート、左のサイドバー、
+// 右端のチャット欄・ツールパネルとその中の画面・ブラウザ・ターミナルのタブを、メインのウィンドウの外に出して見る）の行き先。
+// 種類は持ち主の機能が ui/popoutKinds.ts で PopoutParamsMap に足し、URL の項目の表を popoutKinds に入れる */
 import type { ComponentType } from "react";
 import { definePoint } from "@/foundation/ui/points";
 import { realTimers, type Timers } from "@shared/foundation/time";
@@ -49,6 +49,8 @@ export interface PopoutKind<K extends PopoutKindId = PopoutKindId> {
   BarTools?: ComponentType<{ route: RouteOf<K> }>;
   /** 「戻す」ボタンの名前と説明（なければ「右の欄に戻す」） */
   dockLabel?(route: RouteOf<K>): PopoutDockLabel;
+  /** 「戻す」ボタンを出せるか（省略時は出す。共通のチャットから開いたファイル・変更の別ウィンドウは false） */
+  canDock?(route: RouteOf<K>): boolean;
   /** 「戻す」を押したとき（別ウィンドウで呼ぶ。なければ beforeDock のあと dockAndClose） */
   returnSelf?(route: RouteOf<K>): void;
   /** dockAndClose の前に別ウィンドウでする（ノートの書きかけを残す） */

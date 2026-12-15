@@ -84,8 +84,9 @@ export function fileLinksFor({
       "changes",
       focus ? { kind: "change", path: focus, ...(worktree ? { worktree } : {}) } : worktree ? { kind: "workplace", worktree } : null,
     );
-  const openFileWindow = (ref: FileRef) => openPopout({ kind: "file", chatId, ...place, ...ref }, ref.path);
-  const openChangesWindow = (focus?: string) => openPopout({ kind: "changes", chatId, ...place, ...(focus ? { focus } : {}) }, changesWindowTitle(worktree));
+  const noDock = common ? { noDock: 1 } : {};
+  const openFileWindow = (ref: FileRef) => openPopout({ kind: "file", chatId, ...place, ...ref, ...noDock }, ref.path);
+  const openChangesWindow = (focus?: string) => openPopout({ kind: "changes", chatId, ...place, ...noDock, ...(focus ? { focus } : {}) }, changesWindowTitle(worktree));
   const openInWindow = canWindow ? (ref: FileRef) => openFileRef(ref, place, { file: openFileWindow, changes: openChangesWindow }) : null;
   const openChanges = (focus?: string) => {
     if (at === "window") openChangesWindow(focus);

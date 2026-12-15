@@ -80,9 +80,7 @@ export function collectPopoutView(route: PopoutRoute): UserView {
         ? editorView(route.projectId, route.path, route.worktree ?? null, route.line)
         : route.kind === "changes"
           ? { kind: "changes", worktree: route.worktree ?? null, focus: route.focus ?? null, project_id: route.projectId }
-          : route.kind === "database"
-            ? projectViewTab("db", { projectId: route.projectId, surface: `chat-${route.chatId}` }, "DB")
-            : route.kind === "sidebar"
+          : route.kind === "sidebar"
               ? { kind: "page", label: "サイドバー" }
               : route.kind === "side"
                 ? { kind: "page", label: "チャット欄" }

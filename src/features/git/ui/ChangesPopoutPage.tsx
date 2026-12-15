@@ -22,7 +22,7 @@ export function ChangesPopoutPage({ route }: { route: Extract<PopoutRoute, { kin
     [route],
   );
   return (
-    <PopoutFilesFrame chatId={route.chatId} projectId={route.projectId} worktree={route.worktree}>
+    <PopoutFilesFrame chatId={route.chatId} projectId={route.projectId} worktree={route.worktree} noDock={route.noDock}>
       <SideChanges projectId={route.projectId} worktree={route.worktree} focus={focus.path} focusAt={focus.at} />
     </PopoutFilesFrame>
   );

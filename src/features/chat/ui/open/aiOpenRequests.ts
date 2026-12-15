@@ -32,15 +32,17 @@ function openWorkFile(request: Extract<OpenViewRequest, { kind: "file" | "diff" 
   const root = rootChatOf(from, (id) => knownChat(id));
   const target = { projectId: request.project_id, ...(request.worktree ? { worktree: request.worktree } : {}) };
   const name = (request.path ?? "変更").split("/").pop();
+  const common = isCommonProjectId(request.project_id);
+  const noDock = common ? { noDock: 1 } : {};
   const openWindow = () => {
     if (request.kind === "file") {
-      openPopout({ kind: "file", chatId: root.id, ...target, path: request.path, ...(request.line ? { line: request.line } : {}) }, `${name} — ファイル`);
+      openPopout({ kind: "file", chatId: root.id, ...target, path: request.path, ...(request.line ? { line: request.line } : {}), ...noDock }, `${name} — ファイル`);
       return;
     }
-    openPopout({ kind: "changes", chatId: root.id, ...target, ...(request.path ? { focus: request.path } : {}) }, "変更");
+    openPopout({ kind: "changes", chatId: root.id, ...target, ...noDock, ...(request.path ? { focus: request.path } : {}) }, "変更");
   };
   // 共通のチャットにはファイル・変更の画面がないので、設定・place によらず別ウィンドウ（開けなければ何もしない）
-  if (isCommonProjectId(request.project_id)) {
+  if (common) {
     if (canPopout()) openWindow();
     return;
   }

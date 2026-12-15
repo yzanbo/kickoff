@@ -16,7 +16,6 @@ import { storage } from "@/features/database/ui/storage";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { useDbConnections } from "@/features/database/ui/state/connectionsStore";
 import { SideNote } from "@/features/notes/ui";
-import { PopOutTabButton } from "@/features/panel/ui";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { EmptyState } from "@/foundation/ui/kit/EmptyState";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
@@ -241,8 +240,6 @@ export function DatabaseClient({ projectId, surface, worktree, inside, shown = f
             connectionOf={(id) => byId.get(id)}
             surfaceKey={surfaceKey}
             start={!listShown && <IconButton icon={PanelLeftOpen} label={inside === undefined ? "接続の一覧を表示" : "テーブルの一覧を表示"} onClick={() => (overlayList ? setOverlay(true) : setHidden(false))} />}
-            // 右の欄では「別ウィンドウで開く」（ほかのタブの中身と同じく右端）
-            end={<PopOutTabButton />}
             onPin={(key) => update((s) => keepTab(s, key))}
             onClose={(t) => void closeDbTab(t)}
           />
