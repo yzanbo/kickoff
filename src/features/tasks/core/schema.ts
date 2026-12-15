@@ -1,5 +1,6 @@
 import { NOW } from "@/foundation/core/db/db";
 import { col, table } from "@/foundation/core/db/table";
+import type { FindingEntryKind, FindingStatus, ReviewStatus, ReviewWorkplaceKind } from "@shared/tasks/reviews";
 import type { StepKind } from "@shared/tasks/steps";
 import type { Actor, CandidateEventDetail, CandidateState, ProposalPayload, ProposalStatus, TaskEventDetail, TaskRefKind } from "@shared/tasks/types";
 import type { TaskState } from "@shared/chat/chatTask";
@@ -156,6 +157,99 @@ ALTER TABLE task_steps ADD COLUMN round INTEGER NOT NULL DEFAULT 1 CHECK (round 
 ALTER TABLE task_steps ADD COLUMN kind TEXT NOT NULL DEFAULT 'run';
 `;
 
+/**
+ * レビューの回・指摘・経緯と修正後の再レビュー要否を足した（v21）。
+ * 既存の task_events の reviewing → confirming から完了したレビューの回を引き継ぎ（指摘数と作業場所は NULL）、
+ * 移行時点でレビュー中のタスクには進行中の回を 1 つ作る（完了回数は増やさない）
+ */
+export const TASKS_SCHEMA_V21 = `
+ALTER TABLE tasks ADD COLUMN needs_re_review INTEGER NOT NULL DEFAULT 0 CHECK (needs_re_review IN (0, 1));
+CREATE TABLE task_reviews (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  review_number INTEGER NOT NULL CHECK (review_number >= 1),
+  impl_round INTEGER NOT NULL CHECK (impl_round >= 1),
+  status TEXT NOT NULL,
+  workplace_kind TEXT,
+  worktree_path TEXT CHECK (worktree_path <> ''),
+  finding_count INTEGER CHECK (finding_count >= 0),
+  started_at TEXT NOT NULL DEFAULT (${NOW}),
+  completed_at TEXT,
+  UNIQUE (task_id, review_number),
+  CHECK (workplace_kind IS NOT 'worktree' OR worktree_path IS NOT NULL),
+  CHECK (workplace_kind IS 'worktree' OR worktree_path IS NULL)
+) STRICT;
+CREATE INDEX idx_task_reviews_task ON task_reviews(task_id, review_number);
+CREATE TABLE task_review_findings (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  first_review_id INTEGER REFERENCES task_reviews(id) ON DELETE SET NULL,
+  title TEXT NOT NULL CHECK (title <> ''),
+  body TEXT NOT NULL DEFAULT '',
+  evidence TEXT CHECK (evidence <> ''),
+  status TEXT NOT NULL DEFAULT 'open',
+  resolution TEXT CHECK (resolution <> ''),
+  selected_for_fix INTEGER NOT NULL DEFAULT 0 CHECK (selected_for_fix IN (0, 1)),
+  created_by TEXT NOT NULL,
+  updated_by TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (${NOW}),
+  updated_at TEXT NOT NULL DEFAULT (${NOW})
+) STRICT;
+CREATE INDEX idx_task_review_findings_task ON task_review_findings(task_id, id);
+CREATE TABLE task_review_finding_entries (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  finding_id INTEGER NOT NULL REFERENCES task_review_findings(id) ON DELETE CASCADE,
+  review_id INTEGER REFERENCES task_reviews(id) ON DELETE SET NULL,
+  kind TEXT NOT NULL,
+  note TEXT CHECK (note <> ''),
+  actor TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (${NOW})
+) STRICT;
+CREATE INDEX idx_task_review_finding_entries_finding ON task_review_finding_entries(finding_id, id);
+CREATE INDEX idx_task_review_finding_entries_review ON task_review_finding_entries(review_id, id);
+INSERT INTO task_reviews (task_id, review_number, impl_round, status, workplace_kind, worktree_path, finding_count, started_at, completed_at)
+SELECT
+  e.task_id,
+  ROW_NUMBER() OVER (PARTITION BY e.task_id ORDER BY e.id),
+  MIN(
+    t.round,
+    1 + (
+      SELECT COUNT(*) FROM task_events e2
+      WHERE e2.task_id = e.task_id
+        AND e2.id < e.id
+        AND e2.kind = 'state'
+        AND json_extract(e2.detail, '$.to') = 'considering'
+        AND json_extract(e2.detail, '$.from') <> 'cancelled'
+    )
+  ),
+  'completed',
+  NULL,
+  NULL,
+  NULL,
+  e.created_at,
+  e.created_at
+FROM task_events e
+JOIN tasks t ON t.id = e.task_id
+WHERE e.kind = 'state'
+  AND json_extract(e.detail, '$.from') = 'reviewing'
+  AND json_extract(e.detail, '$.to') = 'confirming'
+ORDER BY e.task_id, e.id;
+INSERT INTO task_reviews (task_id, review_number, impl_round, status, workplace_kind, worktree_path, finding_count, started_at, completed_at)
+SELECT
+  t.id,
+  COALESCE((SELECT MAX(r.review_number) FROM task_reviews r WHERE r.task_id = t.id), 0) + 1,
+  t.round,
+  'in_progress',
+  NULL,
+  NULL,
+  NULL,
+  t.state_changed_at,
+  NULL
+FROM tasks t
+WHERE t.state = 'reviewing';
+`;
+
 /** タスク（番号はプロジェクトの中で 1 つ。名前は持たない） */
 export const tasksTable = table(
   "tasks",
@@ -168,6 +262,7 @@ export const tasksTable = table(
     cancel_reason: col.text().nullable(),
     steps_confirmed_at: col.time().nullable(),
     round: col.int(),
+    needs_re_review: col.bool(),
     state_changed_at: col.time(),
     created_at: col.time(),
     updated_at: col.time(),
@@ -248,6 +343,61 @@ export const candidateEventsTable = table(
     kind: col.text<CandidateEventDetail["kind"]>(),
     actor: col.text<Actor>(),
     detail: col.json<Record<string, unknown>>(),
+    created_at: col.time(),
+  },
+  { order: "id" },
+);
+
+/** レビューの回（タスクごとに 1 から連番） */
+export const taskReviewsTable = table(
+  "task_reviews",
+  {
+    id: col.int(),
+    task_id: col.int(),
+    review_number: col.int(),
+    impl_round: col.int(),
+    status: col.text<ReviewStatus>(),
+    workplace_kind: col.text<ReviewWorkplaceKind>().nullable(),
+    worktree_path: col.text().nullable(),
+    finding_count: col.int().nullable(),
+    started_at: col.time(),
+    completed_at: col.time().nullable(),
+  },
+  { order: "review_number, id" },
+);
+
+/** レビュー指摘（タスクに属する問題 1 件） */
+export const taskReviewFindingsTable = table(
+  "task_review_findings",
+  {
+    id: col.int(),
+    task_id: col.int(),
+    first_review_id: col.int().nullable(),
+    title: col.text(),
+    body: col.text(),
+    evidence: col.text().nullable(),
+    status: col.text<FindingStatus>(),
+    resolution: col.text().nullable(),
+    selected_for_fix: col.bool(),
+    created_by: col.text<Actor>(),
+    updated_by: col.text<Actor>(),
+    created_at: col.time(),
+    updated_at: col.time(),
+  },
+  { order: "id", touch: "updated_at" },
+);
+
+/** レビュー指摘の経緯と各回での報告（古い順） */
+export const taskReviewFindingEntriesTable = table(
+  "task_review_finding_entries",
+  {
+    id: col.int(),
+    task_id: col.int(),
+    finding_id: col.int(),
+    review_id: col.int().nullable(),
+    kind: col.text<FindingEntryKind>(),
+    note: col.text().nullable(),
+    actor: col.text<Actor>(),
     created_at: col.time(),
   },
   { order: "id" },

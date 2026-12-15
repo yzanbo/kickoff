@@ -4,6 +4,7 @@ import type { Actor } from "@shared/foundation/actors";
 import type { Chat } from "@shared/chat/types";
 import type { TaskState } from "@shared/chat/chatTask";
 import type { ProviderId } from "@shared/settings/types";
+import type { FindingStatus, TaskReview, TaskReviewFinding } from "./reviews";
 import type { StepKind } from "./steps";
 
 export type { TaskState } from "@shared/chat/chatTask";
@@ -74,6 +75,18 @@ export interface TaskSummary {
   pending_proposals: number;
   /** 完了から戻した回数（「直し」のバッジ。記録の状態の移り変わりから数え、もう一度完了にしても減らない。0 ならバッジを出さない） */
   fix_count: number;
+  /** レビュー指摘修正後のレビュー待ちで、完了前に再レビューが必要か */
+  needs_re_review: boolean;
+  /** 完了したレビューの累計（実装の回が変わっても引き継ぐ） */
+  review_completed_count: number;
+  /** 未対応のレビュー指摘の数 */
+  open_findings_count: number;
+  /** レビュー指摘の全件数 */
+  total_findings_count: number;
+  /** 今回の修正対象として選んだ指摘の数 */
+  fix_selected_total: number;
+  /** 今回の修正対象のうち対応済み（修正済み・見送り）の指摘の数 */
+  fix_selected_done: number;
 }
 
 /** タスク候補の状態（open = タスク候補にある。完了・取消にしても .md は動かさない） */
@@ -240,6 +253,10 @@ export type TaskEventDetail =
   | { kind: "steps_reordered" }
   /** レビューのリストを丸ごと書き直した（count は書いたあとの数。AI がレビューを始める・やり直すとき） */
   | { kind: "review_steps_written"; count: number }
+  /** レビュー指摘の追加・状態変更・修正対象の選択 */
+  | { kind: "finding_added"; title: string; review_number: number | null }
+  | { kind: "finding_status"; title: string; from: FindingStatus; to: FindingStatus; note: string | null }
+  | { kind: "fix_targets_selected"; count: number }
   /**
    * 参考資料（ref_kind・target は TaskRef と同じ。title はそのときのタスク・チャットの名前で、ほかの種類と見つからなかったときは null。
    * project はほかのプロジェクトのタスクのときの、そのときのプロジェクトの名前で、ほかは null）
@@ -263,6 +280,10 @@ export interface TaskEvent {
 export interface TaskDetail {
   task: TaskSummary;
   steps: TaskStep[];
+  /** レビューの回（古い順。画面では完了した各回を新しい順に表示する） */
+  reviews: TaskReview[];
+  /** レビュー指摘（ID の順。各指摘に報告・修正・見送り・再指摘の経緯を持つ） */
+  findings: TaskReviewFinding[];
   refs: TaskRefView[];
   /** タスクのチャット（直につないだもの・その子孫・フォルダの中のファイルのノートのチャット。アーカイブしたものも） */
   chats: Chat[];

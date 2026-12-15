@@ -12,6 +12,7 @@ import type { Clock } from "@/foundation/core/clock";
 import type { Log } from "@/foundation/core/kernel";
 import { readTaskBackup, type TaskBackup } from "./backup";
 import type { TaskChats } from "./chats";
+import { deriveLegacyReviews } from "./db/reviewLegacy";
 import { moveTaskFolder } from "./folderRename";
 import type { ImportChats } from "./pending";
 import type { TaskNotes, TaskService } from "./service";
@@ -57,6 +58,7 @@ export function createTaskImports(d: TaskImportDeps) {
             cancel_reason: backup.cancel_reason,
             steps_confirmed_at: backup.steps_confirmed_at,
             round: backup.round,
+            needs_re_review: backup.needs_re_review,
             state_changed_at: backup.state_changed_at,
           }
         : { project_id: project.id, number, folder: target, state, steps_confirmed_at: CONFIRMED_ON_IMPORT.has(state) ? d.clock.iso() : null },
@@ -65,6 +67,13 @@ export function createTaskImports(d: TaskImportDeps) {
       s.tasks.steps.restore(row.id, backup.steps);
       s.tasks.refs.restore(row.id, backup.refs);
       s.records.events.restore(row.id, backup.history);
+      // 旧控え（reviews がない）だけ history から完了回数を引き継ぐ。新控えは reviews をそのまま戻し、history と二重に数えない
+      const reviews =
+        backup.reviews === undefined ? deriveLegacyReviews(backup.history, backup.round, state, backup.state_changed_at) : backup.reviews;
+      s.reviews.restore(row.id, reviews, backup.findings);
+      if (state === "reviewing" && !s.reviews.activeReview(row.id)) s.reviews.startOrResumeReview(row.id, backup.round);
+    } else if (state === "reviewing") {
+      s.reviews.startOrResumeReview(row.id, 1);
     }
     s.records.events.add(row.id, "user", { kind: "imported", from_backup: backup !== null });
     return row.id;

@@ -26,7 +26,7 @@ test("移行 v20: v19 の DB を開くと新しい図の本文・題名が全文
   ins("visual", { action: "show", visual_id: "v-33333333", kind: "svg", code: "<svg/>", title: "サブ図除外題名", lead: "サブ図除外前文", parent: "agent-1" });
   v19.close();
 
-  const db = openDb(file, MIGRATIONS);
+  const db = openDb(file, MIGRATIONS.slice(0, 20));
   try {
     assert.equal((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version, USER_VERSION_BASE + 20);
     db.prepare("INSERT INTO chat_event_search(chat_event_search) VALUES('integrity-check')").run();

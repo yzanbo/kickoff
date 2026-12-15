@@ -6,6 +6,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { TASK_STATES } from "@shared/chat/chatTask";
+import { FINDING_ENTRY_KINDS, FINDING_STATUSES, REVIEW_STATUSES, REVIEW_WORKPLACE_KINDS, type TaskReview, type TaskReviewFinding } from "@shared/tasks/reviews";
 import { STEP_KINDS } from "@shared/tasks/steps";
 import { ACTORS, CANDIDATE_STATES, TASK_REF_KINDS, type TaskRef, type TaskStep } from "@shared/tasks/types";
 import { CANDIDATE_BACKUP_FILE, TASK_BACKUP_FILE, taskNameOf } from "@shared/tasks/names";
@@ -14,6 +15,40 @@ import type { TaskRow } from "./db/tasks";
 
 const actor = z.enum(ACTORS);
 const time = z.string().max(40);
+
+const reviewBackupSchema = z.object({
+  review_number: z.number().int().positive(),
+  impl_round: z.number().int().positive().default(1),
+  status: z.enum(REVIEW_STATUSES),
+  workplace_kind: z.enum(REVIEW_WORKPLACE_KINDS).nullable().default(null),
+  worktree_path: z.string().min(1).nullable().default(null),
+  finding_count: z.number().int().nonnegative().nullable().default(null),
+  started_at: time,
+  completed_at: time.nullable().default(null),
+});
+
+const findingEntryBackupSchema = z.object({
+  review_number: z.number().int().positive().nullable().default(null),
+  kind: z.enum(FINDING_ENTRY_KINDS),
+  note: z.string().nullable().default(null),
+  actor,
+  created_at: time,
+});
+
+const findingBackupSchema = z.object({
+  first_review_number: z.number().int().positive().nullable().default(null),
+  title: z.string().min(1),
+  body: z.string().default(""),
+  evidence: z.string().nullable().default(null),
+  status: z.enum(FINDING_STATUSES),
+  resolution: z.string().nullable().default(null),
+  selected_for_fix: z.boolean().default(false),
+  created_by: actor,
+  updated_by: actor,
+  created_at: time,
+  updated_at: time,
+  entries: z.array(findingEntryBackupSchema).default([]),
+});
 
 const taskBackupSchema = z.object({
   kind: z.literal("kickoff-task"),
@@ -26,6 +61,7 @@ const taskBackupSchema = z.object({
   steps_confirmed_at: time.nullable(),
   // 回とリストを持つ前の控えは、全部が 1 回目の実行のリスト（DB の移行と同じ読み方）
   round: z.number().int().positive().default(1),
+  needs_re_review: z.boolean().default(false),
   steps: z.array(
     z.object({
       text: z.string().min(1),
@@ -35,13 +71,23 @@ const taskBackupSchema = z.object({
       checked_by: actor.nullable(),
     }),
   ),
+  // 旧控え（reviews がない）と新控え（reviews が配列）を見分けるため optional にする（旧控えだけ history から完了回数を引き継ぐ）
+  reviews: z.array(reviewBackupSchema).optional(),
+  findings: z.array(findingBackupSchema).default([]),
   refs: z.array(z.object({ kind: z.enum(TASK_REF_KINDS), target: z.string().min(1), memo: z.string().nullable() })),
   history: z.array(z.object({ from: z.enum(TASK_STATES), to: z.enum(TASK_STATES), reason: z.string().nullable(), actor, at: time })),
 });
 export type TaskBackup = z.infer<typeof taskBackupSchema>;
 
-/** 控えの中身（いまの DB の中身から作る。ステップは並びのまま全部の回を書く） */
-export const taskBackupOf = (t: TaskRow, steps: readonly TaskStep[], refs: readonly TaskRef[], history: TaskBackup["history"]): TaskBackup => ({
+/** 控えの中身（いまの DB の中身から作る。ステップは並びのまま全部の回、レビューの回と指摘も書く） */
+export const taskBackupOf = (
+  t: TaskRow,
+  steps: readonly TaskStep[],
+  refs: readonly TaskRef[],
+  history: TaskBackup["history"],
+  reviews: readonly TaskReview[] = [],
+  findings: readonly TaskReviewFinding[] = [],
+): TaskBackup => ({
   kind: "kickoff-task",
   version: 1,
   number: t.number,
@@ -51,7 +97,32 @@ export const taskBackupOf = (t: TaskRow, steps: readonly TaskStep[], refs: reado
   cancel_reason: t.cancel_reason,
   steps_confirmed_at: t.steps_confirmed_at,
   round: t.round,
+  needs_re_review: t.needs_re_review,
   steps: steps.map(({ text, round, kind, checked_at, checked_by }) => ({ text, round, kind, checked_at, checked_by })),
+  reviews: reviews.map(({ review_number, impl_round, status, workplace_kind, worktree_path, finding_count, started_at, completed_at }) => ({
+    review_number,
+    impl_round,
+    status,
+    workplace_kind,
+    worktree_path,
+    finding_count,
+    started_at,
+    completed_at,
+  })),
+  findings: findings.map(({ first_review_number, title, body, evidence, status, resolution, selected_for_fix, created_by, updated_by, created_at, updated_at, entries }) => ({
+    first_review_number,
+    title,
+    body,
+    evidence,
+    status,
+    resolution,
+    selected_for_fix,
+    created_by,
+    updated_by,
+    created_at,
+    updated_at,
+    entries: entries.map(({ review_number, kind, note, actor: by, created_at: at }) => ({ review_number, kind, note, actor: by, created_at: at })),
+  })),
   refs: refs.map(({ kind, target, memo }) => ({ kind, target, memo })),
   history,
 });

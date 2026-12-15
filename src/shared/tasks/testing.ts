@@ -1,6 +1,7 @@
 // タスクのテストのデータ（テストからだけ使う）
 import { formatTaskNumber } from "@shared/chat/chatTask";
 import { parseTaskFolder, stripTaskMark } from "./names";
+import type { TaskReview, TaskReviewFinding } from "./reviews";
 import type { CandidateItem, PendingFolder, TaskBoard, TaskDetail, TaskProposal, TaskStep, TaskSummary } from "./types";
 
 /** 確かめ（プロジェクト 1・タスク 1 の、まだ押されていない「完了にする」。要るものはテストが渡す） */
@@ -30,6 +31,49 @@ export function makeTaskSummary(number: number, patch: Partial<TaskSummary> = {}
     steps_checked: 0,
     pending_proposals: 0,
     fix_count: 0,
+    needs_re_review: false,
+    review_completed_count: 0,
+    open_findings_count: 0,
+    total_findings_count: 0,
+    fix_selected_total: 0,
+    fix_selected_done: 0,
+    ...patch,
+  };
+}
+
+/** レビューの回（1 回目・完了済み・指摘 0 件。要るものはテストが渡す） */
+export function makeTaskReview(id: number, patch: Partial<TaskReview> = {}): TaskReview {
+  return {
+    id,
+    review_number: id,
+    impl_round: 1,
+    status: "completed",
+    workplace_kind: "main",
+    worktree_path: null,
+    finding_count: 0,
+    started_at: "2026-12-01T00:00:00Z",
+    completed_at: "2026-12-01T01:00:00Z",
+    ...patch,
+  };
+}
+
+/** レビュー指摘（未対応。要るものはテストが渡す） */
+export function makeTaskReviewFinding(id: number, title: string, patch: Partial<TaskReviewFinding> = {}): TaskReviewFinding {
+  return {
+    id,
+    first_review_id: 1,
+    first_review_number: 1,
+    title,
+    body: "",
+    evidence: null,
+    status: "open",
+    resolution: null,
+    selected_for_fix: false,
+    created_by: "ai",
+    updated_by: "ai",
+    created_at: "2026-12-01T00:30:00Z",
+    updated_at: "2026-12-01T00:30:00Z",
+    entries: [{ id: id * 10, review_id: 1, review_number: 1, kind: "reported", note: null, actor: "ai", created_at: "2026-12-01T00:30:00Z" }],
     ...patch,
   };
 }
@@ -53,7 +97,7 @@ export function makeCandidateItem(path: string, patch: Partial<CandidateItem> = 
 
 /** 1 件の画面（ステップ・参考資料・確かめ・記録なし。要るものはテストが渡す） */
 export function makeTaskDetail(number: number, patch: Partial<TaskDetail> = {}): TaskDetail {
-  return { task: makeTaskSummary(number), steps: [], refs: [], chats: [], proposals: [], events: [], ...patch };
+  return { task: makeTaskSummary(number), steps: [], reviews: [], findings: [], refs: [], chats: [], proposals: [], events: [], ...patch };
 }
 
 /** ツールパネルの一覧（「タスク/」がある・空） */
