@@ -5,6 +5,7 @@ import type { ChatEventMeta } from "@shared/chat/chatIndex";
 import type { Notify, Row } from "@/foundation/core/db/common";
 import type { RememberedSessionIds } from "@/features/chat/core/ports";
 import type { LogRevisions } from "./logRevisions";
+import { EVENT_LIGHT_DATA, findVisualTitle, parentedVisualsInRange, turnVisualBindingEvents, withOldVisualResults } from "./visualEvents";
 
 interface EventRow {
   id: number;
@@ -112,8 +113,6 @@ interface LatestIdQuery {
 interface ExistsQuery extends IdRange {
   id?: number;
   type?: ChatEventType;
-  /** 結果の文にこの文字を含む、失敗でないツールの結果（tool_result） */
-  toolResultContains?: string;
 }
 
 /** 組み立て中の WHERE（条件と、その順の値） */
@@ -124,11 +123,6 @@ interface Where {
 
 /** サブエージェントでない（式は覆う索引 idx_chat_events_meta と同じ書き方にする。違うと索引を使わずに全行の JSON を解く） */
 const MAIN_ONLY = "json_extract(data, '$.parent') IS NULL";
-
-/** ツールの呼び出しは名前と ID だけにする（引数は空のオブジェクト） */
-const LIGHT_DATA = `CASE WHEN type = 'tool_use'
-  THEN json_patch(json_object('id', json_extract(data, '$.id'), 'name', json_extract(data, '$.name'), 'input', json('{}')), json_object('parent', json_extract(data, '$.parent')))
-  ELSE data END`;
 
 /** そのチャットの、id の範囲の条件 */
 function rangeWhere(chatId: number, q: IdRange & { id?: number }): Where {
@@ -169,7 +163,7 @@ export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (i
     if (q.limit !== undefined) where.params.push(q.limit);
     // サブエージェントを外すときは、種類と parent を覆う索引で絞ってから行を読む（生成列 text は VIRTUAL なので、text で探すと全行の JSON を解く）
     return readRows(
-      `SELECT id, chat_id, type, ${q.light ? LIGHT_DATA : "data"} AS data, created_at FROM chat_events${q.mainOnly ? " INDEXED BY idx_chat_events_meta" : ""}
+      `SELECT id, chat_id, type, ${q.light ? EVENT_LIGHT_DATA : "data"} AS data, created_at FROM chat_events${q.mainOnly ? " INDEXED BY idx_chat_events_meta" : ""}
        WHERE ${where.conds.join(" AND ")} ORDER BY id${q.desc ? " DESC" : ""}${q.limit !== undefined ? " LIMIT ?" : ""}`,
       where.params,
     );
@@ -193,10 +187,6 @@ export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (i
     if (q.type !== undefined) {
       where.conds.push("type = ?");
       where.params.push(q.type);
-    }
-    if (q.toolResultContains !== undefined) {
-      where.conds.push("type = 'tool_result' AND json_extract(data, '$.is_error') = 0 AND instr(json_extract(data, '$.content'), ?) > 0");
-      where.params.push(q.toolResultContains);
     }
     return db.prepare(`SELECT 1 FROM chat_events WHERE ${where.conds.join(" AND ")} LIMIT 1`).get(...where.params) !== undefined;
   }
@@ -226,6 +216,18 @@ export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (i
     /** 記録の中身の項目を知らせずに書き換える（その種類の記録でなければ変えない。トランザクションの中で使い、知らせは呼ぶ側） */
     patchData(chatId: number, eventId: number, type: ChatEventType, data: Record<string, unknown>): void {
       db.prepare("UPDATE chat_events SET data = json_patch(data, ?) WHERE id = ? AND chat_id = ? AND type = ?").run(JSON.stringify(data), eventId, chatId, type);
+    },
+    /** サブエージェントの呼び出し紐づけ後に parent を事後確定する（まだ parent がない場合だけ更新し、索引キャッシュ破棄と SSE 配信を行う） */
+    setParent(chatId: number, eventId: number, type: ChatEventType, parent: string): ChatEvent | null {
+      const res = db
+        .prepare("UPDATE chat_events SET data = json_patch(data, ?) WHERE id = ? AND chat_id = ? AND type = ? AND json_extract(data, '$.parent') IS NULL")
+        .run(JSON.stringify({ parent }), eventId, chatId, type);
+      if (res.changes === 0) return null;
+      revisions?.changed(chatId);
+      const updated = toEvent(db.prepare(`SELECT ${EVENT_COLUMNS} FROM chat_events WHERE id = ?`).get(eventId) as unknown as EventRow);
+      const chat = getChat(chatId);
+      if (chat) onChange({ type: "chat_event", project_id: chat.project_id, event: updated });
+      return updated;
     },
     /** 記録を 1 件（なければ null） */
     get(eventId: number): ChatEvent | null {
@@ -287,19 +289,34 @@ export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (i
     },
     /** そのチャットの、from 以上 to 未満に記録があるか */
     hasBetween: (chatId: number, from: number, to: number) => exists(chatId, { from, to }),
-    /** チャットの中の検索で読む本文: before より前の、自分の発言（user）とメインエージェントの返答（parent のない text）だけ（古い順） */
-    mainTexts: (chatId: number, before: number) => list(chatId, { before, types: ["user", "text"], mainOnly: true }),
+    /** チャットの中の検索で読む本文: before より前の、自分の発言（user）・メインエージェントの返答（parent のない text）・メインの図の前の文と題名（code を除いた show / update）だけ（古い順） */
+    mainTexts: (chatId: number, before: number) =>
+      readRows(
+        `SELECT id, chat_id, type,
+           CASE WHEN type = 'visual' THEN json_set(data, '$.code', '') ELSE data END AS data,
+           created_at
+         FROM chat_events INDEXED BY idx_chat_events_meta
+         WHERE chat_id = ? AND id < ? AND type IN ('user', 'text', 'visual') AND ${MAIN_ONLY}
+           AND (type <> 'visual' OR json_extract(data, '$.action') IN ('show', 'update'))
+         ORDER BY id`,
+        [chatId, before],
+      ),
     /** そのチャットの、id より前の記録があるか */
     hasBefore: (chatId: number, id: number) => exists(chatId, { before: id }),
     /** そのチャットの記録か（巻き戻しで消えていれば false） */
     has: (chatId: number, id: number) => exists(chatId, { id }),
-    /** そのチャットに、結果の文に text を含む失敗でないツールの結果があるか（AI が描いた図の ID を確かめる。`@shared/chat/aiVisual` の visualIdLine） */
-    hasToolResultWith: (chatId: number, text: string) => exists(chatId, { toolResultContains: text }),
+    /** 指定した図 ID が存在するか（新記録と過去チャット旧記録の双方）と最新の確定題名（mainOnly: サブエージェント除外） */
+    findVisualTitle: (chatId: number, visualId: string, opts?: { mainOnly?: boolean }) => findVisualTitle(db, chatId, visualId, opts),
+    /** ?after= のつなぎ直し用に、指定範囲内で後から parent が確定した図イベントだけを読む */
+    parentedVisualsInRange: (chatId: number, afterId: number, upToId: number) => parentedVisualsInRange(chatId, afterId, upToId, readRows, EVENT_COLUMNS),
+    /** ターン内の図の parent 事後確定照合に必要な軽量記録だけを読む */
+    turnVisualBindingEvents: (chatId: number, afterId: number) => turnVisualBindingEvents(chatId, afterId, readRows),
     /**
-     * 会話を読む分の記録（自分の発言・AI の文・失敗・ツールの呼び出し）。AI がほかのチャットの会話を読むツール（read_chat）が使う。
-     * ツールの呼び出しは数えるだけなので、引数は読まずに空にする
+     * 会話を読む分の記録（自分の発言・AI の文・失敗・ツールの呼び出し・図。過去チャットの図だけは対応する tool_result も足す）。
+     * AI がほかのチャットの会話を読むツール（read_chat）が使う。ツールの呼び出しは引数を空にし、図の中身 code は読まない
      */
-    conversation: (chatId: number) => list(chatId, { types: ["user", "text", "error", "tool_use"], light: true }),
+    conversation: (chatId: number): ChatEvent[] =>
+      withOldVisualResults(chatId, list(chatId, { types: ["user", "text", "error", "tool_use", "visual", "result"], light: true }), readRows, EVENT_COLUMNS, MAIN_ONLY),
     /** いちばん新しい自分の発言（user）の記録の id（なければ null） */
     latestUserId: (chatId: number) => latestId(chatId, { type: "user" }),
     /** いちばん新しい作業の終わり（result）の記録の id（なければ null） */
@@ -372,7 +389,7 @@ export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (i
       const row = db
         .prepare(
           `SELECT m.data AS data FROM chat_events m WHERE m.chat_id = $chat AND m.type = 'workplace_moved'
-             AND NOT EXISTS (SELECT 1 FROM chat_events r WHERE r.chat_id = $chat AND r.type = 'result' AND r.id > m.id)
+             AND NOT EXISTS (SELECT 1 FROM chat_events r WHERE r.chat_id = $chat AND r.type = 'result' AND r.id > m.id AND json_extract(r.data, '$.local_command') IS NOT 1)
            ORDER BY m.id DESC LIMIT 1`,
         )
         .get({ chat: chatId }) as { data: string } | undefined;
@@ -389,7 +406,8 @@ export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (i
           `SELECT coalesce(json_extract(m.data, '$.handoff_context'), json_extract(m.data, '$.context')) AS context FROM chat_events m
            WHERE m.chat_id = $chat AND ((m.type = 'workplace_moved' AND json_extract(m.data, '$.handoff_context') IS NOT NULL) OR m.type = 'transcript_handoff')
              AND NOT EXISTS (SELECT 1 FROM chat_events r WHERE r.chat_id = $chat AND r.id > m.id
-               AND ((r.type = 'result' AND json_extract(r.data, '$.status') = 'completed') OR r.type IN ('provider_switched', 'context_cleared')))
+               AND ((r.type = 'result' AND json_extract(r.data, '$.status') = 'completed' AND json_extract(r.data, '$.local_command') IS NOT 1)
+                 OR r.type IN ('provider_switched', 'context_cleared')))
            ORDER BY m.id DESC LIMIT 1`,
         )
         .get({ chat: chatId }) as { context: string } | undefined;
@@ -398,13 +416,13 @@ export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (i
     /** 作業場所を移した区切り（古い順。ID と中身。区切りより前の発言の画像・ファイルを、そのときの作業場所から読むため） */
     workplaceMoves: (chatId: number) => list(chatId, { types: ["workplace_moved"] }).flatMap((e) => (e.type === "workplace_moved" ? [{ id: e.id, data: e.data }] : [])),
     /**
-     * このチャットの記録の init・result が指すセッション from を to に付け替える（長いチャットを直近の区切りだけの新しいセッションに乗り換えたとき。
-     * 発言の ID は新しいセッションでも同じなので、残した区切りの中の起点からは分岐・巻き戻しができる）
+     * このチャットの記録の init・result・workplace_moved・ToDo の写しと手の印が指すセッション from を to に付け替える
+     * （長いチャットを直近の区切りだけの新しいセッションに乗り換えたとき。発言の ID は新しいセッションでも同じなので、残した区切りの中の起点からは分岐・巻き戻しができる）
      */
     remapSession(chatId: number, from: string, to: string): void {
       db.prepare(
         `UPDATE chat_events SET data = json_set(data, '$.session_id', ?)
-         WHERE chat_id = ? AND type IN ('init', 'result', 'workplace_moved') AND json_extract(data, '$.session_id') = ?`,
+         WHERE chat_id = ? AND type IN ('init', 'result', 'workplace_moved', 'todo_snapshot', 'todo_resolution') AND json_extract(data, '$.session_id') = ?`,
       ).run(to, chatId, from);
       revisions?.changed(chatId);
     },

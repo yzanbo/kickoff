@@ -1,4 +1,4 @@
-// sidebar がアプリの設定に出す節: サイドバー（と、節が自分で描く項目）。「表示」の欄: サイドバーの上の行（新しいチャット・「全」の行）
+// sidebar がアプリの設定に出す節: サイドバー（と、節が自分で描く項目）。「表示」の欄: サイドバーの上の行
 import { PanelLeft } from "lucide-react";
 import { drawnSettingsItems, type SettingsItemDef, type SettingsSectionDef } from "@/features/settings/ui";
 import { NavRowsField } from "@/features/sidebar/ui/NavRowsField";

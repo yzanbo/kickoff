@@ -30,7 +30,12 @@ export function workingLabel(chat: Chat, last: TimelineItem | undefined, streami
   if (live.compacting !== null) return compactingLabel(live.compacting.trigger);
   // 長く動きのないサブエージェント（親はその終わりを待っている）。ほかの文より先に知らせる
   if (activity.stalled.length > 0) return <StalledAgentsLabel agents={activity.stalled} />;
-  const pendingTool = last?.kind === "tools" ? last.tools[last.tools.length - 1] : last?.kind === "subagent" || last?.kind === "visual" ? last.call : undefined;
+  const pendingTool =
+    last?.kind === "tools"
+      ? last.tools[last.tools.length - 1]
+      : last?.kind === "subagent" || last?.kind === "visual" || last?.kind === "createdChild"
+        ? last.call
+        : undefined;
   const base = (() => {
     // 図（show_visual / update_visual）の中身を書いている（長いので、書き終えるまで図の項目は出ない）
     if (live.drawing_visual) return "図を描いています";
@@ -70,6 +75,7 @@ function StalledAgentsLabel({ agents }: { agents: SubagentEntry[] }) {
 function lastActivityAt(item: TimelineItem | undefined): string | null {
   if (!item) return null;
   if (item.kind === "event" || item.kind === "subagentEnd") return item.event.created_at;
+  if (item.kind === "visual") return item.call ? (item.call.result ?? item.call.use).created_at : (item.visual?.created_at ?? null);
   const call = item.kind === "tools" ? item.tools[item.tools.length - 1] : item.call;
   return (call.result ?? call.use).created_at;
 }

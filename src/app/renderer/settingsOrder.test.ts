@@ -26,7 +26,7 @@ test("設定の画面: アプリの節 20 がいまの並びで重ならず、�
       .join(" ");
   assert.deepEqual(Object.fromEntries(settingsSections.items().map((s) => [`${s.scope}:${s.id}`, itemsOf(s.scope, s.id)])), {
     "app:usage": "ai.usage.refresh@0 ai.usage.claude@1 ai.usage.codex@2 ai.usage.gemini@3 ai.usage.copilot@4 ai.usage.cursor@5",
-    "app:display": "settings.theme@10 composer.compact@20 conversation.fontSize@30 conversation.wide@40 chatPanel.tabRow@50 chatPanel.viewButton@60 conversation.headerRow@70 conversation.headerBadge@80 conversation.readingPrompt@90 snippets.row@100 subagents.openIn@110 childChats.openIn@120 childChats.create@130 childChats.handoffVia@140 childChats.handoffAfter@150 notes.openIn@160 files.openIn@170 chatList.stateChatsGrouping@175 sidebar.navRows@180 shell.statusBarMode@200",
+    "app:display": "settings.theme@10 composer.compact@20 conversation.fontSize@30 conversation.wide@40 chatPanel.tabRow@50 chatPanel.viewButton@60 conversation.headerRow@70 conversation.headerBadge@80 conversation.readingPrompt@90 snippets.row@100 subagents.openIn@110 subagents.confirmArchive@115 childChats.openIn@120 childChats.create@130 childChats.handoffVia@140 childChats.handoffAfter@150 notes.openIn@160 files.openIn@170 chatList.stateChatsGrouping@175 sidebar.navRows@180 shell.statusBarMode@200",
     "app:sidebar": "sidebar.views@0",
     "app:shortcuts": "settings.shortcutExport@0 settings.shortcutImport@1 settings.shortcutSearch@2 settings.shortcutResetAll@3 settings.editorKeys@4",
     "app:connection": "ai.connection.recheck@0 ai.connection.claude@1 ai.connection.codex@2 ai.connection.gemini@3 ai.connection.copilot@4 ai.connection.cursor@5 ai.connection.github@6 ai.connection.auth@7 devices.server@10",
@@ -45,15 +45,15 @@ test("設定の画面: アプリの節 20 がいまの並びで重ならず、�
     "app:trash": "projects-trashed@10 chat-archive-cleanup@20 chat-orphan-sessions@30 notes.commonTrash@35 trash-unassigned@40",
     "app:diagnostics": "diagnostics.record@0 diagnostics.alwaysRecorded@1 diagnostics.saveDir@2 diagnostics.recentRecords@3",
     "app:about": "updates.version@0 updates.autoCheck@1 updates.check@2",
-    "project:basic": "projects.name@0 projects.description@1 projects.folder@2 projects.icon@3 projects.color@4 projects.tags@5 notes.noteDir@10",
-    "project:refs": "projects.addReference@6",
+    "project:basic": "projects.name@0 projects.folder@1 projects.icon@2 projects.color@3 projects.tags@4 notes.noteDir@10",
+    "project:refs": "projects.addReference@5",
     "project:ai": "ai.project.provider@0 ai.project.defaults@1",
     "project:trust": "projectTrust.state@0 projectTrust.mcpServers@1 projectTrust.found@2",
     "project:github": "github.remote@0 github.account@1 github.prWatch@2 github.ciWatch@3",
     "project:snippets": "snippets.projectList@0",
     "project:compact": "compact.projectPrePrompt@0 compact.projectPostPrompt@1",
     "project:tasks": "tasks.researchPrompt@0 tasks.executePrompt@1 tasks.continuePrompt@2 tasks.reviewPrompt@3",
-    "project:danger": "projects.delete@7",
+    "project:danger": "projects.delete@6",
   });
 });
 

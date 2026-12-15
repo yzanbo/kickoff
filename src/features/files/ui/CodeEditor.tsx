@@ -31,7 +31,10 @@ function applyTheme(theme: AppliedTheme) {
   monaco.editor.setTheme(name);
 }
 
-interface Props {
+export type MonacoEditorInstance = monaco.editor.IStandaloneCodeEditor;
+export type MonacoTextModel = monaco.editor.ITextModel;
+
+export interface CodeEditorProps {
   path: string;
   /** 開いたときの中身 */
   initialValue: string;
@@ -62,6 +65,12 @@ interface Props {
   autoFocus?: boolean;
   /** 行ごとの変更の記録（いまの行の右に、いつ誰が変えたかを出す。null なら出さない） */
   blame?: BlameLines | null;
+  /** 読むだけにするか（管理者の設定・大きすぎるファイルなど。書き換え方を登録しない） */
+  readOnly?: boolean;
+  /** AI に渡す引用の文を差し替える関数（コピーは本物のまま） */
+  transformQuoteCode?: (code: string, fromLine: number, toLine: number) => string;
+  /** エディタ作成後に外から装飾やイベントを足す（戻した片付け関数を終了時に呼ぶ） */
+  onEditorReady?: (editor: MonacoEditorInstance, model: MonacoTextModel) => (() => void) | void;
 }
 
 /**
@@ -87,13 +96,16 @@ export default function CodeEditor({
   quickDiffBase = null,
   autoFocus = false,
   blame = null,
-}: Props) {
+  readOnly = false,
+  transformQuoteCode,
+  onEditorReady,
+}: CodeEditorProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
   const diffRef = useRef<monaco.editor.IStandaloneDiffEditor | null>(null);
   // Monaco から呼ばれる処理が読むいまの値（描く中では書かない。useLatest）
   const saved = useLatest(savedValue);
-  const latest = useLatest({ onChange, onSave });
+  const latest = useLatest({ onChange, onSave, transformQuoteCode, onEditorReady });
   // Git との違いの色の線: 元の中身と、付け直す関数（部品を作ったときに入る）
   const quickBase = useLatest(quickDiffBase);
   const refreshQuickDiff = useRef<(() => void) | null>(null);
@@ -141,7 +153,7 @@ export default function CodeEditor({
         // 並べて表示でも、狭ければまとめて表示にする（差分の表示 DiffView と同じ幅）
         renderSideBySideInlineBreakpoint: SPLIT_MIN_WIDTH,
         originalEditable: false,
-        readOnly: false,
+        readOnly,
         // 空白だけの違いも差分に出す（保存したら差分の表示と同じになるように）
         ignoreTrimWhitespace: false,
       });
@@ -150,7 +162,7 @@ export default function CodeEditor({
       if (goToDiffRef) goToDiffRef.current = (target) => diff.goToDiff(target);
       editor = diff.getModifiedEditor();
     } else {
-      editor = monaco.editor.create(host, { ...options, model });
+      editor = monaco.editor.create(host, { ...options, model, readOnly });
     }
     editorRef.current = editor;
     valueRef.current = () => editor.getValue();
@@ -166,6 +178,8 @@ export default function CodeEditor({
     const ctx: AttachContext = {
       host,
       diffing: originalModel !== null,
+      readOnly,
+      transformQuoteCode: (code, fromLine, toLine) => latest.current.transformQuoteCode?.(code, fromLine, toLine) ?? code,
       saved: () => saved.current,
       quickBase: () => quickBase.current,
       blame: () => blameRef.current,
@@ -175,8 +189,10 @@ export default function CodeEditor({
       setRefresh: (kind, refresh) => void ((kind === "quickDiff" ? refreshQuickDiff : refreshBlame).current = refresh),
     };
     const attached = ATTACHMENTS.map((attach) => attach(editor, model, ctx));
+    const cleanupReady = latest.current.onEditorReady?.(editor, model);
     if (autoFocus) editor.focus();
     return () => {
+      cleanupReady?.();
       // 付け足しは付けたのと逆の順に外す
       for (const a of attached.reverse()) a.dispose();
       changeSub.dispose();

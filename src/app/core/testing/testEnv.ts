@@ -69,6 +69,8 @@ export function testFakes(dataDir: string) {
     },
     // ノート: 親フォルダの既定は一時フォルダ
     noteFake: { defaultDir: tempDir() },
+    // AI の設定: テストは一時フォルダをホームにする（利用者の ~/.claude 等を触らない）
+    aiConfigFake: { homeDir: tempDir({ real: true }) },
     // Kickoff のゴミ箱の時計（trashClock.now で進める）
     trashClock: { now: Date.now() },
     // ワークツリーの PR の見張り: PR の一覧は偽物（prFake.prs を返し、聞いた回数を覚える。失敗させるなら fail）。マージ済みの PR は prFake.merged のブランチ → PR
@@ -272,5 +274,6 @@ export function testEnv(f: TestFakes, { secretCipher = null, claudeSdk, provider
     // DB クライアントは同じプロセスのワーカーで動かす（中身は本物と同じ）
     database: { worker: inProcessWorker, exportRoot: tempDir(), cleanExports: false },
     guard: { sandbox: false, relay: false },
+    aiConfig: f.aiConfigFake,
   };
 }

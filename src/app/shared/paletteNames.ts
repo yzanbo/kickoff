@@ -32,6 +32,7 @@ import { DIAGNOSTICS_SETTINGS_NAMES } from "@shared/diagnostics/settingsNames";
 import { UPDATES_SETTINGS_NAMES } from "@shared/updates/settingsNames";
 import { SIDEBAR_SETTINGS_NAMES } from "@shared/sidebar/settingsNames";
 import { FILES_VIEW_NAMES } from "@shared/files/viewNames";
+import { AI_CONFIG_VIEW_NAME } from "@shared/aiConfig/viewNames";
 import { GIT_VIEW_NAMES } from "@shared/git/viewNames";
 import { NOTES_VIEW_NAME } from "@shared/notes/viewNames";
 import { TASKS_VIEW_NAME } from "@shared/tasks/viewNames";
@@ -78,6 +79,7 @@ export const PALETTE_NAMES: PaletteNames = {
   views: [
     FILES_VIEW_NAMES.files,
     FILES_VIEW_NAMES.search,
+    AI_CONFIG_VIEW_NAME,
     GIT_VIEW_NAMES.changes,
     GIT_VIEW_NAMES.history,
     NOTES_VIEW_NAME,

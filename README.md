@@ -39,23 +39,24 @@
 
 ```sh
 npm install
-npm run dev               # 開発版を起動（変換の控え node_modules/.vite は消してよい）
-npm run dev:cdp           # CDP のポート 9333 も開いて起動
-npm run fixture:seed      # 決まったデータを /private/tmp/kickoff-fixture に作る
-npm run dev:fixture       # そのデータで開発版を起動（コア 4319・CDP 9335）
+npm run dev               # 開発版を起動（控え node_modules/.vite 削除可）
+npm run dev:cdp           # CDP ポート 9333 も開いて起動
+npm run fixture:seed      # 固定データを /private/tmp/kickoff-fixture に作る
+npm run dev:fixture       # 上のデータで開発版を起動（コア 4319・CDP 9335）
 npm run typecheck         # 型（使っていない import・変数も見る）
-npm run test:changed      # 変えたファイルに関係するテストだけ（作業中）
-npm test                  # 全体（Vitest。ファイルの順番を毎回入れ替える）
-npm run test:isolated     # 全体を、ファイルごとに新しいプロセスで
-npm run test:db           # DB のドライバを Docker の本物の DB で確かめる
+npm run test:changed      # 変更に関係するテストだけ（作業中）
+npm test                  # 全体テスト（Vitest。実行順は毎回変える）
+npm run test:isolated     # 全体をファイルごとに別プロセスで
+npm run test:db           # DB ドライバを Docker の本物の DB で確認
 npm run knip              # 使っていない export・ファイル・依存
 npm run build             # ビルド（out/）
-npm run mobile:typecheck  # スマホのアプリ（mobile/）の型
-npm run daemon            # Electron なしでコアだけを起動（データは KICKOFF_DATA_DIR）
+npm run mobile:typecheck  # スマホ（mobile/）の型
+npm run daemon            # Electron なしでコア起動（KICKOFF_DATA_DIR 使用）
 npm run dist              # 印鑑なしで .app・dmg・zip を作る
-npm run install-app       # 手元ビルドで製品版を入れ替える（下の「製品版を作る」）
+npm run install-app       # 手元ビルドで製品版を入れ替え（下の「製品版を作る」）
 npm run icon              # build/icon*.svg からアイコンを作り直す
-node scripts/ui-snapshot.mjs take <名前>   # 画面の DOM とスタイルを記録（diff で比べる）
+npm run probe:mcp         # AI CLI 更新時の MCP 実機疎通確認（砂場外）
+node scripts/ui-snapshot.mjs take <名前>   # 画面 DOM・スタイル記録（diff 比較）
 ```
 
 コミットと push のたびに git のフック（`.githooks/`。`npm install` が設定する）が確かめを流し、落ちたら止める。コミット時は文書の検査と、コードを含めば構造の検査・型・knip・テストの書き方の見張り・関係するテスト。push 時は文書と構造の検査・`npm test`・ビルド。コミットしない変更が混ざっていると止まる。

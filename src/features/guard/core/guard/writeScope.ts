@@ -17,8 +17,6 @@ export interface WriteScopeFacts {
   writableDirs: string[];
   /** 決まりの例外で書けるフォルダ（OS の一時フォルダ・プロバイダーの決まり。Claude Code の計画 ~/.claude/plans など）。断るフォルダの中は書けない */
   exceptionDirs: string[];
-  /** この下の「<名前>/memory」の中を書けるフォルダ（Claude Code のメモリ ~/.claude/projects/<プロジェクト>/memory。決まりの例外） */
-  memoryParents: string[];
   /** プロジェクトの本体とワークツリー */
   workplaces(): Promise<Workplace[]>;
   /** 聞かずに断るフォルダ（実体のパス）と断る文（共通のチャットから見た利用者のプロジェクトのフォルダ・ノートのフォルダ。なければ null） */
@@ -32,13 +30,6 @@ const PASS: GuardVerdict = { kind: "pass" };
 
 /** Claude Code のサブエージェントのワークツリー（isolation: "worktree"。<リポジトリ>/.claude/worktrees/<名前>）か */
 const isSubagentWorktree = (dir: string) => dir.includes(`${path.sep}.claude${path.sep}worktrees${path.sep}`);
-
-/** parent/<名前>/memory の中か */
-function isMemoryOf(parent: string, target: string): boolean {
-  if (!isInside(parent, target)) return false;
-  const parts = path.relative(parent, target).split(path.sep);
-  return parts.length >= 3 && parts[1] === "memory";
-}
 
 /** 画面・AI に見せるパス（ホームフォルダの下は ~/…） */
 function shown(p: string): string {
@@ -56,7 +47,7 @@ function otherWorkplaceReason(target: string, owner: Workplace, mine: string): s
 }
 
 /**
- * 書く先（実体のパス）を判定する。書ける = 作業場所・ノートのフォルダ・決まりの例外（一時フォルダ・Claude Code のメモリと計画・サブエージェントのワークツリー）。
+ * 書く先（実体のパス）を判定する。書ける = 作業場所・ノートのフォルダ・決まりの例外（一時フォルダ・Claude Code の計画・サブエージェントのワークツリー）。
  * 同じリポジトリのほかの作業場所と、断るフォルダ（denied）は断り、それ以外の外は聞く。断るフォルダは決まりの例外より強い（一時フォルダに置いた利用者のプロジェクトも断る）が、
  * チャット自身の場所（作業場所・ノートのフォルダ）より弱い。どの作業場所のものかは、いちばん深く入る作業場所で決める
  * （本体の中に置いたワークツリーは、本体ではなくそのワークツリーのもの）。作業場所の一覧が取れなければ、作業場所の中かだけで見る。
@@ -65,7 +56,7 @@ function otherWorkplaceReason(target: string, owner: Workplace, mine: string): s
 export async function judgeFileWrite(target: string, facts: WriteScopeFacts): Promise<GuardVerdict> {
   if (facts.writableDirs.some((dir) => isInside(dir, target))) return PASS;
   const denied = facts.denied?.dirs.some((dir) => isInside(dir, target)) ?? false;
-  const exception = facts.exceptionDirs.some((dir) => isInside(dir, target)) || facts.memoryParents.some((dir) => isMemoryOf(dir, target));
+  const exception = facts.exceptionDirs.some((dir) => isInside(dir, target));
   // 断るフォルダの中の決まりの例外は通さず、作業場所かを見てから断る（断るフォルダがなければ、これまでどおり作業場所より先に通す）
   if (exception && !denied) return PASS;
   const workplaces = await facts.workplaces();

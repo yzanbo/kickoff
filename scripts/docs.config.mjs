@@ -1,5 +1,5 @@
 // 文書の検査（scripts/check-docs.mjs）の決まり。上限は文書の役目ごとに決める
-// （ルートの AGENTS.md 8KB・土台 6KB・機能 4KB と祖先と合わせて 20KB・docs/architecture.md 37KB（機能が 44 個に増えた分と、会議の録音の語彙と、語彙の表の画面の部品の呼び名と、タスクの状態が 8 つになった分の呼び名と、タスクの新しいチャット・ブランチの名前の案・資料のウィンドウと、⌘K の言葉と AI の探す・開くツール）・docs/features.md 86KB（機能が 44 個に増えた分と、会議の録音の行と画面の行（欄・上の行・話者・⌘K・メニューバー・キー）とタスクの作る順ごとの行と、ステップの回と 2 つのリストの行と、タスクの一覧の大見出し・タスク候補のフォルダ・進みのバーの行と、行を落として状態を移す行と、タスクの新しいチャット・AI が作ったタスクにつなぐ・ブランチの名前の案の行と、⌘K で何でも探して開く行（画面の中のものの種類ごと・AI が開いたもの・別ウィンドウ・AI のツール）と、指示に添える文脈を変わったときだけ添え直す行）・docs/dev-guide.md 16KB・docs/work-rules.md 10KB・README 10KB）。
+// （ルートの AGENTS.md 8KB・土台 6KB・機能 4KB と祖先と合わせて 20KB・docs/architecture.md 39KB（機能が 45 個に増え aiConfig・語彙・ToDo の 5 状態と手で片付ける操作を足した分）・docs/features.md 90KB（aiConfig・タスク詳細自動切り替えの受け入れ項目を足した分）・docs/dev-guide.md 16KB・docs/work-rules.md 10KB・README 10KB）。
 // 違反は 1 つも残さない（緩める差し替え・基準線は持たない）
 
 import structure, { FEATURES } from "./structure.config.mjs";
@@ -10,8 +10,8 @@ export default {
   /** ファイルごとの上限（バイト）。上から最初に合ったものを当てる */
   limits: [
     { glob: "AGENTS.md", bytes: 8192 },
-    { glob: "docs/architecture.md", bytes: 37888 },
-    { glob: "docs/features.md", bytes: 88064 },
+    { glob: "docs/architecture.md", bytes: 39936 },
+    { glob: "docs/features.md", bytes: 92160 },
     { glob: "docs/dev-guide.md", bytes: 16384 },
     { glob: "docs/work-rules.md", bytes: 10240 },
     { glob: "README.md", bytes: 10240 },

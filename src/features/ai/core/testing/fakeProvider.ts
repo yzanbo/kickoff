@@ -1,6 +1,6 @@
 import type { AgentProvider, CommandsScope, ProjectMcpRef, ProviderCallbacks, ProviderTurnParams, ProviderTurnResult, SessionFileInfo, SessionStore, SubagentLogItem, ToolGate } from "@/features/ai/core/providers/types";
 import type { ProviderCliStatus, SlashCommandOption, EffortDefault, ModelOption } from "@shared/ai/types";
-import type { ApiRetryInfo, BackgroundState } from "@shared/ai/turnEvents";
+import type { ApiRetryInfo, BackgroundState, TodoUpdate } from "@shared/ai/turnEvents";
 import type { McpServerStatus } from "@shared/ai/mcpStatus";
 import { claudeEffortDefault } from "@/features/ai/core/providers/claude/effortDefault";
 import { summarizePrompt, titlePrompt } from "@/features/ai/core/providers/askPrompts";
@@ -63,6 +63,8 @@ export class FakeProvider extends FakeProviderBase {
   usageLimits: (string | null)[] = [];
   /** 実行の初めに記録する途中経過（返答・ツールの実行など。作業中の未読の確かめに使う） */
   emits: Parameters<ProviderCallbacks["emit"]>[0][] = [];
+  /** 実行の初めに知らせる ToDo 一覧の知らせ（todo_snapshot の確かめに使う） */
+  todoUpdates: TodoUpdate[] = [];
   /** 実行の初めに知らせる、裏で動いている作業の様子（裏の作業の表示の確かめに使う） */
   background: BackgroundState | null = null;
   /** true なら実行の初めに、会話を圧縮し始めたと知らせる（終わりは知らせない。作業の終わりで消えるかの確かめに使う） */
@@ -110,7 +112,7 @@ export class FakeProvider extends FakeProviderBase {
   models?: () => Promise<ModelOption[]>;
   async run(
     params: { cwd: string; model?: string | null; prompt: string; promptId?: string; resumeSessionId: string | null; additionalDirectories: string[]; systemPrompt: string; preCompact?: ProviderTurnParams["preCompact"]; turnContext?: string | null; gate?: ToolGate; images?: ProviderTurnParams["images"]; stoppedMcps?: ProviderTurnParams["stoppedMcps"] },
-    cb: Pick<ProviderCallbacks, "emit" | "background" | "compacting" | "context" | "control" | "retry" | "preCompactSent" | "mcpStatus">,
+    cb: Pick<ProviderCallbacks, "emit" | "background" | "compacting" | "context" | "control" | "retry" | "preCompactSent" | "mcpStatus" | "todos">,
     signal: AbortSignal,
   ): Promise<ProviderTurnResult> {
     this.lastCwd = params.cwd;
@@ -128,6 +130,7 @@ export class FakeProvider extends FakeProviderBase {
     this.promptIds.push(params.promptId);
     this.resumes.push(params.resumeSessionId);
     this.emits.forEach((event) => cb.emit(event));
+    this.todoUpdates.forEach((update) => cb.todos?.(update));
     if (this.background) cb.background?.(this.background);
     if (this.compacting) cb.compacting?.(true);
     this.finishCompacting = () => cb.compacting?.(false);

@@ -4,7 +4,7 @@
 
 ## 地図
 - `EditorTab`（worktrees の全変更も読む）・`FilesPane`・`FileTree`・`useFileOps`・`fileMenuItems`（パスの組は `PathMenuItems`）・`fileTabKinds.ts`（`projectFileTabKind`）・`useFileTabs`・`ProjectFileTab`
-- `FileView`（プレビューの種類 `usePreviewMode`。draw.io は土台 `kit/drawio`）・`useFileDocument`・`CodeEditor`・`monacoEditor.ts`（付け足し `codeEditorParts.ts`・キー `monacoKeys.ts`・キーの一覧 `monacoKeyList.ts`）・`editorModels.ts`・`SideFileView`
+- `FileView`（プレビューの種類 `usePreviewMode`。draw.io は土台 `kit/drawio`）・`useFileDocument`・`CodeEditor`（`readOnly`・`transformQuoteCode`・`onEditorReady`。入口 `ui/index.ts` から `LazyCodeEditor` と `useCodeMenu` を公開）・`monacoEditor.ts`（付け足し `codeEditorParts.ts`・キー `monacoKeys.ts`・キーの一覧 `monacoKeyList.ts`）・`editorModels.ts`・`SideFileView`
 - `useProjectSearch`・`useSearchReplace`・`filesStore.ts`（作業場所ごとの一覧の店）・`links/`（chat の `chatFileLinks` の実装）・土台の `workplaceFilesSources`（下の機能が読む一覧）
 - Git の状態・差分のタブは拡張点 `filesGit.ts` で受ける（git が登録。files は git を読まない）
 - ⌘K の「ファイル」の節 `paletteSource.tsx`（計算 `filePaletteModel.ts`）。AI の `open_file`・`open_diff` で開いたものは chat の登録先 `aiOpenRecents` で最近開いたものに載せる。差分の行（「〇〇 の変更」）は頼み `change` を「変更」が受け、一覧を読んでからそのファイルを選ぶ（`useOpenChangeRequest.ts`）

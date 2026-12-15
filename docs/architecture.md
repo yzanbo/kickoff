@@ -18,7 +18,7 @@ src/
     core/          コアの土台（Kernel・CoreFeature・db/・http/・bus・clock・system/・platform/・workplace/・files/・watch/・aiTools/・settings/・host/・testing/）
     ui/            画面の土台（store/・query/・storage/・api/・navigation/・points・kit/・hooks/・lib/・workplace/・document/・external/・commands/・shell/・theme/・styles/）
     desktop/       メインプロセスの土台（parts・app/・ipc/・platform/・notifications/・terminal/・diagnostics/）と preload/
-  features/<機能>/ 機能（3 章の 43 個）
+  features/<機能>/ 機能（3 章の 45 個）
     core/          コアの部分（index.ts が createX を出す・schema.ts・routes・tools.ts・db/・testing.ts）
     ui/            画面の部分（index.ts・contributes.ts・storage.ts・api・部品と隣の CSS・testing.ts）
     desktop/       メインの部分（browser・diagnostics・updates だけ）
@@ -89,23 +89,24 @@ scripts/  docs/    道具と文書
 | 25 | `chatList` | チャットの並べ方と見せ方（まとめ方・カードと行・その操作・選択・状態ごとの一覧） |
 | 26 | `chatPanel` | チャットのパネル（タブのまとまり・新しいチャット・右の欄・連動・別ウィンドウ） |
 | 27 | `files` | ファイル（木・開く・保存・検索・置換・リンク） |
-| 28 | `git` | Git（状態・変更・コミット・履歴・ブランチ・差分） |
-| 29 | `docker` | Docker（compose・サービス・ログ・ポートの取り合い・全 Docker） |
-| 30 | `worktrees` | ワークツリー（作る・片付ける・実行環境・全変更） |
-| 31 | `github` | GitHub と CI（連携先・issue・PR・PR と CI の知らせ・全 GitHub） |
-| 32 | `notes` | ノート |
-| 33 | `tasks` | タスク（タスク候補・番号付きのフォルダ・状態・ステップ・控え・取り込み待ち・確かめ・チャットとのつながり・AI のツールと指示に添える文脈） |
-| 34 | `database` | DB クライアント（接続・SQL・テーブル・ER 図・ワーカー・全 DB） |
-| 35 | `terminal` | ターミナルと下のパネル |
-| 36 | `browser` | 埋め込みブラウザと AI のブラウザ操作 |
-| 37 | `ports` | ポートを使っているプロセス |
-| 38 | `voice` | 音声入力・音声モード・読み上げ・時刻付きの文字起こし |
-| 39 | `meetingRecording` | 会議の録音（ノートに録りながら文字にする・話者を分ける） |
-| 40 | `devices` | スマホ連携（ペアリング・端末・Tailscale・プッシュ） |
-| 41 | `diagnostics` | 診断 |
-| 42 | `updates` | 版と更新（版・ビルド番号の表示・新しい版を確かめて入れる） |
-| 43 | `sidebar` | サイドバー |
-| 44 | `board` | ボード |
+| 28 | `aiConfig` | AI の設定（各 AI のプロジェクト・ホーム・管理者の設定ファイルの一覧・編集・伏せ字・前の中身・見張り・AI から開く） |
+| 29 | `git` | Git（状態・変更・コミット・履歴・ブランチ・差分） |
+| 30 | `docker` | Docker（compose・サービス・ログ・ポートの取り合い・全 Docker） |
+| 31 | `worktrees` | ワークツリー（作る・片付ける・実行環境・全変更） |
+| 32 | `github` | GitHub と CI（連携先・issue・PR・PR と CI の知らせ・全 GitHub） |
+| 33 | `notes` | ノート |
+| 34 | `tasks` | タスク（タスク候補・番号付きのフォルダ・状態・ステップ・控え・取り込み待ち・確かめ・チャットとのつながり・AI のツールと指示に添える文脈） |
+| 35 | `database` | DB クライアント（接続・SQL・テーブル・ER 図・ワーカー・全 DB） |
+| 36 | `terminal` | ターミナルと下のパネル |
+| 37 | `browser` | 埋め込みブラウザと AI のブラウザ操作 |
+| 38 | `ports` | ポートを使っているプロセス |
+| 39 | `voice` | 音声入力・音声モード・読み上げ・時刻付きの文字起こし |
+| 40 | `meetingRecording` | 会議の録音（ノートに録りながら文字にする・話者を分ける） |
+| 41 | `devices` | スマホ連携（ペアリング・端末・Tailscale・プッシュ） |
+| 42 | `diagnostics` | 診断 |
+| 43 | `updates` | 版と更新（版・ビルド番号の表示・新しい版を確かめて入れる） |
+| 44 | `sidebar` | サイドバー |
+| 45 | `board` | ボード |
 
 機能ではなく土台に置くもの:
 
@@ -231,6 +232,9 @@ scripts/  docs/    道具と文書
 | 信頼の確かめ | `TrustConfirm`・`trustConfirmOf` | 入力欄の上で、信頼するか・増えた MCP を使うかを聞く。答えるまで送らない |
 | 置き場 / 見つけたもの | `CONFIG_PLACES`・`FoundConfig` | 聞くきっかけ / 信頼の確かめに並べる設定 |
 | 覚えた MCP（使う・使わない）/ 止めて始める | `McpDecision`・`stoppedMcps` | 増えた名前だけ聞き直す / 答えていない MCP を止めて動かす |
+| AI の設定 | `AI_CONFIG_VIEW_NAME`・`aiConfigContract` | ツールパネルのタブ。⚙ のプロジェクトの設定の「AI」「AI の既定」とは別 |
+| すべての AI | `AI_CONFIG_ALL_LABEL`・`GLOBAL_ALL_FILE` | AI の設定のいちばん上の欄（全 AI 向けの全体の決まりのファイル） |
+| このプロジェクト / すべてのプロジェクト / 管理者 | `AI_CONFIG_SCOPE_LABELS`・`AiConfigScope` | AI の設定の効く範囲（作業場所・ホーム・OS の管理者。定型文の「すべてのプロジェクト」と揃えた呼び名） |
 | 図 | `Visual` | AI が返答の中に描く SVG・HTML |
 | 利用者が見ているもの | `UserView` | AI が読む、この Mac の画面 |
 | AI からの知らせ | `notify_user` | 長い作業の区切りを知らせる |
@@ -318,6 +322,9 @@ scripts/  docs/    道具と文書
 | ステータスバー | `StatusBar`・`statusBarItems`・`statusBarMode` | ウィンドウのいちばん下の、設定・接続・ブランチ・使用状況などの行 |
 | 系譜の行 | `LineageRow` | 右の欄・別ウィンドウの子チャットの上の、親までの道筋と「親チャットに渡す」の行 |
 | 絞り込みの欄 | `TableFilterField` | DB のテーブルのデータの上の、条件を書く所 |
+| できなかった / 取りやめ | `TodoStatus`・`TODO_STATUS_LABELS` | AI が進められなかった項目（片付くまで持ち越す）/ やらない項目（数から外す） |
+| 手で（バッジ） | `TodoItem`・`todo_resolution` | 利用者が手で「できたにする」を付けた印 |
+| 直すよう頼む / できたにする / 戻す | `askToFixPrompt`・`resolveTodos` | できなかった項目を入力欄へ写す / 手で完了にする / 元へ戻す |
 
 ## 6. 決めたこと
 

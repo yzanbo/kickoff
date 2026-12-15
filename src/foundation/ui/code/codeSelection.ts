@@ -8,8 +8,10 @@ export interface CodeSelection {
   to: number;
   /** 選んだ文そのもの（コピーに使う） */
   text: string;
-  /** 選んだ行の全体（行番号付きで引用するとき） */
+  /** 選んだ行の全体（行番号付きで引用・コピーするとき） */
   code: string;
+  /** AI に渡す引用の文（秘密を伏せたい画面だけ渡す。省けば code を使う） */
+  aiCode?: string;
   /** 画面の位置（ボタンを上に出す） */
   rect: { left: number; top: number; width: number };
 }

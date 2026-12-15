@@ -58,7 +58,7 @@ export function CreateForm({ defaultParentDir, initialName = "", onCancel, onCre
 
   const create = (e: FormEvent) => {
     e.preventDefault();
-    void run("submit", async () => onCreated(await projectsApi.createProject({ name, description: idea, parent_dir: parentDir, folder_name: folderName, init_git: initGit, ...noteDirBody(folderName, noteDir) })), { keepBusy: true });
+    void run("submit", async () => onCreated(await projectsApi.createProject({ name, idea, parent_dir: parentDir, folder_name: folderName, init_git: initGit, ...noteDirBody(folderName, noteDir) })), { keepBusy: true });
   };
 
   const fullPath = `${parentDir.replace(/\/+$/, "")}/${folderName || "…"}`;
@@ -77,7 +77,7 @@ export function CreateForm({ defaultParentDir, initialName = "", onCancel, onCre
         <textarea
           rows={5}
           value={idea}
-          placeholder="作りたいもの、困っていること、思いついたことを数行で。プロジェクトの概要として AI に伝わります。"
+          placeholder="作りたいもの、困っていること、思いついたことを数行で。作成する README.md の「アイデア」に書き込まれます。"
           onChange={(e) => setIdea(e.target.value)}
         />
       </Field>

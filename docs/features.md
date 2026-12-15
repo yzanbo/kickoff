@@ -33,7 +33,7 @@
 ### プロジェクトの設定
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| PRJ-013 | 名前・概要・色・ノートのフォルダを変える | projects | M |
+| PRJ-013 | 名前・色・ノートのフォルダを変える | projects | M |
 | PRJ-014 | プロジェクトのフォルダを変える | projects | M |
 | PRJ-015 | git の管理を始める | projects | M |
 | PRJ-016 | 参照資料（AI が読むフォルダ・ファイル）を足す | projects | M |
@@ -79,7 +79,7 @@
 | LST-009 | 行の 1 行 / 2 行・見出しの色を選ぶ | sidebar | M |
 | LST-010 | チャットの行で開き状態と経過時間を見る | sidebar | M |
 | LST-011 | アーカイブ済みを出す・ドラッグでアーカイブ | sidebar | M |
-| LST-084 | 上の新しいチャット・「全」の行を行ごとに隠す（右クリック・設定）。⌘K でも開く | sidebar | T:allViewRowsModel,router |
+| LST-084 | 上部 3 行の表示（右クリック・設定）。全行を隠すと区切り線も消え、検索は ⌘K でも開く | sidebar | T:allViewRowsModel,router,M |
 | LST-012 | 要対応のチャットを上にまとめて出す | sidebar | M |
 | LST-013 | ビューのタブで見え方を切り替える | sidebar | M |
 | LST-014 | 見え方を調整してビューに保存する | sidebar | M |
@@ -237,7 +237,7 @@
 | CHT-029 | 作業中の行（段階の文と経過時間） | conversation | M |
 | CHT-030 | 作業中の行に今回の実行の選択 | conversation | M |
 | CHT-031 | 長く動きのない作業を知らせる | chat | T:stall |
-| CHT-032 | ToDo のピルと一覧 | conversation | M |
+| CHT-032 | 5 AI の ToDo（5 状態）・できなかった持ち越し・手動操作（直すよう頼む/できたにする/戻す/隠す）・切り替え引継 | conversation | T:todoList,todoListFailed,todoChipModel,todoHandoff,M |
 | CHT-033 | コンテキストの使用率メーター | compact | M |
 
 ### 指示・検索・文の操作・動き
@@ -297,7 +297,7 @@
 | RUN-013 | AI ごとのセッションを持ち前の AI に戻したら続きから | chat | T:chatProviderSessions |
 | RUN-014 | 引き継ぎに失敗したら元の指示を残して直す | providerSwitch | M |
 | RUN-015 | その AI にない機能を理由付きで押せない形にする | ai | T:routes.providerAuth |
-| RUN-064 | Gemini のモデル・深さ・/ のコマンドは agy の選択肢から。/compact の圧縮にも区切り | ai | T:acp/catalog,compact |
+| RUN-064 | Gemini のモデル・深さ・/ のコマンドは agy の選択肢から。/compact の圧縮にも区切り。/usage は文脈を添えずに実行 | ai | T:acp/catalog,gemini/catalog,compact |
 
 ### 作業中・承認と質問
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -564,6 +564,7 @@
 | TSK-041 | AI に頼んで作ったタスク（create_task。候補からも）にそのチャットをつなぐ（ほかのタスクにつながっていれば、つなぎ替えの確かめのカード） | tasks | T:tools.proposals,tasks/tools |
 | TSK-042 | 「タスクを実行する」の新しいワークツリーの［✨ AI に考えてもらう］（押したときだけ軽い AI に 1 回。task/0095-英語の短い名前・使っていれば -2。失敗は知らせて欄はそのまま。聞けない AI は出さない） | tasks | T:routes.start,branches,askPrompts,taskStartModel,M |
 | TSK-043 | 候補・ファイル・参考資料のノートを資料のウィンドウにタブで開く（プロジェクトごとに 1 つ・本体より前・最後のタブを閉じると閉じる） | notes | T:docsWindowModel,M |
+| TSK-044 | 中央のチャット・右の欄の子チャットを開いたとき、表示中のツールパネル（別ウィンドウも）の同一プロジェクトの別タスク詳細を紐づくタスクへ切り替える（一覧・閉じたパネル・手動選択は保つ。ステップ追加欄の書きかけは 3 択で確認し、再移動で古い確認を閉じる） | tasks | T:chatSelectionModel,taskFollowModel,stepDrafts,askQueue,M |
 
 ## CODE コードと Git
 
@@ -586,6 +587,15 @@
 | CODE-014 | プロジェクトのファイルの中を探す | files | M |
 | CODE-015 | 含める・除くファイルを指定する | files | M |
 | CODE-016 | 検索結果を置き換える | files | M |
+
+### AI の設定
+| ID | 機能 | 持ち主 | 確かめ方 |
+|---|---|---|---|
+| CODE-053 | ツールパネルの「AI の設定」に各 AI の管理者・このプロジェクト・すべてのプロジェクトの設定を表と実物から並べる（共通にも出す・Mac だけ） | aiConfig | T:aiConfig/core/scan,aiConfig/ui/aiConfigModel,M |
+| CODE-054 | AI の設定を開いて保存する（形式の誤りを保存前に知らせる・CLI が書くファイルは変えた所だけ重ねる・いつ効くかを知らせる） | aiConfig | T:aiConfig/core/merge,aiConfig/core/routes,aiConfig/ui/validateSyntax,M |
+| CODE-055 | すべてのプロジェクト・管理者の分の秘密の値を名前と値の形で伏せて出し、押したとき・カーソルがあるときだけ見せる（AI に渡す道は伏せ字・コピーは本物） | aiConfig | T:shared/aiConfig/secrets,aiConfig/ui/secretMaskModel,codePick,M |
+| CODE-056 | 保存と削除の前の中身を AI の読めない置き場に残し（20 件・30 日・初めの中身）、違いを見て戻せる（このプロジェクトの削除はゴミ箱・リンクはリンクだけ消す） | aiConfig | T:aiConfig/core/snapshots,aiConfig/core/routes,aiConfig/ui/aiConfigModel,M |
+| CODE-057 | 外からの変更を見張って反映し、信頼の確かめ・AI のツール `open_ai_config` から AI の設定のタブで開く | aiConfig | T:aiConfig/core/routes,aiConfig/ui/viewDescriber,trustFileOpener,M |
 
 ### 変更とコミット・変更の別ウィンドウ
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -799,6 +809,7 @@
 | AIT-017 | ツールの呼び出しを文で見せる | chat | T:toolText |
 | AIT-018 | 返答に図を描く・描き直す | visuals | T:visuals/aiVisual,shared/visuals/aiVisual |
 | AIT-019 | いまのショートカットを読む | settings | T:shortcuts,routes.shortcuts |
+| AIT-020 | AI の設定のファイルをツールパネルのタブで開く（`open_ai_config`・開くだけ） | aiConfig | T:aiConfig/core/routes |
 
 ## MOB スマホ連携
 
@@ -930,12 +941,13 @@
 | BASE-054 | AI が配る版の印鑑の金庫に触る・金庫を開ける publish・install-app を流すのを断る | guard | T:vaultGuard |
 | BASE-025 | 参照資料・作業場所の外への書き込みを断る | guard | T:scope |
 | BASE-026 | Git 管理外だけ書けるチャット | guard | T:scope |
-| BASE-027 | AI のファイルの書き込みを作業場所・ノート・例外だけにする | guard | T:writeScope |
+| BASE-027 | AI のファイルの書き込みを作業場所・ノート・例外（計画など）だけにする（Claude のメモリの置き場は聞く） | guard | T:writeScope,gate |
 | BASE-028 | AI の Bash を砂場に入れ書ける場所を絞る（Codex は権限プロファイル・Gemini は agy ごと） | guard | T:acp/sandbox,codex/config,M |
 | BASE-058 | AI の設定の置き場と git のフック・設定は、どの AI でも砂場で書かせず、ファイルの変更は Claude・Codex は承認カード（Claude の自分の置き場は判定役）・agy は断る | ai | T:protectedWrites,claude/policy,claude/sandbox,acp/sandbox,gemini/provider,codex/config |
 | BASE-029 | 砂場で断られた書き込みを AI に説明する | guard | T:sandboxDenied |
 | BASE-057 | 砂場で Kickoff の保存先（DB・token・控え）の読み書きを止める（添付・ゴミ箱などは例外） | guard | T:bashSandbox,claude/sandbox,acp/sandbox |
 | BASE-030 | AI に会話ごと作業場所を移させない（Claude Code の EnterWorktree） | ai | T:policy |
+| BASE-059 | Kickoff のチャットでは AI 自身のメモリを使わせない（Claude・Codex・Copilot は起動で切る） | ai | T:claude/internals,codex/config,copilot/provider |
 | BASE-031 | AI に git のフックを飛ばさせない | guard | T:gitHookGuard |
 | BASE-032 | AI に NODE_COMPILE_CACHE を設定させない | guard | T:compileCacheGuard |
 | BASE-033 | 製品版の中に入る道を閉じる | 道具 | M |

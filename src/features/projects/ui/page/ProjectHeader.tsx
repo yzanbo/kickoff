@@ -36,7 +36,7 @@ export function ProjectHeader({
         <IconButton
           icon={Settings}
           label={isCommonProject(project) ? "共通の設定" : "プロジェクトの設定"}
-          title={isCommonProject(project) ? "共通の設定（AI・概要・参照資料・定型文などを編集）" : "プロジェクトの設定（名前・既定の設定などを編集）"}
+          title={isCommonProject(project) ? "共通の設定（AI・参照資料・定型文などを編集）" : "プロジェクトの設定（名前・既定の設定などを編集）"}
           className="project-edit-button"
           onClick={onEdit}
         />

@@ -28,8 +28,12 @@ export function pickedInCode(root: Element | null): PickedCode | undefined {
   // 編集の部品（Monaco）で選んでいれば、その行（ページの選択にならないので、部品が置いた読み方で読む）
   const editing = root ? focusedCodeSelection(root) : undefined;
   if (editing) {
-    const { from, to, code, rect } = editing.selection;
-    return { rect, quote: quoteCode({ path: editing.section.dataset.quotePath ?? "", from, to, side: null, code, comment: "" }), code: { text: code, lines: { from, to } } };
+    const { from, to, code, aiCode, rect } = editing.selection;
+    return {
+      rect,
+      quote: quoteCode({ path: editing.section.dataset.quotePath ?? "", from, to, side: null, code: aiCode ?? code, comment: "" }),
+      code: { text: code, lines: { from, to } },
+    };
   }
   const at = currentRange();
   const section = at?.element?.closest<HTMLElement>("[data-quote-path]");

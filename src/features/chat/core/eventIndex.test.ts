@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { SQLInputValue } from "node:sqlite";
+import { AI_SHOW_VISUAL_TOOL } from "@shared/chat/indexedTools";
+import { visualIdLine } from "@shared/chat/visualEvent";
 import { testStore } from "@/app/core/testing/testStore";
 
 /** 記録の店の読み取りを 1 回ずつ呼び、流した SELECT の文を集める（チャットごとの読み取りだけ） */
@@ -10,6 +12,9 @@ function readStatements() {
   const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "c", status: "completed" });
   const other = store.chats.create({ project_id: project.id, provider: "claude", title: "d", status: "completed" });
   const first = store.events.add(chat.id, { type: "user", text: "はじめ", message_uuid: "u1" });
+  store.events.add(chat.id, { type: "tool_use", id: "v_old", name: AI_SHOW_VISUAL_TOOL, input: { kind: "svg", code: "<svg/>", lead: "旧", title: "旧題" } });
+  store.events.add(chat.id, { type: "tool_result", tool_use_id: "v_old", content: visualIdLine("v-11111111"), is_error: false });
+  store.events.add(chat.id, { type: "visual", action: "show", visual_id: "v-22222222", kind: "svg", code: "<svg/>", lead: "新", title: "新題" });
   store.events.add(chat.id, { type: "text", text: "答え" });
   const last = store.events.add(chat.id, { type: "result", status: "completed", session_id: "s1" });
   const seen: string[] = [];
@@ -33,7 +38,12 @@ function readStatements() {
   e.mainTexts(chat.id, b);
   e.hasBefore(chat.id, b);
   e.has(chat.id, a);
-  e.hasToolResultWith(chat.id, "x");
+  e.findVisualTitle(chat.id, "v-11111111");
+  e.findVisualTitle(chat.id, "v-11111111", { mainOnly: true });
+  e.findVisualTitle(chat.id, "v-22222222");
+  e.findVisualTitle(chat.id, "v-22222222", { mainOnly: true });
+  e.parentedVisualsInRange(chat.id, a, b);
+  e.turnVisualBindingEvents(chat.id, a);
   e.conversation(chat.id);
   e.latestUserId(chat.id);
   e.latestResultId(chat.id);

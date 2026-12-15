@@ -58,14 +58,17 @@ export function stoppedMcpOverrides(tables: Record<string, Record<string, JsonVa
  * Kickoff はリポジトリに AI の設定の置き場（.codex など）があれば、利用者が信頼したプロジェクトでだけ AI を動かすので、いつも信頼する
  * （リポジトリの .codex/ も読む。まだ答えていない・使わないにした MCP は stoppedMcpOverrides で止める）。パスに「.」が入っても区切らないよう入れ子で渡す
  */
-const trustedFolder = (cwd: string): Record<string, JsonValue> => ({ projects: { [cwd]: { trust_level: "trusted" } } });
+export const trustedFolder = (cwd: string): Record<string, JsonValue> => ({ projects: { [cwd]: { trust_level: "trusted" } } });
+
+/** 計画のツールを有効にする上書き（Codex の既定では切れているため有効にし、利用者の頼みに応じて update_plan を使えるようにする） */
+const PLAN_TOOL_OVERRIDE: Record<string, JsonValue> = { "tools.update_plan.enabled": true };
 
 /**
  * 会話を写す thread/fork の上書き。写すときも新しいスレッドが作業場所の設定を読み、MCP サーバーを起動するので、作業と同じく止める MCP を止め
- * （stoppedTables）、作業フォルダの信頼を伝える
+ * （stoppedTables）、作業フォルダの信頼と計画のツールの有効化を伝える
  */
 export function forkConfig(cwd: string, stoppedTables: Record<string, Record<string, JsonValue>>): Record<string, JsonValue> {
-  return { ...stoppedMcpOverrides(stoppedTables), ...trustedFolder(cwd) };
+  return { ...stoppedMcpOverrides(stoppedTables), ...trustedFolder(cwd), ...PLAN_TOOL_OVERRIDE };
 }
 
 /**
@@ -226,6 +229,7 @@ export function threadOverrides(params: ProviderTurnParams, profileName: string,
       ...permissions.config,
       "shell_environment_policy.exclude": HIDDEN_FROM_COMMANDS,
       ...trustedFolder(params.cwd),
+      ...PLAN_TOOL_OVERRIDE,
       ...(apiKey ? { "shell_environment_policy.ignore_default_excludes": false } : {}),
       ...(Object.keys(envSet).length > 0 ? { "shell_environment_policy.set": envSet } : {}),
     },
@@ -243,6 +247,7 @@ const CODEX_KEY_VARS = ["CODEX_API_KEY", "OPENAI_API_KEY", "CODEX_ACCESS_TOKEN"]
 
 /**
  * app-server の起動の引数と環境変数。
+ * Kickoff のチャットでは Codex 自身のメモリを切る（-c features.memories=false。起動の 4 か所すべてここを通る）。
  * サブスク: Codex のログイン（~/.codex の資格情報）のまま。鍵の環境変数は外す。
  * API キー: CODEX_API_KEY で渡し、forced_login_method="api" で API キーのログインにする。account/login/start の apiKey は使わない
  * （Codex の資格情報の置き場（~/.codex/auth.json）を書き換え、利用者のサブスクのログインを消すため）。鍵の入る変数は、Codex の既定（shell_environment_policy）が
@@ -259,6 +264,6 @@ export function appServerLaunch(
     drop: [...CODEX_KEY_VARS, HOOK_URL_ENV, HOOK_TOKEN_ENV],
     set: { ...(hook ? { [HOOK_URL_ENV]: hook.url, [HOOK_TOKEN_ENV]: hook.token } : {}), ...(apiKey ? { CODEX_API_KEY: apiKey } : {}) },
   });
-  const args = apiKey ? ["app-server", "-c", 'forced_login_method="api"'] : ["app-server"];
+  const args = ["app-server", "-c", "features.memories=false", ...(apiKey ? ["-c", 'forced_login_method="api"'] : [])];
   return { args, env };
 }

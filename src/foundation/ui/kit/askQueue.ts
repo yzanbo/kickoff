@@ -10,6 +10,11 @@ export function finishAsk<R>(queue: readonly R[], req: R): readonly R[] {
   return queue[0] === req ? queue.slice(1) : queue;
 }
 
+/** 指定した依頼をキューのどの位置からでも外す（中断された確認を閉じる・待ち行列から取り除く） */
+export function removeAsk<R>(queue: readonly R[], req: R): readonly R[] {
+  return queue.includes(req) ? queue.filter((item) => item !== req) : queue;
+}
+
 let lastId = 0;
 /** 依頼の番号（依頼ごとにダイアログを作り直す key） */
 export const nextAskId = (): number => ++lastId;

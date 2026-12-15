@@ -6,7 +6,7 @@
 
 | ファイル | 中身 |
 |---|---|
-| `core/service.ts`・`noteDir.ts`・`noteAi.ts`・`noteChat.ts`・`noteWatcher.ts`・`noteImport.ts`・`noteRelocate.ts` | 一覧・読み書き・移動・ゴミ箱・場所（書く前に `ensureNoteDir`）・AI・チャット・外の変更・Finder から・探し直し（tasks が `addRelocator`。画面は `noteTaskSources`） |
+| `core/service.ts`・`noteDir.ts`・`noteAi.ts`・`noteChat.ts`・`noteWatcher.ts`（土台の `DirWatcher`）・`noteImport.ts`・`noteRelocate.ts` | 一覧・読み書き・移動・ゴミ箱・場所（書く前に `ensureNoteDir`）・AI・チャット・外の変更・Finder・探し直し（`addRelocator`・`noteTaskSources`） |
 | `ui/tree/` | ノートの画面 `NoteTab`・欄 `NoteSection`・木 `NoteTree`・操作 `useNoteActions` |
 | `ui/document/` | 開いたノート `NoteView`・編集 `NoteEditor`・保存 `useNoteDocument` |
 | `ui/chat/`・`ui/links/` | `NoteChat`・`NoteChatBody`・`addToNote.ts`・`attachNote.ts`・`noteChatStart.ts`（開き方 `ui/openNote.ts`） |

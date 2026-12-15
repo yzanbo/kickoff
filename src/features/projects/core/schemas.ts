@@ -1,10 +1,10 @@
-// プロジェクトのルートの zod の形（名前・説明・圧縮前と圧縮後の指示）
+// プロジェクトのルートの zod の形（名前・アイデア・圧縮前と圧縮後の指示）
 import { z } from "zod";
 import { COMPACT_PROMPT_MAX } from "@shared/projects/types";
 
-/** プロジェクトの名前と説明（作成・取り込み・編集で同じ。説明の空は null にそろえる） */
+/** プロジェクトの名前（作成・取り込み・編集で同じ）と、新しいプロジェクトのアイデア（README に書くだけ。空は null にそろえる） */
 export const projectName = z.string().trim().min(1).max(100);
-export const projectDescription = z
+export const projectIdea = z
   .string()
   .max(10_000)
   .nullable()

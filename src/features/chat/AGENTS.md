@@ -3,24 +3,25 @@
 会話（`Chat`・表 `chats`）と記録（`ChatEvent`・表 `chat_events`）、実行（`core/AGENTS.md`）、画面の店と操作（`ui/AGENTS.md`）。受け入れ: `docs/features.md` の `CHT-`・`RUN-`。
 
 ## 地図
-- `@shared/chat/`: `contract.ts`・`chatEvent.ts`・`state.ts`・`chatIndex.ts`・`outbox.ts`・`streamingRules.ts`・`openView.ts`（`WORK_OPEN_PLACES`: `tool_panel`/`window`）
-- `core/`: 実行 `run/`・ルート `routes/`・家系 `family.ts`・記録の読み方 `chatLogQuery.ts`・巻き戻し `rewind.ts`・AI のツール `tools/`
+- `@shared/chat/`: `contract.ts`・`chatEvent.ts`（`visualEvent.ts`）・`state.ts`・`chatIndex.ts`・`visualReplies.ts`・`outbox.ts`・`streamingRules.ts`・`openView.ts`（`WORK_OPEN_PLACES`: `tool_panel`/`window`）
+- `core/`: `run/`・`routes/`・`family.ts`・`chatLogQuery.ts`・`rewind.ts`・`tools/`
 
 ## 決まり
 - 記録は `type` の判別共用体。`e.type` で絞り、`data as …` と書かない（`ChatEventOf<T>`・外すのは `DistributiveOmit`）。AI が出す記録は `@shared/ai/turnEvents.ts`、コアが作るのは `chatEvent.ts` に足す。
 - 状態は `agentStateOf`・列は `boardColumnOf`。数は `stateCounts`、並びは `STATE_ORDER`、文と色は `stateLooks`。場所ごとに判定・並べない。回答待ちは状態に持たない。
 - AI へ送る定型文・子から親への受け渡しの文は `@shared/chat/prompts.ts`・`handoff.ts` に足す（手で組み立てない）。
 - 指示に添える文脈は、いまの様子（`standingContext`。前に届けた文と同じ・手での圧縮なら添えない: `run/turn/standing.ts`。覚えは `ChatRun.standing`）と一度だけの知らせ（`turnContext`）に分ける。
-- `prompt/system.ts` のプロジェクトの節は、共通（`isUserProject` でない）には作業フォルダを、共通のチャット（ノートのを除く）には概要と利用者のプロジェクト名も伝える。共通にはワークツリーのチャットを作らない（`startNewChat` の 409）。
-- AI のツールでほかのプロジェクトを指せるのは共通のチャットだけ（`tools/projectScope.ts`。`move_workplace` の行き先は除く）。読むのは聞かず、書く（`create_chat`・`update_chat`・`write_project_note`・`move_note`・自分を移す）のは効く設定（`@shared/chat/aiWritePolicy`）で `tools/aiWriteApproval.ts` が聞く。
-- 既読は最下部まで見た記録の ID を渡し（`read_timing` が button なら付けない）新しい結果は消さない。手の `setChatRead`（`readToggleOf`）は失敗も確認したにし、見出しのまとめて既読（`planBulkSeen`）は残す。並び順は変えない。
-- アーカイブ・削除は `chatActions.ts` を通し、どこでも確かめる（通知で代えない。省くのは利用者の設定だけ）。名前は `useChatRename`＋`ChatTitleInput`（上限 `CHAT_TITLE_MAX`・番号は欄の前）。
-- `task` は `provideTaskOf` で読むとき決まる。親・ノートを変えたら子孫も知らせ直す。作るときの `task_number` は `provideTaskLinker` が最初の作業の前につなぐ。名前の番号・状態は表示だけ（`ChatLabel`。プロジェクトが混ざる所は `project`）。
-- ✕ は `closeChatWithChoice`、Esc・タブの「閉じる」は聞かずに閉じる。
+- モデルを呼ばない CLI のコマンド（プロバイダーの `isLocalCommand`）は単独で送る。作業中は次の実行に預け、文脈は次の通常の指示に残す（`result.local_command` は作業場所の移動・会話の引き継ぎを届けた印にしない）。
+- `prompt/system.ts` は、共通（`!isUserProject`）に作業フォルダを、共通チャット（ノート除く）に利用者プロジェクト名を伝える。共通にはワークツリーを作らない（`startNewChat` 409）。
+- 他プロジェクトを指せる AI ツールは共通チャットのみ（`tools/projectScope.ts`。`move_workplace` 先除く）。読むのは無承認、書く（`create_chat`・`update_chat`・`write_project_note`・`move_note`・自己移動）のは設定（`@shared/chat/aiWritePolicy`）で `aiWriteApproval.ts` が聞く。
+- 既読は最下部記録 ID を渡し（`button` なら付けない）新結果は消さない。`setChatRead`（`readToggleOf`）は失敗も確認済みにし、まとめて既読（`planBulkSeen`）は残す。並びは変えない。
+- アーカイブ・削除は `chatActions.ts` で確認（設定時のみ省く）。名前は `useChatRename`＋`ChatTitleInput`（上限 `CHAT_TITLE_MAX`）。
+- `task` は `provideTaskOf` が決め、親・ノート変更時は子孫も再通知。作成時の `task_number` は `provideTaskLinker` が初回実行前につなぐ。表示だけ `ChatLabel`。
+- ✕ は `closeChatWithChoice`、Esc・タブ閉じるは無確認。
 
 ## 落とし穴
-- 未読の条件 `isUnreadEvent` はコアの `store.events.latestUnreadId` が SQL で同じものを持つ（変えたら両方）。
-- 画面は記録の末尾と索引を読む。記録全体から作る関数には両方を `mergeById` で重ねて渡す。選ぶ規則は `selectIndexIds` だけ（コアの `buildIndex` も通す。SQL に書き直さない）。規則の変更・関数の追加では `chatIndex.test.ts` の「どの切れ目でも全件と同じ」（図は `@shared/visuals/aiVisual.test.ts`）を通す。
-- 書きかけの足し・消し（`streamingEffectOf`）・送信待ちの止める印（`queueStops.ts`）は、コア・画面・スマホで共通。
-- 削除したチャットの書きかけは composer・conversation が `chat_deleted` で消す。
+- `isUnreadEvent` はコア `store.events.latestUnreadId` の SQL と一致させる。
+- 画面は末尾と索引を `mergeById` で重ねる。規則は `selectIndexIds` だけ（SQL にしない）。変更時は `chatIndex.test.ts`（図は `aiVisual.test.ts`）を通す。
+- `visual` は `setParent`（索引破棄・`reduceChatDetail`・FTS5 更新）・二重索引抑制（`chatIndex`）・v20 検索/`mainTexts`/`visualReplies` で図の前の文と題名も扱う（詳細 `visuals/AGENTS.md`）。
+- `streamingEffectOf`・`queueStops.ts` はコア・画面・スマホ共通。削除チャットの書きかけは `chat_deleted` で消す。
 - テスト: `core/routes.*.test.ts`・`run/machine/*.test.ts`・`run/scenarios.runner.test.ts`・`@shared/chat/*.test.ts`。

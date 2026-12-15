@@ -105,12 +105,12 @@ export function turnHooks(params: ProviderTurnParams, cb: Pick<ProviderCallbacks
 }
 
 /**
- * Claude Code の決まりでいつも書ける場所（書き込み先の守りが聞かずに通す）: 計画 ~/.claude/plans と、メモリ ~/.claude/projects/<プロジェクト>/memory
- * （CLAUDE_CONFIG_DIR があればその下。実行のたびに読む）
+ * Claude Code の決まりでいつも書ける場所（書き込み先の守りが聞かずに通す）: 計画 ~/.claude/plans
+ * （CLAUDE_CONFIG_DIR があればその下。実行のたびに読む。自動のメモリは切っているのでメモリの置き場は例外にしない）
  */
 export function claudeWriteExceptions(): WriteExceptions {
   const projects = realPathLoose(claudeProjectsDir());
-  return { writableDirs: [realPathLoose(path.join(path.dirname(projects), "plans"))], memoryParents: [projects] };
+  return { writableDirs: [realPathLoose(path.join(path.dirname(projects), "plans"))] };
 }
 
 /**

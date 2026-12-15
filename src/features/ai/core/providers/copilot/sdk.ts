@@ -14,6 +14,13 @@ export type CopilotQuota = Awaited<ReturnType<import("@github/copilot-sdk").Copi
 export type { SessionConfig, ResumeSessionConfig, SessionEvent, ModelInfo, MCPServerConfig, ProviderConfig, SandboxConfig, PermissionRequest, PermissionRequestResult };
 
 /** 使うセッションの操作 */
+export interface CopilotSqlTodoRow {
+  id?: string;
+  title?: string;
+  description?: string;
+  status?: string;
+}
+
 export interface CopilotSessionLike {
   readonly sessionId: string;
   on(handler: (event: SessionEvent) => void): () => void;
@@ -24,6 +31,8 @@ export interface CopilotSessionLike {
   getEvents(): Promise<{ id: string; type: string }[]>;
   /** 手で頼む圧縮（session.rpc.history.compact） */
   compact(): Promise<{ success: boolean; tokensRemoved: number }>;
+  /** SQL の todos の表から一覧を読む */
+  readSqlTodos(): Promise<CopilotSqlTodoRow[]>;
 }
 
 /** 使うクライアント（1 回の用事・1 回の実行ごとに 1 つのランタイムを起こして止める） */
@@ -59,6 +68,10 @@ function wrapSession(session: CopilotSession): CopilotSessionLike {
     compact: async () => {
       const res = await session.rpc.history.compact({ trigger: "manual" });
       return { success: res.success, tokensRemoved: res.tokensRemoved };
+    },
+    readSqlTodos: async () => {
+      const res = await session.rpc.plan.readSqlTodosWithDependencies();
+      return res.rows ?? [];
     },
   };
 }

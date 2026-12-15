@@ -5,10 +5,8 @@
 import type { ChatEvent, ChatEventType } from "@shared/chat/chatEvent";
 import { makeEvent, type EventInput } from "@shared/chat/testing";
 import { AI_SHOW_VISUAL_TOOL, AI_UPDATE_VISUAL_TOOL } from "@shared/chat/indexedTools";
+import { SHOW_VISUAL_RESULT_MARK, UPDATE_VISUAL_RESULT_MARK, visualIdLine } from "@shared/chat/visualEvent";
 import { relayMessage } from "@shared/chat/prompts";
-
-/** 図のツールの結果の ID の行（@shared/visuals/aiVisual の visualIdLine と同じ形。図の一覧のテストが、この行から図を拾えることを確かめる） */
-const visualIdLine = (id: string) => `visual_id: ${id}`;
 
 /** 種から決まる乱数（0 以上 1 未満。mulberry32） */
 function seededRandom(seed: number): () => number {
@@ -80,7 +78,13 @@ export function scenarioChat({ turns, seed, chatId = 1, running = false }: Scena
       else if (r < 0.4) add("thinking", { text: "", parent });
       else if (r < 0.5 && depth < 2) launch(parent, depth + 1);
       else if (r < 0.55) tool("TodoWrite", { todos: [{ content: "中の ToDo", status: "pending" }] }, { parent });
-      else tool(pickOf(["Read", "Grep", "Bash"]), { file_path: `/a/${events.length}.ts`, command: "ls" }, { parent });
+      else if (r < 0.62) {
+        const subVid = `v-s${String(events.length).padStart(7, "0")}`;
+        const wrapId = callId();
+        add("tool_use", { id: wrapId, name: "call_mcp_tool", input: { name: "show_visual" }, parent });
+        add("visual", { action: "show", visual_id: subVid, kind: "mermaid", code: `flowchart LR\n${parent}-->B`, lead: `サブ図 ${parent}`, title: `サブ題 ${parent}`, parent });
+        add("tool_result", { tool_use_id: wrapId, content: `${SHOW_VISUAL_RESULT_MARK}${visualIdLine(subVid)}`, is_error: false, parent });
+      } else tool(pickOf(["Read", "Grep", "Bash"]), { file_path: `/a/${events.length}.ts`, command: "ls" }, { parent });
     }
     if (chance(0.3)) tool("SubagentHandback", { message: `報告 ${parent}` }, { parent });
   };
@@ -160,11 +164,46 @@ export function scenarioChat({ turns, seed, chatId = 1, running = false }: Scena
       else if (r < 0.56) {
         const vid = `v-${String(t).padStart(4, "0")}${String(i).padStart(4, "0")}`;
         const failed = chance(0.15);
-        tool(AI_SHOW_VISUAL_TOOL, { lead: `図 ${t} の説明`, kind: "svg", code: `<svg>${t}</svg>`, title: `図 ${t}` }, { content: failed ? "断りました" : `描きました\n${visualIdLine(vid)}`, isError: failed });
+        if (t >= Math.floor(turns / 2)) {
+          // 後半のターンはコア記録（visual）を直接残す（未知ラッパー・位置不明フォールバック・失敗を含む）
+          const wrapper = chance(0.35);
+          const orphan = !wrapper && chance(0.25);
+          if (!orphan) {
+            const id = callId();
+            add("tool_use", {
+              id,
+              name: wrapper ? "call_mcp_tool" : AI_SHOW_VISUAL_TOOL,
+              input: wrapper ? { name: "show_visual" } : { lead: `図 ${t} の説明`, kind: "svg", code: `<svg>${t}</svg>`, title: `図 ${t}` },
+            });
+            add("visual", failed
+              ? { action: "error", tool: "show", error: "lead が空です", title: `失敗 ${t}` }
+              : { action: "show", visual_id: vid, kind: "svg", code: `<svg>${t}</svg>`, title: `図 ${t}`, lead: `図 ${t} の説明` });
+            add("tool_result", { tool_use_id: id, content: failed ? "lead が空です" : `描きました${SHOW_VISUAL_RESULT_MARK}${visualIdLine(vid)}`, is_error: failed });
+          } else {
+            add("visual", failed
+              ? { action: "error", tool: "show", error: "種類が不正", title: `位置不明失敗 ${t}` }
+              : { action: "show", visual_id: vid, kind: "svg", code: `<svg>${t}</svg>`, title: `図 ${t}`, lead: `位置不明図 ${t}` });
+          }
+        } else {
+          tool(AI_SHOW_VISUAL_TOOL, { lead: `図 ${t} の説明`, kind: "svg", code: `<svg>${t}</svg>`, title: `図 ${t}` }, { content: failed ? "断りました" : `描きました\n${visualIdLine(vid)}`, isError: failed });
+        }
         if (!failed) visuals.push(vid);
       } else if (r < 0.58 && visuals.length) {
         const vid = pickOf(visuals);
-        tool(AI_UPDATE_VISUAL_TOOL, { visual_id: vid, code: `<svg>u${t}</svg>` }, { content: `描き直しました\n${visualIdLine(vid)}` });
+        if (t >= Math.floor(turns / 2)) {
+          // 後半ターンでは既存図（前半の旧形式図を含む）への新形式 update_visual も混ぜる
+          const wrapper = chance(0.4);
+          const id = callId();
+          add("tool_use", {
+            id,
+            name: wrapper ? "call_mcp_tool" : AI_UPDATE_VISUAL_TOOL,
+            input: wrapper ? { name: "update_visual" } : { visual_id: vid, code: `<svg>u${t}</svg>`, title: `図 ${vid} 改${t}` },
+          });
+          add("visual", { action: "update", visual_id: vid, code: `<svg>u${t}</svg>`, title: `図 ${vid} 改${t}`, title_changed: true });
+          add("tool_result", { tool_use_id: id, content: `${UPDATE_VISUAL_RESULT_MARK}${visualIdLine(vid)}`, is_error: false });
+        } else {
+          tool(AI_UPDATE_VISUAL_TOOL, { visual_id: vid, code: `<svg>u${t}</svg>` }, { content: `描き直しました\n${visualIdLine(vid)}` });
+        }
       } else if (r < 0.6) {
         add("approval_resolved", { approval_id: `q${t}${i}`, kind: "question", action: "answer", answers: { "どちら？": "A" } });
       } else if (r < 0.62 && agents.length) {
