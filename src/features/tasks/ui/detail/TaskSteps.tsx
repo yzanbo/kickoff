@@ -8,11 +8,11 @@ import { useFold } from "@/foundation/ui/hooks/useFold";
 import { Collapse } from "@/foundation/ui/kit/Collapse";
 import { FOLD_ROW, FoldHead, FoldSection } from "@/foundation/ui/kit/FoldHead";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
-import { InlineName } from "@/foundation/ui/kit/InlineName";
 import { fieldKeys } from "@/foundation/ui/kit/keys";
 import { formatDayTime, formatFullDateTime } from "@/foundation/ui/lib/time";
 import { StepProgressBar } from "@/features/tasks/ui/parts/StepProgressBar";
 import type { StepDraftsController } from "./stepDrafts";
+import { StepTextEditor } from "./StepTextEditor";
 import { implRoundFoldKey, stepListFoldKey, stepRowFoldKey, taskSectionFoldKey } from "./taskFoldKeys";
 import { listHeadOf, stepDisplayOf, stepsViewOf } from "./taskStepsModel";
 import { useTaskSteps, type TaskStepsState } from "./useTaskSteps";
@@ -40,7 +40,7 @@ function StepRow({ projectId, number, s, step, goal }: { projectId: number; numb
   const fold = useFold("tasks", stepRowFoldKey(projectId, number, step.id), { defaultOpen: false });
   return (
     <li className="task-step-item" data-checked={checked || undefined} {...(editing ? {} : s.drag.itemProps(step.id))}>
-      <div className="task-step">
+      <div className="task-step" data-editing={editing || undefined}>
         <GripVertical className="task-step-grip muted" size={12} aria-hidden />
         <input
           type="checkbox"
@@ -63,7 +63,7 @@ function StepRow({ projectId, number, s, step, goal }: { projectId: number; numb
           <span className="task-step-toggle-spacer" aria-hidden />
         )}
         {editing ? (
-          <InlineName className="task-step-field" initial={step.text} maxLength={TASK_TEXT_MAX} onSubmit={(text) => s.saveText(step, text)} onCancel={() => s.setEditing(null)} />
+          <StepTextEditor className="task-step-field" initial={step.text} maxLength={TASK_TEXT_MAX} onSubmit={(text) => s.saveText(step, text)} onCancel={() => s.setEditing(null)} />
         ) : (
           <button type="button" className="task-step-text" data-tip="押して直す" onClick={() => s.setEditing(step.id)}>
             <span className="task-step-label">{display.title}</span>

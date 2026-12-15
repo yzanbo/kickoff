@@ -56,3 +56,16 @@ export function reorderInList(steps: readonly TaskStep[], ids: readonly number[]
   let next = 0;
   return steps.map((s) => (inList.has(s.id) ? (moved.at(next++) ?? s) : s));
 }
+
+/** 複数行ステップ編集欄の行数（1 行〜最大 6 行） */
+export function stepEditorRows(text: string): number {
+  const lines = text.replace(/\r\n?/g, "\n").split("\n").length;
+  return Math.min(6, Math.max(1, lines));
+}
+
+/** 編集後のステップ文を返す。空または元の文と同じときは null（複数行の改行は保つ） */
+export function editedStepText(value: string, initial: string): string | null {
+  const next = value.replace(/\r\n?/g, "\n").trim();
+  if (!next || next === initial.replace(/\r\n?/g, "\n").trim()) return null;
+  return next;
+}

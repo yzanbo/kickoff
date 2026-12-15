@@ -251,7 +251,7 @@ test("レビューのリスト: 確定のあとも聞かずに書き直す・直
   // 確定した実行のリストのステップは、確かめで変える（レビューのリストは確かめに入れない）
   await assert.rejects(call("propose_task", { kind: "edit_steps", number: n, remove: [review.at(0)!.id] }), /実行のリストにステップ ID .* はありません/);
   assert.match(await call("check_step", { number: n, step_id: review.at(0)!.id }), /レビューのリストのステップ .*（1\/2）/);
-  assert.match(await call("check_step", { number: n, step_id: review.at(1)!.id }), /全部見ました。.*確認待ち（confirming）/);
+  assert.match(await call("check_step", { number: n, step_id: review.at(1)!.id }), /全部見ました。.*add_finding \/ update_finding.*確認待ち（confirming）/);
   assert.equal((await detail(n)).task.steps_checked, 2);
   assert.deepEqual(
     (await detail(n)).events.flatMap((e) => (e.detail.kind === "review_steps_written" ? [`${e.actor}:${e.detail.count}`] : [])),

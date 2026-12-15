@@ -121,7 +121,12 @@ export function TaskGitHubLinks({ nav, detail }: { nav: TaskNav; detail: TaskDet
           label="GitHub の PR・Issue を追加"
           onClick={() => {
             setError(null);
-            setAdding((v) => !v);
+            if (!fold.open) {
+              fold.set(true);
+              setAdding(true);
+            } else {
+              setAdding((v) => !v);
+            }
           }}
         />
       }
@@ -135,7 +140,8 @@ export function TaskGitHubLinks({ nav, detail }: { nav: TaskNav; detail: TaskDet
           }}
         >
           <input
-            type="url"
+            type="text"
+            inputMode="url"
             value={url}
             maxLength={TASK_REF_TARGET_MAX}
             placeholder="https://github.com/owner/repo/pull/42"

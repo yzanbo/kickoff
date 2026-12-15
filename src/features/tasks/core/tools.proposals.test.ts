@@ -262,3 +262,16 @@ test("参考資料のタスク: 共通のチャットは ref_project でほか�
   assert.match(fromProject, /\n {2}- ID \d+ ほかのプロジェクトのタスク（このチャットからは読めません）/);
   assert.match(fromProject, /\n {2}- ID \d+ タスク「0002 下調べ」/);
 });
+
+test("propose_task の edit_steps: レビュー待ち以降は実行待ち・実装中の案内文で断る", async () => {
+  const { create, addStep, accept, chatWithTools } = setupTools();
+  const n = await create("実装");
+  const s1 = await addStep(n, "書く");
+  const { call } = await chatWithTools();
+  const confirmId = proposalIdOf(await call("propose_task", { kind: "confirm_steps", number: n }))!;
+  await accept(confirmId);
+  await call("edit_task", { kind: "state", number: n, state: "running" });
+  await call("check_step", { number: n, step_id: s1 });
+  await call("edit_task", { kind: "state", number: n, state: "review_waiting" });
+  await assert.rejects(call("propose_task", { kind: "edit_steps", number: n, remove: [s1] }), /確定したステップを変えられるのは実行待ち・実装中のタスクだけ/);
+});

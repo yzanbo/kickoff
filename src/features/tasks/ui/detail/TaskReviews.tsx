@@ -190,7 +190,22 @@ export function TaskReviews({ nav, detail }: { nav: TaskNav; detail: TaskDetail 
         }
         open={fold.open}
         onToggle={fold.toggle}
-        actions={<IconButton icon={Plus} size="sm" iconSize={13} label="レビュー指摘を登録する" onClick={() => setAdding((v) => !v)} />}
+        actions={
+          <IconButton
+            icon={Plus}
+            size="sm"
+            iconSize={13}
+            label="レビュー指摘を登録する"
+            onClick={() => {
+              if (!fold.open) {
+                fold.set(true);
+                setAdding(true);
+              } else {
+                setAdding((v) => !v);
+              }
+            }}
+          />
+        }
       />
       {task.state === "review_fixing" && <StepProgressBar task={task} className="task-steps-bar" />}
       <Collapse open={fold.open} indent>
