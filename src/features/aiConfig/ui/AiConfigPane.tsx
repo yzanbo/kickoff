@@ -178,8 +178,8 @@ export function AiConfigPane(ctx: ProjectViewContext) {
             <AiConfigHistoryView
               snapshot={vm.activeSnapshot}
               currentContent={vm.file ? vm.draft : ""}
-              format={vm.file?.format ?? "text"}
-              maskSecrets={vm.file ? vm.file.mask_secrets : true}
+              format={vm.file?.format ?? vm.deletedTarget?.format ?? "text"}
+              maskSecrets={vm.file ? vm.file.mask_secrets : vm.deletedTarget ? vm.deletedTarget.scope !== "project" : true}
               revealed={vm.revealed}
               restoring={vm.restoring}
               onToggleReveal={() => vm.setRevealed((v) => !v)}

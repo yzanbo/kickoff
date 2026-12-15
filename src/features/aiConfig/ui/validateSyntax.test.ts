@@ -19,3 +19,14 @@ test("validateConfigSyntax: TOML の空と正常値を通し、壊れた TOML �
   assert.ok(err !== null);
   assert.ok(err.line !== null && err.line >= 2);
 });
+
+test("validateConfigSyntax: JSONC の未閉じ /* コメントを検知し、文字列内のカンマ様テキストは壊さない", () => {
+  const unclosed = '{\n  "a": 1,\n  /* 閉じない\n}';
+  const err = validateConfigSyntax(unclosed, "jsonc");
+  assert.ok(err !== null);
+  assert.equal(err.line, 3);
+  assert.equal(err.column, 3);
+
+  const validWithStrings = '{\n  "pattern": "a, }",\n  "comment": "/* not comment */",\n  "list": [1, 2,],\n}';
+  assert.equal(validateConfigSyntax(validWithStrings, "jsonc"), null);
+});

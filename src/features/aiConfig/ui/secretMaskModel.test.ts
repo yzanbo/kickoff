@@ -40,3 +40,19 @@ test("buildSnapshotDiffLines: 秘密の値が変わった行を del/add で示�
   const shown = buildSnapshotDiffLines(oldJson, newJson, "json", true, true);
   assert.ok(shown.some((l) => l.type === "add" && l.text.includes("new-secret")));
 });
+
+test("buildSnapshotDiffLines: 削除済みユーザー設定の履歴は秘密を伏せ、プロジェクト設定はそのまま見せる", () => {
+  const userJson = '{\n  "apiKey": "user-deleted-key",\n  "env": {\n    "TOKEN": "user-env-secret"\n  }\n}';
+  const maskedUser = buildSnapshotDiffLines(userJson, "", "json", true, false);
+  assert.ok(maskedUser.some((l) => l.type === "del" && l.text.includes(SECRET_MASK)));
+  assert.ok(!maskedUser.some((l) => l.text.includes("user-deleted-key")));
+  assert.ok(!maskedUser.some((l) => l.text.includes("user-env-secret")));
+
+  const userToml = 'api_key = "toml-deleted-secret"\n[mcp_servers.a.env]\nFOO = "bar-secret"\n';
+  const maskedToml = buildSnapshotDiffLines(userToml, "", "toml", true, false);
+  assert.ok(!maskedToml.some((l) => l.text.includes("toml-deleted-secret")));
+  assert.ok(!maskedToml.some((l) => l.text.includes("bar-secret")));
+
+  const plainProject = buildSnapshotDiffLines(userJson, "", "json", false, false);
+  assert.ok(plainProject.some((l) => l.text.includes("user-deleted-key")));
+});

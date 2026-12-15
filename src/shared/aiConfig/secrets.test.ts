@@ -89,3 +89,23 @@ test("maskSelectionText: 選んだ範囲だけを伏せ字にし、選択外の�
   const end = text.indexOf(', "model"');
   assert.equal(maskSelectionText(text, spans, start, end), `"apiKey": "${SECRET_MASK}"`);
 });
+
+test("findSecretSpans: TOML インラインテーブルとエスケープ引用符を正しく伏せる", () => {
+  const toml = [
+    "[mcp_servers.demo]",
+    'env = { MY_VAR = "plain-secret", REF = "${MY_ENV}", QUOTED = "ab\\"cd-secret" }',
+    'http_headers = { Authorization = "Custom secret123", Accept = "application/json" }',
+    'api_key = "esc\\"key-tail"',
+    'env.DOTTED_VAR = "dotted-secret"',
+  ].join("\n");
+  const spans = findSecretSpans(toml, "toml");
+  const masked = maskSecretText(toml, spans);
+  assert.ok(!masked.includes("plain-secret"), "インライン env テーブルの平文値は伏せる");
+  assert.ok(!masked.includes("cd-secret"), "エスケープ引用符後の値も伏せる");
+  assert.ok(!masked.includes("Custom secret123"), "http_headers の Authorization は伏せる");
+  assert.ok(!masked.includes("esc\\"), "api_key のエスケープ含む値全体を伏せる");
+  assert.ok(!masked.includes("key-tail"), "エスケープ以降の末尾も伏せる");
+  assert.ok(!masked.includes("dotted-secret"), "ドット区切り env.DOTTED_VAR の値も伏せる");
+  assert.ok(masked.includes('"${MY_ENV}"'), "環境変数参照は伏せない");
+  assert.ok(masked.includes('"application/json"'), "秘密でない http_headers の値は残す");
+});

@@ -1,61 +1,19 @@
 // 秘密の値の見分け方と伏せ字（すべてのプロジェクト・管理者の設定ファイル用。純粋）。
 // 名前は語で区切って判定し（key 単独や apiKeyHelper など後ろに語が続くものは伏せない）、
 // 値の形（GitHub・OpenAI・Slack・AWS・Google・JWT 等）と NAME=VALUE のコマンド内トークンも拾う
+import {
+  findTomlSecretSpans,
+  isPlaceholderValue,
+  isSecretKeyName,
+  splitIdentifierWords,
+  type SecretSpan,
+} from "./secretScanners";
 import type { AiConfigFormat } from "./types";
 
-/** 伏せる文字の範囲（文字列の UTF-16 インデックス。[start, end)） */
-export interface SecretSpan {
-  start: number;
-  end: number;
-  kind: "env" | "key_name" | "token_pattern" | "inline_assignment";
-}
+export { isSecretKeyName, splitIdentifierWords, type SecretSpan };
 
 /** 伏せ字の既定の表示 */
 export const SECRET_MASK = "●●●";
-
-/** 名前を語（小文字）の配列に分ける（camelCase・snake_case・kebab-case・区切り記号） */
-export function splitIdentifierWords(name: string): string[] {
-  return name
-    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
-    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2")
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter(Boolean);
-}
-
-/** それ単体（または末尾の語）で秘密を表す語 */
-const SECRET_TAIL_WORDS = new Set(["token", "secret", "password", "passwd", "pwd", "credential", "credentials", "apikey", "authtoken", "accesstoken", "refreshtoken", "privatekey", "secretkey"]);
-
-/** 直前に付くと key を秘密にする語（api_key・secret_key・access_key・private_key・auth_key・client_key・signing_key 等） */
-const SECRET_KEY_PREFIXES = new Set(["api", "secret", "access", "private", "auth", "client", "signing", "master", "encryption", "bearer", "oauth", "webhook", "session", "service"]);
-
-/** 末尾に来ると秘密の「値」ではなく補助設定・パス・識別子とみなす語（例: apiKeyHelper・tokenPath・secretName） */
-const NON_SECRET_SUFFIXES = new Set([
-  "helper", "path", "file", "dir", "url", "uri", "endpoint", "header", "name", "field", "env", "var",
-  "enabled", "enable", "disable", "disabled", "mode", "type", "format", "length", "size", "ttl", "timeout",
-  "expiry", "expires", "count", "limit", "max", "min", "prompt", "hint", "label", "description", "source",
-  "provider", "issuer", "scope", "scopes", "version", "id", "ids", "command", "cmd", "script",
-]);
-
-/**
- * キーの名前が秘密の値を指すか（語で区切って判定）。
- * 例: apiKey / API_KEY / secret_key / password / authToken → true
- * 例: key / keybindings / apiKeyHelper / tokenPath / maxTokens / hotkey / keyboard → false
- */
-export function isSecretKeyName(key: string): boolean {
-  const words = splitIdentifierWords(key);
-  if (words.length === 0) return false;
-  const last = words[words.length - 1]!;
-  // 後ろに helper・path・count などの非秘密の語が続くなら秘密の値そのものではない
-  if (NON_SECRET_SUFFIXES.has(last)) return false;
-  // 複数形 tokens は maxTokens 等（件数）のため除外し、単数 token 等を末尾で見る
-  if (SECRET_TAIL_WORDS.has(last)) return true;
-  // 末尾が key のとき: 単独の "key" は伏せず、直前の語が api・secret・access・private 等のときだけ伏せる
-  if (last === "key" && words.length >= 2 && SECRET_KEY_PREFIXES.has(words[words.length - 2]!)) return true;
-  // 末尾が auth / bearer で 2 語以上、あるいは単独の authorization
-  if (last === "authorization") return true;
-  return false;
-}
 
 /** 決まった形のトークンの正規表現（値のどこに入っていても伏せる） */
 const TOKEN_PATTERNS: readonly RegExp[] = [
@@ -79,13 +37,6 @@ const BEARER_PATTERN = /\bBearer\s+([A-Za-z0-9._~+/=-]{12,})/g;
 /** コマンド文字列などの NAME=VALUE（NAME が秘密の名前なら VALUE だけを伏せる） */
 const INLINE_ASSIGN_PATTERN = /\b([A-Za-z_][A-Za-z0-9_]{2,})=(?:"([^"\r\n]+)"|'([^'\r\n]+)'|([^\s"',;)\]}`\\]+))/g;
 
-/** プレースホルダ参照（${ENV_VAR} や $ENV_VAR）は秘密の実値ではないので伏せない */
-function isPlaceholderValue(val: string): boolean {
-  const trimmed = val.trim();
-  return !trimmed || /^\$\{[A-Za-z_][A-Za-z0-9_]*\}$/.test(trimmed) || /^\$[A-Za-z_][A-Za-z0-9_]*$/.test(trimmed);
-}
-
-/** JSON / JSONC の文字列トークンを読み進める補助（インデックス start は開始の " の位置） */
 function scanJsonStringEnd(text: string, start: number): number {
   for (let i = start + 1; i < text.length; i++) {
     if (text[i] === "\\") i++;
@@ -94,15 +45,13 @@ function scanJsonStringEnd(text: string, start: number): number {
   return text.length - 1;
 }
 
-/** JSON / JSONC から env オブジェクトの中身と、秘密名のキーの文字列値を拾う */
+/** JSON / JSONC から env オブジェクトの中身と秘密名のキーの文字列値を拾う */
 function findJsonSecretSpans(text: string): SecretSpan[] {
   const spans: SecretSpan[] = [];
-  // オブジェクトの入れ子ごとの状態（いま "env" の中かどうか）
   const stack: { kind: "obj" | "arr"; inEnv: boolean; expectKey: boolean; currentKey: string | null }[] = [];
   let i = 0;
   while (i < text.length) {
     const ch = text[i]!;
-    // コメント（JSONC 対応）
     if (ch === "/" && text[i + 1] === "/") {
       const nl = text.indexOf("\n", i + 2);
       i = nl === -1 ? text.length : nl + 1;
@@ -153,56 +102,14 @@ function findJsonSecretSpans(text: string): SecretSpan[] {
       const top = stack[stack.length - 1];
       if (top?.kind === "obj" && top.expectKey) {
         top.currentKey = inner;
-      } else if (top?.kind === "obj" && !top.expectKey && top.currentKey !== null) {
-        if (!isPlaceholderValue(inner)) {
-          if (top.inEnv) {
-            spans.push({ start: i + 1, end, kind: "env" });
-          } else if (isSecretKeyName(top.currentKey)) {
-            spans.push({ start: i + 1, end, kind: "key_name" });
-          }
-        }
+      } else if (top?.kind === "obj" && !top.expectKey && top.currentKey !== null && !isPlaceholderValue(inner)) {
+        if (top.inEnv) spans.push({ start: i + 1, end, kind: "env" });
+        else if (isSecretKeyName(top.currentKey)) spans.push({ start: i + 1, end, kind: "key_name" });
       }
       i = end + 1;
       continue;
     }
     i++;
-  }
-  return spans;
-}
-
-/** TOML から […env] テーブルの中身と、秘密名のキーの値を拾う */
-function findTomlSecretSpans(text: string): SecretSpan[] {
-  const spans: SecretSpan[] = [];
-  let inEnvSection = false;
-  let offset = 0;
-  for (const line of text.split("\n")) {
-    const trimmed = line.trim();
-    if (trimmed.startsWith("[") && !trimmed.startsWith("[[")) {
-      const close = trimmed.indexOf("]");
-      if (close > 1) {
-        const header = trimmed.slice(1, close).trim();
-        const segs = header.split(".").map((s) => s.trim().replace(/^["']|["']$/g, ""));
-        inEnvSection = segs.some((s) => splitIdentifierWords(s).at(-1) === "env");
-      }
-    } else if (trimmed && !trimmed.startsWith("#")) {
-      const eq = line.indexOf("=");
-      if (eq > 0) {
-        const rawKey = line.slice(0, eq).trim().replace(/^["']|["']$/g, "");
-        const shouldMask = inEnvSection || isSecretKeyName(rawKey);
-        if (shouldMask) {
-          const rhs = line.slice(eq + 1);
-          const m = /^(\s*)(?:"([^"\r\n]*)"|'([^'\r\n]*)')/.exec(rhs);
-          if (m) {
-            const val = m[2] ?? m[3] ?? "";
-            if (!isPlaceholderValue(val)) {
-              const quoteStart = offset + eq + 1 + m[1]!.length + 1;
-              spans.push({ start: quoteStart, end: quoteStart + val.length, kind: inEnvSection ? "env" : "key_name" });
-            }
-          }
-        }
-      }
-    }
-    offset += line.length + 1;
   }
   return spans;
 }

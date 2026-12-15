@@ -255,6 +255,7 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
     error, syntaxError, saveNotice, externalChanged, revealed,
     snapshots: actions.snapshots,
     activeSnapshot: actions.activeSnapshot,
+    deletedTarget: actions.deletedTarget,
     restoring: actions.restoring,
     valueRef, cursorRef,
     setDraft, setRevealed,

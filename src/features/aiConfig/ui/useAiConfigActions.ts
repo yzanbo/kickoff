@@ -3,6 +3,8 @@ import { useState } from "react";
 import type {
   AiConfigEntry,
   AiConfigFileContent,
+  AiConfigFormat,
+  AiConfigScope,
   AiConfigSnapshotContent,
   AiConfigSnapshotMeta,
 } from "@shared/aiConfig/types";
@@ -24,7 +26,7 @@ export function useAiConfigActions(args: {
 }) {
   const [snapshots, setSnapshots] = useState<AiConfigSnapshotMeta[]>([]);
   const [activeSnapshot, setActiveSnapshot] = useState<AiConfigSnapshotContent | null>(null);
-  const [deletedTargetPath, setDeletedTargetPath] = useState<string | null>(null);
+  const [deletedTarget, setDeletedTarget] = useState<{ path: string; format: AiConfigFormat; scope: AiConfigScope } | null>(null);
   const [restoring, setRestoring] = useState(false);
   const latest = useLatest(args);
 
@@ -104,7 +106,7 @@ export function useAiConfigActions(args: {
 
   const openDeletedHistory = async (entry: AiConfigEntry) => {
     const { projectId, worktree, onSelectDeleted } = latest.current;
-    setDeletedTargetPath(entry.path);
+    setDeletedTarget({ path: entry.path, format: entry.format, scope: entry.scope });
     onSelectDeleted(entry.path);
     const query = worktree ? { worktree, path: entry.path } : { path: entry.path };
     const res = await aiConfigApi("GET /api/projects/:projectId/ai-config/snapshots", { params: { projectId }, query }).catch(() => ({
@@ -116,7 +118,7 @@ export function useAiConfigActions(args: {
 
   const restoreActiveSnapshot = async () => {
     const { projectId, worktree, file, loadList, openPath, onError } = latest.current;
-    const targetPath = file?.path ?? deletedTargetPath;
+    const targetPath = file?.path ?? deletedTarget?.path ?? null;
     if (!targetPath || !activeSnapshot) return;
     setRestoring(true);
     onError(null);
@@ -125,7 +127,7 @@ export function useAiConfigActions(args: {
     try {
       await aiConfigApi("POST /api/projects/:projectId/ai-config/restore", { params: { projectId }, query, body });
       setActiveSnapshot(null);
-      setDeletedTargetPath(null);
+      setDeletedTarget(null);
       await loadList();
       await openPath(targetPath, undefined, { skipConfirm: true });
     } catch (e) {
@@ -136,12 +138,13 @@ export function useAiConfigActions(args: {
 
   const resetHistoryState = () => {
     setActiveSnapshot(null);
-    setDeletedTargetPath(null);
+    setDeletedTarget(null);
   };
 
   return {
     snapshots,
     activeSnapshot,
+    deletedTarget,
     restoring,
     setActiveSnapshot,
     loadSnapshots,

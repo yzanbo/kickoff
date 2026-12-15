@@ -8,46 +8,6 @@ export interface SyntaxErrorInfo {
   column: number | null;
 }
 
-/** JSONC からコメントと末尾カンマを除去する（行数を保ってエラー行番号がずれないようにする） */
-function stripJsonc(text: string): string {
-  let out = "";
-  let inString = false;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i]!;
-    if (inString) {
-      out += ch;
-      if (ch === "\\" && i + 1 < text.length) {
-        out += text[++i]!;
-      } else if (ch === '"') {
-        inString = false;
-      }
-      continue;
-    }
-    if (ch === '"') {
-      inString = true;
-      out += ch;
-      continue;
-    }
-    if (ch === "/" && text[i + 1] === "/") {
-      while (i < text.length && text[i] !== "\n") i++;
-      if (i < text.length) out += "\n";
-      continue;
-    }
-    if (ch === "/" && text[i + 1] === "*") {
-      i += 2;
-      while (i < text.length && !(text[i] === "*" && text[i + 1] === "/")) {
-        if (text[i] === "\n") out += "\n";
-        i++;
-      }
-      i++;
-      continue;
-    }
-    out += ch;
-  }
-  // 文字列の外の末尾カンマだけ除去する
-  return out.replace(/,(\s*[}\]])/g, "$1");
-}
-
 function positionToLineCol(text: string, pos: number): { line: number; column: number } {
   const clamped = Math.max(0, Math.min(pos, text.length));
   const head = text.slice(0, clamped);
@@ -55,10 +15,95 @@ function positionToLineCol(text: string, pos: number): { line: number; column: n
   return { line: lines.length, column: lines[lines.length - 1]!.length + 1 };
 }
 
+/** JSONC から文字列外のコメント（未閉じ /* は誤り）と文字列外の末尾カンマを除去する（行・列番号を保つ） */
+function stripJsonc(text: string): { ok: true; text: string } | { ok: false; error: SyntaxErrorInfo } {
+  let noComments = "";
+  let inString = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]!;
+    if (inString) {
+      noComments += ch;
+      if (ch === "\\" && i + 1 < text.length) noComments += text[++i]!;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+      noComments += ch;
+      continue;
+    }
+    if (ch === "/" && text[i + 1] === "/") {
+      noComments += "  ";
+      i += 2;
+      while (i < text.length && text[i] !== "\n") {
+        noComments += " ";
+        i++;
+      }
+      if (i < text.length) noComments += "\n";
+      continue;
+    }
+    if (ch === "/" && text[i + 1] === "*") {
+      const startPos = i;
+      noComments += "  ";
+      i += 2;
+      let closed = false;
+      while (i < text.length) {
+        if (text[i] === "*" && text[i + 1] === "/") {
+          noComments += "  ";
+          i += 1;
+          closed = true;
+          break;
+        }
+        noComments += text[i] === "\n" ? "\n" : " ";
+        i++;
+      }
+      if (!closed) {
+        const { line, column } = positionToLineCol(text, startPos);
+        return { ok: false, error: { message: "ブロックコメント（/* ... */）が閉じられていません", line, column } };
+      }
+      continue;
+    }
+    noComments += ch;
+  }
+
+  // 文字列リテラルの外側にある末尾カンマだけを空白に置き換える（文字位置をずらさない）
+  let out = "";
+  inString = false;
+  for (let i = 0; i < noComments.length; i++) {
+    const ch = noComments[i]!;
+    if (inString) {
+      out += ch;
+      if (ch === "\\" && i + 1 < noComments.length) out += noComments[++i]!;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+      out += ch;
+      continue;
+    }
+    if (ch === ",") {
+      let j = i + 1;
+      while (j < noComments.length && /\s/.test(noComments[j]!)) j++;
+      if (noComments[j] === "}" || noComments[j] === "]") {
+        out += " ";
+        continue;
+      }
+    }
+    out += ch;
+  }
+  return { ok: true, text: out };
+}
+
 /** 形式に応じて書き方の誤りを返す（正しければ null） */
 export function validateConfigSyntax(content: string, format: AiConfigFormat): SyntaxErrorInfo | null {
   if (format === "json" || format === "jsonc") {
-    const target = format === "jsonc" ? stripJsonc(content) : content;
+    let target = content;
+    if (format === "jsonc") {
+      const stripped = stripJsonc(content);
+      if (!stripped.ok) return stripped.error;
+      target = stripped.text;
+    }
     try {
       JSON.parse(target);
       return null;
