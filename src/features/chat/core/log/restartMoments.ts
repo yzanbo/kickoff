@@ -51,9 +51,11 @@ export function resumeMomentsOf(recent: ChatEvent[]): {
 
 /**
  * 前回の終了で作業の途中で止まったサブエージェント（記録の ID が sinceEventId より後のもの）: 終わりの知らせがないまま実行が終わったもの
- * （アプリを終えた・落ちた）と、通信の切断で止まってまだ再開していないもの（つながるのを待っている間に終えた）。やり直したものは除く
+ * （アプリを終えた・落ちた）と、通信の切断で止まってまだ再開していないもの（つながるのを待っている間に終えた）。やり直したものは除く。
+ * SendMessage での再開に対応しない AI は空で返す（再起動プロンプトで SendMessage 依頼を出さないため）
  */
-export function stoppedSubagentsOf(events: ChatEvent[], sinceEventId: number): RestartResumeSubagent[] {
+export function stoppedSubagentsOf(events: ChatEvent[], sinceEventId: number, opts: { canResume?: boolean } = {}): RestartResumeSubagent[] {
+  if (opts.canResume === false) return [];
   const seen = new Set<string>();
   const out: RestartResumeSubagent[] = [];
   for (const s of [...unfinishedSubagents(events, sinceEventId), ...networkStoppedSubagents(events, sinceEventId)]) {

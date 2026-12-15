@@ -22,8 +22,8 @@ interface Agent {
   parent?: string;
   description: string;
   model: string | null;
-  /** このサブエージェントの推論の深さを記録したか（2 度目の起動通知で後から届いたときだけ補う） */
-  effortEmitted: boolean;
+  /** 最後に記録した推論の深さ（2 度目の補完や同値通知の重複を防ぐ） */
+  lastEffort: string | null;
   /** 最後の発言（結果に出す） */
   lastText: string;
   toolUses: number;
@@ -33,6 +33,7 @@ interface Agent {
 
 /** サブエージェントの名前（agentPath "/root/check" の最後。なければ「サブエージェント」） */
 const nameOf = (agentPath: string) => agentPath.split("/").filter(Boolean).at(-1) ?? "サブエージェント";
+const nonEmpty = (v: unknown): string | null => (typeof v === "string" && v.trim() !== "" ? v.trim() : null);
 
 export function createCodexSubagents(cb: Pick<ProviderCallbacks, "emit" | "commandOutput" | "subagentProgress">) {
   /** サブエージェントのスレッドの ID → 行 */
@@ -81,23 +82,25 @@ export function createCodexSubagents(cb: Pick<ProviderCallbacks, "emit" | "comma
       effort: string | null;
     },
   ) => {
+    const model = nonEmpty(extra.model);
+    const effort = nonEmpty(extra.effort);
     const existing = agents.get(threadId);
     if (existing) {
       if (existing.done) return;
-      if (!existing.model && extra.model) {
-        existing.model = extra.model;
+      if (!existing.model && model) {
+        existing.model = model;
         cb.emit({
           type: "subagent",
           task_id: threadId,
           tool_use_id: existing.toolId,
           description: existing.description,
           status: "running",
-          model: extra.model,
+          model,
         });
       }
-      if (!existing.effortEmitted && extra.effort) {
-        existing.effortEmitted = true;
-        cb.emit({ type: "effort", level: extra.effort, agent_id: threadId });
+      if (!existing.lastEffort && effort) {
+        existing.lastEffort = effort;
+        cb.emit({ type: "effort", level: effort, agent_id: threadId });
       }
       return;
     }
@@ -106,8 +109,8 @@ export function createCodexSubagents(cb: Pick<ProviderCallbacks, "emit" | "comma
       toolId,
       ...(parent ? { parent } : {}),
       description,
-      model: extra.model,
-      effortEmitted: Boolean(extra.effort),
+      model,
+      lastEffort: effort,
       lastText: "",
       toolUses: 0,
       done: false,
@@ -127,9 +130,9 @@ export function createCodexSubagents(cb: Pick<ProviderCallbacks, "emit" | "comma
       tool_use_id: toolId,
       description,
       status: "running",
-      ...(extra.model ? { model: extra.model } : {}),
+      ...(model ? { model } : {}),
     });
-    if (extra.effort) cb.emit({ type: "effort", level: extra.effort, agent_id: threadId });
+    if (effort) cb.emit({ type: "effort", level: effort, agent_id: threadId });
     progress(threadId, agent, "running");
   };
 
@@ -191,9 +194,9 @@ export function createCodexSubagents(cb: Pick<ProviderCallbacks, "emit" | "comma
         if (!item(threadId, done)) itemCompleted(done, ccb, agent.items);
       } else if (method === "item/commandExecution/outputDelta") commandOutputDelta(String(p.itemId), String(p.delta ?? ""), ccb, agent.items);
       else if (method === "thread/settings/updated") {
-        const level = (p.threadSettings as { effort?: unknown } | undefined)?.effort;
-        if (typeof level === "string" && level) {
-          agent.effortEmitted = true;
+        const level = nonEmpty((p.threadSettings as { effort?: unknown } | undefined)?.effort);
+        if (level && level !== agent.lastEffort) {
+          agent.lastEffort = level;
           cb.emit({ type: "effort", level, agent_id: threadId });
         }
       }

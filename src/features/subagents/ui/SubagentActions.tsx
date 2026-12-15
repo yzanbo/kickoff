@@ -1,6 +1,8 @@
 import "./SubagentStatusText.css";
 import { CornerDownRight, Inbox, Play, RotateCcw, Square } from "lucide-react";
 import type { SubagentEntry } from "@shared/chat/subagents";
+import { providerCan } from "@shared/ai/providers";
+import type { ProviderId } from "@shared/settings/types";
 import { confirm } from "@/foundation/ui/kit/ask";
 import { cx } from "@/foundation/ui/lib/cx";
 import { isSubagentHalted } from "@/features/subagents/ui/model/subagentList";
@@ -17,12 +19,14 @@ import { useActionButton, turnsApi, activityOf } from "@/features/chat/ui";
  */
 export function SubagentActions({
   chatId,
+  provider,
   entry,
   busy,
   className,
   onOpen,
 }: {
   chatId: number;
+  provider: ProviderId;
   entry: SubagentEntry;
   busy: boolean;
   className?: string;
@@ -31,8 +35,9 @@ export function SubagentActions({
 }) {
   // 押してから返るまで押せない（すばやく 2 回押しても、メインエージェントに 1 回だけ頼む）
   const action = useActionButton();
+  const canClaudeSubagent = providerCan(provider, "claude_code_tools");
   if (entry.status === "running") {
-    const stalled = busy && entry.agentId && activityOf(entry.lastActivityAt).level === "stalled";
+    const stalled = busy && canClaudeSubagent && entry.agentId && activityOf(entry.lastActivityAt).level === "stalled";
     return stalled ? <StopStalled chatId={chatId} entry={entry} agentId={entry.agentId!} className={className} /> : null;
   }
   // 報告を送ったのに、起動したエージェントに届かなかった: 次の指示に添えて渡すが、待たずにいま渡すこともできる（本文はコアが添える）
@@ -97,7 +102,7 @@ export function SubagentActions({
   };
   return (
     <span className={cx("subagent-recovery", className)}>
-      {entry.agentId && (
+      {canClaudeSubagent && entry.agentId && (
         <button type="button" className="btn btn-primary" title="止まったところから続けるよう、メインエージェントに頼みます" disabled={action.pending("resume")} onClick={resume}>
           <Play size={12} aria-hidden />
           再開

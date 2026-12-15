@@ -115,3 +115,23 @@ test("並行起動と補完: 異なるモデル・深さ・未取得の個体が
     ],
   );
 });
+
+test("空白トリムと重複防止: 空白のみのモデル・深さは記録せず、thread/settings/updated の同値通知は重ねて出さない", () => {
+  const { subagents, events } = recorder();
+  subagents.item(null, { type: "subAgentActivity", id: "act-1", kind: "started", agentThreadId: "th-1", agentPath: "/root/trim", model: "   ", reasoningEffort: " \n " } as ThreadItem);
+  subagents.item(null, { type: "subAgentActivity", id: "act-2", kind: "started", agentThreadId: "th-1", agentPath: "/root/trim", model: " gpt-6.3-astra ", reasoningEffort: " high " } as ThreadItem);
+  // 同値（空白違いを含む）は無視し、別値への変更だけ出す
+  subagents.notify("th-1", "thread/settings/updated", { threadSettings: { effort: "high" } });
+  subagents.notify("th-1", "thread/settings/updated", { threadSettings: { effort: "  " } });
+  subagents.notify("th-1", "thread/settings/updated", { threadSettings: { effort: " medium " } });
+  subagents.notify("th-1", "thread/settings/updated", { threadSettings: { effort: "medium" } });
+  assert.deepEqual(
+    events.filter((e) => e.type === "subagent" || e.type === "effort"),
+    [
+      { type: "subagent", task_id: "th-1", tool_use_id: "act-1", description: "trim", status: "running" },
+      { type: "subagent", task_id: "th-1", tool_use_id: "act-1", description: "trim", status: "running", model: "gpt-6.3-astra" },
+      { type: "effort", level: "high", agent_id: "th-1" },
+      { type: "effort", level: "medium", agent_id: "th-1" },
+    ],
+  );
+});

@@ -62,4 +62,13 @@ test("サブエージェントの起動通知: 子の発言前からモデルと
   assert.deepEqual(pickRows(events), expected);
   const indexed = indexOfEvents(events, Number.MAX_SAFE_INTEGER, { approvalCallIds: [], backgroundCallIds: [] });
   assert.deepEqual(pickRows(indexed), expected);
+
+  // 空白のみの深さは無視し、前後空白はトリムする
+  const spaced = [
+    makeEvent(1, "tool_use", { id: "a1", name: "Agent", input: { description: "x" } }),
+    makeEvent(2, "subagent", { task_id: "t1", tool_use_id: "a1", description: "x", status: "running" }),
+    makeEvent(3, "effort", { level: " high ", agent_id: "t1" }),
+    makeEvent(4, "effort", { level: "   ", agent_id: "t1" }),
+  ];
+  assert.equal(collectSubagents(spaced, {}, true)[0].runEffort, "high");
 });

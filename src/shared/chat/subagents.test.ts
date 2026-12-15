@@ -385,7 +385,8 @@ test("サブエージェント: 止まった時刻は、ツールの結果・終
   assert.deepEqual([a.endedAt, b.endedAt], ["2026-11-05T12:03:00Z", "2026-11-05T12:06:00Z"]);
 });
 
-test("サブエージェントの種類: 起動のときに指定しなければ general-purpose", () => {
-  assert.equal(subagentTypeOf({ subagentType: "Explore" }), "Explore");
-  assert.equal(subagentTypeOf({}), "general-purpose");
+test("サブエージェントの種類とモデル空白: 種類未指定は general-purpose、空白モデルは runModel に載せない", () => {
+  assert.deepEqual([subagentTypeOf({ subagentType: "Explore" }), subagentTypeOf({})], ["Explore", "general-purpose"]);
+  const rows = collectSubagents([makeEvent(1, "tool_use", { id: "tu", name: "Agent", input: {} }), makeEvent(2, "subagent", { task_id: "t", tool_use_id: "tu", description: "d", status: "running", model: "   " }), makeEvent(3, "text", { text: "a", parent: "tu", model: " \t " })], {}, true);
+  assert.equal(rows[0].runModel, undefined);
 });

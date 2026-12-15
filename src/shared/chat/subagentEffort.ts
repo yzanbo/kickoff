@@ -18,7 +18,7 @@ export function withSubagentEfforts(entries: SubagentEntry[], events: readonly C
   const agentActual = new Map<string, string>();
   for (const e of events) {
     if (e.type === "effort") {
-      const level = e.data.level;
+      const level = typeof e.data.level === "string" && e.data.level.trim() !== "" ? e.data.level.trim() : null;
       if (e.data.agent_id !== undefined) {
         if (level !== null) agentActual.set(e.data.agent_id, level);
       } else if (e.data.planned) turn = { planned: level, actual: null, waiting: [] };

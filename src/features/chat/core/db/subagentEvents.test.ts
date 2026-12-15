@@ -13,7 +13,7 @@ test("軽く読んだ記録でも、サブエージェントの数え方の答�
     for (const { type, data } of scenarioChat({ turns: 40, seed, chatId: chat.id })) store.events.add(chat.id, { type, ...data } as never);
     const full = store.events.list(chat.id);
     const light = store.events.forSubagents(chat.id);
-    assert.ok(light.length < full.length || full.every((e) => ["user", "text", "thinking", "tool_use", "tool_result", "subagent", "result"].includes(e.type)));
+    assert.ok(light.length < full.length || full.every((e) => ["user", "text", "thinking", "tool_use", "tool_result", "subagent", "effort", "result"].includes(e.type)));
     assert.deepEqual(collectSubagents(light, {}, false), collectSubagents(full, {}, false), `seed ${seed}`);
     for (const since of full.filter((e) => e.type === "result").map((e) => e.id)) {
       assert.deepEqual(unfinishedSubagents(light, since), unfinishedSubagents(full, since));

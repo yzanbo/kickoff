@@ -10,7 +10,7 @@ import { Poller } from "./poller";
 import { canReachApi } from "./reachability";
 import type { ProviderId } from "@shared/settings/types";
 import type { Clock } from "@/foundation/core/clock";
-import { PROVIDERS } from "@shared/ai/providers";
+import { PROVIDERS, providerCan } from "@shared/ai/providers";
 
 /** つながったかを確かめる間隔 */
 const ONLINE_CHECK_MS = 15_000;
@@ -121,9 +121,11 @@ export class ChatRecovery {
     }
   }
 
-  /** 再開を頼むサブエージェント: 覚えたもののうち、いまも通信で止まったままのもの（前の再開で戻ったものは除く） */
+  /** 再開を頼むサブエージェント: 覚えたもののうち、いまも通信で止まったままのもの（前の再開で戻ったものは除く。SendMessage 対応 AI だけ） */
   private halted(chatId: number, agents: StoppedAgent[]): StoppedAgent[] {
     if (agents.length === 0) return [];
+    const chat = this.deps.store.chats.get(chatId);
+    if (!chat || !providerCan(chat.provider, "claude_code_tools")) return [];
     const halted = new Set(networkStoppedSubagents(this.deps.store.events.forSubagents(chatId), 0).map((s) => s.agentId));
     return agents.filter((a) => halted.has(a.agentId));
   }

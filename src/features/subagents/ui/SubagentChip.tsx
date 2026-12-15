@@ -124,6 +124,7 @@ export function SubagentChip({ entries, chat, busy, models }: { entries: Subagen
       below: (
         <SubagentActions
           chatId={chat.id}
+          provider={chat.provider}
           entry={s}
           busy={busy}
           onOpen={(key) => {
