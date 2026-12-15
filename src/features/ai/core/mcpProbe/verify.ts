@@ -186,3 +186,25 @@ export function minimalTurnParams(opts: {
     gate: opts.gate,
   };
 }
+
+/** Promise をタイムアウトと AbortSignal の両方で打ち切れるように待機する */
+export function raceWithSignal<T>(promise: Promise<T>, signal: AbortSignal, timeoutMs: number, label: string): Promise<T> {
+  if (signal.aborted) return Promise.reject(new Error(`${label} が中断されました`));
+  return new Promise<T>((resolve, reject) => {
+    let settled = false;
+    const done = (fn: () => void) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      signal.removeEventListener("abort", onAbort);
+      fn();
+    };
+    const onAbort = () => done(() => reject(new Error(`${label} が中断されました`)));
+    const timer = setTimeout(() => done(() => reject(new Error(`${label} がタイムアウトしました (${timeoutMs}ms)`))), timeoutMs);
+    signal.addEventListener("abort", onAbort, { once: true });
+    promise.then(
+      (v) => done(() => resolve(v)),
+      (e: unknown) => done(() => reject(e)),
+    );
+  });
+}
