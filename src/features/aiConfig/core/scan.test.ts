@@ -143,6 +143,7 @@ test("置き場内の .git・node_modules・*.db-wal・mcp/・.tmp/ はその他
   fs.mkdirSync(path.join(env.homeDir, ".gemini", "antigravity-cli", "mcp", "srv"), { recursive: true });
   fs.writeFileSync(path.join(env.homeDir, ".gemini", "antigravity-cli", "mcp", "srv", "tool.json"), "{}");
   fs.writeFileSync(path.join(env.homeDir, ".gemini", "antigravity-cli", "conversation_summaries.db-wal"), "wal");
+  fs.writeFileSync(path.join(env.homeDir, ".gemini", "antigravity-cli", "jetbox_summaries_proto.pb.1234.tmp"), "x");
   fs.mkdirSync(path.join(env.homeDir, ".codex", ".tmp"), { recursive: true });
   fs.writeFileSync(path.join(env.homeDir, ".codex", ".tmp", "temp.txt"), "x");
 
@@ -152,7 +153,7 @@ test("置き場内の .git・node_modules・*.db-wal・mcp/・.tmp/ はその他
   const claudeOther = result.list.sections.find((s) => s.id === "claude")!.groups.find((g) => g.scope === "user")!.other;
   assert.equal(claudeOther.some((e) => e.path.includes("node_modules")), false);
   const geminiUser = result.list.sections.find((s) => s.id === "gemini")!.groups.find((g) => g.scope === "user")!;
-  assert.equal(geminiUser.other.some((e) => e.path.includes("/mcp/") || e.path.endsWith(".db-wal")), false);
+  assert.equal(geminiUser.other.some((e) => e.path.includes("/mcp/") || e.path.endsWith(".db-wal") || e.path.endsWith(".tmp")), false);
   const codexUser = result.list.sections.find((s) => s.id === "codex")!.groups.find((g) => g.scope === "user")!;
   assert.equal(codexUser.other.some((e) => e.path.includes("/.tmp/")), false);
   assert.ok(codexUser.unmanaged.some((e) => e.display_path === "~/.codex/.tmp"));

@@ -52,6 +52,7 @@ export function isUnmanagedName(dirKey: string, name: string): boolean {
   if (name.endsWith(".db") || name.endsWith(".db-wal") || name.endsWith(".db-shm")) return true;
   if (name.endsWith(".lock") || name.endsWith(".bak") || name.includes(".bak.")) return true;
   if (name.endsWith(".pb") || name.endsWith(".pbtxt")) return true;
+  if (name.endsWith(".tmp") || name.includes(".pb.")) return true;
   if (name === ".DS_Store") return true;
   return false;
 }
