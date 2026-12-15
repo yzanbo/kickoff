@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { DEVICE_FORBIDDEN } from "@shared/foundation/api/deviceRefusals";
+import { gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { setup, until } from "@/app/core/testing/testServer";
 
@@ -37,7 +38,9 @@ test("POST /api/projects/:projectId/chats: ローカルからの個別指定・�
   assert.equal(defaulted.body.sandbox_enabled, false);
   assert.equal(defaulted.body.edit_scope_enabled, true);
 
-  // 外部端末から制限項目を渡すと 403（new_worktree_branch があってもワークツリー作成前に弾く）
+  // 外部端末から制限項目を渡すと 403（new_worktree_branch があってもワークツリーもブランチも作らずに弾く）
+  const { git } = gitRepo({ dir: project.repo_path, files: { "README.md": "hello\n" } });
+  const beforeWorktrees = git("worktree", "list", "--porcelain");
   const deviceDenied = await app.request(`/api/projects/${project.id}/chats`, {
     method: "POST",
     headers: { ...DEVICE, "content-type": "application/json" },
@@ -45,6 +48,8 @@ test("POST /api/projects/:projectId/chats: ローカルからの個別指定・�
   });
   assert.equal(deviceDenied.status, 403);
   assert.equal(((await deviceDenied.json()) as { code: string }).code, DEVICE_FORBIDDEN);
+  assert.equal(git("branch", "--list", "should-not-exist").trim(), "");
+  assert.equal(git("worktree", "list", "--porcelain"), beforeWorktrees);
 
   // 外部端末でも制限項目を省けば 201 で作成できる
   const deviceOk = await app.request(`/api/projects/${project.id}/chats`, {
@@ -133,9 +138,16 @@ test("POST /api/chats/:chatId/children: 通常送信・引き継いで開く(ope
   const dc = (await deviceOk.json()) as { id: number };
   await until(() => store.chats.get(dc.id)?.status === "completed");
 
-  // 未対応 AI で false は 400
+  // 未対応 AI（cursor）: false は 400、true 明示は 201
   const unsupported = await call("POST", `/api/chats/${parent.body.id}/children`, { text: "未対応", inherit: false, provider: "cursor", sandbox_enabled: false });
   assert.equal(unsupported.status, 400);
+  const unsupportedOn = await api("POST /api/chats/:chatId/children", {
+    params: { chatId: parent.body.id },
+    body: { text: "未対応オン明示", inherit: false, provider: "cursor", sandbox_enabled: true },
+  });
+  assert.equal(unsupportedOn.status, 201);
+  assert.equal(unsupportedOn.body.sandbox_enabled, true);
+  await until(() => store.chats.get(unsupportedOn.body.id)?.status === "completed");
 
   // 共通プロジェクトの子チャットでオフ指定は 409
   const common = store.projects.create({ name: "共通", repo_path: `${project.repo_path}-common-child`, provider: "claude", kind: "common" });
@@ -180,4 +192,17 @@ test("POST /api/projects/:projectId/note/chat: ノートチャット作成時の
   // 共通プロジェクトでオフ指定は 409
   const common = store.projects.create({ name: "共通", repo_path: `${project.repo_path}-common-note`, provider: "claude", kind: "common" });
   assert.equal((await call("POST", `/api/projects/${common.id}/note/chat`, { path: "any.md", text: "要約", edit_scope_enabled: false })).status, 409);
+
+  // sandbox_off 未対応 AI（cursor）のプロジェクト: false は 400、true 明示は 201
+  const cursorProject = store.projects.create({ name: "Cursor", repo_path: tempDir(), provider: "cursor" });
+  await api("POST /api/projects/:projectId/notes", { params: { projectId: cursorProject.id }, body: { path: "cursor.md", content: "# Cursor" } });
+  const unsupportedNoteOff = await call("POST", `/api/projects/${cursorProject.id}/note/chat`, { path: "cursor.md", text: "要約", sandbox_enabled: false });
+  assert.equal(unsupportedNoteOff.status, 400);
+  const unsupportedNoteOn = await api("POST /api/projects/:projectId/note/chat", {
+    params: { projectId: cursorProject.id },
+    body: { path: "cursor.md", text: "要約", sandbox_enabled: true },
+  });
+  assert.equal(unsupportedNoteOn.status, 201);
+  assert.equal(unsupportedNoteOn.body.sandbox_enabled, true);
+  await until(() => store.chats.get(unsupportedNoteOn.body.id)?.status === "completed");
 });
