@@ -1,5 +1,6 @@
 // タスクに紐づけた GitHub PR・Issue（task_github_links）の店
 import type { DatabaseSync } from "node:sqlite";
+import { normalizeGitHubHost } from "@shared/foundation/codeHost";
 import type { ParsedTaskGitHubUrl, TaskGitHubLink } from "@shared/tasks/githubLinks";
 import type { Clock } from "@/foundation/core/clock";
 import { tx } from "@/foundation/core/db/tx";
@@ -61,13 +62,15 @@ export function createGitHubLinkStore(db: DatabaseSync, clock: Pick<Clock, "iso"
         deleteAll.run(taskId);
         const seen = new Set<string>();
         for (const item of list) {
+          const host = normalizeGitHubHost(item.host);
+          if (!host) continue;
           const repoKey = item.repo.toLowerCase();
-          const key = `${item.host}\0${repoKey}\0${item.kind}\0${item.number}`;
+          const key = `${host}\0${repoKey}\0${item.kind}\0${item.number}`;
           if (seen.has(key)) continue;
           seen.add(key);
           links.insert({
             task_id: taskId,
-            host: item.host,
+            host,
             repo: item.repo,
             repo_key: repoKey,
             kind: item.kind,

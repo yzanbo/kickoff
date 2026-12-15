@@ -60,6 +60,8 @@ export function createFindingEdits(s: TaskService) {
         note,
         reviewId: active?.id ?? null,
         actor,
+        // 修正中の訂正（fixed -> open）では今回の修正対象フラグを保持し、再レビュー中の再指摘だけ外す
+        clearFixTarget: patch.status === "open" && t.state === "reviewing",
       });
       s.records.events.add(t.id, actor, { kind: "finding_status", title: updated.title, from: current.status, to: updated.status, note });
       await s.afterTaskChange(project, t);

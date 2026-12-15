@@ -88,4 +88,23 @@ test("GitHub 紐づけ: タスクの控えに保存され、取り込みで復�
       ["github.com", "org/app", "issue", 20, "https://github.com/org/app/issues/20"],
     ],
   );
+
+  // 大文字混じりの host を含む控えは小文字へ正規化・重複排除して復元される
+  const upperBackup = {
+    ...backup,
+    number: 51,
+    name: "大文字ホスト",
+    github_links: [
+      { host: "GITHUB.COM", repo: "Org/App", kind: "pr", number: 10, url: "https://github.com/Org/App/pull/10", created_at: "2026-12-01T00:00:00.000Z" },
+      { host: "github.com", repo: "org/app", kind: "pr", number: 10, url: "https://github.com/org/app/pull/10", created_at: "2026-12-01T00:01:00.000Z" },
+    ],
+  };
+  const copyUpperDir = path.join(root, "0051_大文字ホスト");
+  fs.mkdirSync(copyUpperDir, { recursive: true });
+  fs.writeFileSync(path.join(copyUpperDir, ".kickoff-task.json"), JSON.stringify(upperBackup));
+  assert.deepEqual(await api("POST /api/projects/:projectId/task-imports", { params: { projectId }, body: { folders: ["0051_大文字ホスト"] } }).then((r) => r.body), { imported: [51], failed: [] });
+  assert.deepEqual(
+    (await detail(51)).github_links.map((l) => [l.host, l.repo, l.kind, l.number]),
+    [["github.com", "Org/App", "pr", 10]],
+  );
 });

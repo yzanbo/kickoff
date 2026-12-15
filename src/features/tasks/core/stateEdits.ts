@@ -86,7 +86,7 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">) {
           s.reviews.setFixTargets(t.id, fixIds);
           s.records.events.add(t.id, actor, { kind: "fix_targets_selected", count: fixIds.length });
         }
-        if (to === "considering" || to === "done") s.reviews.clearFixTargets(t.id);
+        if (to === "considering" || to === "done" || to === "cancelled") s.reviews.clearFixTargets(t.id);
 
         const nextNeedsReReview =
           t.state === "review_fixing" && to === "review_waiting"
@@ -121,14 +121,43 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">) {
     await s.afterTaskChange(project, t);
   }
 
-  /** 新しいチャットの起動に失敗したとき、直前の確認待ち → レビュー指摘修正中を取り消す */
-  async function rollbackFixStart(project: Project, number: number, prevChangedAt: string): Promise<void> {
+  /**
+   * チャット開始に伴う確認待ち → レビュー指摘修正中の仮確定（DB だけ原子的に更新し、チャット起動が確定したあとに finishFixStart で通知・控えを書く）。
+   * チャット起動前に失敗した場合は rollbackFixStart で直前イベントごと戻す
+   */
+  function startFix(project: Project, number: number, fixFindingIds: readonly number[], actor: Actor): { row: TaskRow; prevChangedAt: string; eventIds: number[] } {
+    return tx(
+      s.db,
+      () => {
+        const t = s.require(project, number);
+        if (t.state !== "confirming") throw new Invalid(`${TASK_STATE_LABELS[t.state]}から${TASK_STATE_LABELS.review_fixing}には移せません`);
+        const fixIds = validateFixFindingIds(s, t, fixFindingIds);
+        const prevChangedAt = t.state_changed_at;
+        const now = clock.iso();
+        s.reviews.setFixTargets(t.id, fixIds);
+        const row = s.tasks.update(t.id, { state: "review_fixing", state_changed_at: now });
+        const targetEv = s.records.events.add(t.id, actor, { kind: "fix_targets_selected", count: fixIds.length });
+        const stateEv = s.records.events.add(t.id, actor, { kind: "state", from: "confirming", to: "review_fixing", reason: null });
+        return { row, prevChangedAt, eventIds: [targetEv, stateEv] };
+      },
+      "immediate",
+    );
+  }
+
+  /** 指摘修正のチャット起動成功後に控えと SSE を反映する */
+  async function finishFixStart(project: Project, row: TaskRow): Promise<void> {
+    await s.afterTaskChange(project, row, { chats: true });
+  }
+
+  /** チャットの起動や送信に失敗したとき、直前の確認待ち → レビュー指摘修正中と対象選択イベントを取り消す */
+  async function rollbackFixStart(project: Project, number: number, prevChangedAt: string, eventIds: readonly number[] = []): Promise<void> {
     const row = tx(
       s.db,
       () => {
         const t = s.require(project, number);
         if (t.state !== "review_fixing") return t;
         s.reviews.clearFixTargets(t.id);
+        s.records.events.removeByIds(t.id, eventIds);
         return s.tasks.update(t.id, { state: "confirming", state_changed_at: prevChangedAt });
       },
       "immediate",
@@ -136,5 +165,5 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">) {
     await s.afterTaskChange(project, row, { chats: true });
   }
 
-  return { confirm, setState, recordReviewWorkplace, rollbackFixStart };
+  return { confirm, setState, recordReviewWorkplace, startFix, finishFixStart, rollbackFixStart };
 }

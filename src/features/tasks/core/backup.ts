@@ -17,16 +17,19 @@ import type { TaskRow } from "./db/tasks";
 const actor = z.enum(ACTORS);
 const time = z.string().max(40);
 
-const reviewBackupSchema = z.object({
-  review_number: z.number().int().positive(),
-  impl_round: z.number().int().positive().default(1),
-  status: z.enum(REVIEW_STATUSES),
-  workplace_kind: z.enum(REVIEW_WORKPLACE_KINDS).nullable().default(null),
-  worktree_path: z.string().min(1).nullable().default(null),
-  finding_count: z.number().int().nonnegative().nullable().default(null),
-  started_at: time,
-  completed_at: time.nullable().default(null),
-});
+const reviewBackupSchema = z
+  .object({
+    review_number: z.number().int().positive(),
+    impl_round: z.number().int().positive().default(1),
+    status: z.enum(REVIEW_STATUSES),
+    workplace_kind: z.enum(REVIEW_WORKPLACE_KINDS).nullable().default(null),
+    worktree_path: z.string().min(1).nullable().default(null),
+    finding_count: z.number().int().nonnegative().nullable().default(null),
+    started_at: time,
+    completed_at: time.nullable().default(null),
+  })
+  // DB の task_reviews 制約と同じく worktree とパスの有無を一致させる
+  .refine((r) => (r.workplace_kind === "worktree") === (r.worktree_path !== null), "作業場所の記録が不正です");
 
 const findingEntryBackupSchema = z.object({
   review_number: z.number().int().positive().nullable().default(null),

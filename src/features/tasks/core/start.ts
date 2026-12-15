@@ -27,7 +27,7 @@ export interface TaskStartDeps {
   publish(event: BusEvent): void;
   service: Pick<TaskService, "require" | "detail" | "folderPathOf">;
   chats: Pick<TaskChats, "link">;
-  edits: Pick<TaskEdits, "setState" | "recordReviewWorkplace" | "rollbackFixStart">;
+  edits: Pick<TaskEdits, "setState" | "recordReviewWorkplace" | "startFix" | "finishFixStart" | "rollbackFixStart">;
   /** 新しいチャットを作って最初の依頼を送る（chat の startNewChat。共通のワークツリーの断り・ワークツリーを作るのもここ） */
   startChat: StartNewChat;
   /** AI ごとのプロバイダー（ブランチの名前の案を 1 回だけ聞く） */
@@ -78,9 +78,7 @@ export function createTaskStart(d: TaskStartDeps) {
       const task = d.service.require(project, number);
       const startingFix = task.state === "confirming" && body.fix_finding_ids !== undefined;
       if (!startingFix && promptKindOf(task.state) === null) throw new Conflict(`${TASK_STATE_LABELS[task.state]}のタスクには頼めません`);
-      if (startingFix) {
-        await d.edits.setState(project, number, "review_fixing", "user", { fixFindingIds: body.fix_finding_ids });
-      }
+      const fixStart = startingFix ? d.edits.startFix(project, number, body.fix_finding_ids ?? [], "user") : null;
       const moving: Promise<unknown>[] = [];
       let chat;
       try {
@@ -102,9 +100,10 @@ export function createTaskStart(d: TaskStartDeps) {
           },
         });
       } catch (err) {
-        if (startingFix) await d.edits.rollbackFixStart(project, number, task.state_changed_at).catch(() => undefined);
+        if (fixStart) await d.edits.rollbackFixStart(project, number, fixStart.prevChangedAt, fixStart.eventIds).catch(() => undefined);
         throw err;
       }
+      if (fixStart) await d.edits.finishFixStart(project, fixStart.row);
       // 移せなくてもチャットはもう動いているので、断らずに残す（1 件の画面は移す前の状態のまま）
       await Promise.all(moving.map((p) => p.catch((err: unknown) => d.log.warn("頼んだタスクの状態を移せませんでした", err))));
       return { chat, detail: await d.service.detail(project, number) };

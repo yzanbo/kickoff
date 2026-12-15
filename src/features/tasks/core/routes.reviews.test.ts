@@ -1,7 +1,11 @@
 // API・AI ツールのテスト: レビューの回・指摘・修正対象の選択・レビュー指摘修正中・再レビュー必須・作業場所記録・再試行と同時完了
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { test } from "vitest";
 import type { TaskDetail } from "@shared/tasks/types";
+import { gitRepo } from "@/foundation/core/testing/gitRepo";
+import { tempDir } from "@/foundation/core/testing/tempDir";
 import { sendAndWait, untilIdle } from "@/features/chat/core/testing";
 import { errorOf, setup, watchTools } from "@/app/core/testing/testServer";
 
@@ -167,4 +171,61 @@ test("修正開始の検証失敗ではチャットを作らず、0 件レビュ
   assert.equal(started.body.detail.task.state, "review_fixing");
   assert.equal(started.body.detail.findings[0]?.selected_for_fix, true);
   await untilIdle({ call }, started.body.chat.id);
+});
+
+test("修正中の未対応戻しでは選択対象を保持し、取消時は選択解除・new-chat失敗時は履歴と控えも元に戻す", async () => {
+  const t = setup({ features: ["tasks", "worktrees"] });
+  gitRepo({ dir: t.project.repo_path, files: { "a.txt": "a\n" } });
+  const projectId = t.project.id;
+  const root = path.join(t.noteFake.defaultDir, t.project.name, "タスク");
+  const detail = async (number: number) => (await t.api("GET /api/projects/:projectId/tasks/:number", { params: { projectId, number } })).body as TaskDetail;
+  const patch = (number: number, body: Parameters<typeof t.api<"PATCH /api/projects/:projectId/tasks/:number">>[1]["body"]) =>
+    t.api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number }, body });
+
+  const n = (await t.api("POST /api/projects/:projectId/tasks", { params: { projectId }, body: { name: "ロールバック検証" } })).body.task.number as number;
+  await t.api("POST /api/projects/:projectId/tasks/:number/steps", { params: { projectId, number: n }, body: { text: "実装" } });
+  await t.api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number: n } });
+  await patch(n, { state: "running" });
+  await patch(n, { state: "review_waiting" });
+  await patch(n, { state: "reviewing" });
+  const added = await t.api("POST /api/projects/:projectId/tasks/:number/findings", { params: { projectId, number: n }, body: { title: "指摘 A" } });
+  const fId = added.body.findings[0]!.id;
+  await patch(n, { state: "confirming" });
+
+  // 存在しないワークツリーで new-chat 修正開始が失敗すると confirming に戻り、events・控えにも不発の修正イベントを残さない
+  const beforeEvents = (await detail(n)).events.map((e) => e.id);
+  const failed = await t.api("POST /api/projects/:projectId/tasks/:number/new-chat", {
+    params: { projectId, number: n },
+    body: { text: "直して", worktree_path: tempDir(), fix_finding_ids: [fId] },
+  });
+  assert.equal(failed.status, 400);
+  const afterRollback = await detail(n);
+  assert.equal(afterRollback.task.state, "confirming");
+  assert.equal(afterRollback.findings[0]?.selected_for_fix, false);
+  assert.deepEqual(
+    afterRollback.events.map((e) => e.id),
+    beforeEvents,
+  );
+  const backup = JSON.parse(fs.readFileSync(path.join(root, "0001_ロールバック検証", ".kickoff-task.json"), "utf8"));
+  assert.equal(backup.state, "confirming");
+  assert.equal(
+    backup.history.some((h: { to: string }) => h.to === "review_fixing"),
+    false,
+  );
+
+  // review_fixing 中に fixed → open へ戻しても selected_for_fix は保持され、cancelled で解除される
+  await patch(n, { state: "review_fixing", fix_finding_ids: [fId] });
+  await t.api("PATCH /api/projects/:projectId/tasks/:number/findings/:findingId", {
+    params: { projectId, number: n, findingId: fId },
+    body: { status: "fixed", note: "一旦修正" },
+  });
+  const reopenedInFix = await t.api("PATCH /api/projects/:projectId/tasks/:number/findings/:findingId", {
+    params: { projectId, number: n, findingId: fId },
+    body: { status: "open", note: "訂正" },
+  });
+  assert.equal(reopenedInFix.body.findings[0]?.selected_for_fix, true);
+  assert.deepEqual([reopenedInFix.body.task.fix_selected_total, reopenedInFix.body.task.fix_selected_done], [1, 0]);
+
+  const cancelled = await patch(n, { state: "cancelled", cancel_reason: "中止" });
+  assert.equal(cancelled.body.findings[0]?.selected_for_fix, false);
 });

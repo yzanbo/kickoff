@@ -123,6 +123,8 @@ export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names
     confirm: states.confirm,
     setState: states.setState,
     recordReviewWorkplace: states.recordReviewWorkplace,
+    startFix: states.startFix,
+    finishFixStart: states.finishFixStart,
     rollbackFixStart: states.rollbackFixStart,
     findings,
     githubLinks,

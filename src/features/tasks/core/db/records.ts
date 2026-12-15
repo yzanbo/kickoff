@@ -43,8 +43,9 @@ export function createTaskRecords(db: DatabaseSync, clock: Pick<Clock, "iso">) {
   const proposals = taskProposalsTable.on(db);
 
   const toDetail = (r: ReturnType<typeof events.list>[number]): TaskEventDetail => ({ ...r.detail, kind: r.kind }) as TaskEventDetail;
-  const writeEvent = (taskId: number, kind: TaskEventDetail["kind"], actor: Actor, detail: Record<string, unknown>, at: string): void =>
-    void events.insert({ task_id: taskId, kind, actor, detail, created_at: at });
+  const writeEvent = (taskId: number, kind: TaskEventDetail["kind"], actor: Actor, detail: Record<string, unknown>, at: string): number =>
+    events.insert({ task_id: taskId, kind, actor, detail, created_at: at }).id;
+  const deleteEventById = db.prepare("DELETE FROM task_events WHERE task_id = ? AND id = ?");
 
   const toProposal = (r: Record<string, SQLOutputValue>): StoredProposal => {
     const row = proposals.fromRow(r);
@@ -97,9 +98,16 @@ export function createTaskRecords(db: DatabaseSync, clock: Pick<Clock, "iso">) {
 
   return {
     events: {
-      add(taskId: number, actor: Actor, detail: TaskEventDetail): void {
+      add(taskId: number, actor: Actor, detail: TaskEventDetail): number {
         const { kind, ...rest } = detail;
-        writeEvent(taskId, kind, actor, rest, clock.iso());
+        return writeEvent(taskId, kind, actor, rest, clock.iso());
+      },
+      /** 指定 ID のイベントを削除する（修正開始の直前取り消しなど、対外確定前のロールバック用） */
+      removeByIds(taskId: number, ids: readonly number[]): void {
+        if (ids.length === 0) return;
+        tx(db, () => {
+          for (const id of ids) deleteEventById.run(taskId, id);
+        });
       },
       /** 控えから戻す（状態の移り変わりを、控えの時刻のまま足す） */
       restore(taskId: number, history: readonly StateChange[]): void {

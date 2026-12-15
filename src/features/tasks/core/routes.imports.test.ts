@@ -281,4 +281,17 @@ test("旧控えと新控えの取り込み: 完了回数が重複せず、レビ
       ["fixed", null, "ガードを足した"],
     ],
   );
+
+  // 作業場所の組み合わせが不整合（worktree なのに worktree_path: null）な控えは DB 制約違反前に無効な控えとして弾く
+  const invalidWpBackup = {
+    ...richBackup,
+    number: 73,
+    name: "不正作業場所控え",
+    reviews: [{ ...richBackup.reviews[0], workplace_kind: "worktree", worktree_path: null }],
+  };
+  folder("0073_不正作業場所控え", { ".kickoff-task.json": JSON.stringify(invalidWpBackup) });
+  assert.deepEqual(await importFolders("0073_不正作業場所控え"), { imported: [73], failed: [] });
+  const d73 = await detail(73);
+  assert.equal(d73.task.state, "considering");
+  assert.equal(d73.reviews.length, 0);
 });

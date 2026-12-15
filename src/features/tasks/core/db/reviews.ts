@@ -184,15 +184,19 @@ export function createReviewStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
         return this.getFinding(taskId, row.id)!;
       });
     },
-    /** 指摘の状態を更新し、経緯（修正済み・見送り・再指摘）を残す */
-    updateFindingStatus(taskId: number, findingId: number, input: { status: FindingStatus; note: string | null; reviewId: number | null; actor: Actor }): TaskReviewFinding {
+    /** 指摘の状態を更新し、経緯（修正済み・見送り・再指摘）を残す（clearFixTarget は再レビューでの再指摘時のみ true にする） */
+    updateFindingStatus(
+      taskId: number,
+      findingId: number,
+      input: { status: FindingStatus; note: string | null; reviewId: number | null; actor: Actor; clearFixTarget?: boolean },
+    ): TaskReviewFinding {
       return tx(db, () => {
         const now = clock.iso();
         const entryKind: FindingEntryKind = input.status === "open" ? "reopened" : input.status;
         findings.update(findingId, {
           status: input.status,
           resolution: input.status === "open" ? null : input.note,
-          ...(input.status === "open" ? { selected_for_fix: false } : {}),
+          ...(input.clearFixTarget ? { selected_for_fix: false } : {}),
           updated_by: input.actor,
         });
         entries.insert({
