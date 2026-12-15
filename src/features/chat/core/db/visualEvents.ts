@@ -13,6 +13,59 @@ export const EVENT_LIGHT_DATA = `CASE
     json_set(data, '$.code', '')
   ELSE data END`;
 
+/** ?after= のつなぎ直し用に、指定範囲内で後から parent が確定した図イベントだけを読む */
+export function parentedVisualsInRange(
+  chatId: number,
+  afterId: number,
+  upToId: number,
+  readRows: (sql: string, params: SQLInputValue[]) => ChatEvent[],
+  columns: string,
+): ChatEvent[] {
+  return readRows(
+    `SELECT ${columns} FROM chat_events INDEXED BY idx_chat_events_meta
+     WHERE chat_id = ? AND id > ? AND id <= ? AND type = 'visual' AND json_extract(data, '$.parent') IS NOT NULL
+     ORDER BY id`,
+    [chatId, afterId, upToId],
+  );
+}
+
+/** parent 事後確定のターン内照合だけで使う軽量イベント（code・無関係な input・result 本文を省く） */
+const BINDING_LIGHT_DATA = `CASE
+  WHEN type = 'visual' AND json_extract(data, '$.code') IS NOT NULL THEN json_set(data, '$.code', '')
+  WHEN type = 'tool_use' THEN
+    json_patch(
+      json_object(
+        'id', json_extract(data, '$.id'),
+        'name', json_extract(data, '$.name'),
+        'input', json_patch(
+          '{}',
+          json_object(
+            'kind', json_extract(data, '$.input.kind'),
+            'title', json_extract(data, '$.input.title'),
+            'visual_id', json_extract(data, '$.input.visual_id')
+          )
+        )
+      ),
+      json_object('parent', json_extract(data, '$.parent'))
+    )
+  WHEN type = 'result' THEN json_patch('{}', json_object('status', json_extract(data, '$.status')))
+  ELSE data END`;
+
+/** parent 事後確定のターン内照合に必要な軽量イベントだけを読む */
+export function turnVisualBindingEvents(
+  chatId: number,
+  afterId: number,
+  readRows: (sql: string, params: SQLInputValue[]) => ChatEvent[],
+): ChatEvent[] {
+  return readRows(
+    `SELECT id, chat_id, type, ${BINDING_LIGHT_DATA} AS data, created_at
+     FROM chat_events INDEXED BY idx_chat_events_meta
+     WHERE chat_id = ? AND id > ? AND type IN ('tool_use', 'tool_result', 'visual', 'result')
+     ORDER BY id`,
+    [chatId, afterId],
+  );
+}
+
 /** SQLite の IN 句の上限を避けるために配列を一定件数ずつに分ける */
 function chunked<T>(items: readonly T[], size = 500): T[][] {
   const out: T[][] = [];
@@ -65,12 +118,14 @@ function findLegacyVisualTitle(
   chatId: number,
   visualId: string,
   newUpdates: readonly { id: number; title: string | null }[],
+  mainOnly = false,
 ): { exists: boolean; title: string | null } {
+  const mainFilter = mainOnly ? " AND json_extract(data, '$.parent') IS NULL" : "";
   const resultRows = db
     .prepare(
       `SELECT json_extract(data, '$.tool_use_id') AS tool_use_id
        FROM chat_events INDEXED BY idx_chat_events_meta
-       WHERE chat_id = ? AND type = 'tool_result' AND json_extract(data, '$.is_error') = 0
+       WHERE chat_id = ? AND type = 'tool_result'${mainFilter} AND json_extract(data, '$.is_error') = 0
          AND instr(json_extract(data, '$.content'), ?) > 0
        ORDER BY id`,
     )
@@ -86,7 +141,7 @@ function findLegacyVisualTitle(
         .prepare(
           `SELECT id, json_extract(data, '$.name') AS name, json_extract(data, '$.input') AS input
            FROM chat_events INDEXED BY idx_chat_events_meta
-           WHERE chat_id = ? AND type = 'tool_use' AND json_extract(data, '$.id') IN (${chunk.map(() => "?").join(", ")})
+           WHERE chat_id = ? AND type = 'tool_use'${mainFilter} AND json_extract(data, '$.id') IN (${chunk.map(() => "?").join(", ")})
            ORDER BY id`,
         )
         .all(chatId, ...chunk) as { id: number; name: unknown; input: unknown }[]),
@@ -121,12 +176,19 @@ function findLegacyVisualTitle(
  * 指定した図の ID がこのチャットに存在するか、および現時点での確定題名を引く。
  * コア記録の visual（show / update）を優先し、show がなければ過去チャットの tool_result + tool_use から互換解決する
  */
-export function findVisualTitle(db: DatabaseSync, chatId: number, visualId: string): { exists: boolean; title: string | null } {
+export function findVisualTitle(
+  db: DatabaseSync,
+  chatId: number,
+  visualId: string,
+  opts?: { mainOnly?: boolean },
+): { exists: boolean; title: string | null } {
+  const mainOnly = opts?.mainOnly ?? false;
+  const mainFilter = mainOnly ? " AND json_extract(data, '$.parent') IS NULL" : "";
   const newRows = db
     .prepare(
       `SELECT id, json_extract(data, '$.action') AS action, json_extract(data, '$.visual_id') AS visual_id, json_extract(data, '$.title') AS title
        FROM chat_events INDEXED BY idx_chat_events_meta
-       WHERE chat_id = ? AND type = 'visual'
+       WHERE chat_id = ? AND type = 'visual'${mainFilter}
        ORDER BY id`,
     )
     .all(chatId) as { id: number; action: unknown; visual_id: unknown; title: unknown }[];
@@ -147,5 +209,5 @@ export function findVisualTitle(db: DatabaseSync, chatId: number, visualId: stri
     }
   }
   if (hasNewShow) return { exists: true, title: newTitle };
-  return findLegacyVisualTitle(db, chatId, visualId, newUpdates);
+  return findLegacyVisualTitle(db, chatId, visualId, newUpdates, mainOnly);
 }

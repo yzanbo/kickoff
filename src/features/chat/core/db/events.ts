@@ -5,7 +5,7 @@ import type { ChatEventMeta } from "@shared/chat/chatIndex";
 import type { Notify, Row } from "@/foundation/core/db/common";
 import type { RememberedSessionIds } from "@/features/chat/core/ports";
 import type { LogRevisions } from "./logRevisions";
-import { EVENT_LIGHT_DATA, findVisualTitle, withOldVisualResults } from "./visualEvents";
+import { EVENT_LIGHT_DATA, findVisualTitle, parentedVisualsInRange, turnVisualBindingEvents, withOldVisualResults } from "./visualEvents";
 
 interface EventRow {
   id: number;
@@ -305,8 +305,12 @@ export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (i
     hasBefore: (chatId: number, id: number) => exists(chatId, { before: id }),
     /** そのチャットの記録か（巻き戻しで消えていれば false） */
     has: (chatId: number, id: number) => exists(chatId, { id }),
-    /** 指定した図 ID が存在するか（新記録と過去チャット旧記録の双方）と最新の確定題名 */
-    findVisualTitle: (chatId: number, visualId: string) => findVisualTitle(db, chatId, visualId),
+    /** 指定した図 ID が存在するか（新記録と過去チャット旧記録の双方）と最新の確定題名（mainOnly: サブエージェント除外） */
+    findVisualTitle: (chatId: number, visualId: string, opts?: { mainOnly?: boolean }) => findVisualTitle(db, chatId, visualId, opts),
+    /** ?after= のつなぎ直し用に、指定範囲内で後から parent が確定した図イベントだけを読む */
+    parentedVisualsInRange: (chatId: number, afterId: number, upToId: number) => parentedVisualsInRange(chatId, afterId, upToId, readRows, EVENT_COLUMNS),
+    /** ターン内の図の parent 事後確定照合に必要な軽量記録だけを読む */
+    turnVisualBindingEvents: (chatId: number, afterId: number) => turnVisualBindingEvents(chatId, afterId, readRows),
     /**
      * 会話を読む分の記録（自分の発言・AI の文・失敗・ツールの呼び出し・図。過去チャットの図だけは対応する tool_result も足す）。
      * AI がほかのチャットの会話を読むツール（read_chat）が使う。ツールの呼び出しは引数を空にし、図の中身 code は読まない

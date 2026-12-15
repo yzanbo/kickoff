@@ -72,6 +72,9 @@ test("サブエージェントからの図呼び出しは tool_result 到着時�
     name: "visuals",
     order: 40,
     contribute: (ctx) => visualTurnParts(core.store).contribute(ctx),
+    afterTurn: async (end) => {
+      await visualTurnParts(core.store).afterTurn?.(end);
+    },
   };
   core = setupCore(provider, {
     toolHost: host,
@@ -150,4 +153,82 @@ test("MCP: zod の入力検証失敗も onInvalidInput で捕捉し、show_visua
     await client.close();
     session.close();
   }
+});
+
+test("並列の同一エラー交差時に先着 tool_result で誤った parent を確定せず、非図ツールの tool_result では照合読込を走らせない", async () => {
+  const host = new McpToolHost(() => "http://127.0.0.1:1");
+  let bindingQueries = 0;
+  let seen = false;
+  let core!: ReturnType<typeof setupCore>;
+  const provider = new ScriptedProvider(async (params, cb) => {
+    const endpoint = params.tools?.find((t) => t.name === "kickoff_chat");
+    assert.ok(endpoint);
+    const transport = new StreamableHTTPClientTransport(new URL(endpoint.url), {
+      requestInit: { headers: endpoint.headers },
+      fetch: async (url, init) => host.handle(endpoint.name, new Request(String(url), init)),
+    });
+    const client = new Client({ name: "test", version: "0" });
+    await client.connect(transport);
+    try {
+      const chatId = core.store.chats.list({ projectId: core.project.id })[0].id;
+      // 未紐づけ（位置不明）のエラーを 1 件残した状態で、非図ツール（Bash）を連続実行しても軽量照合クエリを走らせない
+      await client.callTool({ name: "show_visual", arguments: { lead: " ", kind: "svg", code: "<svg/>" } });
+      const queriesBeforeBash = bindingQueries;
+      cb.emit({ type: "tool_use", id: "bash-1", name: "Bash", input: { command: "echo hi" } });
+      cb.emit({ type: "tool_result", tool_use_id: "bash-1", content: "hi", is_error: false });
+      assert.equal(bindingQueries, queriesBeforeBash);
+
+      // 引数なしの未知ラッパー（call_mcp_tool）同士で同一エラー並列中: 先着 result 時点で他方が未完了なら確定を保留する
+      cb.emit({ type: "tool_use", id: "wrap-sub", name: "call_mcp_tool", input: {}, parent: "agent-8" });
+      cb.emit({ type: "tool_use", id: "wrap-main", name: "call_mcp_tool", input: {} });
+      const rWrapMain = await client.callTool({ name: "show_visual", arguments: { lead: " ", kind: "svg", code: "<svg>WM</svg>" } });
+      const errWrapMain = core.store.events.list(chatId).filter((e) => e.type === "visual" && e.data.action === "error").at(-1)!;
+      const rWrapSub = await client.callTool({ name: "show_visual", arguments: { lead: " ", kind: "svg", code: "<svg>WS</svg>" } });
+      const errWrapSub = core.store.events.list(chatId).filter((e) => e.type === "visual" && e.data.action === "error").at(-1)!;
+      cb.emit({ type: "tool_result", tool_use_id: "wrap-sub", content: (rWrapSub.content as { text: string }[])[0].text, is_error: true, parent: "agent-8" });
+      assert.equal((core.store.events.get(errWrapMain.id) as { data: { parent?: string } }).data.parent, undefined);
+      cb.emit({ type: "tool_result", tool_use_id: "wrap-main", content: (rWrapMain.content as { text: string }[])[0].text, is_error: true });
+      assert.ok(errWrapSub.id > errWrapMain.id);
+
+      // サブエージェントとメインが同一エラー文言・異なる title で並列失敗し、メイン側が先に保存されサブ側 tool_result が先着する
+      cb.emit({ type: "tool_use", id: "sub-p", name: AI_SHOW_VISUAL_TOOL, input: { kind: "svg", title: "サブ題", lead: " " }, parent: "agent-9" });
+      cb.emit({ type: "tool_use", id: "main-p", name: AI_SHOW_VISUAL_TOOL, input: { kind: "svg", title: "メイン題", lead: " " } });
+      const resMain = await client.callTool({ name: "show_visual", arguments: { lead: " ", kind: "svg", code: "<svg>M</svg>", title: "メイン題" } });
+      const errMain = core.store.events.list(chatId).filter((e) => e.type === "visual" && e.data.action === "error").at(-1)!;
+      const resSub = await client.callTool({ name: "show_visual", arguments: { lead: " ", kind: "svg", code: "<svg>S</svg>", title: "サブ題" } });
+      const errSub = core.store.events.list(chatId).filter((e) => e.type === "visual" && e.data.action === "error").at(-1)!;
+
+      cb.emit({ type: "tool_result", tool_use_id: "sub-p", content: (resSub.content as { text: string }[])[0].text, is_error: true, parent: "agent-9" });
+      cb.emit({ type: "tool_result", tool_use_id: "main-p", content: (resMain.content as { text: string }[])[0].text, is_error: true });
+
+      assert.equal((core.store.events.get(errMain.id) as { data: { parent?: string } }).data.parent, undefined);
+      assert.equal((core.store.events.get(errSub.id) as { data: { parent?: string } }).data.parent, "agent-9");
+      seen = true;
+    } finally {
+      await client.close();
+    }
+    return { status: "completed", sessionId: "s", turns: 1 };
+  });
+
+  const lazyTurnParts: TurnContributor = {
+    name: "visuals",
+    order: 40,
+    contribute: (ctx) => visualTurnParts(core.store).contribute(ctx),
+    afterTurn: async (end) => {
+      await visualTurnParts(core.store).afterTurn?.(end);
+    },
+  };
+  core = setupCore(provider, {
+    toolHost: host,
+    contributors: [lazyTurnParts],
+    aiTools: () => [visualToolGroup(core.store)],
+  });
+  const origBinding = core.store.events.turnVisualBindingEvents.bind(core.store.events);
+  core.store.events.turnVisualBindingEvents = (chatId, afterId) => {
+    bindingQueries++;
+    return origBinding(chatId, afterId);
+  };
+
+  const chat = await core.runner.start({ projectId: core.project.id, prompt: "並列テスト" });
+  await until(() => seen && core.store.chats.get(chat.id)?.status === "completed");
 });

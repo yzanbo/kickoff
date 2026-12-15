@@ -28,7 +28,7 @@ export type TimelineItem =
   | { kind: "end"; id: number; status: string; text: string | null; completed: boolean }
   /** 子チャットのカード（id は子チャットの ID。聞いた記録の区切りの下に withChildCards が入れる） */
   | { kind: "child"; id: number }
-  | { kind: "notice"; id: number; text: string; unknownOwner?: true };
+  | { kind: "notice"; id: number; text: string; failed?: true; unknownOwner?: true };
 
 /** 記録を足す（同じ ID は後から届いたもので置き換え、ID の順に並べる） */
 export function mergeEvents(current: readonly ChatEvent[], incoming: readonly ChatEvent[]): ChatEvent[] {
@@ -36,6 +36,21 @@ export function mergeEvents(current: readonly ChatEvent[], incoming: readonly Ch
   const byId = new Map(current.map((e) => [e.id, e]));
   for (const e of incoming) byId.set(e.id, e);
   return [...byId.values()].sort((a, b) => a.id - b.id);
+}
+
+/** つなぎ直したときの ?after= の応答を当てる（基準より後の記録は足し、それ以前の更新済み記録は今持っている同じ ID だけを差し替える） */
+export function mergeAfterEvents(current: readonly ChatEvent[], incoming: readonly ChatEvent[], afterId = current.at(-1)?.id ?? 0): ChatEvent[] {
+  if (incoming.length === 0) return current as ChatEvent[];
+  const byId = new Map(current.map((e) => [e.id, e]));
+  let changed = false;
+  for (const e of incoming) {
+    if (e.id <= afterId && !byId.has(e.id)) continue;
+    const prev = byId.get(e.id);
+    if (prev && JSON.stringify(prev.data) === JSON.stringify(e.data)) continue;
+    byId.set(e.id, e);
+    changed = true;
+  }
+  return changed ? [...byId.values()].sort((a, b) => a.id - b.id) : (current as ChatEvent[]);
 }
 
 /** そのチャットの記録への本体の知らせを当てる（関係のない知らせなら同じ配列を返す） */
@@ -118,10 +133,11 @@ export function timelineOf(events: readonly ChatEvent[], currentProvider?: Provi
         }
         const drawn = visualCalls.get(e.data.tool_use_id);
         if (drawn) {
+          visualCalls.delete(e.data.tool_use_id);
           const visual = visuals.get(visualIdOf(e.data.content) ?? "");
           if (e.data.is_error || !visual) {
             drawn.text = visualFailedText(drawn.kind === "visual" ? "show" : "update");
-            if (drawn.kind === "visual" && e.data.is_error) drawn.failed = true;
+            drawn.failed = true;
           } else if (drawn.kind === "visual") {
             drawn.visual = visual;
           } else {
@@ -142,6 +158,10 @@ export function timelineOf(events: readonly ChatEvent[], currentProvider?: Provi
         }
         break;
       case "result":
+        for (const item of visualCalls.values()) {
+          item.text = item.kind === "visual" ? "図の描画を中断しました" : "図の描き直しを中断しました";
+        }
+        visualCalls.clear();
         for (const v of visualPlan.fallbackBeforeResult.get(e.id) ?? []) {
           items.push(visualItemFromEvent(v, visuals, true));
         }

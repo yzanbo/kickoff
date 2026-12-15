@@ -181,7 +181,15 @@ function chatDetail({ store, streamingText, runner, approvals }: Pick<ChatRouteD
     tail = { index: hasEarlier ? buildIndex(store, chat.id, first, ctx) : [], head_partial: headPartial };
   } else if (after !== undefined) {
     afterMissing = !store.events.has(chat.id, after);
-    events = afterMissing ? [] : store.events.after(chat.id, after);
+    if (afterMissing) {
+      events = [];
+    } else {
+      // つなぎ直し中に既存記録へ後から parent が付いた図も取りこぼさないよう、その前の作業区切りから after までを再送する
+      const prevResult = store.events.latestId(chat.id, { type: "result", before: after }) ?? 0;
+      const reparented = store.events.parentedVisualsInRange(chat.id, prevResult, after);
+      const newer = store.events.after(chat.id, after);
+      events = reparented.length === 0 ? newer : [...reparented, ...newer];
+    }
   } else if (limit !== undefined) {
     events = store.events.before(chat.id, before ?? null, limit);
     hasEarlier = events.length > 0 && store.events.hasBefore(chat.id, events[0].id);

@@ -146,14 +146,31 @@ export function detailFromSnapshot(snapshot: ChatDetail, replay: readonly BusEve
 }
 
 /**
- * つなぎ直したときの取り直し（GET /api/chats/:id?after=<持っている最後の記録>）を、持っている記録の後ろに足す。
+ * つなぎ直したときの取り直し（GET /api/chats/:id?after=<持っている最後の記録>）を、持っている記録の後ろに足し、
+ * 切断中に parent が後付けされた既存記録も差し替える（末尾の前に読んだ索引・途中・サブエージェント中も同じ）。
  * 記録のほか（チャット・作業中の様子）は読んだもので置き換え、読み込みの最中に届いた知らせは当て直す
  */
 export function detailFromIncrement(snapshot: ChatDetail, replay: readonly BusEvent[], chatId: number, prev: ChatDetailState): ChatDetailState {
   const last = prev.events.at(-1)?.id ?? 0;
-  const next = detailFromSnapshot({ ...snapshot, events: [...prev.events, ...snapshot.events.filter((e) => e.id > last)] }, replay, chatId, prev);
-  // 末尾の前に読んだもの（索引など）はそのまま（after で読んだ詳細は索引を返さない）
-  return { ...next, range: prev.range };
+  let events = prev.events;
+  let range = prev.range;
+  const appended: ChatEvent[] = [];
+  for (const e of snapshot.events) {
+    if (e.id > last) {
+      appended.push(e);
+      continue;
+    }
+    const nextEvents = replaceUpdatedEvent(events, e);
+    if (nextEvents !== null) events = nextEvents;
+    const inRange = replaceEventInRange(range, e);
+    if (inRange.range !== range) range = inRange.range;
+  }
+  const base: ChatDetailState = {
+    events: appended.length === 0 ? events : [...events, ...appended],
+    range,
+    live: keepUnchanged(prev.live, snapshot.live),
+  };
+  return replay.reduce((state, event) => reduceChatDetail(state, event, chatId), base);
 }
 
 /** 詳細の応答のチャットに、読み込みの最中に届いたそのチャットの知らせを当て直したもの（行き違って古いチャットで上書きしない） */

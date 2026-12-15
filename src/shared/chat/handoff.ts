@@ -63,10 +63,10 @@ export function lastReplyOfTurn(events: readonly ChatEvent[], resultEventId: num
   return end < 0 ? null : lastReplyBefore(events, end);
 }
 
-/** 記録の end 番目（作業の終わり）の直前の、最後の返答（lastReplyOfTurn の位置で引く版。流れの組み立てで、作業の終わりごとに探し直さない） */
-export function lastReplyBefore(events: readonly ChatEvent[], end: number): string | null {
+/** 記録の end 番目（作業の終わり）の直前の、最後の返答（lastReplyOfTurn の位置で引く版。allVisualReplies があれば後続ターンでの改題も含めた最新題名を共有する） */
+export function lastReplyBefore(events: readonly ChatEvent[], end: number, allVisualReplies?: ReadonlyMap<number, string>): string | null {
   const scope = events.slice(0, end);
-  const visualReplies = mainVisualReplies(scope);
+  const visualReplies = allVisualReplies ?? mainVisualReplies(events);
   const visualCalls = visualCallIdsIn(scope);
   const parts: string[] = [];
   for (let i = end - 1; i >= 0; i--) {

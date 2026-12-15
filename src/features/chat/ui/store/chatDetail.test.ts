@@ -110,3 +110,47 @@ test("reduceChatDetail: 同じ ID でも data が変わっていれば差し替�
   assert.deepEqual(ids(afterFocus), [3]);
   assert.equal(afterFocus.range.focus?.events[0].type === "visual" && afterFocus.range.focus.events[0].data.parent, "agent-3");
 });
+
+test("detailFromIncrement: 再接続の ?after= で既存 ID の parent 更新が返ったとき tail と range を差し替えつつ、未変更なら参照を保つ", () => {
+  const vTail = makeEvent(10, "visual", { action: "show", visual_id: "v-tail1111", kind: "svg", code: "<svg/>", lead: "末尾" });
+  const vFocus = makeEvent(5, "visual", { action: "show", visual_id: "v-focus111", kind: "svg", code: "<svg/>", lead: "途中" });
+  const baseRange: LogRange = {
+    ...EMPTY_RANGE,
+    tailStart: 10,
+    index: [vFocus],
+    focus: { events: [vFocus], hasEarlier: false },
+    scopes: [vFocus],
+  };
+  const prev: ChatDetailState = { events: [vTail], range: baseRange, live: live(true) };
+
+  const unchanged = detailFromIncrement(
+    { chat: chat(1), events: [vTail], approvals: [], live: live(true), has_earlier: false, after_missing: false, streaming_text: null, streaming_length: 0 },
+    [],
+    1,
+    prev,
+  );
+  assert.equal(unchanged.events, prev.events);
+  assert.equal(unchanged.range, prev.range);
+
+  const reparentedTail = makeEvent(10, "visual", { action: "show", visual_id: "v-tail1111", kind: "svg", code: "<svg/>", lead: "末尾", parent: "agent-1" });
+  const reparentedFocus = makeEvent(5, "visual", { action: "show", visual_id: "v-focus111", kind: "svg", code: "<svg/>", lead: "途中", parent: "agent-2" });
+  const next = detailFromIncrement(
+    {
+      chat: chat(1),
+      events: [reparentedTail, ev(11)],
+      approvals: [],
+      live: live(true),
+      has_earlier: false,
+      after_missing: false,
+      streaming_text: null,
+      streaming_length: 0,
+    },
+    [added(reparentedFocus)],
+    1,
+    prev,
+  );
+  assert.deepEqual(ids(next), [10, 11]);
+  assert.equal(next.events[0].type === "visual" && next.events[0].data.parent, "agent-1");
+  assert.equal(next.range.focus?.events[0].type === "visual" && next.range.focus.events[0].data.parent, "agent-2");
+  assert.equal(next.range.scopes[0].type === "visual" && next.range.scopes[0].data.parent, "agent-2");
+});
