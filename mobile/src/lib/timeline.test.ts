@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { eventSequence, makeEvent } from "@shared/chat/testing";
 import { SHOW_VISUAL_RESULT_MARK, UPDATE_VISUAL_RESULT_MARK, visualIdLine } from "@shared/chat/visualEvent";
-import { applyEventToLog, lastEventId, mergeEvents, timelineOf, toolText } from "./timeline";
+import { applyEventToLog, lastEventId, mergeAfterEvents, mergeEvents, timelineOf, toolText } from "./timeline";
 
 test("AI 切り替えの前後の返答は、それぞれの AI を表示する", () => {
   const items = timelineOf([
@@ -147,4 +147,24 @@ test("timelineOf: コア記録主導の図・未知ラッパー置換・末尾�
   assert.equal(items[1].kind === "visual" && items[1].visual?.title, "上書き後");
   assert.equal(items[1].kind === "visual" && items[1].visual?.code, "<svg>3</svg>");
   assert.equal(items.some((i) => i.kind === "visual" && i.visual?.id === "v-subsub11"), false);
+});
+
+test("mergeAfterEvents: 再接続の ?after= で既存 ID の parent 事後確定を反映し、ページ範囲外の ID は先頭前に差し込まない", () => {
+  const base = [
+    makeEvent(10, "user", { text: "開始" }),
+    makeEvent(11, "visual", { action: "show", visual_id: "v-11111111", kind: "svg", code: "<svg/>", lead: "説明" }),
+  ];
+  // 変更なしなら参照を保つ
+  assert.equal(mergeAfterEvents(base, [base[1]], 11), base);
+
+  // 既存 ID 11 の parent 更新は差し替え、ページ外の id=5 は入れず、id=12 は追加する
+  const updated11 = makeEvent(11, "visual", { action: "show", visual_id: "v-11111111", kind: "svg", code: "<svg/>", lead: "説明", parent: "agent-1" });
+  const orphan5 = makeEvent(5, "visual", { action: "show", visual_id: "v-00000000", kind: "svg", code: "<svg/>", lead: "範囲外", parent: "agent-0" });
+  const next12 = makeEvent(12, "text", { text: "続き" });
+  const merged = mergeAfterEvents(base, [orphan5, updated11, next12], 11);
+  assert.deepEqual(
+    merged.map((e) => e.id),
+    [10, 11, 12],
+  );
+  assert.equal(merged[1].type === "visual" && merged[1].data.parent, "agent-1");
 });

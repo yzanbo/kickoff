@@ -214,3 +214,25 @@ test("チャットの詳細に書きかけの返答（SSE で流した途中の�
   assert.equal(done.streaming_length, 0);
 });
 
+test("詳細の ?after= は切断中に parent が事後確定した現在ターンの図イベントも再送する", async () => {
+  const { call, project, store } = setup({ features: ["chat", "childChats", "settings", "workplaceMove"] });
+  const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "再接続", status: "running" });
+  store.events.add(chat.id, { type: "user", text: "前のターン", message_uuid: "u0" });
+  const prevEnd = store.events.add(chat.id, { type: "result", status: "completed" });
+  store.events.add(chat.id, { type: "user", text: "いまのターン", message_uuid: "u1" });
+  const subVisual = store.events.add(chat.id, { type: "visual", action: "show", visual_id: "v-11111111", kind: "svg", code: "<svg/>", lead: "サブ図" });
+  const afterAnchor = store.events.add(chat.id, { type: "text", text: "ここまで受信済み" });
+
+  // SSE 切断中にサブエージェントの parent 事後確定と後続結果が記録される
+  store.events.setParent(chat.id, subVisual.id, "visual", "agent-1");
+  const laterResult = store.events.add(chat.id, { type: "tool_result", tool_use_id: "agent-1", content: "done", is_error: false });
+
+  const res = (await call("GET", `/api/chats/${chat.id}?after=${afterAnchor.id}`)).body as { events: { id: number; type: string; data: { parent?: string } }[] };
+  assert.deepEqual(
+    res.events.map((e) => e.id),
+    [subVisual.id, laterResult.id],
+  );
+  assert.equal(res.events[0].data.parent, "agent-1");
+  assert.equal(prevEnd.id < subVisual.id, true);
+});
+

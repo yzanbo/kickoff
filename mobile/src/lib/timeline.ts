@@ -38,6 +38,21 @@ export function mergeEvents(current: readonly ChatEvent[], incoming: readonly Ch
   return [...byId.values()].sort((a, b) => a.id - b.id);
 }
 
+/** つなぎ直したときの ?after= の応答を当てる（基準より後の記録は足し、それ以前の更新済み記録は今持っている同じ ID だけを差し替える） */
+export function mergeAfterEvents(current: readonly ChatEvent[], incoming: readonly ChatEvent[], afterId = current.at(-1)?.id ?? 0): ChatEvent[] {
+  if (incoming.length === 0) return current as ChatEvent[];
+  const byId = new Map(current.map((e) => [e.id, e]));
+  let changed = false;
+  for (const e of incoming) {
+    if (e.id <= afterId && !byId.has(e.id)) continue;
+    const prev = byId.get(e.id);
+    if (prev && JSON.stringify(prev.data) === JSON.stringify(e.data)) continue;
+    byId.set(e.id, e);
+    changed = true;
+  }
+  return changed ? [...byId.values()].sort((a, b) => a.id - b.id) : (current as ChatEvent[]);
+}
+
 /** そのチャットの記録への本体の知らせを当てる（関係のない知らせなら同じ配列を返す） */
 export function applyEventToLog(events: readonly ChatEvent[], chatId: number, e: BusEvent): ChatEvent[] {
   if (e.type === "chat_event" && e.event.chat_id === chatId) return mergeEvents(events, [e.event]);

@@ -207,3 +207,20 @@ test("planVisualBindings: 並列同一エラー文の input 照合・Pass 5 狭�
     [events[12].id],
   );
 });
+
+test("collectVisuals: 新記録と旧記録の題名の前後空白を除去し、空白のみの題名は null に揃える", () => {
+  const ev = eventSequence();
+  const events: ChatEvent[] = [
+    ev("tool_use", { id: "old-1", name: AI_SHOW_VISUAL_TOOL, input: { kind: "svg", code: "<svg/>", lead: "  旧説明  ", title: "  旧題  " } }),
+    ev("tool_result", { tool_use_id: "old-1", content: visualIdLine("v-aaaaaaaa"), is_error: false }),
+    ev("tool_use", { id: "old-2", name: AI_UPDATE_VISUAL_TOOL, input: { visual_id: "v-aaaaaaaa", code: "<svg>2</svg>", title: "   " } }),
+    ev("tool_result", { tool_use_id: "old-2", content: visualIdLine("v-aaaaaaaa"), is_error: false }),
+    ev("result", { status: "completed" }),
+    ev("visual", { action: "show", visual_id: "v-bbbbbbbb", kind: "svg", code: "<svg/>", lead: "新説明", title: "   " }),
+    ev("visual", { action: "update", visual_id: "v-bbbbbbbb", code: "<svg>2</svg>", title: "  新題改  " }),
+    ev("result", { status: "completed" }),
+  ];
+  const visuals = collectVisuals(events);
+  assert.equal(visuals.get("v-aaaaaaaa")?.title, "旧題");
+  assert.equal(visuals.get("v-bbbbbbbb")?.title, "新題改");
+});

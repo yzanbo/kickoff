@@ -131,7 +131,7 @@ export function createAiChatReadTools({ store, approvals, attachments: files }: 
           } else if (event.type === "text" && !event.data.parent) {
             fullText = event.data.text;
           } else if (event.type === "visual" && event.data.action === "show" && !event.data.parent) {
-            const latest = store.events.findVisualTitle(target.id, event.data.visual_id);
+            const latest = store.events.findVisualTitle(target.id, event.data.visual_id, { mainOnly: true });
             fullText = visualReplyText(event.data.lead, latest.title ?? event.data.title) || null;
           } else if (event.type === "tool_use" && !event.data.parent && event.data.name === AI_SHOW_VISUAL_TOOL) {
             fullText = mainVisualReplies(store.events.conversation(target.id)).get(event.id) ?? null;

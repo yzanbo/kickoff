@@ -1,7 +1,7 @@
 // チャットの AI が返答の中に描く図のツールの中身（コア記録への保存・図の ID 発行・過去図の描き直しと題名引き継ぎ・失敗時の記録・中断ガード・書き方の説明）
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { VISUAL_ERROR_CODE_MAX, collectVisuals, visualIdOf } from "@shared/visuals/aiVisual";
+import { VISUAL_ERROR_CODE_MAX, VISUAL_TITLE_MAX, collectVisuals, visualIdOf } from "@shared/visuals/aiVisual";
 import { ScriptedProvider } from "@/features/ai/core/testing";
 import { setupCore } from "@/app/core/testing/testCore";
 import { createAiVisualTools } from "./aiVisual";
@@ -114,6 +114,13 @@ test("collectVisuals: コア記録から図を組み立て、描き直しは元�
     shownBy: `visual:${events[0].id}`,
     updatedBy: [`visual:${events[1].id}`],
   });
+  // 長い code・長い visual_id・空白のみの visual_id の正規化を確かめる
+  assert.throws(() => ctx.tools.update({ visual_id: "   ", code: "<svg/>" }), /このチャットにありません/);
+  assert.throws(() => ctx.tools.update({ visual_id: `  ${"x".repeat(VISUAL_TITLE_MAX + 30)}  `, code: "<svg/>" }), /このチャットにありません/);
+  const updateErrors = ctx.store.events.list(ctx.chat.id).filter((e) => e.type === "visual" && e.data.action === "error" && e.data.tool === "update");
+  const lastTwo = updateErrors.slice(-2);
+  assert.equal(lastTwo[0].type === "visual" && lastTwo[0].data.action === "error" && lastTwo[0].data.visual_id, undefined);
+  assert.equal(lastTwo[1].type === "visual" && lastTwo[1].data.action === "error" ? lastTwo[1].data.visual_id : undefined, "x".repeat(VISUAL_TITLE_MAX));
 });
 
 test("visual_guide: 共通の決まりと、頼んだ種類の書き方を返す（省けば全部）", () => {
