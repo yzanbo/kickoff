@@ -11,6 +11,7 @@
 - その守る場所（`codexProtectedPlaces`）へのファイルの変更と、そこを書けるようにする追加の権限は、権限モードに関係なく（Auto mode でも）承認カードで聞く（AI が書いた MCP・フックが次の会話から砂場の外で動くため。単独の Codex も聞く）。計画モードは断る。
 - 深さは開いたスレッドのモデルの一覧（`listCodexModels`）で持つ中に寄せ（`codexEffort`）、ファストモードはそのモデルが速さの区分 `priority` を持つときだけ `turn/start` の `serviceTier` で送る（オフは `default` で標準に戻す。`null` は config.toml の指定に戻りうる）。
 - サブエージェント（`subAgentActivity`・`spawnAgent`）は Agent の 1 行にし、中の作業はそのスレッドの ID が付いた知らせで届くので、その行の下に出す（`subagents.ts`）。中のコマンド・書き込みもメインと同じフックで守る。
+- 起動の引数（`appServerLaunch`）に `-c features.memories=false` を付け、Codex 自身のメモリを切る。
 
 ## 落とし穴
 - 使用枠は短命の app-server の `account/read`・`account/rateLimits/read`。作業フォルダの信頼は毎回 `trusted` で伝える（入れ子で渡す。分岐の `thread/fork` も新しいスレッドが設定を読むので、信頼と止める MCP を作業と同じく渡す）。断った理由は `turn/steer` で伝える。

@@ -45,15 +45,15 @@ test("設定の画面: アプリの節 20 がいまの並びで重ならず、�
     "app:trash": "projects-trashed@10 chat-archive-cleanup@20 chat-orphan-sessions@30 notes.commonTrash@35 trash-unassigned@40",
     "app:diagnostics": "diagnostics.record@0 diagnostics.alwaysRecorded@1 diagnostics.saveDir@2 diagnostics.recentRecords@3",
     "app:about": "updates.version@0 updates.autoCheck@1 updates.check@2",
-    "project:basic": "projects.name@0 projects.description@1 projects.folder@2 projects.icon@3 projects.color@4 projects.tags@5 notes.noteDir@10",
-    "project:refs": "projects.addReference@6",
+    "project:basic": "projects.name@0 projects.folder@1 projects.icon@2 projects.color@3 projects.tags@4 notes.noteDir@10",
+    "project:refs": "projects.addReference@5",
     "project:ai": "ai.project.provider@0 ai.project.defaults@1",
     "project:trust": "projectTrust.state@0 projectTrust.mcpServers@1 projectTrust.found@2",
     "project:github": "github.remote@0 github.account@1 github.prWatch@2 github.ciWatch@3",
     "project:snippets": "snippets.projectList@0",
     "project:compact": "compact.projectPrePrompt@0 compact.projectPostPrompt@1",
     "project:tasks": "tasks.researchPrompt@0 tasks.executePrompt@1 tasks.continuePrompt@2 tasks.reviewPrompt@3",
-    "project:danger": "projects.delete@7",
+    "project:danger": "projects.delete@6",
   });
 });
 

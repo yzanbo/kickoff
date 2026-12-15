@@ -17,7 +17,6 @@ export function ImportForm({ onCancel, onCreated }: FormProps) {
   const [folder, setFolder] = useState("");
   const [name, setName] = useState("");
   const [nameEdited, setNameEdited] = useState(false);
-  const [description, setDescription] = useState("");
   const [initGit, setInitGit] = useState(false);
   // ノートの保存先を手で決めた場所（null なら取り込むフォルダの名前から自動）
   const [noteDir, setNoteDir] = useState<string | null>(null);
@@ -45,7 +44,7 @@ export function ImportForm({ onCancel, onCreated }: FormProps) {
   const importProject = (e: FormEvent) => {
     e.preventDefault();
     if (!inspection) return;
-    void run("submit", async () => onCreated(await projectsApi.importProject({ path: inspection.path, name, description, init_git: initGit, ...noteDirBody(noteBase, noteDir) })), { keepBusy: true });
+    void run("submit", async () => onCreated(await projectsApi.importProject({ path: inspection.path, name, init_git: initGit, ...noteDirBody(noteBase, noteDir) })), { keepBusy: true });
   };
 
   return (
@@ -79,16 +78,6 @@ export function ImportForm({ onCancel, onCreated }: FormProps) {
       </Field>
 
       {inspection && !blocked && <NoteDirField base={noteBase} custom={noteDir} onCustom={setNoteDir} />}
-
-      <Field label="概要・やりたいこと（任意）">
-        <textarea
-          rows={3}
-          value={description}
-          placeholder="どんなアプリか、これから何をしたいか"
-          onChange={(e) => setDescription(e.target.value)}
-        />
-      </Field>
-
 
       {/* 点検の失敗はいまのフォルダのものだけ（フォルダを直したら消える）。送るときの失敗と同じ所に出す */}
       <ErrorText message={error ?? (inspected.error ? errorMessage(inspected.error) : undefined)} />

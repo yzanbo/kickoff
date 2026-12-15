@@ -261,6 +261,7 @@ test("AI の操作ツールの接続先は initialize で渡し、聞かずに�
   assert.deepEqual(options.mcpServers, { kickoff_chat: { type: "http", url: tools[0].url, headers: { Authorization: "Bearer secret-key" } } });
   assert.ok(options.allowedTools?.includes("mcp__kickoff_chat__list_family_chats"));
   assert.equal(options.env?.ANTHROPIC_API_KEY, undefined);
+  assert.equal(options.env?.CLAUDE_CODE_DISABLE_AUTO_MEMORY, "1");
 });
 
 test("圧縮: 区切りの post_tokens を作業の終わりを待たずに context で知らせ、圧縮前指示があるときだけ PreCompact のフックを入れる", async () => {
@@ -318,6 +319,7 @@ test("/ のコマンド: 作業場所を読まない扱いなら一時フォル�
     { cwd: "/w", settingSources: ["user", "project", "local"], settings: { disabledMcpjsonServers: ["db"] } },
   ]);
   assert.ok(fake.queries.every((q) => q.closed), "聞き終えたら閉じる");
+  assert.ok(fake.queries.every((q) => q.options.env?.CLAUDE_CODE_DISABLE_AUTO_MEMORY === "1"));
 });
 
 test("1 回だけ聞く: 軽い = haiku・ふつう = sonnet を model に渡し、会話記録を残さず、終わったら閉じる", async () => {
@@ -332,5 +334,6 @@ test("1 回だけ聞く: 軽い = haiku・ふつう = sonnet を model に渡し
   const [q] = fake.queries;
   assert.equal(q.received[0].message.content, "質問");
   assert.equal(q.options.persistSession, false);
+  assert.equal(q.options.env?.CLAUDE_CODE_DISABLE_AUTO_MEMORY, "1");
   assert.equal(q.closed, true);
 });

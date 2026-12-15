@@ -10,7 +10,6 @@ import { projectsTable } from "@/features/projects/core/schema";
 /** 作るときの入力（ほかの項目は表の既定） */
 export interface NewProject {
   name: string;
-  description?: string | null;
   repo_path: string;
   provider: ProviderId;
   /** 見えないプロジェクトの種類（省けばふつうのプロジェクト。HTTP の作るルートからは渡さず、Kickoff が用意するときだけ使う） */
@@ -40,7 +39,7 @@ export function createProjectStore(db: DatabaseSync, onChange: Notify) {
     create(input: NewProject): Project {
       // ほかのプロジェクト（しまったもの・ゴミ箱のものも含む）と被らない色。並びは最後
       const hue = pickProjectHue(rows.raw.list().map((p) => p.hue));
-      return rows.insert({ name: input.name, description: input.description || null, repo_path: input.repo_path, provider: input.provider, hue, kind: input.kind ?? null });
+      return rows.insert({ name: input.name, repo_path: input.repo_path, provider: input.provider, hue, kind: input.kind ?? null });
     },
     update(id: number, patch: ProjectPatch): Project {
       return rows.update(id, patch.tags === undefined ? patch : { ...patch, tags: normalizeTags(patch.tags) });
