@@ -7,6 +7,7 @@ import { ImageViewer } from "@/foundation/ui/kit/imageViewer/ImageViewer";
 import { ZOOM_STEP } from "@/foundation/ui/kit/imageViewer/imageZoom";
 import { useNearViewport } from "@/foundation/ui/hooks/useNearViewport";
 import { useSizeObserver } from "@/foundation/ui/hooks/useSizeObserver";
+import { mermaidRenderKey, shouldRenderMermaid } from "./mermaidDiagramModel";
 import { cachedMermaid, mermaidBoxHeight, rememberMermaidHeight, renderMermaid } from "./renderMermaid";
 
 /** チャットの中: 欄の幅に収める（元の大きさより大きくはしない） */
@@ -62,7 +63,7 @@ function ZoomButtons({ zoom }: { zoom: DiagramZoom }) {
  */
 export function MermaidDiagram({ code, onError }: { code: string; onError?: (message: string) => void }) {
   const theme = useAppliedTheme();
-  const key = `${theme}\n${code}`;
+  const key = mermaidRenderKey(code, theme);
   const [result, setResult] = useState<{ key: string; svg?: string; failed?: boolean }>();
   const [showSource, setShowSource] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
@@ -85,22 +86,23 @@ export function MermaidDiagram({ code, onError }: { code: string; onError?: (mes
   });
 
   const reportError = useEffectEvent((message: string) => onError?.(message));
+  const shouldRender = shouldRenderMermaid({ near, cached, resultKey: result?.key, key });
 
   useEffect(() => {
-    if (!near || cachedMermaid(code, theme) !== undefined) return;
+    if (!shouldRender) return;
     let alive = true;
     renderMermaid(code, theme).then(
-      (svg) => alive && setResult({ key: `${theme}\n${code}`, svg }),
+      (svg) => alive && setResult({ key, svg }),
       (e: unknown) => {
         if (!alive) return;
-        setResult({ key: `${theme}\n${code}`, failed: true });
+        setResult({ key, failed: true });
         reportError(errorMessage(e));
       },
     );
     return () => {
       alive = false;
     };
-  }, [code, theme, near]);
+  }, [code, theme, key, shouldRender]);
 
   if (!cached && result?.key === key && result.failed) {
     return (
