@@ -23,7 +23,7 @@ const SAMPLE_DEPRECATIONS_MD = `## Upcoming deprecations
 
 ## Past deprecations
 
-| Shutdown date | Affected model | Listed replacement | Notice date |
+| Shutdown date | Affected model or feature | Listed replacement | Notice date |
 | --- | --- | --- | --- |
 | **Mar 26, 2026** | \`gpt-4-0314\` | \`gpt-4o\` | Jun 6, 2024 |
 `;
@@ -281,4 +281,68 @@ test("OpenAI 停止日: 表が読めないときは警告を 24 時間覚え、�
     openaiModels: ["gpt-4o-transcribe"],
   });
   assert.match(stoppedLine, /^`gpt-4o-transcribe`（OpenAI の文字起こし）は 2027-02-26 に止まりました。OpenAI の音声入力は失敗します/);
+});
+
+test("OpenAI 停止日: 停止日が延びたら同じ日でも別件として再通知し、CLI 更新とも結合して出せる", async () => {
+  // A6: 同じ日に停止日が延びたとき、新キー model@新日付 でフック再通知される
+  const root = setupSdkRoot();
+  const extendedMd = SAMPLE_DEPRECATIONS_MD.replace("**Feb 26, 2027**", "**Jun 1, 2027**");
+  const cacheDir = path.join(root, "node_modules", ".cache", "kickoff");
+  mkdirSync(cacheDir, { recursive: true });
+  const day1 = new Date(2026, 11, 15, 9, 0).getTime();
+  writeFileSync(
+    path.join(cacheDir, "openai-deprecations.json"),
+    JSON.stringify({
+      checked_at: new Date(day1 - 25 * 3600_000).toISOString(),
+      failed_at: null,
+      unreadable: false,
+      rows: [{ model: "gpt-4o-transcribe", shutdown: "2027-02-26", replacement: "gpt-transcribe", notice: "2026-08-26" }],
+      notified: { "gpt-4o-transcribe@2027-02-26": new Date(day1).toISOString() },
+    }),
+  );
+  vi.stubGlobal("fetch", async (url) => {
+    if (String(url) === DEPRECATIONS_URL) return new Response(extendedMd, { status: 200 });
+    return new Response(JSON.stringify({ claudeCodeVersion: "2.1.326" }), { status: 200 });
+  });
+  const extendedOut = await checkAgentUpdates({
+    hook: true,
+    start: root,
+    now: day1 + 60_000,
+    codexPath: null,
+    agyTested: null,
+    openaiModels: ["gpt-4o-transcribe"],
+  });
+  assert.ok(extendedOut);
+  assert.match(JSON.parse(extendedOut).hookSpecificOutput.additionalContext, /2027-06-01 に止まります/);
+
+  // 既存 CLI（Codex）と OpenAI 停止日が同時に該当すると、フック・1 行出力の両方に両方が出る
+  const bothRoot = setupSdkRoot();
+  const codex = path.join(bothRoot, "Caskroom", "codex", "0.169.0", "bin", "codex");
+  mkdirSync(path.dirname(codex), { recursive: true });
+  writeFileSync(codex, "#!/bin/sh\necho 'codex-cli 0.169.0'\n");
+  chmodSync(codex, 0o755);
+  vi.stubGlobal("fetch", async (url) => {
+    if (String(url) === DEPRECATIONS_URL) return new Response(SAMPLE_DEPRECATIONS_MD, { status: 200 });
+    const body = String(url).includes("formulae.brew.sh") ? { version: "0.170.0" } : { claudeCodeVersion: "2.1.326" };
+    return new Response(JSON.stringify(body), { status: 200 });
+  });
+  const combinedHook = await checkAgentUpdates({
+    hook: true,
+    start: bothRoot,
+    now: day1,
+    codexPath: codex,
+    agyTested: null,
+    openaiModels: ["gpt-4o-transcribe"],
+  });
+  const combinedCtx = JSON.parse(combinedHook).hookSpecificOutput.additionalContext;
+  assert.match(combinedCtx, /Codex に新しい版.*\nOpenAI の文字起こしのモデル `gpt-4o-transcribe` は 2027-02-26/);
+  const combinedLines = await checkAgentUpdates({
+    hook: false,
+    start: bothRoot,
+    now: day1 + 60_000,
+    codexPath: codex,
+    agyTested: null,
+    openaiModels: ["gpt-4o-transcribe"],
+  });
+  assert.match(combinedLines, /Codex 0\.170\.0 が出ています.*\n`gpt-4o-transcribe`（OpenAI の文字起こし）は 2027-02-26/);
 });

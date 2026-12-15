@@ -6,6 +6,7 @@ import {
   deprecationHookContext,
   deprecationNoticeLine,
   extractAffectedModels,
+  needsDeprecationsFetch,
   parseDeprecationsPage,
   parseMonthDayYear,
   selectDeprecationNotices,
@@ -120,6 +121,12 @@ test("読めない判定: Upcoming の表がない・0 行・一致した行す�
 | Shutdown date | Affected model | Status | Recommended replacement | Notice date |
 | --- | --- | --- | --- | --- |
 | **Jun 13, 2024** Earliest estimate | \`gpt-4-0314\` | Deprecated | \`gpt-4o\` | Jun 13, 2023 |
+
+## Past deprecations
+
+| Shutdown date | Affected model or feature | Listed replacement | Notice date |
+| --- | --- | --- | --- |
+| **Dec 11, 2026** | \`gpt-5\` | \`gpt-6.2-sol\` | Jun 11, 2026 |
 `);
   assert.equal(onlyEstimate.unreadable, false);
   const notices = selectDeprecationNotices(
@@ -172,4 +179,78 @@ test("文言生成と日数: 止まる前・当日・過ぎたときで文が切
 
   const pastLine = deprecationNoticeLine(row, "2027-03-01");
   assert.match(pastLine, /^`gpt-4o-transcribe`（OpenAI の文字起こし）は 2027-02-26 に止まりました。OpenAI の音声入力は失敗します/);
+});
+
+test("境界: 書式変更による抽出 0 件・Past 欠落/列不備時の行維持と警告併発・B2 優先順位・エスケープ・壊れたキャッシュ時刻", () => {
+  // Upcoming にデータ行があってもバッククォート抽出 0 件なら unreadable
+  const noBacktickUpcoming = parseDeprecationsPage(`## Upcoming deprecations
+
+| Shutdown date | Affected model | Status | Recommended replacement | Notice date |
+| --- | --- | --- | --- | --- |
+| **Feb 26, 2027** | [gpt-4o-transcribe](https://example.test) | Upcoming | gpt-transcribe | Aug 26, 2026 |
+
+## Past deprecations
+
+| Shutdown date | Affected model or feature | Listed replacement | Notice date |
+| --- | --- | --- | --- |
+| **Dec 11, 2026** | \`gpt-5\` | \`gpt-6.2-sol\` | Jun 11, 2026 |
+`);
+  assert.equal(noBacktickUpcoming.unreadable, true);
+
+  // Past 見出し欠落・Past 列不備でも Upcoming の正常行は残り、モデル通知と unreadable 警告を両方出す
+  const missingPast = parseDeprecationsPage(`## Upcoming deprecations
+
+| Shutdown date | Affected model | Status | Recommended replacement | Notice date |
+| --- | --- | --- | --- | --- |
+| **Feb 26, 2027** | \`gpt-4o-transcribe\` | Upcoming | \`gpt-transcribe\` | Aug 26, 2026 |
+`);
+  assert.equal(missingPast.unreadable, true);
+  assert.equal(missingPast.rows.length, 1);
+
+  const brokenPastCols = parseDeprecationsPage(`## Upcoming deprecations
+
+| Shutdown date | Affected model | Status | Recommended replacement | Notice date |
+| --- | --- | --- | --- | --- |
+| **Feb 26, 2027** | \`gpt-4o-transcribe\` | Upcoming | \`gpt-transcribe\` | Aug 26, 2026 |
+
+## Past deprecations
+
+| Date | Feature | Replacement |
+| --- | --- | --- |
+| **Dec 11, 2026** | \`gpt-5\` | \`gpt-6\` |
+`);
+  assert.equal(brokenPastCols.unreadable, true);
+  const bothNotices = selectDeprecationNotices(
+    { checked_at: "2026-12-15T00:00:00Z", unreadable: brokenPastCols.unreadable, rows: brokenPastCols.rows, notified: {} },
+    ["gpt-4o-transcribe"],
+    { today: "2026-12-15", hook: true, dayOf: (t) => t.slice(0, 10) },
+  );
+  assert.deepEqual(bothNotices.map((n) => n.key), ["gpt-4o-transcribe@2027-02-26", "unreadable"]);
+
+  // B2: 同モデル・同停止日は Upcoming を優先、異なる 2 つの読める日付からは遅い日を選ぶ。\\| エスケープでも列がずれない
+  const multi = parseDeprecationsPage(`## Upcoming deprecations
+
+| Shutdown date | Affected model | Status | Recommended replacement | Notice date |
+| --- | --- | --- | --- | --- |
+| **Feb 26, 2027** | \`same-day\` | Upcoming | \`up-rep\` | Aug 26, 2026 |
+| **Mar 26, 2026** | \`two-dates\` | Upcoming | \`early\` | Jan 1, 2026 |
+
+## Past deprecations
+
+| Shutdown date | Affected model or feature | Listed replacement | Notice date |
+| --- | --- | --- | --- |
+| **Feb 26, 2027** | \`same-day\` | \`past-rep\` | Aug 26, 2026 |
+| **Feb 26, 2027** | \`two-dates\` Name \\| Note | \`later\` | Sep 1, 2026 |
+`);
+  assert.equal(multi.unreadable, false);
+  const byModel = new Map(multi.rows.map((r) => [r.model, r]));
+  assert.equal(byModel.get("same-day")?.replacement, "up-rep");
+  assert.equal(byModel.get("two-dates")?.shutdown, "2027-02-26");
+  assert.equal(byModel.get("two-dates")?.replacement, "later");
+
+  // 不正な時刻文字列が入っても再取得可能として倒し、無限待機しない
+  const opts = { checkEveryMs: 86_400_000, retryAfterFailMs: 3_600_000 };
+  const now = Date.parse("2026-12-15T12:00:00Z");
+  assert.equal(needsDeprecationsFetch({ checked_at: "not-a-date", failed_at: "also-bad" }, now, opts), true);
+  assert.equal(needsDeprecationsFetch({ checked_at: "2026-12-15T11:00:00Z", failed_at: "not-a-date" }, now, opts), false);
 });

@@ -55,12 +55,12 @@ export function extractAffectedModels(cell) {
   return names;
 }
 
-/** Markdown の表の 1 行をセルの配列に割る */
+/** Markdown の表の 1 行をセルの配列に割る（\| のエスケープは区切りにしない） */
 function splitTableRow(line) {
   const trimmed = line.trim();
   if (!trimmed.startsWith("|")) return null;
-  const inner = trimmed.replace(/^\|/, "").replace(/\|$/, "");
-  return inner.split("|").map((cell) => cell.trim());
+  const inner = trimmed.replace(/^\|/, "").replace(/(?<!\\)\|$/, "");
+  return inner.split(/(?<!\\)\|/).map((cell) => cell.trim().replace(/\\\|/g, "|"));
 }
 
 /** Markdown の表の区切り行か（| --- | --- |） */
@@ -126,8 +126,9 @@ function pickRow(candidates) {
   const dated = candidates.filter((c) => c.shutdown !== null);
   const pool = dated.length > 0 ? dated : candidates;
   const sorted = [...pool].sort((a, b) => {
-    const byDate = (b.shutdown ?? "").localeCompare(a.shutdown ?? "");
-    if (byDate !== 0) return byDate;
+    const as = a.shutdown ?? "";
+    const bs = b.shutdown ?? "";
+    if (as !== bs) return bs > as ? 1 : -1;
     return Number(b.upcoming) - Number(a.upcoming);
   });
   const chosen = sorted[0];
@@ -136,29 +137,25 @@ function pickRow(candidates) {
 
 /**
  * deprecations.md を読み、Upcoming と Past の表からモデルごとの停止日一覧を作る。
- * Upcoming の下に Shutdown date と Affected model の列を持つ表がない、またはデータ行が 0 件なら { unreadable: true, rows: [] }
+ * いずれかの表の見出し・必要列・データ行・抽出モデルが 0 件なら unreadable: true にしつつ、読めた表の行は残す
  */
 export function parseDeprecationsPage(markdown) {
   const tables = extractSectionTables(markdown);
   const upcomingTable = tables.get("upcoming deprecations");
   const upcomingCandidates = readTableCandidates(upcomingTable, true);
-  if (!upcomingTable || upcomingTable.dataRows.length === 0 || upcomingCandidates === null) {
-    return { unreadable: true, rows: [] };
-  }
+  const upcomingOk = Boolean(upcomingTable && upcomingTable.dataRows.length > 0 && upcomingCandidates && upcomingCandidates.length > 0);
   const pastTable = tables.get("past deprecations");
-  const pastCandidates = pastTable ? readTableCandidates(pastTable, false) : [];
-  if (pastTable && pastCandidates === null) {
-    return { unreadable: true, rows: [] };
-  }
+  const pastCandidates = readTableCandidates(pastTable, false);
+  const pastOk = Boolean(pastTable && pastTable.dataRows.length > 0 && pastCandidates && pastCandidates.length > 0);
 
   const byModel = new Map();
-  for (const c of [...upcomingCandidates, ...(pastCandidates ?? [])]) {
+  for (const c of [...(upcomingCandidates ?? []), ...(pastCandidates ?? [])]) {
     const list = byModel.get(c.model);
     if (list) list.push(c);
     else byModel.set(c.model, [c]);
   }
   const rows = [...byModel.values()].map(pickRow);
-  return { unreadable: false, rows };
+  return { unreadable: !upcomingOk || !pastOk, rows };
 }
 
 /** YYYY-MM-DD どうしの日数差（todayYmd から shutdownYmd まで。当日 0・過去は負） */
@@ -193,33 +190,31 @@ export function deprecationNoticeLine(row, todayYmd) {
   return `\`${row.model}\`（OpenAI の文字起こし）は ${row.shutdown} に止まりました。OpenAI の音声入力は失敗します（後継: ${replacement}）。${tail}`;
 }
 
-/** deprecations の覚えを聞き直すか（失敗後 1 時間未満は黙って待つ。そうでなければ 24 時間ごとに聞き直す） */
+/** deprecations の覚えを聞き直すか（失敗後 1 時間未満は黙って待つ。そうでなければ 24 時間ごとに聞き直す。壊れた日付は再取得側へ倒す） */
 export function needsDeprecationsFetch(cache, now, { checkEveryMs, retryAfterFailMs }) {
-  if (cache?.failed_at && now - Date.parse(cache.failed_at) < retryAfterFailMs) return false;
-  if (!cache?.checked_at) return true;
-  return now - Date.parse(cache.checked_at) >= checkEveryMs;
+  const failedAt = Date.parse(cache?.failed_at);
+  if (Number.isFinite(failedAt) && now - failedAt < retryAfterFailMs) return false;
+  const checkedAt = Date.parse(cache?.checked_at);
+  if (!Number.isFinite(checkedAt)) return true;
+  return now - checkedAt >= checkEveryMs;
 }
 
 /** 覚えの行と見張るモデルを突き合わせ、今回知らせる項目の一覧を返す（フックなら同じ日に 1 回まで） */
 export function selectDeprecationNotices(cache, models, { today, hook, dayOf }) {
-  if (!cache?.checked_at) return [];
-  if (cache.unreadable) {
-    const item = { key: "unreadable", kind: "unreadable" };
-    return !hook || !(cache.notified?.[item.key] && dayOf(cache.notified[item.key]) === today) ? [item] : [];
-  }
+  if (!Number.isFinite(Date.parse(cache?.checked_at))) return [];
   const byModel = new Map((cache.rows ?? []).map((r) => [r.model, r]));
   const items = [];
   const seen = new Set();
-  let hasUndated = false;
+  let hasUnreadable = Boolean(cache.unreadable);
   for (const name of models) {
     if (seen.has(name)) continue;
     seen.add(name);
     const row = byModel.get(name);
     if (!row) continue;
-    if (!row.shutdown) hasUndated = true;
+    if (!row.shutdown) hasUnreadable = true;
     else items.push({ key: `${row.model}@${row.shutdown}`, kind: "model", row });
   }
-  if (hasUndated) items.push({ key: "unreadable", kind: "unreadable" });
+  if (hasUnreadable) items.push({ key: "unreadable", kind: "unreadable" });
   if (!hook) return items;
   const notified = cache.notified ?? {};
   return items.filter((item) => !(notified[item.key] && dayOf(notified[item.key]) === today));

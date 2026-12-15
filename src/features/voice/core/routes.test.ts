@@ -143,11 +143,14 @@ test("設定: 音声入力の項目を検証する（知らない方法・モデ
   const defaults = (await call("GET", "/api/settings")).body;
   assert.equal(defaults.voice_enabled, false);
   assert.equal(defaults.voice_model, "large-v3-turbo-q5_0");
+  assert.equal(defaults.voice_openai_model, "gpt-transcribe");
 });
 
-test("設定: 読み上げの項目を検証する（範囲の外の速さは 400）", async () => {
+test("設定: 読み上げの項目を検証する（範囲の外の速さは 400、削除済み OpenAI の声の項目も 400）", async () => {
   const { call } = setup({ features: ["voice", "settings"] });
   assert.equal((await call("PUT", "/api/settings", { voice_tts_rate: 3 })).status, 400);
+  assert.equal((await call("PUT", "/api/settings", { voice_tts_provider: "openai" })).status, 400);
+  assert.equal((await call("PUT", "/api/settings", { voice_tts_openai_voice: "coral" })).status, 400);
   const saved = (await call("PUT", "/api/settings", { voice_tts_voice: "Kyoko", voice_tts_rate: 0.75 })).body;
   assert.equal(saved.voice_tts_voice, "Kyoko");
   assert.equal(saved.voice_tts_rate, 0.75);
