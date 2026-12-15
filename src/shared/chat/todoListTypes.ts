@@ -45,6 +45,8 @@ export interface TodoList {
 
 export interface InternalTodo extends TodoItem {
   aiStatus: TodoStatus;
+  /** 他セッションで完了・取りやめ・手動解決済みのため、待避先からの再持ち越しを抑止する印 */
+  carrySuppressed?: true;
 }
 
 export interface SessionState {
@@ -125,4 +127,4 @@ export const unusedOf = (s: SessionState): InternalTodo[] => {
 export const activeSessionOf = (st: CollectorState): SessionState =>
   st.activeId !== null ? st.sessions.get(st.activeId)! : st.anon;
 
-export const toPublicTodo = ({ aiStatus: _ai, ...item }: InternalTodo): TodoItem => item;
+export const toPublicTodo = ({ aiStatus: _ai, carrySuppressed: _cs, ...item }: InternalTodo): TodoItem => item;

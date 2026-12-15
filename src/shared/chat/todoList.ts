@@ -165,7 +165,7 @@ export function collectTodoList(events: readonly ChatEvent[]): TodoList {
           touchedAt: e.id,
         };
         s.tasks.set(id, updated);
-        if (nextStatus === "completed" || nextStatus === "cancelled") clearCarriedTodo(st, updated);
+        if (nextStatus === "completed" || nextStatus === "cancelled") clearCarriedTodo(st, updated, s);
       }
       s.last = "task";
       syncHold(st, s);

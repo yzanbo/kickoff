@@ -35,8 +35,19 @@ export function carryFailedTodo(st: CollectorState, item: InternalTodo): void {
   else st.carriedFailed.push(clean);
 }
 
-export function clearCarriedTodo(st: CollectorState, item: TodoIdentity): void {
+/** 他セッションや別リストに残る同一の未解決 failed が、切り替え・消去で再持ち越しされないよう印を付ける */
+function suppressOtherFailed(st: CollectorState, identity: TodoIdentity, skipLiveOf?: SessionState): void {
+  for (const s of [st.anon, ...st.sessions.values()]) {
+    const targets = s === skipLiveOf ? unusedOf(s) : [...liveOf(s), ...unusedOf(s)];
+    for (const item of targets) {
+      if (item.status === "failed" && !item.manual && sameTodo(item, identity)) item.carrySuppressed = true;
+    }
+  }
+}
+
+export function clearCarriedTodo(st: CollectorState, item: TodoIdentity, skipLiveOf?: SessionState): void {
   st.carriedFailed = st.carriedFailed.filter((c) => !sameTodo(c, item));
+  suppressOtherFailed(st, item, skipLiveOf);
 }
 
 export function syncHold(st: CollectorState, s: SessionState): void {
@@ -49,7 +60,7 @@ export function syncHold(st: CollectorState, s: SessionState): void {
 export function parkActiveSession(st: CollectorState): void {
   const s = activeSessionOf(st);
   for (const item of liveOf(s)) {
-    if (item.status === "failed" && !item.manual) carryFailedTodo(st, item);
+    if (item.status === "failed" && !item.manual && !item.carrySuppressed) carryFailedTodo(st, item);
   }
   s.pendingCreate.clear();
   st.activeId = null;
@@ -58,8 +69,9 @@ export function parkActiveSession(st: CollectorState): void {
 export function closeAllTodoSessions(st: CollectorState): void {
   for (const s of [st.anon, ...st.sessions.values()]) {
     for (const item of [...liveOf(s), ...unusedOf(s)]) {
-      if (item.status === "failed" && !item.manual) carryFailedTodo(st, item);
-      else st.closed.push(item);
+      if (item.status === "failed" && !item.manual) {
+        if (!item.carrySuppressed) carryFailedTodo(st, item);
+      } else st.closed.push(item);
     }
     s.written = [];
     s.tasks.clear();
@@ -92,7 +104,7 @@ export function applyFullTodoList(
     const keepManual = prev?.manual && raw.status === "failed";
     const manual = keepManual ? prev.manual : undefined;
     const status: TodoStatus = manual === "done" ? "completed" : manual === "hidden" ? "failed" : raw.status;
-    if (!manual && (raw.status === "completed" || raw.status === "cancelled")) clearCarriedTodo(st, identity);
+    if (!manual && (raw.status === "completed" || raw.status === "cancelled")) clearCarriedTodo(st, identity, s);
     // 回の最初の一覧で、前の一覧になかったのに最初から済んで現れた項目は前の作業の分として扱う
     const q33 = isNewTurnList && !prev && (status === "completed" || status === "cancelled") && !manual;
     const promptId = q33 ? s.lastListPromptId : (prev?.promptId ?? st.turnStart);
@@ -113,7 +125,7 @@ export function applyFullTodoList(
   });
   for (const p of previous) {
     if (p.manual || p.status === "completed" || p.status === "cancelled") st.closed.push(p);
-    else if (p.status === "failed") carryFailedTodo(st, p);
+    else if (p.status === "failed" && !p.carrySuppressed) carryFailedTodo(st, p);
   }
   if (kind === "write") s.written = nextList;
   else {
@@ -145,11 +157,14 @@ export function applyTodoResolution(st: CollectorState, ev: ChatEventOf<"todo_re
     const nextStatus: TodoStatus = resolution === "done" ? "completed" : "failed";
     for (const s of all) {
       visitSessionEntries(s, (item) => {
-        if (item.sessionId !== sessionId || !sameInSession(item, target)) return;
-        item.manual = resolution;
-        item.status = nextStatus;
-        item.touchedAt = ev.id;
-        updatedInLive = true;
+        if (item.sessionId === sessionId && sameInSession(item, target)) {
+          item.manual = resolution;
+          item.status = nextStatus;
+          item.touchedAt = ev.id;
+          updatedInLive = true;
+        } else if (item.status === "failed" && !item.manual && sameTodo(item, target)) {
+          item.carrySuppressed = true;
+        }
       });
     }
     const matched = st.carriedFailed.find((c) => sameTodo(c, target));
@@ -215,8 +230,9 @@ export function finalizeTodoList(st: CollectorState): TodoList {
 
   const pushClosedItem = (t: InternalTodo) => {
     if (t.manual === "hidden" || t.status === "completed" || t.status === "cancelled") done.push(t);
-    else if (t.status === "failed") carryFailedTodo(st, t);
-    else stale.push(t);
+    else if (t.status === "failed") {
+      if (!t.carrySuppressed) carryFailedTodo(st, t);
+    } else stale.push(t);
   };
 
   for (const t of st.closed) pushClosedItem(t);

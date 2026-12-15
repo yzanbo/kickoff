@@ -162,3 +162,77 @@ test("todo_resolution（hidden / reverted）: 隠すと履歴に ⚠ 付きで�
   const revertedAgain = collectTodoList([...nextTurnEvents, res(e, "ag-1", null, "B", "done"), res(e, "ag-1", null, "B", "reverted")]);
   assert.deepEqual(revertedAgain.carriedFailed.map((t) => t.content), ["B"]);
 });
+
+test("別の AI で完了・取りやめまたは手動解決したあと、消去や元の AI へ戻しても古い failed が復活しない", () => {
+  const buildFlow = (resolveInS2: "completed" | "cancelled") => {
+    const e = eventSequence();
+    const events: ChatEvent[] = [
+      e("user", { text: "1", message_uuid: "u1" }),
+      e("init", { session_id: "s1" }),
+      snap(e, "s1", [{ id: "1", content: "テストを通す", status: "failed" }]),
+      e("result", { status: "completed" }),
+      e("provider_switched", { from: "copilot", to: "cursor" }),
+      e("user", { text: "2", message_uuid: "u2" }),
+      e("init", { session_id: "s2" }),
+      snap(e, "s2", [{ id: "a", content: "テストを通す", status: resolveInS2 }]),
+      e("result", { status: "completed" }),
+    ];
+    return { e, events };
+  };
+
+  for (const status of ["completed", "cancelled"] as const) {
+    const { e, events } = buildFlow(status);
+    // context_cleared 後も復活しない
+    const cleared = collectTodoList([...events, e("context_cleared", {}), e("user", { text: "3", message_uuid: "u3" })]);
+    assert.deepEqual(cleared.carriedFailed, []);
+    // 元 AI（s1）に戻して別一覧を書いても復活しない
+    const backAndReplace = collectTodoList([
+      ...events,
+      e("provider_switched", { from: "cursor", to: "copilot" }),
+      e("user", { text: "3", message_uuid: "u3" }),
+      e("init", { session_id: "s1" }),
+      snap(e, "s1", [{ id: "2", content: "別作業", status: "in_progress" }]),
+    ]);
+    assert.deepEqual(backAndReplace.carriedFailed, []);
+    // 元 AI（s1）に戻してからすぐ第 3 の AI へ切り替えても復活しない
+    const backAndSwitchAgain = collectTodoList([
+      ...events,
+      e("provider_switched", { from: "cursor", to: "copilot" }),
+      e("user", { text: "3", message_uuid: "u3" }),
+      e("init", { session_id: "s1" }),
+      e("provider_switched", { from: "copilot", to: "codex" }),
+      e("user", { text: "4", message_uuid: "u4" }),
+      e("init", { session_id: "s3" }),
+    ]);
+    assert.deepEqual(backAndSwitchAgain.carriedFailed, []);
+  }
+
+  // 別 AI（s2）でも同じ failed が出て s2 側で手動解決（done / hidden）したあとも s1 側から復活せず、reverted でも 1 件だけ戻る
+  for (const resolution of ["done", "hidden"] as const) {
+    const e = eventSequence();
+    const events: ChatEvent[] = [
+      e("user", { text: "1", message_uuid: "u1" }),
+      e("init", { session_id: "s1" }),
+      snap(e, "s1", [{ id: "1", content: "テストを通す", status: "failed" }]),
+      e("result", { status: "completed" }),
+      e("provider_switched", { from: "copilot", to: "cursor" }),
+      e("user", { text: "2", message_uuid: "u2" }),
+      e("init", { session_id: "s2" }),
+      snap(e, "s2", [{ id: "a", content: "テストを通す", status: "failed" }]),
+      e("result", { status: "completed" }),
+      res(e, "s2", "a", "テストを通す", resolution),
+    ];
+    const afterClear = collectTodoList([...events, e("context_cleared", {}), e("user", { text: "3", message_uuid: "u3" })]);
+    assert.deepEqual(afterClear.carriedFailed, []);
+    const afterBack = collectTodoList([
+      ...events,
+      e("provider_switched", { from: "cursor", to: "copilot" }),
+      e("user", { text: "3", message_uuid: "u3" }),
+      e("init", { session_id: "s1" }),
+      snap(e, "s1", [{ id: "2", content: "別作業", status: "pending" }]),
+    ]);
+    assert.deepEqual(afterBack.carriedFailed, []);
+    const afterRevert = collectTodoList([...events, e("context_cleared", {}), res(e, "s2", "a", "テストを通す", "reverted")]);
+    assert.deepEqual(afterRevert.carriedFailed.map((t) => t.content), ["テストを通す"]);
+  }
+});
