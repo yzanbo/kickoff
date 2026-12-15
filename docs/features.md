@@ -526,8 +526,8 @@
 | TSK-003 | 番号・名前・ステップ・メモ・取消の理由・候補名で探す | tasks | T:tasks/routes,search,M |
 | TSK-004 | タスク候補・フォルダの行の「＋」と右クリックで入れる（空でも行を出す）・フォルダを作る・名前を変える・消す（中の候補ごとゴミ箱）。候補の完了・取消・戻す・ゴミ箱 | tasks | T:tasks/routes,routes.candidateFolders,boardModel,M |
 | TSK-005 | 候補をタスク化する（次の番号のフォルダへ .md を移す） | tasks | T:tasks/routes,M |
-| TSK-006 | ツールパネルで開いた 1 件を覚える（欄はファイル・参考資料・チャット・ステップ・記録の順） | tasks | M |
-| TSK-007 | 状態を移す（8 つ。実行待ち・完了は確かめる。完了は人だけ・確認待ちかレビュー待ちから。取消の理由・戻す・アーカイブ・ワークツリーを消す） | tasks | T:tasks/routes,tasks/routes.chats,taskStateModel,M |
+| TSK-006 | ツールパネルで開いた 1 件を覚える（欄はファイル・GitHub・参考資料・チャット・ステップ・レビュー指摘・記録の順） | tasks | M |
+| TSK-007 | 状態を移す（9 つ。実行中を実装中とし、レビュー指摘修正中を追加。実行待ち・完了は確かめる。完了は人だけ・初回レビュー待ちか確認待ちから。修正後のレビュー待ちと未対応指摘ありは完了を拒否。取消の理由・戻す・アーカイブ・ワークツリーを消す） | tasks | T:tasks/routes,routes.reviews,tasks/routes.chats,taskStateModel,M |
 | TSK-008 | ステップ（チェックと誰がいつ・直す・消す・並べ替え・足す・全部済むと知らせ） | tasks | T:tasks/routes,M |
 | TSK-009 | 参考資料（ノート・タスク（ほかのプロジェクトも）・ファイル・URL・チャット。理由のメモ・押して開く・落として足す・ない先は見つからない） | tasks | T:tasks/routes,routes.refs,refModel,refDropModel,M |
 | TSK-010 | フォルダの中を木で見て開く | tasks | T:fileTreeModel,M |
@@ -546,9 +546,9 @@
 | TSK-023 | AI がタスク・タスク候補（フォルダも）を聞かずに読む・変える（確定した実行のステップは足すだけ・状態は始める・終えた・頼まれた戻しだけ・つなぐのは自分のチャットだけ・ほかは確かめ）・指示にタスクと確かめの結果を添える | tasks | T:tasks/tools,tools.proposals,routes.candidateFolders,tasks/turnParts,aiText |
 | TSK-024 | 確かめのカード（チャット・1 件の画面・タスク候補。スマホは行に押す場所の文だけ） | tasks | T:proposalModel,routes.proposals,timeline,M |
 | TSK-025 | 1 件の画面の「調べる」「実行する」「続ける」「レビューを頼む」（チャット・作業場所・頼む文を選ぶ。レビューは実行したワークツリーで。作業中は送信待ち・待ちは中へ） | tasks | T:routes.start,taskStartModel,M |
-| TSK-026 | ⚙ の「タスクの頼み方」（4 つのボタンで送る文のもと。差し込み・既定に戻す） | tasks | T:tasks/prompts,routes.start,M |
+| TSK-026 | ⚙ の「タスクの頼み方」（5 つのボタンで送る文のもと。差し込み・既定に戻す） | tasks | T:tasks/prompts,routes.start,M |
 | TSK-027 | サイドバー・タブの列のまとめ方「タスク別」（タスクの一覧の順・タスクなしは下・完了・取消は初め閉じる） | chatList | T:taskBuckets,bucketTreeModel,M |
-| TSK-028 | ボードの列「タスクの状態」（8 つを流れの順・タスクなしは最後・落としても変わらない。全プロジェクトのボードも）とレーン「タスク」（プロジェクトのボード） | board | T:layout,M |
+| TSK-028 | ボードの列「タスクの状態」（9 つを流れの順・タスクなしは最後・落としても変わらない。全プロジェクトのボードも）とレーン「タスク」（プロジェクトのボード） | board | T:layout,M |
 | TSK-029 | タスクの見出し・レーン・タブのまとまりへチャットを落とすとつなぐ（つなぎ替えは確かめ・アーカイブ済みは除く。タスクなしは外す） | tasks | T:dropPlan,clusterTabDrop,chatDropModel,M |
 | TSK-030 | ノートの一覧のタスクのフォルダと完了・取消のタスク候補に状態のバッジ | tasks | T:noteTaskModel,M |
 | TSK-031 | 見つからないノートの番号付きのフォルダを同じ番号のタスクで探し直す（open_note・リンク・開いたノート） | tasks | T:relocate,tasks/tools,noteRelocateModel,M |
@@ -558,13 +558,16 @@
 | TSK-035 | 確認待ちの 1 件の画面に、いちばん新しい「レビュー N.md」を開く行 | tasks | T:fileTreeModel,tasks/names,M |
 | TSK-036 | AI が人の番へ移した作業の完了の通知に「タスク 0095 はレビュー待ちです」（Mac だけ） | tasks | T:turnNotes,notifications/routes |
 | TSK-037 | ステップは回ごとに実行・レビューの 2 つのリスト（直しで戻すと空の新しい回・前の回はたたむ・進みはいまの回。レビューのリストは AI が聞かずに書く） | tasks | T:tasks/steps,routes.rounds,taskStepsModel,tasks/tools,M |
-| TSK-038 | 実行中・レビュー中のタスクに進みのバー（一覧は行の下の端・1 件の画面はステップの欄の見出しの下。数は残す） | tasks | T:tasks/steps,M |
+| TSK-038 | 実装中・レビュー中・レビュー指摘修正中のタスクに進みのバー（一覧は行の下の端・1 件の画面はステップ欄またはレビュー指摘欄の見出しの下。数は残す） | tasks | T:tasks/steps,M |
 | TSK-039 | 一覧の行を状態の小見出しへ落として移す（流れでつながる先だけ・ほかは薄く。実行待ち・完了・取消は確かめる。運ぶ間は空の状態・たたんだ見出しへも） | tasks | T:stateDropModel,taskStateModel,M |
 | TSK-040 | 1 件の画面の「＋」・一覧の行の右クリックの「新しいチャット」（入力欄が空のタブ。送ると最初の作業の前に直につなぐ・状態は移さない） | tasks | T:routes.start,newChatDrafts,M |
 | TSK-041 | AI に頼んで作ったタスク（create_task。候補からも）にそのチャットをつなぐ（ほかのタスクにつながっていれば、つなぎ替えの確かめのカード） | tasks | T:tools.proposals,tasks/tools |
 | TSK-042 | 「タスクを実行する」の新しいワークツリーの［✨ AI に考えてもらう］（押したときだけ軽い AI に 1 回。task/0095-英語の短い名前・使っていれば -2。失敗は知らせて欄はそのまま。聞けない AI は出さない） | tasks | T:routes.start,branches,askPrompts,taskStartModel,M |
 | TSK-043 | 候補・ファイル・参考資料のノートを資料のウィンドウにタブで開く（プロジェクトごとに 1 つ・本体より前・最後のタブを閉じると閉じる） | notes | T:docsWindowModel,M |
 | TSK-044 | 中央のチャット・右の欄の子チャットを開いたとき、表示中のツールパネル（別ウィンドウも）の同一プロジェクトの別タスク詳細を紐づくタスクへ切り替える（一覧・閉じたパネル・手動選択は保つ。ステップ追加欄の書きかけは 3 択で確認し、再移動で古い確認を閉じる） | tasks | T:chatSelectionModel,taskFollowModel,stepDrafts,askQueue,M |
+| TSK-045 | タスク詳細でステップ（実装ステップ・レビューの観点）とレビュー指摘を別欄に分け、完了したレビュー回数・各回履歴・再指摘経緯・過去のレビュー資料を表示し、欄・回・リスト・各行の開閉を独立保存する | tasks | T:tasks/reviews,db/reviews,taskFoldKeys,taskReviewsModel,taskStepsModel,migrations.v21,M |
+| TSK-046 | 確認待ちで未対応の指摘を選んで「レビュー指摘修正中」へ移し（レビュー時の作業場所を引き継ぎ、使えない・不明なら利用者が選ぶ）、選んだ指摘だけを修正してレビュー待ちへ戻し再レビューを経て確認待ちへ進む | tasks | T:tasks/flow,routes.reviews,routes.imports,taskStartModel,M |
+| TSK-047 | タスク詳細の「GitHub」欄で複数の PR・Issue を URL から紐づけ・解除する（URL 正規化と重複防止、連携先一致かつ接続可なら Kickoff の GitHub で開き、それ以外や個別取得エラー時は保存 URL を開く。控えから復元する） | tasks | T:tasks/githubLinks,routes.githubLinks,taskGitHubModel,migrations.v22,M |
 
 ## CODE コードと Git
 

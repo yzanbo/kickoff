@@ -89,22 +89,20 @@ export function TaskGitHubLinks({ nav, detail }: { nav: TaskNav; detail: TaskDet
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const submit = async () => {
+  const submit = () => {
     setSaving(true);
     setError(null);
-    try {
-      const next = await tasksApi("POST /api/projects/:projectId/tasks/:number/github-links", {
-        params: { projectId, number },
-        body: { url },
-      });
-      putTaskDetail(projectId, next);
-      setUrl("");
-      setAdding(false);
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      setSaving(false);
-    }
+    void tasksApi("POST /api/projects/:projectId/tasks/:number/github-links", {
+      params: { projectId, number },
+      body: { url },
+    })
+      .then((next) => {
+        putTaskDetail(projectId, next);
+        setUrl("");
+        setAdding(false);
+      })
+      .catch((err: unknown) => setError(errorMessage(err)))
+      .finally(() => setSaving(false));
   };
 
   return (
@@ -133,7 +131,7 @@ export function TaskGitHubLinks({ nav, detail }: { nav: TaskNav; detail: TaskDet
           className="task-github-add"
           onSubmit={(e) => {
             e.preventDefault();
-            void submit();
+            submit();
           }}
         >
           <input
