@@ -42,8 +42,9 @@ import { NoteAudioBar } from "./NoteAudioBar";
 import { useNoteExtras } from "./useNoteExtras";
 import { useViewingChat } from "@/features/chat/ui";
 
-/** 見出しの「〜に追加」の説明（見出しのボタンと「…」のメニューで同じ） */
-const ADD_TO_CHAT_TITLE = "このノートの押した時点の中身を、開いたチャットの入力欄にチップで足します（送ると AI が写しを読みます。元のノートを直してほしいときはそう頼んでください）";
+/** 見出しの「〜に追加」の説明（見出しのボタンと「…」のメニューで同じ。ツールパネルでは「いま見ているチャットに追加」と足す先のチャット名を出す） */
+const addToChatTitle = (target: { name: string; titleName?: string }) =>
+  `${target.name}に追加: このノートの押した時点の中身を、${target.titleName ?? target.name}の入力欄にチップで足します（送ると AI が写しを読みます。元のノートを直してほしいときはそう頼んでください）`;
 
 // 編集の部品（CodeMirror）は大きいので、ノートを開いたときに初めて読み込む。CSV の表も表で見るときだけ、Excel の表も Excel を開いたときだけ、
 // draw.io の編集画面も図で見るときだけ
@@ -166,7 +167,7 @@ function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, a
   const viewKind = viewer === "text" ? null : viewer === "document" ? noteKind : viewer;
   const drawioEdit = diagram && !readOnly && doc.initial !== null ? { editing, set: (on: boolean) => setEditingPath(on ? path : null) } : null;
   const mainTarget = doc.initial !== null ? targets.main : null;
-  const addToChat = mainTarget && { label: `${mainTarget.name}に追加`, title: ADD_TO_CHAT_TITLE, run: () => mainTarget.add("", null) };
+  const addToChat = mainTarget && { label: `${mainTarget.name}に追加`, title: addToChatTitle(mainTarget), run: () => mainTarget.add("", null) };
   const { Banner } = noteAddonImpl();
   const askChat = chat.shown
     ? (text: string) => {

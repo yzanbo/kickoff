@@ -16,8 +16,8 @@ import { toolPanelAxis } from "./toolPanelLayoutModel";
 import { useOpenedHere } from "@/features/palette/ui";
 import { viewRecentRef } from "@/features/projects/ui/recentRefs";
 
-/** ツールパネルの選んだ文をチャットへ足す範囲（SelectionAttach の範囲が、チャットの会話や右の欄に出ないように） */
-export const TOOL_PANEL_SCOPE_SELECTOR = "[data-tool-panel-scope]";
+/** ツールパネルの選んだ文をチャットへ足す範囲（閉じている間の inert 要素と、チャットの会話や右の欄に出ないように） */
+export const TOOL_PANEL_SCOPE_SELECTOR = "[data-tool-panel-scope]:not([inert])";
 
 /**
  * ツールパネル。チャットパネルの設定した辺（panel.shown）に置き、ブラウザのタブはチャットタブと同じタブ（Panel）で、＋からブラウザを開ける。

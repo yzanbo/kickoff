@@ -119,7 +119,7 @@ export function App() {
         </main>
         <BottomPanel bottom={bottomPanel} />
         {!sideHeld && (
-          <ToolPanelChatScope viewingChatId={route.name === "chat" ? route.chatId : null}>
+          <ToolPanelChatScope viewingChatId={route.name === "chat" && projectId !== undefined ? route.chatId : null} open={toolPanel.open}>
             <ToolPanel panel={toolPanel} />
           </ToolPanelChatScope>
         )}

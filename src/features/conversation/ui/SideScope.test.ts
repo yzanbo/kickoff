@@ -18,21 +18,29 @@ test("ToolPanelChatScope: 真ん中がチャットのときだけ値を入れ、
   assert.equal(renderToString(createElement(ToolPanelChatScope, { viewingChatId: null, children: createElement(Probe) })), "null:null");
 
   const marker = createElement("div", { id: "tool-panel-marker" });
-  const whenChat = ToolPanelChatScope({ viewingChatId: 42, children: marker });
-  const whenNull = ToolPanelChatScope({ viewingChatId: null, children: marker });
+  const whenChat = ToolPanelChatScope({ viewingChatId: 42, open: true, children: marker });
+  const whenClosed = ToolPanelChatScope({ viewingChatId: 42, open: false, children: marker });
+  const whenNull = ToolPanelChatScope({ viewingChatId: null, open: true, children: marker });
   assert.ok(isValidElement<{ value: number | null; children: ReactNode }>(whenChat));
+  assert.ok(isValidElement<{ value: number | null; children: ReactNode }>(whenClosed));
   assert.ok(isValidElement<{ value: number | null; children: ReactNode }>(whenNull));
-  // 外側の Provider（MainChatContext → ViewingChatContext）は viewingChatId が null でも同じ型のまま
+  // 外側の Provider（MainChatContext → ViewingChatContext）は viewingChatId が null や open: false でも同じ型のまま
   assert.equal(whenChat.type, whenNull.type);
+  assert.equal(whenChat.type, whenClosed.type);
   const innerChat = whenChat.props.children;
+  const innerClosed = whenClosed.props.children;
   const innerNull = whenNull.props.children;
   assert.ok(isValidElement<{ value: number | null; children: [ReactNode, ReactNode] }>(innerChat));
+  assert.ok(isValidElement<{ value: number | null; children: [ReactNode, ReactNode] }>(innerClosed));
   assert.ok(isValidElement<{ value: number | null; children: [ReactNode, ReactNode] }>(innerNull));
   assert.equal(innerChat.type, innerNull.type);
+  assert.equal(innerChat.type, innerClosed.type);
   assert.equal(innerChat.props.children[0], marker);
+  assert.equal(innerClosed.props.children[0], marker);
   assert.equal(innerNull.props.children[0], marker);
-  // 選んだときの浮かぶボタン（SideSelectionAttach）はチャットを見ているときだけ描き、ツールパネルの枠を範囲にする
+  // 選んだときの浮かぶボタン（SideSelectionAttach）はチャットを見ていてパネルが開いているときだけ描く
   assert.equal(innerNull.props.children[1], false);
+  assert.equal(innerClosed.props.children[1], false);
   const attach = innerChat.props.children[1];
   assert.ok(isValidElement<{ mainChatId: number; container: () => Element | null; excludeNoteChat?: boolean }>(attach));
   assert.equal(attach.type, SideSelectionAttach);
@@ -41,8 +49,8 @@ test("ToolPanelChatScope: 真ん中がチャットのときだけ値を入れ、
   assert.equal(attach.props.excludeNoteChat, true);
 });
 
-test("toolPanelScopeContainer: 範囲はツールパネルの枠だけで、外のコードを選んでも拾わない", () => {
-  assert.equal(TOOL_PANEL_SCOPE_SELECTOR, "[data-tool-panel-scope]");
+test("toolPanelScopeContainer: 範囲は開いているツールパネルの枠だけで、外のコードを選んでも拾わない", () => {
+  assert.equal(TOOL_PANEL_SCOPE_SELECTOR, "[data-tool-panel-scope]:not([inert])");
   const inside = { dataset: { quotePath: "inside.ts" } } as unknown as HTMLElement;
   const outside = { dataset: { quotePath: "outside.ts" } } as unknown as HTMLElement;
   const scopeEl = { contains: (node: Node | null) => node === inside } as unknown as Element;

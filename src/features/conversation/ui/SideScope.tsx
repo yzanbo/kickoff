@@ -23,16 +23,16 @@ export function SideScope({ mainChatId, children }: { mainChatId: number | null;
 
 /**
  * メインのウィンドウのツールパネルで選んだものを「いま見ているチャット」に足せるようにする包み。
- * 真ん中の画面がチャットでないとき（viewingChatId が null）でも Provider 自体は外さず値だけを替える
- * （外すとツールパネルが作り直され、開いているブラウザのページや書きかけが消えるため）。
- * 選んだときの浮かぶボタンはチャットを見ているときだけ描き、範囲はツールパネルの枠（data-tool-panel-scope）だけにする
+ * 真ん中の画面がチャットでないとき（viewingChatId が null）やツールパネルが閉じているとき（open が false）でも
+ * Provider 自体は外さず値だけを替える（外すとツールパネルが作り直され、開いているブラウザのページや書きかけが消えるため）。
+ * 選んだときの浮かぶボタンはチャットを見ていてパネルが開いているときだけ描き、範囲は開いているツールパネルの枠だけにする
  */
-export function ToolPanelChatScope({ viewingChatId, children }: { viewingChatId: number | null; children: ReactNode }) {
+export function ToolPanelChatScope({ viewingChatId, open = true, children }: { viewingChatId: number | null; open?: boolean; children: ReactNode }) {
   return (
     <MainChatContext.Provider value={viewingChatId}>
       <ViewingChatContext.Provider value={viewingChatId}>
         {children}
-        {viewingChatId !== null && <SideSelectionAttach mainChatId={viewingChatId} container={toolPanelScopeContainer} excludeNoteChat />}
+        {viewingChatId !== null && open && <SideSelectionAttach mainChatId={viewingChatId} container={toolPanelScopeContainer} excludeNoteChat />}
       </ViewingChatContext.Provider>
     </MainChatContext.Provider>
   );

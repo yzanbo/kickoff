@@ -36,6 +36,7 @@ export function useNoteChatTargets({
   save,
   noteChat,
   openNoteChat,
+  lookupChat = knownChat,
 }: {
   projectId: number;
   area: NoteArea;
@@ -48,6 +49,7 @@ export function useNoteChatTargets({
   save: () => Promise<boolean>;
   noteChat: MutableRefObject<NoteChatHandle | null>;
   openNoteChat: () => void;
+  lookupChat?: typeof knownChat;
 }): NoteChatTargets {
   if (!noteSharesWithAi(area, path)) return NO_TARGETS;
   const savedForAttach = async () => {
@@ -79,8 +81,11 @@ export function useNoteChatTargets({
     startQuote,
   };
   if (attachTo === null) return { chats: [note], newChat };
+  const targetChat = lookupChat(attachTo);
+  // 真ん中でこのノートのチャット自身を見ているときは、同じチャットへのボタンを二重に出さない
+  if (targetChat?.note_path === path && targetChat.project_id === projectId) return { chats: [note], newChat };
   const viewing = viewingChatId !== null && attachTo === viewingChatId;
-  const mainName = chatTargetName(knownChat(attachTo));
+  const mainName = chatTargetName(targetChat);
   const main: NoteChatTarget = {
     name: viewing ? "いま見ているチャット" : mainName,
     titleName: mainName,
