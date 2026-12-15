@@ -5,9 +5,9 @@
 ## 1. 開発版とフィクスチャの起動・停止
 
 ### 開発版（Kickoff Dev・ポート 4318・CDP 9333）
-- 停止・再起動の前に `/api/status` で `agents`（`running`・`queued`）が 0 か確かめる。
+- 停止・再起動の前に `/api/status` で `agents.running` が 0 か確かめる。
 - 止めるときは Electron のメインプロセス（`.../Electron.app/Contents/MacOS/Electron .`）の PID にだけ `kill -TERM` を送る（`pkill` での一括終了は書きかけの `localStorage` が消えるため禁止）。再起動するとウィンドウサイズは既定（1360×880）に戻る。
-- Bash の砂場からは `kill -TERM` が拒否されるため、CDP（9333）の `/json/version` の `webSocketDebuggerUrl` へ `Browser.close` を送って終了させる（作業中のチャットがないことを画面の `currentChats()` で確かめてから）。
+- Bash の砂場からは `kill -TERM` が拒否されるため、`/api/status` の `agents.running` が 0 であることを確かめてから CDP（9333）の `/json/version` の `webSocketDebuggerUrl` へ `Browser.close` を送って終了させる（`node scripts/perf/quit-dev.mjs` でも可）。
 - 開発版のウィンドウを `osascript` の frontmost などで前に出さない（製品版で作業中の入力を奪うため）。隠れたまま `Page.captureScreenshot` や eval で確かめる。`KICKOFF_REMOTE_DEBUG` 起動時は `src/foundation/desktop/app/environment.ts` により隠れたウィンドウでもタイマーが止まらない。表示が不可欠なときは先に利用者に断る。
 - `npm run dev` が preload ビルド後に止まり 5173 を開かないときは macOS の FSEvents（`watch_all_parents`）詰まり。`CHOKIDAR_USEPOLLING=1` で動かなければ、Git 管理外の `out/` に一時ファイル `evite-poll.config.ts` を置き、`electron.vite.config` を読み込んで `renderer.server.watch = { usePolling: true, interval: 300 }` を設定し `npx electron-vite dev -c out/evite-poll.config.ts` で起動し、終わったら消す。
 
@@ -19,7 +19,7 @@
 
 ### コア単体の一時起動
 - 開発版が他で動いているとき、コアの API だけを通し確認するには `KICKOFF_DATA_DIR=<一時フォルダ> KICKOFF_PORT=4399 npx tsx src/app/core/daemon.ts` と `<data>/token` の Bearer を使う。
-- 起動直後に `PUT /api/settings` で `memos_dir` を一時フォルダへ変える（変えないと `~/Documents` にフォルダが作られる）。終了時は `npx` ではなく子の `node … daemon.ts` に SIGTERM を送る。
+- 起動直後に `PUT /api/settings` で `notes_dir`（必要なら `common_notes_dir` も）を一時フォルダへ変える（変えないと `~/Documents` にフォルダが作られる）。終了時は `npx` ではなく子の `node … daemon.ts` に SIGTERM を送る。
 - 砂場内の一時コアでは Claude の再開（`~/.claude/projects` 書き込み不可）と Codex（`~/.codex` 書き込み不可）が動かないため、実 AI の確認は `fixture:seed` → `dev:fixture` を使う。
 
 ## 2. CDP・画面・クリップボード・メモリ計測
@@ -31,7 +31,7 @@
 ### 画面モジュールの eval 参照
 - CDP の `Runtime.evaluate` から `/@fs/<リポジトリの絶対パス>/src/…`（`scripts/devtools/cdp.mjs` に補助あり）で import すると、アプリと同じモジュール実体を読める（`@/` 別名は使えない）。
 - HMR 後は `?t=<時刻>` 付き URL が実体になるため、`Debugger.enable` の `Debugger.scriptParsed` から最新の `?t=` URL を拾って import する（リロード後も同様）。
-- React など Vite が包んだ依存は `performance` に出ているアプリと同一の `/.vite/deps/react.js?v=…` から取り出す。`useChatView` の `pane` 操作は初期描画時に作られるため、呼び先を直したらリロードして確かめる。
+- React など Vite が包んだ依存は `performance` に出ているアプリと同一の `/.vite/deps/react.js?v=…` から取り出す。`usePanel`（`src/features/panel/ui/usePanel.ts`）の `panelOps`・`pageOps` は `useMemo` で初期描画時に作られるため、呼び先を直したらリロードして確かめる。
 
 ### CDP キー入力と macOS メニューの差
 - CDP の `Input.dispatchKeyEvent` は実キーボードと次の 3 点が異なる。
@@ -51,7 +51,7 @@
 - **録音・音声タップの確認**: 砂場内ではマイク入力がすべて 0 で Metal / Neural Engine も使えない。またシステム音声タップの許可は実行元アプリにひも付くため、タップの実機確認は利用者に macOS 標準「ターミナル」から流してもらう（他ターミナルや Kickoff 内ターミナルは許可の主が異なるため、不具合報告時はまず実行元を聞く）。
 - **スマホの Expo Web 確認**:
   - `mobile/` で `npm ci` → `npx expo install react-native-web @expo/metro-runtime -- --no-save`（`package.json` の変更は `git checkout` で戻す）。
-  - 一時的に `ExpoSecureStore.web.js` を `localStorage` 実装に、`NotificationsEmitter.js` の `getLastNotificationResponse` を web では `null` に変える。
+  - 一時的に `mobile/node_modules/expo-secure-store/build/` の `ExpoSecureStore.web.js` を `localStorage` 実装に、`mobile/node_modules/expo-notifications/build/` の `NotificationsEmitter.js` の `getLastNotificationResponse` を web では `null` に変える。
   - ペアリング API でトークンを取得し、Expo とコア（4319）を同一オリジン中継して `localStorage` に `kickoff.hosts`・`kickoff.token.<host_id>` を入れて開く。終わったら端末解除と `npm ci` で戻す。
 
 ## 4. AI CLI の更新確認と会話記録の調査
@@ -69,7 +69,7 @@
   - 利用者の設定（`~/.gemini/config/config.json` の `userSettings.nativeMemoryEnabled: false`）でメモリの道具（`memory_write` など）が出ていないことも確かめる。
 - **Claude 自動圧縮の再現と文脈量の計測**:
   - 再現は `CLAUDE_CODE_AUTO_COMPACT_WINDOW=100000 CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=40 KICKOFF_REMOTE_DEBUG=9333 npm run dev` で起動する（最小 100k、しきい値は `min(コンテキストウィンドウ × pct%, コンテキストウィンドウ - 13000)`）。`/tmp` の一時 Git フォルダに約 80KB のテキスト 2 つを置き、Haiku チャットで両方 Read させる。終わったら一時プロジェクト削除と開発版停止。
-  - 圧縮が多いときは `~/.claude/projects/…/*.jsonl` の `compact_boundary` の `compactMetadata` と `attachment.type`（`hook_additional_context`・`instructions`・`tool_result`）を集計する（他アプリの `hook_success` は AI に送られない）。記録ファイル名はセッション ID と異なることがあるため `grep` で探す。
+  - 圧縮が多いときは `~/.claude/projects/…/*.jsonl` の `compact_boundary` の `compactMetadata` と `attachment.type`（`hook_additional_context`・`instructions`・`tool_result`）を集計する（外部フックの `hook_success` は AI に送られない）。記録ファイル名はセッション ID と異なることがあるため `grep` で探す。
   - 3 AI に添えた文脈の重複確認：Claude は上記 `.jsonl` の `hook_additional_context`、Codex は `~/.codex/sessions` rollout の `role=user`、agy は `~/.gemini/antigravity-cli/conversations/<ID>.db` を `$TMPDIR` へ写して `steps.step_payload` を数え、protobuf の 2 箇所重複分を 2 で割る。
 
 ## 5. 砂場とワークツリーの操作上の注意
