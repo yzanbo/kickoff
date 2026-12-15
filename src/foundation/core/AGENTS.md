@@ -3,7 +3,7 @@
 Electron に依存しないサーバー（HTTP・SQLite・外部コマンド・AI の操作ツール）の、機能に依らない土台。組み立てと起動は `src/app/core/`、機能のコアは `src/features/<機能>/core/`。
 
 ## API の一覧
-- `kernel.ts`（`Kernel`）・`bus.ts`（知らせ `Bus`。SSE で配る）・`errors.ts`（`Invalid` / `NotFound` / `Conflict`）・`clock.ts`（`Clock`）・`undo.ts`・`feature.ts`（`CoreFeature`）・`serve.ts`
+- `kernel.ts`（`Kernel`）・`bus.ts`（知らせ `Bus`。SSE で配る）・`errors.ts`（`Invalid` / `Forbidden` / `NotFound` / `Conflict`）・`clock.ts`（`Clock`）・`undo.ts`・`feature.ts`（`CoreFeature`）・`serve.ts`
 - `db/`: `openDb`・`table()`（列の宣言で行と型を変換）・`inspectSchema`・パスとフォルダの中の条件 `pathOrInside`。`settings/`: 設定と秘密の値
 - `http/`: `implement.ts`（取り決めを受ける）・`mount.ts`・`lookups.ts`（`withProject` / `withWorkdir`）・`input.ts`（`jsonBody`・`queryOf`）・`sseData.ts`・`deviceAccess.ts`・`framePage.ts`・`drawioEditorPage.ts`（閉じた枠。Mermaid・draw.io）・`fileStream.ts`（ファイルを流す。Range に 206）
 - `aiTools/`: `defineAiTool`・`AiToolRegistry`・`McpToolHost`（1 つの MCP サーバー `/mcp/<名前>`）・先に答える `answerInTime`
@@ -15,7 +15,7 @@ Electron に依存しないサーバー（HTTP・SQLite・外部コマンド・A
 - 時間に頼る処理は `Clock` を受ける（`setTimeout`・`Date.now()` を直に書かない）。知らせはすべて `Bus` を通す（SSE へ直に書かない）。
 - 表はすべて STRICT。真偽値は `CHECK (x IN (0, 1))`、JSON は `json_valid` と `json_type`。値の一覧は CHECK にしない。版は `@/app/core/migrations.ts` の末尾に足し、版ごとに 1 つのトランザクション。
 - 読み書きは表ごとの店（機能の `core/db/<表>.ts`）を通し、ルートで SQL を書かない。変える操作は `onChange` で知らせる（秘密の値は知らせない）。
-- ルートは機能の取り決めを `implement.ts` で受けて `CoreFeature.routes` で出す。本文とクエリは zod で確かめる。失敗は `Invalid` / `NotFound` / `Conflict` を投げ、包み直さない（外の SDK は `.catch(asInvalid)`）。
+- ルートは機能の取り決めを `implement.ts` で受けて `CoreFeature.routes` で出す。本文とクエリは zod で確かめる。失敗は `Invalid` / `Forbidden` / `NotFound` / `Conflict` を投げ包み直さない（外は `.catch(asInvalid)`）。
 - 応答は、変えたら変えたあとの資源・作ったら 201・待たずに始めたら 202・返すものがなければ 204。API・SSE の形は足すだけ（壊すなら `API_VERSION` を上げる）。
 - 外部コマンドは `runCommand`（`execFileAsync` を直に使わない）。git・gh は聞かれても待たない（`nonInteractiveEnv()`）。OS ごとの違いは `HostPlatform` に関数を足す。
 - API・SSE・DB に出す相対パスの区切りはいつも「/」（`toApiPath`）。
@@ -32,4 +32,4 @@ Electron に依存しないサーバー（HTTP・SQLite・外部コマンド・A
 - SSE はつないだらすぐ hello を送る（書くまで応答ヘッダーが届かない）。JSON は知らせごとに 1 回だけ作る。知らせは `sseStream` の `send` で送る（読まれずにたまった分が上限を超えたら切る）。
 - `meta` の `database_id` は DB を作ったときの ID（画面が ID 入りの保存を捨てる・スマホが本体を見分ける目印）。製品版と開発版は `APP_ENVS` の別の保存先とポートで同時に動く。
 - ログインシェルの PATH の読み直しは裏で流し、待つのは外部コマンドを起こす所だけ（`shellPathSettled()`）。
-- テスト: DB はメモリ、外のネットワーク・本物の AI は呼ばない。API は `@/app/core/testing/testServer.ts` の `setup({ features })` の `api`、待つのは `until`、作ったものは `afterTest` で止める。ルートを変えたら機能の `core/routes.test.ts` に足す。
+- テスト: DB はメモリ、外の通信・本物の AI は呼ばない。API は `@/app/core/testing/testServer.ts` の `setup({ features })` の `api`、待つのは `until`、作ったものは `afterTest` で止める。ルート変更は機能の `core/routes.test.ts` に足す。

@@ -57,9 +57,9 @@ export interface Chat {
   /** 推論の深さ（null なら指定しない＝モデルの既定） */
   effort: EffortLevel | null;
   permission_mode: PermissionMode;
-  /** このチャットでコマンドの砂場を使うか（作成時の既定） */
+  /** このチャットでコマンドの砂場を使うか（作成時の既定または途中変更した値） */
   sandbox_enabled: boolean;
-  /** このチャットで Kickoff の編集先の制限を使うか（作成時の既定） */
+  /** このチャットで Kickoff の編集先の制限を使うか（作成時の既定または途中変更した値） */
   edit_scope_enabled: boolean;
   /** ファストモードを指定したか */
   fast_mode: boolean;
@@ -118,6 +118,12 @@ export interface ChatPatch {
   group_id?: number | null;
   pinned?: boolean;
   archived?: boolean;
+}
+
+/** チャットの制限の変更（PUT /api/chats/:chatId/restrictions。ローカル Mac 専用。少なくとも 1 項目を指定する） */
+export interface ChatRestrictionsBody {
+  sandbox_enabled?: boolean;
+  edit_scope_enabled?: boolean;
 }
 
 /** GitHub の issue と PR の種類（チャットの結び付き・GitHub の画面の一覧の切り替え） */

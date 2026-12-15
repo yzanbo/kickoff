@@ -6,7 +6,7 @@ import type { ProviderId } from "@shared/settings/types";
 import { ChatProviderContext, ProviderPicker, useChatOptions } from "@/features/ai/ui";
 import { WorkplacePicker } from "@/foundation/ui/workplace/WorkplacePicker";
 import { isGoneWorktree, workplacePath, type WorkplaceChoice } from "@/foundation/ui/workplace/workplace";
-import { checkBusyWorkplace, useChats, chatsApi, BusyNeighborsNotice, useBusyNeighbors } from "@/features/chat/ui";
+import { checkBusyWorkplace, useChats, chatsApi, BusyNeighborsNotice, ChatRestrictionsControl, RestrictionNotice, useBusyNeighbors, useDraftRestrictions, useDraftRestrictionsPopover } from "@/features/chat/ui";
 import { appendDraft, claimVoiceHandoff, Composer, composerPills, focusDraft, newChatComposerDraft, patchNewChatDraft, useNewChatDraft, useSendKeyHints, type NewChatDraft, type VoiceReply, SendCancelled } from "@/features/composer/ui";
 import { useWorktrees, worktreesStore } from "@/foundation/ui/workplace/worktreesStore";
 import { useChatHeaderItems, useChatHeaderRowHidden, DraftChatPage } from "@/features/conversation/ui";
@@ -95,6 +95,9 @@ function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit
   const hints = useSendKeyHints();
 
   const ready = projectsLoaded && (chats.loaded || chats.error !== undefined);
+  const restrictions = useDraftRestrictions({ common, provider });
+  // ready になる前は Composer 自体が描かれていないため、警告クリックでポップオーバーを開かない
+  const restrictionPopover = useDraftRestrictionsPopover(restrictions, options.permission, ready);
   // 入力欄の下書きは下書きの店（書くたびにすぐ残す。送る前の添付も）
   const draft = newChatComposerDraft(draftKey);
   // 書きかけていた文（送信待ちの指示から始めたときの文も）があれば、入力欄ができたら 1 回だけピントを末尾へ。隠れているタブ（閉じたパネル・ほかのタブの裏）では移さない
@@ -131,6 +134,7 @@ function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit
       group_id: group,
       github: seed?.github,
       task_number: task?.number,
+      ...restrictions.payload,
       ...(target.kind === "existing" ? { worktree_path: target.path } : target.kind === "new" ? { new_worktree_branch: target.branch } : {}),
     });
     // 新しいワークツリーを作ったときは、ブランチの一覧をすぐ取り直す
@@ -145,7 +149,19 @@ function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit
     <AgentSplit scope={draftScope(draftKey)} handleRef={side}>
     <DraftChatPage
       provider={provider}
-      projectId={projectId}
+      restrictionNotice={
+        restrictions.loaded ? (
+          <RestrictionNotice
+            draft
+            sandboxEnabled={restrictions.sandboxEnabled}
+            editScopeEnabled={restrictions.editScopeEnabled}
+            onOpen={restrictionPopover.openPopover}
+            noticeId={restrictionPopover.noticeId}
+          />
+        ) : (
+          <p className="composer-notice small">制限の設定を読み込み中です。</p>
+        )
+      }
       badges={
         <>
           {/* チャットの見出しと同じバッジ・同じ順（プロジェクト → グループ → 作業場所）。どれも押すと選び直せる（作成先は共通と各プロジェクト）。
@@ -187,6 +203,8 @@ function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit
           options={options}
           // 使う AI（チャット欄のモデルの左。押すと選び直す）
           providerChip={<ProviderPicker value={provider} onChange={setPickedProvider} />}
+          restrictionControl={<ChatRestrictionsControl {...restrictionPopover.controlProps} />}
+          barFitKey={restrictions.barFitKey}
           autoFocus
           draft={draft}
           placeholder={withKey("例: ログイン画面を作って", hints)}

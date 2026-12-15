@@ -3,11 +3,13 @@ import type { Chat } from "@shared/chat/types";
 import { COMMON_WORKTREE_CHAT_REFUSAL, isCommonProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
 import { Conflict } from "@/foundation/core/errors";
+import type { Caller } from "@/foundation/core/http/caller";
 import type { WorkplaceKit } from "@/foundation/core/workplace/kit";
 import { requireWorktree } from "@/foundation/core/workplace/worktrees";
 import { requireGroupOf } from "@/features/groups/core/index";
 import type { StartChatInput } from "./input";
 import type { ChatTaskLinker } from "./ports";
+import { assertCreateRestrictions } from "./restrictions";
 import type { ChatRunner } from "./run/runner";
 import type { ChatStoreDeps } from "./stores";
 
@@ -21,8 +23,8 @@ export interface NewChatInput extends Omit<StartChatInput, "projectId" | "worktr
   taskNumber?: number;
 }
 
-/** 新しいチャットを作って最初の依頼を送り、作ったチャットを返す */
-export type StartNewChat = (project: Project, input: NewChatInput) => Promise<Chat>;
+/** 新しいチャットを作って最初の依頼を送り、作ったチャットを返す（caller を省いたときはローカル Mac 扱い） */
+export type StartNewChat = (project: Project, input: NewChatInput, caller?: Caller) => Promise<Chat>;
 
 /**
  * 確かめは、ワークツリーを作る前にすべて済ませる（作ってから断らない）。共通は Git で管理しないフォルダ（作業フォルダ .common-work）なので、
@@ -36,7 +38,9 @@ export function newChatStarter(d: {
   /** タスクにつなぐ関数（tasks が登録する。なければ null） */
   taskLinker: () => ChatTaskLinker | null;
 }): StartNewChat {
-  return async (project, { newWorktreeBranch, worktreePath, taskNumber, ...input }) => {
+  return async (project, { newWorktreeBranch, worktreePath, taskNumber, ...input }, caller) => {
+    // 制限指定の検証はワークツリーを作る前に最先頭で済ませる（外部端末の 403 等で不要なワークツリーを作らない）
+    assertCreateRestrictions(caller, project, input.provider ?? project.provider, input);
     if (isCommonProject(project) && (newWorktreeBranch || worktreePath)) throw new Conflict(COMMON_WORKTREE_CHAT_REFUSAL);
     if (input.groupId !== undefined) requireGroupOf(d.store.groups, input.groupId, project.id);
     const linker = taskNumber === undefined ? null : d.taskLinker();

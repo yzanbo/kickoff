@@ -90,10 +90,17 @@ export const githubLinkSchema = z.object({
   kind: z.enum(GITHUB_KINDS),
 }) satisfies z.ZodType<GitHubLink>;
 
+/** 作成時の制限指定（ローカル Mac 専用。省けばアプリの既定） */
+export const restrictionsShape = {
+  sandbox_enabled: z.boolean().optional(),
+  edit_scope_enabled: z.boolean().optional(),
+};
+
 /** 新しいチャットの最初の指示。作業場所は、いまあるワークツリーのフォルダか、新しく作るワークツリーのブランチ名（どちらもなければ本体）。名前を付けていれば、AI に名前を付けてもらわない */
 export const newChatSchema = z
   .object({
     ...messageShape,
+    ...restrictionsShape,
     title: chatTitle.optional(),
     group_id: z.number().int().optional(),
     worktree_path: folderPath.optional(),

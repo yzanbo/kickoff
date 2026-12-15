@@ -10,6 +10,7 @@ import type { ProviderId } from "@shared/settings/types";
 import type { AgentProvider, GuardMaterials, ToolGateFactory } from "@/features/ai/core/index";
 import { readOnlyReferences, turnProjects, type TurnContributor } from "@/features/chat/core/index";
 import { bashSandboxFor, sandboxPromptLines, type BashSandboxDeps } from "./sandbox/bashSandbox";
+import { RESTRICTION_RESTORED_NOTICE, restrictionStandingText } from "./restrictionContext";
 import { TurnSandboxDiagnostics } from "./sandboxDiagnostics";
 import type { SandboxDiagnosticsPlatform } from "./sandboxDiagnosticsPlatform";
 import { DIAGNOSTICS_KEY } from "./tools";
@@ -27,6 +28,8 @@ export interface GuardTurnDeps {
   providers: Record<ProviderId, Pick<AgentProvider, "writeExceptions">>;
   /** すべてのプロジェクト（共通のチャットで、利用者のプロジェクトのフォルダへの書き込みを断る） */
   projects: () => Project[];
+  /** 制限変更・引き継ぎをまだ AI に伝え終えていないか（events.pendingRestrictionChange） */
+  pendingRestrictionChange: (chatId: number) => boolean;
 }
 
 /** 共通のチャットが利用者のプロジェクトのフォルダ・ノートのフォルダに書こうとしたとき AI に返す文 */
@@ -66,11 +69,20 @@ export function guardTurnParts(d: GuardTurnDeps): TurnContributor & { forget(cha
         },
       };
     },
-    async contributeWithDirs({ chat, project, cwd, signal, requestApproval, perTurn }, dirs) {
+    async contributeWithDirs({ chat, project, cwd, kind, request, signal, requestApproval, perTurn }, dirs) {
       // 共通のチャット（共通のノートのチャットも）は、コマンドのサンドボックスと編集先の制限をいつも入にする（プロジェクトのコードを直接書かせない。書けるのは作業フォルダと共通のノート）
       const common = isCommonProject(project);
       // 計画モードと「AI で整える」の専用の保護も入れた、実際にかける制限
       const { sandbox: useSandbox, editScope } = turnRestrictions(chat, common);
+      const planForcedSandbox = !common && !chat.untracked_only && !chat.sandbox_enabled && chat.permission_mode === "plan";
+      const isCompact = kind === "compact" || request.prompt.trim() === "/compact";
+      const hasStanding = !useSandbox || !editScope || planForcedSandbox;
+      const wrapped = providerCan(chat.provider, "wrapped_sandbox");
+      const standingContext = hasStanding
+        ? { text: restrictionStandingText({ useSandbox, editScope, planForcedSandbox, wrapped }), gone: "" }
+        : { text: null, gone: "" };
+      // 両方オンのとき、未通知の制限変更・引き継ぎがあれば圧縮以外のターンで 1 回だけ確実に知らせる（再起動・分岐・巻き戻し・子チャットでも落ちない）
+      const turnContext = !hasStanding && !isCompact && d.pendingRestrictionChange(chat.id) ? RESTRICTION_RESTORED_NOTICE : null;
       // 共通のチャットが書かないフォルダ（利用者のプロジェクトの本体・読むだけで足したフォルダ。実体のパス。共通でなければ空）
       const deniedDirs = common ? [...turnProjects(perTurn, d.projects).filter(isUserProject).map((p) => p.repo_path), ...dirs.readOnlyDirs].map(realPathOrSelf) : [];
       // Bash の砂場（書ける場所を作業場所・ノートのフォルダ・決まりの例外だけにする。読めるフォルダに足した添付・作業場所の外の参照資料は書かせない。
@@ -106,7 +118,9 @@ export function guardTurnParts(d: GuardTurnDeps): TurnContributor & { forget(cha
       return {
         sandbox,
         sandboxOff: !useSandbox,
-        ...(sandbox ? { promptSections: [{ order: 220, heading: null, lines: sandboxPromptLines(sandbox.unsandboxedCommands, editScope, providerCan(chat.provider, "wrapped_sandbox")) }] } : {}),
+        standingContext,
+        ...(turnContext ? { turnContext } : {}),
+        ...(sandbox ? { promptSections: [{ order: 220, heading: null, lines: sandboxPromptLines(sandbox.unsandboxedCommands, editScope, wrapped) }] } : {}),
         gate: d.toolGate(materials, { requestApproval }, signal),
       };
     },

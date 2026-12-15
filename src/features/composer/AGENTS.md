@@ -4,7 +4,7 @@
 
 ## 地図
 - `ui/ChatComposerArea`: 上から 流れ → 作業中の知らせ → ピル → 定型文の列 → 送信待ち → 入力欄
-- `ui/Composer`（props 11。`ComposerSend`・`composerModel`）・`MessageField`（`messageFieldModel`・`keys`）
+- `ui/Composer`（`ComposerSend`・`composerModel`・`restrictionControl`・`barFitKey`）・`MessageField`（`messageFieldModel`・呼ぶ側の `keys`）
 - キーの宣言 `ui/keys.ts`（書き直しの欄の queue・conversation・compact も読む）。案内のキーはいまのキーから作り、ないものは省く（土台の `keyHints`。送る・改行の案内は `useSendKeyHints`）
 - `ui/useChatSend`（`createChatSend` が `when`・`hold` を決める）・`sendModeOf`・`useEditHold`
 - 下書き `chatComposerDraft`（新チャット `newChatDrafts`）・`appendToDraft`・`caretInserter`・`focusComposer`・`handOffTargets.ts`（`viewing` で「いま見ているチャットに追加」）

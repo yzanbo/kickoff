@@ -33,6 +33,8 @@ export interface StartChatInput {
   prepareSession?: () => Promise<string>;
   /** 最初の発言の前に残すお知らせ（子チャットで、親の会話を引き継いだか） */
   notice?: string;
+  /** 最初のお知らせに制限変化の目印を付ける（親と子の制限が異なる会話引き継ぎ子チャットで AI へ知らせるため） */
+  noticeRestrictionsChanged?: true;
   /** 記録で引き継ぐ親の会話（子チャットで、親の会話を写せないとき。お知らせのあと・最初の発言の前に残し、最初の作業から添える） */
   transcript?: ChatEventDataOf<"transcript_handoff">;
   /** 親の会話をそのまま写して始める印（子チャットで、sessionId・prepareSession で写すとき。お知らせのあと・最初の発言の前に残す） */
@@ -49,6 +51,10 @@ export interface StartChatInput {
   aiGeneration?: number;
   /** 動かす AI（省けばプロジェクトの AI。チャットを作ったあとは変えない） */
   provider?: ProviderId;
+  /** このチャットのコマンドのサンドボックス（省けばアプリの既定） */
+  sandboxEnabled?: boolean;
+  /** このチャットの編集先の制限（省けばアプリの既定） */
+  editScopeEnabled?: boolean;
   /**
    * 作ったあと・最初の作業を動かす前に呼ぶ（上の機能が、最初の作業の文脈に入るようチャットをつなぐなど。Runner.start）。
    * 投げてもチャットは動かす（会話にお知らせを残す）
@@ -107,11 +113,13 @@ async function createChatRow(deps: RunnerDeps, input: StartChatInput, status: "r
     github_number: input.github?.number ?? null,
     github_kind: input.github?.kind ?? null,
     ai_generation: input.aiGeneration ?? 0,
+    sandbox_enabled: input.sandboxEnabled,
+    edit_scope_enabled: input.editScopeEnabled,
   });
   created?.(made.id);
   // 親の会話を引き継ぐ子チャットは、親の会話を写したセッションの続きから始める
   const chat = input.sessionId ? store.chats.update(made.id, { session_id: input.sessionId }) : made;
-  if (input.notice) store.events.add(chat.id, { type: "notice", message: input.notice });
+  if (input.notice) store.events.add(chat.id, { type: "notice", message: input.notice, ...(input.noticeRestrictionsChanged ? { restrictions_changed: true } : {}) });
   if (input.transcript) store.events.add(chat.id, { type: "transcript_handoff", ...input.transcript });
   if (input.copied) store.events.add(chat.id, { type: "conversation_copied", ...input.copied });
   if (!input.title && !isLocalCommand(deps, chat, input.prompt, input.attachments)) void autoTitle(deps, chat.id, titleText || (input.attachments ?? []).map((a) => a.name).join("、"));

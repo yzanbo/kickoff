@@ -4,7 +4,7 @@ AI のツールの呼び出しを、書き込み・見せない DB・自分（Ki
 
 ## 地図
 - `core/rules.ts`: 判定 `GuardVerdict`・`GuardRule`・当てる順 `GUARD_ORDER`
-- `core/judge.ts`（`judgeCall`）・`core/gate.ts`（門 `ToolGate`。上の機能は `addRuleSource`）・`core/turnParts.ts`（門・砂場・診断の contributor）
+- `core/judge.ts`（`judgeCall`）・`core/gate.ts`（門 `ToolGate`。上の機能は `addRuleSource`）・`core/turnParts.ts`（門・砂場・診断・制限文脈 `restrictionContext.ts`）
 - `core/guard/`: `scope.ts`（参照資料・`untrackedOnly`・`resolveCallPaths`）・`writeScope.ts`（書く先。聞く）・`deleteGuard.ts`・`gitHookGuard.ts`・`compileCacheGuard.ts`・`vaultGuard.ts`・`aiHiddenGuard.ts`・`selfProtection.ts`（断る。足す pid は `addProtectedPid`）
 - 上の機能の守り: `@/features/database/core/guard/hiddenDb.ts`・notes の `noteWriteHold.ts`（断る）・`@/features/docker/core/guard/`（聞く）
 - `core/sandbox/`（Bash が書ける場所。OS が止める）・`networkRelay.ts`・`core/allowedCommands.ts`（`ALLOWED_COMMANDS`）
@@ -15,7 +15,7 @@ AI のツールの呼び出しを、書き込み・見せない DB・自分（Ki
 - パスは `resolveCallPaths` で作業フォルダで解いてから守りに渡す（守りは自分で解かない）。パスの欄は `@shared/ai/claudeTools` の表から読む。
 - 承認なしのコマンドはどのチャットも同じ。ファイルの編集を自動で承認するかは権限モードだけで決まる。
 - 「このチャットでは許可」は contributor がチャットごとに持つ（保存しない）。`writeScope` は参照資料・保存先・見せない DB に関わらない。CLI 例外は `writableDirs`（計画）のみでメモリ置き場は聞く。
-- 制限は `turnRestrictions`（実行・守り・プロンプト共通。共通は編集先・砂場常時入）。共通は利用者プロジェクト本体と読取専用への Write・Edit を断る（`denied`）。判定は「自身の場所 → 断るフォルダ → 例外」の順で一時フォルダ内も断り、砂場も書かせない。
+- 制限は `turnRestrictions`（実行・守り・プロンプト共通。共通は常時入）。非標準時は `standingContext`、両方オン復帰時は `pendingRestrictionChange` で圧縮以外へ 1 回通知。共通は利用者プロジェクト本体と読取専用への Write・Edit を `denied` で断り、一時フォルダ内も砂場も書かせない。
 - 砂場はどのチャットにもかけ、内蔵ターミナルにはかけない。利用者の設定ファイルは書ける場所に入れない。ネットワークは絞らず中継を使わせる（`wrapped_sandbox` は中継なし・砂場の行も別）。
 - AI に見せないノート（`hiddenDirs`）はいつも断り（Grep・Glob は上からも）、砂場は読みも止める。保存先も砂場で読み書きを止める（例外は `storeGuardOf`）。
 - 砂場の拒否の診断は生の本文・パス・コマンドライン・ほかのチャットのログを返さず、設定を変えない。

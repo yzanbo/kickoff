@@ -4,7 +4,7 @@ import { useEffect, useEffectEvent, useRef } from "react";
 import type { Attachment, Chat } from "@shared/chat/types";
 import { PROVIDER_LABELS, type ProviderId } from "@shared/settings/types";
 import { ChatProviderContext, ProviderPicker, useChatOptions } from "@/features/ai/ui";
-import { useActionButton, useKnownChat, addChat, chatTitle, quoteComment } from "@/features/chat/ui";
+import { useActionButton, useKnownChat, addChat, chatTitle, quoteComment, ChatRestrictionsControl, RestrictionNotice, useDraftRestrictions, useDraftRestrictionsPopover } from "@/features/chat/ui";
 import { WorktreeChip } from "@/foundation/ui/workplace/WorktreeChip";
 import { withKey } from "@/foundation/ui/commands";
 import { DraftChatPage } from "@/features/conversation/ui/screen/DraftChatPage";
@@ -14,7 +14,7 @@ import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { storage } from "@/features/conversation/ui/storage";
 import { forgetNewChildDraft, newChildDraft } from "./newChildDraft";
 import { childChatsApi, InheritChoice, NewChildLineageRow } from "@/features/childChats/ui";
-import { ProjectChip, useProjects } from "@/features/projects/ui";
+import { ProjectChip, useIsCommonProject, useProjects } from "@/features/projects/ui";
 import { useTrustGate } from "@/features/projectTrust/ui";
 
 /** 作ったときに渡すもの（always: 聞かずに「引き継いで開く」で作ったとき。設定が「開かない」でも開く） */
@@ -66,6 +66,9 @@ function NewChildForm({ parent, quote, text: seedText, attachments: seedAttachme
   const setInherit = (next: boolean) => setChoice({ ...choice, inherit: next });
   const inherit = inheritChoice && !otherAi;
   const project = useProjects().projectsById.get(parent.project_id);
+  const common = useIsCommonProject(parent.project_id);
+  const restrictions = useDraftRestrictions({ common, provider });
+  const restrictionPopover = useDraftRestrictionsPopover(restrictions, options.permission);
   const shows = useChatHeaderItems();
   // 入力欄の案内のキーは、チャット欄と同じ送るキー・改行のキー（キーのないものは案内から省く）
   const hints = useSendKeyHints();
@@ -90,7 +93,7 @@ function NewChildForm({ parent, quote, text: seedText, attachments: seedAttachme
   // 最初の文を送って子チャットを作る（チャット欄の送信と、定型文の列の ⌘クリック・「すぐ送る」で共通）
   const start = async (prompt: string, attachments: Attachment[]) => {
     // 選んだ文は入力欄の文に入れて送るので、quote は送らない
-    const body = { text: prompt, attachments, quote: null, inherit, event_id: eventId ?? null, provider, options: options.options };
+    const body = { text: prompt, attachments, quote: null, inherit, event_id: eventId ?? null, provider, options: options.options, ...restrictions.payload };
     const child = await childChatsApi("POST /api/chats/:chatId/children", { params: { chatId: parent.id }, body });
     // 作ったら書きかけを消す（このタブはすぐ置き換わり、入力欄の送ったあとの片付けが添付まで届かないため）
     forgetNewChildDraft(parent.id);
@@ -106,7 +109,7 @@ function NewChildForm({ parent, quote, text: seedText, attachments: seedAttachme
     action.press(
       "open",
       async () => {
-        const body = { text: "", quote: null, inherit: true, event_id: eventId ?? null, options: options.options };
+        const body = { text: "", quote: null, inherit: true, event_id: eventId ?? null, options: options.options, ...restrictions.payload };
         const child = await childChatsApi("POST /api/chats/:chatId/children", { params: { chatId: parent.id }, body });
         addChat(child);
         onCreated(child, { always: true });
@@ -119,8 +122,20 @@ function NewChildForm({ parent, quote, text: seedText, attachments: seedAttachme
       <div className="side-child-chat-body">
         <DraftChatPage
           provider={provider}
-          projectId={parent.project_id}
           className="new-child-chat"
+          restrictionNotice={
+            restrictions.loaded ? (
+              <RestrictionNotice
+                draft
+                sandboxEnabled={restrictions.sandboxEnabled}
+                editScopeEnabled={restrictions.editScopeEnabled}
+                onOpen={restrictionPopover.openPopover}
+                noticeId={restrictionPopover.noticeId}
+              />
+            ) : (
+              <p className="composer-notice small">制限の設定を読み込み中です。</p>
+            )
+          }
           // 作ったあとの子チャットの見出しと同じバッジ（子チャットは親と同じ作業場所で作り、グループには入らないので、グループのチップは出さない）
           badges={
             <>
@@ -157,6 +172,8 @@ function NewChildForm({ parent, quote, text: seedText, attachments: seedAttachme
             options={options}
             // 使う AI（チャット欄のモデルの左。押すと選び直す）
             providerChip={<ProviderPicker value={provider} onChange={setProvider} tipPrefix="この AI で子チャットを始めます" />}
+            restrictionControl={<ChatRestrictionsControl {...restrictionPopover.controlProps} />}
+            barFitKey={restrictions.barFitKey}
             autoFocus
             draft={draft}
             placeholder={withKey(ask, hints)}

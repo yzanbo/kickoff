@@ -73,11 +73,14 @@ export async function rewindChat(deps: RewindDeps, chat: Chat, input: { eventId:
       // コンテキストの大きさは、次の応答まで分からない
       store.chats.update(chat.id, { session_id: sessionId, context_tokens: null });
       if (transcript) store.events.add(chat.id, { type: "transcript_handoff", ...transcriptHandoffData(transcript) });
+      // 消した記録の中に制限変更があり会話を引き継ぐなら、巻き戻し後の会話が古い制限の前提を持たないようお知らせへ引き継ぐ
+      const restrictionsChanged = continuation.kind !== "fresh" && events.slice(index).some((e) => e.type === "notice" && e.data.restrictions_changed === true);
       const notice = store.events.add(chat.id, {
         type: "notice",
         message: restored
           ? `この発言から巻き戻して送り直しました（ファイルもこの発言を送る前の状態に戻しました: ${restoredSummary(restored)}）`
           : "この発言から巻き戻して送り直しました（ファイルの変更は戻していません）",
+        ...(restrictionsChanged ? { restrictions_changed: true } : {}),
       });
       // 消した記録から聞いた子チャットは、このお知らせの下に置く（子チャットは消さない）
       store.chats.reanchorChildren(chat.id, target.id, notice.id);

@@ -6,7 +6,7 @@ import { errorMessage } from "@shared/foundation/errors";
 /** 利用者に返す失敗（状態コードと文言） */
 export class AppError extends Error {
   constructor(
-    readonly status: 400 | 404 | 409,
+    readonly status: 400 | 403 | 404 | 409,
     message: string,
     /** 画面が文でなく種類で見分ける失敗の印（DB クライアントの「このワークツリーにはありません」など。なければ省く） */
     readonly code?: string,
@@ -19,6 +19,13 @@ export class AppError extends Error {
 export class Invalid extends AppError {
   constructor(message: string) {
     super(400, message);
+  }
+}
+
+/** 呼び主には許されていない操作（外部端末からのローカル専用指定など。403） */
+export class Forbidden extends AppError {
+  constructor(message: string, code?: string) {
+    super(403, message, code);
   }
 }
 
