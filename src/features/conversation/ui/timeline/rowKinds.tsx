@@ -2,6 +2,7 @@
 import { memo, type ReactNode } from "react";
 import type { ChatEvent, ChatEventOf } from "@shared/chat/chatEvent";
 import { hasDenyReason } from "@shared/chat/denyReason";
+import { AI_UPDATE_VISUAL_TOOL } from "@shared/visuals/aiVisual";
 import type { RenderScope, ToolCall } from "@/features/chat/ui";
 import { ProviderSwitchRecord } from "@/features/providerSwitch/ui";
 import { ToolGroup } from "@/features/conversation/ui/tools/ToolGroup";
@@ -121,11 +122,11 @@ export const ROW_KINDS: { [K in TimelineItem["kind"]]: RowKind<Extract<TimelineI
     render: (item, ctx) => <CreatedChildRow call={item.call} rel={ctx.rel} active={ctx.live} />,
   },
   visual: {
-    firstEventId: (item) => item.call.use.id,
-    contains: (item, eventId) => callsContain([item.call], eventId),
-    estimateKind: () => "visual",
-    estimate: ROW_ESTIMATES.visual,
-    render: (item) => <MemoVisualItem call={item.call} />,
+    firstEventId: (item) => item.visual?.id ?? item.call?.use.id,
+    contains: (item, eventId) => item.visual?.id === eventId || (item.call ? callsContain([item.call], eventId) : false),
+    estimateKind: (item) => ((item.visual ? item.visual.data.action === "update" : item.call?.use.data.name === AI_UPDATE_VISUAL_TOOL) ? "note" : "visual"),
+    estimate: (item) => ((item.visual ? item.visual.data.action === "update" : item.call?.use.data.name === AI_UPDATE_VISUAL_TOOL) ? ROW_ESTIMATES.note() : ROW_ESTIMATES.visual()),
+    render: (item) => <MemoVisualItem call={item.call} visual={item.visual} unknownOwner={item.unknownOwner} />,
   },
   subagentEnd: {
     firstEventId: (item) => item.event.id,

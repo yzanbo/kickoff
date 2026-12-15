@@ -2,6 +2,7 @@
 import type { ChatEvent, ChatEventOf } from "@shared/chat/chatEvent";
 import { isEditTool } from "@shared/ai/claudeTools";
 import { lastReplyBefore } from "@shared/chat/handoff";
+import { mainVisualReplies } from "@shared/chat/visualReplies";
 import { createdChatIdOf, isCreateChatTool, relationOf } from "@shared/chat/aiCreateChat";
 import { changesOf, type EditCall, type FileChange } from "@/features/conversation/ui/tools/turnFileChanges";
 import { parentOf } from "@/features/conversation/ui/timelineItems";
@@ -57,6 +58,7 @@ const sameHandoffs = (a: readonly ChatEvent[] | undefined, b: readonly ChatEvent
 export function turnExtrasOf(events: readonly ChatEvent[], opts: TurnExtrasOptions = {}): ReadonlyMap<number, TurnExtras> {
   const out = new Map<number, TurnExtras>();
   const handoffs = handoffsByTurn(events);
+  const visualReplies = mainVisualReplies(events);
   let start: string | undefined;
   let texts: string[] = [];
   // その作業に、親への依頼文の頼みの発言があったか
@@ -69,6 +71,8 @@ export function turnExtrasOf(events: readonly ChatEvent[], opts: TurnExtrasOptio
     if (e.type === "tool_use" && isEditTool(e.data.name)) edits.set(e.data.id, { use: e });
     else if (e.type === "tool_result" && edits.has(e.data.tool_use_id)) edits.get(e.data.tool_use_id)!.result = e;
     if (e.type === "subagent" || parentOf(e) !== undefined) continue;
+    const visualReply = visualReplies.get(e.id);
+    if (visualReply) texts.push(visualReply);
     if (e.type === "user") {
       start ??= e.created_at;
       if (e.data.handoff_request) requested = true;

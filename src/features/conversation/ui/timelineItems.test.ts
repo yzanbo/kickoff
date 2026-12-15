@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { makeEvent } from "@shared/chat/testing";
+import { eventSequence, makeEvent } from "@shared/chat/testing";
+import { SHOW_VISUAL_RESULT_MARK, UPDATE_VISUAL_RESULT_MARK, visualIdLine } from "@shared/chat/visualEvent";
 import { groupEvents } from "./timelineItems";
 
 test("groupEvents: 連続するツールの実行を 1 つにまとめ、結果は呼び出しにぶら下げる。init・thinking などは出さない", () => {
@@ -43,7 +44,7 @@ test("groupEvents: 図のツール（show_visual・update_visual）はまとま�
     ["tools:t1", "visual:v2", "tools:t4", "visual:v5"],
   );
   const shown = items[1];
-  assert.ok(shown.kind === "visual" && shown.call.result?.id === 3);
+  assert.ok(shown.kind === "visual" && shown.call?.result?.id === 3);
 });
 test("groupEvents: parent を渡すとそのサブエージェントの分だけ、渡さなければメインエージェントの分だけ", () => {
   const events = [makeEvent(1, "text", { text: "親" }), makeEvent(2, "text", { text: "子", parent: "sub1" }), makeEvent(3, "tool_use", { id: "x", name: "Read", input: {}, parent: "sub1" })];
@@ -151,4 +152,59 @@ test("groupEvents: 前の回の項目を渡すと、中身が同じ項目は前�
   assert.notEqual(next[3], first[3]);
   // 同じ記録で組み立て直せば、全部が前の物
   assert.ok(groupEvents(more, undefined, { prev: next }).every((item, i) => item === next[i]));
+});
+
+test("groupEvents: 未知ラッパーとコア visual を 1 対 1 で置換して二重表示せず、作業終了後の未紐づけ分は unknownOwner で末尾に出す（サブエージェント詳細も含む）", () => {
+  const ev = eventSequence();
+  const events = [
+    ev("user", { text: "描いて" }),
+    // 1. 未知ラッパーが通常どおりコア記録と結びつく（tools に出ず visual の 1 件になる）
+    ev("tool_use", { id: "wrap1", name: "call_mcp_tool", input: { name: "show_visual" } }),
+    ev("visual", { action: "show", visual_id: "v-11111111", kind: "svg", code: "<svg/>", lead: "通常" }),
+    ev("tool_result", { tool_use_id: "wrap1", content: `${SHOW_VISUAL_RESULT_MARK}${visualIdLine("v-11111111")}`, is_error: false }),
+    // 2. 呼び出しが消えて位置不明の図・描き直し・エラー（作業中は出ず result 直前に unknownOwner: true で出る）
+    ev("visual", { action: "show", visual_id: "v-22222222", kind: "mermaid", code: "flowchart TD\nA-->B", lead: "位置不明" }),
+    ev("visual", { action: "update", visual_id: "v-11111111", code: "<svg>2</svg>", title: "改題" }),
+    ev("visual", { action: "error", tool: "show", error: "lead 空" }),
+    // 3. サブエージェントの孤立図（メインに出ずサブエージェント詳細に出る）
+    ev("visual", { action: "show", visual_id: "v-33333333", kind: "svg", code: "<svg>s</svg>", lead: "サブ孤立", parent: "sub1" }),
+    ev("visual", { action: "update", visual_id: "v-33333333", code: "<svg>s2</svg>", parent: "sub1" }),
+  ];
+
+  // 作業中（result がまだない間）は未紐づけの末尾フォールバックを出さない（チラつき防止）
+  const runningMain = groupEvents(events);
+  assert.deepEqual(
+    runningMain.map((i) => `${i.kind}:${i.key}`),
+    ["event:e1", `visual:v${events[1].id}`],
+  );
+  assert.equal(runningMain[1].kind === "visual" && runningMain[1].visual?.id, events[2].id);
+
+  // result 到達後は末尾（result の直前）に unknownOwner: true で出る
+  const end = ev("result", { status: "completed" });
+  const doneMain = groupEvents([...events, end]);
+  assert.deepEqual(
+    doneMain.map((i) => `${i.kind}:${i.key}:${i.kind === "visual" && i.unknownOwner ? "unknown" : ""}`),
+    [
+      "event:e1:",
+      `visual:v${events[1].id}:`,
+      `visual:visual-${events[4].id}:unknown`,
+      `visual:visual-${events[5].id}:unknown`,
+      `visual:visual-${events[6].id}:unknown`,
+      `event:e${end.id}:`,
+    ],
+  );
+
+  // 前の結果を使った差分更新で同じ位置不明イベントは再利用される
+  const nextTurn = [...events, end, ev("user", { text: "次" })];
+  const reused = groupEvents(nextTurn, undefined, { prev: doneMain });
+  assert.equal(reused[2], doneMain[2]);
+
+  // サブエージェント詳細には孤立したサブ図だけが出て unknownOwner は付かない
+  const sub = groupEvents([...events, end], ["sub1"]);
+  assert.deepEqual(
+    sub.map((i) => `${i.kind}:${i.key}:${i.kind === "visual" && i.unknownOwner ? "u" : ""}`),
+    [`visual:visual-${events[7].id}:`, `visual:visual-${events[8].id}:`],
+  );
+  assert.equal(events[5].type === "visual" ? events[5].data.action : undefined, "update");
+  assert.equal(UPDATE_VISUAL_RESULT_MARK.length > 0, true);
 });

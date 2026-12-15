@@ -7,6 +7,7 @@ import { providerSwitchLine } from "@shared/providerSwitch/providerSwitch";
 import type { SubagentEntry } from "@shared/chat/subagents";
 import { TREE_MAX_DEPTH, walkDown } from "@shared/foundation/tree";
 import { subagentState } from "@shared/chat/subagentState";
+import { describeVisual } from "@shared/visuals/aiVisual";
 import type { ToolCall } from "@/features/chat/ui";
 import { groupEvents, type TimelineItem } from "@/features/conversation/ui/timelineItems";
 import { turnExtrasOf, type TurnExtras } from "@/features/conversation/ui/timeline/turnExtras";
@@ -122,15 +123,42 @@ interface RowContext {
   extras: ReadonlyMap<number, TurnExtras>;
 }
 
+function isToolRunning(pending: boolean, latestStart: string, owner: SubagentEntry | undefined, ctx: RowContext): boolean {
+  return pending && (owner ? owner.status === "running" : ctx.busy && Date.parse(latestStart) > ctx.mainFloor);
+}
+
 /** 流れの項目 1 つを、動きの 1 行にする（考えた行・裏のサブエージェントの終わりの 1 行など、出さないものは null） */
 function rowOf(item: TimelineItem, agent: string | null, owner: SubagentEntry | undefined, ctx: RowContext): ActivityRow | null {
-  // 図（show_visual / update_visual）・子チャットを作った呼び出しは、動きではツールの 1 行と同じ（「図を描く: 構成図（SVG）」）
-  if (item.kind === "visual" || item.kind === "createdChild") return rowOf({ kind: "tools", key: item.key, tools: [item.call] }, agent, owner, ctx);
+  // 図（show_visual / update_visual / コア記録）・子チャットを作った呼び出しは、動きではツールの 1 行と同じ（「図を描く: 構成図（SVG）」）
+  if (item.kind === "createdChild") return rowOf({ kind: "tools", key: item.key, tools: [item.call] }, agent, owner, ctx);
+  if (item.kind === "visual") {
+    if (!item.visual) return item.call ? rowOf({ kind: "tools", key: item.key, tools: [item.call] }, agent, owner, ctx) : null;
+    const d = item.visual.data;
+    const detail = describeVisual({ title: "title" in d ? d.title : undefined, kind: "kind" in d ? d.kind : undefined });
+    const label = d.action === "error" ? (d.tool === "update" ? "図の描き直しに失敗" : "図の描画に失敗") : d.action === "update" ? "図を描き直す" : "図を描く";
+    const text = detail ? `${label}: ${detail}` : label;
+    const call = item.call;
+    const span = call ? toolSpan([call]) : undefined;
+    const durationMs = call?.result && span ? elapsed(span.start, span.end) : undefined;
+    const running = Boolean(call && span && isToolRunning(!call.result, span.latestStart, owner, ctx));
+    return {
+      key: item.key,
+      kind: "tools",
+      agent,
+      at: call ? call.use.created_at : item.visual.created_at,
+      ...(durationMs !== undefined ? { durationMs } : {}),
+      text,
+      eventId: item.visual.id,
+      ...(call ? { tools: [call] } : {}),
+      ...(running ? { running } : {}),
+      ...(d.action === "error" || call?.result?.data.is_error ? { failed: true } : {}),
+    };
+  }
   if (item.kind === "tools") {
     const { tools } = item;
     const span = toolSpan(tools);
     const pending = tools.some((t) => !t.result);
-    const running = pending && (owner ? owner.status === "running" : ctx.busy && Date.parse(span.latestStart) > ctx.mainFloor);
+    const running = isToolRunning(pending, span.latestStart, owner, ctx);
     const first = tools[0].use.data;
     return {
       key: item.key,

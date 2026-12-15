@@ -1,7 +1,8 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import type { ChatEvent } from "@shared/chat/chatEvent";
-import { makeEvent } from "@shared/chat/testing";
+import { AI_SHOW_VISUAL_TOOL, AI_UPDATE_VISUAL_TOOL } from "@shared/chat/indexedTools";
+import { eventSequence, makeEvent } from "@shared/chat/testing";
 import { scenarioChat } from "@shared/chat/testing/chatScenarios";
 import { indexOfEvents, mergeById, metaOfEvent, selectIndexIds, slimIndexEvent, type IndexContext } from "./chatIndex";
 import { collectSubagents } from "./subagents";
@@ -77,4 +78,31 @@ test("mergeById は ID の順に 1 本にし、同じ ID は先の並びのも�
   const c = makeEvent(2, "user", { text: "c" });
   assert.deepEqual(mergeById([a, b], [c, slim]).map((e) => e.id), [1, 2, 3]);
   assert.equal(mergeById([a, b], [slim])[1], b);
+});
+
+test("索引: コアの図イベント（visual）があるターンは図のツール呼び出しを二重に入れず、旧形式のターンだけ従来どおり残す", () => {
+  const ev = eventSequence();
+  const events: ChatEvent[] = [
+    // ターン 1: 旧形式（visual なし）→ tool_use / tool_result が索引に入る
+    ev("user", { text: "旧図" }),
+    ev("tool_use", { id: "old1", name: AI_SHOW_VISUAL_TOOL, input: { kind: "svg", code: "<svg>old</svg>", lead: "旧" } }),
+    ev("tool_result", { tool_use_id: "old1", content: "visual_id: v-11111111", is_error: false }),
+    ev("result", { status: "completed" }),
+    // ターン 2: 新形式（visual あり）→ visual と TodoWrite は残り、図ツールの呼び出し・結果は二重索引しない
+    ev("user", { text: "新図" }),
+    ev("tool_use", { id: "new1", name: AI_SHOW_VISUAL_TOOL, input: { kind: "svg", code: "<svg>heavy</svg>", lead: "新" } }),
+    ev("visual", { action: "show", visual_id: "v-22222222", kind: "svg", code: "<svg>heavy</svg>", lead: "新" }),
+    ev("tool_result", { tool_use_id: "new1", content: "visual_id: v-22222222", is_error: false }),
+    ev("tool_use", { id: "u1", name: AI_UPDATE_VISUAL_TOOL, input: { visual_id: "v-22222222", code: "<svg>heavy2</svg>" } }),
+    ev("visual", { action: "update", visual_id: "v-22222222", code: "<svg>heavy2</svg>" }),
+    ev("tool_result", { tool_use_id: "u1", content: "visual_id: v-22222222", is_error: false }),
+    ev("tool_use", { id: "todo1", name: "TodoWrite", input: { todos: [{ content: "確認", status: "pending" }] } }),
+    ev("tool_result", { tool_use_id: "todo1", content: "ok", is_error: false }),
+    ev("result", { status: "completed" }),
+  ];
+  const index = indexOfEvents(events, Number.MAX_SAFE_INTEGER, { approvalCallIds: [], backgroundCallIds: [] });
+  assert.deepEqual(
+    index.map((e) => (e.type === "tool_use" ? `tool_use:${e.data.id}` : e.type === "tool_result" ? `tool_result:${e.data.tool_use_id}` : e.type)),
+    ["user", "tool_use:old1", "tool_result:old1", "result", "user", "visual", "visual", "tool_use:todo1", "tool_result:todo1", "result"],
+  );
 });

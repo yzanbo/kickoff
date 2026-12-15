@@ -2,6 +2,8 @@
 import { randomBytes } from "node:crypto";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import { CallToolRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { z } from "zod";
 import type { ToolServer } from "./tool";
 
 /** MCP のルートのパス（コアの HTTP サーバーの /mcp/<サーバーの名前>） */
@@ -75,6 +77,28 @@ export class McpToolHost {
         // 結果の形は MCP の CallToolResult と同じ（足りない索引の型だけを合わせる）
         async (args: Record<string, unknown>) => ({ ...(await tool.handler(args)) }),
       );
+    }
+    // 入力検証エラーもツール側へ通知したいツールがあるサーバーは、tools/list のスキーマはそのままにしつつ tools/call だけ差し替える
+    if (server.tools.some((t) => t.onInvalidInput)) {
+      const byName = new Map(server.tools.map((t) => [t.name, t]));
+      mcp.server.setRequestHandler(CallToolRequestSchema, async (request) => {
+        try {
+          const tool = byName.get(request.params.name);
+          if (!tool) return { content: [{ type: "text", text: `Tool ${request.params.name} not found` }], isError: true };
+          const rawInput = request.params.arguments ?? {};
+          const rawArgs = typeof rawInput === "object" && rawInput !== null && !Array.isArray(rawInput) ? (rawInput as Record<string, unknown>) : {};
+          const parsed = await z.object(tool.shape).safeParseAsync(rawInput);
+          if (!parsed.success) {
+            const detail = parsed.error.issues.map((i) => (i.path.length ? `${i.message} at ${i.path.join(".")}` : i.message)).join("\n");
+            const defaultMessage = `Input validation error: Invalid arguments for tool ${tool.name}: ${detail}`;
+            const custom = await tool.onInvalidInput?.(rawArgs, defaultMessage);
+            return { content: [{ type: "text", text: custom || defaultMessage }], isError: true };
+          }
+          return { ...(await tool.handler(parsed.data)) };
+        } catch (error) {
+          return { content: [{ type: "text", text: error instanceof Error ? error.message : String(error) }], isError: true };
+        }
+      });
     }
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     await mcp.connect(transport);

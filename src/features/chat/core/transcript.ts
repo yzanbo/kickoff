@@ -2,6 +2,7 @@
 import { isEditTool } from "@shared/ai/claudeTools";
 import { denyReasonText, hasDenyReason } from "@shared/chat/denyReason";
 import type { ChatEvent } from "@shared/chat/chatEvent";
+import { mainVisualReplies } from "@shared/chat/visualReplies";
 import { chatName, type Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import { workdirOf } from "./workdir";
@@ -35,11 +36,17 @@ export function chatTranscript(chat: Chat, project: Project, events: ChatEvent[]
       "このファイルは、別のチャットのやり取りを参照のために書き出したものです。自分（利用者）の発言と AI の返答を古い順に並べ、作業ごとに変えたファイルを添えています。ツールの細かい出力は入れていません。",
     );
   }
+  const visualReplies = mainVisualReplies(events);
   let edited = new Set<string>();
   // 結果を待っている編集のツールの呼び出し（ID → 変えるファイル）。成功の結果が届いたものだけを変えたファイルに数える
   // （守り・承認で断られた・失敗した・結果が届かずに終わった呼び出しは、ファイルを変えていない。Codex の変更も同じ形で届く）
   let pending = new Map<string, string>();
   for (const e of events) {
+    const visualReply = visualReplies.get(e.id);
+    if (visualReply) {
+      lines.push("", "## AI", "", visualReply);
+      continue;
+    }
     if (e.type === "user") {
       const d = e.data;
       const files = d.attachments?.length ? `\n\n（添付: ${d.attachments.map((a) => a.name).join("、")}）` : "";

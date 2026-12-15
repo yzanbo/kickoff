@@ -10,6 +10,7 @@ function toolDefOf(def: AiToolDef, turn: AiTurn): ToolDef {
     description: def.description,
     shape: def.input,
     handler: (args) => (turn.lateAnswer ? answerInTime(def.name, def.run(args, turn), turn.lateAnswer) : def.run(args, turn)),
+    ...(def.onInvalidInput ? { onInvalidInput: (rawArgs, message) => def.onInvalidInput!(rawArgs, message, turn) } : {}),
     ...(def.readOnly ? { annotations: { readOnlyHint: true } } : {}),
   };
 }

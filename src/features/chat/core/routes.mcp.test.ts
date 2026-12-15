@@ -124,3 +124,55 @@ test("MCP: 承認を待つツールは答えが出るまで返らない（待ち
   await client.close();
   session.close();
 });
+
+test("MCP: zod の入力検証失敗も onInvalidInput で捕捉し、tools/list のスキーマや他ツールは変えない", async () => {
+  const { app, mcpTools } = setup({ features: ["chat"] });
+  const recorded: { raw: Record<string, unknown>; msg: string }[] = [];
+  const server: ToolServer = {
+    name: "kickoff_invalid",
+    instructions: "",
+    autoAllow: [],
+    tools: [
+      {
+        name: "strict_echo",
+        description: "検証付きのツール",
+        shape: { text: z.string().trim().min(1) },
+        handler: async ({ text }) => ({ content: [{ type: "text", text: `ok:${String(text)}` }] }),
+        onInvalidInput: (raw, msg) => {
+          recorded.push({ raw, msg });
+          return `caught:${String(raw.text ?? "")}`;
+        },
+      },
+      {
+        name: "ping",
+        description: "普通のツール",
+        shape: {},
+        handler: async () => ({ content: [{ type: "text", text: "pong" }] }),
+      },
+    ],
+  };
+  const session = mcpTools.open([server]);
+  const client = await connect(app, session.endpoints[0]);
+  try {
+    const list = await client.listTools();
+    assert.deepEqual(list.tools.map((t) => t.name), ["strict_echo", "ping"]);
+
+    const invalid = await client.callTool({ name: "strict_echo", arguments: { text: "  " } });
+    assert.equal(invalid.isError, true);
+    assert.deepEqual(invalid.content, [{ type: "text", text: "caught:  " }]);
+    assert.equal(recorded.length, 1);
+    assert.deepEqual(recorded[0].raw, { text: "  " });
+    assert.match(recorded[0].msg, /Input validation error/);
+
+    const ok = await client.callTool({ name: "strict_echo", arguments: { text: "hi" } });
+    assert.notEqual(ok.isError, true);
+    assert.deepEqual(ok.content, [{ type: "text", text: "ok:hi" }]);
+
+    const ping = await client.callTool({ name: "ping", arguments: {} });
+    assert.notEqual(ping.isError, true);
+    assert.deepEqual(ping.content, [{ type: "text", text: "pong" }]);
+  } finally {
+    await client.close();
+    session.close();
+  }
+});

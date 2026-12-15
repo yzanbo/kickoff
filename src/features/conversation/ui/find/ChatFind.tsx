@@ -178,8 +178,9 @@ export function ChatFind({
   );
 }
 
-/** 探さない所: ボタンの文・発言の下の行・閉じた開閉（ツールのまとまり・思考）の summary の外 */
-const SKIP = "button, .message-meta, details:not([open]) > :not(summary)";
+/** 探さない所: ボタンの文・発言の下の行・閉じた開閉（ツールのまとまり・思考）の summary の外・図の題名以外の飾りと本体（前の文と題名だけを探す） */
+const SKIP =
+  "button, .message-meta, details:not([open]) > :not(summary), .visual-pending, .visual-failed, .visual-note, .visual-unknown-owner, .visual-card-kind, .visual-card-note, .visual-card-title-default, .visual-card > :not(.visual-card-head), [data-no-find]";
 
 /** root の中の、見えている文から pattern に合う所を探す（記録から探す findMatches と同じ照らし合わせ。空白も探す文字なので空白だけのノードも見る） */
 function findRanges(root: HTMLElement, pattern: FindPattern): Range[] {

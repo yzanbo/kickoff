@@ -1,6 +1,7 @@
 // AI がほかのチャットの会話を読むツール（read_chat）の純粋な関数: 記録をやり取り（自分の発言 1 つと、次の発言までの AI の答えの文）に分け、
 // 読む範囲を選んで AI に返す文にする。ツールの中身・サブエージェントの文・思考は省き、ツールは数だけを添える
 import type { ChatEvent } from "@shared/chat/chatEvent";
+import { mainVisualReplies } from "@shared/chat/visualReplies";
 
 /** 1 回分のやり取り（index は 1 から。会話の初めからの番号） */
 export interface ConversationTurn {
@@ -36,6 +37,7 @@ function userText(e: Extract<ChatEvent, { type: "user" }>): string {
 
 /** 記録をやり取りに分ける（最初の発言より前の記録は入れない） */
 export function conversationTurns(events: readonly ChatEvent[]): ConversationTurn[] {
+  const visualReplies = mainVisualReplies(events);
   const turns: ConversationTurn[] = [];
   for (const e of events) {
     if (e.type === "user") {
@@ -44,6 +46,11 @@ export function conversationTurns(events: readonly ChatEvent[]): ConversationTur
     }
     const turn = turns.at(-1);
     if (!turn) continue;
+    const visualReply = visualReplies.get(e.id);
+    if (visualReply) {
+      turn.replies.push(visualReply);
+      turn.replyEventIds.push(e.id);
+    }
     if (e.type === "text" && !e.data.parent && e.data.text.trim()) { turn.replies.push(e.data.text.trim()); turn.replyEventIds.push(e.id); }
     else if (e.type === "tool_use" && !e.data.parent) turn.tools++;
     else if (e.type === "error") turn.errors.push(e.data.message);
