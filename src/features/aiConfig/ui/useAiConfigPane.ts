@@ -11,15 +11,10 @@ import { useLatest } from "@/foundation/ui/hooks/useLatest";
 import { usePendingRequest } from "@/foundation/ui/hooks/usePendingRequest";
 import { workplaceKey } from "@/foundation/ui/workplace/workplace";
 import { useWorkplace } from "@/foundation/ui/workplace/workplaceContext";
-import { effectNoticeText, setActiveAiConfigView } from "./aiConfigModel";
+import { effectNoticeText, nextSavedFile, setActiveAiConfigView, shouldReloadOnChatEvent } from "./aiConfigModel";
 import { aiConfigApi } from "./api";
 import { useAiConfigActions } from "./useAiConfigActions";
 import { validateConfigSyntax, type SyntaxErrorInfo } from "./validateSyntax";
-
-function nextSavedFile(prev: AiConfigFileContent | null, res: AiConfigSaveResult): AiConfigFileContent | null {
-  if (!prev) return prev;
-  return { ...prev, content: res.content, hash: res.hash, is_empty_skill: prev.path.endsWith("/SKILL.md") && res.content.trim().length === 0 };
-}
 
 export function useAiConfigPane(ctx: ProjectViewContext) {
   const projectId = ctx.project.id;
@@ -47,28 +42,48 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
   const [externalChanged, setExternalChanged] = useState(false);
   const [revealed, setRevealed] = useState(false);
+  const [editorGen, setEditorGen] = useState(0);
 
   const valueRef = useRef<(() => string) | null>(null);
   const cursorRef = useRef<(() => EditorCursor | null) | null>(null);
   const loadSnapshotsRef = useRef<((p: string) => Promise<void>) | null>(null);
   const resetHistoryRef = useRef<(() => void) | null>(null);
   const openSeqRef = useRef(0);
+  const listSeqRef = useRef(0);
+  const chatTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const dirty = file !== null && !file.read_only && draft !== file.content;
   const latest = useLatest({ projectId, worktree, file, draft, dirty, selectedPath, surface });
 
+  const clearViewState = (dropFile: boolean) => {
+    setError(null);
+    setSyntaxError(null);
+    setSaveNotice(null);
+    setExternalChanged(false);
+    resetHistoryRef.current?.();
+    setRevealed(false);
+    if (!dropFile) return;
+    setLoadingFile(false);
+    setSelectedPath(null);
+    setOpenLine(undefined);
+    setFile(null);
+    setDraft("");
+  };
+
   const loadList = async () => {
     const cur = latest.current;
-    const req = workdirInput({ projectId: cur.projectId, worktree: cur.worktree });
+    const seq = ++listSeqRef.current;
     setListLoading(true);
     try {
-      const data = await aiConfigApi("GET /api/projects/:projectId/ai-config/list", req);
+      const data = await aiConfigApi("GET /api/projects/:projectId/ai-config/list", workdirInput({ projectId: cur.projectId, worktree: cur.worktree }));
+      if (seq !== listSeqRef.current) return;
       setList(data);
       setListVersion((v) => v + 1);
     } catch (e) {
+      if (seq !== listSeqRef.current) return;
       setError(errorMessage(e));
     }
-    setListLoading(false);
+    if (seq === listSeqRef.current) setListLoading(false);
   };
 
   const openPath = async (filePath: string, line?: number, opts: { skipConfirm?: boolean; silent?: boolean } = {}) => {
@@ -82,12 +97,7 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
     const seq = opts.silent ? openSeqRef.current : ++openSeqRef.current;
     if (!opts.silent) {
       setLoadingFile(true);
-      setError(null);
-      setSyntaxError(null);
-      setSaveNotice(null);
-      setExternalChanged(false);
-      resetHistoryRef.current?.();
-      setRevealed(false);
+      clearViewState(false);
       setSelectedPath(filePath);
       setOpenLine(line);
     }
@@ -147,9 +157,20 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
     resetHistoryRef.current = actions.resetHistoryState;
   }, [actions.loadSnapshots, actions.resetHistoryState]);
 
+  const cancelPendingReload = () => {
+    if (!chatTimerRef.current) return;
+    clearTimeout(chatTimerRef.current);
+    chatTimerRef.current = null;
+  };
   const reloadListEffect = useEffectEvent(() => void loadList());
+  const resetAndReload = useEffectEvent(() => {
+    openSeqRef.current++;
+    cancelPendingReload();
+    clearViewState(true);
+    void loadList();
+  });
   useEffect(() => {
-    reloadListEffect();
+    resetAndReload();
   }, [projectId, worktree]);
 
   usePendingRequest(ctx.request, {
@@ -171,18 +192,29 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
     else if (!cur.file.merge_on_save) setExternalChanged(true);
   });
 
+  const scheduleReloadList = useEffectEvent(() => {
+    cancelPendingReload();
+    chatTimerRef.current = setTimeout(() => {
+      chatTimerRef.current = null;
+      void loadList();
+    }, 400);
+  });
+
   useEffect(() => {
     const offConfig = onServerEvent("ai_config_changed", (e) => {
       if (e.project_id !== null && e.project_id !== projectId) return;
       refreshFromOutside(e.scope, e.path);
     });
-    const offChat = onServerEvent(["chat", "chat_event"], () => reloadListEffect());
+    const offChat = onServerEvent(["chat", "chat_event"], (e) => {
+      if (shouldReloadOnChatEvent(projectId, e)) scheduleReloadList();
+    });
     const onFocus = () => reloadListEffect();
     window.addEventListener("focus", onFocus);
     return () => {
       offConfig();
       offChat();
       window.removeEventListener("focus", onFocus);
+      cancelPendingReload();
     };
   }, [projectId]);
 
@@ -220,6 +252,7 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
     if (!res) return false;
     setFile((prev) => nextSavedFile(prev, res));
     setDraft(res.content);
+    if (res.content !== nextContent) setEditorGen((g) => g + 1);
     setExternalChanged(false);
     setSaveNotice(effectNoticeText(res.effect, res.busy_chats));
     void loadSnapshotsRef.current?.(cur.file.path);
@@ -240,7 +273,9 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
       dirty: () => latest.current.dirty,
       save: () => saveCurrentEffect(),
       discard: () => {
-        if (latest.current.file) setDraft(latest.current.file.content);
+        if (!latest.current.file) return;
+        setDraft(latest.current.file.content);
+        setEditorGen((g) => g + 1);
       },
       ...(wpRoot ? { file: { root: wpRoot, path: file.path } } : {}),
     });
@@ -251,20 +286,11 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
   }, [dirty]);
 
   return {
-    list, listVersion, listLoading, selectedPath, openLine, file, draft, dirty, loadingFile, saving,
+    worktree, editorGen, list, listVersion, listLoading, selectedPath, openLine, file, draft, dirty, loadingFile, saving,
     error, syntaxError, saveNotice, externalChanged, revealed,
-    snapshots: actions.snapshots,
-    activeSnapshot: actions.activeSnapshot,
-    deletedTarget: actions.deletedTarget,
-    restoring: actions.restoring,
-    valueRef, cursorRef,
-    setDraft, setRevealed,
-    setActiveSnapshot: actions.setActiveSnapshot,
-    loadList, openPath, saveContent,
-    createEntry: actions.createEntry,
-    deleteCurrent: actions.deleteCurrent,
-    viewSnapshot: actions.viewSnapshot,
-    openDeletedHistory: actions.openDeletedHistory,
-    restoreActiveSnapshot: actions.restoreActiveSnapshot,
+    snapshots: actions.snapshots, activeSnapshot: actions.activeSnapshot, deletedTarget: actions.deletedTarget, restoring: actions.restoring,
+    valueRef, cursorRef, setDraft, setRevealed, setActiveSnapshot: actions.setActiveSnapshot, loadList, openPath, saveContent,
+    createEntry: actions.createEntry, deleteCurrent: actions.deleteCurrent, viewSnapshot: actions.viewSnapshot,
+    openDeletedHistory: actions.openDeletedHistory, restoreActiveSnapshot: actions.restoreActiveSnapshot,
   };
 }

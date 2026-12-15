@@ -3,12 +3,34 @@ import {
   AI_CONFIG_EFFECT_LABELS,
   type AiConfigEffect,
   type AiConfigEntry,
+  type AiConfigFileContent,
+  type AiConfigSaveResult,
   type AiConfigScope,
   type AiConfigSymlink,
 } from "@shared/aiConfig/types";
 import { PROVIDER_LABELS, type ProviderId } from "@shared/settings/types";
 import type { UserViewSelection } from "@shared/userView/types";
+import type { ServerEvent } from "@/foundation/ui/api/events";
 import { createCell } from "@/foundation/ui/store";
+
+/** 保存成功後のファイル情報（本文・hash・空スキル判定）を更新する */
+export function nextSavedFile(prev: AiConfigFileContent | null, res: AiConfigSaveResult): AiConfigFileContent | null {
+  if (!prev) return prev;
+  return { ...prev, content: res.content, hash: res.hash, is_empty_skill: prev.path.endsWith("/SKILL.md") && res.content.trim().length === 0 };
+}
+
+/** 一覧の再読み込みが必要なチャット関連 SSE か（自プロジェクトのチャット更新・ツール結果だけ） */
+export function shouldReloadOnChatEvent(projectId: number, e: ServerEvent<"chat" | "chat_event">): boolean {
+  if (e.type === "chat") return e.chat.project_id === projectId;
+  return e.project_id === projectId && e.event.type === "tool_result";
+}
+
+/** 行に「作る」ボタンを出せるか（削除済み「その他」は元のリンク先の記憶があるときだけ作り直せる） */
+export function canCreateEntry(
+  entry: Pick<AiConfigEntry, "exists" | "read_only" | "deleted_restorable" | "remembered_link_target" | "symlink">,
+): boolean {
+  return !entry.read_only && (entry.symlink?.broken === true || (!entry.exists && (!entry.deleted_restorable || entry.remembered_link_target !== null)));
+}
 
 /** 保存後の「いつから効くか」の知らせ（作業中のチャットがあればその数も添える） */
 export function effectNoticeText(effect: AiConfigEffect, busyChats: number): string {

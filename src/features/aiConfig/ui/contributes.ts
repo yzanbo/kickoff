@@ -23,7 +23,7 @@ export const contributes = [
   trustFileOpener.item({
     open: ({ projectId, worktree, file, fromDialog }) => {
       if (fromDialog) closeAppDialog("projectSettings");
-      openToolView(projectId, aiConfigView.id, aiConfigFileRequest(file, worktree));
+      openToolView(projectId, aiConfigView.id, aiConfigFileRequest(file, worktree), { focus: true });
     },
   }),
 ];

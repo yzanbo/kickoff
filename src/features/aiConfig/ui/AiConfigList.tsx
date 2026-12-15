@@ -6,7 +6,7 @@ import type { AiConfigEntry, AiConfigList as AiConfigListData, AiConfigScopeGrou
 import { cx } from "@/foundation/ui/lib/cx";
 import { ListHideButton } from "@/foundation/ui/kit/ListRail";
 import { WorktreePicker } from "@/foundation/ui/workplace/WorktreePicker";
-import { sharedWithLabel, symlinkLabel } from "./aiConfigModel";
+import { canCreateEntry, sharedWithLabel, symlinkLabel } from "./aiConfigModel";
 
 interface Props {
   projectId: number;
@@ -87,7 +87,7 @@ function EntryRow({
             <History size={12} />
           </button>
         )}
-        {(!entry.exists || entry.symlink?.broken) && !entry.read_only && (
+        {canCreateEntry(entry) && (
           <button type="button" className="aiconfig-mini-btn" onClick={() => onCreate(entry)}>
             <Plus size={12} />
             作る

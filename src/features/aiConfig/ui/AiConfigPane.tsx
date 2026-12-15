@@ -26,7 +26,7 @@ export function AiConfigPane(ctx: ProjectViewContext) {
   const [listHidden, setListHidden] = useSetting(storage.settings.listHidden);
   const codeMenu = useCodeMenu({
     projectId,
-    dir: vm.file?.scope === "project" ? (ctx.worktree ?? ctx.project.repo_path) : undefined,
+    dir: vm.file?.scope === "project" ? (vm.worktree ?? ctx.project.repo_path) : undefined,
   });
 
   const onEditorReady = useSecretDecorations({
@@ -195,7 +195,7 @@ export function AiConfigPane(ctx: ProjectViewContext) {
           ) : (
             <Suspense fallback={<p className="muted small aiconfig-placeholder">エディタを準備しています…</p>}>
               <CodeEditor
-                key={`${projectId}:${vm.file.path}:${vm.file.read_only ? "ro" : "rw"}`}
+                key={`${projectId}:${vm.worktree ?? ""}:${vm.file.path}:${vm.file.read_only ? "ro" : "rw"}:${vm.editorGen}`}
                 path={vm.file.display_path}
                 initialValue={vm.file.content}
                 savedValue={vm.file.content}
