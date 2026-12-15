@@ -34,6 +34,8 @@ export interface ConfirmOptions {
   checks?: AskCheck[];
   /** 実行のときに一緒に 1 つ選んでもらう一覧（本文の下・チェックの上に出す） */
   select?: AskSelect;
+  /** 中断されたら確認ダイアログを閉じてキャンセル扱いにする */
+  signal?: AbortSignal;
 }
 
 export interface PromptOptions {
@@ -57,6 +59,8 @@ export interface PromptOptions {
   multiline?: boolean;
   /** 入力と一緒に 1 つ選んでもらう一覧（入力欄の下に出す） */
   select?: AskSelect;
+  /** 中断されたらダイアログを閉じてキャンセル扱いにする */
+  signal?: AbortSignal;
 }
 
 export interface ChooseOptions<T extends string> {
@@ -68,6 +72,8 @@ export interface ChooseOptions<T extends string> {
   remember?: string;
   /** 選ぶときに一緒に決めてもらうチェック（上から順に出す） */
   checks?: AskCheck[];
+  /** 中断されたら確認ダイアログを閉じてキャンセル扱いにする */
+  signal?: AbortSignal;
 }
 
 /** AskHost に渡す依頼（checked はチェックの状態。checks の順） */
@@ -94,7 +100,7 @@ export function whenAskHost(): Promise<void> {
 /** 確認のダイアログ。実行を選べばチェックの状態（checks の順）と一覧で選んだ value（一覧がなければ ""）、キャンセルなら null */
 export function confirm(options: ConfirmOptions): Promise<{ checked: boolean[]; selected: string } | null> {
   return new Promise((resolve) => {
-    if (!show) return resolve(null);
+    if (!show || options.signal?.aborted) return resolve(null);
     show({ kind: "confirm", resolve: (ok, checked, selected) => resolve(ok ? { checked, selected } : null), ...options });
   });
 }
@@ -102,7 +108,7 @@ export function confirm(options: ConfirmOptions): Promise<{ checked: boolean[]; 
 /** 入力のダイアログ。決定すれば入力した文字（前後の空白は除く）・チェックの状態・一覧で選んだ value、キャンセルなら null */
 export function prompt(options: PromptOptions): Promise<{ value: string; checked: boolean[]; selected: string } | null> {
   return new Promise((resolve) => {
-    if (!show) return resolve(null);
+    if (!show || options.signal?.aborted) return resolve(null);
     show({ kind: "prompt", resolve: (value, checked, selected) => resolve(value === null ? null : { value, checked, selected }), ...options });
   });
 }
@@ -110,7 +116,7 @@ export function prompt(options: PromptOptions): Promise<{ value: string; checked
 /** いくつかの選択肢から選ぶダイアログ（「このまま送る / 新しいワークツリーで始める」など）。選んだもの・チェックの状態・「次からはこれにする」、キャンセルなら null */
 export function choose<T extends string>(options: ChooseOptions<T>): Promise<{ value: T; checked: boolean[]; remember: boolean } | null> {
   return new Promise((resolve) => {
-    if (!show) return resolve(null);
+    if (!show || options.signal?.aborted) return resolve(null);
     show({ kind: "choice", resolve: (value, remember, checked) => resolve(value === null ? null : { value: value as T, checked, remember }), ...options });
   });
 }
