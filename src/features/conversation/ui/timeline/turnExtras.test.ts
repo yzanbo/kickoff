@@ -163,3 +163,36 @@ test("turnExtrasOf: コピー用テキストと親へ渡す最後の返答に、
   assert.equal(extras.get(newEnd.id)?.text, "準備OK\n\n構成をまとめました\n\n全体像です\n\n（図: 確定題）\n\n最後に確認どうぞ");
   assert.equal(extras.get(newEnd.id)?.handoff?.reply, "構成をまとめました\n\n全体像です\n\n（図: 確定題）\n\n最後に確認どうぞ");
 });
+
+test("turnExtrasOf: 後続ターンによる図の改題時に前の回のキャッシュを再計算し、focus 表示相当でも allEvents から最新題名を反映する", () => {
+  const ev = eventSequence();
+  const otherEnd = ev("result", { status: "completed" });
+  const firstTurnEnd = ev("result", { status: "completed" });
+  const turn0 = [ev("user", { text: "別件" }), ev("text", { text: "変わらない答え" }), otherEnd];
+  const turn1 = [
+    ev("user", { text: "描いて" }),
+    ev("visual", { action: "show", visual_id: "v-11111111", kind: "svg", code: "<svg/>", lead: "説明", title: "仮題" }),
+    firstTurnEnd,
+  ];
+  const beforeUpdate = [...turn0, ...turn1];
+  const first = turnExtrasOf(beforeUpdate);
+  assert.equal(first.get(firstTurnEnd.id)?.text, "説明\n\n（図: 仮題）");
+  assert.equal(first.get(firstTurnEnd.id)?.handoff?.reply, "説明\n\n（図: 仮題）");
+
+  // 後のターンで図が改題されたら、前ターンの返答コピー・親渡しとも最新題名へ更新し、無関係なターンは参照を保つ
+  const afterUpdate = [
+    ...beforeUpdate,
+    ev("user", { text: "題名を変えて" }),
+    ev("visual", { action: "update", visual_id: "v-11111111", code: "<svg>2</svg>", title: "確定題", title_changed: true }),
+    ev("result", { status: "completed" }),
+  ];
+  const updated = turnExtrasOf(afterUpdate, { prev: first });
+  assert.equal(updated.get(otherEnd.id), first.get(otherEnd.id));
+  assert.equal(updated.get(firstTurnEnd.id)?.text, "説明\n\n（図: 確定題）");
+  assert.equal(updated.get(firstTurnEnd.id)?.handoff?.reply, "説明\n\n（図: 確定題）");
+
+  // 途中表示（focus）で turn1 だけ渡しても allEvents に改題があれば反映される
+  const focusView = turnExtrasOf(turn1, { allEvents: afterUpdate });
+  assert.equal(focusView.get(firstTurnEnd.id)?.text, "説明\n\n（図: 確定題）");
+  assert.equal(focusView.get(firstTurnEnd.id)?.handoff?.reply, "説明\n\n（図: 確定題）");
+});
