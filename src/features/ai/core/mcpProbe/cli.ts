@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { runAgyProbe } from "./agy";
+import { runClaudeProbe } from "./claude";
 import { runCodexProbe } from "./codex";
 import { buildJsonReport, classifyEnvError, exitCodeFor, formatReport } from "./report";
 import { startProbeServer, type ProbeServer } from "./server";
@@ -39,7 +40,7 @@ export function probeUsageText(): string {
     "  --provider <target>  対象プロバイダー（agy / codex / claude / all。省略時は全 3 AI）",
     "  --model <name>       プローブで使うモデルを上書き（枠切れ回避など）",
     "  --out <path>         秘密伏せ字済みの詳細レポート JSON の出力先",
-    `  --timeout <ms>       1 プロバイダーあたりのタイムアウト（既定 ${DEFAULT_TIMEOUT_MS}ms）`,
+    `  --timeout <ms>       1 ケースあたりのタイムアウト（既定 ${DEFAULT_TIMEOUT_MS}ms）`,
     "  -h, --help           この使い方を表示",
     "",
     "終了コード: 0 = 全 OK / 1 = プロトコル・判定 NG / 2 = 環境要因（未導入・未ログイン・枠切れ等）",
@@ -116,23 +117,10 @@ export function parseProbeArgs(argv: readonly string[]): ParsedProbeArgs {
   };
 }
 
-function unimplementedRunner(provider: ProbeTarget): ProbeRunner {
-  return async () => ({
-    provider,
-    testedVersion: "unknown",
-    cliVersion: null,
-    model: null,
-    status: "env",
-    envReason: `${provider} プローブは未実装です`,
-    cases: [],
-    durationMs: 0,
-  });
-}
-
 const DEFAULT_RUNNERS: Record<ProbeTarget, ProbeRunner> = {
   agy: runAgyProbe,
   codex: runCodexProbe,
-  claude: unimplementedRunner("claude"),
+  claude: runClaudeProbe,
 };
 
 /** 仮サーバーと空の一時作業フォルダを用意し、対象プロバイダーのプローブを実行して後片付けする */
@@ -183,7 +171,8 @@ export async function runProbeCli(
       const targetController = new AbortController();
       const abortFromParent = () => targetController.abort();
       controller.signal.addEventListener("abort", abortFromParent, { once: true });
-      const timer = setTimeout(() => targetController.abort(), args.timeoutMs);
+      // 1 プロバイダー内で 4 ケース＋事前確認が直列実行されるため全体上限に余裕を持たせる
+      const timer = setTimeout(() => targetController.abort(), args.timeoutMs * 5);
       try {
         const res = await runners[target](server, {
           cwd,

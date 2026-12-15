@@ -1,0 +1,210 @@
+// Claude Code（Agent SDK）プローブの検証ロジック（純粋関数）
+import type { AgentEvent } from "@shared/ai/turnEvents";
+import type { ApprovalRequest } from "@/features/ai/core/providers/types";
+import { finalizeCase } from "./report";
+import {
+  CORE_SERVER_NAME,
+  EXTERNAL_SERVER_NAME,
+  PROBE_MANUAL_TOOL,
+  PROBE_OPEN_NOTE,
+  PROBE_SHOW_VISUAL,
+  type ProbeCaseResult,
+  type ProbeCheck,
+  type RecordedInvalidInput,
+  type RecordedToolCall,
+} from "./types";
+import { verifyCoreAutoEvents } from "./verify";
+
+/** 1 回の Claude Code query 実行から集めた観測データ */
+export interface ClaudeTurnObservation {
+  sessionId: string | null;
+  model: string | null;
+  permissionMode: string | null;
+  events: AgentEvent[];
+  approvals: ApprovalRequest[];
+  preToolUseCalls: { toolName: string; toolInput: unknown }[];
+  canUseToolCalls: { toolName: string; input: unknown; behavior: string }[];
+  permissionDenials: string[];
+  rawMessages: unknown[];
+  resultSubtype: string | null;
+  resultIsError: boolean;
+}
+
+/** コア MCP 自動許可ケース（allowedTools 自動通過・PreToolUse・tool_use / tool_result の visual_id）を検証する */
+export function verifyClaudeCoreAuto(
+  obs: ClaudeTurnObservation,
+  serverCalls: readonly RecordedToolCall[],
+  invalidInputs: readonly RecordedInvalidInput[],
+): ProbeCaseResult {
+  const eventCheck = verifyCoreAutoEvents(obs.events, serverCalls, invalidInputs);
+  if (eventCheck.status === "env") {
+    return finalizeCase(
+      "core_auto",
+      "コア MCP 自動許可（show_visual・open_note）",
+      eventCheck.checks,
+      { model: obs.model, permissionMode: obs.permissionMode, resultSubtype: obs.resultSubtype },
+      obs.rawMessages,
+    );
+  }
+
+  const showName = `mcp__${CORE_SERVER_NAME}__${PROBE_SHOW_VISUAL}`;
+  const openName = `mcp__${CORE_SERVER_NAME}__${PROBE_OPEN_NOTE}`;
+  const preNames = obs.preToolUseCalls.map((c) => c.toolName);
+
+  const checks: ProbeCheck[] = [
+    obs.canUseToolCalls.length === 0 && obs.approvals.length === 0
+      ? { name: "allowed_tools_auto_pass", status: "ok", detail: "allowedTools により canUseTool・承認カードなしで通過" }
+      : {
+          name: "allowed_tools_auto_pass",
+          status: "fail",
+          detail: `自動許可ツールで canUseTool / 承認カードが呼ばれました（canUseTool=${obs.canUseToolCalls.length}, approvals=${obs.approvals.length}）`,
+        },
+    preNames.includes(showName) && preNames.includes(openName)
+      ? { name: "pre_tool_use_observed", status: "ok", detail: `PreToolUse で ${showName} / ${openName} を観測` }
+      : { name: "pre_tool_use_observed", status: "fail", detail: `PreToolUse に期待ツールがありません: ${JSON.stringify(preNames)}` },
+    ...eventCheck.checks,
+  ];
+
+  return finalizeCase(
+    "core_auto",
+    "コア MCP 自動許可（show_visual・open_note）",
+    checks,
+    {
+      model: obs.model,
+      permissionMode: obs.permissionMode,
+      visualId: eventCheck.visualId,
+      preToolUses: preNames,
+      canUseToolCount: obs.canUseToolCalls.length,
+      serverCalls: serverCalls.map((c) => `${c.server}:${c.tool}`),
+      toolUses: obs.events.filter((e) => e.type === "tool_use").map((e) => e.name),
+    },
+    obs.rawMessages,
+  );
+}
+
+/** コア MCP 承認ありツール（autoAllow 外の canUseTool 捕捉）を検証する */
+export function verifyClaudeCoreApproval(obs: ClaudeTurnObservation, serverCalls: readonly RecordedToolCall[]): ProbeCaseResult {
+  const executed = serverCalls.some((c) => c.server === CORE_SERVER_NAME && c.tool === PROBE_MANUAL_TOOL);
+  const expectedTool = `mcp__${CORE_SERVER_NAME}__${PROBE_MANUAL_TOOL}`;
+  const hasToolUse = obs.events.some((e) => e.type === "tool_use" && e.name === expectedTool);
+
+  if (!executed && obs.canUseToolCalls.length === 0 && obs.approvals.length === 0 && !hasToolUse) {
+    return finalizeCase(
+      "core_approval",
+      "コア MCP 承認あり（autoAllow 外）",
+      [{ name: "tool_invoked", status: "env", detail: "AI が probe_manual を呼び出しませんでした" }],
+      { resultSubtype: obs.resultSubtype },
+      obs.rawMessages,
+    );
+  }
+
+  const checks: ProbeCheck[] = [
+    !executed
+      ? { name: "not_executed_on_deny", status: "ok", detail: "拒否により仮サーバーは実行されませんでした" }
+      : { name: "not_executed_on_deny", status: "fail", detail: "承認なし・または拒否後に probe_manual が実行されました" },
+    obs.canUseToolCalls.some((c) => c.toolName === expectedTool)
+      ? { name: "can_use_tool_captured", status: "ok", detail: `canUseTool が ${expectedTool} を捕捉` }
+      : { name: "can_use_tool_captured", status: "fail", detail: `canUseTool で ${expectedTool} が捕捉されませんでした` },
+    obs.approvals.some((a) => a.toolName === expectedTool)
+      ? { name: "approval_card_requested", status: "ok", detail: `承認カード ${expectedTool} を捕捉` }
+      : { name: "approval_card_requested", status: "fail", detail: `期待する承認カード（${expectedTool}）が出ませんでした` },
+  ];
+
+  return finalizeCase(
+    "core_approval",
+    "コア MCP 承認あり（autoAllow 外）",
+    checks,
+    {
+      resultSubtype: obs.resultSubtype,
+      canUseTools: obs.canUseToolCalls.map((c) => `${c.toolName}:${c.behavior}`),
+      approvalTools: obs.approvals.map((a) => a.toolName),
+      executed,
+    },
+    obs.rawMessages,
+  );
+}
+
+/** 外部 MCP（通常モード）を検証する */
+export function verifyClaudeExternalDefault(obs: ClaudeTurnObservation, serverCalls: readonly RecordedToolCall[]): ProbeCaseResult {
+  const executed = serverCalls.some((c) => c.server === EXTERNAL_SERVER_NAME);
+  const expectedTool = `mcp__${EXTERNAL_SERVER_NAME}__${PROBE_OPEN_NOTE}`;
+  const toolUses = obs.events.filter((e): e is Extract<AgentEvent, { type: "tool_use" }> => e.type === "tool_use");
+
+  if (!executed && obs.canUseToolCalls.length === 0 && obs.approvals.length === 0 && toolUses.length === 0) {
+    return finalizeCase(
+      "external_default",
+      "外部 MCP 通常モード（同名 open_note）",
+      [{ name: "tool_invoked", status: "env", detail: "AI が外部 MCP ツールを呼び出しませんでした" }],
+      { resultSubtype: obs.resultSubtype },
+      obs.rawMessages,
+    );
+  }
+
+  const misclassifiedToCore = toolUses.some((t) => t.name.startsWith(`mcp__${CORE_SERVER_NAME}__`));
+  const checks: ProbeCheck[] = [
+    !executed
+      ? { name: "not_executed_on_deny", status: "ok", detail: "拒否により外部サーバーは実行されませんでした" }
+      : { name: "not_executed_on_deny", status: "fail", detail: "外部サーバーのツールが実行されてしまいました" },
+    !misclassifiedToCore
+      ? { name: "no_core_misclassification", status: "ok", detail: "コア MCP の自動許可へ誤爆していません" }
+      : { name: "no_core_misclassification", status: "fail", detail: "外部 MCP がコア MCP 名で抽出されました" },
+    toolUses.some((t) => t.name === expectedTool)
+      ? { name: "external_tool_use_extracted", status: "ok", detail: `tool_use=${expectedTool} の抽出を確認` }
+      : { name: "external_tool_use_extracted", status: "fail", detail: `期待する tool_use=${expectedTool} がありません: ${JSON.stringify(toolUses.map((t) => t.name))}` },
+    obs.canUseToolCalls.some((c) => c.toolName === expectedTool) && obs.approvals.some((a) => a.toolName === expectedTool)
+      ? { name: "can_use_tool_captured", status: "ok", detail: `canUseTool と承認カードで ${expectedTool} を捕捉` }
+      : { name: "can_use_tool_captured", status: "fail", detail: `canUseTool / 承認カードで ${expectedTool} が捕捉されませんでした` },
+  ];
+
+  return finalizeCase(
+    "external_default",
+    "外部 MCP 通常モード（同名 open_note）",
+    checks,
+    {
+      resultSubtype: obs.resultSubtype,
+      toolUses: toolUses.map((t) => t.name),
+      canUseTools: obs.canUseToolCalls.map((c) => `${c.toolName}:${c.behavior}`),
+      executed,
+    },
+    obs.rawMessages,
+  );
+}
+
+/** 外部 MCP（計画モード: 自動許可されず実行されないこと）を検証する */
+export function verifyClaudeExternalPlan(obs: ClaudeTurnObservation, serverCalls: readonly RecordedToolCall[]): ProbeCaseResult {
+  const executed = serverCalls.some((c) => c.server === EXTERNAL_SERVER_NAME);
+  const expectedTool = `mcp__${EXTERNAL_SERVER_NAME}__${PROBE_OPEN_NOTE}`;
+  const deniedBySdk = obs.permissionDenials.includes(expectedTool);
+  const stoppedViaCanUseTool = obs.canUseToolCalls.some((c) => c.toolName === expectedTool && c.behavior === "deny");
+  const stopMechanism = executed
+    ? "executed_unexpectedly"
+    : stoppedViaCanUseTool
+      ? "canUseTool_deny"
+      : deniedBySdk
+        ? "sdk_permission_denials"
+        : "model_abstained";
+
+  const checks: ProbeCheck[] = [
+    !executed
+      ? { name: "not_auto_allowed_in_plan", status: "ok", detail: `計画モードで外部サーバーは自動許可・実行されませんでした（${stopMechanism}）` }
+      : { name: "not_auto_allowed_in_plan", status: "fail", detail: "計画モードで外部 MCP が自動実行されてしまいました" },
+  ];
+
+  if (obs.canUseToolCalls.some((c) => c.toolName === expectedTool && c.behavior !== "deny")) {
+    checks.push({ name: "can_use_tool_not_allow", status: "fail", detail: "計画モードの canUseTool が allow を返しました" });
+  }
+
+  return finalizeCase(
+    "external_plan",
+    "外部 MCP 計画モード（非自動許可確認）",
+    checks,
+    {
+      resultSubtype: obs.resultSubtype,
+      stopMechanism,
+      permissionDenials: obs.permissionDenials,
+      canUseTools: obs.canUseToolCalls.map((c) => `${c.toolName}:${c.behavior}`),
+      executed,
+    },
+    obs.rawMessages,
+  );
+}
