@@ -5,7 +5,7 @@ import type { ProviderAuth } from "./keys";
 import type { ProviderCliStatus, SlashCommandOption, EffortDefault, ModelOption } from "@shared/ai/types";
 import type { ProviderUsage, SpendingNote } from "@shared/ai/usage";
 import type { ApprovalKind, ApprovalReply, RememberScope } from "@shared/ai/approvals";
-import type { AgentEvent, CommandOutput, SubagentInfo, ApiRetryInfo, BackgroundState } from "@shared/ai/turnEvents";
+import type { AgentEvent, CommandOutput, SubagentInfo, ApiRetryInfo, BackgroundState, TodoUpdate } from "@shared/ai/turnEvents";
 import type { McpServerStatus } from "@shared/ai/mcpStatus";
 import type { EffortLevel, PermissionMode, ProviderId } from "@shared/settings/types";
 
@@ -33,6 +33,8 @@ export interface AgentProvider {
   models?(): Promise<ModelOption[]>;
   /** チャット欄の / で出すコマンド（scope が作業場所の設定を読むとするときだけ、cwd のプロジェクトのコマンド・スキルも含む） */
   commands?(cwd: string, scope: CommandsScope): Promise<SlashCommandOption[]>;
+  /** モデルを呼ばず、指示に文脈を添えずに送る CLI のコマンドか（添付のない指示だけに使う） */
+  isLocalCommand?(prompt: string): boolean;
   /**
    * ツールを使わずに 1 回だけ聞いて、答えの文を返す（チャットの名前・ノートの要約と AI の整理。チャットの記録には残さない。ask.ts）。
    * model: 軽い問い合わせは light（既定）、文を書き直すなど質が要るものは standard
@@ -388,6 +390,8 @@ export interface ProviderCallbacks {
   preCompactSent?(uuid: string): void;
   /** 圧縮前指示の合図のあと、裏の作業の終わりだけを待って止まったので、圧縮を走らせる発言（preCompact.nudge）を足した（記録はコアが残す） */
   preCompactNudged?(uuid: string): void;
+  /** AI が知らせた ToDo 一覧（Claude Code 以外の AI。コアが重ね・重複排除して todo_snapshot として記録に残す） */
+  todos?(update: TodoUpdate): void;
 }
 
 export interface ProviderTurnResult {

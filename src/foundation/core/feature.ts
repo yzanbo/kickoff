@@ -11,7 +11,7 @@ import type { AiToolGroup } from "@/foundation/core/aiTools/tool";
 export type FeatureName =
   | "settings" | "palette" | "trash" | "projects" | "groups" | "ai" | "chat" | "guard" | "attachments" | "snippets" | "compact" | "subagents"
   | "childChats" | "visuals" | "remoteImages" | "providerSwitch" | "workplaceMove" | "queue" | "projectTrust" | "userView" | "notifications"
-  | "files" | "git" | "worktrees" | "github" | "docker" | "database" | "notes" | "tasks" | "terminal" | "browser" | "ports" | "voice"
+  | "files" | "aiConfig" | "git" | "worktrees" | "github" | "docker" | "database" | "notes" | "tasks" | "terminal" | "browser" | "ports" | "voice"
   | "meetingRecording" | "devices" | "diagnostics";
 
 export interface CoreFeature<Api = unknown> {

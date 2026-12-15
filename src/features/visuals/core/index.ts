@@ -13,6 +13,6 @@ const visualFrame = framePage(VISUAL_FRAME_CSP, VISUAL_FRAME_SHELL);
 
 /** 図: AI が返答に図を描くツールとシステムプロンプトの節、図を入れる枠のページ（認証の外） */
 export function createVisuals(deps: { chat: Pick<ChatApi, "store" | "addTurnContributor"> }): CoreFeature<null> {
-  deps.chat.addTurnContributor(visualTurnParts());
+  deps.chat.addTurnContributor(visualTurnParts(deps.chat.store));
   return { name: "visuals", api: null, aiTools: [visualToolGroup(deps.chat.store)], pages: { "/visual-frame": visualFrame } };
 }

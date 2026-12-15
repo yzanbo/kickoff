@@ -1,6 +1,7 @@
 // ACP の CLI ごとの違い（cursor/・gemini/ が決める。宣言だけ）
 import type { ApprovalContext } from "@/features/ai/core/permissionMode";
-import type { ProviderTurnParams } from "@/features/ai/core/providers/types";
+import type { TodoSnapshotItem, TodoUpdate } from "@shared/ai/turnEvents";
+import type { ProviderCallbacks, ProviderTurnParams } from "@/features/ai/core/providers/types";
 import type { ProviderId } from "@shared/settings/types";
 import type { UpdatableCli } from "@shared/ai/cliUpdates";
 import type { SessionResponse, ToolCall } from "./protocol";
@@ -17,6 +18,14 @@ export interface AcpLogin {
   notLoggedIn: string;
   /** session/new の答えから、プランの名前（読めなければ null） */
   planOf?(session: SessionResponse): string | null;
+}
+
+/** CLI 独自の知らせ（cursor/update_todos など）を受けるときの文脈 */
+export interface AcpNotificationContext {
+  sessionId: string | null;
+  loading: boolean;
+  emitTodos(update: TodoUpdate, toolCallId?: string): void;
+  cb: ProviderCallbacks;
 }
 
 /** CLI ごとの違い（cursor/・gemini/ が決める） */
@@ -54,6 +63,8 @@ export interface AcpAgentSpec {
    * 省けば預かって、いまの指示が終わってから送る
    */
   steer?: boolean;
+  /** 文脈を添えずに送るコマンドと、モデルを呼ばずに処理できる最初の CLI バージョン */
+  localCommands?: ReadonlyMap<string, string>;
   /** システムプロンプトに足す文を、標準の systemPrompt の代わりに渡す CLI 独自の _meta（新しい会話と続きの両方で渡す） */
   systemPromptMeta?(text: string): Record<string, unknown>;
   /** 続ける会話がもうないと答えた失敗か（session/resume・session/load の失敗。AI を替えて続ける・作業場所を移すの戻り道が新しい会話に替える） */
@@ -62,6 +73,10 @@ export interface AcpAgentSpec {
   subagentOf?(call: ToolCall): AcpSubagentCall | null;
   /** 計画モードで書いた計画の文書か（あれば、計画モードの作業の終わりに ExitPlanMode の形で出す。違えば null。cwd は作業フォルダ） */
   planFileOf?(call: ToolCall, cwd: string): AcpPlanFile | null;
+  /** ツールの呼び出しから ToDo 一覧を拾う（違えば null） */
+  todosOf?(call: ToolCall): TodoSnapshotItem[] | null;
+  /** CLI 独自の知らせ（session/update 以外で答えが要らないもの）を受ける */
+  notification?(method: string, params: unknown, ctx: AcpNotificationContext): void;
   /**
    * CLI に利用者が保存した、許可を聞かずに動かす規則があれば始めない理由（なければ null）。CLI が権限の頼みを出さずに動かす呼び出しは
    * Kickoff の守りを通らないため、Claude・Codex で守りが効かないときと同じく始めない。起動のたびに読む

@@ -1,6 +1,7 @@
 import { effortWithin } from "@shared/ai/effort";
 import { errorMessage } from "@shared/foundation/errors";
 import { isNetworkError } from "@shared/ai/networkErrors";
+import { todoStatusOf } from "@shared/ai/todoStatus";
 import { createStopper, failureFlags, type Stopper } from "@/features/ai/core/providers/shared/turnLifecycle";
 import { setCompacting, tellFailedNotice } from "@/features/ai/core/providers/shared/events";
 import type { ProviderCallbacks, ProviderTurnParams, ProviderTurnResult } from "@/features/ai/core/providers/types";
@@ -15,7 +16,12 @@ export interface TurnDeps {
   clientFactory: CopilotClientFactory;
   /** ランタイムに渡す環境変数の元（process.env） */
   baseEnv: Record<string, string | undefined>;
+  /** ターン終了前に readSqlTodos の完了を待つ上限（既定 2000ms。テストから差し替え可能） */
+  todoDrainTimeoutMs?: number;
 }
+
+/** ターン終了前に読みかけの SQL ToDo を待つ最大時間 */
+const TODO_DRAIN_TIMEOUT_MS = 2000;
 
 /** 手を空けたときの結果 */
 export function turnResult(state: EventState, sessionId: string, aborted: boolean): ProviderTurnResult {
@@ -72,6 +78,15 @@ export async function runCopilotTurn(deps: TurnDeps, params: ProviderTurnParams,
   let compacts = 0;
   let finish!: (aborted: boolean) => void;
   const done = new Promise<boolean>((resolve) => (finish = resolve));
+  let unsubscribe: (() => void) | null = null;
+  let ended = false;
+  const stopTodos = () => {
+    ended = true;
+    unsubscribe?.();
+    unsubscribe = null;
+  };
+  let todoDirty = false;
+  let todoRunning: Promise<void> | null = null;
 
   // 止めたら abort。手が空かなければ（session.idle が来なければ）、待ったあとに中断で返す
   let stopper: Stopper | null = null;
@@ -84,9 +99,44 @@ export async function runCopilotTurn(deps: TurnDeps, params: ProviderTurnParams,
     const config = sessionConfig(params, cb, signal, effort);
     session = sessionId ? await client.resumeSession(sessionId, config) : await client.createSession(config);
     sessionId = session.sessionId;
-    session.on((event) => {
+    state.sessionId = sessionId;
+    const activeSession = session;
+    const activeId = sessionId;
+    const scheduleTodoRead = () => {
+      if (ended || signal.aborted) return;
+      todoDirty = true;
+      if (todoRunning) return;
+      todoRunning = (async () => {
+        while (todoDirty && !ended && !signal.aborted) {
+          todoDirty = false;
+          const gen = ++state.todoGen;
+          const rows = await activeSession.readSqlTodos().catch(() => []);
+          if (ended || signal.aborted || state.todoGen !== gen || rows.length === 0) continue;
+          cb.todos?.({
+            session_id: activeId,
+            items: rows.map((r) => {
+              const description = typeof r.description === "string" ? r.description.trim() : "";
+              return {
+                id: typeof r.id === "string" && r.id ? r.id : null,
+                content: String(r.title ?? ""),
+                status: todoStatusOf(r.status),
+                ...(description ? { description } : {}),
+              };
+            }),
+            merge: false,
+          });
+        }
+      })().finally(() => {
+        todoRunning = null;
+      });
+    };
+    unsubscribe = session.on((event) => {
       if (event.type === "user.message" || event.type === "assistant.turn_start" || event.type === "session.error") started = true;
       if (event.type === "session.compaction_complete" && event.data.success) compacts++;
+      if (event.type === "session.todos_changed") {
+        // Copilot の SQL 表はサブエージェントも書き換えるため agentId に関わらず読み直す（空・失敗では前の一覧を残し、連続通知は畳み込む）
+        scheduleTodoRead();
+      }
       // 1 件の処理に名前を付けて詰まりの見張りに知らせる（system/stallWatch.ts）
       const start = syncStart();
       handleEvent(event, cb, state);
@@ -121,11 +171,34 @@ export async function runCopilotTurn(deps: TurnDeps, params: ProviderTurnParams,
       stopTask: async () => {},
     });
     const aborted = (await done) || signal.aborted;
+    if (!aborted && todoRunning) {
+      let onAbort!: () => void;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        const timeoutMs = deps.todoDrainTimeoutMs ?? TODO_DRAIN_TIMEOUT_MS;
+        await Promise.race([
+          todoRunning,
+          new Promise<void>((resolve) => {
+            onAbort = resolve;
+            if (signal.aborted) resolve();
+            else {
+              signal.addEventListener("abort", onAbort, { once: true });
+              timer = setTimeout(resolve, timeoutMs);
+            }
+          }),
+        ]);
+      } finally {
+        clearTimeout(timer);
+        signal.removeEventListener("abort", onAbort);
+      }
+    }
+    stopTodos();
     return turnResult(state, sessionId, aborted);
   } catch (e) {
     const message = errorMessage(e);
     return { status: signal.aborted ? "cancelled" : "failed", sessionId, error: message, ...(isNetworkError(message) ? { network: true } : {}) };
   } finally {
+    stopTodos();
     stopper?.dispose();
     cb.control?.(null);
     if (state.compacting) cb.compacting?.(false);

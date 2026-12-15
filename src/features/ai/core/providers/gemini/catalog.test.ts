@@ -53,6 +53,20 @@ test("Gemini（agy）の実行: 深さ・モデルを決めていなければ設
   assert.equal(agent.requests.filter((r) => r.method === "session/set_config_option").length, 0);
 });
 
+test("Gemini（agy）の /usage: 対応する CLI にはコマンドだけを送り、古い CLI ではモデルに送る前に止める", async () => {
+  for (const version of ["1.5.31", "1.5.30"]) {
+    const agent = agyAgent();
+    agent.handle("initialize", () => ({ protocolVersion: 1, agentInfo: { name: "agy", version } }));
+    const provider = geminiProvider({ spawn: agent.spawn });
+    assert.equal(provider.isLocalCommand?.(" /usage "), true);
+    assert.equal(provider.isLocalCommand?.("/usage の使い方"), false);
+    const result = await provider.run(agyParams({ auth: { mode: "subscription", apiKey: null }, prompt: " /usage ", turnContext: "親チャットの説明" }), recorder().cb, new AbortController().signal);
+    const supported = version === "1.5.31";
+    assert.equal(result.status, supported ? "completed" : "failed");
+    assert.deepEqual(promptsOf(agent).map((r) => r.params.prompt), supported ? [[{ type: "text", text: "/usage" }]] : []);
+  }
+});
+
 test("Gemini（agy）の手での圧縮: /compact の文だけを送り（作業ごとの文脈を付けない）、空の返答で終わったら Kickoff が「圧縮しました」の記録を出す", async () => {
   const agent = agyAgent({ sessionCapabilities: { resume: {} } });
   agent.handle("session/resume", (p, s) => {

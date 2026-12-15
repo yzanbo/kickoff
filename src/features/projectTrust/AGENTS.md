@@ -4,9 +4,9 @@
 
 ## 地図
 - `@shared/projectTrust/`: 型 `types.ts`・信頼の確かめと始めさせない理由と止める MCP `found.ts`（`trustConfirmOf`・`startHoldOf`・`stoppedMcpsOf`）・その文 `confirm.ts`・MCP のピルの行 `mcpRows.ts`・ルート `contract.ts`・SSE `events.ts`
-- `core/scan.ts`（置き場を読む）・`core/parse.ts`（3 つの CLI の設定の形）・`core/db/trust.ts`（表 `project_trust`・`project_trust_mcps`）・`core/service.ts`（見つける・決める・答える・忘れる）・`core/routes.ts`
-- 実行の門 `core/gate.ts`（chat の `provideTrustGate`）・実行に足すもの `core/turnParts.ts`（止める MCP・MCP の様子。門を通らずに始めた作業は失敗で止める）・作業の MCP の様子 `core/chatMcps.ts`
-- `ui/useTrustGate.tsx`（信頼の確かめと送れない理由）・`ui/TrustConfirm.tsx`・`ui/FoundDetails.tsx`・MCP のピル `ui/McpPill.tsx`・`ui/McpDialog.tsx`・店 `ui/trustStores.ts`・設定の節 `ui/settings/`。スマホは `mobile/src/chat/TrustConfirm.tsx`
+- `core/scan.ts`（置き場を読む）・`core/parse.ts`（3 つの CLI の設定。`core/index.ts` から `scanWorkplace`・`parseConfig`・`trustStateOf` を公開）・`core/db/trust.ts`（表 `project_trust`・`project_trust_mcps`）・`core/service.ts`・`core/routes.ts`
+- 実行の門 `core/gate.ts`（`provideTrustGate`）・実行に足すもの `core/turnParts.ts`（門を通らず始めた作業は失敗で止める）・作業の MCP の様子 `core/chatMcps.ts`
+- `ui/useTrustGate.tsx`・`ui/TrustConfirm.tsx`・`ui/FoundDetails.tsx`（ファイルを開く登録先 `ui/trustFileOpener.ts`）・`ui/McpPill.tsx`・`ui/McpDialog.tsx`・`ui/trustStores.ts`・`ui/settings/`。スマホは `mobile/src/chat/TrustConfirm.tsx`
 
 ## 決まり
 - 聞くきっかけは置き場（`CONFIG_PLACES`: `.claude`・`.mcp.json`・`.codex`・`.agents`）があるか。中身で決めない。ルートの CLAUDE.md・AGENTS.md・GEMINI.md だけなら聞かない。

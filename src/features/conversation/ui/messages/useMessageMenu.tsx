@@ -116,7 +116,7 @@ export function useQuoteMenu(extra?: ReactNode) {
       const selected = selectedIn(region, true);
       const block = quoteBlockAt(e.target, region);
       if (!selected && !block) return false;
-      menu.open(e, { source: { text: block?.text ?? "", noun: block?.noun ?? "", rich: false, eventId: null }, selected });
+      menu.open(e, { source: { text: block?.text ?? "", noun: block?.noun ?? "", rich: block?.rich ?? false, eventId: block?.eventId ?? null }, selected });
       return true;
     },
     element,

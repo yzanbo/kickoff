@@ -102,7 +102,7 @@ export function TrustSection() {
         <SettingsMark id={TRUST_FOUND_ITEM_NAME.id}>
           <Field as="div" label={TRUST_FOUND_ITEM_NAME.label} help="設定ファイルを読んで並べているだけで、何も動かしていません。">
             <span className="small">{found.places.length > 0 ? foundSummary(found) : "AI の設定の置き場はありません"}</span>
-            <FoundDetails found={found} />
+            <FoundDetails found={found} projectId={project.id} worktree={null} fromDialog />
           </Field>
         </SettingsMark>
       </div>

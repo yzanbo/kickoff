@@ -10,9 +10,19 @@
   .todo-row {
     display: flex;
     align-items: flex-start;
-    gap: 10px;
+    gap: 8px;
     padding: 6px 10px;
+    border-radius: var(--radius-sm);
     font-size: var(--fs-13);
+  }
+
+  .todo-row:hover {
+    background: var(--fill-hover);
+  }
+
+  .todo-text {
+    flex: 1;
+    min-width: 0;
   }
 
   .todo-icon {
@@ -32,6 +42,66 @@
   .todo-completed .todo-text {
     color: var(--muted);
     text-decoration: line-through;
+  }
+
+  .todo-failed .todo-icon,
+  .todo-warn,
+  .todo-warn-icon,
+  .todo-section-warn {
+    color: var(--warn);
+  }
+
+  .todo-cancelled .todo-icon {
+    color: var(--muted);
+  }
+
+  .todo-cancelled .todo-text {
+    color: var(--muted);
+    text-decoration: line-through;
+    opacity: 0.75;
+  }
+
+  .todo-manual-badge {
+    flex: none;
+    margin-top: 1px;
+    --tag-color: var(--muted);
+  }
+
+  .todo-row-actions {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    max-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    opacity: 0;
+  }
+
+  .todo-row:hover .todo-row-actions,
+  .todo-row:focus-within .todo-row-actions {
+    max-width: 240px;
+    opacity: 1;
+  }
+
+  .todo-row-btn {
+    padding: 1px 6px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    font: inherit;
+    font-size: var(--fs-11);
+    color: var(--text);
+    background: var(--bg-elev);
+    cursor: pointer;
+  }
+
+  .todo-row-btn:hover:not(:disabled) {
+    background: var(--fill-hover);
+  }
+
+  .todo-row-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
   }
 
   /* 下に閉じたまとまりがあるときの「いまの作業」の小見出し */
@@ -134,6 +204,13 @@
     min-width: 0;
   }
 
+  .todo-warn {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 3px;
+  }
+
   .todo-chip.finished {
     color: var(--muted);
   }
@@ -156,5 +233,10 @@
     align-items: center;
     gap: 4px;
     font-size: var(--fs-12);
+  }
+
+  .todo-actions .link-button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
   }
 }

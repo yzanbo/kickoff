@@ -7,7 +7,7 @@ import { tempDir } from "@/foundation/core/testing/tempDir";
 import { recorder } from "@/features/ai/core/providers/testing/contract";
 import { agyAgent, agyParams, onPrompt, update } from "@/features/ai/core/providers/testing/acp";
 import { geminiProvider } from "./provider";
-import { agyPlanFileOf, agySubagentOf } from "./tools";
+import { agyPlanFileOf, agySubagentOf, agyTodosOf } from "./tools";
 
 /** agy 1.5.24 の invoke_subagent の呼び出し（確かめの記録の形） */
 const SUBAGENT_CALL = { toolCallId: "t-sub", kind: "other", title: "Run invoke_subagent", status: "in_progress", rawInput: { Prompt: "hello.txt を読んで中身を答えてください", Role: "File Reader", TypeName: "general", Workspace: "/w" } } as const;
@@ -93,4 +93,35 @@ test("Gemini（agy）の計画モード: 書いた計画の文書を、作業の
   const rec2 = recorder();
   await geminiProvider({ spawn: normal.spawn }).run(agyParams({ sandbox: null }), rec2.cb, new AbortController().signal);
   assert.equal(rec2.events.some((e) => e.type === "tool_use" && e.name === "ExitPlanMode"), false);
+});
+
+test("agy の ToDo（update_steps）: 5 つの状態を共通の形にして cb.todos へ渡し、tool_use 名は元のまま残す。サブエージェントの分は無視する", async () => {
+  const steps = [
+    { title: "読む", status: "done" },
+    { title: "直す", status: "in_progress" },
+    { title: "試す", status: "pending" },
+    { title: "壊れた", status: "failed" },
+    { title: "省く", status: "skipped" },
+  ];
+  assert.deepEqual(agyTodosOf({ toolCallId: "t", title: "Run update_steps", rawInput: { steps } }), [
+    { id: null, content: "読む", status: "completed" },
+    { id: null, content: "直す", status: "in_progress" },
+    { id: null, content: "試す", status: "pending" },
+    { id: null, content: "壊れた", status: "failed" },
+    { id: null, content: "省く", status: "cancelled" },
+  ]);
+  assert.equal(agyTodosOf({ toolCallId: "t", title: "ls", rawInput: {} }), null);
+
+  const agent = agyAgent();
+  onPrompt(agent, (s) => {
+    update(s, { sessionUpdate: "tool_call", toolCallId: "t-todo", kind: "other", title: "Run update_steps", status: "in_progress", rawInput: { steps } });
+    update(s, { sessionUpdate: "tool_call_update", toolCallId: "t-todo", status: "completed", rawInput: { steps } });
+    update(s, { sessionUpdate: "tool_call", toolCallId: "t-sub-todo", kind: "other", title: "Run update_steps", status: "completed", rawInput: { steps: [{ title: "子", status: "pending" }] } }, "ses-sub");
+  });
+  const rec = recorder();
+  await geminiProvider({ spawn: agent.spawn }).run(agyParams({ sandbox: null }), rec.cb, new AbortController().signal);
+  assert.equal(rec.todos.length, 1);
+  assert.equal(rec.todos[0].items.length, 5);
+  assert.equal(rec.events.some((e) => e.type === "tool_use" && e.name === "TodoWrite"), false);
+  assert.ok(rec.events.some((e) => e.type === "tool_use" && e.name === "Run update_steps"));
 });

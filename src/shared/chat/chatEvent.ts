@@ -3,7 +3,12 @@ import type { ApprovalDecision } from "./approvalTypes";
 import type { ApprovalKind } from "@shared/ai/approvals";
 import type { Attachment, ChatStatus } from "./types";
 import type { ProviderId } from "@shared/settings/types";
-import type { AgentEvent } from "@shared/ai/turnEvents";
+import type { AgentEvent, TodoSnapshotItem } from "@shared/ai/turnEvents";
+import type { VisualEventData } from "./visualEvent";
+
+/** 利用者が手で ToDo のできなかった項目に付けた印: done = できたにする / hidden = 隠す / reverted = 戻す */
+export const TODO_RESOLUTIONS = ["done", "hidden", "reverted"] as const;
+export type TodoResolution = (typeof TODO_RESOLUTIONS)[number];
 
 /** 作業の終わり方（作業中を除いた状態） */
 export type TurnEndStatus = Exclude<ChatStatus, "running">;
@@ -11,6 +16,7 @@ export type TurnEndStatus = Exclude<ChatStatus, "running">;
 /** 記録の中身（type ごとに形が決まる）。AI の実行が出す記録（AgentEvent）と、コアが作る記録の合併 */
 export type ChatEventData =
   | AgentEvent
+  | VisualEventData
   /**
    * message_uuid: AI に渡した発言の ID（ファイルの控えを、この発言で始めた作業として探す目印）。
    * handover: この発言に添えて渡した、届いていなかったサブエージェントの報告（一覧の行のキー）。
@@ -64,6 +70,8 @@ export type ChatEventData =
       session_id?: string;
       message_id?: string;
       network?: boolean;
+      /** モデルを呼ばないコマンドの終わり（保留している文脈は届いていない） */
+      local_command?: true;
       usage_limit?: { resets_at: string | null };
     }
   | { type: "error"; message: string }
@@ -125,7 +133,11 @@ export type ChatEventData =
        */
       handoff_context?: string;
       handoff_attachments?: Attachment[];
-    };
+    }
+  /** Claude Code 以外の AI が知らせた ToDo の一覧の写し（コアが merge を重ね、直前と中身が変わったときだけ残す） */
+  | { type: "todo_snapshot"; session_id: string; items: TodoSnapshotItem[]; explanation?: string }
+  /** 利用者が手で付けた ToDo の印（できたにする・隠す・戻す）。session_id はできなかったになった会話（なければ null） */
+  | { type: "todo_resolution"; session_id: string | null; item_id: string | null; content: string; resolution: TodoResolution };
 
 /**
  * 作業場所（チャットの、ある時点の）。project_id: どのプロジェクトか / worktree_path: ワークツリーのフォルダ（本体なら null）/

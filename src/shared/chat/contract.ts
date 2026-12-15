@@ -1,5 +1,6 @@
 // チャットの取り決め（チャットの資源・実行・送信待ち・承認と質問）。ルートは src/features/chat/core/routes/（アーカイブの整理は @shared/trash/contract.ts）
 import { empty, route, type Contract } from "@shared/foundation/contract";
+import type { ChatEventOf, TodoResolution } from "./chatEvent";
 import type { Approval, ApprovalDecisionBody } from "./approvalTypes";
 import type { ChatDetail, ChatDetailQuery, ChatEventPage, ChatEventsQuery, ChatTexts, ChatTranscript } from "./detail";
 import type { FileRestorePlan } from "./fileRestore";
@@ -10,6 +11,14 @@ import type { Chat, ChatOptionsPatch, ChatPatch, FeedItem, GitHubLink, SearchHit
 
 /** チャットの一覧の絞り込み（archived=1 でアーカイブ済みだけ。limit を省けばすべて。並びは最後に動いた順） */
 type ChatListQuery = { archived?: "0" | "1"; limit?: number };
+
+/** 手で付けた ToDo の印の 1 件（POST /api/chats/:chatId/todo-resolutions） */
+export interface TodoResolutionInput {
+  session_id: string | null;
+  item_id: string | null;
+  content: string;
+  resolution: TodoResolution;
+}
 
 export const chatContract = {
   /** プロジェクトのチャット（絞り込みは全プロジェクトの一覧と同じ） */
@@ -46,6 +55,8 @@ export const chatContract = {
   "GET /api/chat-settings": route<never, { read_timing: ReadTiming }>({ access: "device" }),
   /** 削除 = Kickoff のゴミ箱へ（子孫・記録・会話記録・添付ごと。作業中のものがあれば 409）。入れたゴミ箱の ID（@shared/trash の TrashedResult と同じ形） */
   "DELETE /api/chats/:chatId": route<never, { trash_id: string }>(),
+  /** ToDo に手で印を付ける（できたにする・隠す・戻す。作業中は 409） */
+  "POST /api/chats/:chatId/todo-resolutions": route<{ items: TodoResolutionInput[] }, ChatEventOf<"todo_resolution">[]>(),
 } as const satisfies Contract;
 
 export const approvalContract = {

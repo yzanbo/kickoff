@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import { randomUUID } from "node:crypto";
+import { compareVersions } from "@shared/ai/cliUpdates";
 import { errorMessage } from "@shared/foundation/errors";
 import { tellFailedNotice } from "@/features/ai/core/providers/shared/events";
 import { createStopper, failureFlags, type Stopper } from "@/features/ai/core/providers/shared/turnLifecycle";
@@ -12,7 +13,7 @@ import { answerPermission, isRejection } from "./permissions";
 import { promptLoop } from "./prompting";
 import type { RequestPermissionRequest, SessionConfigOption, SessionNotification, SessionResponse, SetConfigOptionResponse, StopReason } from "./protocol";
 import { createUpdateState, flushText, foreignUpdate, sessionUpdate } from "./updates";
-import { emitPlan, endSubagents } from "./delegation";
+import { emitOrQueueTodos, emitPlan, endSubagents } from "./delegation";
 import type { AcpCatalog } from "./catalog";
 import type { AcpLoginWatch } from "./auth";
 import { manualCompaction } from "./compact";
@@ -76,7 +77,7 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
   const tools = params.tools ?? [];
   const state = createUpdateState(
     tools.map((t) => t.name),
-    { subagentOf: deps.spec.subagentOf, planFileOf: deps.spec.planFileOf, cwd: params.cwd },
+    { subagentOf: deps.spec.subagentOf, planFileOf: deps.spec.planFileOf, todosOf: deps.spec.todosOf, cwd: params.cwd },
   );
   const denials: string[] = [];
   let sessionId: string | null = params.resumeSessionId;
@@ -91,7 +92,10 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
   const remembered = deps.spec.allowOnceOnly ? new Set<string>() : null;
 
   const onNotification = (method: string, raw: unknown) => {
-    if (method !== "session/update") return;
+    if (method !== "session/update") {
+      deps.spec.notification?.(method, raw, { sessionId, loading, emitTodos: (u, toolCallId) => emitOrQueueTodos(state, cb, u, toolCallId), cb });
+      return;
+    }
     const p = raw as SessionNotification;
     // ほかの会話（CLI がサブエージェントに開いた会話）のツールは、起動したサブエージェントの下に出す
     if (sessionId && p.sessionId !== sessionId) {
@@ -144,6 +148,11 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
     const opened = await openAgent(deps, { env, cwd: params.cwd, params, onNotification, onServerRequest, onClosed: (reason) => (closedReason = reason) });
     rpc = opened.rpc;
     const caps = opened.init.agentCapabilities;
+    const command = params.prompt.trim();
+    const commandVersion = !params.compact && !params.images?.length ? deps.spec.localCommands?.get(command) : undefined;
+    if (commandVersion && compareVersions(opened.init.agentInfo?.version ?? "0", commandVersion) < 0) {
+      throw new Error(`${command} を使うには ${deps.spec.label} の CLI を ${commandVersion} 以降に更新してください`);
+    }
     const base = sessionRequest(params, caps, deps.spec.systemPromptMeta);
     let fresh = !sessionId;
     let session: SessionResponse;
@@ -162,6 +171,7 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
     }
     if (!sessionId) throw new Error(`${deps.spec.label} がセッションの ID を返しませんでした`);
     const id: string = sessionId;
+    state.sessionId = id;
     // 会話を開けたので、サブスクならログインしている（状態の覚えを、聞き直さずに直す）
     deps.login?.opened(session, params);
     if (session.configOptions && session.configOptions.length > 0) currentOptions = session.configOptions;
@@ -195,12 +205,13 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
         state.rejected.clear();
       }, takeDenials: () => denials.splice(0) });
     loop = prompts;
-    cb.control?.({ tell: (text) => prompts.tell(text), stopTask: async () => {} });
+    if (!commandVersion) cb.control?.({ tell: (text) => prompts.tell(text), stopTask: async () => {} });
     // システムプロンプトを受ける項目（標準の systemPrompt・CLI 独自の _meta）がなければ、新しい会話の最初の指示の頭に添える
     const takesSystemPrompt = Boolean(caps?.sessionCapabilities?.systemPrompt || deps.spec.systemPromptMeta);
     // 画像を指示と一緒に受け取れるエージェントには中身を渡す（受け取れなければ、指示に書き添えたパスを読む）
     const images = caps?.promptCapabilities?.image && !compaction ? await inlineImages(params.images ?? []) : [];
-    let stop: StopReason = await prompts.run(compaction?.blocks ?? promptBlocks(params, { withSystemPrompt: fresh && !takesSystemPrompt, images }));
+    const blocks = commandVersion ? [{ type: "text" as const, text: command }] : promptBlocks(params, { withSystemPrompt: fresh && !takesSystemPrompt, images });
+    let stop: StopReason = await prompts.run(compaction?.blocks ?? blocks);
     if (turnSignal.aborted) stop = "cancelled";
     compaction?.finish(stop, deps.catalog?.commandNames(params.cwd) ?? []);
     endSubagents(cb, state, stop);

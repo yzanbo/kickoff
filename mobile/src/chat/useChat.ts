@@ -8,9 +8,10 @@ import type { Approval } from "@shared/chat/approvalTypes";
 import type { ChatEvent } from "@shared/chat/chatEvent";
 import type { ChatLive } from "@shared/chat/chatLive";
 import type { Chat } from "@shared/chat/types";
+import type { BusEvent } from "@shared/foundation/contract";
 import { VIEWING_TTL_MS } from "@shared/notifications/types";
 import { streamingAppendOf, streamingEffectOf, type StreamingEffect } from "@shared/chat/streamingRules";
-import { applyEventToLog, lastEventId, mergeEvents } from "../lib/timeline";
+import { applyEventToLog, lastEventId, mergeAfterEvents, mergeEvents } from "../lib/timeline";
 import type { HostSession } from "../state/hostSession";
 
 const PAGE = 60;
@@ -25,25 +26,32 @@ export function useChat(session: HostSession | null, chatId: number) {
   const [error, setError] = useState<string | null>(null);
   const eventsRef = useRef(events);
   eventsRef.current = events;
-  // 読み込みの最中に届いた、書いている途中の返答への知らせ（読み込み中でなければ null）。読めたら、詳細の書きかけの返答に順に当て直す
+  // 読み込みの最中に届いた、記録と書きかけの返答の知らせ（読み込み中でなければ null）。読めたあとに順に当て直して行き違いを防ぐ
   // （詳細の文に入っている分は chat_delta の offset で捨てる。返答の途中で開いても文の頭から出る）
   const streamingReplay = useRef<StreamingEffect[] | null>(null);
+  const eventReplay = useRef<BusEvent[] | null>(null);
 
   const load = useCallback(async () => {
     if (!session) return;
     streamingReplay.current = [];
+    eventReplay.current = [];
     try {
       const last = lastEventId(eventsRef.current);
       const detail = await session.client.api("GET /api/chats/:chatId", { params: { chatId }, query: last === null ? { limit: PAGE } : { after: last } });
+      const missedEvents = eventReplay.current ?? [];
+      eventReplay.current = null;
+      const replayOn = (base: ChatEvent[]) => missedEvents.reduce((acc, ev) => applyEventToLog(acc, chatId, ev), base);
       if (detail.after_missing) {
         // 巻き戻しで消えた記録のあとから読もうとした: 読み直す
         const fresh = await session.client.api("GET /api/chats/:chatId", { params: { chatId }, query: { limit: PAGE } });
-        setEvents(fresh.events);
+        setEvents(replayOn(fresh.events));
         setHasEarlier(fresh.has_earlier);
       } else if (last === null) {
-        setEvents(detail.events);
+        setEvents(replayOn(detail.events));
         setHasEarlier(detail.has_earlier);
-      } else setEvents((e) => mergeEvents(e, detail.events));
+      } else {
+        setEvents((e) => replayOn(mergeAfterEvents(e, detail.events, last)));
+      }
       // 書いている途中の返答は、詳細の書きかけの返答から始め、読み込みの最中に届いた知らせを当て直す
       const missed = streamingReplay.current ?? [];
       streamingReplay.current = null;
@@ -54,6 +62,7 @@ export function useChat(session: HostSession | null, chatId: number) {
       setError(null);
     } catch (e) {
       streamingReplay.current = null;
+      eventReplay.current = null;
       setError(e instanceof Error ? e.message : String(e));
     }
   }, [session, chatId]);
@@ -71,6 +80,7 @@ export function useChat(session: HostSession | null, chatId: number) {
     if (session.state.kind === "open") void load();
     const offOpen = session.onOpen(() => void load());
     const offEvent = session.onEvent((e) => {
+      eventReplay.current?.push(e);
       setEvents((current) => applyEventToLog(current, chatId, e));
       // 書いている途中の返答を足す・消す（パソコンと同じ決まり。サブエージェントの記録・お知らせなどでは消さない）
       const effect = streamingEffectOf(e);

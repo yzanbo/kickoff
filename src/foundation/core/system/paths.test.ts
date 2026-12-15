@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { test } from "vitest";
+import { onTestFinished, test, vi } from "vitest";
 import { expandHome, isInside, isInsideAnyLoose, realPathLoose, relativeApiPath, toApiPath } from "./paths";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 
@@ -43,6 +43,17 @@ test("realPathLoose: あるところまでリンクを解決し、まだない�
   assert.equal(realPathLoose(path.join(root, "link", "new", "file.md")), path.join(root, "real", "new", "file.md"));
   assert.equal(realPathLoose(path.join(root, "missing", "x")), path.join(root, "missing", "x"));
   assert.ok(path.isAbsolute(realPathLoose("relative/none")));
+
+  // 存在するが読めない親（EPERM 等）がある場合も、たどれる親から組み立てる
+  fs.mkdirSync(path.join(root, "real", "sub"));
+  const unresolvable = path.join(root, "link", "sub");
+  const origRealpathSync = fs.realpathSync;
+  const spy = vi.spyOn(fs, "realpathSync").mockImplementation((target, opts) => {
+    if (String(target) === unresolvable) throw Object.assign(new Error("EPERM"), { code: "EPERM" });
+    return origRealpathSync(target, opts);
+  });
+  onTestFinished(() => spy.mockRestore());
+  assert.equal(realPathLoose(path.join(unresolvable, "a.png")), path.join(root, "real", "sub", "a.png"));
 });
 
 test("toApiPath: OS の区切りを「/」にする（macOS の「/」はそのまま、Windows の「\\」は置き換える）", () => {

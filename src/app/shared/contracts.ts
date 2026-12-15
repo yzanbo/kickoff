@@ -1,4 +1,5 @@
 // 全部の機能の取り決めの値の表を並べたもの（純粋。型の合併は作らない。各機能の表は src/shared/<機能>/）
+import { aiConfigEvents } from "@shared/aiConfig/events";
 import { aiEvents } from "@shared/ai/events";
 import { chatEvents } from "@shared/chat/events";
 import { childChatEvents } from "@shared/childChats/events";
@@ -35,6 +36,7 @@ export const ALL_EVENT_TABLES = [
   remoteImageEvents,
   projectTrustEvents,
   notificationEvents,
+  aiConfigEvents,
   dockerEvents,
   worktreeEvents,
   githubEvents,

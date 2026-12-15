@@ -17,6 +17,7 @@ import { projectTrustContract } from "@shared/projectTrust/contract";
 import { userViewContract } from "@shared/userView/contract";
 import { notificationsContract } from "@shared/notifications/contract";
 import { filesContract } from "@shared/files/contract";
+import { aiConfigContract } from "@shared/aiConfig/contract";
 import { gitContract } from "@shared/git/contract";
 import { allDockerContract, dockerContract } from "@shared/docker/contract";
 import { allChangesContract, worktreeCleanupsContract, worktreePrsContract, worktreesContract } from "@shared/worktrees/contract";
@@ -56,6 +57,7 @@ export const ALL_CONTRACTS = {
   ...userViewContract,
   ...notificationsContract,
   ...filesContract,
+  ...aiConfigContract,
   ...gitContract,
   ...dockerContract,
   ...allDockerContract,

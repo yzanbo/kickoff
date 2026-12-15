@@ -3,6 +3,7 @@
 // 文を作る所はここ 1 つ（ファイルに置くのは transcriptHandoffPrepare.ts）
 import { claudeToolOf, toolKindOf } from "@shared/ai/claudeTools";
 import type { ChatEvent } from "@shared/chat/chatEvent";
+import { mainVisualReplies, visualCallIdsIn } from "@shared/chat/visualReplies";
 import type { Attachment } from "@shared/chat/types";
 
 /** 指示に載せる会話の記録の上限（文字）。超えたら全文をファイルに置き、ここには直近の行だけを載せる */
@@ -109,9 +110,12 @@ export function transcriptAttachments(events: readonly ChatEvent[]): Attachment[
 export function transcriptLines(events: readonly ChatEvent[], paths: AttachmentPaths): TranscriptLine[] {
   const results = new Map<string, { content: string; is_error: boolean }>();
   for (const e of events) if (e.type === "tool_result" && !e.data.parent) results.set(e.data.tool_use_id, e.data);
+  const visualReplies = mainVisualReplies(events);
+  const visualCalls = visualCallIdsIn(events);
   const lines: TranscriptLine[] = [];
   const push = (eventId: number, text: string) => lines.push({ eventId, text });
   for (const e of events) {
+    const visualReply = visualReplies.get(e.id);
     switch (e.type) {
       case "user":
         push(e.id, `[利用者・記録 ${e.id}] ${JSON.stringify(e.data.text)}`);
@@ -127,8 +131,17 @@ export function transcriptLines(events: readonly ChatEvent[], paths: AttachmentP
       case "text":
         if (!e.data.parent && e.data.text.trim()) push(e.id, `[AI・記録 ${e.id}] ${JSON.stringify(e.data.text)}`);
         break;
+      case "visual":
+        if (!e.data.parent && visualReply) push(e.id, `[AI の図・記録 ${e.id}] ${JSON.stringify(visualReply)}`);
+        break;
       case "tool_use": {
-        const line = e.data.parent ? null : toolLine(e.id, e.data.name, e.data.input, results.get(e.data.id));
+        if (e.data.parent) break;
+        if (visualReply) {
+          push(e.id, `[AI の図・記録 ${e.id}] ${JSON.stringify(visualReply)}`);
+          break;
+        }
+        if (visualCalls.has(e.data.id)) break;
+        const line = toolLine(e.id, e.data.name, e.data.input, results.get(e.data.id));
         if (line) push(e.id, line);
         break;
       }

@@ -58,6 +58,18 @@ declare module "@/foundation/ui/navigation/windowBus" {
 
 /** このウィンドウで頼んだダイアログ（メインのウィンドウの殻が受ける） */
 const appDialogRequested = createSignal<AppDialogRequest>();
+/** このウィンドウで開いているアプリのダイアログを閉じる頼み */
+const appDialogCloseRequested = createSignal<AppDialogId>();
+
+/** アプリのダイアログを閉じる */
+export function closeAppDialog(id: AppDialogId): void {
+  appDialogCloseRequested.emit(id);
+}
+
+/** アプリのダイアログを閉じる頼みを受ける */
+export function onAppDialogCloseRequested(fn: (id: AppDialogId) => void): () => void {
+  return appDialogCloseRequested.subscribe(fn);
+}
 
 /** 渡すものがない（値が null の）ダイアログは種類だけで開く */
 type DetailArgs<K extends AppDialogId> = AppDialogMap[K] extends null ? [] : [detail: AppDialogMap[K]];

@@ -42,6 +42,13 @@ function tabText(tab: UserViewTab, chatId: number): string {
       const at = tab.selection ? ` ${selectionText(tab.selection)}` : tab.line ? ` カーソルは ${tab.line} 行` : "";
       return `エディタ: ${tab.path}${where}${at}`;
     }
+    case "ai_config": {
+      if (!tab.path) return "AI の設定（一覧）";
+      const scopeLabel = tab.scope === "managed" ? "管理者" : tab.scope === "project" ? "このプロジェクト" : tab.scope === "user" ? "すべてのプロジェクト" : null;
+      const where = scopeLabel ? `（${scopeLabel}）` : "";
+      const at = tab.selection ? ` ${selectionText(tab.selection)}` : tab.line ? ` カーソルは ${tab.line} 行` : "";
+      return `AI の設定: ${tab.path}${where}${at}`;
+    }
     case "changes":
       return `変更（差分）${tab.focus ? `: ${tab.focus}` : ""}${tab.worktree ? `（ワークツリー ${tab.worktree}）` : ""}`;
     case "note":
@@ -66,6 +73,10 @@ function tabSummary(tab: UserViewTab): string {
   switch (tab.kind) {
     case "editor":
       return `エディタ: ${path.basename(tab.path)}${tab.selection ? ` ${tab.selection.from_line === tab.selection.to_line ? `${tab.selection.from_line} 行` : `${tab.selection.from_line}〜${tab.selection.to_line} 行`}を選択中` : ""}`;
+    case "ai_config":
+      return tab.path
+        ? `AI の設定: ${path.basename(tab.path)}${tab.selection ? ` ${tab.selection.from_line === tab.selection.to_line ? `${tab.selection.from_line} 行` : `${tab.selection.from_line}〜${tab.selection.to_line} 行`}を選択中` : ""}`
+        : "AI の設定";
     case "note":
       return `ノート: ${path.basename(tab.path)}${tab.selected_text ? "（文を選択中）" : ""}`;
     case "chat":
@@ -81,6 +92,7 @@ function tabSummary(tab: UserViewTab): string {
 /** 記録の行に出すとき、どのタブを先に挙げるか（選んでいるもの → エディタ・ノート → 開いている issue・PR → ブラウザ・DB → ほか） */
 function weight(tab: UserViewTab): number {
   if (tab.kind === "editor") return tab.selection ? 0 : 2;
+  if (tab.kind === "ai_config") return tab.selection ? 0 : 2;
   if (tab.kind === "note") return tab.selected_text ? 1 : 3;
   if (tab.kind === "ai_hidden_note") return 3;
   if (tab.kind === "github" && tab.item) return 4;

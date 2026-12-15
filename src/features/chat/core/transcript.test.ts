@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeChat, makeEvent } from "@shared/chat/testing";
+import { AI_SHOW_VISUAL_TOOL } from "@shared/chat/indexedTools";
+import { visualIdLine } from "@shared/chat/visualEvent";
 import { makeProject } from "@shared/projects/testing";
 import { chatTranscript, transcriptFileName } from "./transcript";
 
@@ -85,4 +87,22 @@ test("チャットの記録: 承認を拒否したときに書いた理由を入
   ]);
   assert.match(md, /## 自分（拒否の理由・.+）\n\n消さずに\n残して（添付: 画面\.png）/);
   assert.equal(md.match(/拒否の理由/g)?.length, 1);
+});
+
+test("チャットの記録: メイン側で成功した図（新旧とも・更新後の題名反映）を AI の返答に含め、サブエージェントや失敗の図は入れない", () => {
+  const md = chatTranscript(chat, project, [
+    makeEvent(1, "user", { text: "図を描いて" }),
+    makeEvent(2, "tool_use", { id: "o1", name: AI_SHOW_VISUAL_TOOL, input: { kind: "svg", code: "<svg>hiddenOld</svg>", lead: "旧図の前", title: "旧図題" } }),
+    makeEvent(3, "tool_result", { tool_use_id: "o1", content: visualIdLine("v-aaaaaaaa"), is_error: false }),
+    makeEvent(4, "result", { status: "completed" }),
+    makeEvent(5, "user", { text: "新図も" }),
+    makeEvent(6, "visual", { action: "show", visual_id: "v-bbbbbbbb", kind: "svg", code: "<svg>hiddenNew</svg>", lead: "新図の前", title: "仮名" }),
+    makeEvent(7, "visual", { action: "update", visual_id: "v-bbbbbbbb", code: "<svg>2</svg>", title: "最終名", title_changed: true }),
+    makeEvent(8, "visual", { action: "error", tool: "show", error: "失敗図エラー", title: "失敗題名" }),
+    makeEvent(9, "visual", { action: "show", visual_id: "v-cccccccc", kind: "svg", code: "<svg/>", lead: "サブ図前", title: "サブ題名", parent: "a1" }),
+    makeEvent(10, "result", { status: "completed" }),
+  ]);
+  assert.match(md, /## AI\n\n旧図の前\n\n（図: 旧図題）/);
+  assert.match(md, /## AI\n\n新図の前\n\n（図: 最終名）/);
+  assert.doesNotMatch(md, /hiddenOld|hiddenNew|失敗題名|失敗図エラー|サブ図前|サブ題名/);
 });

@@ -1,7 +1,7 @@
 import "./Sidebar.css";
 import "./SidebarBody.css";
-import { PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
-import { KeyHint, matchKeyOf, useCommandHandler, useCommandShortcut } from "@/foundation/ui/commands";
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { matchKeyOf, useCommandHandler } from "@/foundation/ui/commands";
 import { useLayoutEffect } from "react";
 import { markInteractive } from "@/foundation/ui/lib/bootMarks";
 import { canPopout, openPopout } from "@/foundation/ui/navigation/popout";
@@ -16,8 +16,7 @@ import { ChatSelectionContext, keepRowFocus, rowChatOrder, useChatSelectionState
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
 import { PaneButton } from "@/features/panel/ui";
 import { storage } from "./storage";
-import { NewChatButton } from "./NewChatButton";
-import { AllViewRows, NavRows } from "./AllViewRows";
+import { NavRows } from "./NavRows";
 import { ensureAllRows } from "@/foundation/ui/hooks/useProgressiveRows";
 import { rovingStep, stepIndex, stepItem } from "@/foundation/ui/kit/list/useRovingList";
 import { useProjects } from "@/features/projects/ui";
@@ -113,8 +112,6 @@ export function Sidebar({ sidebar, onNewChat, newChatProject, onSearch, onNewPro
     sidebar !== undefined,
   );
   const hidden = sidebar ? !sidebar.open : undefined;
-  // 検索の行のキーは行の中のバッジで見せているので、読み上げにだけ添える
-  const searchKeys = useCommandShortcut("palette.open")?.aria ?? undefined;
   return (
     <aside ref={sidebar?.paneRef} className={cx("sidebar", !sidebar && "sidebar-window")} aria-hidden={hidden} inert={hidden}>
       {sidebar && <div className="sidebar-resizer" aria-label="サイドバーの幅を変える" {...sidebar.resizeHandle} />}
@@ -126,13 +123,7 @@ export function Sidebar({ sidebar, onNewChat, newChatProject, onSearch, onNewPro
       )}
       {/* 中身（メインのウィンドウではチャットの囲いと同じ囲い。上の信号機・開閉の行は囲いの外） */}
       <div className="sidebar-body">
-      <NavRows>
-        <NewChatButton projectId={newChatProject} onClick={onNewChat} />
-        <AllViewRows />
-        <button className="nav-row" aria-keyshortcuts={searchKeys} onClick={onSearch}>
-          <Search size={15} /> 検索 <KeyHint command="palette.open" />
-        </button>
-      </NavRows>
+      <NavRows newChatProject={newChatProject} onNewChat={onNewChat} onSearch={onSearch} />
       <nav className="sidebar-section" aria-label="プロジェクトとチャット">
         <ChatSelectionContext.Provider value={selection}>
           <ProjectNav chats={chats} selectable={selectable} groups={groups} onNewProject={onNewProject} />
