@@ -1,6 +1,6 @@
 import type { ChatEventOf } from "@shared/chat/chatEvent";
 import type { TodoResolutionInput } from "@shared/chat/contract";
-import type { Chat, FeedItem, GitHubLink, SearchHit, ChatPatch } from "@shared/chat/types";
+import type { Chat, ChatPatch, ChatRestrictionsBody, FeedItem, GitHubLink, SearchHit } from "@shared/chat/types";
 import type { ChatDetail, ChatDetailQuery, ChatEventPage, ChatEventsQuery, ChatTexts, ChatTranscript } from "@shared/chat/detail";
 import type { NewChatBody } from "@shared/chat/send";
 import type { TrashedResult } from "@shared/trash/types";
@@ -52,4 +52,6 @@ export const chatsApi = {
   clearChatGitHub: (chatId: number) => request<Chat>("DELETE", `/api/chats/${chatId}/github`),
   /** ToDo に手で印を付ける（できたにする・隠す・戻す。作業中は 409） */
   resolveTodos: (chatId: number, items: TodoResolutionInput[]) => request<ChatEventOf<"todo_resolution">[]>("POST", `/api/chats/${chatId}/todo-resolutions`, { items }),
+  /** チャットの制限（コマンドのサンドボックス・編集先の制限）を変える（ローカル Mac 専用。作業中・共通・［AI で整える］・アーカイブ済みは 409） */
+  updateRestrictions: (chatId: number, body: ChatRestrictionsBody) => request<Chat>("PUT", `/api/chats/${chatId}/restrictions`, body),
 };

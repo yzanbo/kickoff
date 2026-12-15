@@ -7,7 +7,7 @@ import { requireProject } from "@/foundation/core/http/lookups";
 import type { ChatDetachBody } from "@shared/childChats/types";
 import type { AgentProvider } from "@/features/ai/core/index";
 import { transcriptFilesOf, type UploadStore } from "@/features/attachments/core/index";
-import { CONTENT_REQUIRED, hasContent, messageShape, workdirOf, type ChatRunPort, type ChatStoreDeps } from "@/features/chat/core/index";
+import { CONTENT_REQUIRED, hasContent, messageShape, restrictionsShape, workdirOf, type ChatRunPort, type ChatStoreDeps } from "@/features/chat/core/index";
 import { HANDOFF_VIAS } from "@shared/chat/chatEvent";
 import { PROVIDER_IDS, type ProviderId } from "@shared/settings/types";
 import { readChildCards } from "./cards";
@@ -37,6 +37,7 @@ export interface ChildChatRouteDeps {
 const childChatSchema = z
   .object({
     ...messageShape,
+    ...restrictionsShape,
     quote: z.string().max(20_000).nullable().default(null),
     inherit: z.boolean().default(true),
     event_id: z.number().int().positive().nullable().default(null),
@@ -71,7 +72,23 @@ export function childChatRoutes({ store, runner, providers, uploads, forked, cha
     // 子チャットで聞く（親の作業中でも始められる。inherit なら親のいまの作業より前に終わったところまでの会話を引き継ぐ）
     "POST /api/chats/:chatId/children": {
       body: childChatSchema,
-      run: ({ chatId: chat, body }) => startChildChat(deps, chat, { text: body.text, quote: body.quote, inherit: body.inherit, eventId: body.event_id, options: body.options, attachments: body.attachments, provider: body.provider }),
+      run: ({ chatId: chat, body, caller }) =>
+        startChildChat(
+          deps,
+          chat,
+          {
+            text: body.text,
+            quote: body.quote,
+            inherit: body.inherit,
+            eventId: body.event_id,
+            options: body.options,
+            attachments: body.attachments,
+            provider: body.provider,
+            sandboxEnabled: body.sandbox_enabled,
+            editScopeEnabled: body.edit_scope_enabled,
+          },
+          caller,
+        ),
     },
     // 子チャットの作業の最後の返答を、直接の親チャットに渡す（via: composer = 入れる文を返して記録だけ / send = 今すぐ送る（作業中なら伝える）/
     // queue = 親の送信待ちの最後に足す）。親のない・終わっていない作業・返答のない作業は 400、親がアーカイブ済みなら 409

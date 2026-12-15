@@ -68,6 +68,7 @@ export function createGuard(deps: { trash: TrashApi; ai: Pick<AiApi, "providers"
     deleteGuard: env.trashCommandFile !== undefined,
     providers: deps.ai.providers,
     projects: () => deps.chat.store.projects.list(),
+    pendingRestrictionChange: (chatId) => deps.chat.store.events.pendingRestrictionChange(chatId),
   });
   deps.chat.addTurnContributor(contributor);
   // 消したチャットの「このチャットでは許可」の覚えを捨てる

@@ -368,6 +368,7 @@
 | RUN-060 | GitHub Copilot で動かす（一部） | ai | T:copilot/provider |
 | RUN-061 | Gemini（Antigravity。agy のログインか API キー）・Cursor（一部）で動かす | ai | T:acp/provider,gemini/provider,gemini/rules |
 | RUN-069 | 指示に添える家系・タスクの文脈は、変わった・別のセッション・圧縮か消去のあとだけ添え直す（手での圧縮には添えない） | chat | T:standing,runnerProviderSwitch,tasks/turnParts |
+| RUN-070 | チャットの制限（コマンドの砂場・編集先）を途中や送る前に Mac から個別に切り替え、次の送信から反映して AI へ知らせる（外部端末は 403） | chat | T:routes.restrictions,routes.createRestrictions,restrictionTurns,chatRestrictionsModel,M |
 
 ## SUB サブエージェント・子チャット
 

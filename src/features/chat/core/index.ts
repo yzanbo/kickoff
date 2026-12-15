@@ -66,7 +66,8 @@ export type { ChatAttachments, ChatDetachPort, ChatTaskOf, ChatTrustGate, Provid
 export { archiveChatFamily } from "./update";
 export type { ChatStoreDeps, ChatStores } from "./stores";
 export type { NoteChatLink } from "./notesLink";
-export { attachmentSourceSchema, CONTENT_REQUIRED, hasContent, messageShape, messageText, notePathSchema } from "./routes/schemas";
+export { attachmentSourceSchema, CONTENT_REQUIRED, hasContent, messageShape, messageText, notePathSchema, restrictionsShape } from "./routes/schemas";
+export { assertCreateRestrictions } from "./restrictions";
 
 /** 前のコアの終わり方ごとの、中断したチャットに残す文 */
 const RECOVERED_MESSAGES: Record<RecoveredReason, string> = {

@@ -45,6 +45,12 @@ export async function forkChat(
   store.events.copy(chat.id, forked.id, eventId);
   for (const boundary of keptBoundaries(events, index + 1)) store.events.add(forked.id, boundary);
   if (transcript) store.events.add(forked.id, { type: "transcript_handoff", ...transcriptHandoffData(transcript) });
-  store.events.add(forked.id, { type: "notice", message: `「${chat.title}」のこの時点から分岐しました（ファイルの変更は戻していません）` });
+  // 分岐点より後に制限変更があった場合、分岐先の会話内容は変更前の前提を持つため最初のお知らせで引き継ぐ
+  const restrictionsChanged = events.slice(index + 1).some((e) => e.type === "notice" && e.data.restrictions_changed === true);
+  store.events.add(forked.id, {
+    type: "notice",
+    message: `「${chat.title}」のこの時点から分岐しました（ファイルの変更は戻していません）`,
+    ...(restrictionsChanged ? { restrictions_changed: true } : {}),
+  });
   return store.chats.update(forked.id, { session_id: sessionId, branch: chat.branch, context_window: chat.context_window });
 }

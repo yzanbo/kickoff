@@ -1,5 +1,7 @@
 import { useRef, type ReactNode } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
+import { useDraftRestrictions } from "@/features/chat/ui";
+import { useIsCommonProject, useProjects } from "@/features/projects/ui";
 import type { NoteChatHandle } from "./NoteChat";
 import { NoteChatPane, NoteQuickSlot } from "./NoteChatPane";
 import { NoteChatToggle } from "./NoteChatToggle";
@@ -38,13 +40,17 @@ export function NoteChatHeadToggle({ chat }: { chat: NoteChatState }) {
  */
 export function NoteChatBody({ chat, projectId, path, children }: { chat: NoteChatState; projectId: number; path: string; children: ReactNode }) {
   const { shown, layout, body, pane, handle, quickRef, beforeSend } = chat;
+  // まだチャットがないノートの制限選択を、ノートのチャット欄と下の簡易入力欄で共有する（ノートを切り替えたら同期リセット）
+  const provider = useProjects().projectsById.get(projectId)?.provider ?? "claude";
+  const common = useIsCommonProject(projectId);
+  const draftRestrictions = useDraftRestrictions({ common, provider, resetKey: `${projectId}:${path}` });
   return (
     <>
       <div ref={body} className={cx("note-body", shown && "with-chat", shown && layout.bodyClassName)} style={shown ? layout.bodyStyle : undefined}>
         {children}
-        {shown && <NoteChatPane layout={layout} paneRef={pane} projectId={projectId} path={path} beforeSend={beforeSend} handleRef={handle} />}
+        {shown && <NoteChatPane layout={layout} paneRef={pane} projectId={projectId} path={path} beforeSend={beforeSend} handleRef={handle} draftRestrictions={draftRestrictions} />}
       </div>
-      {shown && <NoteQuickSlot layout={layout} quickRef={quickRef} projectId={projectId} path={path} beforeSend={beforeSend} />}
+      {shown && <NoteQuickSlot layout={layout} quickRef={quickRef} projectId={projectId} path={path} beforeSend={beforeSend} draftRestrictions={draftRestrictions} />}
     </>
   );
 }

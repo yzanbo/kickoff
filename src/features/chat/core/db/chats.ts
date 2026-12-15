@@ -9,6 +9,7 @@ import { createChatArchive } from "./chatArchive";
 import { createChatParents } from "./chatParents";
 import { createChatNotes } from "./chatNotes";
 import { createChatFailure } from "./chatFailure";
+import { createChatRestrictions } from "./chatRestrictions";
 import { rememberChatSession } from "./agentSessions";
 import type { LogRevisions } from "./logRevisions";
 import { withLazyTask } from "./lazyTask";
@@ -220,6 +221,7 @@ export function createChatStore(
     },
     ...createChatParents(db, onChange, get, republishFamily),
     ...createChatFailure(db, onChange, get),
+    ...createChatRestrictions(db),
     /** チャットをグループへ移す（null でグループから外す。同じプロジェクトのグループだけ: トリガーで守る） */
     setGroup: (id: number, groupId: number | null) => setColumn(id, "group_id", groupId),
     /**

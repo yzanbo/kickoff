@@ -213,6 +213,11 @@ export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (i
       const { type, ...data } = event;
       return Number(db.prepare("INSERT INTO chat_events (chat_id, type, data) VALUES (?, ?, ?)").run(chatId, type, JSON.stringify(data)).lastInsertRowid);
     },
+    /** 読んだばかりの記録をそのまま知らせる（write のあと、トランザクションのコミット後に呼ぶ） */
+    publish(chatId: number, event: ChatEvent): void {
+      const chat = getChat(chatId);
+      if (chat) onChange({ type: "chat_event", project_id: chat.project_id, event });
+    },
     /** 記録の中身の項目を知らせずに書き換える（その種類の記録でなければ変えない。トランザクションの中で使い、知らせは呼ぶ側） */
     patchData(chatId: number, eventId: number, type: ChatEventType, data: Record<string, unknown>): void {
       db.prepare("UPDATE chat_events SET data = json_patch(data, ?) WHERE id = ? AND chat_id = ? AND type = ?").run(JSON.stringify(data), eventId, chatId, type);
@@ -412,6 +417,14 @@ export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (i
         )
         .get({ chat: chatId }) as { context: string } | undefined;
       return row?.context ?? null;
+    },
+    /** 制限変更・引き継ぎをまだ AI に伝え終えていないか（その後に完了した作業・AI 交代・コンテキスト消去がない） */
+    pendingRestrictionChange(chatId: number): boolean {
+      const sql = `SELECT 1 FROM chat_events m WHERE m.chat_id = $chat AND m.type = 'notice' AND json_extract(m.data, '$.restrictions_changed') = 1
+        AND NOT EXISTS (SELECT 1 FROM chat_events r WHERE r.chat_id = $chat AND r.id > m.id
+          AND ((r.type = 'result' AND json_extract(r.data, '$.status') = 'completed' AND coalesce(json_extract(r.data, '$.compact'), 0) = 0 AND json_extract(r.data, '$.local_command') IS NOT 1)
+            OR r.type IN ('provider_switched', 'context_cleared'))) ORDER BY m.id DESC LIMIT 1`;
+      return db.prepare(sql).get({ chat: chatId }) !== undefined;
     },
     /** 作業場所を移した区切り（古い順。ID と中身。区切りより前の発言の画像・ファイルを、そのときの作業場所から読むため） */
     workplaceMoves: (chatId: number) => list(chatId, { types: ["workplace_moved"] }).flatMap((e) => (e.type === "workplace_moved" ? [{ id: e.id, data: e.data }] : [])),
