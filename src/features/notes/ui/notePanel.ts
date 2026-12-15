@@ -62,7 +62,7 @@ export const trashedNoteTab = (projectId: number, area: NoteArea, path: string) 
  * ふだんのクリックはピントのあるペインで表示中のノートを入れ替える（書きかけがあれば保存するかを聞く。ノートのタブがなければ新しいタブ）
  */
 export function openNoteInPanel(projectId: number, area: NoteArea, path: string, newTab: boolean, key = notePanelKey(projectId)): Promise<void> {
-  // タブの中身（チャットなし = 開いたチャットへの添付はない）
+  // タブの中身（チャットなし = 右の欄で開いたチャットではなく、ツールパネルのノートのタブ）
   // 入れ替えるタブは別の欄（共通のノート・ほかの置き場）のノートのこともあるので、そのタブのプロジェクトと置き場で聞く
   return openInFocusedPane(key, noteTabOf({ chatId: null, projectId, area, path }), { newTab, confirmReplace: (current) => confirmLeaveNote(current.projectId, areaOrNotes(current.area), current.path) });
 }

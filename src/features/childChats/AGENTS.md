@@ -22,7 +22,7 @@
 - 作った子チャットは、知らせを待たずに `addChat` で一覧に入れてから開く。別ウィンドウからはメインのウィンドウに頼む。
 - カードへ移るのは `revealChildCard`。
 - 右の欄の子チャットには右の欄を重ねない（`ChatHost.side` を null）。親の画面が見えていなければ先に開く（`openInRootSide`）。
-- ツールパネルの「AI に渡す」の「新しい子チャットで聞く」（`childChatHandOff`）は最上段の親のみ出す（子チャットだと親へ画面が移るため）。
+- ツールパネルの「AI に渡す」の「新しい子チャットで聞く」（`childChatHandOff`）はいちばん上の親のみ出す（子チャットだと親へ画面が移るため）。
 - 親のチップ 1 回押しは待つ（`useClickOrDouble`）。新しい子の明滅（`freshChildren`）は会話欄を隠す間出さない。
 - 親への依頼文は `@shared/chat/handoff` と `core/context.ts` の 1 行。
 - タブの印は `role="button"` の span、一覧は body に出す（Esc は止めない）。

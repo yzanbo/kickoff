@@ -45,7 +45,7 @@ function PopoutSubagentView({ agentKey, chat, project }: { agentKey: string; cha
   const worktree = chat.worktree_path || undefined;
   const fileLinks = useChatFileSource({ chatId: chat.id, projectId: chat.project_id, worktree, root: worktree ?? project?.repo_path }, chat.status);
   return (
-    // チャットの画面と同じものを配る（ファイル・変更の開き先は D1 の設定に従う）
+    // チャットの画面と同じものを配る（ファイル・変更の開き先は設定「ファイルを開く場所」に従う）
     <ChatEnvironment
       chat={chat}
       host={{ surface: "window", pausable: false, side: null, mainChatId: chat.id }}

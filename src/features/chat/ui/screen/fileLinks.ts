@@ -1,5 +1,5 @@
 // 会話の画面がファイルのリンクを使う API（拡張点 chatFileLinks。files が 1 つだけ登録する）。
-// 返答のファイルのチップ・ターンの変更カード・ツールの行・右の欄の変更が、押して開く・右クリックのメニューを読む
+// 返答のファイルのチップ・ターンの変更カード・ツールの行・変更の別ウィンドウが、押して開く・右クリックのメニューを読む
 import { createContext, useContext, type ComponentType, type MouseEvent, type ReactNode } from "react";
 import type { ProjectFiles } from "@shared/foundation/fileTypes";
 import { definePoint } from "@/foundation/ui/points";

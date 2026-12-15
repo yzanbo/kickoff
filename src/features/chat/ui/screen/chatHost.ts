@@ -46,7 +46,7 @@ export interface ChatHost {
   readonly pausable: boolean;
   /** 右の欄を置ける場所なら、その API（パネルのタブのチャットだけ。右の欄の子チャット・ノートのチャット・別ウィンドウは null） */
   readonly side: SidePanelPort | null;
-  /** 新しいチャットのタブを開く（送信待ちの指示・選んだ文を新しいチャットで聞くとき。パネルの外では渡さない。false / Promise<false> なら開くのをやめた） */
+  /** 新しいチャットのタブを開く（送信待ちの指示・選んだ文を新しいチャットで聞くとき。パネルのタブとツールパネルのノートのチャットで渡す。false / Promise<false> なら開くのをやめた） */
   readonly openNewChat?: (place: NewChatPlace, seed?: NewChatSeed) => boolean | Promise<boolean> | void;
   /** この画面のあるタブを表に出す（パネルのタブの中だけ。隠れた画面で「移る」を受けたとき） */
   readonly bringToFront?: () => void;

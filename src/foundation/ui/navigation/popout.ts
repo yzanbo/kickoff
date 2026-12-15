@@ -85,7 +85,7 @@ declare module "./windowBus" {
   interface WindowMessageMap {
     /** メインのウィンドウの値の写し（種類の follow の publish。開いている間、変わるたびに送る） */
     popoutFollow: { kind: string; snapshot: unknown };
-    /** 別ウィンドウの中身を、メインのウィンドウのチャットの画面の右の欄（チャット欄・パネルのタブは元の欄）で開き直す（「右の欄に戻す」。開き直したら docked） */
+    /** 別ウィンドウの中身をメインのウィンドウ（右の欄・ツールパネル・元のパネルの欄）で開き直す（「右の欄に戻す」「ツールパネルに戻す」など。開き直したら docked） */
     dockPopout: { route: PopoutRoute };
     /** dockPopout で開き直し終えた（key は popoutKey。別ウィンドウはこれを待ってから閉じる。ターミナルの持ち主をメインのウィンドウに移してから閉じるため） */
     docked: { key: string };

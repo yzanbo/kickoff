@@ -167,9 +167,9 @@ export interface TabKind<T extends TabBase> {
   /** 中身の枠に足すクラス（AI が操作しているブラウザ。subscribe で変わりを知らせる） */
   pageClass?: { subscribe(listener: () => void): () => void; of(tab: T): string | undefined };
   /**
-   * 別ウィンドウで開けるタブの行き先とウィンドウの名前（チャットの画面の右の欄のサブエージェント・変更・ファイル・ノート・子チャット、パネルのブラウザ・ターミナル）。
+   * 別ウィンドウで開けるタブの行き先とウィンドウの名前（チャットの画面の右の欄のサブエージェント・ノート・子チャット、チャットのパネルのチャット、パネルのブラウザ・ターミナル）。
    * panel はタブのある欄（戻す先）。dismiss: 欄からは「表示だけ消した」ことにする（チャットのパネルとの連動で足し直さない）。
-   * 同じ種類でもタブによって開けないとき（プロジェクトの画面の DB のほか）は undefined
+   * 同じ種類でもタブによって開けないときは undefined
    */
   popout?(tab: T, panel: string): { route: PopoutRoute; title: string; dismiss?: boolean } | undefined;
   /**

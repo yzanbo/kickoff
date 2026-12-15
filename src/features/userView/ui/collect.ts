@@ -9,7 +9,7 @@ import { routeProjectId, type Route } from "@/foundation/ui/navigation/router";
 import { editorView, projectViewTab, userViewAllViews, userViewPopouts, userViewTabs } from "./points";
 import { projectViewOf, resolveAllView, shownToolView } from "@/features/projects/ui";
 
-/** パネルのタブ 1 つの中身（種類の持ち主が userViewTabs に出した説明。なければ種類の名前の画面: プロジェクトの画面と同じ CI・Docker・ゴミ箱・ファイル・検索・履歴） */
+/** パネルのタブ 1 つの中身（種類の持ち主が userViewTabs に出した説明。なければ種類の名前の画面） */
 function describePanelTab(tab: PanelTab): UserViewTab {
   const describer = userViewTabs.items().find((d) => d.kind === tab.kind);
   if (describer) return describer.describe(tab);

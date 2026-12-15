@@ -6,7 +6,7 @@ import { screenAreaFor, snapshotOf, trackWindowBounds, windowBounds } from "./wi
 import { rememberBounds } from "./windowBoundsStore";
 import { fitRect, fitSize, placeIn, type Placement } from "./windowPlacement";
 
-// 別ウィンドウ（チャットの画面の右の欄の変更・ファイル・サブエージェント・子チャット・左のサイドバー・タスクの資料を、メインのウィンドウの外に出して見る。2 枚目の画面に置くなど）
+// 別ウィンドウ（ファイル・変更・サブエージェント・子チャット・ノート・左のサイドバー・ツールパネル・タスクの資料などを、メインのウィンドウの外に出して見る。2 枚目の画面に置くなど）
 
 /** 開いている別ウィンドウ（画面の route ごとに 1 つ。同じものを開こうとしたら前に出す） */
 const popouts = new Map<string, BrowserWindow>();
