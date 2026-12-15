@@ -23,13 +23,19 @@ async function appendPath(item: HandOffItem, chat: Chat | null) {
 const textTitle = (item: HandOffItem, chat: Chat | null) => `${item.what}を「${chatTitle(chat?.title)}」の入力欄に足す`;
 const pathTitle = (_item: HandOffItem, chat: Chat | null) => `ファイルのフルパスを「${chatTitle(chat?.title)}」の入力欄に足す`;
 
-export const thisChatHandOff: HandOffTarget = { id: "this", order: 20, label: ({ mainChat }) => (mainChat ? "このチャットに追加" : null), title: textTitle, run: appendItem };
+export const thisChatHandOff: HandOffTarget = {
+  id: "this",
+  order: 20,
+  label: ({ mainChat, viewing }) => (mainChat ? (viewing ? "いま見ているチャットに追加" : "このチャットに追加") : null),
+  title: textTitle,
+  run: appendItem,
+};
 
 export const thisChatPathHandOff: HandOffTarget = {
   id: "thisPath",
   order: 22,
   hands: "path",
-  label: ({ mainChat }) => (mainChat ? "パスをこのチャットに追加" : null),
+  label: ({ mainChat, viewing }) => (mainChat ? (viewing ? "パスをいま見ているチャットに追加" : "パスをこのチャットに追加") : null),
   title: pathTitle,
   run: appendPath,
 };

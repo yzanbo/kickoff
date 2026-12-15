@@ -2,7 +2,7 @@ import { ChevronDown, ChevronRight, MessageSquarePlus, SquarePen } from "lucide-
 import type { ReactNode } from "react";
 import type { Chat } from "@shared/chat/types";
 import { cx } from "@/foundation/ui/lib/cx";
-import { addTargetsOf, ChatLabel, useChats, useKnownChat, useMainChat, useOptionalChatScreen } from "@/features/chat/ui";
+import { addTargetsOf, ChatLabel, useChats, useKnownChat, useMainChat, useOptionalChatScreen, useViewingChat } from "@/features/chat/ui";
 import { AddToChat } from "@/foundation/ui/kit/icons";
 import { MenuFlyout, useSubmenu } from "@/foundation/ui/kit/MenuFlyout";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
@@ -89,11 +89,12 @@ export function HandOffItems({ item, onPick }: { item: HandOffItem; onPick?: () 
 /** 開いた所（足す先のチャットと、右の欄の中の別のチャット。決め方は addTargetsOf） */
 function useHandOffPlace(): HandOffPlace {
   const mainChatId = useMainChat();
+  const viewingChatId = useViewingChat();
   const screen = useOptionalChatScreen();
   const inner = addTargetsOf({ chatId: screen?.chatId ?? null, mainChatId, role: screen?.role ?? null, mainName: "" }).find((t) => t.kind === "inner");
   const mainChat = useKnownChat(mainChatId ?? 0) ?? null;
   const innerChat = useKnownChat(inner?.chatId ?? 0) ?? null;
-  return { mainChat, inner: inner && innerChat ? { chat: innerChat, name: inner.name } : null };
+  return { mainChat, inner: inner && innerChat ? { chat: innerChat, name: inner.name } : null, viewing: viewingChatId !== null && mainChatId === viewingChatId };
 }
 
 /** 「ほかのチャットに追加 ▸」（このプロジェクトの最近動いたチャットから選ぶ。足す先のチャットがなければ「チャットに追加 ▸」） */
@@ -101,7 +102,7 @@ function OtherChatTargets({ target, item, mainChat, onPick }: { target: HandOffT
   const { chats } = useChats({ projectId: item.projectId });
   const choices = chats.filter((c) => c.id !== mainChat?.id && c.archived_at === null).slice(0, CHAT_CHOICES);
   const chatMenu = useSubmenu();
-  const label = target.label({ mainChat, inner: null }) ?? "";
+  const label = target.label({ mainChat, inner: null, viewing: false }) ?? "";
   if (choices.length === 0) {
     return (
       <MenuItem disabled title="このプロジェクトに足せるチャットがありません" onSelect={() => {}}>

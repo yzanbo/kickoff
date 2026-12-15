@@ -4,7 +4,7 @@ import { matchKeyOf } from "@/foundation/ui/commands";
 import { useDismiss } from "@/foundation/ui/hooks/useDismiss";
 import { popoverKeys } from "@/foundation/ui/kit/keys";
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
-import { openAskChild, useMainChat, knownChat, chatTargetName, quoteComment } from "@/features/chat/ui";
+import { openAskChild, useMainChat, useViewingChat, knownChat, chatTargetName, quoteComment } from "@/features/chat/ui";
 import { appendToDraft } from "@/features/composer/ui";
 import { addTargetsOf, askInNewChatOf, chatRoleOf, useChatScreen } from "@/features/chat/ui";
 import { eventIdOfRange, selectionWithin } from "./quotable";
@@ -116,6 +116,7 @@ export function SelectionAttach() {
  * ノートの本文は NoteSelectionAttach が出す
  */
 export function SideSelectionAttach({ mainChatId, container }: { mainChatId: number; container: () => Element | null }) {
+  const viewingChatId = useViewingChat();
   // 選んだ所の中のチャットの画面（足す先と別のチャットなら、その ID と種類）
   const innerChat = () => {
     const root = container();
@@ -139,9 +140,11 @@ export function SideSelectionAttach({ mainChatId, container }: { mainChatId: num
       pick={pick}
       targets={() => {
         const inner = innerChat();
-        return addTargetsOf({ chatId: inner?.chatId ?? null, mainChatId, role: inner?.role ?? null, mainName: chatTargetName(knownChat(mainChatId)) }).map((t) => ({
-          label: `${t.name}に追加`,
-          title: `選択部分を引用して、${t.kind === "main" ? t.name : "このチャット"}の入力欄に足します（送るのは自分で）`,
+        const mainName = chatTargetName(knownChat(mainChatId));
+        const viewing = viewingChatId === mainChatId;
+        return addTargetsOf({ chatId: inner?.chatId ?? null, mainChatId, role: inner?.role ?? null, mainName }).map((t) => ({
+          label: `${t.kind === "main" && viewing ? "いま見ているチャット" : t.name}に追加`,
+          title: `選択部分を引用して、${t.kind === "main" ? mainName : "このチャット"}の入力欄に足します（送るのは自分で）`,
           onAdd: (text: string) => appendToDraft(t.chatId, text),
         }));
       }}

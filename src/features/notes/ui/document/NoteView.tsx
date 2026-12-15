@@ -40,6 +40,7 @@ import { noteAddonImpl } from "@/features/notes/ui/noteAddons";
 import { noteFileUrl } from "@/features/notes/ui/notePaths";
 import { NoteAudioBar } from "./NoteAudioBar";
 import { useNoteExtras } from "./useNoteExtras";
+import { useViewingChat } from "@/features/chat/ui";
 
 /** 見出しの「〜に追加」の説明（見出しのボタンと「…」のメニューで同じ） */
 const ADD_TO_CHAT_TITLE = "このノートの押した時点の中身を、開いたチャットの入力欄にチップで足します（送ると AI が写しを読みます。元のノートを直してほしいときはそう頼んでください）";
@@ -120,8 +121,9 @@ function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, a
   // ノートのチャット（読めたノートで、AI に見せないノート・隠しファイルでないとき。読めないファイルは下で枠に替える）。送る前に書きかけの本文を保存する（AI はファイルを読むので）
   const chat = useNoteChat({ shown: doc.initial !== null && noteSharesWithAi(area, path), save: () => doc.save() });
   // 足す先のチャット（開いたチャット・ノートのチャット）。本文の右クリック・本文で選んだときの上のボタン・見出しの「…に追加」のボタンから
+  const viewingChatId = useViewingChat();
   const file = `${dir}/${path}`;
-  const targets = useNoteChatTargets({ projectId, area, file, path, attachTo, save: doc.save, noteChat: chat.handle, openNoteChat: () => chat.layout.setChatOpen(true) });
+  const targets = useNoteChatTargets({ projectId, area, file, path, attachTo, viewingChatId, save: doc.save, noteChat: chat.handle, openNoteChat: () => chat.layout.setChatOpen(true) });
   // AI に見せないノートは「issue にする」も出さない（issue は AI が gh で読め、公開のリポジトリなら外にも出るため）
   const editMenu = useNoteEditMenu(editor, targets, file, aiHidden ? undefined : { projectId, body: () => doc.text() ?? "" });
   // 頼まれた行へ移る（⌘K の「ノート内の文言」から。開いているときは知らせで、これから開くときは編集の部品ができたときに）

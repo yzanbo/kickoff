@@ -14,6 +14,8 @@ import { workplaceKey } from "@/foundation/ui/workplace/workplace";
 import { commitInput, gitApi } from "./api";
 import { workdirInput } from "@/foundation/ui/api/workdir";
 import { cx } from "@/foundation/ui/lib/cx";
+import { useProjects } from "@/features/projects/ui";
+import { useCodeMenu } from "@/features/files/ui";
 
 /** 読み込んだ差分（まだ読み込んでいなければ undefined） */
 type LoadedDiff = { diff: GitDiff | undefined; error: string | undefined } | undefined;
@@ -99,6 +101,9 @@ export function DiffView({
   const { ref, narrow } = useNarrowerThan<HTMLDivElement>(SPLIT_MIN_WIDTH);
   const shown = layout === "split" && narrow ? "unified" : layout;
   const current = useFileDiff({ projectId, file, staged, version, commit, compare });
+  const target = useWorkplace(projectId);
+  const { projectsById } = useProjects();
+  const codeMenu = useCodeMenu({ projectId, dir: target.worktree ?? projectsById.get(projectId)?.repo_path });
   const diff = current?.diff;
   const lines = diff ? parseDiff(diff.diff) : [];
   const tokensOf = useDiffHighlight(lines, file.path, file.old_path);
@@ -124,7 +129,7 @@ export function DiffView({
         <DiffLayoutToggle />
       </header>
       )}
-      <div className="diff-body">
+      <div className="diff-body" {...(!bare ? { "data-quote-path": file.path, onContextMenu: codeMenu.onContextMenu } : {})}>
         {!current ? (
           <p className="muted small diff-message">読み込み中…</p>
         ) : current.error ? (
@@ -140,6 +145,7 @@ export function DiffView({
         )}
         {current?.diff?.truncated && <p className="muted small diff-message">大きいため、途中までを表示しています。</p>}
       </div>
+      {!bare && codeMenu.element}
     </div>
   );
 }

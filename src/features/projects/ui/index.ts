@@ -1,6 +1,7 @@
 // projects の画面の API（ほかの機能から読むもの）
 import { storage } from "./storage";
 
+export { TOOL_PANEL_SCOPE_SELECTOR } from "./toolPanel/ToolPanel";
 export { drawsToolPanel, inToolPanelWindow, openToolView } from "./toolPanel/toolViewOpenRequests";
 export { NO_PROJECT_ID, openViewFromPalette, useWindowProject, useWindowProjectId, viewRowOpeners } from "./toolPanel/toolBarViews";
 export { changeRequest, commitRequest, fileRequest, trashItemRequest, type ToolViewOpenRequest } from "./toolPanel/toolViewRequest";

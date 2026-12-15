@@ -42,7 +42,7 @@ export function NoteSelectionAttach({
     <SelectionAttachBox
       pick={pick}
       targets={() => [
-        ...targets.chats.map((target) => ({ label: `${target.name}に追加`, title: `選択部分を引用して、${target.name}の入力欄に足します（送るのは自分で）`, onAdd: target.addQuote })),
+        ...targets.chats.map((target) => ({ label: `${target.name}に追加`, title: `選択部分を引用して、${target.titleName ?? target.name}の入力欄に足します（送るのは自分で）`, onAdd: target.addQuote })),
         ...(targets.newChat ? [{ label: "新しいチャットで始める", title: "選択部分の引用を入力欄に入れた新しいチャットを開きます（送るのは自分で）", icon: SquarePen, onAdd: targets.newChat.startQuote }] : []),
       ]}
     />

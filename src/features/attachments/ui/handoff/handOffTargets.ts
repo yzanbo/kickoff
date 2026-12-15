@@ -31,10 +31,14 @@ export interface HandOffItem {
   hide?: readonly HandOffTargetId[];
 }
 
-/** 開いた所: 右の欄・別ウィンドウの足す先のチャット（なければ null）と、その中の別のチャット（右の欄の中の子チャット・ノートのチャット。呼び名つき） */
+/**
+ * 開いた所: 右の欄・別ウィンドウ・ツールパネルの足す先のチャット（なければ null）と、その中の別のチャット（呼び名つき）、
+ * および足す先がいま見ているチャットか（ツールパネルの中なら true）
+ */
 export interface HandOffPlace {
   mainChat: Chat | null;
   inner: { chat: Chat; name: string } | null;
+  viewing: boolean;
 }
 
 /**

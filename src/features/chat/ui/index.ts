@@ -40,7 +40,6 @@ export {
 export { openAll, openKey, setOpen, timelineView, useTimelineOpen } from "./timeline/timelineView";
 export { TimelineBusyContext, useTimelineBusy } from "./timeline/timelineBusy";
 export type { RenderScope, ToolCall } from "./timeline/toolCall";
-export { useMainChat } from "./screen/mainChat";
 export { addTargetsOf } from "./screen/addTargets";
 export { chatFileLinks, chatFileLinksPort, ChatFileLinksContext, openByClick, useChatFileLinks, useChatFileSource, type ChatFileLinks, type ChatFileLinksPort, type ChatFilePlace, type ChatFileSource, type FileOpenPlace } from "./screen/fileLinks";
 export { CHAT_SIDE_SURFACE, CHATS_SURFACE, chatSidePanel, chatsPanel, openChatTab, useShownInChatSide } from "./places";
@@ -98,7 +97,7 @@ export { ChatLabel, ChatTaskChips, TaskNumberChip } from "./parts/ChatLabel";
 export { TaskStateBadge, TaskStateChip, TaskStateTone } from "./parts/ChatTaskState";
 export { useChatSearch } from "./chatSearch";
 export { useChipsPortal } from "./screen/chipsPortal";
-export { MainChatContext } from "./screen/mainChat";
+export { MainChatContext, useMainChat, useViewingChat, ViewingChatContext } from "./screen/mainChat";
 export { PastWorkplace } from "./screen/pastWorkplace";
 export { stalledAgents, type Activity } from "./state/stall";
 export { byActive, useChatsByProject, useChatsLoaded, useChatsValue } from "./store/knownChats";

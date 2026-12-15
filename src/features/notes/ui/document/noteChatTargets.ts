@@ -35,6 +35,7 @@ export function useNoteChatTargets({
   file,
   path,
   attachTo,
+  viewingChatId,
   save,
   noteChat,
   openNoteChat,
@@ -46,6 +47,7 @@ export function useNoteChatTargets({
   /** ノートのフォルダからのパス（ノートの添付） */
   path: string;
   attachTo: number | null;
+  viewingChatId: number | null;
   save: () => Promise<boolean>;
   noteChat: MutableRefObject<NoteChatHandle | null>;
   openNoteChat: () => void;
@@ -91,8 +93,11 @@ export function useNoteChatTargets({
     startQuote,
   };
   if (attachTo === null) return { chats: [note], newChat };
+  const viewing = viewingChatId !== null && attachTo === viewingChatId;
+  const mainName = chatTargetName(knownChat(attachTo));
   const main: NoteChatTarget = {
-    name: chatTargetName(knownChat(attachTo)),
+    name: viewing ? "いま見ているチャット" : mainName,
+    titleName: mainName,
     add: async (selection, lines) => {
       if (selection.trim()) attachNoteToChat(attachTo, projectId, path, quoteOf(selection, lines));
       else if (await savedForAttach()) attachNoteToChat(attachTo, projectId, path);
