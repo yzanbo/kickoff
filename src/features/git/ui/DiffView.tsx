@@ -16,7 +16,7 @@ import { workdirInput } from "@/foundation/ui/api/workdir";
 import { cx } from "@/foundation/ui/lib/cx";
 
 /** 読み込んだ差分（まだ読み込んでいなければ undefined） */
-export type LoadedDiff = { diff: GitDiff | undefined; error: string | undefined } | undefined;
+type LoadedDiff = { diff: GitDiff | undefined; error: string | undefined } | undefined;
 /** 比べる両端のコミット（履歴の「比べる」。to が null ならいまの作業場所） */
 export interface DiffCompare {
   from: string;
@@ -25,17 +25,15 @@ export interface DiffCompare {
 
 /**
  * 1 つのファイルの差分を読む（作業場所は WorkplaceProvider。version が変わったら取り直し、取り直している間は前の差分を出しておく。
- * 同じファイルのとき・ちらつかないように）。active: false なら読まない。onLoad は読めたら差分、読めなかったら undefined で呼ぶ
+ * 同じファイルのとき・ちらつかないように）
  */
-export function useFileDiff({
+function useFileDiff({
   projectId,
   file,
   staged,
   version,
   commit,
   compare,
-  active = true,
-  onLoad,
 }: {
   projectId: number;
   file: GitFileChange;
@@ -43,28 +41,18 @@ export function useFileDiff({
   version: number;
   commit?: string;
   compare?: DiffCompare;
-  active?: boolean;
-  onLoad?: (diff: GitDiff | undefined) => void;
 }): LoadedDiff {
   const target = useWorkplace(projectId);
   const at = workplaceKey(target);
   const side = compare ? `${compare.from}..${compare.to ?? "work"}` : (commit ?? (staged ? "staged" : "unstaged"));
   const key = `${at}:${side}:${file.path}:${file.old_path ?? ""}`;
-  const load = (signal: AbortSignal) =>
-    (compare
+  const load = () =>
+    compare
       ? gitApi("GET /api/projects/:projectId/git/compare/diff", workdirInput(target, { from: compare.from, ...(compare.to ? { to: compare.to } : {}), path: file.path, old: file.old_path }))
       : commit
       ? gitApi("GET /api/projects/:projectId/git/commits/:hash/diff", commitInput(target, commit, { path: file.path, old: file.old_path }))
-      : gitApi("GET /api/projects/:projectId/git/diff", workdirInput(target, { path: file.path, old: file.old_path, staged }))
-    ).then(
-      (diff) => (onLoad?.(diff), diff),
-      (e: unknown) => {
-        // 取り下げた（取り直した・なくなった）ときは前の差分のまま
-        if (!signal.aborted) onLoad?.(undefined);
-        throw e;
-      },
-    );
-  const loaded = useQuery(key, load, { deps: [version], enabled: active });
+      : gitApi("GET /api/projects/:projectId/git/diff", workdirInput(target, { path: file.path, old: file.old_path, staged }));
+  const loaded = useQuery(key, load, { deps: [version] });
   return loaded.loaded ? { diff: loaded.data, error: errorText(loaded.error) } : undefined;
 }
 
@@ -88,7 +76,6 @@ export function DiffView({
   commit,
   compare,
   bare = false,
-  source,
   headerExtra,
 }: {
   projectId: number;
@@ -101,20 +88,17 @@ export function DiffView({
   commit?: string;
   /** 比べたときの差分を出すとき（履歴の「比べる」）。staged・commit は使わない */
   compare?: DiffCompare;
-  /** 見出し（パス・状態・編集・表示のしかた）を出さない（右の欄の「変更」のように、見出しを外で並べるとき） */
+  /** 見出し（パス・状態・編集・表示のしかた）を出さない（変更の別ウィンドウのように、見出しを外で並べるとき） */
   bare?: boolean;
-  /** 読み込み済みの差分（useFileDiff。外で読んでいるときは、ここでは読まない） */
-  source?: LoadedDiff;
   /** 見出しの表示のしかたの前に足すもの（履歴の「差分｜ファイル全体」） */
   headerExtra?: ReactNode;
 }) {
   const layout = useDiffLayout();
-  // 左右に並べる設定でも、2 つ並べると読めない狭い欄（チャットの画面の右の欄など）では 1 列で出す（設定は変えない）。
+  // 左右に並べる設定でも、2 つ並べると読めない狭い欄（ツールパネルなど）では 1 列で出す（設定は変えない）。
   // 見出しも、狭い欄ではパス・状態・切り替えが 1 行に入らず潰れるので折り返す（diff-narrow）
   const { ref, narrow } = useNarrowerThan<HTMLDivElement>(SPLIT_MIN_WIDTH);
   const shown = layout === "split" && narrow ? "unified" : layout;
-  const own = useFileDiff({ projectId, file, staged, version, commit, compare, active: source === undefined });
-  const current = source ?? own;
+  const current = useFileDiff({ projectId, file, staged, version, commit, compare });
   const diff = current?.diff;
   const lines = diff ? parseDiff(diff.diff) : [];
   const tokensOf = useDiffHighlight(lines, file.path, file.old_path);
