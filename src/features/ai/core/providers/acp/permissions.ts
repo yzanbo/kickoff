@@ -36,6 +36,10 @@ export interface PermissionDeps {
    * 覚えるのは権限モードの答えだけで、守りはいつも当てる
    */
   remembered: Set<string> | null;
+  /** 承認カードとツールを紐づける ID（サブエージェントは正規化済みの `<子会話ID>:<呼び出しID>`、省けば call.toolCallId） */
+  toolUseId?: string;
+  /** サブエージェントからの依頼なら、そのサブエージェントの会話 ID */
+  agentId?: string;
 }
 
 const READ_KINDS = new Set(["read", "search", "fetch", "think", "switch_mode"]);
@@ -74,10 +78,16 @@ async function byMode(deps: PermissionDeps, key: string, kind: "command" | "edit
   return outcome;
 }
 
+const askOf = (deps: PermissionDeps, call: ToolCall, extra: Partial<GateAsk> = {}): GateAsk => ({
+  toolUseId: deps.toolUseId ?? call.toolCallId,
+  ...(deps.agentId ? { agentId: deps.agentId } : {}),
+  ...extra,
+});
+
 /** ファイルの変更: 断る守り → 包んだ砂場で書けない場所（外・守る置き場）は断る → 聞く守り（作業場所の外など）→ 権限モード */
 async function decideWrite(deps: PermissionDeps, call: ToolCall, shown: GateCall): Promise<GateOutcome> {
   const paths = pathsOf(call);
-  const id = call.toolCallId;
+  const ask = askOf(deps, call);
   // 変えるファイルが分からなければ通さない（守りを当てられないため）
   if (paths.length === 0) return { allow: false, reason: "変えるファイルが分からないため、Kickoff の守りを当てられませんでした" };
   for (const target of paths) {
@@ -90,9 +100,9 @@ async function decideWrite(deps: PermissionDeps, call: ToolCall, shown: GateCall
     if (deps.permissionMode === "plan") return { allow: false, reason: PLAN_MODE_DECLINED };
     return { allow: false, reason: blocked.some((target) => seatbeltProtected(sandbox, target)) ? PROTECTED_PLACE_DECLINED : SANDBOX_WRITE_DECLINED };
   }
-  const guarded = await deps.gate.guardWrites(paths, { toolUseId: id });
+  const guarded = await deps.gate.guardWrites(paths, ask);
   if (guarded && !guarded.allow) return guarded;
-  return guarded ? { allow: true } : byMode(deps, `edit:${paths.join("\n")}`, "edit", shown, { toolUseId: id });
+  return guarded ? { allow: true } : byMode(deps, `edit:${paths.join("\n")}`, "edit", shown, ask);
 }
 
 /** 頼まれたツールを守りと権限モードで決める */
@@ -100,13 +110,14 @@ async function decide(deps: PermissionDeps, call: ToolCall): Promise<GateOutcome
   const servers = deps.tools.map((t) => t.name);
   const shown = callAsTools(call, servers)[0] ?? { name: "Tool", input: {} };
   const id = call.toolCallId;
+  const ask = askOf(deps, call);
   const { gate } = deps;
   // コアの MCP サーバーのツール（承認と断りはツールの中で行うもの・読むだけのものは聞かずに使わせる。ほかは Claude・Codex と同じく権限モード）
   const mcp = mcpToolOf(call, servers);
   if (mcp) {
     const endpoint = deps.tools.find((t) => t.name === mcp.server);
     if (endpoint?.autoAllow.includes(mcp.tool)) return { allow: true };
-    return byMode(deps, `mcp:${mcp.server}/${mcp.tool}`, "command", shown, { toolUseId: id });
+    return byMode(deps, `mcp:${mcp.server}/${mcp.tool}`, "command", shown, ask);
   }
   // 外部 MCP は砂場で包んだシェルとは実行先が異なる。承認を覚えるときも呼び先ごとに分ける。
   if (call.name === "call_mcp_tool") {
@@ -114,28 +125,28 @@ async function decide(deps: PermissionDeps, call: ToolCall): Promise<GateOutcome
     if (typeof server === "string" && typeof tool === "string") {
       const key = `other:mcp:${JSON.stringify([server, tool])}`;
       // 入力の description とは別に、ラッパーから得た呼び先をカードの見出しへ渡す。
-      return byMode(deps, key, "command", shown, { toolUseId: id, title: `MCP ${server} / ${tool}` });
+      return byMode(deps, key, "command", shown, askOf(deps, call, { title: `MCP ${server} / ${tool}` }));
     }
-    return byMode(deps, `other:mcp:${id}`, "command", shown, { toolUseId: id });
+    return byMode(deps, `other:mcp:${id}`, "command", shown, ask);
   }
   if (call.kind === "execute") {
     const command = commandOf(call);
     const bash = { name: "Bash", input: { command } };
-    const guarded = await gate.guard(bash, { toolUseId: id });
+    const guarded = await gate.guard(bash, ask);
     if (guarded) return guarded;
     if (deps.sandbox && deps.permissionMode === "plan") return { allow: true };
-    return byMode(deps, `execute:${command}`, "command", bash, { toolUseId: id });
+    return byMode(deps, `execute:${command}`, "command", bash, ask);
   }
   if (call.kind && READ_KINDS.has(call.kind)) {
     for (const target of pathsOf(call)) {
-      const guarded = await gate.guardRead(target, { toolUseId: id });
+      const guarded = await gate.guardRead(target, ask);
       if (guarded && !guarded.allow) return guarded;
     }
     return { allow: true };
   }
   if (call.kind === "edit" || call.kind === "delete" || call.kind === "move") return decideWrite(deps, call, shown);
   // 種類の分からないツールは、コマンドと同じく権限モードに任せる
-  return byMode(deps, `other:${call.title ?? call.name ?? ""}`, "command", shown, { toolUseId: id });
+  return byMode(deps, `other:${call.title ?? call.name ?? ""}`, "command", shown, ask);
 }
 
 /** 答えが断る選択肢か（止めた cancelled は断ったに数えない） */

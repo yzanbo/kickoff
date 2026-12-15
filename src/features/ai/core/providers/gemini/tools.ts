@@ -11,6 +11,19 @@ import { pathsOf } from "@/features/ai/core/providers/acp/updates";
 const text = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : null);
 
 /**
+ * agy 1.5.31 のサブエージェントの承認付きツール通知・権限の頼みは sessionId が親と同一で、
+ * toolCallId に `<子会話ID>:<call_...>`（wireToolCallID）が入るため、その形式から子会話 ID と元の呼び出し ID を切り分ける
+ */
+export function agyForeignToolCallId(toolCallId: string): { sessionId: string; innerId: string } | null {
+  const sep = toolCallId.indexOf(":");
+  if (sep <= 0) return null;
+  const sessionId = toolCallId.slice(0, sep);
+  const innerId = toolCallId.slice(sep + 1);
+  if (!/^[A-Za-z0-9_-]+$/.test(sessionId) || !innerId) return null;
+  return { sessionId, innerId };
+}
+
+/**
  * サブエージェントの起動（invoke_subagent）: kind=other・題 "Run invoke_subagent"・rawInput の Prompt（依頼）・Role（役目の名前）・TypeName（種類）。
  * 呼び出しはすぐ終わったと届き、中のツールは承認の頼みが要るものだけが届く。ほかのツールなら null
  */

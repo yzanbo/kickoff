@@ -1,7 +1,8 @@
 import os from "node:os";
 import path from "node:path";
 import type { ProviderCallbacks } from "@/features/ai/core/providers/types";
-import type { AcpSubagentCall, AcpSubagentTracker } from "@/features/ai/core/providers/acp/delegation";
+import type { AcpSubagentCall, AcpSubagentToolState, AcpSubagentTracker } from "@/features/ai/core/providers/acp/delegation";
+import type { StopReason } from "@/features/ai/core/providers/acp/protocol";
 import {
   defaultTranscriptPath,
   parseAgyTranscriptModel,
@@ -34,7 +35,10 @@ export interface AgySubagentTrackerOptions {
   sessionId: string;
   agyDir: string;
   knownModels: () => readonly string[];
-  cb: Pick<ProviderCallbacks, "emit">;
+  mcpServers?: readonly string[];
+  resumed?: boolean;
+  cb: Pick<ProviderCallbacks, "emit" | "subagentProgress">;
+  toolState?: AcpSubagentToolState;
   onLinked: (conversationId: string, toolCallId: string) => void;
   pollMs?: number;
 }
@@ -172,7 +176,7 @@ export function createAgySubagentTracker(opts: AgySubagentTrackerOptions): AcpSu
       sync();
       return byConvId.get(subSessionId) ?? null;
     },
-    stop(): void {
+    stop(_stopReason?: StopReason): void {
       if (stopped) return;
       stopped = true;
       stopTimer();

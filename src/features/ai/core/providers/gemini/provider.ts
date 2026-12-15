@@ -9,7 +9,7 @@ import type { AcpProviderSpec } from "@/features/ai/core/providers/acp/spec";
 import type { SessionResponse } from "@/features/ai/core/providers/acp/protocol";
 import { StdioRpcError } from "@/features/ai/core/providers/stdioRpc";
 import { PROVIDERS } from "@shared/ai/providers";
-import { agyPlanFileOf, agySubagentOf, agyTodosOf } from "./tools";
+import { agyForeignToolCallId, agyPlanFileOf, agySubagentOf, agyTodosOf } from "./tools";
 import { agyDataDir, createAgySubagentTracker } from "./subagents";
 import { agyNotLoggedIn, agyUsageOf } from "./usage";
 import { agySavedRulesProblem } from "./rules";
@@ -127,9 +127,10 @@ const GEMINI_SPEC: AcpProviderSpec = {
   steer: true,
   systemPromptMeta: agySystemPrompt,
   sessionMissing: agySessionMissing,
+  parseForeignToolCallId: agyForeignToolCallId,
   subagentOf: agySubagentOf,
-  createSubagentTracker: ({ sessionId, env, knownModels, cb, onLinked }) =>
-    createAgySubagentTracker({ sessionId, agyDir: agyDataDir(env), knownModels, cb, onLinked }),
+  createSubagentTracker: ({ sessionId, env, knownModels, mcpServers, resumed, cb, toolState, onLinked }) =>
+    createAgySubagentTracker({ sessionId, agyDir: agyDataDir(env), knownModels, mcpServers, resumed, cb, toolState, onLinked }),
   planFileOf: agyPlanFileOf,
   todosOf: agyTodosOf,
   sessionFork: "whole",

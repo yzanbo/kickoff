@@ -18,7 +18,7 @@ import {
 } from "@/features/ai/core/providers/acp/protocol";
 import { seatbeltPolicy } from "@/features/ai/core/providers/acp/sandbox";
 import { createUnaskedWatch } from "@/features/ai/core/providers/acp/unasked";
-import { createUpdateState, sessionUpdate } from "@/features/ai/core/providers/acp/updates";
+import { createUpdateState, noteRejected, sessionUpdate } from "@/features/ai/core/providers/acp/updates";
 import { TESTED_VERSION } from "@/features/ai/core/providers/gemini/provider";
 import { agySavedRulesProblem } from "@/features/ai/core/providers/gemini/rules";
 import { CLIENT_INFO, cliVersion } from "@/features/ai/core/providers/shared/process";
@@ -104,7 +104,7 @@ async function runAgySession(
       req,
     );
     permissionResponses.push(response);
-    if (isRejection(req, response)) state.rejected.add(req.toolCall.toolCallId);
+    if (isRejection(req, response)) noteRejected(state, "", req.toolCall.toolCallId);
     return response;
   };
 

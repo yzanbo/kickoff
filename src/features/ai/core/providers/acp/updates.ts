@@ -2,7 +2,7 @@ import type { ProviderCallbacks } from "@/features/ai/core/providers/types";
 import type { TodoUpdate } from "@shared/ai/turnEvents";
 import { blockText, clipToolResult, setCompacting } from "@/features/ai/core/providers/shared/events";
 import type { ToolCall } from "./protocol";
-import { subagentTool, type AcpPlanFile, type AcpSubagentTracker, type DelegationHooks } from "./delegation";
+import { subagentTool, type AcpPlanFile, type AcpSubagentToolState, type AcpSubagentTracker, type DelegationHooks } from "./delegation";
 import { callAsTools, resultText, waitsForDiff } from "./toolCall";
 
 export { callAsTools, commandOf, mcpToolOf, pathsOf } from "./toolCall";
@@ -16,8 +16,8 @@ export { callAsTools, commandOf, mcpToolOf, pathsOf } from "./toolCall";
 
 /** 1 回の実行の間だけ持つ変換の状態 */
 export interface UpdateState {
-  /** ツールの呼び出し（届いた欄を重ねたもの）と、記録に出したか・直近に送った ToDo の印 */
-  tools: Map<string, { call: ToolCall; emitted: boolean; done: boolean; todosSig?: string }>;
+  /** ツールの呼び出し（届いた欄を重ねたもの）と、記録に出したか・発行済み ID・直近に送った ToDo の印 */
+  tools: Map<string, { call: ToolCall; emitted: boolean; done: boolean; emittedIds?: string[]; todosSig?: string }>;
   /** いま開いている親のセッション ID（ToDo 通知の送信元） */
   sessionId: string | null;
   /** 親のセッションで確認したツール呼び出し ID と、保留中の ToDo 通知 */
@@ -47,22 +47,42 @@ export interface UpdateState {
   subagents: string[];
   /** サブエージェントの会話 ID → 起動した呼び出し ID（並行起動時に個々のカードを取り違えないための対応表） */
   subagentSessions: Map<string, string>;
+  /** サブエージェント内ツール ID の発行・完了済み共有状態（ACP 経由とローカル記録経由の重複を防ぐ） */
+  subagentTools: AcpSubagentToolState;
   /** ローカル実行記録からサブエージェントの会話 ID・モデル・深さを補う係 */
   subagentTracker: AcpSubagentTracker | null;
   /** この作業で書いた計画の文書（最後のもの） */
   planFile: AcpPlanFile | null;
   /**
-   * いまの指示の中で Kickoff が断ったツールの呼び出し ID（指示の終わりで空にする）。CLI は 1 つ断られると一緒に頼んだほかのツールも止め、
-   * 止めたツールは中身のない failed で返すので、それを「実行されなかった」と見分けるのに使う
+   * いまの指示の中で Kickoff が断ったツールの呼び出し ID（スコープごと: 親は ""、サブエージェントはその会話 ID）。
+   * 指示の終わりで空にする。CLI は 1 つ断られると一緒に頼んだほかのツールも止め、止めたツールは中身のない failed で返すので、
+   * それを「実行されなかった」と見分けるのに使う
    */
-  rejected: Set<string>;
+  rejected: Map<string, Set<string>>;
 }
 
 export const createUpdateState = (mcpServers: string[], hooks: DelegationHooks = { cwd: "" }): UpdateState => ({
   tools: new Map(), sessionId: null, ownToolCalls: new Set(), foreignToolCalls: new Set(), pendingTodos: new Map(),
   text: "", thought: "", lastText: "", usage: null, costUsd: undefined,
-  compacting: false, manualCompact: false, compacted: false, mcpServers, hooks, subagents: [], subagentSessions: new Map(), subagentTracker: null, planFile: null, rejected: new Set(),
+  compacting: false, manualCompact: false, compacted: false, mcpServers, hooks,
+  subagents: [], subagentSessions: new Map(), subagentTools: { emitted: new Set(), closed: new Set() }, subagentTracker: null, planFile: null, rejected: new Map(),
 });
+
+/** サブエージェントのツール ID（すでに `<会話ID>:` プレフィックス付きなら二重に付けない） */
+export function toolKey(toolCallId: string, nested?: { sessionId: string }): string {
+  if (!nested) return toolCallId;
+  return toolCallId.startsWith(`${nested.sessionId}:`) ? toolCallId : `${nested.sessionId}:${toolCallId}`;
+}
+
+/** 断られたツールの ID をスコープ（親 "" またはサブエージェント会話 ID）ごとに覚える */
+export function noteRejected(state: UpdateState, scope: string, key: string): void {
+  let set = state.rejected.get(scope);
+  if (!set) {
+    set = new Set();
+    state.rejected.set(scope, set);
+  }
+  set.add(key);
+}
 
 /** 一緒に頼んだツールが断られ、CLI が止めたツールの結果の文（中身のない failed。何が起きたかを AI と利用者に分かるように） */
 export const SKIPPED_AFTER_REJECT = "実行されませんでした（一緒に頼んだツールが断られたため）";
@@ -85,8 +105,9 @@ export function flushText(cb: ProviderCallbacks, state: UpdateState): void {
  * サブエージェントの起動は Agent の形で出し、結果は作業の終わりに出す（delegation.ts）。計画の文書を書いたら覚える
  */
 function toolUpdate(update: ToolCall, cb: ProviderCallbacks, state: UpdateState, nested?: { parent: string; sessionId: string }): void {
-  flushText(cb, state);
-  const key = nested ? `${nested.sessionId}:${update.toolCallId}` : update.toolCallId;
+  // サブエージェントのツール通知が親の書きかけテキスト・思考を途中で分断しないようにする
+  if (!nested) flushText(cb, state);
+  const key = toolKey(update.toolCallId, nested);
   const entry = state.tools.get(key) ?? { call: { toolCallId: update.toolCallId }, emitted: false, done: false };
   const defined = Object.fromEntries(Object.entries(update).filter(([, v]) => v !== undefined && v !== null)) as Partial<ToolCall>;
   entry.call = { ...entry.call, ...defined };
@@ -113,19 +134,36 @@ function toolUpdate(update: ToolCall, cb: ProviderCallbacks, state: UpdateState,
   const parent = nested ? { parent: nested.parent } : {};
   if (!entry.emitted && !waitsForDiff(call)) {
     entry.emitted = true;
-    tools.forEach((t, i) => cb.emit({ type: "tool_use", id: ids[i], name: t.name, input: t.input, ...parent }));
-    if (subagent) { state.subagents.push(key); state.subagentTracker?.noteLaunch(key, subagent); }
+    if (nested) {
+      if (state.subagentTools.emitted.has(key)) {
+        entry.emittedIds = [key];
+      } else {
+        state.subagentTools.emitted.add(key);
+        entry.emittedIds = ids;
+        tools.forEach((t, i) => cb.emit({ type: "tool_use", id: ids[i], name: t.name, input: t.input, ...parent }));
+      }
+    } else {
+      entry.emittedIds = ids;
+      tools.forEach((t, i) => cb.emit({ type: "tool_use", id: ids[i], name: t.name, input: t.input, ...parent }));
+      if (subagent) { state.subagents.push(key); state.subagentTracker?.noteLaunch(key, subagent); }
+    }
   }
   if (entry.emitted && !entry.done && (call.status === "completed" || call.status === "failed")) {
     entry.done = true;
     const failed = call.status === "failed";
-    // 起動できたサブエージェントの結果は、中のツールが届き終わる作業の終わりまで待つ
+    // 起動できたサブエージェントの結果は、中のツールが届き終わる作業の終わり（またはローカル記録の完了検知）まで待つ
     if (subagent && !failed) { state.subagentTracker?.noteLaunch(key, subagent); return; }
     if (subagent) { state.subagents = state.subagents.filter((id) => id !== key); state.subagentTracker?.dropLaunch?.(key); }
-    // 中身のない failed は、いまの指示でほかのツールを断ったあとなら CLI が止めたもの（断ったツールそのものは CLI が理由を書いてくる）
-    const skipped = failed && state.rejected.size > 0 && !state.rejected.has(update.toolCallId);
+    if (nested) {
+      if (state.subagentTools.closed.has(key)) return;
+      state.subagentTools.closed.add(key);
+    }
+    const scope = nested ? nested.sessionId : "";
+    const scopeRejected = state.rejected.get(scope);
+    // 中身のない failed は、同じスコープ内でほかのツールを断ったあとなら CLI が止めたもの（断ったツールそのものは CLI が理由を書いてくる）
+    const skipped = failed && Boolean(scopeRejected && scopeRejected.size > 0 && !scopeRejected.has(key));
     const content = clipToolResult(resultText(call)) || (skipped ? SKIPPED_AFTER_REJECT : failed ? "失敗しました" : "");
-    for (const id of ids) cb.emit({ type: "tool_result", tool_use_id: id, content, is_error: failed, ...parent });
+    for (const id of entry.emittedIds ?? ids) cb.emit({ type: "tool_result", tool_use_id: id, content, is_error: failed, ...parent });
   }
 }
 

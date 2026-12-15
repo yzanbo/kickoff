@@ -43,6 +43,7 @@ export async function modeVerdict(ctx: ApprovalContext & { permissionMode: Permi
     ...(ask.description ? { description: ask.description } : {}),
     canRemember: true,
     ...(ask.toolUseId ? { toolUseId: ask.toolUseId } : {}),
+    ...(ask.agentId ? { agentId: ask.agentId } : {}),
   });
   if (decision.action === "allow_always") return { allow: true, forSession: true };
   if (decision.action === "allow") return { allow: true };

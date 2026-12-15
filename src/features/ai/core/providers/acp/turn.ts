@@ -12,7 +12,7 @@ import { acpEnv, currentChoice, modeFor, promptBlocks, sessionRequest } from "./
 import { answerPermission, isRejection } from "./permissions";
 import { promptLoop } from "./prompting";
 import type { RequestPermissionRequest, SessionConfigOption, SessionNotification, SessionResponse, StopReason } from "./protocol";
-import { createUpdateState, flushText, foreignUpdate, sessionUpdate } from "./updates";
+import { createUpdateState, flushText, foreignUpdate, noteRejected, sessionUpdate, toolKey } from "./updates";
 import { emitOrQueueTodos, emitPlan, endSubagents } from "./delegation";
 import { choicesOf, selectOf, type AcpCatalog } from "./catalog";
 import type { AcpLoginWatch } from "./auth";
@@ -83,6 +83,22 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
       if (!loading) foreignUpdate(p.update as Record<string, unknown> & { sessionUpdate: string }, cb, state, p.sessionId);
       return;
     }
+    // 同じ sessionId で届くサブエージェントツール通知（agy 1.5.31 の `<子会話ID>:<call_id>` 形式）を切り分ける
+    if (p.update.sessionUpdate === "tool_call" || p.update.sessionUpdate === "tool_call_update") {
+      const rawCallId = typeof p.update.toolCallId === "string" ? p.update.toolCallId : null;
+      const foreign = rawCallId ? deps.spec.parseForeignToolCallId?.(rawCallId) : null;
+      if (foreign && foreign.sessionId !== sessionId) {
+        if (!loading) {
+          foreignUpdate(p.update as Record<string, unknown> & { sessionUpdate: string }, cb, state, foreign.sessionId);
+          const what = unasked ? null : watch?.observe(p.update);
+          if (what) {
+            unasked = unaskedToolMessage(deps.spec.label, what);
+            halt.abort();
+          }
+        }
+        return;
+      }
+    }
     // / のコマンドは覚えて候補に出す（会話の流し直しの間に届いたものも）
     if (p.update.sessionUpdate === "available_commands_update") {
       const commands = (p.update as { availableCommands?: unknown }).availableCommands;
@@ -118,11 +134,30 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
     if (method === "session/request_permission") {
       const request = raw as RequestPermissionRequest;
       watch?.requested(request.toolCall.toolCallId);
+      const bySession = sessionId && request.sessionId !== sessionId ? request.sessionId : null;
+      const byToolId = deps.spec.parseForeignToolCallId?.(request.toolCall.toolCallId)?.sessionId ?? null;
+      const rawForeign = bySession ?? byToolId;
+      const subSessionId = rawForeign && rawForeign !== sessionId ? rawForeign : null;
+      if (subSessionId && !state.subagentSessions.has(subSessionId)) {
+        state.subagentTracker?.resolveSession(subSessionId);
+      }
+      const toolUseId = subSessionId ? toolKey(request.toolCall.toolCallId, { sessionId: subSessionId }) : request.toolCall.toolCallId;
       const response = await answerPermission(
-        { gate: params.gate, signal: turnSignal, tools, denied: (note) => denials.push(note), cwd: params.cwd, permissionMode: params.permissionMode, sandbox: deps.sandbox, remembered },
+        {
+          gate: params.gate,
+          signal: turnSignal,
+          tools,
+          denied: (note) => denials.push(note),
+          cwd: params.cwd,
+          permissionMode: params.permissionMode,
+          sandbox: deps.sandbox,
+          remembered,
+          ...(subSessionId ? { agentId: subSessionId } : {}),
+          toolUseId,
+        },
         request,
       );
-      if (isRejection(request, response)) state.rejected.add(request.toolCall.toolCallId);
+      if (isRejection(request, response)) noteRejected(state, subSessionId ?? "", toolUseId);
       return response;
     }
     const handled = deps.spec.extension?.(method, raw, approval);
@@ -170,7 +205,10 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
           const current = opt ? choicesOf(opt).map((c) => c.value) : [];
           return current.length > 0 ? current : (deps.catalog?.knownModelIds() ?? []);
         },
+        mcpServers: tools.map((t) => t.name),
+        resumed: !fresh,
         cb,
+        toolState: state.subagentTools,
         onLinked: (subSessionId, toolCallId) => state.subagentSessions.set(subSessionId, toolCallId),
       }) ?? null;
     // 会話を開けたので、サブスクならログインしている（状態の覚えを、聞き直さずに直す）
@@ -217,7 +255,7 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
     let stop: StopReason = await prompts.run(compaction?.blocks ?? blocks);
     if (turnSignal.aborted) stop = "cancelled";
     compaction?.finish(stop, deps.catalog?.commandNames(params.cwd) ?? []);
-    state.subagentTracker?.stop();
+    try { state.subagentTracker?.stop(stop); } catch {}
     endSubagents(cb, state, stop);
     if (params.permissionMode === "plan") await emitPlan(cb, state.planFile, stop, `plan-${params.promptId ?? randomUUID()}`);
     // 止めたので送らなかった預かりの発言は、届かなかったことを知らせる
@@ -235,7 +273,7 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
     const missing = !signal.aborted && params.resumeSessionId !== null && deps.spec.sessionMissing?.(e) ? { resumeSessionMissing: true as const } : {};
     return { status: signal.aborted && !unasked ? "cancelled" : "failed", sessionId, error: message, ...missing, ...failureFlags(message) };
   } finally {
-    state.subagentTracker?.stop();
+    try { state.subagentTracker?.stop("cancelled"); } catch {}
     stopper?.dispose();
     cb.control?.(null);
     if (state.compacting) cb.compacting?.(false);
