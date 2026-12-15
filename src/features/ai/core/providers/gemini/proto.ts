@@ -92,3 +92,13 @@ export function protoBytesFields(buf: Uint8Array): { field: number; bytes: Uint8
   if (!fields) return null;
   return fields.flatMap((f) => (f.wire === 2 ? [{ field: f.field, bytes: f.bytes }] : []));
 }
+
+/** 入れ子のフィールド番号パスをたどって UTF-8 テキストを読む（途中に無い・壊れていれば null） */
+export function readNestedText(buf: Uint8Array, fieldPath: readonly number[]): string | null {
+  let cur: Uint8Array | undefined = buf;
+  for (const field of fieldPath) {
+    if (!cur) return null;
+    cur = protoBytesFields(cur)?.find((f) => f.field === field)?.bytes;
+  }
+  return cur ? decodeText(cur) : null;
+}

@@ -1,19 +1,23 @@
 import fs from "node:fs";
-import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
-import type { EffortLevel } from "@shared/settings/types";
-import { decodeText, protoBytesFields } from "./proto";
+import { decodeText, protoBytesFields, protoFields, readNestedText } from "./proto";
+
+export {
+  defaultFullTranscriptPath,
+  defaultTranscriptPath,
+  parseAgyTranscriptModel,
+  readTranscriptModel,
+  resolveTranscriptPath,
+  type ParsedAgyModel,
+} from "./subagentTranscript";
 
 /**
- * Antigravity CLI（agy 1.5.30）のローカル実行記録（親会話 DB の steps と子会話の transcript.jsonl）を読み取る純粋・読み取り専用ヘルパー
+ * Antigravity CLI（agy）の親会話・子会話 SQLite DB（steps.step_payload）を読み取り専用で解析するヘルパー
  */
 
 /** protobuf の入れ子をたどる深さの上限 */
 const MAX_PROTO_DEPTH = 3;
-/** agy 1.5.30 の thought_level 候補（Codex 固有の ultra / persistent 等をモデル名から誤分割しない） */
-const AGY_THOUGHT_LEVELS: ReadonlySet<EffortLevel> = new Set(["low", "medium", "high", "xhigh"]);
-const isAgyThoughtLevel = (value: string): value is EffortLevel => AGY_THOUGHT_LEVELS.has(value as EffortLevel);
 
 export interface AgySubagentLink {
   toolCallId: string;
@@ -21,10 +25,9 @@ export interface AgySubagentLink {
   logPath: string | null;
 }
 
-export interface ParsedAgyModel {
-  model: string;
-  effort: EffortLevel | null;
-}
+export type AgyParentNotice =
+  | { kind: "idle"; conversationId: string; response: string }
+  | { kind: "message"; conversationId: string; content: string };
 
 export interface ReadParentSubagentLinksOptions {
   afterIdx?: number;
@@ -33,30 +36,8 @@ export interface ReadParentSubagentLinksOptions {
   onAnyLink?: (link: AgySubagentLink) => void;
 }
 
-/**
- * agy の transcript.jsonl（PLANNER_RESPONSE.model）や PreInvocation の modelName を、モデル ID と推論の深さに分ける。
- * agy 1.5.30 は "gemini-4-neon-high"・"gemini-4-hydrogen-tiered-high"・"claude-sonnet-5-5-medium" のように末尾に深さを付け、
- * 深さのないモデル（"gemini-3.5-flash-lite"・"gemini-pro-orchestrator-neon"）は付けない。確認できない深さは null のまま返す
- */
-export function parseAgyTranscriptModel(raw: string, knownModels: readonly string[] = []): ParsedAgyModel | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  if (knownModels.includes(trimmed)) return { model: trimmed, effort: null };
-  const dash = trimmed.lastIndexOf("-");
-  if (dash > 0) {
-    const suffix = trimmed.slice(dash + 1);
-    if (isAgyThoughtLevel(suffix)) {
-      const base = trimmed.slice(0, dash);
-      if (knownModels.includes(base)) return { model: base, effort: suffix };
-      const untiered = base.endsWith("-tiered") ? base.slice(0, -"-tiered".length) : base;
-      return { model: untiered || base, effort: suffix };
-    }
-  }
-  return { model: trimmed, effort: null };
-}
-
 /** JSON 文字列の断片から conversationId と logAbsoluteUri を取り出す（Go encoding/json のエスケープを JSON.parse で復元する） */
-function parseCreatedSubagentOutput(text: string): { conversationId: string; logPath: string | null } | null {
+export function parseCreatedSubagentOutput(text: string): { conversationId: string; logPath: string | null } | null {
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
   if (start < 0 || end <= start) return null;
@@ -154,6 +135,25 @@ export function extractInvokeSubagentLink(payload: Uint8Array): AgySubagentLink 
   return inspectInvokeSubagentStep(payload).link;
 }
 
+/** SQLite DB を読み取り専用・短ロック待ちで安全に開いて閉じる（不在・ロック競合時は fallback） */
+function withReadonlyDb<T>(dbPath: string, fallback: T, fn: (db: DatabaseSync) => T): T {
+  if (!fs.existsSync(dbPath)) return fallback;
+  let db: DatabaseSync | null = null;
+  try {
+    db = new DatabaseSync(dbPath, { readOnly: true });
+    db.exec("PRAGMA busy_timeout = 200;");
+    return fn(db);
+  } catch {
+    return fallback;
+  } finally {
+    try {
+      db?.close();
+    } catch {
+      // ignore
+    }
+  }
+}
+
 /** 親会話の SQLite DB から、対象 toolCallId に対応する子会話 ID を読み取る（読み取り専用・失敗時は空） */
 export function readParentSubagentLinks(
   dbPath: string,
@@ -161,12 +161,9 @@ export function readParentSubagentLinks(
   opts?: ReadParentSubagentLinksOptions,
 ): Map<string, AgySubagentLink> {
   const result = new Map<string, AgySubagentLink>();
-  if (wantedToolCallIds.size === 0 || !fs.existsSync(dbPath)) return result;
+  if (wantedToolCallIds.size === 0) return result;
   const afterIdx = opts?.afterIdx ?? -1;
-  let db: DatabaseSync | null = null;
-  try {
-    db = new DatabaseSync(dbPath, { readOnly: true });
-    db.exec("PRAGMA busy_timeout = 200;");
+  return withReadonlyDb(dbPath, result, (db) => {
     const stmt = db.prepare("SELECT idx, step_payload FROM steps WHERE idx > ? AND step_payload IS NOT NULL ORDER BY idx");
     let nextCursor = afterIdx;
     let cursorBlocked = false;
@@ -186,39 +183,113 @@ export function readParentSubagentLinks(
       if (result.size === wantedToolCallIds.size) break;
     }
     if (nextCursor > afterIdx) opts?.onCursor?.(nextCursor);
-  } catch {
-    // 書き込み直後のロックや未作成時は次の周期で読み直す
-  } finally {
-    try {
-      db?.close();
-    } catch {
-      // ignore
-    }
-  }
-  return result;
+    return result;
+  });
 }
 
-/** 子会話の transcript.jsonl から最新のモデル名を読む（未生成・未記録なら null） */
-export function readTranscriptModel(transcriptPath: string): string | null {
-  if (!fs.existsSync(transcriptPath)) return null;
-  try {
-    const content = fs.readFileSync(transcriptPath, "utf8");
-    let model: string | null = null;
-    for (const line of content.split("\n")) {
-      if (!line.includes('"model"')) continue;
-      try {
-        const obj = JSON.parse(line) as { model?: unknown };
-        if (typeof obj.model === "string" && obj.model.trim() !== "") model = obj.model.trim();
-      } catch {
-        // 書き込み途中の末尾行は無視する
+/** DB に記録済みの最大 step idx を返す（再開時の開始ベースライン取得用。未生成・空なら -1） */
+export function readMaxStepIdx(dbPath: string): number {
+  return withReadonlyDb(dbPath, -1, (db) => {
+    const row = db.prepare("SELECT MAX(idx) AS maxIdx FROM steps").get() as { maxIdx?: unknown } | undefined;
+    return typeof row?.maxIdx === "number" ? row.maxIdx : -1;
+  });
+}
+
+const IDLE_NOTICE_RE = /^Subagent\s+([A-Za-z0-9_-]+)\s+has gone idle\.(?:\s*This was the subagent's most recent response:\s*([\s\S]*))?$/;
+
+/** steps 表を idx > afterIdx の昇順で読み取り専用走査し、進んだ最大 idx を返す */
+function scanStepRows(dbPath: string, afterIdx: number, onRow: (idx: number, payload: Uint8Array) => void): number {
+  return withReadonlyDb(dbPath, afterIdx, (db) => {
+    let maxIdx = afterIdx;
+    const stmt = db.prepare("SELECT idx, step_payload FROM steps WHERE idx > ? AND step_payload IS NOT NULL ORDER BY idx");
+    for (const row of stmt.iterate(afterIdx) as Iterable<{ idx: number; step_payload: unknown }>) {
+      if (typeof row.idx !== "number") continue;
+      if (row.idx > maxIdx) maxIdx = row.idx;
+      if (row.step_payload instanceof Uint8Array) onRow(row.idx, row.step_payload);
+    }
+    return maxIdx;
+  });
+}
+
+/**
+ * 親会話 DB の SYSTEM_MESSAGE（f1=101）1 行から、サブエージェントの idle 終了通知または
+ * agent_message（send_message 本文全文）を抽出する。USER_INPUT（f1=14）や通常ツール行は除外する
+ */
+export function extractParentSubagentNotice(payload: Uint8Array): AgyParentNotice | null {
+  const root = protoFields(payload);
+  if (!root) return null;
+  const stepType = root.find((f) => f.field === 1 && f.wire === 0);
+  if (!stepType || stepType.wire !== 0 || stepType.varint !== 101) return null;
+  const f114 = root.find((f) => f.field === 114 && f.wire === 2);
+  if (!f114 || f114.wire !== 2) return null;
+  const msgFields = protoBytesFields(f114.bytes);
+  if (!msgFields) return null;
+
+  const findField = (field: number) => msgFields.find((f) => f.field === field)?.bytes;
+  const summaryText = findField(1) ? decodeText(findField(1)!) : null;
+  const header = summaryText?.split("content=", 1)[0] ?? "";
+  const msgType = findField(3) ? decodeText(findField(3)!) : null;
+  const metaBytes = findField(2);
+  const detailBytes = findField(4);
+  const detailFields = detailBytes ? protoBytesFields(detailBytes) : null;
+
+  const senderBytes = detailFields?.find((f) => f.field === 3)?.bytes;
+  const sender = (senderBytes ? decodeText(senderBytes) : null) ?? (/\bsender=([A-Za-z0-9_-]+)/.exec(header)?.[1] ?? null);
+  const detailBodyBytes = detailFields?.find((f) => f.field === 4)?.bytes;
+  const body = (detailBodyBytes ? decodeText(detailBodyBytes) : null) ?? (metaBytes ? readNestedText(metaBytes, [10, 1]) : null);
+
+  if (sender === "system") {
+    const idleText = body ?? (summaryText?.match(/\bcontent=([\s\S]*)$/)?.[1] ?? null);
+    const matched = idleText ? IDLE_NOTICE_RE.exec(idleText.trim()) : null;
+    return matched ? { kind: "idle", conversationId: matched[1], response: (matched[2] ?? "").trim() } : null;
+  }
+  if (msgType === "agent_message" && sender && !sender.includes("/") && body !== null) {
+    return { kind: "message", conversationId: sender.trim(), content: body };
+  }
+  return null;
+}
+
+/** 親会話 DB から afterIdx より後のサブエージェント通知（idle・agent_message）を読む */
+export function readParentSubagentNotices(dbPath: string, afterIdx: number): { notices: AgyParentNotice[]; maxIdx: number } {
+  const notices: AgyParentNotice[] = [];
+  const maxIdx = scanStepRows(dbPath, afterIdx, (_idx, payload) => {
+    const notice = extractParentSubagentNotice(payload);
+    if (notice) notices.push(notice);
+  });
+  return { notices, maxIdx };
+}
+
+/** 子会話 DB の step_payload 1 行から PLANNER_RESPONSE の tool_calls 実 ID 配列（f20.f7.f1）と単体ステップ実 ID（f5.f4.f1）を抽出する */
+export function extractStepCallIds(payload: Uint8Array): { plannerCallIds: string[]; stepCallId: string | null } {
+  const root = protoBytesFields(payload);
+  if (!root) return { plannerCallIds: [], stepCallId: null };
+  const plannerCallIds: string[] = [];
+  let stepCallId: string | null = null;
+  for (const item of root) {
+    if (item.field === 20) {
+      for (const pf of protoBytesFields(item.bytes) ?? []) {
+        if (pf.field !== 7) continue;
+        const callId = readNestedText(pf.bytes, [1]);
+        if (callId) plannerCallIds.push(callId);
       }
+    } else if (item.field === 5 && !stepCallId) {
+      stepCallId = readNestedText(item.bytes, [4, 1]);
     }
-    return model;
-  } catch {
-    return null;
   }
+  return { plannerCallIds, stepCallId };
 }
 
-/** 子会話の transcript.jsonl の既定パス */
-export const defaultTranscriptPath = (agyDir: string, conversationId: string): string =>
-  path.join(agyDir, "brain", conversationId, ".system_generated", "logs", "transcript.jsonl");
+/** 子会話 DB から afterIdx より後の step_index ごとの実 call_id マップを増分取得する */
+export function readChildStepCallIds(
+  dbPath: string,
+  afterIdx = -1,
+): { plannerCalls: Map<number, string[]>; stepCallIds: Map<number, string>; maxIdx: number } {
+  const plannerCalls = new Map<number, string[]>();
+  const stepCallIds = new Map<number, string>();
+  const maxIdx = scanStepRows(dbPath, afterIdx, (idx, payload) => {
+    const { plannerCallIds, stepCallId } = extractStepCallIds(payload);
+    if (plannerCallIds.length > 0) plannerCalls.set(idx, plannerCallIds);
+    if (stepCallId) stepCallIds.set(idx, stepCallId);
+  });
+  return { plannerCalls, stepCallIds, maxIdx };
+}
