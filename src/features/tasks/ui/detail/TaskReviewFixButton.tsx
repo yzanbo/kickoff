@@ -11,8 +11,8 @@ import { useWorktrees } from "@/foundation/ui/workplace/worktreesStore";
 import { ChatLabel, ChatStateMark, useChatStates } from "@/features/chat/ui";
 import { useTaskPrompts } from "@/features/tasks/ui/stores";
 import { startInChat, startInNewChat } from "./startTask";
-import { fixWorkplaceStateOf } from "./taskReviewsModel";
-import { startButtonLabel, startChatsOf, targetOf, taskBranchName, taskWorktreeLabel, type StartTarget } from "./taskStartModel";
+import { fixChatWorkplaceNoticeOf, fixTargetOf, fixWorkplaceStateOf } from "./taskReviewsModel";
+import { startButtonLabel, startChatsOf, taskBranchName, taskWorktreeLabel, type StartTarget } from "./taskStartModel";
 
 /**
  * 確認待ちで選んだ未対応の指摘を直すボタンとポップオーバー。
@@ -40,17 +40,18 @@ export function TaskReviewFixButton({
   const [editedText, setEditedText] = useState<string | null>(null);
 
   const chats = startChatsOf(detail.chats);
-  const target = targetOf(pickedTarget, chats);
+  const wpState = fixWorkplaceStateOf(detail.reviews, worktrees);
+  const target = fixTargetOf(pickedTarget, chats, wpState);
   const chat = target === "new" ? null : (chats.find((c) => c.id === target) ?? null);
   const busy = chat?.status === "running";
-  const wpState = fixWorkplaceStateOf(detail.reviews, worktrees);
+  const chatNotice = target === "new" ? null : fixChatWorkplaceNoticeOf(chat, wpState);
   const selectedPlace = pickedPlace ?? wpState.defaultPath;
   const hasGitWorkplace = (worktrees?.length ?? 0) > 0;
   const initialBranch = taskBranchName(task.number, worktrees?.map((w) => w.branch) ?? []);
   const template = prompts.data?.find((p) => p.kind === "review_fix")?.text;
   const text = editedText ?? (template === undefined ? "" : renderTaskPrompt(template, task));
   const needsWorkplaceChoice = target === "new" && selectedPlace === null;
-  const canSubmit = selectedIds.length > 0 && text.trim() !== "" && !needsWorkplaceChoice && action.busy === null;
+  const canSubmit = selectedIds.length > 0 && text.trim() !== "" && !wpState.loading && !needsWorkplaceChoice && action.busy === null;
 
   const close = () => {
     pop.close();
@@ -131,7 +132,17 @@ export function TaskReviewFixButton({
                 <span>新しいチャットで始める</span>
               </label>
             </fieldset>
-            {target === "new" && (wpState.availableWorktrees.length > 0 || wpState.notice !== null) && (
+            {chatNotice && (
+              <Notice look="boxed" className="task-review-wp-notice" role="status">
+                {chatNotice}
+              </Notice>
+            )}
+            {target === "new" && wpState.loading && (
+              <Notice look="boxed" className="task-review-wp-notice" role="status">
+                作業場所を確認しています…
+              </Notice>
+            )}
+            {target === "new" && !wpState.loading && (wpState.availableWorktrees.length > 0 || wpState.notice !== null) && (
               <fieldset className="task-start-field">
                 <legend className="field-label">修正先の作業場所</legend>
                 {wpState.notice && (

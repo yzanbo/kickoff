@@ -17,14 +17,13 @@ import {
   branchAskProviderOf,
   placeChoiceOf,
   placeOf,
-  reviewedWorkplaceOf,
   startButtonLabel,
   startChatsOf,
   startPlanOf,
+  startTaskWorktreeOf,
   startTitleOf,
   targetOf,
   taskBranchName,
-  taskWorktreeOf,
   type StartPlace,
   type StartTarget,
 } from "./taskStartModel";
@@ -60,8 +59,7 @@ export function useTaskStart(projectId: number, detail: TaskDetail) {
   // Git の作業場所があるか（ワークツリーの一覧が空なら、Git のないプロジェクトか共通）
   const hasGitWorkplace = (worktrees?.length ?? 0) > 0;
   // レビュー・指摘修正を新しいチャットで頼むときは、レビュー済みまたは実行したワークツリーで動かす
-  const reviewed = reviewedWorkplaceOf(detail.reviews, worktrees);
-  const taskWorktree = kind === "review_fix" && reviewed.kind === "worktree" ? reviewed.worktree : taskWorktreeOf(detail.chats, worktrees);
+  const taskWorktree = kind === null ? null : startTaskWorktreeOf(kind, detail.reviews, detail.chats, worktrees);
   const placeChoice = kind === null ? null : placeChoiceOf(kind, hasGitWorkplace, chat, chat ? workplaceMoveBlock(chat) : null, taskWorktree);
   const place = placeOf(picked.place, placeChoice);
   // ワークツリーが使っているブランチ（既定の名前と AI の案は、これと重ならない名前にする）

@@ -43,6 +43,7 @@ export function taskWorktreeOf(chats: readonly Chat[], worktrees: readonly GitWo
 
 /** レビュー対象になった作業場所の解決結果（修正開始時の既定の作業場所を決める） */
 export type ReviewedWorkplace =
+  | { kind: "loading" }
   | { kind: "worktree"; worktree: GitWorktree }
   | { kind: "main" }
   | { kind: "unavailable"; missingPath: string }
@@ -55,9 +56,24 @@ export function reviewedWorkplaceOf(reviews: readonly TaskReview[], worktrees: r
   if (latest.workplace_kind === "main") return { kind: "main" };
   const target = latest.worktree_path;
   if (!target) return { kind: "unknown" };
-  const found = worktrees?.find((w) => w.path === target);
+  if (worktrees === undefined) return { kind: "loading" };
+  const found = worktrees.find((w) => w.path === target);
   if (found && !found.main && !found.prunable && !found.folder_missing) return { kind: "worktree", worktree: found };
   return { kind: "unavailable", missingPath: target };
+}
+
+/** 頼むときに使う既存のワークツリー（review_fix で本体レビュー済みなら、古い実行ワークツリーへ戻さず本体にする） */
+export function startTaskWorktreeOf(
+  kind: TaskPromptKind,
+  reviews: readonly TaskReview[],
+  chats: readonly Chat[],
+  worktrees: readonly GitWorktree[] | undefined,
+): GitWorktree | null {
+  if (kind !== "review_fix") return taskWorktreeOf(chats, worktrees);
+  const reviewed = reviewedWorkplaceOf(reviews, worktrees);
+  if (reviewed.kind === "worktree") return reviewed.worktree;
+  if (reviewed.kind === "main") return null;
+  return taskWorktreeOf(chats, worktrees);
 }
 
 /** 実行したワークツリーの呼び名（フォルダの名前とブランチ） */

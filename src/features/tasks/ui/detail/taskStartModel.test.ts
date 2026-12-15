@@ -4,7 +4,7 @@ import { makeProviderStatus } from "@shared/ai/testing";
 import { makeChat, makeChatTask } from "@shared/chat/testing";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import { makeTaskReview } from "@shared/tasks/testing";
-import { branchAskProviderOf, placeChoiceOf, placeOf, reviewedWorkplaceOf, startButtonLabel, startChatsOf, startPlanOf, startTitleOf, targetOf, taskBranchName, taskWorktreeLabel, taskWorktreeOf } from "./taskStartModel";
+import { branchAskProviderOf, placeChoiceOf, placeOf, reviewedWorkplaceOf, startButtonLabel, startChatsOf, startPlanOf, startTaskWorktreeOf, startTitleOf, targetOf, taskBranchName, taskWorktreeLabel, taskWorktreeOf } from "./taskStartModel";
 
 const at = (minute: number) => `2026-12-01T00:${String(minute).padStart(2, "0")}:00Z`;
 
@@ -129,12 +129,19 @@ test("レビューの作業場所: 新しいチャットで、実行したワー
   assert.deepEqual(startPlanOf("new", "current", "", "見て", choice), { kind: "new_chat", text: "見て", branch: null, worktreePath: null });
 });
 
-test("reviewedWorkplaceOf: 最新完了レビューの作業場所（ワークツリー・本体・利用不可・不明）を見分ける", () => {
+test("reviewedWorkplaceOf: 最新完了レビューの作業場所（読み込み中・ワークツリー・本体・利用不可・不明）を見分ける", () => {
   const wt = worktree("/wt/a", { branch: "task/0001-a" });
   const gone = worktree("/wt/gone", { prunable: true });
   assert.deepEqual(reviewedWorkplaceOf([], [wt]), { kind: "unknown" });
   assert.deepEqual(reviewedWorkplaceOf([makeTaskReview(1, { workplace_kind: null })], [wt]), { kind: "unknown" });
   assert.deepEqual(reviewedWorkplaceOf([makeTaskReview(1, { workplace_kind: "main" })], [wt]), { kind: "main" });
+  assert.deepEqual(reviewedWorkplaceOf([makeTaskReview(1, { workplace_kind: "worktree", worktree_path: "/wt/a" })], undefined), { kind: "loading" });
   assert.deepEqual(reviewedWorkplaceOf([makeTaskReview(1, { workplace_kind: "worktree", worktree_path: "/wt/a" })], [wt]), { kind: "worktree", worktree: wt });
   assert.deepEqual(reviewedWorkplaceOf([makeTaskReview(1, { workplace_kind: "worktree", worktree_path: "/wt/gone" })], [wt, gone]), { kind: "unavailable", missingPath: "/wt/gone" });
+
+  // review_fix で本体レビュー済みのときは、古い実行ワークツリーへ戻さず本体（null）を保つ
+  const directWtChat = makeChat(10, { worktree_path: "/wt/a", task: makeChatTask(1, "direct") });
+  assert.equal(startTaskWorktreeOf("review_fix", [makeTaskReview(1, { workplace_kind: "main" })], [directWtChat], [wt]), null);
+  assert.equal(startTaskWorktreeOf("review_fix", [makeTaskReview(1, { workplace_kind: "worktree", worktree_path: "/wt/a" })], [directWtChat], [wt])?.path, "/wt/a");
+  assert.equal(startTaskWorktreeOf("review_fix", [makeTaskReview(1, { workplace_kind: null })], [directWtChat], [wt])?.path, "/wt/a");
 });
