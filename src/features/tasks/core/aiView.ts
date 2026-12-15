@@ -103,6 +103,7 @@ export function createTaskAiViews(d: TaskAiViewDeps) {
         steps: s.tasks.steps.list(current.id),
         reviews: s.reviews.listReviews(current.id),
         findings: s.reviews.listFindings(current.id),
+        githubLinks: s.githubLinks.list(current.id),
         refs: refs.flat(),
         pending: (known.proposals ?? s.records.proposals.ofTask(current.id)).filter((p) => p.status === "pending"),
       };

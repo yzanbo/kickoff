@@ -1,6 +1,7 @@
 // タスクの取り決め（ルートは src/features/tasks/core/routes.ts）。:number はプロジェクトの中のタスクの番号。
 // 変える操作は、変えたあとの 1 件の画面を返す（画面は知らせを待たずに入れ替える）。スマホには開かない（スマホはチャットの名前の番号とバッジだけ）
 import { empty, route, type Contract } from "@shared/foundation/contract";
+import type { NewGitHubLinkBody } from "./githubLinks";
 import type { TaskPrompt, TaskPromptBody } from "./prompts";
 import type { FindingPatch, NewFindingBody } from "./reviews";
 import type {
@@ -61,6 +62,10 @@ export const taskContract = {
   "POST /api/projects/:projectId/tasks/:number/findings": route<NewFindingBody, TaskDetail>({ status: 201 }),
   /** レビュー指摘の状態を変える（修正済み・見送り・未対応へ戻す。見送りには理由 note が要る） */
   "PATCH /api/projects/:projectId/tasks/:number/findings/:findingId": route<FindingPatch, TaskDetail>(),
+  /** GitHub の PR・Issue を紐づける（URL の正規化と重複防止はコアで行う） */
+  "POST /api/projects/:projectId/tasks/:number/github-links": route<NewGitHubLinkBody, TaskDetail>({ status: 201 }),
+  /** GitHub の PR・Issue との紐づけだけを解除する */
+  "DELETE /api/projects/:projectId/tasks/:number/github-links/:linkId": route<never, TaskDetail>(),
   "POST /api/projects/:projectId/tasks/:number/refs": route<NewRefBody, TaskDetail>({ status: 201 }),
   "PATCH /api/projects/:projectId/tasks/:number/refs/:refId": route<{ memo: string | null }, TaskDetail>(),
   "DELETE /api/projects/:projectId/tasks/:number/refs/:refId": route<never, TaskDetail>(),

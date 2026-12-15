@@ -41,6 +41,14 @@ test("記録の文: ステップと参考資料（参考資料は欄の行と同
   // ほかのプロジェクトのタスクは、記録したときのプロジェクトの名前を番号の前に（名前がなければ「ほかのプロジェクトの」）
   assert.equal(eventText({ kind: "ref_added", ref_kind: "task", target: "5:12", title: "向こうの作業", project: "kickoff" }), "参考資料に「kickoff 0012 向こうの作業」（タスク）を足した");
   assert.equal(eventText({ kind: "ref_removed", ref_kind: "task", target: "5:12", title: null, project: null }), "参考資料から「ほかのプロジェクトの 0012」（タスク）を外した");
+  assert.equal(
+    eventText({ kind: "github_link_added", repo: "owner/repo", link_kind: "pr", number: 42, url: "https://github.com/owner/repo/pull/42" }),
+    "GitHub の PR owner/repo#42 を紐づけた",
+  );
+  assert.equal(
+    eventText({ kind: "github_link_removed", repo: "owner/repo", link_kind: "issue", number: 7, url: "https://github.com/owner/repo/issues/7" }),
+    "GitHub の Issue owner/repo#7 の紐づけを外した",
+  );
 });
 
 test("記録の文: タスク候補にあったときの記録（入れたときの名前。名前・見出しは変えたものだけ書き、両方なら「、」でつなぐ）", () => {

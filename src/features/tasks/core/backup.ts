@@ -6,6 +6,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { TASK_STATES } from "@shared/chat/chatTask";
+import { TASK_GITHUB_LINK_KINDS, type TaskGitHubLink } from "@shared/tasks/githubLinks";
 import { FINDING_ENTRY_KINDS, FINDING_STATUSES, REVIEW_STATUSES, REVIEW_WORKPLACE_KINDS, type TaskReview, type TaskReviewFinding } from "@shared/tasks/reviews";
 import { STEP_KINDS } from "@shared/tasks/steps";
 import { ACTORS, CANDIDATE_STATES, TASK_REF_KINDS, type TaskRef, type TaskStep } from "@shared/tasks/types";
@@ -74,6 +75,18 @@ const taskBackupSchema = z.object({
   // 旧控え（reviews がない）と新控え（reviews が配列）を見分けるため optional にする（旧控えだけ history から完了回数を引き継ぐ）
   reviews: z.array(reviewBackupSchema).optional(),
   findings: z.array(findingBackupSchema).default([]),
+  github_links: z
+    .array(
+      z.object({
+        host: z.string().min(1),
+        repo: z.string().min(1),
+        kind: z.enum(TASK_GITHUB_LINK_KINDS),
+        number: z.number().int().positive(),
+        url: z.string().min(1),
+        created_at: time,
+      }),
+    )
+    .default([]),
   refs: z.array(z.object({ kind: z.enum(TASK_REF_KINDS), target: z.string().min(1), memo: z.string().nullable() })),
   history: z.array(z.object({ from: z.enum(TASK_STATES), to: z.enum(TASK_STATES), reason: z.string().nullable(), actor, at: time })),
 });
@@ -87,6 +100,7 @@ export const taskBackupOf = (
   history: TaskBackup["history"],
   reviews: readonly TaskReview[] = [],
   findings: readonly TaskReviewFinding[] = [],
+  githubLinks: readonly TaskGitHubLink[] = [],
 ): TaskBackup => ({
   kind: "kickoff-task",
   version: 1,
@@ -123,6 +137,7 @@ export const taskBackupOf = (
     updated_at,
     entries: entries.map(({ review_number, kind, note, actor: by, created_at: at }) => ({ review_number, kind, note, actor: by, created_at: at })),
   })),
+  github_links: githubLinks.map(({ host, repo, kind, number, url, created_at }) => ({ host, repo, kind, number, url, created_at })),
   refs: refs.map(({ kind, target, memo }) => ({ kind, target, memo })),
   history,
 });

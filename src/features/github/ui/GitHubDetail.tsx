@@ -51,12 +51,15 @@ export function GitHubDetail({
   projectId,
   kind,
   number,
+  fallbackUrl,
   onBack,
   onSelectItem,
 }: {
   projectId: number;
   kind: GitHubKind;
   number: number;
+  /** 個別の詳細取得が権限などで失敗したときに開ける保存・構築済み URL */
+  fallbackUrl?: string;
   onBack?: () => void;
   onSelectItem?: (ref: GitHubItemRef) => void;
 }) {
@@ -159,6 +162,13 @@ export function GitHubDetail({
         )}
       </header>
       <ErrorText message={detail.error ?? undefined} />
+      {!data && detail.error && fallbackUrl && (
+        <div className="github-detail-fallback">
+          <button type="button" className="btn" data-size="sm" onClick={(e) => link.open(e, fallbackUrl, "text")}>
+            <ExternalLink size={13} aria-hidden /> GitHub のページを開く
+          </button>
+        </div>
+      )}
       {!data && !detail.error && <p className="muted small github-detail-loading">読み込み中…</p>}
       {data && (
         <DetailBody

@@ -1,6 +1,7 @@
 // タスクのテストのデータ（テストからだけ使う）
 import { formatTaskNumber } from "@shared/chat/chatTask";
 import { parseTaskFolder, stripTaskMark } from "./names";
+import type { TaskGitHubLink } from "./githubLinks";
 import type { TaskReview, TaskReviewFinding } from "./reviews";
 import type { CandidateItem, PendingFolder, TaskBoard, TaskDetail, TaskProposal, TaskStep, TaskSummary } from "./types";
 
@@ -95,9 +96,23 @@ export function makeCandidateItem(path: string, patch: Partial<CandidateItem> = 
   };
 }
 
+/** GitHub PR・Issue の紐づけ（テスト用） */
+export function makeTaskGitHubLink(id: number, patch: Partial<TaskGitHubLink> = {}): TaskGitHubLink {
+  return {
+    id,
+    host: "github.com",
+    repo: "owner/repo",
+    kind: "pr",
+    number: id,
+    url: `https://github.com/owner/repo/pull/${id}`,
+    created_at: "2026-12-01T00:00:00Z",
+    ...patch,
+  };
+}
+
 /** 1 件の画面（ステップ・参考資料・確かめ・記録なし。要るものはテストが渡す） */
 export function makeTaskDetail(number: number, patch: Partial<TaskDetail> = {}): TaskDetail {
-  return { task: makeTaskSummary(number), steps: [], reviews: [], findings: [], refs: [], chats: [], proposals: [], events: [], ...patch };
+  return { task: makeTaskSummary(number), steps: [], reviews: [], findings: [], github_links: [], refs: [], chats: [], proposals: [], events: [], ...patch };
 }
 
 /** ツールパネルの一覧（「タスク/」がある・空） */

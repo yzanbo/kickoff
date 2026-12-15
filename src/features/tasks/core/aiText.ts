@@ -2,6 +2,8 @@
 // AI に見せないノートの場所を除くのは呼ぶ側（aiView.ts）。どの AI にも同じ文を渡すので、ツールの名前は kickoff_chat の短い名前で書く
 import { TASK_STATE_LABELS, taskNumberLabel, taskTitle, type TaskLink } from "@shared/chat/chatTask";
 import { standingContextGone, standingContextHead } from "@shared/chat/prompts";
+import type { TaskGitHubLink } from "@shared/tasks/githubLinks";
+import { taskGitHubLinkLabel } from "@shared/tasks/githubLinks";
 import { stepProgress } from "@shared/tasks/flow";
 import type { TaskReview, TaskReviewFinding } from "@shared/tasks/reviews";
 import { roundSummary, stepRounds } from "@shared/tasks/steps";
@@ -20,6 +22,8 @@ export interface AiTaskView {
   reviews?: TaskReview[];
   /** レビュー指摘（省略時は空） */
   findings?: TaskReviewFinding[];
+  /** 紐づけた GitHub の PR・Issue（省略時は空） */
+  githubLinks?: TaskGitHubLink[];
   /** 参考資料（where = 種類と場所の文・missing = ノート・ファイルの先が見つからない） */
   refs: { id: number; where: string; memo: string | null; missing: boolean }[];
   /** まだ押されていない確かめ（このタスクの分） */
@@ -154,6 +158,9 @@ export function taskBodyLines(v: AiTaskView): string[] {
   lines.push(v.folder === null ? "- フォルダ: 見つかりません（名前を変えた・動かした・ゴミ箱に入れたなど。利用者に確かめてください）" : `- フォルダ（資料の置き場。中の資料は要るときに読む）: \`${v.folder}\``);
   lines.push(...stepLines(v));
   lines.push(...reviewLines(t, v.reviews ?? [], v.findings ?? []));
+  if ((v.githubLinks?.length ?? 0) > 0) {
+    lines.push("- GitHub:", ...(v.githubLinks ?? []).map((g) => `  - ${taskGitHubLinkLabel(g)} (${g.url})`));
+  }
   if (v.refs.length > 0) lines.push("- 参考資料:", ...v.refs.map((r) => `  - ID ${r.id} ${r.where}${r.missing ? `（${REF_MISSING}）` : ""}${r.memo ? ` — ${oneLine(r.memo)}` : ""}`));
   return lines;
 }

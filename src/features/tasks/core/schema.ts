@@ -1,5 +1,6 @@
 import { NOW } from "@/foundation/core/db/db";
 import { col, table } from "@/foundation/core/db/table";
+import type { TaskGitHubLinkKind } from "@shared/tasks/githubLinks";
 import type { FindingEntryKind, FindingStatus, ReviewStatus, ReviewWorkplaceKind } from "@shared/tasks/reviews";
 import type { StepKind } from "@shared/tasks/steps";
 import type { Actor, CandidateEventDetail, CandidateState, ProposalPayload, ProposalStatus, TaskEventDetail, TaskRefKind } from "@shared/tasks/types";
@@ -250,6 +251,24 @@ FROM tasks t
 WHERE t.state = 'reviewing';
 `;
 
+/** タスクに複数の GitHub PR・Issue を紐づける表（v22）。ホスト・リポジトリ（小文字化キー）・種類・番号で重複を防ぐ */
+export const TASKS_SCHEMA_V22 = `
+CREATE TABLE task_github_links (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  host TEXT NOT NULL CHECK (host <> ''),
+  repo TEXT NOT NULL CHECK (repo <> ''),
+  repo_key TEXT NOT NULL CHECK (repo_key <> ''),
+  kind TEXT NOT NULL,
+  number INTEGER NOT NULL CHECK (number >= 1),
+  url TEXT NOT NULL CHECK (url <> ''),
+  position INTEGER NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (${NOW}),
+  UNIQUE (task_id, host, repo_key, kind, number)
+) STRICT;
+CREATE INDEX idx_task_github_links_task ON task_github_links(task_id, position, id);
+`;
+
 /** タスク（番号はプロジェクトの中で 1 つ。名前は持たない） */
 export const tasksTable = table(
   "tasks",
@@ -401,4 +420,22 @@ export const taskReviewFindingEntriesTable = table(
     created_at: col.time(),
   },
   { order: "id" },
+);
+
+/** タスクに紐づけた GitHub の PR・Issue（並びはタスクごと・0 始まり） */
+export const taskGitHubLinksTable = table(
+  "task_github_links",
+  {
+    id: col.int(),
+    task_id: col.int(),
+    host: col.text(),
+    repo: col.text(),
+    repo_key: col.text(),
+    kind: col.text<TaskGitHubLinkKind>(),
+    number: col.int(),
+    url: col.text(),
+    position: col.int(),
+    created_at: col.time(),
+  },
+  { order: "position, id", position: { column: "position", base: 0, group: "task_id" } },
 );

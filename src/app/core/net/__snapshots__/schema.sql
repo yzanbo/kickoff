@@ -1,5 +1,5 @@
 -- application_id: 1263092555
--- user_version: 321
+-- user_version: 322
 CREATE INDEX idx_candidate_events_path ON candidate_events(project_id, path, id);
 CREATE INDEX idx_chat_events_meta ON chat_events( chat_id, id, type, json_extract(data, '$.id'), json_extract(data, '$.name'), json_extract(data, '$.parent'), json_extract(data, '$.tool_use_id'), json_extract(data, '$.task_id'), json_extract(data, '$.status'), length(data) );
 CREATE INDEX idx_chat_groups_project ON chat_groups(project_id, position);
@@ -26,6 +26,7 @@ CREATE UNIQUE INDEX idx_snippet_scopes_tag ON snippet_scopes(snippet_id, tag) WH
 CREATE INDEX idx_snippets_position ON snippets(position);
 CREATE INDEX idx_task_chats_task ON task_chats(task_id);
 CREATE INDEX idx_task_events_task ON task_events(task_id, id);
+CREATE INDEX idx_task_github_links_task ON task_github_links(task_id, position, id);
 CREATE INDEX idx_task_proposals_project ON task_proposals(project_id, status);
 CREATE INDEX idx_task_proposals_task ON task_proposals(task_id, status);
 CREATE INDEX idx_task_refs_task ON task_refs(task_id, position);
@@ -78,6 +79,7 @@ CREATE TABLE snippet_scopes ( snippet_id INTEGER NOT NULL REFERENCES snippets(id
 CREATE TABLE snippets ( id INTEGER PRIMARY KEY AUTOINCREMENT, all_projects INTEGER NOT NULL CHECK (all_projects IN (0, 1)), label TEXT CHECK (label <> ''), text TEXT NOT NULL CHECK (text <> ''), position INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')) ) STRICT;
 CREATE TABLE task_chats ( chat_id INTEGER PRIMARY KEY REFERENCES chats(id) ON DELETE CASCADE, task_id INTEGER REFERENCES tasks(id) ON DELETE CASCADE, linked_by TEXT NOT NULL, linked_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')) ) STRICT;
 CREATE TABLE task_events ( id INTEGER PRIMARY KEY AUTOINCREMENT, task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE, kind TEXT NOT NULL, actor TEXT NOT NULL, detail TEXT NOT NULL CHECK (json_valid(detail) AND json_type(detail) = 'object'), created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')) ) STRICT;
+CREATE TABLE task_github_links ( id INTEGER PRIMARY KEY AUTOINCREMENT, task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE, host TEXT NOT NULL CHECK (host <> ''), repo TEXT NOT NULL CHECK (repo <> ''), repo_key TEXT NOT NULL CHECK (repo_key <> ''), kind TEXT NOT NULL, number INTEGER NOT NULL CHECK (number >= 1), url TEXT NOT NULL CHECK (url <> ''), position INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), UNIQUE (task_id, host, repo_key, kind, number) ) STRICT;
 CREATE TABLE task_numbers ( project_id INTEGER PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE, next_number INTEGER NOT NULL CHECK (next_number >= 1) ) STRICT;
 CREATE TABLE task_prompts ( project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, kind TEXT NOT NULL, text TEXT NOT NULL CHECK (text <> ''), PRIMARY KEY (project_id, kind) ) STRICT;
 CREATE TABLE task_proposals ( id INTEGER PRIMARY KEY AUTOINCREMENT, project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, task_id INTEGER REFERENCES tasks(id) ON DELETE CASCADE, candidate_path TEXT CHECK (candidate_path <> ''), kind TEXT NOT NULL, payload TEXT NOT NULL CHECK (json_valid(payload) AND json_type(payload) = 'object'), note TEXT CHECK (note <> ''), chat_id INTEGER REFERENCES chats(id) ON DELETE SET NULL, status TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), resolved_at TEXT, CHECK ((task_id IS NULL) <> (candidate_path IS NULL)) ) STRICT;

@@ -71,6 +71,7 @@ export function createTaskImports(d: TaskImportDeps) {
       const reviews =
         backup.reviews === undefined ? deriveLegacyReviews(backup.history, backup.round, state, backup.state_changed_at) : backup.reviews;
       s.reviews.restore(row.id, reviews, backup.findings);
+      s.githubLinks.restore(row.id, backup.github_links);
       if (state === "reviewing" && !s.reviews.activeReview(row.id)) s.reviews.startOrResumeReview(row.id, backup.round);
     } else if (state === "reviewing") {
       s.reviews.startOrResumeReview(row.id, 1);

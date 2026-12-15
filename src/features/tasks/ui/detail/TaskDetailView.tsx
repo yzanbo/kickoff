@@ -8,6 +8,7 @@ import { reloadTaskDetail, useTaskDetail } from "@/features/tasks/ui/stores";
 import type { TaskNav } from "@/features/tasks/ui/taskNav";
 import { TaskChats } from "./TaskChats";
 import { TaskFiles } from "./TaskFiles";
+import { TaskGitHubLinks } from "./TaskGitHubLinks";
 import { TaskHeader } from "./TaskHeader";
 import { TaskHistory } from "./TaskHistory";
 import { CancelReason, TaskNotices } from "./TaskNotices";
@@ -66,6 +67,7 @@ export function TaskDetailView({ nav, number, stepDrafts }: { nav: TaskNav; numb
         <TaskReviewFile nav={nav} task={task} />
         <TaskProposals detail={data} />
         <TaskFiles nav={nav} task={task} />
+        <TaskGitHubLinks nav={nav} detail={data} />
         <TaskRefs nav={nav} detail={data} />
         <TaskChats nav={nav} detail={data} />
         <TaskSteps projectId={nav.projectId} detail={data} stepDrafts={stepDrafts} />

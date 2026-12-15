@@ -12,6 +12,7 @@ import type { Clock } from "@/foundation/core/clock";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import type { TaskRow } from "./db/tasks";
 import { createFindingEdits } from "./findingEdits";
+import { createGitHubLinkEdits } from "./githubLinkEdits";
 import type { TaskService } from "./service";
 import { createStateEdits } from "./stateEdits";
 
@@ -77,6 +78,7 @@ export interface EditNames {
 export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names: EditNames) {
   const states = createStateEdits(s, clock);
   const findings = createFindingEdits(s);
+  const githubLinks = createGitHubLinkEdits(s);
   /** タスク候補の確かめのうち、いまの候補の状態に合わなくなったものを「済んでいます」にする */
   const staleCandidateProposals = (project: Project, rel: string, except?: number): void => {
     const candidate = { state: s.candidates.get(project.id, rel)?.state ?? ("open" as const) };
@@ -123,6 +125,7 @@ export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names
     recordReviewWorkplace: states.recordReviewWorkplace,
     rollbackFixStart: states.rollbackFixStart,
     findings,
+    githubLinks,
     /** 取消の理由を直す（取消でなくても、次に取消にするときの下書きになる） */
     async setCancelReason(project: Project, number: number, reason: string, actor: Actor): Promise<TaskRow> {
       const t = s.require(project, number);

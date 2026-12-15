@@ -1,0 +1,91 @@
+// API のテスト: タスクの GitHub PR・Issue 紐づけ（複数追加・URL 正規化と重複防止・別リポジトリ同番号・解除・控えからの復元）
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { test } from "vitest";
+import type { TaskDetail } from "@shared/tasks/types";
+import { errorOf, setup } from "@/app/core/testing/testServer";
+
+function setupGitHubLinks() {
+  const t = setup({ features: ["tasks"] });
+  const projectId = t.project.id;
+  const root = path.join(t.noteFake.defaultDir, t.project.name, "タスク");
+  const create = async (name: string) => (await t.api("POST /api/projects/:projectId/tasks", { params: { projectId }, body: { name } })).body.task.number as number;
+  const detail = async (number: number) => (await t.api("GET /api/projects/:projectId/tasks/:number", { params: { projectId, number } })).body as TaskDetail;
+  const addLink = (number: number, url: string) =>
+    t.api("POST /api/projects/:projectId/tasks/:number/github-links", { params: { projectId, number }, body: { url } });
+  const removeLink = (number: number, linkId: number) =>
+    t.api("DELETE /api/projects/:projectId/tasks/:number/github-links/:linkId", { params: { projectId, number, linkId } });
+  return { ...t, projectId, root, create, detail, addLink, removeLink };
+}
+
+test("GitHub 紐づけ: 複数の PR・Issue を登録でき、URL 表記ゆれの重複を防ぎ、別リポジトリ同番号は別件として保存・1 件解除できる", async () => {
+  const { create, detail, addLink, removeLink } = setupGitHubLinks();
+  const n = await create("GitHub連携");
+
+  // 1 件目 PR 追加（/files 付きでも正規化される）
+  const r1 = await addLink(n, "https://github.com/Nexy-Apps/Kickoff/pull/42/files?w=1");
+  assert.equal(r1.status, 201);
+  assert.deepEqual(
+    r1.body.github_links.map((l) => [l.kind, l.repo, l.number, l.url]),
+    [["pr", "Nexy-Apps/Kickoff", 42, "https://github.com/Nexy-Apps/Kickoff/pull/42"]],
+  );
+
+  // 表記違いの同じ PR は 409 重複エラー
+  const dup = await addLink(n, "https://GITHUB.COM/nexy-apps/kickoff/pull/42#discussion_r1");
+  assert.equal(dup.status, 409);
+  assert.match(errorOf(dup), /既にこのタスクに紐づけられています/);
+
+  // 別リポジトリの同じ番号・同じリポジトリの Issue は別件として登録できる
+  assert.equal((await addLink(n, "https://github.com/other/repo/pull/42")).status, 201);
+  assert.equal((await addLink(n, "https://github.com/Nexy-Apps/Kickoff/issues/42")).status, 201);
+
+  // PR・Issue 以外の URL は 400 で理由を返す
+  const bad = await addLink(n, "https://github.com/Nexy-Apps/Kickoff/commits/main");
+  assert.equal(bad.status, 400);
+  assert.match(errorOf(bad), /PR または Issue の URL/);
+
+  const beforeRemove = await detail(n);
+  assert.equal(beforeRemove.github_links.length, 3);
+
+  // 1 件外してもほかの紐づけは残る
+  const removed = await removeLink(n, beforeRemove.github_links[1]!.id);
+  assert.equal(removed.status, 200);
+  assert.deepEqual(
+    removed.body.github_links.map((l) => [l.kind, l.repo, l.number]),
+    [
+      ["pr", "Nexy-Apps/Kickoff", 42],
+      ["issue", "Nexy-Apps/Kickoff", 42],
+    ],
+  );
+  assert.deepEqual(
+    removed.body.events.filter((e) => e.detail.kind === "github_link_added" || e.detail.kind === "github_link_removed").map((e) => e.detail.kind),
+    ["github_link_added", "github_link_added", "github_link_added", "github_link_removed"],
+  );
+});
+
+test("GitHub 紐づけ: タスクの控えに保存され、取り込みで復元される", async () => {
+  const { api, projectId, root, create, detail, addLink } = setupGitHubLinks();
+  const n = await create("控え復元");
+  await addLink(n, "https://github.com/org/app/pull/10");
+  await addLink(n, "https://github.com/org/app/issues/20");
+
+  const backup = JSON.parse(fs.readFileSync(path.join(root, "0001_控え復元", ".kickoff-task.json"), "utf8"));
+  assert.equal(backup.github_links.length, 2);
+
+  // 別番号フォルダへ写して取り込み → GitHub 紐づけが復元される
+  const copyDir = path.join(root, "0050_取り込み先");
+  fs.mkdirSync(copyDir, { recursive: true });
+  fs.writeFileSync(path.join(copyDir, ".kickoff-task.json"), JSON.stringify({ ...backup, number: 50, name: "取り込み先" }));
+  const imported = await api("POST /api/projects/:projectId/task-imports", { params: { projectId }, body: { folders: ["0050_取り込み先"] } });
+  assert.deepEqual(imported.body, { imported: [50], failed: [] });
+
+  const restored = await detail(50);
+  assert.deepEqual(
+    restored.github_links.map((l) => [l.host, l.repo, l.kind, l.number, l.url]),
+    [
+      ["github.com", "org/app", "pr", 10, "https://github.com/org/app/pull/10"],
+      ["github.com", "org/app", "issue", 20, "https://github.com/org/app/issues/20"],
+    ],
+  );
+});

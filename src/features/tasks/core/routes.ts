@@ -23,6 +23,7 @@ import {
   newCandidateFolderSchema,
   newCandidateSchema,
   newFindingSchema,
+  newGitHubLinkSchema,
   newRefSchema,
   newTaskChatSchema,
   taskBranchNameSchema,
@@ -62,7 +63,7 @@ export function taskRoutes(d: {
 }) {
   const { service: s, structure, edits, proposals, chats, start, imports } = d;
   return implement(taskContract, {
-    context: { projectId: d.projectParam, number: numberParam, stepId: numberParam, findingId: numberParam, refId: numberParam, proposalId: numberParam, chatId: numberParam, kind: kindParam },
+    context: { projectId: d.projectParam, number: numberParam, stepId: numberParam, findingId: numberParam, linkId: numberParam, refId: numberParam, proposalId: numberParam, chatId: numberParam, kind: kindParam },
     "GET /api/tasks": { run: () => s.index() },
     "GET /api/projects/:projectId/tasks": { run: ({ projectId }) => s.board(projectId) },
     "GET /api/projects/:projectId/task-search": { query: searchQuery, run: ({ projectId, query }) => s.search(projectId, query.q ?? "") },
@@ -139,6 +140,19 @@ export function taskRoutes(d: {
       body: findingPatchSchema,
       run: async ({ projectId, number, findingId, body }) => {
         await edits.findings.update(projectId, number, findingId, body, "user");
+        return s.detail(projectId, number);
+      },
+    },
+    "POST /api/projects/:projectId/tasks/:number/github-links": {
+      body: newGitHubLinkSchema,
+      run: async ({ projectId, number, body }) => {
+        await edits.githubLinks.add(projectId, number, body.url, "user");
+        return s.detail(projectId, number);
+      },
+    },
+    "DELETE /api/projects/:projectId/tasks/:number/github-links/:linkId": {
+      run: async ({ projectId, number, linkId }) => {
+        await edits.githubLinks.remove(projectId, number, linkId, "user");
         return s.detail(projectId, number);
       },
     },

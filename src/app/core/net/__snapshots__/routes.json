@@ -76,6 +76,10 @@
     "device": "none"
   },
   {
+    "route": "DELETE /api/projects/:projectId/tasks/:number/github-links/:linkId",
+    "device": "none"
+  },
+  {
     "route": "DELETE /api/projects/:projectId/tasks/:number/refs/:refId",
     "device": "none"
   },
@@ -1285,6 +1289,10 @@
   },
   {
     "route": "POST /api/projects/:projectId/tasks/:number/findings",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/projects/:projectId/tasks/:number/github-links",
     "device": "none"
   },
   {

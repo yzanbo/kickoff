@@ -4,6 +4,7 @@ import type { Actor } from "@shared/foundation/actors";
 import type { Chat } from "@shared/chat/types";
 import type { TaskState } from "@shared/chat/chatTask";
 import type { ProviderId } from "@shared/settings/types";
+import type { TaskGitHubLink, TaskGitHubLinkKind } from "./githubLinks";
 import type { FindingStatus, ReviewWorkplace, TaskReview, TaskReviewFinding } from "./reviews";
 import type { StepKind } from "./steps";
 
@@ -257,6 +258,9 @@ export type TaskEventDetail =
   | { kind: "finding_added"; title: string; review_number: number | null }
   | { kind: "finding_status"; title: string; from: FindingStatus; to: FindingStatus; note: string | null }
   | { kind: "fix_targets_selected"; count: number }
+  /** GitHub の PR・Issue 紐づけの追加・解除 */
+  | { kind: "github_link_added"; repo: string; link_kind: TaskGitHubLinkKind; number: number; url: string }
+  | { kind: "github_link_removed"; repo: string; link_kind: TaskGitHubLinkKind; number: number; url: string }
   /**
    * 参考資料（ref_kind・target は TaskRef と同じ。title はそのときのタスク・チャットの名前で、ほかの種類と見つからなかったときは null。
    * project はほかのプロジェクトのタスクのときの、そのときのプロジェクトの名前で、ほかは null）
@@ -284,6 +288,8 @@ export interface TaskDetail {
   reviews: TaskReview[];
   /** レビュー指摘（ID の順。各指摘に報告・修正・見送り・再指摘の経緯を持つ） */
   findings: TaskReviewFinding[];
+  /** 紐づけた GitHub の PR・Issue */
+  github_links: TaskGitHubLink[];
   refs: TaskRefView[];
   /** タスクのチャット（直につないだもの・その子孫・フォルダの中のファイルのノートのチャット。アーカイブしたものも） */
   chats: Chat[];

@@ -2,6 +2,7 @@
 import { TASK_STATE_LABELS } from "@shared/chat/chatTask";
 import { parentPath } from "@shared/foundation/path";
 import { candidateItemName } from "@shared/tasks/names";
+import { taskGitHubLinkLabel } from "@shared/tasks/githubLinks";
 import { FINDING_STATUS_LABELS } from "@shared/tasks/reviews";
 import { PROPOSAL_KIND_LABELS, TASK_REF_KIND_LABELS, type TaskEventDetail, type TaskRefKind } from "@shared/tasks/types";
 import { refLabelOf } from "./refModel";
@@ -74,6 +75,10 @@ export function eventText(detail: TaskEventDetail): string {
     }
     case "fix_targets_selected":
       return `修正対象のレビュー指摘を ${detail.count} 件選んだ`;
+    case "github_link_added":
+      return `GitHub の ${taskGitHubLinkLabel({ kind: detail.link_kind, repo: detail.repo, number: detail.number })} を紐づけた`;
+    case "github_link_removed":
+      return `GitHub の ${taskGitHubLinkLabel({ kind: detail.link_kind, repo: detail.repo, number: detail.number })} の紐づけを外した`;
     case "ref_added":
       return `参考資料に${refPart(detail)}を足した`;
     case "ref_memo": {
