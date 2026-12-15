@@ -37,6 +37,8 @@ export function createChatSelectionTracker() {
   let pendingSideChild: PendingSideChild | null = null;
   const prevSideChildren = new Map<number, ChatRef | null>();
 
+  const effectiveSelectedChatId = (): number | null => lastSelected?.chatId ?? prevMainChatId;
+
   const emit = (chatId: number, projectId: number, source: "main" | "side"): SelectionChange => {
     const selection: ChatDisplaySelection = { seq: ++seq, chatId, projectId, source };
     lastSelected = selection;
@@ -53,6 +55,8 @@ export function createChatSelectionTracker() {
     /** 起動直後の状態を覚える（リロード直後に過去の表示で切り替えないため、選択は発火しない） */
     init(mainChatId: number | null, sideChildren: ReadonlyMap<number, ChatRef | null>): void {
       prevMainChatId = mainChatId;
+      lastSelected = null;
+      pendingSideChild = null;
       prevSideChildren.clear();
       for (const [rootId, child] of sideChildren) prevSideChildren.set(rootId, child);
     },
@@ -89,9 +93,11 @@ export function createChatSelectionTracker() {
       if (pendingSideChild?.rootId === route.chatId) {
         const pending = pendingSideChild;
         pendingSideChild = null;
+        // 直後に openTab から同期的に届く onSidePanelChange で二重発火しないよう、先に右の欄の状態を同期する
+        prevSideChildren.set(route.chatId, { chatId: pending.chatId, projectId: pending.projectId });
         return emit(pending.chatId, pending.projectId, "side");
       }
-      if (lastSelected?.chatId === route.chatId) return NO_CHANGE;
+      if (effectiveSelectedChatId() === route.chatId) return NO_CHANGE;
       return emit(route.chatId, route.projectId, "main");
     },
 
@@ -115,7 +121,7 @@ export function createChatSelectionTracker() {
     /** 親チャットがすでに表示中で、右の欄でもその子チャットがすでに表にあったときに、改めて子チャットを開く操作を受けた */
     onSideChildOpenedWhileShown(rootId: number, child: ChatRef): SelectionChange {
       prevSideChildren.set(rootId, child);
-      if (lastSelected?.chatId === child.chatId) return NO_CHANGE;
+      if (effectiveSelectedChatId() === child.chatId) return NO_CHANGE;
       return emit(child.chatId, child.projectId, "side");
     },
 

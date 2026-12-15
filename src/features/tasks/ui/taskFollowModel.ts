@@ -35,8 +35,16 @@ export interface TaskFollowIntent {
 export interface TaskFollowState {
   /** すでに判定を終えた・無視した・手動選択で取り消した最新の選択番号 */
   settledSeq: number;
+  /** このプロジェクト自身に対する判定・消費で確定した最新の選択番号（別プロジェクトからの引き継ぎ時に未処理の選択を取りこぼさないため別に持つ） */
+  ownProjectSettledSeq: number;
   /** チャットの読み込み完了を待っている選択（読み込み前に手動選択や別チャットが来たら捨てる） */
   pending: PendingChatFollow | null;
+}
+
+/** ツールパネルが別プロジェクトへ切り替わる瞬間に引き継ぐ、直前のプロジェクトでの選択消費位置 */
+export interface PanelProjectHandoff {
+  fromProjectId: number;
+  settledSeq: number;
 }
 
 export interface TaskFollowEvaluation {
@@ -49,12 +57,36 @@ export interface TaskFollowEvaluation {
 
 /** 初期状態（マウント時にすでにあった選択は過去の操作なので処理しない） */
 export function initialTaskFollowState(initialSeq: number): TaskFollowState {
-  return { settledSeq: initialSeq, pending: null };
+  return { settledSeq: initialSeq, ownProjectSettledSeq: initialSeq, pending: null };
+}
+
+/** プロジェクト跨ぎ切り替え時の初期 settledSeq を決める（別プロジェクトの同じ表示中パネルから移った直後だけ直前の消費位置を引き継ぐ） */
+export function resolveInitialSettledSeq({
+  handoff,
+  projectId,
+  currentSeq,
+  enabled,
+  visible,
+}: {
+  handoff: PanelProjectHandoff | null;
+  projectId: number;
+  currentSeq: number;
+  enabled: boolean;
+  visible: boolean;
+}): number {
+  if (enabled && visible && handoff !== null && handoff.fromProjectId !== projectId) {
+    return handoff.settledSeq;
+  }
+  return currentSeq;
 }
 
 /** 手動でタスクを選んだ・一覧へ戻った・明示的な開く依頼を受けたとき: 読み込み待ち中の自動切り替えを取り消す */
 export function cancelPendingFollow(state: TaskFollowState, currentSeq: number): TaskFollowState {
-  return { settledSeq: Math.max(state.settledSeq, currentSeq), pending: null };
+  return {
+    settledSeq: Math.max(state.settledSeq, currentSeq),
+    ownProjectSettledSeq: Math.max(state.ownProjectSettledSeq, currentSeq),
+    pending: null,
+  };
 }
 
 /** いまの画面条件とチャットの表示選択・チャット情報から、自動切り替えを行うか判定する */
@@ -73,13 +105,29 @@ export function evaluateTaskFollow(
   if (selection.seq <= state.settledSeq) {
     return { state, intent: null, abortConfirm: false };
   }
-  // 閉じたパネル・一覧表示中・別プロジェクトのチャット: この選択を消費して表示を保つ
-  if (!ctx.visible || ctx.open <= 0 || selection.projectId !== ctx.projectId) {
-    return { state: { settledSeq: selection.seq, pending: null }, intent: null, abortConfirm: true };
+  // 別プロジェクトのチャット: このプロジェクト側では消費するが、次のプロジェクトへ引き継げるよう ownProjectSettledSeq は進めない
+  if (selection.projectId !== ctx.projectId) {
+    return {
+      state: { settledSeq: selection.seq, ownProjectSettledSeq: state.ownProjectSettledSeq, pending: null },
+      intent: null,
+      abortConfirm: true,
+    };
+  }
+  // 閉じたパネル・一覧表示中: この選択を消費して表示を保つ
+  if (!ctx.visible || ctx.open <= 0) {
+    return {
+      state: { settledSeq: selection.seq, ownProjectSettledSeq: selection.seq, pending: null },
+      intent: null,
+      abortConfirm: true,
+    };
   }
   // 読み込み待ちのあいだに表示中のタスクが変わった（手動選択など）: 手動選択を優先して取り消す
   if (state.pending && state.pending.seq === selection.seq && state.pending.fromTask !== ctx.open) {
-    return { state: { settledSeq: selection.seq, pending: null }, intent: null, abortConfirm: true };
+    return {
+      state: { settledSeq: selection.seq, ownProjectSettledSeq: selection.seq, pending: null },
+      intent: null,
+      abortConfirm: true,
+    };
   }
   // 対象チャットの情報がまだ届いていない: 読み込み完了まで保留する（古い確認は先に閉じる）
   const matched = chat?.id === selection.chatId ? chat : undefined;
@@ -91,7 +139,7 @@ export function evaluateTaskFollow(
     return { state: { ...state, pending }, intent: null, abortConfirm: true };
   }
   // 紐づき情報が届いた: この選択はここで確定させ、後から紐づけだけが更新されても再発火しない
-  const settled: TaskFollowState = { settledSeq: selection.seq, pending: null };
+  const settled: TaskFollowState = { settledSeq: selection.seq, ownProjectSettledSeq: selection.seq, pending: null };
   const toTask = matched.project_id === ctx.projectId ? (matched.task?.number ?? null) : null;
   if (toTask === null || toTask === ctx.open) {
     return { state: settled, intent: null, abortConfirm: true };
