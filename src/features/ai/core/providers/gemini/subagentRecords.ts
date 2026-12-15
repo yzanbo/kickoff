@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import type { EffortLevel } from "@shared/settings/types";
+import { decodeText, protoBytesFields } from "./proto";
 
 /**
  * Antigravity CLI（agy 1.5.30）のローカル実行記録（親会話 DB の steps と子会話の transcript.jsonl）を読み取る純粋・読み取り専用ヘルパー
@@ -52,78 +53,6 @@ export function parseAgyTranscriptModel(raw: string, knownModels: readonly strin
     }
   }
   return { model: trimmed, effort: null };
-}
-
-/** protobuf の varint を 1 つ読む（壊れたバイト列なら null） */
-function readVarint(buf: Uint8Array, offset: number): { value: number; next: number } | null {
-  let value = 0;
-  let shift = 0;
-  let i = offset;
-  while (i < buf.length && shift < 53) {
-    const b = buf[i++];
-    value += (b & 0x7f) * 2 ** shift;
-    if ((b & 0x80) === 0) return { value, next: i };
-    shift += 7;
-  }
-  return null;
-}
-
-/** protobuf の wire=0 varint を最大 10 バイトまで読み飛ばす（負の int32/int64 や 64bit 値も扱える） */
-function skipVarint(buf: Uint8Array, offset: number): number | null {
-  let i = offset;
-  for (let count = 0; count < 10 && i < buf.length; count++) {
-    if ((buf[i++] & 0x80) === 0) return i;
-  }
-  return null;
-}
-
-/** バイト列を UTF-8 の表示可能文字列として読む（制御文字を含むバイナリなら null） */
-function decodeText(bytes: Uint8Array): string | null {
-  try {
-    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-    for (let i = 0; i < text.length; i++) {
-      const code = text.charCodeAt(i);
-      if (code < 0x20 && code !== 0x09 && code !== 0x0a && code !== 0x0d) return null;
-    }
-    return text;
-  } catch {
-    return null;
-  }
-}
-
-/** protobuf メッセージのフィールド（番号と length-delimited の生バイト列）を列挙する */
-function protoBytesFields(buf: Uint8Array): { field: number; bytes: Uint8Array }[] | null {
-  const out: { field: number; bytes: Uint8Array }[] = [];
-  let i = 0;
-  while (i < buf.length) {
-    const tag = readVarint(buf, i);
-    if (!tag) return null;
-    i = tag.next;
-    const field = Math.floor(tag.value / 8);
-    const wire = tag.value & 7;
-    if (field <= 0) return null;
-    if (wire === 0) {
-      const next = skipVarint(buf, i);
-      if (next === null) return null;
-      i = next;
-    } else if (wire === 1) {
-      if (i + 8 > buf.length) return null;
-      i += 8;
-    } else if (wire === 2) {
-      const len = readVarint(buf, i);
-      if (!len || len.value < 0 || len.next + len.value > buf.length) return null;
-      const start = len.next;
-      const end = start + len.value;
-      out.push({ field, bytes: buf.subarray(start, end) });
-      i = end;
-    } else if (wire === 5) {
-      if (i + 4 > buf.length) return null;
-      i += 4;
-    } else {
-      return null;
-    }
-  }
-  return out;
 }
 
 /** JSON 文字列の断片から conversationId と logAbsoluteUri を取り出す（Go encoding/json のエスケープを JSON.parse で復元する） */
