@@ -4,6 +4,7 @@ import path from "node:path";
 import { test } from "vitest";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { evaluateLinkPolicy } from "./paths";
+import { collectManagedKeys, findOverriddenKeys } from "./scanHelpers";
 import { resolveRequestedConfig, scanAiConfig, type ScanOptions } from "./scan";
 
 function makeEnv() {
@@ -186,4 +187,85 @@ test("深い階層の ③（*.lock・.git・*.sqlite・skills/synced・worktrees
     fs.symlinkSync(target, lp);
     assert.equal(evaluateLinkPolicy(lp, "project", pathEnv).allowed, false, `${name} should be denied`);
   }
+});
+
+test("~/.agents・~/.config/agents 削除復元・深い glob・フォルダリンク除外・gitIgnoredDirs・Codex 管理者優先の判定", () => {
+  const env = makeEnv();
+  // ~/.agents/ のその他 & 削除済み復元、~/.config/agents/ の削除済み復元
+  fs.mkdirSync(path.join(env.homeDir, ".agents"), { recursive: true });
+  fs.writeFileSync(path.join(env.homeDir, ".agents", "shared-note.txt"), "x");
+
+  // 深い dir_glob（.github/instructions/**・.cursor/rules/**・~/.copilot/instructions/**・~/.gemini/config/agents/<名>/agent.md）
+  fs.mkdirSync(path.join(env.workdir, ".github", "instructions", "nested"), { recursive: true });
+  fs.writeFileSync(path.join(env.workdir, ".github", "instructions", "nested", "rule.instructions.md"), "# r");
+  fs.mkdirSync(path.join(env.workdir, ".cursor", "rules", "sub"), { recursive: true });
+  fs.writeFileSync(path.join(env.workdir, ".cursor", "rules", "sub", "style.mdc"), "# m");
+  fs.mkdirSync(path.join(env.homeDir, ".copilot", "instructions", "team"), { recursive: true });
+  fs.writeFileSync(path.join(env.homeDir, ".copilot", "instructions", "team", "guide.instructions.md"), "# g");
+  fs.mkdirSync(path.join(env.homeDir, ".gemini", "config", "agents", "helper"), { recursive: true });
+  fs.writeFileSync(path.join(env.homeDir, ".gemini", "config", "agents", "helper", "agent.md"), "# a");
+  fs.mkdirSync(path.join(env.homeDir, ".cursor"), { recursive: true });
+
+  // フォルダへのシンボリックリンクはその他にファイル行として混ぜない
+  const targetDir = path.join(env.workdir, "real-folder");
+  fs.mkdirSync(targetDir, { recursive: true });
+  fs.mkdirSync(path.join(env.workdir, ".claude"), { recursive: true });
+  fs.symlinkSync(targetDir, path.join(env.workdir, ".claude", "dir-link"));
+
+  // gitIgnoredDirs に含まれるフォルダの AGENTS.md は除外、通常フォルダのものは拾う
+  fs.mkdirSync(path.join(env.workdir, "ignored-dir"), { recursive: true });
+  fs.writeFileSync(path.join(env.workdir, "ignored-dir", "AGENTS.md"), "# ign");
+  fs.mkdirSync(path.join(env.workdir, "docs"), { recursive: true });
+  fs.writeFileSync(path.join(env.workdir, "docs", "AGENTS.md"), "# doc");
+
+  const result = scanAiConfig(
+    baseOpts(env, {
+      installedProviders: { claude: true, codex: true, gemini: true, copilot: true, cursor: true },
+      gitIgnoredDirs: new Set(["ignored-dir"]),
+      deletedUserEntries: () => [
+        { logicalPath: "~/.agents/old.txt", realPath: path.join(env.homeDir, ".agents", "old.txt"), isLink: false, linkTarget: null },
+        {
+          logicalPath: "~/.config/agents/old-global.md",
+          realPath: path.join(env.homeDir, ".config", "agents", "old-global.md"),
+          isLink: false,
+          linkTarget: null,
+        },
+      ],
+    }),
+  );
+
+  const codexUser = result.list.sections.find((s) => s.id === "codex")!.groups.find((g) => g.scope === "user")!;
+  assert.ok(codexUser.other.some((e) => e.path === "~/.agents/shared-note.txt"));
+  assert.ok(codexUser.deleted.some((e) => e.path === "~/.agents/old.txt"));
+
+  const allSec = result.list.sections.find((s) => s.id === "all")!;
+  assert.ok(allSec.groups[0]!.deleted.some((e) => e.path === "~/.config/agents/old-global.md"));
+
+  const copilot = result.list.sections.find((s) => s.id === "copilot")!;
+  assert.ok(copilot.groups.find((g) => g.scope === "project")!.known.some((e) => e.path === ".github/instructions/nested/rule.instructions.md"));
+  assert.ok(copilot.groups.find((g) => g.scope === "user")!.known.some((e) => e.path === "~/.copilot/instructions/team/guide.instructions.md"));
+
+  const cursorProj = result.list.sections.find((s) => s.id === "cursor")!.groups.find((g) => g.scope === "project")!;
+  assert.ok(cursorProj.known.some((e) => e.path === ".cursor/rules/sub/style.mdc"));
+
+  const geminiUser = result.list.sections.find((s) => s.id === "gemini")!.groups.find((g) => g.scope === "user")!;
+  assert.ok(geminiUser.known.some((e) => e.path === "~/.gemini/config/agents/helper/agent.md"));
+
+  const claudeProj = result.list.sections.find((s) => s.id === "claude")!.groups.find((g) => g.scope === "project")!;
+  assert.equal(claudeProj.other.some((e) => e.path === ".claude/dir-link"), false);
+
+  const codexProj = result.list.sections.find((s) => s.id === "codex")!.groups.find((g) => g.scope === "project")!;
+  assert.equal(codexProj.known.some((e) => e.path === "ignored-dir/AGENTS.md"), false);
+  assert.ok(codexProj.known.some((e) => e.path === "docs/AGENTS.md"));
+
+  // Codex の managed_config.toml（初期値）はユーザーより弱いため、同キーがあっても管理者が優先に含めない（requirements.toml のみ対象）
+  const managedRoot = path.join(env.root, "managed");
+  fs.mkdirSync(path.join(managedRoot, "etc/codex"), { recursive: true });
+  fs.writeFileSync(path.join(managedRoot, "etc/codex/managed_config.toml"), 'model = "default"\n');
+  fs.writeFileSync(path.join(managedRoot, "etc/codex/requirements.toml"), 'approval_policy = "on-request"\n');
+  const userCodexCfg = path.join(env.homeDir, ".codex", "config.toml");
+  fs.mkdirSync(path.dirname(userCodexCfg), { recursive: true });
+  fs.writeFileSync(userCodexCfg, 'model = "o3"\napproval_policy = "never"\n');
+  const codexManaged = collectManagedKeys("codex", (p) => path.join(managedRoot, p.slice(1)));
+  assert.deepEqual(findOverriddenKeys(userCodexCfg, "toml", codexManaged), ["approval_policy"]);
 });

@@ -49,14 +49,38 @@ export function topLevelKeysOf(absPath: string, format: "json" | "toml"): Set<st
   return new Set(Object.keys(parsed as Record<string, unknown>));
 }
 
-/** 管理者設定ファイルが持つトップレベルキーを AI ごとに集める（比べられない形式があれば allManagedFlag を立てる） */
-export function collectManagedKeys(provider: ProviderId): { keys: Set<string>; hasOpaqueManaged: boolean } {
+/** dir_glob 用にフォルダ内の対象ファイル一覧を返す（recursive=true ならサブフォルダも含む） */
+export function readDirGlob(baseAbs: string, ext?: string, recursive = false): string[] {
+  const out: string[] = [];
+  const walk = (dirAbs: string, depth: number) => {
+    for (const entry of readDirSorted(dirAbs)) {
+      const full = path.join(dirAbs, entry.name);
+      if (isUnmanagedName("", entry.name)) continue;
+      const info = inspectPath(full);
+      if (info.isDir) {
+        if (recursive && !info.isSymlink && depth < OTHER_MAX_DEPTH) walk(full, depth + 1);
+        continue;
+      }
+      if (!info.exists) continue;
+      if (!ext || entry.name.endsWith(ext)) out.push(full);
+    }
+  };
+  if (inspectPath(baseAbs).isDir) walk(baseAbs, 1);
+  return out.sort();
+}
+
+/** 管理者設定ファイルが持つトップレベルキーを AI ごとに集める（初期値のみのルールは除外） */
+export function collectManagedKeys(
+  provider: ProviderId,
+  resolveRulePath: (rulePath: string) => string = (p) => p,
+): { keys: Set<string>; hasOpaqueManaged: boolean } {
   const keys = new Set<string>();
   let hasOpaqueManaged = false;
   for (const rule of AI_CONFIG_RULES) {
-    if (rule.provider !== provider || rule.scope !== "managed") continue;
+    if (rule.provider !== provider || rule.scope !== "managed" || rule.overridesLowerScopes === false) continue;
+    const ruleAbs = resolveRulePath(rule.path);
     if (rule.kind === "file") {
-      const info = inspectPath(rule.path);
+      const info = inspectPath(ruleAbs);
       if (!info.exists || info.isDir) continue;
       if (rule.format === "json" || rule.format === "toml") {
         const k = topLevelKeysOf(info.realPath, rule.format);
@@ -66,9 +90,7 @@ export function collectManagedKeys(provider: ProviderId): { keys: Set<string>; h
         hasOpaqueManaged = true;
       }
     } else if (rule.kind === "dir_glob") {
-      for (const entry of readDirSorted(rule.path)) {
-        if (rule.ext && !entry.name.endsWith(rule.ext)) continue;
-        const full = path.join(rule.path, entry.name);
+      for (const full of readDirGlob(ruleAbs, rule.ext, rule.recursive === true)) {
         const info = inspectPath(full);
         if (!info.exists || info.isDir) continue;
         if (rule.format === "json" || rule.format === "toml") {
@@ -179,8 +201,8 @@ export function walkPlaceDir(
         if (SKIP_PROJECT_SUBPATHS.has(projRel)) continue;
       }
       const info = inspectPath(childAbs);
-      if (info.isDir && !info.isSymlink) {
-        if (depth < OTHER_MAX_DEPTH) walk(childAbs, childRel, depth + 1);
+      if (info.isDir) {
+        if (!info.isSymlink && depth < OTHER_MAX_DEPTH) walk(childAbs, childRel, depth + 1);
         continue;
       }
       if (knownAbsPaths.has(childAbs) || (!info.isSymlink && knownAbsPaths.has(info.realPath))) continue;

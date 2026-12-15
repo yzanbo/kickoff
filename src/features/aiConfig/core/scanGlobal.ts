@@ -9,11 +9,11 @@ import {
 } from "@shared/aiConfig/types";
 import type { ProviderId } from "@shared/settings/types";
 import { realPathLoose } from "@/foundation/core/system/paths";
-import { expandHome, inspectPath, type PathEnv } from "./paths";
+import { expandHome, inspectPath, shortenHome, type PathEnv } from "./paths";
 import { walkPlaceDir } from "./scanHelpers";
 import { buildFileEntry, makeUnmanagedEntry, type ResolvedAllowedFile, type ScanOptions } from "./scanTypes";
 
-/** 「すべての AI」の欄を組み立てる（ファイル・リンク・写し・その他のどれもなければ null） */
+/** 「すべての AI」の欄を組み立てる（ファイル・リンク・写し・その他・消したファイルのどれもなければ null） */
 export function buildGlobalAllSection(args: {
   opts: ScanOptions;
   env: PathEnv;
@@ -33,12 +33,10 @@ export function buildGlobalAllSection(args: {
     : { other: [], otherMore: 0, unmanaged: [] };
 
   const showGlobalFile = globalExists || globalLinkers.length > 0 || globalHasSnap;
-  if (!showGlobalFile && globalWalked.other.length === 0 && globalWalked.unmanaged.length === 0) return null;
-
+  const emptyManaged = { keys: new Set<string>(), hasOpaqueManaged: false };
   const known: AiConfigEntry[] = [];
   const other: AiConfigEntry[] = [];
   const unmanaged: AiConfigEntry[] = [];
-  const emptyManaged = { keys: new Set<string>(), hasOpaqueManaged: false };
 
   if (showGlobalFile) {
     const built = buildFileEntry({
@@ -84,11 +82,29 @@ export function buildGlobalAllSection(args: {
     unmanaged.push(makeUnmanagedEntry(item.absPath, `${GLOBAL_ALL_DIR}/${item.name}`, "user", item.isDir, env));
   }
 
+  const globalPrefix = `${GLOBAL_ALL_DIR}/`;
+  const listedPaths = new Set([...known.map((e) => e.path), ...other.map((e) => e.path)]);
+  const deleted: AiConfigEntry[] = [];
+  for (const del of opts.deletedUserEntries()) {
+    if (!del.logicalPath.startsWith(globalPrefix) || listedPaths.has(del.logicalPath)) continue;
+    const delAbs = expandHome(del.logicalPath, opts.homeDir);
+    if (inspectPath(delAbs).exists) continue;
+    deleted.push({
+      path: del.logicalPath, display_path: del.logicalPath, role: null, format: inferFormat(del.logicalPath),
+      scope: "user", tier: "other", exists: false, is_dir: false, too_large: false, read_only: false, symlink: null,
+      shared_with: [], unread: false, notices: [], overridden_by_managed: false, merge_on_save: false,
+      has_snapshots: !del.isLink, deleted_restorable: true, create_folder_template: null, create_warnings: [],
+      remembered_link_target: del.linkTarget ? shortenHome(del.linkTarget, env.homeDir) : null,
+    });
+  }
+
+  if (!showGlobalFile && globalWalked.other.length === 0 && globalWalked.unmanaged.length === 0 && deleted.length === 0) return null;
+
   return {
     id: AI_CONFIG_SECTION_ALL,
     label: AI_CONFIG_ALL_LABEL,
     installed: true,
     collapsed: false,
-    groups: [{ scope: "user", label: AI_CONFIG_SCOPE_LABELS.user, known, other, other_more: globalWalked.otherMore, unmanaged, deleted: [] }],
+    groups: [{ scope: "user", label: AI_CONFIG_SCOPE_LABELS.user, known, other, other_more: globalWalked.otherMore, unmanaged, deleted }],
   };
 }

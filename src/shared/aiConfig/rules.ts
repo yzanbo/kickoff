@@ -18,6 +18,15 @@ export const PROVIDER_HOME_DIRS: Record<ProviderId, readonly string[]> = {
   cursor: ["~/.cursor"],
 };
 
+/** ユーザー設定の「その他・削除済み復元」を走査・照合する置き場（共用の ~/.agents も含む） */
+export const PROVIDER_USER_WALK_DIRS: Record<ProviderId, readonly string[]> = {
+  claude: ["~/.claude"],
+  codex: ["~/.codex", "~/.agents"],
+  gemini: ["~/.gemini"],
+  copilot: ["~/.copilot", "~/.agents"],
+  cursor: ["~/.cursor", "~/.agents"],
+};
+
 /** ホームの AI の置き場フォルダの全部（範囲判定・見張り・リンク判定に使う） */
 export const ALL_HOME_AI_DIRS: readonly string[] = [
   "~/.claude",
@@ -89,6 +98,10 @@ export interface AiConfigRule {
   mergeOnSave?: boolean;
   /** いつから効くか */
   effect: AiConfigEffect;
+  /** dir_glob で下の階層もたどるか（.github/instructions や .cursor/rules 等） */
+  recursive?: boolean;
+  /** 管理者設定が下位の層を上書きするか（Codex managed_config.toml のように初期値のみのものは false） */
+  overridesLowerScopes?: boolean;
   /** 未作成でも一覧に「作る」行を出すか（既定 true。管理者は常に false） */
   showWhenMissing?: boolean;
   /** フォルダごと作る行の案内名 */
@@ -127,7 +140,7 @@ export const AI_CONFIG_RULES: readonly AiConfigRule[] = [
 
   // --- OpenAI Codex ---
   { provider: "codex", scope: "managed", path: "/etc/codex/requirements.toml", kind: "file", role: "管理の強制制約", format: "toml", effect: "next_send", showWhenMissing: false },
-  { provider: "codex", scope: "managed", path: "/etc/codex/managed_config.toml", kind: "file", role: "管理の初期設定", format: "toml", effect: "next_send", showWhenMissing: false },
+  { provider: "codex", scope: "managed", path: "/etc/codex/managed_config.toml", kind: "file", role: "管理の初期設定", format: "toml", effect: "next_send", overridesLowerScopes: false, showWhenMissing: false },
   { provider: "codex", scope: "managed", path: "/etc/codex/hooks.json", kind: "file", role: "管理のフック", format: "json", effect: "next_send", showWhenMissing: false },
   { provider: "codex", scope: "managed", path: "/etc/codex/skills", kind: "skill_dir", role: "管理のスキル", format: "markdown", effect: "next_send", showWhenMissing: false },
 
@@ -170,11 +183,11 @@ export const AI_CONFIG_RULES: readonly AiConfigRule[] = [
   { provider: "gemini", scope: "user", path: "~/.gemini/config/skills", kind: "skill_dir", role: "スキル", format: "markdown", effect: "next_send", folderCreateLabel: "スキルを作る" },
   { provider: "gemini", scope: "user", path: "~/.gemini/antigravity-cli/skills", kind: "skill_dir", role: "CLI のスキル", format: "markdown", effect: "next_send", showWhenMissing: false },
   { provider: "gemini", scope: "user", path: "~/.gemini/skills", kind: "skill_dir", role: "CLI のスキル", format: "markdown", effect: "next_send", showWhenMissing: false },
-  { provider: "gemini", scope: "user", path: "~/.gemini/config/agents", kind: "dir_glob", ext: ".md", role: "サブエージェント", format: "markdown", effect: "next_send", showWhenMissing: false },
+  { provider: "gemini", scope: "user", path: "~/.gemini/config/agents", kind: "dir_glob", ext: ".md", recursive: true, role: "サブエージェント", format: "markdown", effect: "next_send", showWhenMissing: false },
 
   // --- GitHub Copilot ---
   { provider: "copilot", scope: "project", path: ".github/copilot-instructions.md", kind: "file", role: "指示", format: "markdown", effect: "default" },
-  { provider: "copilot", scope: "project", path: ".github/instructions", kind: "dir_glob", ext: ".instructions.md", role: "指示（条件付き）", format: "markdown", effect: "default", showWhenMissing: false },
+  { provider: "copilot", scope: "project", path: ".github/instructions", kind: "dir_glob", ext: ".instructions.md", recursive: true, role: "指示（条件付き）", format: "markdown", effect: "default", showWhenMissing: false },
   { provider: "copilot", scope: "project", path: "AGENTS.md", kind: "file", role: "指示", format: "markdown", effect: "default" },
   { provider: "copilot", scope: "project", path: "CLAUDE.md", kind: "file", role: "指示", format: "markdown", effect: "default", showWhenMissing: false },
   { provider: "copilot", scope: "project", path: "GEMINI.md", kind: "file", role: "指示", format: "markdown", effect: "default", showWhenMissing: false },
@@ -193,6 +206,7 @@ export const AI_CONFIG_RULES: readonly AiConfigRule[] = [
   { provider: "copilot", scope: "user", path: "~/.copilot/config.json", kind: "file", role: "CLI の状態（trustedFolders）", format: "json", mergeOnSave: true, effect: "default", showWhenMissing: false },
   { provider: "copilot", scope: "user", path: "~/.copilot/mcp-config.json", kind: "file", role: "MCP", format: "json", effect: "default" },
   { provider: "copilot", scope: "user", path: "~/.copilot/copilot-instructions.md", kind: "file", role: "指示", format: "markdown", effect: "default" },
+  { provider: "copilot", scope: "user", path: "~/.copilot/instructions", kind: "dir_glob", ext: ".instructions.md", recursive: true, role: "指示（条件付き）", format: "markdown", effect: "default", showWhenMissing: false },
   { provider: "copilot", scope: "user", path: "~/.copilot/agents", kind: "dir_glob", ext: ".agent.md", role: "エージェント", format: "markdown", effect: "default", showWhenMissing: false },
   { provider: "copilot", scope: "user", path: "~/.copilot/skills", kind: "skill_dir", role: "スキル", format: "markdown", effect: "default", showWhenMissing: false },
   { provider: "copilot", scope: "user", path: "~/.agents/skills", kind: "skill_dir", role: "スキル", format: "markdown", effect: "default", showWhenMissing: false },
@@ -206,7 +220,7 @@ export const AI_CONFIG_RULES: readonly AiConfigRule[] = [
   { provider: "cursor", scope: "project", path: ".cursor/cli.json", kind: "file", role: "CLI の権限", format: "json", effect: "default", showWhenMissing: false },
   { provider: "cursor", scope: "project", path: ".cursor/mcp.json", kind: "file", role: "MCP", format: "json", effect: "default" },
   { provider: "cursor", scope: "project", path: ".cursor/hooks.json", kind: "file", role: "フック", format: "json", effect: "default" },
-  { provider: "cursor", scope: "project", path: ".cursor/rules", kind: "dir_glob", ext: ".mdc", role: "ルール", format: "markdown", effect: "default", showWhenMissing: false },
+  { provider: "cursor", scope: "project", path: ".cursor/rules", kind: "dir_glob", ext: ".mdc", recursive: true, role: "ルール", format: "markdown", effect: "default", showWhenMissing: false },
   { provider: "cursor", scope: "project", path: ".cursor/skills", kind: "skill_dir", role: "スキル", format: "markdown", effect: "default", folderCreateLabel: "スキルを作る" },
   { provider: "cursor", scope: "project", path: ".cursor/agents", kind: "dir_glob", ext: ".md", role: "サブエージェント", format: "markdown", effect: "default", showWhenMissing: false },
   { provider: "cursor", scope: "project", path: ".agents/skills", kind: "skill_dir", role: "スキル", format: "markdown", effect: "default", showWhenMissing: false },

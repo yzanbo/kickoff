@@ -21,7 +21,14 @@ interface WatchMeta {
   projectId: number | null;
   scope: AiConfigScope;
   dirAbs: string;
+  /** プロジェクト見張りで SSE path に付ける作業場所からの相対接頭辞（例: ".claude"。直下なら ""） */
+  relPrefix: string;
 }
+
+const APP_CONFIG_WATCH_DIRS: { dir: string; files: ReadonlySet<string> }[] = [
+  { dir: "~/Library/Application Support/Code/User", files: new Set(["settings.json", "mcp.json"]) },
+  { dir: "~/Library/Application Support/Cursor/User", files: new Set(["settings.json", "keybindings.json"]) },
+];
 
 /** 置き場フォルダ内の見張り対象外（一時ファイル・③ 人が直さないもの）か判定する */
 function shouldIgnoreWatchedFile(dirKey: string, file: string): boolean {
@@ -39,7 +46,6 @@ export class AiConfigWatcher {
   private readonly ownWrites = new Map<string, string>();
   /** プロジェクトごとに現在見張っている作業場所 */
   private readonly projectWorkdir = new Map<number, string>();
-  private homeStarted = false;
 
   constructor(
     private readonly homeDir: string,
@@ -60,39 +66,44 @@ export class AiConfigWatcher {
     this.ownWrites.set(realPathLoose(realPath), hash);
   }
 
-  /** ホームの AI の置き場直下とホーム直下（.claude.json のみ）を見張り始める */
+  /** ホームの AI の置き場直下・ホーム直下（.claude.json）・エディタ設定を見張り始める（後作成フォルダは再呼び出しで開始） */
   ensureHomeWatched(): void {
-    if (this.homeStarted) return;
-    this.homeStarted = true;
     const dirs = [...ALL_HOME_AI_DIRS, ...EXTRA_HOME_WATCH_DIRS];
     for (const d of dirs) {
       const abs = expandHome(d, this.homeDir);
       const key = `user:${d}`;
-      this.metas.set(key, { projectId: null, scope: "user", dirAbs: abs });
+      this.metas.set(key, { projectId: null, scope: "user", dirAbs: abs, relPrefix: "" });
       this.watcher.watch(key, abs, { recursive: false, ignore: (file) => shouldIgnoreWatchedFile(d, file) });
+    }
+    for (const app of APP_CONFIG_WATCH_DIRS) {
+      const abs = expandHome(app.dir, this.homeDir);
+      const key = `user:${app.dir}`;
+      this.metas.set(key, { projectId: null, scope: "user", dirAbs: abs, relPrefix: "" });
+      this.watcher.watch(key, abs, { recursive: false, ignore: (file) => !app.files.has(file) });
     }
     // ~/.claude.json はホーム直下を名前で絞って見張る（原子的 rename でファイル単位の見張りが外れないように）
     const homeKey = "user:~/.claude.json";
-    this.metas.set(homeKey, { projectId: null, scope: "user", dirAbs: this.homeDir });
+    this.metas.set(homeKey, { projectId: null, scope: "user", dirAbs: this.homeDir, relPrefix: "" });
     this.watcher.watch(homeKey, this.homeDir, { recursive: false, ignore: (file) => file !== ".claude.json" });
   }
 
-  /** プロジェクトの作業場所の AI の置き場直下と .mcp.json を見張る（作業場所が変わったら見張り直す） */
+  /** プロジェクトの作業場所の AI の置き場直下と .mcp.json を見張る（作業場所が変わったら見張り直す。後作成フォルダも拾う） */
   watchProject(projectId: number, workdir: string): void {
     this.ensureHomeWatched();
     const prev = this.projectWorkdir.get(projectId);
-    if (prev === workdir) return;
-    this.stopProject(projectId);
-    this.projectWorkdir.set(projectId, workdir);
+    if (prev !== workdir) {
+      this.stopProject(projectId);
+      this.projectWorkdir.set(projectId, workdir);
+    }
 
     for (const rel of WATCHED_PROJECT_DIRS) {
       const abs = path.join(workdir, rel);
       const key = `project:${projectId}:${rel}`;
-      this.metas.set(key, { projectId, scope: "project", dirAbs: abs });
+      this.metas.set(key, { projectId, scope: "project", dirAbs: abs, relPrefix: rel });
       this.watcher.watch(key, abs, { recursive: false, ignore: (file) => shouldIgnoreWatchedFile(rel, file) });
     }
     const mcpKey = `project:${projectId}:.mcp.json`;
-    this.metas.set(mcpKey, { projectId, scope: "project", dirAbs: workdir });
+    this.metas.set(mcpKey, { projectId, scope: "project", dirAbs: workdir, relPrefix: "" });
     this.watcher.watch(mcpKey, workdir, { recursive: false, ignore: (file) => file !== ".mcp.json" });
   }
 
@@ -101,10 +112,10 @@ export class AiConfigWatcher {
     this.projectWorkdir.delete(projectId);
     const prefix = `project:${projectId}:`;
     for (const key of this.watcher.keys()) {
-      if (key.startsWith(prefix)) {
-        this.watcher.stop(key);
-        this.metas.delete(key);
-      }
+      if (key.startsWith(prefix)) this.watcher.stop(key);
+    }
+    for (const key of [...this.metas.keys()]) {
+      if (key.startsWith(prefix)) this.metas.delete(key);
     }
   }
 
@@ -114,7 +125,6 @@ export class AiConfigWatcher {
     this.metas.clear();
     this.ownWrites.clear();
     this.projectWorkdir.clear();
-    this.homeStarted = false;
   }
 
   private handleDirChange(key: string, files: ReadonlySet<string | null>): void {
@@ -141,7 +151,8 @@ export class AiConfigWatcher {
         }
         this.ownWrites.delete(real);
       }
-      externalPaths.push(meta.scope === "user" ? shortenHome(abs, this.homeDir) : file);
+      const projectRel = meta.relPrefix ? `${meta.relPrefix}/${file}` : file;
+      externalPaths.push(meta.scope === "user" ? shortenHome(abs, this.homeDir) : projectRel);
     }
     if (externalPaths.length === 0) return;
     if (externalPaths.includes(null)) {

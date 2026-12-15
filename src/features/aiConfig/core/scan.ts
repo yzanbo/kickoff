@@ -5,6 +5,7 @@ import {
   INSTRUCTION_PROVIDERS,
   PROJECT_AI_DIRS,
   PROVIDER_HOME_DIRS,
+  PROVIDER_USER_WALK_DIRS,
   inferFormat,
   type AiConfigRule,
 } from "@shared/aiConfig/rules";
@@ -26,6 +27,7 @@ import {
   claudeReadsBothInstructions,
   collectManagedKeys,
   findNestedInstructions,
+  readDirGlob,
   readDirSorted,
   walkPlaceDir,
 } from "./scanHelpers";
@@ -155,8 +157,8 @@ export function scanAiConfig(opts: ScanOptions): ScanResult {
           if (!keep && (scope === "managed" || rule.showWhenMissing === false)) continue;
           addRuleEntry(rule, baseAbs);
         } else if (rule.kind === "dir_glob") {
-          for (const item of readDirSorted(baseAbs)) {
-            if (!rule.ext || item.name.endsWith(rule.ext)) addRuleEntry(rule, path.join(baseAbs, item.name));
+          for (const fileAbs of readDirGlob(baseAbs, rule.ext, rule.recursive === true)) {
+            addRuleEntry(rule, fileAbs);
           }
         } else if (rule.kind === "skill_dir") {
           for (const item of readDirSorted(baseAbs)) {
@@ -193,7 +195,7 @@ export function scanAiConfig(opts: ScanOptions): ScanResult {
         }
       }
 
-      const placeKeys = scope === "user" ? PROVIDER_HOME_DIRS[provider] : scope === "project" ? PROJECT_AI_DIRS[provider] : [];
+      const placeKeys = scope === "user" ? PROVIDER_USER_WALK_DIRS[provider] : scope === "project" ? PROJECT_AI_DIRS[provider] : [];
       for (const placeKey of placeKeys) {
         const placeAbs = toAbsPath(placeKey, env);
         if (!placeAbs || !inspectPath(placeAbs).isDir) continue;
@@ -216,11 +218,12 @@ export function scanAiConfig(opts: ScanOptions): ScanResult {
       }
 
       if (scope === "user") {
-        const homePrefixes = PROVIDER_HOME_DIRS[provider].map((d) => `${d}/`);
+        const homePrefixes = PROVIDER_USER_WALK_DIRS[provider].map((d) => `${d}/`);
+        const listedPaths = new Set([...known.map((e) => e.path), ...other.map((e) => e.path)]);
         for (const del of opts.deletedUserEntries()) {
           if (!homePrefixes.some((p) => del.logicalPath.startsWith(p))) continue;
           const delAbs = toAbsPath(del.logicalPath, env);
-          if (!delAbs || knownInGroup.has(delAbs) || inspectPath(delAbs).exists) continue;
+          if (!delAbs || listedPaths.has(del.logicalPath) || knownInGroup.has(delAbs) || inspectPath(delAbs).exists) continue;
           deleted.push({
             path: del.logicalPath, display_path: del.logicalPath, role: null, format: inferFormat(del.logicalPath),
             scope: "user", tier: "other", exists: false, is_dir: false, too_large: false, read_only: false, symlink: null,

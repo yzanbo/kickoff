@@ -150,9 +150,21 @@ test("見張りの SSE（ai_config_changed）と AI のツール open_ai_config"
   const listed = await api("GET /api/projects/:projectId/ai-config/list", { params: { projectId: project.id } });
   assert.equal(listed.status, 200);
 
-  // 外からの書き換えで ai_config_changed が届く
+  // 外からの書き換えで ai_config_changed が届く（ユーザー・プロジェクトともに接頭辞付き相対パスで届く）
   fs.writeFileSync(path.join(home, ".claude", "settings.json"), '{"a":2}');
-  await until(() => events.some((e) => e.type === "ai_config_changed" && e.scope === "user"));
+  await until(() => events.some((e) => e.type === "ai_config_changed" && e.scope === "user" && e.path === "~/.claude/settings.json"));
+  fs.writeFileSync(path.join(project.repo_path, ".claude", "settings.json"), '{"p":2}');
+  await until(() => events.some((e) => e.type === "ai_config_changed" && e.scope === "project" && e.path === ".claude/settings.json"));
+
+  // 初回 list 後に新しく作られた .codex や ~/.cursor は、次の list() で見張りが始まる
+  fs.mkdirSync(path.join(project.repo_path, ".codex"), { recursive: true });
+  fs.mkdirSync(path.join(home, ".cursor"), { recursive: true });
+  await api("GET /api/projects/:projectId/ai-config/list", { params: { projectId: project.id } });
+  events.length = 0;
+  fs.writeFileSync(path.join(project.repo_path, ".codex", "config.toml"), 'model = "gpt-5"\n');
+  fs.writeFileSync(path.join(home, ".cursor", "mcp.json"), '{"mcpServers":{}}');
+  await until(() => events.some((e) => e.type === "ai_config_changed" && e.path === ".codex/config.toml"));
+  await until(() => events.some((e) => e.type === "ai_config_changed" && e.path === "~/.cursor/mcp.json"));
 
   // ③（人が直さないログ・DB WAL 等）の書き換えでは ai_config_changed が鳴らない
   events.length = 0;

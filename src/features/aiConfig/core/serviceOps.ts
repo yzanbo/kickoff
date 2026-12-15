@@ -22,7 +22,7 @@ import type { Project } from "@shared/projects/types";
 import type { TrashApi } from "@/features/trash/core/index";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import { isInside, realPathLoose, toApiPath } from "@/foundation/core/system/paths";
-import { writeAtomicPreserveMode } from "./merge";
+import { contentHash, writeAtomicPreserveMode } from "./merge";
 import {
   AI_CONFIG_MAX_BYTES,
   evaluateLinkPolicy,
@@ -74,8 +74,8 @@ export async function createConfigFile(
     const targetAbs = path.join(baseAbs, safeName, tplEntry.create_folder_template.child_file);
     if (inspectPath(targetAbs).exists) throw new Conflict("同じ名前のスキルがすでにあります");
     const content = emptyContentFor(tplEntry.format);
-    const { hash } = await writeAtomicPreserveMode(targetAbs, content);
-    ctx.watcher.noteOwnWrite(targetAbs, hash);
+    ctx.watcher.noteOwnWrite(targetAbs, contentHash(content));
+    await writeAtomicPreserveMode(targetAbs, content);
     const logical = toLogicalPath(targetAbs, tplEntry.scope, env);
     return { path: logical, display_path: logical, scope: tplEntry.scope, created_link: false };
   }
@@ -101,8 +101,8 @@ export async function createConfigFile(
   if (info.isSymlink && info.broken) {
     if (isDeniedTarget(info.realPath, env)) throw new Invalid("保護された場所には作れません");
     const content = emptyContentFor(resolved.format);
-    const { hash } = await writeAtomicPreserveMode(info.realPath, content);
-    ctx.watcher.noteOwnWrite(info.realPath, hash);
+    ctx.watcher.noteOwnWrite(info.realPath, contentHash(content));
+    await writeAtomicPreserveMode(info.realPath, content);
     return { path: resolved.logicalPath, display_path: resolved.displayPath, scope: resolved.scope, created_link: false };
   }
   if (info.exists) throw new Conflict("ファイルがすでにあります");
@@ -117,8 +117,8 @@ export async function createConfigFile(
   }
 
   const content = emptyContentFor(resolved.format);
-  const { hash } = await writeAtomicPreserveMode(resolved.absPath, content);
-  ctx.watcher.noteOwnWrite(resolved.absPath, hash);
+  ctx.watcher.noteOwnWrite(resolved.absPath, contentHash(content));
+  await writeAtomicPreserveMode(resolved.absPath, content);
   return { path: resolved.logicalPath, display_path: resolved.displayPath, scope: resolved.scope, created_link: false };
 }
 
@@ -221,8 +221,8 @@ export async function restoreConfigSnapshot(ctx: OpsContext, scan: ScanResult, e
     for (const file of dirSnap.files) {
       const dest = path.resolve(target.realPath, file.rel);
       if (!isInside(realPathLoose(target.realPath), dest)) continue;
-      const { hash } = await writeAtomicPreserveMode(dest, file.content);
-      ctx.watcher.noteOwnWrite(dest, hash);
+      ctx.watcher.noteOwnWrite(dest, contentHash(file.content));
+      await writeAtomicPreserveMode(dest, file.content);
     }
     return { path: target.logicalPath, hash: null };
   }
@@ -240,8 +240,8 @@ export async function restoreConfigSnapshot(ctx: OpsContext, scan: ScanResult, e
       });
     }
   }
+  ctx.watcher.noteOwnWrite(target.realPath, contentHash(snap.content));
   const { hash } = await writeAtomicPreserveMode(target.realPath, snap.content);
-  ctx.watcher.noteOwnWrite(target.realPath, hash);
   return { path: target.logicalPath, hash };
 }
 

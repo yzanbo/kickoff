@@ -31,6 +31,7 @@ import {
   recordExternalFileWrite,
   restoreConfigSnapshot,
 } from "./serviceOps";
+import { readGitIgnoredDirs } from "./serviceEnv";
 import { AiConfigSnapshotStore } from "./snapshots";
 import type { AiConfigWatcher } from "./watcher";
 
@@ -100,7 +101,10 @@ export class AiConfigService {
   private async scanFor(project: Project, workdir: string | null, worktree: string | null, allowStaleProviders = true): Promise<{ scan: ScanResult; env: PathEnv }> {
     const isCommon = isCommonProject(project);
     const env = this.envOf(project, workdir);
-    const installedProviders = await this.getInstalledProviders(allowStaleProviders);
+    const [installedProviders, gitIgnoredDirs] = await Promise.all([
+      this.getInstalledProviders(allowStaleProviders),
+      env.workdir ? readGitIgnoredDirs(env.workdir) : Promise.resolve(undefined),
+    ]);
     const scan = scanAiConfig({
       homeDir: this.homeDir,
       workdir: env.workdir,
@@ -113,6 +117,7 @@ export class AiConfigService {
       hasSnapshot: (key) => this.snapshots.hasSnapshot(key),
       deletedUserEntries: () => this.snapshots.deletedUserEntries(),
       rememberedLink: (linkAbs) => this.snapshots.rememberedLink(linkAbs),
+      gitIgnoredDirs,
     });
     return { scan, env };
   }
@@ -217,8 +222,8 @@ export class AiConfigService {
       });
     }
 
+    this.deps.watcher.noteOwnWrite(resolved.realPath, contentHash(finalContent));
     const { hash } = await writeAtomicPreserveMode(resolved.realPath, finalContent);
-    this.deps.watcher.noteOwnWrite(resolved.realPath, hash);
     return { hash, content: finalContent, effect: resolved.effect, busy_chats: this.deps.busyChatsOf(project.id) };
   }
 
