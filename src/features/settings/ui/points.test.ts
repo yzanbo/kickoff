@@ -7,7 +7,8 @@ import { isSettingsItem, projectSettingsSections, SETTINGS_SLOTS, settingsItems,
 const Empty = () => null;
 const section = (id: string, scope: SettingsSectionDef["scope"], order: number, common?: boolean) =>
   settingsSections.item({ id, scope, label: id, words: [], icon: Settings, order, Component: Empty, ...(common ? { common } : {}) });
-const item = (id: string, scope: SettingsSectionDef["scope"], sectionId: string, order: number) => settingsItems.item({ id, scope, section: sectionId, label: id, words: [], order, Component: Empty });
+const item = (id: string, scope: SettingsSectionDef["scope"], sectionId: string, order: number, after?: string) =>
+  settingsItems.item({ id, scope, section: sectionId, label: id, words: [], order, ...(after !== undefined ? { after } : {}), Component: Empty });
 
 test("設定の節は scope ごとに order の順、欄は入れる節（scope と節）ごとに order の順に並ぶ", () => {
   onTestFinished(
@@ -51,4 +52,20 @@ test("節の外の場所: 場所ごとに order の順（設定の項目では�
   assert.deepEqual(settingsSlotsOf(SETTINGS_SLOTS.dialogTop).map((i) => i.id), ["early", "late"]);
   assert.deepEqual(settingsSlotsOf(SETTINGS_SLOTS.buttonBadge).map((i) => i.id), ["badge"]);
   assert.equal(isSettingsItem("early"), false);
+});
+
+test("節の途中の差し込み先: after 未指定は既定の settingsItemsOf(scope, section) に入り、after 指定は一致する settingsItemsOf(scope, section, after) だけで引ける", () => {
+  onTestFinished(
+    swapContributions([
+      item("base1", "app", "chats", 10),
+      item("base2", "app", "chats", 30),
+      item("afterA2", "app", "chats", 20, "chat.confirmDelete"),
+      item("afterA1", "app", "chats", 5, "chat.confirmDelete"),
+      item("afterB", "app", "chats", 1, "chat.autoArchive"),
+    ]),
+  );
+  assert.deepEqual(settingsItemsOf("app", "chats").map((i) => i.id), ["base1", "base2"]);
+  assert.deepEqual(settingsItemsOf("app", "chats", "chat.confirmDelete").map((i) => i.id), ["afterA1", "afterA2"]);
+  assert.deepEqual(settingsItemsOf("app", "chats", "chat.autoArchive").map((i) => i.id), ["afterB"]);
+  assert.deepEqual(settingsItemsOf("app", "chats", "missing"), []);
 });

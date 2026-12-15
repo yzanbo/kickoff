@@ -34,8 +34,8 @@ export function confirmProviderSwitch(preview: ProviderSwitchPreview, label: str
   );
 }
 
-/** 確かめのダイアログ（設定で切ったときは確認なし）を出してから切り替える */
-async function switchWithConfirmation(chatId: number, target: SwitchableProvider, label: string): Promise<void> {
+/** プレビューを取り、確かめのダイアログ（設定で切ったときは確かめずに進む）を経て切り替える */
+async function switchProvider(chatId: number, target: SwitchableProvider, label: string): Promise<void> {
   const preview = await providerSwitchApi("GET /api/chats/:chatId/provider-switch", { params: { chatId }, query: { target } });
   if (!(await confirmProviderSwitch(preview, label))) return;
   const result = await providerSwitchApi("POST /api/chats/:chatId/provider-switch", { params: { chatId }, body: { target, confirmation: preview.confirmation } });
@@ -67,7 +67,7 @@ export function providerSwitchMenu(chat: ProviderSwitchChipChat, statuses: reado
   return { value: chat.provider, labels, disabled, inactive };
 }
 
-/** チャット欄（下の行のモデルの左）の AI のチップ。切り替えられる AI（表の "switch"）どうしは確認してから切り替える */
+/** チャット欄（下の行のモデルの左）の AI のチップ。切り替えられる AI（表の "switch"）どうしを切り替える（設定で切ったときは確かめずに切り替える） */
 export function ProviderSwitchChip({ chat, busy }: { chat: ProviderSwitchChipChat; busy: boolean }) {
   const provider = chat.provider;
   const statuses = useProviders().data;
@@ -76,7 +76,7 @@ export function ProviderSwitchChip({ chat, busy }: { chat: ProviderSwitchChipCha
   const menu = providerSwitchMenu(chat, statuses, { busy, switching: action.pending() });
   if (menu) {
     const change = (target: SwitchableProvider) => {
-      if (target !== provider) action.press("", () => switchWithConfirmation(chat.id, target, menu.labels[target]), "AI を切り替えられませんでした");
+      if (target !== provider) action.press("", () => switchProvider(chat.id, target, menu.labels[target]), "AI を切り替えられませんでした");
     };
     return <ChipPicker className="chat-group-chip chat-provider-chip" hue={PROVIDERS[provider].hue} icon={Bot} name={providerChipName(provider, status)} tip="このチャットの AI を切り替える" menuTitle="使う AI" values={SWITCHABLE_PROVIDERS} labels={menu.labels} value={menu.value} disabled={menu.disabled} inactive={menu.inactive} onPick={change} />;
   }

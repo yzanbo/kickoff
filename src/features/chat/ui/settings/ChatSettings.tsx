@@ -22,9 +22,6 @@ import {
   READ_TIMING_ITEM_NAME,
 } from "@shared/chat/settingsNames";
 
-/** 節の途中に差し込む欄（自動圧縮を始める量: 10）と、削除の確かめの下に並べる欄（AI の切り替えの確かめ: 20）を分ける境目 */
-const CHAT_CONFIRM_ITEMS_ORDER = 20;
-
 /** 自動のアーカイブで選べる日数（null はしない） */
 const ARCHIVE_CHOICES: { value: number | null; label: string }[] = [
   { value: null, label: "しない" },
@@ -35,7 +32,7 @@ const ARCHIVE_CHOICES: { value: number | null; label: string }[] = [
   { value: 30, label: "30 日" },
 ];
 
-/** 設定: チャットの扱い（既読にするタイミング・完了したチャットの自動のアーカイブ・上の機能の欄（自動圧縮を始める量）・通信が切れて止まったときの自動の再開・✕ を押したときの扱い・アーカイブ・削除の前に確かめるか・作業中の作業場所で始めるときの扱い・AI が子チャットを作るとき。変えたらすぐ保存する） */
+/** 設定: チャットの扱い（既読にするタイミング・完了したチャットの自動のアーカイブ・上の機能の欄（自動圧縮を始める量）・通信が切れて止まったときの自動の再開・✕ を押したときの扱い・アーカイブ・削除の前に確かめるか・その下に上の機能の欄（AI の切り替えの確かめ: providerSwitch）・作業中の作業場所で始めるときの扱い・AI が子チャットを作るとき。変えたらすぐ保存する） */
 export function ChatSettings() {
   const settings = useAppSettings().data;
   // ✕ を押したときの扱い（この Mac の画面の設定）
@@ -68,7 +65,7 @@ export function ChatSettings() {
           </Field>
         </SettingsMark>
         {/* 上の機能の欄（自動圧縮を始める量は compact） */}
-        <SettingsItems scope="app" section="chats" where={(i) => i.order < CHAT_CONFIRM_ITEMS_ORDER} />
+        <SettingsItems scope="app" section="chats" />
         <SettingsMark id={AUTO_RESUME_ITEM_NAME.id}>
           <CheckField
             label={AUTO_RESUME_ITEM_NAME.label}
@@ -107,8 +104,8 @@ export function ChatSettings() {
             help="切ると、確かめずに Kickoff のゴミ箱へ入れます（1 件なら「元に戻す」の知らせを出し、プロジェクトの「ゴミ箱」からも戻せます）。確かめのダイアログの「次からは確かめずに削除する」でも切れます。"
           />
         </SettingsMark>
-        {/* AI の切り替えの確かめなど上の機能の欄（order >= 20） */}
-        <SettingsItems scope="app" section="chats" where={(i) => i.order >= CHAT_CONFIRM_ITEMS_ORDER} />
+        {/* 削除の確かめの下に差し込む上の機能の欄（providerSwitch の切り替えの確かめ） */}
+        <SettingsItems scope="app" section="chats" after={CONFIRM_DELETE_ITEM_NAME.id} />
         <SettingsMark id={BUSY_WORKPLACE_ITEM_NAME.id}>
           <ChoiceField<BusyWorkplaceAction>
             label={BUSY_WORKPLACE_ITEM_NAME.label}

@@ -6,6 +6,7 @@ export {
   projectSettingsSections,
   SETTINGS_SLOTS,
   settingsItems,
+  settingsItemsOf,
   settingsSections,
   settingsSectionsOf,
   settingsSlots,

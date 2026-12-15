@@ -42,24 +42,35 @@ test("登録の網羅: タブの種類 9 と欄 8 がどれも 1 つずつ登録
   assert.equal(new Set(panelSurfaces.items().map((s) => s.label)).size, SURFACES.length);
 });
 
-test("設定の項目の名前: どの欄も入る節があり、節と欄の名前は漢字なら名前全体の読み（ひらがな）を、どれも英字の言葉を持つ（⌘K・AI の探すツールが読みと英語で探す）", async () => {
+test("設定の項目の名前: どの欄も入る節があり、after を指す欄は同じ節にその欄が存在し、節と欄の名前は漢字なら名前全体の読み（ひらがな）を、どれも英字の言葉を持つ（⌘K・AI の探すツールが読みと英語で探す）", async () => {
   useTestContributions(registryContributions());
-  const { settingsItems, settingsSections } = await import("@/features/settings/ui");
+  const { settingsItems, settingsItemsOf, settingsSections } = await import("@/features/settings/ui");
   const sections = new Set(settingsSections.items().map((s) => `${s.scope}:${s.id}`));
+  const items = settingsItems.items();
   assert.deepEqual(
-    settingsItems
-      .items()
-      .filter((i) => !sections.has(`${i.scope}:${i.section}`))
-      .map((i) => i.id),
+    items.filter((i) => !sections.has(`${i.scope}:${i.section}`)).map((i) => i.id),
     [],
   );
-  const named = [...settingsSections.items().map((s) => ({ key: `${s.scope}:${s.id}`, label: s.label, words: s.words })), ...settingsItems.items().map((i) => ({ key: i.id, label: i.label, words: i.words }))];
+  const itemKeys = new Set(items.map((i) => `${i.scope}:${i.section}:${i.id}`));
+  assert.deepEqual(
+    items.filter((i) => i.after !== undefined && !itemKeys.has(`${i.scope}:${i.section}:${i.after}`)).map((i) => i.id),
+    [],
+  );
+  assert.deepEqual(
+    settingsItemsOf("app", "chats", "chat.confirmDelete").map((i) => i.id),
+    ["providerSwitch.confirmSwitch"],
+  );
+  assert.equal(
+    settingsItemsOf("app", "chats").some((i) => i.id === "providerSwitch.confirmSwitch"),
+    false,
+  );
+  const named = [...settingsSections.items().map((s) => ({ key: `${s.scope}:${s.id}`, label: s.label, words: s.words })), ...items.map((i) => ({ key: i.id, label: i.label, words: i.words }))];
   assert.deepEqual(
     named.filter((n) => (/\p{Script=Han}/u.test(n.label) && !readsWhole(n.label, n.words)) || !n.words.some((w) => /[a-z]/i.test(w))).map((n) => n.key),
     [],
   );
   assert.equal(settingsSections.items().length, 29);
-  assert.equal(settingsItems.items().length, 134);
+  assert.equal(items.length, 134);
 });
 
 test("AI の探すツールに渡す名前（paletteNames.ts）: ツールパネルの画面・設定の節と欄の登録と、id・名前・探す言葉・共通にも出すかがそろう（足した画面・欄を束ね忘れないように）", async () => {

@@ -33,6 +33,8 @@ export interface SettingsSectionDef extends SettingsSectionName {
  */
 export interface SettingsItemDef extends SettingsItemName {
   order: number;
+  /** 同じ節の中に差し込む場所が複数あるとき、どの欄の直後に入れるか。省けば節の既定の `SettingsItems` に入る */
+  after?: string;
   Component?: ComponentType<SettingsPartProps>;
 }
 
@@ -79,8 +81,9 @@ export const settingsSectionsOf = (scope: SettingsSectionDef["scope"]): Settings
 /** プロジェクトの設定の節（order の順。common: 共通の設定か。共通は common を付けた節だけ = @shared/settings/settingsNames の shownInCommon） */
 export const projectSettingsSections = (common: boolean): SettingsSectionDef[] => settingsSectionsOf("project").filter((s) => shownInCommon(s, common));
 
-/** その節の欄（order の順） */
-export const settingsItemsOf = (scope: SettingsScope, section: string): SettingsItemDef[] => settingsItems.items().filter((i) => i.scope === scope && i.section === section);
+/** その節の欄（order の順。after を渡せばその欄の直後に置く項目だけ、省けば既定の SettingsItems に入る項目だけ） */
+export const settingsItemsOf = (scope: SettingsScope, section: string, after?: string): SettingsItemDef[] =>
+  settingsItems.items().filter((i) => i.scope === scope && i.section === section && i.after === after);
 
 /** 決まった場所に置くもの（order の順） */
 export const settingsSlotsOf = (slot: SettingsSlot): SettingsSlotDef[] => settingsSlots.items().filter((i) => i.slot === slot);

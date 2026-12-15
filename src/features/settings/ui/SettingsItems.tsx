@@ -3,7 +3,7 @@ import "./SettingsItems.css";
 import { useEffect, type ReactNode } from "react";
 import type { SettingsScope } from "@shared/settings/settingsNames";
 import { revealWhenShown } from "@/foundation/ui/kit/reveal";
-import { isSettingsItem, settingsItemsOf, settingsWatchers, type SettingsItemDef, type SettingsPartProps, type SettingsPlace } from "./points";
+import { isSettingsItem, settingsItemsOf, settingsWatchers, type SettingsPartProps, type SettingsPlace } from "./points";
 
 /**
  * 設定の項目の目印（⌘K・AI のツールが項目を指して開いたとき、ここまでスクロールして光らせる）。
@@ -17,25 +17,23 @@ export function SettingsMark({ id, children }: { id: string; children: ReactNode
   );
 }
 
-/** 節の中に、登録された欄（settingsItems の Component のあるもの）を order の順に目印を付けて並べる（ないものは節が自分で描く）。where で並べる欄を絞れる */
+/** 節の中に、登録された欄（settingsItems の Component のあるもの）を order の順に目印を付けて並べる（ないものは節が自分で描く）。after を渡せばその欄の直後に差し込む項目だけ並べる */
 export function SettingsItems({
   scope,
   section,
-  where,
+  after,
   ...props
-}: { scope: SettingsScope; section: string; where?: (item: SettingsItemDef) => boolean } & SettingsPartProps) {
+}: { scope: SettingsScope; section: string; after?: string } & SettingsPartProps) {
   return (
     <>
-      {settingsItemsOf(scope, section)
-        .filter((item) => !where || where(item))
-        .map(
-          ({ id, Component }) =>
-            Component && (
-              <SettingsMark key={id} id={id}>
-                <Component {...props} />
-              </SettingsMark>
-            ),
-        )}
+      {settingsItemsOf(scope, section, after).map(
+        ({ id, Component }) =>
+          Component && (
+            <SettingsMark key={id} id={id}>
+              <Component {...props} />
+            </SettingsMark>
+          ),
+      )}
     </>
   );
 }
