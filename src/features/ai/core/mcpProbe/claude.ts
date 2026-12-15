@@ -27,9 +27,9 @@ import {
   verifyClaudeExternalPlan,
   type ClaudeTurnObservation,
 } from "./claudeVerify";
-import { classifyEnvError, combineStatuses } from "./report";
+import { classifyEnvError, combineStatuses, envReasonOf } from "./report";
 import type { ProbeServer } from "./server";
-import type { ProbeCaseResult, ProbeRunOptions, ProviderProbeResult } from "./types";
+import { ProbeEnvError, type ProbeCaseResult, type ProbeRunOptions, type ProviderProbeResult } from "./types";
 import { PROBE_PROMPTS, createProbeCallbacks, minimalTurnParams } from "./verify";
 
 /** テストから差し替える依存 */
@@ -64,10 +64,14 @@ async function runClaudeCase(
   spec: { prompt: string; permissionMode: PermissionMode },
 ): Promise<ClaudeTurnObservation & { rateLimited: boolean; limitMessage: string | null }> {
   const abortController = new AbortController();
+  let timedOut = false;
   const onAbort = () => abortController.abort();
   opts.signal.addEventListener("abort", onAbort, { once: true });
   if (opts.signal.aborted) onAbort();
-  const timer = setTimeout(() => abortController.abort(), opts.timeoutMs);
+  const timer = setTimeout(() => {
+    timedOut = true;
+    abortController.abort();
+  }, opts.timeoutMs);
 
   const preToolUseCalls: { toolName: string; toolInput: unknown }[] = [];
   const canUseToolCalls: { toolName: string; input: unknown; behavior: string }[] = [];
@@ -114,27 +118,28 @@ async function runClaudeCase(
   let rateLimited = false;
   let limitMessage: string | null = null;
 
-  const q = queryFn({
-    prompt: input.messages,
-    options: {
-      cwd: opts.cwd,
-      model: opts.model || undefined,
-      permissionMode: spec.permissionMode,
-      settingSources: [],
-      persistSession: false,
-      env,
-      pathToClaudeCodeExecutable: executable,
-      mcpServers,
-      ...MCP_SERVERS_DELIVERY,
-      allowedTools,
-      hooks,
-      canUseTool: wrappedCanUseTool,
-      abortController,
-      includePartialMessages: false,
-    },
-  });
-
+  let q: ReturnType<typeof queryFn> | null = null;
   try {
+    q = queryFn({
+      prompt: input.messages,
+      options: {
+        cwd: opts.cwd,
+        model: opts.model || undefined,
+        systemPrompt: { type: "preset", preset: "claude_code", append: turnParams.systemPrompt },
+        permissionMode: spec.permissionMode,
+        settingSources: [],
+        persistSession: false,
+        env,
+        pathToClaudeCodeExecutable: executable,
+        mcpServers,
+        ...MCP_SERVERS_DELIVERY,
+        allowedTools,
+        hooks,
+        canUseTool: wrappedCanUseTool,
+        abortController,
+        includePartialMessages: false,
+      },
+    });
     for await (const msg of q) {
       rawMessages.push(summarizeSdkMessage(msg));
       emitSdkMessage(msg, callbacks, messageState);
@@ -160,11 +165,18 @@ async function runClaudeCase(
         input.close();
       }
     }
+  } catch (e) {
+    if (rateLimited) {
+      throw new ProbeEnvError(limitMessage ? (classifyEnvError(limitMessage) ?? limitMessage) : "Claude Code の利用枠上限に達しました（rate_limit_event）");
+    }
+    if (timedOut) throw new ProbeEnvError(`Claude Code の応答がタイムアウトしました (${opts.timeoutMs}ms)`);
+    if (opts.signal.aborted) throw new ProbeEnvError("Claude Code プローブが中断されました");
+    throw e;
   } finally {
     clearTimeout(timer);
     opts.signal.removeEventListener("abort", onAbort);
     input.close(true);
-    q.close();
+    q?.close();
   }
 
   const permissionDenials = (finalResult?.permission_denials ?? []).map((d) => d.tool_name).filter((n): n is string => typeof n === "string");
@@ -200,7 +212,9 @@ export async function runClaudeProbe(server: ProbeServer, opts: ProbeRunOptions,
   try {
     const runAndCheckLimit = async (prompt: string, permissionMode: PermissionMode) => {
       const obs = await runClaudeCase(queryFn, executable, env, server, opts, { prompt, permissionMode });
-      if (obs.rateLimited) throw new Error(obs.limitMessage ?? "Claude Code の利用枠上限に達しました");
+      if (obs.rateLimited) {
+        throw new ProbeEnvError(obs.limitMessage ? (classifyEnvError(obs.limitMessage) ?? obs.limitMessage) : "Claude Code の利用枠上限に達しました");
+      }
       return obs;
     };
 
@@ -225,7 +239,7 @@ export async function runClaudeProbe(server: ProbeServer, opts: ProbeRunOptions,
     return providerRes(cliVer, observedModel, cases, started, envNote);
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    const envReason = classifyEnvError(msg);
+    const envReason = envReasonOf(e, opts.signal);
     if (envReason && cases.length === 0) return providerRes(cliVer, observedModel, [], started, envReason);
     cases.push({
       id: "claude_session_error",
