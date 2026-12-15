@@ -34,16 +34,18 @@ test("open_file・open_diff: 作業場所の中のファイルを、頼んだチ
   const e = published[0];
   assert.ok(e.type === "open_view" && e.request.kind === "file");
   assert.deepEqual([e.request.path, e.request.line, e.request.worktree, e.request.lineage.map((c) => c.id)], ["src/a.ts", 12, null, [root.id, child.id]]);
-  // 絶対パスも作業場所の中なら相対に
-  await openFile({ path: path.join(ctx.project.repo_path, "src", "a.ts") });
+  // 絶対パスも作業場所の中なら相対に（place を省けば設定の場所）
+  assert.match(await openFile({ path: path.join(ctx.project.repo_path, "src", "a.ts") }), /設定の「ファイルを開く場所」の場所で/);
   assert.ok(published[1].type === "open_view" && published[1].request.kind === "file" && published[1].request.path === "src/a.ts" && published[1].request.place === null);
+  assert.match(await openFile({ path: "src/a.ts", place: "tool_panel" }), /ツールパネルで/);
+  assert.ok(published[2].type === "open_view" && published[2].request.kind === "file" && published[2].request.place === "tool_panel");
   await assert.rejects(openFile({ path: "ない.ts" }), /見つかりません/);
   await assert.rejects(openFile({ path: "/etc/hosts" }), /作業場所.*の外です/);
-  assert.match(await openDiff({ path: "消した.ts" }), /消した.ts の位置/);
-  assert.match(await openDiff({}), /コミットしていない変更を右の欄で/);
-  assert.ok(published[3].type === "open_view" && published[3].request.kind === "diff" && published[3].request.path === null);
+  assert.match(await openDiff({ path: "消した.ts", place: "tool_panel" }), /消した.ts の位置.*ツールパネルで/);
+  assert.match(await openDiff({}), /コミットしていない変更を設定の「ファイルを開く場所」の場所で/);
+  assert.ok(published[4].type === "open_view" && published[4].request.kind === "diff" && published[4].request.path === null && published[4].request.place === null);
   await assert.rejects(openDiff({ path: "../外.ts" }), /外です/);
-  assert.equal(published.length, 4);
+  assert.equal(published.length, 5);
 });
 
 test("open_commit: 短い SHA・ブランチの名前を解いて、そのコミットで変わったファイル（前の名前でも）と一緒に頼む（ない・オプション・変わっていないファイル・Git の外は断る）", async () => {

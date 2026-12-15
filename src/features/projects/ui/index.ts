@@ -3,7 +3,7 @@ import { storage } from "./storage";
 
 export { drawsToolPanel, inToolPanelWindow, openToolView } from "./toolPanel/toolViewOpenRequests";
 export { NO_PROJECT_ID, openViewFromPalette, useWindowProject, useWindowProjectId, viewRowOpeners } from "./toolPanel/toolBarViews";
-export { commitRequest, fileRequest, trashItemRequest, type ToolViewOpenRequest } from "./toolPanel/toolViewRequest";
+export { changeRequest, commitRequest, fileRequest, trashItemRequest, type ToolViewOpenRequest } from "./toolPanel/toolViewRequest";
 export { PlaceChip, recentRowParts, useProjectRecents, useToolPanelPlace, useToolViewRecents } from "./toolPanel/toolViewSearch";
 export { recentProjectIds, type ProjectRecent } from "./toolPanel/toolViewSearchModel";
 export { settingsItemRecentRef, settingsSectionRecentRef, viewRecentRef } from "./recentRefs";

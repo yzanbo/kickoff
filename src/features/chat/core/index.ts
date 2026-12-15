@@ -53,7 +53,7 @@ export { appendSections } from "./prompt/compose";
 export { readOnlyReferences } from "./turnFolders";
 export { preCompactSent } from "./run/machine/marks";
 export { depthOf, descendantsOf, lineageOf, lineageUpward } from "./family";
-export { openPlaceInput } from "./tools/open";
+export { openPlaceInput, workOpenPlaceInput } from "./tools/open";
 export { toolChat } from "./tools/context";
 export { isCommonChatTurn, isOtherProjectWrite, moveTargetProject, projectForTool, projectRefInput, projectRefSchema, readableProjects, userProjectsForCommonChat } from "./tools/projectScope";
 export { approveAiWrite, assertAiWriteAllowed } from "./tools/aiWriteApproval";

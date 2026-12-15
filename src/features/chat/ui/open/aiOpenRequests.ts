@@ -1,20 +1,20 @@
 import type { Chat } from "@shared/chat/types";
 import type { OpenViewRequest } from "@shared/chat/openView";
 import { useServerEvent } from "@/foundation/ui/api/events";
+import { readSetting } from "@/foundation/ui/storage";
 import { addChats, knownChat } from "@/features/chat/ui/store/knownChats";
-import { openInRootSide } from "./openChat";
+import { storage } from "@/features/chat/ui/storage";
 import { rootChatOf } from "@/features/chat/ui/state/descendants";
 import { canPopout, openPopout } from "@/foundation/ui/navigation/popout";
 import { open } from "@/foundation/ui/navigation/open";
-import { changesTab, fileTab, openTab, reopenOf } from "@/features/panel/ui";
 import { inDesktopApp } from "@/foundation/ui/lib/desktopApp";
-import { commitRequest, isCommonProjectId, openToolView } from "@/features/projects/ui";
+import { changeRequest, commitRequest, isCommonProjectId, openToolView } from "@/features/projects/ui";
 import { recordAiOpened } from "./aiOpenRecents";
 import { openAiSettings, openAiToolView } from "./aiToolViewItems";
 
 declare module "@/foundation/ui/navigation/open" {
   interface OpenTargetMap {
-    /** そのチャット（子チャットなら、いちばん上の親）の右の欄の DB クライアントの新しい SQL のタブに sql を入れて開く（受け手は database） */
+    /** そのプロジェクトのツールパネルの DB クライアント（共通のチャットは全 DB）の新しい SQL のタブに sql を入れて開く（受け手は database） */
     databaseSql: { chat: Pick<Chat, "id" | "project_id" | "parent_chat_id" | "worktree_path">; connectionId: number; sql: string };
   }
 }
@@ -25,30 +25,36 @@ function learnLineage(lineage: OpenViewRequest["lineage"]) {
   if (unknown.length > 0) addChats(unknown);
 }
 
-/** ファイル・差分を、頼んだチャット（子チャットなら、いちばん上の親）の右の欄か別ウィンドウで開く（place を省けば右の欄。返答のファイルのチップと同じ） */
+/** ファイル・差分をツールパネルか別ウィンドウで開く（place を省けば設定「ファイルを開く場所」に従う。共通のチャットは設定によらず別ウィンドウ） */
 function openWorkFile(request: Extract<OpenViewRequest, { kind: "file" | "diff" }>) {
   const from = request.lineage.at(-1);
   if (!from) return;
   const root = rootChatOf(from, (id) => knownChat(id));
   const target = { projectId: request.project_id, ...(request.worktree ? { worktree: request.worktree } : {}) };
   const name = (request.path ?? "変更").split("/").pop();
-  const fileWindow = (file: Extract<OpenViewRequest, { kind: "file" }>) =>
-    openPopout({ kind: "file", chatId: root.id, ...target, path: file.path, ...(file.line ? { line: file.line } : {}) }, `${name} — ファイル`);
-  if (request.place === "window" && canPopout()) {
-    if (request.kind === "file") return fileWindow(request);
-    return openPopout({ kind: "changes", chatId: root.id, ...target, ...(request.path ? { focus: request.path } : {}) }, "変更");
+  const openWindow = () => {
+    if (request.kind === "file") {
+      openPopout({ kind: "file", chatId: root.id, ...target, path: request.path, ...(request.line ? { line: request.line } : {}) }, `${name} — ファイル`);
+      return;
+    }
+    openPopout({ kind: "changes", chatId: root.id, ...target, ...(request.path ? { focus: request.path } : {}) }, "変更");
+  };
+  // 共通のチャットにはファイル・変更の画面がないので、設定・place によらず別ウィンドウ（開けなければ何もしない）
+  if (isCommonProjectId(request.project_id)) {
+    if (canPopout()) openWindow();
+    return;
   }
-  const opened = openInRootSide(from.id, (rootId, side) => {
-    const tab =
-      request.kind === "file"
-        ? fileTab({ chatId: rootId, ...target, path: request.path, ...(request.line ? { line: request.line } : {}) })
-        : changesTab({ chatId: rootId, ...target, ...(request.path ? { focus: request.path } : {}) });
-    openTab(side, tab, reopenOf(tab));
-  });
-  // 右の欄を置けない（親が分からない）ときはファイルの画面。共通の画面にはファイルの画面がないので、共通のチャットはそのファイルだけの別ウィンドウ
-  if (opened || request.kind !== "file") return;
-  if (isCommonProjectId(request.project_id)) return canPopout() ? fileWindow(request) : undefined;
-  open({ kind: "file", projectId: request.project_id, path: request.path, line: request.line ?? undefined, worktree: request.worktree });
+  const wantWindow = request.place === "window" || (request.place === null && readSetting(storage.settings.fileOpenIn) === "window");
+  if (wantWindow && canPopout()) return openWindow();
+  if (request.kind === "file") {
+    open({ kind: "file", projectId: request.project_id, path: request.path, line: request.line ?? undefined, worktree: request.worktree });
+    return;
+  }
+  openToolView(
+    request.project_id,
+    "changes",
+    request.path ? changeRequest(request.path, request.worktree) : request.worktree ? { kind: "workplace", worktree: request.worktree } : null,
+  );
 }
 
 /** AI の頼み（open_view）を、画面のいまの開き方で開く（開く前に、AI が開いた印を付けて最近開いたものに載せる。画面の中のものは開いた作業場所と一緒に） */
@@ -69,7 +75,7 @@ function openRequested(request: OpenViewRequest) {
   if (request.kind === "settings") return openAiSettings(request);
   const target = request.lineage.at(-1);
   if (!target) return;
-  // SQL は、頼んだチャットの右の欄の DB クライアントの新しい SQL のタブ（ツールの行の「SQL のタブで開く」と同じ）
+  // SQL は、そのプロジェクトのツールパネルの DB クライアント（共通のチャットは全 DB）の新しい SQL のタブ（ツールの行の「SQL のタブで開く」と同じ）
   if (request.kind === "sql") return void open({ kind: "databaseSql", chat: target, connectionId: request.connection_id, sql: request.sql });
   // 子チャットは選んだ場所（省けば設定の開き方）、親のないチャットはチャットのパネル
   open({ kind: "chat", projectId: target.project_id, chatId: target.id, place: target.parent_chat_id !== null ? (request.place ?? "auto") : "tab" });

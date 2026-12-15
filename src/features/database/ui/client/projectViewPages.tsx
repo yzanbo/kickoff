@@ -11,6 +11,6 @@ import { useDbOpenRequest } from "./useDbOpenRequest";
  */
 export function DatabaseViewPage({ place, project, chatId, worktree, windowed, request, visible }: ProjectViewContext) {
   const surface: DbSurface = place === "toolPanel" ? { kind: windowed ? "window" : "side", projectId: project.id } : { kind: "chat", chatId: chatId ?? 0 };
-  useDbOpenRequest(dbSurfaceKey(surface), request?.kind === "dbConnection" || request?.kind === "dbTable" ? request : undefined);
+  useDbOpenRequest(dbSurfaceKey(surface), request?.kind === "dbConnection" || request?.kind === "dbTable" || request?.kind === "dbSql" ? request : undefined);
   return <LazyDatabaseClient key={worktree ?? ""} projectId={project.id} surface={surface} worktree={worktree} shown={visible !== false} />;
 }

@@ -6,8 +6,8 @@ import { z } from "zod";
 import { defineAiTool, type AiToolGroup } from "@/foundation/core/aiTools/tool";
 import { isInside, realPathOrSelf, relativeApiPath } from "@/foundation/core/system/paths";
 import type { BusEvent } from "@shared/foundation/contract";
-import { OPEN_PLACE_LABELS } from "@shared/chat/openView";
-import { lineageOf, openPlaceInput, toolChat, workdirOf, type ChatStoreDeps } from "@/features/chat/core/index";
+import { WORK_OPEN_PLACE_LABELS } from "@shared/chat/openView";
+import { lineageOf, toolChat, workdirOf, workOpenPlaceInput, type ChatStoreDeps } from "@/features/chat/core/index";
 
 /**
  * AI が渡したパスを、作業場所からの相対パス（「/」区切り）にする。絶対パスは作業場所の中だけ（リンクを解いた形でも比べる）。外・作業場所そのものは throw
@@ -45,7 +45,7 @@ export function openFileToolGroup(d: { store: Pick<ChatStoreDeps, "chats" | "set
         input: {
           path: z.string().min(1).describe("作業場所からの相対パス（「src/app.ts」）か、作業場所の中の絶対パス"),
           line: z.number().int().min(1).optional().describe("目立たせる行（1 から）"),
-          place: openPlaceInput(),
+          place: workOpenPlaceInput(),
         },
         async run(input) {
           const { self, project, dir } = chatWorkplace(d.store, chatId);
@@ -54,7 +54,8 @@ export function openFileToolGroup(d: { store: Pick<ChatStoreDeps, "chats" | "set
           if (!stat?.isFile()) throw new Error(`ファイル ${rel} が見つかりません（作業場所: ${dir}）`);
           const line = input.line !== undefined && input.line >= 1 ? Math.trunc(input.line) : null;
           d.publish({ type: "open_view", request: { kind: "file", project_id: project.id, worktree: self.worktree_path, path: rel, line, place: input.place ?? null, lineage: lineageOf(d.store.chats, self) } });
-          return `ファイル「${rel}」${line ? `の ${line} 行目` : ""}を${input.place ? OPEN_PLACE_LABELS[input.place] : "右の欄"}で開くよう、画面に頼みました（開けたかは返りません）。`;
+          const where = input.place ? WORK_OPEN_PLACE_LABELS[input.place] : "設定の「ファイルを開く場所」の場所";
+          return `ファイル「${rel}」${line ? `の ${line} 行目` : ""}を${where}で開くよう、画面に頼みました（開けたかは返りません）。`;
         },
       }),
     ],

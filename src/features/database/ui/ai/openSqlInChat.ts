@@ -1,24 +1,22 @@
-// チャットの AI が流した SQL（db_query）・用意した SQL（open_sql）を、そのチャットの右の欄の DB クライアントの新しい SQL のタブで開く
-// （共通のチャットは右の欄に DB を出さないので、全 DB の共通の接続の DB クライアントで開く）
+// チャットの AI が流した SQL（db_query）・用意した SQL（open_sql）を、そのプロジェクトのツールパネルの DB クライアントの新しい SQL のタブで開く
+// （共通のチャットはプロジェクトの DB の画面を持たないので、全 DB の共通の接続の DB クライアントで開く）
 import type { Chat } from "@shared/chat/types";
 import type { DbConnection } from "@shared/database/types";
-import { isPopoutWindow, parsePopout } from "@/foundation/ui/navigation/popout";
+import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
 import { postToMainWindow } from "@/foundation/ui/navigation/windowBus";
-import { openInRootSide, rootChatOf, knownChat } from "@/features/chat/ui";
 import { openNewSqlTab } from "@/features/database/ui/dbClientTabs";
 import { dbSurfaceKey } from "@/features/database/ui/state/surface";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { storage } from "@/features/database/ui/storage";
-import { openTab } from "@/features/panel/ui";
-import { isCommonProjectId, projectViewTab } from "@/features/projects/ui";
+import { isCommonProjectId, openToolView } from "@/features/projects/ui";
 import { navigate } from "@/foundation/ui/navigation/router";
 import { ALL_DB_ROUTE, allDbSelectedText, parseAllDbSelected } from "@/features/database/ui/state/allDbSelection";
 import { confirmLeaveAllDb } from "@/features/database/ui/state/allDbLeave";
 import type { OpenTargetHandler } from "@/foundation/ui/navigation/open";
 
 /**
- * 右の欄（子チャットなら、いちばん上の親の右の欄）の DB クライアントに、その接続の新しい SQL のタブを足して sql を書き、DB クライアントを開く。
- * 開いているタブは localStorage に置くので、別ウィンドウの中からはタブだけ足して、開くのはメインのウィンドウに頼む
+ * ツールパネルの DB クライアント（ツールパネルを別ウィンドウへ移していればそちら。DB だけの別ウィンドウには届かない）に、その接続の新しい SQL のタブを足して sql を書く。
+ * 作業場所はチャットの作業場所に切り替える。共通のチャットは全 DB の画面で開く
  */
 export function openSqlInChat(chat: Pick<Chat, "id" | "project_id" | "parent_chat_id" | "worktree_path">, connection: Pick<DbConnection, "id">, sql: string) {
   if (isCommonProjectId(chat.project_id)) {
@@ -26,14 +24,15 @@ export function openSqlInChat(chat: Pick<Chat, "id" | "project_id" | "parent_cha
     if (isPopoutWindow()) return postToMainWindow("open", { target: { kind: "databaseSql", chat: { id: chat.id, project_id: chat.project_id, parent_chat_id: chat.parent_chat_id, worktree_path: chat.worktree_path }, connectionId: connection.id, sql }, options: {} });
     return void openSqlInAllDb(chat.project_id, connection.id, sql);
   }
-  const root = rootChatOf(chat, (id) => knownChat(id));
-  addSqlTab(dbSurfaceKey({ kind: "chat", chatId: root.id }), connection.id, sql);
-  const target = { chatId: root.id, projectId: chat.project_id, ...(chat.worktree_path ? { worktree: chat.worktree_path } : {}) };
-  if (parsePopout(location.hash) !== undefined) return postToMainWindow("dockPopout", { route: { kind: "database", ...target } });
-  openInRootSide(chat.id, (_rootId, side) => openTab(side, projectViewTab({ ...target, view: "db" })));
+  openToolView(chat.project_id, "db", {
+    kind: "dbSql",
+    connectionId: connection.id,
+    sql,
+    ...(chat.worktree_path ? { worktree: chat.worktree_path } : {}),
+  });
 }
 
-/** 置き場所の DB クライアントに、その接続の新しい SQL のタブを足して sql を書く（開いているタブは localStorage にあるので、描いていなくても足せる） */
+/** 置き場所の DB クライアントに、その接続の新しい SQL のタブを足して sql を書く（全 DB 用: まだ描いていなくても localStorage に足せる） */
 function addSqlTab(surfaceKey: string, connectionId: number, sql: string) {
   const next = openNewSqlTab(readSetting(storage.settings.tabs(surfaceKey)), connectionId);
   // SQL のタブは開いたときに書きかけを読むので、先に書いておく

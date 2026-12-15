@@ -116,6 +116,16 @@ export function DatabaseClient({ projectId, surface, worktree, inside, shown = f
     setOverlay(false);
   };
 
+  /** 新しい SQL のタブを開く（sql があれば書きかけに書いてからタブを足す。接続の一覧が届く前にも呼べる） */
+  const openSqlOf = (connectionId: number, sql?: string) => {
+    update((s) => {
+      const next = openNewSqlTab(s, connectionId); // SQL のタブは開いたときに書きかけを読むので、タブを足す前に書いておく
+      if (sql && next.active) writeSetting(storage.settings.sqlDraft(`${surfaceKey}:${next.active}`), sql);
+      return next;
+    });
+    setOverlay(false);
+  };
+
   const actions: DbClientActions = {
     projectId,
     surfaceKey,
@@ -124,14 +134,7 @@ export function DatabaseClient({ projectId, surface, worktree, inside, shown = f
     worktreeOf: (id) => (mainOnly.has(id) ? null : worktree),
     openMain: (id) => setMainOnly((s) => new Set([...s, id])),
     openTable: (c, path, name, object, filter, preview) => openTableOf(c.id, path, name, object, filter, preview),
-    openSql: (c, sql) => {
-      update((s) => {
-        const next = openNewSqlTab(s, c.id); // SQL のタブは開いたときに書きかけを読むので、タブを足す前に書いておく
-        if (sql && next.active) writeSetting(storage.settings.sqlDraft(`${surfaceKey}:${next.active}`), sql);
-        return next;
-      });
-      setOverlay(false);
-    },
+    openSql: (c, sql) => openSqlOf(c.id, sql),
     switchSqlConnection: async (tabKey, c) => {
       const tab = state.tabs.find((t) => t.key === tabKey);
       const old = tab && byId.get(tab.connection_id);
@@ -165,6 +168,8 @@ export function DatabaseClient({ projectId, surface, worktree, inside, shown = f
         return actions.openNote(r.connection);
       case "table":
         return openTableOf(r.connectionId, r.path, r.name, r.object);
+      case "sqlDraft":
+        return openSqlOf(r.connectionId, r.sql);
     }
   });
 
