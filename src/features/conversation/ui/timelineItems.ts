@@ -3,7 +3,7 @@ import type { ChatEvent, ChatEventOf } from "@shared/chat/chatEvent";
 import { isBackgroundLaunch } from "@shared/chat/backgroundTasks";
 import { isSubagentTool } from "@shared/ai/claudeTools";
 import { isCreateChatTool, relationOf } from "@shared/chat/aiCreateChat";
-import { AI_SHOW_VISUAL_TOOL, AI_UPDATE_VISUAL_TOOL } from "@shared/visuals/aiVisual";
+import { isKnownVisualTool, planVisualBindings } from "@shared/visuals/visualTimeline";
 import type { ToolCall } from "@/features/chat/ui";
 
 /** 流れの項目（種類ごとの見せ方・見積もり・見分け方は rowKinds.tsx の表） */
@@ -14,8 +14,8 @@ export type TimelineItem =
   | { kind: "subagent"; key: string; call: ToolCall }
   /** AI が子チャットを作った呼び出し（create_chat の relation: child。ツールのまとまりに入れず、その位置に子チャットのカードを出す） */
   | { kind: "createdChild"; key: string; call: ToolCall }
-  /** AI が返答の中に描いた図・描き直し（show_visual / update_visual。ツールのまとまりに入れず、文の間に図として出す） */
-  | { kind: "visual"; key: string; call: ToolCall }
+  /** AI が返答の中に描いた図・描き直し・失敗（コア記録の visual・既知呼び出し・未知ラッパー・作業終了後の末尾フォールバック） */
+  | { kind: "visual"; key: string; call?: ToolCall; visual?: ChatEventOf<"visual">; unknownOwner?: true }
   /** 裏で動かしたサブエージェントが終わった（その時刻の位置に 1 行。agentKey は一覧の行のキー = 起動した呼び出し ID） */
   | { kind: "subagentEnd"; key: string; event: ChatEventOf<"subagent">; agentKey: string };
 
@@ -43,6 +43,7 @@ export interface GroupOptions {
 export function groupEvents(events: readonly ChatEvent[], scope?: readonly string[], opts: GroupOptions = {}): TimelineItem[] {
   const items: TimelineItem[] = [];
   const byId = new Map<string, ToolCall>();
+  const visualPlan = planVisualBindings(events);
   const inScope = (parent: string | undefined) => (scope === undefined ? parent === undefined : parent !== undefined && scope.includes(parent));
   // サブエージェントの起動: どの流れで起動したか（その流れに終わりの 1 行を出す）・裏で動かしたか・作業 ID → 起動した呼び出し ID
   const launchedHere = new Set<string>();
@@ -85,8 +86,9 @@ export function groupEvents(events: readonly ChatEvent[], scope?: readonly strin
         items.push({ kind: "createdChild", key: `k${e.id}`, call });
         continue;
       }
-      if (e.data.name === AI_SHOW_VISUAL_TOOL || e.data.name === AI_UPDATE_VISUAL_TOOL) {
-        items.push({ kind: "visual", key: `v${e.id}`, call });
+      const matchedVisual = visualPlan.byCallId.get(e.data.id);
+      if (matchedVisual || isKnownVisualTool(e.data.name)) {
+        items.push({ kind: "visual", key: `v${e.id}`, call, ...(matchedVisual ? { visual: matchedVisual } : {}) });
         continue;
       }
       const last = items[items.length - 1];
@@ -95,11 +97,19 @@ export function groupEvents(events: readonly ChatEvent[], scope?: readonly strin
     } else if (e.type === "tool_result") {
       const call = byId.get(e.data.tool_use_id);
       if (call) call.result = e;
+    } else if (e.type === "visual") {
+      // メインの未紐づけ図は result 直前に末尾出しする（作業中のチラつき防止）。サブエージェント詳細で孤立したものだけこの位置に出す
+      if (scope !== undefined && visualPlan.orphanInScope.has(e.id)) items.push({ kind: "visual", key: `visual-${e.id}`, visual: e });
     } else if (e.type === "thinking") {
       // 中身があるか、しばらく考えたものだけ出す（短い思考でツールのまとまりを細切れにしない）
       const { text, duration_ms } = e.data;
       if (text.trim() || (duration_ms ?? 0) >= THINKING_MIN_MS) items.push({ kind: "event", key: `e${e.id}`, event: e });
     } else if (e.type !== "init" && e.type !== "approval" && e.type !== "handoff" && e.type !== "child_moved" && e.type !== "todo_snapshot" && e.type !== "todo_resolution") {
+      if (e.type === "result" && scope === undefined) {
+        for (const v of visualPlan.fallbackBeforeResult.get(e.id) ?? []) {
+          items.push({ kind: "visual", key: `visual-${v.id}`, visual: v, unknownOwner: true });
+        }
+      }
       // init・承認の頼み・親へ渡した記録・ToDo の写しと手の印は出さない。子チャットを外した記録は、その記録の位置でなく聞いた記録の下に出す
       items.push({ kind: "event", key: `e${e.id}`, event: e });
     }
@@ -109,8 +119,10 @@ export function groupEvents(events: readonly ChatEvent[], scope?: readonly strin
 
 /** 呼び出しと結果の記録が同じか */
 const sameCalls = (a: readonly ToolCall[], b: readonly ToolCall[]) => a.length === b.length && a.every((t, i) => t.use === b[i].use && t.result === b[i].result);
-const callsOf = (item: TimelineItem): readonly ToolCall[] => ("tools" in item ? item.tools : "call" in item ? [item.call] : []);
+const callsOf = (item: TimelineItem): readonly ToolCall[] => ("tools" in item ? item.tools : "call" in item && item.call ? [item.call] : []);
 const eventOf = (item: TimelineItem): ChatEvent | undefined => ("event" in item ? item.event : undefined);
+const visualOf = (item: TimelineItem): ChatEventOf<"visual"> | undefined => (item.kind === "visual" ? item.visual : undefined);
+const unknownOwnerOf = (item: TimelineItem): true | undefined => (item.kind === "visual" ? item.unknownOwner : undefined);
 const agentOf = (item: TimelineItem): string | undefined => ("agentKey" in item ? item.agentKey : undefined);
 
 /** 中身が同じ項目（同じキー・同じ記録）は前の物にする */
@@ -119,6 +131,14 @@ function reuseSame(items: TimelineItem[], prev: readonly TimelineItem[]): Timeli
   const byKey = new Map(prev.map((item) => [item.key, item]));
   return items.map((item) => {
     const old = byKey.get(item.key);
-    return old && old.kind === item.kind && eventOf(old) === eventOf(item) && agentOf(old) === agentOf(item) && sameCalls(callsOf(old), callsOf(item)) ? old : item;
+    return old &&
+      old.kind === item.kind &&
+      eventOf(old) === eventOf(item) &&
+      visualOf(old) === visualOf(item) &&
+      unknownOwnerOf(old) === unknownOwnerOf(item) &&
+      agentOf(old) === agentOf(item) &&
+      sameCalls(callsOf(old), callsOf(item))
+      ? old
+      : item;
   });
 }

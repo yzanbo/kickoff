@@ -6,7 +6,6 @@ import { alert } from "@/foundation/ui/kit/ask";
 import { errorMessage } from "@shared/foundation/errors";
 import { projectsApi } from "@/features/projects/ui/api/projects";
 import { CommitInput } from "@/foundation/ui/kit/CommitInput";
-import { storage } from "@/features/projects/ui/storage";
 import { Field } from "@/foundation/ui/kit/Field";
 import { changeProjectFolder } from "@/features/projects/ui/changeProjectFolder";
 import { GIT_FEATURES, startProjectGit } from "@/features/projects/ui/GitInitNotice";
@@ -18,10 +17,8 @@ import { TagEditor } from "./TagEditor";
 import { IconField } from "./icon/IconField";
 import { useEditedProject } from "./editedProject";
 import { inDesktopApp } from "@/foundation/ui/lib/desktopApp";
-import { isCommonProject } from "@shared/projects/kinds";
 import {
   PROJECT_COLOR_ITEM_NAME,
-  PROJECT_DESCRIPTION_ITEM_NAME,
   PROJECT_FOLDER_ITEM_NAME,
   PROJECT_ICON_ITEM_NAME,
   PROJECT_NAME_ITEM_NAME,
@@ -29,42 +26,21 @@ import {
 } from "@shared/projects/settingsNames";
 
 /**
- * 基本情報（名前と概要・フォルダ・ほかの機能が足す欄（ノートのフォルダ）・アイコン・色・タグ）。名前と概要は欄の外を押す・Enter で保存する。
- * 共通は概要だけ（名前・アイコン・色・タグ・フォルダはコアが決めるので変えられない。作業フォルダは利用者に見せない）
+ * 基本情報（名前・フォルダ・ほかの機能が足す欄（ノートのフォルダ）・アイコン・色・タグ）。名前は欄の外を押す・Enter で保存する
  */
 export function BasicInfo() {
   const project = useEditedProject();
-  const save = (patch: { name: string } | { description: string }) =>
+  const save = (patch: { name: string }) =>
     void projectsApi.updateProject(project.id, patch).catch((e: unknown) => alert("基本情報を保存できませんでした", errorMessage(e)));
-  if (isCommonProject(project)) {
-    return (
-      <section className="section">
-        <h2>基本情報</h2>
-        <div className="form">
-          <SettingsMark id={PROJECT_DESCRIPTION_ITEM_NAME.id}>
-            <Field label={PROJECT_DESCRIPTION_ITEM_NAME.label} help="共通のチャットで、AI にいつも守ってほしいこととして渡します。">
-              <CommitInput multiline className="project-description" rows={2} value={project.description ?? ""} draft={storage.settings.descriptionDraft(project.id)} onCommit={(description) => save({ description })} />
-            </Field>
-          </SettingsMark>
-        </div>
-      </section>
-    );
-  }
 
   return (
     <section className="section">
       <h2>基本情報</h2>
       <div className="form">
-        {/* プロジェクト名と概要は、基本情報のいちばん上に置く */}
+        {/* プロジェクト名は、基本情報のいちばん上に置く */}
         <SettingsMark id={PROJECT_NAME_ITEM_NAME.id}>
           <Field label={PROJECT_NAME_ITEM_NAME.label}>
             <CommitInput type="text" value={project.name} maxLength={100} required onCommit={(name) => save({ name })} />
-          </Field>
-        </SettingsMark>
-        {/* 概要の欄は、空なら 2 行の高さで、書いた分だけ伸ばす（field-sizing）。ないは null（空で保存するとコアが null にそろえる） */}
-        <SettingsMark id={PROJECT_DESCRIPTION_ITEM_NAME.id}>
-          <Field label={PROJECT_DESCRIPTION_ITEM_NAME.label} help="このプロジェクトのチャットで、AI にプロジェクトの説明として渡します。">
-            <CommitInput multiline className="project-description" rows={2} value={project.description ?? ""} draft={storage.settings.descriptionDraft(project.id)} onCommit={(description) => save({ description })} />
           </Field>
         </SettingsMark>
         <SettingsMark id={PROJECT_FOLDER_ITEM_NAME.id}>

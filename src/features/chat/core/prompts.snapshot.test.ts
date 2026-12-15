@@ -17,12 +17,11 @@ test("AI への指示の文の記録: resume-network", async () => {
   await matchRecord("__snapshots__/prompts.resume-network.txt", promptRecord({ prompt: ctx.provider.prompts[1], turnContext: ctx.provider.lastTurnContext }, [chatId]));
 });
 
-// 共通のチャット: 作業フォルダ・ノートは頼まれたときだけ・利用者のプロジェクトの名前（アーカイブ・ゴミ箱のものは入れない）・共通の概要（共通のノートのチャットは notes の note-chat）
+// 共通のチャット: 作業フォルダ・ノートは頼まれたときだけ・利用者のプロジェクトの名前（アーカイブ・ゴミ箱のものは入れない。共通のノートのチャットは notes の note-chat）
 test("AI への指示の文の記録: common-chat", async () => {
   const ctx = setup();
   await ctx.notes.syncCommon();
   const common = ctx.store.projects.list().find((p) => p.kind === "common")!;
-  ctx.store.projects.update(common.id, { description: "答えは短く" });
   const archived = ctx.store.projects.create({ name: "しまった", repo_path: "/tmp/kickoff-archived-not-used", provider: "claude" });
   ctx.store.projects.update(archived.id, { archived_at: "2026-01-01T00:00:00.000Z" });
   const trashed = ctx.store.projects.create({ name: "消した", repo_path: "/tmp/kickoff-trashed-not-used", provider: "claude" });

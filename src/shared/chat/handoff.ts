@@ -1,6 +1,7 @@
 // 子チャットから親チャットへの依頼文の受け渡し（子チャットの AI に依頼文を書かせ、その返答を親に渡す）。
 // 頼み方の文・渡し方と渡したあとの選び方・作業の最後の返答の取り出し（コア・画面で同じものを使う。Node 依存なし）
 import type { ChatEvent, HandoffFrom, HandoffVia, MessageMarks } from "@shared/chat/chatEvent";
+import { mainVisualReplies, visualCallIdsIn } from "@shared/chat/visualReplies";
 import { chatName } from "@shared/chat/types";
 
 /** 渡したあとの子チャット: そのまま / アーカイブ / 削除（削除は今すぐ送る・送信待ちで渡したときだけ。入力欄ならアーカイブにする） */
@@ -62,19 +63,32 @@ export function lastReplyOfTurn(events: readonly ChatEvent[], resultEventId: num
   return end < 0 ? null : lastReplyBefore(events, end);
 }
 
-/** 記録の end 番目（作業の終わり）の直前の、最後の返答（lastReplyOfTurn の位置で引く版。流れの組み立てで、作業の終わりごとに探し直さない） */
-export function lastReplyBefore(events: readonly ChatEvent[], end: number): string | null {
+/** 記録の end 番目（作業の終わり）の直前の、最後の返答（lastReplyOfTurn の位置で引く版。allVisualReplies があれば後続ターンでの改題も含めた最新題名を共有する） */
+export function lastReplyBefore(events: readonly ChatEvent[], end: number, allVisualReplies?: ReadonlyMap<number, string>): string | null {
+  const scope = events.slice(0, end);
+  const visualReplies = allVisualReplies ?? mainVisualReplies(events);
+  const visualCalls = visualCallIdsIn(scope);
   const parts: string[] = [];
   for (let i = end - 1; i >= 0; i--) {
     const e = events[i];
     const parent = "parent" in e.data ? e.data.parent : undefined;
+    const visualReply = visualReplies.get(e.id);
+    if (visualReply) {
+      parts.unshift(visualReply);
+      continue;
+    }
     if (e.type === "text" && !parent) {
       parts.unshift(e.data.text);
       continue;
     }
-    // 飛ばすもの: サブエージェントの中の記録・思考・サブエージェントの知らせ・お知らせ・承認の依頼と回答・セッションの始まり・渡したことの印・ToDo の写しと手の印
+    // 飛ばすもの: サブエージェントの中の記録・図の呼び出しと結果・思考・サブエージェントの知らせ・お知らせ・承認の依頼と回答・セッションの始まり・渡したことの印・ToDo の写しと手の印
+    const isVisualEvent =
+      e.type === "visual" ||
+      (e.type === "tool_use" && visualCalls.has(e.data.id)) ||
+      (e.type === "tool_result" && visualCalls.has(e.data.tool_use_id));
     if (
       parent ||
+      isVisualEvent ||
       e.type === "thinking" ||
       e.type === "subagent" ||
       e.type === "notice" ||

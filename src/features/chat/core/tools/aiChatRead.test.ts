@@ -4,6 +4,8 @@ import { test } from "vitest";
 import { ScriptedProvider } from "@/features/ai/core/testing";
 import { setupCore, testUploads } from "@/app/core/testing/testCore";
 import { makeChatTask } from "@shared/chat/testing";
+import { AI_SHOW_VISUAL_TOOL, AI_UPDATE_VISUAL_TOOL } from "@shared/chat/indexedTools";
+import { visualIdLine } from "@shared/chat/visualEvent";
 import type { ChatTask } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import { createChatStore } from "@/features/chat/core/db/chats";
@@ -169,4 +171,72 @@ test("プロジェクトのチャット: project でほかのプロジェクト�
   assert.throws(() => tools.readChat({ chat_id: ctx.commonChat.id }), /このプロジェクトにありません/);
   assert.equal(JSON.parse(tools.listProjectChats({ project: "p" })).chats.length, 3);
   assert.equal(JSON.parse(tools.listProjectChats({ project: "p" })).project, undefined);
+});
+
+test("read_chat: 新しい図・過去チャットの図の前の文と最新題名を返し、event_id でも分割して読める（code・サブエージェント・失敗は読ませない）", () => {
+  const ctx = setup();
+  ctx.store.events.add(ctx.other.id, { type: "user", text: "過去", message_uuid: "u1" });
+  const oldShow = ctx.store.events.add(ctx.other.id, {
+    type: "tool_use",
+    id: "old1",
+    name: AI_SHOW_VISUAL_TOOL,
+    input: { kind: "svg", code: "<svg>HIDDEN_OLD</svg>", lead: "過去の図前", title: "過去題" },
+  });
+  ctx.store.events.add(ctx.other.id, { type: "tool_result", tool_use_id: "old1", content: visualIdLine("v-aaaaaaaa"), is_error: false });
+  ctx.store.events.add(ctx.other.id, { type: "tool_use", id: "old2", name: AI_UPDATE_VISUAL_TOOL, input: { visual_id: "v-aaaaaaaa", code: "<svg>HIDDEN_UPD</svg>", title: "過去更新題" } });
+  ctx.store.events.add(ctx.other.id, { type: "tool_result", tool_use_id: "old2", content: visualIdLine("v-aaaaaaaa"), is_error: false });
+  ctx.store.events.add(ctx.other.id, { type: "result", status: "completed" });
+
+  ctx.store.events.add(ctx.other.id, { type: "user", text: "新規", message_uuid: "u2" });
+  const newShow = ctx.store.events.add(ctx.other.id, {
+    type: "visual",
+    action: "show",
+    visual_id: "v-bbbbbbbb",
+    kind: "mermaid",
+    code: "flowchart LR\nHIDDEN_NEW-->B",
+    lead: "新規の図前",
+    title: "仮名",
+  });
+  ctx.store.events.add(ctx.other.id, { type: "visual", action: "update", visual_id: "v-bbbbbbbb", code: "flowchart LR\nA-->C", title: "決定図", title_changed: true });
+  const longShow = ctx.store.events.add(ctx.other.id, {
+    type: "visual",
+    action: "show",
+    visual_id: "v-dddddddd",
+    kind: "svg",
+    code: "<svg/>",
+    lead: "あ".repeat(4_100),
+    title: "長文図",
+  });
+  const errVis = ctx.store.events.add(ctx.other.id, { type: "visual", action: "error", tool: "show", error: "失敗", title: "失敗題" });
+  const subVis = ctx.store.events.add(ctx.other.id, { type: "visual", action: "show", visual_id: "v-cccccccc", kind: "svg", code: "<svg/>", lead: "サブ前", title: "サブ題", parent: "a1" });
+  ctx.store.events.add(ctx.other.id, { type: "result", status: "completed" });
+
+  const tools = createAiChatReadTools({ store: ctx.store, approvals: ctx.approvals }, ctx.child.id);
+  const conv = tools.readChat({ chat_id: ctx.other.id });
+  assert.match(conv, /過去の図前[\s\S]*（図: 過去更新題）/);
+  assert.match(conv, /新規の図前[\s\S]*（図: 決定図）/);
+  assert.doesNotMatch(conv, /HIDDEN_OLD|HIDDEN_NEW|HIDDEN_UPD|失敗題|サブ前/);
+
+  const part1 = JSON.parse(tools.readChat({ chat_id: ctx.other.id, event_id: longShow.id }));
+  const part2 = JSON.parse(tools.readChat({ chat_id: ctx.other.id, event_id: longShow.id, offset: part1.next_offset }));
+  assert.equal(part1.role, "assistant");
+  assert.equal(part1.text + part2.text, `${"あ".repeat(4_100)}\n\n（図: 長文図）`);
+  assert.equal(part2.next_offset, null);
+
+  const newSingle = JSON.parse(tools.readChat({ chat_id: ctx.other.id, event_id: newShow.id }));
+  assert.equal(newSingle.text, "新規の図前\n\n（図: 決定図）");
+
+  const oldSingle = JSON.parse(tools.readChat({ chat_id: ctx.other.id, event_id: oldShow.id }));
+  assert.equal(oldSingle.text, "過去の図前\n\n（図: 過去更新題）");
+
+  assert.throws(() => tools.readChat({ chat_id: ctx.other.id, event_id: errVis.id }), /読める発言がありません/);
+  assert.throws(() => tools.readChat({ chat_id: ctx.other.id, event_id: subVis.id }), /読める発言がありません/);
+
+  // サブエージェントがメイン図を書き直しても、read_chat の一覧と単発取得はメイン題名で一致する
+  ctx.store.events.add(ctx.other.id, { type: "visual", action: "update", visual_id: "v-bbbbbbbb", code: "flowchart LR\nA-->D", title: "サブ上書き題", title_changed: true, parent: "a1" });
+  const convAfterSub = tools.readChat({ chat_id: ctx.other.id });
+  assert.doesNotMatch(convAfterSub, /サブ上書き題/);
+  assert.match(convAfterSub, /（図: 決定図）/);
+  const singleAfterSub = JSON.parse(tools.readChat({ chat_id: ctx.other.id, event_id: newShow.id }));
+  assert.equal(singleAfterSub.text, "新規の図前\n\n（図: 決定図）");
 });

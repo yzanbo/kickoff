@@ -97,12 +97,12 @@ test("設定・プロジェクトの API", async () => {
   assert.equal((await api("GET /api/workspace/inspect", { query: { path: " " } })).status, 400);
 });
 
-test("新しいプロジェクト: フォルダを Git のリポジトリとして作り、説明（description。取り込み・編集と同じキー）を README の「アイデア」にも書く", async () => {
+test("新しいプロジェクト: フォルダを Git のリポジトリとして作り、アイデア（idea）は README の「アイデア」に書くだけ（プロジェクトには保存しない）", async () => {
   const { call, api, store } = setup({ features: ["projects", "chat", "git", "settings", "childChats", "workplaceMove"] });
   const parent = tempDir();
-  const created = await api("POST /api/projects", { body: { name: "Todo", description: "やることを管理したい", parent_dir: parent, folder_name: "todo" } });
+  const created = await api("POST /api/projects", { body: { name: "Todo", idea: "やることを管理したい", parent_dir: parent, folder_name: "todo" } });
   assert.equal(created.status, 201);
-  assert.equal(created.body.description, "やることを管理したい");
+  assert.equal("description" in created.body, false);
   assert.match(fs.readFileSync(path.join(created.body.repo_path, "README.md"), "utf8"), /## アイデア\n\nやることを管理したい/);
   // 作った場所を、次の新しいプロジェクトの保存先の既定にする
   assert.equal(store.settings.get().projects_dir, parent);
@@ -237,30 +237,30 @@ test("共通: 一覧の API には出すが、名前・色・タグ・アーカ�
   );
   const params = { projectId: common.id };
   // 変えてよい項目と混ぜても、断る項目が 1 つでもあれば何も変えない
-  for (const body of [{ name: "別の名前" }, { archived: true }, { pinned: true }, { note_dir: tempDir() }, { hue: 135 }, { tags: ["x"] }, { github_remote: "a/b" }, { pr_watch: false }, { description: "混ぜる", name: "別の名前" }]) {
+  for (const body of [{ name: "別の名前" }, { archived: true }, { pinned: true }, { note_dir: tempDir() }, { hue: 135 }, { tags: ["x"] }, { github_remote: "a/b" }, { pr_watch: false }, { provider: "codex", name: "別の名前" }]) {
     const refused = await call("PATCH", `/api/projects/${common.id}`, body);
     assert.equal(refused.status, 409, JSON.stringify(body));
     assert.match(refused.body.error, /Kickoff が用意したプロジェクトなので/);
   }
-  assert.equal(store.projects.get(common.id)!.description, null);
+  assert.equal(store.projects.get(common.id)!.provider, "claude");
   assert.equal((await api("PUT /api/projects/:projectId/repo-path", { params, body: { path: tempDir() } })).status, 409);
   assert.equal((await api("POST /api/projects/:projectId/git/init", { params })).status, 409);
   assert.equal((await api("PUT /api/projects/order", { body: { ids: [common.id, project.id] } })).status, 409);
   assert.equal((await api("DELETE /api/projects/:projectId", { params })).status, 409);
   const after = store.projects.get(common.id)!;
   assert.deepEqual([after.name, after.archived_at, after.pinned, after.repo_path, after.note_dir], ["共通のノート", null, false, folder, null]);
-  // 共通の設定に出す節の項目（概要・AI・参照資料・圧縮前／圧縮後指示）は変えられる
+  // 共通の設定に出す節の項目（AI・参照資料・圧縮前／圧縮後指示）は変えられる
   const refFile = path.join(tempDir(), "memo.md");
   fs.writeFileSync(refFile, "# memo");
   const patched = await api("PATCH /api/projects/:projectId", {
     params,
-    body: { description: "短く答える", provider: "codex", reference_paths: [{ path: refFile }], pre_compact_prompt: "前", post_compact_prompt: "後", pre_compact_enabled: true, post_compact_enabled: true },
+    body: { provider: "codex", reference_paths: [{ path: refFile }], pre_compact_prompt: "前", post_compact_prompt: "後", pre_compact_enabled: true, post_compact_enabled: true },
   });
   assert.equal(patched.status, 200);
   const changed = store.projects.get(common.id)!;
   assert.deepEqual(
-    [changed.description, changed.provider, changed.reference_paths.map((r) => r.path), changed.pre_compact_prompt, changed.post_compact_prompt, changed.pre_compact_enabled, changed.post_compact_enabled],
-    ["短く答える", "codex", [refFile], "前", "後", true, true],
+    [changed.provider, changed.reference_paths.map((r) => r.path), changed.pre_compact_prompt, changed.post_compact_prompt, changed.pre_compact_enabled, changed.post_compact_enabled],
+    ["codex", [refFile], "前", "後", true, true],
   );
   // ふつうのプロジェクトだけの並べ替えは通る
   assert.equal((await api("PUT /api/projects/order", { body: { ids: [project.id] } })).status, 200);
@@ -313,7 +313,7 @@ test("プロジェクトを削除するとゴミ箱に入り、3 日たって本
   assert.deepEqual([...provider.discarded[0].sessionIds].sort(), ["fork-1", "s1"]);
 });
 
-test("AI ごとの既定: 設定の新しいプロジェクトで使う AI と、AI ごとの既定（設定・プロジェクト）を保存し、新しいチャットに当てる（メモの仕様書「0028」の 9 節）。プロジェクトの説明の空は null", async () => {
+test("AI ごとの既定: 設定の新しいプロジェクトで使う AI と、AI ごとの既定（設定・プロジェクト）を保存し、新しいチャットに当てる（メモの仕様書「0028」の 9 節）", async () => {
   const { call, api, project, runner, bus } = setup({ features: ["projects", "chat", "git", "settings", "childChats", "workplaceMove"] });
   const events: BusEvent[] = [];
   bus.subscribe((e) => events.push(e));
@@ -331,12 +331,9 @@ test("AI ごとの既定: 設定の新しいプロジェクトで使う AI と�
   assert.equal((await call("PUT", `/api/projects/${project.id}/ai-defaults`, { provider: "codex", options: { color: "red" } })).status, 400);
   assert.equal((await api("PUT /api/projects/:projectId/ai-defaults", { params: { projectId: 999 }, body: { provider: "codex", options: {} } })).status, 404);
   // 新しいプロジェクトは、設定の AI で作る
-  const created = await api("POST /api/projects", { body: { name: "新しい", description: "", parent_dir: tempDir(), folder_name: "new-p" } });
+  const created = await api("POST /api/projects", { body: { name: "新しい", idea: "", parent_dir: tempDir(), folder_name: "new-p" } });
   assert.equal(created.body.provider, "codex");
   assert.deepEqual((await api("GET /api/projects/:projectId/ai-defaults", { params: { projectId: created.body.id } })).body, {});
-  assert.equal(created.body.description, null);
-  assert.equal((await api("PATCH /api/projects/:projectId", { params: { projectId: created.body.id }, body: { description: "概要" } })).body.description, "概要");
-  assert.equal((await api("PATCH /api/projects/:projectId", { params: { projectId: created.body.id }, body: { description: "" } })).body.description, null);
 
   // プロジェクトの既定は書いた項目だけ重ねる
   const put = await api("PUT /api/projects/:projectId/ai-defaults", { params: { projectId: project.id }, body: { provider: "codex", options: { effort: "high" } } });

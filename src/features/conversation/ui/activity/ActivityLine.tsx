@@ -113,6 +113,9 @@ export const ActivityLine = memo(
     a.row.key === b.row.key &&
     a.row.text === b.row.text &&
     a.row.running === b.row.running &&
+    a.row.failed === b.row.failed &&
+    a.row.eventId === b.row.eventId &&
+    a.row.at === b.row.at &&
     a.row.durationMs === b.row.durationMs &&
     a.row.tools?.length === b.row.tools?.length &&
     a.rail === b.rail &&

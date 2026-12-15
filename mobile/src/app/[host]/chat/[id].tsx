@@ -219,7 +219,14 @@ function Item({ item, onPrompt, onHandBack }: { item: Exclude<TimelineItem, { ki
         </View>
       );
     case "visual":
-      return item.visual ? <VisualView visual={item.visual} onPrompt={onPrompt} /> : <Text style={[ui.muted, { textAlign: "center" }]}>{item.text}</Text>;
+      return item.visual ? (
+        <VisualView visual={item.visual} unknownOwner={item.unknownOwner} onPrompt={onPrompt} />
+      ) : (
+        <View style={{ alignItems: "center", gap: 2 }}>
+          <Text style={[item.failed ? ui.error : ui.muted, { textAlign: "center" }]}>{item.text}</Text>
+          {item.unknownOwner && <Text style={[ui.muted, { fontSize: 11 }]}>描いた AI は不明</Text>}
+        </View>
+      );
     case "tool":
       return (
         <View>
@@ -252,6 +259,11 @@ function Item({ item, onPrompt, onHandBack }: { item: Exclude<TimelineItem, { ki
         </View>
       );
     case "notice":
-      return <Text style={[ui.muted, { textAlign: "center" }]}>{item.text}</Text>;
+      return (
+        <View style={{ alignItems: "center", gap: 2 }}>
+          <Text style={[item.failed ? ui.error : ui.muted, { textAlign: "center" }]}>{item.text}</Text>
+          {item.unknownOwner && <Text style={[ui.muted, { fontSize: 11 }]}>描いた AI は不明</Text>}
+        </View>
+      );
   }
 }

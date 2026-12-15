@@ -16,7 +16,7 @@ test("フォルダ名は安全な文字だけにする", () => {
 
 test("新規プロジェクトのフォルダを git リポジトリとして初期化し、最初のコミットを作る", async () => {
   const parent = tempDir();
-  const repo = await createWorkspace({ parentDir: parent, folderName: "todo", name: "Todo", description: "やることを管理したい" });
+  const repo = await createWorkspace({ parentDir: parent, folderName: "todo", name: "Todo", idea: "やることを管理したい" });
 
   assert.equal(repo, fs.realpathSync(path.join(parent, "todo")));
   assert.match(fs.readFileSync(path.join(repo, "README.md"), "utf8"), /やることを管理したい/);
@@ -30,7 +30,7 @@ test("空でない既存フォルダには作らない", async () => {
   const parent = tempDir();
   fs.mkdirSync(path.join(parent, "taken"));
   fs.writeFileSync(path.join(parent, "taken", "x.txt"), "x");
-  await assert.rejects(createWorkspace({ parentDir: parent, folderName: "taken", name: "x", description: "" }), /空ではありません/);
+  await assert.rejects(createWorkspace({ parentDir: parent, folderName: "taken", name: "x", idea: "" }), /空ではありません/);
 });
 
 test("git 未管理のフォルダは、同意がなければそのまま（git で管理しないプロジェクト）、同意すれば初期化して既存ファイルをコミットする", async () => {
@@ -76,10 +76,10 @@ test("コミット済みのリポジトリはそのまま取り込む。リポ�
 
 test("保存先がリポジトリの中なら、git の管理を始めるかで、親とは別のリポジトリにするか・親のリポジトリの中のフォルダにするかが決まる", async () => {
   const { dir } = gitRepo({ dir: tempDir({ real: true }), files: { "a.txt": "a" } });
-  const inner = await createWorkspace({ parentDir: dir, folderName: "child", name: "Child", description: "", initGit: false });
+  const inner = await createWorkspace({ parentDir: dir, folderName: "child", name: "Child", idea: "", initGit: false });
   assert.equal(fs.existsSync(path.join(inner, ".git")), false);
   assert.equal((await inspectWorkspace(inner)).git_root, dir);
-  const own = await createWorkspace({ parentDir: dir, folderName: "own", name: "Own", description: "", initGit: true });
+  const own = await createWorkspace({ parentDir: dir, folderName: "own", name: "Own", idea: "", initGit: true });
   assert.equal((await inspectWorkspace(own)).git_root, own);
   assert.equal((await inspectWorkspace(own)).has_commits, true);
   const empty = tempDir({ real: true });
@@ -108,7 +108,7 @@ test("リポジトリの中のフォルダで git の管理を始めると、親
 
 test("新しいプロジェクトは git で管理しないこともできる（README だけ）。あとから initGitRepo で始め、二度目は断る", async () => {
   const parent = tempDir({ real: true });
-  const repo = await createWorkspace({ parentDir: parent, folderName: "plain", name: "Plain", description: "", initGit: false });
+  const repo = await createWorkspace({ parentDir: parent, folderName: "plain", name: "Plain", idea: "", initGit: false });
   assert.equal(fs.existsSync(path.join(repo, "README.md")), true);
   assert.equal((await inspectWorkspace(repo)).is_git, false);
   await initGitRepo(repo);

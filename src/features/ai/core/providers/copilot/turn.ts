@@ -43,6 +43,8 @@ function sessionConfig(params: ProviderTurnParams, cb: ProviderCallbacks, signal
     additionalDirectories: params.additionalDirectories,
     streaming: true,
     permissionMode: "manual",
+    // Kickoff のチャットでは AI 自身のメモリを使わせない（覚えてほしいことは人が AGENTS.md に書く）
+    memory: { enabled: false },
     onPermissionRequest: createPermissionHandler(deps),
     onUserInputRequest: createUserInputHandler(deps),
     hooks: { onPreToolUse: createPreToolUseHook(deps) },

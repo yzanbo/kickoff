@@ -217,10 +217,10 @@ test("指示: 添える文脈を先に、別の塊で", () => {
   assert.deepEqual(turnInput({ prompt: "p", turnContext: null }).map((i) => i.text), ["p"]);
 });
 
-test("起動: サブスクは鍵の環境変数を外し、API キーは CODEX_API_KEY と forced_login_method で渡す（起動の引数に鍵を載せない）", () => {
+test("起動: いつもメモリを切り、サブスクは鍵の環境変数を外し、API キーは CODEX_API_KEY と forced_login_method で渡す（起動の引数に鍵を載せない）", () => {
   const base = { PATH: "/bin", OPENAI_API_KEY: "old", CODEX_API_KEY: "old2" };
   const sub = appServerLaunch({ ...base, KICKOFF_CODEX_HOOK_TOKEN: "stale" }, { env: { GH_TOKEN: "g" } }, { url: "http://127.0.0.1:1/", token: "t" });
-  assert.deepEqual(sub.args, ["app-server"]);
+  assert.deepEqual(sub.args, ["app-server", "-c", "features.memories=false"]);
   // フックの URL と鍵は環境変数で渡す（起動の引数には載せない。前の値は引き継がない）
   assert.equal(sub.env.KICKOFF_CODEX_HOOK_URL, "http://127.0.0.1:1/");
   assert.equal(sub.env.KICKOFF_CODEX_HOOK_TOKEN, "t");
@@ -230,7 +230,7 @@ test("起動: サブスクは鍵の環境変数を外し、API キーは CODEX_A
   assert.equal(sub.env.GH_TOKEN, "g");
   const api = appServerLaunch(base, { auth: { mode: "api_key", apiKey: "sk-1" } });
   assert.equal(api.env.CODEX_API_KEY, "sk-1");
-  assert.deepEqual(api.args, ["app-server", "-c", 'forced_login_method="api"']);
+  assert.deepEqual(api.args, ["app-server", "-c", "features.memories=false", "-c", 'forced_login_method="api"']);
   assert.ok(!api.args.join(" ").includes("sk-1"));
 });
 

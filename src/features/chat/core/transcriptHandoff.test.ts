@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { eventSequence, makeAttachment } from "@shared/chat/testing";
+import { AI_SHOW_VISUAL_TOOL } from "@shared/chat/indexedTools";
+import { SHOW_VISUAL_RESULT_MARK, visualIdLine } from "@shared/chat/visualEvent";
 import type { FileAttachment } from "@shared/chat/types";
 import type { ChatEvent } from "@shared/chat/chatEvent";
 import { inlineTail, segmentLines, TRANSCRIPT_INLINE_MAX, transcriptEvents, transcriptLines, transcriptSegments, type TranscriptSegment } from "./transcriptHandoff";
@@ -177,4 +179,28 @@ test("ほかのチャットの記録が混ざるときだけ、一続きの頭�
   // 混ざらなければ見出しの行は入れない
   const own = await prepareTranscriptHandoff({ files, events: NO_CHATS }, 1, parent);
   assert.doesNotMatch(own.context, /ここからチャット|写して始めた/);
+});
+
+test("引き継ぎの行: メインで成功した図（新旧・未知ラッパー置換後の最新題名）を AI の図として載せ、ラッパー重複やサブエージェント・失敗は載せない", () => {
+  const ev = eventSequence();
+  const events = [
+    ev("user", { text: "図を作って" }),
+    ev("tool_use", { id: "o1", name: AI_SHOW_VISUAL_TOOL, input: { kind: "svg", code: "<svg/>", lead: "旧図前", title: "旧図" } }),
+    ev("tool_result", { tool_use_id: "o1", content: visualIdLine("v-aaaaaaaa"), is_error: false }),
+    ev("result", { status: "completed" }),
+    ev("user", { text: "新しい図" }),
+    ev("tool_use", { id: "w1", name: "Bash", input: { command: "echo skip" } }),
+    ev("tool_result", { tool_use_id: "w1", content: `${SHOW_VISUAL_RESULT_MARK}${visualIdLine("v-bbbbbbbb")}`, is_error: false }),
+    ev("tool_use", { id: "wrap", name: "custom_mcp_exec", input: {} }),
+    ev("visual", { action: "show", visual_id: "v-bbbbbbbb", kind: "mermaid", code: "flowchart LR\nA-->B", lead: "新図前", title: "新図仮" }),
+    ev("tool_result", { tool_use_id: "wrap", content: `${SHOW_VISUAL_RESULT_MARK}${visualIdLine("v-bbbbbbbb")}`, is_error: false }),
+    ev("visual", { action: "update", visual_id: "v-bbbbbbbb", code: "flowchart LR\nA-->C", title: "新図本", title_changed: true }),
+    ev("visual", { action: "error", tool: "show", error: "失敗", title: "失敗" }),
+    ev("visual", { action: "show", visual_id: "v-cccccccc", kind: "svg", code: "<svg/>", lead: "サブ前", title: "サブ", parent: "a1" }),
+    ev("result", { status: "completed" }),
+  ];
+  const lines = transcriptLines(events, NO_PATHS).map((l) => l.text);
+  assert.ok(lines.includes(`[AI の図・記録 ${events[1].id}] "旧図前\\n\\n（図: 旧図）"`));
+  assert.ok(lines.includes(`[AI の図・記録 ${events[8].id}] "新図前\\n\\n（図: 新図本）"`));
+  assert.ok(!lines.some((l) => l.includes("失敗") || l.includes("サブ")));
 });

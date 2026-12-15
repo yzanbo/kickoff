@@ -8,8 +8,6 @@ export const COMPACT_PROMPT_MAX = 4000;
 export interface Project {
   id: number;
   name: string;
-  /** 概要（ないは null。チャットのシステムプロンプトに入れる） */
-  description: string | null;
   repo_path: string;
   provider: ProviderId;
   /** 参照資料（AI がいつでも読めるフォルダ・ファイル。絶対パス） */
@@ -82,10 +80,10 @@ export interface FolderInspection {
 
 // ---- HTTP API の本文と応答（コアのルートと画面で同じものを使う） ----
 
-/** 新しいプロジェクト（POST /api/projects）。description は README の「アイデア」にも書く（空・null はなし）。provider を省けば設定の既定 */
+/** 新しいプロジェクト（POST /api/projects）。idea は README の「アイデア」に書くだけ（プロジェクトには保存しない。空・null はなし）。provider を省けば設定の既定 */
 export type NewProjectBody = {
   name: string;
-  description?: string | null;
+  idea?: string | null;
   parent_dir: string;
   folder_name: string;
   provider?: ProviderId;
@@ -106,7 +104,6 @@ export interface NewProjectNoteDir {
 export type ImportProjectBody = {
   path: string;
   name: string;
-  description?: string | null;
   init_git?: boolean;
   provider?: ProviderId;
 } & NewProjectNoteDir;
@@ -115,7 +112,7 @@ export type ImportProjectBody = {
  * プロジェクトの変更（PATCH /api/projects/:id。書いた項目だけ変える）。tags・reference_paths は送った内容で置き換える。
  * 参照資料はパスだけ送れば、フォルダかファイルかはサーバーで調べる。archived はしまう（アーカイブ）・戻す
  */
-export type ProjectPatch = Partial<Pick<Project, "name" | "description" | "icon_kind" | "icon_text" | "provider" | "hue" | "tags" | "pinned" | "note_dir" | "pre_compact_prompt" | "post_compact_prompt" | "pre_compact_enabled" | "post_compact_enabled" | "github_account" | "github_remote" | "pr_watch" | "ci_watch">> & {
+export type ProjectPatch = Partial<Pick<Project, "name" | "icon_kind" | "icon_text" | "provider" | "hue" | "tags" | "pinned" | "note_dir" | "pre_compact_prompt" | "post_compact_prompt" | "pre_compact_enabled" | "post_compact_enabled" | "github_account" | "github_remote" | "pr_watch" | "ci_watch">> & {
   archived?: boolean;
   reference_paths?: Pick<ProjectReference, "path">[];
 };

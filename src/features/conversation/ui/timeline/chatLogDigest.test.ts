@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { ChatEvent } from "@shared/chat/chatEvent";
 import type { ChatDetail, ChatEventPage } from "@shared/chat/detail";
-import { makeChat, makeEvent } from "@shared/chat/testing";
+import { eventSequence, makeChat, makeEvent } from "@shared/chat/testing";
+import { visualIdLine } from "@shared/chat/visualEvent";
 import { scenarioChat } from "@shared/chat/testing/chatScenarios";
 import { indexOfEvents, type IndexContext } from "@shared/chat/chatIndex";
 import { digestOf, focusLater, prefaceOf, prependTail, rangeFromDetail, shrinkTail, withFocus, type LogRange } from "@/features/chat/ui/testing";
@@ -43,7 +44,13 @@ function screenResults(events: ChatEvent[]) {
 
 /** 流れの項目の頭の記録の ID */
 const firstIdOf = (item: TimelineItem): number =>
-  item.kind === "event" || item.kind === "subagentEnd" ? item.event.id : item.kind === "tools" ? item.tools[0].use.id : item.call.use.id;
+  item.kind === "event" || item.kind === "subagentEnd"
+    ? item.event.id
+    : item.kind === "tools"
+      ? item.tools[0].use.id
+      : item.kind === "visual"
+        ? (item.visual?.id ?? item.call!.use.id)
+        : item.call.use.id;
 
 test("どのターンの頭で開いても、末尾 ＋ 索引から作った画面のもの（指示の一覧・ToDo・図・失敗・流れの項目）が全件と同じ（ランダムな記録。種は固定）", () => {
   for (const [seed, running] of [[4, false], [5, true], [9, false]] as const) {
@@ -98,4 +105,27 @@ test("todo_snapshot と todo_resolution が前の記録にあっても、索引 
   const full = screenResults(events);
   const { range, tail } = openedAt(events, 5);
   assert.deepEqual(screenResults(digestOf(range, tail)), full);
+});
+
+test("コア記録の visual（未知ラッパー・末尾フォールバック・描き直し）を含む記録も、ターン切れ目で全件と一致する", () => {
+  const ev = eventSequence();
+  const events: ChatEvent[] = [
+    ev("user", { text: "1" }),
+    ev("tool_use", { id: "wrap1", name: "call_mcp_tool", input: {} }),
+    ev("visual", { action: "show", visual_id: "v-11111111", kind: "svg", code: "<svg/>", lead: "図1", title: "題1" }),
+    ev("tool_result", { tool_use_id: "wrap1", content: visualIdLine("v-11111111"), is_error: false }),
+    ev("result", { status: "completed" }),
+    ev("user", { text: "2" }),
+    ev("visual", { action: "update", visual_id: "v-11111111", code: "<svg>2</svg>", title: "題2", title_changed: true }),
+    ev("visual", { action: "error", tool: "show", error: "エラー" }),
+    ev("result", { status: "completed" }),
+  ];
+  const full = screenResults(events);
+  const fullItems = groupEvents(events);
+  for (const s of turnHeads(events)) {
+    const { range, tail } = openedAt(events, s);
+    assert.deepEqual(screenResults(digestOf(range, tail)), full, `切れ目 ${s}`);
+    const tailItems = groupEvents(tail, undefined, { preface: prefaceOf(range, tail) });
+    assert.deepEqual(tailItems, fullItems.filter((item) => firstIdOf(item) >= events[s].id), `切れ目 ${s} の項目`);
+  }
 });

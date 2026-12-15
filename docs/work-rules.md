@@ -7,7 +7,7 @@ Kickoff 固有の設計判断・配布方針・Git と PR の運用・禁則語�
 - **リリース前の品質優先**: Kickoff はリリース前のため、工数・手間を不採用の理由にせず最終品質（UX）だけで判断する（手間は作る順番の材料にだけ使う）。仕様の提案時は「工数を考えずに選んでいます」と明記し、UX が最良の組み合わせを最初から勧める。既存データの移行や過去ログでの見え方互換は割り切る。
 - **サブスクリプション前提**: 機能設計で外部サービスの有料 API キー前提を避け、定額プランやキー不要の公開手段を優先する。キーが要る案は出さないか対象外と明記する。
 - **Auto mode 前提の守り**: 利用者は基本いつも Auto mode を使うため、承認カード任せの守りに頼らず、Kickoff 側のフック（PreToolUse 等）や砂場で確実に止める設計を採る。
-- **対象 AI の優先度**: ふだん使う AI は Claude Code・Codex・Gemini（`agy`）の 3 つ。新機能の仕様判断と実機確認はこの 3 つを優先し、Cursor・Copilot は後回しにしてよい（Cursor CLI は Homebrew の `cursor-agent` のみ残っており、`src/features/ai/core/providers/cursor/provider.ts` が呼ぶ `agent` とは名前が異なる）。
+- **対象 AI の優先度**: ふだん使う AI は Claude Code・Codex・Gemini（`agy`）の 3 つ。新機能の仕様判断と実機確認はこの 3 つを優先し、Cursor・Copilot は後回しにしてよい（Cursor CLI は Homebrew の `cursor-cli`（バイナリ名 `cursor-agent`）のみ残っており、`src/features/ai/core/providers/cursor/provider.ts` が呼ぶ `agent` とは名前が異なる）。
 - **画面配置の説明はコードで裏取り**: 画面のどこに何が出るか説明する際は、その機能と入れ物の `AGENTS.md` を読み、実際に部品へ props を渡している殻コンポーネントまで `grep` で確かめる（共有部品のコメントだけで推測しない）。確かめていないことは「確かめていない」と添える。
 - **作らないと決めた機能**:
   - **サイドチャット（使い捨てチャット）**: 寄り道の質問は子チャットに統一し、別の呼び名や非公式の `askSideQuestion` は使わない（再提案しない）。

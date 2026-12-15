@@ -134,20 +134,20 @@ test("覚えた書く先（remembered）: 「このチャットでは許可」�
   assert.equal(gate.remembered(bash("touch ../o.txt")), false);
 });
 
-test("CLI の決まりの例外（writeExceptions）: 足した計画のフォルダとメモリは聞かずに書け、ほかの AI（例外なし）は聞く", async () => {
+test("CLI の決まりの例外（writeExceptions）: 足した計画のフォルダは聞かずに書け、メモリの置き場とほかの AI（例外なし）は聞く", async () => {
   const root = tempDir({ real: true });
   const work = path.join(root, "w");
   const plans = path.join(root, "claude", "plans");
   const projects = path.join(root, "claude", "projects");
   const writeScope = { writableDirs: [], workplaces: async () => [], allowed: new Set<string>() };
   const write = (file: string) => ({ name: "Write", input: { file_path: file } });
-  const claude = gateOf({ cwd: work, writeScope, writeExceptions: { writableDirs: [plans], memoryParents: [projects] } });
+  const claude = gateOf({ cwd: work, writeScope, writeExceptions: { writableDirs: [plans] } });
   assert.equal(await claude.gate.guard(write(path.join(plans, "p.md"))), null);
-  assert.equal(await claude.gate.guard(write(path.join(projects, "app", "memory", "m.md"))), null);
+  assert.deepEqual(await claude.gate.guard(write(path.join(projects, "app", "memory", "m.md"))), { allow: true, approved: true });
   assert.deepEqual(await claude.gate.guard(write(path.join(projects, "app", "other.md"))), { allow: true, approved: true });
   const other = gateOf({ cwd: work, writeScope });
   assert.deepEqual(await other.gate.guard(write(path.join(plans, "p.md"))), { allow: true, approved: true });
-  assert.equal(claude.asked.length + other.asked.length, 2);
+  assert.equal(claude.asked.length + other.asked.length, 3);
 });
 
 test("砂場で止まったときの文（sandboxDeniedNote）: 砂場があれば断られた場所を説明し、ほかの作業場所は書き込み先の守りの文。砂場がなければ null", async () => {
@@ -187,7 +187,7 @@ test("書き込み先の守り: OS の一時フォルダは Bash の砂場と同
   await until(() => store.chats.get(chat.id)?.status === "completed");
   const scope = gateMaterials[0].writeScope;
   assert.ok(scope);
-  const facts = { workdir: project.repo_path, writableDirs: scope.writableDirs, exceptionDirs: scope.exceptionDirs ?? [], memoryParents: [], workplaces: scope.workplaces };
+  const facts = { workdir: project.repo_path, writableDirs: scope.writableDirs, exceptionDirs: scope.exceptionDirs ?? [], workplaces: scope.workplaces };
   assert.equal((await judgeFileWrite(path.join(tmp, "perf", "check.ts"), facts)).kind, "pass");
   assert.equal((await judgeFileWrite(path.join(tempDir({ real: true }), "a.ts"), facts)).kind, "ask");
 });

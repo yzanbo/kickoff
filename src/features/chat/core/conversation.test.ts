@@ -2,6 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { eventSequence } from "@shared/chat/testing";
+import { AI_SHOW_VISUAL_TOOL } from "@shared/chat/indexedTools";
+import { visualIdLine } from "@shared/chat/visualEvent";
 import { conversationTurns, formatConversation } from "./conversation";
 
 test("conversationTurns: 発言ごとに分け、メインの AI の文だけを集める（サブエージェントの文は省き、ツールは数だけ。最初の発言より前は入れない）", () => {
@@ -46,4 +48,24 @@ test("formatConversation: 全体が上限を超えたら古いほうから落と
   const turns = conversationTurns([1, 2, 3, 4, 5, 6].flatMap(() => [ev("user", { text: long }), ev("text", { text: long })]));
   const text = formatConversation("チャット「X」", turns, 6);
   assert.match(text, /全 6 回のうち 4〜6 回目/);
+});
+
+test("conversationTurns: メインで成功した図（新旧・更新後の題名）を AI の答えに含め、サブエージェントと失敗は含めない", () => {
+  const ev = eventSequence();
+  const turns = conversationTurns([
+    ev("user", { text: "旧" }),
+    ev("tool_use", { id: "o1", name: AI_SHOW_VISUAL_TOOL, input: { kind: "svg", lead: "旧説明", title: "旧題" } }),
+    ev("tool_result", { tool_use_id: "o1", content: visualIdLine("v-aaaaaaaa"), is_error: false }),
+    ev("result", { status: "completed" }),
+    ev("user", { text: "新" }),
+    ev("tool_use", { id: "w1", name: "call_mcp_tool", input: {} }),
+    ev("visual", { action: "show", visual_id: "v-bbbbbbbb", kind: "mermaid", code: "", lead: "新説明", title: "旧題" }),
+    ev("visual", { action: "update", visual_id: "v-bbbbbbbb", code: "", title: "更新題", title_changed: true }),
+    ev("visual", { action: "error", tool: "show", error: "失敗", title: "失敗題" }),
+    ev("visual", { action: "show", visual_id: "v-cccccccc", kind: "svg", code: "", lead: "サブ説明", parent: "a1" }),
+  ]);
+  assert.deepEqual(turns[0].replies, ["旧説明\n\n（図: 旧題）"]);
+  assert.equal(turns[0].tools, 1);
+  assert.deepEqual(turns[1].replies, ["新説明\n\n（図: 更新題）"]);
+  assert.equal(turns[1].tools, 1);
 });
