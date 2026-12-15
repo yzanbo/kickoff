@@ -128,3 +128,33 @@ test("送信中の書きかけは未送信と二重扱いせず、saveAll・wait
   assert.equal(drafts.getDraft("run"), "");
   assert.equal(drafts.hasInFlight(), false);
 });
+
+test("saveAll: 実行・レビュー両方の書きかけがあり 1 件目送信中に shouldContinue が false になったら 2 件目を送信せず中断する", async () => {
+  const drafts = createStepDrafts();
+  drafts.setDraft("run", "1 件目の実行ステップ");
+  drafts.setDraft("review", "2 件目のレビュー観点");
+
+  const firstGate = deferred<boolean>();
+  const sent: { kind: StepKind; text: string }[] = [];
+  let keepSaving = true;
+
+  const promise = drafts.saveAll(
+    (kind, text) => {
+      sent.push({ kind, text });
+      return kind === "run" ? firstGate.promise : Promise.resolve(true);
+    },
+    { shouldContinue: () => keepSaving },
+  );
+
+  // 1 件目だけ送信開始された状態で中断フラグを落とす
+  assert.deepEqual(sent, [{ kind: "run", text: "1 件目の実行ステップ" }]);
+  keepSaving = false;
+  firstGate.resolve(true);
+
+  assert.equal(await promise, false);
+  // 1 件目は保存成功でクリアされるが、2 件目は送信されず入力のまま残る
+  assert.deepEqual(sent, [{ kind: "run", text: "1 件目の実行ステップ" }]);
+  assert.equal(drafts.getDraft("run"), "");
+  assert.equal(drafts.getDraft("review"), "2 件目のレビュー観点");
+  assert.equal(drafts.hasUnsavedDrafts(), true);
+});

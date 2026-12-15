@@ -10,6 +10,7 @@ import {
   followConfirmCopy,
   initialTaskFollowState,
   isFollowIntentValid,
+  resolveInitialSettledSeq,
   runTaskFollowIntent,
   type FollowConfirmChoice,
   type TaskFollowContext,
@@ -314,4 +315,82 @@ test("確認中に元のチャットへ戻ると evaluateTaskFollow が abortCon
   const leaveChat = evaluateTaskFollow(openOther.state, ctxOf({ open: 42 }), null, undefined);
   assert.equal(leaveChat.abortConfirm, true);
   assert.equal(leaveChat.intent, null);
+});
+
+test("実行・レビュー両方の書きかけ保存中に別チャットへ再移動すると 2 件目を裏保存せず stale で止まる", async () => {
+  const drafts = createStepDrafts();
+  drafts.setDraft("run", "1 件目の実行");
+  drafts.setDraft("review", "2 件目のレビュー");
+
+  const postGate = deferred<boolean>();
+  const sent: { kind: StepKind; text: string }[] = [];
+  const switched: number[] = [];
+
+  const c1 = new AbortController();
+  let currentSeq = 1;
+  const isValid1 = () => !c1.signal.aborted && currentSeq === 1;
+  const run1 = runTaskFollowIntent({ seq: 1, chatId: 100, projectId: 1, fromTask: 42, toTask: 71 }, c1.signal, {
+    isValid: isValid1,
+    hasUnsavedDrafts: () => drafts.hasUnsavedDrafts(),
+    hasInFlight: () => drafts.hasInFlight(),
+    confirm: async () => "save",
+    saveDrafts: () => drafts.saveAll((kind, text) => (sent.push({ kind, text }), postGate.promise), { shouldContinue: isValid1 }),
+    waitInFlight: () => drafts.waitInFlight(),
+    discardDrafts: () => drafts.discardAll(),
+    switchTo: (n) => switched.push(n),
+  });
+
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.deepEqual(sent, [{ kind: "run", text: "1 件目の実行" }]);
+
+  // 1 件目送信中に別チャット B（タスク 88）へ再移動し、チャット B の確認はキャンセルする
+  currentSeq = 2;
+  c1.abort();
+  const c2 = new AbortController();
+  const isValid2 = () => !c2.signal.aborted && currentSeq === 2;
+  const run2 = runTaskFollowIntent({ seq: 2, chatId: 200, projectId: 1, fromTask: 42, toTask: 88 }, c2.signal, {
+    isValid: isValid2,
+    hasUnsavedDrafts: () => drafts.hasUnsavedDrafts(),
+    hasInFlight: () => drafts.hasInFlight(),
+    confirm: async () => null,
+    saveDrafts: () => drafts.saveAll(async () => true, { shouldContinue: isValid2 }),
+    waitInFlight: () => drafts.waitInFlight(),
+    discardDrafts: () => drafts.discardAll(),
+    switchTo: (n) => switched.push(n),
+  });
+
+  postGate.resolve(true);
+  assert.equal(await run1, "stale");
+  assert.equal(await run2, "cancelled");
+  // 2 件目（review）は裏保存されず入力欄に残り、タスク詳細も切り替わらない
+  assert.deepEqual(sent, [{ kind: "run", text: "1 件目の実行" }]);
+  assert.equal(drafts.getDraft("review"), "2 件目のレビュー");
+  assert.deepEqual(switched, []);
+});
+
+test("別プロジェクトの選択が先着しても ownProjectSettledSeq を保ち、プロジェクト跨ぎ時に取りこぼさず引き継ぐ", () => {
+  const p1Initial = initialTaskFollowState(4);
+  // プロジェクト 1 を表示中に、プロジェクト 2 のチャット選択（seq: 5）が mainRoute より先に届いた
+  const p1AfterOther = evaluateTaskFollow(p1Initial, ctxOf({ projectId: 1, open: 42 }), sel(5, 200, 2), undefined);
+  assert.equal(p1AfterOther.intent, null);
+  assert.equal(p1AfterOther.state.settledSeq, 5);
+  assert.equal(p1AfterOther.state.ownProjectSettledSeq, 4);
+
+  // プロジェクト 2 へ切り替わったときの引き継ぎ（seq: 4 を引き継ぎ、seq: 5 のチャット 200 を処理する）
+  const p2Start = resolveInitialSettledSeq({
+    handoff: { fromProjectId: 1, settledSeq: p1AfterOther.state.ownProjectSettledSeq },
+    projectId: 2,
+    currentSeq: 5,
+    enabled: true,
+    visible: true,
+  });
+  assert.equal(p2Start, 4);
+  const p2Res = evaluateTaskFollow(initialTaskFollowState(p2Start), ctxOf({ projectId: 2, open: 10 }), sel(5, 200, 2), chatOf(200, 2, taskRef(25)));
+  assert.deepEqual(p2Res.intent, { seq: 5, chatId: 200, projectId: 2, fromTask: 10, toTask: 25 });
+
+  // 他画面経由（handoff: null）・非表示パネル（visible: false）・右の欄（enabled: false）は引き継がず currentSeq を使う
+  assert.equal(resolveInitialSettledSeq({ handoff: null, projectId: 2, currentSeq: 5, enabled: true, visible: true }), 5);
+  assert.equal(resolveInitialSettledSeq({ handoff: { fromProjectId: 1, settledSeq: 4 }, projectId: 2, currentSeq: 5, enabled: true, visible: false }), 5);
+  assert.equal(resolveInitialSettledSeq({ handoff: { fromProjectId: 1, settledSeq: 4 }, projectId: 2, currentSeq: 5, enabled: false, visible: true }), 5);
 });

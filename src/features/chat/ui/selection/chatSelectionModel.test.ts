@@ -66,7 +66,7 @@ test("親を開いてから子チャットを右の欄に出す操作は、子�
   assert.deepEqual(tracker.onSidePanelChange(20, { chatId: 201, projectId: 1 }, true), { changed: false });
 });
 
-test("同じ URL の親に対して子チャットを開く予約が来た場合も onReopen で子を 1 回だけ発火する", () => {
+test("同じ URL の親に対して子チャットを開く予約が来た場合も onReopen で子を 1 回だけ発火し、直後の onSidePanelChange で二重発火しない", () => {
   const tracker = createChatSelectionTracker();
   tracker.init(20, new Map());
 
@@ -74,6 +74,27 @@ test("同じ URL の親に対して子チャットを開く予約が来た場合
   assert.deepEqual(tracker.onReopen({ chatId: 20, projectId: 1 }), {
     changed: true,
     selection: { seq: 1, chatId: 201, projectId: 1, source: "side" },
+  });
+  // openTab により直後に同期で右の欄のパネル変化が来ても同じ子を再発火しない
+  assert.deepEqual(tracker.onSidePanelChange(20, { chatId: 201, projectId: 1 }, true), { changed: false });
+});
+
+test("起動直後は同じ親チャットへの onReopen で発火せず、子チャット選択後なら親への onReopen で親へ戻る", () => {
+  const tracker = createChatSelectionTracker();
+  tracker.init(10, new Map([[10, null]]));
+
+  // リロード直後に同じ親チャット 10 を開き直しても発火しない
+  assert.deepEqual(tracker.onReopen({ chatId: 10, projectId: 1 }), { changed: false });
+  assert.equal(tracker.current(), null);
+
+  // 右の欄で子チャット 101 を選んだあとは、親 10 への onReopen で親 10 に戻る
+  assert.deepEqual(tracker.onSidePanelChange(10, { chatId: 101, projectId: 1 }, true), {
+    changed: true,
+    selection: { seq: 1, chatId: 101, projectId: 1, source: "side" },
+  });
+  assert.deepEqual(tracker.onReopen({ chatId: 10, projectId: 1 }), {
+    changed: true,
+    selection: { seq: 2, chatId: 10, projectId: 1, source: "main" },
   });
 });
 
