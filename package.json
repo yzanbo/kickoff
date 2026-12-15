@@ -21,6 +21,7 @@
     "icon": "node scripts/build-icon.mjs",
     "postinstall": "chmod +x node_modules/node-pty/prebuilds/darwin-*/spawn-helper && node scripts/dev-app-identity.mjs && node scripts/install-git-hooks.mjs",
     "test:db": "node scripts/test-db.mjs",
+    "probe:mcp": "node scripts/probe-mcp.mjs",
     "knip": "knip",
     "mobile:typecheck": "npm --prefix mobile run typecheck"
   },
