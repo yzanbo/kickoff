@@ -9,11 +9,12 @@ Agent Client Protocol で話す AI（Cursor の `agent acp`・Gemini の `agy ac
 
 ## 決まり
 - agy の Lazy MCP は `call_mcp_tool` で届き、コア一致の名と `Arguments` を `updates.ts` で正規化する（`read_file` は読み取り扱い）。コアの MCP は `autoAllow` が効き、外部は権限モードに従う（計画モードの自動許可なし）。
+- `gemini/provider.ts` の `TESTED_VERSION` を上げる際は、砂場外で `npm run probe:mcp -- agy` を流し、`call_mcp_tool`・`read_file` 区別・`tool_result` の `visual_id`・外部 MCP 計画モード拒否を確かめる（手順 `docs/dev-guide.md`）。
 - CLI に保存した許可規則（`savedRulesProblem`）があれば始めず、見落としの頼みなし実行は `unaskedExemptDirs` で止める。
 - 作業中の発言は次の指示で送る（`steer` 対応ならすぐ）。断った理由も次に送り、止まったツールは `SKIPPED_AFTER_REJECT`。画像は `promptCapabilities.image` があれば渡す。
 - `ask` は一時フォルダの新しい会話で聞き、消す API がなければ閉じるだけ。
-- モデル・深さ・コマンドは `AcpCatalog` に覚える。モデルごとの深さ（`thought_level`）は一時会話で集め、実行時もモデルを先に替えて応答に合わせ `effortWithin` で送る。
-- 手動圧縮は `/compact` を送り（`compact.ts`）、`compaction_update` がなければ `end_turn` で記録する。
+- モデル・深さ・コマンドは `AcpCatalog` に覚える。モデルごとの深さ（`thought_level`）は一時会話の `session/set_config_option`（応答の `configOptions`・`config_option_update`）で集め、実行時もモデルを先に替えて応答に合わせ `effortWithin` で送る。
+- 手動圧縮は `/compact` を送り（`compact.ts`）、`compaction_update` がなくコマンド一覧にあり `end_turn` で終われば記録する。
 - サブエージェント（`subagentOf`）は Agent 下にツールだけ出し終わりに出す。計画文書（`planFileOf`）は終わりに ExitPlanMode で出す。
 - ToDo は `spec.todosOf`（agy `update_steps`）と `spec.notification`（Cursor `cursor/update_todos`）で `cb.todos` へ渡す。他セッションの呼び出し ID は `foreignToolCalls` に控え、サブエージェント分を捨てる。
 - 会話を写すのは `session/fork`。agy は `spec.sessionFork: "whole"` で `copySession` にする。

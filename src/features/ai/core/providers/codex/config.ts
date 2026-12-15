@@ -58,7 +58,7 @@ export function stoppedMcpOverrides(tables: Record<string, Record<string, JsonVa
  * Kickoff はリポジトリに AI の設定の置き場（.codex など）があれば、利用者が信頼したプロジェクトでだけ AI を動かすので、いつも信頼する
  * （リポジトリの .codex/ も読む。まだ答えていない・使わないにした MCP は stoppedMcpOverrides で止める）。パスに「.」が入っても区切らないよう入れ子で渡す
  */
-const trustedFolder = (cwd: string): Record<string, JsonValue> => ({ projects: { [cwd]: { trust_level: "trusted" } } });
+export const trustedFolder = (cwd: string): Record<string, JsonValue> => ({ projects: { [cwd]: { trust_level: "trusted" } } });
 
 /** 計画のツールを有効にする上書き（Codex の既定では切れているため有効にし、利用者の頼みに応じて update_plan を使えるようにする） */
 const PLAN_TOOL_OVERRIDE: Record<string, JsonValue> = { "tools.update_plan.enabled": true };
