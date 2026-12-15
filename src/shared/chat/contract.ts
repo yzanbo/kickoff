@@ -7,7 +7,7 @@ import type { FileRestorePlan } from "./fileRestore";
 import type { QueueState } from "./chatLive";
 import type { NewChatBody, QueueCommandsBody, QueueEditingBody, QueueSendBody, SendBody, SendResult } from "./send";
 import type { ReadTiming } from "./readTiming";
-import type { Chat, ChatOptionsPatch, ChatPatch, FeedItem, GitHubLink, SearchHit } from "./types";
+import type { Chat, ChatOptionsPatch, ChatPatch, ChatRestrictionsBody, FeedItem, GitHubLink, SearchHit } from "./types";
 
 /** チャットの一覧の絞り込み（archived=1 でアーカイブ済みだけ。limit を省けばすべて。並びは最後に動いた順） */
 type ChatListQuery = { archived?: "0" | "1"; limit?: number };
@@ -47,6 +47,8 @@ export const chatContract = {
   "GET /api/chats/:chatId/transcript": route<never, ChatTranscript>(),
   /** 名前・グループ・固定・アーカイブを変える（確かめを先にすべて済ませてから変える。作業中はアーカイブできない） */
   "PATCH /api/chats/:chatId": route<ChatPatch, Chat>({ access: "device" }),
+  /** チャットの制限（コマンドのサンドボックス・編集先の制限）を変える（ローカル Mac 専用。作業中・共通・［AI で整える］・アーカイブ済みは 409） */
+  "PUT /api/chats/:chatId/restrictions": route<ChatRestrictionsBody, Chat>(),
   /** 確認した（未読を消す。event_id より新しい返答が届いていれば消さない。どちらもなければ残っている失敗も確認したにする。keep_failure なら失敗は残す） */
   "POST /api/chats/:chatId/seen": route<{ event_id?: number; keep_failure?: boolean }, Chat>({ access: "device" }),
   /** 未読にする（次に開くまで残る。作業中・回答待ちは 409） */

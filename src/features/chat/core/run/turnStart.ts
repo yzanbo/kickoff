@@ -1,7 +1,7 @@
 // 殻の命令のうち、文を組み立ててから行うもの: 作業を動かす（start_turn）・いまの作業に「いま」を足す（tell）
 import { randomUUID } from "node:crypto";
 import { takePendingNote } from "./turn/execute";
-import { followupPrompt, nameOnFirstMessage } from "@/features/chat/core/input";
+import { followupPrompt, isLocalCommand, nameOnFirstMessage } from "@/features/chat/core/input";
 import type { Effect } from "@/features/chat/core/run/machine/types";
 import { recordEvent } from "./record";
 import { errorMessage } from "@shared/foundation/errors";
@@ -58,6 +58,12 @@ export const imagesOf = (images: TurnImage[]): Pick<TurnRequest, "images"> => (i
  */
 export async function tellItem(shell: RunShell, chatId: number, run: ChatRun, { turnId, item }: Extract<Effect, { do: "tell" }>) {
   const { store } = shell.deps;
+  const chat = store.chats.get(chatId);
+  // モデルへの追加指示に混ぜるとコマンドが動かず、保留中の文脈も受け取れないため、次の実行まで預かる。
+  if (chat && !item.post_compact && isLocalCommand(shell.deps, chat, item.text, item.attachments)) {
+    shell.dispatch(chatId, { type: "tell_result", id: item.id, ok: false });
+    return;
+  }
   const seq = ++run.tellSeq;
   const post = item.post_compact === true;
   const stale = () => {

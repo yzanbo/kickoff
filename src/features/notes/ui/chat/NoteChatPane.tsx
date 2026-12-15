@@ -1,6 +1,7 @@
 import "./NoteChatPane.css";
 import type { MutableRefObject, RefObject } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
+import type { DraftRestrictionsState } from "@/features/chat/ui";
 import { NoteChat, type NoteChatHandle } from "./NoteChat";
 import { NoteQuickChat } from "./NoteQuickChat";
 import type { NoteChatLayout } from "./useNoteChatLayout";
@@ -13,6 +14,7 @@ export function NoteChatPane({
   path,
   beforeSend,
   handleRef,
+  draftRestrictions,
 }: {
   layout: NoteChatLayout;
   paneRef: RefObject<HTMLDivElement | null>;
@@ -20,6 +22,7 @@ export function NoteChatPane({
   path: string;
   beforeSend: () => Promise<void>;
   handleRef: MutableRefObject<NoteChatHandle | null>;
+  draftRestrictions: DraftRestrictionsState;
 }) {
   const { chatOpen, place, size } = layout;
   return (
@@ -49,6 +52,7 @@ export function NoteChatPane({
             layout.setChatOpen(false);
           }}
           chipsPortal={layout.chipsPortal}
+          draftRestrictions={draftRestrictions}
         />
       </div>
     </>
@@ -66,12 +70,14 @@ export function NoteQuickSlot({
   projectId,
   path,
   beforeSend,
+  draftRestrictions,
 }: {
   layout: NoteChatLayout;
   quickRef: (el: HTMLDivElement | null) => void;
   projectId: number;
   path: string;
   beforeSend: () => Promise<void>;
+  draftRestrictions: DraftRestrictionsState;
 }) {
   const { quickFolded } = layout;
   return (
@@ -87,6 +93,7 @@ export function NoteQuickSlot({
             chipsRef={layout.setChipsHost}
             queueRef={layout.setQueueHost}
             queued={layout.queued}
+            draftRestrictions={draftRestrictions}
           />
         </div>
       </div>

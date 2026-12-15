@@ -8,7 +8,8 @@ import { chatComposerDraft, Composer, useSendKeyHints } from "@/features/compose
 import { useChatOptions } from "@/features/ai/ui";
 import { useChatSend } from "@/features/composer/ui";
 import { handBackFromOf } from "@/features/childChats/ui";
-import { addChat, ChatStateMark, useChatStates, useNoteChatOf } from "@/features/chat/ui";
+import { addChat, ChatRestrictionsControl, ChatStateMark, RestrictionNotice, useChatRestrictionsControl, useChatStates, useDraftRestrictionsPopover, useNoteChatOf, type DraftRestrictionsState } from "@/features/chat/ui";
+import { useIsCommonProject } from "@/features/projects/ui";
 import { useWideText } from "@/features/conversation/ui";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useOverflowLevel } from "@/foundation/ui/hooks/useOverflowCompact";
@@ -51,6 +52,7 @@ export function NoteQuickChat({
   chipsRef,
   queueRef,
   queued,
+  draftRestrictions,
 }: {
   projectId: number;
   path: string;
@@ -64,6 +66,7 @@ export function NoteQuickChat({
   queueRef: (el: HTMLDivElement | null) => void;
   /** ノートのチャットに送信待ちがある */
   queued: boolean;
+  draftRestrictions: DraftRestrictionsState;
 }) {
   const chat = useNoteChatOf(projectId, path);
   const { stateOf } = useChatStates();
@@ -96,7 +99,7 @@ export function NoteQuickChat({
         </span>
       </div>
       {/* チャットができたら選択（モデルなど）をそのチャットのものから始め直す */}
-      <NoteQuickComposer key={chat?.id ?? "new"} projectId={projectId} path={path} chat={chat} beforeSend={beforeSend} queueRef={queueRef} queued={Boolean(chat) && queued} />
+      <NoteQuickComposer key={chat?.id ?? "new"} projectId={projectId} path={path} chat={chat} beforeSend={beforeSend} queueRef={queueRef} queued={Boolean(chat) && queued} draftRestrictions={draftRestrictions} />
     </div>
   );
 }
@@ -138,6 +141,7 @@ function NoteQuickComposer({
   beforeSend,
   queueRef,
   queued,
+  draftRestrictions,
 }: {
   projectId: number;
   path: string;
@@ -145,6 +149,7 @@ function NoteQuickComposer({
   beforeSend: () => Promise<void>;
   queueRef: (el: HTMLDivElement | null) => void;
   queued: boolean;
+  draftRestrictions: DraftRestrictionsState;
 }) {
   const options = useChatOptions({
     initial: chat ? { model: chat.model, effort: chat.effort, permission_mode: chat.permission_mode, fast_mode: chat.fast_mode } : undefined,
@@ -153,6 +158,9 @@ function NoteQuickComposer({
     provider: chat?.provider,
   });
   const busy = chat?.status === "running";
+  const common = useIsCommonProject(projectId);
+  const existingRestrictions = useChatRestrictionsControl({ chat, common, busy: Boolean(busy), permissionMode: options.permission });
+  const draftPopover = useDraftRestrictionsPopover(draftRestrictions, options.permission);
   // プロジェクトの信頼の確かめ（信頼するか・増えた MCP を使うか決めるまで送れない）
   const trust = useTrustGate({ projectId, worktree: chat?.worktree_path ?? null, provider: options.provider, chatId: chat?.id });
   // 停止を押して、止まるのを待っている（止まったら戻す）
@@ -179,10 +187,35 @@ function NoteQuickComposer({
   // まだチャットがなければ、送るとノートのチャットを作る（一覧の知らせを待たずに入れ、様子の行・チャットの欄がすぐこのチャットを指すように）
   const start = async (text: string, attachments: Attachment[]) => {
     await beforeSend();
-    addChat(await notesApi("POST /api/projects/:projectId/note/chat", { params: { projectId }, body: { path, text, options: options.options, attachments } }));
+    const created = await notesApi("POST /api/projects/:projectId/note/chat", {
+      params: { projectId },
+      body: { path, text, options: options.options, attachments, ...draftRestrictions.payload },
+    });
+    draftRestrictions.reset();
+    addChat(created);
   };
+  const restrictionNotice = existingRestrictions ? (
+    <RestrictionNotice {...existingRestrictions.effective} onOpen={existingRestrictions.openPopover} noticeId={existingRestrictions.noticeId} />
+  ) : draftRestrictions.loaded ? (
+    <RestrictionNotice
+      draft
+      sandboxEnabled={draftRestrictions.sandboxEnabled}
+      editScopeEnabled={draftRestrictions.editScopeEnabled}
+      onOpen={draftPopover.openPopover}
+      noticeId={draftPopover.noticeId}
+    />
+  ) : (
+    <p className="composer-notice small">制限の設定を読み込み中です。</p>
+  );
+  const restrictionControl = existingRestrictions ? (
+    <ChatRestrictionsControl {...existingRestrictions.controlProps} />
+  ) : (
+    <ChatRestrictionsControl {...draftPopover.controlProps} />
+  );
   return (
     <div className="chat-composer">
+      {/* 制限の警告（.note-quick-queue より上に置き、NoteQuickChat.css の隣接セレクタを壊さない） */}
+      {restrictionNotice}
       {/* プロジェクトの信頼の確かめ（送信待ちと入力欄の 1 枚の枠を切らないよう、その上） */}
       {trust.confirm}
       {/* ノートのチャットの送信待ち（閉じている欄の中のチャットの画面がここに描く。入力欄とつなげて 1 枚の枠に見せる） */}
@@ -190,6 +223,8 @@ function NoteQuickComposer({
       <Composer
         place={{ projectId, worktree: chat?.worktree_path ?? null, chatId: chat?.id ?? null }}
         options={options}
+        restrictionControl={restrictionControl}
+        barFitKey={existingRestrictions?.barFitKey ?? draftRestrictions.barFitKey}
         // 作業中・止めている送信待ちがあるときは、送り方（いま / あとで）に合わせた案内と送信ボタンの説明（チャット欄と同じ）
         placeholder={busy || queued ? send.placeholder : hints ? `${ask}。${hints}` : ask}
         send={{

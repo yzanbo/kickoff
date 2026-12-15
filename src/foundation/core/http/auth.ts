@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Hono, MiddlewareHandler } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
-import { DEVICE_FORBIDDEN, MOBILE_DISABLED, MOBILE_DISABLED_MESSAGE } from "@shared/foundation/api/deviceRefusals";
+import { DEVICE_FORBIDDEN, DEVICE_FORBIDDEN_MESSAGE, MOBILE_DISABLED, MOBILE_DISABLED_MESSAGE } from "@shared/foundation/api/deviceRefusals";
 import { systemClock, type Clock } from "@/foundation/core/clock";
 import { ttlCache, type TtlCache } from "@/foundation/core/system/ttlCache";
 import { setCaller, type Caller } from "./caller";
@@ -62,7 +62,7 @@ export function authMiddleware(token: string, deviceAuth: DeviceAuth | undefined
     if (device === "mobile_disabled") return c.json({ error: MOBILE_DISABLED_MESSAGE, code: MOBILE_DISABLED }, 403);
     deviceAuth?.touched(device.deviceId);
     setCaller(c, device);
-    if (!deviceMayUse(c.req.method, c.req.path)) return c.json({ error: "この操作は、この Mac の Kickoff からだけ使えます", code: DEVICE_FORBIDDEN }, 403);
+    if (!deviceMayUse(c.req.method, c.req.path)) return c.json({ error: DEVICE_FORBIDDEN_MESSAGE, code: DEVICE_FORBIDDEN }, 403);
     return next();
   };
 }

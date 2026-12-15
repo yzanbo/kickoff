@@ -21,6 +21,10 @@ export interface NewChatBody extends MessageBody {
   provider?: ProviderId;
   /** 作ったらすぐ（最初の作業の前に）直につなぐタスクの番号（タスクの「＋」で始めた新しいチャット。つなぐのは tasks） */
   task_number?: number;
+  /** このチャットのコマンドのサンドボックス（ローカル Mac 専用。省けばアプリの既定） */
+  sandbox_enabled?: boolean;
+  /** このチャットの編集先の制限（ローカル Mac 専用。省けばアプリの既定） */
+  edit_scope_enabled?: boolean;
 }
 
 /** 続きを送る・止めずに伝える指示（POST /api/chats/:chatId/messages） */

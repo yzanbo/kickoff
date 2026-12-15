@@ -2,12 +2,15 @@
 // 結果は自分で選んで親に渡す）。親の会話を引き継ぐなら、親のいまの作業より前に終わったところまでを写して始める（写せなければ記録で引き継ぐ）。
 // 聞くことがなければ（文も添付もない）、会話を引き継いだ子チャットを作るだけで動かさない（開いてから書いて送る）
 import { chatName, type Attachment, type Chat, type ChatOptionsPatch } from "@shared/chat/types";
+import { chatRestrictions } from "@shared/chat/restrictionNotice";
 import type { ChatEventDataOf } from "@shared/chat/chatEvent";
+import { isCommonProject } from "@shared/projects/kinds";
 import type { ProviderId } from "@shared/settings/types";
 import { resolveChatOptions } from "@shared/ai/chatOptions";
 import type { AiChatRelation } from "@shared/chat/aiCreateChat";
-import { continuationAt, copyExactly, copyPlanOf, prepareTranscriptHandoff, settledEnd, transcriptHandoffData, workdirOf, type ChatStoreDeps, type TranscriptFiles } from "@/features/chat/core/index";
-import { asInvalid, Invalid } from "@/foundation/core/errors";
+import { assertCreateRestrictions, continuationAt, copyExactly, copyPlanOf, prepareTranscriptHandoff, settledEnd, transcriptHandoffData, workdirOf, type ChatStoreDeps, type TranscriptFiles } from "@/features/chat/core/index";
+import { asInvalid, Invalid, NotFound } from "@/foundation/core/errors";
+import type { Caller } from "@/foundation/core/http/caller";
 import type { ChatRunPort } from "@/features/chat/core/index";
 import { CHILD_FORK_KEEP, type AgentProvider } from "@/features/ai/core";
 
@@ -34,6 +37,10 @@ export interface ChildChatInput {
   aiGeneration?: number;
   /** 動かす AI（省けば会話を写す元のチャットの AI。違う AI なら会話は引き継げない） */
   provider?: ProviderId;
+  /** この子チャットのコマンドのサンドボックス（省けばアプリの既定） */
+  sandboxEnabled?: boolean;
+  /** この子チャットの編集先の制限（省けばアプリの既定） */
+  editScopeEnabled?: boolean;
 }
 
 /** 選んだ文を Markdown の引用にする */
@@ -64,14 +71,20 @@ export async function startChildChat(
   deps: { store: Pick<ChatStoreDeps, "chats" | "events" | "settings" | "projects" | "groups" | "aiDefaults">; runner: ChatRunPort; providers: Record<ProviderId, AgentProvider>; files: TranscriptFiles },
   parent: Chat,
   input: ChildChatInput,
+  caller?: Caller,
 ): Promise<Chat> {
   const { store, runner, providers } = deps;
   const project = store.projects.get(parent.project_id);
+  const targetProjectId = input.placement?.projectId ?? parent.project_id;
+  const targetProject = targetProjectId === parent.project_id ? project : store.projects.get(targetProjectId);
+  if (!targetProject) throw new NotFound("プロジェクトが見つかりません");
   const parentName = chatName(parent, "ai");
   // 子でないところ（兄弟・親のないチャット）に作るときは、親ではなく「作ったチャット」として書く（どこから来たか分かるように）
   const asChild = !input.placement || input.placement.relation === "child";
   // 動かす AI（既定は親と同じ）。違う AI には会話を写せない（会話の記録は AI ごと）ので、引き継がずに依頼の文で始める
   const providerId = input.provider ?? parent.provider;
+  // 制限指定の検証は会話の写しや記録の引き継ぎより前に済ませる
+  assertCreateRestrictions(caller, targetProject, providerId, input);
   const otherAi = providerId !== parent.provider;
   // 親の会話を写す手順（写すのは親の記録の大きさに比例して時間がかかる。会話が長いと数十秒）か、記録で引き継ぐ文
   let fork: (() => Promise<string>) | undefined;
@@ -109,22 +122,48 @@ export async function startChildChat(
         : `チャット「${parentName}」から作りました（引き継げる会話がまだないので、依頼の文だけで始めました）`;
     }
   }
+  // 親の会話を実際に引き継ぐとき、親と子の実効制限が異なるか親に未通知の制限変更が残っていれば、最初のお知らせに制限変化の目印を付ける（AI に新しい制限を知らせる）
+  const defaults = store.settings.get();
+  const parentRestrictions = chatRestrictions(parent, Boolean(project && isCommonProject(project)));
+  const childRestrictions = chatRestrictions(
+    { sandbox_enabled: input.sandboxEnabled ?? defaults.sandbox_enabled_by_default, edit_scope_enabled: input.editScopeEnabled ?? defaults.edit_scope_enabled_by_default },
+    isCommonProject(targetProject),
+  );
+  const noticeRestrictionsChanged: true | undefined =
+    Boolean(fork || transcript) &&
+    (parentRestrictions.sandboxEnabled !== childRestrictions.sandboxEnabled ||
+      parentRestrictions.editScopeEnabled !== childRestrictions.editScopeEnabled ||
+      store.events.pendingRestrictionChange(parent.id))
+      ? true
+      : undefined;
   // 聞くことがない: 会話を引き継いだ子チャットを作るだけ（動かさない。名前は最初に送った文から付ける runner.send）
   if (!input.text.trim() && !input.attachments?.length) {
     if (!fork && !transcript) throw new Invalid(input.inherit ? `親のチャット「${parentName}」には引き継げる会話がまだありません。聞きたいことを書いてください` : "メッセージか添付ファイルが必要です");
     const sessionId = fork ? await fork().catch(asInvalid) : null;
-    return openChildChat(store, parent, { sessionId, transcript, copied, notice, eventId: anchorEventId(store, parent.id, input.eventId), options: input.options });
+    return openChildChat(store, parent, {
+      sessionId,
+      transcript,
+      copied,
+      notice,
+      noticeRestrictionsChanged,
+      eventId: anchorEventId(store, parent.id, input.eventId),
+      options: input.options,
+      sandboxEnabled: input.sandboxEnabled,
+      editScopeEnabled: input.editScopeEnabled,
+    });
   }
   const prompt = input.quote?.trim() ? `${quoteBlock(input.quote)}\n\n${input.text}` : input.text;
   const parentChatId = input.placement ? input.placement.parentChatId : parent.id;
   return runner.start({
     // 共通のチャットがほかのプロジェクトに作るときは、そのプロジェクト（親のないチャット。会話は引き継がない）
-    projectId: input.placement?.projectId ?? parent.project_id,
+    projectId: targetProjectId,
     prompt,
     ...(input.title ? { title: input.title } : {}),
     titleText: titleSourceOf(input.text),
     options: input.options,
     provider: providerId,
+    sandboxEnabled: input.sandboxEnabled,
+    editScopeEnabled: input.editScopeEnabled,
     attachments: input.attachments,
     worktreePath: (input.placement ? input.placement.worktreePath : parent.worktree_path) ?? undefined,
     parentChatId: parentChatId ?? undefined,
@@ -134,6 +173,7 @@ export async function startChildChat(
     // 会話を写すのは作ったあとで待たずに（写し終えるまで作業中として見せ、終わったら送る Runner.start）
     prepareSession: fork,
     notice,
+    noticeRestrictionsChanged,
     transcript,
     copied,
   });
@@ -155,7 +195,17 @@ function anchorEventId(store: Pick<ChatStoreDeps, "events">, parentChatId: numbe
 function openChildChat(
   store: Pick<ChatStoreDeps, "chats" | "events" | "settings" | "projects" | "groups" | "aiDefaults">,
   parent: Chat,
-  init: { sessionId: string | null; transcript?: ChatEventDataOf<"transcript_handoff">; copied?: ChatEventDataOf<"conversation_copied">; notice: string; eventId: number | null; options?: ChatOptionsPatch },
+  init: {
+    sessionId: string | null;
+    transcript?: ChatEventDataOf<"transcript_handoff">;
+    copied?: ChatEventDataOf<"conversation_copied">;
+    notice: string;
+    noticeRestrictionsChanged?: true;
+    eventId: number | null;
+    options?: ChatOptionsPatch;
+    sandboxEnabled?: boolean;
+    editScopeEnabled?: boolean;
+  },
 ): Chat {
   const project = store.projects.get(parent.project_id)!;
   const created = store.chats.create({
@@ -170,8 +220,10 @@ function openChildChat(
     parent_chat_id: parent.id,
     parent_event_id: init.eventId,
     note_path: null,
+    sandbox_enabled: init.sandboxEnabled,
+    edit_scope_enabled: init.editScopeEnabled,
   });
-  store.events.add(created.id, { type: "notice", message: init.notice });
+  store.events.add(created.id, { type: "notice", message: init.notice, ...(init.noticeRestrictionsChanged ? { restrictions_changed: true } : {}) });
   if (init.transcript) store.events.add(created.id, { type: "transcript_handoff", ...init.transcript });
   if (init.copied) store.events.add(created.id, { type: "conversation_copied", ...init.copied });
   return store.chats.update(created.id, { session_id: init.sessionId, branch: parent.branch, context_window: parent.context_window });

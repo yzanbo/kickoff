@@ -15,6 +15,7 @@ import { isCommonProject } from "@shared/projects/kinds";
 import type { McpToolHost } from "@/foundation/core/aiTools/host";
 import { AiToolRegistry } from "@/foundation/core/aiTools/registry";
 import { resolveWorkdir } from "@/features/chat/core/turnFolders";
+import { SANDBOX_OFF_UNSUPPORTED } from "@/features/chat/core/restrictions";
 import { CHAT_TOOLS_HEAD, chatToolGroups } from "@/features/chat/core/tools/chatTools";
 import { aiTurnOf } from "@/features/chat/core/tools/aiTurn";
 import { knownModel, type ProviderTurnParams, type ProviderTurnResult } from "@/features/ai/core/index";
@@ -52,10 +53,11 @@ export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: T
   let since = 0;
   // 作業の終わりにすること（contributor の afterTurn を後の order から。集める前に失敗・中断しても 1 回だけ）
   let ended = false;
+  let localCommand = false;
   const endTurn = async (end: Pick<TurnEndInfo, "status" | "network" | "sessionId" | "error">) => {
     if (ended) return;
     ended = true;
-    for (const c of byOrder(contributors).reverse()) await c.afterTurn?.({ chatId, request, since, cwd: turnDir, perTurn, ...end });
+    for (const c of byOrder(contributors).reverse()) await c.afterTurn?.({ chatId, request, since, cwd: turnDir, perTurn, localCommand, ...end });
   };
   /**
    * 作業の途中で AI がブランチを替えていたら、最後に作業したブランチを覚え直す（結果を書く前に。外れていれば・読めなければ前のまま）。
@@ -70,6 +72,7 @@ export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: T
     // エージェントの CLI は、ログインシェルの PATH を読み直し終えてから起こす（コアのプロセスの起動の直後だけ待つ。system/exec.ts）
     await shellPathSettled();
     const chat = store.chats.get(chatId)!;
+    localCommand = !compact && !images?.length && providers[chat.provider].isLocalCommand?.(prompt) === true;
     const project = store.projects.get(chat.project_id)!;
     const cwd = await resolveWorkdir(chat, project);
     turnDir = cwd;
@@ -83,7 +86,7 @@ export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: T
     const postCompactText = compactPromptFor("post", store.settings.get(), project);
     // 砂場をかけるか（計画モード・［AI で整える］・共通のチャットは、チャットの値によらずかける）。砂場なしにできない AI は動かさない
     const useSandbox = turnRestrictions(chat, isCommonProject(project)).sandbox;
-    if (!useSandbox && !providerCan(chat.provider, "sandbox_off")) throw new Error("この AI は、Kickoff からサンドボックスをオフにする設定にまだ対応していません");
+    if (!useSandbox && !providerCan(chat.provider, "sandbox_off")) throw new Error(SANDBOX_OFF_UNSUPPORTED);
 
     // 動かし始める前（作業場所・ブランチを調べている間）に止められたら、プロバイダーを動かさずに中断で終える（中断済みの signal には abort の知らせが来ない）
     const result: ProviderTurnResult = signal.aborted ? { status: "cancelled", sessionId: chat.session_id } : await runProvider();
@@ -109,6 +112,7 @@ export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: T
         project,
         cwd,
         kind,
+        localCommand,
         request,
         marks: runtime.marks,
         signal,
@@ -146,7 +150,7 @@ export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: T
         const given = { turnContext: null, resumeSessionId: params.resumeSessionId };
         const result = await parts.around((patch) => {
           const fix = patch?.(given) ?? given;
-          const turnContext = standing.contextFor({ sessionId: fix.resumeSessionId, cutId: lastCutId(runtime.marks), compact: params.compact }, fix.turnContext);
+          const turnContext = localCommand ? null : standing.contextFor({ sessionId: fix.resumeSessionId, cutId: lastCutId(runtime.marks), compact: params.compact }, fix.turnContext);
           return providers[chat.provider].run({ ...params, resumeSessionId: fix.resumeSessionId, turnContext, tools: endpoints }, callbacks, signal);
         });
         // 届けた様子を覚え直す（最後まで終わった作業だけ）
@@ -158,7 +162,7 @@ export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: T
     }
     const network = result.status === "failed" && Boolean(result.network);
     await rememberEndBranch();
-    applyResult(store, runtime, result, compact, since, network);
+    applyResult(store, runtime, result, compact, since, network, localCommand, !compact && prompt.trim() === "/compact");
     // 作業の終わりにすること（引き継ぎの後始末・圧縮した作業の会話記録の乗り換えなど。登録した contributor の afterTurn）
     await endTurn({ status: result.status, network, sessionId: result.sessionId ?? null, error: result.error ?? null });
     const usageLimit = result.status === "failed" && !network ? result.usageLimit : undefined;

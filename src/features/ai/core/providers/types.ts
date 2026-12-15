@@ -33,6 +33,8 @@ export interface AgentProvider {
   models?(): Promise<ModelOption[]>;
   /** チャット欄の / で出すコマンド（scope が作業場所の設定を読むとするときだけ、cwd のプロジェクトのコマンド・スキルも含む） */
   commands?(cwd: string, scope: CommandsScope): Promise<SlashCommandOption[]>;
+  /** モデルを呼ばず、指示に文脈を添えずに送る CLI のコマンドか（添付のない指示だけに使う） */
+  isLocalCommand?(prompt: string): boolean;
   /**
    * ツールを使わずに 1 回だけ聞いて、答えの文を返す（チャットの名前・ノートの要約と AI の整理。チャットの記録には残さない。ask.ts）。
    * model: 軽い問い合わせは light（既定）、文を書き直すなど質が要るものは standard

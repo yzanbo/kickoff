@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import { randomUUID } from "node:crypto";
+import { compareVersions } from "@shared/ai/cliUpdates";
 import { errorMessage } from "@shared/foundation/errors";
 import { providerCan } from "@shared/ai/providers";
 import { tellFailedNotice } from "@/features/ai/core/providers/shared/events";
@@ -160,6 +161,11 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
     const opened = await openAgent(deps, { env, cwd: params.cwd, params, onNotification, onServerRequest, onClosed: (reason) => (closedReason = reason) });
     rpc = opened.rpc;
     const caps = opened.init.agentCapabilities;
+    const command = params.prompt.trim();
+    const commandVersion = !params.compact && !params.images?.length ? deps.spec.localCommands?.get(command) : undefined;
+    if (commandVersion && compareVersions(opened.init.agentInfo?.version ?? "0", commandVersion) < 0) {
+      throw new Error(`${command} を使うには ${deps.spec.label} の CLI を ${commandVersion} 以降に更新してください`);
+    }
     const base = sessionRequest(params, caps, deps.spec.systemPromptMeta);
     let fresh = !sessionId;
     let session: SessionResponse;
@@ -250,12 +256,13 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
         state.rejected.clear();
       }, takeDenials: () => denials.splice(0) });
     loop = prompts;
-    cb.control?.({ tell: (text) => prompts.tell(text), stopTask: async () => {} });
+    if (!commandVersion) cb.control?.({ tell: (text) => prompts.tell(text), stopTask: async () => {} });
     // システムプロンプトを受ける項目（標準の systemPrompt・CLI 独自の _meta）がなければ、新しい会話の最初の指示の頭に添える
     const takesSystemPrompt = Boolean(caps?.sessionCapabilities?.systemPrompt || deps.spec.systemPromptMeta);
     // 画像を指示と一緒に受け取れるエージェントには中身を渡す（受け取れなければ、指示に書き添えたパスを読む）
     const images = caps?.promptCapabilities?.image && !compaction ? await inlineImages(params.images ?? []) : [];
-    let stop: StopReason = await prompts.run(compaction?.blocks ?? promptBlocks(params, { withSystemPrompt: fresh && !takesSystemPrompt, images }));
+    const blocks = commandVersion ? [{ type: "text" as const, text: command }] : promptBlocks(params, { withSystemPrompt: fresh && !takesSystemPrompt, images });
+    let stop: StopReason = await prompts.run(compaction?.blocks ?? blocks);
     if (turnSignal.aborted) stop = "cancelled";
     compaction?.finish(stop, deps.catalog?.commandNames(params.cwd) ?? []);
     state.subagentTracker?.stop();

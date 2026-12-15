@@ -56,6 +56,10 @@ export interface NoteChatBody extends MessageBody {
   path: string;
   /** 置き場（省けば notes。ai_hidden ではノートのチャットを作れない） */
   area?: NoteArea;
+  /** このノートのチャットのコマンドのサンドボックス（ローカル Mac 専用。省けばアプリの既定） */
+  sandbox_enabled?: boolean;
+  /** このノートのチャットの編集先の制限（ローカル Mac 専用。省けばアプリの既定） */
+  edit_scope_enabled?: boolean;
 }
 
 /** AI でノートのフォルダの整理案を作る（POST /api/projects/:projectId/notes/ai-plan）。instruction は頼み（null ならおまかせ） */

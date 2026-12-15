@@ -41,9 +41,9 @@ export function createTaskTurnParts(d: TaskTurnDeps) {
   const contributor: TurnContributor = {
     name: "tasks",
     order: 65,
-    async contribute({ chat, project, kind, perTurn }) {
+    async contribute({ chat, project, kind, localCommand, perTurn }) {
       // 手で圧縮する実行は圧縮の指示だけを送る（チャットの一度だけの知らせと同じ。圧縮のあとの作業でまた添える）
-      if (kind === "compact") return null;
+      if (kind === "compact" || localCommand) return null;
       // AI に見せないノートの場所とタスクの確かめは、この送信の中で 1 回だけ読んで中身を作るのにも使い回す。見せない場所なら、前に添えた文脈も使わせない
       const dirs = d.views.hiddenDirs();
       if (!d.views.visible(project, dirs)) return { standingContext: { text: null, gone: TASK_CONTEXT_GONE } };

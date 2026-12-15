@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { ChatRouteDeps } from "./deps";
 import { implement } from "@/foundation/core/http/implement";
 import { applyChatUpdate, HTTP_REFUSALS, planChatUpdate, refusedAs } from "@/features/chat/core/update";
+import { updateChatRestrictions } from "@/features/chat/core/restrictions";
 import { requireProject } from "@/foundation/core/http/lookups";
 import { chatTitle, githubLinkSchema, newChatSchema } from "./schemas";
 import { flag, optionalId } from "@/foundation/core/http/zodParts";
@@ -60,6 +61,15 @@ const chatPatchSchema = z
   })
   .partial();
 
+/** チャットの制限変更（少なくとも 1 項目を指定する。ローカル Mac 専用） */
+const chatRestrictionsSchema = z
+  .object({
+    sandbox_enabled: z.boolean().optional(),
+    edit_scope_enabled: z.boolean().optional(),
+  })
+  .strict()
+  .refine((v) => v.sandbox_enabled !== undefined || v.edit_scope_enabled !== undefined, "変更する制限を指定してください");
+
 /** 手で付けた ToDo の印（できたにする・隠す・戻す） */
 const todoResolutionSchema = z.object({
   items: z
@@ -95,18 +105,24 @@ export function chatRoutes({ store, streamingText, runner, approvals, startNewCh
       body: newChatSchema,
       run: async ({ projectId: project, body: input, caller }) => {
         // 共通のワークツリーの断り・グループの確かめ・ワークツリーを作るのは、上の機能のボタンと同じ流れ（newChat.ts）
-        const created = await startNewChat(project, {
-          prompt: input.text,
-          title: input.title,
-          options: input.options,
-          attachments: input.attachments,
-          groupId: input.group_id,
-          newWorktreeBranch: input.new_worktree_branch,
-          worktreePath: input.worktree_path,
-          github: input.github,
-          provider: input.provider,
-          taskNumber: input.task_number,
-        });
+        const created = await startNewChat(
+          project,
+          {
+            prompt: input.text,
+            title: input.title,
+            options: input.options,
+            attachments: input.attachments,
+            groupId: input.group_id,
+            newWorktreeBranch: input.new_worktree_branch,
+            worktreePath: input.worktree_path,
+            github: input.github,
+            provider: input.provider,
+            taskNumber: input.task_number,
+            sandboxEnabled: input.sandbox_enabled,
+            editScopeEnabled: input.edit_scope_enabled,
+          },
+          caller,
+        );
         userSent(caller, created.id, input.user_view);
         return created;
       },
@@ -150,6 +166,11 @@ export function chatRoutes({ store, streamingText, runner, approvals, startNewCh
         const plan = refusedAs(() => planChatUpdate({ store, requireIdle: (id, action) => runner.requireIdle(id, action) }, chat, { title, pinned, groupId: group_id, archived }), HTTP_REFUSALS);
         return applyChatUpdate(store.chats, plan).chat;
       },
+    },
+    // チャットの制限（コマンドのサンドボックス・編集先の制限）を変える（ローカル Mac 専用）
+    "PUT /api/chats/:chatId/restrictions": {
+      body: chatRestrictionsSchema,
+      run: ({ chatId: chat, body }) => updateChatRestrictions({ store, runner }, chat, body),
     },
     // 確認した（未読を消す）。event_id = 画面で一番下まで見た記録。それより新しい返答が届いていれば、まだ見ていないので消さない。
     // event_id がなければ、手で選んだ「既読にする」（メニュー・既読ボタン）で、そのまま消し、残っている失敗も確認したにする（一番下まで見ただけでは失敗は消さない）。

@@ -101,3 +101,6 @@ export type { ChatTitleEditor } from "./useChatRename";
 export { currentChatSelection, useChatSelection, type ChatDisplaySelection } from "./selection/chatSelection";
 export { BusyNeighborsNotice } from "./workplace/BusyNeighborsNotice";
 export { useBusyNeighbors } from "./workplace/useBusyNeighbors";
+export { ChatRestrictionsControl, useChatRestrictionsControl } from "./restrictions/ChatRestrictionsControl";
+export { RestrictionNotice } from "./restrictions/RestrictionNotice";
+export { useDraftRestrictions, useDraftRestrictionsPopover, type DraftRestrictionsState } from "./restrictions/useDraftRestrictions";
