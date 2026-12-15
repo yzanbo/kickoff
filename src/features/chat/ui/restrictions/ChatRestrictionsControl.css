@@ -36,21 +36,29 @@
     line-height: 1.5;
   }
 
-  .chat-restrictions-notice {
+  /* .composer-notice と同レイヤーのため詳細度 (0,2,0) で読み込み順によらず上揃え・文字サイズ・行間を揃える（<p> と <button> で見た目を一致させる） */
+
+  .chat-restrictions-notice.composer-notice {
     align-items: flex-start;
+    font-family: inherit;
+    font-weight: inherit;
+    font-size: var(--fs-12);
+    line-height: 1.45;
+  }
+
+  .chat-restrictions-notice.composer-notice svg {
+    margin-top: 2px;
+  }
+
+  .chat-restrictions-notice.is-interactive {
     border: none;
     background: transparent;
-    font: inherit;
     text-align: left;
     cursor: pointer;
     border-radius: var(--radius-sm);
   }
 
-  .chat-restrictions-notice svg {
-    margin-top: 2px;
-  }
-
-  .chat-restrictions-notice:hover {
+  .chat-restrictions-notice.is-interactive:hover {
     text-decoration: underline;
   }
 }

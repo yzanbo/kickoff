@@ -8,6 +8,8 @@ import { resolveDraftRestrictions } from "./chatRestrictionsModel";
 /** 下書き画面（新規チャット・新規子チャット・未作成ノートチャット）の制限選択状態 */
 export interface DraftRestrictionsState {
   provider: ProviderId;
+  /** 対象が切り替わったときに選択とポップオーバー開閉を同期リセットするためのキー（ノート切替時の projectId:path 等） */
+  resetKey?: string;
   loaded: boolean;
   sandboxEnabled: boolean;
   editScopeEnabled: boolean;
@@ -44,6 +46,7 @@ export function useDraftRestrictions({
 
   return {
     provider,
+    resetKey,
     ...resolved,
     barFitKey: `${resolved.sandboxEnabled ? 1 : 0}${resolved.editScopeEnabled ? 1 : 0}`,
     set,
@@ -53,15 +56,19 @@ export function useDraftRestrictions({
 
 /**
  * 下書き用の制限ポップオーバー開閉状態（各入力欄ローカルに持つ）。
- * ノートチャット開始前とノート下の簡易入力欄で DraftRestrictionsState だけを共有し、open と noticeId は分離することで inert による即クローズ競合を防ぐ
+ * ノートチャット開始前とノート下の簡易入力欄で DraftRestrictionsState だけを共有し、open と noticeId は分離することで inert による即クローズ競合を防ぐ。
+ * draft.resetKey が変わったらポップオーバーも同期で閉じる（未作成ノート間の切替で開きっぱなしにならないようにする）
  */
 export function useDraftRestrictionsPopover(draft: DraftRestrictionsState, permissionMode: PermissionMode, allowNoticeOpen = true) {
-  const [open, setOpen] = useState(false);
+  const [state, setState] = useState<{ key: string | undefined; open: boolean }>({ key: draft.resetKey, open: false });
+  const open = state.key === draft.resetKey ? state.open : false;
+  if (state.key !== draft.resetKey) setState({ key: draft.resetKey, open: false });
+  const setOpen = (next: boolean) => setState({ key: draft.resetKey, open: next });
   const noticeId = useId();
   const canOpen = allowNoticeOpen && draft.disabledReason === null;
   return {
     noticeId,
-    openPopover: canOpen ? () => setOpen((o) => !o) : undefined,
+    openPopover: canOpen ? () => setState((prev) => ({ key: draft.resetKey, open: prev.key === draft.resetKey ? !prev.open : true })) : undefined,
     controlProps: {
       provider: draft.provider,
       sandboxEnabled: draft.sandboxEnabled,

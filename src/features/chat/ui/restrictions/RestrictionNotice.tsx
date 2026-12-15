@@ -23,14 +23,14 @@ export function RestrictionNotice({
   if (!notice) return null;
   if (onOpen) {
     return (
-      <button type="button" className="composer-notice small warn-text chat-restrictions-notice" data-restriction-notice={noticeId} onClick={onOpen}>
+      <button type="button" className="chat-restrictions-notice is-interactive composer-notice small warn-text" data-restriction-notice={noticeId} onClick={onOpen}>
         <TriangleAlert size={13} aria-hidden />
         <span>{notice}</span>
       </button>
     );
   }
   return (
-    <p className="composer-notice small warn-text">
+    <p className="chat-restrictions-notice composer-notice small warn-text">
       <TriangleAlert size={13} aria-hidden />
       <span>{notice}</span>
     </p>

@@ -7,6 +7,7 @@ import type { PermissionMode, ProviderId } from "@shared/settings/types";
 import { confirm, reportFailure } from "@/foundation/ui/kit/ask";
 import { CheckField } from "@/foundation/ui/kit/Field";
 import { Popover } from "@/foundation/ui/kit/Popover";
+import { useLatest } from "@/foundation/ui/hooks/useLatest";
 import { cx } from "@/foundation/ui/lib/cx";
 import { chatsApi } from "@/features/chat/ui/api/chats";
 import { addChat } from "@/features/chat/ui/store/knownChats";
@@ -51,6 +52,7 @@ export function ChatRestrictionsControl({
   onChange,
 }: ChatRestrictionsControlProps) {
   const anchor = useRef<HTMLButtonElement>(null);
+  const busyRef = useRef(false);
   const [confirming, setConfirming] = useState(false);
   const close = useEffectEvent(() => onOpenChange(false));
 
@@ -62,15 +64,28 @@ export function ChatRestrictionsControl({
   const disabled = disabledReason !== null;
   const view = restrictionButtonView({ sandboxEnabled, editScopeEnabled, disabledReason });
   const sandboxState = sandboxCheckState({ provider, effectiveSandbox: sandboxEnabled, permissionMode });
+  const latest = useLatest({ disabled, sandboxDisabled: sandboxState.disabled, onChange });
 
-  const toggle = async (kind: "sandbox" | "editScope", next: boolean) => {
-    if (disabled || saving || confirming) return;
-    if (!next) {
-      setConfirming(true);
-      const ok = await confirm(confirmDisableRestriction(kind, draft)).finally(() => setConfirming(false));
-      if (!ok) return;
-    }
-    await onChange(kind === "sandbox" ? { sandbox_enabled: next } : { edit_scope_enabled: next });
+  // 再レンダー前の連打による二重確認・二重送信を ref で同期ガードし、確認後に最新状態が変更不可へ移っていたら中断する
+  const toggle = (kind: "sandbox" | "editScope", next: boolean) => {
+    if (busyRef.current || disabled || saving || confirming) return;
+    busyRef.current = true;
+    const patch = kind === "sandbox" ? { sandbox_enabled: next } : { edit_scope_enabled: next };
+    const run = async () => {
+      if (!next) {
+        setConfirming(true);
+        const ok = await confirm(confirmDisableRestriction(kind, draft)).finally(() => setConfirming(false));
+        if (!ok) return;
+        const cur = latest.current;
+        if (cur.disabled || (kind === "sandbox" && cur.sandboxDisabled)) return;
+        await cur.onChange(patch);
+        return;
+      }
+      await latest.current.onChange(patch);
+    };
+    return run().finally(() => {
+      busyRef.current = false;
+    });
   };
 
   const Icon = view.isOff ? LockOpen : Lock;
