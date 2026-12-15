@@ -3,7 +3,7 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import type { ProviderTurnParams } from "@/features/ai/core/providers/types";
 import { turnParams } from "@/features/ai/core/providers/testing/contract";
-import { appServerLaunch, codexEffort, codexFilesystem, codexPermissions as permissionsNamed, mcpServerOverrides, newCodexProfileName, permissionsActive, threadOverrides as overridesNamed, turnInput, CODEX_MCP_TOOL_TIMEOUT_S } from "./config";
+import { appServerLaunch, codexEffort, codexFilesystem, codexPermissions as permissionsNamed, forkConfig, mcpServerOverrides, newCodexProfileName, permissionsActive, threadOverrides as overridesNamed, turnInput, CODEX_MCP_TOOL_TIMEOUT_S } from "./config";
 import { changeAsTool, diffEdits } from "./items";
 import { askModelOf, creditsNoteOf, toModelOptions } from "./catalog";
 import { turnResult } from "./turn";
@@ -65,6 +65,9 @@ test("砂場と上書き: 渡した名前の権限プロファイルを選び、
   assert.equal(over.developerInstructions, "文脈");
   assert.equal(over.config?.["shell_environment_policy.ignore_default_excludes"], undefined);
   assert.equal(threadOverrides(params({ auth: { mode: "api_key", apiKey: "k" } })).config?.["shell_environment_policy.ignore_default_excludes"], false);
+  // 既定で切れている計画のツール（update_plan）を threadOverrides・forkConfig の両方で有効にする
+  assert.equal(over.config?.["tools.update_plan.enabled"], true);
+  assert.equal(forkConfig("/w", {})["tools.update_plan.enabled"], true);
 });
 
 test("ファイルの扱い: 書けるフォルダの .git などは read・書けるフォルダは write・その中の書かせないフォルダは read・AI に見せないノートは deny（後のものが勝つ）", () => {
@@ -214,10 +217,10 @@ test("指示: 添える文脈を先に、別の塊で", () => {
   assert.deepEqual(turnInput({ prompt: "p", turnContext: null }).map((i) => i.text), ["p"]);
 });
 
-test("起動: サブスクは鍵の環境変数を外し、API キーは CODEX_API_KEY と forced_login_method で渡す（起動の引数に鍵を載せない）", () => {
+test("起動: いつもメモリを切り、サブスクは鍵の環境変数を外し、API キーは CODEX_API_KEY と forced_login_method で渡す（起動の引数に鍵を載せない）", () => {
   const base = { PATH: "/bin", OPENAI_API_KEY: "old", CODEX_API_KEY: "old2" };
   const sub = appServerLaunch({ ...base, KICKOFF_CODEX_HOOK_TOKEN: "stale" }, { env: { GH_TOKEN: "g" } }, { url: "http://127.0.0.1:1/", token: "t" });
-  assert.deepEqual(sub.args, ["app-server"]);
+  assert.deepEqual(sub.args, ["app-server", "-c", "features.memories=false"]);
   // フックの URL と鍵は環境変数で渡す（起動の引数には載せない。前の値は引き継がない）
   assert.equal(sub.env.KICKOFF_CODEX_HOOK_URL, "http://127.0.0.1:1/");
   assert.equal(sub.env.KICKOFF_CODEX_HOOK_TOKEN, "t");
@@ -227,7 +230,7 @@ test("起動: サブスクは鍵の環境変数を外し、API キーは CODEX_A
   assert.equal(sub.env.GH_TOKEN, "g");
   const api = appServerLaunch(base, { auth: { mode: "api_key", apiKey: "sk-1" } });
   assert.equal(api.env.CODEX_API_KEY, "sk-1");
-  assert.deepEqual(api.args, ["app-server", "-c", 'forced_login_method="api"']);
+  assert.deepEqual(api.args, ["app-server", "-c", "features.memories=false", "-c", 'forced_login_method="api"']);
   assert.ok(!api.args.join(" ").includes("sk-1"));
 });
 

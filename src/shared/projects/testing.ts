@@ -7,7 +7,6 @@ export function makeProject(id: number, patch: Partial<Project> = {}): Project {
   return {
     id,
     name: `プロジェクト${id}`,
-    description: null,
     repo_path: `/repo/p${id}`,
     provider: "claude",
     reference_paths: [],

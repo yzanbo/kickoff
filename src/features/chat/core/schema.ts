@@ -151,6 +151,43 @@ UPDATE chats SET failure_handling = 'acknowledged' WHERE status = 'failed' AND u
 CREATE INDEX idx_chats_awaiting_resume ON chats(failure_handling) WHERE failure_handling = 'awaiting_resume';
 `;
 
+/**
+ * やり取りの全文検索に、これから描く新しい図（visual の show の lead・title と、update で題名が変わったときの title）を加える（v20）。
+ * サブエージェントの図（parent あり）・失敗（error）・過去の tool_use の図・題名の変わらない update は対象外
+ */
+export const CHAT_SCHEMA_V20 = `
+DROP TRIGGER IF EXISTS chat_events_search_insert;
+DROP TRIGGER IF EXISTS chat_events_search_delete;
+DROP TRIGGER IF EXISTS chat_events_search_update;
+DROP VIEW IF EXISTS chat_event_texts;
+ALTER TABLE chat_events DROP COLUMN text;
+ALTER TABLE chat_events ADD COLUMN text TEXT GENERATED ALWAYS AS (
+  CASE
+    WHEN type = 'user' OR (type = 'text' AND json_extract(data, '$.parent') IS NULL) THEN json_extract(data, '$.text')
+    WHEN type = 'visual' AND json_extract(data, '$.parent') IS NULL AND json_extract(data, '$.action') = 'show' THEN
+      CASE
+        WHEN nullif(trim(coalesce(json_extract(data, '$.title'), '')), '') IS NOT NULL
+          THEN coalesce(json_extract(data, '$.lead'), '') || char(10) || trim(json_extract(data, '$.title'))
+        ELSE nullif(json_extract(data, '$.lead'), '')
+      END
+    WHEN type = 'visual' AND json_extract(data, '$.parent') IS NULL AND json_extract(data, '$.action') = 'update' AND json_extract(data, '$.title_changed') = 1 THEN
+      nullif(trim(coalesce(json_extract(data, '$.title'), '')), '')
+  END
+) VIRTUAL;
+CREATE VIEW chat_event_texts AS SELECT id, text FROM chat_events WHERE text IS NOT NULL;
+CREATE TRIGGER chat_events_search_insert AFTER INSERT ON chat_events WHEN new.text IS NOT NULL BEGIN
+  INSERT INTO chat_event_search (rowid, text) VALUES (new.id, new.text);
+END;
+CREATE TRIGGER chat_events_search_delete AFTER DELETE ON chat_events WHEN old.text IS NOT NULL BEGIN
+  INSERT INTO chat_event_search (chat_event_search, rowid, text) VALUES ('delete', old.id, old.text);
+END;
+CREATE TRIGGER chat_events_search_update AFTER UPDATE OF type, data ON chat_events BEGIN
+  INSERT INTO chat_event_search (chat_event_search, rowid, text) SELECT 'delete', old.id, old.text WHERE old.text IS NOT NULL;
+  INSERT INTO chat_event_search (rowid, text) SELECT new.id, new.text WHERE new.text IS NOT NULL;
+END;
+INSERT INTO chat_event_search(chat_event_search) VALUES('rebuild');
+`;
+
 /** file_snapshots の表の列（行の型は FileSnapshotRow） */
 export const fileSnapshotsTable = table(
   "file_snapshots",

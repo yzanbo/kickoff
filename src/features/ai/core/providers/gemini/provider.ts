@@ -9,7 +9,7 @@ import type { AcpProviderSpec } from "@/features/ai/core/providers/acp/spec";
 import type { SessionResponse } from "@/features/ai/core/providers/acp/protocol";
 import { StdioRpcError } from "@/features/ai/core/providers/stdioRpc";
 import { PROVIDERS } from "@shared/ai/providers";
-import { agyPlanFileOf, agySubagentOf } from "./tools";
+import { agyPlanFileOf, agySubagentOf, agyTodosOf } from "./tools";
 import { agyNotLoggedIn, agyUsageOf } from "./usage";
 import { agySavedRulesProblem } from "./rules";
 
@@ -127,6 +127,7 @@ const GEMINI_SPEC: AcpProviderSpec = {
   sessionMissing: agySessionMissing,
   subagentOf: agySubagentOf,
   planFileOf: agyPlanFileOf,
+  todosOf: agyTodosOf,
   sessionFork: "whole",
   usage: {
     args: ["usage", "--json"],

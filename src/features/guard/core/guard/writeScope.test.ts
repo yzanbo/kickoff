@@ -26,21 +26,19 @@ function layout() {
     workdir,
     writableDirs: [note],
     exceptionDirs: [path.join(claude, "plans")],
-    memoryParents: [path.join(claude, "projects")],
     workplaces: async () => workplaces,
     ...over,
   });
   return { root, main, wt, sub, note, claude, other, facts };
 }
 
-test("書き込み先の守り: 自分の作業場所・ノートのフォルダ・Claude Code のメモリと計画・サブエージェントのワークツリーは書ける", async () => {
+test("書き込み先の守り: 自分の作業場所・ノートのフォルダ・Claude Code の計画・サブエージェントのワークツリーは書ける", async () => {
   const { main, wt, sub, note, claude, facts } = layout();
   const kind = async (workdir: string, target: string) => (await judgeFileWrite(target, facts(workdir))).kind;
   assert.equal(await kind(main, path.join(main, "src/a.ts")), "pass");
   assert.equal(await kind(wt, path.join(wt, "src/a.ts")), "pass");
   assert.equal(await kind(main, path.join(note, "開発履歴/a.md")), "pass");
   assert.equal(await kind(wt, path.join(note, "a.html")), "pass");
-  assert.equal(await kind(main, path.join(claude, "projects", "-Users-x-app", "memory", "a.md")), "pass");
   assert.equal(await kind(main, path.join(claude, "plans", "plan.md")), "pass");
   // サブエージェントのワークツリーは、本体のチャットからもワークツリーのチャットからも書ける（本体の中に置かれる）
   assert.equal(await kind(main, path.join(sub, "src/a.ts")), "pass");
@@ -60,13 +58,14 @@ test("書き込み先の守り: 同じリポジトリのほかの作業場所は
   assert.equal((await judgeFileWrite(path.join(main, ".git", "config"), facts(wt))).kind, "deny");
 });
 
-test("書き込み先の守り: それ以外の外（ホームの設定・ほかのプロジェクト・Claude Code の設定）は聞く", async () => {
+test("書き込み先の守り: それ以外の外（ホームの設定・ほかのプロジェクト・Claude Code の設定とメモリ）は聞く", async () => {
   const { main, claude, other, facts } = layout();
   const ask = await judgeFileWrite(path.join(other, "README.md"), facts(main));
   assert.equal(ask.kind, "ask");
   assert.match(ask.kind === "ask" ? ask.title : "", /作業場所の外のファイルに書き込もうとしています/);
   assert.equal((await judgeFileWrite(path.join(claude, "settings.json"), facts(main))).kind, "ask");
-  // メモリのフォルダの外（projects の直下・memory でない階層）は例外にしない
+  // Claude のメモリの置き場も例外にしない（自動のメモリを切っているため、ほかの作業場所の外と同じく聞く）
+  assert.equal((await judgeFileWrite(path.join(claude, "projects", "-Users-x-app", "memory", "a.md"), facts(main))).kind, "ask");
   assert.equal((await judgeFileWrite(path.join(claude, "projects", "-Users-x-app", "abc.jsonl"), facts(main))).kind, "ask");
   assert.equal((await judgeFileWrite(path.join(claude, "projects", "memory"), facts(main))).kind, "ask");
 });

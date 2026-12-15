@@ -358,3 +358,29 @@ test("移行 v16: タスクにいまの回、ステップに回と種類が足�
     db.close();
   }
 });
+
+test("移行 v19: v18 の DB を開くと projects の概要の列（description）が消え、あったプロジェクトは残る（新しい DB でも通る）", () => {
+  const file = path.join(tempDir(), DB_FILE);
+  const v18 = openDb(file, MIGRATIONS.slice(0, 18));
+  v18.prepare("INSERT INTO projects (name, description, repo_path, provider, hue, position) VALUES ('p', '古い概要', '/tmp/p', 'claude', 0, 1)").run();
+  v18.close();
+  const db = openDb(file, MIGRATIONS.slice(0, 19));
+  try {
+    assert.equal((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version, USER_VERSION_BASE + 19);
+    const cols = (db.prepare("PRAGMA table_info(projects)").all() as { name: string }[]).map((c) => c.name);
+    assert.equal(cols.includes("description"), false);
+    assert.deepEqual(
+      db.prepare("SELECT name, repo_path FROM projects").all().map((r) => ({ ...r })),
+      [{ name: "p", repo_path: "/tmp/p" }],
+    );
+  } finally {
+    db.close();
+  }
+  const fresh = openDb(path.join(tempDir(), DB_FILE), MIGRATIONS);
+  try {
+    const cols = (fresh.prepare("PRAGMA table_info(projects)").all() as { name: string }[]).map((c) => c.name);
+    assert.equal(cols.includes("description"), false);
+  } finally {
+    fresh.close();
+  }
+});

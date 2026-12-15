@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import type { ApprovalReply } from "@shared/ai/approvals";
 import { deferred } from "@shared/foundation/testing/async";
-import type { ApiRetryInfo } from "@shared/ai/turnEvents";
+import type { ApiRetryInfo, TodoUpdate } from "@shared/ai/turnEvents";
 import type { McpServerStatus } from "@shared/ai/mcpStatus";
 import { permissionOnlyGate } from "@/features/ai/core/permissionMode";
 import type { ToolEndpoint } from "@/foundation/core/aiTools/host";
@@ -45,6 +45,7 @@ export function recorder(answer: (req: ApprovalRequest) => ApprovalReply = () =>
   const contexts: number[] = [];
   const retries: (ApiRetryInfo | null)[] = [];
   const mcps: McpServerStatus[][] = [];
+  const todos: TodoUpdate[] = [];
   let control: TurnControl | null = null;
   const cb: ProviderCallbacks = {
     emit: (e) => events.push(e),
@@ -59,8 +60,9 @@ export function recorder(answer: (req: ApprovalRequest) => ApprovalReply = () =>
       control = c;
     },
     mcpStatus: (servers) => mcps.push(servers),
+    todos: (update) => todos.push(update),
   };
-  return { cb, events, approvals, streamed, contexts, retries, mcps, control: () => control };
+  return { cb, events, approvals, streamed, contexts, retries, mcps, todos, control: () => control };
 }
 
 /**

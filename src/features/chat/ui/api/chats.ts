@@ -1,3 +1,5 @@
+import type { ChatEventOf } from "@shared/chat/chatEvent";
+import type { TodoResolutionInput } from "@shared/chat/contract";
 import type { Chat, FeedItem, GitHubLink, SearchHit, ChatPatch } from "@shared/chat/types";
 import type { ChatDetail, ChatDetailQuery, ChatEventPage, ChatEventsQuery, ChatTexts, ChatTranscript } from "@shared/chat/detail";
 import type { NewChatBody } from "@shared/chat/send";
@@ -48,4 +50,6 @@ export const chatsApi = {
   setChatGitHub: (chatId: number, link: GitHubLink) => request<Chat>("PUT", `/api/chats/${chatId}/github`, link),
   /** チャットの結び付きを外す */
   clearChatGitHub: (chatId: number) => request<Chat>("DELETE", `/api/chats/${chatId}/github`),
+  /** ToDo に手で印を付ける（できたにする・隠す・戻す。作業中は 409） */
+  resolveTodos: (chatId: number, items: TodoResolutionInput[]) => request<ChatEventOf<"todo_resolution">[]>("POST", `/api/chats/${chatId}/todo-resolutions`, { items }),
 };

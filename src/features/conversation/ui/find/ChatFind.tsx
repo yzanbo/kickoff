@@ -14,7 +14,7 @@ import { conversationKeys } from "@/features/conversation/ui/keys";
 import { useFindOptions } from "@/foundation/ui/hooks/useFindOptions";
 import { FindField, findCountText } from "@/foundation/ui/kit/FindField";
 import { createFindMarks, findTextNodes } from "@/foundation/ui/kit/findMarks";
-import { findMatches } from "./chatFindMatches";
+import { findMatches, hiddenUnboundVisualIds, type ChatFindMatch } from "./chatFindMatches";
 
 /**
  * 見つけた文の印の名前（チャットの画面ごと。CSS.highlights は文書に 1 つなので、同じウィンドウのほかのチャットの検索の印を消さない・上書きしない）。
@@ -84,7 +84,8 @@ export function ChatFind({
   }, [active, earlier, searchTexts]);
   const first = tail[0]?.id ?? Number.MAX_SAFE_INTEGER;
   const searchable = earlier?.length ? [...earlier.filter((e) => e.id < first), ...tail] : tail;
-  const matches = findMatches(searchable, pattern);
+  const hiddenVisualIds = useMemo(() => hiddenUnboundVisualIds(tail), [tail]);
+  const matches = findMatches(searchable, pattern, { hiddenVisualIds });
   // いま選んでいる一致（null = まだ移っていない）
   const [index, setIndex] = useState<number | null>(null);
   // 探す形が変わったときだけ外す（前の形と比べて描いている間に決める。隠したタブを表に戻しても、選んでいた一致を残す）
@@ -106,7 +107,7 @@ export function ChatFind({
   useEffect(() => {
     const el = current && root.current?.querySelector<HTMLElement>(`#ev-${current.eventId}`);
     if (!el) return;
-    const ranges = findRanges(el, pattern);
+    const ranges = findRanges(matchScopeOf(el, current.part), pattern);
     const marks = marksOf(chatId);
     marks.current(ranges[current.nth] ?? ranges[0]);
     return () => marks.current(undefined);
@@ -121,7 +122,7 @@ export function ChatFind({
     void reveal(target.eventId).then(() => {
       const el = root.current?.querySelector<HTMLElement>(`#ev-${target.eventId}`);
       if (!el || !pattern) return;
-      const ranges = findRanges(el, pattern);
+      const ranges = findRanges(matchScopeOf(el, target.part), pattern);
       ((ranges[target.nth] ?? ranges[0])?.startContainer.parentElement ?? el).scrollIntoView({ block: "center" });
     });
   };
@@ -178,8 +179,16 @@ export function ChatFind({
   );
 }
 
-/** 探さない所: ボタンの文・発言の下の行・閉じた開閉（ツールのまとまり・思考）の summary の外 */
-const SKIP = "button, .message-meta, details:not([open]) > :not(summary)";
+/** 探さない所: ボタン（ファイルリンク .file-link は除く）の文・発言の下の行・閉じた開閉の summary の外・コード見出し・図の題名以外の飾りと本体 */
+const SKIP =
+  "button:not(.file-link), .message-meta, details:not([open]) > :not(summary), .code-block-head, .visual-pending, .visual-failed, .visual-note, .visual-unknown-owner, .visual-card-kind, .visual-card-note, .visual-card-title-default, .visual-card > :not(.visual-card-head), [data-no-find]";
+
+/** 図のときは前の文（VisualLead）と題名（.visual-card-title）で nth の数え範囲を分ける */
+function matchScopeOf(el: HTMLElement, part: ChatFindMatch["part"]): HTMLElement {
+  if (part === "lead") return el.querySelector<HTMLElement>(".visual-lead") ?? el;
+  if (part === "title") return el.querySelector<HTMLElement>(".visual-card-title:not(.visual-card-title-default)") ?? el;
+  return el;
+}
 
 /** root の中の、見えている文から pattern に合う所を探す（記録から探す findMatches と同じ照らし合わせ。空白も探す文字なので空白だけのノードも見る） */
 function findRanges(root: HTMLElement, pattern: FindPattern): Range[] {

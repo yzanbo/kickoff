@@ -321,6 +321,9 @@ scripts/  docs/    道具と文書
 | ステータスバー | `StatusBar`・`statusBarItems`・`statusBarMode` | ウィンドウのいちばん下の、設定・接続・ブランチ・使用状況などの行 |
 | 系譜の行 | `LineageRow` | 右の欄・別ウィンドウの子チャットの上の、親までの道筋と「親チャットに渡す」の行 |
 | 絞り込みの欄 | `TableFilterField` | DB のテーブルのデータの上の、条件を書く所 |
+| できなかった / 取りやめ | `TodoStatus`・`TODO_STATUS_LABELS` | AI が進められなかった項目（片付くまで持ち越す）/ やらない項目（数から外す） |
+| 手で（バッジ） | `TodoItem`・`todo_resolution` | 利用者が手で「できたにする」を付けた印 |
+| 直すよう頼む / できたにする / 戻す | `askToFixPrompt`・`resolveTodos` | できなかった項目を入力欄へ写す / 手で完了にする / 元へ戻す |
 
 ## 6. 決めたこと
 

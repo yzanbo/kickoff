@@ -52,15 +52,18 @@ export function isInsideAnyLoose(dirs: readonly string[], target: string): boole
   return dirs.some((dir) => pathAndReal(dir).some((root) => targets.some((t) => isInside(root, t))));
 }
 
-/** シンボリックリンクを解決した実体のパス（まだ存在しないファイルは、存在する親から組み立てる） */
+/** シンボリックリンクを解決した実体のパス（ない・読めない場所は、たどれる親から組み立てる） */
 export function realPathLoose(p: string): string {
   let current = path.resolve(p);
   const rest: string[] = [];
-  while (!fs.existsSync(current)) {
-    const parent = path.dirname(current);
-    if (parent === current) break;
-    rest.unshift(path.basename(current));
-    current = parent;
+  for (;;) {
+    try {
+      return path.join(fs.realpathSync(current), ...rest);
+    } catch {
+      const parent = path.dirname(current);
+      if (parent === current) return path.join(current, ...rest);
+      rest.unshift(path.basename(current));
+      current = parent;
+    }
   }
-  return path.join(fs.realpathSync(current), ...rest);
 }

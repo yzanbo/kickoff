@@ -291,8 +291,8 @@ test("分岐は thread/fork（ターンの ID まで）、手で圧縮は thread
   server.handle("thread/fork", () => ({ thread: { id: "thr-fork" }, model: "gpt-fake" }));
   const provider = new CodexProvider({ spawn: server.spawn });
   assert.equal(await provider.fork("thr-1", "turn-3", "/w"), "thr-fork");
-  // 新しいスレッドも作業場所の設定を読むので、作業と同じく作業フォルダの信頼を伝える
-  assert.deepEqual(server.requests.find((r) => r.method === "thread/fork")!.params, { threadId: "thr-1", lastTurnId: "turn-3", cwd: "/w", excludeTurns: true, config: { projects: { "/w": { trust_level: "trusted" } } } });
+  // 新しいスレッドも作業場所の設定を読むので、作業と同じく作業フォルダの信頼と計画ツールの有効化を伝える
+  assert.deepEqual(server.requests.find((r) => r.method === "thread/fork")!.params, { threadId: "thr-1", lastTurnId: "turn-3", cwd: "/w", excludeTurns: true, config: { projects: { "/w": { trust_level: "trusted" } }, "tools.update_plan.enabled": true } });
   // 止める MCP は、リポジトリの表を写して止める（作業と同じ）
   const repo = tempDir();
   fs.mkdirSync(path.join(repo, ".codex"));
@@ -372,4 +372,19 @@ test("深さとファストモード: 開いたスレッドのモデルが持つ
   // 速さの区分のないモデルにはファストモードを送らない。一覧が読めなければ深さはそのまま・ファストモードは送らない
   assert.deepEqual(await runWith({ effort: "high", fastMode: true }, model(["low", "high"], [])), ["high", "default", "high"]);
   assert.deepEqual(await runWith({ effort: "ultra", fastMode: true }, null), ["ultra", "default", "ultra"]);
+});
+
+test("計画の更新（turn/plan/updated）: メインの計画だけを共通の形にして cb.todos へ渡し、ツールの行には出さない", async () => {
+  const server = fakeCodexServer();
+  onTurn(server, (s) => {
+    s.notify("turn/plan/updated", { threadId: "thr-1", turnId: "turn-1", explanation: "方針", plan: [{ step: "読む", status: "completed" }, { step: "書く", status: "inProgress" }] });
+    s.notify("turn/plan/updated", { threadId: "thr-sub", turnId: "turn-1", plan: [{ step: "子", status: "pending" }] });
+    complete(s);
+  });
+  const rec = recorder();
+  await new CodexProvider({ spawn: server.spawn }).run(params(), rec.cb, new AbortController().signal);
+  assert.deepEqual(rec.todos, [
+    { session_id: "thr-1", explanation: "方針", merge: false, items: [{ id: null, content: "読む", status: "completed" }, { id: null, content: "書く", status: "in_progress" }] },
+  ]);
+  assert.equal(rec.events.some((e) => e.type === "tool_use"), false);
 });

@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { testStore } from "@/app/core/testing/testStore";
+import { AI_SHOW_VISUAL_TOOL } from "@shared/chat/indexedTools";
+import { visualIdLine } from "@shared/chat/visualEvent";
 import { makeAttachment } from "@shared/chat/testing";
+import { indexCacheOf } from "../chatIndexCache";
 
 /** 記録を足したチャット（ほかのチャットの記録も混ぜる） */
 function seeded() {
@@ -42,6 +45,16 @@ test("list: 範囲・種類・ID・件数・向き・サブエージェントを
   assert.deepEqual(e.before(chat.id, ids[5], 2), e.list(chat.id, { from: ids[3], to: ids[5] }));
   assert.deepEqual(e.before(chat.id, null, 2), e.list(chat.id, { after: ids[5] }));
   assert.deepEqual(idsOf(e.mainTexts(chat.id, ids[6])), [0, 4]);
+  // mainTexts はメインの visual(show / update) も code を空にして返し、error と parent 付きは除外する
+  const vShow = e.add(chat.id, { type: "visual", action: "show", visual_id: "v-11111111", kind: "svg", code: "<svg>big</svg>", lead: "前文", title: "題" });
+  const vUpd = e.add(chat.id, { type: "visual", action: "update", visual_id: "v-11111111", code: "<svg>big2</svg>", title: "題改", title_changed: true });
+  e.add(chat.id, { type: "visual", action: "error", tool: "show", error: "失敗", code: "<svg>err</svg>" });
+  e.add(chat.id, { type: "visual", action: "show", visual_id: "v-22222222", kind: "svg", code: "<svg/>", lead: "サブ", parent: "t0" });
+  const afterTexts = e.mainTexts(chat.id, Number.MAX_SAFE_INTEGER);
+  assert.deepEqual(afterTexts.filter((x) => x.type === "visual").map((x) => [x.id, x.type === "visual" && "code" in x.data ? x.data.code : undefined]), [
+    [vShow.id, ""],
+    [vUpd.id, ""],
+  ]);
   assert.deepEqual(e.workplaceMoves(chat.id), []);
 });
 
@@ -60,8 +73,6 @@ test("latestId・exists・latestResult: 種類・メインの返答・範囲で�
   assert.equal(e.exists(chat.id, { id: ids[2] }), true);
   assert.equal(e.exists(chat.id, { id: ids[7] + 1 }), false);
   assert.equal(e.exists(chat.id, { from: ids[7] + 1 }), false);
-  assert.equal(e.exists(chat.id, { toolResultContains: "visual: v1" }), true);
-  assert.equal(e.exists(chat.id, { toolResultContains: "visual: v2" }), false);
   assert.equal(e.latestResult(chat.id)?.id, ids[7]);
   assert.equal(e.latestResult(chat.id, { withSession: true })?.id, ids[5]);
   assert.equal(e.latestResult(chat.id, { before: ids[5] }), null);
@@ -116,4 +127,44 @@ test("pendingTranscriptHandoff: 記録で引き継ぐ文（作業場所を移し
   assert.equal(store.events.pendingTranscriptHandoff(chat.id), "記録 5");
   store.events.add(chat.id, { type: "result", status: "completed", session_id: "s3" });
   assert.equal(store.events.pendingTranscriptHandoff(chat.id), null);
+});
+
+test("setParent: parent が空の記録だけを更新し、索引キャッシュの破棄と結果返却を行う", () => {
+  const store = testStore();
+  const project = store.projects.create({ name: "p", repo_path: "/tmp/p", provider: "claude" });
+  const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "c", status: "running" });
+  const vis = store.events.add(chat.id, { type: "visual", action: "show", visual_id: "v-11111111", kind: "svg", code: "<svg/>", lead: "図" });
+  const tail = store.events.add(chat.id, { type: "result", status: "completed" });
+  const cache = indexCacheOf(store);
+  const noCtx = { approvalCallIds: [], backgroundCallIds: [] };
+  const before = cache.index(chat.id, tail.id + 1, noCtx);
+  assert.equal(before[0].type === "visual" ? before[0].data.parent : undefined, undefined);
+
+  const updated = store.events.setParent(chat.id, vis.id, "visual", "agent-1");
+  assert.equal(updated?.type === "visual" ? updated.data.parent : undefined, "agent-1");
+  assert.equal(store.events.setParent(chat.id, vis.id, "visual", "agent-2"), null, "すでに parent がある記録は上書きしない");
+  const after = cache.index(chat.id, tail.id + 1, noCtx);
+  assert.equal(after[0].type === "visual" ? after[0].data.parent : undefined, "agent-1");
+});
+
+test("conversation: visual と過去図ツールは code を省いて返し、過去図に対応するメインの tool_result だけを ID 順に統合する", () => {
+  const store = testStore();
+  const project = store.projects.create({ name: "p", repo_path: "/tmp/p", provider: "claude" });
+  const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "conv", status: "completed" });
+  store.events.add(chat.id, { type: "user", text: "描いて", message_uuid: "u1" });
+  store.events.add(chat.id, { type: "tool_use", id: "read1", name: "Read", input: { file_path: "/tmp/a.ts" } });
+  store.events.add(chat.id, { type: "tool_result", tool_use_id: "read1", content: "通常結果", is_error: false });
+  store.events.add(chat.id, { type: "tool_use", id: "oldv", name: AI_SHOW_VISUAL_TOOL, input: { kind: "svg", code: "<svg>BIG</svg>", lead: "旧", title: "旧題" } });
+  store.events.add(chat.id, { type: "tool_result", tool_use_id: "oldv", content: visualIdLine("v-aaaaaaaa"), is_error: false });
+  store.events.add(chat.id, { type: "visual", action: "show", visual_id: "v-bbbbbbbb", kind: "svg", code: "<svg>BIG2</svg>", lead: "新", title: "新題" });
+
+  const conv = store.events.conversation(chat.id);
+  const readUse = conv.find((e) => e.type === "tool_use" && e.data.id === "read1");
+  assert.deepEqual(readUse?.type === "tool_use" ? readUse.data.input : undefined, {});
+  const oldUse = conv.find((e) => e.type === "tool_use" && e.data.id === "oldv");
+  assert.deepEqual(oldUse?.type === "tool_use" ? oldUse.data.input : undefined, { kind: "svg", lead: "旧", title: "旧題" });
+  const vis = conv.find((e) => e.type === "visual");
+  assert.equal(vis?.type === "visual" && "code" in vis.data ? vis.data.code : undefined, "");
+  assert.equal(conv.some((e) => e.type === "tool_result" && e.data.tool_use_id === "read1"), false);
+  assert.equal(conv.some((e) => e.type === "tool_result" && e.data.tool_use_id === "oldv"), true);
 });

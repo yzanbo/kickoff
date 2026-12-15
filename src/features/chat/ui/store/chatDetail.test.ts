@@ -8,7 +8,7 @@ import type { BusEvent } from "@shared/foundation/contract";
 import { busEvent } from "@shared/foundation/testing/data";
 import { makeChat, makeChatLive, makeEvent } from "@shared/chat/testing";
 import { chatAfter, detailFromIncrement, detailFromSnapshot, EMPTY_DETAIL, reduceChatDetail, type ChatDetailState } from "./chatDetail";
-import { EMPTY_RANGE } from "./chatLog";
+import { EMPTY_RANGE, type LogRange } from "./chatLog";
 
 const chat = (id: number, status: Chat["status"] = "running") => makeChat(id, { status });
 const ev = (id: number, chatId = 1) => makeEvent(id, "text", { text: `#${id}` }, { chat_id: chatId });
@@ -74,4 +74,83 @@ test("chatAfter: 詳細の応答のチャットに、読み込みの最中に届
   const missed: BusEvent[] = [{ type: "chat", chat: chat(1, "completed") }, { type: "chat", chat: chat(2, "failed") }];
   assert.equal(chatAfter(chat(1), missed, 1).status, "completed");
   assert.equal(chatAfter(chat(1), [], 1).status, "running");
+});
+
+test("reduceChatDetail: 同じ ID でも data が変わっていれば差し替え（parent 事後確定）、同じ中身なら状態を変えない", () => {
+  const vTail = makeEvent(3, "visual", { action: "show", visual_id: "v-11111111", kind: "svg", code: "<svg/>", lead: "説明" });
+  const vIndex = makeEvent(1, "visual", { action: "show", visual_id: "v-22222222", kind: "svg", code: "<svg/>", lead: "索引" });
+  const vFocus = makeEvent(2, "visual", { action: "show", visual_id: "v-33333333", kind: "svg", code: "<svg/>", lead: "途中" });
+  const range: LogRange = {
+    ...EMPTY_RANGE,
+    tailStart: 3,
+    index: [vIndex],
+    focus: { events: [vFocus], hasEarlier: false },
+    scopes: [vIndex],
+  };
+  const base: ChatDetailState = { events: [vTail], range, live: EMPTY_DETAIL.live };
+
+  // 同一 data の再配信は無視して参照を保つ
+  assert.equal(run(base, added(makeEvent(3, "visual", { action: "show", visual_id: "v-11111111", kind: "svg", code: "<svg/>", lead: "説明" }))), base);
+
+  // parent が後から付いた場合は同 ID を差し替える
+  const tailWithParent = makeEvent(3, "visual", { action: "show", visual_id: "v-11111111", kind: "svg", code: "<svg/>", lead: "説明", parent: "agent-1" });
+  const afterTail = run(base, added(tailWithParent));
+  assert.deepEqual(ids(afterTail), [3]);
+  assert.equal(afterTail.events[0].type === "visual" && afterTail.events[0].data.parent, "agent-1");
+
+  // range 側（index・scopes・focus）にある同 ID の更新でも末尾に重複追加せず range 側を更新する
+  const idxWithParent = makeEvent(1, "visual", { action: "show", visual_id: "v-22222222", kind: "svg", code: "<svg/>", lead: "索引", parent: "agent-2" });
+  const afterIndex = run(afterTail, added(idxWithParent));
+  assert.deepEqual(ids(afterIndex), [3]);
+  assert.equal(afterIndex.range.index[0].type === "visual" && afterIndex.range.index[0].data.parent, "agent-2");
+  assert.equal(afterIndex.range.scopes[0].type === "visual" && afterIndex.range.scopes[0].data.parent, "agent-2");
+
+  const focusWithParent = makeEvent(2, "visual", { action: "show", visual_id: "v-33333333", kind: "svg", code: "<svg/>", lead: "途中", parent: "agent-3" });
+  const afterFocus = run(afterIndex, added(focusWithParent));
+  assert.deepEqual(ids(afterFocus), [3]);
+  assert.equal(afterFocus.range.focus?.events[0].type === "visual" && afterFocus.range.focus.events[0].data.parent, "agent-3");
+});
+
+test("detailFromIncrement: 再接続の ?after= で既存 ID の parent 更新が返ったとき tail と range を差し替えつつ、未変更なら参照を保つ", () => {
+  const vTail = makeEvent(10, "visual", { action: "show", visual_id: "v-tail1111", kind: "svg", code: "<svg/>", lead: "末尾" });
+  const vFocus = makeEvent(5, "visual", { action: "show", visual_id: "v-focus111", kind: "svg", code: "<svg/>", lead: "途中" });
+  const baseRange: LogRange = {
+    ...EMPTY_RANGE,
+    tailStart: 10,
+    index: [vFocus],
+    focus: { events: [vFocus], hasEarlier: false },
+    scopes: [vFocus],
+  };
+  const prev: ChatDetailState = { events: [vTail], range: baseRange, live: live(true) };
+
+  const unchanged = detailFromIncrement(
+    { chat: chat(1), events: [vTail], approvals: [], live: live(true), has_earlier: false, after_missing: false, streaming_text: null, streaming_length: 0 },
+    [],
+    1,
+    prev,
+  );
+  assert.equal(unchanged.events, prev.events);
+  assert.equal(unchanged.range, prev.range);
+
+  const reparentedTail = makeEvent(10, "visual", { action: "show", visual_id: "v-tail1111", kind: "svg", code: "<svg/>", lead: "末尾", parent: "agent-1" });
+  const reparentedFocus = makeEvent(5, "visual", { action: "show", visual_id: "v-focus111", kind: "svg", code: "<svg/>", lead: "途中", parent: "agent-2" });
+  const next = detailFromIncrement(
+    {
+      chat: chat(1),
+      events: [reparentedTail, ev(11)],
+      approvals: [],
+      live: live(true),
+      has_earlier: false,
+      after_missing: false,
+      streaming_text: null,
+      streaming_length: 0,
+    },
+    [added(reparentedFocus)],
+    1,
+    prev,
+  );
+  assert.deepEqual(ids(next), [10, 11]);
+  assert.equal(next.events[0].type === "visual" && next.events[0].data.parent, "agent-1");
+  assert.equal(next.range.focus?.events[0].type === "visual" && next.range.focus.events[0].data.parent, "agent-2");
+  assert.equal(next.range.scopes[0].type === "visual" && next.range.scopes[0].data.parent, "agent-2");
 });

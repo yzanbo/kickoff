@@ -69,11 +69,13 @@ export function createPermissionHandler(deps: PermissionDeps): (req: PermissionR
       }
       case "mcp":
         return mcp(deps, req);
-      // Web（承認なしで許している）・Copilot のメモリー・ランタイムのフックは通す
+      // Web（承認なしで許している）・ランタイムのフックは通す
       case "url":
-      case "memory":
       case "hook":
         return { kind: "approve-once" };
+      case "memory":
+        // Kickoff のチャットでは AI 自身のメモリを使わせない（覚えてほしいことは人が AGENTS.md に書く）
+        return { kind: "reject", feedback: "［Kickoff］Copilot 自身のメモリは Kickoff のチャットでは使えません" };
       default:
         // Kickoff が持たないもの（拡張の管理・独自のツールなど）は断る
         return { kind: "reject", feedback: `［Kickoff］${req.kind} は Kickoff のチャットでは使えません` };

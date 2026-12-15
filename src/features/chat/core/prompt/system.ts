@@ -24,7 +24,7 @@ const PROJECT_FOLDER_WORDS = [
  */
 export function projectSection(project: Project, workdir = project.repo_path, editScopeEnabled?: boolean, commonChat: CommonChatInfo | null = null): PromptSection {
   // 共通（共通のチャット・共通のノートのチャット）は、利用者から見てどのプロジェクトにも属さないので「プロジェクトフォルダ」と呼ばない
-  if (isCommonProject(project)) return commonChat ? commonChatSection(project, workdir, commonChat) : commonNoteChatSection(workdir);
+  if (isCommonProject(project)) return commonChat ? commonChatSection(workdir, commonChat) : commonNoteChatSection(workdir);
   const lines = [
     `あなたはローカルの開発アプリ「Kickoff」から起動されたエージェントです。ユーザーへの返答は日本語で書いてください。`,
     ``,
@@ -37,8 +37,6 @@ export function projectSection(project: Project, workdir = project.repo_path, ed
     // 利用者は会話の途中でプロジェクトフォルダ・作業フォルダ（本体 / ワークツリー）・ノートフォルダを変えられる。この指示は送るたびに作り直すので、ここがいまの場所
     `- プロジェクトフォルダ・作業フォルダ・ノートフォルダは、利用者が会話の途中で変えることがあります。ここに書いた場所がいまの場所です。前の会話に出てきたパスと違っていたら、こちらを使ってください。`,
   ];
-  const description = project.description?.trim();
-  if (description) lines.push(`- 概要:\n${indent(description)}`);
   return { order: 100, heading: `# Kickoff からの指示`, lines };
 }
 
@@ -68,7 +66,7 @@ function commonNoteChatSection(workdir: string): PromptSection {
  * 利用者のプロジェクトの名前だけを伝える（名前を知らないと「〇〇のあれ」をプロジェクトのことだと気づけない）。
  * ほかのプロジェクトのコードは書かせない（砂場の書ける場所に入れない。書き込みはツールを通して利用者に聞く）
  */
-function commonChatSection(project: Project, workdir: string, { projectNames }: CommonChatInfo): PromptSection {
+function commonChatSection(workdir: string, { projectNames }: CommonChatInfo): PromptSection {
   const lines = [
     `あなたはローカルの開発アプリ「Kickoff」から起動されたエージェントです。ユーザーへの返答は日本語で書いてください。`,
     ``,
@@ -76,10 +74,6 @@ function commonChatSection(project: Project, workdir: string, { projectNames }: 
     `- このチャットは「共通のチャット」です。利用者のどのプロジェクトにも属さない、調べもの・相談のためのチャットです。`,
     `- 作業フォルダ: ${workdir}（利用者の画面には出ない、共通のチャットの作業用のフォルダです。作業用のファイルはここに置いてください）`,
     `- 作業フォルダ・共通のノートのフォルダは、利用者が会話の途中で変えることがあります。ここに書いた場所がいまの場所です。前の会話に出てきたパスと違っていたら、こちらを使ってください。`,
-  ];
-  const description = project.description?.trim();
-  if (description) lines.push(`- 概要（利用者が共通のチャットでいつも守ってほしいこと）:\n${indent(description)}`);
-  lines.push(
     ``,
     `## 利用者のプロジェクト`,
     projectNames.length > 0
@@ -87,7 +81,7 @@ function commonChatSection(project: Project, workdir: string, { projectNames }: 
       : `- 利用者のプロジェクトは、いまはありません。`,
     `- 会話にプロジェクトの名前が出たら（大文字・小文字、略し方、日本語と英語の言い換えの違いだけでも）、そのプロジェクトのことです。そのプロジェクトのチャットは kickoff_chat の list_project_chats・read_chat に project を渡して読めます。`,
     `- ほかのプロジェクトへの書き込みは、kickoff_chat のツールを通してください（チャットを作って頼む = create_chat の project・チャットの名前 / 固定 / グループを変える = update_chat・ノートを書く = write_project_note・ノートを動かす = move_note の project / to_project。利用者の設定によっては承認を聞きます）。プロジェクトのフォルダ（コード）とノートのフォルダは直接書き換えられません（Write・Edit は断られます）。コードを変えたいときは、そのプロジェクトにチャットを作って頼んでください。`,
-  );
+  ];
   return { order: 100, heading: `# Kickoff からの指示`, lines };
 }
 
@@ -167,11 +161,4 @@ export function referenceSection(project: Project): PromptSection | null {
 /** 参照資料の呼び名（パスの最後の名前。末尾の / は除く） */
 function referenceName(path: string): string {
   return path.replace(/\/+$/, "").split("/").pop() || path;
-}
-
-function indent(text: string): string {
-  return text
-    .split("\n")
-    .map((l) => `  ${l}`)
-    .join("\n");
 }

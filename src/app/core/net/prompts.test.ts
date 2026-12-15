@@ -20,7 +20,7 @@ const COMMON_ID = 999;
 /** すぐ終わる台本 */
 const done = async () => ({ status: "completed" as const, sessionId: "s", turns: 1 });
 
-// 本物の起動と同じく kickoff-trash・Bash の砂場・ノートのフォルダがあり、プロジェクトに概要と参照資料があるチャット
+// 本物の起動と同じく kickoff-trash・Bash の砂場・ノートのフォルダがあり、プロジェクトに参照資料があるチャット
 test("AI への指示の文の記録: plain", async () => {
   const tmp = tempDir({ real: true });
   fs.mkdirSync(path.join(tmp, "spec"));
@@ -33,7 +33,6 @@ test("AI への指示の文の記録: plain", async () => {
     contributors: [visualTurnParts(), noteTurnParts({ dirOf: (p) => path.join(tmp, p.id === COMMON_ID ? "_common" : "ノート"), peekDirsOf: (list) => list.map((p) => path.join(tmp, "ノート", String(p.id))), projects: () => [], commonProject: () => makeProject(COMMON_ID, { kind: "common" }), hiddenDirs: () => [path.join(tmp, "_ai-hidden")], publish: () => {} })],
   });
   store.projects.update(project.id, {
-    description: "概要の 1 行目\n2 行目",
     reference_paths: [
       { path: path.join(tmp, "spec"), kind: "folder" },
       { path: path.join(tmp, "design.png"), kind: "file" },

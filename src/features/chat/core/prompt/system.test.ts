@@ -19,7 +19,7 @@ function buildSystemPrompt(p: Project, workdir = p.repo_path, opts: { trash?: bo
 
 function project(references: { path: string; kind: "folder" | "file" }[] = []) {
   const store = testStore();
-  const p = store.projects.create({ name: "a", description: "ノートアプリ", repo_path: "/tmp/a", provider: "claude" });
+  const p = store.projects.create({ name: "a", repo_path: "/tmp/a", provider: "claude" });
   return store.projects.update(p.id, { reference_paths: references });
 }
 
@@ -27,7 +27,7 @@ test("指示はセクション・タスク・成果物に触れず、プロジ�
   const prompt = buildSystemPrompt(project([{ path: "/tmp/spec", kind: "folder" }]));
   assert.ok(prompt.includes("日本語"));
   assert.ok(prompt.includes("- 名前: a"));
-  assert.ok(prompt.includes("ノートアプリ"));
+  assert.ok(!prompt.includes("概要"));
   assert.ok(prompt.includes("- 「spec」: `/tmp/spec/`（フォルダ）"));
   for (const word of ["セクション", "タスク", "成果物", "mcp__kickoff__", "テストコマンド", "デプロイ", "コミット"]) {
     assert.ok(!prompt.includes(word), word);

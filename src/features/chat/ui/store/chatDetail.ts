@@ -67,18 +67,56 @@ export function detailChatIdOf(event: BusEvent): number | null {
   }
 }
 
+/** 並びの中に同じ ID の記録があり、data が変わっていれば差し替えた並びを返す（見つからなければ null、変わっていなければ同じ配列） */
+function replaceUpdatedEvent(list: readonly ChatEvent[], incoming: ChatEvent): ChatEvent[] | null {
+  const index = list.findIndex((x) => x.id === incoming.id);
+  if (index < 0) return null;
+  if (JSON.stringify(list[index].data) === JSON.stringify(incoming.data)) return list as ChatEvent[];
+  const next = list.slice();
+  next[index] = incoming;
+  return next;
+}
+
+/** 読んだ範囲（索引・フォーカス・サブエージェント）の中で同じ ID の記録があれば更新する（見つかったかと更新後の範囲） */
+function replaceEventInRange(range: LogRange, incoming: ChatEvent): { found: boolean; range: LogRange } {
+  const indexNext = replaceUpdatedEvent(range.index, incoming);
+  const focusNext = range.focus ? replaceUpdatedEvent(range.focus.events, incoming) : null;
+  const scopesNext = replaceUpdatedEvent(range.scopes, incoming);
+  const found = indexNext !== null || focusNext !== null || scopesNext !== null;
+  const indexChanged = indexNext !== null && indexNext !== range.index;
+  const focusChanged = focusNext !== null && focusNext !== range.focus?.events;
+  const scopesChanged = scopesNext !== null && scopesNext !== range.scopes;
+  if (!indexChanged && !focusChanged && !scopesChanged) return { found, range };
+  return {
+    found,
+    range: {
+      ...range,
+      ...(indexChanged ? { index: indexNext! } : {}),
+      ...(focusChanged && range.focus ? { focus: { ...range.focus, events: focusNext! } } : {}),
+      ...(scopesChanged ? { scopes: scopesNext! } : {}),
+    },
+  };
+}
+
 /**
  * 知らせで中身を直す（このチャットのものでなければ、そのまま返す）。同じ知らせを 2 回当てても同じになる
- * （記録は ID で重ねない）ので、読み込みの最中に届いた知らせを、届いた中身にもう一度当てられる
+ * （記録は ID で重ねない。ただし parent の事後確定などで data が変わったときは同じ ID でも更新する）ので、
+ * 読み込みの最中に届いた知らせを、届いた中身にもう一度当てられる
  */
 export function reduceChatDetail(state: ChatDetailState, event: BusEvent, chatId: number): ChatDetailState {
   if (detailChatIdOf(event) !== chatId) return state;
   switch (event.type) {
     case "chat_event": {
-      // 記録は ID の順に届く。いちばん新しいものより前の ID なら、もう持っているかを確かめる
-      const last = state.events.at(-1);
-      if (last && event.event.id <= last.id && state.events.some((x) => x.id === event.event.id)) return state;
-      return { ...state, events: [...state.events, event.event] };
+      const incoming = event.event;
+      const tailNext = replaceUpdatedEvent(state.events, incoming);
+      const inRange = replaceEventInRange(state.range, incoming);
+      if (tailNext !== null || inRange.found) {
+        const tailChanged = tailNext !== null && tailNext !== state.events;
+        const rangeChanged = inRange.range !== state.range;
+        if (!tailChanged && !rangeChanged) return state;
+        return { ...state, ...(tailChanged ? { events: tailNext! } : {}), range: inRange.range };
+      }
+      return { ...state, events: [...state.events, incoming] };
     }
     case "chat_events_deleted": {
       // 巻き戻した: その発言から後ろを画面の記録からも消す（末尾より前で消したときは、店が読み直す）
@@ -108,14 +146,31 @@ export function detailFromSnapshot(snapshot: ChatDetail, replay: readonly BusEve
 }
 
 /**
- * つなぎ直したときの取り直し（GET /api/chats/:id?after=<持っている最後の記録>）を、持っている記録の後ろに足す。
+ * つなぎ直したときの取り直し（GET /api/chats/:id?after=<持っている最後の記録>）を、持っている記録の後ろに足し、
+ * 切断中に parent が後付けされた既存記録も差し替える（末尾の前に読んだ索引・途中・サブエージェント中も同じ）。
  * 記録のほか（チャット・作業中の様子）は読んだもので置き換え、読み込みの最中に届いた知らせは当て直す
  */
 export function detailFromIncrement(snapshot: ChatDetail, replay: readonly BusEvent[], chatId: number, prev: ChatDetailState): ChatDetailState {
   const last = prev.events.at(-1)?.id ?? 0;
-  const next = detailFromSnapshot({ ...snapshot, events: [...prev.events, ...snapshot.events.filter((e) => e.id > last)] }, replay, chatId, prev);
-  // 末尾の前に読んだもの（索引など）はそのまま（after で読んだ詳細は索引を返さない）
-  return { ...next, range: prev.range };
+  let events = prev.events;
+  let range = prev.range;
+  const appended: ChatEvent[] = [];
+  for (const e of snapshot.events) {
+    if (e.id > last) {
+      appended.push(e);
+      continue;
+    }
+    const nextEvents = replaceUpdatedEvent(events, e);
+    if (nextEvents !== null) events = nextEvents;
+    const inRange = replaceEventInRange(range, e);
+    if (inRange.range !== range) range = inRange.range;
+  }
+  const base: ChatDetailState = {
+    events: appended.length === 0 ? events : [...events, ...appended],
+    range,
+    live: keepUnchanged(prev.live, snapshot.live),
+  };
+  return replay.reduce((state, event) => reduceChatDetail(state, event, chatId), base);
 }
 
 /** 詳細の応答のチャットに、読み込みの最中に届いたそのチャットの知らせを当て直したもの（行き違って古いチャットで上書きしない） */

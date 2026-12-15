@@ -4,7 +4,7 @@ import type { PaletteNames } from "@shared/palette/names";
 import { usableSettings } from "@shared/settings/settingsNames";
 import { AI_SEARCH_LIMIT, aiSearchText, findSettings, findView, hitCandidates, nameCandidates, rankCandidates, usableViews, type AiSearchCandidate } from "./aiSearch";
 
-/** 画面 3 つ（ゴミ箱だけ共通にも出す）と、アプリの節 1 つ・プロジェクトの節 2 つ（基本情報だけ共通にも出す）とその欄 */
+/** 画面 3 つ（ゴミ箱だけ共通にも出す）と、アプリの節 1 つ・プロジェクトの節 2 つ（参照資料だけ共通にも出す）とその欄 */
 const names: PaletteNames = {
   views: [
     { id: "files", label: "ファイル", words: ["ふぁいる", "files"] },
@@ -13,13 +13,13 @@ const names: PaletteNames = {
   ],
   sections: [
     { scope: "app", id: "display", label: "表示", words: ["ひょうじ", "display"] },
-    { scope: "project", id: "basic", label: "基本情報", words: ["きほんじょうほう", "basic"], common: true },
+    { scope: "project", id: "refs", label: "参照資料", words: ["さんしょうしりょう", "refs"], common: true },
     { scope: "project", id: "github", label: "GitHub", words: ["ぎっとはぶ"] },
   ],
   items: [
     { scope: "app", section: "display", id: "settings.theme", label: "テーマ", words: ["teema", "theme", "ダーク"] },
-    { scope: "project", section: "basic", id: "projects.description", label: "概要", words: ["がいよう", "description"], common: true },
-    { scope: "project", section: "basic", id: "projects.name", label: "名前", words: ["なまえ", "name"] },
+    { scope: "project", section: "refs", id: "projects.addReference", label: "フォルダ・ファイルを追加", words: ["ついか", "add reference"], common: true },
+    { scope: "project", section: "refs", id: "projects.refNote", label: "補足", words: ["ほそく", "note"] },
     { scope: "project", section: "github", id: "github.account", label: "アカウント", words: ["account"], common: true },
   ],
 };
@@ -35,7 +35,7 @@ test("usableViews・nameCandidates: 共通のチャットは共通にも出す�
   // GitHub の節は共通に出さないので、common を付けた欄でも出さない
   assert.deepEqual(
     labels(nameCandidates(names, true)),
-    ["ゴミ箱", "表示", "基本情報", "テーマ", "概要"],
+    ["ゴミ箱", "表示", "参照資料", "テーマ", "フォルダ・ファイルを追加"],
   );
   assert.equal(nameCandidates(names, false).length, 3 + 3 + 4);
 });
@@ -47,9 +47,9 @@ test("nameCandidates・rankCandidates: 読み・英語・ひらがなでも当�
   assert.deepEqual(theme[0].open, { tool: "open_settings", id: "app:display/settings.theme" });
   assert.equal(theme[0].hint, "設定の「表示」");
   assert.deepEqual(rankCandidates("container", all)[0].open, { tool: "open_tool_view", view: "docker" });
-  assert.deepEqual(rankCandidates("基本情報", all)[0].open, { tool: "open_settings", id: "project:basic" });
+  assert.deepEqual(rankCandidates("参照資料", all)[0].open, { tool: "open_settings", id: "project:refs" });
   // 共通のチャットは、プロジェクトの設定を「共通の設定」と書く
-  assert.equal(rankCandidates("がいよう", nameCandidates(names, true))[0].hint, "共通の設定の「基本情報」");
+  assert.equal(rankCandidates("ついか", nameCandidates(names, true))[0].hint, "共通の設定の「参照資料」");
   // 名前がぴったりのものは、飛び飛びで当たるものより先（並びは合い方だけ）
   const hits = hitCandidates("コンテナ", "docker", [
     { label: "web", words: ["database"], hint: "Docker", item: "web" },
@@ -98,7 +98,7 @@ test("findSettings: id で節・欄を引く。名前は、ぴったりのもの
   assert.deepEqual(findSettings(names, "app:display/settings.theme"), { section: names.sections[0], item: names.items[0] });
   assert.deepEqual(findSettings(names, "テーマ"), { section: names.sections[0], item: names.items[0] });
   assert.deepEqual(findSettings(names, "github"), { section: names.sections[2], item: null });
-  assert.throws(() => findSettings(names, "app:display/projects.name"), /設定「app:display\/projects.name」はありません（search_kickoff で探した id をそのまま渡す）/);
+  assert.throws(() => findSettings(names, "app:display/projects.refNote"), /設定「app:display\/projects.refNote」はありません（search_kickoff で探した id をそのまま渡す）/);
   assert.throws(() => findSettings(names, "project:nope"), /設定「project:nope」はありません/);
   // 共通のチャットで使えない節は、使える束から引くので「ない」
   assert.throws(() => findSettings(usableSettings(names, true), "project:github"), /設定「project:github」はありません/);

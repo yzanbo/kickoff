@@ -4,6 +4,7 @@ import { swapContributions } from "@/foundation/ui/points";
 import type { SubagentEntry } from "@shared/chat/subagents";
 import { relayMessage } from "@shared/chat/prompts";
 import { eventSequence, makeSubagent } from "@shared/chat/testing";
+import { SHOW_VISUAL_RESULT_MARK, visualIdLine } from "@shared/chat/visualEvent";
 import { collectSubagents } from "@shared/chat/subagents";
 import type { ChatEvent } from "@shared/chat/chatEvent";
 import { activityRows, agentScope, agentTargetOf, filterActivity, focusedRowIndexes, type ActivityRow } from "./activityRows";
@@ -207,4 +208,31 @@ test("activityRows: 500 件ほどの記録（サブエージェント 25 件）�
   const rows = activityRows(events, tree, false);
   assert.equal(rows.length, 77);
   for (let a = 0; a < 25; a++) assert.deepEqual(rows.filter((r) => r.agent === `agent${a}`).map((r) => r.kind), ["tools", "end"]);
+});
+
+test("activityRows: コア記録の図（未知ラッパー置換・末尾フォールバック・描き直し・失敗・サブエージェント）を行にでき、call なしでも落ちない", () => {
+  const ev = eventSequence();
+  const events = [
+    ev("user", { text: "描いて" }, { created_at: at(0) }),
+    ev("tool_use", { id: "wrap", name: "call_mcp_tool", input: {} }, { created_at: at(1) }),
+    ev("visual", { action: "show", visual_id: "v-11111111", kind: "svg", code: "<svg/>", lead: "A", title: "構成図" }, { created_at: at(2) }),
+    ev("tool_result", { tool_use_id: "wrap", content: `${SHOW_VISUAL_RESULT_MARK}${visualIdLine("v-11111111")}`, is_error: false }, { created_at: at(3) }),
+    ev("visual", { action: "update", visual_id: "v-11111111", code: "<svg>2</svg>", title: "構成図改" }, { created_at: at(4) }),
+    ev("visual", { action: "error", tool: "show", error: "空です", title: "誤" }, { created_at: at(5) }),
+    ev("tool_use", { id: "a1", name: "Agent", input: { description: "子" } }, { created_at: at(6) }),
+    ev("visual", { action: "show", visual_id: "v-22222222", kind: "mermaid", code: "flowchart LR\nA-->B", lead: "B", parent: "a1" }, { created_at: at(7) }),
+    ev("result", { status: "completed" }, { created_at: at(8) }),
+  ];
+  const tree = subagentTree([makeSubagent("a1", { description: "子", status: "completed", startedAt: at(6), endedAt: at(8) })]);
+  const rows = activityRows(events, tree, false);
+  const visRows = rows.filter((r) => r.text.startsWith("図"));
+  assert.deepEqual(
+    visRows.map((r) => [r.agent ?? "main", r.text, r.failed ?? false]),
+    [
+      ["main", "図を描く: 構成図（SVG）", false],
+      ["main", "図を描き直す: 構成図改", false],
+      ["main", "図の描画に失敗: 誤", true],
+      ["a1", "図を描く: （Mermaid）", false],
+    ],
+  );
 });

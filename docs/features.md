@@ -33,7 +33,7 @@
 ### プロジェクトの設定
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| PRJ-013 | 名前・概要・色・ノートのフォルダを変える | projects | M |
+| PRJ-013 | 名前・色・ノートのフォルダを変える | projects | M |
 | PRJ-014 | プロジェクトのフォルダを変える | projects | M |
 | PRJ-015 | git の管理を始める | projects | M |
 | PRJ-016 | 参照資料（AI が読むフォルダ・ファイル）を足す | projects | M |
@@ -79,7 +79,7 @@
 | LST-009 | 行の 1 行 / 2 行・見出しの色を選ぶ | sidebar | M |
 | LST-010 | チャットの行で開き状態と経過時間を見る | sidebar | M |
 | LST-011 | アーカイブ済みを出す・ドラッグでアーカイブ | sidebar | M |
-| LST-084 | 上の新しいチャット・「全」の行を行ごとに隠す（右クリック・設定）。⌘K でも開く | sidebar | T:allViewRowsModel,router |
+| LST-084 | 上部 3 行の表示（右クリック・設定）。全行を隠すと区切り線も消え、検索は ⌘K でも開く | sidebar | T:allViewRowsModel,router,M |
 | LST-012 | 要対応のチャットを上にまとめて出す | sidebar | M |
 | LST-013 | ビューのタブで見え方を切り替える | sidebar | M |
 | LST-014 | 見え方を調整してビューに保存する | sidebar | M |
@@ -237,7 +237,7 @@
 | CHT-029 | 作業中の行（段階の文と経過時間） | conversation | M |
 | CHT-030 | 作業中の行に今回の実行の選択 | conversation | M |
 | CHT-031 | 長く動きのない作業を知らせる | chat | T:stall |
-| CHT-032 | ToDo のピルと一覧 | conversation | M |
+| CHT-032 | 5 AI の ToDo（5 状態）・できなかった持ち越し・手動操作（直すよう頼む/できたにする/戻す/隠す）・切り替え引継 | conversation | T:todoList,todoListFailed,todoChipModel,todoHandoff,M |
 | CHT-033 | コンテキストの使用率メーター | compact | M |
 
 ### 指示・検索・文の操作・動き
@@ -940,12 +940,13 @@
 | BASE-054 | AI が配る版の印鑑の金庫に触る・金庫を開ける publish・install-app を流すのを断る | guard | T:vaultGuard |
 | BASE-025 | 参照資料・作業場所の外への書き込みを断る | guard | T:scope |
 | BASE-026 | Git 管理外だけ書けるチャット | guard | T:scope |
-| BASE-027 | AI のファイルの書き込みを作業場所・ノート・例外だけにする | guard | T:writeScope |
+| BASE-027 | AI のファイルの書き込みを作業場所・ノート・例外（計画など）だけにする（Claude のメモリの置き場は聞く） | guard | T:writeScope,gate |
 | BASE-028 | AI の Bash を砂場に入れ書ける場所を絞る（Codex は権限プロファイル・Gemini は agy ごと） | guard | T:acp/sandbox,codex/config,M |
 | BASE-058 | AI の設定の置き場と git のフック・設定は、どの AI でも砂場で書かせず、ファイルの変更は Claude・Codex は承認カード（Claude の自分の置き場は判定役）・agy は断る | ai | T:protectedWrites,claude/policy,claude/sandbox,acp/sandbox,gemini/provider,codex/config |
 | BASE-029 | 砂場で断られた書き込みを AI に説明する | guard | T:sandboxDenied |
 | BASE-057 | 砂場で Kickoff の保存先（DB・token・控え）の読み書きを止める（添付・ゴミ箱などは例外） | guard | T:bashSandbox,claude/sandbox,acp/sandbox |
 | BASE-030 | AI に会話ごと作業場所を移させない（Claude Code の EnterWorktree） | ai | T:policy |
+| BASE-059 | Kickoff のチャットでは AI 自身のメモリを使わせない（Claude・Codex・Copilot は起動で切る） | ai | T:claude/internals,codex/config,copilot/provider |
 | BASE-031 | AI に git のフックを飛ばさせない | guard | T:gitHookGuard |
 | BASE-032 | AI に NODE_COMPILE_CACHE を設定させない | guard | T:compileCacheGuard |
 | BASE-033 | 製品版の中に入る道を閉じる | 道具 | M |

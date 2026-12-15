@@ -1,8 +1,10 @@
 // サブエージェントが設定の「表示」に出す欄
-import { SUBAGENT_OPEN_ITEM_NAME } from "@shared/subagents/settingsNames";
+import { SUBAGENT_CONFIRM_ARCHIVE_ITEM_NAME, SUBAGENT_OPEN_ITEM_NAME } from "@shared/subagents/settingsNames";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { ChoiceField } from "@/foundation/ui/kit/ChoiceField";
+import { SettingCheckField } from "@/foundation/ui/kit/Field";
 import { chatSettings } from "@/features/chat/ui";
+import { storage } from "@/features/subagents/ui/storage";
 
 /** サブエージェントを開く場所 */
 export function SubagentOpenField() {
@@ -18,6 +20,16 @@ export function SubagentOpenField() {
         { value: "side", label: "右の欄" },
         { value: "window", label: "別ウィンドウ" },
       ]}
+    />
+  );
+}
+
+export function SubagentConfirmArchiveField() {
+  return (
+    <SettingCheckField
+      setting={storage.settings.confirmArchive}
+      label={SUBAGENT_CONFIRM_ARCHIVE_ITEM_NAME.label}
+      help="切ると、一覧から 1 件ずつでもまとめてでも、すぐにアーカイブします。"
     />
   );
 }

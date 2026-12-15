@@ -8,14 +8,13 @@ Agent Client Protocol で話す AI（Cursor の `agent acp`・Gemini の `agy ac
 - `auth.ts`・`loginState.ts`（ログインと覚えの直し `acpLoginWatch`）。
 
 ## 決まり
-- agy 1.5.30 の Lazy MCP は `call_mcp_tool` で届く。サーバー名が完全一致するコアのツール名と `Arguments`（JSON 文字列も可）を `updates.ts` で正規化する。定義ファイルの `read_file` は読み取りとして扱う。
-- コアの MCP は `autoAllow` が効く。外部のラッパーは権限モードに従い、計画モードで自動許可しない。承認カードに呼び先を出し、サーバーとツールの組で許可を覚える。
-- CLI に保存した聞かずに動かす規則（`savedRulesProblem`）があれば始めず、見落として頼みなしに流す・書く呼び出しが動いたら止める（`unaskedExemptDirs`。`ask` も）。
-- 作業中の発言は次の指示で送る（`steer` 対応ならすぐ）。断った理由も次の指示で送り、その際に止まったツール（中身のない failed）は `SKIPPED_AFTER_REJECT` と出す。添付画像は `promptCapabilities.image` があれば image の塊でも渡す。
-- `ask`（名前付け・要約）は一時フォルダの新しい会話で聞き、消す API がなければ閉じるだけ（agy は `~/.gemini` に残る）。
-- モデル・深さ・コマンドの一覧は `AcpCatalog` に覚える。モデルごとの深さ（`thought_level`）は一時会話で `session/set_config_option` し、`configOptions`・`config_option_update` から集める（失敗後 5 分は再取得しない）。実行時もモデルを先に替え、その応答の `configOptions` に合わせて深さを送る（`effortWithin`）。
-- 手での圧縮は `/compact` だけを送る（`compact.ts`）。コマンド一覧にあり `compaction_update` がなければ、`end_turn` で手動の圧縮を記録する。自動圧縮は知らせを受けて記録する。
-- サブエージェント（`subagentOf`）は Agent の下にツールだけを出し、結果は作業の終わりに出す。計画の文書（`planFileOf`）は作業の終わりに ExitPlanMode の形で出す（承認なし）。
-- 会話を写すのは `session/fork`（`sessionCapabilities.fork` のときだけ）。agy は丸ごと写す（時点は指せない）ので `spec.sessionFork: "whole"` で `copySession` にし、chat は会話の最後の時点からだけ使う。ACP が時点を指す分岐を出したら、印を足して `fork` を持たせる。
-- 使用枠は `spec.usage` の CLI コマンドで読む（`usage_update` は文脈量）。CLI 未導入・API キー・未ログインでは起動しない。CLI が未ログインと答えたら覚えを直し、失敗は短い理由で返す。
-- プランは `spec.login.planOf` で整えた値を `AcpLoginState` に覚え、`status()` の `plan`・`detail` と `readAcpUsage` の `ProviderUsage.plan` へ反映する。
+- agy の Lazy MCP は `call_mcp_tool` で届き、コア一致の名と `Arguments` を `updates.ts` で正規化する（`read_file` は読み取り扱い）。コアの MCP は `autoAllow` が効き、外部は権限モードに従う（計画モードの自動許可なし）。
+- CLI に保存した許可規則（`savedRulesProblem`）があれば始めず、見落としの頼みなし実行は `unaskedExemptDirs` で止める。
+- 作業中の発言は次の指示で送る（`steer` 対応ならすぐ）。断った理由も次に送り、止まったツールは `SKIPPED_AFTER_REJECT`。画像は `promptCapabilities.image` があれば渡す。
+- `ask` は一時フォルダの新しい会話で聞き、消す API がなければ閉じるだけ。
+- モデル・深さ・コマンドは `AcpCatalog` に覚える。モデルごとの深さ（`thought_level`）は一時会話で集め、実行時もモデルを先に替えて応答に合わせ `effortWithin` で送る。
+- 手動圧縮は `/compact` を送り（`compact.ts`）、`compaction_update` がなければ `end_turn` で記録する。
+- サブエージェント（`subagentOf`）は Agent 下にツールだけ出し終わりに出す。計画文書（`planFileOf`）は終わりに ExitPlanMode で出す。
+- ToDo は `spec.todosOf`（agy `update_steps`）と `spec.notification`（Cursor `cursor/update_todos`）で `cb.todos` へ渡す。他セッションの呼び出し ID は `foreignToolCalls` に控え、サブエージェント分を捨てる。
+- 会話を写すのは `session/fork`。agy は `spec.sessionFork: "whole"` で `copySession` にする。
+- 使用枠・プランは `spec.usage` と `spec.login.planOf` で読む。API キー・未ログインでは枠を起動しない。

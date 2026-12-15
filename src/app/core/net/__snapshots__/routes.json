@@ -868,6 +868,10 @@
     "device": "open"
   },
   {
+    "route": "POST /api/chats/:chatId/todo-resolutions",
+    "device": "none"
+  },
+  {
     "route": "POST /api/chats/:chatId/trust/mcps/reconnect",
     "device": "none"
   },
