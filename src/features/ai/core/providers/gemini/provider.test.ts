@@ -283,3 +283,72 @@ test("Gemini（agy）の会話を写す: session/fork で同じ作業フォル�
   await assert.rejects(geminiProvider({ spawn: old.spawn }).copySession!("ses-9", "/w"), /会話を写すメソッド（session\/fork）を持っていません/);
   assert.equal(cursorProvider({ spawn: fakeAcpAgent({}).spawn }).copySession, undefined);
 });
+
+test("Gemini（agy）の実行モデルと推論の深さ: 既定開始・選択調整・深さなしモデルで CLI が適用した値を init と effort に出す", async () => {
+  const modelOpt = (cur: string) => ({
+    id: "model",
+    name: "Model",
+    category: "model",
+    type: "select",
+    currentValue: cur,
+    options: [
+      { value: "gemini-4-neon", name: "Gemini 4 Neon" },
+      { value: "claude-sonnet-5-5", name: "Claude Sonnet 5.5" },
+      { value: "gemini-pro-orchestrator-neon", name: "Orchestrator (Neon)" },
+    ],
+  });
+  const thoughtOpt = (cur: string, vals = ["low", "medium", "high", "xhigh"]) => ({
+    id: "thought_level",
+    name: "Thinking Level",
+    category: "thought_level",
+    type: "select",
+    currentValue: cur,
+    options: vals.map((v) => ({ value: v, name: v })),
+  });
+
+  // 1) 既定開始（model: null, effort: null）→ session/new が返した gemini-4-neon / high を init と effort に出す
+  const defAgent = agyAgent();
+  defAgent.handle("session/new", () => ({
+    sessionId: "ses-def",
+    modes: { currentModeId: "default", availableModes: [{ id: "default", name: "Default" }] },
+    configOptions: [modelOpt("gemini-4-neon"), thoughtOpt("high")],
+  }));
+  const defRec = recorder();
+  await geminiProvider({ spawn: defAgent.spawn }).run(agyParams({ model: null, effort: null, sandbox: null }), defRec.cb, new AbortController().signal);
+  assert.deepEqual(defRec.events.filter((e) => e.type === "init" || e.type === "effort"), [
+    { type: "init", session_id: "ses-def", model: "gemini-4-neon", permission_mode: "default", effort: "high" },
+    { type: "effort", level: "high" },
+  ]);
+
+  // 2) 選択した値が調整された場合（claude-sonnet-5-5 + xhigh → CLI が high を適用）
+  const adjAgent = agyAgent();
+  adjAgent.handle("session/new", () => ({
+    sessionId: "ses-adj",
+    modes: { currentModeId: "default", availableModes: [{ id: "default", name: "Default" }] },
+    configOptions: [modelOpt("gemini-4-neon"), thoughtOpt("high")],
+  }));
+  adjAgent.handle("session/set_config_option", (p) => {
+    if (p.configId === "model") return { configOptions: [modelOpt(String(p.value)), thoughtOpt("medium", ["low", "medium", "high"])] };
+    return { configOptions: [modelOpt("claude-sonnet-5-5"), thoughtOpt(String(p.value), ["low", "medium", "high"])] };
+  });
+  const adjRec = recorder();
+  await geminiProvider({ spawn: adjAgent.spawn }).run(agyParams({ model: "claude-sonnet-5-5", effort: "xhigh", sandbox: null }), adjRec.cb, new AbortController().signal);
+  assert.deepEqual(adjRec.events.filter((e) => e.type === "init" || e.type === "effort"), [
+    { type: "init", session_id: "ses-adj", model: "claude-sonnet-5-5", permission_mode: "default", effort: "high" },
+    { type: "effort", level: "high" },
+  ]);
+
+  // 3) 深さのないモデル（gemini-pro-orchestrator-neon）→ effort は null で effort 記録も出さない
+  const noEffortAgent = agyAgent();
+  noEffortAgent.handle("session/new", () => ({
+    sessionId: "ses-none",
+    modes: { currentModeId: "default", availableModes: [{ id: "default", name: "Default" }] },
+    configOptions: [modelOpt("gemini-4-neon"), thoughtOpt("high")],
+  }));
+  noEffortAgent.handle("session/set_config_option", () => ({ configOptions: [modelOpt("gemini-pro-orchestrator-neon")] }));
+  const noEffortRec = recorder();
+  await geminiProvider({ spawn: noEffortAgent.spawn }).run(agyParams({ model: "gemini-pro-orchestrator-neon", effort: "high", sandbox: null }), noEffortRec.cb, new AbortController().signal);
+  assert.deepEqual(noEffortRec.events.filter((e) => e.type === "init" || e.type === "effort"), [
+    { type: "init", session_id: "ses-none", model: "gemini-pro-orchestrator-neon", permission_mode: "default", effort: null },
+  ]);
+});

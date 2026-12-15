@@ -1,9 +1,10 @@
 // 子チャットのカード用の要約（親の流れの中のカードに出すもの。コアが子チャットの記録の終わりから作り、パソコンの画面とスマホが同じものを読む）
+import { providerCan } from "@shared/ai/providers";
 import type { TurnEffort } from "@shared/ai/runSpec";
 import type { ChatEvent, HandoffVia } from "@shared/chat/chatEvent";
 import { lastReplyOfTurn } from "@shared/chat/handoff";
 import type { Chat } from "@shared/chat/types";
-import { mainTurnEffort } from "@shared/chat/turnEffort";
+import { latestTurnRuntime } from "@shared/chat/turnRuntime";
 import { excerptLine } from "@shared/foundation/text/truncate";
 
 /** 返答の書き出しの長さの上限（カードの 2 行目は 1 行に切って出す。乗せたときに読める分だけ残す） */
@@ -88,17 +89,15 @@ function slimInput(input: unknown): CardActivity["input"] {
 
 /** 要約を作る材料（記録はコアが子チャットの終わりのほうだけを読んで渡す） */
 export interface ChildCardSource {
-  chat: Pick<Chat, "id" | "status" | "error">;
+  chat: Pick<Chat, "id" | "status" | "error" | "provider">;
   /** 終わりのほうの、メインエージェントの記録（古い順。直近のいくつかの作業の分） */
   tail: readonly ChatEvent[];
   /** いちばん新しい、親へ渡した記録 */
   handoff: ChatEvent | null;
   /** その渡した文の、親の発言の ID（まだ発言になっていなければ null） */
   handedEventId: number | null;
-  /** いちばん新しいセッションの始まり */
-  init: ChatEvent | null;
-  /** 終わりのほうの記録 effort（古い順。いちばん新しい作業の予定の記録まで含む分） */
-  efforts: readonly ChatEvent[];
+  /** 作業ごとの実行値（モデル・推論の深さ）を束ねるための記録（古い順。user・init・effort・result・provider_switched） */
+  runtimeEvents: readonly ChatEvent[];
   /** 最初のお知らせ */
   firstNotice: ChatEvent | null;
   /** 最初の自分の発言 */
@@ -157,7 +156,8 @@ export function leadingQuote(text: string): string | null {
 
 /** 子チャットのカード用の要約を作る（純粋。親のないチャットには作らない = 呼ぶ側で確かめる） */
 export function childCardOf(source: ChildCardSource, parentChatId: number): ChildCard {
-  const { handoff, init, firstNotice } = source;
+  const { handoff, firstNotice } = source;
+  const turn = latestTurnRuntime(source.runtimeEvents, { actualEffort: providerCan(source.chat.provider, "actual_effort") });
   return {
     chat_id: source.chat.id,
     parent_chat_id: parentChatId,
@@ -166,8 +166,8 @@ export function childCardOf(source: ChildCardSource, parentChatId: number): Chil
     handed: handoff?.type === "handoff" ? { turn_event_id: handoff.data.turn_event_id, via: handoff.data.via, at: handoff.created_at, parent_event_id: source.handedEventId } : null,
     failure: failureOf(source),
     last_activity_at: source.lastActivityAt,
-    runtime: init?.type === "init" ? { model: init.data.model ?? null, effort: init.data.effort ?? null, permission_mode: init.data.permission_mode ?? null } : null,
-    effort: mainTurnEffort(source.efforts),
+    runtime: turn ? { model: turn.model, effort: turn.initEffort, permission_mode: turn.permissionMode } : null,
+    effort: turn?.effort ?? null,
     origin_note: firstNotice?.type === "notice" ? firstNotice.data.message : null,
     quote: source.firstUser?.type === "user" ? leadingQuote(source.firstUser.data.text) : null,
     ai_generation: source.aiGeneration,

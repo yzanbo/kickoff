@@ -1,5 +1,5 @@
 // 子チャットのカードを、親の流れのどこに出すか・カードに出す文（純粋）。決まりはパソコンの画面と同じ（聞いた記録の区切りの下。要約はコアが作る）
-import { chatRunSpec, runSpecItems, type RunSpecItem } from "@shared/ai/runSpec";
+import { chatRunSpec, childCardRunSpec, runSpecItems, type RunSpecItem } from "@shared/ai/runSpec";
 import type { Approval } from "@shared/chat/approvalTypes";
 import { chatLabelText } from "@shared/chat/chatLabel";
 import { agentStateOf } from "@shared/chat/state";
@@ -75,7 +75,7 @@ export function childCardView(chat: Chat, parent: Chat | null, card: ChildCard |
     label: chatLabelText(chat, "ui"),
     state,
     stateLabel: archived ? "アーカイブ済み" : folded ? "親チャットに渡しました" : STATE_LOOKS[state].label,
-    spec: runSpecItems(chatRunSpec(chat, card?.runtime ?? null, [], card?.effort ?? null), parent ? chatRunSpec(parent, null, []) : null),
+    spec: runSpecItems(childCardRunSpec(chat, card?.runtime ?? null, [], card?.effort ?? null), parent ? chatRunSpec(parent, null, []) : null),
     line: folded || !line ? null : { label: CARD_LINE_LABELS[line.kind], text: line.text },
     folded,
   };

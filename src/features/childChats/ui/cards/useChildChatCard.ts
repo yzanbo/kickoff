@@ -1,5 +1,5 @@
 // 親の流れの中の、子チャットのカードの状態と操作（描くのは ChildChatCard）: 畳むか・2 行目・目立たせる操作・時刻・開いている場所・押したときの開き方
-import { chatRunSpec } from "@shared/ai/runSpec";
+import { chatRunSpec, childCardRunSpec } from "@shared/ai/runSpec";
 import type { Chat } from "@shared/chat/types";
 import { cardActionOf, cardLineOf, isFoldedCard } from "@shared/childChats/cardModel";
 import { TICK_ACTIVITY, useTicker } from "@/foundation/ui/hooks/useTicker";
@@ -51,7 +51,7 @@ export function useChildChatCard(chat: Chat, parentId: number) {
     fold: foldable ? () => setExpanded(false) : null,
     line: cardLineOf({ state, approval, card, error: chat.error, describeTool: (name, input) => toolText().describeTool(name, input) }),
     action: cardActionOf(state, card, archived),
-    spec: chatRunSpec(chat, card?.runtime ?? null, models, card?.effort ?? null),
+    spec: childCardRunSpec(chat, card?.runtime ?? null, models, card?.effort ?? null),
     parentSpec: parent ? chatRunSpec(parent, null, parentModels) : null,
     // 作業中は「始めた時刻〜 · かかっている時間」、待っている・終わったものは最後に動いてからの時間（どのくらい放っておいたか）
     time: running ? `${formatClock(startedAt)}〜 · ${formatDuration(Math.max(0, Date.now() - Date.parse(startedAt)))}` : relativeTime(lastAt),
