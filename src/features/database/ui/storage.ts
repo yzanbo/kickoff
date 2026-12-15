@@ -1,13 +1,13 @@
 // database の画面の保存（キーは kickoff:database:<名前の kebab>。ほかの機能が読むものは ui/index.ts から出す）
-import { defineSettings, family, flag, json, list, number, single, text } from "@/foundation/ui/storage";
+import { arrayOf, defineSettings, family, flag, json, number, single, text } from "@/foundation/ui/storage";
 import { parseDbPins } from "./dbPins";
 import { NO_DB_TABS, parseDbClientTabs } from "./dbClientTabs";
 
 export const storage = defineSettings("database", {
-  /** DB クライアントの右のタブと表示中のタブ（置き場所ごと: ツールパネル side-<ID>・その別ウィンドウ window-<ID>・チャットの右の欄と別ウィンドウ chat-<ID>・全 DB all-<ID>） */
+  /** DB クライアントの右のタブと表示中のタブ（置き場所ごと: ツールパネル side-<ID>・その別ウィンドウ window-<ID>・全 DB all-<ID>） */
   tabs: family(json(parseDbClientTabs, NO_DB_TABS, (v) => v.tabs.length === 0), { ids: true }),
-  /** DB クライアントの左の木で開いている階層（置き場所ごと。階層のキーの列） */
-  treeOpen: family(list(), { ids: true }),
+  /** DB クライアントの左の木で開いている階層（置き場所ごと。階層のキーの列。空ならキーごと消す） */
+  treeOpen: family(arrayOf((v) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : undefined)), { ids: true }),
   /** DB クライアントの左の木のピン留め（プロジェクトごと。どの置き場所でも同じ。留めた順） */
   pins: family(json(parseDbPins, [], (v) => v.length === 0), { ids: true }),
   /** SQL のタブの書きかけの SQL（キーは「置き場所:タブのキー」。タブを閉じたら消す。アプリを閉じても残す） */

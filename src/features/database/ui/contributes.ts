@@ -7,6 +7,7 @@ import { allViewContributions, toolViewContributions } from "@/features/projects
 import { databaseView } from "@/features/database/ui/client/projectViews";
 import { appHosts } from "@/foundation/ui/shell/points";
 import { dbUnlockHost } from "@/features/database/ui/connection/appHosts";
+import { chatDbCleanupHost } from "@/features/database/ui/state/chatSurfaceCleanup";
 import { openTargets } from "@/foundation/ui/navigation/open";
 import { dockerDbHost, dockerDbTarget } from "@/features/database/ui/client/dockerDbTarget";
 import { viewDescribers } from "@/foundation/ui/shell/viewDescribers";
@@ -31,6 +32,7 @@ export const contributes = [
     ApprovalBody: lazyPart<{ input: Record<string, unknown>; name: string }>(() => import("@/features/database/ui/ai/dbQueryRowView").then((m) => ({ default: m.DbQuerySql }))),
   }),
   appHosts.item(dbUnlockHost),
+  appHosts.item(chatDbCleanupHost),
   appHosts.item(dockerDbHost),
   // Docker の画面の「DB で開く」
   openTargets.item(dockerDbTarget),
