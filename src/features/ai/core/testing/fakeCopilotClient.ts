@@ -8,8 +8,8 @@ export interface FakeCopilotSession extends CopilotSessionLike {
   sent: { prompt: string; mode?: string }[];
   aborted: boolean;
   disconnected: boolean;
-  /** イベントを届ける（ID は自動で振る。ephemeral なら記録に残さない） */
-  emit(type: string, data: Record<string, unknown>, opts?: { ephemeral?: boolean }): string;
+  /** イベントを届ける（ID は自動で振る。ephemeral なら記録に残さない・agentId はサブエージェント識別子） */
+  emit(type: string, data: Record<string, unknown>, opts?: { ephemeral?: boolean; agentId?: string }): string;
   /** 手を空ける（session.idle） */
   idle(aborted?: boolean): void;
 }
@@ -77,7 +77,15 @@ export function fakeCopilotClient(): FakeCopilot {
           emit(type, data, opts) {
             const id = `e-${++seq}`;
             if (!opts?.ephemeral) events.push({ id, type });
-            const event = { id, type, data, timestamp: new Date().toISOString(), parentId: null, ...(opts?.ephemeral ? { ephemeral: true } : {}) } as unknown as SessionEvent;
+            const event = {
+              id,
+              type,
+              data,
+              timestamp: new Date().toISOString(),
+              parentId: null,
+              ...(opts?.ephemeral ? { ephemeral: true } : {}),
+              ...(opts?.agentId ? { agentId: opts.agentId } : {}),
+            } as unknown as SessionEvent;
             for (const h of handlers) h(event);
             return id;
           },

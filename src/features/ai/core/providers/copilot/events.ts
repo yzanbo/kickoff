@@ -26,9 +26,20 @@ export interface EventState {
   compacting: boolean;
   /** 最後の失敗（session.error） */
   error: { message: string; type: string; code?: string } | null;
+  /** ToDo の更新世代（非同期の readSqlTodos と同期の update_todo で古い結果を捨てる） */
+  todoGen: number;
 }
 
-export const createEventState = (sessionId = ""): EventState => ({ sessionId, outputs: createCommandOutputTail(), lastText: "", lastEventId: null, usage: null, compacting: false, error: null });
+export const createEventState = (sessionId = ""): EventState => ({
+  sessionId,
+  outputs: createCommandOutputTail(),
+  lastText: "",
+  lastEventId: null,
+  usage: null,
+  compacting: false,
+  error: null,
+  todoGen: 0,
+});
 
 const str = (v: unknown): string | null => (typeof v === "string" ? v : null);
 
@@ -69,12 +80,15 @@ export function handleEvent(event: SessionEvent, cb: ProviderCallbacks, state: E
       return;
     case "tool.execution_start": {
       const d = event.data;
-      if (d.parentToolCallId) return;
+      if (d.parentToolCallId || event.agentId) return;
       if (d.toolName === "update_todo" && state.sessionId) {
         const rawTodos = d.arguments && typeof d.arguments === "object" ? (d.arguments as Record<string, unknown>).todos : undefined;
         if (typeof rawTodos === "string") {
           const items = parseChecklistTodos(rawTodos).map((t) => ({ id: null, content: t.content, status: t.status }));
-          if (items.length > 0) cb.todos?.({ session_id: state.sessionId, items, merge: false });
+          if (items.length > 0) {
+            state.todoGen++;
+            cb.todos?.({ session_id: state.sessionId, items, merge: false });
+          }
         }
       }
       const tool = toolAsKickoff(d.toolName, d.arguments, { server: d.mcpServerName, tool: d.mcpToolName });
@@ -88,7 +102,7 @@ export function handleEvent(event: SessionEvent, cb: ProviderCallbacks, state: E
     }
     case "tool.execution_complete": {
       const d = event.data;
-      if (d.parentToolCallId) return;
+      if (d.parentToolCallId || event.agentId) return;
       state.outputs.take(d.toolCallId);
       const content = d.success ? (d.result?.content ?? "") : (d.error?.message ?? d.result?.content ?? "失敗しました");
       cb.emit({ type: "tool_result", tool_use_id: d.toolCallId, content: clipToolResult(cleanTerminalText(content)), is_error: !d.success });

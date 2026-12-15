@@ -314,7 +314,7 @@ test("ToDo（session.todos_changed）: agentId に関わらず表を読み、非
   };
   fake.onSend = (s) => {
     s.emit("user.message", { content: "x" });
-    s.emit("session.todos_changed", { agentId: "sub-1" });
+    s.emit("session.todos_changed", {}, { agentId: "sub-1" });
     s.emit("session.todos_changed", {});
     s.emit("session.todos_changed", {});
     s.idle();
