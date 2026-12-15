@@ -122,7 +122,7 @@ async function createChatRow(deps: RunnerDeps, input: StartChatInput, status: "r
   if (input.notice) store.events.add(chat.id, { type: "notice", message: input.notice, ...(input.noticeRestrictionsChanged ? { restrictions_changed: true } : {}) });
   if (input.transcript) store.events.add(chat.id, { type: "transcript_handoff", ...input.transcript });
   if (input.copied) store.events.add(chat.id, { type: "conversation_copied", ...input.copied });
-  if (!input.title) void autoTitle(deps, chat.id, titleText || (input.attachments ?? []).map((a) => a.name).join("、"));
+  if (!input.title && !isLocalCommand(deps, chat, input.prompt, input.attachments)) void autoTitle(deps, chat.id, titleText || (input.attachments ?? []).map((a) => a.name).join("、"));
   return { chat, project };
 }
 
@@ -132,11 +132,17 @@ async function createChatRow(deps: RunnerDeps, input: StartChatInput, status: "r
  */
 export async function followupPrompt(deps: RunnerDeps, chatId: number, text: string, attachments: Attachment[]) {
   const chat = deps.store.chats.get(chatId);
+  if (chat && isLocalCommand(deps, chat, text, attachments)) return { prompt: text.trim(), handover: {}, images: [] };
   const project = (chat && deps.store.projects.get(chat.project_id)) ?? null;
   const notes = await messageNotes(deps.contributors ?? [], chatId, text);
   const prompt = appendSections(await promptWithAttachments(deps, project, text, attachments), ...notes.map((n) => n.text)) ?? "";
   const handover = notes.flatMap((n) => n.handover ?? []);
   return { prompt, handover: handover.length ? { handover } : {}, images: await attachedImages(deps, attachments) };
+}
+
+/** 添付のない CLI のコマンドは、文脈を受け取る通常の指示として扱わない */
+export function isLocalCommand(deps: Pick<RunnerDeps, "providers">, chat: Pick<Chat, "provider">, text: string, attachments?: Attachment[]): boolean {
+  return !attachments?.length && deps.providers[chat.provider].isLocalCommand?.(text) === true;
 }
 
 /** 送る・伝える指示の後ろに添える文（登録した contributor の messageNote を order の順に。ないものは除く） */
@@ -158,7 +164,7 @@ export function nameOnFirstMessage(deps: RunnerDeps, chatId: number, text: strin
   if (!chat || chat.title !== "" || deps.store.events.exists(chatId, { type: "user" })) return;
   const titleText = text.trim() || attachments.map((a) => a.name).join("、");
   deps.store.chats.update(chatId, { title: firstLine(titleText) });
-  void autoTitle(deps, chatId, titleText);
+  if (!isLocalCommand(deps, chat, text, attachments)) void autoTitle(deps, chatId, titleText);
 }
 
 /** 最初の発言の 1 行目（60 文字まで）。AI が名前を付けるまでのチャット名 */

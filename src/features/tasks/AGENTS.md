@@ -4,12 +4,12 @@
 
 ## 地図
 
-- `@shared/tasks/`: 名前 `names.ts`・流れ `flow.ts`・回とリスト `steps.ts`・探す `search.ts`・頼み方 `prompts.ts`・探し直す `relocate.ts`・取り込み方 `importing.ts`・ブランチの名前 `branches.ts`（状態は `@shared/chat/chatTask.ts`）
-- `core/service.ts`: 芯（店・読み直し `sync`・控え・知らせ・1 つずつ流す `serial`）
+- `@shared/tasks/`: 名前 `names.ts`・流れ `flow.ts`・ステップ `steps.ts`・検索 `search.ts`・指示 `prompts.ts`・再発見 `relocate.ts`・取り込み `importing.ts`・ブランチ名 `branches.ts`（状態は `@shared/chat/chatTask.ts`）
+- `core/service.ts`: 店・読み直し `sync`・控え・知らせ・直列化 `serial`
 - `core/structure.ts`・`candidateFolders.ts`: フォルダの作成・改名・削除・タスク候補とそのフォルダ・ノートの移動の追従
 - `core/edits.ts`・`proposals.ts`・`chats.ts`: 状態・ステップ・参考資料・候補 / 確かめ / つながり（決め方 `chatLinks.ts`）
-- `core/start.ts`・`db/`: 1 件の画面のボタンで頼む・ブランチの名前の案 / 表ごとの店（`schema.ts`）
-- `core/folders.ts`・`backup.ts`・`pending.ts`・`imports.ts`・`candidateCarryOver.ts`: 置き場を DB と合わせる / 控え / 取り込み待ちの中身 / 取り込む / 古い置き場の引き継ぎ
+- `core/start.ts`・`db/`: 詳細画面から依頼・ブランチ名の案 / 表と店（`schema.ts`）
+- `core/folders.ts`・`backup.ts`・`pending.ts`・`imports.ts`・`candidateCarryOver.ts`: 置き場と DB の同期 / 控え / 取り込み待ち / 取り込み / 旧フォルダの引き継ぎ
 
 ## 決まり
 
@@ -24,10 +24,11 @@
 - 取り込み待ちは人が押したときだけ取り込む（控え → 頭の印 → 検討中。印は外す）。番号で始まる名前の、つながりのないチャットはつなぎ、番号と印を外す。
 - 確かめは `task_proposals`（同じ対象・種類で 1 つ。古いと `replaced`・合わないと `stale`）。
 - つながりは `task_chats`（1 チャット 1 行。task_id が null = 引き継ぎを外した）。決め方は自分の行 → ノートの場所 → 近い先祖（`provideTaskOf`）。変えたら子孫ごと知らせ直す（`republishFamily`）。ほかのプロジェクトへ移すと `onProjectMoved` で外す。
+- `localCommand` では文脈と確かめの結果を次の指示まで残す。
 
 ## 落とし穴
 
 - 作るとき .md を置けなければフォルダごとゴミ箱へ（取り込み待ちに出さない）。
 - 名前を変える・印を外すのは `moveTaskFolder`（同じ名前の中のファイルが先）を `selfMoves` で（控えと知らせは 1 回）。
 - 消したタスクは一覧からだけ外す（開いた 1 件は 404 にしない）。
-- テスト: `core/`・`@shared/tasks/` の `*.test.ts`・`ui/**/*Model.test.ts`。
+- テストは `core/`・`@shared/tasks/`・`ui/**/*Model.test.ts`。

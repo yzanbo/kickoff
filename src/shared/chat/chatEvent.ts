@@ -72,6 +72,8 @@ export type ChatEventData =
       session_id?: string;
       message_id?: string;
       network?: boolean;
+      /** モデルを呼ばないコマンドの終わり（保留している文脈は届いていない） */
+      local_command?: true;
       usage_limit?: { resets_at: string | null };
       /** チャット欄から /compact を直接送った圧縮だけの実行（通常ターンの完了と区別する） */
       compact?: true;

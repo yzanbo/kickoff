@@ -14,7 +14,7 @@ import { agyNotLoggedIn, agyUsageOf } from "./usage";
 import { agySavedRulesProblem } from "./rules";
 
 /** 確かめた Antigravity CLI（agy）の版（初期化の答え・権限の頼み・続き・作業中の送信・砂場で包んだ動きを確かめた版） */
-export const TESTED_VERSION = "1.5.30";
+export const TESTED_VERSION = "1.5.31";
 
 /** サブスクで agy にログインしていないときの案内（状態の文と、実行が auth_required で断られたときの文） */
 export const GEMINI_NOT_LOGGED_IN = `${PROVIDER_LABELS.gemini} にログインしていません。設定の「接続」の「ブラウザでログイン」で Google のアカウントにログインするか、ターミナルで agy を開いてログインしてください`;
@@ -99,7 +99,7 @@ const agySystemPrompt = (text: string) => ({ antigravity: { systemPrompt: { appe
  * モデルと考える深さは設定の選択肢（model・thought_level の low〜xhigh）で選び、/ のコマンドは available_commands_update で届く（agy 1.5.24 で確かめた）。
  * サブエージェント（invoke_subagent）と計画モードの計画の文書は、Claude Code の Agent・ExitPlanMode の形で出す（tools.ts）。
  * プランの使用枠は公式のコマンド agy usage --json（会話を使わず枠も減らない。1 回 約 5 秒。agy 1.5.24 で確かめた）で読む（usage.ts）。
- * 動いている agy acp から枠を読むメソッドはない（usage_update は文脈の量）。
+ * agy acp の /usage は会話の使用状況と枠を文章で返す。使用状況の画面は会話を開かず構造化された値を読むので agy usage --json を使う。
  * session/fork は会話を丸ごと写す（時点は指せない。agy 1.5.24 で確かめた。agy の中の時点を指す分岐は ACP に出ていない）
  */
 const GEMINI_SPEC: AcpProviderSpec = {
@@ -121,6 +121,7 @@ const GEMINI_SPEC: AcpProviderSpec = {
   updates: "agy",
   models: true,
   commands: true,
+  localCommands: new Map([["/usage", "1.5.31"]]),
   allowOnceOnly: true,
   steer: true,
   systemPromptMeta: agySystemPrompt,

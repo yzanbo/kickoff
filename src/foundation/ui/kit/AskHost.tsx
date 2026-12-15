@@ -2,7 +2,7 @@ import "./AskHost.css";
 import { useEffect, useRef, useState } from "react";
 import { matchKeyOf } from "@/foundation/ui/commands";
 import { setAskHost, type AskRequest } from "./ask";
-import { finishAsk, nextAskId, pushAsk } from "./askQueue";
+import { finishAsk, nextAskId, pushAsk, removeAsk } from "./askQueue";
 import { Dialog } from "./Dialog";
 import { DialogActions } from "./DialogActions";
 import { CheckField } from "./Field";
@@ -10,15 +10,61 @@ import { dialogKeys } from "./keys";
 import { PromptAssist } from "./PromptAssist";
 import { SelectOptions } from "./SelectOptions";
 
+/** 依頼をキャンセル扱いで解決する（signal の中断時） */
+function cancelAskRequest(req: AskRequest): void {
+  if (req.kind === "confirm") req.resolve(false, [], "");
+  else if (req.kind === "choice") req.resolve(null, false, []);
+  else req.resolve(null, [], "");
+}
+
+/** 1 回だけ解決して後片付けを走らせる resolve に差し替える */
+function wrapAskResolve(req: AskRequest, once: (run: () => void) => void): AskRequest {
+  if (req.kind === "confirm") return { ...req, resolve: (ok: boolean, checked: boolean[], selected: string) => once(() => req.resolve(ok, checked, selected)) };
+  if (req.kind === "choice") return { ...req, resolve: (value: string | null, remember: boolean, checked: boolean[]) => once(() => req.resolve(value, remember, checked)) };
+  return { ...req, resolve: (value: string | null, checked: boolean[], selected: string) => once(() => req.resolve(value, checked, selected)) };
+}
+
 /** App に 1 つだけ置く（ダイアログを表示する場所）。開いている間に来た依頼は順番に待たせ、閉じたら次を出す */
 export function AskHost() {
   const [queue, setQueue] = useState<readonly { id: number; req: AskRequest }[]>([]);
   useEffect(() => {
-    setAskHost((req) => {
-      const item = { id: nextAskId(), req };
+    const cleanups = new Map<number, () => void>();
+    setAskHost((raw) => {
+      if (raw.signal?.aborted) {
+        cancelAskRequest(raw);
+        return;
+      }
+      const id = nextAskId();
+      let settled = false;
+      let item: { id: number; req: AskRequest };
+      const detach = () => {
+        raw.signal?.removeEventListener("abort", onAbort);
+        cleanups.delete(id);
+      };
+      const onAbort = () => {
+        detach();
+        setQueue((q) => removeAsk(q, item));
+        if (settled) return;
+        settled = true;
+        cancelAskRequest(raw);
+      };
+      const req = wrapAskResolve(raw, (run) => {
+        if (settled) return;
+        settled = true;
+        detach();
+        run();
+      });
+      item = { id, req };
+      if (raw.signal) {
+        raw.signal.addEventListener("abort", onAbort, { once: true });
+        cleanups.set(id, detach);
+      }
       setQueue((q) => pushAsk(q, item));
     });
-    return () => setAskHost(undefined);
+    return () => {
+      for (const cleanup of [...cleanups.values()]) cleanup();
+      setAskHost(undefined);
+    };
   }, []);
   const head = queue[0];
   // 依頼ごとに作り直し、入力・チェックの状態を初めの値から始める

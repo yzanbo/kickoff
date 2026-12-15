@@ -98,6 +98,7 @@ export { PastWorkplace } from "./screen/pastWorkplace";
 export { stalledAgents, type Activity } from "./state/stall";
 export { byActive, useChatsByProject, useChatsLoaded, useChatsValue } from "./store/knownChats";
 export type { ChatTitleEditor } from "./useChatRename";
+export { currentChatSelection, useChatSelection, type ChatDisplaySelection } from "./selection/chatSelection";
 export { BusyNeighborsNotice } from "./workplace/BusyNeighborsNotice";
 export { useBusyNeighbors } from "./workplace/useBusyNeighbors";
 export { ChatRestrictionsControl, useChatRestrictionsControl } from "./restrictions/ChatRestrictionsControl";

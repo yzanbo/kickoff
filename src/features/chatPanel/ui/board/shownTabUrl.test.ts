@@ -16,3 +16,8 @@ test("URL がもうほかのプロジェクトの画面なら変えない（下�
   assert.equal(shouldFollowShownTab({ prev: "draft", shown: "chat:5", projectId: 1, current: { name: "project", id: 2, tab: "chats" } }), false);
   assert.equal(shouldFollowShownTab({ prev: "draft", shown: "chat:5", projectId: 1, current: { name: "allView", id: "projects" } }), false);
 });
+
+test("URL がすでに表示中のチャットそのものなら、不要な reopened を出さないよう変えない", () => {
+  assert.equal(shouldFollowShownTab({ prev: "chat:2", shown: "chat:5", projectId: 1, current: { name: "chat", projectId: 1, chatId: 5 } }), false);
+  assert.equal(shouldFollowShownTab({ prev: "chat:2", shown: "chat:5", projectId: 1, current: { name: "chat", projectId: 1, chatId: 2 } }), true);
+});

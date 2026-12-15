@@ -45,6 +45,8 @@ export interface TurnContext {
   /** 作業場所（本体のフォルダかワークツリー） */
   cwd: string;
   kind: TurnKind;
+  /** モデルを呼ばないコマンド。次の通常の指示で渡せるよう、文脈を届けた扱いにしない */
+  localCommand?: boolean;
   request: TurnRequest;
   /** 記録から導く印（前の圧縮のあとで圧縮前指示を送ったかなど） */
   marks: TurnMarks;
@@ -148,6 +150,7 @@ export interface TurnEndInfo {
   request: TurnRequest;
   status: ChatStatus;
   network: boolean;
+  localCommand?: boolean;
   /** プロバイダーが返したセッション（失敗で投げたときは null） */
   sessionId: string | null;
   /** 失敗の理由（プロバイダーの error・投げた失敗の文。なければ null） */

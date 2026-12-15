@@ -15,6 +15,7 @@ import { TaskProposals } from "./TaskProposals";
 import { TaskRefs } from "./TaskRefs";
 import { TaskReviewFile } from "./TaskReviewFile";
 import { TaskStartButton } from "./TaskStartButton";
+import type { StepDraftsController } from "./stepDrafts";
 import { TaskSteps } from "./TaskSteps";
 
 /**
@@ -22,7 +23,7 @@ import { TaskSteps } from "./TaskSteps";
  * AI の確かめ・ファイル・参考資料・チャット・ステップ・記録（ツールパネルと右の欄で同じ並び）。
  * 読めなければ（消したタスクなど）理由と一覧へ戻るボタン
  */
-export function TaskDetailView({ nav, number }: { nav: TaskNav; number: number }) {
+export function TaskDetailView({ nav, number, stepDrafts }: { nav: TaskNav; number: number; stepDrafts: StepDraftsController }) {
   const { data, error } = useTaskDetail(nav.projectId, number);
   if (!data) {
     return (
@@ -66,7 +67,7 @@ export function TaskDetailView({ nav, number }: { nav: TaskNav; number: number }
         <TaskFiles nav={nav} task={task} />
         <TaskRefs nav={nav} detail={data} />
         <TaskChats nav={nav} detail={data} />
-        <TaskSteps projectId={nav.projectId} detail={data} />
+        <TaskSteps projectId={nav.projectId} detail={data} stepDrafts={stepDrafts} />
         <TaskHistory events={data.events} />
       </div>
     </div>

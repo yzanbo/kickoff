@@ -13,6 +13,7 @@ import { InlineName } from "@/foundation/ui/kit/InlineName";
 import { fieldKeys } from "@/foundation/ui/kit/keys";
 import { formatDayTime, formatFullDateTime } from "@/foundation/ui/lib/time";
 import { StepProgressBar } from "@/features/tasks/ui/parts/StepProgressBar";
+import type { StepDraftsController } from "./stepDrafts";
 import { listHeadOf, stepsViewOf } from "./taskStepsModel";
 import { useTaskSteps, type TaskStepsState } from "./useTaskSteps";
 
@@ -56,8 +57,20 @@ const LIST_TEXTS: Record<StepKind, { empty: string; add: string }> = {
 };
 
 /** いまの回の 1 つのリスト（見出し・行・下に足す欄） */
-function StepList({ projectId, detail, kind, steps }: { projectId: number; detail: TaskDetail; kind: StepKind; steps: readonly TaskStep[] }) {
-  const s = useTaskSteps(projectId, detail, kind, steps);
+function StepList({
+  projectId,
+  detail,
+  kind,
+  steps,
+  stepDrafts,
+}: {
+  projectId: number;
+  detail: TaskDetail;
+  kind: StepKind;
+  steps: readonly TaskStep[];
+  stepDrafts: StepDraftsController;
+}) {
+  const s = useTaskSteps(projectId, detail, kind, steps, stepDrafts);
   const texts = LIST_TEXTS[kind];
   return (
     <div className="task-step-list">
@@ -74,11 +87,14 @@ function StepList({ projectId, detail, kind, steps }: { projectId: number; detai
         type="text"
         className="task-step-add"
         value={s.draft}
+        readOnly={s.saving}
+        aria-busy={s.saving || undefined}
         maxLength={TASK_TEXT_MAX}
         placeholder={texts.add}
         aria-label={kind === "run" ? "ステップを足す" : "レビューの観点を足す"}
         onChange={(e) => s.setDraft(e.target.value)}
         onKeyDown={(e) => {
+          if (s.saving) return;
           // 日本語入力の変換を決める Enter では足さない（matchKeyOf が合わせない）
           if (!matchKeyOf(e, fieldKeys.commit)) return;
           e.preventDefault();
@@ -126,7 +142,7 @@ function PastRound({ label, run, review }: { label: string; run: readonly TaskSt
  * 「ステップ」の欄（進み・いまの回の実行とレビューの 2 つのリスト・たたんだ前の回。回が 1 つなら回の見出しは出さない）。
  * 実行中・レビュー中は見出しのすぐ下に欄の幅いっぱいの進みのバー（字下げした中身より上に置くので、FoldSection を開いて組む。畳んでも出す）
  */
-export function TaskSteps({ projectId, detail }: { projectId: number; detail: TaskDetail }) {
+export function TaskSteps({ projectId, detail, stepDrafts }: { projectId: number; detail: TaskDetail; stepDrafts: StepDraftsController }) {
   const fold = useFold("tasks", "detail:steps");
   const view = stepsViewOf(detail);
   const progress = stepProgress(detail.task.steps_checked, detail.task.steps_total);
@@ -136,8 +152,8 @@ export function TaskSteps({ projectId, detail }: { projectId: number; detail: Ta
       <StepProgressBar task={detail.task} className="task-steps-bar" />
       <Collapse open={fold.open} indent>
         {view.roundHead && <div className="task-step-round">{view.roundHead}</div>}
-        <StepList projectId={projectId} detail={detail} kind="run" steps={view.current.run} />
-        <StepList projectId={projectId} detail={detail} kind="review" steps={view.current.review} />
+        <StepList projectId={projectId} detail={detail} kind="run" steps={view.current.run} stepDrafts={stepDrafts} />
+        <StepList projectId={projectId} detail={detail} kind="review" steps={view.current.review} stepDrafts={stepDrafts} />
         {view.past.map((p) => (
           <PastRound key={p.round} label={p.label} run={p.steps.run} review={p.steps.review} />
         ))}

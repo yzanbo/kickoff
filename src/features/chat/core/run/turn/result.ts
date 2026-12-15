@@ -14,6 +14,7 @@ export function applyResult(
   compact: boolean,
   since: number,
   network: boolean,
+  localCommand: boolean,
   compactOnly = false,
 ) {
   const { chatId } = runtime;
@@ -39,6 +40,7 @@ export function applyResult(
     status: result.status,
     text: result.status === "completed" ? result.result : result.error,
     ...(network ? { network: true } : {}),
+    ...(localCommand ? { local_command: true } : {}),
     ...(result.usageLimit ? { usage_limit: { resets_at: result.usageLimit.resetsAt ?? null } } : {}),
     ...(compactOnly ? { compact: true as const } : {}),
     ...resumePointOf(result),
