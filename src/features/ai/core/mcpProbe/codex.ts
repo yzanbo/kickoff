@@ -14,6 +14,7 @@ import {
 import { createItemState, itemCompleted, itemStarted } from "@/features/ai/core/providers/codex/items";
 import {
   BUILTIN_PERMISSIONS,
+  CODEX_STANDARD_SERVICE_TIER,
   TESTED_VERSION,
   type AccountResponse,
   type ElicitationParams,
@@ -22,12 +23,14 @@ import {
   type ThreadResponse,
   type ThreadStartParams,
   type Turn,
+  type TurnError,
   type TurnStartParams,
 } from "@/features/ai/core/providers/codex/protocol";
 import { openSession } from "@/features/ai/core/providers/codex/session";
 import { cliVersion } from "@/features/ai/core/providers/shared/process";
 import { spawnStdio, type StdioProcess, type StdioRpc, type StdioSpawn } from "@/features/ai/core/providers/stdioRpc";
 import { findExecutable } from "@/foundation/core/system/exec";
+import { realPathLoose } from "@/foundation/core/system/paths";
 import {
   verifyCodexCoreApproval,
   verifyCodexCoreAuto,
@@ -35,9 +38,9 @@ import {
   verifyCodexExternalPlan,
   type CodexTurnObservation,
 } from "./codexVerify";
-import { classifyEnvError, combineStatuses } from "./report";
+import { classifyEnvError, combineStatuses, envReasonOf } from "./report";
 import type { ProbeServer } from "./server";
-import { EXTERNAL_SERVER_NAME, type ProbeCaseResult, type ProbeRunOptions, type ProviderProbeResult } from "./types";
+import { EXTERNAL_SERVER_NAME, ProbeEnvError, type ProbeCaseResult, type ProbeRunOptions, type ProviderProbeResult } from "./types";
 import { PROBE_PROMPTS, createProbeCallbacks, minimalTurnParams, raceWithSignal } from "./verify";
 
 /** テストから差し替える依存 */
@@ -58,13 +61,37 @@ function wrapSpawnTracking(baseSpawn: StdioSpawn): { spawn: StdioSpawn; killLate
   return { spawn: (args, opts) => (latest = baseSpawn(args, opts)), killLatest: () => latest?.kill() };
 }
 
+/** タイムアウト・中断後に遅れて完了した openSession の RPC も確実に閉じる */
+async function openCodexRpc(
+  sessionOpts: Parameters<typeof openSession>[0],
+  tracked: ReturnType<typeof wrapSpawnTracking>,
+  opts: ProbeRunOptions,
+  label: string,
+): Promise<StdioRpc> {
+  let settled = false;
+  const promise = openSession(sessionOpts);
+  promise.then(
+    (late) => {
+      if (settled) late.close();
+    },
+    () => {},
+  );
+  try {
+    return await raceWithSignal(promise, opts.signal, opts.timeoutMs, label);
+  } catch (e) {
+    settled = true;
+    tracked.killLatest();
+    throw e;
+  }
+}
+
 /** 事前チェックとしてサブスク認証のログイン状態を確認する */
 async function checkCodexAccount(spawn: StdioSpawn, baseEnv: Record<string, string | undefined>, opts: ProbeRunOptions): Promise<string | null> {
   const { args, env } = appServerLaunch(baseEnv, {});
   const tracked = wrapSpawnTracking(spawn);
   let rpc: StdioRpc | null = null;
   try {
-    rpc = await raceWithSignal(openSession({ spawn: tracked.spawn, args, env, cwd: opts.cwd }), opts.signal, opts.timeoutMs, "codex account/read");
+    rpc = await openCodexRpc({ spawn: tracked.spawn, args, env, cwd: realPathLoose(opts.cwd) }, tracked, opts, "codex account/read");
     const res = await raceWithSignal(rpc.request<AccountResponse>("account/read", {}), opts.signal, opts.timeoutMs, "codex account/read");
     return res.account ? null : "Codex にログインしていません（codex login を実行してください）";
   } finally {
@@ -81,31 +108,41 @@ async function runCodexTurnProbe(
   opts: ProbeRunOptions,
   spec: { prompt: string; permissionMode: PermissionMode },
 ): Promise<CodexTurnObservation> {
+  const cwd = realPathLoose(opts.cwd);
   const { args, env } = appServerLaunch(baseEnv, {});
   const tracked = wrapSpawnTracking(spawn);
   const state = createItemState();
   const items = new Map<string, ThreadItem>();
   const rawItems: { phase: "started" | "completed"; item: ThreadItem }[] = [];
   const elicitations: ElicitationParams[] = [];
+  const serverRequests: CodexTurnObservation["serverRequests"] = [];
   const startupStatuses: McpServerStatusUpdatedNotification[] = [];
   const steers: string[] = [];
   const { callbacks, events, approvals } = createProbeCallbacks(async () => ({ action: "deny", message: "probe reject" }));
   const gate = permissionOnlyGate({ cb: callbacks, signal: opts.signal, permissionMode: spec.permissionMode });
-  const turnParams = minimalTurnParams({ cwd: opts.cwd, prompt: spec.prompt, permissionMode: spec.permissionMode, gate, tools: [server.coreEndpoint], model: opts.model });
+  const turnParams = minimalTurnParams({ cwd, prompt: spec.prompt, permissionMode: spec.permissionMode, gate, tools: [server.coreEndpoint], model: opts.model });
 
   let threadId = "";
   let turnId = "";
+  let lastError: TurnError | null = null;
   let finish!: (turn: Turn) => void;
   const done = new Promise<Turn>((resolve) => (finish = resolve));
 
   const onNotification = (method: string, raw: unknown) => {
-    if (method === "mcpServer/startupStatus/updated") return void startupStatuses.push(raw as McpServerStatusUpdatedNotification);
+    if (method === "mcpServer/startupStatus/updated") {
+      if (raw && typeof raw === "object") startupStatuses.push(raw as McpServerStatusUpdatedNotification);
+      return;
+    }
+    if (!raw || typeof raw !== "object") return;
     const p = raw as Record<string, unknown> & { threadId?: string };
     if (threadId && p.threadId && p.threadId !== threadId) return;
     if (method === "turn/started") turnId ||= (p.turn as Turn).id;
     else if (method === "turn/completed") {
       const turn = p.turn as Turn;
       if (!turnId || turn.id === turnId) finish(turn);
+    } else if (method === "error") {
+      const err = p.error as TurnError | undefined;
+      if (!p.willRetry && err) lastError = err;
     } else if (method === "item/started" || method === "item/completed") {
       const item = p.item as ThreadItem;
       const phase = method === "item/started" ? "started" : "completed";
@@ -118,21 +155,28 @@ async function runCodexTurnProbe(
   const approvalHandler = createApprovalHandler({ params: turnParams, cb: callbacks, signal: opts.signal, items, steer: (t) => steers.push(t), approvedWrites: new Set() });
   let rpc: StdioRpc | null = null;
   try {
-    rpc = await raceWithSignal(
-      openSession({
+    rpc = await openCodexRpc(
+      {
         spawn: tracked.spawn,
         args,
         env,
-        cwd: opts.cwd,
+        cwd,
         onNotification,
         onServerRequest: async (method, params) => {
           if (method === "mcpServer/elicitation/request") elicitations.push(params as ElicitationParams);
-          return approvalHandler(method, params);
+          try {
+            const response = await approvalHandler(method, params);
+            serverRequests.push({ method, params, response });
+            return response;
+          } catch (e) {
+            serverRequests.push({ method, params, error: e instanceof Error ? e.message : String(e) });
+            throw e;
+          }
         },
         onClosed: (reason) => finish({ id: turnId, status: "failed", error: { message: reason, codexErrorInfo: null, additionalDetails: null } }),
-      }),
-      opts.signal,
-      opts.timeoutMs,
+      },
+      tracked,
+      opts,
       "codex openSession",
     );
 
@@ -141,15 +185,16 @@ async function runCodexTurnProbe(
       rpc.request<ThreadResponse>("thread/start", {
         ephemeral: true,
         model: opts.model,
-        cwd: opts.cwd,
+        cwd,
         approvalPolicy: CODEX_APPROVAL_POLICY,
         approvalsReviewer: CODEX_APPROVALS_REVIEWER,
         permissions,
+        developerInstructions: turnParams.systemPrompt,
         config: {
           ...mcpServerOverrides([server.coreEndpoint], spec.permissionMode),
           // 外部 MCP は既定承認モード上書きを省略し、既定動作を確認する
           [`mcp_servers.${EXTERNAL_SERVER_NAME}`]: { url: server.externalEndpoint.url, http_headers: { ...server.externalEndpoint.headers }, tool_timeout_sec: CODEX_MCP_TOOL_TIMEOUT_S },
-          ...trustedFolder(opts.cwd),
+          ...trustedFolder(cwd),
         },
       } satisfies ThreadStartParams),
       opts.signal,
@@ -166,6 +211,7 @@ async function runCodexTurnProbe(
         approvalsReviewer: CODEX_APPROVALS_REVIEWER,
         permissions,
         model: opts.model,
+        serviceTier: CODEX_STANDARD_SERVICE_TIER,
       } satisfies TurnStartParams),
       opts.signal,
       opts.timeoutMs,
@@ -174,11 +220,16 @@ async function runCodexTurnProbe(
     turnId ||= started.turn.id;
 
     const turn = await raceWithSignal(done, opts.signal, opts.timeoutMs, "codex turn/completed");
-    if (turn.status === "failed" && turn.error) {
-      if (turn.error.codexErrorInfo === "usageLimitExceeded") throw new Error(`usageLimitExceeded: ${turn.error.message}`);
-      if (classifyEnvError(turn.error.message)) throw new Error(turn.error.message);
+    const effectiveError = turn.error ?? lastError;
+    if (turn.status !== "completed") {
+      if (opts.signal.aborted) throw new ProbeEnvError("Codex プローブが中断されました");
+      if (effectiveError?.codexErrorInfo === "usageLimitExceeded") {
+        throw new ProbeEnvError(classifyEnvError(`usageLimitExceeded: ${effectiveError.message}`) ?? `利用枠上限に達しました: ${effectiveError.message}`);
+      }
+      const envReason = effectiveError ? classifyEnvError(effectiveError.message) : null;
+      if (envReason) throw new ProbeEnvError(envReason);
     }
-    return { threadId, model: opened.model, turn, events, approvals, elicitations, startupStatuses, rawItems, steers };
+    return { threadId, model: opened.model, turn, lastError, events, approvals, elicitations, serverRequests, startupStatuses, rawItems, steers };
   } finally {
     rpc?.close();
     tracked.killLatest();
@@ -234,7 +285,7 @@ export async function runCodexProbe(server: ProbeServer, opts: ProbeRunOptions, 
     return providerRes(ver, observedModel, cases, started, envNote);
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    const envReason = classifyEnvError(msg);
+    const envReason = envReasonOf(e, opts.signal);
     if (envReason && cases.length === 0) return providerRes(ver, observedModel, [], started, envReason);
     cases.push({
       id: "codex_session_error",

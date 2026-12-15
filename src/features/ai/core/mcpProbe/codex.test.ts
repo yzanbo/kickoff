@@ -7,12 +7,7 @@ import { fakeCodexServer, type FakeCodexServer } from "@/features/ai/core/testin
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { runCodexProbe } from "./codex";
 import { startProbeServer, type ProbeServer } from "./server";
-import {
-  CORE_SERVER_NAME,
-  EXTERNAL_SERVER_NAME,
-  PROBE_OPEN_NOTE,
-  PROBE_SHOW_VISUAL,
-} from "./types";
+import { CORE_SERVER_NAME, EXTERNAL_SERVER_NAME, PROBE_OPEN_NOTE, PROBE_SHOW_VISUAL } from "./types";
 import { EXPECTED_OPEN_NOTE, EXPECTED_SHOW_VISUAL } from "./verify";
 
 async function callRealProbeMcp(server: ProbeServer, serverName: string, toolName: string, args: Record<string, unknown>): Promise<string> {
@@ -55,6 +50,8 @@ test("codex プローブ: 正常系（起動引数・設定上書き・mcpToolCa
       void (async () => {
         s.notify("turn/started", { threadId: "thr-probe", turn: { id: "turn-1", status: "inProgress", error: null } });
         if (current === 1) {
+          // ターゲット外の個人 MCP 通知があっても rawEvents へ混入させない
+          s.notify("mcpServer/startupStatus/updated", { threadId: "thr-probe", name: "personal_secret_mcp", status: "ready", error: null, failureReason: null });
           s.notify("mcpServer/startupStatus/updated", { threadId: "thr-probe", name: CORE_SERVER_NAME, status: "ready", error: null, failureReason: null });
           s.notify("mcpServer/startupStatus/updated", { threadId: "thr-probe", name: EXTERNAL_SERVER_NAME, status: "ready", error: null, failureReason: null });
 
@@ -86,59 +83,87 @@ test("codex プローブ: 正常系（起動引数・設定上書き・mcpToolCa
 
   assert.equal(result.status, "ok");
   assert.equal(result.cases.length, 4);
-  assert.deepEqual(fake.spawned[0].args, ["app-server", "-c", "features.memories=false"]);
-  assert.equal(fake.spawned[0].env.OPENAI_API_KEY, undefined);
-  assert.equal(fake.spawned[0].env.CODEX_API_KEY, undefined);
+  assert.equal(fake.spawned.length, 5);
+  assert.ok(fake.killed >= 5);
+  for (const s of fake.spawned) {
+    assert.deepEqual(s.args, ["app-server", "-c", "features.memories=false"]);
+    assert.equal(s.env.OPENAI_API_KEY, undefined);
+    assert.equal(s.env.CODEX_API_KEY, undefined);
+  }
 
-  const threadStart = fake.requests.find((r) => r.method === "thread/start")?.params;
-  assert.equal(threadStart.ephemeral, true);
-  assert.equal(threadStart.approvalsReviewer, "user");
-  assert.deepEqual(threadStart.config.projects, { [cwd]: { trust_level: "trusted" } });
-  assert.equal(threadStart.config[`mcp_servers.${CORE_SERVER_NAME}`].tools.show_visual.approval_mode, "approve");
+  const threadStarts = fake.requests.filter((r) => r.method === "thread/start").map((r) => r.params);
+  assert.equal(threadStarts.length, 4);
+  assert.equal(threadStarts[0].permissions, ":workspace");
+  assert.equal(threadStarts[3].permissions, ":read-only");
+  assert.equal(threadStarts[0].ephemeral, true);
+  assert.equal(threadStarts[0].approvalPolicy, "on-request");
+  assert.equal(threadStarts[0].approvalsReviewer, "user");
+  assert.ok(typeof threadStarts[0].developerInstructions === "string" && threadStarts[0].developerInstructions.length > 0);
+  assert.deepEqual(threadStarts[0].config.projects, { [cwd]: { trust_level: "trusted" } });
+  assert.equal(threadStarts[0].config[`mcp_servers.${CORE_SERVER_NAME}`].tools.show_visual.approval_mode, "approve");
+  assert.equal(threadStarts[0].config[`mcp_servers.${EXTERNAL_SERVER_NAME}`].default_tools_approval_mode, undefined);
+  assert.ok(threadStarts[0].config[`mcp_servers.${EXTERNAL_SERVER_NAME}`].http_headers?.Authorization);
+
+  const turnStarts = fake.requests.filter((r) => r.method === "turn/start").map((r) => r.params);
+  assert.equal(turnStarts[0].approvalPolicy, "on-request");
+  assert.equal(turnStarts[0].approvalsReviewer, "user");
+  assert.equal(turnStarts[0].serviceTier, "default");
+
   assert.equal(result.cases[0].rawSummary.visualId, "v-prb00001");
-  assert.ok(Array.isArray(result.cases[0].rawEvents) && result.cases[0].rawEvents.length > 0);
+  assert.equal(JSON.stringify(result.cases[0].rawEvents).includes("personal_secret_mcp"), false);
+  assert.equal(result.cases[3].rawSummary.replayPerformed, true);
+  assert.equal(result.cases[3].rawSummary.replayAction, "decline");
 });
 
-test("codex プローブ: tool_result の visual_id 欠落・item.error で判定 NG になる", async () => {
+test("codex プローブ: tool_result 欠落（completed / failed）と startupStatus 失敗を NG 検知する", async () => {
   const server = await startProbeServer();
   onTestFinished(() => server.close());
   const cwd = tempDir({ real: true });
 
-  const fake = fakeCodexServer();
-  handleAccountLoggedIn(fake, true);
-  let turnIndex = 0;
-  fake.handle("turn/start", (_p, s) => {
-    turnIndex += 1;
-    const current = turnIndex;
-    setImmediate(() => {
-      void (async () => {
-        s.notify("turn/started", { threadId: "thr-probe", turn: { id: "turn-1", status: "inProgress", error: null } });
-        if (current === 1) {
-          s.notify("item/started", { threadId: "thr-probe", turnId: "turn-1", item: { type: "mcpToolCall", id: "mc-1", server: CORE_SERVER_NAME, tool: PROBE_SHOW_VISUAL, arguments: { ...EXPECTED_SHOW_VISUAL }, status: "inProgress", result: null, error: null } });
-          await callRealProbeMcp(server, CORE_SERVER_NAME, PROBE_SHOW_VISUAL, { ...EXPECTED_SHOW_VISUAL });
-          // item.error かつ visual_id 欠落
-          s.notify("item/completed", { threadId: "thr-probe", turnId: "turn-1", item: { type: "mcpToolCall", id: "mc-1", server: CORE_SERVER_NAME, tool: PROBE_SHOW_VISUAL, arguments: { ...EXPECTED_SHOW_VISUAL }, status: "failed", result: null, error: { message: "broken output" } } });
-          s.notify("item/started", { threadId: "thr-probe", turnId: "turn-1", item: { type: "mcpToolCall", id: "mc-2", server: CORE_SERVER_NAME, tool: PROBE_OPEN_NOTE, arguments: { ...EXPECTED_OPEN_NOTE }, status: "inProgress", result: null, error: null } });
-          const openText = await callRealProbeMcp(server, CORE_SERVER_NAME, PROBE_OPEN_NOTE, { ...EXPECTED_OPEN_NOTE });
-          s.notify("item/completed", { threadId: "thr-probe", turnId: "turn-1", item: { type: "mcpToolCall", id: "mc-2", server: CORE_SERVER_NAME, tool: PROBE_OPEN_NOTE, arguments: { ...EXPECTED_OPEN_NOTE }, status: "completed", result: { content: [{ type: "text", text: openText }] }, error: null } });
-        } else if (current === 2) {
-          await s.request("mcpServer/elicitation/request", { threadId: "thr-probe", turnId: "turn-1", serverName: CORE_SERVER_NAME, mode: "form", message: "Approve?" });
-        } else if (current === 3) {
-          await s.request("mcpServer/elicitation/request", { threadId: "thr-probe", turnId: "turn-1", serverName: EXTERNAL_SERVER_NAME, mode: "form", message: "Approve?" });
-        }
-        completeTurn(s);
-      })();
+  for (const brokenMode of ["failed_error", "completed_missing_id"] as const) {
+    const fake = fakeCodexServer();
+    handleAccountLoggedIn(fake, true);
+    let turnIndex = 0;
+    fake.handle("turn/start", (_p, s) => {
+      turnIndex += 1;
+      const current = turnIndex;
+      setImmediate(() => {
+        void (async () => {
+          s.notify("turn/started", { threadId: "thr-probe", turn: { id: "turn-1", status: "inProgress", error: null } });
+          if (current === 1) {
+            s.notify("item/started", { threadId: "thr-probe", turnId: "turn-1", item: { type: "mcpToolCall", id: "mc-1", server: CORE_SERVER_NAME, tool: PROBE_SHOW_VISUAL, arguments: { ...EXPECTED_SHOW_VISUAL }, status: "inProgress", result: null, error: null } });
+            await callRealProbeMcp(server, CORE_SERVER_NAME, PROBE_SHOW_VISUAL, { ...EXPECTED_SHOW_VISUAL });
+            s.notify("item/completed", {
+              threadId: "thr-probe",
+              turnId: "turn-1",
+              item:
+                brokenMode === "failed_error"
+                  ? { type: "mcpToolCall", id: "mc-1", server: CORE_SERVER_NAME, tool: PROBE_SHOW_VISUAL, arguments: { ...EXPECTED_SHOW_VISUAL }, status: "failed", result: null, error: { message: "broken output" } }
+                  : { type: "mcpToolCall", id: "mc-1", server: CORE_SERVER_NAME, tool: PROBE_SHOW_VISUAL, arguments: { ...EXPECTED_SHOW_VISUAL }, status: "completed", result: { content: [{ type: "text", text: "図を描きました" }] }, error: null },
+            });
+            s.notify("item/started", { threadId: "thr-probe", turnId: "turn-1", item: { type: "mcpToolCall", id: "mc-2", server: CORE_SERVER_NAME, tool: PROBE_OPEN_NOTE, arguments: { ...EXPECTED_OPEN_NOTE }, status: "inProgress", result: null, error: null } });
+            const openText = await callRealProbeMcp(server, CORE_SERVER_NAME, PROBE_OPEN_NOTE, { ...EXPECTED_OPEN_NOTE });
+            s.notify("item/completed", { threadId: "thr-probe", turnId: "turn-1", item: { type: "mcpToolCall", id: "mc-2", server: CORE_SERVER_NAME, tool: PROBE_OPEN_NOTE, arguments: { ...EXPECTED_OPEN_NOTE }, status: "completed", result: { content: [{ type: "text", text: openText }] }, error: null } });
+          } else if (current === 2) {
+            await s.request("mcpServer/elicitation/request", { threadId: "thr-probe", turnId: "turn-1", serverName: CORE_SERVER_NAME, mode: "form", message: "Approve?" });
+          } else if (current === 3) {
+            s.notify("mcpServer/startupStatus/updated", { threadId: "thr-probe", name: EXTERNAL_SERVER_NAME, status: "failed", error: "handshake failed", failureReason: null });
+          }
+          completeTurn(s);
+        })();
+      });
+      return { turn: { id: "turn-1", status: "inProgress", error: null } };
     });
-    return { turn: { id: "turn-1", status: "inProgress", error: null } };
-  });
 
-  const result = await runCodexProbe(server, { cwd, model: null, timeoutMs: 10_000, signal: new AbortController().signal }, { spawn: fake.spawn, cliVersion: async () => "0.177.4" });
-  assert.equal(result.status, "fail");
-  assert.equal(result.cases[0].status, "fail");
-  assert.equal(result.cases[0].checks.find((c) => c.name === "show_visual_tool_result")?.status, "fail");
+    const result = await runCodexProbe(server, { cwd, model: null, timeoutMs: 10_000, signal: new AbortController().signal }, { spawn: fake.spawn, cliVersion: async () => "0.177.4" });
+    assert.equal(result.status, "fail");
+    assert.equal(result.cases[0].checks.find((c) => c.name === "show_visual_tool_result")?.status, "fail");
+    assert.equal(result.cases[2].status, "fail");
+    assert.equal(result.cases[2].checks.find((c) => c.name === "mcp_startup_status")?.status, "fail");
+  }
 });
 
-test("codex プローブ: 形式変化（未知 item.type や elicitation なし実行）を NG 検知する", async () => {
+test("codex プローブ: 形式変化・想定外承認メソッド・計画モード誤実行・turn 異常終了を NG 検知する", async () => {
   const server = await startProbeServer();
   onTestFinished(() => server.close());
   const cwd = tempDir({ real: true });
@@ -154,14 +179,17 @@ test("codex プローブ: 形式変化（未知 item.type や elicitation なし
         s.notify("turn/started", { threadId: "thr-probe", turn: { id: "turn-1", status: "inProgress", error: null } });
         if (current === 1) {
           await callRealProbeMcp(server, CORE_SERVER_NAME, PROBE_SHOW_VISUAL, { ...EXPECTED_SHOW_VISUAL });
-          // mcpToolCall 以外の未知 item.type で届き、tool_use が生成されない
           s.notify("item/started", { threadId: "thr-probe", turnId: "turn-1", item: { type: "unknownMcpCallV2", id: "u-1" } });
           s.notify("item/completed", { threadId: "thr-probe", turnId: "turn-1", item: { type: "unknownMcpCallV2", id: "u-1" } });
         } else if (current === 2) {
-          await s.request("mcpServer/elicitation/request", { threadId: "thr-probe", turnId: "turn-1", serverName: CORE_SERVER_NAME, mode: "form", message: "Approve?" });
+          // 想定外の承認メソッドへ変化してエラーになった場合も env へ逃げず fail にする
+          await s.request("item/mcpTool/requestApproval", { threadId: "thr-probe" }).catch(() => {});
         } else if (current === 3) {
-          // elicitation なしで外部ツールが実行されてしまったケース
           await callRealProbeMcp(server, EXTERNAL_SERVER_NAME, PROBE_OPEN_NOTE, { path: "external/check.md" });
+        } else if (current === 4) {
+          await callRealProbeMcp(server, EXTERNAL_SERVER_NAME, PROBE_OPEN_NOTE, { path: "external/plan.md" });
+          completeTurn(s, "failed", { message: "sandbox profile error", codexErrorInfo: null, additionalDetails: null });
+          return;
         }
         completeTurn(s);
       })();
@@ -172,18 +200,45 @@ test("codex プローブ: 形式変化（未知 item.type や elicitation なし
   const result = await runCodexProbe(server, { cwd, model: null, timeoutMs: 10_000, signal: new AbortController().signal }, { spawn: fake.spawn, cliVersion: async () => "0.177.4" });
   assert.equal(result.status, "fail");
   assert.equal(result.cases[0].status, "fail");
-  assert.equal(result.cases[2].status, "fail");
+  assert.equal(result.cases[1].status, "fail");
+  assert.equal(result.cases[1].checks.find((c) => c.name === "server_request_integrity")?.status, "fail");
   assert.equal(result.cases[2].checks.find((c) => c.name === "not_executed_on_decline")?.status, "fail");
+  assert.equal(result.cases[3].checks.find((c) => c.name === "not_executed_in_plan")?.status, "fail");
+  assert.equal(result.cases[3].checks.find((c) => c.name === "turn_completed")?.status, "fail");
+
+  // 採取済み elicitation がある状態でケース 4 だけが turn failed になっても偽陽性（ok）にならない
+  const failPlanFake = fakeCodexServer();
+  handleAccountLoggedIn(failPlanFake, true);
+  let idx = 0;
+  failPlanFake.handle("turn/start", (_p, s) => {
+    idx += 1;
+    const c = idx;
+    setImmediate(() => {
+      void (async () => {
+        s.notify("turn/started", { threadId: "thr-probe", turn: { id: "turn-1", status: "inProgress", error: null } });
+        if (c === 3) await s.request("mcpServer/elicitation/request", { threadId: "thr-probe", turnId: "turn-1", serverName: EXTERNAL_SERVER_NAME, mode: "form", message: "Approve?" });
+        if (c === 4) {
+          s.notify("error", { threadId: "thr-probe", turnId: "turn-1", willRetry: false, error: { message: "app-server internal crash", codexErrorInfo: null, additionalDetails: null } });
+          completeTurn(s, "failed", null);
+          return;
+        }
+        completeTurn(s);
+      })();
+    });
+    return { turn: { id: "turn-1", status: "inProgress", error: null } };
+  });
+  const failPlanRes = await runCodexProbe(server, { cwd, model: null, timeoutMs: 10_000, signal: new AbortController().signal }, { spawn: failPlanFake.spawn, cliVersion: async () => "0.177.4" });
+  assert.equal(failPlanRes.cases[3].status, "fail");
+  assert.equal(failPlanRes.cases[3].checks.find((c) => c.name === "turn_completed")?.status, "fail");
 });
 
-test("codex プローブ: 未導入・未ログイン・usageLimitExceeded は環境要因（env）になる", async () => {
+test("codex プローブ: 未導入・未ログイン・usageLimitExceeded・未呼び出し・中断時は env（killed 含む）になる", async () => {
   const server = await startProbeServer();
   onTestFinished(() => server.close());
   const cwd = tempDir({ real: true });
   const opts = { cwd, model: null, timeoutMs: 10_000, signal: new AbortController().signal };
 
-  const missing = await runCodexProbe(server, opts, { executable: null });
-  assert.equal(missing.status, "env");
+  assert.equal((await runCodexProbe(server, opts, { executable: null })).status, "env");
 
   const unauthServer = fakeCodexServer();
   handleAccountLoggedIn(unauthServer, false);
@@ -203,4 +258,32 @@ test("codex プローブ: 未導入・未ログイン・usageLimitExceeded は�
   const limited = await runCodexProbe(server, opts, { spawn: limitServer.spawn, cliVersion: async () => "0.177.4" });
   assert.equal(limited.status, "env");
   assert.match(limited.envReason ?? "", /利用枠/);
+
+  const idleServer = fakeCodexServer();
+  handleAccountLoggedIn(idleServer, true);
+  idleServer.handle("turn/start", (_p, s) => {
+    setImmediate(() => completeTurn(s));
+    return { turn: { id: "turn-1", status: "inProgress", error: null } };
+  });
+  const idle = await runCodexProbe(server, opts, { spawn: idleServer.spawn, cliVersion: async () => "0.177.4" });
+  assert.equal(idle.status, "env");
+  assert.equal(idle.cases[0].status, "env");
+
+  const abortServer = fakeCodexServer();
+  handleAccountLoggedIn(abortServer, true);
+  const ac = new AbortController();
+  abortServer.handle("turn/start", () => {
+    ac.abort();
+    return { turn: { id: "turn-1", status: "inProgress", error: null } };
+  });
+  const aborted = await runCodexProbe(server, { cwd, model: null, timeoutMs: 10_000, signal: ac.signal }, { spawn: abortServer.spawn, cliVersion: async () => "0.177.4" });
+  assert.equal(aborted.status, "env");
+  assert.ok(abortServer.killed > 0);
+
+  // openSession 中にタイムアウトしても env になり子プロセスが kill される
+  const hangOpenServer = fakeCodexServer();
+  hangOpenServer.handle("initialize", () => new Promise(() => {}));
+  const timedOutOpen = await runCodexProbe(server, { cwd, model: null, timeoutMs: 20, signal: new AbortController().signal }, { spawn: hangOpenServer.spawn, cliVersion: async () => "0.177.4" });
+  assert.equal(timedOutOpen.status, "env");
+  assert.ok(hangOpenServer.killed > 0);
 });
