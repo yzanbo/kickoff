@@ -32,10 +32,22 @@ test("Codex の実際の深さ: 指定したときは、開いた応答の値が
   assert.deepEqual(same.events, [{ type: "effort", level: "low" }]);
 });
 
-test("Codex の実際の深さ: 値がない（深さを送らないモデル・古い app-server）なら残さない", () => {
+test("Codex の実際の深さ: 値がない（深さを送らないモデル・古い app-server）・空白のみなら残さず、先行 settingsUpdated を上書きしない", () => {
   const { events, tracker } = track(null);
   tracker.opened(null);
   tracker.opened(undefined);
   tracker.settingsUpdated(null);
+  tracker.settingsUpdated("   ");
   assert.deepEqual(events, []);
+
+  // await 中に settingsUpdated が先行到着した場合、opened の古い値で上書きしない
+  const aheadNull = track(null);
+  aheadNull.tracker.settingsUpdated(" low ");
+  aheadNull.tracker.opened("high");
+  assert.deepEqual(aheadNull.events, [{ type: "effort", level: "low" }]);
+
+  const aheadSame = track("high");
+  aheadSame.tracker.settingsUpdated("low");
+  aheadSame.tracker.opened("high");
+  assert.deepEqual(aheadSame.events, [{ type: "effort", level: "low" }]);
 });

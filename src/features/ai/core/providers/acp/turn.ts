@@ -83,6 +83,8 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
   let sessionId: string | null = params.resumeSessionId;
   let currentOptions: SessionConfigOption[] = [];
   let lastEffort: string | null = null;
+  let initialized = false;
+  let configUpdateSeq = 0;
   const tracksActualEffort = providerCan(deps.spec.id, "actual_effort");
   let loading = false;
   let rpc: StdioRpc | null = null;
@@ -110,13 +112,14 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
       if (Array.isArray(commands)) deps.catalog?.noteCommands(params.cwd, commands);
       return;
     }
-    // 設定の選択肢の更新（モデル切り替えに伴う thought_level の変化など）を覚える
+    // 設定の選択肢の更新（モデル切り替えに伴う thought_level の変化など）を覚える（init 確定前の途中更新からは effort を記録しない）
     if (p.update.sessionUpdate === "config_option_update") {
       const opts = (p.update as { configOptions?: unknown }).configOptions;
       if (Array.isArray(opts) && opts.length > 0) {
         currentOptions = opts as SessionConfigOption[];
+        configUpdateSeq++;
         deps.catalog?.noteConfigUpdate(currentOptions);
-        if (!loading && tracksActualEffort) {
+        if (initialized && !loading && tracksActualEffort) {
           const nextEffort = currentChoice(currentOptions, "thought_level");
           if (nextEffort && nextEffort !== lastEffort) {
             lastEffort = nextEffort;
@@ -196,30 +199,42 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
     const modeError: unknown = mode && mode !== session.modes?.currentModeId ? await rpc.request("session/set_mode", { sessionId: id, modeId: mode }).then(() => null, (e: unknown) => e ?? new Error("session/set_mode が失敗しました")) : null;
     // モデルを先に切り替え、その応答（または config_option_update）で更新された選択肢に対して考える深さを送る
     const modelChoice = configChoiceFor(currentOptions, "model", params.model);
+    let modelStale = false;
     if (modelChoice) {
+      const seqBefore = configUpdateSeq;
       const res = await rpc.request<SetConfigOptionResponse>("session/set_config_option", { sessionId: id, ...modelChoice }).catch(() => null);
       if (res?.configOptions && res.configOptions.length > 0) {
         currentOptions = res.configOptions;
         deps.catalog?.noteConfigUpdate(currentOptions, modelChoice.value);
+      } else if (res !== null && configUpdateSeq === seqBefore) {
+        // 切替成功にもかかわらず新しい選択肢も更新通知も来なかったため、旧モデルの選択肢を誤って出さない
+        modelStale = true;
       }
     }
-    const effortChoice = configChoiceFor(currentOptions, "thought_level", params.effort);
-    // 深さを送れなければ、エージェントのいまの値のまま。応答に新しい選択肢が返れば、CLI が実際に適用した値で上書きする
+    const effortChoice = modelStale ? null : configChoiceFor(currentOptions, "thought_level", params.effort);
+    // 深さを送れなければ、エージェントのいまの値のまま。応答または config_option_update に新しい選択肢が返れば CLI の適用値を優先する
     let effortSet = true;
-    let effortUpdatedFromRes = false;
+    let effortUpdated = false;
     if (effortChoice) {
+      const seqBefore = configUpdateSeq;
       const res = await rpc.request<SetConfigOptionResponse>("session/set_config_option", { sessionId: id, ...effortChoice }).catch(() => null);
       if (res === null) effortSet = false;
       else if (res.configOptions && res.configOptions.length > 0) {
         currentOptions = res.configOptions;
-        effortUpdatedFromRes = true;
+        effortUpdated = true;
+      } else if (configUpdateSeq > seqBefore) {
+        effortUpdated = true;
       }
     }
-    const appliedModel = currentChoice(currentOptions, "model") ?? (currentOptions.length === 0 ? params.model : null);
-    const appliedEffort =
-      effortChoice && effortSet && !effortUpdatedFromRes ? effortSent(currentOptions, params.effort) : currentChoice(currentOptions, "thought_level");
+    const appliedModel = modelStale ? null : currentChoice(currentOptions, "model");
+    const appliedEffort = modelStale
+      ? null
+      : effortChoice && effortSet && !effortUpdated
+        ? effortSent(currentOptions, params.effort)
+        : currentChoice(currentOptions, "thought_level");
     cb.emit({ type: "init", session_id: id, ...(appliedModel ? { model: appliedModel } : {}), permission_mode: params.permissionMode, effort: appliedEffort });
-    if (tracksActualEffort && appliedEffort !== null && appliedEffort !== lastEffort) {
+    initialized = true;
+    if (tracksActualEffort && !params.compact && appliedEffort !== null && appliedEffort !== lastEffort) {
       lastEffort = appliedEffort;
       cb.emit({ type: "effort", level: appliedEffort });
     }
