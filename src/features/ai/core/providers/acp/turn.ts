@@ -1,4 +1,3 @@
-import fs from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { compareVersions } from "@shared/ai/cliUpdates";
 import { errorMessage } from "@shared/foundation/errors";
@@ -8,11 +7,11 @@ import { createStopper, failureFlags, type Stopper } from "@/features/ai/core/pr
 import type { StdioRpc } from "@/features/ai/core/providers/stdioRpc";
 import type { SeatbeltPolicy } from "./sandbox";
 import type { ApprovalContext } from "@/features/ai/core/permissionMode";
-import type { ProviderCallbacks, ProviderTurnParams, ProviderTurnResult, TurnImage } from "@/features/ai/core/providers/types";
-import { configChoiceFor, acpEnv, currentChoice, effortSent, modeFor, promptBlocks, sessionRequest } from "./config";
+import type { ProviderCallbacks, ProviderTurnParams, ProviderTurnResult } from "@/features/ai/core/providers/types";
+import { acpEnv, currentChoice, modeFor, promptBlocks, sessionRequest } from "./config";
 import { answerPermission, isRejection } from "./permissions";
 import { promptLoop } from "./prompting";
-import type { RequestPermissionRequest, SessionConfigOption, SessionNotification, SessionResponse, SetConfigOptionResponse, StopReason } from "./protocol";
+import type { RequestPermissionRequest, SessionConfigOption, SessionNotification, SessionResponse, StopReason } from "./protocol";
 import { createUpdateState, flushText, foreignUpdate, sessionUpdate } from "./updates";
 import { emitOrQueueTodos, emitPlan, endSubagents } from "./delegation";
 import { choicesOf, selectOf, type AcpCatalog } from "./catalog";
@@ -20,6 +19,7 @@ import type { AcpLoginWatch } from "./auth";
 import { manualCompaction } from "./compact";
 import { openAgent, type AgentLaunch } from "./agent";
 import type { AcpAgentSpec } from "./spec";
+import { applySessionOptions, inlineImages, stopResult } from "./turnSetup";
 import { createUnaskedWatch, unaskedToolMessage } from "./unasked";
 
 export interface AcpTurnDeps {
@@ -32,30 +32,6 @@ export interface AcpTurnDeps {
   login?: AcpLoginWatch | null;
   /** 届いたモデルの一覧とコマンドの覚え（acp/catalog.ts。モデル・コマンドを出さない CLI は省く） */
   catalog?: Pick<AcpCatalog, "noteConfig" | "noteConfigUpdate" | "noteCommands" | "commandNames" | "knownModelIds">;
-}
-
-/** 指示の終わりの理由を Kickoff の結果にする */
-function stopResult(stop: StopReason, sessionId: string, state: { lastText: string; usage: { used: number; size: number } | null; costUsd: number | undefined }): ProviderTurnResult {
-  const context = state.usage ? { context: { tokens: state.usage.used, window: state.usage.size } } : {};
-  const cost = state.costUsd !== undefined ? { costUsd: state.costUsd } : {};
-  if (stop === "cancelled") return { status: "cancelled", sessionId, ...context, ...cost };
-  if (stop === "refusal") return { status: "failed", sessionId, error: "AI が続けるのを断りました", ...context, ...cost };
-  return { status: "completed", sessionId, result: state.lastText, ...context, ...cost };
-}
-
-/** 指示と一緒に渡す画像の大きさの上限（1 枚。base64 にして JSON-RPC の 1 行に載せるため。超えたものは指示に書き添えたパスで読ませる） */
-const MAX_INLINE_IMAGE_BYTES = 5 * 1024 * 1024;
-
-/** 添えた画像の中身（base64。読めない・上限を超えるものは除く） */
-async function inlineImages(images: TurnImage[]): Promise<{ data: string; mimeType: string }[]> {
-  const inlined: { data: string; mimeType: string }[] = [];
-  for (const image of images) {
-    const size = await fs.stat(image.path).then((s) => s.size, () => null);
-    if (size === null || size > MAX_INLINE_IMAGE_BYTES) continue;
-    const data = await fs.readFile(image.path).catch(() => null);
-    if (data) inlined.push({ data: data.toString("base64"), mimeType: image.mimeType });
-  }
-  return inlined;
 }
 
 /**
@@ -203,41 +179,17 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
     const mode = session.modes ? modeFor(session.modes.availableModes, params.permissionMode) : null;
     // モードを変えられなければ始めない（守りがモードに頼るため）が、会話の ID を残すため、開始の知らせを出してから失敗にする
     const modeError: unknown = mode && mode !== session.modes?.currentModeId ? await rpc.request("session/set_mode", { sessionId: id, modeId: mode }).then(() => null, (e: unknown) => e ?? new Error("session/set_mode が失敗しました")) : null;
-    // モデルを先に切り替え、その応答（または config_option_update）で更新された選択肢に対して考える深さを送る
-    const modelChoice = configChoiceFor(currentOptions, "model", params.model);
-    let modelStale = false;
-    if (modelChoice) {
-      const seqBefore = configUpdateSeq;
-      const res = await rpc.request<SetConfigOptionResponse>("session/set_config_option", { sessionId: id, ...modelChoice }).catch(() => null);
-      if (res?.configOptions && res.configOptions.length > 0) {
-        currentOptions = res.configOptions;
-        deps.catalog?.noteConfigUpdate(currentOptions, modelChoice.value);
-      } else if (res !== null && configUpdateSeq === seqBefore) {
-        // 切替成功にもかかわらず新しい選択肢も更新通知も来なかったため、旧モデルの選択肢を誤って出さない
-        modelStale = true;
-      }
-    }
-    const effortChoice = modelStale ? null : configChoiceFor(currentOptions, "thought_level", params.effort);
-    // 深さを送れなければ、エージェントのいまの値のまま。応答または config_option_update に新しい選択肢が返れば CLI の適用値を優先する
-    let effortSet = true;
-    let effortUpdated = false;
-    if (effortChoice) {
-      const seqBefore = configUpdateSeq;
-      const res = await rpc.request<SetConfigOptionResponse>("session/set_config_option", { sessionId: id, ...effortChoice }).catch(() => null);
-      if (res === null) effortSet = false;
-      else if (res.configOptions && res.configOptions.length > 0) {
-        currentOptions = res.configOptions;
-        effortUpdated = true;
-      } else if (configUpdateSeq > seqBefore) {
-        effortUpdated = true;
-      }
-    }
-    const appliedModel = modelStale ? null : currentChoice(currentOptions, "model");
-    const appliedEffort = modelStale
-      ? null
-      : effortChoice && effortSet && !effortUpdated
-        ? effortSent(currentOptions, params.effort)
-        : currentChoice(currentOptions, "thought_level");
+    const applied = await applySessionOptions({
+      rpc,
+      sessionId: id,
+      initialOptions: currentOptions,
+      getOptions: () => currentOptions,
+      getUpdateSeq: () => configUpdateSeq,
+      params,
+      catalog: deps.catalog,
+    });
+    currentOptions = applied.currentOptions;
+    const { appliedModel, appliedEffort } = applied;
     cb.emit({ type: "init", session_id: id, ...(appliedModel ? { model: appliedModel } : {}), permission_mode: params.permissionMode, effort: appliedEffort });
     initialized = true;
     if (tracksActualEffort && !params.compact && appliedEffort !== null && appliedEffort !== lastEffort) {
