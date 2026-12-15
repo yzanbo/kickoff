@@ -33,8 +33,8 @@ export type PanelScope = number | "all" | DraftScope | ViewScope | WindowScope;
 export type DraftScope = `draft-${string}`;
 
 /**
- * 画面の中に入れ子で置いた、プロジェクトの画面と同じ部品の欄の範囲（view-<部品ごとの名前>。チャットの右の欄の「ファイル」の画面の中のファイルのタブ。
- * プロジェクトの画面の欄とは別に持ち、アプリを閉じるまで覚える）
+ * 画面の中に入れ子で置いた、プロジェクトの画面と同じ部品の欄の範囲（view-<部品ごとの名前>。ツールパネル・画面だけの別ウィンドウの「ファイル」「ノート」など。
+ * アプリを閉じるまで覚える）
  */
 export type ViewScope = `view-${string}`;
 

@@ -20,12 +20,7 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
   const projectId = ctx.project.id;
   const workplace = useWorkplace(projectId, ctx.worktree);
   const worktree = workplace.worktree;
-  const viewSurface =
-    ctx.place === "toolPanel"
-      ? `side-${projectId}`
-      : ctx.place === "chatSide" && ctx.chatId !== undefined
-        ? `chat-${ctx.chatId}`
-        : `project-${projectId}`;
+  const viewSurface = ctx.place === "toolPanel" ? `side-${projectId}` : `project-${projectId}`;
   const surface = useUnsavedSurface(viewSurface);
 
   const [list, setList] = useState<AiConfigListData | null>(null);

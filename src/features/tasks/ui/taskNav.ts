@@ -1,4 +1,4 @@
-// 一覧と 1 件の画面が受け取る、置き場所と切り替え（ツールパネル・チャットの右の欄で同じ部品を使う）
+// 一覧と 1 件の画面が受け取る、置き場所と切り替え（ツールパネル・別ウィンドウで同じ部品を使う）
 import { openInDocsWindow } from "@/features/notes/ui";
 
 export interface TaskNav {

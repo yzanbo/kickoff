@@ -5,10 +5,9 @@ import { toolRowViews, type ToolRowProps } from "@/features/conversation/ui";
 import { lazyPart } from "@/foundation/ui/points";
 import { allViewContributions, toolViewContributions } from "@/features/projects/ui";
 import { databaseView } from "@/features/database/ui/client/projectViews";
-import { popoutKinds } from "@/foundation/ui/navigation/popout";
-import { databasePopout } from "@/features/database/ui/client/popoutKinds";
 import { appHosts } from "@/foundation/ui/shell/points";
 import { dbUnlockHost } from "@/features/database/ui/connection/appHosts";
+import { chatDbCleanupHost } from "@/features/database/ui/state/chatSurfaceCleanup";
 import { openTargets } from "@/foundation/ui/navigation/open";
 import { dockerDbHost, dockerDbTarget } from "@/features/database/ui/client/dockerDbTarget";
 import { viewDescribers } from "@/foundation/ui/shell/viewDescribers";
@@ -25,7 +24,6 @@ import { aiOpenedSqlRecent } from "./dbPaletteModel";
 
 export const contributes = [
   ...toolViewContributions(databaseView),
-  popoutKinds.item(databasePopout),
   // チャットの AI が DB に流した SQL: 開くと全文と「SQL のタブで開く」（結果の文も下に出す）。承認カードは SQL を全文 SQL の色で
   toolRowViews.item({
     match: (name, input) => name === AI_DB_QUERY_TOOL && typeof input.sql === "string",
@@ -34,6 +32,7 @@ export const contributes = [
     ApprovalBody: lazyPart<{ input: Record<string, unknown>; name: string }>(() => import("@/features/database/ui/ai/dbQueryRowView").then((m) => ({ default: m.DbQuerySql }))),
   }),
   appHosts.item(dbUnlockHost),
+  appHosts.item(chatDbCleanupHost),
   appHosts.item(dockerDbHost),
   // Docker の画面の「DB で開く」
   openTargets.item(dockerDbTarget),

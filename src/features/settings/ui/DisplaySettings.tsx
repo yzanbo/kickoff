@@ -33,18 +33,24 @@ export function ThemeField() {
   );
 }
 
-/** 右の欄か別ウィンドウかを選ぶ欄（子チャット・ノートを開く場所） */
-export function OpenPlaceField({ label, help, value, onChange }: { label: string; help: string; value: "side" | "window"; onChange: (v: "side" | "window") => void }) {
-  return (
-    <ChoiceField<"side" | "window">
-      label={label}
-      help={help}
-      value={value}
-      onChange={onChange}
-      options={[
-        { value: "side", label: "右の欄" },
-        { value: "window", label: "別ウィンドウ" },
-      ]}
-    />
-  );
+const DEFAULT_OPEN_PLACE_OPTIONS = [
+  { value: "side", label: "右の欄" },
+  { value: "window", label: "別ウィンドウ" },
+] as const;
+
+/** 画面の中の欄か別ウィンドウかを選ぶ欄（ノート・ファイルを開く場所） */
+export function OpenPlaceField<T extends string = "side" | "window">({
+  label,
+  help,
+  value,
+  onChange,
+  options = DEFAULT_OPEN_PLACE_OPTIONS as unknown as readonly { value: T; label: string }[],
+}: {
+  label: string;
+  help: string;
+  value: T;
+  onChange: (v: T) => void;
+  options?: readonly { value: T; label: string }[];
+}) {
+  return <ChoiceField<T> label={label} help={help} value={value} onChange={onChange} options={[...options]} />;
 }

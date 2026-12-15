@@ -9,7 +9,7 @@ import { filesApi } from "./api";
 import { workdirInput } from "@/foundation/ui/api/workdir";
 
 /**
- * 画像のファイルのプレビュー（ファイルの画面・右の欄・別ウィンドウの FileView。描くのは土台の ImageStage: 市松模様の上に元の大きさか縮めて、
+ * 画像のファイルのプレビュー（ファイルの画面・別ウィンドウの FileView。描くのは土台の ImageStage: 市松模様の上に元の大きさか縮めて、
  * 下に縦横の大きさとファイルの大きさ、押すと大きく見る）。中身はコアから読む（icns は中の PNG）。source を渡すと、それを SVG として出す
  * （SVG のコードを書きかけのとき。保存していない中身も見える）。version が変わるたびに読み直す（ほかで変わったとき）
  */

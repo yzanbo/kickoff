@@ -1,19 +1,18 @@
 // プロジェクトの画面の表（拡張点 projectViews）: ボード・チャット・ファイル・検索・変更・履歴・ノート・タスク・DB・Docker・GitHub・CI・ゴミ箱・ブラウザ。
-// 持ち主の機能が ui/contributes.ts で登録し、真ん中の画面（ProjectPage と見出しの切り替え ProjectViewSwitch）・ツールパネル・チャットの右の欄が同じ表を引く
+// 持ち主の機能が ui/contributes.ts で登録し、真ん中の画面（ProjectPage と見出しの切り替え ProjectViewSwitch）・ツールパネルが同じ表を引く
 import type { LucideIcon } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
 import type { Project } from "@shared/projects/types";
 import { shownInCommon } from "@shared/settings/settingsNames";
 import { definePoint } from "@/foundation/ui/points";
-import type { PopoutRoute } from "@/foundation/ui/navigation/popout";
 import type { ReopenRoute } from "@/foundation/ui/navigation/router";
 import type { PanelFrame } from "@/features/panel/ui";
 import type { TabGroup } from "./toolPanel/toolBarOrder";
 import type { ToolViewOpenRequest } from "./toolPanel/toolViewRequest";
 import { inDesktopApp } from "@/foundation/ui/lib/desktopApp";
 
-/** 画面を置く場所（真ん中 = ボード・チャット・ツールパネル・チャットの右の欄） */
-export type ProjectViewPlace = "center" | "toolPanel" | "chatSide";
+/** 画面を置く場所（真ん中 = ボード・チャット・ツールパネル） */
+export type ProjectViewPlace = "center" | "toolPanel";
 
 /** タブの列のまとまり（同じまとまりは薄い地でつなぎ、外へはまとまりごと動かす） */
 export const PROJECT_VIEW_GROUPS = ["work", "code", "notes", "tasks", "db", "docker", "github", "ci", "trash", "browser"] as const;
@@ -52,24 +51,12 @@ export interface ProjectViewContext {
   request?: ToolViewOpenRequest;
   /** 頼まれた 1 件を開いた・新しいノートの頼みを受け取ったら呼ぶ（ツールパネルの頼みを片付ける） */
   takeRequest?(): void;
-  /** チャットの右の欄のとき、どのチャットの右の欄か */
-  chatId?: number;
   /** ツールパネルの画面を、その画面だけの別ウィンドウに出している（place は toolPanel のまま。開いたタブなどはメインのツールパネルと別に覚える = viewWindowScope） */
   windowed?: boolean;
   /** 利用者に見せているか（閉じたツールパネル・裏のタブの中は false。⌘K の「いま見ているもの」と開いたことを覚えるのに使う。省けば見せている） */
   visible?: boolean;
   /** 欄の殻から渡すもの（ツールパネルの横幅いっぱいの切り替え） */
   frame?: PanelFrame;
-}
-
-/** チャットの右の欄のタブにするときの違い（places に chatSide がある画面。AI の open_sql の DB と、前に開いて残っているタブ） */
-export interface ProjectViewChatSide {
-  /** タブに乗せたときの説明（where はタブの作業場所の呼び名「本体」「ワークツリー x」。なければ「プロジェクトの「名前」（where から）」） */
-  hint?(where: string): string;
-  /** 余白と枠の包み（.project-content）なしで、欄の幅いっぱいに置く */
-  bare?: boolean;
-  /** 別ウィンドウで開く行き先とウィンドウの名前 */
-  popout?(at: { chatId: number; projectId: number; worktree?: string }, where: string): { route: PopoutRoute; title: string };
 }
 
 /** ツールバーのアイコンの数（バッジ）を読む hook に渡すもの */
@@ -109,11 +96,10 @@ export interface ProjectViewDef {
    */
   common?: boolean;
   places: readonly ProjectViewPlace[];
-  /** 作業場所に付く（WorkplaceProvider で包む。チャットの右の欄では作業場所を移したら付け替える） */
+  /** 作業場所に付く（WorkplaceProvider で包む） */
   followsWorkplace?: boolean;
   /** ツールパネルで、ほかの中身を見ている間も隠して置く（ブラウザのページ・ログインの状態・書きかけを保つ）。ツールバーではいつも先頭 */
   keepAlive?: boolean;
-  chatSide?: ProjectViewChatSide;
   /** 中身（作業場所・プロジェクトで作り直すなら、返す要素に key を付ける） */
   Page: ComponentType<ProjectViewContext>;
   /** ツールバーのアイコンの数（hook。描くアイコンごとに 1 回呼ぶ） */
@@ -129,7 +115,7 @@ export const projectViews = definePoint<ProjectViewDef>("projectViews", { key: (
 
 /**
  * このウィンドウ・このプロジェクトで出せる画面か（この Mac のアプリの外では desktopOnly を、共通では common を付けていない画面を出さない）。
- * 画面を並べる所（真ん中の切り替え・ツールパネル・チャットの右の欄）はどこもこれで絞る
+ * 画面を並べる所（真ん中の切り替え・ツールパネル）はどこもこれで絞る
  */
 export const canShowProjectView = (v: ProjectViewDef, common: boolean): boolean => (!v.desktopOnly || inDesktopApp()) && shownInCommon(v, common);
 

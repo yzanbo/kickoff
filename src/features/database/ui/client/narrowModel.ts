@@ -15,7 +15,7 @@ export interface DbClientLayout {
 
 /**
  * 置き場所の種類（kind）・DB クライアント全体の幅（width。まだ測れていない・隠れて 0 なら広いとみなす）・左の一覧のいまの幅（listWidth）からの並べ方。
- * ツールパネル・チャットの右の欄・別ウィンドウは NARROW_WIDTH で両方を切り替える。全 DB の右（kind が "all"）は全 DB の左の接続の一覧のぶん
+ * ツールパネル・別ウィンドウは NARROW_WIDTH で両方を切り替える。全 DB の右（kind が "all"）は全 DB の左の接続の一覧のぶん
  * いつも狭いので、一覧を重ねるのは一覧の横に中身の幅（DB_MAIN_KEEP）が残らないときだけにする（中身の狭い形はほかと同じ幅で）
  */
 export function dbClientLayout(kind: DbSurface["kind"], width: number, listWidth: number): DbClientLayout {

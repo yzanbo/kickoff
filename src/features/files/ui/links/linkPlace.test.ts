@@ -1,20 +1,43 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { fileLinkPlaceOf, fileMenuPlaces } from "./linkPlace";
+import { fileLinkPlaceOf, fileMenuPlaces, resolveSideEditorOpener } from "./linkPlace";
 
-test("fileLinkPlaceOf: 右の欄を置ければ、ファイルのタブがなくても（共通のチャット）右の欄", () => {
-  assert.equal(fileLinkPlaceOf({ side: true, toolPanelFiles: true }), "side");
-  assert.equal(fileLinkPlaceOf({ side: true, toolPanelFiles: false }), "side");
+test("fileLinkPlaceOf: プロジェクトのチャットは設定に従う（ツールパネル / 別ウィンドウ）", () => {
+  assert.equal(fileLinkPlaceOf({ setting: "toolPanel", toolPanelFiles: true, canWindow: true }), "toolPanel");
+  assert.equal(fileLinkPlaceOf({ setting: "window", toolPanelFiles: true, canWindow: true }), "window");
 });
 
-test("fileLinkPlaceOf: 右の欄を置けなければ、ファイルのタブのない共通のチャットは別ウィンドウ・プロジェクトのチャットはファイルのタブ", () => {
-  assert.equal(fileLinkPlaceOf({ side: false, toolPanelFiles: false }), "window");
-  assert.equal(fileLinkPlaceOf({ side: false, toolPanelFiles: true }), "toolPanel");
+test("fileLinkPlaceOf: 別ウィンドウを開けないときは、設定が別ウィンドウでもツールパネルに落とす", () => {
+  assert.equal(fileLinkPlaceOf({ setting: "window", toolPanelFiles: true, canWindow: false }), "toolPanel");
+  assert.equal(fileLinkPlaceOf({ setting: "toolPanel", toolPanelFiles: true, canWindow: false }), "toolPanel");
 });
 
-test("fileMenuPlaces: ファイルのタブがなければ押したときの開き方だけ（右の欄を置けなければ別ウィンドウ）、あればツールパネルのファイルも出す", () => {
-  assert.deepEqual(fileMenuPlaces({ side: true, toolPanelFiles: false }), ["side"]);
-  assert.deepEqual(fileMenuPlaces({ side: false, toolPanelFiles: false }), ["window"]);
-  assert.deepEqual(fileMenuPlaces({ side: true, toolPanelFiles: true }), ["side", "toolPanel"]);
-  assert.deepEqual(fileMenuPlaces({ side: false, toolPanelFiles: true }), ["toolPanel"]);
+test("fileLinkPlaceOf: 共通のチャットは設定によらず別ウィンドウ（別ウィンドウを開けないときは null）", () => {
+  assert.equal(fileLinkPlaceOf({ setting: "toolPanel", toolPanelFiles: false, canWindow: true }), "window");
+  assert.equal(fileLinkPlaceOf({ setting: "window", toolPanelFiles: false, canWindow: true }), "window");
+  assert.equal(fileLinkPlaceOf({ setting: "toolPanel", toolPanelFiles: false, canWindow: false }), null);
+  assert.equal(fileLinkPlaceOf({ setting: "window", toolPanelFiles: false, canWindow: false }), null);
+});
+
+test("fileLinkPlaceOf: ファイル・変更の別ウィンドウの中のリンクは設定によらず別ウィンドウ", () => {
+  assert.equal(fileLinkPlaceOf({ setting: "toolPanel", toolPanelFiles: true, canWindow: true, alwaysWindow: true }), "window");
+  assert.equal(fileLinkPlaceOf({ setting: "toolPanel", toolPanelFiles: true, canWindow: false, alwaysWindow: true }), "toolPanel");
+});
+
+test("fileMenuPlaces: ツールパネルのファイルで開く・別ウィンドウで開くの 2 つ（開けない場所は省く）", () => {
+  assert.deepEqual(fileMenuPlaces({ toolPanelFiles: true, canWindow: true }), ["toolPanel", "window"]);
+  assert.deepEqual(fileMenuPlaces({ toolPanelFiles: true, canWindow: false }), ["toolPanel"]);
+  assert.deepEqual(fileMenuPlaces({ toolPanelFiles: false, canWindow: true }), ["window"]);
+  assert.deepEqual(fileMenuPlaces({ toolPanelFiles: false, canWindow: false }), []);
+});
+
+test("resolveSideEditorOpener: 共通チャットまたは noDock ではリンク読込中でもフォールバックを出さない", () => {
+  const fromLinks = () => {};
+  const fallback = () => {};
+  assert.equal(resolveSideEditorOpener({ links: { openInEditor: fromLinks }, common: false, fallback }), fromLinks);
+  assert.equal(resolveSideEditorOpener({ links: undefined, common: false, fallback }), fallback);
+  assert.equal(resolveSideEditorOpener({ links: { openInEditor: null }, common: false, fallback }), null);
+  assert.equal(resolveSideEditorOpener({ links: undefined, common: true, fallback }), null);
+  assert.equal(resolveSideEditorOpener({ links: undefined, common: false, noDock: 1, fallback }), null);
+  assert.equal(resolveSideEditorOpener({ links: { openInEditor: fromLinks }, common: false, noDock: 1, fallback }), null);
 });

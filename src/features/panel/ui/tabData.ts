@@ -37,33 +37,6 @@ export const subagentTab = ({ chatId, agentKey, title, path }: { chatId: number;
   ...(path ? { path } : {}),
 });
 
-/** 変更のタブのキー（作業場所ごとに、その欄に 1 つのタブ） */
-const changesTabKey = (worktree: string | undefined) => `changes:${worktree ?? ""}`;
-
-/** 右の欄に開く変更のタブ（作業場所のコミットしていない変更。focus は移るファイル） */
-export const changesTab = ({ chatId, projectId, worktree, focus }: { chatId: number; projectId: number; worktree?: string; focus?: string }): TabOf<"changes"> => ({
-  key: changesTabKey(worktree),
-  kind: "changes",
-  chatId,
-  projectId,
-  ...(worktree ? { worktree } : {}),
-  ...(focus ? { focus, focusAt: Date.now() } : {}),
-});
-
-/** ファイルのタブのキー（同じ作業場所の同じファイルは、その欄に 1 つのタブ） */
-const fileTabKey = (worktree: string | undefined, path: string) => `file:${worktree ?? ""}:${path}`;
-
-/** 右の欄に開くファイルのタブ（作業場所のファイルの中身。line は目立たせる行） */
-export const fileTab = ({ chatId, projectId, worktree, path, line }: Omit<TabOf<"file">, "key" | "kind">): TabOf<"file"> => ({
-  key: fileTabKey(worktree, path),
-  kind: "file",
-  chatId,
-  projectId,
-  path,
-  ...(worktree ? { worktree } : {}),
-  ...(line ? { line } : {}),
-});
-
 /**
  * ノートのタブのキー（同じノートは、その欄に 1 つのタブ）。置き場（ふつうのノートは省く）があれば「.<置き場>/」を挟み、同じパスのふつうのノートと別のタブにする
  * （ノートのパスは「.」で始まる名前を持てないので重ならない。notes の noteKeyPath と同じ頭。panel は notes より下の機能なので読まずに同じ決まりで書く）

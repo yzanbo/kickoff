@@ -5,8 +5,8 @@ import { defineAiTool, type AiToolGroup } from "@/foundation/core/aiTools/tool";
 import { git } from "@/foundation/core/workplace/git";
 import { gitPrefix } from "@/foundation/core/workplace/reads";
 import type { BusEvent } from "@shared/foundation/contract";
-import { OPEN_PLACE_LABELS } from "@shared/chat/openView";
-import { lineageOf, openPlaceInput, type ChatStoreDeps } from "@/features/chat/core/index";
+import { WORK_OPEN_PLACE_LABELS } from "@shared/chat/openView";
+import { lineageOf, workOpenPlaceInput, type ChatStoreDeps } from "@/features/chat/core/index";
 import { chatWorkplace, workPathIn } from "@/features/files/core/index";
 import { gitCommitDetail } from "./history";
 
@@ -38,12 +38,13 @@ export function gitOpenToolGroup(d: { store: Pick<ChatStoreDeps, "chats" | "sett
         server: "kickoff_chat",
         name: "open_diff",
         description: "このチャットの作業場所のまだコミットしていない変更を Kickoff の画面に開く（開くだけ）",
-        input: { path: z.string().optional().describe("そのファイルの差分の位置へ移る（作業場所からの相対パスか、中の絶対パス）。省くと変更の全体"), place: openPlaceInput() },
+        input: { path: z.string().optional().describe("そのファイルの差分の位置へ移る（作業場所からの相対パスか、中の絶対パス）。省くと変更の全体"), place: workOpenPlaceInput() },
         run(input) {
           const { self, project, dir } = chatWorkplace(d.store, chatId);
           const rel = input.path?.trim() ? workPathIn(dir, input.path) : null;
           d.publish({ type: "open_view", request: { kind: "diff", project_id: project.id, worktree: self.worktree_path, path: rel, place: input.place ?? null, lineage: lineageOf(d.store.chats, self) } });
-          return `コミットしていない変更${rel ? `（${rel} の位置）` : ""}を${input.place ? OPEN_PLACE_LABELS[input.place] : "右の欄"}で開くよう、画面に頼みました（開けたかは返りません）。`;
+          const where = input.place ? WORK_OPEN_PLACE_LABELS[input.place] : "設定の「ファイルを開く場所」の場所";
+          return `コミットしていない変更${rel ? `（${rel} の位置）` : ""}を${where}で開くよう、画面に頼みました（開けたかは返りません）。`;
         },
       }),
       defineAiTool({

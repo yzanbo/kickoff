@@ -40,9 +40,11 @@ import { noteAddonImpl } from "@/features/notes/ui/noteAddons";
 import { noteFileUrl } from "@/features/notes/ui/notePaths";
 import { NoteAudioBar } from "./NoteAudioBar";
 import { useNoteExtras } from "./useNoteExtras";
+import { useViewingChat } from "@/features/chat/ui";
 
-/** 見出しの「〜に追加」の説明（見出しのボタンと「…」のメニューで同じ） */
-const ADD_TO_CHAT_TITLE = "このノートの押した時点の中身を、開いたチャットの入力欄にチップで足します（送ると AI が写しを読みます。元のノートを直してほしいときはそう頼んでください）";
+/** 見出しの「〜に追加」の説明（見出しのボタンと「…」のメニューで同じ。ツールパネルでは「いま見ているチャットに追加」と足す先のチャット名を出す） */
+const addToChatTitle = (target: { name: string; titleName?: string }) =>
+  `${target.name}に追加: このノートの押した時点の中身を、${target.titleName ?? target.name}の入力欄にチップで足します（送ると AI が写しを読みます。元のノートを直してほしいときはそう頼んでください）`;
 
 // 編集の部品（CodeMirror）は大きいので、ノートを開いたときに初めて読み込む。CSV の表も表で見るときだけ、Excel の表も Excel を開いたときだけ、
 // draw.io の編集画面も図で見るときだけ
@@ -95,8 +97,8 @@ export function NoteView(props: NoteViewProps) {
  * 題名はいつでも書き換えられる欄（押せばそのままキャレットが入る。入力の画面に切り替えない）で、本文と同じく ⌘S（題名の欄では Enter も）で
  * 本文を保存してからファイルの名前を変える（onRenamed に変えたあとのパス。開いている側がパスを付け替える）。Esc で元の題名に戻す。
  * HTML のノートのページのリンクがノートのフォルダの中を指すとき、ノートなら onOpenNote（開いている側が同じ場所で開く）、フォルダ・ノートでないファイルは Finder で表示する。
- * attachTo（チャットの右の欄・別ウィンドウで開いたとき、開いたチャット）があれば、見出しのボタン・本文の右クリックで、
- * ノート全体（選んでいれば、その部分の引用）をそのチャットの入力欄に追加する（ノート全体は押した時点の写しのチップ）。本文で文を選ぶと、上のボタン（開いたチャット・ノートのチャット。ノートのタブではノートのチャットだけ）ですぐ引用を足せる。
+ * attachTo（チャットの右の欄・別ウィンドウで開いたときは開いたチャット、ツールパネルではいま見ているチャット）があれば、見出しのボタン・本文の右クリックで、
+ * ノート全体（選んでいれば、その部分の引用）をそのチャットの入力欄に追加する（ノート全体は押した時点の写しのチップ）。本文で文を選ぶと、上のボタン（足す先のチャット・ノートのチャット。チャットを見ていないときはノートのチャットだけ）ですぐ引用を足せる。
  * ノートのチャットの欄を閉じている間は、下にこのノートを AI に直してもらう入力欄（NoteQuickChat）を出す（隠すこともできる。storage.settings.quickChatHidden）。
  * AI に見せないノート（area が ai_hidden）は、AI に渡す操作（ノートのチャット・下の入力欄・チャットに足す・引用・利用者が見ているものの選んだ文・issue にする）を出さない。
  * 隠しファイルも、ノートのチャット・下の入力欄・チャットに足す・引用を出さない（noteSharesWithAi）。
@@ -120,8 +122,9 @@ function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, a
   // ノートのチャット（読めたノートで、AI に見せないノート・隠しファイルでないとき。読めないファイルは下で枠に替える）。送る前に書きかけの本文を保存する（AI はファイルを読むので）
   const chat = useNoteChat({ shown: doc.initial !== null && noteSharesWithAi(area, path), save: () => doc.save() });
   // 足す先のチャット（開いたチャット・ノートのチャット）。本文の右クリック・本文で選んだときの上のボタン・見出しの「…に追加」のボタンから
+  const viewingChatId = useViewingChat();
   const file = `${dir}/${path}`;
-  const targets = useNoteChatTargets({ projectId, area, file, path, attachTo, save: doc.save, noteChat: chat.handle, openNoteChat: () => chat.layout.setChatOpen(true) });
+  const targets = useNoteChatTargets({ projectId, area, file, path, attachTo, viewingChatId, save: doc.save, noteChat: chat.handle, openNoteChat: () => chat.layout.setChatOpen(true) });
   // AI に見せないノートは「issue にする」も出さない（issue は AI が gh で読め、公開のリポジトリなら外にも出るため）
   const editMenu = useNoteEditMenu(editor, targets, file, aiHidden ? undefined : { projectId, body: () => doc.text() ?? "" });
   // 頼まれた行へ移る（⌘K の「ノート内の文言」から。開いているときは知らせで、これから開くときは編集の部品ができたときに）
@@ -164,7 +167,7 @@ function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, a
   const viewKind = viewer === "text" ? null : viewer === "document" ? noteKind : viewer;
   const drawioEdit = diagram && !readOnly && doc.initial !== null ? { editing, set: (on: boolean) => setEditingPath(on ? path : null) } : null;
   const mainTarget = doc.initial !== null ? targets.main : null;
-  const addToChat = mainTarget && { label: `${mainTarget.name}に追加`, title: ADD_TO_CHAT_TITLE, run: () => mainTarget.add("", null) };
+  const addToChat = mainTarget && { label: `${mainTarget.name}に追加`, title: addToChatTitle(mainTarget), run: () => mainTarget.add("", null) };
   const { Banner } = noteAddonImpl();
   const askChat = chat.shown
     ? (text: string) => {

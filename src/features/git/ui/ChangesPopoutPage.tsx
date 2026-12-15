@@ -6,7 +6,7 @@ import { PopoutFilesFrame } from "@/features/files/ui";
 import { SideChanges } from "./SideChanges";
 
 /**
- * 別ウィンドウの「変更」（チャットの画面の右の欄と同じ中身）。行の「チャットに追加」・右クリックの「メインのチャット」は、メインのウィンドウのそのチャットのチャット欄に足す。
+ * 別ウィンドウの「変更」（作業場所のコミットしていない変更の差分を縦に並べる）。行の「チャットに追加」・右クリックの「メインのチャット」は、メインのウィンドウのそのチャットのチャット欄に足す。
  * もう開いているウィンドウへの「このファイルの位置へ」の知らせ（popoutFocus）でも移る
  */
 export function ChangesPopoutPage({ route }: { route: Extract<PopoutRoute, { kind: "changes" }> }) {
@@ -22,8 +22,8 @@ export function ChangesPopoutPage({ route }: { route: Extract<PopoutRoute, { kin
     [route],
   );
   return (
-    <PopoutFilesFrame chatId={route.chatId} projectId={route.projectId} worktree={route.worktree}>
-      <SideChanges projectId={route.projectId} worktree={route.worktree} focus={focus.path} focusAt={focus.at} />
+    <PopoutFilesFrame chatId={route.chatId} projectId={route.projectId} worktree={route.worktree} noDock={route.noDock}>
+      <SideChanges projectId={route.projectId} worktree={route.worktree} noDock={route.noDock} focus={focus.path} focusAt={focus.at} />
     </PopoutFilesFrame>
   );
 }

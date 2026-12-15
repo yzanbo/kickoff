@@ -58,7 +58,7 @@ export function changeOf(status: GitStatus | undefined, path: string): { file: G
 }
 
 /**
- * コミットしていない変更のあるファイル（右の欄の「変更」に縦に並べるもの）。同じファイルは 1 つにまとめ（どの差分を出すかは changeOf と同じ決め方）、パスの順に並べる
+ * コミットしていない変更のあるファイル（変更の別ウィンドウに縦に並べるもの）。同じファイルは 1 つにまとめ（どの差分を出すかは changeOf と同じ決め方）、パスの順に並べる
  */
 export function changedFiles(status: GitStatus | undefined): { file: GitFileChange; staged: boolean }[] {
   const groups = groupsOf(status);

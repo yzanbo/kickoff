@@ -21,16 +21,14 @@
 
 ## 決まり
 
-- 欄は `NoteSection`（欄 = プロジェクトと置き場 `area`）。持ち主の見出しの中の先頭に AI に見せないノートの行（`asRow`）。ノートの画面は上から共通・いまのプロジェクト、全ノートの画面は共通・`useVisibleProjects().active` の順。
-- 欄・タブ・書きかけ・覚えはプロジェクトと置き場で見分ける（キーと値は `noteKeyPath`）。AI に見せないノートは AI に渡す操作（チャット・引用・入力欄の上・AI で整理・外の画像・issue）を出さない。説明は「？」と初めて開く・作るとき。
+- 欄 `NoteSection`（プロジェクト×`area`）。AI に見せないノートは先頭行 `asRow` で、チャット・引用・入力欄の上・AI 整理・外画像・issue を出さない（「？」と初回作成・開く時のみ説明）。並びはノート画面＝共通・いま、全ノート＝共通・`useVisibleProjects().active`。
 - 全ノートの画面の開閉は place `"allNotes"`（プロジェクトの欄は初め閉じる）。閉じた欄は一覧を読まない（行は読む）。
-- 共通のノートは見えないプロジェクトのノート（その id で動く）。画面を移る所は `screenProjectFor`。その文から始める新しいチャットは作成先を聞く（`noteChatStartModel`）。
+- 共通のノートは見えないプロジェクト（id で動く）。移る所は `screenProjectFor`。新しいチャットは `noteChatStart.ts`（`noteChatStartModel.ts`。共通でプロジェクトを見ていれば聞く）。
+- ツールパネルのノートのチャット（`useInToolPanel`）は `MainChatContext = null` で包み直し、`inToolPanel` と `openNewChat: startNoteNewChat` を渡して 3 ボタンを出す。本文は `useMainChat()`・`useViewingChat()` を受け取る。
 - チャットからでなく開く先（⌘K も。`showNote`）は `noteShowPlace`: 全ノートの画面ならその中、ほかはツールパネル（共通のノートは見ているプロジェクトの。なければ全ノートの画面）。
-- 共通のノートの id は `useCommonNotes`。使えなければ理由の文だけ、分かるまで欄を出さない（AI に見せないノートは ⚠）。名前は `noteOwnerName`。
-- 選んでいる行は欄ごと（ほかの欄は外す）。
-- キーの「新しいノート」（`newNote`）は全ノートの画面・別ウィンドウのノートの画面ならそこ、ほかはツールパネルの選んでいる欄に作る。
-- 欄の間はドラッグと「〜へ移す」で 1 つずつ動かす（前に書きかけを聞く。付け替えは `followMovedNote`）。置き場をまたぐのは同じ持ち主の中だけ（出す前に確かめ、ノートのチャットがあれば扱いを聞く）。
-- Finder のファイルは `tree/noteImport` で移す（⌥ で写す。同じ名前は聞き直す）。元は `moveToMacTrash` で macOS のゴミ箱へ。
+- 共通のノートの id は `useCommonNotes`。理由や読み込みまで欄を出さない（秘密ノートは ⚠）。名前は `noteOwnerName`。
+- 選択は欄ごと。⌘N（`newNote`）は全ノート・別ウィンドウならそこ、ほかはツールパネルの選択欄に作る。
+- 欄間の移動はドラッグ・「〜へ移す」で 1 つずつ（`followMovedNote`。置き場またぎは同じ持ち主のみ）。Finder 取込は `tree/noteImport`、ゴミ箱は `moveToMacTrash`。
 
 ## 落とし穴
 

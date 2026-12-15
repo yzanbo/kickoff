@@ -148,7 +148,7 @@
 |---|---|---|---|
 | LST-059 | チャットの右の欄にタブを開く | chatPanel | M |
 | LST-060 | 右の欄のタブの中を探す | chatPanel | M |
-| LST-061 | 右の欄のタブを別ウィンドウで開く | app | M |
+| LST-061 | 右の欄のタブ（子チャット・サブエージェント・ノート）を別ウィンドウで開いて右の欄に戻し、ファイル・変更の別ウィンドウをツールパネルに戻す | app | M |
 | LST-062 | 別ウィンドウから元のチャットへ足す | 土台:ui | M |
 | LST-063 | タブを外へドラッグして別ウィンドウで開く | panel | T:tabDragOut |
 | LST-064 | チャットのパネルのチャットを別ウィンドウ（タブの列つき）で開く | panel | T:tabTransfer |
@@ -192,7 +192,7 @@
 | LST-078 | ファイル・検索・変更・履歴がチャットの作業場所に付く（タブは作業場所ごと） | projects | M |
 | LST-079 | ツールパネルを別ウィンドウへ移し元のツールバーで中身を替える | projects | M |
 | LST-080 | ほかから開く画面・ファイル・ノートはツールパネルで開く（別ウィンドウならそこ） | projects | M |
-| LST-081 | チャットの右の欄の「＋ ▾」は新しい子チャット・子チャット・サブエージェント・ノート（メインのウィンドウと別ウィンドウで同じ。プロジェクトの画面はツールパネル・開いたタブは閉じるまで残る） | chatPanel | M |
+| LST-081 | チャットの右の欄の「＋ ▾」は新しい子チャット・子チャット・サブエージェント・ノート（メインのウィンドウと別ウィンドウで同じ。プロジェクトの画面はツールパネル） | chatPanel | M |
 | LST-082 | ツールバーの「変更」に変更のあるファイルの数 | projects | M |
 | LST-083 | ツールバーの ⌘クリック・右クリックで別ウィンドウ | projects | M |
 
@@ -231,7 +231,7 @@
 | CHT-024 | 読む・検索・編集の中身を見やすく出す | conversation | M |
 | CHT-025 | ツールの結果の画像を出す（一部） | conversation | M |
 | CHT-026 | 作業ごとの変更カード（ファイル・行数） | conversation | M |
-| CHT-027 | 返答のファイルを押して開く | files | M |
+| CHT-027 | 返答のファイルを押して設定の場所（ツールパネル / 別ウィンドウ）に開く | files | M |
 | CHT-028 | ファイルの右クリック（外で開く・コピー） | files | M |
 | CHT-062 | 断られたツールと一緒に止まったツールは「実行されませんでした」 | ai | T:acp/provider |
 | CHT-029 | 作業中の行（段階の文と経過時間） | conversation | M |
@@ -413,7 +413,7 @@
 | ATT-004 | 添付を 1 行にまとめて見せる | attachments | M |
 | ATT-005 | ほかのチャットを参照して添える | composer | M |
 | ATT-006 | 選んだ文を引用でチャット欄に足す | conversation | M |
-| ATT-007 | 右の欄・別ウィンドウから足す | composer | M |
+| ATT-007 | 右の欄・別ウィンドウ・ツールパネルから足す（いま見ているチャット・ノートのチャット・新しいチャット） | composer | M |
 | ATT-008 | 押した時点の中身をチップにして渡す | attachments | T:uploads |
 | ATT-009 | 渡し先を選ぶ | attachments | M |
 | ATT-010 | 定型文の列から定型文を入れる・すぐ送る | snippets | M |
@@ -598,7 +598,7 @@
 | CODE-056 | 保存と削除の前の中身を AI の読めない置き場に残し（20 件・30 日・初めの中身）、違いを見て戻せる（このプロジェクトの削除はゴミ箱・リンクはリンクだけ消す） | aiConfig | T:aiConfig/core/snapshots,aiConfig/core/routes,aiConfig/ui/aiConfigModel,M |
 | CODE-057 | 外からの変更を見張って反映し、信頼の確かめ・AI のツール `open_ai_config` から AI の設定のタブで開く | aiConfig | T:aiConfig/core/routes,aiConfig/ui/viewDescriber,trustFileOpener,M |
 
-### 変更とコミット・右の欄
+### 変更とコミット・変更の別ウィンドウ
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | CODE-017 | 変更の一覧と差分を見る | git | E:open-diff |
@@ -607,8 +607,8 @@
 | CODE-020 | 修正・プッシュ・同期つきのコミット | git | M |
 | CODE-021 | プル・プッシュ・フェッチ | git | M |
 | CODE-022 | マージの衝突を解く | git | M |
-| CODE-023 | 右の欄で変更を見る・確認済みにする | git | M |
-| CODE-024 | 右の欄でファイルを開いて直す | files | M |
+| CODE-023 | 変更の別ウィンドウで全部の差分を並べて見る | git | M |
+| CODE-024 | ツールパネル・別ウィンドウのファイルで開いて直す | files | M |
 | CODE-026 | 差分・コードの選択をチャットに追加 | files | M |
 
 ### 履歴とブランチ・ワークツリー
@@ -684,7 +684,7 @@
 ### 木と探す・テーブル・SQL・ER 図・AI と DB
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| DB-015 | ツールパネル・チャットの右の欄・別ウィンドウで開く | database | M |
+| DB-015 | ツールパネル・DB だけの別ウィンドウ・全 DB で開く | database | M |
 | DB-016 | 木で DB・テーブル・列をたどる | database | E:db-table |
 | DB-017 | テーブルをピン留めする | database | T:dbPins |
 | DB-018 | テーブル・列を名前で探す | database | M |
@@ -712,7 +712,7 @@
 | DB-039 | AI に見せるかを接続ごとに決める | database | M |
 | DB-040 | AI の SQL を承認カードで確かめる | database | M |
 | DB-041 | AI の大きな結果を CSV に書き出す | database | T:csvExport |
-| DB-042 | AI の SQL を SQL のタブで開く | database | M |
+| DB-042 | AI の SQL をツールパネルの DB の SQL のタブで開く | database | M |
 | DB-043 | 見せない DB に AI が直接つなぐのを断る | database | T:hiddenDb |
 | DB-069 | 共通の接続は共通のチャットの AI だけが使う | database | T:aiTools,database/tools,hiddenDb |
 
@@ -795,8 +795,8 @@
 | AIT-006 | 利用者に知らせる | notifications | T:notifications/routes |
 | AIT-007 | 利用者が見ているもの（「全」の画面も）を読む | userView | M |
 | AIT-008 | AI がチャットの作業場所を移す | workplaceMove | M |
-| AIT-009 | ノート・チャット・ファイル・差分・コミットを開く | chat | T:chat/open |
-| AIT-010 | SQL のタブに SQL を入れて開く | database | T:database/tools |
+| AIT-009 | ノート・チャット・ファイル・差分・コミットを開く（ファイル・差分はツールパネル / 別ウィンドウ） | chat | T:chat/open |
+| AIT-010 | ツールパネルの DB の SQL のタブに SQL を入れて開く | database | T:database/tools |
 
 ### プロジェクト・診断・つなぎ方・表示・図
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -857,7 +857,7 @@
 | SET-001 | 設定のダイアログを開く | settings | E:settings-open |
 | SET-002 | テーマ（ダーク・ライト・システム） | 土台:ui | M |
 | SET-003 | 見出しの出し方を選ぶ | settings | M |
-| SET-004 | サブエージェント・子チャット・ノートを開く場所 | ai | M |
+| SET-004 | サブエージェント・子チャット・ノート・ファイルを開く場所 | ai | M |
 | SET-005 | 新しいチャットの AI の既定を決める | ai | T:chatDefaultsModel |
 | SET-006 | 新しいチャットの制限（コマンドの砂場・編集先）の既定を選ぶ | ai | M |
 | SET-007 | ✕ と作業中の作業場所での扱いを選ぶ | chat | M |

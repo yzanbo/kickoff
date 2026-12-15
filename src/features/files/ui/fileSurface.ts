@@ -1,4 +1,4 @@
-// プロジェクトの「ファイル」「検索」「変更」の画面の右の欄の決まり（開いたファイル・差分をタブで並べる。左の一覧から開く）。ui/contributes.ts が panelSurfaces に入れる
+// プロジェクトの「ファイル」「検索」「変更」の画面の右のタブの欄の決まり（開いたファイル・差分をタブで並べる。左の一覧から開く）。ui/contributes.ts が panelSurfaces に入れる
 import { defineSurface } from "@/features/panel/ui";
 
 export const fileSurface = defineSurface({

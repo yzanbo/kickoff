@@ -25,12 +25,14 @@ export function useChatScreen(): ChatScreenValue {
 /** 1 つのチャットの画面の値（チャットの画面の外でも描く部品から。外では null） */
 export const useOptionalChatScreen = (): ChatScreenValue | null => useContext(ChatScreenContext);
 
-/** 新しいチャットのタブに文と添付を入れて開く（作成先はこのチャットのいまのプロジェクト・グループ。置き場所が開けなければ undefined） */
-export function askInNewChatOf({ chatId, host }: ChatScreenValue): ((seed: NewChatSeed) => void) | undefined {
+/** 新しいチャットのタブに文と添付を入れて開く（作成先はこのチャットのいまのプロジェクト・グループ。置き場所が開けなければ undefined。開けたら true・やめたら false） */
+export function askInNewChatOf({ chatId, host }: ChatScreenValue): ((seed: NewChatSeed) => Promise<boolean>) | undefined {
   const open = host.openNewChat;
   if (!open) return undefined;
-  return (seed) => {
+  return async (seed) => {
     const chat = knownChat(chatId);
-    if (chat) open({ projectId: chat.project_id, group: chat.group_id ?? undefined }, seed);
+    if (!chat) return false;
+    const opened = await open({ projectId: chat.project_id, group: chat.group_id ?? undefined }, seed);
+    return opened !== false;
   };
 }

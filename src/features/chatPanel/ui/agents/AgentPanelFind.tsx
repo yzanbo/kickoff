@@ -8,8 +8,8 @@ import { chatPanelKeys } from "@/features/chatPanel/ui/keys";
 
 /**
  * チャットの画面の右の欄の検索のキー（chatPanelKeys.findInSide。既定は ⌘F。タブの中の文字を探す）。ピントが右の欄の中にある（どこにもピントがなければ、最後に右の欄を押した）とき、
- * 表示しているタブで探す: ノート（CodeMirror）・ファイルの編集（Monaco）はエディタの検索の欄（見えていない行も探せる。editorFind.ts）、
- * 子チャットはその画面のチャットの検索に任せ、ほか（サブエージェント・変更・読むだけのファイル）は欄の右上に検索の欄（FindBar）を出して、画面の文字に印を付ける。
+ * 表示しているタブで探す: ノート（CodeMirror）はエディタの検索の欄（見えていない行も探せる。editorFind.ts）、
+ * 子チャットはその画面のチャットの検索に任せ、サブエージェントは欄の右上に検索の欄（FindBar）を出して、画面の文字に印を付ける。
  * エディタの中にピントがあれば、そのエディタが自分で受け取る
  */
 export function AgentPanelFind({ panelKey }: { panelKey: string }) {
@@ -28,7 +28,7 @@ export function AgentPanelFind({ panelKey }: { panelKey: string }) {
       );
       if (!panel) return;
       const focusedHere = panel.contains(active);
-      // エディタ（ノートの CodeMirror・ファイルの Monaco）の中なら、その検索に任せる
+      // エディタ（ノートの CodeMirror）の中なら、その検索に任せる
       if (active?.closest(".cm-editor, .monaco-editor")) return;
       const from = (focusedHere ? active : lastPressedElement())?.closest<HTMLElement>(".panel-tab-page");
       const page = from && !from.hidden ? from : panel.querySelector<HTMLElement>(".panel-tab-page:not([hidden])");

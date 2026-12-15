@@ -6,6 +6,7 @@ import { MaximizeButton, type PanelFrame } from "@/features/panel/ui";
 import type { Project } from "@shared/projects/types";
 import type { ProjectViewDef } from "@/features/projects/ui/projectViews";
 import { ProjectViewHost } from "@/features/projects/ui/ProjectViewHost";
+import { InToolPanelContext } from "./inToolPanel";
 import { takeToolViewOpenRequest, useToolViewOpenRequest } from "./toolViewOpenRequests";
 import { useToolPanelWorktree } from "./useToolPanelWorktree";
 import { projectViewSurface, useLeaveGuard } from "@/features/projects/ui/viewLeave";
@@ -33,21 +34,23 @@ export function ToolViewContent({ project, def, frame, windowed, visible }: { pr
     followRequest();
   }, [request, worktree]);
   return (
-    <ProjectViewHost
-      def={def}
-      ctx={{
-        project,
-        place: "toolPanel",
-        worktree: worktree ?? null,
-        setWorktree: (path) => setWorktree(path ?? undefined),
-        stale: false,
-        request,
-        takeRequest: () => takeToolViewOpenRequest(projectId, def.id),
-        frame,
-        ...(windowed ? { windowed } : {}),
-        ...(visible === false ? { visible } : {}),
-      }}
-    />
+    <InToolPanelContext.Provider value={true}>
+      <ProjectViewHost
+        def={def}
+        ctx={{
+          project,
+          place: "toolPanel",
+          worktree: worktree ?? null,
+          setWorktree: (path) => setWorktree(path ?? undefined),
+          stale: false,
+          request,
+          takeRequest: () => takeToolViewOpenRequest(projectId, def.id),
+          frame,
+          ...(windowed ? { windowed } : {}),
+          ...(visible === false ? { visible } : {}),
+        }}
+      />
+    </InToolPanelContext.Provider>
   );
 }
 

@@ -7,7 +7,7 @@ import { qualifiedTable } from "@shared/database/dialect";
 import { DB_TABLE_PAGE_ROWS, type DbConnection, type DbObjectPath, type DbRowFilter, type DbSort } from "@shared/database/types";
 import type { DbTableTab } from "@/features/database/ui/dbClientTabs";
 import { prompt, reportFailure } from "@/foundation/ui/kit/ask";
-import { useChats, useKnownChat, useMainChat } from "@/features/chat/ui";
+import { useChats, useKnownChat, useMainChat, useViewingChat } from "@/features/chat/ui";
 import { useDbClient } from "@/features/database/ui/state/dbClientContext";
 import { askDbInChat, startDbChat } from "./dbChat";
 import { objectPathLabel } from "@/features/database/ui/dbFormat";
@@ -40,6 +40,8 @@ export function AskAiButton({ connection, path, tables, label = "AI に聞く" }
   const client = useDbClient();
   const hidden = !isAiVisible(connection);
   const mainChatId = useMainChat();
+  const viewingChatId = useViewingChat();
+  const viewing = viewingChatId !== null && mainChatId === viewingChatId;
   const mainChat = useKnownChat(mainChatId ?? 0);
   const { chats } = useChats({ projectId: client.projectId });
   const ask = async () => {
@@ -56,7 +58,7 @@ export function AskAiButton({ connection, path, tables, label = "AI に聞く" }
         initial: "new",
         options: [
           { value: "new", label: "新しいチャット" },
-          ...targets.map((c) => ({ value: String(c.id), label: c.id === mainChat?.id ? `このチャット（${chatLabelText(c, "ui")}）` : chatLabelText(c, "ui") })),
+          ...targets.map((c) => ({ value: String(c.id), label: c.id === mainChat?.id ? `${viewing ? "いま見ているチャット" : "このチャット"}（${chatLabelText(c, "ui")}）` : chatLabelText(c, "ui") })),
         ],
       },
     });

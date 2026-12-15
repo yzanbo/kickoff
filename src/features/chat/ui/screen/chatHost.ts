@@ -46,8 +46,8 @@ export interface ChatHost {
   readonly pausable: boolean;
   /** 右の欄を置ける場所なら、その API（パネルのタブのチャットだけ。右の欄の子チャット・ノートのチャット・別ウィンドウは null） */
   readonly side: SidePanelPort | null;
-  /** 新しいチャットのタブを開く（送信待ちの指示・選んだ文を新しいチャットで聞くとき。パネルの外では渡さない） */
-  readonly openNewChat?: (place: NewChatPlace, seed?: NewChatSeed) => void;
+  /** 新しいチャットのタブを開く（送信待ちの指示・選んだ文を新しいチャットで聞くとき。パネルのタブとツールパネルのノートのチャットで渡す。false / Promise<false> なら開くのをやめた） */
+  readonly openNewChat?: (place: NewChatPlace, seed?: NewChatSeed) => boolean | Promise<boolean> | void;
   /** この画面のあるタブを表に出す（パネルのタブの中だけ。隠れた画面で「移る」を受けたとき） */
   readonly bringToFront?: () => void;
   /** パネルのタブの置き場所（chatPaneSlot。タブの右クリックから会話 / 動きを切り替える） */
@@ -56,6 +56,8 @@ export interface ChatHost {
   readonly beforeSend?: () => Promise<void>;
   /** ピルの列と送信待ちを画面の外に描く先（ノートのチャット） */
   readonly chipsPortal?: ChipsPortal | null;
+  /** ツールパネル（その別ウィンドウ・画面だけの別ウィンドウを含む）の中のチャットか（子チャットを作る入口を隠し、ボタンと右クリックの言葉を替える） */
+  readonly inToolPanel?: boolean;
   /** 足す先のチャット（右の欄・別ウィンドウの中ならその右の欄を持つ / 開いたチャット。ほかは null で、外の MainChatContext を使う） */
   readonly mainChatId: number | null;
 }

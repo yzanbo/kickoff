@@ -11,12 +11,7 @@ export const databaseView: ProjectViewDef = {
   group: "db",
   order: 80,
   desktopOnly: true,
-  places: ["toolPanel", "chatSide"],
+  places: ["toolPanel"],
   followsWorkplace: true,
-  chatSide: {
-    hint: (where) => `DB クライアント（SQLite は${where}のファイル）`,
-    bare: true,
-    popout: (at, where) => ({ route: { kind: "database", ...at }, title: `DB — ${where}` }),
-  },
   Page: DatabaseViewPage,
 };

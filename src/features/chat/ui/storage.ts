@@ -21,4 +21,6 @@ export const storage = defineSettings("chat", {
   subagentOpenIn: choice(["inline", "side", "window"], "side"),
   /** 子チャットを開く場所（side = いちばん上の親のチャットの画面の右の欄のタブ / window = 別ウィンドウ。設定の「表示」。別ウィンドウを開けない（スマホのブラウザ）なら右の欄） */
   childOpenIn: choice(["inline", "side", "window"], "side"),
+  /** チャットの中のファイル・変更を開く場所（toolPanel = ツールパネルのファイル・変更 / window = 別ウィンドウ。初めはツールパネル。別ウィンドウを開けないときはツールパネル） */
+  fileOpenIn: choice(["toolPanel", "window"], "toolPanel"),
 });

@@ -68,7 +68,10 @@ test("AI がプロジェクトに足す・変えるツール: 定型文は名前
 
 test("AI が画面に頼むツール: 開いたファイル・差分・コミット・SQL と、下書きを入れたチャット", () => {
   assert.equal(describeTool(AI_OPEN_FILE_TOOL, { path: "src/a.ts", line: 12, place: "window" }), "ファイルを開く: src/a.ts:12（別ウィンドウ）");
+  assert.equal(describeTool(AI_OPEN_FILE_TOOL, { path: "src/a.ts", place: "tool_panel" }), "ファイルを開く: src/a.ts（ツールパネル）");
+  assert.equal(describeTool(AI_OPEN_FILE_TOOL, { path: "src/a.ts", place: "side" }), "ファイルを開く: src/a.ts（右の欄）");
   assert.equal(describeTool(AI_OPEN_DIFF_TOOL, {}), "差分を開く: 変更の全体");
+  assert.equal(describeTool(AI_OPEN_DIFF_TOOL, { path: "src/a.ts", place: "tool_panel" }), "差分を開く: src/a.ts（ツールパネル）");
   assert.equal(describeTool(AI_OPEN_DIFF_TOOL, { path: "src/a.ts", place: "side" }), "差分を開く: src/a.ts（右の欄）");
   assert.equal(describeTool(AI_OPEN_COMMIT_TOOL, { hash: "abc1234" }), "コミットを開く: abc1234");
   assert.equal(describeTool(AI_OPEN_COMMIT_TOOL, { hash: "main~2", path: "src/a.ts" }), "コミットを開く: main~2 src/a.ts");

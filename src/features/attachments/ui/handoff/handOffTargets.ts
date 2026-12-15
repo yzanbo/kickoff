@@ -6,7 +6,7 @@ import { reportFailure } from "@/foundation/ui/kit/ask";
 import { definePoint } from "@/foundation/ui/points";
 
 /**
- * 渡し先: 新しいチャットで始める / このチャット（右の欄の足す先のチャット）に追加 / パスをこのチャットに追加 / 中のチャット（右の欄の中の子チャット・ノートのチャット）に追加 /
+ * 渡し先: 新しいチャットで始める / このチャット（右の欄・別ウィンドウ・ツールパネルの足す先のチャット）に追加 / パスをこのチャットに追加 / 中のチャット（右の欄の中の子チャット・ノートのチャット）に追加 /
  * パスを中のチャットに追加 / 新しい子チャットで聞く / ほかのチャットに追加
  */
 export const HAND_OFF_TARGET_IDS = ["new", "this", "thisPath", "inner", "innerPath", "child", "other"] as const;
@@ -31,10 +31,14 @@ export interface HandOffItem {
   hide?: readonly HandOffTargetId[];
 }
 
-/** 開いた所: 右の欄・別ウィンドウの足す先のチャット（なければ null）と、その中の別のチャット（右の欄の中の子チャット・ノートのチャット。呼び名つき） */
+/**
+ * 開いた所: 右の欄・別ウィンドウ・ツールパネルの足す先のチャット（なければ null）と、その中の別のチャット（呼び名つき）、
+ * および足す先がいま見ているチャットか（ツールパネルの中なら true）
+ */
 export interface HandOffPlace {
   mainChat: Chat | null;
   inner: { chat: Chat; name: string } | null;
+  viewing: boolean;
 }
 
 /**

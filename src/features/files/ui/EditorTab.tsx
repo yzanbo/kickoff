@@ -65,7 +65,7 @@ export function EditorTab({
   openFile?: FileTarget;
   /** 変更を選ぶファイル（⌘K の最近開いたものから。変更の画面のときだけ渡す。頼みごとに別の値） */
   openChange?: { path: string };
-  /** 右のファイルのタブを覚える範囲（ツールパネルは作業場所ごと、チャットの右の欄の中では、その部品ごとの名前） */
+  /** 右のファイルのタブを覚える範囲（ツールパネルは作業場所ごと） */
   panelScope: PanelScope;
   /** 利用者に見せているか（閉じたツールパネル・裏の画面は false。⌘K の「いま見ているもの」に使う） */
   visible?: boolean;

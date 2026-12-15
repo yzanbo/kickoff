@@ -4,7 +4,7 @@ export { useWideText } from "./display/TextWidthToggle";
 export { useChatHeaderItems, useChatHeaderRowHidden } from "./display/ChatDisplayMenu";
 export { SubagentScreen } from "./screens/SubagentScreen";
 export { SideChildChat } from "./screens/SideChildChat";
-export { SideScope } from "./SideScope";
+export { SideScope, ToolPanelChatScope } from "./SideScope";
 export { NewChildPane } from "./screens/NewChildPane";
 export { createRewindActions } from "./rewind/createRewindActions";
 export { useChatSending } from "./screen/useChatSending";

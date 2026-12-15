@@ -6,6 +6,7 @@ import { onWindowMessage, postToMainWindow } from "./windowBus";
 /** メインのウィンドウ: 別ウィンドウの中身を元の欄で開き直す（種類の dock。メインのウィンドウの知らせの受け手が呼び、済んだら docked を送る） */
 export async function dockPopout(route: PopoutRoute): Promise<void> {
   const kind = popoutKindOf(route.kind) as PopoutKind | undefined;
+  if (kind?.canDock && !kind.canDock(route as never)) return;
   await kind?.dock?.(route as never);
 }
 

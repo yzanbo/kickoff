@@ -14,6 +14,7 @@ import { BottomPanel } from "@/features/terminal/ui/bottom/BottomPanel";
 import { useBottomPanel } from "@/features/terminal/ui/bottom/useBottomPanel";
 import { terminalTargets } from "@/features/terminal/ui/bottom/terminalTargets";
 import { ToolPanel } from "@/features/projects/ui/toolPanel/ToolPanel";
+import { ToolPanelChatScope } from "@/features/conversation/ui";
 import { useToolPanel } from "@/features/projects/ui/toolPanel/useToolPanel";
 import { ToolBar } from "@/features/projects/ui/toolPanel/ToolBar";
 import { ProjectPage } from "@/features/projects/ui/page/ProjectPage";
@@ -117,7 +118,11 @@ export function App() {
           )}
         </main>
         <BottomPanel bottom={bottomPanel} />
-        {!sideHeld && <ToolPanel panel={toolPanel} />}
+        {!sideHeld && (
+          <ToolPanelChatScope viewingChatId={route.name === "chat" && projectId !== undefined ? route.chatId : null} open={toolPanel.open}>
+            <ToolPanel panel={toolPanel} />
+          </ToolPanelChatScope>
+        )}
         {/* ツールバー（ツールパネルを閉じていても・別ウィンドウへ移していても置く） */}
         {toolPanel.projectId !== undefined && toolPanelSide && <ToolBar projectId={toolPanel.projectId} position={toolPanelSide} open={toolPanel.open} held={sideHeld} />}
         </div>

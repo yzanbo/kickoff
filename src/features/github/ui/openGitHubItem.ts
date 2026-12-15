@@ -5,7 +5,7 @@ import { storage } from "./storage";
 import type { GitHubItemRef } from "./githubLinks";
 import { openToolView } from "@/features/projects/ui";
 
-/** GitHub の画面で開いているものをその issue・PR にする（一覧を issue｜PR のその種類にし、中身にそれを出す。ツールパネルとチャットの右の欄で同じ値） */
+/** GitHub の画面で開いているものをその issue・PR にする（一覧を issue｜PR のその種類にし、中身にそれを出す） */
 export function selectGitHubItem(projectId: number, link: GitHubItemRef) {
   writeSetting(storage.settings.filters(projectId), { ...readSetting(storage.settings.filters(projectId)), kind: link.kind });
   writeSetting(storage.settings.selected(projectId), `${link.kind}:${link.number}`);
