@@ -8,6 +8,7 @@ import { TaskList } from "./list/TaskList";
 import { storage } from "./storage";
 import type { TaskNav } from "./taskNav";
 import { taskRecentRef } from "./taskRecent";
+import { useTaskChatFollow } from "./useTaskChatFollow";
 
 /** 開いている 1 件は、チャットの右の欄ならチャットごと、画面だけの別ウィンドウ・ほか（ツールパネルとその別ウィンドウ）はプロジェクトごとに別に覚える */
 const openSettingOf = ({ place, chatId, project, windowed }: ProjectViewContext) =>
@@ -15,9 +16,17 @@ const openSettingOf = ({ place, chatId, project, windowed }: ProjectViewContext)
 
 export function TasksViewPage(props: ProjectViewContext) {
   const [open, setOpen] = useSetting(openSettingOf(props));
+  const { cancelFollow } = useTaskChatFollow({
+    enabled: props.place === "toolPanel" && !props.windowed,
+    visible: props.visible !== false,
+    projectId: props.project.id,
+    open,
+    switchTo: setOpen,
+  });
   // ⌘K などから頼まれた 1 件を開く（1 回だけ。受けたら頼みを片付ける）
   const requested = props.request?.kind === "task" ? props.request.number : null;
   const take = useEffectEvent((number: number) => {
+    cancelFollow();
     setOpen(number);
     props.takeRequest?.();
   });
@@ -28,8 +37,14 @@ export function TasksViewPage(props: ProjectViewContext) {
   useOpenedHere(props.visible !== false && open > 0 ? taskRecentRef(props.project.id, open) : null);
   const nav: TaskNav = {
     projectId: props.project.id,
-    openTask: setOpen,
-    back: () => setOpen(0),
+    openTask: (number) => {
+      cancelFollow();
+      setOpen(number);
+    },
+    back: () => {
+      cancelFollow();
+      setOpen(0);
+    },
   };
   // 番号・プロジェクトが替わったら作り直す（書きかけのステップ・開いたメニューを前のタスクに残さない）
   return open > 0 ? <TaskDetailView key={`${props.project.id}:${open}`} nav={nav} number={open} /> : <TaskList key={props.project.id} nav={nav} />;

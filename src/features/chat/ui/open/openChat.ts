@@ -10,8 +10,9 @@ import { readSetting } from "@/foundation/ui/storage";
 import { addChat, knownChat } from "@/features/chat/ui/store/knownChats";
 import { isScreenShown, screenOfChat } from "@/features/chat/ui/screen/chatScreens";
 import { openKey, setOpen, timelineView } from "@/features/chat/ui/timeline/timelineView";
-import { childTab, newChildTab, openTab } from "@/features/panel/ui";
+import { childTab, newChildTab, openTab, peekPanel } from "@/features/panel/ui";
 import { chatSidePanel } from "@/features/chat/ui/places";
+import { activeSideChildOf, markPendingSideChild, notifySideChildOpened } from "@/features/chat/ui/selection/chatSelection";
 import { rootChatOf } from "@/features/chat/ui/state/descendants";
 
 declare module "@/features/panel/ui/panelTypes" {
@@ -30,12 +31,18 @@ export interface AskChildTarget {
   attachments?: Attachment[];
 }
 
-/** そのチャットのいちばん上の親を、メインのウィンドウで見せる（見えていなければチャットのパネルで開く）。親が分からなければ undefined */
-function showRoot(chatId: number): Chat | undefined {
+/** そのチャットのいちばん上の親（親が分からなければ undefined） */
+function rootOfChat(chatId: number): Chat | undefined {
   const chat = knownChat(chatId);
   if (!chat) return undefined;
   const root = rootChatOf(chat, knownChat);
-  if (root.parent_chat_id !== null) return undefined;
+  return root.parent_chat_id === null ? root : undefined;
+}
+
+/** そのチャットのいちばん上の親を、メインのウィンドウで見せる（見えていなければチャットのパネルで開く）。親が分からなければ undefined */
+function showRoot(chatId: number): Chat | undefined {
+  const root = rootOfChat(chatId);
+  if (!root) return undefined;
   if (!isScreenShown(root.id)) openTarget({ kind: "chat", projectId: root.project_id, chatId: root.id });
   return root;
 }
@@ -69,8 +76,21 @@ export function resolveOpenPlace(setting: "inline" | "side" | "window", caps: { 
 
 /** 子チャットを右の欄で開く（いちばん上の親の右の欄のタブ。親が分からなければ、ふつうのチャットと同じくチャットのパネルで） */
 function openChildSide(chat: Pick<Chat, "id" | "project_id" | "title">) {
-  const opened = openInRootSide(chat.id, (rootId, side) => openTab(side, childTab({ chatId: rootId, childId: chat.id, projectId: chat.project_id, title: chat.title })));
-  if (!opened) openTarget({ kind: "chat", projectId: chat.project_id, chatId: chat.id });
+  const root = rootOfChat(chat.id);
+  if (!root) {
+    openTarget({ kind: "chat", projectId: chat.project_id, chatId: chat.id });
+    return;
+  }
+  const side = chatSidePanel(root.id);
+  const rootShown = isScreenShown(root.id);
+  const beforeChildId = activeSideChildOf(peekPanel(side))?.chatId ?? null;
+  // 親をこれから中央へ開く操作では、親の移動と子の表示を 1 回の子の選択にまとめる
+  if (!rootShown) markPendingSideChild({ rootId: root.id, chatId: chat.id, projectId: chat.project_id });
+  openInRootSide(chat.id, (rootId, sideKey) => openTab(sideKey, childTab({ chatId: rootId, childId: chat.id, projectId: chat.project_id, title: chat.title })));
+  // 親がすでに表示中で右の欄のタブも変わらなかった場合でも、直前の選択が親など別のチャットなら子チャットを選択する
+  if (rootShown && beforeChildId === chat.id) {
+    notifySideChildOpened(root.id, { chatId: chat.id, projectId: chat.project_id });
+  }
 }
 
 /** 親の流れの中の、子チャットのカードの印（要素の data-attach。カードへ移るときに探す = ActivityNav.revealInConversation の attached） */
