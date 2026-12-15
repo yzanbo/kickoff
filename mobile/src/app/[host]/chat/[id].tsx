@@ -261,7 +261,7 @@ function Item({ item, onPrompt, onHandBack }: { item: Exclude<TimelineItem, { ki
     case "notice":
       return (
         <View style={{ alignItems: "center", gap: 2 }}>
-          <Text style={[ui.muted, { textAlign: "center" }]}>{item.text}</Text>
+          <Text style={[item.failed ? ui.error : ui.muted, { textAlign: "center" }]}>{item.text}</Text>
           {item.unknownOwner && <Text style={[ui.muted, { fontSize: 11 }]}>描いた AI は不明</Text>}
         </View>
       );

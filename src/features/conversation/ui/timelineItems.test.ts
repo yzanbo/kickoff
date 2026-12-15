@@ -208,3 +208,19 @@ test("groupEvents: 未知ラッパーとコア visual を 1 対 1 で置換し�
   assert.equal(events[5].type === "visual" ? events[5].data.action : undefined, "update");
   assert.equal(UPDATE_VISUAL_RESULT_MARK.length > 0, true);
 });
+
+test("groupEvents: tool_result 未着のまま作業が終了しても、保存済みの図は呼び出し位置へ 1 件にまとまり二重表示しない", () => {
+  const ev = eventSequence();
+  const events = [
+    ev("user", { text: "描いて" }),
+    ev("tool_use", { id: "s1", name: "mcp__kickoff_chat__show_visual", input: { kind: "svg", code: "<svg/>", lead: "説明" } }),
+    ev("visual", { action: "show", visual_id: "v-99999999", kind: "svg", code: "<svg/>", lead: "説明", title: "中断前の図" }),
+    ev("result", { status: "cancelled" }),
+  ];
+  const items = groupEvents(events);
+  assert.deepEqual(
+    items.map((i) => `${i.kind}:${i.kind === "visual" && i.unknownOwner ? "unknown" : ""}`),
+    ["event:", "visual:", "event:"],
+  );
+  assert.equal(items[1].kind === "visual" && items[1].visual?.id, events[2].id);
+});

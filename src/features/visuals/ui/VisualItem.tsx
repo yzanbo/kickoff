@@ -1,10 +1,10 @@
 import "./VisualItem.css";
 import { RotateCcw } from "lucide-react";
-import { memo } from "react";
+import { memo, type MouseEvent } from "react";
 import type { ChatEventOf } from "@shared/chat/chatEvent";
 import { AI_UPDATE_VISUAL_TOOL, visualFailedText, visualUpdatedText } from "@shared/visuals/aiVisual";
 import { Markdown } from "@/foundation/ui/markdown/Markdown";
-import { useOptionalTimelineNav, type ToolCall } from "@/features/chat/ui";
+import { useOptionalSubagentNav, useOptionalTimelineNav, type ToolCall } from "@/features/chat/ui";
 import { SOURCE_LANG, VisualCard, VisualError } from "./VisualCard";
 import { useVisuals } from "./visualsContext";
 
@@ -23,6 +23,7 @@ interface VisualItemProps {
   call?: ToolCall;
   visual?: ChatEventOf<"visual">;
   unknownOwner?: true;
+  live?: boolean;
 }
 
 /**
@@ -30,7 +31,7 @@ interface VisualItemProps {
  * 描いた位置に前の文（lead）といちばん新しい中身の図を出し、描き直しの位置には 1 行だけ（押すと元の図へ移る）を出す。
  * 中身を書き終えるまでは「図を描いています…」、失敗は理由、呼び出し元が最後まで不明だった図は「描いた AI は不明」を添える
  */
-function VisualItem({ call, visual, unknownOwner }: VisualItemProps) {
+function VisualItem({ call, visual, unknownOwner, live = true }: VisualItemProps) {
   const visuals = useVisuals();
   const toolIds = call ? [call.use.id, ...(call.result ? [call.result.id] : [])].join(",") : undefined;
 
@@ -42,7 +43,16 @@ function VisualItem({ call, visual, unknownOwner }: VisualItemProps) {
     }
     if (d.action === "update") {
       const resolvedTitle = visuals.byId.get(d.visual_id)?.title ?? d.title ?? null;
-      return <UpdatedRow id={`ev-${visual.id}`} toolIds={toolIds} title={resolvedTitle} target={visuals.shownEvent.get(d.visual_id)} unknownOwner={unknownOwner} />;
+      return (
+        <UpdatedRow
+          id={`ev-${visual.id}`}
+          toolIds={toolIds}
+          title={resolvedTitle}
+          target={visuals.shownEvent.get(d.visual_id)}
+          targetParent={visuals.shownParent.get(d.visual_id)}
+          unknownOwner={unknownOwner}
+        />
+      );
     }
     const resolved = visuals.byId.get(d.visual_id);
     if (!resolved) return null;
@@ -58,14 +68,19 @@ function VisualItem({ call, visual, unknownOwner }: VisualItemProps) {
   if (!call) return null;
   const { use, result } = call;
   const update = use.data.name === AI_UPDATE_VISUAL_TOOL;
-  if (!result) return update ? <VisualNote busy text="図を描き直しています…" /> : <VisualPending title={titleOf(use.data.input)} />;
+  if (!result) {
+    if (!live) return <VisualNote text={update ? "図の描き直しを中断しました" : "図の描画を中断しました"} />;
+    return update ? <VisualNote busy text="図を描き直しています…" /> : <VisualPending title={titleOf(use.data.input)} />;
+  }
   if (result.data.is_error) {
     return <VisualFailed id={`ev-${use.id}`} toolIds={toolIds} text={visualFailedText(update ? "update" : "show", result.data.content)} source={sourceOf(use.data.input)} />;
   }
   const id = visuals.byCall.get(use.data.id);
   const resolved = id !== undefined ? visuals.byId.get(id) : undefined;
   if (!resolved) return null;
-  if (update) return <UpdatedRow id={`ev-${use.id}`} toolIds={toolIds} title={resolved.title} target={visuals.shownEvent.get(resolved.id)} />;
+  if (update) {
+    return <UpdatedRow id={`ev-${use.id}`} toolIds={toolIds} title={resolved.title} target={visuals.shownEvent.get(resolved.id)} targetParent={visuals.shownParent.get(resolved.id)} />;
+  }
   return (
     <div className="visual-block" id={`ev-${use.id}`} data-tool-ids={toolIds} data-no-find="">
       {resolved.lead && <VisualLead text={resolved.lead} />}
@@ -76,7 +91,7 @@ function VisualItem({ call, visual, unknownOwner }: VisualItemProps) {
 
 export const MemoVisualItem = memo(
   VisualItem,
-  (a, b) => a.call?.use === b.call?.use && a.call?.result === b.call?.result && a.visual === b.visual && a.unknownOwner === b.unknownOwner,
+  (a, b) => a.call?.use === b.call?.use && a.call?.result === b.call?.result && a.visual === b.visual && a.unknownOwner === b.unknownOwner && a.live === b.live,
 );
 
 /** 図の前の文（返答の文と同じ見た目で、図のすぐ上に出す。右クリックから「図の説明全体をコピー」「子チャットで聞く」対象にする） */
@@ -88,11 +103,11 @@ function VisualLead({ text }: { text: string }) {
   );
 }
 
-/** 描き直している途中の 1 行（図は元の位置で描き直す） */
+/** 描き直している途中・中断時の 1 行（図は元の位置で描き直す） */
 function VisualNote({ text, busy = false }: { text: string; busy?: boolean }) {
   return (
-    <div className="visual-note" aria-busy={busy}>
-      <span className="spinner" aria-hidden />
+    <div className="visual-note" aria-busy={busy || undefined}>
+      {busy && <span className="spinner" aria-hidden />}
       <span>{text}</span>
     </div>
   );
@@ -138,15 +153,46 @@ function VisualFailed({
   );
 }
 
-/** 描き直した位置の 1 行（押すと元の図へ移る） */
-function UpdatedRow({ id, toolIds, title, target, unknownOwner }: { id: string; toolIds?: string; title: string | null; target: number | undefined; unknownOwner?: true }) {
+/** 描き直した位置の 1 行（押すと元の図へ移る。サブエージェント内の図ならサブエージェント詳細欄・カードへ移る） */
+function UpdatedRow({
+  id,
+  toolIds,
+  title,
+  target,
+  targetParent,
+  unknownOwner,
+}: {
+  id: string;
+  toolIds?: string;
+  title: string | null;
+  target: number | undefined;
+  targetParent?: string;
+  unknownOwner?: true;
+}) {
   const timeline = useOptionalTimelineNav();
+  const subagents = useOptionalSubagentNav();
   const label = visualUpdatedText(title);
+  const canJump = target !== undefined && (targetParent !== undefined ? subagents !== null || timeline !== null : timeline !== null);
+  const onJump = (e: MouseEvent<HTMLButtonElement>) => {
+    if (target === undefined) return;
+    // サブエージェント詳細・カード内の押下時は、まず同じスクロール領域の中の元の図へ移る
+    const localRoot = e.currentTarget.closest<HTMLElement>(".subagent-screen-scroll, .subagent-window-scroll");
+    const localTarget = localRoot?.querySelector<HTMLElement>(`#ev-${target}`);
+    if (localTarget) {
+      localTarget.scrollIntoView({ block: "center" });
+      return;
+    }
+    if (targetParent !== undefined && subagents) {
+      subagents.open(targetParent, target);
+      return;
+    }
+    timeline?.jumpTo(target);
+  };
   return (
     <div className="visual-note" id={id} data-tool-ids={toolIds}>
       <RotateCcw size={14} aria-hidden />
-      {timeline && target !== undefined ? (
-        <button type="button" className="link-button hover-bg" onClick={() => timeline.jumpTo(target)} title="元の図へ移る">
+      {canJump ? (
+        <button type="button" className="link-button hover-bg" onClick={onJump} title="元の図へ移る">
           {label}
         </button>
       ) : (

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { eventSequence, makeEvent } from "@shared/chat/testing";
 import { SHOW_VISUAL_RESULT_MARK, UPDATE_VISUAL_RESULT_MARK, visualIdLine } from "@shared/chat/visualEvent";
+import { AI_SHOW_VISUAL_TOOL, AI_UPDATE_VISUAL_TOOL } from "@shared/chat/indexedTools";
 import { applyEventToLog, lastEventId, mergeAfterEvents, mergeEvents, timelineOf, toolText } from "./timeline";
 
 test("AI 切り替えの前後の返答は、それぞれの AI を表示する", () => {
@@ -167,4 +168,39 @@ test("mergeAfterEvents: 再接続の ?after= で既存 ID の parent 事後確�
     [10, 11, 12],
   );
   assert.equal(merged[1].type === "visual" && merged[1].data.parent, "agent-1");
+});
+
+test("timelineOf / applyEventToLog: update_visual 失敗の赤色フラグ・未結果中断文言・保存済み中断非二重・parent 後付け更新", () => {
+  const ev = eventSequence();
+  // 1. CLI 側事前エラー（visual なし）で update_visual が失敗したとき notice に failed: true が付く
+  // 2. result までに tool_result が来なかった呼び出しは中断文言になる
+  // 3. visual 保存済み＋tool_result 未着で終了した既知呼び出しは Pass 6 で結びつき二重出ししない
+  const events = [
+    ev("user", { text: "描いて" }),
+    ev("tool_use", { id: "upd-err", name: AI_UPDATE_VISUAL_TOOL, input: { visual_id: "v-missing", code: "<svg/>" } }),
+    ev("tool_result", { tool_use_id: "upd-err", content: "permission denied", is_error: true }),
+    ev("tool_use", { id: "abort-show", name: AI_SHOW_VISUAL_TOOL, input: { kind: "svg", code: "<svg/>", lead: "中止" } }),
+    ev("tool_use", { id: "abort-upd", name: AI_UPDATE_VISUAL_TOOL, input: { visual_id: "v-11111111", code: "<svg/>" } }),
+    ev("tool_use", { id: "saved-abort", name: AI_SHOW_VISUAL_TOOL, input: { kind: "svg", code: "<svg/>", lead: "保存済み" } }),
+    ev("visual", { action: "show", visual_id: "v-77777777", kind: "svg", code: "<svg/>", lead: "保存済み", title: "保存図" }),
+    ev("result", { status: "cancelled" }),
+  ];
+  const items = timelineOf(events);
+  assert.deepEqual(
+    items.map((i) => [i.kind, "text" in i ? i.text : "", "failed" in i ? Boolean(i.failed) : false, i.kind === "visual" ? i.visual?.id ?? null : null]),
+    [
+      ["user", "描いて", false, null],
+      ["notice", "図を描き直せませんでした", true, null],
+      ["visual", "図の描画を中断しました", false, null],
+      ["notice", "図の描き直しを中断しました", false, null],
+      ["visual", "図を描いています…", false, "v-77777777"],
+      ["end", null, false, null],
+    ],
+  );
+
+  // applyEventToLog: parent 後付け chat_event が届いたら同じ ID を差し替える
+  const withParent = { ...events[6], data: { ...(events[6].data as Record<string, unknown>), parent: "agent-1" } } as (typeof events)[number];
+  const updatedLog = applyEventToLog(events, events[6].chat_id, { type: "chat_event", project_id: 1, event: withParent });
+  assert.equal(updatedLog.length, events.length);
+  assert.equal(updatedLog[6].type === "visual" && updatedLog[6].data.parent, "agent-1");
 });

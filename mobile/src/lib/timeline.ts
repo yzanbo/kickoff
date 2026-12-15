@@ -28,7 +28,7 @@ export type TimelineItem =
   | { kind: "end"; id: number; status: string; text: string | null; completed: boolean }
   /** 子チャットのカード（id は子チャットの ID。聞いた記録の区切りの下に withChildCards が入れる） */
   | { kind: "child"; id: number }
-  | { kind: "notice"; id: number; text: string; unknownOwner?: true };
+  | { kind: "notice"; id: number; text: string; failed?: true; unknownOwner?: true };
 
 /** 記録を足す（同じ ID は後から届いたもので置き換え、ID の順に並べる） */
 export function mergeEvents(current: readonly ChatEvent[], incoming: readonly ChatEvent[]): ChatEvent[] {
@@ -133,10 +133,11 @@ export function timelineOf(events: readonly ChatEvent[], currentProvider?: Provi
         }
         const drawn = visualCalls.get(e.data.tool_use_id);
         if (drawn) {
+          visualCalls.delete(e.data.tool_use_id);
           const visual = visuals.get(visualIdOf(e.data.content) ?? "");
           if (e.data.is_error || !visual) {
             drawn.text = visualFailedText(drawn.kind === "visual" ? "show" : "update");
-            if (drawn.kind === "visual" && e.data.is_error) drawn.failed = true;
+            drawn.failed = true;
           } else if (drawn.kind === "visual") {
             drawn.visual = visual;
           } else {
@@ -157,6 +158,10 @@ export function timelineOf(events: readonly ChatEvent[], currentProvider?: Provi
         }
         break;
       case "result":
+        for (const item of visualCalls.values()) {
+          item.text = item.kind === "visual" ? "図の描画を中断しました" : "図の描き直しを中断しました";
+        }
+        visualCalls.clear();
         for (const v of visualPlan.fallbackBeforeResult.get(e.id) ?? []) {
           items.push(visualItemFromEvent(v, visuals, true));
         }
