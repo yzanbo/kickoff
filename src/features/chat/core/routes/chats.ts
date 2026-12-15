@@ -105,18 +105,24 @@ export function chatRoutes({ store, streamingText, runner, approvals, startNewCh
       body: newChatSchema,
       run: async ({ projectId: project, body: input, caller }) => {
         // 共通のワークツリーの断り・グループの確かめ・ワークツリーを作るのは、上の機能のボタンと同じ流れ（newChat.ts）
-        const created = await startNewChat(project, {
-          prompt: input.text,
-          title: input.title,
-          options: input.options,
-          attachments: input.attachments,
-          groupId: input.group_id,
-          newWorktreeBranch: input.new_worktree_branch,
-          worktreePath: input.worktree_path,
-          github: input.github,
-          provider: input.provider,
-          taskNumber: input.task_number,
-        });
+        const created = await startNewChat(
+          project,
+          {
+            prompt: input.text,
+            title: input.title,
+            options: input.options,
+            attachments: input.attachments,
+            groupId: input.group_id,
+            newWorktreeBranch: input.new_worktree_branch,
+            worktreePath: input.worktree_path,
+            github: input.github,
+            provider: input.provider,
+            taskNumber: input.task_number,
+            sandboxEnabled: input.sandbox_enabled,
+            editScopeEnabled: input.edit_scope_enabled,
+          },
+          caller,
+        );
         userSent(caller, created.id, input.user_view);
         return created;
       },

@@ -49,6 +49,10 @@ export interface StartChatInput {
   aiGeneration?: number;
   /** 動かす AI（省けばプロジェクトの AI。チャットを作ったあとは変えない） */
   provider?: ProviderId;
+  /** このチャットのコマンドのサンドボックス（省けばアプリの既定） */
+  sandboxEnabled?: boolean;
+  /** このチャットの編集先の制限（省けばアプリの既定） */
+  editScopeEnabled?: boolean;
   /**
    * 作ったあと・最初の作業を動かす前に呼ぶ（上の機能が、最初の作業の文脈に入るようチャットをつなぐなど。Runner.start）。
    * 投げてもチャットは動かす（会話にお知らせを残す）
@@ -107,6 +111,8 @@ async function createChatRow(deps: RunnerDeps, input: StartChatInput, status: "r
     github_number: input.github?.number ?? null,
     github_kind: input.github?.kind ?? null,
     ai_generation: input.aiGeneration ?? 0,
+    sandbox_enabled: input.sandboxEnabled,
+    edit_scope_enabled: input.editScopeEnabled,
   });
   created?.(made.id);
   // 親の会話を引き継ぐ子チャットは、親の会話を写したセッションの続きから始める

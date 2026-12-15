@@ -1,16 +1,36 @@
-// 既存チャットの制限変更: 検証→値が変われば 1 トランザクションで制限とタイムライン通知を保存し、コミット後に SSE で同期する
+// 既存チャットの制限変更と、チャット作成時の制限指定の検証
 import { providerCan } from "@shared/ai/providers";
 import { restrictionChangeNotice } from "@shared/chat/restrictionNotice";
 import type { Chat, ChatRestrictionsBody } from "@shared/chat/types";
+import { DEVICE_FORBIDDEN, DEVICE_FORBIDDEN_MESSAGE } from "@shared/foundation/api/deviceRefusals";
 import { isCommonProject } from "@shared/projects/kinds";
+import type { Project } from "@shared/projects/types";
+import type { ProviderId } from "@shared/settings/types";
 import { tx } from "@/foundation/core/db/tx";
-import { Conflict, Invalid } from "@/foundation/core/errors";
+import { Conflict, Forbidden, Invalid } from "@/foundation/core/errors";
+import type { Caller } from "@/foundation/core/http/caller";
 import { requireProject } from "@/foundation/core/http/lookups";
 import type { ChatRunner } from "./run/runner";
 import type { ChatStoreDeps } from "./stores";
 
 /** サンドボックスをオフにできない AI でオフにしようとしたときの断りの文（execute.ts と共通） */
 export const SANDBOX_OFF_UNSUPPORTED = "この AI は、Kickoff からサンドボックスをオフにする設定にまだ対応していません";
+
+/**
+ * チャット作成時の制限指定を検証する（新規・子・ノートチャットの作成入口でワークツリー作成や会話引き継ぎの前に呼ぶ）。
+ * 両方省かれていれば何もしない（アプリの既定を使う既存経路と互換）。外部端末からの指定は 403、共通でのオフ指定は 409、未対応 AI でのサンドボックスオフは 400
+ */
+export function assertCreateRestrictions(
+  caller: Caller | undefined,
+  project: Pick<Project, "kind">,
+  providerId: ProviderId,
+  input: { sandboxEnabled?: boolean; editScopeEnabled?: boolean },
+): void {
+  if (input.sandboxEnabled === undefined && input.editScopeEnabled === undefined) return;
+  if (caller?.kind === "device") throw new Forbidden(DEVICE_FORBIDDEN_MESSAGE, DEVICE_FORBIDDEN);
+  if (isCommonProject(project) && (input.sandboxEnabled === false || input.editScopeEnabled === false)) throw new Conflict("共通のチャットでは制限をオフにできません");
+  if (input.sandboxEnabled === false && !providerCan(providerId, "sandbox_off")) throw new Invalid(SANDBOX_OFF_UNSUPPORTED);
+}
 
 /**
  * 既存チャットの制限を変更する（ローカル専用ルートから呼ぶ）。

@@ -16,7 +16,7 @@ import { Conflict, Invalid } from "@/foundation/core/errors";
 import { implement, type Param } from "@/foundation/core/http/implement";
 import { assetResponse, decodeLevels } from "@/foundation/core/http/assets";
 import { streamFileResponse } from "@/foundation/core/http/fileStream";
-import { CONTENT_REQUIRED, hasContent, messageShape, notePathSchema } from "@/features/chat/core/index";
+import { CONTENT_REQUIRED, hasContent, messageShape, notePathSchema, restrictionsShape } from "@/features/chat/core/index";
 import { flag, folderPath, formFields, optionalId, repoPath } from "@/foundation/core/http/zodParts";
 import type { CommonNotes } from "@/features/notes/core/commonNotes";
 import type { NoteDirs } from "@/features/notes/core/noteDir";
@@ -59,7 +59,7 @@ const fromChatSchema = z.object({
 }) satisfies z.ZodType<NoteFromChatBody>;
 const aiPlanSchema = z.object({ instruction: z.string().trim().min(1).max(2000).nullable() }) satisfies z.ZodType<NoteAiPlanBody>;
 /** ノートのチャットの最初の指示（どのノートについてのチャットか） */
-const noteChatSchema = z.object({ ...messageShape, path: repoPath, area }).refine(hasContent, CONTENT_REQUIRED) satisfies z.ZodType<NoteChatBody, unknown>;
+const noteChatSchema = z.object({ ...messageShape, ...restrictionsShape, path: repoPath, area }).refine(hasContent, CONTENT_REQUIRED) satisfies z.ZodType<NoteChatBody, unknown>;
 /** Finder から一度に入れる数の上限 */
 const MAX_IMPORT_SOURCES = 1000;
 /** Finder から入れる（元はこの Mac の絶対パスだけ。あるか・どこかはコアが確かめる） */
@@ -205,11 +205,11 @@ export function noteRoutes({ projectParam, chatParam, dirs, notes, transfer, are
     },
     "POST /api/projects/:projectId/note/chat": {
       body: noteChatSchema,
-      run: ({ projectId: project, body }) => {
+      run: ({ projectId: project, body, caller }) => {
         if (body.area === "ai_hidden") throw new Conflict(`${NOTE_AREA_LABELS.ai_hidden}には、ノートのチャットを作れません（AI に中身を読ませないため）`);
         // 隠しファイルは見るだけで、名前の変更・移動・ゴミ箱もできない（チャットが付いていけない）ので作らせない
         if (isHiddenNotePath(body.path)) throw new Invalid("「.」で始まる名前（隠しファイル）には、ノートのチャットを作れません");
-        return chat.startChat(project, body);
+        return chat.startChat(project, body, caller);
       },
     },
     "POST /api/projects/:projectId/notes/ai-plan": { body: aiPlanSchema, run: ({ projectId: project, body }) => ai.aiPlan(project, body.instruction) },

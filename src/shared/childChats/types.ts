@@ -15,6 +15,10 @@ export interface ChildChatBody {
   attachments?: Attachment[];
   /** 動かす AI（省けば親と同じ。違う AI なら会話は引き継がない） */
   provider?: ProviderId;
+  /** この子チャットのコマンドのサンドボックス（ローカル Mac 専用。省けばアプリの既定） */
+  sandbox_enabled?: boolean;
+  /** この子チャットの編集先の制限（ローカル Mac 専用。省けばアプリの既定） */
+  edit_scope_enabled?: boolean;
 }
 
 /** サブエージェントに子チャットで聞く（POST /api/chats/:chatId/subagents/:agentId/children。サブエージェントの会話の記録を添付にして始める）。形は送る指示と同じ */
