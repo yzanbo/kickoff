@@ -47,13 +47,24 @@ test("モデル: どれも語の時刻を声に合わせる型（whisper-cli の
   assert.equal(WHISPER_MODELS.find((m) => m.id === "large-v3-turbo-q5_0")?.dtw, "large.v3.turbo");
 });
 
-test("OpenAI: URL は Base URL（空なら OpenAI）の後ろに付け、言語が自動なら送らない", async () => {
+test("OpenAI: URL は Base URL（空なら OpenAI）の後ろに付け、言語はモデルごとに送り分ける（自動なら送らない）", async () => {
   assert.equal(transcriptionUrl(""), "https://api.openai.com/v1/audio/transcriptions");
   assert.equal(transcriptionUrl("http://localhost:8000/v1/"), "http://localhost:8000/v1/audio/transcriptions");
-  const form = transcriptionForm(audio, { model: "gpt-4o-transcribe", language: "ja" });
-  assert.equal(form.get("model"), "gpt-4o-transcribe");
-  assert.equal(form.get("language"), "ja");
-  assert.equal((form.get("file") as File).name, "voice.webm");
+  // gpt-transcribe は languages[] で送り、language は送らない
+  const gptForm = transcriptionForm(audio, { model: "gpt-transcribe", language: "ja" });
+  assert.equal(gptForm.get("model"), "gpt-transcribe");
+  assert.equal(gptForm.get("response_format"), "json");
+  assert.deepEqual(gptForm.getAll("languages[]"), ["ja"]);
+  assert.equal(gptForm.get("language"), null);
+  assert.equal((gptForm.get("file") as File).name, "voice.webm");
+  const gptAuto = transcriptionForm(audio, { model: "gpt-transcribe", language: "auto" });
+  assert.deepEqual(gptAuto.getAll("languages[]"), []);
+  assert.equal(gptAuto.get("language"), null);
+  // 互換のサーバーやほかの名前は従来どおり language で送る
+  const otherForm = transcriptionForm(audio, { model: "gpt-4o-transcribe", language: "ja" });
+  assert.equal(otherForm.get("model"), "gpt-4o-transcribe");
+  assert.equal(otherForm.get("language"), "ja");
+  assert.deepEqual(otherForm.getAll("languages[]"), []);
   assert.equal(transcriptionForm(audio, { model: "whisper-1", language: "auto" }).get("language"), null);
 });
 

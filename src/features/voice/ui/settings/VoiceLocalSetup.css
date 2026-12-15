@@ -39,6 +39,14 @@
     padding: 10px 12px;
   }
 
+  .voice-model-button {
+    width: 100%;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
   .voice-model.selected {
     --card-tone: var(--accent);
   }

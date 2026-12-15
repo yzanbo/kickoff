@@ -1,5 +1,6 @@
 // 音声入力・音声モード・読み上げの設定
 import { setting, type SettingTable } from "@shared/foundation/contract/settings";
+import { OPENAI_TRANSCRIBE_DEFAULT_MODEL } from "./openaiModels";
 import type { VoiceProvider, VoiceTtsProvider } from "./types";
 
 export const voiceSettings = {
@@ -14,7 +15,7 @@ export const voiceSettings = {
   /** OpenAI 互換のサーバーの URL（空なら https://api.openai.com/v1）。API キーは設定とは別に保存し、ここには入れない */
   voice_openai_base_url: setting({ default: "" }),
   /** OpenAI の文字起こしのモデル */
-  voice_openai_model: setting({ default: "gpt-4o-transcribe" }),
+  voice_openai_model: setting({ default: OPENAI_TRANSCRIBE_DEFAULT_MODEL }),
   /** 音声モードで返答を読み上げる方法（この Mac の声 / OpenAI の声） */
   voice_tts_provider: setting<VoiceTtsProvider>({ default: "system" }),
   /** この Mac の声の名前（空なら話す言語の既定の声） */

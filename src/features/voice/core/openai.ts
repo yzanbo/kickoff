@@ -16,7 +16,8 @@ export function transcriptionForm(audio: AudioInput, opts: Pick<OpenAiOptions, "
   form.append("file", new Blob([audio.bytes as Uint8Array<ArrayBuffer>], { type: audio.type || "application/octet-stream" }), audio.name || "audio.webm");
   form.append("model", opts.model);
   form.append("response_format", "json");
-  if (opts.language && opts.language !== "auto") form.append("language", opts.language);
+  // gpt-transcribe は単数の language でなく配列の languages[] を使い、両方は送らない（ほかの名前は互換のサーバーを含め language のまま）
+  if (opts.language && opts.language !== "auto") form.append(opts.model === "gpt-transcribe" ? "languages[]" : "language", opts.language);
   return form;
 }
 
