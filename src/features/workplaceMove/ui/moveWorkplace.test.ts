@@ -1,0 +1,117 @@
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import { makeChat } from "@shared/chat/testing";
+import type { WorkplaceMoveCheck } from "@shared/workplaceMove/types";
+import { readSetting, writeSetting } from "@/foundation/ui/storage";
+import { answerConfirm } from "@/foundation/ui/testing/askHost";
+import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
+import { confirmWorkplaceMove, workplaceMoveBlock } from "./moveWorkplace";
+import { storage } from "./storage";
+
+installMemoryStorage();
+
+function makeCheck(patch: Partial<WorkplaceMoveCheck> = {}): WorkplaceMoveCheck {
+  return {
+    changes: [],
+    terminals: [],
+    reserved: [],
+    blocked: null,
+    missing: false,
+    ...patch,
+  };
+}
+
+test("移動確認: 既定はダイアログと「次回以降表示しない」を出し、チェックせずに実行すれば設定はそのまま", async () => {
+  const asked = answerConfirm(false);
+  const res = await confirmWorkplaceMove({ kind: "new", branch: "task/0118" }, makeCheck(), makeChat(1, { provider: "gemini" }));
+  assert.deepEqual(res, { carry: false });
+  assert.equal(asked.length, 1);
+  const req = asked[0];
+  assert.equal(req?.kind, "confirm");
+  if (req?.kind === "confirm") {
+    assert.equal(req.title, "作業場所を 新しいワークツリー（task/0118） に移しますか");
+    assert.equal(req.confirmLabel, "移す");
+    assert.match(req.message ?? "", /新しい会話にして、これまでの会話の記録を引き継ぎます/);
+    assert.deepEqual(
+      req.checks?.map((c) => c.label),
+      ["次回以降表示しない（設定の「チャット」で戻せます）"],
+    );
+  }
+  assert.equal(readSetting(storage.settings.confirmMove), true);
+});
+
+test("移動確認: キャンセルなら null で、チェックしていても設定は変えない", async () => {
+  const asked = answerConfirm({ ok: false, checked: true });
+  const res = await confirmWorkplaceMove({ kind: "main" }, makeCheck(), makeChat(1));
+  assert.equal(res, null);
+  assert.equal(asked.length, 1);
+  assert.equal(readSetting(storage.settings.confirmMove), true);
+});
+
+test("移動確認: 「次回以降表示しない」にチェックして実行すると以後は確認せず、設定を戻せば再び確認する", async () => {
+  answerConfirm(true);
+  assert.deepEqual(await confirmWorkplaceMove({ kind: "new", branch: "feat/a" }, makeCheck(), makeChat(1)), { carry: false });
+  assert.equal(readSetting(storage.settings.confirmMove), false);
+
+  const skipped = answerConfirm(null);
+  assert.deepEqual(await confirmWorkplaceMove({ kind: "main" }, makeCheck(), makeChat(1)), { carry: false });
+  assert.deepEqual(await confirmWorkplaceMove({ kind: "existing", path: "/repo-wt" }, makeCheck({ changes: ["a.ts"] }), makeChat(1), "feat/b"), { carry: false });
+  assert.equal(skipped.length, 0);
+
+  writeSetting(storage.settings.confirmMove, true);
+  const reopened = answerConfirm(false);
+  assert.deepEqual(await confirmWorkplaceMove({ kind: "main" }, makeCheck(), makeChat(1)), { carry: false });
+  assert.equal(reopened.length, 1);
+});
+
+test("移動確認: 「次回以降表示しない」が有効でも、新しいワークツリーへ移すときに変更があれば持ち出し確認を出し、次回以降表示しないは付けない", async () => {
+  writeSetting(storage.settings.confirmMove, false);
+  const files = Array.from({ length: 13 }, (_, i) => `file-${i + 1}.ts`);
+
+  const askedCarry = answerConfirm(true);
+  assert.deepEqual(await confirmWorkplaceMove({ kind: "new", branch: "feat/carry" }, makeCheck({ changes: files }), makeChat(1)), { carry: true });
+  assert.equal(askedCarry.length, 1);
+  const req = askedCarry[0];
+  assert.equal(req?.kind, "confirm");
+  if (req?.kind === "confirm") {
+    assert.match(req.message ?? "", /コミットしていない変更が 13 ファイルあります/);
+    assert.match(req.message ?? "", /・ほか 1 件/);
+    assert.deepEqual(
+      req.checks?.map((c) => c.label),
+      ["コミットしていない変更も持っていく"],
+    );
+  }
+  assert.equal(readSetting(storage.settings.confirmMove), false);
+
+  answerConfirm(false);
+  assert.deepEqual(await confirmWorkplaceMove({ kind: "new", branch: "feat/keep" }, makeCheck({ changes: ["a.ts"] }), makeChat(1)), { carry: false });
+
+  answerConfirm(null);
+  assert.equal(await confirmWorkplaceMove({ kind: "new", branch: "feat/cancel" }, makeCheck({ changes: ["a.ts"] }), makeChat(1)), null);
+});
+
+test("移動確認: 既存ワークツリーへの変更残り・稼働中ターミナル・フォルダ欠損を本文に添え、実行中や環境整備チャットは移せない", async () => {
+  const asked = answerConfirm(false);
+  const res = await confirmWorkplaceMove(
+    { kind: "existing", path: "/repo-wt" },
+    makeCheck({
+      changes: ["a.ts", "b.ts"],
+      terminals: [{ title: "dev", command: "npm run dev" }],
+      missing: true,
+    }),
+    makeChat(1, { provider: "claude" }),
+    "feat/wt",
+  );
+  assert.deepEqual(res, { carry: false });
+  const req = asked[0];
+  assert.equal(req?.kind, "confirm");
+  if (req?.kind === "confirm") {
+    assert.equal(req.title, "作業場所を ワークツリー（feat/wt） に移しますか");
+    assert.match(req.message ?? "", /コミットしていない変更が 2 ファイル残ります/);
+    assert.match(req.message ?? "", /フォルダが見つからないので/);
+    assert.match(req.message ?? "", /ターミナル 1（npm run dev など）/);
+  }
+  assert.equal(workplaceMoveBlock(makeChat(1)), null);
+  assert.match(workplaceMoveBlock(makeChat(1, { status: "running" })) ?? "", /作業中は作業場所を変えられません/);
+  assert.match(workplaceMoveBlock(makeChat(1, { untracked_only: true })) ?? "", /実行環境を整えるチャット/);
+});

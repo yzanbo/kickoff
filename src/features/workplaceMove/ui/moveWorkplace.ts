@@ -1,13 +1,16 @@
 // チャットの作業場所を移す（見出しのチップ・右クリックの「作業場所を変更」から）:
 // 移す先で作業中のチャットがあれば新しいチャットと同じ設定に従い、移す前の確かめ（残る変更 / 持っていく・動いているもの）を出して移す
 import type { Chat } from "@shared/chat/types";
+import { CHATS_SECTION_NAME } from "@shared/chat/settingsNames";
 import type { WorkplaceMoveCheck } from "@shared/workplaceMove/types";
 import { movedConversationNote } from "@shared/workplaceMove/workplaceMoves";
 import { errorMessage } from "@shared/foundation/errors";
 import { workplaceMoveApi } from "./api";
+import { storage } from "./storage";
 import { checkBusyWorkplace } from "@/features/chat/ui";
 import { worktreesStore } from "@/foundation/ui/workplace/worktreesStore";
 import { alert, confirm } from "@/foundation/ui/kit/ask";
+import { confirmUnlessSkipped } from "@/foundation/ui/kit/confirmUnlessSkipped";
 import { showToast } from "@/foundation/ui/kit/toast";
 import type { WorkplaceChoice } from "@/foundation/ui/workplace/workplace";
 
@@ -45,6 +48,37 @@ function checkLines(check: WorkplaceMoveCheck, chat: Pick<Chat, "provider">): st
 }
 
 /**
+ * 作業場所を移す前の確かめ。やめたら null、移してよければ変更を持っていくか（carry）を返す。
+ * 新しいワークツリーへ移すときにコミットしていない変更がある場合は、変更を持っていくか選ぶため常に確かめを出す（設定で省略しない）
+ */
+export async function confirmWorkplaceMove(place: WorkplaceChoice, check: WorkplaceMoveCheck, chat: Pick<Chat, "provider">, label?: string): Promise<{ carry: boolean } | null> {
+  const title = `作業場所を ${placeName(place, label)} に移しますか`;
+  const lines = checkLines(check, chat);
+  if (place.kind === "new" && check.changes.length > 0) {
+    // 新しいワークツリーはいまのコミットから作るので、変更を持っていっても衝突しない
+    const picked = await confirm({
+      title,
+      message: [
+        `元の作業場所にコミットしていない変更が ${check.changes.length} ファイルあります。`,
+        "持っていくと元の場所からは消えます。ほかのチャットの変更が混ざっていないか、一覧で確かめてください。",
+        fileList(check.changes),
+        ...lines,
+      ].join("\n\n"),
+      confirmLabel: "移す",
+      checks: [{ label: "コミットしていない変更も持っていく", initial: false }],
+    });
+    return picked ? { carry: Boolean(picked.checked[0]) } : null;
+  }
+  const changes = check.changes.length > 0 ? [`元の作業場所に、コミットしていない変更が ${check.changes.length} ファイル残ります（持っていけるのは新しいワークツリーへ移すときだけ）。`] : [];
+  const ok = await confirmUnlessSkipped(
+    storage.settings.confirmMove,
+    { title, message: [...changes, ...lines].join("\n\n"), confirmLabel: "移す" },
+    { label: "次回以降表示しない", backIn: CHATS_SECTION_NAME.label },
+  );
+  return ok ? { carry: false } : null;
+}
+
+/**
  * 作業場所を移す（やめた・移せなかったら何もしない。移せなかった理由はダイアログで出す）。label はいまあるワークツリーの呼び名（確かめの見出し）。
  * 移せたかを返す（移してから続けて送る呼び手（tasks の頼むボタン）が、やめた・移せなかったときに送らないため）
  */
@@ -71,28 +105,9 @@ export async function moveChatWorkplace(chat: Chat, target: WorkplaceChoice, lab
     await alert("このワークツリーには移せません", "片付けを予約しているワークツリーです。片付けが済むと、そこのチャットは本体に戻ります。");
     return false;
   }
-  const title = `作業場所を ${placeName(place, label)} に移しますか`;
-  const lines = checkLines(check, chat);
-  let carry = false;
-  if (place.kind === "new" && check.changes.length > 0) {
-    // 新しいワークツリーはいまのコミットから作るので、変更を持っていっても衝突しない
-    const picked = await confirm({
-      title,
-      message: [
-        `元の作業場所にコミットしていない変更が ${check.changes.length} ファイルあります。`,
-        "持っていくと元の場所からは消えます。ほかのチャットの変更が混ざっていないか、一覧で確かめてください。",
-        fileList(check.changes),
-        ...lines,
-      ].join("\n\n"),
-      confirmLabel: "移す",
-      checks: [{ label: "コミットしていない変更も持っていく", initial: false }],
-    }).then((r) => r && { checked: r.checked[0] });
-    if (!picked) return false;
-    carry = picked.checked;
-  } else {
-    const changes = check.changes.length > 0 ? [`元の作業場所に、コミットしていない変更が ${check.changes.length} ファイル残ります（持っていけるのは新しいワークツリーへ移すときだけ）。`] : [];
-    if (!(await confirm({ title, message: [...changes, ...lines].join("\n\n"), confirmLabel: "移す" }))) return false;
-  }
+  const confirmed = await confirmWorkplaceMove(place, check, chat, label);
+  if (!confirmed) return false;
+  const { carry } = confirmed;
   try {
     const body = {
       worktree_path: place.kind === "existing" ? place.path : null,
