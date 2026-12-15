@@ -30,7 +30,7 @@ export function VoiceOpenAiSetup({ status, settings, apply }: { status: VoiceSta
           <p className="field-help">
             OpenAI の API キーを入れます（ChatGPT の契約とは別の、API の利用料の支払いの設定が要ります）。
           </p>
-          <OpenAiKeyField saved={status?.openai.key_saved} label={null} />
+          <OpenAiKeyField saved={status?.openai.key_saved} />
         </VoiceStep>
         <VoiceStep n={2} done={Boolean(model.trim())} title="使うモデル" badge={<span className="voice-price tag paid">有料（使った分だけ）</span>}>
           <div className="voice-models">
@@ -42,7 +42,7 @@ export function VoiceOpenAiSetup({ status, settings, apply }: { status: VoiceSta
                   key={m}
                   type="button"
                   className={cx("voice-model voice-model-button card", selected && "selected")}
-                  aria-pressed={selected}
+                  aria-current={selected ? "true" : undefined}
                   onClick={() => !selected && apply({ voice_openai_model: m })}
                 >
                   <span className="voice-model-head">
