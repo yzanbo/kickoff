@@ -9,7 +9,7 @@ import { indexOfEvents, type IndexContext } from "@shared/chat/chatIndex";
 import { digestOf, focusLater, prefaceOf, prependTail, rangeFromDetail, shrinkTail, withFocus, type LogRange } from "@/features/chat/ui/testing";
 import { chatVisualsOf } from "@/features/visuals/ui";
 import { promptListOf } from "@/features/conversation/ui/promptList/promptHistory";
-import { collectTodoList } from "@/features/conversation/ui/todo/todoList";
+import { collectTodoList } from "@shared/chat/todoList";
 import { lastResultIdOf } from "@/features/conversation/ui/working/workingLabel";
 import { failedTurnOf } from "@/features/conversation/ui/rewind/retryActions";
 import { groupEvents, type TimelineItem } from "@/features/conversation/ui/timelineItems";
@@ -88,6 +88,23 @@ test("途中の一部分を下へ伸ばして末尾につないだら、流れ�
   const focused = withFocus(range, tail, { events: events.slice(3, 6), has_earlier: true, has_later: true, head_partial: false });
   const joined = focusLater(focused.range, focused.tail, { events: events.slice(6, 9), has_earlier: true, has_later: false, head_partial: false });
   assert.equal(itemIndexOfEvent(groupEvents(joined.tail), 4), 0);
+});
+
+test("todo_snapshot と todo_resolution が前の記録にあっても、索引 ＋ 末尾から作った ToDo が全件と同じ", () => {
+  const events: ChatEvent[] = [
+    makeEvent(1, "user", { text: "1", message_uuid: "u1" }),
+    makeEvent(2, "init", { session_id: "ag-1" }),
+    makeEvent(3, "todo_snapshot", { session_id: "ag-1", items: [{ id: null, content: "失敗", status: "failed" }, { id: null, content: "済み", status: "completed" }] }),
+    makeEvent(4, "result", { status: "completed" }),
+    makeEvent(5, "todo_resolution", { session_id: "ag-1", item_id: null, content: "失敗", resolution: "hidden" }),
+    makeEvent(6, "user", { text: "2", message_uuid: "u2" }),
+    makeEvent(7, "init", { session_id: "ag-1" }),
+    makeEvent(8, "todo_snapshot", { session_id: "ag-1", items: [{ id: null, content: "今の失敗", status: "failed" }] }),
+    makeEvent(9, "result", { status: "completed" }),
+  ];
+  const full = screenResults(events);
+  const { range, tail } = openedAt(events, 5);
+  assert.deepEqual(screenResults(digestOf(range, tail)), full);
 });
 
 test("コア記録の visual（未知ラッパー・末尾フォールバック・描き直し）を含む記録も、ターン切れ目で全件と一致する", () => {

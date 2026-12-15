@@ -15,6 +15,7 @@
 - 送ったあとの失敗・中断・起動時の `sending` は受信不明にし、利用者が確かめるまで送り直さない（`confirmResendProviderHandoff`）。
 - 替えられる AI は `SWITCHABLE_PROVIDERS`（名前で書かない）。チップは権限モード・送信待ち・作業中の子チャット・切り替え前への巻き戻しは記録で引き継ぐことを確かめてから替える。
 - 替える先が作業場所を移しても会話を続けられない AI（`workplace_resume` がない）で、離れている間に作業場所を移していたら、覚えた会話は続けずに捨てる（`freshTarget`。記録は覚えの位置より前から渡す）。
+- `prepareAndCommitProviderSwitch` と `retryProviderHandoffPreparation` は、切り替え時点より前の全記録と `provider_switched.from` から `todoHandoffContext` で未完了・持ち越しのできなかった ToDo を引き継ぎ文に添える（戻したときは元のセッションの一覧を続きに戻す）。
 
 ## 落とし穴
 - chat の表は chat の店の操作（`chats.write`・`events.write`・`patchData`）で書く。会話記録の片付けには `rememberedSessions` で覚えを渡す。

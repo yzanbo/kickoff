@@ -1,9 +1,12 @@
+import { asRecord } from "@shared/foundation/record";
+import { todoStatusOf } from "@shared/ai/todoStatus";
+import type { AcpNotificationContext } from "@/features/ai/core/providers/acp/spec";
 import { askApproval, isAllowed, type ApprovalContext } from "@/features/ai/core/permissionMode";
 
 /**
- * Cursor の ACP の独自の頼み（Cursor の説明の「Cursor extension methods」。答えを待つもの）を Kickoff のカードに写す:
- * cursor/ask_question = AI からの質問（AskUserQuestion の形の質問カード）、cursor/create_plan = 計画の承認（承認カード）。
- * 知らせだけのもの（cursor/update_todos・cursor/task・cursor/generate_image）は答えが要らないので読み飛ばす
+ * Cursor の ACP の独自の頼み（Cursor extension methods。答えを待つもの）を Kickoff のカードに写す:
+ * cursor/ask_question = AI からの質問、cursor/create_plan = 計画の承認。
+ * 答えの要らない知らせは cursor/update_todos だけを ToDo として受け（cursor/task・cursor/generate_image は読み飛ばす）
  */
 
 interface AskQuestionRequest {
@@ -52,4 +55,24 @@ export function cursorExtension(method: string, params: unknown, ctx: ApprovalCo
   if (method === "cursor/ask_question") return askQuestion(ctx, params as AskQuestionRequest);
   if (method === "cursor/create_plan") return createPlan(ctx, params as CreatePlanRequest);
   return undefined;
+}
+
+/** Cursor の独自の知らせ（cursor/update_todos）を受け取る（session/load の流し直し中・別セッション・サブエージェントの分は捨てる） */
+export function cursorNotification(method: string, params: unknown, ctx: AcpNotificationContext): void {
+  if (method !== "cursor/update_todos" || ctx.loading || !ctx.sessionId) return;
+  const p = asRecord(params);
+  if (typeof p.sessionId === "string" && p.sessionId !== ctx.sessionId) return;
+  if (!Array.isArray(p.todos)) return;
+  const merge = Boolean(p.merge);
+  const items = p.todos.map((raw) => {
+    const t = asRecord(raw);
+    const hasStatus = t.status !== undefined && t.status !== null && t.status !== "";
+    return {
+      id: typeof t.id === "string" && t.id ? t.id : null,
+      content: String(t.content ?? ""),
+      ...(!merge || hasStatus ? { status: todoStatusOf(t.status) } : {}),
+    };
+  });
+  const toolCallId = typeof p.toolCallId === "string" && p.toolCallId ? p.toolCallId : undefined;
+  ctx.emitTodos({ session_id: ctx.sessionId, items, merge }, toolCallId);
 }

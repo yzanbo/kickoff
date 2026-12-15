@@ -1,5 +1,6 @@
 import { asRecord } from "@shared/foundation/record";
 import type { ProviderCallbacks } from "@/features/ai/core/providers/types";
+import type { TodoUpdate } from "@shared/ai/turnEvents";
 import { blockText, clipToolResult, setCompacting } from "@/features/ai/core/providers/shared/events";
 import type { ToolCall, ToolCallContent } from "./protocol";
 import { subagentTool, type AcpPlanFile, type DelegationHooks } from "./delegation";
@@ -14,8 +15,15 @@ import { toolUse } from "@shared/ai/claudeTools";
 
 /** 1 回の実行の間だけ持つ変換の状態 */
 export interface UpdateState {
-  /** ツールの呼び出し（届いた欄を重ねたもの）と、記録に出したか */
-  tools: Map<string, { call: ToolCall; emitted: boolean; done: boolean }>;
+  /** ツールの呼び出し（届いた欄を重ねたもの）と、記録に出したか・直近に送った ToDo の印 */
+  tools: Map<string, { call: ToolCall; emitted: boolean; done: boolean; todosSig?: string }>;
+  /** いま開いている親のセッション ID（ToDo 通知の送信元） */
+  sessionId: string | null;
+  /** 親のセッションで確認したツール呼び出し ID と、保留中の ToDo 通知 */
+  ownToolCalls: Set<string>;
+  /** ほかのセッションから届いたツール呼び出し ID（サブエージェントの cursor/update_todos を弾くため） */
+  foreignToolCalls: Set<string>;
+  pendingTodos: Map<string, TodoUpdate[]>;
   /** 書きかけの返答・思考（次の塊の種類が変わったら記録に出す） */
   text: string;
   thought: string;
@@ -46,20 +54,9 @@ export interface UpdateState {
 }
 
 export const createUpdateState = (mcpServers: string[], hooks: DelegationHooks = { cwd: "" }): UpdateState => ({
-  tools: new Map(),
-  text: "",
-  thought: "",
-  lastText: "",
-  usage: null,
-  costUsd: undefined,
-  compacting: false,
-  manualCompact: false,
-  compacted: false,
-  mcpServers,
-  hooks,
-  subagents: [],
-  planFile: null,
-  rejected: new Set(),
+  tools: new Map(), sessionId: null, ownToolCalls: new Set(), foreignToolCalls: new Set(), pendingTodos: new Map(),
+  text: "", thought: "", lastText: "", usage: null, costUsd: undefined,
+  compacting: false, manualCompact: false, compacted: false, mcpServers, hooks, subagents: [], planFile: null, rejected: new Set(),
 });
 
 /** 一緒に頼んだツールが断られ、CLI が止めたツールの結果の文（中身のない failed。何が起きたかを AI と利用者に分かるように） */
@@ -193,11 +190,23 @@ function toolUpdate(update: ToolCall, cb: ProviderCallbacks, state: UpdateState,
   const defined = Object.fromEntries(Object.entries(update).filter(([, v]) => v !== undefined && v !== null)) as Partial<ToolCall>;
   entry.call = { ...entry.call, ...defined };
   state.tools.set(key, entry);
+  if (!nested) {
+    state.ownToolCalls.add(update.toolCallId);
+    const queued = state.pendingTodos.get(update.toolCallId);
+    if (queued) { state.pendingTodos.delete(update.toolCallId); for (const u of queued) cb.todos?.(u); }
+  }
   const call = entry.call;
   if (call.kind === "think") return;
   const subagent = nested ? null : (state.hooks.subagentOf?.(call) ?? null);
   const plan = nested ? null : (state.hooks.planFileOf?.(call, state.hooks.cwd) ?? null);
   if (plan) state.planFile = plan;
+  if (!nested && state.sessionId && state.hooks.todosOf) {
+    const items = state.hooks.todosOf(call);
+    if (items !== null) {
+      const sig = JSON.stringify(items);
+      if (entry.todosSig !== sig) { entry.todosSig = sig; cb.todos?.({ session_id: state.sessionId, items, merge: false }); }
+    }
+  }
   const tools = subagent ? [subagentTool(subagent)] : callAsTools(call, state.mcpServers);
   const ids = tools.map((_, i) => (tools.length > 1 ? `${key}#${i}` : key));
   const parent = nested ? { parent: nested.parent } : {};
@@ -224,8 +233,11 @@ function toolUpdate(update: ToolCall, cb: ProviderCallbacks, state: UpdateState,
  * （発言・考え・使用量は親の会話のものではないので出さない。サブエージェントを起動していなければ読み飛ばす）
  */
 export function foreignUpdate(update: Record<string, unknown> & { sessionUpdate: string }, cb: ProviderCallbacks, state: UpdateState, sessionId: string): void {
+  if (update.sessionUpdate !== "tool_call" && update.sessionUpdate !== "tool_call_update") return;
+  const callId = str(update.toolCallId);
+  if (callId) { state.foreignToolCalls.add(callId); state.pendingTodos.delete(callId); }
   const parent = state.subagents.at(-1);
-  if (!parent || (update.sessionUpdate !== "tool_call" && update.sessionUpdate !== "tool_call_update")) return;
+  if (!parent) return;
   toolUpdate(update as unknown as ToolCall, cb, state, { parent, sessionId });
 }
 

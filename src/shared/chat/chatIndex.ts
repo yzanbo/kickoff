@@ -59,6 +59,9 @@ const INDEX_TYPES: ReadonlySet<ChatEventType> = new Set<ChatEventType>([
   "visual",
   // 推論の深さ（作業ごとの予定と、メイン・サブエージェントごとの実際の値。変わったときだけなので作業の数に比例する）
   "effort",
+  // ToDo の写しと手で片付けた印（ToDo の一覧を、長いチャットで前を畳んだ状態でも正しく組み立てるため）
+  "todo_snapshot",
+  "todo_resolution",
 ]);
 
 const ACTIVITY_TYPES: ReadonlySet<ChatEventType> = new Set<ChatEventType>(["text", "thinking", "tool_use", "tool_result"]);

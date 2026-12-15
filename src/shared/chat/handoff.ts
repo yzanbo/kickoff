@@ -81,12 +81,24 @@ export function lastReplyBefore(events: readonly ChatEvent[], end: number, allVi
       parts.unshift(e.data.text);
       continue;
     }
-    // 飛ばすもの: サブエージェントの中の記録・図の呼び出しと結果・思考・サブエージェントの知らせ・お知らせ・承認の依頼と回答・セッションの始まり・渡したことの印
+    // 飛ばすもの: サブエージェントの中の記録・図の呼び出しと結果・思考・サブエージェントの知らせ・お知らせ・承認の依頼と回答・セッションの始まり・渡したことの印・ToDo の写しと手の印
     const isVisualEvent =
       e.type === "visual" ||
       (e.type === "tool_use" && visualCalls.has(e.data.id)) ||
       (e.type === "tool_result" && visualCalls.has(e.data.tool_use_id));
-    if (parent || isVisualEvent || e.type === "thinking" || e.type === "subagent" || e.type === "notice" || e.type === "approval" || e.type === "init" || e.type === "handoff") continue;
+    if (
+      parent ||
+      isVisualEvent ||
+      e.type === "thinking" ||
+      e.type === "subagent" ||
+      e.type === "notice" ||
+      e.type === "approval" ||
+      e.type === "init" ||
+      e.type === "handoff" ||
+      e.type === "todo_snapshot" ||
+      e.type === "todo_resolution"
+    )
+      continue;
     break;
   }
   const text = parts.join("\n\n").trim();

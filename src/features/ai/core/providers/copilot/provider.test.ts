@@ -3,6 +3,7 @@ import { test } from "vitest";
 import { withGate, type TestGuardMaterials } from "@/app/core/testing/testGate";
 import assert from "node:assert/strict";
 import { fakeCopilotClient, type FakeCopilotSession } from "@/features/ai/core/testing/fakeCopilotClient";
+import { deferred } from "@shared/foundation/testing/async";
 import { until } from "@/app/core/testing/testCore";
 import type { AgentProvider, ProviderCallbacks, ProviderTurnParams } from "@/features/ai/core/providers/types";
 import { chatToolEndpoint, recorder, turnParams } from "@/features/ai/core/providers/testing/contract";
@@ -296,4 +297,55 @@ test("推論の深さ: そのモデルが持つ中に寄せて送り（画面の
   assert.equal(rec.events.find((e) => e.type === "init" && "effort" in e)?.effort, "high");
   await guardedRun(provider, params({ model: "other", effort: "max" }), recorder().cb, new AbortController().signal);
   assert.equal(configOf(fake.sessions[1]).reasoningEffort, "max");
+});
+
+test("ToDo（session.todos_changed）: agentId に関わらず表を読み、非同期の読み出しはターン終了前に待つ。空や失敗では呼ばない", async () => {
+  const fake = fakeCopilotClient();
+  const gate = deferred<void>();
+  let call = 0;
+  fake.sqlTodos = async () => {
+    call++;
+    if (call === 1) {
+      await gate.promise;
+      return [{ id: "1", title: "調査", status: "done" }, { id: "2", title: "テスト", description: "原因不明", status: "blocked" }];
+    }
+    if (call === 2) return [];
+    throw new Error("db unavailable");
+  };
+  fake.onSend = (s) => {
+    s.emit("user.message", { content: "x" });
+    s.emit("session.todos_changed", {}, { agentId: "sub-1" });
+    s.emit("session.todos_changed", {});
+    s.emit("session.todos_changed", {});
+    s.idle();
+    queueMicrotask(() => gate.resolve());
+  };
+  const rec = recorder();
+  const res = await guardedRun(new CopilotProvider({ clientFactory: fake.factory }), params(), rec.cb, new AbortController().signal);
+  assert.equal(res.status, "completed");
+  assert.deepEqual(rec.todos, [
+    { session_id: fake.sessions[0].sessionId, merge: false, items: [{ id: "1", content: "調査", status: "completed" }, { id: "2", content: "テスト", status: "failed", description: "原因不明" }] },
+  ]);
+});
+
+test("ToDo（update_todo）: 親の呼び出しだけチェックリストを cb.todos へ渡し、tool_use 名は元のまま残す", async () => {
+  const fake = fakeCopilotClient();
+  fake.onSend = (s) => {
+    s.emit("user.message", { content: "x" });
+    s.emit("tool.execution_start", { toolCallId: "t-sub", parentToolCallId: "p1", toolName: "update_todo", arguments: { todos: "- [ ] 子の手順" } });
+    s.emit("tool.execution_start", { toolCallId: "t-main", toolName: "update_todo", arguments: { todos: "- [x] 読む\n- [-] 保留\n- [~] 仮\n- [/] 途中" } });
+    s.idle();
+  };
+  const rec = recorder();
+  await guardedRun(new CopilotProvider({ clientFactory: fake.factory }), params(), rec.cb, new AbortController().signal);
+  assert.deepEqual(rec.todos, [
+    { session_id: fake.sessions[0].sessionId, merge: false, items: [
+      { id: null, content: "読む", status: "completed" },
+      { id: null, content: "保留", status: "pending" },
+      { id: null, content: "仮", status: "pending" },
+      { id: null, content: "途中", status: "pending" },
+    ] },
+  ]);
+  assert.equal(rec.events.some((e) => e.type === "tool_use" && e.name === "TodoWrite"), false);
+  assert.ok(rec.events.some((e) => e.type === "tool_use" && e.name === "update_todo"));
 });

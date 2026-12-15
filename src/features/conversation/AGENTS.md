@@ -21,7 +21,8 @@
 - 項目単位 `.timeline-row`（`content-visibility`）。範囲外は実測高さ/見積もり箱。選択・ピント・入力欄ありは残す。
 - 読み足しは範囲手前から、スクロール位置はアンカー任せ（上端増加時のみ補正）。追従はサイズ変更通知、上戻し時は `holdUp`。
 - 途中消去は通知せず世代、`streamGen` で確定と消去を同時描画。印/HTML タグは `cjkFlanking`/`htmlAllowlist`。
-- 停滞は `stall.ts`。中断は裏作業停止確認後。ToDo は会話替わりで締め、指示一覧は `promptListOf` 1 回。
+- 停滞は `stall.ts`。中断は裏作業停止確認後。指示一覧は `promptListOf` 1 回。
+- ToDo（`todo/`・計算は `@shared/chat/todoList*` と `todoChipModel.ts`）は 5 状態で、`cancelled` を数から外し、未解決の `failed` は持ち越して手で「直すよう頼む」「できたにする」「戻す」「隠す」を行える。
 - 検索ハイライトは CSS Custom Highlight API（DOM 非改変・正規表現非サーバー実行）。`visual` の検索（`ChatFind`）は新しい図の `VisualLead` と最新題名のみ対象にし、装飾・コード・過去図・サブ図（`data-no-find`）は `SKIP`。
 - `visual` は `planVisualBindings` で未知ラッパー置換し、作業終了後（`result`）の未紐づけ分は「描いた AI は不明」で末尾出し（`VisualLead` 右クリックは `#ev-<id>`）。
 - 区切りより前の行は `PastWorkplace`。テスト: `ui/**/*.test.ts`（索引＋末尾 `chatLogDigest.test.ts`）。

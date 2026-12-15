@@ -18,12 +18,12 @@ export interface TextInput {
 
 /** 承認を聞く決まり（Kickoff は on-request にして、守りは PreToolUse のフックで当てる） */
 type AskForApproval = "untrusted" | "on-request" | "never";
-/** 承認の頼みを誰に回すか（user = クライアント（Kickoff）へ。auto_review = Codex の審査のサブエージェントが決める。guardian_subagent は古い別名） */
+/** 権限の頼みを誰に回すか（user = クライアント。auto_review = 審査サブエージェント） */
 type ApprovalsReviewer = "user" | "auto_review" | "guardian_subagent";
 
-// 権限プロファイル（config.toml の default_permissions と [permissions.<名前>]。砂場の古い指定 sandbox_mode・sandbox_workspace_write・sandboxPolicy の代わり）。
-// 古い指定と一緒には使えない（thread の sandbox・turn の sandboxPolicy と permissions を一緒に渡すと断られる）。読み込んだ config.toml（利用者・プロジェクト）に
-// sandbox_mode があっても、スレッドの上書き（-c と同じ層）で選んだプロファイルが勝つ（0.173.0 で確かめた）
+/**
+ * 権限プロファイル（古い sandbox_mode 等とは併用不可。上書きの層で選んだプロファイルが設定に勝つ）
+ */
 
 /** 組み込みのプロファイル（extends の親にできるのは前の 2 つだけ） */
 export const BUILTIN_PERMISSIONS = { workspace: ":workspace", readOnly: ":read-only", dangerFullAccess: ":danger-full-access" } as const;
@@ -116,16 +116,8 @@ type TurnStatus = "completed" | "interrupted" | "failed" | "inProgress";
 
 /** 失敗の種類（文字か、HTTP の状態を持つ形）。通信の切断・使用枠の上限の見分けに使う */
 export type CodexErrorInfo = string | Record<string, { httpStatusCode?: number | null } | null>;
-export interface TurnError {
-  message: string;
-  codexErrorInfo: CodexErrorInfo | null;
-  additionalDetails: string | null;
-}
-export interface Turn {
-  id: string;
-  status: TurnStatus;
-  error: TurnError | null;
-}
+export interface TurnError { message: string; codexErrorInfo: CodexErrorInfo | null; additionalDetails: string | null }
+export interface Turn { id: string; status: TurnStatus; error: TurnError | null }
 
 export interface FileUpdateChange {
   path: string;
@@ -245,10 +237,12 @@ export interface RateLimitsUpdatedNotification {
   rateLimits: Partial<RateLimitSnapshot>;
 }
 
-/**
- * MCP サーバーの起動の様子（mcpServer/startupStatus/updated。スレッドを開くたびに、そのスレッドの MCP ごとに starting → ready / failed）。
- * 止めた MCP（enabled = false）は知らせない。作業場所の MCP は mcpServerStatus/list に出ない（信頼を上書きで渡したとき）ので、こちらで受ける
- */
+/** 計画の更新（turn/plan/updated。毎回一覧の全部を送り直す） */
+export interface TurnPlanUpdatedNotification {
+  threadId: string; turnId: string; explanation?: string | null; plan: { step: string; status: string }[];
+}
+
+/** MCP サーバーの起動の様子（スレッドを開くたびに starting → ready / failed。止めた MCP は知らせない） */
 export interface McpServerStatusUpdatedNotification {
   threadId: string | null;
   name: string;

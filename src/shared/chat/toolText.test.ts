@@ -22,10 +22,49 @@ test("ToDo のツール: 追加・更新・一覧・確認を文にする", () =
         { content: "a", status: "completed" },
         { content: "b", status: "in_progress" },
         { content: "c", status: "pending" },
+        { content: "d", status: "failed" },
+        { content: "e", status: "cancelled" },
       ],
     }),
-    "ToDo: 3件（完了 1・作業中 1）",
+    "ToDo: 5件（完了 1・作業中 1・できなかった 1・取りやめ 1）",
   );
+  assert.equal(
+    describeTool("Run update_steps", {
+      steps: [
+        { title: "a", status: "done" },
+        { title: "b", status: "in_progress" },
+        { title: "c", status: "failed" },
+        { title: "d", status: "skipped" },
+      ],
+    }),
+    "ToDo: 4件（完了 1・作業中 1・できなかった 1・取りやめ 1）",
+  );
+  assert.equal(describeTool("update_todo", { todos: "- [x] a\n- [-] b\n- [~] c\n- [/] d" }), "ToDo: 4件（完了 1）");
+  assert.equal(
+    describeTool("Update TODOs: 作業計画", {
+      todos: [
+        { id: "1", content: "a", status: "completed" },
+        { id: "2", content: "b", status: "cancelled" },
+      ],
+      merge: false,
+    }),
+    "ToDo: 2件（完了 1・取りやめ 1）",
+  );
+  assert.equal(
+    describeTool("Update TODOs: 作業計画", {
+      todos: [
+        { id: "1", content: "a", status: "completed" },
+        { id: "2", content: "b", status: "completed" },
+        { id: "3", content: "c", status: "in_progress" },
+      ],
+      merge: true,
+    }),
+    "ToDo: 3件を更新（完了 2・作業中 1）",
+  );
+  // rawInput.todos がない Cursor の行はタイトルの後半を表示し、Update TODOs だけのときは ToDo のみにする
+  assert.equal(describeTool("Update TODOs: 2 items", { description: "Update TODOs: 2 items" }), "ToDo: 2 items");
+  assert.equal(describeTool("Update TODOs", { description: "Update TODOs" }), "ToDo");
+  assert.equal(describeTool("Update TODOsSomething", {}), "Update TODOsSomething");
 });
 
 test("ツール検索・スキル・計画・質問・Web・メッセージ", () => {
@@ -96,7 +135,7 @@ test("ツールのまとまりの要約: 編集・読み取りはファイルの
 });
 
 test("ツールのまとまりの要約: ToDo・ツール検索・スキル・ページの取得などを種類ごとに数え、分類できないものだけ「その他」", () => {
-  assert.equal(summarizeTools([call("TaskUpdate"), call("TaskUpdate"), call("TaskUpdate"), call("TaskUpdate")]), "ToDo を4件更新");
+  assert.equal(summarizeTools([call("TaskUpdate"), call("Run update_steps"), call("update_todo"), call("Update TODOs: x")]), "ToDo を4件更新");
   assert.equal(summarizeTools([call("ToolSearch"), call("TaskCreate"), call("TaskCreate"), call("ToolSearch")]), "ToDo を2件追加 および ツールを2回検索");
   assert.equal(summarizeTools([call("Skill"), call("WebFetch"), call("WebFetch")]), "2件のページを取得 および スキルを1回使用");
   assert.equal(summarizeTools([call("TaskList"), call("TaskGet")]), "ToDo を2回確認");
