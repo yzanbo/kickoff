@@ -30,7 +30,7 @@ import {
 
 /**
  * 設定: 音声入力。上から、使うかのスイッチといま使えるか（1 枚のカード）→ 文字起こしの方法（無料 / 有料のバッジ付きのカード 3 枚）→
- * 話す言語 → 選んだ方法の準備（手順ごとに済んだら ✓）→ 音声モードの読み上げ（声の方法・声・速さ）。変えたらその場で保存する（保存のボタンを押し忘れて効かない、をなくす）
+ * 話す言語 → 選んだ方法の準備（手順ごとに済んだら ✓）→ 音声モードの読み上げ（この Mac の声・速さ）。変えたらその場で保存する（保存のボタンを押し忘れて効かない、をなくす）
  */
 export function VoiceSettings() {
   const settings = useAppSettings().data;
@@ -92,7 +92,7 @@ export function VoiceSettings() {
       )}
 
       <SettingsMark id={VOICE_SPEECH_ITEM_NAME.id}>
-        <VoiceSpeechSettings status={voice.data} settings={settings} apply={apply} />
+        <VoiceSpeechSettings settings={settings} apply={apply} />
       </SettingsMark>
     </section>
   );

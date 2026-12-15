@@ -26,7 +26,7 @@ export type VoiceDelivery = "send" | "fill";
  * チャット欄から送ったら noteSent を呼ぶ（止めていた読み上げを戻す）。
  * draft は送る前の新しいチャット（送ったら、できたチャットへ音声モードを引き継ぐ。voiceHandoff.ts）、chatId は既存のチャット
  * （引き継がれたら、描いたときに音声モードを続け、そのチャットの返答をはじめから読む）。
- * 文字起こしの準備ができていない・OpenAI の声で API キーがなければ、設定の「音声入力」を開く。チャット欄を閉じたら終える
+ * 文字起こしの準備ができていなければ、設定の「音声入力」を開く。チャット欄を閉じたら終える
  */
 export function useVoiceMode({
   replies,
@@ -64,8 +64,8 @@ export function useVoiceMode({
     if (session.current) return;
     // 準備を確かめている間にタブを裏に回しても止めないよう、待つ前に立てる
     hold(true);
-    // 準備ができていなければ（OpenAI の声で読むなら API キーも）、設定を開いて案内する
-    if (!(await ensureVoiceReady(status, { openaiTts: latest.current.settings?.voice_tts_provider === "openai" }))) return hold(false);
+    // 準備ができていなければ、設定を開いて案内する
+    if (!(await ensureVoiceReady(status))) return hold(false);
     setError(null);
     setHeard(null);
     setMuted(false);

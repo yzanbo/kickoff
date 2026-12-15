@@ -6,7 +6,6 @@ import { transcribeLocal } from "./local";
 import { findWhisperModel, WHISPER_MODELS } from "@shared/voice/models";
 import { modelFile } from "./models";
 import { transcribeOpenAi } from "./openai";
-import { synthesizeOpenAi } from "./speech";
 import { macUnreadyReason, voiceUnreadyReason } from "./readiness";
 import { transcribeLocalTimed, type TimedSegment } from "./timed";
 import { findVoiceTools, type VoiceTools } from "./tools";
@@ -43,7 +42,7 @@ export class VoiceService {
   constructor(opts: VoiceServiceOptions) {
     this.store = opts.store;
     this.modelsDir = opts.modelsDir;
-    this.engines = opts.engines ?? { local: transcribeLocal, localTimed: (file, o) => transcribeLocalTimed(file, o), openai: (audio, o) => transcribeOpenAi(audio, o), speech: (text, o) => synthesizeOpenAi(text, o) };
+    this.engines = opts.engines ?? { local: transcribeLocal, localTimed: (file, o) => transcribeLocalTimed(file, o), openai: (audio, o) => transcribeOpenAi(audio, o) };
     this.findTools = opts.findTools ?? findVoiceTools;
     this.speech = opts.speech;
     this.downloads = new ModelDownloads(
@@ -108,15 +107,6 @@ export class VoiceService {
     const tools = await this.findTools();
     const dtw = findWhisperModel(opts.model)?.dtw ?? null;
     return this.engines.localTimed(file, { whisper: tools.whisper!, ffmpeg: tools.ffmpeg!, model: modelFile(this.modelsDir, opts.model), language: opts.language, dtw });
-  }
-
-  /** 音声モードの返答を OpenAI の声で読み上げた mp3（音声入力がオフ・API キーがなければ 400。この Mac の声は画面が直接使う） */
-  async speak(text: string): Promise<Uint8Array> {
-    const settings = this.store.settings.get();
-    if (!settings.voice_enabled) throw new Invalid("音声入力がオフです。設定の「音声入力」でオンにしてください。");
-    const key = this.store.secrets.get("openai_transcribe_key") ?? "";
-    if (!key) throw new Invalid("OpenAI の API キーがありません。設定の「音声入力」で保存してください。");
-    return this.engines.speech(text, { key, baseUrl: settings.voice_openai_base_url, voice: settings.voice_tts_openai_voice, speed: settings.voice_tts_rate });
   }
 
   /** OpenAI の API キーを保存する（空なら消す）。保存したかだけを返す */

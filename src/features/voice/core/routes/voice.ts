@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { voiceContract } from "@shared/voice/contract";
 import { findWhisperModel } from "@shared/voice/models";
-import { SPEECH_TEXT_MAX, type OpenAiKeyBody, type SpeechBody } from "@shared/voice/types";
+import type { OpenAiKeyBody } from "@shared/voice/types";
 import type { VoiceService } from "@/features/voice/core/service";
 import { voiceLanguage } from "@/features/voice/core/settings";
 import { Invalid } from "@/foundation/core/errors";
@@ -12,7 +12,6 @@ import { formFields } from "@/foundation/core/http/zodParts";
 const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
 
 const keySchema = z.object({ key: z.string().max(500) }) satisfies z.ZodType<OpenAiKeyBody>;
-const speechSchema = z.object({ text: z.string().trim().min(1).max(SPEECH_TEXT_MAX) }) satisfies z.ZodType<SpeechBody>;
 /** モデルの id（知らないものは 404） */
 const voiceModel = textParam(z.string(), findWhisperModel, "文字起こしのモデルが見つかりません");
 
@@ -34,10 +33,6 @@ export function voiceRoutes({ voice }: { voice: VoiceService }) {
       },
     },
     "GET /api/voice": { run: () => voice.status() },
-    "POST /api/speech": {
-      body: speechSchema,
-      run: async ({ body }) => ({ bytes: (await voice.speak(body.text)) as Uint8Array<ArrayBuffer>, type: "audio/mpeg", cache: "no-store" }),
-    },
     "POST /api/voice/models/:modelId/download": {
       run: async ({ modelId: model }) => {
         voice.downloads.start(model.id);

@@ -29,7 +29,6 @@ import { fakeTerminals } from "@/features/terminal/core/testing/fakeTerminal";
 import { fakeMeetingRecording } from "@/features/meetingRecording/core/testing";
 import type { VoiceTools } from "@/features/voice/core/tools";
 import type { AudioInput, LocalOptions, OpenAiOptions, OsSpeechStatus } from "@/features/voice/core/types";
-import type { SpeechOptions } from "@/features/voice/core/speech";
 import type { TimedSegment } from "@/features/voice/core/timed";
 import type { CoreEnv } from "@/app/core/types";
 
@@ -62,8 +61,6 @@ export function testFakes(dataDir: string) {
       /** 時刻付きで起こしたファイルと値（会議の録音の区切り）と、返す発言 */
       timedCalls: [] as { engine: "local" | "macos"; file: string; opts: LocalOptions | { language: string } }[],
       timed: [{ startMs: 0, endMs: 1200, text: "時刻付きの文", tokens: [{ startMs: 0, endMs: 1200, text: "時刻付きの文" }] }] as TimedSegment[],
-      /** 読み上げを頼まれた文と値 */
-      speeches: [] as { text: string; opts: SpeechOptions }[],
       /** ダウンロードで返す中身（Response を返す関数） */
       download: async (): Promise<Response> => new Response(new Uint8Array([1, 2, 3]), { headers: { "content-length": "3" } }),
     },
@@ -196,7 +193,6 @@ export function testEnv(f: TestFakes, { secretCipher = null, claudeSdk, provider
         local: async (audio, opts) => (f.voiceFake.calls.push({ engine: "local", audio, opts }), "ローカルの文"),
         localTimed: async (file, opts) => (f.voiceFake.timedCalls.push({ engine: "local", file, opts }), f.voiceFake.timed),
         openai: async (audio, opts) => (f.voiceFake.calls.push({ engine: "openai", audio, opts }), "OpenAI の文"),
-        speech: async (text, opts) => (f.voiceFake.speeches.push({ text, opts }), new Uint8Array([9, 8, 7])),
       },
       findTools: async () => f.voiceFake.tools,
       fetch: () => f.voiceFake.download(),

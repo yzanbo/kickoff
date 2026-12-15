@@ -1,6 +1,5 @@
 // 文字起こしの部品どうしで使う型（画面と共有する型は types/voice.ts）
 import type { VoiceStatus } from "@shared/voice/types";
-import type { SpeechOptions } from "./speech";
 import type { TimedSegment } from "./timed";
 
 /** OS の音声認識の様子（画面に出す形） */
@@ -54,13 +53,12 @@ export interface OpenAiOptions {
   language: string;
 }
 
-/** 文字起こしの方法ごとの処理と、OpenAI の読み上げ（テストでは偽物に差し替える） */
+/** 文字起こしの方法ごとの処理（テストでは偽物に差し替える） */
 export interface TranscribeEngines {
   local: (audio: AudioInput, opts: LocalOptions) => Promise<string>;
   /** この Mac の whisper-cli で、音声のファイルを時刻付きで起こす（会議の録音の区切り） */
   localTimed: (file: string, opts: LocalTimedOptions) => Promise<TimedSegment[]>;
   openai: (audio: AudioInput, opts: OpenAiOptions) => Promise<string>;
-  speech: (text: string, opts: SpeechOptions) => Promise<Uint8Array>;
 }
 
 /** 会議の録音が起こすときの方法・言語・モデル（音声入力の設定とは別に、会議の録音の設定から渡す。言語に "auto" は来ない） */
