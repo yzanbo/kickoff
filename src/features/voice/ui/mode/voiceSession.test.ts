@@ -63,7 +63,7 @@ async function session() {
   const s = new VoiceSession({
     deliver: async (text) => void delivered.push(text),
     transcribe: async () => "こんにちは",
-    speakerSettings: () => ({ voice_tts_provider: "system", voice_tts_voice: "", voice_tts_rate: 1, voice_language: "ja" }),
+    speakerSettings: () => ({ voice_tts_voice: "", voice_tts_rate: 1, voice_language: "ja" }),
     onState: (state) => void states.push(state),
     onHeard: () => {},
     onError: () => {},

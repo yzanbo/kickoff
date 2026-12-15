@@ -1,5 +1,6 @@
 // 設定の「音声入力」に出す、文字起こしの方法と OpenAI のモデルの説明（無料か・料金の目安）
-import type { OPENAI_TRANSCRIBE_MODELS, VoiceProvider, VoiceTtsProvider } from "@shared/voice/types";
+import type { OPENAI_TRANSCRIBE_MODELS } from "@shared/voice/openaiModels";
+import type { VoiceProvider } from "@shared/voice/types";
 
 /** 方法のカードに出すもの（名前・料金のバッジ・ひとこと・良いところ・気を付けるところ） */
 export interface ProviderInfo {
@@ -37,27 +38,7 @@ export const VOICE_PROVIDER_INFO: Record<VoiceProvider, ProviderInfo> = {
     free: false,
     summary: "音声を OpenAI に送って文字にします。",
     pros: ["準備は API キーだけです", "Mac に負荷をかけません"],
-    cons: ["話した長さに応じて API の料金がかかります（1 分あたり約 $0.003〜$0.006）", "音声を OpenAI に送ります"],
-  },
-};
-
-/** 音声モードの読み上げの声のカード（OpenAI の料金は gpt-4o-mini-tts の、読み上げた音声 1 分あたりの目安） */
-export const VOICE_TTS_PROVIDER_INFO: Record<VoiceTtsProvider, ProviderInfo> = {
-  system: {
-    title: "この Mac の声",
-    price: "無料",
-    free: true,
-    summary: "Mac に入っている声（Kyoko など）で読み上げます。",
-    pros: ["料金はかかりません", "文を外に送りません", "準備は要りません"],
-    cons: ["機械らしい声です"],
-  },
-  openai: {
-    title: "OpenAI の声",
-    price: "有料（使った分だけ）",
-    free: false,
-    summary: "返答の文を OpenAI に送って、自然な声で読み上げます。",
-    pros: ["人に近い、自然な声です"],
-    cons: ["読み上げた長さに応じて API の料金がかかります（1 分あたり約 $0.015）", "API キーが要ります（文字起こしと同じキー）", "返答の文を OpenAI に送ります"],
+    cons: ["話した長さに応じて API の料金がかかります（1 分あたり約 $0.0045）", "音声を OpenAI に送ります"],
   },
 };
 
@@ -70,17 +51,15 @@ export const VOICE_TTS_RATES = [
   { value: 2, label: "とても速く（2 倍）" },
 ] as const;
 
-/** OpenAI の文字起こしのモデル（料金は 1 分あたりのドル。2026 年 11 月時点の公表価格の目安） */
-export const OPENAI_MODEL_INFO: Record<OpenAiTranscribeModel, { note: string; perMinute: number; recommended: boolean }> = {
-  "gpt-4o-transcribe": { note: "いちばん正確です。", perMinute: 0.006, recommended: true },
-  "gpt-4o-mini-transcribe": { note: "半分の料金で、ふだんの指示なら十分です。", perMinute: 0.003, recommended: false },
-  "whisper-1": { note: "以前からのモデルです。", perMinute: 0.006, recommended: false },
+/** OpenAI の文字起こしのモデル（料金は 1 分あたりのドル。2026 年 12 月時点の公表価格の目安） */
+export const OPENAI_MODEL_INFO: Record<OpenAiTranscribeModel, { note: string; perMinute: number }> = {
+  "gpt-transcribe": { note: "OpenAI の文字起こしのモデルです。", perMinute: 0.0045 },
 };
 
 /** 料金の目安の文（1 分あたりと、10 分話したとき） */
-export const perMinuteText = (usd: number) => `1 分 約 $${usd.toFixed(3)}（10 分で約 $${(usd * 10).toFixed(2)}）`;
+export const perMinuteText = (usd: number) => `1 分 約 $${usd.toFixed(4)}（10 分で約 $${(usd * 10).toFixed(3)}）`;
 
-export const OPENAI_PRICE_NOTE = "料金は 2026 年 11 月時点の目安です。最新の料金は OpenAI の料金のページで確かめてください。";
+export const OPENAI_PRICE_NOTE = "料金は 2026 年 12 月時点の目安です。最新の料金は OpenAI の料金のページで確かめてください。";
 
 /** モデルの大きさ（1000MB からは GB） */
 export const formatModelSize = (mb: number) => (mb >= 1000 ? `${(mb / 1000).toFixed(1)} GB` : `${mb} MB`);

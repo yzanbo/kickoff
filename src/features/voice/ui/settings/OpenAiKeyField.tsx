@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { voiceApi } from "@/features/voice/ui/api";
 import { useAction } from "@/foundation/ui/hooks/useAction";
 import { voiceStatusStore } from "@/features/voice/ui/store";
@@ -8,9 +8,9 @@ import { ResultMessage } from "@/foundation/ui/kit/SaveActions";
 /**
  * OpenAI の API キー（音声入力）。保存したキーは二度と表示せず「保存済み」とだけ出す。
  * 入れ直せば置き換え、「消す」で消す。ほかの設定とは別に、その場で保存する。
- * label を渡せば名前を差し替える（null なら名前の行を出さない。手順の見出しが名前を兼ねるとき）
+ * VoiceOpenAiSetup の手順の見出しが名前を兼ねるため Field の label は null にする
  */
-export function OpenAiKeyField({ saved, label }: { saved: boolean | undefined; label?: ReactNode }) {
+export function OpenAiKeyField({ saved }: { saved: boolean | undefined }) {
   const [key, setKey] = useState("");
   const save = useAction<"save">();
   const store = (value: string) =>
@@ -22,7 +22,7 @@ export function OpenAiKeyField({ saved, label }: { saved: boolean | undefined; l
   return (
     <Field
       as="div"
-      label={label === undefined ? <>OpenAI の API キー {saved && <span className="badge">保存済み</span>}</> : label}
+      label={null}
       help="キーはこの Mac の Kickoff の中だけに保存し、画面には二度と表示しません。"
     >
       <div className="input-row">

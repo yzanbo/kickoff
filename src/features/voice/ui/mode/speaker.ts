@@ -1,24 +1,10 @@
-// 音声モードの読み上げ（この Mac の声 = Web Speech の speechSynthesis / OpenAI の声 = コアの /api/speech の mp3 を再生）
+// 音声モードの読み上げ（この Mac の声 = Web Speech の speechSynthesis）
 import type { AppSettings } from "@shared/foundation/contract/settings";
 import { errorMessage } from "@shared/foundation/errors";
-import { voiceApi } from "@/features/voice/ui/api";
 import { speakableText, splitSpeech } from "./speechText";
 
 /** 読み上げに使う設定 */
-export type SpeakerSettings = Pick<AppSettings, "voice_tts_provider" | "voice_tts_voice" | "voice_tts_rate" | "voice_language">;
-
-/** 読み上げる 1 区切り（OpenAI の声は、前の区切りを読んでいる間に次の音声を頼んでおく） */
-interface Chunk {
-  text: string;
-  audio?: Promise<Blob>;
-}
-
-/** OpenAI の声の音声を頼む（stop で signal を止める。やめて使わなくなったものの失敗は、知らせずに捨てる） */
-function requestAudio(text: string, signal: AbortSignal): Promise<Blob> {
-  const audio = voiceApi("POST /api/speech", { body: { text } }, { signal }).then((r) => r.blob);
-  audio.catch(() => undefined);
-  return audio;
-}
+export type SpeakerSettings = Pick<AppSettings, "voice_tts_voice" | "voice_tts_rate" | "voice_language">;
 
 /** この Mac の声の一覧（言語を決めていれば、その言語の声だけ） */
 export function systemVoices(language: string): SpeechSynthesisVoice[] {
@@ -40,13 +26,11 @@ function pickVoice(settings: SpeakerSettings): SpeechSynthesisVoice | null {
  * stop で読んでいるものも待っているものもやめる。読んでいるか（speaking）が変わったら onChange、読めなかったら onError
  */
 export class Speaker {
-  private queue: Chunk[] = [];
+  private queue: string[] = [];
   private active = false;
   /** stop のたびに進める（やめる前に始めた読み上げの続きを捨てる） */
   private generation = 0;
   private current: (() => void) | null = null;
-  /** 頼んだ OpenAI の声の音声（stop で、先に頼んだ分も取り消す） */
-  private requests = new AbortController();
 
   constructor(
     private readonly settings: () => SpeakerSettings,
@@ -62,7 +46,7 @@ export class Speaker {
   enqueue(markdown: string) {
     const chunks = splitSpeech(speakableText(markdown));
     if (chunks.length === 0) return;
-    this.queue.push(...chunks.map((text) => ({ text })));
+    this.queue.push(...chunks);
     if (!this.active) void this.run();
   }
 
@@ -70,8 +54,6 @@ export class Speaker {
   stop() {
     this.generation++;
     this.queue = [];
-    this.requests.abort();
-    this.requests = new AbortController();
     this.current?.();
     this.current = null;
     if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
@@ -88,19 +70,10 @@ export class Speaker {
     const generation = this.generation;
     this.setActive(true);
     while (this.queue.length > 0 && generation === this.generation) {
-      const chunk = this.queue.shift()!;
+      const text = this.queue.shift()!;
       const settings = this.settings();
       try {
-        if (settings.voice_tts_provider === "openai") {
-          const { signal } = this.requests;
-          chunk.audio ??= requestAudio(chunk.text, signal);
-          // 読んでいる間に次の区切りの音声を頼んでおく（区切りの間を空けない）
-          const next = this.queue[0];
-          if (next) next.audio ??= requestAudio(next.text, signal);
-          await this.playAudio(await chunk.audio, generation);
-        } else {
-          await this.playSystem(chunk.text, settings, generation);
-        }
+        await this.playSystem(text, settings, generation);
       } catch (e) {
         if (generation === this.generation) this.onError(errorMessage(e));
       }
@@ -122,25 +95,5 @@ export class Speaker {
       this.current = () => resolve();
       speechSynthesis.speak(utterance);
     });
-  }
-
-  /** OpenAI の声の音声を再生する（再生し終えた・やめたら終わる） */
-  private async playAudio(blob: Blob, generation: number): Promise<void> {
-    if (generation !== this.generation) return;
-    const url = URL.createObjectURL(blob);
-    const audio = new Audio(url);
-    try {
-      await new Promise<void>((resolve, reject) => {
-        audio.onended = () => resolve();
-        audio.onerror = () => reject(new Error("読み上げの音声を再生できませんでした"));
-        this.current = () => {
-          audio.pause();
-          resolve();
-        };
-        audio.play().catch(reject);
-      });
-    } finally {
-      URL.revokeObjectURL(url);
-    }
   }
 }

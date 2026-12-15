@@ -1352,10 +1352,6 @@
     "device": "none"
   },
   {
-    "route": "POST /api/speech",
-    "device": "none"
-  },
-  {
     "route": "POST /api/terminals",
     "device": "none"
   },

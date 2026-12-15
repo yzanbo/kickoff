@@ -440,7 +440,7 @@
 | VOI-012 | whisper の準備とモデルを入れる | voice | T:voice/routes |
 | VOI-013 | macOS の音声認識で起こす | voice | M |
 | VOI-014 | OpenAI で起こす | voice | T:voice/routes |
-| VOI-015 | 読み上げの声と速さを選ぶ | voice | M |
+| VOI-015 | 読み上げのこの Mac の声と速さを選ぶ | voice | M |
 
 ### 会議の録音（一部）
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -975,7 +975,7 @@
 | BASE-045 | コアだけ動かしてブラウザで使う | app | M |
 | BASE-046 | 開発版に製品版のデータを写す | 土台:core | T:devData |
 | BASE-047 | 開発版を Kickoff Dev として見分ける | 道具 | M |
-| BASE-048 | AI の CLI の新しい版を知らせる | 道具 | M |
+| BASE-048 | AI の CLI の新しい版・OpenAI 文字起こしモデルの停止日を知らせる | 道具 | M |
 | BASE-049 | 確かめ用のスクリプト | 道具 | M |
 | BASE-050 | テストを軽くする（Vitest・4 つのコマンド） | 道具 | M |
 | BASE-051 | 表示の重さを測るスクリプト | 道具 | M |

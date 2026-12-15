@@ -1,18 +1,23 @@
-// AI の CLI に新しい版が出ていないかを確かめる（開発のチャットと、製品版の入れ替えの最後に知らせる）。
+// AI の CLI に新しい版が出ていないか・OpenAI の文字起こしモデルの停止日が近づいていないかを確かめる（開発のチャットと、製品版の入れ替えの最後に知らせる）。
 //   Claude Code … Kickoff に同梱（Claude Agent SDK の package.json の claudeCodeVersion）。上げるのは package.json の SDK
 //   Codex       … 利用者が入れた codex（Homebrew の cask か npm。最新の版は入れ方ごとに聞く。共有の決まりは src/shared/ai/cliUpdates.ts）
 //   agy         … Gemini の Antigravity CLI。Kickoff で確かめた版（gemini/provider.ts の TESTED_VERSION）より新しい版が Homebrew の cask に出たら知らせる
+//   OpenAI      … OpenAI の文字起こしのモデルの停止日（deprecations のページを 1 日 1 回。一覧は src/shared/voice/openaiModels.ts、表の読み込みは openai-deprecations.mjs）
 //   node scripts/check-agent-updates.mjs --hook  … このリポジトリの .claude/settings.json の SessionStart から呼ぶ。
-//                                                  新しい版があれば、エージェントへの文脈（additionalContext）を出す（同じ版は 1 日 1 回まで）
-//   node scripts/check-agent-updates.mjs         … 新しい版があれば 1 行ずつ出す（npm run install-app の最後にも呼ぶ）
-// 聞くのは AI ごとに 24 時間に 1 回まで（失敗したら 1 時間あけて聞き直す）。覚えは node_modules/.cache/kickoff/<AI>-update.json。
-// 手元の版が読めない・届かないときは何も言わない。どの道でも終わりのコードは 0（チャット・入れ替えを止めない）
+//                                                  知らせることがあれば、エージェントへの文脈（additionalContext）を出す（同じ件は 1 日 1 回まで）
+//   node scripts/check-agent-updates.mjs         … 知らせることがあれば 1 行ずつ出す（npm run install-app の最後にも呼ぶ）
+// 聞くのはそれぞれ 24 時間に 1 回まで（失敗したら 1 時間あけて聞き直す）。覚えは node_modules/.cache/kickoff/<AI>-update.json と openai-deprecations.json。
+// 手元の版が読めない・届かないときは何も言わない（deprecations は、ページは取れたのに表が読めないとき知らせる）。どの道でも終わりのコードは 0（チャット・入れ替えを止めない）
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CLI_INSTALLS, cliInstallOf, cliLatestOf, compareVersions, parseCliVersion } from "../src/shared/ai/cliUpdates.ts";
+import { OPENAI_TRANSCRIBE_DEFAULT_MODEL, OPENAI_TRANSCRIBE_MODELS } from "../src/shared/voice/openaiModels.ts";
+import { deprecationHookContext, deprecationNoticeLine, needsDeprecationsFetch, OPENAI_DEPRECATIONS_URL, parseDeprecationsPage, selectDeprecationNotices, UNREADABLE_DEPRECATIONS_NOTICE } from "./openai-deprecations.mjs";
+
+const DEFAULT_OPENAI_MODELS = [...new Set([...OPENAI_TRANSCRIBE_MODELS, OPENAI_TRANSCRIBE_DEFAULT_MODEL])];
 
 const SDK = "@anthropic-ai/claude-agent-sdk";
 /** 確かめた版（TESTED_VERSION）を書いたファイル（リポジトリからの場所） */
@@ -141,10 +146,18 @@ function writeJson(file, value) {
   }
 }
 
-async function fetchJson(url) {
+async function fetchResponse(url) {
   const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS), headers: { "User-Agent": "Kickoff" } });
   if (!res.ok) throw new Error(`${url}: ${res.status}`);
-  return res.json();
+  return res;
+}
+
+async function fetchJson(url) {
+  return (await fetchResponse(url)).json();
+}
+
+async function fetchText(url) {
+  return (await fetchResponse(url)).text();
 }
 
 /** 覚えを読み、要るときだけ聞き直して覚え直す */
@@ -207,20 +220,49 @@ async function agyNotice(nodeModules, now, agyPath, tested) {
   return { agent: "agy", local: tested, latest: cache.latest, command, source: brew.label, cache, cacheFile };
 }
 
+/** OpenAI の deprecations ページを 1 日 1 回読み、読めた行をそのまま覚える。取れないときは前の行を残す */
+async function openaiDeprecationNotice(nodeModules, now, url) {
+  if (!url) return null;
+  const cacheFile = path.join(nodeModules, ".cache", "kickoff", "openai-deprecations.json");
+  let cache = readJson(cacheFile) ?? {};
+  if (needsDeprecationsFetch(cache, now, { checkEveryMs: CHECK_EVERY_MS, retryAfterFailMs: RETRY_AFTER_FAIL_MS })) {
+    try {
+      const parsed = parseDeprecationsPage(await fetchText(url));
+      cache = { ...cache, checked_at: new Date(now).toISOString(), failed_at: null, unreadable: parsed.unreadable, rows: parsed.rows };
+    } catch {
+      cache = { ...cache, failed_at: new Date(now).toISOString() };
+    }
+    writeJson(cacheFile, cache);
+  }
+  return { cache, cacheFile };
+}
+
 /**
- * 新しい版を確かめ、知らせる文（フックなら JSON、そうでなければ 1 行ずつつないだ文）を返す。知らせることがなければ null
- * @param {{ hook?: boolean, start?: string, now?: number, codexPath?: string | null, agyPath?: string | null, agyTested?: string | null }} [options]
+ * 新しい版と OpenAI 文字起こしモデルの停止日を確かめ、知らせる文（フックなら JSON、そうでなければ 1 行ずつつないだ文）を返す。知らせることがなければ null
+ * @param {{ hook?: boolean, start?: string, now?: number, codexPath?: string | null, agyPath?: string | null, agyTested?: string | null, openaiModels?: readonly string[], deprecationsUrl?: string | null }} [options]
  */
-export async function checkAgentUpdates({ hook = false, start = path.join(import.meta.dirname, ".."), now = Date.now(), codexPath = findCli("codex"), agyPath = findCli("agy"), agyTested = readAgyTestedVersion(start) } = {}) {
+export async function checkAgentUpdates({ hook = false, start = path.join(import.meta.dirname, ".."), now = Date.now(), codexPath = findCli("codex"), agyPath = findCli("agy"), agyTested = readAgyTestedVersion(start), openaiModels = DEFAULT_OPENAI_MODELS, deprecationsUrl = OPENAI_DEPRECATIONS_URL } = {}) {
   const nodeModules = findNodeModules(start);
   if (!nodeModules) return null;
-  const notices = [claudeNotice(nodeModules, now), codexNotice(nodeModules, now, codexPath), agyNotice(nodeModules, now, agyPath, agyTested)];
-  const found = (await Promise.all(notices.map((n) => n.catch(() => null)))).filter(Boolean);
-  const due = found.filter((n) => shouldNotify({ local: n.local, latest: n.latest, notified: n.cache.notified, now, hook }));
-  if (due.length === 0) return null;
-  if (!hook) return due.map((n) => noticeLine(n.agent, n.local, n.latest, n.command)).join("\n");
-  for (const n of due) writeJson(n.cacheFile, { ...n.cache, notified: { version: n.latest, at: new Date(now).toISOString() } });
-  return hookOutput(due.map((n) => hookContext(n.agent, n.local, n.latest, n.command, n.source)));
+  const cliNotices = [claudeNotice(nodeModules, now), codexNotice(nodeModules, now, codexPath), agyNotice(nodeModules, now, agyPath, agyTested)];
+  const [found, dep] = await Promise.all([
+    Promise.all(cliNotices.map((n) => n.catch(() => null))).then((list) => list.filter(Boolean)),
+    openaiDeprecationNotice(nodeModules, now, deprecationsUrl).catch(() => null),
+  ]);
+  const dueCli = found.filter((n) => shouldNotify({ local: n.local, latest: n.latest, notified: n.cache.notified, now, hook }));
+  const today = localDay(now);
+  const dueDep = dep ? selectDeprecationNotices(dep.cache, openaiModels ?? [], { today, hook, dayOf: localDay }) : [];
+  if (dueCli.length === 0 && dueDep.length === 0) return null;
+  const formatDep = (item) => (item.kind === "unreadable" ? UNREADABLE_DEPRECATIONS_NOTICE : (hook ? deprecationHookContext : deprecationNoticeLine)(item.row, today));
+  if (!hook) return [...dueCli.map((n) => noticeLine(n.agent, n.local, n.latest, n.command)), ...dueDep.map(formatDep)].join("\n");
+  const nowIso = new Date(now).toISOString();
+  for (const n of dueCli) writeJson(n.cacheFile, { ...n.cache, notified: { version: n.latest, at: nowIso } });
+  if (dueDep.length > 0) {
+    const notified = { ...(dep.cache.notified ?? {}) };
+    for (const item of dueDep) notified[item.key] = nowIso;
+    writeJson(dep.cacheFile, { ...dep.cache, notified });
+  }
+  return hookOutput([...dueCli.map((n) => hookContext(n.agent, n.local, n.latest, n.command, n.source)), ...dueDep.map(formatDep)]);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

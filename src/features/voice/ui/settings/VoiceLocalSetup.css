@@ -39,6 +39,23 @@
     padding: 10px 12px;
   }
 
+  .voice-model-button {
+    width: 100%;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .voice-model-button:not(.selected):hover {
+    --card-tone: var(--border-strong, var(--muted));
+  }
+
+  .voice-model-button.selected,
+  .voice-model-button.selected .voice-model-head {
+    cursor: default;
+  }
+
   .voice-model.selected {
     --card-tone: var(--accent);
   }
@@ -141,7 +158,6 @@
     flex-wrap: wrap;
     align-items: flex-end;
     gap: 10px;
-    margin-top: 10px;
   }
 
   .voice-speech-field {

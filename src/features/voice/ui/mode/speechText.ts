@@ -71,7 +71,7 @@ export function speakableText(markdown: string): string {
 const SENTENCE = /[^。！？!?.\n]*(?:[。！？!?]+|\.(?=\s|$)|\n|$)[」』）)"']*/g;
 
 /**
- * 読み上げる文を、一度に頼む区切りに分ける（文の終わりで切り、短い文は max 文字までつなぐ。
+ * 読み上げる文を、一度に読む区切りに分ける（文の終わりで切り、短い文は max 文字までつなぐ。
  * 1 文が max を超えるときは読点・空白で切り、なければ max 文字で切る）。最初の区切りを短くして、読み始めを早くする
  */
 export function splitSpeech(text: string, max = 200, firstMax = 60): string[] {
