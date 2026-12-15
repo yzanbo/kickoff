@@ -95,6 +95,7 @@ test("AI の open_tool_view で開く 1 件: コアが引く種類 8 つは、�
     { kind: "github_item", item_kind: "pr", number: 12 },
     { kind: "ci_run", run_id: 99 },
     { kind: "trash_item", id: "t-1" },
+    { kind: "ai_config_file", path: "~/.claude/settings.json", line: 10 },
   ];
   assert.deepEqual(aiToolViewItems.items().map((d) => d.kind).sort(), items.map((i) => i.kind).sort());
   const opened = (item: ToolViewItem | null, view = "x") => aiToolViewRecents({ kind: "tool_view", project_id: 3, worktree: "/repo/wt", view, item, lineage: [] });
@@ -109,6 +110,7 @@ test("AI の open_tool_view で開く 1 件: コアが引く種類 8 つは、�
       [["githubItem", 3, null]],
       [["ciRun", 3, null]],
       [["trashItem", 3, null]],
+      [["view", 3, null]],
     ],
   );
   // 画面だけなら画面、設定は節か欄（アプリの設定はプロジェクトなし）

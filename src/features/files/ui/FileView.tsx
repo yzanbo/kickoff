@@ -18,9 +18,9 @@ import { usePreviewMode } from "./usePreviewMode";
 import { useFileDocument } from "./useFileDocument";
 import { filesGitImpl, useBlame, useQuickDiffBase, type FileChange, type FilesGitStatus } from "./filesGit";
 import { useCodeMenu } from "./useCodeMenu";
+import { CodeEditor } from "./LazyCodeEditor";
 
-// 編集の部品（Monaco）は大きいので、ファイルの中身を初めて開いたときに読み込む。draw.io の編集画面も図をプレビューするときだけ
-const CodeEditor = lazy(() => import("./CodeEditor"));
+// draw.io の編集画面も図をプレビューするときだけ読み込む
 const DrawioEditor = lazy(() => import("@/foundation/ui/kit/drawio/DrawioEditor"));
 
 interface Props {

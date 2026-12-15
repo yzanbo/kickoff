@@ -20,3 +20,5 @@ export { useCodeMenu } from "./useCodeMenu";
 export { PathMenuItems } from "./PathMenuItems";
 /** 読むだけのファイルの中身の表（git の履歴の「ファイル全体」も使う） */
 export { ReadOnlyCode } from "./ReadOnlyCode";
+/** 編集の部品（Monaco の遅延読み込み。上の機能が読むだけ・秘密の伏せ字などを載せて使う） */
+export { CodeEditor, type CodeEditorProps, type MonacoEditorInstance, type MonacoTextModel } from "./LazyCodeEditor";

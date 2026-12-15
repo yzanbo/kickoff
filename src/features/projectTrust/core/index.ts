@@ -1,4 +1,5 @@
 // プロジェクトの信頼の機能のコアの入口（ほかの機能はここだけを読む）
+import type { TrustState } from "@shared/projectTrust/types";
 import { mcpKey } from "@shared/projectTrust/found";
 import type { CoreFeature } from "@/foundation/core/feature";
 import type { Kernel } from "@/foundation/core/kernel";
@@ -12,11 +13,20 @@ import { trustRoutes } from "./routes";
 import { trustService } from "./service";
 import { chatMcpsMemory } from "./chatMcps";
 
+export { scanWorkplace } from "./scan";
+export { parseConfig } from "./parse";
+
+/** プロジェクトの信頼のほかの機能へ出す API */
+export interface ProjectTrustApi {
+  /** プロジェクトの信頼状態（未確認は null） */
+  trustStateOf(projectId: number): TrustState | null;
+}
+
 /** プロジェクトの信頼: 表と、信頼の確かめで答えるルートと、実行の門（信頼していない・まだ聞いていないプロジェクトでは AI を始めず、/ のコマンドも作業場所の設定を読まずに聞く） */
 export function createProjectTrust(
   k: Kernel,
   deps: { projects: Pick<ProjectsApi, "param" | "store">; ai: Pick<AiApi, "provideCommandsScope">; chat: Pick<ChatApi, "chatParam" | "provideTrustGate" | "addTurnContributor" | "runner" | "onForget"> },
-): CoreFeature {
+): CoreFeature<ProjectTrustApi> {
   const publish = (event: Parameters<typeof k.bus.publish>[0]) => k.bus.publish(event);
   const store = createTrustStore(k.db, publish);
   const mcps = chatMcpsMemory(publish);
@@ -45,5 +55,9 @@ export function createProjectTrust(
   deps.chat.onForget((chatId) => mcps.forget(chatId));
   // MCP のつなぎ直しは作業中のチャットの AI に頼むだけ（結果は AI が知らせる様子で届く）
   const reconnect = (chatId: number, name: string) => deps.chat.runner.reconnectMcp(chatId, name);
-  return { name: "projectTrust", api: {}, routes: [trustRoutes({ service, reconnect, projectParam: deps.projects.param, chatParam: deps.chat.chatParam })] };
+  return {
+    name: "projectTrust",
+    api: { trustStateOf: (projectId) => store.get(projectId).trust },
+    routes: [trustRoutes({ service, reconnect, projectParam: deps.projects.param, chatParam: deps.chat.chatParam })],
+  };
 }

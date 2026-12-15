@@ -14,6 +14,7 @@ import type { ChatRunPort } from "@/features/chat/core/index";
 import type { CorePlatformParts } from "./platform";
 import type { TrashEnv } from "@/features/trash/core/index";
 import type { AiEnv } from "@/features/ai/core/index";
+import type { AiConfigEnv } from "@/features/aiConfig/core/index";
 import type { AttachmentsEnv } from "@/features/attachments/core/index";
 import type { DevicesEnv } from "@/features/devices/core/index";
 import type { MenubarSource, NotificationsEnv } from "@/features/notifications/core/index";
@@ -117,6 +118,7 @@ export interface CoreEnv {
     installCommand: boolean;
   };
   notes: { defaultDir: string };
+  aiConfig?: AiConfigEnv;
   attachments: AttachmentsEnv;
   /** OS の音声認識は platformParts.speech */
   voice: Omit<VoiceEnv, "speech">;

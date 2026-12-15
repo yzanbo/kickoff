@@ -14,6 +14,7 @@ import { diagnosticToolGroup } from "@/features/guard/core/index";
 import { moveNoteToolGroup, openNoteToolGroup, projectNoteDirToolGroup } from "@/features/notes/core/tools";
 import { writeProjectNoteToolGroup } from "@/features/notes/core/projectNoteWrite";
 import { openFileToolGroup } from "@/features/files/core/tools";
+import { openAiConfigToolGroup } from "@/features/aiConfig/core/tools";
 import { gitOpenToolGroup } from "@/features/git/core/tools";
 import { snippetToolGroup } from "@/features/snippets/core/tools";
 import { taskToolGroup } from "@/features/tasks/core/tools";
@@ -116,6 +117,7 @@ async function toolsSeenBy(send: (core: Core) => Promise<number>, options: Runne
       moveNoteToolGroup(noteTools),
       writeProjectNoteToolGroup({ ...noteTools, notes: unused("notes") }),
       openFileToolGroup({ store, publish: (e) => core.bus.publish(e) }),
+      openAiConfigToolGroup({ store, service: unused("aiConfig"), publish: (e) => core.bus.publish(e) }),
       gitOpenToolGroup({ store, publish: (e) => core.bus.publish(e) }),
       snippetToolGroup({ chatOf: (id) => store.chats.get(id), projects: () => store.projects.list(), publish: (e) => core.bus.publish(e) }),
       taskToolGroup({ store, service: unused("service"), structure: unused("structure"), edits: unused("edits"), proposals: unused("proposals"), chats: unused("chats"), views: unused("views"), turnNotes: unused("turnNotes") }),
