@@ -82,6 +82,20 @@ test("convertAgySubagentTool: call_mcp_tool・invoke_subagent・send_message・�
     convertAgySubagentTool("update_steps", '{"steps":[{"title":"Step","status":"pending"}]}', ctx),
     { name: "update_steps", input: { steps: [{ title: "Step", status: "pending" }] } },
   );
+  // compact 版 transcript.jsonl（truncated_fields: ["tool_calls"]）で二重 JSON 文字列化された Recipient を復元し、
+  // transcript_full.jsonl（truncatedToolCalls=false）の通常引用符文字列はそのまま保つ
+  assert.deepEqual(
+    convertAgySubagentTool(
+      "send_message",
+      { Recipient: '"parent-1"', Message: '"途中の切り詰め...' },
+      { ...ctx, truncatedToolCalls: true },
+    ),
+    { name: "SubagentHandback", input: { message: '"途中の切り詰め...' }, handbackMessage: '"途中の切り詰め...' },
+  );
+  assert.deepEqual(
+    convertAgySubagentTool("send_message", { Recipient: "parent-1", Message: '"quoted literal"' }, ctx),
+    { name: "SubagentHandback", input: { message: '"quoted literal"' }, handbackMessage: '"quoted literal"' },
+  );
 });
 
 test("stripGenericTimestamps と classifyGenericResult: 先頭メタ時刻の除去と状態・エラー判定を行う", () => {

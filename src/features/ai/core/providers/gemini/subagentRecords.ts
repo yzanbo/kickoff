@@ -7,9 +7,7 @@ export {
   defaultFullTranscriptPath,
   defaultTranscriptPath,
   parseAgyTranscriptModel,
-  readTranscriptModel,
   resolveTranscriptPath,
-  type ParsedAgyModel,
 } from "./subagentTranscript";
 
 /**

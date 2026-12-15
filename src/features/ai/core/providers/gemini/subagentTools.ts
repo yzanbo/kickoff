@@ -33,6 +33,24 @@ export function decodeToolArgs(raw: unknown): Record<string, unknown> {
   return asRecord(raw);
 }
 
+/** compact 版 transcript.jsonl（truncated_fields: ["tool_calls"]）で二重 JSON 文字列化された引数値を 1 段ほどく */
+function unwrapTruncatedArgs(args: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(args)) {
+    if (typeof v === "string" && v.startsWith('"') && v.endsWith('"')) {
+      try {
+        const parsed = JSON.parse(v) as unknown;
+        out[k] = typeof parsed === "string" ? parsed : v;
+        continue;
+      } catch {
+        // 途中切り詰めで閉じ引用符が壊れている文字列はそのまま残す
+      }
+    }
+    out[k] = v;
+  }
+  return out;
+}
+
 function convertEditTool(args: Record<string, unknown>): ConvertedSubagentTool {
   const targetPath = str(args.Path) ?? str(args.TargetFile) ?? str(args.file_path) ?? "";
   if (Array.isArray(args.Edits) && args.Edits.length > 0) {
@@ -69,9 +87,10 @@ function convertMcpTool(args: Record<string, unknown>, mcpServers: readonly stri
 export function convertAgySubagentTool(
   name: string,
   rawArgs: unknown,
-  ctx: { parentConvId: string; mcpServers: readonly string[] },
+  ctx: { parentConvId: string; mcpServers: readonly string[]; truncatedToolCalls?: boolean },
 ): ConvertedSubagentTool {
-  const args = decodeToolArgs(rawArgs);
+  const decoded = decodeToolArgs(rawArgs);
+  const args = ctx.truncatedToolCalls ? unwrapTruncatedArgs(decoded) : decoded;
   switch (name) {
     case "read_file":
       return toolUse.read(str(args.Path) ?? str(args.file_path) ?? str(args.path) ?? "");

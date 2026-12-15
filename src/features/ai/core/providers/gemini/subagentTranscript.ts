@@ -52,6 +52,7 @@ export interface AgyTranscriptStep {
   content?: string;
   error?: string;
   exit_code?: number;
+  truncated_fields?: string[];
   tool_calls?: AgyTranscriptToolCall[];
   input_tokens?: number;
   output_tokens?: number;
@@ -88,27 +89,6 @@ export function resolveTranscriptPath(agyDir: string, conversationId: string, lo
     if (fs.existsSync(p)) return p;
   }
   return null;
-}
-
-/** 子会話のログから最新のモデル名を読む（未生成・未記録なら null） */
-export function readTranscriptModel(transcriptPath: string): string | null {
-  if (!fs.existsSync(transcriptPath)) return null;
-  try {
-    const content = fs.readFileSync(transcriptPath, "utf8");
-    let model: string | null = null;
-    for (const line of content.split("\n")) {
-      if (!line.includes('"model"')) continue;
-      try {
-        const obj = JSON.parse(line) as { model?: unknown };
-        if (typeof obj.model === "string" && obj.model.trim() !== "") model = obj.model.trim();
-      } catch {
-        // 書き込み途中の末尾行は無視する
-      }
-    }
-    return model;
-  } catch {
-    return null;
-  }
 }
 
 function parseStepLine(line: string): AgyTranscriptStep | null {
