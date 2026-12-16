@@ -1,15 +1,10 @@
-import type { KeyboardEvent } from "react";
 import { STATE_LOOKS } from "@shared/chat/stateLooks";
-import { KeyHint, matchKeyOf, useCommandKeyProps } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
-import { consumeKey } from "@/foundation/ui/lib/keys";
-import { Field } from "@/foundation/ui/kit/Field";
 import { Notice } from "@/foundation/ui/kit/Notice";
 import { ChatLabel, ChatStateMark, useChatStates } from "@/features/chat/ui";
-import { tasksKeys } from "@/features/tasks/ui/keys";
 import { BranchNameField } from "./BranchNameField";
 import { TaskChatAiField } from "./TaskChatAiField";
-import { TaskStartCard, TaskStartFrame } from "./TaskStartFrame";
+import { TaskPromptField, TaskStartCard, TaskStartFrame } from "./TaskStartFrame";
 import { taskWorktreeLabel } from "./taskStartModel";
 import type { TaskStartState } from "./useTaskStart";
 
@@ -22,7 +17,7 @@ function TargetField({ s }: { s: TaskStartState }) {
       <fieldset className="task-start-field">
         <legend className="field-label">どのチャットで</legend>
         {s.reviewWorkplace?.unavailableReason && (
-          <Notice look="boxed" className="task-review-wp-notice" role="status">
+          <Notice look="boxed" className="task-start-notice" role="status">
             実装した作業場所を確認できません: {s.reviewWorkplace.unavailableReason}
           </Notice>
         )}
@@ -144,36 +139,18 @@ function PlaceCard({ s }: { s: TaskStartState }) {
 }
 
 /**
- * ポップオーバーの中身: ［どのチャットで］の枠（頼む先のチャット・頼むチャットの AI・頼む文（テンプレートから作った文。直せる））→［作業場所］の枠 → 下に固定した始めるボタン。
+ * ポップオーバーの中身: ［どのチャットで］の枠（頼む先のチャット・頼むチャットの AI・頼む文）→［作業場所］の枠 → 下に固定した始めるボタン。
  * 頼む文は選んだチャットに送るので同じ枠に入れ、作業場所は選んだチャットで選択肢が変わるのでその下に置く（上から順に決まり、下で選んでも上の選びが変わらない）。
- * 頼む文の欄では tasksKeys.start（既定は Enter）で始め、⇧Enter で改行する。ブランチの欄は Enter で始める（フォームを送る）。
- * 開いたら頼む文の欄にピントを置く（開いたボタンにピントが残ると、Enter でボタンが押されてポップオーバーが閉じる）。キャレットは頭のまま（長い文を頭から読めるように）
+ * ブランチの欄は Enter で始める（フォームを送る）
  */
 export function TaskStartForm({ s, onStarted }: { s: TaskStartState; onStarted: () => void }) {
   const submit = () => s.start(onStarted);
-  const onTextKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (!matchKeyOf(e, tasksKeys.start)) return;
-    consumeKey(e);
-    submit();
-  };
-  const keyProps = useCommandKeyProps(tasksKeys.start, { disabled: !s.canStart });
   return (
-    <TaskStartFrame
-      error={s.error ?? s.promptsError}
-      onSubmit={submit}
-      actions={
-        <button type="submit" className="btn btn-primary" data-size="sm" disabled={!s.canStart} {...keyProps}>
-          {s.starting ? "始めています…" : s.submitLabel}
-          <KeyHint command={tasksKeys.start} />
-        </button>
-      }
-    >
+    <TaskStartFrame submitLabel={s.starting ? "始めています…" : s.submitLabel} canSubmit={s.canStart} error={s.error ?? s.promptsError} onSubmit={submit}>
       <TaskStartCard>
         <TargetField s={s} />
         <TaskChatAiField ai={s.ai} disabled={s.noPickableTarget} />
-        <Field label="頼む文">
-          <textarea rows={7} autoFocus value={s.text} placeholder={s.loadingPrompt ? "頼み方を読んでいます…" : undefined} onChange={(e) => s.setText(e.target.value)} onKeyDown={onTextKeyDown} />
-        </Field>
+        <TaskPromptField rows={7} value={s.text} placeholder={s.loadingPrompt ? "頼み方を読んでいます…" : undefined} onChange={s.setText} onSubmit={submit} />
       </TaskStartCard>
       <PlaceCard s={s} />
     </TaskStartFrame>

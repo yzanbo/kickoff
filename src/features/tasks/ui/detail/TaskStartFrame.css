@@ -36,6 +36,11 @@
     border-top: 1px solid var(--border);
   }
 
+  /* 失敗の文（段の中の間は gap で空けるので、文の上下の余白は付けない） */
+  .task-start-error {
+    margin: 0;
+  }
+
   .task-start-actions {
     display: flex;
     justify-content: flex-end;
@@ -70,6 +75,22 @@
   .task-start-field legend {
     margin-bottom: 2px;
     padding: 0;
+  }
+
+  /* 選ぶ行と、その行に添える知らせ（選んだチャットの作業場所の知らせ。どの行の話か分かるよう、ラジオの分だけ下げる） */
+  .task-start-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .task-start-row-notice {
+    margin-left: 22px;
+  }
+
+  /* 作業場所の知らせ（実装した作業場所を確認できない・確認している・レビュー時と違う） */
+  .task-start-notice {
+    padding: 6px 8px;
   }
 
   /* 選ぶ行の文（1 行目が名前、2 行目が補足。長い名前は省く） */
