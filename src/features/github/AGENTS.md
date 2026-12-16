@@ -27,6 +27,6 @@
 - `gh api` の文字の変数は `-f`、数は `-F`（`-F` は `@` 始まりをファイルと読む）。REST の書き込みの本文は一時ファイルから（`send`）。304 は終わり値 1 なので状態の行で見分ける。
 - GitHub の項目・`ci_watch`・アーカイブを変えたら `prWatch.checkProject` で聞き直す。
 - 実行中の CI があれば `CI_PENDING_REFRESH_MS` ごと、`ci_failed` でも取り直す。失敗の知らせは `notifications/AGENTS.md`。
-- PR の状態の名前は `PR_STATE_LABELS`（gh の大文字は `prStateOf`）、チェックの状態は `CiState` 1 つ（画面で文字列を分類しない）。
+- PR の状態の名前は `PR_STATE_LABELS`（gh の大文字は `prStateOf`）、issue・PR の状態の名前と色の種類は `@shared/github/itemState` の `githubItemStateOf`（印の形だけ `GitHubStateIcon`）、チェックの状態は `CiState` 1 つ（画面で文字列を分類しない）。
 - ⌘K の番号だけの検索（`#12`）は、検索に出なければ番号で引いて先頭に足す（どちらかの種類を覚えていれば聞かない）。
 - テスト: `setup()` の `ghFake`（`routes.github`・`routes.githubMine`・`routes.ci`・`routes.palette`）・`seen`・`ciView`・`allGitHubModel`。
