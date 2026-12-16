@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { Invalid } from "@/foundation/core/errors";
-import { GitHubPartialAnswer, ghApi, partialGraphqlData } from "./ghApi";
+import { GitHubPartialAnswer, GitHubUnreachable, ghApi, partialGraphqlData } from "./ghApi";
 import { fakeGh } from "./testing/fakeGh";
 
 test("続きのページ: 答えが配列でなければ（エラーの本文など）分かる文の Invalid で止める", async () => {
@@ -24,11 +24,15 @@ test("graphql: 一部だけの答え（終了コード 1 でも本文に data �
   assert.deepEqual(partial.data, { r0: { n1: null } });
 });
 
-test("graphql: 本文のない失敗（つながらない）は、分かる文の Invalid（一部だけの答えにしない）", async () => {
+test("graphql: 本文のない失敗のうち、つながらないものは GitHubUnreachable（一部だけの答えにしない）。答えのあった失敗はただの Invalid", async () => {
   fakeGh([['"api graphql"*', "", { code: 1, stderr: "error connecting to api.github.com" }]]);
   const failed = await ghApi(null).graphql("query { x }", {}).catch((e: unknown) => e);
-  assert.ok(failed instanceof Invalid && !(failed instanceof GitHubPartialAnswer));
+  assert.ok(failed instanceof GitHubUnreachable && !(failed instanceof GitHubPartialAnswer));
   assert.match(failed.message, /^GitHub につながりませんでした/);
+
+  fakeGh([['"api graphql"*', "", { code: 1, stderr: "gh: HTTP 502: Bad Gateway (https://api.github.com/graphql)" }]]);
+  const bad = await ghApi(null).graphql("query { x }", {}).catch((e: unknown) => e);
+  assert.ok(bad instanceof Invalid && !(bad instanceof GitHubUnreachable) && !(bad instanceof GitHubPartialAnswer));
 });
 
 test("partialGraphqlData: data が物のときだけ読む（data のない失敗・null・配列・JSON でないものは null）", () => {

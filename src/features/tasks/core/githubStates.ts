@@ -2,7 +2,8 @@
 // - 覚えはメモリだけ（GitHub の中身は DB に持たない）。キーはアカウント・ホスト・リポジトリ（小文字）・番号（見えるかはアカウントで変わる）
 // - 同じ紐づけを聞いている間は、新しく聞かずにその答えを待つ（重なった問い合わせは 1 回）
 // - 待つのは waitMs まで（送るたびは 2 秒・read_task と詳細画面は 10 秒）。間に合わなければ最後に確認したものを返し、答えは裏で覚える
-// - 聞けなかった（failed）アカウント・ホストは、5 分は待たない（最後に確認したものを返す）。その間も裏で聞き直すのは 1 分に 1 回までで、聞けたら待つ形に戻す
+// - GitHub につながらなかった（failed の unreachable）アカウント・ホストは、5 分は待たない（最後に確認したものを返す）。その間も裏で聞き直すのは 1 分に 1 回までで、
+//   答えがあれば待つ形に戻す。答えのあった失敗（使用量の上限・5xx など）と、最後に答えがあったより前に聞き始めた問い合わせの失敗では、待たない側に入れない
 // - AI が「#45」とだけ渡した紐づけは、連携先のリポジトリで番号を引いて PR か Issue かを決める（resolveNumber。AI の gh が見るリポジトリは連携先とずれうるため）
 import type { GitHubItemLookup, GitHubItemSummary, GitHubNumberRef } from "@shared/github/types";
 import type { Project } from "@shared/projects/types";
@@ -14,7 +15,7 @@ import { ttlCache } from "@/foundation/core/system/ttlCache";
 export const GITHUB_WAIT_SEND_MS = 2_000;
 /** read_task と詳細画面が待つ間 */
 export const GITHUB_WAIT_READ_MS = 10_000;
-/** 聞けなかったアカウント・ホストを待たない間 */
+/** つながらなかったアカウント・ホストを待たない間 */
 const OFFLINE_MS = 5 * 60_000;
 /** 待たない間に、裏で聞き直す間隔 */
 const OFFLINE_RETRY_MS = 60_000;
@@ -66,8 +67,10 @@ export function createTaskGitHubStates(clock: Clock): TaskGitHubStatesApi {
   const kept = ttlCache<string, Kept>({ ms: KEEP_MS, max: KEEP_MAX, clock });
   /** 聞いている途中（キーごと。同じ頼みの答えを待つ） */
   const inflight = new Map<string, Promise<void>>();
-  /** 聞けなかったアカウント・ホスト（since = 最後に聞けなかった時刻・triedAt = 最後に聞いた時刻） */
+  /** つながらなかったアカウント・ホスト（since = 最後につながらなかった時刻・triedAt = 最後に聞いた時刻） */
   const offline = new Map<string, { since: number; triedAt: number }>();
+  /** GitHub が最後に答えた時刻（アカウント・ホストごと。答えのあった失敗も含む。遅れて届いた古い「つながらない」で、新しい答えを打ち消さないため） */
+  const reachedAt = new Map<string, number>();
 
   const isOffline = (hostKey: string, now: number) => {
     const o = offline.get(hostKey);
@@ -78,11 +81,14 @@ export function createTaskGitHubStates(clock: Clock): TaskGitHubStatesApi {
     return !o || now - o.since >= OFFLINE_MS || now - o.triedAt >= OFFLINE_RETRY_MS;
   };
 
-  /** 答えを覚える（ホストの全部が聞けなければ、そのアカウント・ホストを待たない側へ。1 つでも答えがあれば戻す） */
-  const remember = (account: string | null, links: readonly NumberRef[], results: readonly GitHubItemLookup[]) => {
+  /**
+   * 答えを覚える（askedAt = 聞き始めた時刻）。GitHub につながらなかった（unreachable）アカウント・ホストは待たない側へ入れ、答えがあれば（答えのあった失敗も）戻す。
+   * 聞き始めたのが最後に答えがあったより前なら入れない（時間切れまで止まっていた古い問い合わせの失敗が、そのあとの答えを打ち消さないため）
+   */
+  const remember = (account: string | null, links: readonly NumberRef[], results: readonly GitHubItemLookup[], askedAt: number) => {
     const now = clock.now();
-    const failedHosts = new Set<string>();
-    const answeredHosts = new Set<string>();
+    const unreachable = new Set<string>();
+    const reached = new Set<string>();
     links.forEach((link, i) => {
       const result = results[i];
       if (!result) return;
@@ -90,22 +96,28 @@ export function createTaskGitHubStates(clock: Clock): TaskGitHubStatesApi {
       const hostKey = hostKeyOf(account, link.host);
       if (result.status === "failed") {
         kept.set(key, { ...kept.get(key), failure: result.reason });
-        failedHosts.add(hostKey);
+        (result.unreachable ? unreachable : reached).add(hostKey);
         return;
       }
       kept.set(key, { answer: { item: result.status === "found" ? result.item : null, at: now } });
-      answeredHosts.add(hostKey);
+      reached.add(hostKey);
     });
-    for (const hostKey of failedHosts) if (!answeredHosts.has(hostKey)) offline.set(hostKey, { since: now, triedAt: now });
-    for (const hostKey of answeredHosts) offline.delete(hostKey);
+    for (const hostKey of reached) {
+      reachedAt.set(hostKey, now);
+      offline.delete(hostKey);
+    }
+    for (const hostKey of unreachable) {
+      if (!reached.has(hostKey) && askedAt >= (reachedAt.get(hostKey) ?? -Infinity)) offline.set(hostKey, { since: now, triedAt: now });
+    }
   };
 
   /** links を 1 回で聞き、終わるまでキーごとに聞いている途中にする */
   const ask = (from: TaskGitHubSource, project: Project, account: string | null, links: readonly NumberRef[]) => {
     const keys = links.map((l) => keyOf(account, l));
     const refs = links.map(({ host, repo, number }) => ({ host, repo, number }));
+    const askedAt = clock.now();
     // async の中で呼ぶので、聞く関数そのものの失敗も外に出さない（lookupItems は失敗を投げない決まり）
-    const asking = (async () => remember(account, links, await from.lookupItems(project, refs)))()
+    const asking = (async () => remember(account, links, await from.lookupItems(project, refs), askedAt))()
       .catch(() => {})
       .finally(() => {
         for (const key of keys) if (inflight.get(key) === asking) inflight.delete(key);

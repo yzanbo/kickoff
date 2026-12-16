@@ -8,7 +8,7 @@ import path from "node:path";
 import { Invalid } from "@/foundation/core/errors";
 import { GITHUB_DEFAULT_HOST, isDefaultGitHubHost } from "@shared/foundation/codeHost";
 import { CommandError } from "@/foundation/core/system/exec";
-import { GH_LOGGED_OUT, ghFailureMessage, runGh } from "./gh";
+import { GH_LOGGED_OUT, ghFailureMessage, ghUnreachable, runGh } from "./gh";
 
 /** GraphQL の変数（文字は -f でそのまま渡し、@ で始まってもファイルとして読ませない） */
 export type GraphqlVars = Record<string, string | number | boolean | null>;
@@ -61,6 +61,9 @@ export class GitHubPartialAnswer extends Invalid {
   }
 }
 
+/** GitHub につながらなかった（gh.ts の ghUnreachable。名前を引けない・断られた・応答がない・時間切れ）。Invalid なので、分けて読まない所にはこれまでどおりの失敗 */
+export class GitHubUnreachable extends Invalid {}
+
 /** 失敗した gh api graphql の標準出力から、答えた分（data）を読む（data のない失敗・JSON でなければ null。純粋な関数） */
 export function partialGraphqlData(stdout: string): Record<string, unknown> | null {
   try {
@@ -100,7 +103,8 @@ async function runGhApi(args: string[], repo: string | null, host: string, { okC
   } catch (e) {
     if (e instanceof Invalid) throw e;
     const partial = graphql && e instanceof CommandError ? partialGraphqlData(e.stdout) : null;
-    throw partial ? new GitHubPartialAnswer(ghFailureMessage(e, repo), partial) : new Invalid(ghFailureMessage(e, repo));
+    if (partial) throw new GitHubPartialAnswer(ghFailureMessage(e, repo), partial);
+    throw ghUnreachable(e) ? new GitHubUnreachable(ghFailureMessage(e, repo)) : new Invalid(ghFailureMessage(e, repo));
   }
 }
 

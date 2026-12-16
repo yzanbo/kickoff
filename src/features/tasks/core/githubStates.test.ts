@@ -31,6 +31,8 @@ const pr1 = makeTaskGitHubLink(1);
 const pr2 = makeTaskGitHubLink(2);
 const found = (n: number, patch = {}): GitHubItemLookup => ({ status: "found", item: makeGitHubItemSummary(n, patch) });
 const offline = "GitHub につながりませんでした。ネットワークを確かめてください";
+/** GitHub につながらなかった（このときだけ待たない側へ） */
+const unreachable: GitHubItemLookup = { status: "failed", reason: offline, unreachable: true };
 
 test("答えを待って返す（ないものは理由つき）。同じ紐づけを聞いている間は新しく聞かずに待ち、同じ番号の PR と Issue は 1 回で聞く", async () => {
   const { loader, states, answer } = setupStates();
@@ -80,17 +82,14 @@ test("待つのは waitMs まで: 間に合わなければ最後に確認した�
   assert.deepEqual(await r3, [{ id: 1, item: makeGitHubItemSummary(1, { state: "merged" }), problem: null }]);
 });
 
-test("聞けなければ最後に確認したものと理由。そのアカウント・ホストは 5 分待たず、裏で聞き直すのは 1 分に 1 回。聞けたら待つ形に戻す", async () => {
+test("つながらなければ最後に確認したものと理由。そのアカウント・ホストは 5 分待たず、裏で聞き直すのは 1 分に 1 回。聞けたら待つ形に戻す", async () => {
   const { clock, loader, states, answer } = setupStates();
   const r1 = states.read(project, [pr1], GITHUB_WAIT_SEND_MS);
   answer(0, [found(1)]);
   await r1;
   await clock.advance(1_000);
   const r2 = states.read(project, [pr1, pr2], GITHUB_WAIT_SEND_MS);
-  answer(1, [
-    { status: "failed", reason: offline },
-    { status: "failed", reason: offline },
-  ]);
+  answer(1, [unreachable, unreachable]);
   const stale = [
     { id: 1, item: makeGitHubItemSummary(1), problem: offline },
     { id: 2, item: null, problem: offline },
@@ -117,10 +116,10 @@ test("聞けなければ最後に確認したものと理由。そのアカウ�
   assert.deepEqual(await r5, [{ id: 1, item: makeGitHubItemSummary(1, { state: "closed" }), problem: null }]);
 });
 
-test("5 分たてば、聞けないままでも待つ形に戻す。アカウントが違えば別に聞いて覚える", async () => {
+test("5 分たてば、つながらないままでも待つ形に戻す。アカウントが違えば別に聞いて覚える", async () => {
   const { clock, loader, states, answer } = setupStates();
   const r1 = states.read(project, [pr1], GITHUB_WAIT_SEND_MS);
-  answer(0, [{ status: "failed", reason: offline }]);
+  answer(0, [unreachable]);
   assert.deepEqual(await r1, [{ id: 1, item: null, problem: offline }]);
 
   // ほかのアカウントは待たない側にならない
@@ -137,6 +136,59 @@ test("5 分たてば、聞けないままでも待つ形に戻す。アカウン
   assert.equal(loader.calls.length, 3);
   answer(2, [found(1)]);
   assert.deepEqual(await r3, [{ id: 1, item: makeGitHubItemSummary(1), problem: null }]);
+});
+
+test("答えのあった失敗（使用量の上限・5xx など）では待たない側に入れず、次も聞いて待つ。つながらなかったあとも、答えのあった失敗で待つ形に戻す", async () => {
+  const { clock, loader, states, answer } = setupStates();
+  const limited = "GitHub の使用量の上限に達したか、権限がありません。しばらくしてから取り直してください";
+  const r1 = states.read(project, [pr1], GITHUB_WAIT_SEND_MS);
+  answer(0, [{ status: "failed", reason: limited, unreachable: false }]);
+  assert.deepEqual(await r1, [{ id: 1, item: null, problem: limited }]);
+
+  // すぐ次も聞いて待つ
+  await clock.advance(1_000);
+  const r2 = states.read(project, [pr1], GITHUB_WAIT_SEND_MS);
+  assert.equal(loader.calls.length, 2);
+  answer(1, [found(1)]);
+  assert.deepEqual(await r2, [{ id: 1, item: makeGitHubItemSummary(1), problem: null }]);
+
+  // つながらなかったあと、1 分たって裏で聞き直した答えが「答えのあった失敗」なら、待つ形に戻す
+  await clock.advance(1_000);
+  const r3 = states.read(project, [pr1], GITHUB_WAIT_SEND_MS);
+  answer(2, [unreachable]);
+  await r3;
+  await clock.advance(60_000);
+  await states.read(project, [pr1], GITHUB_WAIT_SEND_MS);
+  assert.equal(loader.calls.length, 4);
+  answer(3, [{ status: "failed", reason: limited, unreachable: false }]);
+  await settle();
+  await clock.advance(1_000);
+  const r5 = states.read(project, [pr1], GITHUB_WAIT_SEND_MS);
+  assert.equal(loader.calls.length, 5);
+  answer(4, [found(1, { state: "closed" })]);
+  assert.deepEqual(await r5, [{ id: 1, item: makeGitHubItemSummary(1, { state: "closed" }), problem: null }]);
+});
+
+test("遅れて届いた古い「つながらない」（あとの答えより前に聞き始めたもの）では、待たない側に入れない", async () => {
+  const { clock, loader, states, answer } = setupStates();
+  // pr1 を聞いている途中（時間切れまで止まる）に、pr2 を聞いて答えがある
+  const slow = states.read(project, [pr1], GITHUB_WAIT_SEND_MS);
+  await clock.advance(GITHUB_WAIT_SEND_MS);
+  await slow;
+  const r2 = states.read(project, [pr2], GITHUB_WAIT_SEND_MS);
+  answer(1, [found(2)]);
+  await r2;
+  // そのあと pr1 の古い問い合わせが「つながらない」で終わっても、次は聞いて待つ
+  answer(0, [unreachable]);
+  await settle();
+  await clock.advance(1_000);
+  const r3 = states.read(project, [pr1, pr2], GITHUB_WAIT_SEND_MS);
+  assert.equal(loader.calls.length, 3);
+  answer(2, [found(1), found(2, { state: "closed" })]);
+  assert.deepEqual(await r3, [
+    { id: 1, item: makeGitHubItemSummary(1), problem: null },
+    { id: 2, item: makeGitHubItemSummary(2, { state: "closed" }), problem: null },
+  ]);
 });
 
 test("紐づけがなければ聞かない。GitHub をつないでいなければ理由と連携先なし。聞く関数が投げても投げない", async () => {
@@ -178,7 +230,7 @@ test("resolveNumber: 連携先のリポジトリで番号を引いて要約を�
 
   const r3 = states.resolveNumber(project, 9, GITHUB_WAIT_READ_MS);
   await settle();
-  answer(2, [{ status: "failed", reason: offline }]);
+  answer(2, [unreachable]);
   await assert.rejects(r3, { message: `連携先 owner/repo の #9 を GitHub に聞けませんでした（${offline}）。PR・Issue の URL を渡してください` });
 
   // 聞けなかったホストでも、頼まれた番号は聞く（待つのは waitMs まで）

@@ -4,7 +4,7 @@ import { test } from "vitest";
 import type { GitHubItemSummary, GitHubNumberRef } from "@shared/github/types";
 import { Invalid } from "@/foundation/core/errors";
 import { currentGitHubAccount } from "./account";
-import { GitHubPartialAnswer, type GitHubApi, type GraphqlVars } from "./ghApi";
+import { GitHubPartialAnswer, GitHubUnreachable, type GitHubApi, type GraphqlVars } from "./ghApi";
 import { lookupGitHubItems } from "./itemLookup";
 
 /** graphql だけ答える偽物（聞いたホスト・アカウント・変数・頼みの文を覚える） */
@@ -84,21 +84,28 @@ test("一部だけの答え: ないリポジトリ・番号は missing、ほか�
   assert.deepEqual(got, [{ status: "found", item: prSummary(1) }, { status: "missing" }, { status: "missing" }]);
 });
 
-test("聞けなければ、そのホストの分は failed と理由（ほかのホストはそのまま）。失敗は投げない。何もなければ聞かない", async () => {
+test("聞けなければ、そのホストの分は failed と理由（ほかのホストはそのまま）。つながらなかったときだけ unreachable。失敗は投げない。何もなければ聞かない", async () => {
   const offline = "GitHub につながりませんでした。ネットワークを確かめてください";
+  const limited = "GitHub の使用量の上限に達したか、権限がありません。しばらくしてから取り直してください";
   const { apiOf, asked } = fakeApis((host) => {
-    if (host === "github.com") throw new Invalid(offline);
+    if (host === "github.com") throw new GitHubUnreachable(offline);
+    if (host === "limited.ghe.com") throw new Invalid(limited);
     return { r0: { n5: pr(5) } };
   });
-  const got = await lookupGitHubItems(null, [ref("o/r", 1), ref("e/x", 5, "example.ghe.com"), ref("o/r", 2)], apiOf);
-  assert.deepEqual(got, [{ status: "failed", reason: offline }, { status: "found", item: prSummary(5) }, { status: "failed", reason: offline }]);
-  assert.deepEqual(asked.map((a) => [a.host, a.account]).sort(), [["example.ghe.com", null], ["github.com", null]]);
+  const got = await lookupGitHubItems(null, [ref("o/r", 1), ref("e/x", 5, "example.ghe.com"), ref("o/r", 2), ref("l/x", 3, "limited.ghe.com")], apiOf);
+  assert.deepEqual(got, [
+    { status: "failed", reason: offline, unreachable: true },
+    { status: "found", item: prSummary(5) },
+    { status: "failed", reason: offline, unreachable: true },
+    { status: "failed", reason: limited, unreachable: false },
+  ]);
+  assert.deepEqual(asked.map((a) => [a.host, a.account]).sort(), [["example.ghe.com", null], ["github.com", null], ["limited.ghe.com", null]]);
 
   // GitHub に聞く関数を作るところで失敗しても投げない
   const broken = () => {
     throw new Error("壊れた");
   };
-  assert.deepEqual(await lookupGitHubItems(null, [ref("o/r", 1)], broken), [{ status: "failed", reason: "壊れた" }]);
+  assert.deepEqual(await lookupGitHubItems(null, [ref("o/r", 1)], broken), [{ status: "failed", reason: "壊れた", unreachable: false }]);
 
   asked.length = 0;
   assert.deepEqual(await lookupGitHubItems(null, [], apiOf), []);

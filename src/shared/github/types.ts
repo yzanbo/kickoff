@@ -99,9 +99,10 @@ export interface GitHubItemSummary extends Pick<GitHubItem, "kind" | "number" | 
 
 /**
  * 番号で引いた結果。found = 取れた・missing = GitHub は答えたが、ない（このアカウントでは見られないものも同じ）・
- * failed = GitHub に聞けなかった（つながらない・ログインしていない・使用量の上限など。reason は分かる文）
+ * failed = GitHub に聞けなかった（つながらない・ログインしていない・使用量の上限など。reason は分かる文。
+ * unreachable = GitHub につながらなかった（名前を引けない・断られた・応答がない・時間切れ）。使う側が待たないのはこのときだけ）
  */
-export type GitHubItemLookup = { status: "found"; item: GitHubItemSummary } | { status: "missing" } | { status: "failed"; reason: string };
+export type GitHubItemLookup = { status: "found"; item: GitHubItemSummary } | { status: "missing" } | { status: "failed"; reason: string; unreachable: boolean };
 
 /** 一覧の 1 回分（cursor は続きを読む印。なければ終わり） */
 export interface GitHubItemPage {

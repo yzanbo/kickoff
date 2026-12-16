@@ -1,11 +1,12 @@
 // ほかの機能（タスクの GitHub 紐づけ）が、リポジトリと番号で PR・Issue の要約を GitHub に聞く（連携先でないリポジトリも。プロジェクトで選んだアカウントで）。
 // ホストごとに 1 回の頼みにまとめ（queries.ts の itemSummaryQuery）、ない・見られないものは一部だけの答え（GitHubPartialAnswer）の null で 1 件ずつ分ける
-// （1 件がないだけで全部を失敗にしない）。失敗は投げない（聞けなければ、そのホストの分を failed と理由にする）。中身は覚えない（覚えと待ち方は使う側）
+// （1 件がないだけで全部を失敗にしない）。失敗は投げない（聞けなければ、そのホストの分を failed と理由にし、つながらなかったかを unreachable で分ける）。
+// 中身は覚えない（覚えと待ち方は使う側）
 import { normalizeGitHubHost } from "@shared/foundation/codeHost";
 import { errorMessage } from "@shared/foundation/errors";
 import type { GitHubItemLookup, GitHubNumberRef } from "@shared/github/types";
 import { runAsGitHubAccount } from "./account";
-import { GitHubPartialAnswer, type GitHubApi } from "./ghApi";
+import { GitHubPartialAnswer, GitHubUnreachable, type GitHubApi } from "./ghApi";
 import { toItemSummary } from "./normalize";
 import { itemSummaryQuery } from "./queries";
 
@@ -65,7 +66,9 @@ export async function lookupGitHubItems(account: string | null, refs: readonly G
         const hostRefs = entries.map((e) => e.ref);
         // async の中で呼ぶので、関数を作るところの失敗も failed になる
         const ask = async () => lookupOnHost(apiOf(null, host), hostRefs);
-        const answers = await ask().catch((e: unknown) => hostRefs.map((): GitHubItemLookup => ({ status: "failed", reason: errorMessage(e) })));
+        const answers = await ask().catch((e: unknown) =>
+          hostRefs.map((): GitHubItemLookup => ({ status: "failed", reason: errorMessage(e), unreachable: e instanceof GitHubUnreachable })),
+        );
         for (const [j, { at }] of entries.entries()) results[at] = answers[j] ?? { status: "missing" };
       }),
     ),

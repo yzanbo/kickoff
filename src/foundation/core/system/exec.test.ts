@@ -29,6 +29,17 @@ test("runCommand: 標準エラーがなければ元の例外の文。コマン�
   const missing = await runCommand("kickoff-no-such-command", []).catch((e: unknown) => e);
   assert.ok(missing instanceof CommandError);
   assert.equal(missing.code, "ENOENT");
+  assert.equal(silent.timedOut, false);
+});
+
+test("runCommand: timeout を過ぎて止めたら timedOut（止める指示 AbortSignal で止めたときは付けない）", async () => {
+  const slow = await runCommand("sleep", ["5"], { timeout: 50 }).catch((e: unknown) => e);
+  assert.ok(slow instanceof CommandError);
+  assert.equal(slow.timedOut, true);
+  assert.equal(slow.code, null);
+  const aborted = await runCommand("sleep", ["5"], { signal: AbortSignal.abort() }).catch((e: unknown) => e);
+  assert.ok(aborted instanceof CommandError);
+  assert.equal(aborted.timedOut, false);
 });
 
 test("stderrOf: 例外の標準エラーの前後の空白を除く（なければ空）", () => {
