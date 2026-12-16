@@ -2,7 +2,15 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeProviderStatus } from "@shared/ai/testing";
 import type { ModelOption } from "@shared/ai/types";
-import { applySuggestedBranch, askableProvidersOf, askDefaultLabelOf, initialBranchParts, sanitizeCustomEffort, shouldApplyBranchSuggestion } from "./branchSuggestModel";
+import {
+  applySuggestedBranch,
+  askableProvidersOf,
+  askDefaultLabelOf,
+  initialBranchParts,
+  keptCustomPick,
+  sanitizeCustomEffort,
+  shouldApplyBranchSuggestion,
+} from "./branchSuggestModel";
 
 const model = (value: string, patch: Partial<ModelOption> = {}): ModelOption => ({
   value,
@@ -88,4 +96,13 @@ test("shouldApplyBranchSuggestion: 待機中に別リクエスト・手入力・
   assert.equal(shouldApplyBranchSuggestion(snap, { ...snap, prefix: "fix/" }), false);
   assert.equal(shouldApplyBranchSuggestion(snap, { ...snap, suffix: "0116-edited" }), false);
   assert.equal(shouldApplyBranchSuggestion(snap, { ...snap, settingsKey: "task/|0" }), false);
+});
+
+test("keptCustomPick: ［∨］で選んだモデル・推論の深さは、選んだときの AI の間だけ残し、AI が替わったら消えたものとして扱う", () => {
+  const pick = { provider: "claude" as const, model: "opus", effort: "high" as const };
+  assert.equal(keptCustomPick(pick, "claude"), pick);
+  // 作業するチャットの AI に合わせて［∨］の AI が Codex に替わった: Claude のモデルを Codex へ送らない
+  assert.equal(keptCustomPick(pick, "codex"), null);
+  assert.equal(keptCustomPick(pick, null), null);
+  assert.equal(keptCustomPick(null, "claude"), null);
 });

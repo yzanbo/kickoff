@@ -20,8 +20,10 @@ import {
   askableProvidersOf,
   askDefaultLabelOf,
   initialBranchParts,
+  keptCustomPick,
   sanitizeCustomEffort,
   shouldApplyBranchSuggestion,
+  type CustomModelPick,
 } from "./branchSuggestModel";
 
 export interface UseBranchSuggestInput {
@@ -59,8 +61,8 @@ export function useBranchSuggest({
 
   const [panelOpen, setPanelOpen] = useState(false);
   const [customProviderPicked, setCustomProviderPicked] = useState<ProviderId | null>(null);
-  const [customModel, setCustomModel] = useState<string | null>(null);
-  const [customEffort, setCustomEffort] = useState<EffortLevel | null>(null);
+  // ［∨］で選んだモデル・推論の深さ（選んだときの AI と組で持つ）
+  const [customPick, setCustomPick] = useState<CustomModelPick | null>(null);
   const [instruction, setInstruction] = useState("");
   const [suggesting, setSuggesting] = useState(false);
   const [suggestError, setSuggestError] = useState<string | null>(null);
@@ -75,9 +77,13 @@ export function useBranchSuggest({
   const onePushModels = useModels(onePushProvider ?? "claude");
   const onePushLabel = onePushProvider ? askDefaultLabelOf(onePushProvider, askDefaultState, onePushModels) : "";
 
+  // ［∨］の AI が替わったら（自分で選んでいない間は作業するチャットの AI に合わせて替わる）、前の AI で選んだモデル・推論の深さは消す（描く中で直す）
+  const kept = keptCustomPick(customPick, customProvider);
+  if (kept !== customPick) setCustomPick(kept);
+  const customModel = kept?.model ?? null;
   const customModelsState = useModelsState(customProvider ?? "claude");
   const customModels = customModelsState.data ?? [];
-  const effectiveCustomEffort = sanitizeCustomEffort(customEffort, customModel, customModels);
+  const effectiveCustomEffort = sanitizeCustomEffort(kept?.effort ?? null, customModel, customModels);
 
   const settingsKey = `${projectSettings.default_prefix ?? ""}|${aiCanEdit ? "1" : "0"}`;
   const requestSeqRef = useRef(0);
@@ -104,13 +110,17 @@ export function useBranchSuggest({
 
   const pickCustomProvider = (next: ProviderId) => {
     setCustomProviderPicked(next);
-    setCustomModel(null);
-    setCustomEffort(null);
+    setCustomPick(null);
   };
 
   const pickCustomModel = (next: string | null) => {
-    setCustomModel(next);
-    setCustomEffort(sanitizeCustomEffort(effectiveCustomEffort, next, customModels));
+    if (customProvider === null) return;
+    setCustomPick({ provider: customProvider, model: next, effort: sanitizeCustomEffort(effectiveCustomEffort, next, customModels) });
+  };
+
+  const setCustomEffort = (next: EffortLevel | null) => {
+    if (customProvider === null) return;
+    setCustomPick({ provider: customProvider, model: customModel, effort: next });
   };
 
   const runSuggest = (mode: "one_push" | "custom") => {

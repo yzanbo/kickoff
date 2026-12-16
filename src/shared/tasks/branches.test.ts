@@ -88,6 +88,21 @@ test("AI 提案の解決: AI編集不可は指定接頭辞を強制し、AI編�
   assert.equal(resolveTaskBranchSuggestion(116, "", { prefix: "task/", aiCanEditPrefix: true }), null);
 });
 
+test("AI 提案の解決: 前置き（「Branch name:」など）と太字・バッククォートを外して名前だけを読む（AI編集可・不可の両方）", () => {
+  const editable = { prefix: "task/" as const, aiCanEditPrefix: true };
+  const fixed = { prefix: "task/" as const, aiCanEditPrefix: false };
+  // 同じ行の前置き: 最後の「:」「：」より後ろ（「:」はブランチ名に使えない）
+  assert.deepEqual(resolveTaskBranchSuggestion(116, "Branch name: feature/add-x", editable), { prefix: "feature/", suffix: "0116-add-x", branch: "feature/0116-add-x" });
+  assert.deepEqual(resolveTaskBranchSuggestion(116, "Branch name: feature/add-x", fixed), { prefix: "task/", suffix: "0116-add-x", branch: "task/0116-add-x" });
+  // 「/」のない答えも、AI編集不可で前置きが名前に入らない（task/0116-branch-name-add-x にしない）
+  assert.deepEqual(resolveTaskBranchSuggestion(116, "Branch name: add-x", fixed), { prefix: "task/", suffix: "0116-add-x", branch: "task/0116-add-x" });
+  assert.deepEqual(resolveTaskBranchSuggestion(116, "ブランチ名：fix/add-x", editable), { prefix: "fix/", suffix: "0116-add-x", branch: "fix/0116-add-x" });
+  // 前置きだけの行は飛ばして次の行。太字とバッククォートは外す
+  assert.deepEqual(resolveTaskBranchSuggestion(116, "**Branch name:**\n\n`fix/add-x`", editable), { prefix: "fix/", suffix: "0116-add-x", branch: "fix/0116-add-x" });
+  assert.deepEqual(resolveTaskBranchSuggestion(116, "**Branch name:**\n**add-x**", fixed), { prefix: "task/", suffix: "0116-add-x", branch: "task/0116-add-x" });
+  assert.equal(resolveTaskBranchSuggestion(116, "Branch name:\n", editable), null);
+});
+
 test("ワークツリーが使っている名前なら -2・-3 を付ける", () => {
   assert.equal(unusedBranch("task/0095-chat", ["main", null]), "task/0095-chat");
   assert.equal(unusedBranch("task/0095-chat", ["task/0095-chat"]), "task/0095-chat-2");

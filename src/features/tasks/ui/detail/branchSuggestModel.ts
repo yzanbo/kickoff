@@ -11,7 +11,7 @@ export function askableProvidersOf(statuses: readonly ProviderStatus[] | undefin
   return statuses?.filter((s) => s.capabilities.includes("ask")).map((s) => s.id) ?? [];
 }
 
-/** 1 プッシュ提案時に使う実効設定の表示文（例:「Claude Code · Haiku · 低」「Codex · 読み込み中…」「Gemini · AI の既定に任せる」） */
+/** 1 プッシュ提案時に使う実効設定の表示文（例:「Claude Code · Haiku · Low」「Codex · 読み込み中…」「Gemini · AI の既定に任せる」。推論の深さはチャット欄と同じ EFFORT_LABELS） */
 export function askDefaultLabelOf(
   provider: ProviderId,
   state: { data?: ProviderAskDefault; loading: boolean; error?: string },
@@ -69,6 +69,21 @@ export function applySuggestedBranch(
     return { prefix: result.prefix, suffix: branch.slice(result.prefix.length), branch };
   }
   return { prefix: result.prefix, suffix: branch, branch };
+}
+
+/** ［∨］で選んだモデル・推論の深さと、選んだときの［∨］の AI */
+export interface CustomModelPick {
+  provider: ProviderId;
+  model: string | null;
+  effort: EffortLevel | null;
+}
+
+/**
+ * いまの［∨］の AI で残す選択（AI が替わっていれば null = 消えたものとして扱い、AI の既定に任せる）。
+ * ［∨］の AI は、自分で選んでいない間は作業するチャットの AI に合わせて替わるので、前の AI で選んだモデルの名前をほかの AI に送らない
+ */
+export function keptCustomPick(pick: CustomModelPick | null, provider: ProviderId | null): CustomModelPick | null {
+  return pick !== null && pick.provider === provider ? pick : null;
 }
 
 /** ［∨］でモデルを切り替えたとき、選択中の推論の深さがそのモデルに対応していなければ既定（null）へ戻す */

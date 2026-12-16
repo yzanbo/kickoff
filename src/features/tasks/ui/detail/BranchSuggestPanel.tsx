@@ -1,6 +1,7 @@
 import { providerCan } from "@shared/ai/providers";
 import { PROVIDER_LABELS, type EffortLevel, type ProviderId } from "@shared/settings/types";
 import { Field } from "@/foundation/ui/kit/Field";
+import { isComposing } from "@/foundation/ui/lib/keys";
 import { EFFORT_UNSET_LABEL, EffortOptions, ModelOptions } from "@/features/ai/ui";
 import { TaskBranchSettingsFields } from "@/features/tasks/ui/settings/TaskBranchSettingsFields";
 import type { BranchSuggestState } from "./useBranchSuggest";
@@ -80,7 +81,8 @@ export function BranchSuggestPanel({
             disabled={b.suggesting}
             onChange={(e) => b.setInstruction(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key !== "Enter") return;
+              // 日本語入力の変換を確定する Enter では提案しない（書きかけの指示のまま問い合わせない）
+              if (e.key !== "Enter" || isComposing(e)) return;
               e.preventDefault();
               b.suggestCustom();
             }}

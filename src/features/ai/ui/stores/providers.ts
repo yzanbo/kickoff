@@ -1,6 +1,7 @@
 // 外部 CLI（Claude などのプロバイダー・GitHub の gh）の状態と、チャット欄のモデルの一覧。
 // ログインはアプリの外で変わるので、プロバイダーと GitHub の状態は使い始めるたびに取り直す（届くまでは前の値を出す）。
-// モデルの一覧はアプリ全体で 1 回だけ取る（失敗したら、次に使うときに取り直す）
+// 1 プッシュで使うモデル・推論の深さも使い始めるたびに取り直す（コアは問い合わせのたびに一覧から選び直し、一覧を取れなかったときは空を返すので、
+// 一度の空をとっておくと、実行と違う「AI の既定に任せる」を出し続ける）。モデルの一覧はアプリ全体で 1 回だけ取る（失敗したら、次に使うときに取り直す）
 import type { ModelOption, ProviderAskDefault, ProviderStatus } from "@shared/ai/types";
 import type { GitHubStatus } from "@shared/foundation/server";
 import type { ProviderId } from "@shared/settings/types";
@@ -12,7 +13,7 @@ import { useKeyedStore, useStore } from "@/foundation/ui/store/useStore";
 export const providersStore = createStore<ProviderStatus[]>({ load: () => providersApi.providers(), maxAge: 0 });
 export const githubStore = createStore<GitHubStatus>({ load: () => providersApi.github(), maxAge: 0 });
 const modelsStore = createKeyedStore<ProviderId, ModelOption[]>({ load: (provider) => providersApi.models(provider) });
-const askDefaultStore = createKeyedStore<ProviderId, ProviderAskDefault>({ load: (provider) => providersApi.askDefault(provider) });
+const askDefaultStore = createKeyedStore<ProviderId, ProviderAskDefault>({ load: (provider) => providersApi.askDefault(provider), maxAge: 0 });
 
 export const NO_MODELS: ModelOption[] = Object.freeze([]) as unknown as ModelOption[];
 

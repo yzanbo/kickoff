@@ -103,6 +103,21 @@ function cleanPrefixSegments(rawPrefix: string): string {
 }
 
 /**
+ * AI の答えの中の名前（前置き・飾りを外した最初の行）。名前だけを返すよう頼んでも、モデルによっては前置きや飾りが付く。
+ * 太字の ** とバッククォートを外し、行の最後の「:」「：」より後ろを使う（「:」はブランチ名に使えないので、「Branch name: feature/x」の前置きだけが外れる）。
+ * 「:」で終わる前置きだけの行（「Branch name:」）は飛ばして次の行を読む
+ */
+function branchLineOf(answer: string): string {
+  for (const raw of answer.split("\n")) {
+    const line = raw.replace(/\*\*|`/g, "").trim();
+    const colon = Math.max(line.lastIndexOf(":"), line.lastIndexOf("："));
+    const name = line.slice(colon + 1).replace(/^["'「『]+|["'」』]+$/g, "").trim();
+    if (name) return name;
+  }
+  return "";
+}
+
+/**
  * AI の回答文からブランチ名・接頭辞選択・右側入力欄の値を決める。
  * aiCanEditPrefix が false のときは左端に表示中の接頭辞（または「なし」）を強制し、true のときは 8 候補一致なら左端へ反映、
  * 候補外や接頭辞なしは左端「なし」にして右欄へ接頭辞付きまたは番号付き名前を返す
@@ -112,8 +127,7 @@ export function resolveTaskBranchSuggestion(
   answer: string,
   opts: { prefix: TaskBranchPrefixChoice; aiCanEditPrefix: boolean },
 ): { branch: string; prefix: TaskBranchPrefixChoice; suffix: string } | null {
-  const firstLine = answer.split("\n").map((l) => l.trim()).find((l) => l !== "") ?? "";
-  const line = firstLine.replace(/^["'`「『]+|["'`」』]+$/g, "").trim();
+  const line = branchLineOf(answer);
   if (!line) return null;
 
   if (!opts.aiCanEditPrefix) {
