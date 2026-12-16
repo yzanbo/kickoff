@@ -14,7 +14,7 @@ const removeFailed = reportFailure("GitHub の紐づけを外せませんでし�
 
 /**
  * GitHub PR・Issue 1 件の行。1 行目は題名、2 行目は種類・リポジトリと番号・状態とブランチ（view は taskGitHubModel の githubLinkRowView）。
- * 欄が狭くて 2 行目にブランチの場所が残らなければ、ブランチだけを次の行へ送る（状態の名前と番号は切らない）。
+ * 2 行目は「種類・リポジトリ・番号」のまとまり・状態・ブランチの単位で折り返す（まとまりの中は折り返さず、狭ければリポジトリ名を省く。状態の名前と番号は切らない）。
  * 状態を取れなければ、1 行目に種類・リポジトリ・番号、2 行目に「状態を取れません」（理由は data-tip）
  */
 export function TaskGitHubLinkRow({ projectId, number, link, view, inKickoff }: { projectId: number; number: number; link: TaskGitHubLink; view: GitHubLinkRowView; inKickoff: boolean }) {
@@ -32,11 +32,11 @@ export function TaskGitHubLinkRow({ projectId, number, link, view, inKickoff }: 
       params: { projectId, number, linkId: link.id },
     }).then((d) => putTaskDetail(projectId, d), removeFailed);
   const where = (
-    <>
+    <span className="task-github-where">
       <span className="task-github-kind small">{TASK_GITHUB_LINK_KIND_LABELS[link.kind]}</span>
       <span className="task-github-repo">{link.repo}</span>
       <span className="task-github-number muted">#{link.number}</span>
-    </>
+    </span>
   );
 
   return (
