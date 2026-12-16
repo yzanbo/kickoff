@@ -12,7 +12,8 @@ import type { TaskChatAiOptionsState } from "./useTaskChatAiOptions";
 /**
  * タスク詳細の全入口で使う「頼むチャットの AI」（新しいチャットなら「新しいチャットの AI」）の欄。
  * 初めは閉じて、見出しの下にまとめ（AI · モデル · 推論の深さ［· ファストモード］）を 1 行で出し、［∨］で AI・モデル・推論の深さ・
- * 対応モデルのファストモードの欄を開く。権限モードは扱わず、表記は「推論の深さ」に統一する。
+ * 対応モデルのファストモードの欄を開く。開いている間はまとめを出さない（すぐ下の欄と同じ値が 2 回並び、ポップオーバーが長くなるため）。
+ * 権限モードは扱わず、表記は「推論の深さ」に統一する。
  * disabled（どのチャットも選べないレビュー）のときは灰色にして中の欄を押せなくするが、開いたまま閉じられなくならないよう［∨］は押せるまま
  * （［∨］を押せなくする fieldset の外に置く）
  */
@@ -29,14 +30,16 @@ export function TaskChatAiField({ ai, disabled = false }: { ai: TaskChatAiOption
         </span>
         <DetailsToggle open={ai.open} label={`${heading} の設定`} onToggle={ai.toggleOpen} />
       </div>
-      <p className="small task-chat-ai-summary">
-        {ai.summary.map((part, i) => (
-          <Fragment key={i}>
-            {i > 0 && " · "}
-            <span className={part.changed ? "task-chat-ai-changed" : undefined}>{part.text}</span>
-          </Fragment>
-        ))}
-      </p>
+      {!ai.open && (
+        <p className="small task-chat-ai-summary">
+          {ai.summary.map((part, i) => (
+            <Fragment key={i}>
+              {i > 0 && " · "}
+              <span className={part.changed ? "task-chat-ai-changed" : undefined}>{part.text}</span>
+            </Fragment>
+          ))}
+        </p>
+      )}
       {ai.showNote && <p className="small task-chat-ai-change-note">送るとこのチャットの設定も変わります（作業中なら、送信待ちから始まったとき）</p>}
       {ai.open && (
         <fieldset className="task-chat-ai-body" disabled={disabled} aria-labelledby={headingId}>

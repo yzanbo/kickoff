@@ -1,6 +1,6 @@
 /* タスクを始めるポップオーバーの AI の欄（features/tasks/detail/TaskChatAiField）: 見出しと［∨］・閉じたまとめ・開いた欄 */
 @layer feature {
-  /* AI の欄: 1 行目に見出しと右端の［∨］、2 行目にまとめ（折り返して全文を出す） */
+  /* AI の欄: 1 行目に見出しと右端の［∨］、2 行目にまとめ（閉じている間だけ。折り返して全文を出す） */
   .task-chat-ai-head {
     display: flex;
     align-items: center;
