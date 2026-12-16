@@ -37,7 +37,8 @@ export function knownGhFailure(e: unknown, repo: string | null): string | null {
   if (/Could not resolve to a Repository|HTTP 404/i.test(stderr))
     return repo ? `連携先のリポジトリ「${repo}」が見つからないか、このアカウントでは見られません` : "GitHub で見つかりませんでした";
   if (/rate limit|HTTP 403|secondary rate/i.test(stderr)) return "GitHub の使用量の上限に達したか、権限がありません。しばらくしてから取り直してください";
-  if (/timed out|ETIMEDOUT|ENOTFOUND|ECONNRESET|network/i.test(stderr)) return "GitHub につながりませんでした。ネットワークを確かめてください";
+  // 「error connecting to」は、gh が名前を引けなかった（ネットにつながっていない）ときの文
+  if (/timed out|ETIMEDOUT|ENOTFOUND|ECONNRESET|network|error connecting to/i.test(stderr)) return "GitHub につながりませんでした。ネットワークを確かめてください";
   return null;
 }
 

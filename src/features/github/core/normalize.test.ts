@@ -153,6 +153,7 @@ test("ghFailureMessage・parseIncludeOutput: よくある失敗の文と、gh ap
   assert.equal(ghFailureMessage(new Error("gh: To get started with GitHub CLI, please run:  gh auth login"), "o/r"), GH_LOGGED_OUT);
   assert.match(ghFailureMessage(new Error("Could not resolve to a Repository with the name 'o/r'."), "o/r"), /「o\/r」が見つからないか/);
   assert.match(ghFailureMessage(new Error("gh: something odd\nmore"), null), /^GitHub に聞けませんでした: something odd$/);
+  assert.match(ghFailureMessage(new Error("error connecting to api.github.com\ncheck your internet connection or https://githubstatus.com"), "o/r"), /^GitHub につながりませんでした/);
 
   const notModified = parseIncludeOutput('HTTP/2.0 304 Not Modified\r\nEtag: W/"abc"\r\n\r\n');
   assert.deepEqual(notModified, { status: 304, etag: 'W/"abc"', body: null });
