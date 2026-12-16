@@ -128,7 +128,8 @@ export function resolveTaskBranchSuggestion(
   opts: { prefix: TaskBranchPrefixChoice; aiCanEditPrefix: boolean },
 ): { branch: string; prefix: TaskBranchPrefixChoice; suffix: string } | null {
   const line = branchLineOf(answer);
-  if (!line) return null;
+  // 文になっている答え（エラー・利用上限の知らせ・説明）は名前に使わない。「.」はブランチ名に使えるので、後ろに空白が続くときだけ文の区切りとみなす
+  if (!line || /[。！？!?]|\.\s/.test(line)) return null;
 
   if (!opts.aiCanEditPrefix) {
     const tail = line.slice(line.lastIndexOf("/") + 1);

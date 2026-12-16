@@ -100,6 +100,11 @@ export interface AcpAgentSpec {
    * savedRulesProblem が見落とした規則で動いたら作業を止める。省けば見張らない（頼みを出さない作り方の CLI があるため）
    */
   unaskedExemptDirs?(env: Record<string, string | undefined>): string[];
+  /**
+   * 1 回だけ聞いた（ask）答えが、答えではなく CLI の失敗の知らせか（失敗の文を返す。答えなら null）。利用上限などを普通の答えの文で返す CLI があり、
+   * そのまま使うとチャットの名前・ブランチ名などに知らせの文が入る。確かめた決まった形だけを見分ける（省けば見分けない）
+   */
+  askFailure?(answer: string): string | null;
 }
 
 /** CLI ごとに決めるもの（ACP の決まりのほか） */

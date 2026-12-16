@@ -10,7 +10,7 @@ import { applySessionOptions } from "./turnSetup";
 import { createUnaskedWatch, unaskedToolMessage } from "./unasked";
 
 export interface AskAcpDeps extends AcpTempSessionDeps {
-  spec: Pick<AcpProviderSpec, "models" | "savedRulesProblem" | "unaskedExemptDirs">;
+  spec: Pick<AcpProviderSpec, "models" | "savedRulesProblem" | "unaskedExemptDirs" | "askFailure">;
   baseEnv: Record<string, string | undefined>;
 }
 
@@ -73,5 +73,9 @@ export async function askAcp(deps: AskAcpDeps, prompt: string, options?: AskOpti
     },
   );
   if (unasked) throw new Error(unasked);
-  return text.trim();
+  const answer = text.trim();
+  // 利用上限などの知らせは stopReason: end_turn の普通の答えの文で届くので、文の形で見分けて失敗にする（答えとして使わない）
+  const failure = deps.spec.askFailure?.(answer);
+  if (failure) throw new Error(`${deps.label} が答えられませんでした（${failure}）`);
+  return answer;
 }

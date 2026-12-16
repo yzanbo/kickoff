@@ -103,6 +103,20 @@ test("AI 提案の解決: 前置き（「Branch name:」など）と太字・バ
   assert.equal(resolveTaskBranchSuggestion(116, "Branch name:\n", editable), null);
 });
 
+test("AI 提案の解決: 文になっている答え（利用上限の知らせ・説明）は名前にしない。空白だけの答えと「.」を含む名前はいまどおり受ける", () => {
+  const editable = { prefix: "task/" as const, aiCanEditPrefix: true };
+  const fixed = { prefix: "task/" as const, aiCanEditPrefix: false };
+  const quota = "\n⚠ Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 123h20m40s.\n";
+  assert.equal(resolveTaskBranchSuggestion(1, quota, editable), null);
+  assert.equal(resolveTaskBranchSuggestion(1, quota, fixed), null);
+  assert.equal(resolveTaskBranchSuggestion(1, "Error: rate limited. Try again later", editable), null);
+  assert.equal(resolveTaskBranchSuggestion(1, "名前を決められませんでした。", fixed), null);
+  assert.equal(resolveTaskBranchSuggestion(1, "Can you tell me more?", editable), null);
+  assert.deepEqual(resolveTaskBranchSuggestion(116, "Add review target", editable), { prefix: null, suffix: "0116-add-review-target", branch: "0116-add-review-target" });
+  // 「.」の後ろに空白がなければ文の区切りとみなさない（名前の「.」はいまどおり「-」に整える）
+  assert.deepEqual(resolveTaskBranchSuggestion(116, "release/v1.2-fix", editable), { prefix: null, suffix: "release/0116-v1-2-fix", branch: "release/0116-v1-2-fix" });
+});
+
 test("ワークツリーが使っている名前なら -2・-3 を付ける", () => {
   assert.equal(unusedBranch("task/0095-chat", ["main", null]), "task/0095-chat");
   assert.equal(unusedBranch("task/0095-chat", ["task/0095-chat"]), "task/0095-chat-2");
