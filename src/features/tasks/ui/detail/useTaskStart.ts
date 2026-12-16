@@ -1,17 +1,14 @@
 import { useState } from "react";
 import type { TaskState } from "@shared/chat/chatTask";
-import { errorMessage } from "@shared/foundation/errors";
-import { unusedBranch } from "@shared/tasks/branches";
 import { promptButtonLabel, promptKindOf, renderTaskPrompt, type TaskPromptKind } from "@shared/tasks/prompts";
 import type { TaskDetail } from "@shared/tasks/types";
 import { useAction } from "@/foundation/ui/hooks/useAction";
-import { showToast } from "@/foundation/ui/kit/toast";
 import { useWorktrees } from "@/foundation/ui/workplace/worktreesStore";
 import { workplaceMoveBlock } from "@/features/workplaceMove/ui";
-import { useProjects } from "@/features/projects/ui";
+import { useIsCommonProject, useProjects } from "@/features/projects/ui";
 import { useProviders } from "@/features/ai/ui";
-import { tasksApi } from "@/features/tasks/ui/api";
 import { useTaskPrompts } from "@/features/tasks/ui/stores";
+import { reviewChatCandidatesOf, reviewNewChatWorkplaceOf, reviewTargetOf } from "./reviewTargetModel";
 import { startInChat, startInNewChat } from "./startTask";
 import {
   branchAskProviderOf,
@@ -23,10 +20,10 @@ import {
   startTaskWorktreeOf,
   startTitleOf,
   targetOf,
-  taskBranchName,
   type StartPlace,
   type StartTarget,
 } from "./taskStartModel";
+import { useBranchSuggest } from "./useBranchSuggest";
 
 /**
  * 1 件の画面のボタン（調べる・実行する・続ける・レビューを頼む）のポップオーバーの状態と、始める操作。確認待ち・完了・取消は kind が null（ボタンを出さない）。
@@ -44,68 +41,96 @@ export function useTaskStart(projectId: number, detail: TaskDetail) {
   const prompts = useTaskPrompts(projectId);
   const worktrees = useWorktrees(projectId);
   const [picked, setPicked] = useState<{ target: StartTarget | null; place: StartPlace | null }>({ target: null, place: null });
-  const [branchDraft, setBranchDraft] = useState<string | null>(null);
-  // ブランチの名前を AI に聞いている間（ボタンを待ちの形にする。ポップオーバーを閉じても答えは欄に入れる）
-  const [suggesting, setSuggesting] = useState(false);
   const { projectsById } = useProjects();
+  const common = useIsCommonProject(projectId);
   const providers = useProviders({ active: true });
   const [edited, setEdited] = useState<{ kind: TaskPromptKind; text: string } | null>(null);
   const action = useAction<"start">();
 
-  const chats = startChatsOf(detail.chats);
-  const target = targetOf(picked.target, chats);
-  const chat = target === "new" ? null : (chats.find((c) => c.id === target) ?? null);
+  const isReview = kind === "review";
+  const chats = isReview ? [] : startChatsOf(detail.chats);
+  const reviewCandidates = isReview ? reviewChatCandidatesOf(detail.chats, task.number, detail.impl_workplace, worktrees) : [];
+  const reviewWorkplace = isReview ? reviewNewChatWorkplaceOf(detail.impl_workplace, worktrees) : null;
+  const target = isReview ? reviewTargetOf(picked.target, reviewCandidates) : targetOf(picked.target, chats);
+  const chat =
+    target === "new"
+      ? null
+      : isReview
+        ? (reviewCandidates.find((c) => c.chat.id === target)?.chat ?? null)
+        : (chats.find((c) => c.id === target) ?? null);
   const busy = chat?.status === "running";
   // Git の作業場所があるか（ワークツリーの一覧が空なら、Git のないプロジェクトか共通）
   const hasGitWorkplace = (worktrees?.length ?? 0) > 0;
-  // レビュー・指摘修正を新しいチャットで頼むときは、レビュー済みまたは実行したワークツリーで動かす
-  const taskWorktree = kind === null ? null : startTaskWorktreeOf(kind, detail.reviews, detail.chats, worktrees);
+  // 指摘修正を新しいチャットで頼むときは、レビュー済みまたは実行したワークツリーで動かす
+  const taskWorktree = kind === null || isReview ? null : startTaskWorktreeOf(kind, detail.reviews, detail.chats, worktrees);
   const placeChoice = kind === null ? null : placeChoiceOf(kind, hasGitWorkplace, chat, chat ? workplaceMoveBlock(chat) : null, taskWorktree);
   const place = placeOf(picked.place, placeChoice);
   // ワークツリーが使っているブランチ（既定の名前と AI の案は、これと重ならない名前にする）
   const usedBranches = worktrees?.map((w) => w.branch) ?? [];
-  const initialBranch = taskBranchName(task.number, usedBranches);
-  const branch = branchDraft ?? initialBranch;
-  // ブランチの名前を聞く AI（頼む先のチャットの AI・新しいチャットならプロジェクトの AI。名前を聞けない AI なら null でボタンを出さない）
+  // ブランチの名前を聞く AI（頼む先のチャットの AI・新しいチャットならプロジェクトの AI）
   const askProvider = branchAskProviderOf(chat, projectsById.get(projectId)?.provider, providers.data);
+  const branch = useBranchSuggest({
+    projectId,
+    taskNumber: task.number,
+    usedBranches,
+    onePushProvider: askProvider,
+    statuses: providers.data,
+    common,
+  });
 
-  /** ブランチの名前の案を AI に 1 回だけ聞いて欄に入れる（ワークツリーが使っている名前なら -2・-3。失敗したら欄は変えずに短く知らせる） */
-  const suggestBranch = () => {
-    if (askProvider === null || suggesting) return;
-    setSuggesting(true);
-    void tasksApi("POST /api/projects/:projectId/tasks/:number/branch-name", { params: { projectId, number: task.number }, body: { provider: askProvider } })
-      .then((r) => setBranchDraft(unusedBranch(r.branch, usedBranches)))
-      .catch((e: unknown) => showToast(`ブランチの名前を AI に聞けませんでした（${errorMessage(e)}）`))
-      .finally(() => setSuggesting(false));
-  };
   const template = kind === null ? undefined : prompts.data?.find((p) => p.kind === kind)?.text;
   const text = edited !== null && edited.kind === kind ? edited.text : template === undefined ? "" : renderTaskPrompt(template, task);
-  const plan = kind === null ? null : startPlanOf(target, place, branch, text, placeChoice);
+
+  const plan =
+    kind === null
+      ? null
+      : isReview
+        ? !reviewWorkplace?.canStart || text.trim() === ""
+          ? null
+          : target === "new"
+            ? { kind: "new_chat" as const, text: text.trim(), branch: null, worktreePath: reviewWorkplace.worktreePath }
+            : chat === null
+              ? null
+              : { kind: "existing" as const, chatId: chat.id, text: text.trim(), branch: null }
+        : startPlanOf(target, place, branch.branch, text, placeChoice);
 
   /** 始める（始めたら選んだものを既定に戻して done を呼ぶ。確かめでやめたら何もしない。失敗は error に出し、開いたまま直せるようにする） */
   const start = (done: () => void) => {
     if (plan === null || action.busy !== null) return;
     setStartingState(task.state);
     setPicked({ target, place });
-    void action.run("start", async () => {
-      const started =
-        plan.kind === "new_chat"
-          ? await startInNewChat(projectId, task, plan.text, { branch: plan.branch, worktreePath: plan.worktreePath }, { hasGitWorkplace, initialBranch })
-          : chat !== null && (await startInChat(projectId, task, chat, plan.text, plan.branch));
-      if (!started) return;
-      setPicked({ target: null, place: null });
-      setBranchDraft(null);
-      setEdited(null);
-      done();
-    }).then(() => setStartingState(null));
+    void action
+      .run("start", async () => {
+        const started =
+          plan.kind === "new_chat"
+            ? await startInNewChat(
+                projectId,
+                task,
+                plan.text,
+                { branch: plan.branch, worktreePath: plan.worktreePath },
+                { hasGitWorkplace, initialBranch: branch.branch },
+                isReview ? { checkBusy: false } : {},
+              )
+            : chat !== null && (await startInChat(projectId, task, chat, plan.text, plan.branch));
+        if (!started) return;
+        setPicked({ target: null, place: null });
+        branch.reset();
+        setEdited(null);
+        done();
+      })
+      .then(() => setStartingState(null));
   };
 
   return {
+    projectId,
+    common,
     kind,
     /** ボタンの名前とポップオーバーの見出し（kind が null なら使わない） */
     label: label ?? "",
     title: startTitleOf(state, label ?? ""),
     chats,
+    reviewCandidates,
+    reviewWorkplace,
     target,
     busy,
     placeChoice,
@@ -121,11 +146,6 @@ export function useTaskStart(projectId: number, detail: TaskDetail) {
     submitLabel: startButtonLabel(busy),
     pickTarget: (next: StartTarget) => setPicked({ target: next, place: null }),
     pickPlace: (next: StartPlace) => setPicked((p) => ({ ...p, place: next })),
-    setBranch: (next: string) => setBranchDraft(next),
-    /** ブランチの名前を AI に考えてもらえるか（名前を聞けない AI なら出さない） */
-    canSuggestBranch: askProvider !== null,
-    suggestingBranch: suggesting,
-    suggestBranch,
     setText: (next: string) => {
       if (kind !== null) setEdited({ kind, text: next });
     },

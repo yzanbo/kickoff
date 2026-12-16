@@ -1,7 +1,7 @@
 // タスクのブランチの名前: 初めの名前・接頭辞の切り替え（二重接頭辞防止）・AI の案・ワークツリーと重ねない
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { aiTaskBranch, applyTaskBranchPrefix, resolveTaskBranchSuggestion, taskBranchBase, unusedBranch } from "./branches";
+import { aiTaskBranch, applyTaskBranchPrefix, resolveTaskBranchSuggestion, splitTaskBranch, taskBranchBase, unusedBranch } from "./branches";
 
 test("AI の案は task/0095- のあとに付け、案が同じ番号で始まっていれば重ねない。空なら null", () => {
   assert.equal(taskBranchBase(95), "task/0095");
@@ -17,6 +17,10 @@ test("AI の案は task/0095- のあとに付け、案が同じ番号で始ま�
 });
 
 test("接頭辞の切り替え: 8 候補↔なしでは右欄を保ち、なしの / 入り手入力から 8 候補を選ぶと先頭 …/ を置き換えて二重接頭辞を防ぐ", () => {
+  assert.deepEqual(splitTaskBranch("feature/0116-review"), { prefix: "feature/", suffix: "0116-review" });
+  assert.deepEqual(splitTaskBranch("release/0116-review"), { prefix: null, suffix: "release/0116-review" });
+  assert.deepEqual(splitTaskBranch("0116-review"), { prefix: null, suffix: "0116-review" });
+
   assert.deepEqual(applyTaskBranchPrefix("task/", "0116-review", "feature/"), {
     prefix: "feature/",
     suffix: "0116-review",

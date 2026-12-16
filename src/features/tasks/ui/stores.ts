@@ -1,5 +1,6 @@
 // タスクの一覧（プロジェクトごと）・1 件（プロジェクトと番号ごと）・確かめ（ID ごと・まだ押されていないものはプロジェクトごと）・頼み方（プロジェクトごと）の店。
 // 知らせ tasks で取り直し、操作の応答は知らせを待たずに入れる。1 件のチャットは知らせ chat で直す（入った・出たは取り直す）
+import type { TaskBranchSettings } from "@shared/tasks/branches";
 import type { TaskPrompt } from "@shared/tasks/prompts";
 import type { CandidateItem, TaskBoard, TaskDetail, TaskIndexEntry, TaskProposal } from "@shared/tasks/types";
 import { ApiError } from "@/foundation/ui/api/http";
@@ -149,3 +150,16 @@ export const useTaskPrompts = (projectId: number) => useKeyedStore(promptStore, 
 
 /** 変えた応答の頼み方を入れる（知らせを待たずに） */
 export const putTaskPrompts = (projectId: number, prompts: TaskPrompt[]): void => promptStore.set(projectId, prompts);
+
+/** プロジェクトのタスク用ブランチ名接頭辞の固定設定（SSE task_branch_settings で追従） */
+const branchSettingsStore = createKeyedStore<number, TaskBranchSettings>({
+  load: (projectId) => tasksApi("GET /api/projects/:projectId/task-branch-settings", { params: { projectId } }),
+  reduce: { task_branch_settings: (settings, e, projectId) => (e.project_id === projectId ? e.settings : settings) },
+  dropOn: { project_deleted: (e) => e.id },
+});
+
+/** プロジェクトのブランチ名接頭辞の固定設定（undefined なら読まない） */
+export const useTaskBranchSettings = (projectId: number | undefined) => useKeyedStore(branchSettingsStore, projectId);
+
+/** 保存応答のブランチ名接頭辞の固定設定を即時に反映する */
+export const putTaskBranchSettings = (projectId: number, settings: TaskBranchSettings): void => branchSettingsStore.set(projectId, settings);

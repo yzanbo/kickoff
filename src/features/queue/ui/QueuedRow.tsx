@@ -13,7 +13,7 @@ import { cx } from "@/foundation/ui/lib/cx";
 import { AttachmentPeek } from "@/features/attachments/ui";
 import { HandBackFromChip } from "@/features/childChats/ui";
 import { useQueueActions } from "./queueContext";
-import { askHandlersOf, groupActionsOf, rowActionsOf } from "./queueOps";
+import { askHandlersOf, groupActionsOf, queuedRowSendLabel, rowActionsOf, selectionCapsOf } from "./queueOps";
 import { MoveButtons } from "./QueueMoves";
 import { QueuedRowMenu } from "./QueuedRowMenu";
 
@@ -29,6 +29,7 @@ export function QueuedRow({
   index: i,
   count,
   busy,
+  held = false,
   selected,
   stopBefore,
   stopAfter,
@@ -37,6 +38,8 @@ export function QueuedRow({
   index: number;
   count: number;
   busy: boolean;
+  /** 送信直前ゲートの不一致で先頭保留中の行か */
+  held?: boolean;
   selected: boolean;
   /** この指示のすぐ前・すぐあとに一時停止があるか */
   stopBefore: boolean;
@@ -52,12 +55,11 @@ export function QueuedRow({
   const action = queueActionOf(m);
   const look = action && QUEUE_ACTION_LOOKS[action];
   const relay = relayOf(m.text);
-  // 作業中は止めずに、いまのやり取りに伝える（作業していなければ、すぐ送る）。挟む行は、作業中ならいちばん上へ移して、いまのやり取りが終わったらすぐ圧縮・消去する
-  const sendLabel = look ? (busy ? look.sendBusy : look.sendIdle) : busy ? "いま送る（作業は止めない）" : "いますぐ送る";
+  const sendLabel = queuedRowSendLabel(m, busy, look ?? null);
   return (
     <>
       <div
-        className={cx("queued-row", selected && "selected")}
+        className={cx("queued-row", selected && "selected", held && "held")}
         // 入る位置の線（動かしても変わらないところには出さない）
         {...dragAttrs(dnd.rowMark(i), { source: dnd.drag?.id === m.id || dnd.drag?.ids?.includes(m.id) })}
         onDragOver={(e) => dnd.overRow(e, i)}
@@ -108,6 +110,8 @@ export function QueuedRow({
             <AttachmentPeek attachments={m.attachments} />
             {/* 子チャットから渡した依頼（「親チャットに渡す」の送信待ち）の出どころ */}
             {m.handoff_from && <HandBackFromChip from={m.handoff_from} />}
+            {/* 送信直前ゲート付きの独立依頼（タスクレビュー依頼など） */}
+            {m.gate && <span className="queued-gate-tag tag">{m.gate.label}</span>}
             {/* サブエージェントに「あとで」伝える指示は、AI への前置きを隠して宛先のバッジと本文だけ */}
             {relay && <span className="queued-relay-tag tag">伝える → {relay.name}</span>}
             <span className="queued-text" title={relay ? relay.text : m.text}>{(relay ? relay.text : m.text) || m.attachments.map((a) => a.name).join("、")}</span>
@@ -136,6 +140,7 @@ export function QueuedRow({
           action={action}
           sendLabel={sendLabel}
           selectedCount={selectedCount}
+          selectionCaps={selectionCapsOf(q.view.messages, selection.selected)}
           stopBefore={stopBefore}
           stopAfter={stopAfter}
           actions={actions}

@@ -5,7 +5,7 @@ import type { ProviderStatus } from "@shared/ai/types";
 import type { ProviderId } from "@shared/settings/types";
 import { folderName } from "@shared/chat/workplaceBoundaries";
 import type { GitWorktree } from "@shared/foundation/workplace";
-import { taskBranchBase, unusedBranch } from "@shared/tasks/branches";
+import { taskBranchBase, unusedBranch, type TaskBranchPrefixChoice } from "@shared/tasks/branches";
 import type { TaskPromptKind } from "@shared/tasks/prompts";
 import type { TaskReview } from "@shared/tasks/reviews";
 import { byActive } from "@/features/chat/ui";
@@ -94,7 +94,8 @@ export function placeChoiceOf(
   moveBlock: string | null,
   taskWorktree: GitWorktree | null = null,
 ): PlaceChoice | null {
-  if (kind === "review" || kind === "review_fix") {
+  if (kind === "review") return null;
+  if (kind === "review_fix") {
     return chat === null && taskWorktree !== null ? { kind: "task_worktree", initial: "task_worktree", blocked: null, worktree: taskWorktree } : null;
   }
   if (kind !== "execute" || !hasGitWorkplace) return null;
@@ -109,8 +110,9 @@ export function placeOf(picked: StartPlace | null, choice: PlaceChoice | null): 
   return picked;
 }
 
-/** ブランチの初めの名前（task/0063。もうワークツリーが使っていれば task/0063-2・-3…。直せる） */
-export const taskBranchName = (number: number, usedBranches: readonly (string | null)[]): string => unusedBranch(taskBranchBase(number), usedBranches);
+/** ブランチの初めの名前（task/0063 など指定の接頭辞付き。もうワークツリーが使っていれば -2・-3…） */
+export const taskBranchName = (number: number, usedBranches: readonly (string | null)[], prefix: TaskBranchPrefixChoice = "task/"): string =>
+  unusedBranch(taskBranchBase(number, prefix), usedBranches);
 
 /**
  * ブランチの名前の案を聞く AI（チャットの名前を付けるときと同じく、動かすチャットの AI。新しいチャットならプロジェクトの AI）。

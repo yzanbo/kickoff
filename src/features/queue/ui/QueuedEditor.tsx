@@ -26,6 +26,7 @@ export function QueuedEditor({
   withGrip,
   busy,
   ready,
+  gated = false,
   text,
   attachments,
   onChange,
@@ -47,6 +48,8 @@ export function QueuedEditor({
   busy: boolean;
   /** 次に送る指示で、作業は終わり、書き直しが終わるのを待っている（保存・やめると送る。ボタンの説明に添える。案内は見出しに 1 か所だけ出す） */
   ready?: boolean;
+  /** 送信直前ゲート付きの独立行（作業中は途中差し込みしない文言にする） */
+  gated?: boolean;
   text: string;
   /** 残しておく添付（外したものは除いたもの） */
   attachments: Attachment[];
@@ -72,7 +75,7 @@ export function QueuedEditor({
   // ⌘ を押している間は、⌘Enter で使われる「保存していま送る」のボタンを光らせる
   // 開いたら文の終わりから書き始める（離れる前に書いていたら、戻ったときにピントとキャレットを戻す）
   const field = useMessageField({ value: text, onChange, onSubmit: (how) => save(how === "now"), onCancel, keys: EDITOR_KEYS, focusEnd: focusOnOpen, memoryKey: filesDraft.id });
-  const sendLabel = busy ? "保存していま送る（止めずに、いまのやり取りに足す）" : "保存していま送る";
+  const sendLabel = busy ? (gated ? "保存して終わったらすぐ送る" : "保存していま送る（止めずに、いまのやり取りに足す）") : "保存していま送る";
   // アップロードの途中は押せず、説明を待つ理由にするので、保存と送るのボタンにキーを添えない
   const uploading = files.uploading;
   const hasAttachments = attachments.length > 0 || files.files.length > 0;

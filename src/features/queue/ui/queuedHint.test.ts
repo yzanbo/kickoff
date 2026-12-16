@@ -47,3 +47,13 @@ test("送信待ちの案内: 起動したときの確かめを待っている間
   assert.equal(queuedHint(noStops, { busy: false, collapsed: true, held: true }), "決めるまで送りません");
   assert.equal(queuedHint(line0, { busy: false, collapsed: false, held: true }), "決めるまで送りません");
 });
+
+test("送信待ちの案内: 送信直前ゲートの保留理由があるときは保留理由を返し、stop ヒントにはしない", () => {
+  assert.equal(
+    queuedHint(noStops, { busy: false, collapsed: false, holdReason: "実装した作業場所と異なるため送信できません" }),
+    "保留中: 実装した作業場所と異なるため送信できません",
+  );
+  assert.equal(isStopHint(line0, { busy: false, holdReason: "実装した作業場所と異なるため送信できません" }), false);
+  // 再開確認・信頼確認中のときはそちらを優先する
+  assert.equal(queuedHint(noStops, { busy: false, collapsed: false, held: true, holdReason: "作業場所不一致" }), "決めるまで送りません");
+});

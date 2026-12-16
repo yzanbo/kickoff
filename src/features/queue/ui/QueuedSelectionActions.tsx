@@ -3,7 +3,7 @@ import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { queueKeys } from "./keys";
 import { useQueueActions } from "./queueContext";
 import { QueueHeadButton } from "./QueueHeadButton";
-import { groupActionsOf } from "./queueOps";
+import { groupActionsOf, selectionCapsOf } from "./queueOps";
 
 /**
  * 行を選んでいるときの見出しの右（ふだんの操作のまとまりと入れ替える。選ぶのをやめると戻る）。行と同じ 2 つのまとまり:
@@ -13,6 +13,7 @@ export function QueuedSelectionActions({ busy }: { busy: boolean }) {
   const q = useQueueActions();
   const { selected, clearSelection } = q.selection;
   const group = groupActionsOf(q);
+  const caps = selectionCapsOf(q.view.messages, selected);
   const n = selected.length;
   // 作業中は止めずに、いまのやり取りに伝える（Runner の tell。メインエージェントがいまの手順の切れ目で読む）
   const stopping = busy ? "（作業は止めずに、いまのやり取りに足す）" : "";
@@ -26,6 +27,7 @@ export function QueuedSelectionActions({ busy }: { busy: boolean }) {
         <QueueHeadButton
           icon={Pencil}
           label="書き直す"
+          disabled={caps.editableCount === 0}
           aria-label={`選んだ ${n} 件を書き直す`}
           title={`選んだ ${n} 件の書き直す欄をまとめて開く（1 件ずつ保存・やめるができる）`}
           onClick={group.edit}
@@ -35,8 +37,13 @@ export function QueuedSelectionActions({ busy }: { busy: boolean }) {
           <QueueHeadButton
             icon={Merge}
             label="1 つにまとめる"
+            disabled={!caps.canMerge}
             aria-label={`選んだ ${n} 件を 1 つにまとめる`}
-            title={`選んだ ${n} 件を、送らずに 1 つの指示にまとめる（列の順に空行でつなぎ、添付も合わせる。選んだうちのいちばん上の位置に残る）`}
+            title={
+              caps.canMerge
+                ? `選んだ ${n} 件を、送らずに 1 つの指示にまとめる（列の順に空行でつなぎ、添付も合わせる。選んだうちのいちばん上の位置に残る）`
+                : "レビュー依頼などを除いた通常の指示が 2 件以上必要です"
+            }
             onClick={group.merge}
           />
         )}
@@ -44,8 +51,13 @@ export function QueuedSelectionActions({ busy }: { busy: boolean }) {
           icon={SendHorizontal}
           label="まとめて送る"
           tone="primary"
+          disabled={!caps.canSendTogether}
           aria-label={`選んだ ${n} 件をまとめて送る`}
-          title={`選んだ ${n} 件を 1 つにまとめて、すぐ送る${stopping}`}
+          title={
+            caps.canSendTogether
+              ? `選んだ ${n} 件を 1 つにまとめて、すぐ送る${stopping}`
+              : "レビュー依頼などを除いた通常の指示を選んでください（2 件以上）"
+          }
           onClick={group.sendTogether}
         />
         <QueueHeadButton

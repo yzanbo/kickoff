@@ -38,6 +38,12 @@ export function joinTaskBranch(prefix: TaskBranchPrefixChoice, suffix: string): 
   return prefix === null ? suffix : `${prefix}${suffix}`;
 }
 
+/** ブランチ名全体から 8 候補の接頭辞と後ろの名前に分ける（候補と一致しなければ prefix は null） */
+export function splitTaskBranch(full: string): { prefix: TaskBranchPrefixChoice; suffix: string } {
+  const prefix = TASK_BRANCH_PREFIXES.find((p) => full.startsWith(p)) ?? null;
+  return prefix === null ? { prefix: null, suffix: full } : { prefix, suffix: full.slice(prefix.length) };
+}
+
 /** 接頭辞を変更し、「なし」でスラッシュ入り手入力があった状態から 8 候補を選ぶときは先頭 `…/` を置換して二重接頭辞を防ぐ */
 export function applyTaskBranchPrefix(
   currentPrefix: TaskBranchPrefixChoice,

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 import { makeChat } from "@shared/chat/testing";
 import { makeTaskDetail, makeTaskSummary } from "@shared/tasks/testing";
-import { fixInExistingChat, startInChat, type FixChatEffects } from "./startTask";
+import { fixInExistingChat, startInChat, startInNewChat, type FixChatEffects } from "./startTask";
 
 test("fixInExistingChat: fix-chat 成功後にのみ画面状態を更新し、queued のとき送信待ちを通知する", async () => {
   const calls: string[] = [];
@@ -129,4 +129,67 @@ test("startInChat: moveChatWorkplace 後にチャット詳細を再取得して�
   assert.equal(calls[2]?.url, "/api/chats/15/messages");
   assert.deepEqual(applied, ["running"]);
   assert.deepEqual(opened, [15]);
+});
+
+test("startInChat: review_waiting・reviewing は PATCH や /messages を使わず review-chat のみを呼び queued で通知する", async () => {
+  const calls: { method?: string; url: string; body?: unknown }[] = [];
+  const nextDetail = makeTaskDetail(12, { task: makeTaskSummary(12, { state: "review_waiting" }) });
+  const chat = makeChat(9);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ method: init?.method, url, body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined });
+      return Response.json({ result: "queued", chat, detail: nextDetail });
+    }),
+  );
+
+  const notified: number[] = [];
+  const ok = await startInChat(1, makeTaskSummary(12, { state: "review_waiting" }), chat, "レビューしてください", null, {
+    effects: {
+      applyDetail: () => undefined,
+      showChat: () => undefined,
+      notifyQueued: (c) => notified.push(c.id),
+    },
+  });
+  assert.equal(ok, true);
+  assert.deepEqual(calls, [{ method: "POST", url: "/api/projects/1/tasks/12/review-chat", body: { chat_id: 9, text: "レビューしてください" } }]);
+  assert.deepEqual(notified, [9]);
+});
+
+test("startInNewChat: checkBusy が false なら本体かつ Git 作業場所ありでも作業中確認を出さず new-chat を呼ぶ", async () => {
+  const calls: { url: string; body: unknown }[] = [];
+  const chat = makeChat(21);
+  const detail = makeTaskDetail(12, { task: makeTaskSummary(12, { state: "reviewing" }) });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url, body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined });
+      return Response.json({ chat, detail });
+    }),
+  );
+
+  let busyChecked = false;
+  const ok = await startInNewChat(
+    1,
+    makeTaskSummary(12, { state: "review_waiting" }),
+    "本体でレビュー",
+    { branch: null, worktreePath: null },
+    { hasGitWorkplace: true, initialBranch: "task/0012" },
+    {
+      checkBusy: false,
+      effects: {
+        checkBusy: async () => {
+          busyChecked = true;
+          return null;
+        },
+        applyDetail: () => undefined,
+        invalidateWorktrees: () => undefined,
+        registerChat: () => undefined,
+        showChat: () => undefined,
+      },
+    },
+  );
+  assert.equal(ok, true);
+  assert.equal(busyChecked, false);
+  assert.deepEqual(calls, [{ url: "/api/projects/1/tasks/12/new-chat", body: { text: "本体でレビュー" } }]);
 });
