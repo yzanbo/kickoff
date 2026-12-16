@@ -2,7 +2,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import type { SandboxPlan } from "@/features/ai/core/providers/types";
-import { toModelOptions } from "./catalog";
+import { askLightDefault, copilotAskEffort, toModelOptions } from "./catalog";
 import { byokProvider, copilotSandbox, runtimeEnv } from "./config";
 import { toolAsKickoff } from "./events";
 
@@ -52,4 +52,25 @@ test("モデルの一覧: 組織の決まりで切られたものは除き、深
     { id: "b", name: "B", capabilities: caps, policy: { state: "disabled", terms: "" } },
   ]);
   assert.deepEqual(options, [{ value: "a", label: "A", description: "プレミアムリクエスト ×1", efforts: ["low", "high"], supports_auto_mode: true, supports_fast_mode: false }]);
+});
+
+test("1 回問い合わせ（askDefault / copilotAskEffort）: billing.multiplier 最小と capabilities.supports.reasoningEffort に従って決める", () => {
+  const model = (id: string, name: string, multiplier: number, reasoningEffort: boolean, supportedReasoningEfforts?: string[]) => ({
+    id,
+    name,
+    capabilities: { supports: { vision: false, reasoningEffort }, limits: { max_context_window_tokens: 1 } },
+    billing: { multiplier },
+    ...(supportedReasoningEfforts ? { supportedReasoningEfforts } : {}),
+  });
+  const cheapWithEffort = model("gpt-mini", "GPT Mini", 0, true, ["low", "medium", "high"]);
+  const cheapNoEffort = model("gpt-free", "GPT Free", 0, false, ["low"]);
+  const costly = model("claude-opus", "Opus", 3, true, ["medium", "high"]);
+
+  assert.deepEqual(askLightDefault([costly, cheapWithEffort]), { model: "gpt-mini", model_label: "GPT Mini", effort: "low" });
+  assert.deepEqual(askLightDefault([costly, cheapNoEffort]), { model: "gpt-free", model_label: "GPT Free", effort: null });
+  assert.deepEqual(askLightDefault([]), { model: null, model_label: null, effort: null });
+
+  assert.equal(copilotAskEffort(cheapNoEffort, "low"), null);
+  assert.equal(copilotAskEffort(costly, "low"), "medium");
+  assert.equal(copilotAskEffort(cheapWithEffort, null), null);
 });

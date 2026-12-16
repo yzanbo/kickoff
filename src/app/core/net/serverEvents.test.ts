@@ -34,6 +34,7 @@ const SSE_TYPES = {
   notes: true,
   tasks: true,
   task_prompts: true,
+  task_branch_settings: true,
   worktrees_changed: true,
   worktree_prs: true,
   worktree_cleanup: true,

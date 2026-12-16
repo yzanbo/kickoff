@@ -5,7 +5,7 @@ import type { ProviderTurnParams } from "@/features/ai/core/providers/types";
 import { turnParams } from "@/features/ai/core/providers/testing/contract";
 import { appServerLaunch, codexEffort, codexFilesystem, codexPermissions as permissionsNamed, forkConfig, mcpServerOverrides, newCodexProfileName, permissionsActive, threadOverrides as overridesNamed, turnInput, CODEX_MCP_TOOL_TIMEOUT_S } from "./config";
 import { changeAsTool, diffEdits } from "./items";
-import { askModelOf, creditsNoteOf, toModelOptions } from "./catalog";
+import { askLightDefault, askModelOf, codexAskEffort, creditsNoteOf, toModelOptions } from "./catalog";
 import { turnResult } from "./turn";
 import type { CodexModel } from "./protocol";
 
@@ -279,6 +279,31 @@ test("モデル: 隠すものを除き、深さは Kickoff の段階だけ。1 �
   // mini がなければ、説明が速い・安いと言うモデル（gpt-6-luna の形）
   const noMini = [model({ model: "gpt-6.1-sol", isDefault: true, description: "Latest workhorse model." }), model({ model: "gpt-6-luna", description: "Fast and affordable model for easier tasks." })];
   assert.deepEqual(askModelOf(noMini, "light"), { model: "gpt-6-luna", effort: "low" });
+});
+
+test("1 回問い合わせ（askDefault / codexAskEffort）: 一覧の軽量モデル・表示名・低深さを解決し、深さ一覧が空なら null を返す", () => {
+  const mk = (modelName: string, displayName: string, efforts: string[], extra: Record<string, unknown> = {}) => ({
+    id: modelName,
+    model: modelName,
+    displayName,
+    description: "",
+    hidden: false,
+    isDefault: false,
+    defaultReasoningEffort: "medium",
+    supportedReasoningEfforts: efforts.map((reasoningEffort) => ({ reasoningEffort, description: "" })),
+    ...extra,
+  });
+  const models = [
+    mk("gpt-big", "GPT Big", ["low", "medium", "high"], { isDefault: true }),
+    mk("gpt-mini", "GPT Mini", ["medium", "high"]),
+  ];
+  assert.deepEqual(askLightDefault(models), { model: "gpt-mini", model_label: "GPT Mini", effort: "medium" });
+  assert.deepEqual(askLightDefault([mk("gpt-no-efforts", "No Effort", [])]), { model: "gpt-no-efforts", model_label: "No Effort", effort: null });
+  assert.deepEqual(askLightDefault([]), { model: null, model_label: null, effort: null });
+
+  assert.equal(codexAskEffort(models[0], "high"), "high");
+  assert.equal(codexAskEffort(mk("gpt-no-efforts", "No Effort", []), "low"), null);
+  assert.equal(codexAskEffort(models[0], null), null);
 });
 
 test("実行中の使用枠の知らせのクレジット: 書いていない項目は null。クレジットも枠もなければ何も知らせない", () => {

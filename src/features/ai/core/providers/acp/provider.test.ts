@@ -307,3 +307,62 @@ test("ACP: Lazy MCP の show_visual の呼び出しと結果から、説明付�
   assert.equal(rec.approvals.length, 0);
   assert.deepEqual([...collectAgentVisuals(rec.events).values()], [{ id, ...visual, shownBy: call.toolCallId, updatedBy: [] }]);
 });
+
+test("1 回だけ聞く（askDefault / モデル・深さ指定）: 1 プッシュ既定は AI お任せ、Gemini（models あり）だけ session/set_config_option で指定を反映し Cursor は既定のまま聞く", async () => {
+  const geminiAgent = fakeAcpAgent();
+  const modelCfg = {
+    id: "model",
+    name: "Model",
+    category: "model",
+    type: "select",
+    currentValue: "gemini-2.5-flash",
+    options: [{ value: "gemini-2.5-flash", name: "Flash" }, { value: "gemini-2.5-pro", name: "Pro" }],
+  };
+  const thoughtCfg = {
+    id: "thought_level",
+    name: "Thought",
+    category: "thought_level",
+    type: "select",
+    currentValue: "medium",
+    options: [{ value: "low", name: "Low" }, { value: "medium", name: "Medium" }, { value: "high", name: "High" }],
+  };
+  geminiAgent.handle("session/new", () => ({
+    sessionId: "ses-1",
+    modes: { currentModeId: "default", availableModes: [{ id: "default", name: "Default" }] },
+    configOptions: [modelCfg, thoughtCfg],
+  }));
+  geminiAgent.handle("session/set_config_option", (p) => {
+    const req = p as { configId: string; value: string };
+    return {
+      configOptions: [
+        req.configId === "model" ? { ...modelCfg, currentValue: req.value } : { ...modelCfg, currentValue: "gemini-2.5-pro" },
+        req.configId === "thought_level" ? { ...thoughtCfg, currentValue: req.value } : thoughtCfg,
+      ],
+    };
+  });
+  const gemini = geminiProvider({ spawn: geminiAgent.spawn });
+  assert.deepEqual(await gemini.askDefault(), { model: null, model_label: null, effort: null });
+
+  onPrompt(geminiAgent, async (s) => {
+    update(s, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "pro-answer" } });
+    await tick();
+  });
+  const gemText = await gemini.ask("質問", { modelId: "gemini-2.5-pro", effort: "high" });
+  assert.equal(gemText, "pro-answer");
+  const configCalls = geminiAgent.requests.filter((r) => r.method === "session/set_config_option").map((r) => r.params);
+  assert.deepEqual(configCalls, [
+    { sessionId: "ses-1", configId: "model", value: "gemini-2.5-pro" },
+    { sessionId: "ses-1", configId: "thought_level", value: "high" },
+  ]);
+
+  const cursorAgent = fakeAcpAgent();
+  const cursor = cursorProvider({ spawn: cursorAgent.spawn });
+  assert.deepEqual(await cursor.askDefault(), { model: null, model_label: null, effort: null });
+  onPrompt(cursorAgent, async (s) => {
+    update(s, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "cursor-default" } });
+    await tick();
+  });
+  const curText = await cursor.ask("質問", { modelId: "ignored-model", effort: "high" });
+  assert.equal(curText, "cursor-default");
+  assert.equal(cursorAgent.requests.filter((r) => r.method === "session/set_config_option").length, 0);
+});

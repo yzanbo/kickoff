@@ -4,7 +4,8 @@ import type { Actor } from "@shared/foundation/actors";
 import type { SendResult, TellResult } from "@shared/chat/send";
 import type { Chat, ChatOptionsPatch } from "@shared/chat/types";
 import type { TaskState } from "@shared/chat/chatTask";
-import type { ProviderId } from "@shared/settings/types";
+import type { EffortLevel, ProviderId } from "@shared/settings/types";
+import type { TaskBranchPrefixChoice } from "./branches";
 import type { TaskGitHubLink, TaskGitHubLinkKind } from "./githubLinks";
 import type { FindingStatus, ReviewWorkplace, TaskReview, TaskReviewFinding } from "./reviews";
 import type { StepKind } from "./steps";
@@ -366,14 +367,26 @@ export interface NewTaskChatBody {
   fix_finding_ids?: number[];
 }
 
-/** ブランチの名前の案を聞く AI（頼む先のチャットの AI。新しいチャットならプロジェクトの AI。チャットの名前を付ける AI と同じ決め方） */
+/** ブランチの名前の案を聞く入力（1 プッシュ時は provider のみ、［∨］で詳細指定時は model / effort / instruction / 接頭辞設定も渡す） */
 export interface TaskBranchNameBody {
   provider: ProviderId;
+  /** 指定モデル ID（省略時は 1 プッシュ軽量既定、null は AI 既定モデルに任せる） */
+  model?: string | null;
+  /** 指定推論の深さ（省略時は 1 プッシュ既定、null は指定しない） */
+  effort?: EffortLevel | null;
+  /** 左端で選択中の接頭辞（「なし」= null、省略時はプロジェクト保存値） */
+  prefix?: TaskBranchPrefixChoice;
+  /** AI が接頭辞を提案・変更してよいか（省略時はプロジェクト保存値） */
+  ai_can_edit_prefix?: boolean;
+  /** 補足指示（今回の提案のみに使う） */
+  instruction?: string;
 }
 
-/** AI が考えたブランチの名前の案（task/0095-<英語の短い名前>。ワークツリーと重ならないようにするのは画面） */
+/** AI が考えたブランチの名前の案（枝名全体と左端接頭辞・右欄入力値をそろえて返す） */
 export interface TaskBranchNameResult {
   branch: string;
+  prefix: TaskBranchPrefixChoice;
+  suffix: string;
 }
 
 /** 確認待ちから既存チャットでレビュー指摘の修正を始める入力 */

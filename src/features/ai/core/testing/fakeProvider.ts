@@ -1,5 +1,6 @@
-import type { AgentProvider, CommandsScope, ProjectMcpRef, ProviderCallbacks, ProviderTurnParams, ProviderTurnResult, SessionFileInfo, SessionStore, SubagentLogItem, ToolGate } from "@/features/ai/core/providers/types";
-import type { ProviderCliStatus, SlashCommandOption, EffortDefault, ModelOption } from "@shared/ai/types";
+import type { AgentProvider, AskOptions, CommandsScope, ProjectMcpRef, ProviderCallbacks, ProviderTurnParams, ProviderTurnResult, SessionFileInfo, SessionStore, SubagentLogItem, ToolGate } from "@/features/ai/core/providers/types";
+import type { ProviderCliStatus, SlashCommandOption, EffortDefault, ModelOption, ProviderAskDefault } from "@shared/ai/types";
+import type { EffortLevel } from "@shared/settings/types";
 import type { ApiRetryInfo, BackgroundState, TodoUpdate } from "@shared/ai/turnEvents";
 import type { McpServerStatus } from "@shared/ai/mcpStatus";
 import { claudeEffortDefault } from "@/features/ai/core/providers/claude/effortDefault";
@@ -231,16 +232,22 @@ export class FakeProvider extends FakeProviderBase {
    * 1 回だけ聞いた文とモデル（順に）。返すのは askReply（関数なら聞いた文から作る。なければ「答え: 」＋ 文の最後の行）。
    * チャットの名前の頼み（askTitle）には答えず（偽物は名前を付けない）、要約の頼み（askSummary）は summarized に分けて覚える
    */
-  asked: { prompt: string; model: string | undefined }[] = [];
+  asked: { prompt: string; model: string | undefined; modelId?: string | null; effort?: EffortLevel | null }[] = [];
   askReply: string | ((prompt: string) => string) | null = null;
-  async ask(prompt: string, options?: { model?: string }) {
+  askDefault?: () => Promise<ProviderAskDefault>;
+  async ask(prompt: string, options?: AskOptions) {
     if (prompt.startsWith(titlePrompt(""))) throw new Error("偽のプロバイダーは名前を付けません");
     if (prompt.startsWith(summarizePrompt(""))) {
       const text = prompt.slice(summarizePrompt("").length);
       this.summarized.push(text);
       return `要約: ${text.slice(0, 10)}`;
     }
-    this.asked.push({ prompt, model: options?.model });
+    this.asked.push({
+      prompt,
+      model: options?.model,
+      ...(options?.modelId !== undefined ? { modelId: options.modelId } : {}),
+      ...(options?.effort !== undefined ? { effort: options.effort } : {}),
+    });
     if (typeof this.askReply === "function") return this.askReply(prompt);
     return this.askReply ?? `答え: ${prompt.split("\n").at(-1)}`;
   }

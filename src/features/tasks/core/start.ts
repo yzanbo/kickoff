@@ -1,24 +1,23 @@
 // 1 件の画面のボタン（調べる・実行する・続ける・レビューを頼む）で頼む: 頼み方（表 task_prompts。変えていない種類は既定の文）と、新しいチャットで始める・
 // 新しいワークツリーのブランチの名前の案を AI に聞く。いまあるチャットに頼むときは、画面が状態を変えてからチャットの送る API で送る（ここは通らない）
-import fs from "node:fs/promises";
-import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import type { BusEvent } from "@shared/foundation/contract";
 import { TASK_STATE_LABELS } from "@shared/chat/chatTask";
 import type { SendResult } from "@shared/chat/send";
 import type { Chat, QueueGateMeta } from "@shared/chat/types";
+import { isCommonProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
 import type { ProviderId } from "@shared/settings/types";
-import { aiTaskBranch } from "@shared/tasks/branches";
-import { reviewFileNumber, taskNameOf } from "@shared/tasks/names";
+import type { TaskBranchSettings } from "@shared/tasks/branches";
 import { startMoveOf } from "@shared/tasks/flow";
 import { promptKindOf, taskPromptsOf, type TaskPrompt, type TaskPromptKind } from "@shared/tasks/prompts";
-import type { FixTaskChatBody, FixTaskChatResult, NewTaskChatBody, NewTaskChatResult, ReviewTaskChatBody, ReviewTaskChatResult, TaskBranchNameResult, TaskChatOptionsPatch } from "@shared/tasks/types";
+import type { FixTaskChatBody, FixTaskChatResult, NewTaskChatBody, NewTaskChatResult, ReviewTaskChatBody, ReviewTaskChatResult, TaskBranchNameBody, TaskBranchNameResult, TaskChatOptionsPatch } from "@shared/tasks/types";
 import { workplaceOfChat } from "@shared/tasks/workplace";
-import { asInvalid, Conflict, Invalid, NotFound } from "@/foundation/core/errors";
+import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import type { Log } from "@/foundation/core/kernel";
-import { askBranchSlug, canAsk, type AgentProvider } from "@/features/ai/core/index";
+import type { AgentProvider } from "@/features/ai/core/index";
 import type { StartNewChat } from "@/features/chat/core/index";
+import { suggestTaskBranch } from "./branchSuggest";
 import type { TaskChats } from "./chats";
 import { createTaskPromptStore } from "./db/prompts";
 import type { TaskEdits } from "./edits";
@@ -30,6 +29,7 @@ export interface TaskStartDeps {
   log: Log;
   publish(event: BusEvent): void;
   service: Pick<TaskService, "require" | "detail" | "folderPathOf">;
+  branchSettings: Pick<TaskService["branchSettings"], "get" | "set">;
   chats: Pick<TaskChats, "link">;
   edits: Pick<TaskEdits, "setState" | "recordReviewWorkplace" | "recordImplWorkplace" | "startFix" | "finishFixStart" | "rollbackFixStart">;
   /** 新しいチャットを作って最初の依頼を送る（chat の startNewChat。共通のワークツリーの断り・ワークツリーを作るのもここ） */
@@ -46,25 +46,6 @@ export interface TaskStartDeps {
   visible(project: Project): boolean;
 }
 
-/** ブランチの名前の案の元にする .md の頭の文字数 */
-const BRANCH_SOURCE_CHARS = 1500;
-
-/**
- * タスクのフォルダの .md（フォルダと同じ名前の .md、なければ名前の順で最初の .md。レビューのファイルは除く）の頭。
- * なければ・読めなければ null（名前だけで聞く）
- */
-async function taskNoteHead(folder: string, name: string): Promise<string | null> {
-  const entries = await fs.readdir(folder, { withFileTypes: true }).catch(() => []);
-  const notes = entries
-    .filter((e) => e.isFile() && e.name.toLowerCase().endsWith(".md") && !e.name.startsWith(".") && reviewFileNumber(e.name) === null)
-    .map((e) => e.name)
-    .sort();
-  const file = notes.find((n) => n === `${name}.md`) ?? notes[0];
-  if (file === undefined) return null;
-  const text = await fs.readFile(path.join(folder, file), "utf8").catch(() => null);
-  return text === null ? null : text.slice(0, BRANCH_SOURCE_CHARS);
-}
-
 export type TaskStart = ReturnType<typeof createTaskStart>;
 
 export function createTaskStart(d: TaskStartDeps) {
@@ -72,6 +53,17 @@ export function createTaskStart(d: TaskStartDeps) {
   const prompts = (project: Project): TaskPrompt[] => taskPromptsOf(store.saved(project.id));
   return {
     prompts,
+    /** プロジェクトのタスク用ブランチ名接頭辞の固定設定 */
+    branchSettings(project: Project): TaskBranchSettings {
+      return d.branchSettings.get(project.id);
+    },
+    /** プロジェクトのタスク用ブランチ名接頭辞の固定設定を保存し SSE で知らせる（共通プロジェクトは拒否） */
+    setBranchSettings(project: Project, settings: TaskBranchSettings): TaskBranchSettings {
+      if (isCommonProject(project)) throw new Conflict("共通プロジェクトではブランチ名の接頭辞設定は使えません");
+      const saved = d.branchSettings.set(project.id, settings);
+      d.publish({ type: "task_branch_settings", project_id: project.id, settings: saved });
+      return saved;
+    },
     /** 頼み方を変える（前後の空白を除き、空なら既定に戻す）。開いているどのウィンドウの欄・ボタンも入れ替えるよう知らせる */
     setPrompt(project: Project, kind: TaskPromptKind, text: string | null): TaskPrompt[] {
       store.set(project.id, kind, text?.trim() || null);
@@ -169,19 +161,21 @@ export function createTaskStart(d: TaskStartDeps) {
       return { result: sent.result, chat: sent.chat, detail: await d.service.detail(project, number) };
     },
     /**
-     * 新しいワークツリーのブランチの名前の案（task/0095-<英語の短い名前>）。チャットの名前を付けるのと同じく軽い AI に 1 回だけ聞く
-     * （押したときだけ。待ち時間と使用枠のため）。案の元はタスクの名前と .md の頭
+     * 新しいワークツリーのブランチの名前の案。AI に 1 回だけ問い合わせて接頭辞設定の反映・Git 形式検証・重複回避を行う
      */
-    async branchName(project: Project, number: number, provider: ProviderId): Promise<TaskBranchNameResult> {
-      const task = d.service.require(project, number);
-      const ai = d.providers[provider];
-      if (!canAsk(ai)) throw new Invalid("この AI にはブランチの名前を聞けません");
-      const name = taskNameOf(task.folder);
-      const head = d.visible(project) ? await taskNoteHead(d.service.folderPathOf(project, task.folder), name) : null;
-      const slug = await askBranchSlug(ai, head === null ? `タスク「${name}」` : `タスク「${name}」\n\n${head}`).catch(asInvalid);
-      const branch = aiTaskBranch(task.number, slug);
-      if (branch === null) throw new Invalid("AI の答えからブランチの名前を作れませんでした");
-      return { branch };
+    branchName(project: Project, number: number, body: TaskBranchNameBody): Promise<TaskBranchNameResult> {
+      return suggestTaskBranch(
+        {
+          require: d.service.require,
+          folderPathOf: d.service.folderPathOf,
+          providers: d.providers,
+          branchSettings: d.branchSettings,
+          visible: d.visible,
+        },
+        project,
+        number,
+        body,
+      );
     },
   };
 }

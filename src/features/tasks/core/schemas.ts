@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { EFFORT_LEVELS, PROVIDER_IDS } from "@shared/settings/types";
 import { TASK_STATES } from "@shared/chat/chatTask";
+import { TASK_BRANCH_PREFIXES, type TaskBranchSettings } from "@shared/tasks/branches";
 import { FINDING_STATUSES, REVIEW_WORKPLACE_KINDS } from "@shared/tasks/reviews";
 import { STEP_KINDS } from "@shared/tasks/steps";
 import { CANDIDATE_STATES, TASK_NAME_MAX, TASK_REF_KINDS, TASK_REF_TARGET_MAX, TASK_TEXT_MAX, type TaskChatOptionsPatch } from "@shared/tasks/types";
@@ -50,8 +51,24 @@ export const taskImportSchema = z.object({ folders: z.array(z.string().min(1).ma
 export const linkChatSchema = z.object({ chat_id: z.number().int().positive(), relink: z.boolean().optional() });
 /** 頼み方（null・空は既定に戻す） */
 export const taskPromptSchema = z.object({ text: text.nullable() });
-/** ブランチの名前の案を聞く AI */
-export const taskBranchNameSchema = z.object({ provider: z.enum(PROVIDER_IDS) });
+/** ブランチ名接頭辞の選択値（8 候補または「なし」= null） */
+const taskBranchPrefixChoiceSchema = z.enum(TASK_BRANCH_PREFIXES).nullable();
+
+/** プロジェクトごとのタスク用ブランチ名接頭辞の固定設定 */
+export const taskBranchSettingsSchema = z.object({
+  default_prefix: taskBranchPrefixChoiceSchema,
+  ai_can_edit_prefix: z.boolean(),
+}) satisfies z.ZodType<TaskBranchSettings>;
+
+/** ブランチの名前の案を聞く入力 */
+export const taskBranchNameSchema = z.object({
+  provider: z.enum(PROVIDER_IDS),
+  model: z.string().max(100).nullable().optional(),
+  effort: z.enum(EFFORT_LEVELS).nullable().optional(),
+  prefix: taskBranchPrefixChoiceSchema.optional(),
+  ai_can_edit_prefix: z.boolean().optional(),
+  instruction: z.string().max(1000).optional(),
+});
 
 /** 新しいチャットで頼む文（チャットに送る文と同じ上限。空は断る）と、作るワークツリーのブランチか、いまあるワークツリーのフォルダ（両方は断る） */
 export const newTaskChatSchema = z

@@ -1,5 +1,5 @@
-// プロバイダーにツールなしで 1 回だけ聞く頼みのうち、決まった形のもの（チャットの名前・ノートの要約・ブランチの名前）。どの AI も ask で聞く
-import { branchPrompt, cleanBranchSlug, cleanTitle, summarizePrompt, titlePrompt } from "@/features/ai/core/providers/askPrompts";
+// プロバイダーにツールなしで 1 回だけ聞く頼みのうち、決まった形のもの（チャットの名前・ノートの要約）。どの AI も ask で聞く
+import { cleanTitle, summarizePrompt, titlePrompt } from "@/features/ai/core/providers/askPrompts";
 import { hasCapability } from "@/features/ai/core/capability";
 import type { AgentProvider } from "@/features/ai/core/providers/types";
 
@@ -19,9 +19,4 @@ export async function askTitle(provider: AskingProvider, text: string): Promise<
 /** あとで読み返すノートにするため、文を短くまとめる */
 export async function askSummary(provider: AskingProvider, text: string): Promise<string> {
   return (await provider.ask(summarizePrompt(text))).trim();
-}
-
-/** 作業の説明から、ブランチの名前にする英語の短い名前（小文字・数字・ハイフン）を作る（答えから作れなければ空） */
-export async function askBranchSlug(provider: AskingProvider, text: string): Promise<string> {
-  return cleanBranchSlug(await provider.ask(branchPrompt(text)));
 }

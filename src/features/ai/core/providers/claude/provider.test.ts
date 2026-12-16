@@ -325,11 +325,19 @@ test("/ のコマンド: 作業場所を読まない扱いなら一時フォル�
 test("1 回だけ聞く: 軽い = haiku・ふつう = sonnet を model に渡し、会話記録を残さず、終わったら閉じる", async () => {
   const fake = fakeClaudeSdk();
   const p = provider(fake);
+  assert.deepEqual(await p.askDefault(), { model: "haiku", model_label: "Haiku", effort: "low" });
   assert.equal(await p.ask("質問", { model: "light" }), "ok");
   assert.equal(await p.ask("質問", { model: "standard" }), "ok");
+  assert.equal(await p.ask("質問", { modelId: "opus", effort: "high" }), "ok");
+  assert.equal(await p.ask("質問", { modelId: null, effort: null }), "ok");
   assert.deepEqual(
-    fake.queries.map((q) => q.options.model),
-    ["haiku", "sonnet"],
+    fake.queries.map((q) => [q.options.model, q.options.effort]),
+    [
+      ["haiku", "low"],
+      ["sonnet", "low"],
+      ["opus", "high"],
+      [undefined, undefined],
+    ],
   );
   const [q] = fake.queries;
   assert.equal(q.received[0].message.content, "質問");

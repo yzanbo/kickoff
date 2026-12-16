@@ -1,6 +1,7 @@
 // タスクの取り決め（ルートは src/features/tasks/core/routes.ts）。:number はプロジェクトの中のタスクの番号。
 // 変える操作は、変えたあとの 1 件の画面を返す（画面は知らせを待たずに入れ替える）。スマホには開かない（スマホはチャットの名前の番号とバッジだけ）
 import { empty, route, type Contract } from "@shared/foundation/contract";
+import type { TaskBranchSettings } from "./branches";
 import type { NewGitHubLinkBody } from "./githubLinks";
 import type { TaskPrompt, TaskPromptBody } from "./prompts";
 import type { FindingPatch, NewFindingBody } from "./reviews";
@@ -91,10 +92,14 @@ export const taskContract = {
   /** 既存チャットへレビュー依頼を送る（投入時・送信直前照合と待機中のレビュー待ち保持を一貫処理する） */
   "POST /api/projects/:projectId/tasks/:number/review-chat": route<ReviewTaskChatBody, ReviewTaskChatResult>(),
   /**
-   * 新しいワークツリーのブランチの名前の案を AI に 1 回だけ聞く（「タスクを実行する」の［AI に考えてもらう］。案の元はタスクの名前と .md の頭。
-   * 名前を聞けない AI・答えから名前を作れない・聞けなかったら 400。ないタスクは 404）
+   * 新しいワークツリーのブランチの名前の案を AI に 1 回だけ聞く（「タスクを実行する」の［AI に考えてもらう］／［この設定で提案］）。
+   * 聞けない AI・答えから名前を作れない・聞けなかったら 400。ないタスクは 404
    */
   "POST /api/projects/:projectId/tasks/:number/branch-name": route<TaskBranchNameBody, TaskBranchNameResult>(),
+  /** プロジェクトのタスク用ブランチ名接頭辞の固定設定（未保存時は既定値 task/・AI編集可） */
+  "GET /api/projects/:projectId/task-branch-settings": route<never, TaskBranchSettings>(),
+  /** プロジェクトのタスク用ブランチ名接頭辞の固定設定を保存し、知らせ task_branch_settings を出す（共通プロジェクトは 409） */
+  "PUT /api/projects/:projectId/task-branch-settings": route<TaskBranchSettings, TaskBranchSettings>(),
   /** タスクの頼み方（調べる・実行する・続ける・レビューを頼む。変えていないものは既定の文） */
   "GET /api/projects/:projectId/task-prompts": route<never, TaskPrompt[]>(),
   /** 頼み方を変える（text が null・空なら既定に戻す。知らない種類・長すぎる文は 400）。変えたあとの全部の種類を返し、知らせ task_prompts を出す */

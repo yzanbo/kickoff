@@ -121,6 +121,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     log: k.log,
     publish: (e) => k.bus.publish(e),
     service,
+    branchSettings: service.branchSettings,
     chats,
     edits,
     startChat: deps.chat.startNewChat,

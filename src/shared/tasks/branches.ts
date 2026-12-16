@@ -30,16 +30,107 @@ export function isTaskBranchPrefixChoice(value: unknown): value is TaskBranchPre
   return value === null || isTaskBranchPrefix(value);
 }
 
-/** 初めの名前（task/0095） */
-export const taskBranchBase = (number: number): string => `task/${formatTaskNumber(number)}`;
+/** ブランチの名前（英語の部分）の文字数の上限 */
+const MAX_BRANCH_SLUG_CHARS = 40;
+
+/** 接頭辞と後ろの名前を 1 つのブランチ名へつなぐ */
+export function joinTaskBranch(prefix: TaskBranchPrefixChoice, suffix: string): string {
+  return prefix === null ? suffix : `${prefix}${suffix}`;
+}
+
+/** 接頭辞を変更し、「なし」でスラッシュ入り手入力があった状態から 8 候補を選ぶときは先頭 `…/` を置換して二重接頭辞を防ぐ */
+export function applyTaskBranchPrefix(
+  currentPrefix: TaskBranchPrefixChoice,
+  currentSuffix: string,
+  nextPrefix: TaskBranchPrefixChoice,
+): { prefix: TaskBranchPrefixChoice; suffix: string; branch: string } {
+  const suffix = currentPrefix === null && nextPrefix !== null ? currentSuffix.replace(/^[^/]*\//, "") : currentSuffix;
+  return { prefix: nextPrefix, suffix, branch: joinTaskBranch(nextPrefix, suffix) };
+}
+
+/** 初めの名前（既定は task/0095） */
+export const taskBranchBase = (number: number, prefix: TaskBranchPrefixChoice = "task/"): string =>
+  joinTaskBranch(prefix, formatTaskNumber(number));
+
+/** 文字列からブランチ名末尾に使える英語の小文字・数字・ハイフンの部分を取り出す（長ければ単語の切れ目で切る） */
+function cleanSlugPart(raw: string): string {
+  const slug = raw
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  if (slug.length <= MAX_BRANCH_SLUG_CHARS) return slug;
+  const cut = slug.slice(0, MAX_BRANCH_SLUG_CHARS + 1);
+  const at = cut.lastIndexOf("-");
+  return (at > 0 ? cut.slice(0, at) : cut.slice(0, MAX_BRANCH_SLUG_CHARS)).replace(/-+$/, "");
+}
+
+/** 先頭の重複したタスク番号を除き、<4桁番号>-<案内> の形にそろえる（案内が空なら null） */
+function numberedSuffix(number: number, rawSlug: string): string | null {
+  const slug = cleanSlugPart(rawSlug);
+  const rest = slug.replace(new RegExp(`^0*${number}(?:-|$)`), "");
+  return rest ? `${formatTaskNumber(number)}-${rest}` : null;
+}
 
 /**
- * AI の案（英語の小文字・数字・ハイフンの部分。ai の askBranchSlug）からブランチの名前を作る（task/0095-<案>）。
- * 案が同じ番号で始まっていれば重ねない（AI が頭を付けて答えたとき）。案が空なら null
+ * AI の案（英語の小文字・数字・ハイフンの部分）からブランチの名前を作る（task/0095-<案>）。
+ * 案が同じ番号で始まっていれば重ねない。案が空なら null
  */
-export function aiTaskBranch(number: number, slug: string): string | null {
-  const rest = slug.replace(new RegExp(`^0*${number}(?:-|$)`), "");
-  return rest ? `${taskBranchBase(number)}-${rest}` : null;
+export function aiTaskBranch(number: number, slug: string, prefix: TaskBranchPrefixChoice = "task/"): string | null {
+  const suffix = numberedSuffix(number, slug);
+  return suffix ? joinTaskBranch(prefix, suffix) : null;
+}
+
+/** 候補外の接頭辞を含む複数階層の先頭部分を Git 参照に使える文字列へ正規化する */
+function cleanPrefixSegments(rawPrefix: string): string {
+  const segments = rawPrefix
+    .split("/")
+    .map((seg) =>
+      seg
+        .toLowerCase()
+        .replace(/[^a-z0-9._-]+/g, "-")
+        .replace(/\.{2,}/g, ".")
+        .replace(/^[-.]+|[-.]+$/g, "")
+        .replace(/\.lock$/i, ""),
+    )
+    .filter((seg) => seg.length > 0);
+  return segments.length > 0 ? `${segments.join("/")}/` : "";
+}
+
+/**
+ * AI の回答文からブランチ名・接頭辞選択・右側入力欄の値を決める。
+ * aiCanEditPrefix が false のときは左端に表示中の接頭辞（または「なし」）を強制し、true のときは 8 候補一致なら左端へ反映、
+ * 候補外や接頭辞なしは左端「なし」にして右欄へ接頭辞付きまたは番号付き名前を返す
+ */
+export function resolveTaskBranchSuggestion(
+  number: number,
+  answer: string,
+  opts: { prefix: TaskBranchPrefixChoice; aiCanEditPrefix: boolean },
+): { branch: string; prefix: TaskBranchPrefixChoice; suffix: string } | null {
+  const firstLine = answer.split("\n").map((l) => l.trim()).find((l) => l !== "") ?? "";
+  const line = firstLine.replace(/^["'`「『]+|["'`」』]+$/g, "").trim();
+  if (!line) return null;
+
+  if (!opts.aiCanEditPrefix) {
+    const tail = line.slice(line.lastIndexOf("/") + 1);
+    const suffix = numberedSuffix(number, tail);
+    return suffix ? applyTaskBranchPrefix(null, suffix, opts.prefix) : null;
+  }
+
+  const lastSlash = line.lastIndexOf("/");
+  if (lastSlash < 0) {
+    const suffix = numberedSuffix(number, line);
+    return suffix ? { prefix: null, suffix, branch: suffix } : null;
+  }
+
+  const tail = numberedSuffix(number, line.slice(lastSlash + 1));
+  if (!tail) return null;
+  const normalizedPrefix = cleanPrefixSegments(line.slice(0, lastSlash));
+  if (!normalizedPrefix) return { prefix: null, suffix: tail, branch: tail };
+  if (isTaskBranchPrefix(normalizedPrefix)) {
+    return { prefix: normalizedPrefix, suffix: tail, branch: joinTaskBranch(normalizedPrefix, tail) };
+  }
+  const full = `${normalizedPrefix}${tail}`;
+  return { prefix: null, suffix: full, branch: full };
 }
 
 /** ワークツリーが使っていない名前（使っていれば -2・-3…を付ける） */

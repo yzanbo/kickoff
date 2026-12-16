@@ -186,15 +186,17 @@ test("ブランチの名前の案: タスクの名前と .md の頭を軽い AI 
   fs.writeFileSync(path.join(noteFake.defaultDir, project.name, "タスク", "0001_チャットとタスク", "チャットとタスク.md"), "# 仕様\n新しいチャットをタスクにつなぐ\n");
   const ask = (provider_: "claude" | "codex" = "claude", number = n) => api("POST /api/projects/:projectId/tasks/:number/branch-name", { params: { projectId, number }, body: { provider: provider_ } });
 
-  provider.askReply = "`Link New Chats`\n説明";
+  provider.askReply = "`task/Link New Chats`\n説明";
   const res = await ask();
   assert.equal(res.status, 200);
-  assert.deepEqual(res.body, { branch: "task/0001-link-new-chats" });
+  assert.deepEqual(res.body, { branch: "task/0001-link-new-chats", prefix: "task/", suffix: "0001-link-new-chats" });
   const asked = provider.asked.at(-1);
-  assert.match(asked?.prompt ?? "", /Git のブランチの名前/);
+  assert.match(asked?.prompt ?? "", /Git のブランチ名/);
   assert.match(asked?.prompt ?? "", /タスク「チャットとタスク」\n\n# 仕様\n新しいチャットをタスクにつなぐ/);
-  // 軽い AI（チャットの名前と同じく既定のモデル）
+  // 1 プッシュ時はモデル・推論の深さを上書きしない（プロバイダー既定の軽量モデル）
   assert.equal(asked?.model, undefined);
+  assert.equal(asked?.modelId, undefined);
+  assert.equal(asked?.effort, undefined);
 
   provider.askReply = "ブランチ";
   assert.match(errorOf(await ask()), /AI の答えからブランチの名前を作れませんでした/);

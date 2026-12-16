@@ -68,6 +68,7 @@ test("fixInChat: sendChat が失敗したら確認待ち・選択なし・不発
       log: noopLog,
       publish: (e) => busEvents.push(e),
       service,
+      branchSettings: service.branchSettings,
       chats: { link: () => undefined },
       edits,
       startChat: async () => chat,

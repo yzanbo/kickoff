@@ -1,6 +1,6 @@
 // AI のつなぎ込みの機能のコアの入口（ほかの機能はここだけを読む）
-export { askBranchSlug, askSummary, askTitle, canAsk } from "./ask";
-export type { AgentProvider, ApprovalRequest, CommandsScope, GateAsk, GateCall, GateOutcome, GuardMaterials, PreCompactRequest, ProjectMcpRef, ProviderCallbacks, ProviderTurnParams, ProviderTurnResult, SandboxPlan, StoreGuard, ToolGate, ToolGateFactory, TurnImage } from "./providers/types";
+export { askSummary, askTitle, canAsk } from "./ask";
+export type { AgentProvider, ApprovalRequest, AskOptions, CommandsScope, GateAsk, GateCall, GateOutcome, GuardMaterials, PreCompactRequest, ProjectMcpRef, ProviderCallbacks, ProviderTurnParams, ProviderTurnResult, SandboxPlan, StoreGuard, ToolGate, ToolGateFactory, TurnImage } from "./providers/types";
 export { askApproval, declinedNote, isAllowed, modeVerdict, permissionOnlyGate, wordsOf } from "./permissionMode";
 export type { UsageMonitor } from "./usage/monitor";
 export type { ProviderKeyVault } from "./providers/keys";

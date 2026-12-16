@@ -143,3 +143,15 @@ test("ブラウザでのログイン: CLI が自分でブラウザを開く AI�
     unsubscribe();
   }
 });
+
+test("1 プッシュの ask 実効設定（GET /api/providers/:id/ask-default）: 解決値・未定義時フォールバック・不正 AI 400 を返す", async () => {
+  const { call, provider } = setup({ features: ["ai", "chat"] });
+  assert.deepEqual((await call("GET", "/api/providers/claude/ask-default")).body, { model: null, model_label: null, effort: null });
+  provider.askDefault = async () => ({ model: "haiku", model_label: "Haiku", effort: "low" });
+  assert.deepEqual((await call("GET", "/api/providers/claude/ask-default")).body, { model: "haiku", model_label: "Haiku", effort: "low" });
+  provider.askDefault = async () => {
+    throw new Error("取得失敗");
+  };
+  assert.deepEqual((await call("GET", "/api/providers/claude/ask-default")).body, { model: null, model_label: null, effort: null });
+  assert.equal((await call("GET", "/api/providers/nope/ask-default")).status, 400);
+});
