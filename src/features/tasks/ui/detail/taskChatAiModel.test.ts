@@ -77,10 +77,16 @@ test("toTaskChatOptionsPatch & fastSupportOf: 5 AI のファストモード条�
     { model: "sonnet", effort: "medium", fast_mode: false },
   );
 
-  // モデル取得中・未通知のときは fast_mode を省略して既存希望を上書きしない
+  // モデル取得中・未通知（Sonnet・Haiku など）のときも、欄に見せたとおり fast_mode: false を送る（省くと既存チャットの前の値のまま送られる）
   assert.deepEqual(
     toTaskChatOptionsPatch({ model: "custom", effort: "high", fast_mode: true }, fastSupportOf(undefined, true, "codex"), "codex"),
-    { model: "custom", effort: "high" },
+    { model: "custom", effort: "high", fast_mode: false },
+  );
+  const unknownSonnet = m("sonnet", { supports_fast_mode: null });
+  assert.equal(fastSupportOf(unknownSonnet, false, "claude"), "unknown");
+  assert.deepEqual(
+    toTaskChatOptionsPatch({ model: "sonnet", effort: "low", fast_mode: true }, fastSupportOf(unknownSonnet, false, "claude"), "claude"),
+    { model: "sonnet", effort: "low", fast_mode: false },
   );
 
   // Gemini / Copilot / Cursor は常に fast_mode: false、Cursor は model も省略する

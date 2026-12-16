@@ -6,7 +6,7 @@ export { useChatDefaults } from "./options/useChatDefaults";
 export { ChatOptionsBar } from "./options/ChatOptionsBar";
 export { fitChatOptions } from "./options/chatOptionsRules";
 export { ModelName } from "./options/ModelName";
-export { effortsFor, fastSupportOf, groupModels, modelDisplayName, permissionChoices, type FastSupport } from "./options/models";
+export { effectiveFastMode, effortsFor, fastSupportOf, groupModels, modelDisplayName, permissionChoices, type FastSupport } from "./options/models";
 export { ProviderIcon } from "./provider/ProviderIcon";
 export { RunSpecBadge, RunSpecEffort } from "./runSpec/RunSpecBadge";
 export { ProviderPicker } from "./provider/ProviderPicker";

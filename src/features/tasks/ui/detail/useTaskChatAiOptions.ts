@@ -3,7 +3,7 @@ import { providerCan } from "@shared/ai/providers";
 import type { Chat } from "@shared/chat/types";
 import type { EffortLevel, ProviderId } from "@shared/settings/types";
 import { useProjects } from "@/features/projects/ui";
-import { fastSupportOf, useChatDefaults, useModelsState, useProviders } from "@/features/ai/ui";
+import { effectiveFastMode, fastSupportOf, useChatDefaults, useModelsState, useProviders } from "@/features/ai/ui";
 import {
   resolveTaskChatAiValues,
   taskChatAiBaseOf,
@@ -37,7 +37,7 @@ export function useTaskChatAiOptions({ projectId, chat }: { projectId: number; c
   const currentModel = models.find((m) => m.value === values.model);
   const fastSupport = fastSupportOf(currentModel, modelState.loading, provider);
   const showFastMode = providerCan(provider, "fast_mode") && fastSupport !== "unsupported";
-  const effectiveFastMode = fastSupport === "supported" && values.fast_mode;
+  const fastMode = effectiveFastMode(fastSupport, values.fast_mode);
   const optionsPatch = toTaskChatOptionsPatch(values, fastSupport, provider);
 
   const update = (patch: Partial<TaskChatAiValues>) => {
@@ -53,7 +53,7 @@ export function useTaskChatAiOptions({ projectId, chat }: { projectId: number; c
     currentModel,
     model: values.model,
     effort: values.effort,
-    fastMode: effectiveFastMode,
+    fastMode,
     fastSupport,
     showFastMode,
     optionsPatch,

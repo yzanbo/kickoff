@@ -4,7 +4,7 @@ import type { ModelOption } from "@shared/ai/types";
 import type { Chat } from "@shared/chat/types";
 import type { ChatOptions, EffortLevel, ProviderId } from "@shared/settings/types";
 import type { TaskChatOptionsPatch } from "@shared/tasks/types";
-import { fitChatOptions, type FastSupport } from "@/features/ai/ui";
+import { effectiveFastMode, fitChatOptions, type FastSupport } from "@/features/ai/ui";
 
 /** タスク詳細の設定欄で扱う 3 項目（権限モードは含めない） */
 export interface TaskChatAiValues {
@@ -61,20 +61,14 @@ export function resolveTaskChatAiValues(input: {
   return { model: fitted.model, effort: fitted.effort, fast_mode: fitted.fast_mode };
 }
 
-/** API へ渡す変更パッチを作る（permission_mode は含めない） */
-export function toTaskChatOptionsPatch(
-  value: TaskChatAiValues,
-  fastSupport: FastSupport,
-  provider: ProviderId,
-): TaskChatOptionsPatch {
-  const patch: TaskChatOptionsPatch = {
+/**
+ * API へ渡す変更パッチを作る（permission_mode は含めない）。ファストモードは欄に見せた値をいつも入れる
+ * （対応が取得中・分からないときも省かずにオフ。チャット欄が送る値と同じ）
+ */
+export function toTaskChatOptionsPatch(value: TaskChatAiValues, fastSupport: FastSupport, provider: ProviderId): TaskChatOptionsPatch {
+  return {
     ...(providerCan(provider, "models") ? { model: value.model } : {}),
     effort: value.effort,
+    fast_mode: providerCan(provider, "fast_mode") && effectiveFastMode(fastSupport, value.fast_mode),
   };
-  if (!providerCan(provider, "fast_mode") || fastSupport === "unsupported") {
-    patch.fast_mode = false;
-  } else if (fastSupport === "supported") {
-    patch.fast_mode = value.fast_mode;
-  }
-  return patch;
 }
