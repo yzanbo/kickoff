@@ -1,3 +1,4 @@
+import "./DetailsToggle.css";
 import { ChevronDown } from "lucide-react";
 import { cx } from "@/foundation/ui/lib/cx";
 

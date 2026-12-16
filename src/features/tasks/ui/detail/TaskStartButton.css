@@ -1,4 +1,4 @@
-/* 1 件の画面のボタン（features/tasks/detail/TaskStartButton）: 見出しの下の行の右端（状態のチップの下）と、ポップオーバーの中のブランチ名の欄・提案（BranchNameField）。ポップオーバーの組み立てと選ぶ行は TaskStartFrame.css */
+/* 1 件の画面のボタン（features/tasks/detail/TaskStartButton）: 見出しの下の行の右端（状態のチップの下）と、ポップオーバーの中のブランチ名の欄・提案（BranchNameField）。ポップオーバーの組み立てと選ぶ行は TaskStartFrame.css、［∨］は DetailsToggle.css */
 @layer feature {
   .task-start {
     flex: none;
@@ -115,20 +115,6 @@
     display: flex;
     align-items: center;
     gap: 4px;
-  }
-
-  /* ［∨］（ブランチ名の提案と AI の欄で同じ。DetailsToggle） */
-  .task-details-toggle {
-    flex: none;
-    padding-inline: 6px;
-  }
-
-  .task-details-toggle svg {
-    transition: transform 0.15s;
-  }
-
-  .task-details-toggle svg.open {
-    transform: rotate(180deg);
   }
 
   .task-branch-panel {
