@@ -289,7 +289,7 @@
 | RUN-006 | 新しいチャットで作成先を選んで始める | chatPanel | M |
 | RUN-007 | 選んだ文を新しいチャットで聞く | conversation | M |
 | RUN-008 | モデル・推論の深さを選び、実際の値を出す | ai | M |
-| RUN-009 | 権限モード・ファストモードを選ぶ | ai | M |
+| RUN-009 | 権限モード・ファストモード（`providerCan`＋対応モデルのみ）を選び、外部更新へ開いたタブも追従する | ai | T:chatOptionsRules,models,M |
 | RUN-066 | 計画の承認がない AI（Gemini）は計画モードの終わりに計画の文書と「この計画で進める」 | conversation | T:planReady |
 | RUN-010 | チャットごとに AI を選ぶ | ai | T:providerChoice |
 | RUN-011 | 途中で AI（Gemini も）を替えて会話を続ける（全会話を記録で渡す。確認は省ける） | providerSwitch | T:core/providerSwitch,ProviderSwitchChip |
@@ -546,8 +546,8 @@
 | TSK-022 | 見出しの番号・状態のチップからツールパネルでタスクを開く | tasks | M |
 | TSK-023 | AI がタスク・タスク候補（フォルダも）を聞かずに読む・変える（確定した実行のステップは足すだけ・状態は始める・終えた・頼まれた戻しだけ・つなぐのは自分のチャットだけ・ほかは確かめ）・指示にタスクと確かめの結果を添える | tasks | T:tasks/tools,tools.proposals,routes.candidateFolders,tasks/turnParts,aiText |
 | TSK-024 | 確かめのカード（チャット・1 件の画面・タスク候補。スマホは行に押す場所の文だけ） | tasks | T:proposalModel,routes.proposals,timeline,M |
-| TSK-025 | 1 件の画面の「調べる」「実行する」「続ける」「レビューを頼む」（チャット・作業場所・頼む文を選ぶ。レビューは実行したワークツリーで。作業中は送信待ち・待ちは中へ） | tasks | T:routes.start,taskStartModel,M |
-| TSK-026 | ⚙ の「タスクの頼み方」（5 つのボタンで送る文のもと。差し込み・既定に戻す） | tasks | T:tasks/prompts,routes.start,M |
+| TSK-025 | 全入口（ボタン全状態＋レビュー指摘を直す）でチャット（直結＋直結由来 `inherited` 子孫、不一致不可、本体新規は `checkBusyWorkplace` なし）・作業場所・AI（モデル・推論の深さ・ファストモード。権限モード除外）・頼む文を選ぶ | tasks | T:routes.start,taskStartModel,reviewTargetModel,taskChatAiModel,startTask,M |
+| TSK-026 | ⚙ の「タスク」節（ブランチ名接頭辞・AI 編集可否。共通は非表示、と 5 つの頼み方・差し込み・既定復元） | tasks | T:tasks/prompts,routes.start,routes.branchSuggest,M |
 | TSK-027 | サイドバー・タブの列のまとめ方「タスク別」（タスクの一覧の順・タスクなしは下・完了・取消は初め閉じる） | chatList | T:taskBuckets,bucketTreeModel,M |
 | TSK-028 | ボードの列「タスクの状態」（9 つを流れの順・タスクなしは最後・落としても変わらない。全プロジェクトのボードも）とレーン「タスク」（プロジェクトのボード） | board | T:layout,M |
 | TSK-029 | タスクの見出し・レーン・タブのまとまりへチャットを落とすとつなぐ（つなぎ替えは確かめ・アーカイブ済みは除く。タスクなしは外す） | tasks | T:dropPlan,clusterTabDrop,chatDropModel,M |
@@ -563,12 +563,14 @@
 | TSK-039 | 一覧の行を状態の小見出しへ落として移す（流れでつながる先だけ・ほかは薄く。実行待ち・完了・取消は確かめる。運ぶ間は空の状態・たたんだ見出しへも） | tasks | T:stateDropModel,taskStateModel,M |
 | TSK-040 | 1 件の画面の「＋」・一覧の行の右クリックの「新しいチャット」（入力欄が空のタブ。送ると最初の作業の前に直につなぐ・状態は移さない） | tasks | T:routes.start,newChatDrafts,M |
 | TSK-041 | AI に頼んで作ったタスク（create_task。候補からも）にそのチャットをつなぐ（ほかのタスクにつながっていれば、つなぎ替えの確かめのカード） | tasks | T:tools.proposals,tasks/tools |
-| TSK-042 | 「タスクを実行する」の新しいワークツリーの［✨ AI に考えてもらう］（押したときだけ軽い AI に 1 回。task/0095-英語の短い名前・使っていれば -2。失敗は知らせて欄はそのまま。聞けない AI は出さない） | tasks | T:routes.start,branches,askPrompts,taskStartModel,M |
+| TSK-042 | 新しいワークツリーの接頭辞 8 候補＋なし（二重接頭辞防止）・AI編集可否・左 1 プッシュ実効値表示と［AI に考えてもらう］［∨］詳細（モデル一覧 4 AI でモデル・推論の深さ・指示、Cursor は既定、プロジェクト既定保存、待機競合破棄） | tasks | T:routes.start,routes.branchSuggest,branches,branchSuggestModel,taskStartModel,M |
 | TSK-043 | 候補・ファイル・参考資料のノートを資料のウィンドウにタブで開く（プロジェクトごとに 1 つ・本体より前・最後のタブを閉じると閉じる） | notes | T:docsWindowModel,M |
 | TSK-044 | 中央のチャット・右の欄の子チャットを開いたとき、表示中のツールパネル（別ウィンドウも）の同一プロジェクトの別タスク詳細を紐づくタスクへ切り替える（一覧・閉じたパネル・手動選択は保つ。ステップ追加欄の書きかけは 3 択で確認し、再移動で古い確認を閉じる） | tasks | T:chatSelectionModel,taskFollowModel,stepDrafts,askQueue,M |
 | TSK-045 | 詳細でステップ（実装・観点）と指摘を別欄化し完了回数・履歴・経緯・過去資料を表示、欄・回・リスト・行の開閉を独立保存 | tasks | T:tasks/reviews,db/reviews,taskFoldKeys,taskReviewsModel,taskStepsModel,migrations.v21,M |
 | TSK-046 | 確認待ちで未対応指摘を選び修正中へ（作業場所引継・不可/不明は選択）、対象指摘だけ直しレビュー待ち経由で再レビュー | tasks | T:tasks/flow,routes.reviews,routes.imports,taskStartModel,M |
 | TSK-047 | 「GitHub」欄で PR・Issue を複数紐づけ・解除（URL 正規化・重複防止・一致接続可はアプリ内、他は保存 URL・控え復元） | tasks | T:tasks/githubLinks,routes.githubLinks,taskGitHubModel,migrations.v22,M |
+| TSK-048 | 実装作業場所のタスク DB（v23）・控え記録、未記録過去タスク補完、ワークツリー消失/削除検証 | tasks | T:tasks/workplace,routes.start,routes.imports,migrations.v23 |
+| TSK-049 | レビュー依頼の送信待ち投入（review-chat）・直前照合と先頭保留（`trustHold` 遅延遷移・後続 409・作業中予約・結合除外・AI 切替・再照合再開） | tasks | T:routes.reviewQueue,gateHold,queueOps,queuedHint,M |
 
 ## CODE コードと Git
 
@@ -638,7 +640,7 @@
 | CODE-045 | ワークツリーから PR を作る | worktrees | M |
 | CODE-046 | マージ後にワークツリーを片付ける | worktrees | M |
 | CODE-047 | ワークツリーを消す（裏で後片付け） | worktrees | T:routes.worktreeTrash,routes.worktreeCleanup,removalToasts,leftoverNotice,M |
-| CODE-048 | チャットの作業場所を途中で変える（本体⇄ワークツリー。続けられない AI は新しい会話に） | workplaceMove | T:routes.workplace,M |
+| CODE-048 | チャットの作業場所を途中で変える（本体⇄ワークツリー。続けられない AI は新しい会話に。確認は省ける） | workplaceMove | T:routes.workplace,moveWorkplace,M |
 | CODE-052 | 全変更に作業場所の残り（変更・未プッシュ・消すと失う）を並べる | worktrees | T:routes.allChanges,allChangesModel |
 | CODE-049 | ワークツリーごとにポートを分ける | worktrees | T:routes.worktreeEnv |
 | CODE-050 | AI で実行環境を整える | worktrees | T:routes.worktreeEnv |

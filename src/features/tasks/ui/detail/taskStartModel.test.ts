@@ -54,6 +54,8 @@ test("ブランチの初めの名前は番号入りで、ワークツリーが�
   assert.equal(taskBranchName(63, ["main", "task/0063"]), "task/0063-2");
   assert.equal(taskBranchName(63, ["task/0063", "task/0063-2"]), "task/0063-3");
   assert.equal(taskBranchName(12345, []), "task/12345");
+  assert.equal(taskBranchName(63, ["feature/0063"], "feature/"), "feature/0063-2");
+  assert.equal(taskBranchName(63, ["0063"], null), "0063-2");
 });
 
 test("ブランチの名前を聞く AI: 頼む先のチャットの AI、新しいチャットならプロジェクトの AI。コアが ask できると返したものだけ（状態をまだ読んでいなければ null）", () => {
@@ -114,13 +116,14 @@ test("実行したワークツリー: 直につないだチャットのうちワ
   assert.equal(taskWorktreeLabel(worktree("/wt/run")), "run · task/0095");
 });
 
-test("レビューの作業場所: 新しいチャットで、実行したワークツリーがあるときだけ選ばせる（既定はそこ・ほかは本体。新しいワークツリーは出さない）", () => {
+test("レビューの作業場所: review は impl_workplace で固定するため placeChoiceOf は null。review_fix は実行・レビュー済みワークツリーを選ばせる", () => {
   const wt = worktree("/wt/run");
-  const choice = placeChoiceOf("review", true, null, null, wt);
+  assert.equal(placeChoiceOf("review", true, null, null, wt), null);
+  const choice = placeChoiceOf("review_fix", true, null, null, wt);
   assert.deepEqual(choice, { kind: "task_worktree", initial: "task_worktree", blocked: null, worktree: wt });
   // いまあるチャット・実行したワークツリーがない（Git がないときも）なら選ばせない
-  assert.equal(placeChoiceOf("review", true, { worktree_path: null }, null, wt), null);
-  assert.equal(placeChoiceOf("review", false, null, null, null), null);
+  assert.equal(placeChoiceOf("review_fix", true, { worktree_path: null }, null, wt), null);
+  assert.equal(placeChoiceOf("review_fix", false, null, null, null), null);
   assert.equal(placeOf(null, choice), "task_worktree");
   assert.equal(placeOf("current", choice), "current");
   assert.equal(placeOf("new_worktree", choice), "task_worktree");

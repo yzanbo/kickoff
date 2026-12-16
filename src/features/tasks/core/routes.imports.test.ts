@@ -282,7 +282,7 @@ test("旧控えと新控えの取り込み: 完了回数が重複せず、レビ
     ],
   );
 
-  // 作業場所の組み合わせが不整合（worktree なのに worktree_path: null）な控えは DB 制約違反前に無効な控えとして弾く
+  // 作業場所の組み合わせが不整合（worktree なのに worktree_path: null）な回は、その回の作業場所だけを未記録として読み、控えのほかは戻す
   const invalidWpBackup = {
     ...richBackup,
     number: 73,
@@ -292,6 +292,36 @@ test("旧控えと新控えの取り込み: 完了回数が重複せず、レビ
   folder("0073_不正作業場所控え", { ".kickoff-task.json": JSON.stringify(invalidWpBackup) });
   assert.deepEqual(await importFolders("0073_不正作業場所控え"), { imported: [73], failed: [] });
   const d73 = await detail(73);
-  assert.equal(d73.task.state, "considering");
-  assert.equal(d73.reviews.length, 0);
+  assert.equal(d73.task.state, "review_waiting");
+  assert.deepEqual(
+    d73.reviews.map((r) => [r.review_number, r.status, r.workplace_kind, r.worktree_path]),
+    [[1, "completed", null, null]],
+  );
+  assert.equal(d73.findings.length, 1);
+
+  // 3. 実装作業場所（impl_workplace_kind / impl_worktree_path）の保存と復元。不整合の組み合わせは実装作業場所だけを未記録として読む
+  const implBackup = {
+    ...richBackup,
+    number: 74,
+    name: "実装作業場所復元",
+    state: "running",
+    impl_workplace_kind: "worktree",
+    impl_worktree_path: "/repo-wt-74",
+  };
+  folder("0074_実装作業場所復元", { ".kickoff-task.json": JSON.stringify(implBackup) });
+  assert.deepEqual(await importFolders("0074_実装作業場所復元"), { imported: [74], failed: [] });
+  const d74 = await detail(74);
+  assert.deepEqual(d74.impl_workplace, { kind: "unavailable", reason: "missing_worktree", worktree_path: "/repo-wt-74", recorded: true });
+  const saved74 = JSON.parse(fs.readFileSync(path.join(root, "0074_実装作業場所復元", ".kickoff-task.json"), "utf8"));
+  assert.deepEqual([saved74.impl_workplace_kind, saved74.impl_worktree_path], ["worktree", "/repo-wt-74"]);
+
+  const invalidImplBackup = { ...implBackup, number: 75, name: "不正実装作業場所", impl_worktree_path: null };
+  folder("0075_不正実装作業場所", { ".kickoff-task.json": JSON.stringify(invalidImplBackup) });
+  assert.deepEqual(await importFolders("0075_不正実装作業場所"), { imported: [75], failed: [] });
+  const d75 = await detail(75);
+  assert.equal(d75.task.state, "running");
+  assert.equal(d75.steps.length, 1);
+  assert.deepEqual(d75.impl_workplace, { kind: "unavailable", reason: "unknown", worktree_path: null, recorded: false });
+  const saved75 = JSON.parse(fs.readFileSync(path.join(root, "0075_不正実装作業場所", ".kickoff-task.json"), "utf8"));
+  assert.deepEqual([saved75.impl_workplace_kind, saved75.impl_worktree_path], [null, null]);
 });

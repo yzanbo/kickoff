@@ -16,9 +16,8 @@ import { chatTitlesOf } from "./db/chatTitles";
 import { chatDeltaStage } from "./deltaStage";
 import { endInterruptedTurns } from "./run/turn/result";
 import { createChatRunner, type ChatRunner, type RunnerDeps } from "./run/runner";
-import { chatTrashKinds, type ChatPurgeDeps } from "./sessions/chatTrash";
-import { projectTrashKind, type ProjectPurgeStep } from "./sessions/projectTrash";
-import { sweepUnusedSessions } from "./sessions/sessionTrash";
+import { setupChatTrash } from "./chatTrashSetup";
+import type { ProjectPurgeStep } from "./sessions/projectTrash";
 import type { SessionsUsedElsewhere, SiblingSessionCheck } from "./sessions/siblingSessions";
 import type { SessionTrash } from "./sessionSwitch";
 import { ChatRemover } from "./tools/aiChatRemove";
@@ -26,7 +25,7 @@ import { paletteChats } from "./tools/paletteChats";
 import { registerProjectHooks } from "./projectHooks";
 import type { AiToolGroup } from "@/foundation/core/aiTools/tool";
 import type { TurnContributor } from "./run/turn/contributor";
-import type { ChatAttachments, ChatDetachPort, ChatTaskLinker, ChatTaskOf, ChatTrustGate, ProviderHandoffPort, ProviderSwitchPort } from "./ports";
+import type { ChatAttachments, ChatDetachPort, ChatQueueGate, ChatTaskLinker, ChatTaskOf, ChatTrustGate, ProviderHandoffPort, ProviderSwitchPort } from "./ports";
 import { approvalRoutes } from "./routes/approvals";
 import { chatRoutes } from "./routes/chats";
 import { queueRoutes } from "./routes/queue";
@@ -62,7 +61,7 @@ export { resumePointBefore } from "./sessionPoints";
 export { continuationAt, copyExactly, copyPlanOf, keptBoundaries, prepareContinuation, settledEnd } from "./continuation";
 export { prepareTranscriptHandoff, transcriptHandoffData, type TranscriptFiles, type TranscriptHandoff } from "./transcriptHandoffPrepare";
 export { replaceSession, type SessionTrash } from "./sessionSwitch";
-export type { ChatAttachments, ChatDetachPort, ChatTaskOf, ChatTrustGate, ProviderHandoffPort, ProviderSwitchPort, TrustCheck } from "./ports";
+export type { ChatAttachments, ChatDetachPort, ChatQueueGate, ChatTaskOf, ChatTrustGate, ProviderHandoffPort, ProviderSwitchPort, QueueGateCheck, TrustCheck } from "./ports";
 export { archiveChatFamily } from "./update";
 export type { ChatStoreDeps, ChatStores } from "./stores";
 export type { NoteChatLink } from "./notesLink";
@@ -135,6 +134,8 @@ export interface ChatApi {
   provideProviderSwitch(port: ProviderSwitchPort): void;
   /** プロジェクトの信頼の門を受ける（projectTrust が createProjectTrust の中で登録する。なければ、どのチャットも始めてよい） */
   provideTrustGate(gate: ChatTrustGate): void;
+  /** 送信待ち行の送信直前照合ゲートを登録する（tasks が createTasks の中で登録する） */
+  registerQueueGate(gate: ChatQueueGate): void;
   /** 実行に足すもの（環境変数・フォルダ・システムプロンプトの節・添える文脈・作業の終わりにすること）を登録する（上の機能が createX の中で呼ぶ。AI のツールは CoreFeature.aiTools） */
   addTurnContributor(c: TurnContributor): void;
   /** チャットを消したとき（作業中の状態を捨てたあと。上の機能がチャットごとの覚えを捨てる） */
@@ -203,28 +204,18 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
   const fileSnapshots = takeSnapshots === false ? null : new FileSnapshots({ root: path.join(k.paths.dataDir, FILE_SNAPSHOTS_FOLDER), store: createFileSnapshotStore(k.db), log: k.log, trash: trashBin });
   if (fileSnapshots) contributors.push(snapshotTurnParts(fileSnapshots, (chatId) => store.events.latestId(chatId)));
   const runner = createChatRunner({ store, approvals, providers, usage, attachments, aiTools: deps.aiTools, providerHandoff: deps.providerHandoff, bus, trashCommand, sessionTrash, toolHost: mcpTools, providerKeys, contributors, interrupted: recovered, clock: k.clock, trace, log: k.log, ...timing });
-  // Kickoff が作ったセッションのうち、どのチャットからも使われなくなったものの会話記録を、ゴミ箱の片付けのたびにゴミ箱へ（ほかの Kickoff を調べられないときは片付けない）
-  if (sessionsElsewhere) trashBin.addSweepStep(() => sweepUnusedSessions({ store, providers, trashBin, sessionsElsewhere }));
-  // ゴミ箱に入れたチャット（チャットの削除・ノートのチャット）とプロジェクトを戻す・3 日たったら会話記録のファイル・添付と、上の機能が登録したものごと本当に消す
-  const purged: ((chatIds: number[]) => void | Promise<void>)[] = [];
-  const purgeDeps: ChatPurgeDeps = {
+  // ゴミ箱に入れたチャット・プロジェクトと、不要になったセッション・添付の後片付けを設定する
+  const titlesOf = chatTitlesOf(k.db);
+  const { onChatsPurged, addProjectPurgeStep } = setupChatTrash({
+    trash: trashBin,
     store,
     providers,
     attachments,
     remembered: deps.providerHandoff.sessionsOf,
     sessionsElsewhere,
-    // 1 つが失敗してもほかの後片付けは続ける
-    onPurged: async (ids) => {
-      for (const fn of purged) await Promise.resolve().then(() => fn(ids)).catch(() => {});
-    },
-  };
-  // 本当に消したチャットの控えも片付ける
-  if (fileSnapshots) purged.push(() => fileSnapshots.sweep());
-  const projectPurgeSteps: ProjectPurgeStep[] = [];
-  for (const def of [...chatTrashKinds(purgeDeps), projectTrashKind(trashBin, purgeDeps, projectPurgeSteps)]) trashBin.registerKind(def);
-  // ゴミ箱が読むチャット（消したチャットの名前・AI の kickoff-trash で入れたものを出すプロジェクト）
-  const titlesOf = chatTitlesOf(k.db);
-  trashBin.useChats({ titlesOf, projectOf: (chatId) => store.chats.get(chatId)?.project_id ?? null });
+    fileSnapshots,
+    titlesOf,
+  });
   registerProjectHooks(deps.projects, store, runner);
   // チャットのアーカイブ・削除（自分・自分の祖先を頼まれたら作業の終わりに行う予約）
   const chatRemover = new ChatRemover({ store, runner, trashBin });
@@ -262,11 +253,12 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
       provideTaskLinker: (linker) => void (taskLinker = linker),
       provideProviderSwitch: (port) => runner.provide({ providerSwitch: port }),
       provideTrustGate: (gate) => runner.provide({ trustGate: gate }),
+      registerQueueGate: (gate) => runner.registerQueueGate(gate),
       addTurnContributor: (c) => void contributors.push(c),
       onForget: (fn) => runner.onForget(fn),
       onUserSend: (fn) => void sendHooks.push(fn),
-      onChatsPurged: (fn) => void purged.push(fn),
-      addProjectPurgeStep: (step) => void projectPurgeSteps.push(step),
+      onChatsPurged,
+      addProjectPurgeStep,
       titlesOf,
       chatParam,
       stats: () => databaseStats(k.db, k.db.location()),

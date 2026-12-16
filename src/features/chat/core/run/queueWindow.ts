@@ -1,7 +1,7 @@
 import type { RunShell } from "./shell";
 import { queueStateOf } from "@/features/chat/core/live";
 import type { QueueCommand } from "@shared/chat/queueCommand";
-import type { Chat } from "@shared/chat/types";
+import type { Chat, QueueGateMeta } from "@shared/chat/types";
 import type { QueueState } from "@shared/chat/chatLive";
 import type { QueueSendBody, SendBody, SendResult } from "@shared/chat/send";
 import { marksOf } from "@shared/chat/handoff";
@@ -12,13 +12,30 @@ import type { Lane, RunEvent } from "@/features/chat/core/run/machine/types";
  * （決まりは machine の step。列の出し入れは @shared/chat/outbox・queueCommand の純粋な関数）。
  * できなければ失敗の種類の例外を投げる（列にない指示は 404・送るものがないなどの状態は 409・入力は 400。@/foundation/core/errors）
  */
+export interface InternalSendOptions {
+  gate?: QueueGateMeta;
+  queueBehindExisting?: boolean;
+}
+
 export function queueWindow(shell: RunShell) {
   const boxOf = (chatId: number) => shell.runs.get(chatId).outbox;
   /** 送る関数 1 本（when: now = 止めずに伝える / later = 作業中なら送信待ちへ / 省けば作業中は 409。決まりは step の send）。送った結果と、そのあとのチャット・送信待ち */
-  const message = async (chatId: number, body: SendBody): Promise<SendResult & { id: string | null }> => {
+  const message = async (chatId: number, body: SendBody, internal: InternalSendOptions = {}): Promise<SendResult & { id: string | null }> => {
     shell.requireChat(chatId);
-    const sent = { text: body.text ?? "", options: body.options ?? {}, attachments: body.attachments ?? [], marks: marksOf(body) };
-    const done = shell.run(chatId, { type: "send", when: body.when ?? "idle", message: sent, hold: body.hold ?? false });
+    const sent = {
+      text: body.text ?? "",
+      options: body.options ?? {},
+      attachments: body.attachments ?? [],
+      marks: marksOf(body),
+      ...(internal.gate ? { gate: internal.gate } : {}),
+    };
+    const done = shell.run(chatId, {
+      type: "send",
+      when: body.when ?? "idle",
+      message: sent,
+      hold: body.hold ?? false,
+      ...(internal.queueBehindExisting ? { queueBehindExisting: true } : {}),
+    });
     const reply = done.effects.find((e) => e.do === "reply");
     const result = await shell.answer(chatId, done);
     return { result, chat: shell.requireChat(chatId), queue: queueStateOf(shell.runs.get(chatId)), id: reply?.result === "queued" ? reply.id : null };

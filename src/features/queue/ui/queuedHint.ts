@@ -11,16 +11,18 @@ interface HintInput {
   busy: boolean;
   readyForEdit?: boolean;
   held?: boolean;
+  holdReason?: string | null;
 }
 
 /**
  * 送信待ちの見出しの短い案内（実行中はいつも 1 件なので数えない。件数は見出しだけに出し、ボタンでくり返さない）。
  * 畳んでいても、どこで止まるか（一時停止の位置）が分かるよう、短い文で出す
  */
-export function queuedHint({ paused, stops }: Pick<QueueState, "paused" | "stops">, { busy, collapsed, readyForEdit = false, held = false }: HintInput & { collapsed: boolean }): string {
+export function queuedHint({ paused, stops }: Pick<QueueState, "paused" | "stops">, { busy, collapsed, readyForEdit = false, held = false, holdReason = null }: HintInput & { collapsed: boolean }): string {
   const stopIndex = stops[0] ?? -1;
   // 詳しくは入力欄の上の確かめ（RestartResumeConfirm・TrustConfirm）に出すので、見出しは短く
   if (held) return "決めるまで送りません";
+  if (holdReason) return `保留中: ${holdReason}`;
   if (readyForEdit) return "次の指示の送信準備ができています。書き直しを保存すると送ります";
   if (paused) return collapsed ? "止めています" : busy ? "終わっても送らずに止めておきます" : "止めています。行の「すぐ送る」で 1 件ずつ送れます";
   // 作業が終わり、1 件目の上の一時停止の線で待っている（止めておくにはしない。線を消す・動かすと続きを送る）
@@ -35,9 +37,9 @@ export function queuedHint({ paused, stops }: Pick<QueueState, "paused" | "stops
  * 案内が止める位置（作業中）か、線で待っていること（作業が終わって 1 件目の上の線）を伝えているか（queuedHint の印の分かれ道と同じ条件）。
  * 止める印と同じ色・同じアイコンで出す
  */
-export function isStopHint({ paused, stops }: Pick<QueueState, "paused" | "stops">, { busy, readyForEdit = false, held = false }: HintInput): boolean {
+export function isStopHint({ paused, stops }: Pick<QueueState, "paused" | "stops">, { busy, readyForEdit = false, held = false, holdReason = null }: HintInput): boolean {
   const stopIndex = stops[0] ?? -1;
-  return !paused && (busy ? stopIndex >= 0 : stopIndex === 0) && !readyForEdit && !held;
+  return !paused && (busy ? stopIndex >= 0 : stopIndex === 0) && !readyForEdit && !held && !holdReason;
 }
 
 /** 畳んだ 1 行に出す「次に送る指示」（初めの行。文がなく添付だけなら、その数） */

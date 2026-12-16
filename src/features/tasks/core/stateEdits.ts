@@ -4,6 +4,7 @@ import { TASK_STATE_LABELS, type TaskState } from "@shared/chat/chatTask";
 import { aiCanMove, canMove, doneBlockReason, opensNewRound, proposalApplies, REVIEW_FIX_NEED_FINDINGS } from "@shared/tasks/flow";
 import type { ReviewWorkplace } from "@shared/tasks/reviews";
 import type { Actor } from "@shared/tasks/types";
+import { implWorkplacePatch, type TaskWorkplace, type TaskWorkplaceKind } from "@shared/tasks/workplace";
 import type { Clock } from "@/foundation/core/clock";
 import { tx } from "@/foundation/core/db/tx";
 import { Conflict, Invalid } from "@/foundation/core/errors";
@@ -11,12 +12,13 @@ import type { TaskRow } from "./db/tasks";
 import { validateFixFindingIds } from "./findingEdits";
 import type { TaskService } from "./service";
 
-/** 状態変更の追加引数（押している最中の確かめ・取消理由・修正対象の指摘・レビューの作業場所） */
+/** 状態変更の追加引数（押している最中の確かめ・取消理由・修正対象の指摘・レビューの作業場所・実装の作業場所） */
 export interface SetStateOptions {
   except?: number;
   reason?: string | null;
   fixFindingIds?: readonly number[];
   workplace?: ReviewWorkplace | null;
+  implWorkplace?: TaskWorkplace | null;
 }
 
 const reasonOf = (reason?: string | null): string | null => reason?.trim() || null;
@@ -58,8 +60,19 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">) {
       () => {
         const t = s.require(project, number);
         if (t.state === to) {
-          if (to === "reviewing" && opts.workplace) s.reviews.recordReviewWorkplace(t.id, opts.workplace);
-          return { row: t, changed: false };
+          let changed = false;
+          if (to === "reviewing" && opts.workplace) {
+            s.reviews.recordReviewWorkplace(t.id, opts.workplace);
+            changed = true;
+          }
+          if ((to === "running" || to === "review_fixing") && opts.implWorkplace) {
+            const patch = implWorkplacePatch(opts.implWorkplace);
+            if (t.impl_workplace_kind !== patch.impl_workplace_kind || t.impl_worktree_path !== patch.impl_worktree_path) {
+              const updated = s.tasks.update(t.id, patch);
+              return { row: updated, changed: false, notify: true };
+            }
+          }
+          return { row: t, changed: false, notify: changed };
         }
         if (!(actor === "user" ? canMove(t.state, to) : aiCanMove(t.state, to))) {
           throw new Invalid(`${TASK_STATE_LABELS[t.state]}から${TASK_STATE_LABELS[to]}には移せません`);
@@ -102,14 +115,15 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">) {
           ...(to === "considering" ? { steps_confirmed_at: null } : {}),
           ...(opensNewRound(t.state, to) ? { round: t.round + 1 } : {}),
           ...(nextNeedsReReview !== undefined ? { needs_re_review: nextNeedsReReview } : {}),
+          ...((to === "running" || to === "review_fixing") && opts.implWorkplace ? implWorkplacePatch(opts.implWorkplace) : {}),
         });
         s.records.events.add(t.id, actor, { kind: "state", from: t.state, to, reason });
         staleProposals(row, opts.except);
-        return { row, changed: true };
+        return { row, changed: true, notify: true };
       },
       "immediate",
     );
-    if (result.changed || (to === "reviewing" && opts.workplace)) await s.afterTaskChange(project, result.row, { chats: result.changed });
+    if (result.notify) await s.afterTaskChange(project, result.row, { chats: result.changed });
     return result.row;
   }
 
@@ -121,11 +135,27 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">) {
     await s.afterTaskChange(project, t);
   }
 
+  /** 実装中・指摘修正中の作業場所を記録・更新する（実行中/修正中の続ける・新規チャット開始後など。silent 時は控えと通知を出さない） */
+  async function recordImplWorkplace(project: Project, number: number, workplace: TaskWorkplace, opts: { silent?: boolean } = {}): Promise<void> {
+    const t = s.require(project, number);
+    if (t.state !== "running" && t.state !== "review_fixing") return;
+    const patch = implWorkplacePatch(workplace);
+    if (t.impl_workplace_kind === patch.impl_workplace_kind && t.impl_worktree_path === patch.impl_worktree_path) return;
+    const row = s.tasks.update(t.id, patch);
+    if (!opts.silent) await s.afterTaskChange(project, row);
+  }
+
   /**
    * チャット開始に伴う確認待ち → レビュー指摘修正中の仮確定（DB だけ原子的に更新し、チャット起動が確定したあとに finishFixStart で通知・控えを書く）。
-   * チャット起動前に失敗した場合は rollbackFixStart で直前イベントごと戻す
+   * チャット起動前に失敗した場合は rollbackFixStart で直前イベント・実装作業場所ごと戻す
    */
-  function startFix(project: Project, number: number, fixFindingIds: readonly number[], actor: Actor): { row: TaskRow; prevChangedAt: string; eventIds: number[] } {
+  function startFix(
+    project: Project,
+    number: number,
+    fixFindingIds: readonly number[],
+    actor: Actor,
+    implWorkplace?: TaskWorkplace | null,
+  ): { row: TaskRow; prevChangedAt: string; prevImplWorkplace: { kind: TaskWorkplaceKind | null; worktree_path: string | null }; eventIds: number[] } {
     return tx(
       s.db,
       () => {
@@ -133,12 +163,17 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">) {
         if (t.state !== "confirming") throw new Invalid(`${TASK_STATE_LABELS[t.state]}から${TASK_STATE_LABELS.review_fixing}には移せません`);
         const fixIds = validateFixFindingIds(s, t, fixFindingIds);
         const prevChangedAt = t.state_changed_at;
+        const prevImplWorkplace = { kind: t.impl_workplace_kind, worktree_path: t.impl_worktree_path };
         const now = clock.iso();
         s.reviews.setFixTargets(t.id, fixIds);
-        const row = s.tasks.update(t.id, { state: "review_fixing", state_changed_at: now });
+        const row = s.tasks.update(t.id, {
+          state: "review_fixing",
+          state_changed_at: now,
+          ...(implWorkplace ? implWorkplacePatch(implWorkplace) : {}),
+        });
         const targetEv = s.records.events.add(t.id, actor, { kind: "fix_targets_selected", count: fixIds.length });
         const stateEv = s.records.events.add(t.id, actor, { kind: "state", from: "confirming", to: "review_fixing", reason: null });
-        return { row, prevChangedAt, eventIds: [targetEv, stateEv] };
+        return { row, prevChangedAt, prevImplWorkplace, eventIds: [targetEv, stateEv] };
       },
       "immediate",
     );
@@ -149,8 +184,14 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">) {
     await s.afterTaskChange(project, row, { chats: true });
   }
 
-  /** チャットの起動や送信に失敗したとき、直前の確認待ち → レビュー指摘修正中と対象選択イベントを取り消す */
-  async function rollbackFixStart(project: Project, number: number, prevChangedAt: string, eventIds: readonly number[] = []): Promise<void> {
+  /** チャットの起動や送信に失敗したとき、直前の確認待ち → レビュー指摘修正中と対象選択イベント・実装作業場所を取り消す */
+  async function rollbackFixStart(
+    project: Project,
+    number: number,
+    prevChangedAt: string,
+    eventIds: readonly number[] = [],
+    prevImplWorkplace?: { kind: TaskWorkplaceKind | null; worktree_path: string | null },
+  ): Promise<void> {
     const row = tx(
       s.db,
       () => {
@@ -158,12 +199,16 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">) {
         if (t.state !== "review_fixing") return t;
         s.reviews.clearFixTargets(t.id);
         s.records.events.removeByIds(t.id, eventIds);
-        return s.tasks.update(t.id, { state: "confirming", state_changed_at: prevChangedAt });
+        return s.tasks.update(t.id, {
+          state: "confirming",
+          state_changed_at: prevChangedAt,
+          ...(prevImplWorkplace ? { impl_workplace_kind: prevImplWorkplace.kind, impl_worktree_path: prevImplWorkplace.worktree_path } : {}),
+        });
       },
       "immediate",
     );
     await s.afterTaskChange(project, row, { chats: true });
   }
 
-  return { confirm, setState, recordReviewWorkplace, startFix, finishFixStart, rollbackFixStart };
+  return { confirm, setState, recordReviewWorkplace, recordImplWorkplace, startFix, finishFixStart, rollbackFixStart };
 }

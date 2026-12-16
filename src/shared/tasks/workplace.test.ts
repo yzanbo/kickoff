@@ -1,0 +1,134 @@
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import { makeChat } from "@shared/chat/testing";
+import type { GitWorktree } from "@shared/foundation/workplace";
+import {
+  implWorkplacePatch,
+  inferLegacyImplWorkplace,
+  matchesImplWorkplace,
+  resolveImplWorkplace,
+  resolveRecordedImplWorkplace,
+  workplaceOfChat,
+} from "./workplace";
+
+const wt = (path: string, patch: Partial<GitWorktree> = {}): GitWorktree => ({
+  path,
+  root: path,
+  branch: "task/0001-a",
+  head: "abc",
+  main: false,
+  locked: false,
+  prunable: false,
+  folder_missing: false,
+  ...patch,
+});
+
+test("resolveRecordedImplWorkplace: main はそのまま、worktree は一覧で有効性を検証し prunable/folder_missing/不在 を弾く", () => {
+  assert.deepEqual(resolveRecordedImplWorkplace({ kind: "main", worktree_path: null }, []), { kind: "main", recorded: true });
+  assert.deepEqual(resolveRecordedImplWorkplace({ kind: "worktree", worktree_path: "/repo-wt" }, [wt("/repo-wt")]), {
+    kind: "worktree",
+    worktree_path: "/repo-wt",
+    branch: "task/0001-a",
+    recorded: true,
+  });
+  assert.deepEqual(resolveRecordedImplWorkplace({ kind: "worktree", worktree_path: "/repo-wt" }, [wt("/repo-wt", { prunable: true })]), {
+    kind: "unavailable",
+    reason: "missing_worktree",
+    worktree_path: "/repo-wt",
+    recorded: true,
+  });
+  assert.deepEqual(resolveRecordedImplWorkplace({ kind: "worktree", worktree_path: "/repo-wt" }, [wt("/repo-wt", { folder_missing: true })]), {
+    kind: "unavailable",
+    reason: "missing_worktree",
+    worktree_path: "/repo-wt",
+    recorded: true,
+  });
+  assert.deepEqual(resolveRecordedImplWorkplace({ kind: "worktree", worktree_path: "/repo-wt" }, []), {
+    kind: "unavailable",
+    reason: "missing_worktree",
+    worktree_path: "/repo-wt",
+    recorded: true,
+  });
+});
+
+test("inferLegacyImplWorkplace: worktree_path あり・本体・片付け印（finished_worktree_branch / workplace_moved）・直結 0 件を順に判定する", () => {
+  // アーカイブ済みの直結チャットも判定対象に含まれ、active_at が最新の worktree_path が採用される
+  const olderWt = makeChat(1, { worktree_path: "/wt-old", active_at: "2026-12-01T00:00:00Z", archived_at: "2026-12-01T01:00:00Z" });
+  const newerWt = makeChat(2, { worktree_path: "/wt-new", active_at: "2026-12-02T00:00:00Z", archived_at: "2026-12-02T01:00:00Z" });
+  assert.deepEqual(
+    inferLegacyImplWorkplace({
+      directChats: [olderWt, newerWt],
+      worktrees: [wt("/wt-old"), wt("/wt-new", { branch: "task/new" })],
+      latestMoveReasonOf: () => null,
+    }),
+    { kind: "worktree", worktree_path: "/wt-new", branch: "task/new", recorded: false },
+  );
+
+  // 最新 worktree_path が prunable / 消失なら片付け済みや本体へ落ちず利用不可になる
+  assert.deepEqual(
+    inferLegacyImplWorkplace({
+      directChats: [makeChat(3, { worktree_path: null, active_at: "2026-12-03T00:00:00Z" }), newerWt],
+      worktrees: [wt("/wt-new", { prunable: true })],
+      latestMoveReasonOf: () => null,
+    }),
+    { kind: "unavailable", reason: "missing_worktree", worktree_path: "/wt-new", recorded: false },
+  );
+
+  // worktree_path なしのみ: 最新直結に finished_worktree_branch があれば片付け済み
+  assert.deepEqual(
+    inferLegacyImplWorkplace({
+      directChats: [
+        makeChat(4, { worktree_path: null, active_at: "2026-12-01T00:00:00Z" }),
+        makeChat(5, { worktree_path: null, active_at: "2026-12-02T00:00:00Z", finished_worktree_branch: "task/done" }),
+      ],
+      worktrees: [],
+      latestMoveReasonOf: () => null,
+    }),
+    { kind: "unavailable", reason: "finished", worktree_path: null, recorded: false },
+  );
+
+  // finished_worktree_branch が消えていても直近の workplace_moved が worktree_finished なら片付け済み
+  assert.deepEqual(
+    inferLegacyImplWorkplace({
+      directChats: [makeChat(6, { worktree_path: null, active_at: "2026-12-02T00:00:00Z", finished_worktree_branch: null })],
+      worktrees: [],
+      latestMoveReasonOf: (id) => (id === 6 ? "worktree_finished" : null),
+    }),
+    { kind: "unavailable", reason: "finished", worktree_path: null, recorded: false },
+  );
+
+  // 直近の直結チャットに片付け印がなければ本体（古い別チャットに印があっても最新基準）
+  assert.deepEqual(
+    inferLegacyImplWorkplace({
+      directChats: [
+        makeChat(7, { worktree_path: null, active_at: "2026-12-01T00:00:00Z", finished_worktree_branch: "task/old" }),
+        makeChat(8, { worktree_path: null, active_at: "2026-12-03T00:00:00Z" }),
+      ],
+      worktrees: [],
+      latestMoveReasonOf: (id) => (id === 8 ? "user" : "worktree_finished"),
+    }),
+    { kind: "main", recorded: false },
+  );
+
+  // 直結チャット 0 件は判定不能
+  assert.deepEqual(
+    inferLegacyImplWorkplace({ directChats: [], worktrees: [], latestMoveReasonOf: () => null }),
+    { kind: "unavailable", reason: "unknown", worktree_path: null, recorded: false },
+  );
+});
+
+test("resolveImplWorkplace・matchesImplWorkplace・ヘルパー: 記録ありは補完せず優先し、場所一致を正しく判定する", () => {
+  const res = resolveImplWorkplace({
+    recorded: { impl_workplace_kind: "main", impl_worktree_path: null },
+    directChats: [makeChat(1, { worktree_path: "/wt-other" })],
+    worktrees: [wt("/wt-other")],
+    latestMoveReasonOf: () => null,
+  });
+  assert.deepEqual(res, { kind: "main", recorded: true });
+  assert.equal(matchesImplWorkplace(makeChat(1, { worktree_path: null }), res), true);
+  assert.equal(matchesImplWorkplace(makeChat(1, { worktree_path: "/wt-other" }), res), false);
+  assert.equal(matchesImplWorkplace(makeChat(1, { worktree_path: null }), { kind: "unavailable", reason: "unknown", worktree_path: null, recorded: false }), false);
+
+  assert.deepEqual(workplaceOfChat(makeChat(1, { worktree_path: "/wt-1" })), { kind: "worktree", worktree_path: "/wt-1" });
+  assert.deepEqual(implWorkplacePatch({ kind: "main", worktree_path: "/ignored" }), { impl_workplace_kind: "main", impl_worktree_path: null });
+});

@@ -1,5 +1,6 @@
 import type { ModelOption } from "@shared/ai/types";
-import { EFFORT_LEVELS, PERMISSION_MODES, type EffortLevel, type PermissionMode } from "@shared/settings/types";
+import { providerCan } from "@shared/ai/providers";
+import { EFFORT_LEVELS, PERMISSION_MODES, type EffortLevel, type PermissionMode, type ProviderId } from "@shared/settings/types";
 
 /** 各 AI の系統（性能の高い順。Gemini の一覧に混ざる Claude は後ろに置く） */
 const CLAUDE_FAMILIES = ["fable", "opus", "sonnet", "haiku"] as const;
@@ -95,12 +96,22 @@ export function effortsFor(model: ModelOption | undefined, models: readonly Mode
   return known.length > 0 ? known : EFFORT_LEVELS;
 }
 
-/** 対応の通知がない場合を、非対応や対応済みと混同しない。 */
-export function fastSupportOf(model: ModelOption | undefined, loading: boolean): "supported" | "unsupported" | "loading" | "unknown" {
+/** ファストモードの対応状況（supported = 対応、unsupported = 非対応、loading = 取得中、unknown = 未通知） */
+export type FastSupport = "supported" | "unsupported" | "loading" | "unknown";
+
+/** 対応の通知がない場合を、非対応や対応済みと混同しない（AI 自体が非対応なら常に unsupported）。 */
+export function fastSupportOf(model: ModelOption | undefined, loading: boolean, provider?: ProviderId): FastSupport {
+  if (provider !== undefined && !providerCan(provider, "fast_mode")) return "unsupported";
   if (model?.supports_fast_mode === true) return "supported";
   if (model?.supports_fast_mode === false) return "unsupported";
   return loading ? "loading" : "unknown";
 }
+
+/**
+ * 見せて送るファストモード（チャット欄と作業するチャットの AI 欄で同じ）。対応が確かなときだけ選んだ値で、取得中・分からない間はオフ
+ * （希望は消さずに持っておき、実行には渡さない。省くと既存のチャットの前の値のまま送られ、見せた値と食い違う）
+ */
+export const effectiveFastMode = (fastSupport: FastSupport, picked: boolean): boolean => fastSupport === "supported" && picked;
 
 /** そのモデルで選べる権限モード（Auto mode は対応しているモデルだけ。モデルが分からなければすべて） */
 export function permissionChoices(model: ModelOption | undefined): PermissionMode[] {

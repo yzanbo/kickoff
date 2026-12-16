@@ -11,8 +11,8 @@ import { useProjects } from "@/features/projects/ui";
 import { NO_MODELS, useModelsState } from "@/features/ai/ui/stores/providers";
 import { useProjectAiDefaults } from "@/features/ai/ui/stores/projectAiDefaults";
 import { useAppSettings } from "@/foundation/ui/settings/appSettings";
-import { fitChatOptions, initialChatOptions, type DefaultedFor } from "./chatOptionsRules";
-import { fastSupportOf } from "./models";
+import { initialChatOptions, nextChatOptions, type DefaultedFor, type ReceivedChatOptions } from "./chatOptionsRules";
+import { effectiveFastMode, fastSupportOf } from "./models";
 
 /** 既定の深さを取り直すまでの間（Claude Code の設定を書き換えたら、しばらくして直る） */
 const EFFORT_DEFAULT_MAX_AGE_MS = 60_000;
@@ -67,17 +67,15 @@ export function useChatOptions({ initial, projectId, worktree, provider: provide
   const modelState = useModelsState(provider);
   const models = modelState.data ?? NO_MODELS;
   const [picked, setPicked] = useState<ChatOptions>(() => pickedFrom(initial));
-  // 既存のチャットの AI を途中で替えたら、コアが当て直したそのチャットの選択に合わせ直す。
-  // 前の AI のモデル・権限モードを残すと、確認画面で見せた値と違うものを新しい AI に送ってしまう（Claude Code は一覧の外のモデル名も受け付けるので、下の合わせ直しでも直らない）
-  const [optionsProvider, setOptionsProvider] = useState(provider);
-  if (initial && optionsProvider !== provider) {
-    setOptionsProvider(provider);
-    setPicked(pickedFrom(initial));
-  }
-  // 一覧にないモデルはその AI の既定のモデルに、選んだモデルが対応していない深さ・Auto mode・ファストモードは外す（描く中で直す。同じなら同じ物）
-  const fitted = fitChatOptions(picked, models, provider);
-  if (fitted !== picked) setPicked(fitted);
-  const { model, effort, permission_mode: permission, fast_mode: fastMode } = fitted;
+  // 既存のチャットで AI または前回 initial の 4 項目（model・effort・permission_mode・fast_mode）が変わったら追従する。
+  // 無関係な再描画や SSE 更新では編集中の未送信選択を消さない
+  const [synced, setSynced] = useState<ReceivedChatOptions | null>(() => (initial ? { provider, options: pickedFrom(initial) } : null));
+  // 一覧にないモデルはその AI の既定のモデルに、選んだモデルが対応していない深さ・Auto mode・ファストモードは外す（描く中で直す。同じなら同じ物）。
+  // 追従する値も合わせてから 1 回で選択にする（決まりは nextChatOptions）
+  const next = nextChatOptions(picked, synced, initial ? { provider, options: pickedFrom(initial) } : null, models, provider);
+  if (next.received) setSynced(next.received);
+  if (next.picked !== picked) setPicked(next.picked);
+  const { model, effort, permission_mode: permission, fast_mode: fastMode } = next.picked;
 
   // 新しいチャットは、設定とプロジェクト（と AI ごとの既定）が届いたら、その既定から始める（どれも店から）。既定を当てたプロジェクトと AI を覚え、替わったら当て直す
   const [fresh] = useState(!initial);
@@ -96,15 +94,15 @@ export function useChatOptions({ initial, projectId, worktree, provider: provide
   }, [settings, projectId, projectsLoaded, project, projectDefaults, provider]);
 
   const current = models.find((m) => m.value === model);
-  const fastSupport = fastSupportOf(current, modelState.loading);
+  const fastSupport = fastSupportOf(current, modelState.loading, provider);
 
   // 深さを指定しないとき（既定）に、実際に使われる深さ（Claude Code の設定から。モデルを変えたら取り直す。既定の深さを読めない AI は読まない）
   const modelId = current?.resolved_model ?? model;
   const effortDefault = useKeyedStore(effortDefaults, projectId === undefined || !providerCan(provider, "effort_default") ? undefined : effortKeyOf(projectId, modelId, worktree)).data;
 
   // 推論の深さの null は「指定しない」（モデルの既定に任せる）。ファストモードは対応が分からない間、希望を消さず実行にも渡さない
-  const effectiveFastMode = fastSupport === "supported" && fastMode;
-  const options: ChatOptions = { model, effort, permission_mode: permission, fast_mode: effectiveFastMode };
+  const shownFastMode = effectiveFastMode(fastSupport, fastMode);
+  const options: ChatOptions = { model, effort, permission_mode: permission, fast_mode: shownFastMode };
   return {
     provider,
     models,
@@ -115,7 +113,7 @@ export function useChatOptions({ initial, projectId, worktree, provider: provide
     setEffort: (value: EffortLevel | null) => setPicked((p) => ({ ...p, effort: value })),
     permission,
     setPermission: (value: PermissionMode) => setPicked((p) => ({ ...p, permission_mode: value })),
-    fastMode: effectiveFastMode,
+    fastMode: shownFastMode,
     fastSupport,
     setFastMode: (value: boolean) => setPicked((p) => ({ ...p, fast_mode: value })),
     effortDefault,

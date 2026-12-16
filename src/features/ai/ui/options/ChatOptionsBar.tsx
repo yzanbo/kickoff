@@ -111,8 +111,8 @@ export function ChatOptionsBar({ state, disabled }: { state: ChatOptionsState; d
         ]}
         onChange={setPermission}
       />
-      {/* 非対応と分かったモデルでは出さない。取得中・不明のときは押せない形で残す */}
-      {fastSupport !== "unsupported" && (
+      {/* ファストモードを持つ AI（Claude Code・Codex）で非対応と確定していないときだけ出す */}
+      {providerCan(provider, "fast_mode") && fastSupport !== "unsupported" && (
         <IconButton
           type="button"
           icon={Zap}

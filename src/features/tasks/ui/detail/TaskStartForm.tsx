@@ -1,18 +1,72 @@
-import { Sparkles } from "lucide-react";
 import type { KeyboardEvent } from "react";
 import { STATE_LOOKS } from "@shared/chat/stateLooks";
 import { KeyHint, matchKeyOf, useCommandKeyProps } from "@/foundation/ui/commands";
+import { cx } from "@/foundation/ui/lib/cx";
 import { consumeKey } from "@/foundation/ui/lib/keys";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { Field } from "@/foundation/ui/kit/Field";
+import { Notice } from "@/foundation/ui/kit/Notice";
 import { ChatLabel, ChatStateMark, useChatStates } from "@/features/chat/ui";
 import { tasksKeys } from "@/features/tasks/ui/keys";
+import { BranchNameField } from "./BranchNameField";
+import { TaskChatAiField } from "./TaskChatAiField";
 import { taskWorktreeLabel } from "./taskStartModel";
 import type { TaskStartState } from "./useTaskStart";
 
-/** どのチャットで: 直につないだチャット（最後に動いた順。いちばん上が既定）と「新しいチャットで始める」 */
+/** どのチャットで: レビュー時は直結＋直結由来の親子チャット（実装場所一致のみ選択可）、ほかは直結チャット */
 function TargetField({ s }: { s: TaskStartState }) {
   const { stateOf } = useChatStates();
+  if (s.kind === "review") {
+    const newBlocked = s.reviewWorkplace !== null && !s.reviewWorkplace.canStart;
+    return (
+      <fieldset className="task-start-field">
+        <legend className="field-label">どのチャットで</legend>
+        {s.reviewWorkplace?.unavailableReason && (
+          <Notice look="boxed" className="task-review-wp-notice" role="status">
+            実装した作業場所を確認できません: {s.reviewWorkplace.unavailableReason}
+          </Notice>
+        )}
+        {s.reviewCandidates.map((item, i) => (
+          <label key={item.chat.id} className={cx("check", item.disabled && "disabled")}>
+            <input
+              type="radio"
+              name="task-start-target"
+              disabled={item.disabled}
+              checked={s.target === item.chat.id}
+              onChange={() => s.pickTarget(item.chat.id)}
+            />
+            <span className="task-start-choice">
+              <span className="task-start-chat">
+                <ChatStateMark chat={item.chat} />
+                <span className="task-start-chat-name">
+                  <ChatLabel chat={item.chat} />
+                </span>
+              </span>
+              <span className="muted small">
+                {i === 0 && "いちばん最近 · "}
+                {STATE_LOOKS[stateOf(item.chat)].label}
+                {` · ${item.workplaceLabel}`}
+              </span>
+              {item.disabledReason && <span className="task-start-disabled-reason small">{item.disabledReason}</span>}
+            </span>
+          </label>
+        ))}
+        <label className={cx("check", newBlocked && "disabled")}>
+          <input
+            type="radio"
+            name="task-start-target"
+            disabled={newBlocked}
+            checked={s.target === "new"}
+            onChange={() => s.pickTarget("new")}
+          />
+          <span className="task-start-choice">
+            <span>新しいチャットで始める</span>
+            {s.reviewWorkplace?.label && <span className="muted small">作業場所: {s.reviewWorkplace.label}</span>}
+          </span>
+        </label>
+      </fieldset>
+    );
+  }
   return (
     <fieldset className="task-start-field">
       <legend className="field-label">どのチャットで</legend>
@@ -42,8 +96,8 @@ function TargetField({ s }: { s: TaskStartState }) {
 }
 
 /**
- * 作業場所（「実行する」で Git の作業場所があるとき: 新しいワークツリー（ブランチの名前は直せ、AI に案を考えてもらえる）・いまのまま。
- * レビューを新しいチャットで頼み、実行したチャットのワークツリーがあるとき: そのワークツリー・本体）
+ * 作業場所（「実行する」で Git の作業場所があるとき: 新しいワークツリー・いまのまま。
+ * 指摘修正を新しいチャットで頼み、実行・レビュー済みワークツリーがあるとき: そのワークツリー・本体）
  */
 function PlaceField({ s }: { s: TaskStartState }) {
   const choice = s.placeChoice;
@@ -79,17 +133,7 @@ function PlaceField({ s }: { s: TaskStartState }) {
           {choice.blocked !== null && <span className="muted small">{choice.blocked}</span>}
         </span>
       </label>
-      {s.place === "new_worktree" && (
-        <div className="task-start-branch">
-          <input type="text" aria-label="ブランチの名前" value={s.branch} spellCheck={false} onChange={(e) => s.setBranch(e.target.value)} />
-          {/* 押したときだけ軽い AI に 1 回聞く（タスクの名前と .md の頭から、task/0095-英語の短い名前）。聞いている間は待ちの形 */}
-          {s.canSuggestBranch && (
-            <button type="button" className="btn" data-size="sm" disabled={s.suggestingBranch} aria-busy={s.suggestingBranch || undefined} onClick={s.suggestBranch}>
-              <Sparkles size={13} /> {s.suggestingBranch ? "考えています…" : "AI に考えてもらう"}
-            </button>
-          )}
-        </div>
-      )}
+      {s.place === "new_worktree" && <BranchNameField b={s.branch} projectId={s.projectId} common={s.common} />}
       <label className="check">
         <input type="radio" name="task-start-place" checked={s.place === "current"} onChange={() => s.pickPlace("current")} />
         <span>いまのまま</span>
@@ -121,6 +165,7 @@ export function TaskStartForm({ s, onStarted }: { s: TaskStartState; onStarted: 
     >
       <TargetField s={s} />
       <PlaceField s={s} />
+      <TaskChatAiField ai={s.ai} />
       <Field label="頼む文">
         <textarea rows={7} autoFocus value={s.text} placeholder={s.loadingPrompt ? "頼み方を読んでいます…" : undefined} onChange={(e) => s.setText(e.target.value)} onKeyDown={onTextKeyDown} />
       </Field>

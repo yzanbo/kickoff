@@ -11,7 +11,7 @@ import { agyAgent, agyMcpCall, agyParams, agyPermission, guardedRun, onPrompt, p
 import { SANDBOX_UNAVAILABLE } from "@/features/ai/core/providers/acp/provider";
 import { cursorProvider } from "@/features/ai/core/providers/cursor/provider";
 import { StdioRpcError } from "@/features/ai/core/providers/stdioRpc";
-import { agySessionMissing, geminiProvider } from "./provider";
+import { agyAskFailure, agySessionMissing, geminiProvider } from "./provider";
 
 test("Gemini（agy）の起動: --process-per-session で、砂場の一覧があれば sandbox-exec の決まりで包む（砂場なし・一覧なしは包まない。起こせなければ動かさない）", async () => {
   const wrapped = agyAgent();
@@ -351,4 +351,26 @@ test("Gemini（agy）の実行モデルと推論の深さ: 既定開始・選択
   assert.deepEqual(noEffortRec.events.filter((e) => e.type === "init" || e.type === "effort"), [
     { type: "init", session_id: "ses-none", model: "gemini-pro-orchestrator-neon", permission_mode: "default", effort: null },
   ]);
+});
+
+test("1 回だけ聞く: agy の利用上限の知らせ（stopReason: end_turn の普通の答えの文）は答えにせず失敗にする。ほかの「⚠」の文と答えはそのまま", async () => {
+  const quota = "\n⚠ Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 123h20m40s.\n";
+  assert.equal(agyAskFailure(quota), "Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 123h20m40s.");
+  assert.equal(agyAskFailure("⚠ 注意: この名前は長すぎます"), null);
+  assert.equal(agyAskFailure("quota reached を直す"), null);
+  assert.equal(agyAskFailure("feature/add-x"), null);
+
+  const agent = fakeAcpAgent({});
+  onPrompt(agent, async (s) => {
+    update(s, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: quota } });
+    await tick();
+  });
+  await assert.rejects(geminiProvider({ spawn: agent.spawn }).ask("ブランチ名を付けて"), /Gemini（Antigravity） が答えられませんでした（Individual quota reached\./);
+  // Cursor は見分けない（形を確かめていない。ブランチ名の側で文の答えを弾く）
+  const cursorAgent = fakeAcpAgent({});
+  onPrompt(cursorAgent, async (s) => {
+    update(s, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: quota } });
+    await tick();
+  });
+  assert.equal(await cursorProvider({ spawn: cursorAgent.spawn }).ask("ブランチ名を付けて"), quota.trim());
 });

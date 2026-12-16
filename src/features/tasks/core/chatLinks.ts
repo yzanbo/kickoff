@@ -21,14 +21,18 @@ export interface ResolvedTaskLink {
   link: TaskLink;
 }
 
+/** つながりの由来（直結とその子孫 = direct・ノートのファイルとその子孫 = file）付きの解決結果 */
+export interface ResolvedTaskLinkOrigin extends ResolvedTaskLink {
+  origin: "direct" | "file";
+}
+
 /**
- * チャットのタスクを決める。chain は自分・親・親の親…の順（いちばん近いものから。たどれた所まで）。決まった所で読むのをやめるので、
- * 先祖は読み進めたぶんだけ引くもの（chat の lineageUpward）を渡せばよい。
+ * チャットのタスクと由来（direct / file）を決める。chain は自分・親・親の親…の順（いちばん近いものから。たどれた所まで）。
  * ① 自分の行（task_id があれば直のつながり、null の行ならタスクなし）→ ② 自分のノートがタスクのフォルダの中ならファイル →
- * ③ いちばん近い先祖（行に task_id があれば引き継ぎ・null の行ならタスクなし・タスクのフォルダの中のノートのチャットなら引き継ぎ）→ ④ なし。
+ * ③ いちばん近い先祖（行に task_id があれば引き継ぎ（direct 由来）・null の行ならタスクなし・タスクのフォルダの中のノートのチャットなら引き継ぎ（file 由来））→ ④ なし。
  * つながるのは同じプロジェクトのタスクだけ（ほかのプロジェクトの先祖・タスクはたどらない）
  */
-export function resolveChatTask(chain: Iterable<LinkChat>, reads: ChatLinkReads): ResolvedTaskLink | null {
+export function resolveChatTaskOrigin(chain: Iterable<LinkChat>, reads: ChatLinkReads): ResolvedTaskLinkOrigin | null {
   let self: LinkChat | null = null;
   for (const chat of chain) {
     const own = self === null;
@@ -37,11 +41,17 @@ export function resolveChatTask(chain: Iterable<LinkChat>, reads: ChatLinkReads)
     const row = reads.rowOf(chat.id);
     if (row) {
       if (row.task_id === null || reads.projectOf(row.task_id) !== self.project_id) return null;
-      return { task_id: row.task_id, link: own ? "direct" : "inherited" };
+      return { task_id: row.task_id, link: own ? "direct" : "inherited", origin: "direct" };
     }
     const folder = chat.note_path === null ? null : taskFolderOfNotePath(chat.note_path);
     const fromFolder = folder === null ? null : reads.folderTask(self.project_id, folder);
-    if (fromFolder !== null) return { task_id: fromFolder, link: own ? "file" : "inherited" };
+    if (fromFolder !== null) return { task_id: fromFolder, link: own ? "file" : "inherited", origin: "file" };
   }
   return null;
+}
+
+/** チャットのタスクを決める（互換の形。task_id と link のみを返す） */
+export function resolveChatTask(chain: Iterable<LinkChat>, reads: ChatLinkReads): ResolvedTaskLink | null {
+  const found = resolveChatTaskOrigin(chain, reads);
+  return found ? { task_id: found.task_id, link: found.link } : null;
 }

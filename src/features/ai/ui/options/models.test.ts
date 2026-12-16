@@ -2,18 +2,28 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { ModelOption } from "@shared/ai/types";
 import { EFFORT_LEVELS, type EffortLevel } from "@shared/settings/types";
-import { effortsFor, fastSupportOf, groupModels, modelDisplayName, modelOptionLabel, splitModelLabel } from "./models";
+import { effectiveFastMode, effortsFor, fastSupportOf, groupModels, modelDisplayName, modelOptionLabel, splitModelLabel } from "./models";
 
 const m = (value: string, label: string): ModelOption => ({ value, label, description: "", efforts: [], supports_auto_mode: true, supports_fast_mode: false });
 
-test("Fast の対応情報があるときだけ操作可能。取得中・取得不能と非対応は分ける", () => {
+test("Fast の対応情報があるときだけ操作可能。取得中・取得不能と非対応は分け、非対応 AI は常に unsupported", () => {
   const model = m("opus", "Opus");
-  assert.equal(fastSupportOf({ ...model, supports_fast_mode: true }, false), "supported");
+  assert.equal(fastSupportOf({ ...model, supports_fast_mode: true }, false, "claude"), "supported");
+  assert.equal(fastSupportOf({ ...model, supports_fast_mode: true }, false, "codex"), "supported");
+  assert.equal(fastSupportOf({ ...model, supports_fast_mode: true }, false, "gemini"), "unsupported");
+  assert.equal(fastSupportOf({ ...model, supports_fast_mode: true }, false, "copilot"), "unsupported");
+  assert.equal(fastSupportOf({ ...model, supports_fast_mode: true }, false, "cursor"), "unsupported");
+  assert.equal(fastSupportOf(undefined, true, "gemini"), "unsupported");
   assert.equal(fastSupportOf({ ...model, supports_fast_mode: false }, false), "unsupported");
   assert.equal(fastSupportOf(undefined, true), "loading");
   assert.equal(fastSupportOf(undefined, false), "unknown");
   assert.equal(fastSupportOf({ ...model, supports_fast_mode: null }, false), "unknown");
   assert.equal(fastSupportOf({ ...model, supports_fast_mode: null }, true), "loading");
+  // 見せて送る値は、対応が確かなときだけ選んだ値（取得中・分からない・非対応はオフ）
+  assert.deepEqual(
+    (["supported", "unsupported", "loading", "unknown"] as const).map((s) => [effectiveFastMode(s, true), effectiveFastMode(s, false)]),
+    [[true, false], [false, false], [false, false], [false, false]],
+  );
 });
 
 test("モデルをファミリーごとにまとめ、Fable → Opus → Sonnet → Haiku、新しいバージョン順に並べる", () => {

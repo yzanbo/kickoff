@@ -105,6 +105,17 @@ function apply(s: ChatRunState, e: RunEvent, env: Env, effects: Effect[]): ChatR
     }
     case "send_next":
       return pumpLater(s, env, effects);
+    case "queue_restore_head": {
+      const idle: ChatRunState = p.kind === "idle" ? s : { ...s, phase: { kind: "idle" } };
+      const already = idle.outbox.later.some((m) => m.id === e.item.id);
+      const later = already ? idle.outbox.later : [e.item, ...idle.outbox.later];
+      const stops = already ? idle.outbox.stops : idle.outbox.stops.map((k) => k + 1);
+      return {
+        ...idle,
+        outbox: { ...idle.outbox, later, stops },
+        gates: { ...idle.gates, gateHold: e.hold },
+      };
+    }
     case "gates":
       return { ...s, gates: { ...s.gates, ...e.patch } };
     case "set_paused":
@@ -122,6 +133,9 @@ function normalize(s: ChatRunState): ChatRunState {
   const gate = s.gates.recovery;
   if (gate?.holds && s.outbox.later.length === 0) s = { ...s, gates: { ...s.gates, recovery: { ...gate, holds: false } } };
   if (s.gates.trust && s.outbox.later.length === 0) s = { ...s, gates: { ...s.gates, trust: false } };
+  if (s.gates.gateHold !== null && s.outbox.later[0]?.id !== s.gates.gateHold.item_id) {
+    s = { ...s, gates: { ...s.gates, gateHold: null } };
+  }
   const p = s.phase;
   if (p.kind !== "turn" || p.telling === null) return s;
   const head = s.outbox.now[0];

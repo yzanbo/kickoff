@@ -7,7 +7,7 @@
   }
 
   .task-start-pop {
-    width: min(440px, calc(100vw - 32px));
+    width: min(480px, calc(100vw - 32px));
     max-height: min(80vh, 640px);
     overflow-y: auto;
     padding: 12px 14px;
@@ -40,6 +40,16 @@
     min-width: 0;
   }
 
+  .task-start-field .check.disabled {
+    cursor: not-allowed;
+    opacity: 0.72;
+  }
+
+  .task-start-disabled-reason {
+    display: block;
+    color: var(--state-needs-input);
+  }
+
   .task-start-chat {
     min-width: 0;
     display: flex;
@@ -54,15 +64,86 @@
     text-overflow: ellipsis;
   }
 
-  /* ブランチの名前の欄と［AI に考えてもらう］（「新しいワークツリー」の行の下に、ラジオの分だけ下げて横に並べる） */
-  .task-start-branch {
+  /* ブランチの名前と提案操作行（「新しいワークツリー」の行の下に、ラジオの分だけ下げる） */
+  .task-branch-block {
     display: flex;
-    align-items: center;
+    flex-direction: column;
     gap: 6px;
     margin-left: 22px;
   }
 
-  .task-start-branch input {
+  .task-start-branch {
+    display: flex;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .task-branch-prefix {
+    position: relative;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+    padding: 5px 8px;
+    font-size: var(--fs-12);
+  }
+
+  .task-branch-prefix:hover {
+    background-image: linear-gradient(var(--fill-hover), var(--fill-hover));
+  }
+
+  .task-branch-prefix:has(.task-branch-prefix-select:focus-visible) {
+    outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+    outline-offset: -1px;
+  }
+
+  .task-branch-prefix-face {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    pointer-events: none;
+  }
+
+  .task-branch-prefix-value {
+    font-family: var(--mono);
+    color: var(--text);
+  }
+
+  .task-branch-prefix-chevron {
+    color: var(--muted);
+  }
+
+  .task-branch-prefix-state {
+    font-size: var(--fs-11);
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .task-branch-prefix.locked {
+    border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+    background: color-mix(in srgb, var(--accent) 12%, var(--bg));
+  }
+
+  .task-branch-prefix.locked .task-branch-prefix-state,
+  .task-branch-prefix.locked .task-branch-prefix-value {
+    color: var(--accent-fg);
+  }
+
+  .task-branch-prefix-select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .task-branch-suffix {
     flex: 1;
     min-width: 0;
     width: auto;
@@ -70,8 +151,104 @@
     font-size: var(--fs-12);
   }
 
-  .task-start-branch .btn {
+  .task-branch-suggest-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .task-branch-one-push-meta {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .task-branch-suggest-actions {
     flex: none;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .task-branch-panel-toggle {
+    padding-inline: 6px;
+  }
+
+  .task-branch-panel-toggle svg {
+    transition: transform 0.15s;
+  }
+
+  .task-branch-panel-toggle svg.open {
+    transform: rotate(180deg);
+  }
+
+  .task-branch-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-elev);
+  }
+
+  .task-branch-panel-section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .task-branch-panel-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .task-branch-panel-default-note {
+    margin: 2px 0;
+  }
+
+  .task-branch-panel-actions {
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .task-branch-panel-defaults {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+  }
+
+  .task-branch-defaults.compact {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .task-branch-defaults-status {
+    grid-column: 1 / -1;
+    font-size: var(--fs-12);
+  }
+
+  .task-chat-ai-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .task-chat-ai-provider-note,
+  .task-chat-ai-note {
+    margin: 2px 0;
+  }
+
+  .task-chat-ai-fast {
+    margin-top: 2px;
   }
 
   .task-start-actions {

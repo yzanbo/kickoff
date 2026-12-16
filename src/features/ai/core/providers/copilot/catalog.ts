@@ -1,5 +1,6 @@
-import type { ModelOption } from "@shared/ai/types";
-import { isEffortLevel } from "@shared/ai/effort";
+import type { ModelOption, ProviderAskDefault } from "@shared/ai/types";
+import { effortWithin, isEffortLevel } from "@shared/ai/effort";
+import type { EffortLevel } from "@shared/settings/types";
 import type { AskModel } from "@/features/ai/core/providers/types";
 import type { ModelInfo } from "./sdk";
 
@@ -29,4 +30,26 @@ export function askModelOf(models: ModelInfo[], tier: AskModel): string | null {
   const byRate = [...priced].sort((a, b) => a.rate - b.rate);
   if (tier === "light") return byRate[0].id;
   return [...byRate].reverse().find((m) => m.rate <= 1)?.id ?? byRate[0].id;
+}
+
+/** Copilot のモデルと対応状況を踏まえて ask 用の推論の深さを決める（capabilities.supports.reasoningEffort === true のときのみ返す） */
+export function copilotAskEffort(modelInfo: ModelInfo | undefined, requested: EffortLevel | null): EffortLevel | null {
+  if (requested === null) return null;
+  if (!modelInfo) return requested;
+  if (modelInfo.capabilities?.supports?.reasoningEffort !== true) return null;
+  const efforts = (modelInfo.supportedReasoningEfforts ?? []).filter(isEffortLevel);
+  return efforts.length > 0 ? effortWithin(requested, efforts) : requested;
+}
+
+/** 1 プッシュの ask（最安モデル＋推論の深さ対応時は low）の実効設定を決める */
+export function askLightDefault(models: ModelInfo[]): ProviderAskDefault {
+  const candidates = models.filter(usable);
+  if (candidates.length === 0) return { model: null, model_label: null, effort: null };
+  const sorted = [...candidates].sort((a, b) => (a.billing?.multiplier ?? 1) - (b.billing?.multiplier ?? 1));
+  const chosen = sorted[0]!;
+  return {
+    model: chosen.id,
+    model_label: chosen.name || chosen.id,
+    effort: copilotAskEffort(chosen, "low"),
+  };
 }

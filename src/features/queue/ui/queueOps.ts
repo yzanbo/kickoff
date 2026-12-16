@@ -1,9 +1,43 @@
 // 送信待ちの行・選んだもの・別のチャットで聞くの操作（行のボタンと右クリックのメニューで共通。どれも送信待ちの API `c` の命令 1 つ）
 import type { QueueAction, QueuedMessage } from "@shared/chat/types";
-import { isQueueAction } from "@shared/chat/queueActions";
+import { isGatedMessage, isIndependentQueueRow, isQueueAction } from "@shared/chat/queueActions";
 import { confirm } from "@/foundation/ui/kit/ask";
 import type { QueueController } from "./queueController";
 import type { QueueActions } from "./queueContext";
+
+/** 送信待ちの 1 行の「すぐ送る」ボタン文言（挟む行は固有文言・ゲート行は作業中でも予約のみ・通常行は途中差し込み） */
+export function queuedRowSendLabel(
+  m: Pick<QueuedMessage, "gate">,
+  busy: boolean,
+  look: { sendBusy: string; sendIdle: string } | null,
+): string {
+  if (look) return busy ? look.sendBusy : look.sendIdle;
+  if (isGatedMessage(m)) return busy ? "終わったらすぐ送る" : "いますぐ送る";
+  return busy ? "いま送る（作業は止めない）" : "いますぐ送る";
+}
+
+/** 複数選択中の操作可否（圧縮・消去・ゲート行は結合対象から除く） */
+export interface QueueSelectionCaps {
+  total: number;
+  normalCount: number;
+  editableCount: number;
+  canMerge: boolean;
+  canSendTogether: boolean;
+}
+
+/** 選択中 ID 一覧に対する書き直し・1 つにまとめる・まとめて送るの有効判定 */
+export function selectionCapsOf(messages: readonly QueuedMessage[], selected: readonly string[]): QueueSelectionCaps {
+  const picked = messages.filter((m) => selected.includes(m.id));
+  const normalCount = picked.filter((m) => !isIndependentQueueRow(m)).length;
+  const editableCount = picked.filter((m) => !isQueueAction(m)).length;
+  return {
+    total: picked.length,
+    normalCount,
+    editableCount,
+    canMerge: normalCount >= 2,
+    canSendTogether: picked.length > 1 ? normalCount >= 2 : normalCount === 1,
+  };
+}
 
 /** 送信待ちの 1 行への操作 */
 export interface QueuedRowActions {
@@ -52,13 +86,18 @@ export function rowActionsOf(q: QueueActions, m: QueuedMessage, i: number, stopB
 
 /** 選んだもの全体への操作（済んだら選ぶのをやめる） */
 export function groupActionsOf(q: QueueActions): QueuedGroupActions {
-  const { c, selection } = q;
+  const { c, selection, view } = q;
   const { selected, clearSelection } = selection;
+  const caps = selectionCapsOf(view.messages, selected);
   const done = (ok: boolean) => void (ok && clearSelection());
   return {
     edit: () => editSelected(q),
-    sendTogether: () => void c.send({ mode: "all", ids: selected }).then(done),
-    merge: () => void c.run({ op: "merge", ids: selected }).then(done),
+    sendTogether: () => {
+      if (caps.canSendTogether) void c.send({ mode: "all", ids: selected }).then(done);
+    },
+    merge: () => {
+      if (caps.canMerge) void c.run({ op: "merge", ids: selected }).then(done);
+    },
     moveTo: (to) => void c.run({ op: "move", ids: selected, to }),
     remove: () => removeSelected(c, selected, clearSelection),
   };
@@ -79,20 +118,21 @@ export function removeSelected(c: QueueController, selected: string[], done: () 
 }
 
 /**
- * 行 id から別のチャットで聞く操作（選んでいる行なら選んだものすべて）。挟む行（会話の圧縮・コンテキストの消去）は持っていかない（送信待ちに残す）。
- * どちらも出せないところでは undefined
+ * 行 id から別のチャットで聞く操作（選んでいる行なら選んだものすべて）。
+ * 挟む行（会話の圧縮・コンテキストの消去）とゲート付き独立行（レビュー依頼など）は持っていかない（単独選択ならメニュー自体を出さない）
  */
 export function askHandlersOf(q: QueueActions, id: string): AskHandlers | undefined {
   const { newChat, child } = q.ask;
   if (!newChat && !child) return undefined;
+  const { selected, clearSelection } = q.selection;
+  const targetIds = selected.includes(id) && selected.length > 1 ? selected : [id];
+  const askableIds = targetIds.filter((x) => {
+    const m = q.view.messages.find((r) => r.id === x);
+    return m && !isIndependentQueueRow(m);
+  });
+  if (askableIds.length === 0) return undefined;
   const withAsked = (run: (ids: string[]) => void) => {
-    const { selected, clearSelection } = q.selection;
-    const ids = selected.includes(id) && selected.length > 1 ? selected : [id];
-    const asked = ids.filter((x) => {
-      const m = q.view.messages.find((r) => r.id === x);
-      return m && !isQueueAction(m);
-    });
-    if (asked.length > 0) run(asked);
+    run(askableIds);
     clearSelection();
   };
   return {

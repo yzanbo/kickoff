@@ -1,18 +1,18 @@
-import os from "node:os";
 import path from "node:path";
-import type { ModelOption, ProviderCliStatus, SlashCommandOption } from "@shared/ai/types";
+import type { ModelOption, ProviderAskDefault, ProviderCliStatus, SlashCommandOption } from "@shared/ai/types";
 import type { ProviderId } from "@shared/settings/types";
 import type { ProviderUsage } from "@shared/ai/usage";
 import { errorMessage } from "@shared/foundation/errors";
 import { findExecutable } from "@/foundation/core/system/exec";
 import { realPathOrSelf } from "@/foundation/core/system/paths";
-import { spawnStdio, type StdioRpc, type StdioSpawn } from "@/features/ai/core/providers/stdioRpc";
+import { spawnStdio, type StdioSpawn } from "@/features/ai/core/providers/stdioRpc";
 import type { ProviderAuth } from "@/features/ai/core/providers/keys";
-import type { AgentProvider, ProviderCallbacks, ProviderLogin, ProviderTurnParams, ProviderTurnResult } from "@/features/ai/core/providers/types";
+import type { AgentProvider, AskOptions, ProviderCallbacks, ProviderLogin, ProviderTurnParams, ProviderTurnResult } from "@/features/ai/core/providers/types";
 import { acpLoginWatch, probeAcpLogin, startAcpLogin, type AcpAuthDeps, type AcpLoginWatch } from "./auth";
+import { askAcp } from "./ask";
 import { acpEnv } from "./config";
 import { AcpLoginState } from "./loginState";
-import type { AvailableCommand, ContentBlock, RequestPermissionRequest, SessionConfigOption, SessionNotification, SessionResponse } from "./protocol";
+import type { AvailableCommand, SessionConfigOption } from "./protocol";
 import { AcpCatalog, probeModelThoughts, recordModelThought, type CatalogProbe, type ModelThought } from "./catalog";
 import { runAcpTurn } from "./turn";
 import type { AcpProviderSpec } from "./spec";
@@ -21,11 +21,10 @@ import { cliVersion } from "@/features/ai/core/providers/shared/process";
 import { CliUpdateCheck } from "@/features/ai/core/providers/shared/cliUpdate";
 import { parseCliVersion } from "@shared/ai/cliUpdates";
 import { withTimeout } from "@shared/foundation/time";
-import { ASK_TIMEOUT_MS } from "@/features/ai/core/providers/shared/turnLifecycle";
 import { readAcpUsage, type AcpUsageDeps, type AcpUsageSpec } from "./usage";
 import { copyAcpSession } from "./fork";
-import { openOutside, type AcpOutsideDeps, type AgentLaunch } from "./agent";
-import { createUnaskedWatch, unaskedToolMessage } from "./unasked";
+import { type AcpOutsideDeps, type AgentLaunch } from "./agent";
+import { runAcpTempSession, type AcpTempSessionDeps } from "./tempSession";
 
 export interface AcpProviderOpts {
   /** エージェントの起動（テストは偽物。省けば PATH の CLI） */
@@ -194,39 +193,17 @@ export class AcpProvider implements AgentProvider {
     );
   }
 
+  /** 1 プッシュ問い合わせ時の実効設定（ACP には軽量モデル区分がないため、AI の既定に任せる） */
+  async askDefault(): Promise<ProviderAskDefault> {
+    return { model: null, model_label: null, effort: null };
+  }
+
   /**
    * ツールを使わずに 1 回だけ聞く: 一時フォルダの新しい会話で、返答の文を返す。
-   * ACP にはモデルの区分（light / standard）を選ぶメソッドがないので、エージェントの既定のモデルで聞く
+   * spec.models がある AI（Gemini）のみ modelId / effort 指定に対応し、Cursor 等はエージェントの既定のモデルで聞く
    */
-  async ask(prompt: string): Promise<string> {
-    // 実行と同じく、聞かずに動かす規則があれば聞かず、頼みなしに動いたら止める（頼みはすべて断るので、動いたものは規則で通ったもの）
-    const rules = this.spec.savedRulesProblem?.();
-    if (rules) throw new Error(rules);
-    const watch = this.spec.unaskedExemptDirs ? createUnaskedWatch({ cwd: os.tmpdir(), exemptDirs: this.spec.unaskedExemptDirs(this.baseEnv) }) : null;
-    let unasked: string | null = null;
-    let found!: () => void;
-    const halted = new Promise<void>((resolve) => (found = resolve));
-    let text = "";
-    await this.tempSession(
-      (update) => {
-        const what = unasked ? null : watch?.observe(update);
-        if (what) {
-          unasked = unaskedToolMessage(this.label, what);
-          found();
-        }
-        if (update.sessionUpdate !== "agent_message_chunk") return;
-        const c = (update as { content: ContentBlock }).content;
-        if (c.type === "text" && typeof c.text === "string") text += c.text;
-      },
-      async (rpc, sessionId) => {
-        const answered = withTimeout(rpc.request("session/prompt", { sessionId, prompt: [{ type: "text", text: prompt }] }), ASK_TIMEOUT_MS, `${this.label} が時間内に答えませんでした`);
-        answered.catch(() => {}); // 止めたあとの失敗は待たない
-        await Promise.race([answered, halted]);
-        if (unasked) rpc.notify("session/cancel", { sessionId });
-      },
-    );
-    if (unasked) throw new Error(unasked);
-    return text.trim();
+  ask(prompt: string, options?: AskOptions): Promise<string> {
+    return askAcp({ ...this.tempSessionDeps(), spec: this.spec, baseEnv: this.baseEnv }, prompt, options);
   }
 
   /**
@@ -238,7 +215,8 @@ export class AcpProvider implements AgentProvider {
     let arrived!: () => void;
     const commandsArrived = new Promise<void>((resolve) => (arrived = resolve));
     const thoughtsByModel = new Map<string, ModelThought>();
-    return this.tempSession(
+    return runAcpTempSession(
+      this.tempSessionDeps(),
       (update) => {
         if (update.sessionUpdate === "available_commands_update") {
           const list = (update as { availableCommands?: unknown }).availableCommands;
@@ -261,40 +239,13 @@ export class AcpProvider implements AgentProvider {
     );
   }
 
-  /**
-   * 一時フォルダ（作業場所の決まりのファイルを読ませない）の新しい会話で用事を済ませる。権限の頼みはすべて断る。
-   * 終わったら会話を消す（消すメソッドがなければ閉じる。CLI の会話の記録に残りうる）。開いた答えはログインの様子とモデルの一覧にも使う
-   */
-  private async tempSession<T>(onUpdate: (update: SessionNotification["update"]) => void, use: (rpc: StdioRpc, sessionId: string, session: SessionResponse) => Promise<T>): Promise<T> {
-    const cwd = os.tmpdir();
-    let sessionId: string | null = null;
-    const { rpc, init, auth } = await openOutside(this.outside, cwd, {
-      // 会話は 1 つだけなので、会話を開いた答えより先に届いた知らせ（ID がまだ分からない）も受ける
-      onNotification: (method, raw) => {
-        const p = raw as SessionNotification;
-        if (method === "session/update" && (sessionId === null || p.sessionId === sessionId)) onUpdate(p.update);
-      },
-      onServerRequest: async (method, raw) => {
-        if (method !== "session/request_permission") throw new Error(`Kickoff は ${method} に答えません`);
-        const reject = (raw as RequestPermissionRequest).options.find((o) => o.kind.startsWith("reject"));
-        return reject ? { outcome: { outcome: "selected", optionId: reject.optionId } } : { outcome: { outcome: "cancelled" } };
-      },
-    });
-    try {
-      const session = await rpc.request<SessionResponse>("session/new", { cwd, mcpServers: [] }).catch((e: unknown) => {
-        throw this.loginFailure(e, auth);
-      });
-      this.loginWatch?.opened(session, auth);
-      this.catalog?.noteConfig(session.configOptions);
-      sessionId = session.sessionId ?? null;
-      if (!sessionId) throw new Error(`${this.label} がセッションの ID を返しませんでした`);
-      const result = await use(rpc, sessionId, session);
-      const caps = init.agentCapabilities?.sessionCapabilities;
-      if (caps?.delete) await rpc.request("session/delete", { sessionId }).catch(() => {});
-      else if (caps?.close) await rpc.request("session/close", { sessionId }).catch(() => {});
-      return result;
-    } finally {
-      rpc.close();
-    }
+  private tempSessionDeps(): AcpTempSessionDeps {
+    return {
+      label: this.label,
+      outside: this.outside,
+      loginWatch: this.loginWatch,
+      catalog: this.catalog,
+      loginFailure: (e, auth) => this.loginFailure(e, auth),
+    };
   }
 }

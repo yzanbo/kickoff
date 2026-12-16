@@ -1,26 +1,29 @@
 // 1 件の画面のボタン（調べる・実行する・続ける・レビューを頼む）で頼む: 頼み方（表 task_prompts。変えていない種類は既定の文）と、新しいチャットで始める・
 // 新しいワークツリーのブランチの名前の案を AI に聞く。いまあるチャットに頼むときは、画面が状態を変えてからチャットの送る API で送る（ここは通らない）
-import fs from "node:fs/promises";
-import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import type { BusEvent } from "@shared/foundation/contract";
 import { TASK_STATE_LABELS } from "@shared/chat/chatTask";
 import type { SendResult } from "@shared/chat/send";
-import type { Chat } from "@shared/chat/types";
+import type { Chat, QueueGateMeta } from "@shared/chat/types";
+import { isCommonProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
 import type { ProviderId } from "@shared/settings/types";
-import { aiTaskBranch } from "@shared/tasks/branches";
-import { reviewFileNumber, taskNameOf } from "@shared/tasks/names";
+import type { TaskBranchSettings } from "@shared/tasks/branches";
 import { startMoveOf } from "@shared/tasks/flow";
 import { promptKindOf, taskPromptsOf, type TaskPrompt, type TaskPromptKind } from "@shared/tasks/prompts";
-import type { FixTaskChatBody, FixTaskChatResult, NewTaskChatBody, NewTaskChatResult, TaskBranchNameResult } from "@shared/tasks/types";
-import { asInvalid, Conflict, Invalid, NotFound } from "@/foundation/core/errors";
+import type { FixTaskChatBody, FixTaskChatResult, NewTaskChatBody, NewTaskChatResult, ReviewTaskChatBody, ReviewTaskChatResult, TaskBranchNameBody, TaskBranchNameResult, TaskChatOptionsPatch } from "@shared/tasks/types";
+import { implWorkplaceUnavailableMessage, matchesImplWorkplace, workplaceOfChat, type ImplWorkplaceResolution } from "@shared/tasks/workplace";
+import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import type { Log } from "@/foundation/core/kernel";
-import { askBranchSlug, canAsk, type AgentProvider } from "@/features/ai/core/index";
+import { requireWorktree } from "@/foundation/core/workplace/worktrees";
+import type { AgentProvider } from "@/features/ai/core/index";
 import type { StartNewChat } from "@/features/chat/core/index";
+import { suggestTaskBranch } from "./branchSuggest";
 import type { TaskChats } from "./chats";
 import { createTaskPromptStore } from "./db/prompts";
+import type { TaskRow } from "./db/tasks";
 import type { TaskEdits } from "./edits";
+import { taskReviewGateMeta } from "./reviewGate";
 import type { TaskService } from "./service";
 
 export interface TaskStartDeps {
@@ -28,37 +31,23 @@ export interface TaskStartDeps {
   log: Log;
   publish(event: BusEvent): void;
   service: Pick<TaskService, "require" | "detail" | "folderPathOf">;
+  branchSettings: Pick<TaskService["branchSettings"], "get" | "set">;
   chats: Pick<TaskChats, "link">;
-  edits: Pick<TaskEdits, "setState" | "recordReviewWorkplace" | "startFix" | "finishFixStart" | "rollbackFixStart">;
+  edits: Pick<TaskEdits, "setState" | "recordReviewWorkplace" | "recordImplWorkplace" | "startFix" | "finishFixStart" | "rollbackFixStart">;
   /** 新しいチャットを作って最初の依頼を送る（chat の startNewChat。共通のワークツリーの断り・ワークツリーを作るのもここ） */
   startChat: StartNewChat;
   /** チャットを引く */
   chatOf(chatId: number): Chat | undefined;
-  /** 既存チャットへ依頼を送る（作業中なら送信待ちへ） */
-  sendChat(chatId: number, text: string): Promise<SendResult>;
+  /** 既存チャットへ依頼を送る（作業中なら送信待ちへ。レビュー依頼はゲート情報と待ち行列維持フラグを渡す） */
+  sendChat(chatId: number, text: string, opts?: { options?: TaskChatOptionsPatch; gate?: QueueGateMeta; queueBehindExisting?: boolean }): Promise<SendResult>;
+  /** 実装した作業場所（いまのワークツリーの一覧で確かめ直す。workplace.resolve の fresh） */
+  implWorkplace(project: Project, task: TaskRow): Promise<ImplWorkplaceResolution>;
+  /** 既存チャットへのレビュー投入前照合（reviewGate.verify） */
+  verifyReview(project: Project, number: number, chat: Chat): Promise<{ ok: true } | { ok: false; reason: string }>;
   /** AI ごとのプロバイダー（ブランチの名前の案を 1 回だけ聞く） */
   providers: Record<ProviderId, AgentProvider>;
   /** タスクの置き場を AI に見せてよいか（AI に見せないノートの中なら、.md を案の元にしない） */
   visible(project: Project): boolean;
-}
-
-/** ブランチの名前の案の元にする .md の頭の文字数 */
-const BRANCH_SOURCE_CHARS = 1500;
-
-/**
- * タスクのフォルダの .md（フォルダと同じ名前の .md、なければ名前の順で最初の .md。レビューのファイルは除く）の頭。
- * なければ・読めなければ null（名前だけで聞く）
- */
-async function taskNoteHead(folder: string, name: string): Promise<string | null> {
-  const entries = await fs.readdir(folder, { withFileTypes: true }).catch(() => []);
-  const notes = entries
-    .filter((e) => e.isFile() && e.name.toLowerCase().endsWith(".md") && !e.name.startsWith(".") && reviewFileNumber(e.name) === null)
-    .map((e) => e.name)
-    .sort();
-  const file = notes.find((n) => n === `${name}.md`) ?? notes[0];
-  if (file === undefined) return null;
-  const text = await fs.readFile(path.join(folder, file), "utf8").catch(() => null);
-  return text === null ? null : text.slice(0, BRANCH_SOURCE_CHARS);
 }
 
 export type TaskStart = ReturnType<typeof createTaskStart>;
@@ -66,8 +55,33 @@ export type TaskStart = ReturnType<typeof createTaskStart>;
 export function createTaskStart(d: TaskStartDeps) {
   const store = createTaskPromptStore(d.db);
   const prompts = (project: Project): TaskPrompt[] => taskPromptsOf(store.saved(project.id));
+  /**
+   * レビュー待ち・レビュー中のタスクを新しいチャットで頼む前に、頼んだ作業場所が実装した作業場所かを確かめる（409）。
+   * 照合の印（gate）は信頼の確かめで待つ道でしか行に付かないので、信頼の有無にかかわらずチャットを作る前にここで断る。
+   * このプロジェクトのワークツリーでない指定は、chat の newChat と同じ requireWorktree で先に断る（400 のまま）。本体のパスは本体として比べる（existingWorktree と同じ）
+   */
+  const requireReviewWorkplace = async (project: Project, task: TaskRow, body: NewTaskChatBody): Promise<void> => {
+    if (body.new_worktree_branch !== undefined) throw new Conflict("レビューは実装した作業場所で始めます（新しいワークツリーでは始められません）");
+    const found = await requireWorktree(project.repo_path, body.worktree_path);
+    const impl = await d.implWorkplace(project, task);
+    if (impl.kind === "unavailable") throw new Conflict(implWorkplaceUnavailableMessage(impl.reason));
+    if (!matchesImplWorkplace({ worktree_path: found && !found.main ? found.path : null }, impl)) {
+      throw new Conflict("実装した作業場所と異なるため、レビューを始められません");
+    }
+  };
   return {
     prompts,
+    /** プロジェクトのタスク用ブランチ名接頭辞の固定設定 */
+    branchSettings(project: Project): TaskBranchSettings {
+      return d.branchSettings.get(project.id);
+    },
+    /** プロジェクトのタスク用ブランチ名接頭辞の固定設定を保存し SSE で知らせる（共通プロジェクトは拒否） */
+    setBranchSettings(project: Project, settings: TaskBranchSettings): TaskBranchSettings {
+      if (isCommonProject(project)) throw new Conflict("共通プロジェクトではブランチ名の接頭辞設定は使えません");
+      const saved = d.branchSettings.set(project.id, settings);
+      d.publish({ type: "task_branch_settings", project_id: project.id, settings: saved });
+      return saved;
+    },
     /** 頼み方を変える（前後の空白を除き、空なら既定に戻す）。開いているどのウィンドウの欄・ボタンも入れ替えるよう知らせる */
     setPrompt(project: Project, kind: TaskPromptKind, text: string | null): TaskPrompt[] {
       store.set(project.id, kind, text?.trim() || null);
@@ -84,6 +98,8 @@ export function createTaskStart(d: TaskStartDeps) {
       const task = d.service.require(project, number);
       const startingFix = task.state === "confirming" && body.fix_finding_ids !== undefined;
       if (!startingFix && promptKindOf(task.state) === null) throw new Conflict(`${TASK_STATE_LABELS[task.state]}のタスクには頼めません`);
+      const reviewMeta = task.state === "review_waiting" || task.state === "reviewing" ? taskReviewGateMeta(project.id, number) : undefined;
+      if (reviewMeta) await requireReviewWorkplace(project, task, body);
       const fixStart = startingFix ? d.edits.startFix(project, number, body.fix_finding_ids ?? [], "user") : null;
       const moving: Promise<unknown>[] = [];
       let chat;
@@ -92,26 +108,41 @@ export function createTaskStart(d: TaskStartDeps) {
           prompt: body.text,
           newWorktreeBranch: body.new_worktree_branch,
           worktreePath: body.worktree_path,
-          beforeRun: (made) => {
+          ...(body.provider !== undefined ? { provider: body.provider } : {}),
+          ...(body.options !== undefined ? { options: body.options } : {}),
+          ...(reviewMeta ? { gate: reviewMeta } : {}),
+          beforeRun: (made, meta) => {
             d.chats.link(project, number, made.id, "user", false);
+            // 信頼確認等で送信待ちに入ったレビュー依頼は、実際に startTurn が動き出す onStart まで状態遷移を待つ
+            if (meta.queued && reviewMeta) return;
             // ワークツリーを作っている間に状態が変わっていることがあるので、読み直してから
             const current = d.service.require(project, number);
-            const workplace = made.worktree_path ? { kind: "worktree" as const, worktree_path: made.worktree_path } : { kind: "main" as const, worktree_path: null };
+            const workplace = workplaceOfChat(made);
             const moveTo = startMoveOf(current.state);
             if (moveTo !== null) {
-              moving.push(d.edits.setState(project, number, moveTo, "user", moveTo === "reviewing" ? { workplace } : {}));
+              moving.push(
+                d.edits.setState(
+                  project,
+                  number,
+                  moveTo,
+                  "user",
+                  moveTo === "reviewing" ? { workplace } : moveTo === "running" ? { implWorkplace: workplace } : {},
+                ),
+              );
+            } else if (current.state === "running" || current.state === "review_fixing") {
+              moving.push(d.edits.recordImplWorkplace(project, number, workplace, { silent: fixStart !== null }));
             } else if (current.state === "reviewing") {
               moving.push(d.edits.recordReviewWorkplace(project, number, workplace));
             }
           },
         });
       } catch (err) {
-        if (fixStart) await d.edits.rollbackFixStart(project, number, fixStart.prevChangedAt, fixStart.eventIds).catch(() => undefined);
+        if (fixStart) await d.edits.rollbackFixStart(project, number, fixStart.prevChangedAt, fixStart.eventIds, fixStart.prevImplWorkplace).catch(() => undefined);
         throw err;
       }
-      if (fixStart) await d.edits.finishFixStart(project, fixStart.row);
       // 移せなくてもチャットはもう動いているので、断らずに残す（1 件の画面は移す前の状態のまま）
       await Promise.all(moving.map((p) => p.catch((err: unknown) => d.log.warn("頼んだタスクの状態を移せませんでした", err))));
+      if (fixStart) await d.edits.finishFixStart(project, d.service.require(project, number));
       return { chat, detail: await d.service.detail(project, number) };
     },
     /**
@@ -125,30 +156,47 @@ export function createTaskStart(d: TaskStartDeps) {
       if (!target) throw new NotFound("チャットが見つかりません");
       if (target.project_id !== project.id) throw new Invalid("別のプロジェクトのチャットでは修正を始められません");
       if (target.archived_at !== null) throw new Conflict("アーカイブ済みのチャットでは修正を始められません");
-      const started = d.edits.startFix(project, number, body.fix_finding_ids, "user");
+      const started = d.edits.startFix(project, number, body.fix_finding_ids, "user", workplaceOfChat(target));
       try {
-        const sent = await d.sendChat(target.id, body.text);
+        const sent = await d.sendChat(target.id, body.text, body.options ? { options: body.options } : undefined);
         await d.edits.finishFixStart(project, started.row);
         return { result: sent.result, chat: sent.chat, detail: await d.service.detail(project, number) };
       } catch (err) {
-        await d.edits.rollbackFixStart(project, number, started.prevChangedAt, started.eventIds).catch(() => undefined);
+        await d.edits.rollbackFixStart(project, number, started.prevChangedAt, started.eventIds, started.prevImplWorkplace).catch(() => undefined);
         throw err;
       }
     },
+
+    /** 既存チャットへレビュー依頼を送る（投入時照合のうえ、空きなら即時・待ち行列や作業中なら末尾へ積んで送信時に状態遷移する） */
+    async reviewInChat(project: Project, number: number, body: ReviewTaskChatBody): Promise<ReviewTaskChatResult> {
+      d.service.require(project, number);
+      const target = d.chatOf(body.chat_id);
+      if (!target) throw new NotFound("チャットが見つかりません");
+      const check = await d.verifyReview(project, number, target);
+      if (!check.ok) throw new Conflict(check.reason);
+      const sent = await d.sendChat(target.id, body.text, {
+        ...(body.options ? { options: body.options } : {}),
+        gate: taskReviewGateMeta(project.id, number),
+        queueBehindExisting: true,
+      });
+      return { result: sent.result, chat: sent.chat, detail: await d.service.detail(project, number) };
+    },
     /**
-     * 新しいワークツリーのブランチの名前の案（task/0095-<英語の短い名前>）。チャットの名前を付けるのと同じく軽い AI に 1 回だけ聞く
-     * （押したときだけ。待ち時間と使用枠のため）。案の元はタスクの名前と .md の頭
+     * 新しいワークツリーのブランチの名前の案。AI に 1 回だけ問い合わせて接頭辞設定の反映・Git 形式検証・重複回避を行う
      */
-    async branchName(project: Project, number: number, provider: ProviderId): Promise<TaskBranchNameResult> {
-      const task = d.service.require(project, number);
-      const ai = d.providers[provider];
-      if (!canAsk(ai)) throw new Invalid("この AI にはブランチの名前を聞けません");
-      const name = taskNameOf(task.folder);
-      const head = d.visible(project) ? await taskNoteHead(d.service.folderPathOf(project, task.folder), name) : null;
-      const slug = await askBranchSlug(ai, head === null ? `タスク「${name}」` : `タスク「${name}」\n\n${head}`).catch(asInvalid);
-      const branch = aiTaskBranch(task.number, slug);
-      if (branch === null) throw new Invalid("AI の答えからブランチの名前を作れませんでした");
-      return { branch };
+    branchName(project: Project, number: number, body: TaskBranchNameBody): Promise<TaskBranchNameResult> {
+      return suggestTaskBranch(
+        {
+          require: d.service.require,
+          folderPathOf: d.service.folderPathOf,
+          providers: d.providers,
+          branchSettings: d.branchSettings,
+          visible: d.visible,
+        },
+        project,
+        number,
+        body,
+      );
     },
   };
 }

@@ -596,6 +596,10 @@
     "device": "none"
   },
   {
+    "route": "GET /api/projects/:projectId/task-branch-settings",
+    "device": "none"
+  },
+  {
     "route": "GET /api/projects/:projectId/task-prompts",
     "device": "none"
   },
@@ -629,6 +633,10 @@
   },
   {
     "route": "GET /api/providers",
+    "device": "none"
+  },
+  {
+    "route": "GET /api/providers/:id/ask-default",
     "device": "none"
   },
   {
@@ -1312,6 +1320,10 @@
     "device": "none"
   },
   {
+    "route": "POST /api/projects/:projectId/tasks/:number/review-chat",
+    "device": "none"
+  },
+  {
     "route": "POST /api/projects/:projectId/tasks/:number/steps",
     "device": "none"
   },
@@ -1465,6 +1477,10 @@
   },
   {
     "route": "PUT /api/projects/:projectId/repo-path",
+    "device": "none"
+  },
+  {
+    "route": "PUT /api/projects/:projectId/task-branch-settings",
     "device": "none"
   },
   {

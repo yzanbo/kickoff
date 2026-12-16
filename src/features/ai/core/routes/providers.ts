@@ -5,11 +5,12 @@ import type { Kernel } from "@/foundation/core/kernel";
 import type { ProjectStore } from "@/features/projects/core/index";
 import type { AgentProvider, CommandsScope } from "@/features/ai/core/providers/types";
 import type { ProviderKeyVault } from "@/features/ai/core/providers/keys";
-import type { SlashCommandOption, ProviderLoginStart } from "@shared/ai/types";
+import type { SlashCommandOption, ProviderLoginStart, ProviderAskDefault } from "@shared/ai/types";
 import type { Project } from "@shared/projects/types";
 import { PROVIDER_IDS, type ProviderId } from "@shared/settings/types";
 import { ttlCache } from "@/foundation/core/system/ttlCache";
 import { lookups } from "@/foundation/core/http/lookups";
+import { canAsk } from "@/features/ai/core/ask";
 import { capabilitiesOf } from "@/features/ai/core/capability";
 import { providerModels } from "@/features/ai/core/providers/modelCatalog";
 import { jsonBody } from "@/foundation/core/http/input";
@@ -72,6 +73,16 @@ export function providerRoutes(
   app.get("/api/providers/:id/models", async (c) => {
     const id = z.enum(PROVIDER_IDS).parse(c.req.param("id"));
     return c.json(await providerModels(providers[id]));
+  });
+
+  // 1 回問い合わせ（ask）の 1 プッシュ時に実際に使うモデルと推論の深さ
+  app.get("/api/providers/:id/ask-default", async (c) => {
+    const id = z.enum(PROVIDER_IDS).parse(c.req.param("id"));
+    const ai = providers[id];
+    const empty: ProviderAskDefault = { model: null, model_label: null, effort: null };
+    if (!canAsk(ai)) return c.json(empty);
+    const resolved = (await ai.askDefault?.().catch(() => null)) ?? empty;
+    return c.json(resolved satisfies ProviderAskDefault);
   });
 
   // 推論の深さを指定しないとき（既定）に Claude Code が使う深さ（設定から求める。?model= はモデルの ID、?worktree= は作業場所。画面は Claude のチャットでだけ聞く）

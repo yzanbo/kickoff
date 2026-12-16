@@ -275,3 +275,29 @@ test("propose_task の edit_steps: レビュー待ち以降は実行待ち・実
   await call("edit_task", { kind: "state", number: n, state: "review_waiting" });
   await assert.rejects(call("propose_task", { kind: "edit_steps", number: n, remove: [s1] }), /確定したステップを変えられるのは実行待ち・実装中のタスクだけ/);
 });
+
+test("edit_task の state: 同一プロジェクトのチャットから実行中へ移したときだけ実装作業場所を記録し、共通チャットからは記録しない", async () => {
+  const t = setupTools();
+  const { store, create, detail, addStep, accept, chatWithTools } = t;
+  const common = store.projects.create({ name: "共通", repo_path: tempDir(), provider: "claude", kind: "common" });
+
+  // 1. 同一プロジェクトからの state: running は本体として記録される
+  const n1 = await create("同プロ実装");
+  await addStep(n1, "書く");
+  const { call: ownCall } = await chatWithTools();
+  const p1 = proposalIdOf(await ownCall("propose_task", { kind: "confirm_steps", number: n1 }))!;
+  await accept(p1);
+  await ownCall("edit_task", { kind: "state", number: n1, state: "running" });
+  assert.deepEqual((await detail(n1)).impl_workplace, { kind: "main", recorded: true });
+
+  // 2. 共通プロジェクト（別プロジェクト）のチャットから state: running に移しても実装作業場所は未記録のまま
+  const n2 = await create("共通から状態変更");
+  await addStep(n2, "書く");
+  const p2 = proposalIdOf(await ownCall("propose_task", { kind: "confirm_steps", number: n2 }))!;
+  await accept(p2);
+  const { call: commonCall } = await chatWithTools(common.id);
+  await commonCall("edit_task", { kind: "state", number: n2, project: "p", state: "running" });
+  const d2 = await detail(n2);
+  assert.equal(d2.task.state, "running");
+  assert.deepEqual(d2.impl_workplace, { kind: "unavailable", reason: "unknown", worktree_path: null, recorded: false });
+});

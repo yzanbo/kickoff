@@ -1,10 +1,12 @@
 // タスクの本文の形（zod）。取り決め（@shared/tasks/contract.ts）の本文と同じ形かは implement が型で確かめる
 import { z } from "zod";
-import { PROVIDER_IDS } from "@shared/settings/types";
+import { EFFORT_LEVELS, PROVIDER_IDS } from "@shared/settings/types";
 import { TASK_STATES } from "@shared/chat/chatTask";
+import { TASK_BRANCH_PREFIXES, type TaskBranchSettings } from "@shared/tasks/branches";
 import { FINDING_STATUSES, REVIEW_WORKPLACE_KINDS } from "@shared/tasks/reviews";
 import { STEP_KINDS } from "@shared/tasks/steps";
-import { CANDIDATE_STATES, TASK_NAME_MAX, TASK_REF_KINDS, TASK_REF_TARGET_MAX, TASK_TEXT_MAX } from "@shared/tasks/types";
+import { CANDIDATE_STATES, TASK_NAME_MAX, TASK_REF_KINDS, TASK_REF_TARGET_MAX, TASK_TEXT_MAX, type TaskChatOptionsPatch } from "@shared/tasks/types";
+import { TASK_WORKPLACE_KINDS } from "@shared/tasks/workplace";
 import { branchName, folderPath, repoPath } from "@/foundation/core/http/zodParts";
 import { messageText } from "@/features/chat/core/index";
 
@@ -14,6 +16,9 @@ const name = z.string().max(TASK_NAME_MAX);
 const text = z.string().max(TASK_TEXT_MAX);
 const reason = z.string().max(TASK_TEXT_MAX);
 
+const workplaceSchema = z
+  .object({ kind: z.enum(TASK_WORKPLACE_KINDS), worktree_path: folderPath.nullable() })
+  .refine((w) => (w.kind === "worktree") === (w.worktree_path !== null), "作業場所の指定が正しくありません");
 const reviewWorkplaceSchema = z
   .object({ kind: z.enum(REVIEW_WORKPLACE_KINDS), worktree_path: folderPath.nullable() })
   .refine((w) => (w.kind === "worktree") === (w.worktree_path !== null), "作業場所の指定が正しくありません");
@@ -27,6 +32,7 @@ export const taskPatchSchema = z.object({
   archive_chats: z.boolean().optional(),
   fix_finding_ids: fixFindingIds.optional(),
   review_workplace: reviewWorkplaceSchema.optional(),
+  impl_workplace: workplaceSchema.optional(),
 });
 export const newFindingSchema = z.object({ title: z.string().min(1).max(TASK_NAME_MAX), body: text.optional(), evidence: z.string().max(TASK_REF_TARGET_MAX).nullable().optional() });
 export const findingPatchSchema = z.object({ status: z.enum(FINDING_STATUSES), note: text.nullable().optional() });
@@ -45,8 +51,34 @@ export const taskImportSchema = z.object({ folders: z.array(z.string().min(1).ma
 export const linkChatSchema = z.object({ chat_id: z.number().int().positive(), relink: z.boolean().optional() });
 /** 頼み方（null・空は既定に戻す） */
 export const taskPromptSchema = z.object({ text: text.nullable() });
-/** ブランチの名前の案を聞く AI */
-export const taskBranchNameSchema = z.object({ provider: z.enum(PROVIDER_IDS) });
+/** ブランチ名接頭辞の選択値（8 候補または「なし」= null） */
+const taskBranchPrefixChoiceSchema = z.enum(TASK_BRANCH_PREFIXES).nullable();
+
+/** プロジェクトごとのタスク用ブランチ名接頭辞の固定設定 */
+export const taskBranchSettingsSchema = z.object({
+  default_prefix: taskBranchPrefixChoiceSchema,
+  ai_can_edit_prefix: z.boolean(),
+}) satisfies z.ZodType<TaskBranchSettings>;
+
+/** ブランチの名前の案を聞く入力 */
+export const taskBranchNameSchema = z.object({
+  provider: z.enum(PROVIDER_IDS),
+  model: z.string().max(100).nullable().optional(),
+  effort: z.enum(EFFORT_LEVELS).nullable().optional(),
+  prefix: taskBranchPrefixChoiceSchema.optional(),
+  ai_can_edit_prefix: z.boolean().optional(),
+  instruction: z.string().max(1000).optional(),
+});
+
+/** タスク詳細のチャット開始・送信で渡すオプション（権限モードは含めない） */
+export const taskChatOptionsSchema = z
+  .object({
+    model: z.string().max(100).nullable(),
+    effort: z.enum(EFFORT_LEVELS).nullable(),
+    fast_mode: z.boolean(),
+  })
+  .partial()
+  .default({}) satisfies z.ZodType<TaskChatOptionsPatch>;
 
 /** 新しいチャットで頼む文（チャットに送る文と同じ上限。空は断る）と、作るワークツリーのブランチか、いまあるワークツリーのフォルダ（両方は断る） */
 export const newTaskChatSchema = z
@@ -55,6 +87,8 @@ export const newTaskChatSchema = z
     new_worktree_branch: branchName.optional(),
     worktree_path: folderPath.optional(),
     fix_finding_ids: fixFindingIds.optional(),
+    provider: z.enum(PROVIDER_IDS).optional(),
+    options: taskChatOptionsSchema.optional(),
   })
   .refine((b) => b.new_worktree_branch === undefined || b.worktree_path === undefined, "新しいワークツリーといまあるワークツリーは一緒に選べません");
 
@@ -63,4 +97,12 @@ export const fixTaskChatSchema = z.object({
   chat_id: z.number().int().positive(),
   text: messageText.min(1, "頼む文を書いてください"),
   fix_finding_ids: fixFindingIds,
+  options: taskChatOptionsSchema.optional(),
+});
+
+/** 既存チャットへレビュー依頼を送る入力 */
+export const reviewTaskChatSchema = z.object({
+  chat_id: z.number().int().positive(),
+  text: messageText.min(1, "頼む文を書いてください"),
+  options: taskChatOptionsSchema.optional(),
 });

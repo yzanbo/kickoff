@@ -7,7 +7,8 @@ import path from "node:path";
 import { test } from "vitest";
 import type { BusEvent } from "@shared/foundation/contract";
 import { DEFAULT_TASK_PROMPTS, TASK_PROMPT_KINDS, type TaskPrompt, type TaskPromptKind } from "@shared/tasks/prompts";
-import { TASK_TEXT_MAX, type TaskEventDetail } from "@shared/tasks/types";
+import type { ProviderId } from "@shared/settings/types";
+import { TASK_TEXT_MAX, type NewTaskChatBody, type TaskEventDetail } from "@shared/tasks/types";
 import type { FeatureName } from "@/foundation/core/feature";
 import { gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
@@ -26,8 +27,8 @@ function setupStart(features: readonly FeatureName[] = ["tasks"]) {
     await t.api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number } });
   };
   const prompts = async () => (await t.api("GET /api/projects/:projectId/task-prompts", { params: { projectId } })).body;
-  const newChat = (number: number, body: { text: string; new_worktree_branch?: string; worktree_path?: string }, project = projectId) =>
-    t.api("POST /api/projects/:projectId/tasks/:number/new-chat", { params: { projectId: project, number }, body });
+  const newChat = (number: number, body: NewTaskChatBody | Record<string, unknown>, project = projectId) =>
+    t.api("POST /api/projects/:projectId/tasks/:number/new-chat", { params: { projectId: project, number }, body: body as NewTaskChatBody });
   return { ...t, projectId, events, create, confirm, prompts, newChat };
 }
 
@@ -186,15 +187,17 @@ test("ブランチの名前の案: タスクの名前と .md の頭を軽い AI 
   fs.writeFileSync(path.join(noteFake.defaultDir, project.name, "タスク", "0001_チャットとタスク", "チャットとタスク.md"), "# 仕様\n新しいチャットをタスクにつなぐ\n");
   const ask = (provider_: "claude" | "codex" = "claude", number = n) => api("POST /api/projects/:projectId/tasks/:number/branch-name", { params: { projectId, number }, body: { provider: provider_ } });
 
-  provider.askReply = "`Link New Chats`\n説明";
+  provider.askReply = "`task/Link New Chats`\n説明";
   const res = await ask();
   assert.equal(res.status, 200);
-  assert.deepEqual(res.body, { branch: "task/0001-link-new-chats" });
+  assert.deepEqual(res.body, { branch: "task/0001-link-new-chats", prefix: "task/", suffix: "0001-link-new-chats" });
   const asked = provider.asked.at(-1);
-  assert.match(asked?.prompt ?? "", /Git のブランチの名前/);
+  assert.match(asked?.prompt ?? "", /Git のブランチ名/);
   assert.match(asked?.prompt ?? "", /タスク「チャットとタスク」\n\n# 仕様\n新しいチャットをタスクにつなぐ/);
-  // 軽い AI（チャットの名前と同じく既定のモデル）
+  // 1 プッシュ時はモデル・推論の深さを上書きしない（プロバイダー既定の軽量モデル）
   assert.equal(asked?.model, undefined);
+  assert.equal(asked?.modelId, undefined);
+  assert.equal(asked?.effort, undefined);
 
   provider.askReply = "ブランチ";
   assert.match(errorOf(await ask()), /AI の答えからブランチの名前を作れませんでした/);
@@ -208,4 +211,141 @@ test("ブランチの名前の案: タスクの名前と .md の頭を軽い AI 
   assert.equal((await call("POST", `/api/projects/${projectId}/tasks/${n}/branch-name`, { provider: "x" })).status, 400);
   Object.assign(provider, { ask: undefined });
   assert.match(errorOf(await ask("codex")), /この AI にはブランチの名前を聞けません/);
+});
+
+test("実装作業場所: 実行・続ける・PATCH で記録しワークツリー消失を検証する。未記録の過去タスクは補完規則で判定する", async () => {
+  const { api, call, store, project, projectId, create, confirm, newChat } = setupStart(["tasks", "worktrees"]);
+  gitRepo({ dir: project.repo_path, files: { "a.txt": "a\n" } });
+
+  // 1. 新規ワークツリーで実行開始すると recorded: true の worktree が保存され、レビュー開始しても上書きされない
+  const n1 = await create("WT実装");
+  await confirm(n1);
+  const ran = await newChat(n1, { text: "実行して", new_worktree_branch: "task/0001-wt" });
+  const wt1 = ran.body.chat.worktree_path!;
+  assert.deepEqual(ran.body.detail.impl_workplace, { kind: "worktree", worktree_path: wt1, branch: "task/0001-wt", recorded: true });
+  await untilIdle({ call }, ran.body.chat.id);
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n1 }, body: { state: "review_waiting" } });
+  const rev = await newChat(n1, { text: "実装したワークツリーでレビュー", worktree_path: wt1 });
+  assert.equal(rev.status, 201);
+  assert.deepEqual(rev.body.detail.impl_workplace, { kind: "worktree", worktree_path: wt1, branch: "task/0001-wt", recorded: true });
+  await untilIdle({ call }, rev.body.chat.id);
+
+  // ワークツリーフォルダが消えて prunable になると利用不可（missing_worktree）になる
+  fs.rmSync(wt1, { recursive: true, force: true });
+  const gone = (await api("GET /api/projects/:projectId/tasks/:number", { params: { projectId, number: n1 } })).body;
+  assert.deepEqual(gone.impl_workplace, { kind: "unavailable", reason: "missing_worktree", worktree_path: wt1, recorded: true });
+
+  // 2. 本体実行 + PATCH impl_workplace 更新
+  const n2 = await create("本体実装");
+  await confirm(n2);
+  const patchRun = await api("PATCH /api/projects/:projectId/tasks/:number", {
+    params: { projectId, number: n2 },
+    body: { state: "running", impl_workplace: { kind: "main", worktree_path: null } },
+  });
+  assert.deepEqual(patchRun.body.impl_workplace, { kind: "main", recorded: true });
+
+  // 3. 未記録の過去タスク（impl_workplace_kind = null）の補完
+  const n3 = await create("過去WTアーカイブ");
+  const cWt = await newChat(n3, { text: "昔WT", new_worktree_branch: "task/0003-legacy" });
+  await untilIdle({ call }, cWt.body.chat.id);
+  await api("PATCH /api/chats/:chatId", { params: { chatId: cWt.body.chat.id }, body: { archived: true } });
+  store.db.prepare("UPDATE tasks SET impl_workplace_kind = NULL, impl_worktree_path = NULL WHERE project_id = ? AND number = ?").run(projectId, n3);
+  const d3 = (await api("GET /api/projects/:projectId/tasks/:number", { params: { projectId, number: n3 } })).body;
+  assert.deepEqual(d3.impl_workplace, { kind: "worktree", worktree_path: cWt.body.chat.worktree_path, branch: "task/0003-legacy", recorded: false });
+
+  // 直結 0 件・未記録の過去タスクは判定不能
+  const n4 = await create("直結なし");
+  const d4 = (await api("GET /api/projects/:projectId/tasks/:number", { params: { projectId, number: n4 } })).body;
+  assert.deepEqual(d4.impl_workplace, { kind: "unavailable", reason: "unknown", worktree_path: null, recorded: false });
+
+  // 片付け印（finished_worktree_branch）ありの過去タスクは片付け済み（finished）
+  const cMain = store.chats.create({ project_id: projectId, provider: "claude", title: "片付け", status: "completed" });
+  store.chats.update(cMain.id, { finished_worktree_branch: "task/old" });
+  await api("POST /api/projects/:projectId/tasks/:number/chats", { params: { projectId, number: n4 }, body: { chat_id: cMain.id } });
+  const d4b = (await api("GET /api/projects/:projectId/tasks/:number", { params: { projectId, number: n4 } })).body;
+  assert.deepEqual(d4b.impl_workplace, { kind: "unavailable", reason: "finished", worktree_path: null, recorded: false });
+
+  // finished_worktree_branch がクリアされた後でも、直近の workplace_moved が worktree_finished なら片付け済みになる
+  store.chats.update(cMain.id, { finished_worktree_branch: null });
+  store.events.add(cMain.id, {
+    type: "workplace_moved",
+    from: { project_id: projectId, dir: "/repo-wt", branch: "task/old", worktree_path: "/repo-wt" },
+    to: { project_id: projectId, dir: project.repo_path, branch: "main", worktree_path: null },
+    reason: "worktree_finished",
+  });
+  const d4c = (await api("GET /api/projects/:projectId/tasks/:number", { params: { projectId, number: n4 } })).body;
+  assert.deepEqual(d4c.impl_workplace, { kind: "unavailable", reason: "finished", worktree_path: null, recorded: false });
+});
+
+test("new-chat & fix-chat: provider と options（model・effort・fast_mode）を反映し、permission_mode は既定/現在値を保つ", async () => {
+  const { api, call, provider, store, projectId, create, confirm, newChat } = setupStart();
+  provider.models = async () => [
+    { value: "gpt-light", label: "GPT Light", description: "", efforts: ["low", "high"], supports_auto_mode: true, supports_fast_mode: true, is_default: true },
+    { value: "opus", label: "Opus", description: "", efforts: ["low", "high"], supports_auto_mode: true, supports_fast_mode: true },
+  ];
+  // プロジェクトの Claude 既定権限モードを acceptEdits に設定しておき、new-chat で permission_mode を混ぜても無視されるか確認する
+  await api("PUT /api/projects/:projectId/ai-defaults", {
+    params: { projectId },
+    body: { provider: "codex" satisfies ProviderId, options: { permission_mode: "acceptEdits" } },
+  });
+
+  const n = await create("AI設定受け渡し");
+  await confirm(n);
+
+  // 1. new-chat で provider と options を指定（permission_mode を不正に含めても上書きしない）
+  const created = await newChat(n, {
+    text: "Codex で実装",
+    provider: "codex",
+    options: { model: "gpt-light", effort: "high", fast_mode: true, permission_mode: "plan" },
+  });
+  assert.equal(created.status, 201);
+  assert.equal(created.body.chat.provider, "codex");
+  assert.equal(created.body.chat.model, "gpt-light");
+  assert.equal(created.body.chat.effort, "high");
+  assert.equal(created.body.chat.fast_mode, true);
+  assert.equal(created.body.chat.permission_mode, "acceptEdits");
+  await untilIdle({ call }, created.body.chat.id);
+
+  // 2. 作業中チャットへ fix-chat で options を渡し、送信待ち消化時に反映される（権限モードは acceptEdits のまま）
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "review_waiting" } });
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "reviewing" } });
+  const finding = await api("POST /api/projects/:projectId/tasks/:number/findings", {
+    params: { projectId, number: n },
+    body: { title: "指摘1", body: "修正してください" },
+  });
+  const findingId = finding.body.findings[0]!.id;
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "confirming" } });
+
+  const release = provider.hold();
+  try {
+    const busyChat = await api("POST /api/chats/:chatId/messages", {
+      params: { chatId: created.body.chat.id },
+      body: { text: "先発作業" },
+    });
+    assert.equal(busyChat.status, 200);
+
+    const queuedFix = await call("POST", `/api/projects/${projectId}/tasks/${n}/fix-chat`, {
+      chat_id: created.body.chat.id,
+      text: "指摘を直す",
+      fix_finding_ids: [findingId],
+      options: { model: "opus", effort: "low", fast_mode: false, permission_mode: "plan" },
+    });
+    assert.equal(queuedFix.status, 200);
+    const fixBody = queuedFix.body as { result: string };
+    assert.equal(fixBody.result, "queued");
+    // 待機中は先発作業のモデル設定のまま、送信待ちに options が保持されている
+    const duringWait = store.chats.get(created.body.chat.id)!;
+    assert.equal(duringWait.model, "gpt-light");
+
+    // 先発完了 → 後続の修正開始時に options が反映され、permission_mode は変わらない
+    release();
+    await untilIdle({ call }, created.body.chat.id);
+    const afterFix = store.chats.get(created.body.chat.id)!;
+    assert.equal(afterFix.model, "opus");
+    assert.equal(afterFix.effort, "low");
+    assert.equal(afterFix.fast_mode, false);
+    assert.equal(afterFix.permission_mode, "acceptEdits");
+  } finally {
+    release();
+  }
 });

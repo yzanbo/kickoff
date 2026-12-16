@@ -40,14 +40,54 @@ export function fallbackModel(models: readonly ModelOption[], model: string | nu
 
 /**
  * 選択をモデルに合わせる（変えなくてよければ同じ物を返す）: 一覧にないモデルは fallbackModel、そのモデルが対応していない深さ・Auto mode・ファストモードは外す。
- * モデルが分からない（一覧にない・届く前）ときはモデルのほかを外さない
+ * モデルが分からない（一覧にない・届く前）ときはモデルのほかを外さない（ファストモード非対応 AI では常にオフにする）
  */
 export function fitChatOptions(options: ChatOptions, models: readonly ModelOption[], provider: ProviderId): ChatOptions {
   const model = fallbackModel(models, options.model, provider);
   const current = models.find((m) => m.value === model);
   const effort = current && options.effort && !current.efforts.includes(options.effort) ? null : options.effort;
   const permission_mode = current && options.permission_mode === "auto" && !current.supports_auto_mode ? "default" : options.permission_mode;
-  const fast_mode = current && options.fast_mode && current.supports_fast_mode === false ? false : options.fast_mode;
+  const fast_mode = !providerCan(provider, "fast_mode")
+    ? false
+    : current && options.fast_mode && current.supports_fast_mode === false
+      ? false
+      : options.fast_mode;
   if (model === options.model && effort === options.effort && permission_mode === options.permission_mode && fast_mode === options.fast_mode) return options;
   return { model, effort, permission_mode, fast_mode };
+}
+
+/** 2 つの ChatOptions の 4 項目（model・effort・permission_mode・fast_mode）がすべて等しいか */
+export function sameChatOptions(a: ChatOptions, b: ChatOptions): boolean {
+  return a.model === b.model && a.effort === b.effort && a.permission_mode === b.permission_mode && a.fast_mode === b.fast_mode;
+}
+
+/** 既存のチャットから受け取った選択（そのときの AI と 4 項目） */
+export interface ReceivedChatOptions {
+  provider: ProviderId;
+  options: ChatOptions;
+}
+
+/**
+ * 描くたびの選択と、覚え直す受け取った値（覚え直さなくてよければ received は null）。
+ * 受け取った値が前回から変わったら（AI か 4 項目）、その値をモデルに合わせたものを選択にする（同じ描画で、前の選択を合わせ直した値で上書きしない。
+ * 上書きすると、覚え直した受け取った値はもう変わらないので、追従が失われたままになる）。変わらなければ、いまの選択（送る前の編集を含む）をモデルに合わせるだけ
+ */
+export function nextChatOptions(
+  picked: ChatOptions,
+  synced: ReceivedChatOptions | null,
+  received: ReceivedChatOptions | null,
+  models: readonly ModelOption[],
+  provider: ProviderId,
+): { picked: ChatOptions; received: ReceivedChatOptions | null } {
+  const followed = received === null ? null : synced === null ? received.options : syncedInitialOptions(synced, received);
+  return { picked: fitChatOptions(followed ?? picked, models, provider), received: followed === null ? null : received };
+}
+
+/** 前回受け取った initial と比べて AI または 4 項目のいずれかが変わったときだけ新しい初期値を返す */
+export function syncedInitialOptions(
+  prev: { provider: ProviderId; options: ChatOptions },
+  next: { provider: ProviderId; options: ChatOptions },
+): ChatOptions | null {
+  if (prev.provider !== next.provider || !sameChatOptions(prev.options, next.options)) return next.options;
+  return null;
 }

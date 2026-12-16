@@ -1,6 +1,7 @@
-import type { ModelOption } from "@shared/ai/types";
-import { isEffortLevel } from "@shared/ai/effort";
+import type { ModelOption, ProviderAskDefault } from "@shared/ai/types";
+import { effortWithin, isEffortLevel } from "@shared/ai/effort";
 import { limitReachedOf, type SpendingNote } from "@shared/ai/usage";
+import type { EffortLevel } from "@shared/settings/types";
 import type { AskModel } from "@/features/ai/core/providers/types";
 import { CODEX_FAST_SERVICE_TIER, type CodexModel, type RateLimitSnapshot, type RateLimitWindow } from "./protocol";
 import { creditBalanceOf } from "./usage";
@@ -34,6 +35,28 @@ export function askModelOf(models: CodexModel[], tier: AskModel): { model: strin
   if (tier === "standard") return { model: standard?.model ?? null, effort: "medium" };
   const light = visible.find((m) => /mini/i.test(m.model)) ?? visible.find((m) => /\b(fast|affordable|lightweight)\b/i.test(m.description)) ?? standard;
   return { model: light?.model ?? null, effort: "low" };
+}
+
+/** 1 プッシュの ask（軽量既定）で実際に使う Codex モデル・表示名・推論の深さを一覧から決める */
+export function askLightDefault(models: CodexModel[]): ProviderAskDefault {
+  const visible = models.filter((m) => !m.hidden);
+  const standard = visible.find((m) => m.isDefault) ?? visible[0];
+  const light = visible.find((m) => /mini/i.test(m.model)) ?? visible.find((m) => /\b(fast|affordable|lightweight)\b/i.test(m.description)) ?? standard;
+  if (!light) return { model: null, model_label: null, effort: null };
+  const efforts = light.supportedReasoningEfforts.map((e) => e.reasoningEffort).filter(isEffortLevel);
+  return {
+    model: light.model,
+    model_label: light.displayName || light.model,
+    effort: efforts.length > 0 ? effortWithin("low", efforts) : null,
+  };
+}
+
+/** 指定モデルの supportedReasoningEfforts を踏まえて ask 用の推論の深さを決める（空配列ガード付き） */
+export function codexAskEffort(model: CodexModel | undefined, requested: EffortLevel | null): EffortLevel | null {
+  if (requested === null) return null;
+  if (!model) return requested;
+  const efforts = model.supportedReasoningEfforts.map((e) => e.reasoningEffort).filter(isEffortLevel);
+  return efforts.length > 0 ? effortWithin(requested, efforts) : null;
 }
 
 /**

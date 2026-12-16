@@ -1,16 +1,16 @@
 import os from "node:os";
-import { bundledClaudeVersion, resolveClaudeExecutable, type Query } from "./wire";
+import { bundledClaudeVersion, claudeEffort, resolveClaudeExecutable, type Query } from "./wire";
 import { realClaudeSdk, type ClaudeProviderOptions, type ClaudeSdk } from "./sdk";
 import { claudeSessionStore, findSessionFile, removeSession, writeRecentSegments } from "./sessionFiles";
 import { errorMessage } from "@shared/foundation/errors";
 import { TERMINAL_ONLY_COMMANDS } from "./labels";
-import type { ProviderCliStatus, SlashCommandOption, EffortDefault, ModelOption } from "@shared/ai/types";
+import type { ProviderCliStatus, SlashCommandOption, EffortDefault, ModelOption, ProviderAskDefault } from "@shared/ai/types";
 import { isEffortLevel } from "@shared/ai/effort";
 import { agentEnv } from "./env";
 import { authStatusPlan, type ClaudeAuthStatus } from "./internals";
 import { subagentLogOf } from "./subagentLog";
 import { commandsSessionOf, withIdleSession } from "./idleSession";
-import type { AgentProvider, AskModel, CommandsScope, ProviderCallbacks, ProviderTurnParams, ProviderTurnResult, SubagentLogItem, WriteExceptions } from "@/features/ai/core/providers/types";
+import type { AgentProvider, AskModel, AskOptions, CommandsScope, ProviderCallbacks, ProviderTurnParams, ProviderTurnResult, SubagentLogItem, WriteExceptions } from "@/features/ai/core/providers/types";
 import { runCommand } from "@/foundation/core/system/exec";
 import { CLEAR_COMMAND_DESCRIPTION } from "@shared/ai/commands";
 import { claudeEffortDefault } from "./effortDefault";
@@ -147,24 +147,31 @@ export class ClaudeProvider implements AgentProvider {
     return subagentLogOf(messages);
   }
 
-  /** 最初のメッセージから短いチャット名を作る（軽いモデルで 1 回だけ問い合わせる） */
-  async ask(prompt: string, options?: { model?: AskModel }): Promise<string> {
-    return (await this.askOnce(prompt, options?.model)).trim();
+  /** 1 プッシュ問い合わせ時の実効設定（軽量 Haiku · low） */
+  async askDefault(): Promise<ProviderAskDefault> {
+    return { model: ASK_MODELS.light, model_label: "Haiku", effort: "low" };
+  }
+
+  /** 最初のメッセージから短いチャット名を作る（軽いモデルで 1 回だけ問い合わせる。modelId / effort 指定時はそちらを使う） */
+  async ask(prompt: string, options?: AskOptions): Promise<string> {
+    return (await this.askOnce(prompt, options)).trim();
   }
 
   /**
-   * ツールを使わずに 1 回だけ聞く（名前を付ける・要約する・ノートの整理。チャットの記録には残さない。既定は軽い区分 = haiku）。
+   * ツールを使わずに 1 回だけ聞く（名前を付ける・要約する・ノートの整理・ブランチ名の案。チャットの記録には残さない。既定は軽い区分 = haiku・low）。
    * 空の一時フォルダで動かす（Kickoff を起動したフォルダで動かすと、そこの CLAUDE.md・AGENTS.md・自動のメモリーを読み込み、答えに混ざる）。
    * 会話記録は残さない（persistSession: false。続けることはなく、残すとチャットを作るたびに ~/.claude/projects に使わない記録が 1 つずつ増えていた）
    */
-  private async askOnce(prompt: string, tier: AskModel = "light"): Promise<string> {
+  private async askOnce(prompt: string, options?: AskOptions): Promise<string> {
+    const model = options?.modelId !== undefined ? (options.modelId || undefined) : ASK_MODELS[options?.model ?? "light"];
+    const effort = options?.effort !== undefined ? claudeEffort(options.effort) : "low";
     const q = this.sdk.query({
       prompt,
       options: {
         persistSession: false,
         cwd: os.tmpdir(),
-        model: ASK_MODELS[tier],
-        effort: "low",
+        ...(model ? { model } : {}),
+        ...(effort ? { effort } : {}),
         maxTurns: 1,
         tools: [],
         settingSources: [],

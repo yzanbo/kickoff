@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { addAction, addLater, EMPTY_OUTBOX, mergeLater, moveMany, moveOne, newMessage, placeContinuation, reserve, restoreOutbox, setPaused, setStopAfter, setStops, takeLater, takeNext, clearLater, type Outbox } from "./outbox";
+import { addAction, addLater, editRow, EMPTY_OUTBOX, mergeLater, moveMany, moveOne, newMessage, placeContinuation, reserve, reserveRow, resetOptions, restoreOutbox, setPaused, setStopAfter, setStops, takeLater, takeNext, clearLater, type Outbox } from "./outbox";
 import type { QueuedMessage } from "./types";
 
 /** 決まった時刻と、q1・q2… の ID */
@@ -197,4 +197,33 @@ test("出す箱: 作業場所を移したあとの続きは、予約した圧縮
   assert.equal(placed.stopped, true);
   assert.deepEqual(placed.box.later.map((m) => m.text), ["続き", "次"]);
   assert.deepEqual(placeContinuation(paused, cont, true).box.now, [cont, held]);
+});
+
+test("出す箱: ゲート付き行（gate）はまとめる結合から除外して独立行のまま残し、reserveRow・editRow・resetOptions でも gate を保持する", () => {
+  const env = envOf();
+  const gate = { kind: "task_review", label: "タスク 0001 レビュー", payload: { project_id: 1, task_number: 1 } };
+  const g1 = newMessage(env, "レビュー依頼", { model: "sonnet" }, [], {}, gate);
+  const m1 = newMessage(env, "通常1", {}, []);
+  const m2 = newMessage(env, "通常2", {}, []);
+  let box = [m1, m2, g1].reduce(addLater, EMPTY_OUTBOX);
+
+  // mergeLater はゲート付き行を結合せず独立行のまま残す
+  const merged = mergeLater(box)!;
+  assert.deepEqual(
+    merged.box.later.map((m) => [m.text, m.gate?.kind ?? null]),
+    [["通常1\n\n通常2", null], ["レビュー依頼", "task_review"]],
+  );
+
+  // pause 中の reserveRow は 1 件目の上に線を立てて予約し、後続を止める
+  const reserved = reserveRow(setPaused(merged.box, true), g1.id)!;
+  assert.equal(reserved.paused, false);
+  assert.deepEqual(reserved.later.map((m) => m.id), [g1.id, m1.id]);
+  assert.deepEqual(reserved.stops, [1]);
+
+  // editRow と resetOptions は gate を落とさない
+  const edited = editRow(reserved, g1.id, "書き直したレビュー", []);
+  const reset = resetOptions(edited, [g1.id]);
+  assert.equal(reset.later[0]?.text, "書き直したレビュー");
+  assert.deepEqual(reset.later[0]?.options, {});
+  assert.deepEqual(reset.later[0]?.gate, gate);
 });

@@ -2,19 +2,20 @@
 // AI に許す範囲（確定したステップは足すだけ・聞かずに移せる状態は flow.ts の aiCanMove・つなぐのは呼んだチャットだけ）は先に確かめ、合わないものは確かめ（propose_task）を案内する。
 // 作ったタスクには呼んだチャットをつなぐ（ほかのタスクにつながっていれば、つなぎ替えの確かめを出す）。
 // タスクを消す・ほかのチャットをつなぐ・タスク候補を完了・取消にするのは入れない
-import path from "node:path";
-import { TASK_STATE_LABELS, taskNumberLabel, type TaskState } from "@shared/chat/chatTask";
+import { taskNumberLabel, type TaskState } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
-import { aiCanMove, stepProgress } from "@shared/tasks/flow";
+import { stepProgress } from "@shared/tasks/flow";
 import { countSteps, STEP_KIND_LABELS, stepsIn, type StepKind } from "@shared/tasks/steps";
 import { taskNameOf } from "@shared/tasks/names";
 import { positiveNumberOf, taskRefTarget } from "@shared/tasks/refs";
-import { TASK_TOOLS, type CandidateEditKind, type TaskEditKind } from "@shared/tasks/tools";
+import { TASK_TOOLS, type TaskEditKind } from "@shared/tasks/tools";
 import { TASK_REF_KIND_LABELS, type TaskRefKind, type TaskStep } from "@shared/tasks/types";
 import type { AiTurn } from "@/foundation/core/aiTools/tool";
 import { approveTaskWrite, need, OTHER_PROJECT_LINK, otherProjectName, taskRef, toolTarget, type TaskToolDeps } from "./aiTaskBase";
+import { runCandidateTool, type CandidateToolInput } from "./aiTaskCandidates";
 import { runFindingTool } from "./aiTaskFindings";
+import { runTaskStateTool } from "./aiTaskState";
 import { proposalText } from "./aiText";
 import type { TaskRow } from "./db/tasks";
 
@@ -40,28 +41,6 @@ type EditTaskInput = {
   reason?: string;
   state?: TaskState;
 } & Partial<Omit<Parameters<typeof runFindingTool>[4], "kind">>;
-
-/** 聞かずに移せないときの理由と、代わりにすること（label は taskRef） */
-function moveRefused(row: TaskRow, to: TaskState, label: string): string {
-  const from = TASK_STATE_LABELS[row.state];
-  if (row.state === "considering" && (to === "ready" || to === "running"))
-    return `${label}は検討中です。先にステップを下書きして、実行待ちにする確かめ（propose_task の confirm_steps）を出してください（実行待ちにするのは利用者）。`;
-  if (to === "done") return `${label}を完了にするのは利用者だけです（${from}のまま利用者に伝えてください）。`;
-  if (to === "review_fixing") return `${label}をレビュー指摘修正中にするのは利用者だけです（利用者が直す指摘を選んで始めます）。`;
-  if (to === "cancelled") return `取消にするなら、propose_task の cancel で確かめを出してください（取消にするのは利用者）。`;
-  if (row.state === "cancelled") return `${label}は取消です。続けるなら、戻す確かめ（propose_task の restore）を出してください（戻すのは利用者）。`;
-  return `${label}は${from}なので、${TASK_STATE_LABELS[to]}には移せません。`;
-}
-
-/** 移したあとに次にすること（なければ空） */
-const AFTER_MOVE: Partial<Record<TaskState, string>> = {
-  review_waiting: "レビューを頼むか、そのまま完了にするかは利用者が決めます（指摘修正後は再レビューが必要です）。",
-  reviewing:
-    "始めにいまの回のレビューのリストに見る観点を書き（edit_task の write_review_steps）、見たら check_step でチェックを入れます。見つけた問題は edit_task の add_finding で登録し（再指摘は update_finding で未対応に戻す）、終えたら確認待ちにしてください。",
-  confirming: "利用者がレビュー指摘を読んで、指摘を選んで修正するか、見送るか、完了にするかを決めます。",
-  considering:
-    "ステップの新しい回を始めました（実行のリストは空。前の回は残ります）。新しい回の実行のステップを下書きして（edit_task の add_step）、実行待ちにする確かめ（propose_task の confirm_steps）を出してください。",
-};
 
 export function createTaskWrites(d: TaskToolDeps) {
   /**
@@ -103,55 +82,7 @@ export function createTaskWrites(d: TaskToolDeps) {
 
   return {
     /** タスク候補を足す・動かす・ゴミ箱へ入れる（ノートの操作の道なので、ノートのチャット・状態・確かめが付いていく） */
-    async candidates(input: { kind: CandidateEditKind; project?: ProjectRef; title?: string; heading?: string | null; name?: string; content?: string; path?: string }, turn: Turn): Promise<string> {
-      const { self, project } = toolTarget(d, turn, input.project);
-      const approve = (what: string) => approveTaskWrite(d, turn, self, project, TASK_TOOLS.candidate, input, what);
-      const candidateDir = d.service.candidateDirOf(project);
-      switch (input.kind) {
-        case "add": {
-          const title = need(input.title, "title", input.kind);
-          await approve(`タスク候補「${title}」を足す`);
-          const item = await d.structure.addCandidate(project, { title, heading: input.heading ?? null, content: input.content }, "ai");
-          return `タスク候補「${item.path}」を足しました（ファイル: \`${path.join(candidateDir, item.path)}\`）。`;
-        }
-        case "move": {
-          const rel = need(input.path, "path", input.kind);
-          if (input.title === undefined && input.heading === undefined) throw new Error("kind: move には title か heading が要ります");
-          await d.service.candidateItem(project, rel);
-          await approve(`タスク候補「${rel}」を動かす`);
-          const item = await d.structure.moveCandidate(project, rel, { title: input.title, heading: input.heading }, "ai");
-          return item.path === rel ? `タスク候補「${rel}」は、もともとその名前です。` : `タスク候補「${rel}」を「${item.path}」に動かしました（ノートのチャットと確かめも付いていきます）。`;
-        }
-        case "trash": {
-          const rel = need(input.path, "path", input.kind);
-          await d.service.candidateItem(project, rel);
-          await approve(`タスク候補「${rel}」をゴミ箱へ入れる`);
-          await d.structure.trashCandidate(project, rel);
-          return `タスク候補「${rel}」を Kickoff のゴミ箱へ入れました（3 日は戻せます）。`;
-        }
-        case "add_folder": {
-          const heading = need(input.heading, "heading", input.kind);
-          await approve(`タスク候補のフォルダ「${heading}」を作る`);
-          const made = await d.structure.folders.add(project, heading, "ai");
-          return `タスク候補のフォルダ「${made}」を作りました（候補は edit_candidate の add・move の heading で入れます）。`;
-        }
-        case "rename_folder": {
-          const heading = need(input.heading, "heading", input.kind);
-          const name = need(input.name, "name", input.kind);
-          await d.structure.folders.existing(project, heading);
-          await approve(`タスク候補のフォルダ「${heading}」の名前を「${name}」に変える`);
-          const next = await d.structure.folders.rename(project, heading, name, "ai");
-          return next === heading ? `タスク候補のフォルダ「${heading}」は、もともとその名前です。` : `タスク候補のフォルダ「${heading}」を「${next}」に変えました（中の候補・ノートのチャット・確かめも付いていきます）。`;
-        }
-        case "trash_folder": {
-          const heading = need(input.heading, "heading", input.kind);
-          await d.structure.folders.existing(project, heading);
-          await approve(`タスク候補のフォルダ「${heading}」を中の候補ごとゴミ箱へ入れる`);
-          const rel = await d.structure.folders.trash(project, heading);
-          return `タスク候補のフォルダ「${rel}」を中の候補ごと Kickoff のゴミ箱へ入れました（3 日は戻せます）。`;
-        }
-      }
-    },
+    candidates: (input: CandidateToolInput, turn: Turn): Promise<string> => runCandidateTool(d, input, turn),
 
     /** タスクを作る（名前かタスク候補から。番号付きのフォルダを作って検討中に） */
     async create(input: { project?: ProjectRef; name?: string; from_candidate?: string }, turn: Turn): Promise<string> {
@@ -243,16 +174,8 @@ export function createTaskWrites(d: TaskToolDeps) {
           await d.edits.setCancelReason(project, row.number, reason, "ai");
           return `${label}の取消の理由を直しました。`;
         }
-        case "state": {
-          const to = need(input.state, "state", input.kind);
-          if (row.state === to) return `${label}は、もう${TASK_STATE_LABELS[to]}です。`;
-          if (!aiCanMove(row.state, to)) throw new Error(moveRefused(row, to, label));
-          await approve(`状態を${TASK_STATE_LABELS[to]}にする`);
-          const workplace = to === "reviewing" ? (self.worktree_path ? { kind: "worktree" as const, worktree_path: self.worktree_path } : { kind: "main" as const, worktree_path: null }) : undefined;
-          await d.edits.setState(project, row.number, to, "ai", { workplace });
-          d.turnNotes.moved(turn.chatId, project.id, row.number, to);
-          return `${label}を${TASK_STATE_LABELS[to]}にしました。${AFTER_MOVE[to] ?? ""}`;
-        }
+        case "state":
+          return runTaskStateTool(d, project, row, label, self, turn.chatId, input.state, approve);
       }
     },
 

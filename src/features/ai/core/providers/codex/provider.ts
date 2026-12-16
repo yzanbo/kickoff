@@ -1,10 +1,10 @@
 import os from "node:os";
 import { errorMessage } from "@shared/foundation/errors";
 import type { ProviderUsage } from "@shared/ai/usage";
-import type { ProviderCliStatus, ModelOption } from "@shared/ai/types";
+import type { ProviderCliStatus, ModelOption, ProviderAskDefault } from "@shared/ai/types";
 import { findExecutable, runCommand } from "@/foundation/core/system/exec";
-import type { AgentProvider, AskModel, ProjectMcpRef, ProviderCallbacks, ProviderLogin, ProviderTurnParams, ProviderTurnResult } from "@/features/ai/core/providers/types";
-import { askModelOf, toModelOptions } from "./catalog";
+import type { AgentProvider, AskOptions, ProjectMcpRef, ProviderCallbacks, ProviderLogin, ProviderTurnParams, ProviderTurnResult } from "@/features/ai/core/providers/types";
+import { askLightDefault, askModelOf, codexAskEffort, toModelOptions } from "./catalog";
 import { appServerLaunch, forkConfig } from "./config";
 import { startChatgptLogin } from "./login";
 import type { AccountResponse, CodexModel, RateLimitsResponse, ThreadForkParams, ThreadItem, ThreadResponse, Turn } from "./protocol";
@@ -34,6 +34,9 @@ export interface CodexProviderOpts {
  * 会話 = スレッド（Kickoff のセッション ID = スレッドの ID）、1 回の実行 = ターン。分岐は thread/fork（ターンの ID まで）、モデルは model/list、
  * 使用枠は account/rateLimits/read、1 回だけ聞くのは一時のスレッド（ephemeral）
  */
+/** モデル一覧のキャッシュ有効期間（1 時間、modelCatalog.ts とそろえる） */
+const MODEL_CATALOG_TTL_MS = 60 * 60_000;
+
 export class CodexProvider implements AgentProvider {
   readonly id = "codex" as const;
   readonly label = "Codex";
@@ -42,6 +45,7 @@ export class CodexProvider implements AgentProvider {
   private readonly spawn: StdioSpawn | null;
   private readonly baseEnv: Record<string, string | undefined>;
   private readonly updates: CliUpdateCheck;
+  private cachedCatalog: { at: number; models: CodexModel[] } | null = null;
 
   constructor(private readonly opts: CodexProviderOpts = {}) {
     this.updates = opts.updates ?? new CliUpdateCheck("codex");
@@ -102,16 +106,54 @@ export class CodexProvider implements AgentProvider {
     return this.session((rpc) => listCodexModels(rpc, false));
   }
 
+  /** モデル一覧を 1 時間覚えて使う（空・失敗時は記憶せず取り直す） */
+  private async catalogCached(): Promise<CodexModel[]> {
+    if (this.cachedCatalog && Date.now() - this.cachedCatalog.at < MODEL_CATALOG_TTL_MS) return this.cachedCatalog.models;
+    const models = await this.catalog();
+    if (models.length > 0) this.cachedCatalog = { at: Date.now(), models };
+    return models;
+  }
+
   async models(): Promise<ModelOption[]> {
-    return toModelOptions(await this.catalog().catch(() => []));
+    return toModelOptions(await this.catalogCached().catch(() => []));
+  }
+
+  async askDefault(): Promise<ProviderAskDefault> {
+    return askLightDefault(await this.catalogCached().catch(() => []));
   }
 
   /**
    * ツールを使わずに 1 回だけ聞く: 一時フォルダで（作業場所の AGENTS.md などを読ませない）、一時のスレッド（ephemeral。記録を残さない）・読むだけの砂場・聞かない（never）で動かし、
-   * 最後の返答の文を返す。モデルは一覧から区分に当てる（catalog.ts の askModelOf）
+   * 最後の返答の文を返す。モデルは modelId 指定または一覧の区分（catalog.ts）で決める
    */
-  async ask(prompt: string, options?: { model?: AskModel }): Promise<string> {
-    const { model, effort } = askModelOf(await this.catalog().catch(() => []), options?.model ?? "light");
+  async ask(prompt: string, options?: AskOptions): Promise<string> {
+    const models = await this.catalogCached().catch(() => []);
+    const visible = models.filter((m) => !m.hidden);
+    const { model, effort } = (() => {
+      if (options?.modelId !== undefined) {
+        const chosenId = options.modelId;
+        const found = chosenId ? (visible.find((m) => m.model === chosenId) ?? models.find((m) => m.model === chosenId)) : undefined;
+        return {
+          model: chosenId,
+          effort: options.effort !== undefined ? codexAskEffort(found, options.effort) : null,
+        };
+      }
+      const tier = options?.model ?? "light";
+      if (tier === "light") {
+        const def = askLightDefault(models);
+        const found = def.model ? visible.find((m) => m.model === def.model) : undefined;
+        return {
+          model: def.model,
+          effort: options?.effort !== undefined ? codexAskEffort(found, options.effort) : def.effort,
+        };
+      }
+      const std = askModelOf(models, "standard");
+      const found = std.model ? visible.find((m) => m.model === std.model) : undefined;
+      return {
+        model: std.model,
+        effort: options?.effort !== undefined ? codexAskEffort(found, options.effort) : std.effort,
+      };
+    })();
     const cwd = os.tmpdir();
     if (!this.spawn) throw new Error("codex CLI が見つかりません");
     const { args, env } = appServerLaunch(this.baseEnv, {});

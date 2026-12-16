@@ -2,7 +2,7 @@ import type { Workplace } from "@/foundation/core/workplace/worktrees";
 import type { Project } from "@shared/projects/types";
 import type { ToolEndpoint } from "@/foundation/core/aiTools/host";
 import type { ProviderAuth } from "./keys";
-import type { ProviderCliStatus, SlashCommandOption, EffortDefault, ModelOption } from "@shared/ai/types";
+import type { ProviderCliStatus, SlashCommandOption, EffortDefault, ModelOption, ProviderAskDefault } from "@shared/ai/types";
 import type { ProviderUsage, SpendingNote } from "@shared/ai/usage";
 import type { ApprovalKind, ApprovalReply, RememberScope } from "@shared/ai/approvals";
 import type { AgentEvent, CommandOutput, SubagentInfo, ApiRetryInfo, BackgroundState, TodoUpdate } from "@shared/ai/turnEvents";
@@ -20,6 +20,13 @@ import type { EffortLevel, PermissionMode, ProviderId } from "@shared/settings/t
  */
 export type AskModel = "light" | "standard";
 
+/** ツールを使わずに 1 回だけ聞くとき（ask）の指定（modelId / effort 省略時は model 区分の既定、null は AI の既定に任せる） */
+export interface AskOptions {
+  model?: AskModel;
+  modelId?: string | null;
+  effort?: EffortLevel | null;
+}
+
 export interface AgentProvider {
   readonly id: ProviderId;
   readonly label: string;
@@ -36,10 +43,12 @@ export interface AgentProvider {
   /** モデルを呼ばず、指示に文脈を添えずに送る CLI のコマンドか（添付のない指示だけに使う） */
   isLocalCommand?(prompt: string): boolean;
   /**
-   * ツールを使わずに 1 回だけ聞いて、答えの文を返す（チャットの名前・ノートの要約と AI の整理。チャットの記録には残さない。ask.ts）。
-   * model: 軽い問い合わせは light（既定）、文を書き直すなど質が要るものは standard
+   * ツールを使わずに 1 回だけ聞いて、答えの文を返す（チャットの名前・ノートの要約と AI の整理・ブランチ名の案。チャットの記録には残さない）。
+   * model: 軽い問い合わせは light（既定）、文を書き直すなど質が要るものは standard。modelId / effort が渡されたときはそちらを優先する
    */
-  ask?(prompt: string, options?: { model?: AskModel }): Promise<string>;
+  ask?(prompt: string, options?: AskOptions): Promise<string>;
+  /** 1 プッシュの ask（軽量既定）で実際に使うモデルと推論の深さを返す（取得不能・AI 既定お任せ時は null 項目） */
+  askDefault?(): Promise<ProviderAskDefault>;
   /**
    * 会話を messageId の位置までで分けた、新しいセッションを作る（ここから分岐。対応していなければ未実装）。
    * keep は写す区切り（圧縮の印から次の印まで）の数: 同じ会話を続けるもの（分岐・巻き戻し）は既定の 3、子チャットは 1。

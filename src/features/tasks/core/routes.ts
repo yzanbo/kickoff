@@ -27,12 +27,14 @@ import {
   newGitHubLinkSchema,
   newRefSchema,
   newTaskChatSchema,
+  reviewTaskChatSchema,
   taskBranchNameSchema,
   newStepSchema,
   newTaskSchema,
   proposalAnswerSchema,
   refPatchSchema,
   stepPatchSchema,
+  taskBranchSettingsSchema,
   taskImportSchema,
   taskPatchSchema,
   taskPromptSchema,
@@ -85,10 +87,12 @@ export function taskRoutes(d: {
             reason: body.cancel_reason,
             fixFindingIds: body.fix_finding_ids,
             workplace: body.review_workplace,
+            implWorkplace: body.impl_workplace,
           });
         } else {
           if (body.cancel_reason !== undefined) await edits.setCancelReason(projectId, number, body.cancel_reason, "user");
           if (body.review_workplace !== undefined) await edits.recordReviewWorkplace(projectId, number, body.review_workplace);
+          if (body.impl_workplace !== undefined) await edits.recordImplWorkplace(projectId, number, body.impl_workplace);
         }
         // 状態を変えられてから（移せなければ上で 400 になり、チャットはそのまま）
         if (body.archive_chats && (body.state === "done" || body.state === "cancelled")) await chats.archiveChats(projectId, s.require(projectId, number));
@@ -192,7 +196,10 @@ export function taskRoutes(d: {
     },
     "POST /api/projects/:projectId/tasks/:number/new-chat": { body: newTaskChatSchema, run: ({ projectId, number, body }) => start.newChat(projectId, number, body) },
     "POST /api/projects/:projectId/tasks/:number/fix-chat": { body: fixTaskChatSchema, run: ({ projectId, number, body }) => start.fixInChat(projectId, number, body) },
-    "POST /api/projects/:projectId/tasks/:number/branch-name": { body: taskBranchNameSchema, run: ({ projectId, number, body }) => start.branchName(projectId, number, body.provider) },
+    "POST /api/projects/:projectId/tasks/:number/review-chat": { body: reviewTaskChatSchema, run: ({ projectId, number, body }) => start.reviewInChat(projectId, number, body) },
+    "POST /api/projects/:projectId/tasks/:number/branch-name": { body: taskBranchNameSchema, run: ({ projectId, number, body }) => start.branchName(projectId, number, body) },
+    "GET /api/projects/:projectId/task-branch-settings": { run: ({ projectId }) => start.branchSettings(projectId) },
+    "PUT /api/projects/:projectId/task-branch-settings": { body: taskBranchSettingsSchema, run: ({ projectId, body }) => start.setBranchSettings(projectId, body) },
     "GET /api/projects/:projectId/task-prompts": { run: ({ projectId }) => start.prompts(projectId) },
     "PUT /api/projects/:projectId/task-prompts/:kind": { body: taskPromptSchema, run: ({ projectId, kind, body }) => start.setPrompt(projectId, kind, body.text) },
     "POST /api/projects/:projectId/task-imports": { body: taskImportSchema, run: ({ projectId, body }) => imports.run(projectId, body.folders) },

@@ -11,8 +11,10 @@ import { useWorktrees } from "@/foundation/ui/workplace/worktreesStore";
 import { ChatLabel, ChatStateMark, useChatStates } from "@/features/chat/ui";
 import { useTaskPrompts } from "@/features/tasks/ui/stores";
 import { startInChat, startInNewChat } from "./startTask";
+import { TaskChatAiField } from "./TaskChatAiField";
 import { fixChatWorkplaceNoticeOf, fixTargetOf, fixWorkplaceStateOf } from "./taskReviewsModel";
 import { startButtonLabel, startChatsOf, taskBranchName, taskWorktreeLabel, type StartTarget } from "./taskStartModel";
+import { useTaskChatAiOptions } from "./useTaskChatAiOptions";
 
 /**
  * 確認待ちで選んだ未対応の指摘を直すボタンとポップオーバー。
@@ -44,6 +46,7 @@ export function TaskReviewFixButton({
   const target = fixTargetOf(pickedTarget, chats, wpState);
   const chat = target === "new" ? null : (chats.find((c) => c.id === target) ?? null);
   const busy = chat?.status === "running";
+  const ai = useTaskChatAiOptions({ projectId, chat });
   const chatNotice = target === "new" ? null : fixChatWorkplaceNoticeOf(chat, wpState);
   const selectedPlace = pickedPlace ?? wpState.defaultPath;
   const hasGitWorkplace = (worktrees?.length ?? 0) > 0;
@@ -71,10 +74,11 @@ export function TaskReviewFixButton({
               body,
               { branch: null, worktreePath: selectedPlace && selectedPlace !== "main" ? selectedPlace : null },
               { hasGitWorkplace, initialBranch },
-              { fixFindingIds: ids },
+              { fixFindingIds: ids, provider: ai.provider, options: ai.optionsPatch },
             )
-          : chat !== null && (await startInChat(projectId, task, chat, body, null, { fixFindingIds: ids }));
+          : chat !== null && (await startInChat(projectId, task, chat, body, null, { fixFindingIds: ids, options: ai.optionsPatch }));
       if (!ok) return;
+      ai.reset();
       setEditedText(null);
       setPickedPlace(null);
       setPickedTarget(null);
@@ -165,6 +169,7 @@ export function TaskReviewFixButton({
                 </label>
               </fieldset>
             )}
+            <TaskChatAiField ai={ai} />
             <Field label="頼む文">
               <textarea rows={6} autoFocus value={text} onChange={(e) => setEditedText(e.target.value)} />
             </Field>

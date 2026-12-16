@@ -98,6 +98,16 @@ export interface EffortDefault {
   source: "env" | "local" | "project" | "user" | null;
 }
 
+/** 1 回問い合わせ（ask）の 1 プッシュ時に実際に使うモデルと推論の深さ（GET /api/providers/:id/ask-default） */
+export interface ProviderAskDefault {
+  /** 実際に指定するモデル ID（null = AI の既定に任せる） */
+  model: string | null;
+  /** 画面に表示するモデル名（null = AI の既定に任せる） */
+  model_label: string | null;
+  /** 実際に指定する推論の深さ（null = 指定しない／AI の既定） */
+  effort: EffortLevel | null;
+}
+
 // ---- HTTP API の本文と応答（コアのルートと画面で同じものを使う） ----
 
 /**

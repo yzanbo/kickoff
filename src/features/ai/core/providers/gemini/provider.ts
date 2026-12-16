@@ -64,6 +64,16 @@ export function agySessionMissing(error: unknown): boolean {
   return false;
 }
 
+/**
+ * agy が利用上限で答えられないときの知らせ（あれば「⚠」を外した文。答えなら null）。agy 1.5.31 で確かめた形: session/prompt は stopReason: end_turn で終わり、
+ * 文は agent_message_chunk の 1 行「⚠ Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 123h20m40s.」。
+ * 答えに「⚠」で始めて quota reached を言う 1 行は来ないので、この形だけを見分ける（ほかの「⚠」の文は答えのまま）
+ */
+export function agyAskFailure(answer: string): string | null {
+  const match = /^⚠️?\s*([^\n]*\bquota reached\b[^\n]*)$/i.exec(answer.trim());
+  return match ? match[1].trim() : null;
+}
+
 /** agy のプラン表示名（"Google AI Pro"・"Antigravity Starter Quota" など）を小文字のプランの種類（"pro"・"starter"）に整える。未知の表記はそのまま */
 function normalizeAgyPlan(raw: string): string {
   const match = /^(?:Google\s+AI|Antigravity)\s+([A-Za-z]+)(?:\s+(?:Quota|Plan|Tier))?$/i.exec(raw);
@@ -119,6 +129,7 @@ const GEMINI_SPEC: AcpProviderSpec = {
   savedRulesProblem: agySavedRulesProblem,
   // agy は自分の置き場（計画の文書・会話の記録）と一時フォルダ（Go の os.TempDir = $TMPDIR か /tmp）の中の編集は頼みを出さない
   unaskedExemptDirs: (env) => [...agyOwnDirs(), realPathLoose(env.TMPDIR || "/tmp")],
+  askFailure: agyAskFailure,
   updates: "agy",
   models: true,
   commands: true,

@@ -1,13 +1,15 @@
 // タスクの取り決めの型（ルートは src/features/tasks/core/routes.ts）。タスク = 番号付きのフォルダ（資料の置き場）と、DB に持つ管理の情報の組。
 // 番号がタスクの ID（プロジェクトごとの通し番号）。名前は DB に持たず、フォルダの名前の番号より後ろを読む
 import type { Actor } from "@shared/foundation/actors";
-import type { TellResult } from "@shared/chat/send";
-import type { Chat } from "@shared/chat/types";
+import type { SendResult, TellResult } from "@shared/chat/send";
+import type { Chat, ChatOptionsPatch } from "@shared/chat/types";
 import type { TaskState } from "@shared/chat/chatTask";
-import type { ProviderId } from "@shared/settings/types";
+import type { EffortLevel, ProviderId } from "@shared/settings/types";
+import type { TaskBranchPrefixChoice } from "./branches";
 import type { TaskGitHubLink, TaskGitHubLinkKind } from "./githubLinks";
 import type { FindingStatus, ReviewWorkplace, TaskReview, TaskReviewFinding } from "./reviews";
 import type { StepKind } from "./steps";
+import type { ImplWorkplaceResolution, TaskWorkplace } from "./workplace";
 
 export type { TaskState } from "@shared/chat/chatTask";
 
@@ -298,6 +300,8 @@ export interface TaskDetail {
   proposals: TaskProposal[];
   /** 記録（古い順） */
   events: TaskEvent[];
+  /** 実装した作業場所の解決結果（未記録の過去タスクは直結チャット等からの補完） */
+  impl_workplace: ImplWorkplaceResolution;
 }
 
 /** 名前・タイトルの長さの上限（コアの本文の形と画面の欄で同じ） */
@@ -323,6 +327,8 @@ export interface TaskPatch {
   fix_finding_ids?: number[];
   /** レビュー開始・続行時に記録する、レビュー対象になった作業場所 */
   review_workplace?: ReviewWorkplace;
+  /** 実行・続ける・指摘修正開始時に記録する、実装した作業場所 */
+  impl_workplace?: TaskWorkplace;
 }
 
 /** いまの回のステップを足す（kind のリストの after の後ろに。null なら先頭、省けば最後。kind を省けば実行のリスト） */
@@ -359,16 +365,32 @@ export interface NewTaskChatBody {
   worktree_path?: string;
   /** 確認待ちからレビュー指摘の修正を始めるときに選んだ未対応の指摘の ID（1 件以上） */
   fix_finding_ids?: number[];
+  /** 作業するチャットの AI（省略時はプロジェクトの既定） */
+  provider?: ProviderId;
+  /** 作業するチャットへ渡す設定（モデル・推論の深さ・ファストモード。権限モードは含めない） */
+  options?: TaskChatOptionsPatch;
 }
 
-/** ブランチの名前の案を聞く AI（頼む先のチャットの AI。新しいチャットならプロジェクトの AI。チャットの名前を付ける AI と同じ決め方） */
+/** ブランチの名前の案を聞く入力（1 プッシュ時は provider のみ、［∨］で詳細指定時は model / effort / instruction / 接頭辞設定も渡す） */
 export interface TaskBranchNameBody {
   provider: ProviderId;
+  /** 指定モデル ID（省略時は 1 プッシュ軽量既定、null は AI 既定モデルに任せる） */
+  model?: string | null;
+  /** 指定推論の深さ（省略時は 1 プッシュ既定、null は指定しない） */
+  effort?: EffortLevel | null;
+  /** 左端で選択中の接頭辞（「なし」= null、省略時はプロジェクト保存値） */
+  prefix?: TaskBranchPrefixChoice;
+  /** AI が接頭辞を提案・変更してよいか（省略時はプロジェクト保存値） */
+  ai_can_edit_prefix?: boolean;
+  /** 補足指示（今回の提案のみに使う） */
+  instruction?: string;
 }
 
-/** AI が考えたブランチの名前の案（task/0095-<英語の短い名前>。ワークツリーと重ならないようにするのは画面） */
+/** AI が考えたブランチの名前の案（枝名全体と左端接頭辞・右欄入力値をそろえて返す） */
 export interface TaskBranchNameResult {
   branch: string;
+  prefix: TaskBranchPrefixChoice;
+  suffix: string;
 }
 
 /** 確認待ちから既存チャットでレビュー指摘の修正を始める入力 */
@@ -376,11 +398,30 @@ export interface FixTaskChatBody {
   chat_id: number;
   text: string;
   fix_finding_ids: number[];
+  /** 作業するチャットへ反映する設定（モデル・推論の深さ・ファストモード。権限モードは含めない） */
+  options?: TaskChatOptionsPatch;
 }
+
+/** タスク詳細の各入口で選べるチャット設定（権限モードは含めない） */
+export type TaskChatOptionsPatch = Pick<ChatOptionsPatch, "model" | "effort" | "fast_mode">;
 
 /** 既存チャットでレビュー指摘の修正を始めた結果 */
 export interface FixTaskChatResult {
   result: TellResult["result"];
+  chat: Chat;
+  detail: TaskDetail;
+}
+
+/** 既存チャットへレビュー依頼を送る入力 */
+export interface ReviewTaskChatBody {
+  chat_id: number;
+  text: string;
+  options?: TaskChatOptionsPatch;
+}
+
+/** 既存チャットへレビュー依頼を送った結果 */
+export interface ReviewTaskChatResult {
+  result: SendResult["result"];
   chat: Chat;
   detail: TaskDetail;
 }

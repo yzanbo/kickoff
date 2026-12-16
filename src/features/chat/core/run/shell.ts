@@ -1,28 +1,27 @@
 import { randomUUID } from "node:crypto";
-import type { TurnRequest } from "@/features/chat/core/run/turn/contributor";
-import type { RunnerDeps } from "./runner";
-import type { TrustCheck } from "@/features/chat/core/ports";
+import type { ChatQueueGate, TrustCheck } from "@/features/chat/core/ports";
 import { executeTurn } from "./turn/execute";
 import { ChatRuns } from "./chatRuns";
 import type { ChatRun, TurnHandle } from "./chatRun";
 import { liveOf } from "@/features/chat/core/live";
-import { startTurn, tellItem } from "./turnStart";
+import { executeShellEffect } from "./shellEffects";
 import { step } from "@/features/chat/core/run/machine/step";
 import { isBusy } from "@/features/chat/core/run/machine/state";
 import type { ChatRunState, Effect, Env, RunEvent, TrustHold, TurnKind, TurnOutcome } from "@/features/chat/core/run/machine/types";
-import { recordEvent } from "./record";
 import { TrustAsks } from "./trustAsks";
 import { TellWaits } from "./tellWaits";
 import { preCompactSent } from "@/features/chat/core/run/machine/marks";
 import { awaitsResume, failureHandlingAtEnd } from "@/features/chat/core/run/machine/recovery";
 import type { ChatRecovery } from "@/features/chat/core/run/recovery/recovery";
-import type { Clock } from "@/foundation/core/clock";
 import { Conflict, Invalid, NotFound, type AppError } from "@/foundation/core/errors";
 import type { OutboxEnv } from "@shared/chat/outbox";
 import type { CompactTrigger } from "@shared/ai/turnEvents";
 import type { TellResult } from "@shared/chat/send";
 import type { Chat } from "@shared/chat/types";
-import { busyPreCompactMessage } from "@shared/chat/prompts";
+
+import type { TurnRequest } from "@/features/chat/core/run/turn/contributor";
+import type { RunnerDeps } from "./runner";
+import type { Clock } from "@/foundation/core/clock";
 
 /** 殻が受けるもの（殻を組み立てる runner.ts が時計を決めて渡す） */
 export interface ShellDeps extends RunnerDeps {
@@ -71,10 +70,11 @@ export class RunShell {
   private readonly tells = new TellWaits();
   private readonly startedFns = new Set<(chatId: number) => void>();
   private readonly endedFns = new Set<(chatId: number, outcome: TurnOutcome) => void>();
+  private readonly queueGates = new Map<string, ChatQueueGate>();
 
   constructor(
     readonly deps: ShellDeps,
-    private readonly hooks: ShellHooks,
+    readonly hooks: ShellHooks,
   ) {
     this.runs = new ChatRuns({ store: deps.store, providerHandoff: deps.providerHandoff, bus: deps.bus, clock: deps.clock, editTtlMs: deps.editHoldTtlMs, dispatch: (chatId, event) => this.dispatch(chatId, event) });
     this.trustAsks = new TrustAsks({ store: deps.store, approvals: deps.approvals });
@@ -181,44 +181,18 @@ export class RunShell {
     };
   }
 
-  /** 命令を 1 つ実行する（作業を動かす・いまの作業に足すは始めるだけで、終わりは出来事で戻る） */
+  /** 送信直前チェックゲートを登録・取得する */
+  registerQueueGate(gate: ChatQueueGate): void {
+    this.queueGates.set(gate.kind, gate);
+  }
+
+  queueGateOf(kind: string): ChatQueueGate | undefined {
+    return this.queueGates.get(kind);
+  }
+
+  /** 命令を 1 つ実行する（本体は shellEffects.ts） */
   private runEffect(chatId: number, run: ChatRun, effect: Effect, started: Promise<void>[]) {
-    const { store } = this.deps;
-    if (effect.do === "start_turn") {
-      // 始められた = もう信頼の答えを待っていない
-      this.trustAsks.withdraw(chatId);
-      if (effect.from === "queue" && effect.item) run.startSending(effect.item);
-      const start = startTurn(this, chatId, run, effect);
-      start.catch(() => {});
-      started.push(start);
-    } else if (effect.do === "tell") void tellItem(this, chatId, run, effect);
-    else if (effect.do === "tell_pre_compact") {
-      const uuid = randomUUID();
-      const ok = Boolean(run.handle?.control?.tell(busyPreCompactMessage(effect.text), uuid));
-      if (ok) recordEvent(store, run, { type: "user", text: effect.text, pre_compact: true, message_uuid: uuid });
-      this.dispatch(chatId, { type: "pre_compact_told", ok });
-    } else if (effect.do === "abort_turn") run.handle?.abort.abort();
-    else if (effect.do === "clear_session") {
-      // 自分で頼んだ: 止まったあとの再開の段取り（前の会話の続きを頼むもの）をやめる。コンテキストの大きさは、次の応答まで分からない。
-      // ほかの AI に戻しても、消去前の会話を再開しない。新しい会話: 次に上限に近づいたら、また圧縮前指示を送る（消去の記録から導く preCompactSent）
-      this.dispatch(chatId, { type: "forget_recovery" });
-      store.chats.update(chatId, { session_id: null, context_tokens: null });
-      this.deps.providerHandoff?.cleared(chatId);
-      recordEvent(store, run, { type: "context_cleared" });
-    } else if (effect.do === "edit_timer") run.editTimer(effect.lane, effect.on, () => this.dispatch(chatId, { type: "edit_hold_expired", lane: effect.lane }));
-    else if (effect.do === "record") {
-      if (effect.kind === "error") store.events.add(chatId, { type: "error", message: effect.message });
-      else recordEvent(store, run, { type: "notice", message: effect.message });
-    } else if (effect.do === "watch" || effect.do === "ask_recovery" || effect.do === "withdraw_ask" || effect.do === "resume_recovery" || effect.do === "lookup_limit") this.recovery.run(chatId, effect);
-    else if (effect.do === "resume_pending") store.chats.setResumePending([chatId], effect.value);
-    else if (effect.do === "acknowledge_failure") store.chats.acknowledgeFailure(chatId);
-    else if (effect.do === "refresh_usage") {
-      // 作業を終えた AI の枠だけを読み直す（ほかの AI の枠はこの作業で変わらない）
-      const provider = store.chats.get(chatId)?.provider;
-      if (provider) this.deps.usage.afterTurn(provider);
-    }
-    else if (effect.do === "run_turn_end_tasks" || effect.do === "drop_turn_end_tasks") this.hooks.turnEndTasks(chatId, run, effect);
-    else if (effect.do === "ask_trust") this.trustAsks.ask(chatId, effect.message);
+    executeShellEffect(this, chatId, run, effect, started);
   }
 
   /** 送った指示をすぐ動かす（同時に動かす数は決めない）。動かし始めたら turn_started、終わったら作業の終わりの見張りに知らせてから turn_ended を渡す */

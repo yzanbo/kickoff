@@ -1,10 +1,10 @@
 // チャットの実行の状態・出来事・命令の型（純粋。Node・店・時計を読まない）。出来事を受けて次の状態と命令を返すのは step.ts
 import type { CompactTrigger } from "@shared/ai/turnEvents";
-import type { HandoffState, PrepareReason, RestartResumeAction, RestartResumeState } from "@shared/chat/chatLive";
+import type { HandoffState, PrepareReason, QueueGateHold, RestartResumeAction, RestartResumeState } from "@shared/chat/chatLive";
 import type { MessageMarks } from "@shared/chat/chatEvent";
 import type { Outbox } from "@shared/chat/outbox";
 import type { QueueCommand } from "@shared/chat/queueCommand";
-import type { Attachment, ChatOptionsPatch, QueuedMessage } from "@shared/chat/types";
+import type { Attachment, ChatOptionsPatch, QueuedMessage, QueueGateMeta } from "@shared/chat/types";
 
 /** 作業の種類（ふつうの指示・手で圧縮する前の圧縮前指示・手で圧縮する実行・圧縮後指示の作業・再開） */
 export type TurnKind = "message" | "pre_compact" | "compact" | "post_compact" | "resume";
@@ -95,6 +95,8 @@ export interface Gates {
    * 画面に配るたびには聞かず、始めようとしたときの答えを覚える。始めた・送信待ちが空になったら外す）
    */
   trust: boolean;
+  /** 送信直前ゲートの不一致により送信待ちの先頭を保留している（先頭が変わるか消えると自動で外れる） */
+  gateHold: QueueGateHold | null;
 }
 
 /**
@@ -156,12 +158,15 @@ export interface NewSend {
   options: ChatOptionsPatch;
   attachments: Attachment[];
   marks: MessageMarks;
+  gate?: QueueGateMeta;
 }
 
 /** 出来事（利用者・API・プロバイダー・殻から。1 件ずつ step に渡す） */
 export type RunEvent =
-  /** 送る（idle = 作業中なら 409、now = 作業中なら止めずに伝える、later = 作業中なら送信待ちに入れる。hold なら作業していなくても入れる） */
-  | { type: "send"; when: "idle" | "now" | "later"; message: NewSend; hold?: boolean }
+  /** 送る（idle = 作業中なら 409、now = 作業中なら止めずに伝える、later = 作業中なら送信待ちに入れる。hold なら作業していなくても入れる。queueBehindExisting なら空きチャットでも待ち行列があれば末尾へ積む） */
+  | { type: "send"; when: "idle" | "now" | "later"; message: NewSend; hold?: boolean; queueBehindExisting?: boolean }
+  /** start_turn 準備中のゲート不一致・消失時に、先頭行（線位置含む）と保留理由を戻して待機へ復帰する */
+  | { type: "queue_restore_head"; item: QueuedMessage; hold: QueueGateHold | null }
   /** 列を変える（命令を順に applyQueueCommand。now の行は預かりの書き直し・取り消し。1 つでも断られたら、どれも変えない） */
   | { type: "queue"; commands: QueueCommand[] }
   | { type: "queue_send"; mode: "now"; id: string }
@@ -217,7 +222,16 @@ export type SendReply = "sent" | "held" | "queued" | "pending";
 /** 命令（殻の Runner が実行する） */
 export type Effect =
   /** 作業を動かす（指示の文を組み、発言を記録して動かす。from: 失敗したときに理由を残す先） */
-  | { do: "start_turn"; turn: TurnKind; item: QueuedMessage | null; trigger?: CompactTrigger; text?: string; from: "user" | "queue" | "held" }
+  | {
+      do: "start_turn";
+      turn: TurnKind;
+      item: QueuedMessage | null;
+      trigger?: CompactTrigger;
+      text?: string;
+      from: "user" | "queue" | "held";
+      /** 送信待ちに入れずに新しく送った指示（送る直前の照合で止まったら、行を送信待ちに戻さずに断る。省いたものは送信待ちから出した行として戻す） */
+      fresh?: true;
+    }
   /** いまの作業に行を足す（結果は tell_result で戻す） */
   | { do: "tell"; turnId: string; item: QueuedMessage }
   /** 作業中に手で頼んだ圧縮の圧縮前指示を、いまの作業に足す（結果は pre_compact_told で戻す） */

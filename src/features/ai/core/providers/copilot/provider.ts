@@ -4,11 +4,11 @@ import type { ProviderUsage } from "@shared/ai/usage";
 import { USAGE_QUERY_TIMEOUT_MS } from "@/features/ai/core/providers/shared/usage";
 import { noCopilotLogin, normalizeCopilotUsage } from "./usage";
 import { errorMessage } from "@shared/foundation/errors";
-import type { ProviderCliStatus, ModelOption } from "@shared/ai/types";
-import type { AgentProvider, AskModel, ProviderCallbacks, ProviderTurnParams, ProviderTurnResult } from "@/features/ai/core/providers/types";
-import { askModelOf, toModelOptions } from "./catalog";
+import type { ProviderCliStatus, ModelOption, ProviderAskDefault } from "@shared/ai/types";
+import type { AgentProvider, AskOptions, ProviderCallbacks, ProviderTurnParams, ProviderTurnResult } from "@/features/ai/core/providers/types";
+import { askLightDefault, askModelOf, copilotAskEffort, toModelOptions } from "./catalog";
 import { runtimeEnv } from "./config";
-import { sdkClientFactory, type CopilotClientFactory, type CopilotClientLike } from "./sdk";
+import { sdkClientFactory, type CopilotClientFactory, type CopilotClientLike, type ModelInfo } from "./sdk";
 import { runCopilotTurn } from "./turn";
 import { CLIENT_INFO } from "@/features/ai/core/providers/shared/process";
 import { withTimeout } from "@shared/foundation/time";
@@ -16,6 +16,8 @@ import { ASK_TIMEOUT_MS } from "@/features/ai/core/providers/shared/turnLifecycl
 
 /** 期限つきの問い合わせで、SDK の通常の終了を待つ上限 */
 const CLIENT_STOP_TIMEOUT_MS = 1_000;
+/** モデル一覧のキャッシュ有効期間（1 時間、modelCatalog.ts とそろえる） */
+const MODEL_CATALOG_TTL_MS = 60 * 60_000;
 
 export interface CopilotProviderOpts {
   /** SDK のクライアントの作り方（テストは偽物。省けば本物の SDK） */
@@ -46,6 +48,7 @@ export class CopilotProvider implements AgentProvider {
   readonly implemented = true;
   private readonly factory: CopilotClientFactory;
   private readonly baseEnv: Record<string, string | undefined>;
+  private cachedModels: { at: number; models: ModelInfo[] } | null = null;
 
   constructor(private readonly opts: CopilotProviderOpts = {}) {
     this.factory = opts.clientFactory ?? sdkClientFactory;
@@ -106,18 +109,56 @@ export class CopilotProvider implements AgentProvider {
     }, { timeout: { ms: USAGE_QUERY_TIMEOUT_MS, message: "Copilot が時間内に使用枠を返しませんでした" } });
   }
 
+  /** モデル一覧を 1 時間覚えて使う（クライアントを開いた最中ならそれを流用して二重起動を避ける） */
+  private async listModelsCached(client?: CopilotClientLike): Promise<ModelInfo[]> {
+    if (this.cachedModels && Date.now() - this.cachedModels.at < MODEL_CATALOG_TTL_MS) return this.cachedModels.models;
+    const models = client ? await client.listModels() : await this.withClient((c) => c.listModels());
+    if (models.length > 0) this.cachedModels = { at: Date.now(), models };
+    return models;
+  }
+
   async models(): Promise<ModelOption[]> {
-    return toModelOptions(await this.withClient((c) => c.listModels()).catch(() => []));
+    return toModelOptions(await this.listModelsCached().catch(() => []));
+  }
+
+  async askDefault(): Promise<ProviderAskDefault> {
+    return askLightDefault(await this.listModelsCached().catch(() => []));
   }
 
   /**
    * ツールを使わずに 1 回だけ聞く: 一時フォルダで（作業場所の指示のファイルを読ませない）、ツールなし（availableTools: []）・承認はすべて断る・
-   * 会話の記録をほかのセッションの検索に入れない、で動かし、最後の返答の文を返す。モデルは一覧の値段の倍率で段に当てる（catalog.ts）
+   * 会話の記録をほかのセッションの検索に入れない、で動かし、最後の返答の文を返す。modelId / effort 指定時はそちらを使い、未指定なら最安モデルを使う
    */
-  async ask(prompt: string, options?: { model?: AskModel }): Promise<string> {
+  async ask(prompt: string, options?: AskOptions): Promise<string> {
     const cwd = os.tmpdir();
     return this.withClient(async (client) => {
-      const model = askModelOf(await client.listModels().catch(() => []), options?.model ?? "light");
+      const models = await this.listModelsCached(client).catch(() => []);
+      const usable = models.filter((m) => m.policy?.state !== "disabled");
+      const { model, effort } = (() => {
+        if (options?.modelId !== undefined) {
+          const chosenId = options.modelId;
+          const found = chosenId ? (usable.find((m) => m.id === chosenId) ?? models.find((m) => m.id === chosenId)) : undefined;
+          return {
+            model: chosenId,
+            effort: options.effort !== undefined ? copilotAskEffort(found, options.effort) : null,
+          };
+        }
+        const tier = options?.model ?? "light";
+        if (tier === "light") {
+          const def = askLightDefault(models);
+          const found = def.model ? usable.find((m) => m.id === def.model) : undefined;
+          return {
+            model: def.model,
+            effort: options?.effort !== undefined ? copilotAskEffort(found, options.effort) : def.effort,
+          };
+        }
+        const std = askModelOf(models, "standard");
+        const found = std ? usable.find((m) => m.id === std) : undefined;
+        return {
+          model: std,
+          effort: options?.effort !== undefined ? copilotAskEffort(found, options.effort) : null,
+        };
+      })();
       const session = await client.createSession({
         clientName: CLIENT_INFO.title,
         workingDirectory: cwd,
@@ -127,6 +168,7 @@ export class CopilotProvider implements AgentProvider {
         memory: { enabled: false },
         onPermissionRequest: () => ({ kind: "reject", feedback: "ツールは使わずに答えてください" }),
         ...(model ? { model } : {}),
+        ...(effort ? { reasoningEffort: effort } : {}),
       });
       try {
         let text = "";

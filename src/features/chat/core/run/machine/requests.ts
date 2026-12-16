@@ -1,7 +1,7 @@
 // 利用者・API の出来事（送る・送信待ちの操作・すぐ送る・書き直し・圧縮・消去）の決まり（純粋。step.ts から呼ぶ）
-import { addAction, addLater, mergeLater, newMessage, reserve, setStops, takeLater } from "@shared/chat/outbox";
+import { addAction, addLater, mergeLater, newMessage, reserve, reserveRow, setStops, takeLater } from "@shared/chat/outbox";
 import { applyQueueCommand, isQueueReject, type QueueCommand } from "@shared/chat/queueCommand";
-import { isClearCommand, queueActionOf } from "@shared/chat/queueActions";
+import { isClearCommand, isGatedMessage, queueActionOf } from "@shared/chat/queueActions";
 import type { QueueAction, QueuedMessage } from "@shared/chat/types";
 import { answerRestartQueue, deliverNow, NO_SESSION, pumpLater, resetHandoffQueue, startCompact, startItem, heldByTrust } from "./outbox";
 import { providerHandoffAllows, holdOf, isBusy, isSwitching, queuePaused, waitingEdit } from "./state";
@@ -34,10 +34,11 @@ const reserveAction = (s: ChatRunState, action: QueueAction, env: Env): ChatRunS
 
 /** 送る（when: idle = 作業中なら 409・now = 作業中なら止めずに伝える・later = 作業中なら送信待ちへ） */
 export function sendOf(s: ChatRunState, e: Extract<RunEvent, { type: "send" }>, env: Env, effects: Effect[]): ChatRunState {
-  const { text, options, attachments, marks } = e.message;
-  const item = newMessage(env, text, options, attachments, marks);
-  if (e.when === "now") return sendNow(s, item, env, effects);
-  if (e.when === "idle" || (!e.hold && !isBusy(s))) return sendIdle(s, item, env, effects);
+  const { text, options, attachments, marks, gate } = e.message;
+  const item = newMessage(env, text, options, attachments, marks, gate);
+  if (e.when === "now") return sendNow(s, item, env, effects, true);
+  const mustQueue = Boolean(e.hold) || (Boolean(e.queueBehindExisting) && s.outbox.later.length > 0);
+  if (e.when === "idle" || (!mustQueue && !isBusy(s))) return sendIdle(s, item, env, effects, true);
   // 送信待ちに入れる /clear は、文の指示ではなくコンテキスト消去の行にする（順が来たら消去する）
   if (isClearCommand(text, attachments)) {
     const outbox = addAction(s.outbox, "clear", null, env)!;
@@ -53,7 +54,7 @@ export function sendOf(s: ChatRunState, e: Extract<RunEvent, { type: "send" }>, 
  * 作業していないときに送る（作業中なら 409。チャット欄の /clear は送らずにコンテキストを消去し、送信待ちの次を送る）。
  * プロジェクトの信頼で始められなければ、送信待ちの後ろに入れる（信頼したら送る。信頼の確かめが出る前に送ったもの・AI が作ったチャット・自動の送信）
  */
-function sendIdle(s: ChatRunState, item: QueuedMessage, env: Env, effects: Effect[]): ChatRunState {
+function sendIdle(s: ChatRunState, item: QueuedMessage, env: Env, effects: Effect[], fresh = false): ChatRunState {
   if (isBusy(s)) return reject(s, effects, 409, "作業中のチャットは送信できません。終わってから（または中断してから）行ってください");
   if (!providerHandoffAllows(env.providerHandoff)) return reject(s, effects, 409, HANDOFF_PENDING);
   s = resetHandoffQueue(s, env);
@@ -64,7 +65,7 @@ function sendIdle(s: ChatRunState, item: QueuedMessage, env: Env, effects: Effec
     return { ...held, outbox: addLater(held.outbox, item) };
   }
   effects.push({ do: "reply", result: "sent", id: null });
-  if (!clear) return startItem(s, item, "user", effects);
+  if (!clear) return startItem(s, item, "user", effects, fresh);
   s = clearIdle(s, env, effects);
   return pumpLater(s, { ...env, hasSession: false }, effects);
 }
@@ -73,8 +74,8 @@ function sendIdle(s: ChatRunState, item: QueuedMessage, env: Env, effects: Effec
  * 止めずに伝える: 作業していなければすぐ送る。作業中の /clear は終わったらすぐ消去する予約。ほかは預かりの後ろに足し、足す関数が開いていれば
  * いまの作業に足す（足せなければ預かる）。預かる理由があるか足す関数がまだないなら預かったと答える（足す関数ができたら足し、作業の終わりには送信待ちより先に送る）
  */
-function sendNow(s: ChatRunState, item: QueuedMessage, env: Env, effects: Effect[]): ChatRunState {
-  if (!isBusy(s)) return sendIdle(s, item, env, effects);
+function sendNow(s: ChatRunState, item: QueuedMessage, env: Env, effects: Effect[], fresh = false): ChatRunState {
+  if (!isBusy(s)) return sendIdle(s, item, env, effects, fresh);
   if (isSwitching(s.phase)) return reject(s, effects, 409, "AI の切り替え中は指示を送れません。切り替え後に送ってください");
   if (isClearCommand(item.text, item.attachments)) {
     effects.push({ do: "reply", result: "queued", id: null });
@@ -94,6 +95,7 @@ function sendNow(s: ChatRunState, item: QueuedMessage, env: Env, effects: Effect
  */
 export function queueOf(s: ChatRunState, cmd: QueueCommand, env: Env, effects: Effect[]): ChatRunState {
   const before = s.outbox;
+  const hadGateHold = s.gates.gateHold;
   if (cmd.op === "set_paused") {
     s = answerRestartQueue(s);
     const gate = s.gates.recovery;
@@ -103,10 +105,16 @@ export function queueOf(s: ChatRunState, cmd: QueueCommand, env: Env, effects: E
   if (isQueueReject(outbox)) return reject(s, effects, outbox.reject, outbox.message);
   if (changesNowWhileTelling(s, cmd)) return reject(s, effects, 409, TELLING);
   s = { ...s, outbox };
-  if (cmd.op === "move" || cmd.op === "set_stops" || cmd.op === "stop_after") {
-    return before.stops[0] === 0 && outbox.stops[0] !== 0 && !queuePaused(s) && !isBusy(s) ? pumpLater(s, env, effects) : s;
+  const headChanged = before.later[0]?.id !== outbox.later[0]?.id;
+  if (hadGateHold && headChanged) s = { ...s, gates: { ...s.gates, gateHold: null } };
+  if (cmd.op === "move" || cmd.op === "set_stops" || cmd.op === "stop_after" || cmd.op === "remove" || cmd.op === "clear") {
+    const stopOpened = before.stops[0] === 0 && outbox.stops[0] !== 0;
+    return (stopOpened || (hadGateHold && headChanged)) && !queuePaused(s) && !isBusy(s) ? pumpLater(s, env, effects) : s;
   }
-  if (cmd.op === "set_paused") return !outbox.paused && !isBusy(s) ? pumpLater(s, env, effects) : s;
+  if (cmd.op === "set_paused") {
+    if (!outbox.paused && s.gates.gateHold) s = { ...s, gates: { ...s.gates, gateHold: null } };
+    return !outbox.paused && !isBusy(s) ? pumpLater(s, env, effects) : s;
+  }
   if (cmd.op === "edit" && before.now.some((m) => m.id === cmd.id)) return editingOf(s, "now", [], env, effects);
   return s;
 }
@@ -128,13 +136,22 @@ export function editingOf(s: ChatRunState, lane: Lane, ids: string[], env: Env, 
 /** すぐ送る（1 件・まとめて・順に）。引き継ぎを確かめるまで・AI の交代の準備中は 409 */
 export function queueSendOf(s: ChatRunState, e: Extract<RunEvent, { type: "queue_send" }>, env: Env, effects: Effect[]): ChatRunState {
   if (!providerHandoffAllows(env.providerHandoff) || isSwitching(s.phase)) return reject(s, effects, 409, HANDOFF_PENDING);
+  const activeGateHold = !isBusy(s) && s.gates.gateHold && s.outbox.later[0]?.id === s.gates.gateHold.item_id ? s.gates.gateHold : null;
   if (e.mode === "in_order") {
-    // 止めている・「ここまで」の印があっても最後まで送るよう、印を外して自動で送るに戻す
+    // 止めている・「ここまで」の印・先頭ゲート保留があっても再照合して順に送るよう、印を外して自動で送るに戻す
     if (s.outbox.later.length === 0) return reject(s, effects, 409, "送信待ちの指示がありません");
-    return queueOf({ ...s, outbox: setStops(s.outbox, []) }, { op: "set_paused", paused: false }, env, effects);
+    const cleared = activeGateHold ? { ...s, gates: { ...s.gates, gateHold: null } } : s;
+    return queueOf({ ...cleared, outbox: setStops(cleared.outbox, []) }, { op: "set_paused", paused: false }, env, effects);
+  }
+  if (activeGateHold) {
+    if (e.mode === "all") return reject(s, effects, 409, activeGateHold.reason);
+    if (e.mode === "now" && e.id !== activeGateHold.item_id) return reject(s, effects, 409, activeGateHold.reason);
   }
   s = resetHandoffQueue(s, env);
   if (e.mode === "now") return sendQueuedNow(s, e.id, env, effects);
+  if (e.ids === undefined && s.outbox.later.some(isGatedMessage)) {
+    return reject(s, effects, 409, "レビュー依頼などの独立した指示が含まれるため、まとめて 1 件で送れません");
+  }
   // すべて送るのは、起動したときの確かめにも答えたことにする（選んだものだけなら、残りはまだ決めていない）
   if (!e.ids) s = answerRestartQueue(s);
   const merged = mergeLater(s.outbox, e.ids);
@@ -155,9 +172,15 @@ function sendQueuedNow(s: ChatRunState, id: string, env: Env, effects: Effect[])
   const action = queueActionOf(found);
   if (action && !providerHandoffAllows(env.providerHandoff, found)) return reject(s, effects, 409, "AI の引き継ぎが終わるまで、この操作はできません");
   if (action && !isBusy(s) && !env.hasSession) return reject(s, effects, 409, NO_SESSION[action]);
+  // ゲート付きの独立行（レビュー依頼）は作業中［すぐ送る］でも途中差し込み（tell）せず送信待ち先頭へ予約し、作業後に送る
+  if (isGatedMessage(found) && isBusy(s)) {
+    effects.push({ do: "reply", result: "queued", id: found.id });
+    return { ...s, outbox: reserveRow(s.outbox, id)! };
+  }
   s = { ...s, outbox: takeLater(s.outbox, id)!.box };
   if (action === "compact") return compactOf(s, env, effects);
   if (action === "clear") return isBusy(s) ? reserveAction(s, "clear", env) : pumpLater(clearIdle(s, env, effects), { ...env, hasSession: false }, effects);
+  if (isGatedMessage(found)) return sendIdle({ ...s, gates: { ...s.gates, gateHold: null } }, found, env, effects);
   return sendNow(s, found, env, effects);
 }
 

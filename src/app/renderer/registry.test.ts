@@ -58,10 +58,10 @@ test("設定の項目の名前: どの欄も入る節があり、after を指す
   );
   assert.deepEqual(
     settingsItemsOf("app", "chats", "chat.confirmDelete").map((i) => i.id),
-    ["providerSwitch.confirmSwitch"],
+    ["providerSwitch.confirmSwitch", "workplaceMove.confirmMove"],
   );
   assert.equal(
-    settingsItemsOf("app", "chats").some((i) => i.id === "providerSwitch.confirmSwitch"),
+    settingsItemsOf("app", "chats").some((i) => i.id === "providerSwitch.confirmSwitch" || i.id === "workplaceMove.confirmMove"),
     false,
   );
   const named = [...settingsSections.items().map((s) => ({ key: `${s.scope}:${s.id}`, label: s.label, words: s.words })), ...items.map((i) => ({ key: i.id, label: i.label, words: i.words }))];
@@ -70,7 +70,7 @@ test("設定の項目の名前: どの欄も入る節があり、after を指す
     [],
   );
   assert.equal(settingsSections.items().length, 29);
-  assert.equal(items.length, 134);
+  assert.equal(items.length, 136);
 });
 
 test("AI の探すツールに渡す名前（paletteNames.ts）: ツールパネルの画面・設定の節と欄の登録と、id・名前・探す言葉・共通にも出すかがそろう（足した画面・欄を束ね忘れないように）", async () => {
