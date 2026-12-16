@@ -6,7 +6,7 @@
 - `TasksViewPage.tsx`: 一覧 `list/` か 1 件 `detail/`（`projectViews.ts`・`openTargets.ts`・`useTaskChatFollow.ts`・`taskFollowModel.ts`）。⌘K `paletteSource.tsx`
 - `stores.ts`・`*Actions.ts`・`*Model.ts`・`chatMenu/`・`parts/`: 店・操作・計算・右クリック・小部品
 - `proposal/`: 確かめカード `ProposalCard`・ツール行の下 `ToolCards.tsx`
-- `detail/TaskStartButton.tsx`・`reviewTargetModel.ts`: 頼むボタン（`useTaskStart`・`startTask.ts`）・レビュー先候補。確認待ち案内 `TaskReviewFile`
+- `detail/TaskStartButton.tsx`・`TaskStartFrame.tsx`・`reviewTargetModel.ts`: 頼むボタン（`useTaskStart`・`startTask.ts`）・枠・レビュー先候補。確認待ち案内 `TaskReviewFile`
 - `detail/BranchNameField.tsx`・`BranchSuggestPanel.tsx`・`useBranchSuggest.ts`・`branchSuggestModel.ts`: 接頭辞（8 候補＋「なし」と AI 編集可否）・1 プッシュ実効設定・［∨］詳細
 - `detail/TaskChatAiField.tsx`・`useTaskChatAiOptions.ts`・`taskChatAiModel.ts`・`DetailsToggle.tsx`: 頼むチャットの AI（閉じてまとめ 1 行・［∨］で欄）
 - `detail/TaskSteps.tsx`・`StepTextEditor.tsx`: 実装ステップ・レビュー観点（`useTaskSteps`・`stepDrafts.ts`・`taskStepsModel.ts`・`taskFoldKeys.ts`）
@@ -21,5 +21,6 @@
 - 確かめカードは 3 か所共通。実行待ち・完了は確認（`doneBlockReason` で無効化）、取消は理由必須、完了・取消はアーカイブとワークツリー削除を添える。
 - 参考資料はドロップ可。GitHub 紐づけは一致接続可なら `githubItem`、他は `LinkOpener`。一覧行は状態小見出しへドロップ遷移する。
 - レビュー候補は直結＋直結由来 `inherited` 子孫（アーカイブ・別タスク・`file` と子孫除外）とし、実装場所一致のみ選択可（不一致は理由表示）、初期選択は選べる `byActive` 最上位（なければ新規）。本体実装の新規レビューは `checkBusyWorkplace` を出さず本体開始。
+- 頼むポップオーバーはチャット枠（候補・AI・頼む文。Enter で開始）→作業場所枠（選べなければ省く）→下固定のボタン。
 - 全入口（上部ボタン全状態＋`TaskReviewFixButton`）に `TaskChatAiField`（権限モード除外、表記「推論の深さ」、ファストモードは `providerCan`＋対応モデル統一で、`toTaskChatOptionsPatch` は `effectiveFastMode` を必ず送る）。開閉・変えた値は開始まで残し、変えた値に色（比較は `fitTaskChatAiValues` 後）。
 - ブランチ左端選択は今回限り、［∨］で 1 回設定・プロジェクト既定を変え、待機中の入力や設定変更時は古い応答を破棄する。［∨］のモデル・深さは選んだ AI の間だけ（`keptCustomPick`）、指示の欄は変換中の Enter で提案しない。

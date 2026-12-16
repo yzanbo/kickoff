@@ -133,6 +133,11 @@ export function useTaskStart(projectId: number, detail: TaskDetail) {
     chats,
     reviewCandidates,
     reviewWorkplace,
+    /**
+     * どのチャットも選べない（レビューで実装した作業場所を確認できないと、候補のチャットも新しいチャットも選べない）。
+     * AI の欄も灰色にする（始められないので、変えても使われない）
+     */
+    noPickableTarget: isReview && reviewWorkplace?.canStart === false,
     target,
     busy,
     ai,

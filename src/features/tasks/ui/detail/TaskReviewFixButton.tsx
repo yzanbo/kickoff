@@ -3,7 +3,6 @@ import { STATE_LOOKS } from "@shared/chat/stateLooks";
 import { renderTaskPrompt } from "@shared/tasks/prompts";
 import type { TaskDetail } from "@shared/tasks/types";
 import { useAction } from "@/foundation/ui/hooks/useAction";
-import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { Field } from "@/foundation/ui/kit/Field";
 import { Notice } from "@/foundation/ui/kit/Notice";
 import { Popover, usePopover } from "@/foundation/ui/kit/Popover";
@@ -12,6 +11,7 @@ import { ChatLabel, ChatStateMark, useChatStates } from "@/features/chat/ui";
 import { useTaskPrompts } from "@/features/tasks/ui/stores";
 import { startInChat, startInNewChat } from "./startTask";
 import { TaskChatAiField } from "./TaskChatAiField";
+import { TaskStartFrame } from "./TaskStartFrame";
 import { fixChatWorkplaceNoticeOf, fixTargetOf, fixWorkplaceStateOf } from "./taskReviewsModel";
 import { startButtonLabel, startChatsOf, taskBranchName, taskWorktreeLabel, type StartTarget } from "./taskStartModel";
 import { useTaskChatAiOptions } from "./useTaskChatAiOptions";
@@ -104,12 +104,14 @@ export function TaskReviewFixButton({
       </button>
       {pop.open && (
         <Popover anchor={anchor} align="end" label="レビュー指摘を直す" title="レビュー指摘を直す" className="task-start-pop" dismissable={action.busy === null} onClose={close}>
-          <form
-            className="task-start-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              submit();
-            }}
+          <TaskStartFrame
+            error={action.error ?? prompts.error}
+            onSubmit={submit}
+            actions={
+              <button type="submit" className="btn btn-primary" data-size="sm" disabled={!canSubmit}>
+                {action.busy !== null ? "始めています…" : startButtonLabel(busy)}
+              </button>
+            }
           >
             <p className="muted small">選んだ {selectedIds.length} 件の指摘だけを修正します（実装の回と確定済みステップは変わりません）。</p>
             <fieldset className="task-start-field">
@@ -173,13 +175,7 @@ export function TaskReviewFixButton({
             <Field label="頼む文">
               <textarea rows={6} autoFocus value={text} onChange={(e) => setEditedText(e.target.value)} />
             </Field>
-            <ErrorText message={action.error ?? prompts.error} />
-            <div className="task-start-actions">
-              <button type="submit" className="btn btn-primary" data-size="sm" disabled={!canSubmit}>
-                {action.busy !== null ? "始めています…" : startButtonLabel(busy)}
-              </button>
-            </div>
-          </form>
+          </TaskStartFrame>
         </Popover>
       )}
     </>
