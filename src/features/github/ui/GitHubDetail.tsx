@@ -5,6 +5,7 @@ import { storage } from "./storage";
 import { isStaleThreadKey, threadDraftKey } from "./githubThreadDrafts";
 import { ArrowLeft, ExternalLink, TriangleAlert } from "lucide-react";
 import type { GitHubPullDetail } from "@shared/github/types";
+import { githubPrBranches } from "@shared/github/itemState";
 import type { GitHubKind } from "@shared/chat/types";
 import { githubApi } from "@/features/github/ui/api/github";
 import { cx } from "@/foundation/ui/lib/cx";
@@ -86,6 +87,7 @@ export function GitHubDetail({
   );
   // PR を読んだら、もうないスレッドへの返信の書きかけを消す（GitHub で消された・外されたスレッド）
   const threads = data && isPull(data) ? data.review_threads : null;
+  const branches = data && isPull(data) ? githubPrBranches({ ...data.item, head_owner: data.head_owner }) : null;
   useEffect(() => {
     if (!threads) return;
     const ids = new Set(threads.map((t) => t.id));
@@ -120,9 +122,9 @@ export function GitHubDetail({
               <span className="muted small">
                 が作成 <GitHubTime iso={data.item.created_at} />
               </span>
-              {isPull(data) && (
+              {branches && (
                 <span className="github-branches small">
-                  <code>{data.head_owner && data.head_owner !== data.item.url.split("/")[3] ? `${data.head_owner}:` : ""}{data.item.head_ref}</code> → <code>{data.item.base_ref}</code>
+                  <code>{branches.head}</code> → <code>{branches.base}</code>
                 </span>
               )}
               {isPull(data) && (

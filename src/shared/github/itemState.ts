@@ -1,4 +1,4 @@
-// issue・PR の状態の見せ方を 1 つにする（GitHub の画面の印・タスクの「GitHub」欄・AI に渡すタスクの文が同じ名前と色の種類を読む。純粋。テストは itemState.test.ts）
+// issue・PR の状態とブランチの見せ方を 1 つにする（GitHub の画面の印・タスクの「GitHub」欄・AI に渡すタスクの文が同じ名前と色の種類を読む。純粋。テストは itemState.test.ts）
 import { PR_STATE_LABELS, prStateOf, type PrState } from "@shared/git/prState";
 import type { GitHubItem } from "./types";
 
@@ -34,4 +34,15 @@ export function githubItemStateOf(item: Pick<GitHubItem, "kind" | "state" | "sta
   }
   const state = prStateOf(item.state, item.is_draft);
   return { key: { kind: "pr", state }, tone: state, label: PR_STATE_LABELS[state] };
+}
+
+/**
+ * PR のブランチの元とマージ先（GitHub の画面の中身の見出し・タスクの「GitHub」欄・AI に渡すタスクの文）。フォークの PR の元は「持ち主:ブランチ」
+ * （持ち主は PR の URL のリポジトリの持ち主と、大文字・小文字を区別せずに比べる）。issue・ブランチが分からなければ null
+ */
+export function githubPrBranches(pr: { url: string; head_ref: string | null; base_ref: string | null; head_owner: string | null }): { head: string; base: string } | null {
+  if (!pr.head_ref || !pr.base_ref) return null;
+  const owner = (new URL(pr.url, "https://github.com").pathname.split("/")[1] ?? "").toLowerCase();
+  const head = pr.head_owner && pr.head_owner.toLowerCase() !== owner ? `${pr.head_owner}:${pr.head_ref}` : pr.head_ref;
+  return { head, base: pr.base_ref };
 }

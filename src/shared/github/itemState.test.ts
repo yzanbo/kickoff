@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { githubItemStateOf, issueStateOf } from "./itemState";
+import { githubItemStateOf, githubPrBranches, issueStateOf } from "./itemState";
 
 test("issueStateOf: 開いていればそのまま、閉じたものは閉じ方で分け、分からない閉じ方は完了にする", () => {
   assert.equal(issueStateOf("open", "not_planned"), "open");
@@ -35,4 +35,16 @@ test("githubItemStateOf: PR は下書きを開いているもののうちだけ�
       [{ kind: "pr", state: "closed" }, "閉じた", "closed"],
     ],
   );
+});
+
+test("githubPrBranches: 元とマージ先。フォークの元は「持ち主:ブランチ」（持ち主は大文字・小文字を区別しない）。分からなければ null", () => {
+  const pr = (head_owner: string | null, head_ref: string | null = "feat/x", base_ref: string | null = "main") =>
+    githubPrBranches({ url: "https://github.com/Owner/repo/pull/42", head_ref, base_ref, head_owner });
+  assert.deepEqual(pr("Owner"), { head: "feat/x", base: "main" });
+  assert.deepEqual(pr("owner"), { head: "feat/x", base: "main" });
+  assert.deepEqual(pr("fork"), { head: "fork:feat/x", base: "main" });
+  // 元のリポジトリが消された PR は持ち主が分からないので、ブランチだけ
+  assert.deepEqual(pr(null), { head: "feat/x", base: "main" });
+  assert.equal(pr("owner", null), null);
+  assert.equal(pr("owner", "feat/x", null), null);
 });
