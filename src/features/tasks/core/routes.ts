@@ -10,6 +10,7 @@ import { parseId } from "@/foundation/core/http/input";
 import { idsBody } from "@/foundation/core/http/zodParts";
 import type { TaskChats } from "./chats";
 import type { TaskEdits } from "./edits";
+import { GITHUB_WAIT_READ_MS, type TaskGitHubStatesApi } from "./githubStates";
 import type { TaskImports } from "./imports";
 import type { TaskProposals } from "./proposals";
 import type { TaskService } from "./service";
@@ -63,8 +64,9 @@ export function taskRoutes(d: {
   chats: TaskChats;
   start: TaskStart;
   imports: TaskImports;
+  githubStates: TaskGitHubStatesApi;
 }) {
-  const { service: s, structure, edits, proposals, chats, start, imports } = d;
+  const { service: s, structure, edits, proposals, chats, start, imports, githubStates } = d;
   return implement(taskContract, {
     context: { projectId: d.projectParam, number: numberParam, stepId: numberParam, findingId: numberParam, linkId: numberParam, refId: numberParam, proposalId: numberParam, chatId: numberParam, kind: kindParam },
     "GET /api/tasks": { run: () => s.index() },
@@ -159,6 +161,13 @@ export function taskRoutes(d: {
       run: async ({ projectId, number, linkId }) => {
         await edits.githubLinks.remove(projectId, number, linkId, "user");
         return s.detail(projectId, number);
+      },
+    },
+    "GET /api/projects/:projectId/tasks/:number/github-states": {
+      run: async ({ projectId, number }) => {
+        const links = s.githubLinks.list(s.require(projectId, number).id);
+        const [states, linked] = await Promise.all([githubStates.read(projectId, links, GITHUB_WAIT_READ_MS), githubStates.linkedRepo(projectId)]);
+        return { states, linked };
       },
     },
     "POST /api/projects/:projectId/tasks/:number/refs": {

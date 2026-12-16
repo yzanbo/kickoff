@@ -7,6 +7,7 @@ AI がタスクとタスク候補を扱うツール（kickoff_chat の 8 つ）�
 - `aiTaskBase.ts`: `toolTarget`・`approveTaskWrite`・つながりの文。中身は `aiTaskReads.ts`・`aiTaskWrites.ts`・`aiTaskFindings.ts`・`aiTaskProposals.ts`
 - `aiView.ts`: AI に見せる形（見せないノートを除く・参考資料・レビュー履歴と指摘・GitHub 紐づけ）。文は純粋な `aiText.ts`・`aiReviewText.ts`
 - `turnParts.ts`: 指示に添える文脈（order 65）。`turnNotes.ts`: 人の番へ移したことを通知へ（`addTurnNote`）
+- `githubStates.ts`: GitHub 紐づけの状態（github の `lookupItems` に聞く。組み立てが両方を作ったときだけ `provideGitHub` でつなぐ）。詳細画面は `GET …/github-states`
 
 ## 決まり
 - どれも聞かずに使わせ、記録は `ai`。作る・改名・取消理由・候補のゴミ箱・フォルダ操作は頼まれたときだけ。
@@ -17,7 +18,8 @@ AI がタスクとタスク候補を扱うツール（kickoff_chat の 8 つ）�
 - つなぐのは呼んだチャットだけで、未接続のときのみ（接続済みは `relink_chat` 確かめ）。共通チャットは `project`・`ref_project` で他プロジェクトも指し、`approveAiWrite` で承認を聞く。
 - AI に見せないノート（`hiddenDirs`）は文脈に出さず、参照追加も断る。一覧は既定で完了・取消を省く。
 - 文脈は `standingContext`（無くなったら `TASK_CONTEXT_GONE`）、押した結果は一度だけ `turnContext`（伝えた ID は `afterTurn` で覚え、`onForget` で捨てる）。
+- GitHub の状態はメモリだけに覚える（アカウント・ホスト・リポジトリ・番号ごと）。待つのは送るたび 2 秒・`read_task` と詳細画面 10 秒で、間に合わなければ最後に確認したもの。聞いている途中の紐づけは聞き直さず、聞けなかったアカウント・ホストは 5 分待たない（裏で聞き直すのは 1 分に 1 回）。失敗は投げない。
 
 ## 落とし穴
 - ツールを変えたら `app/core/net/mcpTools.test.ts` を `--update` で直す。
-- テスト: `tools`・`tools.proposals`・`routes.reviews`・`routes.reviewQueue`・`routes.branchSuggest`・`turnParts`・`turnNotes`・`aiText`・`paletteItems`。
+- テスト: `tools`・`tools.proposals`・`routes.reviews`・`routes.reviewQueue`・`routes.branchSuggest`・`routes.githubLinks`・`githubStates`・`turnParts`・`turnNotes`・`aiText`・`paletteItems`。

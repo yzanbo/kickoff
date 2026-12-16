@@ -32,10 +32,13 @@ import { taskToolGroup } from "./tools";
 import { createTurnNotes } from "./turnNotes";
 import { createTaskWorkplaceResolver } from "./workplace";
 import { createTaskRepoMoves } from "./repoMoves";
+import { createTaskGitHubStates, type TaskGitHubSource } from "./githubStates";
 
 /** ほかの機能（assemble 経由の worktrees 削除連携）に出す API */
 export interface TasksApi {
   onWorktreeRemoved(projectId: number): void;
+  /** GitHub の紐づけの状態を聞く関数をつなぐ（github は tasks より下だが、組み立てが両方を作ったときだけつなぐ） */
+  provideGitHub(source: TaskGitHubSource): void;
 }
 
 export interface TasksDeps {
@@ -152,6 +155,8 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     chatOf: (id) => store.chats.get(id),
     renameChat: (id, title) => void store.chats.update(id, { title }),
   });
+  // GitHub の紐づけの状態（GitHub に聞いた PR・Issue の要約。覚えはメモリだけ）
+  const githubStates = createTaskGitHubStates(k.clock);
   // AI に渡すタスクの中身（指示に添える文脈と AI のツールで同じ）。AI に見せないノートの場所を指すものは渡さない
   const views = createTaskAiViews({ service, notesDir: deps.notes.dirOf, hiddenDirs: deps.notes.hiddenDirs, chats: store.chats, projects: store.projects });
   // AI の画面を開くツールに、「タスク」の画面の 1 件を番号で引くものを渡す
@@ -218,8 +223,9 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
         // 開いているタスク詳細に、実装した作業場所とレビュー先を取り直させる（この知らせで、保留中の送信直前ゲートも照らし直す）
         service.changed(project, null);
       },
+      provideGitHub: (source) => githubStates.provide(source),
     },
-    routes: [taskRoutes({ projectParam: deps.projects.param, service, structure, edits, proposals, chats, start, imports })],
+    routes: [taskRoutes({ projectParam: deps.projects.param, service, structure, edits, proposals, chats, start, imports, githubStates })],
     aiTools: [taskToolGroup({ store, service, structure, edits, proposals, chats, views, turnNotes })],
     // 前の呼び名の置き場（タスク/受け箱/）は、タスクの画面を開く前でもノートの一覧で新しい名前に見えるよう、起動したら引き継ぐ（読み直しも同じ引き継ぎを待つ）
     start: () => {

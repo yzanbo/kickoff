@@ -1,5 +1,6 @@
 // タスクに紐づける GitHub PR・Issue の型と URL 正規化・重複判定のキー（純粋な関数）
 import { GITHUB_HOSTS, githubWebOrigin, isGitHubHost, normalizeGitHubHost } from "@shared/foundation/codeHost";
+import type { GitHubItemSummary } from "@shared/github/types";
 
 /** 紐づける GitHub 項目の種類 */
 export const TASK_GITHUB_LINK_KINDS = ["pr", "issue"] as const;
@@ -20,6 +21,22 @@ export interface TaskGitHubLink {
   /** 正規化した保存 URL（Kickoff 内で開けない場合の開き先） */
   url: string;
   created_at: string;
+}
+
+/** 紐づけ 1 件の GitHub の状態（タスクの「GitHub」欄と、AI に渡すタスクの文） */
+export interface TaskGitHubLinkState {
+  /** 紐づけの ID */
+  id: number;
+  /** PR・Issue の要約（いま聞けたもの。いま聞けなければ最後に確認したもの。ない・見られない・一度も取れていなければ null） */
+  item: GitHubItemSummary | null;
+  /** いま聞けなかった・ない理由（いま聞けたら null。item があれば、それは最後に確認したもの） */
+  problem: string | null;
+}
+
+/** タスクの「GitHub」欄の状態（並びは紐づけと同じ。linked はプロジェクトの連携先 = Kickoff の GitHub の画面で開けるリポジトリ。なければ null） */
+export interface TaskGitHubStates {
+  states: TaskGitHubLinkState[];
+  linked: { host: string; repo: string } | null;
 }
 
 /** GitHub の PR・Issue を紐づける本文 */

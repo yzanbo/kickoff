@@ -13,7 +13,7 @@
 | `core/prWatch.ts` | PR の見張り `WorktreePrWatch`（CI の失敗も見る） |
 | `core/palette.ts`・`seen.ts`・`routes/palette.ts` | ⌘K: 最後に読んだもの（`SeenItems`）・検索・番号で引く・CI の実行の頁 |
 | `core/paletteItems.ts` | palette の `open_tool_view` が指す PR・Issue・CI の実行（番号・URL で引く） |
-| `core/itemLookup.ts` | ほかの機能がリポジトリと番号で PR・Issue の要約を引く（`GitHubApi.lookupItems`。連携先の外も。プロジェクトのアカウントで、ホストごとに 1 回。失敗は投げず、覚えない） |
+| `core/itemLookup.ts` | ほかの機能がリポジトリと番号で PR・Issue の要約を引く（`GitHubApi.lookupItems`。連携先の外も。プロジェクトのアカウントで、ホストごとに 1 回。失敗は投げず、覚えない）。連携先は `linkedRepo`（gh を呼ばない） |
 | `ui/` | 画面（地図は `ui/AGENTS.md`） |
 
 ## 決まり

@@ -63,6 +63,8 @@ export interface GitHubApi {
    * 失敗は投げない。並びは refs の順。覚えない）
    */
   lookupItems: (project: Pick<Project, "github_account">, refs: readonly GitHubNumberRef[]) => Promise<GitHubItemLookup[]>;
+  /** プロジェクトの連携先（GitHub の画面が開くリポジトリ。git の remote から決め、gh は呼ばない。なければ null） */
+  linkedRepo: (project: Pick<Project, "repo_path" | "github_remote">) => Promise<{ host: string; repo: string } | null>;
 }
 
 /** 変えたら PR の見張りを聞き直すプロジェクトの項目 */
@@ -138,7 +140,14 @@ export function createGitHub(
   };
   return {
     name: "github",
-    api: { prWatch, lookupItems: (project, refs) => lookupGitHubItems(project.github_account, refs, env.service.api ?? ghApi) },
+    api: {
+      prWatch,
+      lookupItems: (project, refs) => lookupGitHubItems(project.github_account, refs, env.service.api ?? ghApi),
+      async linkedRepo(project) {
+        const target = await (env.service.resolveTarget ?? resolveGitHubTarget)(project.repo_path, project.github_remote).catch(() => null);
+        return target ? { host: target.host, repo: target.repo } : null;
+      },
+    },
     routes: [
       prRoutes({ store, git: deps.git, projectParam: deps.projects.param }),
       mineRoutes({ store, mine }),
