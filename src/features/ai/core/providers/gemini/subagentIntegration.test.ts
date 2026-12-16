@@ -300,17 +300,13 @@ test("Antigravity サブエージェント: RUNNING 継続＋途中ツールな�
     ]);
     await tick();
 
-    // conv-a は transcript.jsonl（tool_calls 省略）で send_message を実行し、全文が親 DB の agent_message にある
+    // 第 1 周期: conv-a は省略形式 transcript.jsonl の send_message だけ先着し親 DB agent_message は未着
     writeDb(dbA, [
       { idx: 1, payload: plannerPayload(["c_send"]) },
       { idx: 2, payload: stepCallPayload("c_send") },
     ]);
     appendJsonl(compactA, [
       { step_index: 1, type: "PLANNER_RESPONSE", model: "gemini-4-neon", truncated_fields: ["tool_calls"], tool_calls: [{ name: "send_message", args: { Recipient: '"ses-1"', Message: '"省略...' } }] },
-      { step_index: 2, type: "GENERIC", status: "DONE", content: "Created At: x\nSent" },
-    ]);
-    writeDb(parentDb, [
-      { idx: 3, payload: systemNoticePayload({ summary: "sender=conv-a", msgType: "agent_message", sender: "conv-a", body: "親DBから補完した報告全文" }) },
     ]);
 
     // conv-b は裏タスク起動（GENERIC RUNNING に起動通知本文あり）＋ツールなし PLANNER_RESPONSE でも完了せず維持される
@@ -319,6 +315,14 @@ test("Antigravity サブエージェント: RUNNING 継続＋途中ツールな�
       { step_index: 2, type: "GENERIC", status: "RUNNING", content: "Created At: x\nTool is running as a background task with task id: conv-b/task-2" },
       { step_index: 3, type: "PLANNER_RESPONSE", model: "gemini-4-neon", content: "待機中です" },
     ]);
+    await vi.advanceTimersByTimeAsync(500);
+    assert.equal(seenHandbackAfterCycle1(), false, "親 DB agent_message 未着の 1 周期目は切り詰め文面の SubagentHandback を出さない");
+
+    // 第 2 周期: 親 DB の agent_message 全文と conv-a の GENERIC DONE が揃う
+    writeDb(parentDb, [
+      { idx: 3, payload: systemNoticePayload({ summary: "sender=conv-a", msgType: "agent_message", sender: "conv-a", body: "親DBから補完した報告全文" }) },
+    ]);
+    appendJsonl(compactA, [{ step_index: 2, type: "GENERIC", status: "DONE", content: "Created At: x\nSent" }]);
     await vi.advanceTimersByTimeAsync(500);
     // conv-a だけ先に完了し、conv-b は未完了（タイマーは継続）
     assert.equal(vi.getTimerCount(), 1);
@@ -335,6 +339,7 @@ test("Antigravity サブエージェント: RUNNING 継続＋途中ツールな�
   });
 
   const rec = recorder();
+  const seenHandbackAfterCycle1 = () => rec.events.some((e) => e.type === "tool_use" && e.name === "SubagentHandback");
   await geminiProvider({ spawn: agent.spawn, env: { HOME: home } }).run(agyParams({ sandbox: null }), rec.cb, new AbortController().signal);
 
   const subCompleted = rec.events.filter((e) => e.type === "subagent" && e.status === "completed");

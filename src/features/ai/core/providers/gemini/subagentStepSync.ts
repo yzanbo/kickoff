@@ -10,6 +10,12 @@ import { createTranscriptCursor, readTranscriptDelta, stepTokensOf, type AgyTran
 /** 入れ子（孫以降）の再帰追跡の深さ上限 */
 const MAX_NESTED_DEPTH = 4;
 
+export interface PendingHandback {
+  message: string;
+  truncated: boolean;
+  deferredEmit: boolean;
+}
+
 export interface TrackedSubagent {
   toolCallId: string;
   parentToolCallId: string | null;
@@ -29,7 +35,7 @@ export interface TrackedSubagent {
   plannerCallIds: Map<number, string[]>;
   stepCallIds: Map<number, string>;
   stepToToolId: Map<number, string>;
-  pendingHandbacks: Map<string, string>;
+  pendingHandbacks: Map<string, PendingHandback>;
   pendingNestedLaunches: Map<string, AcpSubagentCall>;
   dbReportMessage: string | null;
   toolUses: number;
@@ -103,6 +109,7 @@ function emitSubagentEvent(
 export function completeSubagent(cb: Pick<ProviderCallbacks, "emit">, item: TrackedSubagent, report: string): void {
   if (item.closed || !item.conversationId) return;
   item.closed = true;
+  item.emittedLink = true;
   emitSubagentEvent(cb, item, "completed", report ? { summary: report } : {});
   cb.emit({
     type: "tool_result",
@@ -144,15 +151,18 @@ function handlePlannerStep(deps: SyncChildDeps, item: TrackedSubagent, step: Agy
       converted.handbackMessage !== undefined && truncatedToolCalls && item.dbReportMessage
         ? item.dbReportMessage
         : converted.handbackMessage;
+    const deferredHandback = converted.handbackMessage !== undefined && truncatedToolCalls && !item.dbReportMessage;
     const emittedCall =
       fullHandback !== undefined && fullHandback !== converted.handbackMessage
         ? toolUse.subagentHandback(fullHandback)
         : converted;
     item.toolUses++;
     item.lastTool = emittedCall.name;
-    if (fullHandback !== undefined) item.pendingHandbacks.set(toolId, fullHandback);
+    if (fullHandback !== undefined) {
+      item.pendingHandbacks.set(toolId, { message: fullHandback, truncated: truncatedToolCalls && !item.dbReportMessage, deferredEmit: deferredHandback });
+    }
     if (converted.nestedLaunch) item.pendingNestedLaunches.set(toolId, converted.nestedLaunch);
-    if (!deps.toolState.emitted.has(toolId)) {
+    if (!deferredHandback && !deps.toolState.emitted.has(toolId)) {
       deps.toolState.emitted.set(toolId, [toolId]);
       deps.cb.emit({ type: "tool_use", id: toolId, name: emittedCall.name, input: emittedCall.input, parent: item.toolCallId });
     }
@@ -160,6 +170,15 @@ function handlePlannerStep(deps: SyncChildDeps, item: TrackedSubagent, step: Agy
   const tokens = stepTokensOf(step);
   if (tokens !== null) item.tokens = tokens;
   item.processedSteps.add(step.step_index);
+}
+
+function emitClosedToolResult(deps: SyncChildDeps, parentToolCallId: string, id: string, classified: { isError: boolean; content: string }): void {
+  if (deps.toolState.closed.has(id)) return;
+  deps.toolState.closed.add(id);
+  const resultIds = deps.toolState.emitted.get(id) ?? [id];
+  for (const targetId of resultIds) {
+    deps.cb.emit({ type: "tool_result", tool_use_id: targetId, content: classified.content, is_error: classified.isError, parent: parentToolCallId });
+  }
 }
 
 function handleGenericStep(deps: SyncChildDeps, item: TrackedSubagent, step: AgyTranscriptStep): void {
@@ -172,9 +191,10 @@ function handleGenericStep(deps: SyncChildDeps, item: TrackedSubagent, step: Agy
   item.processedSteps.add(step.step_index);
   if (!toolId) return;
 
-  const launch = item.pendingNestedLaunches.get(toolId);
+  const launch = item.pendingNestedLaunches.get(toolId) ?? (mapped ? item.pendingNestedLaunches.get(mapped) : undefined);
+  item.pendingNestedLaunches.delete(toolId);
+  if (mapped) item.pendingNestedLaunches.delete(mapped);
   if (launch) {
-    item.pendingNestedLaunches.delete(toolId);
     const created = !classified.isError && item.depth < MAX_NESTED_DEPTH ? parseCreatedSubagentOutput(classified.content) : null;
     if (created) {
       deps.onNestedChild(makeTracked({
@@ -191,18 +211,29 @@ function handleGenericStep(deps: SyncChildDeps, item: TrackedSubagent, step: Agy
     }
   }
 
-  if (!deps.toolState.closed.has(toolId)) {
-    deps.toolState.closed.add(toolId);
-    const resultIds = deps.toolState.emitted.get(toolId) ?? [toolId];
-    for (const id of resultIds) {
-      deps.cb.emit({ type: "tool_result", tool_use_id: id, content: classified.content, is_error: classified.isError, parent: item.toolCallId });
+  const pendingHb = item.pendingHandbacks.get(toolId) ?? (mapped ? item.pendingHandbacks.get(mapped) : undefined);
+  item.pendingHandbacks.delete(toolId);
+  if (mapped) item.pendingHandbacks.delete(mapped);
+  let targetId = toolId;
+  let handbackReport: string | null = null;
+  if (pendingHb) {
+    handbackReport = pendingHb.truncated && item.dbReportMessage ? item.dbReportMessage : (pendingHb.message || item.dbReportMessage || "");
+    if (pendingHb.deferredEmit) {
+      const emitId = canonical ?? toolId;
+      targetId = emitId;
+      if (!deps.toolState.emitted.has(emitId)) {
+        deps.toolState.emitted.set(emitId, [emitId]);
+        deps.cb.emit({ type: "tool_use", id: emitId, ...toolUse.subagentHandback(handbackReport), parent: item.toolCallId });
+      }
     }
   }
-  if (item.pendingHandbacks.has(toolId)) {
-    const report = item.pendingHandbacks.get(toolId)!;
-    item.pendingHandbacks.delete(toolId);
-    if (!classified.isError) completeSubagent(deps.cb, item, report || item.dbReportMessage || "");
+
+  emitClosedToolResult(deps, item.toolCallId, targetId, classified);
+  // 子 DB 書込遅延時のフォールバック ID と後続の ACP 実 ID が重複した場合もフォールバック側を未閉じに残さない
+  if (mapped && mapped !== targetId && deps.toolState.emitted.has(mapped)) {
+    emitClosedToolResult(deps, item.toolCallId, mapped, classified);
   }
+  if (handbackReport !== null && !classified.isError) completeSubagent(deps.cb, item, handbackReport);
 }
 
 /** 子会話 1 件の transcript と子 DB を増分同期し、思考・発言・ツール・結果・途中経過・完了を流す */
@@ -223,7 +254,7 @@ export function syncChild(deps: SyncChildDeps, item: TrackedSubagent, models: re
     else if (step.type === "GENERIC") handleGenericStep(deps, item, step);
     else item.processedSteps.add(step.step_index);
   }
-  if (!item.emittedLink) {
+  if (!item.emittedLink && !item.closed) {
     item.emittedLink = true;
     emitSubagentEvent(deps.cb, item, "running");
   }

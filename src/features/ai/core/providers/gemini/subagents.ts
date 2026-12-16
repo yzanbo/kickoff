@@ -34,6 +34,8 @@ export function createAgySubagentTracker(opts: AgySubagentTrackerOptions): AcpSu
   const byToolId = new Map<string, TrackedSubagent>();
   const byConvId = new Map<string, string>();
   const cachedLinks = new Map<string, AgySubagentLink>();
+  const cachedMessages = new Map<string, string>();
+  const cachedIdles = new Map<string, string>();
   const toolState: AcpSubagentToolState = opts.toolState ?? { emitted: new Map(), closed: new Set() };
   const pollMs = opts.pollMs ?? POLL_INTERVAL_MS;
   const dbPathOf = (convId: string) => path.join(opts.agyDir, "conversations", `${convId}.db`);
@@ -63,10 +65,19 @@ export function createAgySubagentTracker(opts: AgySubagentTrackerOptions): AcpSu
     }
   };
 
+  const consumeCachedMessage = (item: TrackedSubagent) => {
+    if (!item.conversationId) return;
+    const msg = cachedMessages.get(item.conversationId);
+    if (msg === undefined) return;
+    cachedMessages.delete(item.conversationId);
+    if (!item.closed) item.dbReportMessage = msg;
+  };
+
   const applyLink = (item: TrackedSubagent, link: AgySubagentLink) => {
     item.conversationId = link.conversationId;
     item.logPath = link.logPath;
     byConvId.set(link.conversationId, item.toolCallId);
+    consumeCachedMessage(item);
     opts.onLinked(link.conversationId, item.toolCallId);
   };
 
@@ -79,6 +90,7 @@ export function createAgySubagentTracker(opts: AgySubagentTrackerOptions): AcpSu
       byToolId.set(child.toolCallId, child);
       if (child.conversationId) {
         byConvId.set(child.conversationId, child.toolCallId);
+        consumeCachedMessage(child);
         opts.onLinked(child.conversationId, child.toolCallId);
       }
     },
@@ -107,7 +119,6 @@ export function createAgySubagentTracker(opts: AgySubagentTrackerOptions): AcpSu
       }
     }
 
-    const pendingIdles: { convId: string; response: string }[] = [];
     const scannedParents = new Set<string>();
     const collectParentNotices = (parentId: string) => {
       if (scannedParents.has(parentId)) return;
@@ -116,17 +127,21 @@ export function createAgySubagentTracker(opts: AgySubagentTrackerOptions): AcpSu
       const { notices, maxIdx } = readParentSubagentNotices(dbPathOf(parentId), cur.noticeCursor);
       if (maxIdx > cur.noticeCursor) cur.noticeCursor = maxIdx;
       for (const notice of notices) {
+        const toolId = byConvId.get(notice.conversationId);
+        const item = toolId ? byToolId.get(toolId) : undefined;
         if (notice.kind === "message") {
-          const toolId = byConvId.get(notice.conversationId);
-          const item = toolId ? byToolId.get(toolId) : undefined;
-          if (item && !item.closed) item.dbReportMessage = notice.content;
-        } else {
-          pendingIdles.push({ convId: notice.conversationId, response: notice.response });
+          if (item) {
+            if (!item.closed) item.dbReportMessage = notice.content;
+          } else {
+            cachedMessages.set(notice.conversationId, notice.content);
+          }
+        } else if (!item?.closed) {
+          cachedIdles.set(notice.conversationId, notice.response);
         }
       }
     };
 
-    // 親 DB の agent_message を先に取得し、compact transcript の send_message 切り詰め時にも報告全文を補完できるようにする
+    // 親 DB の agent_message を先に取得し、省略形式の transcript.jsonl 切り詰め時にも報告全文を補完できるようにする
     for (const t of byToolId.values()) {
       if (t.conversationId && !t.closed) collectParentNotices(t.parentConvId);
     }
@@ -134,19 +149,26 @@ export function createAgySubagentTracker(opts: AgySubagentTrackerOptions): AcpSu
     const models = opts.knownModels();
     const synced = new Set<string>();
     for (;;) {
-      const next = [...byToolId.values()].find((t) => t.conversationId && !t.closed && !synced.has(t.toolCallId));
-      if (!next) break;
-      synced.add(next.toolCallId);
-      collectParentNotices(next.parentConvId);
-      syncChild(syncDeps, next, models, finalFlush);
-    }
-
-    for (const idle of pendingIdles) {
-      const toolId = byConvId.get(idle.convId);
-      const item = toolId ? byToolId.get(toolId) : undefined;
-      if (!item || item.closed) continue;
-      syncChild(syncDeps, item, models, true);
-      if (!item.closed) completeSubagent(opts.cb, item, item.dbReportMessage || idle.response || "");
+      let progressed = false;
+      for (;;) {
+        const next = [...byToolId.values()].find((t) => t.conversationId && !t.closed && !synced.has(t.toolCallId));
+        if (!next) break;
+        synced.add(next.toolCallId);
+        progressed = true;
+        collectParentNotices(next.parentConvId);
+        syncChild(syncDeps, next, models, finalFlush);
+      }
+      for (const [convId, response] of [...cachedIdles]) {
+        const toolId = byConvId.get(convId);
+        const item = toolId ? byToolId.get(toolId) : undefined;
+        if (!item) continue;
+        cachedIdles.delete(convId);
+        if (item.closed) continue;
+        progressed = true;
+        syncChild(syncDeps, item, models, true);
+        if (!item.closed) completeSubagent(opts.cb, item, item.dbReportMessage || response || "");
+      }
+      if (!progressed) break;
     }
 
     if (!hasPending()) stopTimer();
@@ -179,7 +201,11 @@ export function createAgySubagentTracker(opts: AgySubagentTrackerOptions): AcpSu
       const item = byToolId.get(toolCallId);
       byToolId.delete(toolCallId);
       cachedLinks.delete(toolCallId);
-      if (item?.conversationId) byConvId.delete(item.conversationId);
+      if (item?.conversationId) {
+        byConvId.delete(item.conversationId);
+        cachedMessages.delete(item.conversationId);
+        cachedIdles.delete(item.conversationId);
+      }
       if (!hasPending()) stopTimer();
     },
     resolveSession(subSessionId: string): string | null {
@@ -193,7 +219,18 @@ export function createAgySubagentTracker(opts: AgySubagentTrackerOptions): AcpSu
       if (stopped) return;
       stopped = true;
       stopTimer();
-      if (stopReason === undefined || stopReason === "end_turn") sync(true);
+      if (stopReason === undefined || stopReason === "end_turn") {
+        sync(true);
+        if (stopReason === "end_turn") {
+          for (const item of [...byToolId.values()].reverse()) {
+            if (item.parentToolCallId === null || item.closed) continue;
+            item.closed = true;
+            opts.cb.emit({ type: "tool_result", tool_use_id: item.toolCallId, content: "", is_error: false, parent: item.parentToolCallId });
+          }
+        }
+      }
+      cachedMessages.clear();
+      cachedIdles.clear();
     },
   };
 }

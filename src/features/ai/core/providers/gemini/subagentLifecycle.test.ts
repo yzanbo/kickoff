@@ -7,7 +7,7 @@ import { pathToFileURL } from "node:url";
 import { afterEach, test, vi } from "vitest";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { recorder } from "@/features/ai/core/providers/testing/contract";
-import { agyAgent, agyParams, onPrompt, tick, update } from "@/features/ai/core/providers/testing/acp";
+import { agyAgent, agyParams, agyPermission, guardedRun, onPrompt, tick, update } from "@/features/ai/core/providers/testing/acp";
 import { geminiProvider } from "./provider";
 import { createAgySubagentTracker } from "./subagents";
 
@@ -198,4 +198,123 @@ test("Antigravity tracker.stop: cancelled や二重 stop() で完了扱いにせ
   assert.equal(vi.getTimerCount(), 0);
   assert.equal(tracker.isClosed?.("call-s"), false);
   assert.equal((emitted as { status?: string }[]).some((e) => e.status === "completed"), false);
+});
+
+function agentMessagePayload(sender: string, body: string): Uint8Array {
+  const detail = concatBytes(encodeBytesField(3, utf8(sender)), encodeBytesField(4, utf8(body)));
+  return concatBytes(
+    encodeVarintField(1, 101),
+    encodeBytesField(114, concatBytes(encodeBytesField(1, utf8(`sender=${sender}`)), encodeBytesField(3, utf8("agent_message")), encodeBytesField(4, detail))),
+  );
+}
+
+test("Antigravity 通知キャッシュ・model 欠落完了・子 DB 遅延: 並行未リンク通知の回収と逆順/未閉じ防止", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  const home = tempDir();
+  const agyDir = path.join(home, ".gemini", "antigravity-cli");
+  const parentDb = path.join(agyDir, "conversations", "ses-1.db");
+  const c1Compact = path.join(agyDir, "brain", "c1", ".system_generated", "logs", "transcript.jsonl");
+  const c2Full = path.join(agyDir, "brain", "c2", ".system_generated", "logs", "transcript_full.jsonl");
+  const c3Full = path.join(agyDir, "brain", "c3", ".system_generated", "logs", "transcript_full.jsonl");
+  const db3 = path.join(agyDir, "conversations", "c3.db");
+
+  const agent = agyAgent();
+  onPrompt(agent, async (s) => {
+    // 1) c1（model なし完了）・c2（並行未リンク）・c3（子 DB 遅延検証）を起動し、c2 のリンク前に親 DB へ agent_message と idle を書く
+    update(s, { sessionUpdate: "tool_call", toolCallId: "sub-1", kind: "other", name: "invoke_subagent", status: "completed", rawInput: { Role: "NoModel" } });
+    update(s, { sessionUpdate: "tool_call", toolCallId: "sub-2", kind: "other", name: "invoke_subagent", status: "completed", rawInput: { Role: "LateLink" } });
+    update(s, { sessionUpdate: "tool_call", toolCallId: "sub-3", kind: "other", name: "invoke_subagent", status: "completed", rawInput: { Role: "DbLag" } });
+    writeDb(parentDb, [
+      { idx: 1, payload: invokePayload("sub-1", "c1", pathToFileURL(c1Compact).href) },
+      { idx: 2, payload: agentMessagePayload("c2", "c2のキャッシュ全文") },
+      { idx: 3, payload: idlePayload("c2", "c2のidle") },
+      { idx: 4, payload: invokePayload("sub-3", "c3", pathToFileURL(c3Full).href) },
+    ]);
+    writeJsonl(c1Compact, [
+      { step_index: 1, type: "PLANNER_RESPONSE", tool_calls: [{ name: "send_message", args: { Recipient: "ses-1", Message: "c1完了" } }] },
+      { step_index: 2, type: "GENERIC", status: "DONE", content: "Created At: x\nSent" },
+    ]);
+    writeJsonl(c3Full, [
+      { step_index: 1, type: "PLANNER_RESPONSE", model: "gemini-4-neon", tool_calls: [{ name: "read_file", args: { Path: "/w/z.ts" } }] },
+    ]);
+    await tick();
+
+    // 2) 次周期で c2 をリンク（キャッシュ済通知で完了）させ、c3 は子 DB 不在のまま c3:step-1-0 を発行させる
+    writeDb(parentDb, [{ idx: 5, payload: invokePayload("sub-2", "c2", pathToFileURL(c2Full).href) }]);
+    writeJsonl(c2Full, [
+      { step_index: 1, type: "PLANNER_RESPONSE", model: "gemini-4-neon", content: "c2の記録" },
+    ]);
+    await vi.advanceTimersByTimeAsync(500);
+
+    // 3) 後から c3.db と ACP が揃って GENERIC DONE が来る → フォールバックの c3:step-1-0 も未閉じに残らない
+    writeDb(db3, [{ idx: 1, payload: plannerPayload(["call_real"]) }, { idx: 2, payload: stepCallPayload("call_real") }]);
+    update(s, { sessionUpdate: "tool_call", toolCallId: "c3:call_real", kind: "read", title: "File z.ts", status: "completed", rawInput: { Path: "/w/z.ts" } });
+    fs.appendFileSync(c3Full, `${JSON.stringify({ step_index: 2, type: "GENERIC", status: "DONE", content: "Created At: x\nbody" })}\n`);
+    await vi.advanceTimersByTimeAsync(500);
+  });
+
+  const rec = recorder();
+  await geminiProvider({ spawn: agent.spawn, env: { HOME: home } }).run(agyParams({ sandbox: null }), rec.cb, new AbortController().signal);
+
+  // c1（model なし初回完了）は subagent(completed) の後に subagent(running) が逆順発行されない
+  const c1Sub = rec.events.filter((e) => e.type === "subagent" && e.task_id === "c1");
+  assert.deepEqual(c1Sub.map((e) => e.status), ["completed"]);
+  // キャッシュされていた idle と agent_message により c2 も完了（dbReportMessage 優先）
+  const c2Sub = rec.events.find((e) => e.type === "subagent" && e.task_id === "c2" && e.status === "completed");
+  assert.equal(c2Sub?.summary, "c2のキャッシュ全文");
+  // step-1-0 と c3:call_real のどちらも tool_result で閉じられている
+  assert.equal(rec.events.some((e) => e.type === "tool_result" && e.tool_use_id === "c3:step-1-0"), true);
+  assert.equal(rec.events.some((e) => e.type === "tool_result" && e.tool_use_id === "c3:call_real"), true);
+});
+
+test("Antigravity 孫サブエージェント: 孫 idle 完了・孫 ACP 承認・idle 同期の新規孫と end_turn 未閉じ孫を正しく扱う", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  const home = tempDir();
+  const agyDir = path.join(home, ".gemini", "antigravity-cli");
+  const parentDb = path.join(agyDir, "conversations", "ses-1.db");
+  const full = (cid: string) => path.join(agyDir, "brain", cid, ".system_generated", "logs", "transcript_full.jsonl");
+  const cdb = (cid: string) => path.join(agyDir, "conversations", `${cid}.db`);
+
+  const agent = agyAgent();
+  onPrompt(agent, async (s) => {
+    update(s, { sessionUpdate: "tool_call", toolCallId: "root-g", kind: "other", name: "invoke_subagent", status: "completed", rawInput: { Role: "Child" } });
+    writeDb(parentDb, [{ idx: 1, payload: invokePayload("root-g", "p1", pathToFileURL(full("p1")).href) }]);
+    await tick();
+
+    // p1 が孫 g1（ACP 承認あり＋idle 完了）を起動し、さらにターン末尾で孫 g2（未閉じ）を起動した状態で p1 が idle になる
+    writeDb(cdb("p1"), [{ idx: 1, payload: plannerPayload(["call_g1"]) }, { idx: 2, payload: stepCallPayload("call_g1") }]);
+    writeJsonl(full("p1"), [
+      { step_index: 1, type: "PLANNER_RESPONSE", model: "gemini-4-neon", tool_calls: [{ name: "invoke_subagent", args: { Role: "GrandPerm", TypeName: "self" } }] },
+      { step_index: 2, type: "GENERIC", status: "DONE", content: `Created:\n${JSON.stringify({ conversationId: "g1", logAbsoluteUri: pathToFileURL(full("g1")).href })}` },
+    ]);
+    await vi.advanceTimersByTimeAsync(500);
+
+    // 孫 g1 が ACP 承認付き Bash を実行し、p1 DB の idle で完了
+    const gcCmd = { toolCallId: "g1:call_cmd", kind: "execute", title: "echo gc", rawInput: { CommandLine: "echo gc" } };
+    update(s, { sessionUpdate: "tool_call", ...gcCmd, status: "pending" });
+    await agyPermission(s, gcCmd);
+    update(s, { sessionUpdate: "tool_call_update", toolCallId: "g1:call_cmd", status: "completed", rawOutput: "gc" });
+    writeDb(cdb("p1"), [{ idx: 3, payload: idlePayload("g1", "孫idle完了") }]);
+    await vi.advanceTimersByTimeAsync(500);
+
+    // end_turn 時の syncChild(..., true) が p1 の末尾から新規孫 g2（未閉じ）を発見し、p1 と一緒に end_turn を迎える
+    writeDb(cdb("p1"), [{ idx: 4, payload: plannerPayload(["call_g2"]) }, { idx: 5, payload: stepCallPayload("call_g2") }]);
+    fs.appendFileSync(
+      full("p1"),
+      `${[
+        JSON.stringify({ step_index: 4, type: "PLANNER_RESPONSE", model: "gemini-4-neon", tool_calls: [{ name: "invoke_subagent", args: { Role: "LateGrand", TypeName: "self" } }] }),
+        JSON.stringify({ step_index: 5, type: "GENERIC", status: "DONE", content: `Created:\n${JSON.stringify({ conversationId: "g2", logAbsoluteUri: pathToFileURL(full("g2")).href })}` }),
+      ].join("\n")}\n`,
+    );
+    writeJsonl(full("g2"), [{ step_index: 1, type: "PLANNER_RESPONSE", model: "gemini-4-neon", content: "末尾孫の作業" }]);
+    writeDb(parentDb, [{ idx: 2, payload: idlePayload("p1", "親終了") }]);
+  });
+
+  const rec = recorder(() => ({ action: "allow" }));
+  await guardedRun(geminiProvider({ spawn: agent.spawn, env: { HOME: home } }), agyParams({ sandbox: null }), rec.cb, new AbortController().signal);
+
+  assert.deepEqual(rec.approvals.map((a) => [a.agentId, a.toolUseId]), [["g1", "g1:call_cmd"]]);
+  assert.deepEqual(rec.events.find((e) => e.type === "subagent" && e.task_id === "g1" && e.status === "completed")?.summary, "孫idle完了");
+  assert.equal(rec.events.some((e) => e.type === "text" && e.text === "末尾孫の作業" && e.parent === "p1:call_g2"), true);
+  assert.equal(rec.events.some((e) => e.type === "tool_result" && e.tool_use_id === "p1:call_g2" && e.parent === "root-g"), true);
 });
