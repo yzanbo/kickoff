@@ -8,6 +8,7 @@ import {
   parseBranchPrefixValue,
 } from "@/features/tasks/ui/settings/TaskBranchSettingsFields";
 import { BranchSuggestPanel } from "./BranchSuggestPanel";
+import { DetailsToggle } from "./DetailsToggle";
 import type { BranchSuggestState } from "./useBranchSuggest";
 
 /**
@@ -74,16 +75,7 @@ export function BranchNameField({
                 <Sparkles size={13} /> {b.suggesting ? "考えています…" : "AI に考えてもらう"}
               </button>
             )}
-            <button
-              type="button"
-              className="btn task-branch-panel-toggle"
-              data-size="sm"
-              aria-label="ブランチ名の提案設定"
-              aria-expanded={b.panelOpen}
-              onClick={b.togglePanel}
-            >
-              <ChevronDown size={13} className={cx(b.panelOpen && "open")} aria-hidden />
-            </button>
+            <DetailsToggle open={b.panelOpen} label="ブランチ名の提案設定" onToggle={b.togglePanel} />
           </div>
         </div>
       )}

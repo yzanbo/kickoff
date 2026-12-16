@@ -174,15 +174,17 @@
     gap: 4px;
   }
 
-  .task-branch-panel-toggle {
+  /* ［∨］（ブランチ名の提案と AI の欄で同じ。DetailsToggle） */
+  .task-details-toggle {
+    flex: none;
     padding-inline: 6px;
   }
 
-  .task-branch-panel-toggle svg {
+  .task-details-toggle svg {
     transition: transform 0.15s;
   }
 
-  .task-branch-panel-toggle svg.open {
+  .task-details-toggle svg.open {
     transform: rotate(180deg);
   }
 
@@ -234,21 +236,6 @@
   .task-branch-defaults-status {
     grid-column: 1 / -1;
     font-size: var(--fs-12);
-  }
-
-  .task-chat-ai-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 6px;
-  }
-
-  .task-chat-ai-provider-note,
-  .task-chat-ai-note {
-    margin: 2px 0;
-  }
-
-  .task-chat-ai-fast {
-    margin-top: 2px;
   }
 
   .task-start-actions {
