@@ -198,6 +198,7 @@ scripts/  docs/    道具と文書
 | 実行の殻 | `ChatRunner`・`ChatRun` | 命令を実行する |
 | 送信待ち / 預かり | `Outbox`・`QueuedMessage`・`chat_outbox` | あとで送る / いまの作業のあと先に送る |
 | 送信待ちの操作 | `QueueCommand`・`applyQueueCommand` | 並べ替え・消す・止めるを 1 つの関数で |
+| 照合 / 送信待ちの保留 | `ChatQueueGate`・`registerQueueGate` / `gateHold`・`queueHoldView` | 送る直前に条件を確かめる / 照合で止めた先頭の行（条件が戻ると続きを送る） |
 | 預かる理由 | `HoldReason`・`holdOf` | 自動で送らない理由（門） |
 | 起動時の再開の確かめ | `RestartResume`・`RestartResumeConfirm`・`resume_pending` | 途中で止まったチャットを続けるか聞く（ダイアログと入力欄の上） |
 | 実行に足すもの | `TurnContributor`・`addTurnContributor` | 上の機能が 1 回の実行に足す |
@@ -292,6 +293,7 @@ scripts/  docs/    道具と文書
 | ステップ / 実行待ちにする | `TaskStep` / `steps_confirmed_at` | 実装ステップとレビューの観点（AI の ToDo とは別）/ 実行のリストを確定する |
 | 回 / 実行のリスト / レビューのリスト | `round` / `run` / `review` | 直しで検討中へ戻すたびに増える / 実装ステップ / レビュー中に AI が見る観点 |
 | レビューの回 / レビュー指摘 | `TaskReview`・表 `task_reviews` / `TaskReviewFinding`・表 `task_review_findings` | 完了回数と各回の履歴（指摘数を固定・作業場所を保持）/ 未対応・修正済み・見送りと再指摘の経緯 |
+| 実装した作業場所 / レビュー先 | `impl_workplace_kind`・`ImplWorkplaceResolution` / `reviewChatCandidatesOf` | 実装した本体かワークツリー（レビューはここで始める）/ レビューを頼むチャット（実装した作業場所のものだけ） |
 | タスクの GitHub 紐づけ | `TaskGitHubLink`・表 `task_github_links` | タスクに関連する複数の PR・Issue（ホスト・リポジトリ・種類・番号で重複防止） |
 | 進みのバー | `StepProgressBar` | 実装中・レビュー中・レビュー指摘修正中だけ |
 | 控え | `TASK_BACKUP_FILE`・`writeTaskBackup` | 管理の情報をフォルダに書き出した隠しファイル。正は DB |
@@ -302,6 +304,7 @@ scripts/  docs/    道具と文書
 | タスクの新しいチャット / つなぐチャット | `openTaskChat`・`task_number` / `ChatLinkButton` | 「＋」で開く、送るとつながる下書き / 🔗 で選ぶ、いまあるチャット |
 | 資料のウィンドウ | `openInDocsWindow`・`DocsWindowPage` | タスクの資料（ノート）をタブで並べる別ウィンドウ。プロジェクトごとに 1 つ・本体より前 |
 | ブランチの名前の案 | `suggestTaskBranch`・`aiTaskBranch` | 「タスクを実行する」で AI に考えてもらう新しいワークツリーの名前（task/0095-英語） |
+| 接頭辞 / AI編集可・AI編集不可 / 1 プッシュ | `TASK_BRANCH_PREFIXES` / `ai_can_edit_prefix` / `askDefault` | ブランチ名の左端（8 候補と「なし」）/ AI が接頭辞を変えてよいか / ［AI に考えてもらう］で軽い設定に 1 回聞く |
 | タスク別 / タスクなし | まとめ方 `task` / `untasked` | つないだタスクで見出しに分ける / どのタスクにもつながっていないチャット |
 | 頼み方 / 頼む文 | `TaskPrompt`・表 `task_prompts` / `renderTaskPrompt` | 1 件の画面のボタン（調べる・実行する・続ける・レビューを頼む・レビュー指摘を直す）で送る文のもと（⚙ で直す）/ そこから作り、直して送る文 |
 | 「全」の画面 | Route `allView`・`allViews` | 全プロジェクト（`#/`）・全ノート・全 GitHub・全 Docker・全変更・全 DB（`#/<id>`） |
