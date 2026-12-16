@@ -28,6 +28,14 @@ test("移行 v23: v22 の DB を開くと tasks の実装作業場所列と task
 
     // 空文字のパス・接頭辞や真偽値以外の制約が働く
     assert.throws(() => db.prepare("UPDATE tasks SET impl_workplace_kind = 'worktree', impl_worktree_path = '' WHERE id = ?").run(taskId));
+    // 実装した作業場所の種類とパスの組（ワークツリーのときだけパスがある）も DB が守る
+    const setImpl = db.prepare("UPDATE tasks SET impl_workplace_kind = ?, impl_worktree_path = ? WHERE id = ?");
+    assert.throws(() => setImpl.run("worktree", null, taskId), /CHECK constraint failed/);
+    assert.throws(() => setImpl.run("main", "/tmp/wt", taskId), /CHECK constraint failed/);
+    assert.throws(() => setImpl.run(null, "/tmp/wt", taskId), /CHECK constraint failed/);
+    setImpl.run("worktree", "/tmp/wt", taskId);
+    setImpl.run("main", null, taskId);
+    setImpl.run(null, null, taskId);
     assert.throws(() => db.prepare("INSERT INTO task_branch_settings (project_id, default_prefix, ai_can_edit_prefix) VALUES (?, '', 1)").run(project));
     assert.throws(() => db.prepare("INSERT INTO task_branch_settings (project_id, default_prefix, ai_can_edit_prefix) VALUES (?, 'fix/', 2)").run(project));
 

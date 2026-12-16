@@ -31,6 +31,7 @@ import { taskAiItems } from "./paletteItems";
 import { taskToolGroup } from "./tools";
 import { createTurnNotes } from "./turnNotes";
 import { createTaskWorkplaceResolver } from "./workplace";
+import { createTaskRepoMoves } from "./repoMoves";
 
 /** ほかの機能（assemble 経由の worktrees 削除連携）に出す API */
 export interface TasksApi {
@@ -38,8 +39,8 @@ export interface TasksApi {
 }
 
 export interface TasksDeps {
-  /** パスの :projectId の引き当てと、ノートの知らせのプロジェクトを引く */
-  projects: Pick<ProjectsApi, "param" | "store">;
+  /** パスの :projectId の引き当てと、ノートの知らせのプロジェクトを引く。本体のフォルダを変えたときの登録先（記録した作業場所の付け替え） */
+  projects: Pick<ProjectsApi, "param" | "store" | "afterRepoMove">;
   /** 新しいワークツリーのブランチの名前の案を 1 回だけ聞くプロバイダー */
   ai: Pick<AiApi, "providers">;
   /** ノートのフォルダ（タスクの置き場はその「タスク/」）と、その中のものの操作・作る・移動とゴミ箱への追従・AI に読ませない場所・見つからないノートの探し直し */
@@ -104,6 +105,9 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     link: (project, number, chatId) => chats.link(project, number, chatId, "user", false),
   });
   deps.workplaceMove.onProjectMoved((moved) => chats.projectMoved(moved));
+  // 本体のフォルダを変えたら、記録した作業場所をチャットと同じ表で付け替える（ノートのフォルダも一緒に変わることがあるので、変えたあとのプロジェクトで控えを書く）
+  const repoMoves = createTaskRepoMoves({ db: k.db, service });
+  deps.projects.afterRepoMove((before, moves) => repoMoves(projectOf(before.id) ?? before, moves));
   const structure = createTaskStructure({ service, notes, log: k.log, project: projectOf, chatIdsOf: chats.chatIdsOf, republishChats: chats.republish });
   const edits = createTaskEdits(service, k.clock, {
     chatTitle: (id) => {
@@ -209,8 +213,10 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     api: {
       onWorktreeRemoved: (projectId: number) => {
         const project = projectOf(projectId);
-        if (project) forgetWorktrees(project.repo_path);
-        void runner.recheckQueueGates({ projectId });
+        if (!project) return;
+        forgetWorktrees(project.repo_path);
+        // 開いているタスク詳細に、実装した作業場所とレビュー先を取り直させる（この知らせで、保留中の送信直前ゲートも照らし直す）
+        service.changed(project, null);
       },
     },
     routes: [taskRoutes({ projectParam: deps.projects.param, service, structure, edits, proposals, chats, start, imports })],

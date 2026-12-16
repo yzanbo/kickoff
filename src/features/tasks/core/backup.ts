@@ -18,6 +18,9 @@ import type { TaskRow } from "./db/tasks";
 const actor = z.enum(ACTORS);
 const time = z.string().max(40);
 
+/** 作業場所の種類とパスの組が DB の制約（ワークツリーのときだけパスがある）に合うか */
+const pairMatches = (kind: string | null, worktreePath: string | null): boolean => (kind === "worktree") === (worktreePath !== null);
+
 const reviewBackupSchema = z
   .object({
     review_number: z.number().int().positive(),
@@ -29,8 +32,8 @@ const reviewBackupSchema = z
     started_at: time,
     completed_at: time.nullable().default(null),
   })
-  // DB の task_reviews 制約と同じく worktree とパスの有無を一致させる
-  .refine((r) => (r.workplace_kind === "worktree") === (r.worktree_path !== null), "作業場所の記録が不正です");
+  // 種類とパスの組が DB の task_reviews の制約に合わないものは、その回の作業場所だけを未記録として読む（回・指摘はほかと同じく戻す）
+  .transform((r) => (pairMatches(r.workplace_kind, r.worktree_path) ? r : { ...r, workplace_kind: null, worktree_path: null }));
 
 const findingEntryBackupSchema = z.object({
   review_number: z.number().int().positive().nullable().default(null),
@@ -97,8 +100,8 @@ const taskBackupSchema = z
     refs: z.array(z.object({ kind: z.enum(TASK_REF_KINDS), target: z.string().min(1), memo: z.string().nullable() })),
     history: z.array(z.object({ from: z.enum(TASK_STATES), to: z.enum(TASK_STATES), reason: z.string().nullable(), actor, at: time })),
   })
-  // DB の制約と同じく worktree とパスの有無を一致させる
-  .refine((b) => (b.impl_workplace_kind === "worktree") === (b.impl_worktree_path !== null), "実装した作業場所の記録が不正です");
+  // 種類とパスの組が DB の tasks の制約に合わないものは、実装した作業場所だけを未記録として読む（ほかは戻す。未記録はチャットから補う）
+  .transform((b) => (pairMatches(b.impl_workplace_kind, b.impl_worktree_path) ? b : { ...b, impl_workplace_kind: null, impl_worktree_path: null }));
 export type TaskBackup = z.infer<typeof taskBackupSchema>;
 
 /** 控えの中身（いまの DB の中身から作る。ステップは並びのまま全部の回、レビューの回と指摘も書く） */

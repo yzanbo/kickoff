@@ -271,10 +271,15 @@ CREATE TABLE task_github_links (
 CREATE INDEX idx_task_github_links_task ON task_github_links(task_id, position, id);
 `;
 
-/** タスクの実装作業場所とプロジェクトごとのブランチ名接頭辞既定の表（v23） */
+/**
+ * タスクの実装作業場所とプロジェクトごとのブランチ名接頭辞既定の表（v23）。
+ * 種類とパスの組（task_reviews と同じ）は、2 本目の列を足すときに付ける（1 本目の列がもうあるので、列の CHECK から読める）
+ */
 export const TASKS_SCHEMA_V23 = `
 ALTER TABLE tasks ADD COLUMN impl_workplace_kind TEXT;
-ALTER TABLE tasks ADD COLUMN impl_worktree_path TEXT CHECK (impl_worktree_path <> '');
+ALTER TABLE tasks ADD COLUMN impl_worktree_path TEXT CHECK (impl_worktree_path <> '')
+  CHECK (impl_workplace_kind IS NOT 'worktree' OR impl_worktree_path IS NOT NULL)
+  CHECK (impl_workplace_kind IS 'worktree' OR impl_worktree_path IS NULL);
 CREATE TABLE task_branch_settings (
   project_id INTEGER PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
   default_prefix TEXT CHECK (default_prefix <> ''),
