@@ -93,20 +93,21 @@
     font-size: var(--fs-12);
   }
 
+  /* 実効設定が折り返して 2 行になっても、ボタンは上の行にそろえる */
   .task-branch-suggest-bar {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
     gap: 8px;
     min-width: 0;
   }
 
+  /* 切らずに折り返す（推論の深さなど後ろの値が隠れないように）。1 行のときはボタンの高さの真ん中に来るよう上を空ける */
   .task-branch-one-push-meta {
     flex: 1;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    padding-top: 4px;
+    overflow-wrap: anywhere;
   }
 
   .task-branch-suggest-actions {
