@@ -5,9 +5,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { recorder } from "@/features/ai/core/providers/testing/contract";
-import { agyAgent, agyParams, onPrompt, update } from "@/features/ai/core/providers/testing/acp";
+import { agyAgent, agyParams, guardedRun, onPrompt, tick, update } from "@/features/ai/core/providers/testing/acp";
 import { geminiProvider } from "./provider";
-import { agyPlanFileOf, agySubagentOf, agyTodosOf } from "./tools";
+import { agyForeignToolCallId, agyPlanFileOf, agySubagentOf, agyTodosOf } from "./tools";
 
 /** agy 1.5.24 の invoke_subagent の呼び出し（確かめの記録の形） */
 const SUBAGENT_CALL = { toolCallId: "t-sub", kind: "other", title: "Run invoke_subagent", status: "in_progress", rawInput: { Prompt: "hello.txt を読んで中身を答えてください", Role: "File Reader", TypeName: "general", Workspace: "/w" } } as const;
@@ -124,4 +124,67 @@ test("agy の ToDo（update_steps）: 5 つの状態を共通の形にして cb.
   assert.equal(rec.todos[0].items.length, 5);
   assert.equal(rec.events.some((e) => e.type === "tool_use" && e.name === "TodoWrite"), false);
   assert.ok(rec.events.some((e) => e.type === "tool_use" && e.name === "Run update_steps"));
+});
+
+test("agyForeignToolCallId: `<子会話ID>:<呼び出しID>` を切り分け、不正形式は null を返す", () => {
+  assert.deepEqual(agyForeignToolCallId("conv-123:call_999"), { sessionId: "conv-123", innerId: "call_999" });
+  assert.deepEqual(agyForeignToolCallId("a_b-c:call:with:colon"), { sessionId: "a_b-c", innerId: "call:with:colon" });
+  assert.equal(agyForeignToolCallId("call_999"), null);
+  assert.equal(agyForeignToolCallId(":call_999"), null);
+  assert.equal(agyForeignToolCallId("conv-123:"), null);
+  assert.equal(agyForeignToolCallId("bad conv:call_1"), null);
+});
+
+test("Gemini（agy）: 親と同一 sessionId で `<子会話ID>:<呼び出しID>` の承認付きツールが届いてもサブエージェント配下に振り分け、親の発言分断・ToDo/計画汚染を防ぎ承認カードへ紐づける", async () => {
+  const dir = path.join(tempDir(), "brain", "conv-sub");
+  fs.mkdirSync(dir, { recursive: true });
+  const subPlan = path.join(dir, "implementation_plan.md");
+
+  const agent = agyAgent();
+  onPrompt(agent, async (s) => {
+    update(s, { sessionUpdate: "tool_call", ...SUBAGENT_CALL });
+    update(s, { sessionUpdate: "tool_call_update", toolCallId: "t-sub", status: "completed" });
+    // 親が返答を書きかけている途中にサブエージェントの承認付きツール・update_steps 通知が届く
+    update(s, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "親の" } });
+    const permCall = { toolCallId: "conv-sub:call_cmd1", kind: "execute", title: "echo ok", rawInput: { CommandLine: "echo ok" } };
+    update(s, { sessionUpdate: "tool_call", ...permCall, status: "pending" });
+    const permRes = await s.request("session/request_permission", {
+      sessionId: "ses-1",
+      toolCall: permCall,
+      options: [{ optionId: "allow-once", name: "Allow", kind: "allow_once" }, { optionId: "reject-once", name: "Reject", kind: "reject_once" }],
+    });
+    assert.equal((permRes as { outcome: { optionId?: string } }).outcome.optionId, "allow-once");
+    update(s, { sessionUpdate: "tool_call_update", toolCallId: "conv-sub:call_cmd1", status: "completed", rawOutput: "ok" });
+    update(s, { sessionUpdate: "tool_call", toolCallId: "conv-sub:call_todo", kind: "other", title: "Run update_steps", status: "completed", rawInput: { steps: [{ title: "子の作業", status: "pending" }] } });
+    update(s, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "返答" } });
+    await tick();
+  });
+
+  const rec = recorder(() => ({ action: "allow" }));
+  const res = await guardedRun(geminiProvider({ spawn: agent.spawn }), agyParams({ sandbox: null }), rec.cb, new AbortController().signal);
+  assert.equal(res.status, "completed");
+
+  // 親の発言は 1 つにまとまっている（サブエージェントの途中通知で分断されていない）
+  assert.deepEqual(rec.events.filter((e) => e.type === "text").map((e) => e.text), ["親の返答"]);
+  // 承認カードには agentId と二重プレフィックスなしの toolUseId が渡る
+  assert.equal(rec.approvals.length, 1);
+  assert.equal(rec.approvals[0].agentId, "conv-sub");
+  assert.equal(rec.approvals[0].toolUseId, "conv-sub:call_cmd1");
+  // ツールの記録 ID に二重プレフィックス（conv-sub:conv-sub:...）がなく parent="t-sub" が付く
+  const nestedBash = rec.events.find((e) => e.type === "tool_use" && e.id === "conv-sub:call_cmd1");
+  assert.equal(nestedBash?.parent, "t-sub");
+  assert.equal(rec.events.some((e) => e.type === "tool_use" && e.id.includes("conv-sub:conv-sub")), false);
+  // 子の update_steps は親を汚染しない
+  assert.equal(rec.todos.length, 0);
+
+  // 計画モードでも子の implementation_plan.md 書き込みは親の ExitPlanMode へ漏れない
+  const planAgent = agyAgent();
+  onPrompt(planAgent, (s) => {
+    update(s, { sessionUpdate: "tool_call", ...SUBAGENT_CALL });
+    update(s, { sessionUpdate: "tool_call_update", toolCallId: "t-sub", status: "completed" });
+    update(s, { sessionUpdate: "tool_call", toolCallId: "conv-sub:call_plan", kind: "edit", title: "File plan", status: "completed", rawInput: { TargetFile: subPlan, Content: "# 子の計画" } });
+  });
+  const planRec = recorder();
+  await geminiProvider({ spawn: planAgent.spawn }).run(agyParams({ permissionMode: "plan", sandbox: null }), planRec.cb, new AbortController().signal);
+  assert.equal(planRec.events.some((e) => e.type === "tool_use" && e.name === "ExitPlanMode"), false);
 });

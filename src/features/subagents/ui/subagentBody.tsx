@@ -80,13 +80,14 @@ export function SubagentReport({ entry, view, limited = false }: { entry: Subage
 const REPORT_LIMIT_PX = 320;
 
 /**
- * 中身の記録がないときの文。サブエージェントの中で起動したサブエージェント（孫より深いもの）の中の手順は Claude Code が送ってこないので、
- * その旨と、届くもの（最後のツール・回数・報告）を伝える
+ * 中身の記録がないときの文。実行中はまだ手順が届いていない旨を先に出し、
+ * 終了後に中身が空の入れ子（Claude Code などで孫の途中手順が送られない場合）だけその理由を伝える
  */
 function emptyText(entry: SubagentEntry, running: boolean, ai: string): string {
+  if (running) return "まだ動きがありません…";
   if (entry.parentKey !== undefined)
     return `サブエージェントの中で起動したサブエージェントの途中の手順は、${ai} が送ってこないため出せません（実行中の最後のツール・ツールの回数・トークン数・報告は出ます）`;
-  return running ? "まだ動きがありません…" : "このサブエージェントの中身は記録されていません";
+  return "このサブエージェントの中身は記録されていません";
 }
 
 /** 実行中のカードの中身の最後の行（子の結果を待っている・ツールを実行中・作業中） */

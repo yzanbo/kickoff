@@ -16,12 +16,19 @@ export interface AcpSubagentCall {
   subagentType: string | null;
 }
 
-/** サブエージェントの個体と実行値（会話 ID・モデル・深さ）を裏の記録から補う係 */
+/** サブエージェント内ツール ID の発行済み実 ID 列（複数 diff 時は #0/#1 等を含む）・完了済み共有状態 */
+export interface AcpSubagentToolState {
+  emitted: Map<string, readonly string[]>;
+  closed: Set<string>;
+}
+
+/** サブエージェントの個体と実行値（会話 ID・モデル・深さ）と内部ステップを裏の記録から補う係 */
 export interface AcpSubagentTracker {
   noteLaunch(toolCallId: string, call: AcpSubagentCall): void;
   dropLaunch?(toolCallId: string): void;
   resolveSession(subSessionId: string): string | null;
-  stop(): void;
+  isClosed?(toolCallId: string): boolean;
+  stop(stopReason?: StopReason): void;
 }
 
 /** 計画モードで CLI が書いた計画の文書（場所と、ツールの入力に載っていた中身。なければ null） */
@@ -46,8 +53,17 @@ export const subagentTool = (s: AcpSubagentCall) =>
  * 作業が end_turn で終わったら、起動したサブエージェントの結果を出す（呼び出しはすぐ「終わった」と届くが、中のツールはそのあとに届くので、
  * 作業の終わりまで作業中に見せる）。止めた・失敗したら出さない（記録の result で中断に数える）
  */
-export function endSubagents(cb: Pick<ProviderCallbacks, "emit">, state: { subagents: string[] }, stop: StopReason): void {
-  if (stop === "end_turn") for (const id of state.subagents) cb.emit({ type: "tool_result", tool_use_id: id, content: "", is_error: false });
+export function endSubagents(
+  cb: Pick<ProviderCallbacks, "emit">,
+  state: { subagents: string[]; subagentTracker?: Pick<AcpSubagentTracker, "isClosed"> | null },
+  stop: StopReason,
+): void {
+  if (stop === "end_turn") {
+    for (const id of state.subagents) {
+      if (state.subagentTracker?.isClosed?.(id)) continue;
+      cb.emit({ type: "tool_result", tool_use_id: id, content: "", is_error: false });
+    }
+  }
   state.subagents = [];
 }
 

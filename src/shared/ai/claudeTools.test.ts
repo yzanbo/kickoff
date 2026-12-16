@@ -17,6 +17,9 @@ test("呼び出しを作る: Claude Code の名前と入力の形。分からな
   assert.deepEqual(toolUse.multiEdit("/a", [], { deleted: true }), { name: "MultiEdit", input: { file_path: "/a", edits: [], deleted: true } });
   assert.deepEqual(toolUse.grep("x"), { name: "Grep", input: { pattern: "x" } });
   assert.deepEqual(toolUse.grep("x", "/src"), { name: "Grep", input: { pattern: "x", path: "/src" } });
+  assert.deepEqual(toolUse.sendMessage("peer-1", "hi"), { name: "SendMessage", input: { to: "peer-1", message: "hi" } });
+  assert.deepEqual(toolUse.sendMessage("peer-1", "hi", "要約"), { name: "SendMessage", input: { to: "peer-1", message: "hi", summary: "要約" } });
+  assert.deepEqual(toolUse.subagentHandback("報告"), { name: "SubagentHandback", input: { message: "報告" } });
   assert.deepEqual([toolUse.read("/a"), toolUse.webSearch("q"), toolUse.webFetch("u")].map((c) => c.name), ["Read", "WebSearch", "WebFetch"]);
 });
 

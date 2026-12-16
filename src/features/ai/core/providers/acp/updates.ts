@@ -1,10 +1,11 @@
-import { asRecord } from "@shared/foundation/record";
 import type { ProviderCallbacks } from "@/features/ai/core/providers/types";
 import type { TodoUpdate } from "@shared/ai/turnEvents";
 import { blockText, clipToolResult, setCompacting } from "@/features/ai/core/providers/shared/events";
-import type { ToolCall, ToolCallContent } from "./protocol";
-import { subagentTool, type AcpPlanFile, type AcpSubagentTracker, type DelegationHooks } from "./delegation";
-import { toolUse } from "@shared/ai/claudeTools";
+import type { ToolCall } from "./protocol";
+import { subagentTool, type AcpPlanFile, type AcpSubagentToolState, type AcpSubagentTracker, type DelegationHooks } from "./delegation";
+import { callAsTools, resultText, waitsForDiff } from "./toolCall";
+
+export { callAsTools, commandOf, mcpToolOf, pathsOf } from "./toolCall";
 
 /**
  * ACP の session/update を Kickoff の記録（ChatEvent）にする。名前と入力の形は Claude Code にそろえる（Codex・Copilot と同じ決まり。
@@ -15,8 +16,8 @@ import { toolUse } from "@shared/ai/claudeTools";
 
 /** 1 回の実行の間だけ持つ変換の状態 */
 export interface UpdateState {
-  /** ツールの呼び出し（届いた欄を重ねたもの）と、記録に出したか・直近に送った ToDo の印 */
-  tools: Map<string, { call: ToolCall; emitted: boolean; done: boolean; todosSig?: string }>;
+  /** ツールの呼び出し（届いた欄を重ねたもの）と、記録に出したか・発行済み ID・直近に送った ToDo の印 */
+  tools: Map<string, { call: ToolCall; emitted: boolean; done: boolean; emittedIds?: string[]; todosSig?: string }>;
   /** いま開いている親のセッション ID（ToDo 通知の送信元） */
   sessionId: string | null;
   /** 親のセッションで確認したツール呼び出し ID と、保留中の ToDo 通知 */
@@ -46,22 +47,42 @@ export interface UpdateState {
   subagents: string[];
   /** サブエージェントの会話 ID → 起動した呼び出し ID（並行起動時に個々のカードを取り違えないための対応表） */
   subagentSessions: Map<string, string>;
+  /** サブエージェント内ツール ID の発行・完了済み共有状態（ACP 経由とローカル記録経由の重複を防ぐ） */
+  subagentTools: AcpSubagentToolState;
   /** ローカル実行記録からサブエージェントの会話 ID・モデル・深さを補う係 */
   subagentTracker: AcpSubagentTracker | null;
   /** この作業で書いた計画の文書（最後のもの） */
   planFile: AcpPlanFile | null;
   /**
-   * いまの指示の中で Kickoff が断ったツールの呼び出し ID（指示の終わりで空にする）。CLI は 1 つ断られると一緒に頼んだほかのツールも止め、
-   * 止めたツールは中身のない failed で返すので、それを「実行されなかった」と見分けるのに使う
+   * いまの指示の中で Kickoff が断ったツールの呼び出し ID（スコープごと: 親は ""、サブエージェントはその会話 ID）。
+   * 指示の終わりで空にする。CLI は 1 つ断られると一緒に頼んだほかのツールも止め、止めたツールは中身のない failed で返すので、
+   * それを「実行されなかった」と見分けるのに使う
    */
-  rejected: Set<string>;
+  rejected: Map<string, Set<string>>;
 }
 
 export const createUpdateState = (mcpServers: string[], hooks: DelegationHooks = { cwd: "" }): UpdateState => ({
   tools: new Map(), sessionId: null, ownToolCalls: new Set(), foreignToolCalls: new Set(), pendingTodos: new Map(),
   text: "", thought: "", lastText: "", usage: null, costUsd: undefined,
-  compacting: false, manualCompact: false, compacted: false, mcpServers, hooks, subagents: [], subagentSessions: new Map(), subagentTracker: null, planFile: null, rejected: new Set(),
+  compacting: false, manualCompact: false, compacted: false, mcpServers, hooks,
+  subagents: [], subagentSessions: new Map(), subagentTools: { emitted: new Map(), closed: new Set() }, subagentTracker: null, planFile: null, rejected: new Map(),
 });
+
+/** サブエージェントのツール ID（すでに `<会話ID>:` プレフィックス付きなら二重に付けない） */
+export function toolKey(toolCallId: string, nested?: { sessionId: string }): string {
+  if (!nested) return toolCallId;
+  return toolCallId.startsWith(`${nested.sessionId}:`) ? toolCallId : `${nested.sessionId}:${toolCallId}`;
+}
+
+/** 断られたツールの ID をスコープ（親 "" またはサブエージェント会話 ID）ごとに覚える */
+export function noteRejected(state: UpdateState, scope: string, key: string): void {
+  let set = state.rejected.get(scope);
+  if (!set) {
+    set = new Set();
+    state.rejected.set(scope, set);
+  }
+  set.add(key);
+}
 
 /** 一緒に頼んだツールが断られ、CLI が止めたツールの結果の文（中身のない failed。何が起きたかを AI と利用者に分かるように） */
 export const SKIPPED_AFTER_REJECT = "実行されませんでした（一緒に頼んだツールが断られたため）";
@@ -79,117 +100,14 @@ export function flushText(cb: ProviderCallbacks, state: UpdateState): void {
   state.text = "";
 }
 
-/** コマンドの文（rawInput の command・agy の CommandLine。配列ならつなぐ。なければ題） */
-export function commandOf(call: ToolCall): string {
-  const raw = asRecord(call.rawInput);
-  const command = raw.command ?? raw.cmd ?? raw.CommandLine;
-  if (Array.isArray(command)) return command.map(String).join(" ");
-  return str(command) ?? call.title ?? "";
-}
-
-/**
- * 書く・読むファイル（差分・場所・rawInput の file_path / path。agy は頭が大文字の欄で、読むツールは Path・書くツールは TargetFile。
- * 場所（locations）を付けない頼みでも、守りがパスに当たるように読む）
- */
-export function pathsOf(call: ToolCall): string[] {
-  const raw = asRecord(call.rawInput);
-  const fromDiff = (call.content ?? []).flatMap((c) => (c.type === "diff" ? [c.path] : []));
-  const fromLocations = (call.locations ?? []).map((l) => l.path);
-  const fromInput = [str(raw.file_path), str(raw.path), str(raw.destination), str(raw.new_path), str(raw.Path), str(raw.TargetFile)].filter((p): p is string => Boolean(p));
-  return [...new Set([...fromDiff, ...fromLocations, ...fromInput])];
-}
-
-const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-/**
- * コアの MCP サーバーのツールなら、サーバーとツールの名前。名前・題の書き方は CLI ごとに違う（mcp__<サーバー>__<ツール>・
- * Cursor の <サーバー>/<ツール>・agy の題 "Run mcp_<サーバー>_<ツール>"）。サーバーの名前は語の頭からだけ見る
- * （ほかの MCP サーバーのツールの名前の途中にコアのサーバーの名前があっても、コアのツールとして聞かずに通さないため）
- */
-export function mcpToolOf(call: ToolCall, servers: string[]): { server: string; tool: string } | null {
-  // ラッパーの呼び先は入力にある。外部サーバーや不正な入力を、表示用の題でコアの呼び出しと判定し直さない。
-  if (call.name === "call_mcp_tool") {
-    const { ServerName: server, ToolName: tool } = asRecord(call.rawInput);
-    return typeof server === "string" && servers.includes(server) && typeof tool === "string" && /^[A-Za-z0-9_-]+$/.test(tool)
-      ? { server, tool }
-      : null;
-  }
-  // agy は Lazy MCP のツール定義を read_file で読む。その題にサーバー名が入っても、ファイルの読み取りの守りを当てる。
-  if (call.name === "read_file" && call.kind === "read") return null;
-  const runMcp = /^Run ([A-Za-z0-9_-]+) from MCP server (\S+)$/;
-  const explicit = runMcp.exec(call.title ?? "") ?? runMcp.exec(call.name ?? "");
-  if (explicit) return servers.includes(explicit[2]) ? { server: explicit[2], tool: explicit[1] } : null;
-  const label = `${call.name ?? ""} ${call.title ?? ""}`;
-  const prefixed = /mcp__([A-Za-z0-9_-]+?)__([A-Za-z0-9_-]+)/.exec(label);
-  if (prefixed && servers.includes(prefixed[1])) return { server: prefixed[1], tool: prefixed[2] };
-  for (const server of servers) {
-    const m = new RegExp(`(?:^|[^A-Za-z0-9_-]|(?<![A-Za-z0-9_-])mcp_)${escapeRegExp(server)}[/.:_ -]+([A-Za-z0-9_-]+)`).exec(label);
-    if (m) return { server, tool: m[1] };
-  }
-  return null;
-}
-
-function mcpArguments(rawInput: unknown): Record<string, unknown> {
-  const args = asRecord(rawInput).Arguments;
-  if (typeof args !== "string") return asRecord(args);
-  try {
-    return asRecord(JSON.parse(args));
-  } catch {
-    return {};
-  }
-}
-
-/** ツールの呼び出しを Claude Code の形（名前・入力）にする（ファイルの変更は差分ごとに分ける） */
-export function callAsTools(call: ToolCall, servers: string[]): { name: string; input: Record<string, unknown> }[] {
-  const mcp = mcpToolOf(call, servers);
-  if (call.name === "call_mcp_tool") {
-    const name = mcp ? `mcp__${mcp.server}__${mcp.tool}` : call.name;
-    return [{ name, input: mcpArguments(call.rawInput) }];
-  }
-  if (mcp) return [{ name: `mcp__${mcp.server}__${mcp.tool}`, input: asRecord(call.rawInput) }];
-  const diffs = (call.content ?? []).filter((c): c is Extract<ToolCallContent, { type: "diff" }> => c.type === "diff");
-  const path = pathsOf(call)[0] ?? "";
-  switch (call.kind) {
-    case "execute":
-      return [toolUse.bash(commandOf(call))];
-    case "edit":
-      if (diffs.length === 0) return [toolUse.edit(path)];
-      return diffs.map((d) => (d.oldText == null ? toolUse.write(d.path, d.newText) : toolUse.edit(d.path, { old_string: d.oldText, new_string: d.newText })));
-    case "delete":
-      return [toolUse.multiEdit(path, [{ old_string: diffs[0]?.oldText ?? "", new_string: "" }], { deleted: true })];
-    case "read":
-      return [toolUse.read(path)];
-    case "search":
-      return [toolUse.grep(str(asRecord(call.rawInput).pattern) ?? str(asRecord(call.rawInput).query) ?? call.title ?? "", path || undefined)];
-    case "fetch":
-      return [toolUse.webFetch(str(asRecord(call.rawInput).url) ?? call.title ?? "")];
-    default:
-      return [{ name: call.name || call.title || "Tool", input: { ...asRecord(call.rawInput), ...(call.title ? { description: call.title } : {}) } }];
-  }
-}
-
-/** ツールの結果の文（文の塊・rawOutput。差分は文にしない） */
-function resultText(call: ToolCall): string {
-  const blocks = (call.content ?? []).flatMap((c) => (c.type === "content" ? [blockText(c.content)] : []));
-  if (blocks.length > 0) return blocks.join("\n");
-  const out = call.rawOutput;
-  if (typeof out === "string") return out;
-  const raw = asRecord(out);
-  const textOut = str(raw.output) ?? str(raw.stdout) ?? str(raw.text) ?? str(raw.content);
-  if (textOut !== undefined) return textOut;
-  return out === undefined || out === null ? "" : JSON.stringify(out);
-}
-
-/** ファイルを変えるツールは差分が届くまで記録に出さない（Claude Code の編集の形にするため） */
-const waitsForDiff = (call: ToolCall) => (call.kind === "edit" || call.kind === "delete") && !(call.content ?? []).some((c) => c.type === "diff") && call.status !== "completed" && call.status !== "failed";
-
 /**
  * ツールの呼び出しが届いた・変わった。nested はほかの会話（サブエージェント）のツール: 起動した呼び出しの下に出し、ID は会話ごとに分ける。
  * サブエージェントの起動は Agent の形で出し、結果は作業の終わりに出す（delegation.ts）。計画の文書を書いたら覚える
  */
 function toolUpdate(update: ToolCall, cb: ProviderCallbacks, state: UpdateState, nested?: { parent: string; sessionId: string }): void {
-  flushText(cb, state);
-  const key = nested ? `${nested.sessionId}:${update.toolCallId}` : update.toolCallId;
+  // サブエージェントのツール通知が親の書きかけテキスト・思考を途中で分断しないようにする
+  if (!nested) flushText(cb, state);
+  const key = toolKey(update.toolCallId, nested);
   const entry = state.tools.get(key) ?? { call: { toolCallId: update.toolCallId }, emitted: false, done: false };
   const defined = Object.fromEntries(Object.entries(update).filter(([, v]) => v !== undefined && v !== null)) as Partial<ToolCall>;
   entry.call = { ...entry.call, ...defined };
@@ -216,32 +134,62 @@ function toolUpdate(update: ToolCall, cb: ProviderCallbacks, state: UpdateState,
   const parent = nested ? { parent: nested.parent } : {};
   if (!entry.emitted && !waitsForDiff(call)) {
     entry.emitted = true;
-    tools.forEach((t, i) => cb.emit({ type: "tool_use", id: ids[i], name: t.name, input: t.input, ...parent }));
-    if (subagent) { state.subagents.push(key); state.subagentTracker?.noteLaunch(key, subagent); }
+    if (nested) {
+      const existing = state.subagentTools.emitted.get(key);
+      if (existing) {
+        entry.emittedIds = [...existing];
+      } else {
+        state.subagentTools.emitted.set(key, ids);
+        entry.emittedIds = ids;
+        tools.forEach((t, i) => cb.emit({ type: "tool_use", id: ids[i], name: t.name, input: t.input, ...parent }));
+      }
+    } else {
+      entry.emittedIds = ids;
+      tools.forEach((t, i) => cb.emit({ type: "tool_use", id: ids[i], name: t.name, input: t.input, ...parent }));
+      if (subagent) { state.subagents.push(key); state.subagentTracker?.noteLaunch(key, subagent); }
+    }
   }
   if (entry.emitted && !entry.done && (call.status === "completed" || call.status === "failed")) {
     entry.done = true;
     const failed = call.status === "failed";
-    // 起動できたサブエージェントの結果は、中のツールが届き終わる作業の終わりまで待つ
+    // 起動できたサブエージェントの結果は、中のツールが届き終わる作業の終わり（またはローカル記録の完了検知）まで待つ
     if (subagent && !failed) { state.subagentTracker?.noteLaunch(key, subagent); return; }
     if (subagent) { state.subagents = state.subagents.filter((id) => id !== key); state.subagentTracker?.dropLaunch?.(key); }
-    // 中身のない failed は、いまの指示でほかのツールを断ったあとなら CLI が止めたもの（断ったツールそのものは CLI が理由を書いてくる）
-    const skipped = failed && state.rejected.size > 0 && !state.rejected.has(update.toolCallId);
+    if (nested) {
+      if (state.subagentTools.closed.has(key)) return;
+      state.subagentTools.closed.add(key);
+    }
+    const scope = nested ? nested.sessionId : "";
+    const scopeRejected = state.rejected.get(scope);
+    // 中身のない failed は、同じスコープ内でほかのツールを断ったあとなら CLI が止めたもの（断ったツールそのものは CLI が理由を書いてくる）
+    const skipped = failed && Boolean(scopeRejected && scopeRejected.size > 0 && !scopeRejected.has(key));
     const content = clipToolResult(resultText(call)) || (skipped ? SKIPPED_AFTER_REJECT : failed ? "失敗しました" : "");
-    for (const id of ids) cb.emit({ type: "tool_result", tool_use_id: id, content, is_error: failed, ...parent });
+    const targetIds = nested ? (entry.emittedIds ?? state.subagentTools.emitted.get(key) ?? ids) : (entry.emittedIds ?? ids);
+    for (const id of targetIds) cb.emit({ type: "tool_result", tool_use_id: id, content, is_error: failed, ...parent });
   }
 }
 
+/** まだどの別セッションにも紐づいておらず未完了の単独サブエージェント（孫や別個体への誤配属を防ぐ） */
+function singleUnboundSubagent(state: UpdateState): string | undefined {
+  if (state.subagents.length !== 1) return undefined;
+  const only = state.subagents[0];
+  if (state.subagentTracker?.isClosed?.(only)) return undefined;
+  for (const bound of state.subagentSessions.values()) {
+    if (bound === only) return undefined;
+  }
+  return only;
+}
+
 /**
- * ほかの会話（CLI がサブエージェントに開いた会話）の知らせ: ツールだけを、この作業でいちばん新しく起動したサブエージェントの下に出す
- * （発言・考え・使用量は親の会話のものではないので出さない。サブエージェントを起動していなければ読み飛ばす）
+ * ほかの会話（CLI がサブエージェントに開いた会話）の知らせ: 個体対応済みのカード（未紐づけ・未完了の単独起動を含む）の下に出す
+ * （発言・考え・使用量は親の会話のものではないので出さない。該当カードがなければ読み飛ばす）
  */
 export function foreignUpdate(update: Record<string, unknown> & { sessionUpdate: string }, cb: ProviderCallbacks, state: UpdateState, sessionId: string): void {
   if (update.sessionUpdate !== "tool_call" && update.sessionUpdate !== "tool_call_update") return;
   const callId = str(update.toolCallId);
   if (callId) { state.foreignToolCalls.add(callId); state.pendingTodos.delete(callId); }
-  // 並行起動時は会話 ID と対応付いたカードにだけ流し、未対応の複数起動で別カードへ混ぜない
-  const parent = state.subagentSessions.get(sessionId) ?? state.subagentTracker?.resolveSession(sessionId) ?? (state.subagents.length === 1 ? state.subagents[0] : undefined);
+  // 並行起動時は会話 ID と対応付いたカードにだけ流し、既紐づけ済み・完了済みカードへ未解決の子孫や別個体を混ぜない
+  const parent = state.subagentSessions.get(sessionId) ?? state.subagentTracker?.resolveSession(sessionId) ?? singleUnboundSubagent(state);
   if (!parent) return;
   toolUpdate(update as unknown as ToolCall, cb, state, { parent, sessionId });
 }

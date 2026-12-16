@@ -233,24 +233,40 @@ test("Antigravity tracker: 不在 logPath の既定パス補完・stop 時のモ
   writeParentDb(dbPath, [{ idx: 1, payload: buildInvokeStepPayload("call-1", "conv-1", pathToFileURL(path.join(agyDir, "missing.jsonl")).href) }]);
   writeChildTranscript(fallbackLog, "gemini-4-neon-low");
   tracker.noteLaunch("call-1", { description: "A", prompt: null, subagentType: "research" });
-  // logPath が実在しない場合は defaultTranscriptPath へフォールバックし、解決済みならタイマーを残さない
-  assert.equal(vi.getTimerCount(), 0);
+  // logPath が実在しない場合は defaultTranscriptPath へフォールバックし、未完了サブエージェントがある間はポーリングを継続する
+  assert.equal(vi.getTimerCount(), 1);
   assert.deepEqual(emitted, [
     { type: "subagent", task_id: "conv-1", tool_use_id: "call-1", description: "A", subagent_type: "research", status: "running", model: "gemini-4-neon" },
     { type: "effort", level: "low", agent_id: "conv-1" },
+    { type: "text", text: "ok", parent: "call-1" },
   ]);
 
-  // 失敗で除外された未解決起動があるとポーリングタイマーを止める
+  // 失敗で除外された未解決起動を除き、全起動が無くなればタイマーを止める
   tracker.noteLaunch("call-fail", { description: "Fail", prompt: null, subagentType: null });
   assert.equal(vi.getTimerCount(), 1);
   tracker.dropLaunch?.("call-fail");
-  assert.equal(vi.getTimerCount(), 0);
+  assert.equal(vi.getTimerCount(), 1);
 
-  // stop() 時に最新の transcript.jsonl モデル・深さ変更に追従する
+  // stop() 時に追記されたモデル・深さ変更へ追従し、タイマーを停止する
   emitted.length = 0;
-  writeChildTranscript(fallbackLog, "gemini-4-neon-high");
+  fs.appendFileSync(fallbackLog, `${JSON.stringify({ step_index: 2, type: "PLANNER_RESPONSE", model: "gemini-4-neon-high", content: "" })}\n`, "utf8");
   tracker.stop();
+  assert.equal(vi.getTimerCount(), 0);
   assert.deepEqual(emitted, [{ type: "effort", level: "high", agent_id: "conv-1" }]);
+
+  // 未完了だけ残った状態でも dropLaunch で全件除外されれば即座にタイマー停止する
+  const tracker2 = createAgySubagentTracker({
+    sessionId: "ses-t2",
+    agyDir,
+    knownModels: () => [],
+    cb: { emit: () => {} },
+    onLinked: () => {},
+    pollMs: 500,
+  });
+  tracker2.noteLaunch("only-fail", { description: "Fail", prompt: null, subagentType: null });
+  assert.equal(vi.getTimerCount(), 1);
+  tracker2.dropLaunch?.("only-fail");
+  assert.equal(vi.getTimerCount(), 0);
 });
 
 test("Antigravity サブエージェント: invoke_subagent 失敗でポーリング停止、session/resume 選択肢空時は catalog へフォールバックする", async () => {

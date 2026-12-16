@@ -5,7 +5,7 @@ import type { ProviderCallbacks, ProviderTurnParams } from "@/features/ai/core/p
 import type { ProviderId } from "@shared/settings/types";
 import type { UpdatableCli } from "@shared/ai/cliUpdates";
 import type { SessionResponse, ToolCall } from "./protocol";
-import type { AcpPlanFile, AcpSubagentCall, AcpSubagentTracker } from "./delegation";
+import type { AcpPlanFile, AcpSubagentCall, AcpSubagentToolState, AcpSubagentTracker } from "./delegation";
 import type { AcpUsageSpec } from "./usage";
 
 /** Kickoff から始めるログイン（サブスク。acp/auth.ts） */
@@ -69,14 +69,19 @@ export interface AcpAgentSpec {
   systemPromptMeta?(text: string): Record<string, unknown>;
   /** 続ける会話がもうないと答えた失敗か（session/resume・session/load の失敗。AI を替えて続ける・作業場所を移すの戻り道が新しい会話に替える） */
   sessionMissing?(error: unknown): boolean;
+  /** toolCallId 自体に別会話 ID が埋め込まれている CLI で、親と同じ sessionId のツール通知・権限の頼みをサブエージェント分へ切り分ける */
+  parseForeignToolCallId?(toolCallId: string): { sessionId: string; innerId: string } | null;
   /** サブエージェントを起動するツールの呼び出しか（あれば Agent の形の 1 行にし、ほかの会話から届いたツールをその下に出す。違えば null） */
   subagentOf?(call: ToolCall): AcpSubagentCall | null;
-  /** サブエージェントの個体（会話 ID）と実行モデル・深さをローカル実行記録から補う係を作る（ACP に流れない CLI だけ） */
+  /** サブエージェントの個体（会話 ID）と実行モデル・深さ・内部手順をローカル実行記録から補う係を作る（ACP に流れない CLI だけ） */
   createSubagentTracker?(ctx: {
     sessionId: string;
     env: Record<string, string | undefined>;
     knownModels: () => readonly string[];
-    cb: Pick<ProviderCallbacks, "emit">;
+    mcpServers: readonly string[];
+    resumed: boolean;
+    cb: Pick<ProviderCallbacks, "emit" | "subagentProgress">;
+    toolState: AcpSubagentToolState;
     onLinked: (subSessionId: string, toolCallId: string) => void;
   }): AcpSubagentTracker;
   /** 計画モードで書いた計画の文書か（あれば、計画モードの作業の終わりに ExitPlanMode の形で出す。違えば null。cwd は作業フォルダ） */
