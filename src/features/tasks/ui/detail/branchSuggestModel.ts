@@ -40,6 +40,25 @@ export function initialBranchParts(
   return { prefix: defaultPrefix, suffix: branch, branch };
 }
 
+export interface BranchSuggestSnapshot {
+  reqId: number;
+  mut: number;
+  prefix: TaskBranchPrefixChoice;
+  suffix: string;
+  settingsKey: string;
+}
+
+/** 提案待ちの間に別の提案要求・手入力・固定設定変更が起きていないか判定する */
+export function shouldApplyBranchSuggestion(snap: BranchSuggestSnapshot, current: BranchSuggestSnapshot): boolean {
+  return (
+    current.reqId === snap.reqId &&
+    current.mut === snap.mut &&
+    current.prefix === snap.prefix &&
+    current.suffix === snap.suffix &&
+    current.settingsKey === snap.settingsKey
+  );
+}
+
 /** AI 提案結果に対して既存ワークツリー重複回避を行い、左端の接頭辞選択と右欄文字列をそろえる */
 export function applySuggestedBranch(
   result: Pick<TaskBranchNameResult, "branch" | "prefix">,

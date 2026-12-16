@@ -72,8 +72,17 @@ test("投入時照合: アーカイブ・別タスク・file 由来と子孫・�
   const noteFolder = `タスク/${(await detail(otherTask)).task.folder}/メモ.md`;
   const fileChat = store.chats.create({ project_id: projectId, provider: "claude", title: "ノート", status: "completed", note_path: noteFolder });
   const fileChild = store.chats.create({ project_id: projectId, provider: "claude", title: "ノートの子", status: "completed", parent_chat_id: fileChat.id });
+  const fileGrandChild = store.chats.create({ project_id: projectId, provider: "claude", title: "ノートの孫", status: "completed", parent_chat_id: fileChild.id });
   assert.match(errorOf(await reviewChat(otherTask, { chat_id: fileChat.id, text: "見て" })), /ノートのチャット/);
   assert.match(errorOf(await reviewChat(otherTask, { chat_id: fileChild.id, text: "見て" })), /ノートのチャット/);
+  assert.match(errorOf(await reviewChat(otherTask, { chat_id: fileGrandChild.id, text: "見て" })), /ノートのチャット/);
+
+  // impl_workplace 未記録かつ直結チャット 0 件（unavailable / unknown）のタスクは 409 で拒否される
+  const unlinkedTask = await create("未記録直結なし");
+  await toReviewWaiting(unlinkedTask);
+  store.db.prepare("UPDATE tasks SET impl_workplace_kind = NULL, impl_worktree_path = NULL WHERE project_id = ? AND number = ?").run(projectId, unlinkedTask);
+  assert.equal((await detail(unlinkedTask)).impl_workplace.kind, "unavailable");
+  assert.equal((await reviewChat(unlinkedTask, { chat_id: mainChat.id, text: "見て" })).status, 409);
 
   // 直結由来の inherited 子チャット（本体）なら受け付け、空きなので即時送信＆reviewing 遷移し options も反映される
   const child = store.chats.create({ project_id: projectId, provider: "claude", title: "直結の子", status: "completed", parent_chat_id: mainChat.id });
@@ -277,4 +286,77 @@ test("作業中［すぐ送る］の予約（tell 抑止）・edit・merge 除�
   await api("POST /api/chats/:chatId/queue", { params: { chatId: chat.id }, body: { commands: [{ op: "set_paused", paused: false }] } });
   await until(async () => (await detail(n)).task.state === "reviewing" && !(await isBusy(t, chat.id)));
   assert.equal((await chatOf(t, chat.id)).provider, "codex");
+});
+
+test("作業中孫チャットの送信待ち options 反映・レビュー中の続ける・edit 設定保持・状態戻しとアーカイブ復帰での自動再開", async () => {
+  const t = setupReview();
+  const { api, call, provider, store, projectId, create, detail, toReviewWaiting, reviewChat } = t;
+  const n = await create("境界復帰テスト");
+  await toReviewWaiting(n, { kind: "main", worktree_path: null });
+  const root = store.chats.create({ project_id: projectId, provider: "claude", title: "親", status: "completed" });
+  await api("POST /api/projects/:projectId/tasks/:number/chats", { params: { projectId, number: n }, body: { chat_id: root.id } });
+  const child = store.chats.create({ project_id: projectId, provider: "claude", title: "子", status: "completed", parent_chat_id: root.id });
+  const grand = store.chats.create({ project_id: projectId, provider: "claude", title: "孫", status: "completed", parent_chat_id: child.id, model: "sonnet", effort: "high", fast_mode: true });
+
+  // 1. 作業中の直結由来孫チャットへ options 付きで積み、edit で gate と options が保たれる
+  const hold1 = provider.hold();
+  await api("POST /api/chats/:chatId/messages", { params: { chatId: grand.id }, body: { text: "先発" } });
+  await until(() => provider.prompts.at(-1) === "先発");
+  const q1 = await reviewChat(n, { chat_id: grand.id, text: "孫レビュー", options: { model: "opus", effort: "low", fast_mode: false } });
+  assert.equal(q1.body.result, "queued");
+  assert.equal((await detail(n)).task.state, "review_waiting");
+  assert.equal((await chatOf(t, grand.id)).model, "sonnet");
+
+  const revId1 = (await liveOf(t, grand.id)).queue.messages[0]!.id;
+  await api("POST /api/chats/:chatId/queue", { params: { chatId: grand.id }, body: { commands: [{ op: "edit", id: revId1, text: "孫レビュー改" }] } });
+  const editedItem = (await liveOf(t, grand.id)).queue.messages[0]!;
+  assert.equal(editedItem.gate?.kind, "task_review");
+  assert.deepEqual(editedItem.options, { model: "opus", effort: "low", fast_mode: false });
+
+  // 先発終了後に孫チャットで送信開始 → reviewing 遷移＋options 反映
+  hold1();
+  await until(async () => (await detail(n)).task.state === "reviewing" && !(await isBusy(t, grand.id)));
+  const updatedGrand = await chatOf(t, grand.id);
+  assert.equal(updatedGrand.model, "opus");
+  assert.equal(updatedGrand.effort, "low");
+  assert.equal(updatedGrand.fast_mode, false);
+  assert.equal((await detail(n)).reviews.length, 1);
+
+  // 既に reviewing の状態で続ける（review-chat）を送ってもレビュー回が増えない
+  const cont = await reviewChat(n, { chat_id: grand.id, text: "追加レビュー" });
+  assert.equal(cont.body.result, "sent");
+  await untilIdle({ call }, grand.id);
+  assert.equal((await detail(n)).task.state, "reviewing");
+  assert.equal((await detail(n)).reviews.length, 1);
+
+  // 2. 作業中にレビュー行を積みタスクを considering に変えると先頭保留になり、review_waiting 復帰で自動再開する
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "confirming" } });
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "considering" } });
+  await toReviewWaiting(n, { kind: "main", worktree_path: null });
+  const hold2 = provider.hold();
+  await api("POST /api/chats/:chatId/messages", { params: { chatId: grand.id }, body: { text: "先発2" } });
+  await until(() => provider.prompts.at(-1) === "先発2");
+  await reviewChat(n, { chat_id: grand.id, text: "状態復帰待ちレビュー" });
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "considering" } });
+  hold2();
+  await until(async () => (await liveOf(t, grand.id)).queue.waiting === "gate" && !(await isBusy(t, grand.id)));
+  assert.match((await liveOf(t, grand.id)).queue.hold?.reason ?? "", /検討中/);
+  await toReviewWaiting(n, { kind: "main", worktree_path: null });
+  await until(async () => (await detail(n)).task.state === "reviewing" && !(await isBusy(t, grand.id)));
+
+  // 3. アーカイブによる先頭保留とアーカイブ解除（chat イベント）での自動再開
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "confirming" } });
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "considering" } });
+  await toReviewWaiting(n, { kind: "main", worktree_path: null });
+  await api("POST /api/chats/:chatId/queue", { params: { chatId: grand.id }, body: { commands: [{ op: "set_paused", paused: true }] } });
+  await api("POST /api/chats/:chatId/messages", { params: { chatId: grand.id }, body: { text: "先頭ダミー", when: "later", hold: true } });
+  await reviewChat(n, { chat_id: grand.id, text: "アーカイブ待ちレビュー" });
+  const dummyId = (await liveOf(t, grand.id)).queue.messages[0]!.id;
+  await api("POST /api/chats/:chatId/queue", { params: { chatId: grand.id }, body: { commands: [{ op: "remove", ids: [dummyId] }] } });
+  assert.equal((await api("PATCH /api/chats/:chatId", { params: { chatId: grand.id }, body: { archived: true } })).status, 200);
+  await api("POST /api/chats/:chatId/queue", { params: { chatId: grand.id }, body: { commands: [{ op: "set_paused", paused: false }] } });
+  await until(async () => (await liveOf(t, grand.id)).queue.waiting === "gate" && !(await isBusy(t, grand.id)));
+  assert.match((await liveOf(t, grand.id)).queue.hold?.reason ?? "", /アーカイブ済み/);
+  assert.equal((await api("PATCH /api/chats/:chatId", { params: { chatId: grand.id }, body: { archived: false } })).status, 200);
+  await until(async () => (await detail(n)).task.state === "reviewing" && !(await isBusy(t, grand.id)));
 });

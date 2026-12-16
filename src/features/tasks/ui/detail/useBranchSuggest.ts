@@ -21,6 +21,7 @@ import {
   askDefaultLabelOf,
   initialBranchParts,
   sanitizeCustomEffort,
+  shouldApplyBranchSuggestion,
 } from "./branchSuggestModel";
 
 export interface UseBranchSuggestInput {
@@ -144,9 +145,18 @@ export function useBranchSuggest({
       body,
     })
       .then((res) => {
-        if (requestSeqRef.current !== snap.reqId || mutationSeqRef.current !== snap.mut) return;
         const cur = latestRef.current;
-        if (cur.prefix !== snap.prefix || cur.suffix !== snap.suffix || cur.settingsKey !== snap.settingsKey) return;
+        if (
+          !shouldApplyBranchSuggestion(snap, {
+            reqId: requestSeqRef.current,
+            mut: mutationSeqRef.current,
+            prefix: cur.prefix,
+            suffix: cur.suffix,
+            settingsKey: cur.settingsKey,
+          })
+        ) {
+          return;
+        }
         const applied = applySuggestedBranch(res, cur.usedBranches);
         setDraft({ prefix: applied.prefix, suffix: applied.suffix });
       })

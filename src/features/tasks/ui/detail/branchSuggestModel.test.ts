@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeProviderStatus } from "@shared/ai/testing";
 import type { ModelOption } from "@shared/ai/types";
-import { applySuggestedBranch, askableProvidersOf, askDefaultLabelOf, initialBranchParts, sanitizeCustomEffort } from "./branchSuggestModel";
+import { applySuggestedBranch, askableProvidersOf, askDefaultLabelOf, initialBranchParts, sanitizeCustomEffort, shouldApplyBranchSuggestion } from "./branchSuggestModel";
 
 const model = (value: string, patch: Partial<ModelOption> = {}): ModelOption => ({
   value,
@@ -78,4 +78,14 @@ test("sanitizeCustomEffort: モデル変更時に非対応の推論の深さだ�
   assert.equal(sanitizeCustomEffort("high", "m-low", models), null);
   assert.equal(sanitizeCustomEffort("high", "m-high", models), "high");
   assert.equal(sanitizeCustomEffort("high", null, models), "high");
+});
+
+test("shouldApplyBranchSuggestion: 待機中に別リクエスト・手入力・固定設定変更が起きた古い応答を破棄する", () => {
+  const snap = { reqId: 1, mut: 2, prefix: "task/" as const, suffix: "0116-a", settingsKey: "task/|1" };
+  assert.equal(shouldApplyBranchSuggestion(snap, { ...snap }), true);
+  assert.equal(shouldApplyBranchSuggestion(snap, { ...snap, reqId: 2 }), false);
+  assert.equal(shouldApplyBranchSuggestion(snap, { ...snap, mut: 3 }), false);
+  assert.equal(shouldApplyBranchSuggestion(snap, { ...snap, prefix: "fix/" }), false);
+  assert.equal(shouldApplyBranchSuggestion(snap, { ...snap, suffix: "0116-edited" }), false);
+  assert.equal(shouldApplyBranchSuggestion(snap, { ...snap, settingsKey: "task/|0" }), false);
 });

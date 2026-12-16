@@ -1,22 +1,24 @@
 # タスクの画面（`features/tasks/ui`）
 
-ツールパネルの「タスク」とチャット内の部品（確かめカード・つないだ行・右クリック）。受け入れ: `docs/features.md` の `TSK-`。
+ツールパネルの「タスク」とチャット内部品（確かめカード・つないだ行・右クリック）。受け入れ: `docs/features.md` の `TSK-`。
 
 ## 地図
-- `TasksViewPage.tsx`: 画面（`projectViews.ts`・`openTargets.ts`）。一覧 `list/` か 1 件 `detail/`。自動切替 `useTaskChatFollow.ts`・`taskFollowModel.ts`。⌘K `paletteSource.tsx`
-- `stores.ts`・`*Actions.ts`・`*Model.ts`・`chatMenu/`・`parts/`: 店・操作・計算・チャット右クリック・小部品
+- `TasksViewPage.tsx`: 一覧 `list/` か 1 件 `detail/`（`projectViews.ts`・`openTargets.ts`・`useTaskChatFollow.ts`・`taskFollowModel.ts`）。⌘K `paletteSource.tsx`
+- `stores.ts`・`*Actions.ts`・`*Model.ts`・`chatMenu/`・`parts/`: 店・操作・計算・右クリック・小部品
 - `proposal/`: 確かめカード `ProposalCard`・ツール行の下 `ToolCards.tsx`
-- `detail/TaskStartButton.tsx`: 頼むボタンとポップオーバー（`useTaskStart`・`startTask.ts`）。確認待ちの案内は `TaskReviewFile`
-- `detail/TaskSteps.tsx`・`StepTextEditor.tsx`: 実装ステップ（複数行編集含む）とレビューの観点（`useTaskSteps`・`stepDrafts.ts`・`taskStepsModel.ts`）。開閉キーは `taskFoldKeys.ts`
-- `detail/TaskReviews.tsx`・`TaskFindingRow.tsx`・`TaskReviewFixButton.tsx`: レビュー回数・履歴・指摘・修正対象選択と修正開始・過去のレビュー資料（`taskReviewsModel.ts`）
-- `detail/TaskGitHubLinks.tsx`: 複数の GitHub PR・Issue 紐づけ欄（`taskGitHubModel.ts`）
-- `settings/`: ⚙「タスクの頼み方」（5 種類）。`chatTaskSource.ts`・`noteTasks.ts`: タスク別・ノート連携
+- `detail/TaskStartButton.tsx`・`reviewTargetModel.ts`: 頼むボタン（`useTaskStart`・`startTask.ts`）・レビュー先候補。確認待ち案内 `TaskReviewFile`
+- `detail/BranchNameField.tsx`・`BranchSuggestPanel.tsx`・`useBranchSuggest.ts`・`branchSuggestModel.ts`: 接頭辞（8 候補＋「なし」と AI 編集可否）・1 プッシュ実効設定・［∨］詳細
+- `detail/TaskChatAiField.tsx`・`useTaskChatAiOptions.ts`・`taskChatAiModel.ts`: 全入口の作業チャット AI 設定（モデル・推論の深さ・対応モデルのファストモード）
+- `detail/TaskSteps.tsx`・`StepTextEditor.tsx`: 実装ステップ・レビュー観点（`useTaskSteps`・`stepDrafts.ts`・`taskStepsModel.ts`・`taskFoldKeys.ts`）
+- `detail/TaskReviews.tsx`・`TaskFindingRow.tsx`・`TaskReviewFixButton.tsx`: レビュー履歴・指摘・修正対象選択と開始（`taskReviewsModel.ts`）
+- `detail/TaskGitHubLinks.tsx`・`settings/`: GitHub 紐づけ（`taskGitHubModel.ts`）・⚙「タスク」節（接頭辞＋ 5 種の頼み方。共通は接頭辞非表示）。`chatTaskSource.ts`・`noteTasks.ts`: 連携
 
 ## 決まり
-- 開いている番号はツールパネルと別ウィンドウで別に覚える。欄はファイル・GitHub・参考資料・チャット・ステップ・レビュー指摘・記録の順。
-- ステップ・レビュー指摘・GitHub の各欄、実装/レビューの回、リスト、各行は `useFold` で独立保存する（親を閉じて戻しても子の開閉を復元）。
-- ツールパネル表示中の同一プロジェクトでチャット選択が変わると別タスク詳細へ自動切替する。ステップ追加欄に書きかけがあるときは保存・破棄・キャンセルの 3 択で確認する。
-- 候補・ファイル・参考資料のノートは資料のウィンドウへ（`openNoteFrom`）。「チャット」の「＋」は `openTaskChat`（送信で直結・状態不変）、🔗 は `ChatLinkButton`。
-- 確かめカードは 3 か所共通。実行待ち・完了は確認（`doneBlockReason` で修正後の直接完了・未対応指摘ありを無効化）。取消は理由必須。完了・取消にチャットアーカイブとワークツリー削除を添える。
-- 参考資料はドロップ追加可。GitHub 紐づけは連携先一致かつ接続可なら `githubItem`、それ以外は `LinkOpener` で保存 URL を開く。
-- 頼む先は直結チャットか新規チャット。レビュー指摘修正はレビュー時の作業場所を既定とし、使えない・不明なら利用者が選ぶ。一覧行は状態小見出しへドロップで遷移する。
+- 開いた番号はツールパネルと別ウィンドウで別保存。欄はファイル・GitHub・参考資料・チャット・ステップ・レビュー指摘・記録の順。
+- ステップ・レビュー指摘・GitHub の欄・回・リスト・行は `useFold` で独立保存（親を閉じて戻しても子を復元）。
+- ツールパネル表示中の同一プロジェクトでチャット切替時は別タスク詳細へ自動切替（ステップ書きかけは 3 択確認）。
+- ノートは資料ウィンドウへ（`openNoteFrom`）。「チャット」の「＋」は `openTaskChat`（送信で直結・状態不変）、🔗 は `ChatLinkButton`。
+- 確かめカードは 3 か所共通。実行待ち・完了は確認（`doneBlockReason` で無効化）、取消は理由必須、完了・取消はアーカイブとワークツリー削除を添える。
+- 参考資料はドロップ可。GitHub 紐づけは一致接続可なら `githubItem`、他は `LinkOpener`。一覧行は状態小見出しへドロップ遷移する。
+- レビュー候補は直結＋直結由来 `inherited` 子孫（アーカイブ・別タスク・`file` と子孫除外）とし、実装場所一致のみ選択可（不一致は理由表示）、初期選択は選べる `byActive` 最上位（なければ新規）。本体実装の新規レビューは `checkBusyWorkplace` を出さず本体開始。
+- 全入口（上部ボタン全状態＋`TaskReviewFixButton`）に `TaskChatAiField`（権限モード除外、表記「推論の深さ」、ファストモードは `providerCan`＋対応モデル統一）。ブランチ左端選択は今回限り、［∨］で 1 回設定・プロジェクト既定を変え、待機中の入力や設定変更時は古い応答を破棄する。

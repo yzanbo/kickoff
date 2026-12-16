@@ -4,7 +4,7 @@
 
 ## 地図
 - `core/routes.ts`: 起動したときの再開の確かめのルート（コアはこれだけ）
-- `ui/queueController.ts`: API `createQueueController`（`POST …/queue` の `commands`・`…/queue/send`）。`useQueue`・一覧の中は `useQueueActions()`
+- `ui/queueController.ts`・`queueOps.ts`: API `createQueueController`（`POST …/queue`・`…/queue/send`）。`useQueue`・`useQueueActions()`・独立行の操作判定（`isIndependentQueueRow`・`queuedRowSendLabel`・`selectionCapsOf`・`askHandlersOf`）
 - `ui/restartResume/`: 一覧と開いているか（`restartResumes.ts`・`restartResumeDialog`）・`RestartResumeHost`・入力欄の上の再開の確かめ `RestartResumeConfirm`。ステータスバーのチップ `statusBarItems.ts`
 - `@shared/chat/queueStops.ts`（止める印）・`QUEUE_ACTION_LOOKS`（挟む行の見た目）
 
@@ -15,6 +15,8 @@
 - 並べ替え・線は応答を待たず `applyQueueCommand` で重ねて出し（`queueViewOf`）、コアの並びが変わった・送れなかった・3 秒たったら戻す。
 - 送信待ちから送った指示は `QueueState.sending` を「送信中…」で出す（画面で導かない）。
 - 見出しの「決めるまで送りません」は、起動したときの確かめと、プロジェクトの信頼で留めた送信待ち（`QueueState.waiting` の `trust`）。入力欄の上の確かめで決めるので「すぐ送る」へ案内しない。
+- 送信直前ゲート保留（`QueueState.waiting === "gate"`・`QueueState.hold`）では送信待ちの上に保留の `Notice` と見出し「保留中: …」を出す。
+- ゲート付き行（`QueuedMessage.gate`）は `queueOps.ts` で圧縮・消去と同じ独立扱いとし、作業中の［すぐ送る］は「終わったらすぐ送る」（`tell` しない予約）、`askHandlersOf` 対象外、`SendAllMenu` の［まとめて 1 件で送る］は無効、複数選択結合は通常行 2 件以上のみ有効、`edit` は `gate`・`options` を保持する。
 - 挟む行（圧縮・消去）の見た目は `QUEUE_ACTION_LOOKS` 1 か所。`/clear` は送らずコアが消去にする（`isClearCommand`）。
 
 ## 落とし穴

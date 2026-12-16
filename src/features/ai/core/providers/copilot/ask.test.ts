@@ -63,3 +63,21 @@ test("ask: 初回は同一クライアント内で listModels を 1 回だけ呼
   assert.equal(configOf(fake.sessions[2]!).model, "no-effort");
   assert.equal(configOf(fake.sessions[2]!).reasoningEffort, undefined);
 });
+
+test("askDefault と ask: 最安モデルが reasoningEffort 非対応なら effort: null を返し reasoningEffort を渡さない", async () => {
+  const fake = fakeCopilotClient();
+  fake.models = [
+    copilotModel("cheap-no-effort", "Cheap No Effort", 0, false, ["low"]),
+    copilotModel("pricy-effort", "Pricy Effort", 1, true, ["low", "high"]),
+  ];
+  fake.onSend = (s) => {
+    s.emit("assistant.message", { content: "ok", messageId: "m1" });
+    s.idle();
+  };
+
+  const provider = new CopilotProvider({ clientFactory: fake.factory });
+  assert.deepEqual(await provider.askDefault(), { model: "cheap-no-effort", model_label: "Cheap No Effort", effort: null });
+  assert.equal(await provider.ask("1プッシュ"), "ok");
+  assert.equal(configOf(fake.sessions[0]!).model, "cheap-no-effort");
+  assert.equal(configOf(fake.sessions[0]!).reasoningEffort, undefined);
+});

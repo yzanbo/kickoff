@@ -1,5 +1,5 @@
 // 文書の検査（scripts/check-docs.mjs）の決まり。上限は文書の役目ごとに決める
-// （ルートの AGENTS.md 8KB・土台 6KB・機能 4KB と祖先と合わせて 20KB・docs/architecture.md 39KB（機能が 45 個に増え aiConfig・語彙・ToDo の 5 状態と手で片付ける操作を足した分）・docs/features.md 90KB（aiConfig・タスク詳細自動切り替えの受け入れ項目を足した分）・docs/dev-guide.md 16KB・docs/work-rules.md 10KB・README 10KB）。
+// （ルートの AGENTS.md 8KB・土台 6KB・機能 4KB と祖先と合わせて 20KB・docs/architecture.md 39KB（機能が 45 個に増え aiConfig・語彙・ToDo の 5 状態と手で片付ける操作を足した分）・docs/features.md 91KB（aiConfig・タスク詳細自動切り替え・レビュー先と送信待ち保留・ブランチ接頭辞と全入口 AI 設定の受け入れ項目を足した分）・docs/dev-guide.md 16KB・docs/work-rules.md 10KB・README 10KB）。
 // 違反は 1 つも残さない（緩める差し替え・基準線は持たない）
 
 import structure, { FEATURES } from "./structure.config.mjs";
@@ -11,7 +11,7 @@ export default {
   limits: [
     { glob: "AGENTS.md", bytes: 8192 },
     { glob: "docs/architecture.md", bytes: 39936 },
-    { glob: "docs/features.md", bytes: 92160 },
+    { glob: "docs/features.md", bytes: 93184 },
     { glob: "docs/dev-guide.md", bytes: 16384 },
     { glob: "docs/work-rules.md", bytes: 10240 },
     { glob: "README.md", bytes: 10240 },

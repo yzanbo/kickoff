@@ -10,7 +10,7 @@ AI がタスクとタスク候補を扱うツール（kickoff_chat の 8 つ）�
 
 ## 決まり
 - どれも聞かずに使わせ、記録は `ai`。作る・改名・取消理由・候補のゴミ箱・フォルダ操作は頼まれたときだけ。
-- 状態は `edit_task` の `state` で `aiCanMove` の先へ聞かずに移す（レビュー指摘修正中への移行・完了は人だけ）。レビュー中への移行時は呼んだチャットの作業場所を記録する。
+- 状態は `edit_task` の `state` で `aiCanMove` の先へ聞かずに移す（レビュー指摘修正中への移行・完了は人だけ）。実装中への移行時は同一プロジェクトのチャット（`self.project_id === project.id`）からのみ作業場所を記録し、共通チャット等からは記録しない。レビュー中への移行時は呼んだチャットの作業場所を記録する。
 - レビュー指摘は `edit_task` の `add_finding`・`update_finding` で扱う（AI は修正内容を添えた `fixed` と再レビュー時の `open` のみ。`wont_fix` は人だけ）。
 - 実行待ち・確定ステップの削除/書換・取消・復帰・つなぎ替え・候補の完了/取消は `propose_task` で確かめを出し（`proposalApplies`）、結果に `proposalMark` を書く。
 - 変えるのはいまの回のステップだけ。確定した実行ステップは足すだけ。レビューのリストは確かめなし（`write_review_steps`）。
@@ -20,4 +20,4 @@ AI がタスクとタスク候補を扱うツール（kickoff_chat の 8 つ）�
 
 ## 落とし穴
 - ツールを変えたら `app/core/net/mcpTools.test.ts` を `--update` で直す。
-- テスト: `tools`・`tools.proposals`・`routes.reviews`・`turnParts`・`turnNotes`・`aiText`・`paletteItems`。
+- テスト: `tools`・`tools.proposals`・`routes.reviews`・`routes.reviewQueue`・`routes.branchSuggest`・`turnParts`・`turnNotes`・`aiText`・`paletteItems`。
