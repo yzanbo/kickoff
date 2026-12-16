@@ -236,6 +236,21 @@
     font-size: var(--fs-12);
   }
 
+  .task-chat-ai-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .task-chat-ai-provider-note,
+  .task-chat-ai-note {
+    margin: 2px 0;
+  }
+
+  .task-chat-ai-fast {
+    margin-top: 2px;
+  }
+
   .task-start-actions {
     display: flex;
     justify-content: flex-end;

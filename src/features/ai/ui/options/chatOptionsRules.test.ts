@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { ModelOption } from "@shared/ai/types";
 import type { ChatOptions } from "@shared/settings/types";
-import { fallbackModel, fitChatOptions, initialChatOptions } from "./chatOptionsRules";
+import { fallbackModel, fitChatOptions, initialChatOptions, sameChatOptions, syncedInitialOptions } from "./chatOptionsRules";
 
 const m = (value: string, label: string, more: Partial<ModelOption> = {}): ModelOption => ({ value, label, description: "", efforts: [], supports_auto_mode: true, supports_fast_mode: false, ...more });
 
@@ -41,4 +41,21 @@ test("fitChatOptions: モデルが対応していない深さ・Auto mode・フ�
   // ほかの AI のモデルは、その AI の既定のモデルにしてから合わせる
   const codex = [m("gpt-6-luna", "GPT-6 Luna", { is_default: true, efforts: ["low"], supports_auto_mode: true })];
   assert.deepEqual(fitChatOptions(options, codex, "codex"), { model: "gpt-6-luna", effort: null, permission_mode: "auto", fast_mode: false });
+  // ファストモード非対応 AI（Gemini・Copilot・Cursor）はモデル一覧の前後を問わず fast_mode を外す
+  assert.deepEqual(fitChatOptions({ ...fine, model: null }, [], "gemini"), { model: null, effort: "high", permission_mode: "auto", fast_mode: false });
+  assert.deepEqual(fitChatOptions({ ...fine, model: "gpt" }, [m("gpt", "GPT", { efforts: ["high"], supports_fast_mode: true })], "copilot"), { model: "gpt", effort: "high", permission_mode: "auto", fast_mode: false });
+  assert.deepEqual(fitChatOptions({ ...fine, model: null }, [], "cursor"), { model: null, effort: "high", permission_mode: "auto", fast_mode: false });
+});
+
+test("sameChatOptions & syncedInitialOptions: AI または 4 項目のいずれかが変化したときだけ新しい初期値を返し、同値の再描画は上書きしない", () => {
+  const base: ChatOptions = { model: "sonnet", effort: "medium", permission_mode: "default", fast_mode: false };
+  const prev = { provider: "claude" as const, options: base };
+  assert.equal(sameChatOptions(base, { ...base }), true);
+  assert.equal(syncedInitialOptions(prev, { provider: "claude", options: { ...base } }), null);
+
+  assert.deepEqual(syncedInitialOptions(prev, { provider: "claude", options: { ...base, model: "opus" } }), { ...base, model: "opus" });
+  assert.deepEqual(syncedInitialOptions(prev, { provider: "claude", options: { ...base, effort: "high" } }), { ...base, effort: "high" });
+  assert.deepEqual(syncedInitialOptions(prev, { provider: "claude", options: { ...base, permission_mode: "acceptEdits" } }), { ...base, permission_mode: "acceptEdits" });
+  assert.deepEqual(syncedInitialOptions(prev, { provider: "claude", options: { ...base, fast_mode: true } }), { ...base, fast_mode: true });
+  assert.deepEqual(syncedInitialOptions(prev, { provider: "codex", options: { ...base } }), base);
 });

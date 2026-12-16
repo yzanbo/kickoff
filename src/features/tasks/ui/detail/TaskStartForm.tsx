@@ -9,6 +9,7 @@ import { Notice } from "@/foundation/ui/kit/Notice";
 import { ChatLabel, ChatStateMark, useChatStates } from "@/features/chat/ui";
 import { tasksKeys } from "@/features/tasks/ui/keys";
 import { BranchNameField } from "./BranchNameField";
+import { TaskChatAiField } from "./TaskChatAiField";
 import { taskWorktreeLabel } from "./taskStartModel";
 import type { TaskStartState } from "./useTaskStart";
 
@@ -164,6 +165,7 @@ export function TaskStartForm({ s, onStarted }: { s: TaskStartState; onStarted: 
     >
       <TargetField s={s} />
       <PlaceField s={s} />
+      <TaskChatAiField ai={s.ai} />
       <Field label="頼む文">
         <textarea rows={7} autoFocus value={s.text} placeholder={s.loadingPrompt ? "頼み方を読んでいます…" : undefined} onChange={(e) => s.setText(e.target.value)} onKeyDown={onTextKeyDown} />
       </Field>

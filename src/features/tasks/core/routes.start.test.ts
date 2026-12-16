@@ -7,7 +7,8 @@ import path from "node:path";
 import { test } from "vitest";
 import type { BusEvent } from "@shared/foundation/contract";
 import { DEFAULT_TASK_PROMPTS, TASK_PROMPT_KINDS, type TaskPrompt, type TaskPromptKind } from "@shared/tasks/prompts";
-import { TASK_TEXT_MAX, type TaskEventDetail } from "@shared/tasks/types";
+import type { ProviderId } from "@shared/settings/types";
+import { TASK_TEXT_MAX, type NewTaskChatBody, type TaskEventDetail } from "@shared/tasks/types";
 import type { FeatureName } from "@/foundation/core/feature";
 import { gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
@@ -26,8 +27,8 @@ function setupStart(features: readonly FeatureName[] = ["tasks"]) {
     await t.api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number } });
   };
   const prompts = async () => (await t.api("GET /api/projects/:projectId/task-prompts", { params: { projectId } })).body;
-  const newChat = (number: number, body: { text: string; new_worktree_branch?: string; worktree_path?: string }, project = projectId) =>
-    t.api("POST /api/projects/:projectId/tasks/:number/new-chat", { params: { projectId: project, number }, body });
+  const newChat = (number: number, body: NewTaskChatBody | Record<string, unknown>, project = projectId) =>
+    t.api("POST /api/projects/:projectId/tasks/:number/new-chat", { params: { projectId: project, number }, body: body as NewTaskChatBody });
   return { ...t, projectId, events, create, confirm, prompts, newChat };
 }
 
@@ -273,4 +274,77 @@ test("実装作業場所: 実行・続ける・PATCH で記録しワークツリ
   });
   const d4c = (await api("GET /api/projects/:projectId/tasks/:number", { params: { projectId, number: n4 } })).body;
   assert.deepEqual(d4c.impl_workplace, { kind: "unavailable", reason: "finished", worktree_path: null, recorded: false });
+});
+
+test("new-chat & fix-chat: provider と options（model・effort・fast_mode）を反映し、permission_mode は既定/現在値を保つ", async () => {
+  const { api, call, provider, store, projectId, create, confirm, newChat } = setupStart();
+  provider.models = async () => [
+    { value: "gpt-light", label: "GPT Light", description: "", efforts: ["low", "high"], supports_auto_mode: true, supports_fast_mode: true, is_default: true },
+    { value: "opus", label: "Opus", description: "", efforts: ["low", "high"], supports_auto_mode: true, supports_fast_mode: true },
+  ];
+  // プロジェクトの Claude 既定権限モードを acceptEdits に設定しておき、new-chat で permission_mode を混ぜても無視されるか確認する
+  await api("PUT /api/projects/:projectId/ai-defaults", {
+    params: { projectId },
+    body: { provider: "codex" satisfies ProviderId, options: { permission_mode: "acceptEdits" } },
+  });
+
+  const n = await create("AI設定受け渡し");
+  await confirm(n);
+
+  // 1. new-chat で provider と options を指定（permission_mode を不正に含めても上書きしない）
+  const created = await newChat(n, {
+    text: "Codex で実装",
+    provider: "codex",
+    options: { model: "gpt-light", effort: "high", fast_mode: true, permission_mode: "plan" },
+  });
+  assert.equal(created.status, 201);
+  assert.equal(created.body.chat.provider, "codex");
+  assert.equal(created.body.chat.model, "gpt-light");
+  assert.equal(created.body.chat.effort, "high");
+  assert.equal(created.body.chat.fast_mode, true);
+  assert.equal(created.body.chat.permission_mode, "acceptEdits");
+  await untilIdle({ call }, created.body.chat.id);
+
+  // 2. 作業中チャットへ fix-chat で options を渡し、送信待ち消化時に反映される（権限モードは acceptEdits のまま）
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "review_waiting" } });
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "reviewing" } });
+  const finding = await api("POST /api/projects/:projectId/tasks/:number/findings", {
+    params: { projectId, number: n },
+    body: { title: "指摘1", body: "修正してください" },
+  });
+  const findingId = finding.body.findings[0]!.id;
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "confirming" } });
+
+  const release = provider.hold();
+  try {
+    const busyChat = await api("POST /api/chats/:chatId/messages", {
+      params: { chatId: created.body.chat.id },
+      body: { text: "先発作業" },
+    });
+    assert.equal(busyChat.status, 200);
+
+    const queuedFix = await call("POST", `/api/projects/${projectId}/tasks/${n}/fix-chat`, {
+      chat_id: created.body.chat.id,
+      text: "指摘を直す",
+      fix_finding_ids: [findingId],
+      options: { model: "opus", effort: "low", fast_mode: false, permission_mode: "plan" },
+    });
+    assert.equal(queuedFix.status, 200);
+    const fixBody = queuedFix.body as { result: string };
+    assert.equal(fixBody.result, "queued");
+    // 待機中は先発作業のモデル設定のまま、送信待ちに options が保持されている
+    const duringWait = store.chats.get(created.body.chat.id)!;
+    assert.equal(duringWait.model, "gpt-light");
+
+    // 先発完了 → 後続の修正開始時に options が反映され、permission_mode は変わらない
+    release();
+    await untilIdle({ call }, created.body.chat.id);
+    const afterFix = store.chats.get(created.body.chat.id)!;
+    assert.equal(afterFix.model, "opus");
+    assert.equal(afterFix.effort, "low");
+    assert.equal(afterFix.fast_mode, false);
+    assert.equal(afterFix.permission_mode, "acceptEdits");
+  } finally {
+    release();
+  }
 });

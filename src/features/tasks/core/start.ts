@@ -89,6 +89,8 @@ export function createTaskStart(d: TaskStartDeps) {
           prompt: body.text,
           newWorktreeBranch: body.new_worktree_branch,
           worktreePath: body.worktree_path,
+          ...(body.provider !== undefined ? { provider: body.provider } : {}),
+          ...(body.options !== undefined ? { options: body.options } : {}),
           ...(reviewMeta ? { gate: reviewMeta } : {}),
           beforeRun: (made, meta) => {
             d.chats.link(project, number, made.id, "user", false);
@@ -137,7 +139,7 @@ export function createTaskStart(d: TaskStartDeps) {
       if (target.archived_at !== null) throw new Conflict("アーカイブ済みのチャットでは修正を始められません");
       const started = d.edits.startFix(project, number, body.fix_finding_ids, "user", workplaceOfChat(target));
       try {
-        const sent = await d.sendChat(target.id, body.text);
+        const sent = await d.sendChat(target.id, body.text, body.options ? { options: body.options } : undefined);
         await d.edits.finishFixStart(project, started.row);
         return { result: sent.result, chat: sent.chat, detail: await d.service.detail(project, number) };
       } catch (err) {

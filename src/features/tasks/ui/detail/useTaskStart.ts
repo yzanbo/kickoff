@@ -5,11 +5,12 @@ import type { TaskDetail } from "@shared/tasks/types";
 import { useAction } from "@/foundation/ui/hooks/useAction";
 import { useWorktrees } from "@/foundation/ui/workplace/worktreesStore";
 import { workplaceMoveBlock } from "@/features/workplaceMove/ui";
-import { useIsCommonProject, useProjects } from "@/features/projects/ui";
+import { useIsCommonProject } from "@/features/projects/ui";
 import { useProviders } from "@/features/ai/ui";
 import { useTaskPrompts } from "@/features/tasks/ui/stores";
 import { reviewChatCandidatesOf, reviewNewChatWorkplaceOf, reviewTargetOf } from "./reviewTargetModel";
 import { startInChat, startInNewChat } from "./startTask";
+import { useTaskChatAiOptions } from "./useTaskChatAiOptions";
 import {
   branchAskProviderOf,
   placeChoiceOf,
@@ -41,7 +42,6 @@ export function useTaskStart(projectId: number, detail: TaskDetail) {
   const prompts = useTaskPrompts(projectId);
   const worktrees = useWorktrees(projectId);
   const [picked, setPicked] = useState<{ target: StartTarget | null; place: StartPlace | null }>({ target: null, place: null });
-  const { projectsById } = useProjects();
   const common = useIsCommonProject(projectId);
   const providers = useProviders({ active: true });
   const [edited, setEdited] = useState<{ kind: TaskPromptKind; text: string } | null>(null);
@@ -59,6 +59,7 @@ export function useTaskStart(projectId: number, detail: TaskDetail) {
         ? (reviewCandidates.find((c) => c.chat.id === target)?.chat ?? null)
         : (chats.find((c) => c.id === target) ?? null);
   const busy = chat?.status === "running";
+  const ai = useTaskChatAiOptions({ projectId, chat });
   // Git の作業場所があるか（ワークツリーの一覧が空なら、Git のないプロジェクトか共通）
   const hasGitWorkplace = (worktrees?.length ?? 0) > 0;
   // 指摘修正を新しいチャットで頼むときは、レビュー済みまたは実行したワークツリーで動かす
@@ -67,8 +68,8 @@ export function useTaskStart(projectId: number, detail: TaskDetail) {
   const place = placeOf(picked.place, placeChoice);
   // ワークツリーが使っているブランチ（既定の名前と AI の案は、これと重ならない名前にする）
   const usedBranches = worktrees?.map((w) => w.branch) ?? [];
-  // ブランチの名前を聞く AI（頼む先のチャットの AI・新しいチャットならプロジェクトの AI）
-  const askProvider = branchAskProviderOf(chat, projectsById.get(projectId)?.provider, providers.data);
+  // ブランチの名前を聞く AI（頼む先のチャットの AI・新しいチャットなら選択中の作業チャット AI）
+  const askProvider = branchAskProviderOf(chat, ai.provider, providers.data);
   const branch = useBranchSuggest({
     projectId,
     taskNumber: task.number,
@@ -109,11 +110,12 @@ export function useTaskStart(projectId: number, detail: TaskDetail) {
                 plan.text,
                 { branch: plan.branch, worktreePath: plan.worktreePath },
                 { hasGitWorkplace, initialBranch: branch.branch },
-                isReview ? { checkBusy: false } : {},
+                { ...(isReview ? { checkBusy: false } : {}), provider: ai.provider, options: ai.optionsPatch },
               )
-            : chat !== null && (await startInChat(projectId, task, chat, plan.text, plan.branch));
+            : chat !== null && (await startInChat(projectId, task, chat, plan.text, plan.branch, { options: ai.optionsPatch }));
         if (!started) return;
         setPicked({ target: null, place: null });
+        ai.reset();
         branch.reset();
         setEdited(null);
         done();
@@ -133,6 +135,7 @@ export function useTaskStart(projectId: number, detail: TaskDetail) {
     reviewWorkplace,
     target,
     busy,
+    ai,
     placeChoice,
     place,
     branch,

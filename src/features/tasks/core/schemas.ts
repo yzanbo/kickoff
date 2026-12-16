@@ -70,23 +70,6 @@ export const taskBranchNameSchema = z.object({
   instruction: z.string().max(1000).optional(),
 });
 
-/** 新しいチャットで頼む文（チャットに送る文と同じ上限。空は断る）と、作るワークツリーのブランチか、いまあるワークツリーのフォルダ（両方は断る） */
-export const newTaskChatSchema = z
-  .object({
-    text: messageText.min(1, "頼む文を書いてください"),
-    new_worktree_branch: branchName.optional(),
-    worktree_path: folderPath.optional(),
-    fix_finding_ids: fixFindingIds.optional(),
-  })
-  .refine((b) => b.new_worktree_branch === undefined || b.worktree_path === undefined, "新しいワークツリーといまあるワークツリーは一緒に選べません");
-
-/** 確認待ちから既存チャットでレビュー指摘の修正を始める入力 */
-export const fixTaskChatSchema = z.object({
-  chat_id: z.number().int().positive(),
-  text: messageText.min(1, "頼む文を書いてください"),
-  fix_finding_ids: fixFindingIds,
-});
-
 /** タスク詳細のチャット開始・送信で渡すオプション（権限モードは含めない） */
 export const taskChatOptionsSchema = z
   .object({
@@ -96,6 +79,26 @@ export const taskChatOptionsSchema = z
   })
   .partial()
   .default({}) satisfies z.ZodType<TaskChatOptionsPatch>;
+
+/** 新しいチャットで頼む文（チャットに送る文と同じ上限。空は断る）と、作るワークツリーのブランチか、いまあるワークツリーのフォルダ（両方は断る） */
+export const newTaskChatSchema = z
+  .object({
+    text: messageText.min(1, "頼む文を書いてください"),
+    new_worktree_branch: branchName.optional(),
+    worktree_path: folderPath.optional(),
+    fix_finding_ids: fixFindingIds.optional(),
+    provider: z.enum(PROVIDER_IDS).optional(),
+    options: taskChatOptionsSchema.optional(),
+  })
+  .refine((b) => b.new_worktree_branch === undefined || b.worktree_path === undefined, "新しいワークツリーといまあるワークツリーは一緒に選べません");
+
+/** 確認待ちから既存チャットでレビュー指摘の修正を始める入力 */
+export const fixTaskChatSchema = z.object({
+  chat_id: z.number().int().positive(),
+  text: messageText.min(1, "頼む文を書いてください"),
+  fix_finding_ids: fixFindingIds,
+  options: taskChatOptionsSchema.optional(),
+});
 
 /** 既存チャットへレビュー依頼を送る入力 */
 export const reviewTaskChatSchema = z.object({

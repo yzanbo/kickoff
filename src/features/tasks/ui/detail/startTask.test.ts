@@ -193,3 +193,49 @@ test("startInNewChat: checkBusy が false なら本体かつ Git 作業場所あ
   assert.equal(busyChecked, false);
   assert.deepEqual(calls, [{ url: "/api/projects/1/tasks/12/new-chat", body: { text: "本体でレビュー" } }]);
 });
+
+test("startInNewChat & startInChat: provider と options（モデル・推論の深さ・ファストモード）を全送信経路へ渡す", async () => {
+  const calls: { url: string; body: unknown }[] = [];
+  const chat = makeChat(30, { status: "completed", model: "sonnet", effort: null, fast_mode: false });
+  const detail = makeTaskDetail(12, { task: makeTaskSummary(12, { state: "ready" }) });
+  const reviewDetail = makeTaskDetail(12, { task: makeTaskSummary(12, { state: "review_waiting" }) });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url, body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined });
+      if (url.endsWith("/review-chat")) return Response.json({ result: "started", chat, detail: reviewDetail });
+      if (url.endsWith("/fix-chat")) return Response.json({ result: "queued", chat, detail });
+      if (url.endsWith("/messages")) return Response.json({ result: "started", chat });
+      if (url.startsWith("/api/projects/1/tasks/12")) return Response.json(detail);
+      return Response.json({ chat, detail });
+    }),
+  );
+
+  const fx = {
+    applyDetail: () => undefined,
+    invalidateWorktrees: () => undefined,
+    registerChat: () => undefined,
+    showChat: () => undefined,
+    notifyQueued: () => undefined,
+    moveWorkplace: async () => true,
+    onFailure: () => () => undefined,
+  };
+  const opts = { model: "opus", effort: "high" as const, fast_mode: true };
+
+  // 1. new-chat
+  await startInNewChat(1, detail.task, "新規実行", { branch: null, worktreePath: null }, { hasGitWorkplace: false, initialBranch: "task/0012" }, { provider: "codex", options: opts, effects: fx });
+  // 2. review-chat
+  await startInChat(1, reviewDetail.task, chat, "レビュー", null, { options: opts, effects: fx });
+  // 3. fix-chat
+  await startInChat(1, makeTaskSummary(12, { state: "confirming" }), chat, "指摘修正", null, { fixFindingIds: [1], options: opts, effects: fx });
+  // 4. 通常既存チャット（running の続ける → PATCH + /messages）
+  await startInChat(1, makeTaskSummary(12, { state: "running" }), chat, "続ける", null, { options: opts, effects: fx });
+
+  assert.deepEqual(calls, [
+    { url: "/api/projects/1/tasks/12/new-chat", body: { text: "新規実行", provider: "codex", options: opts } },
+    { url: "/api/projects/1/tasks/12/review-chat", body: { chat_id: 30, text: "レビュー", options: opts } },
+    { url: "/api/projects/1/tasks/12/fix-chat", body: { chat_id: 30, text: "指摘修正", fix_finding_ids: [1], options: opts } },
+    { url: "/api/projects/1/tasks/12", body: { impl_workplace: { kind: "main", worktree_path: null } } },
+    { url: "/api/chats/30/messages", body: { text: "続ける", options: opts, attachments: [], when: "later" } },
+  ]);
+});

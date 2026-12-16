@@ -3,7 +3,8 @@
 import { TASK_STATE_LABELS } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import { startMoveOf } from "@shared/tasks/flow";
-import type { FixTaskChatResult, ReviewTaskChatResult, TaskDetail, TaskPatch, TaskSummary } from "@shared/tasks/types";
+import type { ProviderId } from "@shared/settings/types";
+import type { FixTaskChatResult, ReviewTaskChatResult, TaskChatOptionsPatch, TaskDetail, TaskPatch, TaskSummary } from "@shared/tasks/types";
 import { workplaceOfChat } from "@shared/tasks/workplace";
 import { reportFailure } from "@/foundation/ui/kit/ask";
 import { showToast } from "@/foundation/ui/kit/toast";
@@ -40,7 +41,7 @@ export async function startInNewChat(
   text: string,
   at: { branch: string | null; worktreePath: string | null },
   place: { hasGitWorkplace: boolean; initialBranch: string },
-  opts: { fixFindingIds?: number[]; checkBusy?: boolean; effects?: Partial<StartNewChatEffects> } = {},
+  opts: { fixFindingIds?: number[]; checkBusy?: boolean; provider?: ProviderId; options?: TaskChatOptionsPatch; effects?: Partial<StartNewChatEffects> } = {},
 ): Promise<boolean> {
   const fx = { ...DEFAULT_NEW_CHAT_EFFECTS, ...opts.effects };
   let target = at.branch;
@@ -54,6 +55,8 @@ export async function startInNewChat(
     text,
     ...(target !== null ? { new_worktree_branch: target } : at.worktreePath !== null ? { worktree_path: at.worktreePath } : {}),
     ...(opts.fixFindingIds !== undefined ? { fix_finding_ids: opts.fixFindingIds } : {}),
+    ...(opts.provider !== undefined ? { provider: opts.provider } : {}),
+    ...(opts.options !== undefined ? { options: opts.options } : {}),
   };
   const { chat, detail } = await tasksApi("POST /api/projects/:projectId/tasks/:number/new-chat", {
     params: { projectId, number: task.number },
@@ -87,10 +90,11 @@ export async function reviewInExistingChat(
   chatId: number,
   text: string,
   effects: FixChatEffects = DEFAULT_FIX_EFFECTS,
+  options?: TaskChatOptionsPatch,
 ): Promise<ReviewTaskChatResult> {
   const res = await tasksApi("POST /api/projects/:projectId/tasks/:number/review-chat", {
     params: { projectId, number },
-    body: { chat_id: chatId, text },
+    body: { chat_id: chatId, text, ...(options !== undefined ? { options } : {}) },
   });
   effects.applyDetail(projectId, res.detail);
   effects.showChat(res.chat);
@@ -106,10 +110,11 @@ export async function fixInExistingChat(
   text: string,
   fixFindingIds: number[],
   effects: FixChatEffects = DEFAULT_FIX_EFFECTS,
+  options?: TaskChatOptionsPatch,
 ): Promise<FixTaskChatResult> {
   const res = await tasksApi("POST /api/projects/:projectId/tasks/:number/fix-chat", {
     params: { projectId, number },
-    body: { chat_id: chatId, text, fix_finding_ids: fixFindingIds },
+    body: { chat_id: chatId, text, fix_finding_ids: fixFindingIds, ...(options !== undefined ? { options } : {}) },
   });
   effects.applyDetail(projectId, res.detail);
   effects.showChat(res.chat);
@@ -144,7 +149,7 @@ export async function startInChat(
   chat: Chat,
   text: string,
   branch: string | null,
-  opts: { fixFindingIds?: number[]; effects?: Partial<StartChatEffects> } = {},
+  opts: { fixFindingIds?: number[]; options?: TaskChatOptionsPatch; effects?: Partial<StartChatEffects> } = {},
 ): Promise<boolean> {
   const fx = { ...DEFAULT_START_EFFECTS, ...opts.effects };
   let targetChat = chat;
@@ -154,19 +159,34 @@ export async function startInChat(
     targetChat = (await chatsApi.chatDetail(chat.id, { limit: 1 })).chat;
   }
   if (opts.fixFindingIds !== undefined) {
-    await fixInExistingChat(projectId, task.number, targetChat.id, text, opts.fixFindingIds, {
-      applyDetail: fx.applyDetail,
-      showChat: fx.showChat,
-      notifyQueued: fx.notifyQueued,
-    });
+    await fixInExistingChat(
+      projectId,
+      task.number,
+      targetChat.id,
+      text,
+      opts.fixFindingIds,
+      {
+        applyDetail: fx.applyDetail,
+        showChat: fx.showChat,
+        notifyQueued: fx.notifyQueued,
+      },
+      opts.options,
+    );
     return true;
   }
   if (task.state === "review_waiting" || task.state === "reviewing") {
-    await reviewInExistingChat(projectId, task.number, targetChat.id, text, {
-      applyDetail: fx.applyDetail,
-      showChat: fx.showChat,
-      notifyQueued: fx.notifyQueued,
-    });
+    await reviewInExistingChat(
+      projectId,
+      task.number,
+      targetChat.id,
+      text,
+      {
+        applyDetail: fx.applyDetail,
+        showChat: fx.showChat,
+        notifyQueued: fx.notifyQueued,
+      },
+      opts.options,
+    );
     return true;
   }
   const workplace = workplaceOfChat(targetChat);
@@ -190,7 +210,7 @@ export async function startInChat(
       });
     if (!ok) return false;
   }
-  const sent = await turnsApi.sendMessage(targetChat.id, { text, options: {}, attachments: [], when: "later" });
+  const sent = await turnsApi.sendMessage(targetChat.id, { text, options: opts.options ?? {}, attachments: [], when: "later" });
   fx.showChat(targetChat);
   if ("result" in sent && sent.result === "queued") fx.notifyQueued(targetChat);
   return true;
