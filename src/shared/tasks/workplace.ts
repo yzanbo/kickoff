@@ -22,6 +22,18 @@ export type ImplWorkplaceResolution =
   | { kind: "worktree"; worktree_path: string; branch: string | null; recorded: boolean }
   | { kind: "unavailable"; reason: ImplWorkplaceUnavailableReason; worktree_path: string | null; recorded: boolean };
 
+/** 確認できない理由の詳細メッセージ（タスク詳細・送信直前チェックの保留理由で共通利用する） */
+export function implWorkplaceUnavailableMessage(reason: ImplWorkplaceUnavailableReason): string {
+  switch (reason) {
+    case "missing_worktree":
+      return "実装したワークツリーが見つからないか利用できない状態です";
+    case "finished":
+      return "実装したワークツリーが片付け済みのため作業場所を確認できません";
+    case "unknown":
+      return "直結チャットがないため実装した作業場所を確認できません";
+  }
+}
+
 /** チャットの現在地から作業場所の値を作る */
 export function workplaceOfChat(chat: Pick<Chat, "worktree_path">): TaskWorkplace {
   return chat.worktree_path ? { kind: "worktree", worktree_path: chat.worktree_path } : { kind: "main", worktree_path: null };

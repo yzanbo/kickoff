@@ -148,6 +148,8 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
   const github = slot("github", () => createGitHub(k, { git: git().api, worktrees: worktrees().api, projects: projects().api, chat: chat().api, notifications: notifications().api, palette: palette().api }, env.github));
   const notes = slot("notes", () => createNotes(k, { settings: settings().api, trash: trash().api, projects: projects().api, ai: ai().api, chat: chat().api, attachments: attachments().api, workplaceMove: workplaceMove().api, remoteImages: remoteImages().api, guard: guard().api }, env.notes));
   const tasks = slot("tasks", () => createTasks(k, { projects: projects().api, ai: ai().api, notes: notes().api, chat: chat().api, workplaceMove: workplaceMove().api, notifications: notifications().api, palette: palette().api }));
+  // ワークツリーが削除されたら、タスク側の作業場所キャッシュを破棄して送信直前ゲートを再照合する（tasks より上でも下でも安全につなぐ）
+  const taskWorktreeSync = slot("tasks", () => worktrees().api.onRemoved((e) => tasks().api.onWorktreeRemoved(e.project_id)));
   const database = slot("database", () => createDatabase(k, { projects: projects().api, ai: ai().api, chat: chat().api, notes: notes().api, docker: docker().api, worktrees: worktrees().api, guard: guard().api, palette: palette().api }, { ...env.database, secretCipher: env.secretCipher }));
   const terminal = slot("terminal", () => createTerminal(k, { worktrees: worktrees().api, projects: projects().api, chat: chat().api, devices: devices().api.store, workplaceMove: workplaceMove().api }, { shell: env.platformParts.terminalShell(), ...env.terminal }));
   const browser = slot("browser", () => createBrowser(k, { chat: chat().api }, { control: env.browser }));
@@ -166,9 +168,10 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
       found();
     }
     if (chat.built && notifications.built) turnEndNotices();
+    if (tasks.built && worktrees.built) taskWorktreeSync();
   } else {
     // 作る順（並べる順と違う所がある: 通知・端末はチャットより先に作り、利用者が見ているものはチャットのあと）
-    for (const make of [settings, palette, trash, projects, groups, ai, attachments, snippets, notifications, voice, devices, providerHandoffs, chat, userView, guard, compact, subagents, childChats, visuals, remoteImages, providerSwitch, workplaceMove, queue, projectTrust, files, aiConfig, git, docker, worktrees, github, notes, tasks, database, terminal, browser, turnEndNotices, ports, meetingRecording]) make();
+    for (const make of [settings, palette, trash, projects, groups, ai, attachments, snippets, notifications, voice, devices, providerHandoffs, chat, userView, guard, compact, subagents, childChats, visuals, remoteImages, providerSwitch, workplaceMove, queue, projectTrust, files, aiConfig, git, docker, worktrees, github, notes, tasks, taskWorktreeSync, database, terminal, browser, turnEndNotices, ports, meetingRecording]) make();
   }
   const features = listed.filter((s) => s.built).map((s) => s());
   return {

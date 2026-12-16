@@ -1,5 +1,6 @@
 import { RunShell } from "./shell";
-import { queueWindow } from "./queueWindow";
+import { queueWindow, type InternalSendOptions } from "./queueWindow";
+import { QueueGateRechecker } from "./gateRecheck";
 import { preparations } from "./preparations";
 import { restartResumes } from "./restartResumes";
 import { withIdleChat, type IdleChat, type IdleChatOptions } from "./idle";
@@ -13,7 +14,7 @@ import type { ChatRemover } from "@/features/chat/core/tools/aiChatRemove";
 import { LateToolAnswers } from "@/features/chat/core/tools/lateTools";
 import type { SessionTrash } from "@/features/chat/core/sessionSwitch";
 import type { ChatStoreDeps } from "@/features/chat/core/stores";
-import type { ChatAttachments, ChatDetachPort, ChatTrustGate, ProviderHandoffPort, ProviderSwitchPort, TrustCheck } from "@/features/chat/core/ports";
+import type { ChatAttachments, ChatDetachPort, ChatQueueGate, ChatTrustGate, ProviderHandoffPort, ProviderSwitchPort, TrustCheck } from "@/features/chat/core/ports";
 import type { TurnContributor } from "@/features/chat/core/run/turn/contributor";
 import type { AgentProvider, ProjectMcpRef, ProviderKeyVault, UsageMonitor } from "@/features/ai/core/index";
 import type { TrashCommand } from "@/features/trash/core/index";
@@ -92,7 +93,9 @@ export interface ChatRunPort {
   queueState(chatId: number): QueueState;
   start(input: StartChatInput): Promise<Chat>;
   /** 送る関数 1 本（when: now = 止めずに伝える / later = 作業中なら送信待ちへ / 省けば作業中は 409） */
-  message(chatId: number, body: SendBody): Promise<SendResult>;
+  message(chatId: number, body: SendBody, internal?: InternalSendOptions): Promise<SendResult>;
+  /** 送信待ち先頭の送信直前ゲートを再照合し、条件回復時は保留を解除して再始動する */
+  recheckQueueGates(filter?: { projectId?: number; chatId?: number }): Promise<void>;
   /** 作業中でないと確かめてから準備の段階で用意して確定する（失敗なら戻す。idle.ts。作業場所の移動が使う） */
   withIdleChat<T>(chatId: number, why: PrepareReason, action: string, fn: (h: IdleChat) => Promise<T>, opts?: IdleChatOptions): Promise<T>;
   /** 作業の終わりに行う予約（turnEnd.ts） */
@@ -125,7 +128,10 @@ export function createChatRunner(deps: RunnerDeps) {
       },
       turnEndTasks: (chatId, _run, effect) => (effect.do === "drop_turn_end_tasks" ? turnEnds.drop(chatId, effect.notice) : turnEnds.settle(chatId)),
       hasTurnEndTasks: (chatId) => turnEnds.hasSettling(chatId),
-      becameIdle: () => turnEnds.retry(),
+      becameIdle: (chatId) => {
+        turnEnds.retry();
+        gateRechecker.onIdle(chatId);
+      },
     },
   );
   const window = queueWindow(shell);
@@ -140,6 +146,7 @@ export function createChatRunner(deps: RunnerDeps) {
   shell.onTurnEnded((chatId) => turnEnds.turnEnded(chatId));
   const prep = preparations(shell, turnEnds);
   const restart = restartResumes(shell);
+  const gateRechecker = new QueueGateRechecker(shell);
   // チャットを消したときに聞く上の機能（守りの「このチャットでは許可」の覚えを捨てる）
   const forgetHooks: ((chatId: number) => void)[] = [];
   // ツールの待ち時間に上限のある AI で、先に答えたツールの結果を次の指示（作業中なら止めずに伝える）で送る
@@ -220,6 +227,9 @@ export function createChatRunner(deps: RunnerDeps) {
       Object.assign(shell.deps, given);
       Object.assign(shell.turnDeps, given);
     },
+    /** 送信待ち行の送信直前照合ゲートを登録する */
+    registerQueueGate: (gate: ChatQueueGate) => shell.registerQueueGate(gate),
+    recheckQueueGates: (filter?: { projectId?: number; chatId?: number }) => gateRechecker.recheck(filter),
 
     /** 止めるよう頼む（Claude Code のプロセスがサブエージェント・裏のコマンドごと終わるまで、画面は停止ボタンを「停止中…」にする） */
     cancel(chatId: number) {
@@ -231,6 +241,7 @@ export function createChatRunner(deps: RunnerDeps) {
     forget(chatId: number) {
       if (shell.runs.peek(chatId)) shell.dispatch(chatId, { type: "forget_recovery" });
       turnEnds.forget(chatId);
+      gateRechecker.forget(chatId);
       lateTools.stop(chatId);
       shell.forget(chatId);
       for (const fn of forgetHooks) fn(chatId);

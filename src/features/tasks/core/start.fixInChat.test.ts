@@ -84,6 +84,7 @@ test("fixInChat: sendChat が失敗したら確認待ち・選択なし・不発
       },
       providers: {} as never,
       visible: () => true,
+      verifyReview: async () => ({ ok: true }),
     });
 
     await assert.rejects(

@@ -13,6 +13,16 @@ export function isQueueAction(m: QueuedMessage): boolean {
   return queueActionOf(m) !== null;
 }
 
+/** 送信直前照合ゲート付きの独立行（レビュー依頼など）か */
+export function isGatedMessage(m: Pick<QueuedMessage, "gate">): boolean {
+  return m.gate !== undefined;
+}
+
+/** まとめる結合で他の通常指示と混ぜず独立行のまま残す行か（圧縮・消去・ゲート付き行） */
+export function isIndependentQueueRow(m: QueuedMessage): boolean {
+  return isQueueAction(m) || isGatedMessage(m);
+}
+
 /**
  * チャット欄に打った /clear か（添付なし・前後の空白は除く）。Claude Code にはそのまま送らず、送信待ちの「コンテキスト消去」と同じ処理にする
  * （Claude Code に送ると会話は空になるが、Kickoff の記録に区切り context_cleared が残らず、画面では会話が続いて見えるのに AI は前を覚えていない、とずれたため）

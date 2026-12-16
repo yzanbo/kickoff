@@ -2,8 +2,10 @@
 import { randomUUID } from "node:crypto";
 import { takePendingNote } from "./turn/execute";
 import { followupPrompt, isLocalCommand, nameOnFirstMessage } from "@/features/chat/core/input";
+import type { QueueGateCheck } from "@/features/chat/core/ports";
 import type { Effect } from "@/features/chat/core/run/machine/types";
 import { recordEvent } from "./record";
+import { Conflict } from "@/foundation/core/errors";
 import { errorMessage } from "@shared/foundation/errors";
 import { manualPreCompactMessage, postCompactMessage } from "@shared/chat/prompts";
 import { marksOf } from "@shared/chat/handoff";
@@ -25,6 +27,38 @@ export async function startTurn(shell: RunShell, chatId: number, run: ChatRun, e
   }
   const m = effect.item!;
   const post = effect.turn === "post_compact";
+  const gate = m.gate ? shell.queueGateOf(m.gate.kind) : undefined;
+  if (gate) {
+    const chat = store.chats.get(chatId);
+    if (!chat) {
+      run.endSending();
+      shell.dispatch(chatId, { type: "prepared" });
+      return;
+    }
+    let verdict: QueueGateCheck;
+    try {
+      verdict = await gate.check(chat, m);
+    } catch (e) {
+      verdict = { ok: false, reason: errorMessage(e) };
+    }
+    if (!store.chats.get(chatId)) {
+      run.endSending();
+      shell.dispatch(chatId, { type: "prepared" });
+      return;
+    }
+    if (run.run.phase.kind === "preparing" && run.run.phase.stopRequested) {
+      run.endSending();
+      shell.dispatch(chatId, { type: "queue_restore_head", item: m, hold: null });
+      return;
+    }
+    if (!verdict.ok) {
+      run.endSending();
+      const hold = { item_id: m.id, kind: m.gate!.kind, reason: verdict.reason };
+      shell.dispatch(chatId, { type: "queue_restore_head", item: m, hold });
+      if (effect.from === "user") throw new Conflict(verdict.reason);
+      return;
+    }
+  }
   let prepared: Awaited<ReturnType<typeof followupPrompt>>;
   try {
     prepared = await followupPrompt(shell.deps, chatId, post ? postCompactMessage(m.text) : m.text, m.attachments);
@@ -34,6 +68,21 @@ export async function startTurn(shell: RunShell, chatId: number, run: ChatRun, e
     shell.dispatch(chatId, { type: "prepared", next: "send_next" });
     if (effect.from !== "user") store.events.add(chatId, { type: "error", message: `${effect.from === "queue" ? "待ちの指示を送れませんでした" : "圧縮のあとに指示を送れませんでした"}: ${errorMessage(e)}` });
     throw e;
+  }
+  if (gate?.onStart) {
+    try {
+      const currentChat = store.chats.get(chatId);
+      if (!currentChat) throw new Conflict("チャットが見つかりません");
+      await gate.onStart(currentChat, m);
+    } catch (e) {
+      run.endSending();
+      const reason = errorMessage(e);
+      const hold = { item_id: m.id, kind: m.gate!.kind, reason };
+      shell.dispatch(chatId, { type: "queue_restore_head", item: m, hold });
+      if (effect.from === "user") throw e;
+      store.events.add(chatId, { type: "error", message: `${effect.from === "queue" ? "待ちの指示を送れませんでした" : "圧縮のあとに指示を送れませんでした"}: ${reason}` });
+      return;
+    }
   }
   // 自分で送った: つながったら再開する・再開するかを聞くのをやめる（自動の再開から送ったときは続ける）。起動したときの再開の確かめで、作業を続けるかも聞かない
   shell.dispatch(chatId, { type: "forget_recovery" });

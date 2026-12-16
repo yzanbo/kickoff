@@ -1,5 +1,5 @@
 // 送信待ち・預かりを変える命令（QueueCommand）と、その純粋な当て方 applyQueueCommand。コアが API の操作をこれに通す（画面とスマホも読める）
-import { queueActionOf } from "./queueActions";
+import { isIndependentQueueRow, queueActionOf } from "./queueActions";
 import { addAction, clearLater, editRow, mergeLater, moveMany, moveOne, removeRows, setPaused, setStopAfter, setStops, type Outbox, type OutboxEnv } from "./outbox";
 import { QUEUE_ACTION_LABELS, type Attachment, type QueueAction } from "./types";
 
@@ -46,7 +46,7 @@ export function applyQueueCommand(box: Outbox, cmd: QueueCommand, env: OutboxEnv
       return moveMany(box, cmd.ids, typeof to === "object" ? { before: to.before, belowStop: to.below_stop } : to);
     }
     case "merge": {
-      const picked = box.later.filter((m) => cmd.ids.includes(m.id) && !queueActionOf(m));
+      const picked = box.later.filter((m) => cmd.ids.includes(m.id) && !isIndependentQueueRow(m));
       return picked.length >= 2 ? mergeLater(box, cmd.ids)!.box : invalid("まとめるには、送信待ちの指示を 2 件以上選んでください");
     }
     case "set_stops":

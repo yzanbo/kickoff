@@ -52,9 +52,9 @@ export function newChatStarter(d: {
     const { beforeRun } = input;
     const linkFirst =
       linker !== null && taskNumber !== undefined
-        ? (made: Chat) => {
+        ? (made: Chat, meta: { queued: boolean }) => {
             linker.link(project, taskNumber, made.id);
-            beforeRun?.(made);
+            beforeRun?.(made, meta);
           }
         : beforeRun;
     return d.runner.start({ ...input, projectId: project.id, worktreePath: folder, beforeRun: linkFirst });

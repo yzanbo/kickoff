@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { resolveChatOptions } from "@shared/ai/chatOptions";
 import { knownModel, askTitle, canAsk, type TurnImage } from "@/features/ai/core/index";
 import type { RunnerDeps } from "@/features/chat/core/run/runner";
-import type { Attachment, Chat, ChatOptionsPatch, GitHubLink } from "@shared/chat/types";
+import type { Attachment, Chat, ChatOptionsPatch, GitHubLink, QueueGateMeta } from "@shared/chat/types";
 import type { ChatEventDataOf } from "@shared/chat/chatEvent";
 import type { Project } from "@shared/projects/types";
 import type { ProviderId } from "@shared/settings/types";
@@ -55,11 +55,13 @@ export interface StartChatInput {
   sandboxEnabled?: boolean;
   /** このチャットの編集先の制限（省けばアプリの既定） */
   editScopeEnabled?: boolean;
+  /** 信頼確認で送信待ちに入った最初の依頼へ載せる送信直前ゲート情報 */
+  gate?: QueueGateMeta;
   /**
    * 作ったあと・最初の作業を動かす前に呼ぶ（上の機能が、最初の作業の文脈に入るようチャットをつなぐなど。Runner.start）。
-   * 投げてもチャットは動かす（会話にお知らせを残す）
+   * queued が true のときは信頼確認等で送信待ちに入ったため、送信開始時の onStart まで状態遷移を待つ。投げてもチャットは動かす（会話にお知らせを残す）
    */
-  beforeRun?: (chat: Chat) => void;
+  beforeRun?: (chat: Chat, meta: { queued: boolean }) => void;
 }
 
 /**

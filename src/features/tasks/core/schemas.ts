@@ -1,10 +1,10 @@
 // タスクの本文の形（zod）。取り決め（@shared/tasks/contract.ts）の本文と同じ形かは implement が型で確かめる
 import { z } from "zod";
-import { PROVIDER_IDS } from "@shared/settings/types";
+import { EFFORT_LEVELS, PROVIDER_IDS } from "@shared/settings/types";
 import { TASK_STATES } from "@shared/chat/chatTask";
 import { FINDING_STATUSES, REVIEW_WORKPLACE_KINDS } from "@shared/tasks/reviews";
 import { STEP_KINDS } from "@shared/tasks/steps";
-import { CANDIDATE_STATES, TASK_NAME_MAX, TASK_REF_KINDS, TASK_REF_TARGET_MAX, TASK_TEXT_MAX } from "@shared/tasks/types";
+import { CANDIDATE_STATES, TASK_NAME_MAX, TASK_REF_KINDS, TASK_REF_TARGET_MAX, TASK_TEXT_MAX, type TaskChatOptionsPatch } from "@shared/tasks/types";
 import { TASK_WORKPLACE_KINDS } from "@shared/tasks/workplace";
 import { branchName, folderPath, repoPath } from "@/foundation/core/http/zodParts";
 import { messageText } from "@/features/chat/core/index";
@@ -68,4 +68,21 @@ export const fixTaskChatSchema = z.object({
   chat_id: z.number().int().positive(),
   text: messageText.min(1, "頼む文を書いてください"),
   fix_finding_ids: fixFindingIds,
+});
+
+/** タスク詳細のチャット開始・送信で渡すオプション（権限モードは含めない） */
+export const taskChatOptionsSchema = z
+  .object({
+    model: z.string().max(100).nullable(),
+    effort: z.enum(EFFORT_LEVELS).nullable(),
+    fast_mode: z.boolean(),
+  })
+  .partial()
+  .default({}) satisfies z.ZodType<TaskChatOptionsPatch>;
+
+/** 既存チャットへレビュー依頼を送る入力 */
+export const reviewTaskChatSchema = z.object({
+  chat_id: z.number().int().positive(),
+  text: messageText.min(1, "頼む文を書いてください"),
+  options: taskChatOptionsSchema.optional(),
 });

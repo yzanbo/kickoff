@@ -1,8 +1,8 @@
 // 1 つのチャットの出す箱（Outbox）の純粋な操作。コアの実行が持ち、変わるたびに丸ごと保存して画面に配る。型と純粋な関数のみ
 import { moveToSlot, normalizeStops, remapStops, removeStopOnce, type QueueSlot } from "./queueStops";
-import { isQueueAction, queueActionOf } from "./queueActions";
+import { isIndependentQueueRow, isQueueAction, queueActionOf } from "./queueActions";
 import type { MessageMarks } from "./chatEvent";
-import type { Attachment, ChatOptionsPatch, QueueAction, QueuedMessage } from "./types";
+import type { Attachment, ChatOptionsPatch, QueueAction, QueuedMessage, QueueGateMeta } from "./types";
 
 /**
  * 出す箱。now = 預かり（いまのやり取りが終わったら送信待ちより先に送る。圧縮後指示・移動の続きも。ChatLive の now）、
@@ -35,8 +35,8 @@ export function restoreOutbox(saved: Outbox): Outbox {
 }
 
 /** 新しい指示の行 */
-export function newMessage(env: OutboxEnv, text: string, options: ChatOptionsPatch, attachments: Attachment[], marks: MessageMarks = {}): QueuedMessage {
-  return { id: env.newId(), text, options, attachments, created_at: env.now, ...marks };
+export function newMessage(env: OutboxEnv, text: string, options: ChatOptionsPatch, attachments: Attachment[], marks: MessageMarks = {}, gate?: QueueGateMeta): QueuedMessage {
+  return { id: env.newId(), text, options, attachments, created_at: env.now, ...marks, ...(gate ? { gate } : {}) };
 }
 
 /** 指示の代わりに挟む行（文・添付・選択は空） */
@@ -134,6 +134,18 @@ export function reserve(box: Outbox, action: QueueAction, env: OutboxEnv): Outbo
 }
 
 /**
+ * 既存の送信待ち行（レビュー依頼など）を、いまのやり取りが終わったらすぐ送るため先頭（1 件目の上の線より上）へ予約する。
+ * paused 中なら解除し、元の先頭行の前に線を追加して後続を止める（id がなければ null）
+ */
+export function reserveRow(box: Outbox, id: string): Outbox | null {
+  if (!box.later.some((m) => m.id === id)) return null;
+  if (box.later[0]?.id === id && !box.paused && box.stops[0] !== 0) return box;
+  let next = box;
+  if (box.paused) next = { ...box, paused: false, stops: box.stops[0] === 0 ? box.stops : normalizeStops([0, ...box.stops], box.later.length) };
+  return moveTo(next, [id], { at: 0, belowStop: false });
+}
+
+/**
  * 並べ替える（index は移したあとの位置。範囲の外は端に寄せる。なければ null）。線は動かしていない指示の側に残し、動かした指示だけが線を越える。
  * 1 つ上・下へ移すとき、すぐ隣が線なら、並びは変えずに線だけを越える（見た目の 1 行ぶん動かす）
  */
@@ -160,12 +172,12 @@ export function moveMany(box: Outbox, ids: string[], to: "top" | "bottom" | { be
 }
 
 /**
- * 1 つにまとめる（文は空行でつなぎ、添付は合わせ、選択は最後のもの。圧縮・消去の行はまとめずに残す）。ids を渡すとその指示だけを列の順にまとめ、
- * まとめた 1 件は選んだうちの先頭の位置に置く。まとめるものがなければ null
+ * 1 つにまとめる（文は空行でつなぎ、添付は合わせ、選択は最後のもの。圧縮・消去・ゲート付きの独立行はまとめずに残す）。
+ * ids を渡すとその指示だけを列の順にまとめ、まとめた 1 件は選んだうちの先頭の位置に置く。まとめるものがなければ null
  */
 export function mergeLater(box: Outbox, ids?: string[]): { box: Outbox; merged: QueuedMessage } | null {
   const list = box.later;
-  const picked = (ids ? list.filter((m) => ids.includes(m.id)) : list).filter((m) => !isQueueAction(m));
+  const picked = (ids ? list.filter((m) => ids.includes(m.id)) : list).filter((m) => !isIndependentQueueRow(m));
   if (picked.length === 0) return null;
   const merged: QueuedMessage = {
     ...picked[picked.length - 1],

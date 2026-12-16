@@ -75,12 +75,17 @@ export function preparations(shell: RunShell, turnEnds: TurnEndTasks) {
   const startQueued = async (input: StartChatInput): Promise<Chat> => {
     const chat = await createQueuedChat(deps, input);
     try {
-      input.beforeRun?.(chat);
+      input.beforeRun?.(chat, { queued: true });
     } catch (e) {
       recordEvent(store, runs.get(chat.id), { type: "notice", message: `始める前の準備ができませんでした（${errorMessage(e)}）` });
     }
     // 信頼を見直さずに入れる（見直すのは送るとき 1 回にし、作ったときと答えが変わっても順が崩れないように）
-    shell.dispatch(chat.id, { type: "send", when: "later", hold: true, message: { text: input.prompt, options: {}, attachments: input.attachments ?? [], marks: {} } });
+    shell.dispatch(chat.id, {
+      type: "send",
+      when: "later",
+      hold: true,
+      message: { text: input.prompt, options: {}, attachments: input.attachments ?? [], marks: {}, ...(input.gate ? { gate: input.gate } : {}) },
+    });
     const { prepareSession } = input;
     if (!prepareSession) {
       shell.dispatch(chat.id, { type: "send_next" });
@@ -160,7 +165,7 @@ export function preparations(shell: RunShell, turnEnds: TurnEndTasks) {
       const item = { chatId: chat.id, prompt, promptId: messageUuid, ...imagesOf(images) };
       // 作ったチャットはもう一覧に出ているので、上の機能の準備が失敗しても止めずに動かす（何ができなかったかは会話に残す）
       try {
-        input.beforeRun?.(chat);
+        input.beforeRun?.(chat, { queued: false });
       } catch (e) {
         recordEvent(store, runs.get(chat.id), { type: "notice", message: `始める前の準備ができませんでした（${errorMessage(e)}）。そのまま始めます` });
       }

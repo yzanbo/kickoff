@@ -2,6 +2,7 @@
 import type { CoreFeature } from "@/foundation/core/feature";
 import type { Kernel } from "@/foundation/core/kernel";
 import type { TimerHandle } from "@/foundation/core/clock";
+import { forgetWorktrees } from "@/foundation/core/workplace/worktrees";
 import type { Project } from "@shared/projects/types";
 import { isUnder } from "@shared/foundation/path";
 import { chatName } from "@shared/chat/types";
@@ -23,6 +24,7 @@ import { createTaskStart } from "./start";
 import { createTaskImports } from "./imports";
 import { importChatsOf } from "./pending";
 import { taskRoutes } from "./routes";
+import { createTaskReviewGate } from "./reviewGate";
 import { createTaskAiViews } from "./aiView";
 import { createTaskTurnParts } from "./turnParts";
 import { taskAiItems } from "./paletteItems";
@@ -30,8 +32,10 @@ import { taskToolGroup } from "./tools";
 import { createTurnNotes } from "./turnNotes";
 import { createTaskWorkplaceResolver } from "./workplace";
 
-/** ほかの機能に出す API（いまはない。上の機能（sidebar・board）は画面の取り決めでタスクを読む） */
-export type TasksApi = Record<string, never>;
+/** ほかの機能（assemble 経由の worktrees 削除連携）に出す API */
+export interface TasksApi {
+  onWorktreeRemoved(projectId: number): void;
+}
 
 export interface TasksDeps {
   /** パスの :projectId の引き当てと、ノートの知らせのプロジェクトを引く */
@@ -40,8 +44,8 @@ export interface TasksDeps {
   ai: Pick<AiApi, "providers">;
   /** ノートのフォルダ（タスクの置き場はその「タスク/」）と、その中のものの操作・作る・移動とゴミ箱への追従・AI に読ませない場所・見つからないノートの探し直し */
   notes: Pick<NotesApi, "dirOf" | "files" | "onCreated" | "onMoved" | "onMovedAcross" | "onTrashed" | "hiddenDirs" | "addRelocator" | "addTransferGuard">;
-  /** チャットを読む・知らせ直す・アーカイブする店と、新しいチャットを作って送る関数・チャットに添えるタスク・送るたびの指示の登録先 */
-  chat: Pick<ChatApi, "store" | "runner" | "startNewChat" | "provideTaskOf" | "provideTaskLinker" | "addTurnContributor" | "onForget">;
+  /** チャットを読む・知らせ直す・アーカイブする店と、新しいチャットを作って送る関数・チャットに添えるタスク・送るたびの指示の登録先・送信直前照合ゲート登録先 */
+  chat: Pick<ChatApi, "store" | "runner" | "startNewChat" | "provideTaskOf" | "provideTaskLinker" | "registerQueueGate" | "addTurnContributor" | "onForget">;
   /** チャットをほかのプロジェクトへ移したとき（タスクとのつながりを外す） */
   workplaceMove: Pick<WorkplaceMoveApi, "onProjectMoved">;
   /** 作業の終わりの通知に添える行の登録先（AI がレビュー待ち・確認待ちへ移したタスク） */
@@ -109,7 +113,9 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     projectName: (id) => projectOf(id)?.name ?? null,
   });
   const proposals = createTaskProposals(service, edits, { relinkChat: chats.relinkChat, relinkApplies: chats.relinkApplies, archiveChats: chats.archiveChats });
-  // 1 件の画面のボタンで頼む（頼み方・新しいチャットで始める）
+  const reviewGate = createTaskReviewGate({ projectOf, service, chats, workplace, edits });
+  deps.chat.registerQueueGate(reviewGate.gate);
+  // 1 件の画面のボタンで頼む（頼み方・新しいチャットで始める・既存チャットへレビュー依頼）
   const start = createTaskStart({
     db: k.db,
     log: k.log,
@@ -119,7 +125,13 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     edits,
     startChat: deps.chat.startNewChat,
     chatOf: (chatId) => store.chats.get(chatId),
-    sendChat: (chatId, text) => runner.message(chatId, { text, options: {}, attachments: [], when: "later" }),
+    sendChat: (chatId, text, extra) =>
+      runner.message(
+        chatId,
+        { text, options: extra?.options ?? {}, attachments: [], when: "later" },
+        { ...(extra?.gate ? { gate: extra.gate } : {}), ...(extra?.queueBehindExisting ? { queueBehindExisting: true } : {}) },
+      ),
+    verifyReview: (project, number, chat) => reviewGate.verify(project, number, chat),
     providers: deps.ai.providers,
     visible: (project) => views.visible(project),
   });
@@ -182,9 +194,23 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
       }, RESYNC_MS),
     );
   });
+  // タスク・チャット・ワークツリーの状態が変わったら、保留中の送信直前ゲートを再照合する
+  const stopGateWatch = k.bus.subscribe((event) => {
+    if (event.type === "tasks" || event.type === "worktrees_changed") {
+      void runner.recheckQueueGates({ projectId: event.project_id });
+    } else if (event.type === "chat") {
+      void runner.recheckQueueGates({ chatId: event.chat.id });
+    }
+  });
   return {
     name: "tasks",
-    api: {},
+    api: {
+      onWorktreeRemoved: (projectId: number) => {
+        const project = projectOf(projectId);
+        if (project) forgetWorktrees(project.repo_path);
+        void runner.recheckQueueGates({ projectId });
+      },
+    },
     routes: [taskRoutes({ projectParam: deps.projects.param, service, structure, edits, proposals, chats, start, imports })],
     aiTools: [taskToolGroup({ store, service, structure, edits, proposals, chats, views, turnNotes })],
     // 前の呼び名の置き場（タスク/受け箱/）は、タスクの画面を開く前でもノートの一覧で新しい名前に見えるよう、起動したら引き継ぐ（読み直しも同じ引き継ぎを待つ）
@@ -193,6 +219,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     },
     stop: () => {
       stopFollowing();
+      stopGateWatch();
       for (const t of timers.values()) k.clock.clearTimeout(t);
       timers.clear();
     },

@@ -2,7 +2,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { HandoffState } from "@shared/chat/chatLive";
 import type { ChatTask } from "@shared/chat/chatTask";
-import type { Attachment, Chat, FileAttachment } from "@shared/chat/types";
+import type { Attachment, Chat, FileAttachment, QueuedMessage } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import type { ProviderId } from "@shared/settings/types";
 import type { ProjectMcpRef } from "@/features/ai/core/index";
@@ -109,4 +109,17 @@ export type ChatTaskOf = (chat: Chat) => ChatTask | null;
 export interface ChatTaskLinker {
   check(project: Project, number: number): void;
   link(project: Project, number: number, chatId: number): void;
+}
+
+/** 送信待ち行の送信直前照合結果（ok: false の reason は先頭保留の表示・409 拒否理由になる） */
+export type QueueGateCheck = { ok: true } | { ok: false; reason: string };
+
+/**
+ * 送信待ち行の送信直前チェックと送信直前フック（tasks が chat.api.registerQueueGate で登録する）。
+ * startTurn が準備前に check を呼び、不整合なら先頭保留に戻す。送信直前に onStart を呼ぶ
+ */
+export interface ChatQueueGate {
+  readonly kind: string;
+  check(chat: Chat, item: QueuedMessage): Promise<QueueGateCheck>;
+  onStart?(chat: Chat, item: QueuedMessage): Promise<void> | void;
 }

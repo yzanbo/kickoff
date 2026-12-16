@@ -62,3 +62,20 @@ test("送信待ちの命令: 並べ替え・線・止めておく・まとめる
   assert.deepEqual(applied(b, { op: "clear" }), { ...EMPTY_OUTBOX, now: b.now });
   assert.equal(applied(EMPTY_OUTBOX, { op: "clear" }), EMPTY_OUTBOX);
 });
+
+test("送信待ちの命令: ゲート付き行は通常指示の編集はできるが merge 結合対象には入らない", () => {
+  const gated = { ...row("g", "レビュー依頼"), gate: { kind: "task_review", label: "タスク 0001 レビュー", payload: { project_id: 1, task_number: 1 } } };
+  const b = [row("a"), gated, row("b")].reduce(addLater, EMPTY_OUTBOX);
+  // 書き直しは通り、gate を保つ
+  const edited = applied(b, { op: "edit", id: "g", text: " 再レビュー依頼 " });
+  assert.deepEqual(edited.later[1]?.text, "再レビュー依頼");
+  assert.deepEqual(edited.later[1]?.gate, gated.gate);
+  // 通常 1 件＋ゲート 1 件は通常指示が 2 件未満なので拒否
+  assert.equal(rejected(b, { op: "merge", ids: ["a", "g"] })?.reject, 400);
+  // 通常 2 件＋ゲート 1 件の同時選択なら通常だけまとまり、ゲート行は独立で残る
+  const merged = applied(b, { op: "merge", ids: ["a", "g", "b"] });
+  assert.deepEqual(
+    merged.later.map((m) => [m.id, m.text, Boolean(m.gate)]),
+    [["a", "a\n\nb", false], ["g", "レビュー依頼", true]],
+  );
+});

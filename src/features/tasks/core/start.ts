@@ -6,14 +6,14 @@ import type { DatabaseSync } from "node:sqlite";
 import type { BusEvent } from "@shared/foundation/contract";
 import { TASK_STATE_LABELS } from "@shared/chat/chatTask";
 import type { SendResult } from "@shared/chat/send";
-import type { Chat } from "@shared/chat/types";
+import type { Chat, QueueGateMeta } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import type { ProviderId } from "@shared/settings/types";
 import { aiTaskBranch } from "@shared/tasks/branches";
 import { reviewFileNumber, taskNameOf } from "@shared/tasks/names";
 import { startMoveOf } from "@shared/tasks/flow";
 import { promptKindOf, taskPromptsOf, type TaskPrompt, type TaskPromptKind } from "@shared/tasks/prompts";
-import type { FixTaskChatBody, FixTaskChatResult, NewTaskChatBody, NewTaskChatResult, TaskBranchNameResult } from "@shared/tasks/types";
+import type { FixTaskChatBody, FixTaskChatResult, NewTaskChatBody, NewTaskChatResult, ReviewTaskChatBody, ReviewTaskChatResult, TaskBranchNameResult, TaskChatOptionsPatch } from "@shared/tasks/types";
 import { workplaceOfChat } from "@shared/tasks/workplace";
 import { asInvalid, Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import type { Log } from "@/foundation/core/kernel";
@@ -22,6 +22,7 @@ import type { StartNewChat } from "@/features/chat/core/index";
 import type { TaskChats } from "./chats";
 import { createTaskPromptStore } from "./db/prompts";
 import type { TaskEdits } from "./edits";
+import { taskReviewGateMeta } from "./reviewGate";
 import type { TaskService } from "./service";
 
 export interface TaskStartDeps {
@@ -35,8 +36,10 @@ export interface TaskStartDeps {
   startChat: StartNewChat;
   /** チャットを引く */
   chatOf(chatId: number): Chat | undefined;
-  /** 既存チャットへ依頼を送る（作業中なら送信待ちへ） */
-  sendChat(chatId: number, text: string): Promise<SendResult>;
+  /** 既存チャットへ依頼を送る（作業中なら送信待ちへ。レビュー依頼はゲート情報と待ち行列維持フラグを渡す） */
+  sendChat(chatId: number, text: string, opts?: { options?: TaskChatOptionsPatch; gate?: QueueGateMeta; queueBehindExisting?: boolean }): Promise<SendResult>;
+  /** 既存チャットへのレビュー投入前照合（reviewGate.verify） */
+  verifyReview(project: Project, number: number, chat: Chat): Promise<{ ok: true } | { ok: false; reason: string }>;
   /** AI ごとのプロバイダー（ブランチの名前の案を 1 回だけ聞く） */
   providers: Record<ProviderId, AgentProvider>;
   /** タスクの置き場を AI に見せてよいか（AI に見せないノートの中なら、.md を案の元にしない） */
@@ -85,6 +88,7 @@ export function createTaskStart(d: TaskStartDeps) {
       const task = d.service.require(project, number);
       const startingFix = task.state === "confirming" && body.fix_finding_ids !== undefined;
       if (!startingFix && promptKindOf(task.state) === null) throw new Conflict(`${TASK_STATE_LABELS[task.state]}のタスクには頼めません`);
+      const reviewMeta = task.state === "review_waiting" || task.state === "reviewing" ? taskReviewGateMeta(project.id, number) : undefined;
       const fixStart = startingFix ? d.edits.startFix(project, number, body.fix_finding_ids ?? [], "user") : null;
       const moving: Promise<unknown>[] = [];
       let chat;
@@ -93,8 +97,11 @@ export function createTaskStart(d: TaskStartDeps) {
           prompt: body.text,
           newWorktreeBranch: body.new_worktree_branch,
           worktreePath: body.worktree_path,
-          beforeRun: (made) => {
+          ...(reviewMeta ? { gate: reviewMeta } : {}),
+          beforeRun: (made, meta) => {
             d.chats.link(project, number, made.id, "user", false);
+            // 信頼確認等で送信待ちに入ったレビュー依頼は、実際に startTurn が動き出す onStart まで状態遷移を待つ
+            if (meta.queued && reviewMeta) return;
             // ワークツリーを作っている間に状態が変わっていることがあるので、読み直してから
             const current = d.service.require(project, number);
             const workplace = workplaceOfChat(made);
@@ -145,6 +152,21 @@ export function createTaskStart(d: TaskStartDeps) {
         await d.edits.rollbackFixStart(project, number, started.prevChangedAt, started.eventIds, started.prevImplWorkplace).catch(() => undefined);
         throw err;
       }
+    },
+
+    /** 既存チャットへレビュー依頼を送る（投入時照合のうえ、空きなら即時・待ち行列や作業中なら末尾へ積んで送信時に状態遷移する） */
+    async reviewInChat(project: Project, number: number, body: ReviewTaskChatBody): Promise<ReviewTaskChatResult> {
+      d.service.require(project, number);
+      const target = d.chatOf(body.chat_id);
+      if (!target) throw new NotFound("チャットが見つかりません");
+      const check = await d.verifyReview(project, number, target);
+      if (!check.ok) throw new Conflict(check.reason);
+      const sent = await d.sendChat(target.id, body.text, {
+        ...(body.options ? { options: body.options } : {}),
+        gate: taskReviewGateMeta(project.id, number),
+        queueBehindExisting: true,
+      });
+      return { result: sent.result, chat: sent.chat, detail: await d.service.detail(project, number) };
     },
     /**
      * 新しいワークツリーのブランチの名前の案（task/0095-<英語の短い名前>）。チャットの名前を付けるのと同じく軽い AI に 1 回だけ聞く
