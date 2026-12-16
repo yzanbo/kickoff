@@ -13,6 +13,7 @@
 | `core/prWatch.ts` | PR の見張り `WorktreePrWatch`（CI の失敗も見る） |
 | `core/palette.ts`・`seen.ts`・`routes/palette.ts` | ⌘K: 最後に読んだもの（`SeenItems`）・検索・番号で引く・CI の実行の頁 |
 | `core/paletteItems.ts` | palette の `open_tool_view` が指す PR・Issue・CI の実行（番号・URL で引く） |
+| `core/itemLookup.ts` | ほかの機能がリポジトリと番号で PR・Issue の要約を引く（`GitHubApi.lookupItems`。連携先の外も。プロジェクトのアカウントで、ホストごとに 1 回。失敗は投げず、覚えない） |
 | `ui/` | 画面（地図は `ui/AGENTS.md`） |
 
 ## 決まり
@@ -25,8 +26,9 @@
 ## 落とし穴
 
 - `gh api` の文字の変数は `-f`、数は `-F`（`-F` は `@` 始まりをファイルと読む）。REST の書き込みの本文は一時ファイルから（`send`）。304 は終わり値 1 なので状態の行で見分ける。
+- まとめた GraphQL は 1 件がないだけで gh が終わり値 1 になる。答えた分は `GitHubPartialAnswer` の `data`（ない所は null）で読む。
 - GitHub の項目・`ci_watch`・アーカイブを変えたら `prWatch.checkProject` で聞き直す。
 - 実行中の CI があれば `CI_PENDING_REFRESH_MS` ごと、`ci_failed` でも取り直す。失敗の知らせは `notifications/AGENTS.md`。
 - PR の状態の名前は `PR_STATE_LABELS`（gh の大文字は `prStateOf`）、issue・PR の状態の名前と色の種類は `@shared/github/itemState` の `githubItemStateOf`（印の形だけ `GitHubStateIcon`）、チェックの状態は `CiState` 1 つ（画面で文字列を分類しない）。
 - ⌘K の番号だけの検索（`#12`）は、検索に出なければ番号で引いて先頭に足す（どちらかの種類を覚えていれば聞かない）。
-- テスト: `setup()` の `ghFake`（`routes.github`・`routes.githubMine`・`routes.ci`・`routes.palette`）・`seen`・`ciView`・`allGitHubModel`。
+- テスト: `setup()` の `ghFake`（`routes.github`・`routes.githubMine`・`routes.ci`・`routes.palette`）・`seen`・`ciView`・`allGitHubModel`・`itemLookup`（偽の `GitHubApi`）。

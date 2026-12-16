@@ -84,6 +84,25 @@ export interface GitHubItem {
   base_ref: string | null;
 }
 
+/** リポジトリと番号で指す PR・Issue（タスクの GitHub 紐づけ。連携先でないリポジトリも指せる。repo は「持ち主/名前」） */
+export interface GitHubNumberRef {
+  host: string;
+  repo: string;
+  number: number;
+}
+
+/** 番号で引いた PR・Issue の要約（タスクの「GitHub」欄の行と、AI に渡すタスクの文。ブランチは PR だけ） */
+export interface GitHubItemSummary extends Pick<GitHubItem, "kind" | "number" | "title" | "state" | "state_reason" | "url" | "is_draft" | "head_ref" | "base_ref"> {
+  /** PR の元のリポジトリの持ち主（フォークの PR なら、引いたリポジトリの持ち主と違う。issue と、元のリポジトリが消された PR は null） */
+  head_owner: string | null;
+}
+
+/**
+ * 番号で引いた結果。found = 取れた・missing = GitHub は答えたが、ない（このアカウントでは見られないものも同じ）・
+ * failed = GitHub に聞けなかった（つながらない・ログインしていない・使用量の上限など。reason は分かる文）
+ */
+export type GitHubItemLookup = { status: "found"; item: GitHubItemSummary } | { status: "missing" } | { status: "failed"; reason: string };
+
 /** 一覧の 1 回分（cursor は続きを読む印。なければ終わり） */
 export interface GitHubItemPage {
   items: GitHubItem[];

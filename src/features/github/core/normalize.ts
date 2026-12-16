@@ -1,5 +1,5 @@
 // GitHub の GraphQL・REST の答えを、GitHub の画面の API の形（@shared/github/types の GitHub…）にする（どれも純粋な関数）
-import type { GitHubCheck, GitHubItem, GitHubItemState, GitHubLabel, GitHubLinkedPull, GitHubMergeMethod, GitHubMergeState, GitHubPullFile, GitHubReviewDecision, GitHubReviewThread, GitHubTimelineEntry, GitHubUser, GitHubViewerAbilities } from "@shared/github/types";
+import type { GitHubCheck, GitHubItem, GitHubItemState, GitHubItemSummary, GitHubLabel, GitHubLinkedPull, GitHubMergeMethod, GitHubMergeState, GitHubPullFile, GitHubReviewDecision, GitHubReviewThread, GitHubTimelineEntry, GitHubUser, GitHubViewerAbilities } from "@shared/github/types";
 import { checkDetail, ciStateOf, commitStatusState, rollupStateOf } from "@shared/github/checks";
 import { GITHUB_MERGE_STATES } from "@shared/github/types";
 
@@ -41,6 +41,26 @@ export function toItem(raw: Raw): GitHubItem | null {
     checks: pr ? rollupStateOf(nodes(raw.commits)[0]?.commit?.statusCheckRollup?.state) : null,
     head_ref: pr && typeof raw.headRefName === "string" ? raw.headRefName : null,
     base_ref: pr && typeof raw.baseRefName === "string" ? raw.baseRefName : null,
+  };
+}
+
+/** 番号で引いた要約（queries.ts の itemSummaryQuery の 1 件。Issue / PullRequest のどちらでもない・番号のないもの・ないもの（null）は null） */
+export function toItemSummary(raw: Raw): GitHubItemSummary | null {
+  if (!raw || typeof raw.number !== "number" || (raw.__typename !== "Issue" && raw.__typename !== "PullRequest")) return null;
+  const pr = raw.__typename === "PullRequest";
+  const reason = lower(raw.stateReason);
+  const text = (v: unknown) => (pr && typeof v === "string" ? v : null);
+  return {
+    kind: pr ? "pr" : "issue",
+    number: raw.number,
+    title: String(raw.title ?? ""),
+    state: (lower(raw.state) ?? "open") as GitHubItemState,
+    state_reason: reason === "reopened" ? null : reason,
+    url: String(raw.url ?? ""),
+    is_draft: pr && raw.isDraft === true,
+    head_ref: text(raw.headRefName),
+    base_ref: text(raw.baseRefName),
+    head_owner: text(raw.headRepositoryOwner?.login),
   };
 }
 

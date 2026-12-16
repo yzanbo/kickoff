@@ -20,13 +20,16 @@ export class CommandError extends Error {
   /** 終了コード（数）、または起動できなかった理由（"ENOENT" など） */
   readonly code: number | string | null;
   readonly stderr: string;
+  /** 失敗するまでに出した標準出力（gh api は一部だけ答えたときも終了コード 1 で、答えの本文を出す。なければ空） */
+  readonly stdout: string;
 
   constructor(cause: unknown) {
     const stderr = stderrOf(cause);
     super(stderr || errorMessage(cause), { cause });
-    const code = (cause as { code?: unknown } | null)?.code;
+    const { code, stdout } = (cause ?? {}) as { code?: unknown; stdout?: unknown };
     this.code = typeof code === "number" || typeof code === "string" ? code : null;
     this.stderr = stderr;
+    this.stdout = typeof stdout === "string" ? stdout : "";
   }
 }
 
