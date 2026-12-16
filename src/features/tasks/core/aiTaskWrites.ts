@@ -15,6 +15,7 @@ import type { AiTurn } from "@/foundation/core/aiTools/tool";
 import { approveTaskWrite, need, OTHER_PROJECT_LINK, otherProjectName, taskRef, toolTarget, type TaskToolDeps } from "./aiTaskBase";
 import { runCandidateTool, type CandidateToolInput } from "./aiTaskCandidates";
 import { runFindingTool } from "./aiTaskFindings";
+import { runGitHubLinkTool } from "./aiTaskGitHub";
 import { runTaskStateTool } from "./aiTaskState";
 import { proposalText } from "./aiText";
 import type { TaskRow } from "./db/tasks";
@@ -37,6 +38,8 @@ type EditTaskInput = {
   ref_project?: ProjectRef;
   memo?: string;
   ref_id?: number;
+  url?: string;
+  github_link_id?: number;
   name?: string;
   reason?: string;
   state?: TaskState;
@@ -97,7 +100,7 @@ export function createTaskWrites(d: TaskToolDeps) {
       return made + (await linkCreated(self, project, row));
     },
 
-    /** タスクを変える（ステップ・参考資料・名前・取消の理由・状態を移す） */
+    /** タスクを変える（ステップ・レビュー指摘・参考資料・GitHub の紐づけ・名前・取消の理由・状態を移す） */
     async edit(input: EditTaskInput, turn: Turn): Promise<string> {
       const { self, project } = toolTarget(d, turn, input.project);
       const row = d.service.require(project, input.number);
@@ -162,6 +165,9 @@ export function createTaskWrites(d: TaskToolDeps) {
           await d.edits.refs.remove(project, row.number, refId, "ai");
           return `${label}の参考資料 ID ${refId} を外しました。`;
         }
+        case "add_github":
+        case "remove_github":
+          return runGitHubLinkTool(d, project, row, label, { kind: input.kind, url: input.url, github_link_id: input.github_link_id }, approve);
         case "rename": {
           const name = need(input.name, "name", input.kind);
           await approve(`名前を「${name}」に変える`);

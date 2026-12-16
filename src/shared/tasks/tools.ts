@@ -24,7 +24,8 @@ const FOLDER_EDIT_KINDS: readonly unknown[] = ["add_folder", "rename_folder", "t
 
 /**
  * タスクの変え方（edit_task の kind。どれもいまの回のステップだけ。実行のリストの edit_step・remove_step は確定する前だけで、レビューのリストはいつでも。
- * write_review_steps はいまの回のレビューのリストを丸ごと書き直す。state は聞かずに移せる先へ状態を移す（flow.ts の aiCanMove））
+ * write_review_steps はいまの回のレビューのリストを丸ごと書き直す。add_github・remove_github は GitHub の PR・Issue の紐づけ。
+ * state は聞かずに移せる先へ状態を移す（flow.ts の aiCanMove））
  */
 export const TASK_EDIT_KINDS = [
   "add_step",
@@ -35,6 +36,8 @@ export const TASK_EDIT_KINDS = [
   "update_finding",
   "add_ref",
   "remove_ref",
+  "add_github",
+  "remove_github",
   "rename",
   "cancel_reason",
   "state",
@@ -49,6 +52,8 @@ const TASK_EDIT_KIND_LABELS: Record<TaskEditKind, string> = {
   update_finding: "レビュー指摘を更新する",
   add_ref: "参考資料を足す",
   remove_ref: "参考資料を外す",
+  add_github: "GitHub の PR・Issue を紐づける",
+  remove_github: "GitHub の紐づけを外す",
   rename: "名前を変える",
   cancel_reason: "取消の理由を直す",
   state: "状態を移す",

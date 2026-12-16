@@ -3,6 +3,7 @@
 // - 同じ紐づけを聞いている間は、新しく聞かずにその答えを待つ（重なった問い合わせは 1 回）
 // - 待つのは waitMs まで（送るたびは 2 秒・read_task と詳細画面は 10 秒）。間に合わなければ最後に確認したものを返し、答えは裏で覚える
 // - 聞けなかった（failed）アカウント・ホストは、5 分は待たない（最後に確認したものを返す）。その間も裏で聞き直すのは 1 分に 1 回までで、聞けたら待つ形に戻す
+// - AI が「#45」とだけ渡した紐づけは、連携先のリポジトリで番号を引いて PR か Issue かを決める（resolveNumber。AI の gh が見るリポジトリは連携先とずれうるため）
 import type { GitHubItemLookup, GitHubItemSummary, GitHubNumberRef } from "@shared/github/types";
 import type { Project } from "@shared/projects/types";
 import type { TaskGitHubLink, TaskGitHubLinkState } from "@shared/tasks/githubLinks";
@@ -45,12 +46,20 @@ export interface TaskGitHubStatesApi {
   read(project: Project, links: readonly TaskGitHubLink[], waitMs: number): Promise<TaskGitHubLinkState[]>;
   /** プロジェクトの連携先（GitHub をつないでいなければ null） */
   linkedRepo(project: Project): Promise<{ host: string; repo: string } | null>;
+  /**
+   * 連携先のリポジトリの番号の PR・Issue（waitMs まで待つ。答えは覚える）。連携先がない・ない・見られない・聞けない・間に合わないときは、
+   * URL で渡し直すよう添えた理由の文で投げる
+   */
+  resolveNumber(project: Project, number: number, waitMs: number): Promise<GitHubItemSummary>;
   /** GitHub に聞く関数をつなぐ */
   provide(source: TaskGitHubSource): void;
 }
 
+/** 聞くもの 1 件（紐づけか、番号だけで渡された連携先の番号） */
+type NumberRef = Pick<TaskGitHubLink, "host" | "repo" | "number">;
+
 const hostKeyOf = (account: string | null, host: string) => `${account ?? ""}\n${host.toLowerCase()}`;
-const keyOf = (account: string | null, link: Pick<TaskGitHubLink, "host" | "repo" | "number">) => `${hostKeyOf(account, link.host)}\n${link.repo.toLowerCase()}\n${link.number}`;
+const keyOf = (account: string | null, ref: NumberRef) => `${hostKeyOf(account, ref.host)}\n${ref.repo.toLowerCase()}\n${ref.number}`;
 
 export function createTaskGitHubStates(clock: Clock): TaskGitHubStatesApi {
   let source: TaskGitHubSource | null = null;
@@ -70,7 +79,7 @@ export function createTaskGitHubStates(clock: Clock): TaskGitHubStatesApi {
   };
 
   /** 答えを覚える（ホストの全部が聞けなければ、そのアカウント・ホストを待たない側へ。1 つでも答えがあれば戻す） */
-  const remember = (account: string | null, links: readonly TaskGitHubLink[], results: readonly GitHubItemLookup[]) => {
+  const remember = (account: string | null, links: readonly NumberRef[], results: readonly GitHubItemLookup[]) => {
     const now = clock.now();
     const failedHosts = new Set<string>();
     const answeredHosts = new Set<string>();
@@ -92,7 +101,7 @@ export function createTaskGitHubStates(clock: Clock): TaskGitHubStatesApi {
   };
 
   /** links を 1 回で聞き、終わるまでキーごとに聞いている途中にする */
-  const ask = (from: TaskGitHubSource, project: Project, account: string | null, links: readonly TaskGitHubLink[]) => {
+  const ask = (from: TaskGitHubSource, project: Project, account: string | null, links: readonly NumberRef[]) => {
     const keys = links.map((l) => keyOf(account, l));
     const refs = links.map(({ host, repo, number }) => ({ host, repo, number }));
     // async の中で呼ぶので、聞く関数そのものの失敗も外に出さない（lookupItems は失敗を投げない決まり）
@@ -150,6 +159,29 @@ export function createTaskGitHubStates(clock: Clock): TaskGitHubStatesApi {
       return links.map((l) => stateOf(l, account, since));
     },
     linkedRepo: (project) => (source ? source.linkedRepo(project).catch(() => null) : Promise.resolve(null)),
+    async resolveNumber(project, number, waitMs) {
+      const from = source;
+      const retry = "PR・Issue の URL を渡してください";
+      if (!from) throw new Error(`${NO_SOURCE}。${retry}`);
+      const linked = await from.linkedRepo(project).catch(() => null);
+      if (!linked) throw new Error(`このプロジェクトには GitHub の連携先がないので、番号だけでは紐づけられません。${retry}`);
+      const ref = { host: linked.host, repo: linked.repo, number };
+      const what = `連携先 ${linked.repo} の #${number}`;
+      const account = project.github_account ?? null;
+      const key = keyOf(account, ref);
+      const since = clock.now();
+      // 頼まれて引くので、待たない間のホストでも聞く（聞いている途中なら、その答えを待つ）
+      if (!inflight.has(key)) ask(from, project, account, [ref]);
+      const asking = inflight.get(key);
+      if (asking) await waitAtMost(asking, waitMs);
+      const { answer, failure } = kept.get(key) ?? {};
+      if (answer && answer.at >= since) {
+        if (answer.item) return answer.item;
+        throw new Error(`${what} は GitHub で見つからないか、このアカウントでは見られません（ほかのリポジトリなら URL で渡してください）`);
+      }
+      if (!inflight.has(key) && failure) throw new Error(`${what} を GitHub に聞けませんでした（${failure}）。${retry}`);
+      throw new Error(`${what} について、GitHub の答えが ${waitMs / 1000} 秒ありませんでした。${retry}`);
+    },
     provide(next) {
       source = next;
     },

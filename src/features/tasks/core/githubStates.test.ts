@@ -7,7 +7,7 @@ import type { GitHubItemLookup, GitHubNumberRef } from "@shared/github/types";
 import { makeProject } from "@shared/projects/testing";
 import { makeTaskGitHubLink } from "@shared/tasks/testing";
 import { manualClock } from "@/foundation/core/testing/manualClock";
-import { createTaskGitHubStates, GITHUB_WAIT_SEND_MS, TASK_GITHUB_MISSING, TASK_GITHUB_PENDING } from "./githubStates";
+import { createTaskGitHubStates, GITHUB_WAIT_READ_MS, GITHUB_WAIT_SEND_MS, TASK_GITHUB_MISSING, TASK_GITHUB_PENDING } from "./githubStates";
 
 function setupStates() {
   const clock = manualClock();
@@ -158,4 +158,42 @@ test("紐づけがなければ聞かない。GitHub をつないでいなけれ�
   });
   assert.deepEqual(await broken.read(project, [pr1], GITHUB_WAIT_SEND_MS), [{ id: 1, item: null, problem: TASK_GITHUB_PENDING }]);
   assert.equal(await broken.linkedRepo(project), null);
+});
+
+test("resolveNumber: 連携先のリポジトリで番号を引いて要約を返す。ない・聞けない・間に合わないときは URL を頼む理由で投げる", async () => {
+  const { clock, loader, states, answer } = setupStates();
+  const r1 = states.resolveNumber(project, 7, GITHUB_WAIT_READ_MS);
+  await settle();
+  assert.deepEqual(
+    loader.calls.map((c) => c.query),
+    [{ account: "work", refs: [{ host: "github.com", repo: "owner/repo", number: 7 }] }],
+  );
+  answer(0, [found(7, { kind: "issue" })]);
+  assert.deepEqual(await r1, makeGitHubItemSummary(7, { kind: "issue" }));
+
+  const r2 = states.resolveNumber(project, 8, GITHUB_WAIT_READ_MS);
+  await settle();
+  answer(1, [{ status: "missing" }]);
+  await assert.rejects(r2, { message: "連携先 owner/repo の #8 は GitHub で見つからないか、このアカウントでは見られません（ほかのリポジトリなら URL で渡してください）" });
+
+  const r3 = states.resolveNumber(project, 9, GITHUB_WAIT_READ_MS);
+  await settle();
+  answer(2, [{ status: "failed", reason: offline }]);
+  await assert.rejects(r3, { message: `連携先 owner/repo の #9 を GitHub に聞けませんでした（${offline}）。PR・Issue の URL を渡してください` });
+
+  // 聞けなかったホストでも、頼まれた番号は聞く（待つのは waitMs まで）
+  const r4 = states.resolveNumber(project, 10, GITHUB_WAIT_READ_MS);
+  await settle();
+  assert.equal(loader.calls.length, 4);
+  await clock.advance(GITHUB_WAIT_READ_MS);
+  await assert.rejects(r4, { message: "連携先 owner/repo の #10 について、GitHub の答えが 10 秒ありませんでした。PR・Issue の URL を渡してください" });
+});
+
+test("resolveNumber: 連携先がない・GitHub をつないでいなければ、聞かずに URL を頼む理由で投げる", async () => {
+  const noLink = createTaskGitHubStates(manualClock());
+  const loader = fakeLoader<GitHubNumberRef[], GitHubItemLookup[]>();
+  noLink.provide({ lookupItems: (_p, refs) => loader.load([...refs]), linkedRepo: async () => null });
+  await assert.rejects(noLink.resolveNumber(project, 1, GITHUB_WAIT_READ_MS), { message: "このプロジェクトには GitHub の連携先がないので、番号だけでは紐づけられません。PR・Issue の URL を渡してください" });
+  assert.equal(loader.calls.length, 0);
+  await assert.rejects(createTaskGitHubStates(manualClock()).resolveNumber(project, 1, GITHUB_WAIT_READ_MS), { message: "GitHub に聞けません。PR・Issue の URL を渡してください" });
 });

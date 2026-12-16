@@ -158,7 +158,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   // GitHub の紐づけの状態（GitHub に聞いた PR・Issue の要約。覚えはメモリだけ）
   const githubStates = createTaskGitHubStates(k.clock);
   // AI に渡すタスクの中身（指示に添える文脈と AI のツールで同じ）。AI に見せないノートの場所を指すものは渡さない
-  const views = createTaskAiViews({ service, notesDir: deps.notes.dirOf, hiddenDirs: deps.notes.hiddenDirs, chats: store.chats, projects: store.projects });
+  const views = createTaskAiViews({ service, notesDir: deps.notes.dirOf, hiddenDirs: deps.notes.hiddenDirs, chats: store.chats, projects: store.projects, github: githubStates });
   // AI の画面を開くツールに、「タスク」の画面の 1 件を番号で引くものを渡す
   deps.palette.addAiItems(taskAiItems({ service, views }));
   const turnParts = createTaskTurnParts({ service, chats, views, projectName: (id) => projectOf(id)?.name ?? null, log: k.log });
@@ -226,7 +226,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
       provideGitHub: (source) => githubStates.provide(source),
     },
     routes: [taskRoutes({ projectParam: deps.projects.param, service, structure, edits, proposals, chats, start, imports, githubStates })],
-    aiTools: [taskToolGroup({ store, service, structure, edits, proposals, chats, views, turnNotes })],
+    aiTools: [taskToolGroup({ store, service, structure, edits, proposals, chats, views, github: githubStates, turnNotes })],
     // 前の呼び名の置き場（タスク/受け箱/）は、タスクの画面を開く前でもノートの一覧で新しい名前に見えるよう、起動したら引き継ぐ（読み直しも同じ引き継ぎを待つ）
     start: () => {
       for (const project of deps.projects.store.list()) void service.carryOver(project);

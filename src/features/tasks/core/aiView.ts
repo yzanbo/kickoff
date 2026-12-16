@@ -13,6 +13,7 @@ import { readableProjects, type ChatStoreDeps } from "@/features/chat/core/index
 import type { AiTaskView } from "./aiText";
 import type { StoredProposal } from "./db/records";
 import type { TaskRow } from "./db/tasks";
+import type { TaskGitHubStatesApi } from "./githubStates";
 import { refMissing, refPathOf } from "./refPresence";
 import type { TaskService } from "./service";
 
@@ -26,6 +27,8 @@ export interface TaskAiViewDeps {
   chats: Pick<ChatStoreDeps["chats"], "get">;
   /** 参考資料のタスクのプロジェクトと、読み手のチャットが読めるプロジェクトを引く */
   projects: Pick<ChatStoreDeps["projects"], "get" | "list">;
+  /** GitHub の紐づけの状態を聞く（失敗は投げない） */
+  github: Pick<TaskGitHubStatesApi, "read">;
 }
 
 export type TaskAiViews = ReturnType<typeof createTaskAiViews>;
@@ -36,6 +39,8 @@ export interface TaskViewReads {
   dirs?: readonly string[];
   /** そのタスクの確かめ（records.proposals.ofTask） */
   proposals?: readonly StoredProposal[];
+  /** GitHub の紐づけの状態を待つ間（送るたびは 2 秒・read_task は 10 秒。省けば聞かない） */
+  githubWaitMs?: number;
 }
 
 /** AI に見せないノートの場所を指したときの理由（notes の notePathIn と同じ言い方） */
@@ -91,19 +96,25 @@ export function createTaskAiViews(d: TaskAiViewDeps) {
       const folder = s.folderPathOf(project, summary.folder);
       const readable = new Set(readableProjects(d.projects, reader).map((p) => p.id));
       const canRead = (projectId: number) => readable.has(projectId);
-      const refs = await Promise.all(
-        s.tasks.refs.list(current.id).map(async (ref) => {
-          const where = refWhere(project, ref, dirs, reader, canRead);
-          return where === null ? [] : [{ id: ref.id, where, memo: ref.memo, missing: await refMissing(basesOf(project), ref) }];
-        }),
-      );
+      const githubLinks = s.githubLinks.list(current.id);
+      // 参考資料の先を確かめる間に GitHub にも聞く（待つのは githubWaitMs まで）
+      const [refs, githubStates] = await Promise.all([
+        Promise.all(
+          s.tasks.refs.list(current.id).map(async (ref) => {
+            const where = refWhere(project, ref, dirs, reader, canRead);
+            return where === null ? [] : [{ id: ref.id, where, memo: ref.memo, missing: await refMissing(basesOf(project), ref) }];
+          }),
+        ),
+        known.githubWaitMs === undefined ? undefined : d.github.read(project, githubLinks, known.githubWaitMs),
+      ]);
       return {
         summary,
         folder: summary.folder_missing || isHidden(folder, dirs) ? null : folder,
         steps: s.tasks.steps.list(current.id),
         reviews: s.reviews.listReviews(current.id),
         findings: s.reviews.listFindings(current.id),
-        githubLinks: s.githubLinks.list(current.id),
+        githubLinks,
+        ...(githubStates ? { githubStates } : {}),
         refs: refs.flat(),
         pending: (known.proposals ?? s.records.proposals.ofTask(current.id)).filter((p) => p.status === "pending"),
       };
