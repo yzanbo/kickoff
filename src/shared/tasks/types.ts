@@ -365,9 +365,9 @@ export interface NewTaskChatBody {
   worktree_path?: string;
   /** 確認待ちからレビュー指摘の修正を始めるときに選んだ未対応の指摘の ID（1 件以上） */
   fix_finding_ids?: number[];
-  /** 作業するチャットの AI（省略時はプロジェクトの既定） */
+  /** 新しいチャットの AI（省略時はプロジェクトの既定） */
   provider?: ProviderId;
-  /** 作業するチャットへ渡す設定（モデル・推論の深さ・ファストモード。権限モードは含めない） */
+  /** 新しいチャットへ渡す設定（モデル・推論の深さ・ファストモード。権限モードは含めない） */
   options?: TaskChatOptionsPatch;
 }
 
@@ -398,7 +398,7 @@ export interface FixTaskChatBody {
   chat_id: number;
   text: string;
   fix_finding_ids: number[];
-  /** 作業するチャットへ反映する設定（モデル・推論の深さ・ファストモード。権限モードは含めない） */
+  /** 頼むチャットへ反映する設定（モデル・推論の深さ・ファストモード。権限モードは含めない） */
   options?: TaskChatOptionsPatch;
 }
 

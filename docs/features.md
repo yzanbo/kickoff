@@ -546,7 +546,7 @@
 | TSK-022 | 見出しの番号・状態のチップからツールパネルでタスクを開く | tasks | M |
 | TSK-023 | AI がタスク・タスク候補（フォルダも）を聞かずに読む・変える（確定した実行のステップは足すだけ・状態は始める・終えた・頼まれた戻しだけ・つなぐのは自分のチャットだけ・ほかは確かめ）・指示にタスクと確かめの結果を添える | tasks | T:tasks/tools,tools.proposals,routes.candidateFolders,tasks/turnParts,aiText |
 | TSK-024 | 確かめのカード（チャット・1 件の画面・タスク候補。スマホは行に押す場所の文だけ） | tasks | T:proposalModel,routes.proposals,timeline,M |
-| TSK-025 | 全入口（ボタン全状態＋レビュー指摘を直す）でチャット（直結＋直結由来 `inherited` 子孫、不一致不可、本体新規は `checkBusyWorkplace` なし）・作業場所・AI（モデル・推論の深さ・ファストモード。権限モード除外）・頼む文を選ぶ | tasks | T:routes.start,taskStartModel,reviewTargetModel,taskChatAiModel,startTask,M |
+| TSK-025 | 全入口（ボタン全状態＋レビュー指摘を直す）でチャット（直結＋直結由来 `inherited` 子孫、不一致不可、本体新規は `checkBusyWorkplace` なし）・作業場所・AI（モデル・推論の深さ・ファストモード。権限モード除外）・頼む文を選ぶ（チャット枠に閉じた AI と頼む文、下に作業場所枠、ボタンは下固定） | tasks | T:routes.start,taskStartModel,reviewTargetModel,taskChatAiModel,startTask,M |
 | TSK-026 | ⚙ の「タスク」節（ブランチ名接頭辞・AI 編集可否。共通は非表示、と 5 つの頼み方・差し込み・既定復元） | tasks | T:tasks/prompts,routes.start,routes.branchSuggest,M |
 | TSK-027 | サイドバー・タブの列のまとめ方「タスク別」（タスクの一覧の順・タスクなしは下・完了・取消は初め閉じる） | chatList | T:taskBuckets,bucketTreeModel,M |
 | TSK-028 | ボードの列「タスクの状態」（9 つを流れの順・タスクなしは最後・落としても変わらない。全プロジェクトのボードも）とレーン「タスク」（プロジェクトのボード） | board | T:layout,M |

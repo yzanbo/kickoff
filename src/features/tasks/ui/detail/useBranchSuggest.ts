@@ -77,7 +77,7 @@ export function useBranchSuggest({
   const onePushModels = useModels(onePushProvider ?? "claude");
   const onePushLabel = onePushProvider ? askDefaultLabelOf(onePushProvider, askDefaultState, onePushModels) : "";
 
-  // ［∨］の AI が替わったら（自分で選んでいない間は作業するチャットの AI に合わせて替わる）、前の AI で選んだモデル・推論の深さは消す（描く中で直す）
+  // ［∨］の AI が替わったら（自分で選んでいない間は頼むチャットの AI に合わせて替わる）、前の AI で選んだモデル・推論の深さは消す（描く中で直す）
   const kept = keptCustomPick(customPick, customProvider);
   if (kept !== customPick) setCustomPick(kept);
   const customModel = kept?.model ?? null;

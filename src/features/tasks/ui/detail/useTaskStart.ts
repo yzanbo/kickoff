@@ -68,7 +68,7 @@ export function useTaskStart(projectId: number, detail: TaskDetail) {
   const place = placeOf(picked.place, placeChoice);
   // ワークツリーが使っているブランチ（既定の名前と AI の案は、これと重ならない名前にする）
   const usedBranches = worktrees?.map((w) => w.branch) ?? [];
-  // ブランチの名前を聞く AI（頼む先のチャットの AI・新しいチャットなら選択中の作業チャット AI）
+  // ブランチの名前を聞く AI（頼むチャットの AI。新しいチャットなら、欄で選んでいる新しいチャットの AI）
   const askProvider = branchAskProviderOf(chat, ai.provider, providers.data);
   const branch = useBranchSuggest({
     projectId,

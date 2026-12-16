@@ -304,9 +304,10 @@ scripts/  docs/    道具と文書
 | タスクの新しいチャット / つなぐチャット | `openTaskChat`・`task_number` / `ChatLinkButton` | 「＋」で開く、送るとつながる下書き / 🔗 で選ぶ、いまあるチャット |
 | 資料のウィンドウ | `openInDocsWindow`・`DocsWindowPage` | タスクの資料（ノート）をタブで並べる別ウィンドウ。プロジェクトごとに 1 つ・本体より前 |
 | ブランチの名前の案 | `suggestTaskBranch`・`aiTaskBranch` | 「タスクを実行する」で AI に考えてもらう新しいワークツリーの名前（task/0095-英語） |
-| 接頭辞 / AI編集可・AI編集不可 / 1 プッシュ | `TASK_BRANCH_PREFIXES` / `ai_can_edit_prefix` / `askDefault` | ブランチ名の左端（8 候補と「なし」）/ AI が接頭辞を変えてよいか / ［AI に考えてもらう］で軽い設定に 1 回聞く |
+| 接頭辞 / AI編集可・AI編集不可 / 1 プッシュ・提案に使う AI | `TASK_BRANCH_PREFIXES` / `ai_can_edit_prefix` / `askDefault` | ブランチ名の左端（8 候補と「なし」）/ AI が接頭辞を変えてよいか / ［AI に考えてもらう］で軽い設定に 1 回聞く・聞く AI |
 | タスク別 / タスクなし | まとめ方 `task` / `untasked` | つないだタスクで見出しに分ける / どのタスクにもつながっていないチャット |
 | 頼み方 / 頼む文 | `TaskPrompt`・表 `task_prompts` / `renderTaskPrompt` | 1 件の画面のボタン（調べる・実行する・続ける・レビューを頼む・レビュー指摘を直す）で送る文のもと（⚙ で直す）/ そこから作り、直して送る文 |
+| 頼むチャットの AI / 新しいチャットの AI | `TaskChatAiField`・`useTaskChatAiOptions` | タスクを始めるポップオーバーで頼むチャットの AI・モデル・推論の深さ（初めは閉じてまとめ 1 行。変えた値に色）/ 新しいチャットで始めるときの同じ欄 |
 | 「全」の画面 | Route `allView`・`allViews` | 全プロジェクト（`#/`）・全ノート・全 GitHub・全 Docker・全変更・全 DB（`#/<id>`） |
 | 自分に関わるもの / 失敗している実行 | `GitHubMinePage`・`CiFailingPage` | 全 GitHub の上の欄（連携先だけ） |
 | 見えないプロジェクト | `isUserProject`・`projects.kind` | Kickoff が用意するもの（いまは共通だけ）。操作させず一覧の先頭に並べる（`commonFirst`） |
