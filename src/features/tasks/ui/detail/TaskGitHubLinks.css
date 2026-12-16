@@ -111,7 +111,7 @@
     flex: none;
     padding: 0 5px;
     border-radius: 999px;
-    background: var(--surface-elev);
+    background: var(--fill-chip);
     color: var(--muted);
     font-size: var(--fs-11);
     line-height: 16px;
