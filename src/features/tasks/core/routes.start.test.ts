@@ -225,7 +225,8 @@ test("実装作業場所: 実行・続ける・PATCH で記録しワークツリ
   assert.deepEqual(ran.body.detail.impl_workplace, { kind: "worktree", worktree_path: wt1, branch: "task/0001-wt", recorded: true });
   await untilIdle({ call }, ran.body.chat.id);
   await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n1 }, body: { state: "review_waiting" } });
-  const rev = await newChat(n1, { text: "本体レビュー" });
+  const rev = await newChat(n1, { text: "実装したワークツリーでレビュー", worktree_path: wt1 });
+  assert.equal(rev.status, 201);
   assert.deepEqual(rev.body.detail.impl_workplace, { kind: "worktree", worktree_path: wt1, branch: "task/0001-wt", recorded: true });
   await untilIdle({ call }, rev.body.chat.id);
 

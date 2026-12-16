@@ -12,14 +12,16 @@ import type { TaskBranchSettings } from "@shared/tasks/branches";
 import { startMoveOf } from "@shared/tasks/flow";
 import { promptKindOf, taskPromptsOf, type TaskPrompt, type TaskPromptKind } from "@shared/tasks/prompts";
 import type { FixTaskChatBody, FixTaskChatResult, NewTaskChatBody, NewTaskChatResult, ReviewTaskChatBody, ReviewTaskChatResult, TaskBranchNameBody, TaskBranchNameResult, TaskChatOptionsPatch } from "@shared/tasks/types";
-import { workplaceOfChat } from "@shared/tasks/workplace";
+import { implWorkplaceUnavailableMessage, matchesImplWorkplace, workplaceOfChat, type ImplWorkplaceResolution } from "@shared/tasks/workplace";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import type { Log } from "@/foundation/core/kernel";
+import { requireWorktree } from "@/foundation/core/workplace/worktrees";
 import type { AgentProvider } from "@/features/ai/core/index";
 import type { StartNewChat } from "@/features/chat/core/index";
 import { suggestTaskBranch } from "./branchSuggest";
 import type { TaskChats } from "./chats";
 import { createTaskPromptStore } from "./db/prompts";
+import type { TaskRow } from "./db/tasks";
 import type { TaskEdits } from "./edits";
 import { taskReviewGateMeta } from "./reviewGate";
 import type { TaskService } from "./service";
@@ -38,6 +40,8 @@ export interface TaskStartDeps {
   chatOf(chatId: number): Chat | undefined;
   /** 既存チャットへ依頼を送る（作業中なら送信待ちへ。レビュー依頼はゲート情報と待ち行列維持フラグを渡す） */
   sendChat(chatId: number, text: string, opts?: { options?: TaskChatOptionsPatch; gate?: QueueGateMeta; queueBehindExisting?: boolean }): Promise<SendResult>;
+  /** 実装した作業場所（いまのワークツリーの一覧で確かめ直す。workplace.resolve の fresh） */
+  implWorkplace(project: Project, task: TaskRow): Promise<ImplWorkplaceResolution>;
   /** 既存チャットへのレビュー投入前照合（reviewGate.verify） */
   verifyReview(project: Project, number: number, chat: Chat): Promise<{ ok: true } | { ok: false; reason: string }>;
   /** AI ごとのプロバイダー（ブランチの名前の案を 1 回だけ聞く） */
@@ -51,6 +55,20 @@ export type TaskStart = ReturnType<typeof createTaskStart>;
 export function createTaskStart(d: TaskStartDeps) {
   const store = createTaskPromptStore(d.db);
   const prompts = (project: Project): TaskPrompt[] => taskPromptsOf(store.saved(project.id));
+  /**
+   * レビュー待ち・レビュー中のタスクを新しいチャットで頼む前に、頼んだ作業場所が実装した作業場所かを確かめる（409）。
+   * 照合の印（gate）は信頼の確かめで待つ道でしか行に付かないので、信頼の有無にかかわらずチャットを作る前にここで断る。
+   * このプロジェクトのワークツリーでない指定は、chat の newChat と同じ requireWorktree で先に断る（400 のまま）。本体のパスは本体として比べる（existingWorktree と同じ）
+   */
+  const requireReviewWorkplace = async (project: Project, task: TaskRow, body: NewTaskChatBody): Promise<void> => {
+    if (body.new_worktree_branch !== undefined) throw new Conflict("レビューは実装した作業場所で始めます（新しいワークツリーでは始められません）");
+    const found = await requireWorktree(project.repo_path, body.worktree_path);
+    const impl = await d.implWorkplace(project, task);
+    if (impl.kind === "unavailable") throw new Conflict(implWorkplaceUnavailableMessage(impl.reason));
+    if (!matchesImplWorkplace({ worktree_path: found && !found.main ? found.path : null }, impl)) {
+      throw new Conflict("実装した作業場所と異なるため、レビューを始められません");
+    }
+  };
   return {
     prompts,
     /** プロジェクトのタスク用ブランチ名接頭辞の固定設定 */
@@ -81,6 +99,7 @@ export function createTaskStart(d: TaskStartDeps) {
       const startingFix = task.state === "confirming" && body.fix_finding_ids !== undefined;
       if (!startingFix && promptKindOf(task.state) === null) throw new Conflict(`${TASK_STATE_LABELS[task.state]}のタスクには頼めません`);
       const reviewMeta = task.state === "review_waiting" || task.state === "reviewing" ? taskReviewGateMeta(project.id, number) : undefined;
+      if (reviewMeta) await requireReviewWorkplace(project, task, body);
       const fixStart = startingFix ? d.edits.startFix(project, number, body.fix_finding_ids ?? [], "user") : null;
       const moving: Promise<unknown>[] = [];
       let chat;

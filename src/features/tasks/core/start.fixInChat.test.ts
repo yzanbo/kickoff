@@ -73,6 +73,7 @@ test("fixInChat: sendChat が失敗したら確認待ち・選択なし・不発
       edits,
       startChat: async () => chat,
       chatOf: (id) => store.chats.get(id),
+      implWorkplace: async () => ({ kind: "main", recorded: true }),
       sendChat: async () => {
         // sendChat が呼ばれる瞬間は DB が review_fixing・修正対象・新しい実装作業場所になっている
         const row = service.require(project, 1);

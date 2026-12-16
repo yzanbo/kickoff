@@ -132,6 +132,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
         { text, options: extra?.options ?? {}, attachments: [], when: "later" },
         { ...(extra?.gate ? { gate: extra.gate } : {}), ...(extra?.queueBehindExisting ? { queueBehindExisting: true } : {}) },
       ),
+    implWorkplace: (project, task) => workplace.resolve(project, task, { fresh: true }),
     verifyReview: (project, number, chat) => reviewGate.verify(project, number, chat),
     providers: deps.ai.providers,
     visible: (project) => views.visible(project),
