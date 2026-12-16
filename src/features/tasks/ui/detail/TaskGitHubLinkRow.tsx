@@ -1,0 +1,81 @@
+import { type MouseEvent } from "react";
+import { CircleDot, ExternalLink, GitPullRequest, X } from "lucide-react";
+import { TASK_GITHUB_LINK_KIND_LABELS, type TaskGitHubLink } from "@shared/tasks/githubLinks";
+import { useLinkOpener } from "@/foundation/ui/external/LinkOpenerProvider";
+import { reportFailure } from "@/foundation/ui/kit/ask";
+import { IconButton } from "@/foundation/ui/kit/IconButton";
+import { open } from "@/foundation/ui/navigation/open";
+import { GitHubStateIcon } from "@/features/github/ui";
+import { tasksApi } from "@/features/tasks/ui/api";
+import { putTaskDetail } from "@/features/tasks/ui/stores";
+import type { GitHubLinkRowView } from "./taskGitHubModel";
+
+const removeFailed = reportFailure("GitHub の紐づけを外せませんでした");
+
+/**
+ * GitHub PR・Issue 1 件の行。1 行目は題名、2 行目は種類・リポジトリと番号・状態とブランチ（view は taskGitHubModel の githubLinkRowView）。
+ * 欄が狭くて 2 行目にブランチの場所が残らなければ、ブランチだけを次の行へ送る（状態の名前と番号は切らない）。
+ * 状態を取れなければ、1 行目に種類・リポジトリ・番号、2 行目に「状態を取れません」（理由は data-tip）
+ */
+export function TaskGitHubLinkRow({ projectId, number, link, view, inKickoff }: { projectId: number; number: number; link: TaskGitHubLink; view: GitHubLinkRowView; inKickoff: boolean }) {
+  const linkOpener = useLinkOpener();
+  const KindIcon = link.kind === "pr" ? GitPullRequest : CircleDot;
+  const openItem = (e: MouseEvent) => {
+    if (inKickoff) {
+      open({ kind: "githubItem", projectId, itemKind: link.kind, number: link.number });
+      return;
+    }
+    linkOpener.open(e, link.url, "text");
+  };
+  const remove = () =>
+    void tasksApi("DELETE /api/projects/:projectId/tasks/:number/github-links/:linkId", {
+      params: { projectId, number, linkId: link.id },
+    }).then((d) => putTaskDetail(projectId, d), removeFailed);
+  const where = (
+    <>
+      <span className="task-github-kind small">{TASK_GITHUB_LINK_KIND_LABELS[link.kind]}</span>
+      <span className="task-github-repo">{link.repo}</span>
+      <span className="task-github-number muted">#{link.number}</span>
+    </>
+  );
+
+  return (
+    <li className="task-github-row">
+      <button
+        type="button"
+        className="list-item task-github-open"
+        data-tip={inKickoff ? `Kickoff の GitHub で開く（${link.url}）` : `保存 URL を開く（${link.url}）`}
+        onClick={openItem}
+      >
+        {view.item ? <GitHubStateIcon item={view.item} size={14} /> : <KindIcon size={13} className="muted" aria-hidden />}
+        <span className="task-github-lines">
+          <span className="task-github-line">{view.item ? <span className="task-github-title">{view.item.title}</span> : where}</span>
+          <span className="task-github-line task-github-meta small">
+            {view.item && where}
+            {view.stateLabel && <span className="task-github-state">{view.stateLabel}</span>}
+            {view.note && (
+              <span className="task-github-note muted" data-tip={view.noteTip ?? undefined}>
+                {view.note}
+              </span>
+            )}
+            {view.branches && (
+              <span className="task-github-branches muted" data-tip={`${view.branches.head} → ${view.branches.base}`}>
+                <span className="task-github-head">{view.branches.head}</span>
+                <span className="task-github-base">→ {view.branches.base}</span>
+              </span>
+            )}
+          </span>
+        </span>
+      </button>
+      <IconButton
+        className="task-github-external"
+        icon={ExternalLink}
+        size="xs"
+        iconSize={12}
+        label="保存 URL を開く"
+        onClick={(e) => linkOpener.open(e, link.url, "text")}
+      />
+      <IconButton className="task-github-remove" icon={X} size="xs" iconSize={12} label="GitHub の紐づけを外す" onClick={remove} />
+    </li>
+  );
+}

@@ -39,6 +39,11 @@ export interface TaskGitHubStates {
   linked: { host: string; repo: string } | null;
 }
 
+/** 紐づけた PR・Issue の状態を取れないときの言葉（タスクの「GitHub」欄と、AI に渡すタスクの文で同じ） */
+export const TASK_GITHUB_UNAVAILABLE = "状態を取れません";
+/** いま GitHub に聞けないので、最後に確認したものを出しているときの言葉 */
+export const TASK_GITHUB_STALE = "最後に確認した状態";
+
 /** GitHub の PR・Issue を紐づける本文 */
 export interface NewGitHubLinkBody {
   url: string;

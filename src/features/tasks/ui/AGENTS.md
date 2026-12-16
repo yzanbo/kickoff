@@ -11,7 +11,7 @@
 - `detail/TaskChatAiField.tsx`・`useTaskChatAiOptions.ts`・`taskChatAiModel.ts`: 全入口の作業チャット AI 設定（モデル・推論の深さ・対応モデルのファストモード）
 - `detail/TaskSteps.tsx`・`StepTextEditor.tsx`: 実装ステップ・レビュー観点（`useTaskSteps`・`stepDrafts.ts`・`taskStepsModel.ts`・`taskFoldKeys.ts`）
 - `detail/TaskReviews.tsx`・`TaskFindingRow.tsx`・`TaskReviewFixButton.tsx`: レビュー履歴・指摘・修正対象選択と開始（`taskReviewsModel.ts`）
-- `detail/TaskGitHubLinks.tsx`・`settings/`: GitHub 紐づけ（`taskGitHubModel.ts`）・⚙「タスク」節（接頭辞＋ 5 種の頼み方。共通は接頭辞非表示）。`chatTaskSource.ts`・`noteTasks.ts`: 連携
+- `detail/TaskGitHubLinks.tsx`・`settings/`: GitHub 紐づけ（行 `TaskGitHubLinkRow.tsx`・`taskGitHubModel.ts`）・⚙「タスク」節（接頭辞＋ 5 種の頼み方。共通は接頭辞非表示）。`chatTaskSource.ts`・`noteTasks.ts`: 連携
 
 ## 決まり
 - 開いた番号はツールパネルと別ウィンドウで別保存。欄はファイル・GitHub・参考資料・チャット・ステップ・レビュー指摘・記録の順。
@@ -19,6 +19,6 @@
 - ツールパネル表示中の同一プロジェクトでチャット切替時は別タスク詳細へ自動切替（ステップ書きかけは 3 択確認）。
 - ノートは資料ウィンドウへ（`openNoteFrom`）。「チャット」の「＋」は `openTaskChat`（送信で直結・状態不変）、🔗 は `ChatLinkButton`。
 - 確かめカードは 3 か所共通。実行待ち・完了は確認（`doneBlockReason` で無効化）、取消は理由必須、完了・取消はアーカイブとワークツリー削除を添える。
-- 参考資料はドロップ可。GitHub 紐づけは一致接続可なら `githubItem`、他は `LinkOpener`。一覧行は状態小見出しへドロップ遷移する。
+- 参考資料はドロップ可。GitHub 紐づけの状態は `github-states`（欄を開いた・戻った・紐づけ変更で聞き直す）。連携先と同じでいま聞けたものは `githubItem`、他は `LinkOpener`。一覧行は状態小見出しへドロップ遷移する。
 - レビュー候補は直結＋直結由来 `inherited` 子孫（アーカイブ・別タスク・`file` と子孫除外）とし、実装場所一致のみ選択可（不一致は理由表示）、初期選択は選べる `byActive` 最上位（なければ新規）。本体実装の新規レビューは `checkBusyWorkplace` を出さず本体開始。
 - 全入口（上部ボタン全状態＋`TaskReviewFixButton`）に `TaskChatAiField`（権限モード除外、表記「推論の深さ」、ファストモードは `providerCan`＋対応モデル統一で、`toTaskChatOptionsPatch` は `effectiveFastMode` を必ず送る）。ブランチ左端選択は今回限り、［∨］で 1 回設定・プロジェクト既定を変え、待機中の入力や設定変更時は古い応答を破棄する。［∨］のモデル・深さは選んだ AI の間だけ（`keptCustomPick`）、指示の欄は変換中の Enter で提案しない。

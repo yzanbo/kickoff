@@ -568,7 +568,8 @@
 | TSK-044 | 中央のチャット・右の欄の子チャットを開いたとき、表示中のツールパネル（別ウィンドウも）の同一プロジェクトの別タスク詳細を紐づくタスクへ切り替える（一覧・閉じたパネル・手動選択は保つ。ステップ追加欄の書きかけは 3 択で確認し、再移動で古い確認を閉じる） | tasks | T:chatSelectionModel,taskFollowModel,stepDrafts,askQueue,M |
 | TSK-045 | 詳細でステップ（実装・観点）と指摘を別欄化し完了回数・履歴・経緯・過去資料を表示、欄・回・リスト・行の開閉を独立保存 | tasks | T:tasks/reviews,db/reviews,taskFoldKeys,taskReviewsModel,taskStepsModel,migrations.v21,M |
 | TSK-046 | 確認待ちで未対応指摘を選び修正中へ（作業場所引継・不可/不明は選択）、対象指摘だけ直しレビュー待ち経由で再レビュー | tasks | T:tasks/flow,routes.reviews,routes.imports,taskStartModel,M |
-| TSK-047 | 「GitHub」欄で PR・Issue を複数紐づけ・解除（URL 正規化・重複防止・一致接続可はアプリ内、他は保存 URL・控え復元） | tasks | T:tasks/githubLinks,routes.githubLinks,taskGitHubModel,migrations.v22,M |
+| TSK-047 | 「GitHub」欄で PR・Issue を複数紐づけ・解除（URL 正規化・重複防止・連携先でいま聞けたものはアプリ内、他は保存 URL・控え復元） | tasks | T:tasks/githubLinks,routes.githubLinks,taskGitHubModel,migrations.v22,M |
+| TSK-050 | 「GitHub」欄の行に題名と、状態（GitHub の画面と同じ名前・色）・PR のブランチ（元 → マージ先。欄が狭ければ次の行）を出す（欄を開いた・ウィンドウに戻った・紐づけを変えたときに GitHub に聞く。聞けなければ最後に確認した状態か「状態を取れません」と理由） | tasks | T:githubStates,routes.githubLinks,taskGitHubModel,itemState,itemLookup,M |
 | TSK-048 | 実装作業場所のタスク DB（v23）・控え記録、未記録過去タスク補完、ワークツリー消失/削除検証 | tasks | T:tasks/workplace,routes.start,routes.imports,migrations.v23 |
 | TSK-049 | レビュー依頼の送信待ち投入（review-chat）・直前照合と先頭保留（`trustHold` 遅延遷移・後続 409・作業中予約・結合除外・AI 切替・再照合再開） | tasks | T:routes.reviewQueue,gateHold,queueOps,queuedHint,M |
 
