@@ -34,7 +34,7 @@ export function createAgySubagentTracker(opts: AgySubagentTrackerOptions): AcpSu
   const byToolId = new Map<string, TrackedSubagent>();
   const byConvId = new Map<string, string>();
   const cachedLinks = new Map<string, AgySubagentLink>();
-  const toolState: AcpSubagentToolState = opts.toolState ?? { emitted: new Set(), closed: new Set() };
+  const toolState: AcpSubagentToolState = opts.toolState ?? { emitted: new Map(), closed: new Set() };
   const pollMs = opts.pollMs ?? POLL_INTERVAL_MS;
   const dbPathOf = (convId: string) => path.join(opts.agyDir, "conversations", `${convId}.db`);
 

@@ -102,9 +102,9 @@ test("ACP: subagentTools で既に発行・完了済みのツールは二重発�
     update(s, { sessionUpdate: "tool_call", toolCallId: "sub-done", kind: "other", name: "invoke_subagent", status: "completed" });
     linkedCb?.("conv-1", "sub-done");
     // 先にローカル側が conv-1:call_dup を発行＋完了し、かつ conv-1:call_open を発行済みとして記録する
-    capturedToolState!.emitted.add("conv-1:call_dup");
+    capturedToolState!.emitted.set("conv-1:call_dup", ["conv-1:call_dup"]);
     capturedToolState!.closed.add("conv-1:call_dup");
-    capturedToolState!.emitted.add("conv-1:call_open");
+    capturedToolState!.emitted.set("conv-1:call_open", ["conv-1:call_open"]);
     // 後から ACP 側で同じ ID の通知が来ても二重の tool_use / tool_result を出さない
     update(s, { sessionUpdate: "tool_call", toolCallId: "conv-1:call_dup", kind: "execute", title: "ls", status: "completed", rawInput: { command: "ls" } });
     update(s, { sessionUpdate: "tool_call", toolCallId: "conv-1:call_open", kind: "execute", title: "pwd", status: "pending", rawInput: { command: "pwd" } });
@@ -142,4 +142,104 @@ test("ACP: subagentTools で既に発行・完了済みのツールは二重発�
   );
   // sub-done は tracker.isClosed === true なので endSubagents が空の tool_result を出さない
   assert.equal(rec.events.some((e) => e.type === "tool_result" && e.tool_use_id === "sub-done"), false);
+});
+
+test("ACP: singleUnboundSubagent は既紐づけ・既完了の単独カードへ未解決の孫・別個体ツールを誤配属せず emitted も汚染しない", async () => {
+  let capturedToolState: AcpSubagentToolState | null = null;
+  let linkedCb: ((subSessionId: string, toolCallId: string) => void) | null = null;
+  const closedIds = new Set<string>();
+
+  const agent = fakeAcpAgent({});
+  onPrompt(agent, async (s) => {
+    update(s, { sessionUpdate: "tool_call", toolCallId: "sub-1", kind: "other", name: "invoke_subagent", status: "completed" });
+    // conv-1 を sub-1 へ紐づけたあと、未リンクの孫 conv-gc のツールが届いても sub-1 へ誤配属されない
+    linkedCb?.("conv-1", "sub-1");
+    update(s, { sessionUpdate: "tool_call", toolCallId: "conv-gc:call_x", kind: "read", title: "File gc.txt", status: "completed", rawInput: { Path: "/w/gc.txt" } });
+    await tick();
+  });
+
+  const rec = recorder();
+  await new AcpProvider(
+    foreignSpec({
+      createSubagentTracker: (ctx) => {
+        capturedToolState = ctx.toolState;
+        linkedCb = ctx.onLinked;
+        return { noteLaunch: () => {}, resolveSession: () => null, isClosed: (id) => closedIds.has(id), stop: () => {} };
+      },
+    }),
+    { spawn: agent.spawn },
+  ).run(acpParams({ sandbox: null }), rec.cb, new AbortController().signal);
+
+  assert.equal(rec.events.some((e) => e.type === "tool_use" && e.id === "conv-gc:call_x"), false);
+  assert.equal(capturedToolState!.emitted.has("conv-gc:call_x"), false);
+
+  // 未紐づけでも既に tracker が完了済みとした単独起動へは誤配属しない
+  const agentClosed = fakeAcpAgent({});
+  let closedState: AcpSubagentToolState | null = null;
+  onPrompt(agentClosed, async (s) => {
+    update(s, { sessionUpdate: "tool_call", toolCallId: "sub-done", kind: "other", name: "invoke_subagent", status: "completed" });
+    closedIds.add("sub-done");
+    update(s, { sessionUpdate: "tool_call", toolCallId: "conv-old:call_y", kind: "read", title: "File old.txt", status: "completed", rawInput: { Path: "/w/old.txt" } });
+    await tick();
+  });
+  const recClosed = recorder();
+  await new AcpProvider(
+    foreignSpec({
+      createSubagentTracker: (ctx) => {
+        closedState = ctx.toolState;
+        return { noteLaunch: () => {}, resolveSession: () => null, isClosed: (id) => closedIds.has(id), stop: () => {} };
+      },
+    }),
+    { spawn: agentClosed.spawn },
+  ).run(acpParams({ sandbox: null }), recClosed.cb, new AbortController().signal);
+
+  assert.equal(recClosed.events.some((e) => e.type === "tool_use" && e.id === "conv-old:call_y"), false);
+  assert.equal(closedState!.emitted.has("conv-old:call_y"), false);
+});
+
+test("ACP: 複数 diff 編集の発行済み実 ID 列（#0・#1）を subagentTools.emitted に保持し、ローカル先閉じ後の ACP 完了で二重発行しない", async () => {
+  let capturedToolState: AcpSubagentToolState | null = null;
+  let linkedCb: ((subSessionId: string, toolCallId: string) => void) | null = null;
+
+  const agent = fakeAcpAgent({});
+  onPrompt(agent, async (s) => {
+    update(s, { sessionUpdate: "tool_call", toolCallId: "sub-1", kind: "other", name: "invoke_subagent", status: "completed" });
+    linkedCb?.("conv-1", "sub-1");
+    update(s, {
+      sessionUpdate: "tool_call",
+      toolCallId: "conv-1:call_md",
+      kind: "edit",
+      title: "Edit multiple",
+      status: "in_progress",
+      content: [
+        { type: "diff", path: "/w/a.ts", oldText: "a1", newText: "a2" },
+        { type: "diff", path: "/w/b.ts", oldText: "b1", newText: "b2" },
+      ],
+    });
+    // ローカル側が先に emitted.get を使って全 ID を閉じた想定
+    const ids = capturedToolState!.emitted.get("conv-1:call_md") ?? [];
+    capturedToolState!.closed.add("conv-1:call_md");
+    assert.deepEqual([...ids], ["conv-1:call_md#0", "conv-1:call_md#1"]);
+    // 後から ACP の completed が届いても二重閉じしない
+    update(s, { sessionUpdate: "tool_call_update", toolCallId: "conv-1:call_md", status: "completed", rawOutput: "done" });
+    await tick();
+  });
+
+  const rec = recorder();
+  await new AcpProvider(
+    foreignSpec({
+      createSubagentTracker: (ctx) => {
+        capturedToolState = ctx.toolState;
+        linkedCb = ctx.onLinked;
+        return { noteLaunch: () => {}, resolveSession: () => null, stop: () => {} };
+      },
+    }),
+    { spawn: agent.spawn },
+  ).run(acpParams({ sandbox: null }), rec.cb, new AbortController().signal);
+
+  assert.deepEqual(
+    rec.events.filter((e) => e.type === "tool_use" && e.name !== "Agent").map((e) => e.id),
+    ["conv-1:call_md#0", "conv-1:call_md#1"],
+  );
+  assert.equal(rec.events.some((e) => e.type === "tool_result" && String(e.tool_use_id).startsWith("conv-1:call_md")), false);
 });

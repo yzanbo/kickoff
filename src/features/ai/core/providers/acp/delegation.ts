@@ -16,9 +16,9 @@ export interface AcpSubagentCall {
   subagentType: string | null;
 }
 
-/** サブエージェント内ツール ID の発行・完了済み共有状態（ACP 経由とローカル記録経由の重複発行を防ぐ） */
+/** サブエージェント内ツール ID の発行済み実 ID 列（複数 diff 時は #0/#1 等を含む）・完了済み共有状態 */
 export interface AcpSubagentToolState {
-  emitted: Set<string>;
+  emitted: Map<string, readonly string[]>;
   closed: Set<string>;
 }
 

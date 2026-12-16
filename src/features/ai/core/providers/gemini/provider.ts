@@ -90,7 +90,7 @@ const agySystemPrompt = (text: string) => ({ antigravity: { systemPrompt: { appe
  * キーがない・agy がその方法を出さないときは止める（agy は API キーの方法でキーがないと保存した Google のログインに切り替えるため）。
  * agy がキーを AI のコマンドの環境から外すかは、使い始める前に確かめる。
  * 起動は --process-per-session（付けると初期化の答えで http の MCP を受けると言い、AI の操作ツールを渡せる。付けないと言わない）。
- * agy 1.5.30 の Lazy MCP は acp/updates.ts が call_mcp_tool の入力を展開する。acp/permissions.ts はコアに autoAllow を適用し、
+ * agy 1.5.30 の Lazy MCP は acp/toolCall.ts が call_mcp_tool の入力を展開する。acp/permissions.ts はコアに autoAllow を適用し、
  * 外部の呼び出しには権限モードを当てる（kind が execute でも計画モードのコマンド向けの自動許可は適用しない）。
  * agy の --sandbox は使わず、まるごと Kickoff の砂場（sandbox-exec）で包む（agy の砂場はネットワークも切り、包んだうえで重ねるとコマンドが全部失敗する）。
  * 包んだ砂場は agy の置き場（~/.gemini）に書かせるが、その中の権限の規則・フックなどの agy の設定は書かせない（agyOwnConfig）。

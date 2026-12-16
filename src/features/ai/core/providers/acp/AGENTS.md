@@ -7,7 +7,7 @@ Agent Client Protocol で話す AI（Cursor の `agent acp`・Gemini の `agy ac
 - `config.ts`（モード・設定）・`catalog.ts`（モデル・/ コマンド）・`compact.ts`（手動圧縮）・`delegation.ts`（サブエージェント・計画文書）・`sandbox.ts`（砂場・設定保護）・`usage.ts`（使用枠）・`fork.ts`（`session/fork`）・`auth.ts`・`loginState.ts`（ログイン状態）。
 
 ## 決まり
-- agy の Lazy MCP は `call_mcp_tool` で届き、コア一致の名と `Arguments` を `updates.ts` で正規化する（`read_file` は読み取り扱い）。コアの MCP は `autoAllow` が効き、外部は権限モードに従う（計画モードの自動許可なし）。
+- agy の Lazy MCP は `call_mcp_tool` で届き、コア一致の名と `Arguments` を `toolCall.ts` で正規化する（`read_file` は読み取り扱い）。コアの MCP は `autoAllow` が効き、外部は権限モードに従う（計画モードの自動許可なし）。
 - `gemini/provider.ts` の `TESTED_VERSION` を上げる際は、砂場外で `npm run probe:mcp -- agy` を流し、`call_mcp_tool`・`read_file` 区別・`tool_result` の `visual_id`・外部 MCP 計画モード拒否を確かめる（手順 `docs/dev-guide.md`）。
 - CLI に保存した許可規則（`savedRulesProblem`）があれば始めず、見落としの頼みなし実行は `unaskedExemptDirs` で止める。
 - 作業中の発言は次の指示で送る（`steer` 対応ならすぐ）。断った理由も次に送り、止まったツールは `SKIPPED_AFTER_REJECT`。画像は `promptCapabilities.image` があれば渡す。

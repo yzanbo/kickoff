@@ -153,7 +153,7 @@ function handlePlannerStep(deps: SyncChildDeps, item: TrackedSubagent, step: Agy
     if (fullHandback !== undefined) item.pendingHandbacks.set(toolId, fullHandback);
     if (converted.nestedLaunch) item.pendingNestedLaunches.set(toolId, converted.nestedLaunch);
     if (!deps.toolState.emitted.has(toolId)) {
-      deps.toolState.emitted.add(toolId);
+      deps.toolState.emitted.set(toolId, [toolId]);
       deps.cb.emit({ type: "tool_use", id: toolId, name: emittedCall.name, input: emittedCall.input, parent: item.toolCallId });
     }
   }
@@ -193,7 +193,10 @@ function handleGenericStep(deps: SyncChildDeps, item: TrackedSubagent, step: Agy
 
   if (!deps.toolState.closed.has(toolId)) {
     deps.toolState.closed.add(toolId);
-    deps.cb.emit({ type: "tool_result", tool_use_id: toolId, content: classified.content, is_error: classified.isError, parent: item.toolCallId });
+    const resultIds = deps.toolState.emitted.get(toolId) ?? [toolId];
+    for (const id of resultIds) {
+      deps.cb.emit({ type: "tool_result", tool_use_id: id, content: classified.content, is_error: classified.isError, parent: item.toolCallId });
+    }
   }
   if (item.pendingHandbacks.has(toolId)) {
     const report = item.pendingHandbacks.get(toolId)!;
