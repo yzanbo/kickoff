@@ -28,6 +28,7 @@ import { createTaskTurnParts } from "./turnParts";
 import { taskAiItems } from "./paletteItems";
 import { taskToolGroup } from "./tools";
 import { createTurnNotes } from "./turnNotes";
+import { createTaskWorkplaceResolver } from "./workplace";
 
 /** ほかの機能に出す API（いまはない。上の機能（sidebar・board）は画面の取り決めでタスクを読む） */
 export type TasksApi = Record<string, never>;
@@ -61,6 +62,11 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   const importChats = (project: Project, numbers: ReadonlySet<number>) =>
     importChatsOf(() => store.chats.list({ projectId: project.id, includeArchived: true }), numbers, (chat) => chats.linkOf(chat)?.task.id ?? null);
   // 芯とチャットのつながりは互いを使う（芯は 1 件の画面と知らせ直しにタスクのチャットを、つながりは芯の店を）。どちらも呼ぶのは作り終えたあと
+  const workplace = createTaskWorkplaceResolver({
+    directChatIdsOf: (taskId) => service.links.directChatIdsOf(taskId),
+    chatOf: (id) => store.chats.get(id),
+    workplaceMoves: (id) => store.events.workplaceMoves(id),
+  });
   const service = createTaskService({
     db: k.db,
     clock: k.clock,
@@ -70,6 +76,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     chatsOf: (project, task) => chats.chatsOf(project, task),
     chatsChanged: (project, taskIds, previous) => chats.changed(project, taskIds, previous),
     importChats,
+    implWorkplaceOf: (project, task) => workplace.resolve(project, task),
   });
   const chats = createTaskChats({
     service,

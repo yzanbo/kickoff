@@ -10,6 +10,7 @@ import { TASK_GITHUB_LINK_KINDS, type TaskGitHubLink } from "@shared/tasks/githu
 import { FINDING_ENTRY_KINDS, FINDING_STATUSES, REVIEW_STATUSES, REVIEW_WORKPLACE_KINDS, type TaskReview, type TaskReviewFinding } from "@shared/tasks/reviews";
 import { STEP_KINDS } from "@shared/tasks/steps";
 import { ACTORS, CANDIDATE_STATES, TASK_REF_KINDS, type TaskRef, type TaskStep } from "@shared/tasks/types";
+import { TASK_WORKPLACE_KINDS } from "@shared/tasks/workplace";
 import { CANDIDATE_BACKUP_FILE, TASK_BACKUP_FILE, taskNameOf } from "@shared/tasks/names";
 import { isDirectory } from "@/foundation/core/system/paths";
 import type { TaskRow } from "./db/tasks";
@@ -54,45 +55,50 @@ const findingBackupSchema = z.object({
   entries: z.array(findingEntryBackupSchema).default([]),
 });
 
-const taskBackupSchema = z.object({
-  kind: z.literal("kickoff-task"),
-  version: z.literal(1),
-  number: z.number().int().positive(),
-  name: z.string(),
-  state: z.enum(TASK_STATES),
-  state_changed_at: time,
-  cancel_reason: z.string().nullable(),
-  steps_confirmed_at: time.nullable(),
-  // 回とリストを持つ前の控えは、全部が 1 回目の実行のリスト（DB の移行と同じ読み方）
-  round: z.number().int().positive().default(1),
-  needs_re_review: z.boolean().default(false),
-  steps: z.array(
-    z.object({
-      text: z.string().min(1),
-      round: z.number().int().positive().default(1),
-      kind: z.enum(STEP_KINDS).default("run"),
-      checked_at: time.nullable(),
-      checked_by: actor.nullable(),
-    }),
-  ),
-  // 旧控え（reviews がない）と新控え（reviews が配列）を見分けるため optional にする（旧控えだけ history から完了回数を引き継ぐ）
-  reviews: z.array(reviewBackupSchema).optional(),
-  findings: z.array(findingBackupSchema).default([]),
-  github_links: z
-    .array(
+const taskBackupSchema = z
+  .object({
+    kind: z.literal("kickoff-task"),
+    version: z.literal(1),
+    number: z.number().int().positive(),
+    name: z.string(),
+    state: z.enum(TASK_STATES),
+    state_changed_at: time,
+    cancel_reason: z.string().nullable(),
+    steps_confirmed_at: time.nullable(),
+    // 回とリストを持つ前の控えは、全部が 1 回目の実行のリスト（DB の移行と同じ読み方）
+    round: z.number().int().positive().default(1),
+    needs_re_review: z.boolean().default(false),
+    impl_workplace_kind: z.enum(TASK_WORKPLACE_KINDS).nullable().default(null),
+    impl_worktree_path: z.string().min(1).nullable().default(null),
+    steps: z.array(
       z.object({
-        host: z.string().min(1),
-        repo: z.string().min(1),
-        kind: z.enum(TASK_GITHUB_LINK_KINDS),
-        number: z.number().int().positive(),
-        url: z.string().min(1),
-        created_at: time,
+        text: z.string().min(1),
+        round: z.number().int().positive().default(1),
+        kind: z.enum(STEP_KINDS).default("run"),
+        checked_at: time.nullable(),
+        checked_by: actor.nullable(),
       }),
-    )
-    .default([]),
-  refs: z.array(z.object({ kind: z.enum(TASK_REF_KINDS), target: z.string().min(1), memo: z.string().nullable() })),
-  history: z.array(z.object({ from: z.enum(TASK_STATES), to: z.enum(TASK_STATES), reason: z.string().nullable(), actor, at: time })),
-});
+    ),
+    // 旧控え（reviews がない）と新控え（reviews が配列）を見分けるため optional にする（旧控えだけ history から完了回数を引き継ぐ）
+    reviews: z.array(reviewBackupSchema).optional(),
+    findings: z.array(findingBackupSchema).default([]),
+    github_links: z
+      .array(
+        z.object({
+          host: z.string().min(1),
+          repo: z.string().min(1),
+          kind: z.enum(TASK_GITHUB_LINK_KINDS),
+          number: z.number().int().positive(),
+          url: z.string().min(1),
+          created_at: time,
+        }),
+      )
+      .default([]),
+    refs: z.array(z.object({ kind: z.enum(TASK_REF_KINDS), target: z.string().min(1), memo: z.string().nullable() })),
+    history: z.array(z.object({ from: z.enum(TASK_STATES), to: z.enum(TASK_STATES), reason: z.string().nullable(), actor, at: time })),
+  })
+  // DB の制約と同じく worktree とパスの有無を一致させる
+  .refine((b) => (b.impl_workplace_kind === "worktree") === (b.impl_worktree_path !== null), "実装した作業場所の記録が不正です");
 export type TaskBackup = z.infer<typeof taskBackupSchema>;
 
 /** 控えの中身（いまの DB の中身から作る。ステップは並びのまま全部の回、レビューの回と指摘も書く） */
@@ -115,6 +121,8 @@ export const taskBackupOf = (
   steps_confirmed_at: t.steps_confirmed_at,
   round: t.round,
   needs_re_review: t.needs_re_review,
+  impl_workplace_kind: t.impl_workplace_kind,
+  impl_worktree_path: t.impl_worktree_path,
   steps: steps.map(({ text, round, kind, checked_at, checked_by }) => ({ text, round, kind, checked_at, checked_by })),
   reviews: reviews.map(({ review_number, impl_round, status, workplace_kind, worktree_path, finding_count, started_at, completed_at }) => ({
     review_number,

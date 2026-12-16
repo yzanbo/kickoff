@@ -8,7 +8,7 @@ import type { Actor } from "@shared/tasks/types";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import type { ChatStoreDeps } from "@/features/chat/core/index";
 import type { ProjectMoved } from "@/features/workplaceMove/core/index";
-import { resolveChatTask, type ChatLinkReads, type ResolvedTaskLink } from "./chatLinks";
+import { resolveChatTaskOrigin, type ChatLinkReads, type ResolvedTaskLinkOrigin } from "./chatLinks";
 import type { TaskRow } from "./db/tasks";
 import type { TaskService } from "./service";
 
@@ -35,10 +35,12 @@ export function createTaskChats(d: TaskChatDeps) {
     projectOf: (taskId) => s.tasks.byId(taskId)?.project_id ?? null,
     folderTask: (projectId, folder) => s.tasks.byFolder(projectId, folder)?.id ?? null,
   };
+  /** チャットのつながりと由来（direct 由来か file 由来か） */
+  const resolveOrigin = (chat: Chat): ResolvedTaskLinkOrigin | null => resolveChatTaskOrigin(d.upward(chat), reads);
   /** チャットのつながり */
-  const resolve = (chat: Chat): ResolvedTaskLink | null => resolveChatTask(d.upward(chat), reads);
+  const resolve = (chat: Chat): { task_id: number; link: TaskLink } | null => resolveOrigin(chat);
   /** 自分のノートの場所だけで決まるタスク（行と先祖を見ない。ファイルのチャットは外せない） */
-  const fileTaskOf = (chat: Chat): number | null => resolveChatTask([chat], { ...reads, rowOf: () => undefined })?.task_id ?? null;
+  const fileTaskOf = (chat: Chat): number | null => resolveChatTaskOrigin([chat], { ...reads, rowOf: () => undefined })?.task_id ?? null;
   /** 自分と子孫を知らせ直す（子孫は親のつながりを引き継ぐ） */
   const republishFamily = (chatId: number): void => d.chats.republishFamily(chatId);
 
@@ -108,6 +110,13 @@ export function createTaskChats(d: TaskChatDeps) {
     return found && task ? { task, link: found.link } : null;
   };
 
+  /** タスクに直につないだチャット（アーカイブ済みを含む。補完判定用） */
+  const directChatsOf = (project: Project, task: TaskRow): Chat[] =>
+    s.links.directChatIdsOf(task.id).flatMap((id) => {
+      const c = d.chats.get(id);
+      return c && c.project_id === project.id ? [c] : [];
+    });
+
   return {
     /** チャットに添えるタスク（chat の provideTaskOf に渡す） */
     taskOf(chat: Chat): ChatTask | null {
@@ -115,6 +124,13 @@ export function createTaskChats(d: TaskChatDeps) {
       return found && chatTaskOf(found.task, found.link);
     },
     linkOf,
+    /** 直結・file 由来を含めたつながり解決（送信前チェックの file 除外判定用） */
+    originOf: (chat: Chat): { task: TaskRow; link: TaskLink; origin: "direct" | "file" } | null => {
+      const found = resolveOrigin(chat);
+      const task = found ? s.tasks.byId(found.task_id) : undefined;
+      return found && task ? { task, link: found.link, origin: found.origin } : null;
+    },
+    directChatsOf,
     chatsOf,
     /** タスクにいまつながるチャット（直につないだものだけでなく、引き継ぎ・ファイルのチャットも。chatsOf の ID） */
     chatIdsOf: (project: Project, task: TaskRow): number[] => chatsOf(project, task).map((c) => c.id),

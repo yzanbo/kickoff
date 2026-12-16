@@ -14,6 +14,7 @@ import { reviewFileNumber, taskNameOf } from "@shared/tasks/names";
 import { startMoveOf } from "@shared/tasks/flow";
 import { promptKindOf, taskPromptsOf, type TaskPrompt, type TaskPromptKind } from "@shared/tasks/prompts";
 import type { FixTaskChatBody, FixTaskChatResult, NewTaskChatBody, NewTaskChatResult, TaskBranchNameResult } from "@shared/tasks/types";
+import { workplaceOfChat } from "@shared/tasks/workplace";
 import { asInvalid, Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import type { Log } from "@/foundation/core/kernel";
 import { askBranchSlug, canAsk, type AgentProvider } from "@/features/ai/core/index";
@@ -29,7 +30,7 @@ export interface TaskStartDeps {
   publish(event: BusEvent): void;
   service: Pick<TaskService, "require" | "detail" | "folderPathOf">;
   chats: Pick<TaskChats, "link">;
-  edits: Pick<TaskEdits, "setState" | "recordReviewWorkplace" | "startFix" | "finishFixStart" | "rollbackFixStart">;
+  edits: Pick<TaskEdits, "setState" | "recordReviewWorkplace" | "recordImplWorkplace" | "startFix" | "finishFixStart" | "rollbackFixStart">;
   /** 新しいチャットを作って最初の依頼を送る（chat の startNewChat。共通のワークツリーの断り・ワークツリーを作るのもここ） */
   startChat: StartNewChat;
   /** チャットを引く */
@@ -96,22 +97,32 @@ export function createTaskStart(d: TaskStartDeps) {
             d.chats.link(project, number, made.id, "user", false);
             // ワークツリーを作っている間に状態が変わっていることがあるので、読み直してから
             const current = d.service.require(project, number);
-            const workplace = made.worktree_path ? { kind: "worktree" as const, worktree_path: made.worktree_path } : { kind: "main" as const, worktree_path: null };
+            const workplace = workplaceOfChat(made);
             const moveTo = startMoveOf(current.state);
             if (moveTo !== null) {
-              moving.push(d.edits.setState(project, number, moveTo, "user", moveTo === "reviewing" ? { workplace } : {}));
+              moving.push(
+                d.edits.setState(
+                  project,
+                  number,
+                  moveTo,
+                  "user",
+                  moveTo === "reviewing" ? { workplace } : moveTo === "running" ? { implWorkplace: workplace } : {},
+                ),
+              );
+            } else if (current.state === "running" || current.state === "review_fixing") {
+              moving.push(d.edits.recordImplWorkplace(project, number, workplace, { silent: fixStart !== null }));
             } else if (current.state === "reviewing") {
               moving.push(d.edits.recordReviewWorkplace(project, number, workplace));
             }
           },
         });
       } catch (err) {
-        if (fixStart) await d.edits.rollbackFixStart(project, number, fixStart.prevChangedAt, fixStart.eventIds).catch(() => undefined);
+        if (fixStart) await d.edits.rollbackFixStart(project, number, fixStart.prevChangedAt, fixStart.eventIds, fixStart.prevImplWorkplace).catch(() => undefined);
         throw err;
       }
-      if (fixStart) await d.edits.finishFixStart(project, fixStart.row);
       // 移せなくてもチャットはもう動いているので、断らずに残す（1 件の画面は移す前の状態のまま）
       await Promise.all(moving.map((p) => p.catch((err: unknown) => d.log.warn("頼んだタスクの状態を移せませんでした", err))));
+      if (fixStart) await d.edits.finishFixStart(project, d.service.require(project, number));
       return { chat, detail: await d.service.detail(project, number) };
     },
     /**
@@ -125,13 +136,13 @@ export function createTaskStart(d: TaskStartDeps) {
       if (!target) throw new NotFound("チャットが見つかりません");
       if (target.project_id !== project.id) throw new Invalid("別のプロジェクトのチャットでは修正を始められません");
       if (target.archived_at !== null) throw new Conflict("アーカイブ済みのチャットでは修正を始められません");
-      const started = d.edits.startFix(project, number, body.fix_finding_ids, "user");
+      const started = d.edits.startFix(project, number, body.fix_finding_ids, "user", workplaceOfChat(target));
       try {
         const sent = await d.sendChat(target.id, body.text);
         await d.edits.finishFixStart(project, started.row);
         return { result: sent.result, chat: sent.chat, detail: await d.service.detail(project, number) };
       } catch (err) {
-        await d.edits.rollbackFixStart(project, number, started.prevChangedAt, started.eventIds).catch(() => undefined);
+        await d.edits.rollbackFixStart(project, number, started.prevChangedAt, started.eventIds, started.prevImplWorkplace).catch(() => undefined);
         throw err;
       }
     },

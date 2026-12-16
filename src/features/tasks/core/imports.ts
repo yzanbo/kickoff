@@ -59,6 +59,8 @@ export function createTaskImports(d: TaskImportDeps) {
             steps_confirmed_at: backup.steps_confirmed_at,
             round: backup.round,
             needs_re_review: backup.needs_re_review,
+            impl_workplace_kind: backup.impl_workplace_kind,
+            impl_worktree_path: backup.impl_worktree_path,
             state_changed_at: backup.state_changed_at,
           }
         : { project_id: project.id, number, folder: target, state, steps_confirmed_at: CONFIRMED_ON_IMPORT.has(state) ? d.clock.iso() : null },

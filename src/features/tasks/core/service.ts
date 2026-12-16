@@ -9,10 +9,12 @@ import type { Chat } from "@shared/chat/types";
 import { CANDIDATE_FOLDER, TASK_ROOT, candidateItemName, taskNameOf } from "@shared/tasks/names";
 import { matchesWords, queryWords, taskNumberTexts } from "@shared/tasks/search";
 import type { Actor, CandidateItem, TaskBoard, TaskDetail, TaskIndexEntry, TaskProposal, TaskSearchResult, TaskSummary } from "@shared/tasks/types";
+import type { ImplWorkplaceResolution } from "@shared/tasks/workplace";
 import type { Clock } from "@/foundation/core/clock";
 import { NotFound } from "@/foundation/core/errors";
 import type { Log } from "@/foundation/core/kernel";
 import { isDirectory } from "@/foundation/core/system/paths";
+import { createTaskBranchSettingsStore } from "./db/branchSettings";
 import { createCandidateStore, type StoredCandidateEvent } from "./db/candidates";
 import { createGitHubLinkStore } from "./db/githubLinks";
 import { createLinkStore } from "./db/links";
@@ -52,6 +54,8 @@ export interface TaskServiceDeps {
   chatsChanged(project: Project, taskIds: readonly number[], previous?: readonly number[]): void;
   /** 番号ごとの、取り込むときにつなぐチャット（取り込み待ちの一覧に添える） */
   importChats: ImportChats;
+  /** タスクの実装作業場所を解決する（記録済みの有効性検証と過去タスクの補完） */
+  implWorkplaceOf(project: Project, task: TaskRow): Promise<ImplWorkplaceResolution>;
 }
 
 export type TaskService = ReturnType<typeof createTaskService>;
@@ -85,6 +89,7 @@ export function createTaskService(deps: TaskServiceDeps) {
   const githubLinks = createGitHubLinkStore(db, clock);
   const candidates = createCandidateStore(db, clock);
   const links = createLinkStore(db, clock);
+  const branchSettings = createTaskBranchSettingsStore(db);
   // 番号を付ける・名前を変える・消す・取り込むは、プロジェクトごとに 1 つずつ流す（同じ番号を 2 つのフォルダに付けないため）
   const serial = createSerial<number>();
   // 控えは同じものへの書き込みを順に流す（前の書き込みの終わりを待ってから、いまの中身で書く。古い中身があとから書かれないように）。
@@ -221,6 +226,7 @@ export function createTaskService(deps: TaskServiceDeps) {
     githubLinks,
     candidates,
     links,
+    branchSettings,
     rootOf,
     folderPathOf,
     candidateDirOf,
@@ -258,6 +264,7 @@ export function createTaskService(deps: TaskServiceDeps) {
         chats: deps.chatsOf(project, row),
         proposals: records.proposals.ofTask(row.id).map(publicProposal),
         events: records.events.list(row.id),
+        impl_workplace: await deps.implWorkplaceOf(project, row),
       };
     },
     /** 一覧を探す（タスク候補はファイルの名前だけ。資料の中身は見ない。candidateFiles = もう読んだ置き場のタスク候補。省けば読む） */

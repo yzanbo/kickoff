@@ -1,6 +1,34 @@
-// タスクの新しいワークツリーのブランチの名前（「タスクを実行する」の欄の初めの名前と、AI に考えてもらった案）。
-// 頭はどれも task/0095（どのタスクのブランチか分かるように）。ワークツリーが使っている名前とは重ねない
+// タスクの新しいワークツリーのブランチの名前（「タスクを実行する」の欄の初めの名前・接頭辞の候補と既定・AI に考えてもらった案）。
+// 既定は task/0095（どのタスクのブランチか分かるように）。ワークツリーが使っている名前とは重ねない
 import { formatTaskNumber } from "@shared/chat/chatTask";
+
+/** ブランチ名接頭辞の固定候補（これに加えて null = 「なし」を選べる） */
+export const TASK_BRANCH_PREFIXES = ["task/", "feature/", "fix/", "hotfix/", "refactor/", "docs/", "test/", "chore/"] as const;
+export type TaskBranchPrefix = (typeof TASK_BRANCH_PREFIXES)[number];
+/** 選択値（8 候補または「なし」= null） */
+export type TaskBranchPrefixChoice = TaskBranchPrefix | null;
+
+/** プロジェクトごとのブランチ名接頭辞の固定設定 */
+export interface TaskBranchSettings {
+  default_prefix: TaskBranchPrefixChoice;
+  ai_can_edit_prefix: boolean;
+}
+
+/** 未設定プロジェクトの既定値（task/ かつ AI 編集可） */
+export const DEFAULT_TASK_BRANCH_SETTINGS: TaskBranchSettings = {
+  default_prefix: "task/",
+  ai_can_edit_prefix: true,
+};
+
+/** 8 候補のいずれかか */
+export function isTaskBranchPrefix(value: unknown): value is TaskBranchPrefix {
+  return typeof value === "string" && (TASK_BRANCH_PREFIXES as readonly string[]).includes(value);
+}
+
+/** 8 候補または null（「なし」）か */
+export function isTaskBranchPrefixChoice(value: unknown): value is TaskBranchPrefixChoice {
+  return value === null || isTaskBranchPrefix(value);
+}
 
 /** 初めの名前（task/0095） */
 export const taskBranchBase = (number: number): string => `task/${formatTaskNumber(number)}`;

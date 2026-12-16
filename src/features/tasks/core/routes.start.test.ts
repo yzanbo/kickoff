@@ -209,3 +209,66 @@ test("ブランチの名前の案: タスクの名前と .md の頭を軽い AI 
   Object.assign(provider, { ask: undefined });
   assert.match(errorOf(await ask("codex")), /この AI にはブランチの名前を聞けません/);
 });
+
+test("実装作業場所: 実行・続ける・PATCH で記録しワークツリー消失を検証する。未記録の過去タスクは補完規則で判定する", async () => {
+  const { api, call, store, project, projectId, create, confirm, newChat } = setupStart(["tasks", "worktrees"]);
+  gitRepo({ dir: project.repo_path, files: { "a.txt": "a\n" } });
+
+  // 1. 新規ワークツリーで実行開始すると recorded: true の worktree が保存され、レビュー開始しても上書きされない
+  const n1 = await create("WT実装");
+  await confirm(n1);
+  const ran = await newChat(n1, { text: "実行して", new_worktree_branch: "task/0001-wt" });
+  const wt1 = ran.body.chat.worktree_path!;
+  assert.deepEqual(ran.body.detail.impl_workplace, { kind: "worktree", worktree_path: wt1, branch: "task/0001-wt", recorded: true });
+  await untilIdle({ call }, ran.body.chat.id);
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n1 }, body: { state: "review_waiting" } });
+  const rev = await newChat(n1, { text: "本体レビュー" });
+  assert.deepEqual(rev.body.detail.impl_workplace, { kind: "worktree", worktree_path: wt1, branch: "task/0001-wt", recorded: true });
+  await untilIdle({ call }, rev.body.chat.id);
+
+  // ワークツリーフォルダが消えて prunable になると利用不可（missing_worktree）になる
+  fs.rmSync(wt1, { recursive: true, force: true });
+  const gone = (await api("GET /api/projects/:projectId/tasks/:number", { params: { projectId, number: n1 } })).body;
+  assert.deepEqual(gone.impl_workplace, { kind: "unavailable", reason: "missing_worktree", worktree_path: wt1, recorded: true });
+
+  // 2. 本体実行 + PATCH impl_workplace 更新
+  const n2 = await create("本体実装");
+  await confirm(n2);
+  const patchRun = await api("PATCH /api/projects/:projectId/tasks/:number", {
+    params: { projectId, number: n2 },
+    body: { state: "running", impl_workplace: { kind: "main", worktree_path: null } },
+  });
+  assert.deepEqual(patchRun.body.impl_workplace, { kind: "main", recorded: true });
+
+  // 3. 未記録の過去タスク（impl_workplace_kind = null）の補完
+  const n3 = await create("過去WTアーカイブ");
+  const cWt = await newChat(n3, { text: "昔WT", new_worktree_branch: "task/0003-legacy" });
+  await untilIdle({ call }, cWt.body.chat.id);
+  await api("PATCH /api/chats/:chatId", { params: { chatId: cWt.body.chat.id }, body: { archived: true } });
+  store.db.prepare("UPDATE tasks SET impl_workplace_kind = NULL, impl_worktree_path = NULL WHERE project_id = ? AND number = ?").run(projectId, n3);
+  const d3 = (await api("GET /api/projects/:projectId/tasks/:number", { params: { projectId, number: n3 } })).body;
+  assert.deepEqual(d3.impl_workplace, { kind: "worktree", worktree_path: cWt.body.chat.worktree_path, branch: "task/0003-legacy", recorded: false });
+
+  // 直結 0 件・未記録の過去タスクは判定不能
+  const n4 = await create("直結なし");
+  const d4 = (await api("GET /api/projects/:projectId/tasks/:number", { params: { projectId, number: n4 } })).body;
+  assert.deepEqual(d4.impl_workplace, { kind: "unavailable", reason: "unknown", worktree_path: null, recorded: false });
+
+  // 片付け印（finished_worktree_branch）ありの過去タスクは片付け済み（finished）
+  const cMain = store.chats.create({ project_id: projectId, provider: "claude", title: "片付け", status: "completed" });
+  store.chats.update(cMain.id, { finished_worktree_branch: "task/old" });
+  await api("POST /api/projects/:projectId/tasks/:number/chats", { params: { projectId, number: n4 }, body: { chat_id: cMain.id } });
+  const d4b = (await api("GET /api/projects/:projectId/tasks/:number", { params: { projectId, number: n4 } })).body;
+  assert.deepEqual(d4b.impl_workplace, { kind: "unavailable", reason: "finished", worktree_path: null, recorded: false });
+
+  // finished_worktree_branch がクリアされた後でも、直近の workplace_moved が worktree_finished なら片付け済みになる
+  store.chats.update(cMain.id, { finished_worktree_branch: null });
+  store.events.add(cMain.id, {
+    type: "workplace_moved",
+    from: { project_id: projectId, dir: "/repo-wt", branch: "task/old", worktree_path: "/repo-wt" },
+    to: { project_id: projectId, dir: project.repo_path, branch: "main", worktree_path: null },
+    reason: "worktree_finished",
+  });
+  const d4c = (await api("GET /api/projects/:projectId/tasks/:number", { params: { projectId, number: n4 } })).body;
+  assert.deepEqual(d4c.impl_workplace, { kind: "unavailable", reason: "finished", worktree_path: null, recorded: false });
+});

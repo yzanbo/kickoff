@@ -112,7 +112,19 @@ export function makeTaskGitHubLink(id: number, patch: Partial<TaskGitHubLink> = 
 
 /** 1 件の画面（ステップ・参考資料・確かめ・記録なし。要るものはテストが渡す） */
 export function makeTaskDetail(number: number, patch: Partial<TaskDetail> = {}): TaskDetail {
-  return { task: makeTaskSummary(number), steps: [], reviews: [], findings: [], github_links: [], refs: [], chats: [], proposals: [], events: [], ...patch };
+  return {
+    task: makeTaskSummary(number),
+    steps: [],
+    reviews: [],
+    findings: [],
+    github_links: [],
+    refs: [],
+    chats: [],
+    proposals: [],
+    events: [],
+    impl_workplace: { kind: "main", recorded: false },
+    ...patch,
+  };
 }
 
 /** ツールパネルの一覧（「タスク/」がある・空） */

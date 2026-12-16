@@ -3,6 +3,7 @@ import type { DatabaseSync } from "node:sqlite";
 import type { TaskState } from "@shared/chat/chatTask";
 import type { StepKind } from "@shared/tasks/steps";
 import type { Actor, TaskRef, TaskRefKind, TaskStep } from "@shared/tasks/types";
+import type { TaskWorkplaceKind } from "@shared/tasks/workplace";
 import { remapPrefix } from "@shared/foundation/path";
 import type { Clock } from "@/foundation/core/clock";
 import { pathOrInside } from "@/foundation/core/db/common";
@@ -37,6 +38,9 @@ export interface NewTaskRow {
   round?: number;
   /** 修正後の再レビューが必要か（省けば false） */
   needs_re_review?: boolean;
+  /** 実装した作業場所の種類・ワークツリーパス（未記録は null） */
+  impl_workplace_kind?: TaskWorkplaceKind | null;
+  impl_worktree_path?: string | null;
   state_changed_at?: string;
 }
 
@@ -87,7 +91,10 @@ export function createTaskStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
         return inserted;
       });
     },
-    update: (id: number, patch: Partial<Pick<TaskRow, "folder" | "state" | "cancel_reason" | "steps_confirmed_at" | "round" | "needs_re_review" | "state_changed_at">>): TaskRow => tasks.update(id, patch),
+    update: (
+      id: number,
+      patch: Partial<Pick<TaskRow, "folder" | "state" | "cancel_reason" | "steps_confirmed_at" | "round" | "needs_re_review" | "impl_workplace_kind" | "impl_worktree_path" | "state_changed_at">>,
+    ): TaskRow => tasks.update(id, patch),
     remove: (id: number): boolean => tasks.remove(id),
     /** タスクごとの、いまの回のリストごとのステップの数（ステップのないタスクは入らない） */
     stepCounts(projectId: number): Map<number, RoundCounts> {

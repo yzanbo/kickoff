@@ -81,3 +81,52 @@ test("startInChat: fix-chat が失敗したときはエラーをそのまま投�
   );
   assert.equal(touched, false);
 });
+
+test("startInChat: moveChatWorkplace 後にチャット詳細を再取得して最新の作業場所を impl_workplace に記録する", async () => {
+  const calls: { method?: string; url: string; body?: unknown }[] = [];
+  const beforeChat = makeChat(15, { worktree_path: null });
+  const movedChat = makeChat(15, { worktree_path: "/repo-wt-new", branch: "task/0012-a" });
+  const updatedDetail = makeTaskDetail(12, {
+    task: makeTaskSummary(12, { state: "running" }),
+    impl_workplace: { kind: "worktree", worktree_path: "/repo-wt-new", branch: "task/0012-a", recorded: true },
+  });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+      calls.push({ method: init?.method, url, body });
+      if (url.startsWith("/api/chats/15?limit=1")) {
+        return Response.json({ chat: movedChat, events: [], has_earlier: false, after_missing: false, approvals: [], live: { running: false }, streaming_text: null, streaming_length: 0 });
+      }
+      if (url === "/api/projects/1/tasks/12") {
+        return Response.json(updatedDetail);
+      }
+      if (url === "/api/chats/15/messages") {
+        return Response.json({ result: "started", chat: movedChat });
+      }
+      throw new Error(`unexpected fetch: ${url}`);
+    }),
+  );
+
+  const opened: number[] = [];
+  const applied: string[] = [];
+  const ok = await startInChat(1, makeTaskSummary(12, { state: "ready" }), beforeChat, "実装を進めて", "task/0012-a", {
+    effects: {
+      moveWorkplace: async () => true,
+      applyDetail: (_pid, detail) => applied.push(detail.task.state),
+      showChat: (c) => opened.push(c.id),
+      notifyQueued: () => undefined,
+      onFailure: () => () => undefined,
+    },
+  });
+  assert.equal(ok, true);
+  assert.equal(calls[0]?.url, "/api/chats/15?limit=1");
+  assert.deepEqual(calls[1], {
+    method: "PATCH",
+    url: "/api/projects/1/tasks/12",
+    body: { state: "running", impl_workplace: { kind: "worktree", worktree_path: "/repo-wt-new" } },
+  });
+  assert.equal(calls[2]?.url, "/api/chats/15/messages");
+  assert.deepEqual(applied, ["running"]);
+  assert.deepEqual(opened, [15]);
+});

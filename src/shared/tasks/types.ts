@@ -8,6 +8,7 @@ import type { ProviderId } from "@shared/settings/types";
 import type { TaskGitHubLink, TaskGitHubLinkKind } from "./githubLinks";
 import type { FindingStatus, ReviewWorkplace, TaskReview, TaskReviewFinding } from "./reviews";
 import type { StepKind } from "./steps";
+import type { ImplWorkplaceResolution, TaskWorkplace } from "./workplace";
 
 export type { TaskState } from "@shared/chat/chatTask";
 
@@ -298,6 +299,8 @@ export interface TaskDetail {
   proposals: TaskProposal[];
   /** 記録（古い順） */
   events: TaskEvent[];
+  /** 実装した作業場所の解決結果（未記録の過去タスクは直結チャット等からの補完） */
+  impl_workplace: ImplWorkplaceResolution;
 }
 
 /** 名前・タイトルの長さの上限（コアの本文の形と画面の欄で同じ） */
@@ -323,6 +326,8 @@ export interface TaskPatch {
   fix_finding_ids?: number[];
   /** レビュー開始・続行時に記録する、レビュー対象になった作業場所 */
   review_workplace?: ReviewWorkplace;
+  /** 実行・続ける・指摘修正開始時に記録する、実装した作業場所 */
+  impl_workplace?: TaskWorkplace;
 }
 
 /** いまの回のステップを足す（kind のリストの after の後ろに。null なら先頭、省けば最後。kind を省けば実行のリスト） */

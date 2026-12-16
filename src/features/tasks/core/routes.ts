@@ -85,10 +85,12 @@ export function taskRoutes(d: {
             reason: body.cancel_reason,
             fixFindingIds: body.fix_finding_ids,
             workplace: body.review_workplace,
+            implWorkplace: body.impl_workplace,
           });
         } else {
           if (body.cancel_reason !== undefined) await edits.setCancelReason(projectId, number, body.cancel_reason, "user");
           if (body.review_workplace !== undefined) await edits.recordReviewWorkplace(projectId, number, body.review_workplace);
+          if (body.impl_workplace !== undefined) await edits.recordImplWorkplace(projectId, number, body.impl_workplace);
         }
         // 状態を変えられてから（移せなければ上で 400 になり、チャットはそのまま）
         if (body.archive_chats && (body.state === "done" || body.state === "cancelled")) await chats.archiveChats(projectId, s.require(projectId, number));

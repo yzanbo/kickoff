@@ -12,6 +12,7 @@ import { testStore } from "@/app/core/testing/testStore";
 import { createTaskEdits } from "./edits";
 import { createTaskService, type TaskNotes } from "./service";
 import { createTaskStart } from "./start";
+import { createTaskWorkplaceResolver } from "./workplace";
 
 test("fixInChat: sendChat が失敗したら確認待ち・選択なし・不発イベント除去・控え整合へロールバックする", async () => {
   const store = testStore();
@@ -28,6 +29,11 @@ test("fixInChat: sendChat が失敗したら確認待ち・選択なし・不発
       watch: () => undefined,
     };
     const noopLog: Log = { info: () => undefined, warn: () => undefined, error: () => undefined };
+    const workplace = createTaskWorkplaceResolver({
+      directChatIdsOf: (taskId) => service.links.directChatIdsOf(taskId),
+      chatOf: (id) => store.chats.get(id),
+      workplaceMoves: (id) => store.events.workplaceMoves(id),
+    });
     const service = createTaskService({
       db: store.db,
       clock,
@@ -37,8 +43,16 @@ test("fixInChat: sendChat が失敗したら確認待ち・選択なし・不発
       chatsOf: () => [],
       chatsChanged: () => undefined,
       importChats: () => new Map(),
+      implWorkplaceOf: (p, t) => workplace.resolve(p, t),
     });
-    const task = service.tasks.insert({ project_id: project.id, number: 1, folder: "0001_修正開始失敗", state: "confirming" });
+    const task = service.tasks.insert({
+      project_id: project.id,
+      number: 1,
+      folder: "0001_修正開始失敗",
+      state: "confirming",
+      impl_workplace_kind: "main",
+      impl_worktree_path: null,
+    });
     const taskDir = service.folderPathOf(project, task.folder);
     fs.mkdirSync(taskDir, { recursive: true });
     const r1 = service.reviews.startOrResumeReview(task.id, 1, { kind: "main", worktree_path: null });
@@ -47,7 +61,7 @@ test("fixInChat: sendChat が失敗したら確認待ち・選択なし・不発
     await service.backupTask(project, task.id);
 
     const edits = createTaskEdits(service, clock, { chatTitle: () => null, projectName: () => null });
-    const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "作業チャット", status: "completed" });
+    const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "作業チャット", status: "completed", worktree_path: "/tmp/wt-1" });
     const beforeEvents = service.records.events.list(task.id).map((e) => e.id);
     const start = createTaskStart({
       db: store.db,
@@ -59,9 +73,12 @@ test("fixInChat: sendChat が失敗したら確認待ち・選択なし・不発
       startChat: async () => chat,
       chatOf: (id) => store.chats.get(id),
       sendChat: async () => {
-        // sendChat が呼ばれる瞬間は DB が review_fixing かつ修正対象設定済み（AI 文脈に反映される）
+        // sendChat が呼ばれる瞬間は DB が review_fixing・修正対象・新しい実装作業場所になっている
+        const row = service.require(project, 1);
+        assert.equal(row.state, "review_fixing");
+        assert.equal(row.impl_workplace_kind, "worktree");
+        assert.equal(row.impl_worktree_path, "/tmp/wt-1");
         const mid = await service.detail(project, 1);
-        assert.equal(mid.task.state, "review_fixing");
         assert.equal(mid.findings[0]?.selected_for_fix, true);
         throw new Conflict("送信に失敗しました");
       },
@@ -77,11 +94,14 @@ test("fixInChat: sendChat が失敗したら確認待ち・選択なし・不発
     const after: TaskDetail = await service.detail(project, 1);
     assert.equal(after.task.state, "confirming");
     assert.equal(after.task.state_changed_at, task.state_changed_at);
+    assert.deepEqual(after.impl_workplace, { kind: "main", recorded: true });
     assert.equal(after.findings[0]?.selected_for_fix, false);
     assert.deepEqual(after.events.map((e) => e.id), beforeEvents);
 
     const backup = JSON.parse(fs.readFileSync(path.join(taskDir, ".kickoff-task.json"), "utf8"));
     assert.equal(backup.state, "confirming");
+    assert.equal(backup.impl_workplace_kind, "main");
+    assert.equal(backup.impl_worktree_path, null);
     assert.deepEqual(backup.history, []);
   } finally {
     store.close();

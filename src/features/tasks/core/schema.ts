@@ -1,9 +1,11 @@
 import { NOW } from "@/foundation/core/db/db";
 import { col, table } from "@/foundation/core/db/table";
 import type { TaskGitHubLinkKind } from "@shared/tasks/githubLinks";
+import type { TaskBranchPrefix } from "@shared/tasks/branches";
 import type { FindingEntryKind, FindingStatus, ReviewStatus, ReviewWorkplaceKind } from "@shared/tasks/reviews";
 import type { StepKind } from "@shared/tasks/steps";
 import type { Actor, CandidateEventDetail, CandidateState, ProposalPayload, ProposalStatus, TaskEventDetail, TaskRefKind } from "@shared/tasks/types";
+import type { TaskWorkplaceKind } from "@shared/tasks/workplace";
 import type { TaskState } from "@shared/chat/chatTask";
 
 /**
@@ -269,6 +271,18 @@ CREATE TABLE task_github_links (
 CREATE INDEX idx_task_github_links_task ON task_github_links(task_id, position, id);
 `;
 
+/** タスクの実装作業場所とプロジェクトごとのブランチ名接頭辞既定の表（v23） */
+export const TASKS_SCHEMA_V23 = `
+ALTER TABLE tasks ADD COLUMN impl_workplace_kind TEXT;
+ALTER TABLE tasks ADD COLUMN impl_worktree_path TEXT CHECK (impl_worktree_path <> '');
+CREATE TABLE task_branch_settings (
+  project_id INTEGER PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
+  default_prefix TEXT CHECK (default_prefix <> ''),
+  ai_can_edit_prefix INTEGER NOT NULL DEFAULT 1 CHECK (ai_can_edit_prefix IN (0, 1)),
+  updated_at TEXT NOT NULL DEFAULT (${NOW})
+) STRICT;
+`;
+
 /** タスク（番号はプロジェクトの中で 1 つ。名前は持たない） */
 export const tasksTable = table(
   "tasks",
@@ -282,6 +296,8 @@ export const tasksTable = table(
     steps_confirmed_at: col.time().nullable(),
     round: col.int(),
     needs_re_review: col.bool(),
+    impl_workplace_kind: col.text<TaskWorkplaceKind>().nullable(),
+    impl_worktree_path: col.text().nullable(),
     state_changed_at: col.time(),
     created_at: col.time(),
     updated_at: col.time(),
@@ -438,4 +454,16 @@ export const taskGitHubLinksTable = table(
     created_at: col.time(),
   },
   { order: "position, id", position: { column: "position", base: 0, group: "task_id" } },
+);
+
+/** プロジェクトごとのブランチ名接頭辞の固定設定（未設定プロジェクトは行を持たず既定値を返す） */
+export const taskBranchSettingsTable = table(
+  "task_branch_settings",
+  {
+    project_id: col.int(),
+    default_prefix: col.text<TaskBranchPrefix>().nullable(),
+    ai_can_edit_prefix: col.bool(),
+    updated_at: col.time(),
+  },
+  { key: "project_id", order: "project_id", touch: "updated_at" },
 );

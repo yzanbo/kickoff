@@ -5,6 +5,7 @@ import { TASK_STATES } from "@shared/chat/chatTask";
 import { FINDING_STATUSES, REVIEW_WORKPLACE_KINDS } from "@shared/tasks/reviews";
 import { STEP_KINDS } from "@shared/tasks/steps";
 import { CANDIDATE_STATES, TASK_NAME_MAX, TASK_REF_KINDS, TASK_REF_TARGET_MAX, TASK_TEXT_MAX } from "@shared/tasks/types";
+import { TASK_WORKPLACE_KINDS } from "@shared/tasks/workplace";
 import { branchName, folderPath, repoPath } from "@/foundation/core/http/zodParts";
 import { messageText } from "@/features/chat/core/index";
 
@@ -14,6 +15,9 @@ const name = z.string().max(TASK_NAME_MAX);
 const text = z.string().max(TASK_TEXT_MAX);
 const reason = z.string().max(TASK_TEXT_MAX);
 
+const workplaceSchema = z
+  .object({ kind: z.enum(TASK_WORKPLACE_KINDS), worktree_path: folderPath.nullable() })
+  .refine((w) => (w.kind === "worktree") === (w.worktree_path !== null), "作業場所の指定が正しくありません");
 const reviewWorkplaceSchema = z
   .object({ kind: z.enum(REVIEW_WORKPLACE_KINDS), worktree_path: folderPath.nullable() })
   .refine((w) => (w.kind === "worktree") === (w.worktree_path !== null), "作業場所の指定が正しくありません");
@@ -27,6 +31,7 @@ export const taskPatchSchema = z.object({
   archive_chats: z.boolean().optional(),
   fix_finding_ids: fixFindingIds.optional(),
   review_workplace: reviewWorkplaceSchema.optional(),
+  impl_workplace: workplaceSchema.optional(),
 });
 export const newFindingSchema = z.object({ title: z.string().min(1).max(TASK_NAME_MAX), body: text.optional(), evidence: z.string().max(TASK_REF_TARGET_MAX).nullable().optional() });
 export const findingPatchSchema = z.object({ status: z.enum(FINDING_STATUSES), note: text.nullable().optional() });

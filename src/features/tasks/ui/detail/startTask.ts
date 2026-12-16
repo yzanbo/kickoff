@@ -3,12 +3,12 @@
 import { TASK_STATE_LABELS } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import { startMoveOf } from "@shared/tasks/flow";
-import type { ReviewWorkplace } from "@shared/tasks/reviews";
 import type { FixTaskChatResult, TaskDetail, TaskPatch, TaskSummary } from "@shared/tasks/types";
+import { workplaceOfChat } from "@shared/tasks/workplace";
 import { reportFailure } from "@/foundation/ui/kit/ask";
 import { showToast } from "@/foundation/ui/kit/toast";
 import { worktreesStore } from "@/foundation/ui/workplace/worktreesStore";
-import { addChat, chatTargetName, checkBusyWorkplace, openChat, turnsApi } from "@/features/chat/ui";
+import { addChat, chatTargetName, chatsApi, checkBusyWorkplace, openChat, turnsApi } from "@/features/chat/ui";
 import { moveChatWorkplace } from "@/features/workplaceMove/ui";
 import { tasksApi } from "@/features/tasks/ui/api";
 import { putTaskDetail } from "@/features/tasks/ui/stores";
@@ -84,10 +84,26 @@ export async function fixInExistingChat(
   return res;
 }
 
+export interface StartChatEffects {
+  moveWorkplace(chat: Chat, branch: string): Promise<boolean>;
+  applyDetail(projectId: number, detail: TaskDetail): void;
+  showChat(chat: Chat): void;
+  notifyQueued(chat: Chat): void;
+  onFailure(title: string): (err: unknown) => void;
+}
+
+const DEFAULT_START_EFFECTS: StartChatEffects = {
+  moveWorkplace: (chat, branch) => moveChatWorkplace(chat, { kind: "new", branch }),
+  applyDetail: putTaskDetail,
+  showChat: openChat,
+  notifyQueued: (chat) => showToast(`${chatTargetName(chat)}の送信待ちに入れました`),
+  onFailure: reportFailure,
+};
+
 /**
  * いまあるチャットに頼む。branch があれば先に新しいワークツリーへ移す（作業場所を移すいつもの確かめ。やめた・移せなかったら送らない）。
  * 確認待ちからの指摘修正（fixFindingIds）は、送信成功後にだけストアと画面を書き換え、失敗時は確認待ちへ留まる。
- * レビュー待ち・レビュー中は、実際の作業場所も合わせて記録する。作業中なら送信待ちに入れる
+ * 実装中・修正中は実装作業場所、レビュー待ち・レビュー中はレビュー作業場所も合わせて記録する。作業中なら送信待ちに入れる
  */
 export async function startInChat(
   projectId: number,
@@ -95,35 +111,55 @@ export async function startInChat(
   chat: Chat,
   text: string,
   branch: string | null,
-  opts: { fixFindingIds?: number[] } = {},
+  opts: { fixFindingIds?: number[]; effects?: Partial<StartChatEffects> } = {},
 ): Promise<boolean> {
-  if (branch !== null && !(await moveChatWorkplace(chat, { kind: "new", branch }))) return false;
+  const fx = { ...DEFAULT_START_EFFECTS, ...opts.effects };
+  let targetChat = chat;
+  if (branch !== null) {
+    if (!(await fx.moveWorkplace(chat, branch))) return false;
+    // moveChatWorkplace は成否のみ返すため、移動後の最新 worktree_path を取得し直してから記録に使う
+    targetChat = (await chatsApi.chatDetail(chat.id, { limit: 1 })).chat;
+  }
   if (opts.fixFindingIds !== undefined) {
-    await fixInExistingChat(projectId, task.number, chat.id, text, opts.fixFindingIds);
+    await fixInExistingChat(projectId, task.number, targetChat.id, text, opts.fixFindingIds, {
+      applyDetail: fx.applyDetail,
+      showChat: fx.showChat,
+      notifyQueued: fx.notifyQueued,
+    });
     return true;
   }
-  const workplace: ReviewWorkplace = chat.worktree_path ? { kind: "worktree", worktree_path: chat.worktree_path } : { kind: "main", worktree_path: null };
+  const workplace = workplaceOfChat(targetChat);
   const moveTo = startMoveOf(task.state);
+  const recordsImpl = task.state === "ready" || task.state === "running" || task.state === "review_fixing";
+  const recordsReview = task.state === "review_waiting" || task.state === "reviewing";
   const patch: TaskPatch | null =
     moveTo !== null
-      ? { state: moveTo, ...(moveTo === "reviewing" ? { review_workplace: workplace } : {}) }
-      : task.state === "reviewing"
-        ? { review_workplace: workplace }
-        : null;
+      ? {
+          state: moveTo,
+          ...(moveTo === "reviewing" ? { review_workplace: workplace } : {}),
+          ...(moveTo === "running" ? { impl_workplace: workplace } : {}),
+        }
+      : recordsImpl
+        ? { impl_workplace: workplace }
+        : recordsReview
+          ? { review_workplace: workplace }
+          : null;
   if (patch !== null) {
     const ok = await tasksApi("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: task.number }, body: patch })
       .then((detail) => {
-        putTaskDetail(projectId, detail);
+        fx.applyDetail(projectId, detail);
         return true;
       })
       .catch((err) => {
-        reportFailure(moveTo ? `タスクを${TASK_STATE_LABELS[moveTo]}にできませんでした` : "レビューの作業場所を記録できませんでした")(err);
+        fx.onFailure(
+          moveTo ? `タスクを${TASK_STATE_LABELS[moveTo]}にできませんでした` : recordsReview ? "レビューの作業場所を記録できませんでした" : "実装の作業場所を記録できませんでした",
+        )(err);
         return false;
       });
     if (!ok) return false;
   }
-  const sent = await turnsApi.sendMessage(chat.id, { text, options: {}, attachments: [], when: "later" });
-  openChat(chat);
-  if ("result" in sent && sent.result === "queued") showToast(`${chatTargetName(chat)}の送信待ちに入れました`);
+  const sent = await turnsApi.sendMessage(targetChat.id, { text, options: {}, attachments: [], when: "later" });
+  fx.showChat(targetChat);
+  if ("result" in sent && sent.result === "queued") fx.notifyQueued(targetChat);
   return true;
 }
