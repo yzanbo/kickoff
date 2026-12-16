@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { ModelOption } from "@shared/ai/types";
 import { makeChat } from "@shared/chat/testing";
-import { fastSupportOf } from "@/features/ai/ui";
+import { effectiveFastMode, fastSupportOf } from "@/features/ai/ui";
 import {
   fitTaskChatAiValues,
   resolveTaskChatAiValues,
@@ -167,4 +167,36 @@ test("taskChatAiSummaryOf: モデルの言葉は開いた欄の選択肢と同�
   assert.equal(modelText("claude", "opus", [], true), "読み込み中…");
   assert.equal(modelText("claude", "opus", [m("opus", { label: "Opus 5.5" })], false), "Opus 5.5");
   assert.equal(modelText("cursor", null, [], false), "モデル: AI の既定に任せる");
+});
+
+test("taskChatAiSummaryOf: ファストモードは対応を確かめた値で出す（一覧を読んでいる間は、チャットの値がオンでも出さず、変えた項目にもしない。送る値のオフと食い違わないように）", () => {
+  const chat = makeChat(1, { provider: "claude", model: "opus", effort: "max", fast_mode: true });
+  const base = taskChatAiBaseOf(chat, null);
+  const key = taskChatAiTargetKey(chat.id, "claude");
+  // useTaskChatAiOptions と同じ順で、表示する値・対応・変えた項目・まとめを求める
+  const summaryOf = (models: ModelOption[], loadingModels: boolean) => {
+    const values = resolveTaskChatAiValues({ key, base, edit: null, models, provider: "claude" });
+    const fastSupport = fastSupportOf(models.find((x) => x.value === values.model), loadingModels, "claude");
+    const changes = taskChatAiChangesOf(values, fitTaskChatAiValues(base, models, "claude"));
+    const fastMode = effectiveFastMode(fastSupport, values.fast_mode);
+    return { values, fastSupport, changes, summary: taskChatAiSummaryOf({ provider: "claude", values, fastMode, models, loadingModels, changes }) };
+  };
+
+  // 一覧を読んでいる間: モデルが一覧にないので、合わせてもチャットのファストモード（オン）は残るが、対応はまだ分からない
+  const loading = summaryOf([], true);
+  assert.equal(loading.values.fast_mode, true);
+  assert.equal(loading.fastSupport, "loading");
+  assert.deepEqual(loading.changes, { model: false, effort: false, fast_mode: false });
+  assert.deepEqual(loading.summary, [
+    { text: "Claude Code", changed: false },
+    { text: "読み込み中…", changed: false },
+    { text: "Max", changed: false },
+  ]);
+  // 送る値もオフ（まとめに出さないことと食い違わない）
+  assert.equal(toTaskChatOptionsPatch(loading.values, loading.fastSupport, "claude").fast_mode, false);
+
+  // 一覧が届いて、そのモデルが対応していると分かれば出す
+  const loaded = summaryOf([m("opus", { label: "Opus 5.5", efforts: ["low", "max"], supports_fast_mode: true })], false);
+  assert.equal(loaded.fastSupport, "supported");
+  assert.deepEqual(loaded.summary.at(-1), { text: "ファストモード", changed: false });
 });
