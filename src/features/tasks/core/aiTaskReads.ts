@@ -5,6 +5,7 @@ import { chatName } from "@shared/chat/types";
 import type { AiTurn } from "@/foundation/core/aiTools/tool";
 import { answeredProposals, RECENT_RESULTS, taskDetailText, taskListText } from "./aiText";
 import { chatLinkText, toolTarget, type TaskToolDeps } from "./aiTaskBase";
+import { GITHUB_WAIT_READ_MS } from "./githubStates";
 
 type Turn = Pick<AiTurn, "chatId">;
 
@@ -32,10 +33,10 @@ export function createTaskReads(d: TaskToolDeps) {
       });
     },
 
-    /** 1 つのタスクの中身（ステップと参考資料の ID・確かめ・タスクのチャット・このチャットとのつながり） */
+    /** 1 つのタスクの中身（ステップと参考資料・GitHub の紐づけの ID と状態（10 秒まで待つ）・確かめ・タスクのチャット・このチャットとのつながり） */
     async read(input: { number: number; project?: string | number }, turn: Turn): Promise<string> {
       const { self, project } = toolTarget(d, turn, input.project);
-      const view = await d.views.taskView(project, d.service.require(project, input.number), self);
+      const view = await d.views.taskView(project, d.service.require(project, input.number), self, { githubWaitMs: GITHUB_WAIT_READ_MS });
       // 中身を作るときにフォルダを見つけ直していることがあるので、行は読み直す
       const row = d.service.require(project, input.number);
       const chats = d.chats.chatsOf(project, row).map((c) => ({ id: c.id, title: chatName(c, "ai"), link: c.task?.link ?? null, archived: c.archived_at !== null }));

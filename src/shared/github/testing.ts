@@ -1,5 +1,5 @@
 // GitHub のテストのデータ（テストからだけ使う）
-import type { GitHubPullDetail, GitHubReviewThread } from "@shared/github/types";
+import type { GitHubItemSummary, GitHubPullDetail, GitHubReviewThread } from "@shared/github/types";
 import { TEST_TIME } from "@shared/foundation/testing/data";
 
 /** PR の行のスレッド（ID は「t<id>」、src/a.ts の新しい側の 1 行目・解決していない・コメント 1 つ） */
@@ -62,6 +62,23 @@ export function makePullDetail(patch: Partial<GitHubPullDetail> = {}): GitHubPul
     approvals: 0,
     review_threads: [],
     checks: [],
+    ...patch,
+  };
+}
+
+/** 番号で引いた PR の要約（owner/repo の開いている PR「PR <番号>」・feat/x → main・同じリポジトリのブランチ。issue にするなら kind と枝を渡す） */
+export function makeGitHubItemSummary(number: number, patch: Partial<GitHubItemSummary> = {}): GitHubItemSummary {
+  return {
+    kind: "pr",
+    number,
+    title: `PR ${number}`,
+    state: "open",
+    state_reason: null,
+    url: `https://github.com/owner/repo/pull/${number}`,
+    is_draft: false,
+    head_ref: "feat/x",
+    base_ref: "main",
+    head_owner: "owner",
     ...patch,
   };
 }

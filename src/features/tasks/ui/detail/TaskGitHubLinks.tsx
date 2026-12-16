@@ -1,89 +1,38 @@
 import "./TaskGitHubLinks.css";
-import { useState, type MouseEvent } from "react";
-import { CircleDot, ExternalLink, GitPullRequest, Plus, X } from "lucide-react";
+import { useState } from "react";
+import { GitPullRequest, Plus } from "lucide-react";
 import { errorMessage } from "@shared/foundation/errors";
-import { TASK_GITHUB_LINK_KIND_LABELS, type TaskGitHubLink } from "@shared/tasks/githubLinks";
 import { TASK_REF_TARGET_MAX, type TaskDetail } from "@shared/tasks/types";
-import { useLinkOpener } from "@/foundation/ui/external/LinkOpenerProvider";
 import { useFold } from "@/foundation/ui/hooks/useFold";
 import { useQuery } from "@/foundation/ui/query";
-import { reportFailure } from "@/foundation/ui/kit/ask";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { FOLD_ROW, FoldSection } from "@/foundation/ui/kit/FoldHead";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
-import { open } from "@/foundation/ui/navigation/open";
-import { fetchGitHubConnection } from "@/features/github/ui";
 import { tasksApi } from "@/features/tasks/ui/api";
 import { putTaskDetail } from "@/features/tasks/ui/stores";
 import type { TaskNav } from "@/features/tasks/ui/taskNav";
 import { taskSectionFoldKey } from "./taskFoldKeys";
-import { githubLinkOpenMode } from "./taskGitHubModel";
-
-const removeFailed = reportFailure("GitHub の紐づけを外せませんでした");
-
-/** GitHub PR・Issue 1 件の行 */
-function GitHubLinkRow({
-  projectId,
-  number,
-  item,
-  inKickoff,
-}: {
-  projectId: number;
-  number: number;
-  item: TaskGitHubLink;
-  inKickoff: boolean;
-}) {
-  const linkOpener = useLinkOpener();
-  const Icon = item.kind === "pr" ? GitPullRequest : CircleDot;
-  const openItem = (e: MouseEvent) => {
-    if (inKickoff) {
-      open({ kind: "githubItem", projectId, itemKind: item.kind, number: item.number });
-      return;
-    }
-    linkOpener.open(e, item.url, "text");
-  };
-  const remove = () =>
-    void tasksApi("DELETE /api/projects/:projectId/tasks/:number/github-links/:linkId", {
-      params: { projectId, number, linkId: item.id },
-    }).then((d) => putTaskDetail(projectId, d), removeFailed);
-
-  return (
-    <li className="task-github-row">
-      <button
-        type="button"
-        className="list-item task-github-open"
-        data-tip={inKickoff ? `Kickoff の GitHub で開く（${item.url}）` : `保存 URL を開く（${item.url}）`}
-        onClick={openItem}
-      >
-        <Icon size={13} className="task-github-icon muted" aria-hidden />
-        <span className="task-github-kind small">{TASK_GITHUB_LINK_KIND_LABELS[item.kind]}</span>
-        <span className="task-github-repo">{item.repo}</span>
-        <span className="task-github-number muted">#{item.number}</span>
-      </button>
-      <IconButton
-        className="task-github-external"
-        icon={ExternalLink}
-        size="xs"
-        iconSize={12}
-        label="保存 URL を開く"
-        onClick={(e) => linkOpener.open(e, item.url, "text")}
-      />
-      <IconButton className="task-github-remove" icon={X} size="xs" iconSize={12} label="GitHub の紐づけを外す" onClick={remove} />
-    </li>
-  );
-}
+import { githubLinkOpenMode, githubLinkRowView } from "./taskGitHubModel";
+import { TaskGitHubLinkRow } from "./TaskGitHubLinkRow";
 
 /**
  * 「GitHub」の欄: タスクに複数の PR・Issue を URL から紐づけ、1 件ずつ開く・外す操作ができる。
- * 接続できない場合でも保存済みリンクは一覧に残し、保存 URL から開ける
+ * 紐づけた PR・Issue の題名・状態・ブランチは、欄を開いたとき・ウィンドウに戻ったとき・紐づけを変えたときに GitHub に聞く（コアが 10 秒まで待つ）。
+ * 聞けなくても保存済みの紐づけは一覧に残し、保存 URL から開ける
  */
 export function TaskGitHubLinks({ nav, detail }: { nav: TaskNav; detail: TaskDetail }) {
   const { projectId } = nav;
   const { number } = detail.task;
   const links = detail.github_links;
   const fold = useFold("tasks", taskSectionFoldKey(projectId, number, "github"), { defaultOpen: true });
-  // 接続状態はリンクがあるときだけ取得する（失敗しても保存済みリンクは一覧に残し、保存 URL で開く）
-  const conn = useQuery(["github.connection", projectId], () => fetchGitHubConnection(projectId), { enabled: links.length > 0 });
+  // 紐づけがあって欄を開いているときだけ聞く（キーに紐づけの ID を入れ、足した・外したら聞き直す。聞き直す間は前の状態を出したまま）
+  const states = useQuery(
+    links.length > 0 ? ["tasks.githubStates", projectId, number, links.map((l) => l.id).join(",")] : null,
+    (signal) => tasksApi("GET /api/projects/:projectId/tasks/:number/github-states", { params: { projectId, number } }, { signal }),
+    { enabled: fold.open, refetchOnFocus: true, keepPrevious: true },
+  );
+  const stateOf = (id: number) => states.data?.states.find((s) => s.id === id);
+  const failure = states.error ? errorMessage(states.error) : null;
   const [adding, setAdding] = useState(false);
   const [url, setUrl] = useState("");
   const [saving, setSaving] = useState(false);
@@ -174,13 +123,14 @@ export function TaskGitHubLinks({ nav, detail }: { nav: TaskNav; detail: TaskDet
         <p className="task-detail-note muted small">関連する GitHub の PR・Issue の URL を［＋］から複数件紐づけられます。</p>
       ) : (
         <ul className="task-github-list">
-          {links.map((item) => (
-            <GitHubLinkRow
-              key={item.id}
+          {links.map((link) => (
+            <TaskGitHubLinkRow
+              key={link.id}
               projectId={projectId}
               number={number}
-              item={item}
-              inKickoff={githubLinkOpenMode(item, conn.data) === "kickoff"}
+              link={link}
+              view={githubLinkRowView(stateOf(link.id), states.loading, failure)}
+              inKickoff={githubLinkOpenMode(link, states.data?.linked, stateOf(link.id)) === "kickoff"}
             />
           ))}
         </ul>

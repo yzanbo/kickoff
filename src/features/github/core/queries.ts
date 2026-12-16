@@ -32,6 +32,28 @@ export const lookupQuery = (numbers: readonly number[]): string => `query($owner
   }
 }`;
 
+/** 番号で引く PR・Issue の要約（タスクの GitHub 紐づけ。題名・状態・ブランチだけ） */
+const SUMMARY_FIELDS = `
+  __typename
+  ... on Issue { number title state url stateReason }
+  ... on PullRequest { number title state url isDraft headRefName baseRefName headRepositoryOwner { login } }`;
+
+/**
+ * いくつものリポジトリの番号を 1 回で引く（同じホストの分。リポジトリは別名 r<並び> で、持ち主と名前は変数 $owner<並び>・$name<並び>。
+ * 番号は別名 n<番号>。issue か PR かは答えの __typename で分かる。numbers は確かめた正の整数で、リポジトリの中で重ねない）
+ */
+export function itemSummaryQuery(repos: readonly (readonly number[])[]): string {
+  const vars = repos.map((_, i) => `$owner${i}: String!, $name${i}: String!`).join(", ");
+  const parts = repos.map(
+    (numbers, i) => `r${i}: repository(owner: $owner${i}, name: $name${i}) {
+    ${numbers.map((n) => `n${n}: issueOrPullRequest(number: ${n}) { ${SUMMARY_FIELDS} }`).join("\n    ")}
+  }`,
+  );
+  return `query(${vars}) {
+  ${parts.join("\n  ")}
+}`;
+}
+
 /**
  * 全 GitHub の「自分に関わるもの」（いくつものリポジトリをまとめた検索。どのリポジトリのものかも読む。q は @shared/github/searchQuery の githubMineQueries）。
  * 作成・担当のバッジのために自分のログイン名を、答えから分からない役割（roles。変数の名前と答えの別名は役割の名前）は同じ頼みの中の別名の検索で

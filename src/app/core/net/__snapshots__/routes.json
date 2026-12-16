@@ -620,6 +620,10 @@
     "device": "none"
   },
   {
+    "route": "GET /api/projects/:projectId/tasks/:number/github-states",
+    "device": "none"
+  },
+  {
     "route": "GET /api/projects/:projectId/trash",
     "device": "none"
   },

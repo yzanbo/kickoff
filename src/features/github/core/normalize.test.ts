@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { CommandError } from "@/foundation/core/system/exec";
 import { ghApiHostArgs, githubWriteError, parseIncludeOutput } from "./ghApi";
-import { GH_LOGGED_OUT, GH_MISSING, ghFailureMessage } from "./gh";
+import { GH_LOGGED_OUT, GH_MISSING, GH_UNREACHABLE, ghFailureMessage, ghUnreachable } from "./gh";
 import { reviewPayload } from "./writes";
 import { eventText, toCheck, toItem, toMergeAbility, toMergeState, toPullFile, toThreads, toTimeline, toViewer } from "./normalize";
 
@@ -153,11 +153,34 @@ test("ghFailureMessage・parseIncludeOutput: よくある失敗の文と、gh ap
   assert.equal(ghFailureMessage(new Error("gh: To get started with GitHub CLI, please run:  gh auth login"), "o/r"), GH_LOGGED_OUT);
   assert.match(ghFailureMessage(new Error("Could not resolve to a Repository with the name 'o/r'."), "o/r"), /「o\/r」が見つからないか/);
   assert.match(ghFailureMessage(new Error("gh: something odd\nmore"), null), /^GitHub に聞けませんでした: something odd$/);
+  assert.match(ghFailureMessage(new Error("error connecting to api.github.com\ncheck your internet connection or https://githubstatus.com"), "o/r"), /^GitHub につながりませんでした/);
 
   const notModified = parseIncludeOutput('HTTP/2.0 304 Not Modified\r\nEtag: W/"abc"\r\n\r\n');
   assert.deepEqual(notModified, { status: 304, etag: 'W/"abc"', body: null });
   const ok = parseIncludeOutput('HTTP/2.0 200 OK\nETag: "e2"\nX: y\n\n[{"number":1}]');
   assert.deepEqual(ok, { status: 200, etag: '"e2"', body: [{ number: 1 }] });
+});
+
+test("ghUnreachable: つながらない（名前を引けない・断られた・応答がない・時間切れで止めた）ときだけ。ほかの理由に当たる失敗は含めない", () => {
+  // gh で流して確かめた文（名前を引けない・connection refused・i/o timeout）
+  const unreachable = [
+    "error connecting to api.github.com\ncheck your internet connection or https://githubstatus.com",
+    'Post "https://localhost/api/graphql": dial tcp 127.0.0.1:443: connect: connection refused',
+    'Post "https://10.255.255.1/api/graphql": dial tcp 10.255.255.1:443: i/o timeout',
+  ];
+  for (const stderr of unreachable) {
+    const e = new CommandError(Object.assign(new Error("Command failed"), { code: 1, stderr }));
+    assert.equal(ghUnreachable(e), true, stderr);
+    assert.equal(ghFailureMessage(e, "o/r"), GH_UNREACHABLE);
+  }
+  // 時間切れで止めた（標準エラーなし）
+  const killed = new CommandError(Object.assign(new Error("Command failed: gh api graphql"), { killed: true, code: null, signal: "SIGTERM", stderr: "" }));
+  assert.equal(ghUnreachable(killed), true);
+  assert.equal(ghFailureMessage(killed, null), GH_UNREACHABLE);
+  // 答えはあった（使用量の上限・権限・ログイン・ない・知らない失敗）
+  for (const stderr of ["gh: API rate limit exceeded (HTTP 403)", "HTTP 502: Bad Gateway (https://api.github.com/graphql)", "gh: Bad credentials (HTTP 401)", "gh: Could not resolve to a Repository with the name 'o/r'."]) {
+    assert.equal(ghUnreachable(new CommandError(Object.assign(new Error("Command failed"), { code: 1, stderr }))), false, stderr);
+  }
 });
 
 test("githubWriteError: 断られた理由（message と errors）・401 はログインの案内・404 は書き込めない", () => {

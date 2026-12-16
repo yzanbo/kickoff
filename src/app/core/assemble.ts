@@ -150,6 +150,8 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
   const tasks = slot("tasks", () => createTasks(k, { projects: projects().api, ai: ai().api, notes: notes().api, chat: chat().api, workplaceMove: workplaceMove().api, notifications: notifications().api, palette: palette().api }));
   // ワークツリーが削除されたら、タスク側の作業場所キャッシュを破棄して送信直前ゲートを再照合する（tasks より上でも下でも安全につなぐ）
   const taskWorktreeSync = slot("tasks", () => worktrees().api.onRemoved((e) => tasks().api.onWorktreeRemoved(e.project_id)));
+  // タスクの GitHub 紐づけの状態は github に聞く（タスクだけのテストでワークツリー・Docker まで作らないよう、両方を作ったときだけつなぐ）
+  const taskGitHub = slot("tasks", () => tasks().api.provideGitHub(github().api));
   const database = slot("database", () => createDatabase(k, { projects: projects().api, ai: ai().api, chat: chat().api, notes: notes().api, docker: docker().api, worktrees: worktrees().api, guard: guard().api, palette: palette().api }, { ...env.database, secretCipher: env.secretCipher }));
   const terminal = slot("terminal", () => createTerminal(k, { worktrees: worktrees().api, projects: projects().api, chat: chat().api, devices: devices().api.store, workplaceMove: workplaceMove().api }, { shell: env.platformParts.terminalShell(), ...env.terminal }));
   const browser = slot("browser", () => createBrowser(k, { chat: chat().api }, { control: env.browser }));
@@ -169,9 +171,10 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
     }
     if (chat.built && notifications.built) turnEndNotices();
     if (tasks.built && worktrees.built) taskWorktreeSync();
+    if (tasks.built && github.built) taskGitHub();
   } else {
     // 作る順（並べる順と違う所がある: 通知・端末はチャットより先に作り、利用者が見ているものはチャットのあと）
-    for (const make of [settings, palette, trash, projects, groups, ai, attachments, snippets, notifications, voice, devices, providerHandoffs, chat, userView, guard, compact, subagents, childChats, visuals, remoteImages, providerSwitch, workplaceMove, queue, projectTrust, files, aiConfig, git, docker, worktrees, github, notes, tasks, taskWorktreeSync, database, terminal, browser, turnEndNotices, ports, meetingRecording]) make();
+    for (const make of [settings, palette, trash, projects, groups, ai, attachments, snippets, notifications, voice, devices, providerHandoffs, chat, userView, guard, compact, subagents, childChats, visuals, remoteImages, providerSwitch, workplaceMove, queue, projectTrust, files, aiConfig, git, docker, worktrees, github, notes, tasks, taskWorktreeSync, taskGitHub, database, terminal, browser, turnEndNotices, ports, meetingRecording]) make();
   }
   const features = listed.filter((s) => s.built).map((s) => s());
   return {

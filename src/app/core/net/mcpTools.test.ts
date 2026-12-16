@@ -120,7 +120,7 @@ async function toolsSeenBy(send: (core: Core) => Promise<number>, options: Runne
       openAiConfigToolGroup({ store, service: unused("aiConfig"), publish: (e) => core.bus.publish(e) }),
       gitOpenToolGroup({ store, publish: (e) => core.bus.publish(e) }),
       snippetToolGroup({ chatOf: (id) => store.chats.get(id), projects: () => store.projects.list(), publish: (e) => core.bus.publish(e) }),
-      taskToolGroup({ store, service: unused("service"), structure: unused("structure"), edits: unused("edits"), proposals: unused("proposals"), chats: unused("chats"), views: unused("views"), turnNotes: unused("turnNotes") }),
+      taskToolGroup({ store, service: unused("service"), structure: unused("structure"), edits: unused("edits"), proposals: unused("proposals"), chats: unused("chats"), views: unused("views"), github: unused("github"), turnNotes: unused("turnNotes") }),
       openSqlToolGroup({ store, databases: createAiConnections((id) => store.dbConnections.list(id)), publish: (e) => core.bus.publish(e) }),
       terminalToolGroup({ store, terminals }),
       usageToolGroup(core.usage),

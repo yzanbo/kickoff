@@ -2,7 +2,7 @@
 // 変える操作は、変えたあとの 1 件の画面を返す（画面は知らせを待たずに入れ替える）。スマホには開かない（スマホはチャットの名前の番号とバッジだけ）
 import { empty, route, type Contract } from "@shared/foundation/contract";
 import type { TaskBranchSettings } from "./branches";
-import type { NewGitHubLinkBody } from "./githubLinks";
+import type { NewGitHubLinkBody, TaskGitHubStates } from "./githubLinks";
 import type { TaskPrompt, TaskPromptBody } from "./prompts";
 import type { FindingPatch, NewFindingBody } from "./reviews";
 import type {
@@ -71,6 +71,8 @@ export const taskContract = {
   "POST /api/projects/:projectId/tasks/:number/github-links": route<NewGitHubLinkBody, TaskDetail>({ status: 201 }),
   /** GitHub の PR・Issue との紐づけだけを解除する */
   "DELETE /api/projects/:projectId/tasks/:number/github-links/:linkId": route<never, TaskDetail>(),
+  /** 紐づけた PR・Issue の状態（GitHub に聞く。10 秒まで待ち、間に合わなければ最後に確認したもの）と、プロジェクトの連携先 */
+  "GET /api/projects/:projectId/tasks/:number/github-states": route<never, TaskGitHubStates>(),
   "POST /api/projects/:projectId/tasks/:number/refs": route<NewRefBody, TaskDetail>({ status: 201 }),
   "PATCH /api/projects/:projectId/tasks/:number/refs/:refId": route<{ memo: string | null }, TaskDetail>(),
   "DELETE /api/projects/:projectId/tasks/:number/refs/:refId": route<never, TaskDetail>(),

@@ -7,7 +7,8 @@ import os from "node:os";
 import path from "node:path";
 import { Invalid } from "@/foundation/core/errors";
 import { GITHUB_DEFAULT_HOST, isDefaultGitHubHost } from "@shared/foundation/codeHost";
-import { GH_LOGGED_OUT, ghFailureMessage, runGh } from "./gh";
+import { CommandError } from "@/foundation/core/system/exec";
+import { GH_LOGGED_OUT, ghFailureMessage, ghUnreachable, runGh } from "./gh";
 
 /** GraphQL の変数（文字は -f でそのまま渡し、@ で始まってもファイルとして読ませない） */
 export type GraphqlVars = Record<string, string | number | boolean | null>;
@@ -48,6 +49,32 @@ export interface GitHubContext {
 export type WriteMethod = "POST" | "PATCH" | "PUT" | "DELETE";
 
 /**
+ * GraphQL の一部だけの答え（まとめて聞いたものの一部がない・見られない）。答えた分は data で、ない所は null。
+ * Invalid なので、一部を読まない所にはこれまでどおりの失敗になる
+ */
+export class GitHubPartialAnswer extends Invalid {
+  constructor(
+    message: string,
+    readonly data: Record<string, unknown>,
+  ) {
+    super(message);
+  }
+}
+
+/** GitHub につながらなかった（gh.ts の ghUnreachable。名前を引けない・断られた・応答がない・時間切れ）。Invalid なので、分けて読まない所にはこれまでどおりの失敗 */
+export class GitHubUnreachable extends Invalid {}
+
+/** 失敗した gh api graphql の標準出力から、答えた分（data）を読む（data のない失敗・JSON でなければ null。純粋な関数） */
+export function partialGraphqlData(stdout: string): Record<string, unknown> | null {
+  try {
+    const data: unknown = (JSON.parse(stdout) as { data?: unknown } | null)?.data;
+    return data && typeof data === "object" && !Array.isArray(data) ? (data as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * 書き込みを GitHub が断ったときの文（純粋な関数）。GitHub の答えの message と errors（保護ルール・入力の誤りの説明）を添える。
  * 401 はログインの案内、404 は見えない・書き込めない
  */
@@ -66,13 +93,18 @@ export function githubWriteError(status: number, body: unknown, repo: string | n
 /** gh api に渡すホストの引数（github.com なら何も足さない。純粋な関数） */
 export const ghApiHostArgs = (host: string): string[] => (isDefaultGitHubHost(host) ? [] : ["--hostname", host]);
 
-/** gh api を動かす（host = 聞く先のホスト。okCodes の終了コードも成功として出力を返す） */
-async function runGhApi(args: string[], repo: string | null, host: string, okCodes: number[] = []): Promise<string> {
+/**
+ * gh api を動かす（host = 聞く先のホスト。okCodes の終了コードも成功として出力を返す）。
+ * graphql なら、一部だけの答え（gh は終了コード 1 でも答えの本文を出す）を GitHubPartialAnswer にする
+ */
+async function runGhApi(args: string[], repo: string | null, host: string, { okCodes = [], graphql = false }: { okCodes?: number[]; graphql?: boolean } = {}): Promise<string> {
   try {
     return await runGh(["api", ...ghApiHostArgs(host), ...args], { host, timeout: 60_000, okCodes, maxBuffer: 64 * 1024 * 1024 });
   } catch (e) {
     if (e instanceof Invalid) throw e;
-    throw new Invalid(ghFailureMessage(e, repo));
+    const partial = graphql && e instanceof CommandError ? partialGraphqlData(e.stdout) : null;
+    if (partial) throw new GitHubPartialAnswer(ghFailureMessage(e, repo), partial);
+    throw ghUnreachable(e) ? new GitHubUnreachable(ghFailureMessage(e, repo)) : new Invalid(ghFailureMessage(e, repo));
   }
 }
 
@@ -103,14 +135,14 @@ export function ghApi(repo: string | null, host: string = GITHUB_DEFAULT_HOST): 
         if (v === null) continue;
         args.push(typeof v === "string" ? "-f" : "-F", `${k}=${v}`);
       }
-      const out = JSON.parse(await runGhApi(args, repo, host)) as { data?: T; errors?: { message: string }[] };
+      const out = JSON.parse(await runGhApi(args, repo, host, { graphql: true })) as { data?: T; errors?: { message: string }[] };
       if (!out.data) throw new Invalid(ghFailureMessage(new Error(out.errors?.map((e) => e.message).join("\n") ?? "no data"), repo));
       return out.data;
     },
     async rest(path, opts = {}) {
       const args = ["-i", ...(opts.etag ? ["-H", `If-None-Match: ${opts.etag}`] : []), path];
       // 304 は gh が失敗（終了コード 1）にするので、出力から状態を読む
-      const res = parseIncludeOutput(await runGhApi(args, repo, host, [1]));
+      const res = parseIncludeOutput(await runGhApi(args, repo, host, { okCodes: [1] }));
       if (res.status >= 400 || res.status === 0) throw new Invalid(ghFailureMessage(new Error(`HTTP ${res.status}`), repo));
       return res;
     },
@@ -132,7 +164,7 @@ export function ghApi(repo: string | null, host: string = GITHUB_DEFAULT_HOST): 
       if (file) await fs.writeFile(file, JSON.stringify(body), { mode: 0o600 });
       try {
         // 断られたときも gh は応答を出して終わり値 1 を返すので、状態の行と本文から理由を読む
-        const res = parseIncludeOutput(await runGhApi(["-i", "-X", method, ...(file ? ["--input", file] : []), apiPath], repo, host, [1]));
+        const res = parseIncludeOutput(await runGhApi(["-i", "-X", method, ...(file ? ["--input", file] : []), apiPath], repo, host, { okCodes: [1] }));
         if (res.status === 0) throw new Invalid(ghFailureMessage(new Error("no response"), repo));
         if (res.status >= 400) throw new Invalid(githubWriteError(res.status, res.body, repo));
         return res.body;
