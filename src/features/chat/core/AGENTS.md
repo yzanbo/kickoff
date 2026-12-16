@@ -19,7 +19,7 @@
 - 送る関数は `message`・`queue`・`queueSend`。`now` は預かりに置き、`tell_ready` で頭から足す。印は `marksOf`。
 - 送信待ちと預かりは `Outbox` 1 つで変更毎に `chat_outbox` へ保存。`gates.restart`・`gates.recovery` は送らない。
 - 信頼の門（`provideTrustGate`・`env.trustHold`）で留める待機は `gates.trust`、回答待ちは承認 `trust`。
-- 送信前ゲート `ChatQueueGate`（`registerQueueGate`・`QueuedMessage.gate`・`gates.gateHold`・`waiting: "gate"`）: `startTurn` 直前の照合失敗で先頭保留にし、保留中の別行送信・結合は 409。作業中［すぐ送る］は `tell` せず先頭予約、結合（`merge`/`all`）は除外、`providerSwitch` は gate 保持で `resetOptions`。状態・チャット変更と `onIdle` で `QueueGateRechecker` が再照合し再開する。
+- 送信前ゲート `ChatQueueGate`（`registerQueueGate`・`QueuedMessage.gate`・`gates.gateHold`・`waiting: "gate"`）: `startTurn` 直前の照合失敗で先頭保留（新しく送った指示 `fresh` は残さず 409）にし、保留中の別行送信・結合は 409。作業中［すぐ送る］は `tell` せず先頭予約、結合（`merge`/`all`）は除外、`providerSwitch` は gate 保持で `resetOptions`。状態・チャット変更と `onIdle` で `QueueGateRechecker` が再照合し再開する。
 - 上の機能は `addTurnContributor` で足す（`afterTurn` は失敗でも 1 回）。`hiddenDirs` は読ませない。
 - 選択は `resolveChatOptions`。制限は作成時指定（端末 403）か `PUT /api/chats/:chatId/restrictions` で `notice` と 1 取引保存＋SSE 同期（分岐引継）。
 - 巻き戻し・分岐・子チャットは記録で引き継ぎ（`continuation.ts`・`transcriptHandoff*.ts`）、ファイルは控えから戻す。

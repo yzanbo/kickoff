@@ -53,6 +53,11 @@ export async function startTurn(shell: RunShell, chatId: number, run: ChatRun, e
     }
     if (!verdict.ok) {
       run.endSending();
+      // 新しく送った指示は送信待ちに残さずに断る（409 なら何も残らない）。送信待ちから出した行は保留にして先頭に戻す
+      if (effect.fresh) {
+        shell.dispatch(chatId, { type: "prepared" });
+        throw new Conflict(verdict.reason);
+      }
       const hold = { item_id: m.id, kind: m.gate!.kind, reason: verdict.reason };
       shell.dispatch(chatId, { type: "queue_restore_head", item: m, hold });
       if (effect.from === "user") throw new Conflict(verdict.reason);
@@ -76,6 +81,11 @@ export async function startTurn(shell: RunShell, chatId: number, run: ChatRun, e
       await gate.onStart(currentChat, m);
     } catch (e) {
       run.endSending();
+      // 照合で止めたときと同じく、新しく送った指示は残さずに断る
+      if (effect.fresh) {
+        shell.dispatch(chatId, { type: "prepared" });
+        throw e;
+      }
       const reason = errorMessage(e);
       const hold = { item_id: m.id, kind: m.gate!.kind, reason };
       shell.dispatch(chatId, { type: "queue_restore_head", item: m, hold });

@@ -222,7 +222,16 @@ export type SendReply = "sent" | "held" | "queued" | "pending";
 /** 命令（殻の Runner が実行する） */
 export type Effect =
   /** 作業を動かす（指示の文を組み、発言を記録して動かす。from: 失敗したときに理由を残す先） */
-  | { do: "start_turn"; turn: TurnKind; item: QueuedMessage | null; trigger?: CompactTrigger; text?: string; from: "user" | "queue" | "held" }
+  | {
+      do: "start_turn";
+      turn: TurnKind;
+      item: QueuedMessage | null;
+      trigger?: CompactTrigger;
+      text?: string;
+      from: "user" | "queue" | "held";
+      /** 送信待ちに入れずに新しく送った指示（送る直前の照合で止まったら、行を送信待ちに戻さずに断る。省いたものは送信待ちから出した行として戻す） */
+      fresh?: true;
+    }
   /** いまの作業に行を足す（結果は tell_result で戻す） */
   | { do: "tell"; turnId: string; item: QueuedMessage }
   /** 作業中に手で頼んだ圧縮の圧縮前指示を、いまの作業に足す（結果は pre_compact_told で戻す） */

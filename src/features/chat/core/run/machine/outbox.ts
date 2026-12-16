@@ -54,9 +54,9 @@ const preparing = (s: ChatRunState): ChatRunState => ({
   gates: s.gates.trust || s.gates.gateHold ? { ...s.gates, trust: false, gateHold: null } : s.gates,
 });
 
-/** 指示を新しい作業として動かす（送る準備に入る。圧縮後指示なら圧縮後指示の作業） */
-export function startItem(s: ChatRunState, item: QueuedMessage, from: "user" | "queue" | "held", effects: Effect[]): ChatRunState {
-  effects.push({ do: "start_turn", turn: item.post_compact ? "post_compact" : "message", item, from });
+/** 指示を新しい作業として動かす（送る準備に入る。圧縮後指示なら圧縮後指示の作業。fresh: 送信待ちに入れずに新しく送った指示） */
+export function startItem(s: ChatRunState, item: QueuedMessage, from: "user" | "queue" | "held", effects: Effect[], fresh = false): ChatRunState {
+  effects.push({ do: "start_turn", turn: item.post_compact ? "post_compact" : "message", item, from, ...(fresh ? { fresh: true as const } : {}) });
   return preparing(s);
 }
 

@@ -63,9 +63,11 @@ test("先頭保留（gateHold）: 先頭に差し戻して自動送信を止め�
   assert.deepEqual(run(held.s, [{ type: "queue_send", mode: "all" }]).effects, [{ do: "reject", status: 409, message: "作業場所が異なります" }]);
   assert.deepEqual(run(held.s, [{ type: "queue_send", mode: "all", ids: ["m2"] }]).effects, [{ do: "reject", status: 409, message: "作業場所が異なります" }]);
 
-  // 保留行自身の［すぐ送る］は再試行として start_turn に進む
+  // 保留行自身の［すぐ送る］は再試行として start_turn に進む（送信待ちから出した行なので fresh は付けない。照合で止まれば保留で戻す）
   const retried = run(held.s, [{ type: "queue_send", mode: "now", id: "g1" }]);
-  assert.equal(retried.effects.some((e) => e.do === "start_turn" && e.item?.id === "g1"), true);
+  const retriedStart = retried.effects.find((e) => e.do === "start_turn");
+  assert.ok(retriedStart?.do === "start_turn" && retriedStart.item?.id === "g1");
+  assert.equal(retriedStart.fresh, undefined);
 
   // 元の列にあった線（stops: [0]）は g1 を先頭に戻したとき [1] になるため、g1 を消すと線は [0] に戻り、後ろの m2 は線で自動送信を待つ
   const removedWithStop = run(held.s, [{ type: "queue", commands: [{ op: "remove", ids: ["g1"] }] }]);
@@ -122,4 +124,19 @@ test("作業中の queue_send(mode: all) 全体と queueBehindExisting の積み
   const queued = run(pausedIdle, [{ type: "send", when: "later", queueBehindExisting: true, message: { text: "r", options: {}, attachments: [], marks: {}, gate } }]);
   assert.deepEqual(queued.effects, [{ do: "reply", result: "queued", id: "n1" }]);
   assert.deepEqual(queued.s.outbox.later.map((m) => m.id), ["m1", "n1"]);
+});
+
+test("新しく送った指示: 空いているチャットへすぐ送る照合つきの指示は start_turn に fresh を付ける（照合で止まったら送信待ちに残さない）", () => {
+  const sent = run(initialRunState(), [{ type: "send", when: "later", message: { text: "レビュー", options: {}, attachments: [], marks: {}, gate }, queueBehindExisting: true }]);
+  const start = sent.effects.find((e) => e.do === "start_turn");
+  assert.ok(start?.do === "start_turn");
+  assert.equal(start.from, "user");
+  assert.equal(start.fresh, true);
+  assert.deepEqual(sent.s.outbox.later, []);
+
+  // 送信待ちから送る行（pumpLater）には付けない
+  const queued = run({ ...initialRunState(), outbox: { ...EMPTY_OUTBOX, later: [row("g2", true)] } }, [{ type: "send_next" }]);
+  const pumped = queued.effects.find((e) => e.do === "start_turn");
+  assert.ok(pumped?.do === "start_turn" && pumped.from === "queue");
+  assert.equal(pumped.fresh, undefined);
 });
