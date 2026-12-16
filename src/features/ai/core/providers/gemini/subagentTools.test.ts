@@ -82,7 +82,7 @@ test("convertAgySubagentTool: call_mcp_tool・invoke_subagent・send_message・�
     convertAgySubagentTool("update_steps", '{"steps":[{"title":"Step","status":"pending"}]}', ctx),
     { name: "update_steps", input: { steps: [{ title: "Step", status: "pending" }] } },
   );
-  // compact 版 transcript.jsonl（truncated_fields: ["tool_calls"]）で二重 JSON 文字列化された Recipient を復元し、
+  // 省略形式の transcript.jsonl（truncated_fields: ["tool_calls"]）で二重 JSON 文字列化された Recipient を復元し、
   // transcript_full.jsonl（truncatedToolCalls=false）の通常引用符文字列はそのまま保つ
   assert.deepEqual(
     convertAgySubagentTool(
@@ -105,11 +105,24 @@ test("stripGenericTimestamps と classifyGenericResult: 先頭メタ時刻の除
   );
   assert.equal(stripGenericTimestamps("Created At: 2026-12-16T05:00:00+09:00\nCompleted At: 2026-12-16T05:00:02+09:00"), "");
 
-  assert.deepEqual(classifyGenericResult({ step_index: 2, type: "GENERIC", status: "RUNNING", content: "Created At: x\nRunning" }), {
+  assert.deepEqual(classifyGenericResult({ step_index: 2, type: "GENERIC", status: "RUNNING", content: "Created At: x\n" }), {
     pending: true,
     isError: false,
     content: "",
   });
+  assert.deepEqual(
+    classifyGenericResult({
+      step_index: 2,
+      type: "GENERIC",
+      status: "RUNNING",
+      content: "Created At: x\nTool is running as a background task with task id: conv-1/task-2",
+    }),
+    {
+      pending: false,
+      isError: false,
+      content: "Tool is running as a background task with task id: conv-1/task-2",
+    },
+  );
   assert.deepEqual(
     classifyGenericResult({
       step_index: 3,
@@ -145,4 +158,12 @@ test("stripGenericTimestamps と classifyGenericResult: 先頭メタ時刻の除
     isError: true,
     content: "キャンセルされました",
   });
+  assert.deepEqual(
+    classifyGenericResult({ step_index: 7, type: "GENERIC", status: "INVALID", error: "invalid arguments", content: "Created At: x" }),
+    { pending: false, isError: true, content: "invalid arguments" },
+  );
+  assert.deepEqual(
+    classifyGenericResult({ step_index: 8, type: "GENERIC", status: "DONE", error: "unexpected tool error", content: "Created At: x" }),
+    { pending: false, isError: true, content: "unexpected tool error" },
+  );
 });

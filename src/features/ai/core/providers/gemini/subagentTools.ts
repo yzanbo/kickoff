@@ -33,7 +33,7 @@ export function decodeToolArgs(raw: unknown): Record<string, unknown> {
   return asRecord(raw);
 }
 
-/** compact 版 transcript.jsonl（truncated_fields: ["tool_calls"]）で二重 JSON 文字列化された引数値を 1 段ほどく */
+/** 省略形式 transcript.jsonl（truncated_fields: ["tool_calls"]）で二重 JSON 文字列化された引数値を 1 回ほどく */
 function unwrapTruncatedArgs(args: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(args)) {
@@ -143,16 +143,22 @@ export function stripGenericTimestamps(content: string): string {
 
 /**
  * GENERIC ステップを結果として扱える状態か判定し、表示用の文面とエラー判定を返す。
- * RUNNING（バックグラウンドコマンド待ち等）はまだ閉じず pending: true を返す
+ * status: "RUNNING" でも裏タスク起動通知など本文がある場合は非エラーの完了結果として確定し、空本文時のみ pending: true で待つ
  */
 export function classifyGenericResult(step: AgyTranscriptStep): { pending: boolean; isError: boolean; content: string } {
-  if (step.status === "RUNNING") return { pending: true, isError: false, content: "" };
+  const stripped = stripGenericTimestamps(step.content ?? "");
+  const errorText = typeof step.error === "string" && step.error.trim() ? step.error.trim() : "";
+  if (step.status === "RUNNING") {
+    if (!stripped.trim() && !errorText) return { pending: true, isError: false, content: "" };
+    return { pending: false, isError: errorText.length > 0 && !stripped.trim(), content: clipToolResult(stripped.trim() ? stripped : errorText) };
+  }
   const isError =
     step.status === "ERROR" ||
     step.status === "CANCELED" ||
+    step.status === "INVALID" ||
+    errorText.length > 0 ||
     (typeof step.exit_code === "number" && step.exit_code !== 0);
-  const stripped = stripGenericTimestamps(step.content ?? "");
-  const body = stripped.trim() ? stripped : (step.error ?? "");
+  const body = stripped.trim() ? stripped : errorText;
   const clipped = clipToolResult(body);
   const content = clipped || (isError ? (step.status === "CANCELED" ? "キャンセルされました" : "失敗しました") : "");
   return { pending: false, isError, content };

@@ -13,7 +13,9 @@ function readVarint(buf: Uint8Array, offset: number): { value: number; next: num
   let i = offset;
   while (i < buf.length && shift < 53) {
     const b = buf[i++];
-    value += (b & 0x7f) * 2 ** shift;
+    const nextValue = value + (b & 0x7f) * 2 ** shift;
+    if (!Number.isSafeInteger(nextValue)) return null;
+    value = nextValue;
     if ((b & 0x80) === 0) return { value, next: i };
     shift += 7;
   }
@@ -29,18 +31,24 @@ function skipVarint(buf: Uint8Array, offset: number): number | null {
   return null;
 }
 
-/** バイト列を UTF-8 の表示可能文字列として読む（制御文字を含むバイナリなら null） */
-export function decodeText(bytes: Uint8Array): string | null {
+/** バイト列を UTF-8 の文字列として読む（型が文字列と確定した欄向け。ANSI エスケープ等の制御文字も保持する） */
+export function decodeUtf8(bytes: Uint8Array): string | null {
   try {
-    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-    for (let i = 0; i < text.length; i++) {
-      const code = text.charCodeAt(i);
-      if (code < 0x20 && code !== 0x09 && code !== 0x0a && code !== 0x0d) return null;
-    }
-    return text;
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   } catch {
     return null;
   }
+}
+
+/** バイト列を UTF-8 の表示可能文字列として読む（制御文字を含む未知バイナリなら null） */
+export function decodeText(bytes: Uint8Array): string | null {
+  const text = decodeUtf8(bytes);
+  if (text === null) return null;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    if (code < 0x20 && code !== 0x09 && code !== 0x0a && code !== 0x0d) return null;
+  }
+  return text;
 }
 
 /** protobuf メッセージのフィールド（wire=0 の varint と wire=2 の length-delimited）を列挙する */
@@ -94,11 +102,15 @@ export function protoBytesFields(buf: Uint8Array): { field: number; bytes: Uint8
 }
 
 /** 入れ子のフィールド番号パスをたどって UTF-8 テキストを読む（途中に無い・壊れていれば null） */
-export function readNestedText(buf: Uint8Array, fieldPath: readonly number[]): string | null {
+export function readNestedText(
+  buf: Uint8Array,
+  fieldPath: readonly number[],
+  decode: (bytes: Uint8Array) => string | null = decodeText,
+): string | null {
   let cur: Uint8Array | undefined = buf;
   for (const field of fieldPath) {
     if (!cur) return null;
     cur = protoBytesFields(cur)?.find((f) => f.field === field)?.bytes;
   }
-  return cur ? decodeText(cur) : null;
+  return cur ? decode(cur) : null;
 }

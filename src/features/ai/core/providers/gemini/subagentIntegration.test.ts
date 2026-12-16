@@ -313,19 +313,19 @@ test("Antigravity サブエージェント: RUNNING 継続＋途中ツールな�
       { idx: 3, payload: systemNoticePayload({ summary: "sender=conv-a", msgType: "agent_message", sender: "conv-a", body: "親DBから補完した報告全文" }) },
     ]);
 
-    // conv-b はバックグラウンド待ち（GENERIC RUNNING）＋ツールなし PLANNER_RESPONSE が出てもまだ終わらない
+    // conv-b は裏タスク起動（GENERIC RUNNING に起動通知本文あり）＋ツールなし PLANNER_RESPONSE でも完了せず維持される
     appendJsonl(fullB, [
       { step_index: 1, type: "PLANNER_RESPONSE", model: "gemini-4-neon", tool_calls: [{ name: "run_command", args: { CommandLine: "sleep 10" } }] },
-      { step_index: 2, type: "GENERIC", status: "RUNNING", content: "Created At: x\nRunning" },
+      { step_index: 2, type: "GENERIC", status: "RUNNING", content: "Created At: x\nTool is running as a background task with task id: conv-b/task-2" },
       { step_index: 3, type: "PLANNER_RESPONSE", model: "gemini-4-neon", content: "待機中です" },
     ]);
     await vi.advanceTimersByTimeAsync(500);
     // conv-a だけ先に完了し、conv-b は未完了（タイマーは継続）
     assert.equal(vi.getTimerCount(), 1);
 
-    // conv-b の GENERIC 完了と idle 通知到着
+    // 後続の SYSTEM_MESSAGE 完了後に idle 通知が到着
     appendJsonl(fullB, [
-      { step_index: 2, type: "GENERIC", status: "DONE", content: "Created At: x\ndone bg" },
+      { step_index: 4, type: "SYSTEM_MESSAGE", status: "DONE", content: "Task finished" },
     ]);
     writeDb(parentDb, [
       { idx: 4, payload: systemNoticePayload({ summary: "sender=system", sender: "system", body: "Subagent conv-b has gone idle. This was the subagent's most recent response: 背景完了" }) },
@@ -345,12 +345,12 @@ test("Antigravity サブエージェント: RUNNING 継続＋途中ツールな�
       ["conv-b", "背景完了"],
     ],
   );
-  // compact transcript の切り詰め時でも SubagentHandback の input.message が親 DB の全文で補完されている
+  // 省略形式 transcript の切り詰め時でも SubagentHandback の input.message が親 DB の全文で補完されている
   assert.deepEqual(
     rec.events.find((e) => e.type === "tool_use" && e.name === "SubagentHandback" && e.parent === "sub-a")?.input,
     { message: "親DBから補完した報告全文" },
   );
-  // conv-b の RUNNING だった GENERIC は未閉じの途中を経て DONE 時に 1 回だけ tool_result が出ている
+  // conv-b の裏タスク起動（GENERIC RUNNING 本文あり）が非エラーの tool_result として閉じている
   const bgResults = rec.events.filter((e) => e.type === "tool_result" && e.parent === "sub-b");
-  assert.deepEqual(bgResults.map((r) => r.content), ["done bg"]);
+  assert.deepEqual(bgResults.map((r) => [r.is_error, r.content]), [[false, "Tool is running as a background task with task id: conv-b/task-2"]]);
 });

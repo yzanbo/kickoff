@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
-import { decodeText, protoBytesFields, protoFields, readNestedText } from "./proto";
+import { decodeText, decodeUtf8, protoBytesFields, protoFields, readNestedText } from "./proto";
 
 export {
   defaultFullTranscriptPath,
@@ -224,17 +224,17 @@ export function extractParentSubagentNotice(payload: Uint8Array): AgyParentNotic
   if (!msgFields) return null;
 
   const findField = (field: number) => msgFields.find((f) => f.field === field)?.bytes;
-  const summaryText = findField(1) ? decodeText(findField(1)!) : null;
+  const summaryText = findField(1) ? decodeUtf8(findField(1)!) : null;
   const header = summaryText?.split("content=", 1)[0] ?? "";
-  const msgType = findField(3) ? decodeText(findField(3)!) : null;
+  const msgType = findField(3) ? decodeUtf8(findField(3)!) : null;
   const metaBytes = findField(2);
   const detailBytes = findField(4);
   const detailFields = detailBytes ? protoBytesFields(detailBytes) : null;
 
   const senderBytes = detailFields?.find((f) => f.field === 3)?.bytes;
-  const sender = (senderBytes ? decodeText(senderBytes) : null) ?? (/\bsender=([A-Za-z0-9_-]+)/.exec(header)?.[1] ?? null);
+  const sender = (senderBytes ? decodeUtf8(senderBytes) : null) ?? (/\bsender=([^\s]+)/.exec(header)?.[1] ?? null);
   const detailBodyBytes = detailFields?.find((f) => f.field === 4)?.bytes;
-  const body = (detailBodyBytes ? decodeText(detailBodyBytes) : null) ?? (metaBytes ? readNestedText(metaBytes, [10, 1]) : null);
+  const body = (detailBodyBytes ? decodeUtf8(detailBodyBytes) : null) ?? (metaBytes ? readNestedText(metaBytes, [10, 1], decodeUtf8) : null);
 
   if (sender === "system") {
     const idleText = body ?? (summaryText?.match(/\bcontent=([\s\S]*)$/)?.[1] ?? null);

@@ -13,6 +13,7 @@ import {
   parseCreatedSubagentOutput,
   readChildStepCallIds,
   readMaxStepIdx,
+  readParentSubagentLinks,
   readParentSubagentNotices,
   resolveTranscriptPath,
 } from "./subagentRecords";
@@ -252,4 +253,57 @@ test("extractParentSubagentNotice・readParentSubagentNotices・readMaxStepIdx: 
     conversationId: "sub-9",
     logPath: "/tmp/t.jsonl",
   });
+});
+
+test("extractParentSubagentNotice と SQLite 読み取り: ANSI 制御文字許容・meta/summary フォールバック・破損 DB 安全化", () => {
+  const ansiBody = "結果: \x1b[32mPASS\x1b[0m\x08!";
+  const ansiMessage = buildSystemMessagePayload({
+    summaryLine: "[Message] sender=conv-ansi content=preview",
+    msgType: "agent_message",
+    sender: "conv-ansi",
+    body: ansiBody,
+  });
+  const ansiIdle = buildSystemMessagePayload({
+    summaryLine: "[Message] sender=system content=idle",
+    sender: "system",
+    body: `Subagent conv-ansi has gone idle. This was the subagent's most recent response: ${ansiBody}`,
+  });
+  assert.deepEqual(extractParentSubagentNotice(ansiMessage), { kind: "message", conversationId: "conv-ansi", content: ansiBody });
+  assert.deepEqual(extractParentSubagentNotice(ansiIdle), { kind: "idle", conversationId: "conv-ansi", response: ansiBody });
+
+  // detailBytes 不在時は metaBytes [10, 1] や summaryLine（header の sender 含む）にフォールバックし、`/` 付き sender は弾く
+  const metaFallback = buildSystemMessagePayload({
+    summaryLine: "[Message] timestamp=2026-12-16T00:00:00Z sender=conv-meta priority=MESSAGE_PRIORITY_HIGH content=略",
+    msgType: "agent_message",
+    metaBody: "meta側の本文\x1b[33m色\x1b[0m",
+  });
+  const summaryIdleFallback = buildSystemMessagePayload({
+    summaryLine: "[Message] sender=system content=Subagent conv-sum has gone idle.",
+  });
+  const slashHeaderNotice = buildSystemMessagePayload({
+    summaryLine: "[Message] sender=parent-1/task-5 content=Task finished",
+    msgType: "agent_message",
+    metaBody: "task-5 output",
+  });
+  assert.deepEqual(extractParentSubagentNotice(metaFallback), { kind: "message", conversationId: "conv-meta", content: "meta側の本文\x1b[33m色\x1b[0m" });
+  assert.deepEqual(extractParentSubagentNotice(summaryIdleFallback), { kind: "idle", conversationId: "conv-sum", response: "" });
+  assert.equal(extractParentSubagentNotice(slashHeaderNotice), null);
+
+  // 破損ファイル・steps 表不在の DB でも例外を出さず安全にフォールバックする
+  const dir = tempDir();
+  const brokenDb = path.join(dir, "broken.db");
+  const noTableDb = path.join(dir, "empty.db");
+  fs.writeFileSync(brokenDb, "not a sqlite file", "utf8");
+  const db = new DatabaseSync(noTableDb);
+  try {
+    db.exec("CREATE TABLE other (id INTEGER PRIMARY KEY)");
+  } finally {
+    db.close();
+  }
+  for (const badPath of [brokenDb, noTableDb]) {
+    assert.equal(readMaxStepIdx(badPath), -1);
+    assert.equal(readParentSubagentLinks(badPath, new Set(["sub-1"])).size, 0);
+    assert.deepEqual(readParentSubagentNotices(badPath, -1), { notices: [], maxIdx: -1 });
+    assert.equal(readChildStepCallIds(badPath, -1).maxIdx, -1);
+  }
 });
