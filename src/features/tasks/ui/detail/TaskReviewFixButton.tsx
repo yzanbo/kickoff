@@ -1,24 +1,16 @@
-import { useState } from "react";
 import { STATE_LOOKS } from "@shared/chat/stateLooks";
-import { renderTaskPrompt } from "@shared/tasks/prompts";
 import type { TaskDetail } from "@shared/tasks/types";
-import { useAction } from "@/foundation/ui/hooks/useAction";
-import { ErrorText } from "@/foundation/ui/kit/ErrorText";
-import { Field } from "@/foundation/ui/kit/Field";
 import { Notice } from "@/foundation/ui/kit/Notice";
 import { Popover, usePopover } from "@/foundation/ui/kit/Popover";
-import { useWorktrees } from "@/foundation/ui/workplace/worktreesStore";
 import { ChatLabel, ChatStateMark, useChatStates } from "@/features/chat/ui";
-import { useTaskPrompts } from "@/features/tasks/ui/stores";
-import { startInChat, startInNewChat } from "./startTask";
 import { TaskChatAiField } from "./TaskChatAiField";
-import { fixChatWorkplaceNoticeOf, fixTargetOf, fixWorkplaceStateOf } from "./taskReviewsModel";
-import { startButtonLabel, startChatsOf, taskBranchName, taskWorktreeLabel, type StartTarget } from "./taskStartModel";
-import { useTaskChatAiOptions } from "./useTaskChatAiOptions";
+import { TaskPromptField, TaskStartCard, TaskStartFrame } from "./TaskStartFrame";
+import { taskWorktreeLabel } from "./taskStartModel";
+import { useTaskReviewFix, type TaskReviewFixState } from "./useTaskReviewFix";
 
 /**
- * 確認待ちで選んだ未対応の指摘を直すボタンとポップオーバー。
- * レビュー時の作業場所を既定にし、使えない・不明な場合は利用者が修正先を選んでから開始する
+ * 確認待ちで選んだ未対応の指摘を直すボタンとポップオーバー。中身は「実行する」などと同じ組み立て:
+ * 先頭の説明 →［どのチャットで］の枠（頼む先のチャット・頼むチャットの AI・頼む文）→［修正先の作業場所］の枠 → 下に固定した始めるボタン
  */
 export function TaskReviewFixButton({
   projectId,
@@ -32,60 +24,16 @@ export function TaskReviewFixButton({
   onStarted: () => void;
 }) {
   const { anchor, ...pop } = usePopover();
-  const { task } = detail;
-  const worktrees = useWorktrees(projectId);
-  const prompts = useTaskPrompts(projectId);
-  const { stateOf } = useChatStates();
-  const action = useAction<"fix">();
-  const [pickedTarget, setPickedTarget] = useState<StartTarget | null>(null);
-  const [pickedPlace, setPickedPlace] = useState<string | null>(null);
-  const [editedText, setEditedText] = useState<string | null>(null);
-
-  const chats = startChatsOf(detail.chats);
-  const wpState = fixWorkplaceStateOf(detail.reviews, worktrees);
-  const target = fixTargetOf(pickedTarget, chats, wpState);
-  const chat = target === "new" ? null : (chats.find((c) => c.id === target) ?? null);
-  const busy = chat?.status === "running";
-  const ai = useTaskChatAiOptions({ projectId, chat });
-  const chatNotice = target === "new" ? null : fixChatWorkplaceNoticeOf(chat, wpState);
-  const selectedPlace = pickedPlace ?? wpState.defaultPath;
-  const hasGitWorkplace = (worktrees?.length ?? 0) > 0;
-  const initialBranch = taskBranchName(task.number, worktrees?.map((w) => w.branch) ?? []);
-  const template = prompts.data?.find((p) => p.kind === "review_fix")?.text;
-  const text = editedText ?? (template === undefined ? "" : renderTaskPrompt(template, task));
-  const needsWorkplaceChoice = target === "new" && selectedPlace === null;
-  const canSubmit = selectedIds.length > 0 && text.trim() !== "" && !wpState.loading && !needsWorkplaceChoice && action.busy === null;
-
+  const f = useTaskReviewFix(projectId, detail, selectedIds);
   const close = () => {
     pop.close();
-    action.reset();
+    f.closed();
   };
-
-  const submit = () => {
-    if (!canSubmit) return;
-    const body = text.trim();
-    const ids = [...selectedIds];
-    void action.run("fix", async () => {
-      const ok =
-        target === "new"
-          ? await startInNewChat(
-              projectId,
-              task,
-              body,
-              { branch: null, worktreePath: selectedPlace && selectedPlace !== "main" ? selectedPlace : null },
-              { hasGitWorkplace, initialBranch },
-              { fixFindingIds: ids, provider: ai.provider, options: ai.optionsPatch },
-            )
-          : chat !== null && (await startInChat(projectId, task, chat, body, null, { fixFindingIds: ids, options: ai.optionsPatch }));
-      if (!ok) return;
-      ai.reset();
-      setEditedText(null);
-      setPickedPlace(null);
-      setPickedTarget(null);
+  const submit = () =>
+    f.submit(() => {
       onStarted();
       close();
     });
-  };
 
   return (
     <>
@@ -103,85 +51,97 @@ export function TaskReviewFixButton({
         レビュー指摘を直す{selectedIds.length > 0 ? `（${selectedIds.length} 件）` : ""}
       </button>
       {pop.open && (
-        <Popover anchor={anchor} align="end" label="レビュー指摘を直す" title="レビュー指摘を直す" className="task-start-pop" dismissable={action.busy === null} onClose={close}>
-          <form
-            className="task-start-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              submit();
-            }}
-          >
+        <Popover anchor={anchor} align="end" label="レビュー指摘を直す" title="レビュー指摘を直す" className="task-start-pop" dismissable={!f.starting} onClose={close}>
+          <TaskStartFrame submitLabel={f.submitLabel} canSubmit={f.canSubmit} error={f.error} onSubmit={submit}>
             <p className="muted small">選んだ {selectedIds.length} 件の指摘だけを修正します（実装の回と確定済みステップは変わりません）。</p>
-            <fieldset className="task-start-field">
-              <legend className="field-label">どのチャットで</legend>
-              {chats.map((c, i) => (
-                <label key={c.id} className="check">
-                  <input type="radio" name="task-fix-target" checked={target === c.id} onChange={() => setPickedTarget(c.id)} />
-                  <span className="task-start-choice">
-                    <span className="task-start-chat">
-                      <ChatStateMark chat={c} />
-                      <span className="task-start-chat-name">
-                        <ChatLabel chat={c} />
-                      </span>
-                    </span>
-                    <span className="muted small">
-                      {i === 0 && "いちばん最近 · "}
-                      {STATE_LOOKS[stateOf(c)].label}
-                    </span>
-                  </span>
-                </label>
-              ))}
-              <label className="check">
-                <input type="radio" name="task-fix-target" checked={target === "new"} onChange={() => setPickedTarget("new")} />
-                <span>新しいチャットで始める</span>
-              </label>
-            </fieldset>
-            {chatNotice && (
-              <Notice look="boxed" className="task-review-wp-notice" role="status">
-                {chatNotice}
-              </Notice>
-            )}
-            {target === "new" && wpState.loading && (
-              <Notice look="boxed" className="task-review-wp-notice" role="status">
-                作業場所を確認しています…
-              </Notice>
-            )}
-            {target === "new" && !wpState.loading && (wpState.availableWorktrees.length > 0 || wpState.notice !== null) && (
-              <fieldset className="task-start-field">
-                <legend className="field-label">修正先の作業場所</legend>
-                {wpState.notice && (
-                  <Notice look="boxed" className="task-review-wp-notice" role="status">
-                    {wpState.notice}
-                  </Notice>
-                )}
-                {wpState.availableWorktrees.map((w) => (
-                  <label key={w.path} className="check">
-                    <input type="radio" name="task-fix-place" checked={selectedPlace === w.path} onChange={() => setPickedPlace(w.path)} />
-                    <span className="task-start-choice">
-                      <span>{wpState.reviewed.kind === "worktree" && wpState.reviewed.worktree.path === w.path ? "レビュー時のワークツリー" : "ワークツリー"}</span>
-                      <span className="muted small">{taskWorktreeLabel(w)}</span>
-                    </span>
-                  </label>
-                ))}
-                <label className="check">
-                  <input type="radio" name="task-fix-place" checked={selectedPlace === "main"} onChange={() => setPickedPlace("main")} />
-                  <span>本体</span>
-                </label>
-              </fieldset>
-            )}
-            <TaskChatAiField ai={ai} />
-            <Field label="頼む文">
-              <textarea rows={6} autoFocus value={text} onChange={(e) => setEditedText(e.target.value)} />
-            </Field>
-            <ErrorText message={action.error ?? prompts.error} />
-            <div className="task-start-actions">
-              <button type="submit" className="btn btn-primary" data-size="sm" disabled={!canSubmit}>
-                {action.busy !== null ? "始めています…" : startButtonLabel(busy)}
-              </button>
-            </div>
-          </form>
+            <TaskStartCard>
+              <FixTargetField f={f} />
+              <TaskChatAiField ai={f.ai} />
+              <TaskPromptField rows={6} value={f.text} onChange={f.setText} onSubmit={submit} />
+            </TaskStartCard>
+            <FixPlaceCard f={f} />
+          </TaskStartFrame>
         </Popover>
       )}
     </>
+  );
+}
+
+/** どのチャットで: 直結チャットと新しいチャット。既存のチャットの作業場所の知らせは、選んだ行のすぐ下に出す（どのチャットの話か分かるように） */
+function FixTargetField({ f }: { f: TaskReviewFixState }) {
+  const { stateOf } = useChatStates();
+  return (
+    <fieldset className="task-start-field">
+      <legend className="field-label">どのチャットで</legend>
+      {f.chats.map((c, i) => (
+        <div key={c.id} className="task-start-row">
+          <label className="check">
+            <input type="radio" name="task-fix-target" checked={f.target === c.id} onChange={() => f.pickTarget(c.id)} />
+            <span className="task-start-choice">
+              <span className="task-start-chat">
+                <ChatStateMark chat={c} />
+                <span className="task-start-chat-name">
+                  <ChatLabel chat={c} />
+                </span>
+              </span>
+              <span className="muted small">
+                {i === 0 && "いちばん最近 · "}
+                {STATE_LOOKS[stateOf(c)].label}
+              </span>
+            </span>
+          </label>
+          {f.target === c.id && f.chatNotice && (
+            <Notice look="boxed" className="task-start-notice task-start-row-notice" role="status">
+              {f.chatNotice}
+            </Notice>
+          )}
+        </div>
+      ))}
+      <label className="check">
+        <input type="radio" name="task-fix-target" checked={f.target === "new"} onChange={() => f.pickTarget("new")} />
+        <span>新しいチャットで始める</span>
+      </label>
+    </fieldset>
+  );
+}
+
+/**
+ * ［修正先の作業場所］の枠。作業場所を読み込んでいる間は、選んだチャットに関わらず「確認しています」の知らせだけを出す（読み終わって消える枠を一瞬見せず、
+ * 既存のチャットを選んでいても、まだ頼めない理由が分かるように）。読み終わったら、新しいチャットで選ぶものがあるときだけ枠を出す
+ */
+function FixPlaceCard({ f }: { f: TaskReviewFixState }) {
+  const { wpState } = f;
+  if (wpState.loading) {
+    return (
+      <Notice look="boxed" className="task-start-notice" role="status">
+        作業場所を確認しています…
+      </Notice>
+    );
+  }
+  if (f.target !== "new" || (wpState.availableWorktrees.length === 0 && wpState.notice === null)) return null;
+  return (
+    <TaskStartCard>
+      <fieldset className="task-start-field">
+        <legend className="field-label">修正先の作業場所</legend>
+        {wpState.notice && (
+          <Notice look="boxed" className="task-start-notice" role="status">
+            {wpState.notice}
+          </Notice>
+        )}
+        {wpState.availableWorktrees.map((w) => (
+          <label key={w.path} className="check">
+            <input type="radio" name="task-fix-place" checked={f.selectedPlace === w.path} onChange={() => f.pickPlace(w.path)} />
+            <span className="task-start-choice">
+              <span>{wpState.reviewed.kind === "worktree" && wpState.reviewed.worktree.path === w.path ? "レビュー時のワークツリー" : "ワークツリー"}</span>
+              <span className="muted small">{taskWorktreeLabel(w)}</span>
+            </span>
+          </label>
+        ))}
+        <label className="check">
+          <input type="radio" name="task-fix-place" checked={f.selectedPlace === "main"} onChange={() => f.pickPlace("main")} />
+          <span>本体</span>
+        </label>
+      </fieldset>
+    </TaskStartCard>
   );
 }

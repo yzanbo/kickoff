@@ -80,7 +80,7 @@ export interface CustomModelPick {
 
 /**
  * いまの［∨］の AI で残す選択（AI が替わっていれば null = 消えたものとして扱い、AI の既定に任せる）。
- * ［∨］の AI は、自分で選んでいない間は作業するチャットの AI に合わせて替わるので、前の AI で選んだモデルの名前をほかの AI に送らない
+ * ［∨］の AI は、自分で選んでいない間は頼むチャットの AI に合わせて替わるので、前の AI で選んだモデルの名前をほかの AI に送らない
  */
 export function keptCustomPick(pick: CustomModelPick | null, provider: ProviderId | null): CustomModelPick | null {
   return pick !== null && pick.provider === provider ? pick : null;

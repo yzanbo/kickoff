@@ -1,0 +1,124 @@
+/* タスクを始めるポップオーバー（features/tasks/detail/TaskStartFrame。「実行する」など・「レビュー指摘を直す」で同じ）: 見出し・中身・下に固定した段と、中の枠・選ぶ行 */
+@layer feature {
+  /* 全体はスクロールせず、見出しを上に、始めるボタンの段を下に残して、間の中身だけをスクロールする */
+  .task-start-pop {
+    width: min(480px, calc(100vw - 32px));
+    max-height: min(80vh, 640px);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 12px 14px;
+  }
+
+  .task-start-form {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .task-start-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .task-start-footer {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+
+  /* 失敗の文（段の中の間は gap で空けるので、文の上下の余白は付けない） */
+  .task-start-error {
+    margin: 0;
+  }
+
+  .task-start-actions {
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .task-start-actions kbd {
+    margin-left: 6px;
+  }
+
+  /* 線で囲んだ枠（［どのチャットで］・［作業場所］。中の欄を縦に） */
+  .task-start-card {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+
+  /* どのチャットで・作業場所の組（名前の下に選ぶ行を縦に） */
+  .task-start-field {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .task-start-field legend {
+    margin-bottom: 2px;
+    padding: 0;
+  }
+
+  /* 選ぶ行と、その行に添える知らせ（選んだチャットの作業場所の知らせ。どの行の話か分かるよう、ラジオの分だけ下げる） */
+  .task-start-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .task-start-row-notice {
+    margin-left: 22px;
+  }
+
+  /* 作業場所の知らせ（実装した作業場所を確認できない・確認している・レビュー時と違う） */
+  .task-start-notice {
+    padding: 6px 8px;
+  }
+
+  /* 選ぶ行の文（1 行目が名前、2 行目が補足。長い名前は省く） */
+  .task-start-choice {
+    min-width: 0;
+  }
+
+  .task-start-field .check.disabled {
+    cursor: not-allowed;
+    opacity: 0.72;
+  }
+
+  .task-start-disabled-reason {
+    display: block;
+    color: var(--state-needs-input);
+  }
+
+  .task-start-chat {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .task-start-chat-name {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}

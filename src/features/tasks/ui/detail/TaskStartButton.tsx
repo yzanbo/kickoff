@@ -7,7 +7,7 @@ import { useTaskStart } from "./useTaskStart";
 /**
  * 1 件の画面のボタン（状態で名前が変わる: 検討中「調べる」・実行待ち「実行する」・実行中「続ける」・レビュー待ち「レビューを頼む」・レビュー中「続ける」。
  * 確認待ち・完了・取消は出さない）。
- * 押すと確かめのポップオーバー（どのチャットで・作業場所・頼む文）。始めている間（作業場所を移す確かめのダイアログも）は外を押しても閉じない
+ * 押すと確かめのポップオーバー（［どのチャットで］の枠（チャット・AI・頼む文）と［作業場所］の枠）。始めている間（作業場所を移す確かめのダイアログも）は外を押しても閉じない
  */
 export function TaskStartButton({ projectId, detail }: { projectId: number; detail: TaskDetail }) {
   // 中の ref は分けて受ける（オブジェクトのまま pop.anchor を ref に渡すと React Compiler が外す）

@@ -8,11 +8,13 @@ import {
   parseBranchPrefixValue,
 } from "@/features/tasks/ui/settings/TaskBranchSettingsFields";
 import { BranchSuggestPanel } from "./BranchSuggestPanel";
+import { DetailsToggle } from "./DetailsToggle";
 import type { BranchSuggestState } from "./useBranchSuggest";
 
 /**
  * 「新しいワークツリー」下のブランチ名入力と提案操作欄。
- * 左端に接頭辞（8 候補＋「なし」・状態表示）の 1 枠選択、右に後ろの名前、下の操作行に左側 1 プッシュ実効設定・右寄せで［AI に考えてもらう］［∨］を置く
+ * 左端に接頭辞（8 候補＋「なし」・状態表示）の 1 枠選択、右に後ろの名前、下の操作行に左側 1 プッシュ実効設定・右寄せで［AI に考えてもらう］［∨］を置く。
+ * 実効設定は「提案に使う AI:」を頭に付け（すぐ上の頼むチャットの AI と見分けるため。［∨］のパネルと同じ呼び名）、長ければ「…」で切らずに折り返す
  */
 export function BranchNameField({
   b,
@@ -59,7 +61,7 @@ export function BranchNameField({
       {b.canSuggest && (
         <div className="task-branch-suggest-bar">
           <span className="task-branch-one-push-meta muted small">
-            {b.canOnePush ? b.onePushLabel : "この AI は 1 プッシュ提案に未対応です"}
+            {b.canOnePush ? `提案に使う AI: ${b.onePushLabel}` : "この AI は 1 プッシュ提案に未対応です"}
           </span>
           <div className="task-branch-suggest-actions">
             {b.canOnePush && (
@@ -74,16 +76,7 @@ export function BranchNameField({
                 <Sparkles size={13} /> {b.suggesting ? "考えています…" : "AI に考えてもらう"}
               </button>
             )}
-            <button
-              type="button"
-              className="btn task-branch-panel-toggle"
-              data-size="sm"
-              aria-label="ブランチ名の提案設定"
-              aria-expanded={b.panelOpen}
-              onClick={b.togglePanel}
-            >
-              <ChevronDown size={13} className={cx(b.panelOpen && "open")} aria-hidden />
-            </button>
+            <DetailsToggle open={b.panelOpen} label="ブランチ名の提案設定" onToggle={b.togglePanel} />
           </div>
         </div>
       )}

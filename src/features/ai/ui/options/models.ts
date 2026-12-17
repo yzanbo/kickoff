@@ -108,7 +108,7 @@ export function fastSupportOf(model: ModelOption | undefined, loading: boolean, 
 }
 
 /**
- * 見せて送るファストモード（チャット欄と作業するチャットの AI 欄で同じ）。対応が確かなときだけ選んだ値で、取得中・分からない間はオフ
+ * 見せて送るファストモード（チャット欄とタスクの「頼むチャットの AI」の欄で同じ）。対応が確かなときだけ選んだ値で、取得中・分からない間はオフ
  * （希望は消さずに持っておき、実行には渡さない。省くと既存のチャットの前の値のまま送られ、見せた値と食い違う）
  */
 export const effectiveFastMode = (fastSupport: FastSupport, picked: boolean): boolean => fastSupport === "supported" && picked;

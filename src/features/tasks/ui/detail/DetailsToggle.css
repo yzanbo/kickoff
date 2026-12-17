@@ -1,0 +1,15 @@
+/* タスクを始めるポップオーバーの［∨］（features/tasks/detail/DetailsToggle）: ブランチ名の提案と AI の欄で同じ見た目。「実行する」などと「レビュー指摘を直す」の両方で使うので、部品が自分で読み込む */
+@layer feature {
+  .task-details-toggle {
+    flex: none;
+    padding-inline: 6px;
+  }
+
+  .task-details-toggle svg {
+    transition: transform 0.15s;
+  }
+
+  .task-details-toggle svg.open {
+    transform: rotate(180deg);
+  }
+}

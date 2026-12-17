@@ -101,7 +101,7 @@ test("shouldApplyBranchSuggestion: 待機中に別リクエスト・手入力・
 test("keptCustomPick: ［∨］で選んだモデル・推論の深さは、選んだときの AI の間だけ残し、AI が替わったら消えたものとして扱う", () => {
   const pick = { provider: "claude" as const, model: "opus", effort: "high" as const };
   assert.equal(keptCustomPick(pick, "claude"), pick);
-  // 作業するチャットの AI に合わせて［∨］の AI が Codex に替わった: Claude のモデルを Codex へ送らない
+  // 頼むチャットの AI に合わせて［∨］の AI が Codex に替わった: Claude のモデルを Codex へ送らない
   assert.equal(keptCustomPick(pick, "codex"), null);
   assert.equal(keptCustomPick(pick, null), null);
   assert.equal(keptCustomPick(null, "claude"), null);

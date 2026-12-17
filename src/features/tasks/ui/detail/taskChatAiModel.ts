@@ -1,10 +1,18 @@
-// タスク詳細の全入口で使う「作業するチャットの AI」設定の計算（新規・既存切替、外部設定追従、ファストモード条件統一、送信用パッチ変換）
+// タスク詳細の全入口で使う「頼むチャットの AI」（新しいチャットなら「新しいチャットの AI」）の設定の計算
+// （新規・既存切替、外部設定追従、ファストモード条件統一、送信用パッチ変換、閉じた欄のまとめと変えた項目）
 import { providerCan } from "@shared/ai/providers";
 import type { ModelOption } from "@shared/ai/types";
 import type { Chat } from "@shared/chat/types";
-import type { ChatOptions, EffortLevel, ProviderId } from "@shared/settings/types";
+import { EFFORT_LABELS, PROVIDER_LABELS, type ChatOptions, type EffortLevel, type ProviderId } from "@shared/settings/types";
 import type { TaskChatOptionsPatch } from "@shared/tasks/types";
-import { effectiveFastMode, fitChatOptions, type FastSupport } from "@/features/ai/ui";
+import {
+  EFFORT_UNSET_LABEL,
+  effectiveFastMode,
+  fitChatOptions,
+  modelDisplayName,
+  providerDefaultModelLabel,
+  type FastSupport,
+} from "@/features/ai/ui";
 
 /** タスク詳細の設定欄で扱う 3 項目（権限モードは含めない） */
 export interface TaskChatAiValues {
@@ -57,8 +65,89 @@ export function resolveTaskChatAiValues(input: {
     input.edit !== null && input.edit.key === input.key && sameTaskChatAiValues(input.edit.base, input.base)
       ? input.edit.value
       : input.base;
-  const fitted = fitChatOptions({ ...raw, permission_mode: "default" }, input.models, input.provider);
+  return fitTaskChatAiValues(raw, input.models, input.provider);
+}
+
+/** 設定値をモデルに合わせる（一覧にないモデル・そのモデルが対応していない深さとファストモードを外す。チャット欄と同じ fitChatOptions の決まり） */
+export function fitTaskChatAiValues(value: TaskChatAiValues, models: readonly ModelOption[], provider: ProviderId): TaskChatAiValues {
+  const fitted = fitChatOptions({ ...value, permission_mode: "default" }, models, provider);
   return { model: fitted.model, effort: fitted.effort, fast_mode: fitted.fast_mode };
+}
+
+/** 既存のチャットのいまの値から変えた項目（色と添え書きを出す） */
+export interface TaskChatAiChanges {
+  model: boolean;
+  effort: boolean;
+  fast_mode: boolean;
+}
+
+const NO_TASK_CHAT_AI_CHANGES: TaskChatAiChanges = { model: false, effort: false, fast_mode: false };
+
+/**
+ * 変えた項目。比べる元は、チャットのいまの値をモデルに合わせた値（fittedBase）。合わせる前の値と比べると、モデルが null の
+ * Codex などのチャットは、何も変えなくても既定のモデルに直った分が「変えた」になるため。
+ * fittedBase が null（新しいチャット）なら、書き換わる既存のチャットがないので比べない
+ */
+export function taskChatAiChangesOf(values: TaskChatAiValues, fittedBase: TaskChatAiValues | null): TaskChatAiChanges {
+  if (fittedBase === null) return NO_TASK_CHAT_AI_CHANGES;
+  return { model: values.model !== fittedBase.model, effort: values.effort !== fittedBase.effort, fast_mode: values.fast_mode !== fittedBase.fast_mode };
+}
+
+/** 変えた項目が 1 つでもあるか */
+const hasTaskChatAiChanges =(changes: TaskChatAiChanges): boolean => changes.model || changes.effort || changes.fast_mode;
+
+/**
+ * 「送るとこのチャットの設定も変わります」を添えるか。既存のチャットで、欄を開いている間と、閉じていてもいまの値から変えた項目がある間
+ * （変えた値を残したまま閉じても、知らずにチャットの設定を変えないように）
+ */
+export function showsTaskChatAiNote(input: { isNew: boolean; open: boolean; changes: TaskChatAiChanges }): boolean {
+  return !input.isNew && (input.open || hasTaskChatAiChanges(input.changes));
+}
+
+/** 閉じた AI の欄のまとめの 1 項目（changed = いまの値から変えた項目。色を付ける） */
+export interface TaskChatAiSummaryPart {
+  text: string;
+  changed: boolean;
+}
+
+/**
+ * モデルを指定しない（null）ときの言葉。開いた欄のモデルの 1 番目の選択肢と、閉じたまとめで同じにする
+ * （Claude は「AI の既定」、ほかの AI はその AI の既定のモデル。一覧を読んでいる間は「読み込み中…」）
+ */
+export function unsetModelLabelOf(provider: ProviderId, models: ModelOption[], loadingModels: boolean): string {
+  if (provider === "claude") return loadingModels ? "読み込み中…" : "AI の既定";
+  return loadingModels && models.length === 0 ? "読み込み中…" : providerDefaultModelLabel(provider, models);
+}
+
+/** 閉じた欄のモデルの言葉（開いた欄のモデルの選択肢と同じ。modelDisplayName は一覧が空だと生の ID を返すので、届くまでは「読み込み中…」） */
+function modelTextOf(provider: ProviderId, model: string | null, models: ModelOption[], loadingModels: boolean): string {
+  if (!providerCan(provider, "models")) return "モデル: AI の既定に任せる";
+  if (model === null) return unsetModelLabelOf(provider, models, loadingModels);
+  return loadingModels && models.length === 0 ? "読み込み中…" : modelDisplayName(models, model);
+}
+
+/**
+ * 閉じた AI の欄のまとめ（AI · モデル · 推論の深さ［· ファストモード］）。言葉は開いた欄の選択肢と同じにする。
+ * fastMode は対応を確かめた値（effectiveFastMode）で、確かめている間に送る値（オフ）と食い違わないようにする。
+ * ファストモードを外したときは、変えたことが見えるよう「ファストモードを使わない」を添える
+ */
+export function taskChatAiSummaryOf(input: {
+  provider: ProviderId;
+  values: TaskChatAiValues;
+  fastMode: boolean;
+  models: ModelOption[];
+  loadingModels: boolean;
+  changes: TaskChatAiChanges;
+}): TaskChatAiSummaryPart[] {
+  const { provider, values, changes } = input;
+  const parts: TaskChatAiSummaryPart[] = [
+    { text: PROVIDER_LABELS[provider], changed: false },
+    { text: modelTextOf(provider, values.model, input.models, input.loadingModels), changed: changes.model },
+    { text: values.effort ? EFFORT_LABELS[values.effort] : EFFORT_UNSET_LABEL, changed: changes.effort },
+  ];
+  if (input.fastMode) parts.push({ text: "ファストモード", changed: changes.fast_mode });
+  else if (changes.fast_mode && !values.fast_mode) parts.push({ text: "ファストモードを使わない", changed: true });
+  return parts;
 }
 
 /**
