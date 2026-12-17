@@ -57,7 +57,7 @@
 
 ## 4. AI CLI の更新確認と会話記録の調査
 
-- **バージョン確認先**: 新しいリリースの検知は `scripts/check-agent-updates.mjs`。確認済みバージョンは Claude が `package.json` の `@anthropic-ai/claude-agent-sdk` と `src/features/ai/core/providers/claude/wire.ts`、Codex が `src/features/ai/core/providers/codex/protocol.ts`、Antigravity CLI（`agy`）が `src/features/ai/core/providers/gemini/provider.ts` の各 `TESTED_VERSION`。CLI を上げるより先に旧バイナリの型やヘルプを控える。
+- **バージョン確認先**: 新しい版の検知は `scripts/check-agent-updates.mjs`。知らせは 24 時間ごとの確認なので、上げる前に `npm view @anthropic-ai/claude-agent-sdk dist-tags` で最新の版を確かめる。確認済みバージョンは Claude が `package.json` の SDK と `claude/wire.ts`、Codex が `codex/protocol.ts`、Antigravity CLI（`agy`）が `gemini/provider.ts`（どれも `src/features/ai/core/providers/` の下）の各 `TESTED_VERSION`。CLI を上げる前に旧バイナリの型やヘルプを控える。
 - **Codex の更新確認**:
   - `codex app-server generate-ts --out <dir>`（`--experimental` 含む）を控えた旧出力と `diff -rq` で比べ、変化があれば `protocol.ts` を直す。
   - 砂場では `~/.codex` の DB を開けないため、空の一時フォルダを `CODEX_HOME` にして `codex app-server -c '…'` で設定名を確認する（信頼は `-c 'projects={"パス"={trust_level="trusted"}}'`。`codex debug app-server send-message-v2` は `-c` を内部に渡さない）。
@@ -67,7 +67,7 @@
   - `fixture:seed` → `dev:fixture`（API は `--fixture` で 4319）で次の 7 項目を確かめる: ① 初期化応答、② 権限の頼み（`POST /api/approvals/:id`）、③ 続き（`quit-dev.mjs --fixture` で再起動し同じ会話 ID で継続。`DELETE /api/chats/:chatId/reconnect` は接続待ち取消用）。
     ④ 作業中送信（`when: "now"` で `told`）、⑤ 砂場外書き込み拒否、⑥ 設定保護（`~/.gemini/antigravity-cli/settings.json`・`~/.gemini/config/config.json` 拒否）、⑦ ToDo（`update_steps` の更新がピルに届くこと）。
   - 砂場内の `agy acp` は PTY を作れずコマンドが動かないため、実機確認は `dev:fixture` を使う。Gemini の週の枠が尽きたときは `options.model: "claude-sonnet-5-5"` を使う（`-low` 付きは Kickoff では効かない）。
-  - 保存済み許可規則ガード（`src/features/ai/core/providers/gemini/rules.ts`・`src/features/ai/core/providers/acp/unasked.ts`）の確認は、利用者の `~/.gemini` を触らず `--gemini-dir <一時フォルダ>` を差し込む PATH ラッパーで `tsx` 実行する（作業フォルダは `$TMPDIR` 外に置く）。更新時は `~/.gemini/antigravity-cli/log/cli-*.log` の `applyUserSettings`・`CLI settings initialized`・`ApplyProjectPermissionGrants` と、本体 `strings` の `~/.gemini/` パス一覧を確認する。
+  - 保存済み許可規則ガード（`src/features/ai/core/providers/` の `gemini/rules.ts`・`acp/unasked.ts`）の確認は、利用者の `~/.gemini` を触らず `--gemini-dir <一時フォルダ>` を差し込む PATH ラッパーで `tsx` 実行する（作業フォルダは `$TMPDIR` 外に置く）。更新時は `~/.gemini/antigravity-cli/log/cli-*.log` の `applyUserSettings`・`CLI settings initialized`・`ApplyProjectPermissionGrants` と、本体 `strings` の `~/.gemini/` パス一覧を確認する。
   - 利用者の設定（`~/.gemini/config/config.json` の `userSettings.nativeMemoryEnabled: false`）でメモリの道具（`memory_write` など）が出ていないことも確かめる。
   - 子チャットで `/usage` を送り、使用状況が表示され、親チャットの説明は次の通常の指示で届くことを確かめる。
 - **Claude 自動圧縮の再現と文脈量の計測**:
