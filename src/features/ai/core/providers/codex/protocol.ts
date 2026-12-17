@@ -1,11 +1,11 @@
 /**
  * Codex の app-server（`codex app-server`。改行区切りの JSON-RPC。"jsonrpc" の欄は付けない）のやり取りのうち、Kickoff が使う分だけの型。
- * 確かめた版: codex-cli 0.177.4（`codex app-server generate-ts` の出力の v2 から手で写した。生成物はリポジトリに入れない）。
+ * 確かめた版: codex-cli 0.178.0（`codex app-server generate-ts` の出力の v2 から手で写した。生成物はリポジトリに入れない）。
  * 版が上がって形が変わったら、生成し直して見比べ、ここを直す
  */
 
 /** 確かめた codex-cli の版（上の型を写した版） */
-export const TESTED_VERSION = "0.177.4";
+export const TESTED_VERSION = "0.178.0";
 
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
 
@@ -265,7 +265,7 @@ export interface CodexModel {
   serviceTiers?: { id: string; name: string; description: string }[];
 }
 
-/** ファストモードの速さの区分の ID（model/list の serviceTiers で名前が "Fast"。0.177.4 のどのモデルもこの ID） */
+/** ファストモードの速さの区分の ID（model/list の serviceTiers で名前が "Fast"。0.178.0 のどのモデルもこの ID） */
 export const CODEX_FAST_SERVICE_TIER = "priority";
 /** 標準の速さの区分の ID（null は上書きを外すだけで、config.toml の service_tier に戻りうるため、オフははっきりこれを送る。型の説明の「標準の速さは "default"」） */
 export const CODEX_STANDARD_SERVICE_TIER = "default";
