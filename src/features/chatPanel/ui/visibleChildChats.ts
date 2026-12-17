@@ -30,14 +30,21 @@ function subscribeVisibleChildSources(listener: () => void): () => void {
 }
 
 /**
+ * chatId のチャットの画面の右の欄で、見えている子チャットのタブ（null = チャットを開いていない。空）。
+ * URL の RouteContext の外で読むとき（別ウィンドウの殻は、メインのウィンドウの URL を自分で受けて chatId を渡す）
+ */
+export function useVisibleChildChatsOf(chatId: number | null): ReadonlySet<number> {
+  // チャットを開いていなければ読まない（ない欄の状態を作らない）。並びは文字にして比べ、変わったときだけ作り直す
+  const ids = useSyncExternalStore(subscribeVisibleChildSources, () => (chatId === null ? "" : visibleChildIdsOf(chatId).join(",")));
+  return ids === "" ? NONE : new Set(ids.split(",").map(Number));
+}
+
+/**
  * いま開いているチャットの画面の右の欄で、見えている子チャットのタブ（孫・ひ孫も同じ欄に並ぶ）。
- * サイドバーの子チャットの行を、いちばん上のチャットの行と同じ「開いている」見た目にするのに使う（右の欄を閉じていれば空。分けたペインなら、それぞれの表のタブ）。
+ * サイドバーの子チャットの行・タスクの一覧の行を、開いているチャットと同じ灰色の見た目にするのに使う（右の欄を閉じていれば空。分けたペインなら、それぞれの表のタブ）。
  * 別ウィンドウでは、メインのウィンドウからの写し・届いた並びを読む（visibleChildIdsOf）
  */
 export function useVisibleChildChats(): ReadonlySet<number> {
   const route = useRoute();
-  const chatId = route.name === "chat" ? route.chatId : null;
-  // チャットを開いていなければ読まない（ない欄の状態を作らない）。並びは文字にして比べ、変わったときだけ作り直す
-  const ids = useSyncExternalStore(subscribeVisibleChildSources, () => (chatId === null ? "" : visibleChildIdsOf(chatId).join(",")));
-  return ids === "" ? NONE : new Set(ids.split(",").map(Number));
+  return useVisibleChildChatsOf(route.name === "chat" ? route.chatId : null);
 }

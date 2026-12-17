@@ -8,7 +8,7 @@ import type { TaskNav } from "@/features/tasks/ui/taskNav";
 import { TaskListMenu } from "./TaskListMenu";
 import { CandidateSection, TaskSection } from "./TaskListSections";
 import { PendingSection } from "./TaskPendingSection";
-import { useTaskList, type TaskListState } from "./useTaskList";
+import { useTaskList, type TaskListPlace, type TaskListState } from "./useTaskList";
 
 /** 一覧の中身（読み込み中・空・検索の当たりなし・取り込み待ち → 「タスク候補」→「タスク」の大見出し） */
 function TaskListBody({ s }: { s: TaskListState }) {
@@ -43,8 +43,8 @@ function TaskListBody({ s }: { s: TaskListState }) {
 }
 
 /** ツールパネルの「タスク」の一覧（上に検索、下に取り込み待ち・タスク候補・タスクの状態のまとまり） */
-export function TaskList({ nav }: { nav: TaskNav }) {
-  const s = useTaskList(nav);
+export function TaskList({ nav, ...place }: { nav: TaskNav } & TaskListPlace) {
+  const s = useTaskList(nav, place);
   return (
     <div className="tasks-list">
       <div className="tasks-toolbar">

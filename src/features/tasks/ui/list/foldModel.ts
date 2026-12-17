@@ -1,0 +1,61 @@
+// タスクの一覧のまとまりの開閉の計算。覚えている開閉（ui:fold）に、目立たせる行のあるまとまりの一時的な開きと、押して畳んだ印を重ねる。
+// 一時的な開きと印の覚え（FoldMemo）はウィンドウごとに 1 つ（./foldMemo.ts）で、新しいチャットが見えたときだけ作り直す
+import type { TaskState, TaskSummary } from "@shared/tasks/types";
+
+/** まとまりの開閉の覚え（ui:fold の place "tasks" の中のキー。プロジェクトごとに覚える） */
+export const foldKey = {
+  pending: (projectId: number) => `${projectId}:pending`,
+  candidates: (projectId: number) => `${projectId}:candidates`,
+  tasks: (projectId: number) => `${projectId}:tasks`,
+  closed: (projectId: number) => `${projectId}:candidates-closed`,
+  heading: (projectId: number, heading: string) => `${projectId}:heading:${heading}`,
+  state: (projectId: number, state: TaskState) => `${projectId}:state:${state}`,
+};
+
+/** 一時的な開きと押して畳んだ印の覚え（キーは foldKey。プロジェクトを含むので、ほかのプロジェクトの一覧には効かない） */
+export interface FoldMemo {
+  /** 作り直したときに見えていたチャット（中央のチャット＋右の欄の子チャット）。この中にないチャットが見えたら作り直す */
+  seen: readonly number[];
+  /** 作り直してから、目立たせる行が入ったまとまり（行が出ていっても、作り直すまで開いたまま） */
+  opened: readonly string[];
+  /** 作り直してから押して畳んだまとまり（目立たせる行があっても開かない） */
+  pressed: readonly string[];
+}
+
+export const EMPTY_FOLD_MEMO: FoldMemo = { seen: [], opened: [], pressed: [] };
+
+/**
+ * 見えているチャットに、作り直したときに見えていなかったチャットがあれば作り直す（一時的な開きと印を捨てる）。
+ * 減っただけ（右の欄を閉じた・ボードを開いた）・同じなら前の覚えのまま。A → B → A は、戻った A が B のときに見えていないので作り直す
+ */
+export function rebuildFoldMemo(memo: FoldMemo, visible: readonly number[]): FoldMemo {
+  return visible.some((id) => !memo.seen.includes(id)) ? { seen: visible, opened: [], pressed: [] } : memo;
+}
+
+/**
+ * 目立たせる行のあるまとまり（「タスク」の大見出しと状態の小見出し）。検索で絞る前のタスクから求める（検索で絞っても開き方を変えない）。
+ * 並びは文字の順（同じまとまりなら同じ並びにして、足すかどうかを並びの文字で比べる）
+ */
+export function highlightFoldKeys(tasks: readonly Pick<TaskSummary, "number" | "state">[], highlighted: ReadonlySet<number>, projectId: number): string[] {
+  const states = new Set<string>();
+  for (const task of tasks) if (highlighted.has(task.number)) states.add(foldKey.state(projectId, task.state));
+  return states.size > 0 ? [foldKey.tasks(projectId), ...[...states].sort()] : [];
+}
+
+/** 覚えに、一時的に開いたまとまりを足す（どれももうあれば同じ覚え） */
+export function addOpened(memo: FoldMemo, keys: readonly string[]): FoldMemo {
+  const added = keys.filter((key) => !memo.opened.includes(key));
+  return added.length > 0 ? { ...memo, opened: [...memo.opened, ...added] } : memo;
+}
+
+/** 見出しを押したあとの覚え（shown = 押す前に見えていた開閉。畳んだら押して畳んだ印を付け、開いたら外す） */
+export function pressFold(memo: FoldMemo, key: string, shown: boolean): FoldMemo {
+  const marked = memo.pressed.includes(key);
+  if (shown) return marked ? memo : { ...memo, pressed: [...memo.pressed, key] };
+  return marked ? { ...memo, pressed: memo.pressed.filter((k) => k !== key) } : memo;
+}
+
+/** 見える開閉: 検索の間はいつも開く。ほかは、押して畳んだ印がなく、覚えている開閉が開くか一時的に開いていれば開く */
+export function foldShownOpen(fold: { searching: boolean; pressed: boolean; remembered: boolean; temporary: boolean }): boolean {
+  return fold.searching || (!fold.pressed && (fold.remembered || fold.temporary));
+}

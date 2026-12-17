@@ -21,7 +21,8 @@ import { firstLine } from "@/features/tasks/ui/taskStateModel";
 import { candidateRowTip } from "./candidateRowModel";
 import { stateGroupsFor } from "./stateDropModel";
 import { useStateDrop, type StateDropTarget } from "./useStateDrop";
-import { foldKey, type TaskListState } from "./useTaskList";
+import { foldKey } from "./foldModel";
+import type { TaskListState } from "./useTaskList";
 
 /** 「タスク候補」「タスク」の大見出し（中の状態・フォルダの小見出し FOLD_ROW より強く。文字の色と太さはグループの見出しの型） */
 const FOLD_BIG: FoldLook = { wrap: "row-section", head: "custom-group-head tasks-big-head", name: "custom-group-name", count: "custom-group-count", iconSize: 13 };
