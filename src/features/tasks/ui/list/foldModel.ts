@@ -55,7 +55,11 @@ export function pressFold(memo: FoldMemo, key: string, shown: boolean): FoldMemo
   return marked ? { ...memo, pressed: memo.pressed.filter((k) => k !== key) } : memo;
 }
 
-/** 見える開閉: 検索の間はいつも開く。ほかは、押して畳んだ印がなく、覚えている開閉が開くか一時的に開いていれば開く */
+/**
+ * 見える開閉: 検索の間はいつも開く。ほかは、覚えている開閉が開くか、押して畳んだ印がなく一時的に開いていれば開く。
+ * 印が止めるのは一時的な開きだけ（覚え ui:fold はほかのウィンドウの書き込みでもそろうので、ほかのウィンドウで開いた見出しはここでも開く。
+ * このウィンドウで押して畳むと覚えにも「閉じる」を書くので、印があって覚えが開くのは、ほかのウィンドウが開いたときだけ）
+ */
 export function foldShownOpen(fold: { searching: boolean; pressed: boolean; remembered: boolean; temporary: boolean }): boolean {
-  return fold.searching || (!fold.pressed && (fold.remembered || fold.temporary));
+  return fold.searching || fold.remembered || (!fold.pressed && fold.temporary);
 }

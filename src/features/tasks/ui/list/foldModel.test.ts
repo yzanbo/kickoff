@@ -57,15 +57,28 @@ test("pressFold: 開いて見えていた見出しを押したら印を付け、
   assert.equal(pressFold(EMPTY_FOLD_MEMO, key, false), EMPTY_FOLD_MEMO);
 });
 
-test("foldShownOpen: 検索の間はいつも開き、ほかは押して畳んだ印がなく、覚えか一時的な開きが開いていれば開く", () => {
+test("foldShownOpen: 検索の間はいつも開き、ほかは覚えが開くか、押して畳んだ印がなく一時的に開いていれば開く", () => {
   const base = { searching: false, pressed: false, remembered: false, temporary: false };
   assert.equal(foldShownOpen(base), false);
   assert.equal(foldShownOpen({ ...base, remembered: true }), true);
   assert.equal(foldShownOpen({ ...base, temporary: true }), true);
   // 押して畳んだ見出しは、目立たせる行があっても開かない
   assert.equal(foldShownOpen({ ...base, temporary: true, pressed: true }), false);
-  assert.equal(foldShownOpen({ ...base, remembered: true, pressed: true }), false);
+  // 印が止めるのは一時的な開きだけ（覚えが開くのは、ほかのウィンドウが開いたとき）
+  assert.equal(foldShownOpen({ ...base, remembered: true, pressed: true }), true);
   assert.equal(foldShownOpen({ ...base, pressed: true, searching: true }), true);
+});
+
+test("押して畳んだ見出しも、ほかのウィンドウで開けば開き、ほかのウィンドウで畳めば一時的な開きがあっても畳む（ui:fold がそろう）", () => {
+  const key = foldKey.state(1, "done");
+  // このウィンドウで、一時的に開いていた見出しを押して畳んだ（印が付き、覚えには「閉じる」を書く）
+  const memo = pressFold(memoOf({ seen: [2], opened: [key] }), key, true);
+  const shownWith = (remembered: boolean) => foldShownOpen({ searching: false, pressed: memo.pressed.includes(key), remembered, temporary: memo.opened.includes(key) });
+  assert.equal(shownWith(false), false);
+  // 画面だけの別ウィンドウで同じ見出しを開いた（覚えが「開く」になり、storage の知らせでこのウィンドウにも届く）
+  assert.equal(shownWith(true), true);
+  // 別ウィンドウでまた畳んだ（印が残っているので、目立たせる行のまとまりでも開かない）
+  assert.equal(shownWith(false), false);
 });
 
 test("一時的に開いた見出しを押すと畳み、検索の間に 2 回押しても畳んだまま、検索をやめてから押すと開く", () => {
