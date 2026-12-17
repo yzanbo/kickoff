@@ -1,6 +1,6 @@
 # タスク（`features/tasks`）
 
-ツールパネルの「タスク」。ノート `タスク/NNNN_名前` と DB の状態・ステップ・レビュー・GitHub 紐づけ・つながりの組。番号が ID、名前はフォルダから読む。
+ツールパネルの「タスク」。ノート `タスク/NNNN_名前` と DB の状態・ステップ・レビュー・GitHub 紐づけ・つながりの組。番号が ID、名前はフォルダから読む。一覧の画面の決まりは `ui/list/AGENTS.md`。
 
 ## 地図
 
@@ -8,7 +8,7 @@
 - `core/service.ts`・`summaries.ts`: 芯（店・`sync`・控え・通知・`serial`）
 - `core/structure.ts`・`candidateFolders.ts`: フォルダ作成・改名・削除・候補追従
 - `core/edits.ts`・`stateEdits.ts`・`findingEdits.ts`・`githubLinkEdits.ts`・`githubStates.ts`・`proposals.ts`・`chats.ts`: 状態・指摘・GitHub・ステップ・参考資料・確かめ・`chatLinks.ts`
-- `core/start.ts`・`workplace.ts`・`reviewGate.ts`・`branchSuggest.ts`・`db/`: 依頼（`fix-chat` 復元・`review-chat`）・実装場所・送信前ゲート・ブランチ案 / 店（`schema`・`db/reviews`・`db/githubLinks`・`db/branchSettings`）
+- `core/start.ts`・`workplace.ts`・`reviewGate.ts`・`branchSuggest.ts`・`db/`: 依頼（`fix-chat` 復元・`review-chat`）・実装場所・送信前ゲート・ブランチ案 / 店（`schema`・`db/`）
 - `core/folders.ts`・`backup.ts`・`pending.ts`・`imports.ts`・`candidateCarryOver.ts`: 置き場同期・控え・取り込み
 
 ## 決まり

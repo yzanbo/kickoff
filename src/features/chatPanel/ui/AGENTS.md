@@ -5,7 +5,7 @@
 ## 地図
 - `panelFollow.ts`: サイドバーの別ウィンドウへ写す（下書きのタブの欄と位置・右の欄で見えている子チャット。種類の follow）
 - `childChatsRelay.ts`: 右の欄で見えている子チャットを、ツールパネルの別ウィンドウ・画面だけの別ウィンドウへ送る・受ける（送るのは sidebar の `popoutHosts.ts` から `publishVisibleChildChats`。受けるのは殻の `chatPanel.visibleChildChats`）
-- `visibleChildChats.ts`: 右の欄で見えている子チャット `useVisibleChildChats`（サイドバーの子チャットの行）。別ウィンドウでは写し・届いた並びを読む（`visibleChildIdsOf`）
+- `visibleChildChats.ts`: 右の欄で見えている子チャット `useVisibleChildChats`（サイドバーの子チャットの行・タスクの一覧の灰色の行）。別ウィンドウでは写し・届いた並びを読む（`visibleChildIdsOf`）
 
 ## 落とし穴
 - `panelFollow` は受けたウィンドウのパネルを写しの店にする（`setPanelReplica`）ので、パネルを自分で持つウィンドウ（ツールパネルの別ウィンドウ・画面だけの別ウィンドウ）には付けない。それらのウィンドウへは `childChatsRelay.ts` で子チャットだけを送る。

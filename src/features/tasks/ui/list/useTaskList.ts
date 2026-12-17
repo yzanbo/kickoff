@@ -15,6 +15,7 @@ import { addCandidateItem, candidateToTask } from "@/features/tasks/ui/taskActio
 import { openNoteFrom, type TaskNav } from "@/features/tasks/ui/taskNav";
 import { importPendingFolders, trashPendingFolder } from "./pendingActions";
 import { needsImportConfirm } from "./pendingModel";
+import { useTaskHighlight } from "./useTaskHighlight";
 
 /** 右クリックした行 */
 export type ListMenuTarget =
@@ -65,6 +66,7 @@ export function useTaskList(nav: TaskNav) {
   const menu = useContextMenu<ListMenuTarget>();
   const chats = useProjectChatsWithNoteChats(projectId);
   const { stateOf } = useChatStates();
+  const highlighted = useTaskHighlight(projectId);
 
   const openCandidate = (item: CandidateItem) => openNoteFrom(nav, candidateNotePath(item.path));
   return {
@@ -78,6 +80,8 @@ export function useTaskList(nav: TaskNav) {
     view,
     /** タスクの番号 → つながるチャット（アーカイブしていないもの）の状態（行の点） */
     chatStates: taskChatStates(chats, stateOf),
+    /** 灰色の地を付けるタスクの番号（いま見えているチャットのタスク） */
+    highlighted,
     /** 読めなかった一覧を読み直す */
     retry: () => reloadTaskBoard(projectId),
     menu,

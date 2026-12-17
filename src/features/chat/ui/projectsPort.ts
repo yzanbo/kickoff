@@ -3,7 +3,8 @@
 import { defineNewProjectAfter, type ProjectChat, type ProjectChats } from "@/features/projects/ui";
 import { reportFailure } from "@/foundation/ui/kit/ask";
 import { confirmMoveChatToProject } from "./chatActions";
-import { currentChats, knownChat, useChats, useChatsValue, useKnownChat } from "./store/knownChats";
+import { useKnownChat } from "./store/knownChatHooks";
+import { currentChats, knownChat, useChats, useChatsValue } from "./store/knownChats";
 
 declare module "@/features/projects/ui/new/openNewProject" {
   interface NewProjectAfterMap {

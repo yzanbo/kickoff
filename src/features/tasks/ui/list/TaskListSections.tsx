@@ -6,6 +6,7 @@ import { ACTOR_LABELS, CANDIDATE_STATE_LABELS, type CandidateItem, type TaskProp
 import { FOLD_ROW, FoldSection, type FoldLook } from "@/foundation/ui/kit/FoldHead";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { Tag } from "@/foundation/ui/kit/Tag";
+import { cx } from "@/foundation/ui/lib/cx";
 import { formatDayTime } from "@/foundation/ui/lib/time";
 import { StatusSlot, summaryState, TaskStateBadge } from "@/features/chat/ui";
 import type { CandidateView, StateGroupView } from "@/features/tasks/ui/boardModel";
@@ -45,7 +46,7 @@ function ChatStatesMark({ states }: { states: readonly AgentState[] | undefined 
 
 /**
  * タスクの行（左端にチャットの状態の点・番号・名前（後ろにフォルダが見つからない印。取消は下に理由の 1 行目）・「直し」のバッジ・ステップの進み・押されていない確かめのベル。
- * 実行中・レビュー中は下の端に進みのバー）。
+ * 実行中・レビュー中は下の端に進みのバー）。いま見えているチャットのタスクは灰色の地（サイドバーで灰色になる行と同じ）。
  * 運んでほかのタスクの参考資料の欄・状態の小見出しへ落とせる
  */
 function TaskRow({ s, task }: { s: TaskListState; task: TaskSummary }) {
@@ -54,7 +55,7 @@ function TaskRow({ s, task }: { s: TaskListState; task: TaskSummary }) {
   return (
     <button
       type="button"
-      className="list-item task-row"
+      className={cx("list-item task-row", s.highlighted.has(task.number) && "selected")}
       draggable
       onDragStart={(e) => startTaskDrag(e, { projectId: s.projectId, number: task.number })}
       onClick={() => s.openTask(task.number)}
