@@ -568,6 +568,7 @@
 | TSK-044 | 中央のチャット・右の欄の子チャットを開いたとき、表示中のツールパネル（別ウィンドウも）の同一プロジェクトの別タスク詳細を紐づくタスクへ切り替える（一覧・閉じたパネル・手動選択は保つ。ステップ追加欄の書きかけは 3 択で確認し、再移動で古い確認を閉じる） | tasks | T:chatSelectionModel,taskFollowModel,stepDrafts,askQueue,M |
 | TSK-052 | いま見えているチャット（中央・右の欄の子チャット。サイドバーで灰色になる行と同じ。アーカイブ済みも）のタスクの行を一覧で灰色にする（一覧と同じプロジェクトだけ・候補の行は付けない・ツールパネルとその別ウィンドウと画面だけの別ウィンドウ） | tasks | T:highlightModel,knownChatHooks,childChatsRelay,M |
 | TSK-053 | 灰色の行のある畳んだまとまり（大見出しも）を一時的に開く（覚えは変えず新しいチャットが見えるまで開いたまま・押して畳んだ見出しは開かない・運ぶ間は待つ・画面だけの別ウィンドウは開かない） | tasks | T:foldModel,M |
+| TSK-054 | 灰色の行が増えた・新しい選択・一覧が見えたとき、隠れていればそこまでスクロール（見えていれば動かさない・開く動きのあと 1 回・閉じたツールパネルと画面だけの別ウィンドウは動かさない） | tasks | T:scrollModel,M |
 | TSK-045 | 詳細でステップ（実装・観点）と指摘を別欄化し完了回数・履歴・経緯・過去資料を表示、欄・回・リスト・行の開閉を独立保存 | tasks | T:tasks/reviews,db/reviews,taskFoldKeys,taskReviewsModel,taskStepsModel,migrations.v21,M |
 | TSK-046 | 確認待ちで未対応指摘を選び修正中へ（作業場所引継・不可/不明は選択）、対象指摘だけ直しレビュー待ち経由で再レビュー | tasks | T:tasks/flow,routes.reviews,routes.imports,taskStartModel,M |
 | TSK-047 | 「GitHub」欄で PR・Issue を複数紐づけ・解除（URL 正規化・重複防止・連携先でいま聞けたものはアプリ内、他は保存 URL・控え復元） | tasks | T:tasks/githubLinks,routes.githubLinks,taskGitHubModel,migrations.v22,M |

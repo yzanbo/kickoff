@@ -1,4 +1,5 @@
 import "./TaskList.css";
+import { useRef } from "react";
 import { ClipboardList, SearchX } from "lucide-react";
 import { EmptyState } from "@/foundation/ui/kit/EmptyState";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
@@ -8,6 +9,7 @@ import type { TaskNav } from "@/features/tasks/ui/taskNav";
 import { TaskListMenu } from "./TaskListMenu";
 import { CandidateSection, TaskSection } from "./TaskListSections";
 import { PendingSection } from "./TaskPendingSection";
+import { useHighlightScroll } from "./useHighlightScroll";
 import { useTaskList, type TaskListPlace, type TaskListState } from "./useTaskList";
 
 /** 一覧の中身（読み込み中・空・検索の当たりなし・取り込み待ち → 「タスク候補」→「タスク」の大見出し） */
@@ -42,15 +44,17 @@ function TaskListBody({ s }: { s: TaskListState }) {
   );
 }
 
-/** ツールパネルの「タスク」の一覧（上に検索、下に取り込み待ち・タスク候補・タスクの状態のまとまり） */
+/** ツールパネルの「タスク」の一覧（上に検索、下に取り込み待ち・タスク候補・タスクの状態のまとまり。目立たせる行が隠れていればスクロールする） */
 export function TaskList({ nav, ...place }: { nav: TaskNav } & TaskListPlace) {
   const s = useTaskList(nav, place);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useHighlightScroll({ bodyRef, active: place.visible && !place.windowed, highlighted: [...s.highlighted], chats: s.visibleChats, projectId: s.projectId });
   return (
     <div className="tasks-list">
       <div className="tasks-toolbar">
         <SearchField className="tasks-search" value={s.query} onChange={s.setQuery} placeholder="番号・名前・ステップ・メモで探す" label="タスクを探す" />
       </div>
-      <div className="tasks-body">
+      <div className="tasks-body" ref={bodyRef}>
         <ErrorText message={s.board.error} onRetry={s.board.loaded ? undefined : s.retry} />
         <TaskListBody s={s} />
       </div>

@@ -35,8 +35,10 @@ const NO_TASKS: readonly TaskSummary[] = [];
 
 /** 一覧を出している所（TasksViewPage から） */
 export interface TaskListPlace {
-  /** 画面だけの別ウィンドウ（灰色の地だけ。まとまりを一時的に開かない） */
+  /** 画面だけの別ウィンドウ（灰色の地だけ。まとまりを一時的に開かず、スクロールもしない） */
   windowed: boolean;
+  /** 利用者に見えているか（閉じたツールパネル・裏のタブの中は false。スクロールしない） */
+  visible: boolean;
 }
 
 /**
@@ -60,7 +62,7 @@ export function useTaskList(nav: TaskNav, { windowed }: TaskListPlace) {
   const view = board.data && (!searching || hits) ? boardView(board.data, hits, queryWords(query)) : null;
   const headings = board.data?.candidate_headings ?? [];
   const keys = [foldKey.pending(projectId), foldKey.candidates(projectId), foldKey.tasks(projectId), foldKey.closed(projectId), ...headings.map((h) => foldKey.heading(projectId, h)), ...TASK_STATES.map((s) => foldKey.state(projectId, s))];
-  const { visible, highlighted } = useTaskHighlight(projectId);
+  const { visible, chats: visibleChats, highlighted } = useTaskHighlight(projectId);
   const folds = useTaskFolds({ projectId, keys, searching, windowed, tasks: board.data?.tasks ?? NO_TASKS, visible, highlighted });
   const menu = useContextMenu<ListMenuTarget>();
   const chats = useProjectChatsWithNoteChats(projectId);
@@ -78,8 +80,10 @@ export function useTaskList(nav: TaskNav, { windowed }: TaskListPlace) {
     view,
     /** タスクの番号 → つながるチャット（アーカイブしていないもの）の状態（行の点） */
     chatStates: taskChatStates(chats, stateOf),
-    /** 灰色の地を付けるタスクの番号（いま見えているチャットのタスク） */
+    /** 灰色の地を付けるタスクの番号（いま見えているチャットのタスク。並びは中央のチャットのタスクが先） */
     highlighted,
+    /** いま見えているチャット（並びの順。スクロールの行き先で、選び直したチャットのタスクを引く） */
+    visibleChats,
     /** 読めなかった一覧を読み直す */
     retry: () => reloadTaskBoard(projectId),
     menu,

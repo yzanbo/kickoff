@@ -57,6 +57,7 @@ function TaskRow({ s, task }: { s: TaskListState; task: TaskSummary }) {
     <button
       type="button"
       className={cx("list-item task-row", s.highlighted.has(task.number) && "selected")}
+      data-task-number={task.number}
       draggable
       onDragStart={(e) => startTaskDrag(e, { projectId: s.projectId, number: task.number })}
       onClick={() => s.openTask(task.number)}

@@ -102,5 +102,5 @@ export function TasksViewPage(props: ProjectViewContext) {
     },
   };
   // 番号・プロジェクトが替わったら作り直す（書きかけのステップ・開いたメニューを前のタスクに残さない）
-  return open > 0 ? <TaskDetailView key={detailKey} nav={nav} number={open} stepDrafts={stepDrafts} /> : <TaskList key={props.project.id} nav={nav} windowed={props.windowed === true} />;
+  return open > 0 ? <TaskDetailView key={detailKey} nav={nav} number={open} stepDrafts={stepDrafts} /> : <TaskList key={props.project.id} nav={nav} windowed={props.windowed === true} visible={props.visible !== false} />;
 }

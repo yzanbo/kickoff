@@ -1,3 +1,4 @@
+import type { Chat } from "@shared/chat/types";
 import { useRoute } from "@/foundation/ui/navigation/router";
 import { useKnownChats } from "@/features/chat/ui";
 import { useVisibleChildChatsOf } from "@/features/chatPanel/ui";
@@ -9,13 +10,13 @@ export function useVisibleChatIdsOf(centerId: number | null): number[] {
 }
 
 /**
- * いま見えているチャットの ID と、灰色の地を付けるタスクの番号（見えているチャットの、一覧のプロジェクトのタスク。サイドバーで灰色になる行と同じチャット）。
+ * いま見えているチャットの ID とチャット（並びの順）と、灰色の地を付けるタスクの番号（見えているチャットの、一覧のプロジェクトのタスク。サイドバーで灰色になる行と同じチャット）。
  * 中央のチャットは useRoute（別ウィンドウでも、一覧はメインのウィンドウの URL の RouteContext の内側にある）、右の欄の子チャットは useVisibleChildChatsOf で読む。
  * 別ウィンドウでは中央のチャットの詳細を読んでいないので、一覧にないチャット（アーカイブ済み）は行を取って引く
  */
-export function useTaskHighlight(projectId: number): { visible: number[]; highlighted: ReadonlySet<number> } {
+export function useTaskHighlight(projectId: number): { visible: number[]; chats: readonly Chat[]; highlighted: ReadonlySet<number> } {
   const route = useRoute();
   const visible = useVisibleChatIdsOf(route.name === "chat" ? route.chatId : null);
   const chats = useKnownChats(visible, { fetch: true });
-  return { visible, highlighted: highlightedTaskNumbers(chats, projectId) };
+  return { visible, chats, highlighted: highlightedTaskNumbers(chats, projectId) };
 }
