@@ -2,6 +2,7 @@ import { useEffect, useRef, type RefObject } from "react";
 import type { Chat } from "@shared/chat/types";
 import { useLatest } from "@/foundation/ui/hooks/useLatest";
 import { currentChatSelection, useChatSelection } from "@/features/chat/ui";
+import { useDraggingTask } from "@/features/tasks/ui/taskDrag";
 import { selectedTaskOf } from "./highlightModel";
 import { increasedNumbers, mergeScrollJob, scrollTargetOf, scrollTopToReveal, type ScrollJob } from "./scrollModel";
 
@@ -45,11 +46,13 @@ interface HighlightScrollInput {
  * 目立たせる行が隠れているとき、見えるところまでスクロールする（すでに見えていれば動かさない）。
  * きっかけは、目立たせる行が増えた・新しい選択が届いた・一覧が見えるようになった（scrollModel）。減っただけ・検索をやめただけでは動かさず、
  * ほかのときは利用者がスクロールしても引き戻さない。動かすのはきっかけのあと 1 回だけで、行が描かれ、祖先のまとまりが開き終えてから。
- * 行き先は動かす直前に決める（待つ間に届いた選択は、2 回動かさずに行き先だけを替える。一覧が描き直す前でも店から直に読む）
+ * 行き先は動かす直前に決める（待つ間に届いた選択は、2 回動かさずに行き先だけを替える。一覧が描き直す前でも店から直に読む）。
+ * タスクの行を運んでいる間は動かさない（並びがずれて、カーソルの下の落とす先が変わらないように）。きっかけは貯めて、運び終えたら動かす
  */
 export function useHighlightScroll({ bodyRef, active, highlighted, chats, projectId }: HighlightScrollInput): void {
   const selection = useChatSelection();
-  const latest = useLatest({ active, highlighted, chats, projectId });
+  const dragging = useDraggingTask() !== null;
+  const latest = useLatest({ active, dragging, highlighted, chats, projectId });
   const job = useRef<ScrollJob | null>(null);
   const frame = useRef(0);
   const waited = useRef(0);
@@ -77,6 +80,8 @@ export function useHighlightScroll({ bodyRef, active, highlighted, chats, projec
       const body = bodyRef.current;
       const current = job.current;
       if (!current || !latest.current.active || !body) return stop();
+      // 運んでいる間は止めて待つ（きっかけは残す。運び終えたら下の effect が動かし直す）
+      if (latest.current.dragging) return;
       waited.current += Math.min(now - last, FRAME_CAP_MS);
       last = now;
       frames += 1;
@@ -93,11 +98,11 @@ export function useHighlightScroll({ bodyRef, active, highlighted, chats, projec
     };
     frame.current = requestAnimationFrame(step);
   };
-  /** きっかけを足す（待つ時間は最後のきっかけから数え直す） */
+  /** きっかけを足す（待つ時間は最後のきっかけから数え直す。運んでいる間は貯めるだけ） */
   const schedule = (add: Partial<ScrollJob>) => {
     job.current = mergeScrollJob(job.current, add);
     waited.current = 0;
-    if (frame.current === 0) run();
+    if (frame.current === 0 && !latest.current.dragging) run();
   };
 
   // 一覧が見えるようになった（描いた・閉じていたツールパネルを開いた・1 件の画面から戻った）。見えなくなったら待っているものを捨てる
@@ -106,6 +111,13 @@ export function useHighlightScroll({ bodyRef, active, highlighted, chats, projec
     schedule({ shown: true });
     return stop;
   }, [active]);
+
+  // 運び終えたら、運んでいる間に貯めたきっかけで動かす（待つ時間は数え直す）
+  useEffect(() => {
+    if (dragging || job.current === null || frame.current !== 0) return;
+    waited.current = 0;
+    run();
+  }, [dragging]);
 
   // 目立たせる行が増えた（初めて描いたときは「見えるようになった」が受ける。見えていない間に増えた分も、見えるようになったときに動かす）
   const key = highlighted.join(",");

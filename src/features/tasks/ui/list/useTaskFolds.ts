@@ -32,9 +32,10 @@ export function useTaskFolds({ projectId, keys, searching, windowed, tasks, visi
   const stored = useCell(foldMemo);
   const dragging = useDraggingTask() !== null;
   const visibleKey = visible.join(",");
-  // 殻の作り直し（effect）を待たずに、描く時点で作り直した覚えを使う（前のチャットで一時的に開いたまとまりを 1 回余分に開いて描かない）
-  const memo = rebuildFoldMemo(stored, visible);
-  // 行を運んでいる間は新しく開かない（並びがずれて落とす先が変わらないように。落としたあとに、落とした先を開く）
+  // 殻の作り直し（effect）を待たずに、描く時点で作り直した覚えを使う（前のチャットで一時的に開いたまとまりを 1 回余分に開いて描かない）。
+  // 行を運んでいる間は、作り直しも新しく開くのも待つ（開いていたまとまりが閉じる・開くと並びがずれて、落とす先が変わる。
+  // 落としたあとに、そのとき見えているチャットで作り直すかを決め、落とした先を開く。殻の作り直しも同じく待つ = ./foldMemo.ts）
+  const memo = dragging ? stored : rebuildFoldMemo(stored, visible);
   const current = windowed || dragging ? NO_KEYS : highlightFoldKeys(tasks, highlighted, projectId);
   const currentKey = current.join("\n");
   // いま目立たせる行のまとまりを覚えに足す（行が出ていっても、作り直すまで開いたまま）。殻が作り直したら（seen が替わる）足し直す

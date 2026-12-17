@@ -6,19 +6,25 @@ import { useMainRoute } from "@/foundation/ui/navigation/useMainWindowRoute";
 import type { AppHost } from "@/foundation/ui/shell/points";
 import { createCell } from "@/foundation/ui/store";
 import { inToolPanelWindow } from "@/features/projects/ui";
+import { useDraggingTask } from "@/features/tasks/ui/taskDrag";
 import { EMPTY_FOLD_MEMO, rebuildFoldMemo, type FoldMemo } from "./foldModel";
 import { useVisibleChatIdsOf } from "./useTaskHighlight";
 
 /** このウィンドウの覚え（ui:fold にも設定にも入れない。ウィンドウを閉じる・読み込み直すと消える。書くのは一覧の effect と押したときと、ここ） */
 export const foldMemo = createCell<FoldMemo>(EMPTY_FOLD_MEMO);
 
-/** 見えているチャットに新しいチャットがあれば覚えを作り直す（rebuildFoldMemo。一覧も描く時点で同じ作り直しをするので、どちらが先でも同じ覚えになる） */
+/**
+ * 見えているチャットに新しいチャットがあれば覚えを作り直す（rebuildFoldMemo。一覧も描く時点で同じ作り直しをするので、どちらが先でも同じ覚えになる）。
+ * タスクの行を運んでいる間は作り直さず、運び終えたら、そのとき見えているチャットで決める（一覧と同じ。並びがずれて落とす先が変わらないように）
+ */
 function useRebuildFoldMemo(centerId: number | null): void {
   const key = useVisibleChatIdsOf(centerId).join(",");
+  const dragging = useDraggingTask() !== null;
   useEffect(() => {
+    if (dragging) return;
     const ids = key === "" ? [] : key.split(",").map(Number);
     foldMemo.set((memo) => rebuildFoldMemo(memo, ids));
-  }, [key]);
+  }, [key, dragging]);
 }
 
 function useInMainWindow(): void {
