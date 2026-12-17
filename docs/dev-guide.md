@@ -7,7 +7,7 @@
 ### 開発版（Kickoff Dev・ポート 4318・CDP 9333）
 - 停止・再起動の前に `/api/status` で `agents.running` が 0 か確かめる。
 - 止めるときは Electron のメインプロセス（`.../Electron.app/Contents/MacOS/Electron .`）の PID にだけ `kill -TERM` を送る（`pkill` での一括終了は書きかけの `localStorage` が消えるため禁止）。再起動するとウィンドウサイズは既定（1360×880）に戻る。
-- Bash の砂場からは `kill -TERM` が拒否されるため、`/api/status` の `agents.running` が 0 であることを確かめてから CDP（9333）の `/json/version` の `webSocketDebuggerUrl` へ `Browser.close` を送って終了させる（`node scripts/perf/quit-dev.mjs` でも可）。
+- Bash の砂場からは `kill -TERM` が拒否されるため、CDP（9333）の `/json/version` の `webSocketDebuggerUrl` へ `Browser.close` を送って終了させる（`node scripts/perf/quit-dev.mjs` でも可）。
 - 開発版のウィンドウを `osascript` の frontmost などで前に出さない（製品版で作業中の入力を奪うため）。隠れたまま `Page.captureScreenshot` や eval で確かめる。`KICKOFF_REMOTE_DEBUG` 起動時は `src/foundation/desktop/app/environment.ts` により隠れたウィンドウでもタイマーが止まらない。表示が不可欠なときは先に利用者に断る。
 - `npm run dev` が preload ビルド後に止まり 5173 を開かないときは macOS の FSEvents（`watch_all_parents`）詰まり。`CHOKIDAR_USEPOLLING=1` で動かなければ、Git 管理外の `out/` に一時ファイル `evite-poll.config.ts` を置き、`electron.vite.config` を読み込んで `renderer.server.watch = { usePolling: true, interval: 300 }` を設定し `npx electron-vite dev -c out/evite-poll.config.ts` で起動し、終わったら消す。
 
@@ -63,13 +63,13 @@
   - 砂場では `~/.codex` の DB を開けないため、空の一時フォルダを `CODEX_HOME` にして `codex app-server -c '…'` で設定名を確認する（信頼は `-c 'projects={"パス"={trust_level="trusted"}}'`。`codex debug app-server send-message-v2` は `-c` を内部に渡さない）。
   - `fixture:seed` → `dev:fixture` で、守りを弱める `.codex/config.toml` を置いた作業場所にて Auto mode と毎回聞くの 2 チャットを使い、外への書き込み・`.codex` / `.agents` / `.git/hooks` 書き込み・作業中送信・MCP（`auto: false` のブラウザ操作）・計画ツール（`[tools.update_plan]` が通り `turn/plan/updated` で ToDo がピルに届くこと）を流す。証拠は `~/.codex/sessions` の rollout（`approvals_reviewer`・断り文・`service_tier`）を見る（`GET /api/chats/:id?after=0` は 400 になる点に注意）。
   - `~/.codex/models_cache.json` の `supportedReasoningEfforts`・`serviceTiers` を `/api/providers/codex/models` と照合し、新しい推論の深さがあれば `EFFORT_LEVELS` と `EFFORT_LABELS` に足す。
-- **`agy`（Antigravity CLI）の更新確認**:
+- **`agy` の更新確認**:
   - `fixture:seed` → `dev:fixture`（API は `--fixture` で 4319）で次の 7 項目を確かめる: ① 初期化応答、② 権限の頼み（`POST /api/approvals/:id`）、③ 続き（`quit-dev.mjs --fixture` で再起動し同じ会話 ID で継続。`DELETE /api/chats/:chatId/reconnect` は接続待ち取消用）。
     ④ 作業中送信（`when: "now"` で `told`）、⑤ 砂場外書き込み拒否、⑥ 設定保護（`~/.gemini/antigravity-cli/settings.json`・`~/.gemini/config/config.json` 拒否）、⑦ ToDo（`update_steps` の更新がピルに届くこと）。
-  - 砂場内の `agy acp` は PTY を作れずコマンドが動かないため、実機確認は `dev:fixture` を使う。Gemini の週の枠が尽きたときは `options.model: "claude-sonnet-5-5"` を使う（`-low` 付きは Kickoff では効かない）。
-  - 保存済み許可規則ガード（`src/features/ai/core/providers/` の `gemini/rules.ts`・`acp/unasked.ts`）の確認は、利用者の `~/.gemini` を触らず `--gemini-dir <一時フォルダ>` を差し込む PATH ラッパーで `tsx` 実行する（作業フォルダは `$TMPDIR` 外に置く）。更新時は `~/.gemini/antigravity-cli/log/cli-*.log` の `applyUserSettings`・`CLI settings initialized`・`ApplyProjectPermissionGrants` と、本体 `strings` の `~/.gemini/` パス一覧を確認する。
+  - 砂場内の `agy acp` は PTY を作れずコマンドが動かない。Gemini の週の枠が尽きたときは `options.model: "claude-sonnet-5-5"` を使う（`-low` 付きは Kickoff では効かない）。
+  - 保存済み許可規則ガード（`gemini/rules.ts`・`acp/unasked.ts`）の確認は、利用者の `~/.gemini` を触らず `--gemini-dir <一時フォルダ>` を差し込む PATH ラッパーで `tsx` 実行する（作業フォルダは `$TMPDIR` 外に置く）。更新時は `~/.gemini/antigravity-cli/log/cli-*.log` の `applyUserSettings`・`CLI settings initialized`・`ApplyProjectPermissionGrants` と、本体 `strings` の `~/.gemini/` パス一覧を確認する。
   - 利用者の設定（`~/.gemini/config/config.json` の `userSettings.nativeMemoryEnabled: false`）でメモリの道具（`memory_write` など）が出ていないことも確かめる。
-  - 子チャットで `/usage` を送り、使用状況が表示され、親チャットの説明は次の通常の指示で届くことを確かめる。
+  - 子チャットで `/usage` を送り、使用状況が表示され、親チャットの説明は次の通常の指示と空行で分かれて届くことを確かめる（agy は文の塊を区切らずにつなぐ。`~/.gemini/antigravity-cli/brain/<ID>/.system_generated/logs/transcript.jsonl` の `USER_INPUT` で見る）。
 - **Claude 自動圧縮の再現と文脈量の計測**:
   - 再現は `CLAUDE_CODE_AUTO_COMPACT_WINDOW=100000 CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=40 KICKOFF_REMOTE_DEBUG=9333 npm run dev` で起動する（最小 100k、しきい値は `min(コンテキストウィンドウ × pct%, コンテキストウィンドウ - 13000)`）。`/tmp` の一時 Git フォルダに約 80KB のテキスト 2 つを置き、Haiku チャットで両方 Read させる。終わったら一時プロジェクト削除と開発版停止。
   - 圧縮が多いときは `~/.claude/projects/…/*.jsonl` の `compact_boundary` の `compactMetadata` と `attachment.type`（`hook_additional_context`・`instructions`・`tool_result`）を集計する（外部フックの `hook_success` は AI に送られない）。記録ファイル名はセッション ID と異なることがあるため `grep` で探す。
