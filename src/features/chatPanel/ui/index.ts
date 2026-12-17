@@ -12,6 +12,7 @@ declare module "@/foundation/ui/shell/points" {
 export const chatPanelSettings = { projectBrowserSession: storage.settings.projectBrowserSession } as const;
 export { restoreDraftTabs, useDraftTabSpots, type PlacedDraft } from "./drafts/panelDrafts";
 export { useVisibleChildChats } from "./visibleChildChats";
+export { publishVisibleChildChats } from "./childChatsRelay";
 export { panelFollow } from "./panelFollow";
 export { holdChatsElsewhere } from "./state/windowChats";
 export { chatSideAdds, type ChatSideAdd, type ChatSideAddProps } from "./chatSideAdds";

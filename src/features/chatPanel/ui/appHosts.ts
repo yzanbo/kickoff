@@ -1,5 +1,6 @@
 // chatPanel がアプリの根に置く物: 新しいチャットを始める頼み（⌘N・サイドバーのボタン・別ウィンドウ）・⌘⇧A・消したプロジェクトの下書きの片付けと、
-// 別ウィンドウ（サイドバーなど）から頼まれた、このウィンドウのパネルを変える操作・文を入れた新しいチャットのタブを開く受け手
+// 別ウィンドウ（サイドバーなど）から頼まれた、このウィンドウのパネルを変える操作・文を入れた新しいチャットのタブを開く受け手と、
+// ツールパネルの別ウィンドウ・画面だけの別ウィンドウで、メインのウィンドウの右の欄で見えている子チャットを受ける受け手
 import { useEffect } from "react";
 import { open } from "@/foundation/ui/navigation/open";
 import { parse, routeProjectId } from "@/foundation/ui/navigation/router";
@@ -7,6 +8,7 @@ import { onWindowMessage } from "@/foundation/ui/navigation/windowBus";
 import { onAppDialogRequested, openAppDialog, type AppHost } from "@/foundation/ui/shell/points";
 import { openChatTab } from "@/features/chat/ui";
 import { projectInView, useProjects } from "@/features/projects/ui";
+import { useVisibleChildChatsReceiver } from "./childChatsRelay";
 import { ActiveChatsDialog } from "./drafts/ActiveChatsDialog";
 import { discardDraft, forgetDraftsOfMissingProjects, moveDraftToProject, openDraft, openDraftSplit, setDraftGroup, setDraftTitle, togglePinDraft } from "./drafts/panelDrafts";
 import { openSeededChat } from "./openSeededChat";
@@ -54,6 +56,8 @@ function useChatPanelRequests() {
 
 export const chatPanelHosts: AppHost[] = [
   { id: "chatPanel.requests", windows: "main", useEffect: useChatPanelRequests },
+  // ツールパネルの別ウィンドウ・画面だけの別ウィンドウは、メインのウィンドウの右の欄で見えている子チャットを受ける（タスクの一覧で目立たせる行に使う）
+  { id: "chatPanel.visibleChildChats", windows: "popout", useEffect: useVisibleChildChatsReceiver },
   // 別ウィンドウでは、そのウィンドウの上に開く
   { id: "activeChats", windows: "both", order: 250, dialog: { id: "activeChats", Dialog: ActiveChatsDialog } },
 ];

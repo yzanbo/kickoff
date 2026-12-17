@@ -1,4 +1,4 @@
-// チャットのパネルのウィンドウ間の知らせ（WindowMessageMap に足す。受けるのはメインのウィンドウの ./appHosts.ts）
+// チャットのパネルのウィンドウ間の知らせ（WindowMessageMap に足す。受けるのはメインのウィンドウの ./appHosts.ts。visibleChildChats だけは別ウィンドウが受ける）
 import type { Attachment, GitHubLink } from "@shared/chat/types";
 import type { WorkplaceChoice } from "@/foundation/ui/workplace/workplace";
 import type { DraftTask } from "@/features/composer/ui";
@@ -22,5 +22,10 @@ declare module "@/foundation/ui/navigation/windowBus" {
     openSeededChat: { projectId: number; place: WorkplaceChoice; text: string; attachments: Attachment[]; link: GitHubLink | null; task: DraftTask | null };
     /** サイドバーの別ウィンドウからの、メインのウィンドウのパネルを変える操作（下書き・チャットを分けて開く。@/features/panel/ui/state/panelMirror.ts の forwardPanelOp） */
     panelOp: PanelOp;
+    /**
+     * メインのウィンドウの右の欄で見えている子チャット（いちばん上のチャットの ID → 子チャットの ID の並び）。
+     * ツールパネルの別ウィンドウ・画面だけの別ウィンドウが受ける（./childChatsRelay.ts。送るのはメインのウィンドウの sidebar の popoutHosts.ts）
+     */
+    visibleChildChats: { children: Record<number, number[]> };
   }
 }
