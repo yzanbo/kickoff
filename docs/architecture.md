@@ -243,6 +243,8 @@ scripts/  docs/    道具と文書
 | 欄 | `panelSurfaces`・`surface` | 入れ物の置き場所（DB の場所は `scope`） |
 | チャットの置き場所 | `ChatHost`・`ChatScreen` | タブ・右の欄・別ウィンドウの違いを 1 つの値に |
 | いま見ているチャット | `ViewingChatContext`・`useViewingChat` | ツールパネルが足す先 |
+| いま見えているチャット | `visibleChatIds`・`useVisibleChildChats` | 中央のチャット＋右の欄で見えている子チャット。サイドバーとタスクの一覧の灰色の行のもと |
+| 表示選択 / 選んだチャット | `ChatDisplaySelection` / `ChatSelection` | 最後に選び直したチャット（中央か右の欄。1 件の画面の切り替え・一覧のスクロールの行き先）/ サイドバー・ボードで ⌘・⇧ で選ぶ複数。hook はどちらも `useChatSelection` |
 | ツールパネル | `ToolPanel`・`ToolView`・`openToolView` | 上下左右の欄 |
 | ツールバー | `ToolBar` | 中身を選ぶアイコンの列 |
 | プロジェクトの画面 | `projectViews` | ボード・チャット・ツールパネル |
@@ -309,6 +311,7 @@ scripts/  docs/    道具と文書
 | タスク別 / タスクなし | まとめ方 `task` / `untasked` | つないだタスクで見出しに分ける / どのタスクにもつながっていないチャット |
 | 頼み方 / 頼む文 | `TaskPrompt`・表 `task_prompts` / `renderTaskPrompt` | 1 件の画面のボタン（調べる・実行する・続ける・レビューを頼む・レビュー指摘を直す）で送る文のもと（⚙ で直す）/ そこから作り、直して送る文 |
 | 頼むチャットの AI / 新しいチャットの AI | `TaskChatAiField`・`useTaskChatAiOptions` | タスクを始めるポップオーバーで頼むチャットの AI・モデル・推論の深さ（初めは閉じてまとめ 1 行。変えた値に色）/ 新しいチャットで始めるときの同じ欄 |
+| 一時的に開く / 押して畳んだ印 | `FoldMemo`・`foldShownOpen` | 灰色の行のある畳んだまとまりを、覚え（`ui:fold`）を変えずに開く / 押して畳んだ見出しは開かない。新しいチャットが見えたら作り直す |
 | 「全」の画面 | Route `allView`・`allViews` | 全プロジェクト（`#/`）・全ノート・全 GitHub・全 Docker・全変更・全 DB（`#/<id>`） |
 | 自分に関わるもの / 失敗している実行 | `GitHubMinePage`・`CiFailingPage` | 全 GitHub の上の欄（連携先だけ） |
 | 見えないプロジェクト | `isUserProject`・`projects.kind` | Kickoff が用意するもの（いまは共通だけ）。操作させず一覧の先頭に並べる（`commonFirst`） |
