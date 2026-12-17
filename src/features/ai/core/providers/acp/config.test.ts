@@ -1,12 +1,23 @@
 // ACP の形に直す純粋関数
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { configChoiceFor, acpEnv, currentChoice, effortSent, modeFor } from "./config";
+import { configChoiceFor, acpEnv, currentChoice, effortSent, modeFor, promptBlocks, textBlocks } from "./config";
 import { optionFor } from "./permissions";
 import { callAsTools, commandOf, mcpToolOf, pathsOf } from "./updates";
 import { AGY_THOUGHT_LEVEL } from "@/features/ai/core/providers/testing/acp";
 
 const modes = (...ids: string[]) => ids.map((id) => ({ id, name: id }));
+
+test("文の塊: 後ろに塊が続く塊は終わりを空行にする（agy が区切りなしでつなげても、文脈の行に指示がくっつかない）。最後の塊はそのまま", () => {
+  const texts = (blocks: ReturnType<typeof textBlocks>) => blocks.map((b) => (b as { text: string }).text);
+  assert.deepEqual(texts(textBlocks(["文脈:\n- 子チャットです", "やって"])), ["文脈:\n- 子チャットです\n\n", "やって"]);
+  assert.deepEqual(texts(textBlocks(["改行で終わる\n", "空行で終わる\n\n", "最後\n"])), ["改行で終わる\n\n", "空行で終わる\n\n", "最後\n"]);
+  assert.deepEqual(texts(textBlocks(["1 つだけ"])), ["1 つだけ"]);
+  // 文脈を添えた指示: つなげたときに、文脈の最後の行と指示が空行で分かれる。画像は文の後ろに塊のまま
+  const blocks = promptBlocks({ prompt: "やって", turnContext: "Kickoff からの文脈:\n- 子チャットです", systemPrompt: "決まり" }, { withSystemPrompt: false, images: [{ data: "AA==", mimeType: "image/png" }] });
+  assert.equal(texts(blocks.slice(0, 2)).join(""), "Kickoff からの文脈:\n- 子チャットです\n\nやって");
+  assert.deepEqual(blocks[2], { type: "image", data: "AA==", mimeType: "image/png" });
+});
 
 test("モード: 計画モードは plan、ほかは毎回聞くモード（agy は default、Cursor は agent）。なければ変えない", () => {
   assert.equal(modeFor(modes("default", "accept-edits", "plan", "auto"), "auto"), "default");

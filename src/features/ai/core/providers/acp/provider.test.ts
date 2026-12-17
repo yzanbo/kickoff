@@ -73,7 +73,7 @@ test("初期化の答えで分ける: http の MCP を受けないなら AI の�
   assert.deepEqual(created.mcpServers, []);
   assert.equal(created.systemPrompt, undefined);
   const prompt = (await agent.waitFor("session/prompt")).prompt.map((b: any) => b.text);
-  assert.deepEqual(prompt, ["<kickoff_context>\nKickoff の文脈\n</kickoff_context>", "子チャットです", "やって"]);
+  assert.deepEqual(prompt, ["<kickoff_context>\nKickoff の文脈\n</kickoff_context>\n\n", "子チャットです\n\n", "やって"]);
 });
 
 test("続き: session/resume があればそれ、なければ session/load（流し直す会話は記録にしない）、どちらもなければ新しい会話とお知らせ", async () => {

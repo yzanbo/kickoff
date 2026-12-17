@@ -1,4 +1,5 @@
 import type { StdioRpc } from "@/features/ai/core/providers/stdioRpc";
+import { textBlocks } from "./config";
 import type { ContentBlock, StopReason } from "./protocol";
 
 /** 断った理由だけを伝え直す回数の上限（1 回の実行で。伝えるたびに AI が続けて断られ続けるのを防ぐ） */
@@ -19,8 +20,6 @@ export interface PromptLoopDeps {
 }
 
 type PromptOutcome = { ok: true; stop: StopReason } | { ok: false; error: unknown };
-
-const textBlock = (text: string): ContentBlock => ({ type: "text", text });
 
 /**
  * 指示（session/prompt）を送って作業の終わりまで待つ。ACP の答えには理由の欄がないので、断った理由はいまの指示が終わってから次の指示で伝える。
@@ -65,7 +64,7 @@ export function promptLoop(deps: PromptLoopDeps) {
       const notes = deps.takeDenials();
       if (told.length === 0 && (notes.length === 0 || denialRounds >= MAX_DENIAL_FOLLOWUPS)) return outcome.stop;
       if (told.length === 0) denialRounds++;
-      send([...notes, ...told].map(textBlock), null);
+      send(textBlocks([...notes, ...told]), null);
     }
   }
 
@@ -77,7 +76,7 @@ export function promptLoop(deps: PromptLoopDeps) {
         return true;
       }
       if (finished) return false;
-      send([textBlock(text)], text);
+      send(textBlocks([text]), text);
       return true;
     },
     /** 最初の指示を送り、作業の終わりの理由を返す */

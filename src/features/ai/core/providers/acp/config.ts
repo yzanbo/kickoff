@@ -70,6 +70,14 @@ export function effortSent(options: SessionConfigOption[], effort: string | null
 const text = (value: string): ContentBlock => ({ type: "text", text: value });
 
 /**
+ * 文の塊の並び（指示・文脈・断った理由など）。agy は塊を区切りなしでそのままつなげて 1 つの依頼にする（文脈の最後の行に指示の頭がくっつき、
+ * 指示を文脈の続きと読まれる）ので、後ろに塊が続く塊は終わりを空行にして、つなげても区切りが残るようにする（塊を分けて受けるエージェントには、終わりの空白が増えるだけ）
+ */
+export function textBlocks(values: string[]): ContentBlock[] {
+  return values.map((value, i) => text(i < values.length - 1 ? value.replace(/\n*$/, "\n\n") : value));
+}
+
+/**
  * 新しいセッション・続きの頼みの共通の形。システムプロンプトに足す文は、CLI 独自の _meta で受けるならそれで（metaPrompt。続きでも渡すので、
  * 送るたびに作り直す文が届く）、エージェントが systemPrompt を受けるなら append で渡し、どちらもなければ新しいセッションの最初の指示の前に別の塊で添える（promptBlocks）
  */
@@ -90,12 +98,14 @@ export function sessionRequest(params: ProviderTurnParams, caps: AgentCapabiliti
   };
 }
 
-/** 指示（新しいセッションでシステムプロンプトを受けないエージェントなら頭にそれを、指示に添える文脈があれば次に別の塊で。画像の中身は最後に） */
+/** 指示（新しいセッションでシステムプロンプトを受けないエージェントなら頭にそれを、指示に添える文脈があれば次に別の塊で。塊の区切りは textBlocks。画像の中身は最後に） */
 export function promptBlocks(params: Pick<ProviderTurnParams, "prompt" | "turnContext" | "systemPrompt">, opts: { withSystemPrompt: boolean; images?: { data: string; mimeType: string }[] }): ContentBlock[] {
   return [
-    ...(opts.withSystemPrompt && params.systemPrompt ? [text(`<kickoff_context>\n${params.systemPrompt}\n</kickoff_context>`)] : []),
-    ...(params.turnContext ? [text(params.turnContext)] : []),
-    text(params.prompt),
+    ...textBlocks([
+      ...(opts.withSystemPrompt && params.systemPrompt ? [`<kickoff_context>\n${params.systemPrompt}\n</kickoff_context>`] : []),
+      ...(params.turnContext ? [params.turnContext] : []),
+      params.prompt,
+    ]),
     // 添えた画像の中身（受け取れるエージェントだけ。パスは指示の文にも書き添えてある）
     ...(opts.images ?? []).map((image): ContentBlock => ({ type: "image", data: image.data, mimeType: image.mimeType })),
   ];
