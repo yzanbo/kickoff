@@ -84,6 +84,8 @@ export function useTaskList(nav: TaskNav, { windowed }: TaskListPlace) {
     highlighted,
     /** いま見えているチャット（並びの順。スクロールの行き先で、選び直したチャットのタスクを引く） */
     visibleChats,
+    /** いま見えているチャットの ID（並びの順。visibleChats にまだないものは読めていない = スクロールは行き先が決まらなくても待つ） */
+    visibleIds: visible,
     /** 読めなかった一覧を読み直す */
     retry: () => reloadTaskBoard(projectId),
     menu,

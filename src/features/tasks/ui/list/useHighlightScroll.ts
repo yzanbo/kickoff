@@ -4,12 +4,12 @@ import { useLatest } from "@/foundation/ui/hooks/useLatest";
 import { currentChatSelection, useChatSelection } from "@/features/chat/ui";
 import { useDraggingTask } from "@/features/tasks/ui/taskDrag";
 import { selectedTaskOf } from "./highlightModel";
-import { increasedNumbers, mergeScrollJob, scrollTargetOf, scrollTopToReveal, type ScrollJob } from "./scrollModel";
+import { increasedNumbers, mergeScrollJob, nothingToWaitFor, scrollTargetOf, scrollTopToReveal, type ScrollJob } from "./scrollModel";
 
 /** きっかけのあと、行き先を決めるまで待つフレームの数と時間（ms）。別ウィンドウでは、同じ操作の選択が見えているチャットの変化より後に別の知らせで届く（数十 ms） */
 const MIN_FRAMES = 2;
 const MIN_WAIT_MS = 100;
-/** 行が描かれるのを待つ上限（ms。一覧・チャット・別ウィンドウの URL が後から届くとき）。過ぎたら動かさない */
+/** 行が描かれる・行き先が決まるのを待つ上限（ms。一覧・チャット・別ウィンドウの URL が後から届くとき）。過ぎたら動かさない */
 const ROW_WAIT_MS = 3000;
 /** 1 フレームで待った時間に数える上限（ms。裏のウィンドウで描くのが止まっていた間を、待った時間に数えない） */
 const FRAME_CAP_MS = 50;
@@ -39,6 +39,8 @@ interface HighlightScrollInput {
   highlighted: readonly number[];
   /** 見えているチャット（選び直したチャットのタスクを引く） */
   chats: readonly Pick<Chat, "id" | "project_id" | "task">[];
+  /** 見えているチャットの ID（chats にまだないものは読めていない。行き先が決まらなくても、読めるまで待つ） */
+  visibleIds: readonly number[];
   projectId: number;
 }
 
@@ -49,10 +51,10 @@ interface HighlightScrollInput {
  * 行き先は動かす直前に決める（待つ間に届いた選択は、2 回動かさずに行き先だけを替える。一覧が描き直す前でも店から直に読む）。
  * タスクの行を運んでいる間は動かさない（並びがずれて、カーソルの下の落とす先が変わらないように）。きっかけは貯めて、運び終えたら動かす
  */
-export function useHighlightScroll({ bodyRef, active, highlighted, chats, projectId }: HighlightScrollInput): void {
+export function useHighlightScroll({ bodyRef, active, highlighted, chats, visibleIds, projectId }: HighlightScrollInput): void {
   const selection = useChatSelection();
   const dragging = useDraggingTask() !== null;
-  const latest = useLatest({ active, dragging, highlighted, chats, projectId });
+  const latest = useLatest({ active, dragging, highlighted, chats, visibleIds, projectId });
   const job = useRef<ScrollJob | null>(null);
   const frame = useRef(0);
   const waited = useRef(0);
@@ -72,6 +74,11 @@ export function useHighlightScroll({ bodyRef, active, highlighted, chats, projec
     if (fresh) seenSeq.current = sel.seq;
     return scrollTargetOf(fresh ? mergeScrollJob(current, { selected: true }) : current, order, sel ? selectedTaskOf(sel.chatId, visibleChats, owner) : null);
   };
+  /** 行き先が決まらないまま待っても、決まることがないか（nothingToWaitFor） */
+  const idleNow = (): boolean => {
+    const { visibleIds: ids, chats: visibleChats } = latest.current;
+    return nothingToWaitFor(ids, visibleChats.map((c) => c.id), currentChatSelection()?.chatId ?? null);
+  };
   const run = () => {
     let frames = 0;
     let last = performance.now();
@@ -87,12 +94,14 @@ export function useHighlightScroll({ bodyRef, active, highlighted, chats, projec
       frames += 1;
       const ready = frames >= MIN_FRAMES && waited.current >= MIN_WAIT_MS;
       const target = ready ? targetNow(current) : null;
+      // 行き先が決まらず、待っても決まらないなら、すぐやめる（灰色の行のない一覧・タスクのないチャットの選択で、上限まで毎フレーム回さない）
+      if (ready && target === null && idleNow()) return stop();
       const row = target === null ? null : body.querySelector(`[data-task-number="${target}"]`);
       if (row && collapsesSettled(row, body)) {
         reveal(body, row);
         return stop();
       }
-      // 上限は行が描かれるのを待つ間だけ（祖先のまとまりの開く動きは、終わるまで待つ。押して畳んだ中の行は描かれないので、ここで諦める）
+      // 上限は行が描かれる・行き先が決まるのを待つ間だけ（祖先のまとまりの開く動きは、終わるまで待つ。押して畳んだ中の行は描かれないので、ここで諦める）
       if (!row && ready && waited.current > ROW_WAIT_MS) return stop();
       frame.current = requestAnimationFrame(step);
     };

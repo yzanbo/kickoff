@@ -42,6 +42,16 @@ export function scrollTargetOf(job: ScrollJob, highlighted: readonly number[], s
   return highlighted.find((n) => job.increased.includes(n)) ?? (job.shown ? (highlighted[0] ?? null) : null);
 }
 
+/**
+ * 行き先が決まらない（null）とき、もう待たなくてよいか。見えているチャットをすべて読めていて、選択がない・選択が見えているチャットなら、
+ * 待っても行き先は決まらない（あとで灰色の行が増えた・新しい選択が届いたら、そのきっかけで動かし直す）。
+ * 読めていないチャット（一覧にないアーカイブ済みを取っている間）と、まだ見えていないチャットの選択（右の欄が先に変わり、中央の URL が後から変わるときなど）は、
+ * 届けば行き先が決まることがあるので待つ
+ */
+export function nothingToWaitFor(visible: readonly number[], loaded: readonly number[], selectedChatId: number | null): boolean {
+  return visible.every((id) => loaded.includes(id)) && (selectedChatId === null || visible.includes(selectedChatId));
+}
+
 /** スクロールする箱の見えている範囲（画面の座標の上下）と、いまの scrollTop */
 export interface ScrollView {
   top: number;

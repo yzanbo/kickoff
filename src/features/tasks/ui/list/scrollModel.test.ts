@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { increasedNumbers, mergeScrollJob, scrollTargetOf, scrollTopToReveal, type ScrollJob } from "./scrollModel";
+import { increasedNumbers, mergeScrollJob, nothingToWaitFor, scrollTargetOf, scrollTopToReveal, type ScrollJob } from "./scrollModel";
 
 const job = (part: Partial<ScrollJob>): ScrollJob => mergeScrollJob(null, part);
 
@@ -45,6 +45,18 @@ test("scrollTargetOf: 見えるようになったら、選び直したチャッ�
   assert.equal(scrollTargetOf(job({ shown: true }), [1, 2], 2), 2);
   assert.equal(scrollTargetOf(job({ shown: true }), [1, 2], null), 1);
   assert.equal(scrollTargetOf(job({ shown: true }), [], null), null);
+});
+
+test("nothingToWaitFor: 見えているチャットをすべて読めていて、選択がない・見えているチャットなら、行き先が決まらなくても待たない", () => {
+  // タスクのないチャット・ほかのプロジェクトのチャットを選んだ、灰色の行のない一覧を出した
+  assert.equal(nothingToWaitFor([3, 10], [10, 3], 3), true);
+  assert.equal(nothingToWaitFor([3, 10], [3, 10], null), true);
+  // ボードなど、チャットを開いていない
+  assert.equal(nothingToWaitFor([], [], null), true);
+  // 一覧にないアーカイブ済みのチャットの行を取っている間は待つ（届けば灰色の行が増える）
+  assert.equal(nothingToWaitFor([3, 10], [10], 10), false);
+  // 選択がまだ見えていないチャット（右の欄が先に変わり、中央の URL が後から変わるとき）は待つ
+  assert.equal(nothingToWaitFor([3], [3], 12), false);
 });
 
 test("scrollTopToReveal: すべて見えていれば動かさない（null）", () => {

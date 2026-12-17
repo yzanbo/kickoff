@@ -48,7 +48,7 @@ function TaskListBody({ s }: { s: TaskListState }) {
 export function TaskList({ nav, ...place }: { nav: TaskNav } & TaskListPlace) {
   const s = useTaskList(nav, place);
   const bodyRef = useRef<HTMLDivElement>(null);
-  useHighlightScroll({ bodyRef, active: place.visible && !place.windowed, highlighted: [...s.highlighted], chats: s.visibleChats, projectId: s.projectId });
+  useHighlightScroll({ bodyRef, active: place.visible && !place.windowed, highlighted: [...s.highlighted], chats: s.visibleChats, visibleIds: s.visibleIds, projectId: s.projectId });
   return (
     <div className="tasks-list">
       <div className="tasks-toolbar">
