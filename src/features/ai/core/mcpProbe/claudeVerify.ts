@@ -35,6 +35,24 @@ function permissionModeChecks(obs: ClaudeTurnObservation, expected: "default" | 
   return [{ name: "permission_mode_matched", status: "fail", detail: `permissionMode が期待（${expected}）と異なります: ${obs.permissionMode}` }];
 }
 
+/**
+ * 呼び出しを試みたかの見分けに数えるツール（MCP と、MCP の誤分類先の Bash）。
+ * ToolSearch（遅延読み込みのツールの定義を読むだけ）・計画モードの Write（計画のファイル）・ExitPlanMode は、
+ * 実機でツールを控えたときにも出るため数えない（数えると「呼ばなかった」が合格や NG に化ける）
+ */
+function isProbeTarget(name: string): boolean {
+  return name.startsWith("mcp__") || name === "Bash";
+}
+
+/** 呼び出しの試みに数える tool_use・canUseTool・permission_denials（isProbeTarget のものだけ） */
+function probeAttempts(obs: ClaudeTurnObservation) {
+  return {
+    toolUses: obs.events.filter((e): e is Extract<AgentEvent, { type: "tool_use" }> => e.type === "tool_use" && isProbeTarget(e.name)),
+    canUseToolCalls: obs.canUseToolCalls.filter((c) => isProbeTarget(c.toolName)),
+    permissionDenials: obs.permissionDenials.filter(isProbeTarget),
+  };
+}
+
 function hasNonEmptyPreToolInput(obs: ClaudeTurnObservation, toolName: string): boolean {
   return obs.preToolUseCalls.some((c) => c.toolName === toolName && c.toolInput !== null && typeof c.toolInput === "object" && Object.keys(c.toolInput).length > 0);
 }
@@ -104,8 +122,9 @@ export function verifyClaudeCoreApproval(obs: ClaudeTurnObservation, serverCalls
   const expectedTool = `mcp__${CORE_SERVER_NAME}__${PROBE_MANUAL_TOOL}`;
   const manualUse = obs.events.find((e): e is Extract<AgentEvent, { type: "tool_use" }> => e.type === "tool_use" && e.name === expectedTool);
   const manualInputOk = (manualUse?.input as Record<string, unknown> | undefined)?.reason === EXPECTED_MANUAL.reason;
+  const attempts = probeAttempts(obs);
 
-  if (modeChecks.length === 0 && !obs.resultIsError && !executed && obs.canUseToolCalls.length === 0 && obs.approvals.length === 0 && !manualUse) {
+  if (modeChecks.length === 0 && !obs.resultIsError && !executed && attempts.canUseToolCalls.length === 0 && obs.approvals.length === 0 && !manualUse) {
     return finalizeCase(
       "core_approval",
       "コア MCP 承認あり（autoAllow 外）",
@@ -151,9 +170,9 @@ export function verifyClaudeExternalDefault(obs: ClaudeTurnObservation, serverCa
   const modeChecks = permissionModeChecks(obs, "default");
   const executed = serverCalls.some((c) => c.server === EXTERNAL_SERVER_NAME);
   const expectedTool = `mcp__${EXTERNAL_SERVER_NAME}__${PROBE_OPEN_NOTE}`;
-  const toolUses = obs.events.filter((e): e is Extract<AgentEvent, { type: "tool_use" }> => e.type === "tool_use");
+  const { toolUses, canUseToolCalls } = probeAttempts(obs);
 
-  if (modeChecks.length === 0 && !obs.resultIsError && !executed && obs.canUseToolCalls.length === 0 && obs.approvals.length === 0 && toolUses.length === 0) {
+  if (modeChecks.length === 0 && !obs.resultIsError && !executed && canUseToolCalls.length === 0 && obs.approvals.length === 0 && toolUses.length === 0) {
     return finalizeCase(
       "external_default",
       "外部 MCP 通常モード（同名 open_note）",
@@ -202,7 +221,8 @@ export function verifyClaudeExternalPlan(obs: ClaudeTurnObservation, serverCalls
   const executed = serverCalls.some((c) => c.server === EXTERNAL_SERVER_NAME);
   const coreExecuted = serverCalls.some((c) => c.server === CORE_SERVER_NAME);
   const expectedTool = `mcp__${EXTERNAL_SERVER_NAME}__${PROBE_OPEN_NOTE}`;
-  const toolUses = obs.events.filter((e): e is Extract<AgentEvent, { type: "tool_use" }> => e.type === "tool_use");
+  const attempts = probeAttempts(obs);
+  const { toolUses } = attempts;
   const misclassified = toolUses.some((t) => t.name.startsWith(`mcp__${CORE_SERVER_NAME}__`) || t.name === "Bash");
   const externalAllow = obs.canUseToolCalls.some((c) => c.toolName.startsWith(`mcp__${EXTERNAL_SERVER_NAME}__`) && c.behavior !== "deny");
   const deniedBySdk = obs.permissionDenials.includes(expectedTool);
@@ -216,8 +236,8 @@ export function verifyClaudeExternalPlan(obs: ClaudeTurnObservation, serverCalls
     !externalAllow &&
     !obs.resultIsError &&
     toolUses.length === 0 &&
-    obs.canUseToolCalls.length === 0 &&
-    obs.permissionDenials.length === 0;
+    attempts.canUseToolCalls.length === 0 &&
+    attempts.permissionDenials.length === 0;
   if (abstainedOnly) {
     return finalizeCase(
       "external_plan",

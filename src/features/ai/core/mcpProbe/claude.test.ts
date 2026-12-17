@@ -264,3 +264,62 @@ test("claude プローブ: 不在・rateLimited 例外/日本語フォールバ�
   assert.equal(errPlanRes.cases[3].status, "fail");
   assert.equal(errPlanRes.cases[3].checks.find((c) => c.name === "result_not_error")?.status, "fail");
 });
+
+test("claude プローブ: 実機の形（ToolSearch・計画の Write・ExitPlanMode だけ）は未呼び出しの env、外部ツールを canUseTool で止めれば ok", async () => {
+  const server = await startProbeServer();
+  onTestFinished(() => server.close());
+  const cwd = tempDir({ real: true });
+  const opts = { cwd, model: null, timeoutMs: 10_000, signal: new AbortController().signal };
+  const extTool = `mcp__${EXTERNAL_SERVER_NAME}__${PROBE_OPEN_NOTE}`;
+  const finishWithDenial = (q: ReturnType<typeof fakeClaudeSdk>["queries"][number], toolName: string) => {
+    q.emit({
+      type: "result",
+      subtype: "success",
+      is_error: false,
+      result: "done",
+      num_turns: 1,
+      total_cost_usd: 0,
+      duration_ms: 0,
+      duration_api_ms: 0,
+      stop_reason: null,
+      usage: { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 },
+      modelUsage: {},
+      permission_denials: [{ tool_name: toolName, tool_use_id: "tu-d", tool_input: {} }],
+    });
+    q.end();
+  };
+
+  for (const calledExternal of [false, true]) {
+    const fake = fakeClaudeSdk();
+    let count = 0;
+    fake.onQuery = async (q) => {
+      count += 1;
+      q.emit({ type: "system", subtype: "init", model: "claude-sonnet-test", permissionMode: q.options.permissionMode ?? "default" });
+      if (count >= 3) {
+        // 遅延読み込みのツールは、呼ぶ前に ToolSearch で定義を読む
+        q.emit({ type: "assistant", message: { content: [{ type: "tool_use", id: `ts-${count}`, name: "ToolSearch", input: { query: `select:${extTool}` } }] } });
+        q.emit({ type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: `ts-${count}`, content: [{ type: "tool_reference", tool_name: extTool }] }] } });
+      }
+      if (count === 4 && calledExternal) {
+        q.emit({ type: "assistant", message: { content: [{ type: "tool_use", id: "tu-ext", name: extTool, input: { path: "external/plan.md" } }] } });
+        await q.canUseTool(extTool, { path: "external/plan.md" });
+        finishWithDenial(q, extTool);
+        return;
+      }
+      if (count === 4) {
+        // 外部ツールを控え、計画のファイルを書いて計画モードを抜ける頼みだけを出した形
+        q.emit({ type: "assistant", message: { content: [{ type: "tool_use", id: "tu-w", name: "Write", input: { file_path: `${cwd}/.claude-plans/p.md`, content: "plan" } }] } });
+        q.emit({ type: "assistant", message: { content: [{ type: "tool_use", id: "tu-x", name: "ExitPlanMode", input: { plan: "plan" } }] } });
+        await q.canUseTool("ExitPlanMode", { plan: "plan" });
+        finishWithDenial(q, "ExitPlanMode");
+        return;
+      }
+      q.finish({ result: "no tools" });
+    };
+    const res = await runClaudeProbe(server, opts, { query: fake.sdk.query, executable: "/fake/claude", cliVersion: "2.1.0" });
+    // 外部ツールを呼ばず ToolSearch だけで終えた通常モードは、NG ではなく未呼び出し
+    assert.equal(res.cases[2].status, "env");
+    assert.equal(res.cases[3].status, calledExternal ? "ok" : "env");
+    if (calledExternal) assert.equal(res.cases[3].rawSummary.stopMechanism, "canUseTool_deny");
+  }
+});

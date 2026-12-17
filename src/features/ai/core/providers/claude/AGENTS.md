@@ -11,7 +11,7 @@ Agent SDK の `query` で動かす実装。外の形を写すのは `wire.ts`（
 - 設定（`settings`）と砂場の設定は `SETTINGS_DELIVERY`（標準入力の initialize）で渡す。最初の指示と Query への頼みは、Claude Code が受け取ったと答えるまで待つ。
 - Claude Code が見ない置き場（`.codex`・`.agents`・`.gemini`）は、砂場の `denyWrite` に足し（`claudeUnwatchedDirs`。書ける場所を含むものは除く）、ファイルの変更はフックで権限モードに関係なく承認カードにする（`unwatchedTargets`。計画モード・砂場なしは聞かない）。
 - 起動の環境変数（`env.ts` の `agentEnv`）で `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` を渡し、Claude Code 自身の自動のメモリを切る。書き込み先の例外（`claudeWriteExceptions`）は `plans` だけで、メモリの置き場は例外にしない。
-- `wire.ts` の `TESTED_VERSION` を上げる際は、砂場外で `npm run probe:mcp -- claude` を流し、`allowedTools`・`canUseTool`・`tool_use` / `tool_result` の `visual_id` 保持・計画モード非自動許可を確かめる（手順 `docs/dev-guide.md`）。
+- `wire.ts` の `TESTED_VERSION` を上げる際は、砂場外で `npm run probe:mcp -- claude` を流し、`allowedTools`・`canUseTool`・`tool_use` / `tool_result` の `visual_id` 保持・計画モード非自動許可を確かめる（手順 `docs/dev-guide.md`）。計画モードの外部 MCP（`readOnlyHint` なし）は、Claude Code が聞かずに通さず `canUseTool`（承認カード）に回す（2.1.351 で実測）。
 
 ## 落とし穴
 - 入力を閉じるのは `session_state_changed` の `idle` で裏の作業がないとき（`result` だけでは閉じない）。`promptId` を渡す（巻き戻しの目印）。指示に添える文脈は `turnContextHook`。承認の待ち時間は `APPROVAL_WAIT_S`。圧縮は要約の `compact` を先に出す。
