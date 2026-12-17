@@ -11,6 +11,7 @@ import type { TaskAiViews } from "./aiView";
 import type { TaskChats } from "./chats";
 import type { TaskRow } from "./db/tasks";
 import type { TaskEdits } from "./edits";
+import type { TaskGitHubStatesApi } from "./githubStates";
 import type { TaskProposals } from "./proposals";
 import type { TaskService } from "./service";
 import type { TaskStructure } from "./structure";
@@ -25,6 +26,8 @@ export interface TaskToolDeps {
   proposals: TaskProposals;
   chats: TaskChats;
   views: TaskAiViews;
+  /** GitHub の紐づけの状態を聞く・連携先の番号を引く（edit_task の add_github） */
+  github: Pick<TaskGitHubStatesApi, "read" | "resolveNumber">;
   /** 人の番へ移したことを覚える（作業の終わりの通知に添える） */
   turnNotes: Pick<TurnNotes, "moved">;
 }

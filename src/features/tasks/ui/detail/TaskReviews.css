@@ -130,7 +130,7 @@
     border-radius: 999px;
     font-size: var(--fs-11);
     line-height: 16px;
-    background: var(--surface-elev);
+    background: var(--fill-chip);
     color: var(--muted);
     white-space: nowrap;
   }

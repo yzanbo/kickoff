@@ -9,6 +9,7 @@ import type { TaskProposal } from "@shared/tasks/types";
 import { answeredProposals, proposalResultsContext, RECENT_RESULTS, TASK_CONTEXT_GONE, taskContext, type AiProposalResults, type AiTaskView } from "./aiText";
 import type { TaskAiViews } from "./aiView";
 import type { TaskChats } from "./chats";
+import { GITHUB_WAIT_SEND_MS } from "./githubStates";
 import type { TaskService } from "./service";
 
 /** 1 回に伝える確かめの結果の上限（多ければ新しいものから） */
@@ -61,8 +62,8 @@ export function createTaskTurnParts(d: TaskTurnDeps) {
       const otherPending = own.filter((p) => p.status === "pending" && (taskId === null || p.task_id !== taskId));
       let view: AiTaskView | null = null;
       if (linked) {
-        // 読めなくても（作っている間に消されたなど）送るのは止めない
-        view = await d.views.taskView(project, linked.task, chat, { dirs, proposals: taskProposals }).catch((err: unknown) => {
+        // 読めなくても（作っている間に消されたなど）送るのは止めない。GitHub の紐づけの状態は 2 秒まで待つ（間に合わなければ最後に確認したもの）
+        view = await d.views.taskView(project, linked.task, chat, { dirs, proposals: taskProposals, githubWaitMs: GITHUB_WAIT_SEND_MS }).catch((err: unknown) => {
           d.log.warn("タスクの文脈を作れませんでした", err);
           return null;
         });

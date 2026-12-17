@@ -16,6 +16,7 @@
 - macOS の「ウインドウを開き直しますか」を抑えるには `npm run dev:fixture -- -- -ApplePersistenceIgnoreState YES` で起動する。
 - 終わったら `node scripts/perf/quit-dev.mjs --fixture` で止め、`npm run fixture:seed` でデータを元に戻す。
 - `scripts/devtools/cdp.mjs` の `api()` は `--fixture` を付けないと 4318（利用者の開発版）につなぐ。フィクスチャ向けスクリプトは必ず `--fixture` を付けて実行し、書き込む前に `/api/status` の `port` が 4319 か確かめる。
+- 別のワークツリーのフィクスチャが動いていると、自分の `dev:fixture` は終了コード 0 で終わり、`--fixture` のスクリプトは相手に書き込む。起動したら `lsof -nP -iTCP:4319 -sTCP:LISTEN` の PID を `ps` で見て、自分のワークツリーか確かめる。
 
 ### コア単体の一時起動
 - 開発版が他で動いているとき、コアの API だけを通し確認するには `KICKOFF_DATA_DIR=<一時フォルダ> KICKOFF_PORT=4399 npx tsx src/app/core/daemon.ts` と `<data>/token` の Bearer を使う。

@@ -2,13 +2,13 @@
 // AI に見せないノートの場所を除くのは呼ぶ側（aiView.ts）。どの AI にも同じ文を渡すので、ツールの名前は kickoff_chat の短い名前で書く
 import { TASK_STATE_LABELS, taskNumberLabel, taskTitle, type TaskLink } from "@shared/chat/chatTask";
 import { standingContextGone, standingContextHead } from "@shared/chat/prompts";
-import type { TaskGitHubLink } from "@shared/tasks/githubLinks";
-import { taskGitHubLinkLabel } from "@shared/tasks/githubLinks";
+import type { TaskGitHubLink, TaskGitHubLinkState } from "@shared/tasks/githubLinks";
 import { stepProgress } from "@shared/tasks/flow";
 import type { TaskReview, TaskReviewFinding } from "@shared/tasks/reviews";
 import { roundSummary, stepRounds } from "@shared/tasks/steps";
 import { proposalMark } from "@shared/tasks/tools";
 import { CANDIDATE_STATE_LABELS, PROPOSAL_KIND_LABELS, type CandidateItem, type TaskProposal, type TaskStep, type TaskSummary } from "@shared/tasks/types";
+import { githubLinkLines, type GitHubLineOptions } from "./aiGitHubText";
 import { reviewLines } from "./aiReviewText";
 
 /** AI に見せるタスクの中身（場所は引き当て済み。AI に見せないノートの場所を指す参考資料は除いてある） */
@@ -24,6 +24,8 @@ export interface AiTaskView {
   findings?: TaskReviewFinding[];
   /** 紐づけた GitHub の PR・Issue（省略時は空） */
   githubLinks?: TaskGitHubLink[];
+  /** その GitHub の状態（紐づけの ID で引く。聞いていなければ省く） */
+  githubStates?: readonly TaskGitHubLinkState[];
   /** 参考資料（where = 種類と場所の文・missing = ノート・ファイルの先が見つからない） */
   refs: { id: number; where: string; memo: string | null; missing: boolean }[];
   /** まだ押されていない確かめ（このタスクの分） */
@@ -150,17 +152,15 @@ function stepLines(v: AiTaskView): string[] {
   return lines;
 }
 
-/** タスクの中身の行（文脈と read_task で同じ。確かめは呼ぶ側が足す） */
-export function taskBodyLines(v: AiTaskView): string[] {
+/** タスクの中身の行（文脈と read_task で同じ。確かめは呼ぶ側が足す。GitHub の聞けない理由は read_task だけ） */
+export function taskBodyLines(v: AiTaskView, github: GitHubLineOptions = { reasons: false }): string[] {
   const t = v.summary;
   const lines = [`- 状態: ${TASK_STATE_LABELS[t.state]}（実行のリストは${t.steps_confirmed_at === null ? "確定前" : "確定済み"}）`];
   if (t.cancel_reason) lines.push(`- ${t.state === "cancelled" ? "取消の理由" : "前に取消にしたときの理由"}: ${oneLine(t.cancel_reason)}`);
   lines.push(v.folder === null ? "- フォルダ: 見つかりません（名前を変えた・動かした・ゴミ箱に入れたなど。利用者に確かめてください）" : `- フォルダ（資料の置き場。中の資料は要るときに読む）: \`${v.folder}\``);
   lines.push(...stepLines(v));
   lines.push(...reviewLines(t, v.reviews ?? [], v.findings ?? []));
-  if ((v.githubLinks?.length ?? 0) > 0) {
-    lines.push("- GitHub:", ...(v.githubLinks ?? []).map((g) => `  - ${taskGitHubLinkLabel(g)} (${g.url})`));
-  }
+  lines.push(...githubLinkLines(v.githubLinks ?? [], v.githubStates, github));
   if (v.refs.length > 0) lines.push("- 参考資料:", ...v.refs.map((r) => `  - ID ${r.id} ${r.where}${r.missing ? `（${REF_MISSING}）` : ""}${r.memo ? ` — ${oneLine(r.memo)}` : ""}`));
   return lines;
 }
@@ -207,7 +207,7 @@ export function taskDetailText(input: { project: string; view: AiTaskView; chats
   });
   return [
     `タスク「${taskTitle(view.summary)}」（プロジェクト「${input.project}」）`,
-    ...taskBodyLines(view),
+    ...taskBodyLines(view, { reasons: true }),
     ...pendingLines(view.pending, ownProject),
     ...resultLines(input.results, ownProject),
     ...(chats.length > 0 ? ["- このタスクのチャット:", ...chats] : ["- このタスクのチャット: まだありません"]),
@@ -259,6 +259,7 @@ const USAGE_LINES = [
   "- ステップを 1 つ終えたら（レビューのリストは 1 つ見たら）、すぐ check_step でチェックを入れてください（聞かずに使う。利用者の画面にすぐ出ます）。",
   "- 変えられるのはいまの回のステップだけです。実行のリストは確定前なら edit_task で書く・直す。確定したあとは足すだけで、消す・書き換えるは propose_task の edit_steps で確かめを出してください。レビューのリストはいつでも edit_task で直せます（step_kind: review）。",
   "- 実行待ちにする・取消・取消から戻すは propose_task で確かめを出してください（押すのは利用者。出したら待たずに作業を続け、結果は次に送るときに Kickoff が知らせます）。完了にするのは利用者だけです。",
+  "- このタスクの作業で PR・Issue を作ったら、聞かずに edit_task の add_github でこのタスクに紐づけてください。ほかの PR・Issue の紐づけと外す（remove_github）のは、頼まれたときだけです。",
 ];
 
 /**

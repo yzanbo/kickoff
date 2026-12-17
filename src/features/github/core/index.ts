@@ -1,5 +1,6 @@
 // GitHub と CI の機能のコアの入口（ほかの機能はここだけを読む）
 import type { GitHubAccount, ProjectGitHub } from "@shared/git/types";
+import type { GitHubItemLookup, GitHubNumberRef } from "@shared/github/types";
 import type { Project } from "@shared/projects/types";
 import type { CoreFeature } from "@/foundation/core/feature";
 import type { Kernel } from "@/foundation/core/kernel";
@@ -13,6 +14,8 @@ import type { PaletteApi } from "@/features/palette/core/index";
 import { CiService } from "./ci";
 import { mergedPullRequestOf, type MergedPullRequest } from "./pulls";
 import { runAsGitHubAccount } from "./account";
+import { ghApi } from "./ghApi";
+import { lookupGitHubItems } from "./itemLookup";
 import { githubEnvForGit, listGitHubAccounts } from "./gh";
 import { autoGitHubRemote, pickGitHubTarget, readGitHubRemotes, resolveGitHubTarget } from "./target";
 import { WorktreePrWatch } from "./prWatch";
@@ -55,6 +58,13 @@ export { createGitHubStores } from "./db/stores";
 export interface GitHubApi {
   /** ワークツリーの PR の見張り（マージ・マージせずに閉じたことの知らせ） */
   prWatch: WorktreePrWatch;
+  /**
+   * リポジトリと番号で PR・Issue の要約を聞く（タスクの GitHub 紐づけ。連携先でないリポジトリも。プロジェクトで選んだアカウントで。
+   * 失敗は投げない。並びは refs の順。覚えない）
+   */
+  lookupItems: (project: Pick<Project, "github_account">, refs: readonly GitHubNumberRef[]) => Promise<GitHubItemLookup[]>;
+  /** プロジェクトの連携先（GitHub の画面が開くリポジトリ。git の remote から決め、gh は呼ばない。なければ null） */
+  linkedRepo: (project: Pick<Project, "repo_path" | "github_remote">) => Promise<{ host: string; repo: string } | null>;
 }
 
 /** 変えたら PR の見張りを聞き直すプロジェクトの項目 */
@@ -130,7 +140,14 @@ export function createGitHub(
   };
   return {
     name: "github",
-    api: { prWatch },
+    api: {
+      prWatch,
+      lookupItems: (project, refs) => lookupGitHubItems(project.github_account, refs, env.service.api ?? ghApi),
+      async linkedRepo(project) {
+        const target = await (env.service.resolveTarget ?? resolveGitHubTarget)(project.repo_path, project.github_remote).catch(() => null);
+        return target ? { host: target.host, repo: target.repo } : null;
+      },
+    },
     routes: [
       prRoutes({ store, git: deps.git, projectParam: deps.projects.param }),
       mineRoutes({ store, mine }),

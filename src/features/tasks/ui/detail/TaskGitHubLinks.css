@@ -1,6 +1,6 @@
 /*
- * 1 件の画面の GitHub 欄（features/tasks/detail/TaskGitHubLinks）:
- * 関連する PR・Issue の URL 追加フォームと一覧（種類・リポジトリ名・番号・Kickoff 内/保存 URL で開く・外す）
+ * 1 件の画面の GitHub 欄（features/tasks/detail/TaskGitHubLinks・TaskGitHubLinkRow）:
+ * 関連する PR・Issue の URL 追加フォームと一覧（1 行目は題名、2 行目は種類・リポジトリ名・番号・状態とブランチ（狭ければ状態・ブランチは次の行）。Kickoff 内/保存 URL で開く・外す）
  */
 @layer feature {
   .task-github-add {
@@ -36,21 +36,93 @@
     display: flex;
     flex: 1;
     min-width: 0;
-    align-items: center;
+    align-items: flex-start;
     gap: 6px;
     padding: 4px 6px;
     font-size: var(--fs-13);
   }
 
-  .task-github-icon {
+  /* 印は 1 行目の高さにそろえる */
+  .task-github-open > svg {
     flex: none;
+    margin-top: 2px;
+  }
+
+  .task-github-lines {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .task-github-line {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .task-github-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /*
+   * 2 行目は「種類・リポジトリ・番号」のまとまり・状態・言葉・ブランチの単位で折り返す（flex は縮める前の幅で行を分けるので、部品を 1 つずつ並べると
+   * 長いリポジトリ名が行ごと回る）。状態の名前・番号・言葉は縮めず、ブランチは 12em 残らなければ次の行へ回って幅いっぱいに使う
+   */
+  .task-github-meta {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+
+  /* 種類・リポジトリ・番号のまとまり。中は折り返さず、行に収まらなければリポジトリ名を省く */
+  .task-github-where {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .task-github-state,
+  .task-github-note {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .task-github-branches {
+    display: flex;
+    flex: 1 1 12em;
+    min-width: 0;
+    gap: 4px;
+    font-family: var(--mono);
+    font-size: var(--fs-11);
+  }
+
+  /* 元のブランチは長くなりやすいので、こちらを省いてマージ先を残す */
+  .task-github-head {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .task-github-base {
+    flex: none;
+    max-width: 50%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .task-github-kind {
     flex: none;
     padding: 0 5px;
     border-radius: 999px;
-    background: var(--surface-elev);
+    background: var(--fill-chip);
     color: var(--muted);
     font-size: var(--fs-11);
     line-height: 16px;

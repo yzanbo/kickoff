@@ -10,6 +10,13 @@ import { currentGitHubAccount, githubHostEnv, parseGhAccounts } from "./account"
 
 export const GH_MISSING = "gh が見つかりません。`brew install gh` でインストールしてください";
 export const GH_LOGGED_OUT = "GitHub にログインしていません。ターミナルで `gh auth login` を実行してください";
+export const GH_UNREACHABLE = "GitHub につながりませんでした。ネットワークを確かめてください";
+
+/**
+ * GitHub につながらなかったときの gh の標準エラー（「error connecting to」= 名前を引けない、
+ * 「dial tcp …」= つながりを断られた（connection refused）・応答がない（i/o timeout）。どれも gh で流して確かめた文）
+ */
+const UNREACHABLE = /timed out|ETIMEDOUT|ENOTFOUND|ECONNRESET|network|error connecting to|dial tcp|i\/o timeout/i;
 
 interface GhOptions {
   cwd?: string;
@@ -37,9 +44,13 @@ export function knownGhFailure(e: unknown, repo: string | null): string | null {
   if (/Could not resolve to a Repository|HTTP 404/i.test(stderr))
     return repo ? `連携先のリポジトリ「${repo}」が見つからないか、このアカウントでは見られません` : "GitHub で見つかりませんでした";
   if (/rate limit|HTTP 403|secondary rate/i.test(stderr)) return "GitHub の使用量の上限に達したか、権限がありません。しばらくしてから取り直してください";
-  if (/timed out|ETIMEDOUT|ENOTFOUND|ECONNRESET|network/i.test(stderr)) return "GitHub につながりませんでした。ネットワークを確かめてください";
+  // 時間切れで止めたとき（timeout）も、応答がなかったものとしてつながらない側にする
+  if ((e instanceof CommandError && e.timedOut) || UNREACHABLE.test(stderr)) return GH_UNREACHABLE;
   return null;
 }
+
+/** gh が GitHub につながらなかったか（knownGhFailure が GH_UNREACHABLE を返す失敗と同じ。ほかの理由に当たる失敗は含めない。純粋な関数） */
+export const ghUnreachable = (e: unknown): boolean => knownGhFailure(e, null) === GH_UNREACHABLE;
 
 /** gh の失敗を、分かる文にする（知らない失敗は gh の最初の行を添える。純粋な関数。repo は連携先） */
 export function ghFailureMessage(e: unknown, repo: string | null): string {
