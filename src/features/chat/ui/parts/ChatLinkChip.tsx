@@ -9,7 +9,7 @@ import { openChat } from "@/features/chat/ui/open/openChat";
 import { useOptionalChatScreen } from "@/features/chat/ui/screen/chatScreen";
 import { ChatStateMark } from "@/features/chat/ui/state/ChatStateMark";
 import { useChatStates } from "@/features/chat/ui/state/chatStates";
-import { useKnownChat } from "@/features/chat/ui/store/knownChats";
+import { useKnownChat } from "@/features/chat/ui/store/knownChatHooks";
 import { ChatLabel } from "./ChatLabel";
 
 /**

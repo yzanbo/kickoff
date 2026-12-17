@@ -4,6 +4,7 @@ import { PROPOSING_TOOLS, proposalMade, TASK_TOOLS } from "@shared/tasks/tools";
 import { keyItems } from "@/foundation/ui/commands";
 import { lazyPart } from "@/foundation/ui/points";
 import { openTargets } from "@/foundation/ui/navigation/open";
+import { appHosts } from "@/foundation/ui/shell/points";
 import { chatMenuActions, chatTaskSources, type ChatMenuActionProps } from "@/features/chatList/ui";
 import { aiToolViewItems } from "@/features/chat/ui";
 import { toolRowViews, type ToolRowProps } from "@/features/conversation/ui";
@@ -14,6 +15,7 @@ import { settingsItems, settingsSections } from "@/features/settings/ui";
 import { chatTaskSource } from "./chatTaskSource";
 import { taskNoteSource } from "./noteTasks";
 import { tasksKeys } from "./keys";
+import { foldMemoHosts } from "./list/foldMemo";
 import { taskTarget } from "./openTargets";
 import { taskAiItem, taskPaletteSource } from "./paletteSources";
 import { tasksView } from "./projectViews";
@@ -25,6 +27,8 @@ const succeeded = ({ result }: ToolRowProps): boolean => result !== undefined &&
 export const contributes = [
   // ツールパネルの「タスク」の画面（ツールバーのアイコンと、開く・閉じるの項目も）
   ...toolViewContributions(tasksView),
+  // 一覧のまとまりの一時的な開きと押して畳んだ印を、新しいチャットが見えたら作り直す（一覧が描かれていない間も。メインのウィンドウとツールパネルの別ウィンドウ）
+  ...foldMemoHosts.map((h) => appHosts.item(h)),
   // タスクを開く行き先（チャットの見出しの番号・状態のチップから。ツールパネルのタスクでその 1 件を開く）
   openTargets.item(taskTarget),
   // ⌘K の「タスク」（全プロジェクトの番号の付いたタスク。↵ はツールパネル・⌘↵ はタスクの画面の別ウィンドウでその 1 件を開く）

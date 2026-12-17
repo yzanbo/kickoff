@@ -1,13 +1,13 @@
 # チャットのパネル（`features/chatPanel`）
 
-チャットのタブの種類と、チャットを並べる欄（チャットのパネル `kanban`・右の欄 `agents`・別ウィンドウ `cwin`）。入れ物は `src/features/panel/AGENTS.md`。受け入れの一覧: `docs/features.md` の `LST-`。
+チャットのタブの種類と、チャットを並べる欄（チャットのパネル `kanban`・右の欄 `agents`・別ウィンドウ `cwin`）。入れ物は `src/features/panel/AGENTS.md`。受け入れの一覧: `docs/features.md` の `LST-`。別ウィンドウへの写しは `ui/AGENTS.md`。
 
 ## 地図
 - `ui/chatTabKinds.ts`: チャット・新しいチャット・サブエージェント・子チャット・新しい子チャット（中身 `chatTabPages`・見た目 `chatTabFaces`・右クリック `chatTabMenus`）
 - `ui/chatSurfaces.ts`: 欄の決まり（並べ方 `ChatTabStrip`・ボタン `ChatPanelAdds`・「表示」 `ChatViewMenu`）・`startNewChat`・別ウィンドウの ⌘N `newChatInWindow`
 - `ui/state/linkedTabs.ts`: サイドバーとの連動（`useLinkedTabs`・`linkedChatsExt`）・`usePanelChats`
 - `ui/clusters/`: タブのまとまり（`useTabGrouping`・`useTabClusters`・`clusterTabs`）
-- `ui/drafts/panelDrafts.ts`: 送る前の新しいチャットのタブ（`openNewChat`・`restoreDraftTabs`）・`ui/panelFollow.ts`（サイドバーのウィンドウへ写す）
+- `ui/drafts/panelDrafts.ts`: 送る前の新しいチャットのタブ（`openNewChat`・`restoreDraftTabs`）
 - `ui/shownChat.ts`: キー・⌘K で見ているチャット（ピントのある画面・欄の見ているタブ）に効く操作の相手（右の欄の開閉。chat へは `shownChatSources`）
 - `ui/openTargets.ts`: 開く先 `chatWindow`（⌘K の ⌘Enter）
 

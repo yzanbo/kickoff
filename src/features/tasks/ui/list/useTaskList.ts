@@ -4,7 +4,6 @@ import { candidateNotePath } from "@shared/tasks/names";
 import { queryWords } from "@shared/tasks/search";
 import { TASK_SEARCH_MAX, type CandidateItem, type PendingFolder, type TaskSearchResult, type TaskState, type TaskSummary } from "@shared/tasks/types";
 import { useDebouncedSearch } from "@/foundation/ui/hooks/useDebouncedSearch";
-import { useFolds } from "@/foundation/ui/hooks/useFold";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { useProjectChatsWithNoteChats, useChatStates } from "@/features/chat/ui";
 import { tasksApi } from "@/features/tasks/ui/api";
@@ -13,8 +12,11 @@ import { taskChatStates } from "@/features/tasks/ui/chatDotModel";
 import { reloadTaskBoard, useTaskBoard } from "@/features/tasks/ui/stores";
 import { addCandidateItem, candidateToTask } from "@/features/tasks/ui/taskActions";
 import { openNoteFrom, type TaskNav } from "@/features/tasks/ui/taskNav";
+import { foldKey } from "./foldModel";
 import { importPendingFolders, trashPendingFolder } from "./pendingActions";
 import { needsImportConfirm } from "./pendingModel";
+import { useTaskFolds } from "./useTaskFolds";
+import { useTaskHighlight } from "./useTaskHighlight";
 
 /** 右クリックした行 */
 export type ListMenuTarget =
@@ -29,21 +31,21 @@ export type ListMenuTarget =
 /** 打つのが止まってから探すまで（ms） */
 const SEARCH_DELAY_MS = 250;
 
-/** まとまりの開閉の覚え（ui:fold の place "tasks" の中のキー。プロジェクトごとに覚える） */
-export const foldKey = {
-  pending: (projectId: number) => `${projectId}:pending`,
-  candidates: (projectId: number) => `${projectId}:candidates`,
-  tasks: (projectId: number) => `${projectId}:tasks`,
-  closed: (projectId: number) => `${projectId}:candidates-closed`,
-  heading: (projectId: number, heading: string) => `${projectId}:heading:${heading}`,
-  state: (projectId: number, state: TaskState) => `${projectId}:state:${state}`,
-};
+const NO_TASKS: readonly TaskSummary[] = [];
+
+/** 一覧を出している所（TasksViewPage から） */
+export interface TaskListPlace {
+  /** 画面だけの別ウィンドウ（灰色の地だけ。まとまりを一時的に開かず、スクロールもしない） */
+  windowed: boolean;
+  /** 利用者に見えているか（閉じたツールパネル・裏のタブの中は false。スクロールしない） */
+  visible: boolean;
+}
 
 /**
- * タスクの一覧の状態と操作: 一覧の店・検索（空でなければコアで探し、届くまで前の絞り込みのまま）・まとまりの開閉（検索の間は開いて見せる）・
+ * タスクの一覧の状態と操作: 一覧の店・検索（空でなければコアで探し、届くまで前の絞り込みのまま）・まとまりの開閉（検索の間は開いて見せ、目立たせる行のまとまりは一時的に開く。./useTaskFolds.ts）・
  * 右クリック・タスク候補とフォルダの行の「＋」・行を押したとき（タスクは同じ欄で 1 件の画面、タスク候補はそのノート）・行の点（つながるチャットの状態。チャットの一覧の店から）
  */
-export function useTaskList(nav: TaskNav) {
+export function useTaskList(nav: TaskNav, { windowed }: TaskListPlace) {
   const { projectId } = nav;
   const board = useTaskBoard(projectId);
   const [query, setQuery] = useState("");
@@ -60,8 +62,8 @@ export function useTaskList(nav: TaskNav) {
   const view = board.data && (!searching || hits) ? boardView(board.data, hits, queryWords(query)) : null;
   const headings = board.data?.candidate_headings ?? [];
   const keys = [foldKey.pending(projectId), foldKey.candidates(projectId), foldKey.tasks(projectId), foldKey.closed(projectId), ...headings.map((h) => foldKey.heading(projectId, h)), ...TASK_STATES.map((s) => foldKey.state(projectId, s))];
-  const folds = useFolds("tasks", keys);
-  const isOpen = (key: string, defaultOpen = true) => searching || folds.isOpen(key, defaultOpen);
+  const { visible, chats: visibleChats, highlighted } = useTaskHighlight(projectId);
+  const folds = useTaskFolds({ projectId, keys, searching, windowed, tasks: board.data?.tasks ?? NO_TASKS, visible, highlighted });
   const menu = useContextMenu<ListMenuTarget>();
   const chats = useProjectChatsWithNoteChats(projectId);
   const { stateOf } = useChatStates();
@@ -78,13 +80,19 @@ export function useTaskList(nav: TaskNav) {
     view,
     /** タスクの番号 → つながるチャット（アーカイブしていないもの）の状態（行の点） */
     chatStates: taskChatStates(chats, stateOf),
+    /** 灰色の地を付けるタスクの番号（いま見えているチャットのタスク。並びは中央のチャットのタスクが先） */
+    highlighted,
+    /** いま見えているチャット（並びの順。スクロールの行き先で、選び直したチャットのタスクを引く） */
+    visibleChats,
+    /** いま見えているチャットの ID（並びの順。visibleChats にまだないものは読めていない = スクロールは行き先が決まらなくても待つ） */
+    visibleIds: visible,
     /** 読めなかった一覧を読み直す */
     retry: () => reloadTaskBoard(projectId),
     menu,
-    /** まとまりが開いているか（検索の間はいつも開いて見せる） */
-    isOpen,
-    /** 見えている開閉を逆にして覚える（検索の間に押すと、検索をやめたときにその開閉になる） */
-    toggle: (key: string, defaultOpen = true) => folds.set(key, !isOpen(key, defaultOpen)),
+    /** まとまりが開いて見えるか（useTaskFolds） */
+    isOpen: folds.isOpen,
+    /** 見出しを押したとき（useTaskFolds） */
+    toggle: folds.toggle,
     /** 状態のまとまりがはじめに開いているか（完了・取消は畳む） */
     stateOpenByDefault: (state: TaskState) => !isClosedState(state),
     openTask: nav.openTask,

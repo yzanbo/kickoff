@@ -8,7 +8,8 @@ import type { PendingFolder } from "@shared/tasks/types";
 import { FOLD_ROW, FoldSection } from "@/foundation/ui/kit/FoldHead";
 import { TaskStateBadge } from "@/features/chat/ui";
 import { importableOf, importLabelOf } from "./pendingModel";
-import { foldKey, type TaskListState } from "./useTaskList";
+import { foldKey } from "./foldModel";
+import type { TaskListState } from "./useTaskList";
 
 /** 行（番号・名前・控えのステップの進み・取り込んだあとの状態・ボタン。同じ番号のタスクがあれば、ボタンの代わりにそう出す）。行そのものは押せない */
 function PendingRow({ s, folder }: { s: TaskListState; folder: PendingFolder }) {

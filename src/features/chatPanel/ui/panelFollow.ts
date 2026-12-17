@@ -71,9 +71,8 @@ export function visibleChildIds(state: PanelState | undefined): number[] {
   return state.tabs.flatMap((t) => (t.kind === "child" && shown.has(t.key) ? [t.childId] : []));
 }
 
-/** メインのウィンドウ: いまの写し */
-export function panelFollowSnapshot(): PanelFollowSnapshot {
-  const drafts = draftTabPlaces();
+/** このウィンドウの右の欄で見えている子チャット（いちばん上のチャットの ID → 子チャットの ID の並び。開いていて見えているものがある欄だけ） */
+export function visibleChildrenByRoot(): Record<number, number[]> {
   const children: Record<number, number[]> = {};
   for (const [key, state] of allPanels()) {
     const scope = parsePanelKey(key)?.scope;
@@ -81,7 +80,13 @@ export function panelFollowSnapshot(): PanelFollowSnapshot {
     const ids = visibleChildIds(state);
     if (ids.length > 0) children[scope] = ids;
   }
-  return { drafts, spots: Object.fromEntries(drafts.map((d) => [d.key, draftTabSpot(d)])), children };
+  return children;
+}
+
+/** メインのウィンドウ: いまの写し */
+export function panelFollowSnapshot(): PanelFollowSnapshot {
+  const drafts = draftTabPlaces();
+  return { drafts, spots: Object.fromEntries(drafts.map((d) => [d.key, draftTabSpot(d)])), children: visibleChildrenByRoot() };
 }
 
 /** サイドバーの別ウィンドウの種類の follow（受けている間、このウィンドウのパネルは変えない。変える操作はメインのウィンドウに頼む = forwardPanelOp） */

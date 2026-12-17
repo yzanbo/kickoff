@@ -1,9 +1,10 @@
 // メインのウィンドウ: サイドバー・ツールパネル・ツールパネルの画面だけの別ウィンドウの受け手。開いている間、いまの画面を写して送り（どれも、開いているプロジェクト・チャットに合わせるため）、
-// サイドバーには種類の follow の写し（下書き・子チャットの行に要るパネルの値。chatPanel の panelFollow.ts）を、ツールパネルにはツールパネルの状態そのものを渡す（panel の state/panelHandOff.ts）
+// サイドバーには種類の follow の写し（下書き・子チャットの行に要るパネルの値。chatPanel の panelFollow.ts）を、ツールパネルにはツールパネルの状態そのものを渡す（panel の state/panelHandOff.ts）。
+// ツールパネルの別ウィンドウ・画面だけの別ウィンドウには、右の欄で見えている子チャットも送る（chatPanel の childChatsRelay.ts）
 import { useEffect, useState } from "react";
 import { useLatest } from "@/foundation/ui/hooks/useLatest";
 import { handSidePanelsOut, ownSidePanelsAgain, panelKey, setPanelOpen, takeSidePanelsBack } from "@/features/panel/ui";
-import { holdChatsElsewhere } from "@/features/chatPanel/ui";
+import { holdChatsElsewhere, publishVisibleChildChats } from "@/features/chatPanel/ui";
 import { popoutKey, popoutPath, publishFollow } from "@/foundation/ui/navigation/popout";
 import { onPopoutClosed } from "@/foundation/ui/navigation/popoutDock";
 import { href, routeProjectId, type Route } from "@/foundation/ui/navigation/router";
@@ -76,6 +77,11 @@ export function usePopoutHosts(route: Route): { sideHeld: boolean } {
   useEffect(() => {
     if (sidebar > 0) return publishFollow("sidebar");
   }, [sidebar]);
+  // ツールパネルの別ウィンドウ・画面だけの別ウィンドウには、右の欄で見えている子チャットだけを送る（タスクの一覧で目立たせる行に使う。
+  // パネルを自分で持つウィンドウなので panelFollow は付けない）。ウィンドウが開くたびに番号・行き先が変わり、送り直しで開いた直後の今の値も届く
+  useEffect(() => {
+    if (side > 0 || views.size > 0) return publishVisibleChildChats();
+  }, [side, views]);
   useEffect(() => {
     if (sidebar > 0 || side > 0 || views.size > 0) postWindowMessage("mainRoute", { hash: href(route) });
   }, [sidebar, side, views, route]);
