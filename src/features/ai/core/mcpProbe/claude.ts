@@ -9,6 +9,7 @@ import { createMessageState, emitSdkMessage } from "@/features/ai/core/providers
 import { turnHooks } from "@/features/ai/core/providers/claude/policy";
 import {
   MCP_SERVERS_DELIVERY,
+  SETTINGS_DELIVERY,
   TESTED_VERSION,
   bundledClaudeVersion,
   query,
@@ -39,6 +40,12 @@ export interface ClaudeProbeDeps {
   cliVersion?: string | null;
   env?: Record<string, string | undefined>;
 }
+
+/**
+ * 計画モードの計画のファイルの置き場（作業フォルダ = 一時フォルダからの相対）。
+ * 既定の ~/.claude/plans は settingSources: [] でも使われ、利用者のホームに書いてしまうため、後片付けで消える一時フォルダの中へ向ける
+ */
+export const PROBE_PLANS_DIRECTORY = ".claude-plans";
 
 const providerRes = (cliVer: string | null, model: string | null, cases: ProbeCaseResult[], started: number, envReason?: string): ProviderProbeResult => {
   const status = cases.length === 0 ? "env" : combineStatuses(cases.map((c) => c.status));
@@ -128,6 +135,8 @@ async function runClaudeCase(
         systemPrompt: { type: "preset", preset: "claude_code", append: turnParams.systemPrompt },
         permissionMode: spec.permissionMode,
         settingSources: [],
+        settings: { plansDirectory: PROBE_PLANS_DIRECTORY },
+        ...SETTINGS_DELIVERY,
         persistSession: false,
         env,
         pathToClaudeCodeExecutable: executable,

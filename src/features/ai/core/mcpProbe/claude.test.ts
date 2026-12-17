@@ -5,7 +5,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { onTestFinished, test, vi } from "vitest";
 import { fakeClaudeSdk } from "@/features/ai/core/testing/fakeClaudeSdk";
 import { tempDir } from "@/foundation/core/testing/tempDir";
-import { runClaudeProbe } from "./claude";
+import { PROBE_PLANS_DIRECTORY, runClaudeProbe } from "./claude";
 import { startProbeServer, type ProbeServer } from "./server";
 import { CORE_SERVER_NAME, EXTERNAL_SERVER_NAME, PROBE_MANUAL_TOOL, PROBE_OPEN_NOTE, PROBE_SHOW_VISUAL } from "./types";
 import { EXPECTED_OPEN_NOTE, EXPECTED_SHOW_VISUAL } from "./verify";
@@ -77,6 +77,9 @@ test("claude プローブ: 正常系（systemPrompt・PreToolUse・配列 tool_r
   assert.deepEqual(firstOpts.settingSources, []);
   assert.equal(firstOpts.persistSession, false);
   assert.equal((firstOpts as Record<string, unknown>).mcpServersDelivery, "initialize");
+  // 計画のファイルは利用者の ~/.claude/plans でなく一時の作業フォルダの中へ書かせる
+  assert.deepEqual(firstOpts.settings, { plansDirectory: PROBE_PLANS_DIRECTORY });
+  assert.equal((firstOpts as Record<string, unknown>).settingsDelivery, "initialize");
   assert.equal(firstOpts.systemPrompt && typeof firstOpts.systemPrompt === "object" ? (firstOpts.systemPrompt as { preset?: string }).preset : null, "claude_code");
   assert.equal(firstOpts.env?.ANTHROPIC_API_KEY, undefined);
   assert.equal(firstOpts.env?.CLAUDE_CODE_DISABLE_AUTO_MEMORY, "1");
