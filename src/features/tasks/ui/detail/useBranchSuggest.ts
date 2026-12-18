@@ -1,9 +1,8 @@
 import { useRef, useState } from "react";
-import { askableProvidersOf, keptCustomPick, sanitizeCustomEffort, type AskPick } from "@shared/ai/askPick";
-import { providerCan } from "@shared/ai/providers";
+import { askPickOptions } from "@shared/ai/askPick";
 import type { ProviderStatus } from "@shared/ai/types";
 import { errorMessage } from "@shared/foundation/errors";
-import type { EffortLevel, ProviderId } from "@shared/settings/types";
+import type { ProviderId } from "@shared/settings/types";
 import {
   applyTaskBranchPrefix,
   DEFAULT_TASK_BRANCH_SETTINGS,
@@ -13,7 +12,7 @@ import {
 } from "@shared/tasks/branches";
 import { useLatest } from "@/foundation/ui/hooks/useLatest";
 import { showToast } from "@/foundation/ui/kit/toast";
-import { useAskDefault, useModels, useModelsState } from "@/features/ai/ui";
+import { useAskDefault, useAskPick, useModels } from "@/features/ai/ui";
 import { tasksApi } from "@/features/tasks/ui/api";
 import { useTaskBranchSettings } from "@/features/tasks/ui/stores";
 import {
@@ -57,30 +56,15 @@ export function useBranchSuggest({
   const branch = joinTaskBranch(prefix, suffix);
 
   const [panelOpen, setPanelOpen] = useState(false);
-  const [customProviderPicked, setCustomProviderPicked] = useState<ProviderId | null>(null);
-  // ［∨］で選んだモデル・推論の深さ（選んだときの AI と組で持つ）
-  const [customPick, setCustomPick] = useState<AskPick | null>(null);
-  const [instruction, setInstruction] = useState("");
   const [suggesting, setSuggesting] = useState(false);
   const [suggestError, setSuggestError] = useState<string | null>(null);
 
-  const askableProviders = askableProvidersOf(statuses);
-  const customProvider =
-    customProviderPicked !== null && askableProviders.includes(customProviderPicked)
-      ? customProviderPicked
-      : (onePushProvider ?? askableProviders[0] ?? null);
+  // ［∨］で選ぶ AI・モデル・推論の深さ・指示（自分で選んでいない間は頼むチャットの AI に合わせて替わる）
+  const ask = useAskPick({ defaultProvider: onePushProvider, statuses });
 
   const askDefaultState = useAskDefault(onePushProvider);
   const onePushModels = useModels(onePushProvider ?? "claude");
   const onePushLabel = onePushProvider ? askDefaultLabelOf(onePushProvider, askDefaultState, onePushModels) : "";
-
-  // ［∨］の AI が替わったら（自分で選んでいない間は頼むチャットの AI に合わせて替わる）、前の AI で選んだモデル・推論の深さは消す（描く中で直す）
-  const kept = keptCustomPick(customPick, customProvider);
-  if (kept !== customPick) setCustomPick(kept);
-  const customModel = kept?.model ?? null;
-  const customModelsState = useModelsState(customProvider ?? "claude");
-  const customModels = customModelsState.data ?? [];
-  const effectiveCustomEffort = sanitizeCustomEffort(kept?.effort ?? null, customModel, customModels);
 
   const settingsKey = `${projectSettings.default_prefix ?? ""}|${aiCanEdit ? "1" : "0"}`;
   const requestSeqRef = useRef(0);
@@ -105,23 +89,9 @@ export function useBranchSuggest({
     setSuggestError(null);
   };
 
-  const pickCustomProvider = (next: ProviderId) => {
-    setCustomProviderPicked(next);
-    setCustomPick(null);
-  };
-
-  const pickCustomModel = (next: string | null) => {
-    if (customProvider === null) return;
-    setCustomPick({ provider: customProvider, model: next, effort: sanitizeCustomEffort(effectiveCustomEffort, next, customModels) });
-  };
-
-  const setCustomEffort = (next: EffortLevel | null) => {
-    if (customProvider === null) return;
-    setCustomPick({ provider: customProvider, model: customModel, effort: next });
-  };
-
   const runSuggest = (mode: "one_push" | "custom") => {
-    const provider = mode === "one_push" ? onePushProvider : customProvider;
+    const custom = ask.pick();
+    const provider = mode === "one_push" ? onePushProvider : (custom?.provider ?? null);
     if (provider === null) return;
     const reqId = ++requestSeqRef.current;
     const snap = {
@@ -131,8 +101,9 @@ export function useBranchSuggest({
       suffix,
       settingsKey,
     };
-    const canModels = providerCan(provider, "models");
-    const note = instruction.trim();
+    // モデルを選べない AI ではモデル・深さを送らない（null）
+    const options = askPickOptions(provider, custom);
+    const note = ask.instruction.trim();
     const body =
       mode === "one_push"
         ? { provider, prefix, ai_can_edit_prefix: aiCanEdit }
@@ -140,8 +111,8 @@ export function useBranchSuggest({
             provider,
             prefix,
             ai_can_edit_prefix: aiCanEdit,
-            model: canModels ? customModel : null,
-            effort: canModels ? effectiveCustomEffort : null,
+            model: options.modelId,
+            effort: options.effort,
             ...(note ? { instruction: note } : {}),
           };
 
@@ -185,31 +156,21 @@ export function useBranchSuggest({
     aiCanEdit,
     panelOpen,
     togglePanel: () => setPanelOpen((open) => !open),
-    askableProviders,
+    ask,
     canOnePush: onePushProvider !== null,
-    canSuggest: onePushProvider !== null || askableProviders.length > 0,
+    canSuggest: onePushProvider !== null || ask.askableProviders.length > 0,
     onePushLabel,
-    customProvider,
-    customModels,
-    loadingCustomModels: customModelsState.loading,
-    customModel,
-    customEffort: effectiveCustomEffort,
-    instruction,
     suggesting,
     suggestError,
     setPrefix,
     setSuffix,
-    pickCustomProvider,
-    pickCustomModel,
-    setCustomEffort,
-    setInstruction,
     onProjectSettingsSaved,
     suggestOnePush: () => runSuggest("one_push"),
     suggestCustom: () => runSuggest("custom"),
     reset: () => {
       requestSeqRef.current++;
       setDraft(null);
-      setInstruction("");
+      ask.setInstruction("");
       setPanelOpen(false);
       setSuggestError(null);
       setSuggesting(false);
