@@ -39,11 +39,11 @@ export async function runFindingTool(
   await approve(`レビュー指摘 ID ${findingId}「${current.title}」を${FINDING_STATUS_LABELS[status]}にする`);
   const updated = await d.edits.findings.update(project, row.number, findingId, { status, note }, "ai");
   const extra =
-    status === "fixed" && row.state === "review_fixing"
+    status === "fixed" && row.state === "impl_review_fixing"
       ? (() => {
           const c = d.service.reviews.findingSummaryOf(row.id);
           return c.selectedTotal > 0 && c.selectedDone >= c.selectedTotal
-            ? `選んだ修正対象の指摘が全部対応済みです（${c.selectedDone}/${c.selectedTotal}）。作業を終えたら edit_task の state でレビュー待ち（review_waiting）に戻してください。`
+            ? `選んだ修正対象の指摘が全部対応済みです（${c.selectedDone}/${c.selectedTotal}）。作業を終えたら edit_task の state で実装後レビュー修正済み（impl_review_fixed）にしてください。`
             : `（修正対象の進み: ${c.selectedDone}/${c.selectedTotal}）`;
         })()
       : "";

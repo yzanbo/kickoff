@@ -23,9 +23,9 @@ test("全プロジェクトのタスク: どのプロジェクトのタスクも
   assert.equal((await create(project.id, "つぎ")).status, 201);
   await api("POST /api/projects/:projectId/candidates", { params: { projectId: project.id }, body: { title: "まだ候補" } });
   assert.deepEqual(await index(), [
-    { project_id: project.id, number: 1, name: "はじめ", state: "considering" },
-    { project_id: project.id, number: 2, name: "つぎ", state: "considering" },
-    { project_id: other.id, number: 1, name: "よそのタスク", state: "considering" },
+    { project_id: project.id, number: 1, name: "はじめ", state: "spec_writing" },
+    { project_id: project.id, number: 2, name: "つぎ", state: "spec_writing" },
+    { project_id: other.id, number: 1, name: "よそのタスク", state: "spec_writing" },
   ]);
 });
 

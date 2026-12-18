@@ -1,5 +1,5 @@
 // 一覧のタスクの行を、状態の小見出しへ落として移すときの計算（どの見出しへ落とせるか・ドラッグの間に出す見出し）。落とし先は TaskListSections の StateSection
-import { TASK_STATES, type TaskState } from "@shared/chat/chatTask";
+import { isAiTurnState, TASK_STATES, type TaskState } from "@shared/chat/chatTask";
 import type { TaskSummary } from "@shared/tasks/types";
 import type { StateGroupView } from "@/features/tasks/ui/boardModel";
 import { stateActionsOf, type StateAction, type StateActionTask } from "@/features/tasks/ui/taskStateModel";
@@ -7,13 +7,17 @@ import type { TaskDragData } from "@/features/tasks/ui/refDropModel";
 
 /**
  * 状態の小見出しへ落としたときの扱い。self = いまの状態（何もしない・印も付けない）、ok = 移す（状態のメニューと同じ操作）、
- * blocked = 落とせない（reason が null なら流れでつながっていない先で、見出しを薄くするだけ。文があれば押せない理由で、見出しとカーソルの横に出す）
+ * blocked = 落とせない（reason が null なら AI の番（青）の状態で、見出しを薄くするだけ。文があれば押せない理由で、見出しとカーソルの横に出す）
  */
 export type StateDrop = { kind: "self" } | { kind: "ok"; action: StateAction } | { kind: "blocked"; reason: string | null };
 
-/** タスクを to の状態の見出しへ落としたときの扱い（移せる先は状態のメニュー stateActionsOf と同じ。流れを飛ばすとステップの確定やレビューが抜けるので、つながっていない先へは落とせない） */
+/**
+ * タスクを to の状態の見出しへ落としたときの扱い（移せる先は状態のメニュー stateActionsOf と同じ）。AI の番（青）の状態へは落とせない
+ * （入るのは AI に頼んだときだけ。メニューでは押せない理由を出すが、ドラッグでは見出しを薄くするだけにする）
+ */
 export function stateDropOf(task: StateActionTask, to: TaskState): StateDrop {
   if (task.state === to) return { kind: "self" };
+  if (isAiTurnState(to)) return { kind: "blocked", reason: null };
   const action = stateActionsOf(task).find((a) => a.to === to);
   if (!action) return { kind: "blocked", reason: null };
   return action.disabled === null ? { kind: "ok", action } : { kind: "blocked", reason: action.disabled };

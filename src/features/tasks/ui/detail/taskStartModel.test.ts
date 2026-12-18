@@ -80,11 +80,12 @@ test("始める手順: 新しいチャット・いまあるチャット（新し
   assert.equal(startButtonLabel(true), "送信待ちに入れる");
 });
 
-test("見出し: レビューは「タスクのレビューを頼む」・レビュー中は「タスクのレビューを続ける」・ほかはボタンの名前から", () => {
-  assert.equal(startTitleOf("ready", "実行する"), "タスクを実行する");
-  assert.equal(startTitleOf("review_waiting", "レビューを頼む"), "タスクのレビューを頼む");
-  assert.equal(startTitleOf("reviewing", "続ける"), "タスクのレビューを続ける");
-  assert.equal(startTitleOf("review_fixing", "続ける"), "レビュー指摘の修正を続ける");
+test("見出し: レビューは「タスクのレビューを頼む」・実装後レビュー中は「タスクのレビューを続ける」・ほかはボタンの名前から", () => {
+  assert.equal(startTitleOf("impl_waiting", "実行する"), "タスクを実行する");
+  assert.equal(startTitleOf("impl_review_waiting", "レビューを頼む"), "タスクのレビューを頼む");
+  assert.equal(startTitleOf("impl_review_fixed", "レビューを頼む"), "タスクのレビューを頼む");
+  assert.equal(startTitleOf("impl_reviewing", "続ける"), "タスクのレビューを続ける");
+  assert.equal(startTitleOf("impl_review_fixing", "続ける"), "レビュー指摘の修正を続ける");
 });
 
 const worktree = (path: string, patch: Partial<GitWorktree> = {}): GitWorktree => ({

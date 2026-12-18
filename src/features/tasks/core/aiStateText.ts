@@ -1,0 +1,67 @@
+// 状態ごとに AI へ伝える、次にすることの 1 行と使い方の行（指示に添えるタスクの文脈の終わりと read_task に出す。純粋な関数）。
+// edit_task の state に渡す値が分かるよう、状態の名前に id を添える
+import { TASK_STATE_LABELS, type TaskState } from "@shared/chat/chatTask";
+import { nextStateOf } from "@shared/tasks/flow";
+import type { TaskSummary } from "@shared/tasks/types";
+
+/** レビューのファイルの名前の並び（タスクのフォルダの中） */
+const REVIEW_FILE_NAMES = "`レビュー.md`・`レビュー 2.md`…";
+/** レビューの指摘を書くファイルの決まり（頼み方の既定の文と同じ） */
+const REVIEW_FILES = "タスクのフォルダの `レビュー.md`（もうあれば `レビュー 2.md`・`レビュー 3.md` と次の番号。同じレビューの続きなら、そのレビューで書いたファイル）";
+
+/** 状態の名前と id（「実装後レビュー待ち（impl_review_waiting）」） */
+const stateRef = (state: TaskState): string => `${TASK_STATE_LABELS[state]}（${state}）`;
+
+/** 作業を終えたら次へ移す文（AI の番の状態の「次へ」。次へのない状態は空） */
+function finishHint(state: TaskState): string {
+  const next = nextStateOf(state);
+  return next === null ? "" : `作業を終えたら、edit_task の state で${stateRef(next)}にしてください（聞かずに移す）。`;
+}
+
+/** 状態ごとに、次にすることの 1 行 */
+export function nextStepHint(t: Pick<TaskSummary, "state" | "round" | "steps_total" | "steps_checked" | "fix_selected_total" | "fix_selected_done">): string {
+  switch (t.state) {
+    case "spec_writing":
+      return t.round > 1
+        ? `- 直しの ${t.round} 回目の仕様作成です。いちばん新しいレビューのファイル（${REVIEW_FILE_NAMES}の番号の大きいもの）の指摘をもとに、いまの回の実行のステップを下書きして、実装待ちにする確かめ（propose_task の confirm_steps）を出してください。`
+        : "- 仕様作成のタスクです。実行を頼まれたら、先にステップを下書きして、実装待ちにする確かめ（propose_task の confirm_steps）を出してください。";
+    case "spec_reviewing":
+    case "spec_review_fixing":
+    case "impl_step_writing":
+    case "impl_review_fix_step_writing":
+      return `- ${TASK_STATE_LABELS[t.state]}です。${finishHint(t.state)}`;
+    case "spec_review_checking":
+    case "spec_review_fixed":
+      return `- ${TASK_STATE_LABELS[t.state]}です（次にすることは利用者が決めます）。`;
+    case "impl_waiting":
+      return `- 実装待ちのタスクです。作業を始めるときは edit_task の state で${stateRef("implementing")}にしてください。`;
+    case "implementing":
+      return t.steps_total > 0 && t.steps_checked === t.steps_total
+        ? `- ステップは全部チェック済みです。${finishHint("implementing")}`
+        : `- 作業を終えたら（ステップに全部チェックを入れたら）、edit_task の state で${stateRef("impl_review_waiting")}にしてください（聞かずに移す）。`;
+    case "impl_review_waiting":
+      return `- 実装後レビュー待ちです（実装後レビューを頼むか、そのまま完了にするかは利用者が決めます）。実装後レビューを頼まれたら edit_task の state で${stateRef("impl_reviewing")}にしてから始めてください。`;
+    case "impl_reviewing":
+      return `- 実装後レビュー中です。始めにいまの回のレビューのリストに見る観点を書き（edit_task の write_review_steps）、見たら check_step でチェックを入れます。見つけた問題は edit_task の add_finding で登録し、修正済みの指摘に同じ問題が残っていれば edit_task の update_finding（finding_status: open）で再指摘します。必要に応じて${REVIEW_FILES}にもまとめ、要点をチャットにも答えてください。${finishHint("impl_reviewing")}`;
+    case "impl_review_checking":
+      return "- 実装後レビュー確認です（利用者がレビュー指摘を読み、指摘を選んで修正するか、見送るか、完了にするかを決めます）。";
+    case "impl_review_fixing":
+      return t.fix_selected_total > 0 && t.fix_selected_done >= t.fix_selected_total
+        ? `- 選んだレビュー指摘の対応が全部済みました。${finishHint("impl_review_fixing")}`
+        : `- 実装後レビュー修正中です。今回修正対象として選ばれた指摘だけを直し（実装の回と確定済みステップは変えない）、1 件直すたびに edit_task の update_finding（finding_status: fixed、note に修正内容）で修正済みにしてください。全部終えたら edit_task の state で${stateRef("impl_review_fixed")}にしてください。`;
+    case "impl_review_fixed":
+      return `- 実装後レビュー修正済みです（選んだレビュー指摘を直し終えたところ。再レビューするか完了にするかは利用者が決めます）。再レビューを頼まれたら edit_task の state で${stateRef("impl_reviewing")}にしてから始めてください。`;
+    case "done":
+      return "- このタスクは完了です。続き・直しを頼まれたら、edit_task の state で当たる状態へ戻してください（聞かずに移す）。";
+    case "cancelled":
+      return "- このタスクは取消です。続きを頼まれたら、edit_task の state で当たる状態へ戻してください（聞かずに移す）。";
+  }
+}
+
+/** 使い方の行（タスクにつながったチャットだけ） */
+export const USAGE_LINES = [
+  "- ステップを 1 つ終えたら（レビューのリストは 1 つ見たら）、すぐ check_step でチェックを入れてください（聞かずに使う。利用者の画面にすぐ出ます）。",
+  "- 変えられるのはいまの回のステップだけです。実行のリストは確定前なら edit_task で書く・直す。確定したあとは足すだけで、消す・書き換えるは propose_task の edit_steps で確かめを出してください。レビューのリストはいつでも edit_task で直せます（step_kind: review）。",
+  "- 状態は edit_task の state で、どの状態へも聞かずに移せます（チャットで頼まれたら当たる状態へ移す。完了・取消も。取消は reason に理由を添えられます）。ステップを確定して実装待ちにするときは、propose_task の confirm_steps で確かめを出してください（押すのは利用者。出したら待たずに作業を続け、結果は次に送るときに Kickoff が知らせます）。",
+  "- このタスクの作業で PR・Issue を作ったら、聞かずに edit_task の add_github でこのタスクに紐づけてください。ほかの PR・Issue の紐づけと外す（remove_github）のは、頼まれたときだけです。",
+];

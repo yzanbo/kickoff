@@ -12,9 +12,9 @@ export const TASK_BACKUP_FILE = ".kickoff-task.json";
 /** タスク候補の状態の控え（タスク候補の直下） */
 export const CANDIDATE_BACKUP_FILE = ".kickoff-candidate.json";
 
-/** 名前の頭の印と、取り込むときに読む状態（取り込むと名前から外す） */
+/** 名前の頭の印と、取り込むときに読む状態（取り込むと名前から外す。【仕様済】は仕様が決まって実装を待っているので実装待ち） */
 export const TASK_MARKS: readonly { mark: string; state: TaskState }[] = [
-  { mark: "【仕様済】", state: "ready" },
+  { mark: "【仕様済】", state: "impl_waiting" },
   { mark: "【済】", state: "done" },
   { mark: "【取消】", state: "cancelled" },
 ];

@@ -288,6 +288,30 @@ CREATE TABLE task_branch_settings (
 ) STRICT;
 `;
 
+/** 古い 9 個の状態を 16 個へ割り当てる式（v24。移行は書き換えないので @shared/tasks/legacyStates.ts とは別に固定する。ほかの値はそのまま） */
+const legacyStateSql = (value: string) =>
+  `CASE ${value} WHEN 'considering' THEN 'spec_writing' WHEN 'ready' THEN 'impl_waiting' WHEN 'running' THEN 'implementing'` +
+  ` WHEN 'review_waiting' THEN 'impl_review_waiting' WHEN 'reviewing' THEN 'impl_reviewing' WHEN 'confirming' THEN 'impl_review_checking'` +
+  ` WHEN 'review_fixing' THEN 'impl_review_fixing' ELSE ${value} END`;
+
+/**
+ * タスクの状態を 16 個に入れ替え、再レビューが要るレビュー待ち（needs_re_review）を実装後レビュー修正済みへ写して列を消す（v24）。
+ * 記録の状態の行は、レビュー指摘修正中から入ったレビュー待ちを実装後レビュー修正済みとして読む（historyFromLegacy と同じ）。
+ * 出た側は 1 つ前の状態の行の古い値で見分けるので、その行を書き換える前（この順）に流す
+ */
+export const TASKS_SCHEMA_V24 = `
+UPDATE task_events SET detail = json_set(detail, '$.from', 'impl_review_fixed')
+WHERE kind = 'state' AND json_extract(detail, '$.from') = 'review_waiting'
+  AND (SELECT json_extract(p.detail, '$.from') || '>' || json_extract(p.detail, '$.to') FROM task_events p
+       WHERE p.task_id = task_events.task_id AND p.kind = 'state' AND p.id < task_events.id ORDER BY p.id DESC LIMIT 1) = 'review_fixing>review_waiting';
+UPDATE task_events SET detail = json_set(detail, '$.to', 'impl_review_fixed')
+WHERE kind = 'state' AND json_extract(detail, '$.from') = 'review_fixing' AND json_extract(detail, '$.to') = 'review_waiting';
+UPDATE task_events SET detail = json_set(detail, '$.from', ${legacyStateSql("json_extract(detail, '$.from')")}, '$.to', ${legacyStateSql("json_extract(detail, '$.to')")})
+WHERE kind = 'state';
+UPDATE tasks SET state = CASE WHEN state = 'review_waiting' AND needs_re_review = 1 THEN 'impl_review_fixed' ELSE ${legacyStateSql("state")} END;
+ALTER TABLE tasks DROP COLUMN needs_re_review;
+`;
+
 /** タスク（番号はプロジェクトの中で 1 つ。名前は持たない） */
 export const tasksTable = table(
   "tasks",
@@ -300,7 +324,6 @@ export const tasksTable = table(
     cancel_reason: col.text().nullable(),
     steps_confirmed_at: col.time().nullable(),
     round: col.int(),
-    needs_re_review: col.bool(),
     impl_workplace_kind: col.text<TaskWorkplaceKind>().nullable(),
     impl_worktree_path: col.text().nullable(),
     state_changed_at: col.time(),

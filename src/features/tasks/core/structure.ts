@@ -97,7 +97,7 @@ export function createTaskStructure(d: TaskStructureDeps) {
       await notes.trash(project, candidateNotePath(rel));
     },
 
-    /** タスクを作る（次の番号のフォルダを作って検討中に。タスク候補からなら .md をフォルダへ移し、候補のノートのチャットも付いてくる） */
+    /** タスクを作る（次の番号のフォルダを作って仕様作成に。タスク候補からなら .md をフォルダへ移し、候補のノートのチャットも付いてくる） */
     create(project: Project, body: NewTaskBody, actor: Actor): Promise<TaskRow> {
       return s.serial(project.id, async () => {
         let fromRel: string | null = null;
@@ -123,7 +123,7 @@ export function createTaskStructure(d: TaskStructureDeps) {
           await notes.trash(project, taskFolderPath(folder)).catch(() => undefined);
           throw err;
         }
-        const row = s.tasks.insert({ project_id: project.id, number, folder, state: "considering" });
+        const row = s.tasks.insert({ project_id: project.id, number, folder, state: "spec_writing" });
         // タスク候補にあったときの記録を元の人と時刻のまま先に写す（記録が時刻の順に並ぶように）
         s.records.events.fromCandidate(row.id, candidateEvents);
         s.records.events.add(row.id, actor, { kind: "created", from_candidate: fromRel });

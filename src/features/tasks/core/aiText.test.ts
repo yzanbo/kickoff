@@ -8,9 +8,9 @@ import { answeredProposals, candidateListLine, proposalResultsContext, proposalT
 const step = (id: number, text: string, checkedBy: TaskStep["checked_by"] = null, patch: Partial<TaskStep> = {}): TaskStep =>
   makeTaskStep(id, text, { checked_at: checkedBy ? "2026-12-02T00:00:00Z" : null, checked_by: checkedBy, ...patch });
 
-/** 実行中で、ステップ 2 つのうち 1 つを AI がチェックしたタスク */
+/** 実装中で、ステップ 2 つのうち 1 つを AI がチェックしたタスク */
 const running = (patch: Partial<AiTaskView> = {}): AiTaskView => ({
-  summary: makeTaskSummary(63, { name: "設計", state: "running", steps_confirmed_at: "2026-12-01T00:00:00Z", steps_total: 2, steps_checked: 1 }),
+  summary: makeTaskSummary(63, { name: "設計", state: "implementing", steps_confirmed_at: "2026-12-01T00:00:00Z", steps_total: 2, steps_checked: 1 }),
   folder: "/notes/タスク/0063_設計",
   steps: [step(1, "調べる", "ai"), step(2, "作る\n（完了条件）")],
   refs: [{ id: 5, where: "URL https://example.com/", memo: "仕様", missing: false }],
@@ -19,10 +19,10 @@ const running = (patch: Partial<AiTaskView> = {}): AiTaskView => ({
 });
 
 test("一覧の行: 番号・名前・状態・ステップの進み・押されていない確かめ・見つからないフォルダ。取消は理由も、候補は完了・取消の印", () => {
-  assert.equal(taskListLine(makeTaskSummary(63, { name: "設計", state: "running", steps_total: 12, steps_checked: 3, pending_proposals: 1 })), "- 0063 設計［実装中・ステップ 3/12・押されていない確かめ 1］");
-  assert.equal(taskListLine(makeTaskSummary(5, { name: "直す", state: "considering", fix_count: 2 })), "- 0005 直す［検討中・完了から戻した 2 回］");
-  // 2 回目からは回を添え、レビュー中の進みはレビューのリスト
-  assert.equal(taskListLine(makeTaskSummary(7, { name: "見る", state: "reviewing", round: 2, steps_total: 3, steps_checked: 1 })), "- 0007 見る［レビュー中・2 回目・レビュー 1/3］");
+  assert.equal(taskListLine(makeTaskSummary(63, { name: "設計", state: "implementing", steps_total: 12, steps_checked: 3, pending_proposals: 1 })), "- 0063 設計［実装中・ステップ 3/12・押されていない確かめ 1］");
+  assert.equal(taskListLine(makeTaskSummary(5, { name: "直す", state: "spec_writing", fix_count: 2 })), "- 0005 直す［仕様作成・完了から戻した 2 回］");
+  // 2 回目からは回を添え、実装後レビュー中の進みはレビューのリスト
+  assert.equal(taskListLine(makeTaskSummary(7, { name: "見る", state: "impl_reviewing", round: 2, steps_total: 3, steps_checked: 1 })), "- 0007 見る［実装後レビュー中・2 回目・レビュー 1/3］");
   assert.equal(taskListLine(makeTaskSummary(2, { name: "古い案", state: "cancelled", cancel_reason: "やめた\n別の案で", folder_missing: true })), "- 0002 古い案［取消・フォルダが見つからない］ 取消の理由: やめた 別の案で");
   assert.equal(candidateListLine(makeCandidateItem("アイデア/案.md", { pending_proposals: 2 })), "- アイデア/案.md［押されていない確かめ 2］");
   assert.equal(candidateListLine(makeCandidateItem("案.md", { state: "cancelled", cancel_reason: "重複" })), "- 案.md［取消 理由: 重複］");
@@ -61,9 +61,9 @@ test("タスクの中身: 状態と確定・取消の理由・フォルダ・ス
   ]);
   // ノート・ファイルの先がなければ見つからないと添える
   assert.equal(taskBodyLines(running({ refs: [{ id: 6, where: "ノート `/notes/a.md`", memo: "下書き", missing: true }] })).at(-1), "  - ID 6 ノート `/notes/a.md`（見つかりません。名前を変えた・動かした・消したなど） — 下書き");
-  // 戻したあとの検討中は前の理由を残す・フォルダが見つからない・ステップなし
+  // 戻したあとの仕様作成は前の理由を残す・フォルダが見つからない・ステップなし
   const restored = taskBodyLines({ ...running(), summary: makeTaskSummary(2, { cancel_reason: "保留" }), folder: null, steps: [], refs: [] });
-  assert.deepEqual(restored, ["- 状態: 検討中（実行のリストは確定前）", "- 前に取消にしたときの理由: 保留", "- フォルダ: 見つかりません（名前を変えた・動かした・ゴミ箱に入れたなど。利用者に確かめてください）", "- 実行のリスト: まだありません"]);
+  assert.deepEqual(restored, ["- 状態: 仕様作成（実行のリストは確定前）", "- 前に取消にしたときの理由: 保留", "- フォルダ: 見つかりません（名前を変えた・動かした・ゴミ箱に入れたなど。利用者に確かめてください）", "- 実行のリスト: まだありません"]);
 });
 
 test("指示に添える文脈: タスクのチャットは中身・押されていない確かめ・次にすること・使い方（押した結果は入れない）。つながっていなければ自分の確かめだけ、何もなければ出さない", () => {
@@ -78,17 +78,24 @@ test("指示に添える文脈: タスクのチャットは中身・押されて
   assert.ok(!text.includes("確かめの結果"));
   assert.match(text, /check_step/);
   assert.match(text, /結果は次に送るときに Kickoff が知らせます/);
-  // 実行中は終えたらレビュー待ちへ、検討中は実行待ちにする確かめを、レビュー中はレビューのファイルと確認待ちへ、完了は確認待ちか検討中へ戻すよう添える
+  // 実装中は終えたら実装後レビュー待ちへ、仕様作成は実装待ちにする確かめを、実装後レビュー中はレビューのファイルと実装後レビュー確認へ、
+  // 修正済みは再レビューへ、完了・取消は当たる状態へ戻すよう添える（状態の名前に edit_task の state に渡す id を添える）
   const contextOf = (summary: Partial<TaskSummary>) => taskContext({ task: { view: running({ summary: { ...running().summary, ...summary } }), link: "direct" }, otherPending: [] }) ?? "";
-  assert.match(contextOf({ steps_checked: 2 }), /全部チェック済みです。.*edit_task の state でレビュー待ち（review_waiting）/);
-  assert.match(contextOf({}), /作業を終えたら.*レビュー待ち（review_waiting）/);
-  assert.match(contextOf({ state: "considering", steps_confirmed_at: null }), /confirm_steps/);
-  assert.match(contextOf({ state: "review_waiting" }), /レビュー待ちです.*レビュー中（reviewing）/);
-  assert.match(contextOf({ state: "reviewing" }), /add_finding.*`レビュー\.md`.*`レビュー 2\.md`.*確認待ち（confirming）/);
-  assert.match(contextOf({ state: "confirming" }), /確認待ちです.*検討中（considering）へ戻してください/);
-  assert.match(contextOf({ state: "review_fixing", fix_selected_total: 2, fix_selected_done: 1 }), /レビュー指摘修正中です.*update_finding.*レビュー待ち（review_waiting）/);
-  assert.match(contextOf({ state: "done" }), /このタスクは完了です。.*確認待ち（confirming。もう一度見る）か検討中（considering。直す）/);
-  assert.match(contextOf({ state: "cancelled" }), /このタスクは取消です。.*restore/);
+  assert.match(contextOf({ steps_checked: 2 }), /全部チェック済みです。.*edit_task の state で実装後レビュー待ち（impl_review_waiting）/);
+  assert.match(contextOf({}), /作業を終えたら.*実装後レビュー待ち（impl_review_waiting）/);
+  assert.match(contextOf({ state: "spec_writing", steps_confirmed_at: null }), /confirm_steps/);
+  assert.match(contextOf({ state: "impl_waiting" }), /実装待ちのタスクです。.*実装中（implementing）/);
+  assert.match(contextOf({ state: "impl_review_waiting" }), /実装後レビュー待ちです.*実装後レビュー中（impl_reviewing）/);
+  assert.match(contextOf({ state: "impl_reviewing" }), /add_finding.*`レビュー\.md`.*`レビュー 2\.md`.*実装後レビュー確認（impl_review_checking）/);
+  assert.match(contextOf({ state: "impl_review_checking" }), /実装後レビュー確認です（利用者がレビュー指摘を読み/);
+  assert.match(contextOf({ state: "impl_review_fixing", fix_selected_total: 2, fix_selected_done: 1 }), /実装後レビュー修正中です.*update_finding.*実装後レビュー修正済み（impl_review_fixed）/);
+  assert.match(contextOf({ state: "impl_review_fixing", fix_selected_total: 2, fix_selected_done: 2 }), /対応が全部済みました。.*実装後レビュー修正済み（impl_review_fixed）/);
+  assert.match(contextOf({ state: "impl_review_fixed" }), /実装後レビュー修正済みです.*再レビューを頼まれたら.*実装後レビュー中（impl_reviewing）/);
+  assert.match(contextOf({ state: "spec_reviewing" }), /仕様レビュー中です。作業を終えたら.*仕様レビュー確認（spec_review_checking）/);
+  assert.match(contextOf({ state: "impl_step_writing" }), /実装ステップ作成です。作業を終えたら.*実装中（implementing）/);
+  assert.match(contextOf({ state: "spec_review_checking" }), /仕様レビュー確認です（次にすることは利用者が決めます）/);
+  assert.match(contextOf({ state: "done" }), /このタスクは完了です。.*edit_task の state で当たる状態へ戻して/);
+  assert.match(contextOf({ state: "cancelled" }), /このタスクは取消です。.*edit_task の state で当たる状態へ戻して/);
 
   const candidate = makeTaskProposal(9, { task_number: null, candidate_path: "案.md", payload: { kind: "candidate_done" } });
   const own = taskContext({ task: null, otherPending: [candidate] });
@@ -135,7 +142,7 @@ test("ツールの結果: 一覧は除いた数・探した文・タスク候補
     list,
     [
       "プロジェクト「p」のタスク（「設計」で探した結果。完了・取消の 2 件は除いています（include_closed: true で出します））:",
-      "- 0063 設計［検討中］",
+      "- 0063 設計［仕様作成］",
       "タスク候補（タスク化する前の思いつき。フォルダ: `/notes/タスク/タスク候補`。path はここからの相対パス）:",
       "- なし",
       "取り込み待ちのフォルダが 1 つあります（取り込むのは利用者。ツールパネルの「タスク」で）。",

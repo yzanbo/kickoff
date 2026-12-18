@@ -35,7 +35,10 @@ import type {
   TaskSearchResult,
 } from "./types";
 
-/** 確かめを押すときの中身（取消の確かめは理由が要る。archive_chats はつないだチャットもアーカイブする） */
+/**
+ * 確かめを押すときの中身（cancel_reason は取消の理由で、省けば確かめの下書き。タスクの取消は空でもよく、タスク候補の取消は要る。
+ * archive_chats はつないだチャットもアーカイブする）
+ */
 export interface ProposalAnswer {
   cancel_reason?: string;
   archive_chats?: boolean;
@@ -50,13 +53,13 @@ export const taskContract = {
   "GET /api/projects/:projectId/task-search": route<never, TaskSearchResult, { q?: string }>(),
   /** 1 件（ないタスクは 404） */
   "GET /api/projects/:projectId/tasks/:number": route<never, TaskDetail>(),
-  /** タスクを作る（次の番号でフォルダを作り検討中に。タスク候補からなら .md をフォルダへ移す。同じ名前のフォルダがあれば 409） */
+  /** タスクを作る（次の番号でフォルダを作り仕様作成に。タスク候補からなら .md をフォルダへ移す。同じ名前のフォルダがあれば 409） */
   "POST /api/projects/:projectId/tasks": route<NewTaskBody, TaskDetail>({ status: 201 }),
-  /** 状態・取消の理由・名前（フォルダの名前）を変える（移せない状態は 400。取消には理由が要る。完了・取消なら archive_chats でつないだチャットもアーカイブする） */
+  /** 状態・取消の理由・名前（フォルダの名前）を変える（状態はどこからどこへも移せる。取消の理由は省ける。完了・取消なら archive_chats でつないだチャットもアーカイブする） */
   "PATCH /api/projects/:projectId/tasks/:number": route<TaskPatch, TaskDetail>(),
   /** タスクを消す（フォルダを Kickoff のゴミ箱へ入れ、管理の情報を消す。つないだチャットは消さない。番号は使い直さない） */
   "DELETE /api/projects/:projectId/tasks/:number": empty(),
-  /** 実行待ちにする（ステップを確定する。検討中で、ステップが 1 つ以上あるときだけ） */
+  /** 実装待ちにする（ステップを確定する。仕様作成で、ステップが 1 つ以上あるときだけ） */
   "POST /api/projects/:projectId/tasks/:number/confirm": route<never, TaskDetail>(),
   "POST /api/projects/:projectId/tasks/:number/steps": route<NewStepBody, TaskDetail>({ status: 201 }),
   /** ids の順に並べ直す（書いていないものは後ろに続ける） */
@@ -84,14 +87,14 @@ export const taskContract = {
   /** チャットを外す（直につないだ・引き継いだもの。フォルダの中のファイルのチャットと、このタスクにつながっていないチャットは 409） */
   "DELETE /api/projects/:projectId/tasks/:number/chats/:chatId": route<never, TaskDetail>(),
   /**
-   * 新しいチャットで頼む（1 件の画面のボタン。確認待ち・完了・取消は 409。チャットを作って最初の作業の前に直につなぎ、待ちなら中へ移す。
+   * 新しいチャットで頼む（1 件の画面のボタン。頼むボタンのない状態（実装後レビュー確認・完了・取消など）は 409。チャットを作って最初の作業の前に直につなぎ、待ちなら中へ移す。
    * new_worktree_branch があれば本体のいまのコミットからワークツリーを作り、worktree_path があればいまあるそのワークツリーで動かす
    * （このプロジェクトのワークツリーでなければ 400 / 404。共通は 409。両方は 400）
    */
   "POST /api/projects/:projectId/tasks/:number/new-chat": route<NewTaskChatBody, NewTaskChatResult>({ status: 201 }),
-  /** 確認待ちから既存チャットでレビュー指摘の修正を始める（状態・対象変更・送信・失敗時ロールバックをコアで一貫処理する） */
+  /** 実装後レビュー確認から既存チャットでレビュー指摘の修正を始める（状態・対象変更・送信・失敗時ロールバックをコアで一貫処理する） */
   "POST /api/projects/:projectId/tasks/:number/fix-chat": route<FixTaskChatBody, FixTaskChatResult>(),
-  /** 既存チャットへレビュー依頼を送る（投入時・送信直前照合と待機中のレビュー待ち保持を一貫処理する） */
+  /** 既存チャットへレビュー依頼を送る（投入時・送信直前照合と待機中の実装後レビュー待ち保持を一貫処理する） */
   "POST /api/projects/:projectId/tasks/:number/review-chat": route<ReviewTaskChatBody, ReviewTaskChatResult>(),
   /**
    * 新しいワークツリーのブランチの名前の案を AI に 1 回だけ聞く（「タスクを実行する」の［AI に考えてもらう］／［この設定で提案］）。
@@ -107,7 +110,7 @@ export const taskContract = {
   /** 頼み方を変える（text が null・空なら既定に戻す。知らない種類・長すぎる文は 400）。変えたあとの全部の種類を返し、知らせ task_prompts を出す */
   "PUT /api/projects/:projectId/task-prompts/:kind": route<TaskPromptBody, TaskPrompt[]>(),
   /**
-   * 取り込み待ちのフォルダを取り込む（人だけ。控えがあれば控えのとおり、なければ名前の頭の印の状態か検討中で。印はフォルダと中の同じ名前のファイルの名前から外す。
+   * 取り込み待ちのフォルダを取り込む（人だけ。控えがあれば控えのとおり、なければ名前の頭の印の状態か仕様作成で。印はフォルダと中の同じ名前のファイルの名前から外す。
    * 名前が番号で始まるチャットをつなぎ、名前から番号と印を外す。取り込めないもの（もうない・同じ番号のタスクがある）は failed に理由を返し、ほかは続ける）
    */
   "POST /api/projects/:projectId/task-imports": route<TaskImportBody, TaskImportResult>(),

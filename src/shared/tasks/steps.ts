@@ -1,4 +1,4 @@
-// ステップの回と 2 つのリスト（実行・レビュー）の決まり。進みの数え方をコア（一覧の数・実行待ちにできるか）・画面（ステップの欄）・AI の文で同じにする
+// ステップの回と 2 つのリスト（実行・レビュー）の決まり。進みの数え方をコア（一覧の数・実装待ちにできるか）・画面（ステップの欄）・AI の文で同じにする
 import type { TaskState } from "@shared/chat/chatTask";
 
 /** ステップの種類（run = 実行のリスト・review = レビューのリスト。レビューのリストはレビュー中に AI が見る観点を書く） */
@@ -13,15 +13,15 @@ interface RoundStep {
   checked_at: string | null;
 }
 
-/** 進みに数えるリスト（レビュー中はレビューのリスト、ほかは実行のリスト。どちらもいまの回だけを数える） */
-export const progressKindOf = (state: TaskState): StepKind => (state === "reviewing" ? "review" : "run");
+/** 進みに数えるリスト（実装後レビュー中はレビューのリスト、ほかは実行のリスト。どちらもいまの回だけを数える） */
+export const progressKindOf = (state: TaskState): StepKind => (state === "impl_reviewing" ? "review" : "run");
 
 /**
- * 進みのバーの割合（0〜1）。出すのは作業を進めている状態（実装中・レビュー中・レビュー指摘修正中）で、数える項目があるときだけ（ほかは null）。
- * 実行待ちはいつも 0・完了はいつも満タンでバーの意味がないため。割合はチェック・対応済みの数で、かかる時間の目安ではない
+ * 進みのバーの割合（0〜1）。出すのは作業を進めている状態（実装中・実装後レビュー中・実装後レビュー修正中）で、数える項目があるときだけ（ほかは null）。
+ * 実装待ちはいつも 0・完了はいつも満タンでバーの意味がないため。割合はチェック・対応済みの数で、かかる時間の目安ではない
  */
 export function progressRatioOf(state: TaskState, checked: number, total: number): number | null {
-  if (state !== "running" && state !== "reviewing" && state !== "review_fixing") return null;
+  if (state !== "implementing" && state !== "impl_reviewing" && state !== "impl_review_fixing") return null;
   return total > 0 ? Math.min(1, Math.max(0, checked / total)) : null;
 }
 

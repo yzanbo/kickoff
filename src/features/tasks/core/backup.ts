@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { TASK_STATES } from "@shared/chat/chatTask";
 import { TASK_GITHUB_LINK_KINDS, type TaskGitHubLink } from "@shared/tasks/githubLinks";
+import { historyFromLegacy, LEGACY_TASK_STATES, taskStateFromLegacy } from "@shared/tasks/legacyStates";
 import { FINDING_ENTRY_KINDS, FINDING_STATUSES, REVIEW_STATUSES, REVIEW_WORKPLACE_KINDS, type TaskReview, type TaskReviewFinding } from "@shared/tasks/reviews";
 import { STEP_KINDS } from "@shared/tasks/steps";
 import { ACTORS, CANDIDATE_STATES, TASK_REF_KINDS, type TaskRef, type TaskStep } from "@shared/tasks/types";
@@ -43,6 +44,9 @@ const findingEntryBackupSchema = z.object({
   created_at: time,
 });
 
+/** 状態（いまの 16 個と、前の Kickoff が書いた古い状態。古い状態は読むときにいまの状態へ割り当てる。legacyStates.ts） */
+const stateSchema = z.enum([...TASK_STATES, ...LEGACY_TASK_STATES]);
+
 const findingBackupSchema = z.object({
   first_review_number: z.number().int().positive().nullable().default(null),
   title: z.string().min(1),
@@ -64,12 +68,13 @@ const taskBackupSchema = z
     version: z.literal(1),
     number: z.number().int().positive(),
     name: z.string(),
-    state: z.enum(TASK_STATES),
+    state: stateSchema,
     state_changed_at: time,
     cancel_reason: z.string().nullable(),
     steps_confirmed_at: time.nullable(),
     // 回とリストを持つ前の控えは、全部が 1 回目の実行のリスト（DB の移行と同じ読み方）
     round: z.number().int().positive().default(1),
+    // 古い控えの「レビュー指摘を直したあとの再レビュー待ち」の印（いまは実装後レビュー修正済みの状態で表すので、状態へ写して捨てる）
     needs_re_review: z.boolean().default(false),
     impl_workplace_kind: z.enum(TASK_WORKPLACE_KINDS).nullable().default(null),
     impl_worktree_path: z.string().min(1).nullable().default(null),
@@ -98,10 +103,13 @@ const taskBackupSchema = z
       )
       .default([]),
     refs: z.array(z.object({ kind: z.enum(TASK_REF_KINDS), target: z.string().min(1), memo: z.string().nullable() })),
-    history: z.array(z.object({ from: z.enum(TASK_STATES), to: z.enum(TASK_STATES), reason: z.string().nullable(), actor, at: time })),
+    history: z.array(z.object({ from: stateSchema, to: stateSchema, reason: z.string().nullable(), actor, at: time })),
   })
-  // 種類とパスの組が DB の tasks の制約に合わないものは、実装した作業場所だけを未記録として読む（ほかは戻す。未記録はチャットから補う）
-  .transform((b) => (pairMatches(b.impl_workplace_kind, b.impl_worktree_path) ? b : { ...b, impl_workplace_kind: null, impl_worktree_path: null }));
+  // 古い状態はいまの状態へ割り当て、種類とパスの組が DB の tasks の制約に合わないものは、実装した作業場所だけを未記録として読む（ほかは戻す。未記録はチャットから補う）
+  .transform(({ needs_re_review, ...b }) => {
+    const states = { ...b, state: taskStateFromLegacy(b.state, needs_re_review), history: historyFromLegacy(b.history) };
+    return pairMatches(b.impl_workplace_kind, b.impl_worktree_path) ? states : { ...states, impl_workplace_kind: null, impl_worktree_path: null };
+  });
 export type TaskBackup = z.infer<typeof taskBackupSchema>;
 
 /** 控えの中身（いまの DB の中身から作る。ステップは並びのまま全部の回、レビューの回と指摘も書く） */
@@ -123,7 +131,6 @@ export const taskBackupOf = (
   cancel_reason: t.cancel_reason,
   steps_confirmed_at: t.steps_confirmed_at,
   round: t.round,
-  needs_re_review: t.needs_re_review,
   impl_workplace_kind: t.impl_workplace_kind,
   impl_worktree_path: t.impl_worktree_path,
   steps: steps.map(({ text, round, kind, checked_at, checked_by }) => ({ text, round, kind, checked_at, checked_by })),

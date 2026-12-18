@@ -2,7 +2,7 @@
 // 押した・しないは記録に残し、次に送るときの AI への指示で伝わる（別の知らせは送らない）。合わなくなったものは押せない（「済んでいます」）
 import type { Project } from "@shared/projects/types";
 import type { ProposalAnswer } from "@shared/tasks/contract";
-import { proposalApplies, restoreTarget, type ProposalTarget } from "@shared/tasks/flow";
+import { proposalApplies, RESTORE_STATE, type ProposalTarget } from "@shared/tasks/flow";
 import type { ProposalPayload, TaskProposal } from "@shared/tasks/types";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import type { StoredProposal } from "./db/records";
@@ -94,7 +94,7 @@ export function createTaskProposals(s: TaskService, edits: TaskEdits, hooks: Pro
             await edits.setState(project, row.number, "cancelled", "user", { ...opts, reason: answer.cancel_reason ?? payload.reason });
             break;
           case "restore":
-            await edits.setState(project, row.number, restoreTarget(row.state)!, "user", opts);
+            await edits.setState(project, row.number, RESTORE_STATE, "user", opts);
             break;
           case "relink_chat":
             await hooks.relinkChat(project, row, payload.chat_id, id);

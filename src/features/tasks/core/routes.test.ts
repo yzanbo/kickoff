@@ -25,7 +25,7 @@ function setupTasks(opts: { clock?: ReturnType<typeof manualClock> } = {}) {
   return { ...t, notesDir, root, projectId, board, detail, create, patch, readBackup };
 }
 
-test("タスク候補に入れた候補をタスク化する: 次の番号のフォルダへ .md が移り、検討中・記録・控えができ、知らせ tasks が出る", async () => {
+test("タスク候補に入れた候補をタスク化する: 次の番号のフォルダへ .md が移り、仕様作成・記録・控えができ、知らせ tasks が出る", async () => {
   const { api, bus, projectId, root, board, create, readBackup } = setupTasks();
   const events: BusEvent[] = [];
   bus.subscribe((e) => events.push(e));
@@ -45,7 +45,7 @@ test("タスク候補に入れた候補をタスク化する: 次の番号のフ
   assert.equal(made.body.task.number, 1);
   assert.equal(made.body.task.folder, "0001_思いつき");
   assert.equal(made.body.task.name, "思いつき");
-  assert.equal(made.body.task.state, "considering");
+  assert.equal(made.body.task.state, "spec_writing");
   assert.equal(fs.readFileSync(path.join(root, "0001_思いつき", "思いつき.md"), "utf8"), "本文");
   assert.equal(fs.existsSync(path.join(root, "タスク候補", "思いつき.md")), false);
   // タスク候補に入れた記録を写してから、作ったことを残す
@@ -60,7 +60,7 @@ test("タスク候補に入れた候補をタスク化する: 次の番号のフ
   const backup = readBackup("0001_思いつき");
   assert.equal(backup.number, 1);
   assert.equal(backup.name, "思いつき");
-  assert.equal(backup.state, "considering");
+  assert.equal(backup.state, "spec_writing");
 
   // タスク候補を通さずに作ると、タスクと同じ名前の .md を 1 つ置く
   const direct = await create({ name: "直接 作る" });
@@ -76,7 +76,7 @@ test("タスク候補に入れた候補をタスク化する: 次の番号のフ
   assert.equal((await create({ name: "  " })).status, 400);
 });
 
-test("ステップを書いて実行待ちにし、実行・レビュー・確認を通って完了へ進める。取消には理由が要り、検討中へ戻すと実行待ちにし直すまで確定前", async () => {
+test("ステップを書いて実装待ちにし、実装・実装後レビュー・確認を通って完了へ進める。どの状態へも移せ、取消の理由は省け、仕様作成へ戻すと実装待ちにし直すまで確定前", async () => {
   const { api, projectId, create, patch, detail, board, readBackup } = setupTasks();
   await create({ name: "流れ" });
   const step = (text: string, after?: number | null) => api("POST /api/projects/:projectId/tasks/:number/steps", { params: { projectId, number: 1 }, body: { text, after } });
@@ -96,10 +96,9 @@ test("ステップを書いて実行待ちにし、実行・レビュー・確�
   );
 
   const confirmed = (await api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number: 1 } })).body;
-  assert.equal(confirmed.task.state, "ready");
+  assert.equal(confirmed.task.state, "impl_waiting");
   assert.notEqual(confirmed.task.steps_confirmed_at, null);
-  assert.equal((await patch(1, { state: "considering" })).status, 400);
-  assert.equal((await patch(1, { state: "running" })).body.task.state, "running");
+  assert.equal((await patch(1, { state: "implementing" })).body.task.state, "implementing");
 
   const checked = (await api("PATCH /api/projects/:projectId/tasks/:number/steps/:stepId", { params: { projectId, number: 1, stepId: ids[0] }, body: { checked: true } })).body;
   const first = checked.steps.find((s: { id: number }) => s.id === ids[0]);
@@ -108,58 +107,59 @@ test("ステップを書いて実行待ちにし、実行・レビュー・確�
   assert.equal(checked.task.steps_checked, 1);
   assert.equal(checked.task.steps_total, 3);
 
-  // 実行中からは完了にできない（レビュー待ち → レビュー中 → 確認待ちを通る。レビュー中から完了にもできない）
-  assert.equal((await patch(1, { state: "done" })).status, 400);
-  assert.equal((await patch(1, { state: "review_waiting" })).body.task.state, "review_waiting");
-  assert.equal((await patch(1, { state: "reviewing" })).body.task.state, "reviewing");
-  assert.equal((await patch(1, { state: "done" })).status, 400);
-  assert.equal((await patch(1, { state: "confirming" })).body.task.state, "confirming");
+  // 実装中から実装後レビュー待ち → 実装後レビュー中 → 実装後レビュー確認と進める（どの状態からも完了にできる）
+  assert.equal((await patch(1, { state: "impl_review_waiting" })).body.task.state, "impl_review_waiting");
+  assert.equal((await patch(1, { state: "impl_reviewing" })).body.task.state, "impl_reviewing");
+  assert.equal((await patch(1, { state: "impl_review_checking" })).body.task.state, "impl_review_checking");
   const done = (await patch(1, { state: "done" })).body.task;
   assert.deepEqual([done.state, done.fix_count], ["done", 0]);
   // 完了から戻すと「直し」を数える（一覧にも出る）
-  const reopened = (await patch(1, { state: "confirming" })).body.task;
-  assert.deepEqual([reopened.state, reopened.fix_count], ["confirming", 1]);
+  const reopened = (await patch(1, { state: "impl_review_checking" })).body.task;
+  assert.deepEqual([reopened.state, reopened.fix_count], ["impl_review_checking", 1]);
   assert.equal((await board()).tasks[0].fix_count, 1);
-  // 直すときは検討中へ戻す（新しい回が空の確定前から始まり、前の回のステップとチェックは残す）
-  const back = (await patch(1, { state: "considering" })).body;
-  assert.deepEqual([back.task.steps_confirmed_at, back.task.round, back.task.steps_checked, back.steps.length], [null, 2, 0, 3]);
+  // 仕様作成へ戻すと確定だけ外す（新しい回は作らず、ステップとチェックは残す）
+  const back = (await patch(1, { state: "spec_writing" })).body;
+  assert.deepEqual([back.task.steps_confirmed_at, back.task.round, back.task.steps_checked, back.steps.length], [null, 1, 1, 3]);
   await step("直す");
-  assert.equal((await api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number: 1 } })).body.task.state, "ready");
-  assert.equal((await patch(1, { state: "cancelled" })).status, 400);
+  assert.equal((await api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number: 1 } })).body.task.state, "impl_waiting");
+  // 取消の理由は省ける。書けば残し、戻しても消さない（次に取消にするときの下書き）
+  const noReason = (await patch(1, { state: "cancelled" })).body;
+  assert.deepEqual([noReason.task.state, noReason.task.cancel_reason], ["cancelled", null]);
+  await patch(1, { state: "impl_waiting" });
   const cancelled = (await patch(1, { state: "cancelled", cancel_reason: "要らなくなった" })).body;
   assert.equal(cancelled.task.state, "cancelled");
   assert.equal(cancelled.task.cancel_reason, "要らなくなった");
-  const restored = (await patch(1, { state: "considering" })).body;
-  assert.equal(restored.task.state, "considering");
+  const restored = (await patch(1, { state: "spec_writing" })).body;
+  assert.equal(restored.task.state, "spec_writing");
   assert.equal(restored.task.steps_confirmed_at, null);
-  // 取消から戻しても新しい回は作らない
-  assert.equal(restored.task.round, 2);
-  // 戻しても理由は消さない（次に取消にするときの下書き）
+  assert.equal(restored.task.round, 1);
   assert.equal(restored.task.cancel_reason, "要らなくなった");
 
   const states = (await detail(1)).body.events.flatMap((e: { detail: { kind: string; from?: string; to?: string } }) => (e.detail.kind === "state" ? [`${e.detail.from}→${e.detail.to}`] : []));
   assert.deepEqual(states, [
-    "considering→ready",
-    "ready→running",
-    "running→review_waiting",
-    "review_waiting→reviewing",
-    "reviewing→confirming",
-    "confirming→done",
-    "done→confirming",
-    "confirming→considering",
-    "considering→ready",
-    "ready→cancelled",
-    "cancelled→considering",
+    "spec_writing→impl_waiting",
+    "impl_waiting→implementing",
+    "implementing→impl_review_waiting",
+    "impl_review_waiting→impl_reviewing",
+    "impl_reviewing→impl_review_checking",
+    "impl_review_checking→done",
+    "done→impl_review_checking",
+    "impl_review_checking→spec_writing",
+    "spec_writing→impl_waiting",
+    "impl_waiting→cancelled",
+    "cancelled→impl_waiting",
+    "impl_waiting→cancelled",
+    "cancelled→spec_writing",
   ]);
   const backup = readBackup("0001_流れ");
-  assert.equal(backup.history.length, 11);
+  assert.equal(backup.history.length, 13);
   assert.deepEqual(
     backup.steps.map((s: { text: string; round: number; checked_by: string | null }) => [s.round, s.text, s.checked_by]),
     [
       [1, "b", null],
       [1, "a", "user"],
       [1, "c", null],
-      [2, "直す", null],
+      [1, "直す", null],
     ],
   );
 });
@@ -216,7 +216,7 @@ test("取り込み待ち: DB にない番号付きのフォルダを出し、印
   fs.mkdirSync(path.join(root, "テンプレート"));
   const b = await board();
   assert.equal(b.exists, true);
-  assert.deepEqual(b.pending, [{ folder: "0083_【仕様済】移したもの", number: 83, name: "移したもの", mark: "ready", backup: null, duplicate: false, chats: [] }]);
+  assert.deepEqual(b.pending, [{ folder: "0083_【仕様済】移したもの", number: 83, name: "移したもの", mark: "impl_waiting", backup: null, duplicate: false, chats: [] }]);
   assert.equal((await create({ name: "新しい" })).body.task.number, 84);
 });
 

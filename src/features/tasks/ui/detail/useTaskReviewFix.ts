@@ -10,7 +10,7 @@ import { startButtonLabel, startChatsOf, taskBranchName, type StartTarget } from
 import { useTaskChatAiOptions } from "./useTaskChatAiOptions";
 
 /**
- * 確認待ちで選んだ未対応の指摘を直すポップオーバーの状態と、頼む操作。
+ * 実装後レビュー確認で選んだ未対応の指摘を直すポップオーバーの状態と、頼む操作。
  * レビュー時の作業場所を既定にし、使えない・不明な場合は利用者が修正先を選んでから頼む。選んだもの（頼む先・作業場所・頼む文）は
  * ポップオーバーを閉じても覚え、頼んだら既定に戻す
  */

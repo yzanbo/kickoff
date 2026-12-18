@@ -1,7 +1,8 @@
-// レビュー依頼行の送信直前照合ゲート（投入時と送信直前の両方で紐づけ・file 除外・タスク状態・実装作業場所の一致を確認し、開始時にレビュー中へ移す）
+// レビュー依頼行の送信直前照合ゲート（投入時と送信直前の両方で紐づけ・file 除外・タスク状態・実装作業場所の一致を確認し、開始時に実装後レビュー中へ移す）
 import { formatTaskNumber, TASK_STATE_LABELS } from "@shared/chat/chatTask";
 import type { Chat, QueuedMessage, QueueGateMeta } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
+import { canAskReview } from "@shared/tasks/flow";
 import type { ReviewWorkplace } from "@shared/tasks/reviews";
 import { implWorkplaceUnavailableMessage, matchesImplWorkplace, workplaceOfChat } from "@shared/tasks/workplace";
 import { Conflict } from "@/foundation/core/errors";
@@ -49,7 +50,7 @@ export interface ReviewGateDeps {
 
 /** 投入時照合と送信直前ゲート（ChatQueueGate）をまとめて組み立てる */
 export function createTaskReviewGate(d: ReviewGateDeps) {
-  /** タスクとチャットの整合（未アーカイブ・同プロジェクト・直結由来かつ非 file・レビュー待ち/レビュー中・実装場所一致）を検証する */
+  /** タスクとチャットの整合（未アーカイブ・同プロジェクト・直結由来かつ非 file・実装後レビューを頼める状態・実装場所一致）を検証する */
   async function verify(project: Project, taskNumber: number, chat: Chat): Promise<ReviewVerifyResult> {
     const task = d.service.tasks.get(project.id, taskNumber);
     if (!task) return { ok: false, reason: "対象のタスクが見つかりません" };
@@ -62,7 +63,7 @@ export function createTaskReviewGate(d: ReviewGateDeps) {
     if (linked.origin === "file") {
       return { ok: false, reason: "タスクフォルダ内のノートのチャットにはレビューを頼めません" };
     }
-    if (task.state !== "review_waiting" && task.state !== "reviewing") {
+    if (!canAskReview(task.state)) {
       return { ok: false, reason: `タスクが${TASK_STATE_LABELS[task.state]}のためレビューを頼めません` };
     }
     const impl = await d.workplace.resolve(project, task, { fresh: true });
@@ -92,8 +93,8 @@ export function createTaskReviewGate(d: ReviewGateDeps) {
     async onStart(chat: Chat, item: QueuedMessage): Promise<void> {
       const verdict = await verifyItem(chat, item);
       if (!verdict.ok) throw new Conflict(verdict.reason);
-      if (verdict.task.state === "review_waiting") {
-        await d.edits.setState(verdict.project, verdict.task.number, "reviewing", "user", { workplace: verdict.workplace });
+      if (verdict.task.state !== "impl_reviewing") {
+        await d.edits.setState(verdict.project, verdict.task.number, "impl_reviewing", "user", { workplace: verdict.workplace });
       } else {
         await d.edits.recordReviewWorkplace(verdict.project, verdict.task.number, verdict.workplace);
       }

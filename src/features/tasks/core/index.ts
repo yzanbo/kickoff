@@ -52,7 +52,7 @@ export interface TasksDeps {
   chat: Pick<ChatApi, "store" | "runner" | "startNewChat" | "provideTaskOf" | "provideTaskLinker" | "registerQueueGate" | "addTurnContributor" | "onForget">;
   /** チャットをほかのプロジェクトへ移したとき（タスクとのつながりを外す） */
   workplaceMove: Pick<WorkplaceMoveApi, "onProjectMoved">;
-  /** 作業の終わりの通知に添える行の登録先（AI がレビュー待ち・確認待ちへ移したタスク） */
+  /** 作業の終わりの通知に添える行の登録先（AI が実装後レビュー待ち・実装後レビュー確認・実装後レビュー修正済みへ移したタスク） */
   notifications: Pick<NotificationsApi, "addTurnNote">;
   /** Kickoff の中を探して開く AI のツール（下の palette。「タスク」の画面の 1 件を番号で引くものを登録する） */
   palette: Pick<PaletteApi<Project>, "addAiItems">;

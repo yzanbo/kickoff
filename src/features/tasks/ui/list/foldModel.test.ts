@@ -29,13 +29,13 @@ test("rebuildFoldMemo: A → B → A は戻った A でも作り直し、ボー�
 
 test("highlightFoldKeys: 目立たせるタスクのある状態の小見出しと「タスク」の大見出し（文字の順。なければ空）", () => {
   const tasks = [
-    { number: 1, state: "running" as const },
+    { number: 1, state: "implementing" as const },
     { number: 2, state: "done" as const },
-    { number: 3, state: "running" as const },
-    { number: 4, state: "considering" as const },
+    { number: 3, state: "implementing" as const },
+    { number: 4, state: "spec_writing" as const },
   ];
-  assert.deepEqual(highlightFoldKeys(tasks, new Set([3, 2, 1]), 7), [foldKey.tasks(7), foldKey.state(7, "done"), foldKey.state(7, "running")]);
-  assert.deepEqual(highlightFoldKeys(tasks, new Set([4]), 7), [foldKey.tasks(7), foldKey.state(7, "considering")]);
+  assert.deepEqual(highlightFoldKeys(tasks, new Set([3, 2, 1]), 7), [foldKey.tasks(7), foldKey.state(7, "done"), foldKey.state(7, "implementing")]);
+  assert.deepEqual(highlightFoldKeys(tasks, new Set([4]), 7), [foldKey.tasks(7), foldKey.state(7, "spec_writing")]);
   // 一覧にない番号（ほかのプロジェクトの番号など）・目立たせるものがない
   assert.deepEqual(highlightFoldKeys(tasks, new Set([99]), 7), []);
   assert.deepEqual(highlightFoldKeys(tasks, new Set(), 7), []);

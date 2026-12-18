@@ -17,10 +17,10 @@ function setupReview() {
     await t.api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number } });
   };
   const newChat = (number: number, body: NewTaskChatBody) => t.api("POST /api/projects/:projectId/tasks/:number/new-chat", { params: { projectId, number }, body });
-  const toReviewWaiting = (number: number) => t.api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number }, body: { state: "review_waiting" } });
+  const toReviewWaiting = (number: number) => t.api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number }, body: { state: "impl_review_waiting" } });
   const stateOf = async (number: number) => (await t.api("GET /api/projects/:projectId/tasks/:number", { params: { projectId, number } })).body.task.state;
   const chatCount = async () => (await t.api("GET /api/chats", {})).body.length as number;
-  /** ワークツリーで実装してレビュー待ちにしたタスク */
+  /** ワークツリーで実装して実装後レビュー待ちにしたタスク */
   const implementedInWorktree = async (name: string, branch: string) => {
     const number = await create(name);
     await confirm(number);
@@ -46,12 +46,12 @@ test("新しいチャットのレビュー: ワークツリーで実装したタ
   assert.match(errorOf(inNewWorktree), /新しいワークツリーでは始められません/);
 
   assert.equal(await chatCount(), before);
-  assert.equal(await stateOf(number), "review_waiting");
+  assert.equal(await stateOf(number), "impl_review_waiting");
 
   // 実装したワークツリーなら始まる
   const ok = await newChat(number, { text: "実装したワークツリーでレビュー", worktree_path: worktree });
   assert.equal(ok.status, 201);
-  assert.equal(ok.body.detail.task.state, "reviewing");
+  assert.equal(ok.body.detail.task.state, "impl_reviewing");
 });
 
 test("新しいチャットのレビュー: 実装したワークツリーが消えて確認できないときは、理由を添えて 409", async () => {
@@ -64,19 +64,19 @@ test("新しいチャットのレビュー: 実装したワークツリーが消
   assert.equal(res.status, 409);
   assert.match(errorOf(res), /実装したワークツリーが見つからないか利用できない状態です/);
   assert.equal(await chatCount(), before);
-  assert.equal(await stateOf(number), "review_waiting");
+  assert.equal(await stateOf(number), "impl_review_waiting");
 });
 
 test("新しいチャットのレビュー: 本体で実装したタスクは、本体のパスを明示しても本体として通る", async () => {
   const { api, project, projectId, create, confirm, newChat, toReviewWaiting } = setupReview();
   const number = await create("本体実装");
   await confirm(number);
-  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number }, body: { state: "running", impl_workplace: { kind: "main", worktree_path: null } } });
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number }, body: { state: "implementing", impl_workplace: { kind: "main", worktree_path: null } } });
   await toReviewWaiting(number);
 
   // 一覧（git worktree list）に出る本体のパスで指す（一時フォルダの /var は /private/var の別名）
   const res = await newChat(number, { text: "本体でレビュー", worktree_path: fs.realpathSync(project.repo_path) });
   assert.equal(res.status, 201);
   assert.equal(res.body.chat.worktree_path, null);
-  assert.equal(res.body.detail.task.state, "reviewing");
+  assert.equal(res.body.detail.task.state, "impl_reviewing");
 });

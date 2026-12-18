@@ -29,7 +29,7 @@ function deferred<T>() {
 const taskRef = (number: number, link: ChatTask["link"] = "direct"): ChatTask => ({
   number,
   name: `タスク ${number}`,
-  state: "running",
+  state: "implementing",
   state_changed_at: "2026-12-15T00:00:00Z",
   link,
 });

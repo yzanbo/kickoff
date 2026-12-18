@@ -130,9 +130,9 @@ export const startButtonLabel = (busy: boolean): string => (busy ? "送信待ち
 
 /** ポップオーバーの見出し（レビュー・指摘修正は専用文言・ほかは「タスクを調べる」など） */
 export function startTitleOf(state: TaskState, label: string): string {
-  if (state === "review_waiting") return "タスクのレビューを頼む";
-  if (state === "reviewing") return "タスクのレビューを続ける";
-  if (state === "review_fixing") return "レビュー指摘の修正を続ける";
+  if (state === "impl_review_waiting" || state === "impl_review_fixed") return "タスクのレビューを頼む";
+  if (state === "impl_reviewing") return "タスクのレビューを続ける";
+  if (state === "impl_review_fixing") return "レビュー指摘の修正を続ける";
   return `タスクを${label}`;
 }
 

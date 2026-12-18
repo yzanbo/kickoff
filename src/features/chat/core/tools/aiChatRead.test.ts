@@ -52,7 +52,7 @@ const storeWithTasks = (ctx: ReturnType<typeof setup>, taskOf: (chat: Chat) => C
 
 test("list_project_chats: タスクのチャットには画面の名前（番号と状態を添えたもの）を display_title に添え、title は保存した名前のまま", () => {
   const ctx = setup();
-  const store = storeWithTasks(ctx, (c) => (c.id === ctx.root.id ? makeChatTask(63, "direct", { state: "running" }) : null));
+  const store = storeWithTasks(ctx, (c) => (c.id === ctx.root.id ? makeChatTask(63, "direct", { state: "implementing" }) : null));
   const listed = JSON.parse(createAiChatReadTools({ store, approvals: ctx.approvals }, ctx.child.id).listProjectChats());
   type Listed = { id: number; title: string; display_title?: string };
   const byId = new Map<number, Listed>(listed.chats.map((c: Listed) => [c.id, c]));

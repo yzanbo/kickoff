@@ -9,7 +9,7 @@ import { taskWorktreeLabel } from "./taskStartModel";
 import { useTaskReviewFix, type TaskReviewFixState } from "./useTaskReviewFix";
 
 /**
- * 確認待ちで選んだ未対応の指摘を直すボタンとポップオーバー。中身は「実行する」などと同じ組み立て:
+ * 実装後レビュー確認で選んだ未対応の指摘を直すボタンとポップオーバー。中身は「実行する」などと同じ組み立て:
  * 先頭の説明 →［どのチャットで］の枠（頼む先のチャット・頼むチャットの AI・頼む文）→［修正先の作業場所］の枠 → 下に固定した始めるボタン
  */
 export function TaskReviewFixButton({

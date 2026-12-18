@@ -84,8 +84,8 @@ function StepRow({ projectId, number, s, step, goal }: { projectId: number; numb
 
 /** リストごとの空のときの説明と、足す欄の文 */
 const LIST_TEXTS: Record<StepKind, { empty: string; add: string }> = {
-  run: { empty: "やる順に区切りを書きます。最後の行が完了条件です。実装ステップが 1 つ以上あると実行待ちにできます。", add: "＋ 実装ステップを足す（Enter）" },
-  review: { empty: "レビュー中に AI が、このタスクで見る観点を書きます。", add: "＋ レビューの観点を足す（Enter）" },
+  run: { empty: "やる順に区切りを書きます。最後の行が完了条件です。実装ステップが 1 つ以上あると実装待ちにできます。", add: "＋ 実装ステップを足す（Enter）" },
+  review: { empty: "実装後レビュー中に AI が、このタスクで見る観点を書きます。", add: "＋ レビューの観点を足す（Enter）" },
 };
 
 /** いまの回の 1 つのリスト（独立して開閉を保存する） */
@@ -199,7 +199,7 @@ function PastRound({ projectId, number, round, label, run, review }: { projectId
 
 /**
  * 「ステップ」の欄: 実装ステップとレビューの観点を回ごとに表示し、欄・回・リスト・各行の開閉を独立して保存する。
- * 実装中・レビュー中は見出しの下に進みのバーを出す（レビュー指摘修正中の進みはレビュー指摘欄に出す）
+ * 実装中・実装後レビュー中は見出しの下に進みのバーを出す（実装後レビュー修正中の進みはレビュー指摘欄に出す）
  */
 export function TaskSteps({ projectId, detail, stepDrafts }: { projectId: number; detail: TaskDetail; stepDrafts: StepDraftsController }) {
   const { number, state, round } = detail.task;
@@ -208,7 +208,7 @@ export function TaskSteps({ projectId, detail, stepDrafts }: { projectId: number
   const view = stepsViewOf(detail);
   const activeCounts = countSteps(progressKindOf(state) === "review" ? view.current.review : view.current.run);
   const progress = stepProgress(activeCounts.checked, activeCounts.total);
-  const showStepBar = state === "running" || state === "reviewing";
+  const showStepBar = state === "implementing" || state === "impl_reviewing";
   const currentLists = (
     <>
       <StepList projectId={projectId} detail={detail} kind="run" steps={view.current.run} stepDrafts={stepDrafts} />

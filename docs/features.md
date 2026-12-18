@@ -528,7 +528,7 @@
 | TSK-004 | タスク候補・フォルダの行の「＋」と右クリックで入れる（空でも行を出す）・フォルダを作る・名前を変える・消す（中の候補ごとゴミ箱）。候補の完了・取消・戻す・ゴミ箱 | tasks | T:tasks/routes,routes.candidateFolders,boardModel,M |
 | TSK-005 | 候補をタスク化する（次の番号のフォルダへ .md を移す） | tasks | T:tasks/routes,M |
 | TSK-006 | ツールパネルで開いた 1 件を覚える（欄はファイル・GitHub・参考資料・チャット・ステップ・レビュー指摘・記録の順） | tasks | M |
-| TSK-007 | 状態を移す（9 つ。実装中・レビュー指摘修正中を含む。実行待ち・完了は確認。完了は人だけで修正後の再レビュー未完了・未対応指摘は拒否。取消理由・戻す・アーカイブ・ワークツリー削除） | tasks | T:tasks/routes,routes.reviews,tasks/routes.chats,taskStateModel,M |
+| TSK-007 | 状態を移す（16 個・5 つの大グループ・誰の番の色。どこへでも移せ、人は AI の番へ入れない。実装待ち・完了は確認。取消理由は省ける・アーカイブ・ワークツリー削除。古い状態は割り当てて読む） | tasks | T:tasks/routes,routes.reviews,tasks/routes.chats,taskStateModel,tasks/flow,legacyStates,migrations.v24,M |
 | TSK-008 | ステップ（チェックと誰がいつ・直す・消す・並べ替え・足す・全部済むと知らせ） | tasks | T:tasks/routes,M |
 | TSK-009 | 参考資料（ノート・タスク（ほかのプロジェクトも）・ファイル・URL・チャット。理由のメモ・押して開く・落として足す・ない先は見つからない） | tasks | T:tasks/routes,routes.refs,refModel,refDropModel,M |
 | TSK-010 | フォルダの中を木で見て開く | tasks | T:fileTreeModel,M |
@@ -544,23 +544,23 @@
 | TSK-020 | 名前を変える欄は番号を前に固定し名前だけを直す | chat | M |
 | TSK-021 | 名前の検索（サイドバー・ボード・⌘K・⌘⇧A）は番号でも当たる（0063・63） | chat | T:chatLabel,activeChatGroups |
 | TSK-022 | 見出しの番号・状態のチップからツールパネルでタスクを開く | tasks | M |
-| TSK-023 | AI がタスク・タスク候補（フォルダも）を聞かずに読む・変える（確定した実行のステップは足すだけ・状態は始める・終えた・頼まれた戻しだけ・つなぐのは自分のチャットだけ・ほかは確かめ）・指示にタスクと確かめの結果を添える | tasks | T:tasks/tools,tools.proposals,routes.candidateFolders,tasks/turnParts,aiText |
+| TSK-023 | AI がタスク・タスク候補（フォルダも）を聞かずに読む・変える（確定した実行のステップは足すだけ・状態はどこへでも・つなぐのは自分のチャットだけ・ほかは確かめ）・指示にタスクと確かめの結果を添える | tasks | T:tasks/tools,tools.proposals,routes.candidateFolders,tasks/turnParts,aiText |
 | TSK-024 | 確かめのカード（チャット・1 件の画面・タスク候補。スマホは行に押す場所の文だけ） | tasks | T:proposalModel,routes.proposals,timeline,M |
 | TSK-025 | 全入口（ボタン全状態＋レビュー指摘を直す）でチャット（直結＋直結由来 `inherited` 子孫、不一致不可、本体新規は `checkBusyWorkplace` なし）・作業場所・AI（モデル・推論の深さ・ファストモード。権限モード除外）・頼む文を選ぶ（チャット枠に閉じた AI と頼む文、下に作業場所枠、ボタンは下固定） | tasks | T:routes.start,taskStartModel,reviewTargetModel,taskChatAiModel,startTask,M |
 | TSK-026 | ⚙ の「タスク」節（ブランチ名接頭辞・AI 編集可否。共通は非表示、と 5 つの頼み方・差し込み・既定復元） | tasks | T:tasks/prompts,routes.start,routes.branchSuggest,M |
 | TSK-027 | サイドバー・タブの列のまとめ方「タスク別」（タスクの一覧の順・タスクなしは下・完了・取消は初め閉じる） | chatList | T:taskBuckets,bucketTreeModel,M |
-| TSK-028 | ボードの列「タスクの状態」（9 つを流れの順・タスクなしは最後・落としても変わらない。全プロジェクトのボードも）とレーン「タスク」（プロジェクトのボード） | board | T:layout,M |
+| TSK-028 | ボードの列「タスクの状態」（16 個を流れの順・タスクなしは最後・落としても変わらない。全プロジェクトのボードも）とレーン「タスク」（プロジェクトのボード） | board | T:layout,M |
 | TSK-029 | タスクの見出し・レーン・タブのまとまりへチャットを落とすとつなぐ（つなぎ替えは確かめ・アーカイブ済みは除く。タスクなしは外す） | tasks | T:dropPlan,clusterTabDrop,chatDropModel,M |
 | TSK-030 | ノートの一覧のタスクのフォルダと完了・取消のタスク候補に状態のバッジ | tasks | T:noteTaskModel,M |
 | TSK-031 | 見つからないノートの番号付きのフォルダを同じ番号のタスクで探し直す（open_note・リンク・開いたノート） | tasks | T:relocate,tasks/tools,noteRelocateModel,M |
 | TSK-032 | 取り込み待ち（DB にない番号付きのフォルダ。一覧の上）を行のボタンか［まとめて取り込む］で取り込む（印は状態へ・番号で始まる名前のチャットをつなぐ・同じ番号は除く） | tasks | T:importing,routes.imports,pendingModel,boardModel,M |
 | TSK-033 | 番号付きのフォルダと置き場はほかのプロジェクト・共通へ移さない（タスク候補は状態ごと運ぶ） | tasks | T:tasks/routes.transfer |
 | TSK-034 | 完了から戻したタスクに「直し」のバッジ（一覧の行・1 件の画面。2 回目から回数。消さない） | tasks | T:taskStateModel,tasks/routes,M |
-| TSK-035 | 確認待ちの 1 件の画面に、いちばん新しい「レビュー N.md」を開く行 | tasks | T:fileTreeModel,tasks/names,M |
-| TSK-036 | AI が人の番へ移した作業の完了の通知に「タスク 0095 はレビュー待ちです」（Mac だけ） | tasks | T:turnNotes,notifications/routes |
+| TSK-035 | 実装後レビュー確認の 1 件の画面に、いちばん新しい「レビュー N.md」を開く行 | tasks | T:fileTreeModel,tasks/names,M |
+| TSK-036 | AI が人の番へ移した作業の完了の通知に「タスク 0095 は実装後レビュー待ちです」（Mac だけ） | tasks | T:turnNotes,notifications/routes |
 | TSK-037 | ステップは回ごとに実行・レビューの 2 つのリスト（直しで戻すと空の新しい回・前の回はたたむ・進みはいまの回。レビューのリストは AI が聞かずに書く） | tasks | T:tasks/steps,routes.rounds,taskStepsModel,tasks/tools,M |
-| TSK-038 | 実装中・レビュー中・レビュー指摘修正中に進みバー（一覧行下端・詳細はステップ/指摘見出し下。数維持） | tasks | T:tasks/steps,M |
-| TSK-039 | 一覧の行を状態の小見出しへ落として移す（流れでつながる先だけ・ほかは薄く。実行待ち・完了・取消は確かめる。運ぶ間は空の状態・たたんだ見出しへも） | tasks | T:stateDropModel,taskStateModel,M |
+| TSK-038 | 実装中・実装後レビュー中・実装後レビュー修正中に進みバー（一覧行下端・詳細はステップ/指摘見出し下。数維持） | tasks | T:tasks/steps,M |
+| TSK-039 | 一覧の行を状態の小見出しへ落として移す（AI の番は薄く落とせない。実装待ち・完了・取消は確かめる。運ぶ間は空の状態・たたんだ見出しへも） | tasks | T:stateDropModel,taskStateModel,M |
 | TSK-040 | 1 件の画面の「＋」・一覧の行の右クリックの「新しいチャット」（入力欄が空のタブ。送ると最初の作業の前に直につなぐ・状態は移さない） | tasks | T:routes.start,newChatDrafts,M |
 | TSK-041 | AI に頼んで作ったタスク（create_task。候補からも）にそのチャットをつなぐ（ほかのタスクにつながっていれば、つなぎ替えの確かめのカード） | tasks | T:tools.proposals,tasks/tools |
 | TSK-042 | 新しいワークツリーの接頭辞 8 候補＋なし（二重接頭辞防止）・AI編集可否・左 1 プッシュ実効値表示と［AI に考えてもらう］［∨］詳細（モデル一覧 4 AI でモデル・推論の深さ・指示、Cursor は既定、プロジェクト既定保存、待機競合破棄） | tasks | T:routes.start,routes.branchSuggest,branches,branchSuggestModel,taskStartModel,M |
@@ -570,7 +570,7 @@
 | TSK-053 | 灰色の行のある畳んだまとまり（大見出しも）を一時的に開く（覚えは変えず新しいチャットが見えるまで開いたまま・押して畳んだ見出しは開かない・運ぶ間は待つ・画面だけの別ウィンドウは開かない） | tasks | T:foldModel,M |
 | TSK-054 | 灰色の行が増えた・新しい選択・一覧が見えたとき、隠れていればそこまでスクロール（見えていれば動かさない・開く動きのあと 1 回・運ぶ間は待つ・閉じたツールパネルと画面だけの別ウィンドウは動かさない） | tasks | T:scrollModel,M |
 | TSK-045 | 詳細でステップ（実装・観点）と指摘を別欄化し完了回数・履歴・経緯・過去資料を表示、欄・回・リスト・行の開閉を独立保存 | tasks | T:tasks/reviews,db/reviews,taskFoldKeys,taskReviewsModel,taskStepsModel,migrations.v21,M |
-| TSK-046 | 確認待ちで未対応指摘を選び修正中へ（作業場所引継・不可/不明は選択）、対象指摘だけ直しレビュー待ち経由で再レビュー | tasks | T:tasks/flow,routes.reviews,routes.imports,taskStartModel,M |
+| TSK-046 | 実装後レビュー確認で未対応指摘を選び修正中へ（作業場所引継・不可/不明は選択）、対象指摘だけ直し修正済みから再レビュー | tasks | T:tasks/flow,routes.reviews,routes.imports,taskStartModel,M |
 | TSK-047 | 「GitHub」欄で PR・Issue を複数紐づけ・解除（URL 正規化・重複防止・連携先でいま聞けたものはアプリ内、他は保存 URL・控え復元） | tasks | T:tasks/githubLinks,routes.githubLinks,taskGitHubModel,migrations.v22,M |
 | TSK-050 | 「GitHub」欄の行に題名と、状態（GitHub の画面と同じ名前・色）・PR のブランチ（元 → マージ先）を出す（欄が狭ければ状態・ブランチは次の行、リポジトリ名を省く）（欄を開いた・ウィンドウに戻った・紐づけを変えたときに GitHub に聞く。聞けなければ最後に確認した状態か「状態を取れません」と理由） | tasks | T:githubStates,routes.githubLinks,taskGitHubModel,itemState,itemLookup,M |
 | TSK-051 | AI が `edit_task` の `add_github`（URL か連携先の「#番号」）・`remove_github` で紐づけ・外し（作った PR・Issue は聞かずに、ほかは頼まれたときだけ）、`read_task`（理由つき・10 秒まで待つ）と送るたびの文脈（2 秒まで・取れなければ「状態を取れません」だけ）に紐づけの ID と状態を出す | tasks | T:tools.github,aiGitHubText,githubStates,mcpTools,M |

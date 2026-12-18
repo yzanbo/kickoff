@@ -92,7 +92,7 @@ export const newTaskChatSchema = z
   })
   .refine((b) => b.new_worktree_branch === undefined || b.worktree_path === undefined, "新しいワークツリーといまあるワークツリーは一緒に選べません");
 
-/** 確認待ちから既存チャットでレビュー指摘の修正を始める入力 */
+/** 実装後レビュー確認から既存チャットでレビュー指摘の修正を始める入力 */
 export const fixTaskChatSchema = z.object({
   chat_id: z.number().int().positive(),
   text: messageText.min(1, "頼む文を書いてください"),

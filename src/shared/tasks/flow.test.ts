@@ -1,95 +1,63 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { TASK_STATES, type TaskState } from "@shared/chat/chatTask";
-import { aiCanMove, canCancel, canMove, opensNewRound, proposalApplies, restoreTarget, startMoveOf, stepProgress } from "./flow";
+import { AI_TURN_ENTRY_NOTE, canAskReview, handMoveBlockReason, nextStateOf, proposalApplies, RESTORE_STATE, startMoveOf, stepProgress } from "./flow";
 
-test("人が移せるのは流れの順と取消・戻すだけ。完了はレビュー待ちか確認待ちから", () => {
-  const moves = TASK_STATES.flatMap((from) => TASK_STATES.filter((to) => canMove(from, to)).map((to) => `${from}→${to}`));
-  assert.deepEqual(moves, [
-    "considering→ready",
-    "considering→cancelled",
-    "ready→running",
-    "ready→cancelled",
-    "running→review_waiting",
-    "running→cancelled",
-    "review_waiting→considering",
-    "review_waiting→reviewing",
-    "review_waiting→done",
-    "review_waiting→cancelled",
-    "reviewing→confirming",
-    "reviewing→cancelled",
-    "confirming→considering",
-    "confirming→review_fixing",
-    "confirming→done",
-    "confirming→cancelled",
-    "review_fixing→review_waiting",
-    "review_fixing→cancelled",
-    "done→considering",
-    "done→confirming",
-    "cancelled→considering",
+test("人がメニュー・ドラッグで入れないのは AI の番（青）の 7 つだけ。完了・取消を含め、ほかはどこへでも入れる", () => {
+  const blocked = TASK_STATES.filter((to) => handMoveBlockReason(to) !== null);
+  assert.deepEqual(blocked, ["spec_reviewing", "spec_review_fixing", "impl_step_writing", "implementing", "impl_reviewing", "impl_review_fix_step_writing", "impl_review_fixing"]);
+  assert.equal(handMoveBlockReason("implementing"), AI_TURN_ENTRY_NOTE);
+  assert.equal(handMoveBlockReason("done"), null);
+  assert.equal(handMoveBlockReason("cancelled"), null);
+});
+
+test("次へ（AI が作業を終えたときの移り先）は AI の番の状態だけにあり、どれも流れの先の状態", () => {
+  const next = TASK_STATES.flatMap((s) => {
+    const to = nextStateOf(s);
+    return to === null ? [] : [`${s}→${to}`];
+  });
+  assert.deepEqual(next, [
+    "spec_reviewing→spec_review_checking",
+    "spec_review_fixing→spec_review_fixed",
+    "impl_step_writing→implementing",
+    "implementing→impl_review_waiting",
+    "impl_reviewing→impl_review_checking",
+    "impl_review_fix_step_writing→impl_review_fixing",
+    "impl_review_fixing→impl_review_fixed",
   ]);
+  for (const s of ["spec_writing", "impl_waiting", "impl_review_checking", "impl_review_fixed", "done", "cancelled"] as const) assert.equal(nextStateOf(s), null, s);
+});
+
+test("頼むと送る前に移す先は、実装待ち → 実装中と、実装後レビュー待ち・実装後レビュー修正済み → 実装後レビュー中だけ", () => {
+  const moves = TASK_STATES.flatMap((s) => {
+    const to = startMoveOf(s);
+    return to === null ? [] : [`${s}→${to}`];
+  });
+  assert.deepEqual(moves, ["impl_waiting→implementing", "impl_review_waiting→impl_reviewing", "impl_review_fixed→impl_reviewing"]);
   assert.deepEqual(
-    TASK_STATES.filter((s) => canCancel(s)),
-    ["considering", "ready", "running", "review_waiting", "reviewing", "confirming", "review_fixing"],
+    TASK_STATES.filter((s) => canAskReview(s)),
+    ["impl_review_waiting", "impl_reviewing", "impl_review_fixed"],
   );
 });
 
-test("AI が聞かずに移せるのは、始める・終えた・頼まれた戻しだけ（実行待ちにする・完了・取消・取消から戻すのは人）", () => {
-  const aiMoves = TASK_STATES.flatMap((from) => TASK_STATES.filter((to) => aiCanMove(from, to)).map((to) => `${from}→${to}`));
-  assert.deepEqual(aiMoves, [
-    "ready→running",
-    "running→review_waiting",
-    "review_waiting→considering",
-    "review_waiting→reviewing",
-    "reviewing→confirming",
-    "confirming→considering",
-    "review_fixing→review_waiting",
-    "done→considering",
-    "done→confirming",
-  ]);
-  // AI が移せるのは、人も移せる先だけ
-  for (const m of aiMoves) {
-    const [from, to] = m.split("→") as [TaskState, TaskState];
-    assert.ok(canMove(from, to), m);
-  }
-});
-
-test("頼むと送る前に移す先は、実行待ち → 実行中・レビュー待ち → レビュー中だけ。戻す確かめは取消 → 検討中だけ", () => {
-  assert.deepEqual(
-    TASK_STATES.map((s) => startMoveOf(s)),
-    [null, "running", null, "reviewing", null, null, null, null, null],
-  );
-  assert.equal(restoreTarget("cancelled"), "considering");
-  assert.equal(restoreTarget("done"), null);
-  assert.equal(restoreTarget("running"), null);
-});
-
-test("確かめは、いまの状態に合うときだけ押せる", () => {
+test("確かめは、いまの状態に合うときだけ押せる。戻す確かめは取消から仕様作成へ", () => {
   const task = (state: TaskState, confirmed = false) => ({ task: { state, steps_confirmed_at: confirmed ? "2026-12-01T00:00:00.000Z" : null }, candidate: null });
-  assert.equal(proposalApplies({ kind: "confirm_steps" }, task("considering")), true);
-  assert.equal(proposalApplies({ kind: "confirm_steps" }, task("ready", true)), false);
-  // 完了の確かめは前に出したものだけ（押せない。完了にするのは人）
-  assert.equal(proposalApplies({ kind: "done" }, task("confirming", true)), false);
-  assert.equal(proposalApplies({ kind: "cancel", reason: "要らない" }, task("reviewing", true)), true);
-  assert.equal(proposalApplies({ kind: "cancel", reason: "要らない" }, task("done", true)), false);
-  assert.equal(proposalApplies({ kind: "cancel", reason: "要らない" }, task("ready", true)), true);
+  assert.equal(proposalApplies({ kind: "confirm_steps" }, task("spec_writing")), true);
+  assert.equal(proposalApplies({ kind: "confirm_steps" }, task("impl_waiting", true)), false);
+  // 完了の確かめは前に出したものだけ（押せない。完了は AI も状態で移す）
+  assert.equal(proposalApplies({ kind: "done" }, task("impl_review_checking", true)), false);
+  assert.equal(proposalApplies({ kind: "cancel", reason: "要らない" }, task("impl_reviewing", true)), true);
+  assert.equal(proposalApplies({ kind: "cancel", reason: "要らない" }, task("done", true)), true);
   assert.equal(proposalApplies({ kind: "cancel", reason: "要らない" }, task("cancelled")), false);
   assert.equal(proposalApplies({ kind: "restore" }, task("cancelled")), true);
-  assert.equal(proposalApplies({ kind: "restore" }, task("running", true)), false);
+  assert.equal(proposalApplies({ kind: "restore" }, task("implementing", true)), false);
   assert.equal(proposalApplies({ kind: "restore" }, task("done", true)), false);
-  assert.equal(proposalApplies({ kind: "edit_steps", remove: [1], replace: [] }, task("running", true)), true);
-  assert.equal(proposalApplies({ kind: "edit_steps", remove: [1], replace: [] }, task("considering")), false);
+  assert.equal(RESTORE_STATE, "spec_writing");
+  assert.equal(proposalApplies({ kind: "edit_steps", remove: [1], replace: [] }, task("implementing", true)), true);
+  assert.equal(proposalApplies({ kind: "edit_steps", remove: [1], replace: [] }, task("spec_writing")), false);
   assert.equal(proposalApplies({ kind: "candidate_done" }, { task: null, candidate: { state: "open" } }), true);
   assert.equal(proposalApplies({ kind: "candidate_cancel", reason: "x" }, { task: null, candidate: { state: "done" } }), false);
   assert.equal(proposalApplies({ kind: "done" }, { task: null, candidate: null }), false);
-});
-
-test("新しい回: レビュー待ち・確認待ち・完了から検討中へ戻すときだけ作り、取消から戻すとき・ほかの移り方では作らない", () => {
-  const opens = TASK_STATES.filter((from) => opensNewRound(from, "considering"));
-  assert.deepEqual(opens, ["review_waiting", "confirming", "done"]);
-  assert.equal(opensNewRound("cancelled", "considering"), false);
-  assert.equal(opensNewRound("done", "confirming"), false);
-  assert.equal(opensNewRound("considering", "ready"), false);
 });
 
 test("ステップの進みは「チェックした数/全部」。ステップがなければ出さない", () => {

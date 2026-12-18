@@ -123,7 +123,7 @@ export function fixWorkplaceStateOf(reviews: readonly TaskReview[], worktrees: r
   };
 }
 
-/** 確認待ちから修正を始めるときの既定の送信先（レビュー時の作業場所と一致する直結チャットがあればそれ、なければ新しいチャット） */
+/** 実装後レビュー確認から修正を始めるときの既定の送信先（レビュー時の作業場所と一致する直結チャットがあればそれ、なければ新しいチャット） */
 export function fixTargetOf(picked: StartTarget | null, chats: readonly Chat[], wpState: FixWorkplaceState): StartTarget {
   if (picked === "new") return "new";
   if (picked !== null && chats.some((c) => c.id === picked)) return picked;

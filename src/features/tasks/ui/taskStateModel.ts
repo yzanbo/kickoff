@@ -2,10 +2,10 @@
 import { TASK_STATE_LABELS, TASK_STATES, taskTitle, type TaskState } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import type { GitWorktree } from "@shared/foundation/workplace";
-import { canMove, doneBlockReason, REVIEW_FIX_NEED_FINDINGS } from "@shared/tasks/flow";
+import { handMoveBlockReason } from "@shared/tasks/flow";
 import { PROPOSAL_KIND_LABELS, type TaskSummary } from "@shared/tasks/types";
 
-/** confirm = 実行待ちにする（ステップを確定する）・move = ほかの状態へ進める・戻す・done = 完了へ（確かめる）・cancel = 取消へ（理由を聞く） */
+/** confirm = 実装待ちにする（ステップを確定する）・move = ほかの状態へ進める・戻す・done = 完了へ（確かめる）・cancel = 取消へ（理由を聞く） */
 export type StateActionKind = "confirm" | "move" | "done" | "cancel";
 
 export interface StateAction {
@@ -17,34 +17,30 @@ export interface StateAction {
   disabled: string | null;
 }
 
-/** 「実行待ちにする」を押せない理由（いまの回の実行のリストが空。状態のメニューと AI の確かめで同じ） */
-export const NEED_STEPS = "実行のステップを 1 つ以上書くと実行待ちにできます";
+/** 仕様作成から「実装待ちにする」を押せない理由（いまの回の実行のリストが空。状態のメニューと AI の確かめで同じ） */
+export const NEED_STEPS = "実行のステップを 1 つ以上書くと実装待ちにできます";
 
 const order = (state: TaskState): number => TASK_STATES.indexOf(state);
 
 /** stateActionsOf・stateDropOf で参照するタスクの最小項目 */
-export type StateActionTask = Pick<TaskSummary, "state" | "steps_total"> & Partial<Pick<TaskSummary, "needs_re_review" | "open_findings_count">>;
+export type StateActionTask = Pick<TaskSummary, "state" | "steps_total">;
 
 /**
- * いまの状態から人が移せる先（進める先を流れの順に、戻す先を近い順に、取消をいつも最後に）。
- * 実行待ちにするのはステップが 1 つ以上あるときだけ押せる。完了・レビュー指摘修正中への移行条件もコア（doneBlockReason・REVIEW_FIX_NEED_FINDINGS）と同じ
+ * いまの状態から人が移せる先（進める先を流れの順に、戻す先を近い順に、取消をいつも最後に）。どの状態へも移せるが、
+ * AI の番（青）の状態は押せない（handMoveBlockReason。コアと同じ）。仕様作成から実装待ちへはステップの確定で、ステップが 1 つ以上あるときだけ押せる
  */
 export function stateActionsOf(task: StateActionTask): StateAction[] {
   const from = task.state;
-  const targets = TASK_STATES.filter((to) => to !== "cancelled" && canMove(from, to));
+  const targets = TASK_STATES.filter((to) => to !== from && to !== "cancelled");
   const forward = targets.filter((to) => order(to) > order(from));
   const back = targets.filter((to) => order(to) < order(from)).reverse();
   const actions = [...forward, ...back].map((to): StateAction => {
     const label = TASK_STATE_LABELS[to];
-    if (to === "ready" && from === "considering") return { kind: "confirm", to, label: PROPOSAL_KIND_LABELS.confirm_steps, disabled: task.steps_total === 0 ? NEED_STEPS : null };
-    if (to === "done") {
-      const disabled = doneBlockReason({ state: from, needs_re_review: task.needs_re_review ?? false, open_findings_count: task.open_findings_count ?? 0 });
-      return { kind: "done", to, label: `${PROPOSAL_KIND_LABELS.done}…`, disabled };
-    }
-    if (to === "review_fixing") return { kind: "move", to, label: `${label}にする`, disabled: REVIEW_FIX_NEED_FINDINGS };
-    return { kind: "move", to, label: order(to) < order(from) ? `${label}に戻す` : `${label}にする`, disabled: null };
+    if (to === "impl_waiting" && from === "spec_writing") return { kind: "confirm", to, label: PROPOSAL_KIND_LABELS.confirm_steps, disabled: task.steps_total === 0 ? NEED_STEPS : null };
+    if (to === "done") return { kind: "done", to, label: `${PROPOSAL_KIND_LABELS.done}…`, disabled: null };
+    return { kind: "move", to, label: order(to) < order(from) ? `${label}に戻す` : `${label}にする`, disabled: handMoveBlockReason(to) };
   });
-  if (canMove(from, "cancelled")) actions.push({ kind: "cancel", to: "cancelled", label: `${PROPOSAL_KIND_LABELS.cancel}…`, disabled: null });
+  if (from !== "cancelled") actions.push({ kind: "cancel", to: "cancelled", label: `${PROPOSAL_KIND_LABELS.cancel}…`, disabled: null });
   return actions;
 }
 
@@ -59,17 +55,17 @@ export function doneConfirmOf(task: Pick<TaskSummary, "number" | "name" | "steps
   return { title: `「${taskTitle(task)}」を完了にしますか？`, message: uncheckedStepsNote(task) ?? undefined };
 }
 
-/** 実行待ちにする（ステップを確定する）ときの説明（AI の確定の確かめのカードと、行を実行待ちの見出しへ落としたときの確かめで同じ） */
-export const CONFIRM_STEPS_NOTE = "実行のステップを確定して実行待ちにします（確定したあと、AI はステップを足すだけになります）。";
+/** 実装待ちにする（ステップを確定する）ときの説明（AI の確定の確かめのカードと、行を実装待ちの見出しへ落としたときの確かめで同じ） */
+export const CONFIRM_STEPS_NOTE = "実行のステップを確定して実装待ちにします（確定したあと、AI はステップを足すだけになります）。";
 
-/** 人が実行待ちにする前の確かめ（状態のメニュー・行を実行待ちの見出しへ落としたときで同じ。確定すると実行待ちから検討中へは戻せないため） */
+/** 人が仕様作成から実装待ちにする前の確かめ（状態のメニュー・行を実装待ちの見出しへ落としたときで同じ。確定すると AI はステップを足すだけになるため） */
 export function readyConfirmOf(task: Pick<TaskSummary, "steps_total">): { title: string; message: string } {
-  return { title: "ステップを確定して実行待ちにしますか？", message: `${CONFIRM_STEPS_NOTE}実行のステップは ${task.steps_total} 個です。` };
+  return { title: "ステップを確定して実装待ちにしますか？", message: `${CONFIRM_STEPS_NOTE}実行のステップは ${task.steps_total} 個です。` };
 }
 
-/** 実行中で、ステップがあり全部にチェックが入っている（AI がレビュー待ちへ移していなければ「レビュー待ちにしますか？」の知らせを出す） */
+/** 実装中で、ステップがあり全部にチェックが入っている（AI が実装後レビュー待ちへ移していなければ「実装後レビュー待ちにしますか？」の知らせを出す） */
 export const allStepsChecked = (task: Pick<TaskSummary, "state" | "steps_total" | "steps_checked">): boolean =>
-  task.state === "running" && task.steps_total > 0 && task.steps_checked >= task.steps_total;
+  task.state === "implementing" && task.steps_total > 0 && task.steps_checked >= task.steps_total;
 
 /** 「直し」のバッジの文（完了から戻した回数。1 回目は「直し」、2 回目から「直し 2」。戻していなければ null） */
 export const fixBadgeLabel = (count: number): string | null => (count <= 0 ? null : count === 1 ? "直し" : `直し ${count}`);

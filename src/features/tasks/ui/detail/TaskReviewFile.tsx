@@ -6,11 +6,11 @@ import { taskReviewFile } from "@/features/tasks/ui/fileTreeModel";
 import { openNoteFrom, type TaskNav } from "@/features/tasks/ui/taskNav";
 
 /**
- * 確認待ちの知らせ: AI のレビューのファイル（タスクのフォルダの直下のいちばん新しい「レビュー N.md」）を開く行。
+ * 実装後レビュー確認の知らせ: AI のレビューのファイル（タスクのフォルダの直下のいちばん新しい「レビュー N.md」）を開く行。
  * ファイルはノートの一覧から探す（AI が書いたら知らせ notes で一覧が読み直され、行が出る）
  */
 export function TaskReviewFile({ nav, task }: { nav: TaskNav; task: TaskSummary }) {
-  const shown = task.state === "confirming" && !task.folder_missing;
+  const shown = task.state === "impl_review_checking" && !task.folder_missing;
   const list = useNoteList(nav.projectId, shown);
   if (!shown || !list.data) return null;
   const file = taskReviewFile(list.data.entries, task.folder);
@@ -25,7 +25,7 @@ export function TaskReviewFile({ nav, task }: { nav: TaskNav; task: TaskSummary 
     <Notice look="boxed" className="task-notice task-notice-review" role="status">
       <span>
         {task.open_findings_count > 0
-          ? `未対応のレビュー指摘が ${task.open_findings_count} 件あります。指摘を選んで修正するか、理由を添えて見送ってから完了にしてください。`
+          ? `未対応のレビュー指摘が ${task.open_findings_count} 件あります。指摘を選んで修正するか、理由を添えて見送ってください。`
           : "レビュー結果を確認し、問題がなければ完了にしてください。"}
       </span>
       {file !== null && (

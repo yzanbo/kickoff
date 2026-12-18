@@ -1,5 +1,5 @@
 // タスクの AI のツールの変えるもの（edit_candidate・create_task・edit_task・check_step・link_chat）。どれも聞かずに使わせ、人か AI かは "ai" で残す。
-// AI に許す範囲（確定したステップは足すだけ・聞かずに移せる状態は flow.ts の aiCanMove・つなぐのは呼んだチャットだけ）は先に確かめ、合わないものは確かめ（propose_task）を案内する。
+// AI に許す範囲（確定したステップは足すだけ・状態はどこへでも聞かずに移せる（flow.ts）・つなぐのは呼んだチャットだけ）は先に確かめ、合わないものは確かめ（propose_task）を案内する。
 // 作ったタスクには呼んだチャットをつなぐ（ほかのタスクにつながっていれば、つなぎ替えの確かめを出す）。
 // タスクを消す・ほかのチャットをつなぐ・タスク候補を完了・取消にするのは入れない
 import { taskNumberLabel, type TaskState } from "@shared/chat/chatTask";
@@ -87,7 +87,7 @@ export function createTaskWrites(d: TaskToolDeps) {
     /** タスク候補を足す・動かす・ゴミ箱へ入れる（ノートの操作の道なので、ノートのチャット・状態・確かめが付いていく） */
     candidates: (input: CandidateToolInput, turn: Turn): Promise<string> => runCandidateTool(d, input, turn),
 
-    /** タスクを作る（名前かタスク候補から。番号付きのフォルダを作って検討中に） */
+    /** タスクを作る（名前かタスク候補から。番号付きのフォルダを作って仕様作成に） */
     async create(input: { project?: ProjectRef; name?: string; from_candidate?: string }, turn: Turn): Promise<string> {
       const { self, project } = toolTarget(d, turn, input.project);
       const name = input.name?.trim() || null;
@@ -96,7 +96,7 @@ export function createTaskWrites(d: TaskToolDeps) {
       if (from !== null && (await d.service.candidateItem(project, from)).state !== "open") throw new Error(`タスク候補「${from}」は完了・取消なので、タスク化できません（戻すのは利用者）`);
       await approveTaskWrite(d, turn, self, project, TASK_TOOLS.create, input, from !== null ? `タスク候補「${from}」をタスク化する` : `タスク「${name}」を作る`);
       const row = await d.structure.create(project, from !== null ? { from_candidate: from } : { name: name! }, "ai");
-      const made = `${taskRef(row, otherProjectName(self, project))}を作りました（検討中。フォルダ: \`${d.service.folderPathOf(project, row.folder)}\`）。番号と名前を利用者に伝えてください。`;
+      const made = `${taskRef(row, otherProjectName(self, project))}を作りました（仕様作成。フォルダ: \`${d.service.folderPathOf(project, row.folder)}\`）。番号と名前を利用者に伝えてください。`;
       return made + (await linkCreated(self, project, row));
     },
 
@@ -181,11 +181,11 @@ export function createTaskWrites(d: TaskToolDeps) {
           return `${label}の取消の理由を直しました。`;
         }
         case "state":
-          return runTaskStateTool(d, project, row, label, self, turn.chatId, input.state, approve);
+          return runTaskStateTool(d, project, row, label, self, turn.chatId, input.state, input.reason, approve);
       }
     },
 
-    /** ステップのチェックを入れる・外す（実行中で実行のリスト・レビュー中でレビューのリストに全部入ったら、次へ移すよう案内する） */
+    /** ステップのチェックを入れる・外す（実装中で実行のリスト・実装後レビュー中でレビューのリストに全部入ったら、次へ移すよう案内する） */
     async check(input: { number: number; step_id: number; checked?: boolean; project?: ProjectRef }, turn: Turn): Promise<string> {
       const { self, project } = toolTarget(d, turn, input.project);
       const row = d.service.require(project, input.number);
@@ -197,11 +197,11 @@ export function createTaskWrites(d: TaskToolDeps) {
       await d.edits.steps.check(project, row.number, step.id, checked, "ai");
       const { checked: done, total } = countSteps(stepsIn(d.service.tasks.steps.list(row.id), row.round, step.kind));
       const state = d.service.require(project, row.number).state;
-      const all = done === total && (step.kind === "run" ? state === "running" : state === "reviewing");
+      const all = done === total && (step.kind === "run" ? state === "implementing" : state === "impl_reviewing");
       const next =
         step.kind === "run"
-          ? "全部のステップにチェックが入りました。作業を終えたら、edit_task の state でレビュー待ち（review_waiting）にしてください（聞かずに移せます）。"
-          : "レビューのリストを全部見ました。見つけた指摘を edit_task（add_finding / update_finding）やレビューのファイルに書き終えたら、edit_task の state で確認待ち（confirming）にしてください（聞かずに移せます）。";
+          ? "全部のステップにチェックが入りました。作業を終えたら、edit_task の state で実装後レビュー待ち（impl_review_waiting）にしてください（聞かずに移せます）。"
+          : "レビューのリストを全部見ました。見つけた指摘を edit_task（add_finding / update_finding）やレビューのファイルに書き終えたら、edit_task の state で実装後レビュー確認（impl_review_checking）にしてください（聞かずに移せます）。";
       return [
         `${label}の${STEP_KIND_LABELS[step.kind]}のリストのステップ ID ${step.id}「${step.text}」のチェックを${checked ? "入れました" : "外しました"}（${stepProgress(done, total)}）。`,
         ...(all ? [next] : []),

@@ -9,7 +9,7 @@ import { isCommonProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
 import type { ProviderId } from "@shared/settings/types";
 import type { TaskBranchSettings } from "@shared/tasks/branches";
-import { startMoveOf } from "@shared/tasks/flow";
+import { canAskReview, startMoveOf } from "@shared/tasks/flow";
 import { promptKindOf, taskPromptsOf, type TaskPrompt, type TaskPromptKind } from "@shared/tasks/prompts";
 import type { FixTaskChatBody, FixTaskChatResult, NewTaskChatBody, NewTaskChatResult, ReviewTaskChatBody, ReviewTaskChatResult, TaskBranchNameBody, TaskBranchNameResult, TaskChatOptionsPatch } from "@shared/tasks/types";
 import { implWorkplaceUnavailableMessage, matchesImplWorkplace, workplaceOfChat, type ImplWorkplaceResolution } from "@shared/tasks/workplace";
@@ -56,7 +56,7 @@ export function createTaskStart(d: TaskStartDeps) {
   const store = createTaskPromptStore(d.db);
   const prompts = (project: Project): TaskPrompt[] => taskPromptsOf(store.saved(project.id));
   /**
-   * レビュー待ち・レビュー中のタスクを新しいチャットで頼む前に、頼んだ作業場所が実装した作業場所かを確かめる（409）。
+   * 実装後レビュー待ち・実装後レビュー中・実装後レビュー修正済みのタスクを新しいチャットで頼む前に、頼んだ作業場所が実装した作業場所かを確かめる（409）。
    * 照合の印（gate）は信頼の確かめで待つ道でしか行に付かないので、信頼の有無にかかわらずチャットを作る前にここで断る。
    * このプロジェクトのワークツリーでない指定は、chat の newChat と同じ requireWorktree で先に断る（400 のまま）。本体のパスは本体として比べる（existingWorktree と同じ）
    */
@@ -91,14 +91,14 @@ export function createTaskStart(d: TaskStartDeps) {
     },
     /**
      * 新しいチャットで頼む。つなぐのは作ったあと・最初の作業の前（beforeRun）にし、最初の作業の文脈からタスクの中身が入るようにする。
-     * 確認待ちからのレビュー指摘修正（fix_finding_ids）は、先にコアで対象と状態を保存してから起動する（失敗時は依頼を始めない）。
-     * 実行待ち・レビュー待ちなら同じところで実装中・レビュー中へ移し、レビュー時は実際の作業場所を記録する
+     * 実装後レビュー確認からのレビュー指摘修正（fix_finding_ids）は、先にコアで対象と状態を保存してから起動する（失敗時は依頼を始めない）。
+     * 実装待ち・実装後レビュー待ち・実装後レビュー修正済みなら同じところで実装中・実装後レビュー中へ移し、レビュー時は実際の作業場所を記録する
      */
     async newChat(project: Project, number: number, body: NewTaskChatBody): Promise<NewTaskChatResult> {
       const task = d.service.require(project, number);
-      const startingFix = task.state === "confirming" && body.fix_finding_ids !== undefined;
+      const startingFix = task.state === "impl_review_checking" && body.fix_finding_ids !== undefined;
       if (!startingFix && promptKindOf(task.state) === null) throw new Conflict(`${TASK_STATE_LABELS[task.state]}のタスクには頼めません`);
-      const reviewMeta = task.state === "review_waiting" || task.state === "reviewing" ? taskReviewGateMeta(project.id, number) : undefined;
+      const reviewMeta = canAskReview(task.state) ? taskReviewGateMeta(project.id, number) : undefined;
       if (reviewMeta) await requireReviewWorkplace(project, task, body);
       const fixStart = startingFix ? d.edits.startFix(project, number, body.fix_finding_ids ?? [], "user") : null;
       const moving: Promise<unknown>[] = [];
@@ -126,12 +126,12 @@ export function createTaskStart(d: TaskStartDeps) {
                   number,
                   moveTo,
                   "user",
-                  moveTo === "reviewing" ? { workplace } : moveTo === "running" ? { implWorkplace: workplace } : {},
+                  moveTo === "impl_reviewing" ? { workplace } : moveTo === "implementing" ? { implWorkplace: workplace } : {},
                 ),
               );
-            } else if (current.state === "running" || current.state === "review_fixing") {
+            } else if (current.state === "implementing" || current.state === "impl_review_fixing") {
               moving.push(d.edits.recordImplWorkplace(project, number, workplace, { silent: fixStart !== null }));
-            } else if (current.state === "reviewing") {
+            } else if (current.state === "impl_reviewing") {
               moving.push(d.edits.recordReviewWorkplace(project, number, workplace));
             }
           },
@@ -146,12 +146,12 @@ export function createTaskStart(d: TaskStartDeps) {
       return { chat, detail: await d.service.detail(project, number) };
     },
     /**
-     * 確認待ちから既存チャットでレビュー指摘の修正を始める。
-     * 先に対象・状態を DB へ仮確定してメッセージを送り、送信成功後に控え・SSE を反映する。送信失敗時は確認待ちと履歴を元に戻す
+     * 実装後レビュー確認から既存チャットでレビュー指摘の修正を始める。
+     * 先に対象・状態を DB へ仮確定してメッセージを送り、送信成功後に控え・SSE を反映する。送信失敗時は実装後レビュー確認と履歴を元に戻す
      */
     async fixInChat(project: Project, number: number, body: FixTaskChatBody): Promise<FixTaskChatResult> {
       const task = d.service.require(project, number);
-      if (task.state !== "confirming") throw new Conflict("確認待ちのタスクだけレビュー指摘の修正を始められます");
+      if (task.state !== "impl_review_checking") throw new Conflict("実装後レビュー確認のタスクだけレビュー指摘の修正を始められます");
       const target = d.chatOf(body.chat_id);
       if (!target) throw new NotFound("チャットが見つかりません");
       if (target.project_id !== project.id) throw new Invalid("別のプロジェクトのチャットでは修正を始められません");

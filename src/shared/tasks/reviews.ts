@@ -1,7 +1,7 @@
 // レビューの回・指摘・経緯の型と純粋な計算。コア・画面・AI の文で同じ形を使う
 import type { Actor } from "@shared/foundation/actors";
 
-/** レビューの回の状態（in_progress = レビュー中・completed = 確認待ちへ進んだ完了済み） */
+/** レビューの回の状態（in_progress = レビュー中・completed = 実装後レビュー確認へ進んだ完了済み） */
 export const REVIEW_STATUSES = ["in_progress", "completed"] as const;
 export type ReviewStatus = (typeof REVIEW_STATUSES)[number];
 

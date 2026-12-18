@@ -5,9 +5,9 @@ import { boardView, candidatesInFolder, isEmptyView, withCandidateItem, withoutC
 
 const board = makeTaskBoard({
   tasks: [
-    makeTaskSummary(3, { state: "running" }),
-    makeTaskSummary(1, { state: "considering" }),
-    makeTaskSummary(2, { state: "considering" }),
+    makeTaskSummary(3, { state: "implementing" }),
+    makeTaskSummary(1, { state: "spec_writing" }),
+    makeTaskSummary(2, { state: "spec_writing" }),
     makeTaskSummary(4, { state: "done" }),
   ],
   candidates: [
@@ -30,12 +30,12 @@ test("一覧のまとめ方: タスク候補は直下・見出し（候補のな
     ],
   );
   assert.deepEqual(view.candidates?.closed.map((i) => i.path), ["案/b.md", "やめた.md"]);
-  // タスクのない状態（実行待ち・取消）は出さず、中の並びはコアの返した順のまま
+  // タスクのない状態（実装待ち・取消など）は出さず、中の並びはコアの返した順のまま
   assert.deepEqual(
     view.groups.map((g) => [g.state, g.tasks.map((t) => t.number)]),
     [
-      ["considering", [1, 2]],
-      ["running", [3]],
+      ["spec_writing", [1, 2]],
+      ["implementing", [3]],
       ["done", [4]],
     ],
   );
@@ -47,7 +47,7 @@ test("一覧のまとめ方: 検索の間は当たったものだけ出し、当
   assert.deepEqual(view.candidates?.loose, []);
   assert.deepEqual(view.candidates?.headings, []);
   assert.deepEqual(view.candidates?.closed.map((i) => i.path), ["案/b.md"]);
-  assert.deepEqual(view.groups.map((g) => [g.state, g.tasks.map((t) => t.number)]), [["considering", [2]]]);
+  assert.deepEqual(view.groups.map((g) => [g.state, g.tasks.map((t) => t.number)]), [["spec_writing", [2]]]);
   const none = boardView(board, { tasks: [], candidates: [] });
   assert.equal(none.candidates, null);
   assert.equal(isEmptyView(none), true);
@@ -81,7 +81,7 @@ test("一覧のまとめ方: 取り込み待ちはいちばん上に全部出し
 });
 
 test("一覧の値を直す: タスクは番号で置き換えて並べ直し、消したら外す", () => {
-  const moved = withTask(board, makeTaskSummary(1, { state: "running" }));
+  const moved = withTask(board, makeTaskSummary(1, { state: "implementing" }));
   assert.deepEqual(moved.tasks.map((t) => t.number), [2, 1, 3, 4]);
   const added = withTask(board, makeTaskSummary(9));
   assert.deepEqual(added.tasks.map((t) => t.number), [1, 2, 9, 3, 4]);

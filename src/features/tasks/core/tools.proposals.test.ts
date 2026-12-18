@@ -37,7 +37,7 @@ test("propose_task: 出した確かめは待たせずに残り、結果に確か
   await assert.rejects(call("propose_task", { kind: "confirm_steps", number: n }), /ステップがまだありません。先に edit_task の add_step/);
   const s1 = await addStep(n, "調べる");
   const first = await call("propose_task", { kind: "confirm_steps", number: n, note: "ステップが揃いました" });
-  assert.match(first, /^タスク 0001 の「実行待ちにする」（確かめ ID: \d+）を出しました。押すのは利用者です/);
+  assert.match(first, /^タスク 0001 の「実装待ちにする」（確かめ ID: \d+）を出しました。押すのは利用者です/);
   const firstId = proposalIdOf(first)!;
   const pending = (await detail(n)).proposals;
   assert.deepEqual(
@@ -49,16 +49,16 @@ test("propose_task: 出した確かめは待たせずに残り、結果に確か
   const second = await call("propose_task", { kind: "confirm_steps", number: n });
   assert.match(second, /前に出した同じ種類の確かめと置き換えました/);
   assert.equal((await detail(n)).proposals.find((p) => p.id === firstId)?.status, "replaced");
-  // 完了にするのは人だけ（AI は完了の確かめを出せない）。戻す確かめは取消からだけ
+  // AI は完了の確かめを出せない（完了は edit_task の state で移す）。戻す確かめは取消からだけ
   await assert.rejects(call("propose_task", { kind: "done", number: n }));
-  await assert.rejects(call("propose_task", { kind: "restore", number: n }), /いま検討中なので、「戻す」の確かめは出せません（確かめで戻すのは取消のタスクだけ/);
+  await assert.rejects(call("propose_task", { kind: "restore", number: n }), /いま仕様作成なので、「戻す」の確かめは出せません（確かめで戻すのは取消のタスクだけ/);
   await assert.rejects(call("propose_task", { kind: "cancel", number: n }), /kind: cancel には reason が要ります/);
   await assert.rejects(call("propose_task", { kind: "edit_steps", number: n, remove: [s1] }), /確定前なので、確かめは要りません。edit_task の edit_step・remove_step/);
   await assert.rejects(call("propose_task", { kind: "restore" }), /kind: restore には number が要ります/);
 
-  // 押すのは人（押すと実行待ちへ）。確定したステップの書き換えは確かめで出せる
+  // 押すのは人（押すと実装待ちへ）。確定したステップの書き換えは確かめで出せる
   assert.equal((await accept(proposalIdOf(second)!)).status, 200);
-  assert.equal((await detail(n)).task.state, "ready");
+  assert.equal((await detail(n)).task.state, "impl_waiting");
   await assert.rejects(call("propose_task", { kind: "edit_steps", number: n, remove: [999] }), /ステップ ID 999 はありません/);
   await assert.rejects(call("propose_task", { kind: "edit_steps", number: n }), /remove か replace が要ります/);
   const edit = await call("propose_task", { kind: "edit_steps", number: n, replace: [{ id: s1, text: "よく調べる" }] });
@@ -113,7 +113,7 @@ test("edit_candidate・create_task: タスク候補に足す・動かす・ゴ�
   assert.match(await call("edit_candidate", { kind: "trash", path: "案.md" }), /Kickoff のゴミ箱へ入れました/);
   assert.deepEqual((await board()).candidates, []);
 
-  assert.match(await call("create_task", { name: "新しい" }), /^タスク 0001「新しい」を作りました（検討中。フォルダ: `.*0001_新しい`）。番号と名前を利用者に伝えてください/);
+  assert.match(await call("create_task", { name: "新しい" }), /^タスク 0001「新しい」を作りました（仕様作成。フォルダ: `.*0001_新しい`）。番号と名前を利用者に伝えてください/);
   assert.deepEqual(
     (await detail(1)).events.map((e) => [e.actor, e.detail.kind]),
     [
@@ -191,7 +191,7 @@ test("共通のチャット: ほかのプロジェクトのタスクを読め、
   const common = store.projects.create({ name: "共通", repo_path: tempDir(), provider: "claude", kind: "common" });
   const n = await create("設計");
   const { call } = await chatWithTools(common.id);
-  assert.match(await call("list_tasks", { project: "p" }), /- 0001 設計［検討中］/);
+  assert.match(await call("list_tasks", { project: "p" }), /- 0001 設計［仕様作成］/);
   assert.match(await call("read_task", { number: n, project: projectId }), /このチャットはほかのプロジェクトのチャットなので、このタスクにはつなげません（.*move_workplace の project.*create_chat の project/);
 
   assert.match(await call("edit_task", { kind: "add_step", number: n, text: "調べる", project: "p" }), /^タスク p 0001「設計」の実行のリストにステップ「調べる」/);
@@ -218,14 +218,14 @@ test("共通のチャット: ほかのプロジェクトのタスクは番号の
   const { chatId, call } = await chatWithTools(common.id);
 
   const proposed = await call("propose_task", { kind: "confirm_steps", number: n, project: "p" });
-  assert.match(proposed, /^タスク p 0001 の「実行待ちにする」（確かめ ID: \d+）を出しました/);
+  assert.match(proposed, /^タスク p 0001 の「実装待ちにする」（確かめ ID: \d+）を出しました/);
   await assert.rejects(call("check_step", { number: n, step_id: 999, project: "p" }), /タスク p 0001「設計」にステップ ID 999 はありません/);
   assert.match(await call("edit_task", { kind: "add_step", number: own, text: "まとめる" }), /^タスク 0001「共通の作業」の実行のリストにステップ「まとめる」/);
 
   // 指示に添える確かめも、ほかのプロジェクトのものは名前を付ける
   await api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: "続き" } });
   await untilIdle(t, chatId);
-  assert.match(provider.lastTurnContext ?? "", new RegExp(`  - タスク p 0001 の「実行待ちにする」（確かめ ID: ${proposalIdOf(proposed)}）`));
+  assert.match(provider.lastTurnContext ?? "", new RegExp(`  - タスク p 0001 の「実装待ちにする」（確かめ ID: ${proposalIdOf(proposed)}）`));
 });
 
 test("参考資料のタスク: 共通のチャットは ref_project でほかのプロジェクトのタスクも足せ（書く先がほかのプロジェクトなら聞く）、read_task は読み手から見た番号で出す。プロジェクトのチャットはほかを指せず、名前も見ない", async () => {
@@ -263,41 +263,41 @@ test("参考資料のタスク: 共通のチャットは ref_project でほか�
   assert.match(fromProject, /\n {2}- ID \d+ タスク「0002 下調べ」/);
 });
 
-test("propose_task の edit_steps: レビュー待ち以降は実行待ち・実装中の案内文で断る", async () => {
+test("propose_task の edit_steps: 実装後レビュー待ち以降は実装待ち・実装中の案内文で断る", async () => {
   const { create, addStep, accept, chatWithTools } = setupTools();
   const n = await create("実装");
   const s1 = await addStep(n, "書く");
   const { call } = await chatWithTools();
   const confirmId = proposalIdOf(await call("propose_task", { kind: "confirm_steps", number: n }))!;
   await accept(confirmId);
-  await call("edit_task", { kind: "state", number: n, state: "running" });
+  await call("edit_task", { kind: "state", number: n, state: "implementing" });
   await call("check_step", { number: n, step_id: s1 });
-  await call("edit_task", { kind: "state", number: n, state: "review_waiting" });
-  await assert.rejects(call("propose_task", { kind: "edit_steps", number: n, remove: [s1] }), /確定したステップを変えられるのは実行待ち・実装中のタスクだけ/);
+  await call("edit_task", { kind: "state", number: n, state: "impl_review_waiting" });
+  await assert.rejects(call("propose_task", { kind: "edit_steps", number: n, remove: [s1] }), /確定したステップを変えられるのは実装待ち・実装中のタスクだけ/);
 });
 
-test("edit_task の state: 同一プロジェクトのチャットから実行中へ移したときだけ実装作業場所を記録し、共通チャットからは記録しない", async () => {
+test("edit_task の state: 同一プロジェクトのチャットから実装中へ移したときだけ実装作業場所を記録し、共通チャットからは記録しない", async () => {
   const t = setupTools();
   const { store, create, detail, addStep, accept, chatWithTools } = t;
   const common = store.projects.create({ name: "共通", repo_path: tempDir(), provider: "claude", kind: "common" });
 
-  // 1. 同一プロジェクトからの state: running は本体として記録される
+  // 1. 同一プロジェクトからの state: implementing は本体として記録される
   const n1 = await create("同プロ実装");
   await addStep(n1, "書く");
   const { call: ownCall } = await chatWithTools();
   const p1 = proposalIdOf(await ownCall("propose_task", { kind: "confirm_steps", number: n1 }))!;
   await accept(p1);
-  await ownCall("edit_task", { kind: "state", number: n1, state: "running" });
+  await ownCall("edit_task", { kind: "state", number: n1, state: "implementing" });
   assert.deepEqual((await detail(n1)).impl_workplace, { kind: "main", recorded: true });
 
-  // 2. 共通プロジェクト（別プロジェクト）のチャットから state: running に移しても実装作業場所は未記録のまま
+  // 2. 共通プロジェクト（別プロジェクト）のチャットから state: implementing に移しても実装作業場所は未記録のまま
   const n2 = await create("共通から状態変更");
   await addStep(n2, "書く");
   const p2 = proposalIdOf(await ownCall("propose_task", { kind: "confirm_steps", number: n2 }))!;
   await accept(p2);
   const { call: commonCall } = await chatWithTools(common.id);
-  await commonCall("edit_task", { kind: "state", number: n2, project: "p", state: "running" });
+  await commonCall("edit_task", { kind: "state", number: n2, project: "p", state: "implementing" });
   const d2 = await detail(n2);
-  assert.equal(d2.task.state, "running");
+  assert.equal(d2.task.state, "implementing");
   assert.deepEqual(d2.impl_workplace, { kind: "unavailable", reason: "unknown", worktree_path: null, recorded: false });
 });

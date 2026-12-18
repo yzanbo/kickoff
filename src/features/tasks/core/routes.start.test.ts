@@ -1,5 +1,5 @@
 // API のテスト: 1 件の画面のボタンで頼む（頼み方の既定・変える・既定に戻す・断る、新しいチャットで始める: 最初の作業の前に直につなぐ・
-// 最初の作業の文脈にタスク・待ちは中へ・確認待ち・完了・取消は 409・新しいワークツリー・いまあるワークツリーで動かす・共通のワークツリーは 409、
+// 最初の作業の文脈にタスク・待ちは中へ・頼むボタンのない状態（実装後レビュー確認・完了・取消など）は 409・新しいワークツリー・いまあるワークツリーで動かす・共通のワークツリーは 409、
 // チャットのルートの task_number・ブランチの名前の案）。共通の準備は testing/testServer.ts
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -21,7 +21,7 @@ function setupStart(features: readonly FeatureName[] = ["tasks"]) {
   const events: BusEvent[] = [];
   t.bus.subscribe((e) => events.push(e));
   const create = async (name: string, project = projectId) => (await t.api("POST /api/projects/:projectId/tasks", { params: { projectId: project }, body: { name } })).body.task.number as number;
-  /** ステップを 1 つ足して実行待ちにする */
+  /** ステップを 1 つ足して実装待ちにする */
   const confirm = async (number: number) => {
     await t.api("POST /api/projects/:projectId/tasks/:number/steps", { params: { projectId, number }, body: { text: "作る" } });
     await t.api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number } });
@@ -56,7 +56,7 @@ test("頼み方: 変えていなければ既定。変えると前後の空白を
   assert.deepEqual(await prompts(), defaults());
 });
 
-test("新しいチャットで頼む: 最初の作業の前に直につなぎ（最初の作業の文脈にタスクが入る）、実行待ちなら実行中へ移す。記録はどちらも人", async () => {
+test("新しいチャットで頼む: 最初の作業の前に直につなぎ（最初の作業の文脈にタスクが入る）、実装待ちなら実装中へ移す。記録はどちらも人", async () => {
   const { api, call, provider, projectId, create, confirm, newChat } = setupStart();
   const n = await create("設計");
   await confirm(n);
@@ -65,7 +65,7 @@ test("新しいチャットで頼む: 最初の作業の前に直につなぎ（
   assert.equal(res.status, 201);
   const { chat, detail } = res.body;
   assert.deepEqual([chat.task?.number, chat.task?.link, chat.worktree_path], [n, "direct", null]);
-  assert.equal(detail.task.state, "running");
+  assert.equal(detail.task.state, "implementing");
   assert.deepEqual(
     detail.chats.map((c) => c.id),
     [chat.id],
@@ -73,40 +73,43 @@ test("新しいチャットで頼む: 最初の作業の前に直につなぎ（
   const records = detail.events.filter((e) => e.detail.kind === "chat_linked" || e.detail.kind === "state").map((e): [string, TaskEventDetail] => [e.actor, e.detail]);
   assert.deepEqual(records.slice(-2), [
     ["user", { kind: "chat_linked", chat_id: chat.id, title: "実行して" }],
-    ["user", { kind: "state", from: "ready", to: "running", reason: null }],
+    ["user", { kind: "state", from: "impl_waiting", to: "implementing", reason: null }],
   ]);
 
   await untilIdle({ call }, chat.id);
   assert.equal(provider.prompts.at(-1), "実行して");
   assert.match(provider.lastTurnContext ?? "", /Kickoff のタスク「0001 設計」/);
   assert.match(provider.lastTurnContext ?? "", /- 状態: 実装中/);
-  assert.equal((await api("GET /api/projects/:projectId/tasks/:number", { params: { projectId, number: n } })).body.task.state, "running");
+  assert.equal((await api("GET /api/projects/:projectId/tasks/:number", { params: { projectId, number: n } })).body.task.state, "implementing");
 });
 
-test("新しいチャットで頼む: 検討中・実行中は状態を変えない。完了・取消は 409、空の文は 400、ないタスクは 404", async () => {
+test("新しいチャットで頼む: 仕様作成・実装中は状態を変えない。完了・取消は 409、空の文は 400、ないタスクは 404", async () => {
   const { api, projectId, create, confirm, newChat } = setupStart();
   const n = await create("設計");
   const considering = await newChat(n, { text: "調べて" });
   assert.equal(considering.status, 201);
-  assert.equal(considering.body.detail.task.state, "considering");
+  assert.equal(considering.body.detail.task.state, "spec_writing");
 
   await confirm(n);
-  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "running" } });
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "implementing" } });
   const running = await newChat(n, { text: "続けて" });
-  assert.equal(running.body.detail.task.state, "running");
+  assert.equal(running.body.detail.task.state, "implementing");
   assert.equal(running.body.detail.chats.length, 2);
 
   assert.equal((await newChat(n, { text: "   " })).status, 400);
   assert.equal((await newChat(99, { text: "x" })).status, 404);
-  // レビュー待ちで頼むと、最初の作業の前にレビュー中へ（人の移り方）。確認待ちには頼めない
-  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "review_waiting" } });
+  // 実装後レビュー待ちで頼むと、最初の作業の前に実装後レビュー中へ（人の移り方）。実装後レビュー確認には頼めない
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "impl_review_waiting" } });
   const review = await newChat(n, { text: "レビューして" });
   assert.equal(review.status, 201);
-  assert.equal(review.body.detail.task.state, "reviewing");
+  assert.equal(review.body.detail.task.state, "impl_reviewing");
   const moved = review.body.detail.events.filter((e) => e.detail.kind === "state").at(-1);
-  assert.deepEqual([moved?.actor, moved?.detail], ["user", { kind: "state", from: "review_waiting", to: "reviewing", reason: null }]);
-  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "confirming" } });
-  assert.match(errorOf(await newChat(n, { text: "x" })), /確認待ちのタスクには頼めません/);
+  assert.deepEqual([moved?.actor, moved?.detail], ["user", { kind: "state", from: "impl_review_waiting", to: "impl_reviewing", reason: null }]);
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "impl_review_checking" } });
+  assert.match(errorOf(await newChat(n, { text: "x" })), /実装後レビュー確認のタスクには頼めません/);
+  // 実装後レビュー修正済み（指摘を直したあと）で頼むと、再レビューとして実装後レビュー中へ
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "impl_review_fixed" } });
+  assert.equal((await newChat(n, { text: "再レビューして" })).body.detail.task.state, "impl_reviewing");
   await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "done" } });
   const done = await newChat(n, { text: "x" });
   assert.equal(done.status, 409);
@@ -145,11 +148,11 @@ test("新しいチャットで頼む: いまあるワークツリーのフォル
   assert.ok(wt);
   await untilIdle({ call }, ran.body.chat.id);
 
-  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "review_waiting" } });
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "impl_review_waiting" } });
   const review = await newChat(n, { text: "レビューして", worktree_path: wt });
   assert.equal(review.status, 201);
   assert.equal(review.body.chat.worktree_path, wt);
-  assert.equal(review.body.detail.task.state, "reviewing");
+  assert.equal(review.body.detail.task.state, "impl_reviewing");
   await untilIdle({ call }, review.body.chat.id);
   assert.equal(provider.lastCwd, wt);
 
@@ -170,8 +173,8 @@ test("チャットを作るときの task_number: 最初の作業の前に人が
   await untilIdle({ call }, made.body.id);
   assert.match(provider.lastTurnContext ?? "", /Kickoff のタスク「0001 設計」/);
   const detail = (await api("GET /api/projects/:projectId/tasks/:number", { params: { projectId, number: n } })).body;
-  // 「＋」の新しいチャットは頼むボタンではないので、実行待ちのまま
-  assert.equal(detail.task.state, "ready");
+  // 「＋」の新しいチャットは頼むボタンではないので、実装待ちのまま
+  assert.equal(detail.task.state, "impl_waiting");
   const linked = detail.events.filter((e) => e.detail.kind === "chat_linked").at(-1);
   assert.deepEqual([linked?.actor, linked?.detail], ["user", { kind: "chat_linked", chat_id: made.body.id, title: "相談" }]);
 
@@ -224,7 +227,7 @@ test("実装作業場所: 実行・続ける・PATCH で記録しワークツリ
   const wt1 = ran.body.chat.worktree_path!;
   assert.deepEqual(ran.body.detail.impl_workplace, { kind: "worktree", worktree_path: wt1, branch: "task/0001-wt", recorded: true });
   await untilIdle({ call }, ran.body.chat.id);
-  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n1 }, body: { state: "review_waiting" } });
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n1 }, body: { state: "impl_review_waiting" } });
   const rev = await newChat(n1, { text: "実装したワークツリーでレビュー", worktree_path: wt1 });
   assert.equal(rev.status, 201);
   assert.deepEqual(rev.body.detail.impl_workplace, { kind: "worktree", worktree_path: wt1, branch: "task/0001-wt", recorded: true });
@@ -240,7 +243,7 @@ test("実装作業場所: 実行・続ける・PATCH で記録しワークツリ
   await confirm(n2);
   const patchRun = await api("PATCH /api/projects/:projectId/tasks/:number", {
     params: { projectId, number: n2 },
-    body: { state: "running", impl_workplace: { kind: "main", worktree_path: null } },
+    body: { state: "implementing", impl_workplace: { kind: "main", worktree_path: null } },
   });
   assert.deepEqual(patchRun.body.impl_workplace, { kind: "main", recorded: true });
 
@@ -307,14 +310,14 @@ test("new-chat & fix-chat: provider と options（model・effort・fast_mode）�
   await untilIdle({ call }, created.body.chat.id);
 
   // 2. 作業中チャットへ fix-chat で options を渡し、送信待ち消化時に反映される（権限モードは acceptEdits のまま）
-  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "review_waiting" } });
-  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "reviewing" } });
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "impl_review_waiting" } });
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "impl_reviewing" } });
   const finding = await api("POST /api/projects/:projectId/tasks/:number/findings", {
     params: { projectId, number: n },
     body: { title: "指摘1", body: "修正してください" },
   });
   const findingId = finding.body.findings[0]!.id;
-  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "confirming" } });
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "impl_review_checking" } });
 
   const release = provider.hold();
   try {

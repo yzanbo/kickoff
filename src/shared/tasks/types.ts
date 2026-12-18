@@ -20,7 +20,7 @@ export { ACTORS, ACTOR_LABELS, type Actor } from "@shared/foundation/actors";
 export interface TaskStep {
   id: number;
   text: string;
-  /** 何回目か（1 から。直しで検討中へ戻すたびにタスクの回が増え、新しい回のステップはそこへ入る） */
+  /** 何回目か（1 から。足したステップは、タスクのいまの回に入る） */
   round: number;
   /** 実行のリストかレビューのリストか */
   kind: StepKind;
@@ -68,19 +68,17 @@ export interface TaskSummary {
   state_changed_at: string;
   /** 取消の理由（取消でなくても、最後に書いた理由を残す。次に取消にするときの下書き。書かれていなければ null） */
   cancel_reason: string | null;
-  /** いまの実行のリストを確定した時刻（null = 確定前。実行待ちにするときに入り、検討中へ戻すと消える） */
+  /** いまの実行のリストを確定した時刻（null = 確定前。仕様作成から実装待ちにするときに入り、仕様作成へ戻すと消える） */
   steps_confirmed_at: string | null;
-  /** いまの回（1 から。レビュー待ち・確認待ち・完了から検討中へ戻すたびに増える。取消から戻すときは増えない） */
+  /** いまの回（1 から。状態を移しても増えない） */
   round: number;
-  /** いまの回の、進みに数えるリスト（レビュー中はレビューのリスト・ほかは実行のリスト。steps.ts の progressKindOf）の数 */
+  /** いまの回の、進みに数えるリスト（実装後レビュー中はレビューのリスト・ほかは実行のリスト。steps.ts の progressKindOf）の数 */
   steps_total: number;
   steps_checked: number;
   /** まだ押されていない確かめの数 */
   pending_proposals: number;
   /** 完了から戻した回数（「直し」のバッジ。記録の状態の移り変わりから数え、もう一度完了にしても減らない。0 ならバッジを出さない） */
   fix_count: number;
-  /** レビュー指摘修正後のレビュー待ちで、完了前に再レビューが必要か */
-  needs_re_review: boolean;
   /** 完了したレビューの累計（実装の回が変わっても引き継ぐ） */
   review_completed_count: number;
   /** 未対応のレビュー指摘の数 */
@@ -142,7 +140,7 @@ export interface PendingFolder {
   number: number;
   /** 名前の頭の印を外した名前 */
   name: string;
-  /** 名前の頭の印から読んだ状態（印がなければ null = 検討中で取り込む） */
+  /** 名前の頭の印から読んだ状態（印がなければ null = 仕様作成で取り込む） */
   mark: TaskState | null;
   /** 控え（読めたときだけ。控えのとおりに戻せる。ステップの数は一覧の行と同じく、いまの回の進みに数えるリスト） */
   backup: { state: TaskState; steps_total: number; steps_checked: number } | null;
@@ -196,7 +194,7 @@ export const AI_PROPOSAL_KINDS = ["confirm_steps", "edit_steps", "cancel", "rest
 export type AiProposalKind = (typeof AI_PROPOSAL_KINDS)[number];
 /** 確かめの押すボタンの文（［〜にする］） */
 export const PROPOSAL_KIND_LABELS: Record<ProposalKind, string> = {
-  confirm_steps: "実行待ちにする",
+  confirm_steps: "実装待ちにする",
   edit_steps: "ステップを変える",
   done: "完了にする",
   cancel: "取消にする",
@@ -316,14 +314,14 @@ export const TASK_SEARCH_MAX = 200;
 /** タスクを作る（name か、タスク候補 from_candidate のどちらか） */
 export type NewTaskBody = { name: string; from_candidate?: never } | { from_candidate: string; name?: never };
 
-/** タスクを変える（書いた項目だけ。state は人の操作の移り方だけ。取消には cancel_reason、レビュー指摘修正中への移行には fix_finding_ids が要る） */
+/** タスクを変える（書いた項目だけ。state はどの状態へも移せる。取消には cancel_reason（省ける）、実装後レビュー修正中へ移すときは直す指摘を fix_finding_ids で選べる） */
 export interface TaskPatch {
   state?: TaskState;
   cancel_reason?: string;
   name?: string;
   /** 完了・取消にしたあと、つないだチャットもアーカイブする（作業中のものは除く。ほかの移り方では何もしない） */
   archive_chats?: boolean;
-  /** レビュー指摘修正中へ移すときに直す未対応の指摘の ID（1 件以上） */
+  /** 実装後レビュー修正中へ移すときに直す未対応の指摘の ID（1 件以上。省けば選んだ指摘を変えない） */
   fix_finding_ids?: number[];
   /** レビュー開始・続行時に記録する、レビュー対象になった作業場所 */
   review_workplace?: ReviewWorkplace;
@@ -363,7 +361,7 @@ export interface NewTaskChatBody {
   text: string;
   new_worktree_branch?: string;
   worktree_path?: string;
-  /** 確認待ちからレビュー指摘の修正を始めるときに選んだ未対応の指摘の ID（1 件以上） */
+  /** 実装後レビュー確認からレビュー指摘の修正を始めるときに選んだ未対応の指摘の ID（1 件以上） */
   fix_finding_ids?: number[];
   /** 新しいチャットの AI（省略時はプロジェクトの既定） */
   provider?: ProviderId;
@@ -393,7 +391,7 @@ export interface TaskBranchNameResult {
   suffix: string;
 }
 
-/** 確認待ちから既存チャットでレビュー指摘の修正を始める入力 */
+/** 実装後レビュー確認から既存チャットでレビュー指摘の修正を始める入力 */
 export interface FixTaskChatBody {
   chat_id: number;
   text: string;

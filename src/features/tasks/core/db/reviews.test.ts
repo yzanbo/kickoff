@@ -12,7 +12,7 @@ function setupDb() {
   const project = store.projects.create({ name: "p", repo_path: "/tmp/p", provider: "claude" });
   const tasks = createTaskStore(store.db, clock);
   const reviews = createReviewStore(store.db, clock);
-  const task = tasks.insert({ project_id: project.id, number: 1, folder: "0001_テスト", state: "reviewing" });
+  const task = tasks.insert({ project_id: project.id, number: 1, folder: "0001_テスト", state: "impl_reviewing" });
   return { store, clock, projectId: project.id, tasks, reviews, task };
 }
 
@@ -85,16 +85,16 @@ test("レビューの回・指摘・再指摘・修正対象: 完了時の件数
   }
 });
 
-test("deriveLegacyReviews: 旧控えの history から reviewing → confirming の完了回数と進行中の回だけを導く", () => {
+test("deriveLegacyReviews: 旧控えの history（いまの状態へ割り当て済み）から実装後レビュー中 → 実装後レビュー確認の完了回数と進行中の回だけを導く", () => {
   const derived = deriveLegacyReviews(
     [
-      { from: "review_waiting", to: "reviewing", reason: null, actor: "user", at: "2026-12-01T00:00:00Z" },
-      { from: "reviewing", to: "confirming", reason: null, actor: "ai", at: "2026-12-01T01:00:00Z" },
-      { from: "confirming", to: "considering", reason: null, actor: "user", at: "2026-12-02T00:00:00Z" },
-      { from: "review_waiting", to: "reviewing", reason: null, actor: "user", at: "2026-12-03T00:00:00Z" },
+      { from: "impl_review_waiting", to: "impl_reviewing", reason: null, actor: "user", at: "2026-12-01T00:00:00Z" },
+      { from: "impl_reviewing", to: "impl_review_checking", reason: null, actor: "ai", at: "2026-12-01T01:00:00Z" },
+      { from: "impl_review_checking", to: "spec_writing", reason: null, actor: "user", at: "2026-12-02T00:00:00Z" },
+      { from: "impl_review_waiting", to: "impl_reviewing", reason: null, actor: "user", at: "2026-12-03T00:00:00Z" },
     ],
     2,
-    "reviewing",
+    "impl_reviewing",
     "2026-12-03T00:00:00Z",
   );
   assert.deepEqual(

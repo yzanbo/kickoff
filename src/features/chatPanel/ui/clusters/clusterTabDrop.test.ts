@@ -42,7 +42,7 @@ test("clusterTabDrop: 送る前の新しいチャットは作成先のグルー�
   assert.equal(clusterTabDrop(none, { key: "browser:1", kind: "browser", url: "about:blank", title: "ブラウザ" }, undefined), null);
 });
 
-const task63 = { number: 63, name: "タスク", state: "running" as const, state_changed_at: "2026-12-01T00:00:00Z" };
+const task63 = { number: 63, name: "タスク", state: "implementing" as const, state_changed_at: "2026-12-01T00:00:00Z" };
 const t63: BucketHead = { key: "p1/t:63", kind: "task", label: "0063 タスク", projectId: 1, task: task63 };
 const untasked: BucketHead = { key: "p1/t:none", kind: "untasked", label: "タスクなし", projectId: 1 };
 const linked = (number: number, link: ChatTask["link"] = "direct") => ({ ...task63, number, link });

@@ -121,7 +121,7 @@ test("skipBusy: 作業中のものを除いて知らせ、全部がそうなら�
 });
 
 /** チャットをタスク number に link のつながり方でつないだことにする */
-const inTask = (chat: Chat, number: number, link: TaskLink = "direct"): Chat => ({ ...chat, task: { number, name: `t${number}`, state: "running", state_changed_at: "2026-12-01T00:00:00Z", link } satisfies ChatTask });
+const inTask = (chat: Chat, number: number, link: TaskLink = "direct"): Chat => ({ ...chat, task: { number, name: `t${number}`, state: "implementing", state_changed_at: "2026-12-01T00:00:00Z", link } satisfies ChatTask });
 
 test("planTaskDrop: つなぐ。もうつながっているものは何もせず、ほかのタスクのものはつなぎ替え（数える）、アーカイブ済みは除いて知らせる。作業中・子チャットもつなぐ", () => {
   const plan = okPlan(planTaskDrop([inTask(byId(5), 63), inTask(byId(8), 70), byId(7), byId(1)], { projectId: 1, task: { number: 63 } }, lookup));

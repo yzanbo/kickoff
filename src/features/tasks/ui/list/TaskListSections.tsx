@@ -47,7 +47,7 @@ function ChatStatesMark({ states }: { states: readonly AgentState[] | undefined 
 
 /**
  * タスクの行（左端にチャットの状態の点・番号・名前（後ろにフォルダが見つからない印。取消は下に理由の 1 行目）・「直し」のバッジ・ステップの進み・押されていない確かめのベル。
- * 実行中・レビュー中は下の端に進みのバー）。いま見えているチャットのタスクは灰色の地（サイドバーで灰色になる行と同じ）。
+ * 実装中・実装後レビュー中・実装後レビュー修正中は下の端に進みのバー）。いま見えているチャットのタスクは灰色の地（サイドバーで灰色になる行と同じ）。
  * 運んでほかのタスクの参考資料の欄・状態の小見出しへ落とせる
  */
 function TaskRow({ s, task }: { s: TaskListState; task: TaskSummary }) {
@@ -81,9 +81,9 @@ function TaskRow({ s, task }: { s: TaskListState; task: TaskSummary }) {
         <span
           className="task-row-progress muted"
           data-tip={
-            task.state === "review_fixing"
+            task.state === "impl_review_fixing"
               ? `修正対象の指摘 ${progress}（対応済み / 選択）`
-              : task.state === "reviewing"
+              : task.state === "impl_reviewing"
                 ? `レビューの観点 ${progress}（確認済み / 全部）`
                 : `実装ステップ ${progress}（チェック済み / 全部）`
           }
@@ -189,7 +189,7 @@ export function CandidateSection({ s, candidates }: { s: TaskListState; candidat
 
 /**
  * 状態のまとまり（流れの順。完了・取消ははじめ畳む）。タスクの行を落とすとその状態へ移す（見出しと中の行のどこへでも。畳んだままでも落とせる）。
- * 落とせない理由（ステップがなく実行待ちにできない）は、運んでいる間だけ見出しにも添える
+ * 落とせない理由（ステップがなく実装待ちにできない）は、運んでいる間だけ見出しにも添える
  */
 function StateSection({ s, group, drop }: { s: TaskListState; group: StateGroupView; drop: StateDropTarget }) {
   const key = foldKey.state(s.projectId, group.state);

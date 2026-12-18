@@ -2,8 +2,8 @@
 import type { TaskState } from "@shared/chat/chatTask";
 import { parseTaskFolder, stripTaskMark } from "./names";
 
-/** 取り込んだあとの状態（控えがあれば控えのとおり、なければ名前の頭の印。印もなければ検討中） */
-export const importStateOf = (p: { mark: TaskState | null; backup: { state: TaskState } | null }): TaskState => p.backup?.state ?? p.mark ?? "considering";
+/** 取り込んだあとの状態（控えがあれば控えのとおり、なければ名前の頭の印。印もなければ仕様作成） */
+export const importStateOf = (p: { mark: TaskState | null; backup: { state: TaskState } | null }): TaskState => p.backup?.state ?? p.mark ?? "spec_writing";
 
 /** 名前の頭の印を外したフォルダの名前（番号の部分はそのまま。印がなければ同じ名前） */
 export function unmarkedFolderName(folder: string): string {

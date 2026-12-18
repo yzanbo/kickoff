@@ -87,6 +87,6 @@ test("menubarModel: 名前のないチャットは「Untitled Chat」、同じ�
 
 test("menubarModel: タスクのチャットは名前の前に番号、後ろに状態。長い名前は名前だけを切り、番号と状態は残す", () => {
   const long = "あ".repeat(MENUBAR_TITLE_MAX + 5);
-  const model = menubarModel(snapshot([{ ...chat(1, "unread"), task: { number: 63, state: "ready" } }, { ...chat(2, "unread"), title: long, task: { number: 7, state: "running" } }]));
-  assert.deepEqual(model.sections[0].rows.map((r) => r.title), [`0007 ${"あ".repeat(MENUBAR_TITLE_MAX - 1)}… ［実装中］`, "0063 チャット1 ［実行待ち］"]);
+  const model = menubarModel(snapshot([{ ...chat(1, "unread"), task: { number: 63, state: "impl_waiting" } }, { ...chat(2, "unread"), title: long, task: { number: 7, state: "implementing" } }]));
+  assert.deepEqual(model.sections[0].rows.map((r) => r.title), [`0007 ${"あ".repeat(MENUBAR_TITLE_MAX - 1)}… ［実装中］`, "0063 チャット1 ［実装待ち］"]);
 });

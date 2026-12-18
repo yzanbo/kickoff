@@ -2,6 +2,7 @@
 // コア・画面・スマホで共有する名前・種類の引数と、記録の行に出す文。確かめを出したツールの結果には確かめの印（proposalMark）を書く
 import { aiToolId, aiToolViewOf, type AiToolView } from "@shared/foundation/aiToolView";
 import { TASK_STATE_LABELS, taskNumberLabel } from "@shared/chat/chatTask";
+import { readTaskState } from "./legacyStates";
 import { FINDING_STATUS_LABELS } from "./reviews";
 import { PROPOSAL_KIND_LABELS } from "./types";
 
@@ -25,7 +26,7 @@ const FOLDER_EDIT_KINDS: readonly unknown[] = ["add_folder", "rename_folder", "t
 /**
  * タスクの変え方（edit_task の kind。どれもいまの回のステップだけ。実行のリストの edit_step・remove_step は確定する前だけで、レビューのリストはいつでも。
  * write_review_steps はいまの回のレビューのリストを丸ごと書き直す。add_github・remove_github は GitHub の PR・Issue の紐づけ。
- * state は聞かずに移せる先へ状態を移す（flow.ts の aiCanMove））
+ * state は状態を移す（どの状態へも聞かずに移せる。flow.ts））
  */
 export const TASK_EDIT_KINDS = [
   "add_step",
@@ -90,9 +91,15 @@ const inProject = (input: Record<string, unknown>, text: string): string => {
 const labelOf = <K extends string>(labels: Record<K, string>, value: unknown): string => (typeof value === "string" && Object.hasOwn(labels, value) ? labels[value as K] : "");
 const joinParts = (...parts: string[]): string => parts.filter(Boolean).join(" ");
 
-/** edit_task の行（「0063 状態を移す → レビュー待ち」「0063 レビュー指摘を更新する → 修正済み」） */
+/** 移す先の状態の名前（前の Kickoff で呼んだ記録の古い状態も、いまの名前で出す。知らない値なら空） */
+const stateLabelOf = (value: unknown): string => {
+  const state = readTaskState(value);
+  return state === null ? "" : TASK_STATE_LABELS[state];
+};
+
+/** edit_task の行（「0063 状態を移す → 実装後レビュー待ち」「0063 レビュー指摘を更新する → 修正済み」） */
 function describeEditTask(input: Record<string, unknown>): string {
-  const to = input.kind === "state" ? labelOf(TASK_STATE_LABELS, input.state) : input.kind === "update_finding" ? labelOf(FINDING_STATUS_LABELS, input.finding_status) : "";
+  const to = input.kind === "state" ? stateLabelOf(input.state) : input.kind === "update_finding" ? labelOf(FINDING_STATUS_LABELS, input.finding_status) : "";
   return joinParts(numberOf(input), labelOf(TASK_EDIT_KIND_LABELS, input.kind), to && `→ ${to}`);
 }
 

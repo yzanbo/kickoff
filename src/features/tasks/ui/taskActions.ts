@@ -18,9 +18,18 @@ function report(title: string, e: unknown): null {
   return null;
 }
 
-/** 取消の理由を聞く（複数行。空では決められない。前に書いた理由を下書きに入れる。checks は欄の下に添える）。やめたら null */
-async function askCancelReason(title: string, draft: string | null, confirmLabel: string, checks: AskCheck[] = []): Promise<{ value: string; checked: boolean[] } | null> {
-  const answer = await prompt({ title, label: "取消の理由", initial: draft ?? "", multiline: true, maxLength: TASK_TEXT_MAX, confirmLabel, checks });
+/**
+ * 取消の理由を聞く（複数行。前に書いた理由を下書きに入れる。checks は欄の下に添える）。やめたら null。
+ * optional なら空でも決められる（タスクの取消は理由を省ける。タスク候補の取消と、理由を書く・直すときは空では決められない）
+ */
+async function askCancelReason(
+  title: string,
+  draft: string | null,
+  confirmLabel: string,
+  checks: AskCheck[] = [],
+  optional = false,
+): Promise<{ value: string; checked: boolean[] } | null> {
+  const answer = await prompt({ title, label: optional ? "取消の理由（省けます）" : "取消の理由", initial: draft ?? "", multiline: true, maxLength: TASK_TEXT_MAX, confirmLabel, checks, optional });
   return answer ? { value: answer.value, checked: answer.checked } : null;
 }
 
@@ -52,7 +61,7 @@ export async function addCandidateItem(projectId: number, heading: string | null
   }
 }
 
-/** 候補をタスク化する（次の番号のフォルダへ .md を移して検討中に）。作ったタスクを返す */
+/** 候補をタスク化する（次の番号のフォルダへ .md を移して仕様作成に）。作ったタスクを返す */
 export async function candidateToTask(projectId: number, item: CandidateItem): Promise<TaskDetail | null> {
   // .md がフォルダへ移るので、開いている書きかけを先に聞く
   if (!(await confirmLeaveNote(projectId, "notes", candidateNotePath(item.path)))) return null;
@@ -87,7 +96,7 @@ export async function trashCandidateItem(projectId: number, item: CandidateItem)
 }
 
 /**
- * 状態を移す（実行待ちは確かめてから確定の API、完了は確かめ、取消は理由を聞く、ほかはそのまま移す。どれもやめたら移さない）。変えたあとの 1 件を返す。
+ * 状態を移す（仕様作成から実装待ちは確かめてから確定の API、完了は確かめ、取消は理由を聞く（省ける）、ほかはそのまま移す。どれもやめたら移さない）。変えたあとの 1 件を返す。
  * 状態のメニュー・一覧の行を状態の小見出しへ落としたときで同じ。確かめのボタンの文は AI の確かめのカードと同じ（PROPOSAL_KIND_LABELS）。
  * 完了・取消のダイアログには「つないだチャットもアーカイブする」と、残っているワークツリーごとの「続けて消す」を添える（どれもはじめは外れている）
  */
@@ -107,7 +116,7 @@ export async function moveTaskState(projectId: number, task: TaskSummary, action
     checked = answer.checked;
   }
   if (action.kind === "cancel") {
-    const answer = await askCancelReason(`「${taskTitle(task)}」を取消にしますか？`, task.cancel_reason, PROPOSAL_KIND_LABELS.cancel, checks);
+    const answer = await askCancelReason(`「${taskTitle(task)}」を取消にしますか？`, task.cancel_reason, PROPOSAL_KIND_LABELS.cancel, checks, true);
     if (!answer) return null;
     cancel_reason = answer.value;
     checked = answer.checked;

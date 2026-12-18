@@ -2,7 +2,7 @@
 // いまあるチャットに送る（新しいワークツリーへ移してから。待ちなら中へ移してから。作業中なら送信待ちへ）。始めたらチャットを開く
 import { TASK_STATE_LABELS } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
-import { startMoveOf } from "@shared/tasks/flow";
+import { canAskReview, startMoveOf } from "@shared/tasks/flow";
 import type { ProviderId } from "@shared/settings/types";
 import type { FixTaskChatResult, ReviewTaskChatResult, TaskChatOptionsPatch, TaskDetail, TaskPatch, TaskSummary } from "@shared/tasks/types";
 import { workplaceOfChat } from "@shared/tasks/workplace";
@@ -102,7 +102,7 @@ export async function reviewInExistingChat(
   return res;
 }
 
-/** 確認待ちから既存チャットで修正を開始する（状態・対象記録・送信を一貫処理し、成功後だけ画面状態を更新する） */
+/** 実装後レビュー確認から既存チャットで修正を開始する（状態・対象記録・送信を一貫処理し、成功後だけ画面状態を更新する） */
 export async function fixInExistingChat(
   projectId: number,
   number: number,
@@ -140,8 +140,9 @@ const DEFAULT_START_EFFECTS: StartChatEffects = {
 
 /**
  * いまあるチャットに頼む。branch があれば先に新しいワークツリーへ移す（作業場所を移すいつもの確かめ。やめた・移せなかったら送らない）。
- * 確認待ちからの指摘修正（fixFindingIds）は、送信成功後にだけストアと画面を書き換え、失敗時は確認待ちへ留まる。
- * 実装中・修正中は実装作業場所、レビュー待ち・レビュー中はレビュー作業場所も合わせて記録する。作業中なら送信待ちに入れる
+ * 実装後レビュー確認からの指摘修正（fixFindingIds）は、送信成功後にだけストアと画面を書き換え、失敗時は実装後レビュー確認へ留まる。
+ * 実装待ち・実装中・実装後レビュー修正中は実装作業場所、実装後レビュー待ち・実装後レビュー修正済み・実装後レビュー中はレビュー作業場所も合わせて記録する。
+ * 作業中なら送信待ちに入れる
  */
 export async function startInChat(
   projectId: number,
@@ -174,7 +175,7 @@ export async function startInChat(
     );
     return true;
   }
-  if (task.state === "review_waiting" || task.state === "reviewing") {
+  if (canAskReview(task.state)) {
     await reviewInExistingChat(
       projectId,
       task.number,
@@ -191,10 +192,10 @@ export async function startInChat(
   }
   const workplace = workplaceOfChat(targetChat);
   const moveTo = startMoveOf(task.state);
-  const recordsImpl = task.state === "ready" || task.state === "running" || task.state === "review_fixing";
+  const recordsImpl = task.state === "impl_waiting" || task.state === "implementing" || task.state === "impl_review_fixing";
   const patch: TaskPatch | null =
     moveTo !== null
-      ? { state: moveTo, ...(moveTo === "running" ? { impl_workplace: workplace } : {}) }
+      ? { state: moveTo, ...(moveTo === "implementing" ? { impl_workplace: workplace } : {}) }
       : recordsImpl
         ? { impl_workplace: workplace }
         : null;

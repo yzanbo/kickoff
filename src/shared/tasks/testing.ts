@@ -15,7 +15,7 @@ export function makeTaskStep(id: number, text: string, patch: Partial<TaskStep> 
   return { id, text, round: 1, kind: "run", checked_at: null, checked_by: null, ...patch };
 }
 
-/** 一覧の 1 行のタスク（検討中・ステップなし・フォルダは「番号_名前」。要るものはテストが渡す） */
+/** 一覧の 1 行のタスク（仕様作成・ステップなし・フォルダは「番号_名前」。要るものはテストが渡す） */
 export function makeTaskSummary(number: number, patch: Partial<TaskSummary> = {}): TaskSummary {
   const name = patch.name ?? `タスク${number}`;
   return {
@@ -23,7 +23,7 @@ export function makeTaskSummary(number: number, patch: Partial<TaskSummary> = {}
     name,
     folder: `${formatTaskNumber(number)}_${name}`,
     folder_missing: false,
-    state: "considering",
+    state: "spec_writing",
     state_changed_at: "2026-12-01T00:00:00Z",
     cancel_reason: null,
     steps_confirmed_at: null,
@@ -32,7 +32,6 @@ export function makeTaskSummary(number: number, patch: Partial<TaskSummary> = {}
     steps_checked: 0,
     pending_proposals: 0,
     fix_count: 0,
-    needs_re_review: false,
     review_completed_count: 0,
     open_findings_count: 0,
     total_findings_count: 0,

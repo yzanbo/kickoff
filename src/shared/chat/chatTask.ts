@@ -2,22 +2,105 @@
 // チャットの取り決めは上の機能の取り決めを読めないため。@shared/tasks もここから読む）
 
 /**
- * タスクの状態（流れの順: 検討中 → 実行待ち → 実装中 → レビュー待ち → レビュー中 → 確認待ち → レビュー指摘修正中 → 完了。完了・取消のほかはどれからも取消へ）。
- * 「待ち」は人の番・「中」は AI の番。タスクの一覧の状態のまとまり・ボードの列・タスク別の見出しもこの順に並べる
+ * タスクの状態（流れの順。大グループ TASK_PHASES の順に、仕様 5 つ・実装 3 つ・レビュー 6 つ・完了・取消）。
+ * どの状態からどの状態へも移せる（決まりは @shared/tasks/flow）。タスクの一覧の状態のまとまり・ボードの列・タスク別の見出しもこの順に並べる
  */
-export const TASK_STATES = ["considering", "ready", "running", "review_waiting", "reviewing", "confirming", "review_fixing", "done", "cancelled"] as const;
+export const TASK_STATES = [
+  "spec_writing",
+  "spec_reviewing",
+  "spec_review_checking",
+  "spec_review_fixing",
+  "spec_review_fixed",
+  "impl_waiting",
+  "impl_step_writing",
+  "implementing",
+  "impl_review_waiting",
+  "impl_reviewing",
+  "impl_review_checking",
+  "impl_review_fix_step_writing",
+  "impl_review_fixing",
+  "impl_review_fixed",
+  "done",
+  "cancelled",
+] as const;
 export type TaskState = (typeof TASK_STATES)[number];
+/** 状態の名前（「確認」は人が指摘を読んで直すものを選ぶ状態。コードの checking は、ステップの「確定」と分けるため） */
 export const TASK_STATE_LABELS: Record<TaskState, string> = {
-  considering: "検討中",
-  ready: "実行待ち",
-  running: "実装中",
-  review_waiting: "レビュー待ち",
-  reviewing: "レビュー中",
-  confirming: "確認待ち",
-  review_fixing: "レビュー指摘修正中",
+  spec_writing: "仕様作成",
+  spec_reviewing: "仕様レビュー中",
+  spec_review_checking: "仕様レビュー確認",
+  spec_review_fixing: "仕様レビュー修正中",
+  spec_review_fixed: "仕様レビュー修正済み",
+  impl_waiting: "実装待ち",
+  impl_step_writing: "実装ステップ作成",
+  implementing: "実装中",
+  impl_review_waiting: "実装後レビュー待ち",
+  impl_reviewing: "実装後レビュー中",
+  impl_review_checking: "実装後レビュー確認",
+  impl_review_fix_step_writing: "実装後レビュー修正ステップ作成",
+  impl_review_fixing: "実装後レビュー修正中",
+  impl_review_fixed: "実装後レビュー修正済み",
   done: "完了",
   cancelled: "取消",
 };
+
+/**
+ * 状態の大グループ（タスクの一覧の見出し・ボードの列・状態のメニューの小見出しと、直す指摘の範囲の分け方）。
+ * コードの名前を phase にするのは、チャットの「グループ」（group）とぶつからないため
+ */
+export const TASK_PHASES = ["spec", "impl", "review", "done", "cancelled"] as const;
+export type TaskPhase = (typeof TASK_PHASES)[number];
+/** 大グループの名前（「レビュー」は実装後レビューの大グループ。中の状態の名前で実装のレビューだと分かる） */
+export const TASK_PHASE_LABELS: Record<TaskPhase, string> = { spec: "仕様", impl: "実装", review: "レビュー", done: "完了", cancelled: "取消" };
+const STATE_PHASES: Record<TaskState, TaskPhase> = {
+  spec_writing: "spec",
+  spec_reviewing: "spec",
+  spec_review_checking: "spec",
+  spec_review_fixing: "spec",
+  spec_review_fixed: "spec",
+  impl_waiting: "impl",
+  impl_step_writing: "impl",
+  implementing: "impl",
+  impl_review_waiting: "review",
+  impl_reviewing: "review",
+  impl_review_checking: "review",
+  impl_review_fix_step_writing: "review",
+  impl_review_fixing: "review",
+  impl_review_fixed: "review",
+  done: "done",
+  cancelled: "cancelled",
+};
+/** 状態の大グループ */
+export const taskPhaseOf = (state: TaskState): TaskPhase => STATE_PHASES[state];
+
+/**
+ * 誰の番（状態のチップの色。パソコンとスマホで同じ）。both = 人と AI で考える（紫）・human = 人の番（黄）・ai = AI が作業する（青）・
+ * done = 完了（緑）・cancelled = 取消（灰）
+ */
+export const TASK_TURNS = ["both", "human", "ai", "done", "cancelled"] as const;
+export type TaskTurn = (typeof TASK_TURNS)[number];
+const STATE_TURNS: Record<TaskState, TaskTurn> = {
+  spec_writing: "both",
+  spec_reviewing: "ai",
+  spec_review_checking: "human",
+  spec_review_fixing: "ai",
+  spec_review_fixed: "human",
+  impl_waiting: "human",
+  impl_step_writing: "ai",
+  implementing: "ai",
+  impl_review_waiting: "human",
+  impl_reviewing: "ai",
+  impl_review_checking: "human",
+  impl_review_fix_step_writing: "ai",
+  impl_review_fixing: "ai",
+  impl_review_fixed: "human",
+  done: "done",
+  cancelled: "cancelled",
+};
+/** 状態の誰の番 */
+export const taskTurnOf = (state: TaskState): TaskTurn => STATE_TURNS[state];
+/** AI の番（青）の状態か（AI が作業している状態。人はメニュー・ドラッグでは入れず、AI に頼んだときだけ入る） */
+export const isAiTurnState = (state: TaskState): boolean => STATE_TURNS[state] === "ai";
 
 /** はじめから畳む状態（完了・取消） */
 export const isClosedState = (state: TaskState): boolean => state === "done" || state === "cancelled";

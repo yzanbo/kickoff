@@ -290,15 +290,16 @@ scripts/  docs/    道具と文書
 | ノートの置き場 / AI に見せないノート | `NoteArea`・`NOTE_AREAS`（`ai_hidden`） | 後者はデータのフォルダの中。AI に渡さない |
 | タスク | `TaskSummary`・表 `tasks`・`TASK_ROOT` | ノートの `タスク/` の番号付きのフォルダと DB の情報の組。番号が ID |
 | タスク候補 / そのフォルダ | `CandidateItem`・`CANDIDATE_FOLDER` / `heading` | タスク化する前の思いつき（1 つの .md）。置き場 `タスク/タスク候補/`。番号なし / 中の仕分け（コードは見出し） |
-| タスクの状態 | `TaskState`・`canMove`・`aiCanMove`・`doneBlockReason` | 検討中 → 実行待ち → 実装中 → レビュー待ち → レビュー中 → 確認待ち → レビュー指摘修正中 → 完了・取消。待ちは人・中は AI の番 |
-| タスク化 | `create_task` | タスクを作る（候補から・AI に頼んで。検討中に） |
-| ステップ / 実行待ちにする | `TaskStep` / `steps_confirmed_at` | 実装ステップとレビューの観点（AI の ToDo とは別）/ 実行のリストを確定する |
-| 回 / 実行のリスト / レビューのリスト | `round` / `run` / `review` | 直しで検討中へ戻すたびに増える / 実装ステップ / レビュー中に AI が見る観点 |
+| タスクの状態 / 大グループ | `TaskState`・`handMoveBlockReason` / `TaskPhase` | 16 個を流れの順に 5 つへ分ける: 仕様（仕様作成・仕様レビュー中・仕様レビュー確認・仕様レビュー修正中・仕様レビュー修正済み）・実装（実装待ち・実装ステップ作成・実装中）・レビュー（実装後レビュー待ち・実装後レビュー中・実装後レビュー確認・実装後レビュー修正ステップ作成・実装後レビュー修正中・実装後レビュー修正済み）・完了・取消。どこへでも移せる（人は AI の番へ入れない） |
+| 誰の番 / 次へ | `taskTurnOf`・`isAiTurnState` / `nextStateOf` | 色: 紫 = 仕様作成・黄 = 人・青 = AI（〜中・〜ステップ作成）・緑 = 完了・灰 = 取消 / AI が作業を終えたときの移り先 |
+| タスク化 | `create_task` | タスクを作る（候補から・AI に頼んで。仕様作成に） |
+| ステップ / 実装待ちにする | `TaskStep` / `steps_confirmed_at` | 実装ステップとレビューの観点（AI の ToDo とは別）/ 実行のリストを確定する |
+| 回 / 実行のリスト / レビューのリスト | `round` / `run` / `review` | 状態を戻しても増やさない / 実装ステップ / 実装後レビュー中に AI が見る観点 |
 | レビューの回 / レビュー指摘 | `TaskReview`・表 `task_reviews` / `TaskReviewFinding`・表 `task_review_findings` | 完了回数と各回の履歴（指摘数を固定・作業場所を保持）/ 未対応・修正済み・見送りと再指摘の経緯 |
 | 実装した作業場所 / レビュー先 | `impl_workplace_kind`・`ImplWorkplaceResolution` / `reviewChatCandidatesOf` | 実装した本体かワークツリー（レビューはここで始める）/ レビューを頼むチャット（実装した作業場所のものだけ） |
 | タスクの GitHub 紐づけ | `TaskGitHubLink`・表 `task_github_links` | タスクに関連する複数の PR・Issue（ホスト・リポジトリ・種類・番号で重複防止） |
 | 紐づけの状態 / 最後に確認した状態 | `TaskGitHubLinkState`・`GitHubItemSummary` / `TASK_GITHUB_STALE` | GitHub に聞いた題名・状態・ブランチ（メモリだけ）/ いま聞けないときに出す前の答え |
-| 進みのバー | `StepProgressBar` | 実装中・レビュー中・レビュー指摘修正中だけ |
+| 進みのバー | `StepProgressBar` | 実装中・実装後レビュー中・実装後レビュー修正中だけ |
 | 控え | `TASK_BACKUP_FILE`・`writeTaskBackup` | 管理の情報をフォルダに書き出した隠しファイル。正は DB |
 | 取り込み待ち | `PendingFolder` | `タスク/` にあって DB にない番号付きのフォルダ |
 | 確かめ | `TaskProposal`・表 `task_proposals` | AI が出し、人が押すと変わる。AI を待たせない（承認とは別） |

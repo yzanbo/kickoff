@@ -35,14 +35,14 @@ test("印から取り込む: 印を状態にし、フォルダと中の同じ名
   assert.deepEqual(result, { imported: [83, 43], failed: [] });
   assert.deepEqual(fs.readdirSync(path.join(root, "0083_移したもの")).filter((f) => !f.startsWith(".")).sort(), ["メモ.md", "移したもの.md"]);
   assert.equal(fs.existsSync(path.join(root, "0083_【仕様済】移したもの")), false);
-  const ready = (await detail(83)).task;
-  assert.deepEqual([ready.name, ready.folder, ready.state, ready.steps_confirmed_at !== null], ["移したもの", "0083_移したもの", "ready", true]);
+  const waiting = (await detail(83)).task;
+  assert.deepEqual([waiting.name, waiting.folder, waiting.state, waiting.steps_confirmed_at !== null], ["移したもの", "0083_移したもの", "impl_waiting", true]);
   // 理由の書かれていない取消のまま取り込む（1 件の画面が「理由が書かれていません」と出す）
   const cancelled = (await detail(43)).task;
   assert.deepEqual([cancelled.name, cancelled.state, cancelled.cancel_reason, cancelled.steps_confirmed_at], ["古い案", "cancelled", null, null]);
   assert.deepEqual(await kinds(83), ["imported"]);
   assert.deepEqual((await detail(83)).events[0]?.detail, { kind: "imported", from_backup: false });
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "0083_移したもの", ".kickoff-task.json"), "utf8")).state, "ready");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "0083_移したもの", ".kickoff-task.json"), "utf8")).state, "impl_waiting");
   assert.deepEqual((await board()).pending, []);
 });
 
@@ -53,7 +53,7 @@ test("控えから戻す: 状態・理由・ステップとチェック・参考
     version: 1,
     number: 6,
     name: "控えあり",
-    state: "running",
+    state: "implementing",
     state_changed_at: "2026-11-02T00:00:00.000Z",
     cancel_reason: "前に書いた理由",
     steps_confirmed_at: "2026-11-01T00:00:00.000Z",
@@ -62,16 +62,16 @@ test("控えから戻す: 状態・理由・ステップとチェック・参考
       { text: "二つ目", checked_at: null, checked_by: null },
     ],
     refs: [{ kind: "url", target: "https://example.com", memo: "なぜ" }],
-    history: [{ from: "ready", to: "running", reason: null, actor: "ai", at: "2026-11-02T00:00:00.000Z" }],
+    history: [{ from: "impl_waiting", to: "implementing", reason: null, actor: "ai", at: "2026-11-02T00:00:00.000Z" }],
   };
   folder("0006_【済】控えあり", { ".kickoff-task.json": JSON.stringify(backup) });
-  assert.deepEqual((await board()).pending.map((p) => [p.number, p.mark, p.backup]), [[6, "done", { state: "running", steps_total: 2, steps_checked: 1 }]]);
+  assert.deepEqual((await board()).pending.map((p) => [p.number, p.mark, p.backup]), [[6, "done", { state: "implementing", steps_total: 2, steps_checked: 1 }]]);
 
   assert.deepEqual(await importFolders("0006_【済】控えあり"), { imported: [6], failed: [] });
   const d = await detail(6);
   assert.deepEqual([d.task.folder, d.task.state, d.task.state_changed_at, d.task.cancel_reason, d.task.steps_confirmed_at], [
     "0006_控えあり",
-    "running",
+    "implementing",
     "2026-11-02T00:00:00.000Z",
     "前に書いた理由",
     "2026-11-01T00:00:00.000Z",
@@ -85,8 +85,44 @@ test("控えから戻す: 状態・理由・ステップとチェック・参考
   );
   assert.deepEqual(d.refs.map((r) => [r.kind, r.target, r.memo]), [["url", "https://example.com", "なぜ"]]);
   const records: [TaskEventDetail, string, string][] = d.events.map((e) => [e.detail, e.actor, e.created_at]);
-  assert.deepEqual(records[0], [{ kind: "state", from: "ready", to: "running", reason: null }, "ai", "2026-11-02T00:00:00.000Z"]);
+  assert.deepEqual(records[0], [{ kind: "state", from: "impl_waiting", to: "implementing", reason: null }, "ai", "2026-11-02T00:00:00.000Z"]);
   assert.deepEqual(records[1]?.slice(0, 2), [{ kind: "imported", from_backup: true }, "user"]);
+});
+
+test("古い控えから戻す: 古い状態の id はいまの状態へ割り当てて読み、再レビューの印の付いたレビュー待ちは実装後レビュー修正済みにする。書き出す控えはいまの id", async () => {
+  const { root, importFolders, folder, detail, board } = setupImports();
+  const backup = {
+    kind: "kickoff-task",
+    version: 1,
+    number: 7,
+    name: "古い控え",
+    state: "review_waiting",
+    state_changed_at: "2026-11-03T00:00:00.000Z",
+    cancel_reason: null,
+    steps_confirmed_at: "2026-11-01T00:00:00.000Z",
+    needs_re_review: true,
+    steps: [{ text: "作る", checked_at: "2026-11-02T00:00:00.000Z", checked_by: "ai" }],
+    refs: [],
+    history: [
+      { from: "ready", to: "running", reason: null, actor: "ai", at: "2026-11-02T00:00:00.000Z" },
+      { from: "review_fixing", to: "review_waiting", reason: null, actor: "ai", at: "2026-11-03T00:00:00.000Z" },
+    ],
+  };
+  folder("0007_古い控え", { ".kickoff-task.json": JSON.stringify(backup) });
+  assert.deepEqual((await board()).pending.map((p) => p.backup?.state), ["impl_review_fixed"]);
+
+  assert.deepEqual(await importFolders("0007_古い控え"), { imported: [7], failed: [] });
+  const d = await detail(7);
+  assert.equal(d.task.state, "impl_review_fixed");
+  assert.deepEqual(
+    d.events.flatMap((e) => (e.detail.kind === "state" ? [[e.detail.from, e.detail.to]] : [])),
+    [
+      ["impl_waiting", "implementing"],
+      ["impl_review_fixing", "impl_review_fixed"],
+    ],
+  );
+  const saved = JSON.parse(fs.readFileSync(path.join(root, "0007_古い控え", ".kickoff-task.json"), "utf8"));
+  assert.deepEqual([saved.state, "needs_re_review" in saved, saved.history.map((h: { to: string }) => h.to)], ["impl_review_fixed", false, ["implementing", "impl_review_fixed"]]);
 });
 
 test("消したタスク: フォルダはゴミ箱から戻せ、戻すと取り込み待ちに出て控えから戻せる。つないだチャットは消さず、戻しても戻らない", async () => {
@@ -105,11 +141,11 @@ test("消したタスク: フォルダはゴミ箱から戻せ、戻すと取り
   const item = trashed.find((i) => i.label === "0001_消す");
   assert.ok(item, "フォルダがゴミ箱にある");
   assert.equal((await api("POST /api/trash/:itemId/restore", { params: { itemId: item.id }, body: {} })).status, 200);
-  assert.deepEqual((await board()).pending.map((p) => [p.folder, p.backup]), [["0001_消す", { state: "considering", steps_total: 1, steps_checked: 0 }]]);
+  assert.deepEqual((await board()).pending.map((p) => [p.folder, p.backup]), [["0001_消す", { state: "spec_writing", steps_total: 1, steps_checked: 0 }]]);
 
   assert.deepEqual(await importFolders("0001_消す"), { imported: [1], failed: [] });
   const back = await detail(1);
-  assert.deepEqual([back.task.folder, back.task.state, back.steps.map((s) => s.text), back.chats.length], ["0001_消す", "considering", ["調べる"], 0]);
+  assert.deepEqual([back.task.folder, back.task.state, back.steps.map((s) => s.text), back.chats.length], ["0001_消す", "spec_writing", ["調べる"], 0]);
   assert.equal((await api("POST /api/projects/:projectId/tasks", { params: { projectId }, body: { name: "次" } })).body.task.number, 2);
 });
 
@@ -159,7 +195,7 @@ test("名前が番号で始まるチャット（2 つの形・アーカイブし
   assert.equal((await detail(other)).chats.some((c) => c.id === taken.id), true);
 });
 
-test("旧控えと新控えの取り込み: 完了回数が重複せず、レビュー履歴・再指摘・修正対象・再レビュー要否を往復復元できる", async () => {
+test("旧控えと新控えの取り込み: 完了回数が重複せず、レビュー履歴・再指摘・修正対象・状態を往復復元できる", async () => {
   const { root, detail, importFolders, folder } = setupImports();
 
   // 1. 旧控え（reviews なし）: history の reviewing → confirming から 2 回を復元し、新控えを書き出す
@@ -184,6 +220,7 @@ test("旧控えと新控えの取り込み: 完了回数が重複せず、レビ
   folder("0070_旧控え", { ".kickoff-task.json": JSON.stringify(legacyBackup) });
   assert.deepEqual(await importFolders("0070_旧控え"), { imported: [70], failed: [] });
   const d70 = await detail(70);
+  assert.equal(d70.task.state, "impl_review_checking");
   assert.equal(d70.task.review_completed_count, 2);
   assert.deepEqual(
     d70.reviews.map((r) => [r.review_number, r.impl_round, r.status, r.finding_count, r.completed_at]),
@@ -201,18 +238,17 @@ test("旧控えと新控えの取り込み: 完了回数が重複せず、レビ
   assert.equal(d71.task.review_completed_count, 2);
   assert.equal(d71.reviews.length, 2);
 
-  // 2. 新控え（レビュー 2 回・再指摘・修正対象・needs_re_review=true）を往復復元しても重複しない
+  // 2. 新控え（レビュー 2 回・再指摘・修正対象・実装後レビュー修正済み）を往復復元しても重複しない
   const richBackup = {
     kind: "kickoff-task",
     version: 1,
     number: 72,
     name: "新控え",
-    state: "review_waiting",
+    state: "impl_review_fixed",
     state_changed_at: "2026-11-10T03:00:00.000Z",
     cancel_reason: null,
     steps_confirmed_at: "2026-11-10T00:00:00.000Z",
     round: 1,
-    needs_re_review: true,
     steps: [{ text: "実装", round: 1, kind: "run", checked_at: "2026-11-10T00:30:00.000Z", checked_by: "ai" }],
     reviews: [
       {
@@ -259,14 +295,14 @@ test("旧控えと新控えの取り込み: 完了回数が重複せず、レビ
     ],
     refs: [],
     history: [
-      { from: "reviewing", to: "confirming", reason: null, actor: "ai", at: "2026-11-10T01:30:00.000Z" },
-      { from: "reviewing", to: "confirming", reason: null, actor: "ai", at: "2026-11-10T02:30:00.000Z" },
+      { from: "impl_reviewing", to: "impl_review_checking", reason: null, actor: "ai", at: "2026-11-10T01:30:00.000Z" },
+      { from: "impl_reviewing", to: "impl_review_checking", reason: null, actor: "ai", at: "2026-11-10T02:30:00.000Z" },
     ],
   };
   folder("0072_新控え", { ".kickoff-task.json": JSON.stringify(richBackup) });
   assert.deepEqual(await importFolders("0072_新控え"), { imported: [72], failed: [] });
   const d72 = await detail(72);
-  assert.equal(d72.task.needs_re_review, true);
+  assert.equal(d72.task.state, "impl_review_fixed");
   assert.equal(d72.task.review_completed_count, 2);
   assert.equal(d72.task.fix_selected_total, 1);
   assert.equal(d72.task.fix_selected_done, 1);
@@ -292,7 +328,7 @@ test("旧控えと新控えの取り込み: 完了回数が重複せず、レビ
   folder("0073_不正作業場所控え", { ".kickoff-task.json": JSON.stringify(invalidWpBackup) });
   assert.deepEqual(await importFolders("0073_不正作業場所控え"), { imported: [73], failed: [] });
   const d73 = await detail(73);
-  assert.equal(d73.task.state, "review_waiting");
+  assert.equal(d73.task.state, "impl_review_fixed");
   assert.deepEqual(
     d73.reviews.map((r) => [r.review_number, r.status, r.workplace_kind, r.worktree_path]),
     [[1, "completed", null, null]],
@@ -304,7 +340,7 @@ test("旧控えと新控えの取り込み: 完了回数が重複せず、レビ
     ...richBackup,
     number: 74,
     name: "実装作業場所復元",
-    state: "running",
+    state: "implementing",
     impl_workplace_kind: "worktree",
     impl_worktree_path: "/repo-wt-74",
   };
@@ -319,7 +355,7 @@ test("旧控えと新控えの取り込み: 完了回数が重複せず、レビ
   folder("0075_不正実装作業場所", { ".kickoff-task.json": JSON.stringify(invalidImplBackup) });
   assert.deepEqual(await importFolders("0075_不正実装作業場所"), { imported: [75], failed: [] });
   const d75 = await detail(75);
-  assert.equal(d75.task.state, "running");
+  assert.equal(d75.task.state, "implementing");
   assert.equal(d75.steps.length, 1);
   assert.deepEqual(d75.impl_workplace, { kind: "unavailable", reason: "unknown", worktree_path: null, recorded: false });
   const saved75 = JSON.parse(fs.readFileSync(path.join(root, "0075_不正実装作業場所", ".kickoff-task.json"), "utf8"));

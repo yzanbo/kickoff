@@ -3,16 +3,34 @@ import { test } from "vitest";
 import { TASK_STATES } from "@shared/chat/chatTask";
 import { DEFAULT_TASK_PROMPTS, isTaskPromptKind, promptButtonLabel, promptKindOf, renderTaskPrompt, TASK_PROMPT_KINDS, TASK_PROMPT_PLACEHOLDERS, taskPromptsOf } from "./prompts";
 
-test("状態のボタンの頼み方: 検討中は調べる・実行待ちは実行する・実行中は続ける・レビュー待ちとレビュー中はレビュー。確認待ち・完了・取消は頼まない", () => {
-  assert.deepEqual(
-    TASK_STATES.map((s) => promptKindOf(s)),
-    ["research", "execute", "continue", "review", "review", null, "review_fix", null, null],
-  );
-  // レビュー中・レビュー指摘修正中のボタンは「続ける」
-  assert.deepEqual(
-    TASK_STATES.map((s) => promptButtonLabel(s)),
-    ["調べる", "実行する", "続ける", "レビューを頼む", "続ける", null, "続ける", null, null],
-  );
+test("状態のボタンの頼み方: 仕様作成は調べる・実装待ちは実行する・実装中は続ける・実装後レビュー待ちと実装後レビュー中と実装後レビュー修正済みはレビュー。ボタンのない状態は頼まない", () => {
+  const kinds = TASK_STATES.flatMap((s) => {
+    const kind = promptKindOf(s);
+    return kind === null ? [] : [`${s}:${kind}`];
+  });
+  assert.deepEqual(kinds, [
+    "spec_writing:research",
+    "impl_waiting:execute",
+    "implementing:continue",
+    "impl_review_waiting:review",
+    "impl_reviewing:review",
+    "impl_review_fixing:review_fix",
+    "impl_review_fixed:review",
+  ]);
+  // 実装後レビュー中・実装後レビュー修正中のボタンは「続ける」
+  const labels = TASK_STATES.flatMap((s) => {
+    const label = promptButtonLabel(s);
+    return label === null ? [] : [`${s}:${label}`];
+  });
+  assert.deepEqual(labels, [
+    "spec_writing:調べる",
+    "impl_waiting:実行する",
+    "implementing:続ける",
+    "impl_review_waiting:レビューを頼む",
+    "impl_reviewing:続ける",
+    "impl_review_fixing:続ける",
+    "impl_review_fixed:レビューを頼む",
+  ]);
   assert.equal(isTaskPromptKind("execute"), true);
   assert.equal(isTaskPromptKind("done"), false);
 });

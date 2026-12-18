@@ -4,13 +4,13 @@ import type { TaskSummary } from "@shared/tasks/types";
 import { cx } from "@/foundation/ui/lib/cx";
 
 /**
- * ステップの進みのバー（一覧の行の下の端と、1 件の画面のステップの欄の見出しの下。実行中・レビュー中で数えるステップがあるときだけ）。
+ * ステップの進みのバー（一覧の行の下の端と、1 件の画面のステップの欄の見出しの下。実装中・実装後レビュー中・実装後レビュー修正中で数えるステップがあるときだけ）。
  * 数（5/12）は横に残すので、バーは見るだけ（読み上げには数を渡す）
  */
 export function StepProgressBar({ task, className }: { task: Pick<TaskSummary, "state" | "steps_checked" | "steps_total">; className?: string }) {
   const ratio = progressRatioOf(task.state, task.steps_checked, task.steps_total);
   if (ratio === null) return null;
-  const label = task.state === "review_fixing" ? "レビュー指摘修正の進み" : task.state === "reviewing" ? "レビューの観点の進み" : "実装ステップの進み";
+  const label = task.state === "impl_review_fixing" ? "レビュー指摘修正の進み" : task.state === "impl_reviewing" ? "レビューの観点の進み" : "実装ステップの進み";
   return (
     <span
       className={cx("task-progress", className)}

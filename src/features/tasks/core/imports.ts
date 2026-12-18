@@ -1,5 +1,5 @@
 // 取り込み待ちのフォルダを取り込む（人が一覧の［控えから戻す］［取り込む］［まとめて取り込む］を押したときだけ。AI もシェルで控えを書けるので、自動では取り込まない）。
-// 控えがあれば控えのとおりに、なければ名前の頭の印の状態（なければ検討中）で DB に入れ、印はフォルダと中の同じ名前のファイルの名前から外す。
+// 控えがあれば控えのとおりに、なければ名前の頭の印の状態（なければ仕様作成）で DB に入れ、印はフォルダと中の同じ名前のファイルの名前から外す。
 // 名前が番号で始まるチャットはつないで、名前から番号と印を外す
 import { formatTaskNumber, type TaskState } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
@@ -31,8 +31,8 @@ export interface TaskImportDeps {
 
 export type TaskImports = ReturnType<typeof createTaskImports>;
 
-/** 印から取り込むとき、ステップを確定したことにする状態（【仕様済】= 実行待ち・【済】= 完了。1 件の画面の「実行する」などが使えるように） */
-const CONFIRMED_ON_IMPORT: ReadonlySet<TaskState> = new Set(["ready", "running", "review_waiting", "reviewing", "confirming", "done"]);
+/** 印から取り込むとき、ステップを確定したことにする状態（【仕様済】= 実装待ち・【済】= 完了。1 件の画面の「実行する」などが使えるように） */
+const CONFIRMED_ON_IMPORT: ReadonlySet<TaskState> = new Set(["impl_waiting", "done"]);
 
 export function createTaskImports(d: TaskImportDeps) {
   const s = d.service;
@@ -58,7 +58,6 @@ export function createTaskImports(d: TaskImportDeps) {
             cancel_reason: backup.cancel_reason,
             steps_confirmed_at: backup.steps_confirmed_at,
             round: backup.round,
-            needs_re_review: backup.needs_re_review,
             impl_workplace_kind: backup.impl_workplace_kind,
             impl_worktree_path: backup.impl_worktree_path,
             state_changed_at: backup.state_changed_at,
@@ -74,8 +73,8 @@ export function createTaskImports(d: TaskImportDeps) {
         backup.reviews === undefined ? deriveLegacyReviews(backup.history, backup.round, state, backup.state_changed_at) : backup.reviews;
       s.reviews.restore(row.id, reviews, backup.findings);
       s.githubLinks.restore(row.id, backup.github_links);
-      if (state === "reviewing" && !s.reviews.activeReview(row.id)) s.reviews.startOrResumeReview(row.id, backup.round);
-    } else if (state === "reviewing") {
+      if (state === "impl_reviewing" && !s.reviews.activeReview(row.id)) s.reviews.startOrResumeReview(row.id, backup.round);
+    } else if (state === "impl_reviewing") {
       s.reviews.startOrResumeReview(row.id, 1);
     }
     s.records.events.add(row.id, "user", { kind: "imported", from_backup: backup !== null });

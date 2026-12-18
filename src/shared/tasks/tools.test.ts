@@ -30,7 +30,9 @@ test("カードを出さない所の添え書き: propose_task・create_task（�
 
 test("edit_task の行: 状態を移すときは移す先を添える（知らない値・ほかの種類は添えない）", () => {
   const describe = TASK_TOOLS.edit.describe!;
-  assert.equal(describe({ kind: "state", number: 63, state: "review_waiting" }), "0063 状態を移す → レビュー待ち");
+  assert.equal(describe({ kind: "state", number: 63, state: "impl_review_fixed" }), "0063 状態を移す → 実装後レビュー修正済み");
+  // 前に呼んだツールの行の古い状態は、いまの状態の名前で出す
+  assert.equal(describe({ kind: "state", number: 63, state: "review_waiting" }), "0063 状態を移す → 実装後レビュー待ち");
   assert.equal(describe({ kind: "state", number: 63, state: "x" }), "0063 状態を移す");
   assert.equal(describe({ kind: "add_step", number: 63, state: "done" }), "0063 ステップを足す");
 });

@@ -24,10 +24,10 @@ function setupRounds() {
   return { ...t, projectId, root, params, detail, board, step, check, move, confirm, readBackup, lists };
 }
 
-test("2 つのリスト: 種類を指して足し、同じリストの中で並べ替える（混ぜると断る）。レビュー中の進みはレビューのリストで数え、控えに回と種類を書く", async () => {
+test("2 つのリスト: 種類を指して足し、同じリストの中で並べ替える（混ぜると断る）。実装後レビュー中の進みはレビューのリストで数え、控えに回と種類を書く", async () => {
   const { api, projectId, params, detail, board, step, check, move, confirm, readBackup, lists } = setupRounds();
   await api("POST /api/projects/:projectId/tasks", { params: { projectId }, body: { name: "二つ" } });
-  // レビューのリストだけでは実行待ちにできない（数えるのは実行のリスト）
+  // レビューのリストだけでは実装待ちにできない（数えるのは実行のリスト）
   const [view] = ((await step("見る", "review")).body as TaskDetail).steps;
   assert.equal((await confirm()).status, 400);
   const run = ((await step("作る")).body as TaskDetail).steps.find((s) => s.text === "作る")!.id;
@@ -40,19 +40,19 @@ test("2 つのリスト: 種類を指して足し、同じリストの中で並�
   assert.equal((await order([...reviewIds, run])).status, 400);
   assert.deepEqual(lists((await order([...reviewIds].reverse())).body), ["1:review:見る", "1:review:先に", "1:run:作る"]);
 
-  assert.equal((await confirm()).body.task.state, "ready");
+  assert.equal((await confirm()).body.task.state, "impl_waiting");
   assert.deepEqual([(await detail()).task.steps_total, (await detail()).task.steps_checked], [1, 0]);
-  await move("running");
+  await move("implementing");
   await check(run);
-  await move("review_waiting");
-  const reviewing = (await move("reviewing")).body.task;
+  await move("impl_review_waiting");
+  const reviewing = (await move("impl_reviewing")).body.task;
   assert.deepEqual([reviewing.steps_checked, reviewing.steps_total], [0, 2]);
   await check(view!.id);
   assert.deepEqual(
     (await board()).tasks.map((t: { steps_checked: number; steps_total: number }) => [t.steps_checked, t.steps_total]),
     [[1, 2]],
   );
-  assert.deepEqual((await move("confirming")).body.task.steps_total, 1);
+  assert.deepEqual((await move("impl_review_checking")).body.task.steps_total, 1);
 
   const backup = readBackup("0001_二つ");
   assert.equal(backup.round, 1);
@@ -66,7 +66,7 @@ test("2 つのリスト: 種類を指して足し、同じリストの中で並�
   );
 });
 
-test("控えの往復: 回と種類を書いた控えはそのまま戻し、取り込み待ちの進みはいまの回で数える", async () => {
+test("控えの往復: 回と種類を書いた控えはそのまま戻し、取り込み待ちの進みはいまの回で数える（古い状態の控えは割り当てて読む）", async () => {
   const { root, detail, board, lists, api, projectId } = setupRounds();
   const backup = {
     kind: "kickoff-task",
@@ -88,47 +88,31 @@ test("控えの往復: 回と種類を書いた控えはそのまま戻し、取
   };
   fs.mkdirSync(path.join(root, "0001_直した"), { recursive: true });
   fs.writeFileSync(path.join(root, "0001_直した", ".kickoff-task.json"), JSON.stringify(backup));
-  assert.deepEqual((await board()).pending.map((p: { backup: unknown }) => p.backup), [{ state: "reviewing", steps_total: 1, steps_checked: 0 }]);
+  assert.deepEqual((await board()).pending.map((p: { backup: unknown }) => p.backup), [{ state: "impl_reviewing", steps_total: 1, steps_checked: 0 }]);
   await api("POST /api/projects/:projectId/task-imports", { params: { projectId }, body: { folders: ["0001_直した"] } });
   const d = await detail();
-  assert.deepEqual([d.task.round, d.task.steps_total], [2, 1]);
+  assert.deepEqual([d.task.state, d.task.round, d.task.steps_total], ["impl_reviewing", 2, 1]);
   assert.deepEqual(lists(d), ["1:run:前の実行", "2:run:直す", "2:review:観点"]);
 });
 
-test("新しい回: レビュー待ち・確認待ち・完了から検討中へ戻すたびに空から作り、取消から戻すときは作らない。前の回のステップは変えられない", async () => {
+test("戻しても新しい回は作らない: 仕様作成へ戻すと確定だけ外し、ステップはいまの回のまま変えられる", async () => {
   const { api, projectId, params, detail, step, check, move, confirm, lists } = setupRounds();
   await api("POST /api/projects/:projectId/tasks", { params: { projectId }, body: { name: "回" } });
-  /** いまの回に実行のステップを 1 つ書いて、実行してレビュー待ちまで進める */
-  const runRound = async (text: string) => {
-    const added = ((await step(text)).body as TaskDetail).steps.at(-1)!;
-    await confirm();
-    await move("running");
-    await check(added.id);
-    await move("review_waiting");
-    return added;
-  };
-  const first = await runRound("1 回目");
-  const second = (await move("considering")).body as TaskDetail;
-  assert.deepEqual([second.task.round, second.task.steps_total, second.task.steps_confirmed_at], [2, 0, null]);
-  // 新しい回は空なので、書くまで実行待ちにできない
-  assert.equal((await confirm()).status, 400);
-  // 前の回のステップは残すが、変えられない
-  const stepParams = { ...params, stepId: first.id };
-  assert.equal((await api("PATCH /api/projects/:projectId/tasks/:number/steps/:stepId", { params: stepParams, body: { checked: false } })).status, 409);
-  assert.equal((await api("DELETE /api/projects/:projectId/tasks/:number/steps/:stepId", { params: stepParams })).status, 409);
-
-  await runRound("2 回目");
-  await move("reviewing");
-  await move("confirming");
-  assert.equal(((await move("considering")).body as TaskDetail).task.round, 3);
-  await runRound("3 回目");
-  await move("done");
-  assert.equal(((await move("considering")).body as TaskDetail).task.round, 4);
-  // 取消から戻すときは同じ回のまま（確定前に戻すだけ）
-  await step("4 回目");
+  const first = ((await step("1 つ目")).body as TaskDetail).steps.at(-1)!;
   await confirm();
-  await api("PATCH /api/projects/:projectId/tasks/:number", { params, body: { state: "cancelled", cancel_reason: "やめる" } });
-  const restored = ((await move("considering")).body as TaskDetail).task;
-  assert.deepEqual([restored.round, restored.steps_total, restored.steps_confirmed_at], [4, 1, null]);
-  assert.deepEqual(lists(await detail()), ["1:run:1 回目", "2:run:2 回目", "3:run:3 回目", "4:run:4 回目"]);
+  await move("implementing");
+  await check(first.id);
+  await move("impl_review_waiting");
+  const back = ((await move("spec_writing")).body as TaskDetail).task;
+  assert.deepEqual([back.round, back.steps_total, back.steps_confirmed_at], [1, 1, null]);
+  // いまの回のステップなので、そのまま変えられ、足して確定し直せる
+  assert.equal((await api("PATCH /api/projects/:projectId/tasks/:number/steps/:stepId", { params: { ...params, stepId: first.id }, body: { checked: false } })).status, 200);
+  await step("2 つ目");
+  assert.equal((await confirm()).status, 200);
+  // 完了・取消から戻しても同じ回のまま
+  await move("done");
+  assert.equal(((await move("spec_writing")).body as TaskDetail).task.round, 1);
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params, body: { state: "cancelled" } });
+  assert.equal(((await move("spec_writing")).body as TaskDetail).task.round, 1);
+  assert.deepEqual(lists(await detail()), ["1:run:1 つ目", "1:run:2 つ目"]);
 });

@@ -21,7 +21,7 @@ test("番号付きのフォルダだけを読む（4 桁以上の番号と「_�
 });
 
 test("名前の頭の印は状態として読んで外す（印だけの名前・途中の印は外さない）", () => {
-  assert.deepEqual(stripTaskMark("【仕様済】ツールパネル"), { name: "ツールパネル", mark: "ready" });
+  assert.deepEqual(stripTaskMark("【仕様済】ツールパネル"), { name: "ツールパネル", mark: "impl_waiting" });
   assert.deepEqual(stripTaskMark("【済】直した"), { name: "直した", mark: "done" });
   assert.deepEqual(stripTaskMark("【取消】やめた"), { name: "やめた", mark: "cancelled" });
   assert.deepEqual(stripTaskMark("印なし"), { name: "印なし", mark: null });

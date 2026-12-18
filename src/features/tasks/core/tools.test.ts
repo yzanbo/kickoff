@@ -41,7 +41,7 @@ test("8 つのツールをどのチャットにも出す。一覧は既定で完
   for (const name of ["list_tasks", "read_task", "edit_candidate", "create_task", "edit_task", "check_step", "link_chat", "propose_task"]) assert.ok(names.includes(name), name);
 
   const list = await call("list_tasks");
-  assert.match(list, /- 0001 設計［検討中］\n- 0002 実装［検討中］/);
+  assert.match(list, /- 0001 設計［仕様作成］\n- 0002 実装［仕様作成］/);
   assert.ok(!list.includes("古い案"));
   assert.match(list, /完了・取消の 1 件は除いています/);
   assert.match(list, /- アイデア\/思いつき\.md/);
@@ -57,12 +57,12 @@ test("read_task: 状態・フォルダ・ステップと参考資料の ID・こ
   await api("POST /api/projects/:projectId/tasks/:number/refs", { params: { projectId, number: n }, body: { kind: "url", target: "https://example.com/", memo: "仕様" } });
   const { call } = await chatWithTools();
   const text = await call("read_task", { number: n });
-  assert.match(text, /^タスク「0001 設計」（プロジェクト「p」）\n- 状態: 検討中（実行のリストは確定前）/);
+  assert.match(text, /^タスク「0001 設計」（プロジェクト「p」）\n- 状態: 仕様作成（実行のリストは確定前）/);
   assert.ok(text.includes(`\`${path.join(root, "0001_設計")}\``), text);
   assert.ok(text.includes(`[ ] ID ${s1}: 調べる`), text);
   assert.match(text, /- ID \d+ URL https:\/\/example\.com\/ — 仕様/);
   assert.match(text, /- このチャット: どのタスクにもつながっていません。.*link_chat でつないでください（読むだけではつながりません）/);
-  assert.match(text, /検討中のタスクです。.*confirm_steps/);
+  assert.match(text, /仕様作成のタスクです。.*confirm_steps/);
   assert.deepEqual((await detail(n)).chats, []);
   await assert.rejects(call("read_task", { number: 9 }), /タスク 9 が見つかりません/);
 });
@@ -113,7 +113,6 @@ test("edit_task: 確定前はステップを書く・直す・消す、確定し
   );
   await assert.rejects(call("edit_task", { kind: "edit_step", number: n, step_id: 999, text: "x" }), /ステップ ID 999 はありません/);
   await assert.rejects(call("edit_task", { kind: "add_step", number: n }), /kind: add_step には text が要ります/);
-  await assert.rejects(call("edit_task", { kind: "state", number: n, state: "running" }), /検討中です。先にステップを下書きして、実行待ちにする確かめ（propose_task の confirm_steps）/);
   await assert.rejects(call("edit_task", { kind: "state", number: n }), /kind: state には state が要ります/);
 
   await confirm(n);
@@ -123,32 +122,43 @@ test("edit_task: 確定前はステップを書く・直す・消す、確定し
   assert.equal((await detail(n)).steps.length, 3);
 
   const move = (state: TaskState) => call("edit_task", { kind: "state", number: n, state });
-  assert.equal(await move("running"), "タスク 0001「設計」を実装中にしました。");
-  assert.equal((await detail(n)).task.state, "running");
-  assert.deepEqual(await lastEvent(n).then((e) => [e.actor, e.detail]), ["ai", { kind: "state", from: "ready", to: "running", reason: null }]);
-  assert.match(await move("running"), /もう実装中です/);
-  // 終えたらレビュー待ち・レビューを始める・終えたら確認待ちへ、聞かずに移す。完了・取消は利用者
-  assert.match(await move("review_waiting"), /をレビュー待ちにしました。レビューを頼むか/);
+  assert.equal(await move("implementing"), "タスク 0001「設計」を実装中にしました。");
+  assert.equal((await detail(n)).task.state, "implementing");
+  assert.deepEqual(await lastEvent(n).then((e) => [e.actor, e.detail]), ["ai", { kind: "state", from: "impl_waiting", to: "implementing", reason: null }]);
+  assert.match(await move("implementing"), /もう実装中です/);
+  // 終えたら実装後レビュー待ち・レビューを始める・終えたら実装後レビュー確認へ、聞かずに移す
+  assert.match(await move("impl_review_waiting"), /を実装後レビュー待ちにしました。実装後レビューを頼むか/);
   // 人の番へ移した作業が終わったら、この Mac の完了の通知の本文に 1 行添える（読んだら忘れる）
   notifications.turnEnded(chatId, "completed");
-  assert.equal(notifyFake.notified.at(-1)?.body.split("\n").at(-1), "タスク 0001 はレビュー待ちです");
+  assert.equal(notifyFake.notified.at(-1)?.body.split("\n").at(-1), "タスク 0001 は実装後レビュー待ちです");
   notifications.turnEnded(chatId, "completed");
   assert.doesNotMatch(notifyFake.notified.at(-1)?.body ?? "", /タスク 0001/);
-  await assert.rejects(move("done"), /完了にするのは利用者だけです/);
-  assert.match(await move("reviewing"), /をレビュー中にしました。始めにいまの回のレビューのリストに見る観点を書き/);
-  await assert.rejects(move("cancelled"), /propose_task の cancel/);
-  assert.match(await move("confirming"), /を確認待ちにしました。/);
-  await assert.rejects(move("running"), /確認待ちなので、実装中には移せません/);
-  // 頼まれた戻し: 確認待ち → 検討中（ステップは確定前に）
-  assert.match(await move("considering"), /を検討中にしました。ステップの新しい回を始めました/);
+  assert.match(await move("impl_reviewing"), /を実装後レビュー中にしました。始めにいまの回のレビューのリストに見る観点を書き/);
+  assert.match(await move("impl_review_checking"), /を実装後レビュー確認にしました。/);
+  // どの状態へも聞かずに移せる（流れを戻す・完了・取消も）
+  assert.match(await move("implementing"), /を実装中にしました。/);
+  assert.match(await move("spec_writing"), /を仕様作成にしました。ステップの確定を外しました/);
   assert.equal((await detail(n)).task.steps_confirmed_at, null);
+  assert.match(await move("done"), /を完了にしました。/);
+  assert.match(await call("edit_task", { kind: "state", number: n, state: "cancelled", reason: "要らなくなった" }), /を取消にしました。/);
+  assert.equal((await detail(n)).task.cancel_reason, "要らなくなった");
   assert.deepEqual(
     (await detail(n)).events.flatMap((e) => (e.detail.kind === "state" ? [`${e.actor}:${e.detail.from}→${e.detail.to}`] : [])),
-    ["user:considering→ready", "ai:ready→running", "ai:running→review_waiting", "ai:review_waiting→reviewing", "ai:reviewing→confirming", "ai:confirming→considering"],
+    [
+      "user:spec_writing→impl_waiting",
+      "ai:impl_waiting→implementing",
+      "ai:implementing→impl_review_waiting",
+      "ai:impl_review_waiting→impl_reviewing",
+      "ai:impl_reviewing→impl_review_checking",
+      "ai:impl_review_checking→implementing",
+      "ai:implementing→spec_writing",
+      "ai:spec_writing→done",
+      "ai:done→cancelled",
+    ],
   );
 });
 
-test("edit_task の名前・取消の理由・参考資料（基の中の絶対パスは相対に直す）と、check_step（チェックした人は AI。実行中で全部入ったらレビュー待ちへ移すよう案内）", async () => {
+test("edit_task の名前・取消の理由・参考資料（基の中の絶対パスは相対に直す）と、check_step（チェックした人は AI。実装中で全部入ったら実装後レビュー待ちへ移すよう案内）", async () => {
   const { root, notesDir, create, detail, addStep, confirm, chatWithTools, api, projectId, lastEvent } = setupTools();
   const n = await create("設計");
   const { call } = await chatWithTools();
@@ -180,13 +190,13 @@ test("edit_task の名前・取消の理由・参考資料（基の中の絶対�
   const s1 = (await addStep(n, "調べる")).body.steps[0].id as number;
   const s2 = (await addStep(n, "作る")).body.steps[1].id as number;
   await confirm(n);
-  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "running" } });
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "implementing" } });
   assert.match(await call("check_step", { number: n, step_id: s1 }), /「調べる」のチェックを入れました（1\/2）。$/);
   assert.deepEqual(
     (await detail(n)).steps.map((s) => s.checked_by),
     ["ai", null],
   );
-  assert.match(await call("check_step", { number: n, step_id: s2 }), /（2\/2）。全部のステップにチェックが入りました。.*edit_task の state でレビュー待ち/);
+  assert.match(await call("check_step", { number: n, step_id: s2 }), /（2\/2）。全部のステップにチェックが入りました。.*edit_task の state で実装後レビュー待ち/);
   assert.match(await call("check_step", { number: n, step_id: s2 }), /もうチェックが入っています/);
   assert.match(await call("check_step", { number: n, step_id: s1, checked: false }), /チェックを外しました（1\/2）/);
   assert.deepEqual(await lastEvent(n).then((e) => [e.actor, e.detail]), ["ai", { kind: "step_checked", text: "調べる", checked: false }]);
@@ -232,10 +242,10 @@ test("レビューのリスト: 確定のあとも聞かずに書き直す・直
   const run = idOf(await call("edit_task", { kind: "add_step", number: n, text: "作る" }));
   await confirm(n);
   const move = (state: TaskState) => call("edit_task", { kind: "state", number: n, state });
-  await move("running");
+  await move("implementing");
   await call("check_step", { number: n, step_id: run });
-  await move("review_waiting");
-  await move("reviewing");
+  await move("impl_review_waiting");
+  await move("impl_reviewing");
   assert.match(await call("read_task", { number: n }), /- レビューのリスト: まだありません（edit_task の write_review_steps/);
   assert.match(await call("edit_task", { kind: "write_review_steps", number: n, texts: ["仕様", "テスト"] }), /レビューのリストを書き直しました/);
   // 新しいチャットでやり直すと書き直す（前のリストとチェックは消える）
@@ -251,19 +261,17 @@ test("レビューのリスト: 確定のあとも聞かずに書き直す・直
   // 確定した実行のリストのステップは、確かめで変える（レビューのリストは確かめに入れない）
   await assert.rejects(call("propose_task", { kind: "edit_steps", number: n, remove: [review.at(0)!.id] }), /実行のリストにステップ ID .* はありません/);
   assert.match(await call("check_step", { number: n, step_id: review.at(0)!.id }), /レビューのリストのステップ .*（1\/2）/);
-  assert.match(await call("check_step", { number: n, step_id: review.at(1)!.id }), /全部見ました。.*add_finding \/ update_finding.*確認待ち（confirming）/);
+  assert.match(await call("check_step", { number: n, step_id: review.at(1)!.id }), /全部見ました。.*add_finding \/ update_finding.*実装後レビュー確認（impl_review_checking）/);
   assert.equal((await detail(n)).task.steps_checked, 2);
   assert.deepEqual(
     (await detail(n)).events.flatMap((e) => (e.detail.kind === "review_steps_written" ? [`${e.actor}:${e.detail.count}`] : [])),
     ["ai:2", "ai:2"],
   );
 
-  // 直しで検討中へ戻すと新しい回。前の回のステップは変えられない
-  await move("confirming");
-  assert.match(await move("considering"), /ステップの新しい回を始めました/);
-  await assert.rejects(call("check_step", { number: n, step_id: run, checked: false }), /前の回（1 回目）のものなので変えられません/);
-  const text = await call("read_task", { number: n });
-  assert.match(text, /- 2 回目の実行のリスト: まだありません\n- 前の回（変えられない）: 1 回目（実行 1\/1・レビュー 2\/2）/);
-  assert.match(text, /直しの 2 回目の検討中です。いちばん新しいレビューのファイル/);
-  await assert.rejects(call("propose_task", { kind: "confirm_steps", number: n }), /いまの回の実行のリストにはステップがまだありません/);
+  // 仕様作成へ戻しても新しい回は作らない（確定だけ外す。いまの回のステップはそのまま変えられる）
+  await move("impl_review_checking");
+  assert.match(await move("spec_writing"), /ステップの確定を外しました/);
+  assert.equal((await detail(n)).task.round, 1);
+  assert.match(await call("check_step", { number: n, step_id: run, checked: false }), /チェックを外しました/);
+  assert.match(await call("read_task", { number: n }), /- 仕様作成のタスクです。/);
 });

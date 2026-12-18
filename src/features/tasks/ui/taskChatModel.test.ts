@@ -108,10 +108,10 @@ test("「＋」で選べるチャット: このタスクのもの・アーカイ
 test("右クリックで選べるタスク: 一覧と同じ並び。探していなければ完了・取消は出さず、数を返す", () => {
   const tasks = [
     makeTaskSummary(3, { name: "調べる", state: "done" }),
-    makeTaskSummary(63, { name: "ツールパネル", state: "ready" }),
-    makeTaskSummary(9, { name: "色", state: "running" }),
+    makeTaskSummary(63, { name: "ツールパネル", state: "impl_waiting" }),
+    makeTaskSummary(9, { name: "色", state: "implementing" }),
     makeTaskSummary(5, { name: "古い案", state: "cancelled" }),
-    makeTaskSummary(2, { name: "検討", state: "considering" }),
+    makeTaskSummary(2, { name: "検討", state: "spec_writing" }),
   ];
   const numbers = (r: { shown: { number: number }[] }) => r.shown.map((t) => t.number);
   assert.deepEqual(numbers(tasksToPick(tasks, "")), [2, 63, 9]);

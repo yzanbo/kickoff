@@ -30,7 +30,7 @@ export function taskFileTree(entries: readonly NoteEntry[], folder: string): Tas
   return buildTree({ files, ignored: [], empty_dirs: dirs }).map(toNode);
 }
 
-/** タスクのフォルダの直下で、いちばん新しい AI のレビューのファイルの名前（確認待ちの画面の行。なければ null） */
+/** タスクのフォルダの直下で、いちばん新しい AI のレビューのファイルの名前（実装後レビュー確認の画面の行。なければ null） */
 export function taskReviewFile(entries: readonly NoteEntry[], folder: string): string | null {
   const prefix = `${taskFolderPath(folder)}/`;
   const names = entries.filter((e) => !e.dir && e.path.startsWith(prefix) && !e.path.slice(prefix.length).includes("/")).map((e) => e.path.slice(prefix.length));

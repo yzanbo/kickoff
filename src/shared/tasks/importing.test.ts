@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { importStateOf, numberedChatTitle, unmarkedFolderName } from "./importing";
 
-test("取り込んだあとの状態: 控えがあれば控え、なければ名前の頭の印、どちらもなければ検討中", () => {
-  const backup = { state: "running" as const, steps_total: 3, steps_checked: 1 };
-  assert.equal(importStateOf({ mark: "done", backup }), "running");
-  assert.equal(importStateOf({ mark: "ready", backup: null }), "ready");
-  assert.equal(importStateOf({ mark: null, backup: null }), "considering");
+test("取り込んだあとの状態: 控えがあれば控え、なければ名前の頭の印、どちらもなければ仕様作成", () => {
+  const backup = { state: "implementing" as const, steps_total: 3, steps_checked: 1 };
+  assert.equal(importStateOf({ mark: "done", backup }), "implementing");
+  assert.equal(importStateOf({ mark: "impl_waiting", backup: null }), "impl_waiting");
+  assert.equal(importStateOf({ mark: null, backup: null }), "spec_writing");
 });
 
 test("印を外したフォルダの名前: 番号の部分はそのままで、名前の頭の印だけを外す", () => {

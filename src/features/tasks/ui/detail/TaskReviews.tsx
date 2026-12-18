@@ -155,7 +155,7 @@ function ActiveReviewRound({ projectId, number, reviewNumber, label, findings }:
 
 /**
  * 「レビュー指摘」の欄: タスク全体で完了したレビュー回数・未対応/全件数を見出しに表示（閉じていても読める）。
- * 各回と各指摘の開閉を独立して保存し、確認待ちでは未対応の指摘を選んで［レビュー指摘を直す］を開始できる
+ * 各回と各指摘の開閉を独立して保存し、実装後レビュー確認では未対応の指摘を選んで［レビュー指摘を直す］を開始できる
  */
 export function TaskReviews({ nav, detail }: { nav: TaskNav; detail: TaskDetail }) {
   const { projectId } = nav;
@@ -170,7 +170,7 @@ export function TaskReviews({ nav, detail }: { nav: TaskNav; detail: TaskDetail 
   const [adding, setAdding] = useState(false);
   const [picked, setPicked] = useState<number[]>([]);
 
-  const selectable = task.state === "confirming";
+  const selectable = task.state === "impl_review_checking";
   const openIdSet = new Set(detail.findings.filter((f) => f.status === "open").map((f) => f.id));
   const selectedIds = selectable ? picked.filter((id) => openIdSet.has(id)) : [];
   const selectedSet = new Set(selectedIds);
@@ -207,7 +207,7 @@ export function TaskReviews({ nav, detail }: { nav: TaskNav; detail: TaskDetail 
           />
         }
       />
-      {task.state === "review_fixing" && <StepProgressBar task={task} className="task-steps-bar" />}
+      {task.state === "impl_review_fixing" && <StepProgressBar task={task} className="task-steps-bar" />}
       <Collapse open={fold.open} indent>
         {adding && <AddFindingForm projectId={projectId} number={task.number} onDone={() => setAdding(false)} />}
         {selectable && (
@@ -218,7 +218,7 @@ export function TaskReviews({ nav, detail }: { nav: TaskNav; detail: TaskDetail 
             <TaskReviewFixButton projectId={projectId} detail={detail} selectedIds={selectedIds} onStarted={() => setPicked([])} />
           </div>
         )}
-        {task.state === "review_fixing" && (
+        {task.state === "impl_review_fixing" && (
           <p className="task-detail-note muted small">
             修正対象の進み: {task.fix_selected_done}/{task.fix_selected_total} 件対応済み
           </p>

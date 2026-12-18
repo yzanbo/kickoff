@@ -14,7 +14,7 @@ import { createTaskService, type TaskNotes } from "./service";
 import { createTaskStart } from "./start";
 import { createTaskWorkplaceResolver } from "./workplace";
 
-test("fixInChat: sendChat が失敗したら確認待ち・選択なし・不発イベント除去・控え整合へロールバックする", async () => {
+test("fixInChat: sendChat が失敗したら実装後レビュー確認・選択なし・不発イベント除去・控え整合へロールバックする", async () => {
   const store = testStore();
   try {
     const clock = manualClock(Date.parse("2026-12-01T00:00:00.000Z"));
@@ -49,7 +49,7 @@ test("fixInChat: sendChat が失敗したら確認待ち・選択なし・不発
       project_id: project.id,
       number: 1,
       folder: "0001_修正開始失敗",
-      state: "confirming",
+      state: "impl_review_checking",
       impl_workplace_kind: "main",
       impl_worktree_path: null,
     });
@@ -77,7 +77,7 @@ test("fixInChat: sendChat が失敗したら確認待ち・選択なし・不発
       sendChat: async () => {
         // sendChat が呼ばれる瞬間は DB が review_fixing・修正対象・新しい実装作業場所になっている
         const row = service.require(project, 1);
-        assert.equal(row.state, "review_fixing");
+        assert.equal(row.state, "impl_review_fixing");
         assert.equal(row.impl_workplace_kind, "worktree");
         assert.equal(row.impl_worktree_path, "/tmp/wt-1");
         const mid = await service.detail(project, 1);
@@ -95,14 +95,14 @@ test("fixInChat: sendChat が失敗したら確認待ち・選択なし・不発
     );
 
     const after: TaskDetail = await service.detail(project, 1);
-    assert.equal(after.task.state, "confirming");
+    assert.equal(after.task.state, "impl_review_checking");
     assert.equal(after.task.state_changed_at, task.state_changed_at);
     assert.deepEqual(after.impl_workplace, { kind: "main", recorded: true });
     assert.equal(after.findings[0]?.selected_for_fix, false);
     assert.deepEqual(after.events.map((e) => e.id), beforeEvents);
 
     const backup = JSON.parse(fs.readFileSync(path.join(taskDir, ".kickoff-task.json"), "utf8"));
-    assert.equal(backup.state, "confirming");
+    assert.equal(backup.state, "impl_review_checking");
     assert.equal(backup.impl_workplace_kind, "main");
     assert.equal(backup.impl_worktree_path, null);
     assert.deepEqual(backup.history, []);

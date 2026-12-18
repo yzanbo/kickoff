@@ -1,9 +1,9 @@
-// AI が 1 回の作業の中でタスクを人の番（レビュー待ち・確認待ち）へ移したことを覚え、その作業が終わった通知に添える行にする
+// AI が 1 回の作業の中でタスクを人の番（実装後レビュー待ち・実装後レビュー確認・実装後レビュー修正済み）へ移したことを覚え、その作業が終わった通知に添える行にする
 // （notifications の addTurnNote に登録する。Dock・メニューバーの数には足さない）
 import { formatTaskNumber, TASK_STATE_LABELS, type TaskState } from "@shared/chat/chatTask";
 
 /** 通知に添える状態（人の番になったもの） */
-const NOTE_STATES: ReadonlySet<TaskState> = new Set(["review_waiting", "confirming"]);
+const NOTE_STATES: ReadonlySet<TaskState> = new Set(["impl_review_waiting", "impl_review_checking", "impl_review_fixed"]);
 
 interface Moved {
   projectId: number;
@@ -25,7 +25,7 @@ export function createTurnNotes(stateOf: (projectId: number, number: number) => 
       if (moves.size > 0) byChat.set(chatId, moves);
       else byChat.delete(chatId);
     },
-    /** 作業が終わった: 添える行（「タスク 0095 はレビュー待ちです」。複数なら改行で。なければ null）。読んだら忘れる */
+    /** 作業が終わった: 添える行（「タスク 0095 は実装後レビュー待ちです」。複数なら改行で。なければ null）。読んだら忘れる */
     noteOf(chatId: number): string | null {
       const moves = byChat.get(chatId);
       byChat.delete(chatId);

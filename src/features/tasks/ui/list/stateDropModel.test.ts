@@ -14,42 +14,38 @@ const drops = (state: TaskState, steps_total = 1) =>
     }),
   );
 
-test("stateDropOf: 検討中からは実行待ち（ステップの確定）と取消だけ。ほかは流れを飛ばすので落とせない", () => {
-  assert.deepEqual(drops("considering"), {
-    considering: "self",
-    ready: "ok:confirm",
-    running: "blocked",
-    review_waiting: "blocked",
-    reviewing: "blocked",
-    confirming: "blocked",
-    review_fixing: "blocked",
-    done: "blocked",
-    cancelled: "ok:cancel",
-  });
-});
-
-test("stateDropOf: ステップがなければ実行待ちへは落とせず、状態のメニューと同じ理由を出す", () => {
-  assert.deepEqual(stateDropOf(makeTaskSummary(1, { state: "considering", steps_total: 0 }), "ready"), { kind: "blocked", reason: NEED_STEPS });
-});
-
-test("stateDropOf: レビュー待ちからは完了（確かめる）・検討中へ戻す・取消へも落とせる", () => {
-  assert.deepEqual(drops("review_waiting"), {
-    considering: "ok:move",
-    ready: "blocked",
-    running: "blocked",
-    review_waiting: "self",
-    reviewing: "ok:move",
-    confirming: "blocked",
-    review_fixing: "blocked",
+test("stateDropOf: 仕様作成からは、AI の番（青）のほかへ落とせる。実装待ちへはステップの確定、取消は理由を聞く", () => {
+  assert.deepEqual(drops("spec_writing"), {
+    spec_writing: "self",
+    spec_reviewing: "blocked",
+    spec_review_checking: "ok:move",
+    spec_review_fixing: "blocked",
+    spec_review_fixed: "ok:move",
+    impl_waiting: "ok:confirm",
+    impl_step_writing: "blocked",
+    implementing: "blocked",
+    impl_review_waiting: "ok:move",
+    impl_reviewing: "blocked",
+    impl_review_checking: "ok:move",
+    impl_review_fix_step_writing: "blocked",
+    impl_review_fixing: "blocked",
+    impl_review_fixed: "ok:move",
     done: "ok:done",
     cancelled: "ok:cancel",
   });
 });
 
-test("stateDropOf: 完了からは確認待ちと検討中だけ、取消からは検討中だけ", () => {
-  const ok = (state: TaskState) => Object.entries(drops(state)).flatMap(([to, v]) => (v.startsWith("ok") ? [to] : []));
-  assert.deepEqual(ok("done"), ["considering", "confirming"]);
-  assert.deepEqual(ok("cancelled"), ["considering"]);
+test("stateDropOf: ステップがなければ仕様作成から実装待ちへは落とせず、状態のメニューと同じ理由を出す", () => {
+  assert.deepEqual(stateDropOf(makeTaskSummary(1, { state: "spec_writing", steps_total: 0 }), "impl_waiting"), { kind: "blocked", reason: NEED_STEPS });
+});
+
+test("stateDropOf: AI の番（青）の見出しは、どこから運んでも薄くするだけ（理由の文は出さない）。完了・取消からも人の番へは戻せる", () => {
+  const blocked = (state: TaskState) => Object.entries(drops(state)).flatMap(([to, v]) => (v === "blocked" ? [to] : []));
+  const ai = ["spec_reviewing", "spec_review_fixing", "impl_step_writing", "implementing", "impl_reviewing", "impl_review_fix_step_writing", "impl_review_fixing"];
+  assert.deepEqual(blocked("implementing"), ai.filter((s) => s !== "implementing"));
+  assert.deepEqual(blocked("done"), ai);
+  assert.deepEqual(blocked("cancelled"), ai);
+  assert.equal(drops("cancelled").spec_writing, "ok:move");
 });
 
 test("draggedTaskOf: この一覧のプロジェクトの、一覧にある番号だけを返す", () => {
@@ -61,13 +57,13 @@ test("draggedTaskOf: この一覧のプロジェクトの、一覧にある番�
 });
 
 test("stateGroupsFor: 運んでいる間だけ、空の状態も流れの順に出す（中のタスクはそのまま）", () => {
-  const running = { state: "running" as const, tasks: [makeTaskSummary(2, { state: "running" })] };
-  assert.deepEqual(stateGroupsFor([running], false), [running]);
-  const shown = stateGroupsFor([running], true);
+  const implementing = { state: "implementing" as const, tasks: [makeTaskSummary(2, { state: "implementing" })] };
+  assert.deepEqual(stateGroupsFor([implementing], false), [implementing]);
+  const shown = stateGroupsFor([implementing], true);
   assert.deepEqual(
     shown.map((g) => g.state),
     [...TASK_STATES],
   );
-  assert.equal(shown.find((g) => g.state === "running"), running);
+  assert.equal(shown.find((g) => g.state === "implementing"), implementing);
   assert.equal(shown.find((g) => g.state === "done")?.tasks.length, 0);
 });

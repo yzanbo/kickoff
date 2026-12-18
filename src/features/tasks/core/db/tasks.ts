@@ -36,8 +36,6 @@ export interface NewTaskRow {
   steps_confirmed_at?: string | null;
   /** 省けば 1 回目 */
   round?: number;
-  /** 修正後の再レビューが必要か（省けば false） */
-  needs_re_review?: boolean;
   /** 実装した作業場所の種類・ワークツリーパス（未記録は null） */
   impl_workplace_kind?: TaskWorkplaceKind | null;
   impl_worktree_path?: string | null;
@@ -60,7 +58,7 @@ export function createTaskStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
   const selectNext = db.prepare("SELECT next_number FROM task_numbers WHERE project_id = ?");
   // 次の番号は進めるだけ（小さい番号で書いても戻さない。使った番号を使い直さないため）
   const raiseNext = db.prepare("INSERT INTO task_numbers (project_id, next_number) VALUES (?, ?) ON CONFLICT (project_id) DO UPDATE SET next_number = MAX(next_number, excluded.next_number)");
-  // 数えるのはいまの回だけ（前の回のステップは残すが、進み・実行待ちにできるかには入れない）
+  // 数えるのはいまの回だけ（前の回のステップは残すが、進み・確定して実装待ちにできるかには入れない）
   const COUNTS = "SELECT s.task_id, s.kind, COUNT(*) AS total, COUNT(s.checked_at) AS checked FROM task_steps s JOIN tasks t ON t.id = s.task_id AND s.round = t.round";
   const selectCounts = db.prepare(`${COUNTS} WHERE t.project_id = ? GROUP BY s.task_id, s.kind`);
   const selectCountOf = db.prepare(`${COUNTS} WHERE t.id = ? GROUP BY s.task_id, s.kind`);
@@ -93,7 +91,7 @@ export function createTaskStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
     },
     update: (
       id: number,
-      patch: Partial<Pick<TaskRow, "folder" | "state" | "cancel_reason" | "steps_confirmed_at" | "round" | "needs_re_review" | "impl_workplace_kind" | "impl_worktree_path" | "state_changed_at">>,
+      patch: Partial<Pick<TaskRow, "folder" | "state" | "cancel_reason" | "steps_confirmed_at" | "round" | "impl_workplace_kind" | "impl_worktree_path" | "state_changed_at">>,
     ): TaskRow => tasks.update(id, patch),
     remove: (id: number): boolean => tasks.remove(id),
     /** タスクごとの、いまの回のリストごとのステップの数（ステップのないタスクは入らない） */
@@ -106,7 +104,7 @@ export function createTaskStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
     stepCountOf(taskId: number): RoundCounts {
       return Object.fromEntries((selectCountOf.all(taskId) as CountRow[]).map((r) => [r.kind, { total: r.total, checked: r.checked }]));
     },
-    /** 1 つのタスクの、いまの回の実行のリストのステップの数（0 なら実行待ちにできない。人が移すときと AI が確かめを出すときで同じ） */
+    /** 1 つのタスクの、いまの回の実行のリストのステップの数（0 なら確定して実装待ちにできない。人が移すときと AI が確かめを出すときで同じ） */
     runStepCount(taskId: number): number {
       return (selectCountOf.all(taskId) as CountRow[]).find((r) => r.kind === "run")?.total ?? 0;
     },
