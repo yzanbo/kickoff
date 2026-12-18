@@ -1,11 +1,13 @@
 // 頼むボタンの依頼の印（送信待ちの行の QueuedMessage.gate。タスク・依頼の番号・頼んだときの状態）と、送る直前の照らし合わせ（chat の ChatQueueGate）。
 // 送る直前に、印の番号がタスクのいまの番号と同じで、状態が頼んだときのままかを確かめ、合わなければ chat が送信待ちから外して知らせを残す
-// （保留しない: 番号は戻らないので、待っても送れる時が来ず、送信待ちの後ろまで止まるため）。実装後レビューの依頼は reviewCheck.ts も通し、送るときに回を始める。
+// （保留しない: 番号は戻らないので、待っても送れる時が来ず、送信待ちの後ろまで止まるため）。実装後レビューの依頼は reviewCheck.ts も通す。
+// レビュー中（仕様・実装後）の依頼は、送るとき（onStart）に回を始める。
 // 人が送信待ちから消した依頼は、いまの依頼のときだけ作業を頼まれたチャットを空にする（workerEdits.ts の releaseRequest）
 import { formatTaskNumber, TASK_STATES, type TaskState } from "@shared/chat/chatTask";
 import type { Chat, QueuedMessage, QueueGateMeta } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import { droppedRequestNotice, STALE_REQUEST_REASON, staleRequestNotice } from "@shared/tasks/requests";
+import { reviewingSideOf } from "@shared/tasks/reviews";
 import { workplaceOfChat } from "@shared/tasks/workplace";
 import { Conflict } from "@/foundation/core/errors";
 import type { ChatQueueGate, QueueGateCheck } from "@/features/chat/core/index";
@@ -81,9 +83,10 @@ export function createTaskRequestGates(d: TaskRequestGateDeps): ChatQueueGate[] 
     async onStart(chat, item) {
       const verdict = await verify(chat, item);
       if (!verdict.ok) throw new Conflict(verdict.reason);
-      // 状態は頼んだときに移してあるので移さない。AI が実際に実装後レビューを始めるのはここなので、ここで回を始める
-      // （中断中の回は見ていたものを比べ、進行中なら比べずに続ける）
-      if (verdict.mark.state === "impl_reviewing") await d.edits.reviews.begin(verdict.project, verdict.mark.task_number, "impl", workplaceOfChat(chat));
+      // 状態は頼んだときに移してあるので移さない。AI が実際にレビューを始めるのはここなので、ここでその側の回を始める
+      // （押したときでなく送るときに比べるのは、送信待ちのあいだに直した分も見るため。中断中の回は見ていたものを比べ、進行中なら比べずに続ける）
+      const side = reviewingSideOf(verdict.mark.state);
+      if (side !== null) await d.edits.reviews.begin(verdict.project, verdict.mark.task_number, side, workplaceOfChat(chat));
     },
     onRemoved(item) {
       const mark = requestMarkOf(item);

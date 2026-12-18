@@ -97,7 +97,7 @@ export function createTaskStart(d: TaskStartDeps) {
    * いまの番号にし、レビューの回を始める。状態は読み直す（ワークツリーを作っている間に変わって、そのボタンがもうなければ何もしない。送信待ちに入れた依頼は、
    * いまの番号にならないので送る直前に外れる）。直すボタンはチャットを始める前に移してあるので、作業場所と作業を頼まれたチャットだけを決める
    * （作るまで分からないため。知らせは始めたあとにまとめて出す）。
-   * 回は送信待ちに入らずに AI が始めるときだけここで始める（送信待ちに入ったら、実装後レビューは依頼の印の onStart、仕様レビューは AI の最初の書き込みで）
+   * 回は送信待ちに入らずに AI が始めるときだけここで始める（送信待ちに入ったら、送るときに依頼の印の onStart で始める）
    */
   const afterLink = async (project: Project, number: number, kind: TaskPromptKind, moved: boolean, workplace: TaskWorkplace, queued: boolean, chatId: number, request: number): Promise<void> => {
     const implWorkplace = recordsImplWorkplace(kind) ? workplace : null;
@@ -208,7 +208,7 @@ export function createTaskStart(d: TaskStartDeps) {
      * いまあるチャットに、直すボタンと実装後レビューのほかの頼むボタン（仕様レビュー開始・再レビュー・実行する・［続ける］）で頼む（kind = 押したボタンの頼み方。
      * いまの状態にそのボタンがなければ 409、直すボタンと実装後レビューは fix-chat・review-chat で頼むので 400）。ロックを確かめ、ボタンの移す先へ移し、
      * 頼んだチャットを作業を頼まれたチャットにしてから送る（作業中なら送信待ちへ）。送れなければ、移す前の状態と作業を頼まれたチャットへ戻す。
-     * 回は AI が始めたとき（最初の書き込み）に始まる
+     * 仕様レビューの回は、送るときに依頼の印の onStart で始まる
      */
     async startInChat(project: Project, number: number, body: StartTaskChatBody): Promise<StartTaskChatResult> {
       const task = d.service.require(project, number);

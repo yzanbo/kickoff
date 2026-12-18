@@ -1,6 +1,6 @@
 // API のテスト: 頼むボタンごとの移し方（@shared/tasks/startButtons の表をコアも読む）。仕様側の［仕様レビュー開始］・［仕様修正開始］・
-// 仕様レビュー修正済みの［再レビュー］と［実行する］（本文の kind で分かれる）・送信待ちに入った仕様レビューの回は AI の最初の書き込みで始まること・
-// 実装の作業場所を記録するボタン。共通の準備は testing/testServer.ts
+// 仕様レビュー修正済みの［再レビュー］と［実行する］（本文の kind で分かれる）・仕様レビューの回は送られたとき（onStart）に始まること
+// （送信待ちのあいだは始めず、中断した回は送るときに比べる）・実装の作業場所を記録するボタン。共通の準備は testing/testServer.ts
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -78,7 +78,7 @@ test("仕様レビュー修正済みの 2 つのボタンは本文の kind で�
   assert.match(errorOf(await newChat({ text: "続けて", kind: "continue" })), /実装ステップ作成のタスクには「続ける」で頼めません/);
 });
 
-test("送信待ち（信頼待ち）に入った［仕様レビュー開始］も押したときに仕様レビュー中へ移し、回は AI の最初のレビューの書き込みで始まる", async () => {
+test("送信待ち（信頼待ち）に入った［仕様レビュー開始］も押したときに仕様レビュー中へ移し、回は信頼して送られたとき（onStart）に始まる", async () => {
   const t = setupButtons(["tasks", "queue", "projectTrust"]);
   const { api, call, provider, project, projectId, create, detail, newChat } = t;
   fs.writeFileSync(path.join(project.repo_path, ".mcp.json"), JSON.stringify({ mcpServers: { db: { command: "node", args: ["db.mjs"] } } }));
@@ -89,14 +89,50 @@ test("送信待ち（信頼待ち）に入った［仕様レビュー開始］�
   assert.deepEqual([queued.body.detail.task.state, queued.body.detail.task.review_started], ["spec_reviewing", false]);
   assert.equal((await liveOf(t, queued.body.chat.id)).queue.waiting, "trust");
 
-  // 信頼すると送られる。AI がまだ何も書いていなければ、回は始まらない
+  // 信頼すると送られ、AI が実際に始めたとき（onStart）に回が始まる（AI がまだ何も書いていなくても）。そのあとの観点はその回に書く
   await api("PUT /api/projects/:projectId/trust", { params: { projectId }, body: { trust: "trusted", mcps: [{ file: ".mcp.json", name: "db" }] } });
   await until(() => provider.prompts.at(-1) === "仕様を見て");
   await untilIdle({ call }, queued.body.chat.id);
-  assert.deepEqual([(await detail()).task.state, (await detail()).task.review_started], ["spec_reviewing", false]);
+  const sent = await detail();
+  assert.deepEqual([sent.task.state, sent.task.review_started, sent.reviews.map((r) => [r.side, r.review_number, r.status])], ["spec_reviewing", true, [["spec", 1, "in_progress"]]]);
   await tools.call("edit_task", { kind: "write_viewpoints", number: 1, viewpoints: [{ text: "用語" }] });
-  const d = await detail();
-  assert.deepEqual([d.task.review_started, d.reviews.map((r) => [r.side, r.review_number, r.status])], [true, [["spec", 1, "in_progress"]]]);
+  assert.deepEqual((await detail()).reviews.map((r) => [r.side, r.review_number, r.status]), [["spec", 1, "in_progress"]]);
+});
+
+test("いまあるチャットで頼んだ［仕様レビュー開始］は、送信待ちのあいだは回を始めず、送られたときに始める（中断した回はそのときに比べる）。仕様レビュー中の［続ける］は進行中の回の続き", async () => {
+  const t = setupButtons(["tasks", "queue"]);
+  const { api, call, provider, store, project, projectId, create, detail, patch, newChat, startChat } = t;
+  await create();
+  const taskMd = path.join(t.noteFake.defaultDir, project.name, "タスク", "0001_ボタン", "ボタン.md");
+  const rounds = async () => (await detail()).reviews.map((r) => `${r.side} ${r.review_number} ${r.status}`);
+  // 1 回目の仕様レビュー（すぐ送ったので、そのとき回が始まる）を、中断して仕様作成へ戻す
+  const first = await newChat({ text: "仕様を見て", kind: "spec_review" });
+  await untilIdle({ call }, first.body.chat.id);
+  assert.equal((await patch({ state: "spec_writing", via: "undo" })).status, 200);
+  assert.deepEqual(await rounds(), ["spec 1 interrupted"]);
+
+  // 作業中のチャットに頼むと送信待ちに入る。状態は押したときに移すが、回はまだ始めない
+  const target = store.chats.create({ project_id: projectId, provider: "claude", title: "頼む先", status: "completed" });
+  const release = provider.hold();
+  assert.equal((await api("POST /api/chats/:chatId/messages", { params: { chatId: target.id }, body: { text: "先の作業" } })).status, 200);
+  await until(() => provider.prompts.at(-1) === "先の作業");
+  const asked = await startChat({ chat_id: target.id, text: "もう一度見て", kind: "spec_review" });
+  assert.deepEqual([asked.body.result, asked.body.detail.task.state, asked.body.detail.task.review_started], ["queued", "spec_reviewing", false]);
+  assert.deepEqual(await rounds(), ["spec 1 interrupted"]);
+  // 送信待ちのあいだに直した .md も、送られたときに比べる（変わっていれば、中断した回を閉じて新しい回）
+  fs.appendFileSync(taskMd, "\n直した\n");
+  release();
+  await until(() => provider.prompts.at(-1) === "もう一度見て");
+  await untilIdle({ call }, target.id);
+  assert.deepEqual([(await detail()).task.review_started, await rounds()], [true, ["spec 1 closed", "spec 2 in_progress"]]);
+
+  // 仕様レビュー中の［続ける］は、送られたときも進行中の回を比べずに続ける（新しい回にしない）
+  fs.appendFileSync(taskMd, "\nさらに直した\n");
+  const cont = await startChat({ chat_id: target.id, text: "続けて", kind: "spec_review" });
+  assert.deepEqual([cont.status, cont.body.result], [200, "sent"]);
+  await until(() => provider.prompts.at(-1) === "続けて");
+  await untilIdle({ call }, target.id);
+  assert.deepEqual(await rounds(), ["spec 1 closed", "spec 2 in_progress"]);
 });
 
 test("実装後レビュー修正中の［続ける］は移さず、頼んだチャットの作業場所を実装の作業場所に記録する", async () => {
