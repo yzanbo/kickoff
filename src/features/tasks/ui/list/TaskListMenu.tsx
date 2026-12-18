@@ -24,7 +24,7 @@ function TaskItems({ s, task }: { s: TaskListState; task: TaskSummary }) {
       </MenuItem>,
       <MenuSub key="state" label="状態を移す" menuLabel="状態を移す">
         {stateActionsOf(task).map((action) => (
-          <MenuItem key={action.to} disabled={action.disabled !== null} title={action.disabled ?? undefined} onSelect={() => void moveTaskState(projectId, task, action)}>
+          <MenuItem key={action.to} disabled={action.disabled !== null} title={action.disabled ?? undefined} onSelect={() => void moveTaskState(projectId, task, action, "menu")}>
             {action.label}
           </MenuItem>
         ))}

@@ -24,7 +24,7 @@ export function useStateDrop(s: TaskListState) {
     (drag, to: TaskState) => {
       const task = draggedTaskOf(tasks, projectId, drag);
       const v = task && stateDropOf(task, to);
-      if (task && v?.kind === "ok") void moveTaskState(projectId, task, v.action);
+      if (task && v?.kind === "ok") void moveTaskState(projectId, task, v.action, "drag");
     },
     {
       accepts: (drag, to) => {

@@ -43,7 +43,7 @@ export function TaskNotices({ projectId, task }: { projectId: number; task: Task
       {moveOn && (
         <Notice look="boxed" className="task-notice task-notice-done" role="status">
           <span>{finishedFix ? "選んだレビュー指摘の対応が全部済みました。実装後レビュー修正済みにしますか？" : "実装ステップが全部チェック済みです。実装後レビュー待ちにしますか？"}</span>
-          <button type="button" className="btn btn-primary" data-size="sm" onClick={() => void moveTaskState(projectId, task, moveOn)}>
+          <button type="button" className="btn btn-primary" data-size="sm" onClick={() => void moveTaskState(projectId, task, moveOn, "notice")}>
             {moveOn.label}
           </button>
         </Notice>

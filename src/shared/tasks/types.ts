@@ -314,9 +314,19 @@ export const TASK_SEARCH_MAX = 200;
 /** タスクを作る（name か、タスク候補 from_candidate のどちらか） */
 export type NewTaskBody = { name: string; from_candidate?: never } | { from_candidate: string; name?: never };
 
-/** タスクを変える（書いた項目だけ。state はどの状態へも移せる。取消には cancel_reason（省ける）、実装後レビュー修正中へ移すときは直す指摘を fix_finding_ids で選べる） */
+/**
+ * 人が状態を移す道（移し方。状態を移す PATCH の via）: menu = 状態のメニュー・drag = 一覧のドラッグ・notice = 1 件の画面の知らせのボタン・
+ * undo = 元に戻すボタン（［完了にしない］・レビューを中断して戻すなど）・start = 頼むボタン（いまあるチャットへの［実行する］［続ける］。
+ * 新しいチャット・レビュー・指摘の修正で頼むルートも start として扱う）。コアはこれで、AI の番（青）の状態へ入れるかを決める
+ */
+export const TASK_MOVE_VIAS = ["menu", "drag", "notice", "undo", "start"] as const;
+export type TaskMoveVia = (typeof TASK_MOVE_VIAS)[number];
+
+/** タスクを変える（書いた項目だけ。state はどの状態へも移せ、移し方 via が要る。取消には cancel_reason（省ける）、実装後レビュー修正中へ移すときは直す指摘を fix_finding_ids で選べる） */
 export interface TaskPatch {
   state?: TaskState;
+  /** 状態を移す道（state を書くときは要る。省けば 400。state がなければ読まない） */
+  via?: TaskMoveVia;
   cancel_reason?: string;
   name?: string;
   /** 完了・取消にしたあと、つないだチャットもアーカイブする（作業中のものは除く。ほかの移り方では何もしない） */

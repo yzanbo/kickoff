@@ -124,7 +124,7 @@ test("startInChat: moveChatWorkplace 後にチャット詳細を再取得して�
   assert.deepEqual(calls[1], {
     method: "PATCH",
     url: "/api/projects/1/tasks/12",
-    body: { state: "implementing", impl_workplace: { kind: "worktree", worktree_path: "/repo-wt-new" } },
+    body: { state: "implementing", via: "start", impl_workplace: { kind: "worktree", worktree_path: "/repo-wt-new" } },
   });
   assert.equal(calls[2]?.url, "/api/chats/15/messages");
   assert.deepEqual(applied, ["implementing"]);

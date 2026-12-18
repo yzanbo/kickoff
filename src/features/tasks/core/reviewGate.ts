@@ -94,7 +94,8 @@ export function createTaskReviewGate(d: ReviewGateDeps) {
       const verdict = await verifyItem(chat, item);
       if (!verdict.ok) throw new Conflict(verdict.reason);
       if (verdict.task.state !== "impl_reviewing") {
-        await d.edits.setState(verdict.project, verdict.task.number, "impl_reviewing", "user", { workplace: verdict.workplace });
+        // 送信待ちに入れた［実装後レビューを頼む］の続き（頼むボタンの移し方）
+        await d.edits.setState(verdict.project, verdict.task.number, "impl_reviewing", "user", { via: "start", workplace: verdict.workplace });
       } else {
         await d.edits.recordReviewWorkplace(verdict.project, verdict.task.number, verdict.workplace);
       }

@@ -1,6 +1,7 @@
 // タスクのルート（取り決めは @shared/tasks/contract.ts）。変える操作は、変えたあとの 1 件の画面か候補を返す
 import { z } from "zod";
 import { taskContract } from "@shared/tasks/contract";
+import { moveBlockReason } from "@shared/tasks/flow";
 import type { Project } from "@shared/projects/types";
 import { TASK_SEARCH_MAX } from "@shared/tasks/types";
 import { isTaskPromptKind, type TaskPromptKind } from "@shared/tasks/prompts";
@@ -83,9 +84,17 @@ export function taskRoutes(d: {
     "PATCH /api/projects/:projectId/tasks/:number": {
       body: taskPatchSchema,
       run: async ({ projectId, number, body }) => {
+        // 移し方で青へ入れるかを決めるので、省いた呼び出しをどれかの移し方とみなさずに断る。入れない移し方も、名前を変える前に断る
+        // （半分だけ変えないため。setState も同じ決まりで断る）
+        if (body.state !== undefined) {
+          if (body.via === undefined) throw new Invalid("状態を移すときは、移し方（via）を書いてください");
+          const blocked = moveBlockReason(body.state, body.via);
+          if (blocked !== null) throw new Invalid(blocked);
+        }
         if (body.name !== undefined) await structure.rename(projectId, number, body.name, "user");
         if (body.state !== undefined) {
           await edits.setState(projectId, number, body.state, "user", {
+            via: body.via,
             reason: body.cancel_reason,
             fixFindingIds: body.fix_finding_ids,
             workplace: body.review_workplace,

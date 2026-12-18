@@ -2,7 +2,7 @@
 import { taskTitle } from "@shared/chat/chatTask";
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
 import { candidateNotePath, taskFolderPath } from "@shared/tasks/names";
-import { PROPOSAL_KIND_LABELS, TASK_NAME_MAX, TASK_TEXT_MAX, type CandidateItem, type CandidateState, type TaskDetail, type TaskSummary } from "@shared/tasks/types";
+import { PROPOSAL_KIND_LABELS, TASK_NAME_MAX, TASK_TEXT_MAX, type CandidateItem, type CandidateState, type TaskDetail, type TaskMoveVia, type TaskSummary } from "@shared/tasks/types";
 import { confirm, prompt, reportFailure, type AskCheck } from "@/foundation/ui/kit/ask";
 import { worktreeLabel } from "@/foundation/ui/workplace/WorktreePicker";
 import { worktreesStore } from "@/foundation/ui/workplace/worktreesStore";
@@ -97,10 +97,11 @@ export async function trashCandidateItem(projectId: number, item: CandidateItem)
 
 /**
  * 状態を移す（仕様作成から実装待ちは確かめてから確定の API、完了は確かめ、取消は理由を聞く（省ける）、ほかはそのまま移す。どれもやめたら移さない）。変えたあとの 1 件を返す。
- * 状態のメニュー・一覧の行を状態の小見出しへ落としたときで同じ。確かめのボタンの文は AI の確かめのカードと同じ（PROPOSAL_KIND_LABELS）。
+ * 状態のメニュー・一覧の行を状態の小見出しへ落としたとき・1 件の画面の知らせのボタンで同じ（via に移し方を書き、コアが青へ入れるかを決める）。
+ * 確かめのボタンの文は AI の確かめのカードと同じ（PROPOSAL_KIND_LABELS）。
  * 完了・取消のダイアログには「つないだチャットもアーカイブする」と、残っているワークツリーごとの「続けて消す」を添える（どれもはじめは外れている）
  */
-export async function moveTaskState(projectId: number, task: TaskSummary, action: StateAction): Promise<TaskDetail | null> {
+export async function moveTaskState(projectId: number, task: TaskSummary, action: StateAction, via: TaskMoveVia): Promise<TaskDetail | null> {
   const params = { projectId, number: task.number };
   if (action.disabled !== null) return null;
   if (action.kind === "confirm" && !(await confirm({ ...readyConfirmOf(task), confirmLabel: PROPOSAL_KIND_LABELS.confirm_steps }))) return null;
@@ -127,7 +128,7 @@ export async function moveTaskState(projectId: number, task: TaskSummary, action
     detail =
       action.kind === "confirm"
         ? await tasksApi("POST /api/projects/:projectId/tasks/:number/confirm", { params })
-        : await tasksApi("PATCH /api/projects/:projectId/tasks/:number", { params, body: { state: action.to, cancel_reason, ...(picks.archive ? { archive_chats: true } : {}) } });
+        : await tasksApi("PATCH /api/projects/:projectId/tasks/:number", { params, body: { state: action.to, via, cancel_reason, ...(picks.archive ? { archive_chats: true } : {}) } });
     putTaskDetail(projectId, detail);
   } catch (e) {
     return report("状態を変えられませんでした", e);

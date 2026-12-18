@@ -35,7 +35,7 @@ test("全プロジェクトのタスク: 名前の変更・状態の移動はそ
   await create(project.id, "消すもの");
   const renamed = await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId: project.id, number: 1 }, body: { name: "新しい名前" } });
   assert.equal(renamed.status, 200);
-  const cancelled = await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId: project.id, number: 1 }, body: { state: "cancelled", cancel_reason: "やめた" } });
+  const cancelled = await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId: project.id, number: 1 }, body: { state: "cancelled", via: "menu", cancel_reason: "やめた" } });
   assert.equal(cancelled.status, 200);
   assert.equal((await api("DELETE /api/projects/:projectId/tasks/:number", { params: { projectId: project.id, number: 2 } })).status, 204);
   assert.deepEqual(await index(), [{ project_id: project.id, number: 1, name: "新しい名前", state: "cancelled" }]);

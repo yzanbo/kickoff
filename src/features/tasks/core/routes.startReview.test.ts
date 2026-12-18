@@ -17,7 +17,7 @@ function setupReview() {
     await t.api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number } });
   };
   const newChat = (number: number, body: NewTaskChatBody) => t.api("POST /api/projects/:projectId/tasks/:number/new-chat", { params: { projectId, number }, body });
-  const toReviewWaiting = (number: number) => t.api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number }, body: { state: "impl_review_waiting" } });
+  const toReviewWaiting = (number: number) => t.api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number }, body: { state: "impl_review_waiting", via: "menu" } });
   const stateOf = async (number: number) => (await t.api("GET /api/projects/:projectId/tasks/:number", { params: { projectId, number } })).body.task.state;
   const chatCount = async () => (await t.api("GET /api/chats", {})).body.length as number;
   /** ワークツリーで実装して実装後レビュー待ちにしたタスク */
@@ -71,7 +71,7 @@ test("新しいチャットのレビュー: 本体で実装したタスクは、
   const { api, project, projectId, create, confirm, newChat, toReviewWaiting } = setupReview();
   const number = await create("本体実装");
   await confirm(number);
-  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number }, body: { state: "implementing", impl_workplace: { kind: "main", worktree_path: null } } });
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number }, body: { state: "implementing", via: "start", impl_workplace: { kind: "main", worktree_path: null } } });
   await toReviewWaiting(number);
 
   // 一覧（git worktree list）に出る本体のパスで指す（一時フォルダの /var は /private/var の別名）

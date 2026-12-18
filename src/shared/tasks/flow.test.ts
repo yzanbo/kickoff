@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { TASK_STATES, type TaskState } from "@shared/chat/chatTask";
-import { AI_TURN_ENTRY_NOTE, canAskReview, handMoveBlockReason, nextStateOf, proposalApplies, RESTORE_STATE, startMoveOf, stepProgress, stepsConfirmed } from "./flow";
+import { isAiTurnState, TASK_STATES, type TaskState } from "@shared/chat/chatTask";
+import { AI_TURN_ENTRY_NOTE, canAskReview, handMoveBlockReason, moveBlockReason, nextStateOf, proposalApplies, RESTORE_STATE, startMoveOf, stepProgress, stepsConfirmed } from "./flow";
+import { TASK_MOVE_VIAS } from "./types";
 
 test("人がメニュー・ドラッグで入れないのは AI の番（青）の 7 つだけ。完了・取消を含め、ほかはどこへでも入れる", () => {
   const blocked = TASK_STATES.filter((to) => handMoveBlockReason(to) !== null);
@@ -9,6 +10,14 @@ test("人がメニュー・ドラッグで入れないのは AI の番（青）�
   assert.equal(handMoveBlockReason("implementing"), AI_TURN_ENTRY_NOTE);
   assert.equal(handMoveBlockReason("done"), null);
   assert.equal(handMoveBlockReason("cancelled"), null);
+});
+
+test("移し方: メニュー・ドラッグだけが青へ入れない（同じ理由の文）。知らせ・元に戻す・頼むボタンは青へも入れ、青でない状態へはどの移し方でも入れる", () => {
+  const blocking = TASK_MOVE_VIAS.filter((via) => TASK_STATES.some((to) => moveBlockReason(to, via) !== null));
+  assert.deepEqual(blocking, ["menu", "drag"]);
+  for (const via of TASK_MOVE_VIAS) {
+    for (const to of TASK_STATES) assert.equal(moveBlockReason(to, via), blocking.includes(via) && isAiTurnState(to) ? AI_TURN_ENTRY_NOTE : null, `${via}→${to}`);
+  }
 });
 
 test("次へ（AI が作業を終えたときの移り先）は AI の番の状態だけにあり、どれも流れの先の状態", () => {

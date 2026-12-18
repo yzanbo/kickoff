@@ -56,8 +56,8 @@ export const taskContract = {
   /** タスクを作る（次の番号でフォルダを作り仕様作成に。タスク候補からなら .md をフォルダへ移す。同じ名前のフォルダがあれば 409） */
   "POST /api/projects/:projectId/tasks": route<NewTaskBody, TaskDetail>({ status: 201 }),
   /**
-   * 状態・取消の理由・名前（フォルダの名前）を変える（状態はどこからどこへも移せる。移しても修正対象の印・ステップの確定・レビューの記録は消さない。
-   * 取消の理由は省ける。完了・取消なら archive_chats でつないだチャットもアーカイブする）
+   * 状態・取消の理由・名前（フォルダの名前）を変える（状態はどこからどこへも移せ、移し方 via が要る（省けば 400。menu・drag で AI の番へは 400）。
+   * 移しても修正対象の印・ステップの確定・レビューの記録は消さない。取消の理由は省ける。完了・取消なら archive_chats でつないだチャットもアーカイブする）
    */
   "PATCH /api/projects/:projectId/tasks/:number": route<TaskPatch, TaskDetail>(),
   /** タスクを消す（フォルダを Kickoff のゴミ箱へ入れ、管理の情報を消す。つないだチャットは消さない。番号は使い直さない） */

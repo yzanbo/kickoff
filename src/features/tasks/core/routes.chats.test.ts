@@ -7,7 +7,7 @@ import { test } from "vitest";
 import type { TaskState } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import type { BusEvent } from "@shared/foundation/contract";
-import type { TaskDetail, TaskEventDetail } from "@shared/tasks/types";
+import type { TaskDetail, TaskEventDetail, TaskMoveVia } from "@shared/tasks/types";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { errorOf, setup } from "@/app/core/testing/testServer";
 
@@ -144,7 +144,7 @@ test("タスクのフォルダの中のノートのチャットはファイル�
   assert.equal(renamed?.name, "仕様書");
   assert.equal(renamed?.link, "file");
   assert.equal(published(child.id).at(-1), `${n}:inherited`);
-  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "cancelled", cancel_reason: "要らない" } });
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "cancelled", via: "menu", cancel_reason: "要らない" } });
   assert.equal(((await api("GET /api/chats/:chatId", { params: { chatId: child.id } })).body.chat as Chat).task?.state, "cancelled");
   // 知らせに添えたタスクも、変えたあとの名前と状態
   const sent = events.flatMap((e) => (e.type === "chat" && e.chat.id === child.id ? [e.chat.task] : [])).at(-1);
@@ -208,7 +208,7 @@ test("確かめ「つなぎ替える」を押すとつなぎ替わり、取消�
   // 実装中にしてから取消の確かめを押す（子チャットは親と一緒にしまう）
   await api("POST /api/projects/:projectId/tasks/:number/steps", { params: { projectId, number: b }, body: { text: "やる" } });
   await api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number: b } });
-  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: b }, body: { state: "implementing" } });
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: b }, body: { state: "implementing", via: "start" } });
   assert.equal((await accept(propose(b, "cancel", { reason: "やめた" }), { archive_chats: true })).status, 200);
   const chats = (await detail(b)).chats;
   assert.deepEqual(chats.map((x) => [x.id, x.archived_at !== null]).sort(), [[c.id, true], [child.id, true]].sort());
@@ -239,19 +239,19 @@ test("人が完了・取消にするとき archive_chats を付けると、つ�
   const c = chat({ title: "続き" });
   const child = chat({ title: "子", parent_chat_id: c.id });
   await link(n, c.id);
-  const patch = (body: { state: TaskState; cancel_reason?: string; archive_chats?: boolean }) =>
+  const patch = (body: { state: TaskState; via: TaskMoveVia; cancel_reason?: string; archive_chats?: boolean }) =>
     api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body });
   const archived = async () => (await detail(n)).chats.map((x) => [x.id, x.archived_at !== null]).sort();
 
   await api("POST /api/projects/:projectId/tasks/:number/steps", { params: { projectId, number: n }, body: { text: "やる" } });
   await api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number: n } });
-  assert.equal((await patch({ state: "implementing", archive_chats: true })).status, 200);
-  assert.equal((await patch({ state: "impl_review_waiting" })).status, 200);
-  assert.equal((await patch({ state: "done" })).status, 200);
+  assert.equal((await patch({ state: "implementing", via: "start", archive_chats: true })).status, 200);
+  assert.equal((await patch({ state: "impl_review_waiting", via: "menu" })).status, 200);
+  assert.equal((await patch({ state: "done", via: "menu" })).status, 200);
   assert.deepEqual(await archived(), [[c.id, false], [child.id, false]].sort());
 
   // 完了から実装後レビュー確認へ戻して取消にする（子チャットは親と一緒にしまう）
-  assert.equal((await patch({ state: "impl_review_checking" })).status, 200);
-  assert.equal((await patch({ state: "cancelled", cancel_reason: "やめた", archive_chats: true })).status, 200);
+  assert.equal((await patch({ state: "impl_review_checking", via: "menu" })).status, 200);
+  assert.equal((await patch({ state: "cancelled", via: "menu", cancel_reason: "やめた", archive_chats: true })).status, 200);
   assert.deepEqual(await archived(), [[c.id, true], [child.id, true]].sort());
 });

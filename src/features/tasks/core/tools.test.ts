@@ -35,7 +35,7 @@ test("8 つのツールをどのチャットにも出す。一覧は既定で完
   await create("設計");
   await create("実装");
   const old = await create("古い案");
-  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: old }, body: { state: "cancelled", cancel_reason: "やめた" } });
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: old }, body: { state: "cancelled", via: "menu", cancel_reason: "やめた" } });
   await api("POST /api/projects/:projectId/candidates", { params: { projectId }, body: { title: "思いつき", heading: "アイデア" } });
   const { names, call } = await chatWithTools();
   for (const name of ["list_tasks", "read_task", "edit_candidate", "create_task", "edit_task", "check_step", "link_chat", "propose_task"]) assert.ok(names.includes(name), name);
@@ -192,7 +192,7 @@ test("edit_task の名前・取消の理由・参考資料（基の中の絶対�
   const s1 = (await addStep(n, "調べる")).body.steps[0].id as number;
   const s2 = (await addStep(n, "作る")).body.steps[1].id as number;
   await confirm(n);
-  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "implementing" } });
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "implementing", via: "start" } });
   assert.match(await call("check_step", { number: n, step_id: s1 }), /「調べる」のチェックを入れました（1\/2）。$/);
   assert.deepEqual(
     (await detail(n)).steps.map((s) => s.checked_by),

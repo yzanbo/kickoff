@@ -121,13 +121,10 @@ export function createTaskStart(d: TaskStartDeps) {
             const moveTo = startMoveOf(current.state);
             if (moveTo !== null) {
               moving.push(
-                d.edits.setState(
-                  project,
-                  number,
-                  moveTo,
-                  "user",
-                  moveTo === "impl_reviewing" ? { workplace } : moveTo === "implementing" ? { implWorkplace: workplace } : {},
-                ),
+                d.edits.setState(project, number, moveTo, "user", {
+                  via: "start",
+                  ...(moveTo === "impl_reviewing" ? { workplace } : moveTo === "implementing" ? { implWorkplace: workplace } : {}),
+                }),
               );
             } else if (current.state === "implementing" || current.state === "impl_review_fixing") {
               moving.push(d.edits.recordImplWorkplace(project, number, workplace, { silent: fixStart !== null }));

@@ -195,7 +195,7 @@ export async function startInChat(
   const recordsImpl = task.state === "impl_waiting" || task.state === "implementing" || task.state === "impl_review_fixing";
   const patch: TaskPatch | null =
     moveTo !== null
-      ? { state: moveTo, ...(moveTo === "implementing" ? { impl_workplace: workplace } : {}) }
+      ? { state: moveTo, via: "start", ...(moveTo === "implementing" ? { impl_workplace: workplace } : {}) }
       : recordsImpl
         ? { impl_workplace: workplace }
         : null;

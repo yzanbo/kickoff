@@ -2,9 +2,9 @@
 // 状態を移すのは moveInTx の 1 か所で、入ったときに起きることは stateEntry.ts（どの移し方でも同じ。移しても何も消さない）
 import type { Project } from "@shared/projects/types";
 import { TASK_STATE_LABELS, type TaskState } from "@shared/chat/chatTask";
-import { proposalApplies } from "@shared/tasks/flow";
+import { moveBlockReason, proposalApplies } from "@shared/tasks/flow";
 import type { ReviewWorkplace } from "@shared/tasks/reviews";
-import type { Actor } from "@shared/tasks/types";
+import type { Actor, TaskMoveVia } from "@shared/tasks/types";
 import { implWorkplacePatch, type TaskWorkplace, type TaskWorkplaceKind } from "@shared/tasks/workplace";
 import type { Clock } from "@/foundation/core/clock";
 import { tx } from "@/foundation/core/db/tx";
@@ -14,9 +14,11 @@ import { validateFixFindingIds } from "./findingEdits";
 import type { TaskService } from "./service";
 import { enterState, type StateEntry } from "./stateEntry";
 
-/** 状態変更の追加引数（押している最中の確かめ・取消理由（省ける）・修正対象の指摘・レビューの作業場所・実装の作業場所） */
+/** 状態変更の追加引数（押している最中の確かめ・人が移す道・取消理由（省ける）・修正対象の指摘・レビューの作業場所・実装の作業場所） */
 export interface SetStateOptions {
   except?: number;
+  /** 人が移す道（PATCH の via。頼むルートは start。AI のツールと、確かめを押して移すときは省く） */
+  via?: TaskMoveVia;
   reason?: string | null;
   fixFindingIds?: readonly number[];
   workplace?: ReviewWorkplace | null;
@@ -69,11 +71,14 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">) {
   }
 
   /**
-   * 状態を変える（人も AI も、どの状態からどの状態へも移せる。flow.ts）。人が仕様作成から実装待ちへ移すときは、ステップを確定する（confirm）。
-   * レビュー開始・完了・修正対象選択は同じ IMMEDIATE トランザクションで記録し、
+   * 状態を変える（人も AI も、どの状態からどの状態へも移せる。flow.ts）。人がメニュー・ドラッグで AI の番（青）の状態へ入るのは断る（moveBlockReason）。
+   * 人が仕様作成から実装待ちへ移すときは、ステップを確定する（confirm）。レビュー開始・完了・修正対象選択は同じ IMMEDIATE トランザクションで記録し、
    * 既に同じ状態なら冪等に何もしない（同時操作や完了の再試行でレビュー回数を二重に増やさない）
    */
   async function setState(project: Project, number: number, to: TaskState, actor: Actor, opts: SetStateOptions = {}): Promise<TaskRow> {
+    // いまの状態によらない決まりなので、もうその状態にいても断る（移し方を取り違えた呼び出しを、何もせずに通さないため）
+    const blocked = actor === "user" && opts.via !== undefined ? moveBlockReason(to, opts.via) : null;
+    if (blocked !== null) throw new Invalid(blocked);
     const initial = s.require(project, number);
     if (initial.state === "spec_writing" && to === "impl_waiting" && actor === "user") return confirm(project, number, actor, opts);
     const result = tx(

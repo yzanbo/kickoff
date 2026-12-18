@@ -5,7 +5,7 @@ import { TASK_STATES } from "@shared/chat/chatTask";
 import { TASK_BRANCH_PREFIXES, type TaskBranchSettings } from "@shared/tasks/branches";
 import { FINDING_STATUSES, REVIEW_WORKPLACE_KINDS } from "@shared/tasks/reviews";
 import { STEP_KINDS } from "@shared/tasks/steps";
-import { CANDIDATE_STATES, TASK_NAME_MAX, TASK_REF_KINDS, TASK_REF_TARGET_MAX, TASK_TEXT_MAX, type TaskChatOptionsPatch } from "@shared/tasks/types";
+import { CANDIDATE_STATES, TASK_MOVE_VIAS, TASK_NAME_MAX, TASK_REF_KINDS, TASK_REF_TARGET_MAX, TASK_TEXT_MAX, type TaskChatOptionsPatch } from "@shared/tasks/types";
 import { TASK_WORKPLACE_KINDS } from "@shared/tasks/workplace";
 import { branchName, folderPath, repoPath } from "@/foundation/core/http/zodParts";
 import { messageText } from "@/features/chat/core/index";
@@ -27,6 +27,7 @@ const fixFindingIds = z.array(z.number().int().positive()).max(500);
 export const newTaskSchema = z.union([z.object({ name }).strict(), z.object({ from_candidate: repoPath }).strict()]);
 export const taskPatchSchema = z.object({
   state: z.enum(TASK_STATES).optional(),
+  via: z.enum(TASK_MOVE_VIAS).optional(),
   cancel_reason: reason.optional(),
   name: name.optional(),
   archive_chats: z.boolean().optional(),

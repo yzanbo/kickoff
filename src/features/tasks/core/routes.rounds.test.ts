@@ -5,7 +5,7 @@ import path from "node:path";
 import { test } from "vitest";
 import type { TaskState } from "@shared/chat/chatTask";
 import type { StepKind } from "@shared/tasks/steps";
-import type { TaskDetail } from "@shared/tasks/types";
+import type { TaskDetail, TaskMoveVia } from "@shared/tasks/types";
 import { setup } from "@/app/core/testing/testServer";
 
 function setupRounds() {
@@ -17,7 +17,8 @@ function setupRounds() {
   const board = async () => (await t.api("GET /api/projects/:projectId/tasks", { params: { projectId } })).body;
   const step = (text: string, kind?: StepKind, after?: number | null) => t.api("POST /api/projects/:projectId/tasks/:number/steps", { params, body: { text, kind, after } });
   const check = (stepId: number) => t.api("PATCH /api/projects/:projectId/tasks/:number/steps/:stepId", { params: { ...params, stepId }, body: { checked: true } });
-  const move = (state: TaskState) => t.api("PATCH /api/projects/:projectId/tasks/:number", { params, body: { state } });
+  // AI の番（青）へは頼むボタン（start）で入る。ほかはメニューで移す
+  const move = (state: TaskState, via: TaskMoveVia = "menu") => t.api("PATCH /api/projects/:projectId/tasks/:number", { params, body: { state, via } });
   const confirm = () => t.api("POST /api/projects/:projectId/tasks/:number/confirm", { params });
   const readBackup = (folder: string) => JSON.parse(fs.readFileSync(path.join(root, folder, ".kickoff-task.json"), "utf8"));
   const lists = (d: TaskDetail) => d.steps.map((s) => `${s.round}:${s.kind}:${s.text}`);
@@ -42,10 +43,10 @@ test("2 つのリスト: 種類を指して足し、同じリストの中で並�
 
   assert.equal((await confirm()).body.task.state, "impl_waiting");
   assert.deepEqual([(await detail()).task.steps_total, (await detail()).task.steps_checked], [1, 0]);
-  await move("implementing");
+  await move("implementing", "start");
   await check(run);
   await move("impl_review_waiting");
-  const reviewing = (await move("impl_reviewing")).body.task;
+  const reviewing = (await move("impl_reviewing", "start")).body.task;
   assert.deepEqual([reviewing.steps_checked, reviewing.steps_total], [0, 2]);
   await check(view!.id);
   assert.deepEqual(
@@ -101,7 +102,7 @@ test("戻しても新しい回は作らない: 仕様作成へ戻しても確定
   const first = ((await step("1 つ目")).body as TaskDetail).steps.at(-1)!;
   const confirmedAt = ((await confirm()).body as TaskDetail).task.steps_confirmed_at;
   assert.notEqual(confirmedAt, null);
-  await move("implementing");
+  await move("implementing", "start");
   await check(first.id);
   await move("impl_review_waiting");
   const back = ((await move("spec_writing")).body as TaskDetail).task;
@@ -113,7 +114,7 @@ test("戻しても新しい回は作らない: 仕様作成へ戻しても確定
   // 完了・取消から戻しても同じ回のまま
   await move("done");
   assert.equal(((await move("spec_writing")).body as TaskDetail).task.round, 1);
-  await api("PATCH /api/projects/:projectId/tasks/:number", { params, body: { state: "cancelled" } });
+  await move("cancelled");
   assert.equal(((await move("spec_writing")).body as TaskDetail).task.round, 1);
   assert.deepEqual(lists(await detail()), ["1:run:1 つ目", "1:run:2 つ目"]);
 });

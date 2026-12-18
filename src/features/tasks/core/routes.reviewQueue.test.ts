@@ -20,8 +20,8 @@ function setupReview(features: readonly FeatureName[] = ["tasks", "queue", "work
   const toReviewWaiting = async (number: number, implWorkplace: { kind: "main" | "worktree"; worktree_path: string | null } = { kind: "main", worktree_path: null }) => {
     assert.equal((await t.api("POST /api/projects/:projectId/tasks/:number/steps", { params: { projectId, number }, body: { text: "作る" } })).status, 201);
     assert.equal((await t.api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number } })).status, 200);
-    assert.equal((await t.api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number }, body: { state: "implementing", impl_workplace: implWorkplace } })).status, 200);
-    assert.equal((await t.api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number }, body: { state: "impl_review_waiting" } })).status, 200);
+    assert.equal((await t.api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number }, body: { state: "implementing", via: "start", impl_workplace: implWorkplace } })).status, 200);
+    assert.equal((await t.api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number }, body: { state: "impl_review_waiting", via: "menu" } })).status, 200);
   };
   const reviewChat = (number: number, body: { chat_id: number; text: string; options?: { model?: string | null; effort?: "low" | "medium" | "high" | "max" | null; fast_mode?: boolean } }) =>
     t.api("POST /api/projects/:projectId/tasks/:number/review-chat", { params: { projectId, number }, body });
@@ -44,7 +44,7 @@ test("投入時照合: アーカイブ・別タスク・file 由来と子孫・�
   assert.equal(
     (await api("PATCH /api/projects/:projectId/tasks/:number", {
       params: { projectId, number: n },
-      body: { state: "implementing", impl_workplace: { kind: "worktree", worktree_path: wtPath } },
+      body: { state: "implementing", via: "start", impl_workplace: { kind: "worktree", worktree_path: wtPath } },
     })).status,
     200,
   );
@@ -53,7 +53,7 @@ test("投入時照合: アーカイブ・別タスク・file 由来と子孫・�
   // running 中は状態不一致で拒否
   assert.equal((await reviewChat(n, { chat_id: wtMainChat.id, text: "見て" })).status, 409);
 
-  assert.equal((await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "impl_review_waiting" } })).status, 200);
+  assert.equal((await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "impl_review_waiting", via: "menu" } })).status, 200);
   // 作業場所不一致（実装 WT に対して本体チャット）は 409
   assert.match(errorOf(await reviewChat(n, { chat_id: wtMainChat.id, text: "見て" })), /作業場所が異なります|作業場所と異なる/);
 
@@ -179,12 +179,12 @@ test("停止中の待機あり空きチャットでは末尾積載、送信直�
   assert.equal((await detail(n)).task.state, "impl_reviewing");
 
   // もう 1 件保留状態を作り、削除で後続が再開することと worktrees.remove (onRemoved) による再照合を確認する
-  assert.equal((await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "impl_review_checking" } })).status, 200);
-  assert.equal((await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "spec_writing" } })).status, 200);
+  assert.equal((await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "impl_review_checking", via: "menu" } })).status, 200);
+  assert.equal((await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "spec_writing", via: "menu" } })).status, 200);
   assert.equal((await api("POST /api/projects/:projectId/tasks/:number/steps", { params: { projectId, number: n }, body: { text: "直す" } })).status, 201);
   assert.equal((await api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number: n } })).status, 200);
-  assert.equal((await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "implementing", impl_workplace: { kind: "worktree", worktree_path: wtOther } } })).status, 200);
-  assert.equal((await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "impl_review_waiting" } })).status, 200);
+  assert.equal((await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "implementing", via: "start", impl_workplace: { kind: "worktree", worktree_path: wtOther } } })).status, 200);
+  assert.equal((await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "impl_review_waiting", via: "menu" } })).status, 200);
   assert.equal((await api("POST /api/chats/:chatId/workplace", { params: { chatId: chat.id }, body: { worktree_path: wtOther } })).status, 200);
 
   const holdBusy = provider.hold();
@@ -330,14 +330,14 @@ test("作業中孫チャットの送信待ち options 反映・実装後レビ�
   assert.equal((await detail(n)).reviews.length, 1);
 
   // 2. 作業中にレビュー行を積みタスクを spec_writing に変えると先頭保留になり、impl_review_waiting 復帰で自動再開する
-  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "impl_review_checking" } });
-  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "spec_writing" } });
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "impl_review_checking", via: "menu" } });
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "spec_writing", via: "menu" } });
   await toReviewWaiting(n, { kind: "main", worktree_path: null });
   const hold2 = provider.hold();
   await api("POST /api/chats/:chatId/messages", { params: { chatId: grand.id }, body: { text: "先発2" } });
   await until(() => provider.prompts.at(-1) === "先発2");
   await reviewChat(n, { chat_id: grand.id, text: "状態復帰待ちレビュー" });
-  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "spec_writing" } });
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "spec_writing", via: "menu" } });
   hold2();
   await until(async () => (await liveOf(t, grand.id)).queue.waiting === "gate" && !(await isBusy(t, grand.id)));
   assert.match((await liveOf(t, grand.id)).queue.hold?.reason ?? "", /仕様作成/);
@@ -345,8 +345,8 @@ test("作業中孫チャットの送信待ち options 反映・実装後レビ�
   await until(async () => (await detail(n)).task.state === "impl_reviewing" && !(await isBusy(t, grand.id)));
 
   // 3. アーカイブによる先頭保留とアーカイブ解除（chat イベント）での自動再開
-  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "impl_review_checking" } });
-  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "spec_writing" } });
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "impl_review_checking", via: "menu" } });
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "spec_writing", via: "menu" } });
   await toReviewWaiting(n, { kind: "main", worktree_path: null });
   await api("POST /api/chats/:chatId/queue", { params: { chatId: grand.id }, body: { commands: [{ op: "set_paused", paused: true }] } });
   await api("POST /api/chats/:chatId/messages", { params: { chatId: grand.id }, body: { text: "先頭ダミー", when: "later", hold: true } });

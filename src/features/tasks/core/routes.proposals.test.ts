@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
 import type { TaskState } from "@shared/chat/chatTask";
-import type { ProposalPayload } from "@shared/tasks/types";
+import type { ProposalPayload, TaskMoveVia } from "@shared/tasks/types";
 import { setup } from "@/app/core/testing/testServer";
 
 function setupProposals() {
@@ -22,13 +22,13 @@ function setupProposals() {
   const accept = (id: number, body: { cancel_reason?: string } = {}) => t.api("POST /api/projects/:projectId/task-proposals/:proposalId/accept", { params: { projectId, proposalId: id }, body });
   const reject = (id: number) => t.api("POST /api/projects/:projectId/task-proposals/:proposalId/reject", { params: { projectId, proposalId: id } });
   const detail = async (number: number) => (await t.api("GET /api/projects/:projectId/tasks/:number", { params: { projectId, number } })).body;
-  const patch = (number: number, body: { state: TaskState; cancel_reason?: string }) => t.api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number }, body });
+  const patch = (number: number, body: { state: TaskState; via: TaskMoveVia; cancel_reason?: string }) => t.api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number }, body });
   /** ステップを 1 つ書いて実装中にしたタスク */
   const implementingTask = async (name: string): Promise<number> => {
     const number = (await t.api("POST /api/projects/:projectId/tasks", { params: { projectId }, body: { name } })).body.task.number as number;
     await t.api("POST /api/projects/:projectId/tasks/:number/steps", { params: { projectId, number }, body: { text: "やる" } });
     await t.api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number } });
-    await patch(number, { state: "implementing" });
+    await patch(number, { state: "implementing", via: "start" });
     return number;
   };
   return { ...t, projectId, propose, accept, reject, detail, patch, implementingTask };
@@ -43,7 +43,7 @@ test("確かめを押すと状態が変わり、記録に残る。［しない�
   assert.equal((await accept(done)).status, 409);
   assert.equal((await detail(n)).task.state, "implementing");
 
-  await patch(n, { state: "cancelled", cancel_reason: "いったんやめる" });
+  await patch(n, { state: "cancelled", via: "menu", cancel_reason: "いったんやめる" });
   const restore = propose({ number: n }, { kind: "restore" });
   const accepted = await accept(restore);
   assert.equal(accepted.status, 200);
@@ -60,7 +60,7 @@ test("確かめを押すと状態が変わり、記録に残る。［しない�
 
   // 完了からも取消の確かめを押せる。取消のタスクには取消の確かめは合わない（押すと「済んでいます」になり、押せない扱いで残る）
   await api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number: n } });
-  for (const state of ["implementing", "impl_review_waiting", "done"] as const) await patch(n, { state });
+  for (const state of ["implementing", "impl_review_waiting", "done"] as const) await patch(n, { state, via: state === "implementing" ? "start" : "menu" });
   assert.equal((await accept(propose({ number: n }, { kind: "cancel", reason: "下書き" }))).status, 200);
   assert.equal((await detail(n)).task.state, "cancelled");
   const cancel = propose({ number: n }, { kind: "cancel", reason: "もう一度" });
@@ -72,7 +72,7 @@ test("人が先に状態を変えると、合わなくなったまだ押され�
   const { propose, accept, detail, patch, implementingTask } = setupProposals();
   const n = await implementingTask("先に変える");
   const edit = propose({ number: n }, { kind: "edit_steps", remove: [1], replace: [] });
-  await patch(n, { state: "cancelled", cancel_reason: "人が先に取消" });
+  await patch(n, { state: "cancelled", via: "menu", cancel_reason: "人が先に取消" });
   assert.equal((await detail(n)).proposals.find((p: { id: number }) => p.id === edit)?.status, "stale");
 
   const m = await implementingTask("取消の確かめ");

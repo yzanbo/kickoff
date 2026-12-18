@@ -1,7 +1,7 @@
 // タスクの流れの決まり（人がメニュー・ドラッグで入れる状態・AI が作業を終えたときの移り先・確かめがいまも押せるか）。
 // コア・画面・AI のツールで同じものを使う（一覧の並び・大グループ・誰の番は @shared/chat/chatTask）
 import { isAiTurnState, type TaskState } from "@shared/chat/chatTask";
-import type { CandidateState, ProposalPayload } from "./types";
+import type { CandidateState, ProposalPayload, TaskMoveVia } from "./types";
 
 /**
  * 人も AI も、どの状態からどの状態へも移せる（状態を移すことに前の状態の決まりはない）。ただし AI の番（青）の状態へは、
@@ -14,6 +14,12 @@ export function handMoveBlockReason(to: TaskState): string | null {
 
 /** 青の状態の項目を押せない理由（状態のメニューに添える） */
 export const AI_TURN_ENTRY_NOTE = "AI に頼むと入ります";
+
+/**
+ * 人がその移し方で状態へ入れないときの理由（入れれば null。コアが PATCH で確かめる）。メニュー・ドラッグは青へ入れない（handMoveBlockReason）。
+ * 知らせ・元に戻す・頼むボタンは青へも入れる（元に戻すのは作業を新しく始めるのではなく、頼むボタンは AI に頼むので）
+ */
+export const moveBlockReason = (to: TaskState, via: TaskMoveVia): string | null => (via === "menu" || via === "drag" ? handMoveBlockReason(to) : null);
 
 /**
  * 次へ（AI が作業を終えたときの既定の移り先）。AI の番（青）の状態だけにある: 仕様レビュー中 → 仕様レビュー確認・仕様レビュー修正中 → 仕様レビュー修正済み・

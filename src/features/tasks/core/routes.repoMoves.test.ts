@@ -30,7 +30,7 @@ function setupMoves() {
     await t.api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number } });
     const ran = await newChat(number, { text: "実行して", new_worktree_branch: branch });
     await untilIdle({ call: t.call }, ran.body.chat.id);
-    await t.api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number }, body: { state: "impl_review_waiting" } });
+    await t.api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number }, body: { state: "impl_review_waiting", via: "menu" } });
     const worktree = ran.body.chat.worktree_path as string;
     const review = await newChat(number, { text: "レビューして", worktree_path: worktree });
     assert.equal(review.status, 201);
