@@ -13,7 +13,7 @@ import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
 import { CloseButton } from "@/foundation/ui/kit/IconButton";
 import { Composer, composerKeys, settingDraft, type SendWhen, useQueueMode } from "@/features/composer/ui";
-import { useChatOptions, useFeatureBlock } from "@/features/ai/ui";
+import { ChatProviderContext, useChatOptions, useFeatureBlock } from "@/features/ai/ui";
 import { openCreatedChild, turnsApi } from "@/features/chat/ui";
 import type { SubagentsView } from "./subagentsContext";
 import { subagentsKeys } from "./keys";
@@ -92,24 +92,27 @@ export function SubagentTellComposer({ entry, view, autoFocus, onSent }: { entry
           onChange={setMode}
         />
       </div>
-      <Composer
-        // サブエージェントのメーターは出さない（使用率を Claude Code が知らせない）
-        place={{ projectId: view.projectId, worktree: view.worktree, chatId: view.chatId, slots: { meter: false } }}
-        autoFocus={autoFocus}
-        placeholder={placeholder}
-        send={{
-          // 子チャットで聞くときは、メインエージェントが作業中でもいま / あとでを聞かずにすぐ送る（メインエージェントの作業には関わらない）。
-          // 伝えるときだけ、メインエージェントの作業中に いま / あとで を選ぶ（チャット欄と同じ設定）
-          busy: child ? false : view.busy,
-          submit: ({ text, attachments }, sendMode) => send(text, attachments, sendMode),
-          // 定型文の「すぐ送る」は、いまの送り先にそのまま送る
-          sendOther: (text) => send(text, []),
-          label: child ? "新しい子チャットで聞く" : later ? "送信待ちに入れる" : "メインエージェント経由で伝える",
-        }}
-        // 子チャットで聞くときだけ、作る子チャットのモデルなどを選ぶ
-        options={child ? options : undefined}
-        draft={settingDraft(storage.settings.tellDraft(`${view.chatId}:${entry.key}`))}
-      />
+      {/* 欄の AI（要約・候補が読む。いまこの欄は Claude のチャットにしか出ないが、既定に頼らない） */}
+      <ChatProviderContext.Provider value={view.provider}>
+        <Composer
+          // サブエージェントのメーターは出さない（使用率を Claude Code が知らせない）
+          place={{ projectId: view.projectId, worktree: view.worktree, chatId: view.chatId, slots: { meter: false } }}
+          autoFocus={autoFocus}
+          placeholder={placeholder}
+          send={{
+            // 子チャットで聞くときは、メインエージェントが作業中でもいま / あとでを聞かずにすぐ送る（メインエージェントの作業には関わらない）。
+            // 伝えるときだけ、メインエージェントの作業中に いま / あとで を選ぶ（チャット欄と同じ設定）
+            busy: child ? false : view.busy,
+            submit: ({ text, attachments }, sendMode) => send(text, attachments, sendMode),
+            // 定型文の「すぐ送る」は、いまの送り先にそのまま送る
+            sendOther: (text) => send(text, []),
+            label: child ? "新しい子チャットで聞く" : later ? "送信待ちに入れる" : "メインエージェント経由で伝える",
+          }}
+          // 子チャットで聞くときだけ、作る子チャットのモデルなどを選ぶ
+          options={child ? options : undefined}
+          draft={settingDraft(storage.settings.tellDraft(`${view.chatId}:${entry.key}`))}
+        />
+      </ChatProviderContext.Provider>
     </>
   );
 }

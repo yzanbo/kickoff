@@ -6,7 +6,7 @@ import { commands, keyItems } from "@/foundation/ui/commands";
 import { IS_MAC } from "@/foundation/ui/lib/keys";
 import { focusChatComposer } from "./composerKeys";
 import { composerKeys } from "./keys";
-import { composerCompactItem } from "./settings/appSettings";
+import { composerCompactItem, composerSummaryItem } from "./settings/appSettings";
 
 export const contributes = [
   handOffTargets.item(thisChatHandOff),
@@ -19,5 +19,6 @@ export const contributes = [
   commands.item({ id: "composer.focus", title: "チャット欄にピントを移す", keys: "mod+l", windows: "both", fromPopout: "main", when: () => IS_MAC, run: focusChatComposer }),
   // 設定の「表示」の欄
   settingsItems.item(composerCompactItem),
+  settingsItems.item(composerSummaryItem),
   ...keyItems(composerKeys),
 ];

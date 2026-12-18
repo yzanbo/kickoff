@@ -8,7 +8,7 @@ import { CloseButton, IconButton } from "@/foundation/ui/kit/IconButton";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
 import { appendDraft, appendToDraft, Composer, focusDraft, useSendKeyHints, type ComposerDraft } from "@/features/composer/ui";
 import { forgetNoteChatStartDraft, noteChatStartDraft } from "./noteChatStartDraft";
-import { useChatOptions } from "@/features/ai/ui";
+import { ChatProviderContext, useChatOptions } from "@/features/ai/ui";
 import { cx } from "@/foundation/ui/lib/cx";
 import { ChatScreen, useWideText } from "@/features/conversation/ui";
 import { addChat, ChatRestrictionsControl, MainChatContext, RestrictionNotice, screenOfChat, useDraftRestrictionsPopover, useNoteChatOf, type ChipsPortal, type DraftRestrictionsState } from "@/features/chat/ui";
@@ -207,16 +207,19 @@ function NoteChatStart({
           <p className="composer-notice small">制限の設定を読み込み中です。</p>
         )}
         {trust.confirm}
-        <Composer
-          // 会話が始まったあとのチャット欄と同じく、定型文の列（右クリックで出す・隠す）とコンテキストのメーター（まだ 0%）
-          place={{ projectId, worktree: null, chatId: null }}
-          options={options}
-          restrictionControl={<ChatRestrictionsControl {...restrictionPopover.controlProps} />}
-          barFitKey={draftRestrictions.barFitKey}
-          draft={draft}
-          placeholder={hints ? `${ask}。${hints}` : ask}
-          send={{ submit: ({ text, attachments }) => onStart(text, attachments, options.options), sendOther: trust.blocked ? undefined : (text) => onStart(text, [], options.options), blocked: trust.blocked }}
-        />
+        {/* 欄の AI（要約・候補が読む。入れないと Claude Code として扱われる） */}
+        <ChatProviderContext.Provider value={options.provider}>
+          <Composer
+            // 会話が始まったあとのチャット欄と同じく、定型文の列（右クリックで出す・隠す）とコンテキストのメーター（まだ 0%）
+            place={{ projectId, worktree: null, chatId: null }}
+            options={options}
+            restrictionControl={<ChatRestrictionsControl {...restrictionPopover.controlProps} />}
+            barFitKey={draftRestrictions.barFitKey}
+            draft={draft}
+            placeholder={hints ? `${ask}。${hints}` : ask}
+            send={{ submit: ({ text, attachments }) => onStart(text, attachments, options.options), sendOther: trust.blocked ? undefined : (text) => onStart(text, [], options.options), blocked: trust.blocked }}
+          />
+        </ChatProviderContext.Provider>
       </div>
     </div>
   );

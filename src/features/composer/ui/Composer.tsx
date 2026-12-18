@@ -1,11 +1,11 @@
 import "./Composer.css";
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useContext, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { markInteractive } from "@/foundation/ui/lib/bootMarks";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { storage } from "./storage";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
-import { ChatOptionsBar, type ChatOptionsState } from "@/features/ai/ui";
+import { ChatOptionsBar, ChatProviderContext, type ChatOptionsState } from "@/features/ai/ui";
 import { AttachButton } from "./AttachButton";
 import { PendingFileChips } from "./PendingFileChips";
 import type { VoiceReply } from "./selectors";
@@ -28,6 +28,7 @@ import { ChatContextButton } from "./ChatContextButton";
 import { useComposerTextMenu } from "./useComposerTextMenu";
 import { useComposerBarFit } from "./useComposerBarFit";
 import { spliceText } from "@shared/composer/spliceText";
+import { useComposerSummary } from "./summary/useComposerSummary";
 
 interface Props {
   /** どこの入力欄か（候補の作業場所・「ほかのチャットを参照」で除くチャット・差し込み） */
@@ -79,6 +80,9 @@ export function Composer({ place, draft, send, options, history, voiceMode, head
   // 入力欄が置かれた（起動の時刻の記録）
   useLayoutEffect(() => markInteractive("composer"), []);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  // 入力欄の文の要約（下の行のボタン・入力欄の上の案の欄・右クリック・⌥⌘S。summary/）
+  const summary = useComposerSummary({ draft: store, textareaRef, rootRef, provider: useContext(ChatProviderContext), text, setText });
   // 外からピントを移せるよう、描いている間だけ下書きの残す先ごとの登録簿に載せる（focusComposer・focusDraft）
   useComposerField(store.id, textareaRef);
   const attach = useDraftFiles(store);
@@ -96,7 +100,7 @@ export function Composer({ place, draft, send, options, history, voiceMode, head
   };
   // 文を書く欄の右クリック（切り取り・コピー・貼り付けと、差し込みの項目）
   const menuItems = shows.menu && parts.menus.length > 0 ? parts.menus.map((Items, i) => <Items key={i} place={place} />) : undefined;
-  const textMenu = useComposerTextMenu({ textareaRef, setText, items: menuItems });
+  const textMenu = useComposerTextMenu({ textareaRef, setText, items: menuItems, rangeItems: summary.menuItems });
   // コンパクト表示（文字・余白・下の道具を小さくする。設定の「表示」で切り替え、どのチャット欄にもすぐ効く）
   const [compact] = useSetting(storage.settings.compact);
   // 前に送った発言を呼び出す（composer.recallOlder・recallNewer）
@@ -125,6 +129,7 @@ export function Composer({ place, draft, send, options, history, voiceMode, head
     onSent: () => {
       setText("");
       attach.clear();
+      summary.forget();
       // 音声モードの間に入力欄から送ったら、止めていた読み上げを戻して、その返答を読む
       voice.noteSent();
     },
@@ -157,7 +162,7 @@ export function Composer({ place, draft, send, options, history, voiceMode, head
   const keys = useComposerKeys({ busy: send.busy, onStop: send.stopping ? ignoreStop : send.stop, options });
   // 下の行を 1 行に収める段階（入らなくなったらアイコンだけにする。中身の幅が変わるものが変わったら測り直す）
   const { ref: barRef, className: barClass } = useComposerBarFit(
-    [send.busy, send.stopping, keys.stopArmed, sender.queueing, send.holdsQueue, send.compacting, compact, send.blocked ?? send.label, options?.model, options?.effort, options?.permission, options?.fastMode, barFitKey].join("|"),
+    [send.busy, send.stopping, keys.stopArmed, sender.queueing, send.holdsQueue, send.compacting, compact, send.blocked ?? send.label, options?.model, options?.effort, options?.permission, options?.fastMode, barFitKey, summary.barKey].join("|"),
   );
 
   /**
@@ -166,7 +171,7 @@ export function Composer({ place, draft, send, options, history, voiceMode, head
    */
   function onComposerKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     held.track(e);
-    if (voice.onKeyDown(e)) return;
+    if (summary.onKeyDown(e) || voice.onKeyDown(e)) return;
     // 文を書く欄が先に扱った音声のキーは見ない
     if (e.defaultPrevented || !field.voice.onKeyDown(e)) keys.onKeyDown(e);
   }
@@ -174,6 +179,7 @@ export function Composer({ place, draft, send, options, history, voiceMode, head
   const Meter = shows.meter ? parts.meter : null;
   return (
     <div
+      ref={rootRef}
       className={cx("composer", attach.dragging && "dragging", compact && "compact")}
       onKeyDown={onComposerKeyDown}
       onKeyUp={held.track}
@@ -190,6 +196,7 @@ export function Composer({ place, draft, send, options, history, voiceMode, head
         </div>
       )}
       <SuggestList suggest={suggest} />
+      {summary.proposal}
       {voice.panel}
       <MessageField
         field={field}
@@ -207,6 +214,7 @@ export function Composer({ place, draft, send, options, history, voiceMode, head
         <div className="composer-tools">
           <AttachButton size="lg" iconSize={16} className="attach-button" onFiles={attach.addFiles} />
           <ChatContextButton projectId={place.projectId} exclude={place.chatId ?? undefined} onPick={attach.addChat} />
+          {summary.button}
           {providerChip}
           {options && <ChatOptionsBar state={options} />}
           {restrictionControl}
@@ -246,7 +254,7 @@ export function Composer({ place, draft, send, options, history, voiceMode, head
       </div>
       {attach.dragging && <div className="drop-hint">ここにドロップして添付</div>}
       {field.voice.error}
-      <ErrorText message={sender.error} className="composer-error" />
+      <ErrorText message={sender.error ?? summary.error ?? undefined} className="composer-error" />
     </div>
   );
 }
