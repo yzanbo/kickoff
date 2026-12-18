@@ -38,7 +38,7 @@ const lockNotice = (lock: TaskLock, can: string, answered: string): string => {
   }
 };
 
-/** 人が状態を移すとき（メニュー・ドラッグ・知らせのボタン・元に戻す・確かめ）の知らせ */
+/** 人が状態を移すとき（メニュー・ドラッグ・知らせのボタン・元に戻す）の知らせ */
 export const lockMoveNotice = (lock: TaskLock): string => lockNotice(lock, "移せます", "止めると移せます（答えると作業が続きます）");
 
 /** ［続ける］などの頼むボタンで頼むときの知らせ */

@@ -64,8 +64,8 @@ export function stateMenuOf(task: StateActionTask): StateMenu {
   return notice === null ? { kind: "actions", actions: stateActionsOf(task) } : { kind: "locked", notice };
 }
 
-/** チェックのないステップの数の添え書き（完了にする確かめ・前に AI が出した完了の確かめで同じ。残っていても完了にできる。なければ null） */
-export function uncheckedStepsNote(task: Pick<TaskSummary, "steps_total" | "steps_checked">): string | null {
+/** チェックのないステップの数の添え書き（完了にする前の確かめ。残っていても完了にできる。なければ null） */
+function uncheckedStepsNote(task: Pick<TaskSummary, "steps_total" | "steps_checked">): string | null {
   const left = task.steps_total - task.steps_checked;
   return left > 0 ? `チェックのないステップが ${left} 個あります。` : null;
 }
@@ -100,7 +100,7 @@ export function remainingWorktrees(chats: readonly Pick<Chat, "worktree_path">[]
 /** アーカイブしていないタスクのチャットの数（「つないだチャットもアーカイブする」を出すか） */
 export const openChatCount = (chats: readonly Pick<Chat, "archived_at">[]): number => chats.filter((c) => c.archived_at === null).length;
 
-/** 完了・取消にするときに添える選び（確かめのカードと人のダイアログで同じ）。openChats: アーカイブしていないタスクのチャットの数 */
+/** 完了・取消にするときに添える選び（人のダイアログ）。openChats: アーカイブしていないタスクのチャットの数 */
 export interface ClosingChoices {
   openChats: number;
   worktrees: GitWorktree[];
@@ -113,10 +113,10 @@ export const closingChoicesOf = (chats: readonly Pick<Chat, "archived_at" | "wor
   worktrees: remainingWorktrees(chats, worktrees),
 });
 
-export const ARCHIVE_CHATS_LABEL = "つないだチャットもアーカイブする";
+const ARCHIVE_CHATS_LABEL = "つないだチャットもアーカイブする";
 
 /** 「つないだチャットもアーカイブする」の添え書き（アーカイブはコアが作業中のチャットを除いて行う） */
-export const archiveChatsHelp = (openChats: number): string => `タスクのチャット ${openChats} 件（作業中のものはアーカイブしません）`;
+const archiveChatsHelp = (openChats: number): string => `タスクのチャット ${openChats} 件（作業中のものはアーカイブしません）`;
 
 /**
  * 人の完了・取消のダイアログのチェック（どれもはじめは外れている）: チャットがあれば「つないだチャットもアーカイブする」、

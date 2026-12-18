@@ -132,7 +132,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     projectName: (id: number) => projectOf(id)?.name ?? null,
   };
   const edits = createTaskEdits(service, k.clock, names, stoppedWork);
-  const proposals = createTaskProposals(service, edits, { relinkChat: chats.relinkChat, relinkApplies: chats.relinkApplies, archiveChats: chats.archiveChats });
+  const proposals = createTaskProposals(service, edits, { relinkChat: chats.relinkChat, relinkApplies: chats.relinkApplies });
   // 頼むボタンの依頼の印を、送る直前に照らし合わせる（古い依頼は送信待ちから外す。実装後レビューは、つながりと作業場所も）
   const reviewCheck = createTaskReviewCheck({ service, chats, workplace });
   for (const gate of createTaskRequestGates({ projectOf, service, review: reviewCheck, edits })) deps.chat.registerQueueGate(gate);

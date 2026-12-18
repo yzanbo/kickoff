@@ -1,6 +1,7 @@
-// タスクの AI のツールの確かめ（propose_task）。AI を待たせずに DB に残し、押すのは人（タスクの画面とチャットのカード）。結果には確かめの印（proposalMark）を書く。
-// いまの状態で押せないもの・中身の足りないもの・確かめの要らないもの（チェックのないステップ・まだつながっていないチャット）・出させないもの
-// （チェックの付いたステップの書き換え。直すのは人）は、出す前に理由と次にすることを返す
+// タスクの AI のツールの確かめ（propose_task。つなぎ替えとタスク候補の完了・取消だけ）。AI を待たせずに DB に残し、押すのは人（タスクの画面とチャットのカード）。
+// 結果には確かめの印（proposalMark）を書く。いまの状態で押せないもの・中身の足りないもの・確かめの要らないもの（まだつながっていないチャット）は、
+// 出す前に理由と次にすることを返す。状態とステップの確かめは種類ごと出させない（状態は edit_task の state で聞かずに移し、チェックのないステップは
+// 聞かずに直せ、チェックの付いたステップは確かめを出しても AI からは変えないため）
 import { CHILD_CHAT_LINK_NOTE, TASK_STATE_LABELS } from "@shared/chat/chatTask";
 import { proposalApplies } from "@shared/tasks/flow";
 import { TASK_TOOLS } from "@shared/tasks/tools";
@@ -11,7 +12,6 @@ import type { AiTurn } from "@/foundation/core/aiTools/tool";
 import { proposalText } from "./aiText";
 import { approveTaskWrite, need, OTHER_PROJECT_LINK, otherProjectName, taskRef, toolTarget, type TaskToolDeps } from "./aiTaskBase";
 import type { TaskRow } from "./db/tasks";
-import { aiStepBlock } from "./stepListModel";
 
 /** propose_task の引数（承認カードにそのまま見せるので、型の別名にして Record に渡せるようにする） */
 type ProposeTaskInput = {
@@ -19,18 +19,12 @@ type ProposeTaskInput = {
   number?: number;
   candidate_path?: string;
   reason?: string;
-  remove?: number[];
-  replace?: { id: number; text: string }[];
   note?: string;
   project?: string | number;
 };
 
 /** いまの状態で出せないときに添える、出せる場合と次にすること */
 const WHEN_APPLIES: Record<AiProposalKind, string> = {
-  confirm_steps: "実装待ちにする確かめを出せるのは仕様作成のタスクだけ。ほかの状態からは edit_task の state で聞かずに移せる",
-  edit_steps: "ステップは edit_task で直す",
-  cancel: "取消にできるのは、まだ取消でないタスクだけ。edit_task の state でも聞かずに取消にできる",
-  restore: "確かめで戻すのは取消のタスクだけ。ほかの状態からは、頼まれたら edit_task の state で聞かずに戻す",
   relink_chat: "つなぎ替えられるのは同じプロジェクトのタスクだけ",
   candidate_done: "完了にできるのはまだ完了・取消にしていない候補だけ（戻すのは利用者）",
   candidate_cancel: "取消にできるのはまだ完了・取消にしていない候補だけ（戻すのは利用者）",
@@ -42,17 +36,6 @@ const isCandidateKind = (kind: AiProposalKind): kind is "candidate_done" | "cand
 function payloadOf(d: TaskToolDeps, input: ProposeTaskInput, row: TaskRow | null, self: Chat, project: Project): ProposalPayload {
   const kind = input.kind;
   switch (kind) {
-    case "confirm_steps":
-      return { kind };
-    case "edit_steps": {
-      // チェックの付いた行は、確かめでも AI からは変えさせない（終えた作業の記録を守るため。直すのは人）。チェックのない行は聞かずに直せるので、確かめは要らない
-      const ids = [...(input.remove ?? []), ...(input.replace ?? []).map((r) => r.id)];
-      const checked = row ? ids.map((id) => d.service.steps.get(row.id, id)).find((step) => step !== undefined && step.checked_at !== null) : undefined;
-      const blocked = checked ? aiStepBlock(checked) : null;
-      if (blocked !== null) throw new Error(blocked);
-      throw new Error("チェックのないステップは、確かめなしで edit_task の edit_step・remove_step で直してください（チェックの付いたステップは、AI は変えられません）");
-    }
-    case "cancel":
     case "candidate_cancel":
       return { kind, reason: need(input.reason, "reason", kind).trim() };
     case "relink_chat": {
@@ -64,7 +47,6 @@ function payloadOf(d: TaskToolDeps, input: ProposeTaskInput, row: TaskRow | null
       if (row && now.task.id === row.id) throw new Error(`このチャットは、もう${taskRef(row)}につながっています`);
       return { kind, chat_id: self.id };
     }
-    case "restore":
     case "candidate_done":
       return { kind };
   }

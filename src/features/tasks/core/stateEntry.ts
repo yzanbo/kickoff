@@ -19,7 +19,7 @@ export interface StateEntry {
   now: string;
   /** 取消の理由（取消に入るときだけ。書いていなければ null） */
   reason: string | null;
-  /** 人が移した道（元に戻す undo では、修正の状態へ入っても ☑ を付けず、修正の記録も作らない。AI と確かめは省く） */
+  /** 人が移した道（元に戻す undo では、修正の状態へ入っても ☑ を付けず、修正の記録も作らない。AI は省く） */
   via?: TaskMoveVia;
   /** 頼んだチャットの実装の作業場所（分からなければ省き、前の記録のまま） */
   implWorkplace?: TaskWorkplace | null;

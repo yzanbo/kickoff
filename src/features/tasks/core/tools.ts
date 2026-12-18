@@ -24,8 +24,8 @@ const TASK_INSTRUCTIONS = [
   "タスクの作業で PR・Issue を作ったら、聞かずに edit_task の add_github でそのタスクに紐づける。ほかの PR・Issue の紐づけ（人が作ったものなど）と外す（remove_github）のは、頼まれたときだけ。番号だけ言われたら「#45」のまま url に渡す（Kickoff がプロジェクトの連携先のリポジトリで、PR か Issue かを引く）。",
   "ステップは「実装 N」「直し N」のリスト（実装ステップ作成・実装後レビュー修正ステップ作成に入ると、チェックのあるリストなら次のリストが作られる。いまのリストは、状態に入って最後に使い始めたもの）の行。完了条件は、行に付けた完了条件の印で決まる（1 つのリストに 1 つ。完了条件の行は edit_task の add_step に goal: true を付けて足すと、いちばん下に入って印が付く。付け替えは set_goal）。位置を指定せずに足す行は、いまのリストの完了条件の行の上に入る。チェックのないステップは、どのリストのものでも聞かずに直せる・消せる。チェックの付いたステップは直さない・消さない・チェックを外さない（誤りに気づいたら、チャットで利用者に伝える。直すのは利用者）。",
   "レビュー（仕様レビュー・実装後レビュー）は側ごとに回で記録する。レビュー中に観点を書く・チェックする・指摘を書くと、その側の回が始まる（中断していた回は、見ていたものが同じなら続き、変わっていれば閉じて新しい回）。観点は始めに edit_task の write_viewpoints で書き（チェックのないものだけを書き直し、チェック済みは残る。実装後レビューは part でコード・仕様に分ける）、1 つ見たら check_step の viewpoint_id でチェックを入れる。チェックの付いた観点も、ステップと同じく直さない・消さない・チェックを外さない。最初から見直すときは new_review で新しい回にする。レビューで見つけた問題は edit_task の add_finding でレビュー指摘として登録する（実装後レビューは part でコード・仕様に分ける）。指摘ごとにチップを選ぶ: AI が決めて直してよいものは「AI に任せてよい」（needs_human を省く。☑ が付く）、人に聞きたいもの（直す先がコードか .md か迷うものなど）は「人の判断が要る」（needs_human: true と、問い question・選択肢 options（おすすめの 1 つに recommended）・「直さない」の理由 skip_reason）。直すときは ☑ の付いた指摘だけを、答えがあればその答えに従って直し、1 件直すたびに update_finding（finding_status: fixed、note に修正内容）で修正済みにする（再レビューで同じ問題が残っていれば update_finding で未対応へ戻し、チップを付け直す）。☑ の付いた「人の判断が要る」指摘に答えがなければ、直し始める前にチャットで聞き、answer_finding で答えを書く。「この指摘だけ直して」と頼まれたら select_findings で ☑ を付け直す。見送り（update_finding の wont_fix。note に理由）は、人に頼まれたとき（チャットで「直さない」と答えた・「そのほか」の答えが直さない意味のときも）だけ。指摘がなくても、レビューを終えたら確認へ移して止まる。レビュー中から確認（仕様レビュー確認・実装後レビュー確認）へ移すと回を終え、ほかの状態へ移すとレビューを中断して入る前の状態へ戻してから移る（回が始まる前は確認へ移せない）。",
-  `状態は ${TASK_STATES.length} 個で、大グループ（${TASK_PHASES.map((p) => TASK_PHASE_LABELS[p]).join("・")}）に分かれる: ${STATE_FLOW}。AI の番（AI が作業する）は「〜中」と「〜ステップ作成」、仕様作成は利用者と AI で考え、ほかは利用者の番。edit_task の state で、どの状態へも聞かずに移す（作業を始めるとき・終えたとき・チャットで頼まれたとき。完了・取消も）。作業を終えたら次へ移す（実装中 → 実装後レビュー待ち・実装後レビュー中 → 実装後レビュー確認・実装後レビュー修正中 → 実装後レビュー修正済みなど）。`,
-  "仕様作成のタスクを実装待ちにする・つなぎ替え・タスク候補の完了 / 取消は、propose_task で確かめを出す（押すのは利用者。出したら待たずに作業を続ける。結果は次に送るときの指示で伝わる）。タスクを消す・ほかのチャットをつなぐのは利用者だけ。",
+  `状態は ${TASK_STATES.length} 個で、大グループ（${TASK_PHASES.map((p) => TASK_PHASE_LABELS[p]).join("・")}）に分かれる: ${STATE_FLOW}。AI の番（AI が作業する）は「〜中」と「〜ステップ作成」、仕様作成は利用者と AI で考え、ほかは利用者の番。edit_task の state で、どの状態へも聞かずに移す（作業を始めるとき・終えたとき・チャットで頼まれたとき。実装待ち・完了・取消・取消から戻すも、確かめを出さずに移す）。作業を終えたら次へ移す（実装中 → 実装後レビュー待ち・実装後レビュー中 → 実装後レビュー確認・実装後レビュー修正中 → 実装後レビュー修正済みなど）。`,
+  "propose_task で確かめを出すのは、つなぎ替えとタスク候補の完了 / 取消だけ（押すのは利用者。出したら待たずに作業を続ける。結果は次に送るときの指示で伝わる）。タスクを消す・ほかのチャットをつなぐのは利用者だけ。",
 ];
 
 /** 共通のチャットにだけ足す使い方（ほかのプロジェクトのタスクを読み書きできる。チャットはつなげない。番号だけなら共通のタスク） */
@@ -223,22 +223,17 @@ export function taskToolGroup(d: TaskToolDeps): AiToolGroup {
         server: "kickoff_chat",
         name: TASK_TOOLS.propose.name,
         title: TASK_TOOLS.propose.label,
-        description: "利用者が押すと変わる確かめを出す（待たない。同じタスク・候補の同じ種類のまだ押されていない確かめは置き換わる）",
+        description:
+          "利用者が押すと変わる確かめを出す（つなぎ替えとタスク候補の完了 / 取消だけ。待たない。同じタスク・候補の同じ種類のまだ押されていない確かめは置き換わる）。状態を移す・チェックのないステップを直すのに確かめは出さない（edit_task で聞かずにする）",
         input: {
           kind: z
             .enum(AI_PROPOSAL_KINDS)
             .describe(
-              "confirm_steps = 仕様作成のタスクを実装待ちにする・edit_steps = 出せない（チェックのないステップは edit_task で直す。チェックの付いたステップは利用者が直す）・cancel = 取消にする（reason）・restore = 取消から仕様作成へ戻す・relink_chat = このチャットをこのタスクへつなぎ替える（子チャットは出せない）・candidate_done / candidate_cancel = タスク候補を完了 / 取消にする（candidate_path。取消は reason）",
+              "relink_chat = このチャットをこのタスクへつなぎ替える（子チャットは出せない）・candidate_done / candidate_cancel = タスク候補を完了 / 取消にする（candidate_path。取消は reason）",
             ),
-          number: taskNumber().optional().describe("タスクの番号（タスク候補の確かめでなければ要る）"),
+          number: taskNumber().optional().describe("relink_chat: つなぎ替える先のタスクの番号（「0063」なら 63）"),
           candidate_path: z.string().max(TASK_REF_TARGET_MAX).optional().describe("candidate_done・candidate_cancel: 候補の、タスク候補のフォルダからの相対パス"),
-          reason: z.string().max(TASK_TEXT_MAX).optional().describe("cancel・candidate_cancel: 取消の理由の下書き（利用者が直せる）"),
-          remove: z.array(z.number().int().positive()).max(100).optional().describe("edit_steps: 消すステップの ID"),
-          replace: z
-            .array(z.object({ id: z.number().int().positive(), text: z.string().min(1).max(TASK_TEXT_MAX) }))
-            .max(100)
-            .optional()
-            .describe("edit_steps: 書き換えるステップの ID と新しい文"),
+          reason: z.string().max(TASK_TEXT_MAX).optional().describe("candidate_cancel: 取消の理由の下書き（利用者が直せる）"),
           note: z.string().max(TASK_TEXT_MAX).optional().describe("利用者に添える一言（なぜ出すか）"),
           project: projectRefInput("タスクの"),
         },

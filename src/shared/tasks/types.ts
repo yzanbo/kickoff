@@ -194,11 +194,11 @@ export interface TaskSearchResult {
   candidates: string[];
 }
 
-/** 確かめの種類（AI が出し、人が押すと変わる）。done は前に出した完了の確かめを読むためだけに残す（完了にするのは人だけで、AI のツールからは出せない） */
+/** 確かめの種類（AI が出し、人が押すと変わる）。AI_PROPOSAL_KINDS のほか（状態の確かめとステップを変える）は、前に出したものと押した結果の記録を読むためだけに残す（押せない。状態は AI が聞かずに移し、チェックのないステップは聞かずに直すので要らない） */
 const PROPOSAL_KINDS = ["confirm_steps", "edit_steps", "done", "cancel", "restore", "relink_chat", "candidate_done", "candidate_cancel"] as const;
 export type ProposalKind = (typeof PROPOSAL_KINDS)[number];
-/** AI のツール（propose_task）が出せる確かめの種類 */
-export const AI_PROPOSAL_KINDS = ["confirm_steps", "edit_steps", "cancel", "restore", "relink_chat", "candidate_done", "candidate_cancel"] as const satisfies readonly ProposalKind[];
+/** AI のツール（propose_task）がいま出せ、人が押せる確かめの種類（つなぎ替えとタスク候補の完了・取消） */
+export const AI_PROPOSAL_KINDS = ["relink_chat", "candidate_done", "candidate_cancel"] as const satisfies readonly ProposalKind[];
 export type AiProposalKind = (typeof AI_PROPOSAL_KINDS)[number];
 /** 確かめの押すボタンの文（［〜にする］） */
 export const PROPOSAL_KIND_LABELS: Record<ProposalKind, string> = {

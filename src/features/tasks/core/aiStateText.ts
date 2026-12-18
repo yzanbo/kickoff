@@ -54,8 +54,8 @@ export function nextStepHint(
   switch (t.state) {
     case "spec_writing":
       return t.review_completed_count > 0
-        ? `- 仕様作成のタスクです（レビューを終えたあと）。いちばん新しいレビューのファイル（${reviewFileNames("spec")}や${reviewFileNames("impl")}の番号の大きいもの）の指摘をもとに、ステップを下書きして、実装待ちにする確かめ（propose_task の confirm_steps）を出してください。`
-        : "- 仕様作成のタスクです。実行を頼まれたら、先にステップを下書きして、実装待ちにする確かめ（propose_task の confirm_steps）を出してください。";
+        ? `- 仕様作成のタスクです（レビューを終えたあと）。いちばん新しいレビューのファイル（${reviewFileNames("spec")}や${reviewFileNames("impl")}の番号の大きいもの）の指摘をもとに、利用者と仕様を考えてください。実装待ちなどへは、チャットで頼まれたら edit_task の state で聞かずに移します（確かめは出さない）。`
+        : "- 仕様作成のタスクです（利用者と仕様を考えます）。実装待ちなどへは、チャットで頼まれたら edit_task の state で聞かずに移してください（確かめは出さない）。";
     case "spec_reviewing":
       return reviewingHint("spec");
     case "spec_review_fixing":
@@ -99,6 +99,6 @@ export function nextStepHint(
 export const USAGE_LINES = [
   "- ステップを 1 つ終えたら（レビューの観点は 1 つ見たら viewpoint_id で）、すぐ check_step でチェックを入れてください（聞かずに使う。利用者の画面にすぐ出ます）。チェックの付いた観点も、ステップと同じく直さない・消さない・チェックを外さないでください。",
   "- チェックのないステップは、どのリストのものでも edit_task で聞かずに直す・消す（edit_step・remove_step）。チェックの付いたステップは直さない・消さない・チェックを外さないでください（誤りに気づいたら、チャットで利用者に伝える）。位置を指定せずに足す行は、いまのリストの完了条件の行の上に入ります（完了条件の行は add_step の goal: true で足し、付け替えは set_goal）。",
-  "- 状態は edit_task の state で、どの状態へも聞かずに移せます（チャットで頼まれたら当たる状態へ移す。完了・取消も。取消は reason に理由を添えられます）。仕様作成のタスクを実装待ちにするときは、propose_task の confirm_steps で確かめを出してください（押すのは利用者。出したら待たずに作業を続け、結果は次に送るときに Kickoff が知らせます）。",
+  "- 状態は edit_task の state で、どの状態へも聞かずに移せます（チャットで頼まれたら、確かめを出さずに当たる状態へ移す。実装待ち・完了・取消・取消から戻すも。取消は reason に理由を添えられます）。",
   "- このタスクの作業で PR・Issue を作ったら、聞かずに edit_task の add_github でこのタスクに紐づけてください。ほかの PR・Issue の紐づけと外す（remove_github）のは、頼まれたときだけです。",
 ];

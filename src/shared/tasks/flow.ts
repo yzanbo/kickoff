@@ -74,35 +74,27 @@ const NEXT_STATES: Partial<Record<TaskState, TaskState>> = {
 /** AI が作業を終えたときの既定の移り先（人の番・完了・取消は null） */
 export const nextStateOf = (state: TaskState): TaskState | null => NEXT_STATES[state] ?? null;
 
-/** 戻す確かめ（propose_task の restore）の戻す先（取消から戻すときだけ押せる確かめで、仕様作成へ戻す） */
-export const RESTORE_STATE: TaskState = "spec_writing";
-
 /** 確かめがいまも押せるかを決める、タスクと候補のいまの様子（ないものは null） */
 export interface ProposalTarget {
   task: { state: TaskState } | null;
   candidate: { state: CandidateState } | null;
 }
 
-/** 確かめがいまも押せるか（出したあとで状態が変わって合わなくなったら押せない = 「済んでいます」） */
+/** 確かめがいまも押せるか（出したあとで合わなくなったもの・なくした種類のものは押せない = 「済んでいます」） */
 export function proposalApplies(payload: ProposalPayload, { task, candidate }: ProposalTarget): boolean {
   switch (payload.kind) {
-    case "confirm_steps":
-      return task?.state === "spec_writing";
-    case "edit_steps":
-      // AI はもう出さない（チェックのないステップは AI が直に直す）。前に出したものは、出せた状態（実装待ち・実装中）のあいだだけ押せる
-      return task !== null && (task.state === "impl_waiting" || task.state === "implementing");
-    case "done":
-      // AI が完了の確かめを出すことはもうない（完了は AI も edit_task の state で移す）。前に出した確かめは押せない
-      return false;
-    case "cancel":
-      return task !== null && task.state !== "cancelled";
-    case "restore":
-      return task?.state === "cancelled";
     case "relink_chat":
       return task !== null;
     case "candidate_done":
     case "candidate_cancel":
       return candidate?.state === "open";
+    case "confirm_steps":
+    case "edit_steps":
+    case "done":
+    case "cancel":
+    case "restore":
+      // なくした種類（状態の確かめとステップを変える）。前に出したものは押しても動かさない（状態は AI が聞かずに移し、チェックのないステップは聞かずに直す）
+      return false;
   }
 }
 

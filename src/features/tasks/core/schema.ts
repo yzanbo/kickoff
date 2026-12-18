@@ -134,17 +134,13 @@ UPDATE task_events SET detail = json_set(detail, '$.proposal', 'candidate_done')
 UPDATE task_events SET detail = json_set(detail, '$.proposal', 'candidate_cancel') WHERE kind = 'proposal' AND json_extract(detail, '$.proposal') = 'inbox_cancel';
 `;
 
-/**
- * 状態にレビュー待ち・レビュー中・確認待ちを足した（v15。値の一覧は CHECK にしていないので表は作り直さない）。完了にするのは人だけになり、完了から戻すのは AI が聞かずにできるので、まだ押されていない完了の確かめと、完了のタスクを戻す確かめは「済んでいます」にする
- */
+/** 状態にレビュー待ち・レビュー中・確認待ちを足した（v15。値の一覧は CHECK にしていないので表は作り直さない）。完了にするのは人だけになり、完了から戻すのは AI が聞かずにできるので、まだ押されていない完了の確かめと、完了のタスクを戻す確かめは「済んでいます」にする */
 export const TASKS_SCHEMA_V15 = `
 UPDATE task_proposals SET status = 'stale', resolved_at = ${NOW}
   WHERE status = 'pending' AND (kind = 'done' OR (kind = 'restore' AND task_id IN (SELECT id FROM tasks WHERE state = 'done')));
 `;
 
-/**
- * ステップを回ごと・2 つのリスト（実行・レビュー）に分けた（v16）。tasks.round はいまの回で、直しで検討中へ戻すたびに増える（新しい回は空から始まり、前の回のステップは残す）。回はステップがなくても進むので、ステップの最大からは読まずに持つ。いまあるステップは 1 回目の実行のリストに入れる
- */
+/** ステップを回ごと・2 つのリスト（実行・レビュー）に分けた（v16）。tasks.round はいまの回で、直しで検討中へ戻すたびに増える（新しい回は空から始まり、前の回のステップは残す）。回はステップがなくても進むので、ステップの最大からは読まずに持つ。いまあるステップは 1 回目の実行のリストに入れる */
 export const TASKS_SCHEMA_V16 = `
 ALTER TABLE tasks ADD COLUMN round INTEGER NOT NULL DEFAULT 1 CHECK (round >= 1);
 ALTER TABLE task_steps ADD COLUMN round INTEGER NOT NULL DEFAULT 1 CHECK (round >= 1);
@@ -498,3 +494,6 @@ ALTER TABLE tasks ADD COLUMN request_number INTEGER CHECK (request_number >= 1 A
 
 /** v32: 一続きの作業（chat の WorkChain の ID）ごとの、AI がこのタスクの青の状態へ移した・作業の書き込みをした印（止まった作業を取り消すかを決める）。タスクを消したら消え、控えには入れない */
 export const TASKS_SCHEMA_V32 = "CREATE TABLE task_work_chains (task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE, chain_id TEXT NOT NULL CHECK (chain_id <> ''), PRIMARY KEY (task_id, chain_id)) STRICT;";
+
+/** v34: 状態の確かめ（実装待ち・完了・取消・取消から戻す）とステップを変える確かめをなくしたので、まだ押されていないものを「済んでいます」にする（AI は状態を聞かずに移し、チェックのないステップは聞かずに直す。前に出したものは読むだけで押せない。flow.ts の proposalApplies） */
+export const TASKS_SCHEMA_V34 = `UPDATE task_proposals SET status = 'stale', resolved_at = ${NOW} WHERE status = 'pending' AND kind IN ('confirm_steps', 'edit_steps', 'done', 'cancel', 'restore');`;

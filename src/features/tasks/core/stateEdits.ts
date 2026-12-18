@@ -27,10 +27,9 @@ import { cancelPlanOf, type StoppedWorkPlan } from "./stoppedWorkModel";
 import { createWorkerEdits } from "./workerEdits";
 import { workerOnMove, type RequestCause, type WorkerMover } from "./workerModel";
 
-/** 状態変更の追加引数（押している最中の確かめ・人が移す道・取消理由（省ける）・実装の作業場所） */
+/** 状態変更の追加引数（人が移す道・取消理由（省ける）・実装の作業場所） */
 export interface SetStateOptions {
-  except?: number;
-  /** 人が移す道（PATCH の via。頼むルートは start。AI のツールと、確かめを押して移すときは省く） */
+  /** 人が移す道（PATCH の via。頼むルートは start。AI のツールは省く） */
   via?: TaskMoveVia;
   reason?: string | null;
   implWorkplace?: TaskWorkplace | null;
@@ -61,8 +60,7 @@ const causeOf = (actor: Actor, opts: SetStateOptions): RequestCause =>
   opts.request !== undefined ? { kind: "button", request: opts.request } : actor === "user" ? { kind: "user" } : { kind: "ai" };
 
 export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">, stopped: TaskStoppedWork) {
-  const staleProposals = (row: TaskRow, except?: number): void =>
-    void s.records.proposals.staleWhere({ taskId: row.id }, (p) => p.id !== except && !proposalApplies(p.payload, { task: row, candidate: null }));
+  const staleProposals = (row: TaskRow): void => void s.records.proposals.staleWhere({ taskId: row.id }, (p) => !proposalApplies(p.payload, { task: row, candidate: null }));
 
   const workers = createWorkerEdits(s, clock, stopped);
   const { applyWorker } = workers;
@@ -90,17 +88,17 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">, stop
    * 状態を移す（トランザクションの中で呼ぶ）。入ったときに起きること（stateEntry）を当て、状態の記録を残し、合わなくなった確かめを「済んでいます」にする。
    * 足した記録も返す（頼むボタンで移したのを取り消すときに消す）
    */
-  function moveInTx(t: TaskRow, to: TaskState, e: Omit<StateEntry, "from">, except?: number) {
+  function moveInTx(t: TaskRow, to: TaskState, e: Omit<StateEntry, "from">) {
     const entered = enterState(s, t, to, { ...e, from: t.state });
     const row = s.tasks.update(t.id, { state: to, state_changed_at: e.now, ...entered.patch });
     const moved = s.records.events.add(t.id, e.actor, { kind: "state", from: t.state, to, reason: e.reason });
-    staleProposals(row, except);
+    staleProposals(row);
     return { row, eventIds: [moved] };
   }
 
   /**
    * レビュー中から移すときの抜け方（レビュー中でない・同じ状態なら null）。人のメニュー・元に戻すなど移し方の印のある操作は決まりに合わなければ断る。
-   * AI と、移し方の印のない操作（確かめを押したとき）は移す先で決め、回が始まる前に確認へ移すのは断る
+   * AI は移す先で決め、回が始まる前に確認へ移すのは断る
    */
   function reviewLeave(t: TaskRow, to: TaskState, actor: Actor, via: TaskMoveVia | undefined): ReviewLeave | null {
     const side = reviewingSideOf(t.state);
@@ -153,14 +151,14 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">, stop
           const next = applyWorker(row, workerOnMove(t.state, to, mover), causeOf(actor, opts), entry.now);
           return { row: next, changed: true, notify: true, cancel: cancelPlanOf(t, next, mover) };
         };
-        if (leave?.kind !== "interrupt") return settle(moveInTx(t, to, entry, opts.except).row);
+        if (leave?.kind !== "interrupt") return settle(moveInTx(t, to, entry).row);
         // 中断して入る前の状態へ戻してから移す（状態の履歴に 2 行。行き先が戻る先なら 1 行）。回は中断中にして、次に始めるときに見ていたものを比べる。
         // 戻すのは元に戻すのと同じなので、戻る先が修正の状態でも ☑ を付けず、修正の記録も作らない
         const side = reviewingSideOf(t.state);
         const open = side === null ? undefined : s.reviews.startedReview(t.id, side);
         if (open) s.reviews.setStatus(open.id, "interrupted");
-        const back = moveInTx(t, leave.back, { ...entry, reason: null, via: "undo" }, opts.except).row;
-        return settle(leave.then === null ? back : moveInTx(back, leave.then, entry, opts.except).row);
+        const back = moveInTx(t, leave.back, { ...entry, reason: null, via: "undo" }).row;
+        return settle(leave.then === null ? back : moveInTx(back, leave.then, entry).row);
       },
       "immediate",
     );

@@ -4,7 +4,7 @@ import { aiToolId, aiToolViewOf, type AiToolView } from "@shared/foundation/aiTo
 import { TASK_STATE_LABELS, taskNumberLabel } from "@shared/chat/chatTask";
 import { readTaskState } from "./legacyStates";
 import { FINDING_STATUS_LABELS } from "./reviews";
-import { PROPOSAL_KIND_LABELS } from "./types";
+import { AI_PROPOSAL_KINDS, PROPOSAL_KIND_LABELS } from "./types";
 
 /**
  * タスク候補の変え方（edit_candidate の kind。add = 足す・move = タイトルか見出しを変える・trash = Kickoff のゴミ箱へ。
@@ -139,7 +139,7 @@ function describeCreateTask(input: Record<string, unknown>): string {
   return inProject(input, from ? `タスク候補の「${from}」から` : str(input.name));
 }
 
-/** 確かめ（「0063 完了にする」「タスク候補の a.md 候補を取消にする」） */
+/** 確かめ（「0063 つなぎ替える」「タスク候補の a.md 候補を取消にする」） */
 function describeProposeTask(input: Record<string, unknown>): string {
   const label = labelOf(PROPOSAL_KIND_LABELS, input.kind);
   const candidate = str(input.candidate_path);
@@ -181,7 +181,12 @@ export function proposalMade(result: { content: string; is_error: boolean } | un
 /** 確かめを出すツール（propose_task と、作ったタスクへのつなぎ替えを確かめる create_task） */
 export const PROPOSING_TOOLS: readonly AiToolView[] = [TASK_TOOLS.propose, TASK_TOOLS.create];
 
-/** 確かめのカードを出さない所（スマホ）で、ツールの行に添える文。確かめを出すツールで確かめを出せたとき（proposalMade）だけ */
-export function proposalNoteOf(toolName: string, result: { content: string; is_error: boolean }): string | null {
-  return PROPOSING_TOOLS.some((t) => aiToolId(t) === toolName) && proposalMade(result) ? PROPOSAL_ELSEWHERE_NOTE : null;
+/**
+ * 確かめのカードを出さない所（スマホ）で、ツールの行に添える文。確かめを出すツールで確かめを出せたとき（proposalMade）だけで、
+ * 前に出した、いまはなくした種類の propose_task（AI_PROPOSAL_KINDS のほか）には添えない（パソコンでも押せない「済み」になっているため）
+ */
+export function proposalNoteOf(toolName: string, input: Record<string, unknown>, result: { content: string; is_error: boolean }): string | null {
+  if (!PROPOSING_TOOLS.some((t) => aiToolId(t) === toolName) || !proposalMade(result)) return null;
+  const retired = toolName === aiToolId(TASK_TOOLS.propose) && !AI_PROPOSAL_KINDS.some((k) => k === input.kind);
+  return retired ? null : PROPOSAL_ELSEWHERE_NOTE;
 }

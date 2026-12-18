@@ -38,13 +38,9 @@ import type {
 } from "./types";
 import type { TaskWorkplace } from "./workplace";
 
-/**
- * 確かめを押すときの中身（cancel_reason は取消の理由で、省けば確かめの下書き。タスクの取消は空でもよく、タスク候補の取消は要る。
- * archive_chats はつないだチャットもアーカイブする）
- */
+/** 確かめを押すときの中身（cancel_reason はタスク候補の取消の理由で、省けば確かめの下書き。空なら断る） */
 export interface ProposalAnswer {
   cancel_reason?: string;
-  archive_chats?: boolean;
 }
 
 export const taskContract = {

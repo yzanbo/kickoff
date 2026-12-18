@@ -7,7 +7,6 @@ import {
   moveBlockReason,
   nextStateOf,
   proposalApplies,
-  RESTORE_STATE,
   REVIEW_EXIT_ONLY,
   REVIEW_NOT_STARTED,
   reviewExitActionsOf,
@@ -15,7 +14,7 @@ import {
   stepProgress,
 } from "./flow";
 import { makeTaskSummary } from "./testing";
-import { TASK_MOVE_VIAS } from "./types";
+import { TASK_MOVE_VIAS, type ProposalPayload } from "./types";
 
 test("人がメニュー・ドラッグで入れないのは AI の番（青）の 7 つだけ。完了・取消を含め、ほかはどこへでも入れる", () => {
   const blocked = TASK_STATES.filter((to) => handMoveBlockReason(to) !== null);
@@ -50,25 +49,23 @@ test("次へ（AI が作業を終えたときの移り先）は AI の番の状�
   for (const s of ["spec_writing", "impl_waiting", "impl_review_checking", "impl_review_fixed", "done", "cancelled"] as const) assert.equal(nextStateOf(s), null, s);
 });
 
-test("確かめは、いまの状態に合うときだけ押せる。戻す確かめは取消から仕様作成へ", () => {
+test("確かめは、つなぎ替えはタスクがあるあいだ、タスク候補の完了・取消はまだ完了・取消にしていない候補だけ押せる。なくした種類（状態の確かめ・ステップを変える）はいつも押せない", () => {
   const task = (state: TaskState) => ({ task: { state }, candidate: null });
-  assert.equal(proposalApplies({ kind: "confirm_steps" }, task("spec_writing")), true);
-  assert.equal(proposalApplies({ kind: "confirm_steps" }, task("impl_waiting")), false);
-  // 完了の確かめは前に出したものだけ（押せない。完了は AI も状態で移す）
-  assert.equal(proposalApplies({ kind: "done" }, task("impl_review_checking")), false);
-  assert.equal(proposalApplies({ kind: "cancel", reason: "要らない" }, task("impl_reviewing")), true);
-  assert.equal(proposalApplies({ kind: "cancel", reason: "要らない" }, task("done")), true);
-  assert.equal(proposalApplies({ kind: "cancel", reason: "要らない" }, task("cancelled")), false);
-  assert.equal(proposalApplies({ kind: "restore" }, task("cancelled")), true);
-  assert.equal(proposalApplies({ kind: "restore" }, task("implementing")), false);
-  assert.equal(proposalApplies({ kind: "restore" }, task("done")), false);
-  assert.equal(RESTORE_STATE, "spec_writing");
-  // 前に出したステップの書き換えは、出せた状態（実装待ち・実装中）のあいだだけ押せる
-  assert.equal(proposalApplies({ kind: "edit_steps", remove: [1], replace: [] }, task("implementing")), true);
-  assert.equal(proposalApplies({ kind: "edit_steps", remove: [1], replace: [] }, task("spec_writing")), false);
+  for (const state of TASK_STATES) assert.equal(proposalApplies({ kind: "relink_chat", chat_id: 1 }, task(state)), true, state);
+  assert.equal(proposalApplies({ kind: "relink_chat", chat_id: 1 }, { task: null, candidate: null }), false);
   assert.equal(proposalApplies({ kind: "candidate_done" }, { task: null, candidate: { state: "open" } }), true);
+  assert.equal(proposalApplies({ kind: "candidate_cancel", reason: "x" }, { task: null, candidate: { state: "open" } }), true);
   assert.equal(proposalApplies({ kind: "candidate_cancel", reason: "x" }, { task: null, candidate: { state: "done" } }), false);
-  assert.equal(proposalApplies({ kind: "done" }, { task: null, candidate: null }), false);
+  assert.equal(proposalApplies({ kind: "candidate_done" }, { task: null, candidate: { state: "cancelled" } }), false);
+  // 前に出せた状態でも押せない（状態は AI が聞かずに移し、チェックのないステップは聞かずに直すので、確かめを種類ごとなくした）
+  const retired: [ProposalPayload, TaskState][] = [
+    [{ kind: "confirm_steps" }, "spec_writing"],
+    [{ kind: "edit_steps", remove: [1], replace: [] }, "implementing"],
+    [{ kind: "done" }, "impl_review_checking"],
+    [{ kind: "cancel", reason: "要らない" }, "impl_reviewing"],
+    [{ kind: "restore" }, "cancelled"],
+  ];
+  for (const [payload, state] of retired) assert.equal(proposalApplies(payload, task(state)), false, payload.kind);
 });
 
 test("ステップの進みは「チェックした数/全部」。ステップがなければ出さない", () => {

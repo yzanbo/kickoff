@@ -1,89 +1,81 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeChatTask } from "@shared/chat/testing";
-import { makeTaskDetail, makeTaskProposal, makeTaskStep, makeTaskStepList, makeTaskSummary } from "@shared/tasks/testing";
-import type { ProposalPayload, TaskStep } from "@shared/tasks/types";
+import { makeTaskDetail, makeTaskProposal } from "@shared/tasks/testing";
+import type { ProposalPayload } from "@shared/tasks/types";
 import {
   acceptBlock,
-  closesTask,
-  currentListSteps,
-  editStepLines,
+  asksReason,
   candidateHasPending,
+  isPressable,
   linkRowOf,
   pendingProposalsOf,
   proposalQuestion,
   proposalResultText,
   proposalsByCandidate,
   reasonDraftOf,
-  restoreMove,
   withProposal,
+  type PressableProposal,
 } from "./proposalModel";
 
 const proposal = (payload: ProposalPayload, patch: Parameters<typeof makeTaskProposal>[1] = {}) => makeTaskProposal(1, { payload, ...patch });
-const step = (id: number, text: string): TaskStep => makeTaskStep(id, text);
+const onCandidate = { task_number: null, candidate_path: "サイドバー/幅を覚える.md" };
 
-test("問い: 種類ごと。戻す先はいまの状態から、タスク候補は名前を入れる", () => {
-  assert.equal(proposalQuestion(proposal({ kind: "done" }), makeTaskSummary(1, { state: "implementing" })), "完了にしますか？");
-  // 実装待ちにする確かめは移すだけ（ステップの確定は実装中に入ったとき）
-  assert.equal(proposalQuestion(proposal({ kind: "confirm_steps" }), makeTaskSummary(1)), "実装待ちにしますか？");
-  assert.equal(proposalQuestion(proposal({ kind: "edit_steps", remove: [1], replace: [] }), makeTaskSummary(1, { state: "implementing" })), "ステップを変えますか？");
-  // 戻す確かめは取消から仕様作成へだけ（完了からは AI が聞かずに戻す）
-  assert.equal(proposalQuestion(proposal({ kind: "restore" }), makeTaskSummary(1, { state: "done" })), "戻しますか？");
-  assert.equal(proposalQuestion(proposal({ kind: "restore" }), makeTaskSummary(1, { state: "cancelled" })), "仕様作成に戻しますか？");
-  // 戻せない状態（合わなくなった）・タスクが届く前は、戻す先を言わない
-  assert.equal(proposalQuestion(proposal({ kind: "restore" }), makeTaskSummary(1, { state: "implementing" })), "戻しますか？");
-  assert.equal(proposalQuestion(proposal({ kind: "restore" }), null), "戻しますか？");
-  const candidate = proposal({ kind: "candidate_cancel", reason: "要らない" }, { task_number: null, candidate_path: "サイドバー/幅を覚える.md" });
-  assert.equal(proposalQuestion(candidate, null), "タスク候補「幅を覚える」を取消にしますか？");
-  // 共通のチャットに出す、ほかのプロジェクトの確かめはプロジェクトの名前を前に付ける（タスクの確かめの問いは番号を持たないので変わらない）
-  assert.equal(proposalQuestion(candidate, null, "kickoff"), "kickoff のタスク候補「幅を覚える」を取消にしますか？");
-  assert.equal(proposalQuestion(proposal({ kind: "done" }), null, "kickoff"), "完了にしますか？");
+/** 押せるカードの確かめ（押せることを確かめて型を絞る） */
+function pressable(payload: ProposalPayload, patch: Parameters<typeof makeTaskProposal>[1] = {}): PressableProposal {
+  const p = proposal(payload, patch);
+  assert.ok(isPressable(p), payload.kind);
+  return p;
+}
+
+/** なくした種類（前に出したものを読むだけ） */
+const RETIRED: ProposalPayload[] = [{ kind: "confirm_steps" }, { kind: "edit_steps", remove: [1], replace: [] }, { kind: "done" }, { kind: "cancel", reason: "r" }, { kind: "restore" }];
+
+test("押せるか: まだ押されていない、つなぎ替え・タスク候補の完了・取消だけ押せるカードにする（なくした種類は、まだ押されていなくても結果の 1 行）", () => {
+  assert.equal(isPressable(proposal({ kind: "relink_chat", chat_id: 1 })), true);
+  assert.equal(isPressable(proposal({ kind: "candidate_done" }, onCandidate)), true);
+  assert.equal(isPressable(proposal({ kind: "candidate_cancel", reason: "r" }, onCandidate)), true);
+  assert.equal(isPressable(proposal({ kind: "relink_chat", chat_id: 1 }, { status: "accepted" })), false);
+  for (const payload of RETIRED) {
+    assert.equal(isPressable(proposal(payload)), false, payload.kind);
+    assert.equal(isPressable(proposal(payload, { status: "stale" })), false, payload.kind);
+  }
 });
 
-test("確かめで見せるステップ: いまのリスト（最後に使い始めたもの）の行だけ（前のリストは入れない。リストがなければ空）", () => {
-  const detail = makeTaskDetail(1, {
-    step_lists: [makeTaskStepList(1), makeTaskStepList(2, { kind: "fix", number: 1 })],
-    steps: [makeTaskStep(1, "実装 1"), makeTaskStep(2, "直し", { list_id: 2 }), makeTaskStep(4, "完了条件", { list_id: 2, is_goal: true })],
-  });
-  assert.deepEqual(currentListSteps(detail).map((s) => s.id), [2, 4]);
-  assert.deepEqual(currentListSteps(makeTaskDetail(1, { steps: [makeTaskStep(3, "a")] })), []);
+test("問い: 種類ごと。タスク候補は名前を入れる", () => {
+  assert.equal(proposalQuestion(pressable({ kind: "relink_chat", chat_id: 1 })), "チャットをつなぎ替えますか？");
+  assert.equal(proposalQuestion(pressable({ kind: "candidate_done" }, onCandidate)), "タスク候補「幅を覚える」を完了にしますか？");
+  const cancel = pressable({ kind: "candidate_cancel", reason: "要らない" }, onCandidate);
+  assert.equal(proposalQuestion(cancel), "タスク候補「幅を覚える」を取消にしますか？");
+  // 共通のチャットに出す、ほかのプロジェクトの確かめはプロジェクトの名前を前に付ける（つなぎ替えの問いは番号を持たないので変わらない）
+  assert.equal(proposalQuestion(cancel, "kickoff"), "kickoff のタスク候補「幅を覚える」を取消にしますか？");
+  assert.equal(proposalQuestion(pressable({ kind: "relink_chat", chat_id: 1 }), "kickoff"), "チャットをつなぎ替えますか？");
 });
 
-test("押せるか: 済んだ確かめ・空の取消の理由は押せない（「実装待ちにする」はステップがなくても押せる）", () => {
-  const cancel = proposal({ kind: "cancel", reason: "AI の下書き" });
+test("押せない理由: 済んだ確かめ・空の取消の理由（理由の欄と AI の下書きはタスク候補の取消だけ）", () => {
+  const cancel = pressable({ kind: "candidate_cancel", reason: "AI の下書き" }, onCandidate);
+  assert.equal(asksReason(cancel), true);
   assert.equal(reasonDraftOf(cancel), "AI の下書き");
   assert.equal(acceptBlock(cancel, { reason: "  \n " }), "取消の理由を書いてください");
   assert.equal(acceptBlock(cancel, { reason: "直した理由" }), null);
-  assert.equal(acceptBlock(proposal({ kind: "confirm_steps" }), { reason: "" }), null);
-  assert.equal(acceptBlock(proposal({ kind: "done" }, { status: "stale" }), { reason: "" }), "済んでいます");
-  assert.equal(reasonDraftOf(proposal({ kind: "done" })), "");
-  // 完了・取消にする確かめだけに、アーカイブとワークツリーを添える
-  assert.deepEqual([closesTask(proposal({ kind: "done" })), closesTask(cancel), closesTask(proposal({ kind: "restore" }))], [true, true, false]);
+  const relink = pressable({ kind: "relink_chat", chat_id: 1 });
+  assert.equal(asksReason(relink), false);
+  assert.equal(reasonDraftOf(relink), "");
+  assert.equal(acceptBlock(relink, { reason: "" }), null);
+  assert.equal(acceptBlock({ ...relink, status: "stale" }, { reason: "" }), "済んでいます");
 });
 
-test("押したあとの文: 押したボタン・しない・置き換わった・合わなくなった（どの確かめかを入れる）", () => {
+test("押したあとの文: 押したボタン・しない・置き換わった・合わなくなった（どの確かめかを入れる）。なくした種類のまだ押されていない・済んだものは「なくなりました」", () => {
+  assert.equal(proposalResultText(proposal({ kind: "relink_chat", chat_id: 1 }, { status: "accepted" })), "［つなぎ替える］を押しました");
+  assert.equal(proposalResultText(proposal({ kind: "candidate_cancel", reason: "r" }, { ...onCandidate, status: "rejected" })), "「候補を取消にする」は［しない］で閉じました");
+  assert.equal(proposalResultText(proposal({ kind: "relink_chat", chat_id: 1 }, { status: "replaced" })), "「つなぎ替える」は新しい確かめに置き換わりました");
+  assert.equal(proposalResultText(proposal({ kind: "candidate_done" }, { ...onCandidate, status: "stale" })), "済んでいます（状態が変わって「候補を完了にする」は押せなくなりました）");
+  // なくした種類: 移行で済みにしたものは、状態が変わったからではないので「なくなりました」。前に押した・閉じた記録はそのまま読む
+  assert.equal(proposalResultText(proposal({ kind: "confirm_steps" }, { status: "stale" })), "済んでいます（「実装待ちにする」の確かめはなくなりました）");
+  assert.equal(proposalResultText(proposal({ kind: "restore" })), "済んでいます（「戻す」の確かめはなくなりました）");
   assert.equal(proposalResultText(proposal({ kind: "done" }, { status: "accepted" })), "［完了にする］を押しました");
   assert.equal(proposalResultText(proposal({ kind: "cancel", reason: "r" }, { status: "rejected" })), "「取消にする」は［しない］で閉じました");
-  assert.equal(proposalResultText(proposal({ kind: "done" }, { status: "replaced" })), "「完了にする」は新しい確かめに置き換わりました");
-  assert.equal(proposalResultText(proposal({ kind: "restore" }, { status: "stale" })), "済んでいます（状態が変わって「戻す」は押せなくなりました）");
-});
-
-test("ステップの書き換え: 消す・書き換えるステップのいまの文（もうないステップは null）", () => {
-  const p = proposal({ kind: "edit_steps", remove: [2, 9], replace: [{ id: 1, text: "新しい文" }] });
-  assert.deepEqual(editStepLines(p, [step(1, "前の文"), step(2, "消す文")]), {
-    remove: [
-      { id: 2, text: "消す文" },
-      { id: 9, text: null },
-    ],
-    replace: [{ id: 1, before: "前の文", after: "新しい文" }],
-  });
-  assert.deepEqual(editStepLines(proposal({ kind: "done" }), [step(1, "x")]), { remove: [], replace: [] });
-});
-
-test("戻す: いまの状態と戻す先（戻せない状態は null）", () => {
-  assert.equal(restoreMove({ state: "done" }), null);
-  assert.deepEqual(restoreMove({ state: "cancelled" }), { from: "cancelled", to: "spec_writing" });
-  assert.equal(restoreMove({ state: "impl_waiting" }), null);
+  assert.equal(proposalResultText(proposal({ kind: "edit_steps", remove: [], replace: [] }, { status: "replaced" })), "「ステップを変える」は新しい確かめに置き換わりました");
 });
 
 test("1 件の画面: まだ押されていない確かめだけを出し、押した確かめは知らせを待たずに入れ替える", () => {

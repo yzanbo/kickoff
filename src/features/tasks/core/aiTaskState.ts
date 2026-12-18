@@ -25,7 +25,7 @@ const AFTER_MOVE: Partial<Record<TaskState, string>> = {
   impl_review_fixed: "再レビュー（実装後レビューを頼む）か完了かは利用者が決めます。",
   impl_step_writing: "いまのリストにステップを書いてください（完了条件の行は add_step の goal: true）。",
   impl_review_fix_step_writing: "いまのリスト（直し N）に、☑ の付いた指摘を直すステップを書いてください（完了条件の行は add_step の goal: true）。",
-  spec_writing: "ステップ・チェック・直す指摘の ☑ はそのままです。ステップを直したら、実装待ちにする確かめ（propose_task の confirm_steps）を出してください。",
+  spec_writing: "ステップ・チェック・直す指摘の ☑ はそのままです。利用者と仕様を考え、実装待ちなどへはチャットで頼まれたら edit_task の state で聞かずに移してください。",
 };
 
 /**

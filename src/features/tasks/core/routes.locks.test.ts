@@ -1,4 +1,4 @@
-// API のテスト: タスクのロック（青の状態で、作業を頼まれたチャットかその子孫が作業中のあいだ、人の移し・確かめ・［続ける］を断る）と、
+// API のテスト: タスクのロック（青の状態で、作業を頼まれたチャットかその子孫が作業中のあいだ、人の移し・［続ける］を断る）と、
 // 作業を頼まれたチャットの人の道での決まり・要約の lock の種類と知らせの文・ロックが変わったときの SSE の送り直し。AI のツールの道は tools.locks.test.ts、
 // 送信待ちの依頼（queued）は routes.requests.test.ts・routes.reviewQueue.test.ts
 import assert from "node:assert/strict";
@@ -39,9 +39,9 @@ function setupLocks() {
   return { ...t, projectId, params, detail, lockNow, patch, newChat, startChat, chat, send, implementing, askContinue };
 }
 
-test("ロック中は、人のメニュー・ドラッグ・知らせのボタン・元に戻す・頼むルートの移しと確かめ・［続ける］を断り、名前とステップの書き込みは通す。止まると外れて移せる", async () => {
+test("ロック中は、人のメニュー・ドラッグ・知らせのボタン・元に戻す・頼むルートの移し・［続ける］を断り、名前とステップの書き込みは通す。止まると外れて移せる", async () => {
   const t = setupLocks();
-  const { call, provider, projectId, detail, lockNow, patch, newChat, startChat, chat, implementing, askContinue } = t;
+  const { call, provider, detail, lockNow, patch, newChat, startChat, chat, implementing, askContinue } = t;
   await implementing();
   const worker = chat("実装");
   const release = provider.hold();
@@ -61,15 +61,6 @@ test("ロック中は、人のメニュー・ドラッグ・知らせのボタ�
     const res = await patch(body);
     assert.deepEqual([res.status, errorOf(res)], [409, moveNotice], body.via);
   }
-  // 確かめを押して移すときも断り、確かめは残す（AI のツールと同じ形の行を入れる）
-  const taskId = (t.k.db.prepare("SELECT id FROM tasks WHERE project_id = ? AND number = 1").get(projectId) as { id: number }).id;
-  const proposal = t.k.db
-    .prepare("INSERT INTO task_proposals (project_id, task_id, kind, payload, status) VALUES (?, ?, 'cancel', ?, 'pending') RETURNING id")
-    .get(projectId, taskId, JSON.stringify({ reason: "やめる" })) as { id: number };
-  const accepted = await t.api("POST /api/projects/:projectId/task-proposals/:proposalId/accept", { params: { projectId, proposalId: proposal.id }, body: {} });
-  assert.deepEqual([accepted.status, errorOf(accepted)], [409, moveNotice]);
-  assert.equal((await detail()).proposals.find((p) => p.id === proposal.id)?.status, "pending");
-
   // ［続ける］は、同じチャット・ほかのチャット・新しいチャットのどれでも断り、何も送らない
   const sent = provider.prompts.length;
   const askNotice = "チャット「実装」で AI が作業中です。止めてから頼めます";

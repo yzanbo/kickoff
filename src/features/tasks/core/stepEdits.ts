@@ -91,23 +91,5 @@ export function createStepEdits(s: TaskService, clock: Pick<Clock, "iso">) {
       s.records.events.add(t.id, actor, { kind: "step_removed", text: step.text });
       await s.afterTaskChange(project, t);
     },
-    /** 確かめで押された、ステップの書き換え・削除（人が押すので、どのリストのものも。もうないステップと、変わらない文は飛ばす） */
-    async applyEdit(project: Project, number: number, remove: readonly number[], replace: readonly { id: number; text: string }[], actor: Actor): Promise<void> {
-      const t = s.require(project, number);
-      for (const r of replace) {
-        const text = r.text.trim();
-        const step = s.steps.get(t.id, r.id);
-        if (!step || !text || step.text === text) continue;
-        s.steps.setText(r.id, text);
-        s.records.events.add(t.id, actor, { kind: "step_edited", text });
-      }
-      for (const id of remove) {
-        const step = s.steps.get(t.id, id);
-        if (!step) continue;
-        s.steps.remove(id);
-        s.records.events.add(t.id, actor, { kind: "step_removed", text: step.text });
-      }
-      await s.afterTaskChange(project, t);
-    },
   };
 }

@@ -104,7 +104,7 @@ export function answeredProposals<P extends TaskProposal>(list: readonly P[]): P
 }
 
 /**
- * 確かめの呼び名（「タスク 0063 の「完了にする」（確かめ ID: 12）」）。project は共通のチャットがほかのプロジェクトに出した確かめのときのプロジェクトの名前で、
+ * 確かめの呼び名（「タスク 0063 の「つなぎ替える」（確かめ ID: 12）」）。project は共通のチャットがほかのプロジェクトに出した確かめのときのプロジェクトの名前で、
  * 番号・タスク候補の前に付ける（「タスク kickoff 0063 の…」「kickoff のタスク候補「a.md」の…」）
  */
 export function proposalText(p: TaskProposal, project: string | null = null): string {

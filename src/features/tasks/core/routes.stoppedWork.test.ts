@@ -150,7 +150,7 @@ test("作業を終えて止まった作業を頼まれたチャット: 取り消
   assert.ok(!provider.lastTurnContext?.includes("止まっているあいだに"));
 });
 
-test("通信の待ち: 人が知らせのボタン・元に戻す・確かめを押して青の状態から移しても取り消す（どの道でも同じ）", async () => {
+test("通信の待ち: 人が知らせのボタン・元に戻すで青の状態から移しても取り消す（どの道でも同じ）", async () => {
   const t = setup({ features: ["tasks", "queue"] });
   const { runner, provider, network } = t;
   const a = taskApi(t);
@@ -166,21 +166,9 @@ test("通信の待ち: 人が知らせのボタン・元に戻す・確かめを
     await until(() => runner.live(worker).reconnect !== null);
     await a.patch(body);
     assert.deepEqual([runner.stoppedWork(worker), runner.live(worker).reconnect], [null, null], body.via);
-    // 次の確かめのために、実装中へ戻す
+    // 次の道を確かめるために、実装中へ戻す
     await a.patch({ state: "implementing", via: "start" });
   }
-  // 確かめ（AI が出した取消）を人が押して移す
-  const worker = a.chat("実装 確かめ");
-  provider.networkFailures = 1;
-  await a.askContinue(worker);
-  await until(() => runner.live(worker).reconnect !== null);
-  const taskId = (t.k.db.prepare("SELECT id FROM tasks WHERE project_id = ? AND number = 1").get(t.project.id) as { id: number }).id;
-  const proposal = t.k.db
-    .prepare("INSERT INTO task_proposals (project_id, task_id, kind, payload, status) VALUES (?, ?, 'cancel', ?, 'pending') RETURNING id")
-    .get(t.project.id, taskId, JSON.stringify({ reason: "やめる" })) as { id: number };
-  const accepted = await t.api("POST /api/projects/:projectId/task-proposals/:proposalId/accept", { params: { projectId: t.project.id, proposalId: proposal.id }, body: {} });
-  assert.equal(accepted.status, 200, errorOf(accepted));
-  assert.deepEqual([(await a.detail()).task.state, runner.stoppedWork(worker)], ["cancelled", null]);
 });
 
 test("起動したときの確かめ: 作業中のまま終えた作業を頼まれたチャットは、起動し直したあと人が青の状態から移すと作業を続けるかを聞かず、次の実行に知らせを添える", async () => {

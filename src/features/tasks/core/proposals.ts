@@ -1,8 +1,9 @@
-// 確かめ（AI が出し、人が押すと変わるもの）。AI を待たせずに DB に残し、まだ押されていないものは同じタスク・候補の同じ種類で 1 つ。
-// 押した・しないは記録に残し、次に送るときの AI への指示で伝わる（別の知らせは送らない）。合わなくなったものは押せない（「済んでいます」）
+// 確かめ（AI が出し、人が押すと変わるもの。つなぎ替えとタスク候補の完了・取消）。AI を待たせずに DB に残し、まだ押されていないものは同じタスク・候補の同じ種類で 1 つ。
+// 押した・しないは記録に残し、次に送るときの AI への指示で伝わる（別の知らせは送らない）。合わなくなったものと、なくした種類（状態の確かめと
+// ステップを変える。前に出したものを読むだけ）は、押しても動かさない（「済んでいます」）
 import type { Project } from "@shared/projects/types";
 import type { ProposalAnswer } from "@shared/tasks/contract";
-import { proposalApplies, RESTORE_STATE, type ProposalTarget } from "@shared/tasks/flow";
+import { proposalApplies, type ProposalTarget } from "@shared/tasks/flow";
 import type { ProposalPayload, TaskProposal } from "@shared/tasks/types";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import type { StoredProposal } from "./db/records";
@@ -10,13 +11,12 @@ import type { TaskRow } from "./db/tasks";
 import type { TaskEdits } from "./edits";
 import { publicProposal, type TaskService } from "./service";
 
-/** 確かめを押したときに要る、ほかの機能の力（チャットのつなぎ替え・つないだチャットのアーカイブ） */
+/** 確かめを押したときに要る、ほかの機能の力（チャットのつなぎ替え） */
 export interface ProposalHooks {
   /** つなぎ替える（proposalId = 押した確かめ） */
   relinkChat(project: Project, task: TaskRow, chatId: number, proposalId: number): Promise<void>;
   /** つなぎ替えがまだ合うか（チャットが同じプロジェクトにあり、まだそのタスクにつながっていない） */
   relinkApplies(project: Project, task: TaskRow, chatId: number): boolean;
-  archiveChats(project: Project, task: TaskRow): Promise<void>;
 }
 
 /** AI が出す確かめ（タスクかタスク候補のどちらか） */
@@ -65,7 +65,7 @@ export function createTaskProposals(s: TaskService, edits: TaskEdits, hooks: Pro
       return publicProposal(p);
     },
 
-    /** 押す（取消は理由が要る。archive_chats なら完了・取消のあと、つないだチャットもアーカイブする） */
+    /** 押す（タスク候補の取消は理由が要る。合わなくなったもの・なくした種類のものは何も変えずに「済んでいます」） */
     async accept(project: Project, id: number, answer: ProposalAnswer): Promise<TaskProposal> {
       const p = pendingOf(project, id);
       const { row, ...target } = targetOf(p);
@@ -79,29 +79,8 @@ export function createTaskProposals(s: TaskService, edits: TaskEdits, hooks: Pro
       }
       const opts = { except: id };
       const payload = p.payload;
-      if (row) {
-        switch (payload.kind) {
-          case "confirm_steps":
-            await edits.setState(project, row.number, "impl_waiting", "user", opts);
-            break;
-          case "edit_steps":
-            await edits.steps.applyEdit(project, row.number, payload.remove, payload.replace, "user");
-            break;
-          case "done":
-            await edits.setState(project, row.number, "done", "user", opts);
-            break;
-          case "cancel":
-            await edits.setState(project, row.number, "cancelled", "user", { ...opts, reason: answer.cancel_reason ?? payload.reason });
-            break;
-          case "restore":
-            await edits.setState(project, row.number, RESTORE_STATE, "user", opts);
-            break;
-          case "relink_chat":
-            await hooks.relinkChat(project, row, payload.chat_id, id);
-            break;
-        }
-        if ((payload.kind === "done" || payload.kind === "cancel") && answer.archive_chats) await hooks.archiveChats(project, s.require(project, row.number));
-      } else if (p.candidate_path !== null) {
+      if (row && payload.kind === "relink_chat") await hooks.relinkChat(project, row, payload.chat_id, id);
+      else if (p.candidate_path !== null) {
         if (payload.kind === "candidate_done") await edits.candidates.setState(project, p.candidate_path, "done", opts);
         if (payload.kind === "candidate_cancel") await edits.candidates.setState(project, p.candidate_path, "cancelled", { ...opts, reason: answer.cancel_reason ?? payload.reason });
       }

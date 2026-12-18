@@ -65,7 +65,7 @@ export const newCandidateSchema = z.object({ title: name, heading: repoPath.null
 export const newCandidateFolderSchema = z.object({ heading: repoPath });
 export const candidateFolderRenameSchema = z.object({ heading: repoPath, name });
 export const candidatePatchSchema = z.object({ path: repoPath, state: z.enum(CANDIDATE_STATES), cancel_reason: reason.optional() });
-export const proposalAnswerSchema = z.object({ cancel_reason: reason.optional(), archive_chats: z.boolean().optional() });
+export const proposalAnswerSchema = z.object({ cancel_reason: reason.optional() });
 /** 取り込むフォルダの名前（タスクの置き場の中の名前。あるかはコアが確かめる） */
 export const taskImportSchema = z.object({ folders: z.array(z.string().min(1).max(1000)).min(1).max(10_000) });
 export const linkChatSchema = z.object({ chat_id: z.number().int().positive(), relink: z.boolean().optional() });

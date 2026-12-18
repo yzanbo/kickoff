@@ -6,9 +6,9 @@ import type { TaskReview, TaskReviewFinding, TaskReviewViewpoint } from "./revie
 import type { TaskStepList } from "./steps";
 import type { CandidateItem, PendingFolder, TaskBoard, TaskDetail, TaskProposal, TaskStep, TaskSummary } from "./types";
 
-/** 確かめ（プロジェクト 1・タスク 1 の、まだ押されていない「完了にする」。要るものはテストが渡す） */
+/** 確かめ（プロジェクト 1・タスク 1 の、まだ押されていない「つなぎ替える」（チャット 1 を）。要るものはテストが渡す） */
 export function makeTaskProposal(id: number, patch: Partial<TaskProposal> = {}): TaskProposal {
-  return { id, project_id: 1, task_number: 1, candidate_path: null, payload: { kind: "done" }, note: null, chat_id: null, status: "pending", created_at: "2026-12-01T00:00:00Z", resolved_at: null, ...patch };
+  return { id, project_id: 1, task_number: 1, candidate_path: null, payload: { kind: "relink_chat", chat_id: 1 }, note: null, chat_id: null, status: "pending", created_at: "2026-12-01T00:00:00Z", resolved_at: null, ...patch };
 }
 
 /** ステップ（リスト 1 の行・印なし・チェックなし。要るものはテストが渡す） */
