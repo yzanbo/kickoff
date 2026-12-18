@@ -1,5 +1,6 @@
 // 1 つの本体（Mac の Kickoff）への API。呼び手は端末に開いた API の取り決めから作る（createClient）。端末のトークンを Authorization: Bearer で送り、
 // 版の見出しで自分の API の版を伝える。失敗は ApiError（状態と印 code。mobile_off・device_forbidden・client_too_old など）で投げ、画面が文を出し分ける
+import { aiAskContract } from "@shared/ai/contract";
 import { approvalContract, chatContract, chatQueueContract, chatTurnContract } from "@shared/chat/contract";
 import { childChatContract } from "@shared/childChats/contract";
 import { devicesContract } from "@shared/devices/contract";
@@ -35,7 +36,7 @@ export interface HostAccess {
 export const authHeaders = (token: string): Record<string, string> => ({ authorization: `Bearer ${token}`, [API_VERSION_HEADER]: String(APP_API_VERSION) });
 
 /** スマホが呼ぶ API の取り決め（端末に開いた API だけを使う。開いていないものは本体が断る） */
-const HOST_CONTRACT = { ...serverContract, ...projectContract, ...chatContract, ...approvalContract, ...chatTurnContract, ...chatQueueContract, ...workplaceMoveContract, ...childChatContract, ...terminalContract, ...devicesContract, ...notificationsContract, ...projectTrustContract, ...worktreesContract, ...worktreePrsContract };
+const HOST_CONTRACT = { ...serverContract, ...aiAskContract, ...projectContract, ...chatContract, ...approvalContract, ...chatTurnContract, ...chatQueueContract, ...workplaceMoveContract, ...childChatContract, ...terminalContract, ...devicesContract, ...notificationsContract, ...projectTrustContract, ...worktreesContract, ...worktreePrsContract };
 
 /** 本体の呼び手（api は取り決めのキーで呼ぶ。ターミナルの WebSocket は URL だけ作り、見出しはつなぐときに authHeaders で付ける） */
 export function createHostApi(access: HostAccess, fetchFn: typeof fetch = fetch) {
