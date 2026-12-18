@@ -15,6 +15,11 @@
     display: none;
   }
 
+  /* 詰めても入らないときは要約のボタンも隠す（右クリック・キーで頼める）。組の枠は残す（右クリックから開いたパネルの基準にするため） */
+  .composer-bar.fit-min .draft-summary-buttons > .draft-summary-main {
+    display: none;
+  }
+
   .draft-summary-waiting {
     animation: spin 0.9s linear infinite;
   }

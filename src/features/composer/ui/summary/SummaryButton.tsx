@@ -50,7 +50,7 @@ export function SummaryButton({ s, panel }: { s: DraftSummaryState; panel: Summa
         onClick={() => pop.toggle(null)}
       />
       {pop.open && (
-        <Popover anchor={anchor} side="above" gap={8} title={DRAFT_SUMMARY_TEXTS.pick} label={DRAFT_SUMMARY_TEXTS.pick} className="chip-popover draft-summary-popover" onClose={pop.close}>
+        <Popover anchor={anchor} at={pop.at} side="above" gap={8} title={DRAFT_SUMMARY_TEXTS.pick} label={DRAFT_SUMMARY_TEXTS.pick} className="chip-popover draft-summary-popover" onClose={pop.close}>
           <SummaryPickPanel s={s} target={pop.target} onDone={pop.close} />
         </Popover>
       )}

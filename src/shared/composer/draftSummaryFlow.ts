@@ -14,9 +14,12 @@ export const DRAFT_SUMMARY_TEXTS = {
   waiting: "要約しています…",
   pick: "AI を選んで要約",
   empty: "要約する文がありません",
-  tooLong: (chars: number) => `文が長すぎて要約できません（${chars.toLocaleString("ja-JP")} 字。${ASK_TEXT_MAX_CHARS.toLocaleString("ja-JP")} 字まで）`,
+  tooLong: (chars: number) =>
+    `文が長すぎて要約できません（${chars.toLocaleString("ja-JP")} 字。${ASK_TEXT_MAX_CHARS.toLocaleString("ja-JP")} 字まで）。範囲を選べば、その分だけ要約できます`,
   notAskable: (providerLabel: string) => `${providerLabel} には要約を頼めません（▾ からほかの AI を選べます）`,
   changed: "要約に出した文が変わったので入れませんでした",
+  regenerating: "作り直しています…",
+  regenerateFailed: (message: string) => `作り直せませんでした（${message}）。前の案のままです`,
   failed: (message: string) => `要約できませんでした（${message}）`,
   replaced: "要約に置き換えました",
   undo: "元に戻す",

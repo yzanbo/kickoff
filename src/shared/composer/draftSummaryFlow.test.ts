@@ -29,7 +29,14 @@ test("summaryBlockReason: 聞けない AI・空・上限ちょうどは通し 1 
   assert.equal(summaryBlockReason({ target: null, askable: true, providerLabel: "Claude Code" }), DRAFT_SUMMARY_TEXTS.empty);
   assert.equal(summaryBlockReason({ target: at(ASK_TEXT_MAX_CHARS), askable: true, providerLabel: "Claude Code" }), null);
   const over = summaryBlockReason({ target: at(ASK_TEXT_MAX_CHARS + 1), askable: true, providerLabel: "Claude Code" });
-  assert.equal(over, "文が長すぎて要約できません（60,001 字。60,000 字まで）");
+  assert.equal(over, "文が長すぎて要約できません（60,001 字。60,000 字まで）。範囲を選べば、その分だけ要約できます");
+});
+
+test("summaryBlockReason: 長い文でも、上限より短い範囲を選んでいれば押せる（押せるかは選んだ範囲の長さで決める）", () => {
+  const long = "あ".repeat(ASK_TEXT_MAX_CHARS + 10);
+  const reason = (selection: { start: number; end: number }) => summaryBlockReason({ target: summaryTarget(long, selection), askable: true, providerLabel: "Claude Code" });
+  assert.equal(reason({ start: 5, end: 105 }), null);
+  assert.equal(reason({ start: 0, end: 0 }), DRAFT_SUMMARY_TEXTS.tooLong(ASK_TEXT_MAX_CHARS + 10));
 });
 
 test("arrivalAction: 変わった・確かめる・見ていない・打っていた（スマホ）・変換中の順に決める", () => {

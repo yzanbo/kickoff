@@ -55,10 +55,12 @@ export function SummarySheet({ s, onClose }: { s: DraftSummaryState; onClose: ()
   const effort = sanitizeCustomEffort(effortPick, model, models);
   const selected = model ? models.find((m) => m.value === model) : undefined;
   const efforts = selected ? selected.efforts : [...new Set(models.flatMap((m) => m.efforts))];
+  // 頼めない（文が空・長すぎる）ときは、理由をシートに出して閉じない
   const submit = () => {
     if (provider === null) return;
-    onClose();
-    s.run({ pick: { provider, model, effort }, instruction: instruction.trim() || null });
+    const reason = s.run({ pick: { provider, model, effort }, instruction: instruction.trim() || null });
+    if (reason !== null) setError(reason);
+    else onClose();
   };
 
   return (

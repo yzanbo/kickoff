@@ -1,3 +1,4 @@
+import { ASK_INSTRUCTION_MAX_CHARS } from "@shared/ai/contract";
 import type { SummaryTarget } from "@shared/composer/draftSummaryFlow";
 import { AskPickFields, useAskPick, useProviders } from "@/features/ai/ui";
 import type { DraftSummaryState } from "./useDraftSummary";
@@ -23,6 +24,7 @@ export function SummaryPickPanel({ s, target, onDone }: { s: DraftSummaryState; 
         aiLabel="要約に使う AI"
         instructionLabel="要約の指示"
         instructionPlaceholder="例: もっと短く・英語で"
+        instructionMaxLength={ASK_INSTRUCTION_MAX_CHARS}
         disabled={s.waiting}
         onSubmit={submit}
       />

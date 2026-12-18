@@ -32,8 +32,8 @@ export function useComposerTextMenu({
   textareaRef: RefObject<HTMLTextAreaElement | null>;
   setText: (text: string) => void;
   items?: ReactNode;
-  /** 右クリックしたときの範囲に効く項目（クリップボードの組のすぐ下。要約など） */
-  rangeItems?: (picked: Picked) => ReactNode;
+  /** 右クリックしたときの範囲に効く項目（クリップボードの組のすぐ下。要約など。point は右クリックした画面の点で、項目から開くパネルをそこに置く） */
+  rangeItems?: (picked: Picked, point: { x: number; y: number } | null) => ReactNode;
 }): {
   onContextMenu: (e: MouseEvent<HTMLTextAreaElement>) => void;
   /** 下の道具の行の右クリック（ボタン・選択欄の上は、そのものに任せる） */
@@ -62,7 +62,7 @@ export function useComposerTextMenu({
       <PopupMenu at={menu.menu.at} label="入力欄" onClose={menu.close}>
         <ClipboardItems text={picked.text} path={null} onCut={() => replace(picked, "")} onPaste={(text) => replace(picked, text)} />
         <div className="menu-separator" role="separator" />
-        {rangeItems?.(picked)}
+        {rangeItems?.(picked, "x" in menu.menu.at ? menu.menu.at : null)}
         {items}
         <MenuItem
           role="menuitemcheckbox"

@@ -15,13 +15,15 @@ export interface AskPickFieldsProps {
   /** 指示の欄の見出しと例の文 */
   instructionLabel: string;
   instructionPlaceholder: string;
+  /** 指示の欄の字数の上限（ルートが断る長さ。省けば上限なし） */
+  instructionMaxLength?: number;
   disabled: boolean;
   /** 指示の欄で Enter を押したとき */
   onSubmit: () => void;
 }
 
 /** 1 回だけ AI に聞くときの「AI・モデル・推論の深さ・指示」の欄（押すボタンは使う側が置く） */
-export function AskPickFields({ s, purpose, aiLabel, instructionLabel, instructionPlaceholder, disabled, onSubmit }: AskPickFieldsProps) {
+export function AskPickFields({ s, purpose, aiLabel, instructionLabel, instructionPlaceholder, instructionMaxLength, disabled, onSubmit }: AskPickFieldsProps) {
   const supportsModels = s.provider !== null && providerCan(s.provider, "models");
   const selectedModel = s.model ? s.models.find((m) => m.value === s.model) : undefined;
 
@@ -78,6 +80,7 @@ export function AskPickFields({ s, purpose, aiLabel, instructionLabel, instructi
           type="text"
           aria-label={instructionLabel}
           placeholder={instructionPlaceholder}
+          maxLength={instructionMaxLength}
           value={s.instruction}
           disabled={disabled}
           onChange={(e) => s.setInstruction(e.target.value)}

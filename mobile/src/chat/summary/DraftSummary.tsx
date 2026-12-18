@@ -4,34 +4,44 @@
 import { useState } from "react";
 import { ActivityIndicator, Pressable, Switch, Text, TextInput, View } from "react-native";
 import { DRAFT_SUMMARY_TEXTS } from "@shared/composer/draftSummaryFlow";
-import { setSummaryAutoReplace } from "../../state/summaryPrefs";
+import { useSummaryAutoReplace } from "../../state/summaryPrefs";
 import { Button } from "../../ui/Button";
 import { colors, ui } from "../../ui/theme";
 import { SummarySheet } from "./SummarySheet";
 import type { DraftSummaryState } from "./useDraftSummary";
 
-/** 案の欄（入力欄の上に置く） */
+/**
+ * 案の欄（入力欄の上に置く）。作り直す間は案を出したまま操作と直しを止める。
+ * 「次回から確かめずに置き換える」は、置き換えた時に保存する（やめた・入れられなかった時は保存しない。パソコンと同じ）
+ */
 export function SummaryProposal({ s }: { s: DraftSummaryState }) {
-  const [always, setAlways] = useState(false);
+  const [autoReplace, setAutoReplace] = useSummaryAutoReplace();
+  const [always, setAlways] = useState(autoReplace);
   const entry = s.entry;
   if (entry?.phase !== "ready") return null;
+  const value = entry.edited ?? entry.summary;
+  const busy = entry.regen !== null;
   const apply = () => {
-    if (always) setSummaryAutoReplace(true);
-    s.applyProposal();
+    if (s.applyProposal() && always !== autoReplace) setAutoReplace(always);
   };
   return (
     <View style={[ui.card, { gap: 8 }]}>
-      <Text style={[ui.muted, { fontWeight: "600" }]}>要約の案</Text>
+      <View style={[ui.row, { gap: 8 }]}>
+        <Text style={[ui.muted, { fontWeight: "600" }]}>要約の案</Text>
+        {busy && <ActivityIndicator size="small" color={colors.text} />}
+        {busy && <Text style={ui.muted}>{DRAFT_SUMMARY_TEXTS.regenerating}</Text>}
+      </View>
       {entry.changed && <Text style={[ui.muted, { color: colors.warn }]}>{DRAFT_SUMMARY_TEXTS.changed}</Text>}
-      <TextInput accessibilityLabel="要約の案" style={[ui.input, { maxHeight: 180 }]} multiline value={entry.edited ?? entry.summary} onChangeText={s.edit} />
+      {entry.error !== null && <Text style={[ui.muted, { color: colors.warn }]}>{DRAFT_SUMMARY_TEXTS.regenerateFailed(entry.error)}</Text>}
+      <TextInput accessibilityLabel="要約の案" style={[ui.input, { maxHeight: 180 }]} multiline editable={!busy} value={value} onChangeText={s.edit} />
       <View style={[ui.row, { justifyContent: "space-between" }]}>
         <Text style={[ui.muted, { flex: 1 }]}>次回から確かめずに置き換える</Text>
-        <Switch accessibilityLabel="次回から確かめずに置き換える" value={always} onValueChange={setAlways} />
+        <Switch accessibilityLabel="次回から確かめずに置き換える" value={always} disabled={busy} onValueChange={setAlways} />
       </View>
       <View style={[ui.row, { justifyContent: "flex-end" }]}>
-        <Button label="やめる" onPress={s.dismiss} />
-        <Button label="作り直す" onPress={s.regenerate} />
-        <Button primary label="置き換える" onPress={apply} />
+        <Button label="やめる" disabled={busy} onPress={s.dismiss} />
+        <Button label="作り直す" disabled={busy} onPress={s.regenerate} />
+        <Button primary label="置き換える" disabled={busy || value.trim() === ""} onPress={apply} />
       </View>
     </View>
   );
@@ -41,6 +51,8 @@ export function SummaryProposal({ s }: { s: DraftSummaryState }) {
 export function SummaryRow({ s }: { s: DraftSummaryState }) {
   const [sheet, setSheet] = useState(false);
   const disabled = s.waiting || s.blockReason !== null || !s.client;
+  // AI が分からない（プロジェクトが読めない）ときは ▾ も押せない（シートの既定の AI が決まらないため）
+  const pickDisabled = s.waiting || !s.client || s.provider === null;
   return (
     <View style={{ gap: 4 }}>
       <View style={[ui.row, { gap: 6 }]}>
@@ -58,10 +70,10 @@ export function SummaryRow({ s }: { s: DraftSummaryState }) {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={DRAFT_SUMMARY_TEXTS.pick}
-          disabled={s.waiting || !s.client}
+          disabled={pickDisabled}
           onPress={() => setSheet(true)}
           hitSlop={6}
-          style={({ pressed }) => [chip, pressed && { backgroundColor: colors.hover }, (s.waiting || !s.client) && { opacity: 0.5 }]}
+          style={({ pressed }) => [chip, pressed && { backgroundColor: colors.hover }, pickDisabled && { opacity: 0.5 }]}
         >
           <Text style={[ui.text, { fontSize: 13 }]}>▾</Text>
         </Pressable>

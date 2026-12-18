@@ -1,11 +1,13 @@
-import { useEffect, useRef, type KeyboardEvent, type RefObject } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { askPickOptions, type AskPick } from "@shared/ai/askPick";
 import { providerCan } from "@shared/ai/providers";
 import { arrivalAction, DRAFT_SUMMARY_TEXTS, locateSource, summaryBlockReason, summaryTarget, type SummaryTarget } from "@shared/composer/draftSummaryFlow";
-import { createSummaryStore, type SummaryRequest } from "@shared/composer/summaryStore";
+import type { TextRange } from "@shared/composer/spliceText";
+import { createSummaryStore, type SummaryEntry, type SummaryRequest } from "@shared/composer/summaryStore";
 import { errorMessage } from "@shared/foundation/errors";
 import { PROVIDER_LABELS, type ProviderId } from "@shared/settings/types";
 import { matchKeyOf } from "@/foundation/ui/commands";
+import { confirm } from "@/foundation/ui/kit/ask";
 import { consumeKey } from "@/foundation/ui/lib/keys";
 import { readSetting } from "@/foundation/ui/storage";
 import { useCell } from "@/foundation/ui/store";
@@ -27,6 +29,15 @@ function listenDraftEvents() {
   if (listening) return;
   listening = true;
   subscribeDraftEvents(summaryStore.apply);
+}
+
+/** 案を手で直しているか（作り直す・新しく頼むと直した文が消えるので、確かめる） */
+const hasEdit = (entry: SummaryEntry | undefined) => entry?.phase === "ready" && entry.edited !== null && entry.edited !== entry.summary;
+
+/** 手で直した案を消してよいか確かめる（直していなければ聞かずに進む） */
+async function confirmDropEdit(entry: SummaryEntry | undefined, action: string): Promise<boolean> {
+  if (!hasEdit(entry)) return true;
+  return (await confirm({ title: "直した文は消えます", message: `要約の案を手で直しています。${action}と、直した文は消えます。`, confirmLabel: action })) !== null;
 }
 
 /** 頼み方（null = 本体。欄の AI の軽いモデル・深さは AI の既定） */
@@ -58,11 +69,17 @@ export function useDraftSummary({
 }) {
   const id = draft.id;
   const entry = useCell(summaryStore.cell, (m) => m.get(id));
+  /** 答えを待っている（作り直しを待つ間も。もう一度頼めない） */
+  const waiting = entry?.phase === "waiting" || entry?.phase === "arrived" || (entry?.phase === "ready" && entry.regen !== null);
   // 状態は読むだけ（読み込みは画面のほかの所が頼む）。まだ分からない間は聞ける扱いにし、聞けなければルートの断りを出す
   const status = useProviderStatus(provider);
   const askable = status ? status.capabilities.includes("ask") : providerCan(provider, "ask");
   const providerLabel = PROVIDER_LABELS[provider];
   const composing = useRef(false);
+  // 文の欄の選んだ範囲（押せるかを選んだ範囲の長さで決めるため、描く中で読めるよう state に写す。ピントが外れても残る）
+  const [selection, setSelection] = useState<TextRange>({ start: 0, end: 0 });
+  // 頼めない理由（キー・右クリックから頼んだとき。店に入れると出ている案を消すので、この欄だけで持ち、次に打ったら消す）
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(listenDraftEvents, []);
 
@@ -102,11 +119,25 @@ export function useDraftSummary({
     };
   }, [id, draft, textareaRef, rootRef, setText]);
 
-  // 失敗の文は、次に打ったら消す
+  // 選んだ範囲を写す（選んだ・キャレットを動かした・文が変わった時）
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    const read = () => setSelection((prev) => (prev.start === el.selectionStart && prev.end === el.selectionEnd ? prev : { start: el.selectionStart, end: el.selectionEnd }));
+    read();
+    const events = ["select", "selectionchange", "keyup", "pointerup"] as const;
+    for (const name of events) el.addEventListener(name, read);
+    return () => {
+      for (const name of events) el.removeEventListener(name, read);
+    };
+  }, [textareaRef, text]);
+
+  // 失敗の文・頼めない理由は、次に打ったら消す
   const lastText = useRef(text);
   useEffect(() => {
     if (lastText.current === text) return;
     lastText.current = text;
+    setNotice(null);
     if (summaryStore.cell.get().get(id)?.phase === "failed") summaryStore.remove(id);
   }, [id, text]);
 
@@ -117,74 +148,91 @@ export function useDraftSummary({
     return summaryTarget(value, el ? { start: el.selectionStart, end: el.selectionEnd } : { start: 0, end: 0 });
   };
 
-  /** 頼む（range を渡せば、そこを要約する。右クリックした時の範囲など） */
-  const run = (ask: SummaryAsk, target: SummaryTarget | null = targetNow()) => {
-    const askedProvider = ask.pick?.provider ?? provider;
-    const reason = summaryBlockReason({ target, askable: ask.pick ? true : askable, providerLabel });
-    if (reason !== null || target === null) return failNow(reason ?? DRAFT_SUMMARY_TEXTS.empty, ask, target);
-    const request: SummaryRequest = { source: { start: target.start, text: target.text }, pick: ask.pick, instruction: ask.instruction };
-    const seq = summaryStore.start(id, request);
-    // ボタン・メニュー・パネルから頼んでも、続けて打てるよう文の欄にピントを戻す（届いた時の「見ている」もこれで合う）
-    textareaRef.current?.focus();
-    const options = ask.pick ? askPickOptions(askedProvider, ask.pick) : null;
+  /** ルートに頼み、答え・失敗を店の seq に返す */
+  const send = (seq: number, request: SummaryRequest) => {
+    const askedProvider = request.pick?.provider ?? provider;
+    const options = request.pick ? askPickOptions(askedProvider, request.pick) : null;
     void askApi("POST /api/providers/:providerId/draft-summary", {
       params: { providerId: askedProvider },
       body: {
-        text: target.text,
+        text: request.source.text,
         // 本体は model_id を省く（軽いモデル）。▾ で選んだときは null（AI の既定）も送る。深さは省かず null を送る（省くと Claude が low になる）
         ...(options ? { model_id: options.modelId, effort: options.effort } : {}),
-        ...(ask.instruction ? { instruction: ask.instruction } : {}),
+        ...(request.instruction ? { instruction: request.instruction } : {}),
       },
     })
       .then((res) => summaryStore.arrive(seq, res.summary))
       .catch((e: unknown) => summaryStore.fail(seq, errorMessage(e)));
   };
 
-  /** 頼めない理由を失敗の文として出す（キー・右クリックから頼んだとき。ボタンは押せなくしている） */
-  const failNow = (message: string, ask: SummaryAsk, target: SummaryTarget | null) => {
-    const seq = summaryStore.start(id, { source: { start: target?.start ?? 0, text: target?.text ?? "" }, pick: ask.pick, instruction: ask.instruction });
-    summaryStore.fail(seq, message);
+  /**
+   * 頼む（target を渡せば、そこを要約する。右クリックした時の範囲など）。頼めなければ理由を欄の下に出すだけで、出ている案は消さない。
+   * 手で直した案が出ていれば、消してよいか確かめてから頼む
+   */
+  const run = (ask: SummaryAsk, target: SummaryTarget | null = targetNow()) => {
+    const reason = summaryBlockReason({ target, askable: ask.pick ? true : askable, providerLabel });
+    if (reason !== null || target === null) return setNotice(reason ?? DRAFT_SUMMARY_TEXTS.empty);
+    setNotice(null);
+    const request: SummaryRequest = { source: { start: target.start, text: target.text }, pick: ask.pick, instruction: ask.instruction };
+    void confirmDropEdit(summaryStore.cell.get().get(id), "新しく要約する").then((ok) => {
+      if (!ok) return;
+      const seq = summaryStore.start(id, request);
+      // ボタン・メニュー・パネルから頼んでも、続けて打てるよう文の欄にピントを戻す（届いた時の「見ている」もこれで合う）
+      textareaRef.current?.focus();
+      send(seq, request);
+    });
   };
 
-  /** 案の文で、要約に出した所を置き換える（その所がなくなっていれば入れずに知らせる） */
-  const applyProposal = () => {
+  /** 案の文で、要約に出した所を置き換える（その所がなくなっていれば入れずに知らせる）。置き換えたら true */
+  const applyProposal = (): boolean => {
     const now = summaryStore.cell.get().get(id);
     const el = textareaRef.current;
-    if (now?.phase !== "ready" || !el) return;
+    if (now?.phase !== "ready" || now.regen || !el) return false;
     const located = locateSource(el.value, now.request.source);
-    if (!located) return summaryStore.markChanged(id);
+    if (!located) {
+      summaryStore.markChanged(id);
+      return false;
+    }
     replaceInField(el, located, now.edited ?? now.summary, setText);
     summaryStore.remove(id);
+    return true;
   };
 
-  /** 同じ所・同じ頼み方で作り直す（所が動いていれば、いまの所で頼む） */
+  /**
+   * 同じ所・同じ頼み方で作り直す（所が動いていれば、いまの所で頼む）。案は出したまま待ち、届いたら案の文を入れ替える
+   * （「確かめずに置き換える」でもすぐ入れない）。手で直していれば、消してよいか確かめる
+   */
   const regenerate = () => {
     const now = summaryStore.cell.get().get(id);
-    if (!now || now.phase === "waiting" || now.phase === "arrived") return;
+    if (now?.phase !== "ready" || now.regen) return;
     const located = locateSource(textareaRef.current?.value ?? draft.read().text, now.request.source);
     if (!located) return summaryStore.markChanged(id);
-    run({ pick: now.request.pick, instruction: now.request.instruction }, { ...located, text: now.request.source.text });
+    const request: SummaryRequest = { ...now.request, source: { start: located.start, text: now.request.source.text } };
+    void confirmDropEdit(now, "作り直す").then((ok) => {
+      const seq = ok ? summaryStore.regenerate(id, request) : null;
+      if (seq !== null) send(seq, request);
+    });
   };
 
   /** 枠の中のキー: 要約のキー（文を書く欄で）。扱ったら true */
   const onKeyDown = (e: KeyboardEvent<HTMLElement>): boolean => {
     if (e.defaultPrevented || !matchKeyOf(e, composerKeys.summarize) || !(e.target instanceof HTMLTextAreaElement)) return false;
     consumeKey(e);
-    if (entry?.phase !== "waiting") run({ pick: null, instruction: null });
+    if (!waiting) run({ pick: null, instruction: null });
     return true;
   };
 
-  /** ボタンを押せない理由（全体の文で決める。選んだ範囲は押した時に決める） */
-  const blockReason = entry?.phase === "waiting" ? null : summaryBlockReason({ target: summaryTarget(text, { start: 0, end: 0 }), askable, providerLabel });
+  /** ボタンを押せない理由（選んだ範囲があればその長さ、なければ全体で決める） */
+  const blockReason = waiting ? null : summaryBlockReason({ target: summaryTarget(text, selection), askable, providerLabel });
 
   return {
     entry,
     provider,
     providerLabel,
     askable,
-    waiting: entry?.phase === "waiting" || entry?.phase === "arrived",
+    waiting,
     blockReason,
-    error: entry?.phase === "failed" ? DRAFT_SUMMARY_TEXTS.failed(entry.message) : null,
+    error: entry?.phase === "failed" ? DRAFT_SUMMARY_TEXTS.failed(entry.message) : notice,
     run,
     targetNow,
     applyProposal,

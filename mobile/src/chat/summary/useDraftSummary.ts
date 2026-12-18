@@ -2,13 +2,13 @@
 // 答えが届いた時に描かれていれば、この欄が 1 回だけ決める。スマホは変換中かを知れないので、頼んでから文が変わっていたら案で待つ（holdIfTyped）。
 // TextInput には ⌘Z がないので、置き換えたら前の文を覚え「元に戻す」を少しの間出す
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { AppState, type TextInputSelectionChangeEvent } from "react-native";
+import { Alert, AppState, type TextInputSelectionChangeEvent } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { askPickOptions, type AskPick } from "@shared/ai/askPick";
 import { providerCan } from "@shared/ai/providers";
 import { arrivalAction, DRAFT_SUMMARY_TEXTS, locateSource, summaryBlockReason, summaryTarget, type SummaryTarget } from "@shared/composer/draftSummaryFlow";
 import { spliceText, type TextRange } from "@shared/composer/spliceText";
-import { createSummaryStore, type SummaryRequest } from "@shared/composer/summaryStore";
+import { createSummaryStore, type SummaryEntry, type SummaryRequest } from "@shared/composer/summaryStore";
 import { API_MISMATCH_LABELS } from "@shared/foundation/api/version";
 import { PROVIDER_LABELS, type ProviderId } from "@shared/settings/types";
 import { ApiError, type HostApi } from "../../lib/hostApi";
@@ -29,6 +29,17 @@ export const UNDO_NOTICE_MS = 5000;
 export interface SummaryAsk {
   pick: AskPick | null;
   instruction: string | null;
+}
+
+/** 手で直した案を消してよいか確かめる（直していなければ聞かずに進む。パソコンと同じ決まり） */
+function confirmDropEdit(entry: SummaryEntry | undefined, action: string): Promise<boolean> {
+  if (entry?.phase !== "ready" || entry.edited === null || entry.edited === entry.summary) return Promise.resolve(true);
+  return new Promise((resolve) =>
+    Alert.alert("直した文は消えます", `要約の案を手で直しています。${action}と、直した文は消えます。`, [
+      { text: "キャンセル", style: "cancel", onPress: () => resolve(false) },
+      { text: action, style: "destructive", onPress: () => resolve(true) },
+    ], { cancelable: true, onDismiss: () => resolve(false) }),
+  );
 }
 
 /** 失敗の文（古い Mac の Kickoff は端末に開いていないルートを device_forbidden で断る） */
@@ -55,7 +66,8 @@ export function useDraftSummary({
   setText: (text: string) => void;
 }) {
   const entry = useSyncExternalStore(store.cell.subscribe, () => store.cell.get().get(summaryKey));
-  const selection = useRef<TextRange>({ start: 0, end: 0 });
+  // 選んだ範囲（押せるかを選んだ範囲の長さで決めるため state に持つ）
+  const [selection, setSelection] = useState<TextRange>({ start: 0, end: 0 });
   const textRef = useRef(text);
   textRef.current = text;
   const setTextRef = useRef(setText);
@@ -118,54 +130,72 @@ export function useDraftSummary({
 
   const askable = provider !== null && providerCan(provider, "ask");
   const providerLabel = provider ? PROVIDER_LABELS[provider] : "";
-  const targetNow = (): SummaryTarget | null => summaryTarget(textRef.current, selection.current);
+  const targetNow = (): SummaryTarget | null => summaryTarget(textRef.current, selection);
 
-  const run = (ask: SummaryAsk, target: SummaryTarget | null = targetNow()) => {
-    const askedProvider = ask.pick?.provider ?? provider;
-    if (!client || askedProvider === null) return;
-    const reason = summaryBlockReason({ target, askable: ask.pick ? true : askable, providerLabel });
-    if (reason !== null || target === null) return;
-    const request: SummaryRequest = { source: { start: target.start, text: target.text }, pick: ask.pick, instruction: ask.instruction };
-    const seq = store.start(summaryKey, request);
-    askedTexts.set(summaryKey, textRef.current);
-    setUndo(null);
-    const options = ask.pick ? askPickOptions(askedProvider, ask.pick) : null;
-    void client
-      .api("POST /api/providers/:providerId/draft-summary", {
-        params: { providerId: askedProvider },
-        body: {
-          text: target.text,
-          // 本体は model_id を省く（軽いモデル）。▾ で選んだときは null（AI の既定）も送る。深さは省かず null を送る（省くと Claude が low になる）
-          ...(options ? { model_id: options.modelId, effort: options.effort } : {}),
-          ...(ask.instruction ? { instruction: ask.instruction } : {}),
-        },
-      })
+  /** ルートに頼み、答え・失敗を店の seq に返す */
+  const send = (api: HostApi["api"], seq: number, providerId: ProviderId, request: SummaryRequest) => {
+    const options = request.pick ? askPickOptions(providerId, request.pick) : null;
+    void api("POST /api/providers/:providerId/draft-summary", {
+      params: { providerId },
+      body: {
+        text: request.source.text,
+        // 本体は model_id を省く（軽いモデル）。▾ で選んだときは null（AI の既定）も送る。深さは省かず null を送る（省くと Claude が low になる）
+        ...(options ? { model_id: options.modelId, effort: options.effort } : {}),
+        ...(request.instruction ? { instruction: request.instruction } : {}),
+      },
+    })
       .then((res) => store.arrive(seq, res.summary))
       .catch((e: unknown) => store.fail(seq, failureText(e)));
   };
 
-  /** 案の文で、要約に出した所を置き換える（その所がなくなっていれば入れずに知らせる） */
-  const applyProposal = () => {
+  /** 頼む。頼めなければその理由を返す（シートはそれを出して閉じない）。手で直した案が出ていれば、消してよいか確かめてから頼む */
+  const run = (ask: SummaryAsk, target: SummaryTarget | null = targetNow()): string | null => {
+    const askedProvider = ask.pick?.provider ?? provider;
+    if (!client || askedProvider === null) return unknownProvider;
+    const reason = summaryBlockReason({ target, askable: ask.pick ? true : askable, providerLabel });
+    if (reason !== null || target === null) return reason ?? DRAFT_SUMMARY_TEXTS.empty;
+    const request: SummaryRequest = { source: { start: target.start, text: target.text }, pick: ask.pick, instruction: ask.instruction };
+    void confirmDropEdit(store.cell.get().get(summaryKey), "新しく要約する").then((ok) => {
+      if (!ok) return;
+      const seq = store.start(summaryKey, request);
+      askedTexts.set(summaryKey, textRef.current);
+      setUndo(null);
+      send(client.api, seq, askedProvider, request);
+    });
+    return null;
+  };
+
+  /** 案の文で、要約に出した所を置き換える（その所がなくなっていれば入れずに知らせる）。置き換えたら true */
+  const applyProposal = (): boolean => {
     const now = store.cell.get().get(summaryKey);
-    if (now?.phase !== "ready") return;
+    if (now?.phase !== "ready" || now.regen) return false;
     const located = locateSource(textRef.current, now.request.source);
-    if (!located) return store.markChanged(summaryKey);
+    if (!located) {
+      store.markChanged(summaryKey);
+      return false;
+    }
     replace(textRef.current, located, now.edited ?? now.summary);
     store.remove(summaryKey);
+    return true;
   };
 
-  /** 同じ所・同じ頼み方で作り直す（所が動いていれば、いまの所で頼む） */
+  /** 同じ所・同じ頼み方で作り直す（所が動いていれば、いまの所で頼む）。案は出したまま待ち、届いたら案の文を入れ替える（すぐ置き換えない） */
   const regenerate = () => {
     const now = store.cell.get().get(summaryKey);
-    if (!now || now.phase === "waiting" || now.phase === "arrived") return;
+    const askedProvider = now?.phase === "ready" ? (now.request.pick?.provider ?? provider) : null;
+    if (now?.phase !== "ready" || now.regen || !client || askedProvider === null) return;
     const located = locateSource(textRef.current, now.request.source);
     if (!located) return store.markChanged(summaryKey);
-    run({ pick: now.request.pick, instruction: now.request.instruction }, { ...located, text: now.request.source.text });
+    const request: SummaryRequest = { ...now.request, source: { start: located.start, text: now.request.source.text } };
+    void confirmDropEdit(now, "作り直す").then((ok) => {
+      const seq = ok ? store.regenerate(summaryKey, request) : null;
+      if (seq !== null) send(client.api, seq, askedProvider, request);
+    });
   };
 
-  const waiting = entry?.phase === "waiting" || entry?.phase === "arrived";
-  /** ボタンを押せない理由（全体の文で決める。選んだ範囲は押した時に決める） */
-  const blockReason = waiting ? null : provider === null ? unknownProvider : summaryBlockReason({ target: summaryTarget(text, { start: 0, end: 0 }), askable, providerLabel });
+  const waiting = entry?.phase === "waiting" || entry?.phase === "arrived" || (entry?.phase === "ready" && entry.regen !== null);
+  /** ボタンを押せない理由（選んだ範囲があればその長さ、なければ全体で決める） */
+  const blockReason = waiting ? null : provider === null ? unknownProvider : summaryBlockReason({ target: summaryTarget(text, selection), askable, providerLabel });
 
   return {
     client,
@@ -195,7 +225,8 @@ export function useDraftSummary({
     },
     /** TextInput の onSelectionChange に渡す（押した時に選んでいる所を要約する） */
     onSelectionChange: (e: TextInputSelectionChangeEvent) => {
-      selection.current = e.nativeEvent.selection;
+      const { start, end } = e.nativeEvent.selection;
+      setSelection((prev) => (prev.start === start && prev.end === end ? prev : { start, end }));
     },
   };
 }
