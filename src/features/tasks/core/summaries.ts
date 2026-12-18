@@ -6,7 +6,7 @@ import { candidateItemName, taskNameOf } from "@shared/tasks/names";
 import type { FindingCounts } from "@shared/tasks/findings";
 import type { TaskLock } from "@shared/tasks/lock";
 import { reviewingSideOf, type ReviewSide } from "@shared/tasks/reviews";
-import { progressKindOf } from "@shared/tasks/steps";
+import { progressCountsList, progressKindOf } from "@shared/tasks/steps";
 import type { CandidateItem, TaskSummary } from "@shared/tasks/types";
 import type { CandidateRow, StoredCandidateEvent } from "./db/candidates";
 import type { StepCount } from "./db/steps";
@@ -72,8 +72,10 @@ export function summarizeTask(
   cleanup: TaskCleanupNotice | null,
 ): TaskSummary {
   const kind = progressKindOf(t.state);
+  // いまのリストが、その状態で AI が進めている作業のリストと違う種類なら数えない（progressCountsList）
+  const listCount = stepCount && progressCountsList(t.state, stepCount.list.kind) ? stepCount : undefined;
   const counts =
-    kind === "viewpoints" ? review.viewpoints : kind === "fix_targets" ? { total: findings.fixTotal, checked: findings.fixDone } : kind === "list" ? stepCount : undefined;
+    kind === "viewpoints" ? review.viewpoints : kind === "fix_targets" ? { total: findings.fixTotal, checked: findings.fixDone } : kind === "list" ? listCount : undefined;
   return {
     number: t.number,
     name: taskNameOf(t.folder),
@@ -84,7 +86,7 @@ export function summarizeTask(
     cancel_reason: t.cancel_reason,
     steps_total: counts?.total ?? 0,
     steps_checked: counts?.checked ?? 0,
-    steps_list: kind === "list" ? (stepCount?.list ?? null) : null,
+    steps_list: kind === "list" ? (listCount?.list ?? null) : null,
     pending_proposals: pending,
     review_completed_count: review.completed,
     review_started: review.started,

@@ -2,7 +2,19 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { TASK_STATES } from "@shared/chat/chatTask";
 import { makeTaskStep, makeTaskStepList } from "./testing";
-import { countSteps, currentStepList, isStepWritingState, progressKindOf, progressNameOf, progressRatioOf, stepListName, stepListSummary, stepListTitle, stepsOfList } from "./steps";
+import {
+  countSteps,
+  currentStepList,
+  isStepWritingState,
+  progressCountsList,
+  progressKindOf,
+  progressNameOf,
+  progressRatioOf,
+  stepListName,
+  stepListSummary,
+  stepListTitle,
+  stepsOfList,
+} from "./steps";
 
 const checked = "2026-12-01T00:00:00Z";
 const steps = [
@@ -54,6 +66,23 @@ test("進みに数えているものの名前: リストは種類と番号（分
   assert.equal(progressNameOf("impl_reviewing", { kind: "impl", number: 1 }), "実装後レビューの観点");
   assert.equal(progressNameOf("spec_review_fixing", null), "直す指摘");
   assert.equal(progressNameOf("impl_waiting", { kind: "impl", number: 1 }), null);
+});
+
+test("いまのリストを進みに数えるか: 実装の作業（ステップ作成・実装中）は実装 N だけ・直しの作業は直し N だけ。人の番はどちらでも数える", () => {
+  assert.deepEqual(
+    TASK_STATES.filter((state) => progressKindOf(state) === "list").map((state) => [state, progressCountsList(state, "impl"), progressCountsList(state, "fix")]),
+    [
+      ["impl_step_writing", true, false],
+      ["implementing", true, false],
+      ["impl_review_waiting", true, true],
+      ["impl_review_checking", true, true],
+      ["impl_review_fix_step_writing", false, true],
+      ["impl_review_fixing", false, true],
+      ["impl_review_fixed", true, true],
+      ["done", true, true],
+      ["cancelled", true, true],
+    ],
+  );
 });
 
 test("ステップ作成の状態: 実装ステップ作成と実装後レビュー修正ステップ作成だけ", () => {

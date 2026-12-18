@@ -35,22 +35,23 @@ export type ProgressKind = "viewpoints" | "fix_targets" | "list";
 /**
  * 状態ごとの、一覧の行の進み（null = 出さない・bar = 進みのバーも出す）。AI が進めている作業を数え、人の番では直前の作業の結果（最後のリスト）を見せる。
  * 仕様作成・仕様レビュー確認・仕様レビュー修正済み・実装待ちは次のリストを書く前なので、やり直しで前の「実装 N」が残っていても出さない。
- * バーは作業を進めている状態だけ（ステップ作成は書いている途中で、待ち・確認・完了は動かないので、割合の意味がないため）
+ * バーは作業を進めている状態だけ（ステップ作成は書いている途中で、待ち・確認・完了は動かないので、割合の意味がないため）。
+ * list = AI が進めている作業のリストの種類（実装の作業は実装 N・直しの作業は直し N。人の番は直前の作業の結果なので、どちらでも数える）
  */
-const PROGRESS: Record<TaskState, { kind: ProgressKind; bar: boolean } | null> = {
+const PROGRESS: Record<TaskState, { kind: ProgressKind; bar: boolean; list?: StepListKind } | null> = {
   spec_writing: null,
   spec_reviewing: { kind: "viewpoints", bar: true },
   spec_review_checking: null,
   spec_review_fixing: { kind: "fix_targets", bar: true },
   spec_review_fixed: null,
   impl_waiting: null,
-  impl_step_writing: { kind: "list", bar: false },
-  implementing: { kind: "list", bar: true },
+  impl_step_writing: { kind: "list", bar: false, list: "impl" },
+  implementing: { kind: "list", bar: true, list: "impl" },
   impl_review_waiting: { kind: "list", bar: false },
   impl_reviewing: { kind: "viewpoints", bar: true },
   impl_review_checking: { kind: "list", bar: false },
-  impl_review_fix_step_writing: { kind: "list", bar: false },
-  impl_review_fixing: { kind: "list", bar: true },
+  impl_review_fix_step_writing: { kind: "list", bar: false, list: "fix" },
+  impl_review_fixing: { kind: "list", bar: true, list: "fix" },
   impl_review_fixed: { kind: "list", bar: false },
   done: { kind: "list", bar: false },
   cancelled: { kind: "list", bar: false },
@@ -58,6 +59,15 @@ const PROGRESS: Record<TaskState, { kind: ProgressKind; bar: boolean } | null> =
 
 /** その状態で進みに数えるもの（出さない状態は null。コアの要約・控えの進みと画面が同じ決まりを読む） */
 export const progressKindOf = (state: TaskState): ProgressKind | null => PROGRESS[state]?.kind ?? null;
+
+/**
+ * いまのリストを、その状態の進みに数えるか。AI が進めている作業のリストの種類が決まっている状態では、いまのリストが違う種類なら数えない
+ * （古い Kickoff から移した修正中のタスクには直しのリストがなく、いまのリストが済んだ「実装 N」になる。それを数えると、直す前から全部済んだように見えるため）
+ */
+export const progressCountsList = (state: TaskState, kind: StepListKind): boolean => {
+  const want = PROGRESS[state]?.list;
+  return want === undefined || want === kind;
+};
 
 /** 進みのバーの割合（0〜1。バーを出す状態で、数える項目があるときだけ。ほかは null）。割合はチェック・対応済みの数で、かかる時間の目安ではない */
 export function progressRatioOf(state: TaskState, checked: number, total: number): number | null {

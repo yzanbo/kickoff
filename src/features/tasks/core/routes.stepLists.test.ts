@@ -355,7 +355,20 @@ test("リストを持つ前の控え（回ごと）は、移行と同じ決ま�
   assert.deepEqual(listsOf(await detailOf(2)), ["impl 1"]);
 });
 
-test("戻してもリストを作り直さない: 仕様作成・完了・取消へ戻しても確定とリストはそのままで、人はどのステップも（チェック済みでも）変えられる", async () => {
+test("直しのリストのない古い修正中（控え）は、いまのリストの実装 N を修正中の進みに数えない（取り込み待ちの行も取り込んだ後も 0。全部済んだ知らせを出さないため）", async () => {
+  const { api, projectId, root, board, detail } = setupLists();
+  const at = "2026-11-02T00:00:00.000Z";
+  const backup = { kind: "kickoff-task", version: 1, number: 1, name: "直している", state: "review_fixing", state_changed_at: at, cancel_reason: null, refs: [], history: [] };
+  const steps = [{ text: "作った", round: 1, kind: "run", checked_at: at, checked_by: "ai" }];
+  fs.mkdirSync(path.join(root, "0001_直している"), { recursive: true });
+  fs.writeFileSync(path.join(root, "0001_直している", ".kickoff-task.json"), JSON.stringify({ ...backup, steps_confirmed_at: at, round: 1, steps }));
+  assert.deepEqual((await board()).pending.map((p: { backup: unknown }) => p.backup), [{ state: "impl_review_fixing", steps_total: 0, steps_checked: 0 }]);
+  await api("POST /api/projects/:projectId/task-imports", { params: { projectId }, body: { folders: ["0001_直している"] } });
+  const d = await detail();
+  assert.deepEqual([currentOf(d), d.task.state, d.task.steps_total, d.task.steps_checked, d.task.steps_list], ["impl 1", "impl_review_fixing", 0, 0, null]);
+});
+
+test("戻してもリストを作り直さない:仕様作成・完了・取消へ戻しても確定とリストはそのままで、人はどのステップも（チェック済みでも）変えられる", async () => {
   const { create, detail, step, stepPatch, check, move, listsOf, rows } = setupLists();
   await create("戻す");
   const first = await step("1 つ目");

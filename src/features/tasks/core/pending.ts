@@ -4,7 +4,7 @@ import type { Project } from "@shared/projects/types";
 import { numberedChatTitle } from "@shared/tasks/importing";
 import { stripTaskMark, taskNameOf } from "@shared/tasks/names";
 import { isOpenReview, reviewingSideOf } from "@shared/tasks/reviews";
-import { countSteps, currentStepList, progressKindOf } from "@shared/tasks/steps";
+import { countSteps, currentStepList, progressCountsList, progressKindOf } from "@shared/tasks/steps";
 import type { PendingChat, PendingFolder } from "@shared/tasks/types";
 import { readTaskBackup, type TaskBackup } from "./backup";
 import type { FolderResolution } from "./folders";
@@ -20,9 +20,10 @@ const backupProgress = (b: TaskBackup): { checked: number; total: number } => {
       return countSteps(b.reviews.find((r) => r.side === side && isOpenReview(r.status))?.viewpoints ?? []);
     }
     case "list": {
-      // 控えのリストは作った順なので、何番目かを ID の代わりにする（同じ時刻なら後に作ったものを選ぶ）
-      const current = currentStepList(b.step_lists.map((l, i) => ({ id: i, used_at: l.used_at })))?.id ?? null;
-      return countSteps(b.steps.filter((s) => s.list === current));
+      // 控えのリストは作った順なので、何番目かを ID の代わりにする（同じ時刻なら後に作ったものを選ぶ）。種類が状態の作業と違えば数えない（progressCountsList）
+      const current = currentStepList(b.step_lists.map((l, i) => ({ id: i, used_at: l.used_at, kind: l.kind })));
+      if (current === null || !progressCountsList(b.state, current.kind)) return { checked: 0, total: 0 };
+      return countSteps(b.steps.filter((s) => s.list === current.id));
     }
     default:
       return { checked: 0, total: 0 };
