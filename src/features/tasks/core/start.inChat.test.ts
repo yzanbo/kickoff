@@ -64,7 +64,7 @@ async function setupInChat(state: TaskState, selected: boolean, send: TaskStartD
   service.reviews.completeReview(r1.id, clock.iso());
   await service.backupTask(project, task.id);
 
-  const edits = createTaskEdits(service, clock, { chatTitle: () => null, projectName: () => null });
+  const edits = createTaskEdits(service, clock, { chatTitle: () => null, projectName: () => null }, { mark: () => undefined, cancel: () => undefined });
   const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "作業チャット", status: "completed", worktree_path: "/tmp/wt-1" });
   const start = createTaskStart({
     db: store.db,

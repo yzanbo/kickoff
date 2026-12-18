@@ -297,6 +297,7 @@ scripts/  docs/    道具と文書
 | 作業を頼まれたチャット | `worker_chat_id`・`workerOnMove` | 頼むボタンで頼んだ・青へ移した AI のチャット（そのチャットと子孫の移しでは替えない）。青でない状態へ移る・いまの依頼を消すと空 |
 | 依頼の番号 | `request_number`・`last_request_number`・印 `task_request` | 頼むボタンで頼むたびに出す（戻らない）。人の移しと作業を頼まれたチャットの入れ替えで消え、合わない依頼は送る直前に外す |
 | ロック | `TaskLock`・`taskLockOf`・`lockMoveNotice` | 作業を頼まれたチャットか子孫が作業中（回答待ちも）は、人とほかの AI の移し・［続ける］・作業の書き込みを断る |
+| 止まった作業 / その取り消し | `stoppedWork`・`forgetStoppedWork` / `chatsToCancel`・表 `task_work_chains` | 通信・使用枠の待ち・確かめのカード・起動時の確かめで止まった作業 / 青で作業を頼まれたチャットが替わる・人か外の AI が青から移すと、前のチャットと子孫の分を消す（頼まれる前に始まり印のない一続きの作業は残す） |
 | タスク化 | `create_task` | タスクを作る（候補から・AI に頼んで。仕様作成に） |
 | ステップ / リスト（実装 N・直し N）/ いまのリスト | `TaskStep` / `TaskStepList`・表 `task_step_lists` / `currentStepList`・`used_at` | 実装と直しのステップ（AI の ToDo とは別）/ 作った順に並べる。ステップ作成・実装中・修正中へ入ると作る・使う / 最後に使い始めたリスト |
 | 完了条件 / 確定 | `is_goal` / `confirmed_at` | リストに 1 つの行の印 / 実装中・修正中へ入ったときにする |

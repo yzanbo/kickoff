@@ -16,6 +16,7 @@ import { createReviewEdits } from "./reviewEdits";
 import type { TaskService } from "./service";
 import { createStateEdits } from "./stateEdits";
 import { createStepEdits } from "./stepEdits";
+import type { TaskStoppedWork } from "./stoppedWork";
 import { createViewpointEdits } from "./viewpointEdits";
 
 export type TaskEdits = ReturnType<typeof createTaskEdits>;
@@ -77,8 +78,8 @@ export interface EditNames {
   projectName(projectId: number): string | null;
 }
 
-export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names: EditNames) {
-  const states = createStateEdits(s, clock);
+export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names: EditNames, stopped: TaskStoppedWork) {
+  const states = createStateEdits(s, clock, stopped);
   const reviews = createReviewEdits(s, clock);
   const findings = createFindingEdits(s, reviews, clock);
   const githubLinks = createGitHubLinkEdits(s);

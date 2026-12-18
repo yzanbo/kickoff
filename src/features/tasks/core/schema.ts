@@ -135,8 +135,7 @@ UPDATE task_events SET detail = json_set(detail, '$.proposal', 'candidate_cancel
 `;
 
 /**
- * 状態にレビュー待ち・レビュー中・確認待ちを足した（v15。値の一覧は CHECK にしていないので表は作り直さない）。完了にするのは人だけになり、
- * 完了から戻すのは AI が聞かずにできるので、まだ押されていない完了の確かめと、完了のタスクを戻す確かめは「済んでいます」にする
+ * 状態にレビュー待ち・レビュー中・確認待ちを足した（v15。値の一覧は CHECK にしていないので表は作り直さない）。完了にするのは人だけになり、完了から戻すのは AI が聞かずにできるので、まだ押されていない完了の確かめと、完了のタスクを戻す確かめは「済んでいます」にする
  */
 export const TASKS_SCHEMA_V15 = `
 UPDATE task_proposals SET status = 'stale', resolved_at = ${NOW}
@@ -144,8 +143,7 @@ UPDATE task_proposals SET status = 'stale', resolved_at = ${NOW}
 `;
 
 /**
- * ステップを回ごと・2 つのリスト（実行・レビュー）に分けた（v16）。tasks.round はいまの回で、直しで検討中へ戻すたびに増える（新しい回は空から始まり、
- * 前の回のステップは残す）。回はステップがなくても進むので、ステップの最大からは読まずに持つ。いまあるステップは 1 回目の実行のリストに入れる
+ * ステップを回ごと・2 つのリスト（実行・レビュー）に分けた（v16）。tasks.round はいまの回で、直しで検討中へ戻すたびに増える（新しい回は空から始まり、前の回のステップは残す）。回はステップがなくても進むので、ステップの最大からは読まずに持つ。いまあるステップは 1 回目の実行のリストに入れる
  */
 export const TASKS_SCHEMA_V16 = `
 ALTER TABLE tasks ADD COLUMN round INTEGER NOT NULL DEFAULT 1 CHECK (round >= 1);
@@ -154,8 +152,7 @@ ALTER TABLE task_steps ADD COLUMN kind TEXT NOT NULL DEFAULT 'run';
 `;
 
 /**
- * レビューの回・指摘・経緯と修正後の再レビュー要否を足した（v21）。既存の task_events の reviewing → confirming から完了したレビューの回を引き継ぎ（指摘数と作業場所は NULL）、
- * 移行時点でレビュー中のタスクには進行中の回を 1 つ作る（完了回数は増やさない）
+ * レビューの回・指摘・経緯と修正後の再レビュー要否を足した（v21）。既存の task_events の reviewing → confirming から完了したレビューの回を引き継ぎ（指摘数と作業場所は NULL）、移行時点でレビュー中のタスクには進行中の回を 1 つ作る（完了回数は増やさない）
  */
 export const TASKS_SCHEMA_V21 = `
 ALTER TABLE tasks ADD COLUMN needs_re_review INTEGER NOT NULL DEFAULT 0 CHECK (needs_re_review IN (0, 1));
@@ -498,3 +495,6 @@ export const TASKS_SCHEMA_V30 = `
 ALTER TABLE tasks ADD COLUMN last_request_number INTEGER NOT NULL DEFAULT 0 CHECK (last_request_number >= 0);
 ALTER TABLE tasks ADD COLUMN request_number INTEGER CHECK (request_number >= 1 AND request_number <= last_request_number);
 `;
+
+/** v32: 一続きの作業（chat の WorkChain の ID）ごとの、AI がこのタスクの青の状態へ移した・作業の書き込みをした印（止まった作業を取り消すかを決める）。タスクを消したら消え、控えには入れない */
+export const TASKS_SCHEMA_V32 = "CREATE TABLE task_work_chains (task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE, chain_id TEXT NOT NULL CHECK (chain_id <> ''), PRIMARY KEY (task_id, chain_id)) STRICT;";

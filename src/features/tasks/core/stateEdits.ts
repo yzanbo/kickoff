@@ -1,7 +1,8 @@
 // タスクの状態変更とレビューの回・直す指摘の ☑ の原子的な更新（DB トランザクション内で確定し、控えと通知は確定後に更新する）。
 // 状態を移すのは moveInTx の 1 か所で、入ったときに起きることは stateEntry.ts（どの移し方でも同じ。移しても何も消さない）。
 // レビュー中から抜けるのは「終えて確認にする」と「中断して戻す」だけ（人は flow.ts の reviewExitBlockReason、AI は reviewRoundModel.ts の reviewLeaveOf）。
-// 作業を頼まれたチャットといまの依頼の番号は、移すのと同じトランザクションで決め（workerModel.ts・workerEdits.ts）、ロック中（locks.ts）は人とほかのチャットの AI の移し・頼むボタンを断る
+// 作業を頼まれたチャットといまの依頼の番号は、移すのと同じトランザクションで決め（workerModel.ts・workerEdits.ts）、ロック中（locks.ts）は人とほかのチャットの AI の移し・頼むボタンを断る。
+// 青の状態から人か外の AI が移した・作業を頼まれたチャットが入れ替わったら、確定したあとで前のチャットとその子孫の止まった作業を取り消す（stoppedWork.ts）
 import type { Project } from "@shared/projects/types";
 import { isAiTurnState, TASK_STATE_LABELS, type TaskState } from "@shared/chat/chatTask";
 import { checkedFixIdsOf, NO_FIX_CHECKS } from "@shared/tasks/findings";
@@ -21,6 +22,8 @@ import { aiLockRefusal } from "./lockModel";
 import { AI_REVIEW_NOT_STARTED, reviewBackOf, reviewLeaveOf, type ReviewLeave } from "./reviewRoundModel";
 import type { TaskService } from "./service";
 import { enterState, type StateEntry } from "./stateEntry";
+import type { TaskStoppedWork } from "./stoppedWork";
+import { cancelPlanOf, type StoppedWorkPlan } from "./stoppedWorkModel";
 import { createWorkerEdits } from "./workerEdits";
 import { workerOnMove, type RequestCause, type WorkerMover } from "./workerModel";
 
@@ -57,11 +60,11 @@ const reasonOf = (reason?: string | null): string | null => reason?.trim() || nu
 const causeOf = (actor: Actor, opts: SetStateOptions): RequestCause =>
   opts.request !== undefined ? { kind: "button", request: opts.request } : actor === "user" ? { kind: "user" } : { kind: "ai" };
 
-export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">) {
+export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">, stopped: TaskStoppedWork) {
   const staleProposals = (row: TaskRow, except?: number): void =>
     void s.records.proposals.staleWhere({ taskId: row.id }, (p) => p.id !== except && !proposalApplies(p.payload, { task: row, candidate: null }));
 
-  const workers = createWorkerEdits(s, clock);
+  const workers = createWorkerEdits(s, clock, stopped);
   const { applyWorker } = workers;
 
   /** ロック中の青の状態から、人とほかのチャットの AI が移す・頼むのを断る（作業を頼まれたチャットとその子孫の AI は通す。notice = 人への知らせ） */
@@ -135,15 +138,21 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">) {
         const t = s.require(project, number);
         if (t.state === to) {
           const recorded = recordInTx(t, opts.implWorkplace);
-          return { row: recorded, changed: false, notify: recorded !== t };
+          return { row: recorded, changed: false, notify: recorded !== t, cancel: null };
         }
         refuseLocked(t, actor, opts.chatId, lockMoveNotice);
         const leave = reviewLeave(t, to, actor, opts.via);
         // 取消の理由は省ける。取消にするときは、書いた理由（なければなし）にする
         const reason = to === "cancelled" ? reasonOf(opts.reason) : null;
         const entry = { actor, now: clock.iso(), reason, via: opts.via, implWorkplace: opts.implWorkplace };
-        // 作業を頼まれたチャットは、レビューを中断してから移すときも移す前の状態から見る（1 回の移し）
-        const settle = (row: TaskRow) => ({ row: applyWorker(row, workerOnMove(t.state, to, moverOf(t, actor, opts)), causeOf(actor, opts), entry.now), changed: true, notify: true });
+        const mover = moverOf(t, actor, opts);
+        // 作業を頼まれたチャットと止まった作業の取り消しは、レビューを中断してから移すときも移す前の状態から見る（1 回の移し）。
+        // AI がこのタスクの青の状態へ移した一続きの作業には印を付ける
+        const settle = (row: TaskRow): { row: TaskRow; changed: boolean; notify: boolean; cancel: StoppedWorkPlan | null } => {
+          if (mover.actor === "ai" && isAiTurnState(to)) stopped.mark(t.id, mover.chatId);
+          const next = applyWorker(row, workerOnMove(t.state, to, mover), causeOf(actor, opts), entry.now);
+          return { row: next, changed: true, notify: true, cancel: cancelPlanOf(t, next, mover) };
+        };
         if (leave?.kind !== "interrupt") return settle(moveInTx(t, to, entry, opts.except).row);
         // 中断して入る前の状態へ戻してから移す（状態の履歴に 2 行。行き先が戻る先なら 1 行）。回は中断中にして、次に始めるときに見ていたものを比べる。
         // 戻すのは元に戻すのと同じなので、戻る先が修正の状態でも ☑ を付けず、修正の記録も作らない
@@ -155,6 +164,7 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">) {
       },
       "immediate",
     );
+    stopped.cancel(result.cancel);
     if (result.notify) await s.afterTaskChange(project, result.row, { chats: result.changed });
     return result.row;
   }
@@ -192,11 +202,18 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">) {
   /**
    * 頼むボタンで、チャットに送る前に状態を移し（移す先のないボタン（［続ける］）は移さない）、頼んだチャット（chatId。新しいチャットで作る前なら null で、
    * つないだあとに setWorker）を作業を頼まれたチャットにし、新しい依頼の番号（request。送る依頼の印に入れる）をいまの番号にする。
-   * DB だけを原子的に書き、送れたら finishStartMove で控えと知らせを出し、送れなければ rollbackStartMove で戻す。
+   * DB だけを原子的に書き、送れたら finishStartMove で控えと知らせを出し（青の状態の［続ける］でほかのチャットを選んだら、cancel で前のチャットとその子孫の
+   * 止まった作業も取り消す。送れなければ取り消さない）、送れなければ rollbackStartMove で戻す。
    * いまの状態にそのボタンがなければ断り、ロック中も断る。直すボタンは、直す範囲の ☑ が 0 件なら移さずに断る（直すのは ☑ の付いた指摘だけ。
    * チャットで頼まれたときの自動の ☑ は、入るときの決まりのまま）。入ったときに起きることは setState と同じ。implWorkplace は実装・直しの状態で記録する
    */
-  function startMove(project: Project, number: number, kind: TaskPromptKind, actor: Actor, opts: { chatId: number | null; implWorkplace?: TaskWorkplace | null }): { row: TaskRow; request: number; undo: StartMoveUndo } {
+  function startMove(
+    project: Project,
+    number: number,
+    kind: TaskPromptKind,
+    actor: Actor,
+    opts: { chatId: number | null; implWorkplace?: TaskWorkplace | null },
+  ): { row: TaskRow; request: number; undo: StartMoveUndo; cancel: StoppedWorkPlan | null } {
     return tx(
       s.db,
       () => {
@@ -212,14 +229,16 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">) {
         const issued = workers.issueRequest(moved.row);
         const request = issued.last_request_number;
         const row = applyWorker(issued, workerOnMove(t.state, to, { actor: "user", via: "start", chatId: opts.chatId }), { kind: "button", request }, now);
-        return { row, request, undo: { ...prev, prevWorker: { id: t.worker_chat_id, at: t.worker_chat_at, request: t.request_number }, eventIds: moved.eventIds } };
+        const undo = { ...prev, prevWorker: { id: t.worker_chat_id, at: t.worker_chat_at, request: t.request_number }, eventIds: moved.eventIds };
+        return { row, request, undo, cancel: cancelPlanOf(t, row, { actor: "user" }) };
       },
       "immediate",
     );
   }
 
-  /** 頼むボタンで移したあと、チャットを始められたら控えと SSE を反映する */
-  async function finishStartMove(project: Project, row: TaskRow): Promise<void> {
+  /** 頼むボタンで移したあと、チャットを始められたら止まった作業を取り消し（startMove の cancel）、控えと SSE を反映する */
+  async function finishStartMove(project: Project, row: TaskRow, cancel: StoppedWorkPlan | null = null): Promise<void> {
+    stopped.cancel(cancel);
     await s.afterTaskChange(project, row, { chats: true });
   }
 

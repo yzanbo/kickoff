@@ -127,7 +127,7 @@ export function createTaskStart(d: TaskStartDeps) {
     try {
       const gate = taskRequestMeta({ project_id: project.id, task_number: number, request_number: started.request, state: started.row.state });
       const sent = await d.sendChat(target.id, body.text, { ...(body.options ? { options: body.options } : {}), gate, ...(review ? { queueBehindExisting: true } : {}) });
-      await d.edits.finishStartMove(project, started.row);
+      await d.edits.finishStartMove(project, started.row, started.cancel);
       return { result: sent.result, chat: sent.chat, detail: await d.service.detail(project, number) };
     } catch (err) {
       await d.edits.rollbackStartMove(project, number, started.undo).catch(() => undefined);
@@ -191,7 +191,7 @@ export function createTaskStart(d: TaskStartDeps) {
       }
       // 移せなくてもチャットはもう動いているので、断らずに残す（1 件の画面は移す前の状態のまま）
       await Promise.all(moving.map((p) => p.catch((err: unknown) => d.log.warn("頼んだタスクの状態を移せませんでした", err))));
-      if (fixStart) await d.edits.finishStartMove(project, d.service.require(project, number));
+      if (fixStart) await d.edits.finishStartMove(project, d.service.require(project, number), fixStart.cancel);
       return { chat, detail: await d.service.detail(project, number) };
     },
     /**

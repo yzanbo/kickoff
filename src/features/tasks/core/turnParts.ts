@@ -1,6 +1,6 @@
 // タスクが 1 回の実行に足すもの（contributor "tasks"・order 65）: 指示に添えるタスクの文脈（家系・作業場所の移動などの後ろ）。
 // いまの様子（standingContext）は、チャットがつながるタスクの中身と使い方・まだ押されていない確かめで、前に AI に届けた文と同じなら chat が添えない
-// （圧縮・別のセッションのあとは添え直す）。押した結果（turnContext）は、まだ伝えていないものを一度だけ添える。
+// （圧縮・別のセッションのあとは添え直す）。押した結果と、止まっているあいだに人が状態を移した知らせ（turnContext）は、まだ伝えていないものを一度だけ添える。
 // システムプロンプトにしないのは、Claude Code が続きのセッションでは前のシステムプロンプトを使い回し、書き直した中身が届かないため。
 // 手で圧縮する実行には添えない
 import type { TurnContributor } from "@/features/chat/core/index";
@@ -24,6 +24,9 @@ interface Told {
 /** この作業で伝えた結果を置く作業の値の鍵（作業が最後まで終わったら afterTurn が覚える。圧縮前指示の回は置かない） */
 const TOLD_KEY = "tasks.told";
 
+/** この作業で添えた、止まっているあいだに移した知らせ（タスクの ID と文。作業が最後まで終わったら afterTurn が消す。圧縮前指示の回は置かない） */
+const MOVED_KEY = "tasks.moved";
+
 export interface TaskTurnDeps {
   service: Pick<TaskService, "records">;
   chats: Pick<TaskChats, "linkOf">;
@@ -38,6 +41,9 @@ export function createTaskTurnParts(d: TaskTurnDeps) {
   // （止めた・失敗した作業で伝えた結果は、次にもう一度伝える）。時刻で比べないのは、押した時刻と送った時刻が同じミリ秒だと取りこぼす・二重に伝えるため。
   // メモリだけに持ち、起動し直したら最近のものを伝える
   const told = new Map<number, Told>();
+  // チャットごと・タスクごとに、止まっているあいだに人が状態を移した知らせ（stoppedWork.ts が取り消したチャットに置く。タスクごとに最後の 1 つ）。
+  // 伝えた結果と同じく、止めた・失敗した作業で添えたものは次にもう一度添える。メモリだけに持つ（起動し直したら添えない）
+  const moved = new Map<number, Map<number, string>>();
 
   const contributor: TurnContributor = {
     name: "tasks",
@@ -58,6 +64,8 @@ export function createTaskTurnParts(d: TaskTurnDeps) {
       const results: AiProposalResults = known ? { list: answered.filter((p) => !known.has(p.id)).slice(0, MAX_RESULTS), recent: false } : { list: answered.slice(0, RECENT_RESULTS), recent: true };
       // 圧縮の前の指示では覚えない（要約に入らずに消えることがあるので、圧縮のあとの作業でもう一度伝える）
       if (kind !== "pre_compact") perTurn<Told>(TOLD_KEY, () => ({ taskId, ids: new Set([...(known ?? []), ...answered.map((p) => p.id)]) }));
+      const notes = [...(moved.get(chat.id) ?? new Map<number, string>())];
+      if (kind !== "pre_compact" && notes.length > 0) perTurn(MOVED_KEY, () => notes);
       // タスクの外（タスク候補・ほかのタスクへのつなぎ替え）にこのチャットが出した、まだ押されていない確かめ
       const otherPending = own.filter((p) => p.status === "pending" && (taskId === null || p.task_id !== taskId));
       let view: AiTaskView | null = null;
@@ -72,14 +80,29 @@ export function createTaskTurnParts(d: TaskTurnDeps) {
       const projectOf = (p: TaskProposal) => (p.project_id === chat.project_id ? null : d.projectName(p.project_id));
       return {
         standingContext: { text: taskContext({ task: linked && view ? { view, link: linked.link } : null, otherPending, projectOf }), gone: TASK_CONTEXT_GONE },
-        turnContext: proposalResultsContext(results, projectOf),
+        turnContext: [...notes.map(([, text]) => text), proposalResultsContext(results, projectOf)].filter((t) => t !== null).join("\n\n") || null,
       };
     },
     // 伝えた結果を覚えるのは作業が最後まで終わってから（集める前に失敗したときは、作業の値が置かれていない）
     async afterTurn({ chatId, status, perTurn }) {
       const sent = perTurn<Told | null>(TOLD_KEY, () => null);
       if (status === "completed" && sent) told.set(chatId, sent);
+      // 添えた知らせを消す（添えたあとに同じタスクで置き直したものは、次に添える）
+      const notes = moved.get(chatId);
+      if (status !== "completed" || !notes) return;
+      for (const [taskId, text] of perTurn<[number, string][]>(MOVED_KEY, () => [])) if (notes.get(taskId) === text) notes.delete(taskId);
+      if (notes.size === 0) moved.delete(chatId);
     },
   };
-  return { contributor, forget: (chatId: number): void => void told.delete(chatId) };
+  return {
+    contributor,
+    /** 止まっているあいだに人が状態を移した知らせを、そのチャットの次の実行に一度だけ添える（同じタスクの前の知らせは置き換える） */
+    noteMoved(chatId: number, taskId: number, text: string): void {
+      moved.set(chatId, (moved.get(chatId) ?? new Map<number, string>()).set(taskId, text));
+    },
+    forget(chatId: number): void {
+      told.delete(chatId);
+      moved.delete(chatId);
+    },
+  };
 }
