@@ -9,20 +9,26 @@ import { worktreeLabel } from "@/foundation/ui/workplace/WorktreePicker";
 import { useWorktrees } from "@/foundation/ui/workplace/worktreesStore";
 import { cleanupTask, dismissCleanupNotice, moveTaskState } from "@/features/tasks/ui/taskActions";
 import { closingChoicesOf } from "@/features/tasks/ui/taskStateModel";
-import { cleanupChecksOf, cleanupPicksOf, cleanupViewOf } from "./taskCleanupModel";
+import { cleanupChecksOf, cleanupPicksOf, cleanupViewOf, type CleanupView } from "./taskCleanupModel";
 
 /**
- * 片付けの知らせ（AI が完了・取消にしたとき。押すか閉じるまで残る）: つないだチャットのアーカイブとワークツリーを消すのを選んで［片付ける］か、
- * ［完了にしない（〇〇に戻す）］で完了・取消にする前の状態へ戻すか（元に戻すボタンと同じ移しで、どちらか一方）、× で閉じる。
- * 押した操作が終わるまでほかのボタンを止める（片付けと戻すを重ねないため）
+ * 片付けの知らせ（AI が完了・取消にしたとき。押すか閉じるまで残る）。出ていないあいだは中身を置かない（ワークツリーの一覧を取りに行かず、
+ * もう一度出たときはチェックを外した形から始める）
  */
 export function TaskCleanupNotice({ projectId, detail }: { projectId: number; detail: TaskDetail }) {
+  const view = cleanupViewOf(detail.task);
+  return view === null ? null : <CleanupNoticeBody projectId={projectId} detail={detail} view={view} />;
+}
+
+/**
+ * 知らせの中身: つないだチャットのアーカイブとワークツリーを消すのを選んで［片付ける］か、［完了にしない（〇〇に戻す）］で完了・取消にする前の
+ * 状態へ戻すか（元に戻すボタンと同じ移しで、どちらか一方）、× で閉じる。押した操作が終わるまでほかのボタンを止める（片付けと戻すを重ねないため）
+ */
+function CleanupNoticeBody({ projectId, detail, view }: { projectId: number; detail: TaskDetail; view: CleanupView }) {
   const worktrees = useWorktrees(projectId);
   const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set());
   const [busy, setBusy] = useState(false);
   const { task } = detail;
-  const view = cleanupViewOf(task);
-  if (view === null) return null;
   const choices = closingChoicesOf(detail.chats, worktrees);
   // 操作は失敗をお知らせで出して終わるので、ここでは終わったら止めを外すだけ
   const run = (work: () => Promise<unknown>) => {
