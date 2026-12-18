@@ -8,7 +8,7 @@ import { remapPrefix } from "@shared/foundation/path";
 import type { Clock } from "@/foundation/core/clock";
 import { pathOrInside } from "@/foundation/core/db/common";
 import { tx } from "@/foundation/core/db/tx";
-import { taskRefsTable, taskStepsTable, tasksTable } from "@/features/tasks/core/schema";
+import { taskRefsTable, taskStepsTable, tasksTable } from "@/features/tasks/core/tables";
 
 export type TaskRow = ReturnType<ReturnType<typeof tasksTable.on>["list"]>[number];
 type StepRow = ReturnType<ReturnType<typeof taskStepsTable.on>["list"]>[number];

@@ -1,7 +1,7 @@
 // 記録した作業場所（tasks の実装した作業場所・task_reviews のレビューの作業場所）のワークツリーのパスを付け替える店。知らせと控えは repoMoves.ts が出す
 import type { DatabaseSync } from "node:sqlite";
 import { tx } from "@/foundation/core/db/tx";
-import { taskReviewsTable, tasksTable } from "@/features/tasks/core/schema";
+import { taskReviewsTable, tasksTable } from "@/features/tasks/core/tables";
 
 export function createWorkplaceRecordStore(db: DatabaseSync) {
   const tasks = tasksTable.on(db);

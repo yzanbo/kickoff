@@ -5,7 +5,7 @@ import type { FindingCounts, FindingEntryKind, FindingStatus, ReviewWorkplace, T
 import type { Actor } from "@shared/tasks/types";
 import type { Clock } from "@/foundation/core/clock";
 import { tx } from "@/foundation/core/db/tx";
-import { taskReviewFindingEntriesTable, taskReviewFindingsTable, taskReviewsTable } from "@/features/tasks/core/schema";
+import { taskReviewFindingEntriesTable, taskReviewFindingsTable, taskReviewsTable } from "@/features/tasks/core/tables";
 import type { RestoredFinding, RestoredReview } from "./reviewLegacy";
 
 type ReviewRow = ReturnType<ReturnType<typeof taskReviewsTable.on>["list"]>[number];

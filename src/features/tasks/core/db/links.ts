@@ -3,7 +3,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { Actor } from "@shared/tasks/types";
 import type { Clock } from "@/foundation/core/clock";
-import { taskChatsTable } from "@/features/tasks/core/schema";
+import { taskChatsTable } from "@/features/tasks/core/tables";
 
 export type LinkRow = ReturnType<ReturnType<typeof taskChatsTable.on>["list"]>[number];
 

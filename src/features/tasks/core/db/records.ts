@@ -1,11 +1,11 @@
-// タスクの記録（task_events）と確かめ（task_proposals）の店。行と型の変換（中身の JSON）は表の宣言（schema.ts）から
+// タスクの記録（task_events）と確かめ（task_proposals）の店。行と型の変換（中身の JSON）は表の宣言（tables.ts）から
 import type { DatabaseSync, SQLInputValue, SQLOutputValue } from "node:sqlite";
 import { remapPrefix } from "@shared/foundation/path";
 import type { Actor, CandidateEvent, CandidateEventDetail, ProposalPayload, ProposalStatus, TaskEvent, TaskEventDetail, TaskProposal, TaskState } from "@shared/tasks/types";
 import type { Clock } from "@/foundation/core/clock";
 import { pathOrInside } from "@/foundation/core/db/common";
 import { tx } from "@/foundation/core/db/tx";
-import { taskEventsTable, taskProposalsTable } from "@/features/tasks/core/schema";
+import { taskEventsTable, taskProposalsTable } from "@/features/tasks/core/tables";
 
 /** タスク候補の記録の種類を、タスク化したあとの記録の種類へ（中身は同じ形のまま写す） */
 const TASK_EVENT_OF_CANDIDATE = { added: "candidate_added", moved: "candidate_moved" } as const satisfies Record<CandidateEventDetail["kind"], TaskEventDetail["kind"]>;

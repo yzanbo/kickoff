@@ -2,7 +2,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { DEFAULT_TASK_BRANCH_SETTINGS, isTaskBranchPrefixChoice, type TaskBranchSettings } from "@shared/tasks/branches";
 import { tx } from "@/foundation/core/db/tx";
-import { taskBranchSettingsTable } from "@/features/tasks/core/schema";
+import { taskBranchSettingsTable } from "@/features/tasks/core/tables";
 
 export function createTaskBranchSettingsStore(db: DatabaseSync) {
   const table = taskBranchSettingsTable.on(db);

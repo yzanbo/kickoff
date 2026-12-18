@@ -4,7 +4,7 @@ import { normalizeGitHubHost } from "@shared/foundation/codeHost";
 import type { ParsedTaskGitHubUrl, TaskGitHubLink } from "@shared/tasks/githubLinks";
 import type { Clock } from "@/foundation/core/clock";
 import { tx } from "@/foundation/core/db/tx";
-import { taskGitHubLinksTable } from "@/features/tasks/core/schema";
+import { taskGitHubLinksTable } from "@/features/tasks/core/tables";
 
 type GitHubLinkRow = ReturnType<ReturnType<typeof taskGitHubLinksTable.on>["list"]>[number];
 

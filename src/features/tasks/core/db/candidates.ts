@@ -4,7 +4,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { isUnder, remapPrefix } from "@shared/foundation/path";
 import type { Actor, CandidateEvent, CandidateEventDetail, CandidateState } from "@shared/tasks/types";
 import type { Clock } from "@/foundation/core/clock";
-import { candidateEventsTable, candidateItemsTable } from "@/features/tasks/core/schema";
+import { candidateEventsTable, candidateItemsTable } from "@/features/tasks/core/tables";
 
 export type CandidateRow = ReturnType<ReturnType<typeof candidateItemsTable.on>["list"]>[number];
 
