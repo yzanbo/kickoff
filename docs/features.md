@@ -553,7 +553,7 @@
 | TSK-025 | 頼む・直すボタンは押すと（送信待ちでも）移す先へ移す。チャット（実装後レビューは実装場所が同じ直結と `inherited` 子孫。違えば［実装の作業場所をここにする］。仕様側は直結だけ。自動の再開待ちも出す）・作業場所（実装場所が不明なら選んで記録）・AI（モデル・推論の深さ・ファストモード）・頼む文を選ぶ。ステップ作成へ移すものは「ステップを書いたら止まる」 | tasks | T:routes.start,routes.startButtons,routes.implWorkplace,startButtons,taskStartModel,reviewTargetModel,taskChatAiModel,startTask,M |
 | TSK-026 | ⚙ の「タスク」節（ブランチ名接頭辞・AI 編集可否。共通は非表示、と 6 つの頼み方・差し込み・既定復元） | tasks | T:tasks/prompts,routes.start,routes.branchSuggest,migrations.v28,M |
 | TSK-027 | サイドバー・タブの列のまとめ方「タスク別」（タスクの一覧の順・タスクなしは下・完了・取消は初め閉じる） | chatList | T:taskBuckets,bucketTreeModel,M |
-| TSK-028 | ボードの列「タスクの状態」（16 個を流れの順・タスクなしは最後・落としても変わらない。全プロジェクトのボードも）とレーン「タスク」（プロジェクトのボード） | board | T:layout,M |
+| TSK-028 | ボードの列「タスクの状態」（大グループの 5 列を流れの順・タスクなしは最後・落としても変わらない。全プロジェクトのボードも）とレーン「タスク」（プロジェクトのボード） | board | T:layout,taskBuckets,M |
 | TSK-029 | タスクの見出し・レーン・タブのまとまりへチャットを落とすとつなぐ（つなぎ替えは確かめ・アーカイブ済みと子は除く。タスクなしは外す） | tasks | T:dropPlan,clusterTabDrop,chatDropModel,M |
 | TSK-030 | ノートの一覧のタスクのフォルダと完了・取消のタスク候補に状態のバッジ | tasks | T:noteTaskModel,M |
 | TSK-031 | 見つからないノートの番号付きのフォルダを同じ番号のタスクで探し直す（open_note・リンク・開いたノート） | tasks | T:relocate,tasks/tools,noteRelocateModel,M |

@@ -1,7 +1,7 @@
 import "./ChatTaskState.css";
 import type { ButtonHTMLAttributes } from "react";
 import { ClipboardList } from "lucide-react";
-import { NO_TASK_LABEL, TASK_STATE_LABELS, taskTurnOf, type TaskState } from "@shared/chat/chatTask";
+import { NO_TASK_LABEL, TASK_PHASE_LABELS, TASK_STATE_LABELS, taskTurnOf, type TaskPhase, type TaskState } from "@shared/chat/chatTask";
 import { Tag, TagButton } from "@/foundation/ui/kit/Tag";
 import { ToneChip } from "@/foundation/ui/kit/ToneChip";
 import { cx } from "@/foundation/ui/lib/cx";
@@ -26,13 +26,13 @@ export function TaskStateChip({ state, className, children, ...rest }: { state: 
 }
 
 /**
- * タスクの状態のまとまりのバッジ（ボードのタスクの状態の列の見出し。名前と数を、その状態の色のバッジ ToneChip に入れる）。
- * state が null はタスクなしの列（灰）。色はタスクの状態のバッジと同じ
+ * タスクの大グループのまとまりのバッジ（ボードのタスクの状態の列の見出し。名前と数を ToneChip に入れる）。phase が null はタスクなしの列。
+ * 色は .css の data-task-phase で決める（仕様・実装・レビューは誰の番の違う状態が混ざるので、誰の番の色を付けない）
  */
-export function TaskStateTone({ state, count }: { state: TaskState | null; count?: number }) {
+export function TaskPhaseTone({ phase, count }: { phase: TaskPhase | null; count?: number }) {
   return (
-    <span className="chat-task-tone" data-task-state={state ?? undefined} data-task-turn={state === null ? undefined : taskTurnOf(state)}>
-      <ToneChip className="chat-task-tone-chip" icon={<ClipboardList size={12} aria-hidden />} label={state === null ? NO_TASK_LABEL : TASK_STATE_LABELS[state]} count={count} />
+    <span className="chat-task-tone" data-task-phase={phase ?? "none"}>
+      <ToneChip className="chat-task-tone-chip" icon={<ClipboardList size={12} aria-hidden />} label={phase === null ? NO_TASK_LABEL : TASK_PHASE_LABELS[phase]} count={count} />
     </span>
   );
 }

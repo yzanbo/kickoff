@@ -11,7 +11,7 @@ export type HuedGrouping = "group" | "worktree";
 export const isHuedGrouping = (grouping: string): grouping is HuedGrouping => grouping === "group" || grouping === "worktree";
 
 /** 色を付けないまとまり（プロジェクト・状態・「その他」・まとめないとき・タスク） */
-const PLAIN_KINDS: ReadonlySet<BucketHead["kind"]> = new Set(["other", "all", "status", "project", "task", "untasked", "taskState"]);
+const PLAIN_KINDS: ReadonlySet<BucketHead["kind"]> = new Set(["other", "all", "status", "project", "task", "untasked", "taskPhase"]);
 
 /** 文字列から決まる好みの色（プロジェクトの色と同じ 10 色から。同じ文字列ならいつも同じ色） */
 function hashHue(seed: string): number {
