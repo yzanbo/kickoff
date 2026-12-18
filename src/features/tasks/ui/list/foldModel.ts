@@ -1,5 +1,6 @@
 // タスクの一覧のまとまりの開閉の計算。覚えている開閉（ui:fold）に、目立たせる行のあるまとまりの一時的な開きと、押して畳んだ印を重ねる。
 // 一時的な開きと印の覚え（FoldMemo）はウィンドウごとに 1 つ（./foldMemo.ts）で、新しいチャットが見えたときだけ作り直す
+import { hasStateHeads, taskPhaseOf, type TaskPhase } from "@shared/chat/chatTask";
 import type { TaskState, TaskSummary } from "@shared/tasks/types";
 
 /** まとまりの開閉の覚え（ui:fold の place "tasks" の中のキー。プロジェクトごとに覚える） */
@@ -9,6 +10,8 @@ export const foldKey = {
   tasks: (projectId: number) => `${projectId}:tasks`,
   closed: (projectId: number) => `${projectId}:candidates-closed`,
   heading: (projectId: number, heading: string) => `${projectId}:heading:${heading}`,
+  phase: (projectId: number, phase: TaskPhase) => `${projectId}:phase:${phase}`,
+  /** 状態の小見出し（小見出しを出す大グループの状態だけ。完了・取消は大グループの見出しのキー） */
   state: (projectId: number, state: TaskState) => `${projectId}:state:${state}`,
 };
 
@@ -33,13 +36,18 @@ export function rebuildFoldMemo(memo: FoldMemo, visible: readonly number[]): Fol
 }
 
 /**
- * 目立たせる行のあるまとまり（「タスク」の大見出しと状態の小見出し）。検索で絞る前のタスクから求める（検索で絞っても開き方を変えない）。
- * 並びは文字の順（同じまとまりなら同じ並びにして、足すかどうかを並びの文字で比べる）
+ * 目立たせる行のあるまとまり（「タスク」の大見出しと、大グループの見出しと、その下に出す状態の小見出し）。検索で絞る前のタスクから求める
+ * （検索で絞っても開き方を変えない）。並びは文字の順（同じまとまりなら同じ並びにして、足すかどうかを並びの文字で比べる）
  */
 export function highlightFoldKeys(tasks: readonly Pick<TaskSummary, "number" | "state">[], highlighted: ReadonlySet<number>, projectId: number): string[] {
-  const states = new Set<string>();
-  for (const task of tasks) if (highlighted.has(task.number)) states.add(foldKey.state(projectId, task.state));
-  return states.size > 0 ? [foldKey.tasks(projectId), ...[...states].sort()] : [];
+  const keys = new Set<string>();
+  for (const task of tasks) {
+    if (!highlighted.has(task.number)) continue;
+    const phase = taskPhaseOf(task.state);
+    keys.add(foldKey.phase(projectId, phase));
+    if (hasStateHeads(phase)) keys.add(foldKey.state(projectId, task.state));
+  }
+  return keys.size > 0 ? [foldKey.tasks(projectId), ...[...keys].sort()] : [];
 }
 
 /** 覚えに、一時的に開いたまとまりを足す（どれももうあれば同じ覚え） */

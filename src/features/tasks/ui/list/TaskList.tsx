@@ -39,12 +39,12 @@ function TaskListBody({ s }: { s: TaskListState }) {
     <>
       {view.pending.length > 0 && <PendingSection s={s} pending={view.pending} />}
       {view.candidates && <CandidateSection s={s} candidates={view.candidates} />}
-      {view.groups.length > 0 && <TaskSection s={s} groups={view.groups} />}
+      {view.phases.length > 0 && <TaskSection s={s} phases={view.phases} />}
     </>
   );
 }
 
-/** ツールパネルの「タスク」の一覧（上に検索、下に取り込み待ち・タスク候補・タスクの状態のまとまり。目立たせる行が隠れていればスクロールする） */
+/** ツールパネルの「タスク」の一覧（上に検索、下に取り込み待ち・タスク候補・タスクの大グループと状態のまとまり。目立たせる行が隠れていればスクロールする） */
 export function TaskList({ nav, ...place }: { nav: TaskNav } & TaskListPlace) {
   const s = useTaskList(nav, place);
   const bodyRef = useRef<HTMLDivElement>(null);

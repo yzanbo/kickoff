@@ -4,7 +4,7 @@ import { TASK_STATES, type TaskState } from "@shared/chat/chatTask";
 import { REVIEW_EXIT_ONLY } from "@shared/tasks/flow";
 import type { TaskLock } from "@shared/tasks/lock";
 import { makeTaskSummary } from "@shared/tasks/testing";
-import { draggedTaskOf, stateDropOf, stateGroupsFor } from "./stateDropModel";
+import { draggedTaskOf, phaseGroupsFor, stateDropOf } from "./stateDropModel";
 
 /** 状態ごとの扱いを「種類:操作の種類」で並べる（落とせない理由は文の有無だけ） */
 const drops = (state: TaskState) =>
@@ -78,14 +78,22 @@ test("draggedTaskOf: この一覧のプロジェクトの、一覧にある番�
   assert.equal(draggedTaskOf(tasks, 1, null), null);
 });
 
-test("stateGroupsFor: 運んでいる間だけ、空の状態も流れの順に出す（中のタスクはそのまま）", () => {
+test("phaseGroupsFor: 運んでいる間だけ、全部の大グループと中の全部の状態を流れの順に出す（中のタスクはそのまま。完了・取消は状態 1 つ）", () => {
   const implementing = { state: "implementing" as const, tasks: [makeTaskSummary(2, { state: "implementing" })] };
-  assert.deepEqual(stateGroupsFor([implementing], false), [implementing]);
-  const shown = stateGroupsFor([implementing], true);
+  const impl = { phase: "impl" as const, states: [implementing] };
+  assert.deepEqual(phaseGroupsFor([impl], false), [impl]);
+  const shown = phaseGroupsFor([impl], true);
   assert.deepEqual(
-    shown.map((g) => g.state),
-    [...TASK_STATES],
+    shown.map((p) => [p.phase, p.states.map((g) => g.state)]),
+    [
+      ["spec", ["spec_writing", "spec_reviewing", "spec_review_checking", "spec_review_fixing", "spec_review_fixed"]],
+      ["impl", ["impl_waiting", "impl_step_writing", "implementing"]],
+      ["review", ["impl_review_waiting", "impl_reviewing", "impl_review_checking", "impl_review_fix_step_writing", "impl_review_fixing", "impl_review_fixed"]],
+      ["done", ["done"]],
+      ["cancelled", ["cancelled"]],
+    ],
   );
-  assert.equal(shown.find((g) => g.state === "implementing"), implementing);
-  assert.equal(shown.find((g) => g.state === "done")?.tasks.length, 0);
+  assert.deepEqual(shown.flatMap((p) => p.states.map((g) => g.state)), [...TASK_STATES]);
+  assert.equal(shown.find((p) => p.phase === "impl")?.states.find((g) => g.state === "implementing"), implementing);
+  assert.equal(shown.find((p) => p.phase === "done")?.states[0]?.tasks.length, 0);
 });

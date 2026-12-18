@@ -10,7 +10,7 @@ const NO_KEYS: readonly string[] = [];
 
 interface TaskFoldsInput {
   projectId: number;
-  /** 開閉を覚えるまとまりのキー（useFolds。ほかのキーは覚えから消える） */
+  /** 開閉を読むまとまりのキー（useFolds。「すべて閉じる / 開く」もこのキーをそろえる。ここにないキーの覚えは読まないだけで消さない） */
   keys: readonly string[];
   searching: boolean;
   /** 画面だけの別ウィンドウ（一時的に開かず、押して畳んだ印も使わない。押したときは覚えに書くだけ） */

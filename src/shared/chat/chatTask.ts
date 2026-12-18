@@ -72,8 +72,10 @@ const STATE_PHASES: Record<TaskState, TaskPhase> = {
 };
 /** 状態の大グループ */
 export const taskPhaseOf = (state: TaskState): TaskPhase => STATE_PHASES[state];
-/** 大グループの中の状態（流れの順。完了・取消は 1 つだけなので、一覧とメニューでは状態の小見出しを出さない） */
+/** 大グループの中の状態（流れの順） */
 export const statesOfPhase = (phase: TaskPhase): TaskState[] => TASK_STATES.filter((state) => STATE_PHASES[state] === phase);
+/** 大グループの下に状態の小見出しを出すか（タスクの一覧・状態のメニュー。完了・取消は状態が 1 つなので、大グループの見出しの下に行・項目を直に並べる） */
+export const hasStateHeads = (phase: TaskPhase): boolean => statesOfPhase(phase).length > 1;
 
 /**
  * 誰の番（状態のチップの色。パソコンとスマホで同じ）。both = 人と AI で考える（紫）・human = 人の番（黄）・ai = AI が作業する（青）・

@@ -1,5 +1,5 @@
 // タスクの状態を移す操作の一覧（状態のバッジ・一覧の右クリックの「状態を移す」）と、ロック中に移せない理由・確かめの文・完了・取消に添える選び
-import { statesOfPhase, TASK_PHASE_LABELS, TASK_STATE_LABELS, TASK_STATES, taskPhaseOf, taskTitle, type TaskPhase, type TaskState } from "@shared/chat/chatTask";
+import { hasStateHeads, TASK_PHASE_LABELS, TASK_STATE_LABELS, TASK_STATES, taskPhaseOf, taskTitle, type TaskPhase, type TaskState } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import { handMoveBlockReason, reviewExitActionsOf } from "@shared/tasks/flow";
@@ -53,7 +53,7 @@ export interface StateMenuGroup {
 }
 
 /** メニューの組の見出し（状態が 1 つの大グループ（完了・取消）は、見出しが項目と同じ言葉になるので付けない） */
-const menuHeadOf = (phase: TaskPhase): string | null => (statesOfPhase(phase).length > 1 ? TASK_PHASE_LABELS[phase] : null);
+const menuHeadOf = (phase: TaskPhase): string | null => (hasStateHeads(phase) ? TASK_PHASE_LABELS[phase] : null);
 
 /** 移す操作を大グループごとの組に分ける（見出しのない大グループが続けば 1 つの組にまとめる = 完了・取消） */
 function phaseGroupsOf(actions: readonly StateAction[]): StateMenuGroup[] {

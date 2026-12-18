@@ -1,5 +1,6 @@
 import { BellDot, ClipboardList, FileText, Folder, FolderX, Lightbulb, Plus } from "lucide-react";
-import { formatTaskNumber } from "@shared/chat/chatTask";
+import type { ReactNode } from "react";
+import { formatTaskNumber, hasStateHeads, TASK_PHASE_LABELS } from "@shared/chat/chatTask";
 import type { AgentState } from "@shared/chat/types";
 import { stepProgress } from "@shared/tasks/flow";
 import { ACTOR_LABELS, CANDIDATE_STATE_LABELS, type CandidateItem, type TaskProposal, type TaskSummary } from "@shared/tasks/types";
@@ -9,7 +10,7 @@ import { Tag } from "@/foundation/ui/kit/Tag";
 import { cx } from "@/foundation/ui/lib/cx";
 import { formatDayTime } from "@/foundation/ui/lib/time";
 import { StatusSlot, summaryState, TaskStateBadge } from "@/features/chat/ui";
-import type { CandidateView, StateGroupView } from "@/features/tasks/ui/boardModel";
+import { phaseTaskCount, type CandidateView, type PhaseGroupView, type StateGroupView } from "@/features/tasks/ui/boardModel";
 import { chatStatesTip } from "@/features/tasks/ui/chatDotModel";
 import { NoFindingsBadge } from "@/features/tasks/ui/parts/NoFindingsBadge";
 import { StepProgressBar } from "@/features/tasks/ui/parts/StepProgressBar";
@@ -20,13 +21,15 @@ import { startTaskDrag } from "@/features/tasks/ui/taskDrag";
 import { firstLine } from "@/features/tasks/ui/taskStateModel";
 import { candidateRowTip } from "./candidateRowModel";
 import { progressTipOf } from "./taskRowModel";
-import { stateGroupsFor } from "./stateDropModel";
-import { useStateDrop, type StateDropTarget } from "./useStateDrop";
+import { phaseGroupsFor } from "./stateDropModel";
+import { useStateDrop, type StateDrops, type StateDropTarget } from "./useStateDrop";
 import { foldKey } from "./foldModel";
 import type { TaskListState } from "./useTaskList";
 
 /** 「タスク候補」「タスク」の大見出し（中の状態・フォルダの小見出し FOLD_ROW より強く。文字の色と太さはグループの見出しの型） */
 const FOLD_BIG: FoldLook = { wrap: "row-section", head: "custom-group-head tasks-big-head", name: "custom-group-name", count: "custom-group-count", iconSize: 13 };
+/** 大グループの見出し（大見出しより細く、状態の小見出し FOLD_ROW より強く。グループの見出しの型のまま） */
+const FOLD_PHASE: FoldLook = { wrap: "row-section", head: "custom-group-head", name: "custom-group-name", count: "custom-group-count", iconSize: 12 };
 
 /** 押されていない確かめの印（AI が出した確かめがまだ押されていない。右に置き、左端のチャットの「回答待ち」の点と同じ色でも形を分けるため点付きのベル） */
 function PendingMark({ count }: { count: number }) {
@@ -180,26 +183,14 @@ export function CandidateSection({ s, candidates }: { s: TaskListState; candidat
 }
 
 /**
- * 状態のまとまり（流れの順。完了・取消ははじめ畳む）。タスクの行を落とすとその状態へ移す（見出しと中の行のどこへでも。畳んだままでも落とせる）。
+ * 状態のまとまり（小見出しを出す大グループの中。流れの順・はじめ開く）。タスクの行を落とすとその状態へ移す（見出しと中の行のどこへでも。畳んだままでも落とせる）。
  * 落とせない理由（ロック中・レビュー中。stateDropOf）は、運んでいる間だけ見出しにも添える
  */
 function StateSection({ s, group, drop }: { s: TaskListState; group: StateGroupView; drop: StateDropTarget }) {
   const key = foldKey.state(s.projectId, group.state);
-  const defaultOpen = s.stateOpenByDefault(group.state);
   return (
     <div {...drop.props}>
-      <FoldSection
-        look={FOLD_ROW}
-        label={
-          <>
-            <TaskStateBadge state={group.state} />
-            {drop.reason && <span className="task-state-drop-reason">{drop.reason}</span>}
-          </>
-        }
-        count={group.tasks.length}
-        open={s.isOpen(key, defaultOpen)}
-        onToggle={() => s.toggle(key, defaultOpen)}
-      >
+      <FoldSection look={FOLD_ROW} label={<DropLabel label={<TaskStateBadge state={group.state} />} reason={drop.reason} />} count={group.tasks.length} open={s.isOpen(key)} onToggle={() => s.toggle(key)}>
         {group.tasks.map((task) => (
           <TaskRow key={task.number} s={s} task={task} />
         ))}
@@ -208,14 +199,53 @@ function StateSection({ s, group, drop }: { s: TaskListState; group: StateGroupV
   );
 }
 
-/** 「タスク」の大見出し（下に状態の小見出しを流れの順に。タスクの行を運んでいる間は、落とす先にするため空の状態の見出しも出す） */
-export function TaskSection({ s, groups }: { s: TaskListState; groups: readonly StateGroupView[] }) {
+/** 見出しの名前と、運んでいる間だけ添える落とせない理由 */
+function DropLabel({ label, reason }: { label: ReactNode; reason: string | null }) {
+  return (
+    <>
+      {label}
+      {reason && <span className="task-state-drop-reason">{reason}</span>}
+    </>
+  );
+}
+
+/**
+ * 大グループのまとまり（件数・畳める。完了・取消ははじめ畳む）。中に状態の小見出しを並べる。状態が 1 つの完了・取消は小見出しを出さずに行を直に並べ、
+ * 見出しと中の行のどこへ落としてもその状態へ移す。小見出しを出す大グループは、運んでいる間は開いて見せる（落とす先の小見出しを隠さない。覚えは変えない）
+ */
+function PhaseSection({ s, phase, drop }: { s: TaskListState; phase: PhaseGroupView; drop: StateDrops }) {
+  const key = foldKey.phase(s.projectId, phase.phase);
+  const defaultOpen = s.phaseOpenByDefault(phase.phase);
+  const heads = hasStateHeads(phase.phase);
+  const [only] = phase.states;
+  const target = !heads && only ? drop.targetOf(only.state) : null;
+  const section = (
+    <FoldSection
+      look={FOLD_PHASE}
+      label={<DropLabel label={TASK_PHASE_LABELS[phase.phase]} reason={target?.reason ?? null} />}
+      count={phaseTaskCount(phase)}
+      open={(heads && drop.dragging) || s.isOpen(key, defaultOpen)}
+      onToggle={() => s.toggle(key, defaultOpen)}
+    >
+      {heads
+        ? phase.states.map((group) => <StateSection key={group.state} s={s} group={group} drop={drop.targetOf(group.state)} />)
+        : phase.states.flatMap((group) => group.tasks).map((task) => <TaskRow key={task.number} s={s} task={task} />)}
+    </FoldSection>
+  );
+  return target ? <div {...target.props}>{section}</div> : section;
+}
+
+/**
+ * 「タスク」の大見出し（下に大グループの見出しを流れの順に、その下に状態の小見出し。タスクの行を運んでいる間は、落とす先にするため
+ * 全部の大グループと状態の見出しを出す）
+ */
+export function TaskSection({ s, phases }: { s: TaskListState; phases: readonly PhaseGroupView[] }) {
   const key = foldKey.tasks(s.projectId);
   const drop = useStateDrop(s);
   return (
-    <FoldSection look={FOLD_BIG} icon={ClipboardList} label="タスク" count={groups.reduce((n, g) => n + g.tasks.length, 0)} open={s.isOpen(key)} onToggle={() => s.toggle(key)}>
-      {stateGroupsFor(groups, drop.dragging).map((group) => (
-        <StateSection key={group.state} s={s} group={group} drop={drop.targetOf(group.state)} />
+    <FoldSection look={FOLD_BIG} icon={ClipboardList} label="タスク" count={phases.reduce((n, p) => n + phaseTaskCount(p), 0)} open={s.isOpen(key)} onToggle={() => s.toggle(key)}>
+      {phaseGroupsFor(phases, drop.dragging).map((phase) => (
+        <PhaseSection key={phase.phase} s={s} phase={phase} drop={drop} />
       ))}
     </FoldSection>
   );

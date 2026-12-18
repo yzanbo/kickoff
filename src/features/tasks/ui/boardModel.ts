@@ -1,5 +1,5 @@
-// ツールパネルのタスクの一覧のまとめ方（取り込み待ち → タスク候補 → タスクの状態ごと）と検索での絞り込み、操作の応答で一覧の値を直す関数
-import { compareTasks, TASK_STATES, type TaskState } from "@shared/chat/chatTask";
+// ツールパネルのタスクの一覧のまとめ方（取り込み待ち → タスク候補 → タスクの大グループと状態ごと）と検索での絞り込み、操作の応答で一覧の値を直す関数
+import { compareTasks, statesOfPhase, TASK_PHASES, type TaskPhase, type TaskState } from "@shared/chat/chatTask";
 import { matchesWords, taskNumberTexts } from "@shared/tasks/search";
 import type { CandidateItem, PendingFolder, TaskBoard, TaskSearchResult, TaskSummary } from "@shared/tasks/types";
 
@@ -23,20 +23,27 @@ export interface StateGroupView {
   tasks: TaskSummary[];
 }
 
+/** 大グループのまとまり（中の状態は流れの順。完了・取消は状態が 1 つなので、一覧では状態の小見出しを出さずに行を直に並べる） */
+export interface PhaseGroupView {
+  phase: TaskPhase;
+  /** タスクのある状態だけ（運んでいる間に出す空の状態は phaseGroupsFor が足す） */
+  states: StateGroupView[];
+}
+
 export interface BoardView {
   /** 取り込み待ち（一覧のいちばん上。検索の間は番号・名前・フォルダの名前で当たったものだけ） */
   pending: PendingFolder[];
   /** タスク候補（空でも出す。見出しの行の「＋」で入れるため。null は検索の間に当たりがないときだけ） */
   candidates: CandidateView | null;
-  /** 「タスク」の大見出しの下の、状態のまとまり（流れの順 TASK_STATES。タスクのない状態は出さない） */
-  groups: StateGroupView[];
+  /** 「タスク」の大見出しの下の、大グループのまとまり（流れの順 TASK_PHASES。タスクのない大グループは出さない） */
+  phases: PhaseGroupView[];
 }
 
 /** タスク候補に出すもの（候補・フォルダ）があるか */
 const hasCandidate = (c: CandidateView): boolean => c.loose.length > 0 || c.headings.length > 0 || c.closed.length > 0;
 
 /**
- * 一覧を取り込み待ち・タスク候補・タスクの状態のまとまりに分ける（並びはコアの返した順のまま。タスクは compareTasks・候補は名前の順）。
+ * 一覧を取り込み待ち・タスク候補・タスクの大グループと状態のまとまりに分ける（並びはコアの返した順のまま。タスクは compareTasks・候補は名前の順）。
  * hits は検索の結果（null = 絞らない）。絞る間は当たりのないフォルダ・タスク候補を出さない。取り込み待ちはコアの検索に入らないので、words（探す言葉）でここで絞る
  */
 export function boardView(board: TaskBoard, hits: TaskSearchResult | null, words: readonly string[] = []): BoardView {
@@ -49,13 +56,21 @@ export function boardView(board: TaskBoard, hits: TaskSearchResult | null, words
     .filter((h) => hits === null || h.items.length > 0);
   const candidates: CandidateView = { loose: open.filter((i) => i.heading === null), headings, closed: items.filter((i) => i.state !== "open") };
   const tasks = board.tasks.filter(taskHit);
-  const groups = TASK_STATES.map((state) => ({ state, tasks: tasks.filter((t) => t.state === state) })).filter((g) => g.tasks.length > 0);
+  const phases = TASK_PHASES.map((phase) => ({
+    phase,
+    states: statesOfPhase(phase)
+      .map((state) => ({ state, tasks: tasks.filter((t) => t.state === state) }))
+      .filter((g) => g.tasks.length > 0),
+  })).filter((p) => p.states.length > 0);
   const pending = hits === null ? board.pending : board.pending.filter((p) => matchesWords(words, [...taskNumberTexts(p.number), p.name, p.folder]));
-  return { pending, candidates: hits === null || hasCandidate(candidates) ? candidates : null, groups };
+  return { pending, candidates: hits === null || hasCandidate(candidates) ? candidates : null, phases };
 }
 
 /** 一覧に出すものがないか（検索の間は当たりがないか。タスク候補の見出しの行だけのときも空とみなし、空の画面の説明を出す） */
-export const isEmptyView = (view: BoardView): boolean => view.pending.length === 0 && (view.candidates === null || !hasCandidate(view.candidates)) && view.groups.length === 0;
+export const isEmptyView = (view: BoardView): boolean => view.pending.length === 0 && (view.candidates === null || !hasCandidate(view.candidates)) && view.phases.length === 0;
+
+/** 大グループの中のタスクの数（見出しの件数） */
+export const phaseTaskCount = (phase: PhaseGroupView): number => phase.states.reduce((n, g) => n + g.tasks.length, 0);
 
 /** フォルダ（見出し）の中のタスク候補の数（入れ子のフォルダの中と、完了・取消も数える。フォルダを消す確かめに出す） */
 export const candidatesInFolder = (board: TaskBoard, heading: string): number =>

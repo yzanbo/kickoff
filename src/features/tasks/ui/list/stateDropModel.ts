@@ -1,9 +1,10 @@
-// 一覧のタスクの行を、状態の小見出しへ落として移すときの計算（どの見出しへ落とせるか・ドラッグの間に出す見出し）。落とし先は TaskListSections の StateSection
-import { isAiTurnState, TASK_STATES, type TaskState } from "@shared/chat/chatTask";
+// 一覧のタスクの行を、状態の小見出し（完了・取消は大グループの見出し）へ落として移すときの計算（どの見出しへ落とせるか・ドラッグの間に出す見出し）。
+// 落とし先は TaskListSections の StateSection・PhaseSection
+import { isAiTurnState, statesOfPhase, TASK_PHASES, type TaskState } from "@shared/chat/chatTask";
 import { REVIEW_EXIT_ONLY } from "@shared/tasks/flow";
 import { reviewingSideOf } from "@shared/tasks/reviews";
 import type { TaskSummary } from "@shared/tasks/types";
-import type { StateGroupView } from "@/features/tasks/ui/boardModel";
+import type { PhaseGroupView } from "@/features/tasks/ui/boardModel";
 import { moveLockOf, stateActionsOf, type StateAction, type StateActionTask } from "@/features/tasks/ui/taskStateModel";
 import type { TaskDragData } from "@/features/tasks/ui/refDropModel";
 
@@ -37,8 +38,14 @@ export function draggedTaskOf(tasks: readonly TaskSummary[], projectId: number, 
   return tasks.find((t) => t.number === drag.number) ?? null;
 }
 
-/** 出す状態の見出し（ふだんはタスクのある状態だけ。タスクを運んでいる間は、落とす先にするため空の状態も流れの順に出す） */
-export function stateGroupsFor(groups: readonly StateGroupView[], dragging: boolean): readonly StateGroupView[] {
-  if (!dragging) return groups;
-  return TASK_STATES.map((state) => groups.find((g) => g.state === state) ?? { state, tasks: [] });
+/**
+ * 出す大グループと状態の見出し（ふだんはタスクのあるものだけ。タスクを運んでいる間は、落とす先にするため全部の大グループと、
+ * その中の全部の状態を流れの順に出す（空のものも））
+ */
+export function phaseGroupsFor(phases: readonly PhaseGroupView[], dragging: boolean): readonly PhaseGroupView[] {
+  if (!dragging) return phases;
+  return TASK_PHASES.map((phase) => {
+    const shown = phases.find((p) => p.phase === phase)?.states ?? [];
+    return { phase, states: statesOfPhase(phase).map((state) => shown.find((g) => g.state === state) ?? { state, tasks: [] }) };
+  });
 }

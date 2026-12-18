@@ -8,7 +8,7 @@ import { draggedTaskOf, stateDropOf, type StateDrop } from "./stateDropModel";
 import type { TaskListState } from "./useTaskList";
 
 /**
- * 状態の小見出しを、タスクの行の落とし先にする（運ぶ中身は TASK_DRAG だけ。チャット・ノートなどのドラッグは受けない）。key は状態。
+ * 状態の小見出し（完了・取消は大グループの見出し）を、タスクの行の落とし先にする（運ぶ中身は TASK_DRAG だけ。チャット・ノートなどのドラッグは受けない）。key は状態。
  * 受けるのは移せる先と、押せない理由のある先（赤い枠とカーソルの横に理由）。いまの状態・流れでつながっていない先は受けず、見出しを薄くするだけ。
  * 落としたら、落とした時点の判断が ok のときだけ状態のメニューと同じ操作で移す（moveTaskState。確かめのダイアログも同じ）
  */
@@ -40,7 +40,7 @@ export function useStateDrop(s: TaskListState) {
   const drag = useDraggingTask();
   const dragged = draggedTaskOf(tasks, projectId, drag);
   return {
-    /** この一覧のタスクを運んでいるか（空の状態の見出しも出す） */
+    /** この一覧のタスクを運んでいるか（全部の大グループと空の状態の見出しも出す） */
     dragging: dragged !== null,
     /** 状態の見出しの入れ物に付けるもの（dim: 落とせない先として薄くする・reason: 見出しに添える落とせない理由） */
     targetOf: (to: TaskState) => {
@@ -54,4 +54,5 @@ export function useStateDrop(s: TaskListState) {
   };
 }
 
-export type StateDropTarget = ReturnType<ReturnType<typeof useStateDrop>["targetOf"]>;
+export type StateDrops = ReturnType<typeof useStateDrop>;
+export type StateDropTarget = ReturnType<StateDrops["targetOf"]>;
