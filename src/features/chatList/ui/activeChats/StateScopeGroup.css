@@ -1,0 +1,91 @@
+/*
+ * 画面の見出しの、範囲ごとの状態の数の組（StateScopeGroup）。組を並べる欄（.state-scopes）が測る入れ物（container: state-scopes）で、
+ * 幅の境の数はすべてこのファイルに置く（置く側の projects・board は欄を置く場所を空けるだけ）。
+ * 幅で 4 通りに切り替える: 760px 以上 = 組の名前＋「作業中 2」のチップ / 420px 以上 = 組の名前＋「印＋数」/ 260px 以上 = 組の印＋「印＋数」/
+ * それより狭い = 組の印＋合計の数 1 つ（色はいちばん急ぐ状態）。欄の最小の幅 132px は 4 通り目の 2 組が入る幅で、それより狭くなってから
+ * プロジェクトの名前が「…」で縮む。欄の中を切らない（ドラッグ領域は overflow で切られず、切れて見えないチップの no-drag が残るため）
+ */
+@layer feature {
+  /* 見出しの行の残りの幅をすべて取り、その幅で組の見せ方を切り替える */
+
+  .state-scopes {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 10px;
+    min-width: 132px;
+    container: state-scopes / inline-size;
+  }
+
+  /* 見出しはウィンドウのドラッグ領域なので、組の中は押せるように no-drag */
+
+  .state-scope-group {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    -webkit-app-region: no-drag;
+  }
+
+  /* 「すべて」の組は欄の右端に寄せる（左の組の数が変わっても動かない） */
+
+  .state-scope-group[data-scope="all"] {
+    margin-left: auto;
+  }
+
+  /*
+   * 組の名前とチップのボタン（枠と地のない土台の .link-button。名前の字は薄く、乗せた・開いている間は本文の色）。
+   * 中のバッジ（ToneChip）の乗せた・開いている間の地は土台の ToneChip.css が持つ
+   */
+
+  .state-scope-name,
+  .state-scope-chip {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .state-scope-label {
+    font-size: var(--fs-12);
+    white-space: nowrap;
+  }
+
+  /* 1・2 通り目（広い・狭い）は組の印を出さない */
+
+  @container state-scopes (width >= 420px) {
+    .state-scope-name .state-scope-mark {
+      display: none;
+    }
+  }
+
+  /* 2 通り目から: チップの状態の名前を隠し「印＋数」にする */
+
+  @container state-scopes (width < 760px) {
+    .state-scope-chip .tone-chip-label {
+      display: none;
+    }
+  }
+
+  /* 3 通り目から: 組の名前を隠し、組の印にする */
+
+  @container state-scopes (width < 420px) {
+    .state-scope-name .state-scope-label {
+      display: none;
+    }
+  }
+
+  /* 4 通り目: チップを隠し、組の印＋合計の数 1 つにする（押すと「全部」のタブ） */
+
+  @container state-scopes (width < 260px) {
+    .state-scope-group .state-scope-chip {
+      display: none;
+    }
+  }
+
+  @container state-scopes (width >= 260px) {
+    .state-scope-name .state-scope-total {
+      display: none;
+    }
+  }
+}

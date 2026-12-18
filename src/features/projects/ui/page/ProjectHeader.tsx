@@ -13,7 +13,7 @@ import type { ProjectData } from "./useProjectData";
 
 /**
  * プロジェクト画面の見出し: 名前（プロジェクトの切り替え）・設定の歯車・ボード / チャットの切り替え（ProjectViewSwitch）・しまったものを戻す・
- * 状態ごとのチャット数など（拡張点 projectHeaderStats）。
+ * 範囲ごとの状態の数の組など（拡張点 projectHeaderStats）。
  * 名前の行はいつも出す（ボード / チャットの切り替えがこの行にあるため、隠す・上端に寄せたときだけ出す出し方は持たない）。
  */
 export function ProjectHeader({
@@ -52,9 +52,10 @@ export function ProjectHeader({
             <ArchiveRestore size={13} /> 戻す
           </button>
         )}
+        {/* 数の欄の外に置く（数の欄の幅で組の見せ方を切り替えるので、その幅に入れない） */}
+        {project.archived_at && <ToneChip label="アーカイブ済み" />}
         <div className="project-stats">
-          {project.archived_at && <ToneChip label="アーカイブ済み" />}
-          {/* 状態ごとのチャット数・すべてのプロジェクトの状態ごとのチャット（chatList が登録する） */}
+          {/* 範囲ごとの状態の数の組（chatList が登録する） */}
           {projectHeaderStats.items().map(({ id, Component }) => (
             <Component key={id} project={project} />
           ))}

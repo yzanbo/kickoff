@@ -9,7 +9,7 @@ import { bulkSeenLabel, bulkSeenNote, planBulkSeen, type BulkSeenPlan } from "@/
 import { useChats, useChildChats } from "@/features/chat/ui/store/knownChats";
 
 /** 未読の印だけを消す（失敗は残す。手で未読にした覚えも外す）。消せなかったものは最後にまとめて知らせる */
-const markTargetsSeen = (plan: BulkSeenPlan) =>
+export const markTargetsSeen = (plan: BulkSeenPlan) =>
   eachChat(plan.targets, "既読に", (chat) => {
     readHolds.release(chat.id);
     return chatsApi.clearUnread(chat.id);
@@ -48,4 +48,13 @@ export function ProjectBulkSeenItem({ projectId }: { projectId: number }) {
   const childrenOf = useChildChats({ archived: true });
   const { stateOf } = useChatStates();
   return <BulkSeenMenuItem plan={planBulkSeen(chats, (id) => childrenOf.get(id), stateOf, { withArchived: true })} disabled={!loaded} />;
+}
+
+/**
+ * 並んでいるチャットだけを既読にする計画（状態ごとの一覧の「◯ 件を既読にする」）。子孫はたどらない（一覧に並ぶ未読だけが対象で、件数は並ぶ数とそろう）。
+ * chats は購読した一覧のいまの値を渡す（描くたびに作り直す）
+ */
+export function useListedSeenPlan(chats: readonly Chat[]): BulkSeenPlan {
+  const { stateOf } = useChatStates();
+  return planBulkSeen(chats, () => undefined, stateOf);
 }
