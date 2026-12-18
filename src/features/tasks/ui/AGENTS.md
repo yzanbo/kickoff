@@ -22,5 +22,5 @@
 - 参考資料はドロップ可。GitHub 紐づけの状態は `github-states`（欄を開いた・戻った・紐づけ変更で聞き直す）。連携先と同じでいま聞けたものは `githubItem`、他は `LinkOpener`。一覧行は状態小見出しへドロップ遷移する。
 - レビュー候補は直結＋直結由来 `inherited` 子孫（アーカイブ・別タスク・`file` と子孫除外）とし、実装場所一致のみ選択可（不一致は理由表示）、初期選択は選べる `byActive` 最上位（なければ新規）。本体実装の新規レビューは `checkBusyWorkplace` を出さず本体開始。
 - 頼むポップオーバー（指摘修正も）はチャット枠（候補・AI・頼む文。Enter で開始）→作業場所枠（なければ省く）→下固定ボタン。
-- `TaskChatAiField` は権限モード除外、表記「推論の深さ」、ファストモードは `providerCan`＋対応モデル統一で、`toTaskChatOptionsPatch` は `effectiveFastMode` を必ず送る。開閉・変えた値は開始まで残す。
+- `TaskChatAiField` は権限モード除外、表記「推論の深さ」、ファストモードは `providerCan`＋対応モデル統一で、`toTaskChatOptionsPatch` は `effectiveFastMode` を必ず送る。初めは 1 行に畳み・変えた値に色。開閉と値は開始まで残す。
 - ブランチ左端選択は今回限り、［∨］で 1 回設定・プロジェクト既定を変え、待機中の入力や設定変更時は古い応答を破棄する。［∨］の欄は ai の `AskPickFields`・`useAskPick`、指示の欄は変換中の Enter で提案しない。
