@@ -116,11 +116,11 @@ export interface SurfaceSpec<E = unknown> {
   /** 開いているかを覚える設定（プロジェクトごと）。なければアプリを閉じるまで覚える */
   openSetting?: SettingFamily<boolean>;
   /**
-   * 閉じるボタン（start / end = タブの列の左の道具の先頭か最後、right = 右上のペインのタブの列の右端（分けるボタンの後ろ）。
+   * 閉じるボタン（start / end = タブの列の左の道具の先頭か最後。
    * なければ出さない: ツールパネルは右上のレイアウトの開閉で閉じる）
    */
   /** keys は欄の中の閉じるキーの宣言（panelKeys.close）、command は開閉のコマンドの id（どちらもキーの表示をキーの登録の一覧から出す） */
-  closeButton?: { icon: LucideIcon; label: string; keys?: KeyEntry; command?: string; at: "start" | "end" | "right" };
+  closeButton?: { icon: LucideIcon; label: string; keys?: KeyEntry; command?: string; at: "start" | "end" };
   /** 大きくする切り替え（width = 横幅いっぱい ⇔ 元の幅 / height = 最大化 ⇔ 元の高さ。大きさは欄の殻が持ち、Panel の frame で渡す） */
   maximize?: "width" | "height";
   /** false: タブの列の右端に分けるボタンを置かない（狭い欄。分けるのはタブのドラッグ・右クリック・⌘\ でできる） */

@@ -40,7 +40,7 @@ const chatSideSurface = defineSurface({
   accepts: ["subagent", "file"],
   closeOnEsc: "focused",
   whenEmpty: "close",
-  closeButton: { icon: PanelRightClose, label: "右の欄を閉じる", keys: panelKeys.close, at: "right" },
+  closeButton: { icon: PanelRightClose, label: "右の欄を閉じる", keys: panelKeys.close, at: "end" },
   splitButtons: false,
   // 左の会話を覆って横幅いっぱいに広げる ⇔ 元の幅に戻す（タブの列の左端）
   maximize: "width",
