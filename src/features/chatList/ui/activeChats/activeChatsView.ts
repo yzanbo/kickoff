@@ -63,5 +63,5 @@ export const stateCountsLabel = (groups: readonly { label: string; count: number
 export const bucketCountsLabel = (counts: StateCounts): string =>
   stateCountsLabel(ACTIVE_CHAT_STATES.filter((s) => counts[s] > 0).map((s) => ({ label: COLUMN_LOOKS[s].label, count: counts[s] })));
 
-/** 未読だけを選んでいるか（下に「N 件を既読にする」を出す） */
-export const onlyUnread = (states: ReadonlySet<ActiveChatState>): boolean => states.size === 1 && states.has("unread");
+/** 未読だけを選んでいるか（下に「N 件を既読にする」を出す。⌘⇧A の状態の集まりは下書きも含むので、下書きを選んでいれば偽） */
+export const onlyUnread = (states: ReadonlySet<string>): boolean => states.size === 1 && states.has("unread");

@@ -9,7 +9,7 @@ import { ACTIVE_URGENCY } from "@shared/chatList/urgency";
 import { inStateOrder } from "@shared/chat/stateOrder";
 import { draftTitleOf, type NewChatDraft } from "@/features/composer/ui";
 import type { ChatBucket } from "@/features/chatList/ui/buckets";
-import { activeChatsView, effectiveGrouping, type ActiveChatState } from "./activeChatsView";
+import { activeChatsView, effectiveGrouping, onlyUnread, type ActiveChatState } from "./activeChatsView";
 import type { ProjectFilterOption, ProjectFilterValue } from "./PaletteProjectFilter";
 
 /** ⌘⇧A で並べる状態（全体の並び: 下書き → 作業中 → 回答待ち → 未読 → 失敗） */
@@ -53,6 +53,8 @@ export interface ActiveChatGroups<D extends ActiveDraft> {
   stateCounts: Record<ActiveState, number>;
   /** 実際に並べるまとめ方（1 つのプロジェクトに絞っているときはプロジェクト別をまとめないに） */
   grouping: ActiveChatsGrouping;
+  /** 未読のピルだけを選んでいるか（下に「N 件を既読にする」を出す。下書きも選んでいれば偽） */
+  unreadOnly: boolean;
 }
 
 /**
@@ -93,5 +95,5 @@ export function activeChatGroups<D extends ActiveDraft>({ chats, drafts, query, 
     ...shownDrafts.map((draft): ActiveItem<D> => ({ kind: "draft", key: `draft:${draft.panel}:${draft.key}`, draft })),
     ...view.sections.flatMap((s) => s.chats.map((chat): ActiveItem<D> => ({ kind: "chat", key: `chat:${chat.id}`, chat }))),
   ];
-  return { drafts: shownDrafts, sections: view.sections, items, total: baseChats.length + baseDrafts.length, options, selected, stateCounts, grouping: shown };
+  return { drafts: shownDrafts, sections: view.sections, items, total: baseChats.length + baseDrafts.length, options, selected, stateCounts, grouping: shown, unreadOnly: onlyUnread(shownStates) };
 }

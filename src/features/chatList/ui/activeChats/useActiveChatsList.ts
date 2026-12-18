@@ -2,7 +2,6 @@ import type { Chat } from "@shared/chat/types";
 import { open } from "@/foundation/ui/navigation/open";
 import { markTargetsSeen, openChat, useListedSeenPlan, type BulkSeenPlan } from "@/features/chat/ui";
 import type { ChatBucket } from "@/features/chatList/ui/buckets";
-import { onlyUnread, type ActiveChatState } from "./activeChatsView";
 
 /** 状態ごとの一覧の中身と操作（置き方が作って ActiveChatsList に渡す） */
 export interface ActiveChatsListState {
@@ -19,12 +18,11 @@ export interface ActiveChatsListState {
 }
 
 /**
- * 状態ごとの一覧の状態と操作。まとまり（sections）と選んだ状態（states）は置き方が決めて渡す（⌘⇧A = activeChatGroups・見出しの組の下 = activeChatsView）。
+ * 状態ごとの一覧の状態と操作。まとまり（sections）と、未読だけを選んでいるか（unreadOnly。onlyUnread）は置き方が決めて渡す（⌘⇧A = activeChatGroups・見出しの組の下 = activeChatsView）。
  * close は一覧を閉じる関数（開く操作の前に呼ぶ）
  */
-export function useActiveChatsList({ sections, states, close }: { sections: readonly ChatBucket[]; states: ReadonlySet<ActiveChatState>; close: () => void }): ActiveChatsListState {
+export function useActiveChatsList({ sections, unreadOnly, close }: { sections: readonly ChatBucket[]; unreadOnly: boolean; close: () => void }): ActiveChatsListState {
   const chats = sections.flatMap((s) => s.chats);
-  const unreadOnly = onlyUnread(states);
   // hook は毎回呼ぶ（未読だけでないときは空で計画を作り、使わない）
   const plan = useListedSeenPlan(unreadOnly ? chats : []);
   const seenPlan = unreadOnly ? plan : null;

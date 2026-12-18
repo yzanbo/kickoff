@@ -8,7 +8,7 @@ import { useRovingList } from "@/foundation/ui/kit/list/useRovingList";
 import { useChatStates } from "@/features/chat/ui";
 import { useActiveChatsGrouping } from "@/features/chatList/ui/ActiveChatsGroupingControls";
 import type { ScopeSource } from "./allProjectChats";
-import { activeChatsView, effectiveGrouping } from "./activeChatsView";
+import { activeChatsView, effectiveGrouping, onlyUnread } from "./activeChatsView";
 import { ActiveChatsGroupingSwitch } from "./ActiveChatsGroupingSwitch";
 import { ActiveChatsList } from "./ActiveChatsList";
 import { scopeEmptyText, tabStates, type ScopeChatsOpen } from "./scopeChatsModel";
@@ -53,7 +53,7 @@ export function ScopeChatsPopover({
     grouping: effectiveGrouping(grouping, !projectEnabled),
     pending,
   });
-  const list = useActiveChatsList({ sections: view.sections, states, close: onClose });
+  const list = useActiveChatsList({ sections: view.sections, unreadOnly: onlyUnread(states), close: onClose });
   const nav = useRovingList({ mode: "focus", moveKeys: menuKeys, items: rowButtons });
   const label = "状態ごとのチャット";
   return (

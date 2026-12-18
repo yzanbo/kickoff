@@ -110,3 +110,9 @@ test("activeChatGroups: タスク別ならタスクの枠に分け、1 つのプ
     ["p1/t:none", [1, 2]],
   ]);
 });
+
+test("activeChatGroups: 既読にするボタンは未読のピルだけを選んだときだけ（下書きも選んでいれば出さない）", () => {
+  assert.equal(activeChatGroups({ ...base, shownStates: new Set(["unread"] as const) }).unreadOnly, true);
+  assert.equal(activeChatGroups({ ...base, shownStates: new Set(["draft", "unread"] as const) }).unreadOnly, false);
+  assert.equal(activeChatGroups(base).unreadOnly, false);
+});

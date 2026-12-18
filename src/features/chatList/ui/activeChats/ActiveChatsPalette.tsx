@@ -14,7 +14,6 @@ import { useActiveChatsGrouping } from "@/features/chatList/ui/ActiveChatsGroupi
 import { cycleProjectFilter, PaletteProjectFilter, type ProjectFilterValue } from "./PaletteProjectFilter";
 import { ACTIVE_LOOKS, PaletteStateFilter } from "./PaletteStateFilter";
 import { ACTIVE_STATES, activeChatGroups, type ActiveDraft, type ActiveItem, type ActiveState } from "./activeChatGroups";
-import { ACTIVE_CHAT_STATES } from "./activeChatsView";
 import { ActiveChatsList } from "./ActiveChatsList";
 import { ActiveChatsGroupingSwitch } from "./ActiveChatsGroupingSwitch";
 import { useActiveChatsList } from "./useActiveChatsList";
@@ -80,7 +79,7 @@ export function ActiveChatsPalette<D extends ActiveDraft>({
   });
   const { items, total, options, selected, stateCounts } = view;
   const archivedCount = archived.length;
-  const list = useActiveChatsList({ sections: view.sections, states: new Set(ACTIVE_CHAT_STATES.filter((s) => shownStates.has(s))), close: modal.close });
+  const list = useActiveChatsList({ sections: view.sections, unreadOnly: view.unreadOnly, close: modal.close });
 
   function go(item: ActiveItem<D> | undefined) {
     if (!item) return;
