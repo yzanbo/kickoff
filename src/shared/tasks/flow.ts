@@ -74,18 +74,6 @@ const NEXT_STATES: Partial<Record<TaskState, TaskState>> = {
 /** AI が作業を終えたときの既定の移り先（人の番・完了・取消は null） */
 export const nextStateOf = (state: TaskState): TaskState | null => NEXT_STATES[state] ?? null;
 
-/**
- * 頼むボタンで送る前に移す先（実装待ち → 実装中・実装後レビュー待ちと実装後レビュー修正済み → 実装後レビュー中。新しいチャットでも、いまあるチャットでも、
- * 最初の作業の文脈を移したあとの状態で書くため）
- */
-export function startMoveOf(state: TaskState): TaskState | null {
-  if (state === "impl_waiting") return "implementing";
-  return state === "impl_review_waiting" || state === "impl_review_fixed" ? "impl_reviewing" : null;
-}
-
-/** 実装後レビューを頼める状態（実装後レビュー待ち・再レビューの実装後レビュー修正済みと、続ける実装後レビュー中。頼むボタンと送る直前の照らし合わせで同じ） */
-export const canAskReview = (state: TaskState): boolean => state === "impl_review_waiting" || state === "impl_reviewing" || state === "impl_review_fixed";
-
 /** 戻す確かめ（propose_task の restore）の戻す先（取消から戻すときだけ押せる確かめで、仕様作成へ戻す） */
 export const RESTORE_STATE: TaskState = "spec_writing";
 

@@ -1,4 +1,4 @@
-// タスク詳細の［レビューを頼む］［レビューを続ける］の送信先候補・初期選択・新しいチャットの作業場所の計算
+// タスク詳細の［実装後レビューを頼む］と実装後レビュー中の［続ける］の送信先候補・初期選択・新しいチャットの作業場所の計算
 import type { Chat } from "@shared/chat/types";
 import { folderName } from "@shared/chat/workplaceBoundaries";
 import type { GitWorktree } from "@shared/foundation/workplace";

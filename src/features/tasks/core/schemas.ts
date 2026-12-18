@@ -3,6 +3,7 @@ import { z } from "zod";
 import { EFFORT_LEVELS, PROVIDER_IDS } from "@shared/settings/types";
 import { TASK_STATES } from "@shared/chat/chatTask";
 import { TASK_BRANCH_PREFIXES, type TaskBranchSettings } from "@shared/tasks/branches";
+import { TASK_PROMPT_KINDS } from "@shared/tasks/prompts";
 import { FINDING_STATUSES, REVIEW_PARTS } from "@shared/tasks/reviews";
 import { CANDIDATE_STATES, TASK_MOVE_VIAS, TASK_NAME_MAX, TASK_REF_KINDS, TASK_REF_TARGET_MAX, TASK_TEXT_MAX, type TaskChatOptionsPatch } from "@shared/tasks/types";
 import { TASK_WORKPLACE_KINDS } from "@shared/tasks/workplace";
@@ -18,7 +19,6 @@ const reason = z.string().max(TASK_TEXT_MAX);
 const workplaceSchema = z
   .object({ kind: z.enum(TASK_WORKPLACE_KINDS), worktree_path: folderPath.nullable() })
   .refine((w) => (w.kind === "worktree") === (w.worktree_path !== null), "作業場所の指定が正しくありません");
-const fixFindingIds = z.array(z.number().int().positive()).max(500);
 
 export const newTaskSchema = z.union([z.object({ name }).strict(), z.object({ from_candidate: repoPath }).strict()]);
 export const taskPatchSchema = z.object({
@@ -27,7 +27,6 @@ export const taskPatchSchema = z.object({
   cancel_reason: reason.optional(),
   name: name.optional(),
   archive_chats: z.boolean().optional(),
-  fix_finding_ids: fixFindingIds.optional(),
   impl_workplace: workplaceSchema.optional(),
 });
 export const newFindingSchema = z.object({
@@ -104,19 +103,19 @@ export const taskChatOptionsSchema = z
 export const newTaskChatSchema = z
   .object({
     text: messageText.min(1, "頼む文を書いてください"),
+    kind: z.enum(TASK_PROMPT_KINDS),
     new_worktree_branch: branchName.optional(),
     worktree_path: folderPath.optional(),
-    fix_finding_ids: fixFindingIds.optional(),
     provider: z.enum(PROVIDER_IDS).optional(),
     options: taskChatOptionsSchema.optional(),
   })
   .refine((b) => b.new_worktree_branch === undefined || b.worktree_path === undefined, "新しいワークツリーといまあるワークツリーは一緒に選べません");
 
-/** 実装後レビュー確認から既存チャットでレビュー指摘の修正を始める入力 */
+/** 確認の状態から、いまあるチャットで直すボタンの修正を始める入力 */
 export const fixTaskChatSchema = z.object({
   chat_id: z.number().int().positive(),
   text: messageText.min(1, "頼む文を書いてください"),
-  fix_finding_ids: fixFindingIds,
+  kind: z.enum(TASK_PROMPT_KINDS),
   options: taskChatOptionsSchema.optional(),
 });
 

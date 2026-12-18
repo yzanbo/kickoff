@@ -486,3 +486,6 @@ ALTER TABLE task_review_findings ADD COLUMN answer_text TEXT CHECK (answer_text 
 ALTER TABLE task_review_findings ADD COLUMN answer_via TEXT CHECK ((answer_via IS NULL) = (answer_kind IS NULL));
 ALTER TABLE task_review_findings ADD COLUMN answered_at TEXT CHECK ((answered_at IS NULL) = (answer_kind IS NULL));
 `;
+
+/** v28: 頼み方の種類から「調べる」（research）をなくしたので、保存していた文を消す（ほかの種類の文はそのまま。読むときも知らない種類は読まない） */
+export const TASKS_SCHEMA_V28 = "DELETE FROM task_prompts WHERE kind = 'research';";

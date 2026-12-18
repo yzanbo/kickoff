@@ -1,4 +1,4 @@
-/* タスクを始めるポップオーバー（features/tasks/detail/TaskStartFrame。「実行する」など・「レビュー指摘を直す」で同じ）: 見出し・中身・下に固定した段と、中の枠・選ぶ行 */
+/* タスクを始めるポップオーバー（features/tasks/detail/TaskStartFrame。頼むボタン・直すボタンで同じ）: 見出し・中身・下に固定した段と、中の枠・選ぶ行 */
 @layer feature {
   /* 全体はスクロールせず、見出しを上に、始めるボタンの段を下に残して、間の中身だけをスクロールする */
   .task-start-pop {
@@ -75,6 +75,17 @@
   .task-start-field legend {
     margin-bottom: 2px;
     padding: 0;
+  }
+
+  /* 「ステップを書いたら止まる」のチェックと、送るときに足す文（チェックの分だけ下げて、どのチェックの話か分かるように） */
+  .task-start-stop {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .task-start-stop-text {
+    margin: 0 0 0 22px;
   }
 
   /* 選ぶ行と、その行に添える知らせ（選んだチャットの作業場所の知らせ。どの行の話か分かるよう、ラジオの分だけ下げる） */

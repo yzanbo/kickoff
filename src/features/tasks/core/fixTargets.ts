@@ -20,19 +20,18 @@ interface FixEntry {
   from: TaskState;
   now: string;
   via?: TaskMoveVia;
-  fixIds: readonly number[] | null;
 }
 
 /**
  * 修正の状態 to へ入るときの ☑ と記録（状態を書き換える前に呼ぶ。修正の状態でなければ何もしない）。
- * - ☑: 元に戻した（via: undo）・直す指摘を選んで入った（fixIds。先に ☑ を付けておく）・修正ステップ作成から修正中へ進んだときは変えない。
- *   ほかは、直す範囲の ☑ が 0 件なら範囲の未対応に付け、付けるものがなければ断る（☑ が 0 件のまま修正に入らないため）
+ * - ☑: 元に戻した（via: undo）・修正ステップ作成から修正中へ進んだときは変えない。ほかは、直す範囲の ☑ が 0 件なら範囲の未対応に付け、
+ *   付けるものがなければ断る（☑ が 0 件のまま修正に入らないため。直すボタンは ☑ が 0 件なら先に断るので、ここでは付けない）
  * - 記録: その側のいまの記録を続け、なければ作る（元に戻したときは作らない: 新しく直し始めたのではないため）。対象は ☑ に合わせる
  */
 export function enterFixing(s: TaskService, t: TaskRow, to: TaskState, e: FixEntry): void {
   const side = fixingSideOf(to);
   if (side === null) return;
-  const keep = e.via === "undo" || e.fixIds !== null || (to === "impl_review_fixing" && e.from === "impl_review_fix_step_writing");
+  const keep = e.via === "undo" || (to === "impl_review_fixing" && e.from === "impl_review_fix_step_writing");
   if (!keep) {
     const check = fixEntryCheckOf(to, s.reviews.listFindings(t.id));
     if (check.kind === "refuse") throw new Invalid(check.reason);

@@ -3,7 +3,6 @@ import { test } from "vitest";
 import { isAiTurnState, TASK_STATES, type TaskState } from "@shared/chat/chatTask";
 import {
   AI_TURN_ENTRY_NOTE,
-  canAskReview,
   handMoveBlockReason,
   moveBlockReason,
   nextStateOf,
@@ -13,7 +12,6 @@ import {
   REVIEW_NOT_STARTED,
   reviewExitActionsOf,
   reviewExitBlockReason,
-  startMoveOf,
   stepProgress,
 } from "./flow";
 import { makeTaskSummary } from "./testing";
@@ -50,18 +48,6 @@ test("次へ（AI が作業を終えたときの移り先）は AI の番の状�
     "impl_review_fixing→impl_review_fixed",
   ]);
   for (const s of ["spec_writing", "impl_waiting", "impl_review_checking", "impl_review_fixed", "done", "cancelled"] as const) assert.equal(nextStateOf(s), null, s);
-});
-
-test("頼むと送る前に移す先は、実装待ち → 実装中と、実装後レビュー待ち・実装後レビュー修正済み → 実装後レビュー中だけ", () => {
-  const moves = TASK_STATES.flatMap((s) => {
-    const to = startMoveOf(s);
-    return to === null ? [] : [`${s}→${to}`];
-  });
-  assert.deepEqual(moves, ["impl_waiting→implementing", "impl_review_waiting→impl_reviewing", "impl_review_fixed→impl_reviewing"]);
-  assert.deepEqual(
-    TASK_STATES.filter((s) => canAskReview(s)),
-    ["impl_review_waiting", "impl_reviewing", "impl_review_fixed"],
-  );
 });
 
 test("確かめは、いまの状態に合うときだけ押せる。戻す確かめは取消から仕様作成へ", () => {

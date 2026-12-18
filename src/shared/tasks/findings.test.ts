@@ -4,6 +4,7 @@ import {
   answerHeadOf,
   answerTextOf,
   checkAllViewOf,
+  checkedFixIdsOf,
   currentFixRecordOf,
   findingCountsOf,
   fixEntryCheckOf,
@@ -113,4 +114,16 @@ test("unansweredLabelOf: 未対応のまだ答えていない人の判断が要�
   const asked = makeTaskReviewFinding(1, "問い", { needs_human: true });
   assert.equal(unansweredLabelOf([asked, { ...asked, id: 2 }, { ...asked, id: 3, status: "wont_fix" }, makeTaskReviewFinding(4, "任せる")]), "まだ答えていない 人の判断が要る 2 件");
   assert.equal(unansweredLabelOf([{ ...asked, answer: { kind: "other", option: null, text: "x", via: "chat", answered_at: at } }]), null);
+});
+
+test("checkedFixIdsOf: 直すボタンは直す範囲の ☑ の付いた未対応だけを直す（仕様の大グループは仕様側だけ。修正済みは ☑ が残っていても数えない）", () => {
+  const findings = [
+    makeTaskReviewFinding(1, "実装・☑", { selected_for_fix: true }),
+    makeTaskReviewFinding(2, "仕様・☑", { side: "spec", part: null, selected_for_fix: true }),
+    makeTaskReviewFinding(3, "実装・☑ なし"),
+    makeTaskReviewFinding(4, "修正済み", { status: "fixed", selected_for_fix: true }),
+  ];
+  assert.deepEqual(checkedFixIdsOf("impl_review_checking", findings), [1, 2]);
+  assert.deepEqual(checkedFixIdsOf("spec_review_checking", findings), [2]);
+  assert.deepEqual(checkedFixIdsOf("spec_review_checking", findings.slice(2)), []);
 });

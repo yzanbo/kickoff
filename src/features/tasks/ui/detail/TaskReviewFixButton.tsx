@@ -1,20 +1,24 @@
 import { STATE_LOOKS } from "@shared/chat/stateLooks";
+import { NO_FIX_CHECKS } from "@shared/tasks/findings";
+import type { StartButton } from "@shared/tasks/startButtons";
 import type { TaskDetail } from "@shared/tasks/types";
 import { Notice } from "@/foundation/ui/kit/Notice";
 import { Popover, usePopover } from "@/foundation/ui/kit/Popover";
 import { ChatLabel, ChatStateMark, useChatStates } from "@/features/chat/ui";
 import { TaskChatAiField } from "./TaskChatAiField";
-import { TaskPromptField, TaskStartCard, TaskStartFrame } from "./TaskStartFrame";
-import { taskWorktreeLabel } from "./taskStartModel";
+import { StepStopField, TaskPromptField, TaskStartCard, TaskStartFrame } from "./TaskStartFrame";
+import { fixButtonNoteOf } from "./taskReviewsModel";
+import { chatStateTextOf, taskWorktreeLabel } from "./taskStartModel";
 import { useTaskReviewFix, type TaskReviewFixState } from "./useTaskReviewFix";
 
 /**
- * 実装後レビュー確認で ☑ の付いた未対応の指摘を直すボタンとポップオーバー。中身は「実行する」などと同じ組み立て:
- * 先頭の説明 →［どのチャットで］の枠（頼む先のチャット・頼むチャットの AI・頼む文）→［修正先の作業場所］の枠 → 下に固定した始めるボタン
+ * 確認の状態の直すボタン（［仕様修正開始］・［実装後レビュー指摘を直す］）とポップオーバー。直す範囲の ☑ が 0 件のあいだは押せない。中身は頼むボタンと同じ組み立て:
+ * 先頭の説明 →［どのチャットで］の枠（頼む先のチャット・頼むチャットの AI・頼む文・ステップを書いたら止まる）→［修正先の作業場所］の枠（仕様側は出さない）→
+ * 下に固定した始めるボタン
  */
-export function TaskReviewFixButton({ projectId, detail, selectedIds }: { projectId: number; detail: TaskDetail; selectedIds: readonly number[] }) {
+export function TaskReviewFixButton({ projectId, detail, button, selectedIds }: { projectId: number; detail: TaskDetail; button: StartButton; selectedIds: readonly number[] }) {
   const { anchor, ...pop } = usePopover();
-  const f = useTaskReviewFix(projectId, detail, selectedIds);
+  const f = useTaskReviewFix(projectId, detail, button, selectedIds);
   const close = () => {
     pop.close();
     f.closed();
@@ -29,23 +33,25 @@ export function TaskReviewFixButton({ projectId, detail, selectedIds }: { projec
         className="btn btn-primary"
         data-size="xs"
         disabled={selectedIds.length === 0}
-        data-tip={selectedIds.length === 0 ? "直す未対応の指摘に ☑ を付けてください" : undefined}
+        data-tip={selectedIds.length === 0 ? NO_FIX_CHECKS : undefined}
         aria-haspopup="dialog"
         aria-expanded={pop.open}
         onClick={pop.toggle}
       >
-        レビュー指摘を直す{selectedIds.length > 0 ? `（${selectedIds.length} 件）` : ""}
+        {button.label}
+        {selectedIds.length > 0 ? `（${selectedIds.length} 件）` : ""}
       </button>
       {pop.open && (
-        <Popover anchor={anchor} align="end" label="レビュー指摘を直す" title="レビュー指摘を直す" className="task-start-pop" dismissable={!f.starting} onClose={close}>
+        <Popover anchor={anchor} align="end" label={button.title} title={button.title} className="task-start-pop" dismissable={!f.starting} onClose={close}>
           <TaskStartFrame submitLabel={f.submitLabel} canSubmit={f.canSubmit} error={f.error} onSubmit={submit}>
-            <p className="muted small">☑ の付いた {selectedIds.length} 件の指摘だけを修正します（確定済みのステップは変わりません）。</p>
+            <p className="muted small">{fixButtonNoteOf(button.kind, selectedIds.length)}</p>
             <TaskStartCard>
               <FixTargetField f={f} />
               <TaskChatAiField ai={f.ai} />
               <TaskPromptField rows={6} value={f.text} onChange={f.setText} onSubmit={submit} />
+              {f.canStop && <StepStopField checked={f.stop} onChange={f.setStop} />}
             </TaskStartCard>
-            <FixPlaceCard f={f} />
+            {!f.isSpec && <FixPlaceCard f={f} />}
           </TaskStartFrame>
         </Popover>
       )}
@@ -53,7 +59,10 @@ export function TaskReviewFixButton({ projectId, detail, selectedIds }: { projec
   );
 }
 
-/** どのチャットで: 直結チャットと新しいチャット。既存のチャットの作業場所の知らせは、選んだ行のすぐ下に出す（どのチャットの話か分かるように） */
+/**
+ * どのチャットで: 直結チャットと新しいチャット。既存のチャットの作業場所の知らせは、選んだ行のすぐ下に出す（どのチャットの話か分かるように）。
+ * 行の状態の文は、自動の再開待ちなら「自動の再開待ち」
+ */
 function FixTargetField({ f }: { f: TaskReviewFixState }) {
   const { stateOf } = useChatStates();
   return (
@@ -72,7 +81,7 @@ function FixTargetField({ f }: { f: TaskReviewFixState }) {
               </span>
               <span className="muted small">
                 {i === 0 && "いちばん最近 · "}
-                {STATE_LOOKS[stateOf(c)].label}
+                {chatStateTextOf(c, STATE_LOOKS[stateOf(c)].label)}
               </span>
             </span>
           </label>

@@ -37,12 +37,15 @@ function setupLists() {
   const patch = (body: TaskPatch) => t.api("PATCH /api/projects/:projectId/tasks/:number", { params, body });
   // AI の番（青）へは頼むボタン（start）・知らせ（notice）・元に戻す（undo）で入る。ほかはメニューで移す
   const move = (state: TaskState, via: TaskMoveVia = "menu") => patch({ state, via });
-  // 人が足した指摘には ☑ が付くので外しておく（直す指摘は、修正を始めるときに fix_finding_ids で選ぶ）
+  // 人が足した指摘には ☑ が付くので外しておく（直す指摘は、修正を始める前に select で ☑ を付ける）
+  const selectFix = (findingId: number, selected: boolean) =>
+    t.api("PATCH /api/projects/:projectId/tasks/:number/findings/:findingId", { params: { ...params, findingId }, body: { selected_for_fix: selected } });
   const finding = async (title: string) => {
     const id = ((await t.api("POST /api/projects/:projectId/tasks/:number/findings", { params, body: { title } })).body as TaskDetail).findings.find((f) => f.title === title)!.id;
-    await t.api("PATCH /api/projects/:projectId/tasks/:number/findings/:findingId", { params: { ...params, findingId: id }, body: { selected_for_fix: false } });
+    await selectFix(id, false);
     return id;
   };
+  const select = (findingId: number) => selectFix(findingId, true);
   const readBackup = (folder: string) => JSON.parse(fs.readFileSync(path.join(root, folder, ".kickoff-task.json"), "utf8"));
   // 回が始まる前は確認へ移せないので、AI に観点を書かせて回を始める（チャットは初めの 1 回だけ作る）
   let chat: Promise<unknown> | null = null;
@@ -60,7 +63,7 @@ function setupLists() {
       const list = d.step_lists.find((l) => l.id === s.list_id)!;
       return `${list.kind} ${list.number}:${s.text}${s.is_goal ? "*" : ""}`;
     });
-  return { ...t, clock, projectId, root, params, create, detail, detailOf, board, add, step, stepPatch, check, patch, move, finding, readBackup, beginReview, listsOf, rows };
+  return { ...t, clock, projectId, root, params, create, detail, detailOf, board, add, step, stepPatch, check, move, finding, select, readBackup, beginReview, listsOf, rows };
 }
 
 test("並べ替えは同じリストの中だけ（ほかのリストの行を混ぜると断る）。レビュー中の進みは、その側のいまの回の観点（回が始まる前は 0）、ほかはいまのリストで数える", async () => {
@@ -98,7 +101,7 @@ test("並べ替えは同じリストの中だけ（ほかのリストの行を�
 });
 
 test("状態に入ると、リストを作る・使い回す・確定する（移し方によらない）。チェックがあれば次の番号、修正中に直接入ると終えたレビューのあとの直しの続き", async () => {
-  const { api, params, clock, create, detail, step, check, patch, move, finding, beginReview, listsOf, rows } = setupLists();
+  const { api, params, clock, create, detail, step, check, move, finding, select, beginReview, listsOf, rows } = setupLists();
   await create("リスト");
   const a = await step("a");
   // 実装ステップ作成に入っても、チェックのない「実装 1」はそのまま使う
@@ -118,7 +121,7 @@ test("状態に入ると、リストを作る・使い回す・確定する（�
   assert.deepEqual(rows(await detail()), ["impl 1:a", "impl 1:b*", "impl 2:c*"]);
   await check(c);
 
-  // 実装後レビューで指摘を 2 つ足し、1 つを選んで修正中へ入ると「直し 1」を作って確定し、直す指摘の数を入れる
+  // 実装後レビューで指摘を 2 つ足し、1 つに ☑ を付けて修正中へ入ると「直し 1」を作って確定し、直す指摘の数を入れる
   await move("impl_review_waiting");
   await move("impl_reviewing", "start");
   await beginReview();
@@ -126,7 +129,8 @@ test("状態に入ると、リストを作る・使い回す・確定する（�
   const f2 = await finding("名前");
   await move("impl_review_checking");
   await clock.advance(1000);
-  assert.equal((await patch({ state: "impl_review_fixing", via: "start", fix_finding_ids: [f1] })).status, 200);
+  await select(f1);
+  assert.equal((await move("impl_review_fixing", "start")).status, 200);
   assert.equal(listsOf(await detail()).at(-1), "fix 1 確定 指摘 1");
   const fixed = await step("直す");
   await check(fixed);
@@ -143,7 +147,8 @@ test("状態に入ると、リストを作る・使い回す・確定する（�
   await clock.advance(1000);
   await move("impl_review_checking");
   await clock.advance(1000);
-  await patch({ state: "impl_review_fixing", via: "start", fix_finding_ids: [f2] });
+  await select(f2);
+  await move("impl_review_fixing", "start");
   assert.equal(listsOf(await detail()).at(-1), "fix 2 確定 指摘 1");
   // 修正ステップ作成へ入っても、チェックのない「直し 2」はそのまま使う。チェックが付けば「直し 3」を作る
   await move("impl_review_fix_step_writing", "start");
@@ -165,7 +170,7 @@ test("状態に入ると、リストを作る・使い回す・確定する（�
 
 test("いまのリストは最後に使い始めたもの: 直し 1 のあとに AI が実装中へ直に入ると実装 1 の続きになり、位置のない add_step は実装 1 の完了条件の上へ。開くリスト・進みも実装 1", async () => {
   const t = setupLists();
-  const { clock, projectId, create, detail, step, check, patch, move, finding, beginReview, listsOf, rows } = t;
+  const { clock, projectId, create, detail, step, check, move, finding, select, beginReview, listsOf, rows } = t;
   await create("続き");
   const made = await step("作る");
   await move("impl_waiting");
@@ -177,7 +182,8 @@ test("いまのリストは最後に使い始めたもの: 直し 1 のあとに
   const f = await finding("境界");
   await move("impl_review_checking");
   await clock.advance(1000);
-  await patch({ state: "impl_review_fixing", via: "start", fix_finding_ids: [f] });
+  await select(f);
+  await move("impl_review_fixing", "start");
   await step("直す");
   assert.equal(currentOf(await detail()), "fix 1");
   // 利用者がチャットで「実装の続きをして」と頼み、AI が edit_task の state で実装中へ直に入る
@@ -194,7 +200,7 @@ test("いまのリストは最後に使い始めたもの: 直し 1 のあとに
 });
 
 test("ステップ作成（［実行する］の道）は、後に直しのリストがあっても、チェックのない実装のリストを使い回して、いまのリストにする", async () => {
-  const { clock, create, detail, step, patch, move, finding, beginReview, listsOf, rows } = setupLists();
+  const { clock, create, detail, step, move, finding, select, beginReview, listsOf, rows } = setupLists();
   await create("やり直し");
   await step("作る");
   await move("impl_review_waiting");
@@ -203,7 +209,8 @@ test("ステップ作成（［実行する］の道）は、後に直しのリ�
   const f = await finding("境界");
   await move("impl_review_checking");
   await clock.advance(1000);
-  await patch({ state: "impl_review_fixing", via: "start", fix_finding_ids: [f] });
+  await select(f);
+  await move("impl_review_fixing", "start");
   await step("直す");
   await move("impl_waiting");
   await clock.advance(1000);

@@ -20,7 +20,7 @@ import {
 import type { Actor, TaskEventDetail } from "@shared/tasks/types";
 import type { Clock } from "@/foundation/core/clock";
 import { tx } from "@/foundation/core/db/tx";
-import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
+import { Invalid, NotFound } from "@/foundation/core/errors";
 import type { FindingChip } from "./db/findings";
 import type { TaskRow } from "./db/tasks";
 import { answerNoteOf, answerOfBody, chipOfInput, reopenEffectOf, reopenKindOf, type ChipInput } from "./findingModel";
@@ -35,18 +35,6 @@ const trimmed = (value: string | null | undefined): string | null => value?.trim
 const HUMAN_CHIP: FindingChip = { needsHuman: false, question: null, options: null, skipReason: null };
 
 export const CHECK_ONLY_OPEN = "☑ は未対応の指摘にだけ付けられます";
-
-/** 指定した ID 群がそのタスクの未対応の指摘であることを確かめ、重複を除いた ID を返す */
-export function validateFixFindingIds(s: TaskService, t: TaskRow, rawIds: readonly number[] | undefined): number[] {
-  const ids = [...new Set(rawIds ?? [])];
-  if (ids.length === 0) throw new Invalid("修正する未対応のレビュー指摘を 1 件以上選んでください");
-  for (const id of ids) {
-    const f = s.reviews.getFinding(t.id, id);
-    if (!f) throw new Invalid(`レビュー指摘 ID ${id} がこのタスクに見つかりません`);
-    if (f.status !== "open") throw new Conflict(`レビュー指摘 ID ${id}「${f.title}」は未対応ではないため ☑ を付けられません`);
-  }
-  return ids;
-}
 
 export function createFindingEdits(s: TaskService, reviews: Pick<ReviewEdits, "ensure">, clock: Pick<Clock, "iso">) {
   /** 紐づけるレビューの回（レビュー中だけ。AI は回が始まる前なら始め、人は始まっている回だけ。workplace は AI を呼んだチャットの作業場所） */

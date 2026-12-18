@@ -64,6 +64,18 @@ export function fixEntryCheckOf(to: TaskState, findings: readonly CheckFacts[]):
   return ids.length === 0 ? { kind: "refuse", reason: ONLY_UNANSWERED_TO_FIX } : { kind: "check", ids };
 }
 
+/** 直すボタンを押せない理由・ボタンで頼んだときに断る文（直す範囲の ☑ が 0 件） */
+export const NO_FIX_CHECKS = "直す指摘に ☑ を付けてください";
+
+/**
+ * 直すボタンで直す指摘（直す範囲の、☑ の付いた未対応。☑ は未対応にしか付かないが、画面の古い中身でも数えないよう状態も見る）。
+ * 0 件なら直すボタンは押せず、ボタンで頼んでもコアが断る（チャットで頼まれたときは、入るときの ☑ の決まりで付ける）
+ */
+export const checkedFixIdsOf = (state: TaskState, findings: readonly Pick<TaskReviewFinding, "id" | "side" | "status" | "selected_for_fix">[]): number[] => {
+  const scope = fixScopeOf(state);
+  return findings.flatMap((f) => (f.status === "open" && f.selected_for_fix && inFixScope(scope, f) ? [f.id] : []));
+};
+
 /** ［すべてチェック］のボタン（label = 名前・count = 範囲の未対応の数・allChecked = 全部に付いている（［チェックをすべて外す］に変わる）） */
 export interface CheckAllView {
   label: string;

@@ -27,7 +27,7 @@ function TaskPromptList({ projectId }: { projectId: number }) {
   );
 }
 
-/** プロジェクト（共通も）の設定の「タスク」: ブランチ名の接頭辞と、調べる・実行する・続けるのボタンで送る文のもと */
+/** プロジェクト（共通も）の設定の「タスク」: ブランチ名の接頭辞と、1 件の画面の頼むボタンで送る文のもと（6 種の頼み方） */
 export function TaskPromptSettings({ projectId }: { projectId?: number }) {
   return projectId === undefined ? null : <TaskPromptList projectId={projectId} />;
 }

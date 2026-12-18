@@ -137,14 +137,5 @@ export function createFindingStore(db: DatabaseSync, clock: Pick<Clock, "iso">) 
       });
     },
     setSelection,
-    /**
-     * 直しを始めるときに選んだ指摘に ☑ を付ける（ほかの指摘の ☑ は外さない。☑ は直し終えるか人や AI が外すまで残し、状態を移しても消さないため）。
-     * 新しく付けた指摘の ID を返す（もう付いていたものは入らない）
-     */
-    markFixTargets: (taskId: number, findingIds: readonly number[]): number[] => setSelection(taskId, findingIds, true),
-    /** ☑ を外す（直しの開始を取り消したときに、そのとき新しく付けた ☑ だけを戻す） */
-    unmarkFixTargets(taskId: number, findingIds: readonly number[]): void {
-      setSelection(taskId, findingIds, false);
-    },
   };
 }

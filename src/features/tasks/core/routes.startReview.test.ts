@@ -24,7 +24,7 @@ function setupReview() {
   const implementedInWorktree = async (name: string, branch: string) => {
     const number = await create(name);
     await confirm(number);
-    const ran = await newChat(number, { text: "実行して", new_worktree_branch: branch });
+    const ran = await newChat(number, { text: "実行して", kind: "execute", new_worktree_branch: branch });
     await untilIdle({ call: t.call }, ran.body.chat.id);
     await toReviewWaiting(number);
     return { number, worktree: ran.body.chat.worktree_path as string };
@@ -37,11 +37,11 @@ test("新しいチャットのレビュー: ワークツリーで実装したタ
   const { number, worktree } = await implementedInWorktree("WT実装", "task/0001-wt");
   const before = await chatCount();
 
-  const inMain = await newChat(number, { text: "本体でレビュー" });
+  const inMain = await newChat(number, { text: "本体でレビュー", kind: "review" });
   assert.equal(inMain.status, 409);
   assert.match(errorOf(inMain), /実装した作業場所と異なるため、レビューを始められません/);
 
-  const inNewWorktree = await newChat(number, { text: "新しいワークツリーでレビュー", new_worktree_branch: "task/0001-review" });
+  const inNewWorktree = await newChat(number, { text: "新しいワークツリーでレビュー", kind: "review", new_worktree_branch: "task/0001-review" });
   assert.equal(inNewWorktree.status, 409);
   assert.match(errorOf(inNewWorktree), /新しいワークツリーでは始められません/);
 
@@ -49,7 +49,7 @@ test("新しいチャットのレビュー: ワークツリーで実装したタ
   assert.equal(await stateOf(number), "impl_review_waiting");
 
   // 実装したワークツリーなら始まる
-  const ok = await newChat(number, { text: "実装したワークツリーでレビュー", worktree_path: worktree });
+  const ok = await newChat(number, { text: "実装したワークツリーでレビュー", kind: "review", worktree_path: worktree });
   assert.equal(ok.status, 201);
   assert.equal(ok.body.detail.task.state, "impl_reviewing");
 });
@@ -60,7 +60,7 @@ test("新しいチャットのレビュー: 実装したワークツリーが消
   fs.rmSync(worktree, { recursive: true, force: true });
   const before = await chatCount();
 
-  const res = await newChat(number, { text: "レビューして" });
+  const res = await newChat(number, { text: "レビューして", kind: "review" });
   assert.equal(res.status, 409);
   assert.match(errorOf(res), /実装したワークツリーが見つからないか利用できない状態です/);
   assert.equal(await chatCount(), before);
@@ -75,7 +75,7 @@ test("新しいチャットのレビュー: 本体で実装したタスクは、
   await toReviewWaiting(number);
 
   // 一覧（git worktree list）に出る本体のパスで指す（一時フォルダの /var は /private/var の別名）
-  const res = await newChat(number, { text: "本体でレビュー", worktree_path: fs.realpathSync(project.repo_path) });
+  const res = await newChat(number, { text: "本体でレビュー", kind: "review", worktree_path: fs.realpathSync(project.repo_path) });
   assert.equal(res.status, 201);
   assert.equal(res.body.chat.worktree_path, null);
   assert.equal(res.body.detail.task.state, "impl_reviewing");

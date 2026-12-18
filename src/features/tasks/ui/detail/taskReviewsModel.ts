@@ -1,9 +1,8 @@
 // 1 件の画面の「レビュー指摘」欄の計算: 見出しの側ごとのレビュー完了回数・指摘件数、レビューごと（両側。新しく始めた順）の見出しと数・
 // まだ答えていない「人の判断が要る」の数・部分ごとの観点と指摘、レビューのファイル、直す指摘と進み、修正時の作業場所候補
-import type { TaskState } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import type { GitWorktree } from "@shared/foundation/workplace";
-import { fixingSideOf, fixScopeOf, inFixScope, unansweredLabelOf } from "@shared/tasks/findings";
+import { fixingSideOf, unansweredLabelOf } from "@shared/tasks/findings";
 import {
   completedReviewCountOf,
   findingsInReview,
@@ -22,6 +21,7 @@ import {
   type TaskReviewFinding,
   type TaskReviewViewpoint,
 } from "@shared/tasks/reviews";
+import type { TaskPromptKind } from "@shared/tasks/prompts";
 import type { TaskDetail, TaskSummary } from "@shared/tasks/types";
 import { reviewedWorkplaceOf, taskWorktreeLabel, type ReviewedWorkplace, type StartTarget } from "./taskStartModel";
 
@@ -132,11 +132,11 @@ export function reviewsViewOf(detail: Pick<TaskDetail, "task" | "reviews" | "vie
   return { rounds, waiting: side !== null && !detail.task.review_started ? side : null, standalone: standaloneFindings(detail.findings), files: [...files] };
 }
 
-/** 直すボタンに渡す指摘（直す範囲の、☑ の付いた未対応。☑ は未対応にしか付かないが、画面の古い中身でも数えないよう状態も見る） */
-export const checkedFixIdsOf = (state: TaskState, findings: readonly Pick<TaskReviewFinding, "id" | "side" | "status" | "selected_for_fix">[]): number[] => {
-  const scope = fixScopeOf(state);
-  return findings.flatMap((f) => (f.status === "open" && f.selected_for_fix && inFixScope(scope, f) ? [f.id] : []));
-};
+/** 直すボタンのポップオーバーの先頭の説明（直すのは ☑ の付いた指摘だけ。仕様側は .md だけを直し、実装後レビューの直しはステップを書いてから直す） */
+export const fixButtonNoteOf = (kind: TaskPromptKind, count: number): string =>
+  kind === "spec_fix"
+    ? `☑ の付いた仕様側の ${count} 件の指摘だけを、.md を直して修正します（コードは変えません）。`
+    : `☑ の付いた ${count} 件の指摘から直しのステップを書いて、修正します。`;
 
 /** 修正の状態の進み（直す指摘のうち修正済み・見送りの数。修正の記録で数えるので、直し終えて ☑ が外れたものも分母に残る。ほかの状態は null） */
 export const fixProgressLabelOf = (task: Pick<TaskSummary, "state" | "fix_selected_total" | "fix_selected_done">): string | null =>

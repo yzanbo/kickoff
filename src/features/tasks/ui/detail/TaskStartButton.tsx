@@ -1,33 +1,65 @@
 import "./TaskStartButton.css";
+import { useState } from "react";
+import type { TaskState } from "@shared/chat/chatTask";
+import { startButtonsOf, type StartButton } from "@shared/tasks/startButtons";
 import type { TaskDetail } from "@shared/tasks/types";
 import { Popover, usePopover } from "@/foundation/ui/kit/Popover";
 import { TaskStartForm } from "./TaskStartForm";
 import { useTaskStart } from "./useTaskStart";
 
 /**
- * 1 件の画面のボタン（状態で名前が変わる: 仕様作成「調べる」・実装待ち「実行する」・実装中「続ける」・実装後レビュー待ちと実装後レビュー修正済み「レビューを頼む」・
- * 実装後レビュー中と実装後レビュー修正中「続ける」。ほかの状態には出さない）。
- * 押すと確かめのポップオーバー（［どのチャットで］の枠（チャット・AI・頼む文）と［作業場所］の枠）。始めている間（作業場所を移す確かめのダイアログも）は外を押しても閉じない
+ * 1 件の画面の頼むボタン（見出しの下の行の右端。状態ごとの並びは @shared/tasks/startButtons。仕様レビュー修正済みは［再レビュー］［実行する］の 2 つ。
+ * ボタンのない状態には何も出さない）。始めている間は、始めたときの状態で並べる（ボタンの移す先へ移した知らせでボタンが入れ替わり、
+ * 始めているポップオーバーが閉じる前に消えないように）
  */
-export function TaskStartButton({ projectId, detail }: { projectId: number; detail: TaskDetail }) {
+export function TaskStartButtons({ projectId, detail }: { projectId: number; detail: TaskDetail }) {
+  const [frozen, setFrozen] = useState<TaskState | null>(null);
+  const state = frozen ?? detail.task.state;
+  const buttons = startButtonsOf(state);
+  if (buttons.length === 0) return null;
+  return (
+    <div className="task-start">
+      {buttons.map((b) => (
+        <TaskStartButton key={b.kind} projectId={projectId} detail={detail} button={b} state={state} freeze={setFrozen} />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * 頼むボタン 1 つ。押すと確かめのポップオーバー（見出しはボタンごと。［どのチャットで］の枠（チャット・AI・頼む文・ステップを書いたら止まる）と［作業場所］の枠）。
+ * 始めている間（作業場所を移す確かめのダイアログも）は外を押しても閉じない
+ */
+function TaskStartButton({
+  projectId,
+  detail,
+  button,
+  state,
+  freeze,
+}: {
+  projectId: number;
+  detail: TaskDetail;
+  button: StartButton;
+  state: TaskState;
+  freeze: (state: TaskState | null) => void;
+}) {
   // 中の ref は分けて受ける（オブジェクトのまま pop.anchor を ref に渡すと React Compiler が外す）
   const { anchor, ...pop } = usePopover();
-  const s = useTaskStart(projectId, detail);
-  if (s.kind === null) return null;
+  const s = useTaskStart(projectId, detail, button, state, freeze);
   const close = () => {
     pop.close();
     s.closed();
   };
   return (
-    <div className="task-start">
+    <>
       <button ref={anchor} type="button" className="btn btn-primary" data-size="sm" aria-haspopup="dialog" aria-expanded={pop.open} onClick={pop.toggle}>
-        {s.label}
+        {button.label}
       </button>
       {pop.open && (
-        <Popover anchor={anchor} align="end" label={s.title} title={s.title} className="task-start-pop" dismissable={!s.starting} onClose={close}>
+        <Popover anchor={anchor} align="end" label={button.title} title={button.title} className="task-start-pop" dismissable={!s.starting} onClose={close}>
           <TaskStartForm s={s} onStarted={close} />
         </Popover>
       )}
-    </div>
+    </>
   );
 }

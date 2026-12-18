@@ -1,9 +1,10 @@
 import "./TaskReviews.css";
 import { useState } from "react";
 import { FileText, MessageSquareWarning, Plus } from "lucide-react";
-import { checkAllViewOf, unansweredLabelOf } from "@shared/tasks/findings";
+import { checkAllViewOf, checkedFixIdsOf, unansweredLabelOf } from "@shared/tasks/findings";
 import { taskFolderPath } from "@shared/tasks/names";
 import { REVIEW_SIDE_LABELS, reviewingSideOf } from "@shared/tasks/reviews";
+import { fixButtonOf } from "@shared/tasks/startButtons";
 import type { TaskDetail } from "@shared/tasks/types";
 import { useFold } from "@/foundation/ui/hooks/useFold";
 import { Collapse } from "@/foundation/ui/kit/Collapse";
@@ -19,12 +20,12 @@ import { TaskFindingRow } from "./TaskFindingRow";
 import { taskSectionFoldKey, reviewSpecialFoldKey } from "./taskFoldKeys";
 import { TaskReviewFixButton } from "./TaskReviewFixButton";
 import { TaskReviewRound } from "./TaskReviewRound";
-import { checkedFixIdsOf, fixProgressLabelOf, reviewSectionSummaryOf, reviewsViewOf } from "./taskReviewsModel";
+import { fixProgressLabelOf, reviewSectionSummaryOf, reviewsViewOf } from "./taskReviewsModel";
 
 /**
  * 「レビュー指摘」の欄: 側ごとに完了したレビューの回数・未対応/全件数を見出しに表示（閉じていても読める）。レビューごと（両側）に観点と指摘を並べ、
- * 各回と各指摘の開閉を独立して保存する。直す範囲に未対応があれば［〇〇の未対応をすべてチェック］を置き、実装後レビュー確認では ☑ の指摘で
- * ［レビュー指摘を直す］を開始できる。修正の状態では直す指摘の進みを出す。レビュー中で回が始まる前は、AI がレビューを始めると回が出ることを添える
+ * 各回と各指摘の開閉を独立して保存する。直す範囲に未対応があれば［〇〇の未対応をすべてチェック］を置き、確認の状態では ☑ の指摘を
+ * 直すボタン（［仕様修正開始］・［実装後レビュー指摘を直す］）で直し始められる。修正の状態では直す指摘の進みを出す。レビュー中で回が始まる前は、AI がレビューを始めると回が出ることを添える
  */
 export function TaskReviews({ nav, detail }: { nav: TaskNav; detail: TaskDetail }) {
   const { projectId } = nav;
@@ -38,8 +39,8 @@ export function TaskReviews({ nav, detail }: { nav: TaskNav; detail: TaskDetail 
   const view = reviewsViewOf(detail, files);
   const [adding, setAdding] = useState(false);
   const checkAll = checkAllViewOf(task.state, detail.findings);
-  const fixable = task.state === "impl_review_checking";
-  const fixIds = fixable ? checkedFixIdsOf(task.state, detail.findings) : [];
+  const fixButton = fixButtonOf(task.state);
+  const fixIds = fixButton ? checkedFixIdsOf(task.state, detail.findings) : [];
   const progress = fixProgressLabelOf(task);
   const standaloneUnanswered = unansweredLabelOf(view.standalone);
 
@@ -80,7 +81,7 @@ export function TaskReviews({ nav, detail }: { nav: TaskNav; detail: TaskDetail 
       {(task.state === "impl_review_fixing" || reviewingSideOf(task.state) !== null) && <StepProgressBar task={task} className="task-steps-bar" />}
       <Collapse open={fold.open} indent>
         {adding && <AddFindingForm projectId={projectId} number={task.number} state={task.state} onDone={() => setAdding(false)} />}
-        {(checkAll || fixable) && (
+        {(checkAll || fixButton) && (
           <div className="task-review-fix-bar">
             {checkAll ? (
               <button type="button" className="btn" data-size="xs" onClick={() => void checkAllFindings(projectId, task.number, !checkAll.allChecked)}>
@@ -89,7 +90,7 @@ export function TaskReviews({ nav, detail }: { nav: TaskNav; detail: TaskDetail 
             ) : (
               <span className="muted small">未対応の指摘はありません</span>
             )}
-            {fixable && <TaskReviewFixButton projectId={projectId} detail={detail} selectedIds={fixIds} />}
+            {fixButton && <TaskReviewFixButton projectId={projectId} detail={detail} button={fixButton} selectedIds={fixIds} />}
           </div>
         )}
         {progress && <p className="task-detail-note muted small">{progress}</p>}

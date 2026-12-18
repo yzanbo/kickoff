@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { TaskState } from "@shared/chat/chatTask";
-import { promptButtonLabel, promptKindOf, renderTaskPrompt, type TaskPromptKind } from "@shared/tasks/prompts";
+import { renderTaskPrompt, type TaskPromptKind } from "@shared/tasks/prompts";
+import { canStopAfterSteps, isSpecPromptKind, withStepStop, type StartButton } from "@shared/tasks/startButtons";
 import type { TaskDetail } from "@shared/tasks/types";
 import { useAction } from "@/foundation/ui/hooks/useAction";
 import { useWorktrees } from "@/foundation/ui/workplace/worktreesStore";
@@ -14,12 +15,12 @@ import { useTaskChatAiOptions } from "./useTaskChatAiOptions";
 import {
   branchAskProviderOf,
   placeChoiceOf,
+  placeKindOf,
   placeOf,
   startButtonLabel,
   startChatsOf,
   startPlanOf,
   startTaskWorktreeOf,
-  startTitleOf,
   targetOf,
   type StartPlace,
   type StartTarget,
@@ -27,27 +28,28 @@ import {
 import { useBranchSuggest } from "./useBranchSuggest";
 
 /**
- * 1 件の画面のボタン（調べる・実行する・続ける・レビューを頼む）のポップオーバーの状態と、始める操作。頼むボタンのない状態（実装後レビュー確認・完了・取消など）は kind が null（ボタンを出さない）。
- * 選んだもの（頼む先・作業場所・ブランチ・頼む文）は、選ぶまでは計算した既定にし、ポップオーバーを閉じても覚える（開き直せば続きから。始めたら既定に戻す）。
- * 頼む先を選び直したら、作業場所はそのチャットの既定に戻す。頼む文は頼み方の種類ごとで、状態が変わったら新しいテンプレートの文に戻す
+ * 1 件の画面の頼むボタン 1 つ（button）のポップオーバーの状態と、始める操作。state は並べる側が描いている状態（始めている間は始めたときの状態。freeze で止める）。
+ * 選んだもの（頼む先・作業場所・ブランチ・頼む文・ステップを書いたら止まる）は、選ぶまでは計算した既定にし、ポップオーバーを閉じても覚える
+ * （開き直せば続きから。始めたら既定に戻す）。頼む先を選び直したら、作業場所はそのチャットの既定に戻す。頼む文は頼み方の種類ごとで、
+ * ボタンの頼み方が変わったら新しいテンプレートの文に戻す
  */
-export function useTaskStart(projectId: number, detail: TaskDetail) {
+export function useTaskStart(projectId: number, detail: TaskDetail, button: StartButton, state: TaskState, freeze: (state: TaskState | null) => void) {
   const { task } = detail;
-  // 始めている間は、始めたときの状態と選びで描く（実装中・実装後レビュー中へ移した・チャットをワークツリーへ移した知らせで「続ける」「いまのまま」に変わり、
-  // 閉じる前に中身が入れ替わらないように）
-  const [startingState, setStartingState] = useState<TaskState | null>(null);
-  const state = startingState ?? task.state;
-  const kind = promptKindOf(state);
-  const label = promptButtonLabel(state);
+  const { kind } = button;
   const prompts = useTaskPrompts(projectId);
   const worktrees = useWorktrees(projectId);
   const [picked, setPicked] = useState<{ target: StartTarget | null; place: StartPlace | null }>({ target: null, place: null });
   const common = useIsCommonProject(projectId);
   const providers = useProviders({ active: true });
   const [edited, setEdited] = useState<{ kind: TaskPromptKind; text: string } | null>(null);
+  const [stop, setStop] = useState(false);
   const action = useAction<"start">();
 
+  // 実装後レビューは、実装した作業場所のチャット（子・孫も）だけに頼める。ほかは直につないだチャットと新しいチャット
   const isReview = kind === "review";
+  // 仕様側は .md だけを読み書きするので、作業場所を選ばず、新しいチャットは本体で、作業中のチャットの確かめもしない
+  const isSpec = isSpecPromptKind(kind);
+  const canStop = canStopAfterSteps(button);
   const chats = isReview ? [] : startChatsOf(detail.chats);
   const reviewCandidates = isReview ? reviewChatCandidatesOf(detail.chats, task.number, detail.impl_workplace, worktrees) : [];
   const reviewWorkplace = isReview ? reviewNewChatWorkplaceOf(detail.impl_workplace, worktrees) : null;
@@ -62,9 +64,10 @@ export function useTaskStart(projectId: number, detail: TaskDetail) {
   const ai = useTaskChatAiOptions({ projectId, chat });
   // Git の作業場所があるか（ワークツリーの一覧が空なら、Git のないプロジェクトか共通）
   const hasGitWorkplace = (worktrees?.length ?? 0) > 0;
-  // 指摘修正を新しいチャットで頼むときは、レビュー済みまたは実行したワークツリーで動かす
-  const taskWorktree = kind === null || isReview ? null : startTaskWorktreeOf(kind, detail.reviews, detail.chats, worktrees);
-  const placeChoice = kind === null ? null : placeChoiceOf(kind, hasGitWorkplace, chat, chat ? workplaceMoveBlock(chat) : null, taskWorktree);
+  // 実装後レビュー修正中の［続ける］は、直しを始めたときと同じく、レビューした（なければ実行した）ワークツリーで新しいチャットを動かす
+  const placeKind = placeKindOf(state, kind);
+  const taskWorktree = isReview || isSpec ? null : startTaskWorktreeOf(placeKind, detail.reviews, detail.chats, worktrees);
+  const placeChoice = isSpec ? null : placeChoiceOf(placeKind, hasGitWorkplace, chat, chat ? workplaceMoveBlock(chat) : null, taskWorktree);
   const place = placeOf(picked.place, placeChoice);
   // ワークツリーが使っているブランチ（既定の名前と AI の案は、これと重ならない名前にする）
   const usedBranches = worktrees?.map((w) => w.branch) ?? [];
@@ -79,27 +82,26 @@ export function useTaskStart(projectId: number, detail: TaskDetail) {
     common,
   });
 
-  const template = kind === null ? undefined : prompts.data?.find((p) => p.kind === kind)?.text;
+  const template = prompts.data?.find((p) => p.kind === kind)?.text;
   const text = edited !== null && edited.kind === kind ? edited.text : template === undefined ? "" : renderTaskPrompt(template, task);
 
-  const plan =
-    kind === null
+  const plan = isReview
+    ? !reviewWorkplace?.canStart || text.trim() === ""
       ? null
-      : isReview
-        ? !reviewWorkplace?.canStart || text.trim() === ""
+      : target === "new"
+        ? { kind: "new_chat" as const, text: text.trim(), branch: null, worktreePath: reviewWorkplace.worktreePath }
+        : chat === null
           ? null
-          : target === "new"
-            ? { kind: "new_chat" as const, text: text.trim(), branch: null, worktreePath: reviewWorkplace.worktreePath }
-            : chat === null
-              ? null
-              : { kind: "existing" as const, chatId: chat.id, text: text.trim(), branch: null }
-        : startPlanOf(target, place, branch.branch, text, placeChoice);
+          : { kind: "existing" as const, chatId: chat.id, text: text.trim(), branch: null }
+    : startPlanOf(target, place, branch.branch, text, placeChoice);
 
   /** 始める（始めたら選んだものを既定に戻して done を呼ぶ。確かめでやめたら何もしない。失敗は error に出し、開いたまま直せるようにする） */
   const start = (done: () => void) => {
     if (plan === null || action.busy !== null) return;
-    setStartingState(task.state);
+    freeze(state);
     setPicked({ target, place });
+    // 止まる文は頼む文の欄には入れず、送るときに最後に足す（欄で直した文はそのまま覚えておくため）
+    const body = withStepStop(plan.text, canStop && stop);
     void action
       .run("start", async () => {
         const started =
@@ -107,29 +109,28 @@ export function useTaskStart(projectId: number, detail: TaskDetail) {
             ? await startInNewChat(
                 projectId,
                 task,
-                plan.text,
+                kind,
+                body,
                 { branch: plan.branch, worktreePath: plan.worktreePath },
                 { hasGitWorkplace, initialBranch: branch.branch },
-                { ...(isReview ? { checkBusy: false } : {}), provider: ai.provider, options: ai.optionsPatch },
+                { ...(isReview || isSpec ? { checkBusy: false } : {}), provider: ai.provider, options: ai.optionsPatch },
               )
-            : chat !== null && (await startInChat(projectId, task, chat, plan.text, plan.branch, { options: ai.optionsPatch }));
+            : chat !== null && (await startInChat(projectId, task, button, chat, body, plan.branch, { options: ai.optionsPatch }));
         if (!started) return;
         setPicked({ target: null, place: null });
         ai.reset();
         branch.reset();
         setEdited(null);
+        setStop(false);
         done();
       })
-      .then(() => setStartingState(null));
+      .then(() => freeze(null));
   };
 
   return {
     projectId,
     common,
     kind,
-    /** ボタンの名前とポップオーバーの見出し（kind が null なら使わない） */
-    label: label ?? "",
-    title: startTitleOf(state, label ?? ""),
     chats,
     reviewCandidates,
     reviewWorkplace,
@@ -145,8 +146,11 @@ export function useTaskStart(projectId: number, detail: TaskDetail) {
     place,
     branch,
     text,
+    /** 「ステップを書いたら止まる」のチェックを出すか（移す先がステップ作成のボタンだけ）と、いまの選び */
+    canStop,
+    stop,
     /** 頼み方をまだ読んでいる（頼む文の欄に、読んでいることを出す） */
-    loadingPrompt: kind !== null && template === undefined && prompts.error === undefined,
+    loadingPrompt: template === undefined && prompts.error === undefined,
     promptsError: prompts.error,
     canStart: plan !== null && action.busy === null,
     starting: action.busy !== null,
@@ -154,9 +158,8 @@ export function useTaskStart(projectId: number, detail: TaskDetail) {
     submitLabel: startButtonLabel(busy),
     pickTarget: (next: StartTarget) => setPicked({ target: next, place: null }),
     pickPlace: (next: StartPlace) => setPicked((p) => ({ ...p, place: next })),
-    setText: (next: string) => {
-      if (kind !== null) setEdited({ kind, text: next });
-    },
+    setText: (next: string) => setEdited({ kind, text: next }),
+    setStop,
     /** 閉じたとき（前の失敗の文を消す。選んだものは覚えておく） */
     closed: () => action.reset(),
     start,

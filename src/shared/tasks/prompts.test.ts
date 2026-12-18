@@ -1,37 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { TASK_STATES } from "@shared/chat/chatTask";
-import { DEFAULT_TASK_PROMPTS, isTaskPromptKind, promptButtonLabel, promptKindOf, renderTaskPrompt, TASK_PROMPT_KINDS, TASK_PROMPT_PLACEHOLDERS, taskPromptsOf } from "./prompts";
+import type { TaskState } from "@shared/chat/chatTask";
+import { DEFAULT_TASK_PROMPTS, isTaskPromptKind, renderTaskPrompt, TASK_PROMPT_KIND_LABELS, TASK_PROMPT_KINDS, TASK_PROMPT_PLACEHOLDERS, taskPromptsOf, type TaskPromptKind } from "./prompts";
 
-test("状態のボタンの頼み方: 仕様作成は調べる・実装待ちは実行する・実装中は続ける・実装後レビュー待ちと実装後レビュー中と実装後レビュー修正済みはレビュー。ボタンのない状態は頼まない", () => {
-  const kinds = TASK_STATES.flatMap((s) => {
-    const kind = promptKindOf(s);
-    return kind === null ? [] : [`${s}:${kind}`];
-  });
-  assert.deepEqual(kinds, [
-    "spec_writing:research",
-    "impl_waiting:execute",
-    "implementing:continue",
-    "impl_review_waiting:review",
-    "impl_reviewing:review",
-    "impl_review_fixing:review_fix",
-    "impl_review_fixed:review",
-  ]);
-  // 実装後レビュー中・実装後レビュー修正中のボタンは「続ける」
-  const labels = TASK_STATES.flatMap((s) => {
-    const label = promptButtonLabel(s);
-    return label === null ? [] : [`${s}:${label}`];
-  });
-  assert.deepEqual(labels, [
-    "spec_writing:調べる",
-    "impl_waiting:実行する",
-    "implementing:続ける",
-    "impl_review_waiting:レビューを頼む",
-    "impl_reviewing:続ける",
-    "impl_review_fixing:続ける",
-    "impl_review_fixed:レビューを頼む",
-  ]);
-  assert.equal(isTaskPromptKind("execute"), true);
+test("頼み方の種類は 6 つ（調べるはない）。名前は ⚙ の欄とボタンの名前", () => {
+  assert.deepEqual(
+    TASK_PROMPT_KINDS.map((k) => TASK_PROMPT_KIND_LABELS[k]),
+    ["仕様レビュー開始", "仕様修正開始", "実行する", "続ける", "実装後レビューを頼む", "実装後レビュー指摘を直す"],
+  );
+  assert.equal(isTaskPromptKind("spec_review"), true);
+  assert.equal(isTaskPromptKind("research"), false);
   assert.equal(isTaskPromptKind("done"), false);
 });
 
@@ -50,26 +28,44 @@ test("⚙ の欄に並べる差し込みの説明は、どれも送るときに�
   for (const { key } of TASK_PROMPT_PLACEHOLDERS) assert.ok(!renderTaskPrompt(`a${key}b`, task).includes(key), key);
 });
 
-test("既定の文はどれも差し込みを使い、入れ替えると {…} が残らない", () => {
+test("既定の文はどれもタスクの場所を示して差し込みを使い、入れ替えると {…} が残らない。途中まで済んでいれば続きからと書く", () => {
   for (const kind of TASK_PROMPT_KINDS) {
     const text = renderTaskPrompt(DEFAULT_TASK_PROMPTS[kind], { number: 7, name: "名前", folder: "0007_名前" });
     assert.match(text, /^ノートフォルダの「タスク\/0007_名前」にあるタスク 0007「名前」/, kind);
     assert.ok(!/[{}]/.test(text), kind);
+    assert.ok(text.includes("途中まで済んでいれば"), kind);
   }
 });
 
-test("保存した文に既定を重ねる（変えたものは custom。並びは調べる・実行する・続ける・レビューを頼む）", () => {
+test("既定の文は、終えたときに移す状態を id で書く（AI が edit_task の state に渡す値）", () => {
+  const ends: [TaskPromptKind, TaskState][] = [
+    ["spec_review", "spec_review_checking"],
+    ["spec_fix", "spec_review_fixed"],
+    ["execute", "impl_review_waiting"],
+    ["review", "impl_review_checking"],
+    ["review_fix", "impl_review_fixed"],
+  ];
+  for (const [kind, state] of ends) assert.ok(DEFAULT_TASK_PROMPTS[kind].includes(`（${state}）`), kind);
+  // 続けるは、実装中と実装後レビュー修正中のどちらの［続ける］でも送るので、両方の終わり方を書く
+  assert.ok(DEFAULT_TASK_PROMPTS.continue.includes("（impl_review_waiting）") && DEFAULT_TASK_PROMPTS.continue.includes("（impl_review_fixed）"));
+  // ステップを書く頼み方は、書けたら作業の状態へ移す
+  assert.ok(DEFAULT_TASK_PROMPTS.execute.includes("（implementing）"));
+  assert.ok(DEFAULT_TASK_PROMPTS.review_fix.includes("（impl_review_fixing）"));
+});
+
+test("保存した文に既定を重ねる（変えたものは custom。並びは頼み方の種類の順）", () => {
   const prompts = taskPromptsOf(new Map([["execute", "実行して {番号}"]]));
   assert.deepEqual(
     prompts.map((p) => [p.kind, p.custom]),
     [
-      ["research", false],
+      ["spec_review", false],
+      ["spec_fix", false],
       ["execute", true],
       ["continue", false],
       ["review", false],
       ["review_fix", false],
     ],
   );
-  assert.equal(prompts[1]?.text, "実行して {番号}");
-  assert.equal(prompts[0]?.text, DEFAULT_TASK_PROMPTS.research);
+  assert.equal(prompts[2]?.text, "実行して {番号}");
+  assert.equal(prompts[0]?.text, DEFAULT_TASK_PROMPTS.spec_review);
 });

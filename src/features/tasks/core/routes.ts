@@ -97,7 +97,6 @@ export function taskRoutes(d: {
           await edits.setState(projectId, number, body.state, "user", {
             via: body.via,
             reason: body.cancel_reason,
-            fixFindingIds: body.fix_finding_ids,
             implWorkplace: body.impl_workplace,
           });
         } else {

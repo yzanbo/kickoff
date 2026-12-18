@@ -1,5 +1,6 @@
 import "./TaskStartFrame.css";
 import type { KeyboardEvent, ReactNode } from "react";
+import { STEP_STOP_TEXT } from "@shared/tasks/startButtons";
 import { KeyHint, matchKeyOf, useCommandKeyProps } from "@/foundation/ui/commands";
 import { consumeKey } from "@/foundation/ui/lib/keys";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
@@ -7,7 +8,7 @@ import { Field } from "@/foundation/ui/kit/Field";
 import { tasksKeys } from "@/features/tasks/ui/keys";
 
 /**
- * タスクを始めるポップオーバー（「実行する」など・「レビュー指摘を直す」）の中身の組み立て。
+ * タスクを始めるポップオーバー（見出しの横の頼むボタン・「レビュー指摘」の欄の直すボタン）の中身の組み立て。
  * 中身だけをスクロールし、失敗の文と始めるボタンは下に固定する（AI の欄やブランチ名の提案を開いて長くなっても、ボタンをいつも見せる）。
  * 失敗の文はボタンのすぐ上に置く（スクロールの中に置くと、見えない所に出て、押しても始まらない理由が分からないことがあるため）
  */
@@ -78,5 +79,21 @@ export function TaskPromptField({
     <Field label="頼む文">
       <textarea rows={rows} autoFocus value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} onKeyDown={onKeyDown} />
     </Field>
+  );
+}
+
+/**
+ * 「ステップを書いたら止まる」のチェック（移す先がステップ作成のボタンだけに出す。既定はオフ）。オンなら送るときに頼む文の最後に止まる文を足すので、
+ * 足す文をチェックの下に小さく見せる（頼む文の欄には入れない）
+ */
+export function StepStopField({ checked, onChange }: { checked: boolean; onChange: (next: boolean) => void }) {
+  return (
+    <div className="task-start-stop">
+      <label className="check">
+        <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+        <span>ステップを書いたら止まる</span>
+      </label>
+      <p className="task-start-stop-text muted small">足す文: {STEP_STOP_TEXT}</p>
+    </div>
   );
 }

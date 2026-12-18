@@ -4,11 +4,14 @@ import { Notice } from "@/foundation/ui/kit/Notice";
 import { ChatLabel, ChatStateMark, useChatStates } from "@/features/chat/ui";
 import { BranchNameField } from "./BranchNameField";
 import { TaskChatAiField } from "./TaskChatAiField";
-import { TaskPromptField, TaskStartCard, TaskStartFrame } from "./TaskStartFrame";
-import { taskWorktreeLabel } from "./taskStartModel";
+import { StepStopField, TaskPromptField, TaskStartCard, TaskStartFrame } from "./TaskStartFrame";
+import { chatStateTextOf, taskWorktreeLabel } from "./taskStartModel";
 import type { TaskStartState } from "./useTaskStart";
 
-/** どのチャットで: レビュー時は直結＋直結由来の親子チャット（実装場所一致のみ選択可。選べない理由・作業場所は行に添える）、ほかは直結チャット */
+/**
+ * どのチャットで: 実装後レビューは直結＋直結由来の親子チャット（実装場所一致のみ選択可。選べない理由・作業場所は行に添える）、ほか（仕様側も）は直結チャット。
+ * 行の状態の文は、自動の再開待ちなら「自動の再開待ち」
+ */
 function TargetField({ s }: { s: TaskStartState }) {
   const { stateOf } = useChatStates();
   if (s.kind === "review") {
@@ -39,7 +42,7 @@ function TargetField({ s }: { s: TaskStartState }) {
               </span>
               <span className="muted small">
                 {i === 0 && "いちばん最近 · "}
-                {STATE_LOOKS[stateOf(item.chat)].label}
+                {chatStateTextOf(item.chat, STATE_LOOKS[stateOf(item.chat)].label)}
                 {` · ${item.workplaceLabel}`}
               </span>
               {item.disabledReason && <span className="task-start-disabled-reason small">{item.disabledReason}</span>}
@@ -77,7 +80,7 @@ function TargetField({ s }: { s: TaskStartState }) {
             </span>
             <span className="muted small">
               {i === 0 && "いちばん最近 · "}
-              {STATE_LOOKS[stateOf(chat)].label}
+              {chatStateTextOf(chat, STATE_LOOKS[stateOf(chat)].label)}
             </span>
           </span>
         </label>
@@ -92,7 +95,7 @@ function TargetField({ s }: { s: TaskStartState }) {
 
 /**
  * ［作業場所］の枠（「実行する」で Git の作業場所があるとき: 新しいワークツリー・いまのまま。
- * 指摘修正を新しいチャットで頼み、実行・レビュー済みワークツリーがあるとき: そのワークツリー・本体）。選ぶものがなければ枠ごと出さない
+ * 実装後レビュー修正中の［続ける］を新しいチャットで頼み、実行・レビュー済みワークツリーがあるとき: そのワークツリー・本体）。選ぶものがなければ枠ごと出さない
  */
 function PlaceCard({ s }: { s: TaskStartState }) {
   const choice = s.placeChoice;
@@ -139,7 +142,7 @@ function PlaceCard({ s }: { s: TaskStartState }) {
 }
 
 /**
- * ポップオーバーの中身: ［どのチャットで］の枠（頼む先のチャット・頼むチャットの AI・頼む文）→［作業場所］の枠 → 下に固定した始めるボタン。
+ * ポップオーバーの中身: ［どのチャットで］の枠（頼む先のチャット・頼むチャットの AI・頼む文・ステップを書いたら止まる）→［作業場所］の枠 → 下に固定した始めるボタン。
  * 頼む文は選んだチャットに送るので同じ枠に入れ、作業場所は選んだチャットで選択肢が変わるのでその下に置く（上から順に決まり、下で選んでも上の選びが変わらない）。
  * ブランチの欄は Enter で始める（フォームを送る）
  */
@@ -151,6 +154,7 @@ export function TaskStartForm({ s, onStarted }: { s: TaskStartState; onStarted: 
         <TargetField s={s} />
         <TaskChatAiField ai={s.ai} disabled={s.noPickableTarget} />
         <TaskPromptField rows={7} value={s.text} placeholder={s.loadingPrompt ? "頼み方を読んでいます…" : undefined} onChange={s.setText} onSubmit={submit} />
+        {s.canStop && <StepStopField checked={s.stop} onChange={s.setStop} />}
       </TaskStartCard>
       <PlaceCard s={s} />
     </TaskStartFrame>

@@ -77,7 +77,7 @@ export const OTHER_PROJECT_LINK =
 export function chatLinkText(d: TaskToolDeps, self: Chat, project: Project, task: TaskRow): string {
   if (self.project_id !== project.id) return `- このチャット: ${OTHER_PROJECT_LINK}`;
   const now = d.chats.linkOf(self);
-  if (!now) return "- このチャット: どのタスクにもつながっていません。このタスクの作業（調べる・実行する・続ける）をするなら、link_chat でつないでください（読むだけではつながりません）。";
+  if (!now) return "- このチャット: どのタスクにもつながっていません。このタスクの作業（仕様レビュー・実行する・続けるなど）をするなら、link_chat でつないでください（読むだけではつながりません）。";
   if (now.task.id === task.id) return `- このチャット: このタスクにつながっています（${now.link === "direct" ? "直につないだ" : now.link === "inherited" ? "親のチャットから引き継いだ" : "タスクのフォルダの中のファイルのチャット"}）。`;
   return `- このチャット: ${taskRef(now.task)}につながっています。このタスクの作業をするなら、つなぎ替えるか利用者に聞き、つなぎ替えるなら propose_task の relink_chat で確かめを出してください。`;
 }

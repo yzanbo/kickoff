@@ -11,7 +11,7 @@
 - `detail/TaskChatAiField.tsx`・`useTaskChatAiOptions.ts`・`taskChatAiModel.ts`・`DetailsToggle.tsx`: 頼むチャットの AI
 - `detail/TaskSteps.tsx`・`StepTextEditor.tsx`: ステップのリスト（いまのリストだけ開く・完了条件は `goal`。`useTaskSteps`・`stepDrafts.ts`・`taskStepsModel.ts`・`taskFoldKeys.ts`）
 - `detail/TaskReviews.tsx`・`TaskReviewRound.tsx`・`ReviewViewpoints.tsx`・`TaskFindingRow.tsx`・`TaskReviewFixButton.tsx`: レビューごと（部分・観点・指摘・☑・答え）・直す（`useTaskReviewFix.ts`・`taskReviewsModel.ts`）
-- `detail/TaskGitHubLinks.tsx`・`settings/`: GitHub 紐づけ（行 `TaskGitHubLinkRow.tsx`・`taskGitHubModel.ts`）・⚙「タスク」節（接頭辞＋ 5 種の頼み方。共通は接頭辞非表示）。`chatTaskSource.ts`・`noteTasks.ts`: 連携
+- `detail/TaskGitHubLinks.tsx`・`settings/`: GitHub 紐づけ（行 `TaskGitHubLinkRow.tsx`・`taskGitHubModel.ts`）・⚙「タスク」節（接頭辞＋ 6 種の頼み方。共通は接頭辞非表示）。`chatTaskSource.ts`・`noteTasks.ts`: 連携
 
 ## 決まり
 - 開いた番号はツールパネルと別ウィンドウで別保存。欄はファイル・GitHub・参考資料・チャット・ステップ・レビュー指摘・記録の順。
@@ -19,8 +19,8 @@
 - ツールパネル表示中の同一プロジェクトでチャット切替時は別タスク詳細へ自動切替（ステップ書きかけは 3 択確認）。
 - ノートは資料ウィンドウへ（`openNoteFrom`）。「チャット」の「＋」は `openTaskChat`（送信で直結・状態不変）、🔗 は `ChatLinkButton`。
 - 確かめカードは 3 か所共通。完了は確認、取消の理由は省ける、完了・取消はアーカイブとワークツリー削除を添える。
-- 参考資料はドロップ可。GitHub 紐づけの状態は `github-states`（欄を開いた・戻った・紐づけ変更で聞き直す）。連携先と同じでいま聞けたものは `githubItem`、他は `LinkOpener`。一覧行は状態小見出しへドロップ遷移する（AI の番へ・レビュー中からは不可）。
-- レビュー候補は直結＋直結由来 `inherited` 子孫（アーカイブ・別タスク・`file` と子孫除外）で、実装場所が同じものだけ選べる（違えば理由）。初期は選べる `byActive` 最上位（なければ新規）。本体実装の新規は `checkBusyWorkplace` を出さない。
-- 頼むポップオーバー（指摘修正も）はチャット枠（候補・AI・頼む文。Enter で開始）→作業場所枠（なければ省く）→下固定ボタン。
+- 参考資料はドロップ可。GitHub 紐づけの状態は `github-states`（欄を開く・戻る・紐づけ変更で聞き直す）。連携先と同じでいま聞けたものは `githubItem`、他は `LinkOpener`。一覧行は状態小見出しへ落として移す（AI の番へ・レビュー中からは不可）。
+- 頼む先: 実装後レビューは直結＋直結由来 `inherited` 子孫（アーカイブ・別タスク・`file` と子孫除外）で実装場所が同じもの（違えば理由）、仕様側は直結だけ。初期は `byActive` 最上位（なければ新規）。どちらも作業場所を選ばず `checkBusyWorkplace` なし。
+- ポップオーバー（直すボタンも）はチャット枠（候補・AI・頼む文。Enter で開始）→作業場所枠（なければ省く）→下固定ボタン。止まるチェックは `canStopAfterSteps`。
 - `TaskChatAiField` は権限モード除外、ファストモードは `providerCan`＋対応モデル統一で、`toTaskChatOptionsPatch` は `effectiveFastMode` を必ず送る。開閉・変えた値は開始まで残す。
-- ブランチ左端選択は今回限り、［∨］で 1 回設定・プロジェクト既定を変え、待機中の入力や設定変更時は古い応答を破棄する。［∨］のモデル・深さは選んだ AI の間だけ（`keptCustomPick`）、指示の欄は変換中の Enter で提案しない。
+- ブランチ左端選択は今回限り。［∨］で 1 回設定・プロジェクト既定を変え、入力・設定が変われば古い応答を捨てる。［∨］のモデル・深さは選んだ AI の間だけ（`keptCustomPick`）、指示の欄は変換中の Enter で提案しない。

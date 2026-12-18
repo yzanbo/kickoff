@@ -103,14 +103,15 @@ export const taskContract = {
   /** チャットを外す（直につないだ・引き継いだもの。フォルダの中のファイルのチャットと、このタスクにつながっていないチャットは 409） */
   "DELETE /api/projects/:projectId/tasks/:number/chats/:chatId": route<never, TaskDetail>(),
   /**
-   * 新しいチャットで頼む（1 件の画面のボタン。頼むボタンのない状態（実装後レビュー確認・完了・取消など）は 409。チャットを作って最初の作業の前に直につなぎ、待ちなら中へ移す。
+   * 新しいチャットで頼む（1 件の画面の頼むボタン。kind のボタンがいまの状態になければ 409、直すボタンで直す範囲の ☑ が 0 件でも 409。
+   * チャットを作って最初の作業の前に直につなぎ、ボタンの移す先へ移す（送信待ちに入れたときも。直すボタンはチャットを作る前に移し、作れなければ戻す）。
    * new_worktree_branch があれば本体のいまのコミットからワークツリーを作り、worktree_path があればいまあるそのワークツリーで動かす
    * （このプロジェクトのワークツリーでなければ 400 / 404。共通は 409。両方は 400）
    */
   "POST /api/projects/:projectId/tasks/:number/new-chat": route<NewTaskChatBody, NewTaskChatResult>({ status: 201 }),
-  /** 実装後レビュー確認から既存チャットでレビュー指摘の修正を始める（状態・対象変更・送信・失敗時ロールバックをコアで一貫処理する） */
+  /** 確認の状態から、いまあるチャットで直すボタンの修正を始める（kind が直すボタンでなければ 409・☑ が 0 件でも 409。移してから送り、送れなければ戻す） */
   "POST /api/projects/:projectId/tasks/:number/fix-chat": route<FixTaskChatBody, FixTaskChatResult>(),
-  /** 既存チャットへレビュー依頼を送る（投入時・送信直前照合と待機中の実装後レビュー待ち保持を一貫処理する） */
+  /** いまあるチャットへ実装後レビューを頼む（照らし合わせてから実装後レビュー中へ移し、ゲートを付けて送る。送れなければ戻す。回は送るときに始まる） */
   "POST /api/projects/:projectId/tasks/:number/review-chat": route<ReviewTaskChatBody, ReviewTaskChatResult>(),
   /**
    * 新しいワークツリーのブランチの名前の案を AI に 1 回だけ聞く（「タスクを実行する」の［AI に考えてもらう］／［この設定で提案］）。
@@ -121,7 +122,7 @@ export const taskContract = {
   "GET /api/projects/:projectId/task-branch-settings": route<never, TaskBranchSettings>(),
   /** プロジェクトのタスク用ブランチ名接頭辞の固定設定を保存し、知らせ task_branch_settings を出す（共通プロジェクトは 409） */
   "PUT /api/projects/:projectId/task-branch-settings": route<TaskBranchSettings, TaskBranchSettings>(),
-  /** タスクの頼み方（調べる・実行する・続ける・レビューを頼む。変えていないものは既定の文） */
+  /** タスクの頼み方（仕様レビュー開始・仕様修正開始・実行する・続ける・実装後レビューを頼む・実装後レビュー指摘を直す。変えていないものは既定の文） */
   "GET /api/projects/:projectId/task-prompts": route<never, TaskPrompt[]>(),
   /** 頼み方を変える（text が null・空なら既定に戻す。知らない種類・長すぎる文は 400）。変えたあとの全部の種類を返し、知らせ task_prompts を出す */
   "PUT /api/projects/:projectId/task-prompts/:kind": route<TaskPromptBody, TaskPrompt[]>(),

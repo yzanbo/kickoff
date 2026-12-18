@@ -7,6 +7,7 @@ import type { TaskState } from "@shared/chat/chatTask";
 import type { EffortLevel, ProviderId } from "@shared/settings/types";
 import type { TaskBranchPrefixChoice } from "./branches";
 import type { TaskGitHubLink, TaskGitHubLinkKind } from "./githubLinks";
+import type { TaskPromptKind } from "./prompts";
 import type { FindingStatus, ReviewSide, TaskReview, TaskReviewFinding, TaskReviewViewpoint } from "./reviews";
 import type { TaskStepList } from "./steps";
 import type { ImplWorkplaceResolution, TaskWorkplace } from "./workplace";
@@ -335,7 +336,7 @@ export type NewTaskBody = { name: string; from_candidate?: never } | { from_cand
 export const TASK_MOVE_VIAS = ["menu", "drag", "notice", "undo", "start"] as const;
 export type TaskMoveVia = (typeof TASK_MOVE_VIAS)[number];
 
-/** タスクを変える（書いた項目だけ。state はどの状態へも移せ、移し方 via が要る。取消には cancel_reason（省ける）、実装後レビュー修正中へ移すときは直す指摘を fix_finding_ids で選べる） */
+/** タスクを変える（書いた項目だけ。state はどの状態へも移せ、移し方 via が要る。取消には cancel_reason（省ける）） */
 export interface TaskPatch {
   state?: TaskState;
   /** 状態を移す道（state を書くときは要る。省けば 400。state がなければ読まない） */
@@ -344,9 +345,7 @@ export interface TaskPatch {
   name?: string;
   /** 完了・取消にしたあと、つないだチャットもアーカイブする（作業中のものは除く。ほかの移り方では何もしない） */
   archive_chats?: boolean;
-  /** 実装後レビュー修正中へ移すときに直す未対応の指摘の ID（1 件以上。☑ を足し、ほかの指摘の ☑ は外さない。省けば入るときの ☑ の決まりに従う） */
-  fix_finding_ids?: number[];
-  /** 実行・続ける・指摘修正開始時に記録する、実装した作業場所 */
+  /** 頼んだチャットの作業場所（実行する・続けるで頼んだとき。実装の作業場所として記録する） */
   impl_workplace?: TaskWorkplace;
 }
 
@@ -382,15 +381,15 @@ export interface LinkChatBody {
 }
 
 /**
- * 新しいチャットで頼む（1 件の画面のボタン。new_worktree_branch があれば、本体のいまのコミットからそのブランチのワークツリーを作り、そこで動かす。
+ * 新しいチャットで頼む（1 件の画面の頼むボタン。new_worktree_branch があれば、本体のいまのコミットからそのブランチのワークツリーを作り、そこで動かす。
  * worktree_path があれば、いまあるそのワークツリーで動かす（レビューを実行したワークツリーで。どちらもなければ本体）
  */
 export interface NewTaskChatBody {
   text: string;
+  /** 押したボタンの頼み方（いまの状態にそのボタンがなければ断る。移す先はボタンで決まる） */
+  kind: TaskPromptKind;
   new_worktree_branch?: string;
   worktree_path?: string;
-  /** 実装後レビュー確認からレビュー指摘の修正を始めるときに選んだ未対応の指摘の ID（1 件以上） */
-  fix_finding_ids?: number[];
   /** 新しいチャットの AI（省略時はプロジェクトの既定） */
   provider?: ProviderId;
   /** 新しいチャットへ渡す設定（モデル・推論の深さ・ファストモード。権限モードは含めない） */
@@ -419,11 +418,12 @@ export interface TaskBranchNameResult {
   suffix: string;
 }
 
-/** 実装後レビュー確認から既存チャットでレビュー指摘の修正を始める入力 */
+/** 確認の状態から、いまあるチャットで直すボタンの修正を始める入力（直すのは直す範囲の ☑ の付いた指摘） */
 export interface FixTaskChatBody {
   chat_id: number;
   text: string;
-  fix_finding_ids: number[];
+  /** 押した直すボタンの頼み方（いまの状態の直すボタンでなければ断る） */
+  kind: TaskPromptKind;
   /** 頼むチャットへ反映する設定（モデル・推論の深さ・ファストモード。権限モードは含めない） */
   options?: TaskChatOptionsPatch;
 }
@@ -431,7 +431,7 @@ export interface FixTaskChatBody {
 /** タスク詳細の各入口で選べるチャット設定（権限モードは含めない） */
 export type TaskChatOptionsPatch = Pick<ChatOptionsPatch, "model" | "effort" | "fast_mode">;
 
-/** 既存チャットでレビュー指摘の修正を始めた結果 */
+/** いまあるチャットで直すボタンの修正を始めた結果 */
 export interface FixTaskChatResult {
   result: TellResult["result"];
   chat: Chat;

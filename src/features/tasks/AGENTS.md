@@ -25,7 +25,7 @@
 
 - 作成時に .md を置けなければフォルダごとゴミ箱へ。改名・印外しは `moveTaskFolder` を `selfMoves` で。
 - 削除タスクは一覧のみ除外（開いた 1 件は 404 にしない）。
-- 実装場所（`tasks` v23 `impl_workplace_kind`/`impl_worktree_path`・組は CHECK・`.kickoff-task.json`）は開始・修正開始（失敗時復元）・同プロ `edit_task` で記録し、未記録は `inferLegacyImplWorkplace` で補完、WT は `listWorktrees`（`prunable`/`folder_missing`）で検証。本体移動は `repoMoves.ts` がレビュー分も付け替え、控えの組ずれは未記録で読む。
-- 既存チャットのレビューは `review-chat` と `ChatQueueGate`（`reviewGate.ts`）が判定し、`trustHold` 含め `startTurn` 開始時に「実装後レビュー中」へ移して回を始める。送信待ち先頭不一致は保留し、状態・チャット変更と `onWorktreeRemoved`（tasks を知らせる）で再照合・再開。新しいチャットのレビューは `newChat` が作る前に実装場所を照らす（不一致・確認不可・新 WT は 409）。
+- 実装場所（`tasks` の `impl_workplace_kind`/`impl_worktree_path`・組は CHECK・控え）は実装側の頼むボタン（失敗時は戻す）・同プロ `edit_task` で記録し、未記録は `inferLegacyImplWorkplace` で補完、WT は `listWorktrees`（`prunable`/`folder_missing`）で検証。本体移動は `repoMoves.ts` がレビュー分も付け替え、控えの組ずれは未記録で読む。
+- 頼むボタンは押したとき（送信待ちでも）に移す（`startButtons`）。既存チャットのレビューは `review-chat` が照らして移し、`ChatQueueGate`（`reviewGate.ts`）は送る直前に実装後レビュー中なら通して回を始め、ずれは保留して状態・チャット・`onWorktreeRemoved` で再照合。新しいチャットのレビューは作る前に実装場所を照らす（違う・不明・新 WT は 409）。
 - プロジェクト接頭辞設定（8 候補＋`null`・`ai_can_edit_prefix`）は `task_branch_settings` へ保存し SSE 通知する（共通 PUT 409）。案の前置き・文の答えは `resolveTaskBranchSuggestion` で除く。
 - テストは `core/`・`@shared/tasks/`・`ui/**/*Model.test.ts`。

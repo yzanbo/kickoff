@@ -4,7 +4,7 @@ import { makeChat } from "@shared/chat/testing";
 import { makeWorktree } from "@shared/foundation/testing/data";
 import { makeTaskDetail, makeTaskReview, makeTaskReviewFinding, makeTaskReviewViewpoint, makeTaskSummary } from "@shared/tasks/testing";
 import {
-  checkedFixIdsOf,
+  fixButtonNoteOf,
   fixChatWorkplaceNoticeOf,
   fixProgressLabelOf,
   fixTargetOf,
@@ -109,19 +109,16 @@ test("reviewsViewOf: レビュー中で回が始まる前は、その側を wait
   assert.equal(reviewsViewOf(started, []).waiting, null);
 });
 
-test("checkedFixIdsOf / fixProgressLabelOf: 直すボタンは直す範囲の ☑ の付いた未対応だけを直し、修正の状態では直す指摘の進みを出す", () => {
-  const findings = [
-    makeTaskReviewFinding(1, "実装・☑", { selected_for_fix: true }),
-    makeTaskReviewFinding(2, "仕様・☑", { side: "spec", part: null, selected_for_fix: true }),
-    makeTaskReviewFinding(3, "実装・☑ なし"),
-    makeTaskReviewFinding(4, "修正済み", { status: "fixed", selected_for_fix: true }),
-  ];
-  assert.deepEqual(checkedFixIdsOf("impl_review_checking", findings), [1, 2]);
-  assert.deepEqual(checkedFixIdsOf("spec_review_checking", findings), [2]);
+test("fixProgressLabelOf: 修正の状態では直す指摘の進みを出す（ほかの状態は出さない）", () => {
   const progress = { fix_selected_total: 3, fix_selected_done: 1 };
   assert.equal(fixProgressLabelOf({ state: "spec_review_fixing", ...progress }), "直す指摘の進み: 1/3 件対応済み");
   assert.equal(fixProgressLabelOf({ state: "impl_review_fixing", ...progress }), "直す指摘の進み: 1/3 件対応済み");
   assert.equal(fixProgressLabelOf({ state: "impl_review_checking", ...progress }), null);
+});
+
+test("fixButtonNoteOf: 直すボタンのポップオーバーの説明（仕様修正開始は .md だけを直す・実装後レビュー指摘を直すは直しのステップを書いてから）", () => {
+  assert.equal(fixButtonNoteOf("spec_fix", 2), "☑ の付いた仕様側の 2 件の指摘だけを、.md を直して修正します（コードは変えません）。");
+  assert.equal(fixButtonNoteOf("review_fix", 3), "☑ の付いた 3 件の指摘から直しのステップを書いて、修正します。");
 });
 
 test("fixWorkplaceStateOf: レビュー時の作業場所が使えるなら既定にし、読み込み中は誤警告を出さず、使えない・不明なときは利用者に選択を促す", () => {

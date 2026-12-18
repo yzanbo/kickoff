@@ -1,8 +1,9 @@
-// 1 件の画面のボタン（調べる・実行する・続ける・レビューを頼む）で頼む: 新しいチャットで始める（コアが最初の作業の前につなぎ、待ちなら中へ）・
-// いまあるチャットに送る（新しいワークツリーへ移してから。待ちなら中へ移してから。作業中なら送信待ちへ）。始めたらチャットを開く
+// 1 件の画面の頼むボタン（状態ごとの並びと移す先は @shared/tasks/startButtons）で頼む: 新しいチャットで始める（コアが最初の作業の前につなぎ、ボタンの移す先へ移す）・
+// いまあるチャットに送る（新しいワークツリーへ移してから。ボタンの移す先へ移してから。作業中なら送信待ちへ）。始めたらチャットを開く
 import { TASK_STATE_LABELS } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
-import { canAskReview, startMoveOf } from "@shared/tasks/flow";
+import type { TaskPromptKind } from "@shared/tasks/prompts";
+import { isFixButton, recordsImplWorkplace, type StartButton } from "@shared/tasks/startButtons";
 import type { ProviderId } from "@shared/settings/types";
 import type { FixTaskChatResult, ReviewTaskChatResult, TaskChatOptionsPatch, TaskDetail, TaskPatch, TaskSummary } from "@shared/tasks/types";
 import { workplaceOfChat } from "@shared/tasks/workplace";
@@ -31,21 +32,22 @@ const DEFAULT_NEW_CHAT_EFFECTS: StartNewChatEffects = {
 };
 
 /**
- * 新しいチャットで始める（at.branch があれば、本体のいまのコミットからそのブランチのワークツリーを作ってそこで。at.worktreePath があれば、
- * いまあるそのワークツリーで）。hasGitWorkplace は本体で始めるときに作業中のチャットを確かめるか（checkBusy: false のときは確認せず本体で始める）。
- * 始めたかを返す（やめたら false）
+ * 新しいチャットで始める（kind = 押したボタンの頼み方。コアがいまの状態のボタンを確かめて移す。at.branch があれば、本体のいまのコミットからそのブランチの
+ * ワークツリーを作ってそこで。at.worktreePath があれば、いまあるそのワークツリーで）。hasGitWorkplace は本体で始めるときに作業中のチャットを確かめるか
+ * （checkBusy: false のときは確認せず本体で始める）。始めたかを返す（やめたら false）
  */
 export async function startInNewChat(
   projectId: number,
   task: TaskSummary,
+  kind: TaskPromptKind,
   text: string,
   at: { branch: string | null; worktreePath: string | null },
   place: { hasGitWorkplace: boolean; initialBranch: string },
-  opts: { fixFindingIds?: number[]; checkBusy?: boolean; provider?: ProviderId; options?: TaskChatOptionsPatch; effects?: Partial<StartNewChatEffects> } = {},
+  opts: { checkBusy?: boolean; provider?: ProviderId; options?: TaskChatOptionsPatch; effects?: Partial<StartNewChatEffects> } = {},
 ): Promise<boolean> {
   const fx = { ...DEFAULT_NEW_CHAT_EFFECTS, ...opts.effects };
   let target = at.branch;
-  // 本体で始めるときは通常は作業中確認を出すが、本体実装タスクのレビュー新規チャットではそのまま本体で始める
+  // 本体で始めるときは通常は作業中確認を出すが、実装後レビューと仕様側（.md だけを読み書きする）はそのまま本体で始める
   if (target === null && at.worktreePath === null && place.hasGitWorkplace && opts.checkBusy !== false) {
     const choice = await fx.checkBusy(projectId, null, { initialBranch: place.initialBranch });
     if (!choice) return false;
@@ -53,8 +55,8 @@ export async function startInNewChat(
   }
   const body = {
     text,
+    kind,
     ...(target !== null ? { new_worktree_branch: target } : at.worktreePath !== null ? { worktree_path: at.worktreePath } : {}),
-    ...(opts.fixFindingIds !== undefined ? { fix_finding_ids: opts.fixFindingIds } : {}),
     ...(opts.provider !== undefined ? { provider: opts.provider } : {}),
     ...(opts.options !== undefined ? { options: opts.options } : {}),
   };
@@ -83,7 +85,7 @@ const DEFAULT_FIX_EFFECTS: FixChatEffects = {
   notifyQueued: (chat) => showToast(`${chatTargetName(chat)}の送信待ちに入れました`),
 };
 
-/** 既存チャットへレビュー依頼を送る（コアが待機・即時判定と待機中の状態保持を一貫して行う） */
+/** いまあるチャットへ実装後レビューを頼む（コアが照らし合わせ、実装後レビュー中へ移してから、空きなら今すぐ・作業中なら送信待ちへ送る） */
 export async function reviewInExistingChat(
   projectId: number,
   number: number,
@@ -102,19 +104,19 @@ export async function reviewInExistingChat(
   return res;
 }
 
-/** 実装後レビュー確認から既存チャットで修正を開始する（状態・対象記録・送信を一貫処理し、成功後だけ画面状態を更新する） */
+/** 確認の状態から、いまあるチャットで直すボタンの修正を始める（コアが状態を移してから送り、送れたときだけ画面を書き換える） */
 export async function fixInExistingChat(
   projectId: number,
   number: number,
   chatId: number,
+  kind: TaskPromptKind,
   text: string,
-  fixFindingIds: number[],
   effects: FixChatEffects = DEFAULT_FIX_EFFECTS,
   options?: TaskChatOptionsPatch,
 ): Promise<FixTaskChatResult> {
   const res = await tasksApi("POST /api/projects/:projectId/tasks/:number/fix-chat", {
     params: { projectId, number },
-    body: { chat_id: chatId, text, fix_finding_ids: fixFindingIds, ...(options !== undefined ? { options } : {}) },
+    body: { chat_id: chatId, text, kind, ...(options !== undefined ? { options } : {}) },
   });
   effects.applyDetail(projectId, res.detail);
   effects.showChat(res.chat);
@@ -139,18 +141,18 @@ const DEFAULT_START_EFFECTS: StartChatEffects = {
 };
 
 /**
- * いまあるチャットに頼む。branch があれば先に新しいワークツリーへ移す（作業場所を移すいつもの確かめ。やめた・移せなかったら送らない）。
- * 実装後レビュー確認からの指摘修正（fixFindingIds）は、送信成功後にだけストアと画面を書き換え、失敗時は実装後レビュー確認へ留まる。
- * 実装待ち・実装中・実装後レビュー修正中は実装作業場所、実装後レビュー待ち・実装後レビュー修正済み・実装後レビュー中はレビュー作業場所も合わせて記録する。
- * 作業中なら送信待ちに入れる
+ * いまあるチャットに、押したボタン（button）で頼む。branch があれば先に新しいワークツリーへ移す（作業場所を移すいつもの確かめ。やめた・移せなかったら送らない）。
+ * 直すボタンと実装後レビューはコアが状態を移してから送る（送れたときだけ画面を書き換える）。ほかは、ボタンの移す先へ移し（via: start）、実行する・
+ * 続けるは頼んだチャットの作業場所を実装の作業場所に記録してから送る。作業中なら送信待ちに入れる
  */
 export async function startInChat(
   projectId: number,
   task: TaskSummary,
+  button: Pick<StartButton, "kind" | "moveTo">,
   chat: Chat,
   text: string,
   branch: string | null,
-  opts: { fixFindingIds?: number[]; options?: TaskChatOptionsPatch; effects?: Partial<StartChatEffects> } = {},
+  opts: { options?: TaskChatOptionsPatch; effects?: Partial<StartChatEffects> } = {},
 ): Promise<boolean> {
   const fx = { ...DEFAULT_START_EFFECTS, ...opts.effects };
   let targetChat = chat;
@@ -159,13 +161,13 @@ export async function startInChat(
     // moveChatWorkplace は成否のみ返すため、移動後の最新 worktree_path を取得し直してから記録に使う
     targetChat = (await chatsApi.chatDetail(chat.id, { limit: 1 })).chat;
   }
-  if (opts.fixFindingIds !== undefined) {
+  if (isFixButton(task.state, button.kind)) {
     await fixInExistingChat(
       projectId,
       task.number,
       targetChat.id,
+      button.kind,
       text,
-      opts.fixFindingIds,
       {
         applyDetail: fx.applyDetail,
         showChat: fx.showChat,
@@ -175,7 +177,7 @@ export async function startInChat(
     );
     return true;
   }
-  if (canAskReview(task.state)) {
+  if (button.kind === "review") {
     await reviewInExistingChat(
       projectId,
       task.number,
@@ -190,15 +192,9 @@ export async function startInChat(
     );
     return true;
   }
-  const workplace = workplaceOfChat(targetChat);
-  const moveTo = startMoveOf(task.state);
-  const recordsImpl = task.state === "impl_waiting" || task.state === "implementing" || task.state === "impl_review_fixing";
-  const patch: TaskPatch | null =
-    moveTo !== null
-      ? { state: moveTo, via: "start", ...(moveTo === "implementing" ? { impl_workplace: workplace } : {}) }
-      : recordsImpl
-        ? { impl_workplace: workplace }
-        : null;
+  const workplace = recordsImplWorkplace(button.kind) ? { impl_workplace: workplaceOfChat(targetChat) } : null;
+  const moveTo = button.moveTo;
+  const patch: TaskPatch | null = moveTo !== null ? { state: moveTo, via: "start", ...workplace } : workplace;
   if (patch !== null) {
     const ok = await tasksApi("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: task.number }, body: patch })
       .then((detail) => {

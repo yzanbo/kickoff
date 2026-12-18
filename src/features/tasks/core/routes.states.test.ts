@@ -103,7 +103,7 @@ test("移しても消さない: 中断して戻しても回（中断中）とそ
 
   // ☑ は、再レビューから確認へ移しても、仕様作成・完了・取消へ移しても外れない
   await move(n, "impl_review_checking", "menu");
-  assert.equal((await patch(n, { state: "impl_review_fixing", via: "start", fix_finding_ids: [finding.id] })).status, 200);
+  assert.equal((await patch(n, { state: "impl_review_fixing", via: "start" })).status, 200);
   const selected = async () => (await detail(n)).findings.map((f) => f.selected_for_fix);
   await move(n, "impl_reviewing", "start");
   await tools.call("edit_task", { kind: "write_viewpoints", number: n, viewpoints: [{ text: "直したところ" }] });

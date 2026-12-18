@@ -1,9 +1,10 @@
-// レビュー依頼行の送信直前照合ゲート（投入時と送信直前の両方で紐づけ・file 除外・タスク状態・実装作業場所の一致を確認し、開始時に実装後レビュー中へ移して回を始める）
+// 実装後レビューの依頼の照らし合わせとゲート（頼むときと送る直前の両方で、つながり・ファイルのチャットでないこと・タスクの状態・実装した作業場所を確かめる）。
+// 状態は頼んだとき（送信待ちに入れたときも）に頼むボタンで実装後レビュー中へ移しておき、ゲートは送る直前に、まだ実装後レビュー中のときだけ通して回を始める
 import { formatTaskNumber, TASK_STATE_LABELS } from "@shared/chat/chatTask";
 import type { Chat, QueuedMessage, QueueGateMeta } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
-import { canAskReview } from "@shared/tasks/flow";
 import type { ReviewWorkplace } from "@shared/tasks/reviews";
+import { startButtonOf } from "@shared/tasks/startButtons";
 import { implWorkplaceUnavailableMessage, matchesImplWorkplace, workplaceOfChat } from "@shared/tasks/workplace";
 import { Conflict } from "@/foundation/core/errors";
 import type { ChatQueueGate, QueueGateCheck } from "@/features/chat/core/index";
@@ -45,13 +46,19 @@ export interface ReviewGateDeps {
   service: Pick<TaskService, "tasks">;
   chats: Pick<TaskChats, "originOf">;
   workplace: ReturnType<typeof createTaskWorkplaceResolver>;
-  edits: Pick<TaskEdits, "setState" | "reviews">;
+  edits: Pick<TaskEdits, "reviews">;
 }
+
+/**
+ * いつ照らし合わせるか（ask = 頼むとき: 実装後レビューを頼むボタンのある状態（実装後レビュー待ち・実装後レビュー修正済みと、［続ける］の実装後レビュー中）。
+ * send = 送る直前: 実装後レビュー中だけ（頼んだときに移しておくので、人が戻したあとで古い依頼が回を始めないように））
+ */
+export type ReviewVerifyWhen = "ask" | "send";
 
 /** 投入時照合と送信直前ゲート（ChatQueueGate）をまとめて組み立てる */
 export function createTaskReviewGate(d: ReviewGateDeps) {
-  /** タスクとチャットの整合（未アーカイブ・同プロジェクト・直結由来かつ非 file・実装後レビューを頼める状態・実装場所一致）を検証する */
-  async function verify(project: Project, taskNumber: number, chat: Chat): Promise<ReviewVerifyResult> {
+  /** タスクとチャットの整合（未アーカイブ・同プロジェクト・直結由来かつ非 file・いつ照らし合わせるかに合う状態・実装場所一致）を検証する */
+  async function verify(project: Project, taskNumber: number, chat: Chat, when: ReviewVerifyWhen): Promise<ReviewVerifyResult> {
     const task = d.service.tasks.get(project.id, taskNumber);
     if (!task) return { ok: false, reason: "対象のタスクが見つかりません" };
     if (chat.archived_at !== null) return { ok: false, reason: "アーカイブ済みのチャットではレビューを頼めません" };
@@ -63,8 +70,8 @@ export function createTaskReviewGate(d: ReviewGateDeps) {
     if (linked.origin === "file") {
       return { ok: false, reason: "タスクフォルダ内のノートのチャットにはレビューを頼めません" };
     }
-    if (!canAskReview(task.state)) {
-      return { ok: false, reason: `タスクが${TASK_STATE_LABELS[task.state]}のためレビューを頼めません` };
+    if (when === "ask" ? startButtonOf(task.state, "review") === null : task.state !== "impl_reviewing") {
+      return { ok: false, reason: `タスクが${TASK_STATE_LABELS[task.state]}のため${when === "ask" ? "レビューを頼めません" : "レビューの依頼を送れません"}` };
     }
     const impl = await d.workplace.resolve(project, task, { fresh: true });
     if (impl.kind === "unavailable") {
@@ -81,7 +88,7 @@ export function createTaskReviewGate(d: ReviewGateDeps) {
     if (!parsed) return { ok: false, reason: "レビュー対象の指定が正しくありません" };
     const project = d.projectOf(parsed.project_id);
     if (!project) return { ok: false, reason: "対象のプロジェクトが見つかりません" };
-    return verify(project, parsed.task_number, chat);
+    return verify(project, parsed.task_number, chat, "send");
   };
 
   const gate: ChatQueueGate = {
@@ -93,11 +100,8 @@ export function createTaskReviewGate(d: ReviewGateDeps) {
     async onStart(chat: Chat, item: QueuedMessage): Promise<void> {
       const verdict = await verifyItem(chat, item);
       if (!verdict.ok) throw new Conflict(verdict.reason);
-      if (verdict.task.state !== "impl_reviewing") {
-        // 送信待ちに入れた［実装後レビューを頼む］の続き（頼むボタンの移し方）
-        await d.edits.setState(verdict.project, verdict.task.number, "impl_reviewing", "user", { via: "start" });
-      }
-      // AI が実際にレビューを始めるのはここなので、ここで回を始める（中断中の回は見ていたものを比べ、進行中なら比べずに続ける）
+      // 状態は頼んだときに移してあるので移さない。AI が実際にレビューを始めるのはここなので、ここで回を始める
+      // （中断中の回は見ていたものを比べ、進行中なら比べずに続ける）
       await d.edits.reviews.begin(verdict.project, verdict.task.number, "impl", verdict.workplace);
     },
   };
