@@ -27,7 +27,7 @@ import { useComposerSend } from "./useComposerSend";
 import { ChatContextButton } from "./ChatContextButton";
 import { useComposerTextMenu } from "./useComposerTextMenu";
 import { useComposerBarFit } from "./useComposerBarFit";
-import { spliceText } from "./spliceText";
+import { spliceText } from "@shared/composer/spliceText";
 
 interface Props {
   /** どこの入力欄か（候補の作業場所・「ほかのチャットを参照」で除くチャット・差し込み） */

@@ -10,6 +10,9 @@ export interface ProjectAiDefaultsBody {
   options: ChatOptionsPatch;
 }
 
+/** 1 回だけ聞く頼みに渡す文の上限（字。入力欄の要約は超えたら断り、ノートの要約は超えた分を切る） */
+export const ASK_TEXT_MAX_CHARS = 60_000;
+
 export const aiDefaultsContract = {
   /** プロジェクトの AI ごとのチャットの既定（書いていない AI・項目はアプリの設定に従う） */
   "GET /api/projects/:projectId/ai-defaults": route<never, ProjectAiDefaults>(),

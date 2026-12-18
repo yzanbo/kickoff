@@ -7,7 +7,7 @@
 - `@shared/ai/providers`: AI ごとの名前・CLI・色・機能一覧 `PROVIDERS`（`providerCan`・`hasCapability`）
 - `@shared/ai/chatOptions.ts`: 選択の決め方 `resolveChatOptions`。`runSpec.ts`: 動かし方のバッジ（深さは実測のみ）
 - `core/usage/monitor.ts`（`UsageMonitor`）・`core/providers/keys.ts`（API キー）・`core/testing.ts`（偽プロバイダー）
-- `ui/provider/`（`ProviderPicker`・`useFeatureBlock`・`useProviderStatus`・`modelCatalog.ts`）・`ui/options/`（`chatOptionsRules.ts`・`useChatOptions.ts`・`models.ts`）・`ChatDefaultsFields`・`ui/usage/`・`ui/runSpec/`
+- `ui/provider/`（`ProviderPicker`・`useFeatureBlock`・`useProviderStatus`・`modelCatalog.ts`）・`ui/options/`（`chatOptionsRules.ts`・`useChatOptions.ts`。モデルの決まりは `@shared/ai/models.ts`、ask の選び方は `@shared/ai/askPick.ts`）・`ChatDefaultsFields`・`ui/usage/`・`ui/runSpec/`
 
 ## 決まり
 - 読込は `core/index.ts`・`ui/index.ts` のみ。実装どうしは読まない（Cursor・Gemini は `acp/` の上）。

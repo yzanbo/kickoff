@@ -3,7 +3,7 @@ import { Brain, Shield, Zap } from "lucide-react";
 import type { EffortDefault } from "@shared/ai/types";
 import { PROVIDERS, providerCan } from "@shared/ai/providers";
 import { EFFORT_LABELS, PERMISSION_LABELS, PROVIDER_LABELS, type EffortLevel, type PermissionMode, type ProviderId } from "@shared/settings/types";
-import { effortsFor, groupModels, modelDisplayName, permissionChoices } from "./models";
+import { effortsFor, groupModels, modelDisplayName, permissionChoices } from "@shared/ai/models";
 import { OptionChoice } from "./OptionChoice";
 import type { ChatOptionsState } from "./useChatOptions";
 import { ProviderIcon } from "@/features/ai/ui/provider/ProviderIcon";

@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { askableProvidersOf, keptCustomPick, sanitizeCustomEffort, type AskPick } from "@shared/ai/askPick";
 import { providerCan } from "@shared/ai/providers";
 import type { ProviderStatus } from "@shared/ai/types";
 import { errorMessage } from "@shared/foundation/errors";
@@ -17,13 +18,9 @@ import { tasksApi } from "@/features/tasks/ui/api";
 import { useTaskBranchSettings } from "@/features/tasks/ui/stores";
 import {
   applySuggestedBranch,
-  askableProvidersOf,
   askDefaultLabelOf,
   initialBranchParts,
-  keptCustomPick,
-  sanitizeCustomEffort,
   shouldApplyBranchSuggestion,
-  type CustomModelPick,
 } from "./branchSuggestModel";
 
 export interface UseBranchSuggestInput {
@@ -62,7 +59,7 @@ export function useBranchSuggest({
   const [panelOpen, setPanelOpen] = useState(false);
   const [customProviderPicked, setCustomProviderPicked] = useState<ProviderId | null>(null);
   // ［∨］で選んだモデル・推論の深さ（選んだときの AI と組で持つ）
-  const [customPick, setCustomPick] = useState<CustomModelPick | null>(null);
+  const [customPick, setCustomPick] = useState<AskPick | null>(null);
   const [instruction, setInstruction] = useState("");
   const [suggesting, setSuggesting] = useState(false);
   const [suggestError, setSuggestError] = useState<string | null>(null);

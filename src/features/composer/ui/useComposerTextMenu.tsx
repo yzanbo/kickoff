@@ -2,7 +2,7 @@ import { Check } from "lucide-react";
 import type { MouseEvent, ReactNode, RefObject } from "react";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { storage } from "./storage";
-import { spliceText } from "./spliceText";
+import { spliceText } from "@shared/composer/spliceText";
 import { ClipboardItems } from "@/foundation/ui/kit/ClipboardItems";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";

@@ -1,7 +1,8 @@
 import { RETRY_PROMPT } from "@shared/chat/prompts";
 import { turnsApi } from "@/features/chat/ui";
 import { reportFailure } from "@/foundation/ui/kit/ask";
-import { type ChatOptionsState, effortsFor, fitChatOptions, groupModels } from "@/features/ai/ui";
+import { type ChatOptionsState, fitChatOptions } from "@/features/ai/ui";
+import { effortsFor, groupModels } from "@shared/ai/models";
 import type { RetryChange, RetryChoices } from "@/features/conversation/ui/rewindContext";
 import { lowerEffort } from "./retryActions";
 import { failedTurn } from "./selectors";

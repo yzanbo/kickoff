@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { matchKeyOf } from "@/foundation/ui/commands";
 import { consumeKey } from "@/foundation/ui/lib/keys";
-import { type ChatOptionsState, permissionChoices } from "@/features/ai/ui";
+import { type ChatOptionsState } from "@/features/ai/ui";
+import { permissionChoices } from "@shared/ai/models";
 import type { SettingValue } from "@/foundation/ui/storage";
 import type { storage } from "./storage";
 import { composerKeys } from "./keys";
