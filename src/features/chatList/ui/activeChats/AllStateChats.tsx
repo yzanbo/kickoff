@@ -3,7 +3,7 @@ import { Activity } from "lucide-react";
 import type { Project } from "@shared/projects/types";
 import { openChat, useChatStates } from "@/features/chat/ui";
 import { StateChatsPopover, chatsByProjectAndState, chatsByState } from "@/features/chatList/ui/StateChatsPopover";
-import { StateChatsGroupingButton, useStateChatsGrouping } from "@/features/chatList/ui/StateChatsGroupingControls";
+import { useActiveChatsGrouping } from "@/features/chatList/ui/ActiveChatsGroupingControls";
 import { WaitingCountBadge } from "./ActiveChatsButton";
 import { useAllProjectChats, useAllProjects, useAllWaiting } from "./useAllWaiting";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
@@ -15,8 +15,8 @@ type Scope = "all" | "project";
 /**
  * プロジェクトの見出しの右端のボタン: 押すと、左の状態ごとの数（StateStats）と同じ一覧（StateChatsPopover）を、すべてのプロジェクトのチャットで開く。
  * 一覧の上の切り替えで、このプロジェクトだけにもできる（開くたびに「すべてのプロジェクト」から）。
- * すべてのプロジェクトのときは、まとめ方（設定・⌘⇧A と同じ値。右の切り替えでも替えられる）がプロジェクトごとなら、
- * プロジェクトの見出し（サイドバーの並び）の下を状態ごとに分ける。
+ * すべてのプロジェクトのときは、まとめ方（設定・⌘⇧A と同じ値）がプロジェクト別なら、プロジェクトの見出し（サイドバーの並び）の下を状態ごとに分ける
+ * （ほかのまとめ方は状態ごとだけ）。
  * 右上にすべてのプロジェクトの要対応の数（useAllWaiting）。数えるプロジェクトは ⌘⇧A の「すべて」と同じ（useAllProjectChats）
  */
 export function AllStateChats({ project }: { project: Pick<Project, "id" | "name"> }) {
@@ -27,7 +27,7 @@ export function AllStateChats({ project }: { project: Pick<Project, "id" | "name
   const [scope, setScope] = useState<Scope>("all");
   const allChats = useAllProjectChats();
   const allProjects = useAllProjects();
-  const [grouping] = useStateChatsGrouping();
+  const [grouping] = useActiveChatsGrouping();
   const chats = scope === "all" ? allChats : allChats.filter((c) => c.project_id === project.id);
   // 1 つのプロジェクトだけのときは、プロジェクトで分けても見出しが 1 つ増えるだけなので状態ごとだけ
   const byProject = scope === "all" && grouping === "project";
@@ -72,7 +72,6 @@ export function AllStateChats({ project }: { project: Pick<Project, "id" | "name
                   { value: "project", label: project.name, tip: `${project.name}（このプロジェクトだけ）` },
                 ]}
               />
-              <StateChatsGroupingButton disabled={scope !== "all"} />
             </div>
           }
         />

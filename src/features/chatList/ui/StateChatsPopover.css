@@ -113,7 +113,7 @@
     font-size: var(--fs-12);
   }
 
-  /* 上の行: すべてのプロジェクト / このプロジェクトの切り替えと、右のまとめ方の切り替え（プロジェクトの見出しの右端のボタンの一覧。AllStateChats） */
+  /* 上の行: すべてのプロジェクト / このプロジェクトの切り替え（プロジェクトの見出しの右端のボタンの一覧。AllStateChats） */
 
   .state-chats-toolbar {
     display: flex;
@@ -127,10 +127,6 @@
     flex: 1;
     grid-auto-columns: minmax(0, 1fr);
     min-width: 0;
-  }
-
-  .state-chats-grouping {
-    flex: none;
   }
 
   .state-chats-scope.segmented button {

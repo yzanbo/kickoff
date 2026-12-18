@@ -1,12 +1,4 @@
-// 状態ごとのチャット（すべてのプロジェクトのポップオーバー AllStateChats・⌘⇧A）のまとめ方の選択肢と、プロジェクトごとに分ける純粋な関数
-
-/** まとめ方（state = 状態ごとだけ / project = プロジェクトの見出しの下を状態ごとに分ける） */
-export const STATE_CHATS_GROUPINGS = ["state", "project"] as const;
-export type StateChatsGrouping = (typeof STATE_CHATS_GROUPINGS)[number];
-export const STATE_CHATS_GROUPING_LABELS: Record<StateChatsGrouping, string> = { state: "状態ごと", project: "プロジェクトごと" };
-
-/** プロジェクトの見出しの右に添える、状態ごとの数（「作業中 1・未読 3」。並びは渡した順 = 状態の急ぐ順） */
-export const stateCountsLabel = (groups: readonly { label: string; count: number }[]) => groups.map((g) => `${g.label} ${g.count}`).join("・");
+// 見出しの右端のボタンの一覧（AllStateChats）をプロジェクトごとに分ける純粋な関数
 
 /** 分けた 1 つのプロジェクトと、その中のもの */
 export interface ProjectGroup<P, T> {

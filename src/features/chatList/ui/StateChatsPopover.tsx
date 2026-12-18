@@ -13,14 +13,15 @@ import { BucketChip } from "./StateChip";
 import { ChildDepthMark } from "@/features/childChats/ui";
 import { ProjectMarkedName, useProjects } from "@/features/projects/ui";
 import type { Project } from "@shared/projects/types";
-import { groupByProject, stateCountsLabel } from "./stateChatsGrouping";
+import { groupByProject } from "./stateChatsGrouping";
+import { stateCountsLabel } from "@/features/chatList/ui/activeChats/activeChatsView";
 
 /** 状態のまとまりの色（カンバンの列と同じ。いちばん下の「アーカイブ済み」は控えめな灰。画面の見出しの状態ごとの数 StateStats でも使う） */
 export const bucketTone = (bucket: Pick<BucketHead, "column">): StateTone => (bucket.column ? COLUMN_LOOKS[bucket.column].tone : "read");
 
 /**
  * チャットを状態ごとに分ける（bucketChats。チャットのないまとまりは出さない。中は最後に動いた順）。数え方はカンバンの列と同じで、状態ごとの数（stateCounts）とそろう。
- * 初めは作業中・回答待ち・未読・失敗だけ（アーカイブしたものと既読は入れない。画面の見出しの状態ごとの数・⌘⇧A）。
+ * 初めは作業中・回答待ち・未読・失敗だけ（アーカイブしたものと既読は入れない。画面の見出しの状態ごとの数・見出しの右端のボタンの一覧）。
  * all なら既読と、いちばん下にアーカイブ済みも並べ、渡したチャットをすべて出す（右のパネルのタブのまとまりのチップ。そのまとまりのチャットの一覧）
  */
 export function chatsByState(chats: readonly Chat[], pending: ApprovalIndex, { all = false }: { all?: boolean } = {}): ChatBucket[] {

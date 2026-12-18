@@ -177,7 +177,8 @@
 | LST-104 | 別ウィンドウの ⌘K・⇧⌘A・全文検索はその上に開き、中身のプロジェクトと作業場所で探す（↵ は本体かツールバーのアイコンと同じ所・⌘↵ は新しい別ウィンドウで本体を動かさない。操作の行はそのウィンドウでキーを押したときと同じで、効かないものは出さない） | palette | T:windowPlaceModel,commands,M |
 | LST-105 | AI の search_kickoff でツールパネルの画面・設定の欄と項目・ゴミ箱の中身・コンテナを ⌘K と同じ照合で探し、open_tool_view・open_settings で画面（その 1 件も）・設定を開く（聞かない。見せない DB の接続・ノートは出さず断る。開いたものは AI の印で最近開いたものに） | palette | T:aiSearch,tools,paletteItems,registry,M |
 | LST-069 | やり取りを全文検索する | palette | M |
-| LST-070 | ⇧⌘A・状態ごとの一覧を状態・プロジェクトごとに並べる | chatList | T:activeChatGroups |
+| LST-070 | ⇧⌘A・状態ごとの一覧をまとめない・プロジェクト別・タスク別に並べる（上の行の切り替えと設定の欄で同じ値） | chatList | T:activeChatsView,activeChatGroups |
+| LST-106 | 状態ごとの一覧の行にタスクのチップ（押すとタスクを開く）。未読だけのときは並ぶ未読をまとめて既読にする（子孫はたどらない） | chatList | T:activeChatsView,M |
 | LST-071 | 前に見た画面・チャットへ戻る・進む | 土台:ui | M |
 | LST-072 | ⌘F・⇧⌘F・⌘L で探す・ピントを移す | app | E:board-find |
 | LST-073 | ドラッグ中に欄の端でスクロールする | 土台:ui | M |
