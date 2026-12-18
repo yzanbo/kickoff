@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { FINDING_ENTRY_KIND_LABELS, FINDING_STATUS_LABELS, type FindingStatus, type TaskReviewFinding } from "@shared/tasks/reviews";
+import { FINDING_ENTRY_KIND_LABELS, FINDING_STATUS_LABELS, reviewTitle, type FindingStatus, type TaskReviewFinding } from "@shared/tasks/reviews";
 import { ACTOR_LABELS, TASK_TEXT_MAX } from "@shared/tasks/types";
 import { useFold } from "@/foundation/ui/hooks/useFold";
 import { prompt, reportFailure } from "@/foundation/ui/kit/ask";
@@ -93,7 +93,7 @@ export function TaskFindingRow({
               {finding.entries.map((entry) => (
                 <li key={entry.id} data-tip={formatFullDateTime(entry.created_at)}>
                   <span>
-                    {entry.review_number !== null ? `${entry.review_number} 回目で` : ""}
+                    {entry.review_side !== null && entry.review_number !== null ? `${reviewTitle(entry.review_side, entry.review_number)}で` : ""}
                     {FINDING_ENTRY_KIND_LABELS[entry.kind]}
                     （{ACTOR_LABELS[entry.actor]}・{formatDayTime(entry.created_at)}）
                   </span>

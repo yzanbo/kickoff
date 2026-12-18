@@ -2,7 +2,7 @@
 import { formatTaskNumber } from "@shared/chat/chatTask";
 import { parseTaskFolder, stripTaskMark } from "./names";
 import type { TaskGitHubLink } from "./githubLinks";
-import type { TaskReview, TaskReviewFinding } from "./reviews";
+import type { TaskReview, TaskReviewFinding, TaskReviewViewpoint } from "./reviews";
 import type { TaskStepList } from "./steps";
 import type { CandidateItem, PendingFolder, TaskBoard, TaskDetail, TaskProposal, TaskStep, TaskSummary } from "./types";
 
@@ -11,9 +11,9 @@ export function makeTaskProposal(id: number, patch: Partial<TaskProposal> = {}):
   return { id, project_id: 1, task_number: 1, candidate_path: null, payload: { kind: "done" }, note: null, chat_id: null, status: "pending", created_at: "2026-12-01T00:00:00Z", resolved_at: null, ...patch };
 }
 
-/** ステップ（リスト 1 の行・印なし・チェックなし。レビューの観点はリストを持たない。要るものはテストが渡す） */
+/** ステップ（リスト 1 の行・印なし・チェックなし。要るものはテストが渡す） */
 export function makeTaskStep(id: number, text: string, patch: Partial<TaskStep> = {}): TaskStep {
-  return { id, text, round: 1, kind: "run", list_id: patch.kind === "review" ? null : 1, is_goal: false, checked_at: null, checked_by: null, ...patch };
+  return { id, text, list_id: 1, is_goal: false, checked_at: null, checked_by: null, ...patch };
 }
 
 /** ステップのリスト（実装 1・確定前。要るものはテストが渡す） */
@@ -32,12 +32,13 @@ export function makeTaskSummary(number: number, patch: Partial<TaskSummary> = {}
     state: "spec_writing",
     state_changed_at: "2026-12-01T00:00:00Z",
     cancel_reason: null,
-    round: 1,
     steps_total: 0,
     steps_checked: 0,
     pending_proposals: 0,
     fix_count: 0,
     review_completed_count: 0,
+    review_started: false,
+    review_back_state: null,
     open_findings_count: 0,
     total_findings_count: 0,
     fix_selected_total: 0,
@@ -46,12 +47,12 @@ export function makeTaskSummary(number: number, patch: Partial<TaskSummary> = {}
   };
 }
 
-/** レビューの回（1 回目・完了済み・指摘 0 件。要るものはテストが渡す） */
+/** レビューの記録（実装後レビュー・番号は ID と同じ・完了済み・指摘 0 件。要るものはテストが渡す） */
 export function makeTaskReview(id: number, patch: Partial<TaskReview> = {}): TaskReview {
   return {
     id,
+    side: "impl",
     review_number: id,
-    impl_round: 1,
     status: "completed",
     workplace_kind: "main",
     worktree_path: null,
@@ -62,11 +63,17 @@ export function makeTaskReview(id: number, patch: Partial<TaskReview> = {}): Tas
   };
 }
 
-/** レビュー指摘（未対応。要るものはテストが渡す） */
+/** レビューの観点（レビュー 1 の、コードの部分・チェックなし。要るものはテストが渡す） */
+export function makeTaskReviewViewpoint(id: number, text: string, patch: Partial<TaskReviewViewpoint> = {}): TaskReviewViewpoint {
+  return { id, review_id: 1, part: "code", text, checked_at: null, checked_by: null, ...patch };
+}
+
+/** レビュー指摘（実装後レビュー 1 回目の報告・未対応。要るものはテストが渡す） */
 export function makeTaskReviewFinding(id: number, title: string, patch: Partial<TaskReviewFinding> = {}): TaskReviewFinding {
   return {
     id,
     first_review_id: 1,
+    first_review_side: "impl",
     first_review_number: 1,
     title,
     body: "",
@@ -78,7 +85,7 @@ export function makeTaskReviewFinding(id: number, title: string, patch: Partial<
     updated_by: "ai",
     created_at: "2026-12-01T00:30:00Z",
     updated_at: "2026-12-01T00:30:00Z",
-    entries: [{ id: id * 10, review_id: 1, review_number: 1, kind: "reported", note: null, actor: "ai", created_at: "2026-12-01T00:30:00Z" }],
+    entries: [{ id: id * 10, review_id: 1, review_side: "impl", review_number: 1, kind: "reported", note: null, actor: "ai", created_at: "2026-12-01T00:30:00Z" }],
     ...patch,
   };
 }
@@ -121,6 +128,7 @@ export function makeTaskDetail(number: number, patch: Partial<TaskDetail> = {}):
     step_lists: [],
     steps: [],
     reviews: [],
+    viewpoints: [],
     findings: [],
     github_links: [],
     refs: [],

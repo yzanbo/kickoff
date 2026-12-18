@@ -109,7 +109,11 @@ test("新しいチャットで頼む: 仕様作成・実装中は状態を変え
   assert.match(errorOf(await newChat(n, { text: "x" })), /実装後レビュー確認のタスクには頼めません/);
   // 実装後レビュー修正済み（指摘を直したあと）で頼むと、再レビューとして実装後レビュー中へ
   await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "impl_review_fixed", via: "menu" } });
-  assert.equal((await newChat(n, { text: "再レビューして" })).body.detail.task.state, "impl_reviewing");
+  const again = (await newChat(n, { text: "再レビューして" })).body.detail;
+  // 頼んで送った（beforeRun）ときに回が始まる。レビュー中からは、終えて確認にするか中断して戻すだけなので、終えてから完了にする
+  assert.deepEqual([again.task.state, again.task.review_started], ["impl_reviewing", true]);
+  assert.equal((await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "done", via: "menu" } })).status, 400);
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "impl_review_checking", via: "menu" } });
   await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "done", via: "menu" } });
   const done = await newChat(n, { text: "x" });
   assert.equal(done.status, 409);
@@ -311,7 +315,6 @@ test("new-chat & fix-chat: provider と options（model・effort・fast_mode）�
 
   // 2. 作業中チャットへ fix-chat で options を渡し、送信待ち消化時に反映される（権限モードは acceptEdits のまま）
   await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "impl_review_waiting", via: "menu" } });
-  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "impl_reviewing", via: "start" } });
   const finding = await api("POST /api/projects/:projectId/tasks/:number/findings", {
     params: { projectId, number: n },
     body: { title: "指摘1", body: "修正してください" },

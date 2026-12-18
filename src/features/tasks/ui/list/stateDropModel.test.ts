@@ -48,6 +48,13 @@ test("stateDropOf: AI の番（青）の見出しは、どこから運んでも�
   assert.equal(drops("cancelled").spec_writing, "ok:move");
 });
 
+test("stateDropOf: レビュー中のタスクはどこへも落とせない（抜けるのは状態のメニューだけなので、理由の文を出す）", () => {
+  for (const state of ["spec_reviewing", "impl_reviewing"] as const) {
+    const values = Object.entries(drops(state)).filter(([to]) => to !== state);
+    assert.ok(values.every(([, v]) => v === "blocked:reason"));
+  }
+});
+
 test("draggedTaskOf: この一覧のプロジェクトの、一覧にある番号だけを返す", () => {
   const tasks = [makeTaskSummary(3), makeTaskSummary(5)];
   assert.equal(draggedTaskOf(tasks, 1, { projectId: 1, number: 5 })?.number, 5);

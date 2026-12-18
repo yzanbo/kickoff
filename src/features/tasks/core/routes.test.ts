@@ -122,9 +122,11 @@ test("ステップを書いて実装待ちにし、実装・実装後レビュ�
   assert.equal(checked.task.steps_checked, 1);
   assert.equal(checked.task.steps_total, 3);
 
-  // 実装中から実装後レビュー待ち → 実装後レビュー中 → 実装後レビュー確認と進める（どの状態からも完了にできる）
+  // 実装中から実装後レビュー待ち → 実装後レビュー中。回が始まる前は確認へ移せないので中断して戻し（元に戻す）、実装後レビュー確認へはメニューで移す（どの状態からも完了にできる）
   assert.equal((await patch(1, { state: "impl_review_waiting", via: "menu" })).body.task.state, "impl_review_waiting");
   assert.equal((await patch(1, { state: "impl_reviewing", via: "start" })).body.task.state, "impl_reviewing");
+  assert.equal((await patch(1, { state: "impl_review_checking", via: "menu" })).status, 400);
+  assert.equal((await patch(1, { state: "impl_review_waiting", via: "undo" })).body.task.state, "impl_review_waiting");
   assert.equal((await patch(1, { state: "impl_review_checking", via: "menu" })).body.task.state, "impl_review_checking");
   const done = (await patch(1, { state: "done", via: "menu" })).body.task;
   assert.deepEqual([done.state, done.fix_count], ["done", 0]);
@@ -132,9 +134,9 @@ test("ステップを書いて実装待ちにし、実装・実装後レビュ�
   const reopened = (await patch(1, { state: "impl_review_checking", via: "drag" })).body.task;
   assert.deepEqual([reopened.state, reopened.fix_count], ["impl_review_checking", 1]);
   assert.equal((await board()).tasks[0].fix_count, 1);
-  // 仕様作成へ戻しても、確定・ステップ・チェックは消さない（新しいリストも回も作らない。すぐ戻せば元どおり）
+  // 仕様作成へ戻しても、確定・ステップ・チェックは消さない（新しいリストを作らない。すぐ戻せば元どおり）
   const back = (await patch(1, { state: "spec_writing", via: "menu" })).body;
-  assert.deepEqual([back.step_lists.map((l: { confirmed_at: string | null }) => l.confirmed_at), back.task.round, back.task.steps_checked, back.steps.length], [[confirmedAt], 1, 1, 3]);
+  assert.deepEqual([back.step_lists.map((l: { confirmed_at: string | null }) => l.confirmed_at), back.task.steps_checked, back.steps.length], [[confirmedAt], 1, 3]);
   // 位置を指定せずに足す行は、完了条件の行の上に入る
   assert.deepEqual(
     (await step("直す")).body.steps.map((s: { text: string }) => s.text),
@@ -151,7 +153,6 @@ test("ステップを書いて実装待ちにし、実装・実装後レビュ�
   const restored = (await patch(1, { state: "spec_writing", via: "menu" })).body;
   assert.equal(restored.task.state, "spec_writing");
   assert.equal(restored.step_lists[0].confirmed_at, confirmedAt);
-  assert.equal(restored.task.round, 1);
   assert.equal(restored.task.cancel_reason, "要らなくなった");
 
   const states = (await detail(1)).body.events.flatMap((e: { detail: { kind: string; from?: string; to?: string } }) => (e.detail.kind === "state" ? [`${e.detail.from}→${e.detail.to}`] : []));
@@ -160,7 +161,8 @@ test("ステップを書いて実装待ちにし、実装・実装後レビュ�
     "impl_waiting→implementing",
     "implementing→impl_review_waiting",
     "impl_review_waiting→impl_reviewing",
-    "impl_reviewing→impl_review_checking",
+    "impl_reviewing→impl_review_waiting",
+    "impl_review_waiting→impl_review_checking",
     "impl_review_checking→done",
     "done→impl_review_checking",
     "impl_review_checking→spec_writing",
@@ -171,21 +173,23 @@ test("ステップを書いて実装待ちにし、実装・実装後レビュ�
     "cancelled→spec_writing",
   ]);
   const backup = readBackup("0001_流れ");
-  assert.equal(backup.history.length, 13);
+  assert.equal(backup.history.length, 14);
   // 控えにはリストと、ステップの入っているリスト（step_lists の何番目か）と完了条件を書く
   assert.deepEqual(
     backup.step_lists.map((l: { kind: string; number: number; confirmed_at: string | null }) => [l.kind, l.number, l.confirmed_at]),
     [["impl", 1, confirmedAt]],
   );
   assert.deepEqual(
-    backup.steps.map((s: { text: string; round: number; list: number | null; goal: boolean; checked_by: string | null }) => [s.round, s.list, s.text, s.goal, s.checked_by]),
+    backup.steps.map((s: { text: string; list: number | null; goal: boolean; checked_by: string | null }) => [s.list, s.text, s.goal, s.checked_by]),
     [
-      [1, 0, "b", false, null],
-      [1, 0, "a", false, "user"],
-      [1, 0, "直す", false, null],
-      [1, 0, "c", true, null],
+      [0, "b", false, null],
+      [0, "a", false, "user"],
+      [0, "直す", false, null],
+      [0, "c", true, null],
     ],
   );
+  // 回は持たない（レビューは記録ごとに側と番号を持つ）
+  assert.equal("round" in backup, false);
 });
 
 test("名前を変えるとフォルダと中の同じ名前のファイルも変わる。外で名前を変えたら控えの番号で見つけ直し、なくなれば「見つからない」", async () => {

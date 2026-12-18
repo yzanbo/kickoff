@@ -294,14 +294,16 @@ scripts/  docs/    道具と文書
 | 誰の番 / 次へ | `taskTurnOf`・`isAiTurnState` / `nextStateOf` | 色: 紫 = 仕様作成・黄 = 人・青 = AI（〜中・〜ステップ作成）・緑 = 完了・灰 = 取消 / AI が作業を終えたときの移り先 |
 | 移し方 / 入ったときに起きること | `TaskMoveVia`（PATCH の `via`）/ `enterState`（`stateEntry.ts`） | 人が移す道: メニュー（menu）・ドラッグ（drag）・知らせ（notice）・元に戻す（undo）・頼むボタン（start）。前の 2 つでは青へ入れない / 状態ごとに 1 つ。どの移し方でも同じ。移しても消さない |
 | タスク化 | `create_task` | タスクを作る（候補から・AI に頼んで。仕様作成に） |
-| ステップ / リスト（実装 N・直し N）/ いまのリスト | `TaskStep` / `TaskStepList`・表 `task_step_lists` / `currentStepList`・`used_at` | 実装ステップとレビューの観点（AI の ToDo とは別）/ 作った順に並べる。ステップ作成・実装中・修正中へ入ると作る・使う / 最後に使い始めたリスト（足す先・開くリスト・進み） |
+| ステップ / リスト（実装 N・直し N）/ いまのリスト | `TaskStep` / `TaskStepList`・表 `task_step_lists` / `currentStepList`・`used_at` | 実装と直しのステップ（AI の ToDo とは別）/ 作った順に並べる。ステップ作成・実装中・修正中へ入ると作る・使う / 最後に使い始めたリスト（足す先・開くリスト・進み） |
 | 完了条件 / 確定 | `is_goal` / `confirmed_at` | リストに 1 つの行の印（位置を指定せずに足す行はその上へ）/ 実装中・修正中へ入ったときにする |
-| 回 / レビューの観点 | `round` / `review` | 状態を戻しても増やさない / 実装後レビュー中に AI が見る観点（回ごと） |
-| レビューの回 / レビュー指摘 | `TaskReview`・表 `task_reviews` / `TaskReviewFinding`・表 `task_review_findings` | 完了回数と各回の履歴（指摘数を固定・作業場所を保持）/ 未対応・修正済み・見送りと再指摘の経緯 |
+| レビューの回 / 側 / 回の状態 | `TaskReview`・表 `task_reviews` / `ReviewSide` / `ReviewStatus` | 1 回の記録（終えると指摘数を固定）/ 仕様レビュー・実装後レビュー（番号は側ごと）/ 進行中・中断中・中断して閉じた・完了 |
+| 見ていたもの / 観点 / 部分 | `snapshot` / `TaskReviewViewpoint`・表 `task_review_viewpoints` / `ReviewPart` | 中断した回を続けるか閉じるかを比べる .md と Git / レビューごとに見るもの（AI は ☑ を変えない）/ 実装後レビューのコード・仕様 |
+| 終えて確認にする / 中断して戻す | `reviewExitActionsOf`・`reviewLeaveOf` | レビュー中から抜ける 2 つだけ（AI はほかへ移すと中断して戻してから） |
+| レビュー指摘 | `TaskReviewFinding`・表 `task_review_findings` | 未対応・修正済み・見送りと再指摘の経緯 |
 | 実装した作業場所 / レビュー先 | `impl_workplace_kind`・`ImplWorkplaceResolution` / `reviewChatCandidatesOf` | 実装した本体かワークツリー（レビューはここで始める）/ レビューを頼むチャット（実装した作業場所のものだけ） |
 | タスクの GitHub 紐づけ | `TaskGitHubLink`・表 `task_github_links` | タスクに関連する複数の PR・Issue（ホスト・リポジトリ・種類・番号で重複防止） |
 | 紐づけの状態 / 最後に確認した状態 | `TaskGitHubLinkState`・`GitHubItemSummary` / `TASK_GITHUB_STALE` | GitHub に聞いた題名・状態・ブランチ（メモリだけ）/ いま聞けないときに出す前の答え |
-| 進みのバー | `StepProgressBar` | 実装中・実装後レビュー中・実装後レビュー修正中だけ |
+| 進みのバー | `StepProgressBar` | 実装中・レビュー中（観点）・実装後レビュー修正中だけ |
 | 控え | `TASK_BACKUP_FILE`・`writeTaskBackup` | 管理の情報をフォルダに書き出した隠しファイル。正は DB |
 | 取り込み待ち | `PendingFolder` | `タスク/` にあって DB にない番号付きのフォルダ |
 | 確かめ | `TaskProposal`・表 `task_proposals` | AI が出し、人が押すと変わる。AI を待たせない（承認とは別） |

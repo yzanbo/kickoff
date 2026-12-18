@@ -3,7 +3,7 @@ import { TASK_STATE_LABELS } from "@shared/chat/chatTask";
 import { parentPath } from "@shared/foundation/path";
 import { candidateItemName } from "@shared/tasks/names";
 import { taskGitHubLinkLabel } from "@shared/tasks/githubLinks";
-import { FINDING_STATUS_LABELS } from "@shared/tasks/reviews";
+import { FINDING_STATUS_LABELS, reviewTitle } from "@shared/tasks/reviews";
 import { PROPOSAL_KIND_LABELS, TASK_REF_KIND_LABELS, type TaskEventDetail, type TaskRefKind } from "@shared/tasks/types";
 import { refLabelOf } from "./refModel";
 import { firstLine } from "./taskStateModel";
@@ -16,6 +16,15 @@ const reasonPart = (reason: string | null): string => {
 
 /** ステップの文（1 行目だけ） */
 const stepPart = (text: string): string => `「${firstLine(text) ?? text}」`;
+
+/** レビューの観点をどう変えたか */
+const VIEWPOINT_TEXTS = {
+  added: (t: string) => `観点${t}を足した`,
+  edited: (t: string) => `観点を${t}に直した`,
+  removed: (t: string) => `観点${t}を消した`,
+  checked: (t: string) => `観点${t}にチェックを入れた`,
+  unchecked: (t: string) => `観点${t}のチェックを外した`,
+} satisfies Record<Extract<TaskEventDetail, { kind: "viewpoint" }>["change"], (text: string) => string>;
 
 /** 参考資料の名前と種類（参考資料の欄の行と同じ名前。タスク・チャットは記録したときの名前、ほかのプロジェクトのタスクはそのときのプロジェクトの名前も） */
 const refPart = (ref: { ref_kind: TaskRefKind; target: string; title: string | null; project: string | null }): string =>
@@ -67,9 +76,12 @@ export function eventText(detail: TaskEventDetail): string {
     case "steps_reordered":
       return "ステップを並べ替えた";
     case "review_steps_written":
-      return `レビューのリストを書き直した（${detail.count} 個）`;
+      return `レビューの観点を書き直した（${detail.count} 個）`;
+    case "viewpoint":
+      return VIEWPOINT_TEXTS[detail.change](stepPart(detail.text));
     case "finding_added":
-      return detail.review_number === null ? `レビュー指摘「${detail.title}」を登録した` : `${detail.review_number} 回目のレビューで指摘「${detail.title}」を登録した`;
+      // 側のない古い記録は実装後レビュー
+      return detail.review_number === null ? `レビュー指摘「${detail.title}」を登録した` : `${reviewTitle(detail.review_side ?? "impl", detail.review_number)}で指摘「${detail.title}」を登録した`;
     case "finding_status": {
       const note = firstLine(detail.note);
       const base = `レビュー指摘「${detail.title}」を「${FINDING_STATUS_LABELS[detail.from]}」から「${FINDING_STATUS_LABELS[detail.to]}」にした`;

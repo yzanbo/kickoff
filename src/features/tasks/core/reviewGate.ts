@@ -1,4 +1,4 @@
-// レビュー依頼行の送信直前照合ゲート（投入時と送信直前の両方で紐づけ・file 除外・タスク状態・実装作業場所の一致を確認し、開始時に実装後レビュー中へ移す）
+// レビュー依頼行の送信直前照合ゲート（投入時と送信直前の両方で紐づけ・file 除外・タスク状態・実装作業場所の一致を確認し、開始時に実装後レビュー中へ移して回を始める）
 import { formatTaskNumber, TASK_STATE_LABELS } from "@shared/chat/chatTask";
 import type { Chat, QueuedMessage, QueueGateMeta } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
@@ -45,7 +45,7 @@ export interface ReviewGateDeps {
   service: Pick<TaskService, "tasks">;
   chats: Pick<TaskChats, "originOf">;
   workplace: ReturnType<typeof createTaskWorkplaceResolver>;
-  edits: Pick<TaskEdits, "setState" | "recordReviewWorkplace">;
+  edits: Pick<TaskEdits, "setState" | "reviews">;
 }
 
 /** 投入時照合と送信直前ゲート（ChatQueueGate）をまとめて組み立てる */
@@ -95,10 +95,10 @@ export function createTaskReviewGate(d: ReviewGateDeps) {
       if (!verdict.ok) throw new Conflict(verdict.reason);
       if (verdict.task.state !== "impl_reviewing") {
         // 送信待ちに入れた［実装後レビューを頼む］の続き（頼むボタンの移し方）
-        await d.edits.setState(verdict.project, verdict.task.number, "impl_reviewing", "user", { via: "start", workplace: verdict.workplace });
-      } else {
-        await d.edits.recordReviewWorkplace(verdict.project, verdict.task.number, verdict.workplace);
+        await d.edits.setState(verdict.project, verdict.task.number, "impl_reviewing", "user", { via: "start" });
       }
+      // AI が実際にレビューを始めるのはここなので、ここで回を始める（中断中の回は見ていたものを比べ、進行中なら比べずに続ける）
+      await d.edits.reviews.begin(verdict.project, verdict.task.number, "impl", verdict.workplace);
     },
   };
 

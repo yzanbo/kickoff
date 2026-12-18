@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { proposalIdOf } from "@shared/tasks/tools";
-import { makeCandidateItem, makeTaskProposal, makeTaskStep, makeTaskStepList, makeTaskSummary } from "@shared/tasks/testing";
+import { makeCandidateItem, makeTaskProposal, makeTaskReview, makeTaskReviewViewpoint, makeTaskStep, makeTaskStepList, makeTaskSummary } from "@shared/tasks/testing";
 import type { TaskStep, TaskSummary } from "@shared/tasks/types";
 import { answeredProposals, candidateListLine, proposalResultsContext, proposalText, taskBodyLines, taskDetailText, taskListLine, taskListText, taskContext, type AiTaskView } from "./aiText";
 
@@ -22,8 +22,8 @@ const running = (patch: Partial<AiTaskView> = {}): AiTaskView => ({
 test("一覧の行: 番号・名前・状態・ステップの進み・押されていない確かめ・見つからないフォルダ。取消は理由も、候補は完了・取消の印", () => {
   assert.equal(taskListLine(makeTaskSummary(63, { name: "設計", state: "implementing", steps_total: 12, steps_checked: 3, pending_proposals: 1 })), "- 0063 設計［実装中・ステップ 3/12・押されていない確かめ 1］");
   assert.equal(taskListLine(makeTaskSummary(5, { name: "直す", state: "spec_writing", fix_count: 2 })), "- 0005 直す［仕様作成・完了から戻した 2 回］");
-  // 2 回目からは回を添え、実装後レビュー中の進みはレビューのリスト
-  assert.equal(taskListLine(makeTaskSummary(7, { name: "見る", state: "impl_reviewing", round: 2, steps_total: 3, steps_checked: 1 })), "- 0007 見る［実装後レビュー中・2 回目・レビュー 1/3］");
+  // レビュー中の進みは、その側のいまの回の観点
+  assert.equal(taskListLine(makeTaskSummary(7, { name: "見る", state: "impl_reviewing", steps_total: 3, steps_checked: 1 })), "- 0007 見る［実装後レビュー中・観点 1/3］");
   assert.equal(taskListLine(makeTaskSummary(2, { name: "古い案", state: "cancelled", cancel_reason: "やめた\n別の案で", folder_missing: true })), "- 0002 古い案［取消・フォルダが見つからない］ 取消の理由: やめた 別の案で");
   assert.equal(candidateListLine(makeCandidateItem("アイデア/案.md", { pending_proposals: 2 })), "- アイデア/案.md［押されていない確かめ 2］");
   assert.equal(candidateListLine(makeCandidateItem("案.md", { state: "cancelled", cancel_reason: "重複" })), "- 案.md［取消 理由: 重複］");
@@ -104,12 +104,12 @@ test("指示に添える文脈: タスクのチャットは中身・押されて
   assert.match(contextOf({ state: "spec_writing" }), /confirm_steps/);
   assert.match(contextOf({ state: "impl_waiting" }), /実装待ちのタスクです。.*実装中（implementing）/);
   assert.match(contextOf({ state: "impl_review_waiting" }), /実装後レビュー待ちです.*実装後レビュー中（impl_reviewing）/);
-  assert.match(contextOf({ state: "impl_reviewing" }), /add_finding.*`レビュー\.md`.*`レビュー 2\.md`.*実装後レビュー確認（impl_review_checking）/);
+  assert.match(contextOf({ state: "impl_reviewing" }), /write_viewpoints。part で.*viewpoint_id.*add_finding.*new_review.*`実装後レビュー\.md`.*`実装後レビュー 2\.md`.*実装後レビュー確認（impl_review_checking）/);
   assert.match(contextOf({ state: "impl_review_checking" }), /実装後レビュー確認です（利用者がレビュー指摘を読み/);
   assert.match(contextOf({ state: "impl_review_fixing", fix_selected_total: 2, fix_selected_done: 1 }), /実装後レビュー修正中です.*update_finding.*実装後レビュー修正済み（impl_review_fixed）/);
   assert.match(contextOf({ state: "impl_review_fixing", fix_selected_total: 2, fix_selected_done: 2 }), /対応が全部済みました。.*実装後レビュー修正済み（impl_review_fixed）/);
   assert.match(contextOf({ state: "impl_review_fixed" }), /実装後レビュー修正済みです.*再レビューを頼まれたら.*実装後レビュー中（impl_reviewing）/);
-  assert.match(contextOf({ state: "spec_reviewing" }), /仕様レビュー中です。作業を終えたら.*仕様レビュー確認（spec_review_checking）/);
+  assert.match(contextOf({ state: "spec_reviewing" }), /仕様レビュー中です。始めにレビューの観点を書き（edit_task の write_viewpoints。書くと.*`仕様レビュー\.md`.*仕様レビュー確認（spec_review_checking）/);
   assert.match(contextOf({ state: "impl_step_writing" }), /実装ステップ作成です。.*add_step に goal: true.*作業を終えたら.*実装中（implementing）/);
   assert.match(contextOf({ state: "spec_review_checking" }), /仕様レビュー確認です（次にすることは利用者が決めます）/);
   assert.match(contextOf({ state: "done" }), /このタスクは完了です。.*edit_task の state で当たる状態へ戻して/);
@@ -143,6 +143,31 @@ test("確かめの結果の知らせ: 前に送ったあとの結果（前が分
     "  - タスク kickoff 0001 の「完了にする」（確かめ ID: 8）→ 利用者は［しない］で閉じました",
   ]);
   assert.equal(proposalResultsContext({ list: [], recent: true }), null);
+});
+
+test("レビューの行: 側ごとの完了の回数と終えていない回。レビュー中は、回が始まる前なら始め方を、始まっていればその回の観点（ID・部分・チェックした人）", () => {
+  const reviewing = (reviews: AiTaskView["reviews"], viewpoints: AiTaskView["viewpoints"] = []) =>
+    taskBodyLines(running({ summary: makeTaskSummary(63, { state: "impl_reviewing" }), stepLists: [], steps: [], refs: [], reviews, viewpoints })).slice(3);
+  const done = makeTaskReview(1, { side: "spec", status: "completed" });
+  assert.deepEqual(reviewing([done]), [
+    "- レビューの記録: 仕様レビュー完了 1 回",
+    "- いまのレビューの回: まだ始まっていません（edit_task の write_viewpoints で観点を書くと、実装後レビューの回が始まります）",
+    "- レビュー指摘: まだありません（見つけた問題は edit_task の add_finding で登録する）",
+  ]);
+  // 中断中の回は記録に出すが、いまの回ではない（続けるか新しい回にするかは、始めるときにコアが決める）
+  assert.equal(reviewing([done, makeTaskReview(2, { review_number: 1, status: "interrupted" })])[0], "- レビューの記録: 仕様レビュー完了 1 回・実装後レビュー 1 回目は中断中");
+  const current = makeTaskReview(3, { review_number: 2, status: "in_progress" });
+  const viewpoints = [
+    makeTaskReviewViewpoint(5, "型\nを見る", { review_id: 3, checked_at: "2026-12-02T00:00:00Z", checked_by: "ai" }),
+    makeTaskReviewViewpoint(6, "受け入れ", { review_id: 3, part: "spec" }),
+    makeTaskReviewViewpoint(7, "前の回", { review_id: 2 }),
+  ];
+  assert.deepEqual(reviewing([current], viewpoints).slice(1, 4), [
+    "- いまのレビュー「実装後レビュー 2 回目」の観点（[x] は見たもの）:",
+    "  - [x] 観点 ID 5（コード）: 型 を見る（AI がチェック）",
+    "  - [ ] 観点 ID 6（仕様）: 受け入れ",
+  ]);
+  assert.equal(reviewing([current])[1], "- いまのレビュー「実装後レビュー 2 回目」の観点: まだありません（edit_task の write_viewpoints で見る観点を書く）");
 });
 
 test("ツールの結果: 一覧は除いた数・探した文・タスク候補・取り込み待ち、1 件はタスクのチャットとこのチャットのつながり", () => {

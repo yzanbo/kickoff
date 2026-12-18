@@ -10,7 +10,7 @@ import {
   type TaskBranchPrefixChoice,
   type TaskBranchSettings,
 } from "@shared/tasks/branches";
-import { reviewFileNumber, taskNameOf } from "@shared/tasks/names";
+import { reviewFileOf, taskNameOf } from "@shared/tasks/names";
 import type { TaskBranchNameBody, TaskBranchNameResult } from "@shared/tasks/types";
 import { asInvalid, Invalid } from "@/foundation/core/errors";
 import { isBranchName } from "@/foundation/core/workplace/reads";
@@ -30,7 +30,7 @@ const MAX_BRANCH_SOURCE_CHARS = 2000;
 async function taskNoteHead(folder: string, name: string): Promise<string | null> {
   const entries = await fs.readdir(folder, { withFileTypes: true }).catch(() => []);
   const notes = entries
-    .filter((e) => e.isFile() && e.name.toLowerCase().endsWith(".md") && !e.name.startsWith(".") && reviewFileNumber(e.name) === null)
+    .filter((e) => e.isFile() && e.name.toLowerCase().endsWith(".md") && !e.name.startsWith(".") && reviewFileOf(e.name) === null)
     .map((e) => e.name)
     .sort();
   const file = notes.find((n) => n === `${name}.md`) ?? notes[0];

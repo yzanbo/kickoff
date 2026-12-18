@@ -1,8 +1,9 @@
 // 状態に入ったときに起きること（状態ごとに 1 つ。メニュー・ドラッグ・知らせ・元に戻す・頼むボタン・AI のツールのどれで入っても同じ）。
 // 状態を移すトランザクション（stateEdits の moveInTx）の中で呼び、tasks に一緒に書く列を返す。出るときの後始末は持たない
-// （状態を移しても、選んだ指摘（修正対象）・ステップのリストと確定とチェック・作業場所・レビューの記録は消さない。間違えて移しても、すぐ戻せば元どおりになるように）
+// （状態を移しても、選んだ指摘（修正対象）・ステップのリストと確定とチェック・作業場所・レビューの記録は消さない。間違えて移しても、すぐ戻せば元どおりになるように）。
+// ただしレビュー中から抜けるときだけは、終えるか中断するかを stateEdits が先に決める。レビューの回を始めるのは、入ったときではなく AI が実際に始めたとき（reviewEdits.ts の begin）
 import type { TaskState } from "@shared/chat/chatTask";
-import type { ReviewWorkplace } from "@shared/tasks/reviews";
+import type { ReviewSide } from "@shared/tasks/reviews";
 import type { Actor } from "@shared/tasks/types";
 import { implWorkplacePatch, type TaskWorkplace } from "@shared/tasks/workplace";
 import type { TaskRow } from "./db/tasks";
@@ -19,8 +20,6 @@ export interface StateEntry {
   reason: string | null;
   /** 直す指摘（実装後レビュー修正中に入るときに選んだ、確かめ済みの未対応の指摘。選ばずに入れば null で、修正対象の印を変えない） */
   fixIds: readonly number[] | null;
-  /** 頼んだチャットのレビューの作業場所（分からなければ省く） */
-  workplace?: ReviewWorkplace | null;
   /** 頼んだチャットの実装の作業場所（分からなければ省き、前の記録のまま） */
   implWorkplace?: TaskWorkplace | null;
 }
@@ -36,6 +35,15 @@ type OnEnter = (s: TaskService, t: TaskRow, e: StateEntry) => Partial<Entered>;
 
 const implPatch = (e: StateEntry): Entered["patch"] => (e.implWorkplace ? implWorkplacePatch(e.implWorkplace) : {});
 
+/** その側のレビュー中から確認へ入ったときに、進行中の回を終えて件数を固める（回が始まる前なら終える回がないので何もしない。空の回は作らない） */
+const finishReview =
+  (side: ReviewSide, reviewing: TaskState): OnEnter =>
+  (s, t, e) => {
+    const started = e.from === reviewing ? s.reviews.startedReview(t.id, side) : undefined;
+    if (started) s.reviews.completeReview(started.id, e.now);
+    return {};
+  };
+
 /** 状態ごとの入ったときに起きること（ない状態は何もしない。ステップのリストの決まりは stepListModel.ts の listOnEnter） */
 const ON_ENTER: Partial<Record<TaskState, OnEnter>> = {
   // 実装のリストを作る（前の「実装 N」にチェックがあれば次の番号。なければ使い回す）
@@ -49,16 +57,9 @@ const ON_ENTER: Partial<Record<TaskState, OnEnter>> = {
     enterStepList(s, t, "implementing", e);
     return { patch: implPatch(e) };
   },
-  // 実装後レビューの回を始める（進行中の回があれば、その続き。抜けても記録は残すので、戻ると続きになる）
-  impl_reviewing: (s, t, e) => {
-    s.reviews.startOrResumeReview(t.id, t.round, e.workplace);
-    return {};
-  },
-  // 実装後レビュー中から入ったときは、その回を終えて件数を固める（ほかから入ったときは何もしない。修正対象の印は外さない）
-  impl_review_checking: (s, t, e) => {
-    if (e.from === "impl_reviewing") s.reviews.completeActiveReview(t.id, t.round, e.now);
-    return {};
-  },
+  // レビュー中から入ったときは、その側の回を終えて件数を固める（ほかから入ったときは何もしない。修正対象の印・観点の ☑ は外さない）
+  spec_review_checking: finishReview("spec", "spec_reviewing"),
+  impl_review_checking: finishReview("impl", "impl_reviewing"),
   // 直しのリストを作る（前の「直し N」にチェックがあれば次の番号。なければ使い回す。どちらでも直す指摘の数を数える）
   impl_review_fix_step_writing: (s, t, e) => {
     enterStepList(s, t, "impl_review_fix_step_writing", e);

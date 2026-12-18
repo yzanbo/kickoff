@@ -55,9 +55,9 @@ test("fixInChat: sendChat が失敗したら実装後レビュー確認・選択
     });
     const taskDir = service.folderPathOf(project, task.folder);
     fs.mkdirSync(taskDir, { recursive: true });
-    const r1 = service.reviews.startOrResumeReview(task.id, 1, { kind: "main", worktree_path: null });
+    const r1 = service.reviews.createReview(task.id, "impl", { workplace: { kind: "main", worktree_path: null }, snapshot: null, at: clock.iso() });
     const f1 = service.reviews.addFinding(task.id, { reviewId: r1.id, title: "修正対象A", body: "本文", evidence: null, actor: "ai" });
-    service.reviews.completeActiveReview(task.id, 1, clock.iso());
+    service.reviews.completeReview(r1.id, clock.iso());
     await service.backupTask(project, task.id);
 
     const edits = createTaskEdits(service, clock, { chatTitle: () => null, projectName: () => null });

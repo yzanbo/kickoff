@@ -1,17 +1,23 @@
-// タスクの AI ツールによる状態変更（edit_task の kind: state）。どの状態へも聞かずに移せる（flow.ts）。
-// 同一プロジェクトのチャットからの実装開始・実装後レビュー開始だけ作業場所を記録する
+// タスクの AI ツールによる状態変更（edit_task の kind: state）。どの状態へも聞かずに移せる（flow.ts）。レビュー中から移すときは、確認へなら回を終え、
+// ほかへなら中断して入る前の状態へ戻してから移す（stateEdits.ts）。レビュー中へ移したときは、AI が実際にレビューを始めるので回を始める。
+// 同じプロジェクトのチャットからの実装開始とレビューの回だけ作業場所を記録する
 import { TASK_STATE_LABELS, type TaskState } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
+import { reviewingSideOf, reviewTitle } from "@shared/tasks/reviews";
 import { workplaceOfChat } from "@shared/tasks/workplace";
 import { need, type TaskToolDeps } from "./aiTaskBase";
+import { beganText, chatReviewWorkplace } from "./aiTaskReviews";
 import type { TaskRow } from "./db/tasks";
+import { AI_REVIEW_NOT_STARTED, reviewBackOf, reviewLeaveOf } from "./reviewRoundModel";
 
 /** 移したあとに次にすること（なければ空） */
 const AFTER_MOVE: Partial<Record<TaskState, string>> = {
   impl_review_waiting: "実装後レビューを頼むか、そのまま完了にするかは利用者が決めます。",
+  spec_reviewing:
+    "始めにレビューの観点を書き（edit_task の write_viewpoints）、1 つ見たら check_step の viewpoint_id でチェックを入れます。見つけた問題は edit_task の add_finding で登録し、終えたら仕様レビュー確認（spec_review_checking）にしてください。",
   impl_reviewing:
-    "始めにいまの回のレビューの観点を書き（edit_task の write_review_steps）、見たら check_step でチェックを入れます。見つけた問題は edit_task の add_finding で登録し（再指摘は update_finding で未対応に戻す）、終えたら実装後レビュー確認（impl_review_checking）にしてください。",
+    "始めにレビューの観点を書き（edit_task の write_viewpoints。part でコード（code）と仕様（spec）に分ける）、1 つ見たら check_step の viewpoint_id でチェックを入れます。見つけた問題は edit_task の add_finding で登録し（再指摘は update_finding で未対応に戻す）、終えたら実装後レビュー確認（impl_review_checking）にしてください。",
   impl_review_checking: "利用者がレビュー指摘を読んで、指摘を選んで修正するか、見送るか、完了にするかを決めます。",
   impl_review_fixed: "再レビュー（実装後レビューを頼む）か完了かは利用者が決めます。",
   impl_step_writing: "いまのリストにステップを書いてください（完了条件の行は add_step の goal: true）。",
@@ -33,11 +39,24 @@ export async function runTaskStateTool(
 ): Promise<string> {
   const to = need(rawState, "state", "state");
   if (row.state === to) return `${label}は、もう${TASK_STATE_LABELS[to]}です。`;
+  const leaving = reviewingSideOf(row.state);
+  const finishing = leaving !== null ? d.service.reviews.startedReview(row.id, leaving) : undefined;
+  const back = reviewBackOf(d.service.records.events.stateChanges(row.id).at(-1), row.state);
+  const leave = back === null ? null : reviewLeaveOf(row.state, to, finishing !== undefined, back);
+  // 回が始まる前に確認へ移すのは、承認を聞く前に断る（setState も同じ決まりで断る）
+  if (leave?.kind === "not_started") throw new Error(AI_REVIEW_NOT_STARTED);
   await approve(`状態を${TASK_STATE_LABELS[to]}にする`);
-  const sameProject = self.project_id === project.id;
-  const workplace = sameProject && to === "impl_reviewing" ? workplaceOfChat(self) : undefined;
-  const implWorkplace = sameProject && to === "implementing" ? workplaceOfChat(self) : undefined;
-  await d.edits.setState(project, row.number, to, "ai", { workplace, implWorkplace, ...(to === "cancelled" ? { reason } : {}) });
+  const implWorkplace = self.project_id === project.id && to === "implementing" ? workplaceOfChat(self) : undefined;
+  await d.edits.setState(project, row.number, to, "ai", { implWorkplace, ...(to === "cancelled" ? { reason } : {}) });
+  const interrupted = back === null || back === to ? "（レビューを中断しました）" : `（レビューを中断して${TASK_STATE_LABELS[back]}に戻してから移しました）`;
+  const left = leave === null ? "" : finishing && leave.kind === "finish" ? `（${reviewTitle(finishing.side, finishing.review_number)}を終えました）` : interrupted;
+  const entering = reviewingSideOf(to);
+  let began = "";
+  if (entering !== null) {
+    const before = d.service.reviews.startedReview(row.id, entering);
+    const open = d.service.reviews.openReview(row.id, entering);
+    began = beganText(before, open, await d.edits.reviews.begin(project, row.number, entering, chatReviewWorkplace(self, project)));
+  }
   d.turnNotes.moved(chatId, project.id, row.number, to);
-  return `${label}を${TASK_STATE_LABELS[to]}にしました。${AFTER_MOVE[to] ?? ""}`;
+  return `${label}を${TASK_STATE_LABELS[to]}にしました${left}${began}。${AFTER_MOVE[to] ?? ""}`;
 }

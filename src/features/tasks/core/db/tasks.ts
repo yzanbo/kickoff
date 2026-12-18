@@ -19,8 +19,6 @@ export interface NewTaskRow {
   folder: string;
   state: TaskState;
   cancel_reason?: string | null;
-  /** 省けば 1 回目 */
-  round?: number;
   /** 実装した作業場所の種類・ワークツリーパス（未記録は null） */
   impl_workplace_kind?: TaskWorkplaceKind | null;
   impl_worktree_path?: string | null;
@@ -67,7 +65,7 @@ export function createTaskStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
     },
     update: (
       id: number,
-      patch: Partial<Pick<TaskRow, "folder" | "state" | "cancel_reason" | "round" | "impl_workplace_kind" | "impl_worktree_path" | "state_changed_at">>,
+      patch: Partial<Pick<TaskRow, "folder" | "state" | "cancel_reason" | "impl_workplace_kind" | "impl_worktree_path" | "state_changed_at">>,
     ): TaskRow => tasks.update(id, patch),
     remove: (id: number): boolean => tasks.remove(id),
     /** タスクごとの、探す文（ステップの文と参考資料のメモ。プロジェクトのぶんを 2 つの問い合わせで引く） */

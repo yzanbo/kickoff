@@ -1,7 +1,6 @@
 // タスクのルート（取り決めは @shared/tasks/contract.ts）。変える操作は、変えたあとの 1 件の画面か候補を返す
 import { z } from "zod";
 import { taskContract } from "@shared/tasks/contract";
-import { moveBlockReason } from "@shared/tasks/flow";
 import type { Project } from "@shared/projects/types";
 import { TASK_SEARCH_MAX } from "@shared/tasks/types";
 import { isTaskPromptKind, type TaskPromptKind } from "@shared/tasks/prompts";
@@ -33,9 +32,11 @@ import {
   taskBranchNameSchema,
   newStepSchema,
   newTaskSchema,
+  newViewpointSchema,
   proposalAnswerSchema,
   refPatchSchema,
   stepPatchSchema,
+  viewpointPatchSchema,
   taskBranchSettingsSchema,
   taskImportSchema,
   taskPatchSchema,
@@ -69,7 +70,7 @@ export function taskRoutes(d: {
 }) {
   const { service: s, structure, edits, proposals, chats, start, imports, githubStates } = d;
   return implement(taskContract, {
-    context: { projectId: d.projectParam, number: numberParam, stepId: numberParam, findingId: numberParam, linkId: numberParam, refId: numberParam, proposalId: numberParam, chatId: numberParam, kind: kindParam },
+    context: { projectId: d.projectParam, number: numberParam, stepId: numberParam, reviewId: numberParam, viewpointId: numberParam, findingId: numberParam, linkId: numberParam, refId: numberParam, proposalId: numberParam, chatId: numberParam, kind: kindParam },
     "GET /api/tasks": { run: () => s.index() },
     "GET /api/projects/:projectId/tasks": { run: ({ projectId }) => s.board(projectId) },
     "GET /api/projects/:projectId/task-search": { query: searchQuery, run: ({ projectId, query }) => s.search(projectId, query.q ?? "") },
@@ -88,8 +89,7 @@ export function taskRoutes(d: {
         // （半分だけ変えないため。setState も同じ決まりで断る）
         if (body.state !== undefined) {
           if (body.via === undefined) throw new Invalid("状態を移すときは、移し方（via）を書いてください");
-          const blocked = moveBlockReason(body.state, body.via);
-          if (blocked !== null) throw new Invalid(blocked);
+          edits.checkMove(projectId, number, body.state, body.via);
         }
         if (body.name !== undefined) await structure.rename(projectId, number, body.name, "user");
         if (body.state !== undefined) {
@@ -97,12 +97,10 @@ export function taskRoutes(d: {
             via: body.via,
             reason: body.cancel_reason,
             fixFindingIds: body.fix_finding_ids,
-            workplace: body.review_workplace,
             implWorkplace: body.impl_workplace,
           });
         } else {
           if (body.cancel_reason !== undefined) await edits.setCancelReason(projectId, number, body.cancel_reason, "user");
-          if (body.review_workplace !== undefined) await edits.recordReviewWorkplace(projectId, number, body.review_workplace);
           if (body.impl_workplace !== undefined) await edits.recordImplWorkplace(projectId, number, body.impl_workplace);
         }
         // 状態を変えられてから（移せなければ上で 400 になり、チャットはそのまま）
@@ -137,6 +135,27 @@ export function taskRoutes(d: {
     "DELETE /api/projects/:projectId/tasks/:number/steps/:stepId": {
       run: async ({ projectId, number, stepId }) => {
         await edits.steps.remove(projectId, number, stepId, "user");
+        return s.detail(projectId, number);
+      },
+    },
+    "POST /api/projects/:projectId/tasks/:number/reviews/:reviewId/viewpoints": {
+      body: newViewpointSchema,
+      run: async ({ projectId, number, reviewId, body }) => {
+        await edits.viewpoints.add(projectId, number, reviewId, body, "user");
+        return s.detail(projectId, number);
+      },
+    },
+    "PATCH /api/projects/:projectId/tasks/:number/viewpoints/:viewpointId": {
+      body: viewpointPatchSchema,
+      run: async ({ projectId, number, viewpointId, body }) => {
+        if (body.text !== undefined) await edits.viewpoints.setText(projectId, number, viewpointId, body.text, "user");
+        if (body.checked !== undefined) await edits.viewpoints.check(projectId, number, viewpointId, body.checked, "user");
+        return s.detail(projectId, number);
+      },
+    },
+    "DELETE /api/projects/:projectId/tasks/:number/viewpoints/:viewpointId": {
+      run: async ({ projectId, number, viewpointId }) => {
+        await edits.viewpoints.remove(projectId, number, viewpointId, "user");
         return s.detail(projectId, number);
       },
     },

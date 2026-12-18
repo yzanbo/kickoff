@@ -13,26 +13,26 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-test("リスト・レビューの書きかけ検知と破棄: 空白だけは未送信とみなさない", () => {
+test("リストの書きかけ検知と破棄: 空白だけは未送信とみなさない", () => {
   const drafts = createStepDrafts();
   assert.equal(drafts.hasUnsavedDrafts(), false);
 
   drafts.setDraft("list:1", "   ");
   assert.equal(drafts.hasUnsavedDrafts(), false);
 
-  drafts.setDraft("review", "観点を確認する");
+  drafts.setDraft("list:2", "観点を確認する");
   assert.equal(drafts.hasUnsavedDrafts(), true);
 
   drafts.discardAll();
   assert.equal(drafts.getDraft("list:1"), "");
-  assert.equal(drafts.getDraft("review"), "");
+  assert.equal(drafts.getDraft("list:2"), "");
   assert.equal(drafts.hasUnsavedDrafts(), false);
 });
 
 test("saveAll: 書き始めた順に保存し、成功した欄はクリアして失敗した欄だけ残す（再実行で二重追加しない）", async () => {
   const drafts = createStepDrafts();
   drafts.setDraft("list:1", "実装する");
-  drafts.setDraft("review", "境界条件を見る");
+  drafts.setDraft("list:2", "境界条件を見る");
 
   const sent: { target: StepDraftTarget; text: string }[] = [];
   const firstOk = await drafts.saveAll(async (target, text) => {
@@ -43,11 +43,11 @@ test("saveAll: 書き始めた順に保存し、成功した欄はクリアし�
   assert.equal(firstOk, false);
   assert.deepEqual(sent, [
     { target: "list:1", text: "実装する" },
-    { target: "review", text: "境界条件を見る" },
+    { target: "list:2", text: "境界条件を見る" },
   ]);
-  // 成功したリストの欄はクリアされ、失敗したレビューの欄だけ残る
+  // 成功したリストの欄はクリアされ、失敗したリストの欄だけ残る
   assert.equal(drafts.getDraft("list:1"), "");
-  assert.equal(drafts.getDraft("review"), "境界条件を見る");
+  assert.equal(drafts.getDraft("list:2"), "境界条件を見る");
   assert.equal(drafts.hasUnsavedDrafts(), true);
 
   // もう一度 saveAll しても、成功済みのリストの欄は再送されない
@@ -58,10 +58,10 @@ test("saveAll: 書き始めた順に保存し、成功した欄はクリアし�
   assert.equal(secondOk, true);
   assert.deepEqual(sent, [
     { target: "list:1", text: "実装する" },
-    { target: "review", text: "境界条件を見る" },
-    { target: "review", text: "境界条件を見る" },
+    { target: "list:2", text: "境界条件を見る" },
+    { target: "list:2", text: "境界条件を見る" },
   ]);
-  assert.equal(drafts.getDraft("review"), "");
+  assert.equal(drafts.getDraft("list:2"), "");
   assert.equal(drafts.hasUnsavedDrafts(), false);
 });
 
@@ -128,10 +128,10 @@ test("送信中の書きかけは未送信と二重扱いせず、saveAll・wait
   assert.equal(drafts.hasInFlight(), false);
 });
 
-test("saveAll: リスト・レビュー両方の書きかけがあり 1 件目送信中に shouldContinue が false になったら 2 件目を送信せず中断する", async () => {
+test("saveAll: 2 つのリストの書きかけがあり 1 件目送信中に shouldContinue が false になったら 2 件目を送信せず中断する", async () => {
   const drafts = createStepDrafts();
   drafts.setDraft("list:1", "1 件目のステップ");
-  drafts.setDraft("review", "2 件目のレビュー観点");
+  drafts.setDraft("list:2", "2 件目のステップ");
 
   const firstGate = deferred<boolean>();
   const sent: { target: StepDraftTarget; text: string }[] = [];
@@ -154,13 +154,13 @@ test("saveAll: リスト・レビュー両方の書きかけがあり 1 件目�
   // 1 件目は保存成功でクリアされるが、2 件目は送信されず入力のまま残る
   assert.deepEqual(sent, [{ target: "list:1", text: "1 件目のステップ" }]);
   assert.equal(drafts.getDraft("list:1"), "");
-  assert.equal(drafts.getDraft("review"), "2 件目のレビュー観点");
+  assert.equal(drafts.getDraft("list:2"), "2 件目のステップ");
   assert.equal(drafts.hasUnsavedDrafts(), true);
 });
 
 test("書き始めた順に送る（リストは増えるので、欄の並びを決め打ちにしない）", async () => {
   const drafts = createStepDrafts();
-  drafts.setDraft("review", "観点");
+  drafts.setDraft("list:2", "観点");
   drafts.setDraft(listDraftTarget(3), "直し");
   drafts.setDraft("current", "実装");
   const sent: StepDraftTarget[] = [];
@@ -171,11 +171,10 @@ test("書き始めた順に送る（リストは増えるので、欄の並び�
     }),
     true,
   );
-  assert.deepEqual(sent, ["review", "list:3", "current"]);
+  assert.deepEqual(sent, ["list:2", "list:3", "current"]);
 });
 
-test("stepDraftBody: リストの欄はそのリストへ、いまのリストの欄は足す先を書かず、レビューの欄は観点として足す", () => {
+test("stepDraftBody: リストの欄はそのリストへ、いまのリストの欄は足す先を書かない", () => {
   assert.deepEqual(stepDraftBody(listDraftTarget(12), "a"), { text: "a", list_id: 12 });
   assert.deepEqual(stepDraftBody("current", "b"), { text: "b" });
-  assert.deepEqual(stepDraftBody("review", "c"), { text: "c", kind: "review" });
 });

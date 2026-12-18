@@ -2,8 +2,8 @@
 import { TASK_STATE_LABELS, TASK_STATES, taskTitle, type TaskState } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import type { GitWorktree } from "@shared/foundation/workplace";
-import { handMoveBlockReason } from "@shared/tasks/flow";
-import { PROPOSAL_KIND_LABELS, type TaskSummary } from "@shared/tasks/types";
+import { handMoveBlockReason, reviewExitActionsOf } from "@shared/tasks/flow";
+import { PROPOSAL_KIND_LABELS, type TaskMoveVia, type TaskSummary } from "@shared/tasks/types";
 
 /** move = ほかの状態へ進める・戻す・done = 完了へ（確かめる）・cancel = 取消へ（理由を聞く） */
 export type StateActionKind = "move" | "done" | "cancel";
@@ -15,18 +15,23 @@ export interface StateAction {
   label: string;
   /** 押せない理由（押せれば null） */
   disabled: string | null;
+  /** 移し方（省けば押した操作の移し方。レビューを中断して戻すのは元に戻す（undo）） */
+  via?: TaskMoveVia;
 }
 
 const order = (state: TaskState): number => TASK_STATES.indexOf(state);
 
 /** stateActionsOf・stateDropOf で参照するタスクの最小項目 */
-export type StateActionTask = Pick<TaskSummary, "state">;
+export type StateActionTask = Pick<TaskSummary, "state" | "review_started" | "review_back_state">;
 
 /**
  * いまの状態から人が移せる先（進める先を流れの順に、戻す先を近い順に、取消をいつも最後に）。どの状態へも移せるが、
- * AI の番（青）の状態は押せない（handMoveBlockReason。コアと同じ）。ステップの確定は実装中・修正中へ入ったときにコアがするので、仕様作成から実装待ちへもそのまま移す
+ * AI の番（青）の状態は押せない（handMoveBlockReason。コアと同じ）。ステップの確定は実装中・修正中へ入ったときにコアがするので、仕様作成から実装待ちへもそのまま移す。
+ * レビュー中は「レビューを終えて、確認にする」と「レビューを中断して、戻す」だけ（flow.ts の reviewExitActionsOf。コアも同じ決まりで断る）
  */
 export function stateActionsOf(task: StateActionTask): StateAction[] {
+  const exits = reviewExitActionsOf(task);
+  if (exits !== null) return exits.map((a): StateAction => ({ kind: "move", to: a.to, label: a.label, disabled: null, via: a.via }));
   const from = task.state;
   const targets = TASK_STATES.filter((to) => to !== from && to !== "cancelled");
   const forward = targets.filter((to) => order(to) > order(from));

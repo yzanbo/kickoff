@@ -1,83 +1,121 @@
-// 1 件の画面の「レビュー指摘」欄の計算: 見出しのレビュー完了回数・指摘件数、進行中/完了済みの回（新しい順）、旧レビュー資料、修正時の作業場所候補
+// 1 件の画面の「レビュー指摘」欄の計算: 見出しの側ごとのレビュー完了回数・指摘件数、レビューごと（両側。新しく始めた順）の見出しと数・
+// 部分ごとの観点・指摘、レビューのファイル、修正時の作業場所候補
 import type { Chat } from "@shared/chat/types";
 import type { GitWorktree } from "@shared/foundation/workplace";
-import { findingsInReview, standaloneFindings, type TaskReview, type TaskReviewFinding } from "@shared/tasks/reviews";
+import {
+  completedReviewCountOf,
+  findingsInReview,
+  REVIEW_PART_LABELS,
+  REVIEW_PARTS,
+  REVIEW_SIDE_LABELS,
+  REVIEW_SIDES,
+  reviewingSideOf,
+  reviewTitle,
+  standaloneFindings,
+  viewpointsOf,
+  type ReviewPart,
+  type ReviewSide,
+  type ReviewStatus,
+  type TaskReview,
+  type TaskReviewFinding,
+  type TaskReviewViewpoint,
+} from "@shared/tasks/reviews";
 import type { TaskDetail, TaskSummary } from "@shared/tasks/types";
 import { reviewedWorkplaceOf, taskWorktreeLabel, type ReviewedWorkplace, type StartTarget } from "./taskStartModel";
 
 export interface ReviewHeaderSummary {
-  /** 「レビュー完了 2 回」または旧資料のみの場合「レビュー完了回数の記録なし」 */
+  /** 「仕様レビュー完了 1 回・実装後レビュー完了 2 回」（まだしていない側は出さない）。どちらもなく、レビューのファイルだけなら「レビュー完了回数の記録なし」 */
   completedLabel: string;
   /** 「未対応 1 / 全 3 件」または「指摘 0 件」 */
   findingLabel: string;
 }
 
+/** レビューの中の、部分ごとの観点（実装後レビューはコード・仕様の見出しを付ける。仕様レビューは部分を持たないので 1 つで見出しなし） */
+export interface ViewpointGroupView {
+  part: ReviewPart | null;
+  head: string | null;
+  viewpoints: TaskReviewViewpoint[];
+}
+
 export interface ReviewRoundView {
   review: TaskReview;
-  label: string;
+  /** 「実装後レビュー 2 回目（中断中）」 */
+  title: string;
+  /** 「観点 2/4・指摘 0 件」 */
   countLabel: string;
+  groups: ViewpointGroupView[];
   findings: TaskReviewFinding[];
   defaultOpen: boolean;
 }
 
 export interface ReviewsView {
-  active: { review: TaskReview; label: string; findings: TaskReviewFinding[] } | null;
-  /** 完了した各回（新しい順） */
-  completed: ReviewRoundView[];
-  /** どのレビュー回にも紐づかない手動登録の指摘 */
+  /** レビューごと（両側。新しく始めた順） */
+  rounds: ReviewRoundView[];
+  /** レビュー中で、その側の回がまだ始まっていない（AI がレビューを始めると回が出ることを添える。始まっていれば null） */
+  waiting: ReviewSide | null;
+  /** どのレビューにも紐づかない指摘（回が始まる前やレビューの外で人が足したもの） */
   standalone: TaskReviewFinding[];
-  /** 完了記録と機械的に対応づけない過去のレビュー資料（レビュー*.md） */
-  legacyFiles: string[];
+  /** タスクのフォルダの直下のレビューのファイル */
+  files: string[];
 }
 
-/** 「レビュー指摘」欄の見出しに出す累計と指摘件数（欄を閉じていても読める） */
+/** 「レビュー指摘」欄の見出しに出す、側ごとの完了の回数と指摘の件数（欄を閉じていても読める） */
 export function reviewSectionSummaryOf(
-  task: Pick<TaskSummary, "review_completed_count" | "open_findings_count" | "total_findings_count">,
-  legacyFileCount: number,
+  task: Pick<TaskSummary, "open_findings_count" | "total_findings_count">,
+  reviews: readonly Pick<TaskReview, "side" | "status">[],
+  fileCount: number,
 ): ReviewHeaderSummary {
-  const completedLabel =
-    task.review_completed_count > 0
-      ? `レビュー完了 ${task.review_completed_count} 回`
-      : legacyFileCount > 0
-        ? "レビュー完了回数の記録なし"
-        : "レビュー完了 0 回";
-  const findingLabel =
-    task.total_findings_count > 0 ? `未対応 ${task.open_findings_count} / 全 ${task.total_findings_count} 件` : "指摘 0 件";
+  const done = REVIEW_SIDES.flatMap((side) => {
+    const n = completedReviewCountOf(reviews, side);
+    return n > 0 ? [`${REVIEW_SIDE_LABELS[side]}完了 ${n} 回`] : [];
+  });
+  const completedLabel = done.length > 0 ? done.join("・") : fileCount > 0 ? "レビュー完了回数の記録なし" : "レビュー完了 0 回";
+  const findingLabel = task.total_findings_count > 0 ? `未対応 ${task.open_findings_count} / 全 ${task.total_findings_count} 件` : "指摘 0 件";
   return { completedLabel, findingLabel };
 }
 
-/** 完了した回の指摘件数の表示（null = 記録なし、0 = 指摘なし、1 以上 = 指摘 N 件） */
-export function reviewFindingCountLabel(count: number | null): string {
-  if (count === null) return "指摘数: 記録なし";
-  return count === 0 ? "指摘なし" : `指摘 ${count} 件`;
+/** 回の状態の添え書き（完了は添えない） */
+const STATUS_NOTES: Record<ReviewStatus, string> = { in_progress: "（進行中）", interrupted: "（中断中）", closed: "（中断して閉じた）", completed: "" };
+
+/** レビューの見出し（「仕様レビュー 1 回目」「実装後レビュー 2 回目（中断中）」） */
+export const reviewRoundTitle = (review: Pick<TaskReview, "side" | "review_number" | "status">): string =>
+  `${reviewTitle(review.side, review.review_number)}${STATUS_NOTES[review.status]}`;
+
+/** レビューの数（「観点 2/4・指摘 0 件」。完了した回の指摘は終えたときに固めた件数で、記録がなければ「指摘数の記録なし」） */
+export function reviewRoundCountLabel(review: Pick<TaskReview, "status" | "finding_count">, viewpoints: readonly Pick<TaskReviewViewpoint, "checked_at">[], findings: number): string {
+  const checked = viewpoints.filter((v) => v.checked_at !== null).length;
+  const count = review.status === "completed" ? review.finding_count : findings;
+  return `観点 ${checked}/${viewpoints.length}・${count === null ? "指摘数の記録なし" : `指摘 ${count} 件`}`;
 }
 
-/** レビュー指摘欄の中身（進行中の回・完了済みの回（新しい順）・手動登録の指摘・過去のレビュー資料） */
-export function reviewsViewOf(detail: Pick<TaskDetail, "reviews" | "findings">, legacyFiles: readonly string[]): ReviewsView {
-  const activeReview = detail.reviews.find((r) => r.status === "in_progress") ?? null;
-  const active = activeReview
-    ? {
-        review: activeReview,
-        label: `${activeReview.review_number} 回目のレビュー中`,
-        findings: findingsInReview(detail.findings, activeReview.review_number),
-      }
-    : null;
-  const completed = detail.reviews
-    .filter((r) => r.status === "completed")
-    .sort((a, b) => b.review_number - a.review_number)
-    .map((review, index): ReviewRoundView => ({
+/** 部分ごとの観点（実装後レビューは観点がなくてもコード・仕様の両方を出す。人がどちらへも足せるように） */
+export function viewpointGroupsOf(review: Pick<TaskReview, "id" | "side">, viewpoints: readonly TaskReviewViewpoint[]): ViewpointGroupView[] {
+  const list = viewpointsOf(viewpoints, review.id);
+  if (review.side === "spec") return [{ part: null, head: null, viewpoints: list }];
+  return REVIEW_PARTS.map((part) => ({ part, head: REVIEW_PART_LABELS[part], viewpoints: list.filter((v) => (v.part ?? "code") === part) }));
+}
+
+/**
+ * レビュー指摘欄の中身（レビューごと（新しく始めた順）・回が始まる前の案内・手動登録の指摘・レビューのファイル）。初めて見るときは、
+ * まだ終えていない回を開き、なければいちばん新しい回だけを開く
+ */
+export function reviewsViewOf(detail: Pick<TaskDetail, "task" | "reviews" | "viewpoints" | "findings">, files: readonly string[]): ReviewsView {
+  const sorted = [...detail.reviews].sort((a, b) => b.id - a.id);
+  const anyOpen = sorted.some((r) => r.status === "in_progress" || r.status === "interrupted");
+  const rounds = sorted.map((review, index): ReviewRoundView => {
+    const findings = findingsInReview(detail.findings, review.id);
+    const open = review.status === "in_progress" || review.status === "interrupted";
+    return {
       review,
-      label: `${review.review_number} 回目`,
-      countLabel: reviewFindingCountLabel(review.finding_count),
-      findings: findingsInReview(detail.findings, review.review_number),
-      defaultOpen: active === null && index === 0,
-    }));
-  return {
-    active,
-    completed,
-    standalone: standaloneFindings(detail.findings),
-    legacyFiles: [...legacyFiles],
-  };
+      title: reviewRoundTitle(review),
+      countLabel: reviewRoundCountLabel(review, viewpointsOf(detail.viewpoints, review.id), findings.length),
+      groups: viewpointGroupsOf(review, detail.viewpoints),
+      findings,
+      defaultOpen: anyOpen ? open : index === 0,
+    };
+  });
+  const side = reviewingSideOf(detail.task.state);
+  return { rounds, waiting: side !== null && !detail.task.review_started ? side : null, standalone: standaloneFindings(detail.findings), files: [...files] };
 }
 
 /** レビュー指摘修正の作業場所の候補と既定値（レビュー時の作業場所が使えるなら既定、使えない/不明なら利用者が選ぶ） */

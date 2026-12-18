@@ -50,6 +50,16 @@ test("状態を移す操作: いまの状態のほかのすべてを、進める
   assert.ok(fromCancelled.every((a) => a[0] !== "cancel"));
 });
 
+test("状態を移す操作: レビュー中は「終えて確認にする」（メニュー）と「中断して戻す」（元に戻す）だけ。回が始まる前は中断だけ", () => {
+  const exits = (patch: Parameters<typeof makeTaskSummary>[1]) => stateActionsOf(makeTaskSummary(1, patch)).map((a) => [a.to, a.label, a.via]);
+  assert.deepEqual(exits({ state: "impl_reviewing", review_started: true, review_back_state: "impl_review_fixed" }), [
+    ["impl_review_checking", "レビューを終えて、実装後レビュー確認にする", "menu"],
+    ["impl_review_fixed", "レビューを中断して、実装後レビュー修正済みに戻す", "undo"],
+  ]);
+  // 回が始まる前は終える回がないので、中断だけ。戻る先が分からなければ流れの 1 つ前
+  assert.deepEqual(exits({ state: "spec_reviewing", review_started: false, review_back_state: null }), [["spec_writing", "レビューを中断して、仕様作成に戻す", "undo"]]);
+});
+
 test("完了にする確かめ: チェックのないステップが残っていれば数を添える", () => {
   assert.deepEqual(doneConfirmOf(makeTaskSummary(63, { name: "一覧", steps_total: 5, steps_checked: 3 })), {
     title: "「0063 一覧」を完了にしますか？",

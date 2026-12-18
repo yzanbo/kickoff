@@ -113,6 +113,7 @@ export function createTaskAiViews(d: TaskAiViewDeps) {
         stepLists: s.steps.lists.list(current.id),
         steps: s.steps.list(current.id),
         reviews: s.reviews.listReviews(current.id),
+        viewpoints: s.reviews.viewpoints.listViewpoints(current.id),
         findings: s.reviews.listFindings(current.id),
         githubLinks,
         ...(githubStates ? { githubStates } : {}),

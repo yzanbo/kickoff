@@ -209,7 +209,11 @@ test("旧控えと新控えの取り込み: 完了回数が重複せず、レビ
     cancel_reason: null,
     steps_confirmed_at: "2026-11-01T00:00:00.000Z",
     round: 2,
-    steps: [{ text: "実装する", round: 1, kind: "run", checked_at: "2026-11-02T00:00:00.000Z", checked_by: "ai" }],
+    steps: [
+      { text: "実装する", round: 1, kind: "run", checked_at: "2026-11-02T00:00:00.000Z", checked_by: "ai" },
+      // 回ごとのレビューの観点は、その回の最後の実装後レビューの観点として読む（部分はコード）
+      { text: "型を見る", round: 2, kind: "review", checked_at: "2026-11-04T00:00:00.000Z", checked_by: "ai" },
+    ],
     refs: [],
     history: [
       { from: "reviewing", to: "confirming", reason: null, actor: "ai", at: "2026-11-02T01:00:00.000Z" },
@@ -223,20 +227,31 @@ test("旧控えと新控えの取り込み: 完了回数が重複せず、レビ
   assert.equal(d70.task.state, "impl_review_checking");
   assert.equal(d70.task.review_completed_count, 2);
   assert.deepEqual(
-    d70.reviews.map((r) => [r.review_number, r.impl_round, r.status, r.finding_count, r.completed_at]),
+    d70.reviews.map((r) => [r.side, r.review_number, r.status, r.finding_count, r.completed_at]),
     [
-      [1, 1, "completed", null, "2026-11-02T01:00:00.000Z"],
-      [2, 2, "completed", null, "2026-11-05T00:00:00.000Z"],
+      ["impl", 1, "completed", null, "2026-11-02T01:00:00.000Z"],
+      ["impl", 2, "completed", null, "2026-11-05T00:00:00.000Z"],
     ],
+  );
+  assert.equal(d70.steps.length, 1);
+  assert.deepEqual(
+    d70.viewpoints.map((v) => [v.review_id, v.part, v.text, v.checked_by]),
+    [[d70.reviews[1]?.id, "code", "型を見る", "ai"]],
   );
 
   // 書き出された新控えを別番号フォルダへ写して再取り込みしても、history と二重カウントされない
   const rewritten = JSON.parse(fs.readFileSync(path.join(root, "0070_旧控え", ".kickoff-task.json"), "utf8"));
+  // 新しい控えは回を持たず、記録に側と観点を持つ
+  assert.deepEqual(
+    [rewritten.round, rewritten.steps.map((st: object) => "kind" in st), rewritten.reviews.map((r: { side: string; viewpoints: unknown[] }) => [r.side, r.viewpoints.length])],
+    [undefined, [false], [["impl", 0], ["impl", 1]]],
+  );
   folder("0071_再取り込み", { ".kickoff-task.json": JSON.stringify({ ...rewritten, number: 71, name: "再取り込み" }) });
   assert.deepEqual(await importFolders("0071_再取り込み"), { imported: [71], failed: [] });
   const d71 = await detail(71);
   assert.equal(d71.task.review_completed_count, 2);
   assert.equal(d71.reviews.length, 2);
+  assert.deepEqual(d71.viewpoints.map((v) => v.text), ["型を見る"]);
 
   // 2. 新控え（レビュー 2 回・再指摘・修正対象・実装後レビュー修正済み）を往復復元しても重複しない
   const richBackup = {

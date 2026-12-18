@@ -1,10 +1,12 @@
-// API のテスト: 状態を移す（移し方 via で人がメニュー・ドラッグから AI の番（青）へ入れないこと・移しても修正対象の印・ステップのリストの確定・レビューの記録を消さないこと）
+// API のテスト: 状態を移す（移し方 via で人がメニュー・ドラッグから AI の番（青）へ入れないこと・移しても修正対象の印・ステップのリストの確定・レビューの記録を消さないこと）。
+// レビュー中からの抜け方と回の始め方は routes.reviewRounds.test.ts
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { isAiTurnState, TASK_STATES, type TaskState } from "@shared/chat/chatTask";
 import { AI_TURN_ENTRY_NOTE } from "@shared/tasks/flow";
 import type { TaskDetail, TaskMoveVia } from "@shared/tasks/types";
-import { errorOf, setup } from "@/app/core/testing/testServer";
+import { sendAndWait } from "@/features/chat/core/testing";
+import { errorOf, setup, watchTools } from "@/app/core/testing/testServer";
 
 function setupMoves() {
   const t = setup({ features: ["tasks"] });
@@ -63,8 +65,9 @@ test("移し方: メニュー・ドラッグでは AI の番（青）へ入れ�
   ]);
 });
 
-test("移しても消さない: 進行中のレビューの記録は抜けても残って戻れば同じ回の続きになり、修正対象の印とステップのリストの確定はどこへ移しても残る", async () => {
-  const { api, projectId, create, detail, patch, move } = setupMoves();
+test("移しても消さない: 中断して戻しても回（中断中）とそこで足した指摘は残り、修正対象の印とステップのリストの確定はどこへ移しても残る", async () => {
+  const t = setupMoves();
+  const { api, projectId, create, detail, patch, move } = t;
   const n = await create("消さない");
   const params = { projectId, number: n };
   await api("POST /api/projects/:projectId/tasks/:number/steps", { params, body: { text: "作る" } });
@@ -74,47 +77,45 @@ test("移しても消さない: 進行中のレビューの記録は抜けても
   assert.notEqual(confirmedAt, null);
   await move(n, "impl_review_waiting", "menu");
   await move(n, "impl_reviewing", "start");
-  const finding = (await api("POST /api/projects/:projectId/tasks/:number/findings", { params, body: { title: "境界値" } })).body.findings[0]!;
-  const review = (await detail(n)).reviews[0]!;
+  // AI が指摘を書くと回が始まる
+  const tools = watchTools(t, t.mcpTools);
+  await sendAndWait(t, { projectId, text: "レビューして" });
+  await tools.call("edit_task", { kind: "add_finding", number: n, title: "境界値", body: "0 件" });
+  const started = await detail(n);
+  const [review, finding] = [started.reviews[0], started.findings[0]];
+  assert.ok(review && finding);
 
-  // レビュー中から確認以外へ抜けても、進行中のレビューと、そこで足した指摘は残る
-  await move(n, "spec_writing", "menu");
+  // 中断して戻しても、回は中断中で残り、そこで足した指摘とリストの確定も残る
+  await move(n, "impl_review_waiting", "undo");
   const left = await detail(n);
   assert.deepEqual(
     left.reviews.map((r) => [r.id, r.status]),
-    [[review.id, "in_progress"]],
+    [[review.id, "interrupted"]],
   );
   assert.deepEqual(
-    left.findings.map((f) => f.id),
-    [finding.id],
+    left.findings.map((f) => [f.id, f.first_review_number]),
+    [[finding.id, 1]],
   );
   assert.deepEqual(
     left.step_lists.map((l) => l.confirmed_at),
     [confirmedAt],
   );
-  // 戻ると新しい回を作らず、同じ回の続きになる。確認へ移すと、その回で足した指摘を数えて終える
-  await move(n, "impl_reviewing", "start");
-  await move(n, "impl_review_checking", "menu");
-  assert.deepEqual(
-    (await detail(n)).reviews.map((r) => [r.id, r.review_number, r.status, r.finding_count]),
-    [[review.id, 1, "completed", 1]],
-  );
 
-  // 修正対象の印は、レビュー中から確認へ移しても、仕様作成・完了・取消へ移しても外れない
+  // 修正対象の印は、再レビューから確認へ移しても、仕様作成・完了・取消へ移しても外れない
+  await move(n, "impl_review_checking", "menu");
   assert.equal((await patch(n, { state: "impl_review_fixing", via: "start", fix_finding_ids: [finding.id] })).status, 200);
+  const selected = async () => (await detail(n)).findings.map((f) => f.selected_for_fix);
+  await move(n, "impl_reviewing", "start");
+  await tools.call("edit_task", { kind: "write_viewpoints", number: n, viewpoints: [{ text: "直したところ" }] });
+  assert.deepEqual(await selected(), [true]);
   for (const [state, via] of [
-    ["impl_reviewing", "start"],
     ["impl_review_checking", "menu"],
     ["spec_writing", "drag"],
     ["done", "menu"],
     ["cancelled", "menu"],
   ] as const) {
-    await move(n, state, via);
-    assert.deepEqual(
-      (await detail(n)).findings.map((f) => f.selected_for_fix),
-      [true],
-      state,
-    );
+    assert.equal((await move(n, state, via)).status, 200, state);
+    assert.deepEqual(await selected(), [true], state);
   }
   // 実装後レビュー修正中に入ったときに作って確定した「直し 1」も、「実装 1」の確定の時刻も残る
   const lists = (await detail(n)).step_lists;

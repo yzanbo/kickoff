@@ -51,7 +51,8 @@ export type ReviewedWorkplace =
 
 /** 完了した最新レビューの作業場所が、いまのワークツリー一覧で使えるか調べる */
 export function reviewedWorkplaceOf(reviews: readonly TaskReview[], worktrees: readonly GitWorktree[] | undefined): ReviewedWorkplace {
-  const latest = reviews.filter((r) => r.status === "completed").at(-1);
+  // 直すのは実装後レビューの指摘なので、作業場所も実装後レビューの記録から（仕様レビューは作業場所を記録しない）
+  const latest = reviews.filter((r) => r.side === "impl" && r.status === "completed").at(-1);
   if (!latest || latest.workplace_kind === null) return { kind: "unknown" };
   if (latest.workplace_kind === "main") return { kind: "main" };
   const target = latest.worktree_path;

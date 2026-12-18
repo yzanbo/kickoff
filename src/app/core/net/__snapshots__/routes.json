@@ -88,6 +88,10 @@
     "device": "none"
   },
   {
+    "route": "DELETE /api/projects/:projectId/tasks/:number/viewpoints/:viewpointId",
+    "device": "none"
+  },
+  {
     "route": "DELETE /api/providers/:id/login",
     "device": "none"
   },
@@ -800,6 +804,10 @@
     "device": "none"
   },
   {
+    "route": "PATCH /api/projects/:projectId/tasks/:number/viewpoints/:viewpointId",
+    "device": "none"
+  },
+  {
     "route": "PATCH /api/snippets/:snippetId",
     "device": "none"
   },
@@ -1321,6 +1329,10 @@
   },
   {
     "route": "POST /api/projects/:projectId/tasks/:number/review-chat",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/projects/:projectId/tasks/:number/reviews/:reviewId/viewpoints",
     "device": "none"
   },
   {

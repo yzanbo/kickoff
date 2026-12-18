@@ -1,10 +1,7 @@
-// ステップのリスト（実装 N・直し N）とレビューの観点の決まり。リストの名前・いまのリスト・進みの数え方を、
+// ステップのリスト（実装 N・直し N）の決まり。リストの名前・いまのリスト・進みの数え方を、
 // コア（一覧の数・AI の文）・画面（ステップの欄）で同じにする
 import type { TaskState } from "@shared/chat/chatTask";
-
-/** ステップの種類（run = 実装 N・直し N のリストの行・review = レビューの観点。観点はまだリストを持たず、回（round）ごとにまとまる） */
-export const STEP_KINDS = ["run", "review"] as const;
-export type StepKind = (typeof STEP_KINDS)[number];
+import { reviewingSideOf } from "./reviews";
 
 /** ステップのリストの種類（impl = 実装 N・fix = 直し N。実装ステップ作成・実装後レビュー修正ステップ作成に入るたびに作る） */
 export const STEP_LIST_KINDS = ["impl", "fix"] as const;
@@ -26,15 +23,16 @@ export interface TaskStepList {
   confirmed_at: string | null;
 }
 
-/** 進みに数えるもの（実装後レビュー中はいまの回のレビューの観点、ほかはいまのリストの行） */
-export const progressKindOf = (state: TaskState): StepKind => (state === "impl_reviewing" ? "review" : "run");
+/** 進みに数えるもの（list = いまのリストの行・viewpoints = レビュー中の側の、まだ終えていないレビューの観点） */
+export type ProgressKind = "list" | "viewpoints";
+export const progressKindOf = (state: TaskState): ProgressKind => (reviewingSideOf(state) !== null ? "viewpoints" : "list");
 
 /**
- * 進みのバーの割合（0〜1）。出すのは作業を進めている状態（実装中・実装後レビュー中・実装後レビュー修正中）で、数える項目があるときだけ（ほかは null）。
+ * 進みのバーの割合（0〜1）。出すのは作業を進めている状態（実装中・仕様レビュー中・実装後レビュー中・実装後レビュー修正中）で、数える項目があるときだけ（ほかは null）。
  * 実装待ちはいつも 0・完了はいつも満タンでバーの意味がないため。割合はチェック・対応済みの数で、かかる時間の目安ではない
  */
 export function progressRatioOf(state: TaskState, checked: number, total: number): number | null {
-  if (state !== "implementing" && state !== "impl_reviewing" && state !== "impl_review_fixing") return null;
+  if (state !== "implementing" && state !== "impl_review_fixing" && reviewingSideOf(state) === null) return null;
   return total > 0 ? Math.min(1, Math.max(0, checked / total)) : null;
 }
 
@@ -54,10 +52,6 @@ export const currentStepList = <L extends Pick<TaskStepList, "id" | "used_at">>(
 
 /** そのリストの行（並びは渡した順のまま） */
 export const stepsOfList = <S extends { list_id: number | null }>(steps: readonly S[], listId: number): S[] => steps.filter((s) => s.list_id === listId);
-
-/** その回のレビューの観点（リストを持たない review の行。並びは渡した順のまま） */
-export const reviewStepsIn = <S extends { round: number; kind: StepKind; list_id: number | null }>(steps: readonly S[], round: number): S[] =>
-  steps.filter((s) => s.kind === "review" && s.list_id === null && s.round === round);
 
 /** チェックした数と全部の数 */
 export const countSteps = (steps: readonly { checked_at: string | null }[]): { checked: number; total: number } => ({

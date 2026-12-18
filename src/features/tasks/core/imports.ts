@@ -11,7 +11,6 @@ import type { PendingChat, TaskImportResult } from "@shared/tasks/types";
 import type { Log } from "@/foundation/core/kernel";
 import { readTaskBackup, type TaskBackup } from "./backup";
 import type { TaskChats } from "./chats";
-import { deriveLegacyReviews } from "./db/reviewLegacy";
 import { moveTaskFolder } from "./folderRename";
 import type { ImportChats } from "./pending";
 import type { TaskNotes, TaskService } from "./service";
@@ -51,7 +50,6 @@ export function createTaskImports(d: TaskImportDeps) {
             folder: target,
             state,
             cancel_reason: backup.cancel_reason,
-            round: backup.round,
             impl_workplace_kind: backup.impl_workplace_kind,
             impl_worktree_path: backup.impl_worktree_path,
             state_changed_at: backup.state_changed_at,
@@ -62,14 +60,9 @@ export function createTaskImports(d: TaskImportDeps) {
       s.steps.restore(row.id, backup.step_lists, backup.steps);
       s.tasks.refs.restore(row.id, backup.refs);
       s.records.events.restore(row.id, backup.history);
-      // 旧控え（reviews がない）だけ history から完了回数を引き継ぐ。新控えは reviews をそのまま戻し、history と二重に数えない
-      const reviews =
-        backup.reviews === undefined ? deriveLegacyReviews(backup.history, backup.round, state, backup.state_changed_at) : backup.reviews;
-      s.reviews.restore(row.id, reviews, backup.findings);
+      // 旧控えのレビューの記録は、読むときに側を持つ記録へ移してある（backup.ts）。回は、AI が実際にレビューを始めたときに始まる
+      s.reviews.restore(row.id, backup.reviews, backup.findings);
       s.githubLinks.restore(row.id, backup.github_links);
-      if (state === "impl_reviewing" && !s.reviews.activeReview(row.id)) s.reviews.startOrResumeReview(row.id, backup.round);
-    } else if (state === "impl_reviewing") {
-      s.reviews.startOrResumeReview(row.id, 1);
     }
     s.records.events.add(row.id, "user", { kind: "imported", from_backup: backup !== null });
     return row.id;

@@ -14,7 +14,7 @@ import { listOnEnter } from "./stepListModel";
 export function enterStepList(s: TaskService, t: TaskRow, to: TaskState, e: { from: TaskState; now: string }): void {
   const lists = s.steps.lists.list(t.id);
   const facts = lists.map((l) => ({ ...l, checked: s.steps.lists.hasChecked(l.id) }));
-  const plan = listOnEnter(to, e.from, facts, s.reviews.latestCompletedReview(t.id)?.completed_at ?? null);
+  const plan = listOnEnter(to, e.from, facts, s.reviews.latestCompletedReview(t.id, "impl")?.completed_at ?? null);
   if (plan === null) return;
   const choice = plan.list;
   const reused = "reuse" in choice ? facts.find((l) => l.id === choice.reuse) : undefined;

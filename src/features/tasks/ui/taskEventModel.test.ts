@@ -32,7 +32,12 @@ test("記録の文: ステップと参考資料（参考資料は欄の行と同
   assert.equal(eventText({ kind: "step_checked", text: "作る", checked: true }), "ステップ「作る」にチェックを入れた");
   assert.equal(eventText({ kind: "step_checked", text: "作る", checked: false }), "ステップ「作る」のチェックを外した");
   assert.equal(eventText({ kind: "steps_reordered" }), "ステップを並べ替えた");
-  assert.equal(eventText({ kind: "review_steps_written", count: 3 }), "レビューのリストを書き直した（3 個）");
+  assert.equal(eventText({ kind: "review_steps_written", count: 3 }), "レビューの観点を書き直した（3 個）");
+  assert.equal(eventText({ kind: "viewpoint", change: "added", text: "境界値\n詳しく" }), "観点「境界値」を足した");
+  assert.equal(eventText({ kind: "viewpoint", change: "unchecked", text: "境界値" }), "観点「境界値」のチェックを外した");
+  // 側のない古い記録は実装後レビュー
+  assert.equal(eventText({ kind: "finding_added", title: "漏れ", review_number: 2 }), "実装後レビュー 2 回目で指摘「漏れ」を登録した");
+  assert.equal(eventText({ kind: "finding_added", title: "抜け", review_side: "spec", review_number: 1 }), "仕様レビュー 1 回目で指摘「抜け」を登録した");
   assert.equal(eventText({ kind: "ref_added", ref_kind: "note", target: "設計/画面.md", title: null, project: null }), "参考資料に「画面.md」（ノート）を足した");
   assert.equal(eventText({ kind: "ref_added", ref_kind: "task", target: "12", title: "調べもの", project: null }), "参考資料に「0012 調べもの」（タスク）を足した");
   assert.equal(eventText({ kind: "ref_removed", ref_kind: "chat", target: "3", title: "相談", project: null }), "参考資料から「相談」（チャット）を外した");

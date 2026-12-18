@@ -7,8 +7,8 @@ import type { TaskState } from "@shared/chat/chatTask";
 import type { EffortLevel, ProviderId } from "@shared/settings/types";
 import type { TaskBranchPrefixChoice } from "./branches";
 import type { TaskGitHubLink, TaskGitHubLinkKind } from "./githubLinks";
-import type { FindingStatus, ReviewWorkplace, TaskReview, TaskReviewFinding } from "./reviews";
-import type { StepKind, TaskStepList } from "./steps";
+import type { FindingStatus, ReviewSide, TaskReview, TaskReviewFinding, TaskReviewViewpoint } from "./reviews";
+import type { TaskStepList } from "./steps";
 import type { ImplWorkplaceResolution, TaskWorkplace } from "./workplace";
 
 export type { TaskState } from "@shared/chat/chatTask";
@@ -16,17 +16,13 @@ export type { TaskState } from "@shared/chat/chatTask";
 /** 変えたのは人か AI か（記録・チェック・確かめ。ノートの操作の知らせと同じ値なので土台に置く） */
 export { ACTORS, ACTOR_LABELS, type Actor } from "@shared/foundation/actors";
 
-/** ステップ（やる順の区切り。実装 N・直し N のリストの行と、回ごとのレビューの観点。完了条件は行に付けた印で決まる） */
+/** ステップ（やる順の区切り。実装 N・直し N のリストの行。完了条件は行に付けた印で決まる。レビューの観点はレビューの中に持つ） */
 export interface TaskStep {
   id: number;
   text: string;
-  /** 何回目か（1 から。足したステップは、タスクのいまの回に入る。レビューの観点はこれでまとまる） */
-  round: number;
-  /** リストの行かレビューの観点か */
-  kind: StepKind;
-  /** 入っているリスト（TaskStepList の ID。レビューの観点は null） */
-  list_id: number | null;
-  /** 完了条件の印（1 つのリストに 1 つ。レビューの観点には付かない） */
+  /** 入っているリスト（TaskStepList の ID） */
+  list_id: number;
+  /** 完了条件の印（1 つのリストに 1 つ） */
   is_goal: boolean;
   /** チェックした時刻（null = まだ） */
   checked_at: string | null;
@@ -72,17 +68,19 @@ export interface TaskSummary {
   state_changed_at: string;
   /** 取消の理由（取消でなくても、最後に書いた理由を残す。次に取消にするときの下書き。書かれていなければ null） */
   cancel_reason: string | null;
-  /** いまの回（1 から。状態を移しても増えない。レビューの観点がまとまる） */
-  round: number;
-  /** 進みに数えるもの（実装後レビュー中はいまの回のレビューの観点・ほかはいまのリスト。steps.ts の progressKindOf）の数 */
+  /** 進みに数えるもの（レビュー中はその側のまだ終えていないレビューの観点・ほかはいまのリスト。steps.ts の progressKindOf）の数 */
   steps_total: number;
   steps_checked: number;
   /** まだ押されていない確かめの数 */
   pending_proposals: number;
   /** 完了から戻した回数（「直し」のバッジ。記録の状態の移り変わりから数え、もう一度完了にしても減らない。0 ならバッジを出さない） */
   fix_count: number;
-  /** 完了したレビューの累計（実装の回が変わっても引き継ぐ） */
+  /** 完了したレビューの累計（仕様レビューと実装後レビューを合わせた数） */
   review_completed_count: number;
+  /** レビュー中で、その側の回が進行中か（回が始まる前（送信待ちのあいだ・送信待ちから消したあと）と、ほかの状態は false。確認へ移せるのは true のときだけ） */
+  review_started: boolean;
+  /** レビュー中のとき、中断して戻る先（状態の履歴の最後の行の from。ほかの状態は null） */
+  review_back_state: TaskState | null;
   /** 未対応のレビュー指摘の数 */
   open_findings_count: number;
   /** レビュー指摘の全件数 */
@@ -257,10 +255,12 @@ export type TaskEventDetail =
   /** 完了条件の印を付けた（付け替えた。text は印を付けたステップの文） */
   | { kind: "step_goal"; text: string }
   | { kind: "steps_reordered" }
-  /** レビューのリストを丸ごと書き直した（count は書いたあとの数。AI がレビューを始める・やり直すとき） */
+  /** レビューの観点の ☐ を丸ごと書き直した（count は書いたあとの観点の数。☑ は残す） */
   | { kind: "review_steps_written"; count: number }
-  /** レビュー指摘の追加・状態変更・修正対象の選択 */
-  | { kind: "finding_added"; title: string; review_number: number | null }
+  /** レビューの観点を足した・直した・消した・チェックした（text は足した・直したあとの文・消した文・チェックした観点の文） */
+  | { kind: "viewpoint"; change: "added" | "edited" | "removed" | "checked" | "unchecked"; text: string }
+  /** レビュー指摘の追加（review_side がない古い記録は実装後レビュー）・状態変更・修正対象の選択 */
+  | { kind: "finding_added"; title: string; review_side?: ReviewSide | null; review_number: number | null }
   | { kind: "finding_status"; title: string; from: FindingStatus; to: FindingStatus; note: string | null }
   | { kind: "fix_targets_selected"; count: number }
   /** GitHub の PR・Issue 紐づけの追加・解除 */
@@ -291,8 +291,10 @@ export interface TaskDetail {
   /** ステップのリスト（実装 N・直し N。作った順。いまのリストは並びの最後とは限らず、最後に使い始めたもの（currentStepList）） */
   step_lists: TaskStepList[];
   steps: TaskStep[];
-  /** レビューの回（古い順。画面では完了した各回を新しい順に表示する） */
+  /** レビューの記録（両側。始めた順） */
   reviews: TaskReview[];
+  /** レビューの観点（レビューごとに並びの順） */
+  viewpoints: TaskReviewViewpoint[];
   /** レビュー指摘（ID の順。各指摘に報告・修正・見送り・再指摘の経緯を持つ） */
   findings: TaskReviewFinding[];
   /** 紐づけた GitHub の PR・Issue */
@@ -339,8 +341,6 @@ export interface TaskPatch {
   archive_chats?: boolean;
   /** 実装後レビュー修正中へ移すときに直す未対応の指摘の ID（1 件以上。修正対象の印を足し、ほかの指摘の印は外さない。省けば印を変えない） */
   fix_finding_ids?: number[];
-  /** レビュー開始・続行時に記録する、レビュー対象になった作業場所 */
-  review_workplace?: ReviewWorkplace;
   /** 実行・続ける・指摘修正開始時に記録する、実装した作業場所 */
   impl_workplace?: TaskWorkplace;
 }
@@ -348,12 +348,11 @@ export interface TaskPatch {
 /**
  * ステップを足す。足すリストは after のステップのリスト（list_id も渡すなら同じリスト）、なければ list_id、どちらもなければいまのリスト（リストがなければ「実装 1」を作る）。
  * 場所は after の後ろ（null ならリストの先頭）。省けば、そのリストの完了条件の行の上（印の行がなければいちばん下）。
- * goal なら完了条件の行として、いちばん下に足す（前の行の印は外れる）。kind: review ならいまの回のレビューの観点に足す
+ * goal なら完了条件の行として、いちばん下に足す（前の行の印は外れる）
  */
 export interface NewStepBody {
   text: string;
   after?: number | null;
-  kind?: StepKind;
   list_id?: number;
   goal?: boolean;
 }

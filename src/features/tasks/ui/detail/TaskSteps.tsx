@@ -33,9 +33,9 @@ function StepDetails({ step, body }: { step: TaskStep; body: string | null }) {
 
 /**
  * ステップ 1 行（開閉ボタンはチェック・編集と別操作。閉じていてもタイトルとチェック状態が見える）。完了条件の行には「完了条件」を添え、
- * ほかの行はマウスを載せると［完了条件にする］が出る（レビューの観点には出さない）
+ * ほかの行はマウスを載せると［完了条件にする］が出る
  */
-function StepRow({ projectId, number, s, step, hasGoal }: { projectId: number; number: number; s: TaskStepsState; step: TaskStep; hasGoal: boolean }) {
+function StepRow({ projectId, number, s, step }: { projectId: number; number: number; s: TaskStepsState; step: TaskStep }) {
   const checked = step.checked_at !== null;
   const editing = s.editing === step.id;
   const display = stepDisplayOf(step);
@@ -77,7 +77,7 @@ function StepRow({ projectId, number, s, step, hasGoal }: { projectId: number; n
             {ACTOR_LABELS[step.checked_by ?? "user"]}・{formatDayTime(step.checked_at)}
           </span>
         )}
-        {hasGoal && !step.is_goal && !editing && (
+        {!step.is_goal && !editing && (
           <button type="button" className="task-step-goal-set small" aria-label={`「${display.title}」を完了条件にする`} onClick={() => s.setGoal(step)}>
             完了条件にする
           </button>
@@ -105,7 +105,7 @@ function StepList({ projectId, detail, view, stepDrafts }: { projectId: number; 
       {view.steps.length > 0 && (
         <ol className="task-steps">
           {view.steps.map((step) => (
-            <StepRow key={step.id} projectId={projectId} number={number} s={s} step={step} hasGoal={view.hasGoal} />
+            <StepRow key={step.id} projectId={projectId} number={number} s={s} step={step} />
           ))}
         </ol>
       )}
@@ -131,16 +131,15 @@ function StepList({ projectId, detail, view, stepDrafts }: { projectId: number; 
 }
 
 /**
- * 「ステップ」の欄: リスト（実装 N・直し N）を作った順に、そのあとに回ごとのレビューの観点を並べ、欄・リスト・各行の開閉を独立して保存する。
- * 見出しの進みはいまのリスト（実装後レビュー中はいまの回のレビューの観点）。実装中・実装後レビュー中は見出しの下に進みのバーを出す
- * （実装後レビュー修正中の進みはレビュー指摘欄に出す）
+ * 「ステップ」の欄: リスト（実装 N・直し N）を作った順に並べ、欄・リスト・各行の開閉を独立して保存する。見出しの進みはいまのリスト。
+ * 実装中は見出しの下に進みのバーを出す（レビューの観点の進みと、実装後レビュー修正中の進みはレビュー指摘欄に出す）
  */
 export function TaskSteps({ projectId, detail, stepDrafts }: { projectId: number; detail: TaskDetail; stepDrafts: StepDraftsController }) {
   const { number, state } = detail.task;
   const fold = useFold("tasks", taskSectionFoldKey(projectId, number, "steps"), { defaultOpen: true });
   const view = stepsViewOf(detail);
   const progress = stepProgress(view.progress.checked, view.progress.total);
-  const showStepBar = state === "implementing" || state === "impl_reviewing";
+  const showStepBar = state === "implementing";
   return (
     <div className={FOLD_ROW.wrap}>
       <FoldHead look={FOLD_ROW} icon={ListChecks} label={progress ? `ステップ ${progress}` : "ステップ"} open={fold.open} onToggle={fold.toggle} />

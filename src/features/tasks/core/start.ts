@@ -33,7 +33,7 @@ export interface TaskStartDeps {
   service: Pick<TaskService, "require" | "detail" | "folderPathOf">;
   branchSettings: Pick<TaskService["branchSettings"], "get" | "set">;
   chats: Pick<TaskChats, "link">;
-  edits: Pick<TaskEdits, "setState" | "recordReviewWorkplace" | "recordImplWorkplace" | "startFix" | "finishFixStart" | "rollbackFixStart">;
+  edits: Pick<TaskEdits, "setState" | "reviews" | "recordImplWorkplace" | "startFix" | "finishFixStart" | "rollbackFixStart">;
   /** 新しいチャットを作って最初の依頼を送る（chat の startNewChat。共通のワークツリーの断り・ワークツリーを作るのもここ） */
   startChat: StartNewChat;
   /** チャットを引く */
@@ -119,17 +119,15 @@ export function createTaskStart(d: TaskStartDeps) {
             const current = d.service.require(project, number);
             const workplace = workplaceOfChat(made);
             const moveTo = startMoveOf(current.state);
+            // 送信待ちに入らずに送った実装後レビューの依頼は、ここで AI が実際に始めるので回も始める（送信待ちに入ったものは onStart で）
+            const beginReview = () => d.edits.reviews.begin(project, number, "impl", workplace);
             if (moveTo !== null) {
-              moving.push(
-                d.edits.setState(project, number, moveTo, "user", {
-                  via: "start",
-                  ...(moveTo === "impl_reviewing" ? { workplace } : moveTo === "implementing" ? { implWorkplace: workplace } : {}),
-                }),
-              );
+              const moved = d.edits.setState(project, number, moveTo, "user", { via: "start", ...(moveTo === "implementing" ? { implWorkplace: workplace } : {}) });
+              moving.push(moveTo === "impl_reviewing" ? moved.then(beginReview) : moved);
             } else if (current.state === "implementing" || current.state === "impl_review_fixing") {
               moving.push(d.edits.recordImplWorkplace(project, number, workplace, { silent: fixStart !== null }));
             } else if (current.state === "impl_reviewing") {
-              moving.push(d.edits.recordReviewWorkplace(project, number, workplace));
+              moving.push(beginReview());
             }
           },
         });

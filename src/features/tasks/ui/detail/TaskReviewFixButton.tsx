@@ -53,7 +53,7 @@ export function TaskReviewFixButton({
       {pop.open && (
         <Popover anchor={anchor} align="end" label="レビュー指摘を直す" title="レビュー指摘を直す" className="task-start-pop" dismissable={!f.starting} onClose={close}>
           <TaskStartFrame submitLabel={f.submitLabel} canSubmit={f.canSubmit} error={f.error} onSubmit={submit}>
-            <p className="muted small">選んだ {selectedIds.length} 件の指摘だけを修正します（実装の回と確定済みステップは変わりません）。</p>
+            <p className="muted small">選んだ {selectedIds.length} 件の指摘だけを修正します（確定済みのステップは変わりません）。</p>
             <TaskStartCard>
               <FixTargetField f={f} />
               <TaskChatAiField ai={f.ai} />

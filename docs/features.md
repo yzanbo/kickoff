@@ -556,10 +556,10 @@
 | TSK-032 | 取り込み待ち（DB にない番号付きのフォルダ。一覧の上）を行のボタンか［まとめて取り込む］で取り込む（印は状態へ・番号で始まる名前のチャットをつなぐ・同じ番号は除く） | tasks | T:importing,routes.imports,pendingModel,boardModel,M |
 | TSK-033 | 番号付きのフォルダと置き場はほかのプロジェクト・共通へ移さない（タスク候補は状態ごと運ぶ） | tasks | T:tasks/routes.transfer |
 | TSK-034 | 完了から戻したタスクに「直し」のバッジ（一覧の行・1 件の画面。2 回目から回数。消さない） | tasks | T:taskStateModel,tasks/routes,M |
-| TSK-035 | 実装後レビュー確認の 1 件の画面に、いちばん新しい「レビュー N.md」を開く行 | tasks | T:fileTreeModel,tasks/names,M |
+| TSK-035 | 仕様レビュー確認・実装後レビュー確認の 1 件の画面に、その側のいちばん新しい「仕様レビュー N.md」「実装後レビュー N.md」（古い「レビュー N.md」は実装後）を開く行 | tasks | T:fileTreeModel,tasks/names,M |
 | TSK-036 | AI が人の番へ移した作業の完了の通知に「タスク 0095 は実装後レビュー待ちです」（Mac だけ） | tasks | T:turnNotes,notifications/routes |
-| TSK-037 | ステップは実装 N・直し N のリスト（作った順・いまのリストだけ開く・進みはいまのリスト。ステップ作成へ入るとチェックのあるリストなら次を作り、実装中・修正中へ入ると確定して完了条件を補う。レビューの観点は回ごとに AI が聞かずに書く） | tasks | T:tasks/steps,routes.stepLists,stepListModel,taskStepsModel,tasks/tools,backupSteps,migrations.v25,M |
-| TSK-038 | 実装中・実装後レビュー中・実装後レビュー修正中に進みバー（一覧行下端・詳細はステップ/指摘見出し下。数維持） | tasks | T:tasks/steps,M |
+| TSK-037 | ステップは実装 N・直し N のリスト（作った順・いまのリストだけ開く・進みはいまのリスト。ステップ作成へ入るとチェックのあるリストなら次を作り、実装中・修正中へ入ると確定して完了条件を補う） | tasks | T:tasks/steps,routes.stepLists,stepListModel,taskStepsModel,tasks/tools,backupSteps,migrations.v25,M |
+| TSK-038 | 実装中・レビュー中（観点）・実装後レビュー修正中に進みバー（一覧行下端・詳細はステップ/指摘見出し下。数維持） | tasks | T:tasks/steps,M |
 | TSK-039 | 一覧の行を状態の小見出しへ落として移す（AI の番は薄く落とせない。完了・取消は確かめる。運ぶ間は空の状態・たたんだ見出しへも） | tasks | T:stateDropModel,taskStateModel,M |
 | TSK-040 | 1 件の画面の「＋」・一覧の行の右クリックの「新しいチャット」（入力欄が空のタブ。送ると最初の作業の前に直につなぐ・状態は移さない） | tasks | T:routes.start,newChatDrafts,M |
 | TSK-041 | AI に頼んで作ったタスク（create_task。候補からも）にそのチャットをつなぐ（ほかのタスクにつながっていれば、つなぎ替えの確かめのカード） | tasks | T:tools.proposals,tasks/tools |
@@ -569,7 +569,8 @@
 | TSK-052 | いま見えているチャット（中央・右の欄の子チャット。サイドバーで灰色になる行と同じ。アーカイブ済みも）のタスクの行を一覧で灰色にする（一覧と同じプロジェクトだけ・候補の行は付けない・ツールパネルとその別ウィンドウと画面だけの別ウィンドウ） | tasks | T:highlightModel,knownChatHooks,childChatsRelay,M |
 | TSK-053 | 灰色の行のある畳んだまとまり（大見出しも）を一時的に開く（覚えは変えず新しいチャットが見えるまで開いたまま・押して畳んだ見出しは開かない・運ぶ間は待つ・画面だけの別ウィンドウは開かない） | tasks | T:foldModel,M |
 | TSK-054 | 灰色の行が増えた・新しい選択・一覧が見えたとき、隠れていればそこまでスクロール（見えていれば動かさない・開く動きのあと 1 回・運ぶ間は待つ・閉じたツールパネルと画面だけの別ウィンドウは動かさない） | tasks | T:scrollModel,M |
-| TSK-045 | 詳細でステップ（実装・観点）と指摘を別欄化し完了回数・履歴・経緯・過去資料を表示、欄・回・リスト・行の開閉を独立保存 | tasks | T:tasks/reviews,db/reviews,taskFoldKeys,taskReviewsModel,taskStepsModel,migrations.v21,M |
+| TSK-045 | 詳細でステップと「レビュー指摘」を別欄化し、レビューごとの見出し（側・番号・状態・観点と指摘の数）・部分（コード・仕様）・観点（人は足す・直す・消す・チェック）・経緯・過去資料を表示、欄・回・リスト・行の開閉を独立保存 | tasks | T:tasks/reviews,db/reviews,taskFoldKeys,taskReviewsModel,taskStepsModel,migrations.v21,migrations.v26,M |
+| TSK-055 | レビューの回は側（仕様・実装後）ごと。AI が実際に始めたとき（送った・AI がレビュー中へ移した・観点や指摘を書いた）に始め、中断した回は見ていたもの（.md と Git）が同じなら続き・変われば閉じて新しい回。レビュー中は「終えて確認にする」（回が始まるまでは不可）と「中断して戻す」だけ（AI はほかへ移すと中断して戻してから）。AI は ☐ の観点だけ書き直し、new_review で新しい回 | tasks | T:reviewRoundModel,reviewSnapshot,routes.reviewRounds,routes.states,routes.reviewQueue,tasks/tools,tasks/flow,taskStateModel,stateDropModel,M |
 | TSK-046 | 実装後レビュー確認で未対応指摘を選び修正中へ（作業場所引継・不可/不明は選択）、対象指摘だけ直し修正済みから再レビュー | tasks | T:tasks/flow,routes.reviews,routes.imports,taskStartModel,M |
 | TSK-047 | 「GitHub」欄で PR・Issue を複数紐づけ・解除（URL 正規化・重複防止・連携先でいま聞けたものはアプリ内、他は保存 URL・控え復元） | tasks | T:tasks/githubLinks,routes.githubLinks,taskGitHubModel,migrations.v22,M |
 | TSK-050 | 「GitHub」欄の行に題名と、状態（GitHub の画面と同じ名前・色）・PR のブランチ（元 → マージ先）を出す（欄が狭ければ状態・ブランチは次の行、リポジトリ名を省く）（欄を開いた・ウィンドウに戻った・紐づけを変えたときに GitHub に聞く。聞けなければ最後に確認した状態か「状態を取れません」と理由） | tasks | T:githubStates,routes.githubLinks,taskGitHubModel,itemState,itemLookup,M |

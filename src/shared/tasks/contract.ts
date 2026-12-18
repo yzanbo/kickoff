@@ -4,7 +4,7 @@ import { empty, route, type Contract } from "@shared/foundation/contract";
 import type { TaskBranchSettings } from "./branches";
 import type { NewGitHubLinkBody, TaskGitHubStates } from "./githubLinks";
 import type { TaskPrompt, TaskPromptBody } from "./prompts";
-import type { FindingPatch, NewFindingBody } from "./reviews";
+import type { FindingPatch, NewFindingBody, NewViewpointBody, ViewpointPatch } from "./reviews";
 import type {
   CandidateFolderRef,
   CandidateFolderRenameBody,
@@ -69,7 +69,12 @@ export const taskContract = {
   /** ステップの文・チェックを変える・完了条件にする（goal。並びは変えずに、同じリストの完了条件をこの行へ移す） */
   "PATCH /api/projects/:projectId/tasks/:number/steps/:stepId": route<StepPatch, TaskDetail>(),
   "DELETE /api/projects/:projectId/tasks/:number/steps/:stepId": route<never, TaskDetail>(),
-  /** レビュー指摘を登録する（レビュー中ならいまのレビューの回に紐づけ、ほかは手動登録） */
+  /** レビューの観点を足す（どのレビューにも。部分は実装後レビューだけで、省けばコード） */
+  "POST /api/projects/:projectId/tasks/:number/reviews/:reviewId/viewpoints": route<NewViewpointBody, TaskDetail>({ status: 201 }),
+  /** レビューの観点の文・チェックを変える（人はチェック済みの観点も直せる） */
+  "PATCH /api/projects/:projectId/tasks/:number/viewpoints/:viewpointId": route<ViewpointPatch, TaskDetail>(),
+  "DELETE /api/projects/:projectId/tasks/:number/viewpoints/:viewpointId": route<never, TaskDetail>(),
+  /** レビュー指摘を登録する（レビュー中で回が始まっていれば、その回に紐づけ、ほかは手動登録） */
   "POST /api/projects/:projectId/tasks/:number/findings": route<NewFindingBody, TaskDetail>({ status: 201 }),
   /** レビュー指摘の状態を変える（修正済み・見送り・未対応へ戻す。見送りには理由 note が要る） */
   "PATCH /api/projects/:projectId/tasks/:number/findings/:findingId": route<FindingPatch, TaskDetail>(),

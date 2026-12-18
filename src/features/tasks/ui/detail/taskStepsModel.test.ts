@@ -15,53 +15,29 @@ test("リストは作った順に並べ、いまのリスト（最後に使い�
         makeTaskStep(2, "b", { list_id: 1, is_goal: true, ...checked }),
         makeTaskStep(3, "直す", { list_id: 2, ...checked }),
         makeTaskStep(4, "確かめる", { list_id: 2, is_goal: true }),
-        makeTaskStep(5, "見る", { kind: "review" }),
       ],
     }),
   );
   assert.deepEqual(
-    view.lists.map((l) => [l.key, l.head, l.current, l.defaultOpen, l.target, l.hasGoal, l.steps.map((s) => s.id)]),
+    view.lists.map((l) => [l.key, l.head, l.current, l.defaultOpen, l.target, l.steps.map((s) => s.id)]),
     [
-      ["list-1", "実装 1　2/2", false, false, "list:1", true, [1, 2]],
-      ["list-2", "直し 1（指摘 3 件）　1/2", true, true, "list:2", true, [3, 4]],
-      ["review-1", "レビューの観点　0/1", false, true, "review", false, [5]],
+      ["list-1", "実装 1　2/2", false, false, "list:1", [1, 2]],
+      ["list-2", "直し 1（指摘 3 件）　1/2", true, true, "list:2", [3, 4]],
     ],
   );
   // 欄の見出しの進みは、いまのリストの数
   assert.deepEqual(view.progress, { checked: 1, total: 2 });
 });
 
-test("まだリストがなければ、足すと「実装 1」ができる空のリストを開いて出す。いまの回のレビューの観点は空でも出す", () => {
+test("まだリストがなければ、足すと「実装 1」ができる空のリストを開いて出す（レビューの観点はステップの欄に出さない）", () => {
   const view = stepsViewOf(makeTaskDetail(1));
   assert.deepEqual(
     view.lists.map((l) => [l.key, l.head, l.current, l.defaultOpen, l.target, l.steps.length]),
-    [
-      ["new", "実装 1", true, true, "current", 0],
-      ["review-1", "レビューの観点", false, true, "review", 0],
-    ],
+    [["new", "実装 1", true, true, "current", 0]],
   );
   assert.deepEqual(view.progress, { checked: 0, total: 0 });
   // 空のリストの説明は、完了条件を位置で言わない
   assert.ok(view.lists.every((l) => !/最後|いちばん下/.test(l.texts.empty)));
-});
-
-test("レビューの観点は回ごとに並べ、前の回は観点があるときだけ閉じて出す。実装後レビュー中の進みはいまの回の観点", () => {
-  const view = stepsViewOf(
-    makeTaskDetail(1, {
-      task: makeTaskSummary(1, { state: "impl_reviewing", round: 3 }),
-      step_lists: [makeTaskStepList(1)],
-      steps: [makeTaskStep(1, "a", { list_id: 1 }), makeTaskStep(2, "見る", { kind: "review", ...checked }), makeTaskStep(3, "観る", { kind: "review", round: 3 })],
-    }),
-  );
-  assert.deepEqual(
-    view.lists.map((l) => [l.key, l.head, l.defaultOpen]),
-    [
-      ["list-1", "実装 1　0/1", true],
-      ["review-1", "レビューの観点（1 回目）　1/1", false],
-      ["review-3", "レビューの観点（3 回目）　0/1", true],
-    ],
-  );
-  assert.deepEqual(view.progress, { checked: 0, total: 1 });
 });
 
 test("完了条件にする: 同じリストの前の印を外してその行へ移し、ほかのリストの印は変えない", () => {
@@ -69,7 +45,6 @@ test("完了条件にする: 同じリストの前の印を外してその行へ
     makeTaskStep(1, "a", { list_id: 1 }),
     makeTaskStep(2, "b", { list_id: 1, is_goal: true }),
     makeTaskStep(3, "c", { list_id: 2, is_goal: true }),
-    makeTaskStep(4, "見る", { kind: "review" }),
   ];
   assert.deepEqual(
     moveGoalTo(steps, steps[0]!).map((s) => [s.id, s.is_goal]),
@@ -77,7 +52,6 @@ test("完了条件にする: 同じリストの前の印を外してその行へ
       [1, true],
       [2, false],
       [3, true],
-      [4, false],
     ],
   );
 });
@@ -89,7 +63,7 @@ test("stepDisplayOf: 1 行ステップはチェック済みのみ詳細あり、
 });
 
 test("1 つのリストの並べ替えは、ほかのリストのステップの場所を変えない", () => {
-  const steps = [makeTaskStep(1, "見る", { kind: "review" }), makeTaskStep(2, "a"), makeTaskStep(3, "観る", { kind: "review" }), makeTaskStep(4, "b")];
+  const steps = [makeTaskStep(1, "見る", { list_id: 2 }), makeTaskStep(2, "a"), makeTaskStep(3, "観る", { list_id: 2 }), makeTaskStep(4, "b")];
   assert.deepEqual(
     reorderInList(steps, [4, 2]).map((s) => s.id),
     [1, 4, 3, 2],

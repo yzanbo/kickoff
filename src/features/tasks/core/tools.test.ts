@@ -152,8 +152,9 @@ test("edit_task: チェックのないステップは確定のあとも書く・
   assert.equal(notifyFake.notified.at(-1)?.body.split("\n").at(-1), "タスク 0001 は実装後レビュー待ちです");
   notifications.turnEnded(chatId, "completed");
   assert.doesNotMatch(notifyFake.notified.at(-1)?.body ?? "", /タスク 0001/);
-  assert.match(await move("impl_reviewing"), /を実装後レビュー中にしました。始めにいまの回のレビューの観点を書き/);
-  assert.match(await move("impl_review_checking"), /を実装後レビュー確認にしました。/);
+  // AI がレビュー中へ移すと、そのとき回を始め、確認へ移すと終える
+  assert.match(await move("impl_reviewing"), /を実装後レビュー中にしました（実装後レビュー 1 回目を始めました）。始めにレビューの観点を書き/);
+  assert.match(await move("impl_review_checking"), /を実装後レビュー確認にしました（実装後レビュー 1 回目を終えました）。/);
   // どの状態へも聞かずに移せる（流れを戻す・完了・取消も）
   assert.match(await move("implementing"), /を実装中にしました。/);
   // 仕様作成へ戻しても確定の記録は消さない
@@ -255,7 +256,7 @@ test("open_note の探し直し: 外で名前を変える前の場所・「タ�
   assert.equal(n, 1);
 });
 
-test("レビューの観点: 確定のあとも聞かずに書き直す・直す・消す。チェックはリストの行にも観点にも入る", async () => {
+test("レビューの観点: AI は ☐ だけを書き直す・直す・消す・足す（☑ は直せない・消せない・外せない）。チェックは check_step の viewpoint_id", async () => {
   const { create, detail, toWaiting, chatWithTools } = setupTools();
   const n = await create("設計");
   const { call } = await chatWithTools();
@@ -265,34 +266,54 @@ test("レビューの観点: 確定のあとも聞かずに書き直す・直す
   const move = (state: TaskState) => call("edit_task", { kind: "state", number: n, state });
   await move("implementing");
   await call("check_step", { number: n, step_id: run });
+  // レビュー中でなければ観点は書けない
+  await assert.rejects(call("edit_task", { kind: "write_viewpoints", number: n, viewpoints: [{ text: "x" }] }), /実装中なので、観点を書けません/);
   await move("impl_review_waiting");
-  await move("impl_reviewing");
-  assert.match(await call("read_task", { number: n }), /- レビューの観点: まだありません（edit_task の write_review_steps/);
-  assert.match(await call("edit_task", { kind: "write_review_steps", number: n, texts: ["仕様", "テスト"] }), /レビューのリストを書き直しました/);
-  // 新しいチャットでやり直すと書き直す（前のリストとチェックは消える）
-  await call("edit_task", { kind: "write_review_steps", number: n, texts: ["仕様どおりか", "テスト"] });
-  const added = idOf(await call("edit_task", { kind: "add_step", number: n, text: "文書", step_kind: "review" }));
-  const review = (await detail(n)).steps.filter((s) => s.kind === "review");
-  assert.deepEqual(
-    review.map((s) => s.text),
-    ["仕様どおりか", "テスト", "文書"],
+  // AI がレビュー中へ移すと、そのとき回を始める
+  assert.match(await move("impl_reviewing"), /（実装後レビュー 1 回目を始めました）/);
+  assert.match(await call("read_task", { number: n }), /- いまのレビュー「実装後レビュー 1 回目」の観点: まだありません（edit_task の write_viewpoints/);
+  assert.match(
+    await call("edit_task", { kind: "write_viewpoints", number: n, viewpoints: [{ text: "仕様どおりか" }, { text: "受け入れ", part: "spec" }] }),
+    /の実装後レビュー 1 回目の観点を書き直しました（観点 ID \d+・\d+）/,
   );
-  assert.match(await call("edit_task", { kind: "edit_step", number: n, step_id: added, text: "文書と説明" }), /「文書と説明」に直しました/);
-  assert.match(await call("edit_task", { kind: "remove_step", number: n, step_id: added }), /を消しました/);
-  // ステップの書き換えの確かめは出さない（チェックのないステップは AI が直に直す）
-  await assert.rejects(call("propose_task", { kind: "edit_steps", number: n, remove: [review.at(0)!.id] }), /edit_task の edit_step・remove_step で直してください/);
-  assert.match(await call("check_step", { number: n, step_id: review.at(0)!.id }), /レビューの観点のステップ .*（1\/2）/);
-  assert.match(await call("check_step", { number: n, step_id: review.at(1)!.id }), /全部見ました。.*add_finding \/ update_finding.*実装後レビュー確認（impl_review_checking）/);
-  assert.equal((await detail(n)).task.steps_checked, 2);
+  const viewpoints = async () => (await detail(n)).viewpoints;
+  const [first, second] = await viewpoints();
+  assert.ok(first && second);
+  assert.match(await call("check_step", { number: n, viewpoint_id: first.id }), /の観点 ID \d+「仕様どおりか」のチェックを入れました（1\/2）。$/);
+  // ☑ は直せない・消せない・外せない（どこまで見たかの記録を残す）
+  const blocked = /観点 ID \d+ はチェック済みなので、AI は変えられません/;
+  await assert.rejects(call("edit_task", { kind: "edit_viewpoint", number: n, viewpoint_id: first.id, text: "別" }), blocked);
+  await assert.rejects(call("edit_task", { kind: "remove_viewpoint", number: n, viewpoint_id: first.id }), blocked);
+  await assert.rejects(call("check_step", { number: n, viewpoint_id: first.id, checked: false }), blocked);
+  // ☐ は直す・消す・足す（after の後ろへ）
+  assert.match(await call("edit_task", { kind: "edit_viewpoint", number: n, viewpoint_id: second.id, text: "受け入れの条件" }), /を「受け入れの条件」に直しました。$/);
+  const added = Number(/観点 ID (\d+)/.exec(await call("edit_task", { kind: "add_viewpoint", number: n, text: "文書", part: "spec", after: first.id }))![1]);
+  assert.deepEqual((await viewpoints()).map((v) => v.text), ["仕様どおりか", "文書", "受け入れの条件"]);
+  assert.match(await call("edit_task", { kind: "remove_viewpoint", number: n, viewpoint_id: added }), /「文書」を消しました。$/);
+  // 書き直すのは ☐ だけ（☑ は並びのまま残す）
+  assert.match(await call("edit_task", { kind: "write_viewpoints", number: n, viewpoints: [{ text: "テスト" }, { text: "名前", part: "spec" }] }), /チェック済みの 1 個はそのまま/);
+  assert.deepEqual(
+    (await viewpoints()).map((v) => [v.text, v.part, v.checked_by]),
+    [
+      ["仕様どおりか", "code", "ai"],
+      ["テスト", "code", null],
+      ["名前", "spec", null],
+    ],
+  );
+  const [, test2, name] = await viewpoints();
+  await call("check_step", { number: n, viewpoint_id: test2!.id });
+  assert.match(await call("check_step", { number: n, viewpoint_id: name!.id }), /観点を全部見ました。.*add_finding \/ update_finding.*実装後レビュー確認（impl_review_checking）/);
+  assert.deepEqual([(await detail(n)).task.steps_checked, (await detail(n)).task.steps_total], [3, 3]);
   assert.deepEqual(
     (await detail(n)).events.flatMap((e) => (e.detail.kind === "review_steps_written" ? [`${e.actor}:${e.detail.count}`] : [])),
-    ["ai:2", "ai:2"],
+    ["ai:2", "ai:3"],
   );
 
-  // 仕様作成へ戻しても新しい回もリストも作らない（確定も消さない）
-  await move("impl_review_checking");
+  // 確認へ移すと回を終える。仕様作成へ戻してもリストを作らない（確定も消さない）
+  assert.match(await move("impl_review_checking"), /実装後レビュー 1 回目を終えました/);
+  assert.equal((await detail(n)).reviews[0]?.status, "completed");
   assert.match(await move("spec_writing"), /ステップ・チェック・修正対象の印はそのままです/);
   const back = await detail(n);
-  assert.deepEqual([back.task.round, back.step_lists.length, back.steps.find((s) => s.id === run)?.checked_by], [1, 1, "ai"]);
-  assert.match(await call("read_task", { number: n }), /- 仕様作成のタスクです。/);
+  assert.deepEqual([back.step_lists.length, back.steps.find((s) => s.id === run)?.checked_by], [1, "ai"]);
+  assert.match(await call("read_task", { number: n }), /- 仕様作成のタスクです（レビューを終えたあと）。/);
 });

@@ -1,26 +1,61 @@
 // タスク 1 行（TaskSummary）とタスク候補 1 件（CandidateItem）の組み立て（service.ts から分けた純粋な関数）
+import type { TaskState } from "@shared/chat/chatTask";
 import { parentPath } from "@shared/foundation/path";
 import { candidateItemName, taskNameOf } from "@shared/tasks/names";
-import type { FindingCounts } from "@shared/tasks/reviews";
+import { reviewingSideOf, type FindingCounts, type ReviewSide } from "@shared/tasks/reviews";
 import { progressKindOf } from "@shared/tasks/steps";
 import type { CandidateItem, TaskSummary } from "@shared/tasks/types";
 import type { CandidateRow, StoredCandidateEvent } from "./db/candidates";
-import type { StepCounts } from "./db/steps";
+import type { StepCount } from "./db/steps";
 import type { TaskRow } from "./db/tasks";
+import type { ViewpointCount } from "./db/viewpoints";
+import { reviewBackOf } from "./reviewRoundModel";
 
 export const EMPTY_FINDING_COUNTS: FindingCounts = { open: 0, total: 0, selectedTotal: 0, selectedDone: 0 };
 
-/** 一覧の 1 行のタスクを組み立てる（進みの数は、状態で決まる対象: いまのリストか、いまの回のレビューの観点。修正中は修正対象の指摘） */
+/** 鍵ごとの数（鍵が null のものは数えない） */
+export const countBy = <T>(list: readonly T[], key: (x: T) => string | number | null): Map<string | number, number> => {
+  const out = new Map<string | number, number>();
+  for (const x of list) {
+    const k = key(x);
+    if (k !== null) out.set(k, (out.get(k) ?? 0) + 1);
+  }
+  return out;
+};
+
+/** 一覧の 1 行に添えるレビューの様子（完了した数・レビュー中の側の回が進行中か・中断して戻る先・進みに数える観点の数） */
+export interface ReviewGlance {
+  completed: number;
+  started: boolean;
+  back: TaskState | null;
+  viewpoints: ViewpointCount | undefined;
+}
+
+/** レビューの様子を組み立てる（startedSides = 進行中の記録のある側・last = 状態の履歴の最後の行。中断して戻る先はレビュー中だけ読む） */
+export function reviewGlanceOf(
+  t: Pick<TaskRow, "state">,
+  parts: { completed: number; startedSides: readonly ReviewSide[]; last: () => { from: TaskState; to: TaskState } | undefined; viewpoints: ViewpointCount | undefined },
+): ReviewGlance {
+  const side = reviewingSideOf(t.state);
+  return {
+    completed: parts.completed,
+    started: side !== null && parts.startedSides.includes(side),
+    back: side === null ? null : reviewBackOf(parts.last(), t.state),
+    viewpoints: parts.viewpoints,
+  };
+}
+
+/** 一覧の 1 行のタスクを組み立てる（進みの数は、状態で決まる対象: いまのリストか、レビュー中の側のレビューの観点。修正中は修正対象の指摘） */
 export function summarizeTask(
   t: TaskRow,
   folderFound: boolean,
-  counts: StepCounts | undefined,
+  list: StepCount | undefined,
   pending: number,
   fixes: number,
-  reviewCompleted: number,
+  review: ReviewGlance,
   findings: FindingCounts,
 ): TaskSummary {
-  const stepCounts = counts?.[progressKindOf(t.state)];
+  const stepCounts = progressKindOf(t.state) === "viewpoints" ? review.viewpoints : list;
   const fixing = t.state === "impl_review_fixing";
   return {
     number: t.number,
@@ -30,12 +65,13 @@ export function summarizeTask(
     state: t.state,
     state_changed_at: t.state_changed_at,
     cancel_reason: t.cancel_reason,
-    round: t.round,
     steps_total: fixing ? findings.selectedTotal : (stepCounts?.total ?? 0),
     steps_checked: fixing ? findings.selectedDone : (stepCounts?.checked ?? 0),
     pending_proposals: pending,
     fix_count: fixes,
-    review_completed_count: reviewCompleted,
+    review_completed_count: review.completed,
+    review_started: review.started,
+    review_back_state: review.back,
     open_findings_count: findings.open,
     total_findings_count: findings.total,
     fix_selected_total: findings.selectedTotal,

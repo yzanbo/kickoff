@@ -3,8 +3,7 @@ import { z } from "zod";
 import { EFFORT_LEVELS, PROVIDER_IDS } from "@shared/settings/types";
 import { TASK_STATES } from "@shared/chat/chatTask";
 import { TASK_BRANCH_PREFIXES, type TaskBranchSettings } from "@shared/tasks/branches";
-import { FINDING_STATUSES, REVIEW_WORKPLACE_KINDS } from "@shared/tasks/reviews";
-import { STEP_KINDS } from "@shared/tasks/steps";
+import { FINDING_STATUSES, REVIEW_PARTS } from "@shared/tasks/reviews";
 import { CANDIDATE_STATES, TASK_MOVE_VIAS, TASK_NAME_MAX, TASK_REF_KINDS, TASK_REF_TARGET_MAX, TASK_TEXT_MAX, type TaskChatOptionsPatch } from "@shared/tasks/types";
 import { TASK_WORKPLACE_KINDS } from "@shared/tasks/workplace";
 import { branchName, folderPath, repoPath } from "@/foundation/core/http/zodParts";
@@ -19,9 +18,6 @@ const reason = z.string().max(TASK_TEXT_MAX);
 const workplaceSchema = z
   .object({ kind: z.enum(TASK_WORKPLACE_KINDS), worktree_path: folderPath.nullable() })
   .refine((w) => (w.kind === "worktree") === (w.worktree_path !== null), "作業場所の指定が正しくありません");
-const reviewWorkplaceSchema = z
-  .object({ kind: z.enum(REVIEW_WORKPLACE_KINDS), worktree_path: folderPath.nullable() })
-  .refine((w) => (w.kind === "worktree") === (w.worktree_path !== null), "作業場所の指定が正しくありません");
 const fixFindingIds = z.array(z.number().int().positive()).max(500);
 
 export const newTaskSchema = z.union([z.object({ name }).strict(), z.object({ from_candidate: repoPath }).strict()]);
@@ -32,7 +28,6 @@ export const taskPatchSchema = z.object({
   name: name.optional(),
   archive_chats: z.boolean().optional(),
   fix_finding_ids: fixFindingIds.optional(),
-  review_workplace: reviewWorkplaceSchema.optional(),
   impl_workplace: workplaceSchema.optional(),
 });
 export const newFindingSchema = z.object({ title: z.string().min(1).max(TASK_NAME_MAX), body: text.optional(), evidence: z.string().max(TASK_REF_TARGET_MAX).nullable().optional() });
@@ -41,11 +36,12 @@ export const newGitHubLinkSchema = z.object({ url: z.string().max(TASK_REF_TARGE
 export const newStepSchema = z.object({
   text,
   after: z.number().int().positive().nullable().optional(),
-  kind: z.enum(STEP_KINDS).optional(),
   list_id: z.number().int().positive().optional(),
   goal: z.boolean().optional(),
 });
 export const stepPatchSchema = z.object({ text: text.optional(), checked: z.boolean().optional(), goal: z.literal(true).optional() });
+export const newViewpointSchema = z.object({ text, part: z.enum(REVIEW_PARTS).optional(), after: z.number().int().positive().nullable().optional() });
+export const viewpointPatchSchema = z.object({ text: text.optional(), checked: z.boolean().optional() });
 export const newRefSchema = z.object({ kind: z.enum(TASK_REF_KINDS), target: z.string().min(1).max(TASK_REF_TARGET_MAX), memo: text.nullable().optional() });
 export const refPatchSchema = z.object({ memo: text.nullable() });
 export const newCandidateSchema = z.object({ title: name, heading: repoPath.nullable().optional(), content: z.string().max(1_000_000).optional() });

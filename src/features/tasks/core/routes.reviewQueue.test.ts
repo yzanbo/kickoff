@@ -123,7 +123,8 @@ test("trustHold で待機中の新規レビューチャットは startTurn ま�
   await until(async () => (await detail(n)).task.state === "impl_reviewing" && !(await isBusy(t, started.body.chat.id)));
   const d = await detail(n);
   assert.equal(d.task.state, "impl_reviewing");
-  assert.equal(d.reviews.length, 1);
+  // 回を始めるのも、AI が実際に始めたとき（onStart）
+  assert.deepEqual([d.task.review_started, d.reviews.map((r) => [r.side, r.review_number, r.status])], [true, [["impl", 1, "in_progress"]]]);
   assert.match(provider.lastTurnContext ?? "", /実装後レビュー中/);
 });
 

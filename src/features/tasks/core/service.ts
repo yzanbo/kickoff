@@ -28,7 +28,7 @@ import { carryOverLegacyCandidates } from "./candidateCarryOver";
 import { pendingFoldersOf, type ImportChats } from "./pending";
 import { refViewOf } from "./refPresence";
 import { createSelfMoves } from "./selfMoves";
-import { candidateItemOf, EMPTY_FINDING_COUNTS, summarizeTask } from "./summaries";
+import { candidateItemOf, countBy, EMPTY_FINDING_COUNTS, reviewGlanceOf, summarizeTask } from "./summaries";
 
 /**
  * ノートの機能から借りるもの（ノートのフォルダと、その中のものの操作。ノートの操作と同じ道を通り、ノートのチャットの付け替えと知らせの notes も出る）。
@@ -69,15 +69,6 @@ export interface TaskSync {
   backupNumbers: ReadonlyMap<string, number>;
   tasks: readonly TaskRow[];
 }
-
-const countBy = <T>(list: readonly T[], key: (x: T) => string | number | null): Map<string | number, number> => {
-  const out = new Map<string | number, number>();
-  for (const x of list) {
-    const k = key(x);
-    if (k !== null) out.set(k, (out.get(k) ?? 0) + 1);
-  }
-  return out;
-};
 
 /** 確かめから店の中だけの項目を外す */
 export const publicProposal = ({ task_id: _taskId, ...p }: StoredProposal): TaskProposal => p;
@@ -120,7 +111,12 @@ export function createTaskService(deps: TaskServiceDeps) {
       if (t) {
         await writeTaskBackup(
           folderPathOf(project, t.folder),
-          taskBackupOf(t, steps.lists.list(t.id), steps.list(t.id), tasks.refs.list(t.id), records.events.stateChanges(t.id), reviews.listReviews(t.id), reviews.listFindings(t.id), githubLinks.list(t.id)),
+          taskBackupOf(t, steps.lists.list(t.id), steps.list(t.id), tasks.refs.list(t.id), records.events.stateChanges(t.id), {
+            reviews: reviews.listReviews(t.id),
+            viewpoints: reviews.viewpoints.listViewpoints(t.id),
+            findings: reviews.listFindings(t.id),
+            githubLinks: githubLinks.list(t.id),
+          }),
         );
       }
     });
@@ -192,9 +188,15 @@ export function createTaskService(deps: TaskServiceDeps) {
       row = require(project, number);
       found = resolution.found.get(row.id) != null;
     }
+    const review = reviewGlanceOf(row, {
+      completed: reviews.completedCountOf(row.id),
+      startedSides: reviews.startedSides(project.id).get(row.id) ?? [],
+      last: () => records.events.stateChanges(row.id).at(-1),
+      viewpoints: reviews.viewpoints.countOf(row.id),
+    });
     return {
       row,
-      summary: summarizeTask(row, found, steps.countOf(row.id), records.proposals.pending({ taskId: row.id }).length, records.events.fixCountOf(row.id), reviews.completedCountOf(row.id), reviews.findingSummaryOf(row.id)),
+      summary: summarizeTask(row, found, steps.countOf(row.id), records.proposals.pending({ taskId: row.id }).length, records.events.fixCountOf(row.id), review, reviews.findingSummaryOf(row.id)),
     };
   };
 
@@ -202,11 +204,14 @@ export function createTaskService(deps: TaskServiceDeps) {
   const overview = async (project: Project): Promise<{ board: Omit<TaskBoard, "pending">; sync: TaskSync }> => {
     const found = await sync(project);
     const [counts, fixes, reviewCounts, findingCounts] = [steps.counts(project.id), records.events.fixCounts(project.id), reviews.completedCounts(project.id), reviews.findingSummaries(project.id)];
+    const [startedSides, viewpointCounts] = [reviews.startedSides(project.id), reviews.viewpoints.counts(project.id)];
+    const glance = (t: TaskRow) =>
+      reviewGlanceOf(t, { completed: reviewCounts.get(t.id) ?? 0, startedSides: startedSides.get(t.id) ?? [], last: () => records.events.stateChanges(t.id).at(-1), viewpoints: viewpointCounts.get(t.id) });
     const proposals = records.proposals.pending({ projectId: project.id });
     const byTask = countBy(proposals, (p) => p.task_id);
     const byCandidate = countBy(proposals, (p) => p.candidate_path);
     const list = found.tasks
-      .map((t) => summarizeTask(t, found.resolution.found.get(t.id) != null, counts.get(t.id), byTask.get(t.id) ?? 0, fixes.get(t.id) ?? 0, reviewCounts.get(t.id) ?? 0, findingCounts.get(t.id) ?? EMPTY_FINDING_COUNTS))
+      .map((t) => summarizeTask(t, found.resolution.found.get(t.id) != null, counts.get(t.id), byTask.get(t.id) ?? 0, fixes.get(t.id) ?? 0, glance(t), findingCounts.get(t.id) ?? EMPTY_FINDING_COUNTS))
       .sort(compareTasks);
     const rows = new Map(candidates.list(project.id).map((r) => [r.path, r]));
     const events = new Map<string, StoredCandidateEvent[]>();
@@ -262,6 +267,7 @@ export function createTaskService(deps: TaskServiceDeps) {
         step_lists: steps.lists.list(row.id),
         steps: steps.list(row.id),
         reviews: reviews.listReviews(row.id),
+        viewpoints: reviews.viewpoints.listViewpoints(row.id),
         findings: reviews.listFindings(row.id),
         github_links: githubLinks.list(row.id),
         refs: await Promise.all(tasks.refs.list(row.id).map((r) => refViewOf(bases, r, tasks.get))),

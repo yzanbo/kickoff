@@ -1,6 +1,6 @@
 /*
- * 1 件の画面のレビュー指摘（features/tasks/detail/TaskReviews・TaskFindingRow・TaskReviewFixButton）:
- * レビュー完了回数・未対応件数・各回（新しい順）・指摘ごとの開閉と詳細・修正対象選択バー・過去のレビュー資料
+ * 1 件の画面のレビュー指摘（features/tasks/detail/TaskReviews・TaskReviewRound・ReviewViewpoints・TaskFindingRow・TaskReviewFixButton）:
+ * 側ごとのレビュー完了回数・未対応件数・レビューごと（新しく始めた順）の部分の見出しと観点・指摘ごとの開閉と詳細・修正対象選択バー・レビューのファイル
  */
 @layer feature {
   .task-review-head-label {
@@ -32,6 +32,15 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 6px;
+  }
+
+  .task-review-part + .task-review-part,
+  .task-review-part + .task-review-part-head {
+    margin-top: 6px;
+  }
+
+  .task-review-part-head {
+    margin: 2px 4px;
   }
 
   .task-review-add-form {

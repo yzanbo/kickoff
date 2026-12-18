@@ -4,8 +4,8 @@ import { TASK_STATE_LABELS, taskNumberLabel, taskTitle, type TaskLink } from "@s
 import { standingContextGone, standingContextHead } from "@shared/chat/prompts";
 import type { TaskGitHubLink, TaskGitHubLinkState } from "@shared/tasks/githubLinks";
 import { stepProgress } from "@shared/tasks/flow";
-import type { TaskReview, TaskReviewFinding } from "@shared/tasks/reviews";
-import { currentStepList, reviewStepsIn, stepListSummary, stepListTitle, stepsOfList, type TaskStepList } from "@shared/tasks/steps";
+import { reviewingSideOf, type TaskReview, type TaskReviewFinding, type TaskReviewViewpoint } from "@shared/tasks/reviews";
+import { currentStepList, stepListSummary, stepListTitle, stepsOfList, type TaskStepList } from "@shared/tasks/steps";
 import { proposalMark } from "@shared/tasks/tools";
 import { CANDIDATE_STATE_LABELS, PROPOSAL_KIND_LABELS, type CandidateItem, type TaskProposal, type TaskStep, type TaskSummary } from "@shared/tasks/types";
 import { githubLinkLines, type GitHubLineOptions } from "./aiGitHubText";
@@ -19,10 +19,12 @@ export interface AiTaskView {
   folder: string | null;
   /** ステップのリスト（作った順。文はいまのリストを詳しく・前のリストは数だけにする） */
   stepLists: TaskStepList[];
-  /** ステップ（全部のリストの行と、全部の回のレビューの観点） */
+  /** ステップ（全部のリストの行） */
   steps: TaskStep[];
-  /** レビューの回（省略時は空） */
+  /** レビューの記録（両側。省略時は空） */
   reviews?: TaskReview[];
+  /** レビューの観点（全部のレビューの。省略時は空。出すのはレビュー中のいまの回の分） */
+  viewpoints?: TaskReviewViewpoint[];
   /** レビュー指摘（省略時は空） */
   findings?: TaskReviewFinding[];
   /** 紐づけた GitHub の PR・Issue（省略時は空） */
@@ -70,15 +72,14 @@ const LINK_TEXTS: Record<TaskLink, string> = {
 };
 
 /**
- * 一覧の 1 行（「- 0063 名前［実装中・2 回目・ステップ 3/12・押されていない確かめ 1］」。進みはいまのリストで、実装後レビュー中はいまの回のレビューの観点。
+ * 一覧の 1 行（「- 0063 名前［実装中・ステップ 3/12・押されていない確かめ 1］」。進みはいまのリストで、レビュー中はその側のいまの回の観点。
  * 完了から戻したタスクは回数、取消は理由も）
  */
 export function taskListLine(t: TaskSummary): string {
   const progress = stepProgress(t.steps_checked, t.steps_total);
-  const progressLabel = t.state === "impl_review_fixing" ? "指摘修正" : t.state === "impl_reviewing" ? "レビュー" : "ステップ";
+  const progressLabel = t.state === "impl_review_fixing" ? "指摘修正" : reviewingSideOf(t.state) !== null ? "観点" : "ステップ";
   const marks = [
     TASK_STATE_LABELS[t.state],
-    t.round > 1 && `${t.round} 回目`,
     t.fix_count > 0 && `完了から戻した ${t.fix_count} 回`,
     progress && `${progressLabel} ${progress}`,
     t.open_findings_count > 0 && `未対応指摘 ${t.open_findings_count}`,
@@ -147,18 +148,13 @@ function currentListLines(list: TaskStepList | null, steps: readonly TaskStep[])
   return [`- いまのリスト「${title}」（[x] はチェック済み${goal}）:`, ...steps.map(stepLine)];
 }
 
-/** ステップの行（いまのリストとそのステップ・前のリストの要約と、あるか・レビューの番なら、いまの回のレビューの観点） */
+/** ステップの行（いまのリストとそのステップ・前のリストの要約。レビューの観点はレビューの行に出す） */
 function stepLines(v: AiTaskView): string[] {
-  const t = v.summary;
   const current = currentStepList(v.stepLists);
   const lines = currentListLines(current, current === null ? [] : stepsOfList(v.steps, current.id));
   // 前のリストは数だけ（読むのはいまのリスト。前のリストのチェックのないステップも直せる）
   const past = v.stepLists.filter((l) => l.id !== current?.id);
   if (past.length > 0) lines.push(`- 前のリスト: ${past.map((l) => stepListSummary(l, stepsOfList(v.steps, l.id))).join("・")}`);
-  const head = t.round > 1 ? `${t.round} 回目の` : "";
-  const review = reviewStepsIn(v.steps, t.round);
-  if (review.length > 0) lines.push(`- ${head}レビューの観点（[x] は見たもの）:`, ...review.map(stepLine));
-  else if (t.state === "impl_reviewing") lines.push(`- ${head}レビューの観点: まだありません（edit_task の write_review_steps で見る観点を書く）`);
   return lines;
 }
 
@@ -169,7 +165,7 @@ export function taskBodyLines(v: AiTaskView, github: GitHubLineOptions = { reaso
   if (t.cancel_reason) lines.push(`- ${t.state === "cancelled" ? "取消の理由" : "前に取消にしたときの理由"}: ${oneLine(t.cancel_reason)}`);
   lines.push(v.folder === null ? "- フォルダ: 見つかりません（名前を変えた・動かした・ゴミ箱に入れたなど。利用者に確かめてください）" : `- フォルダ（資料の置き場。中の資料は要るときに読む）: \`${v.folder}\``);
   lines.push(...stepLines(v));
-  lines.push(...reviewLines(t, v.reviews ?? [], v.findings ?? []));
+  lines.push(...reviewLines(t, v.reviews ?? [], v.findings ?? [], v.viewpoints ?? []));
   lines.push(...githubLinkLines(v.githubLinks ?? [], v.githubStates, github));
   if (v.refs.length > 0) lines.push("- 参考資料:", ...v.refs.map((r) => `  - ID ${r.id} ${r.where}${r.missing ? `（${REF_MISSING}）` : ""}${r.memo ? ` — ${oneLine(r.memo)}` : ""}`));
   return lines;

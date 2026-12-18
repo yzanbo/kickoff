@@ -12,9 +12,11 @@ import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import type { TaskRow } from "./db/tasks";
 import { createFindingEdits } from "./findingEdits";
 import { createGitHubLinkEdits } from "./githubLinkEdits";
+import { createReviewEdits } from "./reviewEdits";
 import type { TaskService } from "./service";
 import { createStateEdits } from "./stateEdits";
 import { createStepEdits } from "./stepEdits";
+import { createViewpointEdits } from "./viewpointEdits";
 
 export type TaskEdits = ReturnType<typeof createTaskEdits>;
 
@@ -77,7 +79,8 @@ export interface EditNames {
 
 export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names: EditNames) {
   const states = createStateEdits(s, clock);
-  const findings = createFindingEdits(s);
+  const reviews = createReviewEdits(s, clock);
+  const findings = createFindingEdits(s, reviews);
   const githubLinks = createGitHubLinkEdits(s);
   /** タスク候補の確かめのうち、いまの候補の状態に合わなくなったものを「済んでいます」にする */
   const staleCandidateProposals = (project: Project, rel: string, except?: number): void => {
@@ -109,11 +112,13 @@ export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names
 
   return {
     setState: states.setState,
-    recordReviewWorkplace: states.recordReviewWorkplace,
+    checkMove: states.checkMove,
     recordImplWorkplace: states.recordImplWorkplace,
     startFix: states.startFix,
     finishFixStart: states.finishFixStart,
     rollbackFixStart: states.rollbackFixStart,
+    reviews,
+    viewpoints: createViewpointEdits(s),
     findings,
     githubLinks,
     /** 取消の理由を直す（取消でなくても、次に取消にするときの下書きになる） */

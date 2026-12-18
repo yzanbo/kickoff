@@ -47,8 +47,11 @@ test("完了は制限しない（未対応の指摘があっても・再レビ�
 
   // レビュー → 指摘 2 件 → 実装後レビュー確認 → 1 件選択して修正 → 実装後レビュー修正済み → 再レビュー → 再指摘
   const { n, stepId } = await prepareToReviewWaiting("指摘修正の流れ");
-  await patch(n, { state: "impl_reviewing", via: "start", review_workplace: { kind: "main", worktree_path: null } });
+  // ボタンで頼んだときはレビュー中へ入っても回を始めず、AI の作業の書き込み（ここでは指摘）で、AI のチャットの作業場所を記録して始める
+  await patch(n, { state: "impl_reviewing", via: "start" });
+  assert.deepEqual([(await detail(n)).task.review_started, (await detail(n)).reviews.length], [false, 0]);
   await tool("edit_task", { kind: "add_finding", number: n, title: "境界値漏れ", body: "0 件で落ちる", evidence: "src/a.ts:10" });
+  assert.equal((await detail(n)).task.review_started, true);
   await tool("edit_task", { kind: "add_finding", number: n, title: "表現の揺れ", body: "統一する" });
   await tool("edit_task", { kind: "state", number: n, state: "impl_review_checking" });
 
@@ -69,10 +72,9 @@ test("完了は制限しない（未対応の指摘があっても・再レビ�
   assert.deepEqual((await detail(n)).findings.map((f) => f.selected_for_fix), [false, false]);
   await patch(n, { state: "impl_review_checking", via: "menu" });
 
-  // 指摘 1 だけを選んで修正開始（実装の回とチェック済みステップは変わらない）
+  // 指摘 1 だけを選んで修正開始（チェック済みステップは変わらない）
   assert.equal((await patch(n, { state: "impl_review_fixing", via: "start", fix_finding_ids: [f1.id] })).status, 200);
   const fixing = await detail(n);
-  assert.equal(fixing.task.round, 1);
   assert.equal(fixing.steps.find((s) => s.id === stepId)?.checked_at !== null, true);
   assert.deepEqual([fixing.task.steps_total, fixing.task.steps_checked], [1, 0]);
 
@@ -88,8 +90,9 @@ test("完了は制限しない（未対応の指摘があっても・再レビ�
   assert.equal((await patch(n, { state: "done", via: "menu" })).status, 200);
   assert.equal((await patch(n, { state: "impl_review_fixed", via: "menu" })).status, 200);
 
-  // 再レビュー（2 回目）: 同じ実装回のまま f1 を再指摘し、履歴に修正記録と再指摘の両方が残る
+  // 再レビュー（2 回目）: AI がレビュー中へ移すと、そのとき回を始める。f1 を再指摘し、履歴に修正記録と再指摘の両方が残る
   await tool("edit_task", { kind: "state", number: n, state: "impl_reviewing" });
+  assert.equal((await detail(n)).task.review_started, true);
   await tool("edit_task", { kind: "update_finding", number: n, finding_id: f1.id, finding_status: "open", note: "負数ケースが残る" });
   await tool("edit_task", { kind: "state", number: n, state: "impl_review_checking" });
   const afterReview2 = await detail(n);
@@ -122,12 +125,14 @@ test("完了は制限しない（未対応の指摘があっても・再レビ�
 });
 
 test("修正開始の検証失敗ではチャットを作らず、0 件レビュー・完了再試行・同時操作でもレビュー回数が重複しない", async () => {
-  const { api, call, projectId, detail, patch, prepareToReviewWaiting, store } = setupReviews();
+  const { api, call, projectId, detail, patch, prepareToReviewWaiting, store, openTools } = setupReviews();
   const { n } = await prepareToReviewWaiting("並行と再試行");
   const other = await prepareToReviewWaiting("別タスク");
+  const tool = await openTools();
 
   // 1 回目: 指摘 0 件で完了 → 回数が 1 に増え、finding_count = 0。同じ完了操作を並行・再試行しても 1 回のまま
   await patch(n, { state: "impl_reviewing", via: "start" });
+  await tool("edit_task", { kind: "write_viewpoints", number: n, viewpoints: [{ text: "境界値" }] });
   const [r1, r2] = await Promise.all([patch(n, { state: "impl_review_checking", via: "menu" }), patch(n, { state: "impl_review_checking", via: "menu" })]);
   assert.deepEqual([r1.status, r2.status], [200, 200]);
   await patch(n, { state: "impl_review_checking", via: "menu" });
@@ -185,7 +190,7 @@ test("修正中の未対応戻し・取消でも選択対象を保持し、new-c
   await t.api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "impl_waiting", via: "menu" } });
   await patch(n, { state: "implementing", via: "start" });
   await patch(n, { state: "impl_review_waiting", via: "menu" });
-  await patch(n, { state: "impl_reviewing", via: "start" });
+  // レビューの回は要らないので、人が指摘を足して確認へ移す（人の指摘はレビューの外のもの）
   const added = await t.api("POST /api/projects/:projectId/tasks/:number/findings", { params: { projectId, number: n }, body: { title: "指摘 A" } });
   const fId = added.body.findings[0]!.id;
   await patch(n, { state: "impl_review_checking", via: "menu" });
@@ -257,7 +262,6 @@ test("fix-chat: 実装後レビュー確認から既存チャットで修正を�
   await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "impl_waiting", via: "menu" } });
   await patch(n, { state: "implementing", via: "start" });
   await patch(n, { state: "impl_review_waiting", via: "menu" });
-  await patch(n, { state: "impl_reviewing", via: "start" });
   const added = await api("POST /api/projects/:projectId/tasks/:number/findings", { params: { projectId, number: n }, body: { title: "指摘 1" } });
   const fId = added.body.findings[0]!.id;
   await patch(n, { state: "impl_review_checking", via: "menu" });
@@ -292,8 +296,6 @@ test("fix-chat: 実装後レビュー確認から既存チャットで修正を�
   assert.match(provider.lastTurnContext ?? "", /今回修正対象のレビュー指摘/);
 
   // 正常系 2: 作業中チャット → result: "queued" で送信待ちに入り、状態も impl_review_fixing になる
-  await patch(n, { state: "impl_review_waiting", via: "menu" });
-  await patch(n, { state: "impl_reviewing", via: "start" });
   await patch(n, { state: "impl_review_checking", via: "menu" });
   const release = provider.hold();
   const c2 = (await api("POST /api/projects/:projectId/chats", { params: { projectId }, body: { text: "作業中" } })).body.id as number;

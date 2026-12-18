@@ -1,7 +1,8 @@
 // タスクの流れの決まり（人がメニュー・ドラッグで入れる状態・AI が作業を終えたときの移り先・確かめがいまも押せるか）。
 // コア・画面・AI のツールで同じものを使う（一覧の並び・大グループ・誰の番は @shared/chat/chatTask）
-import { isAiTurnState, type TaskState } from "@shared/chat/chatTask";
-import type { CandidateState, ProposalPayload, TaskMoveVia } from "./types";
+import { isAiTurnState, TASK_STATE_LABELS, type TaskState } from "@shared/chat/chatTask";
+import { reviewCheckingStateOf, reviewFallbackBackOf, reviewingSideOf } from "./reviews";
+import type { CandidateState, ProposalPayload, TaskMoveVia, TaskSummary } from "./types";
 
 /**
  * 人も AI も、どの状態からどの状態へも移せる（状態を移すことに前の状態の決まりはない）。ただし AI の番（青）の状態へは、
@@ -20,6 +21,40 @@ export const AI_TURN_ENTRY_NOTE = "AI に頼むと入ります";
  * 知らせ・元に戻す・頼むボタンは青へも入れる（元に戻すのは作業を新しく始めるのではなく、頼むボタンは AI に頼むので）
  */
 export const moveBlockReason = (to: TaskState, via: TaskMoveVia): string | null => (via === "menu" || via === "drag" ? handMoveBlockReason(to) : null);
+
+/** レビュー中から、終えるか中断するか以外で移そうとしたときの理由（人の PATCH の 400） */
+export const REVIEW_EXIT_ONLY = "レビュー中からは、終えて確認にするか、中断して戻すだけです";
+/** 回が始まる前に人が確認へ移そうとしたときの理由（終える回がないので、件数を固められない） */
+export const REVIEW_NOT_STARTED = "まだレビューを始めていないので、確認にはできません。中断して戻してください";
+
+/**
+ * 人がレビュー中（仕様・実装後）から移すときに止める理由（止めなければ null。コアが PATCH で確かめる）。抜けるのは 2 つだけ:
+ * その側の確認へメニューで移す（回を終えて件数を固める。回が始まる前は終える回がないので止める）と、中断して入る前の状態へ戻す（via: undo。back は状態の履歴の最後の行の from）。
+ * 自由に移せると、記録を終えたのか続きのために残したのかを、移した先から推し量るしかないため
+ */
+export function reviewExitBlockReason(from: TaskState, to: TaskState, via: TaskMoveVia, ctx: { started: boolean; back: TaskState }): string | null {
+  const side = reviewingSideOf(from);
+  if (side === null || to === from) return null;
+  if (via === "menu" && to === reviewCheckingStateOf(side)) return ctx.started ? null : REVIEW_NOT_STARTED;
+  return via === "undo" && to === ctx.back ? null : REVIEW_EXIT_ONLY;
+}
+
+/** レビュー中の状態のメニューの項目（移す先・移し方・文） */
+export interface ReviewExitAction {
+  to: TaskState;
+  via: TaskMoveVia;
+  label: string;
+}
+
+/** レビュー中の状態のメニュー（「終えて確認にする」と「中断して戻す」。回が始まる前は終える回がないので中断だけ。レビュー中でなければ null） */
+export function reviewExitActionsOf(task: Pick<TaskSummary, "state" | "review_started" | "review_back_state">): ReviewExitAction[] | null {
+  const side = reviewingSideOf(task.state);
+  if (side === null) return null;
+  const checking = reviewCheckingStateOf(side);
+  const back = task.review_back_state ?? reviewFallbackBackOf(side);
+  const finish: ReviewExitAction = { to: checking, via: "menu", label: `レビューを終えて、${TASK_STATE_LABELS[checking]}にする` };
+  return [...(task.review_started ? [finish] : []), { to: back, via: "undo", label: `レビューを中断して、${TASK_STATE_LABELS[back]}に戻す` }];
+}
 
 /**
  * 次へ（AI が作業を終えたときの既定の移り先）。AI の番（青）の状態だけにある: 仕様レビュー中 → 仕様レビュー確認・仕様レビュー修正中 → 仕様レビュー修正済み・

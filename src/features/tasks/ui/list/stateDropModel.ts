@@ -1,5 +1,7 @@
 // 一覧のタスクの行を、状態の小見出しへ落として移すときの計算（どの見出しへ落とせるか・ドラッグの間に出す見出し）。落とし先は TaskListSections の StateSection
 import { isAiTurnState, TASK_STATES, type TaskState } from "@shared/chat/chatTask";
+import { REVIEW_EXIT_ONLY } from "@shared/tasks/flow";
+import { reviewingSideOf } from "@shared/tasks/reviews";
 import type { TaskSummary } from "@shared/tasks/types";
 import type { StateGroupView } from "@/features/tasks/ui/boardModel";
 import { stateActionsOf, type StateAction, type StateActionTask } from "@/features/tasks/ui/taskStateModel";
@@ -13,10 +15,12 @@ export type StateDrop = { kind: "self" } | { kind: "ok"; action: StateAction } |
 
 /**
  * タスクを to の状態の見出しへ落としたときの扱い（移せる先は状態のメニュー stateActionsOf と同じ）。AI の番（青）の状態へは落とせない
- * （入るのは AI に頼んだときだけ。メニューでは押せない理由を出すが、ドラッグでは見出しを薄くするだけにする）
+ * （入るのは AI に頼んだときだけ。メニューでは押せない理由を出すが、ドラッグでは見出しを薄くするだけにする）。
+ * レビュー中のタスクはどこへも落とせない（抜けるのは状態のメニューの「終えて確認にする」と「中断して戻す」だけ。コアも同じ決まりで断る）
  */
 export function stateDropOf(task: StateActionTask, to: TaskState): StateDrop {
   if (task.state === to) return { kind: "self" };
+  if (reviewingSideOf(task.state) !== null) return { kind: "blocked", reason: REVIEW_EXIT_ONLY };
   if (isAiTurnState(to)) return { kind: "blocked", reason: null };
   const action = stateActionsOf(task).find((a) => a.to === to);
   if (!action) return { kind: "blocked", reason: null };

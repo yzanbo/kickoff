@@ -25,15 +25,20 @@ const FOLDER_EDIT_KINDS: readonly unknown[] = ["add_folder", "rename_folder", "t
 
 /**
  * タスクの変え方（edit_task の kind。edit_step・remove_step はチェックのないステップだけ（どのリストのものでも）。set_goal は完了条件の印を付け替える。
- * write_review_steps はいまの回のレビューのリストを丸ごと書き直す。add_github・remove_github は GitHub の PR・Issue の紐づけ。
- * state は状態を移す（どの状態へも聞かずに移せる。flow.ts））
+ * write_viewpoints はいまのレビューのまだ見ていない観点（☐）を丸ごと書き直す（☑ は残す）。add_viewpoint・edit_viewpoint・remove_viewpoint は観点を 1 つずつ
+ * （直す・消すのは ☐ だけ）。new_review はいまのレビューを閉じて新しい回を始める。add_github・remove_github は GitHub の PR・Issue の紐づけ。
+ * state は状態を移す（どの状態へも聞かずに移せる。レビュー中からは、確認へは終えて、ほかへは中断してから移す。flow.ts））
  */
 export const TASK_EDIT_KINDS = [
   "add_step",
   "edit_step",
   "remove_step",
   "set_goal",
-  "write_review_steps",
+  "write_viewpoints",
+  "add_viewpoint",
+  "edit_viewpoint",
+  "remove_viewpoint",
+  "new_review",
   "add_finding",
   "update_finding",
   "add_ref",
@@ -50,7 +55,11 @@ const TASK_EDIT_KIND_LABELS: Record<TaskEditKind, string> = {
   edit_step: "ステップを直す",
   remove_step: "ステップを消す",
   set_goal: "完了条件にする",
-  write_review_steps: "レビューのリストを書き直す",
+  write_viewpoints: "レビューの観点を書き直す",
+  add_viewpoint: "レビューの観点を足す",
+  edit_viewpoint: "レビューの観点を直す",
+  remove_viewpoint: "レビューの観点を消す",
+  new_review: "レビューを新しい回にする",
   add_finding: "レビュー指摘を登録する",
   update_finding: "レビュー指摘を更新する",
   add_ref: "参考資料を足す",
@@ -139,7 +148,13 @@ export const TASK_TOOLS = {
   candidate: aiToolViewOf("mcp__kickoff_chat__edit_candidate", "タスク候補を変える", describeEditCandidate),
   create: aiToolViewOf("mcp__kickoff_chat__create_task", "タスク化する", describeCreateTask),
   edit: aiToolViewOf("mcp__kickoff_chat__edit_task", "タスクを変える", describeEditTask),
-  check: aiToolViewOf("mcp__kickoff_chat__check_step", "ステップにチェック", (input) => joinParts(numberOf(input), typeof input.step_id === "number" ? `ステップ ${input.step_id}` : "") + (input.checked === false ? "（外す）" : "")),
+  check: aiToolViewOf(
+    "mcp__kickoff_chat__check_step",
+    "ステップにチェック",
+    (input) =>
+      joinParts(numberOf(input), typeof input.step_id === "number" ? `ステップ ${input.step_id}` : typeof input.viewpoint_id === "number" ? `観点 ${input.viewpoint_id}` : "") +
+      (input.checked === false ? "（外す）" : ""),
+  ),
   link: aiToolViewOf("mcp__kickoff_chat__link_chat", "チャットをタスクにつなぐ", (input) => numberOf(input) + (input.action === "unlink" ? "（外す）" : "")),
   propose: aiToolViewOf("mcp__kickoff_chat__propose_task", "タスクの確かめを出す", describeProposeTask),
 } as const;

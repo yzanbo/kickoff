@@ -1,18 +1,17 @@
-// タスク詳細のステップを足す欄（リストごと・レビューの観点）の書きかけと送信中状態を管理する。
+// タスク詳細のステップを足す欄（リストごと）の書きかけと送信中状態を管理する。
 // 通常の Enter 追加と、チャット切り替え時の保存確認が同じ送信中状態を共有し、二重追加と失敗時の入力消失を防ぐ
 import { useSyncExternalStore } from "react";
 import type { NewStepBody } from "@shared/tasks/types";
 import { createSignal } from "@/foundation/ui/store";
 
-/** 足す欄（list:ID = そのリスト・current = いまのリスト（まだリストがないとき。足すと「実装 1」ができる）・review = いまの回のレビューの観点） */
-export type StepDraftTarget = `list:${number}` | "current" | "review";
+/** 足す欄（list:ID = そのリスト・current = いまのリスト（まだリストがないとき。足すと「実装 1」ができる）） */
+export type StepDraftTarget = `list:${number}` | "current";
 
 /** リストの足す欄 */
 export const listDraftTarget = (listId: number): StepDraftTarget => `list:${listId}`;
 
 /** 足す欄の文を足す本文（POST …/steps。リストの欄はそのリストの完了条件の行の上に入る） */
 export function stepDraftBody(target: StepDraftTarget, text: string): NewStepBody {
-  if (target === "review") return { text, kind: "review" };
   return target === "current" ? { text } : { text, list_id: Number(target.slice("list:".length)) };
 }
 

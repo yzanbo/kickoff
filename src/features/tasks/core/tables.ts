@@ -2,8 +2,8 @@
 import { col, table } from "@/foundation/core/db/table";
 import type { TaskGitHubLinkKind } from "@shared/tasks/githubLinks";
 import type { TaskBranchPrefix } from "@shared/tasks/branches";
-import type { FindingEntryKind, FindingStatus, ReviewStatus, ReviewWorkplaceKind } from "@shared/tasks/reviews";
-import type { StepKind, StepListKind } from "@shared/tasks/steps";
+import type { FindingEntryKind, FindingStatus, ReviewPart, ReviewSide, ReviewStatus, ReviewWorkplaceKind } from "@shared/tasks/reviews";
+import type { StepListKind } from "@shared/tasks/steps";
 import type { Actor, CandidateEventDetail, CandidateState, ProposalPayload, ProposalStatus, TaskEventDetail, TaskRefKind } from "@shared/tasks/types";
 import type { TaskWorkplaceKind } from "@shared/tasks/workplace";
 import type { TaskState } from "@shared/chat/chatTask";
@@ -18,7 +18,6 @@ export const tasksTable = table(
     folder: col.text(),
     state: col.text<TaskState>(),
     cancel_reason: col.text().nullable(),
-    round: col.int(),
     impl_workplace_kind: col.text<TaskWorkplaceKind>().nullable(),
     impl_worktree_path: col.text().nullable(),
     state_changed_at: col.time(),
@@ -28,17 +27,15 @@ export const tasksTable = table(
   { order: "number", touch: "updated_at" },
 );
 
-/** ステップ（並びはタスクごと・0 始まり。リストと回はその中から選んで読むので、並びはタスクの中で 1 本のままでよい） */
+/** ステップ（並びはタスクごと・0 始まり。リストはその中から選んで読むので、並びはタスクの中で 1 本のままでよい） */
 export const taskStepsTable = table(
   "task_steps",
   {
     id: col.int(),
     task_id: col.int(),
+    list_id: col.int(),
     text: col.text(),
     position: col.int(),
-    round: col.int(),
-    kind: col.text<StepKind>(),
-    list_id: col.int().nullable(),
     is_goal: col.bool(),
     checked_at: col.time().nullable(),
     checked_by: col.text<Actor>().nullable(),
@@ -124,22 +121,40 @@ export const candidateEventsTable = table(
   { order: "id" },
 );
 
-/** レビューの回（タスクごとに 1 から連番） */
+/** レビューの記録（番号は側ごとに 1 から。ID の順が始めた順） */
 export const taskReviewsTable = table(
   "task_reviews",
   {
     id: col.int(),
     task_id: col.int(),
+    side: col.text<ReviewSide>(),
     review_number: col.int(),
-    impl_round: col.int(),
     status: col.text<ReviewStatus>(),
     workplace_kind: col.text<ReviewWorkplaceKind>().nullable(),
     worktree_path: col.text().nullable(),
+    snapshot: col.text().nullable(),
     finding_count: col.int().nullable(),
     started_at: col.time(),
     completed_at: col.time().nullable(),
   },
-  { order: "review_number, id" },
+  { order: "id" },
+);
+
+/** レビューの観点（並びはレビューごと・0 始まり） */
+export const taskReviewViewpointsTable = table(
+  "task_review_viewpoints",
+  {
+    id: col.int(),
+    task_id: col.int(),
+    review_id: col.int(),
+    part: col.text<ReviewPart>().nullable(),
+    text: col.text(),
+    position: col.int(),
+    checked_at: col.time().nullable(),
+    checked_by: col.text<Actor>().nullable(),
+    created_at: col.time(),
+  },
+  { order: "review_id, position, id", position: { column: "position", base: 0, group: "review_id" } },
 );
 
 /** レビュー指摘（タスクに属する問題 1 件） */

@@ -1,6 +1,6 @@
 // タスクの AI ツール（edit_task）のうち、レビュー指摘の登録・更新（aiTaskWrites.ts から呼ぶ）
 import type { Project } from "@shared/projects/types";
-import { FINDING_STATUS_LABELS, type FindingStatus } from "@shared/tasks/reviews";
+import { FINDING_STATUS_LABELS, reviewTitle, type FindingStatus, type ReviewWorkplace } from "@shared/tasks/reviews";
 import { need, type TaskToolDeps } from "./aiTaskBase";
 import type { TaskRow } from "./db/tasks";
 
@@ -21,12 +21,15 @@ export async function runFindingTool(
   label: string,
   input: FindingToolInput,
   approve: (what: string) => Promise<void>,
+  /** レビュー中で回が始まる前なら、回を始めるときに記録する作業場所（呼んだチャットの。分からなければ null） */
+  workplace: ReviewWorkplace | null,
 ): Promise<string> {
   if (input.kind === "add_finding") {
     const title = need(input.title, "title", input.kind);
     await approve(`レビュー指摘「${title}」を登録する`);
-    const finding = await d.edits.findings.add(project, row.number, { title, body: input.body ?? "", evidence: input.evidence ?? null }, "ai");
-    const round = finding.first_review_number === null ? "" : `（${finding.first_review_number} 回目のレビュー）`;
+    const finding = await d.edits.findings.add(project, row.number, { title, body: input.body ?? "", evidence: input.evidence ?? null }, "ai", workplace);
+    const side = finding.first_review_side;
+    const round = side === null || finding.first_review_number === null ? "" : `（${reviewTitle(side, finding.first_review_number)}）`;
     return `${label}にレビュー指摘「${finding.title}」（ID ${finding.id}）を登録しました${round}。`;
   }
   const findingId = need(input.finding_id, "finding_id", input.kind);
@@ -37,7 +40,7 @@ export async function runFindingTool(
   const note = input.note?.trim() || null;
   if (status === "fixed" && !note) throw new Error("finding_status: fixed のときは修正内容を note に書いてください");
   await approve(`レビュー指摘 ID ${findingId}「${current.title}」を${FINDING_STATUS_LABELS[status]}にする`);
-  const updated = await d.edits.findings.update(project, row.number, findingId, { status, note }, "ai");
+  const updated = await d.edits.findings.update(project, row.number, findingId, { status, note }, "ai", workplace);
   const extra =
     status === "fixed" && row.state === "impl_review_fixing"
       ? (() => {

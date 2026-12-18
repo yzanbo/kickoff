@@ -2,15 +2,32 @@
 // edit_task の state に渡す値が分かるよう、状態の名前に id を添える
 import { TASK_STATE_LABELS, type TaskState } from "@shared/chat/chatTask";
 import { nextStateOf } from "@shared/tasks/flow";
+import { reviewFileName } from "@shared/tasks/names";
+import { REVIEW_SIDE_LABELS, reviewCheckingStateOf, type ReviewSide } from "@shared/tasks/reviews";
 import type { TaskSummary } from "@shared/tasks/types";
 
-/** レビューのファイルの名前の並び（タスクのフォルダの中） */
-const REVIEW_FILE_NAMES = "`レビュー.md`・`レビュー 2.md`…";
-/** レビューの指摘を書くファイルの決まり（頼み方の既定の文と同じ） */
-const REVIEW_FILES = "タスクのフォルダの `レビュー.md`（もうあれば `レビュー 2.md`・`レビュー 3.md` と次の番号。同じレビューの続きなら、そのレビューで書いたファイル）";
+/** レビューのファイルの名前の並び（タスクのフォルダの中。側ごと。「レビュー N.md」は実装後レビューの古い名前） */
+const reviewFileNames = (side: ReviewSide): string => `\`${reviewFileName(side, 1)}\`・\`${reviewFileName(side, 2)}\`…`;
+/** レビューの指摘を書くファイルの決まり（頼み方の既定の文と同じ。N は側ごとのレビューの回の番号） */
+const reviewFiles = (side: ReviewSide): string =>
+  `タスクのフォルダの \`${reviewFileName(side, 1)}\`（2 回目からは \`${reviewFileName(side, 2)}\` のように、いまのレビューの回の番号を付ける）`;
 
 /** 状態の名前と id（「実装後レビュー待ち（impl_review_waiting）」） */
 const stateRef = (state: TaskState): string => `${TASK_STATE_LABELS[state]}（${state}）`;
+
+/**
+ * レビュー中の次にすること（観点を書いて見る・指摘を登録する・ファイルにまとめる・終えたら確認へ）。観点を書くなどの作業の書き込みで回が始まり、
+ * 確認へ移すと回を終えて件数を固める。ほかの状態へ移すとレビューを中断して戻してから移す
+ */
+function reviewingHint(side: ReviewSide): string {
+  const part = side === "impl" ? "。part でコード（code）と仕様（spec）に分ける" : "";
+  return [
+    `- ${REVIEW_SIDE_LABELS[side]}中です。始めにレビューの観点を書き（edit_task の write_viewpoints${part}。書くとレビューの回が始まる）、1 つ見たら check_step の viewpoint_id でチェックを入れます。`,
+    "見つけた問題は edit_task の add_finding で登録し、修正済みの指摘に同じ問題が残っていれば edit_task の update_finding（finding_status: open）で再指摘します。",
+    `最初から見直すときは edit_task の new_review で新しい回にします。必要に応じて${reviewFiles(side)}にもまとめ、要点をチャットにも答えてください。`,
+    `終えたら edit_task の state で${stateRef(reviewCheckingStateOf(side))}にしてください（聞かずに移す。ほかの状態へ移すと、レビューを中断して入る前の状態へ戻してから移します）。`,
+  ].join("");
+}
 
 /** 作業を終えたら次へ移す文（AI の番の状態の「次へ」。次へのない状態は空） */
 function finishHint(state: TaskState): string {
@@ -19,13 +36,14 @@ function finishHint(state: TaskState): string {
 }
 
 /** 状態ごとに、次にすることの 1 行 */
-export function nextStepHint(t: Pick<TaskSummary, "state" | "round" | "steps_total" | "steps_checked" | "fix_selected_total" | "fix_selected_done">): string {
+export function nextStepHint(t: Pick<TaskSummary, "state" | "review_completed_count" | "steps_total" | "steps_checked" | "fix_selected_total" | "fix_selected_done">): string {
   switch (t.state) {
     case "spec_writing":
-      return t.round > 1
-        ? `- 直しの ${t.round} 回目の仕様作成です。いちばん新しいレビューのファイル（${REVIEW_FILE_NAMES}の番号の大きいもの）の指摘をもとに、ステップを下書きして、実装待ちにする確かめ（propose_task の confirm_steps）を出してください。`
+      return t.review_completed_count > 0
+        ? `- 仕様作成のタスクです（レビューを終えたあと）。いちばん新しいレビューのファイル（${reviewFileNames("spec")}や${reviewFileNames("impl")}の番号の大きいもの）の指摘をもとに、ステップを下書きして、実装待ちにする確かめ（propose_task の confirm_steps）を出してください。`
         : "- 仕様作成のタスクです。実行を頼まれたら、先にステップを下書きして、実装待ちにする確かめ（propose_task の confirm_steps）を出してください。";
     case "spec_reviewing":
+      return reviewingHint("spec");
     case "spec_review_fixing":
       return `- ${TASK_STATE_LABELS[t.state]}です。${finishHint(t.state)}`;
     case "impl_step_writing":
@@ -43,7 +61,7 @@ export function nextStepHint(t: Pick<TaskSummary, "state" | "round" | "steps_tot
     case "impl_review_waiting":
       return `- 実装後レビュー待ちです（実装後レビューを頼むか、そのまま完了にするかは利用者が決めます）。実装後レビューを頼まれたら edit_task の state で${stateRef("impl_reviewing")}にしてから始めてください。`;
     case "impl_reviewing":
-      return `- 実装後レビュー中です。始めにいまの回のレビューの観点を書き（edit_task の write_review_steps）、見たら check_step でチェックを入れます。見つけた問題は edit_task の add_finding で登録し、修正済みの指摘に同じ問題が残っていれば edit_task の update_finding（finding_status: open）で再指摘します。必要に応じて${REVIEW_FILES}にもまとめ、要点をチャットにも答えてください。${finishHint("impl_reviewing")}`;
+      return reviewingHint("impl");
     case "impl_review_checking":
       return "- 実装後レビュー確認です（利用者がレビュー指摘を読み、指摘を選んで修正するか、見送るか、完了にするかを決めます）。";
     case "impl_review_fixing":
@@ -61,7 +79,7 @@ export function nextStepHint(t: Pick<TaskSummary, "state" | "round" | "steps_tot
 
 /** 使い方の行（タスクにつながったチャットだけ） */
 export const USAGE_LINES = [
-  "- ステップを 1 つ終えたら（レビューの観点は 1 つ見たら）、すぐ check_step でチェックを入れてください（聞かずに使う。利用者の画面にすぐ出ます）。",
+  "- ステップを 1 つ終えたら（レビューの観点は 1 つ見たら viewpoint_id で）、すぐ check_step でチェックを入れてください（聞かずに使う。利用者の画面にすぐ出ます）。チェックの付いた観点も、ステップと同じく直さない・消さない・チェックを外さないでください。",
   "- チェックのないステップは、どのリストのものでも edit_task で聞かずに直す・消す（edit_step・remove_step）。チェックの付いたステップは直さない・消さない・チェックを外さないでください（誤りに気づいたら、チャットで利用者に伝える）。位置を指定せずに足す行は、いまのリストの完了条件の行の上に入ります（完了条件の行は add_step の goal: true で足し、付け替えは set_goal）。",
   "- 状態は edit_task の state で、どの状態へも聞かずに移せます（チャットで頼まれたら当たる状態へ移す。完了・取消も。取消は reason に理由を添えられます）。仕様作成のタスクを実装待ちにするときは、propose_task の confirm_steps で確かめを出してください（押すのは利用者。出したら待たずに作業を続け、結果は次に送るときに Kickoff が知らせます）。",
   "- このタスクの作業で PR・Issue を作ったら、聞かずに edit_task の add_github でこのタスクに紐づけてください。ほかの PR・Issue の紐づけと外す（remove_github）のは、頼まれたときだけです。",

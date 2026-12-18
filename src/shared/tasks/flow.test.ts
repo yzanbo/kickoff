@@ -1,7 +1,22 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { isAiTurnState, TASK_STATES, type TaskState } from "@shared/chat/chatTask";
-import { AI_TURN_ENTRY_NOTE, canAskReview, handMoveBlockReason, moveBlockReason, nextStateOf, proposalApplies, RESTORE_STATE, startMoveOf, stepProgress } from "./flow";
+import {
+  AI_TURN_ENTRY_NOTE,
+  canAskReview,
+  handMoveBlockReason,
+  moveBlockReason,
+  nextStateOf,
+  proposalApplies,
+  RESTORE_STATE,
+  REVIEW_EXIT_ONLY,
+  REVIEW_NOT_STARTED,
+  reviewExitActionsOf,
+  reviewExitBlockReason,
+  startMoveOf,
+  stepProgress,
+} from "./flow";
+import { makeTaskSummary } from "./testing";
 import { TASK_MOVE_VIAS } from "./types";
 
 test("人がメニュー・ドラッグで入れないのは AI の番（青）の 7 つだけ。完了・取消を含め、ほかはどこへでも入れる", () => {
@@ -73,4 +88,37 @@ test("確かめは、いまの状態に合うときだけ押せる。戻す確�
 test("ステップの進みは「チェックした数/全部」。ステップがなければ出さない", () => {
   assert.equal(stepProgress(5, 12), "5/12");
   assert.equal(stepProgress(0, 0), null);
+});
+
+test("人がレビュー中から抜けるのは、その側の確認へメニューで（回が始まってから）と、入る前の状態へ元に戻すで（中断）だけ", () => {
+  const started = { started: true, back: "impl_review_waiting" as const };
+  assert.equal(reviewExitBlockReason("impl_reviewing", "impl_review_checking", "menu", started), null);
+  assert.equal(reviewExitBlockReason("impl_reviewing", "impl_review_checking", "menu", { ...started, started: false }), REVIEW_NOT_STARTED);
+  assert.equal(reviewExitBlockReason("impl_reviewing", "impl_review_waiting", "undo", started), null);
+  // 戻す先は状態の履歴の最後の行の from だけ。確認へもドラッグ・知らせでは移せず、ほかの側の確認へも移せない
+  for (const [to, via] of [
+    ["implementing", "undo"],
+    ["impl_review_waiting", "menu"],
+    ["impl_review_checking", "drag"],
+    ["impl_review_checking", "notice"],
+    ["done", "menu"],
+    ["spec_review_checking", "menu"],
+  ] as const) {
+    assert.equal(reviewExitBlockReason("impl_reviewing", to, via, started), REVIEW_EXIT_ONLY, `${to} ${via}`);
+  }
+  assert.equal(reviewExitBlockReason("spec_reviewing", "spec_review_checking", "menu", { started: true, back: "spec_writing" }), null);
+  // レビュー中でなければ、ここでは止めない
+  assert.equal(reviewExitBlockReason("implementing", "done", "menu", started), null);
+});
+
+test("レビュー中の状態のメニューは「終えて確認にする」（回が始まってから）と「中断して戻す」だけ。戻す先が分からなければ流れの 1 つ前", () => {
+  const task = makeTaskSummary(1, { state: "impl_reviewing", review_started: true, review_back_state: "implementing" });
+  assert.deepEqual(reviewExitActionsOf(task), [
+    { to: "impl_review_checking", via: "menu", label: "レビューを終えて、実装後レビュー確認にする" },
+    { to: "implementing", via: "undo", label: "レビューを中断して、実装中に戻す" },
+  ]);
+  assert.deepEqual(reviewExitActionsOf({ ...task, state: "spec_reviewing", review_started: false, review_back_state: null }), [
+    { to: "spec_writing", via: "undo", label: "レビューを中断して、仕様作成に戻す" },
+  ]);
+  assert.equal(reviewExitActionsOf(makeTaskSummary(1, { state: "impl_review_checking" })), null);
 });

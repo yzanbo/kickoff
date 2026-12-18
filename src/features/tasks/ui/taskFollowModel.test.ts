@@ -143,7 +143,7 @@ test("書きかけありの確認 3 択: 保存成功で切替・保存失敗で
 
   // 2. 保存して切り替える（失敗 → 切り替えず入力を残す）
   const d2 = createStepDrafts();
-  d2.setDraft("review", "失敗する観点");
+  d2.setDraft("list:2", "失敗するステップ");
   const switched2: number[] = [];
   const res2 = await runTaskFollowIntent(intent, new AbortController().signal, {
     isValid: () => true,
@@ -157,7 +157,7 @@ test("書きかけありの確認 3 択: 保存成功で切替・保存失敗で
   });
   assert.equal(res2, "failed");
   assert.deepEqual(switched2, []);
-  assert.equal(d2.getDraft("review"), "失敗する観点");
+  assert.equal(d2.getDraft("list:2"), "失敗するステップ");
 
   // 3. 保存せずに切り替える（破棄して切替）
   const d3 = createStepDrafts();
@@ -319,7 +319,7 @@ test("確認中に元のチャットへ戻ると evaluateTaskFollow が abortCon
 test("実行・レビュー両方の書きかけ保存中に別チャットへ再移動すると 2 件目を裏保存せず stale で止まる", async () => {
   const drafts = createStepDrafts();
   drafts.setDraft("current", "1 件目の実行");
-  drafts.setDraft("review", "2 件目のレビュー");
+  drafts.setDraft("list:2", "2 件目のステップ");
 
   const postGate = deferred<boolean>();
   const sent: { target: StepDraftTarget; text: string }[] = [];
@@ -362,9 +362,9 @@ test("実行・レビュー両方の書きかけ保存中に別チャットへ�
   postGate.resolve(true);
   assert.equal(await run1, "stale");
   assert.equal(await run2, "cancelled");
-  // 2 件目（review）は裏保存されず入力欄に残り、タスク詳細も切り替わらない
+  // 2 件目（list:2）は裏保存されず入力欄に残り、タスク詳細も切り替わらない
   assert.deepEqual(sent, [{ target: "current", text: "1 件目の実行" }]);
-  assert.equal(drafts.getDraft("review"), "2 件目のレビュー");
+  assert.equal(drafts.getDraft("list:2"), "2 件目のステップ");
   assert.deepEqual(switched, []);
 });
 
