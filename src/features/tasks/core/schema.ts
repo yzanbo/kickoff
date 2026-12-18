@@ -489,3 +489,10 @@ ALTER TABLE task_review_findings ADD COLUMN answered_at TEXT CHECK ((answered_at
 
 /** v28: 頼み方の種類から「調べる」（research）をなくしたので、保存していた文を消す（ほかの種類の文はそのまま。読むときも知らない種類は読まない） */
 export const TASKS_SCHEMA_V28 = "DELETE FROM task_prompts WHERE kind = 'research';";
+
+/** v29: 作業を頼まれたチャットとそのチャットになった時刻（いまのタスクは null）。チャットを本当に消したら空にする（時刻は残っても読まない） */
+export const TASKS_SCHEMA_V29 = `
+ALTER TABLE tasks ADD COLUMN worker_chat_id INTEGER REFERENCES chats(id) ON DELETE SET NULL;
+ALTER TABLE tasks ADD COLUMN worker_chat_at TEXT CHECK (worker_chat_at IS NOT NULL OR worker_chat_id IS NULL);
+CREATE INDEX idx_tasks_worker_chat ON tasks(worker_chat_id);
+`;

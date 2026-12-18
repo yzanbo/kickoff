@@ -1,6 +1,6 @@
 // 1 件の画面の頼むボタン（状態ごとの並びと移す先は @shared/tasks/startButtons）で頼む: 頼み方（表 task_prompts。変えていない種類は既定の文）と、
-// 新しいチャットで始める・いまあるチャットで直す・いまあるチャットに実装後レビューを頼む・新しいワークツリーのブランチの名前の案を AI に聞く。
-// いまあるチャットにほかのボタンで頼むときは、画面が状態を変えてからチャットの送る API で送る（ここは通らない）
+// 新しいチャットで始める・いまあるチャットで直す・いまあるチャットに実装後レビューを頼む・いまあるチャットにほかのボタンで頼む・新しいワークツリーのブランチの名前の案を AI に聞く。
+// どの道も、ロック中の［続ける］を断り（stateEdits の checkAsk・startMove）、頼んだチャットを作業を頼まれたチャットにする
 import type { DatabaseSync } from "node:sqlite";
 import type { BusEvent } from "@shared/foundation/contract";
 import type { SendResult } from "@shared/chat/send";
@@ -12,7 +12,19 @@ import type { TaskBranchSettings } from "@shared/tasks/branches";
 import { taskPromptsOf, type TaskPrompt, type TaskPromptKind } from "@shared/tasks/prompts";
 import { reviewingSideOf } from "@shared/tasks/reviews";
 import { isFixButton, recordsImplWorkplace, startButtonOf } from "@shared/tasks/startButtons";
-import type { FixTaskChatBody, FixTaskChatResult, NewTaskChatBody, NewTaskChatResult, ReviewTaskChatBody, ReviewTaskChatResult, TaskBranchNameBody, TaskBranchNameResult, TaskChatOptionsPatch } from "@shared/tasks/types";
+import type {
+  FixTaskChatBody,
+  FixTaskChatResult,
+  NewTaskChatBody,
+  NewTaskChatResult,
+  ReviewTaskChatBody,
+  ReviewTaskChatResult,
+  StartTaskChatBody,
+  StartTaskChatResult,
+  TaskBranchNameBody,
+  TaskBranchNameResult,
+  TaskChatOptionsPatch,
+} from "@shared/tasks/types";
 import { implWorkplaceUnavailableMessage, matchesImplWorkplace, workplaceOfChat, type ImplWorkplaceResolution, type TaskWorkplace } from "@shared/tasks/workplace";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import type { Log } from "@/foundation/core/kernel";
@@ -35,7 +47,7 @@ export interface TaskStartDeps {
   service: Pick<TaskService, "require" | "detail" | "folderPathOf">;
   branchSettings: Pick<TaskService["branchSettings"], "get" | "set">;
   chats: Pick<TaskChats, "link">;
-  edits: Pick<TaskEdits, "setState" | "reviews" | "recordImplWorkplace" | "startMove" | "finishStartMove" | "rollbackStartMove">;
+  edits: Pick<TaskEdits, "setState" | "reviews" | "recordImplWorkplace" | "checkAsk" | "startMove" | "finishStartMove" | "rollbackStartMove" | "setWorker">;
   /** 新しいチャットを作って最初の依頼を送る（chat の startNewChat。共通のワークツリーの断り・ワークツリーを作るのもここ） */
   startChat: StartNewChat;
   /** チャットを引く */
@@ -71,25 +83,50 @@ export function createTaskStart(d: TaskStartDeps) {
       throw new Conflict("実装した作業場所と異なるため、レビューを始められません");
     }
   };
+  /** 頼む先のいまあるチャット（ない・ほかのプロジェクト・アーカイブ済みは断る。cannot = 断る文の終わり「修正を始められません」など） */
+  const requireTarget = (project: Project, chatId: number, cannot: string): Chat => {
+    const target = d.chatOf(chatId);
+    if (!target) throw new NotFound("チャットが見つかりません");
+    if (target.project_id !== project.id) throw new Invalid(`別のプロジェクトのチャットでは${cannot}`);
+    if (target.archived_at !== null) throw new Conflict(`アーカイブ済みのチャットでは${cannot}`);
+    return target;
+  };
   /**
-   * 新しいチャットをつないだあと（最初の作業の前）に、押したボタンで移し、実装の作業場所を記録し、レビューの回を始める。
+   * 新しいチャット（chatId）をつないだあと（最初の作業の前）に、押したボタンで移し、実装の作業場所を記録し、作業を頼まれたチャットにし、レビューの回を始める。
    * 状態は読み直す（ワークツリーを作っている間に変わって、そのボタンがもうなければ何もしない）。直すボタンはチャットを始める前に移してあるので、
-   * 作業場所だけを記録する（作るまで分からないため。知らせは始めたあとにまとめて出す）。
+   * 作業場所と作業を頼まれたチャットだけを決める（作るまで分からないため。知らせは始めたあとにまとめて出す）。
    * 回は送信待ちに入らずに AI が始めるときだけここで始める（送信待ちに入ったら、実装後レビューはゲートの onStart、仕様レビューは AI の最初の書き込みで）
    */
-  const afterLink = async (project: Project, number: number, kind: TaskPromptKind, moved: boolean, workplace: TaskWorkplace, queued: boolean): Promise<void> => {
+  const afterLink = async (project: Project, number: number, kind: TaskPromptKind, moved: boolean, workplace: TaskWorkplace, queued: boolean, chatId: number): Promise<void> => {
     const implWorkplace = recordsImplWorkplace(kind) ? workplace : null;
     if (moved) {
       if (implWorkplace) await d.edits.recordImplWorkplace(project, number, implWorkplace, { silent: true });
+      await d.edits.setWorker(project, number, chatId, { silent: true });
       return;
     }
     const current = d.service.require(project, number);
     const button = startButtonOf(current.state, kind);
     if (button === null) return;
-    if (button.moveTo !== null) await d.edits.setState(project, number, button.moveTo, "user", { via: "start", ...(implWorkplace ? { implWorkplace } : {}) });
-    else if (implWorkplace) await d.edits.recordImplWorkplace(project, number, implWorkplace);
+    if (button.moveTo !== null) await d.edits.setState(project, number, button.moveTo, "user", { via: "start", chatId, ...(implWorkplace ? { implWorkplace } : {}) });
+    else {
+      if (implWorkplace) await d.edits.recordImplWorkplace(project, number, implWorkplace, { silent: true });
+      await d.edits.setWorker(project, number, chatId);
+    }
     const side = reviewingSideOf(button.moveTo ?? current.state);
     if (side !== null && !queued) await d.edits.reviews.begin(project, number, side, side === "impl" ? workplace : null);
+  };
+  /** 頼むボタンで移して（startMove）から、いまあるチャットへ送る。送れたら控えと知らせを出し、送れなければ戻す（実行する・直す・［続ける］は作業場所も記録する） */
+  const sendAfterMove = async (project: Project, number: number, body: FixTaskChatBody, target: Chat): Promise<FixTaskChatResult> => {
+    const implWorkplace = recordsImplWorkplace(body.kind) ? workplaceOfChat(target) : undefined;
+    const started = d.edits.startMove(project, number, body.kind, "user", { chatId: target.id, implWorkplace });
+    try {
+      const sent = await d.sendChat(target.id, body.text, body.options ? { options: body.options } : undefined);
+      await d.edits.finishStartMove(project, started.row);
+      return { result: sent.result, chat: sent.chat, detail: await d.service.detail(project, number) };
+    } catch (err) {
+      await d.edits.rollbackStartMove(project, number, started.undo).catch(() => undefined);
+      throw err;
+    }
   };
   return {
     prompts,
@@ -119,9 +156,11 @@ export function createTaskStart(d: TaskStartDeps) {
     async newChat(project: Project, number: number, body: NewTaskChatBody): Promise<NewTaskChatResult> {
       const task = d.service.require(project, number);
       if (startButtonOf(task.state, body.kind) === null) throw new Conflict(cannotAskWith(task.state, body.kind));
+      // ロック中の［続ける］は、チャットを作る前に断る
+      d.edits.checkAsk(project, number);
       const reviewMeta = body.kind === "review" ? taskReviewGateMeta(project.id, number) : undefined;
       if (reviewMeta) await requireReviewWorkplace(project, task, body);
-      const fixStart = isFixButton(task.state, body.kind) ? d.edits.startMove(project, number, body.kind, "user") : null;
+      const fixStart = isFixButton(task.state, body.kind) ? d.edits.startMove(project, number, body.kind, "user", { chatId: null }) : null;
       const moving: Promise<unknown>[] = [];
       let chat;
       try {
@@ -134,7 +173,7 @@ export function createTaskStart(d: TaskStartDeps) {
           ...(reviewMeta ? { gate: reviewMeta } : {}),
           beforeRun: (made, meta) => {
             d.chats.link(project, number, made.id, "user", false);
-            moving.push(afterLink(project, number, body.kind, fixStart !== null, workplaceOfChat(made), meta.queued));
+            moving.push(afterLink(project, number, body.kind, fixStart !== null, workplaceOfChat(made), meta.queued, made.id));
           },
         });
       } catch (err) {
@@ -153,24 +192,25 @@ export function createTaskStart(d: TaskStartDeps) {
     async fixInChat(project: Project, number: number, body: FixTaskChatBody): Promise<FixTaskChatResult> {
       const task = d.service.require(project, number);
       if (!isFixButton(task.state, body.kind)) throw new Conflict(cannotAskWith(task.state, body.kind));
-      const target = d.chatOf(body.chat_id);
-      if (!target) throw new NotFound("チャットが見つかりません");
-      if (target.project_id !== project.id) throw new Invalid("別のプロジェクトのチャットでは修正を始められません");
-      if (target.archived_at !== null) throw new Conflict("アーカイブ済みのチャットでは修正を始められません");
-      const started = d.edits.startMove(project, number, body.kind, "user", recordsImplWorkplace(body.kind) ? workplaceOfChat(target) : undefined);
-      try {
-        const sent = await d.sendChat(target.id, body.text, body.options ? { options: body.options } : undefined);
-        await d.edits.finishStartMove(project, started.row);
-        return { result: sent.result, chat: sent.chat, detail: await d.service.detail(project, number) };
-      } catch (err) {
-        await d.edits.rollbackStartMove(project, number, started.undo).catch(() => undefined);
-        throw err;
-      }
+      return sendAfterMove(project, number, body, requireTarget(project, body.chat_id, "修正を始められません"));
     },
 
     /**
-     * いまあるチャットへ実装後レビューを頼む（照らし合わせてから、ボタンの移す先（実装後レビュー中）へ移し、ゲートを付けて送る。空きなら今すぐ、
-     * 作業中なら送信待ちの最後へ。送れなければ移す前の状態へ戻す）。回は、送るときにゲートの onStart で始まる
+     * いまあるチャットに、直すボタンと実装後レビューのほかの頼むボタン（仕様レビュー開始・再レビュー・実行する・［続ける］）で頼む（kind = 押したボタンの頼み方。
+     * いまの状態にそのボタンがなければ 409、直すボタンと実装後レビューは fix-chat・review-chat で頼むので 400）。ロックを確かめ、ボタンの移す先へ移し、
+     * 頼んだチャットを作業を頼まれたチャットにしてから送る（作業中なら送信待ちへ）。送れなければ、移す前の状態と作業を頼まれたチャットへ戻す。
+     * 回は AI が始めたとき（最初の書き込み）に始まる
+     */
+    async startInChat(project: Project, number: number, body: StartTaskChatBody): Promise<StartTaskChatResult> {
+      const task = d.service.require(project, number);
+      if (body.kind === "review" || isFixButton(task.state, body.kind)) throw new Invalid("直すボタンは fix-chat、実装後レビューは review-chat で頼みます");
+      if (startButtonOf(task.state, body.kind) === null) throw new Conflict(cannotAskWith(task.state, body.kind));
+      return sendAfterMove(project, number, body, requireTarget(project, body.chat_id, "頼めません"));
+    },
+
+    /**
+     * いまあるチャットへ実装後レビューを頼む（照らし合わせてから、ボタンの移す先（実装後レビュー中）へ移し、頼んだチャットを作業を頼まれたチャットにして、
+     * ゲートを付けて送る。空きなら今すぐ、作業中なら送信待ちの最後へ。送れなければ移す前の状態へ戻す）。回は、送るときにゲートの onStart で始まる
      */
     async reviewInChat(project: Project, number: number, body: ReviewTaskChatBody): Promise<ReviewTaskChatResult> {
       d.service.require(project, number);
@@ -178,19 +218,18 @@ export function createTaskStart(d: TaskStartDeps) {
       if (!target) throw new NotFound("チャットが見つかりません");
       const check = await d.verifyReview(project, number, target);
       if (!check.ok) throw new Conflict(check.reason);
-      // 照らし合わせのあいだに状態が変わっていることがあるので、読み直してから（実装後レビュー中の［続ける］は移さない）
-      const moveTo = startButtonOf(d.service.require(project, number).state, "review")?.moveTo ?? null;
-      const started = moveTo !== null ? d.edits.startMove(project, number, "review", "user") : null;
+      // 照らし合わせのあいだに状態が変わっていることがあるので、startMove が読み直す（実装後レビュー中の［続ける］は移さずに、作業を頼まれたチャットだけ決める）
+      const started = d.edits.startMove(project, number, "review", "user", { chatId: target.id });
       try {
         const sent = await d.sendChat(target.id, body.text, {
           ...(body.options ? { options: body.options } : {}),
           gate: taskReviewGateMeta(project.id, number),
           queueBehindExisting: true,
         });
-        if (started) await d.edits.finishStartMove(project, started.row);
+        await d.edits.finishStartMove(project, started.row);
         return { result: sent.result, chat: sent.chat, detail: await d.service.detail(project, number) };
       } catch (err) {
-        if (started) await d.edits.rollbackStartMove(project, number, started.undo).catch(() => undefined);
+        await d.edits.rollbackStartMove(project, number, started.undo).catch(() => undefined);
         throw err;
       }
     },

@@ -31,6 +31,9 @@ export const tasksTable = table(
     impl_workplace_kind: col.text<TaskWorkplaceKind>().nullable(),
     impl_worktree_path: col.text().nullable(),
     state_changed_at: col.time(),
+    /** 作業を頼まれたチャット（青の状態だけ。ない = null）と、そのチャットになった時刻（控えには入れない。チャットの ID はこの Mac だけのもの） */
+    worker_chat_id: col.int().nullable(),
+    worker_chat_at: col.time().nullable(),
     created_at: col.time(),
     updated_at: col.time(),
   },

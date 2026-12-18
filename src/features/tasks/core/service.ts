@@ -29,12 +29,10 @@ import { carryOverLegacyCandidates } from "./candidateCarryOver";
 import { pendingFoldersOf, type ImportChats } from "./pending";
 import { refViewOf } from "./refPresence";
 import { createSelfMoves } from "./selfMoves";
+import type { TaskLocks } from "./locks";
 import { candidateItemOf, countBy, reviewGlanceOf, summarizeTask } from "./summaries";
 
-/**
- * ノートの機能から借りるもの（ノートのフォルダと、その中のものの操作。ノートの操作と同じ道を通り、ノートのチャットの付け替えと知らせの notes も出る）。
- * by は作った・動かした知らせに添える人か AI か（タスク候補の記録になる。タスクのフォルダなど、記録に残さない操作では省く）
- */
+/** ノートの機能から借りるもの（ノートの操作と同じ道で、ノートのチャットの付け替えと notes も出る。by は人か AI か（タスク候補の記録。残さない操作では省く）） */
 export interface TaskNotes {
   dirOf(project: Project): string;
   create(project: Project, file: string, kind: { dir: boolean; content?: string }, by?: Actor): Promise<unknown>;
@@ -58,6 +56,8 @@ export interface TaskServiceDeps {
   importChats: ImportChats;
   /** タスクの実装作業場所を解決する（記録済みの有効性検証と過去タスクの補完） */
   implWorkplaceOf(project: Project, task: TaskRow): Promise<ImplWorkplaceResolution>;
+  /** ロック（要約に載せる。状態の変更・頼むボタン・AI のツールも、ここから読む） */
+  locks: TaskLocks;
 }
 
 export type TaskService = ReturnType<typeof createTaskService>;
@@ -86,8 +86,7 @@ export function createTaskService(deps: TaskServiceDeps) {
   const branchSettings = createTaskBranchSettingsStore(db);
   // 番号を付ける・名前を変える・消す・取り込むは、プロジェクトごとに 1 つずつ流す（同じ番号を 2 つのフォルダに付けないため）
   const serial = createSerial<number>();
-  // 控えは同じものへの書き込みを順に流す（前の書き込みの終わりを待ってから、いまの中身で書く。古い中身があとから書かれないように）。
-  // 書けなくても操作は止めず、残すだけ
+  // 控えは同じものへの書き込みを順に流す（古い中身があとから書かれないように、前の終わりを待っていまの中身で書く）。書けなくても操作は止めず、残すだけ
   const backups = createSerial<string>();
   const writer = (key: string, write: () => Promise<void>): Promise<void> => backups(key, write).catch((err: unknown) => log.warn("タスクの控えを書けませんでした", err));
 
@@ -197,7 +196,7 @@ export function createTaskService(deps: TaskServiceDeps) {
     });
     return {
       row,
-      summary: summarizeTask(row, found, steps.countOf(row.id), records.proposals.pending({ taskId: row.id }).length, records.events.fixCountOf(row.id), review, reviews.fixRecords.countsOf(row.id, row.state)),
+      summary: summarizeTask(row, found, steps.countOf(row.id), records.proposals.pending({ taskId: row.id }).length, records.events.fixCountOf(row.id), review, reviews.fixRecords.countsOf(row.id, row.state), deps.locks.lockOf(row)),
     };
   };
 
@@ -212,7 +211,7 @@ export function createTaskService(deps: TaskServiceDeps) {
     const byTask = countBy(proposals, (p) => p.task_id);
     const byCandidate = countBy(proposals, (p) => p.candidate_path);
     const list = found.tasks
-      .map((t) => summarizeTask(t, found.resolution.found.get(t.id) != null, counts.get(t.id), byTask.get(t.id) ?? 0, fixes.get(t.id) ?? 0, glance(t), findingCounts.get(t.id) ?? EMPTY_FINDING_COUNTS))
+      .map((t) => summarizeTask(t, found.resolution.found.get(t.id) != null, counts.get(t.id), byTask.get(t.id) ?? 0, fixes.get(t.id) ?? 0, glance(t), findingCounts.get(t.id) ?? EMPTY_FINDING_COUNTS, deps.locks.lockOf(t)))
       .sort(compareTasks);
     const rows = new Map(candidates.list(project.id).map((r) => [r.path, r]));
     const events = new Map<string, StoredCandidateEvent[]>();
@@ -236,6 +235,7 @@ export function createTaskService(deps: TaskServiceDeps) {
     candidates,
     links,
     branchSettings,
+    locks: deps.locks,
     rootOf,
     folderPathOf,
     candidateDirOf,

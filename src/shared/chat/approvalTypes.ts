@@ -36,6 +36,9 @@ export interface Approval {
 /** 流れにカードを描いて答える回答待ちか（プロジェクトの信頼の答えを待つものは、入力欄の上の信頼の確かめで答えるので描かない。回答待ちには数える） */
 export const answeredByCard = (approval: Pick<Approval, "kind">): boolean => approval.kind !== "trust";
 
+/** AI がターンの中で答えを待っている承認・質問か（通信・使用枠の再開の確かめと、プロジェクトの信頼の確かめは、ターンの外で待つ） */
+export const asksInTurn = (approval: Pick<Approval, "kind">): boolean => approval.kind === "permission" || approval.kind === "question";
+
 /**
  * 承認・質問への回答（画面・スマホが送る形。AI へ返す形 ApprovalReply に、質問の答えと拒否の理由だけ次の 2 つを足す）。
  * attachments: 質問ごとの「その他」・拒否の理由に添えた添付（画面から送るときだけ。コアが回答の文・拒否の理由に添付のパスを書き添えてから

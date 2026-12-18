@@ -1,0 +1,67 @@
+// 作業を頼まれたチャット（tasks の worker_chat_id。ロックが見るチャット）を決める純粋な決まり: 状態を移したとき・AI が作業の書き込みをしたとき・
+// 頼むボタンで頼んだときに、決める・替えない・入れ替える・空にするを選ぶ。どの AI の書き込みが作業の書き込み（いまの青の状態の作業に当たるもの）かも、ここで決める
+import { isAiTurnState, type TaskState } from "@shared/chat/chatTask";
+import type { FindingStatus } from "@shared/tasks/reviews";
+import type { TaskEditKind } from "@shared/tasks/tools";
+import type { TaskMoveVia } from "@shared/tasks/types";
+
+/** 作業を頼まれたチャットをどうするか（set = そのチャットにする・keep = 替えない・clear = 空にする） */
+export type WorkerChange = { kind: "set"; chatId: number } | { kind: "keep" } | { kind: "clear" };
+
+/** 移した人（人は移し方の印と、頼むボタンで頼んだチャット（ほかの道は null）。AI はそのチャットと、それが作業を頼まれたチャットかその子孫か） */
+export type WorkerMover = { actor: "user"; via: TaskMoveVia | undefined; chatId: number | null } | { actor: "ai"; chatId: number; underWorker: boolean };
+
+const KEEP: WorkerChange = { kind: "keep" };
+const CLEAR: WorkerChange = { kind: "clear" };
+
+/**
+ * 状態を移したとき（頼むボタンで移さずに頼んだときは from と to が同じ）の作業を頼まれたチャット。from は移す前の状態で、レビューを中断してから移すときも
+ * 中断する前の状態（状態の履歴は 2 行でも 1 回の移しとして見る。レビューのターンを続けている頼まれたチャットを、ロックから外さないため）。
+ * 青でない状態へ移ったら、だれが移しても空にする（次の作業で、前の作業のチャットの子が「替えない」に当たらないように）。人が元に戻すボタンで青へ戻したときも空にする。
+ * 頼むボタンは頼んだチャットにし、人のほかの道（知らせのボタン・確かめ）は替えない。AI は、青のあいだの移しで作業を頼まれたチャットかその子孫なら替えず、ほかはその AI のチャットにする
+ * （その外の AI のロック中の移しは、その前に断ってある）
+ */
+export function workerOnMove(from: TaskState, to: TaskState, by: WorkerMover): WorkerChange {
+  if (!isAiTurnState(to)) return CLEAR;
+  if (by.actor === "user") {
+    if (by.via === "undo") return CLEAR;
+    return by.chatId === null ? KEEP : { kind: "set", chatId: by.chatId };
+  }
+  return isAiTurnState(from) && by.underWorker ? KEEP : { kind: "set", chatId: by.chatId };
+}
+
+/**
+ * AI が作業の書き込みをしたときの作業を頼まれたチャット（青の状態だけで呼ぶ）。まだなければ、その AI のチャットにする。作業を頼まれたチャットかその子孫の AI なら替えない。
+ * その外の AI は、ロックが外れていれば入れ替える（止まったあとに、ほかのチャットで続きを頼んだときのため。ロック中は書き込む前に断るが、
+ * 書き込んでいるあいだにロックがかかったときも入れ替えない）
+ */
+export function workerOnWorkWrite(worker: number | null, chatId: number, underWorker: boolean, locked: boolean): WorkerChange {
+  if (worker === null) return { kind: "set", chatId };
+  return underWorker || locked ? KEEP : { kind: "set", chatId };
+}
+
+/** AI の書き込みの種類（edit_task の kind と、check_step のステップ・観点。指摘の更新は、修正済みにする・未対応に戻す（再指摘）を分ける） */
+export type AiTaskWrite = TaskEditKind | "check_step" | "check_viewpoint" | "fix_finding" | "reopen_finding";
+
+/** edit_task の書き込みの種類（update_finding は行き先の状態で分ける） */
+export const editWriteOf = (kind: TaskEditKind, status: FindingStatus | undefined): AiTaskWrite =>
+  kind !== "update_finding" ? kind : status === "fixed" ? "fix_finding" : status === "open" ? "reopen_finding" : kind;
+
+const STEP_WRITES: readonly AiTaskWrite[] = ["add_step", "edit_step", "remove_step", "set_goal"];
+const FIX_WRITES: readonly AiTaskWrite[] = ["check_step", "fix_finding"];
+// 観点を書くことと新しい回にするのも入れる（外の AI がロック中に、作業中の回を閉じないように）
+const REVIEW_WRITES: readonly AiTaskWrite[] = ["write_viewpoints", "add_viewpoint", "edit_viewpoint", "remove_viewpoint", "check_viewpoint", "add_finding", "reopen_finding", "new_review"];
+
+/** 青の状態ごとの作業の書き込み（ステップ作成ではステップ・完了条件の印、実装中と修正中ではステップのチェック・修正済み、レビュー中では観点・指摘・再指摘・新しい回） */
+const WORK_WRITES: Partial<Record<TaskState, readonly AiTaskWrite[]>> = {
+  impl_step_writing: STEP_WRITES,
+  impl_review_fix_step_writing: STEP_WRITES,
+  implementing: FIX_WRITES,
+  spec_review_fixing: FIX_WRITES,
+  impl_review_fixing: FIX_WRITES,
+  spec_reviewing: REVIEW_WRITES,
+  impl_reviewing: REVIEW_WRITES,
+};
+
+/** いまの状態の作業に当たる AI の書き込みか（作業を頼まれたチャットを決める・入れ替える・ロック中に断るもの。ほかの書き込みは、相談の中の書き込みとして何もしない） */
+export const isWorkWrite = (state: TaskState, write: AiTaskWrite): boolean => WORK_WRITES[state]?.includes(write) ?? false;

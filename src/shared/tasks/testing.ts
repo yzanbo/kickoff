@@ -44,6 +44,8 @@ export function makeTaskSummary(number: number, patch: Partial<TaskSummary> = {}
     fix_selected_total: 0,
     fix_selected_done: 0,
     fix_scope_open_count: 0,
+    worker_chat_id: null,
+    lock: null,
     ...patch,
   };
 }

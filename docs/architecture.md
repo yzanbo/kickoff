@@ -290,18 +290,20 @@ scripts/  docs/    道具と文書
 | ノートの置き場 / AI に見せないノート | `NoteArea`・`NOTE_AREAS`（`ai_hidden`） | 後者はデータのフォルダの中。AI に渡さない |
 | タスク | `TaskSummary`・表 `tasks`・`TASK_ROOT` | ノートの `タスク/` の番号付きのフォルダと DB の情報の組。番号が ID |
 | タスク候補 / そのフォルダ | `CandidateItem`・`CANDIDATE_FOLDER` / `heading` | タスク化する前の思いつき（1 つの .md）。置き場 `タスク/タスク候補/`。番号なし / 中の仕分け（コードは見出し） |
-| タスクの状態 / 大グループ | `TaskState`・`handMoveBlockReason` / `TaskPhase` | 16 個を流れの順に 5 つへ分ける: 仕様（仕様作成・仕様レビュー中・〜確認・〜修正中・〜修正済み）・実装（実装待ち・実装ステップ作成・実装中）・レビュー（実装後レビュー待ち・〜中・〜確認・〜修正ステップ作成・〜修正中・〜修正済み）・完了・取消。どこへでも移せる |
+| タスクの状態 / 大グループ | `TaskState`・`handMoveBlockReason` / `TaskPhase` | 16 個を流れの順に仕様（5 個）・実装（3 個）・レビュー（6 個）・完了・取消の 5 つへ分ける。ロック中を除き、どこへでも移せる |
 | 誰の番 / 次へ | `taskTurnOf`・`isAiTurnState` / `nextStateOf` | 色: 紫 = 仕様作成・黄 = 人・青 = AI（〜中・〜ステップ作成）・緑 = 完了・灰 = 取消 / AI が作業を終えたときの移り先 |
 | 移し方 / 入ったときに起きること | `TaskMoveVia`（PATCH の `via`）/ `enterState` | 人が移す道: メニュー（menu）・ドラッグ（drag）・知らせ（notice）・元に戻す（undo）・頼むボタン（start）。前の 2 つでは青へ入れない / 状態ごとに 1 つ（どの移し方でも同じ）。移しても消さない |
+| 作業を頼まれたチャット | `worker_chat_id`・`workerOnMove` | 頼むボタンで頼んだ・青へ移した AI のチャット（そのチャットと子孫の移しでは替えない）。青でない状態へ移ると空 |
+| ロック | `TaskLock`・`taskLockOf`・`lockMoveNotice` | 作業を頼まれたチャットか子孫が作業中（回答待ちも）は、人とほかの AI の移し・［続ける］・作業の書き込みを断る |
 | タスク化 | `create_task` | タスクを作る（候補から・AI に頼んで。仕様作成に） |
 | ステップ / リスト（実装 N・直し N）/ いまのリスト | `TaskStep` / `TaskStepList`・表 `task_step_lists` / `currentStepList`・`used_at` | 実装と直しのステップ（AI の ToDo とは別）/ 作った順に並べる。ステップ作成・実装中・修正中へ入ると作る・使う / 最後に使い始めたリスト |
-| 完了条件 / 確定 | `is_goal` / `confirmed_at` | リストに 1 つの行の印（位置を指定せずに足す行はその上へ）/ 実装中・修正中へ入ったときにする |
+| 完了条件 / 確定 | `is_goal` / `confirmed_at` | リストに 1 つの行の印 / 実装中・修正中へ入ったときにする |
 | レビューの回 / 側 / 回の状態 | `TaskReview`・表 `task_reviews` / `ReviewSide` / `ReviewStatus` | 1 回の記録（終えると指摘数を固定）/ 仕様レビュー・実装後レビュー（番号は側ごと）/ 進行中・中断中・中断して閉じた・完了 |
-| 見ていたもの / 観点 / 部分 | `snapshot` / `TaskReviewViewpoint`・表 `task_review_viewpoints` / `ReviewPart` | 中断した回を続けるか閉じるかを比べる .md と Git / レビューごとに見るもの（AI は ☑ を変えない）/ 実装後レビューのコード・仕様 |
+| 見ていたもの / 観点 / 部分 | `snapshot` / `TaskReviewViewpoint`・表 `task_review_viewpoints` / `ReviewPart` | 中断した回を続けるか閉じるかを比べる .md と Git / レビューごとに見るもの / 実装後レビューのコード・仕様 |
 | 終えて確認にする / 中断して戻す | `reviewExitActionsOf`・`reviewLeaveOf` | レビュー中から抜ける 2 つだけ（AI はほかへ移すと中断して戻してから） |
-| レビュー指摘 | `TaskReviewFinding`・表 `task_review_findings` | 未対応・修正済み・見送りと再指摘の経緯。側（`side`。手動登録は足したときの大グループ）と、実装側は部分（`part`）を持つ |
-| チップ / 問いと選択肢 / 答え | `needs_human` / `question`・`FindingOption`（「直さない」の理由は `skip_reason`）/ `FindingAnswer` | AI に任せてよい・人の判断が要る / 人の判断が要る指摘に AI が添える（「直さない」はいつも最後）/ 選択肢・そのほか・直さない（すぐ見送り） |
-| ☑（直す指摘）/ 直す範囲 | `selected_for_fix` / `fixScopeOf` | 未対応だけに付く。直すのは ☑ だけ / 大グループが仕様なら仕様側、ほかは両方の側（［すべてチェック］・自動の ☑・直すボタン） |
+| レビュー指摘 | `TaskReviewFinding`・表 `task_review_findings` | 未対応・修正済み・見送りと再指摘の経緯。側（`side`）と、実装側は部分（`part`）を持つ |
+| チップ / 問いと選択肢 / 答え | `needs_human` / `question`・`FindingOption`（「直さない」の理由は `skip_reason`）/ `FindingAnswer` | AI に任せてよい・人の判断が要る / 人の判断が要る指摘に AI が添える / 選択肢・そのほか・直さない（すぐ見送り） |
+| ☑（直す指摘）/ 直す範囲 | `selected_for_fix` / `fixScopeOf` | 未対応だけに付く。直すのは ☑ だけ / 大グループが仕様なら仕様側、ほかは両方の側 |
 | 修正の記録 / 「指摘なし」のバッジ | 表 `task_fix_records` / `noFindingsLabelOf` | 修正の状態へ入ると側ごとに作るか続け、進みの分母と分子を数える / 確認の状態で直す範囲の未対応が 0 件 |
 | 実装した作業場所 / レビュー先 | `impl_workplace_kind`・`ImplWorkplaceResolution` / `reviewChatCandidatesOf`・`setImplWorkplaceHere` | 実装した本体かワークツリー / 頼むチャット（実装した作業場所だけ。違えば［実装の作業場所をここにする］） |
 | タスクの GitHub 紐づけ | `TaskGitHubLink`・表 `task_github_links` | タスクに関連する複数の PR・Issue（ホスト・リポジトリ・種類・番号で重複防止） |

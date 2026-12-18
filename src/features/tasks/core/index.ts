@@ -33,6 +33,8 @@ import { createTurnNotes } from "./turnNotes";
 import { createTaskWorkplaceResolver } from "./workplace";
 import { createTaskRepoMoves } from "./repoMoves";
 import { createTaskGitHubStates, type TaskGitHubSource } from "./githubStates";
+import { createTaskLocks } from "./locks";
+import { watchTaskLocks } from "./lockWatch";
 
 /** ほかの機能（assemble 経由の worktrees 削除連携）に出す API */
 export interface TasksApi {
@@ -48,8 +50,11 @@ export interface TasksDeps {
   ai: Pick<AiApi, "providers">;
   /** ノートのフォルダ（タスクの置き場はその「タスク/」）と、その中のものの操作・作る・移動とゴミ箱への追従・AI に読ませない場所・見つからないノートの探し直し */
   notes: Pick<NotesApi, "dirOf" | "files" | "onCreated" | "onMoved" | "onMovedAcross" | "onTrashed" | "hiddenDirs" | "addRelocator" | "addTransferGuard">;
-  /** チャットを読む・知らせ直す・アーカイブする店と、新しいチャットを作って送る関数・チャットに添えるタスク・送るたびの指示の登録先・送信直前照合ゲート登録先 */
-  chat: Pick<ChatApi, "store" | "runner" | "startNewChat" | "provideTaskOf" | "provideTaskLinker" | "registerQueueGate" | "addTurnContributor" | "onForget">;
+  /**
+   * チャットを読む・知らせ直す・アーカイブする店と、新しいチャットを作って送る関数・チャットに添えるタスク・送るたびの指示の登録先・送信直前照合ゲート登録先。
+   * 作業中（runner）と回答待ち（approvals）はロックを決める
+   */
+  chat: Pick<ChatApi, "store" | "runner" | "approvals" | "startNewChat" | "provideTaskOf" | "provideTaskLinker" | "registerQueueGate" | "addTurnContributor" | "onForget">;
   /** チャットをほかのプロジェクトへ移したとき（タスクとのつながりを外す） */
   workplaceMove: Pick<WorkplaceMoveApi, "onProjectMoved">;
   /** 作業の終わりの通知に添える行の登録先（AI が実装後レビュー待ち・実装後レビュー確認・実装後レビュー修正済みへ移したタスク） */
@@ -70,6 +75,8 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   const importChats = (project: Project, numbers: ReadonlySet<number>) =>
     importChatsOf(() => store.chats.list({ projectId: project.id, includeArchived: true }), numbers, (chat) => chats.linkOf(chat)?.task.id ?? null);
   // 芯とチャットのつながりは互いを使う（芯は 1 件の画面と知らせ直しにタスクのチャットを、つながりは芯の店を）。どちらも呼ぶのは作り終えたあと
+  // ロック（作業を頼まれたチャットかその子孫が作業中か）。要約・状態の変更・頼むボタン・AI のツールは service.locks で読む
+  const locks = createTaskLocks({ chats: store.chats, runner, approvals: deps.chat.approvals });
   const workplace = createTaskWorkplaceResolver({
     directChatIdsOf: (taskId) => service.links.directChatIdsOf(taskId),
     chatOf: (id) => store.chats.get(id),
@@ -85,6 +92,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     chatsChanged: (project, taskIds, previous) => chats.changed(project, taskIds, previous),
     importChats,
     implWorkplaceOf: (project, task) => workplace.resolve(project, task),
+    locks,
   });
   const chats = createTaskChats({
     service,
@@ -204,6 +212,8 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
       }, RESYNC_MS),
     );
   });
+  // 作業中・回答待ち・送信待ちが変わってロックが変わったタスクの要約を送り直す
+  const stopLockWatch = watchTaskLocks({ subscribe: (fn) => k.bus.subscribe(fn), publish: (e) => k.bus.publish(e), rowsWithWorker: () => service.tasks.withWorker(), lockOf: locks.lockOf, log: k.log });
   // タスク・チャット・ワークツリーの状態が変わったら、保留中の送信直前ゲートを再照合する
   const stopGateWatch = k.bus.subscribe((event) => {
     if (event.type === "tasks" || event.type === "worktrees_changed") {
@@ -246,6 +256,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     stop: () => {
       stopFollowing();
       stopGateWatch();
+      stopLockWatch();
       for (const t of timers.values()) k.clock.clearTimeout(t);
       timers.clear();
     },

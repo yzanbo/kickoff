@@ -7,6 +7,7 @@ import type { TaskState } from "@shared/chat/chatTask";
 import type { EffortLevel, ProviderId } from "@shared/settings/types";
 import type { TaskBranchPrefixChoice } from "./branches";
 import type { TaskGitHubLink, TaskGitHubLinkKind } from "./githubLinks";
+import type { TaskLock } from "./lock";
 import type { TaskPromptKind } from "./prompts";
 import type { FindingStatus, ReviewSide, TaskReview, TaskReviewFinding, TaskReviewViewpoint } from "./reviews";
 import type { TaskStepList } from "./steps";
@@ -92,6 +93,10 @@ export interface TaskSummary {
   fix_selected_done: number;
   /** 直す範囲（いまの大グループの直すボタンが直す側）の未対応の指摘の数（確認の状態で 0 なら「指摘なし」のバッジ） */
   fix_scope_open_count: number;
+  /** 作業を頼まれたチャット（青の状態の作業を頼まれたチャット。青でない状態と、まだ決まっていなければ null） */
+  worker_chat_id: number | null;
+  /** ロック（作業を頼まれたチャットかその子孫が作業中のあいだ、人もほかのチャットの AI も状態を移せない。ロックしていなければ null） */
+  lock: TaskLock | null;
 }
 
 /** タスク候補の状態（open = タスク候補にある。完了・取消にしても .md は動かさない） */
@@ -437,6 +442,10 @@ export interface FixTaskChatResult {
   chat: Chat;
   detail: TaskDetail;
 }
+
+/** いまあるチャットに、直すボタンと実装後レビューのほかの頼むボタン（仕様レビュー開始・再レビュー・実行する・［続ける］）で頼む入力と結果（形は直すボタンと同じ） */
+export type StartTaskChatBody = FixTaskChatBody;
+export type StartTaskChatResult = FixTaskChatResult;
 
 /** 既存チャットへレビュー依頼を送る入力 */
 export interface ReviewTaskChatBody {

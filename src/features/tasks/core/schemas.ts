@@ -112,8 +112,8 @@ export const newTaskChatSchema = z
   })
   .refine((b) => b.new_worktree_branch === undefined || b.worktree_path === undefined, "新しいワークツリーといまあるワークツリーは一緒に選べません");
 
-/** 確認の状態から、いまあるチャットで直すボタンの修正を始める入力 */
-export const fixTaskChatSchema = z.object({
+/** いまあるチャットに頼むボタンで頼む入力（確認の状態から直すボタンの修正を始める fix-chat と、ほかのボタンの start-chat で同じ形） */
+export const taskChatAskSchema = z.object({
   chat_id: z.number().int().positive(),
   text: messageText.min(1, "頼む文を書いてください"),
   kind: z.enum(TASK_PROMPT_KINDS),

@@ -1,4 +1,4 @@
-// 頼むボタンで頼むときに呼ぶ API の道（新しいチャット・直すボタンの fix-chat・実装後レビューの review-chat・ほかは PATCH してから送る）と、本文に載せるもの。
+// 頼むボタンで頼むときに呼ぶ API の道（新しいチャット・直すボタンの fix-chat・実装後レビューの review-chat・ほかのボタンの start-chat）と、本文に載せるもの。
 // ［実装の作業場所をここにする］の確かめと PUT impl-workplace
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
@@ -52,19 +52,18 @@ test("startInChat: 直すボタンで fix-chat が失敗したときはエラー
   assert.equal(touched, false);
 });
 
-test("startInChat: ［実行する］は新しいワークツリーへ移したあとのチャットを取り直し、実装ステップ作成へ移して（via: start）その作業場所を実装の作業場所に記録してから送る", async () => {
+test("startInChat: ［実行する］は新しいワークツリーへ移したあとのチャットを取り直し、start-chat だけを呼ぶ（移す・作業場所の記録・送るのはコア）", async () => {
   const beforeChat = makeChat(15, { worktree_path: null });
   const movedChat = makeChat(15, { worktree_path: "/repo-wt-new", branch: "task/0012-a" });
   const updatedDetail = makeTaskDetail(12, {
-    task: makeTaskSummary(12, { state: "impl_step_writing" }),
+    task: makeTaskSummary(12, { state: "impl_step_writing", worker_chat_id: 15 }),
     impl_workplace: { kind: "worktree", worktree_path: "/repo-wt-new", branch: "task/0012-a", recorded: true },
   });
   const calls = stubFetch((url) => {
     if (url.startsWith("/api/chats/15?limit=1")) {
       return Response.json({ chat: movedChat, events: [], has_earlier: false, after_missing: false, approvals: [], live: { running: false }, streaming_text: null, streaming_length: 0 });
     }
-    if (url === "/api/projects/1/tasks/12") return Response.json(updatedDetail);
-    if (url === "/api/chats/15/messages") return Response.json({ result: "started", chat: movedChat });
+    if (url === "/api/projects/1/tasks/12/start-chat") return Response.json({ result: "sent", chat: movedChat, detail: updatedDetail });
     throw new Error(`unexpected fetch: ${url}`);
   });
 
@@ -76,17 +75,14 @@ test("startInChat: ［実行する］は新しいワークツリーへ移した�
       applyDetail: (_pid, detail) => applied.push(detail.task.state),
       showChat: (c) => opened.push(c.id),
       notifyQueued: () => undefined,
-      onFailure: () => () => undefined,
     },
   });
   assert.equal(ok, true);
-  assert.equal(calls[0]?.url, "/api/chats/15?limit=1");
-  assert.deepEqual(calls[1], {
-    method: "PATCH",
-    url: "/api/projects/1/tasks/12",
-    body: { state: "impl_step_writing", via: "start", impl_workplace: { kind: "worktree", worktree_path: "/repo-wt-new" } },
-  });
-  assert.equal(calls[2]?.url, "/api/chats/15/messages");
+  assert.deepEqual(
+    calls.map((c) => `${c.method ?? "GET"}:${c.url}`),
+    ["GET:/api/chats/15?limit=1", "POST:/api/projects/1/tasks/12/start-chat"],
+  );
+  assert.deepEqual(calls[1]?.body, { chat_id: 15, text: "実装を進めて", kind: "execute" });
   assert.deepEqual(applied, ["impl_step_writing"]);
   assert.deepEqual(opened, [15]);
 });
@@ -106,18 +102,25 @@ test("startInChat: ［実装後レビューを頼む］と実装後レビュー�
   assert.deepEqual(notified, [9, 9]);
 });
 
-test("startInChat: 仕様側のボタンは実装の作業場所を書かない。［仕様レビュー開始］は仕様レビュー中へ移してから送り、仕様レビュー中の［続ける］は移さずに送る", async () => {
+test("startInChat: ［仕様レビュー開始］と仕様レビュー中の［続ける］は start-chat だけを呼び、送信待ちに入ったら知らせる。断られたらエラーを投げて画面を書き換えない", async () => {
   const chat = makeChat(40);
   const moved = makeTaskDetail(12, { task: makeTaskSummary(12, { state: "spec_reviewing" }) });
-  const calls = stubFetch((url) => (url.endsWith("/messages") ? Response.json({ result: "started", chat }) : Response.json(moved)));
-  const effects = { applyDetail: () => undefined, showChat: () => undefined, notifyQueued: () => undefined };
+  const calls = stubFetch(() => Response.json({ result: "queued", chat, detail: moved }));
+  const order: string[] = [];
+  const effects = { applyDetail: () => order.push("apply"), showChat: () => order.push("open"), notifyQueued: () => order.push("queued") };
   await startInChat(1, makeTaskSummary(12, { state: "spec_writing" }), startButtonOf("spec_writing", "spec_review")!, chat, "仕様を見て", null, { effects });
   await startInChat(1, moved.task, startButtonOf("spec_reviewing", "spec_review")!, chat, "続けて", null, { effects });
   assert.deepEqual(calls, [
-    { method: "PATCH", url: "/api/projects/1/tasks/12", body: { state: "spec_reviewing", via: "start" } },
-    { method: "POST", url: "/api/chats/40/messages", body: { text: "仕様を見て", options: {}, attachments: [], when: "later" } },
-    { method: "POST", url: "/api/chats/40/messages", body: { text: "続けて", options: {}, attachments: [], when: "later" } },
+    { method: "POST", url: "/api/projects/1/tasks/12/start-chat", body: { chat_id: 40, text: "仕様を見て", kind: "spec_review" } },
+    { method: "POST", url: "/api/projects/1/tasks/12/start-chat", body: { chat_id: 40, text: "続けて", kind: "spec_review" } },
   ]);
+  assert.deepEqual(order, ["apply", "open", "queued", "apply", "open", "queued"]);
+
+  // ロック中の［続ける］はコアが 409 で断る（文はそのまま投げ、画面は書き換えない）
+  stubFetch(() => Response.json({ error: "チャット「作業」で AI が作業中です。止めてから頼めます" }, { status: 409 }));
+  order.length = 0;
+  await assert.rejects(startInChat(1, moved.task, startButtonOf("spec_reviewing", "spec_review")!, chat, "続けて", null, { effects }), /止めてから頼めます/);
+  assert.deepEqual(order, []);
 });
 
 test("startInNewChat: 押したボタンの種類を載せる。checkBusy が false なら本体かつ Git の作業場所があっても作業中の確かめを出さない", async () => {
@@ -157,9 +160,7 @@ test("startInNewChat & startInChat: provider と options（モデル・推論の
   const reviewDetail = makeTaskDetail(12, { task: makeTaskSummary(12, { state: "impl_review_waiting" }) });
   const calls = stubFetch((url) => {
     if (url.endsWith("/review-chat")) return Response.json({ result: "started", chat, detail: reviewDetail });
-    if (url.endsWith("/fix-chat")) return Response.json({ result: "queued", chat, detail });
-    if (url.endsWith("/messages")) return Response.json({ result: "started", chat });
-    if (url.startsWith("/api/projects/1/tasks/12")) return Response.json(detail);
+    if (url.endsWith("/fix-chat") || url.endsWith("/start-chat")) return Response.json({ result: "queued", chat, detail });
     return Response.json({ chat, detail });
   });
   const fx = {
@@ -169,7 +170,6 @@ test("startInNewChat & startInChat: provider と options（モデル・推論の
     showChat: () => undefined,
     notifyQueued: () => undefined,
     moveWorkplace: async () => true,
-    onFailure: () => () => undefined,
   };
   const opts = { model: "opus", effort: "high" as const, fast_mode: true };
 
@@ -179,7 +179,7 @@ test("startInNewChat & startInChat: provider と options（モデル・推論の
   await startInChat(1, reviewDetail.task, startButtonOf("impl_review_waiting", "review")!, chat, "レビュー", null, { options: opts, effects: fx });
   // 3. fix-chat
   await startInChat(1, makeTaskSummary(12, { state: "impl_review_checking" }), startButtonOf("impl_review_checking", "review_fix")!, chat, "指摘修正", null, { options: opts, effects: fx });
-  // 4. いまあるチャット（実装中の［続ける］→ 実装の作業場所を記録する PATCH + /messages）
+  // 4. start-chat（実装中の［続ける］。実装の作業場所の記録はコアがする）
   await startInChat(1, makeTaskSummary(12, { state: "implementing" }), startButtonOf("implementing", "continue")!, chat, "続ける", null, { options: opts, effects: fx });
 
   assert.deepEqual(
@@ -188,8 +188,7 @@ test("startInNewChat & startInChat: provider と options（モデル・推論の
       { url: "/api/projects/1/tasks/12/new-chat", body: { text: "新規実行", kind: "execute", provider: "codex", options: opts } },
       { url: "/api/projects/1/tasks/12/review-chat", body: { chat_id: 30, text: "レビュー", options: opts } },
       { url: "/api/projects/1/tasks/12/fix-chat", body: { chat_id: 30, text: "指摘修正", kind: "review_fix", options: opts } },
-      { url: "/api/projects/1/tasks/12", body: { impl_workplace: { kind: "main", worktree_path: null } } },
-      { url: "/api/chats/30/messages", body: { text: "続ける", options: opts, attachments: [], when: "later" } },
+      { url: "/api/projects/1/tasks/12/start-chat", body: { chat_id: 30, text: "続ける", kind: "continue", options: opts } },
     ],
   );
 });

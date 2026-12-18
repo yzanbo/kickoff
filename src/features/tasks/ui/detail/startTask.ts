@@ -1,16 +1,15 @@
 // 1 件の画面の頼むボタン（状態ごとの並びと移す先は @shared/tasks/startButtons）で頼む: 新しいチャットで始める（コアが最初の作業の前につなぎ、ボタンの移す先へ移す）・
-// いまあるチャットに送る（新しいワークツリーへ移してから。ボタンの移す先へ移してから。作業中なら送信待ちへ）。始めたらチャットを開く
-import { TASK_STATE_LABELS } from "@shared/chat/chatTask";
+// いまあるチャットに送る（新しいワークツリーへ移してから。移す・作業を頼まれたチャットを決める・送るはコアのルートが 1 か所でする。作業中なら送信待ちへ）。始めたらチャットを開く
 import type { Chat } from "@shared/chat/types";
 import type { TaskPromptKind } from "@shared/tasks/prompts";
-import { isFixButton, recordsImplWorkplace, type StartButton } from "@shared/tasks/startButtons";
+import { isFixButton, type StartButton } from "@shared/tasks/startButtons";
 import type { ProviderId } from "@shared/settings/types";
-import type { FixTaskChatResult, ReviewTaskChatResult, TaskChatOptionsPatch, TaskDetail, TaskPatch, TaskSummary } from "@shared/tasks/types";
-import { workplaceOfChat, type TaskWorkplace } from "@shared/tasks/workplace";
-import { confirm, reportFailure, type ConfirmOptions } from "@/foundation/ui/kit/ask";
+import type { FixTaskChatResult, ReviewTaskChatResult, StartTaskChatResult, TaskChatOptionsPatch, TaskDetail, TaskSummary } from "@shared/tasks/types";
+import type { TaskWorkplace } from "@shared/tasks/workplace";
+import { confirm, type ConfirmOptions } from "@/foundation/ui/kit/ask";
 import { showToast } from "@/foundation/ui/kit/toast";
 import { worktreesStore } from "@/foundation/ui/workplace/worktreesStore";
-import { addChat, chatTargetName, chatsApi, checkBusyWorkplace, openChat, turnsApi } from "@/features/chat/ui";
+import { addChat, chatTargetName, chatsApi, checkBusyWorkplace, openChat } from "@/features/chat/ui";
 import { moveChatWorkplace } from "@/features/workplaceMove/ui";
 import { tasksApi } from "@/features/tasks/ui/api";
 import { putTaskDetail } from "@/features/tasks/ui/stores";
@@ -124,12 +123,34 @@ export async function fixInExistingChat(
   return res;
 }
 
+/**
+ * いまあるチャットに、直すボタンと実装後レビューのほかの頼むボタン（仕様レビュー開始・再レビュー・実行する・［続ける］）で頼む（コアがロックを確かめ、
+ * ボタンの移す先へ移し、作業を頼まれたチャットを決めてから送る。送れたときだけ画面を書き換える。断られたらエラーを投げる）
+ */
+async function askInExistingChat(
+  projectId: number,
+  number: number,
+  chatId: number,
+  kind: TaskPromptKind,
+  text: string,
+  effects: FixChatEffects,
+  options?: TaskChatOptionsPatch,
+): Promise<StartTaskChatResult> {
+  const res = await tasksApi("POST /api/projects/:projectId/tasks/:number/start-chat", {
+    params: { projectId, number },
+    body: { chat_id: chatId, text, kind, ...(options !== undefined ? { options } : {}) },
+  });
+  effects.applyDetail(projectId, res.detail);
+  effects.showChat(res.chat);
+  if (res.result === "queued") effects.notifyQueued(res.chat);
+  return res;
+}
+
 export interface StartChatEffects {
   moveWorkplace(chat: Chat, branch: string): Promise<boolean>;
   applyDetail(projectId: number, detail: TaskDetail): void;
   showChat(chat: Chat): void;
   notifyQueued(chat: Chat): void;
-  onFailure(title: string): (err: unknown) => void;
 }
 
 const DEFAULT_START_EFFECTS: StartChatEffects = {
@@ -137,18 +158,17 @@ const DEFAULT_START_EFFECTS: StartChatEffects = {
   applyDetail: putTaskDetail,
   showChat: openChat,
   notifyQueued: (chat) => showToast(`${chatTargetName(chat)}の送信待ちに入れました`),
-  onFailure: reportFailure,
 };
 
 /**
  * いまあるチャットに、押したボタン（button）で頼む。branch があれば先に新しいワークツリーへ移す（作業場所を移すいつもの確かめ。やめた・移せなかったら送らない）。
- * 直すボタンと実装後レビューはコアが状態を移してから送る（送れたときだけ画面を書き換える）。ほかは、ボタンの移す先へ移し（via: start）、実行する・
- * 続けるは頼んだチャットの作業場所を実装の作業場所に記録してから送る。作業中なら送信待ちに入れる
+ * 直すボタンは fix-chat、実装後レビューは review-chat、ほかは start-chat で、コアがロックを確かめ、状態を移し、作業を頼まれたチャットを決めてから送る
+ * （実行する・続けるは頼んだチャットの作業場所を実装の作業場所に記録する。送れたときだけ画面を書き換える）。作業中なら送信待ちに入れる
  */
 export async function startInChat(
   projectId: number,
   task: TaskSummary,
-  button: Pick<StartButton, "kind" | "moveTo">,
+  button: Pick<StartButton, "kind">,
   chat: Chat,
   text: string,
   branch: string | null,
@@ -161,55 +181,10 @@ export async function startInChat(
     // moveChatWorkplace は成否のみ返すため、移動後の最新 worktree_path を取得し直してから記録に使う
     targetChat = (await chatsApi.chatDetail(chat.id, { limit: 1 })).chat;
   }
-  if (isFixButton(task.state, button.kind)) {
-    await fixInExistingChat(
-      projectId,
-      task.number,
-      targetChat.id,
-      button.kind,
-      text,
-      {
-        applyDetail: fx.applyDetail,
-        showChat: fx.showChat,
-        notifyQueued: fx.notifyQueued,
-      },
-      opts.options,
-    );
-    return true;
-  }
-  if (button.kind === "review") {
-    await reviewInExistingChat(
-      projectId,
-      task.number,
-      targetChat.id,
-      text,
-      {
-        applyDetail: fx.applyDetail,
-        showChat: fx.showChat,
-        notifyQueued: fx.notifyQueued,
-      },
-      opts.options,
-    );
-    return true;
-  }
-  const workplace = recordsImplWorkplace(button.kind) ? { impl_workplace: workplaceOfChat(targetChat) } : null;
-  const moveTo = button.moveTo;
-  const patch: TaskPatch | null = moveTo !== null ? { state: moveTo, via: "start", ...workplace } : workplace;
-  if (patch !== null) {
-    const ok = await tasksApi("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: task.number }, body: patch })
-      .then((detail) => {
-        fx.applyDetail(projectId, detail);
-        return true;
-      })
-      .catch((err) => {
-        fx.onFailure(moveTo ? `タスクを${TASK_STATE_LABELS[moveTo]}にできませんでした` : "実装の作業場所を記録できませんでした")(err);
-        return false;
-      });
-    if (!ok) return false;
-  }
-  const sent = await turnsApi.sendMessage(targetChat.id, { text, options: opts.options ?? {}, attachments: [], when: "later" });
-  fx.showChat(targetChat);
-  if ("result" in sent && sent.result === "queued") fx.notifyQueued(targetChat);
+  const effects: FixChatEffects = { applyDetail: fx.applyDetail, showChat: fx.showChat, notifyQueued: fx.notifyQueued };
+  if (isFixButton(task.state, button.kind)) await fixInExistingChat(projectId, task.number, targetChat.id, button.kind, text, effects, opts.options);
+  else if (button.kind === "review") await reviewInExistingChat(projectId, task.number, targetChat.id, text, effects, opts.options);
+  else await askInExistingChat(projectId, task.number, targetChat.id, button.kind, text, effects, opts.options);
   return true;
 }
 

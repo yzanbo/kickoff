@@ -8,7 +8,7 @@
 
 ## 決まり
 - 記録は `type` の判別共用体。`e.type` で絞り、`data as …` と書かない（`ChatEventOf<T>`・外すのは `DistributiveOmit`）。AI が出す記録は `@shared/ai/turnEvents.ts`、コアが作るのは `chatEvent.ts` に足す。
-- 状態は `agentStateOf`・列は `boardColumnOf`。数は `stateCounts`、並びは `STATE_ORDER`、文と色は `stateLooks`。場所ごとに判定・並べない。回答待ちは状態に持たない。
+- 状態は `agentStateOf`・列は `boardColumnOf`。数は `stateCounts`、並びは `STATE_ORDER`、文と色は `stateLooks`。場所ごとに判定・並べない。回答待ちは状態に持たない（ターンの中の回答待ちは `asksInTurn`）。
 - AI へ送る定型文・子から親への受け渡しの文は `@shared/chat/prompts.ts`・`handoff.ts` に足す（手で組み立てない）。
 - 指示に添える文脈は、いまの様子（`standingContext`。前に届けた文と同じ・手での圧縮なら添えない: `run/turn/standing.ts`。覚えは `ChatRun.standing`）と一度だけの知らせ（`turnContext`）に分ける。
 - モデルを呼ばない CLI のコマンド（プロバイダーの `isLocalCommand`）は単独で送る。作業中は次の実行に預け、文脈は次の通常の指示に残す（`result.local_command` は作業場所の移動・会話の引き継ぎを届けた印にしない）。

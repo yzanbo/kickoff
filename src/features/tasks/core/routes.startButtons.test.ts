@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
-import type { FixTaskChatBody, NewTaskChatBody, TaskDetail, TaskPatch } from "@shared/tasks/types";
+import type { FixTaskChatBody, NewTaskChatBody, StartTaskChatBody, TaskDetail, TaskPatch } from "@shared/tasks/types";
 import type { FeatureName } from "@/foundation/core/feature";
 import { gitRepo } from "@/foundation/core/testing/gitRepo";
 import { liveOf, untilIdle } from "@/features/chat/core/testing";
@@ -20,10 +20,11 @@ function setupButtons(features: readonly FeatureName[] = ["tasks"]) {
   const patch = (body: TaskPatch) => t.api("PATCH /api/projects/:projectId/tasks/:number", { params, body });
   const newChat = (body: NewTaskChatBody) => t.api("POST /api/projects/:projectId/tasks/:number/new-chat", { params, body });
   const fixChat = (body: FixTaskChatBody) => t.api("POST /api/projects/:projectId/tasks/:number/fix-chat", { params, body });
+  const startChat = (body: StartTaskChatBody) => t.api("POST /api/projects/:projectId/tasks/:number/start-chat", { params, body });
   const addFinding = async (title: string) => (await t.api("POST /api/projects/:projectId/tasks/:number/findings", { params, body: { title } })).body.findings.find((f) => f.title === title)!;
   const selectFix = (findingId: number, selected: boolean) =>
     t.api("PATCH /api/projects/:projectId/tasks/:number/findings/:findingId", { params: { ...params, findingId }, body: { selected_for_fix: selected } });
-  return { ...t, projectId, create, detail, patch, newChat, fixChat, addFinding, selectFix };
+  return { ...t, projectId, params, create, detail, patch, newChat, fixChat, startChat, addFinding, selectFix };
 }
 
 test("仕様側: ［仕様レビュー開始］で仕様レビュー中へ（回も始まる）。［仕様修正開始］は ☑ がなければ断り、あれば仕様レビュー修正中へ。どれも実装の作業場所は書かない", async () => {
@@ -112,4 +113,23 @@ test("実装後レビュー修正中の［続ける］は移さず、頼んだ�
   assert.equal(cont.body.detail.task.state, "impl_review_fixing");
   assert.deepEqual(cont.body.detail.impl_workplace, { kind: "worktree", worktree_path: wt, branch: "task/0001-fix", recorded: true });
   await untilIdle({ call }, cont.body.chat.id);
+});
+
+test("いまあるチャットに頼む（start-chat）: ボタンの移す先へ移し、頼んだチャットを作業を頼まれたチャットにして作業場所を記録してから送る。ボタンのない状態は断り、直すボタンと実装後レビューは fix-chat・review-chat で頼む", async () => {
+  const { api, call, provider, store, projectId, params, create, patch, startChat } = setupButtons();
+  await create();
+  assert.equal((await api("POST /api/projects/:projectId/tasks/:number/steps", { params, body: { text: "作る" } })).status, 201);
+  await patch({ state: "impl_waiting", via: "menu" });
+  const target = store.chats.create({ project_id: projectId, provider: "claude", title: "頼む先", status: "completed" });
+  const run = await startChat({ chat_id: target.id, text: "実行して", kind: "execute" });
+  assert.equal(run.status, 200);
+  assert.deepEqual(
+    [run.body.result, run.body.detail.task.state, run.body.detail.task.worker_chat_id, run.body.detail.impl_workplace],
+    ["sent", "impl_step_writing", target.id, { kind: "main", recorded: true }],
+  );
+  await until(() => provider.prompts.at(-1) === "実行して");
+  await untilIdle({ call }, target.id);
+  assert.match(errorOf(await startChat({ chat_id: target.id, text: "続けて", kind: "continue" })), /実装ステップ作成のタスクには「続ける」で頼めません/);
+  const wrong = await startChat({ chat_id: target.id, text: "見て", kind: "review" });
+  assert.deepEqual([wrong.status, errorOf(wrong)], [400, "直すボタンは fix-chat、実装後レビューは review-chat で頼みます"]);
 });

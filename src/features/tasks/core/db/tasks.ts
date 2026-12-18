@@ -65,8 +65,10 @@ export function createTaskStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
     },
     update: (
       id: number,
-      patch: Partial<Pick<TaskRow, "folder" | "state" | "cancel_reason" | "impl_workplace_kind" | "impl_worktree_path" | "state_changed_at">>,
+      patch: Partial<Pick<TaskRow, "folder" | "state" | "cancel_reason" | "impl_workplace_kind" | "impl_worktree_path" | "state_changed_at" | "worker_chat_id" | "worker_chat_at">>,
     ): TaskRow => tasks.update(id, patch),
+    /** 作業を頼まれたチャットのある全プロジェクトのタスク（ロックを求め直す。青の状態のタスクだけなので少ない） */
+    withWorker: (): TaskRow[] => tasks.list("worker_chat_id IS NOT NULL"),
     remove: (id: number): boolean => tasks.remove(id),
     /** タスクごとの、探す文（ステップの文と参考資料のメモ。プロジェクトのぶんを 2 つの問い合わせで引く） */
     searchTexts(projectId: number): Map<number, (string | null)[]> {

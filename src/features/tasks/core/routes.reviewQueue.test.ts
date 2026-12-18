@@ -331,8 +331,8 @@ test("作業中孫チャットの送信待ち options 反映・実装後レビ�
   assert.equal((await detail(n)).task.state, "impl_reviewing");
   assert.equal((await detail(n)).reviews.length, 1);
 
-  // 2. 作業中にレビュー行を積み、人がレビューを中断して実装後レビュー待ちへ戻すと、送る直前の照らし合わせで先頭保留になる（古い依頼で回を始めない）。
-  //    もう一度実装後レビュー中にしたら（頼むボタンと同じ via: start）自動で送られ、回が始まる
+  // 2. 作業中にレビュー行を積むと、そのあいだはロック（送信待ちに入っている）。送信待ちを止めて作業が終わると外れ、人がレビューを中断して実装後レビュー待ちへ
+  //    戻すと、送る直前の照らし合わせで先頭保留になる（古い依頼で回を始めない）。もう一度実装後レビュー中にしたら（頼むボタンと同じ via: start）自動で送られ、回が始まる
   await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "impl_review_checking", via: "menu" } });
   await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "spec_writing", via: "menu" } });
   await toReviewWaiting(n, { kind: "main", worktree_path: null });
@@ -340,10 +340,16 @@ test("作業中孫チャットの送信待ち options 反映・実装後レビ�
   await api("POST /api/chats/:chatId/messages", { params: { chatId: grand.id }, body: { text: "先発2" } });
   await until(() => provider.prompts.at(-1) === "先発2");
   await reviewChat(n, { chat_id: grand.id, text: "状態復帰待ちレビュー" });
+  const locked = await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "impl_review_waiting", via: "undo" } });
+  assert.equal(locked.status, 409);
+  assert.match(errorOf(locked), /^チャット「孫」の送信待ちに入っています。送信待ちから消すと移せます$/);
+  await api("POST /api/chats/:chatId/queue", { params: { chatId: grand.id }, body: { commands: [{ op: "set_paused", paused: true }] } });
+  hold2();
+  await untilIdle({ call }, grand.id);
   // 回が始まる前のレビュー中から人が抜けるのは、中断して戻す（via: undo）だけ
   assert.equal((await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "spec_writing", via: "menu" } })).status, 400);
   assert.equal((await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "impl_review_waiting", via: "undo" } })).status, 200);
-  hold2();
+  await api("POST /api/chats/:chatId/queue", { params: { chatId: grand.id }, body: { commands: [{ op: "set_paused", paused: false }] } });
   await until(async () => (await liveOf(t, grand.id)).queue.waiting === "gate" && !(await isBusy(t, grand.id)));
   assert.match((await liveOf(t, grand.id)).queue.hold?.reason ?? "", /タスクが実装後レビュー待ちのためレビューの依頼を送れません/);
   assert.equal((await detail(n)).reviews.length, 1);

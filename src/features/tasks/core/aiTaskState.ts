@@ -60,7 +60,7 @@ export async function runTaskStateTool(
   if (leave?.kind === "not_started") throw new Error(AI_REVIEW_NOT_STARTED);
   await approve(`状態を${TASK_STATE_LABELS[to]}にする`);
   const implWorkplace = await implWorkplaceOnMove(d, project, row, self, to);
-  await d.edits.setState(project, row.number, to, "ai", { implWorkplace, ...(to === "cancelled" ? { reason } : {}) });
+  await d.edits.setState(project, row.number, to, "ai", { implWorkplace, chatId, ...(to === "cancelled" ? { reason } : {}) });
   const interrupted = back === null || back === to ? "（レビューを中断しました）" : `（レビューを中断して${TASK_STATE_LABELS[back]}に戻してから移しました）`;
   const left = leave === null ? "" : finishing && leave.kind === "finish" ? `（${reviewTitle(finishing.side, finishing.review_number)}を終えました）` : interrupted;
   const entering = reviewingSideOf(to);

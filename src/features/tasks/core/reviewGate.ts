@@ -37,6 +37,10 @@ function parseReviewPayload(payload: Record<string, unknown>): ReviewPayload | n
   return { project_id, task_number };
 }
 
+/** 送信待ちの行に付いたタスクの印（どのタスクの依頼か。いまはレビューの依頼のゲートだけが持つ。なければ null） */
+export const queuedTaskOf = (message: Pick<QueuedMessage, "gate">): ReviewPayload | null =>
+  message.gate?.kind === TASK_REVIEW_GATE_KIND ? parseReviewPayload(message.gate.payload) : null;
+
 export type ReviewVerifyResult =
   | { ok: true; project: Project; task: TaskRow; workplace: ReviewWorkplace }
   | { ok: false; reason: string };

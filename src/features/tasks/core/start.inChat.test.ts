@@ -1,5 +1,6 @@
-// いまあるチャットで頼む道（直すボタンの fixInChat・実装後レビューを頼む reviewInChat）は送る前に状態を移すので、送れなかったら
-// 移す前の状態・記録・実装の作業場所・控えへ戻す。直すボタンは、直す範囲の ☑ が 0 件なら移さずに断る（コアを直に組み、送るのを失敗させる）
+// いまあるチャットで頼む道（直すボタンの fixInChat・実装後レビューを頼む reviewInChat・ほかのボタンの startInChat）は送る前に状態を移し、作業を頼まれたチャットを
+// 決めるので、送れなかったら移す前の状態・記録・実装の作業場所・作業を頼まれたチャット・控えへ戻す。直すボタンは、直す範囲の ☑ が 0 件なら移さずに断る
+// （コアを直に組み、送るのを失敗させる。ロックはここでは見ない）
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -52,6 +53,7 @@ async function setupInChat(state: TaskState, selected: boolean, send: TaskStartD
     chatsChanged: () => undefined,
     importChats: () => new Map(),
     implWorkplaceOf: (p, t) => workplace.resolve(p, t),
+    locks: { lockOf: () => null, underWorker: () => false },
   });
   const task = service.tasks.insert({ project_id: project.id, number: 1, folder: "0001_送れない", state, impl_workplace_kind: "main", impl_worktree_path: null });
   const taskDir = service.folderPathOf(project, task.folder);
@@ -136,4 +138,25 @@ test("reviewInChat: 送るのに失敗したら、実装後レビュー待ちへ
   assert.deepEqual([after.task.state, after.task.state_changed_at, after.task.review_started], ["impl_review_waiting", task.state_changed_at, false]);
   assert.deepEqual(eventIds(), before);
   assert.equal(backup().state, "impl_review_waiting");
+});
+
+test("startInChat: 送るのに失敗したら、移す前の状態・実装の作業場所・作業を頼まれたチャットへ戻す。送る瞬間は、移して頼んだチャットを作業を頼まれたチャットにしてある", async () => {
+  let t: Awaited<ReturnType<typeof setupInChat>> | null = null;
+  t = await setupInChat("impl_waiting", false, async () => {
+    const row = t!.service.require(t!.project, 1);
+    assert.deepEqual([row.state, row.impl_workplace_kind, row.impl_worktree_path, row.worker_chat_id], ["impl_step_writing", "worktree", "/tmp/wt-1", t!.chat.id]);
+    throw new Conflict("送信に失敗しました");
+  });
+  const { project, task, chat, start, detail, backup, eventIds } = t;
+  const before = eventIds();
+
+  await assert.rejects(start.startInChat(project, 1, { chat_id: chat.id, text: "実行して", kind: "execute" }), /送信に失敗しました/);
+
+  const after = await detail();
+  assert.deepEqual([after.task.state, after.task.state_changed_at, after.task.worker_chat_id], ["impl_waiting", task.state_changed_at, null]);
+  assert.deepEqual(after.impl_workplace, { kind: "main", recorded: true });
+  assert.deepEqual(eventIds(), before);
+  assert.equal(backup().state, "impl_waiting");
+  // 直すボタン・実装後レビューは、それぞれのルートで頼む（400）
+  await assert.rejects(start.startInChat(project, 1, { chat_id: chat.id, text: "レビューして", kind: "review" }), /fix-chat、実装後レビューは review-chat/);
 });

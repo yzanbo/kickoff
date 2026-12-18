@@ -86,7 +86,7 @@ test("新しいチャットで頼む: 最初の作業の前に直につなぎ（
 });
 
 test("新しいチャットで頼む: ボタンの移す先へ移す（［仕様レビュー開始］は仕様レビュー中へ・回も始まる）。［続ける］は移さない。そのボタンのない状態・種類なしは断る", async () => {
-  const { api, projectId, create, confirm, newChat } = setupStart();
+  const { api, call, projectId, create, confirm, newChat } = setupStart();
   const spec = await create("仕様");
   // 押したボタンがいまの状態になければ断る（画面の古い状態で押したときに、別の作業を始めないため）
   assert.match(errorOf(await newChat(spec, { text: "x", kind: "execute" })), /仕様作成のタスクには「実行する」で頼めません/);
@@ -103,6 +103,9 @@ test("新しいチャットで頼む: ボタンの移す先へ移す（［仕様
   const running = await newChat(n, { text: "続けて", kind: "continue" });
   assert.equal(running.body.detail.task.state, "implementing");
   assert.equal(running.body.detail.chats.length, 1);
+  // 頼んだチャットが作業を頼まれたチャットになり、作業しているあいだは人が移せない（ロック）ので、終わるのを待つ
+  assert.equal(running.body.detail.task.worker_chat_id, running.body.chat.id);
+  await untilIdle({ call }, running.body.chat.id);
 
   assert.equal((await newChat(n, { text: "   ", kind: "continue" })).status, 400);
   assert.equal((await newChat(n, { text: "x" })).status, 400);
@@ -114,13 +117,16 @@ test("新しいチャットで頼む: ボタンの移す先へ移す（［仕様
   assert.equal(review.body.detail.task.state, "impl_reviewing");
   const moved = review.body.detail.events.filter((e) => e.detail.kind === "state").at(-1);
   assert.deepEqual([moved?.actor, moved?.detail], ["user", { kind: "state", from: "impl_review_waiting", to: "impl_reviewing", reason: null }]);
+  await untilIdle({ call }, review.body.chat.id);
   await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "impl_review_checking", via: "menu" } });
   assert.match(errorOf(await newChat(n, { text: "x", kind: "review" })), /実装後レビュー確認のタスクには「実装後レビューを頼む」で頼めません/);
   // 実装後レビュー修正済み（指摘を直したあと）で頼むと、再レビューとして実装後レビュー中へ
   await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "impl_review_fixed", via: "menu" } });
-  const again = (await newChat(n, { text: "再レビューして", kind: "review" })).body.detail;
+  const againRes = await newChat(n, { text: "再レビューして", kind: "review" });
+  const again = againRes.body.detail;
   // 頼んで送った（beforeRun）ときに回が始まる。レビュー中からは、終えて確認にするか中断して戻すだけなので、終えてから完了にする
   assert.deepEqual([again.task.state, again.task.review_started], ["impl_reviewing", true]);
+  await untilIdle({ call }, againRes.body.chat.id);
   assert.equal((await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "done", via: "menu" } })).status, 400);
   await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "impl_review_checking", via: "menu" } });
   await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "done", via: "menu" } });

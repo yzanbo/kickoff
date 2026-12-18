@@ -1,4 +1,4 @@
-import type { Approval } from "@shared/chat/approvalTypes";
+import { asksInTurn, type Approval } from "@shared/chat/approvalTypes";
 import type { ChatEvent } from "@shared/chat/chatEvent";
 import type { AgentState } from "@shared/chat/types";
 import type { SubagentEntry } from "./subagents";
@@ -43,7 +43,7 @@ export function subagentAskers(
   entries: readonly SubagentEntry[],
 ): Map<string, string> {
   const askers = new Map<string, string>();
-  const asking = approvals.filter((a) => (a.kind === "permission" || a.kind === "question") && (a.tool_use_id || a.agent_id));
+  const asking = approvals.filter((a) => asksInTurn(a) && (a.tool_use_id || a.agent_id));
   if (asking.length === 0 || entries.length === 0) return askers;
   // 記録の parent（起動した呼び出し ID。SendMessage で再開した回はその ID）→ 一覧の行のキー
   const entryOfScope = new Map<string, string>();

@@ -1336,6 +1336,10 @@
     "device": "none"
   },
   {
+    "route": "POST /api/projects/:projectId/tasks/:number/start-chat",
+    "device": "none"
+  },
+  {
     "route": "POST /api/projects/:projectId/tasks/:number/steps",
     "device": "none"
   },

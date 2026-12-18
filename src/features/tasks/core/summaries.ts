@@ -3,6 +3,7 @@ import type { TaskState } from "@shared/chat/chatTask";
 import { parentPath } from "@shared/foundation/path";
 import { candidateItemName, taskNameOf } from "@shared/tasks/names";
 import type { FindingCounts } from "@shared/tasks/findings";
+import type { TaskLock } from "@shared/tasks/lock";
 import { reviewingSideOf, type ReviewSide } from "@shared/tasks/reviews";
 import { progressKindOf } from "@shared/tasks/steps";
 import type { CandidateItem, TaskSummary } from "@shared/tasks/types";
@@ -44,7 +45,7 @@ export function reviewGlanceOf(
   };
 }
 
-/** 一覧の 1 行のタスクを組み立てる（進みの数は、状態で決まる対象: いまのリストか、レビュー中の側のレビューの観点。修正中は修正の記録の対象の指摘） */
+/** 一覧の 1 行のタスクを組み立てる（進みの数は、状態で決まる対象: いまのリストか、レビュー中の側のレビューの観点。修正中は修正の記録の対象の指摘。lock = いまのロック） */
 export function summarizeTask(
   t: TaskRow,
   folderFound: boolean,
@@ -53,6 +54,7 @@ export function summarizeTask(
   fixes: number,
   review: ReviewGlance,
   findings: FindingCounts,
+  lock: TaskLock | null,
 ): TaskSummary {
   const stepCounts = progressKindOf(t.state) === "viewpoints" ? review.viewpoints : list;
   const fixing = t.state === "impl_review_fixing";
@@ -76,6 +78,8 @@ export function summarizeTask(
     fix_selected_total: findings.fixTotal,
     fix_selected_done: findings.fixDone,
     fix_scope_open_count: findings.scopeOpen,
+    worker_chat_id: t.worker_chat_id,
+    lock,
   };
 }
 

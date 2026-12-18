@@ -22,6 +22,8 @@ import type {
   NewTaskChatResult,
   ReviewTaskChatBody,
   ReviewTaskChatResult,
+  StartTaskChatBody,
+  StartTaskChatResult,
   StepPatch,
   TaskBoard,
   TaskBranchNameBody,
@@ -114,6 +116,12 @@ export const taskContract = {
   "POST /api/projects/:projectId/tasks/:number/fix-chat": route<FixTaskChatBody, FixTaskChatResult>(),
   /** いまあるチャットへ実装後レビューを頼む（照らし合わせてから実装後レビュー中へ移し、ゲートを付けて送る。送れなければ戻す。回は送るときに始まる） */
   "POST /api/projects/:projectId/tasks/:number/review-chat": route<ReviewTaskChatBody, ReviewTaskChatResult>(),
+  /**
+   * いまあるチャットに、直すボタンと実装後レビューのほかの頼むボタン（仕様レビュー開始・再レビュー・実行する・［続ける］）で頼む（kind のボタンがいまの状態になければ 409。
+   * 直すボタンは fix-chat、実装後レビューは review-chat で頼む（400））。ロック中は 409。ボタンの移す先へ移し、頼んだチャットを作業を頼まれたチャットにしてから送り、
+   * 送れなければ戻す。実行する・実装中の［続ける］などは、頼んだチャットの作業場所を実装の作業場所に記録する
+   */
+  "POST /api/projects/:projectId/tasks/:number/start-chat": route<StartTaskChatBody, StartTaskChatResult>(),
   /**
    * 人が実装の作業場所の記録を書き換える（実装後レビューの頼む先の［実装の作業場所をここにする］と、記録を確かめられないときに新しいチャットで選んだ作業場所。
    * 状態を問わず書き換える。ワークツリーは、このプロジェクトのいまあって使えるものだけ（ほかは 400、フォルダがなければ 404）。本体のパスは本体として記録する。
