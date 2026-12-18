@@ -12,6 +12,8 @@ import { until } from "@/app/core/testing/testCore";
 import { withGate } from "@/app/core/testing/testGate";
 import type { ApprovalRequest } from "@/features/ai/core/providers/types";
 import { chatToolEndpoint, recorder, turnParams } from "@/features/ai/core/providers/testing/contract";
+import { createFakeScheduler } from "@shared/foundation/testing/fakeScheduler";
+import { ASK_TIMEOUT_MS } from "@/features/ai/core/providers/shared/turnLifecycle";
 import { ClaudeProvider } from "./provider";
 
 const provider = (fake: FakeClaudeSdk) => new ClaudeProvider({ sdk: fake.sdk, executable: "claude" });
@@ -343,5 +345,20 @@ test("1 回だけ聞く: 軽い = haiku・ふつう = sonnet を model に渡し
   assert.equal(q.received[0].message.content, "質問");
   assert.equal(q.options.persistSession, false);
   assert.equal(q.options.env?.CLAUDE_CODE_DISABLE_AUTO_MEMORY, "1");
+  assert.equal(q.closed, true);
+});
+
+test("1 回だけ聞く: 答えないまま ASK_TIMEOUT_MS を過ぎたら、時間切れの文で失敗し、SDK に止める合図を送って閉じる", async () => {
+  const fake = fakeClaudeSdk();
+  // 答えを返さない Claude Code
+  fake.onQuery = () => {};
+  const clock = createFakeScheduler();
+  const p = new ClaudeProvider({ sdk: fake.sdk, executable: "claude", timers: clock });
+  const asked = p.ask("質問");
+  await until(() => fake.queries.length === 1);
+  clock.advance(ASK_TIMEOUT_MS);
+  await assert.rejects(asked, /Claude Code が時間内に答えませんでした/);
+  const [q] = fake.queries;
+  assert.equal(q.options.abortController?.signal.aborted, true);
   assert.equal(q.closed, true);
 });
