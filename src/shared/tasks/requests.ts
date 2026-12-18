@@ -13,8 +13,8 @@ export const droppedRequestNotice = (task: number, reason: string): string => `$
 export const STALE_REQUEST_REASON = "頼んだあとでタスクの状態か依頼が変わったため、送れません。もう一度頼んでください";
 
 /**
- * AI が止まっているあいだに人がタスクの状態を青の状態から移し、止まった作業を取り消したチャットの次の実行に一度だけ添える文（to = 移した先）。
- * 取り消したので自動では再開せず、人がそのチャットで送ったときに届く
+ * AI が止まっているあいだに人がタスクの状態を青の状態から移したとき、前の作業を頼まれたチャットと、止まった作業を取り消したチャットの次の実行に
+ * 一度だけ添える文（to = 移した先）。自動では再開しないので、人がそのチャットで送ったときに届く
  */
 export const movedWhileStoppedNote = (task: number, to: TaskState): string =>
   `Kickoff からの知らせ（利用者の発言ではありません）: 止まっているあいだに、利用者がタスク ${formatTaskNumber(task)} を${TASK_STATE_LABELS[to]}へ移しました。`;

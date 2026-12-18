@@ -133,6 +133,23 @@ test("使用枠の確かめのカード: 人が青の状態から移すと取り
   assert.notEqual(runner.stoppedWork(worker), null);
 });
 
+test("作業を終えて止まった作業を頼まれたチャット: 取り消すものがなくても、人が青の状態から移すと次の実行に一度だけ移した先を添える", async () => {
+  const t = setup({ features: ["tasks", "queue"] });
+  const { runner, provider } = t;
+  const a = taskApi(t);
+  await a.implementing();
+  const worker = a.chat("実装");
+  await a.askContinue(worker);
+  await until(() => provider.prompts.length > 0 && !runner.isBusy(worker));
+  assert.equal(runner.stoppedWork(worker), null);
+
+  await a.patch({ state: "impl_review_waiting", via: "menu" });
+  await a.send(worker, "続きを");
+  assert.ok(provider.lastTurnContext?.includes(movedWhileStoppedNote(1, "impl_review_waiting")));
+  await a.send(worker, "次");
+  assert.ok(!provider.lastTurnContext?.includes("止まっているあいだに"));
+});
+
 test("通信の待ち: 人が知らせのボタン・元に戻す・確かめを押して青の状態から移しても取り消す（どの道でも同じ）", async () => {
   const t = setup({ features: ["tasks", "queue"] });
   const { runner, provider, network } = t;

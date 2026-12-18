@@ -18,7 +18,7 @@ export interface StoppedWorkPlan {
   /** 前の作業を頼まれたチャットと、そのチャットになった時刻 */
   worker: number;
   workerAt: string | null;
-  /** 人が状態を移したときの移した先（取り消したチャットの次の実行に一度だけ添える。ほかは null） */
+  /** 人が状態を移したときの移した先（前の作業を頼まれたチャットと取り消したチャットの次の実行に一度だけ添える。ほかは null） */
   note: TaskState | null;
   /** 取り消さないチャット（新しく作業を頼まれたチャット。いま頼んだ依頼まで止めないため。なければ null） */
   except: number | null;
@@ -38,6 +38,10 @@ export function cancelPlanOf(before: PlanTask, after: PlanTask, by: CancelBy): S
   if (by.actor === "user" && moved) return { ...plan, note: after.state };
   return replaced || (by.actor === "ai" && !by.underWorker && moved) ? { ...plan, note: null } : null;
 }
+
+/** 取り消さない側の一続きの作業か: 作業を頼まれたチャットになった時刻より前に始まり、このタスクの印のないもの（分からない・時刻が同じなら取り消す側） */
+const keptChain = (chain: WorkChain | null, workerAt: string | null, marked: ReadonlySet<string>): boolean =>
+  chain !== null && workerAt !== null && chain.started_at < workerAt && !marked.has(chain.id);
 
 /** 前の作業を頼まれたチャットとその子孫の 1 件 */
 export interface FamilyChat {
@@ -59,7 +63,7 @@ export interface FamilyChat {
  */
 export function chatsToCancel(family: readonly FamilyChat[], plan: Pick<StoppedWorkPlan, "workerAt" | "except">, marked: ReadonlySet<string>): number[] {
   const byId = new Map(family.map((c) => [c.id, c]));
-  const kept = (chain: WorkChain | null): boolean => chain !== null && plan.workerAt !== null && chain.started_at < plan.workerAt && !marked.has(chain.id);
+  const kept = (chain: WorkChain | null): boolean => keptChain(chain, plan.workerAt, marked);
   // 作ったほうの一続きの作業が取り消す側か（作ったほうのチャットも AI が作ったものなら、そのチャットの作業はどれも取り消す側）
   const createdOnCancelSide = (c: FamilyChat): boolean => {
     const parent = c.parentId === null ? undefined : byId.get(c.parentId);
@@ -70,4 +74,19 @@ export function chatsToCancel(family: readonly FamilyChat[], plan: Pick<StoppedW
     .filter((c) => c.id !== plan.except && c.stopped !== null && (!kept(c.stopped.chain) || createdOnCancelSide(c)))
     .map((c) => c.id)
     .sort((a, b) => a - b);
+}
+
+/**
+ * 人が青の状態から移したときに、次の実行に一度だけ移した知らせを添えるチャット（ID の昇順）: 取り消したチャットと、前の作業を頼まれたチャット。
+ * 前の作業を頼まれたチャットは、作業を終えて止まっていても添える（ロック中は人が移せないので、人が移したときはいつも止まっている。続きを頼まれるのもこのチャット）。
+ * ただし最後の一続きの作業（workerChain）が取り消さない側（頼まれる前に始まった、ほかの作業）なら、このタスクの作業をしていないので添えない
+ */
+export function chatsToNote(
+  cancelled: readonly number[],
+  plan: Pick<StoppedWorkPlan, "worker" | "workerAt">,
+  workerChain: WorkChain | null,
+  marked: ReadonlySet<string>,
+): number[] {
+  const worker = keptChain(workerChain, plan.workerAt, marked) ? [] : [plan.worker];
+  return [...new Set([...cancelled, ...worker])].sort((a, b) => a - b);
 }

@@ -122,7 +122,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   const repoMoves = createTaskRepoMoves({ db: k.db, service });
   deps.projects.afterRepoMove((before, moves) => repoMoves(projectOf(before.id) ?? before, moves));
   const structure = createTaskStructure({ service, notes, log: k.log, project: projectOf, chatIdsOf: chats.chatIdsOf, republishChats: chats.republish });
-  // 作業を頼まれたチャットが入れ替わった・人と外の AI が青の状態から移したときの止まった作業の取り消し（人が移したら、取り消したチャットの次の実行に知らせを添える）
+  // 作業を頼まれたチャットが入れ替わった・人と外の AI が青の状態から移したときの止まった作業の取り消し（人が移したら、前の作業を頼まれたチャットと取り消したチャットの次の実行に知らせを添える）
   const stoppedWork = createTaskStoppedWork({ db: k.db, chats: store.chats, runner, note: (chatId, taskId, text) => turnParts.noteMoved(chatId, taskId, text), log: k.log });
   const names = {
     chatTitle: (id: number) => {

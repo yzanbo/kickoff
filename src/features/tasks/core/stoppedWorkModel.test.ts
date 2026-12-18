@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { TaskState } from "@shared/chat/chatTask";
 import type { WorkChain } from "@shared/chat/types";
-import { cancelPlanOf, chatsToCancel, type CancelBy, type FamilyChat, type PlanTask } from "./stoppedWorkModel";
+import { cancelPlanOf, chatsToCancel, chatsToNote, type CancelBy, type FamilyChat, type PlanTask } from "./stoppedWorkModel";
 
 const WORKER_AT = "2026-12-01T10:00:00.000Z";
 const task = (state: TaskState, worker: number | null): PlanTask => ({ id: 5, number: 123, state, worker_chat_id: worker, worker_chat_at: worker === null ? null : WORKER_AT });
@@ -98,4 +98,15 @@ test("取り消すチャット: AI が取り消す側の一続きの作業で作
   assert.deepEqual(chatsToCancel(family, plan, marked), [2, 3, 6]);
   // 作ったほうの一続きの作業に印がなければ、作られた子も自分の作業で見る
   assert.deepEqual(chatsToCancel(family, plan, new Set()), [6]);
+});
+
+test("移した知らせを添えるチャット: 取り消したチャットと、前の作業を頼まれたチャット（作業を終えて止まっていても）。その最後の作業が頼まれる前のほかの作業なら添えない", () => {
+  const notePlan = { worker: 1, workerAt: WORKER_AT };
+  assert.deepEqual(chatsToNote([3, 2], notePlan, chain("w-after", AFTER), new Set()), [1, 2, 3]);
+  assert.deepEqual(chatsToNote([1, 2], notePlan, chain("w-after", AFTER), new Set()), [1, 2]);
+  // 最後の一続きの作業が分からなくても添える
+  assert.deepEqual(chatsToNote([], notePlan, null, new Set()), [1]);
+  // 頼まれる前に始まった印のない作業なら添えない（印があれば添える）
+  assert.deepEqual(chatsToNote([2], notePlan, chain("w-before", BEFORE), new Set()), [2]);
+  assert.deepEqual(chatsToNote([2], notePlan, chain("w-before", BEFORE), new Set(["w-before"])), [1, 2]);
 });

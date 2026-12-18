@@ -5,13 +5,13 @@ import { movedWhileStoppedNote } from "@shared/tasks/requests";
 import type { Log } from "@/foundation/core/kernel";
 import { descendantsOf, type ChatRunner, type ChatStoreDeps } from "@/features/chat/core/index";
 import { createWorkChainMarks } from "./db/workChains";
-import { chatsToCancel, type StoppedWorkPlan } from "./stoppedWorkModel";
+import { chatsToCancel, chatsToNote, type StoppedWorkPlan } from "./stoppedWorkModel";
 
 export interface TaskStoppedWorkDeps {
   db: DatabaseSync;
   chats: Pick<ChatStoreDeps["chats"], "get" | "descendants" | "creatorChain">;
   runner: Pick<ChatRunner, "workChainOf" | "stoppedWork" | "forgetStoppedWork">;
-  /** 人が状態を移して取り消したチャットの、次の実行に一度だけ添える知らせを置く（turnParts） */
+  /** 人が青の状態から移したとき、前の作業を頼まれたチャットと取り消したチャットの次の実行に一度だけ添える知らせを置く（turnParts） */
   note(chatId: number, taskId: number, text: string): void;
   log: Log;
 }
@@ -45,10 +45,12 @@ export function createTaskStoppedWork(d: TaskStoppedWorkDeps): TaskStoppedWork {
           stopped: d.runner.stoppedWork(c.id),
           creatorChain: d.chats.creatorChain(c.id),
         }));
-        for (const id of chatsToCancel(family, plan, marks.of(plan.taskId))) {
-          d.runner.forgetStoppedWork(id);
-          if (plan.note !== null) d.note(id, plan.taskId, movedWhileStoppedNote(plan.number, plan.note));
-        }
+        const marked = marks.of(plan.taskId);
+        const cancelled = chatsToCancel(family, plan, marked);
+        for (const id of cancelled) d.runner.forgetStoppedWork(id);
+        if (plan.note === null) return;
+        const text = movedWhileStoppedNote(plan.number, plan.note);
+        for (const id of chatsToNote(cancelled, plan, d.runner.workChainOf(worker.id), marked)) d.note(id, plan.taskId, text);
       } catch (err) {
         d.log.warn("止まった作業を取り消せませんでした", err);
       }
