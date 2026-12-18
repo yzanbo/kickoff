@@ -24,6 +24,7 @@ export function TaskReviewRound({ projectId, number, round }: { projectId: numbe
   return (
     <FoldSection
       look={FOLD_ROW}
+      className="task-review-round-fold"
       wrapClassName="task-review-round"
       label={
         <span className="task-review-round-head">

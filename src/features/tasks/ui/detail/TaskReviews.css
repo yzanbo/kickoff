@@ -44,11 +44,20 @@
     margin-top: 6px;
   }
 
+  /* 回の見出しの行は、中身に合わせて高さを伸ばす（狭いツールパネルでは名前・数・まだ答えていない件数が折り返し、
+     高さが決まったままだと、折り返した行が下の部分の見出しに重なるため。まだ答えていない件数は人がすることなので省かない） */
+  .task-review-round-fold {
+    align-items: flex-start;
+    height: auto;
+    min-height: var(--row-tight);
+    padding-block: 4px;
+  }
+
   .task-review-round-head {
     display: inline-flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
+    gap: 2px 6px;
   }
 
   /* まだ答えていない「人の判断が要る」の数（人の答えを待つ色） */
