@@ -13,7 +13,7 @@ export interface LockChatFacts {
   answerWaiting: boolean;
   /** 止めたあとに自動で送られる送信待ちがあるか */
   hasQueue: boolean;
-  /** 送信待ちに、このタスクの依頼（タスクの印のある行）が残っているか */
+  /** 送信待ちに、このタスクのいまの依頼（印の番号がタスクのいまの依頼の番号と同じ行）が残っているか */
   queuedForTask: boolean;
 }
 

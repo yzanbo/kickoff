@@ -1,6 +1,7 @@
 // 1 件の画面の頼むボタン（状態ごとの並びと移す先は @shared/tasks/startButtons）で頼む: 頼み方（表 task_prompts。変えていない種類は既定の文）と、
 // 新しいチャットで始める・いまあるチャットで直す・いまあるチャットに実装後レビューを頼む・いまあるチャットにほかのボタンで頼む・新しいワークツリーのブランチの名前の案を AI に聞く。
-// どの道も、ロック中の［続ける］を断り（stateEdits の checkAsk・startMove）、頼んだチャットを作業を頼まれたチャットにする
+// どの道も、ロック中の［続ける］を断り（stateEdits の checkAsk・startMove）、頼んだチャットを作業を頼まれたチャットにし、新しい依頼の番号を出して
+// いまの番号にする。送る依頼には依頼の印（requestGate.ts。番号と頼んだときの状態）を付け、送る直前に古くなっていれば送信待ちから外す
 import type { DatabaseSync } from "node:sqlite";
 import type { BusEvent } from "@shared/foundation/contract";
 import type { SendResult } from "@shared/chat/send";
@@ -36,7 +37,7 @@ import type { TaskChats } from "./chats";
 import { createTaskPromptStore } from "./db/prompts";
 import type { TaskRow } from "./db/tasks";
 import type { TaskEdits } from "./edits";
-import { taskReviewGateMeta } from "./reviewGate";
+import { taskRequestMeta } from "./requestGate";
 import type { TaskService } from "./service";
 import { cannotAskWith } from "./stateEdits";
 
@@ -47,16 +48,16 @@ export interface TaskStartDeps {
   service: Pick<TaskService, "require" | "detail" | "folderPathOf">;
   branchSettings: Pick<TaskService["branchSettings"], "get" | "set">;
   chats: Pick<TaskChats, "link">;
-  edits: Pick<TaskEdits, "setState" | "reviews" | "recordImplWorkplace" | "checkAsk" | "startMove" | "finishStartMove" | "rollbackStartMove" | "setWorker">;
+  edits: Pick<TaskEdits, "setState" | "reviews" | "recordImplWorkplace" | "checkAsk" | "startMove" | "finishStartMove" | "rollbackStartMove" | "reserveRequest" | "setWorker">;
   /** 新しいチャットを作って最初の依頼を送る（chat の startNewChat。共通のワークツリーの断り・ワークツリーを作るのもここ） */
   startChat: StartNewChat;
   /** チャットを引く */
   chatOf(chatId: number): Chat | undefined;
-  /** 既存チャットへ依頼を送る（作業中なら送信待ちへ。レビュー依頼はゲート情報と待ち行列維持フラグを渡す） */
-  sendChat(chatId: number, text: string, opts?: { options?: TaskChatOptionsPatch; gate?: QueueGateMeta; queueBehindExisting?: boolean }): Promise<SendResult>;
+  /** 既存チャットへ依頼を送る（作業中なら送信待ちへ。依頼の印を付ける。実装後レビューは送信待ちの後ろに並べる queueBehindExisting も渡す） */
+  sendChat(chatId: number, text: string, opts: { options?: TaskChatOptionsPatch; gate: QueueGateMeta; queueBehindExisting?: boolean }): Promise<SendResult>;
   /** 実装した作業場所（いまのワークツリーの一覧で確かめ直す。workplace.resolve の fresh） */
   implWorkplace(project: Project, task: TaskRow): Promise<ImplWorkplaceResolution>;
-  /** いまあるチャットへ実装後レビューを頼む前の照らし合わせ（reviewGate.verify の ask） */
+  /** いまあるチャットへ実装後レビューを頼む前の照らし合わせ（reviewCheck.verify の ask） */
   verifyReview(project: Project, number: number, chat: Chat): Promise<{ ok: true } | { ok: false; reason: string }>;
   /** AI ごとのプロバイダー（ブランチの名前の案を 1 回だけ聞く） */
   providers: Record<ProviderId, AgentProvider>;
@@ -71,7 +72,7 @@ export function createTaskStart(d: TaskStartDeps) {
   const prompts = (project: Project): TaskPrompt[] => taskPromptsOf(store.saved(project.id));
   /**
    * 実装後レビューを新しいチャットで頼む前に、頼んだ作業場所が実装した作業場所かを確かめる（409）。
-   * 照合の印（gate）は信頼の確かめで待つ道でしか行に付かないので、信頼の有無にかかわらずチャットを作る前にここで断る。
+   * 送る直前の照らし合わせは信頼の確かめで待つ道でしか通らないので、信頼の有無にかかわらずチャットを作る前にここで断る。
    * このプロジェクトのワークツリーでない指定は、chat の newChat と同じ requireWorktree で先に断る（400 のまま）。本体のパスは本体として比べる（existingWorktree と同じ）
    */
   const requireReviewWorkplace = async (project: Project, task: TaskRow, body: NewTaskChatBody): Promise<void> => {
@@ -92,35 +93,40 @@ export function createTaskStart(d: TaskStartDeps) {
     return target;
   };
   /**
-   * 新しいチャット（chatId）をつないだあと（最初の作業の前）に、押したボタンで移し、実装の作業場所を記録し、作業を頼まれたチャットにし、レビューの回を始める。
-   * 状態は読み直す（ワークツリーを作っている間に変わって、そのボタンがもうなければ何もしない）。直すボタンはチャットを始める前に移してあるので、
-   * 作業場所と作業を頼まれたチャットだけを決める（作るまで分からないため。知らせは始めたあとにまとめて出す）。
-   * 回は送信待ちに入らずに AI が始めるときだけここで始める（送信待ちに入ったら、実装後レビューはゲートの onStart、仕様レビューは AI の最初の書き込みで）
+   * 新しいチャット（chatId）をつないだあと（最初の作業の前）に、押したボタンで移し、実装の作業場所を記録し、作業を頼まれたチャットにして request（その依頼の番号）を
+   * いまの番号にし、レビューの回を始める。状態は読み直す（ワークツリーを作っている間に変わって、そのボタンがもうなければ何もしない。送信待ちに入れた依頼は、
+   * いまの番号にならないので送る直前に外れる）。直すボタンはチャットを始める前に移してあるので、作業場所と作業を頼まれたチャットだけを決める
+   * （作るまで分からないため。知らせは始めたあとにまとめて出す）。
+   * 回は送信待ちに入らずに AI が始めるときだけここで始める（送信待ちに入ったら、実装後レビューは依頼の印の onStart、仕様レビューは AI の最初の書き込みで）
    */
-  const afterLink = async (project: Project, number: number, kind: TaskPromptKind, moved: boolean, workplace: TaskWorkplace, queued: boolean, chatId: number): Promise<void> => {
+  const afterLink = async (project: Project, number: number, kind: TaskPromptKind, moved: boolean, workplace: TaskWorkplace, queued: boolean, chatId: number, request: number): Promise<void> => {
     const implWorkplace = recordsImplWorkplace(kind) ? workplace : null;
     if (moved) {
       if (implWorkplace) await d.edits.recordImplWorkplace(project, number, implWorkplace, { silent: true });
-      await d.edits.setWorker(project, number, chatId, { silent: true });
+      await d.edits.setWorker(project, number, chatId, request, { silent: true });
       return;
     }
     const current = d.service.require(project, number);
     const button = startButtonOf(current.state, kind);
     if (button === null) return;
-    if (button.moveTo !== null) await d.edits.setState(project, number, button.moveTo, "user", { via: "start", chatId, ...(implWorkplace ? { implWorkplace } : {}) });
+    if (button.moveTo !== null) await d.edits.setState(project, number, button.moveTo, "user", { via: "start", chatId, request, ...(implWorkplace ? { implWorkplace } : {}) });
     else {
       if (implWorkplace) await d.edits.recordImplWorkplace(project, number, implWorkplace, { silent: true });
-      await d.edits.setWorker(project, number, chatId);
+      await d.edits.setWorker(project, number, chatId, request);
     }
     const side = reviewingSideOf(button.moveTo ?? current.state);
     if (side !== null && !queued) await d.edits.reviews.begin(project, number, side, side === "impl" ? workplace : null);
   };
-  /** 頼むボタンで移して（startMove）から、いまあるチャットへ送る。送れたら控えと知らせを出し、送れなければ戻す（実行する・直す・［続ける］は作業場所も記録する） */
-  const sendAfterMove = async (project: Project, number: number, body: FixTaskChatBody, target: Chat): Promise<FixTaskChatResult> => {
+  /**
+   * 頼むボタンで移して（startMove）から、いまあるチャットへ依頼の印を付けて送る。送れたら控えと知らせを出し、送れなければ戻す（実行する・直す・［続ける］は作業場所も記録する）。
+   * review = 実装後レビュー（照らし合わせてから頼み、送信待ちがあれば後ろに並べる）
+   */
+  const sendAfterMove = async (project: Project, number: number, body: FixTaskChatBody, target: Chat, review = false): Promise<FixTaskChatResult> => {
     const implWorkplace = recordsImplWorkplace(body.kind) ? workplaceOfChat(target) : undefined;
     const started = d.edits.startMove(project, number, body.kind, "user", { chatId: target.id, implWorkplace });
     try {
-      const sent = await d.sendChat(target.id, body.text, body.options ? { options: body.options } : undefined);
+      const gate = taskRequestMeta({ project_id: project.id, task_number: number, request_number: started.request, state: started.row.state });
+      const sent = await d.sendChat(target.id, body.text, { ...(body.options ? { options: body.options } : {}), gate, ...(review ? { queueBehindExisting: true } : {}) });
       await d.edits.finishStartMove(project, started.row);
       return { result: sent.result, chat: sent.chat, detail: await d.service.detail(project, number) };
     } catch (err) {
@@ -158,9 +164,12 @@ export function createTaskStart(d: TaskStartDeps) {
       if (startButtonOf(task.state, body.kind) === null) throw new Conflict(cannotAskWith(task.state, body.kind));
       // ロック中の［続ける］は、チャットを作る前に断る
       d.edits.checkAsk(project, number);
-      const reviewMeta = body.kind === "review" ? taskReviewGateMeta(project.id, number) : undefined;
-      if (reviewMeta) await requireReviewWorkplace(project, task, body);
+      if (body.kind === "review") await requireReviewWorkplace(project, task, body);
+      // 直すボタンは移すときに、ほかのボタンは作る前に依頼の番号を出す（いまの番号にするのは、つないだあと）。印の状態は、ボタンで移したあとの状態
       const fixStart = isFixButton(task.state, body.kind) ? d.edits.startMove(project, number, body.kind, "user", { chatId: null }) : null;
+      const request = fixStart?.request ?? d.edits.reserveRequest(project, number);
+      const state = fixStart?.row.state ?? startButtonOf(task.state, body.kind)?.moveTo ?? task.state;
+      const gate = taskRequestMeta({ project_id: project.id, task_number: number, request_number: request, state });
       const moving: Promise<unknown>[] = [];
       let chat;
       try {
@@ -170,10 +179,10 @@ export function createTaskStart(d: TaskStartDeps) {
           worktreePath: body.worktree_path,
           ...(body.provider !== undefined ? { provider: body.provider } : {}),
           ...(body.options !== undefined ? { options: body.options } : {}),
-          ...(reviewMeta ? { gate: reviewMeta } : {}),
+          gate,
           beforeRun: (made, meta) => {
             d.chats.link(project, number, made.id, "user", false);
-            moving.push(afterLink(project, number, body.kind, fixStart !== null, workplaceOfChat(made), meta.queued, made.id));
+            moving.push(afterLink(project, number, body.kind, fixStart !== null, workplaceOfChat(made), meta.queued, made.id, request));
           },
         });
       } catch (err) {
@@ -210,7 +219,8 @@ export function createTaskStart(d: TaskStartDeps) {
 
     /**
      * いまあるチャットへ実装後レビューを頼む（照らし合わせてから、ボタンの移す先（実装後レビュー中）へ移し、頼んだチャットを作業を頼まれたチャットにして、
-     * ゲートを付けて送る。空きなら今すぐ、作業中なら送信待ちの最後へ。送れなければ移す前の状態へ戻す）。回は、送るときにゲートの onStart で始まる
+     * 依頼の印を付けて送る。空きなら今すぐ、作業中なら送信待ちの最後へ。送れなければ移す前の状態へ戻す）。回は、送るときに依頼の印の onStart で始まる。
+     * 照らし合わせのあいだに状態が変わっていることがあるので、startMove が読み直す（実装後レビュー中の［続ける］は移さずに、作業を頼まれたチャットだけ決める）
      */
     async reviewInChat(project: Project, number: number, body: ReviewTaskChatBody): Promise<ReviewTaskChatResult> {
       d.service.require(project, number);
@@ -218,20 +228,7 @@ export function createTaskStart(d: TaskStartDeps) {
       if (!target) throw new NotFound("チャットが見つかりません");
       const check = await d.verifyReview(project, number, target);
       if (!check.ok) throw new Conflict(check.reason);
-      // 照らし合わせのあいだに状態が変わっていることがあるので、startMove が読み直す（実装後レビュー中の［続ける］は移さずに、作業を頼まれたチャットだけ決める）
-      const started = d.edits.startMove(project, number, "review", "user", { chatId: target.id });
-      try {
-        const sent = await d.sendChat(target.id, body.text, {
-          ...(body.options ? { options: body.options } : {}),
-          gate: taskReviewGateMeta(project.id, number),
-          queueBehindExisting: true,
-        });
-        await d.edits.finishStartMove(project, started.row);
-        return { result: sent.result, chat: sent.chat, detail: await d.service.detail(project, number) };
-      } catch (err) {
-        await d.edits.rollbackStartMove(project, number, started.undo).catch(() => undefined);
-        throw err;
-      }
+      return sendAfterMove(project, number, { ...body, kind: "review" }, target, true);
     },
     /**
      * 新しいワークツリーのブランチの名前の案。AI に 1 回だけ問い合わせて接頭辞設定の反映・Git 形式検証・重複回避を行う

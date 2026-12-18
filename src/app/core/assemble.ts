@@ -148,7 +148,7 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
   const github = slot("github", () => createGitHub(k, { git: git().api, worktrees: worktrees().api, projects: projects().api, chat: chat().api, notifications: notifications().api, palette: palette().api }, env.github));
   const notes = slot("notes", () => createNotes(k, { settings: settings().api, trash: trash().api, projects: projects().api, ai: ai().api, chat: chat().api, attachments: attachments().api, workplaceMove: workplaceMove().api, remoteImages: remoteImages().api, guard: guard().api }, env.notes));
   const tasks = slot("tasks", () => createTasks(k, { projects: projects().api, ai: ai().api, notes: notes().api, chat: chat().api, workplaceMove: workplaceMove().api, notifications: notifications().api, palette: palette().api }));
-  // ワークツリーが削除されたら、タスク側の作業場所キャッシュを破棄して送信直前ゲートを再照合する（tasks より上でも下でも安全につなぐ）
+  // ワークツリーが削除されたら、タスク側の作業場所キャッシュを破棄して詳細に取り直させる（tasks より上でも下でも安全につなぐ）
   const taskWorktreeSync = slot("tasks", () => worktrees().api.onRemoved((e) => tasks().api.onWorktreeRemoved(e.project_id)));
   // タスクの GitHub 紐づけの状態は github に聞く（タスクだけのテストでワークツリー・Docker まで作らないよう、両方を作ったときだけつなぐ）
   const taskGitHub = slot("tasks", () => tasks().api.provideGitHub(github().api));

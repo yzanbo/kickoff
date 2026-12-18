@@ -1,5 +1,6 @@
 // 作業を頼まれたチャット（tasks の worker_chat_id。ロックが見るチャット）を決める純粋な決まり: 状態を移したとき・AI が作業の書き込みをしたとき・
-// 頼むボタンで頼んだときに、決める・替えない・入れ替える・空にするを選ぶ。どの AI の書き込みが作業の書き込み（いまの青の状態の作業に当たるもの）かも、ここで決める
+// 頼むボタンで頼んだときに、決める・替えない・入れ替える・空にするを選ぶ。いまの依頼の番号（request_number）も、それと一緒に決める。
+// どの AI の書き込みが作業の書き込み（いまの青の状態の作業に当たるもの）かも、ここで決める
 import { isAiTurnState, type TaskState } from "@shared/chat/chatTask";
 import type { FindingStatus } from "@shared/tasks/reviews";
 import type { TaskEditKind } from "@shared/tasks/tools";
@@ -38,6 +39,19 @@ export function workerOnMove(from: TaskState, to: TaskState, by: WorkerMover): W
 export function workerOnWorkWrite(worker: number | null, chatId: number, underWorker: boolean, locked: boolean): WorkerChange {
   if (worker === null) return { kind: "set", chatId };
   return underWorker || locked ? KEEP : { kind: "set", chatId };
+}
+
+/** 作業を頼まれたチャットを決めたきっかけ（button = 頼むボタンで頼んだ・その依頼の番号 / user = 人のほかの移し / ai = AI の移しと作業の書き込み） */
+export type RequestCause = { kind: "button"; request: number } | { kind: "user" } | { kind: "ai" };
+
+/**
+ * 作業を頼まれたチャットを決めたあとの、いまの依頼の番号（ない = null）。頼むボタンはその依頼の番号にし、人のほかの移しは消す（頼んだときの状態でなくなるため）。
+ * AI は、作業を頼まれたチャットが替わった（入れ替わった・空になった）ら消し、替わらなければ残す（状態を移しても、送る直前に状態で照らし合わせる）
+ */
+export function requestAfter(current: number | null, worker: number | null, nextWorker: number | null, cause: RequestCause): number | null {
+  if (cause.kind === "button") return cause.request;
+  if (cause.kind === "user") return null;
+  return nextWorker === worker ? current : null;
 }
 
 /** AI の書き込みの種類（edit_task の kind と、check_step のステップ・観点。指摘の更新は、修正済みにする・未対応に戻す（再指摘）を分ける） */

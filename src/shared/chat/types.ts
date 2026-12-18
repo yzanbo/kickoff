@@ -186,8 +186,8 @@ export type QueueAction = (typeof QUEUE_ACTIONS)[number];
 export const QUEUE_ACTION_LABELS: Record<QueueAction, string> = { compact: "会話を圧縮", clear: "コンテキストを消去" };
 
 /**
- * 送信待ち行に付ける、送信直前照合ゲートの添える情報（queue.reserved とは独立して持つ）。
- * kind ごとに登録された ChatQueueGate が投入後・送信直前に送信可否を検証し、失敗時は先頭で自動送信を保留する
+ * 送信待ち行に付ける、送る直前の照らし合わせの印（queue.reserved とは独立して持つ）。kind ごとに登録された ChatQueueGate が送る直前に確かめ、
+ * 合わなければ送らずに送信待ちから外して知らせを残す。label は外したときの知らせなどに使う呼び名
  */
 export interface QueueGateMeta {
   kind: string;
@@ -215,7 +215,7 @@ export interface QueuedMessage extends MessageMarks {
   clear?: boolean;
   /** 圧縮後指示（圧縮のあとに送る設定・プロジェクトの指示。送ると「圧縮後指示」のバッジ付きの発言になり、AI には前置きを付けて送る） */
   post_compact?: boolean;
-  /** 送信直前照合ゲートの情報（レビュー依頼など独立行として扱い、まとめる結合から除外する） */
+  /** 送る直前の照らし合わせの印（タスクの依頼など独立行として扱い、まとめる結合から除外する） */
   gate?: QueueGateMeta;
 }
 

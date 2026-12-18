@@ -119,7 +119,7 @@ export function removeSelected(c: QueueController, selected: string[], done: () 
 
 /**
  * 行 id から別のチャットで聞く操作（選んでいる行なら選んだものすべて）。
- * 挟む行（会話の圧縮・コンテキストの消去）とゲート付き独立行（レビュー依頼など）は持っていかない（単独選択ならメニュー自体を出さない）
+ * 挟む行（会話の圧縮・コンテキストの消去）と印のある独立行（タスクの依頼など）は持っていかない（単独選択ならメニュー自体を出さない）
  */
 export function askHandlersOf(q: QueueActions, id: string): AskHandlers | undefined {
   const { newChat, child } = q.ask;

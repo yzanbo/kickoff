@@ -1,4 +1,4 @@
-// 送信直前ゲート（gateHold・先頭保留・作業中すぐ送る予約・まとめる拒否・後続飛び越し禁止・先頭削除再開）の状態機械テスト
+// 送る直前の照らし合わせの印のある行（止めたら先頭へ戻す・人が消したら知らせる・作業中すぐ送る予約・まとめる拒否・新しく送った指示）の状態機械テスト
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { EMPTY_OUTBOX, newMessage } from "@shared/chat/outbox";
@@ -6,7 +6,7 @@ import { initialRunState, noCompaction } from "./state";
 import { step } from "./step";
 import type { ChatRunState, Effect, Env, RunEvent } from "./types";
 
-const gate = { kind: "task_review", label: "タスク 0001 レビュー", payload: { project_id: 1, task_number: 1 } };
+const gate = { kind: "test_gate", label: "タスク 0001 の依頼", payload: { project_id: 1, task_number: 1 } };
 const env: Env = {
   now: "2026-12-01T00:00:00.000Z",
   newId: () => "n1",
@@ -43,43 +43,57 @@ const busyTurn = (later: ChatRunState["outbox"]["later"], paused = false): ChatR
   outbox: { ...EMPTY_OUTBOX, later, paused },
 });
 
-test("先頭保留（gateHold）: 先頭に差し戻して自動送信を止め、後続飛び越しの［すぐ送る］［まとめて送る］を 409 で止め、保留行削除で次行を再開する", () => {
+test("止めるよう頼まれた印のある行は、保留にせずに先頭へ戻す（線の位置も合わせ、次に送るときにもう一度照らし合わせる）", () => {
   const g1 = row("g1", true);
   const m2 = row("m2");
-  const held = run(
-    { ...initialRunState(), phase: { kind: "preparing", why: "send", stopRequested: false }, outbox: { ...EMPTY_OUTBOX, later: [m2], stops: [0] } },
-    [{ type: "queue_restore_head", item: g1, hold: { item_id: "g1", kind: "task_review", reason: "作業場所が異なります" } }],
-  );
-  assert.equal(held.s.phase.kind, "idle");
-  assert.deepEqual(held.s.outbox.later.map((m) => m.id), ["g1", "m2"]);
-  assert.deepEqual(held.s.outbox.stops, [1]);
-  assert.deepEqual(held.s.gates.gateHold, { item_id: "g1", kind: "task_review", reason: "作業場所が異なります" });
+  const back = run({ ...initialRunState(), phase: { kind: "preparing", why: "send", stopRequested: true }, outbox: { ...EMPTY_OUTBOX, later: [m2], stops: [0] } }, [
+    { type: "queue_restore_head", item: g1 },
+  ]);
+  assert.equal(back.s.phase.kind, "idle");
+  assert.deepEqual(back.s.outbox.later.map((m) => m.id), ["g1", "m2"]);
+  assert.deepEqual(back.s.outbox.stops, [1]);
+  // 保留はないので、送信待ちの次を頼めば先頭の印のある行から送る（送る直前にまた照らし合わせる）
+  const next = run({ ...back.s, outbox: { ...back.s.outbox, stops: [] } }, [{ type: "send_next" }]);
+  assert.equal(next.effects.some((e) => e.do === "start_turn" && e.item?.id === "g1" && e.from === "queue" && e.fresh === undefined), true);
+});
 
-  // pumpLater（send_next）は何も送らない
-  assert.deepEqual(run(held.s, [{ type: "send_next" }]).effects, []);
+test("人が送信待ちから消した印のある行は queue_removed で知らせる（印のない行・消していない行は知らせない）", () => {
+  const g1 = row("g1", true);
+  const g2 = row("g2", true);
+  const m1 = row("m1");
+  const busy = busyTurn([g1, m1, g2]);
+  const removed = run(busy, [{ type: "queue", commands: [{ op: "remove", ids: ["g1", "m1"] }] }]);
+  assert.deepEqual(removed.effects, [{ do: "queue_removed", items: [g1] }]);
+  assert.deepEqual(removed.s.outbox.later.map((m) => m.id), ["g2"]);
+  assert.deepEqual(run(busy, [{ type: "queue", commands: [{ op: "remove", ids: ["m1"] }] }]).effects, []);
+  // 全部消すと、残っていた印のある行をまとめて知らせる
+  assert.deepEqual(run(busy, [{ type: "queue", commands: [{ op: "clear" }] }]).effects, [{ do: "queue_removed", items: [g1, g2] }]);
+  // 断られた命令（見つからない）は何も知らせない
+  assert.deepEqual(run(busy, [{ type: "queue", commands: [{ op: "remove", ids: ["x"] }] }]).effects, [{ do: "reject", status: 404, message: "待ちの指示が見つかりません" }]);
+});
 
-  // 後続行の［すぐ送る］・選択なしの［まとめて 1 件で送る］・［まとめて送る］はいずれも 409 で止める
-  assert.deepEqual(run(held.s, [{ type: "queue_send", mode: "now", id: "m2" }]).effects, [{ do: "reject", status: 409, message: "作業場所が異なります" }]);
-  assert.deepEqual(run(held.s, [{ type: "queue_send", mode: "all" }]).effects, [{ do: "reject", status: 409, message: "作業場所が異なります" }]);
-  assert.deepEqual(run(held.s, [{ type: "queue_send", mode: "all", ids: ["m2"] }]).effects, [{ do: "reject", status: 409, message: "作業場所が異なります" }]);
+test("作業していないときに先頭の印のある行を消すと、線で止まっていなければ後ろの行を送る", () => {
+  const g1 = row("g1", true);
+  const m2 = row("m2");
+  const idle = { ...initialRunState(), outbox: { ...EMPTY_OUTBOX, later: [g1, m2], stops: [0] } };
+  // 1 件目の上の線は残るので、後ろの m2 は線で待つ
+  const withStop = run(idle, [{ type: "queue", commands: [{ op: "remove", ids: ["g1"] }] }]);
+  assert.deepEqual(withStop.effects, [{ do: "queue_removed", items: [g1] }]);
+  assert.deepEqual(withStop.s.outbox.stops, [0]);
+  // 線を消すと送る
+  const opened = run(withStop.s, [{ type: "queue", commands: [{ op: "set_stops", stops: [] }] }]);
+  assert.equal(opened.effects.some((e) => e.do === "start_turn" && e.item?.id === "m2" && e.from === "queue"), true);
+});
 
-  // 保留行自身の［すぐ送る］は再試行として start_turn に進む（送信待ちから出した行なので fresh は付けない。照合で止まれば保留で戻す）
-  const retried = run(held.s, [{ type: "queue_send", mode: "now", id: "g1" }]);
-  const retriedStart = retried.effects.find((e) => e.do === "start_turn");
-  assert.ok(retriedStart?.do === "start_turn" && retriedStart.item?.id === "g1");
-  assert.equal(retriedStart.fresh, undefined);
-
-  // 元の列にあった線（stops: [0]）は g1 を先頭に戻したとき [1] になるため、g1 を消すと線は [0] に戻り、後ろの m2 は線で自動送信を待つ
-  const removedWithStop = run(held.s, [{ type: "queue", commands: [{ op: "remove", ids: ["g1"] }] }]);
-  assert.equal(removedWithStop.s.gates.gateHold, null);
-  assert.deepEqual(removedWithStop.s.outbox.stops, [0]);
-  assert.deepEqual(removedWithStop.effects, []);
-
-  // 線がない状態で保留されていた行を削除した場合は、直ちに後続 m2 が自動再開する
-  const heldNoStop = { ...held.s, outbox: { ...held.s.outbox, stops: [] } };
-  const removed = run(heldNoStop, [{ type: "queue", commands: [{ op: "remove", ids: ["g1"] }] }]);
-  assert.equal(removed.s.gates.gateHold, null);
-  assert.equal(removed.effects.some((e) => e.do === "start_turn" && e.item?.id === "m2" && e.from === "queue"), true);
+test("作業していないときの印のある行の［すぐ送る］は、送信待ちから出した行として start_turn に進む（fresh は付けない）", () => {
+  const g1 = row("g1", true);
+  const m2 = row("m2");
+  const sent = run({ ...initialRunState(), outbox: { ...EMPTY_OUTBOX, later: [m2, g1], paused: true } }, [{ type: "queue_send", mode: "now", id: "g1" }]);
+  const start = sent.effects.find((e) => e.do === "start_turn");
+  assert.ok(start?.do === "start_turn" && start.item?.id === "g1");
+  assert.equal(start.from, "user");
+  assert.equal(start.fresh, undefined);
+  assert.deepEqual(sent.s.outbox.later.map((m) => m.id), ["m2"]);
 });
 
 test("作業中のゲート付き行［すぐ送る］: tell せず先頭へ予約し、paused 中なら元先頭の前に線を立てて作業後に送る", () => {

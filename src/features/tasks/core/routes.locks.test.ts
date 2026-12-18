@@ -1,6 +1,6 @@
 // API のテスト: タスクのロック（青の状態で、作業を頼まれたチャットかその子孫が作業中のあいだ、人の移し・確かめ・［続ける］を断る）と、
 // 作業を頼まれたチャットの人の道での決まり・要約の lock の種類と知らせの文・ロックが変わったときの SSE の送り直し。AI のツールの道は tools.locks.test.ts、
-// 送信待ちのレビューの依頼（queued）は routes.reviewQueue.test.ts
+// 送信待ちの依頼（queued）は routes.requests.test.ts・routes.reviewQueue.test.ts
 import assert from "node:assert/strict";
 import { onTestFinished, test } from "vitest";
 import type { BusEvent } from "@shared/foundation/contract";

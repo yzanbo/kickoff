@@ -154,8 +154,7 @@ ALTER TABLE task_steps ADD COLUMN kind TEXT NOT NULL DEFAULT 'run';
 `;
 
 /**
- * レビューの回・指摘・経緯と修正後の再レビュー要否を足した（v21）。
- * 既存の task_events の reviewing → confirming から完了したレビューの回を引き継ぎ（指摘数と作業場所は NULL）、
+ * レビューの回・指摘・経緯と修正後の再レビュー要否を足した（v21）。既存の task_events の reviewing → confirming から完了したレビューの回を引き継ぎ（指摘数と作業場所は NULL）、
  * 移行時点でレビュー中のタスクには進行中の回を 1 つ作る（完了回数は増やさない）
  */
 export const TASKS_SCHEMA_V21 = `
@@ -264,10 +263,7 @@ CREATE TABLE task_github_links (
 CREATE INDEX idx_task_github_links_task ON task_github_links(task_id, position, id);
 `;
 
-/**
- * タスクの実装作業場所とプロジェクトごとのブランチ名接頭辞既定の表（v23）。
- * 種類とパスの組（task_reviews と同じ）は、2 本目の列を足すときに付ける（1 本目の列がもうあるので、列の CHECK から読める）
- */
+/** タスクの実装作業場所とプロジェクトごとのブランチ名接頭辞既定の表（v23）。種類とパスの組（task_reviews と同じ）は、2 本目の列を足すときに付ける（1 本目の列がもうあるので、列の CHECK から読める） */
 export const TASKS_SCHEMA_V23 = `
 ALTER TABLE tasks ADD COLUMN impl_workplace_kind TEXT;
 ALTER TABLE tasks ADD COLUMN impl_worktree_path TEXT CHECK (impl_worktree_path <> '')
@@ -495,4 +491,10 @@ export const TASKS_SCHEMA_V29 = `
 ALTER TABLE tasks ADD COLUMN worker_chat_id INTEGER REFERENCES chats(id) ON DELETE SET NULL;
 ALTER TABLE tasks ADD COLUMN worker_chat_at TEXT CHECK (worker_chat_at IS NOT NULL OR worker_chat_id IS NULL);
 CREATE INDEX idx_tasks_worker_chat ON tasks(worker_chat_id);
+`;
+
+/** v30: 頼むボタンの依頼の番号。最後に出した番号（戻さない。いまのタスクは 0）と、いまの依頼の番号（ない = null）。送信待ちの印と照らし合わせるだけなので控えに入れない */
+export const TASKS_SCHEMA_V30 = `
+ALTER TABLE tasks ADD COLUMN last_request_number INTEGER NOT NULL DEFAULT 0 CHECK (last_request_number >= 0);
+ALTER TABLE tasks ADD COLUMN request_number INTEGER CHECK (request_number >= 1 AND request_number <= last_request_number);
 `;

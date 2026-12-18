@@ -59,7 +59,7 @@ export interface StartChatInput {
   gate?: QueueGateMeta;
   /**
    * 作ったあと・最初の作業を動かす前に呼ぶ（上の機能が、最初の作業の文脈に入るようチャットをつなぐなど。Runner.start）。
-   * queued が true のときは信頼確認等で送信待ちに入ったため、送信開始時の onStart まで状態遷移を待つ。投げてもチャットは動かす（会話にお知らせを残す）
+   * queued が true のときは信頼確認等で送信待ちに入ったため、上の機能が作業を始めたときにすることは、送る直前の印の onStart に任せる。投げてもチャットは動かす（会話にお知らせを残す）
    */
   beforeRun?: (chat: Chat, meta: { queued: boolean }) => void;
 }

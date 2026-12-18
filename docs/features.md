@@ -529,7 +529,7 @@
 | TSK-005 | 候補をタスク化する（次の番号のフォルダへ .md を移す） | tasks | T:tasks/routes,M |
 | TSK-006 | ツールパネルで開いた 1 件を覚える（欄はファイル・GitHub・参考資料・チャット・ステップ・レビュー指摘・記録の順） | tasks | M |
 | TSK-007 | 状態を移す（16 個・5 つの大グループ・誰の番の色。どこへでも移せ、人はメニュー・ドラッグで AI の番へ入れず、移しても消さない。完了は確認。取消理由は省ける・アーカイブ・ワークツリー削除。古い状態は割り当てて読む） | tasks | T:tasks/routes,routes.states,routes.reviews,tasks/routes.chats,taskStateModel,tasks/flow,legacyStates,migrations.v24,M |
-| TSK-058 | ロック: 青の状態で作業を頼まれたチャット（頼むボタンの先・青へ移した AI）か子孫が作業中（回答待ちも）は、人の移し・確かめ・［続ける］と外の AI の移し・作業の書き込みを断る | tasks | T:tasks/lock,lockModel,workerModel,routes.locks,tools.locks,taskStateModel,stateDropModel,taskStartModel,M |
+| TSK-058 | ロック: 青の状態で作業を頼まれたチャット（頼むボタンの先・青へ移した AI）か子孫が作業中（回答待ちも）は、人の移し・確かめ・［続ける］と外の AI の移し・作業の書き込みを断る（送信待ちにいまの依頼があれば「送信待ちから消すと移せます」） | tasks | T:tasks/lock,lockModel,workerModel,routes.locks,tools.locks,taskStateModel,stateDropModel,taskStartModel,M |
 | TSK-008 | ステップ（チェックと誰がいつ・直す・消す・並べ替え・足す（完了条件の上へ）・完了条件にする・全部済むと知らせ） | tasks | T:tasks/routes,routes.stepLists,M |
 | TSK-009 | 参考資料（ノート・タスク（ほかのプロジェクトも）・ファイル・URL・チャット。理由のメモ・押して開く・落として足す・ない先は見つからない） | tasks | T:tasks/routes,routes.refs,refModel,refDropModel,M |
 | TSK-010 | フォルダの中を木で見て開く | tasks | T:fileTreeModel,M |
@@ -579,7 +579,7 @@
 | TSK-050 | 「GitHub」欄の行に題名と、状態（GitHub と同じ名前・色）・PR のブランチ（元 → マージ先）を出す（欄が狭ければ状態・ブランチは次の行、リポジトリ名を省く）。欄を開く・戻る・紐づけを変えると GitHub に聞き、聞けなければ最後に確認した状態か「状態を取れません」と理由 | tasks | T:githubStates,routes.githubLinks,taskGitHubModel,itemState,itemLookup,M |
 | TSK-051 | AI が `edit_task` の `add_github`（URL か連携先の「#番号」）・`remove_github` で紐づけ・外し（作った PR・Issue は聞かずに、ほかは頼まれたときだけ）、`read_task`（理由つき）と送るたびの文脈（取れなければ「状態を取れません」だけ）に紐づけの ID と状態を出す | tasks | T:tools.github,aiGitHubText,githubStates,mcpTools,M |
 | TSK-048 | 実装場所の記録（DB・控え・古いタスクの補完・消えたワークツリーの検証） | tasks | T:tasks/workplace,routes.start,routes.imports,tools.implWorkplace,migrations.v23 |
-| TSK-049 | レビュー依頼の送信待ち投入（review-chat。回は送るとき）・直前照合（実装後レビュー中だけ通す）と先頭保留（後続 409・再照合で再開） | tasks | T:routes.reviewQueue,start.inChat,gateHold,queueOps,queuedHint,M |
+| TSK-049 | 頼むボタンの依頼に番号の印（押すたびに新しい番号。人の移しと作業を頼まれたチャットの入れ替えで消す）を付け、送る直前に番号か状態（実装後レビューは実装場所も）が合わない依頼は保留せず送信待ちから外して知らせる。いまの依頼を送信待ちから消すと作業を頼まれたチャットを空にする（回は送るとき） | tasks | T:routes.requests,routes.reviewQueue,routes.queueGate,queueGate,start.inChat,queueOps,M |
 
 ## CODE コードと Git
 

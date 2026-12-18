@@ -47,11 +47,11 @@ export function heldByTrust(s: ChatRunState, env: Env, effects: Effect[]): ChatR
   return s.gates.trust ? s : { ...s, gates: { ...s.gates, trust: true } };
 }
 
-/** 送る準備に入る（始めたので、信頼・送信直前ゲートで留めた印は外す） */
+/** 送る準備に入る（始めたので、信頼で留めた印は外す） */
 const preparing = (s: ChatRunState): ChatRunState => ({
   ...s,
   phase: { kind: "preparing", why: "send", stopRequested: false },
-  gates: s.gates.trust || s.gates.gateHold ? { ...s.gates, trust: false, gateHold: null } : s.gates,
+  gates: s.gates.trust ? { ...s.gates, trust: false } : s.gates,
 });
 
 /** 指示を新しい作業として動かす（送る準備に入る。圧縮後指示なら圧縮後指示の作業。fresh: 送信待ちに入れずに新しく送った指示） */
@@ -121,7 +121,7 @@ export function pumpLater(s: ChatRunState, env: Env, effects: Effect[]): ChatRun
       s = answerRestartQueue(s);
     }
     const head = s.outbox.later[0];
-    if ((head && (!providerHandoffAllows(env.providerHandoff, head) || s.gates.gateHold?.item_id === head.id)) || waitingEdit(s) || queuePaused(s)) return s;
+    if ((head && !providerHandoffAllows(env.providerHandoff, head)) || waitingEdit(s) || queuePaused(s)) return s;
     const taken = takeNext(s.outbox);
     const next = taken.item;
     const held = next ? heldByTrust(s, env, effects) : null;

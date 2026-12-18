@@ -1,6 +1,6 @@
 // チャットの実行の状態・出来事・命令の型（純粋。Node・店・時計を読まない）。出来事を受けて次の状態と命令を返すのは step.ts
 import type { CompactTrigger } from "@shared/ai/turnEvents";
-import type { HandoffState, PrepareReason, QueueGateHold, RestartResumeAction, RestartResumeState } from "@shared/chat/chatLive";
+import type { HandoffState, PrepareReason, RestartResumeAction, RestartResumeState } from "@shared/chat/chatLive";
 import type { MessageMarks } from "@shared/chat/chatEvent";
 import type { Outbox } from "@shared/chat/outbox";
 import type { QueueCommand } from "@shared/chat/queueCommand";
@@ -95,8 +95,6 @@ export interface Gates {
    * 画面に配るたびには聞かず、始めようとしたときの答えを覚える。始めた・送信待ちが空になったら外す）
    */
   trust: boolean;
-  /** 送信直前ゲートの不一致により送信待ちの先頭を保留している（先頭が変わるか消えると自動で外れる） */
-  gateHold: QueueGateHold | null;
 }
 
 /**
@@ -165,8 +163,8 @@ export interface NewSend {
 export type RunEvent =
   /** 送る（idle = 作業中なら 409、now = 作業中なら止めずに伝える、later = 作業中なら送信待ちに入れる。hold なら作業していなくても入れる。queueBehindExisting なら空きチャットでも待ち行列があれば末尾へ積む） */
   | { type: "send"; when: "idle" | "now" | "later"; message: NewSend; hold?: boolean; queueBehindExisting?: boolean }
-  /** start_turn 準備中のゲート不一致・消失時に、先頭行（線位置含む）と保留理由を戻して待機へ復帰する */
-  | { type: "queue_restore_head"; item: QueuedMessage; hold: QueueGateHold | null }
+  /** 送信待ちから出して送る準備をしていた行を、止めるよう頼まれたので送らずに先頭へ戻す（線の位置も合わせる）。作業していないに戻る */
+  | { type: "queue_restore_head"; item: QueuedMessage }
   /** 列を変える（命令を順に applyQueueCommand。now の行は預かりの書き直し・取り消し。1 つでも断られたら、どれも変えない） */
   | { type: "queue"; commands: QueueCommand[] }
   | { type: "queue_send"; mode: "now"; id: string }
@@ -229,7 +227,7 @@ export type Effect =
       trigger?: CompactTrigger;
       text?: string;
       from: "user" | "queue" | "held";
-      /** 送信待ちに入れずに新しく送った指示（送る直前の照合で止まったら、行を送信待ちに戻さずに断る。省いたものは送信待ちから出した行として戻す） */
+      /** 送信待ちに入れずに新しく送った指示（送る直前の照らし合わせで止まったら 409 で断る。省いたもの = 送信待ちから出した行は、外して知らせを残す） */
       fresh?: true;
     }
   /** いまの作業に行を足す（結果は tell_result で戻す） */
@@ -243,6 +241,8 @@ export type Effect =
   | { do: "edit_timer"; lane: Lane; on: boolean }
   | { do: "record"; kind: "notice" | "error"; message: string }
   | { do: "reply"; result: SendReply; id: string | null }
+  /** 人が送信待ちから消した（remove・clear）、照らし合わせの印のある行（印を登録した機能に知らせる） */
+  | { do: "queue_removed"; items: QueuedMessage[] }
   | { do: "reject"; status: 400 | 404 | 409; message: string }
   | { do: "refresh_usage" }
   /** 再開の条件を見張る（つながったか・時計。満たしたら online / clock を渡す） */

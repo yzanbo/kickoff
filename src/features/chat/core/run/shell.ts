@@ -17,7 +17,7 @@ import { Conflict, Invalid, NotFound, type AppError } from "@/foundation/core/er
 import type { OutboxEnv } from "@shared/chat/outbox";
 import type { CompactTrigger } from "@shared/ai/turnEvents";
 import type { TellResult } from "@shared/chat/send";
-import type { Chat } from "@shared/chat/types";
+import type { Chat, QueuedMessage } from "@shared/chat/types";
 
 import type { TurnRequest } from "@/features/chat/core/run/turn/contributor";
 import type { RunnerDeps } from "./runner";
@@ -181,13 +181,25 @@ export class RunShell {
     };
   }
 
-  /** 送信直前チェックゲートを登録・取得する */
+  /** 送る直前の照らし合わせを登録・取得する */
   registerQueueGate(gate: ChatQueueGate): void {
     this.queueGates.set(gate.kind, gate);
   }
 
   queueGateOf(kind: string): ChatQueueGate | undefined {
     return this.queueGates.get(kind);
+  }
+
+  /** 人が送信待ちから消した印のある行を、印を登録した機能に知らせる（失敗しても消したのは戻さない） */
+  queueRemoved(items: readonly QueuedMessage[]): void {
+    for (const item of items) {
+      const gate = item.gate ? this.queueGates.get(item.gate.kind) : undefined;
+      try {
+        gate?.onRemoved?.(item);
+      } catch (e) {
+        (this.deps.log ?? console).warn(`送信待ちから消した行を知らせられませんでした: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
   }
 
   /** 命令を 1 つ実行する（本体は shellEffects.ts） */

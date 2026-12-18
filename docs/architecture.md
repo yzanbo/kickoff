@@ -198,7 +198,7 @@ scripts/  docs/    道具と文書
 | 実行の殻 | `ChatRunner`・`ChatRun` | 命令を実行する |
 | 送信待ち / 預かり | `Outbox`・`QueuedMessage`・`chat_outbox` | あとで送る / いまの作業のあと先に送る |
 | 送信待ちの操作 | `QueueCommand`・`applyQueueCommand` | 並べ替え・消す・止めるを 1 つの関数で |
-| 照合 / 送信待ちの保留 | `ChatQueueGate`・`registerQueueGate` / `gateHold`・`queueHoldView` | 送る直前に条件を確かめる / 照合で止めた先頭の行（条件が戻ると続きを送る） |
+| 照らし合わせ | `ChatQueueGate`・`registerQueueGate`・`QueuedMessage.gate` | 送る直前に行の印を確かめ、合わなければ外して知らせる |
 | 預かる理由 | `HoldReason`・`holdOf` | 自動で送らない理由（門） |
 | 起動時の再開の確かめ | `RestartResume`・`RestartResumeConfirm`・`resume_pending` | 途中で止まったチャットを続けるか聞く（ダイアログと入力欄の上） |
 | 実行に足すもの | `TurnContributor`・`addTurnContributor` | 上の機能が 1 回の実行に足す |
@@ -293,7 +293,8 @@ scripts/  docs/    道具と文書
 | タスクの状態 / 大グループ | `TaskState`・`handMoveBlockReason` / `TaskPhase` | 16 個を流れの順に仕様（5 個）・実装（3 個）・レビュー（6 個）・完了・取消の 5 つへ分ける。ロック中を除き、どこへでも移せる |
 | 誰の番 / 次へ | `taskTurnOf`・`isAiTurnState` / `nextStateOf` | 色: 紫 = 仕様作成・黄 = 人・青 = AI（〜中・〜ステップ作成）・緑 = 完了・灰 = 取消 / AI が作業を終えたときの移り先 |
 | 移し方 / 入ったときに起きること | `TaskMoveVia`（PATCH の `via`）/ `enterState` | 人が移す道: メニュー（menu）・ドラッグ（drag）・知らせ（notice）・元に戻す（undo）・頼むボタン（start）。前の 2 つでは青へ入れない / 状態ごとに 1 つ（どの移し方でも同じ）。移しても消さない |
-| 作業を頼まれたチャット | `worker_chat_id`・`workerOnMove` | 頼むボタンで頼んだ・青へ移した AI のチャット（そのチャットと子孫の移しでは替えない）。青でない状態へ移ると空 |
+| 作業を頼まれたチャット | `worker_chat_id`・`workerOnMove` | 頼むボタンで頼んだ・青へ移した AI のチャット（そのチャットと子孫の移しでは替えない）。青でない状態へ移る・いまの依頼を消すと空 |
+| 依頼の番号 | `request_number`・`last_request_number`・印 `task_request` | 頼むボタンで頼むたびに出す（戻らない）。人の移しと作業を頼まれたチャットの入れ替えで消え、合わない依頼は送る直前に外す |
 | ロック | `TaskLock`・`taskLockOf`・`lockMoveNotice` | 作業を頼まれたチャットか子孫が作業中（回答待ちも）は、人とほかの AI の移し・［続ける］・作業の書き込みを断る |
 | タスク化 | `create_task` | タスクを作る（候補から・AI に頼んで。仕様作成に） |
 | ステップ / リスト（実装 N・直し N）/ いまのリスト | `TaskStep` / `TaskStepList`・表 `task_step_lists` / `currentStepList`・`used_at` | 実装と直しのステップ（AI の ToDo とは別）/ 作った順に並べる。ステップ作成・実装中・修正中へ入ると作る・使う / 最後に使い始めたリスト |

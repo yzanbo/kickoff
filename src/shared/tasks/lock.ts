@@ -1,7 +1,7 @@
 // タスクのロック（AI の番（青）の状態で、作業を頼まれたチャットかその子孫が作業中のあいだ、人もほかのチャットの AI も状態を移せない決まり）の形と知らせの文。
 // コアの断り（ルート・AI のツール）と画面の知らせが同じ文を使うので、ここに 1 か所だけ置く
 
-/** ロックの種類（queued = 作業を頼まれたチャットの送信待ちにこのタスクの依頼がある・answer_waiting = ターンの中で答えを待っている・busy = ほかの作業中） */
+/** ロックの種類（queued = 作業を頼まれたチャットの送信待ちにこのタスクのいまの依頼がある・answer_waiting = ターンの中で答えを待っている・busy = ほかの作業中） */
 export const TASK_LOCK_KINDS = ["busy", "answer_waiting", "queued"] as const;
 export type TaskLockKind = (typeof TASK_LOCK_KINDS)[number];
 

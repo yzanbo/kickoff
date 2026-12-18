@@ -34,6 +34,9 @@ export const tasksTable = table(
     /** 作業を頼まれたチャット（青の状態だけ。ない = null）と、そのチャットになった時刻（控えには入れない。チャットの ID はこの Mac だけのもの） */
     worker_chat_id: col.int().nullable(),
     worker_chat_at: col.time().nullable(),
+    /** 頼むボタンで最後に出した依頼の番号（戻さない）と、いまの依頼の番号（ない = null。送信待ちの依頼の印と照らし合わせる。控えには入れない） */
+    last_request_number: col.int(),
+    request_number: col.int().nullable(),
     created_at: col.time(),
     updated_at: col.time(),
   },

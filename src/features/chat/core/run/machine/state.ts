@@ -13,7 +13,7 @@ export function initialRunState(saved: Outbox | null = null): ChatRunState {
     phase: { kind: "idle" },
     outbox: saved ? restoreOutbox(saved) : EMPTY_OUTBOX,
     editing: { now: [], later: [] },
-    gates: { recovery: null, restart: null, trust: false, gateHold: null },
+    gates: { recovery: null, restart: null, trust: false },
   };
 }
 

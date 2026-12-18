@@ -24,7 +24,8 @@ import { createTaskStart } from "./start";
 import { createTaskImports } from "./imports";
 import { importChatsOf } from "./pending";
 import { taskRoutes } from "./routes";
-import { createTaskReviewGate } from "./reviewGate";
+import { createTaskRequestGates } from "./requestGate";
+import { createTaskReviewCheck } from "./reviewCheck";
 import { createTaskAiViews } from "./aiView";
 import { createTaskTurnParts } from "./turnParts";
 import { taskAiItems } from "./paletteItems";
@@ -128,8 +129,9 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     projectName: (id) => projectOf(id)?.name ?? null,
   });
   const proposals = createTaskProposals(service, edits, { relinkChat: chats.relinkChat, relinkApplies: chats.relinkApplies, archiveChats: chats.archiveChats });
-  const reviewGate = createTaskReviewGate({ projectOf, service, chats, workplace, edits });
-  deps.chat.registerQueueGate(reviewGate.gate);
+  // 頼むボタンの依頼の印を、送る直前に照らし合わせる（古い依頼は送信待ちから外す。実装後レビューは、つながりと作業場所も）
+  const reviewCheck = createTaskReviewCheck({ service, chats, workplace });
+  for (const gate of createTaskRequestGates({ projectOf, service, review: reviewCheck, edits })) deps.chat.registerQueueGate(gate);
   // 1 件の画面のボタンで頼む（頼み方・新しいチャットで始める・既存チャットへレビュー依頼）
   const start = createTaskStart({
     db: k.db,
@@ -148,7 +150,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
         { ...(extra?.gate ? { gate: extra.gate } : {}), ...(extra?.queueBehindExisting ? { queueBehindExisting: true } : {}) },
       ),
     implWorkplace: (project, task) => workplace.resolve(project, task, { fresh: true }),
-    verifyReview: (project, number, chat) => reviewGate.verify(project, number, chat, "ask"),
+    verifyReview: (project, number, chat) => reviewCheck.verify(project, number, chat, "ask"),
     providers: deps.ai.providers,
     visible: (project) => views.visible(project),
   });
@@ -214,14 +216,6 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   });
   // 作業中・回答待ち・送信待ちが変わってロックが変わったタスクの要約を送り直す
   const stopLockWatch = watchTaskLocks({ subscribe: (fn) => k.bus.subscribe(fn), publish: (e) => k.bus.publish(e), rowsWithWorker: () => service.tasks.withWorker(), lockOf: locks.lockOf, log: k.log });
-  // タスク・チャット・ワークツリーの状態が変わったら、保留中の送信直前ゲートを再照合する
-  const stopGateWatch = k.bus.subscribe((event) => {
-    if (event.type === "tasks" || event.type === "worktrees_changed") {
-      void runner.recheckQueueGates({ projectId: event.project_id });
-    } else if (event.type === "chat") {
-      void runner.recheckQueueGates({ chatId: event.chat.id });
-    }
-  });
   return {
     name: "tasks",
     api: {
@@ -229,7 +223,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
         const project = projectOf(projectId);
         if (!project) return;
         forgetWorktrees(project.repo_path);
-        // 開いているタスク詳細に、実装した作業場所とレビュー先を取り直させる（この知らせで、保留中の送信直前ゲートも照らし直す）
+        // 開いているタスク詳細に、実装した作業場所とレビュー先を取り直させる
         service.changed(project, null);
       },
       provideGitHub: (source) => githubStates.provide(source),
@@ -255,7 +249,6 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     },
     stop: () => {
       stopFollowing();
-      stopGateWatch();
       stopLockWatch();
       for (const t of timers.values()) k.clock.clearTimeout(t);
       timers.clear();

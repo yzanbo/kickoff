@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { isAiTurnState, TASK_STATES } from "@shared/chat/chatTask";
 import { TASK_EDIT_KINDS } from "@shared/tasks/tools";
-import { editWriteOf, isWorkWrite, workerOnMove, workerOnWorkWrite, type AiTaskWrite, type WorkerChange } from "./workerModel";
+import { editWriteOf, isWorkWrite, requestAfter, workerOnMove, workerOnWorkWrite, type AiTaskWrite, type WorkerChange } from "./workerModel";
 
 const set = (chatId: number): WorkerChange => ({ kind: "set", chatId });
 const KEEP: WorkerChange = { kind: "keep" };
@@ -68,4 +68,17 @@ test("指摘の更新は、修正済みにする・未対応に戻す（再指�
   assert.equal(editWriteOf("add_step", "fixed"), "add_step");
   assert.equal(isWorkWrite("implementing", editWriteOf("update_finding", "open")), false);
   assert.equal(isWorkWrite("impl_reviewing", editWriteOf("update_finding", "fixed")), false);
+});
+
+test("いまの依頼の番号: 頼むボタンはその番号にし、人のほかの移しは消し、AI は作業を頼まれたチャットが替わったときだけ消す", () => {
+  // 頼むボタン: 前の番号・チャットによらず、頼んだ依頼の番号（同じチャットに頼み直しても新しい番号）
+  assert.equal(requestAfter(3, 5, 5, { kind: "button", request: 4 }), 4);
+  assert.equal(requestAfter(null, null, 7, { kind: "button", request: 1 }), 1);
+  // 人のメニュー・ドラッグ・知らせのボタン・元に戻す・確かめ: 作業を頼まれたチャットを替えなくても消す
+  assert.equal(requestAfter(3, 5, 5, { kind: "user" }), null);
+  // AI: 頼まれたチャットか子孫の移し・書き込み（替えない）は残し、入れ替わった・空になったら消す
+  assert.equal(requestAfter(3, 5, 5, { kind: "ai" }), 3);
+  assert.equal(requestAfter(3, 5, 8, { kind: "ai" }), null);
+  assert.equal(requestAfter(3, 5, null, { kind: "ai" }), null);
+  assert.equal(requestAfter(null, null, 8, { kind: "ai" }), null);
 });

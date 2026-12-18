@@ -19,7 +19,7 @@ export function SendAllMenu({
   busy: boolean;
   /** 止めている・一時停止の印がある（1 件ずつ送るときは外して最後まで送る） */
   holds: boolean;
-  /** レビュー依頼などのゲート付き独立行を含むとき、全件まとめは無効にする */
+  /** タスクの依頼などの印のある独立行を含むとき、全件まとめは無効にする */
   hasGated?: boolean;
 }) {
   const { c } = useQueueActions();
@@ -43,7 +43,7 @@ export function SendAllMenu({
         <PopupMenu at={menu.menu.at} label="送信待ちの送り方" className="send-all-menu" ignore=".send-all-button" onClose={menu.close}>
           <MenuItem
             disabled={hasGated}
-            title={hasGated ? "レビュー依頼を含むため、まとめて 1 件では送れません" : undefined}
+            title={hasGated ? "タスクの依頼を含むため、まとめて 1 件では送れません" : undefined}
             onSelect={() => void c.send({ mode: "all" })}
           >
             <Merge size={14} aria-hidden />
@@ -51,7 +51,7 @@ export function SendAllMenu({
               <span>まとめて 1 件で送る</span>
               <span className="send-all-note">
                 {hasGated
-                  ? "レビュー依頼を含むため、まとめて 1 件では送れません"
+                  ? "タスクの依頼を含むため、まとめて 1 件では送れません"
                   : `${count} 件を 1 つの指示につなげて、いま送ります${busy ? "（作業は止めずに、いまのやり取りに足す）" : ""}`}
               </span>
             </span>
