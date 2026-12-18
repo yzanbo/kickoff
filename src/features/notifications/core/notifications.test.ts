@@ -21,8 +21,8 @@ test("noticeChatName: タスクのチャットは番号を前に付けて状態�
 });
 
 test("chatNotice: 添える行（タスクを人の番へ移したなど）は、この Mac の通知の本文だけに足す（スマホのプッシュには載せない）", () => {
-  const done = chatNotice(makeChat(1, { title: "調査", status: "completed" }), "P", ["タスク 0095 はレビュー待ちです"])!;
-  assert.equal(done.body, "P ・ AI の作業が終わりました\nタスク 0095 はレビュー待ちです");
+  const done = chatNotice(makeChat(1, { title: "調査", status: "completed" }), "P", ["タスク 0095 を実装後レビュー待ちにしました"])!;
+  assert.equal(done.body, "P ・ AI の作業が終わりました\nタスク 0095 を実装後レビュー待ちにしました");
   assert.deepEqual(done.push, { title: "調査", body: "終わりました" });
 });
 

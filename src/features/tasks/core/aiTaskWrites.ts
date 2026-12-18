@@ -218,8 +218,12 @@ export function createTaskWrites(d: TaskToolDeps) {
         }
       };
       const result = await run();
-      // 書けた作業の書き込みは、作業を頼まれたチャットを決める・入れ替える（承認のあとに書くので、承認まで進んで書けたものだけ）
-      if (work && approved) d.edits.claimWorker(project, row.number, turn.chatId);
+      // 書けた作業の書き込みは、作業を頼まれたチャットを決める・入れ替える（承認のあとに書くので、承認まで進んで書けたものだけ）。
+      // ステップ作成の状態の作業の書き込み（ステップ）は、作業の終わりの通知に添えるよう覚える（ほかの状態は turnNotes が覚えない）
+      if (work && approved) {
+        d.edits.claimWorker(project, row.number, turn.chatId);
+        d.turnNotes.wroteSteps(turn.chatId, project.id, row.number, row.state);
+      }
       return result;
     },
 

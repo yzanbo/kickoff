@@ -2,6 +2,7 @@
 // ポップオーバーの見出し。コア（押したボタンがいまの状態にあるか・どこへ移すか）と画面（ボタン・ポップオーバー）で同じ表を読む
 import type { TaskState } from "@shared/chat/chatTask";
 import { TASK_PROMPT_KIND_LABELS, type TaskPromptKind } from "./prompts";
+import { isStepWritingState } from "./steps";
 
 /** 頼むボタン 1 つ（kind = 送る文の頼み方・moveTo = 押したときに移す先（送信待ちに入れたときも。移さなければ null）・title = ポップオーバーの見出し） */
 export interface StartButton {
@@ -77,7 +78,7 @@ export const isSpecPromptKind = (kind: TaskPromptKind): boolean => kind === "spe
 export const recordsImplWorkplace = (kind: TaskPromptKind): boolean => kind === "execute" || kind === "review_fix" || kind === "continue";
 
 /** 「ステップを書いたら止まる」のチェックを出すボタン（移す先がステップ作成の状態: ［実行する］・［実装後レビュー指摘を直す］） */
-export const canStopAfterSteps = (b: Pick<StartButton, "moveTo">): boolean => b.moveTo === "impl_step_writing" || b.moveTo === "impl_review_fix_step_writing";
+export const canStopAfterSteps = (b: Pick<StartButton, "moveTo">): boolean => b.moveTo !== null && isStepWritingState(b.moveTo);
 
 /** 「ステップを書いたら止まる」をオンにしたときに、頼む文の最後に足す文（AI が次の状態へ進まずに、人がステップを確かめられるように） */
 export const STEP_STOP_TEXT =

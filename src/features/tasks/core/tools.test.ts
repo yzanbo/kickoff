@@ -177,7 +177,7 @@ test("edit_task: チェックのないステップは確定のあとも書く・
   assert.match(await move("impl_review_waiting"), /を実装後レビュー待ちにしました。実装後レビューを頼むか/);
   // 人の番へ移した作業が終わったら、この Mac の完了の通知の本文に 1 行添える（読んだら忘れる）
   notifications.turnEnded(chatId, "completed");
-  assert.equal(notifyFake.notified.at(-1)?.body.split("\n").at(-1), "タスク 0001 は実装後レビュー待ちです");
+  assert.equal(notifyFake.notified.at(-1)?.body.split("\n").at(-1), "タスク 0001 を実装後レビュー待ちにしました");
   notifications.turnEnded(chatId, "completed");
   assert.doesNotMatch(notifyFake.notified.at(-1)?.body ?? "", /タスク 0001/);
   // AI がレビュー中へ移すと、そのとき回を始め、確認へ移すと終える
@@ -205,6 +205,30 @@ test("edit_task: チェックのないステップは確定のあとも書く・
       "ai:done→cancelled",
     ],
   );
+});
+
+test("作業の終わりの通知: ステップ作成でステップを書いてそのまま終えたら「ステップを書きました」、完了・取消へ移したら「〇〇にしました」と添える（紫でのステップ・青へ進めたら添えない）", async () => {
+  const { create, chatWithTools, notifications, notifyFake } = setupTools();
+  const n = await create("設計");
+  const { chatId, call } = await chatWithTools();
+  /** 作業を終え、この Mac の完了の通知の本文に添えた行（なければ空） */
+  const noteAtEnd = () => {
+    notifications.turnEnded(chatId, "completed");
+    return notifyFake.notified.at(-1)?.body.split("\n").slice(1).join("\n");
+  };
+  const move = (state: TaskState) => call("edit_task", { kind: "state", number: n, state });
+  await call("edit_task", { kind: "add_step", number: n, text: "調べる" });
+  assert.equal(noteAtEnd(), "");
+  await move("impl_step_writing");
+  await call("edit_task", { kind: "add_step", number: n, text: "作る" });
+  assert.equal(noteAtEnd(), "タスク 0001 のステップを書きました");
+  await call("edit_task", { kind: "add_step", number: n, text: "確かめる" });
+  await move("implementing");
+  assert.equal(noteAtEnd(), "");
+  await move("done");
+  assert.equal(noteAtEnd(), "タスク 0001 を完了にしました");
+  await call("edit_task", { kind: "state", number: n, state: "cancelled", reason: "要らなくなった" });
+  assert.equal(noteAtEnd(), "タスク 0001 を取消にしました");
 });
 
 test("edit_task の名前・取消の理由・参考資料（基の中の絶対パスは相対に直す）と、check_step（チェックした人は AI。実装中で全部入ったら実装後レビュー待ちへ移すよう案内）", async () => {

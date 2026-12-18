@@ -30,7 +30,7 @@ export interface NotificationsApi {
   announce(notice: Notice): void;
   /** 届け先を足す（スマホのプッシュは devices が足す） */
   addSink(sink: NoticeSink): void;
-  /** 作業が終わった通知（この Mac の完了の本文）に添える行の登録先（tasks が人の番へ移したタスクを足す。Dock・メニューバーの数には入れない） */
+  /** 作業が終わった通知（この Mac の完了の本文）に添える行の登録先（tasks が人の番・完了・取消へ移したタスクと、ステップ作成で書いたステップを足す。Dock・メニューバーの数には入れない） */
   addTurnNote(note: TurnNote): void;
   /** メニューバーの材料（コアのプロセスの入口がメインへ送る） */
   menubar: MenubarSource;

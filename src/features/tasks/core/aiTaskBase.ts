@@ -29,8 +29,8 @@ export interface TaskToolDeps {
   views: TaskAiViews;
   /** GitHub の紐づけの状態を聞く・連携先の番号を引く（edit_task の add_github） */
   github: Pick<TaskGitHubStatesApi, "read" | "resolveNumber">;
-  /** 人の番へ移したことを覚える（作業の終わりの通知に添える） */
-  turnNotes: Pick<TurnNotes, "moved">;
+  /** 人の番・完了・取消へ移したことと、ステップ作成でステップを書いたことを覚える（作業の終わりの通知に添える） */
+  turnNotes: Pick<TurnNotes, "moved" | "wroteSteps">;
   /** 実装した作業場所（いまのワークツリーの一覧で確かめ直す。workplace.resolve の fresh。AI が実装・直しの状態へ入るときに記録を確かめる） */
   implWorkplace(project: Project, task: TaskRow): Promise<ImplWorkplaceResolution>;
 }

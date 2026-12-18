@@ -21,7 +21,7 @@ const PUSH_STATUS: Record<NoticeKind, string> = {
 };
 
 /**
- * 作業が終わった・失敗した（作業中から変わったときだけ呼ぶ）。notes = 終わったときに添える行（タスクを人の番へ移したなど。この Mac の通知の本文だけに足し、
+ * 作業が終わった・失敗した（作業中から変わったときだけ呼ぶ）。notes = 終わったときに添える行（タスクを人の番へ移した・ステップを書いたなど。この Mac の通知の本文だけに足し、
  * スマホのプッシュには載せない）
  */
 export function chatNotice(chat: Chat, projectName: string, notes: readonly string[] = []): Notice | null {

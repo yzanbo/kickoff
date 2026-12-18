@@ -177,7 +177,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   deps.palette.addAiItems(taskAiItems({ service, views }));
   const turnParts = createTaskTurnParts({ service, chats, views, projectName: (id) => projectOf(id)?.name ?? null, log: k.log });
   deps.chat.addTurnContributor(turnParts.contributor);
-  // AI が人の番へ移したタスクを、その作業が終わった通知に添える
+  // AI が人の番・完了・取消へ移したタスクと、ステップ作成で書いたステップを、その作業が終わった通知に添える
   const turnNotes = createTurnNotes((projectId, number) => service.tasks.get(projectId, number)?.state ?? null);
   deps.notifications.addTurnNote((chatId) => turnNotes.noteOf(chatId));
   deps.chat.onForget((chatId) => {

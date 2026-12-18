@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { TASK_STATES } from "@shared/chat/chatTask";
 import { makeTaskStep, makeTaskStepList } from "./testing";
-import { countSteps, currentStepList, progressKindOf, progressNameOf, progressRatioOf, stepListName, stepListSummary, stepListTitle, stepsOfList } from "./steps";
+import { countSteps, currentStepList, isStepWritingState, progressKindOf, progressNameOf, progressRatioOf, stepListName, stepListSummary, stepListTitle, stepsOfList } from "./steps";
 
 const checked = "2026-12-01T00:00:00Z";
 const steps = [
@@ -54,6 +54,13 @@ test("進みに数えているものの名前: リストは種類と番号（分
   assert.equal(progressNameOf("impl_reviewing", { kind: "impl", number: 1 }), "実装後レビューの観点");
   assert.equal(progressNameOf("spec_review_fixing", null), "直す指摘");
   assert.equal(progressNameOf("impl_waiting", { kind: "impl", number: 1 }), null);
+});
+
+test("ステップ作成の状態: 実装ステップ作成と実装後レビュー修正ステップ作成だけ", () => {
+  assert.deepEqual(
+    TASK_STATES.filter((state) => isStepWritingState(state)),
+    ["impl_step_writing", "impl_review_fix_step_writing"],
+  );
 });
 
 test("リストの名前: 種類と番号。直しのリストは直す指摘の数を添える（数えていなければ添えない）", () => {

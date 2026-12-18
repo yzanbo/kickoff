@@ -23,6 +23,9 @@ export interface TaskStepList {
   confirmed_at: string | null;
 }
 
+/** ステップ作成の状態（実装ステップ作成・実装後レビュー修正ステップ作成。入るたびにリストを作り、AI がステップを書く） */
+export const isStepWritingState = (state: TaskState): boolean => state === "impl_step_writing" || state === "impl_review_fix_step_writing";
+
 /**
  * 進みに数えるもの（viewpoints = レビュー中の側の、まだ終えていないレビューの観点・fix_targets = 修正の記録の対象の指摘（仕様レビュー修正中はステップがないため）・
  * list = いまのリスト（最後に使い始めたもの）の行）
