@@ -1,0 +1,12 @@
+/* ==== 1 回だけ AI に聞くときの AI・モデル・推論の深さの欄 ==== */
+@layer feature {
+  .ask-pick-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .ask-pick-default-note {
+    margin: 2px 0;
+  }
+}

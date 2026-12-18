@@ -21,4 +21,6 @@ export const storage = defineSettings("composer", {
   newChatDrafts: single(json(parseNewChatDrafts, NO_DRAFTS, (v) => v.length === 0), { ids: true }),
   /** チャット欄をコンパクトに表示するか（設定の「表示」。どのチャット欄にも効く。初めはコンパクトにしない） */
   compact: flag(false),
+  /** 入力欄の要約を、案を見ずにすぐ置き換えるか（案の欄のチェックボックスと設定の「表示」。どのチャット欄にも効く。初めは案を見てから） */
+  summaryAutoReplace: flag(false),
 });

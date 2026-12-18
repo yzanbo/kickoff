@@ -126,7 +126,7 @@ scripts/  docs/    道具と文書
 
 ### コアの土台
 - `Kernel`: `clock`・`bus`・`db`・`exec`・`platform`・`paths`・`settings`・`secrets`・`log`・`workplace`。
-- 機能は `createX(k, deps, env)` で作り、`CoreFeature`（`name`・`api`・`routes`・`pages`・`aiTools`・`start`・`stop`・`stopPhase`）を返す。上の機能は `createX` の中で下の `api` に登録する（`chat.api.addTurnContributor`・`trash.api.registerKind`）。DI コンテナは入れない。
+- 機能は `createX(k, deps, env)` で作り、`CoreFeature`（`name`・`api`・`routes`・`pages`・`aiTools`・`start`・`stop`・`stopPhase`）を返す。上の機能は `createX` の中で下の `api` に登録する（`chat.api.addTurnContributor` など）。DI コンテナは入れない。
 - `src/app/core/assemble.ts` が機能を並び順に作る。本物（`startCore`）もテスト（`createTestCore({ features })`）も同じ組み立てを通る。止める順は `src/foundation/core/serve.ts`。
 - 失敗は `Invalid` / `NotFound` / `Conflict`（`src/foundation/core/errors.ts`）を投げ、HTTP の土台が状態コードにする。
 
@@ -244,7 +244,7 @@ scripts/  docs/    道具と文書
 | チャットの置き場所 | `ChatHost`・`ChatScreen` | タブ・右の欄・別ウィンドウの違いを 1 つの値に |
 | いま見ているチャット | `ViewingChatContext`・`useViewingChat` | ツールパネルが足す先 |
 | いま見えているチャット | `visibleChatIds`・`useVisibleChildChats` | 中央のチャット＋右の欄で見えている子チャット。サイドバーとタスクの一覧の灰色の行のもと |
-| 表示選択 / 選んだチャット | `ChatDisplaySelection` / `ChatSelection` | 最後に選び直したチャット（中央か右の欄。1 件の画面の切り替え・一覧のスクロールの行き先）/ サイドバー・ボードで ⌘・⇧ で選ぶ複数。hook はどちらも `useChatSelection` |
+| 表示選択 / 選んだチャット | `ChatDisplaySelection` / `ChatSelection`・`useChatSelection` | 最後に選び直したチャット（中央か右の欄。1 件の画面の切り替え・一覧のスクロールの行き先）/ サイドバー・ボードで ⌘・⇧ で選ぶ複数 |
 | ツールパネル | `ToolPanel`・`ToolView`・`openToolView` | 上下左右の欄 |
 | ツールバー | `ToolBar` | 中身を選ぶアイコンの列 |
 | プロジェクトの画面 | `projectViews` | ボード・チャット・ツールパネル |
@@ -274,6 +274,7 @@ scripts/  docs/    道具と文書
 | 作業フォルダ | `workdirOf`・`worktree_path` | そのチャットの AI が作業する所 |
 | 作業場所を移す | `move_workplace`・`workplace_moved`・`workplace_resume` | チャットの作業場所を変える（続けられない AI は新しい会話） |
 | ファイルの控え | `FileSnapshots`・`changed_elsewhere`・`skipped` | 巻き戻しで戻す作業場所（ほかで変わった・控えなかったファイル） |
+| 要約の案の欄 / 要約の指示 | `SummaryProposal` / `instruction` | 答えを直して入れる欄 / ▾ で足す一言 |
 | 定型文 / 定型文の列 | `Snippet`・`SnippetScope` / `SnippetRow` | 範囲は、すべてのプロジェクトか、選んだプロジェクト・タグ / チャット欄の枠の中のいちばん上のボタンの並び |
 | すべてのプロジェクト（定型文） | `all_projects` | バッジは「すべて」（共通のチャットでも使う。「共通」と呼ばない） |
 | 添付 / AI に渡す | `Attachment`・`handOffTargets` | |
@@ -306,13 +307,13 @@ scripts/  docs/    道具と文書
 | タスクのつながり / タスクのチャット | `ChatTask`・`TaskLink`・表 `task_chats` / `chatsOf` | チャットが入る 1 つのタスク（直か親から引き継ぐ）/ 直につないだ・その子孫・フォルダの中のノートのチャット（ファイルのチャット。外せない） |
 | タスクの新しいチャット / つなぐチャット | `openTaskChat`・`task_number` / `ChatLinkButton` | 「＋」で開く、送るとつながる下書き / 🔗 で選ぶ、いまあるチャット |
 | 資料のウィンドウ | `openInDocsWindow`・`DocsWindowPage` | タスクの資料（ノート）をタブで並べる別ウィンドウ。プロジェクトごとに 1 つ・本体より前 |
-| ブランチの名前の案 | `suggestTaskBranch`・`aiTaskBranch` | 「タスクを実行する」で AI に考えてもらう新しいワークツリーの名前（task/0095-英語） |
+| ブランチの名前の案 | `suggestTaskBranch`・`aiTaskBranch` | 「タスクを実行する」で AI が考える新しいワークツリーの名前（task/0095-英語） |
 | 接頭辞 / AI編集可・AI編集不可 / 1 プッシュ・提案に使う AI | `TASK_BRANCH_PREFIXES` / `ai_can_edit_prefix` / `askDefault` | ブランチ名の左端（8 候補と「なし」）/ AI が接頭辞を変えてよいか / ［AI に考えてもらう］で軽い設定に 1 回聞く・聞く AI |
 | タスク別 / タスクなし | まとめ方 `task` / `untasked` | つないだタスクで見出しに分ける / どのタスクにもつながっていないチャット |
 | 状態ごとの一覧 / そのまとめ方 | `ActiveChatsList` / `ActiveChatsGrouping` | 作業中・回答待ち・未読・失敗のチャットの一覧（⇧⌘A と見出しの組の下に置く）/ まとめない・プロジェクト別・タスク別 |
 | 組 / 範囲 / 状態のタブ | `StateScopeGroup` / `ActiveScope` / `StateTabs` | 見出しの範囲（このプロジェクト・すべて）ごとの状態の数のまとまり / 数えて並べるプロジェクト / 組の下の一覧で状態を 1 つ選ぶタブ |
 | 頼み方 / 頼む文 | `TaskPrompt`・表 `task_prompts` / `renderTaskPrompt` | 1 件の画面のボタン（調べる・実行する・続ける・レビューを頼む・レビュー指摘を直す）で送る文のもと（⚙ で直す）/ そこから作り、直して送る文 |
-| 頼むチャットの AI / 新しいチャットの AI | `TaskChatAiField`・`useTaskChatAiOptions` | タスクを始めるポップオーバーで頼むチャットの AI・モデル・推論の深さ（初めは閉じてまとめ 1 行。変えた値に色）/ 新しいチャットで始めるときの同じ欄 |
+| 頼むチャットの AI / 新しいチャットの AI | `TaskChatAiField`・`useTaskChatAiOptions` | タスクを始めるポップオーバーで頼むチャットの AI・モデル・推論の深さ / 新しいチャットで始めるときの同じ欄 |
 | 一時的に開く / 押して畳んだ印 | `FoldMemo`・`foldShownOpen` | 灰色の行のある畳んだまとまりを、覚え（`ui:fold`）を変えずに開く / 押して畳んだ見出しは開かない。新しいチャットが見えたら作り直す |
 | 「全」の画面 | Route `allView`・`allViews` | 全プロジェクト（`#/`）・全ノート・全 GitHub・全 Docker・全変更・全 DB（`#/<id>`） |
 | 自分に関わるもの / 失敗している実行 | `GitHubMinePage`・`CiFailingPage` | 全 GitHub の上の欄（連携先だけ） |

@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { readSetting, subscribeSetting, writeSetting } from "@/foundation/ui/storage";
 import { NEW_CHAT_TITLE, type NewChatSeed } from "@/features/chat/ui";
-import type { ComposerDraft } from "./composerDraft";
+import { draftGone, type ComposerDraft } from "./composerDraft";
 import { storage } from "./storage";
 import { NO_ATTACHMENTS, type DraftTask, type NewChatDraft } from "./storedDrafts";
 
@@ -58,12 +58,16 @@ export function patchNewChatDraft(key: string, patch: Partial<Omit<NewChatDraft,
 export function discardNewChatDraft(key: string): void {
   const all = readNewChatDrafts();
   if (all.some((d) => d.key === key)) writeSetting(setting, all.filter((d) => d.key !== key));
+  draftGone(newChatDraftId(key));
 }
 
 /** 下書きの表示名（手動の名前、本文の空でない最初の行、New Chat の順。タブ・サイドバー・ボード・⌘⇧A で同じ） */
 export function draftTitleOf(draft: Pick<NewChatDraft, "title" | "text"> | undefined): string {
   return draft?.title || draft?.text.split(/\r\n|\r|\n/).map((line) => line.trim()).find(Boolean) || NEW_CHAT_TITLE;
 }
+
+/** 新しいチャットの入力欄の下書きの残す先の名前（ComposerDraft.id） */
+export const newChatDraftId = (key: string) => `newChat:${key}`;
 
 /** 作った入力欄の下書き（同じ下書きには同じものを返す。描くたびに作り直すと購読し直しになる） */
 const composerDrafts = new Map<string, ComposerDraft>();
@@ -73,7 +77,7 @@ export function newChatComposerDraft(key: string): ComposerDraft {
   const known = composerDrafts.get(key);
   if (known) return known;
   const draft: ComposerDraft = {
-    id: `newChat:${key}`,
+    id: newChatDraftId(key),
     read: () => {
       const d = newChatDraft(key);
       return { text: d?.text ?? "", attachments: d?.attachments ?? NO_ATTACHMENTS };

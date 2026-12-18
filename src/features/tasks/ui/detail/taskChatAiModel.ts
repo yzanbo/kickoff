@@ -5,14 +5,8 @@ import type { ModelOption } from "@shared/ai/types";
 import type { Chat } from "@shared/chat/types";
 import { EFFORT_LABELS, PROVIDER_LABELS, type ChatOptions, type EffortLevel, type ProviderId } from "@shared/settings/types";
 import type { TaskChatOptionsPatch } from "@shared/tasks/types";
-import {
-  EFFORT_UNSET_LABEL,
-  effectiveFastMode,
-  fitChatOptions,
-  modelDisplayName,
-  providerDefaultModelLabel,
-  type FastSupport,
-} from "@/features/ai/ui";
+import { effectiveFastMode, modelDisplayName, type FastSupport } from "@shared/ai/models";
+import { EFFORT_UNSET_LABEL, fitChatOptions, providerDefaultModelLabel } from "@/features/ai/ui";
 
 /** タスク詳細の設定欄で扱う 3 項目（権限モードは含めない） */
 export interface TaskChatAiValues {

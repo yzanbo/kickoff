@@ -12,7 +12,7 @@ import { NO_MODELS, useModelsState } from "@/features/ai/ui/stores/providers";
 import { useProjectAiDefaults } from "@/features/ai/ui/stores/projectAiDefaults";
 import { useAppSettings } from "@/foundation/ui/settings/appSettings";
 import { initialChatOptions, nextChatOptions, type DefaultedFor, type ReceivedChatOptions } from "./chatOptionsRules";
-import { effectiveFastMode, fastSupportOf } from "./models";
+import { effectiveFastMode, fastSupportOf } from "@shared/ai/models";
 
 /** 既定の深さを取り直すまでの間（Claude Code の設定を書き換えたら、しばらくして直る） */
 const EFFORT_DEFAULT_MAX_AGE_MS = 60_000;

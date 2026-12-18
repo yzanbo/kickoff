@@ -1,7 +1,7 @@
 import "./OptionChoice.css";
 import type { ModelOption } from "@shared/ai/types";
 import { EFFORT_LABELS, PERMISSION_LABELS, PROVIDER_LABELS, type ProviderId } from "@shared/settings/types";
-import { effortsFor, groupModels, modelDisplayName, modelOptionLabel, permissionChoices } from "./models";
+import { effortsFor, groupModels, modelDisplayName, modelOptionLabel, permissionChoices } from "@shared/ai/models";
 
 /** モデルの選択肢（ファミリーごと・新しい順）。一覧にない値が選ばれていれば、その値も出す */
 export function ModelOptions({ models, value }: { models: ModelOption[]; value: string | null | undefined }) {

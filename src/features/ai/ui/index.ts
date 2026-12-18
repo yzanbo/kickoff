@@ -1,12 +1,13 @@
 // ai の画面の API（ほかの機能から読むもの）
 export { EFFORT_UNSET_LABEL, EffortOptions, ModelOptions, providerDefaultModelLabel } from "./options/AiOptions";
+export { AskPickFields } from "./askPick/AskPickFields";
+export { useAskPick } from "./askPick/useAskPick";
 export { GitHubStatusCard } from "./GitHubStatusCard";
 export { useChatOptions, type ChatOptionsState } from "./options/useChatOptions";
 export { useChatDefaults } from "./options/useChatDefaults";
 export { ChatOptionsBar } from "./options/ChatOptionsBar";
 export { fitChatOptions } from "./options/chatOptionsRules";
 export { ModelName } from "./options/ModelName";
-export { effectiveFastMode, effortsFor, fastSupportOf, groupModels, modelDisplayName, permissionChoices, type FastSupport } from "./options/models";
 export { ProviderIcon } from "./provider/ProviderIcon";
 export { RunSpecBadge, RunSpecEffort } from "./runSpec/RunSpecBadge";
 export { ProviderPicker } from "./provider/ProviderPicker";
@@ -18,3 +19,4 @@ export { accountLine, usageLevel } from "./usage/usage";
 export { UsageBar } from "./usage/UsageMeter";
 export { useConnectionRecheck } from "./settings/connectionRecheck";
 export { providersApi } from "./api/providers";
+export { askApi } from "./api/ask";

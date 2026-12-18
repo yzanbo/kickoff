@@ -8,7 +8,7 @@ import { createKeyedStore } from "@/foundation/ui/store/keyedStore";
 import { listWorkplaceFiles } from "@/foundation/ui/workplace/workplaceFiles";
 import { useKeyedStore } from "@/foundation/ui/store/useStore";
 import { composerKeys } from "@/features/composer/ui/keys";
-import { spliceText } from "@/features/composer/ui/spliceText";
+import { spliceText } from "@shared/composer/spliceText";
 import { findTrigger, matchCommands, matchFiles } from "./suggestMatch";
 import { ChatProviderContext, useFeatureBlock, providersApi } from "@/features/ai/ui";
 import type { ProviderId } from "@shared/settings/types";

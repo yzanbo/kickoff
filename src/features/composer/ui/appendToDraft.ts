@@ -8,7 +8,7 @@ import { showToast } from "@/foundation/ui/kit/toast";
 import { chatTargetName, knownChat, openChat, screenOfChat } from "@/features/chat/ui";
 import { appendDraft, chatComposerDraft, forgetChatDraft } from "./composerDraft";
 import { composerFieldOf, focusComposer, focusFieldAt } from "./composerFields";
-import { spliceText } from "./spliceText";
+import { spliceText } from "@shared/composer/spliceText";
 
 /**
  * そのチャットの下書きの後ろに足す（送るのは自分で）。このウィンドウにそのチャットの画面があれば、その入力欄にピントを移す（focus: false なら移さない）。

@@ -18,6 +18,7 @@ import { ProviderKeyVault, type ProviderAuth } from "./providers/keys";
 import { UsageMonitor, type UsageFetchers } from "./usage/monitor";
 import { realUsageFetchers } from "./providers/usageFetchers";
 import { providerRoutes } from "./routes/providers";
+import { askRoutes } from "./routes/ask";
 import { aiDefaultsRoutes } from "./routes/aiDefaults";
 import { createProjectAiDefaultsStore, type ProjectAiDefaultsStore } from "./db/projectAiDefaults";
 import { usageRoutes } from "./routes/usage";
@@ -58,7 +59,7 @@ export function createAi(k: Kernel, deps: { projects: ProjectsApi }, env: AiEnv)
     name: "ai",
     api: { providers, keys, usage, defaults, provideCommandsScope: (fn) => (commandsScope = fn) },
     aiTools: [usageToolGroup(usage)],
-    routes: [aiDefaultsRoutes({ defaults, projectParam: deps.projects.param }), usageRoutes({ usage }), { legacy: (app) => providerRoutes(app, { store: { settings: k.settings, projects: deps.projects.store }, providers, providerKeys: keys, bus: k.bus, loggedIn: (id) => void usage.refresh(id, true), commandsScope: (...args) => commandsScope(...args) }) }],
+    routes: [aiDefaultsRoutes({ defaults, projectParam: deps.projects.param }), usageRoutes({ usage }), askRoutes({ providers }), { legacy: (app) => providerRoutes(app, { store: { settings: k.settings, projects: deps.projects.store }, providers, providerKeys: keys, bus: k.bus, loggedIn: (id) => void usage.refresh(id, true), commandsScope: (...args) => commandsScope(...args) }) }],
     start: () => usage.start(),
     stop: () => usage.stop(),
   };

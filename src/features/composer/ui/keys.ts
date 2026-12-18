@@ -24,6 +24,12 @@ export const composerKeys = {
   acceptSuggestion: localKey({ id: "composer.acceptSuggestion", title: "候補を入れる", keys: ["Enter", "Tab"], where: "チャット欄の候補", required: true }),
   /** チャット欄で / と @ の候補を出しているとき（同じ所で打ち続けている間は出さない。パネルを閉じるキーには渡さない） */
   closeSuggestions: localKey({ id: "composer.closeSuggestions", title: "候補を閉じる", keys: "Escape", where: "チャット欄の候補", required: true }),
+  /** チャット欄で（選んでいればその範囲、なければ全体を、チャットの AI の軽いモデルで要約する。⌘⇧S は別の操作が使う） */
+  summarize: localKey({ id: "composer.summarize", title: "入力欄の文を要約する", keys: "alt+mod+code:KeyS", where: "チャット欄" }),
+  /** 要約の案の欄で（案の欄の文で、要約に出した所を置き換える） */
+  applySummary: localKey({ id: "composer.applySummary", title: "要約の案で置き換える", keys: "mod+Enter", where: "要約の案の欄", required: true }),
+  /** 要約の案の欄で（案を捨てる。パネルを閉じるキーには渡さない） */
+  dismissSummary: localKey({ id: "composer.dismissSummary", title: "要約の案をやめる", keys: "Escape", where: "要約の案の欄", required: true }),
   /** 書き直しの欄（送信待ちの指示・自分の発言・預かった指示）で。送信待ちの書き直しでは、保存していま送るキー（queue.saveEditAndSendNow）を先に見る */
   saveEdit: localKey({ id: "composer.saveEdit", title: "書き直しを保存", keys: ["Enter", "mod+Enter"], where: "書き直しの欄", required: true }),
   /** 書き直しの欄（送信待ちの指示・自分の発言・預かった指示）で（パネルを閉じるキーには渡さない） */
