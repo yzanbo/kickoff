@@ -1,10 +1,11 @@
-// 頼むボタンで頼むときに呼ぶ API の道（新しいチャット・直すボタンの fix-chat・実装後レビューの review-chat・ほかは PATCH してから送る）と、本文に載せるもの
+// 頼むボタンで頼むときに呼ぶ API の道（新しいチャット・直すボタンの fix-chat・実装後レビューの review-chat・ほかは PATCH してから送る）と、本文に載せるもの。
+// ［実装の作業場所をここにする］の確かめと PUT impl-workplace
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 import { makeChat } from "@shared/chat/testing";
 import { startButtonOf } from "@shared/tasks/startButtons";
 import { makeTaskDetail, makeTaskSummary } from "@shared/tasks/testing";
-import { fixInExistingChat, startInChat, startInNewChat, type FixChatEffects } from "./startTask";
+import { fixInExistingChat, setImplWorkplaceHere, startInChat, startInNewChat, type FixChatEffects } from "./startTask";
 
 /** fetch の呼び出しを「メソッド・URL・本文」で覚える（answer が返すものを返す） */
 function stubFetch(answer: (url: string) => Response) {
@@ -191,4 +192,31 @@ test("startInNewChat & startInChat: provider と options（モデル・推論の
       { url: "/api/chats/30/messages", body: { text: "続ける", options: opts, attachments: [], when: "later" } },
     ],
   );
+});
+
+test("setImplWorkplaceHere: 確かめてから PUT impl-workplace で記録を書き換えて画面に入れ、やめたら何も呼ばない", async () => {
+  const detail = makeTaskDetail(12, { impl_workplace: { kind: "worktree", worktree_path: "/repo-wt-a", branch: "feat/a", recorded: true } });
+  const calls = stubFetch(() => Response.json(detail));
+  const asked: { title: string; message?: string; confirmLabel?: string }[] = [];
+  const applied: number[] = [];
+  const fx = (answer: unknown) => ({
+    ask: async (o: { title: string; message?: string; confirmLabel?: string }) => {
+      asked.push({ title: o.title, message: o.message, confirmLabel: o.confirmLabel });
+      return answer;
+    },
+    applyDetail: (projectId: number, d: { task: { number: number } }) => applied.push(projectId * 100 + d.task.number),
+  });
+
+  assert.equal(await setImplWorkplaceHere(1, 12, { kind: "worktree", worktree_path: "/repo-wt-a" }, "a · feat/a", fx(null)), false);
+  assert.deepEqual(calls, []);
+  assert.deepEqual(applied, []);
+
+  assert.equal(await setImplWorkplaceHere(1, 12, { kind: "worktree", worktree_path: "/repo-wt-a" }, "a · feat/a", fx({ checked: [], selected: "" })), true);
+  assert.deepEqual(asked.at(-1), {
+    title: "実装の作業場所を書き換えますか？",
+    message: "実装の作業場所の記録を「a · feat/a」にします。実装後レビューは、この作業場所のチャットに頼めるようになります。",
+    confirmLabel: "書き換える",
+  });
+  assert.deepEqual(calls, [{ method: "PUT", url: "/api/projects/1/tasks/12/impl-workplace", body: { kind: "worktree", worktree_path: "/repo-wt-a" } }]);
+  assert.deepEqual(applied, [112]);
 });

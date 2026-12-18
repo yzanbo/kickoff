@@ -290,7 +290,7 @@ scripts/  docs/    道具と文書
 | ノートの置き場 / AI に見せないノート | `NoteArea`・`NOTE_AREAS`（`ai_hidden`） | 後者はデータのフォルダの中。AI に渡さない |
 | タスク | `TaskSummary`・表 `tasks`・`TASK_ROOT` | ノートの `タスク/` の番号付きのフォルダと DB の情報の組。番号が ID |
 | タスク候補 / そのフォルダ | `CandidateItem`・`CANDIDATE_FOLDER` / `heading` | タスク化する前の思いつき（1 つの .md）。置き場 `タスク/タスク候補/`。番号なし / 中の仕分け（コードは見出し） |
-| タスクの状態 / 大グループ | `TaskState`・`handMoveBlockReason` / `TaskPhase` | 16 個を流れの順に 5 つへ分ける: 仕様（仕様作成・仕様レビュー中・〜確認・〜修正中・〜修正済み）・実装（実装待ち・実装ステップ作成・実装中）・レビュー（実装後レビュー待ち・〜中・〜確認・〜修正ステップ作成・〜修正中・〜修正済み）・完了・取消。どこへでも移せる（人は AI の番へ入れない） |
+| タスクの状態 / 大グループ | `TaskState`・`handMoveBlockReason` / `TaskPhase` | 16 個を流れの順に 5 つへ分ける: 仕様（仕様作成・仕様レビュー中・〜確認・〜修正中・〜修正済み）・実装（実装待ち・実装ステップ作成・実装中）・レビュー（実装後レビュー待ち・〜中・〜確認・〜修正ステップ作成・〜修正中・〜修正済み）・完了・取消。どこへでも移せる |
 | 誰の番 / 次へ | `taskTurnOf`・`isAiTurnState` / `nextStateOf` | 色: 紫 = 仕様作成・黄 = 人・青 = AI（〜中・〜ステップ作成）・緑 = 完了・灰 = 取消 / AI が作業を終えたときの移り先 |
 | 移し方 / 入ったときに起きること | `TaskMoveVia`（PATCH の `via`）/ `enterState` | 人が移す道: メニュー（menu）・ドラッグ（drag）・知らせ（notice）・元に戻す（undo）・頼むボタン（start）。前の 2 つでは青へ入れない / 状態ごとに 1 つ（どの移し方でも同じ）。移しても消さない |
 | タスク化 | `create_task` | タスクを作る（候補から・AI に頼んで。仕様作成に） |
@@ -303,7 +303,7 @@ scripts/  docs/    道具と文書
 | チップ / 問いと選択肢 / 答え | `needs_human` / `question`・`FindingOption`（「直さない」の理由は `skip_reason`）/ `FindingAnswer` | AI に任せてよい・人の判断が要る / 人の判断が要る指摘に AI が添える（「直さない」はいつも最後）/ 選択肢・そのほか・直さない（すぐ見送り） |
 | ☑（直す指摘）/ 直す範囲 | `selected_for_fix` / `fixScopeOf` | 未対応だけに付く。直すのは ☑ だけ / 大グループが仕様なら仕様側、ほかは両方の側（［すべてチェック］・自動の ☑・直すボタン） |
 | 修正の記録 / 「指摘なし」のバッジ | 表 `task_fix_records` / `noFindingsLabelOf` | 修正の状態へ入ると側ごとに作るか続け、進みの分母と分子を数える / 確認の状態で直す範囲の未対応が 0 件 |
-| 実装した作業場所 / レビュー先 | `impl_workplace_kind`・`ImplWorkplaceResolution` / `reviewChatCandidatesOf` | 実装した本体かワークツリー（レビューはここで始める）/ レビューを頼むチャット（実装した作業場所だけ） |
+| 実装した作業場所 / レビュー先 | `impl_workplace_kind`・`ImplWorkplaceResolution` / `reviewChatCandidatesOf`・`setImplWorkplaceHere` | 実装した本体かワークツリー / 頼むチャット（実装した作業場所だけ。違えば［実装の作業場所をここにする］） |
 | タスクの GitHub 紐づけ | `TaskGitHubLink`・表 `task_github_links` | タスクに関連する複数の PR・Issue（ホスト・リポジトリ・種類・番号で重複防止） |
 | 紐づけの状態 / 最後に確認した状態 | `TaskGitHubLinkState`・`GitHubItemSummary` / `TASK_GITHUB_STALE` | GitHub に聞いた題名・状態・ブランチ（メモリだけ）/ いま聞けないときに出す前の答え |
 | 進みのバー | `StepProgressBar` | 実装中・レビュー中（観点）・実装後レビュー修正中だけ |

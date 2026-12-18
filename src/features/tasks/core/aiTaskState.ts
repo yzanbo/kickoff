@@ -1,11 +1,11 @@
 // タスクの AI ツールによる状態変更（edit_task の kind: state）。どの状態へも聞かずに移せる（flow.ts）。レビュー中から移すときは、確認へなら回を終え、
 // ほかへなら中断して入る前の状態へ戻してから移す（stateEdits.ts）。レビュー中へ移したときは、AI が実際にレビューを始めるので回を始める。
-// 同じプロジェクトのチャットからの実装開始とレビューの回だけ作業場所を記録する
+// 作業場所を記録するのは同じプロジェクトのチャットからだけで、実装・直しの状態へ入るとき（aiImplWorkplaceOf）とレビューの回
 import { TASK_STATE_LABELS, type TaskState } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import { reviewingSideOf, reviewTitle } from "@shared/tasks/reviews";
-import { workplaceOfChat } from "@shared/tasks/workplace";
+import { aiImplWorkplaceOf, IMPL_WORK_STATES, workplaceOfChat, type TaskWorkplace } from "@shared/tasks/workplace";
 import { need, type TaskToolDeps } from "./aiTaskBase";
 import { beganText, chatReviewWorkplace } from "./aiTaskReviews";
 import type { TaskRow } from "./db/tasks";
@@ -28,6 +28,16 @@ const AFTER_MOVE: Partial<Record<TaskState, string>> = {
   spec_writing: "ステップ・チェック・直す指摘の ☑ はそのままです。ステップを直したら、実装待ちにする確かめ（propose_task の confirm_steps）を出してください。",
 };
 
+/**
+ * AI が to へ移すときに記録する実装の作業場所（記録しなければ undefined。決まりは aiImplWorkplaceOf）。いまの記録を確かめるのは、記録があって
+ * 実装・直しの状態へ入るときだけ（ワークツリーの一覧を読むので、要らないときは読まない）
+ */
+async function implWorkplaceOnMove(d: TaskToolDeps, project: Project, row: TaskRow, self: Chat, to: TaskState): Promise<TaskWorkplace | undefined> {
+  const chat = self.project_id === project.id ? workplaceOfChat(self) : null;
+  const recorded = chat !== null && row.impl_workplace_kind !== null && IMPL_WORK_STATES.includes(to) ? await d.implWorkplace(project, row) : null;
+  return aiImplWorkplaceOf({ from: row.state, to }, chat, recorded) ?? undefined;
+}
+
 /** edit_task の state 更新を処理する（共通チャットなど別プロジェクトからの更新では作業場所を記録しない。reason は取消にするときの理由で、省ける） */
 export async function runTaskStateTool(
   d: TaskToolDeps,
@@ -49,7 +59,7 @@ export async function runTaskStateTool(
   // 回が始まる前に確認へ移すのは、承認を聞く前に断る（setState も同じ決まりで断る）
   if (leave?.kind === "not_started") throw new Error(AI_REVIEW_NOT_STARTED);
   await approve(`状態を${TASK_STATE_LABELS[to]}にする`);
-  const implWorkplace = self.project_id === project.id && to === "implementing" ? workplaceOfChat(self) : undefined;
+  const implWorkplace = await implWorkplaceOnMove(d, project, row, self, to);
   await d.edits.setState(project, row.number, to, "ai", { implWorkplace, ...(to === "cancelled" ? { reason } : {}) });
   const interrupted = back === null || back === to ? "（レビューを中断しました）" : `（レビューを中断して${TASK_STATE_LABELS[back]}に戻してから移しました）`;
   const left = leave === null ? "" : finishing && leave.kind === "finish" ? `（${reviewTitle(finishing.side, finishing.review_number)}を終えました）` : interrupted;

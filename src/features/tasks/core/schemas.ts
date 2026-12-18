@@ -16,7 +16,8 @@ const name = z.string().max(TASK_NAME_MAX);
 const text = z.string().max(TASK_TEXT_MAX);
 const reason = z.string().max(TASK_TEXT_MAX);
 
-const workplaceSchema = z
+/** 実装の作業場所（ワークツリーならそのフォルダ、本体なら null） */
+export const implWorkplaceSchema = z
   .object({ kind: z.enum(TASK_WORKPLACE_KINDS), worktree_path: folderPath.nullable() })
   .refine((w) => (w.kind === "worktree") === (w.worktree_path !== null), "作業場所の指定が正しくありません");
 
@@ -27,7 +28,7 @@ export const taskPatchSchema = z.object({
   cancel_reason: reason.optional(),
   name: name.optional(),
   archive_chats: z.boolean().optional(),
-  impl_workplace: workplaceSchema.optional(),
+  impl_workplace: implWorkplaceSchema.optional(),
 });
 export const newFindingSchema = z.object({
   title: z.string().min(1).max(TASK_NAME_MAX),

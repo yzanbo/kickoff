@@ -1,5 +1,6 @@
-// タスクの「実装した作業場所」の解決と照合（記録済みの検証・未記録の過去タスクの補完・レビュー先との一致判定）。
+// タスクの「実装した作業場所」の解決と照合（記録済みの検証・未記録の過去タスクの補完・レビュー先との一致判定）と、AI が状態を移したときの記録の決まり。
 // UI・コアの両方で同じ判定を使う（画面専用の直結ワークツリー推定 taskWorktreeOf とは別に、アーカイブ済み直結チャットや片付け印まで厳密に扱う）
+import type { TaskState } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import { isUsableWorktree, type GitWorktree } from "@shared/foundation/workplace";
 
@@ -114,4 +115,24 @@ export function matchesImplWorkplace(chat: Pick<Chat, "worktree_path">, impl: Im
   if (impl.kind === "main") return chat.worktree_path === null;
   if (impl.kind === "worktree") return chat.worktree_path === impl.worktree_path;
   return false;
+}
+
+/** 実装の作業場所を、頼んだ・移したチャットの作業場所で記録する状態（実装・直しのステップ作成と作業中） */
+export const IMPL_WORK_STATES: readonly TaskState[] = ["impl_step_writing", "implementing", "impl_review_fix_step_writing", "impl_review_fixing"];
+
+/** ステップ作成を通って入る作業中の状態と、その前のステップ作成 */
+const STEP_WRITING_BEFORE: Partial<Record<TaskState, TaskState>> = { implementing: "impl_step_writing", impl_review_fixing: "impl_review_fix_step_writing" };
+
+/**
+ * AI が状態を移したときに記録する実装の作業場所（記録しなければ null）。chat は AI のチャットの作業場所（ほかのプロジェクトのチャットなら null で、
+ * そのタスクの作業場所ではないので記録しない）、recorded はいまの記録を確かめた結果（記録がなければ null。過去のタスクの補完は使わない）。
+ * ステップ作成を通って作業中へ入ったとき（実装ステップ作成 → 実装中・実装後レビュー修正ステップ作成 → 実装後レビュー修正中）は、そのチャットで
+ * 実装・直しをするので上書きする。ほかの状態から直接入ったとき（「実装中に戻して」など）は記録を残す（状態を移しても何も消さない決まりに合わせる。
+ * 本体で相談していたチャットに頼んだだけで記録が本体に変わると、実装したワークツリーのチャットに実装後レビューを頼めなくなるため）。
+ * 記録がない・確かめられない（記録したワークツリーを消したなど）ときは、記録がないのと同じに扱い、AI のチャットの作業場所を記録する
+ */
+export function aiImplWorkplaceOf(move: { from: TaskState; to: TaskState }, chat: TaskWorkplace | null, recorded: ImplWorkplaceResolution | null): TaskWorkplace | null {
+  if (chat === null || move.from === move.to || !IMPL_WORK_STATES.includes(move.to)) return null;
+  if (STEP_WRITING_BEFORE[move.to] === move.from) return chat;
+  return recorded === null || recorded.kind === "unavailable" ? chat : null;
 }

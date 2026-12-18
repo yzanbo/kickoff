@@ -114,6 +114,7 @@ export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names
     setState: states.setState,
     checkMove: states.checkMove,
     recordImplWorkplace: states.recordImplWorkplace,
+    setImplWorkplace: states.setImplWorkplace,
     startMove: states.startMove,
     finishStartMove: states.finishStartMove,
     rollbackStartMove: states.rollbackStartMove,

@@ -6,8 +6,8 @@ import type { TaskPromptKind } from "@shared/tasks/prompts";
 import { isFixButton, recordsImplWorkplace, type StartButton } from "@shared/tasks/startButtons";
 import type { ProviderId } from "@shared/settings/types";
 import type { FixTaskChatResult, ReviewTaskChatResult, TaskChatOptionsPatch, TaskDetail, TaskPatch, TaskSummary } from "@shared/tasks/types";
-import { workplaceOfChat } from "@shared/tasks/workplace";
-import { reportFailure } from "@/foundation/ui/kit/ask";
+import { workplaceOfChat, type TaskWorkplace } from "@shared/tasks/workplace";
+import { confirm, reportFailure, type ConfirmOptions } from "@/foundation/ui/kit/ask";
 import { showToast } from "@/foundation/ui/kit/toast";
 import { worktreesStore } from "@/foundation/ui/workplace/worktreesStore";
 import { addChat, chatTargetName, chatsApi, checkBusyWorkplace, openChat, turnsApi } from "@/features/chat/ui";
@@ -210,5 +210,31 @@ export async function startInChat(
   const sent = await turnsApi.sendMessage(targetChat.id, { text, options: opts.options ?? {}, attachments: [], when: "later" });
   fx.showChat(targetChat);
   if ("result" in sent && sent.result === "queued") fx.notifyQueued(targetChat);
+  return true;
+}
+
+/** 実装の作業場所の記録を書き換える（状態を問わず。確かめは呼ぶ側。応答の 1 件を入れる） */
+export async function setImplWorkplace(projectId: number, number: number, workplace: TaskWorkplace, applyDetail: StartChatEffects["applyDetail"] = putTaskDetail): Promise<void> {
+  applyDetail(projectId, await tasksApi("PUT /api/projects/:projectId/tasks/:number/impl-workplace", { params: { projectId, number }, body: workplace }));
+}
+
+/**
+ * ［実装の作業場所をここにする］: 確かめてから、実装の作業場所の記録を workplace（label はその名前）にする（記録と実際の作業場所がずれたのを人が直す）。
+ * 書き換えたかを返す（やめたら false。失敗は投げる）
+ */
+export async function setImplWorkplaceHere(
+  projectId: number,
+  number: number,
+  workplace: TaskWorkplace,
+  label: string,
+  fx: { ask?: (options: ConfirmOptions) => Promise<unknown>; applyDetail?: StartChatEffects["applyDetail"] } = {},
+): Promise<boolean> {
+  const ok = await (fx.ask ?? confirm)({
+    title: "実装の作業場所を書き換えますか？",
+    message: `実装の作業場所の記録を「${label}」にします。実装後レビューは、この作業場所のチャットに頼めるようになります。`,
+    confirmLabel: "書き換える",
+  });
+  if (!ok) return false;
+  await setImplWorkplace(projectId, number, workplace, fx.applyDetail);
   return true;
 }

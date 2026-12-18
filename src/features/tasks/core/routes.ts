@@ -22,6 +22,7 @@ import {
   findingPatchSchema,
   findingSelectionSchema,
   fixTaskChatSchema,
+  implWorkplaceSchema,
   linkChatSchema,
   newCandidateFolderSchema,
   newCandidateSchema,
@@ -236,6 +237,13 @@ export function taskRoutes(d: {
     "POST /api/projects/:projectId/tasks/:number/new-chat": { body: newTaskChatSchema, run: ({ projectId, number, body }) => start.newChat(projectId, number, body) },
     "POST /api/projects/:projectId/tasks/:number/fix-chat": { body: fixTaskChatSchema, run: ({ projectId, number, body }) => start.fixInChat(projectId, number, body) },
     "POST /api/projects/:projectId/tasks/:number/review-chat": { body: reviewTaskChatSchema, run: ({ projectId, number, body }) => start.reviewInChat(projectId, number, body) },
+    "PUT /api/projects/:projectId/tasks/:number/impl-workplace": {
+      body: implWorkplaceSchema,
+      run: async ({ projectId, number, body }) => {
+        await edits.setImplWorkplace(projectId, number, body);
+        return s.detail(projectId, number);
+      },
+    },
     "POST /api/projects/:projectId/tasks/:number/branch-name": { body: taskBranchNameSchema, run: ({ projectId, number, body }) => start.branchName(projectId, number, body) },
     "GET /api/projects/:projectId/task-branch-settings": { run: ({ projectId }) => start.branchSettings(projectId) },
     "PUT /api/projects/:projectId/task-branch-settings": { body: taskBranchSettingsSchema, run: ({ projectId, body }) => start.setBranchSettings(projectId, body) },

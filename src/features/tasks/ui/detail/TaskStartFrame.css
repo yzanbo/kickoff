@@ -99,6 +99,12 @@
     margin-left: 22px;
   }
 
+  /* 行に添える小さなボタン（［実装の作業場所をここにする］。知らせと同じだけ下げ、幅は文字の分だけ） */
+  .task-start-row-action {
+    align-self: flex-start;
+    margin-left: 22px;
+  }
+
   /* 作業場所の知らせ（実装した作業場所を確認できない・確認している・レビュー時と違う） */
   .task-start-notice {
     padding: 6px 8px;

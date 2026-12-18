@@ -5,6 +5,7 @@ import { taskNumberLabel } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import { taskNameOf } from "@shared/tasks/names";
+import type { ImplWorkplaceResolution } from "@shared/tasks/workplace";
 import type { AiTurn } from "@/foundation/core/aiTools/tool";
 import { approveAiWrite, isOtherProjectWrite, projectForTool, toolChat, type ChatStoreDeps } from "@/features/chat/core/index";
 import type { TaskAiViews } from "./aiView";
@@ -30,6 +31,8 @@ export interface TaskToolDeps {
   github: Pick<TaskGitHubStatesApi, "read" | "resolveNumber">;
   /** 人の番へ移したことを覚える（作業の終わりの通知に添える） */
   turnNotes: Pick<TurnNotes, "moved">;
+  /** 実装した作業場所（いまのワークツリーの一覧で確かめ直す。workplace.resolve の fresh。AI が実装・直しの状態へ入るときに記録を確かめる） */
+  implWorkplace(project: Project, task: TaskRow): Promise<ImplWorkplaceResolution>;
 }
 
 /** 呼んだチャットと、指したプロジェクト（省けば自分のプロジェクト。ほかを指せるのは共通のチャットだけ。タスクの置き場が AI に見せないノートなら断る） */

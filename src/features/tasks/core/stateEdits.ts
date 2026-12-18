@@ -9,10 +9,11 @@ import { TASK_PROMPT_KIND_LABELS, type TaskPromptKind } from "@shared/tasks/prom
 import { reviewFallbackBackOf, reviewingSideOf } from "@shared/tasks/reviews";
 import { isFixButton, startButtonOf } from "@shared/tasks/startButtons";
 import type { Actor, TaskMoveVia } from "@shared/tasks/types";
-import { implWorkplacePatch, type TaskWorkplace, type TaskWorkplaceKind } from "@shared/tasks/workplace";
+import { IMPL_WORK_STATES, implWorkplacePatch, type TaskWorkplace, type TaskWorkplaceKind } from "@shared/tasks/workplace";
 import type { Clock } from "@/foundation/core/clock";
 import { tx } from "@/foundation/core/db/tx";
 import { Conflict, Invalid } from "@/foundation/core/errors";
+import { requireWorktree } from "@/foundation/core/workplace/worktrees";
 import type { TaskRow } from "./db/tasks";
 import { AI_REVIEW_NOT_STARTED, reviewBackOf, reviewLeaveOf, type ReviewLeave } from "./reviewRoundModel";
 import type { TaskService } from "./service";
@@ -35,9 +36,6 @@ export interface StartMoveUndo {
   prevImplWorkplace: { kind: TaskWorkplaceKind | null; worktree_path: string | null };
   eventIds: number[];
 }
-
-/** 実装の作業場所を、頼んだチャットの作業場所で上書きする状態（実装・直しのステップ作成と作業中） */
-const IMPL_WORK_STATES: readonly TaskState[] = ["impl_step_writing", "implementing", "impl_review_fix_step_writing", "impl_review_fixing"];
 
 /** そのボタンで頼めないときの文（画面の古い状態で押した・ほかで状態が変わった） */
 export const cannotAskWith = (state: TaskState, kind: TaskPromptKind): string => `${TASK_STATE_LABELS[state]}のタスクには「${TASK_PROMPT_KIND_LABELS[kind]}」で頼めません`;
@@ -139,6 +137,21 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">) {
   }
 
   /**
+   * 人が実装の作業場所の記録を書き換える（実装後レビューの頼む先の［実装の作業場所をここにする］と、記録を確かめられないときに新しいチャットで選んだ作業場所）。
+   * 記録と実際の作業場所がずれたのを人が直すので、状態を問わず書き換える（頼むボタンの recordImplWorkplace は実装・直しの状態だけ）。
+   * ワークツリーは、このプロジェクトのいまあって使えるものだけ（ほかは 400、フォルダがなければ 404。requireWorktree）。本体のパスは本体として記録する
+   */
+  async function setImplWorkplace(project: Project, number: number, workplace: TaskWorkplace): Promise<void> {
+    s.require(project, number);
+    const found = workplace.kind === "worktree" ? await requireWorktree(project.repo_path, workplace.worktree_path ?? undefined) : null;
+    const patch = implWorkplacePatch(found && !found.main ? { kind: "worktree", worktree_path: found.path } : { kind: "main", worktree_path: null });
+    // ワークツリーの一覧を読んでいる間に変わっていることがあるので、読み直してから比べる
+    const t = s.require(project, number);
+    if (t.impl_workplace_kind === patch.impl_workplace_kind && t.impl_worktree_path === patch.impl_worktree_path) return;
+    await s.afterTaskChange(project, s.tasks.update(t.id, patch));
+  }
+
+  /**
    * 頼むボタン（移す先のあるもの）で、チャットを始める前に状態を移す（DB だけを原子的に書き、チャットを始められたら finishStartMove で控えと知らせを出し、
    * 始められなければ rollbackStartMove で戻す）。いまの状態にそのボタンがなければ断る。直すボタンは、直す範囲の ☑ が 0 件なら移さずに断る
    * （直すのは ☑ の付いた指摘だけ。チャットで頼まれたときの自動の ☑ は、入るときの決まりのまま）。入ったときに起きることは setState と同じ
@@ -187,5 +200,5 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">) {
     await s.afterTaskChange(project, row, { chats: true });
   }
 
-  return { setState, checkMove, recordImplWorkplace, startMove, finishStartMove, rollbackStartMove };
+  return { setState, checkMove, recordImplWorkplace, setImplWorkplace, startMove, finishStartMove, rollbackStartMove };
 }

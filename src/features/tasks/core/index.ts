@@ -225,7 +225,20 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
       provideGitHub: (source) => githubStates.provide(source),
     },
     routes: [taskRoutes({ projectParam: deps.projects.param, service, structure, edits, proposals, chats, start, imports, githubStates })],
-    aiTools: [taskToolGroup({ store, service, structure, edits, proposals, chats, views, github: githubStates, turnNotes })],
+    aiTools: [
+      taskToolGroup({
+        store,
+        service,
+        structure,
+        edits,
+        proposals,
+        chats,
+        views,
+        github: githubStates,
+        turnNotes,
+        implWorkplace: (project, task) => workplace.resolve(project, task, { fresh: true }),
+      }),
+    ],
     // 前の呼び名の置き場（タスク/受け箱/）は、タスクの画面を開く前でもノートの一覧で新しい名前に見えるよう、起動したら引き継ぐ（読み直しも同じ引き継ぎを待つ）
     start: () => {
       for (const project of deps.projects.store.list()) void service.carryOver(project);

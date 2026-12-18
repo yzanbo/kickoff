@@ -55,8 +55,9 @@ function TaskStartButton({
       <button ref={anchor} type="button" className="btn btn-primary" data-size="sm" aria-haspopup="dialog" aria-expanded={pop.open} onClick={pop.toggle}>
         {button.label}
       </button>
+      {/* 始めている間と、［実装の作業場所をここにする］の確かめのダイアログを出している間は閉じない（ダイアログを押すのも外を押したことになるため） */}
       {pop.open && (
-        <Popover anchor={anchor} align="end" label={button.title} title={button.title} className="task-start-pop" dismissable={!s.starting} onClose={close}>
+        <Popover anchor={anchor} align="end" label={button.title} title={button.title} className="task-start-pop" dismissable={!s.working} onClose={close}>
           <TaskStartForm s={s} onStarted={close} />
         </Popover>
       )}

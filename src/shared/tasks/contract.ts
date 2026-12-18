@@ -34,6 +34,7 @@ import type {
   TaskProposal,
   TaskSearchResult,
 } from "./types";
+import type { TaskWorkplace } from "./workplace";
 
 /**
  * 確かめを押すときの中身（cancel_reason は取消の理由で、省けば確かめの下書き。タスクの取消は空でもよく、タスク候補の取消は要る。
@@ -113,6 +114,12 @@ export const taskContract = {
   "POST /api/projects/:projectId/tasks/:number/fix-chat": route<FixTaskChatBody, FixTaskChatResult>(),
   /** いまあるチャットへ実装後レビューを頼む（照らし合わせてから実装後レビュー中へ移し、ゲートを付けて送る。送れなければ戻す。回は送るときに始まる） */
   "POST /api/projects/:projectId/tasks/:number/review-chat": route<ReviewTaskChatBody, ReviewTaskChatResult>(),
+  /**
+   * 人が実装の作業場所の記録を書き換える（実装後レビューの頼む先の［実装の作業場所をここにする］と、記録を確かめられないときに新しいチャットで選んだ作業場所。
+   * 状態を問わず書き換える。ワークツリーは、このプロジェクトのいまあって使えるものだけ（ほかは 400、フォルダがなければ 404）。本体のパスは本体として記録する。
+   * 変わったら知らせ tasks を出す）
+   */
+  "PUT /api/projects/:projectId/tasks/:number/impl-workplace": route<TaskWorkplace, TaskDetail>(),
   /**
    * 新しいワークツリーのブランチの名前の案を AI に 1 回だけ聞く（「タスクを実行する」の［AI に考えてもらう］／［この設定で提案］）。
    * 聞けない AI・答えから名前を作れない・聞けなかったら 400。ないタスクは 404
