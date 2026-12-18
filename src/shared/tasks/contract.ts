@@ -5,17 +5,13 @@ import type { TaskBranchSettings } from "./branches";
 import type { TaskCleanupBody } from "./cleanup";
 import type { NewGitHubLinkBody, TaskGitHubStates } from "./githubLinks";
 import type { TaskPrompt, TaskPromptBody } from "./prompts";
+import type { CandidateFolderRef, CandidateFolderRenameBody, CandidatePatch, NewCandidateBody, NewCandidateFolderBody } from "./candidateBodies";
 import type { FindingPatch, FindingSelectionBody, NewFindingBody, NewViewpointBody, ViewpointPatch } from "./reviews";
 import type {
-  CandidateFolderRef,
-  CandidateFolderRenameBody,
   CandidateItem,
-  CandidatePatch,
   FixTaskChatBody,
   FixTaskChatResult,
   LinkChatBody,
-  NewCandidateBody,
-  NewCandidateFolderBody,
   NewRefBody,
   NewStepBody,
   NewTaskBody,

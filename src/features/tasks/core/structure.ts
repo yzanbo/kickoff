@@ -3,7 +3,8 @@
 import { taskNumberLabel } from "@shared/chat/chatTask";
 import { isCommonProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
-import type { Actor, CandidateEvent, CandidateItem, NewCandidateBody, NewTaskBody } from "@shared/tasks/types";
+import type { NewCandidateBody } from "@shared/tasks/candidateBodies";
+import type { Actor, CandidateEvent, CandidateItem, NewTaskBody } from "@shared/tasks/types";
 import { TASK_ROOT, candidateNotePath, candidateRelOf, parseTaskFolder, safeTaskName, taskFolderItself, taskFolderName, taskFolderPath, taskNameOf } from "@shared/tasks/names";
 import { isUnder, joinPath } from "@shared/foundation/path";
 import { Conflict, Invalid } from "@/foundation/core/errors";
