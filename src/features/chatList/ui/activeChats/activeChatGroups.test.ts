@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { makeChat, makeChatTask } from "@shared/chat/testing";
 import { makeProject } from "@shared/projects/testing";
 import { approvalIndex } from "@shared/chat/stateCounts";
-import { ACTIVE_STATES, activeChatGroups, type ActiveChatsInput, type ActiveDraft } from "./activeChatGroups";
+import { ACTIVE_STATES, activeChatGroups, activeChatsEmptyText, type ActiveChatsInput, type ActiveDraft } from "./activeChatGroups";
 
 const alpha = makeProject(1, { name: "alpha" });
 const beta = makeProject(2, { name: "beta" });
@@ -98,6 +98,10 @@ test("activeChatGroups: プロジェクト別なら、下書きはいちばん�
 test("activeChatGroups: プロジェクト別でも、1 つのプロジェクトに絞ったらまとめない", () => {
   const r = activeChatGroups({ ...base, project: 1, grouping: "project" });
   assert.equal(r.grouping, "none");
+  assert.equal(r.multiProject, false);
+  assert.equal(activeChatGroups(base).multiProject, true);
+  // 「すべて」でも、出しているプロジェクトが 1 つだけなら見出しの組の下の一覧と同じく 1 つのプロジェクトとして扱う
+  assert.equal(activeChatGroups({ ...base, projects: [alpha], grouping: "project" }).grouping, "none");
   assert.deepEqual(sectionIds(r), [["all", [1, 2]]]);
 });
 
@@ -115,4 +119,14 @@ test("activeChatGroups: 既読にするボタンは未読のピルだけを選�
   assert.equal(activeChatGroups({ ...base, shownStates: new Set(["unread"] as const) }).unreadOnly, true);
   assert.equal(activeChatGroups({ ...base, shownStates: new Set(["draft", "unread"] as const) }).unreadOnly, false);
   assert.equal(activeChatGroups(base).unreadOnly, false);
+});
+
+test("activeChatsEmptyText: 空の理由に近い文（打った言葉 → 状態を絞った → プロジェクトを選んだ → タグで絞った）", () => {
+  const empty = { query: "", allStatesShown: true, total: 0, selected: "all" as const, tagFiltered: false };
+  assert.equal(activeChatsEmptyText({ ...empty, query: " x " }), "見つかりません");
+  assert.equal(activeChatsEmptyText({ ...empty, allStatesShown: false }), "選んだ状態のチャットはありません（上の行で状態を足せます）");
+  // 状態を絞っていても、ほかのプロジェクトにはある（total > 0）なら、プロジェクトの文
+  assert.equal(activeChatsEmptyText({ ...empty, allStatesShown: false, total: 2, selected: 1 }), "このプロジェクトに作業中・待ちのチャットはありません");
+  assert.equal(activeChatsEmptyText({ ...empty, tagFiltered: true }), "タグで絞り込んだプロジェクトに、作業中・待ちのチャットはありません");
+  assert.equal(activeChatsEmptyText(empty), "作業中・待ちのチャットはありません");
 });

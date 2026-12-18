@@ -9,7 +9,7 @@ import { ACTIVE_URGENCY } from "@shared/chatList/urgency";
 import { inStateOrder } from "@shared/chat/stateOrder";
 import { draftTitleOf, type NewChatDraft } from "@/features/composer/ui";
 import type { ChatBucket } from "@/features/chatList/ui/buckets";
-import { activeChatsView, effectiveGrouping, onlyUnread, type ActiveChatState } from "./activeChatsView";
+import { activeChatsView, onlyUnread, type ActiveChatState } from "./activeChatsView";
 import type { ProjectFilterOption, ProjectFilterValue } from "./PaletteProjectFilter";
 
 /** ⌘⇧A で並べる状態（全体の並び: 下書き → 作業中 → 回答待ち → 未読 → 失敗） */
@@ -34,7 +34,7 @@ export interface ActiveChatsInput<D extends ActiveDraft> {
   project: ProjectFilterValue;
   shownStates: ReadonlySet<ActiveState>;
   pending: ApprovalIndex;
-  /** まとめ方（プロジェクト別でも、1 つのプロジェクトに絞っているときはまとめない） */
+  /** 覚えているまとめ方（プロジェクト別でも、1 つのプロジェクトだけを出しているときはまとめない = activeChatsView） */
   grouping: ActiveChatsGrouping;
 }
 
@@ -51,8 +51,10 @@ export interface ActiveChatGroups<D extends ActiveDraft> {
   selected: ProjectFilterValue;
   /** 状態ごとの数（文字・プロジェクトの絞り込みを通ったもの。隠している状態も数える） */
   stateCounts: Record<ActiveState, number>;
-  /** 実際に並べるまとめ方（1 つのプロジェクトに絞っているときはプロジェクト別をまとめないに） */
+  /** 実際に並べるまとめ方（1 つのプロジェクトだけを出しているときはプロジェクト別をまとめないに） */
   grouping: ActiveChatsGrouping;
+  /** いくつかのプロジェクトを出しているか（activeChatsView。プロジェクト別を押せるか・行にプロジェクト名を出すか） */
+  multiProject: boolean;
   /** 未読のピルだけを選んでいるか（下に「N 件を既読にする」を出す。下書きも選んでいれば偽） */
   unreadOnly: boolean;
 }
@@ -86,14 +88,23 @@ export function activeChatGroups<D extends ActiveDraft>({ chats, drafts, query, 
     .filter((p) => (counts.get(p.id) ?? 0) > 0 || p.id === selected)
     .map((p) => ({ id: p.id, name: p.name, count: counts.get(p.id) ?? 0, archived: Boolean(p.archived_at) }));
   const inProject = (projectId: number) => selected === "all" || projectId === selected;
-  const shown = effectiveGrouping(grouping, selected !== "all");
   const chatStates = new Set(ACTIVE_URGENCY.filter((s): s is ActiveChatState => shownStates.has(s)));
-  const view = activeChatsView({ chats: matched.filter((c) => inProject(c.project_id)), projects, states: chatStates, grouping: shown, pending });
+  // プロジェクトを選んでいるときは、そのプロジェクトだけを出しているものとして渡す（プロジェクト別を押せなくし、行にプロジェクト名を出さない）
+  const view = activeChatsView({ chats: matched.filter((c) => inProject(c.project_id)), projects: projects.filter((p) => inProject(p.id)), states: chatStates, grouping, pending });
   const stateCounts: Record<ActiveState, number> = { draft: allDrafts.filter((d) => inProject(d.projectId)).length, ...view.counts };
   const shownDrafts = baseDrafts.filter((d) => inProject(d.projectId));
   const items: ActiveItem<D>[] = [
     ...shownDrafts.map((draft): ActiveItem<D> => ({ kind: "draft", key: `draft:${draft.panel}:${draft.key}`, draft })),
     ...view.sections.flatMap((s) => s.chats.map((chat): ActiveItem<D> => ({ kind: "chat", key: `chat:${chat.id}`, chat }))),
   ];
-  return { drafts: shownDrafts, sections: view.sections, items, total: baseChats.length + baseDrafts.length, options, selected, stateCounts, grouping: shown, unreadOnly: onlyUnread(shownStates) };
+  return { drafts: shownDrafts, sections: view.sections, items, total: baseChats.length + baseDrafts.length, options, selected, stateCounts, grouping: view.grouping, multiProject: view.multiProject, unreadOnly: onlyUnread(shownStates) };
+}
+
+/** 一覧に何もないときの文（打った言葉 → 状態を絞った → プロジェクトを選んだ → タグで絞った の順に、空の理由に近いものを出す） */
+export function activeChatsEmptyText({ query, allStatesShown, total, selected, tagFiltered }: { query: string; allStatesShown: boolean; total: number; selected: ProjectFilterValue; tagFiltered: boolean }): string {
+  if (query.trim()) return "見つかりません";
+  if (!allStatesShown && total === 0) return "選んだ状態のチャットはありません（上の行で状態を足せます）";
+  if (selected !== "all") return "このプロジェクトに作業中・待ちのチャットはありません";
+  if (tagFiltered) return "タグで絞り込んだプロジェクトに、作業中・待ちのチャットはありません";
+  return "作業中・待ちのチャットはありません";
 }

@@ -13,7 +13,7 @@ import { paletteSettings } from "@/features/palette/ui";
 import { useActiveChatsGrouping } from "@/features/chatList/ui/ActiveChatsGroupingControls";
 import { cycleProjectFilter, PaletteProjectFilter, type ProjectFilterValue } from "./PaletteProjectFilter";
 import { ACTIVE_LOOKS, PaletteStateFilter } from "./PaletteStateFilter";
-import { ACTIVE_STATES, activeChatGroups, type ActiveDraft, type ActiveItem, type ActiveState } from "./activeChatGroups";
+import { ACTIVE_STATES, activeChatGroups, activeChatsEmptyText, type ActiveDraft, type ActiveItem, type ActiveState } from "./activeChatGroups";
 import { ActiveChatsList } from "./ActiveChatsList";
 import { ActiveChatsGroupingSwitch } from "./ActiveChatsGroupingSwitch";
 import { useActiveChatsList } from "./useActiveChatsList";
@@ -97,13 +97,13 @@ export function ActiveChatsPalette<D extends ActiveDraft>({
   // チャットの行の ↑↓ の位置（下書きの後ろ）
   const indexOf = new Map(items.flatMap((item, i) => (item.kind === "chat" ? [[item.chat.id, i] as const] : [])));
   const current = items[nav.index];
-  const empty = query.trim() ? "見つかりません" : shownStates.size < ACTIVE_STATES.length && total === 0 ? "選んだ状態のチャットはありません（上の行で状態を足せます）" : selected !== "all" ? "このプロジェクトに作業中・待ちのチャットはありません" : tagFilter.active ? "タグで絞り込んだプロジェクトに、作業中・待ちのチャットはありません" : "作業中・待ちのチャットはありません";
+  const empty = activeChatsEmptyText({ query, allStatesShown: shownStates.size === ACTIVE_STATES.length, total, selected, tagFiltered: tagFilter.active });
 
   return (
     <ActiveChatsList
       list={list}
       sections={view.sections}
-      look={{ showProject: selected === "all", optionOf: (chat) => nav.optionProps(indexOf.get(chat.id) ?? -1), activeId: current?.kind === "chat" ? current.chat.id : null }}
+      look={{ form: "listbox", showProject: view.multiProject, optionOf: (chat) => nav.optionProps(indexOf.get(chat.id) ?? -1), activeId: current?.kind === "chat" ? current.chat.id : null }}
       frame={({ body, footer }) => (
         <PaletteDialog
           className="active-chats-list"
@@ -137,7 +137,7 @@ export function ActiveChatsPalette<D extends ActiveDraft>({
                 shown={shownStates}
                 counts={stateCounts}
                 onToggle={toggleState}
-                end={<ActiveChatsGroupingSwitch grouping={grouping} onChange={setGrouping} projectEnabled={selected === "all"} />}
+                end={<ActiveChatsGroupingSwitch grouping={grouping} onChange={setGrouping} multiProject={view.multiProject} />}
               />
             </>
           }

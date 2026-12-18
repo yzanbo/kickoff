@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { makeChat, makeChatTask } from "@shared/chat/testing";
 import { makeProject } from "@shared/projects/testing";
 import { approvalIndex } from "@shared/chat/stateCounts";
-import { ACTIVE_CHAT_STATES, activeChatsView, bucketCountsLabel, effectiveGrouping, onlyUnread, stateCountsLabel, type ActiveChatsViewInput } from "./activeChatsView";
+import { ACTIVE_CHAT_STATES, activeChatsView, bucketCountsLabel, effectiveGrouping, groupingAfterPress, onlyUnread, stateCountsLabel, type ActiveChatsViewInput } from "./activeChatsView";
 
 const alpha = makeProject(1, { name: "alpha" });
 const beta = makeProject(2, { name: "beta" });
@@ -56,6 +56,28 @@ test("activeChatsView: タスク別はプロジェクト → タスクの順 →
 test("activeChatsView: 何もなければまとまりも出さない", () => {
   assert.deepEqual(activeChatsView({ ...base, chats: [] }).sections, []);
   assert.deepEqual(activeChatsView({ ...base, chats: [], grouping: "task" }).sections, []);
+});
+
+test("activeChatsView: 1 つのプロジェクトだけを出しているなら、プロジェクト別はまとめないで並べ、プロジェクトの名前を出さない（multiProject）", () => {
+  const one = activeChatsView({ ...base, chats: chats.filter((c) => c.project_id === 1), projects: [alpha], grouping: "project" });
+  assert.equal(one.grouping, "none");
+  assert.equal(one.multiProject, false);
+  assert.deepEqual(ids(one.sections), [["all", [1, 3, 4]]]);
+  const many = activeChatsView({ ...base, grouping: "project" });
+  assert.equal(many.grouping, "project");
+  assert.equal(many.multiProject, true);
+  // タスク別は 1 つのプロジェクトでもそのまま
+  assert.equal(activeChatsView({ ...base, projects: [alpha], grouping: "task" }).grouping, "task");
+});
+
+test("groupingAfterPress: 実際に並べている形を押しても書き換えない（覚えたプロジェクト別を消さない）。ほかを押せばその値", () => {
+  // 1 つのプロジェクトだけ: プロジェクト別を覚えていても「まとめない」で並べているので、「まとめない」を押しても書き換えない
+  assert.equal(groupingAfterPress("project", "none", false), null);
+  assert.equal(groupingAfterPress("project", "task", false), "task");
+  // いくつかのプロジェクト: 並べている形と違えば書き換える
+  assert.equal(groupingAfterPress("project", "none", true), "none");
+  assert.equal(groupingAfterPress("none", "none", true), null);
+  assert.equal(groupingAfterPress("none", "project", true), "project");
 });
 
 test("effectiveGrouping: 1 つのプロジェクトだけならプロジェクト別はまとめないで並べ、ほかはそのまま", () => {

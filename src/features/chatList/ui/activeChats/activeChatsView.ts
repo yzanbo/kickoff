@@ -14,11 +14,14 @@ export const ACTIVE_CHAT_STATES = COUNTED_COLUMNS;
 export interface ActiveChatsViewInput {
   /** 並べてよいチャット（範囲・文字で絞ったもの。既読とアーカイブ済みは中で除く） */
   chats: readonly Chat[];
-  /** プロジェクトの並び（プロジェクト別・タスク別のまとまりをこの順に並べる。プロジェクト別では、ここにないプロジェクトのチャットは出ない） */
+  /**
+   * 出しているプロジェクトの並び（プロジェクト別・タスク別のまとまりをこの順に並べる。プロジェクト別では、ここにないプロジェクトのチャットは出ない）。
+   * 1 つだけなら「1 つのプロジェクトだけを出している」とみなす（⌘⇧A でプロジェクトを選んでいるときは、そのプロジェクトだけを渡す）
+   */
   projects: readonly Project[];
   /** 選んだ状態（⌘⇧A のピル・見出しの一覧のタブ） */
   states: ReadonlySet<ActiveChatState>;
-  /** まとめ方（1 つのプロジェクトだけのときは effectiveGrouping で「まとめない」にしてから渡す） */
+  /** 覚えているまとめ方（1 つのプロジェクトだけのときのプロジェクト別は、中で「まとめない」にする） */
   grouping: ActiveChatsGrouping;
   pending: ApprovalIndex;
 }
@@ -28,6 +31,13 @@ export interface ActiveChatsView {
   counts: StateCounts;
   /** 選んだ状態のチャットのまとまり（チャットのないまとまりは出さない。中は最近動いた順） */
   sections: ChatBucket[];
+  /** 実際に並べたまとめ方（切り替えはこの値を選んだ見た目にする） */
+  grouping: ActiveChatsGrouping;
+  /**
+   * いくつかのプロジェクトを出しているか。偽なら、まとめ方の「プロジェクト別」を押せなくし、行とタスクの枠にプロジェクト名を出さない
+   * （置き方ごとに範囲の値で決めず、ここだけで決める）
+   */
+  multiProject: boolean;
 }
 
 const BUCKET_BY: Record<ActiveChatsGrouping, readonly BucketBy[]> = { none: [], project: ["project"], task: ["task"] };
@@ -52,8 +62,18 @@ export function activeChatsView({ chats, projects, states, grouping, pending }: 
     active.push(chat);
     if (states.has(column)) shown.push(chat);
   }
-  const sections = bucketChats(shown, { pending, by: BUCKET_BY[grouping], projects, archived: "drop" }).filter((b) => b.chats.length > 0);
-  return { counts: stateCounts(active, pending), sections };
+  const multiProject = projects.length > 1;
+  const shownGrouping = effectiveGrouping(grouping, !multiProject);
+  const sections = bucketChats(shown, { pending, by: BUCKET_BY[shownGrouping], projects, archived: "drop" }).filter((b) => b.chats.length > 0);
+  return { counts: stateCounts(active, pending), sections, grouping: shownGrouping, multiProject };
+}
+
+/**
+ * まとめ方の切り替えを押したときに覚える値（null = 書き換えない）。押した項目が実際に並べている形と同じなら書き換えない
+ * （Segmented は選んでいる項目を押しても onChange を呼ぶ。1 つのプロジェクトだけのときに「まとめない」を押しただけで、覚えた「プロジェクト別」が消えないように）
+ */
+export function groupingAfterPress(stored: ActiveChatsGrouping, pressed: ActiveChatsGrouping, multiProject: boolean): ActiveChatsGrouping | null {
+  return pressed === effectiveGrouping(stored, !multiProject) ? null : pressed;
 }
 
 /** 状態ごとの数の文（「作業中 1・未読 3」。並びは渡した順 = 状態の急ぐ順） */

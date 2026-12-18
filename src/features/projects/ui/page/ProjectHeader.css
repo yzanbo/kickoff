@@ -51,8 +51,8 @@
   }
 
   /*
-   * 名前の行の右の数の欄（ほかの部品と上下の中央をそろえるため、上の余白は付けない）。残りの幅をすべて取り、中の組（chatList の StateScopeGroup）は
-   * この幅を @container project-stats で読んで 4 通りに縮む。最小の幅は 4 通り目の 2 組が入る幅で、それより狭くなってからプロジェクトの名前が「…」で縮む
+   * 名前の行の右の数の欄（ほかの部品と上下の中央をそろえるため、上の余白は付けない）。残りの幅をすべて取る。
+   * 中に置かれるもの（chatList の組を並べる欄）が、自分の最小の幅と幅による見せ方を持つ
    */
 
   .project-stats {
@@ -60,8 +60,6 @@
     flex: 1;
     align-items: center;
     gap: 10px;
-    min-width: 132px;
-    container: project-stats / inline-size;
   }
 
   .project-header {

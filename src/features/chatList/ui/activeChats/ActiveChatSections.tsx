@@ -9,15 +9,14 @@ import { bucketCountsLabel } from "./activeChatsView";
 import { ActiveChatRow } from "./ActiveChatRow";
 import type { ActiveChatsListState } from "./useActiveChatsList";
 
-/** まとまりの並べ方（置き方が決める） */
-export interface ActiveChatSectionsLook {
-  /** いくつかのプロジェクトのチャットが混ざりうる（まとめないときの行と、タスクの枠の見出しにプロジェクト名を出す） */
+/**
+ * まとまりの並べ方（置き方が決める）。listbox = ⌘⇧A の listbox の中（li で平らに並べ、見出しは role="presentation"。行の属性と ↑↓ で選んでいる行を渡す）/
+ * sections = 見出しの組の下（まとまりごとに section で包む）
+ */
+export type ActiveChatSectionsLook = {
+  /** いくつかのプロジェクトのチャットが混ざりうる（activeChatsView の multiProject。まとめないときの行と、タスクの枠の見出しにプロジェクト名を出す） */
   showProject: boolean;
-  /** ⌘⇧A の listbox の中の行の属性（渡せば li で平らに並べ、見出しは role="presentation"） */
-  optionOf?: (chat: Chat) => OptionProps;
-  /** ↑↓ で選んでいる行のチャット */
-  activeId?: number | null;
-}
+} & ({ form: "listbox"; optionOf: (chat: Chat) => OptionProps; activeId: number | null } | { form: "sections" });
 
 /**
  * まとまりの見出しと行。まとめない = 見出しなし / プロジェクト別 = プロジェクトの見出し（印・名前・右に状態ごとの数）/
@@ -25,13 +24,13 @@ export interface ActiveChatSectionsLook {
  * listbox の中（⌘⇧A）は入れ子の group を作らず平らに並べ、枠の見た目はクラスで付ける。listbox でないとき（見出しの組の下）は、まとまりごとに section で包む
  */
 export function ActiveChatSections({ sections, list, look }: { sections: readonly ChatBucket[]; list: ActiveChatsListState; look: ActiveChatSectionsLook }) {
-  const listbox = look.optionOf !== undefined;
+  const listbox = look.form === "listbox";
   return sections.map((section) => {
     const inTask = section.kind === "task" || section.kind === "untasked";
     const rowLook = { showProject: look.showProject && section.kind === "all", showTask: !inTask, inTask };
     const head = <SectionHead section={section} showProject={look.showProject} listbox={listbox} />;
     const rows = section.chats.map((chat) => (
-      <ActiveChatRow key={chat.id} chat={chat} list={list} look={rowLook} option={look.optionOf?.(chat)} active={look.activeId === chat.id} />
+      <ActiveChatRow key={chat.id} chat={chat} list={list} look={rowLook} option={listbox ? look.optionOf(chat) : undefined} active={listbox && look.activeId === chat.id} />
     ));
     if (listbox) {
       return (

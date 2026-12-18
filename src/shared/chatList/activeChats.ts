@@ -9,5 +9,11 @@ export const ACTIVE_CHATS_GROUPING_LABELS: Record<ActiveChatsGrouping, string> =
 /** 見出しの組と、組の下の一覧の範囲（project = このプロジェクト / all = すべて。並びは見出しの組の左からの順） */
 export const ACTIVE_SCOPES = ["project", "all"] as const;
 export type ActiveScope = (typeof ACTIVE_SCOPES)[number];
-/** 組の名前と、組の下の一覧の範囲の切り替えの文言 */
-export const ACTIVE_SCOPE_LABELS: Record<ActiveScope, string> = { project: "このプロジェクト", all: "すべて" };
+/**
+ * 範囲の文言（範囲の言葉はここだけに置く）。name = 組の名前と、組の下の一覧の範囲の切り替え /
+ * place = 文の中で場所を指す言葉（読み上げ・乗せたときの説明・空の文。「すべて」だけでは何のすべてか分からないため）
+ */
+export const ACTIVE_SCOPE_LABELS: Record<ActiveScope, { name: string; place: string }> = {
+  project: { name: "このプロジェクト", place: "このプロジェクト" },
+  all: { name: "すべて", place: "すべてのプロジェクト" },
+};

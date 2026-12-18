@@ -3,14 +3,10 @@ import { hasUserProjects } from "@shared/projects/kinds";
 import { StatusCard } from "@/foundation/ui/kit/StatusCard";
 import { AllProjectsKanban } from "./KanbanBoard";
 import { GitHubStatusCard, useGitHubStatus, useProviders } from "@/features/ai/ui";
-import { StateScopeGroups } from "@/features/chatList/ui";
+import { AllProjectsStateScopes } from "@/features/chatList/ui";
 import { EmptyState } from "@/foundation/ui/kit/EmptyState";
 import { HoistableHeader } from "@/foundation/ui/shell/WindowHeaderContent";
 import { ProjectSwitcher, tagLabel, useVisibleProjects, TagFilterNotice, NoProjectsWelcome } from "@/features/projects/ui";
-import type { ActiveScope } from "@shared/chatList/activeChats";
-
-/** 全プロジェクトの画面の見出しの組（範囲が 1 つなので、組の下の一覧に範囲の切り替えは出ない） */
-const ALL_SCOPE: readonly ActiveScope[] = ["all"];
 
 /**
  * 全プロジェクト: 全プロジェクトのチャットのカンバン（見出しはプロジェクトの画面と同じ形。名前から各プロジェクトへ切り替えられる）。
@@ -34,7 +30,7 @@ export function AllProjectsPage() {
           <TagFilterNotice filter={tagFilter} />
           <div className="project-stats">
             {/* 状態の数の組は「すべて」だけ（範囲はサイドバーに出ているプロジェクト。子チャットも数える） */}
-            <StateScopeGroups project={null} scopes={ALL_SCOPE} />
+            <AllProjectsStateScopes />
           </div>
         </div>
       </HoistableHeader>

@@ -11,40 +11,36 @@ import { ProjectMark } from "@/features/projects/ui";
 import { bucketMark } from "@/features/chatList/ui/StateChip";
 import { useScopeSources } from "./allProjectChats";
 import { ACTIVE_CHAT_STATES } from "./activeChatsView";
-import { pressScopeGroup, scopeSummary, totalCount, urgentState, type ScopeChatsOpen, type ScopeTab } from "./scopeChatsModel";
+import { pressScopeGroup, scopeSummary, showsScopeGroup, totalCount, urgentState, type ScopeChatsOpen, type ScopeTab } from "./scopeChatsModel";
 import { ScopeChatsPopover } from "./ScopeChatsPopover";
-
-/** 組の読み上げの名前 */
-const GROUP_LABELS: Record<ActiveScope, string> = { project: "このプロジェクトの状態ごとのチャット", all: "すべてのプロジェクトの状態ごとのチャット" };
 
 /**
  * 画面の見出しの、範囲ごとの状態の数の組を並べる（プロジェクトの画面 = ［このプロジェクト・すべて］、全プロジェクトの画面 = ［すべて］）。
  * 数のない組は出さない。ただし組から開いた一覧が開いている間は、数がなくても組（名前だけ）を描き続ける（一覧は基準の要素が消えると閉じるため）。
  * チップを押すと、その組の範囲とその状態のタブで組の下に一覧（ScopeChatsPopover）を開く。組の名前は「全部」のタブ（pressScopeGroup）。
- * 幅による 4 通りの見せ方は CSS（数の欄 .project-stats のコンテナクエリ）だけで切り替える
+ * 幅による 4 通りの見せ方は CSS（組を並べる欄 .state-scopes のコンテナクエリ）だけで切り替える
  */
-export function StateScopeGroups({ project, scopes }: { project: Project | null; scopes: readonly ActiveScope[] }) {
+function StateScopeGroups({ project, scopes }: { project: Project | null; scopes: readonly ActiveScope[] }) {
   const { pending } = useChatStates();
   const sources = useScopeSources(project);
   const [opened, setOpened] = useState<ScopeChatsOpen | null>(null);
-  const projectAnchor = useRef<HTMLDivElement>(null);
-  const allAnchor = useRef<HTMLDivElement>(null);
-  const anchors: Record<ActiveScope, RefObject<HTMLDivElement | null>> = { project: projectAnchor, all: allAnchor };
+  // 一覧の位置の基準 = 一覧を開いた組（開いた組にだけ渡す）
+  const anchor = useRef<HTMLDivElement>(null);
   const openSource = opened && sources[opened.scope];
   return (
-    <>
+    <div className="state-scopes">
       {scopes.map((scope) => {
         const source = sources[scope];
         if (!source) return null;
         const counts = stateCounts(source.chats, pending);
+        if (!showsScopeGroup(scope, counts, opened)) return null;
         const openTab = opened?.group === scope ? opened.tab : null;
-        if (totalCount(counts) === 0 && openTab === null) return null;
         return (
           <StateScopeGroup
             key={scope}
-            anchor={anchors[scope]}
+            anchor={openTab === null ? undefined : anchor}
             scope={scope}
-            project={project}
+            mark={source.mark}
             counts={counts}
             runningChats={source.chats.filter((chat) => countedColumnOf(chat, pending) === "running")}
             openTab={openTab}
@@ -53,15 +49,22 @@ export function StateScopeGroups({ project, scopes }: { project: Project | null;
         );
       })}
       {opened && openSource && (
-        <ScopeChatsPopover anchor={anchors[opened.group]} opened={opened} scopes={scopes} sources={sources} onChange={setOpened} onClose={() => setOpened(null)} />
+        <ScopeChatsPopover anchor={anchor} opened={opened} scopes={scopes} sources={sources} onChange={setOpened} onClose={() => setOpened(null)} />
       )}
-    </>
+    </div>
   );
 }
 
-/** プロジェクトの画面の見出しの組（左から このプロジェクト・すべて。拡張点 projectHeaderStats。全プロジェクトの画面は board が［すべて］で置く） */
+/** プロジェクトの画面の見出しの組（左から このプロジェクト・すべて。拡張点 projectHeaderStats） */
 export function ProjectStateScopes({ project }: { project: Project }) {
   return <StateScopeGroups project={project} scopes={ACTIVE_SCOPES} />;
+}
+
+const ALL_PROJECTS_SCOPES: readonly ActiveScope[] = ["all"];
+
+/** 全プロジェクトの画面の見出しの組（範囲は「すべて」だけなので、組の下の一覧に範囲の切り替えは出ない。board が置く） */
+export function AllProjectsStateScopes() {
+  return <StateScopeGroups project={null} scopes={ALL_PROJECTS_SCOPES} />;
 }
 
 /**
@@ -71,15 +74,17 @@ export function ProjectStateScopes({ project }: { project: Project }) {
 function StateScopeGroup({
   anchor,
   scope,
-  project,
+  mark,
   counts,
   runningChats,
   openTab,
   onPress,
 }: {
-  anchor: RefObject<HTMLDivElement | null>;
+  /** 一覧の位置の基準（この組から一覧を開いているときだけ） */
+  anchor: RefObject<HTMLDivElement | null> | undefined;
   scope: ActiveScope;
-  project: Project | null;
+  /** 組の印のプロジェクト（null = すべてのプロジェクトの印） */
+  mark: Project | null;
   counts: StateCounts;
   /** 作業中のチップの印に、作業中のまま未読の緑の点を重ねるか決めるチャット */
   runningChats: readonly Chat[];
@@ -87,13 +92,13 @@ function StateScopeGroup({
   openTab: ScopeTab | null;
   onPress: (tab: ScopeTab) => void;
 }) {
-  const name = ACTIVE_SCOPE_LABELS[scope];
+  const { name, place } = ACTIVE_SCOPE_LABELS[scope];
   const summary = scopeSummary(scope, counts);
   const urgent = urgentState(counts);
   return (
-    <div ref={anchor} role="group" aria-label={GROUP_LABELS[scope]} className="state-scope-group" data-scope={scope}>
-      <button type="button" className="state-scope-name" aria-expanded={openTab === "all"} aria-label={`${summary}。全部を開く`} data-tip={`${summary}（押すと全部を開く）`} onClick={() => onPress("all")}>
-        <ProjectMark project={scope === "project" && project ? project : undefined} className="state-scope-mark" />
+    <div ref={anchor} role="group" aria-label={`${place}の状態ごとのチャット`} className="state-scope-group" data-scope={scope}>
+      <button type="button" className="state-scope-name" aria-expanded={openTab === "any"} aria-label={`${summary}。全部を開く`} data-tip={`${summary}（押すと全部を開く）`} onClick={() => onPress("any")}>
+        <ProjectMark project={mark ?? undefined} className="state-scope-mark" />
         <span className="state-scope-label">{name}</span>
         {urgent && <ToneChip className="state-scope-total" state={COLUMN_LOOKS[urgent].tone} dot label={totalCount(counts)} />}
       </button>
