@@ -9,8 +9,8 @@ import { taskStepListsTable, taskStepsTable } from "@/features/tasks/core/tables
 type StepRow = ReturnType<ReturnType<typeof taskStepsTable.on>["list"]>[number];
 type ListRow = ReturnType<ReturnType<typeof taskStepListsTable.on>["list"]>[number];
 
-/** いまのリストの行の数とチェックした数 */
-export type StepCount = { total: number; checked: number };
+/** いまのリストの行の数とチェックした数と、そのリストの種類と番号 */
+export type StepCount = { total: number; checked: number; list: Pick<TaskStepList, "kind" | "number"> };
 
 /** 足す位置（top = 先頭・end = いちばん下・after = その行の後ろ・before = その行の前。並びはタスクの中で 1 本なので、端はタスクの中の端に置けば、リストの中でも端になる） */
 export type StepPlace = "top" | "end" | { after: number } | { before: number };
@@ -35,11 +35,13 @@ export function createStepStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
   const lists = taskStepListsTable.on(db);
   // 数えるのは、いまのリスト（最後に使い始めたもの。同じ時刻なら後に作ったもの。currentStepList と同じ）の行だけ（ほかのリストは残すが、進みには入れない）
   const COUNTS =
-    "SELECT s.task_id, COUNT(*) AS total, COUNT(s.checked_at) AS checked FROM task_steps s JOIN tasks t ON t.id = s.task_id" +
-    " WHERE s.list_id = (SELECT l.id FROM task_step_lists l WHERE l.task_id = s.task_id ORDER BY l.used_at DESC, l.id DESC LIMIT 1)";
-  const selectCounts = db.prepare(`${COUNTS} AND t.project_id = ? GROUP BY s.task_id`);
-  const selectCountOf = db.prepare(`${COUNTS} AND t.id = ? GROUP BY s.task_id`);
-  type CountRow = { task_id: number } & StepCount;
+    "SELECT s.task_id, l.kind, l.number, COUNT(*) AS total, COUNT(s.checked_at) AS checked" +
+    " FROM task_steps s JOIN tasks t ON t.id = s.task_id JOIN task_step_lists l ON l.id = s.list_id" +
+    " WHERE s.list_id = (SELECT c.id FROM task_step_lists c WHERE c.task_id = s.task_id ORDER BY c.used_at DESC, c.id DESC LIMIT 1)";
+  const selectCounts = db.prepare(`${COUNTS} AND t.project_id = ? GROUP BY s.task_id, l.id`);
+  const selectCountOf = db.prepare(`${COUNTS} AND t.id = ? GROUP BY s.task_id, l.id`);
+  type CountRow = { task_id: number; kind: StepListKind; number: number; total: number; checked: number };
+  const toCount = (r: CountRow): StepCount => ({ total: r.total, checked: r.checked, list: { kind: r.kind, number: r.number } });
   const selectNextNumber = db.prepare("SELECT COALESCE(MAX(number), 0) + 1 AS next FROM task_step_lists WHERE task_id = ? AND kind = ?");
   const selectChecked = db.prepare("SELECT 1 AS hit FROM task_steps WHERE list_id = ? AND checked_at IS NOT NULL LIMIT 1");
   const deleteSteps = db.prepare("DELETE FROM task_steps WHERE task_id = ?");
@@ -100,12 +102,12 @@ export function createStepStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
     remove: (id: number): boolean => steps.remove(id),
     /** タスクごとの、いまのリストの行の数（ないタスクは入らない） */
     counts(projectId: number): Map<number, StepCount> {
-      return new Map((selectCounts.all(projectId) as CountRow[]).map((r) => [r.task_id, { total: r.total, checked: r.checked }]));
+      return new Map((selectCounts.all(projectId) as CountRow[]).map((r) => [r.task_id, toCount(r)]));
     },
     /** 1 つのタスクの、いまのリストの行の数（counts の 1 件と同じ。なければ undefined） */
     countOf(taskId: number): StepCount | undefined {
       const r = selectCountOf.get(taskId) as CountRow | undefined;
-      return r && { total: r.total, checked: r.checked };
+      return r && toCount(r);
     },
     /** 控えから戻す（いまのリストとステップを消して書き直す） */
     restore(taskId: number, restoredLists: readonly RestoredList[], restoredSteps: readonly RestoredStep[]): void {

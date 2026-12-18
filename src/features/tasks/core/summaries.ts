@@ -58,21 +58,22 @@ export function reviewGlanceOf(
 }
 
 /**
- * 一覧の 1 行のタスクを組み立てる（進みの数は、状態で決まる対象: いまのリスト（実装後レビュー修正中は「直し N」）か、レビュー中の側のレビューの観点。
- * 仕様レビュー修正中はステップがないので、修正の記録の対象の指摘（仕様側）。lock = いまのロック・cleanup = 片付けの知らせ）
+ * 一覧の 1 行のタスクを組み立てる（進みの数は、状態で決まる対象（progressKindOf）: いまのリスト（stepCount）か、レビュー中の側のレビューの観点か、
+ * 仕様レビュー修正中の修正の記録の対象の指摘。出さない状態は 0。lock = いまのロック・cleanup = 片付けの知らせ）
  */
 export function summarizeTask(
   t: TaskRow,
   folderFound: boolean,
-  list: StepCount | undefined,
+  stepCount: StepCount | undefined,
   pending: number,
   review: ReviewGlance,
   findings: FindingCounts,
   lock: TaskLock | null,
   cleanup: TaskCleanupNotice | null,
 ): TaskSummary {
-  const stepCounts = progressKindOf(t.state) === "viewpoints" ? review.viewpoints : list;
-  const fixing = t.state === "spec_review_fixing";
+  const kind = progressKindOf(t.state);
+  const counts =
+    kind === "viewpoints" ? review.viewpoints : kind === "fix_targets" ? { total: findings.fixTotal, checked: findings.fixDone } : kind === "list" ? stepCount : undefined;
   return {
     number: t.number,
     name: taskNameOf(t.folder),
@@ -81,8 +82,9 @@ export function summarizeTask(
     state: t.state,
     state_changed_at: t.state_changed_at,
     cancel_reason: t.cancel_reason,
-    steps_total: fixing ? findings.fixTotal : (stepCounts?.total ?? 0),
-    steps_checked: fixing ? findings.fixDone : (stepCounts?.checked ?? 0),
+    steps_total: counts?.total ?? 0,
+    steps_checked: counts?.checked ?? 0,
+    steps_list: kind === "list" ? (stepCount?.list ?? null) : null,
     pending_proposals: pending,
     review_completed_count: review.completed,
     review_started: review.started,

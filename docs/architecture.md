@@ -312,7 +312,7 @@ scripts/  docs/    道具と文書
 | 実装した作業場所 / レビュー先 | `impl_workplace_kind`・`ImplWorkplaceResolution` / `reviewChatCandidatesOf`・`setImplWorkplaceHere` | 実装した本体かワークツリー / 頼むチャット（実装した作業場所だけ。違えば［実装の作業場所をここにする］） |
 | タスクの GitHub 紐づけ | `TaskGitHubLink`・表 `task_github_links` | タスクに関連する複数の PR・Issue（ホスト・リポジトリ・種類・番号で重複防止） |
 | 紐づけの状態 / 最後に確認した状態 | `TaskGitHubLinkState`・`GitHubItemSummary` / `TASK_GITHUB_STALE` | GitHub に聞いた題名・状態・ブランチ（メモリだけ）/ いま聞けないときに出す前の答え |
-| 進みのバー | `StepProgressBar` | 実装中・レビュー中（観点）・実装後レビュー修正中だけ |
+| 進み / 進みのバー | `progressKindOf` / `StepProgressBar` | 一覧の行で状態ごとに数えるもの（観点・直す指摘・いまのリスト。仕様作成・仕様レビュー確認と修正済み・実装待ちは出さない）/ レビュー中・修正中・実装中だけ |
 | 控え | `TASK_BACKUP_FILE`・`writeTaskBackup` | 管理の情報をフォルダに書き出した隠しファイル。正は DB |
 | 取り込み待ち | `PendingFolder` | `タスク/` にあって DB にない番号付きのフォルダ |
 | 確かめ | `TaskProposal`・表 `task_proposals` | AI が出し、人が押すと変わる。AI を待たせない（承認とは別） |

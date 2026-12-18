@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { TASK_STATES } from "@shared/chat/chatTask";
 import { makeTaskStep, makeTaskStepList } from "./testing";
-import { countSteps, currentStepList, progressKindOf, progressRatioOf, stepListName, stepListSummary, stepListTitle, stepsOfList } from "./steps";
+import { countSteps, currentStepList, progressKindOf, progressNameOf, progressRatioOf, stepListName, stepListSummary, stepListTitle, stepsOfList } from "./steps";
 
 const checked = "2026-12-01T00:00:00Z";
 const steps = [
@@ -10,18 +11,49 @@ const steps = [
   makeTaskStep(4, "直し 1 の行 b", { list_id: 2, is_goal: true }),
 ];
 
-test("進みに数えるもの: レビュー中（仕様・実装後）はレビューの観点、ほかの状態はいまのリストの行", () => {
-  assert.equal(progressKindOf("impl_reviewing"), "viewpoints");
-  assert.equal(progressKindOf("spec_reviewing"), "viewpoints");
-  for (const state of ["spec_writing", "spec_review_checking", "impl_waiting", "implementing", "impl_review_waiting", "impl_review_checking", "impl_review_fixed", "done", "cancelled"] as const) assert.equal(progressKindOf(state), "list");
+test("進みに数えるもの: レビュー中は観点・仕様レビュー修正中は直す指摘・ステップを使う状態と人の番の実装後レビュー・完了・取消はいまのリスト。仕様の検討と実装待ちは出さない", () => {
+  assert.deepEqual(
+    TASK_STATES.map((state) => [state, progressKindOf(state)]),
+    [
+      ["spec_writing", null],
+      ["spec_reviewing", "viewpoints"],
+      ["spec_review_checking", null],
+      ["spec_review_fixing", "fix_targets"],
+      ["spec_review_fixed", null],
+      ["impl_waiting", null],
+      ["impl_step_writing", "list"],
+      ["implementing", "list"],
+      ["impl_review_waiting", "list"],
+      ["impl_reviewing", "viewpoints"],
+      ["impl_review_checking", "list"],
+      ["impl_review_fix_step_writing", "list"],
+      ["impl_review_fixing", "list"],
+      ["impl_review_fixed", "list"],
+      ["done", "list"],
+      ["cancelled", "list"],
+    ],
+  );
 });
 
-test("進みのバー: 実装中・実装後レビュー中・実装後レビュー修正中で数えるステップがあるときだけ、チェックした数の割合", () => {
+test("進みのバー: レビュー中・仕様レビュー修正中・実装中・実装後レビュー修正中で数えるものがあるときだけ、チェックした数の割合（ステップ作成・待ち・確認・完了は出さない）", () => {
+  assert.deepEqual(
+    TASK_STATES.filter((state) => progressRatioOf(state, 1, 2) !== null),
+    ["spec_reviewing", "spec_review_fixing", "implementing", "impl_reviewing", "impl_review_fixing"],
+  );
   assert.equal(progressRatioOf("implementing", 5, 12), 5 / 12);
   assert.equal(progressRatioOf("impl_reviewing", 3, 3), 1);
-  assert.equal(progressRatioOf("impl_review_fixing", 1, 2), 1 / 2);
+  assert.equal(progressRatioOf("spec_review_fixing", 1, 4), 1 / 4);
   assert.equal(progressRatioOf("implementing", 0, 0), null);
-  for (const state of ["spec_writing", "impl_waiting", "impl_review_waiting", "impl_review_checking", "impl_review_fixed", "done", "cancelled"] as const) assert.equal(progressRatioOf(state, 1, 2), null);
+});
+
+test("進みに数えているものの名前: リストは種類と番号（分からなければ「ステップ」）・観点はレビューの側・直す指摘。出さない状態は null", () => {
+  assert.equal(progressNameOf("implementing", { kind: "impl", number: 2 }), "実装 2 のステップ");
+  assert.equal(progressNameOf("impl_review_checking", { kind: "fix", number: 1 }), "直し 1 のステップ");
+  assert.equal(progressNameOf("done", null), "ステップ");
+  assert.equal(progressNameOf("spec_reviewing", null), "仕様レビューの観点");
+  assert.equal(progressNameOf("impl_reviewing", { kind: "impl", number: 1 }), "実装後レビューの観点");
+  assert.equal(progressNameOf("spec_review_fixing", null), "直す指摘");
+  assert.equal(progressNameOf("impl_waiting", { kind: "impl", number: 1 }), null);
 });
 
 test("リストの名前: 種類と番号。直しのリストは直す指摘の数を添える（数えていなければ添えない）", () => {

@@ -141,7 +141,8 @@ test("消したタスク: フォルダはゴミ箱から戻せ、戻すと取り
   const item = trashed.find((i) => i.label === "0001_消す");
   assert.ok(item, "フォルダがゴミ箱にある");
   assert.equal((await api("POST /api/trash/:itemId/restore", { params: { itemId: item.id }, body: {} })).status, 200);
-  assert.deepEqual((await board()).pending.map((p) => [p.folder, p.backup]), [["0001_消す", { state: "spec_writing", steps_total: 1, steps_checked: 0 }]]);
+  // 控えの進みは一覧の行と同じ決まり（仕様作成は出さないので 0）
+  assert.deepEqual((await board()).pending.map((p) => [p.folder, p.backup]), [["0001_消す", { state: "spec_writing", steps_total: 0, steps_checked: 0 }]]);
 
   assert.deepEqual(await importFolders("0001_消す"), { imported: [1], failed: [] });
   const back = await detail(1);

@@ -76,9 +76,12 @@ test("並べ替えは同じリストの中だけ（ほかのリストの行を�
   const order = (ids: number[]) => api("PUT /api/projects/:projectId/tasks/:number/steps/order", { params, body: { ids } });
   assert.deepEqual(rows((await order([run, head])).body), ["impl 1:作る", "impl 1:先に"]);
 
+  // 実装待ちは進みを出さない（書いたリストがあっても数えない）。実装中に入ると、いまのリスト（実装 1）を数える
+  const progressOf = (t: { steps_total: number; steps_checked: number; steps_list: unknown }) => [t.steps_total, t.steps_checked, t.steps_list];
   await move("impl_waiting");
-  assert.deepEqual([(await detail()).task.steps_total, (await detail()).task.steps_checked], [2, 0]);
+  assert.deepEqual(progressOf((await detail()).task), [0, 0, null]);
   await move("implementing", "start");
+  assert.deepEqual(progressOf((await detail()).task), [2, 0, { kind: "impl", number: 1 }]);
   await check(run);
   await check(head);
   // チェックのあるリストは使い回さないので「実装 2」ができる。前のリストの行と混ぜては並べ替えられない
@@ -89,7 +92,7 @@ test("並べ替えは同じリストの中だけ（ほかのリストの行を�
   await check(next);
   await move("impl_review_waiting");
   const reviewing = (await move("impl_reviewing", "start")).body.task;
-  assert.deepEqual([reviewing.steps_checked, reviewing.steps_total], [0, 0]);
+  assert.deepEqual(progressOf(reviewing), [0, 0, null]);
   await beginReview([{ text: "型" }, { text: "受け入れ", part: "spec" }]);
   const viewpointId = (await detail()).viewpoints[0]!.id;
   await api("PATCH /api/projects/:projectId/tasks/:number/viewpoints/:viewpointId", { params: { ...params, viewpointId }, body: { checked: true } });
@@ -97,7 +100,8 @@ test("並べ替えは同じリストの中だけ（ほかのリストの行を�
     (await board()).tasks.map((t: { steps_checked: number; steps_total: number }) => [t.steps_checked, t.steps_total]),
     [[1, 2]],
   );
-  assert.deepEqual((await move("impl_review_checking")).body.task.steps_total, 1);
+  // 人の番の確認では、最後のリスト（実装 2）を数える
+  assert.deepEqual(progressOf((await move("impl_review_checking")).body.task), [1, 1, { kind: "impl", number: 2 }]);
 });
 
 test("状態に入ると、リストを作る・使い回す・確定する（移し方によらない）。チェックがあれば次の番号、修正中に直接入ると終えたレビューのあとの直しの続き", async () => {
@@ -318,12 +322,12 @@ test("リストを持つ前の控え（回ごと）は、移行と同じ決ま�
     ],
   });
   const writing = legacy(2, "下書き", { state: "spec_writing", steps_confirmed_at: "2026-11-01T00:00:00.000Z", steps: [{ text: "下書き", checked_at: null, checked_by: null }] });
-  // 実装後レビュー中の進みは、いまの回のレビューの観点
+  // 実装後レビュー中の進みは、いまの回のレビューの観点。仕様作成は一覧の行と同じく進みを出さない（行があっても 0）
   assert.deepEqual(
     (await board()).pending.map((p: { backup: unknown }) => p.backup),
     [
       { state: "impl_reviewing", steps_total: 1, steps_checked: 0 },
-      { state: "spec_writing", steps_total: 1, steps_checked: 0 },
+      { state: "spec_writing", steps_total: 0, steps_checked: 0 },
     ],
   );
   await api("POST /api/projects/:projectId/task-imports", { params: { projectId }, body: { folders: [reviewing, writing] } });

@@ -9,15 +9,24 @@ import type { PendingChat, PendingFolder } from "@shared/tasks/types";
 import { readTaskBackup, type TaskBackup } from "./backup";
 import type { FolderResolution } from "./folders";
 
-/** 控えの進み（一覧の 1 行と同じく、いまのリスト（最後に使い始めたもの）の行か、レビュー中ならその側のまだ終えていないレビューの観点） */
+/**
+ * 控えの進み（一覧の 1 行と同じ決まり（progressKindOf）で、いまのリスト（最後に使い始めたもの）の行か、レビュー中ならその側のまだ終えていないレビューの観点。
+ * 出さない状態と、修正の記録を控えに持たない仕様レビュー修正中は数えない）
+ */
 const backupProgress = (b: TaskBackup): { checked: number; total: number } => {
-  if (progressKindOf(b.state) === "viewpoints") {
-    const side = reviewingSideOf(b.state);
-    return countSteps(b.reviews.find((r) => r.side === side && isOpenReview(r.status))?.viewpoints ?? []);
+  switch (progressKindOf(b.state)) {
+    case "viewpoints": {
+      const side = reviewingSideOf(b.state);
+      return countSteps(b.reviews.find((r) => r.side === side && isOpenReview(r.status))?.viewpoints ?? []);
+    }
+    case "list": {
+      // 控えのリストは作った順なので、何番目かを ID の代わりにする（同じ時刻なら後に作ったものを選ぶ）
+      const current = currentStepList(b.step_lists.map((l, i) => ({ id: i, used_at: l.used_at })))?.id ?? null;
+      return countSteps(b.steps.filter((s) => s.list === current));
+    }
+    default:
+      return { checked: 0, total: 0 };
   }
-  // 控えのリストは作った順なので、何番目かを ID の代わりにする（同じ時刻なら後に作ったものを選ぶ）
-  const current = currentStepList(b.step_lists.map((l, i) => ({ id: i, used_at: l.used_at })))?.id ?? null;
-  return countSteps(b.steps.filter((s) => s.list === current));
 };
 
 /** 番号ごとの、取り込むときにつなぐチャット（index.ts が chat の店とつながりで組む importChatsOf） */

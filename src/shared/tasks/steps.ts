@@ -1,7 +1,7 @@
 // ステップのリスト（実装 N・直し N）の決まり。リストの名前・いまのリスト・進みの数え方を、
 // コア（一覧の数・AI の文）・画面（ステップの欄）で同じにする
 import type { TaskState } from "@shared/chat/chatTask";
-import { reviewingSideOf } from "./reviews";
+import { REVIEW_SIDE_LABELS, reviewingSideOf } from "./reviews";
 
 /** ステップのリストの種類（impl = 実装 N・fix = 直し N。実装ステップ作成・実装後レビュー修正ステップ作成に入るたびに作る） */
 export const STEP_LIST_KINDS = ["impl", "fix"] as const;
@@ -23,17 +23,61 @@ export interface TaskStepList {
   confirmed_at: string | null;
 }
 
-/** 進みに数えるもの（list = いまのリストの行・viewpoints = レビュー中の側の、まだ終えていないレビューの観点） */
-export type ProgressKind = "list" | "viewpoints";
-export const progressKindOf = (state: TaskState): ProgressKind => (reviewingSideOf(state) !== null ? "viewpoints" : "list");
+/**
+ * 進みに数えるもの（viewpoints = レビュー中の側の、まだ終えていないレビューの観点・fix_targets = 修正の記録の対象の指摘（仕様レビュー修正中はステップがないため）・
+ * list = いまのリスト（最後に使い始めたもの）の行）
+ */
+export type ProgressKind = "viewpoints" | "fix_targets" | "list";
 
 /**
- * 進みのバーの割合（0〜1）。出すのは作業を進めている状態（実装中・仕様レビュー中・実装後レビュー中・実装後レビュー修正中）で、数える項目があるときだけ（ほかは null）。
- * 実装待ちはいつも 0・完了はいつも満タンでバーの意味がないため。割合はチェック・対応済みの数で、かかる時間の目安ではない
+ * 状態ごとの、一覧の行の進み（null = 出さない・bar = 進みのバーも出す）。AI が進めている作業を数え、人の番では直前の作業の結果（最後のリスト）を見せる。
+ * 仕様作成・仕様レビュー確認・仕様レビュー修正済み・実装待ちは次のリストを書く前なので、やり直しで前の「実装 N」が残っていても出さない。
+ * バーは作業を進めている状態だけ（ステップ作成は書いている途中で、待ち・確認・完了は動かないので、割合の意味がないため）
  */
+const PROGRESS: Record<TaskState, { kind: ProgressKind; bar: boolean } | null> = {
+  spec_writing: null,
+  spec_reviewing: { kind: "viewpoints", bar: true },
+  spec_review_checking: null,
+  spec_review_fixing: { kind: "fix_targets", bar: true },
+  spec_review_fixed: null,
+  impl_waiting: null,
+  impl_step_writing: { kind: "list", bar: false },
+  implementing: { kind: "list", bar: true },
+  impl_review_waiting: { kind: "list", bar: false },
+  impl_reviewing: { kind: "viewpoints", bar: true },
+  impl_review_checking: { kind: "list", bar: false },
+  impl_review_fix_step_writing: { kind: "list", bar: false },
+  impl_review_fixing: { kind: "list", bar: true },
+  impl_review_fixed: { kind: "list", bar: false },
+  done: { kind: "list", bar: false },
+  cancelled: { kind: "list", bar: false },
+};
+
+/** その状態で進みに数えるもの（出さない状態は null。コアの要約・控えの進みと画面が同じ決まりを読む） */
+export const progressKindOf = (state: TaskState): ProgressKind | null => PROGRESS[state]?.kind ?? null;
+
+/** 進みのバーの割合（0〜1。バーを出す状態で、数える項目があるときだけ。ほかは null）。割合はチェック・対応済みの数で、かかる時間の目安ではない */
 export function progressRatioOf(state: TaskState, checked: number, total: number): number | null {
-  if (state !== "implementing" && state !== "impl_review_fixing" && reviewingSideOf(state) === null) return null;
+  if (PROGRESS[state]?.bar !== true) return null;
   return total > 0 ? Math.min(1, Math.max(0, checked / total)) : null;
+}
+
+/**
+ * 進みに数えているものの名前（「実装 2 のステップ」「仕様レビューの観点」「直す指摘」。list = 数えているリストの種類と番号で、分からなければ「ステップ」。
+ * 出さない状態は null）。一覧の行の乗せた文と、バーの読み上げの名前
+ */
+export function progressNameOf(state: TaskState, list: Pick<TaskStepList, "kind" | "number"> | null): string | null {
+  const side = reviewingSideOf(state);
+  switch (progressKindOf(state)) {
+    case "viewpoints":
+      return side && `${REVIEW_SIDE_LABELS[side]}の観点`;
+    case "fix_targets":
+      return "直す指摘";
+    case "list":
+      return list ? `${stepListName(list)} のステップ` : "ステップ";
+    case null:
+      return null;
+  }
 }
 
 /** リストの名前（「実装 2」「直し 1」） */

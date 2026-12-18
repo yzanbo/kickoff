@@ -142,6 +142,8 @@ test("修正の状態へ入るとき: 範囲の ☑ が 0 件なら範囲の未�
     [true, false],
   );
   assert.deepEqual([fixing.task.fix_selected_total, fixing.task.fix_selected_done], [1, 0]);
+  // 一覧の行の進みも直す指摘を数える（ステップのリストは数えない）
+  assert.deepEqual([fixing.task.steps_total, fixing.task.steps_checked, fixing.task.steps_list], [1, 0, null]);
 
   // 途中で付けた ☑ は分母に入り、直し終える前に外したものは除く。直し終えたものは ☑ が外れても数える
   await tool("edit_task", { kind: "update_finding", number: n, finding_id: typo.id, finding_status: "fixed", note: "直した" });

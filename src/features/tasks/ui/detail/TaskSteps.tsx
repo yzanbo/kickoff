@@ -132,7 +132,7 @@ function StepList({ projectId, detail, view, stepDrafts }: { projectId: number; 
 
 /**
  * 「ステップ」の欄: リスト（実装 N・直し N）を作った順に並べ、欄・リスト・各行の開閉を独立して保存する。見出しの進みはいまのリスト。
- * 実装中は見出しの下に進みのバーを出す（レビューの観点の進みと、実装後レビュー修正中の進みはレビュー指摘欄に出す）
+ * 実装中は見出しの下に進みのバーを出す（レビューの観点の進みと、修正中の直す指摘の進みはレビュー指摘欄に出す）
  */
 export function TaskSteps({ projectId, detail, stepDrafts }: { projectId: number; detail: TaskDetail; stepDrafts: StepDraftsController }) {
   const { number, state } = detail.task;
@@ -143,7 +143,12 @@ export function TaskSteps({ projectId, detail, stepDrafts }: { projectId: number
   return (
     <div className={FOLD_ROW.wrap}>
       <FoldHead look={FOLD_ROW} icon={ListChecks} label={progress ? `ステップ ${progress}` : "ステップ"} open={fold.open} onToggle={fold.toggle} />
-      {showStepBar && <StepProgressBar task={{ state, steps_checked: view.progress.checked, steps_total: view.progress.total }} className="task-steps-bar" />}
+      {showStepBar && (
+        <StepProgressBar
+          task={{ state, steps_checked: view.progress.checked, steps_total: view.progress.total, steps_list: detail.task.steps_list }}
+          className="task-steps-bar"
+        />
+      )}
       <Collapse open={fold.open} indent>
         {view.lists.map((list) => (
           <StepList key={list.key} projectId={projectId} detail={detail} view={list} stepDrafts={stepDrafts} />

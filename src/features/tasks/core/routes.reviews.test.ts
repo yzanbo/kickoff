@@ -79,7 +79,7 @@ test("完了は制限しない（未対応の指摘があっても・再レビ�
   assert.equal(fixing.steps.find((s) => s.id === stepId)?.checked_at !== null, true);
   assert.deepEqual([fixing.task.steps_total, fixing.task.fix_selected_total, fixing.task.fix_selected_done], [0, 1, 0]);
   await api("POST /api/projects/:projectId/tasks/:number/steps", { params: { projectId, number: n }, body: { text: "0 件ガード" } });
-  assert.deepEqual([(await detail(n)).task.steps_total, (await detail(n)).task.steps_checked], [1, 0]);
+  assert.deepEqual([(await detail(n)).task.steps_total, (await detail(n)).task.steps_checked, (await detail(n)).task.steps_list], [1, 0, { kind: "fix", number: 1 }]);
 
   // AI の見送りには理由が要る（頼まれたときだけ。案内で守る）。直したら修正内容を添えて修正済みにする
   await assert.rejects(tool("edit_task", { kind: "update_finding", number: n, finding_id: f1.id, finding_status: "wont_fix" }), /見送りの理由/);

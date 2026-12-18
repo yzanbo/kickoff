@@ -19,6 +19,7 @@ import { usePendingProposals } from "@/features/tasks/ui/stores";
 import { startTaskDrag } from "@/features/tasks/ui/taskDrag";
 import { firstLine } from "@/features/tasks/ui/taskStateModel";
 import { candidateRowTip } from "./candidateRowModel";
+import { progressTipOf } from "./taskRowModel";
 import { stateGroupsFor } from "./stateDropModel";
 import { useStateDrop, type StateDropTarget } from "./useStateDrop";
 import { foldKey } from "./foldModel";
@@ -46,8 +47,8 @@ function ChatStatesMark({ states }: { states: readonly AgentState[] | undefined 
 }
 
 /**
- * タスクの行（左端にチャットの状態の点・番号・名前（後ろにフォルダが見つからない印。取消は下に理由の 1 行目）・「直し」と「指摘なし」のバッジ・ステップの進み・押されていない確かめのベル。
- * 実装中・実装後レビュー中・実装後レビュー修正中は下の端に進みのバー）。いま見えているチャットのタスクは灰色の地（サイドバーで灰色になる行と同じ）。
+ * タスクの行（左端にチャットの状態の点・番号・名前（後ろにフォルダが見つからない印。取消は下に理由の 1 行目）・「指摘なし」のバッジ・進み・押されていない確かめのベル。
+ * 進みとバーは状態で決まるもの（progressKindOf・progressRatioOf）を数え、乗せた文で何を数えているかを言う）。いま見えているチャットのタスクは灰色の地（サイドバーで灰色になる行と同じ）。
  * 運んでほかのタスクの参考資料の欄・状態の小見出しへ落とせる
  */
 function TaskRow({ s, task }: { s: TaskListState; task: TaskSummary }) {
@@ -78,18 +79,7 @@ function TaskRow({ s, task }: { s: TaskListState; task: TaskSummary }) {
       </span>
       <NoFindingsBadge task={task} />
       {progress && (
-        <span
-          className="task-row-progress muted"
-          data-tip={
-            task.state === "spec_review_fixing"
-              ? `修正対象の指摘 ${progress}（対応済み / 選択）`
-              : task.state === "impl_review_fixing"
-                ? `直しのステップ ${progress}（チェック済み / 全部）`
-                : task.state === "impl_reviewing"
-                  ? `レビューの観点 ${progress}（確認済み / 全部）`
-                  : `実装ステップ ${progress}（チェック済み / 全部）`
-          }
-        >
+        <span className="task-row-progress muted" data-tip={progressTipOf(task) ?? undefined}>
           {progress}
         </span>
       )}

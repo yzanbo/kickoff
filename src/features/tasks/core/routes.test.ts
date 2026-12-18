@@ -132,9 +132,12 @@ test("ステップを書いて実装待ちにし、実装・実装後レビュ�
   // 完了から戻せる（一覧にも出る）
   assert.equal((await patch(1, { state: "impl_review_checking", via: "drag" })).body.task.state, "impl_review_checking");
   assert.equal((await board()).tasks[0].state, "impl_review_checking");
-  // 仕様作成へ戻しても、確定・ステップ・チェックは消さない（新しいリストを作らない。すぐ戻せば元どおり）
+  // 仕様作成へ戻しても、確定・ステップ・チェックは消さない（新しいリストを作らない。すぐ戻せば元どおり）。一覧の行の進みは、仕様作成では出さない
   const back = (await patch(1, { state: "spec_writing", via: "menu" })).body;
-  assert.deepEqual([back.step_lists.map((l: { confirmed_at: string | null }) => l.confirmed_at), back.task.steps_checked, back.steps.length], [[confirmedAt], 1, 3]);
+  assert.deepEqual(
+    [back.step_lists.map((l: { confirmed_at: string | null }) => l.confirmed_at), back.steps.filter((s: { checked_at: string | null }) => s.checked_at !== null).length, back.steps.length, back.task.steps_total],
+    [[confirmedAt], 1, 3, 0],
+  );
   // 位置を指定せずに足す行は、完了条件の行の上に入る
   assert.deepEqual(
     (await step("直す")).body.steps.map((s: { text: string }) => s.text),

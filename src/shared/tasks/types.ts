@@ -71,9 +71,14 @@ export interface TaskSummary {
   state_changed_at: string;
   /** 取消の理由（取消でなくても、最後に書いた理由を残す。次に取消にするときの下書き。書かれていなければ null） */
   cancel_reason: string | null;
-  /** 進みに数えるもの（レビュー中はその側のまだ終えていないレビューの観点・仕様レビュー修正中は修正の記録の対象の指摘（対応済み / 選択）・ほかはいまのリスト。steps.ts の progressKindOf）の数 */
+  /**
+   * 進みに数えるもの（steps.ts の progressKindOf。レビュー中はその側のまだ終えていないレビューの観点・仕様レビュー修正中は修正の記録の対象の指摘（修正済みか見送り / 全部）・
+   * ほかはいまのリスト）の数。仕様作成・仕様レビュー確認・仕様レビュー修正済み・実装待ちは数えず 0
+   */
   steps_total: number;
   steps_checked: number;
+  /** 進みに数えているリスト（いまのリストの種類と番号。リストを数えない状態と、いまのリストに行がなければ null） */
+  steps_list: Pick<TaskStepList, "kind" | "number"> | null;
   /** まだ押されていない確かめの数 */
   pending_proposals: number;
   /** 完了したレビューの累計（仕様レビューと実装後レビューを合わせた数） */

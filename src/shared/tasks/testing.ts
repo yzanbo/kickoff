@@ -34,6 +34,7 @@ export function makeTaskSummary(number: number, patch: Partial<TaskSummary> = {}
     cancel_reason: null,
     steps_total: 0,
     steps_checked: 0,
+    steps_list: null,
     pending_proposals: 0,
     review_completed_count: 0,
     review_started: false,
