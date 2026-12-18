@@ -51,8 +51,10 @@ export function TaskReviews({ nav, detail }: { nav: TaskNav; detail: TaskDetail 
         label={
           <span className="task-review-head-label">
             <span>レビュー指摘</span>
-            <span className="task-review-head-meta muted small">{summary.completedLabel}</span>
             <span className="task-review-head-meta muted small">{summary.findingLabel}</span>
+            <span className="task-review-head-meta task-review-head-done muted small" data-tip={summary.completedLabel}>
+              {summary.completedLabel}
+            </span>
           </span>
         }
         open={fold.open}
