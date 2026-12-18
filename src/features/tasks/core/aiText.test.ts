@@ -105,13 +105,17 @@ test("指示に添える文脈: タスクのチャットは中身・押されて
   assert.match(contextOf({ state: "impl_waiting" }), /実装待ちのタスクです。.*実装中（implementing）/);
   assert.match(contextOf({ state: "impl_review_waiting" }), /実装後レビュー待ちです.*実装後レビュー中（impl_reviewing）/);
   assert.match(contextOf({ state: "impl_reviewing" }), /write_viewpoints。part で.*viewpoint_id.*add_finding.*new_review.*`実装後レビュー\.md`.*`実装後レビュー 2\.md`.*実装後レビュー確認（impl_review_checking）/);
-  assert.match(contextOf({ state: "impl_review_checking" }), /実装後レビュー確認です（利用者がレビュー指摘を読み/);
+  // 確認の状態は、直す範囲に未対応が残っていれば利用者が選ぶのを待ち、なければ「指摘なし」で止まる（自分では先へ進めない）
+  assert.match(contextOf({ state: "impl_review_checking", fix_scope_open_count: 2 }), /実装後レビュー確認です（利用者がレビュー指摘を読み/);
+  assert.match(contextOf({ state: "impl_review_checking" }), /直す範囲に未対応の指摘はありません（指摘なし）。自分では先へ進めず.*完了（done）/);
   assert.match(contextOf({ state: "impl_review_fixing", fix_selected_total: 2, fix_selected_done: 1 }), /実装後レビュー修正中です.*update_finding.*実装後レビュー修正済み（impl_review_fixed）/);
   assert.match(contextOf({ state: "impl_review_fixing", fix_selected_total: 2, fix_selected_done: 2 }), /対応が全部済みました。.*実装後レビュー修正済み（impl_review_fixed）/);
   assert.match(contextOf({ state: "impl_review_fixed" }), /実装後レビュー修正済みです.*再レビューを頼まれたら.*実装後レビュー中（impl_reviewing）/);
   assert.match(contextOf({ state: "spec_reviewing" }), /仕様レビュー中です。始めにレビューの観点を書き（edit_task の write_viewpoints。書くと.*`仕様レビュー\.md`.*仕様レビュー確認（spec_review_checking）/);
   assert.match(contextOf({ state: "impl_step_writing" }), /実装ステップ作成です。.*add_step に goal: true.*作業を終えたら.*実装中（implementing）/);
-  assert.match(contextOf({ state: "spec_review_checking" }), /仕様レビュー確認です（次にすることは利用者が決めます）/);
+  assert.match(contextOf({ state: "spec_review_checking", fix_scope_open_count: 1 }), /仕様レビュー確認です（利用者がレビュー指摘を読み/);
+  assert.match(contextOf({ state: "spec_review_checking" }), /指摘なし.*実装待ち（impl_waiting）/);
+  assert.match(contextOf({ state: "spec_review_fixing", fix_selected_total: 1 }), /仕様レビュー修正中です。.*コードは触らない.*answer_finding.*仕様レビュー修正済み（spec_review_fixed）/);
   assert.match(contextOf({ state: "done" }), /このタスクは完了です。.*edit_task の state で当たる状態へ戻して/);
   assert.match(contextOf({ state: "cancelled" }), /このタスクは取消です。.*edit_task の state で当たる状態へ戻して/);
 

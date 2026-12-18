@@ -85,10 +85,12 @@ export interface TaskSummary {
   open_findings_count: number;
   /** レビュー指摘の全件数 */
   total_findings_count: number;
-  /** 今回の修正対象として選んだ指摘の数 */
+  /** いまの修正の記録の対象（その修正のあいだに ☑ が付いた直す範囲の指摘。直し終える前に ☑ が外れたものは除く）の数 */
   fix_selected_total: number;
-  /** 今回の修正対象のうち対応済み（修正済み・見送り）の指摘の数 */
+  /** そのうち直し終えた（修正済み・見送り）指摘の数 */
   fix_selected_done: number;
+  /** 直す範囲（いまの大グループの直すボタンが直す側）の未対応の指摘の数（確認の状態で 0 なら「指摘なし」のバッジ） */
+  fix_scope_open_count: number;
 }
 
 /** タスク候補の状態（open = タスク候補にある。完了・取消にしても .md は動かさない） */
@@ -259,10 +261,13 @@ export type TaskEventDetail =
   | { kind: "review_steps_written"; count: number }
   /** レビューの観点を足した・直した・消した・チェックした（text は足した・直したあとの文・消した文・チェックした観点の文） */
   | { kind: "viewpoint"; change: "added" | "edited" | "removed" | "checked" | "unchecked"; text: string }
-  /** レビュー指摘の追加（review_side がない古い記録は実装後レビュー）・状態変更・修正対象の選択 */
+  /** レビュー指摘の追加（review_side がない古い記録は実装後レビュー）・状態変更・直しを始めるときに選んだ数・☑ とチップと答え・まとめた ☑ */
   | { kind: "finding_added"; title: string; review_side?: ReviewSide | null; review_number: number | null }
   | { kind: "finding_status"; title: string; from: FindingStatus; to: FindingStatus; note: string | null }
   | { kind: "fix_targets_selected"; count: number }
+  /** レビュー指摘の ☑ を付けた・外した、チップを付け替えた、答えた（answer は答えの文。ほかは null）・直す範囲の ☑ をまとめて付けた・外した */
+  | { kind: "finding_edit"; title: string; change: "checked" | "unchecked" | "needs_human" | "ai_ok" | "answered"; answer: string | null }
+  | { kind: "findings_checked"; count: number; checked: boolean }
   /** GitHub の PR・Issue 紐づけの追加・解除 */
   | { kind: "github_link_added"; repo: string; link_kind: TaskGitHubLinkKind; number: number; url: string }
   | { kind: "github_link_removed"; repo: string; link_kind: TaskGitHubLinkKind; number: number; url: string }
@@ -339,7 +344,7 @@ export interface TaskPatch {
   name?: string;
   /** 完了・取消にしたあと、つないだチャットもアーカイブする（作業中のものは除く。ほかの移り方では何もしない） */
   archive_chats?: boolean;
-  /** 実装後レビュー修正中へ移すときに直す未対応の指摘の ID（1 件以上。修正対象の印を足し、ほかの指摘の印は外さない。省けば印を変えない） */
+  /** 実装後レビュー修正中へ移すときに直す未対応の指摘の ID（1 件以上。☑ を足し、ほかの指摘の ☑ は外さない。省けば入るときの ☑ の決まりに従う） */
   fix_finding_ids?: number[];
   /** 実行・続ける・指摘修正開始時に記録する、実装した作業場所 */
   impl_workplace?: TaskWorkplace;

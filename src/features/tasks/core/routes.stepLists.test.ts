@@ -37,8 +37,12 @@ function setupLists() {
   const patch = (body: TaskPatch) => t.api("PATCH /api/projects/:projectId/tasks/:number", { params, body });
   // AI の番（青）へは頼むボタン（start）・知らせ（notice）・元に戻す（undo）で入る。ほかはメニューで移す
   const move = (state: TaskState, via: TaskMoveVia = "menu") => patch({ state, via });
-  const finding = async (title: string) =>
-    ((await t.api("POST /api/projects/:projectId/tasks/:number/findings", { params, body: { title } })).body as TaskDetail).findings.find((f) => f.title === title)!.id;
+  // 人が足した指摘には ☑ が付くので外しておく（直す指摘は、修正を始めるときに fix_finding_ids で選ぶ）
+  const finding = async (title: string) => {
+    const id = ((await t.api("POST /api/projects/:projectId/tasks/:number/findings", { params, body: { title } })).body as TaskDetail).findings.find((f) => f.title === title)!.id;
+    await t.api("PATCH /api/projects/:projectId/tasks/:number/findings/:findingId", { params: { ...params, findingId: id }, body: { selected_for_fix: false } });
+    return id;
+  };
   const readBackup = (folder: string) => JSON.parse(fs.readFileSync(path.join(root, folder, ".kickoff-task.json"), "utf8"));
   // 回が始まる前は確認へ移せないので、AI に観点を書かせて回を始める（チャットは初めの 1 回だけ作る）
   let chat: Promise<unknown> | null = null;

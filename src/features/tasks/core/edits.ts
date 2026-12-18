@@ -80,7 +80,7 @@ export interface EditNames {
 export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names: EditNames) {
   const states = createStateEdits(s, clock);
   const reviews = createReviewEdits(s, clock);
-  const findings = createFindingEdits(s, reviews);
+  const findings = createFindingEdits(s, reviews, clock);
   const githubLinks = createGitHubLinkEdits(s);
   /** タスク候補の確かめのうち、いまの候補の状態に合わなくなったものを「済んでいます」にする */
   const staleCandidateProposals = (project: Project, rel: string, except?: number): void => {

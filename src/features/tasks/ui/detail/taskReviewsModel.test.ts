@@ -3,7 +3,17 @@ import { test } from "vitest";
 import { makeChat } from "@shared/chat/testing";
 import { makeWorktree } from "@shared/foundation/testing/data";
 import { makeTaskDetail, makeTaskReview, makeTaskReviewFinding, makeTaskReviewViewpoint, makeTaskSummary } from "@shared/tasks/testing";
-import { fixChatWorkplaceNoticeOf, fixTargetOf, fixWorkplaceStateOf, reviewRoundCountLabel, reviewRoundTitle, reviewSectionSummaryOf, reviewsViewOf } from "./taskReviewsModel";
+import {
+  checkedFixIdsOf,
+  fixChatWorkplaceNoticeOf,
+  fixProgressLabelOf,
+  fixTargetOf,
+  fixWorkplaceStateOf,
+  reviewRoundCountLabel,
+  reviewRoundTitle,
+  reviewSectionSummaryOf,
+  reviewsViewOf,
+} from "./taskReviewsModel";
 
 const checked = { checked_at: "2026-12-01T00:00:00Z", checked_by: "ai" as const };
 
@@ -29,9 +39,9 @@ test("レビューの見出しと数: 状態を添え（完了は添えない）
   assert.equal(reviewRoundCountLabel({ status: "completed", finding_count: null }, [], 1), "観点 0/0・指摘数の記録なし");
 });
 
-test("reviewsViewOf: レビューを両側とも新しく始めた順に並べ、まだ終えていない回を開く。実装後レビューは部分（コード・仕様）ごとに観点を分ける", () => {
+test("reviewsViewOf: レビューを両側とも新しく始めた順に並べ、まだ終えていない回を開く。実装後レビューは部分（コード・仕様）ごとに観点と指摘を分ける", () => {
   const spec1 = makeTaskReview(1, { side: "spec", finding_count: 0 });
-  const impl1 = makeTaskReview(2, { review_number: 1, finding_count: 1 });
+  const impl1 = makeTaskReview(2, { review_number: 1, finding_count: 2 });
   const impl2 = makeTaskReview(3, { review_number: 2, status: "interrupted", finding_count: null, completed_at: null });
   const viewpoints = [
     makeTaskReviewViewpoint(1, "仕様の抜け", { review_id: 1, part: null }),
@@ -42,31 +52,49 @@ test("reviewsViewOf: レビューを両側とも新しく始めた順に並べ�
     first_review_id: 2,
     entries: [{ id: 100, review_id: 2, review_side: "impl", review_number: 1, kind: "reported", note: null, actor: "ai", created_at: "2026-12-01T00:30:00Z" }],
   });
+  const f2 = makeTaskReviewFinding(11, "問題 2", {
+    first_review_id: 2,
+    part: "spec",
+    needs_human: true,
+    question: "どちらを直しますか",
+    options: [{ text: ".md を直す", recommended: true }],
+    entries: [{ id: 101, review_id: 2, review_side: "impl", review_number: 1, kind: "reported", note: null, actor: "ai", created_at: "2026-12-01T00:31:00Z" }],
+  });
   const manual = makeTaskReviewFinding(20, "手動", {
     first_review_id: null,
     first_review_side: null,
     first_review_number: null,
     entries: [{ id: 200, review_id: null, review_side: null, review_number: null, kind: "reported", note: null, actor: "user", created_at: "2026-12-01T00:00:00Z" }],
   });
-  const detail = makeTaskDetail(1, { task: makeTaskSummary(1, { state: "impl_review_waiting" }), reviews: [spec1, impl1, impl2], viewpoints, findings: [f1, manual] });
+  const detail = makeTaskDetail(1, { task: makeTaskSummary(1, { state: "impl_review_waiting" }), reviews: [spec1, impl1, impl2], viewpoints, findings: [f1, f2, manual] });
   const view = reviewsViewOf(detail, ["仕様レビュー.md"]);
   assert.deepEqual(
-    view.rounds.map((r) => [r.title, r.countLabel, r.defaultOpen, r.groups.map((g) => [g.head, g.viewpoints.map((v) => v.id)])]),
+    view.rounds.map((r) => [r.title, r.countLabel, r.unansweredLabel, r.defaultOpen, r.groups.map((g) => [g.head, g.viewpoints.map((v) => v.id), g.findings.map((f) => f.id)])]),
     [
       [
         "実装後レビュー 2 回目（中断中）",
         "観点 1/2・指摘 0 件",
+        null,
         true,
         [
-          ["コード", [2]],
-          ["仕様", [3]],
+          ["コード", [2], []],
+          ["仕様", [3], []],
         ],
       ],
-      ["実装後レビュー 1 回目", "観点 0/0・指摘 1 件", false, [["コード", []], ["仕様", []]]],
-      ["仕様レビュー 1 回目", "観点 0/1・指摘 0 件", false, [[null, [1]]]],
+      [
+        "実装後レビュー 1 回目",
+        "観点 0/0・指摘 2 件",
+        "まだ答えていない 人の判断が要る 1 件",
+        false,
+        [
+          ["コード", [], [10]],
+          ["仕様", [], [11]],
+        ],
+      ],
+      ["仕様レビュー 1 回目", "観点 0/1・指摘 0 件", null, false, [[null, [1], []]]],
     ],
   );
-  assert.deepEqual(view.rounds[1]?.findings.map((f) => f.id), [10]);
+  assert.deepEqual(view.rounds[1]?.findings.map((f) => f.id), [10, 11]);
   assert.deepEqual(view.standalone.map((f) => f.id), [20]);
   assert.deepEqual(view.files, ["仕様レビュー.md"]);
   assert.equal(view.waiting, null);
@@ -79,6 +107,21 @@ test("reviewsViewOf: レビュー中で回が始まる前は、その側を wait
   assert.equal(reviewsViewOf(waiting, []).waiting, "spec");
   const started = makeTaskDetail(1, { task: makeTaskSummary(1, { state: "impl_reviewing", review_started: true }) });
   assert.equal(reviewsViewOf(started, []).waiting, null);
+});
+
+test("checkedFixIdsOf / fixProgressLabelOf: 直すボタンは直す範囲の ☑ の付いた未対応だけを直し、修正の状態では直す指摘の進みを出す", () => {
+  const findings = [
+    makeTaskReviewFinding(1, "実装・☑", { selected_for_fix: true }),
+    makeTaskReviewFinding(2, "仕様・☑", { side: "spec", part: null, selected_for_fix: true }),
+    makeTaskReviewFinding(3, "実装・☑ なし"),
+    makeTaskReviewFinding(4, "修正済み", { status: "fixed", selected_for_fix: true }),
+  ];
+  assert.deepEqual(checkedFixIdsOf("impl_review_checking", findings), [1, 2]);
+  assert.deepEqual(checkedFixIdsOf("spec_review_checking", findings), [2]);
+  const progress = { fix_selected_total: 3, fix_selected_done: 1 };
+  assert.equal(fixProgressLabelOf({ state: "spec_review_fixing", ...progress }), "直す指摘の進み: 1/3 件対応済み");
+  assert.equal(fixProgressLabelOf({ state: "impl_review_fixing", ...progress }), "直す指摘の進み: 1/3 件対応済み");
+  assert.equal(fixProgressLabelOf({ state: "impl_review_checking", ...progress }), null);
 });
 
 test("fixWorkplaceStateOf: レビュー時の作業場所が使えるなら既定にし、読み込み中は誤警告を出さず、使えない・不明なときは利用者に選択を促す", () => {

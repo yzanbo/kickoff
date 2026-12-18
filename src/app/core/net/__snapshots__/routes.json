@@ -1500,6 +1500,10 @@
     "device": "none"
   },
   {
+    "route": "PUT /api/projects/:projectId/tasks/:number/findings/selection",
+    "device": "none"
+  },
+  {
     "route": "PUT /api/projects/:projectId/tasks/:number/steps/order",
     "device": "none"
   },

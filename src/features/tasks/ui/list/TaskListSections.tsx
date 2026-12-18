@@ -12,6 +12,7 @@ import { StatusSlot, summaryState, TaskStateBadge } from "@/features/chat/ui";
 import type { CandidateView, StateGroupView } from "@/features/tasks/ui/boardModel";
 import { chatStatesTip } from "@/features/tasks/ui/chatDotModel";
 import { FixBadge } from "@/features/tasks/ui/parts/FixBadge";
+import { NoFindingsBadge } from "@/features/tasks/ui/parts/NoFindingsBadge";
 import { StepProgressBar } from "@/features/tasks/ui/parts/StepProgressBar";
 import { ProposalCard } from "@/features/tasks/ui/proposal/ProposalCard";
 import { candidateHasPending, proposalsByCandidate } from "@/features/tasks/ui/proposal/proposalModel";
@@ -46,7 +47,7 @@ function ChatStatesMark({ states }: { states: readonly AgentState[] | undefined 
 }
 
 /**
- * タスクの行（左端にチャットの状態の点・番号・名前（後ろにフォルダが見つからない印。取消は下に理由の 1 行目）・「直し」のバッジ・ステップの進み・押されていない確かめのベル。
+ * タスクの行（左端にチャットの状態の点・番号・名前（後ろにフォルダが見つからない印。取消は下に理由の 1 行目）・「直し」と「指摘なし」のバッジ・ステップの進み・押されていない確かめのベル。
  * 実装中・実装後レビュー中・実装後レビュー修正中は下の端に進みのバー）。いま見えているチャットのタスクは灰色の地（サイドバーで灰色になる行と同じ）。
  * 運んでほかのタスクの参考資料の欄・状態の小見出しへ落とせる
  */
@@ -77,6 +78,7 @@ function TaskRow({ s, task }: { s: TaskListState; task: TaskSummary }) {
         {reason && <span className="task-row-reason muted">{reason}</span>}
       </span>
       <FixBadge count={task.fix_count} />
+      <NoFindingsBadge task={task} />
       {progress && (
         <span
           className="task-row-progress muted"

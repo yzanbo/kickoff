@@ -9,31 +9,17 @@ import { taskWorktreeLabel } from "./taskStartModel";
 import { useTaskReviewFix, type TaskReviewFixState } from "./useTaskReviewFix";
 
 /**
- * 実装後レビュー確認で選んだ未対応の指摘を直すボタンとポップオーバー。中身は「実行する」などと同じ組み立て:
+ * 実装後レビュー確認で ☑ の付いた未対応の指摘を直すボタンとポップオーバー。中身は「実行する」などと同じ組み立て:
  * 先頭の説明 →［どのチャットで］の枠（頼む先のチャット・頼むチャットの AI・頼む文）→［修正先の作業場所］の枠 → 下に固定した始めるボタン
  */
-export function TaskReviewFixButton({
-  projectId,
-  detail,
-  selectedIds,
-  onStarted,
-}: {
-  projectId: number;
-  detail: TaskDetail;
-  selectedIds: readonly number[];
-  onStarted: () => void;
-}) {
+export function TaskReviewFixButton({ projectId, detail, selectedIds }: { projectId: number; detail: TaskDetail; selectedIds: readonly number[] }) {
   const { anchor, ...pop } = usePopover();
   const f = useTaskReviewFix(projectId, detail, selectedIds);
   const close = () => {
     pop.close();
     f.closed();
   };
-  const submit = () =>
-    f.submit(() => {
-      onStarted();
-      close();
-    });
+  const submit = () => f.submit(close);
 
   return (
     <>
@@ -43,7 +29,7 @@ export function TaskReviewFixButton({
         className="btn btn-primary"
         data-size="xs"
         disabled={selectedIds.length === 0}
-        data-tip={selectedIds.length === 0 ? "修正する未対応の指摘を選んでください" : undefined}
+        data-tip={selectedIds.length === 0 ? "直す未対応の指摘に ☑ を付けてください" : undefined}
         aria-haspopup="dialog"
         aria-expanded={pop.open}
         onClick={pop.toggle}
@@ -53,7 +39,7 @@ export function TaskReviewFixButton({
       {pop.open && (
         <Popover anchor={anchor} align="end" label="レビュー指摘を直す" title="レビュー指摘を直す" className="task-start-pop" dismissable={!f.starting} onClose={close}>
           <TaskStartFrame submitLabel={f.submitLabel} canSubmit={f.canSubmit} error={f.error} onSubmit={submit}>
-            <p className="muted small">選んだ {selectedIds.length} 件の指摘だけを修正します（確定済みのステップは変わりません）。</p>
+            <p className="muted small">☑ の付いた {selectedIds.length} 件の指摘だけを修正します（確定済みのステップは変わりません）。</p>
             <TaskStartCard>
               <FixTargetField f={f} />
               <TaskChatAiField ai={f.ai} />

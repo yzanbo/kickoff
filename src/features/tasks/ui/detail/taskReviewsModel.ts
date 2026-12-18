@@ -1,7 +1,9 @@
 // 1 件の画面の「レビュー指摘」欄の計算: 見出しの側ごとのレビュー完了回数・指摘件数、レビューごと（両側。新しく始めた順）の見出しと数・
-// 部分ごとの観点・指摘、レビューのファイル、修正時の作業場所候補
+// まだ答えていない「人の判断が要る」の数・部分ごとの観点と指摘、レビューのファイル、直す指摘と進み、修正時の作業場所候補
+import type { TaskState } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import type { GitWorktree } from "@shared/foundation/workplace";
+import { fixingSideOf, fixScopeOf, inFixScope, unansweredLabelOf } from "@shared/tasks/findings";
 import {
   completedReviewCountOf,
   findingsInReview,
@@ -30,11 +32,12 @@ export interface ReviewHeaderSummary {
   findingLabel: string;
 }
 
-/** レビューの中の、部分ごとの観点（実装後レビューはコード・仕様の見出しを付ける。仕様レビューは部分を持たないので 1 つで見出しなし） */
+/** レビューの中の、部分ごとの観点と指摘（実装後レビューはコード・仕様の見出しを付ける。仕様レビューは部分を持たないので 1 つで見出しなし） */
 export interface ViewpointGroupView {
   part: ReviewPart | null;
   head: string | null;
   viewpoints: TaskReviewViewpoint[];
+  findings: TaskReviewFinding[];
 }
 
 export interface ReviewRoundView {
@@ -43,6 +46,8 @@ export interface ReviewRoundView {
   title: string;
   /** 「観点 2/4・指摘 0 件」 */
   countLabel: string;
+  /** 「まだ答えていない 人の判断が要る N 件」（0 件なら null） */
+  unansweredLabel: string | null;
   groups: ViewpointGroupView[];
   findings: TaskReviewFinding[];
   defaultOpen: boolean;
@@ -88,11 +93,19 @@ export function reviewRoundCountLabel(review: Pick<TaskReview, "status" | "findi
   return `観点 ${checked}/${viewpoints.length}・${count === null ? "指摘数の記録なし" : `指摘 ${count} 件`}`;
 }
 
-/** 部分ごとの観点（実装後レビューは観点がなくてもコード・仕様の両方を出す。人がどちらへも足せるように） */
-export function viewpointGroupsOf(review: Pick<TaskReview, "id" | "side">, viewpoints: readonly TaskReviewViewpoint[]): ViewpointGroupView[] {
+/**
+ * 部分ごとの観点と指摘（実装後レビューは観点がなくてもコード・仕様の両方を出す。人がどちらへも足せるように）。部分のない指摘（実装後レビューで
+ * 再指摘した仕様側の指摘）はコードに並べる
+ */
+export function viewpointGroupsOf(review: Pick<TaskReview, "id" | "side">, viewpoints: readonly TaskReviewViewpoint[], findings: readonly TaskReviewFinding[]): ViewpointGroupView[] {
   const list = viewpointsOf(viewpoints, review.id);
-  if (review.side === "spec") return [{ part: null, head: null, viewpoints: list }];
-  return REVIEW_PARTS.map((part) => ({ part, head: REVIEW_PART_LABELS[part], viewpoints: list.filter((v) => (v.part ?? "code") === part) }));
+  if (review.side === "spec") return [{ part: null, head: null, viewpoints: list, findings: [...findings] }];
+  return REVIEW_PARTS.map((part) => ({
+    part,
+    head: REVIEW_PART_LABELS[part],
+    viewpoints: list.filter((v) => (v.part ?? "code") === part),
+    findings: findings.filter((f) => (f.part ?? "code") === part),
+  }));
 }
 
 /**
@@ -109,7 +122,8 @@ export function reviewsViewOf(detail: Pick<TaskDetail, "task" | "reviews" | "vie
       review,
       title: reviewRoundTitle(review),
       countLabel: reviewRoundCountLabel(review, viewpointsOf(detail.viewpoints, review.id), findings.length),
-      groups: viewpointGroupsOf(review, detail.viewpoints),
+      unansweredLabel: unansweredLabelOf(findings),
+      groups: viewpointGroupsOf(review, detail.viewpoints, findings),
       findings,
       defaultOpen: anyOpen ? open : index === 0,
     };
@@ -117,6 +131,16 @@ export function reviewsViewOf(detail: Pick<TaskDetail, "task" | "reviews" | "vie
   const side = reviewingSideOf(detail.task.state);
   return { rounds, waiting: side !== null && !detail.task.review_started ? side : null, standalone: standaloneFindings(detail.findings), files: [...files] };
 }
+
+/** 直すボタンに渡す指摘（直す範囲の、☑ の付いた未対応。☑ は未対応にしか付かないが、画面の古い中身でも数えないよう状態も見る） */
+export const checkedFixIdsOf = (state: TaskState, findings: readonly Pick<TaskReviewFinding, "id" | "side" | "status" | "selected_for_fix">[]): number[] => {
+  const scope = fixScopeOf(state);
+  return findings.flatMap((f) => (f.status === "open" && f.selected_for_fix && inFixScope(scope, f) ? [f.id] : []));
+};
+
+/** 修正の状態の進み（直す指摘のうち修正済み・見送りの数。修正の記録で数えるので、直し終えて ☑ が外れたものも分母に残る。ほかの状態は null） */
+export const fixProgressLabelOf = (task: Pick<TaskSummary, "state" | "fix_selected_total" | "fix_selected_done">): string | null =>
+  fixingSideOf(task.state) === null ? null : `直す指摘の進み: ${task.fix_selected_done}/${task.fix_selected_total} 件対応済み`;
 
 /** レビュー指摘修正の作業場所の候補と既定値（レビュー時の作業場所が使えるなら既定、使えない/不明なら利用者が選ぶ） */
 export interface FixWorkplaceState {

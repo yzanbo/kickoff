@@ -1,6 +1,7 @@
 import "./TaskReviews.css";
 import { useState } from "react";
 import { FileText, MessageSquareWarning, Plus } from "lucide-react";
+import { checkAllViewOf, unansweredLabelOf } from "@shared/tasks/findings";
 import { taskFolderPath } from "@shared/tasks/names";
 import { REVIEW_SIDE_LABELS, reviewingSideOf } from "@shared/tasks/reviews";
 import type { TaskDetail } from "@shared/tasks/types";
@@ -13,16 +14,17 @@ import { taskReviewFiles } from "@/features/tasks/ui/fileTreeModel";
 import { StepProgressBar } from "@/features/tasks/ui/parts/StepProgressBar";
 import { openNoteFrom, type TaskNav } from "@/features/tasks/ui/taskNav";
 import { AddFindingForm } from "./AddFindingForm";
+import { checkAllFindings } from "./findingActions";
 import { TaskFindingRow } from "./TaskFindingRow";
 import { taskSectionFoldKey, reviewSpecialFoldKey } from "./taskFoldKeys";
 import { TaskReviewFixButton } from "./TaskReviewFixButton";
 import { TaskReviewRound } from "./TaskReviewRound";
-import { reviewSectionSummaryOf, reviewsViewOf } from "./taskReviewsModel";
+import { checkedFixIdsOf, fixProgressLabelOf, reviewSectionSummaryOf, reviewsViewOf } from "./taskReviewsModel";
 
 /**
  * 「レビュー指摘」の欄: 側ごとに完了したレビューの回数・未対応/全件数を見出しに表示（閉じていても読める）。レビューごと（両側）に観点と指摘を並べ、
- * 各回と各指摘の開閉を独立して保存し、実装後レビュー確認では未対応の指摘を選んで［レビュー指摘を直す］を開始できる。
- * レビュー中で回が始まる前は、AI がレビューを始めると回が出ることを添える
+ * 各回と各指摘の開閉を独立して保存する。直す範囲に未対応があれば［〇〇の未対応をすべてチェック］を置き、実装後レビュー確認では ☑ の指摘で
+ * ［レビュー指摘を直す］を開始できる。修正の状態では直す指摘の進みを出す。レビュー中で回が始まる前は、AI がレビューを始めると回が出ることを添える
  */
 export function TaskReviews({ nav, detail }: { nav: TaskNav; detail: TaskDetail }) {
   const { projectId } = nav;
@@ -35,13 +37,11 @@ export function TaskReviews({ nav, detail }: { nav: TaskNav; detail: TaskDetail 
   const summary = reviewSectionSummaryOf(task, detail.reviews, files.length);
   const view = reviewsViewOf(detail, files);
   const [adding, setAdding] = useState(false);
-  const [picked, setPicked] = useState<number[]>([]);
-
-  const selectable = task.state === "impl_review_checking";
-  const openIdSet = new Set(detail.findings.filter((f) => f.status === "open").map((f) => f.id));
-  const selectedIds = selectable ? picked.filter((id) => openIdSet.has(id)) : [];
-  const selectedSet = new Set(selectedIds);
-  const toggleSelect = (id: number, checked: boolean) => setPicked((prev) => (checked ? [...new Set([...prev, id])] : prev.filter((x) => x !== id)));
+  const checkAll = checkAllViewOf(task.state, detail.findings);
+  const fixable = task.state === "impl_review_checking";
+  const fixIds = fixable ? checkedFixIdsOf(task.state, detail.findings) : [];
+  const progress = fixProgressLabelOf(task);
+  const standaloneUnanswered = unansweredLabelOf(view.standalone);
 
   return (
     <div className={FOLD_ROW.wrap}>
@@ -76,53 +76,48 @@ export function TaskReviews({ nav, detail }: { nav: TaskNav; detail: TaskDetail 
           />
         }
       />
-      {/* 進み（実装後レビュー修正中は選んだ指摘、レビュー中はその側のいまの回の観点） */}
+      {/* 進み（実装後レビュー修正中は直す指摘、レビュー中はその側のいまの回の観点） */}
       {(task.state === "impl_review_fixing" || reviewingSideOf(task.state) !== null) && <StepProgressBar task={task} className="task-steps-bar" />}
       <Collapse open={fold.open} indent>
-        {adding && <AddFindingForm projectId={projectId} number={task.number} onDone={() => setAdding(false)} />}
-        {selectable && (
+        {adding && <AddFindingForm projectId={projectId} number={task.number} state={task.state} onDone={() => setAdding(false)} />}
+        {(checkAll || fixable) && (
           <div className="task-review-fix-bar">
-            <span className="muted small">
-              {task.open_findings_count > 0 ? `未対応の指摘を選んで修正を開始できます（選択中 ${selectedIds.length} 件）` : "未対応の指摘はありません"}
-            </span>
-            <TaskReviewFixButton projectId={projectId} detail={detail} selectedIds={selectedIds} onStarted={() => setPicked([])} />
+            {checkAll ? (
+              <button type="button" className="btn" data-size="xs" onClick={() => void checkAllFindings(projectId, task.number, !checkAll.allChecked)}>
+                {checkAll.label}
+              </button>
+            ) : (
+              <span className="muted small">未対応の指摘はありません</span>
+            )}
+            {fixable && <TaskReviewFixButton projectId={projectId} detail={detail} selectedIds={fixIds} />}
           </div>
         )}
-        {task.state === "impl_review_fixing" && (
-          <p className="task-detail-note muted small">
-            修正対象の進み: {task.fix_selected_done}/{task.fix_selected_total} 件対応済み
-          </p>
-        )}
+        {progress && <p className="task-detail-note muted small">{progress}</p>}
         {view.waiting && (
           <p className="task-detail-note muted small">
             {REVIEW_SIDE_LABELS[view.waiting]}の回は、まだ始まっていません（AI がレビューを始めると、ここに回が出ます）。
           </p>
         )}
         {view.rounds.map((round) => (
-          <TaskReviewRound
-            key={round.review.id}
-            projectId={projectId}
-            number={task.number}
-            round={round}
-            selectable={selectable}
-            selectedIds={selectedSet}
-            onToggleSelect={toggleSelect}
-          />
+          <TaskReviewRound key={round.review.id} projectId={projectId} number={task.number} round={round} />
         ))}
         {view.standalone.length > 0 && (
-          <FoldSection look={FOLD_ROW} wrapClassName="task-review-round" label="手動登録の指摘" count={view.standalone.length} open={manualFold.open} onToggle={manualFold.toggle}>
+          <FoldSection
+            look={FOLD_ROW}
+            wrapClassName="task-review-round"
+            label={
+              <span className="task-review-round-head">
+                <span>手動登録の指摘</span>
+                {standaloneUnanswered && <span className="task-review-unanswered small">{standaloneUnanswered}</span>}
+              </span>
+            }
+            count={view.standalone.length}
+            open={manualFold.open}
+            onToggle={manualFold.toggle}
+          >
             <ul className="task-findings">
               {view.standalone.map((f) => (
-                <TaskFindingRow
-                  key={f.id}
-                  projectId={projectId}
-                  number={task.number}
-                  scope="manual"
-                  finding={f}
-                  selectable={selectable && f.status === "open"}
-                  selected={selectedSet.has(f.id)}
-                  onToggleSelect={toggleSelect}
-                />
+                <TaskFindingRow key={f.id} projectId={projectId} number={task.number} scope="manual" finding={f} />
               ))}
             </ul>
           </FoldSection>

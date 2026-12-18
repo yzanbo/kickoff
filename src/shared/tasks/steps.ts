@@ -14,7 +14,7 @@ export interface TaskStepList {
   kind: StepListKind;
   /** 種類ごとの番号（1 から） */
   number: number;
-  /** 直しのリストの、直す指摘（修正対象の印が付いた未対応の指摘）の数。作った・使い回したときに数える（実装のリストは null） */
+  /** 直しのリストの、直す指摘（☑ の付いた指摘。どれも未対応）の数。作った・使い回したときに数える（実装のリストは null） */
   finding_count: number | null;
   created_at: string;
   /** いまのリストにした時刻（作ったときと、状態に入ってこのリストを選んだとき（使い回しも）に進める） */

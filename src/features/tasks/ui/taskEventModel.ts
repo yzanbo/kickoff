@@ -43,6 +43,15 @@ export function candidateMoveText(from: string, to: string): string {
   return parts.length > 0 ? `${parts.join("、")}た` : "動かした";
 }
 
+/** 指摘の ☑・チップ・答えの記録の文（answer は答えの文の 1 行目） */
+const FINDING_EDIT_TEXTS: Record<Extract<TaskEventDetail, { kind: "finding_edit" }>["change"], (title: string, answer: string | null) => string> = {
+  checked: (title) => `レビュー指摘「${title}」に ☑ を付けた`,
+  unchecked: (title) => `レビュー指摘「${title}」の ☑ を外した`,
+  needs_human: (title) => `レビュー指摘「${title}」を「人の判断が要る」にした`,
+  ai_ok: (title) => `レビュー指摘「${title}」を「AI に任せてよい」にした`,
+  answered: (title, answer) => (answer ? `レビュー指摘「${title}」に答えた（${answer}）` : `レビュー指摘「${title}」に答えた`),
+};
+
 /** 何が変わったか */
 export function eventText(detail: TaskEventDetail): string {
   switch (detail.kind) {
@@ -88,7 +97,11 @@ export function eventText(detail: TaskEventDetail): string {
       return note ? `${base}（${note}）` : base;
     }
     case "fix_targets_selected":
-      return `修正対象のレビュー指摘を ${detail.count} 件選んだ`;
+      return `直すレビュー指摘を ${detail.count} 件選んで ☑ を付けた`;
+    case "finding_edit":
+      return FINDING_EDIT_TEXTS[detail.change](detail.title, firstLine(detail.answer));
+    case "findings_checked":
+      return detail.checked ? `直す範囲の未対応 ${detail.count} 件に ☑ を付けた` : `直す範囲の未対応 ${detail.count} 件の ☑ を外した`;
     case "github_link_added":
       return `GitHub の ${taskGitHubLinkLabel({ kind: detail.link_kind, repo: detail.repo, number: detail.number })} を紐づけた`;
     case "github_link_removed":

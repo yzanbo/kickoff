@@ -56,7 +56,9 @@ test("fixInChat: sendChat が失敗したら実装後レビュー確認・選択
     const taskDir = service.folderPathOf(project, task.folder);
     fs.mkdirSync(taskDir, { recursive: true });
     const r1 = service.reviews.createReview(task.id, "impl", { workplace: { kind: "main", worktree_path: null }, snapshot: null, at: clock.iso() });
-    const f1 = service.reviews.addFinding(task.id, { reviewId: r1.id, title: "修正対象A", body: "本文", evidence: null, actor: "ai" });
+    // ☑ のない指摘を、直しを始めるときに選ぶ（取り消すと、そのとき付けた ☑ だけが外れる）
+    const chip = { needsHuman: false, question: null, options: null, skipReason: null };
+    const f1 = service.reviews.addFinding(task.id, { reviewId: r1.id, side: "impl", part: "code", title: "修正対象A", body: "本文", evidence: null, chip, selected: false, actor: "ai" });
     service.reviews.completeReview(r1.id, clock.iso());
     await service.backupTask(project, task.id);
 
@@ -75,7 +77,7 @@ test("fixInChat: sendChat が失敗したら実装後レビュー確認・選択
       chatOf: (id) => store.chats.get(id),
       implWorkplace: async () => ({ kind: "main", recorded: true }),
       sendChat: async () => {
-        // sendChat が呼ばれる瞬間は DB が review_fixing・修正対象・新しい実装作業場所になっている
+        // sendChat が呼ばれる瞬間は DB が review_fixing・☑・新しい実装作業場所になっている
         const row = service.require(project, 1);
         assert.equal(row.state, "impl_review_fixing");
         assert.equal(row.impl_workplace_kind, "worktree");

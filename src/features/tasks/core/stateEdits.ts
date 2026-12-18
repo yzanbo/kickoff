@@ -1,4 +1,4 @@
-// タスクの状態変更とレビューの回・修正対象の原子的な更新（DB トランザクション内で確定し、控えと通知は確定後に更新する）。
+// タスクの状態変更とレビューの回・直す指摘の ☑ の原子的な更新（DB トランザクション内で確定し、控えと通知は確定後に更新する）。
 // 状態を移すのは moveInTx の 1 か所で、入ったときに起きることは stateEntry.ts（どの移し方でも同じ。移しても何も消さない）。
 // レビュー中から抜けるのは「終えて確認にする」と「中断して戻す」だけ（人は flow.ts の reviewExitBlockReason、AI は reviewRoundModel.ts の reviewLeaveOf）
 import type { Project } from "@shared/projects/types";
@@ -16,7 +16,7 @@ import { AI_REVIEW_NOT_STARTED, reviewBackOf, reviewLeaveOf, type ReviewLeave } 
 import type { TaskService } from "./service";
 import { enterState, type StateEntry } from "./stateEntry";
 
-/** 状態変更の追加引数（押している最中の確かめ・人が移す道・取消理由（省ける）・修正対象の指摘・実装の作業場所） */
+/** 状態変更の追加引数（押している最中の確かめ・人が移す道・取消理由（省ける）・直す指摘・実装の作業場所） */
 export interface SetStateOptions {
   except?: number;
   /** 人が移す道（PATCH の via。頼むルートは start。AI のツールと、確かめを押して移すときは省く） */
@@ -26,7 +26,7 @@ export interface SetStateOptions {
   implWorkplace?: TaskWorkplace | null;
 }
 
-/** 直しの開始を取り消すときに戻すもの（前の状態になった時刻・前の実装の作業場所・足した記録・新しく付けた修正対象の印） */
+/** 直しの開始を取り消すときに戻すもの（前の状態になった時刻・前の実装の作業場所・足した記録・新しく付けた ☑） */
 export interface FixStartUndo {
   prevChangedAt: string;
   prevImplWorkplace: { kind: TaskWorkplaceKind | null; worktree_path: string | null };
@@ -42,7 +42,7 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">) {
 
   /**
    * 状態を移す（トランザクションの中で呼ぶ）。入ったときに起きること（stateEntry）を当て、状態の記録を残し、合わなくなった確かめを「済んでいます」にする。
-   * 足した記録と新しく付けた修正対象の印も返す（直しの開始を取り消すときに戻す）
+   * 足した記録と新しく付けた ☑ も返す（直しの開始を取り消すときに戻す）
    */
   function moveInTx(t: TaskRow, to: TaskState, e: Omit<StateEntry, "from">, except?: number) {
     const entered = enterState(s, t, to, { ...e, from: t.state });
@@ -77,7 +77,7 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">) {
 
   /**
    * 状態を変える（人も AI も、どの状態からどの状態へも移せる。flow.ts）。人がメニュー・ドラッグで AI の番（青）の状態へ入るのは断る（moveBlockReason）。
-   * レビュー開始・完了・修正対象選択・ステップのリストは同じ IMMEDIATE トランザクションで記録し、
+   * レビュー開始・完了・直す指摘の ☑ と修正の記録・ステップのリストは同じ IMMEDIATE トランザクションで記録し、
    * 既に同じ状態なら冪等に何もしない（同時操作や完了の再試行でレビュー回数を二重に増やさない）
    */
   async function setState(project: Project, number: number, to: TaskState, actor: Actor, opts: SetStateOptions = {}): Promise<TaskRow> {
@@ -101,15 +101,16 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">) {
         const leave = reviewLeave(t, to, actor, opts.via);
         // 取消の理由は省ける。取消にするときは、書いた理由（なければなし）にする
         const reason = to === "cancelled" ? reasonOf(opts.reason) : null;
-        // 直す指摘を選ばずに修正中へ入ったときは、修正対象の印を変えない
+        // 直す指摘を選ばずに修正中へ入ったときは、入るときの ☑ の決まりに従う（stateEntry.ts）
         const fixIds = to === "impl_review_fixing" && opts.fixFindingIds !== undefined ? validateFixFindingIds(s, t, opts.fixFindingIds) : null;
-        const entry = { actor, now: clock.iso(), reason, fixIds, implWorkplace: opts.implWorkplace };
+        const entry = { actor, now: clock.iso(), reason, via: opts.via, fixIds, implWorkplace: opts.implWorkplace };
         if (leave?.kind !== "interrupt") return { row: moveInTx(t, to, entry, opts.except).row, changed: true, notify: true };
-        // 中断して入る前の状態へ戻してから移す（状態の履歴に 2 行。行き先が戻る先なら 1 行）。回は中断中にして、次に始めるときに見ていたものを比べる
+        // 中断して入る前の状態へ戻してから移す（状態の履歴に 2 行。行き先が戻る先なら 1 行）。回は中断中にして、次に始めるときに見ていたものを比べる。
+        // 戻すのは元に戻すのと同じなので、戻る先が修正の状態でも ☑ を付けず、修正の記録も作らない
         const side = reviewingSideOf(t.state);
         const open = side === null ? undefined : s.reviews.startedReview(t.id, side);
         if (open) s.reviews.setStatus(open.id, "interrupted");
-        const back = moveInTx(t, leave.back, { ...entry, reason: null, fixIds: null }, opts.except).row;
+        const back = moveInTx(t, leave.back, { ...entry, reason: null, via: "undo", fixIds: null }, opts.except).row;
         return { row: leave.then === null ? back : moveInTx(back, leave.then, entry, opts.except).row, changed: true, notify: true };
       },
       "immediate",
@@ -153,8 +154,8 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">) {
   }
 
   /**
-   * チャットの起動や送信に失敗したとき、直しの開始を取り消す（実装後レビュー確認へ戻し、足した記録・新しく付けた修正対象の印・実装の作業場所を戻す）。
-   * 前から付いていた修正対象の印は外さない（始める前の様子へ戻すだけ）。入ったときに作った・確定したステップのリストと完了条件の印は残す
+   * チャットの起動や送信に失敗したとき、直しの開始を取り消す（実装後レビュー確認へ戻し、足した記録・新しく付けた ☑・実装の作業場所を戻す）。
+   * 前から付いていた ☑ は外さない（始める前の様子へ戻すだけ）。入ったときに作った・確定したステップのリストと完了条件の印は残す
    * （空のリストは次に入ったときに使い回し、確定と印は書き換えを止めない記録なので）
    */
   async function rollbackFixStart(project: Project, number: number, undo: FixStartUndo): Promise<void> {

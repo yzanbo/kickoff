@@ -4,6 +4,7 @@ import type { DatabaseSync } from "node:sqlite";
 import type { Project } from "@shared/projects/types";
 import type { BusEvent } from "@shared/foundation/contract";
 import { compareTasks } from "@shared/chat/chatTask";
+import { EMPTY_FINDING_COUNTS } from "@shared/tasks/findings";
 import { createSerial } from "@shared/foundation/serial";
 import type { Chat } from "@shared/chat/types";
 import { CANDIDATE_FOLDER, TASK_ROOT, candidateItemName, taskNameOf } from "@shared/tasks/names";
@@ -28,7 +29,7 @@ import { carryOverLegacyCandidates } from "./candidateCarryOver";
 import { pendingFoldersOf, type ImportChats } from "./pending";
 import { refViewOf } from "./refPresence";
 import { createSelfMoves } from "./selfMoves";
-import { candidateItemOf, countBy, EMPTY_FINDING_COUNTS, reviewGlanceOf, summarizeTask } from "./summaries";
+import { candidateItemOf, countBy, reviewGlanceOf, summarizeTask } from "./summaries";
 
 /**
  * ノートの機能から借りるもの（ノートのフォルダと、その中のものの操作。ノートの操作と同じ道を通り、ノートのチャットの付け替えと知らせの notes も出る）。
@@ -196,14 +197,14 @@ export function createTaskService(deps: TaskServiceDeps) {
     });
     return {
       row,
-      summary: summarizeTask(row, found, steps.countOf(row.id), records.proposals.pending({ taskId: row.id }).length, records.events.fixCountOf(row.id), review, reviews.findingSummaryOf(row.id)),
+      summary: summarizeTask(row, found, steps.countOf(row.id), records.proposals.pending({ taskId: row.id }).length, records.events.fixCountOf(row.id), review, reviews.fixRecords.countsOf(row.id, row.state)),
     };
   };
 
   /** 一覧のうち取り込み待ちの中身を除いたものと、そのとき置き場を読んだ結果（AI の一覧は、取り込み待ちの数と探すのにタスク候補だけを使う） */
   const overview = async (project: Project): Promise<{ board: Omit<TaskBoard, "pending">; sync: TaskSync }> => {
     const found = await sync(project);
-    const [counts, fixes, reviewCounts, findingCounts] = [steps.counts(project.id), records.events.fixCounts(project.id), reviews.completedCounts(project.id), reviews.findingSummaries(project.id)];
+    const [counts, fixes, reviewCounts, findingCounts] = [steps.counts(project.id), records.events.fixCounts(project.id), reviews.completedCounts(project.id), reviews.fixRecords.countsIn(project.id, new Map(found.tasks.map((t) => [t.id, t.state])))];
     const [startedSides, viewpointCounts] = [reviews.startedSides(project.id), reviews.viewpoints.counts(project.id)];
     const glance = (t: TaskRow) =>
       reviewGlanceOf(t, { completed: reviewCounts.get(t.id) ?? 0, startedSides: startedSides.get(t.id) ?? [], last: () => records.events.stateChanges(t.id).at(-1), viewpoints: viewpointCounts.get(t.id) });

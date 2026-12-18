@@ -1,17 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { completedReviewCountOf, findingCountsOf, findingsInReview, isOpenReview, openReviewOf, reviewingSideOf, reviewTitle, standaloneFindings, viewpointsOf } from "./reviews";
+import { completedReviewCountOf, findingsInReview, isOpenReview, openReviewOf, reviewingSideOf, reviewTitle, standaloneFindings, viewpointsOf } from "./reviews";
 import { makeTaskReview, makeTaskReviewFinding, makeTaskReviewViewpoint } from "./testing";
-
-test("findingCountsOf: 未対応・全件・選択した修正対象の進みを数える", () => {
-  const findings = [
-    makeTaskReviewFinding(1, "未対応・対象", { status: "open", selected_for_fix: true }),
-    makeTaskReviewFinding(2, "修正済み・対象", { status: "fixed", selected_for_fix: true }),
-    makeTaskReviewFinding(3, "見送り・対象", { status: "wont_fix", selected_for_fix: true }),
-    makeTaskReviewFinding(4, "未対応・対象外", { status: "open", selected_for_fix: false }),
-  ];
-  assert.deepEqual(findingCountsOf(findings), { open: 2, total: 4, selectedTotal: 3, selectedDone: 2 });
-});
 
 test("completedReviewCountOf: 側ごとに完了したレビューの回だけを数え、進行中・中断中・閉じた回は含めない", () => {
   const reviews = [

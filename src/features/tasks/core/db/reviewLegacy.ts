@@ -1,6 +1,6 @@
 // 控えから戻すレビューの記録・観点・指摘の型と、古い控え（側を持たない回ごとの記録・history だけの控え）の読み替え
 import type { TaskState } from "@shared/chat/chatTask";
-import type { FindingEntryKind, FindingStatus, ReviewSide, ReviewStatus, ReviewWorkplaceKind } from "@shared/tasks/reviews";
+import type { FindingAnswer, FindingEntryKind, FindingOption, FindingStatus, ReviewPart, ReviewSide, ReviewStatus, ReviewWorkplaceKind } from "@shared/tasks/reviews";
 import type { Actor } from "@shared/tasks/types";
 import type { StateChange } from "./records";
 import type { RestoredViewpoint } from "./viewpoints";
@@ -28,16 +28,23 @@ export interface RestoredFindingEntry {
   created_at: string;
 }
 
-/** 控えから戻す指摘 */
+/** 控えから戻す指摘（☑ は未対応のものだけ戻す。表の CHECK に合わせるため） */
 export interface RestoredFinding {
   first_review_side: ReviewSide | null;
   first_review_number: number | null;
   title: string;
   body: string;
   evidence: string | null;
+  side: ReviewSide;
+  part: ReviewPart | null;
   status: FindingStatus;
   resolution: string | null;
   selected_for_fix: boolean;
+  needs_human: boolean;
+  question: string | null;
+  options: FindingOption[] | null;
+  skip_reason: string | null;
+  answer: FindingAnswer | null;
   created_by: Actor;
   updated_by: Actor;
   created_at: string;

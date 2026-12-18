@@ -10,7 +10,7 @@
 - `detail/BranchNameField.tsx`・`BranchSuggestPanel.tsx`・`useBranchSuggest.ts`・`branchSuggestModel.ts`: 接頭辞（8 候補＋「なし」と AI 編集可否）・1 プッシュ実効設定・［∨］詳細
 - `detail/TaskChatAiField.tsx`・`useTaskChatAiOptions.ts`・`taskChatAiModel.ts`・`DetailsToggle.tsx`: 頼むチャットの AI
 - `detail/TaskSteps.tsx`・`StepTextEditor.tsx`: ステップのリスト（いまのリストだけ開く・完了条件は `goal`。`useTaskSteps`・`stepDrafts.ts`・`taskStepsModel.ts`・`taskFoldKeys.ts`）
-- `detail/TaskReviews.tsx`・`TaskReviewRound.tsx`・`ReviewViewpoints.tsx`・`TaskFindingRow.tsx`・`TaskReviewFixButton.tsx`: レビューごと（部分・観点・指摘）・修正対象選択（`useTaskReviewFix.ts`・`taskReviewsModel.ts`）
+- `detail/TaskReviews.tsx`・`TaskReviewRound.tsx`・`ReviewViewpoints.tsx`・`TaskFindingRow.tsx`・`TaskReviewFixButton.tsx`: レビューごと（部分・観点・指摘・☑・答え）・直す（`useTaskReviewFix.ts`・`taskReviewsModel.ts`）
 - `detail/TaskGitHubLinks.tsx`・`settings/`: GitHub 紐づけ（行 `TaskGitHubLinkRow.tsx`・`taskGitHubModel.ts`）・⚙「タスク」節（接頭辞＋ 5 種の頼み方。共通は接頭辞非表示）。`chatTaskSource.ts`・`noteTasks.ts`: 連携
 
 ## 決まり

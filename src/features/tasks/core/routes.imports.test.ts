@@ -195,7 +195,7 @@ test("名前が番号で始まるチャット（2 つの形・アーカイブし
   assert.equal((await detail(other)).chats.some((c) => c.id === taken.id), true);
 });
 
-test("旧控えと新控えの取り込み: 完了回数が重複せず、レビュー履歴・再指摘・修正対象・状態を往復復元できる", async () => {
+test("旧控えと新控えの取り込み: 完了回数が重複せず、レビュー履歴・再指摘・☑・状態を往復復元できる", async () => {
   const { root, detail, importFolders, folder } = setupImports();
 
   // 1. 旧控え（reviews なし）: history の reviewing → confirming から 2 回を復元し、新控えを書き出す
@@ -253,7 +253,7 @@ test("旧控えと新控えの取り込み: 完了回数が重複せず、レビ
   assert.equal(d71.reviews.length, 2);
   assert.deepEqual(d71.viewpoints.map((v) => v.text), ["型を見る"]);
 
-  // 2. 新控え（レビュー 2 回・再指摘・修正対象・実装後レビュー修正済み）を往復復元しても重複しない
+  // 2. 新控え（レビュー 2 回・再指摘・☑・実装後レビュー修正済み）を往復復元しても重複しない
   const richBackup = {
     kind: "kickoff-task",
     version: 1,
@@ -319,8 +319,12 @@ test("旧控えと新控えの取り込み: 完了回数が重複せず、レビ
   const d72 = await detail(72);
   assert.equal(d72.task.state, "impl_review_fixed");
   assert.equal(d72.task.review_completed_count, 2);
-  assert.equal(d72.task.fix_selected_total, 1);
-  assert.equal(d72.task.fix_selected_done, 1);
+  // ☑ は未対応の指摘にだけ戻す。側・部分・チップを持つ前の控えは、移行と同じく実装側・コード・AI に任せてよい（修正の状態でないので修正の記録は作らない）
+  assert.deepEqual([d72.task.fix_selected_total, d72.task.fix_selected_done], [0, 0]);
+  assert.deepEqual(
+    d72.findings.map((f) => [f.side, f.part, f.selected_for_fix, f.needs_human, f.answer]),
+    [["impl", "code", false, false, null]],
+  );
   assert.equal(d72.reviews.length, 2);
   assert.equal(d72.findings.length, 1);
   assert.deepEqual(

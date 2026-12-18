@@ -2,7 +2,17 @@
 import { col, table } from "@/foundation/core/db/table";
 import type { TaskGitHubLinkKind } from "@shared/tasks/githubLinks";
 import type { TaskBranchPrefix } from "@shared/tasks/branches";
-import type { FindingEntryKind, FindingStatus, ReviewPart, ReviewSide, ReviewStatus, ReviewWorkplaceKind } from "@shared/tasks/reviews";
+import type {
+  FindingAnswerKind,
+  FindingAnswerVia,
+  FindingEntryKind,
+  FindingOption,
+  FindingStatus,
+  ReviewPart,
+  ReviewSide,
+  ReviewStatus,
+  ReviewWorkplaceKind,
+} from "@shared/tasks/reviews";
 import type { StepListKind } from "@shared/tasks/steps";
 import type { Actor, CandidateEventDetail, CandidateState, ProposalPayload, ProposalStatus, TaskEventDetail, TaskRefKind } from "@shared/tasks/types";
 import type { TaskWorkplaceKind } from "@shared/tasks/workplace";
@@ -169,13 +179,40 @@ export const taskReviewFindingsTable = table(
     evidence: col.text().nullable(),
     status: col.text<FindingStatus>(),
     resolution: col.text().nullable(),
+    /** ☑（直す印）。未対応の指摘にだけ付く（表の CHECK で守る） */
     selected_for_fix: col.bool(),
+    side: col.text<ReviewSide>(),
+    /** 実装後側の部分（仕様側は null） */
+    part: col.text<ReviewPart>().nullable(),
+    /** チップ（true は「人の判断が要る」） */
+    needs_human: col.bool(),
+    question: col.text().nullable(),
+    options: col.json<FindingOption[]>().nullable(),
+    skip_reason: col.text().nullable(),
+    /** 答え（答えていなければ 4 つとも null。option は 0 始まりの番号、text は「そのほか」の文） */
+    answer_kind: col.text<FindingAnswerKind>().nullable(),
+    answer_option: col.int().nullable(),
+    answer_text: col.text().nullable(),
+    answer_via: col.text<FindingAnswerVia>().nullable(),
+    answered_at: col.time().nullable(),
     created_by: col.text<Actor>(),
     updated_by: col.text<Actor>(),
     created_at: col.time(),
     updated_at: col.time(),
   },
   { order: "id", touch: "updated_at" },
+);
+
+/** 修正の記録（側ごと。修正の状態へ入ったときに作るか続け、進みの分母をこの記録の対象で数える） */
+export const taskFixRecordsTable = table(
+  "task_fix_records",
+  {
+    id: col.int(),
+    task_id: col.int(),
+    side: col.text<ReviewSide>(),
+    created_at: col.time(),
+  },
+  { order: "id" },
 );
 
 /** レビュー指摘の経緯と各回での報告（古い順） */

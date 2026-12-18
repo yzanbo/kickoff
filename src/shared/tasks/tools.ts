@@ -26,7 +26,8 @@ const FOLDER_EDIT_KINDS: readonly unknown[] = ["add_folder", "rename_folder", "t
 /**
  * タスクの変え方（edit_task の kind。edit_step・remove_step はチェックのないステップだけ（どのリストのものでも）。set_goal は完了条件の印を付け替える。
  * write_viewpoints はいまのレビューのまだ見ていない観点（☐）を丸ごと書き直す（☑ は残す）。add_viewpoint・edit_viewpoint・remove_viewpoint は観点を 1 つずつ
- * （直す・消すのは ☐ だけ）。new_review はいまのレビューを閉じて新しい回を始める。add_github・remove_github は GitHub の PR・Issue の紐づけ。
+ * （直す・消すのは ☐ だけ）。new_review はいまのレビューを閉じて新しい回を始める。answer_finding はチャットで受けた答えを指摘に書き、select_findings は直す範囲の
+ * ☑ を選んだ指摘だけに付け直す。add_github・remove_github は GitHub の PR・Issue の紐づけ。
  * state は状態を移す（どの状態へも聞かずに移せる。レビュー中からは、確認へは終えて、ほかへは中断してから移す。flow.ts））
  */
 export const TASK_EDIT_KINDS = [
@@ -41,6 +42,8 @@ export const TASK_EDIT_KINDS = [
   "new_review",
   "add_finding",
   "update_finding",
+  "answer_finding",
+  "select_findings",
   "add_ref",
   "remove_ref",
   "add_github",
@@ -62,6 +65,8 @@ const TASK_EDIT_KIND_LABELS: Record<TaskEditKind, string> = {
   new_review: "レビューを新しい回にする",
   add_finding: "レビュー指摘を登録する",
   update_finding: "レビュー指摘を更新する",
+  answer_finding: "レビュー指摘の答えを書く",
+  select_findings: "直す指摘を選び直す",
   add_ref: "参考資料を足す",
   remove_ref: "参考資料を外す",
   add_github: "GitHub の PR・Issue を紐づける",

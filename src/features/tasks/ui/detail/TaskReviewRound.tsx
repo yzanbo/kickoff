@@ -14,24 +14,10 @@ const emptyFindingsText = (round: ReviewRoundView): string => {
 };
 
 /**
- * レビュー 1 件（「実装後レビュー 2 回目（中断中）」と「観点 2/4・指摘 0 件」の見出しで、独立して開閉を保存する）。中に部分ごとの観点
- * （実装後レビューはコード・仕様）と、その回で報告・再指摘された指摘を並べる。実装後レビュー確認では未対応の指摘を修正対象に選べる
+ * レビュー 1 件（「実装後レビュー 2 回目（中断中）」と「観点 2/4・指摘 0 件」と「まだ答えていない 人の判断が要る N 件」の見出しで、独立して開閉を保存する）。
+ * 中に部分ごとの観点と指摘（実装後レビューはコード・仕様）を並べる。指摘はその回で報告・再指摘されたもの
  */
-export function TaskReviewRound({
-  projectId,
-  number,
-  round,
-  selectable,
-  selectedIds,
-  onToggleSelect,
-}: {
-  projectId: number;
-  number: number;
-  round: ReviewRoundView;
-  selectable: boolean;
-  selectedIds: ReadonlySet<number>;
-  onToggleSelect: (id: number, checked: boolean) => void;
-}) {
+export function TaskReviewRound({ projectId, number, round }: { projectId: number; number: number; round: ReviewRoundView }) {
   const { review, findings } = round;
   const fold = useFold("tasks", reviewRoundFoldKey(projectId, number, review.side, review.review_number), { defaultOpen: round.defaultOpen });
   const scope = `rev-${review.side}-${review.review_number}`;
@@ -48,32 +34,32 @@ export function TaskReviewRound({
             </span>
           )}
           <span className="muted small">{round.countLabel}</span>
+          {round.unansweredLabel && <span className="task-review-unanswered small">{round.unansweredLabel}</span>}
         </span>
       }
       open={fold.open}
       onToggle={fold.toggle}
     >
       {round.groups.map((group) => (
-        <ReviewViewpoints key={group.part ?? "all"} projectId={projectId} number={number} review={review} group={group} />
+        <div key={group.part ?? "all"} className="task-review-group">
+          <ReviewViewpoints projectId={projectId} number={number} review={review} group={group} />
+          {group.findings.length > 0 && (
+            <>
+              <div className="task-review-part-head muted small">{group.head ? `${group.head}の指摘` : "指摘"}</div>
+              <ul className="task-findings">
+                {group.findings.map((f) => (
+                  <TaskFindingRow key={f.id} projectId={projectId} number={number} scope={scope} finding={f} />
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
       ))}
-      <div className="task-review-part-head muted small">指摘</div>
-      {findings.length === 0 ? (
-        <p className="task-detail-note muted small">{emptyFindingsText(round)}</p>
-      ) : (
-        <ul className="task-findings">
-          {findings.map((f) => (
-            <TaskFindingRow
-              key={f.id}
-              projectId={projectId}
-              number={number}
-              scope={scope}
-              finding={f}
-              selectable={selectable && f.status === "open"}
-              selected={selectedIds.has(f.id)}
-              onToggleSelect={onToggleSelect}
-            />
-          ))}
-        </ul>
+      {findings.length === 0 && (
+        <>
+          <div className="task-review-part-head muted small">指摘</div>
+          <p className="task-detail-note muted small">{emptyFindingsText(round)}</p>
+        </>
       )}
     </FoldSection>
   );

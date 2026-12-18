@@ -61,7 +61,7 @@ export function createTaskImports(d: TaskImportDeps) {
       s.tasks.refs.restore(row.id, backup.refs);
       s.records.events.restore(row.id, backup.history);
       // 旧控えのレビューの記録は、読むときに側を持つ記録へ移してある（backup.ts）。回は、AI が実際にレビューを始めたときに始まる
-      s.reviews.restore(row.id, backup.reviews, backup.findings);
+      s.reviews.restore(row.id, state, backup.reviews, backup.findings);
       s.githubLinks.restore(row.id, backup.github_links);
     }
     s.records.events.add(row.id, "user", { kind: "imported", from_backup: backup !== null });

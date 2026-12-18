@@ -1,4 +1,4 @@
-// API・AI ツールのテスト: レビューの回・指摘・修正対象の選択・実装後レビュー修正中・修正済みからの再レビュー・作業場所記録・再試行と同時完了
+// API・AI ツールのテスト: レビューの回・指摘・直す指摘の ☑・実装後レビュー修正中・修正済みからの再レビュー・作業場所記録・再試行と同時完了
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -67,9 +67,11 @@ test("完了は制限しない（未対応の指摘があっても・再レビ�
   assert.equal((await patch(n, { state: "done", via: "menu" })).status, 200);
   assert.equal((await patch(n, { state: "impl_review_checking", via: "menu" })).status, 200);
 
-  // 指摘を選ばずに実装後レビュー修正中へ戻しても（元に戻すボタン）、選んだ指摘（修正対象）は変えない
+  // AI が「AI に任せてよい」で書いた指摘には ☑ が付く。元に戻すボタンで実装後レビュー修正中へ戻しても、☑ は変えない
+  assert.deepEqual(afterReview1.findings.map((f) => [f.needs_human, f.selected_for_fix]), [[false, true], [false, true]]);
+  await api("PATCH /api/projects/:projectId/tasks/:number/findings/:findingId", { params: { projectId, number: n, findingId: f2.id }, body: { selected_for_fix: false } });
   assert.equal((await patch(n, { state: "impl_review_fixing", via: "undo" })).status, 200);
-  assert.deepEqual((await detail(n)).findings.map((f) => f.selected_for_fix), [false, false]);
+  assert.deepEqual((await detail(n)).findings.map((f) => f.selected_for_fix), [true, false]);
   await patch(n, { state: "impl_review_checking", via: "menu" });
 
   // 指摘 1 だけを選んで修正開始（チェック済みステップは変わらない）
@@ -78,8 +80,8 @@ test("完了は制限しない（未対応の指摘があっても・再レビ�
   assert.equal(fixing.steps.find((s) => s.id === stepId)?.checked_at !== null, true);
   assert.deepEqual([fixing.task.steps_total, fixing.task.steps_checked], [1, 0]);
 
-  // AI は見送りできず、修正内容を添えて修正済みにする
-  await assert.rejects(tool("edit_task", { kind: "update_finding", number: n, finding_id: f1.id, finding_status: "wont_fix", note: "省略" }), /利用者だけ/);
+  // AI の見送りには理由が要る（頼まれたときだけ。案内で守る）。直したら修正内容を添えて修正済みにする
+  await assert.rejects(tool("edit_task", { kind: "update_finding", number: n, finding_id: f1.id, finding_status: "wont_fix" }), /見送りの理由/);
   await assert.rejects(tool("edit_task", { kind: "update_finding", number: n, finding_id: f1.id, finding_status: "fixed" }), /修正内容を note/);
   await tool("edit_task", { kind: "update_finding", number: n, finding_id: f1.id, finding_status: "fixed", note: "0 件ガードを追加" });
   assert.deepEqual([(await detail(n)).task.steps_total, (await detail(n)).task.steps_checked], [1, 1]);
@@ -193,6 +195,10 @@ test("修正中の未対応戻し・取消でも選択対象を保持し、new-c
   // レビューの回は要らないので、人が指摘を足して確認へ移す（人の指摘はレビューの外のもの）
   const added = await t.api("POST /api/projects/:projectId/tasks/:number/findings", { params: { projectId, number: n }, body: { title: "指摘 A" } });
   const fId = added.body.findings[0]!.id;
+  // 人が足した指摘には ☑ が付くので、外してから直しを始めるときに選ぶ
+  const uncheck = (findingId: number) => t.api("PATCH /api/projects/:projectId/tasks/:number/findings/:findingId", { params: { projectId, number: n, findingId }, body: { selected_for_fix: false } });
+  assert.equal(added.body.findings[0]?.selected_for_fix, true);
+  await uncheck(fId);
   await patch(n, { state: "impl_review_checking", via: "menu" });
 
   // 存在しないワークツリーで new-chat 修正開始が失敗すると 実装後レビュー確認に戻り、events・控えにも不発の修正イベントを残さない
@@ -216,12 +222,14 @@ test("修正中の未対応戻し・取消でも選択対象を保持し、new-c
     false,
   );
 
-  // 実装後レビュー修正中に fixed → open へ戻しても selected_for_fix は保持され、取消にしても外れない（状態を移しただけでは外さない）
+  // 修正済みにすると ☑ は外れ、人が未対応へ戻すと付く。取消にしても外れない（状態を移しただけでは外さない）
   await patch(n, { state: "impl_review_fixing", via: "start", fix_finding_ids: [fId] });
-  await t.api("PATCH /api/projects/:projectId/tasks/:number/findings/:findingId", {
+  const fixedInFix = await t.api("PATCH /api/projects/:projectId/tasks/:number/findings/:findingId", {
     params: { projectId, number: n, findingId: fId },
     body: { status: "fixed", note: "一旦修正" },
   });
+  assert.equal(fixedInFix.body.findings[0]?.selected_for_fix, false);
+  assert.deepEqual([fixedInFix.body.task.fix_selected_total, fixedInFix.body.task.fix_selected_done], [1, 1]);
   const reopenedInFix = await t.api("PATCH /api/projects/:projectId/tasks/:number/findings/:findingId", {
     params: { projectId, number: n, findingId: fId },
     body: { status: "open", note: "訂正" },
@@ -236,6 +244,7 @@ test("修正中の未対応戻し・取消でも選択対象を保持し、new-c
   await patch(n, { state: "impl_review_checking", via: "menu" });
   const addedB = await t.api("POST /api/projects/:projectId/tasks/:number/findings", { params: { projectId, number: n }, body: { title: "指摘 B" } });
   const fB = addedB.body.findings.find((f) => f.title === "指摘 B")!.id;
+  await uncheck(fB);
   const failedAgain = await t.api("POST /api/projects/:projectId/tasks/:number/new-chat", {
     params: { projectId, number: n },
     body: { text: "直して", worktree_path: tempDir(), fix_finding_ids: [fId, fB] },
@@ -280,7 +289,7 @@ test("fix-chat: 実装後レビュー確認から既存チャットで修正を�
   assert.equal((await api("POST /api/projects/:projectId/tasks/:number/fix-chat", { params: { projectId, number: n }, body: { chat_id: c1, text: "直す", fix_finding_ids: [] } })).status, 400);
   assert.equal((await detail(n)).task.state, "impl_review_checking");
 
-  // 正常系 1: 待機中チャット → result: "sent" で即時開始し、AI 文脈に修正対象が入る
+  // 正常系 1: 待機中チャット → result: "sent" で即時開始し、AI 文脈に直す指摘（☑）が入る
   const sent = await api("POST /api/projects/:projectId/tasks/:number/fix-chat", {
     params: { projectId, number: n },
     body: { chat_id: c1, text: "指摘 1 を修正してください", fix_finding_ids: [fId] },
@@ -293,7 +302,7 @@ test("fix-chat: 実装後レビュー確認から既存チャットで修正を�
   assert.equal((await api("POST /api/projects/:projectId/tasks/:number/fix-chat", { params: { projectId, number: n }, body: { chat_id: c1, text: "再送", fix_finding_ids: [fId] } })).status, 409);
   await untilIdle({ call }, c1);
   assert.match(provider.lastTurnContext ?? "", /状態: 実装後レビュー修正中/);
-  assert.match(provider.lastTurnContext ?? "", /今回修正対象のレビュー指摘/);
+  assert.match(provider.lastTurnContext ?? "", /今回直すレビュー指摘/);
 
   // 正常系 2: 作業中チャット → result: "queued" で送信待ちに入り、状態も impl_review_fixing になる
   await patch(n, { state: "impl_review_checking", via: "menu" });

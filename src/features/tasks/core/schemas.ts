@@ -30,8 +30,25 @@ export const taskPatchSchema = z.object({
   fix_finding_ids: fixFindingIds.optional(),
   impl_workplace: workplaceSchema.optional(),
 });
-export const newFindingSchema = z.object({ title: z.string().min(1).max(TASK_NAME_MAX), body: text.optional(), evidence: z.string().max(TASK_REF_TARGET_MAX).nullable().optional() });
-export const findingPatchSchema = z.object({ status: z.enum(FINDING_STATUSES), note: text.nullable().optional() });
+export const newFindingSchema = z.object({
+  title: z.string().min(1).max(TASK_NAME_MAX),
+  body: text.optional(),
+  evidence: z.string().max(TASK_REF_TARGET_MAX).nullable().optional(),
+  part: z.enum(REVIEW_PARTS).optional(),
+});
+const findingAnswerSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("option"), option: z.number().int().nonnegative() }),
+  z.object({ kind: z.literal("other"), text: text.min(1) }),
+  z.object({ kind: z.literal("skip") }),
+]);
+export const findingPatchSchema = z.object({
+  status: z.enum(FINDING_STATUSES).optional(),
+  note: text.nullable().optional(),
+  selected_for_fix: z.boolean().optional(),
+  needs_human: z.boolean().optional(),
+  answer: findingAnswerSchema.optional(),
+});
+export const findingSelectionSchema = z.object({ selected: z.boolean() });
 export const newGitHubLinkSchema = z.object({ url: z.string().max(TASK_REF_TARGET_MAX) });
 export const newStepSchema = z.object({
   text,

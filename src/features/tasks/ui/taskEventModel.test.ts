@@ -38,6 +38,12 @@ test("記録の文: ステップと参考資料（参考資料は欄の行と同
   // 側のない古い記録は実装後レビュー
   assert.equal(eventText({ kind: "finding_added", title: "漏れ", review_number: 2 }), "実装後レビュー 2 回目で指摘「漏れ」を登録した");
   assert.equal(eventText({ kind: "finding_added", title: "抜け", review_side: "spec", review_number: 1 }), "仕様レビュー 1 回目で指摘「抜け」を登録した");
+  // ☑・チップ・答え（答えは 1 行目だけ）と［すべてチェック］
+  assert.equal(eventText({ kind: "finding_edit", title: "抜け", change: "unchecked", answer: null }), "レビュー指摘「抜け」の ☑ を外した");
+  assert.equal(eventText({ kind: "finding_edit", title: "抜け", change: "needs_human", answer: null }), "レビュー指摘「抜け」を「人の判断が要る」にした");
+  assert.equal(eventText({ kind: "finding_edit", title: "抜け", change: "answered", answer: "コードを直す（チャットで）\n2 行目" }), "レビュー指摘「抜け」に答えた（コードを直す（チャットで））");
+  assert.equal(eventText({ kind: "findings_checked", count: 3, checked: true }), "直す範囲の未対応 3 件に ☑ を付けた");
+  assert.equal(eventText({ kind: "findings_checked", count: 2, checked: false }), "直す範囲の未対応 2 件の ☑ を外した");
   assert.equal(eventText({ kind: "ref_added", ref_kind: "note", target: "設計/画面.md", title: null, project: null }), "参考資料に「画面.md」（ノート）を足した");
   assert.equal(eventText({ kind: "ref_added", ref_kind: "task", target: "12", title: "調べもの", project: null }), "参考資料に「0012 調べもの」（タスク）を足した");
   assert.equal(eventText({ kind: "ref_removed", ref_kind: "chat", target: "3", title: "相談", project: null }), "参考資料から「相談」（チャット）を外した");

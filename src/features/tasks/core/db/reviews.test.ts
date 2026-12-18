@@ -6,6 +6,9 @@ import { createReviewStore, oneOpenPerSide } from "./reviews";
 import { deriveLegacyReviews, reviewsFromRounds, type LegacyReview } from "./reviewLegacy";
 import { createTaskStore } from "./tasks";
 
+/** 実装側・コードの部分・「AI に任せてよい」で ☑ を付けて書く指摘 */
+const AI_OK = { side: "impl", part: "code", chip: { needsHuman: false, question: null, options: null, skipReason: null }, selected: true } as const;
+
 function setupDb() {
   const store = testStore();
   const clock = manualClock(Date.parse("2026-12-01T00:00:00.000Z"));
@@ -27,10 +30,10 @@ test("レビューの記録: 番号は側ごと。終えていない回は側ご
     assert.throws(() => reviews.createReview(task.id, "impl", { workplace: null, snapshot: null, at: clock.iso() }));
 
     // 1 回目で指摘を 2 件登録し、完了する（作業場所は始めたときのまま）
-    const f1 = reviews.addFinding(task.id, { reviewId: r1.id, title: "境界値チェック不足", body: "0 件のとき落ちる", evidence: "src/a.ts:12", actor: "ai" });
-    reviews.addFinding(task.id, { reviewId: r1.id, title: "エラー文言が曖昧", body: "理由を含める", evidence: null, actor: "ai" });
+    const f1 = reviews.addFinding(task.id, { ...AI_OK, reviewId: r1.id, title: "境界値チェック不足", body: "0 件のとき落ちる", evidence: "src/a.ts:12", actor: "ai" });
+    reviews.addFinding(task.id, { ...AI_OK, reviewId: r1.id, title: "エラー文言が曖昧", body: "理由を含める", evidence: null, actor: "ai" });
     // 回の外（回が始まる前の人の指摘）は、どの回の件数にも入らない
-    reviews.addFinding(task.id, { reviewId: null, title: "人のメモ", body: "", evidence: null, actor: "user" });
+    reviews.addFinding(task.id, { ...AI_OK, reviewId: null, title: "人のメモ", body: "", evidence: null, actor: "user" });
     clock.advance(60_000);
     const done1 = reviews.completeReview(r1.id, clock.iso());
     assert.deepEqual([done1.status, done1.finding_count, done1.workplace_kind, done1.worktree_path], ["completed", 2, "worktree", "/tmp/wt-1"]);

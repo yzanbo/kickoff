@@ -138,6 +138,8 @@ export function createTaskWrites(d: TaskToolDeps) {
           return reviews.edit(project, row, label, self, { ...input, kind: input.kind }, approve);
         case "add_finding":
         case "update_finding":
+        case "answer_finding":
+        case "select_findings":
           return runFindingTool(d, project, row, label, { ...input, kind: input.kind }, approve, chatReviewWorkplace(self, project));
         case "edit_step":
         case "remove_step": {

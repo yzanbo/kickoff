@@ -43,6 +43,7 @@ export function makeTaskSummary(number: number, patch: Partial<TaskSummary> = {}
     total_findings_count: 0,
     fix_selected_total: 0,
     fix_selected_done: 0,
+    fix_scope_open_count: 0,
     ...patch,
   };
 }
@@ -68,7 +69,7 @@ export function makeTaskReviewViewpoint(id: number, text: string, patch: Partial
   return { id, review_id: 1, part: "code", text, checked_at: null, checked_by: null, ...patch };
 }
 
-/** レビュー指摘（実装後レビュー 1 回目の報告・未対応。要るものはテストが渡す） */
+/** レビュー指摘（実装後レビュー 1 回目の報告・コードの部分・AI に任せてよい・未対応・☑ なし。要るものはテストが渡す） */
 export function makeTaskReviewFinding(id: number, title: string, patch: Partial<TaskReviewFinding> = {}): TaskReviewFinding {
   return {
     id,
@@ -78,9 +79,16 @@ export function makeTaskReviewFinding(id: number, title: string, patch: Partial<
     title,
     body: "",
     evidence: null,
+    side: "impl",
+    part: "code",
     status: "open",
     resolution: null,
     selected_for_fix: false,
+    needs_human: false,
+    question: null,
+    options: null,
+    skip_reason: null,
+    answer: null,
     created_by: "ai",
     updated_by: "ai",
     created_at: "2026-12-01T00:30:00Z",

@@ -4,7 +4,7 @@ import { empty, route, type Contract } from "@shared/foundation/contract";
 import type { TaskBranchSettings } from "./branches";
 import type { NewGitHubLinkBody, TaskGitHubStates } from "./githubLinks";
 import type { TaskPrompt, TaskPromptBody } from "./prompts";
-import type { FindingPatch, NewFindingBody, NewViewpointBody, ViewpointPatch } from "./reviews";
+import type { FindingPatch, FindingSelectionBody, NewFindingBody, NewViewpointBody, ViewpointPatch } from "./reviews";
 import type {
   CandidateFolderRef,
   CandidateFolderRenameBody,
@@ -57,7 +57,7 @@ export const taskContract = {
   "POST /api/projects/:projectId/tasks": route<NewTaskBody, TaskDetail>({ status: 201 }),
   /**
    * 状態・取消の理由・名前（フォルダの名前）を変える（状態はどこからどこへも移せ、移し方 via が要る（省けば 400。menu・drag で AI の番へは 400）。
-   * 移しても修正対象の印・ステップの確定・レビューの記録は消さない。取消の理由は省ける。完了・取消なら archive_chats でつないだチャットもアーカイブする）
+   * 移しても直す指摘の ☑・ステップの確定・レビューの記録は消さない。取消の理由は省ける。完了・取消なら archive_chats でつないだチャットもアーカイブする）
    */
   "PATCH /api/projects/:projectId/tasks/:number": route<TaskPatch, TaskDetail>(),
   /** タスクを消す（フォルダを Kickoff のゴミ箱へ入れ、管理の情報を消す。つないだチャットは消さない。番号は使い直さない） */
@@ -74,10 +74,18 @@ export const taskContract = {
   /** レビューの観点の文・チェックを変える（人はチェック済みの観点も直せる） */
   "PATCH /api/projects/:projectId/tasks/:number/viewpoints/:viewpointId": route<ViewpointPatch, TaskDetail>(),
   "DELETE /api/projects/:projectId/tasks/:number/viewpoints/:viewpointId": route<never, TaskDetail>(),
-  /** レビュー指摘を登録する（レビュー中で回が始まっていれば、その回に紐づけ、ほかは手動登録） */
+  /**
+   * レビュー指摘を登録する（レビュー中で回が始まっていれば、その回に紐づけ、ほかは手動登録で、側は大グループで決まる。部分は実装側だけで、省けばコード）。
+   * 人が足した指摘は「AI に任せてよい」で ☑ が付く
+   */
   "POST /api/projects/:projectId/tasks/:number/findings": route<NewFindingBody, TaskDetail>({ status: 201 }),
-  /** レビュー指摘の状態を変える（修正済み・見送り・未対応へ戻す。見送りには理由 note が要る） */
+  /**
+   * レビュー指摘を変える（状態・☑・チップ・答え。見送りには理由 note が要る。☑ は未対応にだけ付けられ、ほかは 400。「直さない」の答えはすぐ見送りで、
+   * AI が理由を書いていなければ note が理由。未対応へ戻すと ☑ が付き、答えは消える）
+   */
   "PATCH /api/projects/:projectId/tasks/:number/findings/:findingId": route<FindingPatch, TaskDetail>(),
+  /** 直す範囲の未対応の ☑ をまとめて付ける・外す（［すべてチェック］・［チェックをすべて外す］。範囲の外の ☑ は変えない） */
+  "PUT /api/projects/:projectId/tasks/:number/findings/selection": route<FindingSelectionBody, TaskDetail>(),
   /** GitHub の PR・Issue を紐づける（URL の正規化と重複防止はコアで行う） */
   "POST /api/projects/:projectId/tasks/:number/github-links": route<NewGitHubLinkBody, TaskDetail>({ status: 201 }),
   /** GitHub の PR・Issue との紐づけだけを解除する */

@@ -56,15 +56,42 @@ export const FINDING_STATUS_LABELS: Record<FindingStatus, string> = {
   wont_fix: "見送り",
 };
 
-/** 指摘の経緯の種類（reported = 初回報告・fixed = 修正済み・wont_fix = 見送り・reopened = 再レビューで再指摘） */
-export const FINDING_ENTRY_KINDS = ["reported", "fixed", "wont_fix", "reopened"] as const;
+/**
+ * 指摘の経緯の種類（reported = 初回報告・fixed = 修正済み・wont_fix = 見送り・reopened = 未対応へ戻した（再指摘・訂正・人が戻した）・
+ * answered = 問いに答えた（答えを消しても、何と答えたかが経緯に残るように、答えたときに書く））
+ */
+export const FINDING_ENTRY_KINDS = ["reported", "fixed", "wont_fix", "reopened", "answered"] as const;
 export type FindingEntryKind = (typeof FINDING_ENTRY_KINDS)[number];
 export const FINDING_ENTRY_KIND_LABELS: Record<FindingEntryKind, string> = {
   reported: "報告",
   fixed: "修正済み",
   wont_fix: "見送り",
   reopened: "再指摘",
+  answered: "答え",
 };
+
+/** 「人の判断が要る」指摘の選択肢（AI が書く。recommended = おすすめ。「直さない」は入れない: Kickoff がいつも最後に出し、AI はその理由だけを書く） */
+export interface FindingOption {
+  text: string;
+  recommended: boolean;
+}
+
+/** 答えた所（screen = 画面で選んだ・書いた・chat = チャットで受けた答えを AI が書いた） */
+export const FINDING_ANSWER_VIAS = ["screen", "chat"] as const;
+export type FindingAnswerVia = (typeof FINDING_ANSWER_VIAS)[number];
+
+/** 答えの種類（option = 選択肢を選んだ・other = 「そのほか」に文を書いた・skip = 「直さない」を選んだ） */
+export const FINDING_ANSWER_KINDS = ["option", "other", "skip"] as const;
+export type FindingAnswerKind = (typeof FINDING_ANSWER_KINDS)[number];
+
+/** 問いへの答え（option は選んだ選択肢の番号（0 から。ほかの種類は null）・text は「そのほか」の文（ほかの種類は null）） */
+export interface FindingAnswer {
+  kind: FindingAnswerKind;
+  option: number | null;
+  text: string | null;
+  via: FindingAnswerVia;
+  answered_at: string;
+}
 
 /** レビューの記録（1 回分。番号は側ごとに 1 から。閉じた回も番号を使う） */
 export interface TaskReview {
@@ -124,11 +151,25 @@ export interface TaskReviewFinding {
   body: string;
   /** ファイル・行などの根拠（なければ null） */
   evidence: string | null;
+  /** 側（レビューの指摘はそのレビューの側、どのレビューにも属さない指摘は足したときの大グループで決める。findings.ts の sideOfPhase） */
+  side: ReviewSide;
+  /** 部分（実装側の指摘だけ。仕様側は null） */
+  part: ReviewPart | null;
   status: FindingStatus;
   /** 最新の修正内容または見送り理由（未対応なら null） */
   resolution: string | null;
-  /** 今回のレビュー指摘修正の対象として選ばれているか */
+  /** ☑（直す指摘の印。未対応の指摘にだけ付く。直し終えると外れる） */
   selected_for_fix: boolean;
+  /** チップ（true = 人の判断が要る・false = AI に任せてよい） */
+  needs_human: boolean;
+  /** AI の問い（なければ null。人がチップを付け替えたときなど） */
+  question: string | null;
+  /** 選択肢（「直さない」は入れない。なければ null） */
+  options: FindingOption[] | null;
+  /** 「直さない」の選択肢の理由（AI が書く。書いていなければ null で、選んだ人が理由を書く） */
+  skip_reason: string | null;
+  /** 答え（まだ答えていない・答えを消したなら null） */
+  answer: FindingAnswer | null;
   created_by: Actor;
   updated_by: Actor;
   created_at: string;
@@ -148,29 +189,6 @@ export const openReviewOf = <R extends Pick<TaskReview, "side" | "status">>(revi
 export const viewpointsOf = <V extends Pick<TaskReviewViewpoint, "review_id">>(viewpoints: readonly V[], reviewId: number): V[] =>
   viewpoints.filter((v) => v.review_id === reviewId);
 
-/** 指摘の件数の要約（一覧・詳細・進みで共通に使う） */
-export interface FindingCounts {
-  open: number;
-  total: number;
-  selectedTotal: number;
-  selectedDone: number;
-}
-
-/** 指摘の一覧から件数の要約を求める */
-export function findingCountsOf(findings: readonly Pick<TaskReviewFinding, "status" | "selected_for_fix">[]): FindingCounts {
-  let open = 0;
-  let selectedTotal = 0;
-  let selectedDone = 0;
-  for (const f of findings) {
-    if (f.status === "open") open++;
-    if (f.selected_for_fix) {
-      selectedTotal++;
-      if (f.status !== "open") selectedDone++;
-    }
-  }
-  return { open, total: findings.length, selectedTotal, selectedDone };
-}
-
 /** その側の完了したレビューの数 */
 export const completedReviewCountOf = (reviews: readonly Pick<TaskReview, "side" | "status">[], side: ReviewSide): number =>
   reviews.filter((r) => r.side === side && r.status === "completed").length;
@@ -185,17 +203,32 @@ export function standaloneFindings(findings: readonly TaskReviewFinding[]): Task
   return findings.filter((f) => !f.entries.some((e) => e.review_id !== null && (e.kind === "reported" || e.kind === "reopened")));
 }
 
-/** レビュー指摘を新しく登録する本文 */
+/** レビュー指摘を新しく登録する本文（部分は実装側の指摘だけで、省けばコード） */
 export interface NewFindingBody {
   title: string;
   body?: string;
   evidence?: string | null;
+  part?: ReviewPart;
 }
 
-/** レビュー指摘の状態を変える本文（見送りには理由 note が要る） */
+/** 画面で答える本文（option は選択肢の番号（0 から）・other は「そのほか」の文・skip は「直さない」） */
+export type FindingAnswerBody = { kind: "option"; option: number } | { kind: "other"; text: string } | { kind: "skip" };
+
+/**
+ * レビュー指摘を変える本文（書いた項目だけ。status は状態（見送りには理由 note が要る）・selected_for_fix は ☑（未対応の指摘だけ）・
+ * needs_human はチップ（☑ は変えない）・answer は答え（「直さない」で AI が理由を書いていなければ、note が見送りの理由））
+ */
 export interface FindingPatch {
-  status: FindingStatus;
+  status?: FindingStatus;
   note?: string | null;
+  selected_for_fix?: boolean;
+  needs_human?: boolean;
+  answer?: FindingAnswerBody;
+}
+
+/** 直す範囲の未対応の ☑ をまとめて付ける・外す（［すべてチェック］・［チェックをすべて外す］） */
+export interface FindingSelectionBody {
+  selected: boolean;
 }
 
 /** 観点を足す（場所は after の後ろ（null ならそのレビューの先頭）。省けばいちばん下。部分は実装後レビューだけで、省けばコード） */

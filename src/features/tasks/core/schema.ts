@@ -442,3 +442,47 @@ DROP TABLE temp.v26_viewpoints;
 DROP TABLE temp.v26_finding_reviews;
 DROP TABLE temp.v26_entry_reviews;
 `;
+
+/**
+ * レビュー指摘に側・部分・チップ・問いと選択肢・答えを足し、修正の記録の表を作った（v27）。
+ * - 側はレビューに付いた指摘ならそのレビューの側、どのレビューにも属さない指摘は実装側（実装のレビューしかなかったため）。部分は実装側ならコード
+ * - チップはどれも「AI に任せてよい」（問いも選択肢もないので「人の判断が要る」にはしない。☑ は足さず、直すものは人が選ぶ。いまの選び方と同じにするため）
+ * - ☑（selected_for_fix）は未対応の指摘にだけ残す（直し終えたら外れる決まりにしたので、表の CHECK で守る）。外す前に、修正の状態にいるタスクの
+ *   修正の記録を作り、そのとき付いていた直す範囲の指摘を対象に入れる（修正済みの指摘の ☑ を外しても、いまの修正の進みが変わらないように）
+ * - 答えは種類（answer_kind。値の一覧は CHECK にしない）と、選んだ選択肢の番号か「そのほか」の文、答えた所と時刻。答えていなければどれも NULL
+ */
+export const TASKS_SCHEMA_V27 = `
+ALTER TABLE task_review_findings ADD COLUMN side TEXT NOT NULL DEFAULT 'impl';
+UPDATE task_review_findings SET side = COALESCE((SELECT r.side FROM task_reviews r WHERE r.id = task_review_findings.first_review_id), 'impl');
+ALTER TABLE task_review_findings ADD COLUMN part TEXT CHECK (part IS NULL OR side = 'impl');
+UPDATE task_review_findings SET part = 'code' WHERE side = 'impl';
+CREATE TABLE task_fix_records (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  side TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (${NOW})
+) STRICT;
+CREATE INDEX idx_task_fix_records_task ON task_fix_records(task_id, side, id);
+CREATE TABLE task_fix_record_findings (
+  record_id INTEGER NOT NULL REFERENCES task_fix_records(id) ON DELETE CASCADE,
+  finding_id INTEGER NOT NULL REFERENCES task_review_findings(id) ON DELETE CASCADE,
+  PRIMARY KEY (record_id, finding_id)
+) STRICT;
+CREATE INDEX idx_task_fix_record_findings_finding ON task_fix_record_findings(finding_id);
+INSERT INTO task_fix_records (task_id, side)
+SELECT id, CASE WHEN state = 'spec_review_fixing' THEN 'spec' ELSE 'impl' END FROM tasks
+WHERE state IN ('spec_review_fixing', 'impl_review_fix_step_writing', 'impl_review_fixing') ORDER BY id;
+INSERT INTO task_fix_record_findings (record_id, finding_id)
+SELECT r.id, f.id FROM task_fix_records r JOIN task_review_findings f ON f.task_id = r.task_id
+WHERE f.selected_for_fix = 1 AND (r.side = 'impl' OR f.side = 'spec');
+UPDATE task_review_findings SET selected_for_fix = 0 WHERE status <> 'open';
+ALTER TABLE task_review_findings ADD COLUMN needs_human INTEGER NOT NULL DEFAULT 0 CHECK (needs_human IN (0, 1)) CHECK (selected_for_fix = 0 OR status = 'open');
+ALTER TABLE task_review_findings ADD COLUMN question TEXT CHECK (question <> '');
+ALTER TABLE task_review_findings ADD COLUMN options TEXT CHECK (options IS NULL OR (json_valid(options) AND json_type(options) = 'array'));
+ALTER TABLE task_review_findings ADD COLUMN skip_reason TEXT CHECK (skip_reason <> '');
+ALTER TABLE task_review_findings ADD COLUMN answer_kind TEXT;
+ALTER TABLE task_review_findings ADD COLUMN answer_option INTEGER CHECK (answer_option >= 0) CHECK ((answer_option IS NOT NULL) = (answer_kind IS 'option'));
+ALTER TABLE task_review_findings ADD COLUMN answer_text TEXT CHECK (answer_text <> '') CHECK ((answer_text IS NOT NULL) = (answer_kind IS 'other'));
+ALTER TABLE task_review_findings ADD COLUMN answer_via TEXT CHECK ((answer_via IS NULL) = (answer_kind IS NULL));
+ALTER TABLE task_review_findings ADD COLUMN answered_at TEXT CHECK ((answered_at IS NULL) = (answer_kind IS NULL));
+`;

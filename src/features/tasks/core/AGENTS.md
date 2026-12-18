@@ -1,6 +1,6 @@
 # タスクのコア（AI のツール・添える文脈・ステップのリスト・レビューの回）
 
-AI がタスクとタスク候補を扱うツール（kickoff_chat の 8 つ）と指示に添える文脈。受け入れ: `TSK-023`・`TSK-037`・`TSK-051`・`TSK-055`。
+AI がタスクとタスク候補を扱うツール（kickoff_chat の 8 つ）と指示に添える文脈。受け入れ: `TSK-023`・`TSK-037`・`TSK-051`・`TSK-055`・`TSK-056`・`TSK-057`。
 
 ## 地図
 - `tools.ts`: ツールの組（order 65）と使い方の文（共通のチャットには足す）。名前・種類・表示の文は `@shared/tasks/tools.ts`
@@ -10,11 +10,12 @@ AI がタスクとタスク候補を扱うツール（kickoff_chat の 8 つ）�
 - `githubStates.ts`: GitHub 紐づけの状態（github の `lookupItems` に聞く。組み立てが両方を作ったときだけ `provideGitHub` でつなぐ）。詳細画面は `GET …/github-states`
 - `stepLists.ts`・`stepListModel.ts`・`stepEdits.ts`・`db/steps.ts`: ステップのリストと完了条件
 - `reviewEdits.ts`・`reviewRoundModel.ts`・`reviewSnapshot.ts`・`viewpointEdits.ts`・`aiTaskReviews.ts`: レビューの回と観点
+- `findingEdits.ts`・`findingModel.ts`・`fixTargets.ts`・`db/fixRecords.ts`: 指摘のチップ・答え・☑ と修正の記録（直す範囲は `@shared/tasks/findings`）
 
 ## 決まり
 - どれも聞かずに使わせ、記録は `ai`。作る・改名・取消理由・候補のゴミ箱・フォルダ操作は頼まれたときだけ。
 - 状態は `edit_task` の `state` でどこへでも聞かずに移す（完了・取消も。終えたら `nextStateOf` の先へ）。実装中への移行時は同じプロジェクトのチャットからだけ作業場所を記録する。レビュー中へ移すと回を始める（実装後は呼んだチャットの作業場所を記録）。
-- レビュー指摘は `edit_task` の `add_finding`・`update_finding` で扱う（AI は修正内容を添えた `fixed` と再指摘の `open` だけ。`wont_fix` は人）。
+- 指摘は `edit_task` の `add_finding`（チップと問い。AI に任せてよいなら ☑）・`update_finding`・`answer_finding`（「直さない」はすぐ見送り）・`select_findings`（範囲の ☑ だけ）。AI の見送りは頼まれたときだけ。☑ は未対応だけ（戻すときは `reopenEffectOf`）。修正の状態へ入ると `enterFixing` が ☑（0 件なら付け、付けられなければ断る）と修正の記録をそろえる。
 - GitHub の紐づけは `edit_task` の `add_github`（URL か「#番号」。番号は連携先で `resolveNumber` が引く）・`remove_github`。作った PR・Issue は聞かずに紐づけ、ほかは頼まれたときだけ。承認の前に `prepare` で確かめる。
 - 実装待ちにする・つなぎ替え・候補の完了/取消は `propose_task` で確かめを出し（`proposalApplies`）、結果に `proposalMark` を書く。
 - `listOnEnter`: ステップ作成ではその種類の最新にチェックがなければ使い、あれば次を作る。実装中・修正中では続きを確定し、印がなければ最下行へ（修正中へ直に入ると、終えたレビュー後の直し）。選んだリストがいまのリスト（`used_at`）。
@@ -27,4 +28,4 @@ AI がタスクとタスク候補を扱うツール（kickoff_chat の 8 つ）�
 
 ## 落とし穴
 - ツールを変えたら `app/core/net/mcpTools.test.ts` を `--update` で直す。
-- テスト: `tools*`・`routes.*`・`aiText`・`aiGitHubText`・`githubStates`・`turnParts`・`turnNotes`・`paletteItems`・`stepListModel`・`backupSteps`・`reviewRoundModel`・`reviewSnapshot`。
+- テスト: `tools*`・`routes.*`・`aiText`・`aiGitHubText`・`githubStates`・`turnParts`・`turnNotes`・`paletteItems`・`stepListModel`・`backupSteps`・`reviewRoundModel`・`reviewSnapshot`・`findingModel`。

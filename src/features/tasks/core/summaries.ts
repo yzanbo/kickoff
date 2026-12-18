@@ -2,7 +2,8 @@
 import type { TaskState } from "@shared/chat/chatTask";
 import { parentPath } from "@shared/foundation/path";
 import { candidateItemName, taskNameOf } from "@shared/tasks/names";
-import { reviewingSideOf, type FindingCounts, type ReviewSide } from "@shared/tasks/reviews";
+import type { FindingCounts } from "@shared/tasks/findings";
+import { reviewingSideOf, type ReviewSide } from "@shared/tasks/reviews";
 import { progressKindOf } from "@shared/tasks/steps";
 import type { CandidateItem, TaskSummary } from "@shared/tasks/types";
 import type { CandidateRow, StoredCandidateEvent } from "./db/candidates";
@@ -10,8 +11,6 @@ import type { StepCount } from "./db/steps";
 import type { TaskRow } from "./db/tasks";
 import type { ViewpointCount } from "./db/viewpoints";
 import { reviewBackOf } from "./reviewRoundModel";
-
-export const EMPTY_FINDING_COUNTS: FindingCounts = { open: 0, total: 0, selectedTotal: 0, selectedDone: 0 };
 
 /** 鍵ごとの数（鍵が null のものは数えない） */
 export const countBy = <T>(list: readonly T[], key: (x: T) => string | number | null): Map<string | number, number> => {
@@ -45,7 +44,7 @@ export function reviewGlanceOf(
   };
 }
 
-/** 一覧の 1 行のタスクを組み立てる（進みの数は、状態で決まる対象: いまのリストか、レビュー中の側のレビューの観点。修正中は修正対象の指摘） */
+/** 一覧の 1 行のタスクを組み立てる（進みの数は、状態で決まる対象: いまのリストか、レビュー中の側のレビューの観点。修正中は修正の記録の対象の指摘） */
 export function summarizeTask(
   t: TaskRow,
   folderFound: boolean,
@@ -65,8 +64,8 @@ export function summarizeTask(
     state: t.state,
     state_changed_at: t.state_changed_at,
     cancel_reason: t.cancel_reason,
-    steps_total: fixing ? findings.selectedTotal : (stepCounts?.total ?? 0),
-    steps_checked: fixing ? findings.selectedDone : (stepCounts?.checked ?? 0),
+    steps_total: fixing ? findings.fixTotal : (stepCounts?.total ?? 0),
+    steps_checked: fixing ? findings.fixDone : (stepCounts?.checked ?? 0),
     pending_proposals: pending,
     fix_count: fixes,
     review_completed_count: review.completed,
@@ -74,8 +73,9 @@ export function summarizeTask(
     review_back_state: review.back,
     open_findings_count: findings.open,
     total_findings_count: findings.total,
-    fix_selected_total: findings.selectedTotal,
-    fix_selected_done: findings.selectedDone,
+    fix_selected_total: findings.fixTotal,
+    fix_selected_done: findings.fixDone,
+    fix_scope_open_count: findings.scopeOpen,
   };
 }
 

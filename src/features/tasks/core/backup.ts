@@ -8,24 +8,13 @@ import { z } from "zod";
 import { TASK_STATES } from "@shared/chat/chatTask";
 import { TASK_GITHUB_LINK_KINDS, type TaskGitHubLink } from "@shared/tasks/githubLinks";
 import { historyFromLegacy, LEGACY_TASK_STATES, taskStateFromLegacy } from "@shared/tasks/legacyStates";
-import {
-  FINDING_ENTRY_KINDS,
-  FINDING_STATUSES,
-  REVIEW_PARTS,
-  REVIEW_SIDES,
-  REVIEW_STATUSES,
-  REVIEW_WORKPLACE_KINDS,
-  viewpointsOf,
-  type ReviewSide,
-  type TaskReview,
-  type TaskReviewFinding,
-  type TaskReviewViewpoint,
-} from "@shared/tasks/reviews";
+import type { TaskReview, TaskReviewFinding, TaskReviewViewpoint } from "@shared/tasks/reviews";
 import { STEP_LIST_KINDS, type TaskStepList } from "@shared/tasks/steps";
 import { ACTORS, CANDIDATE_STATES, TASK_REF_KINDS, type TaskRef, type TaskStep } from "@shared/tasks/types";
 import { TASK_WORKPLACE_KINDS } from "@shared/tasks/workplace";
 import { CANDIDATE_BACKUP_FILE, TASK_BACKUP_FILE, taskNameOf } from "@shared/tasks/names";
 import { isDirectory } from "@/foundation/core/system/paths";
+import { findingBackupSchema, findingsBackupOf, pairMatches, restoredFindingOf, reviewBackupSchema, reviewsBackupOf } from "./backupReviews";
 import { listsFromRounds, oneGoalPerList, stepListsProblem, type BackupStep } from "./backupSteps";
 import { deriveLegacyReviews, reviewsFromRounds, type LegacyReview, type RestoredReview } from "./db/reviewLegacy";
 import type { TaskRow } from "./db/tasks";
@@ -34,61 +23,8 @@ import { partForSide } from "./reviewRoundModel";
 const actor = z.enum(ACTORS);
 const time = z.string().max(40);
 
-/** 作業場所の種類とパスの組が DB の制約（ワークツリーのときだけパスがある）に合うか */
-const pairMatches = (kind: string | null, worktreePath: string | null): boolean => (kind === "worktree") === (worktreePath !== null);
-
-/** 観点（チェックした人のないチェックは、DB の制約に合わないので、まだ見ていないものとして読む） */
-const viewpointBackupSchema = z
-  .object({ part: z.enum(REVIEW_PARTS).nullable().default(null), text: z.string().min(1), checked_at: time.nullable().default(null), checked_by: actor.nullable().default(null) })
-  .transform((v) => (v.checked_by === null ? { ...v, checked_at: null } : v));
-
-const reviewBackupSchema = z
-  .object({
-    // 側を持つ前の控えにはない（どれも実装後レビューで、実装の回 impl_round を持つ。観点はステップの review の行）
-    side: z.enum(REVIEW_SIDES).optional(),
-    review_number: z.number().int().positive(),
-    impl_round: z.number().int().positive().default(1),
-    status: z.enum(REVIEW_STATUSES),
-    workplace_kind: z.enum(REVIEW_WORKPLACE_KINDS).nullable().default(null),
-    worktree_path: z.string().min(1).nullable().default(null),
-    finding_count: z.number().int().nonnegative().nullable().default(null),
-    started_at: time,
-    completed_at: time.nullable().default(null),
-    viewpoints: z.array(viewpointBackupSchema).default([]),
-  })
-  // 種類とパスの組が DB の task_reviews の制約に合わないものは、その回の作業場所だけを未記録として読む（回・指摘はほかと同じく戻す）
-  .transform((r) => (pairMatches(r.workplace_kind, r.worktree_path) ? r : { ...r, workplace_kind: null, worktree_path: null }));
-
-/** レビューを側と番号で指す（側を持つ前の控えは、番号があれば実装後レビュー） */
-const sideOf = (side: ReviewSide | undefined, n: number | null): ReviewSide | null => (n === null ? null : (side ?? "impl"));
-
-const findingEntryBackupSchema = z.object({
-  review_side: z.enum(REVIEW_SIDES).optional(),
-  review_number: z.number().int().positive().nullable().default(null),
-  kind: z.enum(FINDING_ENTRY_KINDS),
-  note: z.string().nullable().default(null),
-  actor,
-  created_at: time,
-});
-
 /** 状態（いまの 16 個と、前の Kickoff が書いた古い状態。古い状態は読むときにいまの状態へ割り当てる。legacyStates.ts） */
 const stateSchema = z.enum([...TASK_STATES, ...LEGACY_TASK_STATES]);
-
-const findingBackupSchema = z.object({
-  first_review_side: z.enum(REVIEW_SIDES).optional(),
-  first_review_number: z.number().int().positive().nullable().default(null),
-  title: z.string().min(1),
-  body: z.string().default(""),
-  evidence: z.string().nullable().default(null),
-  status: z.enum(FINDING_STATUSES),
-  resolution: z.string().nullable().default(null),
-  selected_for_fix: z.boolean().default(false),
-  created_by: actor,
-  updated_by: actor,
-  created_at: time,
-  updated_at: time,
-  entries: z.array(findingEntryBackupSchema).default([]),
-});
 
 const stepListBackupSchema = z
   .object({
@@ -176,12 +112,7 @@ const taskBackupSchema = z
         : reviews.every((r) => r.side !== undefined)
           ? reviews.map(({ side, impl_round: _round, ...r }) => ({ ...r, side: side!, viewpoints: r.viewpoints.map((v) => ({ ...v, part: partForSide(side!, v.part) })) }))
           : reviewsFromRounds(reviews.map(({ side: _side, viewpoints: _viewpoints, ...r }): LegacyReview => r), points, legacy);
-    const found = findings.map(({ first_review_side, entries, ...f }) => ({
-      ...f,
-      first_review_side: sideOf(first_review_side, f.first_review_number),
-      entries: entries.map(({ review_side, ...e }) => ({ ...e, review_side: sideOf(review_side, e.review_number) })),
-    }));
-    const states = { ...b, ...listed, reviews: restored, findings: found, state, history };
+    const states = { ...b, ...listed, reviews: restored, findings: findings.map(restoredFindingOf), state, history };
     return pairMatches(b.impl_workplace_kind, b.impl_worktree_path) ? states : { ...states, impl_workplace_kind: null, impl_worktree_path: null };
   });
 export type TaskBackup = z.infer<typeof taskBackupSchema>;
@@ -217,32 +148,8 @@ export const taskBackupOf = (
     const list = lists.findIndex((l) => l.id === list_id);
     return list < 0 ? [] : [{ text, list, goal: is_goal, checked_at, checked_by }];
   }),
-  reviews: reviews.map(({ id, side, review_number, status, workplace_kind, worktree_path, finding_count, started_at, completed_at }) => ({
-    side,
-    review_number,
-    status,
-    workplace_kind,
-    worktree_path,
-    finding_count,
-    started_at,
-    completed_at,
-    viewpoints: viewpointsOf(viewpoints, id).map(({ part, text, checked_at, checked_by }) => ({ part, text, checked_at, checked_by })),
-  })),
-  findings: findings.map(({ first_review_side, first_review_number, title, body, evidence, status, resolution, selected_for_fix, created_by, updated_by, created_at, updated_at, entries }) => ({
-    first_review_side,
-    first_review_number,
-    title,
-    body,
-    evidence,
-    status,
-    resolution,
-    selected_for_fix,
-    created_by,
-    updated_by,
-    created_at,
-    updated_at,
-    entries: entries.map(({ review_side, review_number, kind, note, actor: by, created_at: at }) => ({ review_side, review_number, kind, note, actor: by, created_at: at })),
-  })),
+  reviews: reviewsBackupOf(reviews, viewpoints),
+  findings: findingsBackupOf(findings),
   github_links: githubLinks.map(({ host, repo, kind, number, url, created_at }) => ({ host, repo, kind, number, url, created_at })),
   refs: refs.map(({ kind, target, memo }) => ({ kind, target, memo })),
   history,

@@ -20,6 +20,7 @@ import {
   candidateFolderRenameSchema,
   candidatePatchSchema,
   findingPatchSchema,
+  findingSelectionSchema,
   fixTaskChatSchema,
   linkChatSchema,
   newCandidateFolderSchema,
@@ -170,6 +171,13 @@ export function taskRoutes(d: {
       body: findingPatchSchema,
       run: async ({ projectId, number, findingId, body }) => {
         await edits.findings.update(projectId, number, findingId, body, "user");
+        return s.detail(projectId, number);
+      },
+    },
+    "PUT /api/projects/:projectId/tasks/:number/findings/selection": {
+      body: findingSelectionSchema,
+      run: async ({ projectId, number, body }) => {
+        await edits.findings.selectAll(projectId, number, body.selected, "user");
         return s.detail(projectId, number);
       },
     },

@@ -1,4 +1,4 @@
-// API のテスト: 状態を移す（移し方 via で人がメニュー・ドラッグから AI の番（青）へ入れないこと・移しても修正対象の印・ステップのリストの確定・レビューの記録を消さないこと）。
+// API のテスト: 状態を移す（移し方 via で人がメニュー・ドラッグから AI の番（青）へ入れないこと・移しても直す指摘の ☑・ステップのリストの確定・レビューの記録を消さないこと）。
 // レビュー中からの抜け方と回の始め方は routes.reviewRounds.test.ts
 import assert from "node:assert/strict";
 import { test } from "vitest";
@@ -65,7 +65,7 @@ test("移し方: メニュー・ドラッグでは AI の番（青）へ入れ�
   ]);
 });
 
-test("移しても消さない: 中断して戻しても回（中断中）とそこで足した指摘は残り、修正対象の印とステップのリストの確定はどこへ移しても残る", async () => {
+test("移しても消さない: 中断して戻しても回（中断中）とそこで足した指摘は残り、直す指摘の ☑ とステップのリストの確定はどこへ移しても残る", async () => {
   const t = setupMoves();
   const { api, projectId, create, detail, patch, move } = t;
   const n = await create("消さない");
@@ -101,7 +101,7 @@ test("移しても消さない: 中断して戻しても回（中断中）とそ
     [confirmedAt],
   );
 
-  // 修正対象の印は、再レビューから確認へ移しても、仕様作成・完了・取消へ移しても外れない
+  // ☑ は、再レビューから確認へ移しても、仕様作成・完了・取消へ移しても外れない
   await move(n, "impl_review_checking", "menu");
   assert.equal((await patch(n, { state: "impl_review_fixing", via: "start", fix_finding_ids: [finding.id] })).status, 200);
   const selected = async () => (await detail(n)).findings.map((f) => f.selected_for_fix);

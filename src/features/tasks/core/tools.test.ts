@@ -158,7 +158,7 @@ test("edit_task: チェックのないステップは確定のあとも書く・
   // どの状態へも聞かずに移せる（流れを戻す・完了・取消も）
   assert.match(await move("implementing"), /を実装中にしました。/);
   // 仕様作成へ戻しても確定の記録は消さない
-  assert.match(await move("spec_writing"), /を仕様作成にしました。ステップ・チェック・修正対象の印はそのままです/);
+  assert.match(await move("spec_writing"), /を仕様作成にしました。ステップ・チェック・直す指摘の ☑ はそのままです/);
   assert.notEqual((await detail(n)).step_lists.at(0)?.confirmed_at ?? null, null);
   assert.match(await move("done"), /を完了にしました。/);
   assert.match(await call("edit_task", { kind: "state", number: n, state: "cancelled", reason: "要らなくなった" }), /を取消にしました。/);
@@ -312,7 +312,7 @@ test("レビューの観点: AI は ☐ だけを書き直す・直す・消す�
   // 確認へ移すと回を終える。仕様作成へ戻してもリストを作らない（確定も消さない）
   assert.match(await move("impl_review_checking"), /実装後レビュー 1 回目を終えました/);
   assert.equal((await detail(n)).reviews[0]?.status, "completed");
-  assert.match(await move("spec_writing"), /ステップ・チェック・修正対象の印はそのままです/);
+  assert.match(await move("spec_writing"), /ステップ・チェック・直す指摘の ☑ はそのままです/);
   const back = await detail(n);
   assert.deepEqual([back.step_lists.length, back.steps.find((s) => s.id === run)?.checked_by], [1, "ai"]);
   assert.match(await call("read_task", { number: n }), /- 仕様作成のタスクです（レビューを終えたあと）。/);

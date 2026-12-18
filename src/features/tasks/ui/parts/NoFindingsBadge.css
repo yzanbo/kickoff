@@ -1,0 +1,11 @@
+/* 「指摘なし」のバッジ（features/tasks/parts/NoFindingsBadge）: 一覧の行と 1 件の画面の見出しで同じ大きさ。直し終えた指摘と同じ色（もう直すものがない合図） */
+@layer feature {
+  .task-no-findings {
+    flex: none;
+    font-size: var(--fs-11);
+    font-weight: normal;
+    line-height: 18px;
+    white-space: nowrap;
+    --tag-color: var(--state-unread);
+  }
+}

@@ -23,7 +23,7 @@ const TASK_INSTRUCTIONS = [
   "タスクを作る・名前を変える・取消の理由を直す・タスク候補をゴミ箱へ入れる・タスク候補のフォルダを作る / 名前を変える / 消すのは、頼まれたときだけ。自分で見つけたことは edit_candidate の add でタスク候補へ入れる。",
   "タスクの作業で PR・Issue を作ったら、聞かずに edit_task の add_github でそのタスクに紐づける。ほかの PR・Issue の紐づけ（人が作ったものなど）と外す（remove_github）のは、頼まれたときだけ。番号だけ言われたら「#45」のまま url に渡す（Kickoff がプロジェクトの連携先のリポジトリで、PR か Issue かを引く）。",
   "ステップは「実装 N」「直し N」のリスト（実装ステップ作成・実装後レビュー修正ステップ作成に入ると、チェックのあるリストなら次のリストが作られる。いまのリストは、状態に入って最後に使い始めたもの）の行。完了条件は、行に付けた完了条件の印で決まる（1 つのリストに 1 つ。完了条件の行は edit_task の add_step に goal: true を付けて足すと、いちばん下に入って印が付く。付け替えは set_goal）。位置を指定せずに足す行は、いまのリストの完了条件の行の上に入る。チェックのないステップは、どのリストのものでも聞かずに直せる・消せる。チェックの付いたステップは直さない・消さない・チェックを外さない（誤りに気づいたら、チャットで利用者に伝える。直すのは利用者）。",
-  "レビュー（仕様レビュー・実装後レビュー）は側ごとに回で記録する。レビュー中に観点を書く・チェックする・指摘を書くと、その側の回が始まる（中断していた回は、見ていたものが同じなら続き、変わっていれば閉じて新しい回）。観点は始めに edit_task の write_viewpoints で書き（チェックのないものだけを書き直し、チェック済みは残る。実装後レビューは part でコード・仕様に分ける）、1 つ見たら check_step の viewpoint_id でチェックを入れる。チェックの付いた観点も、ステップと同じく直さない・消さない・チェックを外さない。最初から見直すときは new_review で新しい回にする。レビューで見つけた問題は edit_task の add_finding でレビュー指摘として登録し、修正時は update_finding（finding_status: fixed、note に修正内容）で修正済みにする（再レビューで同じ問題が残っていれば update_finding で未対応へ戻す）。見送りにできるのは利用者だけ。レビュー中から確認（仕様レビュー確認・実装後レビュー確認）へ移すと回を終え、ほかの状態へ移すとレビューを中断して入る前の状態へ戻してから移る（回が始まる前は確認へ移せない）。",
+  "レビュー（仕様レビュー・実装後レビュー）は側ごとに回で記録する。レビュー中に観点を書く・チェックする・指摘を書くと、その側の回が始まる（中断していた回は、見ていたものが同じなら続き、変わっていれば閉じて新しい回）。観点は始めに edit_task の write_viewpoints で書き（チェックのないものだけを書き直し、チェック済みは残る。実装後レビューは part でコード・仕様に分ける）、1 つ見たら check_step の viewpoint_id でチェックを入れる。チェックの付いた観点も、ステップと同じく直さない・消さない・チェックを外さない。最初から見直すときは new_review で新しい回にする。レビューで見つけた問題は edit_task の add_finding でレビュー指摘として登録する（実装後レビューは part でコード・仕様に分ける）。指摘ごとにチップを選ぶ: AI が決めて直してよいものは「AI に任せてよい」（needs_human を省く。☑ が付く）、人に聞きたいもの（直す先がコードか .md か迷うものなど）は「人の判断が要る」（needs_human: true と、問い question・選択肢 options（おすすめの 1 つに recommended）・「直さない」の理由 skip_reason）。直すときは ☑ の付いた指摘だけを、答えがあればその答えに従って直し、1 件直すたびに update_finding（finding_status: fixed、note に修正内容）で修正済みにする（再レビューで同じ問題が残っていれば update_finding で未対応へ戻し、チップを付け直す）。☑ の付いた「人の判断が要る」指摘に答えがなければ、直し始める前にチャットで聞き、answer_finding で答えを書く。「この指摘だけ直して」と頼まれたら select_findings で ☑ を付け直す。見送り（update_finding の wont_fix。note に理由）は、人に頼まれたとき（チャットで「直さない」と答えた・「そのほか」の答えが直さない意味のときも）だけ。指摘がなくても、レビューを終えたら確認へ移して止まる。レビュー中から確認（仕様レビュー確認・実装後レビュー確認）へ移すと回を終え、ほかの状態へ移すとレビューを中断して入る前の状態へ戻してから移る（回が始まる前は確認へ移せない）。",
   `状態は ${TASK_STATES.length} 個で、大グループ（${TASK_PHASES.map((p) => TASK_PHASE_LABELS[p]).join("・")}）に分かれる: ${STATE_FLOW}。AI の番（AI が作業する）は「〜中」と「〜ステップ作成」、仕様作成は利用者と AI で考え、ほかは利用者の番。edit_task の state で、どの状態へも聞かずに移す（作業を始めるとき・終えたとき・チャットで頼まれたとき。完了・取消も）。作業を終えたら次へ移す（実装中 → 実装後レビュー待ち・実装後レビュー中 → 実装後レビュー確認・実装後レビュー修正中 → 実装後レビュー修正済みなど）。`,
   "仕様作成のタスクを実装待ちにする・つなぎ替え・タスク候補の完了 / 取消は、propose_task で確かめを出す（押すのは利用者。出したら待たずに作業を続ける。結果は次に送るときの指示で伝わる）。タスクを消す・ほかのチャットをつなぐのは利用者だけ。",
 ];
@@ -111,7 +111,7 @@ export function taskToolGroup(d: TaskToolDeps): AiToolGroup {
           kind: z
             .enum(TASK_EDIT_KINDS)
             .describe(
-              "add_step = ステップを足す（text・after・goal）・edit_step / remove_step = ステップを直す / 消す（step_id。チェックのないものだけ。どのリストのものでも）・set_goal = その行（step_id）に完了条件の印を付け替える（並び・文・チェックは変えない。前の行の印は外れる）・write_viewpoints = いまのレビューの回のチェックのない観点を書き直す（viewpoints。チェック済みは残る）・add_viewpoint = 観点を足す（text・part・after）・edit_viewpoint / remove_viewpoint = 観点を直す / 消す（viewpoint_id。いまの回のチェックのないものだけ）・new_review = レビューを新しい回にする（いまの回を閉じて始め直す）・add_finding = レビュー指摘を登録する（title・body・evidence）・update_finding = レビュー指摘を更新する（finding_id・finding_status（fixed か open）・note）・add_ref = 参考資料を足す（ref_kind・target・memo）・remove_ref = 参考資料を外す（ref_id）・add_github = GitHub の PR・Issue を紐づける（url）・remove_github = GitHub の紐づけを外す（github_link_id）・rename = 名前を変える（name。頼まれたときだけ）・cancel_reason = 取消の理由を直す（reason。頼まれたときだけ）・state = 状態を移す（state）",
+              "add_step = ステップを足す（text・after・goal）・edit_step / remove_step = ステップを直す / 消す（step_id。チェックのないものだけ。どのリストのものでも）・set_goal = その行（step_id）に完了条件の印を付け替える（並び・文・チェックは変えない。前の行の印は外れる）・write_viewpoints = いまのレビューの回のチェックのない観点を書き直す（viewpoints。チェック済みは残る）・add_viewpoint = 観点を足す（text・part・after）・edit_viewpoint / remove_viewpoint = 観点を直す / 消す（viewpoint_id。いまの回のチェックのないものだけ）・new_review = レビューを新しい回にする（いまの回を閉じて始め直す）・add_finding = レビュー指摘を登録する（title・body・evidence・part・チップ needs_human と question・options・skip_reason）・update_finding = レビュー指摘の状態を変える（finding_id・finding_status・note。未対応へ戻すときはチップも）・answer_finding = チャットで受けた答えを指摘に書く（finding_id・answer_option か answer_text）・select_findings = 直す範囲の ☑ を選んだ指摘だけに付け直す（finding_ids。「この指摘だけ直して」と頼まれたとき）・add_ref = 参考資料を足す（ref_kind・target・memo）・remove_ref = 参考資料を外す（ref_id）・add_github = GitHub の PR・Issue を紐づける（url）・remove_github = GitHub の紐づけを外す（github_link_id）・rename = 名前を変える（name。頼まれたときだけ）・cancel_reason = 取消の理由を直す（reason。頼まれたときだけ）・state = 状態を移す（state）",
             ),
           number: taskNumber(),
           text: z.string().max(TASK_TEXT_MAX).optional().describe("add_step・edit_step: ステップの文。add_viewpoint・edit_viewpoint: 観点の文"),
@@ -130,14 +130,44 @@ export function taskToolGroup(d: TaskToolDeps): AiToolGroup {
             .max(50)
             .optional()
             .describe("write_viewpoints: 見る観点（上から見る順。チェック済みの観点の後ろに並ぶ）"),
-          part: z.enum(REVIEW_PARTS).optional().describe("add_viewpoint・viewpoints の各要素: 実装後レビューの部分（code = コード（省いたとき）・spec = 仕様。仕様レビューでは使わない）"),
+          part: z
+            .enum(REVIEW_PARTS)
+            .optional()
+            .describe("add_viewpoint・viewpoints の各要素・add_finding: 実装後レビューの部分（code = コード（省いたとき）・spec = 仕様。仕様レビューの観点と指摘には使わない）"),
           viewpoint_id: z.number().int().positive().optional().describe("edit_viewpoint・remove_viewpoint: 観点の ID（read_task の観点の行）"),
           title: z.string().max(TASK_NAME_MAX).optional().describe("add_finding: レビュー指摘のタイトル"),
           body: z.string().max(TASK_TEXT_MAX).optional().describe("add_finding: レビュー指摘の詳細な内容"),
           evidence: z.string().max(TASK_REF_TARGET_MAX).optional().describe("add_finding: ファイル・行などの根拠"),
-          finding_id: z.number().int().positive().optional().describe("update_finding: レビュー指摘の ID"),
-          finding_status: z.enum(FINDING_STATUSES).optional().describe("update_finding: 状態（fixed = 修正済み・open = 再レビューで未対応へ戻す。wont_fix は利用者のみ）"),
-          note: z.string().max(TASK_TEXT_MAX).optional().describe("update_finding: 修正内容（fixed のとき必須）または再指摘の理由"),
+          needs_human: z
+            .boolean()
+            .optional()
+            .describe("add_finding・update_finding（open へ戻すとき）: チップ。true = 人の判断が要る（question と options が要る。☑ は付かない）・省くか false = AI に任せてよい（☑ が付く）"),
+          question: z.string().max(TASK_TEXT_MAX).optional().describe("add_finding・update_finding（open）: 人に聞く問い（needs_human: true のとき）"),
+          options: z
+            .array(z.object({ text: z.string().min(1).max(TASK_TEXT_MAX), recommended: z.boolean().optional() }))
+            .max(8)
+            .optional()
+            .describe("add_finding・update_finding（open）: 選択肢（おすすめの 1 つに recommended: true。「直さない」は Kickoff がいつも最後に足すので書かない）"),
+          skip_reason: z.string().max(TASK_TEXT_MAX).optional().describe("add_finding・update_finding（open）: 「直さない」の選択肢に添える理由（例: いまの速さで困らないため）"),
+          finding_id: z.number().int().positive().optional().describe("update_finding・answer_finding: レビュー指摘の ID"),
+          finding_status: z
+            .enum(FINDING_STATUSES)
+            .optional()
+            .describe(
+              "update_finding: 状態（fixed = 修正済み・open = 未対応へ戻す（再レビューの再指摘はチップを付け直す。見送りから戻すときは、いつも人の判断が要るで、前に直さないと決めたことに触れた question と options が要る）・wont_fix = 見送り（人に頼まれたときだけ。note に理由））",
+            ),
+          note: z
+            .string()
+            .max(TASK_TEXT_MAX)
+            .optional()
+            .describe("update_finding: 修正内容（fixed のとき必須）・見送りの理由（wont_fix のとき。「そのほか」の答えのある指摘は省くとその答え）・再指摘の理由。answer_finding: 「直さない」の理由（指摘に理由がないとき）"),
+          answer_option: z.number().int().positive().optional().describe("answer_finding: 選んだ選択肢の番号（1 から。選択肢の数 + 1 は「直さない」で、すぐ見送りになる）"),
+          answer_text: z.string().max(TASK_TEXT_MAX).optional().describe("answer_finding: 「そのほか」の答え（利用者の言葉のまま）"),
+          finding_ids: z
+            .array(z.number().int().positive())
+            .max(100)
+            .optional()
+            .describe("select_findings: ☑ を付ける指摘の ID（直す範囲の中の未対応だけ。範囲の中のほかの ☑ は外れ、範囲の外の ☑ は変えない）"),
           ref_kind: z.enum(TASK_REF_KINDS).optional().describe("add_ref: 参考資料の種類（note = ノート・task = タスク・file = 作業場所のファイル・url・chat = チャット）"),
           target: z.string().max(TASK_REF_TARGET_MAX).optional().describe("add_ref: 先（note はノートのフォルダからの相対パス・file は作業場所からの相対パス・task は番号（ほかのプロジェクトのタスクは ref_project も）・url は URL・chat はチャットの ID）"),
           ref_project: projectRefSchema
