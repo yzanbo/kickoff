@@ -1,6 +1,6 @@
 # タスクのコア（AI のツール・添える文脈・ステップのリスト・レビューの回）
 
-AI がタスクとタスク候補を扱うツール（kickoff_chat の 8 つ）と指示に添える文脈。受け入れ: `TSK-023`・`TSK-037`・`TSK-051`・`TSK-055`・`TSK-056`・`TSK-057`・`TSK-058`・`TSK-059`。
+AI がタスクとタスク候補を扱うツール（kickoff_chat の 8 つ）と指示に添える文脈。受け入れ: `TSK-023`・`TSK-037`・`TSK-051`・`TSK-055`・`TSK-056`・`TSK-057`・`TSK-058`・`TSK-059`・`TSK-060`。
 
 ## 地図
 - `tools.ts`: ツールの組（order 65）と使い方の文（共通のチャットには足す）。名前・種類・表示の文は `@shared/tasks/tools.ts`
@@ -11,11 +11,13 @@ AI がタスクとタスク候補を扱うツール（kickoff_chat の 8 つ）�
 - `stepLists.ts`・`stepListModel.ts`・`stepEdits.ts`・`db/steps.ts`: ステップのリストと完了条件
 - `reviewEdits.ts`・`reviewRoundModel.ts`・`reviewSnapshot.ts`・`viewpointEdits.ts`・`aiTaskReviews.ts`: レビューの回と観点
 - `findingEdits.ts`・`findingModel.ts`・`fixTargets.ts`・`db/fixRecords.ts`: 指摘のチップ・答え・☑ と修正の記録
+- `cleanup.ts`・`cleanupModel.ts`: 片付けの知らせ（印・戻す先・［片付ける］・×）
 
 ## 決まり
 - どれも聞かずに使わせ、記録は `ai`。作る・改名・取消理由・候補のゴミ箱・フォルダ操作は頼まれたときだけ。
 - 状態は `edit_task` の `state` でどこへでも聞かずに移す（完了・取消も。終えたら `nextStateOf` の先へ）。実装・直しへ入ると同プロのチャットの作業場所を記録（`aiImplWorkplaceOf`。直なら確かめられる記録は残す）。
 - ロック中の外の AI（`underWorker` でない）の移し・作業の書き込み（`isWorkWrite`）は `aiLockRefusal` で断り、外れていれば `claimWorker` で入れ替える。
+- 片付けの知らせ: AI が完了・取消へ入ると `moveInTx` が印（時刻とそのチャット）を付け、ほかの移しで消す（`cleanupMarkOnMove`）。要約は `service.cleanupOf`、`lockWatch` も見る。人の undo はレビュー中からと、知らせの戻す先へだけ（`refuseUndo`。青へはそのチャットか子孫の作業中は断る）。
 - 止まった作業（`stoppedWork.ts`）: 青で作業を頼まれたチャットが替わる・人か外の AI が青から移すと、前のチャットと子孫の分を消す（`chatsToCancel`）。残すのは頼まれる前に始まり、印（AI が青へ移した・作業の書き込み。`db/workChains.ts`）のない一続きの作業だけ（AI が作った子・孫は作った側に従う）。人が移したら次の実行に一度 `movedWhileStoppedNote`（`chatsToNote`）。
 - 指摘は `edit_task` の `add_finding`（チップと問い。AI に任せてよいなら ☑）・`update_finding`・`answer_finding`（「直さない」はすぐ見送り）・`select_findings`（範囲の ☑ だけ）。AI の見送りは頼まれたときだけ。☑ は未対応だけ（戻すときは `reopenEffectOf`）。修正の状態へ入ると `enterFixing` が ☑（0 件なら付け、付けられなければ断る）と修正の記録をそろえる。
 - GitHub の紐づけは `edit_task` の `add_github`（URL か「#番号」）・`remove_github`。作った PR・Issue は聞かずに紐づけ、ほかは頼まれたときだけ。承認の前に `prepare` で確かめる。
@@ -30,4 +32,4 @@ AI がタスクとタスク候補を扱うツール（kickoff_chat の 8 つ）�
 
 ## 落とし穴
 - ツールを変えたら `app/core/net/mcpTools.test.ts` を `--update` で直す。
-- テスト: `tools*`・`routes.*`・`aiText`・`aiGitHubText`・`githubStates`・`turnParts`・`turnNotes`・`paletteItems`・`stepListModel`・`backupSteps`・`reviewRoundModel`・`reviewSnapshot`・`findingModel`・`lockModel`・`workerModel`・`stoppedWorkModel`。
+- テスト: `tools*`・`routes.*`・`aiText`・`aiGitHubText`・`githubStates`・`turnParts`・`turnNotes`・`paletteItems`・`stepListModel`・`backupSteps`・`reviewRoundModel`・`reviewSnapshot`・`findingModel`・`lockModel`・`workerModel`・`stoppedWorkModel`・`cleanupModel`。

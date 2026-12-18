@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { isAiTurnState, TASK_STATES, type TaskState } from "@shared/chat/chatTask";
-import { AI_TURN_ENTRY_NOTE } from "@shared/tasks/flow";
+import { AI_TURN_ENTRY_NOTE, UNDO_ONLY } from "@shared/tasks/flow";
 import type { TaskDetail, TaskMoveVia } from "@shared/tasks/types";
 import { sendAndWait } from "@/features/chat/core/testing";
 import { errorOf, setup, watchTools } from "@/app/core/testing/testServer";
@@ -20,7 +20,7 @@ function setupMoves() {
   return { ...t, projectId, create, detail, patch, move, stateMoves };
 }
 
-test("移し方: メニュー・ドラッグでは AI の番（青）へ入れず（理由を添えて 400・何も変えない）、知らせ・元に戻す・頼むボタンでは入れる。移し方を省くと 400", async () => {
+test("移し方: メニュー・ドラッグでは AI の番（青）へ入れず（理由を添えて 400・何も変えない）、知らせ・元に戻す・頼むボタンでは入れる。元に戻すはレビューの中断と片付けの知らせだけ。移し方を省くと 400", async () => {
   const { create, detail, patch, move, stateMoves } = setupMoves();
   const n = await create("移し方");
   for (const state of TASK_STATES.filter(isAiTurnState)) {
@@ -36,16 +36,19 @@ test("移し方: メニュー・ドラッグでは AI の番（青）へ入れ�
   // 人の番・完了・取消へは、メニュー・ドラッグで移せる
   assert.equal((await move(n, "impl_review_checking", "drag")).body.task.state, "impl_review_checking");
   assert.equal((await move(n, "done", "menu")).body.task.state, "done");
-  // 知らせ・元に戻す・頼むボタンは青へも入れる
+  // 知らせ・頼むボタン・元に戻す（レビューを中断して、入る前の状態へ戻す）は青へも入れる
   for (const [state, via] of [
     ["implementing", "notice"],
-    ["impl_review_fixing", "undo"],
     ["impl_reviewing", "start"],
+    ["implementing", "undo"],
   ] as const) {
     assert.equal((await move(n, state, via)).body.task.state, state);
   }
+  // 元に戻すは、レビュー中からと片付けの知らせのある完了・取消からだけ（ほかへの移しに使うと 400・何も変えない）
+  const notUndo = await move(n, "impl_review_fixing", "undo");
+  assert.deepEqual([notUndo.status, errorOf(notUndo)], [400, UNDO_ONLY]);
   // もうその状態にいても、メニューからは断る（移し方を取り違えた呼び出しを、何もせずに通さない）
-  assert.equal((await move(n, "impl_reviewing", "menu")).status, 400);
+  assert.equal((await move(n, "implementing", "menu")).status, 400);
 
   // 移し方を省くと青でなくても断り、入れない移し方と同じく、一緒に書いた名前も変えない（半分だけ変えない）
   const missing = await patch(n, { state: "done", name: "変えない" });
@@ -53,15 +56,15 @@ test("移し方: メニュー・ドラッグでは AI の番（青）へ入れ�
   assert.match(errorOf(missing), /移し方（via）/);
   assert.equal((await patch(n, { state: "implementing", via: "drag", name: "変えない" })).status, 400);
   const after = (await detail(n)).task;
-  assert.deepEqual([after.state, after.name], ["impl_reviewing", "移し方"]);
+  assert.deepEqual([after.state, after.name], ["implementing", "移し方"]);
   // 状態を移さなければ、移し方は要らない
   assert.equal((await patch(n, { name: "名前だけ" })).status, 200);
   assert.deepEqual(await stateMoves(n), [
     "spec_writing→impl_review_checking",
     "impl_review_checking→done",
     "done→implementing",
-    "implementing→impl_review_fixing",
-    "impl_review_fixing→impl_reviewing",
+    "implementing→impl_reviewing",
+    "impl_reviewing→implementing",
   ]);
 });
 

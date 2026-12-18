@@ -1,7 +1,7 @@
 // ロックの判定に使う事実を集める（chat の runner の作業中と送信待ち・承認の一覧の回答待ち・店の親子）。決まりは純粋な lockModel.ts、
 // 作業を頼まれたチャットの決まりは workerModel.ts。ルート・状態の変更・AI のツール・要約・SSE の送り直しは、どれもここでロックを読む
 import { asksInTurn } from "@shared/chat/approvalTypes";
-import { isAiTurnState } from "@shared/chat/chatTask";
+import { isAiTurnState, type TaskState } from "@shared/chat/chatTask";
 import type { QueueState } from "@shared/chat/chatLive";
 import { chatName, type Chat } from "@shared/chat/types";
 import type { TaskLock } from "@shared/tasks/lock";
@@ -24,6 +24,13 @@ export interface TaskLocks {
   lockOf(task: LockedTask): TaskLock | null;
   /** chatId のチャットが、作業を頼まれたチャットかその子孫か（親をたどって決める。作業を頼まれたチャットがなければ false） */
   underWorker(task: Pick<TaskRow, "worker_chat_id">, chatId: number): boolean;
+  /**
+   * そのチャットを作業を頼まれたチャットとみなしたときの、状態 state でのロック（片付けの知らせの［完了にしない］で青へ戻せるか。完了・取消にした AI の
+   * チャットとその子孫の作業中で決める。青でない・チャットがない（null・消した）なら null）
+   */
+  chatLockOf(state: TaskState, chatId: number | null): TaskLock | null;
+  /** そのチャットが作業中か（コアがターンを開いているか。片付けの知らせの、つないだチャットの作業中） */
+  busy(chatId: number): boolean;
 }
 
 /** 止めたあとに自動で送られる送信待ちがあるか（送信待ちを止めた・1 件目の上に一時停止の印があるなら送られない） */
@@ -57,5 +64,13 @@ export function createTaskLocks(d: TaskLockDeps): TaskLocks {
       for (const c of lineageUpward(d.chats, chat)) if (c.id === task.worker_chat_id) return true;
       return false;
     },
+    chatLockOf(state, chatId) {
+      if (!isAiTurnState(state) || chatId === null) return null;
+      const chat = d.chats.get(chatId);
+      if (!chat) return null;
+      // 完了・取消にしたあとは頼むボタンの依頼がないので、送信待ちの依頼の印は見ない
+      return taskLockOf(state, factsOf(chat, null), descendantsOf(d.chats, chat.id).map((c) => factsOf(c, null)));
+    },
+    busy: (chatId) => d.runner.isBusy(chatId),
   };
 }

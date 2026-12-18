@@ -64,21 +64,8 @@ export function stateMenuOf(task: StateActionTask): StateMenu {
   return notice === null ? { kind: "actions", actions: stateActionsOf(task) } : { kind: "locked", notice };
 }
 
-/** チェックのないステップの数の添え書き（完了にする前の確かめ。残っていても完了にできる。なければ null） */
-function uncheckedStepsNote(task: Pick<TaskSummary, "steps_total" | "steps_checked">): string | null {
-  const left = task.steps_total - task.steps_checked;
-  return left > 0 ? `チェックのないステップが ${left} 個あります。` : null;
-}
-
-/** 完了にする前の確かめ（チェックのないステップが残っていれば数を添える） */
-export function doneConfirmOf(task: Pick<TaskSummary, "number" | "name" | "steps_total" | "steps_checked">): { title: string; message: string | undefined } {
-  return { title: `「${taskTitle(task)}」を完了にしますか？`, message: uncheckedStepsNote(task) ?? undefined };
-}
-
-/** 実装中で、ステップがあり全部にチェックが入っている（AI が実装後レビュー待ちへ移していなければ「実装後レビュー待ちにしますか？」の知らせを出す） */
-export const allStepsChecked = (task: Pick<TaskSummary, "state" | "steps_total" | "steps_checked">): boolean =>
-  task.state === "implementing" && task.steps_total > 0 && task.steps_checked >= task.steps_total;
-
+/** 人が完了にする前の確かめの見出し（添え書きはない。完了は知らせも出さないので、チェックのないステップが残っていてもそのまま完了にできる） */
+export const doneConfirmTitle = (task: Pick<TaskSummary, "number" | "name">): string => `「${taskTitle(task)}」を完了にしますか？`;
 
 /** 取消の理由の 1 行目（一覧の行に薄く出す。書かれていなければ null） */
 export function firstLine(text: string | null): string | null {
@@ -111,10 +98,11 @@ export const closingChoicesOf = (chats: readonly Pick<Chat, "archived_at" | "wor
   worktrees: remainingWorktrees(chats, worktrees),
 });
 
-const ARCHIVE_CHATS_LABEL = "つないだチャットもアーカイブする";
+/** 人の完了・取消のダイアログと片付けの知らせで同じチェックの文 */
+export const ARCHIVE_CHATS_LABEL = "つないだチャットもアーカイブする";
 
 /** 「つないだチャットもアーカイブする」の添え書き（アーカイブはコアが作業中のチャットを除いて行う） */
-const archiveChatsHelp = (openChats: number): string => `タスクのチャット ${openChats} 件（作業中のものはアーカイブしません）`;
+export const archiveChatsHelp = (openChats: number): string => `タスクのチャット ${openChats} 件（作業中のものはアーカイブしません）`;
 
 /**
  * 人の完了・取消のダイアログのチェック（どれもはじめは外れている）: チャットがあれば「つないだチャットもアーカイブする」、

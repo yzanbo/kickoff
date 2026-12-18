@@ -23,6 +23,8 @@ export interface StateEntry {
   via?: TaskMoveVia;
   /** 頼んだチャットの実装の作業場所（分からなければ省き、前の記録のまま） */
   implWorkplace?: TaskWorkplace | null;
+  /** AI が移したときのそのチャット（完了・取消へ入ったら片付けの知らせに覚える。人の移しと、分からなければ省く） */
+  chatId?: number;
 }
 
 /** 入ったときに起きたこと（tasks に一緒に書く列） */

@@ -5,11 +5,10 @@ import { makeWorktree } from "@shared/foundation/testing/data";
 import type { TaskLock } from "@shared/tasks/lock";
 import { makeTaskSummary } from "@shared/tasks/testing";
 import {
-  allStepsChecked,
   closingChecksOf,
   closingChoicesOf,
   closingPicksOf,
-  doneConfirmOf,
+  doneConfirmTitle,
   firstLine,
   moveLockOf,
   remainingWorktrees,
@@ -96,22 +95,10 @@ test("人が移せない理由: ロック中は人が状態を移すときの知
   assert.equal(moveLockOf(makeTaskSummary(1, { state: "implementing" })), null);
   // 知らせのボタンは、ロック中も同じ移す先を引いて押せないボタンにする
   assert.deepEqual(stateActionsOf(locked), stateActionsOf({ ...locked, lock: null }));
-  assert.equal(allStepsChecked(locked), true);
 });
 
-test("完了にする確かめ: チェックのないステップが残っていれば数を添える", () => {
-  assert.deepEqual(doneConfirmOf(makeTaskSummary(63, { name: "一覧", steps_total: 5, steps_checked: 3 })), {
-    title: "「0063 一覧」を完了にしますか？",
-    message: "チェックのないステップが 2 個あります。",
-  });
-  assert.equal(doneConfirmOf(makeTaskSummary(63, { steps_total: 2, steps_checked: 2 })).message, undefined);
-});
-
-test("実装後レビュー待ちにしますか？の知らせ: 実装中で、ステップが全部チェック済みのときだけ", () => {
-  assert.equal(allStepsChecked(makeTaskSummary(1, { state: "implementing", steps_total: 2, steps_checked: 2 })), true);
-  assert.equal(allStepsChecked(makeTaskSummary(1, { state: "implementing", steps_total: 2, steps_checked: 1 })), false);
-  assert.equal(allStepsChecked(makeTaskSummary(1, { state: "implementing", steps_total: 0, steps_checked: 0 })), false);
-  assert.equal(allStepsChecked(makeTaskSummary(1, { state: "impl_waiting", steps_total: 1, steps_checked: 1 })), false);
+test("完了にする確かめ: 見出しだけで、チェックのないステップが残っていても添え書きはない", () => {
+  assert.equal(doneConfirmTitle(makeTaskSummary(63, { name: "一覧", steps_total: 5, steps_checked: 3 })), "「0063 一覧」を完了にしますか？");
 });
 
 test("理由の 1 行目: 空の行を飛ばし、書かれていなければ null", () => {

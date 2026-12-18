@@ -155,9 +155,10 @@ test("修正の状態へ入るとき: 範囲の ☑ が 0 件なら範囲の未�
   await edit(n, human.id, { selected_for_fix: false });
   assert.deepEqual(await progress(), [1, 1]);
 
-  // 修正済みへ移しても進みは残る。元に戻すで修正中へ戻すときは、範囲の ☑ が 0 件でも付けず、断らない
-  await tool("edit_task", { kind: "state", number: n, state: "spec_review_fixed" });
-  assert.deepEqual(await progress(), [1, 1]);
+  // AI が完了にしたのを元に戻すボタン（［完了にしない］）で修正中へ戻すときは、範囲の ☑ が 0 件でも付けず、断らない。修正済みへ移しても進みは残る
+  await tool("edit_task", { kind: "state", number: n, state: "done" });
   assert.equal((await move(n, "spec_review_fixing", "undo")).status, 200);
   assert.equal((await detail(n)).findings.find((f) => f.id === human.id)?.selected_for_fix, false);
+  await tool("edit_task", { kind: "state", number: n, state: "spec_review_fixed" });
+  assert.deepEqual(await progress(), [1, 1]);
 });

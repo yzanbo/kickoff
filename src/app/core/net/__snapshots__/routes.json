@@ -76,6 +76,10 @@
     "device": "none"
   },
   {
+    "route": "DELETE /api/projects/:projectId/tasks/:number/cleanup-notice",
+    "device": "none"
+  },
+  {
     "route": "DELETE /api/projects/:projectId/tasks/:number/github-links/:linkId",
     "device": "none"
   },
@@ -1305,6 +1309,10 @@
   },
   {
     "route": "POST /api/projects/:projectId/tasks/:number/chats",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/projects/:projectId/tasks/:number/cleanup",
     "device": "none"
   },
   {

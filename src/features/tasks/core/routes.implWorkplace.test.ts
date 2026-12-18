@@ -83,7 +83,9 @@ test("元に戻すボタン（via: undo）で実装中へ戻しても、実装�
   const n = await create("戻す");
   const wt = await addWorktree("task/0001-undo");
   assert.equal((await setImpl(n, { kind: "worktree", worktree_path: wt })).status, 200);
-  assert.equal((await move(n, "impl_review_waiting")).status, 200);
+  // 実装中から実装後レビューに入り、中断して実装中へ戻す
+  assert.equal((await move(n, "implementing", "notice")).status, 200);
+  assert.equal((await move(n, "impl_reviewing", "notice")).status, 200);
   assert.equal((await move(n, "implementing", "undo")).status, 200);
   const d = await detail(n);
   assert.deepEqual([d.task.state, ...placeOf(d.impl_workplace)], ["implementing", "worktree", wt]);

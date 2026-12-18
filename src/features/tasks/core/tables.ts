@@ -37,6 +37,9 @@ export const tasksTable = table(
     /** 頼むボタンで最後に出した依頼の番号（戻さない）と、いまの依頼の番号（ない = null。送信待ちの依頼の印と照らし合わせる。控えには入れない） */
     last_request_number: col.int(),
     request_number: col.int().nullable(),
+    /** 片付けの知らせを出した時刻（AI が完了・取消にしたとき。出していない = null）と、完了・取消にした AI のチャット（消したら null。どちらも控えには入れない） */
+    cleanup_notice_at: col.time().nullable(),
+    cleanup_notice_chat_id: col.int().nullable(),
     created_at: col.time(),
     updated_at: col.time(),
   },

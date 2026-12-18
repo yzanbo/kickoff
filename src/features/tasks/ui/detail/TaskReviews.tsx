@@ -77,8 +77,11 @@ export function TaskReviews({ nav, detail }: { nav: TaskNav; detail: TaskDetail 
           />
         }
       />
-      {/* 進み（実装後レビュー修正中は直す指摘、レビュー中はその側のいまの回の観点） */}
-      {(task.state === "impl_review_fixing" || reviewingSideOf(task.state) !== null) && <StepProgressBar task={task} className="task-steps-bar" />}
+      {/* 進み（実装後レビュー修正中は直す指摘（要約の進みは「直し N」のステップなので、修正の記録の対象の数で描く）、レビュー中はその側のいまの回の観点） */}
+      {task.state === "impl_review_fixing" && (
+        <StepProgressBar task={{ state: task.state, steps_checked: task.fix_selected_done, steps_total: task.fix_selected_total }} label="直す指摘の進み" className="task-steps-bar" />
+      )}
+      {reviewingSideOf(task.state) !== null && <StepProgressBar task={task} className="task-steps-bar" />}
       <Collapse open={fold.open} indent>
         {adding && <AddFindingForm projectId={projectId} number={task.number} state={task.state} onDone={() => setAdding(false)} />}
         {(checkAll || fixButton) && (

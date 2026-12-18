@@ -1,5 +1,6 @@
 // タスクとタスク候補の操作（確かめ・API・店への反映）。一覧と 1 件の画面で同じものを使い、失敗はお知らせで出す
 import { taskTitle } from "@shared/chat/chatTask";
+import type { GitWorktree } from "@shared/foundation/workplace";
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
 import { candidateNotePath, taskFolderPath } from "@shared/tasks/names";
 import { PROPOSAL_KIND_LABELS, TASK_NAME_MAX, TASK_TEXT_MAX, type CandidateItem, type CandidateState, type TaskDetail, type TaskMoveVia, type TaskSummary } from "@shared/tasks/types";
@@ -10,7 +11,7 @@ import { confirmLeaveNote, confirmLeaveNotesUnder, trashNote } from "@/features/
 import { confirmRemoveWorktree } from "@/features/worktrees/ui";
 import { tasksApi } from "./api";
 import { forgetCandidateItem, forgetTask, putCandidateItem, putTaskDetail } from "./stores";
-import { closingChecksOf, closingChoicesOf, closingPicksOf, doneConfirmOf, NO_CLOSING_CHOICES, type ClosingChoices, type StateAction } from "./taskStateModel";
+import { closingChecksOf, closingChoicesOf, closingPicksOf, doneConfirmTitle, NO_CLOSING_CHOICES, type ClosingChoices, type StateAction } from "./taskStateModel";
 
 /** 失敗をお知らせで出す（呼ぶ側は null を受けて何もしない） */
 function report(title: string, e: unknown): null {
@@ -110,8 +111,7 @@ export async function moveTaskState(projectId: number, task: TaskSummary, action
   let cancel_reason: string | undefined;
   let checked: boolean[] = [];
   if (action.kind === "done") {
-    const { title, message } = doneConfirmOf(task);
-    const answer = await confirm({ title, message, confirmLabel: PROPOSAL_KIND_LABELS.done, checks });
+    const answer = await confirm({ title: doneConfirmTitle(task), confirmLabel: PROPOSAL_KIND_LABELS.done, checks });
     if (!answer) return null;
     checked = answer.checked;
   }
@@ -132,6 +132,29 @@ export async function moveTaskState(projectId: number, task: TaskSummary, action
   // 変えられてから、選んだワークツリーをいつものダイアログで 1 つずつ消す（やめても状態は戻さない。失敗はダイアログが知らせる）
   for (const w of picks.worktrees) await confirmRemoveWorktree(projectId, w, worktreeLabel(w));
   return detail;
+}
+
+/**
+ * 片付けの知らせの［片付ける］（選んだならつないだチャットもアーカイブし、知らせを消す）。通ったら、選んだワークツリーを人の完了のダイアログと同じく
+ * いつものダイアログで 1 つずつ消す（やめても片付けは戻さない。失敗はダイアログが知らせる）
+ */
+export async function cleanupTask(projectId: number, number: number, picks: { archive: boolean; worktrees: readonly GitWorktree[] }): Promise<void> {
+  try {
+    putTaskDetail(projectId, await tasksApi("POST /api/projects/:projectId/tasks/:number/cleanup", { params: { projectId, number }, body: { archive_chats: picks.archive } }));
+  } catch (e) {
+    report("片付けられませんでした", e);
+    return;
+  }
+  for (const w of picks.worktrees) await confirmRemoveWorktree(projectId, w, worktreeLabel(w));
+}
+
+/** 片付けの知らせを閉じる（×。片付けず、状態も変えない） */
+export async function dismissCleanupNotice(projectId: number, number: number): Promise<void> {
+  try {
+    putTaskDetail(projectId, await tasksApi("DELETE /api/projects/:projectId/tasks/:number/cleanup-notice", { params: { projectId, number } }));
+  } catch (e) {
+    report("片付けの知らせを閉じられませんでした", e);
+  }
 }
 
 /** 取消の理由を書く・直す（前の理由を下書きに入れる） */

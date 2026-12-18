@@ -35,7 +35,7 @@ function setupLists() {
     t.api("PATCH /api/projects/:projectId/tasks/:number/steps/:stepId", { params: { ...params, stepId }, body });
   const check = (stepId: number) => stepPatch(stepId, { checked: true });
   const patch = (body: TaskPatch) => t.api("PATCH /api/projects/:projectId/tasks/:number", { params, body });
-  // AI の番（青）へは頼むボタン（start）・知らせ（notice）・元に戻す（undo）で入る。ほかはメニューで移す
+  // AI の番（青）へは頼むボタン（start）・知らせ（notice）で入る（元に戻す（undo）はレビューの中断と片付けの知らせだけ）。ほかはメニューで移す
   const move = (state: TaskState, via: TaskMoveVia = "menu") => patch({ state, via });
   // 人が足した指摘には ☑ が付くので外しておく（直す指摘は、修正を始める前に select で ☑ を付ける）
   const selectFix = (findingId: number, selected: boolean) =>
@@ -116,8 +116,8 @@ test("状態に入ると、リストを作る・使い回す・確定する（�
   await move("impl_step_writing", "notice");
   const c = await step("c");
   assert.deepEqual(listsOf(await detail()), ["impl 1 確定", "impl 2"]);
-  // 実装中に直接入っても（元に戻すなど）、いちばん新しい実装のリストの続き
-  await move("implementing", "undo");
+  // 実装中に直接入っても（知らせのボタンなど）、いちばん新しい実装のリストの続き
+  await move("implementing", "notice");
   assert.deepEqual(rows(await detail()), ["impl 1:a", "impl 1:b*", "impl 2:c*"]);
   await check(c);
 
@@ -137,7 +137,7 @@ test("状態に入ると、リストを作る・使い回す・確定する（�
   await api("PATCH /api/projects/:projectId/tasks/:number/findings/:findingId", { params: { ...params, findingId: f1 }, body: { status: "fixed" } });
   // 終えたレビューのあとに作った直しのリストがあれば、修正中に直接入っても、その続き（行があれば完了条件を付ける）
   await move("impl_review_fixed");
-  await move("impl_review_fixing", "undo");
+  await move("impl_review_fixing", "notice");
   assert.deepEqual(listsOf(await detail()), ["impl 1 確定", "impl 2 確定", "fix 1 確定 指摘 1"]);
   assert.equal(rows(await detail()).at(-1), "fix 1:直す*");
   // 再レビューを終えたあとに直接入ると、前のレビューのための「直し 1」に混ぜず「直し 2」を作る

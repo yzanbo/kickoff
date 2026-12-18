@@ -9,6 +9,7 @@ import { implement, type Param } from "@/foundation/core/http/implement";
 import { parseId } from "@/foundation/core/http/input";
 import { idsBody } from "@/foundation/core/http/zodParts";
 import type { TaskChats } from "./chats";
+import type { TaskCleanup } from "./cleanup";
 import type { TaskEdits } from "./edits";
 import { GITHUB_WAIT_READ_MS, type TaskGitHubStatesApi } from "./githubStates";
 import type { TaskImports } from "./imports";
@@ -40,6 +41,7 @@ import {
   stepPatchSchema,
   viewpointPatchSchema,
   taskBranchSettingsSchema,
+  taskCleanupSchema,
   taskImportSchema,
   taskPatchSchema,
   taskPromptSchema,
@@ -69,8 +71,9 @@ export function taskRoutes(d: {
   start: TaskStart;
   imports: TaskImports;
   githubStates: TaskGitHubStatesApi;
+  cleanup: TaskCleanup;
 }) {
-  const { service: s, structure, edits, proposals, chats, start, imports, githubStates } = d;
+  const { service: s, structure, edits, proposals, chats, start, imports, githubStates, cleanup } = d;
   return implement(taskContract, {
     context: { projectId: d.projectParam, number: numberParam, stepId: numberParam, reviewId: numberParam, viewpointId: numberParam, findingId: numberParam, linkId: numberParam, refId: numberParam, proposalId: numberParam, chatId: numberParam, kind: kindParam },
     "GET /api/tasks": { run: () => s.index() },
@@ -106,6 +109,19 @@ export function taskRoutes(d: {
         }
         // 状態を変えられてから（移せなければ上で 400 になり、チャットはそのまま）
         if (body.archive_chats && (body.state === "done" || body.state === "cancelled")) await chats.archiveChats(projectId, s.require(projectId, number));
+        return s.detail(projectId, number);
+      },
+    },
+    "POST /api/projects/:projectId/tasks/:number/cleanup": {
+      body: taskCleanupSchema,
+      run: async ({ projectId, number, body }) => {
+        await cleanup.cleanup(projectId, number, body.archive_chats);
+        return s.detail(projectId, number);
+      },
+    },
+    "DELETE /api/projects/:projectId/tasks/:number/cleanup-notice": {
+      run: ({ projectId, number }) => {
+        cleanup.dismiss(projectId, number);
         return s.detail(projectId, number);
       },
     },

@@ -2,6 +2,7 @@
 // 変える操作は、変えたあとの 1 件の画面を返す（画面は知らせを待たずに入れ替える）。スマホには開かない（スマホはチャットの名前の番号とバッジだけ）
 import { empty, route, type Contract } from "@shared/foundation/contract";
 import type { TaskBranchSettings } from "./branches";
+import type { TaskCleanupBody } from "./cleanup";
 import type { NewGitHubLinkBody, TaskGitHubStates } from "./githubLinks";
 import type { TaskPrompt, TaskPromptBody } from "./prompts";
 import type { FindingPatch, FindingSelectionBody, NewFindingBody, NewViewpointBody, ViewpointPatch } from "./reviews";
@@ -56,9 +57,18 @@ export const taskContract = {
   "POST /api/projects/:projectId/tasks": route<NewTaskBody, TaskDetail>({ status: 201 }),
   /**
    * 状態・取消の理由・名前（フォルダの名前）を変える（状態はどこからどこへも移せ、移し方 via が要る（省けば 400。menu・drag で AI の番へは 400）。
-   * 移しても直す指摘の ☑・ステップの確定・レビューの記録は消さない。取消の理由は省ける。完了・取消なら archive_chats でつないだチャットもアーカイブする）
+   * 元に戻す（undo）は、レビュー中から中断して戻すのと、片付けの知らせの出ている完了・取消から戻す先へ戻すのだけ（ほかは 400。戻す先が青で、完了・取消にした
+   * AI のチャットかその子孫が作業中なら 409）。移しても直す指摘の ☑・ステップの確定・レビューの記録は消さない。取消の理由は省ける。
+   * 完了・取消なら archive_chats でつないだチャットもアーカイブする）
    */
   "PATCH /api/projects/:projectId/tasks/:number": route<TaskPatch, TaskDetail>(),
+  /**
+   * 片付けの知らせの［片付ける］（archive_chats ならつないだチャットもアーカイブする。作業中の家系は残す）。知らせを消して、変えたあとの 1 件を返す。
+   * 知らせが出ていない・つないだチャットが作業中なら、何も変えずに 409。ワークツリーは画面が 1 つずつ確かめて消す
+   */
+  "POST /api/projects/:projectId/tasks/:number/cleanup": route<TaskCleanupBody, TaskDetail>(),
+  /** 片付けの知らせを閉じる（×。印を消すだけで、いつでもできる。出ていなければ何もしない） */
+  "DELETE /api/projects/:projectId/tasks/:number/cleanup-notice": route<never, TaskDetail>(),
   /** タスクを消す（フォルダを Kickoff のゴミ箱へ入れ、管理の情報を消す。つないだチャットは消さない。番号は使い直さない） */
   "DELETE /api/projects/:projectId/tasks/:number": empty(),
   /** ステップを足す（足す先のリストと位置は NewStepBody。位置を指定しなければ、そのリストの完了条件の行の上へ） */

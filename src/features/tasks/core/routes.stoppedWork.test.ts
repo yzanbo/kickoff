@@ -156,19 +156,17 @@ test("通信の待ち: 人が知らせのボタン・元に戻すで青の状態
   const a = taskApi(t);
   await a.implementing();
   network.online = false;
-  for (const body of [
-    { state: "impl_review_waiting", via: "notice" },
-    { state: "impl_waiting", via: "undo" },
-  ] satisfies TaskPatch[]) {
-    const worker = a.chat(`実装 ${body.via}`);
-    provider.networkFailures = 1;
-    await a.askContinue(worker);
-    await until(() => runner.live(worker).reconnect !== null);
-    await a.patch(body);
-    assert.deepEqual([runner.stoppedWork(worker), runner.live(worker).reconnect], [null, null], body.via);
-    // 次の道を確かめるために、実装中へ戻す
-    await a.patch({ state: "implementing", via: "start" });
-  }
+  // ［続ける］で頼んだチャットが通信の待ちのまま、知らせのボタンでレビュー中へ移す（作業を頼まれたチャットは替えない）。
+  // 同じチャットでもう一度待たせ、元に戻す（レビューを中断して戻す）で実装中へ戻す。どちらも青の状態から移す
+  const worker = a.chat("実装");
+  provider.networkFailures = 1;
+  await a.askContinue(worker);
+  await until(() => runner.live(worker).reconnect !== null);
+  await a.patch({ state: "impl_reviewing", via: "notice" });
+  assert.deepEqual([runner.stoppedWork(worker), runner.live(worker).reconnect], [null, null], "notice");
+  await a.send(worker, "もう一度", { network: true });
+  await a.patch({ state: "implementing", via: "undo" });
+  assert.deepEqual([runner.stoppedWork(worker), runner.live(worker).reconnect], [null, null], "undo");
 });
 
 test("起動したときの確かめ: 作業中のまま終えた作業を頼まれたチャットは、起動し直したあと人が青の状態から移すと作業を続けるかを聞かず、次の実行に知らせを添える", async () => {

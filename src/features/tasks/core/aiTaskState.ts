@@ -11,6 +11,9 @@ import { beganText, chatReviewWorkplace } from "./aiTaskReviews";
 import type { TaskRow } from "./db/tasks";
 import { AI_REVIEW_NOT_STARTED, reviewBackOf, reviewLeaveOf } from "./reviewRoundModel";
 
+/** 完了・取消にしたあとの片付けの案内（人が 1 件の画面の片付けの知らせで、片付けるか、完了・取消にする前へ戻すかを選ぶので、AI は自分では片付けない） */
+const CLEANUP_BY_USER = "片付け（つないだチャットのアーカイブ・ワークツリーを消す）は、利用者が 1 件の画面の片付けの知らせで選びます。";
+
 /** 移したあとに次にすること（なければ空） */
 const AFTER_MOVE: Partial<Record<TaskState, string>> = {
   impl_review_waiting: "実装後レビューを頼むか、そのまま完了にするかは利用者が決めます。",
@@ -26,6 +29,8 @@ const AFTER_MOVE: Partial<Record<TaskState, string>> = {
   impl_step_writing: "いまのリストにステップを書いてください（完了条件の行は add_step の goal: true）。",
   impl_review_fix_step_writing: "いまのリスト（直し N）に、☑ の付いた指摘を直すステップを書いてください（完了条件の行は add_step の goal: true）。",
   spec_writing: "ステップ・チェック・直す指摘の ☑ はそのままです。利用者と仕様を考え、実装待ちなどへはチャットで頼まれたら edit_task の state で聞かずに移してください。",
+  done: CLEANUP_BY_USER,
+  cancelled: CLEANUP_BY_USER,
 };
 
 /**

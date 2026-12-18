@@ -1,5 +1,6 @@
 // タスク 1 行（TaskSummary）とタスク候補 1 件（CandidateItem）の組み立て（service.ts から分けた純粋な関数）
 import type { TaskState } from "@shared/chat/chatTask";
+import type { TaskCleanupNotice } from "@shared/tasks/cleanup";
 import { parentPath } from "@shared/foundation/path";
 import { candidateItemName, taskNameOf } from "@shared/tasks/names";
 import type { FindingCounts } from "@shared/tasks/findings";
@@ -31,6 +32,17 @@ export interface ReviewGlance {
   viewpoints: ViewpointCount | undefined;
 }
 
+/** タスク候補の記録を、候補のパスごとに分ける（記録の順のまま） */
+export function eventsByPath(list: readonly StoredCandidateEvent[]): Map<string, StoredCandidateEvent[]> {
+  const out = new Map<string, StoredCandidateEvent[]>();
+  for (const e of list) {
+    const same = out.get(e.path);
+    if (same) same.push(e);
+    else out.set(e.path, [e]);
+  }
+  return out;
+}
+
 /** レビューの様子を組み立てる（startedSides = 進行中の記録のある側・last = 状態の履歴の最後の行。中断して戻る先はレビュー中だけ読む） */
 export function reviewGlanceOf(
   t: Pick<TaskRow, "state">,
@@ -45,7 +57,10 @@ export function reviewGlanceOf(
   };
 }
 
-/** 一覧の 1 行のタスクを組み立てる（進みの数は、状態で決まる対象: いまのリストか、レビュー中の側のレビューの観点。修正中は修正の記録の対象の指摘。lock = いまのロック） */
+/**
+ * 一覧の 1 行のタスクを組み立てる（進みの数は、状態で決まる対象: いまのリスト（実装後レビュー修正中は「直し N」）か、レビュー中の側のレビューの観点。
+ * 仕様レビュー修正中はステップがないので、修正の記録の対象の指摘（仕様側）。lock = いまのロック・cleanup = 片付けの知らせ）
+ */
 export function summarizeTask(
   t: TaskRow,
   folderFound: boolean,
@@ -54,9 +69,10 @@ export function summarizeTask(
   review: ReviewGlance,
   findings: FindingCounts,
   lock: TaskLock | null,
+  cleanup: TaskCleanupNotice | null,
 ): TaskSummary {
   const stepCounts = progressKindOf(t.state) === "viewpoints" ? review.viewpoints : list;
-  const fixing = t.state === "impl_review_fixing";
+  const fixing = t.state === "spec_review_fixing";
   return {
     number: t.number,
     name: taskNameOf(t.folder),
@@ -78,6 +94,7 @@ export function summarizeTask(
     fix_scope_open_count: findings.scopeOpen,
     worker_chat_id: t.worker_chat_id,
     lock,
+    cleanup_notice: cleanup,
   };
 }
 

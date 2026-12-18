@@ -397,3 +397,13 @@ export const TASKS_SCHEMA_V32 = "CREATE TABLE task_work_chains (task_id INTEGER 
 
 /** v34: 状態の確かめ（実装待ち・完了・取消・取消から戻す）とステップを変える確かめをなくしたので、まだ押されていないものを「済んでいます」にする（AI は状態を聞かずに移し、チェックのないステップは聞かずに直す。前に出したものは読むだけで押せない。flow.ts の proposalApplies） */
 export const TASKS_SCHEMA_V34 = `UPDATE task_proposals SET status = 'stale', resolved_at = ${NOW} WHERE status = 'pending' AND kind IN ('confirm_steps', 'edit_steps', 'done', 'cancel', 'restore');`;
+
+/**
+ * v35: 片付けの知らせ（AI が完了・取消にしたタスクの 1 件の画面に出す）の印。出した時刻（出していない = null）と、完了・取消にした AI のチャット
+ * （［完了にしない］で青へ戻せるかを、そのチャットと子孫の作業中で決める。チャットを本当に消したら空にし、知らせは残す）。控えには入れない
+ */
+export const TASKS_SCHEMA_V35 = `
+ALTER TABLE tasks ADD COLUMN cleanup_notice_at TEXT;
+ALTER TABLE tasks ADD COLUMN cleanup_notice_chat_id INTEGER REFERENCES chats(id) ON DELETE SET NULL CHECK (cleanup_notice_chat_id IS NULL OR cleanup_notice_at IS NOT NULL);
+CREATE INDEX idx_tasks_cleanup_notice_chat ON tasks(cleanup_notice_chat_id);
+`;

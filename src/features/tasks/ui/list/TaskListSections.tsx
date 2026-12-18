@@ -81,11 +81,13 @@ function TaskRow({ s, task }: { s: TaskListState; task: TaskSummary }) {
         <span
           className="task-row-progress muted"
           data-tip={
-            task.state === "impl_review_fixing"
+            task.state === "spec_review_fixing"
               ? `修正対象の指摘 ${progress}（対応済み / 選択）`
-              : task.state === "impl_reviewing"
-                ? `レビューの観点 ${progress}（確認済み / 全部）`
-                : `実装ステップ ${progress}（チェック済み / 全部）`
+              : task.state === "impl_review_fixing"
+                ? `直しのステップ ${progress}（チェック済み / 全部）`
+                : task.state === "impl_reviewing"
+                  ? `レビューの観点 ${progress}（確認済み / 全部）`
+                  : `実装ステップ ${progress}（チェック済み / 全部）`
           }
         >
           {progress}

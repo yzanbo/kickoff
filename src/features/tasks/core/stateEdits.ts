@@ -2,11 +2,12 @@
 // 状態を移すのは moveInTx の 1 か所で、入ったときに起きることは stateEntry.ts（どの移し方でも同じ。移しても何も消さない）。
 // レビュー中から抜けるのは「終えて確認にする」と「中断して戻す」だけ（人は flow.ts の reviewExitBlockReason、AI は reviewRoundModel.ts の reviewLeaveOf）。
 // 作業を頼まれたチャットといまの依頼の番号は、移すのと同じトランザクションで決め（workerModel.ts・workerEdits.ts）、ロック中（locks.ts）は人とほかのチャットの AI の移し・頼むボタンを断る。
-// 青の状態から人か外の AI が移した・作業を頼まれたチャットが入れ替わったら、確定したあとで前のチャットとその子孫の止まった作業を取り消す（stoppedWork.ts）
+// 青の状態から人か外の AI が移した・作業を頼まれたチャットが入れ替わったら、確定したあとで前のチャットとその子孫の止まった作業を取り消す（stoppedWork.ts）。
+// 片付けの知らせの印も、移すたびに moveInTx で決め直す（cleanupModel.ts）
 import type { Project } from "@shared/projects/types";
 import { isAiTurnState, TASK_STATE_LABELS, type TaskState } from "@shared/chat/chatTask";
 import { checkedFixIdsOf, NO_FIX_CHECKS } from "@shared/tasks/findings";
-import { moveBlockReason, proposalApplies, reviewExitBlockReason } from "@shared/tasks/flow";
+import { moveBlockReason, proposalApplies, reviewExitBlockReason, undoBlockReason } from "@shared/tasks/flow";
 import { lockAskNotice, lockMoveNotice, type TaskLock } from "@shared/tasks/lock";
 import { TASK_PROMPT_KIND_LABELS, type TaskPromptKind } from "@shared/tasks/prompts";
 import { reviewFallbackBackOf, reviewingSideOf } from "@shared/tasks/reviews";
@@ -18,6 +19,7 @@ import { tx } from "@/foundation/core/db/tx";
 import { Conflict, Invalid } from "@/foundation/core/errors";
 import { requireWorktree } from "@/foundation/core/workplace/worktrees";
 import type { TaskRow } from "./db/tasks";
+import { cleanupBackOf, cleanupMarkOnMove } from "./cleanupModel";
 import { aiLockRefusal } from "./lockModel";
 import { AI_REVIEW_NOT_STARTED, reviewBackOf, reviewLeaveOf, type ReviewLeave } from "./reviewRoundModel";
 import type { TaskService } from "./service";
@@ -86,11 +88,11 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">, stop
 
   /**
    * 状態を移す（トランザクションの中で呼ぶ）。入ったときに起きること（stateEntry）を当て、状態の記録を残し、合わなくなった確かめを「済んでいます」にする。
-   * 足した記録も返す（頼むボタンで移したのを取り消すときに消す）
+   * 片付けの知らせは、AI が完了・取消へ入ったら出し、ほかの移しでは消す。足した記録も返す（頼むボタンで移したのを取り消すときに消す）
    */
   function moveInTx(t: TaskRow, to: TaskState, e: Omit<StateEntry, "from">) {
     const entered = enterState(s, t, to, { ...e, from: t.state });
-    const row = s.tasks.update(t.id, { state: to, state_changed_at: e.now, ...entered.patch });
+    const row = s.tasks.update(t.id, { state: to, state_changed_at: e.now, ...entered.patch, ...cleanupMarkOnMove(to, e) });
     const moved = s.records.events.add(t.id, e.actor, { kind: "state", from: t.state, to, reason: e.reason });
     staleProposals(row);
     return { row, eventIds: [moved] };
@@ -112,12 +114,27 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">, stop
     return leave;
   }
 
+  /**
+   * 人の元に戻すボタン（via: undo）の決まり（レビュー中から中断して戻すのは reviewLeave が決める）。ほかは、片付けの知らせの出ている完了・取消から、
+   * 戻す先（［完了にしない］）へだけ戻せる。戻す先が青で、完了・取消にした AI のチャットかその子孫が作業中なら、まだ動いている AI の作業と食い違うので
+   * ロックと同じ知らせで断る（青でなければ、ロックのかからない完了・取消から移すだけなので、いつでも戻せる）
+   */
+  function refuseUndo(t: TaskRow, to: TaskState, via: TaskMoveVia | undefined): void {
+    if (via !== "undo") return;
+    const back = cleanupBackOf(t, () => s.records.events.stateChanges(t.id).at(-1));
+    const blocked = undoBlockReason(t.state, to, via, back);
+    if (blocked !== null) throw new Invalid(blocked);
+    const lock = to === back ? s.locks.chatLockOf(to, t.cleanup_notice_chat_id) : null;
+    if (lock !== null) throw new Conflict(lockMoveNotice(lock));
+  }
+
   /** 人が移せるかを、何も変える前に確かめる（名前の変更と一緒に頼まれたとき、半分だけ変えないため。setState も同じ決まりで断る） */
   function checkMove(project: Project, number: number, to: TaskState, via: TaskMoveVia): void {
     const blocked = moveBlockReason(to, via);
     if (blocked !== null) throw new Invalid(blocked);
     const t = s.require(project, number);
     if (t.state !== to) refuseLocked(t, "user", undefined, lockMoveNotice);
+    refuseUndo(t, to, via);
     reviewLeave(t, to, "user", via);
   }
 
@@ -139,10 +156,11 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">, stop
           return { row: recorded, changed: false, notify: recorded !== t, cancel: null };
         }
         refuseLocked(t, actor, opts.chatId, lockMoveNotice);
+        if (actor === "user") refuseUndo(t, to, opts.via);
         const leave = reviewLeave(t, to, actor, opts.via);
         // 取消の理由は省ける。取消にするときは、書いた理由（なければなし）にする
         const reason = to === "cancelled" ? reasonOf(opts.reason) : null;
-        const entry = { actor, now: clock.iso(), reason, via: opts.via, implWorkplace: opts.implWorkplace };
+        const entry = { actor, now: clock.iso(), reason, via: opts.via, implWorkplace: opts.implWorkplace, chatId: opts.chatId };
         const mover = moverOf(t, actor, opts);
         // 作業を頼まれたチャットと止まった作業の取り消しは、レビューを中断してから移すときも移す前の状態から見る（1 回の移し）。
         // AI がこのタスクの青の状態へ移した一続きの作業には印を付ける

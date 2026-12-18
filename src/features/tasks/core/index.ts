@@ -20,6 +20,7 @@ import { createTaskStructure, transferRefusalOf } from "./structure";
 import { createTaskEdits } from "./edits";
 import { createTaskProposals } from "./proposals";
 import { createTaskChats } from "./chats";
+import { createTaskCleanup } from "./cleanup";
 import { createTaskStart } from "./start";
 import { createTaskImports } from "./imports";
 import { importChatsOf } from "./pending";
@@ -218,8 +219,18 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
       }, RESYNC_MS),
     );
   });
-  // 作業中・回答待ち・送信待ちが変わってロックが変わったタスクの要約を送り直す
-  const stopLockWatch = watchTaskLocks({ subscribe: (fn) => k.bus.subscribe(fn), publish: (e) => k.bus.publish(e), rowsWithWorker: () => service.tasks.withWorker(), lockOf: locks.lockOf, log: k.log });
+  // 作業中・回答待ち・送信待ちが変わってロックか片付けの知らせ（戻す先のロック・つないだチャットの作業中）が変わったタスクの要約を送り直す
+  const stopLockWatch = watchTaskLocks({
+    subscribe: (fn) => k.bus.subscribe(fn),
+    publish: (e) => k.bus.publish(e),
+    watchedRows: () => service.tasks.watched(),
+    glanceOf: (row) => {
+      const project = projectOf(row.project_id);
+      const [lock, cleanup] = [locks.lockOf(row), project ? service.cleanupOf(project, row) : null];
+      return lock === null && cleanup === null ? null : { lock, cleanup };
+    },
+    log: k.log,
+  });
   return {
     name: "tasks",
     api: {
@@ -232,7 +243,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
       },
       provideGitHub: (source) => githubStates.provide(source),
     },
-    routes: [taskRoutes({ projectParam: deps.projects.param, service, structure, edits, proposals, chats, start, imports, githubStates })],
+    routes: [taskRoutes({ projectParam: deps.projects.param, service, structure, edits, proposals, chats, start, imports, githubStates, cleanup: createTaskCleanup({ service, chats }) })],
     aiTools: [
       taskToolGroup({
         store,

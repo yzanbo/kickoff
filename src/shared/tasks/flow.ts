@@ -39,6 +39,19 @@ export function reviewExitBlockReason(from: TaskState, to: TaskState, via: TaskM
   return via === "undo" && to === ctx.back ? null : REVIEW_EXIT_ONLY;
 }
 
+/** 元に戻すボタンで、決まりの外へ戻そうとしたときの理由（人の PATCH の 400） */
+export const UNDO_ONLY = "元に戻せるのは、レビューを中断して戻すときと、AI が完了・取消にしたタスクをその前の状態へ戻すときだけです";
+
+/**
+ * 人が元に戻すボタン（via: undo）で移すときに止める理由（止めなければ null。コアが PATCH で確かめる）。戻せるのは 2 つだけ: レビュー中から中断して戻す
+ * （reviewExitBlockReason が決める）と、片付けの知らせの出ている完了・取消から、完了・取消にする前の状態（cleanupBack。知らせがなければ null）へ戻す
+ * （［完了にしない］）。元に戻すは青へも入れ、修正の状態へ入っても ☑ を付けないので、ほかの移しには使わせない
+ */
+export function undoBlockReason(from: TaskState, to: TaskState, via: TaskMoveVia, cleanupBack: TaskState | null): string | null {
+  if (via !== "undo" || to === from || reviewingSideOf(from) !== null) return null;
+  return to === cleanupBack ? null : UNDO_ONLY;
+}
+
 /** レビュー中の状態のメニューの項目（移す先・移し方・文） */
 export interface ReviewExitAction {
   to: TaskState;

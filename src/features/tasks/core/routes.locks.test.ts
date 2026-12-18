@@ -124,15 +124,18 @@ test("ロックの種類: 送信待ちがあれば添え、ターンの中で答
   await until(async () => (await lockNow()) === null);
 });
 
-test("作業を頼まれたチャット（人の道）: 新しいチャットで頼むとそのチャット、元に戻すボタンで青の状態へ戻すと空になる", async () => {
+test("作業を頼まれたチャット（人の道）: 新しいチャットで頼むとそのチャット、知らせのボタンで青へ移しても替えず、元に戻すボタンで青の状態へ戻すと空になる", async () => {
   const { call, patch, newChat, implementing } = setupLocks();
   await implementing();
   const made = await newChat({ text: "続けて", kind: "continue" });
   assert.equal(made.status, 201);
   assert.equal(made.body.detail.task.worker_chat_id, made.body.chat.id);
   await untilIdle({ call }, made.body.chat.id);
-  const undone = await patch({ state: "impl_step_writing", via: "undo" });
-  assert.deepEqual([undone.status, undone.body.task.state, undone.body.task.worker_chat_id], [200, "impl_step_writing", null]);
+  const reviewing = await patch({ state: "impl_reviewing", via: "notice" });
+  assert.deepEqual([reviewing.status, reviewing.body.task.worker_chat_id], [200, made.body.chat.id]);
+  // レビューを中断して、入る前の実装中へ戻す
+  const undone = await patch({ state: "implementing", via: "undo" });
+  assert.deepEqual([undone.status, undone.body.task.state, undone.body.task.worker_chat_id], [200, "implementing", null]);
 });
 
 test("ロックが変わると、そのタスクの知らせ（tasks）を出し直す（タスクのルートを通らない送信でも。関係のないチャットの作業では出さない）", async () => {

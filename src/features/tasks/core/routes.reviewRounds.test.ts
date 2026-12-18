@@ -78,13 +78,13 @@ test("人の抜け方: その側の確認へメニューで移す（回を終え
     [["completed", 1]],
   );
 
-  // 確認から元に戻してレビュー中へ入り直したとき、戻る先は確認。回が始まる前に戻しても何も終えない
-  await move("impl_reviewing", "undo");
+  // 確認から［再レビュー］でレビュー中へ入り直したとき、戻る先は確認。回が始まる前に戻しても何も終えない
+  await move("impl_reviewing", "start");
   assert.equal((await detail()).task.review_back_state, "impl_review_checking");
   assert.equal((await move("impl_review_checking", "undo")).status, 200);
   assert.deepEqual(await rounds(), ["impl 1 completed"]);
   // 回が始まってから「中断して戻す」と、戻る先が確認でも終えずに中断中にする（終えるのは「終えて確認にする」）
-  await move("impl_reviewing", "undo");
+  await move("impl_reviewing", "start");
   await write("2 回目");
   assert.equal((await move("impl_review_checking", "undo")).status, 200);
   assert.deepEqual(await rounds(), ["impl 1 completed", "impl 2 interrupted"]);

@@ -72,12 +72,12 @@ const LINK_TEXTS: Record<TaskLink, string> = {
 };
 
 /**
- * 一覧の 1 行（「- 0063 名前［実装中・ステップ 3/12・押されていない確かめ 1］」。進みはいまのリストで、レビュー中はその側のいまの回の観点。
- * 取消は理由も）
+ * 一覧の 1 行（「- 0063 名前［実装中・ステップ 3/12・押されていない確かめ 1］」。進みはいまのリストで、レビュー中はその側のいまの回の観点、
+ * 仕様レビュー修正中は直す指摘。取消は理由も）
  */
 export function taskListLine(t: TaskSummary): string {
   const progress = stepProgress(t.steps_checked, t.steps_total);
-  const progressLabel = t.state === "impl_review_fixing" ? "指摘修正" : reviewingSideOf(t.state) !== null ? "観点" : "ステップ";
+  const progressLabel = t.state === "spec_review_fixing" ? "指摘修正" : reviewingSideOf(t.state) !== null ? "観点" : "ステップ";
   const marks = [
     TASK_STATE_LABELS[t.state],
     progress && `${progressLabel} ${progress}`,

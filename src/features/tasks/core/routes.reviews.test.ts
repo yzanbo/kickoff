@@ -68,24 +68,24 @@ test("完了は制限しない（未対応の指摘があっても・再レビ�
   assert.equal((await patch(n, { state: "done", via: "menu" })).status, 200);
   assert.equal((await patch(n, { state: "impl_review_checking", via: "menu" })).status, 200);
 
-  // AI が「AI に任せてよい」で書いた指摘には ☑ が付く。元に戻すボタンで実装後レビュー修正中へ戻しても、☑ は変えない
+  // AI が「AI に任せてよい」で書いた指摘には ☑ が付く（［完了にしない］（元に戻す）で修正中へ戻しても ☑ を付けないのは routes.findings.test.ts）
   assert.deepEqual(afterReview1.findings.map((f) => [f.needs_human, f.selected_for_fix]), [[false, true], [false, true]]);
   await api("PATCH /api/projects/:projectId/tasks/:number/findings/:findingId", { params: { projectId, number: n, findingId: f2.id }, body: { selected_for_fix: false } });
-  assert.equal((await patch(n, { state: "impl_review_fixing", via: "undo" })).status, 200);
   assert.deepEqual((await detail(n)).findings.map((f) => f.selected_for_fix), [true, false]);
-  await patch(n, { state: "impl_review_checking", via: "menu" });
 
-  // ☑ の付いた指摘 1 だけを直す（チェック済みステップは変わらない）
+  // ☑ の付いた指摘 1 だけを直す（チェック済みステップは変わらない）。進みは、いまの「直し 1」のステップで数える（直す指摘の進みは fix_selected_*）
   assert.equal((await patch(n, { state: "impl_review_fixing", via: "start" })).status, 200);
   const fixing = await detail(n);
   assert.equal(fixing.steps.find((s) => s.id === stepId)?.checked_at !== null, true);
-  assert.deepEqual([fixing.task.steps_total, fixing.task.steps_checked], [1, 0]);
+  assert.deepEqual([fixing.task.steps_total, fixing.task.fix_selected_total, fixing.task.fix_selected_done], [0, 1, 0]);
+  await api("POST /api/projects/:projectId/tasks/:number/steps", { params: { projectId, number: n }, body: { text: "0 件ガード" } });
+  assert.deepEqual([(await detail(n)).task.steps_total, (await detail(n)).task.steps_checked], [1, 0]);
 
   // AI の見送りには理由が要る（頼まれたときだけ。案内で守る）。直したら修正内容を添えて修正済みにする
   await assert.rejects(tool("edit_task", { kind: "update_finding", number: n, finding_id: f1.id, finding_status: "wont_fix" }), /見送りの理由/);
   await assert.rejects(tool("edit_task", { kind: "update_finding", number: n, finding_id: f1.id, finding_status: "fixed" }), /修正内容を note/);
   await tool("edit_task", { kind: "update_finding", number: n, finding_id: f1.id, finding_status: "fixed", note: "0 件ガードを追加" });
-  assert.deepEqual([(await detail(n)).task.steps_total, (await detail(n)).task.steps_checked], [1, 1]);
+  assert.deepEqual([(await detail(n)).task.fix_selected_total, (await detail(n)).task.fix_selected_done], [1, 1]);
 
   // AI が修正を終えて実装後レビュー修正済みへ移す。再レビューの前でも完了にでき、戻せる
   await tool("edit_task", { kind: "state", number: n, state: "impl_review_fixed" });

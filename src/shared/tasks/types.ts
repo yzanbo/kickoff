@@ -6,6 +6,7 @@ import type { Chat, ChatOptionsPatch } from "@shared/chat/types";
 import type { TaskState } from "@shared/chat/chatTask";
 import type { EffortLevel, ProviderId } from "@shared/settings/types";
 import type { TaskBranchPrefixChoice } from "./branches";
+import type { TaskCleanupNotice } from "./cleanup";
 import type { TaskGitHubLink, TaskGitHubLinkKind } from "./githubLinks";
 import type { TaskLock } from "./lock";
 import type { TaskPromptKind } from "./prompts";
@@ -70,7 +71,7 @@ export interface TaskSummary {
   state_changed_at: string;
   /** 取消の理由（取消でなくても、最後に書いた理由を残す。次に取消にするときの下書き。書かれていなければ null） */
   cancel_reason: string | null;
-  /** 進みに数えるもの（レビュー中はその側のまだ終えていないレビューの観点・ほかはいまのリスト。steps.ts の progressKindOf）の数 */
+  /** 進みに数えるもの（レビュー中はその側のまだ終えていないレビューの観点・仕様レビュー修正中は修正の記録の対象の指摘（対応済み / 選択）・ほかはいまのリスト。steps.ts の progressKindOf）の数 */
   steps_total: number;
   steps_checked: number;
   /** まだ押されていない確かめの数 */
@@ -95,6 +96,8 @@ export interface TaskSummary {
   worker_chat_id: number | null;
   /** ロック（作業を頼まれたチャットかその子孫が作業中のあいだ、人もほかのチャットの AI も状態を移せない。ロックしていなければ null） */
   lock: TaskLock | null;
+  /** 片付けの知らせ（AI が完了・取消にしたあと、人が片付ける・閉じる・状態を移すまで。出ていなければ null。cleanup.ts） */
+  cleanup_notice: TaskCleanupNotice | null;
 }
 
 /** タスク候補の状態（open = タスク候補にある。完了・取消にしても .md は動かさない） */
