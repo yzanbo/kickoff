@@ -64,7 +64,7 @@ test("read_task: 状態・フォルダ・ステップと参考資料の ID・こ
   assert.ok(text.includes(`[ ] ID ${s1}: 調べる`), text);
   assert.match(text, /- ID \d+ URL https:\/\/example\.com\/ — 仕様/);
   assert.match(text, /- このチャット: どのタスクにもつながっていません。.*link_chat でつないでください（読むだけではつながりません）/);
-  assert.match(text, /仕様作成のタスクです（利用者と仕様を考えます）。実装待ちなどへは、チャットで頼まれたら edit_task の state で聞かずに移して/);
+  assert.match(text, /仕様作成のタスクです（利用者と仕様を考えます）。仕様レビューを頼まれたら edit_task の state で仕様レビュー中（spec_reviewing）にしてから始め/);
   assert.deepEqual((await detail(n)).chats, []);
   await assert.rejects(call("read_task", { number: 9 }), /タスク 9 が見つかりません/);
 });

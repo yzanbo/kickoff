@@ -6,6 +6,7 @@ import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import { reviewingSideOf, reviewTitle } from "@shared/tasks/reviews";
 import { aiImplWorkplaceOf, IMPL_WORK_STATES, workplaceOfChat, type TaskWorkplace } from "@shared/tasks/workplace";
+import { stepWritingNext } from "./aiStateText";
 import { need, type TaskToolDeps } from "./aiTaskBase";
 import { beganText, chatReviewWorkplace } from "./aiTaskReviews";
 import type { TaskRow } from "./db/tasks";
@@ -14,8 +15,10 @@ import { AI_REVIEW_NOT_STARTED, reviewBackOf, reviewLeaveOf } from "./reviewRoun
 /** 完了・取消にしたあとの片付けの案内（人が 1 件の画面の片付けの知らせで、片付けるか、完了・取消にする前へ戻すかを選ぶので、AI は自分では片付けない） */
 const CLEANUP_BY_USER = "片付け（つないだチャットのアーカイブ・ワークツリーを消す）は、利用者が 1 件の画面の片付けの知らせで選びます。";
 
-/** 移したあとに次にすること（なければ空） */
+/** 移したあとに次にすること（なければ空。人の番の状態では、AI は自分で先へ進めずに止まる） */
 const AFTER_MOVE: Partial<Record<TaskState, string>> = {
+  impl_waiting: "実装を始めるかは利用者が決めます。",
+  spec_review_fixed: "再レビューか実装へ進むかは利用者が決めます。",
   impl_review_waiting: "実装後レビューを頼むか、そのまま完了にするかは利用者が決めます。",
   spec_reviewing:
     "始めにレビューの観点を書き（edit_task の write_viewpoints）、1 つ見たら check_step の viewpoint_id でチェックを入れます。見つけた問題は edit_task の add_finding で登録し、終えたら仕様レビュー確認（spec_review_checking）にしてください。",
@@ -26,9 +29,10 @@ const AFTER_MOVE: Partial<Record<TaskState, string>> = {
   impl_review_checking: "利用者がレビュー指摘を読み、☑ で直すものを選んで直すか、見送るか、完了にするかを決めます（指摘がなくても、自分では先へ進めない）。",
   impl_review_fixing: "☑ の付いた指摘だけを直し（答えのない「人の判断が要る」指摘は先にチャットで聞いて answer_finding で書く）、1 件直すたびに update_finding（fixed）で修正済みにしてください。",
   impl_review_fixed: "再レビュー（実装後レビューを頼む）か完了かは利用者が決めます。",
-  impl_step_writing: "いまのリストにステップを書いてください（完了条件の行は add_step の goal: true）。",
-  impl_review_fix_step_writing: "いまのリスト（直し N）に、☑ の付いた指摘を直すステップを書いてください（完了条件の行は add_step の goal: true）。",
-  spec_writing: "ステップ・チェック・直す指摘の ☑ はそのままです。利用者と仕様を考え、実装待ちなどへはチャットで頼まれたら edit_task の state で聞かずに移してください。",
+  impl_step_writing: `いまのリスト（実装 N）にステップを書いてください（完了条件の行は add_step の goal: true）。${stepWritingNext("impl_step_writing")}`,
+  impl_review_fix_step_writing: `いまのリスト（直し N）に、☑ の付いた指摘を直すステップを書いてください（完了条件の行は add_step の goal: true）。${stepWritingNext("impl_review_fix_step_writing")}`,
+  spec_writing:
+    "ステップ・チェック・直す指摘の ☑ はそのままです。利用者と仕様を考え、仕様レビューを頼まれたら仕様レビュー中（spec_reviewing）に、実装待ちなどほかの状態へもチャットで頼まれたら edit_task の state で聞かずに移してください。",
   done: CLEANUP_BY_USER,
   cancelled: CLEANUP_BY_USER,
 };
