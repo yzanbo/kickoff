@@ -28,7 +28,7 @@
     --notice-tone: var(--dot-unread);
   }
 
-  /* 確認待ち（人の番）は状態の色と同じ */
+  /* 確認の状態（仕様レビュー確認・実装後レビュー確認。人の番）の知らせは、状態の色と同じ */
   .task-notice-review {
     --notice-tone: var(--dot-needs-input);
   }

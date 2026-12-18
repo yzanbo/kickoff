@@ -524,14 +524,14 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | TSK-001 | ツールパネルの「タスク」（ノートの「タスク/番号_名前」と DB の組。番号は使い回さない） | tasks | T:tasks/routes,tasks/names,M |
-| TSK-002 | 「タスク候補」と「タスク」の大見出し（タスクは大グループの見出し（件数・畳める・タスクのあるものだけ。完了・取消ははじめ畳む）の下に、タスクのある状態の小見出しを流れの順。完了・取消は小見出しなしで行を直に。行に番号・進み・押されていない確かめのベル・取消の理由。候補の行はファイルのアイコン） | tasks | T:boardModel,flow,M |
+| TSK-002 | 「タスク候補」と「タスク」の大見出し（タスクは大グループの見出し（件数・畳める・タスクのあるものだけ。完了・取消ははじめ畳む）の下に、タスクのある状態の小見出しを流れの順（完了・取消は行を直に）。行に番号・進み・押されていない確かめのベル・取消の理由。候補の行はファイルのアイコン） | tasks | T:boardModel,flow,M |
 | TSK-003 | 番号・名前・ステップ・メモ・取消の理由・候補名で探す | tasks | T:tasks/routes,search,M |
 | TSK-004 | タスク候補・フォルダの行の「＋」と右クリックで入れる（空でも行を出す）・フォルダを作る・名前を変える・消す（中の候補ごとゴミ箱）。候補の完了・取消・戻す・ゴミ箱 | tasks | T:tasks/routes,routes.candidateFolders,boardModel,M |
 | TSK-005 | 候補をタスク化する（次の番号のフォルダへ .md を移す） | tasks | T:tasks/routes,M |
 | TSK-006 | ツールパネルで開いた 1 件を覚える（欄はファイル・GitHub・参考資料・チャット・ステップ・レビュー指摘・記録の順） | tasks | M |
-| TSK-007 | 状態を移す（16 個・5 つの大グループ・誰の番の色。どこへでも移せ、人はメニュー・ドラッグで AI の番へ入れず、移しても消さない。メニューは 16 個を流れの順に大グループの小見出しで区切り、いまの状態に ✓。完了は確認。取消理由は省ける・アーカイブ・ワークツリー削除。古い状態は割り当てて読む） | tasks | T:tasks/routes,routes.states,routes.reviews,tasks/routes.chats,taskStateModel,tasks/flow,legacyStates,migrations.v24,M |
-| TSK-058 | ロック: 青の状態で作業を頼まれたチャット（頼むボタンの先・青へ移した AI）か子孫が作業中（回答待ちも）は、人の移し・［続ける］と外の AI の移し・作業の書き込みを断る（送信待ちにいまの依頼があれば「送信待ちから消すと移せます」） | tasks | T:tasks/lock,lockModel,workerModel,routes.locks,tools.locks,taskStateModel,stateDropModel,taskStartModel,M |
-| TSK-059 | 止まった作業の取り消し: 青で作業を頼まれたチャットが替わる・人（どの道でも）か外の AI が青から移すと、前のチャットと子孫の止まった作業（通信・使用枠の待ち・確かめのカード・起動時の確かめ）を消す。頼まれる前に始まり、このタスクの青へ移した・作業の書き込みの印のない一続きの作業は残す（AI が作った子・孫は作ったほうに従う）。人が移したら前のチャット（作業を終えていても）と取り消した先の次の実行に一度「止まっているあいだに〇〇へ移しました」 | tasks | T:stoppedWorkModel,routes.stoppedWork,migrations.v32,tasks/requests |
+| TSK-007 | 状態を移す（16 個・5 つの大グループ・誰の番の色。どこへでも移せ、人はメニュー・ドラッグで AI の番へ入れず、移しても消さない。メニューは流れの順に大グループの小見出しで区切り、いまの状態に ✓。完了は確認。取消理由は省ける・アーカイブ・ワークツリー削除。古い状態は割り当てて読む） | tasks | T:tasks/routes,routes.states,routes.reviews,tasks/routes.chats,taskStateModel,tasks/flow,legacyStates,migrations.v24,M |
+| TSK-058 | ロック: 青の状態で作業を頼まれたチャットか子孫が作業中（回答待ちも）は、人の移し・［続ける］と外の AI の移し・作業の書き込みを断る（送信待ちにいまの依頼があれば「送信待ちから消すと移せます」） | tasks | T:tasks/lock,lockModel,workerModel,routes.locks,tools.locks,taskStateModel,stateDropModel,taskStartModel,M |
+| TSK-059 | 止まった作業の取り消し: 作業を頼まれたチャットが替わる・人（どの道でも）か外の AI が青から移すと、前のチャットと子孫の止まった作業（通信・使用枠の待ち・確かめのカード・起動時の確かめ）を消す。頼まれる前に始まり、このタスクの青へ移した・作業の書き込みの印のない一続きの作業は残す（AI が作った子・孫は作ったほうに従う）。人が移したら前のチャット（作業を終えていても）と取り消した先の次の実行に一度「止まっているあいだに〇〇へ移しました」 | tasks | T:stoppedWorkModel,routes.stoppedWork,migrations.v32,tasks/requests |
 | TSK-060 | 片付けの知らせ: AI が完了・取消にすると 1 件の画面に出す（ほかへ移すと消す）。人の完了と同じチェックで［片付ける］（つないだチャットの作業中は不可）・［完了にしない（〇〇に戻す）］（移す前か中断で戻った先。青へは AI のチャットか子孫の作業中は不可）・×。人の元に戻すはレビューの中断とこれだけ | tasks | T:cleanupModel,routes.cleanup,taskCleanupModel,migrations.v35,M |
 | TSK-008 | ステップ（チェックと誰がいつ・直す・消す・並べ替え・足す（完了条件の上へ）・完了条件にする・全部済むと次の状態にするかの知らせ（仕様レビュー修正中は直す指摘）） | tasks | T:tasks/routes,routes.stepLists,taskNoticesModel,M |
 | TSK-009 | 参考資料（ノート・タスク（ほかのプロジェクトも）・ファイル・URL・チャット。理由のメモ・押して開く・落として足す・ない先は見つからない） | tasks | T:tasks/routes,routes.refs,refModel,refDropModel,M |
@@ -550,7 +550,7 @@
 | TSK-022 | 見出しの番号・状態のチップからツールパネルでタスクを開く | tasks | M |
 | TSK-023 | AI がタスク・タスク候補（フォルダも）を聞かずに読む・変える（チェック済みのステップは変えない・状態はどこへでも・つなぐのは自分のチャットだけ・つなぎ替えと候補の完了・取消は確かめ）・指示にタスクと確かめの結果を添える | tasks | T:tasks/tools,tools.proposals,routes.candidateFolders,tasks/turnParts,aiText |
 | TSK-024 | 確かめのカード（チャット・1 件の画面・タスク候補。スマホは行に押す場所の文だけ。前に出した状態・ステップの確かめは押せない「済み」） | tasks | T:proposalModel,routes.proposals,timeline,migrations.v34,M |
-| TSK-025 | 頼む・直すボタンは押すと（送信待ちでも）移す先へ移す。チャット（実装後レビューは実装場所が同じ直結と `inherited` 子孫。違えば［実装の作業場所をここにする］。仕様側は直結だけ。自動の再開待ちも出す）・作業場所（実装場所が不明なら選んで記録）・AI（モデル・推論の深さ・ファストモード）・頼む文を選ぶ。ステップ作成へ移すものは「ステップを書いたら止まる」 | tasks | T:routes.start,routes.startButtons,routes.implWorkplace,startButtons,taskStartModel,reviewTargetModel,taskChatAiModel,startTask,M |
+| TSK-025 | 頼む・直すボタンは押すと（送信待ちでも）移す先へ移す。チャット（実装後レビューは実装場所が同じ直結と `inherited` 子孫。仕様側は直結だけ。自動の再開待ちも出す）・作業場所（実装場所が不明なら選んで記録）・AI（モデル・推論の深さ・ファストモード）・頼む文を選ぶ。ステップ作成へ移すものは「ステップを書いたら止まる」 | tasks | T:routes.start,routes.startButtons,routes.implWorkplace,startButtons,taskStartModel,reviewTargetModel,taskChatAiModel,startTask,M |
 | TSK-026 | ⚙ の「タスク」節（ブランチ名接頭辞・AI 編集可否。共通は非表示、と 6 つの頼み方・差し込み・既定復元） | tasks | T:tasks/prompts,routes.start,routes.branchSuggest,migrations.v28,M |
 | TSK-027 | サイドバー・タブの列のまとめ方「タスク別」（タスクの一覧の順・タスクなしは下・完了・取消は初め閉じる） | chatList | T:taskBuckets,bucketTreeModel,M |
 | TSK-028 | ボードの列「タスクの状態」（大グループの 5 列を流れの順・タスクなしは最後・落としても変わらない。全プロジェクトのボードも）とレーン「タスク」（プロジェクトのボード） | board | T:layout,taskBuckets,M |
@@ -574,13 +574,13 @@
 | TSK-054 | 灰色の行が増えた・新しい選択・一覧が見えたとき、隠れていればそこまでスクロール（開く動きのあと 1 回・運ぶ間は待つ・閉じたツールパネルと画面だけの別ウィンドウは動かさない） | tasks | T:scrollModel,M |
 | TSK-045 | 「レビュー指摘」の欄にレビューごとの見出し（側・番号・状態・観点と指摘の数）・部分（コード・仕様）・観点（人は足す・直す・消す・チェック）・経緯・過去資料を出し、欄・回・リスト・行の開閉を独立保存 | tasks | T:tasks/reviews,db/reviews,taskFoldKeys,taskReviewsModel,taskStepsModel,migrations.v21,migrations.v26,M |
 | TSK-055 | 回は側（仕様・実装後）ごと。AI が始めたとき（送った・レビュー中へ移した・観点や指摘を書いた）に始め、中断した回は見ていたもの（.md と Git）が同じなら続き・変われば閉じて新しい回。レビュー中は「終えて確認にする」（回が始まるまで不可）と「中断して戻す」だけ（AI はほかへは中断して戻してから）。AI は ☐ の観点だけ書き直し、new_review で新しい回 | tasks | T:reviewRoundModel,reviewSnapshot,routes.reviewRounds,routes.states,routes.reviewQueue,routes.startButtons,tasks/tools,tasks/flow,taskStateModel,stateDropModel,M |
-| TSK-046 | 直すボタン（仕様修正開始 → 仕様レビュー修正中・実装後レビュー指摘を直す → 実装後レビュー修正ステップ作成。☑ が 0 件なら断る。実装後は作業場所引継・不可/不明は選択）。☑ の指摘だけ直し修正済みから再レビュー | tasks | T:routes.reviews,routes.startButtons,start.inChat,routes.imports,taskStartModel,taskReviewsModel,M |
+| TSK-046 | 直すボタン（仕様修正開始 → 仕様レビュー修正中・実装後レビュー指摘を直す → 実装後レビュー修正ステップ作成。☑ が 0 件なら断る）。☑ の指摘だけ直し修正済みから再レビュー | tasks | T:routes.reviews,routes.startButtons,start.inChat,routes.imports,taskStartModel,taskReviewsModel,M |
 | TSK-056 | 指摘は側（手動登録は大グループ）・部分（実装側。＋の欄で選ぶ・最初はコード）・チップ（AI に任せてよい・人の判断が要る。押して付け替え）を持つ。人の判断が要るものは問いと選択肢（おすすめ・最後の「直さない」はすぐ見送り。理由に答えた所を添える）に画面かチャット（`answer_finding`）で答える。見出しに「まだ答えていない 人の判断が要る N 件」、仕様側に「仕様レビュー」のバッジ。AI の見送りは頼まれたときだけ | tasks | T:tasks/findings,findingModel,routes.findings,tools.findings,taskReviewsModel,migrations.v27,M |
 | TSK-057 | ☑ は未対応だけ: AI に任せてよい・＋で足した指摘は書くと付け、直し終えると外し、修正中の訂正で付け直す。再指摘は書いたときと同じ（見送りからは人の判断が要るで ☑ なし）、［未対応に戻す…］は付けて答えを消す。［すべてチェック］・`select_findings` は直す範囲だけ。修正の状態へ入るとき範囲の ☑ が 0 件なら付け（答えのない人の判断が要るは除く）、付けられなければ断る。進みは修正の記録。確認で範囲の未対応が 0 件なら「指摘なし」のバッジ | tasks | T:tasks/findings,routes.findings,tools.findings,routes.reviews,taskReviewsModel,migrations.v27,M |
 | TSK-047 | 「GitHub」欄で PR・Issue を複数紐づけ・解除（URL 正規化・重複防止・連携先でいま聞けたものはアプリ内、他は保存 URL・控え復元） | tasks | T:tasks/githubLinks,routes.githubLinks,taskGitHubModel,migrations.v22,M |
 | TSK-050 | 「GitHub」欄の行に題名と、状態（GitHub と同じ名前・色）・PR のブランチ（元 → マージ先）を出す（欄が狭ければ状態・ブランチは次の行、リポジトリ名を省く）。欄を開く・戻る・紐づけを変えると GitHub に聞き、聞けなければ最後に確認した状態か「状態を取れません」と理由 | tasks | T:githubStates,routes.githubLinks,taskGitHubModel,itemState,itemLookup,M |
 | TSK-051 | AI が `edit_task` の `add_github`（URL か連携先の「#番号」）・`remove_github` で紐づけ・外し（作った PR・Issue は聞かずに、ほかは頼まれたときだけ）、`read_task`（理由つき）と送るたびの文脈（取れなければ「状態を取れません」だけ）に紐づけの ID と状態を出す | tasks | T:tools.github,aiGitHubText,githubStates,mcpTools,M |
-| TSK-048 | 実装場所の記録（DB・控え・古いタスクの補完・消えたワークツリーの検証） | tasks | T:tasks/workplace,routes.start,routes.imports,tools.implWorkplace,migrations.v23 |
+| TSK-048 | 実装場所の記録（DB・控え・古いタスクの補完）。実装側の頼むボタンとステップ作成を通った実装中・修正中への移しで上書きし、AI が直に入るときは確かめられる記録を残す（確かめられない記録はないのと同じ）。頼む先の行の［実装の作業場所をここにする］ | tasks | T:tasks/workplace,routes.start,routes.implWorkplace,routes.imports,tools.implWorkplace,migrations.v23 |
 | TSK-049 | 頼むボタンの依頼に番号の印（押すたびに新しい番号。人の移しと作業を頼まれたチャットの入れ替えで消す）を付け、送る直前に番号か状態（実装後レビューは実装場所も）が合わない依頼は保留せず送信待ちから外して知らせる。いまの依頼を送信待ちから消すと作業を頼まれたチャットを空にする（回は送るとき） | tasks | T:routes.requests,routes.reviewQueue,routes.queueGate,queueGate,start.inChat,queueOps,M |
 
 ## CODE コードと Git

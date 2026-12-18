@@ -291,12 +291,12 @@ scripts/  docs/    道具と文書
 | ノートの置き場 / AI に見せないノート | `NoteArea`・`NOTE_AREAS`（`ai_hidden`） | 後者はデータのフォルダの中。AI に渡さない |
 | タスク | `TaskSummary`・表 `tasks`・`TASK_ROOT` | ノートの `タスク/` の番号付きのフォルダと DB の情報の組。番号が ID |
 | タスク候補 / そのフォルダ | `CandidateItem`・`CANDIDATE_FOLDER` / `heading` | タスク化する前の思いつき（1 つの .md）。置き場 `タスク/タスク候補/`。番号なし / 中の仕分け（コードは見出し） |
-| タスクの状態 / 大グループ | `TaskState`・`handMoveBlockReason` / `TaskPhase` | 16 個を流れの順に仕様（5 個）・実装（3 個）・レビュー（6 個）・完了・取消の 5 つへ分ける。ロック中を除き、どこへでも移せる |
+| タスクの状態 / 大グループ | `TaskState`・`handMoveBlockReason` / `TaskPhase` | 16 個を流れの順に 5 つ（仕様 5・実装 3・レビュー 6・完了・取消）へ分ける。どこへでも移せる（例外はロック・メニューとドラッグで青へ・レビュー中の抜け方） |
 | 誰の番 / 次へ | `taskTurnOf`・`isAiTurnState` / `nextStateOf` | 色: 紫 = 仕様作成・黄 = 人・青 = AI（〜中・〜ステップ作成）・緑 = 完了・灰 = 取消 / AI が作業を終えたときの移り先 |
-| 移し方 / 入ったときに起きること | `TaskMoveVia`（PATCH の `via`）/ `enterState` | 人が移す道: メニュー（menu）・ドラッグ（drag）・知らせ（notice）・元に戻す（undo）・頼むボタン（start）。前の 2 つでは青へ入れない / 状態ごとに 1 つ（どの移し方でも同じ）。移しても消さない |
-| 作業を頼まれたチャット | `worker_chat_id`・`workerOnMove` | 頼むボタンで頼んだ・青へ移した AI のチャット（そのチャットと子孫の移しでは替えない）。青でない状態へ移る・いまの依頼を消すと空 |
+| 移し方 / 入ったときに起きること | `TaskMoveVia`（PATCH の `via`）/ `enterState` | 人が移す道: メニュー（menu）・ドラッグ（drag）・知らせ（notice）・元に戻す（undo）・頼むボタン（start）/ 状態ごとに 1 つ（どの移し方でも同じ）。移しても消さない |
+| 作業を頼まれたチャット | `worker_chat_id`・`workerOnMove` | 頼むボタンの先・青へ移した・作業を書き込んだ AI のチャット（そのチャットと子孫では替えない）。青でない状態へ移る・いまの依頼を消すと空 |
 | 依頼の番号 | `request_number`・`last_request_number`・印 `task_request` | 頼むボタンで頼むたびに出す（戻らない）。人の移しと作業を頼まれたチャットの入れ替えで消え、合わない依頼は送る直前に外す |
-| ロック | `TaskLock`・`taskLockOf`・`lockMoveNotice` | 作業を頼まれたチャットか子孫が作業中（回答待ちも）は、人とほかの AI の移し・［続ける］・作業の書き込みを断る |
+| ロック | `TaskLock`・`taskLockOf`・`lockMoveNotice` | 作業を頼まれたチャットか子孫が作業中（回答待ちも）は、人とほかの AI の移し・［続ける］・ほかの AI の作業の書き込みを断る |
 | 片付けの知らせ | `cleanup_notice`・`cleanup_notice_at`・`TaskCleanupNotice` | AI が完了・取消にしたときだけ 1 件の画面に出す（ほかへ移すと消える）。［片付ける］（チャットのアーカイブ・ワークツリーを消す）・［完了にしない］（元に戻すで移す前の状態へ）・× |
 | 止まった作業 / その取り消し | `stoppedWork`・`forgetStoppedWork` / `chatsToCancel`・表 `task_work_chains` | 通信・使用枠の待ち・確かめのカード・起動時の確かめで止まった作業 / 青で作業を頼まれたチャットが替わる・人か外の AI が青から移すと、前のチャットと子孫の分を消す（頼まれる前に始まり印のない一続きの作業は残す） |
 | タスク化 | `create_task` | タスクを作る（候補から・AI に頼んで。仕様作成に） |
