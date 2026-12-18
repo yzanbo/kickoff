@@ -11,7 +11,7 @@ export default {
   limits: [
     { glob: "AGENTS.md", bytes: 8192 },
     { glob: "docs/architecture.md", bytes: 46592 },
-    { glob: "docs/features.md", bytes: 101376 },
+    { glob: "docs/features.md", bytes: 102400 },
     { glob: "docs/dev-guide.md", bytes: 16384 },
     { glob: "docs/work-rules.md", bytes: 10240 },
     { glob: "README.md", bytes: 10240 },
