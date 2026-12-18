@@ -63,7 +63,8 @@ test("AI が完了・取消にすると出し（戻す先は移す前の状態�
   const { notice, patch, dismiss, aiChat, implementing } = setupCleanup();
   await implementing();
   const ai = await aiChat("実装");
-  await ai.move("done");
+  // AI には、片付けは利用者が知らせで選ぶと返す
+  assert.match(await ai.move("done"), /片付け（つないだチャットのアーカイブ・ワークツリーを消す）は、利用者が 1 件の画面の片付けの知らせで選びます。/);
   assert.deepEqual(await notice(), { back: "implementing", back_lock: null, chats_working: false });
 
   // 人がほかの状態へ移すと消え、人が完了・取消にしても出さない
