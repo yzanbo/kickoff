@@ -12,7 +12,7 @@
     margin-top: 8px;
   }
 
-  /* いまのリスト（いちばん新しく作ったもの）の見出し */
+  /* いまのリスト（最後に使い始めたもの）の見出し */
   .task-step-list-name[data-current] {
     color: var(--accent-fg);
     font-weight: 600;

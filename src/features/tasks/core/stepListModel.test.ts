@@ -13,12 +13,12 @@ test("リストを持つのは実装ステップ作成・実装中・実装後�
   );
 });
 
-test("ステップ作成: その種類のいちばん新しいリストにチェックがなく、いまのリストなら使い回す。チェックがある・ない・ほかの種類が新しいときは作る。確定はしない", () => {
+test("ステップ作成: その種類のいちばん新しいリストにチェックがなければ使い回し（ほかの種類のリストが後にあっても）、チェックがある・ないときは作る。確定はしない", () => {
   assert.deepEqual(listOnEnter("impl_step_writing", "impl_waiting", [], null), { list: { create: "impl" }, confirm: false });
   assert.deepEqual(listOnEnter("impl_step_writing", "impl_waiting", [list(1, "impl")], null), { list: { reuse: 1 }, confirm: false });
   assert.deepEqual(listOnEnter("impl_step_writing", "implementing", [list(1, "impl", { checked: true })], null), { list: { create: "impl" }, confirm: false });
-  // いまのリストが直しなら、チェックのない前の実装のリストは使い回さない（位置を指定しない行が直しのリストに入るため）
-  assert.deepEqual(listOnEnter("impl_step_writing", "impl_review_checking", [list(1, "impl"), list(2, "fix")], null), { list: { create: "impl" }, confirm: false });
+  // 後に直しのリストがあっても、チェックのない実装のリストを使い回す（使い回したリストが、いまのリストになる）
+  assert.deepEqual(listOnEnter("impl_step_writing", "impl_review_checking", [list(1, "impl"), list(2, "fix")], null), { list: { reuse: 1 }, confirm: false });
   assert.deepEqual(listOnEnter("impl_review_fix_step_writing", "impl_review_checking", [list(1, "impl", { checked: true })], null), { list: { create: "fix" }, confirm: false });
   assert.deepEqual(listOnEnter("impl_review_fix_step_writing", "impl_review_fixing", [list(1, "impl"), list(2, "fix")], null), { list: { reuse: 2 }, confirm: false });
   assert.deepEqual(listOnEnter("impl_review_fix_step_writing", "impl_review_fixing", [list(1, "impl"), list(2, "fix", { checked: true })], null), {

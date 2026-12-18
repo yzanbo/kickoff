@@ -11,7 +11,7 @@ export const STEP_LIST_KINDS = ["impl", "fix"] as const;
 export type StepListKind = (typeof STEP_LIST_KINDS)[number];
 export const STEP_LIST_KIND_LABELS: Record<StepListKind, string> = { impl: "実装", fix: "直し" };
 
-/** ステップのリスト（作った順に並べ、いちばん新しく作ったものが、いまのリスト） */
+/** ステップのリスト（作った順に並べる。いまのリストは、最後に使い始めたもの = used_at がいちばん新しいもの） */
 export interface TaskStepList {
   id: number;
   kind: StepListKind;
@@ -20,6 +20,8 @@ export interface TaskStepList {
   /** 直しのリストの、直す指摘（修正対象の印が付いた未対応の指摘）の数。作った・使い回したときに数える（実装のリストは null） */
   finding_count: number | null;
   created_at: string;
+  /** いまのリストにした時刻（作ったときと、状態に入ってこのリストを選んだとき（使い回しも）に進める） */
+  used_at: string;
   /** 確定した時刻（null = 確定前。実装中・実装後レビュー修正中に入ったときに入る。そのリストで作業を始めた記録で、書き換えは止めない） */
   confirmed_at: string | null;
 }
@@ -43,9 +45,12 @@ export const stepListName = (list: Pick<TaskStepList, "kind" | "number">): strin
 export const stepListTitle = (list: Pick<TaskStepList, "kind" | "number" | "finding_count">): string =>
   list.kind === "fix" && list.finding_count !== null ? `${stepListName(list)}（指摘 ${list.finding_count} 件）` : stepListName(list);
 
-/** いまのリスト（いちばん新しく作ったもの。実装でも直しでも。リストがなければ null） */
-export const currentStepList = <L extends Pick<TaskStepList, "id">>(lists: readonly L[]): L | null =>
-  lists.reduce<L | null>((latest, list) => (latest === null || list.id > latest.id ? list : latest), null);
+/**
+ * いまのリスト（最後に使い始めたもの。実装でも直しでも。リストがなければ null）。同じ時刻なら後に作ったもの
+ * （作った順の新しさで決めると、直しのあとに前の実装のリストの続きをするとき、足す先・開くリスト・進みが直しのリストのままになるため）
+ */
+export const currentStepList = <L extends Pick<TaskStepList, "id" | "used_at">>(lists: readonly L[]): L | null =>
+  lists.reduce<L | null>((cur, list) => (cur === null || list.used_at > cur.used_at || (list.used_at === cur.used_at && list.id > cur.id) ? list : cur), null);
 
 /** そのリストの行（並びは渡した順のまま） */
 export const stepsOfList = <S extends { list_id: number | null }>(steps: readonly S[], listId: number): S[] => steps.filter((s) => s.list_id === listId);

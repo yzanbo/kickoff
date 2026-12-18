@@ -32,9 +32,15 @@ test("リストの名前: 種類と番号。直しのリストは直す指摘の
   assert.equal(stepListTitle(makeTaskStepList(2, { kind: "fix", number: 1 })), "直し 1");
 });
 
-test("いまのリストは、種類によらず、いちばん新しく作ったもの（リストがなければ null）", () => {
-  const lists = [makeTaskStepList(3, { kind: "fix", number: 1 }), makeTaskStepList(1), makeTaskStepList(2, { number: 2 })];
-  assert.equal(currentStepList(lists)?.id, 3);
+test("いまのリストは、種類によらず、最後に使い始めたもの（used_at）。同じ時刻なら後に作ったもの（リストがなければ null）", () => {
+  const at = (day: number) => `2026-12-0${day}T00:00:00.000Z`;
+  const impl1 = makeTaskStepList(1, { created_at: at(1), used_at: at(1) });
+  const fix1 = makeTaskStepList(2, { kind: "fix", number: 1, created_at: at(2), used_at: at(2) });
+  assert.equal(currentStepList([impl1, fix1])?.id, 2);
+  // 直しのあとに実装 1 の続きを始めると、後に作った直し 1 より実装 1 がいまのリスト
+  assert.equal(currentStepList([{ ...impl1, used_at: at(3) }, fix1])?.id, 1);
+  // 同じ時刻なら後に作ったもの（並びの順によらない）
+  assert.equal(currentStepList([makeTaskStepList(3, { kind: "fix", number: 1 }), makeTaskStepList(1), makeTaskStepList(2, { number: 2 })])?.id, 3);
   assert.equal(currentStepList([]), null);
 });
 

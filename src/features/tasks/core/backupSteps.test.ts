@@ -13,12 +13,12 @@ test("回ごとの控え: 実行のステップのある回だけを「実装 N�
     step("いま", { round: 3 }),
   ];
   const { step_lists, steps: listed } = listsFromRounds(steps, { round: 3, state: "implementing", steps_confirmed_at: "2026-11-04T00:00:00.000Z", at });
-  // 前の回は、その回のいちばん早いチェックで確定済み。いまの回は確定の記録のまま
+  // 前の回は、その回のいちばん早いチェックで確定済み。いまの回は確定の記録のまま。いまのリストにした時刻はどれも at（同じ時刻なので、後に作ったいまの回のリストが、いまのリスト）
   assert.deepEqual(
-    step_lists.map((l) => [l.kind, l.number, l.confirmed_at, l.created_at]),
+    step_lists.map((l) => [l.kind, l.number, l.confirmed_at, l.created_at, l.used_at]),
     [
-      ["impl", 1, "2026-11-02T00:00:00.000Z", at],
-      ["impl", 2, "2026-11-04T00:00:00.000Z", at],
+      ["impl", 1, "2026-11-02T00:00:00.000Z", at, at],
+      ["impl", 2, "2026-11-04T00:00:00.000Z", at, at],
     ],
   );
   assert.deepEqual(
@@ -55,7 +55,7 @@ test("完了条件は 1 つのリストに 1 つ（いちばん下の印だけ�
 });
 
 test("合わない控え: リストの種類と番号が重なる・リストのない行・ないリストを指す行は理由を返す", () => {
-  const impl = { kind: "impl" as const, number: 1, finding_count: null, created_at: at, confirmed_at: null };
+  const impl = { kind: "impl" as const, number: 1, finding_count: null, created_at: at, used_at: at, confirmed_at: null };
   assert.equal(stepListsProblem([impl], [step("a", { list: 0 })]), null);
   assert.equal(stepListsProblem([impl, impl], []), "ステップのリストの種類と番号が重なっています");
   assert.equal(stepListsProblem([impl], [step("a")]), "リストのないステップがあります");

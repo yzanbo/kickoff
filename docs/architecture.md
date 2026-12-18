@@ -294,7 +294,7 @@ scripts/  docs/    道具と文書
 | 誰の番 / 次へ | `taskTurnOf`・`isAiTurnState` / `nextStateOf` | 色: 紫 = 仕様作成・黄 = 人・青 = AI（〜中・〜ステップ作成）・緑 = 完了・灰 = 取消 / AI が作業を終えたときの移り先 |
 | 移し方 / 入ったときに起きること | `TaskMoveVia`（PATCH の `via`）/ `enterState`（`stateEntry.ts`） | 人が移す道: メニュー（menu）・ドラッグ（drag）・知らせ（notice）・元に戻す（undo）・頼むボタン（start）。前の 2 つでは青へ入れない / 状態ごとに 1 つ。どの移し方でも同じ。移しても消さない |
 | タスク化 | `create_task` | タスクを作る（候補から・AI に頼んで。仕様作成に） |
-| ステップ / リスト（実装 N・直し N） | `TaskStep` / `TaskStepList`・表 `task_step_lists` | 実装ステップとレビューの観点（AI の ToDo とは別）/ 作った順に並べ、いまのリストはいちばん新しいもの。ステップ作成・実装中・修正中へ入ると作る・使う |
+| ステップ / リスト（実装 N・直し N）/ いまのリスト | `TaskStep` / `TaskStepList`・表 `task_step_lists` / `currentStepList`・`used_at` | 実装ステップとレビューの観点（AI の ToDo とは別）/ 作った順に並べる。ステップ作成・実装中・修正中へ入ると作る・使う / 最後に使い始めたリスト（足す先・開くリスト・進み） |
 | 完了条件 / 確定 | `is_goal` / `confirmed_at` | リストに 1 つの行の印（位置を指定せずに足す行はその上へ）/ 実装中・修正中へ入ったときにする |
 | 回 / レビューの観点 | `round` / `review` | 状態を戻しても増やさない / 実装後レビュー中に AI が見る観点（回ごと） |
 | レビューの回 / レビュー指摘 | `TaskReview`・表 `task_reviews` / `TaskReviewFinding`・表 `task_review_findings` | 完了回数と各回の履歴（指摘数を固定・作業場所を保持）/ 未対応・修正済み・見送りと再指摘の経緯 |

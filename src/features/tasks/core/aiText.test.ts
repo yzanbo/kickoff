@@ -60,7 +60,7 @@ test("タスクの中身: 状態・取消の理由・フォルダ・いまのリ
     "- 参考資料:",
     "  - ID 5 URL https://example.com/ — 仕様",
   ]);
-  // いまのリストは、いちばん新しく作ったもの。前のリストは数だけ、完了条件の行がなければ付けるよう添える
+  // いまのリストは、最後に使い始めたもの（同じ時刻なら後に作ったもの）。前のリストは数だけ、完了条件の行がなければ付けるよう添える
   const fixing = running({
     summary: makeTaskSummary(63, { state: "impl_review_fixing" }),
     stepLists: [makeTaskStepList(1), makeTaskStepList(2, { kind: "fix", number: 1, finding_count: 2 })],

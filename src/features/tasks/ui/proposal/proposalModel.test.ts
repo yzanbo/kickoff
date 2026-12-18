@@ -40,7 +40,7 @@ test("問い: 種類ごと。戻す先はいまの状態から、タスク候補
   assert.equal(proposalQuestion(proposal({ kind: "done" }), null, "kickoff"), "完了にしますか？");
 });
 
-test("確かめで見せるステップ: いまのリスト（いちばん新しく作ったもの）の行だけ（前のリスト・レビューの観点は入れない。リストがなければ空）", () => {
+test("確かめで見せるステップ: いまのリスト（最後に使い始めたもの）の行だけ（前のリスト・レビューの観点は入れない。リストがなければ空）", () => {
   const detail = makeTaskDetail(1, {
     step_lists: [makeTaskStepList(1), makeTaskStepList(2, { kind: "fix", number: 1 })],
     steps: [makeTaskStep(1, "実装 1"), makeTaskStep(2, "直し", { list_id: 2 }), makeTaskStep(3, "観点", { kind: "review" }), makeTaskStep(4, "完了条件", { list_id: 2, is_goal: true })],

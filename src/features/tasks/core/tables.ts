@@ -56,6 +56,7 @@ export const taskStepListsTable = table(
     number: col.int(),
     finding_count: col.int().nullable(),
     created_at: col.time(),
+    used_at: col.time(),
     confirmed_at: col.time().nullable(),
   },
   { order: "id" },

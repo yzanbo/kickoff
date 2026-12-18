@@ -18,7 +18,7 @@ export function makeTaskStep(id: number, text: string, patch: Partial<TaskStep> 
 
 /** ステップのリスト（実装 1・確定前。要るものはテストが渡す） */
 export function makeTaskStepList(id: number, patch: Partial<TaskStepList> = {}): TaskStepList {
-  return { id, kind: "impl", number: id, finding_count: null, created_at: "2026-12-01T00:00:00Z", confirmed_at: null, ...patch };
+  return { id, kind: "impl", number: id, finding_count: null, created_at: "2026-12-01T00:00:00Z", used_at: "2026-12-01T00:00:00Z", confirmed_at: null, ...patch };
 }
 
 /** 一覧の 1 行のタスク（仕様作成・ステップなし・フォルダは「番号_名前」。要るものはテストが渡す） */

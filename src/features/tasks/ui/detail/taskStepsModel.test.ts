@@ -5,7 +5,7 @@ import { editedStepText, moveGoalTo, reorderInList, stepDisplayOf, stepEditorRow
 
 const checked = { checked_at: "2026-12-01T00:00:00Z", checked_by: "ai" as const };
 
-test("リストは作った順に並べ、いまのリスト（いちばん新しく作ったもの）だけを開く。見出しは名前と進み、直しは指摘の数も", () => {
+test("リストは作った順に並べ、いまのリスト（最後に使い始めたもの）だけを開く。見出しは名前と進み、直しは指摘の数も", () => {
   const view = stepsViewOf(
     makeTaskDetail(1, {
       task: makeTaskSummary(1, { state: "impl_review_fixing" }),

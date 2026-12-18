@@ -3,14 +3,15 @@ import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import { numberedChatTitle } from "@shared/tasks/importing";
 import { stripTaskMark, taskNameOf } from "@shared/tasks/names";
-import { countSteps, progressKindOf } from "@shared/tasks/steps";
+import { countSteps, currentStepList, progressKindOf } from "@shared/tasks/steps";
 import type { PendingChat, PendingFolder } from "@shared/tasks/types";
 import { readTaskBackup, type TaskBackup } from "./backup";
 import type { FolderResolution } from "./folders";
 
-/** 控えの進み（一覧の 1 行と同じく、いまのリスト（いちばん後ろ）の行か、実装後レビュー中ならいまの回のレビューの観点） */
+/** 控えの進み（一覧の 1 行と同じく、いまのリスト（最後に使い始めたもの）の行か、実装後レビュー中ならいまの回のレビューの観点） */
 const backupProgress = (b: TaskBackup): { checked: number; total: number } => {
-  const current = b.step_lists.length - 1;
+  // 控えのリストは作った順なので、何番目かを ID の代わりにする（同じ時刻なら後に作ったものを選ぶ）
+  const current = currentStepList(b.step_lists.map((l, i) => ({ id: i, used_at: l.used_at })))?.id ?? null;
   const counted = progressKindOf(b.state) === "review" ? b.steps.filter((s) => s.kind === "review" && s.list === null && s.round === b.round) : b.steps.filter((s) => s.list !== null && s.list === current);
   return countSteps(counted);
 };

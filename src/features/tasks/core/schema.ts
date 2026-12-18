@@ -309,6 +309,7 @@ ALTER TABLE tasks DROP COLUMN needs_re_review;
  * ステップをリスト（実装 N・直し N）に分け、完了条件を行の印にした（v25）。いまある実行のステップは、回の順に「実装 N」へ移す
  * （ステップのない回は飛ばして番号を詰める）。いまの回のリストは、仕様作成なら確定前（下書き）、ほかは tasks.steps_confirmed_at の確定のまま。
  * 前の回のリストは確定済みにする（確定は記録だけで書き換えを止めないので、時刻は、その回のいちばん早いチェック、なければタスクを作った時刻）。
+ * いまのリストは最後に使い始めたもの（used_at）で、移したリストは作った時刻と同じにする（同じ時刻なら後に作ったものなので、いまの回のリスト）。
  * 完了条件はいままで最後の行だったので、いちばん下の行に印を付ける。レビューの観点（kind = 'review'）はリストを持たず、回のまま残す
  */
 export const TASKS_SCHEMA_V25 = `
@@ -319,12 +320,13 @@ CREATE TABLE task_step_lists (
   number INTEGER NOT NULL CHECK (number >= 1),
   finding_count INTEGER CHECK (finding_count >= 0),
   created_at TEXT NOT NULL DEFAULT (${NOW}),
+  used_at TEXT NOT NULL,
   confirmed_at TEXT,
   UNIQUE (task_id, kind, number)
 ) STRICT;
 ALTER TABLE task_steps ADD COLUMN list_id INTEGER REFERENCES task_step_lists(id) ON DELETE CASCADE;
-INSERT INTO task_step_lists (task_id, kind, number, created_at, confirmed_at)
-SELECT r.task_id, 'impl', ROW_NUMBER() OVER (PARTITION BY r.task_id ORDER BY r.round), t.created_at,
+INSERT INTO task_step_lists (task_id, kind, number, created_at, used_at, confirmed_at)
+SELECT r.task_id, 'impl', ROW_NUMBER() OVER (PARTITION BY r.task_id ORDER BY r.round), t.created_at, t.created_at,
   CASE WHEN r.round < t.round THEN COALESCE(r.first_checked_at, t.created_at) WHEN t.state = 'spec_writing' THEN NULL ELSE t.steps_confirmed_at END
 FROM (SELECT task_id, round, MIN(checked_at) AS first_checked_at FROM task_steps WHERE kind = 'run' GROUP BY task_id, round) r
 JOIN tasks t ON t.id = r.task_id

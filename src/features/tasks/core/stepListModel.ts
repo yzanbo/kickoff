@@ -25,8 +25,8 @@ const newest = (lists: readonly ListFacts[]): ListFacts | undefined => lists.red
 
 /**
  * 状態 to に入ったときのリストの扱い（リストを持たない状態は null。reviewCompletedAt = 終えた実装後レビューのうち、いちばん新しいものの完了の時刻）。
- * - ステップ作成（実装・修正）: その種類のいちばん新しいリストにチェックがなく、それがいまのリスト（いちばん新しく作ったもの）なら使い回し、ほかは新しく作る。
- *   チェックがあれば、そのリストで作業を進めたので次の番号にする。いまのリストでないものを使い回すと、位置を指定せずに足す行が別の種類のリストに入るため
+ * 選んだリストは、作っても使い回しても、いまのリストになる（stepLists.ts が used_at を進める）。
+ * - ステップ作成（実装・修正）: その種類のいちばん新しいリストにチェックがなければ使い回し、あれば次の番号を作る（そのリストで作業を進めたので）
  * - 実装中: いちばん新しい実装のリストの続き（なければ作る）。直接入るのは、たいてい続きをしたいときなので、空のリストを増やさない
  * - 修正中: 修正ステップ作成から来たら、いちばん新しい直しのリスト。ほかから来たら、その完了のあとに作った直しのリストの続き（なければ作る。
  *   前のレビューのための済んだリストに、新しい直しを混ぜないため）
@@ -36,8 +36,7 @@ export function listOnEnter(to: TaskState, from: TaskState, lists: readonly List
   if (kind === undefined) return null;
   const latest = newest(lists.filter((l) => l.kind === kind));
   if (to === "impl_step_writing" || to === "impl_review_fix_step_writing") {
-    const reusable = latest !== undefined && !latest.checked && latest.id === newest(lists)?.id;
-    return { list: reusable ? { reuse: latest.id } : { create: kind }, confirm: false };
+    return { list: latest !== undefined && !latest.checked ? { reuse: latest.id } : { create: kind }, confirm: false };
   }
   const direct = to === "impl_review_fixing" && from !== "impl_review_fix_step_writing";
   const beforeReview = latest !== undefined && reviewCompletedAt !== null && latest.created_at < reviewCompletedAt;

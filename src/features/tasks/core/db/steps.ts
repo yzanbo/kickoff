@@ -19,7 +19,7 @@ export type StepPlace = "top" | "end" | { after: number } | { before: number };
 export type StepTarget = { kind: "run"; listId: number; round: number } | { kind: "review"; round: number };
 
 /** 控えから戻すリスト（作った順） */
-export type RestoredList = Pick<TaskStepList, "kind" | "number" | "finding_count" | "created_at" | "confirmed_at">;
+export type RestoredList = Pick<TaskStepList, "kind" | "number" | "finding_count" | "created_at" | "used_at" | "confirmed_at">;
 
 /** 控えから戻すステップ（並びは渡した順。list は戻すリストの何番目か、null = レビューの観点） */
 export interface RestoredStep {
@@ -33,15 +33,16 @@ export interface RestoredStep {
 }
 
 const toStep = ({ id, text, round, kind, list_id, is_goal, checked_at, checked_by }: StepRow): TaskStep => ({ id, text, round, kind, list_id, is_goal, checked_at, checked_by });
-const toList = ({ id, kind, number, finding_count, created_at, confirmed_at }: ListRow): TaskStepList => ({ id, kind, number, finding_count, created_at, confirmed_at });
+const toList = ({ id, kind, number, finding_count, created_at, used_at, confirmed_at }: ListRow): TaskStepList => ({ id, kind, number, finding_count, created_at, used_at, confirmed_at });
 
 export function createStepStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
   const steps = taskStepsTable.on(db);
   const lists = taskStepListsTable.on(db);
-  // 数えるのは、いまのリスト（いちばん新しく作ったもの）の行と、いまの回のレビューの観点だけ（前のリストは残すが、進みには入れない）
+  // 数えるのは、いまのリスト（最後に使い始めたもの。同じ時刻なら後に作ったもの。currentStepList と同じ）の行と、いまの回のレビューの観点だけ
+  // （ほかのリストは残すが、進みには入れない）
   const COUNTS =
     "SELECT s.task_id, s.kind, COUNT(*) AS total, COUNT(s.checked_at) AS checked FROM task_steps s JOIN tasks t ON t.id = s.task_id" +
-    " WHERE (s.list_id = (SELECT MAX(l.id) FROM task_step_lists l WHERE l.task_id = s.task_id) OR (s.list_id IS NULL AND s.kind = 'review' AND s.round = t.round))";
+    " WHERE (s.list_id = (SELECT l.id FROM task_step_lists l WHERE l.task_id = s.task_id ORDER BY l.used_at DESC, l.id DESC LIMIT 1) OR (s.list_id IS NULL AND s.kind = 'review' AND s.round = t.round))";
   const selectCounts = db.prepare(`${COUNTS} AND t.project_id = ? GROUP BY s.task_id, s.kind`);
   const selectCountOf = db.prepare(`${COUNTS} AND t.id = ? GROUP BY s.task_id, s.kind`);
   type CountRow = { task_id: number; kind: StepKind; total: number; checked: number };
@@ -142,11 +143,13 @@ export function createStepStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
         const row = lists.get(id);
         return row && row.task_id === taskId ? toList(row) : undefined;
       },
-      /** 次の番号で作る（番号は種類ごとに 1 から） */
+      /** 次の番号で作る（番号は種類ごとに 1 から）。作ったリストが、いまのリストになる */
       create(taskId: number, kind: StepListKind, findingCount: number | null, at: string): TaskStepList {
         const { next } = selectNextNumber.get(taskId, kind) as { next: number };
-        return toList(lists.insert({ task_id: taskId, kind, number: next, finding_count: findingCount, created_at: at }));
+        return toList(lists.insert({ task_id: taskId, kind, number: next, finding_count: findingCount, created_at: at, used_at: at }));
       },
+      /** いまのリストにする（状態に入って使い回すとき） */
+      use: (id: number, at: string): TaskStepList => toList(lists.update(id, { used_at: at })),
       confirm: (id: number, at: string): TaskStepList => toList(lists.update(id, { confirmed_at: at })),
       setFindingCount: (id: number, count: number): TaskStepList => toList(lists.update(id, { finding_count: count })),
       /** チェックの付いた行があるか（あれば、そのリストで作業を進めたので、次のステップ作成では新しいリストを作る） */

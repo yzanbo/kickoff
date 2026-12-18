@@ -5,7 +5,7 @@ import { DB_FILE, USER_VERSION_BASE, openDb } from "@/foundation/core/db/db";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { MIGRATIONS } from "./migrations";
 
-test("移行 v25: 実行のステップを回ごとに「実装 N」へ移し（ステップのない回は飛ばして詰める）、いちばん下の行を完了条件にする。仕様作成の下書きは確定前、レビューの観点は回のまま", () => {
+test("移行 v25: 実行のステップを回ごとに「実装 N」へ移し（ステップのない回は飛ばして詰める）、いちばん下の行を完了条件にする。仕様作成の下書きは確定前、レビューの観点は回のまま。いまのリストは、いまの回のリスト", () => {
   const file = path.join(tempDir(), DB_FILE);
   const v24 = openDb(file, MIGRATIONS.slice(0, 24));
   const project = Number(v24.prepare("INSERT INTO projects (name, repo_path, provider, hue, position) VALUES ('p', '/tmp/p', 'claude', 0, 1) RETURNING id").get()!.id);
@@ -36,16 +36,19 @@ test("移行 v25: 実行のステップを回ごとに「実装 N」へ移し（
     assert.equal((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version, USER_VERSION_BASE + 25);
     assert.deepEqual(
       db
-        .prepare("SELECT t.number AS task, l.kind, l.number, l.finding_count, l.created_at, l.confirmed_at FROM task_step_lists l JOIN tasks t ON t.id = l.task_id ORDER BY l.id")
+        .prepare("SELECT t.number AS task, l.kind, l.number, l.finding_count, l.created_at, l.used_at, l.confirmed_at FROM task_step_lists l JOIN tasks t ON t.id = l.task_id ORDER BY l.id")
         .all()
-        .map((r) => [r.task, r.kind, r.number, r.finding_count, r.created_at, r.confirmed_at]),
+        .map((r) => [r.task, r.kind, r.number, r.finding_count, r.created_at, r.used_at, r.confirmed_at]),
       [
-        [1, "impl", 1, null, created, "2026-11-01T00:00:00.000Z"],
-        [1, "impl", 2, null, created, "2026-11-05T00:00:00.000Z"],
-        [2, "impl", 1, null, created, created],
-        [2, "impl", 2, null, created, null],
+        [1, "impl", 1, null, created, created, "2026-11-01T00:00:00.000Z"],
+        [1, "impl", 2, null, created, created, "2026-11-05T00:00:00.000Z"],
+        [2, "impl", 1, null, created, created, created],
+        [2, "impl", 2, null, created, created, null],
       ],
     );
+    // いまのリスト（最後に使い始めたもの。同じ時刻なら後に作ったもの）は、いまの回のリスト
+    const current = (taskId: number) => db.prepare("SELECT number FROM task_step_lists WHERE task_id = ? ORDER BY used_at DESC, id DESC LIMIT 1").get(taskId)?.number;
+    assert.deepEqual([current(reviewing), current(writing)], [2, 2]);
     const rows = (taskId: number) =>
       db
         .prepare("SELECT s.text, s.round, s.kind, l.number AS list, s.is_goal FROM task_steps s LEFT JOIN task_step_lists l ON l.id = s.list_id WHERE s.task_id = ? ORDER BY s.position")

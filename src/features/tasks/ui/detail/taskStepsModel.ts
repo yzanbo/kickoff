@@ -65,7 +65,7 @@ const listViewOf = (list: TaskStepList, steps: TaskStep[], current: boolean): St
 });
 
 /**
- * 欄に出すリスト。リストは作った順で、いまのリスト（いちばん新しく作ったもの）だけを開く。まだリストがなければ、足すと「実装 1」ができる空のリストを出す。
+ * 欄に出すリスト。リストは作った順で、いまのリスト（最後に使い始めたもの）だけを開く。まだリストがなければ、足すと「実装 1」ができる空のリストを出す。
  * レビューの観点は回ごとに後ろへ並べ、いまの回は空でも出して開く（前の回は観点があるときだけ、閉じて出す）
  */
 export function stepsViewOf(detail: Pick<TaskDetail, "task" | "step_lists" | "steps">): StepsView {

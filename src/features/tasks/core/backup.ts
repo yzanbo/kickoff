@@ -63,13 +63,17 @@ const findingBackupSchema = z.object({
   entries: z.array(findingEntryBackupSchema).default([]),
 });
 
-const stepListBackupSchema = z.object({
-  kind: z.enum(STEP_LIST_KINDS),
-  number: z.number().int().positive(),
-  finding_count: z.number().int().nonnegative().nullable().default(null),
-  created_at: time,
-  confirmed_at: time.nullable().default(null),
-});
+const stepListBackupSchema = z
+  .object({
+    kind: z.enum(STEP_LIST_KINDS),
+    number: z.number().int().positive(),
+    finding_count: z.number().int().nonnegative().nullable().default(null),
+    created_at: time,
+    used_at: time.optional(),
+    confirmed_at: time.nullable().default(null),
+  })
+  // いまのリストにした時刻のない控えは、作ったときにいまのリストにしたとみなす（同じ時刻なら後に作ったものが、いまのリスト）
+  .transform(({ used_at, ...l }) => ({ ...l, used_at: used_at ?? l.created_at }));
 
 const taskBackupSchema = z
   .object({
@@ -158,7 +162,7 @@ export const taskBackupOf = (
   round: t.round,
   impl_workplace_kind: t.impl_workplace_kind,
   impl_worktree_path: t.impl_worktree_path,
-  step_lists: lists.map(({ kind, number, finding_count, created_at, confirmed_at }) => ({ kind, number, finding_count, created_at, confirmed_at })),
+  step_lists: lists.map(({ kind, number, finding_count, created_at, used_at, confirmed_at }) => ({ kind, number, finding_count, created_at, used_at, confirmed_at })),
   steps: steps.map(({ text, round, kind, list_id, is_goal, checked_at, checked_by }) => {
     const list = lists.findIndex((l) => l.id === list_id);
     return { text, round, kind, list: list < 0 ? null : list, goal: is_goal, checked_at, checked_by };

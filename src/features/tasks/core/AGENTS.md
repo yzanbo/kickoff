@@ -15,9 +15,9 @@ AI がタスクとタスク候補を扱うツール（kickoff_chat の 8 つ）�
 - 状態は `edit_task` の `state` でどこへでも聞かずに移す（完了・取消も。終えたら `nextStateOf` の先へ）。実装中への移行時は同一プロジェクトのチャット（`self.project_id === project.id`）からのみ作業場所を記録する。実装後レビュー中への移行時は呼んだチャットの作業場所を記録する。
 - レビュー指摘は `edit_task` の `add_finding`・`update_finding` で扱う（AI は修正内容を添えた `fixed` と再レビュー時の `open` のみ。`wont_fix` は人だけ）。
 - GitHub の紐づけは `edit_task` の `add_github`（URL か「#番号」。番号は連携先で `resolveNumber` が引く）・`remove_github`。作った PR・Issue は聞かずに紐づけ、ほかは頼まれたときだけ。承認の前に `prepare` で確かめる。
-- 実装待ちにする（確定はしない）・つなぎ替え・候補の完了/取消は `propose_task` で確かめを出し（`proposalApplies`）、結果に `proposalMark` を書く。
-- `listOnEnter`: ステップ作成へ入ると、いまのリストがその種類でチェックなしなら使い、ほかは次を作る。実装中・修正中へ入ると続きを確定し、印がなければ最下行へ（修正中へ直に入ると、終えたレビュー後の直し）。
-- 足す行は印の上へ（`add_step` の `goal` はいちばん下に印を付け、`set_goal` は印だけ移す）。AI は ☑ の行を直す・消す・外すを断る（`aiStepBlock`。人はいつでも）。観点は確かめなし（`write_review_steps`）。
+- 実装待ちにする・つなぎ替え・候補の完了/取消は `propose_task` で確かめを出し（`proposalApplies`）、結果に `proposalMark` を書く。
+- `listOnEnter`: ステップ作成ではその種類の最新にチェックがなければ使い、あれば次を作る。実装中・修正中では続きを確定し、印がなければ最下行へ（修正中へ直に入ると、終えたレビュー後の直し）。選んだリストがいまのリスト（`used_at`）。
+- 足す行は印の上へ（`add_step` の `goal` は最下行に印を付け、`set_goal` は印だけ移す）。AI は ☑ の行を直す・消す・外すを断る（`aiStepBlock`。人はいつでも）。観点は確かめなし（`write_review_steps`）。
 - つなぐのは呼んだチャットだけで、未接続のときのみ（接続済みは `relink_chat` 確かめ）。共通チャットは `project`・`ref_project` で他プロジェクトも指し、`approveAiWrite` で承認を聞く。
 - AI に見せないノート（`hiddenDirs`）は文脈に出さず、参照追加も断る。一覧は既定で完了・取消を省く。
 - 文脈は `standingContext`（無くなったら `TASK_CONTEXT_GONE`）、押した結果は一度だけ `turnContext`（伝えた ID は `afterTurn` で覚え、`onForget` で捨てる）。

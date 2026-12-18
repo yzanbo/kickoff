@@ -1,14 +1,21 @@
 // API のテスト: ステップのリスト（実装 N・直し N）とレビューの観点。足す先と位置・完了条件・状態に入ったときにリストを作る / 使い回す / 確定する・
-// 進みの数え方・控えの往復（リストを持つ前の控えの読み替えも）。共通の準備は testing/testServer.ts
+// いまのリスト（最後に使い始めたもの）・進みの数え方・控えの往復（リストを持つ前の控えの読み替えも）。共通の準備は testing/testServer.ts
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
 import type { TaskState } from "@shared/chat/chatTask";
-import type { StepKind } from "@shared/tasks/steps";
+import { currentStepList, type StepKind } from "@shared/tasks/steps";
 import type { NewStepBody, TaskDetail, TaskMoveVia, TaskPatch } from "@shared/tasks/types";
+import { sendAndWait } from "@/features/chat/core/testing";
 import { manualClock } from "@/foundation/core/testing/manualClock";
-import { setup } from "@/app/core/testing/testServer";
+import { setup, watchTools } from "@/app/core/testing/testServer";
+
+/** いまのリスト（画面で開くリスト・位置のない行の足す先）を「種類 番号」で */
+const currentOf = (d: TaskDetail): string | null => {
+  const list = currentStepList(d.step_lists);
+  return list && `${list.kind} ${list.number}`;
+};
 
 function setupLists() {
   // リストを作った時刻と、実装後レビューを終えた時刻の前後で決まることがあるので、時計は手で進める
@@ -138,6 +145,57 @@ test("状態に入ると、リストを作る・使い回す・確定する（�
   assert.equal((await detail()).step_lists.length, 5);
 });
 
+test("いまのリストは最後に使い始めたもの: 直し 1 のあとに AI が実装中へ直に入ると実装 1 の続きになり、位置のない add_step は実装 1 の完了条件の上へ。開くリスト・進みも実装 1", async () => {
+  const t = setupLists();
+  const { clock, projectId, create, detail, step, check, patch, move, finding, listsOf, rows } = t;
+  await create("続き");
+  const made = await step("作る");
+  await move("impl_waiting");
+  await move("implementing", "start");
+  await check(made);
+  await move("impl_review_waiting");
+  await move("impl_reviewing", "start");
+  const f = await finding("境界");
+  await move("impl_review_checking");
+  await clock.advance(1000);
+  await patch({ state: "impl_review_fixing", via: "start", fix_finding_ids: [f] });
+  await step("直す");
+  assert.equal(currentOf(await detail()), "fix 1");
+  // 利用者がチャットで「実装の続きをして」と頼み、AI が edit_task の state で実装中へ直に入る
+  await clock.advance(1000);
+  const tools = watchTools(t, t.mcpTools);
+  await sendAndWait(t, { projectId, text: "実装の続きをして" });
+  await tools.call("edit_task", { kind: "state", number: 1, state: "implementing" });
+  assert.match(await tools.call("edit_task", { kind: "add_step", number: 1, text: "続ける" }), /の「実装 1」にステップ「続ける」/);
+  const d = await detail();
+  assert.deepEqual(listsOf(d), ["impl 1 確定", "fix 1 確定 指摘 1"]);
+  assert.deepEqual(rows(d), ["impl 1:続ける", "impl 1:作る*", "fix 1:直す"]);
+  assert.equal(currentOf(d), "impl 1");
+  assert.deepEqual([d.task.state, d.task.steps_checked, d.task.steps_total], ["implementing", 1, 2]);
+});
+
+test("ステップ作成（［実行する］の道）は、後に直しのリストがあっても、チェックのない実装のリストを使い回して、いまのリストにする", async () => {
+  const { clock, create, detail, step, patch, move, finding, listsOf, rows } = setupLists();
+  await create("やり直し");
+  await step("作る");
+  await move("impl_review_waiting");
+  await move("impl_reviewing", "start");
+  const f = await finding("境界");
+  await move("impl_review_checking");
+  await clock.advance(1000);
+  await patch({ state: "impl_review_fixing", via: "start", fix_finding_ids: [f] });
+  await step("直す");
+  await move("impl_waiting");
+  await clock.advance(1000);
+  await move("impl_step_writing", "start");
+  await step("足す");
+  const d = await detail();
+  assert.deepEqual(listsOf(d), ["impl 1", "fix 1 確定 指摘 1"]);
+  assert.equal(currentOf(d), "impl 1");
+  assert.deepEqual(rows(d), ["impl 1:作る", "fix 1:直す", "impl 1:足す"]);
+  assert.deepEqual([d.task.steps_checked, d.task.steps_total], [0, 2]);
+});
+
 test("足す位置と完了条件: 位置を指定しない行は完了条件の行の上、goal で足すといちばん下に入って完了条件が移る。付け替えは並びを変えず、チェック済みの行にもできる。前のリストにも足せる", async () => {
   const { create, detail, add, step, stepPatch, check, move, rows } = setupLists();
   await create("完了条件");
@@ -169,19 +227,20 @@ test("足す位置と完了条件: 位置を指定しない行は完了条件の
   assert.deepEqual(rows(await detail()), ["impl 1:a", "impl 1:b", "impl 1:d", "impl 1:動く*", "impl 1:e", "1:review:見る", "impl 2:c"]);
 });
 
-test("控えの往復: リストとステップのリスト・完了条件を書いた控えは、そのまま戻す。取り込み待ちの進みは、いまのリストで数える", async () => {
-  const { api, projectId, root, board, detail, listsOf, rows } = setupLists();
+test("控えの往復: リスト（いまのリストにした時刻も）とステップのリスト・完了条件を書いた控えは、そのまま戻す（時刻のないリストは作った時刻）。取り込み待ちの進みは、いまのリストで数える", async () => {
+  const { api, projectId, root, board, detail, listsOf, rows, readBackup } = setupLists();
   const at = "2026-11-01T00:00:00.000Z";
   const backup = {
     kind: "kickoff-task",
     version: 1,
     number: 1,
     name: "直した",
-    state: "impl_review_fix_step_writing",
-    state_changed_at: "2026-11-03T00:00:00.000Z",
+    state: "implementing",
+    state_changed_at: "2026-11-04T00:00:00.000Z",
     cancel_reason: null,
     step_lists: [
-      { kind: "impl", number: 1, finding_count: null, created_at: at, confirmed_at: at },
+      // 直し 1 のあとに実装 1 の続きを始めた（いまのリストにした時刻が直し 1 より後）
+      { kind: "impl", number: 1, finding_count: null, created_at: at, used_at: "2026-11-04T00:00:00.000Z", confirmed_at: at },
       { kind: "fix", number: 1, finding_count: 2, created_at: "2026-11-02T00:00:00.000Z", confirmed_at: "2026-11-03T00:00:00.000Z" },
     ],
     steps: [
@@ -195,12 +254,15 @@ test("控えの往復: リストとステップのリスト・完了条件を書
   };
   fs.mkdirSync(path.join(root, "0001_直した"), { recursive: true });
   fs.writeFileSync(path.join(root, "0001_直した", ".kickoff-task.json"), JSON.stringify(backup));
-  assert.deepEqual((await board()).pending.map((p: { backup: unknown }) => p.backup), [{ state: "impl_review_fix_step_writing", steps_total: 2, steps_checked: 1 }]);
+  assert.deepEqual((await board()).pending.map((p: { backup: unknown }) => p.backup), [{ state: "implementing", steps_total: 1, steps_checked: 1 }]);
   await api("POST /api/projects/:projectId/task-imports", { params: { projectId }, body: { folders: ["0001_直した"] } });
   const d = await detail();
   assert.deepEqual(listsOf(d), ["impl 1 確定", "fix 1 確定 指摘 2"]);
   assert.deepEqual(rows(d), ["impl 1:作る*", "1:review:観点", "fix 1:直す", "fix 1:確かめる*"]);
-  assert.deepEqual([d.task.state, d.task.steps_total, d.task.steps_checked], ["impl_review_fix_step_writing", 2, 1]);
+  const used = ["2026-11-04T00:00:00.000Z", "2026-11-02T00:00:00.000Z"];
+  assert.deepEqual(d.step_lists.map((l) => l.used_at), used);
+  assert.deepEqual([currentOf(d), d.task.state, d.task.steps_total, d.task.steps_checked], ["impl 1", "implementing", 1, 1]);
+  assert.deepEqual(readBackup("0001_直した").step_lists.map((l: { used_at: string }) => l.used_at), used);
 });
 
 test("リストを持つ前の控え（回ごと）は、移行と同じ決まりで読む: ステップのない回は飛ばして詰め、前の回はいちばん早いチェックで確定、いまの回は仕様作成なら確定前", async () => {
