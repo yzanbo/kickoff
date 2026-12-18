@@ -1,30 +1,85 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { makeTaskDetail, makeTaskStep, makeTaskSummary } from "@shared/tasks/testing";
-import { editedStepText, listHeadOf, reorderInList, stepDisplayOf, stepEditorRows, stepsViewOf } from "./taskStepsModel";
+import { makeTaskDetail, makeTaskStep, makeTaskStepList, makeTaskSummary } from "@shared/tasks/testing";
+import { editedStepText, moveGoalTo, reorderInList, stepDisplayOf, stepEditorRows, stepsViewOf } from "./taskStepsModel";
 
 const checked = { checked_at: "2026-12-01T00:00:00Z", checked_by: "ai" as const };
 
-test("回が 1 つなら回の見出しを出さず、前の回は数を添えた見出しでたたむ", () => {
-  const one = stepsViewOf(makeTaskDetail(1, { steps: [makeTaskStep(1, "a"), makeTaskStep(2, "見る", { kind: "review" })] }));
-  assert.equal(one.roundHead, null);
-  assert.deepEqual(one.past, []);
-  assert.deepEqual([one.current.run.map((s) => s.id), one.current.review.map((s) => s.id)], [[1], [2]]);
-
-  const steps = [makeTaskStep(1, "a", checked), makeTaskStep(2, "見る", { kind: "review", ...checked }), makeTaskStep(3, "b", { round: 2, ...checked }), makeTaskStep(4, "c", { round: 2 })];
-  // 3 回目は始めたばかりで空
-  const view = stepsViewOf(makeTaskDetail(1, { task: makeTaskSummary(1, { round: 3 }), steps }));
-  assert.equal(view.roundHead, "3 回目");
-  assert.deepEqual([view.current.round, view.current.run, view.current.review], [3, [], []]);
-  assert.deepEqual(
-    view.past.map((p) => p.label),
-    ["1 回目（実行 1/1・レビュー 1/1）", "2 回目（実行 1/2）"],
+test("リストは作った順に並べ、いまのリスト（いちばん新しく作ったもの）だけを開く。見出しは名前と進み、直しは指摘の数も", () => {
+  const view = stepsViewOf(
+    makeTaskDetail(1, {
+      task: makeTaskSummary(1, { state: "impl_review_fixing" }),
+      step_lists: [makeTaskStepList(1, { confirmed_at: "2026-12-01T00:00:00Z" }), makeTaskStepList(2, { kind: "fix", number: 1, finding_count: 3 })],
+      steps: [
+        makeTaskStep(1, "a", { list_id: 1, ...checked }),
+        makeTaskStep(2, "b", { list_id: 1, is_goal: true, ...checked }),
+        makeTaskStep(3, "直す", { list_id: 2, ...checked }),
+        makeTaskStep(4, "確かめる", { list_id: 2, is_goal: true }),
+        makeTaskStep(5, "見る", { kind: "review" }),
+      ],
+    }),
   );
+  assert.deepEqual(
+    view.lists.map((l) => [l.key, l.head, l.current, l.defaultOpen, l.target, l.hasGoal, l.steps.map((s) => s.id)]),
+    [
+      ["list-1", "実装 1　2/2", false, false, "list:1", true, [1, 2]],
+      ["list-2", "直し 1（指摘 3 件）　1/2", true, true, "list:2", true, [3, 4]],
+      ["review-1", "レビューの観点　0/1", false, true, "review", false, [5]],
+    ],
+  );
+  // 欄の見出しの進みは、いまのリストの数
+  assert.deepEqual(view.progress, { checked: 1, total: 2 });
 });
 
-test("リストの見出しは種類と進み（ステップがなければ数なし）", () => {
-  assert.equal(listHeadOf("run", [makeTaskStep(1, "a", checked), makeTaskStep(2, "b")]), "実装ステップ 1/2");
-  assert.equal(listHeadOf("review", []), "レビューの観点");
+test("まだリストがなければ、足すと「実装 1」ができる空のリストを開いて出す。いまの回のレビューの観点は空でも出す", () => {
+  const view = stepsViewOf(makeTaskDetail(1));
+  assert.deepEqual(
+    view.lists.map((l) => [l.key, l.head, l.current, l.defaultOpen, l.target, l.steps.length]),
+    [
+      ["new", "実装 1", true, true, "current", 0],
+      ["review-1", "レビューの観点", false, true, "review", 0],
+    ],
+  );
+  assert.deepEqual(view.progress, { checked: 0, total: 0 });
+  // 空のリストの説明は、完了条件を位置で言わない
+  assert.ok(view.lists.every((l) => !/最後|いちばん下/.test(l.texts.empty)));
+});
+
+test("レビューの観点は回ごとに並べ、前の回は観点があるときだけ閉じて出す。実装後レビュー中の進みはいまの回の観点", () => {
+  const view = stepsViewOf(
+    makeTaskDetail(1, {
+      task: makeTaskSummary(1, { state: "impl_reviewing", round: 3 }),
+      step_lists: [makeTaskStepList(1)],
+      steps: [makeTaskStep(1, "a", { list_id: 1 }), makeTaskStep(2, "見る", { kind: "review", ...checked }), makeTaskStep(3, "観る", { kind: "review", round: 3 })],
+    }),
+  );
+  assert.deepEqual(
+    view.lists.map((l) => [l.key, l.head, l.defaultOpen]),
+    [
+      ["list-1", "実装 1　0/1", true],
+      ["review-1", "レビューの観点（1 回目）　1/1", false],
+      ["review-3", "レビューの観点（3 回目）　0/1", true],
+    ],
+  );
+  assert.deepEqual(view.progress, { checked: 0, total: 1 });
+});
+
+test("完了条件にする: 同じリストの前の印を外してその行へ移し、ほかのリストの印は変えない", () => {
+  const steps = [
+    makeTaskStep(1, "a", { list_id: 1 }),
+    makeTaskStep(2, "b", { list_id: 1, is_goal: true }),
+    makeTaskStep(3, "c", { list_id: 2, is_goal: true }),
+    makeTaskStep(4, "見る", { kind: "review" }),
+  ];
+  assert.deepEqual(
+    moveGoalTo(steps, steps[0]!).map((s) => [s.id, s.is_goal]),
+    [
+      [1, true],
+      [2, false],
+      [3, true],
+      [4, false],
+    ],
+  );
 });
 
 test("stepDisplayOf: 1 行ステップはチェック済みのみ詳細あり、複数行ステップは先頭行をタイトル・残りを詳細にする", () => {

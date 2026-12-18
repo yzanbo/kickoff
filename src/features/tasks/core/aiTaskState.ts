@@ -11,10 +11,12 @@ import type { TaskRow } from "./db/tasks";
 const AFTER_MOVE: Partial<Record<TaskState, string>> = {
   impl_review_waiting: "実装後レビューを頼むか、そのまま完了にするかは利用者が決めます。",
   impl_reviewing:
-    "始めにいまの回のレビューのリストに見る観点を書き（edit_task の write_review_steps）、見たら check_step でチェックを入れます。見つけた問題は edit_task の add_finding で登録し（再指摘は update_finding で未対応に戻す）、終えたら実装後レビュー確認（impl_review_checking）にしてください。",
+    "始めにいまの回のレビューの観点を書き（edit_task の write_review_steps）、見たら check_step でチェックを入れます。見つけた問題は edit_task の add_finding で登録し（再指摘は update_finding で未対応に戻す）、終えたら実装後レビュー確認（impl_review_checking）にしてください。",
   impl_review_checking: "利用者がレビュー指摘を読んで、指摘を選んで修正するか、見送るか、完了にするかを決めます。",
   impl_review_fixed: "再レビュー（実装後レビューを頼む）か完了かは利用者が決めます。",
-  spec_writing: "ステップ・チェック・修正対象の印はそのままです（仕様作成のあいだは、確定したステップも edit_task で直せます）。実行のステップを直したら、実装待ちにする確かめ（propose_task の confirm_steps）を出してください。",
+  impl_step_writing: "いまのリストにステップを書いてください（完了条件の行は add_step の goal: true）。",
+  impl_review_fix_step_writing: "いまのリスト（直し N）に、修正対象の指摘を直すステップを書いてください（完了条件の行は add_step の goal: true）。",
+  spec_writing: "ステップ・チェック・修正対象の印はそのままです。ステップを直したら、実装待ちにする確かめ（propose_task の confirm_steps）を出してください。",
 };
 
 /** edit_task の state 更新を処理する（共通チャットなど別プロジェクトからの更新では作業場所を記録しない。reason は取消にするときの理由で、省ける） */

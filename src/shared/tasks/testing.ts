@@ -3,6 +3,7 @@ import { formatTaskNumber } from "@shared/chat/chatTask";
 import { parseTaskFolder, stripTaskMark } from "./names";
 import type { TaskGitHubLink } from "./githubLinks";
 import type { TaskReview, TaskReviewFinding } from "./reviews";
+import type { TaskStepList } from "./steps";
 import type { CandidateItem, PendingFolder, TaskBoard, TaskDetail, TaskProposal, TaskStep, TaskSummary } from "./types";
 
 /** 確かめ（プロジェクト 1・タスク 1 の、まだ押されていない「完了にする」。要るものはテストが渡す） */
@@ -10,9 +11,14 @@ export function makeTaskProposal(id: number, patch: Partial<TaskProposal> = {}):
   return { id, project_id: 1, task_number: 1, candidate_path: null, payload: { kind: "done" }, note: null, chat_id: null, status: "pending", created_at: "2026-12-01T00:00:00Z", resolved_at: null, ...patch };
 }
 
-/** ステップ（1 回目の実行のリスト・チェックなし。要るものはテストが渡す） */
+/** ステップ（リスト 1 の行・印なし・チェックなし。レビューの観点はリストを持たない。要るものはテストが渡す） */
 export function makeTaskStep(id: number, text: string, patch: Partial<TaskStep> = {}): TaskStep {
-  return { id, text, round: 1, kind: "run", checked_at: null, checked_by: null, ...patch };
+  return { id, text, round: 1, kind: "run", list_id: patch.kind === "review" ? null : 1, is_goal: false, checked_at: null, checked_by: null, ...patch };
+}
+
+/** ステップのリスト（実装 1・確定前。要るものはテストが渡す） */
+export function makeTaskStepList(id: number, patch: Partial<TaskStepList> = {}): TaskStepList {
+  return { id, kind: "impl", number: id, finding_count: null, created_at: "2026-12-01T00:00:00Z", confirmed_at: null, ...patch };
 }
 
 /** 一覧の 1 行のタスク（仕様作成・ステップなし・フォルダは「番号_名前」。要るものはテストが渡す） */
@@ -26,7 +32,6 @@ export function makeTaskSummary(number: number, patch: Partial<TaskSummary> = {}
     state: "spec_writing",
     state_changed_at: "2026-12-01T00:00:00Z",
     cancel_reason: null,
-    steps_confirmed_at: null,
     round: 1,
     steps_total: 0,
     steps_checked: 0,
@@ -113,6 +118,7 @@ export function makeTaskGitHubLink(id: number, patch: Partial<TaskGitHubLink> = 
 export function makeTaskDetail(number: number, patch: Partial<TaskDetail> = {}): TaskDetail {
   return {
     task: makeTaskSummary(number),
+    step_lists: [],
     steps: [],
     reviews: [],
     findings: [],

@@ -27,7 +27,7 @@ function setupProposals() {
   const implementingTask = async (name: string): Promise<number> => {
     const number = (await t.api("POST /api/projects/:projectId/tasks", { params: { projectId }, body: { name } })).body.task.number as number;
     await t.api("POST /api/projects/:projectId/tasks/:number/steps", { params: { projectId, number }, body: { text: "やる" } });
-    await t.api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number } });
+    await t.api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number }, body: { state: "impl_waiting", via: "menu" } });
     await patch(number, { state: "implementing", via: "start" });
     return number;
   };
@@ -59,7 +59,7 @@ test("確かめを押すと状態が変わり、記録に残る。［しない�
   assert.deepEqual(results, ["restore:accepted", "confirm_steps:rejected"]);
 
   // 完了からも取消の確かめを押せる。取消のタスクには取消の確かめは合わない（押すと「済んでいます」になり、押せない扱いで残る）
-  await api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number: n } });
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "impl_waiting", via: "menu" } });
   for (const state of ["implementing", "impl_review_waiting", "done"] as const) await patch(n, { state, via: state === "implementing" ? "start" : "menu" });
   assert.equal((await accept(propose({ number: n }, { kind: "cancel", reason: "下書き" }))).status, 200);
   assert.equal((await detail(n)).task.state, "cancelled");

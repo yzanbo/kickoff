@@ -1,7 +1,8 @@
 // タスクの AI のツールの確かめ（propose_task）。AI を待たせずに DB に残し、押すのは人（タスクの画面とチャットのカード）。結果には確かめの印（proposalMark）を書く。
-// いまの状態で押せないもの・中身の足りないもの・確かめの要らないもの（確定前のステップ・まだつながっていないチャット）は、出す前に理由と次にすることを返す
+// いまの状態で押せないもの・中身の足りないもの・確かめの要らないもの（チェックのないステップ・まだつながっていないチャット）・出させないもの
+// （チェックの付いたステップの書き換え。直すのは人）は、出す前に理由と次にすることを返す
 import { TASK_STATE_LABELS } from "@shared/chat/chatTask";
-import { proposalApplies, stepsConfirmed } from "@shared/tasks/flow";
+import { proposalApplies } from "@shared/tasks/flow";
 import { TASK_TOOLS } from "@shared/tasks/tools";
 import { CANDIDATE_STATE_LABELS, PROPOSAL_KIND_LABELS, type AiProposalKind, type CandidateItem, type ProposalPayload } from "@shared/tasks/types";
 import type { Chat } from "@shared/chat/types";
@@ -10,6 +11,7 @@ import type { AiTurn } from "@/foundation/core/aiTools/tool";
 import { proposalText } from "./aiText";
 import { approveTaskWrite, need, OTHER_PROJECT_LINK, otherProjectName, taskRef, toolTarget, type TaskToolDeps } from "./aiTaskBase";
 import type { TaskRow } from "./db/tasks";
+import { aiStepBlock } from "./stepListModel";
 
 /** propose_task の引数（承認カードにそのまま見せるので、型の別名にして Record に渡せるようにする） */
 type ProposeTaskInput = {
@@ -25,8 +27,8 @@ type ProposeTaskInput = {
 
 /** いまの状態で出せないときに添える、出せる場合と次にすること */
 const WHEN_APPLIES: Record<AiProposalKind, string> = {
-  confirm_steps: "ステップを確定して実装待ちにできるのは仕様作成のタスクだけ",
-  edit_steps: "確定したステップを変えられるのは実装待ち・実装中のタスクだけ",
+  confirm_steps: "実装待ちにする確かめを出せるのは仕様作成のタスクだけ。ほかの状態からは edit_task の state で聞かずに移せる",
+  edit_steps: "ステップは edit_task で直す",
   cancel: "取消にできるのは、まだ取消でないタスクだけ。edit_task の state でも聞かずに取消にできる",
   restore: "確かめで戻すのは取消のタスクだけ。ほかの状態からは、頼まれたら edit_task の state で聞かずに戻す",
   relink_chat: "つなぎ替えられるのは同じプロジェクトのタスクだけ",
@@ -39,27 +41,16 @@ const isCandidateKind = (kind: AiProposalKind): kind is "candidate_done" | "cand
 /** 確かめの中身（種類ごとに要る引数を確かめる。確かめの要らないものは、代わりにすることを返す） */
 function payloadOf(d: TaskToolDeps, input: ProposeTaskInput, row: TaskRow | null, self: Chat, project: Project): ProposalPayload {
   const kind = input.kind;
-  const ref = (t: TaskRow) => taskRef(t, otherProjectName(self, project));
   switch (kind) {
     case "confirm_steps":
-      if (row && d.service.tasks.runStepCount(row.id) === 0)
-        throw new Error(`${ref(row)}のいまの回の実行のリストにはステップがまだありません。先に edit_task の add_step でステップを書いてから出してください（最後の行が完了条件）`);
       return { kind };
     case "edit_steps": {
-      if (row && !stepsConfirmed(row)) throw new Error(`${ref(row)}のステップは確定前なので、確かめは要りません。edit_task の edit_step・remove_step で直してください`);
-      const remove = input.remove ?? [];
-      const replace = (input.replace ?? []).map((r) => ({ id: r.id, text: r.text.trim() }));
-      if (remove.length === 0 && replace.length === 0) throw new Error("kind: edit_steps には remove か replace が要ります");
-      if (replace.some((r) => !r.text)) throw new Error("replace の text が空です（消すなら remove に入れてください）");
-      if (replace.some((r) => remove.includes(r.id))) throw new Error("同じステップを remove と replace の両方に入れないでください");
-      // 確かめで変えるのはいまの回の実行のリストだけ（レビューのリストは edit_task で聞かずに直す）
-      const inRunList = (id: number) => {
-        const step = row && d.service.tasks.steps.get(row.id, id);
-        return step && step.round === row.round && step.kind === "run";
-      };
-      const missing = [...remove, ...replace.map((r) => r.id)].filter((id) => row && !inRunList(id));
-      if (row && missing.length > 0) throw new Error(`${ref(row)}のいまの回の実行のリストにステップ ID ${missing.join("・")} はありません（read_task で ID を確かめてください。レビューのリストは edit_task で直せます）`);
-      return { kind, remove, replace };
+      // チェックの付いた行は、確かめでも AI からは変えさせない（終えた作業の記録を守るため。直すのは人）。チェックのない行は聞かずに直せるので、確かめは要らない
+      const ids = [...(input.remove ?? []), ...(input.replace ?? []).map((r) => r.id)];
+      const checked = row ? ids.map((id) => d.service.steps.get(row.id, id)).find((step) => step !== undefined && step.checked_at !== null) : undefined;
+      const blocked = checked ? aiStepBlock(checked) : null;
+      if (blocked !== null) throw new Error(blocked);
+      throw new Error("チェックのないステップは、確かめなしで edit_task の edit_step・remove_step で直してください（チェックの付いたステップは、AI は変えられません）");
     }
     case "cancel":
     case "candidate_cancel":

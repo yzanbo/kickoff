@@ -62,11 +62,11 @@ export const taskContract = {
   "PATCH /api/projects/:projectId/tasks/:number": route<TaskPatch, TaskDetail>(),
   /** タスクを消す（フォルダを Kickoff のゴミ箱へ入れ、管理の情報を消す。つないだチャットは消さない。番号は使い直さない） */
   "DELETE /api/projects/:projectId/tasks/:number": empty(),
-  /** 実装待ちにする（ステップを確定する。仕様作成で、ステップが 1 つ以上あるときだけ） */
-  "POST /api/projects/:projectId/tasks/:number/confirm": route<never, TaskDetail>(),
+  /** ステップを足す（足す先のリストと位置は NewStepBody。位置を指定しなければ、そのリストの完了条件の行の上へ） */
   "POST /api/projects/:projectId/tasks/:number/steps": route<NewStepBody, TaskDetail>({ status: 201 }),
   /** ids の順に並べ直す（書いていないものは後ろに続ける） */
   "PUT /api/projects/:projectId/tasks/:number/steps/order": route<{ ids: number[] }, TaskDetail>(),
+  /** ステップの文・チェックを変える・完了条件にする（goal。並びは変えずに、同じリストの完了条件をこの行へ移す） */
   "PATCH /api/projects/:projectId/tasks/:number/steps/:stepId": route<StepPatch, TaskDetail>(),
   "DELETE /api/projects/:projectId/tasks/:number/steps/:stepId": route<never, TaskDetail>(),
   /** レビュー指摘を登録する（レビュー中ならいまのレビューの回に紐づけ、ほかは手動登録） */

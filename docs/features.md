@@ -528,8 +528,8 @@
 | TSK-004 | タスク候補・フォルダの行の「＋」と右クリックで入れる（空でも行を出す）・フォルダを作る・名前を変える・消す（中の候補ごとゴミ箱）。候補の完了・取消・戻す・ゴミ箱 | tasks | T:tasks/routes,routes.candidateFolders,boardModel,M |
 | TSK-005 | 候補をタスク化する（次の番号のフォルダへ .md を移す） | tasks | T:tasks/routes,M |
 | TSK-006 | ツールパネルで開いた 1 件を覚える（欄はファイル・GitHub・参考資料・チャット・ステップ・レビュー指摘・記録の順） | tasks | M |
-| TSK-007 | 状態を移す（16 個・5 つの大グループ・誰の番の色。どこへでも移せ、人はメニュー・ドラッグで AI の番へ入れず、移しても消さない。実装待ち・完了は確認。取消理由は省ける・アーカイブ・ワークツリー削除。古い状態は割り当てて読む） | tasks | T:tasks/routes,routes.states,routes.reviews,tasks/routes.chats,taskStateModel,tasks/flow,legacyStates,migrations.v24,M |
-| TSK-008 | ステップ（チェックと誰がいつ・直す・消す・並べ替え・足す・全部済むと知らせ） | tasks | T:tasks/routes,M |
+| TSK-007 | 状態を移す（16 個・5 つの大グループ・誰の番の色。どこへでも移せ、人はメニュー・ドラッグで AI の番へ入れず、移しても消さない。完了は確認。取消理由は省ける・アーカイブ・ワークツリー削除。古い状態は割り当てて読む） | tasks | T:tasks/routes,routes.states,routes.reviews,tasks/routes.chats,taskStateModel,tasks/flow,legacyStates,migrations.v24,M |
+| TSK-008 | ステップ（チェックと誰がいつ・直す・消す・並べ替え・足す（完了条件の上へ）・完了条件にする・全部済むと知らせ） | tasks | T:tasks/routes,routes.stepLists,M |
 | TSK-009 | 参考資料（ノート・タスク（ほかのプロジェクトも）・ファイル・URL・チャット。理由のメモ・押して開く・落として足す・ない先は見つからない） | tasks | T:tasks/routes,routes.refs,refModel,refDropModel,M |
 | TSK-010 | フォルダの中を木で見て開く | tasks | T:fileTreeModel,M |
 | TSK-011 | 記録（人か AI か・いつ・何が変わったか。タスク候補も） | tasks | T:tasks/routes,routes.candidates,taskEventModel,candidateRowModel,M |
@@ -544,7 +544,7 @@
 | TSK-020 | 名前を変える欄は番号を前に固定し名前だけを直す | chat | M |
 | TSK-021 | 名前の検索（サイドバー・ボード・⌘K・⌘⇧A）は番号でも当たる（0063・63） | chat | T:chatLabel,activeChatGroups |
 | TSK-022 | 見出しの番号・状態のチップからツールパネルでタスクを開く | tasks | M |
-| TSK-023 | AI がタスク・タスク候補（フォルダも）を聞かずに読む・変える（確定した実行のステップは足すだけ・状態はどこへでも・つなぐのは自分のチャットだけ・ほかは確かめ）・指示にタスクと確かめの結果を添える | tasks | T:tasks/tools,tools.proposals,routes.candidateFolders,tasks/turnParts,aiText |
+| TSK-023 | AI がタスク・タスク候補（フォルダも）を聞かずに読む・変える（チェック済みのステップは変えない・状態はどこへでも・つなぐのは自分のチャットだけ・ほかは確かめ）・指示にタスクと確かめの結果を添える | tasks | T:tasks/tools,tools.proposals,routes.candidateFolders,tasks/turnParts,aiText |
 | TSK-024 | 確かめのカード（チャット・1 件の画面・タスク候補。スマホは行に押す場所の文だけ） | tasks | T:proposalModel,routes.proposals,timeline,M |
 | TSK-025 | 全入口（ボタン全状態＋レビュー指摘を直す）でチャット（直結＋直結由来 `inherited` 子孫、不一致不可、本体新規は `checkBusyWorkplace` なし）・作業場所・AI（モデル・推論の深さ・ファストモード。権限モード除外）・頼む文を選ぶ（チャット枠に閉じた AI と頼む文、下に作業場所枠、ボタンは下固定） | tasks | T:routes.start,taskStartModel,reviewTargetModel,taskChatAiModel,startTask,M |
 | TSK-026 | ⚙ の「タスク」節（ブランチ名接頭辞・AI 編集可否。共通は非表示、と 5 つの頼み方・差し込み・既定復元） | tasks | T:tasks/prompts,routes.start,routes.branchSuggest,M |
@@ -558,9 +558,9 @@
 | TSK-034 | 完了から戻したタスクに「直し」のバッジ（一覧の行・1 件の画面。2 回目から回数。消さない） | tasks | T:taskStateModel,tasks/routes,M |
 | TSK-035 | 実装後レビュー確認の 1 件の画面に、いちばん新しい「レビュー N.md」を開く行 | tasks | T:fileTreeModel,tasks/names,M |
 | TSK-036 | AI が人の番へ移した作業の完了の通知に「タスク 0095 は実装後レビュー待ちです」（Mac だけ） | tasks | T:turnNotes,notifications/routes |
-| TSK-037 | ステップは回ごとに実行・レビューの 2 つのリスト（前の回はたたむ・進みはいまの回。レビューのリストは AI が聞かずに書く） | tasks | T:tasks/steps,routes.rounds,taskStepsModel,tasks/tools,M |
+| TSK-037 | ステップは実装 N・直し N のリスト（作った順・いまのリストだけ開く・進みはいまのリスト。ステップ作成へ入るとチェックのあるリストなら次を作り、実装中・修正中へ入ると確定して完了条件を補う。レビューの観点は回ごとに AI が聞かずに書く） | tasks | T:tasks/steps,routes.stepLists,stepListModel,taskStepsModel,tasks/tools,backupSteps,migrations.v25,M |
 | TSK-038 | 実装中・実装後レビュー中・実装後レビュー修正中に進みバー（一覧行下端・詳細はステップ/指摘見出し下。数維持） | tasks | T:tasks/steps,M |
-| TSK-039 | 一覧の行を状態の小見出しへ落として移す（AI の番は薄く落とせない。実装待ち・完了・取消は確かめる。運ぶ間は空の状態・たたんだ見出しへも） | tasks | T:stateDropModel,taskStateModel,M |
+| TSK-039 | 一覧の行を状態の小見出しへ落として移す（AI の番は薄く落とせない。完了・取消は確かめる。運ぶ間は空の状態・たたんだ見出しへも） | tasks | T:stateDropModel,taskStateModel,M |
 | TSK-040 | 1 件の画面の「＋」・一覧の行の右クリックの「新しいチャット」（入力欄が空のタブ。送ると最初の作業の前に直につなぐ・状態は移さない） | tasks | T:routes.start,newChatDrafts,M |
 | TSK-041 | AI に頼んで作ったタスク（create_task。候補からも）にそのチャットをつなぐ（ほかのタスクにつながっていれば、つなぎ替えの確かめのカード） | tasks | T:tools.proposals,tasks/tools |
 | TSK-042 | 新しいワークツリーの接頭辞 8 候補＋なし（二重接頭辞防止）・AI編集可否・左 1 プッシュ実効値表示と［AI に考えてもらう］［∨］詳細（モデル一覧 4 AI でモデル・推論の深さ・指示、Cursor は既定、プロジェクト既定保存、待機競合破棄） | tasks | T:routes.start,routes.branchSuggest,branches,branchSuggestModel,taskStartModel,M |

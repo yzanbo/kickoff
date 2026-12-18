@@ -77,11 +77,10 @@ test("タスク候補に入れた候補をタスク化する: 次の番号のフ
   assert.equal((await create({ name: "  " })).status, 400);
 });
 
-test("ステップを書いて実装待ちにし、実装・実装後レビュー・確認を通って完了へ進める。どの状態へも移せ、取消の理由は省け、仕様作成へ戻しても確定・ステップ・チェックは消さない", async () => {
+test("ステップを書いて実装待ちにし、実装・実装後レビュー・確認を通って完了へ進める。どの状態へも移せ、取消の理由は省け、仕様作成へ戻してもリストの確定・ステップ・チェックは消さない", async () => {
   const { api, projectId, create, patch, detail, board, readBackup } = setupTasks();
   await create({ name: "流れ" });
   const step = (text: string, after?: number | null) => api("POST /api/projects/:projectId/tasks/:number/steps", { params: { projectId, number: 1 }, body: { text, after } });
-  assert.equal((await api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number: 1 } })).status, 400);
   const a = (await step("a")).body.steps[0].id;
   await step("b");
   const withC = (await step("c", a)).body;
@@ -96,10 +95,25 @@ test("ステップを書いて実装待ちにし、実装・実装後レビュ�
     ["b", "a", "c"],
   );
 
-  const confirmed = (await api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number: 1 } })).body;
-  assert.equal(confirmed.task.state, "impl_waiting");
-  assert.notEqual(confirmed.task.steps_confirmed_at, null);
-  assert.equal((await patch(1, { state: "implementing", via: "start" })).body.task.state, "implementing");
+  // 仕様作成で書いたステップは確定前の「実装 1」に入り、実装待ちにしても確定しない
+  const waiting = (await patch(1, { state: "impl_waiting", via: "menu" })).body;
+  assert.deepEqual(
+    waiting.step_lists.map((l: { kind: string; number: number; confirmed_at: string | null }) => [l.kind, l.number, l.confirmed_at]),
+    [["impl", 1, null]],
+  );
+  // 実装中に入ると確定し、完了条件の行がなければいちばん下の行に付ける
+  const started = (await patch(1, { state: "implementing", via: "start" })).body;
+  assert.equal(started.task.state, "implementing");
+  const confirmedAt = started.step_lists[0].confirmed_at;
+  assert.notEqual(confirmedAt, null);
+  assert.deepEqual(
+    started.steps.map((s: { text: string; is_goal: boolean }) => [s.text, s.is_goal]),
+    [
+      ["b", false],
+      ["a", false],
+      ["c", true],
+    ],
+  );
 
   const checked = (await api("PATCH /api/projects/:projectId/tasks/:number/steps/:stepId", { params: { projectId, number: 1, stepId: ids[0] }, body: { checked: true } })).body;
   const first = checked.steps.find((s: { id: number }) => s.id === ids[0]);
@@ -118,11 +132,15 @@ test("ステップを書いて実装待ちにし、実装・実装後レビュ�
   const reopened = (await patch(1, { state: "impl_review_checking", via: "drag" })).body.task;
   assert.deepEqual([reopened.state, reopened.fix_count], ["impl_review_checking", 1]);
   assert.equal((await board()).tasks[0].fix_count, 1);
-  // 仕様作成へ戻しても、確定・ステップ・チェックは消さない（新しい回も作らない。すぐ戻せば元どおり）
+  // 仕様作成へ戻しても、確定・ステップ・チェックは消さない（新しいリストも回も作らない。すぐ戻せば元どおり）
   const back = (await patch(1, { state: "spec_writing", via: "menu" })).body;
-  assert.deepEqual([back.task.steps_confirmed_at, back.task.round, back.task.steps_checked, back.steps.length], [confirmed.task.steps_confirmed_at, 1, 1, 3]);
-  await step("直す");
-  assert.equal((await api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number: 1 } })).body.task.state, "impl_waiting");
+  assert.deepEqual([back.step_lists.map((l: { confirmed_at: string | null }) => l.confirmed_at), back.task.round, back.task.steps_checked, back.steps.length], [[confirmedAt], 1, 1, 3]);
+  // 位置を指定せずに足す行は、完了条件の行の上に入る
+  assert.deepEqual(
+    (await step("直す")).body.steps.map((s: { text: string }) => s.text),
+    ["b", "a", "直す", "c"],
+  );
+  assert.equal((await patch(1, { state: "impl_waiting", via: "menu" })).body.task.state, "impl_waiting");
   // 取消の理由は省ける。書けば残し、戻しても消さない（次に取消にするときの下書き）
   const noReason = (await patch(1, { state: "cancelled", via: "menu" })).body;
   assert.deepEqual([noReason.task.state, noReason.task.cancel_reason], ["cancelled", null]);
@@ -132,7 +150,7 @@ test("ステップを書いて実装待ちにし、実装・実装後レビュ�
   assert.equal(cancelled.task.cancel_reason, "要らなくなった");
   const restored = (await patch(1, { state: "spec_writing", via: "menu" })).body;
   assert.equal(restored.task.state, "spec_writing");
-  assert.notEqual(restored.task.steps_confirmed_at, null);
+  assert.equal(restored.step_lists[0].confirmed_at, confirmedAt);
   assert.equal(restored.task.round, 1);
   assert.equal(restored.task.cancel_reason, "要らなくなった");
 
@@ -154,13 +172,18 @@ test("ステップを書いて実装待ちにし、実装・実装後レビュ�
   ]);
   const backup = readBackup("0001_流れ");
   assert.equal(backup.history.length, 13);
+  // 控えにはリストと、ステップの入っているリスト（step_lists の何番目か）と完了条件を書く
   assert.deepEqual(
-    backup.steps.map((s: { text: string; round: number; checked_by: string | null }) => [s.round, s.text, s.checked_by]),
+    backup.step_lists.map((l: { kind: string; number: number; confirmed_at: string | null }) => [l.kind, l.number, l.confirmed_at]),
+    [["impl", 1, confirmedAt]],
+  );
+  assert.deepEqual(
+    backup.steps.map((s: { text: string; round: number; list: number | null; goal: boolean; checked_by: string | null }) => [s.round, s.list, s.text, s.goal, s.checked_by]),
     [
-      [1, "b", null],
-      [1, "a", "user"],
-      [1, "c", null],
-      [1, "直す", null],
+      [1, 0, "b", false, null],
+      [1, 0, "a", false, "user"],
+      [1, 0, "直す", false, null],
+      [1, 0, "c", true, null],
     ],
   );
 });

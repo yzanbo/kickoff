@@ -3,9 +3,9 @@
 import { TASK_STATE_LABELS, taskNumberLabel, taskTitle, type TaskLink } from "@shared/chat/chatTask";
 import { standingContextGone, standingContextHead } from "@shared/chat/prompts";
 import type { TaskGitHubLink, TaskGitHubLinkState } from "@shared/tasks/githubLinks";
-import { stepProgress, stepsConfirmed } from "@shared/tasks/flow";
+import { stepProgress } from "@shared/tasks/flow";
 import type { TaskReview, TaskReviewFinding } from "@shared/tasks/reviews";
-import { roundSummary, stepRounds } from "@shared/tasks/steps";
+import { currentStepList, reviewStepsIn, stepListSummary, stepListTitle, stepsOfList, type TaskStepList } from "@shared/tasks/steps";
 import { proposalMark } from "@shared/tasks/tools";
 import { CANDIDATE_STATE_LABELS, PROPOSAL_KIND_LABELS, type CandidateItem, type TaskProposal, type TaskStep, type TaskSummary } from "@shared/tasks/types";
 import { githubLinkLines, type GitHubLineOptions } from "./aiGitHubText";
@@ -17,7 +17,9 @@ export interface AiTaskView {
   summary: TaskSummary;
   /** フォルダの絶対パス（見つからなければ null） */
   folder: string | null;
-  /** ステップ（前の回も。文は回ごとにまとめ、いまの回を詳しく・前の回は数だけにする） */
+  /** ステップのリスト（作った順。文はいまのリストを詳しく・前のリストは数だけにする） */
+  stepLists: TaskStepList[];
+  /** ステップ（全部のリストの行と、全部の回のレビューの観点） */
   steps: TaskStep[];
   /** レビューの回（省略時は空） */
   reviews?: TaskReview[];
@@ -68,7 +70,7 @@ const LINK_TEXTS: Record<TaskLink, string> = {
 };
 
 /**
- * 一覧の 1 行（「- 0063 名前［実装中・2 回目・ステップ 3/12・押されていない確かめ 1］」。進みはいまの回で、実装後レビュー中はレビューのリスト。
+ * 一覧の 1 行（「- 0063 名前［実装中・2 回目・ステップ 3/12・押されていない確かめ 1］」。進みはいまのリストで、実装後レビュー中はいまの回のレビューの観点。
  * 完了から戻したタスクは回数、取消は理由も）
  */
 export function taskListLine(t: TaskSummary): string {
@@ -130,33 +132,40 @@ function resultLines(results: AiProposalResults, projectOf: ProposalProjectOf): 
   return [results.recent ? "- 最近の確かめの結果（前に伝えたものを含むことがあります）:" : "- 前に送ったあとの確かめの結果:", ...results.list.map((p) => resultLine(p, projectOf))];
 }
 
-/** ステップの行（「  - [x] ID 12: 文（AI がチェック）」） */
+/** ステップの行（「  - [x] ID 12: 文（AI がチェック）（完了条件）」） */
 function stepLine(step: TaskStep): string {
   const by = step.checked_by === null ? "" : step.checked_by === "ai" ? "（AI がチェック）" : "（人がチェック）";
-  return `  - [${step.checked_at === null ? " " : "x"}] ID ${step.id}: ${oneLine(step.text)}${by}`;
+  return `  - [${step.checked_at === null ? " " : "x"}] ID ${step.id}: ${oneLine(step.text)}${by}${step.is_goal ? "（完了条件）" : ""}`;
 }
 
-/** いまの回のステップの行（実行のリストと、あるか・レビューの番ならレビューのリスト。前の回は要約） */
+/** いまのリストの行（なければ、足すと「実装 1」ができること。完了条件の印の付いた行がなければ、付けるよう添える） */
+function currentListLines(list: TaskStepList | null, steps: readonly TaskStep[]): string[] {
+  if (list === null) return ["- ステップのリスト: まだありません（edit_task の add_step で足すと「実装 1」ができます）"];
+  const title = stepListTitle(list);
+  if (steps.length === 0) return [`- いまのリスト「${title}」: まだステップがありません`];
+  const goal = steps.some((s) => s.is_goal) ? "" : "。完了条件の行がまだありません（add_step の goal: true か set_goal で付ける）";
+  return [`- いまのリスト「${title}」（[x] はチェック済み${goal}）:`, ...steps.map(stepLine)];
+}
+
+/** ステップの行（いまのリストとそのステップ・前のリストの要約と、あるか・レビューの番なら、いまの回のレビューの観点） */
 function stepLines(v: AiTaskView): string[] {
   const t = v.summary;
-  const rounds = stepRounds(v.steps, t.round);
-  const current = rounds.at(-1)!;
+  const current = currentStepList(v.stepLists);
+  const lines = currentListLines(current, current === null ? [] : stepsOfList(v.steps, current.id));
+  // 前のリストは数だけ（読むのはいまのリスト。前のリストのチェックのないステップも直せる）
+  const past = v.stepLists.filter((l) => l.id !== current?.id);
+  if (past.length > 0) lines.push(`- 前のリスト: ${past.map((l) => stepListSummary(l, stepsOfList(v.steps, l.id))).join("・")}`);
   const head = t.round > 1 ? `${t.round} 回目の` : "";
-  const lines =
-    current.run.length === 0
-      ? [`- ${head}実行のリスト: まだありません`]
-      : [`- ${head}実行のリスト（[x] はチェック済み。最後の行が完了条件）:`, ...current.run.map(stepLine)];
-  if (current.review.length > 0) lines.push(`- ${head}レビューのリスト（レビューで見る観点）:`, ...current.review.map(stepLine));
-  else if (t.state === "impl_reviewing") lines.push(`- ${head}レビューのリスト: まだありません（edit_task の write_review_steps で見る観点を書く）`);
-  // 前の回は数だけ（見つけたことはレビューのファイルに残る）
-  if (rounds.length > 1) lines.push(`- 前の回（変えられない）: ${rounds.slice(0, -1).map((r) => `${r.round} 回目（${roundSummary(r)}）`).join("・")}`);
+  const review = reviewStepsIn(v.steps, t.round);
+  if (review.length > 0) lines.push(`- ${head}レビューの観点（[x] は見たもの）:`, ...review.map(stepLine));
+  else if (t.state === "impl_reviewing") lines.push(`- ${head}レビューの観点: まだありません（edit_task の write_review_steps で見る観点を書く）`);
   return lines;
 }
 
 /** タスクの中身の行（文脈と read_task で同じ。確かめは呼ぶ側が足す。GitHub の聞けない理由は read_task だけ） */
 export function taskBodyLines(v: AiTaskView, github: GitHubLineOptions = { reasons: false }): string[] {
   const t = v.summary;
-  const lines = [`- 状態: ${TASK_STATE_LABELS[t.state]}（実行のリストは${stepsConfirmed(t) ? "確定済み" : "確定前"}）`];
+  const lines = [`- 状態: ${TASK_STATE_LABELS[t.state]}`];
   if (t.cancel_reason) lines.push(`- ${t.state === "cancelled" ? "取消の理由" : "前に取消にしたときの理由"}: ${oneLine(t.cancel_reason)}`);
   lines.push(v.folder === null ? "- フォルダ: 見つかりません（名前を変えた・動かした・ゴミ箱に入れたなど。利用者に確かめてください）" : `- フォルダ（資料の置き場。中の資料は要るときに読む）: \`${v.folder}\``);
   lines.push(...stepLines(v));

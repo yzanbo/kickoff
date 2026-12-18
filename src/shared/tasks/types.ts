@@ -8,7 +8,7 @@ import type { EffortLevel, ProviderId } from "@shared/settings/types";
 import type { TaskBranchPrefixChoice } from "./branches";
 import type { TaskGitHubLink, TaskGitHubLinkKind } from "./githubLinks";
 import type { FindingStatus, ReviewWorkplace, TaskReview, TaskReviewFinding } from "./reviews";
-import type { StepKind } from "./steps";
+import type { StepKind, TaskStepList } from "./steps";
 import type { ImplWorkplaceResolution, TaskWorkplace } from "./workplace";
 
 export type { TaskState } from "@shared/chat/chatTask";
@@ -16,14 +16,18 @@ export type { TaskState } from "@shared/chat/chatTask";
 /** 変えたのは人か AI か（記録・チェック・確かめ。ノートの操作の知らせと同じ値なので土台に置く） */
 export { ACTORS, ACTOR_LABELS, type Actor } from "@shared/foundation/actors";
 
-/** ステップ（やる順の区切り。回ごとに実行・レビューの 2 つのリスト。実行のリストは最後の行が完了条件） */
+/** ステップ（やる順の区切り。実装 N・直し N のリストの行と、回ごとのレビューの観点。完了条件は行に付けた印で決まる） */
 export interface TaskStep {
   id: number;
   text: string;
-  /** 何回目か（1 から。足したステップは、タスクのいまの回に入る） */
+  /** 何回目か（1 から。足したステップは、タスクのいまの回に入る。レビューの観点はこれでまとまる） */
   round: number;
-  /** 実行のリストかレビューのリストか */
+  /** リストの行かレビューの観点か */
   kind: StepKind;
+  /** 入っているリスト（TaskStepList の ID。レビューの観点は null） */
+  list_id: number | null;
+  /** 完了条件の印（1 つのリストに 1 つ。レビューの観点には付かない） */
+  is_goal: boolean;
   /** チェックした時刻（null = まだ） */
   checked_at: string | null;
   /** チェックしたのは人か AI か（まだなら null） */
@@ -68,11 +72,9 @@ export interface TaskSummary {
   state_changed_at: string;
   /** 取消の理由（取消でなくても、最後に書いた理由を残す。次に取消にするときの下書き。書かれていなければ null） */
   cancel_reason: string | null;
-  /** いまの実行のリストを確定した時刻（null = 確定前。人が仕様作成から実装待ちにするときに入り、状態を移しても消さない。仕様作成のあいだは効かない stepsConfirmed） */
-  steps_confirmed_at: string | null;
-  /** いまの回（1 から。状態を移しても増えない） */
+  /** いまの回（1 から。状態を移しても増えない。レビューの観点がまとまる） */
   round: number;
-  /** いまの回の、進みに数えるリスト（実装後レビュー中はレビューのリスト・ほかは実行のリスト。steps.ts の progressKindOf）の数 */
+  /** 進みに数えるもの（実装後レビュー中はいまの回のレビューの観点・ほかはいまのリスト。steps.ts の progressKindOf）の数 */
   steps_total: number;
   steps_checked: number;
   /** まだ押されていない確かめの数 */
@@ -252,6 +254,8 @@ export type TaskEventDetail =
   | { kind: "step_edited"; text: string }
   | { kind: "step_removed"; text: string }
   | { kind: "step_checked"; text: string; checked: boolean }
+  /** 完了条件の印を付けた（付け替えた。text は印を付けたステップの文） */
+  | { kind: "step_goal"; text: string }
   | { kind: "steps_reordered" }
   /** レビューのリストを丸ごと書き直した（count は書いたあとの数。AI がレビューを始める・やり直すとき） */
   | { kind: "review_steps_written"; count: number }
@@ -284,6 +288,8 @@ export interface TaskEvent {
 /** 1 件の画面（GET /api/projects/:projectId/tasks/:number） */
 export interface TaskDetail {
   task: TaskSummary;
+  /** ステップのリスト（実装 N・直し N。作った順で、最後がいまのリスト） */
+  step_lists: TaskStepList[];
   steps: TaskStep[];
   /** レビューの回（古い順。画面では完了した各回を新しい順に表示する） */
   reviews: TaskReview[];
@@ -339,16 +345,24 @@ export interface TaskPatch {
   impl_workplace?: TaskWorkplace;
 }
 
-/** いまの回のステップを足す（kind のリストの after の後ろに。null なら先頭、省けば最後。kind を省けば実行のリスト） */
+/**
+ * ステップを足す。足すリストは after のステップのリスト（list_id も渡すなら同じリスト）、なければ list_id、どちらもなければいまのリスト（リストがなければ「実装 1」を作る）。
+ * 場所は after の後ろ（null ならリストの先頭）。省けば、そのリストの完了条件の行の上（印の行がなければいちばん下）。
+ * goal なら完了条件の行として、いちばん下に足す（前の行の印は外れる）。kind: review ならいまの回のレビューの観点に足す
+ */
 export interface NewStepBody {
   text: string;
   after?: number | null;
   kind?: StepKind;
+  list_id?: number;
+  goal?: boolean;
 }
 
+/** ステップを変える（goal はその行へ完了条件の印を付け替える。並びは変えない） */
 export interface StepPatch {
   text?: string;
   checked?: boolean;
+  goal?: true;
 }
 
 export interface NewRefBody {

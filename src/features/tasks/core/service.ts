@@ -20,6 +20,7 @@ import { createGitHubLinkStore } from "./db/githubLinks";
 import { createLinkStore } from "./db/links";
 import { createTaskRecords, type StoredProposal } from "./db/records";
 import { createReviewStore } from "./db/reviews";
+import { createStepStore } from "./db/steps";
 import { createTaskStore, type TaskRow } from "./db/tasks";
 import { readTaskBackup, taskBackupOf, writeCandidateBackup, writeTaskBackup, type TaskBackup } from "./backup";
 import { candidateExists, largestNumber, resolveFolders, scanTaskRoot, type FolderResolution, type TaskRootScan } from "./folders";
@@ -84,6 +85,7 @@ export const publicProposal = ({ task_id: _taskId, ...p }: StoredProposal): Task
 export function createTaskService(deps: TaskServiceDeps) {
   const { db, clock, log } = deps;
   const tasks = createTaskStore(db, clock);
+  const steps = createStepStore(db, clock);
   const records = createTaskRecords(db, clock);
   const reviews = createReviewStore(db, clock);
   const githubLinks = createGitHubLinkStore(db, clock);
@@ -118,7 +120,7 @@ export function createTaskService(deps: TaskServiceDeps) {
       if (t) {
         await writeTaskBackup(
           folderPathOf(project, t.folder),
-          taskBackupOf(t, tasks.steps.list(t.id), tasks.refs.list(t.id), records.events.stateChanges(t.id), reviews.listReviews(t.id), reviews.listFindings(t.id), githubLinks.list(t.id)),
+          taskBackupOf(t, steps.lists.list(t.id), steps.list(t.id), tasks.refs.list(t.id), records.events.stateChanges(t.id), reviews.listReviews(t.id), reviews.listFindings(t.id), githubLinks.list(t.id)),
         );
       }
     });
@@ -192,14 +194,14 @@ export function createTaskService(deps: TaskServiceDeps) {
     }
     return {
       row,
-      summary: summarizeTask(row, found, tasks.stepCountOf(row.id), records.proposals.pending({ taskId: row.id }).length, records.events.fixCountOf(row.id), reviews.completedCountOf(row.id), reviews.findingSummaryOf(row.id)),
+      summary: summarizeTask(row, found, steps.countOf(row.id), records.proposals.pending({ taskId: row.id }).length, records.events.fixCountOf(row.id), reviews.completedCountOf(row.id), reviews.findingSummaryOf(row.id)),
     };
   };
 
   /** 一覧のうち取り込み待ちの中身を除いたものと、そのとき置き場を読んだ結果（AI の一覧は、取り込み待ちの数と探すのにタスク候補だけを使う） */
   const overview = async (project: Project): Promise<{ board: Omit<TaskBoard, "pending">; sync: TaskSync }> => {
     const found = await sync(project);
-    const [counts, fixes, reviewCounts, findingCounts] = [tasks.stepCounts(project.id), records.events.fixCounts(project.id), reviews.completedCounts(project.id), reviews.findingSummaries(project.id)];
+    const [counts, fixes, reviewCounts, findingCounts] = [steps.counts(project.id), records.events.fixCounts(project.id), reviews.completedCounts(project.id), reviews.findingSummaries(project.id)];
     const proposals = records.proposals.pending({ projectId: project.id });
     const byTask = countBy(proposals, (p) => p.task_id);
     const byCandidate = countBy(proposals, (p) => p.candidate_path);
@@ -221,6 +223,7 @@ export function createTaskService(deps: TaskServiceDeps) {
   return {
     db,
     tasks,
+    steps,
     records,
     reviews,
     githubLinks,
@@ -256,7 +259,8 @@ export function createTaskService(deps: TaskServiceDeps) {
       const bases = { notesDir: deps.notes.dirOf(project), project };
       return {
         task: summary,
-        steps: tasks.steps.list(row.id),
+        step_lists: steps.lists.list(row.id),
+        steps: steps.list(row.id),
         reviews: reviews.listReviews(row.id),
         findings: reviews.listFindings(row.id),
         github_links: githubLinks.list(row.id),

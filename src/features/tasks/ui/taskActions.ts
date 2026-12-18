@@ -10,7 +10,7 @@ import { confirmLeaveNote, confirmLeaveNotesUnder, trashNote } from "@/features/
 import { confirmRemoveWorktree } from "@/features/worktrees/ui";
 import { tasksApi } from "./api";
 import { forgetCandidateItem, forgetTask, putCandidateItem, putTaskDetail } from "./stores";
-import { closingChecksOf, closingChoicesOf, closingPicksOf, doneConfirmOf, NO_CLOSING_CHOICES, readyConfirmOf, type ClosingChoices, type StateAction } from "./taskStateModel";
+import { closingChecksOf, closingChoicesOf, closingPicksOf, doneConfirmOf, NO_CLOSING_CHOICES, type ClosingChoices, type StateAction } from "./taskStateModel";
 
 /** 失敗をお知らせで出す（呼ぶ側は null を受けて何もしない） */
 function report(title: string, e: unknown): null {
@@ -96,7 +96,7 @@ export async function trashCandidateItem(projectId: number, item: CandidateItem)
 }
 
 /**
- * 状態を移す（仕様作成から実装待ちは確かめてから確定の API、完了は確かめ、取消は理由を聞く（省ける）、ほかはそのまま移す。どれもやめたら移さない）。変えたあとの 1 件を返す。
+ * 状態を移す（完了は確かめ、取消は理由を聞く（省ける）、ほかはそのまま移す。どれもやめたら移さない）。変えたあとの 1 件を返す。
  * 状態のメニュー・一覧の行を状態の小見出しへ落としたとき・1 件の画面の知らせのボタンで同じ（via に移し方を書き、コアが青へ入れるかを決める）。
  * 確かめのボタンの文は AI の確かめのカードと同じ（PROPOSAL_KIND_LABELS）。
  * 完了・取消のダイアログには「つないだチャットもアーカイブする」と、残っているワークツリーごとの「続けて消す」を添える（どれもはじめは外れている）
@@ -104,7 +104,6 @@ export async function trashCandidateItem(projectId: number, item: CandidateItem)
 export async function moveTaskState(projectId: number, task: TaskSummary, action: StateAction, via: TaskMoveVia): Promise<TaskDetail | null> {
   const params = { projectId, number: task.number };
   if (action.disabled !== null) return null;
-  if (action.kind === "confirm" && !(await confirm({ ...readyConfirmOf(task), confirmLabel: PROPOSAL_KIND_LABELS.confirm_steps }))) return null;
   const closing = action.kind === "done" || action.kind === "cancel";
   const choices = closing ? await loadClosingChoices(projectId, task.number) : NO_CLOSING_CHOICES;
   const checks = closingChecksOf(choices, worktreeLabel, action.kind === "done");
@@ -125,10 +124,7 @@ export async function moveTaskState(projectId: number, task: TaskSummary, action
   const picks = closingPicksOf(choices, checked);
   let detail: TaskDetail;
   try {
-    detail =
-      action.kind === "confirm"
-        ? await tasksApi("POST /api/projects/:projectId/tasks/:number/confirm", { params })
-        : await tasksApi("PATCH /api/projects/:projectId/tasks/:number", { params, body: { state: action.to, via, cancel_reason, ...(picks.archive ? { archive_chats: true } : {}) } });
+    detail = await tasksApi("PATCH /api/projects/:projectId/tasks/:number", { params, body: { state: action.to, via, cancel_reason, ...(picks.archive ? { archive_chats: true } : {}) } });
     putTaskDetail(projectId, detail);
   } catch (e) {
     return report("状態を変えられませんでした", e);

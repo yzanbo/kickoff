@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import {
   findingRowFoldKey,
-  implRoundFoldKey,
   reviewRoundFoldKey,
   reviewSpecialFoldKey,
   stepListFoldKey,
@@ -16,10 +15,10 @@ test("タスク詳細の開閉キーはプロジェクト・タスク・欄・�
     taskSectionFoldKey(1, 10, "reviews"),
     taskSectionFoldKey(1, 10, "github"),
     taskSectionFoldKey(2, 10, "steps"),
-    implRoundFoldKey(1, 10, 1),
-    implRoundFoldKey(1, 10, 2),
-    stepListFoldKey(1, 10, 1, "run"),
-    stepListFoldKey(1, 10, 1, "review"),
+    stepListFoldKey(1, 10, "list-1"),
+    stepListFoldKey(1, 10, "list-2"),
+    stepListFoldKey(1, 10, "review-1"),
+    stepListFoldKey(1, 10, "new"),
     stepRowFoldKey(1, 10, 101),
     stepRowFoldKey(1, 10, 102),
     reviewRoundFoldKey(1, 10, 1),

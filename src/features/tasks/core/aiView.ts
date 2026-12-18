@@ -110,7 +110,8 @@ export function createTaskAiViews(d: TaskAiViewDeps) {
       return {
         summary,
         folder: summary.folder_missing || isHidden(folder, dirs) ? null : folder,
-        steps: s.tasks.steps.list(current.id),
+        stepLists: s.steps.lists.list(current.id),
+        steps: s.steps.list(current.id),
         reviews: s.reviews.listReviews(current.id),
         findings: s.reviews.listFindings(current.id),
         githubLinks,

@@ -38,8 +38,14 @@ export const taskPatchSchema = z.object({
 export const newFindingSchema = z.object({ title: z.string().min(1).max(TASK_NAME_MAX), body: text.optional(), evidence: z.string().max(TASK_REF_TARGET_MAX).nullable().optional() });
 export const findingPatchSchema = z.object({ status: z.enum(FINDING_STATUSES), note: text.nullable().optional() });
 export const newGitHubLinkSchema = z.object({ url: z.string().max(TASK_REF_TARGET_MAX) });
-export const newStepSchema = z.object({ text, after: z.number().int().positive().nullable().optional(), kind: z.enum(STEP_KINDS).optional() });
-export const stepPatchSchema = z.object({ text: text.optional(), checked: z.boolean().optional() });
+export const newStepSchema = z.object({
+  text,
+  after: z.number().int().positive().nullable().optional(),
+  kind: z.enum(STEP_KINDS).optional(),
+  list_id: z.number().int().positive().optional(),
+  goal: z.boolean().optional(),
+});
+export const stepPatchSchema = z.object({ text: text.optional(), checked: z.boolean().optional(), goal: z.literal(true).optional() });
 export const newRefSchema = z.object({ kind: z.enum(TASK_REF_KINDS), target: z.string().min(1).max(TASK_REF_TARGET_MAX), memo: text.nullable().optional() });
 export const refPatchSchema = z.object({ memo: text.nullable() });
 export const newCandidateSchema = z.object({ title: name, heading: repoPath.nullable().optional(), content: z.string().max(1_000_000).optional() });

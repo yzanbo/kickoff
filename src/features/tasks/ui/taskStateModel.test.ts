@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { makeChat } from "@shared/chat/testing";
 import { makeWorktree } from "@shared/foundation/testing/data";
 import { makeTaskSummary } from "@shared/tasks/testing";
-import { allStepsChecked, closingChecksOf, fixBadgeLabel, closingChoicesOf, closingPicksOf, doneConfirmOf, firstLine, readyConfirmOf, remainingWorktrees, stateActionsOf } from "./taskStateModel";
+import { allStepsChecked, closingChecksOf, fixBadgeLabel, closingChoicesOf, closingPicksOf, doneConfirmOf, firstLine, remainingWorktrees, stateActionsOf } from "./taskStateModel";
 
 const actions = (patch: Parameters<typeof makeTaskSummary>[1]) => stateActionsOf(makeTaskSummary(1, patch)).map((a) => [a.kind, a.to, a.label, a.disabled]);
 const AI = "AI に頼むと入ります";
@@ -26,18 +26,17 @@ test("状態を移す操作: いまの状態のほかのすべてを、進める
     ["move", "spec_writing", "仕様作成に戻す", null],
     ["cancel", "cancelled", "取消にする…", null],
   ]);
-  // 仕様作成から実装待ちへは、ステップを確定する
-  const fromSpec = actions({ state: "spec_writing", steps_total: 2 });
+  // 仕様作成から実装待ちへも、ステップの有無によらず、そのまま移す（確定は実装中に入ったときにコアがする）
+  const fromSpec = actions({ state: "spec_writing", steps_total: 0 });
   assert.deepEqual(fromSpec.slice(0, 6), [
     ["move", "spec_reviewing", "仕様レビュー中にする", AI],
     ["move", "spec_review_checking", "仕様レビュー確認にする", null],
     ["move", "spec_review_fixing", "仕様レビュー修正中にする", AI],
     ["move", "spec_review_fixed", "仕様レビュー修正済みにする", null],
-    ["confirm", "impl_waiting", "実装待ちにする", null],
+    ["move", "impl_waiting", "実装待ちにする", null],
     ["move", "impl_step_writing", "実装ステップ作成にする", AI],
   ]);
   assert.equal(fromSpec.length, 15);
-  // ほかの状態から実装待ちへは、そのまま移す
   assert.deepEqual(actions({ state: "spec_review_fixed" }).find((a) => a[1] === "impl_waiting"), ["move", "impl_waiting", "実装待ちにする", null]);
   // 完了は未対応の指摘が残っていても、再レビューの前でも押せる。完了・取消からはどこへでも戻せる
   assert.deepEqual(actions({ state: "impl_review_fixed", open_findings_count: 2 }).find((a) => a[1] === "done"), ["done", "done", "完了にする…", null]);
@@ -49,12 +48,6 @@ test("状態を移す操作: いまの状態のほかのすべてを、進める
   assert.deepEqual(fromCancelled.at(-1), ["move", "spec_writing", "仕様作成に戻す", null]);
   assert.equal(fromCancelled.length, 15);
   assert.ok(fromCancelled.every((a) => a[0] !== "cancel"));
-});
-
-test("状態を移す操作: ステップがなければ「実装待ちにする」は押せず、理由を添える", () => {
-  const confirm = stateActionsOf(makeTaskSummary(1, { state: "spec_writing", steps_total: 0 })).find((a) => a.kind === "confirm");
-  assert.equal(confirm?.to, "impl_waiting");
-  assert.equal(confirm?.disabled, "実行のステップを 1 つ以上書くと実装待ちにできます");
 });
 
 test("完了にする確かめ: チェックのないステップが残っていれば数を添える", () => {
@@ -106,11 +99,4 @@ test("完了・取消のダイアログのチェック: チャットがあれば
   assert.equal(closingChecksOf(onlyWorktrees, (w) => w.path, false)[0]?.help(), "取消にしたあと、ワークツリーを消すダイアログを出します");
   assert.deepEqual(closingPicksOf(onlyWorktrees, [true, false]), { archive: false, worktrees: [worktrees[0]] });
   assert.deepEqual(closingChecksOf({ openChats: 0, worktrees: [] }, (w) => w.path, true), []);
-});
-
-test("readyConfirmOf: 実装待ちにする確かめに、確定すること・ステップの数を書く", () => {
-  const { title, message } = readyConfirmOf(makeTaskSummary(95, { name: "流れ", steps_total: 3 }));
-  assert.equal(title, "ステップを確定して実装待ちにしますか？");
-  assert.match(message, /^実行のステップを確定して実装待ちにします/);
-  assert.match(message, /実行のステップは 3 個です。$/);
 });

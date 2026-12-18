@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeChatTask } from "@shared/chat/testing";
-import { makeTaskDetail, makeTaskProposal, makeTaskStep, makeTaskSummary } from "@shared/tasks/testing";
+import { makeTaskDetail, makeTaskProposal, makeTaskStep, makeTaskStepList, makeTaskSummary } from "@shared/tasks/testing";
 import type { ProposalPayload, TaskStep } from "@shared/tasks/types";
 import {
   acceptBlock,
   closesTask,
-  currentRunSteps,
+  currentListSteps,
   editStepLines,
   candidateHasPending,
   linkRowOf,
@@ -24,6 +24,9 @@ const step = (id: number, text: string): TaskStep => makeTaskStep(id, text);
 
 test("問い: 種類ごと。戻す先はいまの状態から、タスク候補は名前を入れる", () => {
   assert.equal(proposalQuestion(proposal({ kind: "done" }), makeTaskSummary(1, { state: "implementing" })), "完了にしますか？");
+  // 実装待ちにする確かめは移すだけ（ステップの確定は実装中に入ったとき）
+  assert.equal(proposalQuestion(proposal({ kind: "confirm_steps" }), makeTaskSummary(1)), "実装待ちにしますか？");
+  assert.equal(proposalQuestion(proposal({ kind: "edit_steps", remove: [1], replace: [] }), makeTaskSummary(1, { state: "implementing" })), "ステップを変えますか？");
   // 戻す確かめは取消から仕様作成へだけ（完了からは AI が聞かずに戻す）
   assert.equal(proposalQuestion(proposal({ kind: "restore" }), makeTaskSummary(1, { state: "done" })), "戻しますか？");
   assert.equal(proposalQuestion(proposal({ kind: "restore" }), makeTaskSummary(1, { state: "cancelled" })), "仕様作成に戻しますか？");
@@ -37,22 +40,22 @@ test("問い: 種類ごと。戻す先はいまの状態から、タスク候補
   assert.equal(proposalQuestion(proposal({ kind: "done" }), null, "kickoff"), "完了にしますか？");
 });
 
-test("確かめで見せるステップ: いまの回の実行のリストだけ（前の回・レビューのリストは入れない）", () => {
+test("確かめで見せるステップ: いまのリスト（いちばん新しく作ったもの）の行だけ（前のリスト・レビューの観点は入れない。リストがなければ空）", () => {
   const detail = makeTaskDetail(1, {
-    task: makeTaskSummary(1, { round: 2 }),
-    steps: [makeTaskStep(1, "前の回"), makeTaskStep(2, "実行", { round: 2 }), makeTaskStep(3, "観点", { round: 2, kind: "review" }), makeTaskStep(4, "完了条件", { round: 2 })],
+    step_lists: [makeTaskStepList(1), makeTaskStepList(2, { kind: "fix", number: 1 })],
+    steps: [makeTaskStep(1, "実装 1"), makeTaskStep(2, "直し", { list_id: 2 }), makeTaskStep(3, "観点", { kind: "review" }), makeTaskStep(4, "完了条件", { list_id: 2, is_goal: true })],
   });
-  assert.deepEqual(currentRunSteps(detail).map((s) => s.id), [2, 4]);
+  assert.deepEqual(currentListSteps(detail).map((s) => s.id), [2, 4]);
+  assert.deepEqual(currentListSteps(makeTaskDetail(1, { steps: [makeTaskStep(3, "観点", { kind: "review" })] })), []);
 });
 
-test("押せるか: 済んだ確かめ・空の取消の理由・ステップのない「実装待ちにする」は押せない（ステップの数が分からない間は押せる）", () => {
+test("押せるか: 済んだ確かめ・空の取消の理由は押せない（「実装待ちにする」はステップがなくても押せる）", () => {
   const cancel = proposal({ kind: "cancel", reason: "AI の下書き" });
   assert.equal(reasonDraftOf(cancel), "AI の下書き");
-  assert.equal(acceptBlock(cancel, { reason: "  \n ", steps: null }), "取消の理由を書いてください");
-  assert.equal(acceptBlock(cancel, { reason: "直した理由", steps: null }), null);
-  assert.equal(acceptBlock(proposal({ kind: "confirm_steps" }), { reason: "", steps: 0 }), "実行のステップを 1 つ以上書くと実装待ちにできます");
-  assert.equal(acceptBlock(proposal({ kind: "confirm_steps" }), { reason: "", steps: null }), null);
-  assert.equal(acceptBlock(proposal({ kind: "done" }, { status: "stale" }), { reason: "", steps: 3 }), "済んでいます");
+  assert.equal(acceptBlock(cancel, { reason: "  \n " }), "取消の理由を書いてください");
+  assert.equal(acceptBlock(cancel, { reason: "直した理由" }), null);
+  assert.equal(acceptBlock(proposal({ kind: "confirm_steps" }), { reason: "" }), null);
+  assert.equal(acceptBlock(proposal({ kind: "done" }, { status: "stale" }), { reason: "" }), "済んでいます");
   assert.equal(reasonDraftOf(proposal({ kind: "done" })), "");
   // 完了・取消にする確かめだけに、アーカイブとワークツリーを添える
   assert.deepEqual([closesTask(proposal({ kind: "done" })), closesTask(cancel), closesTask(proposal({ kind: "restore" }))], [true, true, false]);

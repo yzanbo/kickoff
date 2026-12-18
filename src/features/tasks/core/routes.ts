@@ -111,16 +111,10 @@ export function taskRoutes(d: {
       },
     },
     "DELETE /api/projects/:projectId/tasks/:number": { run: ({ projectId, number }) => structure.remove(projectId, number) },
-    "POST /api/projects/:projectId/tasks/:number/confirm": {
-      run: async ({ projectId, number }) => {
-        await edits.confirm(projectId, number, "user");
-        return s.detail(projectId, number);
-      },
-    },
     "POST /api/projects/:projectId/tasks/:number/steps": {
       body: newStepSchema,
       run: async ({ projectId, number, body }) => {
-        await edits.steps.add(projectId, number, body.text, body.after, "user", body.kind);
+        await edits.steps.add(projectId, number, body, "user");
         return s.detail(projectId, number);
       },
     },
@@ -136,6 +130,7 @@ export function taskRoutes(d: {
       run: async ({ projectId, number, stepId, body }) => {
         if (body.text !== undefined) await edits.steps.setText(projectId, number, stepId, body.text, "user");
         if (body.checked !== undefined) await edits.steps.check(projectId, number, stepId, body.checked, "user");
+        if (body.goal) await edits.steps.setGoal(projectId, number, stepId, "user");
         return s.detail(projectId, number);
       },
     },

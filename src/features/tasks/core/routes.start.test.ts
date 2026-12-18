@@ -24,7 +24,7 @@ function setupStart(features: readonly FeatureName[] = ["tasks"]) {
   /** ステップを 1 つ足して実装待ちにする */
   const confirm = async (number: number) => {
     await t.api("POST /api/projects/:projectId/tasks/:number/steps", { params: { projectId, number }, body: { text: "作る" } });
-    await t.api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number } });
+    await t.api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number }, body: { state: "impl_waiting", via: "menu" } });
   };
   const prompts = async () => (await t.api("GET /api/projects/:projectId/task-prompts", { params: { projectId } })).body;
   const newChat = (number: number, body: NewTaskChatBody | Record<string, unknown>, project = projectId) =>

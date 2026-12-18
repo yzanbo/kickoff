@@ -35,18 +35,19 @@ test("印から取り込む: 印を状態にし、フォルダと中の同じ名
   assert.deepEqual(result, { imported: [83, 43], failed: [] });
   assert.deepEqual(fs.readdirSync(path.join(root, "0083_移したもの")).filter((f) => !f.startsWith(".")).sort(), ["メモ.md", "移したもの.md"]);
   assert.equal(fs.existsSync(path.join(root, "0083_【仕様済】移したもの")), false);
-  const waiting = (await detail(83)).task;
-  assert.deepEqual([waiting.name, waiting.folder, waiting.state, waiting.steps_confirmed_at !== null], ["移したもの", "0083_移したもの", "impl_waiting", true]);
+  // 印からはステップのリストを作らない（ステップを書くと「実装 1」ができ、実装中に入ったときに確定する）
+  const waiting = await detail(83);
+  assert.deepEqual([waiting.task.name, waiting.task.folder, waiting.task.state, waiting.step_lists], ["移したもの", "0083_移したもの", "impl_waiting", []]);
   // 理由の書かれていない取消のまま取り込む（1 件の画面が「理由が書かれていません」と出す）
   const cancelled = (await detail(43)).task;
-  assert.deepEqual([cancelled.name, cancelled.state, cancelled.cancel_reason, cancelled.steps_confirmed_at], ["古い案", "cancelled", null, null]);
+  assert.deepEqual([cancelled.name, cancelled.state, cancelled.cancel_reason], ["古い案", "cancelled", null]);
   assert.deepEqual(await kinds(83), ["imported"]);
   assert.deepEqual((await detail(83)).events[0]?.detail, { kind: "imported", from_backup: false });
   assert.equal(JSON.parse(fs.readFileSync(path.join(root, "0083_移したもの", ".kickoff-task.json"), "utf8")).state, "impl_waiting");
   assert.deepEqual((await board()).pending, []);
 });
 
-test("控えから戻す: 状態・理由・ステップとチェック・参考資料・状態の記録を控えのとおりに戻す（印より控え。印は名前から外す）", async () => {
+test("控えから戻す: 状態・理由・ステップとチェック・参考資料・状態の記録を控えのとおりに戻す（印より控え。印は名前から外す。リストのない控えは「実装 1」にする）", async () => {
   const { importFolders, folder, detail, board } = setupImports();
   const backup = {
     kind: "kickoff-task",
@@ -69,18 +70,17 @@ test("控えから戻す: 状態・理由・ステップとチェック・参考
 
   assert.deepEqual(await importFolders("0006_【済】控えあり"), { imported: [6], failed: [] });
   const d = await detail(6);
-  assert.deepEqual([d.task.folder, d.task.state, d.task.state_changed_at, d.task.cancel_reason, d.task.steps_confirmed_at], [
-    "0006_控えあり",
-    "implementing",
-    "2026-11-02T00:00:00.000Z",
-    "前に書いた理由",
-    "2026-11-01T00:00:00.000Z",
-  ]);
+  assert.deepEqual([d.task.folder, d.task.state, d.task.state_changed_at, d.task.cancel_reason], ["0006_控えあり", "implementing", "2026-11-02T00:00:00.000Z", "前に書いた理由"]);
+  // リストを持つ前の控えは、確定の時刻をいまのリストの確定にし、いちばん下の行を完了条件にする
   assert.deepEqual(
-    d.steps.map((s) => [s.text, s.checked_at, s.checked_by]),
+    d.step_lists.map((l) => [l.kind, l.number, l.confirmed_at]),
+    [["impl", 1, "2026-11-01T00:00:00.000Z"]],
+  );
+  assert.deepEqual(
+    d.steps.map((s) => [s.text, s.checked_at, s.checked_by, s.list_id === d.step_lists.at(0)?.id, s.is_goal]),
     [
-      ["一つ目", "2026-11-03T00:00:00.000Z", "ai"],
-      ["二つ目", null, null],
+      ["一つ目", "2026-11-03T00:00:00.000Z", "ai", true, false],
+      ["二つ目", null, null, true, true],
     ],
   );
   assert.deepEqual(d.refs.map((r) => [r.kind, r.target, r.memo]), [["url", "https://example.com", "なぜ"]]);

@@ -1300,10 +1300,6 @@
     "device": "none"
   },
   {
-    "route": "POST /api/projects/:projectId/tasks/:number/confirm",
-    "device": "none"
-  },
-  {
     "route": "POST /api/projects/:projectId/tasks/:number/findings",
     "device": "none"
   },

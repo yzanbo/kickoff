@@ -5,7 +5,7 @@ import { Tag } from "@/foundation/ui/kit/Tag";
 import { TaskNumberChip } from "@/features/chat/ui";
 import { useTaskDetail } from "@/features/tasks/ui/stores";
 import { ClosingOptions, ProposalBody } from "./ProposalBody";
-import { acceptBlock, asksReason, closesTask, candidateTargetName, currentRunSteps, proposalQuestion, proposalResultText } from "./proposalModel";
+import { acceptBlock, asksReason, closesTask, candidateTargetName, proposalQuestion, proposalResultText } from "./proposalModel";
 import { useProposalCard } from "./useProposalCard";
 
 /** 見出しの印（AI が出し、人が押すもの。見るだけなのでバッジ） */
@@ -31,7 +31,7 @@ function PendingProposal({ proposal: p, showTarget, project }: { proposal: TaskP
   const detail = useTaskDetail(p.project_id, p.task_number).data ?? null;
   const s = useProposalCard(p);
   const question = proposalQuestion(p, detail?.task ?? null, project);
-  const block = acceptBlock(p, { reason: s.reason, steps: detail ? currentRunSteps(detail).length : null });
+  const block = acceptBlock(p, { reason: s.reason });
   return (
     <div className="task-proposal card" role="group" aria-label={`AI の確かめ: ${question}`}>
       <div className="task-proposal-head">

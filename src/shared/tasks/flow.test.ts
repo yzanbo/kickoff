@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { isAiTurnState, TASK_STATES, type TaskState } from "@shared/chat/chatTask";
-import { AI_TURN_ENTRY_NOTE, canAskReview, handMoveBlockReason, moveBlockReason, nextStateOf, proposalApplies, RESTORE_STATE, startMoveOf, stepProgress, stepsConfirmed } from "./flow";
+import { AI_TURN_ENTRY_NOTE, canAskReview, handMoveBlockReason, moveBlockReason, nextStateOf, proposalApplies, RESTORE_STATE, startMoveOf, stepProgress } from "./flow";
 import { TASK_MOVE_VIAS } from "./types";
 
 test("人がメニュー・ドラッグで入れないのは AI の番（青）の 7 つだけ。完了・取消を含め、ほかはどこへでも入れる", () => {
@@ -50,35 +50,24 @@ test("頼むと送る前に移す先は、実装待ち → 実装中と、実装
 });
 
 test("確かめは、いまの状態に合うときだけ押せる。戻す確かめは取消から仕様作成へ", () => {
-  const task = (state: TaskState, confirmed = false) => ({ task: { state, steps_confirmed_at: confirmed ? "2026-12-01T00:00:00.000Z" : null }, candidate: null });
+  const task = (state: TaskState) => ({ task: { state }, candidate: null });
   assert.equal(proposalApplies({ kind: "confirm_steps" }, task("spec_writing")), true);
-  assert.equal(proposalApplies({ kind: "confirm_steps" }, task("impl_waiting", true)), false);
+  assert.equal(proposalApplies({ kind: "confirm_steps" }, task("impl_waiting")), false);
   // 完了の確かめは前に出したものだけ（押せない。完了は AI も状態で移す）
-  assert.equal(proposalApplies({ kind: "done" }, task("impl_review_checking", true)), false);
-  assert.equal(proposalApplies({ kind: "cancel", reason: "要らない" }, task("impl_reviewing", true)), true);
-  assert.equal(proposalApplies({ kind: "cancel", reason: "要らない" }, task("done", true)), true);
+  assert.equal(proposalApplies({ kind: "done" }, task("impl_review_checking")), false);
+  assert.equal(proposalApplies({ kind: "cancel", reason: "要らない" }, task("impl_reviewing")), true);
+  assert.equal(proposalApplies({ kind: "cancel", reason: "要らない" }, task("done")), true);
   assert.equal(proposalApplies({ kind: "cancel", reason: "要らない" }, task("cancelled")), false);
   assert.equal(proposalApplies({ kind: "restore" }, task("cancelled")), true);
-  assert.equal(proposalApplies({ kind: "restore" }, task("implementing", true)), false);
-  assert.equal(proposalApplies({ kind: "restore" }, task("done", true)), false);
+  assert.equal(proposalApplies({ kind: "restore" }, task("implementing")), false);
+  assert.equal(proposalApplies({ kind: "restore" }, task("done")), false);
   assert.equal(RESTORE_STATE, "spec_writing");
-  assert.equal(proposalApplies({ kind: "edit_steps", remove: [1], replace: [] }, task("implementing", true)), true);
+  // 前に出したステップの書き換えは、出せた状態（実装待ち・実装中）のあいだだけ押せる
+  assert.equal(proposalApplies({ kind: "edit_steps", remove: [1], replace: [] }, task("implementing")), true);
   assert.equal(proposalApplies({ kind: "edit_steps", remove: [1], replace: [] }, task("spec_writing")), false);
   assert.equal(proposalApplies({ kind: "candidate_done" }, { task: null, candidate: { state: "open" } }), true);
   assert.equal(proposalApplies({ kind: "candidate_cancel", reason: "x" }, { task: null, candidate: { state: "done" } }), false);
   assert.equal(proposalApplies({ kind: "done" }, { task: null, candidate: null }), false);
-});
-
-test("実行のリストの確定は、仕様作成のあいだだけ効かない（記録は消さずに残し、ほかの状態へ移ればまた効く）", () => {
-  const at = "2026-12-01T00:00:00.000Z";
-  assert.deepEqual(
-    TASK_STATES.filter((state) => !stepsConfirmed({ state, steps_confirmed_at: at })),
-    ["spec_writing"],
-  );
-  assert.equal(
-    TASK_STATES.some((state) => stepsConfirmed({ state, steps_confirmed_at: null })),
-    false,
-  );
 });
 
 test("ステップの進みは「チェックした数/全部」。ステップがなければ出さない", () => {

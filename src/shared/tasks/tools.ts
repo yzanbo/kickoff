@@ -24,7 +24,7 @@ const CANDIDATE_EDIT_KIND_LABELS: Record<CandidateEditKind, string> = {
 const FOLDER_EDIT_KINDS: readonly unknown[] = ["add_folder", "rename_folder", "trash_folder"];
 
 /**
- * タスクの変え方（edit_task の kind。どれもいまの回のステップだけ。実行のリストの edit_step・remove_step は確定する前だけで、レビューのリストはいつでも。
+ * タスクの変え方（edit_task の kind。edit_step・remove_step はチェックのないステップだけ（どのリストのものでも）。set_goal は完了条件の印を付け替える。
  * write_review_steps はいまの回のレビューのリストを丸ごと書き直す。add_github・remove_github は GitHub の PR・Issue の紐づけ。
  * state は状態を移す（どの状態へも聞かずに移せる。flow.ts））
  */
@@ -32,6 +32,7 @@ export const TASK_EDIT_KINDS = [
   "add_step",
   "edit_step",
   "remove_step",
+  "set_goal",
   "write_review_steps",
   "add_finding",
   "update_finding",
@@ -48,6 +49,7 @@ const TASK_EDIT_KIND_LABELS: Record<TaskEditKind, string> = {
   add_step: "ステップを足す",
   edit_step: "ステップを直す",
   remove_step: "ステップを消す",
+  set_goal: "完了条件にする",
   write_review_steps: "レビューのリストを書き直す",
   add_finding: "レビュー指摘を登録する",
   update_finding: "レビュー指摘を更新する",

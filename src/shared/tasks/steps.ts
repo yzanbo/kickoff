@@ -1,19 +1,30 @@
-// ステップの回と 2 つのリスト（実行・レビュー）の決まり。進みの数え方をコア（一覧の数・実装待ちにできるか）・画面（ステップの欄）・AI の文で同じにする
+// ステップのリスト（実装 N・直し N）とレビューの観点の決まり。リストの名前・いまのリスト・進みの数え方を、
+// コア（一覧の数・AI の文）・画面（ステップの欄）で同じにする
 import type { TaskState } from "@shared/chat/chatTask";
 
-/** ステップの種類（run = 実行のリスト・review = レビューのリスト。レビューのリストはレビュー中に AI が見る観点を書く） */
+/** ステップの種類（run = 実装 N・直し N のリストの行・review = レビューの観点。観点はまだリストを持たず、回（round）ごとにまとまる） */
 export const STEP_KINDS = ["run", "review"] as const;
 export type StepKind = (typeof STEP_KINDS)[number];
-export const STEP_KIND_LABELS: Record<StepKind, string> = { run: "実行", review: "レビュー" };
 
-/** 回と種類を持つステップ（TaskStep と控えの行のどちらも渡せるよう、使う項目だけ） */
-interface RoundStep {
-  round: number;
-  kind: StepKind;
-  checked_at: string | null;
+/** ステップのリストの種類（impl = 実装 N・fix = 直し N。実装ステップ作成・実装後レビュー修正ステップ作成に入るたびに作る） */
+export const STEP_LIST_KINDS = ["impl", "fix"] as const;
+export type StepListKind = (typeof STEP_LIST_KINDS)[number];
+export const STEP_LIST_KIND_LABELS: Record<StepListKind, string> = { impl: "実装", fix: "直し" };
+
+/** ステップのリスト（作った順に並べ、いちばん新しく作ったものが、いまのリスト） */
+export interface TaskStepList {
+  id: number;
+  kind: StepListKind;
+  /** 種類ごとの番号（1 から） */
+  number: number;
+  /** 直しのリストの、直す指摘（修正対象の印が付いた未対応の指摘）の数。作った・使い回したときに数える（実装のリストは null） */
+  finding_count: number | null;
+  created_at: string;
+  /** 確定した時刻（null = 確定前。実装中・実装後レビュー修正中に入ったときに入る。そのリストで作業を始めた記録で、書き換えは止めない） */
+  confirmed_at: string | null;
 }
 
-/** 進みに数えるリスト（実装後レビュー中はレビューのリスト、ほかは実行のリスト。どちらもいまの回だけを数える） */
+/** 進みに数えるもの（実装後レビュー中はいまの回のレビューの観点、ほかはいまのリストの行） */
 export const progressKindOf = (state: TaskState): StepKind => (state === "impl_reviewing" ? "review" : "run");
 
 /**
@@ -25,39 +36,33 @@ export function progressRatioOf(state: TaskState, checked: number, total: number
   return total > 0 ? Math.min(1, Math.max(0, checked / total)) : null;
 }
 
-/** 完了条件の行か（実行のリストの最後の行。レビューのリストにはない）。index はリストの中の位置、count はリストの行の数 */
-export const isGoalStep = (kind: StepKind, index: number, count: number): boolean => kind === "run" && index === count - 1;
+/** リストの名前（「実装 2」「直し 1」） */
+export const stepListName = (list: Pick<TaskStepList, "kind" | "number">): string => `${STEP_LIST_KIND_LABELS[list.kind]} ${list.number}`;
 
-/** その回のそのリスト（並びは渡した順のまま） */
-export const stepsIn = <S extends RoundStep>(steps: readonly S[], round: number, kind: StepKind): S[] => steps.filter((s) => s.round === round && s.kind === kind);
+/** リストの名前と、直しのリストなら直す指摘の数（「直し 1（指摘 3 件）」） */
+export const stepListTitle = (list: Pick<TaskStepList, "kind" | "number" | "finding_count">): string =>
+  list.kind === "fix" && list.finding_count !== null ? `${stepListName(list)}（指摘 ${list.finding_count} 件）` : stepListName(list);
+
+/** いまのリスト（いちばん新しく作ったもの。実装でも直しでも。リストがなければ null） */
+export const currentStepList = <L extends Pick<TaskStepList, "id">>(lists: readonly L[]): L | null =>
+  lists.reduce<L | null>((latest, list) => (latest === null || list.id > latest.id ? list : latest), null);
+
+/** そのリストの行（並びは渡した順のまま） */
+export const stepsOfList = <S extends { list_id: number | null }>(steps: readonly S[], listId: number): S[] => steps.filter((s) => s.list_id === listId);
+
+/** その回のレビューの観点（リストを持たない review の行。並びは渡した順のまま） */
+export const reviewStepsIn = <S extends { round: number; kind: StepKind; list_id: number | null }>(steps: readonly S[], round: number): S[] =>
+  steps.filter((s) => s.kind === "review" && s.list_id === null && s.round === round);
 
 /** チェックした数と全部の数 */
-export const countSteps = (steps: readonly Pick<RoundStep, "checked_at">[]): { checked: number; total: number } => ({
+export const countSteps = (steps: readonly { checked_at: string | null }[]): { checked: number; total: number } => ({
   checked: steps.filter((s) => s.checked_at !== null).length,
   total: steps.length,
 });
 
-/** いまの回の、進みに数えるリストの数（一覧の 5/12・取り込み待ちの控えの進み） */
-export const progressCounts = (steps: readonly RoundStep[], round: number, state: TaskState): { checked: number; total: number } =>
-  countSteps(stepsIn(steps, round, progressKindOf(state)));
-
-/** 1 つの回の 2 つのリスト */
-export interface StepRound<S> {
-  round: number;
-  run: S[];
-  review: S[];
-}
-
-/** 回の 2 つのリストの数（「実行 5/5・レビュー 3/3」。ステップのないリストは省く。前の回をたたんで見せる見出し・AI の文） */
-export function roundSummary(r: StepRound<RoundStep>): string {
-  return STEP_KINDS.flatMap((kind) => {
-    const { checked, total } = countSteps(r[kind]);
-    return total > 0 ? [`${STEP_KIND_LABELS[kind]} ${checked}/${total}`] : [];
-  }).join("・");
-}
-
-/** 回ごとのステップ（古い回から。いまの回はステップがなくても入れ、前の回はステップのあるものだけ） */
-export function stepRounds<S extends RoundStep>(steps: readonly S[], current: number): StepRound<S>[] {
-  const rounds = new Set([...steps.map((s) => s.round).filter((r) => r < current), current]);
-  return [...rounds].sort((a, b) => a - b).map((round) => ({ round, run: stepsIn(steps, round, "run"), review: stepsIn(steps, round, "review") }));
+/** リストの要約（「実装 1（3/3）」「直し 1（指摘 2 件・1/2）」。前のリストをたたんで見せる AI の文） */
+export function stepListSummary(list: Pick<TaskStepList, "kind" | "number" | "finding_count">, steps: readonly { checked_at: string | null }[]): string {
+  const { checked, total } = countSteps(steps);
+  const findings = list.kind === "fix" && list.finding_count !== null ? `指摘 ${list.finding_count} 件・` : "";
+  return `${stepListName(list)}（${findings}${checked}/${total}）`;
 }

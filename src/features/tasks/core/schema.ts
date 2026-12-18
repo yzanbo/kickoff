@@ -304,3 +304,39 @@ WHERE kind = 'state';
 UPDATE tasks SET state = CASE WHEN state = 'review_waiting' AND needs_re_review = 1 THEN 'impl_review_fixed' ELSE ${legacyStateSql("state")} END;
 ALTER TABLE tasks DROP COLUMN needs_re_review;
 `;
+
+/**
+ * ステップをリスト（実装 N・直し N）に分け、完了条件を行の印にした（v25）。いまある実行のステップは、回の順に「実装 N」へ移す
+ * （ステップのない回は飛ばして番号を詰める）。いまの回のリストは、仕様作成なら確定前（下書き）、ほかは tasks.steps_confirmed_at の確定のまま。
+ * 前の回のリストは確定済みにする（確定は記録だけで書き換えを止めないので、時刻は、その回のいちばん早いチェック、なければタスクを作った時刻）。
+ * 完了条件はいままで最後の行だったので、いちばん下の行に印を付ける。レビューの観点（kind = 'review'）はリストを持たず、回のまま残す
+ */
+export const TASKS_SCHEMA_V25 = `
+CREATE TABLE task_step_lists (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  number INTEGER NOT NULL CHECK (number >= 1),
+  finding_count INTEGER CHECK (finding_count >= 0),
+  created_at TEXT NOT NULL DEFAULT (${NOW}),
+  confirmed_at TEXT,
+  UNIQUE (task_id, kind, number)
+) STRICT;
+ALTER TABLE task_steps ADD COLUMN list_id INTEGER REFERENCES task_step_lists(id) ON DELETE CASCADE;
+INSERT INTO task_step_lists (task_id, kind, number, created_at, confirmed_at)
+SELECT r.task_id, 'impl', ROW_NUMBER() OVER (PARTITION BY r.task_id ORDER BY r.round), t.created_at,
+  CASE WHEN r.round < t.round THEN COALESCE(r.first_checked_at, t.created_at) WHEN t.state = 'spec_writing' THEN NULL ELSE t.steps_confirmed_at END
+FROM (SELECT task_id, round, MIN(checked_at) AS first_checked_at FROM task_steps WHERE kind = 'run' GROUP BY task_id, round) r
+JOIN tasks t ON t.id = r.task_id
+ORDER BY r.task_id, r.round;
+UPDATE task_steps SET list_id = (
+  SELECT l.id FROM task_step_lists l WHERE l.task_id = task_steps.task_id AND l.kind = 'impl' AND l.number =
+    (SELECT COUNT(DISTINCT p.round) FROM task_steps p WHERE p.task_id = task_steps.task_id AND p.kind = 'run' AND p.round <= task_steps.round)
+) WHERE kind = 'run';
+ALTER TABLE task_steps ADD COLUMN is_goal INTEGER NOT NULL DEFAULT 0 CHECK (is_goal IN (0, 1)) CHECK (is_goal = 0 OR list_id IS NOT NULL);
+UPDATE task_steps SET is_goal = 1
+WHERE list_id IS NOT NULL AND id = (SELECT b.id FROM task_steps b WHERE b.list_id = task_steps.list_id ORDER BY b.position DESC, b.id DESC LIMIT 1);
+CREATE INDEX idx_task_steps_list ON task_steps(list_id);
+CREATE UNIQUE INDEX idx_task_steps_goal ON task_steps(list_id) WHERE is_goal = 1;
+ALTER TABLE tasks DROP COLUMN steps_confirmed_at;
+`;

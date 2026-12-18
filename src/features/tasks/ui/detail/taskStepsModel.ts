@@ -1,20 +1,89 @@
-// 1 件の画面のステップの欄の計算: いまの回の 2 つのリスト・たたんだ前の回・リストの見出し・各行のタイトルと詳細・並べ替え
+// 1 件の画面のステップの欄の計算: リスト（実装 N・直し N）を作った順に並べ、いまのリストを示す・回ごとのレビューの観点・見出しの進み・
+// 各行のタイトルと詳細・並べ替え
 import { stepProgress } from "@shared/tasks/flow";
-import { countSteps, roundSummary, stepRounds, type StepKind, type StepRound } from "@shared/tasks/steps";
+import { countSteps, currentStepList, progressKindOf, reviewStepsIn, stepListTitle, stepsOfList, type StepListKind, type TaskStepList } from "@shared/tasks/steps";
 import type { TaskDetail, TaskStep } from "@shared/tasks/types";
+import { listDraftTarget, type StepDraftTarget } from "./stepDrafts";
 
-/** ステップ欄のリスト名（画面の言葉: 実装ステップ・レビューの観点） */
-export const STEP_LIST_TITLES: Record<StepKind, string> = {
-  run: "実装ステップ",
-  review: "レビューの観点",
+/** 欄の 1 つのリスト（リストの行・レビューの観点のどちらも同じ形で描く） */
+export interface StepListView {
+  /** 開閉・ドラッグ・描き分けの鍵（リストは「list-ID」・レビューの観点は「review-回」・まだリストがなければ「new」） */
+  key: string;
+  /** 見出し（「実装 2　3/5」「直し 1（指摘 3 件）　1/2」。ステップがなければ数を付けない） */
+  head: string;
+  steps: TaskStep[];
+  /** いまのリスト（初めは開いて色で示す。ほかは閉じておく） */
+  current: boolean;
+  /** 初めて見るときに開くか */
+  defaultOpen: boolean;
+  /** 下の欄から足す先 */
+  target: StepDraftTarget;
+  /** 完了条件の印を付けられるリストか（レビューの観点には付かない） */
+  hasGoal: boolean;
+  /** 空のときの説明と、足す欄の文 */
+  texts: StepListTexts;
+}
+
+export interface StepListTexts {
+  empty: string;
+  add: string;
+  addLabel: string;
+}
+
+const GOAL_NOTE = "終えたと言える行を完了条件にします（行にマウスを載せると出る［完了条件にする］）。";
+
+/** リストの種類ごとの、空のときの説明と足す欄の文（完了条件は位置ではなく、行に付けたもので決まる） */
+const LIST_TEXTS: Record<StepListKind | "review", StepListTexts> = {
+  impl: { empty: `やる順に区切りを書きます。${GOAL_NOTE}`, add: "＋ 実装ステップを足す（Enter）", addLabel: "実装ステップを足す" },
+  fix: { empty: `直す指摘を、やる順の区切りにして書きます。${GOAL_NOTE}`, add: "＋ 直しのステップを足す（Enter）", addLabel: "直しのステップを足す" },
+  review: { empty: "実装後レビュー中に AI が、このタスクで見る観点を書きます。", add: "＋ レビューの観点を足す（Enter）", addLabel: "レビューの観点を足す" },
 };
 
 export interface StepsView {
-  current: StepRound<TaskStep>;
-  /** 前の回（古い順。たたんで見せる） */
-  past: { round: number; label: string; steps: StepRound<TaskStep> }[];
-  /** いまの回の見出し（回が 1 つなら null = 出さない） */
-  roundHead: string | null;
+  /** リスト（作った順）と、回ごとのレビューの観点（いまの回は空でも出す） */
+  lists: StepListView[];
+  /** 欄の見出しの進み（実装後レビュー中はいまの回のレビューの観点、ほかはいまのリスト） */
+  progress: { checked: number; total: number };
+}
+
+/** 見出し（名前と、ステップがあれば進みを全角の空白で続ける） */
+const headOf = (name: string, steps: readonly TaskStep[]): string => {
+  const { checked, total } = countSteps(steps);
+  const progress = stepProgress(checked, total);
+  return progress ? `${name}　${progress}` : name;
+};
+
+const listViewOf = (list: TaskStepList, steps: TaskStep[], current: boolean): StepListView => ({
+  key: `list-${list.id}`,
+  head: headOf(stepListTitle(list), steps),
+  steps,
+  current,
+  defaultOpen: current,
+  target: listDraftTarget(list.id),
+  hasGoal: true,
+  texts: LIST_TEXTS[list.kind],
+});
+
+/**
+ * 欄に出すリスト。リストは作った順で、いまのリスト（いちばん新しく作ったもの）だけを開く。まだリストがなければ、足すと「実装 1」ができる空のリストを出す。
+ * レビューの観点は回ごとに後ろへ並べ、いまの回は空でも出して開く（前の回は観点があるときだけ、閉じて出す）
+ */
+export function stepsViewOf(detail: Pick<TaskDetail, "task" | "step_lists" | "steps">): StepsView {
+  const { round, state } = detail.task;
+  const current = currentStepList(detail.step_lists);
+  const lists = detail.step_lists.map((l) => listViewOf(l, stepsOfList(detail.steps, l.id), l.id === current?.id));
+  if (current === null) {
+    lists.push({ key: "new", head: "実装 1", steps: [], current: true, defaultOpen: true, target: "current", hasGoal: true, texts: LIST_TEXTS.impl });
+  }
+  const rounds = [...new Set([...detail.steps.filter((s) => s.kind === "review" && s.list_id === null).map((s) => s.round), round])].sort((a, b) => a - b);
+  for (const r of rounds) {
+    const steps = reviewStepsIn(detail.steps, r);
+    if (r !== round && steps.length === 0) continue;
+    const name = round > 1 ? `レビューの観点（${r} 回目）` : "レビューの観点";
+    lists.push({ key: `review-${r}`, head: headOf(name, steps), steps, current: false, defaultOpen: r === round, target: "review", hasGoal: false, texts: LIST_TEXTS.review });
+  }
+  const counted = progressKindOf(state) === "review" ? reviewStepsIn(detail.steps, round) : current ? stepsOfList(detail.steps, current.id) : [];
+  return { lists, progress: countSteps(counted) };
 }
 
 /** ステップ 1 行の表示（1 行なら全文をタイトル、複数行なら先頭行をタイトル・残りを詳細。詳細かチェック記録があるとき開閉を出す） */
@@ -32,22 +101,6 @@ export function stepDisplayOf(step: Pick<TaskStep, "text" | "checked_at">): Step
   return { title, body: rest || null, hasDetails: rest !== "" || step.checked_at !== null };
 }
 
-/** 欄に出す回（いまの回を詳しく、前の回は「1 回目（実行 5/5・レビュー 3/3）」の見出しでたたむ） */
-export function stepsViewOf(detail: Pick<TaskDetail, "task" | "steps">): StepsView {
-  const rounds = stepRounds(detail.steps, detail.task.round);
-  const current = rounds.at(-1) ?? { round: detail.task.round, run: [], review: [] };
-  const past = rounds.slice(0, -1).map((r) => ({ round: r.round, label: `${r.round} 回目（${roundSummary(r)}）`, steps: r }));
-  const currentSummary = roundSummary(current);
-  return { current, past, roundHead: rounds.length > 1 ? `${current.round} 回目${currentSummary ? `（${currentSummary}）` : ""}` : null };
-}
-
-/** リストの見出し（「実装ステップ 2/5」「レビューの観点 1/3」。ステップがなければ数を付けない） */
-export function listHeadOf(kind: StepKind, steps: readonly TaskStep[]): string {
-  const { checked, total } = countSteps(steps);
-  const progress = stepProgress(checked, total);
-  return progress ? `${STEP_LIST_TITLES[kind]} ${progress}` : STEP_LIST_TITLES[kind];
-}
-
 /** 1 つのリストの並べ替えを、タスクの全部のステップに当てる（ids のステップの場所に ids の順で入れ直し、ほかのリストの場所は変えない） */
 export function reorderInList(steps: readonly TaskStep[], ids: readonly number[]): TaskStep[] {
   const byId = new Map(steps.map((s) => [s.id, s]));
@@ -55,6 +108,11 @@ export function reorderInList(steps: readonly TaskStep[], ids: readonly number[]
   const inList = new Set(moved.map((s) => s.id));
   let next = 0;
   return steps.map((s) => (inList.has(s.id) ? (moved.at(next++) ?? s) : s));
+}
+
+/** 完了条件の印をその行へ移す（同じリストの前の印は外す。応答を待たずに見せるため） */
+export function moveGoalTo(steps: readonly TaskStep[], step: Pick<TaskStep, "id" | "list_id">): TaskStep[] {
+  return steps.map((s) => (s.list_id !== step.list_id || s.list_id === null ? s : { ...s, is_goal: s.id === step.id }));
 }
 
 /** 複数行ステップ編集欄の行数（1 行〜最大 6 行） */

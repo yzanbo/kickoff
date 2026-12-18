@@ -5,8 +5,8 @@ import type { GitWorktree } from "@shared/foundation/workplace";
 import { handMoveBlockReason } from "@shared/tasks/flow";
 import { PROPOSAL_KIND_LABELS, type TaskSummary } from "@shared/tasks/types";
 
-/** confirm = 実装待ちにする（ステップを確定する）・move = ほかの状態へ進める・戻す・done = 完了へ（確かめる）・cancel = 取消へ（理由を聞く） */
-export type StateActionKind = "confirm" | "move" | "done" | "cancel";
+/** move = ほかの状態へ進める・戻す・done = 完了へ（確かめる）・cancel = 取消へ（理由を聞く） */
+export type StateActionKind = "move" | "done" | "cancel";
 
 export interface StateAction {
   kind: StateActionKind;
@@ -17,17 +17,14 @@ export interface StateAction {
   disabled: string | null;
 }
 
-/** 仕様作成から「実装待ちにする」を押せない理由（いまの回の実行のリストが空。状態のメニューと AI の確かめで同じ） */
-export const NEED_STEPS = "実行のステップを 1 つ以上書くと実装待ちにできます";
-
 const order = (state: TaskState): number => TASK_STATES.indexOf(state);
 
 /** stateActionsOf・stateDropOf で参照するタスクの最小項目 */
-export type StateActionTask = Pick<TaskSummary, "state" | "steps_total">;
+export type StateActionTask = Pick<TaskSummary, "state">;
 
 /**
  * いまの状態から人が移せる先（進める先を流れの順に、戻す先を近い順に、取消をいつも最後に）。どの状態へも移せるが、
- * AI の番（青）の状態は押せない（handMoveBlockReason。コアと同じ）。仕様作成から実装待ちへはステップの確定で、ステップが 1 つ以上あるときだけ押せる
+ * AI の番（青）の状態は押せない（handMoveBlockReason。コアと同じ）。ステップの確定は実装中・修正中へ入ったときにコアがするので、仕様作成から実装待ちへもそのまま移す
  */
 export function stateActionsOf(task: StateActionTask): StateAction[] {
   const from = task.state;
@@ -36,7 +33,6 @@ export function stateActionsOf(task: StateActionTask): StateAction[] {
   const back = targets.filter((to) => order(to) < order(from)).reverse();
   const actions = [...forward, ...back].map((to): StateAction => {
     const label = TASK_STATE_LABELS[to];
-    if (to === "impl_waiting" && from === "spec_writing") return { kind: "confirm", to, label: PROPOSAL_KIND_LABELS.confirm_steps, disabled: task.steps_total === 0 ? NEED_STEPS : null };
     if (to === "done") return { kind: "done", to, label: `${PROPOSAL_KIND_LABELS.done}…`, disabled: null };
     return { kind: "move", to, label: order(to) < order(from) ? `${label}に戻す` : `${label}にする`, disabled: handMoveBlockReason(to) };
   });
@@ -53,14 +49,6 @@ export function uncheckedStepsNote(task: Pick<TaskSummary, "steps_total" | "step
 /** 完了にする前の確かめ（チェックのないステップが残っていれば数を添える） */
 export function doneConfirmOf(task: Pick<TaskSummary, "number" | "name" | "steps_total" | "steps_checked">): { title: string; message: string | undefined } {
   return { title: `「${taskTitle(task)}」を完了にしますか？`, message: uncheckedStepsNote(task) ?? undefined };
-}
-
-/** 実装待ちにする（ステップを確定する）ときの説明（AI の確定の確かめのカードと、行を実装待ちの見出しへ落としたときの確かめで同じ） */
-export const CONFIRM_STEPS_NOTE = "実行のステップを確定して実装待ちにします（確定したあと、AI はステップを足すだけになります）。";
-
-/** 人が仕様作成から実装待ちにする前の確かめ（状態のメニュー・行を実装待ちの見出しへ落としたときで同じ。確定すると AI はステップを足すだけになるため） */
-export function readyConfirmOf(task: Pick<TaskSummary, "steps_total">): { title: string; message: string } {
-  return { title: "ステップを確定して実装待ちにしますか？", message: `${CONFIRM_STEPS_NOTE}実行のステップは ${task.steps_total} 個です。` };
 }
 
 /** 実装中で、ステップがあり全部にチェックが入っている（AI が実装後レビュー待ちへ移していなければ「実装後レビュー待ちにしますか？」の知らせを出す） */

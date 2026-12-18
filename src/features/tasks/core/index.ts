@@ -148,7 +148,6 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   const imports = createTaskImports({
     service,
     notes,
-    clock: k.clock,
     log: k.log,
     chats,
     importChats,

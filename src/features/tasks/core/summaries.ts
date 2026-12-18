@@ -5,15 +5,16 @@ import type { FindingCounts } from "@shared/tasks/reviews";
 import { progressKindOf } from "@shared/tasks/steps";
 import type { CandidateItem, TaskSummary } from "@shared/tasks/types";
 import type { CandidateRow, StoredCandidateEvent } from "./db/candidates";
-import type { RoundCounts, TaskRow } from "./db/tasks";
+import type { StepCounts } from "./db/steps";
+import type { TaskRow } from "./db/tasks";
 
 export const EMPTY_FINDING_COUNTS: FindingCounts = { open: 0, total: 0, selectedTotal: 0, selectedDone: 0 };
 
-/** 一覧の 1 行のタスクを組み立てる（進みの数は、いまの回の状態で決まる対象） */
+/** 一覧の 1 行のタスクを組み立てる（進みの数は、状態で決まる対象: いまのリストか、いまの回のレビューの観点。修正中は修正対象の指摘） */
 export function summarizeTask(
   t: TaskRow,
   folderFound: boolean,
-  counts: RoundCounts | undefined,
+  counts: StepCounts | undefined,
   pending: number,
   fixes: number,
   reviewCompleted: number,
@@ -29,7 +30,6 @@ export function summarizeTask(
     state: t.state,
     state_changed_at: t.state_changed_at,
     cancel_reason: t.cancel_reason,
-    steps_confirmed_at: t.steps_confirmed_at,
     round: t.round,
     steps_total: fixing ? findings.selectedTotal : (stepCounts?.total ?? 0),
     steps_checked: fixing ? findings.selectedDone : (stepCounts?.checked ?? 0),

@@ -207,7 +207,7 @@ test("確かめ「つなぎ替える」を押すとつなぎ替わり、取消�
 
   // 実装中にしてから取消の確かめを押す（子チャットは親と一緒にしまう）
   await api("POST /api/projects/:projectId/tasks/:number/steps", { params: { projectId, number: b }, body: { text: "やる" } });
-  await api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number: b } });
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: b }, body: { state: "impl_waiting", via: "menu" } });
   await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: b }, body: { state: "implementing", via: "start" } });
   assert.equal((await accept(propose(b, "cancel", { reason: "やめた" }), { archive_chats: true })).status, 200);
   const chats = (await detail(b)).chats;
@@ -244,7 +244,7 @@ test("人が完了・取消にするとき archive_chats を付けると、つ�
   const archived = async () => (await detail(n)).chats.map((x) => [x.id, x.archived_at !== null]).sort();
 
   await api("POST /api/projects/:projectId/tasks/:number/steps", { params: { projectId, number: n }, body: { text: "やる" } });
-  await api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number: n } });
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "impl_waiting", via: "menu" } });
   assert.equal((await patch({ state: "implementing", via: "start", archive_chats: true })).status, 200);
   assert.equal((await patch({ state: "impl_review_waiting", via: "menu" })).status, 200);
   assert.equal((await patch({ state: "done", via: "menu" })).status, 200);

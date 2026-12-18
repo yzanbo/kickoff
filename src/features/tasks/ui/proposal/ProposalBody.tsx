@@ -1,5 +1,4 @@
 import { Square, SquareCheck } from "lucide-react";
-import { isGoalStep } from "@shared/tasks/steps";
 import type { TaskDetail, TaskProposal, TaskStep } from "@shared/tasks/types";
 import { CheckField } from "@/foundation/ui/kit/Field";
 import { Notice } from "@/foundation/ui/kit/Notice";
@@ -7,19 +6,19 @@ import { Tag } from "@/foundation/ui/kit/Tag";
 import { worktreeLabel } from "@/foundation/ui/workplace/WorktreePicker";
 import { useWorktrees } from "@/foundation/ui/workplace/worktreesStore";
 import { ChatLabel, TaskNumberChip, TaskStateBadge, useKnownChat } from "@/features/chat/ui";
-import { ARCHIVE_CHATS_LABEL, archiveChatsHelp, closingChoicesOf, CONFIRM_STEPS_NOTE, uncheckedStepsNote } from "@/features/tasks/ui/taskStateModel";
-import { currentRunSteps, editStepLines, restoreMove } from "./proposalModel";
+import { ARCHIVE_CHATS_LABEL, archiveChatsHelp, closingChoicesOf, uncheckedStepsNote } from "@/features/tasks/ui/taskStateModel";
+import { currentListSteps, editStepLines, restoreMove } from "./proposalModel";
 import type { ProposalCardState } from "./useProposalCard";
 
-/** 実行のリスト（最後の行は完了条件。check: チェックの印と、AI がチェックしたものの印を添える） */
+/** いまのリストの行（完了条件の行にはその字を添える。check: チェックの印と、AI がチェックしたものの印を添える） */
 function StepList({ steps, check }: { steps: readonly TaskStep[]; check: boolean }) {
   return (
     <ol className="task-proposal-steps">
-      {steps.map((step, i) => (
+      {steps.map((step) => (
         <li key={step.id} className="task-proposal-step" data-checked={(check && step.checked_at !== null) || undefined}>
           {check && (step.checked_at ? <SquareCheck size={13} aria-label="チェック済み" /> : <Square size={13} className="muted" aria-label="チェックなし" />)}
           <span className="task-proposal-step-text">{step.text}</span>
-          {isGoalStep("run", i, steps.length) && <span className="task-proposal-aside muted">完了条件</span>}
+          {step.is_goal && <span className="task-proposal-aside muted">完了条件</span>}
           {check && step.checked_by === "ai" && (
             <Tag className="task-proposal-ai" data-tip="AI がチェックしたステップ">
               AI
@@ -31,7 +30,7 @@ function StepList({ steps, check }: { steps: readonly TaskStep[]; check: boolean
   );
 }
 
-/** 確定したステップを消す・書き換える（いまの文と書き換えたあとの文。もうないステップはその旨） */
+/** ステップを消す・書き換える（いまの文と書き換えたあとの文。もうないステップはその旨） */
 function EditBody({ proposal, steps }: { proposal: TaskProposal; steps: readonly TaskStep[] }) {
   const { remove, replace } = editStepLines(proposal, steps);
   const gone = (id: number) => <span className="muted">ID {id} のステップはもうありません</span>;
@@ -90,13 +89,13 @@ export function ProposalBody({ proposal: p, detail }: { proposal: TaskProposal; 
   if (payload.kind === "relink_chat") return <RelinkBody projectId={p.project_id} chatId={payload.chat_id} to={p.task_number} />;
   if (payload.kind === "candidate_done") return <p className="task-proposal-text muted">番号もフォルダも作らずに、候補を完了にします。</p>;
   if (!detail) return null;
-  const runSteps = currentRunSteps(detail);
+  const listSteps = currentListSteps(detail);
   switch (payload.kind) {
     case "confirm_steps":
       return (
         <>
-          <p className="task-proposal-text muted">{CONFIRM_STEPS_NOTE}</p>
-          <StepList steps={runSteps} check={false} />
+          <p className="task-proposal-text muted">実装待ちにします（ステップは、実装中に入ったときに確定します）。</p>
+          <StepList steps={listSteps} check={false} />
         </>
       );
     case "edit_steps":
@@ -105,7 +104,7 @@ export function ProposalBody({ proposal: p, detail }: { proposal: TaskProposal; 
       const note = uncheckedStepsNote(detail.task);
       return (
         <>
-          <StepList steps={runSteps} check />
+          <StepList steps={listSteps} check />
           {note && (
             <Notice look="boxed" className="task-proposal-warn" role="status">
               {note}
@@ -120,7 +119,6 @@ export function ProposalBody({ proposal: p, detail }: { proposal: TaskProposal; 
       return (
         <p className="task-proposal-text">
           <TaskStateBadge state={move.from} /> → <TaskStateBadge state={move.to} />
-          {move.from === "cancelled" && <span className="muted">（ステップは確定前に戻ります）</span>}
         </p>
       );
     }

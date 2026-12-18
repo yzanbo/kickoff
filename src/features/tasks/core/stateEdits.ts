@@ -8,7 +8,7 @@ import type { Actor, TaskMoveVia } from "@shared/tasks/types";
 import { implWorkplacePatch, type TaskWorkplace, type TaskWorkplaceKind } from "@shared/tasks/workplace";
 import type { Clock } from "@/foundation/core/clock";
 import { tx } from "@/foundation/core/db/tx";
-import { Conflict, Invalid } from "@/foundation/core/errors";
+import { Invalid } from "@/foundation/core/errors";
 import type { TaskRow } from "./db/tasks";
 import { validateFixFindingIds } from "./findingEdits";
 import type { TaskService } from "./service";
@@ -51,36 +51,15 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">) {
     return { row, eventIds: [...entered.eventIds, moved], markedFixTargets: entered.markedFixTargets };
   }
 
-  /** 実装待ちにする（仕様作成で、実行のステップが 1 つ以上あるとき。ステップを確定して実装待ちへ） */
-  async function confirm(project: Project, number: number, actor: Actor, opts: { except?: number } = {}): Promise<TaskRow> {
-    const row = tx(
-      s.db,
-      () => {
-        const t = s.require(project, number);
-        if (t.state !== "spec_writing") throw new Conflict("仕様作成のタスクだけを、ステップを確定して実装待ちにできます");
-        if (s.tasks.runStepCount(t.id) === 0) throw new Invalid("実行のステップを 1 つ以上書いてから実装待ちにしてください");
-        const now = clock.iso();
-        // 確定は、人が確かめて実装待ちにするときだけの操作（実装待ちに入ったときに起きることではない。AI が移すときは確定しない）
-        s.tasks.update(t.id, { steps_confirmed_at: now });
-        return moveInTx(t, "impl_waiting", { actor, now, reason: null, fixIds: null }, opts.except).row;
-      },
-      "immediate",
-    );
-    await s.afterTaskChange(project, row, { chats: true });
-    return row;
-  }
-
   /**
    * 状態を変える（人も AI も、どの状態からどの状態へも移せる。flow.ts）。人がメニュー・ドラッグで AI の番（青）の状態へ入るのは断る（moveBlockReason）。
-   * 人が仕様作成から実装待ちへ移すときは、ステップを確定する（confirm）。レビュー開始・完了・修正対象選択は同じ IMMEDIATE トランザクションで記録し、
+   * レビュー開始・完了・修正対象選択・ステップのリストは同じ IMMEDIATE トランザクションで記録し、
    * 既に同じ状態なら冪等に何もしない（同時操作や完了の再試行でレビュー回数を二重に増やさない）
    */
   async function setState(project: Project, number: number, to: TaskState, actor: Actor, opts: SetStateOptions = {}): Promise<TaskRow> {
     // いまの状態によらない決まりなので、もうその状態にいても断る（移し方を取り違えた呼び出しを、何もせずに通さないため）
     const blocked = actor === "user" && opts.via !== undefined ? moveBlockReason(to, opts.via) : null;
     if (blocked !== null) throw new Invalid(blocked);
-    const initial = s.require(project, number);
-    if (initial.state === "spec_writing" && to === "impl_waiting" && actor === "user") return confirm(project, number, actor, opts);
     const result = tx(
       s.db,
       () => {
@@ -157,7 +136,8 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">) {
 
   /**
    * チャットの起動や送信に失敗したとき、直しの開始を取り消す（実装後レビュー確認へ戻し、足した記録・新しく付けた修正対象の印・実装の作業場所を戻す）。
-   * 前から付いていた修正対象の印は外さない（始める前の様子へ戻すだけ）
+   * 前から付いていた修正対象の印は外さない（始める前の様子へ戻すだけ）。入ったときに作った・確定したステップのリストと完了条件の印は残す
+   * （空のリストは次に入ったときに使い回し、確定と印は書き換えを止めない記録なので）
    */
   async function rollbackFixStart(project: Project, number: number, undo: FixStartUndo): Promise<void> {
     const row = tx(
@@ -179,5 +159,5 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">) {
     await s.afterTaskChange(project, row, { chats: true });
   }
 
-  return { confirm, setState, recordReviewWorkplace, recordImplWorkplace, startFix, finishFixStart, rollbackFixStart };
+  return { setState, recordReviewWorkplace, recordImplWorkplace, startFix, finishFixStart, rollbackFixStart };
 }

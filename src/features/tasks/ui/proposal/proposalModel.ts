@@ -3,9 +3,8 @@
 import { TASK_STATE_LABELS, type ChatTask, type TaskState } from "@shared/chat/chatTask";
 import { RESTORE_STATE } from "@shared/tasks/flow";
 import { candidateItemName } from "@shared/tasks/names";
-import { stepsIn } from "@shared/tasks/steps";
+import { currentStepList, stepsOfList } from "@shared/tasks/steps";
 import { PROPOSAL_KIND_LABELS, type CandidateItem, type TaskDetail, type TaskProposal, type TaskStep, type TaskSummary } from "@shared/tasks/types";
-import { NEED_STEPS } from "@/features/tasks/ui/taskStateModel";
 
 /** タスク候補の呼び名（「タスク候補「名前」」。project はほかのプロジェクトの確かめのときのプロジェクトの名前で、前に「kickoff の」を付ける） */
 export const candidateTargetName = (path: string, project: string | null = null): string => `${project ? `${project} の` : ""}タスク候補「${candidateItemName(path)}」`;
@@ -15,9 +14,9 @@ export function proposalQuestion(p: TaskProposal, task: Pick<TaskSummary, "state
   const candidate = p.candidate_path === null ? "" : `${candidateTargetName(p.candidate_path, project)}を`;
   switch (p.payload.kind) {
     case "confirm_steps":
-      return "ステップを確定して実装待ちにしますか？";
+      return "実装待ちにしますか？";
     case "edit_steps":
-      return "確定したステップを変えますか？";
+      return "ステップを変えますか？";
     case "done":
       return "完了にしますか？";
     case "cancel":
@@ -42,17 +41,16 @@ export const asksReason = (p: TaskProposal): boolean => p.payload.kind === "canc
 /** 「つないだチャットもアーカイブする」と［ワークツリーを消す…］を添えるか（完了・取消にする確かめ） */
 export const closesTask = (p: TaskProposal): boolean => p.payload.kind === "done" || p.payload.kind === "cancel";
 
-/** 実装待ちにする・完了の確かめで見せるステップ（いまの回の実行のリスト。押せるかもこの数で決める） */
-export const currentRunSteps = (detail: Pick<TaskDetail, "task" | "steps">): TaskStep[] => stepsIn(detail.steps, detail.task.round, "run");
+/** 実装待ちにする・完了の確かめで見せるステップ（いまのリストの行。リストがなければ空） */
+export function currentListSteps(detail: Pick<TaskDetail, "step_lists" | "steps">): TaskStep[] {
+  const list = currentStepList(detail.step_lists);
+  return list ? stepsOfList(detail.steps, list.id) : [];
+}
 
-/**
- * 押せない理由（押せれば null）: 済んだ確かめ・取消の理由が空・ステップのない「実装待ちにする」。
- * ステップの数は 1 件の画面が届いてから数える（届く前は数えず、押せばコアが確かめる）
- */
-export function acceptBlock(p: TaskProposal, input: { reason: string; steps: number | null }): string | null {
+/** 押せない理由（押せれば null）: 済んだ確かめ・取消の理由が空 */
+export function acceptBlock(p: TaskProposal, input: { reason: string }): string | null {
   if (p.status !== "pending") return "済んでいます";
   if (asksReason(p) && input.reason.trim() === "") return "取消の理由を書いてください";
-  if (p.payload.kind === "confirm_steps" && input.steps === 0) return NEED_STEPS;
   return null;
 }
 

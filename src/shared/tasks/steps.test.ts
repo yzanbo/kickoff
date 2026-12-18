@@ -1,25 +1,20 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { makeTaskStep } from "./testing";
-import { countSteps, isGoalStep, progressCounts, progressKindOf, progressRatioOf, stepRounds, stepsIn } from "./steps";
+import { makeTaskStep, makeTaskStepList } from "./testing";
+import { countSteps, currentStepList, progressKindOf, progressRatioOf, reviewStepsIn, stepListName, stepListSummary, stepListTitle, stepsOfList } from "./steps";
 
 const checked = "2026-12-01T00:00:00Z";
 const steps = [
-  makeTaskStep(1, "1 回目の実行", { checked_at: checked, checked_by: "ai" }),
+  makeTaskStep(1, "実装 1 の行", { list_id: 1, checked_at: checked, checked_by: "ai" }),
   makeTaskStep(2, "1 回目のレビュー", { kind: "review", checked_at: checked, checked_by: "ai" }),
-  makeTaskStep(3, "2 回目の実行 a", { round: 2, checked_at: checked, checked_by: "user" }),
-  makeTaskStep(4, "2 回目の実行 b", { round: 2 }),
+  makeTaskStep(3, "直し 1 の行 a", { list_id: 2, round: 2, checked_at: checked, checked_by: "user" }),
+  makeTaskStep(4, "直し 1 の行 b", { list_id: 2, round: 2, is_goal: true }),
   makeTaskStep(5, "2 回目のレビュー", { round: 2, kind: "review" }),
 ];
 
-test("進みに数えるのはいまの回だけで、実装後レビュー中はレビューのリスト・ほかの状態は実行のリスト", () => {
+test("進みに数えるもの: 実装後レビュー中はレビューの観点、ほかの状態はいまのリストの行", () => {
   assert.equal(progressKindOf("impl_reviewing"), "review");
   for (const state of ["spec_writing", "impl_waiting", "implementing", "impl_review_waiting", "impl_review_checking", "impl_review_fixed", "done", "cancelled"] as const) assert.equal(progressKindOf(state), "run");
-  assert.deepEqual(progressCounts(steps, 2, "implementing"), { checked: 1, total: 2 });
-  assert.deepEqual(progressCounts(steps, 2, "impl_reviewing"), { checked: 0, total: 1 });
-  // 新しい回はステップがないので、前の回がいくら進んでいても 0
-  assert.deepEqual(progressCounts(steps, 3, "spec_writing"), { checked: 0, total: 0 });
-  assert.deepEqual(countSteps(stepsIn(steps, 1, "run")), { checked: 1, total: 1 });
 });
 
 test("進みのバー: 実装中・実装後レビュー中・実装後レビュー修正中で数えるステップがあるときだけ、チェックした数の割合", () => {
@@ -30,21 +25,29 @@ test("進みのバー: 実装中・実装後レビュー中・実装後レビュ
   for (const state of ["spec_writing", "impl_waiting", "impl_review_waiting", "impl_review_checking", "impl_review_fixed", "done", "cancelled"] as const) assert.equal(progressRatioOf(state, 1, 2), null);
 });
 
-test("回ごとのまとまり: 古い回から並べ、いまの回はステップがなくても入れる", () => {
-  assert.deepEqual(
-    stepRounds(steps, 3).map((r) => [r.round, r.run.map((s) => s.id), r.review.map((s) => s.id)]),
-    [
-      [1, [1], [2]],
-      [2, [3, 4], [5]],
-      [3, [], []],
-    ],
-  );
-  // 回が 1 つなら 1 つだけ（画面は回の見出しを出さない）
-  assert.equal(stepRounds([makeTaskStep(1, "a")], 1).length, 1);
-  assert.equal(stepRounds([], 1).length, 1);
+test("リストの名前: 種類と番号。直しのリストは直す指摘の数を添える（数えていなければ添えない）", () => {
+  assert.equal(stepListName(makeTaskStepList(1, { number: 2 })), "実装 2");
+  assert.equal(stepListTitle(makeTaskStepList(1, { number: 2 })), "実装 2");
+  assert.equal(stepListTitle(makeTaskStepList(2, { kind: "fix", number: 1, finding_count: 3 })), "直し 1（指摘 3 件）");
+  assert.equal(stepListTitle(makeTaskStepList(2, { kind: "fix", number: 1 })), "直し 1");
 });
 
-test("完了条件の行: 実行のリストの最後の行だけ（レビューのリストにはない）", () => {
-  assert.deepEqual([0, 1, 2].map((i) => isGoalStep("run", i, 3)), [false, false, true]);
-  assert.deepEqual([0, 1, 2].map((i) => isGoalStep("review", i, 3)), [false, false, false]);
+test("いまのリストは、種類によらず、いちばん新しく作ったもの（リストがなければ null）", () => {
+  const lists = [makeTaskStepList(3, { kind: "fix", number: 1 }), makeTaskStepList(1), makeTaskStepList(2, { number: 2 })];
+  assert.equal(currentStepList(lists)?.id, 3);
+  assert.equal(currentStepList([]), null);
+});
+
+test("リストの行・回ごとのレビューの観点: 渡した並びのまま分ける", () => {
+  assert.deepEqual(stepsOfList(steps, 2).map((s) => s.id), [3, 4]);
+  assert.deepEqual(stepsOfList(steps, 9), []);
+  assert.deepEqual(reviewStepsIn(steps, 1).map((s) => s.id), [2]);
+  assert.deepEqual(reviewStepsIn(steps, 2).map((s) => s.id), [5]);
+  assert.deepEqual(countSteps(stepsOfList(steps, 2)), { checked: 1, total: 2 });
+});
+
+test("リストの要約: 名前と「チェックした数/全部」。直しのリストは指摘の数も", () => {
+  assert.equal(stepListSummary(makeTaskStepList(1), stepsOfList(steps, 1)), "実装 1（1/1）");
+  assert.equal(stepListSummary(makeTaskStepList(2, { kind: "fix", number: 1, finding_count: 2 }), stepsOfList(steps, 2)), "直し 1（指摘 2 件・1/2）");
+  assert.equal(stepListSummary(makeTaskStepList(3, { number: 2 }), []), "実装 2（0/0）");
 });

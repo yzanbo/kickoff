@@ -3,7 +3,7 @@ import { col, table } from "@/foundation/core/db/table";
 import type { TaskGitHubLinkKind } from "@shared/tasks/githubLinks";
 import type { TaskBranchPrefix } from "@shared/tasks/branches";
 import type { FindingEntryKind, FindingStatus, ReviewStatus, ReviewWorkplaceKind } from "@shared/tasks/reviews";
-import type { StepKind } from "@shared/tasks/steps";
+import type { StepKind, StepListKind } from "@shared/tasks/steps";
 import type { Actor, CandidateEventDetail, CandidateState, ProposalPayload, ProposalStatus, TaskEventDetail, TaskRefKind } from "@shared/tasks/types";
 import type { TaskWorkplaceKind } from "@shared/tasks/workplace";
 import type { TaskState } from "@shared/chat/chatTask";
@@ -18,7 +18,6 @@ export const tasksTable = table(
     folder: col.text(),
     state: col.text<TaskState>(),
     cancel_reason: col.text().nullable(),
-    steps_confirmed_at: col.time().nullable(),
     round: col.int(),
     impl_workplace_kind: col.text<TaskWorkplaceKind>().nullable(),
     impl_worktree_path: col.text().nullable(),
@@ -29,7 +28,7 @@ export const tasksTable = table(
   { order: "number", touch: "updated_at" },
 );
 
-/** ステップ（並びはタスクごと・0 始まり。回とリストはその中から選んで読むので、並びはタスクの中で 1 本のままでよい） */
+/** ステップ（並びはタスクごと・0 始まり。リストと回はその中から選んで読むので、並びはタスクの中で 1 本のままでよい） */
 export const taskStepsTable = table(
   "task_steps",
   {
@@ -39,10 +38,27 @@ export const taskStepsTable = table(
     position: col.int(),
     round: col.int(),
     kind: col.text<StepKind>(),
+    list_id: col.int().nullable(),
+    is_goal: col.bool(),
     checked_at: col.time().nullable(),
     checked_by: col.text<Actor>().nullable(),
   },
   { order: "position, id", position: { column: "position", base: 0, group: "task_id" } },
+);
+
+/** ステップのリスト（実装 N・直し N。ID の順が作った順で、いちばん大きいものが、いまのリスト） */
+export const taskStepListsTable = table(
+  "task_step_lists",
+  {
+    id: col.int(),
+    task_id: col.int(),
+    kind: col.text<StepListKind>(),
+    number: col.int(),
+    finding_count: col.int().nullable(),
+    created_at: col.time(),
+    confirmed_at: col.time().nullable(),
+  },
+  { order: "id" },
 );
 
 /** 参考資料（並びはタスクごと・0 始まり） */

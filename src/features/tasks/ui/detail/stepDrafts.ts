@@ -1,10 +1,20 @@
-// タスク詳細の実行・レビューのステップ追加欄の書きかけと送信中状態を管理する。
+// タスク詳細のステップを足す欄（リストごと・レビューの観点）の書きかけと送信中状態を管理する。
 // 通常の Enter 追加と、チャット切り替え時の保存確認が同じ送信中状態を共有し、二重追加と失敗時の入力消失を防ぐ
 import { useSyncExternalStore } from "react";
-import type { StepKind } from "@shared/tasks/steps";
+import type { NewStepBody } from "@shared/tasks/types";
 import { createSignal } from "@/foundation/ui/store";
 
-const STEP_KINDS: readonly StepKind[] = ["run", "review"];
+/** 足す欄（list:ID = そのリスト・current = いまのリスト（まだリストがないとき。足すと「実装 1」ができる）・review = いまの回のレビューの観点） */
+export type StepDraftTarget = `list:${number}` | "current" | "review";
+
+/** リストの足す欄 */
+export const listDraftTarget = (listId: number): StepDraftTarget => `list:${listId}`;
+
+/** 足す欄の文を足す本文（POST …/steps。リストの欄はそのリストの完了条件の行の上に入る） */
+export function stepDraftBody(target: StepDraftTarget, text: string): NewStepBody {
+  if (target === "review") return { text, kind: "review" };
+  return target === "current" ? { text } : { text, list_id: Number(target.slice("list:".length)) };
+}
 
 interface DraftEntry {
   draft: string;
@@ -18,49 +28,54 @@ const isUnsavedEntry = (entry: DraftEntry): boolean => {
 };
 
 export interface StepDraftsController {
-  getDraft(kind: StepKind): string;
-  setDraft(kind: StepKind, value: string): void;
-  isSaving(kind: StepKind): boolean;
+  getDraft(target: StepDraftTarget): string;
+  setDraft(target: StepDraftTarget, value: string): void;
+  isSaving(target: StepDraftTarget): boolean;
   hasUnsavedDrafts(): boolean;
   hasInFlight(): boolean;
   /** 入力欄から 1 件追加する（送信中の二重追加を防ぎ、失敗したら入力欄へ文を戻す） */
-  submit(kind: StepKind, send: (text: string) => Promise<boolean>): Promise<boolean>;
-  /** 実行・レビューの書きかけを順に保存する（送信中ならそれを待ち、成功した欄はクリア・失敗した欄は残す。shouldContinue が false なら次の送信へ進まず中断する） */
-  saveAll(send: (kind: StepKind, text: string) => Promise<boolean>, options?: { shouldContinue?: () => boolean }): Promise<boolean>;
+  submit(target: StepDraftTarget, send: (text: string) => Promise<boolean>): Promise<boolean>;
+  /** 欄の書きかけを、書き始めた順に保存する（送信中ならそれを待ち、成功した欄はクリア・失敗した欄は残す。shouldContinue が false なら次の送信へ進まず中断する） */
+  saveAll(send: (target: StepDraftTarget, text: string) => Promise<boolean>, options?: { shouldContinue?: () => boolean }): Promise<boolean>;
   /** 進行中の送信をすべて待つ（すべて成功なら true） */
   waitInFlight(): Promise<boolean>;
   /** 未送信の書きかけをすべて破棄する */
   discardAll(): void;
   /** 送信中でない書きかけだけを消す（折りたたみで入力欄を閉じたとき） */
-  clearIdleDraft(kind: StepKind): void;
+  clearIdleDraft(target: StepDraftTarget): void;
   subscribe(listener: () => void): () => void;
 }
 
 export function createStepDrafts(): StepDraftsController {
-  const entries: Record<StepKind, DraftEntry> = {
-    run: { draft: "", inFlight: null },
-    review: { draft: "", inFlight: null },
+  // 欄は書き始めたときに作る（リストは増えるので決め打ちにしない）。並びは書き始めた順で、saveAll もその順に送る
+  const entries = new Map<StepDraftTarget, DraftEntry>();
+  const entryOf = (target: StepDraftTarget): DraftEntry => {
+    let entry = entries.get(target);
+    if (!entry) entries.set(target, (entry = { draft: "", inFlight: null }));
+    return entry;
   };
+  const all = (): DraftEntry[] => [...entries.values()];
   const changed = createSignal();
   const notify = () => changed.emit();
 
   return {
-    getDraft: (kind) => entries[kind].draft,
+    getDraft: (target) => entries.get(target)?.draft ?? "",
 
-    setDraft(kind, value) {
-      if (entries[kind].draft === value) return;
-      entries[kind].draft = value;
+    setDraft(target, value) {
+      const entry = entryOf(target);
+      if (entry.draft === value) return;
+      entry.draft = value;
       notify();
     },
 
-    isSaving: (kind) => entries[kind].inFlight !== null,
+    isSaving: (target) => (entries.get(target)?.inFlight ?? null) !== null,
 
-    hasUnsavedDrafts: () => STEP_KINDS.some((kind) => isUnsavedEntry(entries[kind])),
+    hasUnsavedDrafts: () => all().some(isUnsavedEntry),
 
-    hasInFlight: () => STEP_KINDS.some((kind) => entries[kind].inFlight !== null),
+    hasInFlight: () => all().some((entry) => entry.inFlight !== null),
 
-    submit(kind, send) {
-      const entry = entries[kind];
+    submit(target, send) {
+      const entry = entryOf(target);
       // すでに送信中なら二重に送らず、いまの送信の結果を返す
       if (entry.inFlight) return entry.inFlight.promise;
       const text = entry.draft.trim();
@@ -87,9 +102,8 @@ export function createStepDrafts(): StepDraftsController {
 
     async saveAll(send, options) {
       const shouldContinue = options?.shouldContinue ?? (() => true);
-      for (const kind of STEP_KINDS) {
+      for (const [target, entry] of [...entries]) {
         if (!shouldContinue()) return false;
-        const entry = entries[kind];
         if (entry.inFlight) {
           const ok = await entry.inFlight.promise;
           if (!ok || !shouldContinue()) return false;
@@ -98,7 +112,7 @@ export function createStepDrafts(): StepDraftsController {
         if (!text) continue;
         if (!shouldContinue()) return false;
         // 確認からの保存中は入力を残し、成功した欄だけクリアする（失敗した入力は残す）
-        const promise = send(kind, text).then(
+        const promise = send(target, text).then(
           (ok) => {
             if (entry.inFlight?.promise === promise) entry.inFlight = null;
             if (ok && entry.draft.trim() === text) entry.draft = "";
@@ -120,7 +134,7 @@ export function createStepDrafts(): StepDraftsController {
     },
 
     async waitInFlight() {
-      const promises = STEP_KINDS.flatMap((kind) => (entries[kind].inFlight ? [entries[kind].inFlight!.promise] : []));
+      const promises = all().flatMap((entry) => (entry.inFlight ? [entry.inFlight.promise] : []));
       if (promises.length === 0) return true;
       const results = await Promise.all(promises);
       return results.every(Boolean);
@@ -128,8 +142,7 @@ export function createStepDrafts(): StepDraftsController {
 
     discardAll() {
       let updated = false;
-      for (const kind of STEP_KINDS) {
-        const entry = entries[kind];
+      for (const entry of all()) {
         if (isUnsavedEntry(entry) || (entry.draft !== "" && !entry.inFlight)) {
           entry.draft = "";
           updated = true;
@@ -138,9 +151,9 @@ export function createStepDrafts(): StepDraftsController {
       if (updated) notify();
     },
 
-    clearIdleDraft(kind) {
-      const entry = entries[kind];
-      if (entry.inFlight || entry.draft === "") return;
+    clearIdleDraft(target) {
+      const entry = entries.get(target);
+      if (!entry || entry.inFlight || entry.draft === "") return;
       entry.draft = "";
       notify();
     },
@@ -149,12 +162,12 @@ export function createStepDrafts(): StepDraftsController {
   };
 }
 
-/** 指定リストの書きかけ文字を読む（変わったら描き直す） */
-export function useStepDraftValue(drafts: StepDraftsController, kind: StepKind): string {
-  return useSyncExternalStore(drafts.subscribe, () => drafts.getDraft(kind));
+/** 指定の欄の書きかけ文字を読む（変わったら描き直す） */
+export function useStepDraftValue(drafts: StepDraftsController, target: StepDraftTarget): string {
+  return useSyncExternalStore(drafts.subscribe, () => drafts.getDraft(target));
 }
 
-/** 指定リストが保存中かを読む */
-export function useStepDraftSaving(drafts: StepDraftsController, kind: StepKind): boolean {
-  return useSyncExternalStore(drafts.subscribe, () => drafts.isSaving(kind));
+/** 指定の欄が保存中かを読む */
+export function useStepDraftSaving(drafts: StepDraftsController, target: StepDraftTarget): boolean {
+  return useSyncExternalStore(drafts.subscribe, () => drafts.isSaving(target));
 }

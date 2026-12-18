@@ -1,4 +1,4 @@
-// API のテスト: 状態を移す（移し方 via で人がメニュー・ドラッグから AI の番（青）へ入れないこと・移しても修正対象の印・ステップの確定・レビューの記録を消さないこと）
+// API のテスト: 状態を移す（移し方 via で人がメニュー・ドラッグから AI の番（青）へ入れないこと・移しても修正対象の印・ステップのリストの確定・レビューの記録を消さないこと）
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { isAiTurnState, TASK_STATES, type TaskState } from "@shared/chat/chatTask";
@@ -63,14 +63,15 @@ test("移し方: メニュー・ドラッグでは AI の番（青）へ入れ�
   ]);
 });
 
-test("移しても消さない: 進行中のレビューの記録は抜けても残って戻れば同じ回の続きになり、修正対象の印とステップの確定はどこへ移しても残る", async () => {
+test("移しても消さない: 進行中のレビューの記録は抜けても残って戻れば同じ回の続きになり、修正対象の印とステップのリストの確定はどこへ移しても残る", async () => {
   const { api, projectId, create, detail, patch, move } = setupMoves();
   const n = await create("消さない");
   const params = { projectId, number: n };
   await api("POST /api/projects/:projectId/tasks/:number/steps", { params, body: { text: "作る" } });
-  const confirmedAt = (await api("POST /api/projects/:projectId/tasks/:number/confirm", { params })).body.task.steps_confirmed_at;
+  await move(n, "impl_waiting", "menu");
+  // 実装中に入ったときに「実装 1」を確定する
+  const confirmedAt = ((await move(n, "implementing", "start")).body as TaskDetail).step_lists.at(0)?.confirmed_at ?? null;
   assert.notEqual(confirmedAt, null);
-  await move(n, "implementing", "start");
   await move(n, "impl_review_waiting", "menu");
   await move(n, "impl_reviewing", "start");
   const finding = (await api("POST /api/projects/:projectId/tasks/:number/findings", { params, body: { title: "境界値" } })).body.findings[0]!;
@@ -87,7 +88,10 @@ test("移しても消さない: 進行中のレビューの記録は抜けても
     left.findings.map((f) => f.id),
     [finding.id],
   );
-  assert.equal(left.task.steps_confirmed_at, confirmedAt);
+  assert.deepEqual(
+    left.step_lists.map((l) => l.confirmed_at),
+    [confirmedAt],
+  );
   // 戻ると新しい回を作らず、同じ回の続きになる。確認へ移すと、その回で足した指摘を数えて終える
   await move(n, "impl_reviewing", "start");
   await move(n, "impl_review_checking", "menu");
@@ -112,5 +116,14 @@ test("移しても消さない: 進行中のレビューの記録は抜けても
       state,
     );
   }
-  assert.equal((await detail(n)).task.steps_confirmed_at, confirmedAt);
+  // 実装後レビュー修正中に入ったときに作って確定した「直し 1」も、「実装 1」の確定の時刻も残る
+  const lists = (await detail(n)).step_lists;
+  assert.deepEqual(
+    lists.map((l) => [l.kind, l.number, l.confirmed_at !== null]),
+    [
+      ["impl", 1, true],
+      ["fix", 1, true],
+    ],
+  );
+  assert.equal(lists.at(0)?.confirmed_at, confirmedAt);
 });

@@ -22,7 +22,7 @@ function setupReviews() {
     const n = await create(name);
     const s = await t.api("POST /api/projects/:projectId/tasks/:number/steps", { params: { projectId, number: n }, body: { text: "実装する" } });
     const stepId = s.body.steps[0]!.id;
-    await t.api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number: n } });
+    await t.api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "impl_waiting", via: "menu" } });
     await patch(n, { state: "implementing", via: "start" });
     await t.api("PATCH /api/projects/:projectId/tasks/:number/steps/:stepId", { params: { projectId, number: n, stepId }, body: { checked: true } });
     await patch(n, { state: "impl_review_waiting", via: "menu" });
@@ -182,7 +182,7 @@ test("修正中の未対応戻し・取消でも選択対象を保持し、new-c
 
   const n = (await t.api("POST /api/projects/:projectId/tasks", { params: { projectId }, body: { name: "ロールバック検証" } })).body.task.number as number;
   await t.api("POST /api/projects/:projectId/tasks/:number/steps", { params: { projectId, number: n }, body: { text: "実装" } });
-  await t.api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number: n } });
+  await t.api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "impl_waiting", via: "menu" } });
   await patch(n, { state: "implementing", via: "start" });
   await patch(n, { state: "impl_review_waiting", via: "menu" });
   await patch(n, { state: "impl_reviewing", via: "start" });
@@ -254,7 +254,7 @@ test("fix-chat: 実装後レビュー確認から既存チャットで修正を�
 
   const n = (await api("POST /api/projects/:projectId/tasks", { params: { projectId }, body: { name: "既存チャット修正" } })).body.task.number as number;
   await api("POST /api/projects/:projectId/tasks/:number/steps", { params: { projectId, number: n }, body: { text: "実装" } });
-  await api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number: n } });
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "impl_waiting", via: "menu" } });
   await patch(n, { state: "implementing", via: "start" });
   await patch(n, { state: "impl_review_waiting", via: "menu" });
   await patch(n, { state: "impl_reviewing", via: "start" });

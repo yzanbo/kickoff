@@ -1,12 +1,13 @@
 // 状態に入ったときに起きること（状態ごとに 1 つ。メニュー・ドラッグ・知らせ・元に戻す・頼むボタン・AI のツールのどれで入っても同じ）。
 // 状態を移すトランザクション（stateEdits の moveInTx）の中で呼び、tasks に一緒に書く列を返す。出るときの後始末は持たない
-// （状態を移しても、選んだ指摘（修正対象）・ステップの確定とチェック・作業場所・レビューの記録は消さない。間違えて移しても、すぐ戻せば元どおりになるように）
+// （状態を移しても、選んだ指摘（修正対象）・ステップのリストと確定とチェック・作業場所・レビューの記録は消さない。間違えて移しても、すぐ戻せば元どおりになるように）
 import type { TaskState } from "@shared/chat/chatTask";
 import type { ReviewWorkplace } from "@shared/tasks/reviews";
 import type { Actor } from "@shared/tasks/types";
 import { implWorkplacePatch, type TaskWorkplace } from "@shared/tasks/workplace";
 import type { TaskRow } from "./db/tasks";
 import type { TaskService } from "./service";
+import { enterStepList } from "./stepLists";
 
 /** 入るときに渡すもの（どの移し方でも同じ形） */
 export interface StateEntry {
@@ -35,10 +36,19 @@ type OnEnter = (s: TaskService, t: TaskRow, e: StateEntry) => Partial<Entered>;
 
 const implPatch = (e: StateEntry): Entered["patch"] => (e.implWorkplace ? implWorkplacePatch(e.implWorkplace) : {});
 
-/** 状態ごとの入ったときに起きること（ない状態は何もしない。人が仕様作成から実装待ちへ移すときのステップの確定は、確かめを挟む別の操作 confirm） */
+/** 状態ごとの入ったときに起きること（ない状態は何もしない。ステップのリストの決まりは stepListModel.ts の listOnEnter） */
 const ON_ENTER: Partial<Record<TaskState, OnEnter>> = {
-  // 実装の作業場所を、頼んだチャットの作業場所で記録する（チャットのない移し方では前の記録のまま）
-  implementing: (_s, _t, e) => ({ patch: implPatch(e) }),
+  // 実装のリストを作る（前の「実装 N」にチェックがあれば次の番号。なければ使い回す）
+  impl_step_writing: (s, t, e) => {
+    enterStepList(s, t, "impl_step_writing", e);
+    return {};
+  },
+  // いちばん新しい「実装 N」の続きで、確定し、完了条件の印がなければいちばん下に付ける。実装の作業場所を、頼んだチャットの作業場所で記録する
+  // （チャットのない移し方では前の記録のまま）
+  implementing: (s, t, e) => {
+    enterStepList(s, t, "implementing", e);
+    return { patch: implPatch(e) };
+  },
   // 実装後レビューの回を始める（進行中の回があれば、その続き。抜けても記録は残すので、戻ると続きになる）
   impl_reviewing: (s, t, e) => {
     s.reviews.startOrResumeReview(t.id, t.round, e.workplace);
@@ -49,11 +59,21 @@ const ON_ENTER: Partial<Record<TaskState, OnEnter>> = {
     if (e.from === "impl_reviewing") s.reviews.completeActiveReview(t.id, t.round, e.now);
     return {};
   },
-  // 選んだ指摘に修正対象の印を足し（前からの印は外さない）、実装の作業場所を記録する
+  // 直しのリストを作る（前の「直し N」にチェックがあれば次の番号。なければ使い回す。どちらでも直す指摘の数を数える）
+  impl_review_fix_step_writing: (s, t, e) => {
+    enterStepList(s, t, "impl_review_fix_step_writing", e);
+    return {};
+  },
+  // 選んだ指摘に修正対象の印を足し（前からの印は外さない）、「直し N」の続き（直接入ったときは、終えた実装後レビューのあとのもの）で確定し、
+  // 完了条件の印がなければいちばん下に付け、実装の作業場所を記録する。リストは印を足したあとに決める（直す指摘の数に入れるため）
   impl_review_fixing: (s, t, e) => {
-    if (e.fixIds === null) return { patch: implPatch(e) };
+    if (e.fixIds === null) {
+      enterStepList(s, t, "impl_review_fixing", e);
+      return { patch: implPatch(e) };
+    }
     const markedFixTargets = s.reviews.markFixTargets(t.id, e.fixIds);
     const selected = s.records.events.add(t.id, e.actor, { kind: "fix_targets_selected", count: e.fixIds.length });
+    enterStepList(s, t, "impl_review_fixing", e);
     return { patch: implPatch(e), eventIds: [selected], markedFixTargets };
   },
   // この取消の理由にする（書いていなければなし。前の取消の理由を、この取消の理由に見せないため）

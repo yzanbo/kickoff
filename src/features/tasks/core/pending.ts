@@ -3,10 +3,17 @@ import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import { numberedChatTitle } from "@shared/tasks/importing";
 import { stripTaskMark, taskNameOf } from "@shared/tasks/names";
-import { progressCounts } from "@shared/tasks/steps";
+import { countSteps, progressKindOf } from "@shared/tasks/steps";
 import type { PendingChat, PendingFolder } from "@shared/tasks/types";
 import { readTaskBackup, type TaskBackup } from "./backup";
 import type { FolderResolution } from "./folders";
+
+/** 控えの進み（一覧の 1 行と同じく、いまのリスト（いちばん後ろ）の行か、実装後レビュー中ならいまの回のレビューの観点） */
+const backupProgress = (b: TaskBackup): { checked: number; total: number } => {
+  const current = b.step_lists.length - 1;
+  const counted = progressKindOf(b.state) === "review" ? b.steps.filter((s) => s.kind === "review" && s.list === null && s.round === b.round) : b.steps.filter((s) => s.list !== null && s.list === current);
+  return countSteps(counted);
+};
 
 /** 番号ごとの、取り込むときにつなぐチャット（index.ts が chat の店とつながりで組む importChatsOf） */
 export type ImportChats = (project: Project, numbers: ReadonlySet<number>) => Map<number, PendingChat[]>;
@@ -41,7 +48,7 @@ export async function pendingFoldersOf(
   return pending.map((p, i) => {
     const backup = read[i] ?? null;
     const { name, mark } = stripTaskMark(taskNameOf(p.folder));
-    const progress = backup ? progressCounts(backup.steps, backup.round, backup.state) : null;
+    const progress = backup ? backupProgress(backup) : null;
     return {
       folder: p.folder,
       number: p.number,

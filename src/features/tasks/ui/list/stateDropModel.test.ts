@@ -2,26 +2,25 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { TASK_STATES, type TaskState } from "@shared/chat/chatTask";
 import { makeTaskSummary } from "@shared/tasks/testing";
-import { NEED_STEPS } from "@/features/tasks/ui/taskStateModel";
 import { draggedTaskOf, stateDropOf, stateGroupsFor } from "./stateDropModel";
 
 /** 状態ごとの扱いを「種類:操作の種類」で並べる（落とせない理由は文の有無だけ） */
-const drops = (state: TaskState, steps_total = 1) =>
+const drops = (state: TaskState) =>
   Object.fromEntries(
     TASK_STATES.map((to) => {
-      const d = stateDropOf(makeTaskSummary(1, { state, steps_total }), to);
+      const d = stateDropOf(makeTaskSummary(1, { state }), to);
       return [to, d.kind === "ok" ? `ok:${d.action.kind}` : d.kind === "blocked" ? (d.reason === null ? "blocked" : "blocked:reason") : "self"];
     }),
   );
 
-test("stateDropOf: 仕様作成からは、AI の番（青）のほかへ落とせる。実装待ちへはステップの確定、取消は理由を聞く", () => {
+test("stateDropOf: 仕様作成からは、AI の番（青）のほかへ落とせる。実装待ちへはそのまま移し、取消は理由を聞く", () => {
   assert.deepEqual(drops("spec_writing"), {
     spec_writing: "self",
     spec_reviewing: "blocked",
     spec_review_checking: "ok:move",
     spec_review_fixing: "blocked",
     spec_review_fixed: "ok:move",
-    impl_waiting: "ok:confirm",
+    impl_waiting: "ok:move",
     impl_step_writing: "blocked",
     implementing: "blocked",
     impl_review_waiting: "ok:move",
@@ -35,8 +34,9 @@ test("stateDropOf: 仕様作成からは、AI の番（青）のほかへ落と�
   });
 });
 
-test("stateDropOf: ステップがなければ仕様作成から実装待ちへは落とせず、状態のメニューと同じ理由を出す", () => {
-  assert.deepEqual(stateDropOf(makeTaskSummary(1, { state: "spec_writing", steps_total: 0 }), "impl_waiting"), { kind: "blocked", reason: NEED_STEPS });
+test("stateDropOf: ステップがなくても仕様作成から実装待ちへ落とせる（ステップの確定は実装中に入ったとき）", () => {
+  const drop = stateDropOf(makeTaskSummary(1, { state: "spec_writing", steps_total: 0 }), "impl_waiting");
+  assert.deepEqual(drop.kind === "ok" && [drop.action.kind, drop.action.disabled], ["move", null]);
 });
 
 test("stateDropOf: AI の番（青）の見出しは、どこから運んでも薄くするだけ（理由の文は出さない）。完了・取消からも人の番へは戻せる", () => {
