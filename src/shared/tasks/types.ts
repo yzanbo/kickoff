@@ -288,7 +288,7 @@ export interface TaskEvent {
 /** 1 件の画面（GET /api/projects/:projectId/tasks/:number） */
 export interface TaskDetail {
   task: TaskSummary;
-  /** ステップのリスト（実装 N・直し N。作った順で、最後がいまのリスト） */
+  /** ステップのリスト（実装 N・直し N。作った順。いまのリストは並びの最後とは限らず、最後に使い始めたもの（currentStepList）） */
   step_lists: TaskStepList[];
   steps: TaskStep[];
   /** レビューの回（古い順。画面では完了した各回を新しい順に表示する） */
