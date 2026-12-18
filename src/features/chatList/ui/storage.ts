@@ -15,6 +15,6 @@ export const storage = defineSettings("chatList", {
   showArchived: flag(false),
   /** グループ別・作業場所別のまとまりの見出しに色を付けるか（タスク別は付けない）（パネルのタブのまとまりと同じ色。初めは付ける。features/chatList/bucketHues.ts） */
   bucketColors: flag(true),
-  /** 状態ごとの一覧（⌘⇧A）と、見出しの右端のボタンの一覧（AllStateChats）のまとめ方（none = まとめない / project = プロジェクト別 / task = タスク別。初めはまとめない） */
+  /** 状態ごとの一覧（⌘⇧A と見出しの組の下の一覧）のまとめ方（none = まとめない / project = プロジェクト別 / task = タスク別。初めはまとめない） */
   activeChatsGrouping: choice(ACTIVE_CHATS_GROUPINGS, "none"),
 });

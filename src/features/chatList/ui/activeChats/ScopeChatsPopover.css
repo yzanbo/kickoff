@@ -1,0 +1,58 @@
+/*
+ * 見出しの組の下に開く状態ごとの一覧（ScopeChatsPopover）の大きさと並べ方。枠と地は .popover、行と見出しの見た目は土台のパレットの型のまま。
+ * 一覧のクラス .active-chats-list には規則を書かない（⌘⇧A では dialog の要素に付くため）ので、大きさとスクロールは Popover に付けるこのクラスに書く
+ */
+@layer feature {
+  /* 幅は、上の行の範囲の切り替えとまとめ方の切り替えが 1 行に並ぶ大きさ */
+
+  .scope-chats-popover {
+    width: min(600px, 90vw);
+    max-height: min(520px, 72vh);
+    padding: 8px;
+    overflow-y: auto;
+  }
+
+  /* 上の行: 範囲の切り替え（左）とまとめ方の切り替え（右端） */
+
+  .scope-chats-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+
+  .scope-chats-bar .active-chats-grouping {
+    margin-left: auto;
+  }
+
+  .state-tabs {
+    margin-bottom: 4px;
+  }
+
+  .state-tabs .segmented {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  /* 行はパレットより詰める（浮かぶ一覧の中なので） */
+
+  .scope-chats-popover .palette-item {
+    padding: 5px 8px;
+  }
+
+  /* 右の時刻（とプロジェクト名）は名前・チップより先に削らない（幅の上限はパレットの型の 40% のまま） */
+
+  .scope-chats-popover .palette-hint {
+    flex-shrink: 0;
+  }
+
+  .scope-chats-popover .active-chat-section + .active-chat-section {
+    margin-top: 8px;
+  }
+
+  .scope-chats-empty {
+    margin: 10px 8px;
+    font-size: var(--fs-12);
+  }
+}

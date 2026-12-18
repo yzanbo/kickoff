@@ -45,7 +45,7 @@ export const STATE_STRENGTH = ["needs_input", "running", "failed", "unread", "re
 /** カンバンの列（AI の状態だけで決まり、状態と 1 対 1。失敗は手当てするまで失敗の列で、未読の列には入れない） */
 export const boardColumnOf = (state: AgentState): BoardColumn => state;
 
-/** 自分が見る番か（要対応。カンバンの回答待ち・未読・失敗の列と同じ。失敗は読んだあとも手当てするまで入る）。サイドバーの要対応・⌘⇧A のボタンの数で共通 */
+/** 自分が見る番か（要対応。カンバンの回答待ち・未読・失敗の列と同じ。失敗は読んだあとも手当てするまで入る）。サイドバーの要対応で数える */
 export const needsAttention = (state: AgentState): boolean => {
   const column = boardColumnOf(state);
   return column === "needs_input" || column === "unread" || column === "failed";

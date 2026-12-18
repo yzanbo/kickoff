@@ -1,0 +1,94 @@
+/*
+ * 画面の見出しの、範囲ごとの状態の数の組（StateScopeGroup）。測る入れ物は projects の数の欄（.project-stats。container: project-stats）で、
+ * 幅で 4 通りに切り替える: 広い = 組の名前＋「作業中 2」のチップ / 狭い = 組の名前＋「印＋数」/ もっと狭い = 組の印＋「印＋数」/
+ * いちばん狭い = 組の印＋合計の数 1 つ（色はいちばん急ぐ状態）。数の欄の中を切らない（ドラッグ領域は overflow で切られず、切れて見えないチップの no-drag が残るため）
+ */
+@layer feature {
+  /* 見出しはウィンドウのドラッグ領域なので、組の中は押せるように no-drag */
+
+  .state-scope-group {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    -webkit-app-region: no-drag;
+  }
+
+  /* 「すべて」の組は数の欄の右端に寄せる（左の組の数が変わっても動かない） */
+
+  .state-scope-group[data-scope="all"] {
+    margin-left: auto;
+  }
+
+  .state-scope-name,
+  .state-scope-chip {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 5px;
+    padding: 0;
+    border: none;
+    font: inherit;
+    color: inherit;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .state-scope-label {
+    font-size: var(--fs-12);
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .state-scope-name:hover .state-scope-label,
+  .state-scope-name[aria-expanded="true"] .state-scope-label {
+    color: var(--text);
+  }
+
+  /* チップ（ToneChip）は、乗せた・開いている間だけ地を少し濃くして押せると分かるようにする */
+
+  .state-scope-chip:hover .tone-chip,
+  .state-scope-chip[aria-expanded="true"] .tone-chip,
+  .state-scope-name:hover .state-scope-total,
+  .state-scope-name[aria-expanded="true"] .state-scope-total {
+    background: color-mix(in srgb, var(--head-color) 24%, transparent);
+  }
+
+  /* 1・2 通り目（広い・狭い）は組の印を出さない */
+
+  @container project-stats (width >= 420px) {
+    .state-scope-name .state-scope-mark {
+      display: none;
+    }
+  }
+
+  /* 2 通り目から: チップの状態の名前を隠し「印＋数」にする */
+
+  @container project-stats (width < 760px) {
+    .state-scope-chip .tone-chip-label {
+      display: none;
+    }
+  }
+
+  /* 3 通り目から: 組の名前を隠し、組の印にする */
+
+  @container project-stats (width < 420px) {
+    .state-scope-name .state-scope-label {
+      display: none;
+    }
+  }
+
+  /* 4 通り目: チップを隠し、組の印＋合計の数 1 つにする（押すと「全部」のタブ） */
+
+  @container project-stats (width < 260px) {
+    .state-scope-group .state-scope-chip {
+      display: none;
+    }
+  }
+
+  @container project-stats (width >= 260px) {
+    .state-scope-name .state-scope-total {
+      display: none;
+    }
+  }
+}

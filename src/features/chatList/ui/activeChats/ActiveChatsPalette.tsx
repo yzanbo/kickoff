@@ -18,7 +18,7 @@ import { ACTIVE_CHAT_STATES } from "./activeChatsView";
 import { ActiveChatsList } from "./ActiveChatsList";
 import { ActiveChatsGroupingSwitch } from "./ActiveChatsGroupingSwitch";
 import { useActiveChatsList } from "./useActiveChatsList";
-import { useAllProjectChats } from "./useAllWaiting";
+import { useAllProjectChats } from "./allProjectChats";
 import { useProjects, useVisibleProjects, TagFilterNotice } from "@/features/projects/ui";
 
 /**
@@ -51,7 +51,7 @@ export function ActiveChatsPalette<D extends ActiveDraft>({
   const { visible, archived, tagFilter } = useVisibleProjects();
   const { pending } = useChatStates();
   const [query, setQuery] = useState("");
-  // 出せるプロジェクトのチャット（子チャットも入れる。開いている間も、状態の変化・削除に追いつく。要対応の数と同じ範囲）
+  // 出せるプロジェクトのチャット（子チャットも入れる。開いている間も、状態の変化・削除に追いつく）
   const chats = useAllProjectChats();
   const modal = usePaletteDialog();
   const [project, setProject] = useState<ProjectFilterValue>(initialProject ?? "all");

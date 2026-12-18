@@ -1,4 +1,4 @@
-// 状態ごとの一覧のまとめ方の値と、設定の「表示」の欄（⌘⇧A の上の行の切り替え ActiveChatsGroupingSwitch と同じ 1 つの値）
+// 状態ごとの一覧のまとめ方の値と、設定の「表示」の欄（⌘⇧A と見出しの組の下の一覧の上の切り替え ActiveChatsGroupingSwitch と同じ 1 つの値）
 import { ACTIVE_CHATS_GROUPING_LABELS, ACTIVE_CHATS_GROUPINGS, type ActiveChatsGrouping } from "@shared/chatList/activeChats";
 import { ACTIVE_CHATS_GROUPING_ITEM_NAME } from "@shared/chatList/settingsNames";
 import { useCommandKeys } from "@/foundation/ui/commands";
@@ -17,7 +17,7 @@ export function ActiveChatsGroupingField() {
   return (
     <ChoiceField<ActiveChatsGrouping>
       label={ACTIVE_CHATS_GROUPING_ITEM_NAME.label}
-      help={`${activeList}と、見出しの右端のボタンで開くすべてのプロジェクトの一覧の並べ方です。一覧の上の切り替えでも替えられます。`}
+      help={`見出しの状態ごとの数から開く一覧と、${activeList}の並べ方です。一覧の上の切り替えでも替えられます。`}
       value={grouping}
       onChange={setGrouping}
       options={ACTIVE_CHATS_GROUPINGS.map((g) => ({ value: g, label: ACTIVE_CHATS_GROUPING_LABELS[g] }))}

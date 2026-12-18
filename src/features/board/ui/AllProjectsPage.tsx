@@ -3,11 +3,14 @@ import { hasUserProjects } from "@shared/projects/kinds";
 import { StatusCard } from "@/foundation/ui/kit/StatusCard";
 import { AllProjectsKanban } from "./KanbanBoard";
 import { GitHubStatusCard, useGitHubStatus, useProviders } from "@/features/ai/ui";
-import { StateStats } from "@/features/chatList/ui";
+import { StateScopeGroups } from "@/features/chatList/ui";
 import { EmptyState } from "@/foundation/ui/kit/EmptyState";
 import { HoistableHeader } from "@/foundation/ui/shell/WindowHeaderContent";
 import { ProjectSwitcher, tagLabel, useVisibleProjects, TagFilterNotice, NoProjectsWelcome } from "@/features/projects/ui";
-import { useChats } from "@/features/chat/ui";
+import type { ActiveScope } from "@shared/chatList/activeChats";
+
+/** 全プロジェクトの画面の見出しの組（範囲が 1 つなので、組の下の一覧に範囲の切り替えは出ない） */
+const ALL_SCOPE: readonly ActiveScope[] = ["all"];
 
 /**
  * 全プロジェクト: 全プロジェクトのチャットのカンバン（見出しはプロジェクトの画面と同じ形。名前から各プロジェクトへ切り替えられる）。
@@ -20,9 +23,6 @@ export function AllProjectsPage() {
   // しまった（アーカイブした）プロジェクトは、全プロジェクトの画面に出さない。サイドバーの「タグ」で絞り込んでいれば、合うものだけ
   const { active: all, visible: shown, archived, tagFilter } = useVisibleProjects();
   const notReady = (!providers.loading && !claude?.logged_in) || (!github.loading && !github.data?.logged_in);
-  // 状態ごとの数: すぐ下の全プロジェクトのカンバンと同じチャット（しまったプロジェクトの分は除く）を、プロジェクトの画面・サイドバーと同じ数え方で
-  const { chats } = useChats();
-  const shownChats = chats.filter((r) => shown.some((p) => p.id === r.project_id));
 
   return (
     <div className="page page-wide page-board">
@@ -33,7 +33,8 @@ export function AllProjectsPage() {
           </h1>
           <TagFilterNotice filter={tagFilter} />
           <div className="project-stats">
-            <StateStats chats={shownChats} showProject />
+            {/* 状態の数の組は「すべて」だけ（範囲はサイドバーに出ているプロジェクト。子チャットも数える） */}
+            <StateScopeGroups project={null} scopes={ALL_SCOPE} />
           </div>
         </div>
       </HoistableHeader>

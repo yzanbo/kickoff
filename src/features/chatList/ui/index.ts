@@ -14,7 +14,7 @@ export { ActiveChatsPalette } from "./activeChats/ActiveChatsPalette";
 export type { ActiveChatsRequest } from "./activeChats/openActiveChats";
 export { chatListOptions, useChatOrder, useManualChatReorder } from "./chatOrder";
 export { StateCornerCounts, cornerCountsSummary } from "./StateCornerCounts";
-export { StateStats } from "./StateStats";
+export { StateScopeGroups } from "./activeChats/StateScopeGroup";
 export { StateChip } from "./StateChip";
 export { BucketTree, type HeadSpec, type HeadTable } from "./BucketTree";
 export { ChatRowFace, ChatRowTime } from "./ChatRowFace";
