@@ -16,50 +16,76 @@ import {
   stateMenuOf,
 } from "./taskStateModel";
 
-const actions = (patch: Parameters<typeof makeTaskSummary>[1]) => stateActionsOf(makeTaskSummary(1, patch)).map((a) => [a.kind, a.to, a.label, a.disabled]);
+const actions = (patch: Parameters<typeof makeTaskSummary>[1]) => stateActionsOf(makeTaskSummary(1, patch)).map((a) => [a.kind, a.to, a.label, a.disabled, a.current ?? false]);
 const AI = "AI に頼むと入ります";
+const NOW = "いまの状態です";
 const lockOf = (kind: TaskLock["kind"], hasQueue = false): TaskLock => ({ kind, chat_id: 7, chat_name: "実装", has_queue: hasQueue });
 
-test("状態を移す操作: いまの状態のほかのすべてを、進める先は流れの順・戻す先は近い順に並べ、取消を最後に置く。AI の番（青）は押せない", () => {
+test("状態を移す操作: 16 個をいつも全部、流れの順に「〇〇にする」で並べる（前の状態も「戻す」と書き分けない）。いまの状態と AI の番（青）は押せず、「…」は完了・取消だけ", () => {
   assert.deepEqual(actions({ state: "impl_review_checking" }), [
-    ["move", "impl_review_fix_step_writing", "実装後レビュー修正ステップ作成にする", AI],
-    ["move", "impl_review_fixing", "実装後レビュー修正中にする", AI],
-    ["move", "impl_review_fixed", "実装後レビュー修正済みにする", null],
-    ["done", "done", "完了にする…", null],
-    ["move", "impl_reviewing", "実装後レビュー中に戻す", AI],
-    ["move", "impl_review_waiting", "実装後レビュー待ちに戻す", null],
-    ["move", "implementing", "実装中に戻す", AI],
-    ["move", "impl_step_writing", "実装ステップ作成に戻す", AI],
-    ["move", "impl_waiting", "実装待ちに戻す", null],
-    ["move", "spec_review_fixed", "仕様レビュー修正済みに戻す", null],
-    ["move", "spec_review_fixing", "仕様レビュー修正中に戻す", AI],
-    ["move", "spec_review_checking", "仕様レビュー確認に戻す", null],
-    ["move", "spec_reviewing", "仕様レビュー中に戻す", AI],
-    ["move", "spec_writing", "仕様作成に戻す", null],
-    ["cancel", "cancelled", "取消にする…", null],
+    ["move", "spec_writing", "仕様作成にする", null, false],
+    ["move", "spec_reviewing", "仕様レビュー中にする", AI, false],
+    ["move", "spec_review_checking", "仕様レビュー確認にする", null, false],
+    ["move", "spec_review_fixing", "仕様レビュー修正中にする", AI, false],
+    ["move", "spec_review_fixed", "仕様レビュー修正済みにする", null, false],
+    ["move", "impl_waiting", "実装待ちにする", null, false],
+    ["move", "impl_step_writing", "実装ステップ作成にする", AI, false],
+    ["move", "implementing", "実装中にする", AI, false],
+    ["move", "impl_review_waiting", "実装後レビュー待ちにする", null, false],
+    ["move", "impl_reviewing", "実装後レビュー中にする", AI, false],
+    ["move", "impl_review_checking", "実装後レビュー確認にする", NOW, true],
+    ["move", "impl_review_fix_step_writing", "実装後レビュー修正ステップ作成にする", AI, false],
+    ["move", "impl_review_fixing", "実装後レビュー修正中にする", AI, false],
+    ["move", "impl_review_fixed", "実装後レビュー修正済みにする", null, false],
+    ["done", "done", "完了にする…", null, false],
+    ["cancel", "cancelled", "取消にする…", null, false],
   ]);
-  // 仕様作成から実装待ちへも、ステップの有無によらず、そのまま移す（確定は実装中に入ったときにコアがする）
-  const fromSpec = actions({ state: "spec_writing", steps_total: 0 });
-  assert.deepEqual(fromSpec.slice(0, 6), [
-    ["move", "spec_reviewing", "仕様レビュー中にする", AI],
-    ["move", "spec_review_checking", "仕様レビュー確認にする", null],
-    ["move", "spec_review_fixing", "仕様レビュー修正中にする", AI],
-    ["move", "spec_review_fixed", "仕様レビュー修正済みにする", null],
-    ["move", "impl_waiting", "実装待ちにする", null],
-    ["move", "impl_step_writing", "実装ステップ作成にする", AI],
-  ]);
-  assert.equal(fromSpec.length, 15);
-  assert.deepEqual(actions({ state: "spec_review_fixed" }).find((a) => a[1] === "impl_waiting"), ["move", "impl_waiting", "実装待ちにする", null]);
-  // 完了は未対応の指摘が残っていても、再レビューの前でも押せる。完了・取消からはどこへでも戻せる
-  assert.deepEqual(actions({ state: "impl_review_fixed", open_findings_count: 2 }).find((a) => a[1] === "done"), ["done", "done", "完了にする…", null]);
+  // 青の状態がいまの状態なら、押せない理由は「いまの状態です」
+  assert.deepEqual(actions({ state: "implementing" }).find((a) => a[1] === "implementing"), ["move", "implementing", "実装中にする", NOW, true]);
+  // 完了・取消がいまの状態なら、その項目だけ押せない（ほかへはどこへでも移せる）
   const fromDone = actions({ state: "done" });
-  assert.deepEqual(fromDone.at(0), ["move", "impl_review_fixed", "実装後レビュー修正済みに戻す", null]);
-  assert.deepEqual(fromDone.at(-1), ["cancel", "cancelled", "取消にする…", null]);
-  const fromCancelled = actions({ state: "cancelled" });
-  assert.deepEqual(fromCancelled.at(0), ["done", "done", "完了にする…", null]);
-  assert.deepEqual(fromCancelled.at(-1), ["move", "spec_writing", "仕様作成に戻す", null]);
-  assert.equal(fromCancelled.length, 15);
-  assert.ok(fromCancelled.every((a) => a[0] !== "cancel"));
+  assert.deepEqual(fromDone.slice(-2), [
+    ["done", "done", "完了にする…", NOW, true],
+    ["cancel", "cancelled", "取消にする…", null, false],
+  ]);
+  assert.deepEqual(fromDone.at(0), ["move", "spec_writing", "仕様作成にする", null, false]);
+  assert.deepEqual(actions({ state: "cancelled" }).slice(-2), [
+    ["done", "done", "完了にする…", null, false],
+    ["cancel", "cancelled", "取消にする…", NOW, true],
+  ]);
+  // 仕様作成から実装待ちへも、ステップの有無によらず、そのまま移す（確定は実装中に入ったときにコアがする）。完了は未対応の指摘が残っていても押せる
+  assert.deepEqual(actions({ state: "spec_writing", steps_total: 0 }).find((a) => a[1] === "impl_waiting"), ["move", "impl_waiting", "実装待ちにする", null, false]);
+  assert.deepEqual(actions({ state: "impl_review_fixed", open_findings_count: 2 }).find((a) => a[1] === "done"), ["done", "done", "完了にする…", null, false]);
+});
+
+test("状態のメニュー: 大グループの小見出し（仕様・実装・レビュー）で区切り、状態が 1 つの完了・取消は見出しなしの 1 組。✓ はいまの状態だけ", () => {
+  const menu = stateMenuOf(makeTaskSummary(1, { state: "impl_waiting" }));
+  assert.ok(menu.kind === "actions");
+  assert.deepEqual(
+    menu.groups.map((g) => [g.label, g.actions.map((a) => a.to)]),
+    [
+      ["仕様", ["spec_writing", "spec_reviewing", "spec_review_checking", "spec_review_fixing", "spec_review_fixed"]],
+      ["実装", ["impl_waiting", "impl_step_writing", "implementing"]],
+      ["レビュー", ["impl_review_waiting", "impl_reviewing", "impl_review_checking", "impl_review_fix_step_writing", "impl_review_fixing", "impl_review_fixed"]],
+      [null, ["done", "cancelled"]],
+    ],
+  );
+  assert.deepEqual(menu.groups.flatMap((g) => g.actions.filter((a) => a.current).map((a) => a.to)), ["impl_waiting"]);
+  // レビュー中は見出しなしの 2 つだけ（いまの状態の項目はない）
+  const reviewing = stateMenuOf(makeTaskSummary(1, { state: "impl_reviewing", review_started: true, review_back_state: "impl_review_fixed" }));
+  assert.ok(reviewing.kind === "actions");
+  assert.deepEqual(
+    reviewing.groups.map((g) => [g.label, g.actions.map((a) => [a.to, a.current ?? false])]),
+    [
+      [
+        null,
+        [
+          ["impl_review_checking", false],
+          ["impl_review_fixed", false],
+        ],
+      ],
+    ],
+  );
 });
 
 test("状態を移す操作: レビュー中は「終えて確認にする」（メニュー）と「中断して戻す」（元に戻す）だけ。回が始まる前は中断だけ", () => {
@@ -81,7 +107,7 @@ test("状態のメニュー: ロック中は項目を出さずに作業中のチ
   assert.deepEqual(stateMenuOf(reviewing), { kind: "locked", notice: "チャット「実装」の AI が返事を待っています。止めると移せます（答えると作業が続きます）" });
   // ロックが外れたら、いつもの移す操作（レビュー中なら終える・中断して戻す）
   const free = { ...reviewing, lock: null };
-  assert.deepEqual(stateMenuOf(free), { kind: "actions", actions: stateActionsOf(free) });
+  assert.deepEqual(stateMenuOf(free), { kind: "actions", groups: [{ label: null, actions: stateActionsOf(free) }] });
   assert.deepEqual(
     stateActionsOf(free).map((a) => a.to),
     ["impl_review_checking", "impl_review_waiting"],

@@ -529,7 +529,7 @@
 | TSK-004 | タスク候補・フォルダの行の「＋」と右クリックで入れる（空でも行を出す）・フォルダを作る・名前を変える・消す（中の候補ごとゴミ箱）。候補の完了・取消・戻す・ゴミ箱 | tasks | T:tasks/routes,routes.candidateFolders,boardModel,M |
 | TSK-005 | 候補をタスク化する（次の番号のフォルダへ .md を移す） | tasks | T:tasks/routes,M |
 | TSK-006 | ツールパネルで開いた 1 件を覚える（欄はファイル・GitHub・参考資料・チャット・ステップ・レビュー指摘・記録の順） | tasks | M |
-| TSK-007 | 状態を移す（16 個・5 つの大グループ・誰の番の色。どこへでも移せ、人はメニュー・ドラッグで AI の番へ入れず、移しても消さない。完了は確認。取消理由は省ける・アーカイブ・ワークツリー削除。古い状態は割り当てて読む） | tasks | T:tasks/routes,routes.states,routes.reviews,tasks/routes.chats,taskStateModel,tasks/flow,legacyStates,migrations.v24,M |
+| TSK-007 | 状態を移す（16 個・5 つの大グループ・誰の番の色。どこへでも移せ、人はメニュー・ドラッグで AI の番へ入れず、移しても消さない。メニューは 16 個を流れの順に大グループの小見出しで区切り、いまの状態に ✓。完了は確認。取消理由は省ける・アーカイブ・ワークツリー削除。古い状態は割り当てて読む） | tasks | T:tasks/routes,routes.states,routes.reviews,tasks/routes.chats,taskStateModel,tasks/flow,legacyStates,migrations.v24,M |
 | TSK-058 | ロック: 青の状態で作業を頼まれたチャット（頼むボタンの先・青へ移した AI）か子孫が作業中（回答待ちも）は、人の移し・［続ける］と外の AI の移し・作業の書き込みを断る（送信待ちにいまの依頼があれば「送信待ちから消すと移せます」） | tasks | T:tasks/lock,lockModel,workerModel,routes.locks,tools.locks,taskStateModel,stateDropModel,taskStartModel,M |
 | TSK-059 | 止まった作業の取り消し: 青で作業を頼まれたチャットが替わる・人（どの道でも）か外の AI が青から移すと、前のチャットと子孫の止まった作業（通信・使用枠の待ち・確かめのカード・起動時の確かめ）を消す。頼まれる前に始まり、このタスクの青へ移した・作業の書き込みの印のない一続きの作業は残す（AI が作った子・孫は作ったほうに従う）。人が移したら前のチャット（作業を終えていても）と取り消した先の次の実行に一度「止まっているあいだに〇〇へ移しました」 | tasks | T:stoppedWorkModel,routes.stoppedWork,migrations.v32,tasks/requests |
 | TSK-060 | 片付けの知らせ: AI が完了・取消にすると 1 件の画面に出す（ほかへ移すと消す）。人の完了と同じチェックで［片付ける］（つないだチャットの作業中は不可）・［完了にしない（〇〇に戻す）］（移す前か中断で戻った先。青へは AI のチャットか子孫の作業中は不可）・×。人の元に戻すはレビューの中断とこれだけ | tasks | T:cleanupModel,routes.cleanup,taskCleanupModel,migrations.v35,M |

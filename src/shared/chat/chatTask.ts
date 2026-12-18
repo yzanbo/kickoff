@@ -72,6 +72,8 @@ const STATE_PHASES: Record<TaskState, TaskPhase> = {
 };
 /** 状態の大グループ */
 export const taskPhaseOf = (state: TaskState): TaskPhase => STATE_PHASES[state];
+/** 大グループの中の状態（流れの順。完了・取消は 1 つだけなので、一覧とメニューでは状態の小見出しを出さない） */
+export const statesOfPhase = (phase: TaskPhase): TaskState[] => TASK_STATES.filter((state) => STATE_PHASES[state] === phase);
 
 /**
  * 誰の番（状態のチップの色。パソコンとスマホで同じ）。both = 人と AI で考える（紫）・human = 人の番（黄）・ai = AI が作業する（青）・

@@ -1,12 +1,13 @@
 // タスクの状態を移す操作の一覧（状態のバッジ・一覧の右クリックの「状態を移す」）と、ロック中に移せない理由・確かめの文・完了・取消に添える選び
-import { TASK_STATE_LABELS, TASK_STATES, taskTitle, type TaskState } from "@shared/chat/chatTask";
+import { statesOfPhase, TASK_PHASE_LABELS, TASK_STATE_LABELS, TASK_STATES, taskPhaseOf, taskTitle, type TaskPhase, type TaskState } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import { handMoveBlockReason, reviewExitActionsOf } from "@shared/tasks/flow";
 import { lockMoveNotice } from "@shared/tasks/lock";
+import { reviewingSideOf } from "@shared/tasks/reviews";
 import { PROPOSAL_KIND_LABELS, type TaskMoveVia, type TaskSummary } from "@shared/tasks/types";
 
-/** move = ほかの状態へ進める・戻す・done = 完了へ（確かめる）・cancel = 取消へ（理由を聞く） */
+/** move = ほかの状態へ移す・done = 完了へ（確かめる）・cancel = 取消へ（理由を聞く） */
 export type StateActionKind = "move" | "done" | "cancel";
 
 export interface StateAction {
@@ -18,32 +19,53 @@ export interface StateAction {
   disabled: string | null;
   /** 移し方（省けば押した操作の移し方。レビューを中断して戻すのは元に戻す（undo）） */
   via?: TaskMoveVia;
+  /** いまの状態の項目か（メニューで ✓ を付ける。押せない。レビュー中の 2 つと、ほかの所で作る操作は省く） */
+  current?: boolean;
 }
 
-const order = (state: TaskState): number => TASK_STATES.indexOf(state);
+/** いまの状態の項目を押せない理由（乗せたときに出す） */
+const CURRENT_STATE_NOTE = "いまの状態です";
 
 /** stateActionsOf・stateMenuOf・stateDropOf で参照するタスクの最小項目（lock は移す操作の一覧を変えず、メニューとドラッグを止めるのに使う） */
 export type StateActionTask = Pick<TaskSummary, "state" | "review_started" | "review_back_state" | "lock">;
 
 /**
- * いまの状態から人が移せる先（進める先を流れの順に、戻す先を近い順に、取消をいつも最後に）。どの状態へも移せるが、
- * AI の番（青）の状態は押せない（handMoveBlockReason。コアと同じ）。ステップの確定は実装中・修正中へ入ったときにコアがするので、仕様作成から実装待ちへもそのまま移す。
- * レビュー中は「レビューを終えて、確認にする」と「レビューを中断して、戻す」だけ（flow.ts の reviewExitActionsOf。コアも同じ決まりで断る）
+ * 人が移す操作（16 個をいつも全部、流れの順に）。どこへでも移せるので、言葉は前の状態でも「〇〇にする」にそろえ、確かめを出す完了・取消だけ「…」を付ける。
+ * いまの状態は current（押せない）、AI の番（青）の状態は押せない（handMoveBlockReason。コアと同じ）。ステップの確定は実装中・修正中へ入ったときにコアがするので、
+ * 仕様作成から実装待ちへもそのまま移す。レビュー中は「レビューを終えて、確認にする」と「レビューを中断して、戻す」だけ（flow.ts の reviewExitActionsOf。コアも同じ決まりで断る）
  */
 export function stateActionsOf(task: StateActionTask): StateAction[] {
   const exits = reviewExitActionsOf(task);
   if (exits !== null) return exits.map((a): StateAction => ({ kind: "move", to: a.to, label: a.label, disabled: null, via: a.via }));
-  const from = task.state;
-  const targets = TASK_STATES.filter((to) => to !== from && to !== "cancelled");
-  const forward = targets.filter((to) => order(to) > order(from));
-  const back = targets.filter((to) => order(to) < order(from)).reverse();
-  const actions = [...forward, ...back].map((to): StateAction => {
-    const label = TASK_STATE_LABELS[to];
-    if (to === "done") return { kind: "done", to, label: `${PROPOSAL_KIND_LABELS.done}…`, disabled: null };
-    return { kind: "move", to, label: order(to) < order(from) ? `${label}に戻す` : `${label}にする`, disabled: handMoveBlockReason(to) };
+  return TASK_STATES.map((to): StateAction => {
+    const current = to === task.state;
+    const disabled = current ? CURRENT_STATE_NOTE : handMoveBlockReason(to);
+    if (to === "done") return { kind: "done", to, label: `${PROPOSAL_KIND_LABELS.done}…`, disabled, current };
+    if (to === "cancelled") return { kind: "cancel", to, label: `${PROPOSAL_KIND_LABELS.cancel}…`, disabled, current };
+    return { kind: "move", to, label: `${TASK_STATE_LABELS[to]}にする`, disabled, current };
   });
-  if (from !== "cancelled") actions.push({ kind: "cancel", to: "cancelled", label: `${PROPOSAL_KIND_LABELS.cancel}…`, disabled: null });
-  return actions;
+}
+
+/** 状態のメニューの組（label = 大グループの小見出し。null は見出しなしで、前の組との間に線を引く） */
+export interface StateMenuGroup {
+  label: string | null;
+  actions: StateAction[];
+}
+
+/** メニューの組の見出し（状態が 1 つの大グループ（完了・取消）は、見出しが項目と同じ言葉になるので付けない） */
+const menuHeadOf = (phase: TaskPhase): string | null => (statesOfPhase(phase).length > 1 ? TASK_PHASE_LABELS[phase] : null);
+
+/** 移す操作を大グループごとの組に分ける（見出しのない大グループが続けば 1 つの組にまとめる = 完了・取消） */
+function phaseGroupsOf(actions: readonly StateAction[]): StateMenuGroup[] {
+  const groups: { phase: TaskPhase; group: StateMenuGroup }[] = [];
+  for (const action of actions) {
+    const phase = taskPhaseOf(action.to);
+    const label = menuHeadOf(phase);
+    const last = groups.at(-1);
+    if (last && (last.phase === phase || (label === null && last.group.label === null))) last.group.actions.push(action);
+    else groups.push({ phase, group: { label, actions: [action] } });
+  }
+  return groups.map((g) => g.group);
 }
 
 /**
@@ -52,16 +74,18 @@ export function stateActionsOf(task: StateActionTask): StateAction[] {
  */
 export const moveLockOf = (task: Pick<TaskSummary, "lock">): string | null => (task.lock === null ? null : lockMoveNotice(task.lock));
 
-/** 状態のメニューの中身（locked = 押せない知らせの文だけを出す・actions = 移す操作を並べる） */
-export type StateMenu = { kind: "locked"; notice: string } | { kind: "actions"; actions: StateAction[] };
+/** 状態のメニューの中身（locked = 押せない知らせの文だけを出す・actions = 移す操作を組ごとに並べる） */
+export type StateMenu = { kind: "locked"; notice: string } | { kind: "actions"; groups: StateMenuGroup[] };
 
 /**
- * 状態のメニュー（1 件の画面の状態のチップ・一覧の行の右クリックの「状態を移す」）の中身。ロック中は項目を出さずに知らせの文だけにする
- * （コアがどの移し方も断るので、レビュー中の「終えて確認にする」「中断して戻す」も出さない）
+ * 状態のメニュー（1 件の画面の状態のチップ・一覧の行の右クリックの「状態を移す」）の中身。16 個を大グループの小見出しで区切る（レビュー中の 2 つは見出しなしの 1 組）。
+ * ロック中は項目を出さずに知らせの文だけにする（コアがどの移し方も断るので、レビュー中の「終えて確認にする」「中断して戻す」も出さない）
  */
 export function stateMenuOf(task: StateActionTask): StateMenu {
   const notice = moveLockOf(task);
-  return notice === null ? { kind: "actions", actions: stateActionsOf(task) } : { kind: "locked", notice };
+  if (notice !== null) return { kind: "locked", notice };
+  const actions = stateActionsOf(task);
+  return { kind: "actions", groups: reviewingSideOf(task.state) !== null ? [{ label: null, actions }] : phaseGroupsOf(actions) };
 }
 
 /** 人が完了にする前の確かめの見出し（添え書きはない。完了は知らせも出さないので、チェックのないステップが残っていてもそのまま完了にできる） */
