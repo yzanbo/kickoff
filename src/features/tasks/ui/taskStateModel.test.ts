@@ -7,7 +7,6 @@ import { makeTaskSummary } from "@shared/tasks/testing";
 import {
   allStepsChecked,
   closingChecksOf,
-  fixBadgeLabel,
   closingChoicesOf,
   closingPicksOf,
   doneConfirmOf,
@@ -113,10 +112,6 @@ test("実装後レビュー待ちにしますか？の知らせ: 実装中で、
   assert.equal(allStepsChecked(makeTaskSummary(1, { state: "implementing", steps_total: 2, steps_checked: 1 })), false);
   assert.equal(allStepsChecked(makeTaskSummary(1, { state: "implementing", steps_total: 0, steps_checked: 0 })), false);
   assert.equal(allStepsChecked(makeTaskSummary(1, { state: "impl_waiting", steps_total: 1, steps_checked: 1 })), false);
-});
-
-test("「直し」のバッジ: 完了から戻したときだけ。2 回目から回数を添える", () => {
-  assert.deepEqual([0, 1, 2, 5].map(fixBadgeLabel), [null, "直し", "直し 2", "直し 5"]);
 });
 
 test("理由の 1 行目: 空の行を飛ばし、書かれていなければ null", () => {

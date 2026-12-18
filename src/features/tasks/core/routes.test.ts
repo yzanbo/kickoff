@@ -128,12 +128,10 @@ test("ステップを書いて実装待ちにし、実装・実装後レビュ�
   assert.equal((await patch(1, { state: "impl_review_checking", via: "menu" })).status, 400);
   assert.equal((await patch(1, { state: "impl_review_waiting", via: "undo" })).body.task.state, "impl_review_waiting");
   assert.equal((await patch(1, { state: "impl_review_checking", via: "menu" })).body.task.state, "impl_review_checking");
-  const done = (await patch(1, { state: "done", via: "menu" })).body.task;
-  assert.deepEqual([done.state, done.fix_count], ["done", 0]);
-  // 完了から戻すと「直し」を数える（一覧にも出る）
-  const reopened = (await patch(1, { state: "impl_review_checking", via: "drag" })).body.task;
-  assert.deepEqual([reopened.state, reopened.fix_count], ["impl_review_checking", 1]);
-  assert.equal((await board()).tasks[0].fix_count, 1);
+  assert.equal((await patch(1, { state: "done", via: "menu" })).body.task.state, "done");
+  // 完了から戻せる（一覧にも出る）
+  assert.equal((await patch(1, { state: "impl_review_checking", via: "drag" })).body.task.state, "impl_review_checking");
+  assert.equal((await board()).tasks[0].state, "impl_review_checking");
   // 仕様作成へ戻しても、確定・ステップ・チェックは消さない（新しいリストを作らない。すぐ戻せば元どおり）
   const back = (await patch(1, { state: "spec_writing", via: "menu" })).body;
   assert.deepEqual([back.step_lists.map((l: { confirmed_at: string | null }) => l.confirmed_at), back.task.steps_checked, back.steps.length], [[confirmedAt], 1, 3]);

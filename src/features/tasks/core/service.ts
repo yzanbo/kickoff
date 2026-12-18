@@ -196,14 +196,14 @@ export function createTaskService(deps: TaskServiceDeps) {
     });
     return {
       row,
-      summary: summarizeTask(row, found, steps.countOf(row.id), records.proposals.pending({ taskId: row.id }).length, records.events.fixCountOf(row.id), review, reviews.fixRecords.countsOf(row.id, row.state), deps.locks.lockOf(row)),
+      summary: summarizeTask(row, found, steps.countOf(row.id), records.proposals.pending({ taskId: row.id }).length, review, reviews.fixRecords.countsOf(row.id, row.state), deps.locks.lockOf(row)),
     };
   };
 
   /** 一覧のうち取り込み待ちの中身を除いたものと、そのとき置き場を読んだ結果（AI の一覧は、取り込み待ちの数と探すのにタスク候補だけを使う） */
   const overview = async (project: Project): Promise<{ board: Omit<TaskBoard, "pending">; sync: TaskSync }> => {
     const found = await sync(project);
-    const [counts, fixes, reviewCounts, findingCounts] = [steps.counts(project.id), records.events.fixCounts(project.id), reviews.completedCounts(project.id), reviews.fixRecords.countsIn(project.id, new Map(found.tasks.map((t) => [t.id, t.state])))];
+    const [counts, reviewCounts, findingCounts] = [steps.counts(project.id), reviews.completedCounts(project.id), reviews.fixRecords.countsIn(project.id, new Map(found.tasks.map((t) => [t.id, t.state])))];
     const [startedSides, viewpointCounts] = [reviews.startedSides(project.id), reviews.viewpoints.counts(project.id)];
     const glance = (t: TaskRow) =>
       reviewGlanceOf(t, { completed: reviewCounts.get(t.id) ?? 0, startedSides: startedSides.get(t.id) ?? [], last: () => records.events.stateChanges(t.id).at(-1), viewpoints: viewpointCounts.get(t.id) });
@@ -211,7 +211,7 @@ export function createTaskService(deps: TaskServiceDeps) {
     const byTask = countBy(proposals, (p) => p.task_id);
     const byCandidate = countBy(proposals, (p) => p.candidate_path);
     const list = found.tasks
-      .map((t) => summarizeTask(t, found.resolution.found.get(t.id) != null, counts.get(t.id), byTask.get(t.id) ?? 0, fixes.get(t.id) ?? 0, glance(t), findingCounts.get(t.id) ?? EMPTY_FINDING_COUNTS, deps.locks.lockOf(t)))
+      .map((t) => summarizeTask(t, found.resolution.found.get(t.id) != null, counts.get(t.id), byTask.get(t.id) ?? 0, glance(t), findingCounts.get(t.id) ?? EMPTY_FINDING_COUNTS, deps.locks.lockOf(t)))
       .sort(compareTasks);
     const rows = new Map(candidates.list(project.id).map((r) => [r.path, r]));
     const events = new Map<string, StoredCandidateEvent[]>();

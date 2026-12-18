@@ -9,13 +9,12 @@ import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { TaskStateChip } from "@/features/chat/ui";
 import { deleteTask, renameTask } from "@/features/tasks/ui/taskActions";
-import { FixBadge } from "@/features/tasks/ui/parts/FixBadge";
 import { NoFindingsBadge } from "@/features/tasks/ui/parts/NoFindingsBadge";
 import { TaskStateMenuItems } from "@/features/tasks/ui/parts/TaskStateMenuItems";
 import type { TaskNav } from "@/features/tasks/ui/taskNav";
 
 /**
- * 1 件の画面の見出し: 一覧へ戻る・番号と名前（ダブルクリック・「…」で名前を変える）・「直し」と「指摘なし」のバッジ・状態のチップ（押すと移す先のメニュー。
+ * 1 件の画面の見出し: 一覧へ戻る・番号と名前（ダブルクリック・「…」で名前を変える）・「指摘なし」のバッジ・状態のチップ（押すと移す先のメニュー。
  * ロック中は作業中のチャットの知らせだけ）・「…」（名前を変える・消す）
  */
 export function TaskHeader({ nav, task }: { nav: TaskNav; task: TaskSummary }) {
@@ -43,7 +42,6 @@ export function TaskHeader({ nav, task }: { nav: TaskNav; task: TaskSummary }) {
           {task.name}
         </h2>
       )}
-      <FixBadge count={task.fix_count} />
       <NoFindingsBadge task={task} />
       <TaskStateChip
         className="task-head-state"

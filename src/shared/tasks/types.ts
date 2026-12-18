@@ -75,8 +75,6 @@ export interface TaskSummary {
   steps_checked: number;
   /** まだ押されていない確かめの数 */
   pending_proposals: number;
-  /** 完了から戻した回数（「直し」のバッジ。記録の状態の移り変わりから数え、もう一度完了にしても減らない。0 ならバッジを出さない） */
-  fix_count: number;
   /** 完了したレビューの累計（仕様レビューと実装後レビューを合わせた数） */
   review_completed_count: number;
   /** レビュー中で、その側の回が進行中か（回が始まる前（送信待ちのあいだ・送信待ちから消したあと）と、ほかの状態は false。確認へ移せるのは true のときだけ） */

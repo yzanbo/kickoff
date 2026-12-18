@@ -21,7 +21,6 @@ const running = (patch: Partial<AiTaskView> = {}): AiTaskView => ({
 
 test("一覧の行: 番号・名前・状態・ステップの進み・押されていない確かめ・見つからないフォルダ。取消は理由も、候補は完了・取消の印", () => {
   assert.equal(taskListLine(makeTaskSummary(63, { name: "設計", state: "implementing", steps_total: 12, steps_checked: 3, pending_proposals: 1 })), "- 0063 設計［実装中・ステップ 3/12・押されていない確かめ 1］");
-  assert.equal(taskListLine(makeTaskSummary(5, { name: "直す", state: "spec_writing", fix_count: 2 })), "- 0005 直す［仕様作成・完了から戻した 2 回］");
   // レビュー中の進みは、その側のいまの回の観点
   assert.equal(taskListLine(makeTaskSummary(7, { name: "見る", state: "impl_reviewing", steps_total: 3, steps_checked: 1 })), "- 0007 見る［実装後レビュー中・観点 1/3］");
   assert.equal(taskListLine(makeTaskSummary(2, { name: "古い案", state: "cancelled", cancel_reason: "やめた\n別の案で", folder_missing: true })), "- 0002 古い案［取消・フォルダが見つからない］ 取消の理由: やめた 別の案で");

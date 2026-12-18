@@ -11,7 +11,6 @@ import { formatDayTime } from "@/foundation/ui/lib/time";
 import { StatusSlot, summaryState, TaskStateBadge } from "@/features/chat/ui";
 import type { CandidateView, StateGroupView } from "@/features/tasks/ui/boardModel";
 import { chatStatesTip } from "@/features/tasks/ui/chatDotModel";
-import { FixBadge } from "@/features/tasks/ui/parts/FixBadge";
 import { NoFindingsBadge } from "@/features/tasks/ui/parts/NoFindingsBadge";
 import { StepProgressBar } from "@/features/tasks/ui/parts/StepProgressBar";
 import { ProposalCard } from "@/features/tasks/ui/proposal/ProposalCard";
@@ -77,7 +76,6 @@ function TaskRow({ s, task }: { s: TaskListState; task: TaskSummary }) {
         </span>
         {reason && <span className="task-row-reason muted">{reason}</span>}
       </span>
-      <FixBadge count={task.fix_count} />
       <NoFindingsBadge task={task} />
       {progress && (
         <span
