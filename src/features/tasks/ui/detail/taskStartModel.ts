@@ -1,5 +1,5 @@
-// 1 件の画面の頼むボタン（並びと見出しは @shared/tasks/startButtons）のポップオーバーの計算: 頼む先のチャットと行の状態の文・作業場所（実行したワークツリー）・
-// ブランチの初めの名前・始めるボタンの名前・始める手順
+// 1 件の画面の頼むボタン（並びと見出しは @shared/tasks/startButtons）を押せない理由と、ポップオーバーの計算: 頼む先のチャットと行の状態の文・
+// 作業場所（実行したワークツリー）・ブランチの初めの名前・始めるボタンの名前・始める手順
 import type { TaskState } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import type { ProviderStatus } from "@shared/ai/types";
@@ -7,9 +7,17 @@ import type { ProviderId } from "@shared/settings/types";
 import { folderName } from "@shared/chat/workplaceBoundaries";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import { taskBranchBase, unusedBranch, type TaskBranchPrefixChoice } from "@shared/tasks/branches";
+import { lockAskNotice, type TaskLock } from "@shared/tasks/lock";
 import type { TaskPromptKind } from "@shared/tasks/prompts";
 import type { TaskReview } from "@shared/tasks/reviews";
 import { byActive } from "@/features/chat/ui";
+
+/**
+ * 頼むボタンを押せない理由（ロック中は頼むときの知らせ。押せれば null）。ロックがあるのは AI の番（青）の状態だけなので、止まるのは［続ける］。
+ * ポップオーバーを開いているあいだは押せなくしない（開いたあとにロックがかかっても、開いているポップオーバーと始めている流れをそのままにする。
+ * 始めればコアが断り、フォームに理由が出る）
+ */
+export const startLockOf = (lock: TaskLock | null, open: boolean): string | null => (lock === null || open ? null : lockAskNotice(lock));
 
 /** 頼む先（チャットの ID か、新しいチャット） */
 export type StartTarget = number | "new";

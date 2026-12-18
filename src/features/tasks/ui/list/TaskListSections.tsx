@@ -191,7 +191,7 @@ export function CandidateSection({ s, candidates }: { s: TaskListState; candidat
 
 /**
  * 状態のまとまり（流れの順。完了・取消ははじめ畳む）。タスクの行を落とすとその状態へ移す（見出しと中の行のどこへでも。畳んだままでも落とせる）。
- * 落とせない理由（ステップがなく実装待ちにできない）は、運んでいる間だけ見出しにも添える
+ * 落とせない理由（ロック中・レビュー中。stateDropOf）は、運んでいる間だけ見出しにも添える
  */
 function StateSection({ s, group, drop }: { s: TaskListState; group: StateGroupView; drop: StateDropTarget }) {
   const key = foldKey.state(s.projectId, group.state);

@@ -5,13 +5,13 @@ import { MenuSub } from "@/foundation/ui/kit/MenuFlyout";
 import { menuGroups } from "@/foundation/ui/kit/menuParts";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { openTaskChat } from "@/features/tasks/ui/chatLinkActions";
-import { deleteTask, moveTaskState, setCandidateState, trashCandidateItem } from "@/features/tasks/ui/taskActions";
-import { stateActionsOf } from "@/features/tasks/ui/taskStateModel";
+import { TaskStateMenuItems } from "@/features/tasks/ui/parts/TaskStateMenuItems";
+import { deleteTask, setCandidateState, trashCandidateItem } from "@/features/tasks/ui/taskActions";
 import { addCandidateFolder, renameCandidateFolder, trashCandidateFolder } from "./candidateFolderActions";
 import { importLabelOf } from "./pendingModel";
 import type { ListMenuTarget, TaskListState } from "./useTaskList";
 
-/** タスクの行の右クリック: 開く・新しいチャット（このタスクにつながる。1 件の画面の「＋」と同じ）・状態を移す・消す */
+/** タスクの行の右クリック: 開く・新しいチャット（このタスクにつながる。1 件の画面の「＋」と同じ）・状態を移す（ロック中は作業中のチャットの知らせだけ）・消す */
 function TaskItems({ s, task }: { s: TaskListState; task: TaskSummary }) {
   const { projectId } = s;
   return menuGroups([
@@ -23,11 +23,7 @@ function TaskItems({ s, task }: { s: TaskListState; task: TaskSummary }) {
         新しいチャット
       </MenuItem>,
       <MenuSub key="state" label="状態を移す" menuLabel="状態を移す">
-        {stateActionsOf(task).map((action) => (
-          <MenuItem key={action.to} disabled={action.disabled !== null} title={action.disabled ?? undefined} onSelect={() => void moveTaskState(projectId, task, action, action.via ?? "menu")}>
-            {action.label}
-          </MenuItem>
-        ))}
+        <TaskStateMenuItems projectId={projectId} task={task} />
       </MenuSub>,
     ],
     [

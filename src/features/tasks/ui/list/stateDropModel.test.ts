@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { TASK_STATES, type TaskState } from "@shared/chat/chatTask";
+import { REVIEW_EXIT_ONLY } from "@shared/tasks/flow";
+import type { TaskLock } from "@shared/tasks/lock";
 import { makeTaskSummary } from "@shared/tasks/testing";
 import { draggedTaskOf, stateDropOf, stateGroupsFor } from "./stateDropModel";
 
@@ -53,6 +55,19 @@ test("stateDropOf: レビュー中のタスクはどこへも落とせない（�
     const values = Object.entries(drops(state)).filter(([to]) => to !== state);
     assert.ok(values.every(([, v]) => v === "blocked:reason"));
   }
+});
+
+test("stateDropOf: ロック中のタスクは、どの見出し（人の番・完了・取消も）へも落とせず、作業中のチャットの知らせを出す。レビュー中の理由より先に見る", () => {
+  const lock: TaskLock = { kind: "busy", chat_id: 7, chat_name: "実装", has_queue: false };
+  const notice = "チャット「実装」で AI が作業中です。止めてから移せます";
+  const implementing = makeTaskSummary(1, { state: "implementing", lock });
+  const reviewing = makeTaskSummary(1, { state: "impl_reviewing", review_started: true, review_back_state: "impl_review_waiting", lock });
+  for (const task of [implementing, reviewing]) {
+    for (const to of TASK_STATES) assert.deepEqual(stateDropOf(task, to), to === task.state ? { kind: "self" } : { kind: "blocked", reason: notice });
+  }
+  // ロックが外れれば、いつもの扱い（実装中からは人の番へ移せ、レビュー中はレビューの理由）
+  assert.equal(stateDropOf({ ...implementing, lock: null }, "impl_review_waiting").kind, "ok");
+  assert.deepEqual(stateDropOf({ ...reviewing, lock: null }, "done"), { kind: "blocked", reason: REVIEW_EXIT_ONLY });
 });
 
 test("draggedTaskOf: この一覧のプロジェクトの、一覧にある番号だけを返す", () => {

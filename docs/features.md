@@ -529,7 +529,7 @@
 | TSK-005 | 候補をタスク化する（次の番号のフォルダへ .md を移す） | tasks | T:tasks/routes,M |
 | TSK-006 | ツールパネルで開いた 1 件を覚える（欄はファイル・GitHub・参考資料・チャット・ステップ・レビュー指摘・記録の順） | tasks | M |
 | TSK-007 | 状態を移す（16 個・5 つの大グループ・誰の番の色。どこへでも移せ、人はメニュー・ドラッグで AI の番へ入れず、移しても消さない。完了は確認。取消理由は省ける・アーカイブ・ワークツリー削除。古い状態は割り当てて読む） | tasks | T:tasks/routes,routes.states,routes.reviews,tasks/routes.chats,taskStateModel,tasks/flow,legacyStates,migrations.v24,M |
-| TSK-058 | ロック: 青の状態で作業を頼まれたチャット（頼むボタンの先・青へ移した AI）か子孫が作業中（回答待ちも）は、人の移し・確かめ・［続ける］と外の AI の移し・作業の書き込みを断る | tasks | T:tasks/lock,lockModel,workerModel,routes.locks,tools.locks |
+| TSK-058 | ロック: 青の状態で作業を頼まれたチャット（頼むボタンの先・青へ移した AI）か子孫が作業中（回答待ちも）は、人の移し・確かめ・［続ける］と外の AI の移し・作業の書き込みを断る | tasks | T:tasks/lock,lockModel,workerModel,routes.locks,tools.locks,taskStateModel,stateDropModel,taskStartModel,M |
 | TSK-008 | ステップ（チェックと誰がいつ・直す・消す・並べ替え・足す（完了条件の上へ）・完了条件にする・全部済むと知らせ） | tasks | T:tasks/routes,routes.stepLists,M |
 | TSK-009 | 参考資料（ノート・タスク（ほかのプロジェクトも）・ファイル・URL・チャット。理由のメモ・押して開く・落として足す・ない先は見つからない） | tasks | T:tasks/routes,routes.refs,refModel,refDropModel,M |
 | TSK-010 | フォルダの中を木で見て開く | tasks | T:fileTreeModel,M |
@@ -567,7 +567,7 @@
 | TSK-042 | 新しいワークツリーの接頭辞 8 候補＋なし・AI編集可否・左 1 プッシュ実効値表示と［AI に考えてもらう］［∨］詳細（モデル一覧 4 AI でモデル・推論の深さ・指示、Cursor は既定、プロジェクト既定保存） | tasks | T:routes.start,routes.branchSuggest,branches,branchSuggestModel,taskStartModel,M |
 | TSK-043 | 候補・ファイル・参考資料のノートを資料のウィンドウにタブで開く（プロジェクトごとに 1 つ・本体より前・最後のタブを閉じると閉じる） | notes | T:docsWindowModel,M |
 | TSK-044 | 中央のチャット・右の欄の子チャットを開いたとき、表示中のツールパネル（別ウィンドウも）の同一プロジェクトの別タスク詳細を紐づくタスクへ切り替える（一覧・閉じたパネル・手動選択は保つ。書きかけは 3 択で確認） | tasks | T:chatSelectionModel,taskFollowModel,stepDrafts,askQueue,M |
-| TSK-052 | いま見えているチャット（中央・右の欄の子チャット。サイドバーで灰色になる行と同じ。アーカイブ済みも）のタスクの行を一覧で灰色にする（一覧と同じプロジェクトだけ・候補の行は付けない・ツールパネルとその別ウィンドウと画面だけの別ウィンドウ） | tasks | T:highlightModel,knownChatHooks,childChatsRelay,M |
+| TSK-052 | いま見えているチャット（中央・右の欄の子チャット。アーカイブ済みも）のタスクの行を一覧で灰色にする（一覧と同じプロジェクトだけ・候補の行は付けない・ツールパネルとその別ウィンドウと画面だけの別ウィンドウ） | tasks | T:highlightModel,knownChatHooks,childChatsRelay,M |
 | TSK-053 | 灰色の行のある畳んだまとまり（大見出しも）を一時的に開く（覚えは変えず新しいチャットが見えるまで開いたまま・押して畳んだ見出しは開かない・運ぶ間は待つ・画面だけの別ウィンドウは開かない） | tasks | T:foldModel,M |
 | TSK-054 | 灰色の行が増えた・新しい選択・一覧が見えたとき、隠れていればそこまでスクロール（見えていれば動かさない・開く動きのあと 1 回・運ぶ間は待つ・閉じたツールパネルと画面だけの別ウィンドウは動かさない） | tasks | T:scrollModel,M |
 | TSK-045 | 「レビュー指摘」の欄にレビューごとの見出し（側・番号・状態・観点と指摘の数）・部分（コード・仕様）・観点（人は足す・直す・消す・チェック）・経緯・過去資料を出し、欄・回・リスト・行の開閉を独立保存 | tasks | T:tasks/reviews,db/reviews,taskFoldKeys,taskReviewsModel,taskStepsModel,migrations.v21,migrations.v26,M |

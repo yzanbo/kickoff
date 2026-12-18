@@ -5,6 +5,7 @@ import { startButtonsOf, type StartButton } from "@shared/tasks/startButtons";
 import type { TaskDetail } from "@shared/tasks/types";
 import { Popover, usePopover } from "@/foundation/ui/kit/Popover";
 import { TaskStartForm } from "./TaskStartForm";
+import { startLockOf } from "./taskStartModel";
 import { useTaskStart } from "./useTaskStart";
 
 /**
@@ -28,7 +29,7 @@ export function TaskStartButtons({ projectId, detail }: { projectId: number; det
 
 /**
  * 頼むボタン 1 つ。押すと確かめのポップオーバー（見出しはボタンごと。［どのチャットで］の枠（チャット・AI・頼む文・ステップを書いたら止まる）と［作業場所］の枠）。
- * 始めている間（作業場所を移す確かめのダイアログも）は外を押しても閉じない
+ * 始めている間（作業場所を移す確かめのダイアログも）は外を押しても閉じない。ロック中は押せず、乗せると作業中のチャットを出す（開いているあいだは除く。startLockOf）
  */
 function TaskStartButton({
   projectId,
@@ -46,13 +47,24 @@ function TaskStartButton({
   // 中の ref は分けて受ける（オブジェクトのまま pop.anchor を ref に渡すと React Compiler が外す）
   const { anchor, ...pop } = usePopover();
   const s = useTaskStart(projectId, detail, button, state, freeze);
+  const blocked = startLockOf(detail.task.lock, pop.open);
   const close = () => {
     pop.close();
     s.closed();
   };
   return (
     <>
-      <button ref={anchor} type="button" className="btn btn-primary" data-size="sm" aria-haspopup="dialog" aria-expanded={pop.open} onClick={pop.toggle}>
+      <button
+        ref={anchor}
+        type="button"
+        className="btn btn-primary"
+        data-size="sm"
+        disabled={blocked !== null}
+        data-tip={blocked ?? undefined}
+        aria-haspopup="dialog"
+        aria-expanded={pop.open}
+        onClick={pop.toggle}
+      >
         {button.label}
       </button>
       {/* 始めている間と、［実装の作業場所をここにする］の確かめのダイアログを出している間は閉じない（ダイアログを押すのも外を押したことになるため） */}

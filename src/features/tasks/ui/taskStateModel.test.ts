@@ -2,11 +2,25 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeChat } from "@shared/chat/testing";
 import { makeWorktree } from "@shared/foundation/testing/data";
+import type { TaskLock } from "@shared/tasks/lock";
 import { makeTaskSummary } from "@shared/tasks/testing";
-import { allStepsChecked, closingChecksOf, fixBadgeLabel, closingChoicesOf, closingPicksOf, doneConfirmOf, firstLine, remainingWorktrees, stateActionsOf } from "./taskStateModel";
+import {
+  allStepsChecked,
+  closingChecksOf,
+  fixBadgeLabel,
+  closingChoicesOf,
+  closingPicksOf,
+  doneConfirmOf,
+  firstLine,
+  moveLockOf,
+  remainingWorktrees,
+  stateActionsOf,
+  stateMenuOf,
+} from "./taskStateModel";
 
 const actions = (patch: Parameters<typeof makeTaskSummary>[1]) => stateActionsOf(makeTaskSummary(1, patch)).map((a) => [a.kind, a.to, a.label, a.disabled]);
 const AI = "AI に頼むと入ります";
+const lockOf = (kind: TaskLock["kind"], hasQueue = false): TaskLock => ({ kind, chat_id: 7, chat_name: "実装", has_queue: hasQueue });
 
 test("状態を移す操作: いまの状態のほかのすべてを、進める先は流れの順・戻す先は近い順に並べ、取消を最後に置く。AI の番（青）は押せない", () => {
   assert.deepEqual(actions({ state: "impl_review_checking" }), [
@@ -58,6 +72,32 @@ test("状態を移す操作: レビュー中は「終えて確認にする」（
   ]);
   // 回が始まる前は終える回がないので、中断だけ。戻る先が分からなければ流れの 1 つ前
   assert.deepEqual(exits({ state: "spec_reviewing", review_started: false, review_back_state: null }), [["spec_writing", "レビューを中断して、仕様作成に戻す", "undo"]]);
+});
+
+test("状態のメニュー: ロック中は項目を出さずに作業中のチャットの知らせだけ（レビュー中の「終える」「中断して戻す」も出さない）。ロックしていなければ移す操作", () => {
+  assert.deepEqual(stateMenuOf(makeTaskSummary(1, { state: "implementing", lock: lockOf("busy") })), {
+    kind: "locked",
+    notice: "チャット「実装」で AI が作業中です。止めてから移せます",
+  });
+  const reviewing = makeTaskSummary(1, { state: "impl_reviewing", review_started: true, review_back_state: "impl_review_waiting", lock: lockOf("answer_waiting") });
+  assert.deepEqual(stateMenuOf(reviewing), { kind: "locked", notice: "チャット「実装」の AI が返事を待っています。止めると移せます（答えると作業が続きます）" });
+  // ロックが外れたら、いつもの移す操作（レビュー中なら終える・中断して戻す）
+  const free = { ...reviewing, lock: null };
+  assert.deepEqual(stateMenuOf(free), { kind: "actions", actions: stateActionsOf(free) });
+  assert.deepEqual(
+    stateActionsOf(free).map((a) => a.to),
+    ["impl_review_checking", "impl_review_waiting"],
+  );
+});
+
+test("人が移せない理由: ロック中は人が状態を移すときの知らせ（知らせのボタンも押せない）。移す操作の一覧はロックで変えない", () => {
+  const locked = makeTaskSummary(1, { state: "implementing", steps_total: 2, steps_checked: 2, lock: lockOf("queued") });
+  assert.equal(moveLockOf(locked), "チャット「実装」の送信待ちに入っています。送信待ちから消すと移せます");
+  assert.equal(moveLockOf(makeTaskSummary(1, { state: "implementing", lock: lockOf("busy", true) })), "チャット「実装」で AI が作業中です。送信待ちを止めてから止めると移せます");
+  assert.equal(moveLockOf(makeTaskSummary(1, { state: "implementing" })), null);
+  // 知らせのボタンは、ロック中も同じ移す先を引いて押せないボタンにする
+  assert.deepEqual(stateActionsOf(locked), stateActionsOf({ ...locked, lock: null }));
+  assert.equal(allStepsChecked(locked), true);
 });
 
 test("完了にする確かめ: チェックのないステップが残っていれば数を添える", () => {

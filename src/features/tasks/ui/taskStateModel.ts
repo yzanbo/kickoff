@@ -1,8 +1,9 @@
-// タスクの状態を移す操作の一覧（状態のバッジ・一覧の右クリックの「状態を移す」）と、確かめの文・完了・取消に添える選び
+// タスクの状態を移す操作の一覧（状態のバッジ・一覧の右クリックの「状態を移す」）と、ロック中に移せない理由・確かめの文・完了・取消に添える選び
 import { TASK_STATE_LABELS, TASK_STATES, taskTitle, type TaskState } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import { handMoveBlockReason, reviewExitActionsOf } from "@shared/tasks/flow";
+import { lockMoveNotice } from "@shared/tasks/lock";
 import { PROPOSAL_KIND_LABELS, type TaskMoveVia, type TaskSummary } from "@shared/tasks/types";
 
 /** move = ほかの状態へ進める・戻す・done = 完了へ（確かめる）・cancel = 取消へ（理由を聞く） */
@@ -21,8 +22,8 @@ export interface StateAction {
 
 const order = (state: TaskState): number => TASK_STATES.indexOf(state);
 
-/** stateActionsOf・stateDropOf で参照するタスクの最小項目 */
-export type StateActionTask = Pick<TaskSummary, "state" | "review_started" | "review_back_state">;
+/** stateActionsOf・stateMenuOf・stateDropOf で参照するタスクの最小項目（lock は移す操作の一覧を変えず、メニューとドラッグを止めるのに使う） */
+export type StateActionTask = Pick<TaskSummary, "state" | "review_started" | "review_back_state" | "lock">;
 
 /**
  * いまの状態から人が移せる先（進める先を流れの順に、戻す先を近い順に、取消をいつも最後に）。どの状態へも移せるが、
@@ -43,6 +44,24 @@ export function stateActionsOf(task: StateActionTask): StateAction[] {
   });
   if (from !== "cancelled") actions.push({ kind: "cancel", to: "cancelled", label: `${PROPOSAL_KIND_LABELS.cancel}…`, disabled: null });
   return actions;
+}
+
+/**
+ * 人が状態を移せない理由（ロック中は作業中のチャットの知らせ。ロックしていなければ null）。状態のメニュー・一覧のドラッグ・1 件の画面の知らせのボタンで同じ文を出す。
+ * 移す操作の一覧（stateActionsOf）はロックで空にしない（知らせのボタンも、その一覧から移す先を引いて押せないボタンを出すため）
+ */
+export const moveLockOf = (task: Pick<TaskSummary, "lock">): string | null => (task.lock === null ? null : lockMoveNotice(task.lock));
+
+/** 状態のメニューの中身（locked = 押せない知らせの文だけを出す・actions = 移す操作を並べる） */
+export type StateMenu = { kind: "locked"; notice: string } | { kind: "actions"; actions: StateAction[] };
+
+/**
+ * 状態のメニュー（1 件の画面の状態のチップ・一覧の行の右クリックの「状態を移す」）の中身。ロック中は項目を出さずに知らせの文だけにする
+ * （コアがどの移し方も断るので、レビュー中の「終えて確認にする」「中断して戻す」も出さない）
+ */
+export function stateMenuOf(task: StateActionTask): StateMenu {
+  const notice = moveLockOf(task);
+  return notice === null ? { kind: "actions", actions: stateActionsOf(task) } : { kind: "locked", notice };
 }
 
 /** チェックのないステップの数の添え書き（完了にする確かめ・前に AI が出した完了の確かめで同じ。残っていても完了にできる。なければ null） */
