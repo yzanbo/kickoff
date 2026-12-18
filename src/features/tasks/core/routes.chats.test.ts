@@ -1,10 +1,10 @@
-// API のテスト: タスクとチャットのつながり（つなぐ・外す・つなぎ替える・子孫の引き継ぎ・ファイルのチャット・チャットに添えるタスクと知らせ・
+// API のテスト: タスクとチャットのつながり（つなぐ・外す・つなぎ替える・子孫の引き継ぎと子チャットだけを断る・ファイルのチャット・チャットに添えるタスクと知らせ・
 // ほかのプロジェクトへ移す・親から外す・タスクを消す・確かめのつなぎ替えとアーカイブ・人の完了・取消のアーカイブ）。共通の準備は testing/testServer.ts
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
-import type { TaskState } from "@shared/chat/chatTask";
+import { CHILD_CHAT_LINK_NOTE, CHILD_CHAT_UNLINK_NOTE, type TaskState } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import type { BusEvent } from "@shared/foundation/contract";
 import type { TaskDetail, TaskEventDetail, TaskMoveVia } from "@shared/tasks/types";
@@ -93,36 +93,34 @@ test("ほかのタスクにつながったチャットは relink を付けたと
   assert.equal((await link(99, c.id)).status, 404);
 });
 
-test("外す: 引き継いだ子チャットは引き継ぎを外した印になり、その子孫も外れる。直につないだものは行を消し、親から引き継ぐなら印を残す", async () => {
+test("外す: 直につないだ行を消して記録に残り、子孫も外れる。子チャットだけをつなぐ・つなぎ替える・外すのは断る（親にタスクがなくても）", async () => {
   const { k, create, chat, link, unlink, taskOf, records } = setupLinks();
   const n = await create("外す");
+  const other = await create("ほか");
   const parent = chat({ title: "親" });
   const child = chat({ title: "子", parent_chat_id: parent.id });
   const grandchild = chat({ title: "孫", parent_chat_id: child.id });
   await link(n, parent.id);
 
-  assert.equal((await unlink(n, child.id)).status, 200);
-  assert.equal(await taskOf(child.id), null);
-  assert.equal(await taskOf(grandchild.id), null);
-  assert.equal(await taskOf(parent.id), `${n}:direct`);
-  assert.equal((await unlink(n, child.id)).status, 409);
-  // 引き継ぎを外した子チャットも、直につなげば戻る
-  await link(n, child.id);
-  assert.equal(await taskOf(grandchild.id), `${n}:inherited`);
-  // 親が同じタスクにつながったまま直のつながりを外すと、親から引き継がない（タスクなし）
-  await unlink(n, child.id);
-  assert.equal(await taskOf(child.id), null);
-  // 親を外すと行が消える（子は印のまま）
-  await unlink(n, parent.id);
-  assert.equal(await taskOf(parent.id), null);
-  const rows = k.db.prepare("SELECT chat_id, task_id FROM task_chats ORDER BY chat_id").all();
-  assert.deepEqual(
-    rows.map((r) => ({ ...r })),
-    [{ chat_id: child.id, task_id: null }],
-  );
+  const refusedUnlink = await unlink(n, child.id);
+  assert.equal(refusedUnlink.status, 400);
+  assert.equal(errorOf(refusedUnlink), CHILD_CHAT_UNLINK_NOTE);
+  for (const [number, relink] of [[other, undefined], [other, true], [n, undefined]] as const) {
+    const refused = await link(number, grandchild.id, relink);
+    assert.equal(refused.status, 400);
+    assert.equal(errorOf(refused), CHILD_CHAT_LINK_NOTE);
+  }
+  assert.deepEqual([await taskOf(child.id), await taskOf(grandchild.id)], [`${n}:inherited`, `${n}:inherited`]);
+
+  // 親を外すと行が消え、子孫も外れる。親にタスクがなくても、子チャットだけはつながない
+  assert.equal((await unlink(n, parent.id)).status, 200);
+  assert.deepEqual([await taskOf(parent.id), await taskOf(grandchild.id)], [null, null]);
+  assert.equal((await unlink(n, parent.id)).status, 409);
+  assert.equal((await link(n, child.id)).status, 400);
+  assert.equal((k.db.prepare("SELECT COUNT(*) AS n FROM task_chats").get() as { n: number }).n, 0);
   assert.deepEqual(
     (await records(n)).map((d) => `${d.kind}:${d.chat_id}`),
-    [`chat_linked:${parent.id}`, `chat_unlinked:${child.id}`, `chat_linked:${child.id}`, `chat_unlinked:${child.id}`, `chat_unlinked:${parent.id}`],
+    [`chat_linked:${parent.id}`, `chat_unlinked:${parent.id}`],
   );
 });
 
@@ -231,6 +229,22 @@ test("つなぎ替えの確かめは、人が先にそのタスクへつない�
   assert.equal(await statusOf(p2), "stale");
   assert.equal((await api("DELETE /api/chats/:chatId", { params: { chatId: third.id } })).status, 200);
   assert.equal(await statusOf(p3), "stale");
+});
+
+test("子チャットへのつなぎ替えの確かめは、押すと「済んでいます」になり、残っていたものもつなぐ・外すのあとに済みになる", async () => {
+  const { create, chat, link, taskOf, propose, accept, statusOf } = setupLinks();
+  const a = await create("前");
+  const b = await create("後");
+  const parent = chat({ title: "親" });
+  const child = chat({ title: "子", parent_chat_id: parent.id });
+  await link(a, parent.id);
+  const pressed = propose(b, "relink_chat", { chat_id: child.id });
+  assert.equal((await accept(pressed)).status, 409);
+  assert.equal(await statusOf(pressed), "stale");
+  assert.equal(await taskOf(child.id), `${a}:inherited`);
+  const left = propose(b, "relink_chat", { chat_id: child.id });
+  await link(b, chat({ title: "ほか" }).id);
+  assert.equal(await statusOf(left), "stale");
 });
 
 test("人が完了・取消にするとき archive_chats を付けると、つないだチャットもしまう（付けなければしまわない。ほかの移り方では何もしない）", async () => {

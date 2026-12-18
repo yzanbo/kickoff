@@ -47,7 +47,7 @@ const t63: BucketHead = { key: "p1/t:63", kind: "task", label: "0063 タスク",
 const untasked: BucketHead = { key: "p1/t:none", kind: "untasked", label: "タスクなし", projectId: 1 };
 const linked = (number: number, link: ChatTask["link"] = "direct") => ({ ...task63, number, link });
 
-test("clusterTabDrop: チャットのタブをタスクに落とすとつなぎ（つなぎ替えも）、タスクなしなら外す。変わらない・ファイルのチャット・下書きは何もしない", () => {
+test("clusterTabDrop: チャットのタブをタスクに落とすとつなぎ（つなぎ替えも）、タスクなしなら外す。変わらない・ファイルのチャット・子チャット・下書きは何もしない", () => {
   const free = makeChat(3);
   assert.deepEqual(clusterTabDrop(t63, chatTab(3), free), { kind: "task", target: { projectId: 1, task: task63 }, plan: { link: [free], relink: 0, unlink: [] } });
   const other = makeChat(3, { task: linked(70) });
@@ -57,6 +57,9 @@ test("clusterTabDrop: チャットのタブをタスクに落とすとつなぎ�
   assert.deepEqual(clusterTabDrop(untasked, chatTab(3), inside), { kind: "task", target: { projectId: 1, task: null }, plan: { link: [], relink: 0, unlink: [inside] } });
   assert.equal(clusterTabDrop(untasked, chatTab(3), free), null);
   assert.equal(clusterTabDrop(untasked, chatTab(3), makeChat(3, { task: linked(63, "file") })), null);
+  // 子チャットは親と同じタスクになるので、子チャットのタブだけではつなぐ・外すをしない
+  assert.equal(clusterTabDrop(t63, chatTab(3), makeChat(3, { parent_chat_id: 1, task: linked(70, "inherited") })), null);
+  assert.equal(clusterTabDrop(untasked, chatTab(3), makeChat(3, { parent_chat_id: 1, task: linked(63, "inherited") })), null);
   assert.equal(clusterTabDrop(t63, chatTab(3), makeChat(3, { project_id: 2 })), null);
   assert.equal(clusterTabDrop(t63, { key: "new:1", kind: "new" }, undefined, { projectId: 1 }), null);
 });

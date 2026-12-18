@@ -539,7 +539,7 @@
 | TSK-012 | 名前を変える・消す（フォルダはゴミ箱へ） | tasks | T:tasks/routes,M |
 | TSK-013 | 外でフォルダ名を変えた・動かしても見つけ直す | tasks | T:folders,tasks/routes |
 | TSK-014 | チャットをつなぐ・外す・つなぎ替える（🔗・サイドバーとボードの右クリック・AI がつないだ行。つなぎ替えは確かめ・両方に記録） | tasks | T:tasks/routes.chats,taskChatModel,M |
-| TSK-015 | 子チャットは近い先祖のタスクを引き継ぐ（外すと子孫も外れる）。フォルダの中のノートのチャットはファイルのチャット（外せない） | tasks | T:chatLinks,tasks/routes.chats |
+| TSK-015 | 子チャットはいちばん上の親のタスク（単独ではつなぐ・外すを断り画面に出さない）。フォルダの中のノートのチャットはファイルのチャット（外せない） | tasks | T:chatLinks,tasks/routes.chats,migrations.v33 |
 | TSK-016 | 1 件の画面の「チャット」（直のものの下に子・ファイルのチャット・アーカイブを畳む。×・右クリックで外す） | tasks | T:taskChatModel,M |
 | TSK-017 | 一覧の行の左端につながるチャットの最も強い状態の点（重ねると状態ごとの数。ない行も幅を空ける） | tasks | T:chatDotModel,M |
 | TSK-018 | チャットをほかのプロジェクトへ移すと外して記録・タスクを消すとつながりだけ外れる | tasks | T:tasks/routes.chats |
@@ -553,10 +553,10 @@
 | TSK-026 | ⚙ の「タスク」節（ブランチ名接頭辞・AI 編集可否。共通は非表示、と 6 つの頼み方・差し込み・既定復元） | tasks | T:tasks/prompts,routes.start,routes.branchSuggest,migrations.v28,M |
 | TSK-027 | サイドバー・タブの列のまとめ方「タスク別」（タスクの一覧の順・タスクなしは下・完了・取消は初め閉じる） | chatList | T:taskBuckets,bucketTreeModel,M |
 | TSK-028 | ボードの列「タスクの状態」（16 個を流れの順・タスクなしは最後・落としても変わらない。全プロジェクトのボードも）とレーン「タスク」（プロジェクトのボード） | board | T:layout,M |
-| TSK-029 | タスクの見出し・レーン・タブのまとまりへチャットを落とすとつなぐ（つなぎ替えは確かめ・アーカイブ済みは除く。タスクなしは外す） | tasks | T:dropPlan,clusterTabDrop,chatDropModel,M |
+| TSK-029 | タスクの見出し・レーン・タブのまとまりへチャットを落とすとつなぐ（つなぎ替えは確かめ・アーカイブ済みと子は除く。タスクなしは外す） | tasks | T:dropPlan,clusterTabDrop,chatDropModel,M |
 | TSK-030 | ノートの一覧のタスクのフォルダと完了・取消のタスク候補に状態のバッジ | tasks | T:noteTaskModel,M |
 | TSK-031 | 見つからないノートの番号付きのフォルダを同じ番号のタスクで探し直す（open_note・リンク・開いたノート） | tasks | T:relocate,tasks/tools,noteRelocateModel,M |
-| TSK-032 | 取り込み待ち（DB にない番号付きのフォルダ。一覧の上）を行のボタンか［まとめて取り込む］で取り込む（印は状態へ・番号で始まる名前のチャットをつなぐ・同じ番号は除く） | tasks | T:importing,routes.imports,pendingModel,boardModel,M |
+| TSK-032 | 取り込み待ち（DB にない番号付きのフォルダ。一覧の上）を行のボタンか［まとめて取り込む］で取り込む（印は状態へ・番号で始まる名前の親のないチャットをつなぐ・同じ番号は除く） | tasks | T:importing,routes.imports,pendingModel,boardModel,M |
 | TSK-033 | 番号付きのフォルダと置き場はほかのプロジェクト・共通へ移さない（タスク候補は状態ごと運ぶ） | tasks | T:tasks/routes.transfer |
 | TSK-034 | 完了から戻したタスクに「直し」のバッジ（一覧の行・1 件の画面。2 回目から回数。消さない） | tasks | T:taskStateModel,tasks/routes,M |
 | TSK-035 | 仕様レビュー確認・実装後レビュー確認の 1 件の画面に、その側のいちばん新しい「仕様レビュー N.md」「実装後レビュー N.md」（古い「レビュー N.md」は実装後）を開く行 | tasks | T:fileTreeModel,tasks/names,M |
@@ -565,7 +565,7 @@
 | TSK-038 | 実装中・レビュー中（観点）・実装後レビュー修正中に進みバー（一覧行下端・詳細はステップ/指摘見出し下。数維持） | tasks | T:tasks/steps,M |
 | TSK-039 | 一覧の行を状態の小見出しへ落として移す（AI の番は薄く落とせない。完了・取消は確かめる。運ぶ間は空の状態・たたんだ見出しへも） | tasks | T:stateDropModel,taskStateModel,M |
 | TSK-040 | 1 件の画面の「＋」・一覧の行の右クリックの「新しいチャット」（入力欄が空のタブ。送ると最初の作業の前に直につなぐ・状態は移さない） | tasks | T:routes.start,newChatDrafts,M |
-| TSK-041 | AI に頼んで作ったタスク（create_task。候補からも）にそのチャットをつなぐ（ほかのタスクにつながっていれば、つなぎ替えの確かめのカード） | tasks | T:tools.proposals,tasks/tools |
+| TSK-041 | AI に頼んで作ったタスク（create_task。候補からも）にそのチャットをつなぐ（ほかのタスクにつながっていればつなぎ替えの確かめ。子チャットはつながない） | tasks | T:tools.proposals,tasks/tools |
 | TSK-042 | 新しいワークツリーの接頭辞 8 候補＋なし・AI編集可否・左 1 プッシュ実効値表示と［AI に考えてもらう］［∨］詳細（モデル一覧 4 AI でモデル・推論の深さ・指示、Cursor は既定、プロジェクト既定保存） | tasks | T:routes.start,routes.branchSuggest,branches,branchSuggestModel,taskStartModel,M |
 | TSK-043 | 候補・ファイル・参考資料のノートを資料のウィンドウにタブで開く（プロジェクトごとに 1 つ・本体より前・最後のタブを閉じると閉じる） | notes | T:docsWindowModel,M |
 | TSK-044 | 中央のチャット・右の欄の子チャットを開いたとき、表示中のツールパネル（別ウィンドウも）の同一プロジェクトの別タスク詳細を紐づくタスクへ切り替える（一覧・閉じたパネル・手動選択は保つ。書きかけは 3 択で確認） | tasks | T:chatSelectionModel,taskFollowModel,stepDrafts,askQueue,M |

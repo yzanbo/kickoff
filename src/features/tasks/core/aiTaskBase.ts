@@ -76,10 +76,17 @@ export const taskRef = (t: TaskRow, project: string | null = null): string => `�
 export const OTHER_PROJECT_LINK =
   "このチャットはほかのプロジェクトのチャットなので、このタスクにはつなげません（つなげるのは同じプロジェクトのチャットだけ）。このタスクの作業を頼まれたら、このチャットをそのプロジェクトへ移す（move_workplace の project）か、そのプロジェクトに新しいチャットを作る（create_chat の project）かを利用者に聞いてください。";
 
-/** 呼んだチャットとタスクのつながりと、次にすること（read_task の結果の 1 行） */
+/**
+ * 呼んだチャットとタスクのつながりと、次にすること（read_task の結果の 1 行）。子チャットは親と同じタスクで、子チャットだけをつなぐ・つなぎ替える
+ * ことはできないので、link_chat・relink_chat の代わりに、利用者に親から外してもらうよう案内する
+ */
 export function chatLinkText(d: TaskToolDeps, self: Chat, project: Project, task: TaskRow): string {
   if (self.project_id !== project.id) return `- このチャット: ${OTHER_PROJECT_LINK}`;
   const now = d.chats.linkOf(self);
+  if (self.parent_chat_id !== null && now?.task.id !== task.id) {
+    const where = now ? `いまは${taskRef(now.task)}` : "いまはどのタスクにもつながっていません";
+    return `- このチャット: 子チャットなので、親と同じタスクになります（${where}）。子チャットだけを別のタスクにはつなげない（link_chat も propose_task の relink_chat も断られる）ので、このタスクの作業をするなら、利用者に親から外してもらってください。`;
+  }
   if (!now) return "- このチャット: どのタスクにもつながっていません。このタスクの作業（仕様レビュー・実行する・続けるなど）をするなら、link_chat でつないでください（読むだけではつながりません）。";
   if (now.task.id === task.id) return `- このチャット: このタスクにつながっています（${now.link === "direct" ? "直につないだ" : now.link === "inherited" ? "親のチャットから引き継いだ" : "タスクのフォルダの中のファイルのチャット"}）。`;
   return `- このチャット: ${taskRef(now.task)}につながっています。このタスクの作業をするなら、つなぎ替えるか利用者に聞き、つなぎ替えるなら propose_task の relink_chat で確かめを出してください。`;

@@ -107,9 +107,10 @@ test("タスク候補: 押されていない確かめのある候補があると
   ]);
 });
 
-test("link_chat の行: つないだタスクにいまもつながっていれば外せる（ファイルのチャットは外せない）。ほかへ移った・外れたことも分かる", () => {
+test("link_chat の行: つないだタスクにいまも直につながっていれば外せる（ファイルのチャット・子チャットは外せない）。ほかへ移った・外れたことも分かる", () => {
   assert.deepEqual(linkRowOf({ number: 63 }, makeChatTask(63)), { action: "link", number: 63, canUnlink: true, movedTo: null, gone: false });
   assert.equal(linkRowOf({ number: 63 }, makeChatTask(63, "file"))?.canUnlink, false);
+  assert.equal(linkRowOf({ number: 63 }, makeChatTask(63, "inherited"))?.canUnlink, false);
   assert.deepEqual(linkRowOf({ number: 63, action: "link" }, makeChatTask(71)), { action: "link", number: 63, canUnlink: false, movedTo: 71, gone: false });
   assert.deepEqual(linkRowOf({ number: 63 }, null), { action: "link", number: 63, canUnlink: false, movedTo: null, gone: true });
   assert.deepEqual(linkRowOf({ number: 63, action: "unlink" }, null), { action: "unlink", number: 63, canUnlink: false, movedTo: null, gone: false });

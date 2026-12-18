@@ -147,6 +147,13 @@ export const TASK_LINK_LABELS: Record<TaskLink, string> = { direct: "直につ�
 /** タスクのフォルダの中のファイルのチャットを外せない理由（コアの断る理由と、押せない「タスクから外す」の説明で同じ文） */
 export const FILE_CHAT_NOTE = "タスクのフォルダの中のファイルのチャットは外せません（ファイルをフォルダの外へ動かすと外れます）";
 
+/**
+ * 子チャットだけをつなぐ・つなぎ替える・外すのを断る理由（子チャットは家系のいちばん上の親チャットと同じタスクになる）。コア・AI の link_chat・
+ * チャットの一覧のドラッグで同じ文（ドラッグを決める chatList は tasks の取り決めを読めないので、ここに置く）
+ */
+export const CHILD_CHAT_LINK_NOTE = "子チャットは親と同じタスクになります。別のタスクにつなぐときは、親から外してください";
+export const CHILD_CHAT_UNLINK_NOTE = "子チャットは親と同じタスクになります。外すときは、親から外してください";
+
 /** チャットに添えるタスク（つながっていなければチャットの task は null） */
 export interface ChatTask {
   number: number;

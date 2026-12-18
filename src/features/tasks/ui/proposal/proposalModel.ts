@@ -109,7 +109,7 @@ export function withProposal(detail: TaskDetail, p: TaskProposal): TaskDetail {
 export interface LinkRowView {
   action: "link" | "unlink";
   number: number;
-  /** つないだ行で、いまもそのタスクにつながっていて外せる（ファイルのチャットは外せない） */
+  /** つないだ行で、いまもそのタスクに直につながっていて外せる（ファイルのチャットと、親から引き継いだ子チャットは外せない） */
   canUnlink: boolean;
   /** つないだ行で、いまはほかのタスクにつながっていればその番号（つながっていなければ null） */
   movedTo: number | null;
@@ -122,5 +122,5 @@ export function linkRowOf(input: Record<string, unknown>, now: Pick<ChatTask, "n
   if (typeof number !== "number" || !Number.isSafeInteger(number) || number < 1) return null;
   if (input.action === "unlink") return { action: "unlink", number, canUnlink: false, movedTo: null, gone: false };
   const here = now?.number === number;
-  return { action: "link", number, canUnlink: here && now?.link !== "file", movedTo: now && !here ? now.number : null, gone: now === null };
+  return { action: "link", number, canUnlink: here && now?.link === "direct", movedTo: now && !here ? now.number : null, gone: now === null };
 }

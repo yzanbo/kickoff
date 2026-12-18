@@ -164,7 +164,7 @@ test("同じ番号のフォルダは取り込めない（DB に記録したフ�
   assert.deepEqual((await board()).pending.map((p) => p.folder), ["0001_写し"]);
 });
 
-test("名前が番号で始まるチャット（2 つの形・アーカイブしたものも）をつなぎ、名前から番号と印を外す。ほかのタスクにつながるものは触らない", async () => {
+test("名前が番号で始まるチャット（2 つの形・アーカイブしたものも）をつなぎ、名前から番号と印を外す。ほかのタスクにつながるもの・子チャットは触らない", async () => {
   const { api, store, projectId, board, detail, importFolders, folder, chat } = setupImports();
   const other = (await api("POST /api/projects/:projectId/tasks", { params: { projectId }, body: { name: "ほか" } })).body.task.number as number;
   folder("0083_【仕様済】移したもの");
@@ -174,6 +174,8 @@ test("名前が番号で始まるチャット（2 つの形・アーカイブし
   const taken = chat("0083_ほかにつないだ");
   await api("POST /api/projects/:projectId/tasks/:number/chats", { params: { projectId, number: other }, body: { chat_id: taken.id } });
   const unrelated = chat("0084_番号の違う");
+  // 子チャットは親と同じタスクになるので、名前が番号で始まっていてもつながない
+  const child = store.chats.create({ project_id: projectId, provider: "claude", title: "0083_子", status: "completed", parent_chat_id: unrelated.id });
 
   const listed = (await board()).pending[0]?.chats;
   assert.deepEqual(listed, [
@@ -191,7 +193,7 @@ test("名前が番号で始まるチャット（2 つの形・アーカイブし
     d.events.flatMap((e) => (e.detail.kind === "chat_linked" ? [e.detail.title] : [])),
     ["移したもの", "続き"],
   );
-  assert.deepEqual([store.chats.get(taken.id)?.title, store.chats.get(unrelated.id)?.title], ["0083_ほかにつないだ", "0084_番号の違う"]);
+  assert.deepEqual([taken, unrelated, child].map((c) => store.chats.get(c.id)?.title), ["0083_ほかにつないだ", "0084_番号の違う", "0083_子"]);
   assert.equal((await detail(other)).chats.some((c) => c.id === taken.id), true);
 });
 

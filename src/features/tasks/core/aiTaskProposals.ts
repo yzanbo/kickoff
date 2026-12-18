@@ -1,7 +1,7 @@
 // タスクの AI のツールの確かめ（propose_task）。AI を待たせずに DB に残し、押すのは人（タスクの画面とチャットのカード）。結果には確かめの印（proposalMark）を書く。
 // いまの状態で押せないもの・中身の足りないもの・確かめの要らないもの（チェックのないステップ・まだつながっていないチャット）・出させないもの
 // （チェックの付いたステップの書き換え。直すのは人）は、出す前に理由と次にすることを返す
-import { TASK_STATE_LABELS } from "@shared/chat/chatTask";
+import { CHILD_CHAT_LINK_NOTE, TASK_STATE_LABELS } from "@shared/chat/chatTask";
 import { proposalApplies } from "@shared/tasks/flow";
 import { TASK_TOOLS } from "@shared/tasks/tools";
 import { CANDIDATE_STATE_LABELS, PROPOSAL_KIND_LABELS, type AiProposalKind, type CandidateItem, type ProposalPayload } from "@shared/tasks/types";
@@ -57,6 +57,8 @@ function payloadOf(d: TaskToolDeps, input: ProposeTaskInput, row: TaskRow | null
       return { kind, reason: need(input.reason, "reason", kind).trim() };
     case "relink_chat": {
       if (self.project_id !== project.id) throw new Error(OTHER_PROJECT_LINK);
+      // 子チャットは親と同じタスクなので、子チャットだけをつなぎ替える確かめは出さない（押しても済みになる。chats.ts の relinkApplies）
+      if (self.parent_chat_id !== null) throw new Error(CHILD_CHAT_LINK_NOTE);
       const now = d.chats.linkOf(self);
       if (!now) throw new Error("このチャットはどのタスクにもつながっていないので、確かめは要りません。link_chat でつないでください");
       if (row && now.task.id === row.id) throw new Error(`このチャットは、もう${taskRef(row)}につながっています`);

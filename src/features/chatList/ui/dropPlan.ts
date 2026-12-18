@@ -1,6 +1,5 @@
-import { FILE_CHAT_NOTE } from "@shared/chat/chatTask";
+import { CHILD_CHAT_LINK_NOTE, CHILD_CHAT_UNLINK_NOTE, FILE_CHAT_NOTE } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
-import { ancestors } from "@shared/foundation/tree";
 import { topmostChats } from "./selection/selectionModel";
 
 // ドラッグで運んだチャット（1 件か、選んでいた複数）を落とし先がどう扱うかの判断（純粋。サイドバー・ボードの落とし先と下の欄の「移動」で共通）
@@ -186,7 +185,7 @@ export function planGroupDrop<T extends DropChat>(
   return verdictOf(plan, groupPlanSize(plan) === 0, skips, MOVE_WORDS);
 }
 
-/** タスクのまとまりへ落としたときに扱うもの（link = つなぐ・つなぎ替える（relink はそのうちほかのタスクにつながっているものの数）/ unlink = 外す。どちらも先祖から順） */
+/** タスクのまとまりへ落としたときに扱うもの（link = つなぐ・つなぎ替える（relink はそのうちほかのタスクにつながっているものの数）/ unlink = 外す。どちらも親のないチャットだけ） */
 export interface TaskDropPlan<T> {
   link: T[];
   relink: number;
@@ -201,18 +200,12 @@ const ARCHIVED_LINK_REASON = "アーカイブ済みのチャットはタスク�
 const LINK_WORDS = { not: "つなぎません", cannot: "つなげません" };
 const UNLINK_WORDS = { not: "外しません", cannot: "外せません" };
 
-/** 先祖を先に並べる（親をつなぐ・外すと引き継いでいる子チャットも付いてくるので、扱う側が親の応答を見て済んだ子を飛ばせるように） */
-function ancestorsFirst<T extends DropChat>(chats: readonly T[], parentOf: (id: number) => number | null): T[] {
-  // 壊れた親の並び（輪）でも止まる。深さは 64 で打ち切る
-  const depth = (id: number) => ancestors(id, (p) => parentOf(p) ?? undefined, { max: 64 }).length;
-  return chats.map((chat) => ({ chat, d: depth(chat.id) })).sort((a, b) => a.d - b.d).map((x) => x.chat);
-}
-
 /**
  * タスクのまとまり（サイドバーのタスク別の見出し・ボードのタスクのレーン・タブのまとまり）へ落としたとき（task が null = タスクなしなら外す）。
- * つなぐ: もうそのタスクにつながっているものは何もしない・アーカイブ済みは除いて知らせる。ほかのタスクにつながっているもの（子チャット・ファイルのチャットも）は
- * つなぎ替える（relink に数え、確かめは扱う側）。外す: つながっていないものは何もしない・タスクのフォルダの中のファイルのチャットは外せないので除いて知らせる。
- * チャットそのものは変えないので、作業中・子チャットでもできる。選んだ子チャットは除かず先祖から順に並べる。ほかのプロジェクトのチャットは pass（外側のプロジェクトのまとまりへ）。
+ * もうそのまとまりにあるものは何もしない。子チャットは親と同じタスクになるので、先祖と一緒に運んだものは除き（先祖をつなぐ・外せば同じになる）、
+ * 子チャットだけのものはつなぐ・外すを断って知らせる（親から外してから）。つなぐ: アーカイブ済みは除いて知らせ、ほかのタスクにつながっているもの
+ * （ファイルのチャットも）はつなぎ替える（relink に数え、確かめは扱う側）。外す: タスクのフォルダの中のファイルのチャットは外せないので除いて知らせる。
+ * チャットそのものは変えないので、作業中でもできる。ほかのプロジェクトのチャットは pass（外側のプロジェクトのまとまりへ）。
  * アーカイブ済みのものを、もう入っているまとまりへ落としただけ（つなぐ・外すもの・除いたものがない）なら pass（外側のアーカイブから戻す落とし先へ）
  */
 export function planTaskDrop<T extends TaskDropChat>(
@@ -225,16 +218,16 @@ export function planTaskDrop<T extends TaskDropChat>(
   if (dragged[0].project_id !== projectId) return { kind: "pass" };
   const plan: TaskDropPlan<T> = { link: [], relink: 0, unlink: [] };
   const skips: Skip[] = [];
-  for (const c of ancestorsFirst(dragged, lookup.parentOf)) {
-    if (task === null) {
+  for (const c of topmostChats(dragged, lookup.parentOf)) {
+    if (task === null ? c.task === null : c.task?.number === task.number) continue;
+    if (c.parent_chat_id !== null) skips.push({ label: "子チャットの", reason: task === null ? CHILD_CHAT_UNLINK_NOTE : CHILD_CHAT_LINK_NOTE });
+    else if (task === null) {
       if (c.task?.link === "file") skips.push({ label: "ファイルのチャットの", reason: FILE_CHAT_NOTE });
-      else if (c.task) plan.unlink.push(c);
-    } else if (c.task?.number !== task.number) {
-      if (c.archived_at) skips.push({ label: "アーカイブ済みの", reason: ARCHIVED_LINK_REASON });
-      else {
-        plan.link.push(c);
-        if (c.task) plan.relink += 1;
-      }
+      else plan.unlink.push(c);
+    } else if (c.archived_at) skips.push({ label: "アーカイブ済みの", reason: ARCHIVED_LINK_REASON });
+    else {
+      plan.link.push(c);
+      if (c.task) plan.relink += 1;
     }
   }
   const nothing = plan.link.length + plan.unlink.length === 0;

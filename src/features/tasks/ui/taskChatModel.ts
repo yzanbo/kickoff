@@ -1,4 +1,4 @@
-// タスクとチャットのつながりの画面の計算: 1 件の画面の「チャット」の欄の分け方・チャットの知らせの当て方・「＋」と右クリックで選ぶもの
+// タスクとチャットのつながりの画面の計算: 1 件の画面の「チャット」の欄の分け方・チャットの知らせの当て方・🔗 と右クリックで選ぶもの・外すの出し方
 import { compareTasks, isClosedState } from "@shared/chat/chatTask";
 import { chatName, type Chat } from "@shared/chat/types";
 import { matchesWords, queryWords, taskNumberTexts } from "@shared/tasks/search";
@@ -73,16 +73,25 @@ export function taskChatSections(chats: readonly Chat[]): TaskChatSections {
   };
 }
 
-/** 外せるか（ファイルのチャットは、ファイルをフォルダの外へ動かすまで外せない） */
-export const canUnlink = (chat: Chat): boolean => chat.task !== null && chat.task.link !== "file";
+/**
+ * 「タスクから外す」（1 件の画面の行の × と右クリック・チャットの右クリック）の出し方: 押せる（true）・ファイルのチャットなので押せない
+ * （false。ファイルをフォルダの外へ動かすまで外せない）・出さない（null。つながっていない・子チャット（親と同じタスクなので、外すなら親から外す））
+ */
+export const unlinkOf = (chat: Pick<Chat, "parent_chat_id" | "task">): boolean | null => (chat.parent_chat_id !== null || chat.task === null ? null : chat.task.link !== "file");
+
+/** チャットの右クリックの「タスクにつなぐ…」（link）・「ほかのタスクにつなぎ替える…」（relink）。アーカイブしたチャットと子チャットには出さない（null） */
+export const linkItemOf = (chat: Pick<Chat, "parent_chat_id" | "archived_at" | "task">): "link" | "relink" | null =>
+  chat.parent_chat_id !== null || chat.archived_at ? null : chat.task ? "relink" : "link";
 
 /**
- * 「＋」で選べるチャット（このタスクにまだつながっていない、アーカイブしていないもの。chats は同じプロジェクトの最後に動いた順）。
- * 名前と、つながっているタスクの番号で探す。多ければ limit 件まで出し、残りの数を返す
+ * 🔗 で選べるチャット（このタスクにまだつながっていない、アーカイブしていない親のないもの。子チャットは親と同じタスクになるので出さない。
+ * chats は同じプロジェクトの最後に動いた順）。名前と、つながっているタスクの番号で探す。多ければ limit 件まで出し、残りの数を返す
  */
 export function chatsToPick(chats: readonly Chat[], number: number, query: string, limit: number): { shown: Chat[]; more: number } {
   const words = queryWords(query);
-  const all = chats.filter((c) => !c.archived_at && c.task?.number !== number && matchesWords(words, [chatName(c, "ui"), ...(c.task ? taskNumberTexts(c.task.number) : [])]));
+  const all = chats.filter(
+    (c) => c.parent_chat_id === null && !c.archived_at && c.task?.number !== number && matchesWords(words, [chatName(c, "ui"), ...(c.task ? taskNumberTexts(c.task.number) : [])]),
+  );
   return { shown: all.slice(0, limit), more: Math.max(0, all.length - limit) };
 }
 

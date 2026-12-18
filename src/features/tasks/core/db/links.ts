@@ -1,4 +1,4 @@
-// チャットとタスクのつながりの店（task_chats）。チャットごとに 1 行で、task_id が null の行は「親からの引き継ぎを外した」。
+// チャットとタスクのつながりの店（task_chats）。チャットごとに 1 行で、task_id が null の行はタスクなし（ここでは書かない。読むのは親のないチャットの行だけ）。
 // チャット・タスクを消したら行も消える（表の ON DELETE CASCADE）。知らせ（SSE の tasks・chat）は chats.ts が出す
 import type { DatabaseSync } from "node:sqlite";
 import type { Actor } from "@shared/tasks/types";
@@ -14,8 +14,8 @@ export function createLinkStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
     get: (chatId: number): LinkRow | undefined => links.get(chatId),
     /** タスクに直につないだチャットの ID（引き継ぎ・ファイルのチャットは入らない。それも入れるのは tasks の chatIdsOf） */
     directChatIdsOf: (taskId: number): number[] => links.list("task_id = ?", [taskId]).map((r) => r.chat_id),
-    /** つなぐ（taskId が null なら、親からの引き継ぎを外した印。前の行は置き換える） */
-    set(chatId: number, taskId: number | null, by: Actor): void {
+    /** つなぐ（前の行は置き換える） */
+    set(chatId: number, taskId: number, by: Actor): void {
       const values = { task_id: taskId, linked_by: by, linked_at: clock.iso() };
       if (links.get(chatId)) links.update(chatId, values);
       else links.insert({ chat_id: chatId, ...values });

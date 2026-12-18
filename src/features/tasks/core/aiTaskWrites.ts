@@ -1,9 +1,9 @@
 // タスクの AI のツールの変えるもの（edit_candidate・create_task・edit_task・check_step・link_chat）。どれも聞かずに使わせ、人か AI かは "ai" で残す。
 // AI に許す範囲（チェックの付いたステップ・観点は変えない（stepListModel.ts・reviewRoundModel.ts）・状態はどこへでも聞かずに移せる（flow.ts）・つなぐのは呼んだチャットだけ）は先に確かめ、
 // 合わないものは人に頼むよう案内する。ロック中は、作業を頼まれたチャットとその子孫の外の AI の状態の移しと作業の書き込み（workerModel.ts）を断る。
-// 作ったタスクには呼んだチャットをつなぐ（ほかのタスクにつながっていれば、つなぎ替えの確かめを出す）。
+// 作ったタスクには呼んだチャットをつなぐ（ほかのタスクにつながっていれば、つなぎ替えの確かめを出す。子チャットは親と同じタスクなので、つながない）。
 // タスクを消す・ほかのチャットをつなぐ・タスク候補を完了・取消にするのは入れない
-import { TASK_STATE_LABELS, taskNumberLabel, type TaskState } from "@shared/chat/chatTask";
+import { CHILD_CHAT_LINK_NOTE, TASK_STATE_LABELS, taskNumberLabel, type TaskState } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import { nextStateOf, stepProgress } from "@shared/tasks/flow";
@@ -85,11 +85,13 @@ export function createTaskWrites(d: TaskToolDeps) {
 
   /**
    * 作ったタスクに呼んだチャットをつなぐ（チャットで頼んで作ったタスクは、そのチャットで続けて扱うことが多いため）。どこにもつながっていなければ
-   * 聞かずにつなぎ、ほかのタスクにつながっていれば（親から引き継いだ・ファイルのチャットも）つなぎ替えの確かめ（relink_chat）を出す。
-   * ほかのプロジェクトのタスクにはつながない（共通のチャットから作ったとき）。結果の文に足す 1 文を返す
+   * 聞かずにつなぎ、ほかのタスクにつながっていれば（ファイルのチャットも）つなぎ替えの確かめ（relink_chat）を出す。
+   * ほかのプロジェクトのタスクにはつながない（共通のチャットから作ったとき）。子チャットは、つなぎ替えの確かめも出さない（作業の途中で見つけた
+   * 別の課題を子チャットでタスクにしても、親のタスクが変わらないように）。結果の文に足す 1 文を返す
    */
   const linkCreated = async (self: Chat, project: Project, row: TaskRow): Promise<string> => {
     if (self.project_id !== project.id) return "このチャットはほかのプロジェクトのチャットなので、このタスクにはつないでいません。";
+    if (self.parent_chat_id !== null) return "子チャットなので、このチャットはつないでいません（親と同じタスクのまま）。";
     const now = d.chats.linkOf(self);
     if (!now) {
       d.chats.link(project, row.number, self.id, "ai", false);
@@ -263,7 +265,10 @@ export function createTaskWrites(d: TaskToolDeps) {
       );
     },
 
-    /** 呼んだチャットをつなぐ・外す（つなぐのはどこにもつながっていないときだけ。ほかのタスクにつながっていればつなぎ替えの確かめを案内する） */
+    /**
+     * 呼んだチャットをつなぐ・外す（つなぐのはどこにもつながっていないときだけ。ほかのタスクにつながっていればつなぎ替えの確かめを案内する）。
+     * 子チャットは親と同じタスクなので、つなぐ・外すはコアが断る（つなぐほうは、つなぎ替えの確かめを案内しないよう先に断る）
+     */
     async link(input: { number: number; action?: "link" | "unlink"; project?: ProjectRef }, turn: Turn): Promise<string> {
       const { self, project } = toolTarget(d, turn, input.project);
       const row = d.service.require(project, input.number);
@@ -274,6 +279,7 @@ export function createTaskWrites(d: TaskToolDeps) {
       }
       const now = d.chats.linkOf(self);
       if (now?.task.id === row.id) return `このチャットは、もう${taskRef(row)}につながっています。`;
+      if (self.parent_chat_id !== null) throw new Error(CHILD_CHAT_LINK_NOTE);
       if (now) throw new Error(`このチャットは${taskRef(now.task)}につながっています。つなぎ替えるなら、propose_task の relink_chat で確かめを出してください（押すのは利用者）`);
       d.chats.link(project, row.number, self.id, "ai", false);
       return `このチャットを${taskRef(row)}につなぎました。`;

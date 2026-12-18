@@ -23,7 +23,7 @@ AI がタスクとタスク候補を扱うツール（kickoff_chat の 8 つ）�
 - `listOnEnter`: ステップ作成ではその種類の最新にチェックがなければ使い、あれば次を作る。実装中・修正中では続きを確定し、印がなければ最下行へ（修正中へ直に入ると、終えたレビュー後の直し）。選んだリストがいまのリスト（`used_at`）。
 - 足す行は印の上へ（`add_step` の `goal` は最下行に印を付け、`set_goal` は印だけ移す）。AI は ☑ の行を直す・消す・外すを断る（`aiStepBlock`。人はいつでも）。観点も同じ（`aiViewpointBlock`。`write_viewpoints` は ☐ だけ書き直す）。
 - 回は AI が始めたときに始める（`onStart`・レビュー中へ移す（実装後は呼んだチャットの作業場所を記録）・書き込みの `ensure`）。中断中の回は見ていたもの（`reviewSnapshot`）が同じなら続き、違えば閉じて新しい回（`beginPlanOf`。進行中は比べない）。抜けるのは確認へ終えるか中断して戻すだけ（人 `reviewExitBlockReason`・AI `reviewLeaveOf`。AI はほかへは中断して戻してから、人の undo は確認へ戻しても中断）。
-- つなぐのは呼んだチャットだけで、未接続のときのみ（接続済みは `relink_chat` 確かめ）。共通チャットは `project`・`ref_project` で他プロジェクトも指し、`approveAiWrite` で承認を聞く。
+- つなぐ・外すのは呼んだ親のないチャットだけ（接続済みは `relink_chat`）。共通チャットは `project`・`ref_project` で他プロジェクトも指し、`approveAiWrite` で承認を聞く。
 - AI に見せないノート（`hiddenDirs`）は文脈に出さず、参照追加も断る。一覧は既定で完了・取消を省く。
 - 文脈は `standingContext`（無くなったら `TASK_CONTEXT_GONE`）、押した結果は一度だけ `turnContext`（伝えた ID は `afterTurn` で覚え、`onForget` で捨てる）。
 - GitHub の状態はメモリだけ（アカウント・ホスト・リポジトリ・番号ごと）。待つのは送るたび 2 秒・`read_task` と詳細画面 10 秒（間に合わなければ前の答え）。聞いている途中は聞き直さず、つながらなかったアカウント・ホストだけ 5 分待たない（裏は 1 分に 1 回）。失敗は投げず、文脈の行に理由と時刻を入れない（同じ文なら添え直さない。理由は `read_task` だけ）。

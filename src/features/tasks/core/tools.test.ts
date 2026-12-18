@@ -1,17 +1,17 @@
-// AI のツール: タスクの一覧・1 件を読む・チャットをつなぐ / 外す・タスクを変える・ステップのチェック（聞かずにしてよいこと・チェックの付いたステップは変えない・
+// AI のツール: タスクの一覧・1 件を読む・チャットをつなぐ / 外す（子チャットは断る）・タスクを変える・ステップのチェック（聞かずにしてよいこと・チェックの付いたステップは変えない・
 // 一覧は既定で完了・取消を除く）と、AI に見せないノートの場所を指す参考資料を渡さない・足させないこと。確かめ・タスク候補・作る・共通のチャットは tools.proposals.test.ts
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
-import type { TaskState } from "@shared/chat/chatTask";
+import { CHILD_CHAT_LINK_NOTE, CHILD_CHAT_UNLINK_NOTE, type TaskState } from "@shared/chat/chatTask";
 import type { TaskDetail, TaskEvent } from "@shared/tasks/types";
 import { sendAndWait } from "@/features/chat/core/testing";
 import { setup, watchTools } from "@/app/core/testing/testServer";
 
-/** タスクの機能を組み立て、チャットから AI のツールを呼ぶ形を返す */
-function setupTools() {
-  const t = setup({ features: ["tasks"] });
+/** タスクの機能を組み立て、チャットから AI のツールを呼ぶ形を返す（withChildren なら子チャットも作れる） */
+function setupTools(withChildren = false) {
+  const t = setup({ features: withChildren ? ["tasks", "childChats"] : ["tasks"] });
   const projectId = t.project.id;
   const notesDir = path.join(t.noteFake.defaultDir, t.project.name);
   const tools = watchTools(t, t.mcpTools);
@@ -20,9 +20,9 @@ function setupTools() {
   const addStep = (number: number, text: string) => t.api("POST /api/projects/:projectId/tasks/:number/steps", { params: { projectId, number }, body: { text } });
   /** 人がメニューから実装待ちにする */
   const toWaiting = (number: number) => t.api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number }, body: { state: "impl_waiting", via: "menu" } });
-  /** 新しいチャットで 1 回送り、その作業のツール（呼ぶのはそのチャットから） */
-  const chatWithTools = async () => {
-    const chatId = await sendAndWait(t, { projectId, text: "x" });
+  /** 新しいチャット（parentChatId があればその子チャット）で 1 回送り、その作業のツール（呼ぶのはそのチャットから） */
+  const chatWithTools = async (parentChatId?: number) => {
+    const chatId = await sendAndWait(t, { projectId, text: "x", parentChatId });
     const servers = tools.lastTools();
     return { chatId, names: tools.names(servers), call: (name: string, args: Record<string, unknown> = {}) => tools.call(name, args, servers) };
   };
@@ -89,6 +89,34 @@ test("link_chat: 呼んだチャットだけをつなぎ（記録は AI）、ほ
   assert.deepEqual((await detail(a)).chats, []);
   assert.deepEqual(await lastEvent(a).then((e) => [e.actor, e.detail.kind]), ["ai", "chat_unlinked"]);
   await assert.rejects(call("link_chat", { number: a, action: "unlink" }), /つながっていないチャット/);
+});
+
+test("子チャット: 親と同じタスクで、link_chat のつなぐ・外すと relink_chat は断り、create_task はタスクだけ作る。read_task は親から外してもらうよう案内する", async () => {
+  const { detail, create, chatWithTools } = setupTools(true);
+  const a = await create("親の");
+  const b = await create("ほか");
+  const parent = await chatWithTools();
+  await parent.call("link_chat", { number: a });
+  const child = await chatWithTools(parent.chatId);
+  assert.match(await child.call("read_task", { number: a }), /- このチャット: このタスクにつながっています（親のチャットから引き継いだ）/);
+  assert.match(await child.call("read_task", { number: b }), /- このチャット: 子チャットなので、親と同じタスクになります（いまはタスク 0001「親の」）。.*利用者に親から外してもらってください。/);
+  await assert.rejects(child.call("link_chat", { number: b }), new RegExp(CHILD_CHAT_LINK_NOTE));
+  await assert.rejects(child.call("link_chat", { number: a, action: "unlink" }), new RegExp(CHILD_CHAT_UNLINK_NOTE));
+  await assert.rejects(child.call("propose_task", { kind: "relink_chat", number: b }), new RegExp(CHILD_CHAT_LINK_NOTE));
+  assert.match(await child.call("create_task", { name: "見つけた" }), /タスク 0003「見つけた」を作りました.*子チャットなので、このチャットはつないでいません（親と同じタスクのまま）。$/);
+  const made = await detail(3);
+  assert.deepEqual([made.chats, made.proposals], [[], []]);
+  assert.deepEqual(
+    (await detail(a)).chats.map((c) => [c.id, c.task?.link]),
+    [
+      [parent.chatId, "direct"],
+      [child.chatId, "inherited"],
+    ],
+  );
+  // 親にタスクがなくても、子チャットだけはつながない
+  await parent.call("link_chat", { number: a, action: "unlink" });
+  await assert.rejects(child.call("link_chat", { number: b }), new RegExp(CHILD_CHAT_LINK_NOTE));
+  assert.match(await child.call("read_task", { number: b }), /子チャットなので、親と同じタスクになります（いまはどのタスクにもつながっていません）/);
 });
 
 test("edit_task: チェックのないステップは確定のあとも書く・直す・消す、チェックの付いたステップは直さない・消さない・外さない（利用者に伝えるよう案内）。状態は聞かずに移す", async () => {

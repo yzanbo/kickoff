@@ -42,7 +42,7 @@ function ChatPickList({ projectId, task, onPick }: { projectId: number; task: Ta
         label="つなぐチャットを探す"
       />
       {shown.length === 0 ? (
-        <p className="muted small">つなげるチャットはありません（つなげるのは、同じプロジェクトのアーカイブしていないチャットです）</p>
+        <p className="muted small">つなげるチャットはありません（つなげるのは、同じプロジェクトのアーカイブしていない、親のないチャットです。子チャットは親と同じタスクになります）</p>
       ) : (
         <ul className="task-chat-pick-list">
           {shown.map((chat, i) => (
@@ -66,7 +66,7 @@ function ChatPickList({ projectId, task, onPick }: { projectId: number; task: Ta
 }
 
 /**
- * 「チャット」の欄の 🔗（「＋」の左）: 同じプロジェクトのチャット（子チャット・ノートのチャットも。このタスクにまだつながっていないもの）を選んで直につなぐ。
+ * 「チャット」の欄の 🔗（「＋」の左）: 同じプロジェクトの親のないチャット（ノートのチャットも。このタスクにまだつながっていないもの。子チャットは親と同じタスクになるので出さない）を選んで直につなぐ。
  * 最後に動いた順で、名前とつながっているタスクの番号で探せる（候補の一覧のキー pickerKeys で選ぶ）。ほかのタスクにつながっていれば、つなぎ替えるか確かめる
  */
 export function ChatLinkButton({ projectId, task }: { projectId: number; task: TaskSummary }) {

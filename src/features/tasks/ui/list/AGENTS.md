@@ -1,6 +1,6 @@
 # タスクの一覧（`features/tasks/ui/list`）
 
-ツールパネルの「タスク」の一覧（`TaskList`）。状態と操作は `useTaskList.ts`、描くのは `TaskList.tsx`・`TaskListSections.tsx`。ほかの決まりは `src/features/tasks/AGENTS.md`。
+ツールパネルの「タスク」の一覧（`TaskList`）。状態と操作は `useTaskList.ts`、描くのは `TaskList.tsx`・`TaskListSections.tsx`。
 
 ## 地図
 - `useTaskHighlight.ts`・`highlightModel.ts`: いま見えているチャットのタスクの行に灰色の地（`.list-item.selected`）

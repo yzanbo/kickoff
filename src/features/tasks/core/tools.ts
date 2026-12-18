@@ -94,7 +94,7 @@ export function taskToolGroup(d: TaskToolDeps): AiToolGroup {
         name: TASK_TOOLS.create.name,
         title: TASK_TOOLS.create.label,
         description:
-          "タスクを作る（次の番号のフォルダを作って仕様作成に。頼まれたときだけ）。タスク候補からなら、候補の .md がフォルダへ移る。作ったタスクにはこのチャットをつなぐ（ほかのタスクにつながっていれば、つなぎ替えの確かめを出す）",
+          "タスクを作る（次の番号のフォルダを作って仕様作成に。頼まれたときだけ）。タスク候補からなら、候補の .md がフォルダへ移る。作ったタスクにはこのチャットをつなぐ（ほかのタスクにつながっていれば、つなぎ替えの確かめを出す。子チャットはつながない）",
         input: {
           name: z.string().max(TASK_NAME_MAX).optional().describe("タスクの名前（from_candidate と、どちらか 1 つ）"),
           from_candidate: z.string().max(TASK_REF_TARGET_MAX).optional().describe("タスク化するタスク候補の、フォルダからの相対パス"),
@@ -211,7 +211,7 @@ export function taskToolGroup(d: TaskToolDeps): AiToolGroup {
         server: "kickoff_chat",
         name: TASK_TOOLS.link.name,
         title: TASK_TOOLS.link.label,
-        description: "このチャットをタスクにつなぐ・外す（つなぐのは、このチャットがどのタスクにもつながっていないときだけ）",
+        description: "このチャットをタスクにつなぐ・外す（つなぐのは、このチャットがどのタスクにもつながっていないときだけ。子チャットは親と同じタスクになるので、つなぐ・外すはできない）",
         input: {
           number: taskNumber(),
           action: z.enum(LINK_CHAT_ACTIONS).optional().describe("link = つなぐ（省いたとき）・unlink = 外す"),
@@ -228,7 +228,7 @@ export function taskToolGroup(d: TaskToolDeps): AiToolGroup {
           kind: z
             .enum(AI_PROPOSAL_KINDS)
             .describe(
-              "confirm_steps = 仕様作成のタスクを実装待ちにする・edit_steps = 出せない（チェックのないステップは edit_task で直す。チェックの付いたステップは利用者が直す）・cancel = 取消にする（reason）・restore = 取消から仕様作成へ戻す・relink_chat = このチャットをこのタスクへつなぎ替える・candidate_done / candidate_cancel = タスク候補を完了 / 取消にする（candidate_path。取消は reason）",
+              "confirm_steps = 仕様作成のタスクを実装待ちにする・edit_steps = 出せない（チェックのないステップは edit_task で直す。チェックの付いたステップは利用者が直す）・cancel = 取消にする（reason）・restore = 取消から仕様作成へ戻す・relink_chat = このチャットをこのタスクへつなぎ替える（子チャットは出せない）・candidate_done / candidate_cancel = タスク候補を完了 / 取消にする（candidate_path。取消は reason）",
             ),
           number: taskNumber().optional().describe("タスクの番号（タスク候補の確かめでなければ要る）"),
           candidate_path: z.string().max(TASK_REF_TARGET_MAX).optional().describe("candidate_done・candidate_cancel: 候補の、タスク候補のフォルダからの相対パス"),

@@ -24,15 +24,16 @@ const backupProgress = (b: TaskBackup): { checked: number; total: number } => {
 export type ImportChats = (project: Project, numbers: ReadonlySet<number>) => Map<number, PendingChat[]>;
 
 /**
- * 番号ごとの、取り込むときにつなぐチャット: 名前がその番号で始まり、いまどのタスクにもつながっていないもの（直につないだ・ノートの場所・親からの
- * 引き継ぎのどれでも、つながっていれば取らない）。名前で絞ってから、当たったものだけつながりを決める（決めるのは家系をたどるので）
+ * 番号ごとの、取り込むときにつなぐチャット: 名前がその番号で始まる親のないチャットで、いまどのタスクにもつながっていないもの（直につないだ・
+ * ノートの場所のどちらでも、つながっていれば取らない。子チャットは親と同じタスクになるので、名前が番号で始まっていても取らない）。
+ * 名前で絞ってから、当たったものだけつながりを決める
  */
 export function importChatsOf(listChats: () => readonly Chat[], numbers: ReadonlySet<number>, taskIdOf: (chat: Chat) => number | null): Map<number, PendingChat[]> {
   const out = new Map<number, PendingChat[]>();
   if (numbers.size === 0) return out;
   for (const chat of [...listChats()].sort((a, b) => a.id - b.id)) {
     const parsed = numberedChatTitle(chat.title);
-    if (!parsed || !numbers.has(parsed.number) || taskIdOf(chat) !== null) continue;
+    if (chat.parent_chat_id !== null || !parsed || !numbers.has(parsed.number) || taskIdOf(chat) !== null) continue;
     out.set(parsed.number, [...(out.get(parsed.number) ?? []), { id: chat.id, title: chat.title, archived: chat.archived_at !== null }]);
   }
   return out;
