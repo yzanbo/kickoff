@@ -49,7 +49,9 @@ test("止まった作業の取り消し: 通信の待ちはつながっても再
   assert.deepEqual([runner.stoppedWork(forgotten), runner.live(forgotten).reconnect], [null, null]);
   network.online = true;
   await until(() => provider.prompts.filter((p) => p.startsWith(RESUME_PROMPT)).length === 1 && !runner.isBusy(kept));
-  assert.deepEqual(provider.prompts, ["取り消す", "残す", RESUME_PROMPT]);
+  // 2 つのチャットの最初の指示が届く順は決まらないので、順を見ずに比べる。再開の指示は 1 回だけで、再開したのは取り消していないほう
+  assert.deepEqual([provider.prompts.slice(0, 2).sort(), provider.prompts.slice(2)], [["取り消す", "残す"].sort(), [RESUME_PROMPT]]);
+  assert.deepEqual([runner.stoppedWork(kept), runner.stoppedWork(forgotten), runner.live(forgotten).reconnect], [null, null, null]);
   assert.ok(runner.workChainOf(kept));
 
   // 使用枠の上限で止まり、枠が戻って再開するかを聞いている
