@@ -92,20 +92,22 @@ export function TaskFindingRow({ projectId, number, scope, finding }: { projectI
           {fold.open ? <ChevronDown size={12} aria-hidden /> : <ChevronRight size={12} aria-hidden />}
         </button>
         <span className="task-finding-title">{finding.title}</span>
-        {finding.side === "spec" && <Tag className="task-finding-spec">仕様レビュー</Tag>}
-        {open && (
-          <TagButton
-            className="task-finding-chip"
-            data-human={finding.needs_human || undefined}
-            aria-label={`「${finding.title}」のチップ: ${chip}（押して付け替える）`}
-            data-tip={`押して「${findingChipLabel(!finding.needs_human)}」に付け替える（☑ はそのまま）`}
-            onClick={() => void toggleFindingChip(t)}
-          >
-            {chip}
-          </TagButton>
-        )}
-        <span className="task-finding-badge small" data-status={finding.status}>
-          {FINDING_STATUS_LABELS[finding.status]}
+        <span className="task-finding-tags">
+          {finding.side === "spec" && <Tag className="task-finding-spec">仕様レビュー</Tag>}
+          {open && (
+            <TagButton
+              className="task-finding-chip"
+              data-human={finding.needs_human || undefined}
+              aria-label={`「${finding.title}」のチップ: ${chip}（押して付け替える）`}
+              data-tip={`押して「${findingChipLabel(!finding.needs_human)}」に付け替える（☑ はそのまま）`}
+              onClick={() => void toggleFindingChip(t)}
+            >
+              {chip}
+            </TagButton>
+          )}
+          <span className="task-finding-badge small" data-status={finding.status}>
+            {FINDING_STATUS_LABELS[finding.status]}
+          </span>
         </span>
       </div>
       {fold.open && <FindingDetails t={t} />}

@@ -16,6 +16,7 @@
 
   .task-finding-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
     min-height: var(--row-tight);
@@ -56,10 +57,20 @@
     background: var(--hover);
   }
 
+  /* 題の幅が 10em を切るときは、バッジとチップの組を次の行へ送る（細いツールパネルで、題が 1〜2 文字ずつ折り返さないように） */
   .task-finding-title {
-    flex: 1;
+    flex: 1 1 10em;
     min-width: 0;
     overflow-wrap: anywhere;
+  }
+
+  /* 「仕様レビュー」のバッジ・チップ・状態のバッジの組。次の行へ送ったときも、1 行のときと同じく右に寄せる */
+  .task-finding-tags {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
   }
 
   .task-finding-item[data-status="fixed"] .task-finding-title,
