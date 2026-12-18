@@ -3,8 +3,8 @@
 入力欄の文を AI で短くする（下の行の［要約］と ▾・右クリック・⌥⌘S）。受け入れ: `docs/features.md` の `CHT-063`（スマホは `MOB-029`）。
 
 ## 地図
-- 決まり（範囲・場所・押せない理由・届いた時の決め方・文）は `@shared/composer/draftSummaryFlow.ts`。スマホも同じものを使う。
-- `summaryStore.ts`: 欄ごと（鍵 = `ComposerDraft.id`）の待ち・届いた答え・案・失敗。`useDraftSummary.ts`: 入力欄とつなぐ hook。`useComposerSummary.tsx`: `Composer` に渡す部品の組。
+- 決まり（範囲・場所・押せない理由・届いた時の決め方・文）は `@shared/composer/draftSummaryFlow.ts`、店（欄ごとの待ち・届いた答え・案・失敗）は `@shared/composer/summaryStore.ts`。スマホも同じものを使う。
+- `useDraftSummary.ts`: 入力欄とつなぐ hook（店はウィンドウに 1 つ。鍵 = `ComposerDraft.id`）。`useComposerSummary.tsx`: `Composer` に渡す部品の組。
 - `SummaryButton`（本体と ▾）・`SummaryPickPanel`（ai の `AskPickFields`）・`SummaryProposal`（案の欄）・`SummaryMenuItems`（右クリック）・`DraftSummary.css`（`draft-summary-*`）。
 - ルートは `aiAskContract` の `draft-summary`（頼み文はコアだけが持つ。`ai/AGENTS.md`）。入れ方は `../fieldEdit.ts` の `replaceInField`。
 
@@ -19,4 +19,4 @@
 ## 落とし穴
 - 狭くて下の行が詰まると ▾ を隠す（`fit-narrow`）。パネルは右クリックの「AI を選んで要約…」から開ける。
 - 置き換えは `execCommand` で ⌘Z に入れる。文の欄にピントを移せなければ `setText`（⌘Z は効かない）。
-- テスト: `summaryStore.test.ts`・`../fieldEdit.test.ts`・`@shared/composer/draftSummaryFlow.test.ts`。
+- テスト: `../fieldEdit.test.ts`・`@shared/composer/draftSummaryFlow.test.ts`・`@shared/composer/summaryStore.test.ts`。

@@ -2,6 +2,7 @@ import { useEffect, useRef, type KeyboardEvent, type RefObject } from "react";
 import { askPickOptions, type AskPick } from "@shared/ai/askPick";
 import { providerCan } from "@shared/ai/providers";
 import { arrivalAction, DRAFT_SUMMARY_TEXTS, locateSource, summaryBlockReason, summaryTarget, type SummaryTarget } from "@shared/composer/draftSummaryFlow";
+import { createSummaryStore, type SummaryRequest } from "@shared/composer/summaryStore";
 import { errorMessage } from "@shared/foundation/errors";
 import { PROVIDER_LABELS, type ProviderId } from "@shared/settings/types";
 import { matchKeyOf } from "@/foundation/ui/commands";
@@ -13,10 +14,12 @@ import { subscribeDraftEvents, type ComposerDraft } from "@/features/composer/ui
 import { isShownField, replaceInField } from "@/features/composer/ui/fieldEdit";
 import { composerKeys } from "@/features/composer/ui/keys";
 import { storage } from "@/features/composer/ui/storage";
-import { summaryStore, type SummaryRequest } from "./summaryStore";
 
 /** 案の欄の印（入力欄の枠のキーはここから来たキーを見ない） */
 export const PROPOSAL_SELECTOR = ".draft-summary-proposal";
+
+/** ウィンドウの要約の店（ウィンドウごとに 1 つ） */
+const summaryStore = createSummaryStore();
 
 let listening = false;
 /** 書きかけの知らせを店に当てる（初めて入力欄を描いたときに 1 回だけ。それより前は店が空なので、受けなくてよい） */

@@ -1,9 +1,9 @@
-// 入力欄の要約の店（欄ごと。鍵は書きかけの残す先の名前 ComposerDraft.id）。待ち・届いた答え・案・失敗を、画面を開いている間だけ持つ（保存しない）。
-// 案は書きかけと一緒に生きる: 書きかけの店が「消した」「移した」と知らせたら消す・移す。利用者が文を空にしただけでは消さない
+// 入力欄の要約の店（欄ごと。鍵は書きかけの残す先の名前。パソコンは ComposerDraft.id・スマホは本体とチャット）。待ち・届いた答え・案・失敗を、
+// 画面を開いている間だけ持つ（保存しない）。案は書きかけと一緒に生きる: 書きかけの店が「消した」「移した」と知らせたら消す・移す。利用者が文を空にしただけでは消さない。
+// パソコン（composer/ui/summary）とスマホ（mobile/src/chat/summary）が同じ店の作りを使う
 import type { AskPick } from "@shared/ai/askPick";
-import type { ArrivalAction } from "@shared/composer/draftSummaryFlow";
-import { createCell, type Cell } from "@/foundation/ui/store";
-import type { DraftEvent } from "@/features/composer/ui/composerDraft";
+import { createSignal } from "@shared/foundation/signal";
+import type { ArrivalAction } from "./draftSummaryFlow";
 
 /** 頼んだ時のこと（作り直すときも同じ範囲・選び方・指示で頼む） */
 export interface SummaryRequest {
@@ -31,8 +31,33 @@ export const SUMMARY_STORE_LIMIT = 20;
 
 type Entries = ReadonlyMap<string, SummaryEntry>;
 
+/** 書きかけの店の知らせ（消した・移した。鍵は店の鍵と同じ） */
+export type SummaryDraftEvent = { gone: string } | { moved: readonly [from: string, to: string] };
+
+/** いまの中身と、変わった知らせ（画面は useSyncExternalStore などで読む。set は店の中だけが使う） */
+export interface SummaryCell {
+  get(): Entries;
+  set(fn: (prev: Entries) => Entries): void;
+  subscribe(listener: () => void): () => void;
+}
+
+function createEntriesCell(): SummaryCell {
+  let value: Entries = new Map();
+  const changed = createSignal();
+  return {
+    get: () => value,
+    set: (fn) => {
+      const next = fn(value);
+      if (next === value) return;
+      value = next;
+      changed.emit();
+    },
+    subscribe: (listener) => changed.subscribe(listener),
+  };
+}
+
 export interface SummaryStore {
-  readonly cell: Cell<Entries>;
+  readonly cell: SummaryCell;
   /** 頼んだ（同じ欄の前の頼みは捨てる）。返す seq で答えを合わせる */
   start(id: string, request: SummaryRequest): number;
   /** 答えが届いた（古い頼み・消えた欄の答えは捨てる。待つ間に書きかけが移っていれば移った先の欄）。受け手がいればその場で 1 回だけ決め、いなければ案にする */
@@ -50,11 +75,11 @@ export interface SummaryStore {
   /** 消す（置き換えた・やめた・送った） */
   remove(id: string): void;
   /** 書きかけの知らせを当てる（消した → 消す・移した → 移す） */
-  apply(event: DraftEvent): void;
+  apply(event: SummaryDraftEvent): void;
 }
 
 export function createSummaryStore(): SummaryStore {
-  const cell = createCell<Entries>(new Map());
+  const cell = createEntriesCell();
   const receivers = new Map<string, SummaryReceiver>();
   let seq = 0;
 
@@ -136,6 +161,3 @@ export function createSummaryStore(): SummaryStore {
     },
   };
 }
-
-/** アプリの要約の店（ウィンドウごとに 1 つ） */
-export const summaryStore = createSummaryStore();

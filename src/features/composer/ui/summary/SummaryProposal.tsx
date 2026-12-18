@@ -5,7 +5,7 @@ import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { consumeKey } from "@/foundation/ui/lib/keys";
 import { composerKeys } from "@/features/composer/ui/keys";
 import { storage } from "@/features/composer/ui/storage";
-import type { SummaryEntry } from "./summaryStore";
+import type { SummaryEntry } from "@shared/composer/summaryStore";
 import type { DraftSummaryState } from "./useDraftSummary";
 
 /**

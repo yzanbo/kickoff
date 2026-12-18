@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { ArrivalAction } from "@shared/composer/draftSummaryFlow";
+import type { ArrivalAction } from "./draftSummaryFlow";
 import { createSummaryStore, SUMMARY_STORE_LIMIT, type SummaryRequest } from "./summaryStore";
 
 const request = (text = "直して"): SummaryRequest => ({ source: { start: 0, text }, pick: null, instruction: null });
