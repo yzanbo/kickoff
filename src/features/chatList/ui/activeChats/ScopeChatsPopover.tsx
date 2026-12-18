@@ -29,6 +29,7 @@ export function ScopeChatsPopover({
   scopes,
   sources,
   onChange,
+  onDismiss,
   onClose,
 }: {
   /** 開いた組 */
@@ -38,6 +39,9 @@ export function ScopeChatsPopover({
   scopes: readonly ActiveScope[];
   sources: Record<ActiveScope, ScopeSource | null>;
   onChange: (next: ScopeChatsOpen) => void;
+  /** 閉じるキー・外側のクリックで閉じる（開いたチップへピントを戻す） */
+  onDismiss: () => void;
+  /** 行を開いて閉じる（ピントは開いたチャットに任せる） */
   onClose: () => void;
 }) {
   const { pending } = useChatStates();
@@ -49,7 +53,7 @@ export function ScopeChatsPopover({
   const nav = useRovingList({ mode: "focus", moveKeys: menuKeys, items: rowButtons });
   const label = "状態ごとのチャット";
   return (
-    <Popover anchor={anchor} gap={6} label={label} portal className="scope-chats-popover" onClose={onClose} onKeyDown={nav.onKeyDown}>
+    <Popover anchor={anchor} gap={6} label={label} portal className="scope-chats-popover" onClose={onDismiss} onKeyDown={nav.onKeyDown}>
       <div className="scope-chats-bar">
         {scopes.length > 1 && (
           <Segmented

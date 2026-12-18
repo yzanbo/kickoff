@@ -61,6 +61,12 @@ export function pressScopeGroup(current: ScopeChatsOpen | null, group: ActiveSco
   return { group, scope: group, tab };
 }
 
+/**
+ * 組の中で「開いている」見た目にするタブ（チップ・組の名前の aria-expanded。null = なし）。その組から開いていて、範囲もその組のままのときだけ
+ * （一覧の中で範囲を替えたら、組のチップはもう一覧の中身を表さない）
+ */
+export const pressedTab = (opened: ScopeChatsOpen | null, group: ActiveScope): ScopeTab | null => (opened && opened.group === group && opened.scope === group ? opened.tab : null);
+
 /** タブで出す状態の集まり（中身を決める activeChatsView に渡す。⌘⇧A のピルと同じ形） */
 export const tabStates = (tab: ScopeTab): ReadonlySet<ActiveChatState> => new Set(tab === "any" ? ACTIVE_CHAT_STATES : [tab]);
 

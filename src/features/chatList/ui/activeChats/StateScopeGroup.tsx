@@ -11,7 +11,7 @@ import { ProjectMark } from "@/features/projects/ui";
 import { bucketMark } from "@/features/chatList/ui/StateChip";
 import { useScopeSources } from "./allProjectChats";
 import { ACTIVE_CHAT_STATES } from "./activeChatsView";
-import { pressScopeGroup, scopeSummary, showsScopeGroup, totalCount, urgentState, type ScopeChatsOpen, type ScopeTab } from "./scopeChatsModel";
+import { pressedTab, pressScopeGroup, scopeSummary, showsScopeGroup, totalCount, urgentState, type ScopeChatsOpen, type ScopeTab } from "./scopeChatsModel";
 import { ScopeChatsPopover } from "./ScopeChatsPopover";
 
 /**
@@ -27,6 +27,15 @@ function StateScopeGroups({ project, scopes }: { project: Project | null; scopes
   // 一覧の位置の基準 = 一覧を開いた組（開いた組にだけ渡す）
   const anchor = useRef<HTMLDivElement>(null);
   const openSource = opened && sources[opened.scope];
+  // 閉じるキー・外側のクリックで閉じたとき: ピントが一覧の中にあれば、開いたチップ（チップが消えていれば組の名前）へ戻す（ピントの行き場をなくさない）。
+  // 外側を押したときは、このあとピントが押した所へ移るので戻さないのと同じになる。行を開いて閉じたとき（onClose）は、開いたチャットにピントを任せて戻さない
+  const dismiss = () => {
+    const group = anchor.current;
+    if (opened && group && document.activeElement?.closest(".scope-chats-popover")) {
+      (group.querySelector<HTMLElement>(`[data-tab="${opened.tab}"]`) ?? group.querySelector<HTMLElement>(`[data-tab="any"]`))?.focus();
+    }
+    setOpened(null);
+  };
   return (
     <div className="state-scopes">
       {scopes.map((scope) => {
@@ -34,22 +43,21 @@ function StateScopeGroups({ project, scopes }: { project: Project | null; scopes
         if (!source) return null;
         const counts = stateCounts(source.chats, pending);
         if (!showsScopeGroup(scope, counts, opened)) return null;
-        const openTab = opened?.group === scope ? opened.tab : null;
         return (
           <StateScopeGroup
             key={scope}
-            anchor={openTab === null ? undefined : anchor}
+            anchor={opened?.group === scope ? anchor : undefined}
             scope={scope}
             mark={source.mark}
             counts={counts}
             runningChats={source.chats.filter((chat) => countedColumnOf(chat, pending) === "running")}
-            openTab={openTab}
+            openTab={pressedTab(opened, scope)}
             onPress={(tab) => setOpened((current) => pressScopeGroup(current, scope, tab))}
           />
         );
       })}
       {opened && openSource && (
-        <ScopeChatsPopover anchor={anchor} opened={opened} scopes={scopes} sources={sources} onChange={setOpened} onClose={() => setOpened(null)} />
+        <ScopeChatsPopover anchor={anchor} opened={opened} scopes={scopes} sources={sources} onChange={setOpened} onDismiss={dismiss} onClose={() => setOpened(null)} />
       )}
     </div>
   );
@@ -88,7 +96,7 @@ function StateScopeGroup({
   counts: StateCounts;
   /** 作業中のチップの印に、作業中のまま未読の緑の点を重ねるか決めるチャット */
   runningChats: readonly Chat[];
-  /** この組から開いた一覧のタブ（開いていなければ null） */
+  /** 開いている見た目にするタブ（pressedTab。なければ null） */
   openTab: ScopeTab | null;
   onPress: (tab: ScopeTab) => void;
 }) {
@@ -97,7 +105,7 @@ function StateScopeGroup({
   const urgent = urgentState(counts);
   return (
     <div ref={anchor} role="group" aria-label={`${place}の状態ごとのチャット`} className="state-scope-group" data-scope={scope}>
-      <button type="button" className="state-scope-name" aria-expanded={openTab === "any"} aria-label={`${summary}。全部を開く`} data-tip={`${summary}（押すと全部を開く）`} onClick={() => onPress("any")}>
+      <button type="button" className="state-scope-name" data-tab="any" aria-expanded={openTab === "any"} aria-label={`${summary}。全部を開く`} data-tip={`${summary}（押すと全部を開く）`} onClick={() => onPress("any")}>
         <ProjectMark project={mark ?? undefined} className="state-scope-mark" />
         <span className="state-scope-label">{name}</span>
         {urgent && <ToneChip className="state-scope-total" state={COLUMN_LOOKS[urgent].tone} dot label={totalCount(counts)} />}
@@ -105,7 +113,7 @@ function StateScopeGroup({
       {ACTIVE_CHAT_STATES.filter((s) => counts[s] > 0).map((s) => {
         const text = `${name}の${COLUMN_LOOKS[s].label} ${counts[s]} 件`;
         return (
-          <button key={s} type="button" className="state-scope-chip" aria-expanded={openTab === s} aria-label={`${text}。開く`} data-tip={text} onClick={() => onPress(s)}>
+          <button key={s} type="button" className="state-scope-chip" data-tab={s} aria-expanded={openTab === s} aria-label={`${text}。開く`} data-tip={text} onClick={() => onPress(s)}>
             <ToneChip state={COLUMN_LOOKS[s].tone} icon={bucketMark({ column: s }, s === "running" ? runningChats : [])} label={COLUMN_LOOKS[s].label} count={counts[s]} />
           </button>
         );

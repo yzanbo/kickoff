@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { EMPTY_STATE_COUNTS } from "@shared/chat/stateCounts";
 import { makeChat } from "@shared/chat/testing";
 import { makeProject } from "@shared/projects/testing";
-import { pressScopeGroup, scopeEmptyText, scopeSources, scopeSummary, showsScopeGroup, tabCount, tabStates, totalCount, urgentState, type ScopeChatsOpen } from "./scopeChatsModel";
+import { pressedTab, pressScopeGroup, scopeEmptyText, scopeSources, scopeSummary, showsScopeGroup, tabCount, tabStates, totalCount, urgentState, type ScopeChatsOpen } from "./scopeChatsModel";
 
 const counts = { ...EMPTY_STATE_COUNTS, running: 2, unread: 3 };
 
@@ -84,4 +84,12 @@ test("showsScopeGroup: 数のない組は出さない。ただし、その組か
   assert.equal(showsScopeGroup("project", EMPTY_STATE_COUNTS, { group: "project", scope: "all", tab: "any" }), true);
   // ほかの組から開いている一覧では出さない
   assert.equal(showsScopeGroup("project", EMPTY_STATE_COUNTS, { group: "all", scope: "project", tab: "any" }), false);
+});
+
+test("pressedTab: その組から開いていて、範囲もその組のままのときだけ、そのタブを開いている見た目にする", () => {
+  assert.equal(pressedTab({ group: "project", scope: "project", tab: "unread" }, "project"), "unread");
+  // 一覧の中で範囲を替えたら、どのチップも開いている見た目にしない
+  assert.equal(pressedTab({ group: "project", scope: "all", tab: "unread" }, "project"), null);
+  assert.equal(pressedTab({ group: "project", scope: "project", tab: "unread" }, "all"), null);
+  assert.equal(pressedTab(null, "project"), null);
 });
