@@ -14,6 +14,8 @@ import type { DraftSummaryState } from "./useDraftSummary";
  * 待つ間は回る印にして押せない。押せない理由は説明に出す。説明のモデル名は、乗せた時だけ読む（7 か所の欄が描くたびに読まない）
  */
 export function SummaryButton({ s, panel }: { s: DraftSummaryState; panel: SummaryPanel }) {
+  // ref は分けて持つ（ref を含む物のほかの値を描く中で読むと、React Compiler が ref を読んだとみなして最適化をやめる）
+  const { anchor, ...pop } = panel;
   const [hovered, setHovered] = useState(false);
   const askDefault = useAskDefault(hovered && s.askable ? s.provider : null);
   const modelLabel = askDefault.data?.model_label;
@@ -21,7 +23,7 @@ export function SummaryButton({ s, panel }: { s: DraftSummaryState; panel: Summa
     ? DRAFT_SUMMARY_TEXTS.waiting
     : (s.blockReason ?? `${DRAFT_SUMMARY_TEXTS.button}（選んでいればそこだけ、なければ全体を、${s.providerLabel} の${modelLabel ? ` ${modelLabel}` : "軽いモデル"}で短くします）`);
   return (
-    <span ref={panel.anchor} className="draft-summary-buttons">
+    <span ref={anchor} className="draft-summary-buttons">
       <IconButton
         icon={ListCollapse}
         label={DRAFT_SUMMARY_TEXTS.button}
@@ -43,13 +45,13 @@ export function SummaryButton({ s, panel }: { s: DraftSummaryState; panel: Summa
         size="sm"
         iconSize={12}
         className="draft-summary-chevron"
-        aria-expanded={panel.open}
+        aria-expanded={pop.open}
         disabled={s.waiting}
-        onClick={() => panel.toggle(null)}
+        onClick={() => pop.toggle(null)}
       />
-      {panel.open && (
-        <Popover anchor={panel.anchor} side="above" gap={8} title={DRAFT_SUMMARY_TEXTS.pick} label={DRAFT_SUMMARY_TEXTS.pick} className="chip-popover draft-summary-popover" onClose={panel.close}>
-          <SummaryPickPanel s={s} target={panel.target} onDone={panel.close} />
+      {pop.open && (
+        <Popover anchor={anchor} side="above" gap={8} title={DRAFT_SUMMARY_TEXTS.pick} label={DRAFT_SUMMARY_TEXTS.pick} className="chip-popover draft-summary-popover" onClose={pop.close}>
+          <SummaryPickPanel s={s} target={pop.target} onDone={pop.close} />
         </Popover>
       )}
     </span>
