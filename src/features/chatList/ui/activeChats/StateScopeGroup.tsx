@@ -105,7 +105,7 @@ function StateScopeGroup({
   const urgent = urgentState(counts);
   return (
     <div ref={anchor} role="group" aria-label={`${place}の状態ごとのチャット`} className="state-scope-group" data-scope={scope}>
-      <button type="button" className="state-scope-name" data-tab="any" aria-expanded={openTab === "any"} aria-label={`${summary}。全部を開く`} data-tip={`${summary}（押すと全部を開く）`} onClick={() => onPress("any")}>
+      <button type="button" className="state-scope-name link-button" data-tab="any" aria-haspopup="dialog" aria-expanded={openTab === "any"} aria-label={`${summary}。全部を開く`} data-tip={`${summary}（押すと全部を開く）`} onClick={() => onPress("any")}>
         <ProjectMark project={mark ?? undefined} className="state-scope-mark" />
         <span className="state-scope-label">{name}</span>
         {urgent && <ToneChip className="state-scope-total" state={COLUMN_LOOKS[urgent].tone} dot label={totalCount(counts)} />}
@@ -113,7 +113,7 @@ function StateScopeGroup({
       {ACTIVE_CHAT_STATES.filter((s) => counts[s] > 0).map((s) => {
         const text = `${name}の${COLUMN_LOOKS[s].label} ${counts[s]} 件`;
         return (
-          <button key={s} type="button" className="state-scope-chip" data-tab={s} aria-expanded={openTab === s} aria-label={`${text}。開く`} data-tip={text} onClick={() => onPress(s)}>
+          <button key={s} type="button" className="state-scope-chip link-button" data-tab={s} aria-haspopup="dialog" aria-expanded={openTab === s} aria-label={`${text}。開く`} data-tip={text} onClick={() => onPress(s)}>
             <ToneChip state={COLUMN_LOOKS[s].tone} icon={bucketMark({ column: s }, s === "running" ? runningChats : [])} label={COLUMN_LOOKS[s].label} count={counts[s]} />
           </button>
         );

@@ -1,3 +1,5 @@
+// 行・見出しの見た目は土台のパレットの型（.palette-item・.palette-project-head）。見出しの組の下の一覧は PaletteDialog を使わないので、型の CSS を自分で読む
+import "@/foundation/ui/kit/floating/PaletteDialog.css";
 import "./ActiveChatsList.css";
 import type { ReactNode } from "react";
 import { MailOpen } from "lucide-react";
