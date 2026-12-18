@@ -36,8 +36,10 @@ test("レビューの回・指摘・再指摘・修正対象: 完了時の件数
     assert.equal(done1.worktree_path, "/tmp/wt-1");
     assert.equal(reviews.completedCountOf(task.id), 1);
 
-    // 指摘 1 を修正対象に選び、修正済み・指摘 2 を見送りにする
-    reviews.setFixTargets(task.id, [f1.id]);
+    // 指摘 1 を修正対象に選び、修正済み・指摘 2 を見送りにする（もう付いている印は数えず、ほかの指摘の印は外さない）
+    assert.deepEqual(reviews.markFixTargets(task.id, [f1.id]), [f1.id]);
+    assert.deepEqual(reviews.markFixTargets(task.id, [f1.id, f2.id]), [f2.id]);
+    reviews.unmarkFixTargets(task.id, [f2.id]);
     assert.deepEqual(reviews.findingSummaryOf(task.id), { open: 2, total: 2, selectedTotal: 1, selectedDone: 0 });
     clock.advance(60_000);
     reviews.updateFindingStatus(task.id, f1.id, { status: "fixed", note: "0 件ガードを追加", reviewId: null, actor: "ai" });
@@ -75,11 +77,11 @@ test("レビューの回・指摘・再指摘・修正対象: 完了時の件数
     assert.equal(done3.finding_count, 0);
     assert.equal(reviews.completedCountOf(task.id), 3);
 
-    // 4 回目を途中で取り消すと未完了の回だけ消え、完了回数は 3 のまま
-    reviews.startOrResumeReview(task.id, 1, { kind: "main", worktree_path: null });
-    reviews.cancelActiveReview(task.id);
+    // 4 回目を始めて、また始めても同じ回の続き（完了回数は 3 のまま）
+    const r4 = reviews.startOrResumeReview(task.id, 1, { kind: "main", worktree_path: null });
+    assert.equal(reviews.startOrResumeReview(task.id, 1).id, r4.id);
     assert.equal(reviews.completedCountOf(task.id), 3);
-    assert.equal(reviews.activeReview(task.id), undefined);
+    assert.equal(reviews.activeReview(task.id)?.review_number, 4);
   } finally {
     store.close();
   }

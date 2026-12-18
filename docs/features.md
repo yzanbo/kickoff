@@ -528,7 +528,7 @@
 | TSK-004 | タスク候補・フォルダの行の「＋」と右クリックで入れる（空でも行を出す）・フォルダを作る・名前を変える・消す（中の候補ごとゴミ箱）。候補の完了・取消・戻す・ゴミ箱 | tasks | T:tasks/routes,routes.candidateFolders,boardModel,M |
 | TSK-005 | 候補をタスク化する（次の番号のフォルダへ .md を移す） | tasks | T:tasks/routes,M |
 | TSK-006 | ツールパネルで開いた 1 件を覚える（欄はファイル・GitHub・参考資料・チャット・ステップ・レビュー指摘・記録の順） | tasks | M |
-| TSK-007 | 状態を移す（16 個・5 つの大グループ・誰の番の色。どこへでも移せ、人は AI の番へ入れない。実装待ち・完了は確認。取消理由は省ける・アーカイブ・ワークツリー削除。古い状態は割り当てて読む） | tasks | T:tasks/routes,routes.reviews,tasks/routes.chats,taskStateModel,tasks/flow,legacyStates,migrations.v24,M |
+| TSK-007 | 状態を移す（16 個・5 つの大グループ・誰の番の色。どこへでも移せ、人は AI の番へ入れず、移しても消さない。実装待ち・完了は確認。取消理由は省ける・アーカイブ・ワークツリー削除。古い状態は割り当てて読む） | tasks | T:tasks/routes,routes.states,routes.reviews,tasks/routes.chats,taskStateModel,tasks/flow,legacyStates,migrations.v24,M |
 | TSK-008 | ステップ（チェックと誰がいつ・直す・消す・並べ替え・足す・全部済むと知らせ） | tasks | T:tasks/routes,M |
 | TSK-009 | 参考資料（ノート・タスク（ほかのプロジェクトも）・ファイル・URL・チャット。理由のメモ・押して開く・落として足す・ない先は見つからない） | tasks | T:tasks/routes,routes.refs,refModel,refDropModel,M |
 | TSK-010 | フォルダの中を木で見て開く | tasks | T:fileTreeModel,M |
@@ -558,7 +558,7 @@
 | TSK-034 | 完了から戻したタスクに「直し」のバッジ（一覧の行・1 件の画面。2 回目から回数。消さない） | tasks | T:taskStateModel,tasks/routes,M |
 | TSK-035 | 実装後レビュー確認の 1 件の画面に、いちばん新しい「レビュー N.md」を開く行 | tasks | T:fileTreeModel,tasks/names,M |
 | TSK-036 | AI が人の番へ移した作業の完了の通知に「タスク 0095 は実装後レビュー待ちです」（Mac だけ） | tasks | T:turnNotes,notifications/routes |
-| TSK-037 | ステップは回ごとに実行・レビューの 2 つのリスト（直しで戻すと空の新しい回・前の回はたたむ・進みはいまの回。レビューのリストは AI が聞かずに書く） | tasks | T:tasks/steps,routes.rounds,taskStepsModel,tasks/tools,M |
+| TSK-037 | ステップは回ごとに実行・レビューの 2 つのリスト（前の回はたたむ・進みはいまの回。レビューのリストは AI が聞かずに書く） | tasks | T:tasks/steps,routes.rounds,taskStepsModel,tasks/tools,M |
 | TSK-038 | 実装中・実装後レビュー中・実装後レビュー修正中に進みバー（一覧行下端・詳細はステップ/指摘見出し下。数維持） | tasks | T:tasks/steps,M |
 | TSK-039 | 一覧の行を状態の小見出しへ落として移す（AI の番は薄く落とせない。実装待ち・完了・取消は確かめる。運ぶ間は空の状態・たたんだ見出しへも） | tasks | T:stateDropModel,taskStateModel,M |
 | TSK-040 | 1 件の画面の「＋」・一覧の行の右クリックの「新しいチャット」（入力欄が空のタブ。送ると最初の作業の前に直につなぐ・状態は移さない） | tasks | T:routes.start,newChatDrafts,M |

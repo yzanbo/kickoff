@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { TASK_STATES, type TaskState } from "@shared/chat/chatTask";
-import { AI_TURN_ENTRY_NOTE, canAskReview, handMoveBlockReason, nextStateOf, proposalApplies, RESTORE_STATE, startMoveOf, stepProgress } from "./flow";
+import { AI_TURN_ENTRY_NOTE, canAskReview, handMoveBlockReason, nextStateOf, proposalApplies, RESTORE_STATE, startMoveOf, stepProgress, stepsConfirmed } from "./flow";
 
 test("人がメニュー・ドラッグで入れないのは AI の番（青）の 7 つだけ。完了・取消を含め、ほかはどこへでも入れる", () => {
   const blocked = TASK_STATES.filter((to) => handMoveBlockReason(to) !== null);
@@ -58,6 +58,18 @@ test("確かめは、いまの状態に合うときだけ押せる。戻す確�
   assert.equal(proposalApplies({ kind: "candidate_done" }, { task: null, candidate: { state: "open" } }), true);
   assert.equal(proposalApplies({ kind: "candidate_cancel", reason: "x" }, { task: null, candidate: { state: "done" } }), false);
   assert.equal(proposalApplies({ kind: "done" }, { task: null, candidate: null }), false);
+});
+
+test("実行のリストの確定は、仕様作成のあいだだけ効かない（記録は消さずに残し、ほかの状態へ移ればまた効く）", () => {
+  const at = "2026-12-01T00:00:00.000Z";
+  assert.deepEqual(
+    TASK_STATES.filter((state) => !stepsConfirmed({ state, steps_confirmed_at: at })),
+    ["spec_writing"],
+  );
+  assert.equal(
+    TASK_STATES.some((state) => stepsConfirmed({ state, steps_confirmed_at: null })),
+    false,
+  );
 });
 
 test("ステップの進みは「チェックした数/全部」。ステップがなければ出さない", () => {

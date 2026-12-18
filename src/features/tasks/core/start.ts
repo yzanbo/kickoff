@@ -137,7 +137,7 @@ export function createTaskStart(d: TaskStartDeps) {
           },
         });
       } catch (err) {
-        if (fixStart) await d.edits.rollbackFixStart(project, number, fixStart.prevChangedAt, fixStart.eventIds, fixStart.prevImplWorkplace).catch(() => undefined);
+        if (fixStart) await d.edits.rollbackFixStart(project, number, fixStart.undo).catch(() => undefined);
         throw err;
       }
       // 移せなくてもチャットはもう動いているので、断らずに残す（1 件の画面は移す前の状態のまま）
@@ -162,7 +162,7 @@ export function createTaskStart(d: TaskStartDeps) {
         await d.edits.finishFixStart(project, started.row);
         return { result: sent.result, chat: sent.chat, detail: await d.service.detail(project, number) };
       } catch (err) {
-        await d.edits.rollbackFixStart(project, number, started.prevChangedAt, started.eventIds, started.prevImplWorkplace).catch(() => undefined);
+        await d.edits.rollbackFixStart(project, number, started.undo).catch(() => undefined);
         throw err;
       }
     },

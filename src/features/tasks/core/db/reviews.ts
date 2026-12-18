@@ -41,9 +41,9 @@ export function createReviewStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
   const selectFindingSummariesIn = db.prepare(
     "SELECT f.task_id, COUNT(*) AS total, SUM(CASE WHEN f.status = 'open' THEN 1 ELSE 0 END) AS open, SUM(f.selected_for_fix) AS selected_total, SUM(CASE WHEN f.selected_for_fix = 1 AND f.status <> 'open' THEN 1 ELSE 0 END) AS selected_done FROM task_review_findings f JOIN tasks t ON t.id = f.task_id WHERE t.project_id = ? GROUP BY f.task_id",
   );
-  const clearTargets = db.prepare("UPDATE task_review_findings SET selected_for_fix = 0 WHERE task_id = ? AND selected_for_fix = 1");
-  const markTarget = db.prepare("UPDATE task_review_findings SET selected_for_fix = 1 WHERE task_id = ? AND id = ?");
-  const deleteInProgress = db.prepare("DELETE FROM task_reviews WHERE task_id = ? AND status = 'in_progress'");
+  // 付けた数で「新しく付けたか」を見分ける（直しの開始を取り消すときに、そのとき付けた印だけを外すため）
+  const markTarget = db.prepare("UPDATE task_review_findings SET selected_for_fix = 1 WHERE task_id = ? AND id = ? AND selected_for_fix = 0");
+  const unmarkTarget = db.prepare("UPDATE task_review_findings SET selected_for_fix = 0 WHERE task_id = ? AND id = ?");
   const deleteEntries = db.prepare("DELETE FROM task_review_finding_entries WHERE task_id = ?");
   const deleteFindings = db.prepare("DELETE FROM task_review_findings WHERE task_id = ?");
   const deleteReviews = db.prepare("DELETE FROM task_reviews WHERE task_id = ?");
@@ -135,10 +135,6 @@ export function createReviewStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
       const count = (selectReportedCount.get(active.id) as { n: number }).n;
       return toReview(reviews.update(active.id, { status: "completed", finding_count: count, completed_at: completedAt }));
     },
-    /** 進行中のレビューを取り消す（未完了の回だけ消し、完了回数は増やさない。紐づいていた指摘は ON DELETE SET NULL で残る） */
-    cancelActiveReview(taskId: number): void {
-      deleteInProgress.run(taskId);
-    },
     listFindings(taskId: number): TaskReviewFinding[] {
       const numbers = reviewNumberMap(taskId);
       const allEntries = entries.list("task_id = ?", [taskId]);
@@ -211,15 +207,18 @@ export function createReviewStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
         return this.getFinding(taskId, findingId)!;
       });
     },
-    /** 今回の修正対象の指摘を置き換える */
-    setFixTargets(taskId: number, findingIds: readonly number[]): void {
-      tx(db, () => {
-        clearTargets.run(taskId);
-        for (const id of findingIds) markTarget.run(taskId, id);
-      });
+    /**
+     * 指摘に修正対象の印を付ける（ほかの指摘の印は外さない。印は直し終えるか人や AI が外すまで残し、状態を移しても消さないため）。
+     * 新しく付けた指摘の ID を返す（もう付いていたものは入らない）
+     */
+    markFixTargets(taskId: number, findingIds: readonly number[]): number[] {
+      return tx(db, () => findingIds.filter((id) => markTarget.run(taskId, id).changes > 0));
     },
-    clearFixTargets(taskId: number): void {
-      clearTargets.run(taskId);
+    /** 修正対象の印を外す（直しの開始を取り消したときに、そのとき新しく付けた印だけを戻す） */
+    unmarkFixTargets(taskId: number, findingIds: readonly number[]): void {
+      tx(db, () => {
+        for (const id of findingIds) unmarkTarget.run(taskId, id);
+      });
     },
     /** 控えからレビューの回・指摘・経緯を復元する（review_number で回の ID を引き直す） */
     restore(taskId: number, list: readonly RestoredReview[], findingList: readonly RestoredFinding[]): void {

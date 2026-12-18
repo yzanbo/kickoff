@@ -15,7 +15,7 @@ AI がタスクとタスク候補を扱うツール（kickoff_chat の 8 つ）�
 - レビュー指摘は `edit_task` の `add_finding`・`update_finding` で扱う（AI は修正内容を添えた `fixed` と再レビュー時の `open` のみ。`wont_fix` は人だけ）。
 - GitHub の紐づけは `edit_task` の `add_github`（URL か「#番号」。番号は連携先で `resolveNumber` が引く）・`remove_github`。作った PR・Issue は聞かずに紐づけ、ほかは頼まれたときだけ。承認の前に `prepare` で確かめる。
 - 実装待ちにする・確定ステップの削除/書換・つなぎ替え・候補の完了/取消は `propose_task` で確かめを出し（`proposalApplies`）、結果に `proposalMark` を書く。
-- 変えるのはいまの回のステップだけ。確定した実行ステップは足すだけ。レビューのリストは確かめなし（`write_review_steps`）。
+- 変えるのはいまの回のステップだけ。確定した実行ステップは足すだけ（仕様作成中は除く）。レビューのリストは確かめなし（`write_review_steps`）。
 - つなぐのは呼んだチャットだけで、未接続のときのみ（接続済みは `relink_chat` 確かめ）。共通チャットは `project`・`ref_project` で他プロジェクトも指し、`approveAiWrite` で承認を聞く。
 - AI に見せないノート（`hiddenDirs`）は文脈に出さず、参照追加も断る。一覧は既定で完了・取消を省く。
 - 文脈は `standingContext`（無くなったら `TASK_CONTEXT_GONE`）、押した結果は一度だけ `turnContext`（伝えた ID は `afterTurn` で覚え、`onForget` で捨てる）。

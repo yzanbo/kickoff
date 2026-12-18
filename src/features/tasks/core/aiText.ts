@@ -3,7 +3,7 @@
 import { TASK_STATE_LABELS, taskNumberLabel, taskTitle, type TaskLink } from "@shared/chat/chatTask";
 import { standingContextGone, standingContextHead } from "@shared/chat/prompts";
 import type { TaskGitHubLink, TaskGitHubLinkState } from "@shared/tasks/githubLinks";
-import { stepProgress } from "@shared/tasks/flow";
+import { stepProgress, stepsConfirmed } from "@shared/tasks/flow";
 import type { TaskReview, TaskReviewFinding } from "@shared/tasks/reviews";
 import { roundSummary, stepRounds } from "@shared/tasks/steps";
 import { proposalMark } from "@shared/tasks/tools";
@@ -156,7 +156,7 @@ function stepLines(v: AiTaskView): string[] {
 /** タスクの中身の行（文脈と read_task で同じ。確かめは呼ぶ側が足す。GitHub の聞けない理由は read_task だけ） */
 export function taskBodyLines(v: AiTaskView, github: GitHubLineOptions = { reasons: false }): string[] {
   const t = v.summary;
-  const lines = [`- 状態: ${TASK_STATE_LABELS[t.state]}（実行のリストは${t.steps_confirmed_at === null ? "確定前" : "確定済み"}）`];
+  const lines = [`- 状態: ${TASK_STATE_LABELS[t.state]}（実行のリストは${stepsConfirmed(t) ? "確定済み" : "確定前"}）`];
   if (t.cancel_reason) lines.push(`- ${t.state === "cancelled" ? "取消の理由" : "前に取消にしたときの理由"}: ${oneLine(t.cancel_reason)}`);
   lines.push(v.folder === null ? "- フォルダ: 見つかりません（名前を変えた・動かした・ゴミ箱に入れたなど。利用者に確かめてください）" : `- フォルダ（資料の置き場。中の資料は要るときに読む）: \`${v.folder}\``);
   lines.push(...stepLines(v));

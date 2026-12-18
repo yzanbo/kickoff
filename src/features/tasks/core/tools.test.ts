@@ -137,8 +137,10 @@ test("edit_task: 確定前はステップを書く・直す・消す、確定し
   assert.match(await move("impl_review_checking"), /を実装後レビュー確認にしました。/);
   // どの状態へも聞かずに移せる（流れを戻す・完了・取消も）
   assert.match(await move("implementing"), /を実装中にしました。/);
-  assert.match(await move("spec_writing"), /を仕様作成にしました。ステップの確定を外しました/);
-  assert.equal((await detail(n)).task.steps_confirmed_at, null);
+  // 仕様作成へ戻しても確定の記録は消さない。仕様作成のあいだは、確定したステップも AI が直せる
+  assert.match(await move("spec_writing"), /を仕様作成にしました。ステップ・チェック・修正対象の印はそのままです/);
+  assert.notEqual((await detail(n)).task.steps_confirmed_at, null);
+  assert.match(await call("edit_task", { kind: "edit_step", number: n, step_id: first, text: "もっと調べる" }), /「もっと調べる」に直しました/);
   assert.match(await move("done"), /を完了にしました。/);
   assert.match(await call("edit_task", { kind: "state", number: n, state: "cancelled", reason: "要らなくなった" }), /を取消にしました。/);
   assert.equal((await detail(n)).task.cancel_reason, "要らなくなった");
@@ -268,9 +270,9 @@ test("レビューのリスト: 確定のあとも聞かずに書き直す・直
     ["ai:2", "ai:2"],
   );
 
-  // 仕様作成へ戻しても新しい回は作らない（確定だけ外す。いまの回のステップはそのまま変えられる）
+  // 仕様作成へ戻しても新しい回は作らない（確定も消さない。いまの回のステップはそのまま変えられる）
   await move("impl_review_checking");
-  assert.match(await move("spec_writing"), /ステップの確定を外しました/);
+  assert.match(await move("spec_writing"), /ステップ・チェック・修正対象の印はそのままです/);
   assert.equal((await detail(n)).task.round, 1);
   assert.match(await call("check_step", { number: n, step_id: run, checked: false }), /チェックを外しました/);
   assert.match(await call("read_task", { number: n }), /- 仕様作成のタスクです。/);

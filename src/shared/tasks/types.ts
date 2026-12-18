@@ -68,7 +68,7 @@ export interface TaskSummary {
   state_changed_at: string;
   /** 取消の理由（取消でなくても、最後に書いた理由を残す。次に取消にするときの下書き。書かれていなければ null） */
   cancel_reason: string | null;
-  /** いまの実行のリストを確定した時刻（null = 確定前。仕様作成から実装待ちにするときに入り、仕様作成へ戻すと消える） */
+  /** いまの実行のリストを確定した時刻（null = 確定前。人が仕様作成から実装待ちにするときに入り、状態を移しても消さない。仕様作成のあいだは効かない stepsConfirmed） */
   steps_confirmed_at: string | null;
   /** いまの回（1 から。状態を移しても増えない） */
   round: number;
@@ -321,7 +321,7 @@ export interface TaskPatch {
   name?: string;
   /** 完了・取消にしたあと、つないだチャットもアーカイブする（作業中のものは除く。ほかの移り方では何もしない） */
   archive_chats?: boolean;
-  /** 実装後レビュー修正中へ移すときに直す未対応の指摘の ID（1 件以上。省けば選んだ指摘を変えない） */
+  /** 実装後レビュー修正中へ移すときに直す未対応の指摘の ID（1 件以上。修正対象の印を足し、ほかの指摘の印は外さない。省けば印を変えない） */
   fix_finding_ids?: number[];
   /** レビュー開始・続行時に記録する、レビュー対象になった作業場所 */
   review_workplace?: ReviewWorkplace;

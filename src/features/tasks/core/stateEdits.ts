@@ -1,4 +1,5 @@
-// タスクの状態変更とレビューの回・修正対象の原子的な更新（DB トランザクション内で確定し、控えと通知は確定後に更新する）
+// タスクの状態変更とレビューの回・修正対象の原子的な更新（DB トランザクション内で確定し、控えと通知は確定後に更新する）。
+// 状態を移すのは moveInTx の 1 か所で、入ったときに起きることは stateEntry.ts（どの移し方でも同じ。移しても何も消さない）
 import type { Project } from "@shared/projects/types";
 import { TASK_STATE_LABELS, type TaskState } from "@shared/chat/chatTask";
 import { proposalApplies } from "@shared/tasks/flow";
@@ -11,6 +12,7 @@ import { Conflict, Invalid } from "@/foundation/core/errors";
 import type { TaskRow } from "./db/tasks";
 import { validateFixFindingIds } from "./findingEdits";
 import type { TaskService } from "./service";
+import { enterState, type StateEntry } from "./stateEntry";
 
 /** 状態変更の追加引数（押している最中の確かめ・取消理由（省ける）・修正対象の指摘・レビューの作業場所・実装の作業場所） */
 export interface SetStateOptions {
@@ -21,11 +23,31 @@ export interface SetStateOptions {
   implWorkplace?: TaskWorkplace | null;
 }
 
+/** 直しの開始を取り消すときに戻すもの（前の状態になった時刻・前の実装の作業場所・足した記録・新しく付けた修正対象の印） */
+export interface FixStartUndo {
+  prevChangedAt: string;
+  prevImplWorkplace: { kind: TaskWorkplaceKind | null; worktree_path: string | null };
+  eventIds: number[];
+  markedFixTargets: number[];
+}
+
 const reasonOf = (reason?: string | null): string | null => reason?.trim() || null;
 
 export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">) {
   const staleProposals = (row: TaskRow, except?: number): void =>
     void s.records.proposals.staleWhere({ taskId: row.id }, (p) => p.id !== except && !proposalApplies(p.payload, { task: row, candidate: null }));
+
+  /**
+   * 状態を移す（トランザクションの中で呼ぶ）。入ったときに起きること（stateEntry）を当て、状態の記録を残し、合わなくなった確かめを「済んでいます」にする。
+   * 足した記録と新しく付けた修正対象の印も返す（直しの開始を取り消すときに戻す）
+   */
+  function moveInTx(t: TaskRow, to: TaskState, e: Omit<StateEntry, "from">, except?: number) {
+    const entered = enterState(s, t, to, { ...e, from: t.state });
+    const row = s.tasks.update(t.id, { state: to, state_changed_at: e.now, ...entered.patch });
+    const moved = s.records.events.add(t.id, e.actor, { kind: "state", from: t.state, to, reason: e.reason });
+    staleProposals(row, except);
+    return { row, eventIds: [...entered.eventIds, moved], markedFixTargets: entered.markedFixTargets };
+  }
 
   /** 実装待ちにする（仕様作成で、実行のステップが 1 つ以上あるとき。ステップを確定して実装待ちへ） */
   async function confirm(project: Project, number: number, actor: Actor, opts: { except?: number } = {}): Promise<TaskRow> {
@@ -36,10 +58,9 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">) {
         if (t.state !== "spec_writing") throw new Conflict("仕様作成のタスクだけを、ステップを確定して実装待ちにできます");
         if (s.tasks.runStepCount(t.id) === 0) throw new Invalid("実行のステップを 1 つ以上書いてから実装待ちにしてください");
         const now = clock.iso();
-        const next = s.tasks.update(t.id, { state: "impl_waiting", steps_confirmed_at: now, state_changed_at: now });
-        s.records.events.add(t.id, actor, { kind: "state", from: "spec_writing", to: "impl_waiting", reason: null });
-        staleProposals(next, opts.except);
-        return next;
+        // 確定は、人が確かめて実装待ちにするときだけの操作（実装待ちに入ったときに起きることではない。AI が移すときは確定しない）
+        s.tasks.update(t.id, { steps_confirmed_at: now });
+        return moveInTx(t, "impl_waiting", { actor, now, reason: null, fixIds: null }, opts.except).row;
       },
       "immediate",
     );
@@ -74,36 +95,12 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">) {
           }
           return { row: t, changed: false, notify: changed };
         }
-        // 取消の理由は省ける。取消にするときは、書いた理由（なければなし）にする（前の取消の理由を、この取消の理由に見せないため）
+        // 取消の理由は省ける。取消にするときは、書いた理由（なければなし）にする
         const reason = to === "cancelled" ? reasonOf(opts.reason) : null;
-        // 直す指摘を選ばずに修正中へ入ったときは、選んだ指摘（修正対象）を変えない
+        // 直す指摘を選ばずに修正中へ入ったときは、修正対象の印を変えない
         const fixIds = to === "impl_review_fixing" && opts.fixFindingIds !== undefined ? validateFixFindingIds(s, t, opts.fixFindingIds) : null;
-
-        const now = clock.iso();
-        if (to === "impl_reviewing") {
-          s.reviews.startOrResumeReview(t.id, t.round, opts.workplace);
-        } else if (t.state === "impl_reviewing" && to === "impl_review_checking") {
-          s.reviews.completeActiveReview(t.id, t.round, now);
-          s.reviews.clearFixTargets(t.id);
-        } else if (t.state === "impl_reviewing") {
-          s.reviews.cancelActiveReview(t.id);
-        }
-        if (fixIds !== null) {
-          s.reviews.setFixTargets(t.id, fixIds);
-          s.records.events.add(t.id, actor, { kind: "fix_targets_selected", count: fixIds.length });
-        }
-        if (to === "spec_writing" || to === "done" || to === "cancelled") s.reviews.clearFixTargets(t.id);
-
-        const row = s.tasks.update(t.id, {
-          state: to,
-          state_changed_at: now,
-          ...(to === "cancelled" ? { cancel_reason: reason } : {}),
-          ...(to === "spec_writing" ? { steps_confirmed_at: null } : {}),
-          ...((to === "implementing" || to === "impl_review_fixing") && opts.implWorkplace ? implWorkplacePatch(opts.implWorkplace) : {}),
-        });
-        s.records.events.add(t.id, actor, { kind: "state", from: t.state, to, reason });
-        staleProposals(row, opts.except);
-        return { row, changed: true, notify: true };
+        const entry = { actor, now: clock.iso(), reason, fixIds, workplace: opts.workplace, implWorkplace: opts.implWorkplace };
+        return { row: moveInTx(t, to, entry, opts.except).row, changed: true, notify: true };
       },
       "immediate",
     );
@@ -131,33 +128,18 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">) {
 
   /**
    * チャット開始に伴う実装後レビュー確認 → 実装後レビュー修正中の仮確定（DB だけ原子的に更新し、チャット起動が確定したあとに finishFixStart で通知・控えを書く）。
-   * チャット起動前に失敗した場合は rollbackFixStart で直前イベント・実装作業場所ごと戻す
+   * 入ったときに起きることは setState と同じ。チャット起動前に失敗した場合は rollbackFixStart で undo を戻す
    */
-  function startFix(
-    project: Project,
-    number: number,
-    fixFindingIds: readonly number[],
-    actor: Actor,
-    implWorkplace?: TaskWorkplace | null,
-  ): { row: TaskRow; prevChangedAt: string; prevImplWorkplace: { kind: TaskWorkplaceKind | null; worktree_path: string | null }; eventIds: number[] } {
+  function startFix(project: Project, number: number, fixFindingIds: readonly number[], actor: Actor, implWorkplace?: TaskWorkplace | null): { row: TaskRow; undo: FixStartUndo } {
     return tx(
       s.db,
       () => {
         const t = s.require(project, number);
         if (t.state !== "impl_review_checking") throw new Invalid(`${TASK_STATE_LABELS[t.state]}からは、指摘を選んで${TASK_STATE_LABELS.impl_review_fixing}を始められません`);
         const fixIds = validateFixFindingIds(s, t, fixFindingIds);
-        const prevChangedAt = t.state_changed_at;
-        const prevImplWorkplace = { kind: t.impl_workplace_kind, worktree_path: t.impl_worktree_path };
-        const now = clock.iso();
-        s.reviews.setFixTargets(t.id, fixIds);
-        const row = s.tasks.update(t.id, {
-          state: "impl_review_fixing",
-          state_changed_at: now,
-          ...(implWorkplace ? implWorkplacePatch(implWorkplace) : {}),
-        });
-        const targetEv = s.records.events.add(t.id, actor, { kind: "fix_targets_selected", count: fixIds.length });
-        const stateEv = s.records.events.add(t.id, actor, { kind: "state", from: "impl_review_checking", to: "impl_review_fixing", reason: null });
-        return { row, prevChangedAt, prevImplWorkplace, eventIds: [targetEv, stateEv] };
+        const prev = { prevChangedAt: t.state_changed_at, prevImplWorkplace: { kind: t.impl_workplace_kind, worktree_path: t.impl_worktree_path } };
+        const moved = moveInTx(t, "impl_review_fixing", { actor, now: clock.iso(), reason: null, fixIds, implWorkplace });
+        return { row: moved.row, undo: { ...prev, eventIds: moved.eventIds, markedFixTargets: moved.markedFixTargets } };
       },
       "immediate",
     );
@@ -168,25 +150,23 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">) {
     await s.afterTaskChange(project, row, { chats: true });
   }
 
-  /** チャットの起動や送信に失敗したとき、直前の実装後レビュー確認 → 実装後レビュー修正中と対象選択イベント・実装作業場所を取り消す */
-  async function rollbackFixStart(
-    project: Project,
-    number: number,
-    prevChangedAt: string,
-    eventIds: readonly number[] = [],
-    prevImplWorkplace?: { kind: TaskWorkplaceKind | null; worktree_path: string | null },
-  ): Promise<void> {
+  /**
+   * チャットの起動や送信に失敗したとき、直しの開始を取り消す（実装後レビュー確認へ戻し、足した記録・新しく付けた修正対象の印・実装の作業場所を戻す）。
+   * 前から付いていた修正対象の印は外さない（始める前の様子へ戻すだけ）
+   */
+  async function rollbackFixStart(project: Project, number: number, undo: FixStartUndo): Promise<void> {
     const row = tx(
       s.db,
       () => {
         const t = s.require(project, number);
         if (t.state !== "impl_review_fixing") return t;
-        s.reviews.clearFixTargets(t.id);
-        s.records.events.removeByIds(t.id, eventIds);
+        s.reviews.unmarkFixTargets(t.id, undo.markedFixTargets);
+        s.records.events.removeByIds(t.id, undo.eventIds);
         return s.tasks.update(t.id, {
           state: "impl_review_checking",
-          state_changed_at: prevChangedAt,
-          ...(prevImplWorkplace ? { impl_workplace_kind: prevImplWorkplace.kind, impl_worktree_path: prevImplWorkplace.worktree_path } : {}),
+          state_changed_at: undo.prevChangedAt,
+          impl_workplace_kind: undo.prevImplWorkplace.kind,
+          impl_worktree_path: undo.prevImplWorkplace.worktree_path,
         });
       },
       "immediate",

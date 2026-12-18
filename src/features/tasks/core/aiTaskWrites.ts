@@ -5,7 +5,7 @@
 import { taskNumberLabel, type TaskState } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
-import { stepProgress } from "@shared/tasks/flow";
+import { stepProgress, stepsConfirmed } from "@shared/tasks/flow";
 import { countSteps, STEP_KIND_LABELS, stepsIn, type StepKind } from "@shared/tasks/steps";
 import { taskNameOf } from "@shared/tasks/names";
 import { positiveNumberOf, taskRefTarget } from "@shared/tasks/refs";
@@ -131,7 +131,7 @@ export function createTaskWrites(d: TaskToolDeps) {
           const step = stepOf(row, label, need(input.step_id, "step_id", input.kind));
           const editing = input.kind === "edit_step";
           // 確定した実行のステップは足すだけ（完了条件を黙って消されないように、消す・書き換えるは人が押す確かめ）。レビューのリストは AI の番に書くものなので聞かない
-          if (step.kind === "run" && row.steps_confirmed_at !== null) {
+          if (step.kind === "run" && stepsConfirmed(row)) {
             throw new Error(`${label}のステップは確定済みなので、AI は${editing ? "書き換え" : "消せ"}ません。propose_task の edit_steps（${editing ? "replace" : "remove"}）で確かめを出してください（押すのは利用者）`);
           }
           if (editing) {

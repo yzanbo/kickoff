@@ -1,7 +1,7 @@
 // タスクの AI のツールの確かめ（propose_task）。AI を待たせずに DB に残し、押すのは人（タスクの画面とチャットのカード）。結果には確かめの印（proposalMark）を書く。
 // いまの状態で押せないもの・中身の足りないもの・確かめの要らないもの（確定前のステップ・まだつながっていないチャット）は、出す前に理由と次にすることを返す
 import { TASK_STATE_LABELS } from "@shared/chat/chatTask";
-import { proposalApplies } from "@shared/tasks/flow";
+import { proposalApplies, stepsConfirmed } from "@shared/tasks/flow";
 import { TASK_TOOLS } from "@shared/tasks/tools";
 import { CANDIDATE_STATE_LABELS, PROPOSAL_KIND_LABELS, type AiProposalKind, type CandidateItem, type ProposalPayload } from "@shared/tasks/types";
 import type { Chat } from "@shared/chat/types";
@@ -46,7 +46,7 @@ function payloadOf(d: TaskToolDeps, input: ProposeTaskInput, row: TaskRow | null
         throw new Error(`${ref(row)}のいまの回の実行のリストにはステップがまだありません。先に edit_task の add_step でステップを書いてから出してください（最後の行が完了条件）`);
       return { kind };
     case "edit_steps": {
-      if (row && row.steps_confirmed_at === null) throw new Error(`${ref(row)}のステップは確定前なので、確かめは要りません。edit_task の edit_step・remove_step で直してください`);
+      if (row && !stepsConfirmed(row)) throw new Error(`${ref(row)}のステップは確定前なので、確かめは要りません。edit_task の edit_step・remove_step で直してください`);
       const remove = input.remove ?? [];
       const replace = (input.replace ?? []).map((r) => ({ id: r.id, text: r.text.trim() }));
       if (remove.length === 0 && replace.length === 0) throw new Error("kind: edit_steps には remove か replace が要ります");

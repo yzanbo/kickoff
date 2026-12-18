@@ -292,8 +292,9 @@ scripts/  docs/    道具と文書
 | タスク候補 / そのフォルダ | `CandidateItem`・`CANDIDATE_FOLDER` / `heading` | タスク化する前の思いつき（1 つの .md）。置き場 `タスク/タスク候補/`。番号なし / 中の仕分け（コードは見出し） |
 | タスクの状態 / 大グループ | `TaskState`・`handMoveBlockReason` / `TaskPhase` | 16 個を流れの順に 5 つへ分ける: 仕様（仕様作成・仕様レビュー中・仕様レビュー確認・仕様レビュー修正中・仕様レビュー修正済み）・実装（実装待ち・実装ステップ作成・実装中）・レビュー（実装後レビュー待ち・実装後レビュー中・実装後レビュー確認・実装後レビュー修正ステップ作成・実装後レビュー修正中・実装後レビュー修正済み）・完了・取消。どこへでも移せる（人は AI の番へ入れない） |
 | 誰の番 / 次へ | `taskTurnOf`・`isAiTurnState` / `nextStateOf` | 色: 紫 = 仕様作成・黄 = 人・青 = AI（〜中・〜ステップ作成）・緑 = 完了・灰 = 取消 / AI が作業を終えたときの移り先 |
+| 入ったときに起きること | `enterState`（`stateEntry.ts`） | 状態ごとに 1 つ。どの移し方でも同じ。移しても消さない |
 | タスク化 | `create_task` | タスクを作る（候補から・AI に頼んで。仕様作成に） |
-| ステップ / 実装待ちにする | `TaskStep` / `steps_confirmed_at` | 実装ステップとレビューの観点（AI の ToDo とは別）/ 実行のリストを確定する |
+| ステップ / 実装待ちにする | `TaskStep` / `steps_confirmed_at` | 実装ステップとレビューの観点（AI の ToDo とは別）/ 実行のリストを確定する（仕様作成中は効かない） |
 | 回 / 実行のリスト / レビューのリスト | `round` / `run` / `review` | 状態を戻しても増やさない / 実装ステップ / 実装後レビュー中に AI が見る観点 |
 | レビューの回 / レビュー指摘 | `TaskReview`・表 `task_reviews` / `TaskReviewFinding`・表 `task_review_findings` | 完了回数と各回の履歴（指摘数を固定・作業場所を保持）/ 未対応・修正済み・見送りと再指摘の経緯 |
 | 実装した作業場所 / レビュー先 | `impl_workplace_kind`・`ImplWorkplaceResolution` / `reviewChatCandidatesOf` | 実装した本体かワークツリー（レビューはここで始める）/ レビューを頼むチャット（実装した作業場所のものだけ） |

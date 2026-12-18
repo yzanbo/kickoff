@@ -171,7 +171,7 @@ test("修正開始の検証失敗ではチャットを作らず、0 件レビュ
   await untilIdle({ call }, started.body.chat.id);
 });
 
-test("修正中の未対応戻しでは選択対象を保持し、取消時は選択解除・new-chat失敗時は履歴と控えも元に戻す", async () => {
+test("修正中の未対応戻し・取消でも選択対象を保持し、new-chat失敗時は履歴と控えと、そのとき付けた印だけを元に戻す", async () => {
   const t = setup({ features: ["tasks", "worktrees"] });
   gitRepo({ dir: t.project.repo_path, files: { "a.txt": "a\n" } });
   const projectId = t.project.id;
@@ -211,7 +211,7 @@ test("修正中の未対応戻しでは選択対象を保持し、取消時は�
     false,
   );
 
-  // 実装後レビュー修正中に fixed → open へ戻しても selected_for_fix は保持され、cancelled で解除される
+  // 実装後レビュー修正中に fixed → open へ戻しても selected_for_fix は保持され、取消にしても外れない（状態を移しただけでは外さない）
   await patch(n, { state: "impl_review_fixing", fix_finding_ids: [fId] });
   await t.api("PATCH /api/projects/:projectId/tasks/:number/findings/:findingId", {
     params: { projectId, number: n, findingId: fId },
@@ -225,7 +225,23 @@ test("修正中の未対応戻しでは選択対象を保持し、取消時は�
   assert.deepEqual([reopenedInFix.body.task.fix_selected_total, reopenedInFix.body.task.fix_selected_done], [1, 0]);
 
   const cancelled = await patch(n, { state: "cancelled", cancel_reason: "中止" });
-  assert.equal(cancelled.body.findings[0]?.selected_for_fix, false);
+  assert.equal(cancelled.body.findings[0]?.selected_for_fix, true);
+
+  // 直しの開始が失敗して戻すときは、そのとき新しく付けた印だけを外す（前から付いていた印は残す）
+  await patch(n, { state: "impl_review_checking" });
+  const addedB = await t.api("POST /api/projects/:projectId/tasks/:number/findings", { params: { projectId, number: n }, body: { title: "指摘 B" } });
+  const fB = addedB.body.findings.find((f) => f.title === "指摘 B")!.id;
+  const failedAgain = await t.api("POST /api/projects/:projectId/tasks/:number/new-chat", {
+    params: { projectId, number: n },
+    body: { text: "直して", worktree_path: tempDir(), fix_finding_ids: [fId, fB] },
+  });
+  assert.equal(failedAgain.status, 400);
+  const afterRollback2 = await detail(n);
+  assert.equal(afterRollback2.task.state, "impl_review_checking");
+  assert.deepEqual(
+    [fId, fB].map((id) => afterRollback2.findings.find((f) => f.id === id)?.selected_for_fix),
+    [true, false],
+  );
 });
 
 test("fix-chat: 実装後レビュー確認から既存チャットで修正を始められ、待機中は即時・作業中は送信待ちに入り、異常入力では状態を変えない", async () => {

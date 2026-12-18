@@ -95,16 +95,17 @@ test("控えの往復: 回と種類を書いた控えはそのまま戻し、取
   assert.deepEqual(lists(d), ["1:run:前の実行", "2:run:直す", "2:review:観点"]);
 });
 
-test("戻しても新しい回は作らない: 仕様作成へ戻すと確定だけ外し、ステップはいまの回のまま変えられる", async () => {
+test("戻しても新しい回は作らない: 仕様作成へ戻しても確定は消さず、ステップはいまの回のまま変えられる", async () => {
   const { api, projectId, params, detail, step, check, move, confirm, lists } = setupRounds();
   await api("POST /api/projects/:projectId/tasks", { params: { projectId }, body: { name: "回" } });
   const first = ((await step("1 つ目")).body as TaskDetail).steps.at(-1)!;
-  await confirm();
+  const confirmedAt = ((await confirm()).body as TaskDetail).task.steps_confirmed_at;
+  assert.notEqual(confirmedAt, null);
   await move("implementing");
   await check(first.id);
   await move("impl_review_waiting");
   const back = ((await move("spec_writing")).body as TaskDetail).task;
-  assert.deepEqual([back.round, back.steps_total, back.steps_confirmed_at], [1, 1, null]);
+  assert.deepEqual([back.round, back.steps_total, back.steps_confirmed_at], [1, 1, confirmedAt]);
   // いまの回のステップなので、そのまま変えられ、足して確定し直せる
   assert.equal((await api("PATCH /api/projects/:projectId/tasks/:number/steps/:stepId", { params: { ...params, stepId: first.id }, body: { checked: false } })).status, 200);
   await step("2 つ目");

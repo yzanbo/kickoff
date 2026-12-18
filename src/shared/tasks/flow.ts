@@ -45,6 +45,12 @@ export function startMoveOf(state: TaskState): TaskState | null {
 /** 実装後レビューを頼める状態（実装後レビュー待ち・再レビューの実装後レビュー修正済みと、続ける実装後レビュー中。頼むボタンと送る直前の照らし合わせで同じ） */
 export const canAskReview = (state: TaskState): boolean => state === "impl_review_waiting" || state === "impl_reviewing" || state === "impl_review_fixed";
 
+/**
+ * 実行のリストの確定が効いているか（効いていれば、AI は足すだけで、消す・書き換えるは人が押す確かめ）。仕様作成のあいだは効かない:
+ * 仕様作成へ戻しても確定の記録は消さず（すぐ戻せば元どおりになるように）、戻しただけで AI が下書きを直せなくならないようにするため
+ */
+export const stepsConfirmed = (task: { state: TaskState; steps_confirmed_at: string | null }): boolean => task.steps_confirmed_at !== null && task.state !== "spec_writing";
+
 /** 戻す確かめ（propose_task の restore）の戻す先（取消から戻すときだけ押せる確かめで、仕様作成へ戻す） */
 export const RESTORE_STATE: TaskState = "spec_writing";
 
@@ -60,7 +66,7 @@ export function proposalApplies(payload: ProposalPayload, { task, candidate }: P
     case "confirm_steps":
       return task?.state === "spec_writing";
     case "edit_steps":
-      return task !== null && task.steps_confirmed_at !== null && (task.state === "impl_waiting" || task.state === "implementing");
+      return task !== null && stepsConfirmed(task) && (task.state === "impl_waiting" || task.state === "implementing");
     case "done":
       // AI が完了の確かめを出すことはもうない（完了は AI も edit_task の state で移す）。前に出した確かめは押せない
       return false;

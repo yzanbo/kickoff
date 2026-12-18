@@ -76,7 +76,7 @@ test("タスク候補に入れた候補をタスク化する: 次の番号のフ
   assert.equal((await create({ name: "  " })).status, 400);
 });
 
-test("ステップを書いて実装待ちにし、実装・実装後レビュー・確認を通って完了へ進める。どの状態へも移せ、取消の理由は省け、仕様作成へ戻すと実装待ちにし直すまで確定前", async () => {
+test("ステップを書いて実装待ちにし、実装・実装後レビュー・確認を通って完了へ進める。どの状態へも移せ、取消の理由は省け、仕様作成へ戻しても確定・ステップ・チェックは消さない", async () => {
   const { api, projectId, create, patch, detail, board, readBackup } = setupTasks();
   await create({ name: "流れ" });
   const step = (text: string, after?: number | null) => api("POST /api/projects/:projectId/tasks/:number/steps", { params: { projectId, number: 1 }, body: { text, after } });
@@ -117,9 +117,9 @@ test("ステップを書いて実装待ちにし、実装・実装後レビュ�
   const reopened = (await patch(1, { state: "impl_review_checking" })).body.task;
   assert.deepEqual([reopened.state, reopened.fix_count], ["impl_review_checking", 1]);
   assert.equal((await board()).tasks[0].fix_count, 1);
-  // 仕様作成へ戻すと確定だけ外す（新しい回は作らず、ステップとチェックは残す）
+  // 仕様作成へ戻しても、確定・ステップ・チェックは消さない（新しい回も作らない。すぐ戻せば元どおり）
   const back = (await patch(1, { state: "spec_writing" })).body;
-  assert.deepEqual([back.task.steps_confirmed_at, back.task.round, back.task.steps_checked, back.steps.length], [null, 1, 1, 3]);
+  assert.deepEqual([back.task.steps_confirmed_at, back.task.round, back.task.steps_checked, back.steps.length], [confirmed.task.steps_confirmed_at, 1, 1, 3]);
   await step("直す");
   assert.equal((await api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number: 1 } })).body.task.state, "impl_waiting");
   // 取消の理由は省ける。書けば残し、戻しても消さない（次に取消にするときの下書き）
@@ -131,7 +131,7 @@ test("ステップを書いて実装待ちにし、実装・実装後レビュ�
   assert.equal(cancelled.task.cancel_reason, "要らなくなった");
   const restored = (await patch(1, { state: "spec_writing" })).body;
   assert.equal(restored.task.state, "spec_writing");
-  assert.equal(restored.task.steps_confirmed_at, null);
+  assert.notEqual(restored.task.steps_confirmed_at, null);
   assert.equal(restored.task.round, 1);
   assert.equal(restored.task.cancel_reason, "要らなくなった");
 
