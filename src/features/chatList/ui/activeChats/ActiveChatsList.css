@@ -44,7 +44,21 @@
     flex: 0 1 auto;
   }
 
-  .active-chats-list .active-chat-in-task {
+  /*
+   * 見出しの組の下（data-place="popover"。浮かぶ一覧なので ⌘⇧A より詰める）の行。乗せたとき・中にピントがあるときは地を付ける
+   * （⌘⇧A は乗せると行を選んで .palette-item.active の地が付くが、組の下の一覧は選んだ行を持たないため）。
+   * 行の詰め方とタスクの枠の字下げは同じファイルのこの並びで決める（字下げを後ろに置き、詰めた左の余白に勝たせる）
+   */
+
+  .active-chats-list[data-place="popover"] .active-chat-row {
+    padding: 5px 8px;
+  }
+
+  .active-chats-list[data-place="popover"] .active-chat-row:is(:hover, :focus-within) {
+    background: var(--fill-hover);
+  }
+
+  .active-chats-list .active-chat-row.active-chat-in-task {
     padding-left: 22px;
   }
 

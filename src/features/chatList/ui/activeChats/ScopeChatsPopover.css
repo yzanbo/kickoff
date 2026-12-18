@@ -35,12 +35,6 @@
     flex-wrap: wrap;
   }
 
-  /* 行はパレットより詰める（浮かぶ一覧の中なので） */
-
-  .scope-chats-popover .palette-item {
-    padding: 5px 8px;
-  }
-
   /* 右の時刻（とプロジェクト名）は名前・チップより先に削らない（幅の上限はパレットの型の 40% のまま） */
 
   .scope-chats-popover .palette-hint {

@@ -77,7 +77,7 @@ export function ScopeChatsPopover({
         sections={view.sections}
         look={{ showProject: projectEnabled && (source?.projects.length ?? 0) > 1 }}
         frame={({ body, footer }) => (
-          <div className="active-chats-list">
+          <div className="active-chats-list" data-place="popover">
             {list.chats.length === 0 ? <p className="scope-chats-empty muted">{scopeEmptyText(opened.scope, opened.tab)}</p> : body}
             {footer}
           </div>
