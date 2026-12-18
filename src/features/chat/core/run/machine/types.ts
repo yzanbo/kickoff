@@ -4,7 +4,7 @@ import type { HandoffState, PrepareReason, RestartResumeAction, RestartResumeSta
 import type { MessageMarks } from "@shared/chat/chatEvent";
 import type { Outbox } from "@shared/chat/outbox";
 import type { QueueCommand } from "@shared/chat/queueCommand";
-import type { Attachment, ChatOptionsPatch, QueuedMessage, QueueGateMeta } from "@shared/chat/types";
+import type { Attachment, ChatOptionsPatch, QueuedMessage, QueueGateMeta, WorkChain } from "@shared/chat/types";
 
 /** 作業の種類（ふつうの指示・手で圧縮する前の圧縮前指示・手で圧縮する実行・圧縮後指示の作業・再開） */
 export type TurnKind = "message" | "pre_compact" | "compact" | "post_compact" | "resume";
@@ -106,13 +106,15 @@ export interface TrustHold {
   awaits: boolean;
 }
 
-/** 1 つのチャットの実行の状態（保存するのは出す箱だけ） */
+/** 1 つのチャットの実行の状態（保存するのは出す箱と一続きの作業だけ） */
 export interface ChatRunState {
   phase: Phase;
   outbox: Outbox;
   /** 画面で書き直している行（列ごと。送る順が来ても、書き直しが終わるまでその行から後ろは送らない） */
   editing: Record<Lane, string[]>;
   gates: Gates;
+  /** いま・最後に動かした作業の一続きの作業（まだ動かしていなければ null）。止まった作業を続けるときに引き継ぐ */
+  chain: WorkChain | null;
 }
 
 /** 作業の終わりのあとに続けること（続けて圧縮するならそのきっかけ・預かりと送信待ちを送ってよいか） */
@@ -157,6 +159,8 @@ export interface NewSend {
   attachments: Attachment[];
   marks: MessageMarks;
   gate?: QueueGateMeta;
+  /** 止まった作業を続ける指示（自動の再開）が引き継ぐ一続きの作業（省けば新しく始める） */
+  chain?: WorkChain;
 }
 
 /** 出来事（利用者・API・プロバイダー・殻から。1 件ずつ step に渡す） */
@@ -179,8 +183,8 @@ export type RunEvent =
   /** 長い準備を始める・済んだ（next: 済んだあとに送信待ちの次を送る / 預かりの頭を送る） */
   | { type: "begin"; why: PrepareReason }
   | { type: "prepared"; next?: "send_next" | "deliver" }
-  /** 殻が作業を動かし始めた */
-  | { type: "turn_started"; turn: TurnKind; compactBy: CompactTrigger | null }
+  /** 殻が作業を動かし始めた（chain: 引き継ぐ一続きの作業。省けば新しく始める） */
+  | { type: "turn_started"; turn: TurnKind; compactBy: CompactTrigger | null; chain?: WorkChain }
   /** プロバイダーの「いま」を足す関数ができた・なくなった */
   | { type: "tell_ready"; ready: boolean }
   /** 足した結果（drop: 文を組み立てられなかったので行を外す） */
@@ -229,6 +233,8 @@ export type Effect =
       from: "user" | "queue" | "held";
       /** 送信待ちに入れずに新しく送った指示（送る直前の照らし合わせで止まったら 409 で断る。省いたもの = 送信待ちから出した行は、外して知らせを残す） */
       fresh?: true;
+      /** 続きとして引き継ぐ一続きの作業（省けば新しく始める） */
+      chain?: WorkChain;
     }
   /** いまの作業に行を足す（結果は tell_result で戻す） */
   | { do: "tell"; turnId: string; item: QueuedMessage }
@@ -252,8 +258,8 @@ export type Effect =
   | { do: "withdraw_ask" }
   /** プロジェクトの信頼の答えを待つ（承認のカードと同じ回答待ちにする。このチャットで聞いていれば聞き直さない。答えたら殻が送信待ちの次を送る） */
   | { do: "ask_trust"; message: string }
-  /** 再開の指示を送る（送り終えたら recovery_resumed） */
-  | { do: "resume_recovery"; reason: RecoveryGate["reason"]; agents: StoppedAgent[] }
+  /** 再開の指示を送る（送り終えたら recovery_resumed。chain: 止まった作業の一続きの作業 = 再開した作業が引き継ぐ） */
+  | { do: "resume_recovery"; reason: RecoveryGate["reason"]; agents: StoppedAgent[]; chain: WorkChain | null }
   /** チャットの AI の使い切った枠の戻る時刻を調べる（答えは limit_found） */
   | { do: "lookup_limit" }
   /** 起動したときの再開の確かめの印（chats.resume_pending）を変える */

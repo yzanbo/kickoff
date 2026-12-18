@@ -4,7 +4,7 @@ import { addLater, moveOne, newMessage, reserve, resetOptions, takeNext, type Ou
 import { marksOf } from "@shared/chat/handoff";
 import type { CompactTrigger } from "@shared/ai/turnEvents";
 import type { QueuedMessage } from "@shared/chat/types";
-import { compactPhase, providerHandoffAllows, isBusy, queuePaused, waitingEdit } from "./state";
+import { chained, compactPhase, providerHandoffAllows, isBusy, queuePaused, waitingEdit } from "./state";
 import type { ChatRunState, Effect, Env } from "./types";
 
 /** まだ会話がないので行えないとき */
@@ -15,14 +15,14 @@ export const NO_SESSION = {
 
 /**
  * 作業が送れない終わり方（通信の切断・使用枠の上限・アプリの終了）をしたときに、預かりを置いておく: 自分の指示は送信待ちの頭へ
- * （前からの送信待ちより先・送った順・印も。新しい行として足す）。圧縮後指示は送信待ちに入れずに預かりに残し、次に送った作業にそのまま伝える
+ * （前からの送信待ちより先・送った順・印と引き継ぐ一続きの作業も。新しい行として足す）。圧縮後指示は送信待ちに入れずに預かりに残し、次に送った作業にそのまま伝える
  */
 export function parkNow(box: Outbox, env: OutboxEnv): Outbox {
   let next: Outbox = { ...box, now: box.now.filter((m) => m.post_compact) };
   box.now
     .filter((m) => !m.post_compact)
     .forEach((m, i) => {
-      const item = newMessage(env, m.text, m.options, m.attachments, marksOf(m));
+      const item = chained(newMessage(env, m.text, m.options, m.attachments, marksOf(m)), m.work_chain ?? null);
       const added = addLater(next, item);
       next = moveOne(added, item.id, i) ?? added;
     });
@@ -54,9 +54,12 @@ const preparing = (s: ChatRunState): ChatRunState => ({
   gates: s.gates.trust ? { ...s.gates, trust: false } : s.gates,
 });
 
-/** 指示を新しい作業として動かす（送る準備に入る。圧縮後指示なら圧縮後指示の作業。fresh: 送信待ちに入れずに新しく送った指示） */
+/**
+ * 指示を新しい作業として動かす（送る準備に入る。圧縮後指示なら圧縮後指示の作業。fresh: 送信待ちに入れずに新しく送った指示）。
+ * 止まった作業の続きの行は、その一続きの作業を引き継ぐ
+ */
 export function startItem(s: ChatRunState, item: QueuedMessage, from: "user" | "queue" | "held", effects: Effect[], fresh = false): ChatRunState {
-  effects.push({ do: "start_turn", turn: item.post_compact ? "post_compact" : "message", item, from, ...(fresh ? { fresh: true as const } : {}) });
+  effects.push({ do: "start_turn", turn: item.post_compact ? "post_compact" : "message", item, from, ...(fresh ? { fresh: true as const } : {}), ...(item.work_chain ? { chain: item.work_chain } : {}) });
   return preparing(s);
 }
 
@@ -72,11 +75,11 @@ export function reserveCompactAfter(box: Outbox, trigger: CompactTrigger, env: O
 
 /**
  * 圧縮を動かす（作業していないとき。圧縮前指示があれば、先にその指示を 1 回の作業として送り、最後まで終わってから圧縮する）。
- * trigger を渡すのは、圧縮前指示の作業がもう終わっているとき（その始まり方で圧縮だけをする）
+ * trigger を渡すのは、圧縮前指示の作業がもう終わっているとき（その始まり方で圧縮だけをする。その作業の続きなので、一続きの作業を引き継ぐ）
  */
 export function startCompact(s: ChatRunState, env: Env, trigger: CompactTrigger | null, effects: Effect[]): ChatRunState {
   if (trigger === null && env.preCompact) effects.push({ do: "start_turn", turn: "pre_compact", item: null, text: env.preCompact, from: "user" });
-  else effects.push({ do: "start_turn", turn: "compact", item: null, trigger: trigger ?? "manual", from: "user" });
+  else effects.push({ do: "start_turn", turn: "compact", item: null, trigger: trigger ?? "manual", from: "user", ...(trigger !== null && s.chain ? { chain: s.chain } : {}) });
   return preparing(s);
 }
 

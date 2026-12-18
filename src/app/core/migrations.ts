@@ -1,7 +1,7 @@
 import { BASE_SCHEMA_V1 } from "@/foundation/core/db/baseSchema";
 import type { Migration } from "@/foundation/core/db/db";
 import { AI_SCHEMA_V1 } from "@/features/ai/core/schema";
-import { CHAT_SCHEMA_V1, CHAT_SCHEMA_V20, CHAT_SCHEMA_V7, CHAT_SCHEMA_V8 } from "@/features/chat/core/schema";
+import { CHAT_SCHEMA_V1, CHAT_SCHEMA_V20, CHAT_SCHEMA_V31, CHAT_SCHEMA_V7, CHAT_SCHEMA_V8 } from "@/features/chat/core/schema";
 import { DATABASE_SCHEMA_V1 } from "@/features/database/core/schema";
 import { DEVICES_SCHEMA_V1, DEVICES_SCHEMA_V13 } from "@/features/devices/core/schema";
 import { GITHUB_SCHEMA_V1 } from "@/features/github/core/schema";
@@ -68,4 +68,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 28, sql: TASKS_SCHEMA_V28 },
   { version: 29, sql: TASKS_SCHEMA_V29 },
   { version: 30, sql: TASKS_SCHEMA_V30 },
+  { version: 31, sql: CHAT_SCHEMA_V31 },
 ];

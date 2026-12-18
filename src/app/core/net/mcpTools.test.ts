@@ -124,7 +124,7 @@ async function toolsSeenBy(send: (core: Core) => Promise<number>, options: Runne
       openSqlToolGroup({ store, databases: createAiConnections((id) => store.dbConnections.list(id)), publish: (e) => core.bus.publish(e) }),
       terminalToolGroup({ store, terminals }),
       usageToolGroup(core.usage),
-      createChatToolGroup({ store, startChat: unused("startChat"), workplace: unused("workplace") }),
+      createChatToolGroup({ store, startChat: unused("startChat"), workplace: unused("workplace"), chainOf: unused("chainOf") }),
       worktreeToolGroup(finisher),
       workplaceToolGroup({ store, reservations: unused("reservations"), isBusy: (id) => runner.isBusy(id), terminals: () => null }),
       visualToolGroup(store),

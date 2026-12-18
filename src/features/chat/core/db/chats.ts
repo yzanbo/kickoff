@@ -10,6 +10,7 @@ import { createChatParents } from "./chatParents";
 import { createChatNotes } from "./chatNotes";
 import { createChatFailure } from "./chatFailure";
 import { createChatRestrictions } from "./chatRestrictions";
+import { createChatResume } from "./chatResume";
 import { rememberChatSession } from "./agentSessions";
 import type { LogRevisions } from "./logRevisions";
 import { withLazyTask } from "./lazyTask";
@@ -92,8 +93,8 @@ export function createChatStore(
       const defaults = settings();
       const { lastInsertRowid } = db
         .prepare(
-          `INSERT INTO chats (project_id, provider, title, status, model, effort, permission_mode, fast_mode, group_id, worktree_path, parent_chat_id, parent_event_id, note_path, untracked_only, github_repo, github_number, github_kind, ai_generation, sandbox_enabled, edit_scope_enabled)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO chats (project_id, provider, title, status, model, effort, permission_mode, fast_mode, group_id, worktree_path, parent_chat_id, parent_event_id, note_path, untracked_only, github_repo, github_number, github_kind, ai_generation, creator_chain_id, creator_chain_at, sandbox_enabled, edit_scope_enabled)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           input.project_id,
@@ -113,6 +114,8 @@ export function createChatStore(
           // repo・番号・種類はそろって入れる（どれかがなければ結び付けない）
           ...(input.github_repo && input.github_number && input.github_kind ? [input.github_repo, input.github_number, input.github_kind] : [null, null, null]),
           input.ai_generation ?? 0,
+          input.creator_chain?.id ?? null,
+          input.creator_chain?.started_at ?? null,
           bit(input.sandbox_enabled ?? defaults.sandbox_enabled_by_default),
           bit(input.edit_scope_enabled ?? defaults.edit_scope_enabled_by_default),
         );
@@ -222,6 +225,7 @@ export function createChatStore(
     ...createChatParents(db, onChange, get, republishFamily),
     ...createChatFailure(db, onChange, get),
     ...createChatRestrictions(db),
+    ...createChatResume(db),
     /** チャットをグループへ移す（null でグループから外す。同じプロジェクトのグループだけ: トリガーで守る） */
     setGroup: (id: number, groupId: number | null) => setColumn(id, "group_id", groupId),
     /**
@@ -277,21 +281,5 @@ export function createChatStore(
     },
     /** その作業場所のチャットを、別の作業場所（null なら本体）に付け替える（プロジェクトのフォルダを変えたとき。並び順は変えない） */
     replaceWorktree,
-    /**
-     * 起動時の復旧: 前回の終了で作業中のまま残ったチャット（落ちた・強制終了した）を未読の失敗にし（失敗の扱いはなし = 失敗と見せる。最後に動いた時刻は変えない）、
-     * 起動したときの再開の確かめの印を付ける。自動の再開を待っていた失敗も失敗と見せる（待つ段取りは保存しないので、もう自動では再開しない）。
-     * 印のあるチャット（アプリを終えるときに Runner.shutdown が付けたもの・前回答えなかったものも。アーカイブ・ゴミ箱のものは除く）の ID を返す
-     */
-    recoverInterrupted(error: string): number[] {
-      db.prepare("UPDATE chats SET status = 'failed', error = ?, unread = 1, resume_pending = 1, failure_handling = NULL WHERE status = 'running'").run(error);
-      db.prepare("UPDATE chats SET failure_handling = NULL WHERE failure_handling = 'awaiting_resume'").run();
-      const rows = db.prepare("SELECT id FROM chats WHERE resume_pending = 1 AND archived_at IS NULL AND trashed_at IS NULL ORDER BY id").all() as { id: number }[];
-      return rows.map((r) => r.id);
-    },
-    /** 起動したときの再開の確かめの印を付ける・外す（店の中だけの印なので知らせない） */
-    setResumePending(ids: number[], pending: boolean): void {
-      const stmt = db.prepare("UPDATE chats SET resume_pending = ? WHERE id = ?");
-      for (const id of ids) stmt.run(bit(pending), id);
-    },
   };
 }

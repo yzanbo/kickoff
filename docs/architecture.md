@@ -201,6 +201,7 @@ scripts/  docs/    道具と文書
 | 照らし合わせ | `ChatQueueGate`・`registerQueueGate`・`QueuedMessage.gate` | 送る直前に行の印を確かめ、合わなければ外して知らせる |
 | 預かる理由 | `HoldReason`・`holdOf` | 自動で送らない理由（門） |
 | 起動時の再開の確かめ | `RestartResume`・`RestartResumeConfirm`・`resume_pending` | 途中で止まったチャットを続けるか聞く（ダイアログと入力欄の上） |
+| 一続きの作業 | `WorkChain`・`work_chain_id`・`creator_chain_id` | あるターンと、自動の再開・確かめのカード・起動時の確かめで続けたターン。AI が作った子チャットは作った一続きの作業を持つ |
 | 実行に足すもの | `TurnContributor`・`addTurnContributor` | 上の機能が 1 回の実行に足す |
 | 作業の終わりの予約 | `reserveAtTurnEnd`・`TurnEndTask` | 自分を含む操作を終わりに行う |
 | 末尾 / 索引 | `CHAT_TAIL_TURNS`・`selectIndexIds` | 開くときに読む最新のターンと全体から作る印 |

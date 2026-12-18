@@ -5,7 +5,7 @@ import type { FailureHandling } from "@shared/chat/types";
 import { addLater, moveOne, newMessage, setPaused } from "@shared/chat/outbox";
 import { restartResumePrompt, USAGE_RESUME_PROMPT } from "@shared/chat/prompts";
 import { heldByTrust, pumpLater, startItem } from "./outbox";
-import { isBusy } from "./state";
+import { chained, isBusy } from "./state";
 import type { ChatRunState, Effect, Env, RecoveryGate, RunEvent, TurnOutcome, WaitFor } from "./types";
 
 export type { RecoveryGate };
@@ -68,11 +68,14 @@ function ask(s: ChatRunState, gate: RecoveryGate, env: Env, effects: Effect[]): 
   return withGate(s, { ...gate, step: { at: "asking" } });
 }
 
-/** 再開の指示を送る（止まったままでないとき・作業中なら送らない）。counted: 自動で再開した回数に数える */
+/**
+ * 再開の指示を送る（止まったままでないとき・作業中なら送らない）。counted: 自動で再開した回数に数える。
+ * 再開した作業は、止まった作業の一続きの作業を引き継ぐ（止まってから作業を動かしていないので、最後に動かした作業 = 止まった作業）
+ */
 function resume(s: ChatRunState, gate: RecoveryGate, env: Env, effects: Effect[], counted: boolean): ChatRunState {
   if (!env.chatFailed || isBusy(s)) return withGate(s, { ...gate, step: { at: "idle" } });
   const next = { ...gate, attempts: gate.attempts + (counted ? 1 : 0), step: { at: "resuming" as const } };
-  effects.push({ do: "resume_recovery", reason: gate.reason, agents: Object.entries(gate.agents).map(([agentId, description]) => ({ agentId, description })) });
+  effects.push({ do: "resume_recovery", reason: gate.reason, agents: Object.entries(gate.agents).map(([agentId, description]) => ({ agentId, description })), chain: s.chain });
   return withGate(s, next);
 }
 
@@ -187,7 +190,8 @@ function answerRestart(s: ChatRunState, e: Extract<RunEvent, { type: "answer_res
   if (e.action === "pause") return resume.queued ? { ...s, outbox: setPaused(s.outbox, true) } : s;
   if (isBusy(s)) return s;
   if (e.action === "continue" && resume.interrupted) {
-    const item = newMessage(env, restartResumePrompt(e.agents), {}, []);
+    // 前回の終了で止まった作業の続きなので、保存しておいた一続きの作業を引き継ぐ
+    const item = chained(newMessage(env, restartResumePrompt(e.agents), {}, []), s.chain);
     // プロジェクトの信頼で始められなければ、続ける指示を送信待ちのいちばん上に置く（信頼したら、送信待ちより先に送る）
     const held = heldByTrust(s, env, effects);
     if (held) {

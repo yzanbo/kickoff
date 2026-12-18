@@ -15,7 +15,7 @@ import {
 } from "@shared/chat/aiCreateChat";
 import { childDepthLabel } from "@shared/childChats/childDepth";
 import { errorMessage } from "@shared/foundation/errors";
-import type { Chat } from "@shared/chat/types";
+import type { Chat, WorkChain } from "@shared/chat/types";
 import { COMMON_WORKDIR_LABEL, isCommonProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
 import { PROVIDER_LABELS, type ProviderId } from "@shared/settings/types";
@@ -85,6 +85,8 @@ export interface AiCreateChatDeps {
   startChat: (from: Chat, input: ChildChatInput) => Promise<StartedChild>;
   /** ワークツリーを作る人（作業場所の土台。worktrees が登録し、ポートの範囲と組の名前も割り当てる） */
   workplace: Pick<WorkplaceKit, "creator">;
+  /** そのチャットのいま動いている作業の一続きの作業（chat の runner.workChainOf。子チャットに作ったほうの一続きの作業として記録する） */
+  chainOf: (chatId: number) => WorkChain | null;
 }
 
 /** 新しいワークツリーを作れるか確かめる（承認を聞く前。Git でない・名前に使えない・同じ名前があれば理由の文で throw） */
@@ -212,6 +214,8 @@ export function createAiCreateChatTools(deps: AiCreateChatDeps, chatId: number):
         ...(request.title ? { title: request.title } : {}),
         placement: { relation, parentChatId, groupId: group?.id ?? null, worktreePath, projectId: target.id },
         aiGeneration: generation,
+        // 子チャットには、作った一続きの作業を記録する（その作業を取り消すときに、作った子チャットの止まった作業も一緒に取り消すため）
+        ...(relation === "child" ? { creatorChain: deps.chainOf(chatId) } : {}),
         ...(otherAi ? { provider: otherAi } : {}),
       });
       createdThisTurn++;

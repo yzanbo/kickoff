@@ -11,6 +11,7 @@
 - 状態は `agentStateOf`・列は `boardColumnOf`。数は `stateCounts`、並びは `STATE_ORDER`、文と色は `stateLooks`。場所ごとに判定・並べない。回答待ちは状態に持たない（ターンの中の回答待ちは `asksInTurn`）。
 - AI へ送る定型文・子から親への受け渡しの文は `@shared/chat/prompts.ts`・`handoff.ts` に足す（手で組み立てない）。
 - 指示に添える文脈は、いまの様子（`standingContext`。前に届けた文と同じ・手での圧縮なら添えない: `run/turn/standing.ts`。覚えは `ChatRun.standing`）と一度だけの知らせ（`turnContext`）に分ける。
+- 一続きの作業 `WorkChain`: `turn_started` で作り、続き（再開・起動時の確かめ・圧縮後・移動後）は引き継ぎ `work_chain_*` に残す。止まった作業は `stoppedWork`・`forgetStoppedWork` で読み・消す。
 - モデルを呼ばない CLI のコマンド（プロバイダーの `isLocalCommand`）は単独で送る。作業中は次の実行に預け、文脈は次の通常の指示に残す（`result.local_command` は作業場所の移動・会話の引き継ぎを届けた印にしない）。
 - `prompt/system.ts` は、共通（`!isUserProject`）に作業フォルダを、共通チャット（ノート除く）に利用者プロジェクト名を伝える。共通にはワークツリーを作らない（`startNewChat` 409）。
 - 他プロジェクトを指せる AI ツールは共通チャットのみ（`tools/projectScope.ts`。`move_workplace` 先除く）。読むのは無承認、書く（`create_chat`・`update_chat`・`write_project_note`・`move_note`・自己移動）のは設定（`@shared/chat/aiWritePolicy`）で `aiWriteApproval.ts` が聞く。

@@ -22,7 +22,7 @@ export async function startTurn(shell: RunShell, chatId: number, run: ChatRun, e
   const { store } = shell.deps;
   if (effect.turn === "compact" || effect.turn === "pre_compact") {
     store.chats.update(chatId, { status: "running", error: null });
-    if (effect.turn === "compact") return void shell.execute(chatId, { chatId, prompt: "/compact", compact: true, ...(effect.trigger ? { compactTrigger: effect.trigger } : {}) }, "compact", effect.trigger ?? "manual");
+    if (effect.turn === "compact") return void shell.execute(chatId, { chatId, prompt: "/compact", compact: true, ...(effect.trigger ? { compactTrigger: effect.trigger } : {}) }, "compact", effect.trigger ?? "manual", effect.chain);
     // この指示の作業の途中で自動の圧縮が来ても、もう足さない（記録から導く preCompactSent）。圧縮が終わるまで「いま」は預かる
     const messageUuid = randomUUID();
     recordEvent(store, run, { type: "user", text: effect.text!, pre_compact: true, message_uuid: messageUuid });
@@ -88,7 +88,7 @@ export async function startTurn(shell: RunShell, chatId: number, run: ChatRun, e
   run.endSending();
   // チャット欄でモデルや権限モードを変えた場合は、この続きから反映する
   store.chats.update(chatId, { status: "running", error: null, unread: false, ...m.options });
-  void shell.execute(chatId, { chatId, prompt: prepared.prompt, promptId: messageUuid, ...imagesOf(prepared.images) }, effect.turn, null);
+  void shell.execute(chatId, { chatId, prompt: prepared.prompt, promptId: messageUuid, ...imagesOf(prepared.images) }, effect.turn, null, effect.chain);
 }
 
 /**

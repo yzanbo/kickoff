@@ -188,6 +188,17 @@ END;
 INSERT INTO chat_event_search(chat_event_search) VALUES('rebuild');
 `;
 
+/**
+ * v31: 一続きの作業（あるターンと、それを自動の再開・確かめで続けたターン）の ID と始まった時刻（いま・最後に動かした作業のもの）と、
+ * AI が create_chat で作った子チャットの、作ったほうの一続きの作業。止まった作業を上の機能が取り消すかを決めるのに使う（どれも店の中だけ。ID と時刻はそろって NULL か値がある）
+ */
+export const CHAT_SCHEMA_V31 = `
+ALTER TABLE chats ADD COLUMN work_chain_id TEXT CHECK (work_chain_id <> '');
+ALTER TABLE chats ADD COLUMN work_chain_at TEXT CHECK ((work_chain_at IS NULL) = (work_chain_id IS NULL));
+ALTER TABLE chats ADD COLUMN creator_chain_id TEXT CHECK (creator_chain_id <> '');
+ALTER TABLE chats ADD COLUMN creator_chain_at TEXT CHECK ((creator_chain_at IS NULL) = (creator_chain_id IS NULL));
+`;
+
 /** file_snapshots の表の列（行の型は FileSnapshotRow） */
 export const fileSnapshotsTable = table(
   "file_snapshots",
@@ -253,6 +264,10 @@ export const chatsTable = table(
     created_at: col.time(),
     active_at: col.time(),
     failure_handling: col.text<NonNullable<Chat["failure_handling"]>>().nullable(),
+    work_chain_id: col.text().nullable().hidden(),
+    work_chain_at: col.time().nullable().hidden(),
+    creator_chain_id: col.text().nullable().hidden(),
+    creator_chain_at: col.time().nullable().hidden(),
   },
   { hide: { column: "trashed_at" } },
 );

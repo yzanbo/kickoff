@@ -348,6 +348,7 @@
 | RUN-045 | 通信が切れたら自動で再開する | chat | M |
 | RUN-046 | 使用枠が戻ったら再開するか聞く | chat | M |
 | RUN-047 | 終了で止まった作業を起動時に続けられる | chat | T:restartMoments |
+| RUN-071 | 一続きの作業: 続き（自動の再開・確かめのカード・起動時の確かめ・圧縮後・移動後）は引き継ぎ、再起動のあとも残す。AI が作った子チャットは作った一続きの作業を覚える | chat | T:workChain,runner.workChain,aiCreateChat,migrations.v31 |
 | RUN-048 | 落ちて終わった作業の終わりを起動時に記録する | chat | T:result |
 | RUN-049 | 書き直して送り直す | conversation | M |
 | RUN-050 | ファイルだけ発言の前に戻す（どの AI も Kickoff の控えから） | chat | T:routes.fileSnapshots |

@@ -3,6 +3,7 @@ import { errorMessage } from "@shared/foundation/errors";
 import type { ChatStoreDeps } from "@/features/chat/core/stores";
 import type { ChatRuns } from "@/features/chat/core/run/chatRuns";
 import type { Effect, RunEvent, StoppedAgent, WaitFor } from "@/features/chat/core/run/machine/types";
+import type { WorkChain } from "@shared/chat/types";
 import { resumeFailedOf, USAGE_RESUME, type RecoveryReason } from "@/features/chat/core/run/machine/recovery";
 import { networkStoppedSubagents } from "@shared/chat/subagents";
 import { resumePrompt } from "@shared/chat/prompts";
@@ -42,7 +43,8 @@ export class ChatRecovery {
       clock: Pick<Clock, "now" | "setTimeout" | "clearTimeout">;
       /** 出来事を渡す（殻の dispatch） */
       dispatch: (chatId: number, event: RunEvent) => void;
-      send: (chatId: number, text: string) => Promise<unknown>;
+      /** 再開の指示を送る（chain: 止まった作業の一続きの作業。再開した作業が引き継ぐ） */
+      send: (chatId: number, text: string, chain: WorkChain | null) => Promise<unknown>;
       /** 枠の使い方（Claude Code が枠の戻る時刻を知らせなかったときに使う） */
       usage?: { limitResetAt(id: ProviderId): Promise<string | null> };
       /** つながったかの確かめ方（url: チャットの AI の確かめ先）と間隔（テストで差し替える） */
@@ -81,7 +83,7 @@ export class ChatRecovery {
       controller?.abort();
     } else if (effect.do === "resume_recovery") {
       // 送るのは出来事を回し終えてから（送る関数は dispatch を呼ぶので、回している間に呼ぶと入れ子になる）
-      void Promise.resolve().then(() => this.resume(chatId, effect.reason, effect.agents));
+      void Promise.resolve().then(() => this.resume(chatId, effect.reason, effect.agents, effect.chain));
     } else void this.lookup(chatId);
   }
 
@@ -111,9 +113,9 @@ export class ChatRecovery {
   }
 
   /** 再開の指示を送る（通信の切断なら、覚えたサブエージェントのうち、いまも通信で止まったままのものの再開も頼む） */
-  private async resume(chatId: number, reason: RecoveryReason, agents: StoppedAgent[]) {
+  private async resume(chatId: number, reason: RecoveryReason, agents: StoppedAgent[], chain: WorkChain | null) {
     try {
-      await this.deps.send(chatId, reason === "usage_limit" ? USAGE_RESUME : resumePrompt(this.halted(chatId, agents)));
+      await this.deps.send(chatId, reason === "usage_limit" ? USAGE_RESUME : resumePrompt(this.halted(chatId, agents)), chain);
     } catch (e) {
       this.deps.store.events.add(chatId, { type: "error", message: `${resumeFailedOf(reason)}: ${errorMessage(e)}` });
     } finally {

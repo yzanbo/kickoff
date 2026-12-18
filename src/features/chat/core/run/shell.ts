@@ -17,7 +17,7 @@ import { Conflict, Invalid, NotFound, type AppError } from "@/foundation/core/er
 import type { OutboxEnv } from "@shared/chat/outbox";
 import type { CompactTrigger } from "@shared/ai/turnEvents";
 import type { TellResult } from "@shared/chat/send";
-import type { Chat, QueuedMessage } from "@shared/chat/types";
+import type { Chat, QueuedMessage, WorkChain } from "@shared/chat/types";
 
 import type { TurnRequest } from "@/features/chat/core/run/turn/contributor";
 import type { RunnerDeps } from "./runner";
@@ -207,13 +207,16 @@ export class RunShell {
     executeShellEffect(this, chatId, run, effect, started);
   }
 
-  /** 送った指示をすぐ動かす（同時に動かす数は決めない）。動かし始めたら turn_started、終わったら作業の終わりの見張りに知らせてから turn_ended を渡す */
-  async execute(chatId: number, item: TurnRequest, turn: TurnKind, compactBy: CompactTrigger | null) {
+  /**
+   * 送った指示をすぐ動かす（同時に動かす数は決めない）。動かし始めたら turn_started、終わったら作業の終わりの見張りに知らせてから turn_ended を渡す。
+   * chain: 続きとして引き継ぐ一続きの作業（省けば新しく始める）
+   */
+  async execute(chatId: number, item: TurnRequest, turn: TurnKind, compactBy: CompactTrigger | null, chain?: WorkChain) {
     const run = this.runs.get(chatId);
     const handle: TurnHandle = { abort: new AbortController(), control: null };
     run.setHandle(handle);
     if (this.deps.store.chats.get(chatId)?.status !== "running") this.deps.store.chats.update(chatId, { status: "running" });
-    this.dispatch(chatId, { type: "turn_started", turn, compactBy });
+    this.dispatch(chatId, { type: "turn_started", turn, compactBy, ...(chain ? { chain } : {}) });
     for (const fn of this.startedFns) fn(chatId);
     let outcome: TurnOutcome = { status: "failed", network: false };
     try {

@@ -4,7 +4,7 @@ import { applyQueueCommand, isQueueReject, type QueueCommand } from "@shared/cha
 import { isClearCommand, isGatedMessage, queueActionOf } from "@shared/chat/queueActions";
 import type { QueueAction, QueuedMessage } from "@shared/chat/types";
 import { answerRestartQueue, deliverNow, NO_SESSION, pumpLater, resetHandoffQueue, startCompact, startItem, heldByTrust } from "./outbox";
-import { providerHandoffAllows, holdOf, isBusy, isSwitching, queuePaused, waitingEdit } from "./state";
+import { chained, providerHandoffAllows, holdOf, isBusy, isSwitching, queuePaused, waitingEdit } from "./state";
 import type { ChatRunState, Effect, Env, Lane, RunEvent } from "./types";
 
 /** 断る（step は状態を変えずに返す） */
@@ -32,10 +32,10 @@ function changesNowWhileTelling(s: ChatRunState, cmd: QueueCommand): boolean {
 /** いまのやり取りが終わったら、すぐ行う（送信待ちのいちばん上に入れる。@shared/chat/outbox の reserve） */
 const reserveAction = (s: ChatRunState, action: QueueAction, env: Env): ChatRunState => ({ ...s, outbox: reserve(s.outbox, action, env) });
 
-/** 送る（when: idle = 作業中なら 409・now = 作業中なら止めずに伝える・later = 作業中なら送信待ちへ） */
+/** 送る（when: idle = 作業中なら 409・now = 作業中なら止めずに伝える・later = 作業中なら送信待ちへ。自動の再開は止まった作業の一続きの作業を引き継ぐ） */
 export function sendOf(s: ChatRunState, e: Extract<RunEvent, { type: "send" }>, env: Env, effects: Effect[]): ChatRunState {
-  const { text, options, attachments, marks, gate } = e.message;
-  const item = newMessage(env, text, options, attachments, marks, gate);
+  const { text, options, attachments, marks, gate, chain } = e.message;
+  const item = chained(newMessage(env, text, options, attachments, marks, gate), chain ?? null);
   if (e.when === "now") return sendNow(s, item, env, effects, true);
   const mustQueue = Boolean(e.hold) || (Boolean(e.queueBehindExisting) && s.outbox.later.length > 0);
   if (e.when === "idle" || (!mustQueue && !isBusy(s))) return sendIdle(s, item, env, effects, true);

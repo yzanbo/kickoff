@@ -2,6 +2,7 @@ import { RunShell } from "./shell";
 import { queueWindow, type InternalSendOptions } from "./queueWindow";
 import { preparations } from "./preparations";
 import { restartResumes } from "./restartResumes";
+import { workChains } from "./workChains";
 import { withIdleChat, type IdleChat, type IdleChatOptions } from "./idle";
 import { ChatRecovery } from "@/features/chat/core/run/recovery/recovery";
 import type { ChatRunState, TurnOutcome } from "@/features/chat/core/run/machine/types";
@@ -146,7 +147,7 @@ export function createChatRunner(deps: RunnerDeps) {
   const lateTools = new LateToolAnswers({ send: (chatId, text) => window.message(chatId, { text, when: "now" }), exists: (chatId) => deps.store.chats.get(chatId) !== undefined, clock: shell.deps.clock, log: deps.log });
   // 1 回の実行に渡すもの（上の機能の API は attach で両方に足す）
   shell.turnDeps = { ...shell.deps, lateTools };
-  shell.recovery = new ChatRecovery({ store: deps.store, approvals: deps.approvals, runs: shell.runs, clock: shell.deps.clock, dispatch: (chatId, event) => shell.dispatch(chatId, event), send: (chatId, text) => window.message(chatId, { text }), usage: deps.usage, reconnect: deps.reconnect, usageLimit: deps.usageLimit });
+  shell.recovery = new ChatRecovery({ store: deps.store, approvals: deps.approvals, runs: shell.runs, clock: shell.deps.clock, dispatch: (chatId, event) => shell.dispatch(chatId, event), send: (chatId, text, chain) => window.message(chatId, { text }, chain ? { chain } : {}), usage: deps.usage, reconnect: deps.reconnect, usageLimit: deps.usageLimit });
   // 前回、AI が指示を受け取る途中でアプリが終了した場合、自動再送せず確認を待つ。
   deps.providerHandoff?.onBoot();
   // 再起動しても送信待ちの列は残す（読み戻した列は止めておく）。作業の途中で止まった・自動で送るまま残ったチャットは、利用者に聞く
@@ -157,6 +158,7 @@ export function createChatRunner(deps: RunnerDeps) {
     ...prep,
     restartResumes: restart.restartResumes,
     resolveRestartResumes: restart.resolveRestartResumes,
+    ...workChains(shell),
     isBusy: (chatId: number) => shell.isBusy(chatId),
     requireIdle: (chatId: number, action: string) => shell.requireIdle(chatId, action),
     /** 作業中でないと確かめてから準備の段階で用意して確定する（失敗なら戻す。idle.ts） */

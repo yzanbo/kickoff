@@ -11,8 +11,10 @@ import type { ChatRunState, Effect, Env, RunEvent, TurnOutcome } from "./types";
 const RESET = "2026-11-04T10:30:00.000Z";
 const env: Env = { now: RESET, newId: () => "n", shuttingDown: false, hasSession: true, hasTurnEndTasks: false, providerHandoff: null, providerHandoffQueued: [], preCompact: null, preCompactSent: false, autoResumeOnReconnect: true, chatFailed: true, trustHold: () => null };
 const row = (text: string) => ({ ...newMessage(env, text, {}, []), id: text });
+/** 止まる作業の一続きの作業（再開の指示が引き継ぐ） */
+const CHAIN = { id: "c1", started_at: "2026-11-04T09:00:00.000Z" };
 /** 送信待ちに 1 件ある作業中の状態 */
-const working = (extra: Partial<ChatRunState> = {}): ChatRunState => ({ ...initialRunState(), outbox: { ...EMPTY_OUTBOX, later: [row("次")] }, phase: { kind: "turn", id: "t", turn: "message", tell: "open", compaction: { awaiting: false, afterTurn: false, running: null, done: false }, stopRequested: false, telling: null, compactBy: null }, ...extra });
+const working = (extra: Partial<ChatRunState> = {}): ChatRunState => ({ ...initialRunState(null, CHAIN), outbox: { ...EMPTY_OUTBOX, later: [row("次")] }, phase: { kind: "turn", id: "t", turn: "message", tell: "open", compaction: { awaiting: false, afterTurn: false, running: null, done: false }, stopRequested: false, telling: null, compactBy: null }, ...extra });
 function run(s: ChatRunState, events: RunEvent[], e: Partial<Env> = {}): { s: ChatRunState; effects: Effect[] } {
   const effects: Effect[] = [];
   for (const event of events) {
@@ -36,7 +38,7 @@ test("使用枠の上限: 送信待ちを門で止め、戻る時刻（＋1 分�
   const asked = run(stopped.s, [{ type: "clock", now: Date.parse(RESET) + 60_000 }]);
   assert.deepEqual([kinds(asked.effects), asked.s.gates.recovery?.step], [["ask_recovery"], { at: "asking" }]);
   const resumed = run(asked.s, [{ type: "answer_recovery", allow: true }]);
-  assert.deepEqual(resumed.effects, [{ do: "resume_recovery", reason: "usage_limit", agents: [] }]);
+  assert.deepEqual(resumed.effects, [{ do: "resume_recovery", reason: "usage_limit", agents: [], chain: CHAIN }]);
   const done = run(turnAgain(run(resumed.s, [{ type: "recovery_resumed" }]).s), [end({ status: "completed", network: false })]);
   assert.deepEqual([done.s.gates.recovery, kinds(done.effects).at(-1)], [null, "start:次"]);
 });
@@ -46,7 +48,7 @@ test("続けて別の理由で止まったら、前の段取りを置き換え�
   const cut = run(turnAgain(asked.s), [network]);
   assert.deepEqual(kinds(cut.effects), ["refresh_usage", "withdraw_ask", "notice:通信が切れたため止まりました。つながったら自動で再開します。", "watch:online"]);
   assert.deepEqual([cut.s.gates.recovery?.holds, reconnectStateOf(cut.s.gates.recovery)], [true, { attempts: 0, max: MAX_AUTO_RESUMES, agents: [] }]);
-  assert.deepEqual(run(cut.s, [{ type: "online" }]).effects, [{ do: "resume_recovery", reason: "reconnect", agents: [] }]);
+  assert.deepEqual(run(cut.s, [{ type: "online" }]).effects, [{ do: "resume_recovery", reason: "reconnect", agents: [], chain: CHAIN }]);
 });
 
 test("通信の切断: 再開しても続かなければ回数を数え、上限で聞く。止まったサブエージェントは続く間だけ覚える。自分で止めていた・設定がオフならお知らせだけ（S37〜S40）", () => {
