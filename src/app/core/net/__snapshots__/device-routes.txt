@@ -26,6 +26,9 @@ GET /api/projects/:projectId/note/file/*
 GET /api/projects/:projectId/note/raw/*
 GET /api/projects/:projectId/notes
 GET /api/projects/:projectId/trust
+GET /api/providers/:providerId/ask-default
+GET /api/providers/:providerId/models
+GET /api/providers/askable
 GET /api/restart-resumes
 GET /api/search
 GET /api/status
@@ -58,6 +61,7 @@ POST /api/projects/:projectId/terminals
 POST /api/projects/:projectId/trust/mcps
 POST /api/projects/:projectId/worktree-prs/:prNumber/cleanup
 POST /api/projects/:projectId/worktree-prs/stop-watching
+POST /api/providers/:providerId/draft-summary
 POST /api/restart-resumes
 POST /api/uploads
 PUT /api/chats/:chatId/queue/editing

@@ -7,12 +7,12 @@
 - `@shared/ai/providers`: AI ごとの名前・CLI・色・機能一覧 `PROVIDERS`（`providerCan`・`hasCapability`）
 - `@shared/ai/chatOptions.ts`: 選択の決め方 `resolveChatOptions`。`runSpec.ts`: 動かし方のバッジ（深さは実測のみ）
 - `core/usage/monitor.ts`（`UsageMonitor`）・`core/providers/keys.ts`（API キー）・`core/testing.ts`（偽プロバイダー）
-- `ui/provider/`（`ProviderPicker`・`useFeatureBlock`・`useProviderStatus`・`modelCatalog.ts`）・`ui/options/`（`chatOptionsRules.ts`・`useChatOptions.ts`。モデルの決まりは `@shared/ai/models.ts`、ask の選び方は `@shared/ai/askPick.ts`）・`ui/askPick/`（1 回だけ聞く AI・モデル・深さ・指示の欄）・`ChatDefaultsFields`・`ui/usage/`・`ui/runSpec/`
+- `ui/provider/`（`ProviderPicker`・`useFeatureBlock`・`useProviderStatus`・`modelCatalog.ts`）・`ui/options/`（`chatOptionsRules.ts`・`useChatOptions.ts`。モデルの決まりは `@shared/ai/models.ts`、ask の選び方は `@shared/ai/askPick.ts`）・`ui/askPick/`（ask で選ぶ欄）・`ChatDefaultsFields`・`ui/usage/`・`ui/runSpec/`
 
 ## 決まり
 - 読込は `core/index.ts`・`ui/index.ts` のみ。実装どうしは読まない（Cursor・Gemini は `acp/` の上）。
 - AI ID は `PROVIDERS` の閉じた一覧。名前で if を書かず機能で分ける。1 回問い合わせ可否はコア `canAsk` と画面 capabilities の `ask` を一致させる。
-- `ask` は `models` 対応の 4 AI（Claude・Codex・Gemini・Copilot）で明示モデル・深さを指定可（Cursor は既定）。1 プッシュ既定は `askDefault`（`GET /api/providers/:id/ask-default`）で解決し、画面は使い始めるたびに取り直す（`maxAge: 0`）。
+- `ask` は `models` 対応の 4 AI で明示モデル・深さを指定可（Cursor は既定）。1 プッシュ既定は `askDefault` で解決し、画面は使い始めるたびに取り直す（`maxAge: 0`）。端末も呼ぶ `aiAskContract`（`routes/ask.ts`・`askApi`）は目的ごとのルートで、頼み文はコアだけが持つ。要約は `effort: null` を渡す（省くと Claude が low）。
 - 選択は `resolveChatOptions` 1 つ（アプリ → プロジェクト表 `project_ai_defaults` → 送信時指定の順に上書き）。ファストモード可否は `providerCan(provider, "fast_mode")`＋モデル対応（`fastSupportOf`・`fitChatOptions`）に統一し、見せて送る値は `effectiveFastMode`（取得中・不明はオフ）。`useChatOptions` は `nextChatOptions` で AI・4 項目変化時のみ、受け取った値を合わせて 1 回で同期する。
 - 失敗は `ProviderTurnResult` で返す（中断は `cancelled`）。`user`/`approval`/`result` はコアが記録。
 - チャット AI は作成時決定、途中変更は `providerSwitch` のみ。別 AI の子チャットは会話を引き継がない。

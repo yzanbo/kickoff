@@ -1,16 +1,13 @@
-import type { ProviderStatus, SlashCommandOption, EffortDefault, ModelOption, ProviderAskDefault, ProviderLoginStart } from "@shared/ai/types";
+import type { ProviderStatus, SlashCommandOption, EffortDefault, ProviderLoginStart } from "@shared/ai/types";
 import type { GitHubStatus } from "@shared/foundation/server";
 import type { ProviderId } from "@shared/settings/types";
 import { request } from "@/foundation/ui/api/http";
 import { workdirPath, type GitTarget } from "@/foundation/ui/api/workdir";
 
-/** 外部 CLI（Claude などのプロバイダー・gh）の状態と、チャット欄のモデル・/ のコマンド・既定の推論の深さ（コアの routes/providers.ts） */
+/** 外部 CLI（Claude などのプロバイダー・gh）の状態と、/ のコマンド・既定の推論の深さ（コアの routes/providers.ts。モデルの一覧は askApi） */
 export const providersApi = {
   providers: () => request<ProviderStatus[]>("GET", "/api/providers"),
   github: () => request<GitHubStatus>("GET", "/api/github"),
-  models: (provider: ProviderId) => request<ModelOption[]>("GET", `/api/providers/${provider}/models`),
-  /** ブランチ名提案などの 1 回問い合わせ（ask）の 1 プッシュ時に使うモデルと推論の深さ */
-  askDefault: (provider: ProviderId) => request<ProviderAskDefault>("GET", `/api/providers/${provider}/ask-default`),
   /** AI の API キーを置く・消す（null で消す。キーは画面に返らない） */
   saveProviderApiKey: (provider: ProviderId, key: string | null) => request<void>("PUT", `/api/providers/${provider}/api-key`, { key }),
   /** AI のブラウザでのログインを始める（開く URL が返る。終わりは SSE の provider_login） */

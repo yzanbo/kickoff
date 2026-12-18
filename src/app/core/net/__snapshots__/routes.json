@@ -640,12 +640,16 @@
     "device": "none"
   },
   {
-    "route": "GET /api/providers/:id/ask-default",
-    "device": "none"
+    "route": "GET /api/providers/:providerId/ask-default",
+    "device": "open"
   },
   {
-    "route": "GET /api/providers/:id/models",
-    "device": "none"
+    "route": "GET /api/providers/:providerId/models",
+    "device": "open"
+  },
+  {
+    "route": "GET /api/providers/askable",
+    "device": "open"
   },
   {
     "route": "GET /api/restart-resumes",
@@ -1362,6 +1366,10 @@
   {
     "route": "POST /api/providers/:id/login",
     "device": "none"
+  },
+  {
+    "route": "POST /api/providers/:providerId/draft-summary",
+    "device": "open"
   },
   {
     "route": "POST /api/restart-resumes",
