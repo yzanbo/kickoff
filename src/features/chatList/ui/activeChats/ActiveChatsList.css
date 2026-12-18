@@ -1,0 +1,71 @@
+/*
+ * 状態ごとの一覧（ActiveChatsList）の行・タスクの枠・既読にするボタンの並べ方。行の地・選んだ印・見出しの見た目は土台のパレットの型
+ * （.palette-item・.palette-project-head）のまま使う。
+ * .active-chats-list は置き方が付けるクラス（⌘⇧A では dialog の要素に付く）なので、中の要素を選ぶ規則の頭にだけ使い、それ自体への規則は書かない
+ * （同じ層の .palette・.palette[open] の display とぶつかるため）
+ */
+@layer feature {
+  /* 「チャットを開く」ボタン（印・名前・チップ）: ボタンの枠と地を消し、行の中で縮める（行のどこを押しても開くので、押す所は行が持つ） */
+
+  .active-chats-list .active-chat-open {
+    display: flex;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 0;
+    border: none;
+    font: inherit;
+    text-align: left;
+    color: inherit;
+    background: transparent;
+    cursor: inherit;
+  }
+
+  /* タスクのチップ（「0063 名前」。タスクの番号のチップ .chat-task-number-chip と同じ大きさ）: 名前は狭ければ省く */
+
+  .active-chats-list .active-chat-task {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 200px;
+    overflow: hidden;
+    border: none;
+    font-family: inherit;
+    font-size: var(--fs-11);
+    line-height: 18px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    cursor: pointer;
+  }
+
+  /* タスクの枠: 見出しの名前は狭ければ省き、中の行は字下げする */
+
+  .active-chats-list .active-chat-task-head .palette-label {
+    flex: 0 1 auto;
+  }
+
+  /*
+   * 見出しの組の下（data-place="popover"。浮かぶ一覧なので ⌘⇧A より詰める）の行。乗せたとき・中にピントがあるときは地を付ける
+   * （⌘⇧A は乗せると行を選んで .palette-item.active の地が付くが、組の下の一覧は選んだ行を持たないため）。
+   * 行の詰め方とタスクの枠の字下げは同じファイルのこの並びで決める（字下げを後ろに置き、詰めた左の余白に勝たせる）
+   */
+
+  .active-chats-list[data-place="popover"] .active-chat-row {
+    padding: 5px 8px;
+  }
+
+  .active-chats-list[data-place="popover"] .active-chat-row:is(:hover, :focus-within) {
+    background: var(--fill-hover);
+  }
+
+  .active-chats-list .active-chat-row.active-chat-in-task {
+    padding-left: 22px;
+  }
+
+  /* 下の既読にするボタンの行 */
+
+  .active-chats-list .active-chats-seen {
+    flex: none;
+    border-bottom: none;
+  }
+}

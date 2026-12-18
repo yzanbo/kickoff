@@ -1,6 +1,6 @@
 /*
- * 状態ごとにまとめたチャットの一覧（StateChatsPopover）。画面の見出しの状態ごとの数（StateStats）と、
- * 右のパネルのタブのまとまりの名前のチップから開く（押したものの下に出す。枠と地は .popover）
+ * タブのまとまりのチャットの一覧（StateChatsPopover。右のパネルのタブのまとまりの名前のチップから開く。押したものの下に出す。枠と地は .popover）。
+ * 行・空の文の型は、タブの子チャットの一覧（childChats の TabChildChatsPopover）も使う
  */
 @layer feature {
   .state-chats-popover {
@@ -66,78 +66,13 @@
     white-space: nowrap;
   }
 
-  .state-chats-project,
   .state-chats-time {
     flex: none;
     font-size: var(--fs-11);
   }
 
-  /* プロジェクトごとにまとめたとき（byProject）: プロジェクトの見出しの下に、少し字下げして状態ごとのまとまり */
-
-  .state-chats-project-group + .state-chats-project-group {
-    margin-top: 10px;
-    padding-top: 8px;
-    border-top: 1px solid var(--border);
-  }
-
-  .state-chats-project-head {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin: 0 0 4px;
-    padding: 0 6px;
-    font-size: var(--fs-13);
-    font-weight: 600;
-  }
-
-  .state-chats-project-name {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .state-chats-project-counts {
-    flex: none;
-    margin-left: auto;
-    font-size: var(--fs-11);
-    font-weight: 400;
-  }
-
-  .state-chats-project-group .state-chats-section {
-    padding-left: 8px;
-  }
-
   .state-chats-empty {
     margin: 4px 6px;
     font-size: var(--fs-12);
-  }
-
-  /* 上の行: すべてのプロジェクト / このプロジェクトの切り替えと、右のまとめ方の切り替え（プロジェクトの見出しの右端のボタンの一覧。AllStateChats） */
-
-  .state-chats-toolbar {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-bottom: 10px;
-  }
-
-  .state-chats-scope.segmented {
-    display: grid;
-    flex: 1;
-    grid-auto-columns: minmax(0, 1fr);
-    min-width: 0;
-  }
-
-  .state-chats-grouping {
-    flex: none;
-  }
-
-  .state-chats-scope.segmented button {
-    overflow: hidden;
-    padding: 4px 10px;
-    font-size: var(--fs-12);
-    white-space: nowrap;
-    text-overflow: ellipsis;
   }
 }

@@ -11,9 +11,9 @@
 | `ui/bucketHeads.ts`・`bucketHues.ts` | まとまりのキーと見出し・色 |
 | `ui/chatLayout.ts`・`chatGrouping.ts`・`chatOrder.ts`・`manualOrder.ts` | まとめ方と並び順（`useChatLayout`・`useChatOrder`）・手動の並び。要対応・太字は `@shared/chat/state.ts` |
 | `ui/selection/`・`NamedViewTabs.tsx` | 複数選択・ビューのタブ（サイドバー・ボード） |
-| `ui/State*` | 角の数・状態ごとの一覧・バッジ・見出しの数（拡張点 `projectHeaderStats`） |
+| `ui/State*` | 角の数・タブのまとまりのチャットの一覧・バッジ |
 | `ui/ChatRowFace.tsx`・`chatItemProps.ts` | 行の中身（チャット・下書き。行の部品 `ChatRow` は sidebar）・行とカードの同じ操作（付けたキーの操作も） |
-| `ui/activeChats/`・`stateChatsGrouping.ts` | ⇧⌘A（純粋な `activeChatGroups`。下書きと開き方は chatPanel の `ActiveChatsDialog`）・状態ごとの一覧と ⇧⌘A の共通のまとめ方 |
+| `ui/activeChats/` | 状態ごとの一覧（`activeChatsView`・`ActiveChatsList`。まとめ方は 1 つ）・⇧⌘A（`activeChatGroups`。下書きは chatPanel の `ActiveChatsDialog`）・見出しの組（`StateScopeGroup`） |
 
 ## 決まり
 

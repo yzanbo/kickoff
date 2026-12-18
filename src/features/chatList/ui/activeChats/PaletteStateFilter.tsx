@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { PillGroup } from "@/foundation/ui/kit/PillGroup";
 import { COLUMN_LOOKS, DRAFT_LOOK, type StateTone } from "@shared/chat/stateLooks";
 import { StatusDot } from "@/foundation/ui/kit/StatusDot";
@@ -14,9 +15,10 @@ export const ACTIVE_LOOKS: Record<ActiveState, { label: string; tone: StateTone 
 
 /**
  * ⌘⇧A の一覧を状態で絞り込む行: 下書き・作業中・回答待ち・未読・失敗を、押すたびに付け外しする（いくつでも選べ、1 つは残す。⌘K の探す対象と同じピル）。
- * それぞれに、ほかの絞り込み（文字・プロジェクト）を通ったものの数を添える。選んだものは覚えておく（palette:active-hidden-states。隠したものだけを覚える）
+ * それぞれに、ほかの絞り込み（文字・プロジェクト）を通ったものの数を添える。選んだものは覚えておく（palette:active-hidden-states。隠したものだけを覚える）。
+ * end は行の右端に置くもの（まとめ方の切り替え）
  */
-export function PaletteStateFilter({ shown, counts, onToggle }: { shown: ReadonlySet<ActiveState>; counts: Record<ActiveState, number>; onToggle: (state: ActiveState) => void }) {
+export function PaletteStateFilter({ shown, counts, onToggle, end }: { shown: ReadonlySet<ActiveState>; counts: Record<ActiveState, number>; onToggle: (state: ActiveState) => void; end?: ReactNode }) {
   return (
     <div className="palette-filters bar palette-state-filters">
       <PillGroup
@@ -46,6 +48,7 @@ export function PaletteStateFilter({ shown, counts, onToggle }: { shown: Readonl
           if (state) onToggle(state);
         }}
       />
+      {end}
     </div>
   );
 }

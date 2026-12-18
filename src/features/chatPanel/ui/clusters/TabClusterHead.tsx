@@ -192,7 +192,7 @@ export function TabClusterHead({
           title={popoverTitle}
           anchor={popoverAnchor}
           // まとまりのチャットをすべて（既読・アーカイブ済みも）状態ごとに並べる
-          sections={chatsByState(chats, pending, { all: true })}
+          sections={chatsByState(chats, pending)}
           emptyText="チャットはありません"
           onOpen={onOpen}
           onClose={popover.close}

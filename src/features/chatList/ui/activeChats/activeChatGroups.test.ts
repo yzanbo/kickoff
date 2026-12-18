@@ -3,16 +3,18 @@ import { test } from "vitest";
 import { makeChat, makeChatTask } from "@shared/chat/testing";
 import { makeProject } from "@shared/projects/testing";
 import { approvalIndex } from "@shared/chat/stateCounts";
-import { ACTIVE_STATES, activeChatGroups, type ActiveChatsInput, type ActiveDraft } from "./activeChatGroups";
+import { ACTIVE_STATES, activeChatGroups, activeChatsEmptyText, type ActiveChatsInput, type ActiveDraft } from "./activeChatGroups";
 
 const alpha = makeProject(1, { name: "alpha" });
 const beta = makeProject(2, { name: "beta" });
 const draft = (key: string, projectId: number, text = ""): ActiveDraft => ({ key, projectId, text, panel: `kanban:${projectId}` });
+// 最近動いた順は 1 → 3 → 2（まとめないときは状態が混ざってもこの順）
+const at = (minute: number) => `2026-01-01T00:${String(minute).padStart(2, "0")}:00Z`;
 const chats = [
-  makeChat(1, { project_id: 1, title: "作業中のもの", status: "running" }),
-  makeChat(2, { project_id: 1, title: "未読のもの", status: "completed", unread: true }),
-  makeChat(3, { project_id: 2, title: "回答待ち", status: "running" }),
-  makeChat(4, { project_id: 2, title: "既読", status: "completed" }),
+  makeChat(1, { project_id: 1, title: "作業中のもの", status: "running", active_at: at(50) }),
+  makeChat(2, { project_id: 1, title: "未読のもの", status: "completed", unread: true, active_at: at(30) }),
+  makeChat(3, { project_id: 2, title: "回答待ち", status: "running", active_at: at(40) }),
+  makeChat(4, { project_id: 2, title: "既読", status: "completed", active_at: at(20) }),
   makeChat(5, { project_id: 1, title: "しまった", status: "running", archived_at: "2026-01-01T00:00:00Z" }),
 ];
 const base: ActiveChatsInput<ActiveDraft> = {
@@ -24,30 +26,31 @@ const base: ActiveChatsInput<ActiveDraft> = {
   project: "all",
   shownStates: new Set(ACTIVE_STATES),
   pending: approvalIndex([{ chat_id: 3 }]),
-  grouping: "state",
+  grouping: "none",
 };
-const keys = (r: ReturnType<typeof activeChatGroups>) => r.groups.map((g) => [g.key, g.items.map((i) => i.key)]);
+const sectionIds = (r: ReturnType<typeof activeChatGroups>) => r.sections.map((s) => [s.key, s.chats.map((c) => c.id)]);
 
-test("activeChatGroups: 下書き → 作業中・回答待ち・未読・失敗の順にまとめ、既読・アーカイブ済みは出さない", () => {
+test("activeChatGroups: 下書き → チャット（まとめないなら最近動いた順）に並べ、既読・アーカイブ済みは出さない", () => {
   const r = activeChatGroups(base);
-  assert.deepEqual(r.groups.map((g) => g.label), ["下書き", "作業中", "回答待ち", "未読"]);
+  assert.deepEqual(r.drafts.map((d) => d.key), ["new:1", "new:2"]);
+  assert.deepEqual(sectionIds(r), [["all", [1, 3, 2]]]);
   assert.deepEqual(r.items.map((i) => i.key), ["draft:kanban:1:new:1", "draft:kanban:2:new:2", "chat:1", "chat:3", "chat:2"]);
   assert.equal(r.total, 5);
   assert.deepEqual(r.stateCounts, { draft: 2, running: 1, needs_input: 1, unread: 1, failed: 0 });
 });
 
-test("activeChatGroups: 失敗は未読の後のまとまりに並べ、読んだあとも手当てするまで出す。状態の絞り込みの順は 下書き → 作業中 → 回答待ち → 未読 → 失敗", () => {
+test("activeChatGroups: 失敗は読んだあとも手当てするまで出す。状態の絞り込みの順は 下書き → 作業中 → 回答待ち → 未読 → 失敗", () => {
   assert.deepEqual([...ACTIVE_STATES], ["draft", "running", "needs_input", "unread", "failed"]);
-  const failed = [makeChat(6, { project_id: 1, title: "失敗", status: "failed" }), makeChat(7, { project_id: 1, title: "確認した失敗", status: "failed", failure_handling: "acknowledged" })];
+  const failed = [makeChat(6, { project_id: 1, title: "失敗", status: "failed", active_at: at(10) }), makeChat(7, { project_id: 1, title: "確認した失敗", status: "failed", failure_handling: "acknowledged" })];
   const r = activeChatGroups({ ...base, chats: [...chats, ...failed] });
-  assert.deepEqual(r.groups.map((g) => g.label), ["下書き", "作業中", "回答待ち", "未読", "失敗"]);
-  assert.deepEqual(r.groups.at(-1)?.items.map((i) => i.key), ["chat:6"]);
-  assert.equal(r.groups.at(-1)?.tone, "failed");
+  assert.deepEqual(sectionIds(r), [["all", [1, 3, 2, 6]]]);
   assert.equal(r.stateCounts.failed, 1);
 });
 
 test("activeChatGroups: 文字はチャット・下書きの名前とプロジェクト名で絞る", () => {
-  assert.deepEqual(keys(activeChatGroups({ ...base, query: "書きかけ" })), [["draft", ["draft:kanban:1:new:1"]]]);
+  const r = activeChatGroups({ ...base, query: "書きかけ" });
+  assert.deepEqual(r.items.map((i) => i.key), ["draft:kanban:1:new:1"]);
+  assert.deepEqual(r.sections, []);
   assert.deepEqual(activeChatGroups({ ...base, query: "BETA" }).items.map((i) => i.key), ["draft:kanban:2:new:2", "chat:3"]);
 });
 
@@ -73,32 +76,57 @@ test("activeChatGroups: 選んでいたプロジェクトが隠れたら「す�
 
 test("activeChatGroups: 隠した状態は並べないが、状態の数には入れる", () => {
   const r = activeChatGroups({ ...base, shownStates: new Set(["unread"] as const) });
-  assert.deepEqual(r.groups.map((g) => g.label), ["未読"]);
+  assert.deepEqual(sectionIds(r), [["all", [2]]]);
   assert.deepEqual(r.items.map((i) => i.key), ["chat:2"]);
   assert.equal(r.total, 1);
   assert.equal(r.stateCounts.draft, 2);
 });
 
-test("activeChatGroups: プロジェクトごとなら、下書きはいちばん上のまま、プロジェクトの並びの下を状態ごとに分ける", () => {
+test("activeChatGroups: プロジェクト別なら、下書きはいちばん上のまま、チャットはプロジェクトの並びの順に分ける", () => {
   // projects の並び（サイドバーの並び）で、beta を先にする
   const r = activeChatGroups({ ...base, projects: [beta, alpha], grouping: "project" });
-  assert.equal(r.byProject, true);
-  assert.deepEqual(
-    r.groups.map((g) => [g.projectId, g.label]),
-    [
-      [null, "下書き"],
-      [2, "回答待ち"],
-      [1, "作業中"],
-      [1, "未読"],
-    ],
-  );
+  assert.equal(r.grouping, "project");
+  assert.deepEqual(sectionIds(r), [
+    ["p2", [3]],
+    ["p1", [1, 2]],
+  ]);
   assert.deepEqual(r.items.map((i) => i.key), ["draft:kanban:1:new:1", "draft:kanban:2:new:2", "chat:3", "chat:1", "chat:2"]);
   // 状態の数・選択肢はまとめ方で変わらない
   assert.deepEqual(r.stateCounts, activeChatGroups({ ...base, projects: [beta, alpha] }).stateCounts);
 });
 
-test("activeChatGroups: プロジェクトごとでも、1 つのプロジェクトに絞ったら状態ごとだけ", () => {
+test("activeChatGroups: プロジェクト別でも、1 つのプロジェクトに絞ったらまとめない", () => {
   const r = activeChatGroups({ ...base, project: 1, grouping: "project" });
-  assert.equal(r.byProject, false);
-  assert.deepEqual(r.groups.map((g) => [g.projectId, g.label]), [[null, "下書き"], [null, "作業中"], [null, "未読"]]);
+  assert.equal(r.grouping, "none");
+  assert.equal(r.multiProject, false);
+  assert.equal(activeChatGroups(base).multiProject, true);
+  // 「すべて」でも、出しているプロジェクトが 1 つだけなら見出しの組の下の一覧と同じく 1 つのプロジェクトとして扱う
+  assert.equal(activeChatGroups({ ...base, projects: [alpha], grouping: "project" }).grouping, "none");
+  assert.deepEqual(sectionIds(r), [["all", [1, 2]]]);
+});
+
+test("activeChatGroups: タスク別ならタスクの枠に分け、1 つのプロジェクトに絞ってもそのまま", () => {
+  const withTask = [...chats, makeChat(8, { project_id: 1, title: "移行", status: "running", active_at: at(45), task: makeChatTask(63) })];
+  const r = activeChatGroups({ ...base, chats: withTask, project: 1, grouping: "task" });
+  assert.equal(r.grouping, "task");
+  assert.deepEqual(sectionIds(r), [
+    ["p1/t:63", [8]],
+    ["p1/t:none", [1, 2]],
+  ]);
+});
+
+test("activeChatGroups: 既読にするボタンは未読のピルだけを選んだときだけ（下書きも選んでいれば出さない）", () => {
+  assert.equal(activeChatGroups({ ...base, shownStates: new Set(["unread"] as const) }).unreadOnly, true);
+  assert.equal(activeChatGroups({ ...base, shownStates: new Set(["draft", "unread"] as const) }).unreadOnly, false);
+  assert.equal(activeChatGroups(base).unreadOnly, false);
+});
+
+test("activeChatsEmptyText: 空の理由に近い文（打った言葉 → 状態を絞った → プロジェクトを選んだ → タグで絞った）", () => {
+  const empty = { query: "", allStatesShown: true, total: 0, selected: "all" as const, tagFiltered: false };
+  assert.equal(activeChatsEmptyText({ ...empty, query: " x " }), "見つかりません");
+  assert.equal(activeChatsEmptyText({ ...empty, allStatesShown: false }), "選んだ状態のチャットはありません（上の行で状態を足せます）");
+  // 状態を絞っていても、ほかのプロジェクトにはある（total > 0）なら、プロジェクトの文
+  assert.equal(activeChatsEmptyText({ ...empty, allStatesShown: false, total: 2, selected: 1 }), "このプロジェクトに作業中・待ちのチャットはありません");
+  assert.equal(activeChatsEmptyText({ ...empty, tagFiltered: true }), "タグで絞り込んだプロジェクトに、作業中・待ちのチャットはありません");
+  assert.equal(activeChatsEmptyText(empty), "作業中・待ちのチャットはありません");
 });
