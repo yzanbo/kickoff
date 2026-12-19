@@ -163,4 +163,10 @@ test("修正の状態へ入るとき: 範囲の ☑ が 0 件なら範囲の未�
   assert.equal((await detail(n)).findings.find((f) => f.id === human.id)?.selected_for_fix, false);
   await tool("edit_task", { kind: "state", number: n, state: "spec_review_fixed" });
   assert.deepEqual(await progress(), [1, 1]);
+
+  // 修正を始め直すと新しい記録になり、前の修正で済んだ指摘は今回の進みに数えない（レビューを挟まずに確認へ戻し、☑ を付けて始め直す）
+  await move(n, "spec_review_checking");
+  await edit(n, human.id, { selected_for_fix: true });
+  await tool("edit_task", { kind: "state", number: n, state: "spec_review_fixing" });
+  assert.deepEqual(await progress(), [1, 0]);
 });

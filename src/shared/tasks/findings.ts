@@ -151,7 +151,7 @@ export interface FixRecordFacts {
 
 /**
  * いまの修正の記録: その側のいちばん新しい記録が、終えた同じ側のレビューのうちいちばん新しいもの（reviewCompletedAt）より後に作ったものなら、それ
- * （なければ undefined。修正の状態へ入ったときに作る）。ステップの直しのリストと同じく、前のレビューのための記録に新しい直しを混ぜない
+ * （なければ undefined。記録は修正を始めるたびに作る: fixTargets の enterFixing）。前のレビューのための記録に新しい直しを混ぜない
  */
 export function currentFixRecordOf<R extends FixRecordFacts>(records: readonly R[], side: ReviewSide, reviewCompletedAt: string | null): R | undefined {
   const latest = records.filter((r) => r.side === side).reduce<R | undefined>((a, r) => (a === undefined || r.id > a.id ? r : a), undefined);
