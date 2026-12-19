@@ -8,6 +8,7 @@ import { childRowsDrop } from "./childRowDrop";
 import { chatDropLookup, draggedChats, draggingChats, topmostChats, useChatOrder, useManualChatReorder, useChatLayout } from "@/features/chatList/ui";
 import { detachChild, raiseChildren } from "@/features/childChats/ui";
 import { knownChat } from "@/features/chat/ui";
+import type { RowDropKind, RowKey } from "./rowKeyModel";
 
 type Side = "before" | "after" | "into";
 
@@ -29,6 +30,7 @@ const dragged = (): Chat[] => draggedChats(draggingChats() ?? []);
 
 /**
  * サイドバーのチャットの行をドラッグで並べ替える（同じまとまり（グループ・作業場所・固定・アーカイブ済み）の中だけ）。
+ * どの行が並べ替えの落とし先か（受けない・子の行だけ・並べ替えと子の行）は行の表が決め（scope は表に渡す並べ替えの範囲）、propsFor は決めた行に付ける受け方を返す。
  * 行に重ねると、カーソルが行の上半分なら前・下半分なら後ろに線を出し、落とすとそこへ動かして手動の並びを保存する（useManualChatReorder。
  * 最近順・状態順なら手動に切り替わる）。選んでいた複数を運んだら、元の並びのまま続けてそこへ並べる（先祖と一緒に選んだ子は先祖についていく）。
  * ほかのまとまり・ほかのプロジェクトのチャット・子チャットが混ざっていたら受けず（線を出さない）、外側の落とし先（グループへ移す・プロジェクトへ移す・アーカイブ）に任せる。
@@ -40,9 +42,9 @@ export function useChatRowReorder(projectId: number, chats: readonly Chat[], ena
   const order = useChatOrder(chats, projectId, enabled);
   const { canMove, changes, move, insert } = useManualChatReorder(order);
   const { grouping } = useChatLayout();
-  // 線・枠を出す行（key は行の置き場とチャット ID。同じチャットがほかの置き場・ほかの親の下にも出るので、重ねた行にだけ出す。detail は入る位置）。
+  // 線・枠を出す行（key は行のキー。同じチャットがほかの置き場・ほかの親の下にも出るので、重ねた行にだけ出す。detail は入る位置）。
   // 行が受けたら外へ渡さないので、受けたときは印がなくても receive する（外側のグループの前の印を消す）
-  const { owner, put, receive, clear } = useOverMarkWriter<string, Side>();
+  const { owner, put, receive, clear } = useOverMarkWriter<RowKey, Side>();
 
   const sideOf = (e: DragEvent): "before" | "after" => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -56,8 +58,8 @@ export function useChatRowReorder(projectId: number, chats: readonly Chat[], ena
   /** 並べ替えで動かすもの（先祖と一緒に選んだ子は先祖についていくので除く） */
   const movedIds = () => topmostChats(dragged(), chatDropLookup.parentOf).map((c) => c.id);
 
-  /** 子チャットのドラッグ（親から外す）の落とし先（row はこの行の置き場とチャット ID） */
-  const childHandlers = (chat: Chat, row: string): RowReorderProps["handlers"] => ({
+  /** 子チャットのドラッグ（親から外す）の落とし先（row はこの行のキー） */
+  const childHandlers = (chat: Chat, row: RowKey): RowReorderProps["handlers"] => ({
     onDragOver: (e) => {
       const drop = childDrop(chat);
       if (!drop) return;
@@ -95,14 +97,12 @@ export function useChatRowReorder(projectId: number, chats: readonly Chat[], ena
     },
   });
 
-  /** place はこの行の置き場（WorkspacePage の renderChat。子の行は親の道筋つき） */
-  return (chat: Chat, place: string): RowReorderProps | undefined => {
+  /** 行の表の 1 行に付ける落とし先（row は行のキー。drop が child なら子の行の落とし先だけ） */
+  const propsFor = (chat: Chat, row: RowKey, drop: RowDropKind): RowReorderProps => {
     const id = chat.id;
-    const row = `${place}/${id}`;
     const child = childHandlers(chat, row);
     const mark = { owner, key: row };
-    // 子チャットの行は並べ替えない（親から外す落とし先だけ）
-    if (chat.parent_chat_id !== null || !order.scope.has(id)) return { mark, handlers: child };
+    if (drop === "child") return { mark, handlers: child };
     return {
       mark,
       handlers: {
@@ -132,4 +132,5 @@ export function useChatRowReorder(projectId: number, chats: readonly Chat[], ena
       },
     };
   };
+  return { propsFor, scope: order.scope };
 }

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { readSetting, storedIds, subscribeFamily, writeSetting, type SettingFamily } from "@/foundation/ui/storage";
+import { foldRule, isFoldOpen, type FoldRule } from "./foldRule";
 import { storage as uiStorage } from "./storage";
 import { useSetting } from "./useSetting";
 import { useWindowEvent } from "./useWindowEvent";
@@ -33,7 +34,7 @@ function useFoldAll(place: string, handler: (collapsed: boolean) => void) {
  */
 export function useFold(place: string, key: string, { defaultOpen = true, forceOpen = false }: FoldOptions = {}) {
   const [stored, setStored] = useSetting(uiStorage.settings.fold(foldId(place, key)));
-  const open = forceOpen || (stored ?? defaultOpen);
+  const open = isFoldOpen(foldRule(key, defaultOpen), stored ?? null, forceOpen);
   useFoldAll(place, (collapsed) => setStored(!collapsed));
   return { open, set: setStored, toggle: () => setStored(!open) };
 }
@@ -51,9 +52,11 @@ export function useFolds(place: string, keys: readonly string[]) {
   // 描画で読む値を購読した snapshot から作る。保存先を直接読むだけでは、React Compiler が isOpen と描画を使い回してしまう。
   const values = new Map<string, boolean | null>(JSON.parse(snapshot));
   const set = (key: string, open: boolean) => writeSetting(uiStorage.settings.fold(foldId(place, key)), open);
-  const isOpen = (key: string, defaultOpen = true) => values.get(key) ?? defaultOpen;
+  const isOpen = (key: string, defaultOpen = true) => isFoldOpen(foldRule(key, defaultOpen), values.get(key) ?? null);
+  /** 決まり（foldRule.ts）で開いているか（fold のキーは keys に入れたものを読む） */
+  const openOf = (rule: FoldRule, forceOpen = false) => isFoldOpen(rule, rule.kind === "fold" ? (values.get(rule.key) ?? null) : null, forceOpen);
   useFoldAll(place, (collapsed) => keys.forEach((key) => set(key, !collapsed)));
-  return { isOpen, set, toggle: (key: string, defaultOpen = true) => set(key, !isOpen(key, defaultOpen)) };
+  return { isOpen, openOf, set, toggle: (key: string, defaultOpen = true) => set(key, !isOpen(key, defaultOpen)) };
 }
 
 /** まとまり 1 つの開閉を部品の外から変える（開くものを見せる前に、その入ったまとまりを開く。描いている useFold は保存の知らせでそろう） */

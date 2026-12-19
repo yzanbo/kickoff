@@ -4,14 +4,14 @@ import { STATE_LOOKS } from "@shared/chat/stateLooks";
 import { useEffect, useRef, type ReactNode } from "react";
 import { chatLabelText } from "@shared/chat/chatLabel";
 import { busyWithUnread, showsBold } from "@shared/chat/state";
-import type { AgentState, Chat } from "@shared/chat/types";
+import type { AgentState } from "@shared/chat/types";
 import { cx } from "@/foundation/ui/lib/cx";
 import { chatRowClass, showsPinned } from "./chatRowClass";
 import { anchorPlacement, type Placement } from "@/foundation/ui/lib/floating";
 import { draggedIds, startChatDrag } from "@/features/chatList/ui";
 import { open as openTarget } from "@/foundation/ui/navigation/open";
 import { href } from "@/foundation/ui/navigation/router";
-import { chatItemProps, type HeadShownField } from "@/features/chatList/ui";
+import { chatItemProps } from "@/features/chatList/ui";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { dragAttrs, type DropMark } from "@/foundation/ui/kit/drag/dragAttrs";
 import { useOverMarkAt } from "@/foundation/ui/kit/drag/overMarks";
@@ -23,13 +23,14 @@ import { ProjectMark } from "@/features/projects/ui";
 import { ChildDepthMark } from "@/features/childChats/ui";
 import { ChatRowFace, ChatRowTime } from "./ChatRowFace";
 import { useSidebarSelection } from "./sidebarSelection";
+import type { RowEntry } from "./rowTableModel";
 
 /**
  * サイドバーのチャットの行（押すと右のパネルで開く・⌘ / Shift を押しながらで複数選ぶ・ダブルクリックで名前を変える・ドラッグでグループへ移す・
- * 右クリックか、乗せると右端に出る「…」でメニュー（複数選んでいればまとめて操作））
+ * 右クリックか、乗せると右端に出る「…」でメニュー（複数選んでいればまとめて操作））。行の表の 1 行（row）を描き、行の要素に行のキー（data-row-key）を付ける
  */
 export function ChatRow({
-  chat,
+  row,
   state,
   active,
   menuOpen = false,
@@ -37,14 +38,12 @@ export function ChatRow({
   onCloseMenu,
   onRename,
   rename,
-  project,
   after,
   onOpen,
   reorder,
-  hide,
-  childMark = false,
 }: {
-  chat: Chat;
+  /** 行の表の 1 行（チャット・隠す項目・子のバッジ・プロジェクトの印） */
+  row: RowEntry;
   state: AgentState;
   active: boolean;
   /** この行のメニューを開いているか（「…」を出したままにし、もう一度押すと閉じる） */
@@ -55,19 +54,16 @@ export function ChatRow({
   onRename: () => void;
   /** 名前をその場で変えている途中のとき */
   rename?: ChatTitleEditor;
-  /** プロジェクトをまたぐ一覧（要対応のまとまり）では、どのプロジェクトのチャットかを印で添える */
-  project?: { id: number; name: string };
   /** 行の下に添えるもの（子チャットの開閉。ChildChatRows） */
   after?: ReactNode;
   /** 押したときの開き方（省けばプロジェクトのチャットのパネルで開く。子チャットは別ウィンドウ） */
   onOpen?: () => void;
   /** ドラッグでの手動の並べ替えの落とし先（入る位置の線の属性と、行に付ける dragover / drop。useChatRowReorder） */
   reorder?: RowReorderProps;
-  /** 見出しと同じことを言うので出さない項目（chatList の headShownField。グループ・作業場所は 2 行目のチップ、タスクは名前の番号と状態） */
-  hide?: HeadShownField;
-  /** 子チャットなら名前の前に深さのバッジ（「子」「孫」）を付けるか（親の行の外に 1 行で並ぶとき。状態・要対応で絞った一覧・要対応のまとまり） */
-  childMark?: boolean;
 }) {
+  // 見出しと同じことを言うので出さない項目（グループ・作業場所は 2 行目のチップ、タスクは名前の番号と状態）・子のバッジ（「子」「孫」）・
+  // プロジェクトをまたぐ一覧（要対応のまとまり）でどのプロジェクトのチャットかの印は、行の表が決める
+  const { chat, hide, childMark, project } = row;
   // hooks は、下の早い return（名前の変更中）より前に呼ぶ
   const selection = useSidebarSelection();
   // 並べ替えの線・子にする枠（この行の分だけを読む）
@@ -98,7 +94,7 @@ export function ChatRow({
     // 押しても開かず、ドラッグもしない（入力欄の文字を選べるように）。行の下の子の行（after）は、名前を変えている間も出したままにする
     // （隠すと、子と孫の行が一覧からも ↑↓・範囲の並びからも消え、終えると戻って一覧が上下に動く）
     return (
-      <li className="chat-row-item">
+      <li className="chat-row-item" data-row-key={row.key}>
         <div className={chatRowClass({ pinned, active, renaming: true })}>
           <ChatRowFace mark={mark} editor={<ChatTitleInput chat={chat} editor={rename} />} />
         </div>
@@ -114,7 +110,7 @@ export function ChatRow({
     else onMenu(at);
   };
   return (
-    <li className="chat-row-item" {...dragAttrs(drop)} {...reorder?.handlers}>
+    <li className="chat-row-item" data-row-key={row.key} {...dragAttrs(drop)} {...reorder?.handlers}>
       <a
         ref={link}
         className={chatRowClass({ pinned, active: highlighted, archived: Boolean(chat.archived_at), selected, bold: showsBold(state, chat.unread) })}
@@ -138,7 +134,7 @@ export function ChatRow({
           lead={
             <>
               {project && <ProjectMark project={project} className="chat-row-project" />}
-              {childMark && chat.parent_chat_id !== null && <ChildDepthMark chat={chat} />}
+              {childMark && <ChildDepthMark chat={chat} />}
             </>
           }
           title={<ChatLabel chat={chat} withTask={hide !== "task"} />}

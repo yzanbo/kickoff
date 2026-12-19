@@ -1,13 +1,9 @@
-// まとまりの木（BucketTree.tsx）の決め方のうち、部品・店を読まない純粋なもの（開いているか・固定したものを小見出しへ分ける）
+// まとまりの固定したものを「固定」の小見出しへ分ける（純粋。行の表 rowTableModel が使う）
 import type { Chat } from "@shared/chat/types";
-import { opensByDefault, type ChatBucket, type DraftTarget } from "@/features/chatList/ui";
+import type { ChatBucket, DraftTarget } from "@/features/chatList/ui";
 
 /** 下書き（固定したものは「固定」の小見出しへ分ける） */
 export type TreeDraft = DraftTarget & { pinned?: boolean };
-
-/** まとまりが開いているか（まとめない all・絞り込み中はいつも開く。覚えた値がなければ opensByDefault） */
-export const bucketOpen = (bucket: Pick<ChatBucket, "key" | "kind" | "task">, forceOpen: boolean, isOpen: (key: string, defaultOpen: boolean) => boolean): boolean =>
-  bucket.kind === "all" || forceOpen || isOpen(bucket.key, opensByDefault(bucket));
 
 /** 固定の小見出しに入るか（アーカイブ済みは固定に数えない） */
 const pinnedChat = (c: Chat) => c.pinned && !c.archived_at;

@@ -2,16 +2,7 @@ import { useMemo } from "react";
 import type { Chat } from "@shared/chat/types";
 import { useDraftTabSpots, type PlacedDraft } from "@/features/chatPanel/ui";
 import { useChatOrder, draftAnchor } from "@/features/chatList/ui";
-
-/** 下書きと、その下書きを並べるまとまりのチャット（match があれば、そのうち下書きと同じまとまりに出すものだけ） */
-export interface DraftSlot {
-  drafts: readonly PlacedDraft[];
-  chats: readonly Chat[];
-  match?: (chat: Chat, draft: PlacedDraft) => boolean;
-}
-
-/** 下書きの行の置き場所: チャットの ID → その行のすぐ後ろに置く下書き。ここに入らない下書きは、まとまりのいちばん上に置く */
-export type DraftsAfter = ReadonlyMap<number, readonly PlacedDraft[]>;
+import type { DraftSlot, DraftsAfter } from "./sidebarDrafts";
 
 const NO_PLACEMENT: DraftsAfter = new Map();
 
@@ -44,11 +35,4 @@ export function useDraftPlacement(slots: readonly DraftSlot[], chats: readonly C
     }
     return after.size === 0 ? NO_PLACEMENT : after;
   }, [on, list, slots, order]);
-}
-
-/** 下書きのうち、チャットの行の後ろに置かないもの（まとまりのいちばん上に置く）。どれも置くなら同じ配列 */
-export function unplacedDrafts<D extends PlacedDraft>(drafts: D[], after: DraftsAfter): D[] {
-  if (after.size === 0 || drafts.length === 0) return drafts;
-  const placed = new Set([...after.values()].flat());
-  return drafts.some((d) => placed.has(d)) ? drafts.filter((d) => !placed.has(d)) : drafts;
 }

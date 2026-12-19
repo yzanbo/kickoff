@@ -1,5 +1,5 @@
 import { Archive, Folder } from "lucide-react";
-import { Fragment, memo, useState } from "react";
+import { Fragment, memo, useState, type ReactNode } from "react";
 import type { Chat } from "@shared/chat/types";
 import { COLUMN_LOOKS } from "@shared/chat/stateLooks";
 import type { ChatGroup } from "@shared/groups/types";
@@ -12,13 +12,10 @@ import { routeProjectId, useRoute } from "@/foundation/ui/navigation/router";
 import { InlineName } from "@/foundation/ui/kit/InlineName";
 import { SearchField } from "@/foundation/ui/kit/SearchField";
 import { Collapse } from "@/foundation/ui/kit/Collapse";
-import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { RowBudgetScope, useProgressivePage } from "@/foundation/ui/hooks/useProgressiveRows";
-import { useChatDragging } from "@/features/chatList/ui";
-import { NO_CHATS, useChatStates, useChatsWithChildrenByProject, useChildChats } from "@/features/chat/ui";
+import { useChatDragging, useChatLayout } from "@/features/chatList/ui";
+import { NO_CHATS, useChatStates, useChatsWithChildrenByProject } from "@/features/chat/ui";
 import { stateCounts } from "@shared/chat/stateCounts";
-import { chatListSettings, headShownField, pinnedKey, useChatLayout, type ChatBucket } from "@/features/chatList/ui";
-import type { PlacedDraft } from "@/features/chatPanel/ui";
 import { ChildChatRows } from "./ChildChatRows";
 import { useGroupSections } from "./useGroupSections";
 import { DraftRow, DraftRows } from "./DraftRows";
@@ -29,9 +26,10 @@ import { CommonChatsEmpty } from "./CommonChatsEmpty";
 import { useSidebarBucketColors } from "./bucketColor";
 import { useWorkspaceDrops } from "./useWorkspaceDrops";
 import { useChatRowRenderer } from "./useChatRowRenderer";
-import { workspaceHeads } from "./sidebarHeads";
+import { StartChatGuide, workspaceHeads } from "./sidebarHeads";
 import { familyCounts, familyIndex } from "./familyCounts";
 import { BucketTree } from "./BucketTree";
+import type { RowEntry } from "./rowTableModel";
 
 // プロジェクトを切り替えても、中身の変わらないページは描き直さない
 export const WorkspacePage = memo(function WorkspacePage({
@@ -70,20 +68,28 @@ export const WorkspacePage = memo(function WorkspacePage({
   // まとまりの見出しの色（「まとまりを色付きで表示」のとき。タブの列のまとまりと同じ色）と、見出しの右クリックでの切り替え
   const colors = useSidebarBucketColors(grouping, project.id);
   const sections = useGroupSections({ project, groups, menuExtra: colors.menuItem });
-  const list = useWorkspaceRows({ projectId: project.id, chats, counted, groupIds: groups.map((g) => g.id), ungroupedAt: sections.ungroupedAt, searchAll, collapsed });
-  const { query, setQuery, keyword, stateFilter, setStateFilter, filtering } = list.filter;
-  // 子チャット（親ごと。サイドバーの一覧には並べず、親の行の中に開閉で出す。アーカイブ済みはサイドバーの表示の切り替えに従う）
-  const [showArchivedChats] = useSetting(chatListSettings.showArchived);
-  const childChats = useChildChats({ archived: showArchivedChats });
+  // 同じまとまりの中のチャットの行をドラッグで並べ替える（手動の並び。最近順・状態順なら手動に切り替わる。どの行で受けるかは行の表が範囲から決める）
+  const rowReorder = useChatRowReorder(project.id, chats, !collapsed);
+  const common = isCommonProject(project);
+  const list = useWorkspaceRows({
+    projectId: project.id,
+    chats,
+    counted,
+    groupIds: groups.map((g) => g.id),
+    ungroupedAt: sections.ungroupedAt,
+    searchAll,
+    collapsed,
+    common,
+    reorderScope: rowReorder.scope,
+  });
+  const { query, setQuery, keyword, stateFilter, setStateFilter } = list.filter;
   // 一覧を開いた直後（まとめ方・並び順・開閉・アーカイブ済みを出すか・チャットが届いたかが変わったとき）は画面に入る数の行だけを描き、
   // 最初の描画のあとに残りを描く（見えていない裏のページは初めは描かない）
-  const rowBudget = useProgressivePage(`${grouping}/${order}/${collapsed ? 1 : 0}/${showArchivedChats ? 1 : 0}/${chats.length > 0 ? 1 : 0}`, hidden);
+  const rowBudget = useProgressivePage(`${grouping}/${order}/${collapsed ? 1 : 0}/${list.showArchived ? 1 : 0}/${chats.length > 0 ? 1 : 0}`, hidden);
   // 「アーカイブ済み」へ落とすとアーカイブ・見出しの下の一覧へ落とすと戻す・ほかのプロジェクトのチャットを落とすと移す（どれも確かめてから）
   const drops = useWorkspaceDrops(project);
   const chatDragging = useChatDragging();
   const rows = useChatRowRenderer();
-  // 同じまとまりの中のチャットの行をドラッグで並べ替える（手動の並び。最近順・状態順なら手動に切り替わる）
-  const rowReorder = useChatRowReorder(project.id, chats, !collapsed);
 
   // 自分で作ったグループを作り始める入力欄
   const [creating, setCreating] = useState(false);
@@ -94,44 +100,24 @@ export const WorkspacePage = memo(function WorkspacePage({
     setCreating(true);
   };
 
-  // まとまり（グループ別のグループ・No Group、作業場所別の作業場所、タスク別のタスク）の中の行で隠す項目（見出しと同じことを言うため。グループは自分で作ったグループの見出しを出しているときだけ）
-  const headField = list.layout.grouping === "group" && !list.layout.showGroups ? null : headShownField(list.layout.grouping);
-  // 要対応・固定（まとまりの外）の行は、どのグループ・作業場所かがわかるようチップを残す。要対応の行の後ろには下書きを並べない
-  const renderRow = (chat: Chat, bucket?: ChatBucket<PlacedDraft>) => renderChat(chat, bucket, bucket?.kind === "waiting");
-  // inWaiting: 要対応のまとまりの中の行（親の下の子も）。並べ替えない（落とすと見えていないグループの中の並びが変わり、手動の並びに切り替わるため）。
-  // parentPlace: 親の行の中の子の行なら、親の行の置き場（undefined = いちばん外の行）。
-  // headTask: 子の行の上のタスク別の見出しのタスクの番号（子はほかのタスクにつながることがあるので、行ごとに比べる）
-  const renderChat = (chat: Chat, bucket: ChatBucket<PlacedDraft> | undefined, inWaiting: boolean, parentPlace?: string, headTask?: number) => {
-    const nested = parentPlace !== undefined;
-    // 行の置き場: いちばん外の行は要対応か一覧か、子の行は親の行の置き場に親の ID を足した道筋（"waiting/18/19" = 要対応の 18 の下の 19 の下）。
-    // 同じチャットは要対応と一覧・絞り込みで親の外に並べた行と親の下・2 か所に出る親の下にも出るので、名前の変更の入力欄・メニューの印・
-    // 並べ替えの線と子にする枠は、置き場とチャットで引いて押した行・重ねた行にだけ出す（同じ置き場に同じチャットは 1 つしかない）
-    const place = parentPlace ?? (inWaiting ? "waiting" : "list");
-    const outside = inWaiting || bucket?.key === pinnedKey(project.id);
-    // タスク別では、まとまりの外でない行は自分のタスクの見出し（中の固定・状態の小見出しも）の下にある。子の行は親の見出しの下
-    const head = nested ? headTask : list.layout.grouping === "task" && !outside ? chat.task?.number : undefined;
-    return (
-      <Fragment key={chat.id}>
-        {rows.renderRow(chat, {
-          place,
-          // 子チャットは親の行の中にだけ置く（開閉と数。孫・ひ孫も同じ形で）
-          after: <ChildChatRows parentId={chat.id} parentArchived={chat.archived_at !== null} childrenOf={childChats} renderRow={(child) => renderChat(child, undefined, inWaiting, `${place}/${chat.id}`, head)} />,
-          reorder: inWaiting ? undefined : rowReorder(chat, place),
-          // タスクは見出しと同じタスクのときだけ、名前に番号と状態を重ねない
-          hide: outside ? undefined : headField === "task" ? (head !== undefined && chat.task?.number === head ? "task" : undefined) : (headField ?? undefined),
-          // 状態・要対応で絞ると子チャットも親の外に 1 行で並ぶので、子チャットだと分かるバッジを付ける
-          childMark: stateFilter !== null || list.filter.waitingOnly,
-        })}
-        {/* 手動の並びで、タブの列でこのチャットのすぐ後ろにある下書き（タブの位置に合わせる。useDraftPlacement） */}
-        {!inWaiting && list.draftsAfter.get(chat.id)?.map((d) => <DraftRow key={`${d.panel}:${d.key}`} draft={d} />)}
-      </Fragment>
-    );
-  };
-  // 共通は、チャットがなければ案内（CommonChatsEmpty）の「新しいチャット」だけを出す（一覧の「最初のチャットを始める」と二重にしない）
-  const commonEmpty = isCommonProject(project) && list.counts.chats === 0;
-  const mainEmpty = commonEmpty ? () => null : list.layout.mainEmpty;
+  // 行の表の 1 行（子の行も同じ関数で描く）。行の置き場・隠す項目・行の落とし先の種類・子のバッジ・行の後ろの下書き・子の行は行の表が決める
+  const renderChat = (row: RowEntry): ReactNode => (
+    <Fragment key={row.key}>
+      {rows.renderRow(row, {
+        // 子チャットは親の行の中にだけ置く（開閉と数。孫・ひ孫も同じ形で）
+        after: <ChildChatRows parentId={row.chat.id} rows={row.children} childrenOf={list.childrenOf} renderRow={renderChat} />,
+        reorder: row.drop ? rowReorder.propsFor(row.chat, row.key, row.drop) : undefined,
+      })}
+      {/* 手動の並びで、タブの列でこのチャットのすぐ後ろにある下書き（タブの位置に合わせる。useDraftPlacement） */}
+      {row.draftsAfter.map((d) => (
+        <DraftRow key={`${d.panel}:${d.key}`} draft={d} />
+      ))}
+    </Fragment>
+  );
+  // 共通は、チャットがなければ案内（CommonChatsEmpty）の「新しいチャット」だけを出す（一覧の「最初のチャットを始める」と二重にしない。行の表も案内を出さない）
+  const commonEmpty = common && list.counts.chats === 0;
   const tone = projectTone(project);
-  const heads = workspaceHeads({ projectId: project.id, ...list.layout, mainEmpty, draftCounts: list.counts.drafts, colors, sections, drops, familyCountsOf: (list) => familyCounts(list, families, pending), chatDragging });
+  const heads = workspaceHeads({ projectId: project.id, draftCounts: list.draftCounts, colors, sections, drops, familyCountsOf: (list) => familyCounts(list, families, pending) });
 
   return (
     <section
@@ -181,10 +167,19 @@ export const WorkspacePage = memo(function WorkspacePage({
         )}
         {/* 要対応 → いちばん上の下書き → 固定 → グループと「No Group」→ アーカイブ済み（最初に描く行の上限は、この順に配る） */}
         <RowBudgetScope value={rowBudget}>
-          <BucketTree buckets={list.buckets} heads={heads} renderRow={renderRow} renderDrafts={(drafts) => <DraftRows drafts={drafts} />} place="sidebar" forceOpen={filtering} />
+          <BucketTree
+            buckets={list.table.buckets}
+            heads={heads}
+            renderRow={renderChat}
+            renderDrafts={(drafts) => <DraftRows drafts={drafts} />}
+            startGuide={<StartChatGuide projectId={project.id} />}
+            place="sidebar"
+            forceOpen={list.table.forceOpen}
+            dragging={chatDragging}
+          />
         </RowBudgetScope>
         {/* アーカイブ済みのまとまりがない（まだない・隠している）ときも、チャットをドラッグしている間だけ同じ場所に落とし先を出す */}
-        {!list.buckets.some((b) => b.kind === "archived") && chatDragging && (
+        {!list.table.buckets.some((b) => b.bucket.kind === "archived") && chatDragging && (
           <div className={cx("chat-row ghost archive-drop", drops.archiveDrop.over && (drops.archiveDrop.blocked ? "drop-blocked" : "drop-target"))} {...drops.archiveDrop.props}>
             <Archive size={13} aria-hidden /> アーカイブ済みへ（落とすとアーカイブ）
           </div>

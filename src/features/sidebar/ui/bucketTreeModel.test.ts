@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { TaskState } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import { EMPTY_STATE_COUNTS } from "@shared/chat/stateCounts";
 import { makeChat } from "@shared/chat/testing";
 import { allocateRows } from "@/foundation/ui/lib/progressive";
 import type { ChatBucket } from "@/features/chatList/ui";
-import { bucketOpen, splitPinned } from "./bucketTreeModel";
+import { splitPinned } from "./bucketTreeModel";
 
 type Draft = { projectId: number; key: string; pinned: boolean };
 const ZERO = EMPTY_STATE_COUNTS;
@@ -37,24 +36,6 @@ test("状態順でも中の階層の「固定」は重ねず、残りの階層�
   const split = splitPinned(bucket("p1/g1", "group", [pin, rest], { children: [bucket("p1/g1/pinned", "pinned", [pin]), bucket("p1/g1/status:read", "status", [rest])] }));
   assert.deepEqual(split.regularSections?.map((b) => b.key), ["p1/g1/status:read"]);
   assert.equal(split.pinned.children, undefined);
-});
-
-test("最初に描く行の上限を上から並ぶ順に配り、閉じているまとまり（アーカイブ済みは初めは閉じる）には配らない", () => {
-  const buckets = [bucket("p1/g1", "group", [makeChat(1), makeChat(2)]), bucket("p1/archived", "archived", [makeChat(3, { archived_at: "x" })]), bucket("p1/g2", "group", [makeChat(4), makeChat(5)])];
-  const fresh = (_key: string, defaultOpen: boolean) => defaultOpen;
-  const open = buckets.map((b) => bucketOpen(b, false, fresh));
-  assert.deepEqual(open, [true, false, true]);
-  assert.deepEqual(allocateRows(buckets.map((b, i) => (open[i] ? b.chats.length : 0)), 3), [2, 0, 1]);
-  // まとめない all と絞り込み中は、いつも開く
-  assert.equal(bucketOpen(bucket("all", "all", []), false, () => false), true);
-  assert.equal(bucketOpen(buckets[1], true, fresh), true);
-});
-
-test("覚えた開閉がなければ、chatList の既定（opensByDefault）で開閉を決める（完了のタスクのまとまりは閉じる）", () => {
-  const task = (state: TaskState) => ({ number: 1, name: "a", state, state_changed_at: "2026-12-01T00:00:00Z" });
-  const fresh = (_key: string, defaultOpen: boolean) => defaultOpen;
-  assert.equal(bucketOpen(bucket("p1/t:1", "task", [], { task: task("done") }), false, fresh), false);
-  assert.equal(bucketOpen(bucket("p1/t:2", "task", [], { task: task("implementing") }), false, fresh), true);
 });
 
 test("固定と通常に分けても、まとまりの上限は 1 つ", () => {

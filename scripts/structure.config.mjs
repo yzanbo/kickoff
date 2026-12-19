@@ -106,6 +106,9 @@ const coreTests = (f) => [`src/features/${f}/core/**/*.test.{ts,tsx}`, `src/feat
 const RENDERER = ["src/foundation/ui/**", "src/features/*/ui/**", "src/app/renderer/**"];
 /** 拡張点への登録（機能の ui/contributes.ts と、殻がまとめて出すもの） */
 const CONTRIBUTES = ["src/features/*/ui/contributes.ts", "src/app/renderer/**/contributes.ts"];
+// 純粋に保つ画面のモデル（行の表・並び・落とす判断。部品・hook は設定と店の値を渡して結果を描くだけにし、部品を描かずに表のテストで回す）。落とし先の表と土台の開閉の決まりも
+const PURE_UI_MODELS = [...["sidebar", "chatList", "board", "groups"].map((f) => `src/features/${f}/ui/**/*Model.ts`), "src/features/sidebar/ui/sidebarDrops.ts", "src/features/board/ui/boardDrops.ts", "src/foundation/ui/hooks/foldRule.ts"];
+const PURE_UI_MODEL_RULE = "画面のモデル（sidebar・chatList・board・groups の *Model.ts・落とし先の表・土台の foldRule.ts）は純粋に保つ: パッケージ・部品（.tsx）・hook のファイル（名前が use で始まる）・店（foundation/ui/store）・保存（foundation/ui/storage）を直に読まず（型だけはよい）、document.・window. を書かない（コメントにも）。ほかの機能の入口からは純粋な関数と型だけを読み、設定と店の値は引数で受ける（検査はモデルが直に読むファイルとその先のパッケージまでしか見ず、入口の先の hook・店を呼んでも通るので、呼ばない）";
 
 /** AI の実装のフォルダ（ai の core/providers の下。shared は共有の小物） */
 const AI_PROVIDER_IMPLS = ["claude", "codex", "copilot", "acp", "cursor", "gemini"];
@@ -169,6 +172,8 @@ export default {
     // 拡張点への登録は組み立ての表だけが読み、登録の表は部品を静的に読まない（起動の片付けのあと・最初の描画の前に読むので軽く保つ）
     { name: "ui-contributes-reader", from: ["renderer"], except: ["src/app/renderer/registry.ts"], tests: "exclude", deny: CONTRIBUTES, message: "contributes.ts を読むのは app/renderer/registry.ts だけ（入れた項目は 点.items() で読む）" },
     { name: "ui-contributes-static", from: CONTRIBUTES, typeOnlyAllowed: true, dynamicAllowed: true, deny: ["**/*.tsx"], allowModules: [], message: "contributes.ts が静的に読むのは型・純粋な関数・拡張点・lazyPart だけ（部品は lazyPart(() => import(\"./X\")) で包む）" },
+    // 画面のモデルの純粋さ（hook のファイルは名前で見る。glob は文字の組を書けないので「use で始まる」。画面のフォルダで use で始まるファイルは hook だけ）
+    { name: "ui-model-pure", from: PURE_UI_MODELS, tests: "exclude", typeOnlyAllowed: true, deny: ["**/*.tsx", "**/use*.ts", "src/foundation/ui/store/**", "src/foundation/ui/storage/**"], allowModules: [], pureLocal: true, message: PURE_UI_MODEL_RULE },
     // 組み立て（ここだけが全部の機能を知る）とスマホ
     { name: "app-shared", from: ["src/app/shared/**"], allow: ["src/shared/**", "src/app/shared/**"], message: "app/shared は純粋な束ねだけ" },
     // 機能の testing/（ワーカーの中身を同じプロセスで動かす偽物など）は、テストだけが読む（コアの起動でドライバを読み込まない）
@@ -220,6 +225,8 @@ export default {
       forbid: [{ new: "Set", typeArgs: "() => void" }],
       message: "知らせの受け手の Set を手で持たない（@/foundation/ui/store の createCell・createSignal・createRegistry か、店 createStore を使う）",
     },
+    // 画面のモデルは DOM を読まない（member は名前ごとにしか当たらないので、文字で見る）
+    { name: "ui-model-no-dom", files: PURE_UI_MODELS, forbid: [{ text: "document." }, { text: "window." }], message: PURE_UI_MODEL_RULE },
     // 保存の宣言のファイルは群 storage だけを出す（起動の片付けが import.meta.glob で storage を集める）
     {
       name: "ui-storage-exports",

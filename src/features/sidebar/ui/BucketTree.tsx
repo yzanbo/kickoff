@@ -1,101 +1,108 @@
 import type { HTMLAttributes, ReactNode } from "react";
-import type { Chat } from "@shared/chat/types";
 import { useFolds } from "@/foundation/ui/hooks/useFold";
 import { RowBudgetScope, useRowBudgets } from "@/foundation/ui/hooks/useProgressiveRows";
 import { Collapse } from "@/foundation/ui/kit/Collapse";
 import { FoldHead, type FoldHeadProps } from "@/foundation/ui/kit/FoldHead";
+import type { PlacedDraft } from "@/features/chatPanel/ui";
 import type { BucketKind, ChatBucket } from "@/features/chatList/ui";
 import { ChatRowList } from "./ChatRowList";
-import { bucketOpen, splitPinned, type TreeDraft } from "./bucketTreeModel";
+import { AFTER_PINNED } from "./foldLooks";
+import type { BucketView } from "./bucketViewModel";
+import type { RowBucket, RowEntry } from "./rowTableModel";
 
-/** まとまり 1 つの描き方（見出しの表 HeadTable が、まとまりの種類ごとに返す） */
-export interface HeadSpec {
-  /** 見出し（開閉は BucketTree が渡す。null = 見出しを出さない） */
-  head: Omit<FoldHeadProps, "open" | "onToggle"> | null;
+type Bucket = ChatBucket<PlacedDraft>;
+
+/**
+ * まとまり 1 つの見た目（見出しの表 HeadTable が、まとまりの種類ごとに返す）。見出しを出すか・開閉・固定を分けるか・空のときの案内は
+ * 行の表の view が決め、ここでは見た目だけを返す
+ */
+export interface HeadLook {
+  /** 見出し（view.head が fold のときだけ描く。開閉は BucketTree が渡す） */
+  head?: Omit<FoldHeadProps, "open" | "onToggle">;
   /** 見出しと中身を包む div のクラス（既定は見出しの look.wrap。null = 包まない） */
   wrap?: string | null;
   /** 包む div に付けるもの（落とし先・並べ替え） */
   wrapProps?: HTMLAttributes<HTMLDivElement>;
   /** いちばん外を包む（hook を使う落とし先の部品で包むとき） */
   frame?: (section: ReactNode) => ReactNode;
-  /** 開閉の記憶によらず開くか閉じるか（見出しを出さないまとまり） */
-  open?: boolean;
   /** 中身を字下げするか（既定 true） */
   indent?: boolean;
-  /** 開閉で包まず、中身をそのまま並べる（固定の小見出し） */
-  bare?: boolean;
-  /** 中身の代わりに描くもの（空のときの案内。null = 何も描かない） */
-  content?: ReactNode;
-  /** 固定したチャット・下書きを「固定」の小見出し（種類 pinned の見出し）の下に分け、残りをこのクラスの要素に入れる */
-  pinnedApart?: string;
   /** 中の階層の並びを包むクラス */
   childrenClass?: string;
   /** 行の一覧のクラス */
   rowsClass?: string;
 }
 
-export interface HeadContext<D extends TreeDraft = TreeDraft> {
+export interface HeadContext {
   open: boolean;
   toggle(): void;
+  view: BucketView;
   /** 中の階層・アーカイブ済み・固定の小見出しのとき、外のまとまり */
-  parent?: ChatBucket<D>;
+  parent?: Bucket;
 }
 
-/** まとまりの種類ごとの描き方（null を返せば描かない。表にない種類は見出しなしで中身だけ） */
-export type HeadTable<D extends TreeDraft = TreeDraft> = Partial<Record<BucketKind, (bucket: ChatBucket<D>, ctx: HeadContext<D>) => HeadSpec | null>>;
+/** まとまりの種類ごとの見た目（表にない種類は見出しも包みもなく中身だけ） */
+export type HeadTable = Partial<Record<BucketKind, (bucket: Bucket, ctx: HeadContext) => HeadLook>>;
 
-export interface BucketTreeProps<D extends TreeDraft = TreeDraft> {
-  buckets: readonly ChatBucket<D>[];
-  heads: HeadTable<D>;
-  renderRow(chat: Chat, bucket: ChatBucket<D>): ReactNode;
-  /** まとまりの下書きの行（drafts） */
-  renderDrafts?(drafts: readonly D[]): ReactNode;
+export interface BucketTreeProps {
+  buckets: readonly RowBucket[];
+  heads: HeadTable;
+  renderRow(row: RowEntry): ReactNode;
+  /** まとまりのいちばん上の下書きの行 */
+  renderDrafts?(drafts: readonly PlacedDraft[]): ReactNode;
+  /** 案内「最初のチャットを始める」（view.empty が start のとき） */
+  startGuide?: ReactNode;
   /** 開閉を覚える場所（useFolds の place） */
   place: string;
-  /** すべて開いて見せる（絞り込み中） */
+  /** 覚えた開閉によらず開いて見せる（行の表の forceOpen） */
   forceOpen?: boolean;
+  /** チャットをドラッグしているか（view.whileDragging のまとまりは、その間だけ出す） */
+  dragging?: boolean;
   /** 中の階層のとき、外のまとまり（BucketTree が自分で渡す） */
-  parent?: ChatBucket<D>;
+  parent?: RowBucket;
 }
 
-const BARE: HeadSpec = { head: null, wrap: null, bare: true };
+const BARE: HeadLook = { wrap: null };
+const noop = () => {};
 
 /**
- * まとまりの木を描く（サイドバーのプロジェクトのチャット一覧・要対応）。見出しは種類ごとの表 heads で決め、開閉はまとまりのキーで覚える
- * （アーカイブ済みは初めは閉じる。見出しのないまとめないまとまり all は覚えない）。中の階層（children）とまとまりのアーカイブ済み（archived）は同じ形で再帰する。
- * 最初に描く行の上限は、上から並ぶ順に配る（閉じているまとまりは 0）
+ * 行の表のまとまりの木を描く（サイドバーのプロジェクトのチャット一覧・要対応）。見出しの見た目は種類ごとの表 heads、開閉は view.open の決まりで、
+ * まとまりのキーで覚える。中の階層（sections）とまとまりのアーカイブ済み（archived）は同じ形で再帰する。最初に描く行の上限は、上から並ぶ順に配る（閉じているまとまりは 0）
  */
-export function BucketTree<D extends TreeDraft>(props: BucketTreeProps<D>) {
-  const { buckets, heads, place, forceOpen = false, parent } = props;
+export function BucketTree(props: BucketTreeProps) {
+  const { buckets, heads, place, forceOpen = false, dragging = false, parent } = props;
+  // 「すべて閉じる・開く」は、見出しを出していないまとまり（まとめない all を除く）のキーもそろえる（あとで見出しが出たとき、そろえた開閉で出るように）
   const folds = useFolds(
     place,
-    buckets.filter((b) => b.kind !== "all").map((b) => b.key),
+    buckets.filter((b) => b.bucket.kind !== "all").map((b) => b.key),
   );
-  const items = buckets.flatMap((bucket) => {
-    const remembered = bucketOpen(bucket, forceOpen, folds.isOpen);
-    const toggle = () => folds.set(bucket.key, !remembered);
-    const describe = heads[bucket.kind];
-    const spec = describe ? describe(bucket, { open: remembered, toggle, parent }) : BARE;
-    return spec ? [{ bucket, spec, open: spec.open ?? remembered, toggle }] : [];
+  const items = buckets.flatMap((row) => {
+    if (row.view.whileDragging && !dragging) return [];
+    const open = folds.openOf(row.view.open, forceOpen);
+    const toggle = () => folds.set(row.key, !open);
+    const look = heads[row.bucket.kind]?.(row.bucket, { open, toggle, view: row.view, parent: parent?.bucket }) ?? BARE;
+    return [{ row, look, open, toggle }];
   });
-  const budgets = useRowBudgets(items.map((item) => (item.open ? item.bucket.chats.length : 0)));
+  const budgets = useRowBudgets(items.map((item) => (item.open ? item.row.bucket.chats.length : 0)));
   return items.map((item, i) => (
-    <RowBudgetScope key={item.bucket.key} value={budgets[i]}>
+    <RowBudgetScope key={item.row.key} value={budgets[i]}>
       <BucketSection tree={props} {...item} />
     </RowBudgetScope>
   ));
 }
 
-function BucketSection<D extends TreeDraft>({ tree, bucket, spec, open, toggle }: { tree: BucketTreeProps<D>; bucket: ChatBucket<D>; spec: HeadSpec; open: boolean; toggle: () => void }) {
-  const body = <BucketBody tree={tree} bucket={bucket} spec={spec} />;
+function BucketSection({ tree, row, look, open, toggle }: { tree: BucketTreeProps; row: RowBucket; look: HeadLook; open: boolean; toggle: () => void }) {
+  const body = <BucketBody tree={tree} row={row} look={look} />;
+  const guide = row.view.empty?.[open ? "open" : "closed"] ?? null;
   const content =
-    spec.content !== undefined ? spec.content : spec.bare ? body : (
-      <Collapse open={open} indent={spec.indent ?? true}>
+    guide !== null ? (guide === "start" ? (tree.startGuide ?? null) : null) : row.view.head === "bare" ? body : (
+      <Collapse open={open} indent={look.indent ?? true}>
         {body}
       </Collapse>
     );
-  const head = spec.head && <FoldHead {...spec.head} open={open} onToggle={toggle} />;
-  const wrap = spec.wrap === undefined ? spec.head?.look.wrap : spec.wrap;
+  const headProps = row.view.head === "fold" ? look.head : undefined;
+  const head = headProps && <FoldHead {...headProps} open={open} onToggle={toggle} />;
+  const wrap = look.wrap === undefined ? headProps?.look.wrap : look.wrap;
   const section =
     wrap === null || wrap === undefined ? (
       <>
@@ -103,63 +110,63 @@ function BucketSection<D extends TreeDraft>({ tree, bucket, spec, open, toggle }
         {content}
       </>
     ) : (
-      <div className={wrap} {...spec.wrapProps}>
+      <div className={wrap} {...look.wrapProps}>
         {head}
         {content}
       </div>
     );
-  return spec.frame ? spec.frame(section) : section;
+  return look.frame ? look.frame(section) : section;
 }
 
-/** 中身: 下書き → 行（中の階層があれば、その木）→ まとまりのアーカイブ済み。pinnedApart なら固定したものを小見出しの下に分ける */
-function BucketBody<D extends TreeDraft>({ tree, bucket, spec }: { tree: BucketTreeProps<D>; bucket: ChatBucket<D>; spec: HeadSpec }) {
-  const archived = bucket.archived && <BucketTree {...tree} buckets={[bucket.archived]} parent={bucket} />;
-  if (spec.pinnedApart !== undefined)
+/** 中身: 下書き → 行（中の階層があれば、その木）→ まとまりのアーカイブ済み。固定を分けるまとまりは、固定したものを小見出しの下に分ける */
+function BucketBody({ tree, row, look }: { tree: BucketTreeProps; row: RowBucket; look: HeadLook }) {
+  const archived = row.archived && <BucketTree {...tree} buckets={[row.archived]} parent={row} />;
+  if (row.view.splitPinned)
     return (
       <>
-        <PinnedApart tree={tree} bucket={bucket} spec={spec} afterClass={spec.pinnedApart} />
+        <PinnedApart tree={tree} row={row} look={look} />
         {archived}
       </>
     );
   return (
     <>
-      {tree.renderDrafts?.(bucket.drafts)}
-      <Rows tree={tree} bucket={bucket} spec={spec} chats={bucket.chats} sections={bucket.children} />
+      {tree.renderDrafts?.(row.drafts)}
+      <Rows tree={tree} row={row} look={look} />
       {archived}
     </>
   );
 }
 
 /** 行の一覧か、中の階層の木（行のないときは何も描かない） */
-function Rows<D extends TreeDraft>({ tree, bucket, spec, chats, sections }: { tree: BucketTreeProps<D>; bucket: ChatBucket<D>; spec: HeadSpec; chats: readonly Chat[]; sections?: readonly ChatBucket<D>[] }) {
-  if (sections) {
-    const nested = <BucketTree {...tree} buckets={sections} parent={bucket} />;
-    return spec.childrenClass ? <div className={spec.childrenClass}>{nested}</div> : nested;
+function Rows({ tree, row, look }: { tree: BucketTreeProps; row: RowBucket; look: HeadLook }) {
+  if (row.sections) {
+    const nested = <BucketTree {...tree} buckets={row.sections} parent={row} />;
+    return look.childrenClass ? <div className={look.childrenClass}>{nested}</div> : nested;
   }
-  if (chats.length === 0) return null;
-  return <ChatRowList chats={chats} renderRow={(chat) => tree.renderRow(chat, bucket)} className={spec.rowsClass} />;
+  if (row.rows.length === 0) return null;
+  return <ChatRowList rows={row.rows} renderRow={tree.renderRow} className={look.rowsClass} />;
 }
 
 /**
  * 固定したチャットと下書きを「固定」の小見出し（heads.pinned に外のまとまりを添えて引く）の下にまとめ、残りをその後ろに並べる
  * （状態順でも、中の階層の「固定」は重ねない）。最初に描く行の上限は、分けても元のまとまりで 1 つ
  */
-function PinnedApart<D extends TreeDraft>({ tree, bucket, spec, afterClass }: { tree: BucketTreeProps<D>; bucket: ChatBucket<D>; spec: HeadSpec; afterClass: string }) {
-  const { pinned, regularChats, regularDrafts, regularSections, hasPinned, hasRegular } = splitPinned(bucket);
-  const [pinnedBudget, regularBudget] = useRowBudgets([pinned.chats.length, regularChats.length]);
-  const pinnedSpec = hasPinned ? (tree.heads.pinned?.(pinned, { open: true, toggle: () => {}, parent: bucket }) ?? BARE) : null;
+function PinnedApart({ tree, row, look }: { tree: BucketTreeProps; row: RowBucket; look: HeadLook }) {
+  const { pinned } = row;
+  const [pinnedBudget, regularBudget] = useRowBudgets([pinned?.bucket.chats.length ?? 0, row.count]);
+  const pinnedLook = pinned && (tree.heads.pinned?.(pinned.bucket, { open: true, toggle: noop, view: pinned.view, parent: row.bucket }) ?? BARE);
   return (
     <>
-      {pinnedSpec && (
+      {pinned && pinnedLook && (
         <RowBudgetScope value={pinnedBudget}>
-          <BucketSection tree={tree} bucket={pinned} spec={pinnedSpec} open toggle={() => {}} />
+          <BucketSection tree={tree} row={pinned} look={pinnedLook} open toggle={noop} />
         </RowBudgetScope>
       )}
-      {hasRegular && (
-        <div className={hasPinned ? afterClass : undefined}>
-          {tree.renderDrafts?.(regularDrafts)}
+      {(row.count > 0 || row.drafts.length > 0) && (
+        <div className={pinned ? AFTER_PINNED : undefined}>
+          {tree.renderDrafts?.(row.drafts)}
           <RowBudgetScope value={regularBudget}>
-            <Rows tree={tree} bucket={bucket} spec={spec} chats={regularChats} sections={regularSections} />
+            <Rows tree={tree} row={row} look={look} />
           </RowBudgetScope>
         </div>
       )}
