@@ -1,5 +1,5 @@
 import { Inbox } from "lucide-react";
-import { useMemo } from "react";
+import { useLayoutEffect, useMemo } from "react";
 import type { Chat } from "@shared/chat/types";
 import { FOLD_ROW, FoldSection } from "@/foundation/ui/kit/FoldHead";
 import { useFold } from "@/foundation/ui/hooks/useFold";
@@ -11,6 +11,7 @@ import { useChatRowRenderer } from "./useChatRowRenderer";
 import { useVisibleProjects } from "@/features/projects/ui";
 import { BucketTree } from "./BucketTree";
 import { INBOX_TOP_FOLD, inboxRowTable } from "./inboxRowsModel";
+import { rowTables } from "./sidebarStores";
 
 /**
  * 要対応のチャットのまとまり。並べ方（order）は、状態順 = プロジェクトをまたいで回答待ち → 未読 → 失敗の見出しに分ける（見出しの中は待っている時間の長い順。
@@ -36,6 +37,8 @@ export function WaitingInbox({ variant, order }: { variant: "top" | "list"; orde
     return inboxRowTable(buckets, variant, order === "status" ? (chat) => projectOf.get(chat.project_id) ?? null : null);
   }, [buckets, variant, order, visible]);
   const rows = useChatRowRenderer();
+  // 行の表を、キーの操作が読む登録先に置く（描いた直後。一覧の上の要対応は 1 つだけ）
+  useLayoutEffect(() => rowTables.set("inbox", { table, fold: table.fold }), [table]);
   // 「要対応 n 件」の見出しの開閉。見出しを出さないとき（一覧の代わりに出す）も読む（「すべて閉じる・開く」は、いつも waiting:top もそろえる）
   const topFold = useFold("sidebar", INBOX_TOP_FOLD.key, { defaultOpen: INBOX_TOP_FOLD.defaultOpen });
 
@@ -54,7 +57,6 @@ export function WaitingInbox({ variant, order }: { variant: "top" | "list"; orde
       ) : (
         body
       )}
-      {rows.menuElement}
     </div>
   );
 }

@@ -43,6 +43,12 @@ const subscribeFolds = (listener: () => void) => subscribeFamily(uiStorage.setti
 const read = (place: string, key: string) => readSetting(uiStorage.settings.fold(foldId(place, key)));
 
 /**
+ * 覚えた開閉を読む（覚えていなければ null）。キーを押したときに並びを作る関数へ、読み手として渡す（購読しない。
+ * 描く部品は useFold・useFolds で購読して読み、どちらも開いているかは foldRule.ts の isFoldOpen で決める）
+ */
+export const readFold = (place: string, key: string): boolean | null => read(place, key) ?? null;
+
+/**
  * 同じ場所のいくつものまとまりの開閉（一覧の中で 1 つずつ hook を呼べないとき）。keys はこの部品で読むまとまりのキーで、
  * そのどれかが変わったときだけ描き直す（ほかの場所の開閉では描き直さない）。その場所の「すべて閉じる / 開く」では keys をそろえる
  * （描いていないまとまりのキーも渡してよい）。set は参照が変わらない（memo した部品に渡せる）

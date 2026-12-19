@@ -17,7 +17,7 @@
 | LST-010 | チャットの行で開き状態と経過時間を見る | sidebar | M |
 | LST-011 | アーカイブ済みを出す・ドラッグでアーカイブ | sidebar | M |
 | LST-084 | 上部 3 行の表示（右クリック・設定）。全行を隠すと区切り線も消え、検索は ⌘K でも開く | sidebar | T:allViewRowsModel,router,M |
-| LST-012 | 要対応のチャットを上にまとめて出す | sidebar | M |
+| LST-012 | 要対応のチャットを上にまとめて出す | sidebar | T:navLayoutModel,M |
 | LST-013 | ビューのタブで見え方を切り替える | sidebar | M |
 | LST-014 | 見え方を調整してビューに保存する | sidebar | M |
 
@@ -36,7 +36,7 @@
 | LST-024 | チャットを別のプロジェクトへ移す | chat | M |
 | LST-025 | アーカイブ・戻す・削除（確かめる・省ける） | chat | M |
 | LST-026 | 右・下に分けて開く | chatList | M |
-| LST-027 | いくつも選んでまとめて操作する | chatList | E:sidebar-range |
+| LST-027 | いくつも選んでまとめて操作する | chatList | T:rowOrderModel,E:sidebar-range,sidebar-row-order |
 
 ## 状態と未読・下書き
 | ID | 機能 | 持ち主 | 確かめ方 |

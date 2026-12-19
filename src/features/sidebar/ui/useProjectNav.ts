@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
+import { hasUserProjects, isCommonProject } from "@shared/projects/kinds";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { foldAll, useFolds } from "@/foundation/ui/hooks/useFold";
 import { useCommandHandler } from "@/foundation/ui/commands";
@@ -20,6 +21,9 @@ import { useAllDrafts, useDraftPlacesArrived } from "@/features/chatPanel/ui";
 import { foldTargets, samePinGroup } from "./projectListModel";
 import { showProjectScreen, useProjectScreenReceiver } from "./projectScreen";
 import { pickCurrent } from "./currentProjectModel";
+import { filtersByWaiting, navLayout } from "./navLayoutModel";
+import { NO_FRAME, sidebarFrame } from "./sidebarFrameModel";
+import { frameCell } from "./sidebarStores";
 
 /**
  * サイドバーのプロジェクトの並びの状態と操作（並べ方・並び順・しまったものを出すか・要対応だけ・検索・
@@ -42,7 +46,8 @@ export function useProjectNav(chats: Record<number, Chat[]>) {
   // オンのときの出し方 × 並べ方。プロジェクトとチャットを絞るのは「要対応だけ × プロジェクト別」のときだけ
   const [waitingScope] = useSetting(storage.settings.waitingScope);
   const [waitingOrder] = useSetting(storage.settings.waitingOrder);
-  const filterByWaiting = waitingOnly && waitingScope === "only" && waitingOrder === "project";
+  const view = { layout, waitingOn: waitingOnly, waitingScope, waitingOrder };
+  const filterByWaiting = filtersByWaiting(view);
   const [compact] = useSetting(chatListSettings.compact);
   const [compactProjects] = useSetting(chatListSettings.projectCompact);
   const drafts = useAllDrafts();
@@ -103,6 +108,22 @@ export function useProjectNav(chats: Record<number, Chat[]>) {
   const { index, save } = pickCurrent(ordered, currentId, firstTargetOf(ordered), sourcesReady);
   const current = ordered.at(index);
 
+  // 出し分け（ProjectNav・ProjectList が描き分ける形）と、サイドバーの枠（キーの操作が行の表と一緒に読む。描いた直後に置く）
+  const shape = navLayout(view, {
+    userProjects: hasUserProjects(projects),
+    tagActive: tagFilter.active,
+    visibleUser: hasUserProjects(visible),
+    orderedUser: hasUserProjects(ordered),
+    shownCount: ordered.length,
+    archivedCount: archived.length,
+    searchKeyword: allSearch.keyword,
+  });
+  const frame = sidebarFrame(shape, layout, { shown: ordered.map((p) => p.id), common: visible.find(isCommonProject)?.id ?? null, table: current?.id ?? null });
+  useLayoutEffect(() => {
+    frameCell.set(frame);
+    return () => frameCell.set(NO_FRAME);
+  }, [frame]);
+
   // 開いた画面のプロジェクトにサイドバーも合わせる
   const routeProject = routeProjectId(route);
   useEffect(() => {
@@ -162,6 +183,8 @@ export function useProjectNav(chats: Record<number, Chat[]>) {
     projects,
     pending,
     layout,
+    /** 描き分ける形（navLayoutModel） */
+    shape,
     /** すべて閉じる / 開く（一覧の上の見出しの行） */
     fold: { allCollapsed, set: setAllCollapsed },
     /** 要対応の数（⚙ のポップオーバーの「要対応」の行） */
@@ -178,10 +201,6 @@ export function useProjectNav(chats: Record<number, Chat[]>) {
     swipe,
     waitingOnly,
     setWaitingOnly,
-    /** 要対応がオンのときの出し方・並べ方と、プロジェクト・チャットを要対応で絞っているか（要対応だけ × プロジェクト別のとき） */
-    waitingScope,
-    waitingOrder,
-    filterByWaiting,
     tagFilter,
     showArchived,
     setShowArchived,
