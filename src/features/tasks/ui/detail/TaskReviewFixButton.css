@@ -1,6 +1,8 @@
 /* 直すボタンのポップオーバーの、直す指摘の一覧（features/tasks/detail/TaskReviewFixButton）: 1 行に題とどの回で出たか。多いときは一覧の中だけをスクロールする */
 @layer feature {
+  /* 縮めない: 中身の欄（.task-start-body）は縦の flex で、中身が高いと子を縮める。overflow のある子は 0 まで縮められるので、付けないと知らせや長い頼む文のある時に一覧が消える */
   .task-fix-list {
+    flex: none;
     display: flex;
     flex-direction: column;
     gap: 2px;
