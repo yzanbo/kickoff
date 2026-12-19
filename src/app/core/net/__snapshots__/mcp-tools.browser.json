@@ -1349,7 +1349,7 @@
               "maximum": 9007199254740991
             },
             "finding_status": {
-              "description": "update_finding: 状態（fixed = 修正済み・open = 未対応へ戻す（再レビューの再指摘はチップを付け直す。見送りから戻すときは、いつも人の判断が要るで、前に直さないと決めたことに触れた question と options が要る）・wont_fix = 見送り（人に頼まれたときだけ。note に理由））",
+              "description": "update_finding: 状態（fixed = 修正済み（見送りの指摘からは人だけ。直すなら、finding_status: open で「人の判断が要る」にして未対応に戻し、人の答えを受けてから直す）・open = 未対応へ戻す（再レビューの再指摘はチップを付け直す。見送りから戻すときは、いつも人の判断が要るで、前に直さないと決めたことに触れた question と options が要る）・wont_fix = 見送り（人に頼まれたときだけ。note に理由））",
               "type": "string",
               "enum": [
                 "open",

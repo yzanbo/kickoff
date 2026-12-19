@@ -1,7 +1,7 @@
-// レビュー指摘の決まりのうち、コアで当てるもの（純粋な関数）: AI が書くチップと問いの確かめ・未対応へ戻すときの ☑ と答えとチップ・
-// 答えの読み替え。画面と AI の文でも使う決まり（直す範囲・答えの見せ方）は @shared/tasks/findings
+// レビュー指摘の決まりのうち、コアで当てるもの（純粋な関数）: AI が書くチップと問いの確かめ・AI が変えられる状態の組・未対応へ戻すときの ☑ と
+// 答えとチップ・答えの読み替え。画面と AI の文でも使う決まり（直す範囲・答えの見せ方）は @shared/tasks/findings
 import { answerTextOf } from "@shared/tasks/findings";
-import type { FindingAnswer, FindingAnswerBody, FindingAnswerVia, FindingStatus, TaskReviewFinding } from "@shared/tasks/reviews";
+import { FINDING_STATUS_LABELS, FINDING_STATUSES, type FindingAnswer, type FindingAnswerBody, type FindingAnswerVia, type FindingStatus, type TaskReviewFinding } from "@shared/tasks/reviews";
 import type { Actor } from "@shared/tasks/types";
 import { Invalid } from "@/foundation/core/errors";
 import type { FindingChip } from "./db/findings";
@@ -29,6 +29,44 @@ export function chipOfInput(input: ChipInput): FindingChip {
   if (options.filter((o) => o.recommended).length > 1) throw new Invalid("おすすめ（recommended）は選択肢の 1 つだけに付けてください");
   if (needsHuman && (question === null || options.length === 0)) throw new Invalid("「人の判断が要る」指摘には、問い（question）と選択肢（options）を書いてください");
   return { needsHuman, question, options: options.length > 0 ? options : null, skipReason: input.skip_reason?.trim() || null };
+}
+
+/**
+ * AI が指摘の状態を変えられるか（もと → 先の全部の組。人はどれも変えられる）:
+ * - ok = 変えられる（未対応へ戻すときの ☑・答え・チップは reopenEffectOf。見送りからは「人の判断が要る」になる）
+ * - asked = 人に頼まれたときだけ（頼まれたかはコードで見分けられないので、ツールの説明と案内で守る）
+ * - same = 同じ状態（状態は変えない。未対応だけは、レビュー中の再指摘として記録し直す）
+ * - { human } = 人だけ（AI は断り、human の道を案内する）
+ * 人が決めたこと（見送り）を AI が上書きする道を、ここ 1 か所で閉じる（守りを道ごとに書くと、道を足したときに守り忘れるため）
+ */
+export type AiFindingMove = "ok" | "asked" | "same" | { human: string };
+
+export const AI_FINDING_MOVES: Record<FindingStatus, Record<FindingStatus, AiFindingMove>> = {
+  open: { open: "same", fixed: "ok", wont_fix: "asked" },
+  fixed: { open: "ok", fixed: "same", wont_fix: "asked" },
+  // 見送りは人が直さないと決めたもの。AI が直すなら、未対応へ戻して人の答えを受けてから
+  wont_fix: { open: "ok", fixed: { human: "直すなら、finding_status: open で「人の判断が要る」にして未対応に戻し、人の答えを受けてから直す" }, wont_fix: "same" },
+};
+
+/** AI がこの変え方をできるか確かめる（人だけの変え方なら、AI が代わりに取れる道を添えて Invalid） */
+export function checkAiFindingMove(from: FindingStatus, to: FindingStatus): void {
+  const move = AI_FINDING_MOVES[from][to];
+  if (typeof move === "object") throw new Invalid(`「${FINDING_STATUS_LABELS[from]}」の指摘を「${FINDING_STATUS_LABELS[to]}」にできるのは人だけです（${move.human}）`);
+}
+
+/**
+ * ツールの説明に添える、その状態へ AI が変えるときの限り（表から作る。頼まれたときだけのもとと、人だけのもと）。限りがなければ空
+ */
+export function aiFindingMoveNotes(to: FindingStatus): string[] {
+  const froms = FINDING_STATUSES.filter((from) => AI_FINDING_MOVES[from][to] !== "same");
+  const asked = froms.filter((from) => AI_FINDING_MOVES[from][to] === "asked");
+  const labels = (list: readonly FindingStatus[]) => list.map((from) => FINDING_STATUS_LABELS[from]).join("・");
+  const notes = asked.length === 0 ? [] : [asked.length === froms.length ? "人に頼まれたときだけ" : `${labels(asked)}からは人に頼まれたときだけ`];
+  for (const from of froms) {
+    const move = AI_FINDING_MOVES[from][to];
+    if (typeof move === "object") notes.push(`${FINDING_STATUS_LABELS[from]}の指摘からは人だけ。${move.human}`);
+  }
+  return notes;
 }
 
 /** 未対応へ戻す道（user = 人の［未対応に戻す…］・from_wont_fix = AI が見送りから戻す・re_report = AI のレビュー中の再指摘・correction = AI の訂正） */

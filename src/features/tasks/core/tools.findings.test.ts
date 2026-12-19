@@ -101,6 +101,9 @@ test("未対応へ戻す: 修正中の訂正は ☑ を付け直して答えを�
   const corrected = await get(n, f.id);
   assert.deepEqual([corrected.status, corrected.selected_for_fix, corrected.needs_human, corrected.answer?.option], ["open", true, true, 1]);
 
+  // 見送りは人が直さないと決めたものなので、AI は修正済みにできない（未対応へ戻す道を案内する）
+  await assert.rejects(tool({ kind: "update_finding", number: n, finding_id: g.id, finding_status: "fixed", note: "直した" }), /人だけです（直すなら、finding_status: open/);
+  assert.equal((await get(n, g.id)).status, "wont_fix");
   // 見送りから: 前に直さないと決めたことに触れた問いが要り、☑ なしの「人の判断が要る」になる
   await assert.rejects(tool({ kind: "update_finding", number: n, finding_id: g.id, finding_status: "open" }), /前に直さないと決めたこと/);
   await tool({ kind: "update_finding", number: n, finding_id: g.id, finding_status: "open", question: "見送ったが、やはり直しますか", options: [{ text: "直す" }] });

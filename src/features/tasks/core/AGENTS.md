@@ -10,7 +10,7 @@ AI がタスクとタスク候補を扱うツール（kickoff_chat の 8 つ）�
 - `githubStates.ts`: GitHub 紐づけの状態（github の `lookupItems` に聞く。組み立てが両方を作ったときだけ `provideGitHub` でつなぐ）
 - `stepLists.ts`・`stepListModel.ts`・`stepEdits.ts`・`db/steps.ts`: ステップのリストと完了条件
 - `reviewEdits.ts`・`reviewRoundModel.ts`・`reviewSnapshot.ts`・`viewpointEdits.ts`・`aiTaskReviews.ts`: レビューの回と観点
-- `findingEdits.ts`・`findingModel.ts`・`fixTargets.ts`・`db/fixRecords.ts`: 指摘のチップ・答え・☑ と修正の記録
+- `findingEdits.ts`・`findingModel.ts`・`fixTargets.ts`・`db/fixRecords.ts`: 指摘のチップ・答え・☑・AI が変えられる状態の組（`AI_FINDING_MOVES`）と修正の記録
 - `cleanup.ts`・`cleanupModel.ts`: 片付けの知らせ（印・戻す先・［片付ける］・×）
 
 ## 決まり

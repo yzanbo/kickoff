@@ -6,7 +6,7 @@ import { FINDING_STATUS_LABELS, reviewTitle, type FindingStatus, type ReviewPart
 import { workWriteHint } from "./aiStateText";
 import { need, type TaskToolDeps } from "./aiTaskBase";
 import type { TaskRow } from "./db/tasks";
-import { answerBodyOfTool, type ChipInput } from "./findingModel";
+import { answerBodyOfTool, checkAiFindingMove, type ChipInput } from "./findingModel";
 
 export interface FindingToolInput extends ChipInput {
   kind: "add_finding" | "update_finding" | "answer_finding" | "select_findings";
@@ -68,6 +68,8 @@ export async function runFindingTool(
       const current = findingOf(need(input.finding_id, "finding_id", input.kind));
       const status = need(input.finding_status, "finding_status", input.kind);
       const note = input.note?.trim() || null;
+      // 確かめを出す前に断る（共通のチャットからほかのプロジェクトへ書くときは、承認のあとで断ることになるため。コアも同じ表で断る）
+      checkAiFindingMove(current.status, status);
       if (status === "fixed" && !note) throw new Error("finding_status: fixed のときは修正内容を note に書いてください");
       // 「そのほか」の答えのある指摘は、その答えを理由にできる（答えが直さない意味のとき）
       if (status === "wont_fix" && !note && current.answer?.kind !== "other") throw new Error("finding_status: wont_fix のときは見送りの理由を note に書いてください（見送りは人に頼まれたときだけ）");

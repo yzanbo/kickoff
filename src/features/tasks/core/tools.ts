@@ -6,7 +6,7 @@ import { defineAiTool, type AiToolGroup } from "@/foundation/core/aiTools/tool";
 import { isCommonChatTurn, projectRefInput, projectRefSchema } from "@/features/chat/core/index";
 import { TASK_PHASE_LABELS, TASK_PHASES, TASK_STATE_LABELS, TASK_STATES, taskPhaseOf } from "@shared/chat/chatTask";
 import { nextMoveLines, nextStateOf } from "@shared/tasks/flow";
-import { FINDING_STATUSES, REVIEW_PARTS, REVIEW_SIDES, reviewCheckingStateOf } from "@shared/tasks/reviews";
+import { FINDING_STATUSES, REVIEW_PARTS, REVIEW_SIDES, reviewCheckingStateOf, type FindingStatus } from "@shared/tasks/reviews";
 import { askMoveTo, startButtonsOf } from "@shared/tasks/startButtons";
 import { isStepWritingState } from "@shared/tasks/steps";
 import { CANDIDATE_EDIT_KINDS, LINK_CHAT_ACTIONS, TASK_EDIT_KINDS, TASK_TOOLS } from "@shared/tasks/tools";
@@ -15,6 +15,7 @@ import type { TaskToolDeps } from "./aiTaskBase";
 import { proposeTask } from "./aiTaskProposals";
 import { createTaskReads } from "./aiTaskReads";
 import { createTaskWrites } from "./aiTaskWrites";
+import { aiFindingMoveNotes } from "./findingModel";
 
 /** 状態の流れ（大グループごとに流れの順で並べる。名前は画面と同じものを使い、状態を変えたときに案内がずれないようにする） */
 const STATE_FLOW = TASK_PHASES.map((phase) => TASK_STATES.filter((s) => taskPhaseOf(s) === phase).map((s) => TASK_STATE_LABELS[s]).join(" → ")).join("、");
@@ -53,6 +54,18 @@ const COMMON_TASK_INSTRUCTIONS = [
 ];
 
 /** タスクの番号（AI が読む説明つき） */
+/** update_finding の finding_status の説明（AI が変えるときの限り（頼まれたときだけ・人だけ）は findingModel の表から添え、ほかは状態ごとに書く） */
+const FINDING_STATUS_DOCS: Record<FindingStatus, { name: string; notes: readonly string[] }> = {
+  fixed: { name: "修正済み", notes: [] },
+  open: { name: "未対応へ戻す", notes: ["再レビューの再指摘はチップを付け直す", "見送りから戻すときは、いつも人の判断が要るで、前に直さないと決めたことに触れた question と options が要る"] },
+  wont_fix: { name: "見送り", notes: ["note に理由"] },
+};
+const FINDING_STATUS_DOC_ORDER: readonly FindingStatus[] = ["fixed", "open", "wont_fix"];
+const findingStatusDoc = (status: FindingStatus): string => {
+  const notes = [...aiFindingMoveNotes(status), ...FINDING_STATUS_DOCS[status].notes];
+  return `${status} = ${FINDING_STATUS_DOCS[status].name}${notes.length > 0 ? `（${notes.join("。")}）` : ""}`;
+};
+
 const taskNumber = () => z.number().int().positive().describe("タスクの番号（「0063」なら 63）");
 
 /** タスクの AI のツールの組（どのチャットにも出す。共通のチャットは project でほかのプロジェクトのタスクも扱う） */
@@ -171,9 +184,7 @@ export function taskToolGroup(d: TaskToolDeps): AiToolGroup {
           finding_status: z
             .enum(FINDING_STATUSES)
             .optional()
-            .describe(
-              "update_finding: 状態（fixed = 修正済み・open = 未対応へ戻す（再レビューの再指摘はチップを付け直す。見送りから戻すときは、いつも人の判断が要るで、前に直さないと決めたことに触れた question と options が要る）・wont_fix = 見送り（人に頼まれたときだけ。note に理由））",
-            ),
+            .describe(`update_finding: 状態（${FINDING_STATUS_DOC_ORDER.map(findingStatusDoc).join("・")}）`),
           note: z
             .string()
             .max(TASK_TEXT_MAX)

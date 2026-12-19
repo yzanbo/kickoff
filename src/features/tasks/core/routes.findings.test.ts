@@ -86,6 +86,8 @@ test("画面で答える: 選択肢・「そのほか」は ☑ を付け、「�
   assert.equal((await edit(n, d.id, { answer: { kind: "skip" } })).status, 400);
   assert.equal(findingOf((await edit(n, d.id, { answer: { kind: "skip" }, note: "要らない" })).body, d.id).resolution, "要らない");
   assert.equal((await edit(n, d.id, { answer: { kind: "skip" }, status: "open" })).status, 400);
+  // 見送り → 修正済みは人だけができる（AI は断る。tools.findings.test.ts）
+  assert.equal(findingOf((await edit(n, d.id, { status: "fixed", note: "自分で直した" })).body, d.id).status, "fixed");
 
   // ［未対応に戻す…］: ☑ を付け、答えを消す。チップはそのまま（人の判断が要るなら、直す前に AI が聞く）。答えは経緯に残る
   const reopened = findingOf((await edit(n, c.id, { status: "open", note: "やはり直す" })).body, c.id);

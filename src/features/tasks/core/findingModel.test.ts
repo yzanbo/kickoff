@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { Invalid } from "@/foundation/core/errors";
-import { answerBodyOfTool, answerNoteOf, answerOfBody, chipOfInput, FROM_WONT_FIX_NEEDS_QUESTION, reopenEffectOf, reopenKindOf } from "./findingModel";
+import { FINDING_STATUSES } from "@shared/tasks/reviews";
+import { AI_FINDING_MOVES, aiFindingMoveNotes, answerBodyOfTool, answerNoteOf, answerOfBody, checkAiFindingMove, chipOfInput, FROM_WONT_FIX_NEEDS_QUESTION, reopenEffectOf, reopenKindOf } from "./findingModel";
 
 const ASK = { needs_human: true, question: "どちらで直しますか", options: [{ text: "コードを直す", recommended: true }, { text: ".md を直す" }] };
 
@@ -36,6 +37,19 @@ test("未対応へ戻す: 人は ☑ を付けて答えを消しチップはそ�
   assert.throws(() => reopenEffectOf("from_wont_fix", {}), (e: Error) => e.message === FROM_WONT_FIX_NEEDS_QUESTION);
   const fromSkip = reopenEffectOf("from_wont_fix", { question: "前は直さないと決めましたが、3 秒かかります。直しますか？", options: [{ text: "直す" }] });
   assert.deepEqual([fromSkip.selected, fromSkip.clearAnswer, fromSkip.chip?.needsHuman], [false, true, true]);
+});
+
+test("AI が変えられる状態の組: 全部の組を書き、同じ状態は same。見送り → 修正済みは人だけで、AI には未対応へ戻す道を添えて断る。ツールの説明の限りも表から作る", () => {
+  for (const from of FINDING_STATUSES) {
+    for (const to of FINDING_STATUSES) assert.equal(AI_FINDING_MOVES[from][to] === "same", from === to, `${from} → ${to}`);
+  }
+  assert.throws(() => checkAiFindingMove("wont_fix", "fixed"), /^Error: 「見送り」の指摘を「修正済み」にできるのは人だけです（直すなら、finding_status: open で「人の判断が要る」にして未対応に戻し/);
+  assert.throws(() => checkAiFindingMove("wont_fix", "fixed"), Invalid);
+  // 人の判断が要るにして戻す道（reopenEffectOf の from_wont_fix）と、修正済みからの訂正・再指摘は AI もできる
+  for (const [from, to] of [["wont_fix", "open"], ["fixed", "open"], ["open", "fixed"], ["open", "wont_fix"], ["open", "open"]] as const) checkAiFindingMove(from, to);
+  assert.deepEqual(aiFindingMoveNotes("wont_fix"), ["人に頼まれたときだけ"]);
+  assert.deepEqual(aiFindingMoveNotes("fixed"), ["見送りの指摘からは人だけ。直すなら、finding_status: open で「人の判断が要る」にして未対応に戻し、人の答えを受けてから直す"]);
+  assert.deepEqual(aiFindingMoveNotes("open"), []);
 });
 
 test("答え: 選択肢は選択肢の中だけ・「そのほか」は空でない文。AI のツールは 1 から数え、選択肢の数 + 1 が「直さない」。経緯にはチャットでと添える", () => {
