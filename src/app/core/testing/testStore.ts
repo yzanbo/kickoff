@@ -1,6 +1,7 @@
 // テストの店: 全部の機能の表を v1 で作った DB（既定はメモリ）に、chat の店の束と機能の店を開いたもの。テストと決まったデータの道具からだけ使う
 import { createProjectAiDefaultsStore } from "@/features/ai/core/db/projectAiDefaults";
 import type { DatabaseSync } from "node:sqlite";
+import type { Clock } from "@/foundation/core/clock";
 import type { Notify } from "@/foundation/core/db/common";
 import { openDb, readDatabaseId } from "@/foundation/core/db/db";
 import type { Kernel } from "@/foundation/core/kernel";
@@ -17,6 +18,8 @@ import { createGroupStore } from "@/features/groups/core/db/groups";
 import { createProjectStore } from "@/features/projects/core/db/projects";
 import { createChatImageStore } from "@/features/remoteImages/core/db/chatImages";
 import { createSnippetStore, type SnippetStore } from "@/features/snippets/core/db/snippets";
+import { createLinkStore } from "@/features/tasks/core/db/links";
+import { createTaskStore } from "@/features/tasks/core/db/tasks";
 import { createTrashStore } from "@/features/trash/core/db/trash";
 import { createWorktreeStores } from "@/features/worktrees/core/index";
 import { createProviderHandoffStores, createProviderSwitchStore } from "@/features/providerSwitch/core/index";
@@ -72,4 +75,9 @@ export function openTestStores(db: DatabaseSync, onChange: Notify = () => {}, ba
 /** file を省くとメモリの DB。ファイルを渡すと、開き直したときも同じ版で開く */
 export function testStore({ file = MEMORY_DB, onChange }: { file?: string; onChange?: Notify } = {}): TestStores {
   return openTestStores(openDb(file, MIGRATIONS), onChange);
+}
+
+/** タスクの店とチャットのつながりの店（clock は作った時刻・つないだ時刻。決まったデータの道具が、決まった時刻で作れるように受ける） */
+export function openTaskStores(db: DatabaseSync, clock: Pick<Clock, "iso">) {
+  return { tasks: createTaskStore(db, clock), taskLinks: createLinkStore(db, clock) };
 }

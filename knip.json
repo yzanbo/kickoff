@@ -14,10 +14,11 @@
     "scripts/hooks/pre*.mjs",
     "scripts/perf/*.mjs",
     "scripts/devtools/*.mjs",
+    "scripts/devtools/seed.ts",
     "scripts/e2e/*.mjs",
     "scripts/e2e/scenarios/*.mjs"
   ],
-  "project": ["src/**/*.{ts,tsx}", "scripts/**/*.{mjs,cjs}"],
+  "project": ["src/**/*.{ts,tsx}", "scripts/**/*.{mjs,cjs}", "scripts/devtools/*.ts"],
   "ignoreExportsUsedInFile": true,
   "ignoreBinaries": ["sips", "iconutil", "plutil", "pgrep", "ditto", "tccutil"]
 }

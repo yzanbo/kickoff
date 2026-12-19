@@ -14,8 +14,8 @@ const STATE_ATTRS = ["aria-selected", "aria-current", "aria-pressed", "aria-expa
  */
 const VOLATILE = [".status-bar-usage", ".usage-service"];
 
-/** 画面の中で動かす: 意味の記録を JSON の文字で返す */
-export const SEMANTIC_JS = `(() => {
+/** 画面の中で動かす: root（CSS の選び方。なければ文書の全体）の中の意味の記録を JSON の文字で返す */
+export const semanticJs = (root = "body") => `(() => {
   const DATA_KEYS = ${JSON.stringify(DATA_KEYS)};
   const STATE_ATTRS = ${JSON.stringify(STATE_ATTRS)};
   const VOLATILE = ${JSON.stringify(VOLATILE.join(","))};
@@ -57,9 +57,12 @@ export const SEMANTIC_JS = `(() => {
       if (visible && tag !== "svg" && !volatile) walk(child, depth + 1);
     }
   };
-  walk(document.body, 0);
+  walk(document.querySelector(${JSON.stringify(root)}) ?? document.body, 0);
   return JSON.stringify({ hash: location.hash, theme: document.documentElement.dataset.theme ?? "", size: [innerWidth, innerHeight], count: items.length, items });
 })()`;
+
+/** 文書の全体の意味の記録の式 */
+export const SEMANTIC_JS = semanticJs();
 
 /** 記録を 1 物 1 行の JSON にする（差分を行で読めるように） */
 export function formatSemantic(record) {
