@@ -19,7 +19,8 @@ export interface DropRules<V, K> {
  * kind の物を落とせる所（いくつもの落とし先を key で見分けて 1 つの hook で持つ）。over は、いま重ねている落とし先の key（落とせないときも）、
  * blockedAt(key) はその落とし先に落とせない理由。propsFor(key) を落とし先の要素に渡す（ほかの種類のドラッグは受けない）。
  * accepts を渡すと受ける物だけで over にし、受けない物は外側の落とし先へも渡さない。ただし passThrough が true の物は、受けずに外側へ渡す。
- * 印（over）は、いまの dragover で受けたときだけ（useOverMark）
+ * 受けるのはこのウィンドウで始めたドラッグだけ（ほかのウィンドウから運んだ物は、dragover では中身が読めないので外側へ渡す。落としたときも外側へ渡し、
+ * 印の出ている外側の落とし先に任せる）。印（over）は、いまの dragover で受けたときだけ（useOverMark）
  */
 export function useDropTargets<V, K>(kind: DragKind<V>, onDrop: (value: V, key: K) => void, { accepts, passThrough, blockedBy, noteBy }: DropRules<V, K> = {}) {
   // 印の中身は落とせない理由（null は落とせる）
@@ -49,7 +50,8 @@ export function useDropTargets<V, K>(kind: DragKind<V>, onDrop: (value: V, key: 
       },
       onDrop: (e: DragEvent) => {
         clear();
-        const value = kind.read(e);
+        // ほかのウィンドウから運んだ物（dragover で受けなかった物）は、外側の落とし先へ渡す
+        const value = kind.isIn(e) && kind.current() !== undefined ? kind.read(e) : undefined;
         if (value === undefined) return;
         if (!ok(value, key) && passThrough?.(value, key)) return;
         e.stopPropagation();
