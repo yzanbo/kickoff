@@ -1,12 +1,5 @@
+// タスクの機能の版の SQL（src/app/core/migrations.ts が並べる）。行と型を変える表の定義（table）は ./tables.ts、レビューを側ごとに分けた v26 の SQL は ./reviewSidesSchema.ts（版の SQL と合わせると 500 行を超えるため分ける）
 import { NOW } from "@/foundation/core/db/db";
-import { col, table } from "@/foundation/core/db/table";
-import type { TaskGitHubLinkKind } from "@shared/tasks/githubLinks";
-import type { TaskBranchPrefix } from "@shared/tasks/branches";
-import type { FindingEntryKind, FindingStatus, ReviewStatus, ReviewWorkplaceKind } from "@shared/tasks/reviews";
-import type { StepKind } from "@shared/tasks/steps";
-import type { Actor, CandidateEventDetail, CandidateState, ProposalPayload, ProposalStatus, TaskEventDetail, TaskRefKind } from "@shared/tasks/types";
-import type { TaskWorkplaceKind } from "@shared/tasks/workplace";
-import type { TaskState } from "@shared/chat/chatTask";
 
 /**
  * タスク（v9）。フォルダ（ノートのフォルダの「タスク/番号_名前」）は資料の置き場で、ここは管理の情報だけを持つ（名前はフォルダの名前から読む）。
@@ -141,19 +134,13 @@ UPDATE task_events SET detail = json_set(detail, '$.proposal', 'candidate_done')
 UPDATE task_events SET detail = json_set(detail, '$.proposal', 'candidate_cancel') WHERE kind = 'proposal' AND json_extract(detail, '$.proposal') = 'inbox_cancel';
 `;
 
-/**
- * 状態にレビュー待ち・レビュー中・確認待ちを足した（v15。値の一覧は CHECK にしていないので表は作り直さない）。完了にするのは人だけになり、
- * 完了から戻すのは AI が聞かずにできるので、まだ押されていない完了の確かめと、完了のタスクを戻す確かめは「済んでいます」にする
- */
+/** 状態にレビュー待ち・レビュー中・確認待ちを足した（v15。値の一覧は CHECK にしていないので表は作り直さない）。完了にするのは人だけになり、完了から戻すのは AI が聞かずにできるので、まだ押されていない完了の確かめと、完了のタスクを戻す確かめは「済んでいます」にする */
 export const TASKS_SCHEMA_V15 = `
 UPDATE task_proposals SET status = 'stale', resolved_at = ${NOW}
   WHERE status = 'pending' AND (kind = 'done' OR (kind = 'restore' AND task_id IN (SELECT id FROM tasks WHERE state = 'done')));
 `;
 
-/**
- * ステップを回ごと・2 つのリスト（実行・レビュー）に分けた（v16）。tasks.round はいまの回で、直しで検討中へ戻すたびに増える（新しい回は空から始まり、
- * 前の回のステップは残す）。回はステップがなくても進むので、ステップの最大からは読まずに持つ。いまあるステップは 1 回目の実行のリストに入れる
- */
+/** ステップを回ごと・2 つのリスト（実行・レビュー）に分けた（v16）。tasks.round はいまの回で、直しで検討中へ戻すたびに増える（新しい回は空から始まり、前の回のステップは残す）。回はステップがなくても進むので、ステップの最大からは読まずに持つ。いまあるステップは 1 回目の実行のリストに入れる */
 export const TASKS_SCHEMA_V16 = `
 ALTER TABLE tasks ADD COLUMN round INTEGER NOT NULL DEFAULT 1 CHECK (round >= 1);
 ALTER TABLE task_steps ADD COLUMN round INTEGER NOT NULL DEFAULT 1 CHECK (round >= 1);
@@ -161,9 +148,7 @@ ALTER TABLE task_steps ADD COLUMN kind TEXT NOT NULL DEFAULT 'run';
 `;
 
 /**
- * レビューの回・指摘・経緯と修正後の再レビュー要否を足した（v21）。
- * 既存の task_events の reviewing → confirming から完了したレビューの回を引き継ぎ（指摘数と作業場所は NULL）、
- * 移行時点でレビュー中のタスクには進行中の回を 1 つ作る（完了回数は増やさない）
+ * レビューの回・指摘・経緯と修正後の再レビュー要否を足した（v21）。既存の task_events の reviewing → confirming から完了したレビューの回を引き継ぎ（指摘数と作業場所は NULL）、移行時点でレビュー中のタスクには進行中の回を 1 つ作る（完了回数は増やさない）
  */
 export const TASKS_SCHEMA_V21 = `
 ALTER TABLE tasks ADD COLUMN needs_re_review INTEGER NOT NULL DEFAULT 0 CHECK (needs_re_review IN (0, 1));
@@ -271,10 +256,7 @@ CREATE TABLE task_github_links (
 CREATE INDEX idx_task_github_links_task ON task_github_links(task_id, position, id);
 `;
 
-/**
- * タスクの実装作業場所とプロジェクトごとのブランチ名接頭辞既定の表（v23）。
- * 種類とパスの組（task_reviews と同じ）は、2 本目の列を足すときに付ける（1 本目の列がもうあるので、列の CHECK から読める）
- */
+/** タスクの実装作業場所とプロジェクトごとのブランチ名接頭辞既定の表（v23）。種類とパスの組（task_reviews と同じ）は、2 本目の列を足すときに付ける（1 本目の列がもうあるので、列の CHECK から読める） */
 export const TASKS_SCHEMA_V23 = `
 ALTER TABLE tasks ADD COLUMN impl_workplace_kind TEXT;
 ALTER TABLE tasks ADD COLUMN impl_worktree_path TEXT CHECK (impl_worktree_path <> '')
@@ -288,187 +270,140 @@ CREATE TABLE task_branch_settings (
 ) STRICT;
 `;
 
-/** タスク（番号はプロジェクトの中で 1 つ。名前は持たない） */
-export const tasksTable = table(
-  "tasks",
-  {
-    id: col.int(),
-    project_id: col.int(),
-    number: col.int(),
-    folder: col.text(),
-    state: col.text<TaskState>(),
-    cancel_reason: col.text().nullable(),
-    steps_confirmed_at: col.time().nullable(),
-    round: col.int(),
-    needs_re_review: col.bool(),
-    impl_workplace_kind: col.text<TaskWorkplaceKind>().nullable(),
-    impl_worktree_path: col.text().nullable(),
-    state_changed_at: col.time(),
-    created_at: col.time(),
-    updated_at: col.time(),
-  },
-  { order: "number", touch: "updated_at" },
-);
+/** 古い 9 個の状態を 16 個へ割り当てる式（v24。移行は書き換えないので @shared/tasks/legacyStates.ts とは別に固定する。ほかの値はそのまま） */
+const legacyStateSql = (value: string) =>
+  `CASE ${value} WHEN 'considering' THEN 'spec_writing' WHEN 'ready' THEN 'impl_waiting' WHEN 'running' THEN 'implementing'` +
+  ` WHEN 'review_waiting' THEN 'impl_review_waiting' WHEN 'reviewing' THEN 'impl_reviewing' WHEN 'confirming' THEN 'impl_review_checking'` +
+  ` WHEN 'review_fixing' THEN 'impl_review_fixing' ELSE ${value} END`;
 
-/** ステップ（並びはタスクごと・0 始まり。回とリストはその中から選んで読むので、並びはタスクの中で 1 本のままでよい） */
-export const taskStepsTable = table(
-  "task_steps",
-  {
-    id: col.int(),
-    task_id: col.int(),
-    text: col.text(),
-    position: col.int(),
-    round: col.int(),
-    kind: col.text<StepKind>(),
-    checked_at: col.time().nullable(),
-    checked_by: col.text<Actor>().nullable(),
-  },
-  { order: "position, id", position: { column: "position", base: 0, group: "task_id" } },
-);
+/**
+ * タスクの状態を 16 個に入れ替え、再レビューが要るレビュー待ち（needs_re_review）を実装後レビュー修正済みへ写して列を消す（v24）。
+ * 記録の状態の行は、レビュー指摘修正中から入ったレビュー待ちを実装後レビュー修正済みとして読む（historyFromLegacy と同じ）。
+ * 出た側は 1 つ前の状態の行の古い値で見分けるので、その行を書き換える前（この順）に流す
+ */
+export const TASKS_SCHEMA_V24 = `
+UPDATE task_events SET detail = json_set(detail, '$.from', 'impl_review_fixed')
+WHERE kind = 'state' AND json_extract(detail, '$.from') = 'review_waiting'
+  AND (SELECT json_extract(p.detail, '$.from') || '>' || json_extract(p.detail, '$.to') FROM task_events p
+       WHERE p.task_id = task_events.task_id AND p.kind = 'state' AND p.id < task_events.id ORDER BY p.id DESC LIMIT 1) = 'review_fixing>review_waiting';
+UPDATE task_events SET detail = json_set(detail, '$.to', 'impl_review_fixed')
+WHERE kind = 'state' AND json_extract(detail, '$.from') = 'review_fixing' AND json_extract(detail, '$.to') = 'review_waiting';
+UPDATE task_events SET detail = json_set(detail, '$.from', ${legacyStateSql("json_extract(detail, '$.from')")}, '$.to', ${legacyStateSql("json_extract(detail, '$.to')")})
+WHERE kind = 'state';
+UPDATE tasks SET state = CASE WHEN state = 'review_waiting' AND needs_re_review = 1 THEN 'impl_review_fixed' ELSE ${legacyStateSql("state")} END;
+ALTER TABLE tasks DROP COLUMN needs_re_review;
+`;
 
-/** 参考資料（並びはタスクごと・0 始まり） */
-export const taskRefsTable = table(
-  "task_refs",
-  { id: col.int(), task_id: col.int(), kind: col.text<TaskRefKind>(), target: col.text(), memo: col.text().nullable(), position: col.int() },
-  { order: "position, id", position: { column: "position", base: 0, group: "task_id" } },
-);
+/**
+ * ステップをリスト（実装 N・直し N）に分け、完了条件を行の印にした（v25）。いまある実行のステップは、回の順に「実装 N」へ移す
+ * （ステップのない回は飛ばして番号を詰める）。いまの回のリストは、仕様作成なら確定前（下書き）、ほかは tasks.steps_confirmed_at の確定のまま。
+ * 前の回のリストは確定済みにする（確定は記録だけで書き換えを止めないので、時刻は、その回のいちばん早いチェック、なければタスクを作った時刻）。
+ * いまのリストは最後に使い始めたもの（used_at）で、移したリストは作った時刻と同じにする（同じ時刻なら後に作ったものなので、いまの回のリスト）。
+ * 完了条件はいままで最後の行だったので、いちばん下の行に印を付ける。レビューの観点（kind = 'review'）はリストを持たず、回のまま残す
+ */
+export const TASKS_SCHEMA_V25 = `
+CREATE TABLE task_step_lists (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  number INTEGER NOT NULL CHECK (number >= 1),
+  finding_count INTEGER CHECK (finding_count >= 0),
+  created_at TEXT NOT NULL DEFAULT (${NOW}),
+  used_at TEXT NOT NULL,
+  confirmed_at TEXT,
+  UNIQUE (task_id, kind, number)
+) STRICT;
+ALTER TABLE task_steps ADD COLUMN list_id INTEGER REFERENCES task_step_lists(id) ON DELETE CASCADE;
+INSERT INTO task_step_lists (task_id, kind, number, created_at, used_at, confirmed_at)
+SELECT r.task_id, 'impl', ROW_NUMBER() OVER (PARTITION BY r.task_id ORDER BY r.round), t.created_at, t.created_at,
+  CASE WHEN r.round < t.round THEN COALESCE(r.first_checked_at, t.created_at) WHEN t.state = 'spec_writing' THEN NULL ELSE t.steps_confirmed_at END
+FROM (SELECT task_id, round, MIN(checked_at) AS first_checked_at FROM task_steps WHERE kind = 'run' GROUP BY task_id, round) r
+JOIN tasks t ON t.id = r.task_id
+ORDER BY r.task_id, r.round;
+UPDATE task_steps SET list_id = (
+  SELECT l.id FROM task_step_lists l WHERE l.task_id = task_steps.task_id AND l.kind = 'impl' AND l.number =
+    (SELECT COUNT(DISTINCT p.round) FROM task_steps p WHERE p.task_id = task_steps.task_id AND p.kind = 'run' AND p.round <= task_steps.round)
+) WHERE kind = 'run';
+ALTER TABLE task_steps ADD COLUMN is_goal INTEGER NOT NULL DEFAULT 0 CHECK (is_goal IN (0, 1)) CHECK (is_goal = 0 OR list_id IS NOT NULL);
+UPDATE task_steps SET is_goal = 1
+WHERE list_id IS NOT NULL AND id = (SELECT b.id FROM task_steps b WHERE b.list_id = task_steps.list_id ORDER BY b.position DESC, b.id DESC LIMIT 1);
+CREATE INDEX idx_task_steps_list ON task_steps(list_id);
+CREATE UNIQUE INDEX idx_task_steps_goal ON task_steps(list_id) WHERE is_goal = 1;
+ALTER TABLE tasks DROP COLUMN steps_confirmed_at;
+`;
 
-/** チャットとタスクのつながり（チャットごとに 1 行。task_id が null = 親からの引き継ぎを外した） */
-export const taskChatsTable = table(
-  "task_chats",
-  { chat_id: col.int(), task_id: col.int().nullable(), linked_by: col.text<Actor>(), linked_at: col.time() },
-  { key: "chat_id", order: "chat_id" },
-);
+/**
+ * レビュー指摘に側・部分・チップ・問いと選択肢・答えを足し、修正の記録の表を作った（v27）。
+ * - 側はレビューに付いた指摘ならそのレビューの側、どのレビューにも属さない指摘は実装側（実装のレビューしかなかったため）。部分は実装側ならコード
+ * - チップはどれも「AI に任せてよい」（問いも選択肢もないので「人の判断が要る」にはしない。☑ は足さず、直すものは人が選ぶ。いまの選び方と同じにするため）
+ * - ☑（selected_for_fix）は未対応の指摘にだけ残す（直し終えたら外れる決まりにしたので、表の CHECK で守る）。外す前に、修正の状態にいるタスクの
+ *   修正の記録を作り、そのとき付いていた直す範囲の指摘を対象に入れる（修正済みの指摘の ☑ を外しても、いまの修正の進みが変わらないように）
+ * - 答えは種類（answer_kind。値の一覧は CHECK にしない）と、選んだ選択肢の番号か「そのほか」の文、答えた所と時刻。答えていなければどれも NULL
+ */
+export const TASKS_SCHEMA_V27 = `
+ALTER TABLE task_review_findings ADD COLUMN side TEXT NOT NULL DEFAULT 'impl';
+UPDATE task_review_findings SET side = COALESCE((SELECT r.side FROM task_reviews r WHERE r.id = task_review_findings.first_review_id), 'impl');
+ALTER TABLE task_review_findings ADD COLUMN part TEXT CHECK (part IS NULL OR side = 'impl');
+UPDATE task_review_findings SET part = 'code' WHERE side = 'impl';
+CREATE TABLE task_fix_records (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  side TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (${NOW})
+) STRICT;
+CREATE INDEX idx_task_fix_records_task ON task_fix_records(task_id, side, id);
+CREATE TABLE task_fix_record_findings (
+  record_id INTEGER NOT NULL REFERENCES task_fix_records(id) ON DELETE CASCADE,
+  finding_id INTEGER NOT NULL REFERENCES task_review_findings(id) ON DELETE CASCADE,
+  PRIMARY KEY (record_id, finding_id)
+) STRICT;
+CREATE INDEX idx_task_fix_record_findings_finding ON task_fix_record_findings(finding_id);
+INSERT INTO task_fix_records (task_id, side)
+SELECT id, CASE WHEN state = 'spec_review_fixing' THEN 'spec' ELSE 'impl' END FROM tasks
+WHERE state IN ('spec_review_fixing', 'impl_review_fix_step_writing', 'impl_review_fixing') ORDER BY id;
+INSERT INTO task_fix_record_findings (record_id, finding_id)
+SELECT r.id, f.id FROM task_fix_records r JOIN task_review_findings f ON f.task_id = r.task_id
+WHERE f.selected_for_fix = 1 AND (r.side = 'impl' OR f.side = 'spec');
+UPDATE task_review_findings SET selected_for_fix = 0 WHERE status <> 'open';
+ALTER TABLE task_review_findings ADD COLUMN needs_human INTEGER NOT NULL DEFAULT 0 CHECK (needs_human IN (0, 1)) CHECK (selected_for_fix = 0 OR status = 'open');
+ALTER TABLE task_review_findings ADD COLUMN question TEXT CHECK (question <> '');
+ALTER TABLE task_review_findings ADD COLUMN options TEXT CHECK (options IS NULL OR (json_valid(options) AND json_type(options) = 'array'));
+ALTER TABLE task_review_findings ADD COLUMN skip_reason TEXT CHECK (skip_reason <> '');
+ALTER TABLE task_review_findings ADD COLUMN answer_kind TEXT;
+ALTER TABLE task_review_findings ADD COLUMN answer_option INTEGER CHECK (answer_option >= 0) CHECK ((answer_option IS NOT NULL) = (answer_kind IS 'option'));
+ALTER TABLE task_review_findings ADD COLUMN answer_text TEXT CHECK (answer_text <> '') CHECK ((answer_text IS NOT NULL) = (answer_kind IS 'other'));
+ALTER TABLE task_review_findings ADD COLUMN answer_via TEXT CHECK ((answer_via IS NULL) = (answer_kind IS NULL));
+ALTER TABLE task_review_findings ADD COLUMN answered_at TEXT CHECK ((answered_at IS NULL) = (answer_kind IS NULL));
+`;
 
-/** タスクの記録（古い順。detail は種類より後ろの中身） */
-export const taskEventsTable = table(
-  "task_events",
-  { id: col.int(), task_id: col.int(), kind: col.text<TaskEventDetail["kind"]>(), actor: col.text<Actor>(), detail: col.json<Record<string, unknown>>(), created_at: col.time() },
-  { order: "id" },
-);
+/** v28: 頼み方の種類から「調べる」（research）をなくしたので、保存していた文を消す（ほかの種類の文はそのまま。読むときも知らない種類は読まない） */
+export const TASKS_SCHEMA_V28 = "DELETE FROM task_prompts WHERE kind = 'research';";
 
-/** AI が出した確かめ（payload は種類より後ろの中身。タスクかタスク候補のどちらか） */
-export const taskProposalsTable = table(
-  "task_proposals",
-  {
-    id: col.int(),
-    project_id: col.int(),
-    task_id: col.int().nullable(),
-    candidate_path: col.text().nullable(),
-    kind: col.text<ProposalPayload["kind"]>(),
-    payload: col.json<Record<string, unknown>>(),
-    note: col.text().nullable(),
-    chat_id: col.int().nullable(),
-    status: col.text<ProposalStatus>(),
-    created_at: col.time(),
-    resolved_at: col.time().nullable(),
-  },
-  { order: "id" },
-);
+/** v29: 作業を頼まれたチャットとそのチャットになった時刻（いまのタスクは null）。チャットを本当に消したら空にする（時刻は残っても読まない） */
+export const TASKS_SCHEMA_V29 = `
+ALTER TABLE tasks ADD COLUMN worker_chat_id INTEGER REFERENCES chats(id) ON DELETE SET NULL;
+ALTER TABLE tasks ADD COLUMN worker_chat_at TEXT CHECK (worker_chat_at IS NOT NULL OR worker_chat_id IS NULL);
+CREATE INDEX idx_tasks_worker_chat ON tasks(worker_chat_id);
+`;
 
-/** 完了・取消にした（戻した）タスク候補 */
-export const candidateItemsTable = table(
-  "candidate_items",
-  { id: col.int(), project_id: col.int(), path: col.text(), state: col.text<CandidateState>(), cancel_reason: col.text().nullable(), state_changed_at: col.time() },
-  { order: "path" },
-);
+/** v30: 頼むボタンの依頼の番号。最後に出した番号（戻さない。いまのタスクは 0）と、いまの依頼の番号（ない = null）。送信待ちの印と照らし合わせるだけなので控えに入れない */
+export const TASKS_SCHEMA_V30 = `
+ALTER TABLE tasks ADD COLUMN last_request_number INTEGER NOT NULL DEFAULT 0 CHECK (last_request_number >= 0);
+ALTER TABLE tasks ADD COLUMN request_number INTEGER CHECK (request_number >= 1 AND request_number <= last_request_number);
+`;
 
-/** タスク候補の記録（古い順。detail は種類より後ろの中身） */
-export const candidateEventsTable = table(
-  "candidate_events",
-  {
-    id: col.int(),
-    project_id: col.int(),
-    path: col.text(),
-    kind: col.text<CandidateEventDetail["kind"]>(),
-    actor: col.text<Actor>(),
-    detail: col.json<Record<string, unknown>>(),
-    created_at: col.time(),
-  },
-  { order: "id" },
-);
+/** v32: 一続きの作業（chat の WorkChain の ID）ごとの、AI がこのタスクの青の状態へ移した・作業の書き込みをした印（止まった作業を取り消すかを決める）。タスクを消したら消え、控えには入れない */
+export const TASKS_SCHEMA_V32 = "CREATE TABLE task_work_chains (task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE, chain_id TEXT NOT NULL CHECK (chain_id <> ''), PRIMARY KEY (task_id, chain_id)) STRICT;";
 
-/** レビューの回（タスクごとに 1 から連番） */
-export const taskReviewsTable = table(
-  "task_reviews",
-  {
-    id: col.int(),
-    task_id: col.int(),
-    review_number: col.int(),
-    impl_round: col.int(),
-    status: col.text<ReviewStatus>(),
-    workplace_kind: col.text<ReviewWorkplaceKind>().nullable(),
-    worktree_path: col.text().nullable(),
-    finding_count: col.int().nullable(),
-    started_at: col.time(),
-    completed_at: col.time().nullable(),
-  },
-  { order: "review_number, id" },
-);
+/** v34: 状態の確かめ（実装待ち・完了・取消・取消から戻す）とステップを変える確かめをなくしたので、まだ押されていないものを「済んでいます」にする（AI は状態を聞かずに移し、チェックのないステップは聞かずに直す。前に出したものは読むだけで押せない。flow.ts の proposalApplies） */
+export const TASKS_SCHEMA_V34 = `UPDATE task_proposals SET status = 'stale', resolved_at = ${NOW} WHERE status = 'pending' AND kind IN ('confirm_steps', 'edit_steps', 'done', 'cancel', 'restore');`;
 
-/** レビュー指摘（タスクに属する問題 1 件） */
-export const taskReviewFindingsTable = table(
-  "task_review_findings",
-  {
-    id: col.int(),
-    task_id: col.int(),
-    first_review_id: col.int().nullable(),
-    title: col.text(),
-    body: col.text(),
-    evidence: col.text().nullable(),
-    status: col.text<FindingStatus>(),
-    resolution: col.text().nullable(),
-    selected_for_fix: col.bool(),
-    created_by: col.text<Actor>(),
-    updated_by: col.text<Actor>(),
-    created_at: col.time(),
-    updated_at: col.time(),
-  },
-  { order: "id", touch: "updated_at" },
-);
-
-/** レビュー指摘の経緯と各回での報告（古い順） */
-export const taskReviewFindingEntriesTable = table(
-  "task_review_finding_entries",
-  {
-    id: col.int(),
-    task_id: col.int(),
-    finding_id: col.int(),
-    review_id: col.int().nullable(),
-    kind: col.text<FindingEntryKind>(),
-    note: col.text().nullable(),
-    actor: col.text<Actor>(),
-    created_at: col.time(),
-  },
-  { order: "id" },
-);
-
-/** タスクに紐づけた GitHub の PR・Issue（並びはタスクごと・0 始まり） */
-export const taskGitHubLinksTable = table(
-  "task_github_links",
-  {
-    id: col.int(),
-    task_id: col.int(),
-    host: col.text(),
-    repo: col.text(),
-    repo_key: col.text(),
-    kind: col.text<TaskGitHubLinkKind>(),
-    number: col.int(),
-    url: col.text(),
-    position: col.int(),
-    created_at: col.time(),
-  },
-  { order: "position, id", position: { column: "position", base: 0, group: "task_id" } },
-);
-
-/** プロジェクトごとのブランチ名接頭辞の固定設定（未設定プロジェクトは行を持たず既定値を返す） */
-export const taskBranchSettingsTable = table(
-  "task_branch_settings",
-  {
-    project_id: col.int(),
-    default_prefix: col.text<TaskBranchPrefix>().nullable(),
-    ai_can_edit_prefix: col.bool(),
-    updated_at: col.time(),
-  },
-  { key: "project_id", order: "project_id", touch: "updated_at" },
-);
+/**
+ * v35: 片付けの知らせ（AI が完了・取消にしたタスクの 1 件の画面に出す）の印。出した時刻（出していない = null）と、完了・取消にした AI のチャット
+ * （［完了にしない］で青へ戻せるかを、そのチャットと子孫の作業中で決める。チャットを本当に消したら空にし、知らせは残す）。控えには入れない
+ */
+export const TASKS_SCHEMA_V35 = `
+ALTER TABLE tasks ADD COLUMN cleanup_notice_at TEXT;
+ALTER TABLE tasks ADD COLUMN cleanup_notice_chat_id INTEGER REFERENCES chats(id) ON DELETE SET NULL CHECK (cleanup_notice_chat_id IS NULL OR cleanup_notice_at IS NOT NULL);
+CREATE INDEX idx_tasks_cleanup_notice_chat ON tasks(cleanup_notice_chat_id);
+`;

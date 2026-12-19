@@ -2,6 +2,7 @@
 import { formatTaskNumber, type TaskState } from "@shared/chat/chatTask";
 import { baseName } from "@shared/foundation/path";
 import { safeNoteName } from "@shared/notes/names";
+import type { ReviewSide } from "./reviews";
 
 /** ノートのフォルダの中のタスクの置き場 */
 export const TASK_ROOT = "タスク";
@@ -12,9 +13,9 @@ export const TASK_BACKUP_FILE = ".kickoff-task.json";
 /** タスク候補の状態の控え（タスク候補の直下） */
 export const CANDIDATE_BACKUP_FILE = ".kickoff-candidate.json";
 
-/** 名前の頭の印と、取り込むときに読む状態（取り込むと名前から外す） */
+/** 名前の頭の印と、取り込むときに読む状態（取り込むと名前から外す。【仕様済】は仕様が決まって実装を待っているので実装待ち） */
 export const TASK_MARKS: readonly { mark: string; state: TaskState }[] = [
-  { mark: "【仕様済】", state: "ready" },
+  { mark: "【仕様済】", state: "impl_waiting" },
   { mark: "【済】", state: "done" },
   { mark: "【取消】", state: "cancelled" },
 ];
@@ -89,22 +90,27 @@ export function taskFolderItself(notePath: string): string | null {
   return parts.length === 2 && parts[0] === TASK_ROOT && parts[1] !== CANDIDATE_FOLDER ? parts[1] : null;
 }
 
-/** AI のレビューのファイルの名前（1 回目は「レビュー.md」・2 回目から「レビュー 2.md」。番号は半角の空白のあと） */
-export const reviewFileName = (n: number): string => (n <= 1 ? "レビュー.md" : `レビュー ${n}.md`);
+/** AI のレビューのファイルの名前の頭（側ごと。古い「レビュー N.md」は実装後レビューのファイルとして読む） */
+const REVIEW_FILE_HEADS: Record<ReviewSide, string> = { spec: "仕様レビュー", impl: "実装後レビュー" };
 
-/** レビューのファイルの番号（「レビュー.md」は 1。レビューのファイルでなければ null） */
-export function reviewFileNumber(name: string): number | null {
-  const m = /^レビュー(?: ([1-9]\d*))?\.md$/.exec(name);
+/** AI のレビューのファイルの名前（1 回目は「実装後レビュー.md」・2 回目から「実装後レビュー 2.md」。番号は側ごとのレビューの番号で、半角の空白のあと） */
+export const reviewFileName = (side: ReviewSide, n: number): string => `${REVIEW_FILE_HEADS[side]}${n <= 1 ? "" : ` ${n}`}.md`;
+
+/** レビューのファイルの側と番号（番号のない名前は 1。古い「レビュー N.md」は実装後レビュー。レビューのファイルでなければ null） */
+export function reviewFileOf(name: string): { side: ReviewSide; number: number } | null {
+  const m = /^(仕様レビュー|実装後レビュー|レビュー)(?: ([1-9]\d*))?\.md$/.exec(name);
   if (!m) return null;
-  return m[1] === undefined ? 1 : Number(m[1]);
+  return { side: m[1] === "仕様レビュー" ? "spec" : "impl", number: m[2] === undefined ? 1 : Number(m[2]) };
 }
 
-/** 名前の一覧（タスクのフォルダの直下のファイル）のうち、いちばん新しい番号のレビューのファイル（なければ null） */
-export function latestReviewFile(names: readonly string[]): string | null {
-  let best: { name: string; n: number } | null = null;
-  for (const name of names) {
-    const n = reviewFileNumber(name);
-    if (n !== null && (best === null || n > best.n)) best = { name, n };
-  }
-  return best?.name ?? null;
+/**
+ * 名前の一覧（タスクのフォルダの直下のファイル）のうち、その側のレビューのファイルを番号の大きい順に（同じ番号なら新しい名前を先に。
+ * 実装後レビューの番号は古い「レビュー N.md」の番号を続けて使うので、同じ番号が並ぶのは古い名前で書き直したときだけ）
+ */
+export function reviewFilesOf(names: readonly string[], side: ReviewSide): string[] {
+  return names
+    .map((name) => ({ name, file: reviewFileOf(name) }))
+    .filter((x): x is { name: string; file: { side: ReviewSide; number: number } } => x.file !== null && x.file.side === side)
+    .sort((a, b) => b.file.number - a.file.number || Number(b.name.startsWith(REVIEW_FILE_HEADS[side])) - Number(a.name.startsWith(REVIEW_FILE_HEADS[side])) || a.name.localeCompare(b.name))
+    .map((x) => x.name);
 }

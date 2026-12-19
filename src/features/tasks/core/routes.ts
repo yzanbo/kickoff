@@ -9,6 +9,7 @@ import { implement, type Param } from "@/foundation/core/http/implement";
 import { parseId } from "@/foundation/core/http/input";
 import { idsBody } from "@/foundation/core/http/zodParts";
 import type { TaskChats } from "./chats";
+import type { TaskCleanup } from "./cleanup";
 import type { TaskEdits } from "./edits";
 import { GITHUB_WAIT_READ_MS, type TaskGitHubStatesApi } from "./githubStates";
 import type { TaskImports } from "./imports";
@@ -20,7 +21,8 @@ import {
   candidateFolderRenameSchema,
   candidatePatchSchema,
   findingPatchSchema,
-  fixTaskChatSchema,
+  findingSelectionSchema,
+  implWorkplaceSchema,
   linkChatSchema,
   newCandidateFolderSchema,
   newCandidateSchema,
@@ -30,12 +32,16 @@ import {
   newTaskChatSchema,
   reviewTaskChatSchema,
   taskBranchNameSchema,
+  taskChatAskSchema,
   newStepSchema,
   newTaskSchema,
+  newViewpointSchema,
   proposalAnswerSchema,
   refPatchSchema,
   stepPatchSchema,
+  viewpointPatchSchema,
   taskBranchSettingsSchema,
+  taskCleanupSchema,
   taskImportSchema,
   taskPatchSchema,
   taskPromptSchema,
@@ -65,10 +71,11 @@ export function taskRoutes(d: {
   start: TaskStart;
   imports: TaskImports;
   githubStates: TaskGitHubStatesApi;
+  cleanup: TaskCleanup;
 }) {
-  const { service: s, structure, edits, proposals, chats, start, imports, githubStates } = d;
+  const { service: s, structure, edits, proposals, chats, start, imports, githubStates, cleanup } = d;
   return implement(taskContract, {
-    context: { projectId: d.projectParam, number: numberParam, stepId: numberParam, findingId: numberParam, linkId: numberParam, refId: numberParam, proposalId: numberParam, chatId: numberParam, kind: kindParam },
+    context: { projectId: d.projectParam, number: numberParam, stepId: numberParam, reviewId: numberParam, viewpointId: numberParam, findingId: numberParam, linkId: numberParam, refId: numberParam, proposalId: numberParam, chatId: numberParam, kind: kindParam },
     "GET /api/tasks": { run: () => s.index() },
     "GET /api/projects/:projectId/tasks": { run: ({ projectId }) => s.board(projectId) },
     "GET /api/projects/:projectId/task-search": { query: searchQuery, run: ({ projectId, query }) => s.search(projectId, query.q ?? "") },
@@ -83,17 +90,21 @@ export function taskRoutes(d: {
     "PATCH /api/projects/:projectId/tasks/:number": {
       body: taskPatchSchema,
       run: async ({ projectId, number, body }) => {
+        // 移し方で青へ入れるかを決めるので、省いた呼び出しをどれかの移し方とみなさずに断る。入れない移し方も、名前を変える前に断る
+        // （半分だけ変えないため。setState も同じ決まりで断る）
+        if (body.state !== undefined) {
+          if (body.via === undefined) throw new Invalid("状態を移すときは、移し方（via）を書いてください");
+          edits.checkMove(projectId, number, body.state, body.via);
+        }
         if (body.name !== undefined) await structure.rename(projectId, number, body.name, "user");
         if (body.state !== undefined) {
           await edits.setState(projectId, number, body.state, "user", {
+            via: body.via,
             reason: body.cancel_reason,
-            fixFindingIds: body.fix_finding_ids,
-            workplace: body.review_workplace,
             implWorkplace: body.impl_workplace,
           });
         } else {
           if (body.cancel_reason !== undefined) await edits.setCancelReason(projectId, number, body.cancel_reason, "user");
-          if (body.review_workplace !== undefined) await edits.recordReviewWorkplace(projectId, number, body.review_workplace);
           if (body.impl_workplace !== undefined) await edits.recordImplWorkplace(projectId, number, body.impl_workplace);
         }
         // 状態を変えられてから（移せなければ上で 400 になり、チャットはそのまま）
@@ -101,17 +112,24 @@ export function taskRoutes(d: {
         return s.detail(projectId, number);
       },
     },
-    "DELETE /api/projects/:projectId/tasks/:number": { run: ({ projectId, number }) => structure.remove(projectId, number) },
-    "POST /api/projects/:projectId/tasks/:number/confirm": {
-      run: async ({ projectId, number }) => {
-        await edits.confirm(projectId, number, "user");
+    "POST /api/projects/:projectId/tasks/:number/cleanup": {
+      body: taskCleanupSchema,
+      run: async ({ projectId, number, body }) => {
+        await cleanup.cleanup(projectId, number, body.archive_chats);
         return s.detail(projectId, number);
       },
     },
+    "DELETE /api/projects/:projectId/tasks/:number/cleanup-notice": {
+      run: ({ projectId, number }) => {
+        cleanup.dismiss(projectId, number);
+        return s.detail(projectId, number);
+      },
+    },
+    "DELETE /api/projects/:projectId/tasks/:number": { run: ({ projectId, number }) => structure.remove(projectId, number) },
     "POST /api/projects/:projectId/tasks/:number/steps": {
       body: newStepSchema,
       run: async ({ projectId, number, body }) => {
-        await edits.steps.add(projectId, number, body.text, body.after, "user", body.kind);
+        await edits.steps.add(projectId, number, body, "user");
         return s.detail(projectId, number);
       },
     },
@@ -127,12 +145,34 @@ export function taskRoutes(d: {
       run: async ({ projectId, number, stepId, body }) => {
         if (body.text !== undefined) await edits.steps.setText(projectId, number, stepId, body.text, "user");
         if (body.checked !== undefined) await edits.steps.check(projectId, number, stepId, body.checked, "user");
+        if (body.goal) await edits.steps.setGoal(projectId, number, stepId, "user");
         return s.detail(projectId, number);
       },
     },
     "DELETE /api/projects/:projectId/tasks/:number/steps/:stepId": {
       run: async ({ projectId, number, stepId }) => {
         await edits.steps.remove(projectId, number, stepId, "user");
+        return s.detail(projectId, number);
+      },
+    },
+    "POST /api/projects/:projectId/tasks/:number/reviews/:reviewId/viewpoints": {
+      body: newViewpointSchema,
+      run: async ({ projectId, number, reviewId, body }) => {
+        await edits.viewpoints.add(projectId, number, reviewId, body, "user");
+        return s.detail(projectId, number);
+      },
+    },
+    "PATCH /api/projects/:projectId/tasks/:number/viewpoints/:viewpointId": {
+      body: viewpointPatchSchema,
+      run: async ({ projectId, number, viewpointId, body }) => {
+        if (body.text !== undefined) await edits.viewpoints.setText(projectId, number, viewpointId, body.text, "user");
+        if (body.checked !== undefined) await edits.viewpoints.check(projectId, number, viewpointId, body.checked, "user");
+        return s.detail(projectId, number);
+      },
+    },
+    "DELETE /api/projects/:projectId/tasks/:number/viewpoints/:viewpointId": {
+      run: async ({ projectId, number, viewpointId }) => {
+        await edits.viewpoints.remove(projectId, number, viewpointId, "user");
         return s.detail(projectId, number);
       },
     },
@@ -147,6 +187,13 @@ export function taskRoutes(d: {
       body: findingPatchSchema,
       run: async ({ projectId, number, findingId, body }) => {
         await edits.findings.update(projectId, number, findingId, body, "user");
+        return s.detail(projectId, number);
+      },
+    },
+    "PUT /api/projects/:projectId/tasks/:number/findings/selection": {
+      body: findingSelectionSchema,
+      run: async ({ projectId, number, body }) => {
+        await edits.findings.selectAll(projectId, number, body.selected, "user");
         return s.detail(projectId, number);
       },
     },
@@ -204,8 +251,16 @@ export function taskRoutes(d: {
       },
     },
     "POST /api/projects/:projectId/tasks/:number/new-chat": { body: newTaskChatSchema, run: ({ projectId, number, body }) => start.newChat(projectId, number, body) },
-    "POST /api/projects/:projectId/tasks/:number/fix-chat": { body: fixTaskChatSchema, run: ({ projectId, number, body }) => start.fixInChat(projectId, number, body) },
+    "POST /api/projects/:projectId/tasks/:number/fix-chat": { body: taskChatAskSchema, run: ({ projectId, number, body }) => start.fixInChat(projectId, number, body) },
     "POST /api/projects/:projectId/tasks/:number/review-chat": { body: reviewTaskChatSchema, run: ({ projectId, number, body }) => start.reviewInChat(projectId, number, body) },
+    "POST /api/projects/:projectId/tasks/:number/start-chat": { body: taskChatAskSchema, run: ({ projectId, number, body }) => start.startInChat(projectId, number, body) },
+    "PUT /api/projects/:projectId/tasks/:number/impl-workplace": {
+      body: implWorkplaceSchema,
+      run: async ({ projectId, number, body }) => {
+        await edits.setImplWorkplace(projectId, number, body);
+        return s.detail(projectId, number);
+      },
+    },
     "POST /api/projects/:projectId/tasks/:number/branch-name": { body: taskBranchNameSchema, run: ({ projectId, number, body }) => start.branchName(projectId, number, body) },
     "GET /api/projects/:projectId/task-branch-settings": { run: ({ projectId }) => start.branchSettings(projectId) },
     "PUT /api/projects/:projectId/task-branch-settings": { body: taskBranchSettingsSchema, run: ({ projectId, body }) => start.setBranchSettings(projectId, body) },

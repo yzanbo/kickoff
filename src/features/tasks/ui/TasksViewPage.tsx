@@ -5,7 +5,7 @@ import { useOpenedHere } from "@/features/palette/ui";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { choose, reportFailure } from "@/foundation/ui/kit/ask";
 import { tasksApi } from "./api";
-import { createStepDrafts } from "./detail/stepDrafts";
+import { createStepDrafts, stepDraftBody } from "./detail/stepDrafts";
 import { TaskDetailView } from "./detail/TaskDetailView";
 import { TaskList } from "./list/TaskList";
 import { storage } from "./storage";
@@ -57,11 +57,11 @@ export function TasksViewPage(props: ProjectViewContext) {
         },
         saveDrafts: () =>
           stepDrafts.saveAll(
-            async (kind, text) => {
+            async (target, text) => {
               try {
                 const next = await tasksApi("POST /api/projects/:projectId/tasks/:number/steps", {
                   params: { projectId: intent.projectId, number: intent.fromTask },
-                  body: { text, kind },
+                  body: stepDraftBody(target, text),
                 });
                 putTaskDetail(intent.projectId, next);
                 return true;

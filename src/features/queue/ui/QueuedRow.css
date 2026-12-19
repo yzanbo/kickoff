@@ -98,11 +98,6 @@
     background: var(--fill-selected);
   }
 
-  .queued-row.held {
-    box-shadow: inset 2px 0 0 var(--dot-needs-input);
-    background: color-mix(in srgb, var(--dot-needs-input) 8%, transparent);
-  }
-
   /* ドラッグで並べ替え: 左のつまみからだけ（文は選べる）。動かしている行は薄く、入る位置に線を出す */
 
   .queued-grip {

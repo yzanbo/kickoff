@@ -1,11 +1,11 @@
-// タスクの記録（task_events）と確かめ（task_proposals）の店。行と型の変換（中身の JSON）は表の宣言（schema.ts）から
+// タスクの記録（task_events）と確かめ（task_proposals）の店。行と型の変換（中身の JSON）は表の宣言（tables.ts）から
 import type { DatabaseSync, SQLInputValue, SQLOutputValue } from "node:sqlite";
 import { remapPrefix } from "@shared/foundation/path";
 import type { Actor, CandidateEvent, CandidateEventDetail, ProposalPayload, ProposalStatus, TaskEvent, TaskEventDetail, TaskProposal, TaskState } from "@shared/tasks/types";
 import type { Clock } from "@/foundation/core/clock";
 import { pathOrInside } from "@/foundation/core/db/common";
 import { tx } from "@/foundation/core/db/tx";
-import { taskEventsTable, taskProposalsTable } from "@/features/tasks/core/schema";
+import { taskEventsTable, taskProposalsTable } from "@/features/tasks/core/tables";
 
 /** タスク候補の記録の種類を、タスク化したあとの記録の種類へ（中身は同じ形のまま写す） */
 const TASK_EVENT_OF_CANDIDATE = { added: "candidate_added", moved: "candidate_moved" } as const satisfies Record<CandidateEventDetail["kind"], TaskEventDetail["kind"]>;
@@ -87,11 +87,6 @@ export function createTaskRecords(db: DatabaseSync, clock: Pick<Clock, "iso">) {
   const selectCandidateUnder = db.prepare(`SELECT id, candidate_path FROM task_proposals WHERE project_id = ? AND ${pathOrInside("candidate_path", "").sql}`);
   const setCandidatePath = db.prepare("UPDATE task_proposals SET candidate_path = ? WHERE id = ?");
 
-  // 完了から戻した数（「直し」のバッジ）は状態の記録から数える（控えから戻したタスクも、写した記録で同じ数になる）
-  const fixesOf = db.prepare("SELECT COUNT(*) AS n FROM task_events WHERE task_id = ? AND kind = 'state' AND json_extract(detail, '$.from') = 'done'");
-  const fixesIn = db.prepare(
-    "SELECT e.task_id, COUNT(*) AS n FROM task_events e JOIN tasks t ON t.id = e.task_id WHERE t.project_id = ? AND e.kind = 'state' AND json_extract(e.detail, '$.from') = 'done' GROUP BY e.task_id",
-  );
   const pending = (scope: PendingScope): StoredProposal[] =>
     "taskId" in scope ? pendingOfTask(scope.taskId) : scope.candidatePath !== undefined ? pendingOfCandidate(scope.projectId, scope.candidatePath) : pendingOfProject(scope.projectId);
   const resolve = (id: number, status: Exclude<ProposalStatus, "pending">): boolean => resolveOne.run(status, clock.iso(), id).changes > 0;
@@ -125,12 +120,6 @@ export function createTaskRecords(db: DatabaseSync, clock: Pick<Clock, "iso">) {
         });
       },
       list: (taskId: number): TaskEvent[] => events.list("task_id = ?", [taskId]).map((r) => ({ id: r.id, actor: r.actor, created_at: r.created_at, detail: toDetail(r) })),
-      /** 完了から戻した回数（1 つのタスク） */
-      fixCountOf: (taskId: number): number => (fixesOf.get(taskId) as { n: number }).n,
-      /** 完了から戻した回数（プロジェクトのタスクごと。戻していないタスクは入らない） */
-      fixCounts(projectId: number): Map<number, number> {
-        return new Map((fixesIn.all(projectId) as { task_id: number; n: number }[]).map((r) => [r.task_id, r.n]));
-      },
       /** 状態の移り変わり（控えに書く。古い順） */
       stateChanges: (taskId: number): StateChange[] =>
         events.list("task_id = ? AND kind = 'state'", [taskId]).flatMap((r) => {

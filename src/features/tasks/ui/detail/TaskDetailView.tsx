@@ -7,6 +7,7 @@ import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { reloadTaskDetail, useTaskDetail } from "@/features/tasks/ui/stores";
 import type { TaskNav } from "@/features/tasks/ui/taskNav";
 import { TaskChats } from "./TaskChats";
+import { TaskCleanupNotice } from "./TaskCleanupNotice";
 import { TaskFiles } from "./TaskFiles";
 import { TaskGitHubLinks } from "./TaskGitHubLinks";
 import { TaskHeader } from "./TaskHeader";
@@ -16,12 +17,12 @@ import { TaskProposals } from "./TaskProposals";
 import { TaskRefs } from "./TaskRefs";
 import { TaskReviewFile } from "./TaskReviewFile";
 import { TaskReviews } from "./TaskReviews";
-import { TaskStartButton } from "./TaskStartButton";
+import { TaskStartButtons } from "./TaskStartButton";
 import type { StepDraftsController } from "./stepDrafts";
 import { TaskSteps } from "./TaskSteps";
 
 /**
- * 1 件の画面（一覧と同じ欄に出す）: 見出し（戻る・番号と名前・状態）・頼むボタン（調べる・実行する・続ける・レビューを頼む）・取消の理由・知らせ（確認待ちはレビューのファイル）・
+ * 1 件の画面（一覧と同じ欄に出す）: 見出し（戻る・番号と名前・状態）・頼むボタン（状態ごと。startButtons.ts）・取消の理由・知らせ（片付けの知らせ・実装後レビュー確認はレビューのファイル）・
  * AI の確かめ・ファイル・参考資料・チャット・ステップ・記録（ツールパネルと別ウィンドウで同じ並び）。
  * 読めなければ（消したタスクなど）理由と一覧へ戻るボタン
  */
@@ -59,11 +60,12 @@ export function TaskDetailView({ nav, number, stepDrafts }: { nav: TaskNav; numb
   return (
     <div className="task-detail">
       <TaskHeader nav={nav} task={task} />
-      <TaskStartButton projectId={nav.projectId} detail={data} />
+      <TaskStartButtons projectId={nav.projectId} detail={data} />
       <div className="task-detail-body">
         <ErrorText message={error} />
         <CancelReason projectId={nav.projectId} task={task} />
         <TaskNotices projectId={nav.projectId} task={task} />
+        <TaskCleanupNotice projectId={nav.projectId} detail={data} />
         <TaskReviewFile nav={nav} task={task} />
         <TaskProposals detail={data} />
         <TaskFiles nav={nav} task={task} />

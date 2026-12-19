@@ -1,7 +1,7 @@
 // 子チャット: チャットの寄り道の質問を、親に紐づいた別のチャットで聞く（親の作業を止めずに並行して動く。何往復でも会話でき、
 // 結果は自分で選んで親に渡す）。親の会話を引き継ぐなら、親のいまの作業より前に終わったところまでを写して始める（写せなければ記録で引き継ぐ）。
 // 聞くことがなければ（文も添付もない）、会話を引き継いだ子チャットを作るだけで動かさない（開いてから書いて送る）
-import { chatName, type Attachment, type Chat, type ChatOptionsPatch } from "@shared/chat/types";
+import { chatName, type Attachment, type Chat, type ChatOptionsPatch, type WorkChain } from "@shared/chat/types";
 import { chatRestrictions } from "@shared/chat/restrictionNotice";
 import type { ChatEventDataOf } from "@shared/chat/chatEvent";
 import { isCommonProject } from "@shared/projects/kinds";
@@ -35,6 +35,8 @@ export interface ChildChatInput {
   placement?: { relation: AiChatRelation; parentChatId: number | null; groupId: number | null; worktreePath: string | null; projectId?: number };
   /** AI が作った世代（AI の create_chat が作るときだけ。省けば 0） */
   aiGeneration?: number;
+  /** AI が create_chat で子チャットを作るときの、作ったほうの一続きの作業（chats に記録し、止まった作業を取り消すかを上の機能が決めるのに使う） */
+  creatorChain?: WorkChain | null;
   /** 動かす AI（省けば会話を写す元のチャットの AI。違う AI なら会話は引き継げない） */
   provider?: ProviderId;
   /** この子チャットのコマンドのサンドボックス（省けばアプリの既定） */
@@ -170,6 +172,7 @@ export async function startChildChat(
     parentEventId: anchorEventId(store, parentChatId, input.eventId) ?? undefined,
     groupId: input.placement?.groupId ?? undefined,
     aiGeneration: input.aiGeneration,
+    creatorChain: input.creatorChain,
     // 会話を写すのは作ったあとで待たずに（写し終えるまで作業中として見せ、終わったら送る Runner.start）
     prepareSession: fork,
     notice,

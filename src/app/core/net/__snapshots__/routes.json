@@ -76,6 +76,10 @@
     "device": "none"
   },
   {
+    "route": "DELETE /api/projects/:projectId/tasks/:number/cleanup-notice",
+    "device": "none"
+  },
+  {
     "route": "DELETE /api/projects/:projectId/tasks/:number/github-links/:linkId",
     "device": "none"
   },
@@ -85,6 +89,10 @@
   },
   {
     "route": "DELETE /api/projects/:projectId/tasks/:number/steps/:stepId",
+    "device": "none"
+  },
+  {
+    "route": "DELETE /api/projects/:projectId/tasks/:number/viewpoints/:viewpointId",
     "device": "none"
   },
   {
@@ -804,6 +812,10 @@
     "device": "none"
   },
   {
+    "route": "PATCH /api/projects/:projectId/tasks/:number/viewpoints/:viewpointId",
+    "device": "none"
+  },
+  {
     "route": "PATCH /api/snippets/:snippetId",
     "device": "none"
   },
@@ -1304,7 +1316,7 @@
     "device": "none"
   },
   {
-    "route": "POST /api/projects/:projectId/tasks/:number/confirm",
+    "route": "POST /api/projects/:projectId/tasks/:number/cleanup",
     "device": "none"
   },
   {
@@ -1329,6 +1341,14 @@
   },
   {
     "route": "POST /api/projects/:projectId/tasks/:number/review-chat",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/projects/:projectId/tasks/:number/reviews/:reviewId/viewpoints",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/projects/:projectId/tasks/:number/start-chat",
     "device": "none"
   },
   {
@@ -1497,6 +1517,14 @@
   },
   {
     "route": "PUT /api/projects/:projectId/task-prompts/:kind",
+    "device": "none"
+  },
+  {
+    "route": "PUT /api/projects/:projectId/tasks/:number/findings/selection",
+    "device": "none"
+  },
+  {
+    "route": "PUT /api/projects/:projectId/tasks/:number/impl-workplace",
     "device": "none"
   },
   {

@@ -4,8 +4,8 @@ import { Field } from "@/foundation/ui/kit/Field";
 import { Tag } from "@/foundation/ui/kit/Tag";
 import { TaskNumberChip } from "@/features/chat/ui";
 import { useTaskDetail } from "@/features/tasks/ui/stores";
-import { ClosingOptions, ProposalBody } from "./ProposalBody";
-import { acceptBlock, asksReason, closesTask, candidateTargetName, currentRunSteps, proposalQuestion, proposalResultText } from "./proposalModel";
+import { ProposalBody } from "./ProposalBody";
+import { acceptBlock, asksReason, candidateTargetName, isPressable, proposalQuestion, proposalResultText, type PressableProposal } from "./proposalModel";
 import { useProposalCard } from "./useProposalCard";
 
 /** 見出しの印（AI が出し、人が押すもの。見るだけなのでバッジ） */
@@ -23,15 +23,12 @@ function Target({ proposal: p, name, project }: { proposal: TaskProposal; name: 
   );
 }
 
-/**
- * まだ押されていない確かめ: 問い・AI の一言・種類ごとの中身・取消の理由の欄（AI の下書き入り。空なら押せない）・
- * 完了と取消に添えるもの（アーカイブのチェック・ワークツリーを消す）・［〜にする］と［しない］
- */
-function PendingProposal({ proposal: p, showTarget, project }: { proposal: TaskProposal; showTarget: boolean; project: string | null }) {
+/** まだ押されていない確かめ: 問い・AI の一言・種類ごとの中身・取消の理由の欄（タスク候補の取消。AI の下書き入り。空なら押せない）・［〜にする］と［しない］ */
+function PendingProposal({ proposal: p, showTarget, project }: { proposal: PressableProposal; showTarget: boolean; project: string | null }) {
   const detail = useTaskDetail(p.project_id, p.task_number).data ?? null;
   const s = useProposalCard(p);
-  const question = proposalQuestion(p, detail?.task ?? null, project);
-  const block = acceptBlock(p, { reason: s.reason, steps: detail ? currentRunSteps(detail).length : null });
+  const question = proposalQuestion(p, project);
+  const block = acceptBlock(p, { reason: s.reason });
   return (
     <div className="task-proposal card" role="group" aria-label={`AI の確かめ: ${question}`}>
       <div className="task-proposal-head">
@@ -40,13 +37,12 @@ function PendingProposal({ proposal: p, showTarget, project }: { proposal: TaskP
         {showTarget && p.task_number !== null && <Target proposal={p} name={detail?.task.name ?? null} project={project} />}
       </div>
       {p.note && <p className="task-proposal-text task-proposal-note">{p.note}</p>}
-      <ProposalBody proposal={p} detail={detail} />
+      <ProposalBody proposal={p} />
       {asksReason(p) && (
         <Field label="取消の理由">
           <textarea className="task-proposal-reason" value={s.reason} rows={3} maxLength={TASK_TEXT_MAX} disabled={s.busy} onChange={(e) => s.setReason(e.target.value)} />
         </Field>
       )}
-      {closesTask(p) && detail && <ClosingOptions s={s} detail={detail} projectId={p.project_id} />}
       <div className="task-proposal-actions">
         <button type="button" className="btn btn-primary" data-size="sm" disabled={s.busy || block !== null} onClick={s.accept}>
           {PROPOSAL_KIND_LABELS[p.payload.kind]}
@@ -60,7 +56,7 @@ function PendingProposal({ proposal: p, showTarget, project }: { proposal: TaskP
   );
 }
 
-/** 押したあとの 1 行（押した・しない・置き換わった・合わなくなった。タスクの 1 件は読まない） */
+/** 押したあとの 1 行（押した・しない・置き換わった・合わなくなった・なくした種類。タスクの 1 件は読まない） */
 function ProposalResult({ proposal: p, showTarget, project }: { proposal: TaskProposal; showTarget: boolean; project: string | null }) {
   return (
     <div className="task-proposal-result" data-status={p.status}>
@@ -72,12 +68,13 @@ function ProposalResult({ proposal: p, showTarget, project }: { proposal: TaskPr
 }
 
 /**
- * 確かめのカード（チャットの行の下・1 件の画面・タスク候補の行の下で同じ）。まだ押されていなければ押せるカード、押したあとは結果の 1 行。
+ * 確かめのカード（チャットの行の下・1 件の画面・タスク候補の行の下で同じ）。押せるもの（isPressable）は押せるカード、押したあとと
+ * なくした種類（前に出した状態の確かめ・ステップを変える。押せない）は結果の 1 行。
  * showTarget: 対象のタスク・候補を見出しに出す（チャットの行。1 件の画面・候補の行の下では、その対象なので出さない）。
  * project: 共通のチャットからほかのプロジェクトへ出した確かめで、番号・タスク候補の前に付けるプロジェクトの名前（「kickoff 0063」）
  */
 export function ProposalCard({ proposal, showTarget, project = null }: { proposal: TaskProposal; showTarget: boolean; project?: string | null }) {
-  return proposal.status === "pending" ? (
+  return isPressable(proposal) ? (
     <PendingProposal proposal={proposal} showTarget={showTarget} project={project} />
   ) : (
     <ProposalResult proposal={proposal} showTarget={showTarget} project={project} />

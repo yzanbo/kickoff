@@ -3,6 +3,8 @@ import { test } from "vitest";
 import { makeChat } from "@shared/chat/testing";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import {
+  aiImplWorkplaceOf,
+  IMPL_WORK_STATES,
   implWorkplacePatch,
   inferLegacyImplWorkplace,
   matchesImplWorkplace,
@@ -131,4 +133,34 @@ test("resolveImplWorkplace・matchesImplWorkplace・ヘルパー: 記録あり�
 
   assert.deepEqual(workplaceOfChat(makeChat(1, { worktree_path: "/wt-1" })), { kind: "worktree", worktree_path: "/wt-1" });
   assert.deepEqual(implWorkplacePatch({ kind: "main", worktree_path: "/ignored" }), { impl_workplace_kind: "main", impl_worktree_path: null });
+});
+
+test("aiImplWorkplaceOf: ステップ作成を通って作業中へ入れば上書きし、直接入ったときは記録があれば残す（ない・確かめられないなら記録する）", () => {
+  const mainChat = { kind: "main", worktree_path: null } as const;
+  const wtChat = { kind: "worktree", worktree_path: "/wt-new" } as const;
+  const kept = { kind: "worktree", worktree_path: "/wt-impl", branch: "task/0001-a", recorded: true } as const;
+  const gone = { kind: "unavailable", reason: "missing_worktree", worktree_path: "/wt-gone", recorded: true } as const;
+
+  // ステップ作成を通って入った（実装ステップ作成 → 実装中・実装後レビュー修正ステップ作成 → 実装後レビュー修正中）は、記録があっても上書きする
+  assert.deepEqual(aiImplWorkplaceOf({ from: "impl_step_writing", to: "implementing" }, wtChat, kept), wtChat);
+  assert.deepEqual(aiImplWorkplaceOf({ from: "impl_review_fix_step_writing", to: "impl_review_fixing" }, mainChat, kept), mainChat);
+
+  // ほかの状態から直接入った（「実装中に戻して」など。実装・直しの 4 つ）は、確かめられる記録があれば書き換えない
+  for (const to of IMPL_WORK_STATES) {
+    const from = to === "implementing" ? "impl_review_checking" : "impl_review_waiting";
+    assert.equal(aiImplWorkplaceOf({ from, to }, mainChat, kept), null, to);
+    assert.equal(aiImplWorkplaceOf({ from, to }, mainChat, { kind: "main", recorded: true }), null, to);
+    // 記録がない・確かめられない（記録したワークツリーを消した）ときは、ないのと同じに扱い記録する
+    assert.deepEqual(aiImplWorkplaceOf({ from, to }, wtChat, null), wtChat, to);
+    assert.deepEqual(aiImplWorkplaceOf({ from, to }, mainChat, gone), mainChat, to);
+  }
+  // 直しのステップ作成から実装中へ・実装ステップ作成から修正中へは、ステップ作成を通ったことにしない
+  assert.equal(aiImplWorkplaceOf({ from: "impl_review_fix_step_writing", to: "implementing" }, wtChat, kept), null);
+  assert.equal(aiImplWorkplaceOf({ from: "impl_step_writing", to: "impl_review_fixing" }, wtChat, kept), null);
+
+  // 実装・直しの状態でない・同じ状態・ほかのプロジェクトのチャット（null）は記録しない
+  assert.equal(aiImplWorkplaceOf({ from: "implementing", to: "impl_review_waiting" }, wtChat, null), null);
+  assert.equal(aiImplWorkplaceOf({ from: "impl_review_checking", to: "impl_reviewing" }, wtChat, gone), null);
+  assert.equal(aiImplWorkplaceOf({ from: "implementing", to: "implementing" }, wtChat, null), null);
+  assert.equal(aiImplWorkplaceOf({ from: "impl_step_writing", to: "implementing" }, null, null), null);
 });

@@ -4,9 +4,8 @@
 import { z } from "zod";
 import { defineAiTool, type AiToolGroup } from "@/foundation/core/aiTools/tool";
 import { isCommonChatTurn, projectRefInput, projectRefSchema } from "@/features/chat/core/index";
-import { TASK_STATES } from "@shared/chat/chatTask";
-import { FINDING_STATUSES } from "@shared/tasks/reviews";
-import { STEP_KINDS } from "@shared/tasks/steps";
+import { TASK_PHASE_LABELS, TASK_PHASES, TASK_STATE_LABELS, TASK_STATES, taskPhaseOf } from "@shared/chat/chatTask";
+import { FINDING_STATUSES, REVIEW_PARTS } from "@shared/tasks/reviews";
 import { CANDIDATE_EDIT_KINDS, LINK_CHAT_ACTIONS, TASK_EDIT_KINDS, TASK_TOOLS } from "@shared/tasks/tools";
 import { AI_PROPOSAL_KINDS, TASK_NAME_MAX, TASK_REF_KINDS, TASK_REF_TARGET_MAX, TASK_SEARCH_MAX, TASK_TEXT_MAX } from "@shared/tasks/types";
 import type { TaskToolDeps } from "./aiTaskBase";
@@ -14,15 +13,20 @@ import { proposeTask } from "./aiTaskProposals";
 import { createTaskReads } from "./aiTaskReads";
 import { createTaskWrites } from "./aiTaskWrites";
 
+/** 状態の流れ（大グループごとに流れの順で並べる。名前は画面と同じものを使い、状態を変えたときに案内がずれないようにする） */
+const STATE_FLOW = TASK_PHASES.map((phase) => TASK_STATES.filter((s) => taskPhaseOf(s) === phase).map((s) => TASK_STATE_LABELS[s]).join(" → ")).join("、");
+
 /** タスクのツールの使い方（MCP の instructions として AI に渡す） */
 const TASK_INSTRUCTIONS = [
   "list_tasks・read_task・edit_candidate・create_task・edit_task・check_step・link_chat・propose_task は、Kickoff のタスク（ツールパネルの「タスク」。番号付きのフォルダ（資料の置き場）と、状態・ステップ・参考資料の組。番号が ID で「63」「0063」と呼ばれる）とタスク候補（タスク化する前の思いつき）を扱う。どれも聞かずに使う（誰が変えたかは記録に残る）。",
-  "「63 を実行して」「調べて」「続けて」「レビューして」と頼まれたら、read_task で読み、link_chat でこのチャットをつなぐ（読むだけではつながらない）。",
+  "「63 を実行して」「仕様レビューして」「続けて」「レビューして」「直して」と頼まれたら、read_task で読み、link_chat でこのチャットをつなぐ（読むだけではつながらない）。いまの状態の作業でなければ、確かめを出さずに edit_task の state で当たる状態へ聞かずに移してから始める（ボタンと同じ移す先: 「実行して」「実装して」は実装ステップ作成、「仕様レビューして」は仕様レビュー中、実装のあとの「レビューして」は実装後レビュー中、「直して」は大グループが仕様なら仕様レビュー修正中・ほかは実装後レビュー修正ステップ作成。終えた作業の続き（「実装の続きをして」）は実装中・実装後レビュー修正中へ直に移す）。",
   "タスクを作る・名前を変える・取消の理由を直す・タスク候補をゴミ箱へ入れる・タスク候補のフォルダを作る / 名前を変える / 消すのは、頼まれたときだけ。自分で見つけたことは edit_candidate の add でタスク候補へ入れる。",
   "タスクの作業で PR・Issue を作ったら、聞かずに edit_task の add_github でそのタスクに紐づける。ほかの PR・Issue の紐づけ（人が作ったものなど）と外す（remove_github）のは、頼まれたときだけ。番号だけ言われたら「#45」のまま url に渡す（Kickoff がプロジェクトの連携先のリポジトリで、PR か Issue かを引く）。",
-  "ステップは回ごと（直しで検討中へ戻すたびに新しい回が空から始まる。変えられるのはいまの回だけ）で、1 つの回に実行のリスト（実装ステップ）とレビューのリスト（レビュー中に見る観点）がある。実行のリストは確定したら足すだけ。レビューのリストはレビューを始めるときに書き（edit_task の write_review_steps）、確かめなしで直せる。レビューで見つけた問題は edit_task の add_finding でレビュー指摘として登録し、修正時は update_finding（finding_status: fixed、note に修正内容）で修正済みにする（再レビューで同じ問題が残っていれば update_finding で未対応へ戻す）。見送りにできるのは利用者だけ。",
-  "状態は 検討中 → 実行待ち → 実装中 → レビュー待ち → レビュー中 → 確認待ち → レビュー指摘修正中 → 完了（と取消）。「待ち」は利用者の番、「中」は AI の番。edit_task の state で聞かずに移すのは、始めるとき（実行待ち → 実装中・レビュー待ち → レビュー中）・終えたとき（実装中 → レビュー待ち・レビュー中 → 確認待ち・レビュー指摘修正中 → レビュー待ち）と、チャットで頼まれた戻し（レビュー待ち・確認待ち・完了 → 検討中・完了 → 確認待ち）。レビュー指摘修正中への移行・完了は利用者だけ。",
-  "実行待ちにする・確定したステップを消す / 書き換える・取消・取消から戻す・つなぎ替え・タスク候補の完了 / 取消は、propose_task で確かめを出す（押すのは利用者。出したら待たずに作業を続ける。結果は次に送るときの指示で伝わる）。タスクを消す・ほかのチャットをつなぐのは利用者だけ。",
+  "ステップは「実装 N」「直し N」のリスト（実装ステップ作成・実装後レビュー修正ステップ作成に入ると、チェックのあるリストなら次のリストが作られる。いまのリストは、状態に入って最後に使い始めたもの）の行。完了条件は、行に付けた完了条件の印で決まる（1 つのリストに 1 つ。完了条件の行は edit_task の add_step に goal: true を付けて足すと、いちばん下に入って印が付く。付け替えは set_goal）。位置を指定せずに足す行は、いまのリストの完了条件の行の上に入る。チェックのないステップは、どのリストのものでも聞かずに直せる・消せる。チェックの付いたステップは直さない・消さない・チェックを外さない（誤りに気づいたら、チャットで利用者に伝える。直すのは利用者）。",
+  "レビュー（仕様レビュー・実装後レビュー）は側ごとに回で記録する。レビュー中に観点を書く・チェックする・指摘を書くと、その側の回が始まる（中断していた回は、見ていたものが同じなら続き、変わっていれば閉じて新しい回）。観点は始めに edit_task の write_viewpoints で書き（チェックのないものだけを書き直し、チェック済みは残る。実装後レビューは part でコード・仕様に分ける）、1 つ見たら check_step の viewpoint_id でチェックを入れる。チェックの付いた観点も、ステップと同じく直さない・消さない・チェックを外さない。最初から見直すときは new_review で新しい回にする。レビューで見つけた問題は edit_task の add_finding でレビュー指摘として登録する（実装後レビューは part でコード・仕様に分ける）。指摘ごとにチップを選ぶ: AI が決めて直してよいものは「AI に任せてよい」（needs_human を省く。☑ が付く）、人に聞きたいもの（直す先がコードか .md か迷うものなど）は「人の判断が要る」（needs_human: true と、問い question・選択肢 options（おすすめの 1 つに recommended）・「直さない」の理由 skip_reason）。直すときは ☑ の付いた指摘だけを、答えがあればその答えに従って直し、1 件直すたびに update_finding（finding_status: fixed、note に修正内容）で修正済みにする（再レビューで同じ問題が残っていれば update_finding で未対応へ戻し、チップを付け直す）。☑ の付いた「人の判断が要る」指摘に答えがなければ、直し始める前にチャットで聞き、answer_finding で答えを書く。「この指摘だけ直して」と頼まれたら select_findings で ☑ を付け直す。見送り（update_finding の wont_fix）は、人に頼まれたときだけ（チャットで「直さない」と答えた・見送るよう頼まれたときは note に理由を書き、「そのほか」の答えが直さない意味のときは note を付けない。その答えの文が理由になる）。指摘がなくても、レビューを終えたら確認へ移して止まる。レビュー中から確認（仕様レビュー確認・実装後レビュー確認）へ移すと回を終え、ほかの状態へ移すとレビューを中断して入る前の状態へ戻してから移る（回が始まる前は確認へ移せない）。",
+  `状態は ${TASK_STATES.length} 個で、大グループ（${TASK_PHASES.map((p) => TASK_PHASE_LABELS[p]).join("・")}）に分かれる: ${STATE_FLOW}。AI の番（AI が作業する）は「〜中」と「〜ステップ作成」、仕様作成は利用者と AI で考え、ほかは利用者の番。edit_task の state で、どの状態へも聞かずに移す（作業を始めるとき・終えたとき・チャットで頼まれたとき。実装待ち・完了・取消・取消から戻すも、確かめを出さずに移す）。作業を終えたら次へ移す（実装中 → 実装後レビュー待ち・実装後レビュー中 → 実装後レビュー確認・実装後レビュー修正中 → 実装後レビュー修正済みなど）。ステップ作成では、ステップを書いたらそのまま実装中・実装後レビュー修正中へ移して進める（止まるのは利用者がはっきり頼んだときだけ。そのときは「ステップを書いたので確かめてください」と伝え、「進めて」と言われたら移す）。人の番の状態（〜待ち・〜確認・〜修正済み）では、自分では先へ進めない（チャットで頼まれたら移す）。`,
+  "AI の番の状態で、作業を頼まれたチャットかその子・孫のチャットの AI が作業中のあいだ（ロック）は、ほかのチャットからの状態の移しと、その状態の作業の書き込み（ステップ・チェック・観点・指摘など）が「チャット〇〇で AI が作業中です」と断られる。そのときは利用者に伝え、終わるのを待つか止めてもらう。",
+  "propose_task で確かめを出すのは、つなぎ替えとタスク候補の完了 / 取消だけ（押すのは利用者。出したら待たずに作業を続ける。結果は次に送るときの指示で伝わる）。タスクを消す・ほかのチャットをつなぐのは利用者だけ。",
 ];
 
 /** 共通のチャットにだけ足す使い方（ほかのプロジェクトのタスクを読み書きできる。チャットはつなげない。番号だけなら共通のタスク） */
@@ -47,7 +51,7 @@ export function taskToolGroup(d: TaskToolDeps): AiToolGroup {
         server: "kickoff_chat",
         name: TASK_TOOLS.list.name,
         title: TASK_TOOLS.list.label,
-        description: "タスクとタスク候補の一覧（番号・名前・状態・ステップの進み）。既定では完了・取消を含めない",
+        description: "タスクとタスク候補の一覧（番号・名前・状態・進み（状態ごとに、ステップ・レビューの観点・直す指摘））。既定では完了・取消を含めない",
         input: {
           query: z.string().max(TASK_SEARCH_MAX).optional().describe("探す文（番号・名前・ステップ・取消の理由・参考資料のメモ・タスク候補の名前。空白で区切ると全部を含むもの）"),
           include_closed: z.boolean().optional().describe("true なら完了・取消のタスクと候補も出す（頼まれたときだけ）"),
@@ -60,7 +64,7 @@ export function taskToolGroup(d: TaskToolDeps): AiToolGroup {
         server: "kickoff_chat",
         name: TASK_TOOLS.read.name,
         title: TASK_TOOLS.read.label,
-        description: "1 つのタスクの中身（状態・フォルダの場所・いまの回の実行とレビューのリスト（ステップの ID）と前の回の要約・レビュー履歴と指摘の ID・参考資料の ID・GitHub の紐づけの ID と状態・確かめ・タスクのチャット）と、このチャットとのつながりを読む（読むだけではつながない）",
+        description: "1 つのタスクの中身（状態・フォルダの場所・いまのリストのステップ（ID・チェック・完了条件）と前のリストの要約・レビューの記録と、レビュー中ならいまの回の観点の ID・指摘の ID・参考資料の ID・GitHub の紐づけの ID と状態・確かめ・タスクのチャット）と、このチャットとのつながりを読む（読むだけではつながない）",
         input: { number: taskNumber(), project: projectRefInput("タスクを読む") },
         readOnly: true,
         run: (input, turn) => reads.read(input, turn),
@@ -91,7 +95,7 @@ export function taskToolGroup(d: TaskToolDeps): AiToolGroup {
         name: TASK_TOOLS.create.name,
         title: TASK_TOOLS.create.label,
         description:
-          "タスクを作る（次の番号のフォルダを作って検討中に。頼まれたときだけ）。タスク候補からなら、候補の .md がフォルダへ移る。作ったタスクにはこのチャットをつなぐ（ほかのタスクにつながっていれば、つなぎ替えの確かめを出す）",
+          "タスクを作る（次の番号のフォルダを作って仕様作成に。頼まれたときだけ）。タスク候補からなら、候補の .md がフォルダへ移る。作ったタスクにはこのチャットをつなぐ（ほかのタスクにつながっていれば、つなぎ替えの確かめを出す。子チャットはつながない）",
         input: {
           name: z.string().max(TASK_NAME_MAX).optional().describe("タスクの名前（from_candidate と、どちらか 1 つ）"),
           from_candidate: z.string().max(TASK_REF_TARGET_MAX).optional().describe("タスク化するタスク候補の、フォルダからの相対パス"),
@@ -103,25 +107,68 @@ export function taskToolGroup(d: TaskToolDeps): AiToolGroup {
         server: "kickoff_chat",
         name: TASK_TOOLS.edit.name,
         title: TASK_TOOLS.edit.label,
-        description: "タスクのステップ・レビュー指摘・参考資料・GitHub の紐づけ・名前・取消の理由を変える、状態を移す（ステップ・指摘・紐づけの ID は read_task で確かめる）",
+        description: "タスクのステップ・レビューの観点と回・レビュー指摘・参考資料・GitHub の紐づけ・名前・取消の理由を変える、状態を移す（ステップ・観点・指摘・紐づけの ID は read_task で確かめる）",
         input: {
           kind: z
             .enum(TASK_EDIT_KINDS)
             .describe(
-              "add_step = いまの回のステップを足す（text・after・step_kind）・edit_step / remove_step = ステップを直す / 消す（step_id。実行のリストは確定前だけ・レビューのリストはいつでも）・write_review_steps = いまの回のレビューのリストを丸ごと書き直す（texts。チェックも消える）・add_finding = レビュー指摘を登録する（title・body・evidence）・update_finding = レビュー指摘を更新する（finding_id・finding_status（fixed か open）・note）・add_ref = 参考資料を足す（ref_kind・target・memo）・remove_ref = 参考資料を外す（ref_id）・add_github = GitHub の PR・Issue を紐づける（url）・remove_github = GitHub の紐づけを外す（github_link_id）・rename = 名前を変える（name。頼まれたときだけ）・cancel_reason = 取消の理由を直す（reason。頼まれたときだけ）・state = 状態を移す（state）",
+              "add_step = ステップを足す（text・after・goal）・edit_step / remove_step = ステップを直す / 消す（step_id。チェックのないものだけ。どのリストのものでも）・set_goal = その行（step_id）に完了条件の印を付け替える（並び・文・チェックは変えない。前の行の印は外れる）・write_viewpoints = いまのレビューの回のチェックのない観点を書き直す（viewpoints。チェック済みは残る）・add_viewpoint = 観点を足す（text・part・after）・edit_viewpoint / remove_viewpoint = 観点を直す / 消す（viewpoint_id。いまの回のチェックのないものだけ）・new_review = レビューを新しい回にする（いまの回を閉じて始め直す）・add_finding = レビュー指摘を登録する（title・body・evidence・part・チップ needs_human と question・options・skip_reason）・update_finding = レビュー指摘の状態を変える（finding_id・finding_status・note。未対応へ戻すときはチップも）・answer_finding = チャットで受けた答えを指摘に書く（finding_id・answer_option か answer_text）・select_findings = 直す範囲の ☑ を選んだ指摘だけに付け直す（finding_ids。「この指摘だけ直して」と頼まれたとき）・add_ref = 参考資料を足す（ref_kind・target・memo）・remove_ref = 参考資料を外す（ref_id）・add_github = GitHub の PR・Issue を紐づける（url）・remove_github = GitHub の紐づけを外す（github_link_id）・rename = 名前を変える（name。頼まれたときだけ）・cancel_reason = 取消の理由を直す（reason。頼まれたときだけ）・state = 状態を移す（state）",
             ),
           number: taskNumber(),
-          text: z.string().max(TASK_TEXT_MAX).optional().describe("add_step・edit_step: ステップの文（実行のリストは最後の行が完了条件）"),
-          step_kind: z.enum(STEP_KINDS).optional().describe("add_step: 足すリスト（run = 実行のリスト（省いたとき）・review = レビューのリスト）"),
-          texts: z.array(z.string().min(1).max(TASK_TEXT_MAX)).min(1).max(50).optional().describe("write_review_steps: レビューのリストの観点（上から見る順）"),
-          step_id: z.number().int().positive().optional().describe("edit_step・remove_step: ステップの ID"),
-          after: z.number().int().positive().nullable().optional().describe("add_step: 同じリストの、この ID のステップの後ろに足す（null で先頭、省くと最後）"),
+          text: z.string().max(TASK_TEXT_MAX).optional().describe("add_step・edit_step: ステップの文。add_viewpoint・edit_viewpoint: 観点の文"),
+          goal: z.boolean().optional().describe("add_step: true なら完了条件の行として、完了条件の印を付けてリストのいちばん下に足す（前の行の印は外れる。after とは一緒に使えない）"),
+          step_id: z.number().int().positive().optional().describe("edit_step・remove_step・set_goal: ステップの ID"),
+          after: z
+            .number()
+            .int()
+            .positive()
+            .nullable()
+            .optional()
+            .describe("add_step: この ID のステップの後ろ（そのステップのリスト）に足す（null でいまのリストの先頭。省くと、いまのリストの完了条件の行の上（完了条件の行がなければいちばん下））。add_viewpoint: この ID の観点の後ろに足す（null で先頭。省くといちばん下）"),
+          viewpoints: z
+            .array(z.object({ text: z.string().min(1).max(TASK_TEXT_MAX), part: z.enum(REVIEW_PARTS).optional() }))
+            .min(1)
+            .max(50)
+            .optional()
+            .describe("write_viewpoints: 見る観点（上から見る順。チェック済みの観点の後ろに並ぶ）"),
+          part: z
+            .enum(REVIEW_PARTS)
+            .optional()
+            .describe("add_viewpoint・viewpoints の各要素・add_finding: 実装後レビューの部分（code = コード（省いたとき）・spec = 仕様。仕様レビューの観点と指摘には使わない）"),
+          viewpoint_id: z.number().int().positive().optional().describe("edit_viewpoint・remove_viewpoint: 観点の ID（read_task の観点の行）"),
           title: z.string().max(TASK_NAME_MAX).optional().describe("add_finding: レビュー指摘のタイトル"),
           body: z.string().max(TASK_TEXT_MAX).optional().describe("add_finding: レビュー指摘の詳細な内容"),
           evidence: z.string().max(TASK_REF_TARGET_MAX).optional().describe("add_finding: ファイル・行などの根拠"),
-          finding_id: z.number().int().positive().optional().describe("update_finding: レビュー指摘の ID"),
-          finding_status: z.enum(FINDING_STATUSES).optional().describe("update_finding: 状態（fixed = 修正済み・open = 再レビューで未対応へ戻す。wont_fix は利用者のみ）"),
-          note: z.string().max(TASK_TEXT_MAX).optional().describe("update_finding: 修正内容（fixed のとき必須）または再指摘の理由"),
+          needs_human: z
+            .boolean()
+            .optional()
+            .describe("add_finding・update_finding（open へ戻すとき）: チップ。true = 人の判断が要る（question と options が要る。☑ は付かない）・省くか false = AI に任せてよい（☑ が付く）"),
+          question: z.string().max(TASK_TEXT_MAX).optional().describe("add_finding・update_finding（open）: 人に聞く問い（needs_human: true のとき）"),
+          options: z
+            .array(z.object({ text: z.string().min(1).max(TASK_TEXT_MAX), recommended: z.boolean().optional() }))
+            .max(8)
+            .optional()
+            .describe("add_finding・update_finding（open）: 選択肢（おすすめの 1 つに recommended: true。「直さない」は Kickoff がいつも最後に足すので書かない）"),
+          skip_reason: z.string().max(TASK_TEXT_MAX).optional().describe("add_finding・update_finding（open）: 「直さない」の選択肢に添える理由（例: いまの速さで困らないため）"),
+          finding_id: z.number().int().positive().optional().describe("update_finding・answer_finding: レビュー指摘の ID"),
+          finding_status: z
+            .enum(FINDING_STATUSES)
+            .optional()
+            .describe(
+              "update_finding: 状態（fixed = 修正済み・open = 未対応へ戻す（再レビューの再指摘はチップを付け直す。見送りから戻すときは、いつも人の判断が要るで、前に直さないと決めたことに触れた question と options が要る）・wont_fix = 見送り（人に頼まれたときだけ。note に理由））",
+            ),
+          note: z
+            .string()
+            .max(TASK_TEXT_MAX)
+            .optional()
+            .describe("update_finding: 修正内容（fixed のとき必須）・見送りの理由（wont_fix のとき。「そのほか」の答えのある指摘は省くとその答え）・再指摘の理由。answer_finding: 「直さない」の理由（指摘に理由がないとき）"),
+          answer_option: z.number().int().positive().optional().describe("answer_finding: 選んだ選択肢の番号（1 から。選択肢の数 + 1 は「直さない」で、すぐ見送りになる）"),
+          answer_text: z.string().max(TASK_TEXT_MAX).optional().describe("answer_finding: 「そのほか」の答え（利用者の言葉のまま）"),
+          finding_ids: z
+            .array(z.number().int().positive())
+            .max(100)
+            .optional()
+            .describe("select_findings: ☑ を付ける指摘の ID（直す範囲の中の未対応だけ。範囲の中のほかの ☑ は外れ、範囲の外の ☑ は変えない）"),
           ref_kind: z.enum(TASK_REF_KINDS).optional().describe("add_ref: 参考資料の種類（note = ノート・task = タスク・file = 作業場所のファイル・url・chat = チャット）"),
           target: z.string().max(TASK_REF_TARGET_MAX).optional().describe("add_ref: 先（note はノートのフォルダからの相対パス・file は作業場所からの相対パス・task は番号（ほかのプロジェクトのタスクは ref_project も）・url は URL・chat はチャットの ID）"),
           ref_project: projectRefSchema
@@ -136,12 +183,12 @@ export function taskToolGroup(d: TaskToolDeps): AiToolGroup {
             .describe("add_github: 紐づける PR・Issue の URL（github.com。ほかのリポジトリも可）か、プロジェクトの連携先のリポジトリの「#番号」"),
           github_link_id: z.number().int().positive().optional().describe("remove_github: GitHub の紐づけの ID（read_task の GitHub の行）"),
           name: z.string().max(TASK_NAME_MAX).optional().describe("rename: 新しい名前"),
-          reason: z.string().max(TASK_TEXT_MAX).optional().describe("cancel_reason: 取消の理由"),
+          reason: z.string().max(TASK_TEXT_MAX).optional().describe("cancel_reason・state（cancelled へ移すとき。省ける）: 取消の理由"),
           state: z
             .enum(TASK_STATES)
             .optional()
             .describe(
-              "state: 移す先（running = 実装中・review_waiting = レビュー待ち・reviewing = レビュー中・confirming = 確認待ち・considering = 検討中。聞かずに移せる先だけ。review_fixing・done・cancelled は利用者）",
+              "state: 移す先（spec_writing = 仕様作成・spec_reviewing = 仕様レビュー中・spec_review_checking = 仕様レビュー確認・spec_review_fixing = 仕様レビュー修正中・spec_review_fixed = 仕様レビュー修正済み・impl_waiting = 実装待ち・impl_step_writing = 実装ステップ作成・implementing = 実装中・impl_review_waiting = 実装後レビュー待ち・impl_reviewing = 実装後レビュー中・impl_review_checking = 実装後レビュー確認・impl_review_fix_step_writing = 実装後レビュー修正ステップ作成・impl_review_fixing = 実装後レビュー修正中・impl_review_fixed = 実装後レビュー修正済み・done = 完了・cancelled = 取消。どれも聞かずに移せる）",
             ),
           project: projectRefInput("タスクの"),
         },
@@ -151,10 +198,11 @@ export function taskToolGroup(d: TaskToolDeps): AiToolGroup {
         server: "kickoff_chat",
         name: TASK_TOOLS.check.name,
         title: TASK_TOOLS.check.label,
-        description: "いまの回のステップ（実行のリストもレビューのリストも）にチェックを入れる・外す（1 つ終えたら・見終えたらすぐ入れる。利用者の画面にすぐ出る）",
+        description: "ステップ（step_id）かレビューの観点（viewpoint_id）にチェックを入れる・外す（1 つ終えたら・見終えたらすぐ入れる。利用者の画面にすぐ出る。チェックの付いたもののチェックは外さない）",
         input: {
           number: taskNumber(),
-          step_id: z.number().int().positive().describe("ステップの ID"),
+          step_id: z.number().int().positive().optional().describe("ステップの ID（viewpoint_id と、どちらか 1 つ）"),
+          viewpoint_id: z.number().int().positive().optional().describe("レビューの観点の ID（いまのレビューの回のもの。step_id と、どちらか 1 つ）"),
           checked: z.boolean().optional().describe("false ならチェックを外す（省くと入れる）"),
           project: projectRefInput("タスクの"),
         },
@@ -164,7 +212,7 @@ export function taskToolGroup(d: TaskToolDeps): AiToolGroup {
         server: "kickoff_chat",
         name: TASK_TOOLS.link.name,
         title: TASK_TOOLS.link.label,
-        description: "このチャットをタスクにつなぐ・外す（つなぐのは、このチャットがどのタスクにもつながっていないときだけ）",
+        description: "このチャットをタスクにつなぐ・外す（つなぐのは、このチャットがどのタスクにもつながっていないときだけ。子チャットは親と同じタスクになるので、つなぐ・外すはできない）",
         input: {
           number: taskNumber(),
           action: z.enum(LINK_CHAT_ACTIONS).optional().describe("link = つなぐ（省いたとき）・unlink = 外す"),
@@ -176,22 +224,17 @@ export function taskToolGroup(d: TaskToolDeps): AiToolGroup {
         server: "kickoff_chat",
         name: TASK_TOOLS.propose.name,
         title: TASK_TOOLS.propose.label,
-        description: "利用者が押すと変わる確かめを出す（待たない。同じタスク・候補の同じ種類のまだ押されていない確かめは置き換わる）",
+        description:
+          "利用者が押すと変わる確かめを出す（つなぎ替えとタスク候補の完了 / 取消だけ。待たない。同じタスク・候補の同じ種類のまだ押されていない確かめは置き換わる）。状態を移す・チェックのないステップを直すのに確かめは出さない（edit_task で聞かずにする）",
         input: {
           kind: z
             .enum(AI_PROPOSAL_KINDS)
             .describe(
-              "confirm_steps = 実行待ちにする（いまの回の実行のリストを確定する）・edit_steps = いまの回の実行のリストの確定したステップを消す / 書き換える（remove・replace）・cancel = 取消にする（reason）・restore = 取消から検討中へ戻す・relink_chat = このチャットをこのタスクへつなぎ替える・candidate_done / candidate_cancel = タスク候補を完了 / 取消にする（candidate_path。取消は reason）",
+              "relink_chat = このチャットをこのタスクへつなぎ替える（子チャットは出せない）・candidate_done / candidate_cancel = タスク候補を完了 / 取消にする（candidate_path。取消は reason）",
             ),
-          number: taskNumber().optional().describe("タスクの番号（タスク候補の確かめでなければ要る）"),
+          number: taskNumber().optional().describe("relink_chat: つなぎ替える先のタスクの番号（「0063」なら 63）"),
           candidate_path: z.string().max(TASK_REF_TARGET_MAX).optional().describe("candidate_done・candidate_cancel: 候補の、タスク候補のフォルダからの相対パス"),
-          reason: z.string().max(TASK_TEXT_MAX).optional().describe("cancel・candidate_cancel: 取消の理由の下書き（利用者が直せる）"),
-          remove: z.array(z.number().int().positive()).max(100).optional().describe("edit_steps: 消すステップの ID"),
-          replace: z
-            .array(z.object({ id: z.number().int().positive(), text: z.string().min(1).max(TASK_TEXT_MAX) }))
-            .max(100)
-            .optional()
-            .describe("edit_steps: 書き換えるステップの ID と新しい文"),
+          reason: z.string().max(TASK_TEXT_MAX).optional().describe("candidate_cancel: 取消の理由の下書き（利用者が直せる）"),
           note: z.string().max(TASK_TEXT_MAX).optional().describe("利用者に添える一言（なぜ出すか）"),
           project: projectRefInput("タスクの"),
         },

@@ -1,7 +1,7 @@
 import type { RunShell } from "./shell";
 import { queueStateOf } from "@/features/chat/core/live";
 import type { QueueCommand } from "@shared/chat/queueCommand";
-import type { Chat, QueueGateMeta } from "@shared/chat/types";
+import type { Chat, QueueGateMeta, WorkChain } from "@shared/chat/types";
 import type { QueueState } from "@shared/chat/chatLive";
 import type { QueueSendBody, SendBody, SendResult } from "@shared/chat/send";
 import { marksOf } from "@shared/chat/handoff";
@@ -15,6 +15,8 @@ import type { Lane, RunEvent } from "@/features/chat/core/run/machine/types";
 export interface InternalSendOptions {
   gate?: QueueGateMeta;
   queueBehindExisting?: boolean;
+  /** 止まった作業を続ける指示（自動の再開）が引き継ぐ一続きの作業 */
+  chain?: WorkChain;
 }
 
 export function queueWindow(shell: RunShell) {
@@ -28,6 +30,7 @@ export function queueWindow(shell: RunShell) {
       attachments: body.attachments ?? [],
       marks: marksOf(body),
       ...(internal.gate ? { gate: internal.gate } : {}),
+      ...(internal.chain ? { chain: internal.chain } : {}),
     };
     const done = shell.run(chatId, {
       type: "send",

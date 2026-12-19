@@ -1,0 +1,186 @@
+/*
+ * レビュー指摘の行（features/tasks/detail/TaskFindingRow・FindingQuestion）: ☑・開閉・タイトル・「仕様レビュー」のバッジ・チップ・状態のバッジと、
+ * 開いたときの中身（問いと選択肢・「そのほか」の欄・答え・直した中身・経緯・状態を変えるボタン）
+ */
+@layer feature {
+  .task-findings {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .task-finding-item {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .task-finding-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-height: var(--row-tight);
+    padding: 3px 4px;
+    border-radius: var(--radius-sm);
+    font-size: var(--fs-13);
+  }
+
+  .task-finding-select {
+    flex: none;
+    margin: 0;
+  }
+
+  /* ☑ を付けられない行（修正済み・見送り）でも、タイトルの位置を ☑ のある行にそろえる */
+  .task-finding-select-spacer {
+    flex: none;
+    width: 13px;
+  }
+
+  .task-finding-toggle {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-xs);
+    color: var(--muted);
+    background: none;
+    cursor: pointer;
+  }
+
+  .task-finding-toggle:hover,
+  .task-finding-toggle:focus-visible {
+    color: var(--text);
+    background: var(--hover);
+  }
+
+  /* 題の幅が 10em を切るときは、バッジとチップの組を次の行へ送る（細いツールパネルで、題が 1〜2 文字ずつ折り返さないように） */
+  .task-finding-title {
+    flex: 1 1 10em;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* 「仕様レビュー」のバッジ・チップ・状態のバッジの組。次の行へ送ったときも、1 行のときと同じく右に寄せる */
+  .task-finding-tags {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+  }
+
+  .task-finding-item[data-status="fixed"] .task-finding-title,
+  .task-finding-item[data-status="wont_fix"] .task-finding-title {
+    color: var(--muted);
+    text-decoration: line-through;
+  }
+
+  /* 「仕様レビュー」のバッジ（実装後レビューの中の「仕様」の部分と見分ける。目立たせすぎない） */
+  .task-finding-spec {
+    flex: none;
+    font-size: var(--fs-11);
+    --tag-color: var(--muted);
+  }
+
+  /* チップ（押して付け替える）。「人の判断が要る」は人の答えを待つ色 */
+  .task-finding-chip {
+    flex: none;
+    font-size: var(--fs-11);
+    --tag-color: var(--muted);
+  }
+
+  .task-finding-chip[data-human] {
+    --tag-color: var(--state-needs-input);
+  }
+
+  .task-finding-badge {
+    flex: none;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: var(--fs-11);
+    line-height: 16px;
+    background: var(--fill-chip);
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .task-finding-badge[data-status="open"] {
+    color: var(--dot-needs-input);
+    background: color-mix(in srgb, var(--dot-needs-input) 16%, transparent);
+  }
+
+  .task-finding-badge[data-status="fixed"] {
+    color: var(--dot-unread);
+    background: color-mix(in srgb, var(--dot-unread) 16%, transparent);
+  }
+
+  .task-finding-details {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0 0 8px 26px;
+    padding: 6px 8px;
+    border-left: 2px solid var(--border);
+  }
+
+  .task-finding-body,
+  .task-finding-meta {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .task-finding-question {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .task-finding-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  /* 選択肢の文は長いことがあるので折り返す。選んだものは色の枠で見せる */
+  .task-finding-option {
+    max-width: 100%;
+    white-space: normal;
+    text-align: start;
+  }
+
+  .task-finding-option[data-look="outline"] {
+    --btn-tone: var(--accent);
+  }
+
+  .task-finding-recommended {
+    flex: none;
+    font-size: var(--fs-11);
+    --tag-color: var(--accent);
+  }
+
+  .task-finding-other {
+    display: flex;
+    gap: 6px;
+  }
+
+  .task-finding-other > input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .task-finding-history {
+    margin: 0;
+    padding-left: 16px;
+  }
+
+  .task-finding-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+}

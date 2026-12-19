@@ -1,103 +1,113 @@
-// タスクの流れの決まり（移り方・確かめがいまも押せるか）。コア・画面・AI のツールで同じものを使う（一覧の並びは @shared/chat/chatTask）
-import type { TaskState } from "@shared/chat/chatTask";
-import type { CandidateState, ProposalPayload } from "./types";
+// タスクの流れの決まり（人がメニュー・ドラッグで入れる状態・AI が作業を終えたときの移り先・確かめがいまも押せるか）。
+// コア・画面・AI のツールで同じものを使う（一覧の並び・大グループ・誰の番は @shared/chat/chatTask）
+import { isAiTurnState, TASK_STATE_LABELS, type TaskState } from "@shared/chat/chatTask";
+import { reviewCheckingStateOf, reviewFallbackBackOf, reviewingSideOf } from "./reviews";
+import type { CandidateState, ProposalPayload, TaskMoveVia, TaskSummary } from "./types";
 
 /**
- * 人が移せる先。進める: 検討中 → 実行待ち（ステップの確定）→ 実装中 → レビュー待ち →（レビューを頼む）レビュー中 → 確認待ち → 完了（初回の軽いものはレビュー待ちから完了）。
- * 確認待ちから指摘を選んでレビュー指摘修正中 → 修正後はレビュー待ちへ戻して再レビュー。
- * 戻す: レビュー待ち・確認待ち・完了 → 検討中（直す）、完了 → 確認待ち（もう一度見る）、取消 → 検討中。完了・取消のほかはどれからも取消へ
+ * 人も AI も、どの状態からどの状態へも移せる（状態を移すことに前の状態の決まりはない）。ただし AI の番（青）の状態へは、
+ * 人はメニュー・ドラッグでは入れない（青は AI が作業しているのを表すが、人が入れても作業する AI がいないため。入るのは AI に頼んだときだけ）。
+ * 人がメニュー・ドラッグでその状態へ入れないときの理由（入れれば null）
  */
-const MOVES: Record<TaskState, readonly TaskState[]> = {
-  considering: ["ready", "cancelled"],
-  ready: ["running", "cancelled"],
-  running: ["review_waiting", "cancelled"],
-  review_waiting: ["reviewing", "done", "considering", "cancelled"],
-  reviewing: ["confirming", "cancelled"],
-  confirming: ["review_fixing", "done", "considering", "cancelled"],
-  review_fixing: ["review_waiting", "cancelled"],
-  done: ["confirming", "considering"],
-  cancelled: ["considering"],
+export function handMoveBlockReason(to: TaskState): string | null {
+  return isAiTurnState(to) ? AI_TURN_ENTRY_NOTE : null;
+}
+
+/** 青の状態の項目を押せない理由（状態のメニューに添える） */
+export const AI_TURN_ENTRY_NOTE = "AI に頼むと入ります";
+
+/**
+ * 人がその移し方で状態へ入れないときの理由（入れれば null。コアが PATCH で確かめる）。メニュー・ドラッグは青へ入れない（handMoveBlockReason）。
+ * 知らせ・元に戻す・頼むボタンは青へも入れる（元に戻すのは作業を新しく始めるのではなく、頼むボタンは AI に頼むので）
+ */
+export const moveBlockReason = (to: TaskState, via: TaskMoveVia): string | null => (via === "menu" || via === "drag" ? handMoveBlockReason(to) : null);
+
+/** レビュー中から、終えるか中断するか以外で移そうとしたときの理由（人の PATCH の 400） */
+export const REVIEW_EXIT_ONLY = "レビュー中からは、終えて確認にするか、中断して戻すだけです";
+/** 回が始まる前に人が確認へ移そうとしたときの理由（終える回がないので、件数を固められない） */
+export const REVIEW_NOT_STARTED = "まだレビューを始めていないので、確認にはできません。中断して戻してください";
+
+/**
+ * 人がレビュー中（仕様・実装後）から移すときに止める理由（止めなければ null。コアが PATCH で確かめる）。抜けるのは 2 つだけ:
+ * その側の確認へメニューで移す（回を終えて件数を固める。回が始まる前は終える回がないので止める）と、中断して入る前の状態へ戻す（via: undo。back は状態の履歴の最後の行の from）。
+ * 自由に移せると、記録を終えたのか続きのために残したのかを、移した先から推し量るしかないため
+ */
+export function reviewExitBlockReason(from: TaskState, to: TaskState, via: TaskMoveVia, ctx: { started: boolean; back: TaskState }): string | null {
+  const side = reviewingSideOf(from);
+  if (side === null || to === from) return null;
+  if (via === "menu" && to === reviewCheckingStateOf(side)) return ctx.started ? null : REVIEW_NOT_STARTED;
+  return via === "undo" && to === ctx.back ? null : REVIEW_EXIT_ONLY;
+}
+
+/** 元に戻すボタンで、決まりの外へ戻そうとしたときの理由（人の PATCH の 400） */
+export const UNDO_ONLY = "元に戻せるのは、レビューを中断して戻すときと、AI が完了・取消にしたタスクをその前の状態へ戻すときだけです";
+
+/**
+ * 人が元に戻すボタン（via: undo）で移すときに止める理由（止めなければ null。コアが PATCH で確かめる）。戻せるのは 2 つだけ: レビュー中から中断して戻す
+ * （reviewExitBlockReason が決める）と、片付けの知らせの出ている完了・取消から、完了・取消にする前の状態（cleanupBack。知らせがなければ null）へ戻す
+ * （［完了にしない］）。元に戻すは青へも入れ、修正の状態へ入っても ☑ を付けないので、ほかの移しには使わせない
+ */
+export function undoBlockReason(from: TaskState, to: TaskState, via: TaskMoveVia, cleanupBack: TaskState | null): string | null {
+  if (via !== "undo" || to === from || reviewingSideOf(from) !== null) return null;
+  return to === cleanupBack ? null : UNDO_ONLY;
+}
+
+/** レビュー中の状態のメニューの項目（移す先・移し方・文） */
+export interface ReviewExitAction {
+  to: TaskState;
+  via: TaskMoveVia;
+  label: string;
+}
+
+/** レビュー中の状態のメニュー（「終えて確認にする」と「中断して戻す」。回が始まる前は終える回がないので中断だけ。レビュー中でなければ null） */
+export function reviewExitActionsOf(task: Pick<TaskSummary, "state" | "review_started" | "review_back_state">): ReviewExitAction[] | null {
+  const side = reviewingSideOf(task.state);
+  if (side === null) return null;
+  const checking = reviewCheckingStateOf(side);
+  const back = task.review_back_state ?? reviewFallbackBackOf(side);
+  const finish: ReviewExitAction = { to: checking, via: "menu", label: `レビューを終えて、${TASK_STATE_LABELS[checking]}にする` };
+  return [...(task.review_started ? [finish] : []), { to: back, via: "undo", label: `レビューを中断して、${TASK_STATE_LABELS[back]}に戻す` }];
+}
+
+/**
+ * 次へ（AI が作業を終えたときの既定の移り先）。AI の番（青）の状態だけにある: 仕様レビュー中 → 仕様レビュー確認・仕様レビュー修正中 → 仕様レビュー修正済み・
+ * 実装ステップ作成 → 実装中・実装中 → 実装後レビュー待ち・実装後レビュー中 → 実装後レビュー確認・実装後レビュー修正ステップ作成 → 実装後レビュー修正中・
+ * 実装後レビュー修正中 → 実装後レビュー修正済み
+ */
+const NEXT_STATES: Partial<Record<TaskState, TaskState>> = {
+  spec_reviewing: "spec_review_checking",
+  spec_review_fixing: "spec_review_fixed",
+  impl_step_writing: "implementing",
+  implementing: "impl_review_waiting",
+  impl_reviewing: "impl_review_checking",
+  impl_review_fix_step_writing: "impl_review_fixing",
+  impl_review_fixing: "impl_review_fixed",
 };
 
-/** 人がその状態へ移せるか */
-export const canMove = (from: TaskState, to: TaskState): boolean => MOVES[from].includes(to);
-
-/**
- * AI が聞かずに移せる先（「from>to」）。始める（実行待ち → 実装中・レビュー待ち → レビュー中）・終えた（実装中 → レビュー待ち・レビュー中 → 確認待ち・レビュー指摘修正中 → レビュー待ち）と、
- * チャットで頼まれたときの戻し（レビュー待ち・確認待ち・完了 → 検討中・完了 → 確認待ち）。実行待ちにする・レビュー指摘修正を始める・完了・取消・取消から戻すのは人だけ
- */
-const AI_MOVES: ReadonlySet<string> = new Set([
-  "ready>running",
-  "review_waiting>reviewing",
-  "running>review_waiting",
-  "reviewing>confirming",
-  "review_fixing>review_waiting",
-  "review_waiting>considering",
-  "confirming>considering",
-  "done>considering",
-  "done>confirming",
-]);
-
-/** レビュー指摘修正中へ直接移そうとしたときの理由（未対応の指摘を選んでから始める） */
-export const REVIEW_FIX_NEED_FINDINGS = "レビュー指摘欄で未対応の指摘を選んで「レビュー指摘を直す」から始めてください";
-
-/** 完了にできない理由（完了にできるなら null。コアの状態変更・画面のメニュー・一覧のドラッグで同じ条件を使う） */
-export function doneBlockReason(task: { state: TaskState; needs_re_review: boolean; open_findings_count: number }): string | null {
-  if (task.state === "review_waiting" && task.needs_re_review) {
-    return "レビュー指摘の修正後は、再レビューを済ませてから完了にしてください";
-  }
-  if (task.open_findings_count > 0) {
-    return `未対応のレビュー指摘が ${task.open_findings_count} 件あります。修正するか、理由を添えて見送ってから完了にしてください`;
-  }
-  return null;
-}
-
-/** AI が聞かずに移せるか */
-export const aiCanMove = (from: TaskState, to: TaskState): boolean => AI_MOVES.has(`${from}>${to}`);
-
-/**
- * 検討中へ戻すと、ステップの新しい回を作るか（レビュー待ち・確認待ち・完了からの直し。新しい回の実行のリストは空から書き直す）。
- * 取消から戻すときは作らない（やめた作業の続きで、いまの回を確定前に戻すだけ）
- */
-export const opensNewRound = (from: TaskState, to: TaskState): boolean => to === "considering" && from !== "cancelled" && canMove(from, to);
-
-/** 頼むボタンで送る前に移す先（実行待ち → 実行中・レビュー待ち → レビュー中。新しいチャットでも、いまあるチャットでも、最初の作業の文脈を移したあとの状態で書くため） */
-export function startMoveOf(state: TaskState): TaskState | null {
-  if (state === "ready") return "running";
-  return state === "review_waiting" ? "reviewing" : null;
-}
-
-/** 戻す確かめ（propose_task の restore）の戻す先（取消 → 検討中だけ。完了からは AI が聞かずに戻せるので確かめは要らない） */
-export const restoreTarget = (state: TaskState): TaskState | null => (state === "cancelled" ? "considering" : null);
-
-/** 取消にできる状態か（完了・取消のほか） */
-export const canCancel = (state: TaskState): boolean => canMove(state, "cancelled");
+/** AI が作業を終えたときの既定の移り先（人の番・完了・取消は null） */
+export const nextStateOf = (state: TaskState): TaskState | null => NEXT_STATES[state] ?? null;
 
 /** 確かめがいまも押せるかを決める、タスクと候補のいまの様子（ないものは null） */
 export interface ProposalTarget {
-  task: { state: TaskState; steps_confirmed_at: string | null } | null;
+  task: { state: TaskState } | null;
   candidate: { state: CandidateState } | null;
 }
 
-/** 確かめがいまも押せるか（出したあとで状態が変わって合わなくなったら押せない = 「済んでいます」） */
+/** 確かめがいまも押せるか（出したあとで合わなくなったもの・なくした種類のものは押せない = 「済んでいます」） */
 export function proposalApplies(payload: ProposalPayload, { task, candidate }: ProposalTarget): boolean {
   switch (payload.kind) {
-    case "confirm_steps":
-      return task?.state === "considering";
-    case "edit_steps":
-      return task !== null && task.steps_confirmed_at !== null && (task.state === "ready" || task.state === "running");
-    case "done":
-      // AI が完了の確かめを出すことはもうない（完了にするのは人だけ）。前に出した確かめは押せない
-      return false;
-    case "cancel":
-      return task !== null && canCancel(task.state);
-    case "restore":
-      return task !== null && restoreTarget(task.state) !== null;
     case "relink_chat":
       return task !== null;
     case "candidate_done":
     case "candidate_cancel":
       return candidate?.state === "open";
+    case "confirm_steps":
+    case "edit_steps":
+    case "done":
+    case "cancel":
+    case "restore":
+      // なくした種類（状態の確かめとステップを変える）。前に出したものは押しても動かさない（状態は AI が聞かずに移し、チェックのないステップは聞かずに直す）
+      return false;
   }
 }
 

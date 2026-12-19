@@ -50,9 +50,9 @@ export function makeChat(id: number, patch: Partial<Chat> = {}): Chat {
   };
 }
 
-/** チャットに添えるタスク（名前は「タスク<番号>」・検討中） */
+/** チャットに添えるタスク（名前は「タスク<番号>」・仕様作成） */
 export function makeChatTask(number: number, link: TaskLink = "direct", patch: Partial<ChatTask> = {}): ChatTask {
-  return { number, name: `タスク${number}`, state: "considering", state_changed_at: TEST_TIME, link, ...patch };
+  return { number, name: `タスク${number}`, state: "spec_writing", state_changed_at: TEST_TIME, link, ...patch };
 }
 
 /** makeEvent に渡す中身（type ごとの形。発言の message_uuid とツールの結果の is_error は省ける） */

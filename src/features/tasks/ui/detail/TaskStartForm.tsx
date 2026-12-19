@@ -4,59 +4,65 @@ import { Notice } from "@/foundation/ui/kit/Notice";
 import { ChatLabel, ChatStateMark, useChatStates } from "@/features/chat/ui";
 import { BranchNameField } from "./BranchNameField";
 import { TaskChatAiField } from "./TaskChatAiField";
-import { TaskPromptField, TaskStartCard, TaskStartFrame } from "./TaskStartFrame";
-import { taskWorktreeLabel } from "./taskStartModel";
+import { StepStopField, TaskPromptField, TaskStartCard, TaskStartFrame } from "./TaskStartFrame";
+import { chatStateTextOf, taskWorktreeLabel } from "./taskStartModel";
 import type { TaskStartState } from "./useTaskStart";
 
-/** どのチャットで: レビュー時は直結＋直結由来の親子チャット（実装場所一致のみ選択可。選べない理由・作業場所は行に添える）、ほかは直結チャット */
+/**
+ * どのチャットで: 実装後レビューは直結＋直結由来の親子チャット（実装場所一致のみ選択可。選べない理由・作業場所は行に添え、作業場所が違う・記録を確かめられない行には
+ * ［実装の作業場所をここにする］を出す）、ほか（仕様側も）は直結チャット。行の状態の文は、自動の再開待ちなら「自動の再開待ち」
+ */
 function TargetField({ s }: { s: TaskStartState }) {
   const { stateOf } = useChatStates();
   if (s.kind === "review") {
-    const newBlocked = s.reviewWorkplace !== null && !s.reviewWorkplace.canStart;
+    const w = s.reviewWorkplace;
     return (
       <fieldset className="task-start-field">
         <legend className="field-label">どのチャットで</legend>
-        {s.reviewWorkplace?.unavailableReason && (
+        {w?.kind === "pick" && (
           <Notice look="boxed" className="task-start-notice" role="status">
-            実装した作業場所を確認できません: {s.reviewWorkplace.unavailableReason}
+            実装した作業場所を確認できません: {w.reason}
+            <br />
+            新しいチャットで始めるときは、選んだ作業場所を実装の作業場所として記録してから頼みます。
           </Notice>
         )}
         {s.reviewCandidates.map((item, i) => (
-          <label key={item.chat.id} className={cx("check", item.disabled && "disabled")}>
-            <input
-              type="radio"
-              name="task-start-target"
-              disabled={item.disabled}
-              checked={s.target === item.chat.id}
-              onChange={() => s.pickTarget(item.chat.id)}
-            />
-            <span className="task-start-choice">
-              <span className="task-start-chat">
-                <ChatStateMark chat={item.chat} />
-                <span className="task-start-chat-name">
-                  <ChatLabel chat={item.chat} />
+          <div key={item.chat.id} className="task-start-row">
+            <label className={cx("check", item.disabled && "disabled")}>
+              <input
+                type="radio"
+                name="task-start-target"
+                disabled={item.disabled}
+                checked={s.target === item.chat.id}
+                onChange={() => s.pickTarget(item.chat.id)}
+              />
+              <span className="task-start-choice">
+                <span className="task-start-chat">
+                  <ChatStateMark chat={item.chat} />
+                  <span className="task-start-chat-name">
+                    <ChatLabel chat={item.chat} />
+                  </span>
                 </span>
+                <span className="muted small">
+                  {i === 0 && "いちばん最近 · "}
+                  {chatStateTextOf(item.chat, STATE_LOOKS[stateOf(item.chat)].label)}
+                  {` · ${item.workplaceLabel}`}
+                </span>
+                {item.disabledReason && <span className="task-start-disabled-reason small">{item.disabledReason}</span>}
               </span>
-              <span className="muted small">
-                {i === 0 && "いちばん最近 · "}
-                {STATE_LOOKS[stateOf(item.chat)].label}
-                {` · ${item.workplaceLabel}`}
-              </span>
-              {item.disabledReason && <span className="task-start-disabled-reason small">{item.disabledReason}</span>}
-            </span>
-          </label>
+            </label>
+            {item.implHere && (
+              <button type="button" className="btn task-start-row-action" data-size="sm" disabled={s.working} onClick={() => s.setImplHere(item)}>
+                実装の作業場所をここにする
+              </button>
+            )}
+          </div>
         ))}
-        <label className={cx("check", newBlocked && "disabled")}>
-          <input
-            type="radio"
-            name="task-start-target"
-            disabled={newBlocked}
-            checked={s.target === "new"}
-            onChange={() => s.pickTarget("new")}
-          />
+        <label className="check">
+          <input type="radio" name="task-start-target" checked={s.target === "new"} onChange={() => s.pickTarget("new")} />
           <span className="task-start-choice">
             <span>新しいチャットで始める</span>
-            {s.reviewWorkplace?.label && <span className="muted small">作業場所: {s.reviewWorkplace.label}</span>}
+            {w?.kind === "impl" && <span className="muted small">作業場所: {w.label}</span>}
           </span>
         </label>
       </fieldset>
@@ -77,7 +83,7 @@ function TargetField({ s }: { s: TaskStartState }) {
             </span>
             <span className="muted small">
               {i === 0 && "いちばん最近 · "}
-              {STATE_LOOKS[stateOf(chat)].label}
+              {chatStateTextOf(chat, STATE_LOOKS[stateOf(chat)].label)}
             </span>
           </span>
         </label>
@@ -92,7 +98,7 @@ function TargetField({ s }: { s: TaskStartState }) {
 
 /**
  * ［作業場所］の枠（「実行する」で Git の作業場所があるとき: 新しいワークツリー・いまのまま。
- * 指摘修正を新しいチャットで頼み、実行・レビュー済みワークツリーがあるとき: そのワークツリー・本体）。選ぶものがなければ枠ごと出さない
+ * 実装後レビュー修正中の［続ける］を新しいチャットで頼み、実行・レビュー済みワークツリーがあるとき: そのワークツリー・本体）。選ぶものがなければ枠ごと出さない
  */
 function PlaceCard({ s }: { s: TaskStartState }) {
   const choice = s.placeChoice;
@@ -139,7 +145,36 @@ function PlaceCard({ s }: { s: TaskStartState }) {
 }
 
 /**
- * ポップオーバーの中身: ［どのチャットで］の枠（頼む先のチャット・頼むチャットの AI・頼む文）→［作業場所］の枠 → 下に固定した始めるボタン。
+ * 実装後レビューで実装した作業場所を確かめられないときの、新しいチャットの［作業場所］の枠（本体か、いまあって使えるワークツリー）。
+ * 選んだ作業場所は、頼む前に実装の作業場所として記録する（上の知らせに書く）。ほかのときは出さない
+ */
+function ReviewPlaceCard({ s }: { s: TaskStartState }) {
+  const w = s.reviewWorkplace;
+  if (w?.kind !== "pick" || s.target !== "new") return null;
+  return (
+    <TaskStartCard>
+      <fieldset className="task-start-field">
+        <legend className="field-label">作業場所</legend>
+        {w.options.map((o) => (
+          <label key={o.value} className="check">
+            <input type="radio" name="task-start-review-place" checked={s.reviewPlace === o.value} onChange={() => s.pickReviewPlace(o.value)} />
+            {o.label === null ? (
+              <span>本体</span>
+            ) : (
+              <span className="task-start-choice">
+                <span>ワークツリー</span>
+                <span className="muted small">{o.label}</span>
+              </span>
+            )}
+          </label>
+        ))}
+      </fieldset>
+    </TaskStartCard>
+  );
+}
+
+/**
+ * ポップオーバーの中身: ［どのチャットで］の枠（頼む先のチャット・頼むチャットの AI・頼む文・ステップを書いたら止まる）→［作業場所］の枠 → 下に固定した始めるボタン。
  * 頼む文は選んだチャットに送るので同じ枠に入れ、作業場所は選んだチャットで選択肢が変わるのでその下に置く（上から順に決まり、下で選んでも上の選びが変わらない）。
  * ブランチの欄は Enter で始める（フォームを送る）
  */
@@ -149,10 +184,12 @@ export function TaskStartForm({ s, onStarted }: { s: TaskStartState; onStarted: 
     <TaskStartFrame submitLabel={s.starting ? "始めています…" : s.submitLabel} canSubmit={s.canStart} error={s.error ?? s.promptsError} onSubmit={submit}>
       <TaskStartCard>
         <TargetField s={s} />
-        <TaskChatAiField ai={s.ai} disabled={s.noPickableTarget} />
+        <TaskChatAiField ai={s.ai} />
         <TaskPromptField rows={7} value={s.text} placeholder={s.loadingPrompt ? "頼み方を読んでいます…" : undefined} onChange={s.setText} onSubmit={submit} />
+        {s.canStop && <StepStopField checked={s.stop} onChange={s.setStop} />}
       </TaskStartCard>
       <PlaceCard s={s} />
+      <ReviewPlaceCard s={s} />
     </TaskStartFrame>
   );
 }

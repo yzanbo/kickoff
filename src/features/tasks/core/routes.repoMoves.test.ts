@@ -27,12 +27,12 @@ function setupMoves() {
   const reviewingInWorktree = async (name: string, branch: string) => {
     const number = (await t.api("POST /api/projects/:projectId/tasks", { params: { projectId }, body: { name } })).body.task.number as number;
     await t.api("POST /api/projects/:projectId/tasks/:number/steps", { params: { projectId, number }, body: { text: "作る" } });
-    await t.api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number } });
-    const ran = await newChat(number, { text: "実行して", new_worktree_branch: branch });
+    await t.api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number }, body: { state: "impl_waiting", via: "menu" } });
+    const ran = await newChat(number, { text: "実行して", kind: "execute", new_worktree_branch: branch });
     await untilIdle({ call: t.call }, ran.body.chat.id);
-    await t.api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number }, body: { state: "review_waiting" } });
+    await t.api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number }, body: { state: "impl_review_waiting", via: "menu" } });
     const worktree = ran.body.chat.worktree_path as string;
-    const review = await newChat(number, { text: "レビューして", worktree_path: worktree });
+    const review = await newChat(number, { text: "レビューして", kind: "review", worktree_path: worktree });
     assert.equal(review.status, 201);
     await untilIdle({ call: t.call }, review.body.chat.id);
     return { number, worktree };
@@ -57,7 +57,7 @@ test("本体のフォルダを変える: 同じリポジトリなら実装した
   assert.deepEqual(after.reviews.map((r: { worktree_path: string | null }) => r.worktree_path), [moved]);
   assert.ok(taskEvents().some((e) => e.number === number));
   // 付け替えた作業場所なら、新しいチャットでレビューを続けられる（前のパスは断る）
-  assert.equal((await newChat(number, { text: "続けて", worktree_path: moved })).status, 201);
+  assert.equal((await newChat(number, { text: "続けて", kind: "review", worktree_path: moved })).status, 201);
 
   // 別のリポジトリへ変える → 付け替え先がないので記録は変えず、確認できない作業場所として見せる
   const { dir: elsewhere } = gitRepo({ dir: tempDir({ real: true }), files: { "z.txt": "z" } });

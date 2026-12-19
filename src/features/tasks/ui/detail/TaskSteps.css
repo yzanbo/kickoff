@@ -1,5 +1,5 @@
 /*
- * 1 件の画面のステップ（features/tasks/detail/TaskSteps）: いまの回の実行とレビューの 2 つのリストと、たたんだ前の回。
+ * 1 件の画面のステップ（features/tasks/detail/TaskSteps）: 作った順のリスト（実装 N・直し N）と回ごとのレビューの観点。いまのリストの見出しは色で示す。
  * 行はつまみ・チェック・文・誰がいつ・消すを 1 行に。行ごとつかんでリストの中で並べ替える（線は並べ替えの型 --drop-*）
  */
 @layer feature {
@@ -8,18 +8,14 @@
     margin: 2px 4px 4px;
   }
 
-  .task-step-round {
-    margin: 2px 4px 0;
-    font-size: var(--fs-13);
-    font-weight: 600;
-  }
-
   .task-step-list + .task-step-list {
     margin-top: 8px;
   }
 
-  .task-step-list-head {
-    padding: 2px 4px;
+  /* いまのリスト（最後に使い始めたもの）の見出し */
+  .task-step-list-name[data-current] {
+    color: var(--accent-fg);
+    font-weight: 600;
   }
 
   .task-steps {
@@ -117,6 +113,35 @@
   .task-step-goal {
     margin-left: 6px;
     white-space: nowrap;
+  }
+
+  /*
+   * ［完了条件にする］: 乗せた行・ピントのある行にだけ出し、消すボタンの左（誰がいつの上）に浮かせて重ねる（出し入れで行の文の幅を変えない。
+   * 下の地の色によらず読めるよう、浮いた地の小さな囲みにする）
+   */
+  .task-step-goal-set {
+    position: absolute;
+    top: 50%;
+    right: 28px;
+    padding: 1px 6px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-xs);
+    color: var(--muted);
+    white-space: nowrap;
+    background: var(--bg-elev);
+    transform: translateY(-50%);
+    opacity: 0;
+    pointer-events: none;
+    cursor: pointer;
+  }
+
+  .task-step-goal-set:hover {
+    color: var(--text);
+  }
+
+  .task-step:is(:hover, :focus-within) > .task-step-goal-set {
+    opacity: 1;
+    pointer-events: auto;
   }
 
   .task-step[data-editing] {

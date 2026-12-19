@@ -29,16 +29,19 @@ test("ファイルの木: 「.」で始まる名前とその中は出さない",
   assert.deepEqual(shape(taskFileTree(entries, "0001_a")), ["a.md"]);
 });
 
-test("レビューのファイル: タスクのフォルダの直下で番号のいちばん大きいもの（中のフォルダ・ほかのタスクは見ない）", () => {
+test("レビューのファイル: タスクのフォルダの直下で、その側の番号のいちばん大きいもの（古い「レビュー N.md」は実装後レビュー。中のフォルダ・ほかのタスクは見ない）", () => {
   const entries = [
     entry("タスク/0063_一覧/レビュー.md"),
     entry("タスク/0063_一覧/レビュー 2.md"),
+    entry("タスク/0063_一覧/実装後レビュー 3.md"),
+    entry("タスク/0063_一覧/仕様レビュー.md"),
     entry("タスク/0063_一覧/古い/レビュー 9.md"),
     entry("タスク/0064_ほか/レビュー 5.md"),
-    entry("タスク/0063_一覧/レビュー 3.md", true),
+    entry("タスク/0063_一覧/レビュー 4.md", true),
   ];
-  assert.equal(taskReviewFile(entries, "0063_一覧"), "レビュー 2.md");
-  assert.deepEqual(taskReviewFiles(entries, "0063_一覧"), ["レビュー 2.md", "レビュー.md"]);
-  assert.equal(taskReviewFile(entries, "0065_なし"), null);
+  assert.equal(taskReviewFile(entries, "0063_一覧", "impl"), "実装後レビュー 3.md");
+  assert.equal(taskReviewFile(entries, "0063_一覧", "spec"), "仕様レビュー.md");
+  assert.deepEqual(taskReviewFiles(entries, "0063_一覧"), ["仕様レビュー.md", "実装後レビュー 3.md", "レビュー 2.md", "レビュー.md"]);
+  assert.equal(taskReviewFile(entries, "0065_なし", "impl"), null);
   assert.deepEqual(taskReviewFiles(entries, "0065_なし"), []);
 });

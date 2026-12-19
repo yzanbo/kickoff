@@ -4,7 +4,7 @@ import { applyQueueCommand, isQueueReject, type QueueCommand } from "@shared/cha
 import { isClearCommand, isGatedMessage, queueActionOf } from "@shared/chat/queueActions";
 import type { QueueAction, QueuedMessage } from "@shared/chat/types";
 import { answerRestartQueue, deliverNow, NO_SESSION, pumpLater, resetHandoffQueue, startCompact, startItem, heldByTrust } from "./outbox";
-import { providerHandoffAllows, holdOf, isBusy, isSwitching, queuePaused, waitingEdit } from "./state";
+import { chained, providerHandoffAllows, holdOf, isBusy, isSwitching, queuePaused, waitingEdit } from "./state";
 import type { ChatRunState, Effect, Env, Lane, RunEvent } from "./types";
 
 /** 断る（step は状態を変えずに返す） */
@@ -32,10 +32,10 @@ function changesNowWhileTelling(s: ChatRunState, cmd: QueueCommand): boolean {
 /** いまのやり取りが終わったら、すぐ行う（送信待ちのいちばん上に入れる。@shared/chat/outbox の reserve） */
 const reserveAction = (s: ChatRunState, action: QueueAction, env: Env): ChatRunState => ({ ...s, outbox: reserve(s.outbox, action, env) });
 
-/** 送る（when: idle = 作業中なら 409・now = 作業中なら止めずに伝える・later = 作業中なら送信待ちへ） */
+/** 送る（when: idle = 作業中なら 409・now = 作業中なら止めずに伝える・later = 作業中なら送信待ちへ。自動の再開は止まった作業の一続きの作業を引き継ぐ） */
 export function sendOf(s: ChatRunState, e: Extract<RunEvent, { type: "send" }>, env: Env, effects: Effect[]): ChatRunState {
-  const { text, options, attachments, marks, gate } = e.message;
-  const item = newMessage(env, text, options, attachments, marks, gate);
+  const { text, options, attachments, marks, gate, chain } = e.message;
+  const item = chained(newMessage(env, text, options, attachments, marks, gate), chain ?? null);
   if (e.when === "now") return sendNow(s, item, env, effects, true);
   const mustQueue = Boolean(e.hold) || (Boolean(e.queueBehindExisting) && s.outbox.later.length > 0);
   if (e.when === "idle" || (!mustQueue && !isBusy(s))) return sendIdle(s, item, env, effects, true);
@@ -95,7 +95,6 @@ function sendNow(s: ChatRunState, item: QueuedMessage, env: Env, effects: Effect
  */
 export function queueOf(s: ChatRunState, cmd: QueueCommand, env: Env, effects: Effect[]): ChatRunState {
   const before = s.outbox;
-  const hadGateHold = s.gates.gateHold;
   if (cmd.op === "set_paused") {
     s = answerRestartQueue(s);
     const gate = s.gates.recovery;
@@ -105,16 +104,16 @@ export function queueOf(s: ChatRunState, cmd: QueueCommand, env: Env, effects: E
   if (isQueueReject(outbox)) return reject(s, effects, outbox.reject, outbox.message);
   if (changesNowWhileTelling(s, cmd)) return reject(s, effects, 409, TELLING);
   s = { ...s, outbox };
-  const headChanged = before.later[0]?.id !== outbox.later[0]?.id;
-  if (hadGateHold && headChanged) s = { ...s, gates: { ...s.gates, gateHold: null } };
+  if (cmd.op === "remove" || cmd.op === "clear") {
+    // 消した行のうち照らし合わせの印のあるものは、印を登録した機能に知らせる（タスクのいまの依頼を消したら、ロックを外すため）
+    const removed = before.later.filter((m) => isGatedMessage(m) && !outbox.later.some((x) => x.id === m.id));
+    if (removed.length > 0) effects.push({ do: "queue_removed", items: removed });
+  }
   if (cmd.op === "move" || cmd.op === "set_stops" || cmd.op === "stop_after" || cmd.op === "remove" || cmd.op === "clear") {
     const stopOpened = before.stops[0] === 0 && outbox.stops[0] !== 0;
-    return (stopOpened || (hadGateHold && headChanged)) && !queuePaused(s) && !isBusy(s) ? pumpLater(s, env, effects) : s;
+    return stopOpened && !queuePaused(s) && !isBusy(s) ? pumpLater(s, env, effects) : s;
   }
-  if (cmd.op === "set_paused") {
-    if (!outbox.paused && s.gates.gateHold) s = { ...s, gates: { ...s.gates, gateHold: null } };
-    return !outbox.paused && !isBusy(s) ? pumpLater(s, env, effects) : s;
-  }
+  if (cmd.op === "set_paused") return !outbox.paused && !isBusy(s) ? pumpLater(s, env, effects) : s;
   if (cmd.op === "edit" && before.now.some((m) => m.id === cmd.id)) return editingOf(s, "now", [], env, effects);
   return s;
 }
@@ -136,21 +135,15 @@ export function editingOf(s: ChatRunState, lane: Lane, ids: string[], env: Env, 
 /** すぐ送る（1 件・まとめて・順に）。引き継ぎを確かめるまで・AI の交代の準備中は 409 */
 export function queueSendOf(s: ChatRunState, e: Extract<RunEvent, { type: "queue_send" }>, env: Env, effects: Effect[]): ChatRunState {
   if (!providerHandoffAllows(env.providerHandoff) || isSwitching(s.phase)) return reject(s, effects, 409, HANDOFF_PENDING);
-  const activeGateHold = !isBusy(s) && s.gates.gateHold && s.outbox.later[0]?.id === s.gates.gateHold.item_id ? s.gates.gateHold : null;
   if (e.mode === "in_order") {
-    // 止めている・「ここまで」の印・先頭ゲート保留があっても再照合して順に送るよう、印を外して自動で送るに戻す
+    // 止めている・「ここまで」の印があっても順に送るよう、印を外して自動で送るに戻す
     if (s.outbox.later.length === 0) return reject(s, effects, 409, "送信待ちの指示がありません");
-    const cleared = activeGateHold ? { ...s, gates: { ...s.gates, gateHold: null } } : s;
-    return queueOf({ ...cleared, outbox: setStops(cleared.outbox, []) }, { op: "set_paused", paused: false }, env, effects);
-  }
-  if (activeGateHold) {
-    if (e.mode === "all") return reject(s, effects, 409, activeGateHold.reason);
-    if (e.mode === "now" && e.id !== activeGateHold.item_id) return reject(s, effects, 409, activeGateHold.reason);
+    return queueOf({ ...s, outbox: setStops(s.outbox, []) }, { op: "set_paused", paused: false }, env, effects);
   }
   s = resetHandoffQueue(s, env);
   if (e.mode === "now") return sendQueuedNow(s, e.id, env, effects);
   if (e.ids === undefined && s.outbox.later.some(isGatedMessage)) {
-    return reject(s, effects, 409, "レビュー依頼などの独立した指示が含まれるため、まとめて 1 件で送れません");
+    return reject(s, effects, 409, "タスクの依頼などの独立した指示が含まれるため、まとめて 1 件で送れません");
   }
   // すべて送るのは、起動したときの確かめにも答えたことにする（選んだものだけなら、残りはまだ決めていない）
   if (!e.ids) s = answerRestartQueue(s);
@@ -172,7 +165,7 @@ function sendQueuedNow(s: ChatRunState, id: string, env: Env, effects: Effect[])
   const action = queueActionOf(found);
   if (action && !providerHandoffAllows(env.providerHandoff, found)) return reject(s, effects, 409, "AI の引き継ぎが終わるまで、この操作はできません");
   if (action && !isBusy(s) && !env.hasSession) return reject(s, effects, 409, NO_SESSION[action]);
-  // ゲート付きの独立行（レビュー依頼）は作業中［すぐ送る］でも途中差し込み（tell）せず送信待ち先頭へ予約し、作業後に送る
+  // 印のある独立行（タスクの依頼など）は作業中［すぐ送る］でも途中差し込み（tell）せず送信待ち先頭へ予約し、作業後に送る
   if (isGatedMessage(found) && isBusy(s)) {
     effects.push({ do: "reply", result: "queued", id: found.id });
     return { ...s, outbox: reserveRow(s.outbox, id)! };
@@ -180,7 +173,7 @@ function sendQueuedNow(s: ChatRunState, id: string, env: Env, effects: Effect[])
   s = { ...s, outbox: takeLater(s.outbox, id)!.box };
   if (action === "compact") return compactOf(s, env, effects);
   if (action === "clear") return isBusy(s) ? reserveAction(s, "clear", env) : pumpLater(clearIdle(s, env, effects), { ...env, hasSession: false }, effects);
-  if (isGatedMessage(found)) return sendIdle({ ...s, gates: { ...s.gates, gateHold: null } }, found, env, effects);
+  if (isGatedMessage(found)) return sendIdle(s, found, env, effects);
   return sendNow(s, found, env, effects);
 }
 

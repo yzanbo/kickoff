@@ -23,19 +23,11 @@
     color: var(--warn);
   }
 
-  /* 選べないとき（どのチャットも選べないレビュー）は灰色にする。［∨］は閉じられるよう押せるまま */
-  .task-chat-ai-field.disabled :is(.field-label, .task-chat-ai-summary, .task-chat-ai-body) {
-    opacity: 0.72;
-  }
-
   .task-chat-ai-body {
     min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 6px;
-    margin: 0;
-    padding: 0;
-    border: 0;
   }
 
   .task-chat-ai-grid {

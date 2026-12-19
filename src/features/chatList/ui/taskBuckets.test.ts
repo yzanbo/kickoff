@@ -14,25 +14,25 @@ const chat = (id: number, linked: BucketTask | null, patch: Partial<Chat> = {}) 
 const pending = approvalIndex([]);
 const shape = (list: ChatBucket[]) => list.map((b) => [b.key, b.chats.map((c) => c.id)]);
 
-const running = task(70, "running");
-const ready = task(63, "ready");
-const considering = task(80, "considering");
+const implementing = task(70, "implementing");
+const implWaiting = task(63, "impl_waiting");
+const specWriting = task(80, "spec_writing");
 const doneOld = task(10, "done", "2026-11-01T00:00:00Z");
 const doneNew = task(20, "done", "2026-12-05T00:00:00Z");
 const cancelled = task(30, "cancelled");
 
 test("タスク別: タスクの一覧と同じ並び（流れの順。完了は新しい順）で、タスクなしはいちばん下。下書きはタスクなし", () => {
-  const chats = [chat(1, null), chat(2, doneOld), chat(3, ready), chat(4, cancelled), chat(5, running), chat(6, doneNew), chat(7, ready)];
+  const chats = [chat(1, null), chat(2, doneOld), chat(3, implWaiting), chat(4, cancelled), chat(5, implementing), chat(6, doneNew), chat(7, implWaiting)];
   const list = bucketChats(chats, { pending, by: "task", project: 1, drafts: [{ projectId: 1 }] });
   assert.deepEqual(shape(list), [["p1/t:63", [7, 3]], ["p1/t:70", [5]], ["p1/t:20", [6]], ["p1/t:10", [2]], ["p1/t:30", [4]], ["p1/t:none", [1]]]);
   assert.equal(list[0].label, "0063 t63");
-  assert.deepEqual(list[0].task, ready);
+  assert.deepEqual(list[0].task, implWaiting);
   assert.equal(list.at(-1)?.label, "タスクなし");
   assert.equal(list.at(-1)?.drafts.length, 1);
 });
 
 test("タスク別: keepEmpty なら、チャットのないタスクとタスクなしも出す（完了・取消のタスクはチャットのあるときだけ）", () => {
-  const tasksOf = (id: number) => (id === 1 ? [running, ready, considering, doneNew, cancelled] : undefined);
+  const tasksOf = (id: number) => (id === 1 ? [implementing, implWaiting, specWriting, doneNew, cancelled] : undefined);
   const list = bucketChats([chat(1, doneOld)], { pending, by: "task", project: 1, tasksOf, keepEmpty: true });
   assert.deepEqual(
     list.map((b) => b.key),
@@ -40,13 +40,13 @@ test("タスク別: keepEmpty なら、チャットのないタスクとタス�
   );
   // 一覧をまだ読んでいなければ、チャットのあるタスクとタスクなしだけ
   assert.deepEqual(
-    bucketChats([chat(1, ready)], { pending, by: "task", project: 1, tasksOf: () => undefined, keepEmpty: true }).map((b) => b.key),
+    bucketChats([chat(1, implWaiting)], { pending, by: "task", project: 1, tasksOf: () => undefined, keepEmpty: true }).map((b) => b.key),
     ["p1/t:63", "p1/t:none"],
   );
 });
 
 test("タスク別 × 状態順・アーカイブ済み: 中の階層のキーは親につなぎ、アーカイブ済みはタスクごと", () => {
-  const chats = [chat(1, ready, { status: "running" }), chat(2, ready), chat(3, ready, { archived_at: "x" }), chat(4, null, { archived_at: "x" })];
+  const chats = [chat(1, implWaiting, { status: "running" }), chat(2, implWaiting), chat(3, implWaiting, { archived_at: "x" }), chat(4, null, { archived_at: "x" })];
   const list = bucketChats(chats, { pending, by: ["task", "status"], project: 1, pinned: "nested", archived: "perBucket" });
   assert.deepEqual(shape(list), [["p1/t:63", [2, 1]], ["p1/t:none", []]]);
   assert.deepEqual(shape(list[0].children ?? []), [["p1/t:63/status:running", [1]], ["p1/t:63/status:read", [2]]]);
@@ -54,36 +54,60 @@ test("タスク別 × 状態順・アーカイブ済み: 中の階層のキー�
   assert.deepEqual(list[1].archived?.chats.map((c) => c.id), [4]);
 });
 
-test("タスクの状態: 流れの順（8 つの状態 → タスクなし）。keepEmpty ならすべての列、プロジェクトにまたがって分ける", () => {
-  const chats = [chat(1, null), chat(2, doneOld), chat(3, ready, { project_id: 2 }), chat(4, considering), chat(5, cancelled)];
-  const list = bucketChats(chats, { pending, by: "taskState", keepEmpty: (h) => h.kind === "taskState" });
+test("タスクの状態: 大グループの 5 列を流れの順に並べ、タスクなしは最後。細かい状態はまとめ、プロジェクトにまたがって分ける", () => {
+  const reviewChecking = task(90, "impl_review_checking");
+  const specFixing = task(91, "spec_review_fixing");
+  // 出てきた順（タスクなし → 完了 → 実装 → 仕様 → 取消 → …）でなく、大グループの流れの順に並ぶ
+  const chats = [chat(1, null), chat(2, doneOld), chat(3, implWaiting, { project_id: 2 }), chat(4, specWriting), chat(5, cancelled), chat(6, implementing), chat(7, reviewChecking), chat(8, specFixing)];
+  const list = bucketChats(chats, { pending, by: "taskState" });
   assert.deepEqual(shape(list), [
-    ["ts:considering", [4]],
-    ["ts:ready", [3]],
-    ["ts:running", []],
-    ["ts:review_waiting", []],
-    ["ts:reviewing", []],
-    ["ts:confirming", []],
-    ["ts:review_fixing", []],
-    ["ts:done", [2]],
-    ["ts:cancelled", [5]],
-    ["ts:none", [1]],
+    ["phase:spec", [8, 4]],
+    ["phase:impl", [6, 3]],
+    ["phase:review", [7]],
+    ["phase:done", [2]],
+    ["phase:cancelled", [5]],
+    ["phase:none", [1]],
   ]);
   assert.deepEqual(
     list.map((b) => b.label),
-    ["検討中", "実行待ち", "実装中", "レビュー待ち", "レビュー中", "確認待ち", "レビュー指摘修正中", "完了", "取消", "タスクなし"],
+    ["仕様", "実装", "レビュー", "完了", "取消", "タスクなし"],
+  );
+  assert.deepEqual(
+    list.map((b) => [b.kind, b.taskPhase]),
+    [
+      ["taskPhase", "spec"],
+      ["taskPhase", "impl"],
+      ["taskPhase", "review"],
+      ["taskPhase", "done"],
+      ["taskPhase", "cancelled"],
+      ["taskPhase", null],
+    ],
+  );
+});
+
+test("タスクの状態: keepEmpty なら、チャットのない大グループの列も 6 つとも出す。プロジェクト・レーンの中では親のキーにつなぐ", () => {
+  const keepEmpty = (h: { kind: string }) => h.kind === "taskPhase";
+  assert.deepEqual(
+    bucketChats([], { pending, by: "taskState", keepEmpty }).map((b) => b.key),
+    ["phase:spec", "phase:impl", "phase:review", "phase:done", "phase:cancelled", "phase:none"],
   );
   // プロジェクトの中で分けるときは、プロジェクトの下のキー。下書きは入れない
-  const inProject = bucketChats([chat(1, running)], { pending, by: "taskState", project: 1, drafts: [{ projectId: 1 }] });
-  assert.deepEqual(shape(inProject), [["p1/ts:running", [1]]]);
+  const inProject = bucketChats([chat(1, implementing)], { pending, by: "taskState", project: 1, drafts: [{ projectId: 1 }] });
+  assert.deepEqual(shape(inProject), [["p1/phase:impl", [1]]]);
   assert.equal(draftHead({ projectId: 1 }, "taskState", { pending }), undefined);
+  // タスクのレーンの中の列
+  const lanes = bucketChats([chat(1, implementing), chat(2, null)], { pending, by: ["task", "taskState"], project: 1 });
+  assert.deepEqual(
+    lanes.map((lane) => shape(lane.children ?? [])),
+    [[["p1/t:70/phase:impl", [1]]], [["p1/t:none/phase:none", [2]]]],
+  );
 });
 
 test("タスクのまとまり: タブと同じ決め方（chatHead）。タスク・タスクなしでは新しいチャットを始めない", () => {
-  const head = chatHead(chat(1, ready), "task", { pending });
+  const head = chatHead(chat(1, implWaiting), "task", { pending });
   assert.equal(head?.key, "p1/t:63");
   assert.equal(chatHead(chat(2, null), "task", { pending })?.key, "p1/t:none");
-  assert.equal(chatHead(chat(3, ready, { pinned: true }), "task", { pending }, { pinned: true })?.kind, "pinned");
+  assert.equal(chatHead(chat(3, implWaiting, { pinned: true }), "task", { pending }, { pinned: true })?.kind, "pinned");
   assert.equal(newChatPlaceOf(head!), null);
   assert.equal(newChatPlaceOf(chatHead(chat(2, null), "task", { pending })!), null);
 });

@@ -11,8 +11,8 @@ test("記録の文: 作った・取り込んだ・名前を変えた", () => {
 });
 
 test("記録の文: 状態と取消の理由は、理由の 1 行目を添える", () => {
-  assert.equal(eventText({ kind: "state", from: "considering", to: "ready", reason: null }), "状態を「検討中」から「実行待ち」にした");
-  assert.equal(eventText({ kind: "state", from: "running", to: "cancelled", reason: "要らなくなった\n詳しくは…" }), "状態を「実装中」から「取消」にした（理由: 要らなくなった）");
+  assert.equal(eventText({ kind: "state", from: "spec_writing", to: "impl_waiting", reason: null }), "状態を「仕様作成」から「実装待ち」にした");
+  assert.equal(eventText({ kind: "state", from: "implementing", to: "cancelled", reason: "要らなくなった\n詳しくは…" }), "状態を「実装中」から「取消」にした（理由: 要らなくなった）");
   assert.equal(eventText({ kind: "cancel_reason", reason: "別の案にした" }), "取消の理由を直した（理由: 別の案にした）");
 });
 
@@ -21,7 +21,7 @@ test("記録の文: チャットのつなぎと確かめの結果", () => {
   assert.equal(eventText({ kind: "chat_unlinked", chat_id: 1, title: "調べる", moved: false, left_project: false }), "チャット「調べる」を外した");
   assert.equal(eventText({ kind: "chat_unlinked", chat_id: 1, title: "調べる", moved: true, left_project: false }), "チャット「調べる」をほかのタスクへつなぎ替えた");
   assert.equal(eventText({ kind: "chat_unlinked", chat_id: 1, title: "調べる", moved: false, left_project: true }), "チャット「調べる」をほかのプロジェクトへ移したので外れた");
-  assert.equal(eventText({ kind: "proposal", proposal_id: 3, proposal: "confirm_steps", result: "accepted" }), "確かめ「実行待ちにする」を押した");
+  assert.equal(eventText({ kind: "proposal", proposal_id: 3, proposal: "confirm_steps", result: "accepted" }), "確かめ「実装待ちにする」を押した");
   assert.equal(eventText({ kind: "proposal", proposal_id: 3, proposal: "done", result: "rejected" }), "確かめ「完了にする」をしないにした");
 });
 
@@ -32,7 +32,18 @@ test("記録の文: ステップと参考資料（参考資料は欄の行と同
   assert.equal(eventText({ kind: "step_checked", text: "作る", checked: true }), "ステップ「作る」にチェックを入れた");
   assert.equal(eventText({ kind: "step_checked", text: "作る", checked: false }), "ステップ「作る」のチェックを外した");
   assert.equal(eventText({ kind: "steps_reordered" }), "ステップを並べ替えた");
-  assert.equal(eventText({ kind: "review_steps_written", count: 3 }), "レビューのリストを書き直した（3 個）");
+  assert.equal(eventText({ kind: "review_steps_written", count: 3 }), "レビューの観点を書き直した（3 個）");
+  assert.equal(eventText({ kind: "viewpoint", change: "added", text: "境界値\n詳しく" }), "観点「境界値」を足した");
+  assert.equal(eventText({ kind: "viewpoint", change: "unchecked", text: "境界値" }), "観点「境界値」のチェックを外した");
+  // 側のない古い記録は実装後レビュー
+  assert.equal(eventText({ kind: "finding_added", title: "漏れ", review_number: 2 }), "実装後レビュー 2 回目で指摘「漏れ」を登録した");
+  assert.equal(eventText({ kind: "finding_added", title: "抜け", review_side: "spec", review_number: 1 }), "仕様レビュー 1 回目で指摘「抜け」を登録した");
+  // ☑・チップ・答え（答えは 1 行目だけ）と［すべてチェック］
+  assert.equal(eventText({ kind: "finding_edit", title: "抜け", change: "unchecked", answer: null }), "レビュー指摘「抜け」の ☑ を外した");
+  assert.equal(eventText({ kind: "finding_edit", title: "抜け", change: "needs_human", answer: null }), "レビュー指摘「抜け」を「人の判断が要る」にした");
+  assert.equal(eventText({ kind: "finding_edit", title: "抜け", change: "answered", answer: "コードを直す（チャットで）\n2 行目" }), "レビュー指摘「抜け」に答えた（コードを直す（チャットで））");
+  assert.equal(eventText({ kind: "findings_checked", count: 3, checked: true }), "直す範囲の未対応 3 件に ☑ を付けた");
+  assert.equal(eventText({ kind: "findings_checked", count: 2, checked: false }), "直す範囲の未対応 2 件の ☑ を外した");
   assert.equal(eventText({ kind: "ref_added", ref_kind: "note", target: "設計/画面.md", title: null, project: null }), "参考資料に「画面.md」（ノート）を足した");
   assert.equal(eventText({ kind: "ref_added", ref_kind: "task", target: "12", title: "調べもの", project: null }), "参考資料に「0012 調べもの」（タスク）を足した");
   assert.equal(eventText({ kind: "ref_removed", ref_kind: "chat", target: "3", title: "相談", project: null }), "参考資料から「相談」（チャット）を外した");

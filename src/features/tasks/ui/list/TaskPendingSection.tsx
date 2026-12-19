@@ -9,11 +9,16 @@ import { FOLD_ROW, FoldSection } from "@/foundation/ui/kit/FoldHead";
 import { TaskStateBadge } from "@/features/chat/ui";
 import { importableOf, importLabelOf } from "./pendingModel";
 import { foldKey } from "./foldModel";
+import { progressTipOf } from "./taskRowModel";
 import type { TaskListState } from "./useTaskList";
 
-/** 行（番号・名前・控えのステップの進み・取り込んだあとの状態・ボタン。同じ番号のタスクがあれば、ボタンの代わりにそう出す）。行そのものは押せない */
+/**
+ * 行（番号・名前・控えの進み（一覧の行と同じ決まり。控えにはリストの番号を載せないので、乗せた文は「ステップ」）・取り込んだあとの状態・ボタン。
+ * 同じ番号のタスクがあれば、ボタンの代わりにそう出す）。行そのものは押せない
+ */
 function PendingRow({ s, folder }: { s: TaskListState; folder: PendingFolder }) {
   const progress = folder.backup && stepProgress(folder.backup.steps_checked, folder.backup.steps_total);
+  const tip = folder.backup && progressTipOf({ ...folder.backup, steps_list: null });
   return (
     <div className="task-row task-pending-row" data-tip={`フォルダ「${folder.folder}」`} onContextMenu={(e) => s.menu.open(e, { kind: "pending", folder })}>
       <span className="task-row-number muted">{formatTaskNumber(folder.number)}</span>
@@ -22,7 +27,7 @@ function PendingRow({ s, folder }: { s: TaskListState; folder: PendingFolder }) 
         {folder.duplicate && <span className="task-row-reason muted">同じ番号のフォルダがあります</span>}
       </span>
       {progress && (
-        <span className="task-row-progress muted" data-tip={`控えのステップ ${progress}（チェック済み / 全部）`}>
+        <span className="task-row-progress muted" data-tip={tip ? `控えの${tip}` : undefined}>
           {progress}
         </span>
       )}

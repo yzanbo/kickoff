@@ -4,7 +4,7 @@ import { newMessage, placeContinuation, setPaused } from "@shared/chat/outbox";
 import { recoveryStep } from "./recovery";
 import { deliverNow, pumpLater, pumpNow } from "./outbox";
 import { clearOf, compactOf, editingOf, preCompactToldOf, queueOf, queueSendOf, sendOf } from "./requests";
-import { compactionAtStart, compactPhase } from "./state";
+import { chained, compactionAtStart, compactPhase } from "./state";
 import { afterTurn, onTurnEnded } from "./turnEnd";
 import type { ChatRunState, Effect, Env, RunEvent, Step, TurnPhase } from "./types";
 
@@ -67,7 +67,8 @@ function apply(s: ChatRunState, e: RunEvent, env: Env, effects: Effect[]): ChatR
       const stop = p.kind === "preparing" && p.stopRequested;
       if (stop) effects.push({ do: "abort_turn" });
       const phase: TurnPhase = { kind: "turn", id: env.newId(), turn: e.turn, tell: e.turn === "compact" ? "never" : "opening", compaction: compactionAtStart(e.turn), stopRequested: stop, telling: null, compactBy: e.compactBy };
-      return { ...s, phase };
+      // 続きなら一続きの作業を引き継ぎ、新しい指示なら新しく始める（止まった作業を取り消すかを、上の機能が一続きの作業ごとに決めるため）
+      return { ...s, phase, chain: e.chain ?? { id: env.newId(), started_at: env.now } };
     }
     case "tell_ready":
       return turn && (turn.tell === "opening" || turn.tell === "open") ? patchTurn({ tell: e.ready ? "open" : "opening" }) : s;
@@ -84,8 +85,9 @@ function apply(s: ChatRunState, e: RunEvent, env: Env, effects: Effect[]): ChatR
       // 始めた時刻は、終わるまで変えない。圧縮が始まったら、この作業が終わるまで「いま」を預かる（圧縮後指示のやり取りに混ぜない）
       return turn ? patchTurn({ compaction: { ...turn.compaction, running: e.active ? (turn.compaction.running ?? { since: e.at, trigger: e.trigger }) : null, ...(e.active ? { done: true } : {}) } }) : s;
     case "compacted": {
-      // 圧縮後指示は、預かった指示の先頭に置く（圧縮が終わったら、それらより先に伝える）。手で圧縮する実行は、実行の終わりまで待つ間のまま
-      const now = e.post ? [{ ...newMessage(env, e.post, {}, []), post_compact: true as const }, ...s.outbox.now] : s.outbox.now;
+      // 圧縮後指示は、預かった指示の先頭に置く（圧縮が終わったら、それらより先に伝える）。手で圧縮する実行は、実行の終わりまで待つ間のまま。
+      // 圧縮した作業の続きなので、新しい作業として送るときも一続きの作業を引き継ぐ
+      const now = e.post ? [chained({ ...newMessage(env, e.post, {}, []), post_compact: true as const }, s.chain), ...s.outbox.now] : s.outbox.now;
       const next: ChatRunState = { ...s, outbox: { ...s.outbox, now } };
       return turn ? { ...next, phase: { ...turn, compaction: { ...turn.compaction, done: true, ...(e.compactRun ? {} : { awaiting: false }) } } } : next;
     }
@@ -99,7 +101,8 @@ function apply(s: ChatRunState, e: RunEvent, env: Env, effects: Effect[]): ChatR
     case "settled":
       return p.kind === "settling" ? afterTurn({ ...s, phase: { kind: "idle" } }, p.stopRequested ? { compact: null, send: false } : p.then, env, effects) : s;
     case "continuation": {
-      const placed = placeContinuation(s.outbox, newMessage(env, e.text, {}, [], { workplace_continuation: true }), e.afterFinish);
+      // AI が予約した移動のあとの続きなので、移動を予約した作業の一続きの作業を引き継ぐ
+      const placed = placeContinuation(s.outbox, chained(newMessage(env, e.text, {}, [], { workplace_continuation: true }), s.chain), e.afterFinish);
       if (placed.stopped) effects.push({ do: "record", kind: "notice", message: "送信待ちを止めているので、AI が予約した続きの指示は送らずに送信待ちの先頭に入れました" });
       return { ...s, outbox: placed.box };
     }
@@ -110,11 +113,7 @@ function apply(s: ChatRunState, e: RunEvent, env: Env, effects: Effect[]): ChatR
       const already = idle.outbox.later.some((m) => m.id === e.item.id);
       const later = already ? idle.outbox.later : [e.item, ...idle.outbox.later];
       const stops = already ? idle.outbox.stops : idle.outbox.stops.map((k) => k + 1);
-      return {
-        ...idle,
-        outbox: { ...idle.outbox, later, stops },
-        gates: { ...idle.gates, gateHold: e.hold },
-      };
+      return { ...idle, outbox: { ...idle.outbox, later, stops } };
     }
     case "gates":
       return { ...s, gates: { ...s.gates, ...e.patch } };
@@ -133,9 +132,6 @@ function normalize(s: ChatRunState): ChatRunState {
   const gate = s.gates.recovery;
   if (gate?.holds && s.outbox.later.length === 0) s = { ...s, gates: { ...s.gates, recovery: { ...gate, holds: false } } };
   if (s.gates.trust && s.outbox.later.length === 0) s = { ...s, gates: { ...s.gates, trust: false } };
-  if (s.gates.gateHold !== null && s.outbox.later[0]?.id !== s.gates.gateHold.item_id) {
-    s = { ...s, gates: { ...s.gates, gateHold: null } };
-  }
   const p = s.phase;
   if (p.kind !== "turn" || p.telling === null) return s;
   const head = s.outbox.now[0];

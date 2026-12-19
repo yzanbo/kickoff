@@ -1,5 +1,5 @@
 // チャットの店の型: 作成時の入力（DB の行の形ではなく、省略できる項目は既定で埋める）・一覧の絞り込み・変えられる列。コアの中だけで使う
-import type { Chat, ChatOptionsPatch, ChatStatus, GitHubKind } from "@shared/chat/types";
+import type { Chat, ChatOptionsPatch, ChatStatus, GitHubKind, WorkChain } from "@shared/chat/types";
 import type { ProviderId } from "@shared/settings/types";
 
 /** 選択（モデル・深さ・権限・ファスト）は省けば、指定しない・毎回確認・使わない */
@@ -27,6 +27,8 @@ export interface NewChat extends ChatOptionsPatch {
   github_kind?: GitHubKind | null;
   /** AI が作った世代（AI の create_chat が作ったチャットだけ。省けば 0 = 利用者が作った） */
   ai_generation?: number;
+  /** AI が create_chat で作った子チャットの、作ったほうの一続きの作業（ほかは省く） */
+  creator_chain?: WorkChain | null;
 }
 
 /** チャットの一覧の絞り込み（並びは最後に動いた順） */

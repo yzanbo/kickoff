@@ -2,19 +2,16 @@
 // 変える操作は、変えたあとの 1 件の画面を返す（画面は知らせを待たずに入れ替える）。スマホには開かない（スマホはチャットの名前の番号とバッジだけ）
 import { empty, route, type Contract } from "@shared/foundation/contract";
 import type { TaskBranchSettings } from "./branches";
+import type { TaskCleanupBody } from "./cleanup";
 import type { NewGitHubLinkBody, TaskGitHubStates } from "./githubLinks";
 import type { TaskPrompt, TaskPromptBody } from "./prompts";
-import type { FindingPatch, NewFindingBody } from "./reviews";
+import type { CandidateFolderRef, CandidateFolderRenameBody, CandidatePatch, NewCandidateBody, NewCandidateFolderBody } from "./candidateBodies";
+import type { FindingPatch, FindingSelectionBody, NewFindingBody, NewViewpointBody, ViewpointPatch } from "./reviews";
 import type {
-  CandidateFolderRef,
-  CandidateFolderRenameBody,
   CandidateItem,
-  CandidatePatch,
   FixTaskChatBody,
   FixTaskChatResult,
   LinkChatBody,
-  NewCandidateBody,
-  NewCandidateFolderBody,
   NewRefBody,
   NewStepBody,
   NewTaskBody,
@@ -22,6 +19,8 @@ import type {
   NewTaskChatResult,
   ReviewTaskChatBody,
   ReviewTaskChatResult,
+  StartTaskChatBody,
+  StartTaskChatResult,
   StepPatch,
   TaskBoard,
   TaskBranchNameBody,
@@ -34,11 +33,11 @@ import type {
   TaskProposal,
   TaskSearchResult,
 } from "./types";
+import type { TaskWorkplace } from "./workplace";
 
-/** 確かめを押すときの中身（取消の確かめは理由が要る。archive_chats はつないだチャットもアーカイブする） */
+/** 確かめを押すときの中身（cancel_reason はタスク候補の取消の理由で、省けば確かめの下書き。空なら断る） */
 export interface ProposalAnswer {
   cancel_reason?: string;
-  archive_chats?: boolean;
 }
 
 export const taskContract = {
@@ -50,23 +49,48 @@ export const taskContract = {
   "GET /api/projects/:projectId/task-search": route<never, TaskSearchResult, { q?: string }>(),
   /** 1 件（ないタスクは 404） */
   "GET /api/projects/:projectId/tasks/:number": route<never, TaskDetail>(),
-  /** タスクを作る（次の番号でフォルダを作り検討中に。タスク候補からなら .md をフォルダへ移す。同じ名前のフォルダがあれば 409） */
+  /** タスクを作る（次の番号でフォルダを作り仕様作成に。タスク候補からなら .md をフォルダへ移す。同じ名前のフォルダがあれば 409） */
   "POST /api/projects/:projectId/tasks": route<NewTaskBody, TaskDetail>({ status: 201 }),
-  /** 状態・取消の理由・名前（フォルダの名前）を変える（移せない状態は 400。取消には理由が要る。完了・取消なら archive_chats でつないだチャットもアーカイブする） */
+  /**
+   * 状態・取消の理由・名前（フォルダの名前）を変える（状態はどこからどこへも移せ、移し方 via が要る（省けば 400。menu・drag で AI の番へは 400）。
+   * 元に戻す（undo）は、レビュー中から中断して戻すのと、片付けの知らせの出ている完了・取消から戻す先へ戻すのだけ（ほかは 400。戻す先が青で、完了・取消にした
+   * AI のチャットかその子孫が作業中なら 409）。移しても直す指摘の ☑・ステップの確定・レビューの記録は消さない。取消の理由は省ける。
+   * 完了・取消なら archive_chats でつないだチャットもアーカイブする）
+   */
   "PATCH /api/projects/:projectId/tasks/:number": route<TaskPatch, TaskDetail>(),
+  /**
+   * 片付けの知らせの［片付ける］（archive_chats ならつないだチャットもアーカイブする。作業中の家系は残す）。知らせを消して、変えたあとの 1 件を返す。
+   * 知らせが出ていない・つないだチャットが作業中なら、何も変えずに 409。ワークツリーは画面が 1 つずつ確かめて消す
+   */
+  "POST /api/projects/:projectId/tasks/:number/cleanup": route<TaskCleanupBody, TaskDetail>(),
+  /** 片付けの知らせを閉じる（×。印を消すだけで、いつでもできる。出ていなければ何もしない） */
+  "DELETE /api/projects/:projectId/tasks/:number/cleanup-notice": route<never, TaskDetail>(),
   /** タスクを消す（フォルダを Kickoff のゴミ箱へ入れ、管理の情報を消す。つないだチャットは消さない。番号は使い直さない） */
   "DELETE /api/projects/:projectId/tasks/:number": empty(),
-  /** 実行待ちにする（ステップを確定する。検討中で、ステップが 1 つ以上あるときだけ） */
-  "POST /api/projects/:projectId/tasks/:number/confirm": route<never, TaskDetail>(),
+  /** ステップを足す（足す先のリストと位置は NewStepBody。位置を指定しなければ、そのリストの完了条件の行の上へ） */
   "POST /api/projects/:projectId/tasks/:number/steps": route<NewStepBody, TaskDetail>({ status: 201 }),
   /** ids の順に並べ直す（書いていないものは後ろに続ける） */
   "PUT /api/projects/:projectId/tasks/:number/steps/order": route<{ ids: number[] }, TaskDetail>(),
+  /** ステップの文・チェックを変える・完了条件にする（goal。並びは変えずに、同じリストの完了条件をこの行へ移す） */
   "PATCH /api/projects/:projectId/tasks/:number/steps/:stepId": route<StepPatch, TaskDetail>(),
   "DELETE /api/projects/:projectId/tasks/:number/steps/:stepId": route<never, TaskDetail>(),
-  /** レビュー指摘を登録する（レビュー中ならいまのレビューの回に紐づけ、ほかは手動登録） */
+  /** レビューの観点を足す（どのレビューにも。部分は実装後レビューだけで、省けばコード） */
+  "POST /api/projects/:projectId/tasks/:number/reviews/:reviewId/viewpoints": route<NewViewpointBody, TaskDetail>({ status: 201 }),
+  /** レビューの観点の文・チェックを変える（人はチェック済みの観点も直せる） */
+  "PATCH /api/projects/:projectId/tasks/:number/viewpoints/:viewpointId": route<ViewpointPatch, TaskDetail>(),
+  "DELETE /api/projects/:projectId/tasks/:number/viewpoints/:viewpointId": route<never, TaskDetail>(),
+  /**
+   * レビュー指摘を登録する（レビュー中で回が始まっていれば、その回に紐づけ、ほかは手動登録で、側は大グループで決まる。部分は実装側だけで、省けばコード）。
+   * 人が足した指摘は「AI に任せてよい」で ☑ が付く
+   */
   "POST /api/projects/:projectId/tasks/:number/findings": route<NewFindingBody, TaskDetail>({ status: 201 }),
-  /** レビュー指摘の状態を変える（修正済み・見送り・未対応へ戻す。見送りには理由 note が要る） */
+  /**
+   * レビュー指摘を変える（状態・☑・チップ・答え。見送りには理由 note が要る。☑ は未対応にだけ付けられ、ほかは 400。「直さない」の答えはすぐ見送りで、
+   * AI が理由を書いていなければ note が理由。未対応へ戻すと ☑ が付き、答えは消える）
+   */
   "PATCH /api/projects/:projectId/tasks/:number/findings/:findingId": route<FindingPatch, TaskDetail>(),
+  /** 直す範囲の未対応の ☑ をまとめて付ける・外す（［すべてチェック］・［チェックをすべて外す］。範囲の外の ☑ は変えない） */
+  "PUT /api/projects/:projectId/tasks/:number/findings/selection": route<FindingSelectionBody, TaskDetail>(),
   /** GitHub の PR・Issue を紐づける（URL の正規化と重複防止はコアで行う） */
   "POST /api/projects/:projectId/tasks/:number/github-links": route<NewGitHubLinkBody, TaskDetail>({ status: 201 }),
   /** GitHub の PR・Issue との紐づけだけを解除する */
@@ -84,15 +108,28 @@ export const taskContract = {
   /** チャットを外す（直につないだ・引き継いだもの。フォルダの中のファイルのチャットと、このタスクにつながっていないチャットは 409） */
   "DELETE /api/projects/:projectId/tasks/:number/chats/:chatId": route<never, TaskDetail>(),
   /**
-   * 新しいチャットで頼む（1 件の画面のボタン。確認待ち・完了・取消は 409。チャットを作って最初の作業の前に直につなぎ、待ちなら中へ移す。
+   * 新しいチャットで頼む（1 件の画面の頼むボタン。kind のボタンがいまの状態になければ 409、直すボタンで直す範囲の ☑ が 0 件でも 409。
+   * チャットを作って最初の作業の前に直につなぎ、ボタンの移す先へ移す（送信待ちに入れたときも。直すボタンはチャットを作る前に移し、作れなければ戻す）。
    * new_worktree_branch があれば本体のいまのコミットからワークツリーを作り、worktree_path があればいまあるそのワークツリーで動かす
    * （このプロジェクトのワークツリーでなければ 400 / 404。共通は 409。両方は 400）
    */
   "POST /api/projects/:projectId/tasks/:number/new-chat": route<NewTaskChatBody, NewTaskChatResult>({ status: 201 }),
-  /** 確認待ちから既存チャットでレビュー指摘の修正を始める（状態・対象変更・送信・失敗時ロールバックをコアで一貫処理する） */
+  /** 確認の状態から、いまあるチャットで直すボタンの修正を始める（kind が直すボタンでなければ 409・☑ が 0 件でも 409。移してから送り、送れなければ戻す） */
   "POST /api/projects/:projectId/tasks/:number/fix-chat": route<FixTaskChatBody, FixTaskChatResult>(),
-  /** 既存チャットへレビュー依頼を送る（投入時・送信直前照合と待機中のレビュー待ち保持を一貫処理する） */
+  /** いまあるチャットへ実装後レビューを頼む（照らし合わせてから実装後レビュー中へ移し、ゲートを付けて送る。送れなければ戻す。回は送るときに始まる） */
   "POST /api/projects/:projectId/tasks/:number/review-chat": route<ReviewTaskChatBody, ReviewTaskChatResult>(),
+  /**
+   * いまあるチャットに、直すボタンと実装後レビューのほかの頼むボタン（仕様レビュー開始・再レビュー・実行する・［続ける］）で頼む（kind のボタンがいまの状態になければ 409。
+   * 直すボタンは fix-chat、実装後レビューは review-chat で頼む（400））。ロック中は 409。ボタンの移す先へ移し、頼んだチャットを作業を頼まれたチャットにしてから送り、
+   * 送れなければ戻す。実行する・実装中の［続ける］などは、頼んだチャットの作業場所を実装の作業場所に記録する
+   */
+  "POST /api/projects/:projectId/tasks/:number/start-chat": route<StartTaskChatBody, StartTaskChatResult>(),
+  /**
+   * 人が実装の作業場所の記録を書き換える（実装後レビューの頼む先の［実装の作業場所をここにする］と、記録を確かめられないときに新しいチャットで選んだ作業場所。
+   * 状態を問わず書き換える。ワークツリーは、このプロジェクトのいまあって使えるものだけ（ほかは 400、フォルダがなければ 404）。本体のパスは本体として記録する。
+   * 変わったら知らせ tasks を出す）
+   */
+  "PUT /api/projects/:projectId/tasks/:number/impl-workplace": route<TaskWorkplace, TaskDetail>(),
   /**
    * 新しいワークツリーのブランチの名前の案を AI に 1 回だけ聞く（「タスクを実行する」の［AI に考えてもらう］／［この設定で提案］）。
    * 聞けない AI・答えから名前を作れない・聞けなかったら 400。ないタスクは 404
@@ -102,12 +139,12 @@ export const taskContract = {
   "GET /api/projects/:projectId/task-branch-settings": route<never, TaskBranchSettings>(),
   /** プロジェクトのタスク用ブランチ名接頭辞の固定設定を保存し、知らせ task_branch_settings を出す（共通プロジェクトは 409） */
   "PUT /api/projects/:projectId/task-branch-settings": route<TaskBranchSettings, TaskBranchSettings>(),
-  /** タスクの頼み方（調べる・実行する・続ける・レビューを頼む。変えていないものは既定の文） */
+  /** タスクの頼み方（仕様レビュー開始・仕様修正開始・実行する・続ける・実装後レビューを頼む・実装後レビュー指摘を直す。変えていないものは既定の文） */
   "GET /api/projects/:projectId/task-prompts": route<never, TaskPrompt[]>(),
   /** 頼み方を変える（text が null・空なら既定に戻す。知らない種類・長すぎる文は 400）。変えたあとの全部の種類を返し、知らせ task_prompts を出す */
   "PUT /api/projects/:projectId/task-prompts/:kind": route<TaskPromptBody, TaskPrompt[]>(),
   /**
-   * 取り込み待ちのフォルダを取り込む（人だけ。控えがあれば控えのとおり、なければ名前の頭の印の状態か検討中で。印はフォルダと中の同じ名前のファイルの名前から外す。
+   * 取り込み待ちのフォルダを取り込む（人だけ。控えがあれば控えのとおり、なければ名前の頭の印の状態か仕様作成で。印はフォルダと中の同じ名前のファイルの名前から外す。
    * 名前が番号で始まるチャットをつなぎ、名前から番号と印を外す。取り込めないもの（もうない・同じ番号のタスクがある）は failed に理由を返し、ほかは続ける）
    */
   "POST /api/projects/:projectId/task-imports": route<TaskImportBody, TaskImportResult>(),

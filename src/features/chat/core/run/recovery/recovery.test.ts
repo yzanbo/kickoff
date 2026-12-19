@@ -66,7 +66,7 @@ test("通信の切断からの再開: Codex・Gemini では agentId 付きサブ
     store.events.add(chat.id, { type: "tool_use", id: "tu-1", name: "Agent", input: { description: "調査" } });
     store.events.add(chat.id, { type: "subagent", task_id: "sub-1", tool_use_id: "tu-1", description: "調査", status: "running" });
     store.events.add(chat.id, { type: "result", status: "failed", text: "Connection error", network: true });
-    recovery.run(chat.id, { do: "resume_recovery", reason: "reconnect", agents: [{ agentId: "sub-1", description: "調査" }] });
+    recovery.run(chat.id, { do: "resume_recovery", reason: "reconnect", agents: [{ agentId: "sub-1", description: "調査" }], chain: null });
     return chat.id;
   };
 

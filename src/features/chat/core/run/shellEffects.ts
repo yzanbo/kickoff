@@ -38,6 +38,8 @@ export function executeShellEffect(shell: RunShell, chatId: number, run: ChatRun
   } else if (effect.do === "record") {
     if (effect.kind === "error") store.events.add(chatId, { type: "error", message: effect.message });
     else recordEvent(store, run, { type: "notice", message: effect.message });
+  } else if (effect.do === "queue_removed") {
+    shell.queueRemoved(effect.items);
   } else if (
     effect.do === "watch" ||
     effect.do === "ask_recovery" ||

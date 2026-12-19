@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { resolveChatOptions } from "@shared/ai/chatOptions";
 import { knownModel, askTitle, canAsk, type TurnImage } from "@/features/ai/core/index";
 import type { RunnerDeps } from "@/features/chat/core/run/runner";
-import type { Attachment, Chat, ChatOptionsPatch, GitHubLink, QueueGateMeta } from "@shared/chat/types";
+import type { Attachment, Chat, ChatOptionsPatch, GitHubLink, QueueGateMeta, WorkChain } from "@shared/chat/types";
 import type { ChatEventDataOf } from "@shared/chat/chatEvent";
 import type { Project } from "@shared/projects/types";
 import type { ProviderId } from "@shared/settings/types";
@@ -49,6 +49,8 @@ export interface StartChatInput {
   github?: GitHubLink;
   /** AI が作った世代（AI の create_chat が作るときだけ。省けば 0 = 利用者が作った） */
   aiGeneration?: number;
+  /** AI が create_chat で子チャットを作るときの、作ったほうの一続きの作業（止まった作業を取り消すかを上の機能が決めるのに使う） */
+  creatorChain?: WorkChain | null;
   /** 動かす AI（省けばプロジェクトの AI。チャットを作ったあとは変えない） */
   provider?: ProviderId;
   /** このチャットのコマンドのサンドボックス（省けばアプリの既定） */
@@ -59,7 +61,7 @@ export interface StartChatInput {
   gate?: QueueGateMeta;
   /**
    * 作ったあと・最初の作業を動かす前に呼ぶ（上の機能が、最初の作業の文脈に入るようチャットをつなぐなど。Runner.start）。
-   * queued が true のときは信頼確認等で送信待ちに入ったため、送信開始時の onStart まで状態遷移を待つ。投げてもチャットは動かす（会話にお知らせを残す）
+   * queued が true のときは信頼確認等で送信待ちに入ったため、上の機能が作業を始めたときにすることは、送る直前の印の onStart に任せる。投げてもチャットは動かす（会話にお知らせを残す）
    */
   beforeRun?: (chat: Chat, meta: { queued: boolean }) => void;
 }
@@ -115,6 +117,7 @@ async function createChatRow(deps: RunnerDeps, input: StartChatInput, status: "r
     github_number: input.github?.number ?? null,
     github_kind: input.github?.kind ?? null,
     ai_generation: input.aiGeneration ?? 0,
+    creator_chain: input.creatorChain ?? null,
     sandbox_enabled: input.sandboxEnabled,
     edit_scope_enabled: input.editScopeEnabled,
   });

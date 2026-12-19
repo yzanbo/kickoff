@@ -4,7 +4,7 @@ import { DRAFT_LOOK } from "@shared/chat/stateLooks";
 import { ArchiveAllButton } from "./ArchiveAllButton";
 import { ArchivedFold } from "@/foundation/ui/kit/ArchivedFold";
 import { ToneChip } from "@/foundation/ui/kit/ToneChip";
-import { TaskStateTone } from "@/features/chat/ui";
+import { TaskPhaseTone } from "@/features/chat/ui";
 import { activeOf, ArchivableItems, archivedOf, BucketChip, ColumnBody, type ChatBucket, bucketTone } from "@/features/chatList/ui";
 import { ColumnHead } from "./ColumnHead";
 import { DraftCards } from "./DraftCards";
@@ -16,16 +16,16 @@ import type { PlacedDraft } from "@/features/chatPanel/ui";
 type RenderChat = (chat: Chat) => ReactNode;
 
 /**
- * 列の見出しのバッジ: タスクの状態の列はタスクの状態の色（タスクなしは灰）、状態の列は列の色とサイドバーの行と同じ状態の印
+ * 列の見出しのバッジ: タスクの状態の列は大グループの名前と色（TaskPhaseTone）、状態の列は列の色とサイドバーの行と同じ状態の印
  * （chats は印に作業中のまま未読の点を重ねるかに使う、アーカイブしていないもの）
  */
 function columnChip(column: ChatBucket<PlacedDraft>, count: number, chats: readonly Chat[] = []): ReactNode {
-  if (column.kind === "taskState") return <TaskStateTone state={column.taskState ?? null} count={count} />;
+  if (column.kind === "taskPhase") return <TaskPhaseTone phase={column.taskPhase ?? null} count={count} />;
   return <BucketChip bucket={column} tone={bucketTone(column)} count={count} chats={chats} />;
 }
 
 /**
- * 状態の列 1 本（作業中・回答待ち・未読・既読・失敗。タスクの状態の列なら 検討中…取消・タスクなし。bucketChats の状態のまとまり。カンバン・レーンで共通）。
+ * 状態の列 1 本（作業中・回答待ち・未読・既読・失敗。タスクの状態の列なら 仕様・実装・レビュー・完了・取消・タスクなし。bucketChats の状態のまとまり。カンバン・レーンで共通）。
  * アーカイブ済みは列のいちばん下の閉じたまとまりに分け（サイドバーと同じ）、見出しの件数はアーカイブしていないものと drafts（列の頭の下書き）。
  * 既読の列には、すべてアーカイブするボタン。list のときはリストのまとまり（カードの囲いなし）
  */
@@ -74,7 +74,7 @@ const NO_DRAFTS: readonly PlacedDraft[] = [];
  * 下書きを入れる列のキー: タスクの状態の列ではタスクなしの列（下書きはタスクにつながらない。サイドバーのタスク別でもタスクなしに入る）。
  * 状態の列では null（いちばん左に「下書き」の列を足す）
  */
-const draftHomeOf = (columns: readonly ChatBucket<PlacedDraft>[]): string | null => columns.find((c) => c.kind === "taskState" && c.taskState === null)?.key ?? null;
+const draftHomeOf = (columns: readonly ChatBucket<PlacedDraft>[]): string | null => columns.find((c) => c.kind === "taskPhase" && c.taskPhase === null)?.key ?? null;
 
 /**
  * いちばん左の「下書き」の列（まだ送っていない新しいチャット。AI はまだ何もしていない）。
@@ -158,7 +158,7 @@ export function ListSections({
 
 /**
  * リスト表示のいちばん下の「アーカイブ済み」（初めは閉じていて、押すと開く）。中は、アーカイブしていないものと同じく
- * 状態ごと（作業中・回答待ち・未読・既読・失敗、タスクの状態の列ならタスクの状態ごと）に分けて並べる。下書きはアーカイブできないので分けない
+ * 状態ごと（作業中・回答待ち・未読・既読・失敗、タスクの状態の列なら大グループごと）に分けて並べる。下書きはアーカイブできないので分けない
  */
 function ArchivedListSection({ columns, foldPlace, foldKey, render }: { columns: readonly ChatBucket<PlacedDraft>[]; foldPlace: string; foldKey: string; render: RenderChat }) {
   const count = columns.reduce((n, c) => n + archivedOf(c.chats).length, 0);

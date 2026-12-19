@@ -3,11 +3,11 @@ import { test } from "vitest";
 import { makeChat, makeChatTask } from "@shared/chat/testing";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import type { ImplWorkplaceResolution } from "@shared/tasks/workplace";
-import { chatWorkplaceLabel, reviewChatCandidatesOf, reviewNewChatWorkplaceOf, reviewTargetOf } from "./reviewTargetModel";
+import { chatWorkplaceLabel, reviewChatCandidatesOf, reviewNewChatWorkplaceOf, reviewPlaceOf, reviewPlanOf, reviewTargetOf } from "./reviewTargetModel";
 
 const at = (minute: number) => `2026-12-01T00:${String(minute).padStart(2, "0")}:00Z`;
 
-const worktree = (path: string, branch: string | null = "task/0116-review"): GitWorktree => ({
+const worktree = (path: string, branch: string | null = "task/0116-review", patch: Partial<GitWorktree> = {}): GitWorktree => ({
   path,
   root: path,
   branch,
@@ -16,6 +16,7 @@ const worktree = (path: string, branch: string | null = "task/0116-review"): Git
   locked: false,
   prunable: false,
   folder_missing: false,
+  ...patch,
 });
 
 test("reviewChatCandidatesOf: 直結と直結由来の子・孫を byActive 順で返し、アーカイブ・別タスク・file とその子孫を除外する", () => {
@@ -42,14 +43,60 @@ test("reviewChatCandidatesOf: 直結と直結由来の子・孫を byActive 順�
   );
 
   assert.deepEqual(
-    candidates.map((c) => ({ id: c.chat.id, wp: c.workplaceLabel, disabled: c.disabled, reason: c.disabledReason })),
+    candidates.map((c) => ({ id: c.chat.id, wp: c.workplaceLabel, disabled: c.disabled, reason: c.disabledReason, here: c.implHere })),
     [
-      { id: 2, wp: "impl · task/0116-review", disabled: false, reason: null },
-      { id: 3, wp: "本体", disabled: true, reason: "実装した作業場所と異なるため選べません" },
-      { id: 5, wp: "impl · task/0116-review", disabled: false, reason: null },
-      { id: 1, wp: "impl · task/0116-review", disabled: false, reason: null },
+      { id: 2, wp: "impl · task/0116-review", disabled: false, reason: null, here: null },
+      { id: 3, wp: "本体", disabled: true, reason: "実装した作業場所と異なるため選べません", here: { kind: "main", worktree_path: null } },
+      { id: 5, wp: "impl · task/0116-review", disabled: false, reason: null, here: null },
+      { id: 1, wp: "impl · task/0116-review", disabled: false, reason: null, here: null },
     ],
   );
+});
+
+test("reviewChatCandidatesOf: ［実装の作業場所をここにする］は、選べない行のチャットの作業場所が本体か使えるワークツリーのときだけ出す", () => {
+  const rows = (impl: ImplWorkplaceResolution, worktrees: readonly GitWorktree[] | undefined) =>
+    reviewChatCandidatesOf(
+      [
+        makeChat(1, { worktree_path: "/wt/impl", task: makeChatTask(116, "direct"), active_at: at(40) }),
+        makeChat(2, { worktree_path: "/wt/other", task: makeChatTask(116, "direct"), active_at: at(30) }),
+        makeChat(3, { worktree_path: "/wt/gone", task: makeChatTask(116, "direct"), active_at: at(20) }),
+        makeChat(4, { worktree_path: "/wt/prunable", task: makeChatTask(116, "direct"), active_at: at(10) }),
+        makeChat(5, { worktree_path: null, task: makeChatTask(116, "direct"), active_at: at(5) }),
+      ],
+      116,
+      impl,
+      worktrees,
+    ).map((c) => ({ id: c.chat.id, disabled: c.disabled, reason: c.disabledReason, here: c.implHere }));
+  const list = [worktree("/wt/impl"), worktree("/wt/other", "feat/other"), worktree("/wt/prunable", "feat/p", { prunable: true })];
+  const differs = "実装した作業場所と異なるため選べません";
+  const missing = "このチャットのワークツリーが見つかりません";
+  const main = { kind: "main", worktree_path: null };
+
+  // 確かめられるとき: 一致する行は選べ、違う行は理由とボタン（ワークツリーが見つからない・片付けられる行は、記録しても確かめられないので出さない）
+  assert.deepEqual(rows({ kind: "worktree", worktree_path: "/wt/impl", branch: "task/0116-review", recorded: true }, list), [
+    { id: 1, disabled: false, reason: null, here: null },
+    { id: 2, disabled: true, reason: differs, here: { kind: "worktree", worktree_path: "/wt/other" } },
+    { id: 3, disabled: true, reason: missing, here: null },
+    { id: 4, disabled: true, reason: missing, here: null },
+    { id: 5, disabled: true, reason: differs, here: main },
+  ]);
+  // ワークツリーの一覧を読んでいる間は、ワークツリーの行が使えるか分からないのでボタンを出さない（本体の行は出す）
+  assert.deepEqual(
+    rows({ kind: "main", recorded: true }, undefined).map((r) => r.here),
+    [null, null, null, null, null],
+  );
+  assert.deepEqual(
+    rows({ kind: "worktree", worktree_path: "/wt/impl", branch: null, recorded: true }, undefined).map((r) => r.here),
+    [null, null, null, null, main],
+  );
+  // 確かめられないとき: どの行も選べず、理由は上の知らせに出すので行には書かない。使える作業場所の行にはボタンを出す
+  assert.deepEqual(rows({ kind: "unavailable", reason: "missing_worktree", worktree_path: "/wt/impl", recorded: true }, list.slice(1)), [
+    { id: 1, disabled: true, reason: missing, here: null },
+    { id: 2, disabled: true, reason: null, here: { kind: "worktree", worktree_path: "/wt/other" } },
+    { id: 3, disabled: true, reason: missing, here: null },
+    { id: 4, disabled: true, reason: missing, here: null },
+    { id: 5, disabled: true, reason: null, here: main },
+  ]);
 });
 
 test("reviewTargetOf: 実装場所が一致する候補の先頭（byActive 最上位）を選び、なければ新しいチャットにする", () => {
@@ -73,23 +120,70 @@ test("reviewTargetOf: 実装場所が一致する候補の先頭（byActive 最�
   assert.equal(reviewTargetOf(null, onlyMismatch), "new");
 });
 
-test("reviewNewChatWorkplaceOf & chatWorkplaceLabel: unavailable 理由・本体・ワークツリー表示を解決する", () => {
+test("reviewNewChatWorkplaceOf & chatWorkplaceLabel: 確かめられれば実装した作業場所、確かめられなければ理由と選べる作業場所を返す", () => {
   assert.equal(chatWorkplaceLabel({ worktree_path: null, branch: null }, undefined), "本体");
   assert.equal(chatWorkplaceLabel({ worktree_path: "/wt/impl", branch: "feat/x" }, undefined), "impl · feat/x");
 
-  assert.deepEqual(reviewNewChatWorkplaceOf({ kind: "main", recorded: true }, undefined), {
-    canStart: true,
-    worktreePath: null,
-    label: "本体",
-    unavailableReason: null,
-  });
+  assert.deepEqual(reviewNewChatWorkplaceOf({ kind: "main", recorded: true }, undefined), { kind: "impl", worktreePath: null, label: "本体" });
   assert.deepEqual(reviewNewChatWorkplaceOf({ kind: "worktree", worktree_path: "/wt/impl", branch: "task/0116", recorded: true }, [worktree("/wt/impl", "task/0116-b")]), {
-    canStart: true,
+    kind: "impl",
     worktreePath: "/wt/impl",
     label: "impl · task/0116-b",
-    unavailableReason: null,
   });
-  const unavail = reviewNewChatWorkplaceOf({ kind: "unavailable", reason: "finished", worktree_path: null, recorded: false }, undefined);
-  assert.equal(unavail.canStart, false);
-  assert.match(unavail.unavailableReason ?? "", /片付け済み/);
+
+  // 確かめられないとき: 使えるワークツリー（本体・片付けられる・フォルダがないものを除く）→ 本体の順。選べるワークツリーがあれば初めは選ばない
+  const finished = { kind: "unavailable", reason: "finished", worktree_path: null, recorded: false } as const;
+  const list = [
+    worktree("/repo", "main", { main: true }),
+    worktree("/wt/a", "feat/a"),
+    worktree("/wt/gone", "feat/gone", { prunable: true }),
+    worktree("/wt/b/app", "feat/b", { root: "/wt/b", folder_missing: true }),
+  ];
+  const picked = reviewNewChatWorkplaceOf(finished, list);
+  assert.equal(picked.kind, "pick");
+  if (picked.kind !== "pick") return;
+  assert.match(picked.reason, /片付け済み/);
+  assert.deepEqual(picked.options, [
+    { value: "/wt/a", label: "a · feat/a", workplace: { kind: "worktree", worktree_path: "/wt/a" } },
+    { value: "main", label: null, workplace: { kind: "main", worktree_path: null } },
+  ]);
+  assert.equal(picked.initial, null);
+  // 使えるワークツリーがないと分かれば本体を初めから選ぶ。一覧を読んでいる間は選ばない
+  assert.equal((reviewNewChatWorkplaceOf(finished, list.slice(2)) as { initial: string | null }).initial, "main");
+  assert.deepEqual(reviewNewChatWorkplaceOf(finished, undefined), {
+    kind: "pick",
+    reason: "実装したワークツリーが片付け済みのため作業場所を確認できません",
+    options: [{ value: "main", label: null, workplace: { kind: "main", worktree_path: null } }],
+    initial: null,
+  });
+});
+
+test("reviewPlaceOf & reviewPlanOf: 確かめられないときは選んだ作業場所で新しいチャットを始め、頼む前にそれを記録する", () => {
+  const impl = reviewNewChatWorkplaceOf({ kind: "worktree", worktree_path: "/wt/impl", branch: "feat/x", recorded: true }, [worktree("/wt/impl", "feat/x")]);
+  // 確かめられるとき: 新しいチャットは実装した作業場所で始め、記録は書き換えない
+  assert.equal(reviewPlaceOf(impl, "main"), null);
+  assert.deepEqual(reviewPlanOf("new", " 見てください ", impl, null), {
+    plan: { kind: "new_chat", text: "見てください", branch: null, worktreePath: "/wt/impl" },
+    record: null,
+  });
+  assert.deepEqual(reviewPlanOf(7, "見てください", impl, null), { plan: { kind: "existing", chatId: 7, text: "見てください", branch: null }, record: null });
+  assert.equal(reviewPlanOf("new", "  ", impl, null), null);
+
+  const pick = reviewNewChatWorkplaceOf({ kind: "unavailable", reason: "unknown", worktree_path: null, recorded: false }, [worktree("/wt/a", "feat/a")]);
+  // 作業場所を選ぶまでは始められない。もう選べない作業場所を選んでいたら、初めの選び（ここではなし）へ戻す
+  assert.equal(reviewPlaceOf(pick, null), null);
+  assert.equal(reviewPlanOf("new", "見てください", pick, null), null);
+  assert.equal(reviewPlanOf("new", "見てください", pick, "/wt/gone"), null);
+  assert.deepEqual(reviewPlanOf("new", "見てください", pick, "/wt/a"), {
+    plan: { kind: "new_chat", text: "見てください", branch: null, worktreePath: "/wt/a" },
+    record: { kind: "worktree", worktree_path: "/wt/a" },
+  });
+  assert.deepEqual(reviewPlanOf("new", "見てください", pick, "main"), {
+    plan: { kind: "new_chat", text: "見てください", branch: null, worktreePath: null },
+    record: { kind: "main", worktree_path: null },
+  });
+  // 初めから本体を選んでいるとき（使えるワークツリーがない）は、そのまま始められる
+  const onlyMain = reviewNewChatWorkplaceOf({ kind: "unavailable", reason: "unknown", worktree_path: null, recorded: false }, []);
+  assert.equal(reviewPlaceOf(onlyMain, null)?.value, "main");
+  assert.deepEqual(reviewPlanOf("new", "見てください", onlyMain, null)?.record, { kind: "main", worktree_path: null });
 });

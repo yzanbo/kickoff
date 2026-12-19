@@ -1,10 +1,7 @@
 import "./QueuedMessages.css";
-import { AlertTriangle } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ChatLive, QueueState } from "@shared/chat/chatLive";
 import { isGatedMessage } from "@shared/chat/queueActions";
-import { queueHoldView } from "@shared/chat/queueHold";
-import { Notice } from "@/foundation/ui/kit/Notice";
 import { RestartResumeConfirm } from "@/features/queue/ui/restartResume/RestartResumeConfirm";
 import { QueuedEditor } from "./QueuedEditor";
 import { QueuedHead } from "./QueuedHead";
@@ -108,10 +105,7 @@ export function QueuedMessages({
   const actions: QueueActions = { chatId, c, view, selection, edit, dnd, open: () => setCollapsed(false), ask };
   // 次に送る指示（1 件目）を書き直していて、作業は終わり、コアが書き直しが終わる（保存・やめる・一覧をたたむ）のを待っている = 送信の準備ができている。
   // 案内は見出しに 1 か所だけ出す（送れなかったなど、ほかの理由で止まっているとき・作業中は出さない）
-  // 先頭を照合で保留しているなら、書き直しを保存しても送らない（保留は残る）ので、送信の準備ができたとは言わない
-  const readyForEdit = !collapsed && messages.length > 0 && Boolean(edit.edits[messages[0].id]) && queue.waiting_edit && !busy && !view.paused && queue.hold === null;
-  // 保留の知らせは止めている間・作業中も出す。見出しは止めている間は「止めています」を先に見せる
-  const gateHold = queueHoldView(queue, view.paused);
+  const readyForEdit = !collapsed && messages.length > 0 && Boolean(edit.edits[messages[0].id]) && queue.waiting_edit && !busy && !view.paused;
 
   return (
     <QueueActionsContext.Provider value={actions}>
@@ -119,16 +113,6 @@ export function QueuedMessages({
         {!collapsed && <div className="queued-resizer" aria-label="送信待ちの一覧の高さ" {...resize.handle} />}
         {/* 起動したときの再開の確かめで送信待ちを聞いている間は、畳んでいても上に再開の確かめを出し、その場で決められるようにする */}
         {resume && <RestartResumeConfirm chatId={chatId} resume={resume} />}
-        {/* 送信直前ゲートの不一致により先頭保留中のときは、畳んでいても・止めていても・作業中でも上に保留理由の知らせを出す */}
-        {gateHold.notice && (
-          <Notice look="full" className="queued-gate-hold" role="status">
-            <AlertTriangle size={14} className="queued-gate-hold-icon" aria-hidden />
-            <span className="queued-gate-hold-text">
-              送信待ちの先頭を保留しています: {gateHold.notice.reason}
-              <span className="queued-gate-hold-note">条件を満たして再開するか、先頭の行を削除すると続きを送ります。</span>
-            </span>
-          </Notice>
-        )}
         <QueuedHead
           busy={busy}
           collapsed={collapsed}
@@ -143,7 +127,6 @@ export function QueuedMessages({
           sending={sending.length}
           readyForEdit={readyForEdit}
           held={resume !== null || queue.waiting === "trust"}
-          holdReason={gateHold.headReason}
         />
         {/* 増えてもチャット欄を押し上げすぎないよう、決めた高さ（初めは 5 件ほど）を超えたら中でスクロールする */}
         {!collapsed && (
@@ -177,7 +160,7 @@ export function QueuedMessages({
                   onCancel={() => edit.cancel(m.id)}
                 />
               ) : (
-                <QueuedRow key={m.id} message={m} index={i} count={messages.length} busy={busy} held={gateHold.notice?.item_id === m.id} selected={selection.selected.includes(m.id)} stopBefore={stops.includes(i)} stopAfter={stops.includes(i + 1)} />
+                <QueuedRow key={m.id} message={m} index={i} count={messages.length} busy={busy} selected={selection.selected.includes(m.id)} stopBefore={stops.includes(i)} stopAfter={stops.includes(i + 1)} />
               );
             })}
           </div>

@@ -1,8 +1,8 @@
 // チャットの名前の部品: タスクのチャットは番号を前に付け、状態のバッジを添える（パソコンの chat の ChatLabel と同じ並び。中身は @shared/chat/chatLabel が決める）
 import { Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { chatLabelParts, type ChatLabelSource } from "@shared/chat/chatLabel";
-import { TASK_STATE_LABELS, type TaskState } from "@shared/chat/chatTask";
-import { colors, TASK_STATE_COLORS } from "../ui/colors";
+import { shortTaskStateLabel, TASK_STATE_LABELS, taskTurnOf, type TaskState } from "@shared/chat/chatTask";
+import { colors, TASK_TURN_COLORS } from "../ui/colors";
 import { ui } from "../ui/theme";
 
 /**
@@ -22,8 +22,8 @@ export function ChatLabel({ chat, nameStyle, style }: { chat: ChatLabelSource; n
   );
 }
 
-/** タスクの状態のバッジ（見るだけ。パソコンのバッジと同じく、色の文字とその色の 16% の地。名前が長くても縮めない） */
+/** タスクの状態のバッジ（見るだけ。パソコンのバッジと同じく、色の文字とその色の 16% の地。長い名前はパソコンと同じに省き、それ以上は縮めない） */
 function TaskStateBadge({ state }: { state: TaskState }) {
-  const color = TASK_STATE_COLORS[state];
-  return <Text style={{ flexShrink: 0, color, backgroundColor: `${color}29`, borderRadius: 999, overflow: "hidden", paddingHorizontal: 6, fontSize: 11, lineHeight: 18 }}>{TASK_STATE_LABELS[state]}</Text>;
+  const color = TASK_TURN_COLORS[taskTurnOf(state)];
+  return <Text style={{ flexShrink: 0, color, backgroundColor: `${color}29`, borderRadius: 999, overflow: "hidden", paddingHorizontal: 6, fontSize: 11, lineHeight: 18 }}>{shortTaskStateLabel(TASK_STATE_LABELS[state])}</Text>;
 }

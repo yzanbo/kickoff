@@ -3,10 +3,10 @@ import { test } from "vitest";
 import type { TaskIndexEntry } from "@shared/tasks/types";
 import { paletteTaskRows, taskRequest } from "./taskPaletteModel";
 
-const entry = (project_id: number, number: number, name: string, state: TaskIndexEntry["state"] = "considering"): TaskIndexEntry => ({ project_id, number, name, state });
+const entry = (project_id: number, number: number, name: string, state: TaskIndexEntry["state"] = "spec_writing"): TaskIndexEntry => ({ project_id, number, name, state });
 
 test("paletteTaskRows: 番号の 2 つの書き方・番号つきの名前・フォルダの名前をほかの言い方にし、行の名前は番号つき", () => {
-  const [row] = paletteTaskRows([entry(1, 63, "ログインを直す", "running")], () => true, 1);
+  const [row] = paletteTaskRows([entry(1, 63, "ログインを直す", "implementing")], () => true, 1);
   assert.deepEqual(row, {
     key: "task-1-63",
     projectId: 1,
@@ -14,7 +14,7 @@ test("paletteTaskRows: 番号の 2 つの書き方・番号つきの名前・フ
     text: "ログインを直す",
     aliases: ["0063", "63", "0063 ログインを直す", "0063_ログインを直す"],
     label: "0063 ログインを直す",
-    state: "running",
+    state: "implementing",
     exactFirst: true,
   });
 });

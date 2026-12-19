@@ -53,7 +53,6 @@ export function queueStateOf(runtime: ChatRun): QueueState {
   const { later, stops, now } = s.outbox;
   const paused = queuePaused(s);
   const head = later[0];
-  const hold = head && s.gates.gateHold?.item_id === head.id ? s.gates.gateHold : null;
   return {
     messages: later,
     paused,
@@ -62,7 +61,6 @@ export function queueStateOf(runtime: ChatRun): QueueState {
     now,
     waiting: head ? waitingOf(runtime, head) : null,
     reserved: head && !paused && stops[0] !== 0 ? queueActionOf(head) : null,
-    hold,
     sending: [...runtime.sending],
   };
 }
@@ -77,6 +75,5 @@ function waitingOf(runtime: ChatRun, head: QueueState["messages"][number]): Queu
   if (s.gates.restart?.queued) return "hold";
   if (handoff && (handoff.state !== "ready" || isQueueAction(head))) return "handoff";
   if (s.gates.trust) return "trust";
-  if (s.gates.gateHold && s.gates.gateHold.item_id === head.id) return "gate";
   return waitingEdit(s) ? "editing" : null;
 }

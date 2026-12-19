@@ -42,7 +42,7 @@ export function QueuedSelectionActions({ busy }: { busy: boolean }) {
             title={
               caps.canMerge
                 ? `選んだ ${n} 件を、送らずに 1 つの指示にまとめる（列の順に空行でつなぎ、添付も合わせる。選んだうちのいちばん上の位置に残る）`
-                : "レビュー依頼などを除いた通常の指示が 2 件以上必要です"
+                : "タスクの依頼などを除いた通常の指示が 2 件以上必要です"
             }
             onClick={group.merge}
           />
@@ -56,7 +56,7 @@ export function QueuedSelectionActions({ busy }: { busy: boolean }) {
           title={
             caps.canSendTogether
               ? `選んだ ${n} 件を 1 つにまとめて、すぐ送る${stopping}`
-              : "レビュー依頼などを除いた通常の指示を選んでください（2 件以上）"
+              : "タスクの依頼などを除いた通常の指示を選んでください（2 件以上）"
           }
           onClick={group.sendTogether}
         />

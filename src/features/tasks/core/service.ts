@@ -4,6 +4,7 @@ import type { DatabaseSync } from "node:sqlite";
 import type { Project } from "@shared/projects/types";
 import type { BusEvent } from "@shared/foundation/contract";
 import { compareTasks } from "@shared/chat/chatTask";
+import { EMPTY_FINDING_COUNTS } from "@shared/tasks/findings";
 import { createSerial } from "@shared/foundation/serial";
 import type { Chat } from "@shared/chat/types";
 import { CANDIDATE_FOLDER, TASK_ROOT, candidateItemName, taskNameOf } from "@shared/tasks/names";
@@ -15,11 +16,12 @@ import { NotFound } from "@/foundation/core/errors";
 import type { Log } from "@/foundation/core/kernel";
 import { isDirectory } from "@/foundation/core/system/paths";
 import { createTaskBranchSettingsStore } from "./db/branchSettings";
-import { createCandidateStore, type StoredCandidateEvent } from "./db/candidates";
+import { createCandidateStore } from "./db/candidates";
 import { createGitHubLinkStore } from "./db/githubLinks";
 import { createLinkStore } from "./db/links";
 import { createTaskRecords, type StoredProposal } from "./db/records";
 import { createReviewStore } from "./db/reviews";
+import { createStepStore } from "./db/steps";
 import { createTaskStore, type TaskRow } from "./db/tasks";
 import { readTaskBackup, taskBackupOf, writeCandidateBackup, writeTaskBackup, type TaskBackup } from "./backup";
 import { candidateExists, largestNumber, resolveFolders, scanTaskRoot, type FolderResolution, type TaskRootScan } from "./folders";
@@ -27,12 +29,11 @@ import { carryOverLegacyCandidates } from "./candidateCarryOver";
 import { pendingFoldersOf, type ImportChats } from "./pending";
 import { refViewOf } from "./refPresence";
 import { createSelfMoves } from "./selfMoves";
-import { candidateItemOf, EMPTY_FINDING_COUNTS, summarizeTask } from "./summaries";
+import type { TaskLocks } from "./locks";
+import { cleanupNoticeOf } from "./cleanupModel";
+import { candidateItemOf, countBy, eventsByPath, reviewGlanceOf, summarizeTask } from "./summaries";
 
-/**
- * ノートの機能から借りるもの（ノートのフォルダと、その中のものの操作。ノートの操作と同じ道を通り、ノートのチャットの付け替えと知らせの notes も出る）。
- * by は作った・動かした知らせに添える人か AI か（タスク候補の記録になる。タスクのフォルダなど、記録に残さない操作では省く）
- */
+/** ノートの機能から借りるもの（ノートの操作と同じ道で、ノートのチャットの付け替えと notes も出る。by は人か AI か（タスク候補の記録。残さない操作では省く）） */
 export interface TaskNotes {
   dirOf(project: Project): string;
   create(project: Project, file: string, kind: { dir: boolean; content?: string }, by?: Actor): Promise<unknown>;
@@ -56,6 +57,8 @@ export interface TaskServiceDeps {
   importChats: ImportChats;
   /** タスクの実装作業場所を解決する（記録済みの有効性検証と過去タスクの補完） */
   implWorkplaceOf(project: Project, task: TaskRow): Promise<ImplWorkplaceResolution>;
+  /** ロック（要約に載せる。状態の変更・頼むボタン・AI のツールも、ここから読む） */
+  locks: TaskLocks;
 }
 
 export type TaskService = ReturnType<typeof createTaskService>;
@@ -69,21 +72,13 @@ export interface TaskSync {
   tasks: readonly TaskRow[];
 }
 
-const countBy = <T>(list: readonly T[], key: (x: T) => string | number | null): Map<string | number, number> => {
-  const out = new Map<string | number, number>();
-  for (const x of list) {
-    const k = key(x);
-    if (k !== null) out.set(k, (out.get(k) ?? 0) + 1);
-  }
-  return out;
-};
-
 /** 確かめから店の中だけの項目を外す */
 export const publicProposal = ({ task_id: _taskId, ...p }: StoredProposal): TaskProposal => p;
 
 export function createTaskService(deps: TaskServiceDeps) {
   const { db, clock, log } = deps;
   const tasks = createTaskStore(db, clock);
+  const steps = createStepStore(db, clock);
   const records = createTaskRecords(db, clock);
   const reviews = createReviewStore(db, clock);
   const githubLinks = createGitHubLinkStore(db, clock);
@@ -92,8 +87,7 @@ export function createTaskService(deps: TaskServiceDeps) {
   const branchSettings = createTaskBranchSettingsStore(db);
   // 番号を付ける・名前を変える・消す・取り込むは、プロジェクトごとに 1 つずつ流す（同じ番号を 2 つのフォルダに付けないため）
   const serial = createSerial<number>();
-  // 控えは同じものへの書き込みを順に流す（前の書き込みの終わりを待ってから、いまの中身で書く。古い中身があとから書かれないように）。
-  // 書けなくても操作は止めず、残すだけ
+  // 控えは同じものへの書き込みを順に流す（古い中身があとから書かれないように、前の終わりを待っていまの中身で書く）。書けなくても操作は止めず、残すだけ
   const backups = createSerial<string>();
   const writer = (key: string, write: () => Promise<void>): Promise<void> => backups(key, write).catch((err: unknown) => log.warn("タスクの控えを書けませんでした", err));
 
@@ -118,7 +112,12 @@ export function createTaskService(deps: TaskServiceDeps) {
       if (t) {
         await writeTaskBackup(
           folderPathOf(project, t.folder),
-          taskBackupOf(t, tasks.steps.list(t.id), tasks.refs.list(t.id), records.events.stateChanges(t.id), reviews.listReviews(t.id), reviews.listFindings(t.id), githubLinks.list(t.id)),
+          taskBackupOf(t, steps.lists.list(t.id), steps.list(t.id), tasks.refs.list(t.id), records.events.stateChanges(t.id), {
+            reviews: reviews.listReviews(t.id),
+            viewpoints: reviews.viewpoints.listViewpoints(t.id),
+            findings: reviews.listFindings(t.id),
+            githubLinks: githubLinks.list(t.id),
+          }),
         );
       }
     });
@@ -181,6 +180,9 @@ export function createTaskService(deps: TaskServiceDeps) {
     return { scan, resolution, backups, backupNumbers, tasks: known.map((t) => renamed.get(t.id) ?? t) };
   };
 
+  /** 片付けの知らせ（出ていなければ null。戻す先のロックは完了・取消にした AI のチャットとその子孫、作業中はアーカイブしていないタスクのチャットで見る） */
+  const cleanupOf = (project: Project, t: TaskRow) => cleanupNoticeOf(t, { last: () => records.events.stateChanges(t.id).at(-1), lockOn: (back) => deps.locks.chatLockOf(back, t.cleanup_notice_chat_id), chatsWorking: () => deps.chatsOf(project, t).some((c) => c.archived_at === null && deps.locks.busy(c.id)) });
+
   /** 1 つのタスクの行（フォルダがあるかだけ確かめる。なければ置き場を読んで見つけ直す） */
   const summaryOf = async (project: Project, number: number): Promise<{ row: TaskRow; summary: TaskSummary }> => {
     let row = require(project, number);
@@ -190,29 +192,33 @@ export function createTaskService(deps: TaskServiceDeps) {
       row = require(project, number);
       found = resolution.found.get(row.id) != null;
     }
+    const review = reviewGlanceOf(row, {
+      completed: reviews.completedCountOf(row.id),
+      startedSides: reviews.startedSides(project.id).get(row.id) ?? [],
+      last: () => records.events.stateChanges(row.id).at(-1),
+      viewpoints: reviews.viewpoints.countOf(row.id),
+    });
     return {
       row,
-      summary: summarizeTask(row, found, tasks.stepCountOf(row.id), records.proposals.pending({ taskId: row.id }).length, records.events.fixCountOf(row.id), reviews.completedCountOf(row.id), reviews.findingSummaryOf(row.id)),
+      summary: summarizeTask(row, found, steps.countOf(row.id), records.proposals.pending({ taskId: row.id }).length, review, reviews.fixRecords.countsOf(row.id, row.state), deps.locks.lockOf(row), cleanupOf(project, row)),
     };
   };
 
   /** 一覧のうち取り込み待ちの中身を除いたものと、そのとき置き場を読んだ結果（AI の一覧は、取り込み待ちの数と探すのにタスク候補だけを使う） */
   const overview = async (project: Project): Promise<{ board: Omit<TaskBoard, "pending">; sync: TaskSync }> => {
     const found = await sync(project);
-    const [counts, fixes, reviewCounts, findingCounts] = [tasks.stepCounts(project.id), records.events.fixCounts(project.id), reviews.completedCounts(project.id), reviews.findingSummaries(project.id)];
+    const [counts, reviewCounts, findingCounts] = [steps.counts(project.id), reviews.completedCounts(project.id), reviews.fixRecords.countsIn(project.id, new Map(found.tasks.map((t) => [t.id, t.state])))];
+    const [startedSides, viewpointCounts] = [reviews.startedSides(project.id), reviews.viewpoints.counts(project.id)];
+    const glance = (t: TaskRow) =>
+      reviewGlanceOf(t, { completed: reviewCounts.get(t.id) ?? 0, startedSides: startedSides.get(t.id) ?? [], last: () => records.events.stateChanges(t.id).at(-1), viewpoints: viewpointCounts.get(t.id) });
     const proposals = records.proposals.pending({ projectId: project.id });
     const byTask = countBy(proposals, (p) => p.task_id);
     const byCandidate = countBy(proposals, (p) => p.candidate_path);
     const list = found.tasks
-      .map((t) => summarizeTask(t, found.resolution.found.get(t.id) != null, counts.get(t.id), byTask.get(t.id) ?? 0, fixes.get(t.id) ?? 0, reviewCounts.get(t.id) ?? 0, findingCounts.get(t.id) ?? EMPTY_FINDING_COUNTS))
+      .map((t) => summarizeTask(t, found.resolution.found.get(t.id) != null, counts.get(t.id), byTask.get(t.id) ?? 0, glance(t), findingCounts.get(t.id) ?? EMPTY_FINDING_COUNTS, deps.locks.lockOf(t), cleanupOf(project, t)))
       .sort(compareTasks);
     const rows = new Map(candidates.list(project.id).map((r) => [r.path, r]));
-    const events = new Map<string, StoredCandidateEvent[]>();
-    for (const e of candidates.events(project.id)) {
-      const same = events.get(e.path);
-      if (same) same.push(e);
-      else events.set(e.path, [e]);
-    }
+    const events = eventsByPath(candidates.events(project.id));
     const { scan } = found;
     const items = scan.candidateFiles.map((rel) => candidateItemOf(rel, rows.get(rel), byCandidate.get(rel) ?? 0, events.get(rel) ?? []));
     return { board: { exists: scan.exists, tasks: list, candidates: items, candidate_headings: scan.candidateDirs }, sync: found };
@@ -221,12 +227,14 @@ export function createTaskService(deps: TaskServiceDeps) {
   return {
     db,
     tasks,
+    steps,
     records,
     reviews,
     githubLinks,
     candidates,
     links,
     branchSettings,
+    locks: deps.locks,
     rootOf,
     folderPathOf,
     candidateDirOf,
@@ -250,14 +258,17 @@ export function createTaskService(deps: TaskServiceDeps) {
       return { ...board, pending: await pendingFoldersOf({ folderPathOf, importChats: deps.importChats }, project, found.resolution.pending, found.backups) };
     },
     summaryOf,
+    cleanupOf,
     /** 1 件の画面の中身（参考資料には、ノート・ファイルの先がいまあるかと、ほかのプロジェクトのタスクの名前も添える） */
     async detail(project: Project, number: number): Promise<TaskDetail> {
       const { row, summary } = await summaryOf(project, number);
       const bases = { notesDir: deps.notes.dirOf(project), project };
       return {
         task: summary,
-        steps: tasks.steps.list(row.id),
+        step_lists: steps.lists.list(row.id),
+        steps: steps.list(row.id),
         reviews: reviews.listReviews(row.id),
+        viewpoints: reviews.viewpoints.listViewpoints(row.id),
         findings: reviews.listFindings(row.id),
         github_links: githubLinks.list(row.id),
         refs: await Promise.all(tasks.refs.list(row.id).map((r) => refViewOf(bases, r, tasks.get))),

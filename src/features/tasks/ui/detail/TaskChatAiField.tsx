@@ -2,7 +2,6 @@ import "./TaskChatAiField.css";
 import { Fragment, useId } from "react";
 import { PROVIDERS, providerCan } from "@shared/ai/providers";
 import { PROVIDER_IDS, PROVIDER_LABELS, type EffortLevel, type ProviderId } from "@shared/settings/types";
-import { cx } from "@/foundation/ui/lib/cx";
 import { CheckField, Field } from "@/foundation/ui/kit/Field";
 import { EFFORT_UNSET_LABEL, EffortOptions, ModelOptions, providerPickBlock, statusOf } from "@/features/ai/ui";
 import { DetailsToggle } from "./DetailsToggle";
@@ -13,18 +12,15 @@ import type { TaskChatAiOptionsState } from "./useTaskChatAiOptions";
  * タスク詳細の全入口で使う「頼むチャットの AI」（新しいチャットなら「新しいチャットの AI」）の欄。
  * 初めは閉じて、見出しの下にまとめ（AI · モデル · 推論の深さ［· ファストモード］）を 1 行で出し、［∨］で AI・モデル・推論の深さ・
  * 対応モデルのファストモードの欄を開く。開いている間はまとめを出さない（すぐ下の欄と同じ値が 2 回並び、ポップオーバーが長くなるため）。
- * 権限モードは扱わず、表記は「推論の深さ」に統一する。
- * disabled（どのチャットも選べないレビュー）のときは灰色にして中の欄を押せなくするが、開いたまま閉じられなくならないよう［∨］は押せるまま
- * （［∨］を押せなくする fieldset の外に置く）。fieldset は中の欄をまとめて押せなくするためだけに使い、名前を付けない
- * （名前は外の role="group" が持つ。同じ名前のグループを 2 重にすると、読み上げで 2 回読まれるため）
+ * 権限モードは扱わず、表記は「推論の深さ」に統一する
  */
-export function TaskChatAiField({ ai, disabled = false }: { ai: TaskChatAiOptionsState; disabled?: boolean }) {
+export function TaskChatAiField({ ai }: { ai: TaskChatAiOptionsState }) {
   const headingId = useId();
   const who = ai.isNew ? "新しいチャット" : "頼むチャット";
   const heading = `${who}の AI`;
 
   return (
-    <div className={cx("task-start-field task-chat-ai-field", disabled && "disabled")} role="group" aria-labelledby={headingId}>
+    <div className="task-start-field task-chat-ai-field" role="group" aria-labelledby={headingId}>
       <div className="task-chat-ai-head">
         <span id={headingId} className="field-label">
           {heading}
@@ -43,9 +39,9 @@ export function TaskChatAiField({ ai, disabled = false }: { ai: TaskChatAiOption
       )}
       {ai.showNote && <p className="small task-chat-ai-change-note">送るとこのチャットの設定も変わります（作業中なら、送信待ちから始まったとき）</p>}
       {ai.open && (
-        <fieldset className="task-chat-ai-body" disabled={disabled}>
+        <div className="task-chat-ai-body">
           <TaskChatAiInputs ai={ai} who={who} />
-        </fieldset>
+        </div>
       )}
     </div>
   );

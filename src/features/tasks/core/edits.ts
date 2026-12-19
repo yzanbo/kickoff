@@ -1,20 +1,23 @@
-// タスクの中身を変える（状態・取消の理由・ステップの確定・ステップ・参考資料・タスク候補の状態）。誰が変えたか（人・AI）を残す。
-// AI に許す範囲（確定したステップは足すだけ・聞かずに移せる状態など）は AI のツールが先に確かめ、ここは流れの決まりで確かめる
+// タスクの中身を変える（状態・取消の理由・ステップ・参考資料・タスク候補の状態）。誰が変えたか（人・AI）を残す。
+// AI に許す範囲（チェックの付いたステップは変えないなど）は AI のツールが先に確かめ、ここは流れの決まりで確かめる
 import { webUrlOf } from "@shared/foundation/linkTarget";
 import type { Project } from "@shared/projects/types";
 import { taskNumberLabel } from "@shared/chat/chatTask";
 import { proposalApplies } from "@shared/tasks/flow";
 import { taskNameOf } from "@shared/tasks/names";
 import { parseTaskRefTarget, positiveIdOf, taskRefTarget } from "@shared/tasks/refs";
-import { STEP_KIND_LABELS, type StepKind } from "@shared/tasks/steps";
-import { CANDIDATE_STATE_LABELS, type Actor, type CandidateItem, type CandidateState, type NewRefBody, type TaskRef, type TaskStep } from "@shared/tasks/types";
+import { CANDIDATE_STATE_LABELS, type Actor, type CandidateItem, type CandidateState, type NewRefBody, type TaskRef } from "@shared/tasks/types";
 import type { Clock } from "@/foundation/core/clock";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import type { TaskRow } from "./db/tasks";
 import { createFindingEdits } from "./findingEdits";
 import { createGitHubLinkEdits } from "./githubLinkEdits";
+import { createReviewEdits } from "./reviewEdits";
 import type { TaskService } from "./service";
 import { createStateEdits } from "./stateEdits";
+import { createStepEdits } from "./stepEdits";
+import type { TaskStoppedWork } from "./stoppedWork";
+import { createViewpointEdits } from "./viewpointEdits";
 
 export type TaskEdits = ReturnType<typeof createTaskEdits>;
 
@@ -75,21 +78,15 @@ export interface EditNames {
   projectName(projectId: number): string | null;
 }
 
-export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names: EditNames) {
-  const states = createStateEdits(s, clock);
-  const findings = createFindingEdits(s);
+export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names: EditNames, stopped: TaskStoppedWork) {
+  const states = createStateEdits(s, clock, stopped);
+  const reviews = createReviewEdits(s, clock);
+  const findings = createFindingEdits(s, reviews, clock);
   const githubLinks = createGitHubLinkEdits(s);
   /** タスク候補の確かめのうち、いまの候補の状態に合わなくなったものを「済んでいます」にする */
   const staleCandidateProposals = (project: Project, rel: string, except?: number): void => {
     const candidate = { state: s.candidates.get(project.id, rel)?.state ?? ("open" as const) };
     s.records.proposals.staleWhere({ projectId: project.id, candidatePath: rel }, (p) => p.id !== except && !proposalApplies(p.payload, { task: null, candidate }));
-  };
-  /** いまの回のステップ（前の回は直しの前の記録として残すので、変えさせない） */
-  const stepOf = (t: TaskRow, stepId: number): TaskStep => {
-    const step = s.tasks.steps.get(t.id, stepId);
-    if (!step) throw new NotFound("ステップが見つかりません");
-    if (step.round !== t.round) throw new Conflict("前の回のステップは変えられません");
-    return step;
   };
   const refOf = (t: TaskRow, refId: number): TaskRef => {
     const ref = s.tasks.refs.get(t.id, refId);
@@ -113,20 +110,22 @@ export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names
     if (same) throw new Conflict(`もう参考資料にあります（ID ${same.id}）`);
     return target;
   };
-  const textOf = (text: string): string => {
-    const t = text.trim();
-    if (!t) throw new Invalid("ステップの文を書いてください");
-    return t;
-  };
 
   return {
-    confirm: states.confirm,
     setState: states.setState,
-    recordReviewWorkplace: states.recordReviewWorkplace,
+    checkMove: states.checkMove,
+    checkAsk: states.checkAsk,
     recordImplWorkplace: states.recordImplWorkplace,
-    startFix: states.startFix,
-    finishFixStart: states.finishFixStart,
-    rollbackFixStart: states.rollbackFixStart,
+    setImplWorkplace: states.setImplWorkplace,
+    startMove: states.startMove,
+    finishStartMove: states.finishStartMove,
+    rollbackStartMove: states.rollbackStartMove,
+    reserveRequest: states.reserveRequest,
+    setWorker: states.setWorker,
+    claimWorker: states.claimWorker,
+    releaseRequest: states.releaseRequest,
+    reviews,
+    viewpoints: createViewpointEdits(s),
     findings,
     githubLinks,
     /** 取消の理由を直す（取消でなくても、次に取消にするときの下書きになる） */
@@ -140,83 +139,7 @@ export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names
       await s.afterTaskChange(project, row);
       return row;
     },
-    steps: {
-      /** いまの回の kind のリストに足す（after の後ろ。null なら先頭、undefined なら最後） */
-      async add(project: Project, number: number, text: string, after: number | null | undefined, actor: Actor, kind: StepKind = "run"): Promise<TaskStep> {
-        const t = s.require(project, number);
-        if (after != null && stepOf(t, after).kind !== kind) throw new Invalid(`ID ${after} のステップは${STEP_KIND_LABELS[kind]}のリストにありません`);
-        const step = s.tasks.steps.add(t.id, textOf(text), { round: t.round, kind }, after);
-        s.records.events.add(t.id, actor, { kind: "step_added", text: step.text });
-        await s.afterTaskChange(project, t);
-        return step;
-      },
-      async setText(project: Project, number: number, stepId: number, text: string, actor: Actor): Promise<void> {
-        const t = s.require(project, number);
-        const next = textOf(text);
-        if (stepOf(t, stepId).text === next) return;
-        s.tasks.steps.setText(stepId, next);
-        s.records.events.add(t.id, actor, { kind: "step_edited", text: next });
-        await s.afterTaskChange(project, t);
-      },
-      /** チェックを入れる・外す（誰がいつを残す。外すと消える） */
-      async check(project: Project, number: number, stepId: number, checked: boolean, actor: Actor): Promise<void> {
-        const t = s.require(project, number);
-        const step = stepOf(t, stepId);
-        if ((step.checked_at !== null) === checked) return;
-        s.tasks.steps.check(stepId, checked ? actor : null);
-        s.records.events.add(t.id, actor, { kind: "step_checked", text: step.text, checked });
-        await s.afterTaskChange(project, t);
-      },
-      /** いまの回のレビューのリストを書き直す（AI がレビューを始める・やり直すとき。確かめは挟まない） */
-      async writeReview(project: Project, number: number, texts: readonly string[], actor: Actor): Promise<TaskStep[]> {
-        const t = s.require(project, number);
-        const written = s.tasks.steps.replaceList(t.id, { round: t.round, kind: "review" }, texts.map(textOf));
-        s.records.events.add(t.id, actor, { kind: "review_steps_written", count: written.length });
-        await s.afterTaskChange(project, t);
-        return written;
-      },
-      /** 1 つのリストの中で並べ替える（ids はいまの回の同じリストのステップ。ほかのリストの並びは変えない） */
-      async reorder(project: Project, number: number, ids: readonly number[], actor: Actor): Promise<void> {
-        const t = s.require(project, number);
-        const kinds = new Set(ids.map((id) => stepOf(t, id).kind));
-        if (kinds.size > 1) throw new Invalid("並べ替えられるのは同じリストのステップだけです");
-        const order = () => s.tasks.steps.list(t.id).map((step) => step.id).join(",");
-        const before = order();
-        s.tasks.steps.reorder(t.id, ids);
-        if (order() === before) return;
-        s.records.events.add(t.id, actor, { kind: "steps_reordered" });
-        await s.afterTaskChange(project, t);
-      },
-      async remove(project: Project, number: number, stepId: number, actor: Actor): Promise<void> {
-        const t = s.require(project, number);
-        const step = stepOf(t, stepId);
-        s.tasks.steps.remove(stepId);
-        s.records.events.add(t.id, actor, { kind: "step_removed", text: step.text });
-        await s.afterTaskChange(project, t);
-      },
-      /** 確かめで押された、確定したステップの書き換え・削除（いまの回の実行のリストだけ。もうないステップと、変わらない文は飛ばす） */
-      async applyEdit(project: Project, number: number, remove: readonly number[], replace: readonly { id: number; text: string }[], actor: Actor): Promise<void> {
-        const t = s.require(project, number);
-        const current = (id: number): TaskStep | undefined => {
-          const step = s.tasks.steps.get(t.id, id);
-          return step && step.round === t.round && step.kind === "run" ? step : undefined;
-        };
-        for (const r of replace) {
-          const text = r.text.trim();
-          const step = current(r.id);
-          if (!step || !text || step.text === text) continue;
-          s.tasks.steps.setText(r.id, text);
-          s.records.events.add(t.id, actor, { kind: "step_edited", text });
-        }
-        for (const id of remove) {
-          const step = current(id);
-          if (!step) continue;
-          s.tasks.steps.remove(id);
-          s.records.events.add(t.id, actor, { kind: "step_removed", text: step.text });
-        }
-        await s.afterTaskChange(project, t);
-      },
-    },
+    steps: createStepEdits(s, clock),
     refs: {
       prepare: prepareRef,
       async add(project: Project, number: number, body: NewRefBody, actor: Actor): Promise<TaskRef> {

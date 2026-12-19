@@ -3,10 +3,42 @@ import { test } from "vitest";
 import { makeProviderStatus } from "@shared/ai/testing";
 import { makeChat, makeChatTask } from "@shared/chat/testing";
 import type { GitWorktree } from "@shared/foundation/workplace";
+import type { TaskLock } from "@shared/tasks/lock";
 import { makeTaskReview } from "@shared/tasks/testing";
-import { branchAskProviderOf, placeChoiceOf, placeOf, reviewedWorkplaceOf, startButtonLabel, startChatsOf, startPlanOf, startTaskWorktreeOf, startTitleOf, targetOf, taskBranchName, taskWorktreeLabel, taskWorktreeOf } from "./taskStartModel";
+import {
+  branchAskProviderOf,
+  chatStateTextOf,
+  placeChoiceOf,
+  placeKindOf,
+  placeOf,
+  reviewedWorkplaceOf,
+  startButtonLabel,
+  startChatsOf,
+  startLockOf,
+  startPlanOf,
+  startTaskWorktreeOf,
+  targetOf,
+  taskBranchName,
+  taskWorktreeLabel,
+  taskWorktreeOf,
+} from "./taskStartModel";
 
 const at = (minute: number) => `2026-12-01T00:${String(minute).padStart(2, "0")}:00Z`;
+
+test("頼むボタンを押せない理由: ロック中は頼むときの知らせ（送信待ち・回答待ちも）。ポップオーバーを開いているあいだは押せなくしない", () => {
+  const lockOf = (kind: TaskLock["kind"]): TaskLock => ({ kind, chat_id: 7, chat_name: "実装", has_queue: false });
+  assert.deepEqual(
+    (["busy", "answer_waiting", "queued"] as const).map((kind) => startLockOf(lockOf(kind), false)),
+    [
+      "チャット「実装」で AI が作業中です。止めてから頼めます",
+      "チャット「実装」の AI が返事を待っています。答えると続きます",
+      "チャット「実装」の送信待ちに入っています。送信待ちから消すと頼めます",
+    ],
+  );
+  // 開いたあとにロックがかかっても、開いているポップオーバーと始めている流れはそのまま（始めればコアが断る）
+  assert.equal(startLockOf(lockOf("busy"), true), null);
+  assert.equal(startLockOf(null, false), null);
+});
 
 test("頼む先: 直につないだ・アーカイブしていないチャットを最後に動いた順に並べ、既定はいちばん最近のもの（なければ新しいチャット）", () => {
   const older = makeChat(1, { task: makeChatTask(7), active_at: at(1) });
@@ -30,7 +62,8 @@ test("頼む先: 直につないだ・アーカイブしていないチャット
 test("作業場所: 選ばせるのは「実行する」で Git の作業場所があるときだけ。既定は新しいワークツリー（ワークツリーにいるチャットはいまのまま）、移せないチャットはいまのままだけ", () => {
   const main = { worktree_path: null };
   const inWorktree = { worktree_path: "/wt/a" };
-  assert.equal(placeChoiceOf("research", true, main, null), null);
+  assert.equal(placeChoiceOf("spec_review", true, main, null), null);
+  assert.equal(placeChoiceOf("spec_fix", true, null, null), null);
   assert.equal(placeChoiceOf("continue", true, main, null), null);
   assert.equal(placeChoiceOf("review", true, main, null), null);
   assert.equal(placeChoiceOf("execute", false, null, null), null);
@@ -80,11 +113,17 @@ test("始める手順: 新しいチャット・いまあるチャット（新し
   assert.equal(startButtonLabel(true), "送信待ちに入れる");
 });
 
-test("見出し: レビューは「タスクのレビューを頼む」・レビュー中は「タスクのレビューを続ける」・ほかはボタンの名前から", () => {
-  assert.equal(startTitleOf("ready", "実行する"), "タスクを実行する");
-  assert.equal(startTitleOf("review_waiting", "レビューを頼む"), "タスクのレビューを頼む");
-  assert.equal(startTitleOf("reviewing", "続ける"), "タスクのレビューを続ける");
-  assert.equal(startTitleOf("review_fixing", "続ける"), "レビュー指摘の修正を続ける");
+test("頼む先の行: 自動の再開待ちのチャットは、状態の文の代わりに「自動の再開待ち」", () => {
+  assert.equal(chatStateTextOf(makeChat(1, { failure_handling: "awaiting_resume" }), "完了"), "自動の再開待ち");
+  assert.equal(chatStateTextOf(makeChat(1, { failure_handling: "acknowledged" }), "完了"), "完了");
+  assert.equal(chatStateTextOf(makeChat(1), "作業中"), "作業中");
+});
+
+test("作業場所の選び方: 実装後レビュー修正中の［続ける］（文は continue）は、直すボタンと同じくレビューした作業場所を選ばせる。ほかは押したボタンの種類のまま", () => {
+  assert.equal(placeKindOf("impl_review_fixing", "continue"), "review_fix");
+  assert.equal(placeKindOf("implementing", "continue"), "continue");
+  assert.equal(placeKindOf("impl_waiting", "execute"), "execute");
+  assert.equal(placeKindOf("spec_review_fixing", "spec_fix"), "spec_fix");
 });
 
 const worktree = (path: string, patch: Partial<GitWorktree> = {}): GitWorktree => ({

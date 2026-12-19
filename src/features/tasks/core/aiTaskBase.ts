@@ -5,6 +5,7 @@ import { taskNumberLabel } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import { taskNameOf } from "@shared/tasks/names";
+import type { ImplWorkplaceResolution } from "@shared/tasks/workplace";
 import type { AiTurn } from "@/foundation/core/aiTools/tool";
 import { approveAiWrite, isOtherProjectWrite, projectForTool, toolChat, type ChatStoreDeps } from "@/features/chat/core/index";
 import type { TaskAiViews } from "./aiView";
@@ -28,8 +29,10 @@ export interface TaskToolDeps {
   views: TaskAiViews;
   /** GitHub の紐づけの状態を聞く・連携先の番号を引く（edit_task の add_github） */
   github: Pick<TaskGitHubStatesApi, "read" | "resolveNumber">;
-  /** 人の番へ移したことを覚える（作業の終わりの通知に添える） */
-  turnNotes: Pick<TurnNotes, "moved">;
+  /** 人の番・完了・取消へ移したことと、ステップ作成でステップを書いたことを覚える（作業の終わりの通知に添える） */
+  turnNotes: Pick<TurnNotes, "moved" | "wroteSteps">;
+  /** 実装した作業場所（いまのワークツリーの一覧で確かめ直す。workplace.resolve の fresh。AI が実装・直しの状態へ入るときに記録を確かめる） */
+  implWorkplace(project: Project, task: TaskRow): Promise<ImplWorkplaceResolution>;
 }
 
 /** 呼んだチャットと、指したプロジェクト（省けば自分のプロジェクト。ほかを指せるのは共通のチャットだけ。タスクの置き場が AI に見せないノートなら断る） */
@@ -73,11 +76,18 @@ export const taskRef = (t: TaskRow, project: string | null = null): string => `�
 export const OTHER_PROJECT_LINK =
   "このチャットはほかのプロジェクトのチャットなので、このタスクにはつなげません（つなげるのは同じプロジェクトのチャットだけ）。このタスクの作業を頼まれたら、このチャットをそのプロジェクトへ移す（move_workplace の project）か、そのプロジェクトに新しいチャットを作る（create_chat の project）かを利用者に聞いてください。";
 
-/** 呼んだチャットとタスクのつながりと、次にすること（read_task の結果の 1 行） */
+/**
+ * 呼んだチャットとタスクのつながりと、次にすること（read_task の結果の 1 行）。子チャットは親と同じタスクで、子チャットだけをつなぐ・つなぎ替える
+ * ことはできないので、link_chat・relink_chat の代わりに、利用者に親から外してもらうよう案内する
+ */
 export function chatLinkText(d: TaskToolDeps, self: Chat, project: Project, task: TaskRow): string {
   if (self.project_id !== project.id) return `- このチャット: ${OTHER_PROJECT_LINK}`;
   const now = d.chats.linkOf(self);
-  if (!now) return "- このチャット: どのタスクにもつながっていません。このタスクの作業（調べる・実行する・続ける）をするなら、link_chat でつないでください（読むだけではつながりません）。";
+  if (self.parent_chat_id !== null && now?.task.id !== task.id) {
+    const where = now ? `いまは${taskRef(now.task)}` : "いまはどのタスクにもつながっていません";
+    return `- このチャット: 子チャットなので、親と同じタスクになります（${where}）。子チャットだけを別のタスクにはつなげない（link_chat も propose_task の relink_chat も断られる）ので、このタスクの作業をするなら、利用者に親から外してもらってください。`;
+  }
+  if (!now) return "- このチャット: どのタスクにもつながっていません。このタスクの作業（仕様レビュー・実行する・続けるなど）をするなら、link_chat でつないでください（読むだけではつながりません）。";
   if (now.task.id === task.id) return `- このチャット: このタスクにつながっています（${now.link === "direct" ? "直につないだ" : now.link === "inherited" ? "親のチャットから引き継いだ" : "タスクのフォルダの中のファイルのチャット"}）。`;
   return `- このチャット: ${taskRef(now.task)}につながっています。このタスクの作業をするなら、つなぎ替えるか利用者に聞き、つなぎ替えるなら propose_task の relink_chat で確かめを出してください。`;
 }

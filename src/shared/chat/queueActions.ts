@@ -13,7 +13,7 @@ export function isQueueAction(m: QueuedMessage): boolean {
   return queueActionOf(m) !== null;
 }
 
-/** 送信直前照合ゲート付きの独立行（レビュー依頼など）か */
+/** 送る直前の照らし合わせの印のある独立行（タスクの依頼など）か */
 export function isGatedMessage(m: Pick<QueuedMessage, "gate">): boolean {
   return m.gate !== undefined;
 }

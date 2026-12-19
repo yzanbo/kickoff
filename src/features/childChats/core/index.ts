@@ -53,7 +53,7 @@ export function createChildChats(k: Pick<Kernel, "bus" | "clock">, deps: ChildCh
   return {
     name: "childChats",
     api: { onForked: (fn) => void forked.push(fn) },
-    aiTools: [createChatToolGroup({ store, startChat, workplace: deps.workplace })],
+    aiTools: [createChatToolGroup({ store, startChat, workplace: deps.workplace, chainOf: (chatId) => runner.workChainOf(chatId) })],
     stop: () => {
       stopCards();
       stopAutoHandBack();

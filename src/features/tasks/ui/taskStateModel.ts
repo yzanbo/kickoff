@@ -1,12 +1,14 @@
-// タスクの状態を移す操作の一覧（状態のバッジ・一覧の右クリックの「状態を移す」）と、確かめの文・完了・取消に添える選び
-import { TASK_STATE_LABELS, TASK_STATES, taskTitle, type TaskState } from "@shared/chat/chatTask";
+// タスクの状態を移す操作の一覧（状態のバッジ・一覧の右クリックの「状態を移す」）と、ロック中に移せない理由・確かめの文・完了・取消に添える選び
+import { hasStateHeads, TASK_PHASE_LABELS, TASK_STATE_LABELS, TASK_STATES, taskPhaseOf, taskTitle, type TaskPhase, type TaskState } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import type { GitWorktree } from "@shared/foundation/workplace";
-import { canMove, doneBlockReason, REVIEW_FIX_NEED_FINDINGS } from "@shared/tasks/flow";
-import { PROPOSAL_KIND_LABELS, type TaskSummary } from "@shared/tasks/types";
+import { handMoveBlockReason, reviewExitActionsOf } from "@shared/tasks/flow";
+import { lockMoveNotice } from "@shared/tasks/lock";
+import { reviewingSideOf } from "@shared/tasks/reviews";
+import { PROPOSAL_KIND_LABELS, type TaskMoveVia, type TaskSummary } from "@shared/tasks/types";
 
-/** confirm = 実行待ちにする（ステップを確定する）・move = ほかの状態へ進める・戻す・done = 完了へ（確かめる）・cancel = 取消へ（理由を聞く） */
-export type StateActionKind = "confirm" | "move" | "done" | "cancel";
+/** move = ほかの状態へ移す・done = 完了へ（確かめる）・cancel = 取消へ（理由を聞く） */
+export type StateActionKind = "move" | "done" | "cancel";
 
 export interface StateAction {
   kind: StateActionKind;
@@ -15,64 +17,79 @@ export interface StateAction {
   label: string;
   /** 押せない理由（押せれば null） */
   disabled: string | null;
+  /** 移し方（省けば押した操作の移し方。レビューを中断して戻すのは元に戻す（undo）） */
+  via?: TaskMoveVia;
+  /** いまの状態の項目か（メニューで ✓ を付ける。押せない。レビュー中の 2 つと、ほかの所で作る操作は省く） */
+  current?: boolean;
 }
 
-/** 「実行待ちにする」を押せない理由（いまの回の実行のリストが空。状態のメニューと AI の確かめで同じ） */
-export const NEED_STEPS = "実行のステップを 1 つ以上書くと実行待ちにできます";
+/** いまの状態の項目を押せない理由（乗せたときに出す） */
+const CURRENT_STATE_NOTE = "いまの状態です";
 
-const order = (state: TaskState): number => TASK_STATES.indexOf(state);
-
-/** stateActionsOf・stateDropOf で参照するタスクの最小項目 */
-export type StateActionTask = Pick<TaskSummary, "state" | "steps_total"> & Partial<Pick<TaskSummary, "needs_re_review" | "open_findings_count">>;
+/** stateActionsOf・stateMenuOf・stateDropOf で参照するタスクの最小項目（lock は移す操作の一覧を変えず、メニューとドラッグを止めるのに使う） */
+export type StateActionTask = Pick<TaskSummary, "state" | "review_started" | "review_back_state" | "lock">;
 
 /**
- * いまの状態から人が移せる先（進める先を流れの順に、戻す先を近い順に、取消をいつも最後に）。
- * 実行待ちにするのはステップが 1 つ以上あるときだけ押せる。完了・レビュー指摘修正中への移行条件もコア（doneBlockReason・REVIEW_FIX_NEED_FINDINGS）と同じ
+ * 人が移す操作（16 個をいつも全部、流れの順に）。どこへでも移せるので、言葉は前の状態でも「〇〇にする」にそろえ、確かめを出す完了・取消だけ「…」を付ける。
+ * いまの状態は current（押せない）、AI の番（青）の状態は押せない（handMoveBlockReason。コアと同じ）。ステップの確定は実装中・修正中へ入ったときにコアがするので、
+ * 仕様作成から実装待ちへもそのまま移す。レビュー中は「レビューを終えて、確認にする」と「レビューを中断して、戻す」だけ（flow.ts の reviewExitActionsOf。コアも同じ決まりで断る）
  */
 export function stateActionsOf(task: StateActionTask): StateAction[] {
-  const from = task.state;
-  const targets = TASK_STATES.filter((to) => to !== "cancelled" && canMove(from, to));
-  const forward = targets.filter((to) => order(to) > order(from));
-  const back = targets.filter((to) => order(to) < order(from)).reverse();
-  const actions = [...forward, ...back].map((to): StateAction => {
-    const label = TASK_STATE_LABELS[to];
-    if (to === "ready" && from === "considering") return { kind: "confirm", to, label: PROPOSAL_KIND_LABELS.confirm_steps, disabled: task.steps_total === 0 ? NEED_STEPS : null };
-    if (to === "done") {
-      const disabled = doneBlockReason({ state: from, needs_re_review: task.needs_re_review ?? false, open_findings_count: task.open_findings_count ?? 0 });
-      return { kind: "done", to, label: `${PROPOSAL_KIND_LABELS.done}…`, disabled };
-    }
-    if (to === "review_fixing") return { kind: "move", to, label: `${label}にする`, disabled: REVIEW_FIX_NEED_FINDINGS };
-    return { kind: "move", to, label: order(to) < order(from) ? `${label}に戻す` : `${label}にする`, disabled: null };
+  const exits = reviewExitActionsOf(task);
+  if (exits !== null) return exits.map((a): StateAction => ({ kind: "move", to: a.to, label: a.label, disabled: null, via: a.via }));
+  return TASK_STATES.map((to): StateAction => {
+    const current = to === task.state;
+    const disabled = current ? CURRENT_STATE_NOTE : handMoveBlockReason(to);
+    if (to === "done") return { kind: "done", to, label: `${PROPOSAL_KIND_LABELS.done}…`, disabled, current };
+    if (to === "cancelled") return { kind: "cancel", to, label: `${PROPOSAL_KIND_LABELS.cancel}…`, disabled, current };
+    return { kind: "move", to, label: `${TASK_STATE_LABELS[to]}にする`, disabled, current };
   });
-  if (canMove(from, "cancelled")) actions.push({ kind: "cancel", to: "cancelled", label: `${PROPOSAL_KIND_LABELS.cancel}…`, disabled: null });
-  return actions;
 }
 
-/** チェックのないステップの数の添え書き（完了にする確かめ・前に AI が出した完了の確かめで同じ。残っていても完了にできる。なければ null） */
-export function uncheckedStepsNote(task: Pick<TaskSummary, "steps_total" | "steps_checked">): string | null {
-  const left = task.steps_total - task.steps_checked;
-  return left > 0 ? `チェックのないステップが ${left} 個あります。` : null;
+/** 状態のメニューの組（label = 大グループの小見出し。null は見出しなしで、前の組との間に線を引く） */
+export interface StateMenuGroup {
+  label: string | null;
+  actions: StateAction[];
 }
 
-/** 完了にする前の確かめ（チェックのないステップが残っていれば数を添える） */
-export function doneConfirmOf(task: Pick<TaskSummary, "number" | "name" | "steps_total" | "steps_checked">): { title: string; message: string | undefined } {
-  return { title: `「${taskTitle(task)}」を完了にしますか？`, message: uncheckedStepsNote(task) ?? undefined };
+/** メニューの組の見出し（状態が 1 つの大グループ（完了・取消）は、見出しが項目と同じ言葉になるので付けない） */
+const menuHeadOf = (phase: TaskPhase): string | null => (hasStateHeads(phase) ? TASK_PHASE_LABELS[phase] : null);
+
+/** 移す操作を大グループごとの組に分ける（見出しのない大グループが続けば 1 つの組にまとめる = 完了・取消） */
+function phaseGroupsOf(actions: readonly StateAction[]): StateMenuGroup[] {
+  const groups: { phase: TaskPhase; group: StateMenuGroup }[] = [];
+  for (const action of actions) {
+    const phase = taskPhaseOf(action.to);
+    const label = menuHeadOf(phase);
+    const last = groups.at(-1);
+    if (last && (last.phase === phase || (label === null && last.group.label === null))) last.group.actions.push(action);
+    else groups.push({ phase, group: { label, actions: [action] } });
+  }
+  return groups.map((g) => g.group);
 }
 
-/** 実行待ちにする（ステップを確定する）ときの説明（AI の確定の確かめのカードと、行を実行待ちの見出しへ落としたときの確かめで同じ） */
-export const CONFIRM_STEPS_NOTE = "実行のステップを確定して実行待ちにします（確定したあと、AI はステップを足すだけになります）。";
+/**
+ * 人が状態を移せない理由（ロック中は作業中のチャットの知らせ。ロックしていなければ null）。状態のメニュー・一覧のドラッグ・1 件の画面の知らせのボタンで同じ文を出す。
+ * 移す操作の一覧（stateActionsOf）はロックで空にしない（知らせのボタンも、その一覧から移す先を引いて押せないボタンを出すため）
+ */
+export const moveLockOf = (task: Pick<TaskSummary, "lock">): string | null => (task.lock === null ? null : lockMoveNotice(task.lock));
 
-/** 人が実行待ちにする前の確かめ（状態のメニュー・行を実行待ちの見出しへ落としたときで同じ。確定すると実行待ちから検討中へは戻せないため） */
-export function readyConfirmOf(task: Pick<TaskSummary, "steps_total">): { title: string; message: string } {
-  return { title: "ステップを確定して実行待ちにしますか？", message: `${CONFIRM_STEPS_NOTE}実行のステップは ${task.steps_total} 個です。` };
+/** 状態のメニューの中身（locked = 押せない知らせの文だけを出す・actions = 移す操作を組ごとに並べる） */
+export type StateMenu = { kind: "locked"; notice: string } | { kind: "actions"; groups: StateMenuGroup[] };
+
+/**
+ * 状態のメニュー（1 件の画面の状態のチップ・一覧の行の右クリックの「状態を移す」）の中身。16 個を大グループの小見出しで区切る（レビュー中の 2 つは見出しなしの 1 組）。
+ * ロック中は項目を出さずに知らせの文だけにする（コアがどの移し方も断るので、レビュー中の「終えて確認にする」「中断して戻す」も出さない）
+ */
+export function stateMenuOf(task: StateActionTask): StateMenu {
+  const notice = moveLockOf(task);
+  if (notice !== null) return { kind: "locked", notice };
+  const actions = stateActionsOf(task);
+  return { kind: "actions", groups: reviewingSideOf(task.state) !== null ? [{ label: null, actions }] : phaseGroupsOf(actions) };
 }
 
-/** 実行中で、ステップがあり全部にチェックが入っている（AI がレビュー待ちへ移していなければ「レビュー待ちにしますか？」の知らせを出す） */
-export const allStepsChecked = (task: Pick<TaskSummary, "state" | "steps_total" | "steps_checked">): boolean =>
-  task.state === "running" && task.steps_total > 0 && task.steps_checked >= task.steps_total;
-
-/** 「直し」のバッジの文（完了から戻した回数。1 回目は「直し」、2 回目から「直し 2」。戻していなければ null） */
-export const fixBadgeLabel = (count: number): string | null => (count <= 0 ? null : count === 1 ? "直し" : `直し ${count}`);
+/** 人が完了にする前の確かめの見出し（添え書きはない。完了は知らせも出さないので、チェックのないステップが残っていてもそのまま完了にできる） */
+export const doneConfirmTitle = (task: Pick<TaskSummary, "number" | "name">): string => `「${taskTitle(task)}」を完了にしますか？`;
 
 /** 取消の理由の 1 行目（一覧の行に薄く出す。書かれていなければ null） */
 export function firstLine(text: string | null): string | null {
@@ -92,7 +109,7 @@ export function remainingWorktrees(chats: readonly Pick<Chat, "worktree_path">[]
 /** アーカイブしていないタスクのチャットの数（「つないだチャットもアーカイブする」を出すか） */
 export const openChatCount = (chats: readonly Pick<Chat, "archived_at">[]): number => chats.filter((c) => c.archived_at === null).length;
 
-/** 完了・取消にするときに添える選び（確かめのカードと人のダイアログで同じ）。openChats: アーカイブしていないタスクのチャットの数 */
+/** 完了・取消にするときに添える選び（人のダイアログ）。openChats: アーカイブしていないタスクのチャットの数 */
 export interface ClosingChoices {
   openChats: number;
   worktrees: GitWorktree[];
@@ -105,6 +122,7 @@ export const closingChoicesOf = (chats: readonly Pick<Chat, "archived_at" | "wor
   worktrees: remainingWorktrees(chats, worktrees),
 });
 
+/** 人の完了・取消のダイアログと片付けの知らせで同じチェックの文 */
 export const ARCHIVE_CHATS_LABEL = "つないだチャットもアーカイブする";
 
 /** 「つないだチャットもアーカイブする」の添え書き（アーカイブはコアが作業中のチャットを除いて行う） */

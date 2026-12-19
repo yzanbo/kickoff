@@ -78,7 +78,7 @@ test("boardLayout: タスクの状態の列はどちらのボードでも、タ�
   assert.equal(same.laneValue, "none");
   assert.deepEqual(same.laneChoices, ["group", "worktree"]);
   const columns = same.keepEmpty;
-  assert.ok(typeof columns === "function" && columns({ kind: "taskState" } as never) && !columns({ kind: "task" } as never));
+  assert.ok(typeof columns === "function" && columns({ kind: "taskPhase" } as never) && !columns({ kind: "task" } as never));
 });
 
 test("applyView: 選べないレーンはレーンだけそのまま・表示項目のないビューは表示項目をそのまま・プロジェクトのボードにフィードは当てない", () => {

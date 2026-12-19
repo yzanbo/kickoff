@@ -48,7 +48,7 @@
     background: color-mix(in srgb, var(--accent) 10%, transparent);
   }
 
-  /* 運んでいるタスクを移せない状態（流れでつながっていない・ステップがない）は薄くする */
+  /* 運んでいるタスクを移せない状態（AI の番。ロック中・レビュー中は全部）は薄くする */
   .task-state-drop[data-drop-dim] {
     opacity: 0.45;
   }

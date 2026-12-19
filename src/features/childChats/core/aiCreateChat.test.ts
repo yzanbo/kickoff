@@ -102,6 +102,10 @@ test("チャットを作るツール: 子チャットは、承認されたら呼
   assert.equal(child.parent_event_id, call.id);
   assert.equal(child.title, "ログの調査");
   assert.equal(ctx.store.chats.aiGeneration(child.id), 1, "AI が作ったチャットは 1 世代目");
+  // 作ったほうの一続きの作業を記録する（その作業を取り消すとき、子チャットの止まった作業も一緒に取り消すため）
+  const chain = ctx.runner.workChainOf(chatId);
+  assert.ok(chain);
+  assert.deepEqual(ctx.store.chats.creatorChain(child.id), chain);
   const user = ctx.store.events.list(child.id).find((e) => e.type === "user");
   assert.equal(user?.type === "user" && user.data.text, "ログの形式を調べて");
 });
@@ -121,6 +125,7 @@ test("チャットを作るツール: 兄弟チャットは呼んだチャット
   const notice = ctx.store.events.list(sibling.id).find((e) => e.type === "notice");
   assert.equal(notice?.type === "notice" && notice.data.message, "チャット「子」から作りました（会話は引き継いでいません）");
   assert.ok(ctx.store.chats.descendants(childId).length === 0, "呼んだチャットの子にはしない");
+  assert.equal(ctx.store.chats.creatorChain(sibling.id), null, "作ったほうの一続きの作業を記録するのは子チャットだけ");
 });
 
 test("チャットを作るツール: 親のないチャットは一覧に並べ、group_id のグループに入れる。親のないチャットからは兄弟を作れない", async () => {

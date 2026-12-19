@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeChat, makeChatTask } from "@shared/chat/testing";
 import { makeTaskDetail, makeTaskSummary } from "@shared/tasks/testing";
-import { canUnlink, chatInTask, chatMembershipChanged, chatsToPick, taskChatSections, tasksToPick, withChatUpdate, withoutChat } from "./taskChatModel";
+import { chatInTask, chatMembershipChanged, chatsToPick, linkItemOf, taskChatSections, tasksToPick, unlinkOf, withChatUpdate, withoutChat } from "./taskChatModel";
 
 const at = (minute: number) => `2026-12-01T00:${String(minute).padStart(2, "0")}:00Z`;
 const ids = (chats: readonly { id: number }[]) => chats.map((c) => c.id);
@@ -83,20 +83,30 @@ test("欄の分け方: 子に直のつながりがあれば上に並べ、上に
   assert.deepEqual(taskChatSections([]), { direct: [], files: [], archived: [], count: 0 });
 });
 
-test("外せるか: ファイルのチャットとつながっていないチャットは外せない", () => {
-  assert.equal(canUnlink(makeChat(1, { task: makeChatTask(7) })), true);
-  assert.equal(canUnlink(makeChat(1, { task: makeChatTask(7, "inherited") })), true);
-  assert.equal(canUnlink(makeChat(1, { task: makeChatTask(7, "file") })), false);
-  assert.equal(canUnlink(makeChat(1)), false);
+test("タスクから外す: 直につないだチャットは押せ、ファイルのチャットは押せず、子チャットとつながっていないチャットには出さない", () => {
+  assert.equal(unlinkOf(makeChat(1, { task: makeChatTask(7) })), true);
+  assert.equal(unlinkOf(makeChat(1, { task: makeChatTask(7, "file") })), false);
+  assert.equal(unlinkOf(makeChat(2, { parent_chat_id: 1, task: makeChatTask(7, "inherited") })), null);
+  assert.equal(unlinkOf(makeChat(1)), null);
 });
 
-test("「＋」で選べるチャット: このタスクのもの・アーカイブしたものは出さず、名前とタスクの番号で探す", () => {
+test("右クリックのつなぐ・つなぎ替える: つながりで分け、子チャットとアーカイブしたチャットには出さない", () => {
+  assert.equal(linkItemOf(makeChat(1)), "link");
+  assert.equal(linkItemOf(makeChat(1, { task: makeChatTask(7) })), "relink");
+  assert.equal(linkItemOf(makeChat(1, { task: makeChatTask(7, "file") })), "relink");
+  assert.equal(linkItemOf(makeChat(2, { parent_chat_id: 1 })), null);
+  assert.equal(linkItemOf(makeChat(2, { parent_chat_id: 1, task: makeChatTask(7, "inherited") })), null);
+  assert.equal(linkItemOf(makeChat(1, { archived_at: at(1) })), null);
+});
+
+test("🔗 で選べるチャット: このタスクのもの・アーカイブしたもの・子チャットは出さず、名前とタスクの番号で探す", () => {
   const chats = [
     makeChat(1, { title: "画面を直す", task: makeChatTask(7) }),
-    makeChat(2, { title: "画面を調べる", task: makeChatTask(12, "inherited") }),
+    makeChat(2, { title: "画面を調べる", task: makeChatTask(12) }),
     makeChat(3, { title: "表を作る" }),
     makeChat(4, { title: "画面の色", archived_at: at(1) }),
     makeChat(5, { title: "" }),
+    makeChat(6, { title: "画面の子", parent_chat_id: 2, task: makeChatTask(12, "inherited") }),
   ];
   assert.deepEqual(ids(chatsToPick(chats, 7, "", 10).shown), [2, 3, 5]);
   assert.deepEqual(ids(chatsToPick(chats, 7, "画面", 10).shown), [2]);
@@ -108,10 +118,10 @@ test("「＋」で選べるチャット: このタスクのもの・アーカイ
 test("右クリックで選べるタスク: 一覧と同じ並び。探していなければ完了・取消は出さず、数を返す", () => {
   const tasks = [
     makeTaskSummary(3, { name: "調べる", state: "done" }),
-    makeTaskSummary(63, { name: "ツールパネル", state: "ready" }),
-    makeTaskSummary(9, { name: "色", state: "running" }),
+    makeTaskSummary(63, { name: "ツールパネル", state: "impl_waiting" }),
+    makeTaskSummary(9, { name: "色", state: "implementing" }),
     makeTaskSummary(5, { name: "古い案", state: "cancelled" }),
-    makeTaskSummary(2, { name: "検討", state: "considering" }),
+    makeTaskSummary(2, { name: "検討", state: "spec_writing" }),
   ];
   const numbers = (r: { shown: { number: number }[] }) => r.shown.map((t) => t.number);
   assert.deepEqual(numbers(tasksToPick(tasks, "")), [2, 63, 9]);

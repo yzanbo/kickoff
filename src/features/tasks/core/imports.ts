@@ -1,18 +1,16 @@
 // 取り込み待ちのフォルダを取り込む（人が一覧の［控えから戻す］［取り込む］［まとめて取り込む］を押したときだけ。AI もシェルで控えを書けるので、自動では取り込まない）。
-// 控えがあれば控えのとおりに、なければ名前の頭の印の状態（なければ検討中）で DB に入れ、印はフォルダと中の同じ名前のファイルの名前から外す。
+// 控えがあれば控えのとおりに、なければ名前の頭の印の状態（なければ仕様作成）で DB に入れ、印はフォルダと中の同じ名前のファイルの名前から外す。
 // 名前が番号で始まるチャットはつないで、名前から番号と印を外す
-import { formatTaskNumber, type TaskState } from "@shared/chat/chatTask";
+import { formatTaskNumber } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import { errorMessage } from "@shared/foundation/errors";
 import type { Project } from "@shared/projects/types";
 import { importStateOf, numberedChatTitle, unmarkedFolderName } from "@shared/tasks/importing";
 import { stripTaskMark, taskNameOf } from "@shared/tasks/names";
 import type { PendingChat, TaskImportResult } from "@shared/tasks/types";
-import type { Clock } from "@/foundation/core/clock";
 import type { Log } from "@/foundation/core/kernel";
 import { readTaskBackup, type TaskBackup } from "./backup";
 import type { TaskChats } from "./chats";
-import { deriveLegacyReviews } from "./db/reviewLegacy";
 import { moveTaskFolder } from "./folderRename";
 import type { ImportChats } from "./pending";
 import type { TaskNotes, TaskService } from "./service";
@@ -20,7 +18,6 @@ import type { TaskNotes, TaskService } from "./service";
 export interface TaskImportDeps {
   service: TaskService;
   notes: TaskNotes;
-  clock: Pick<Clock, "iso">;
   log: Log;
   chats: Pick<TaskChats, "link" | "linkOf" | "changed">;
   importChats: ImportChats;
@@ -30,9 +27,6 @@ export interface TaskImportDeps {
 }
 
 export type TaskImports = ReturnType<typeof createTaskImports>;
-
-/** 印から取り込むとき、ステップを確定したことにする状態（【仕様済】= 実行待ち・【済】= 完了。1 件の画面の「実行する」などが使えるように） */
-const CONFIRMED_ON_IMPORT: ReadonlySet<TaskState> = new Set(["ready", "running", "review_waiting", "reviewing", "confirming", "done"]);
 
 export function createTaskImports(d: TaskImportDeps) {
   const s = d.service;
@@ -56,27 +50,19 @@ export function createTaskImports(d: TaskImportDeps) {
             folder: target,
             state,
             cancel_reason: backup.cancel_reason,
-            steps_confirmed_at: backup.steps_confirmed_at,
-            round: backup.round,
-            needs_re_review: backup.needs_re_review,
             impl_workplace_kind: backup.impl_workplace_kind,
             impl_worktree_path: backup.impl_worktree_path,
             state_changed_at: backup.state_changed_at,
           }
-        : { project_id: project.id, number, folder: target, state, steps_confirmed_at: CONFIRMED_ON_IMPORT.has(state) ? d.clock.iso() : null },
+        : { project_id: project.id, number, folder: target, state },
     );
     if (backup) {
-      s.tasks.steps.restore(row.id, backup.steps);
+      s.steps.restore(row.id, backup.step_lists, backup.steps);
       s.tasks.refs.restore(row.id, backup.refs);
       s.records.events.restore(row.id, backup.history);
-      // 旧控え（reviews がない）だけ history から完了回数を引き継ぐ。新控えは reviews をそのまま戻し、history と二重に数えない
-      const reviews =
-        backup.reviews === undefined ? deriveLegacyReviews(backup.history, backup.round, state, backup.state_changed_at) : backup.reviews;
-      s.reviews.restore(row.id, reviews, backup.findings);
+      // 旧控えのレビューの記録は、読むときに側を持つ記録へ移してある（backup.ts）。回は、AI が実際にレビューを始めたときに始まる
+      s.reviews.restore(row.id, state, backup.reviews, backup.findings);
       s.githubLinks.restore(row.id, backup.github_links);
-      if (state === "reviewing" && !s.reviews.activeReview(row.id)) s.reviews.startOrResumeReview(row.id, backup.round);
-    } else if (state === "reviewing") {
-      s.reviews.startOrResumeReview(row.id, 1);
     }
     s.records.events.add(row.id, "user", { kind: "imported", from_backup: backup !== null });
     return row.id;

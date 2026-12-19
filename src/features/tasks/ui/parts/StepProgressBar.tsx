@@ -1,21 +1,29 @@
 import "./StepProgressBar.css";
-import { progressRatioOf } from "@shared/tasks/steps";
+import { progressNameOf, progressRatioOf } from "@shared/tasks/steps";
 import type { TaskSummary } from "@shared/tasks/types";
 import { cx } from "@/foundation/ui/lib/cx";
 
 /**
- * ステップの進みのバー（一覧の行の下の端と、1 件の画面のステップの欄の見出しの下。実行中・レビュー中で数えるステップがあるときだけ）。
- * 数（5/12）は横に残すので、バーは見るだけ（読み上げには数を渡す）
+ * 進みのバー（一覧の行の下の端と、1 件の画面の欄の見出しの下。バーを出す状態（progressRatioOf）で数えるものがあるときだけ）。
+ * 数（5/12）は横に残すので、バーは見るだけ（読み上げには数を渡す）。label は読み上げの名前（省けば、状態で決まる数えているもの（progressNameOf）の進み）
  */
-export function StepProgressBar({ task, className }: { task: Pick<TaskSummary, "state" | "steps_checked" | "steps_total">; className?: string }) {
+export function StepProgressBar({
+  task,
+  className,
+  label,
+}: {
+  task: Pick<TaskSummary, "state" | "steps_checked" | "steps_total"> & Partial<Pick<TaskSummary, "steps_list">>;
+  className?: string;
+  label?: string;
+}) {
   const ratio = progressRatioOf(task.state, task.steps_checked, task.steps_total);
   if (ratio === null) return null;
-  const label = task.state === "review_fixing" ? "レビュー指摘修正の進み" : task.state === "reviewing" ? "レビューの観点の進み" : "実装ステップの進み";
+  const name = label ?? `${progressNameOf(task.state, task.steps_list ?? null) ?? "ステップ"}の進み`;
   return (
     <span
       className={cx("task-progress", className)}
       role="progressbar"
-      aria-label={label}
+      aria-label={name}
       aria-valuemin={0}
       aria-valuemax={task.steps_total}
       aria-valuenow={task.steps_checked}

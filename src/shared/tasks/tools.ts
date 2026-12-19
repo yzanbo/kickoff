@@ -2,8 +2,9 @@
 // コア・画面・スマホで共有する名前・種類の引数と、記録の行に出す文。確かめを出したツールの結果には確かめの印（proposalMark）を書く
 import { aiToolId, aiToolViewOf, type AiToolView } from "@shared/foundation/aiToolView";
 import { TASK_STATE_LABELS, taskNumberLabel } from "@shared/chat/chatTask";
+import { readTaskState } from "./legacyStates";
 import { FINDING_STATUS_LABELS } from "./reviews";
-import { PROPOSAL_KIND_LABELS } from "./types";
+import { AI_PROPOSAL_KINDS, PROPOSAL_KIND_LABELS } from "./types";
 
 /**
  * タスク候補の変え方（edit_candidate の kind。add = 足す・move = タイトルか見出しを変える・trash = Kickoff のゴミ箱へ。
@@ -23,17 +24,26 @@ const CANDIDATE_EDIT_KIND_LABELS: Record<CandidateEditKind, string> = {
 const FOLDER_EDIT_KINDS: readonly unknown[] = ["add_folder", "rename_folder", "trash_folder"];
 
 /**
- * タスクの変え方（edit_task の kind。どれもいまの回のステップだけ。実行のリストの edit_step・remove_step は確定する前だけで、レビューのリストはいつでも。
- * write_review_steps はいまの回のレビューのリストを丸ごと書き直す。add_github・remove_github は GitHub の PR・Issue の紐づけ。
- * state は聞かずに移せる先へ状態を移す（flow.ts の aiCanMove））
+ * タスクの変え方（edit_task の kind。edit_step・remove_step はチェックのないステップだけ（どのリストのものでも）。set_goal は完了条件の印を付け替える。
+ * write_viewpoints はいまのレビューのまだ見ていない観点（☐）を丸ごと書き直す（☑ は残す）。add_viewpoint・edit_viewpoint・remove_viewpoint は観点を 1 つずつ
+ * （直す・消すのは ☐ だけ）。new_review はいまのレビューを閉じて新しい回を始める。answer_finding はチャットで受けた答えを指摘に書き、select_findings は直す範囲の
+ * ☑ を選んだ指摘だけに付け直す。add_github・remove_github は GitHub の PR・Issue の紐づけ。
+ * state は状態を移す（どの状態へも聞かずに移せる。レビュー中からは、確認へは終えて、ほかへは中断してから移す。flow.ts））
  */
 export const TASK_EDIT_KINDS = [
   "add_step",
   "edit_step",
   "remove_step",
-  "write_review_steps",
+  "set_goal",
+  "write_viewpoints",
+  "add_viewpoint",
+  "edit_viewpoint",
+  "remove_viewpoint",
+  "new_review",
   "add_finding",
   "update_finding",
+  "answer_finding",
+  "select_findings",
   "add_ref",
   "remove_ref",
   "add_github",
@@ -47,9 +57,16 @@ const TASK_EDIT_KIND_LABELS: Record<TaskEditKind, string> = {
   add_step: "ステップを足す",
   edit_step: "ステップを直す",
   remove_step: "ステップを消す",
-  write_review_steps: "レビューのリストを書き直す",
+  set_goal: "完了条件にする",
+  write_viewpoints: "レビューの観点を書き直す",
+  add_viewpoint: "レビューの観点を足す",
+  edit_viewpoint: "レビューの観点を直す",
+  remove_viewpoint: "レビューの観点を消す",
+  new_review: "レビューを新しい回にする",
   add_finding: "レビュー指摘を登録する",
   update_finding: "レビュー指摘を更新する",
+  answer_finding: "レビュー指摘の答えを書く",
+  select_findings: "直す指摘を選び直す",
   add_ref: "参考資料を足す",
   remove_ref: "参考資料を外す",
   add_github: "GitHub の PR・Issue を紐づける",
@@ -90,9 +107,15 @@ const inProject = (input: Record<string, unknown>, text: string): string => {
 const labelOf = <K extends string>(labels: Record<K, string>, value: unknown): string => (typeof value === "string" && Object.hasOwn(labels, value) ? labels[value as K] : "");
 const joinParts = (...parts: string[]): string => parts.filter(Boolean).join(" ");
 
-/** edit_task の行（「0063 状態を移す → レビュー待ち」「0063 レビュー指摘を更新する → 修正済み」） */
+/** 移す先の状態の名前（前の Kickoff で呼んだ記録の古い状態も、いまの名前で出す。知らない値なら空） */
+const stateLabelOf = (value: unknown): string => {
+  const state = readTaskState(value);
+  return state === null ? "" : TASK_STATE_LABELS[state];
+};
+
+/** edit_task の行（「0063 状態を移す → 実装後レビュー待ち」「0063 レビュー指摘を更新する → 修正済み」） */
 function describeEditTask(input: Record<string, unknown>): string {
-  const to = input.kind === "state" ? labelOf(TASK_STATE_LABELS, input.state) : input.kind === "update_finding" ? labelOf(FINDING_STATUS_LABELS, input.finding_status) : "";
+  const to = input.kind === "state" ? stateLabelOf(input.state) : input.kind === "update_finding" ? labelOf(FINDING_STATUS_LABELS, input.finding_status) : "";
   return joinParts(numberOf(input), labelOf(TASK_EDIT_KIND_LABELS, input.kind), to && `→ ${to}`);
 }
 
@@ -116,7 +139,7 @@ function describeCreateTask(input: Record<string, unknown>): string {
   return inProject(input, from ? `タスク候補の「${from}」から` : str(input.name));
 }
 
-/** 確かめ（「0063 完了にする」「タスク候補の a.md 候補を取消にする」） */
+/** 確かめ（「0063 つなぎ替える」「タスク候補の a.md 候補を取消にする」） */
 function describeProposeTask(input: Record<string, unknown>): string {
   const label = labelOf(PROPOSAL_KIND_LABELS, input.kind);
   const candidate = str(input.candidate_path);
@@ -130,7 +153,13 @@ export const TASK_TOOLS = {
   candidate: aiToolViewOf("mcp__kickoff_chat__edit_candidate", "タスク候補を変える", describeEditCandidate),
   create: aiToolViewOf("mcp__kickoff_chat__create_task", "タスク化する", describeCreateTask),
   edit: aiToolViewOf("mcp__kickoff_chat__edit_task", "タスクを変える", describeEditTask),
-  check: aiToolViewOf("mcp__kickoff_chat__check_step", "ステップにチェック", (input) => joinParts(numberOf(input), typeof input.step_id === "number" ? `ステップ ${input.step_id}` : "") + (input.checked === false ? "（外す）" : "")),
+  check: aiToolViewOf(
+    "mcp__kickoff_chat__check_step",
+    "ステップにチェック",
+    (input) =>
+      joinParts(numberOf(input), typeof input.step_id === "number" ? `ステップ ${input.step_id}` : typeof input.viewpoint_id === "number" ? `観点 ${input.viewpoint_id}` : "") +
+      (input.checked === false ? "（外す）" : ""),
+  ),
   link: aiToolViewOf("mcp__kickoff_chat__link_chat", "チャットをタスクにつなぐ", (input) => numberOf(input) + (input.action === "unlink" ? "（外す）" : "")),
   propose: aiToolViewOf("mcp__kickoff_chat__propose_task", "タスクの確かめを出す", describeProposeTask),
 } as const;
@@ -152,7 +181,12 @@ export function proposalMade(result: { content: string; is_error: boolean } | un
 /** 確かめを出すツール（propose_task と、作ったタスクへのつなぎ替えを確かめる create_task） */
 export const PROPOSING_TOOLS: readonly AiToolView[] = [TASK_TOOLS.propose, TASK_TOOLS.create];
 
-/** 確かめのカードを出さない所（スマホ）で、ツールの行に添える文。確かめを出すツールで確かめを出せたとき（proposalMade）だけ */
-export function proposalNoteOf(toolName: string, result: { content: string; is_error: boolean }): string | null {
-  return PROPOSING_TOOLS.some((t) => aiToolId(t) === toolName) && proposalMade(result) ? PROPOSAL_ELSEWHERE_NOTE : null;
+/**
+ * 確かめのカードを出さない所（スマホ）で、ツールの行に添える文。確かめを出すツールで確かめを出せたとき（proposalMade）だけで、
+ * 前に出した、いまはなくした種類の propose_task（AI_PROPOSAL_KINDS のほか）には添えない（パソコンでも押せない「済み」になっているため）
+ */
+export function proposalNoteOf(toolName: string, input: Record<string, unknown>, result: { content: string; is_error: boolean }): string | null {
+  if (!PROPOSING_TOOLS.some((t) => aiToolId(t) === toolName) || !proposalMade(result)) return null;
+  const retired = toolName === aiToolId(TASK_TOOLS.propose) && !AI_PROPOSAL_KINDS.some((k) => k === input.kind);
+  return retired ? null : PROPOSAL_ELSEWHERE_NOTE;
 }

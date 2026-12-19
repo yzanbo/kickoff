@@ -145,7 +145,7 @@ const promptStore = createKeyedStore<number, TaskPrompt[]>({
   dropOn: { project_deleted: (e) => e.id },
 });
 
-/** そのプロジェクトの頼み方（調べる・実行する・続けるの順） */
+/** そのプロジェクトの頼み方（TASK_PROMPT_KINDS の順） */
 export const useTaskPrompts = (projectId: number) => useKeyedStore(promptStore, projectId);
 
 /** 変えた応答の頼み方を入れる（知らせを待たずに） */

@@ -1,4 +1,5 @@
-// 1 件の画面のボタン（調べる・実行する・続ける・レビューを頼む）のポップオーバーの計算: 見出し・頼む先のチャット・作業場所（実行したワークツリー）・ブランチの初めの名前・始めるボタンの名前・始める手順
+// 1 件の画面の頼むボタン（並びと見出しは @shared/tasks/startButtons）を押せない理由と、ポップオーバーの計算: 頼む先のチャットと行の状態の文・
+// 作業場所（実行したワークツリー）・ブランチの初めの名前・始めるボタンの名前・始める手順
 import type { TaskState } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import type { ProviderStatus } from "@shared/ai/types";
@@ -6,9 +7,17 @@ import type { ProviderId } from "@shared/settings/types";
 import { folderName } from "@shared/chat/workplaceBoundaries";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import { taskBranchBase, unusedBranch, type TaskBranchPrefixChoice } from "@shared/tasks/branches";
+import { lockAskNotice, type TaskLock } from "@shared/tasks/lock";
 import type { TaskPromptKind } from "@shared/tasks/prompts";
 import type { TaskReview } from "@shared/tasks/reviews";
 import { byActive } from "@/features/chat/ui";
+
+/**
+ * 頼むボタンを押せない理由（ロック中は頼むときの知らせ。押せれば null）。ロックがあるのは AI の番（青）の状態だけなので、止まるのは［続ける］。
+ * ポップオーバーを開いているあいだは押せなくしない（開いたあとにロックがかかっても、開いているポップオーバーと始めている流れをそのままにする。
+ * 始めればコアが断り、フォームに理由が出る）
+ */
+export const startLockOf = (lock: TaskLock | null, open: boolean): string | null => (lock === null || open ? null : lockAskNotice(lock));
 
 /** 頼む先（チャットの ID か、新しいチャット） */
 export type StartTarget = number | "new";
@@ -17,6 +26,9 @@ export type StartPlace = "new_worktree" | "task_worktree" | "current";
 
 /** 頼む先に選べるチャット（直につないだ・アーカイブしていないもの。最後に動いた順） */
 export const startChatsOf = (chats: readonly Chat[]): Chat[] => chats.filter((c) => c.task?.link === "direct" && c.archived_at === null).sort(byActive);
+
+/** 頼む先の行に添える状態の文（自動の再開待ちのチャットは、状態の文の代わりに「自動の再開待ち」。あとで自動で再開して、作業が重なることがあるので見せる） */
+export const chatStateTextOf = (chat: Pick<Chat, "failure_handling">, stateLabel: string): string => (chat.failure_handling === "awaiting_resume" ? "自動の再開待ち" : stateLabel);
 
 /** 頼む先（選んでいない・選んだチャットが一覧から外れたら、いちばん最近動いたチャット。なければ新しいチャット） */
 export function targetOf(picked: StartTarget | null, chats: readonly Chat[]): StartTarget {
@@ -51,7 +63,8 @@ export type ReviewedWorkplace =
 
 /** 完了した最新レビューの作業場所が、いまのワークツリー一覧で使えるか調べる */
 export function reviewedWorkplaceOf(reviews: readonly TaskReview[], worktrees: readonly GitWorktree[] | undefined): ReviewedWorkplace {
-  const latest = reviews.filter((r) => r.status === "completed").at(-1);
+  // 直すのは実装後レビューの指摘なので、作業場所も実装後レビューの記録から（仕様レビューは作業場所を記録しない）
+  const latest = reviews.filter((r) => r.side === "impl" && r.status === "completed").at(-1);
   if (!latest || latest.workplace_kind === null) return { kind: "unknown" };
   if (latest.workplace_kind === "main") return { kind: "main" };
   const target = latest.worktree_path;
@@ -61,6 +74,12 @@ export function reviewedWorkplaceOf(reviews: readonly TaskReview[], worktrees: r
   if (found && !found.main && !found.prunable && !found.folder_missing) return { kind: "worktree", worktree: found };
   return { kind: "unavailable", missingPath: target };
 }
+
+/**
+ * 作業場所の選び方を決める頼み方（実装後レビュー修正中の［続ける］は、直しを始めたときと同じく、実装後レビューをした作業場所を既定にする。
+ * 送る文は続けるでも、直しの作業場所はレビューした作業場所なので）
+ */
+export const placeKindOf = (state: TaskState, kind: TaskPromptKind): TaskPromptKind => (state === "impl_review_fixing" ? "review_fix" : kind);
 
 /** 頼むときに使う既存のワークツリー（review_fix で本体レビュー済みなら、古い実行ワークツリーへ戻さず本体にする） */
 export function startTaskWorktreeOf(
@@ -85,7 +104,7 @@ export const taskWorktreeLabel = (w: GitWorktree): string => (w.branch ? `${fold
  *   移せないチャット（moveBlock。作業中など）は、いまのままだけ
  * - レビュー: 新しいチャットで頼み、実行したチャットのワークツリー（taskWorktree）があるときだけ。既定はそこ（本体では実行した変更が見えない）。
  *   新しいワークツリーは選ばせない（本体のいまのコミットから作るので、やはり変更が見えない）。いまあるチャットは、そのチャットの作業場所のまま
- * - 調べる・続けるは、いまのまま
+ * - 仕様側（仕様レビュー開始・仕様修正開始）・続けるは、いまのまま（新しいチャットなら本体）
  */
 export function placeChoiceOf(
   kind: TaskPromptKind,
@@ -127,14 +146,6 @@ export function branchAskProviderOf(chat: Pick<Chat, "provider"> | null, project
 
 /** 始めるボタンの名前（頼む先のチャットが作業中なら、送信待ちに入れる） */
 export const startButtonLabel = (busy: boolean): string => (busy ? "送信待ちに入れる" : "始める");
-
-/** ポップオーバーの見出し（レビュー・指摘修正は専用文言・ほかは「タスクを調べる」など） */
-export function startTitleOf(state: TaskState, label: string): string {
-  if (state === "review_waiting") return "タスクのレビューを頼む";
-  if (state === "reviewing") return "タスクのレビューを続ける";
-  if (state === "review_fixing") return "レビュー指摘の修正を続ける";
-  return `タスクを${label}`;
-}
 
 /**
  * 始める手順（branch = 新しいワークツリーのブランチ。worktreePath = 新しいチャットを動かす、いまあるワークツリーのフォルダ。どちらも null なら、いまのまま・本体）

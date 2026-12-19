@@ -14,12 +14,15 @@ import type { RunShell } from "./shell";
 import type { TurnImage } from "@/features/ai/core/index";
 import type { TurnRequest } from "./turn/contributor";
 
-/** 作業を動かす（指示なら文を組み立てて発言を記録してから。組み立てられなければ送信待ちの次へ進み、送った所に理由を返す・残す） */
+/**
+ * 作業を動かす（指示なら文を組み立てて発言を記録してから。組み立てられなければ送信待ちの次へ進み、送った所に理由を返す・残す）。
+ * 印のある行は送る直前に照らし合わせ、合わなければ送らない（送信待ちから出した行は外して知らせを残し、次を送る。先頭に戻すと後ろまで止まるため）
+ */
 export async function startTurn(shell: RunShell, chatId: number, run: ChatRun, effect: Extract<Effect, { do: "start_turn" }>): Promise<void> {
   const { store } = shell.deps;
   if (effect.turn === "compact" || effect.turn === "pre_compact") {
     store.chats.update(chatId, { status: "running", error: null });
-    if (effect.turn === "compact") return void shell.execute(chatId, { chatId, prompt: "/compact", compact: true, ...(effect.trigger ? { compactTrigger: effect.trigger } : {}) }, "compact", effect.trigger ?? "manual");
+    if (effect.turn === "compact") return void shell.execute(chatId, { chatId, prompt: "/compact", compact: true, ...(effect.trigger ? { compactTrigger: effect.trigger } : {}) }, "compact", effect.trigger ?? "manual", effect.chain);
     // この指示の作業の途中で自動の圧縮が来ても、もう足さない（記録から導く preCompactSent）。圧縮が終わるまで「いま」は預かる
     const messageUuid = randomUUID();
     recordEvent(store, run, { type: "user", text: effect.text!, pre_compact: true, message_uuid: messageUuid });
@@ -39,7 +42,8 @@ export async function startTurn(shell: RunShell, chatId: number, run: ChatRun, e
     try {
       verdict = await gate.check(chat, m);
     } catch (e) {
-      verdict = { ok: false, reason: errorMessage(e) };
+      const reason = errorMessage(e);
+      verdict = { ok: false, reason, notice: `${m.gate!.label}を、送信待ちから外しました（${reason}）` };
     }
     if (!store.chats.get(chatId)) {
       run.endSending();
@@ -48,21 +52,10 @@ export async function startTurn(shell: RunShell, chatId: number, run: ChatRun, e
     }
     if (run.run.phase.kind === "preparing" && run.run.phase.stopRequested) {
       run.endSending();
-      shell.dispatch(chatId, { type: "queue_restore_head", item: m, hold: null });
+      shell.dispatch(chatId, { type: "queue_restore_head", item: m });
       return;
     }
-    if (!verdict.ok) {
-      run.endSending();
-      // 新しく送った指示は送信待ちに残さずに断る（409 なら何も残らない）。送信待ちから出した行は保留にして先頭に戻す
-      if (effect.fresh) {
-        shell.dispatch(chatId, { type: "prepared" });
-        throw new Conflict(verdict.reason);
-      }
-      const hold = { item_id: m.id, kind: m.gate!.kind, reason: verdict.reason };
-      shell.dispatch(chatId, { type: "queue_restore_head", item: m, hold });
-      if (effect.from === "user") throw new Conflict(verdict.reason);
-      return;
-    }
+    if (!verdict.ok) return dropGated(shell, chatId, run, effect, verdict);
   }
   let prepared: Awaited<ReturnType<typeof followupPrompt>>;
   try {
@@ -80,18 +73,8 @@ export async function startTurn(shell: RunShell, chatId: number, run: ChatRun, e
       if (!currentChat) throw new Conflict("チャットが見つかりません");
       await gate.onStart(currentChat, m);
     } catch (e) {
-      run.endSending();
-      // 照合で止めたときと同じく、新しく送った指示は残さずに断る
-      if (effect.fresh) {
-        shell.dispatch(chatId, { type: "prepared" });
-        throw e;
-      }
       const reason = errorMessage(e);
-      const hold = { item_id: m.id, kind: m.gate!.kind, reason };
-      shell.dispatch(chatId, { type: "queue_restore_head", item: m, hold });
-      if (effect.from === "user") throw e;
-      store.events.add(chatId, { type: "error", message: `${effect.from === "queue" ? "待ちの指示を送れませんでした" : "圧縮のあとに指示を送れませんでした"}: ${reason}` });
-      return;
+      return dropGated(shell, chatId, run, effect, { ok: false, reason, notice: `${m.gate!.label}を、送信待ちから外しました（${reason}）` });
     }
   }
   // 自分で送った: つながったら再開する・再開するかを聞くのをやめる（自動の再開から送ったときは続ける）。起動したときの再開の確かめで、作業を続けるかも聞かない
@@ -105,7 +88,22 @@ export async function startTurn(shell: RunShell, chatId: number, run: ChatRun, e
   run.endSending();
   // チャット欄でモデルや権限モードを変えた場合は、この続きから反映する
   store.chats.update(chatId, { status: "running", error: null, unread: false, ...m.options });
-  void shell.execute(chatId, { chatId, prompt: prepared.prompt, promptId: messageUuid, ...imagesOf(prepared.images) }, effect.turn, null);
+  void shell.execute(chatId, { chatId, prompt: prepared.prompt, promptId: messageUuid, ...imagesOf(prepared.images) }, effect.turn, null, effect.chain);
+}
+
+/**
+ * 照らし合わせで止めた印のある行を送らない。新しく送った指示は残さずに 409 で断る。送信待ちから出した行は戻さずに外し、
+ * チャットに知らせを残して次を送る（［すぐ送る］で出した行なら、押した所にも知らせの文で 409 を返す）
+ */
+function dropGated(shell: RunShell, chatId: number, run: ChatRun, effect: Extract<Effect, { do: "start_turn" }>, verdict: Extract<QueueGateCheck, { ok: false }>): void {
+  run.endSending();
+  if (effect.fresh) {
+    shell.dispatch(chatId, { type: "prepared" });
+    throw new Conflict(verdict.reason);
+  }
+  recordEvent(shell.deps.store, run, { type: "notice", message: verdict.notice });
+  shell.dispatch(chatId, { type: "prepared", next: "send_next" });
+  if (effect.from === "user") throw new Conflict(verdict.notice);
 }
 
 /** 添えた画像があるときだけ依頼に載せる */

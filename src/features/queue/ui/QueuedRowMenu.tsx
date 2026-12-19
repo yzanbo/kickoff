@@ -51,7 +51,7 @@ export function QueuedRowMenu({
           <div className="menu-separator" role="separator" />
           <MenuItem
             disabled={!selectionCaps.canSendTogether}
-            title={selectionCaps.canSendTogether ? undefined : "レビュー依頼などを除いた通常の指示が 2 件以上必要です"}
+            title={selectionCaps.canSendTogether ? undefined : "タスクの依頼などを除いた通常の指示が 2 件以上必要です"}
             onSelect={groupActions.sendTogether}
           >
             選んだ {selectedCount} 件をまとめて送る
@@ -61,7 +61,7 @@ export function QueuedRowMenu({
             title={
               selectionCaps.canMerge
                 ? "送らずに 1 つの指示にまとめます（列の順に空行でつなぎ、添付も合わせます）"
-                : "レビュー依頼などを除いた通常の指示が 2 件以上必要です"
+                : "タスクの依頼などを除いた通常の指示が 2 件以上必要です"
             }
             onSelect={groupActions.merge}
           >

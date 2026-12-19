@@ -1,6 +1,6 @@
 // どのまとまりに入るか（まとまりのキーと見出し。決まりと形は buckets.ts の先頭）。チャット・下書き・作業場所から見出しを作る。
 // bucketChats が使い、パネルのタブのまとまり（useTabClusters）もタブの中身からこれで決める
-import { isClosedState, NO_TASK_LABEL, TASK_STATE_LABELS, TASK_STATES, taskTitle, type TaskState } from "@shared/chat/chatTask";
+import { isClosedState, NO_TASK_LABEL, TASK_PHASE_LABELS, TASK_PHASES, TASK_STATE_LABELS, taskPhaseOf, taskTitle, type TaskPhase } from "@shared/chat/chatTask";
 import { boardColumnOf } from "@shared/chat/state";
 import { COLUMN_LOOKS } from "@shared/chat/stateLooks";
 import type { BoardColumn, Chat } from "@shared/chat/types";
@@ -69,13 +69,13 @@ const untaskedHead = (projectId: number, parent?: string): BucketHead => ({
   projectId,
 });
 
-/** タスクの状態の列（null はタスクなしの列） */
-const taskStateHead = (state: TaskState | null, scope: number | undefined, parent: string | undefined): BucketHead => ({
-  key: keyAt(`ts:${state ?? "none"}`, scope, parent),
-  kind: "taskState",
-  label: state === null ? NO_TASK_LABEL : TASK_STATE_LABELS[state],
+/** タスクの状態の列（状態の大グループごと。null はタスクなしの列。細かい状態はカードの状態のチップで見せる） */
+const taskPhaseHead = (phase: TaskPhase | null, scope: number | undefined, parent: string | undefined): BucketHead => ({
+  key: keyAt(`phase:${phase ?? "none"}`, scope, parent),
+  kind: "taskPhase",
+  label: phase === null ? NO_TASK_LABEL : TASK_PHASE_LABELS[phase],
   projectId: scope,
-  taskState: state,
+  taskPhase: phase,
 });
 
 const statusHead = (column: BoardColumn, scope: number | undefined, parent: string | undefined): BucketHead => ({
@@ -114,7 +114,7 @@ function levelHead(chat: Chat, by: BucketBy | undefined, ctx: BucketContext, col
     case "task":
       return chat.task ? taskHead(chat.project_id, chat.task, parent) : untaskedHead(chat.project_id, parent);
     case "taskState":
-      return taskStateHead(chat.task?.state ?? null, scope, parent);
+      return taskPhaseHead(chat.task ? taskPhaseOf(chat.task.state) : null, scope, parent);
   }
 }
 
@@ -175,7 +175,7 @@ function taskSeeds(projectId: number, ctx: BucketContext): BucketHead[] {
 /** チャットがなくても出せる見出し（keepEmpty で残すかを決める） */
 export function seedHeads(by: BucketBy | undefined, options: BucketOptions, columns: readonly BoardColumn[], top: boolean, scope: number | undefined, parent?: string): BucketHead[] {
   if (by === "status") return columns.map((c) => statusHead(c, scope, parent));
-  if (by === "taskState") return [...TASK_STATES, null].map((state) => taskStateHead(state, scope, parent));
+  if (by === "taskState") return [...TASK_PHASES, null].map((phase) => taskPhaseHead(phase, scope, parent));
   if (!top) return [];
   const projectIds = options.project !== undefined ? [options.project] : (options.projects ?? []).map((p) => p.id);
   if (by === "group") return projectIds.flatMap((id) => groupHeads(id, options));

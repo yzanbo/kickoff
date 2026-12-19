@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { isClosedState, TASK_STATES } from "@shared/chat/chatTask";
+import { hasStateHeads, TASK_PHASES, TASK_STATES, taskPhaseOf, type TaskPhase } from "@shared/chat/chatTask";
 import { candidateNotePath } from "@shared/tasks/names";
 import { queryWords } from "@shared/tasks/search";
-import { TASK_SEARCH_MAX, type CandidateItem, type PendingFolder, type TaskSearchResult, type TaskState, type TaskSummary } from "@shared/tasks/types";
+import { TASK_SEARCH_MAX, type CandidateItem, type PendingFolder, type TaskSearchResult, type TaskSummary } from "@shared/tasks/types";
 import { useDebouncedSearch } from "@/foundation/ui/hooks/useDebouncedSearch";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { useProjectChatsWithNoteChats, useChatStates } from "@/features/chat/ui";
@@ -61,7 +61,12 @@ export function useTaskList(nav: TaskNav, { windowed }: TaskListPlace) {
   // 初めての検索の結果が届くまでは出さない（全部を出してから絞ると行が跳ねる）
   const view = board.data && (!searching || hits) ? boardView(board.data, hits, queryWords(query)) : null;
   const headings = board.data?.candidate_headings ?? [];
-  const keys = [foldKey.pending(projectId), foldKey.candidates(projectId), foldKey.tasks(projectId), foldKey.closed(projectId), ...headings.map((h) => foldKey.heading(projectId, h)), ...TASK_STATES.map((s) => foldKey.state(projectId, s))];
+  const keys = [
+    ...[foldKey.pending(projectId), foldKey.candidates(projectId), foldKey.tasks(projectId), foldKey.closed(projectId)],
+    ...headings.map((h) => foldKey.heading(projectId, h)),
+    ...TASK_PHASES.map((p) => foldKey.phase(projectId, p)),
+    ...TASK_STATES.filter((s) => hasStateHeads(taskPhaseOf(s))).map((s) => foldKey.state(projectId, s)),
+  ];
   const { visible, chats: visibleChats, highlighted } = useTaskHighlight(projectId);
   const folds = useTaskFolds({ projectId, keys, searching, windowed, tasks: board.data?.tasks ?? NO_TASKS, visible, highlighted });
   const menu = useContextMenu<ListMenuTarget>();
@@ -93,8 +98,8 @@ export function useTaskList(nav: TaskNav, { windowed }: TaskListPlace) {
     isOpen: folds.isOpen,
     /** 見出しを押したとき（useTaskFolds） */
     toggle: folds.toggle,
-    /** 状態のまとまりがはじめに開いているか（完了・取消は畳む） */
-    stateOpenByDefault: (state: TaskState) => !isClosedState(state),
+    /** 大グループのまとまりがはじめに開いているか（完了・取消は畳む。状態の小見出しは、はじめ開く） */
+    phaseOpenByDefault: (phase: TaskPhase) => phase !== "done" && phase !== "cancelled",
     openTask: nav.openTask,
     openCandidate,
     /** 「＋」: タスク候補を作って開く（heading のフォルダの中。null は直下） */

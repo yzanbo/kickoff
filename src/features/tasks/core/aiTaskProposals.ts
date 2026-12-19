@@ -1,6 +1,8 @@
-// タスクの AI のツールの確かめ（propose_task）。AI を待たせずに DB に残し、押すのは人（タスクの画面とチャットのカード）。結果には確かめの印（proposalMark）を書く。
-// いまの状態で押せないもの・中身の足りないもの・確かめの要らないもの（確定前のステップ・まだつながっていないチャット）は、出す前に理由と次にすることを返す
-import { TASK_STATE_LABELS } from "@shared/chat/chatTask";
+// タスクの AI のツールの確かめ（propose_task。つなぎ替えとタスク候補の完了・取消だけ）。AI を待たせずに DB に残し、押すのは人（タスクの画面とチャットのカード）。
+// 結果には確かめの印（proposalMark）を書く。いまの状態で押せないもの・中身の足りないもの・確かめの要らないもの（まだつながっていないチャット）は、
+// 出す前に理由と次にすることを返す。状態とステップの確かめは種類ごと出させない（状態は edit_task の state で聞かずに移し、チェックのないステップは
+// 聞かずに直せ、チェックの付いたステップは確かめを出しても AI からは変えないため）
+import { CHILD_CHAT_LINK_NOTE, TASK_STATE_LABELS } from "@shared/chat/chatTask";
 import { proposalApplies } from "@shared/tasks/flow";
 import { TASK_TOOLS } from "@shared/tasks/tools";
 import { CANDIDATE_STATE_LABELS, PROPOSAL_KIND_LABELS, type AiProposalKind, type CandidateItem, type ProposalPayload } from "@shared/tasks/types";
@@ -17,18 +19,12 @@ type ProposeTaskInput = {
   number?: number;
   candidate_path?: string;
   reason?: string;
-  remove?: number[];
-  replace?: { id: number; text: string }[];
   note?: string;
   project?: string | number;
 };
 
 /** いまの状態で出せないときに添える、出せる場合と次にすること */
 const WHEN_APPLIES: Record<AiProposalKind, string> = {
-  confirm_steps: "実行待ちにできるのは検討中のタスクだけ",
-  edit_steps: "確定したステップを変えられるのは実行待ち・実装中のタスクだけ",
-  cancel: "取消にできるのは完了・取消のほかのタスクだけ",
-  restore: "確かめで戻すのは取消のタスクだけ。完了からは、頼まれたら edit_task の state で確認待ちか検討中へ聞かずに戻す",
   relink_chat: "つなぎ替えられるのは同じプロジェクトのタスクだけ",
   candidate_done: "完了にできるのはまだ完了・取消にしていない候補だけ（戻すのは利用者）",
   candidate_cancel: "取消にできるのはまだ完了・取消にしていない候補だけ（戻すのは利用者）",
@@ -39,39 +35,18 @@ const isCandidateKind = (kind: AiProposalKind): kind is "candidate_done" | "cand
 /** 確かめの中身（種類ごとに要る引数を確かめる。確かめの要らないものは、代わりにすることを返す） */
 function payloadOf(d: TaskToolDeps, input: ProposeTaskInput, row: TaskRow | null, self: Chat, project: Project): ProposalPayload {
   const kind = input.kind;
-  const ref = (t: TaskRow) => taskRef(t, otherProjectName(self, project));
   switch (kind) {
-    case "confirm_steps":
-      if (row && d.service.tasks.runStepCount(row.id) === 0)
-        throw new Error(`${ref(row)}のいまの回の実行のリストにはステップがまだありません。先に edit_task の add_step でステップを書いてから出してください（最後の行が完了条件）`);
-      return { kind };
-    case "edit_steps": {
-      if (row && row.steps_confirmed_at === null) throw new Error(`${ref(row)}のステップは確定前なので、確かめは要りません。edit_task の edit_step・remove_step で直してください`);
-      const remove = input.remove ?? [];
-      const replace = (input.replace ?? []).map((r) => ({ id: r.id, text: r.text.trim() }));
-      if (remove.length === 0 && replace.length === 0) throw new Error("kind: edit_steps には remove か replace が要ります");
-      if (replace.some((r) => !r.text)) throw new Error("replace の text が空です（消すなら remove に入れてください）");
-      if (replace.some((r) => remove.includes(r.id))) throw new Error("同じステップを remove と replace の両方に入れないでください");
-      // 確かめで変えるのはいまの回の実行のリストだけ（レビューのリストは edit_task で聞かずに直す）
-      const inRunList = (id: number) => {
-        const step = row && d.service.tasks.steps.get(row.id, id);
-        return step && step.round === row.round && step.kind === "run";
-      };
-      const missing = [...remove, ...replace.map((r) => r.id)].filter((id) => row && !inRunList(id));
-      if (row && missing.length > 0) throw new Error(`${ref(row)}のいまの回の実行のリストにステップ ID ${missing.join("・")} はありません（read_task で ID を確かめてください。レビューのリストは edit_task で直せます）`);
-      return { kind, remove, replace };
-    }
-    case "cancel":
     case "candidate_cancel":
       return { kind, reason: need(input.reason, "reason", kind).trim() };
     case "relink_chat": {
       if (self.project_id !== project.id) throw new Error(OTHER_PROJECT_LINK);
+      // 子チャットは親と同じタスクなので、子チャットだけをつなぎ替える確かめは出さない（押しても済みになる。chats.ts の relinkApplies）
+      if (self.parent_chat_id !== null) throw new Error(CHILD_CHAT_LINK_NOTE);
       const now = d.chats.linkOf(self);
       if (!now) throw new Error("このチャットはどのタスクにもつながっていないので、確かめは要りません。link_chat でつないでください");
       if (row && now.task.id === row.id) throw new Error(`このチャットは、もう${taskRef(row)}につながっています`);
       return { kind, chat_id: self.id };
     }
-    case "restore":
     case "candidate_done":
       return { kind };
   }

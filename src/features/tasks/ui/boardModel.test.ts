@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeCandidateItem, makePendingFolder, makeTaskBoard, makeTaskSummary } from "@shared/tasks/testing";
-import { boardView, candidatesInFolder, isEmptyView, withCandidateItem, withoutCandidateItem, withoutTask, withTask } from "./boardModel";
+import { boardView, candidatesInFolder, isEmptyView, phaseTaskCount, withCandidateItem, withoutCandidateItem, withoutTask, withTask } from "./boardModel";
 
 const board = makeTaskBoard({
   tasks: [
-    makeTaskSummary(3, { state: "running" }),
-    makeTaskSummary(1, { state: "considering" }),
-    makeTaskSummary(2, { state: "considering" }),
+    makeTaskSummary(3, { state: "implementing" }),
+    makeTaskSummary(1, { state: "spec_writing" }),
+    makeTaskSummary(2, { state: "spec_writing" }),
     makeTaskSummary(4, { state: "done" }),
   ],
   candidates: [
@@ -19,7 +19,7 @@ const board = makeTaskBoard({
   candidate_headings: ["空の見出し", "案"],
 });
 
-test("一覧のまとめ方: タスク候補は直下・見出し（候補のない見出しも）・済んだ / やめた候補に分け、タスクは状態の順にまとめる", () => {
+test("一覧のまとめ方: タスク候補は直下・見出し（候補のない見出しも）・済んだ / やめた候補に分け、タスクは大グループと状態の順にまとめる", () => {
   const view = boardView(board, null);
   assert.deepEqual(view.candidates?.loose.map((i) => i.path), ["直下.md"]);
   assert.deepEqual(
@@ -30,16 +30,45 @@ test("一覧のまとめ方: タスク候補は直下・見出し（候補のな
     ],
   );
   assert.deepEqual(view.candidates?.closed.map((i) => i.path), ["案/b.md", "やめた.md"]);
-  // タスクのない状態（実行待ち・取消）は出さず、中の並びはコアの返した順のまま
+  // タスクのない大グループ（レビュー・取消）と状態（実装待ちなど）は出さず、中の並びはコアの返した順のまま
   assert.deepEqual(
-    view.groups.map((g) => [g.state, g.tasks.map((t) => t.number)]),
+    view.phases.map((p) => [p.phase, p.states.map((g) => [g.state, g.tasks.map((t) => t.number)])]),
     [
-      ["considering", [1, 2]],
-      ["running", [3]],
-      ["done", [4]],
+      ["spec", [["spec_writing", [1, 2]]]],
+      ["impl", [["implementing", [3]]]],
+      ["done", [["done", [4]]]],
     ],
   );
+  assert.deepEqual(view.phases.map(phaseTaskCount), [2, 1, 1]);
   assert.equal(isEmptyView(view), false);
+});
+
+test("一覧のまとめ方: 大グループの中の状態は流れの順（コアの返した順によらない）。件数は中の状態の合計", () => {
+  const view = boardView(
+    makeTaskBoard({
+      tasks: [
+        makeTaskSummary(5, { state: "impl_review_fixed" }),
+        makeTaskSummary(6, { state: "impl_review_waiting" }),
+        makeTaskSummary(7, { state: "impl_review_checking" }),
+        makeTaskSummary(8, { state: "impl_review_waiting" }),
+      ],
+    }),
+    null,
+  );
+  assert.deepEqual(
+    view.phases.map((p) => [p.phase, p.states.map((g) => [g.state, g.tasks.map((t) => t.number)])]),
+    [
+      [
+        "review",
+        [
+          ["impl_review_waiting", [6, 8]],
+          ["impl_review_checking", [7]],
+          ["impl_review_fixed", [5]],
+        ],
+      ],
+    ],
+  );
+  assert.deepEqual(view.phases.map(phaseTaskCount), [4]);
 });
 
 test("一覧のまとめ方: 検索の間は当たったものだけ出し、当たりのない見出し・まとまりは出さない", () => {
@@ -47,7 +76,7 @@ test("一覧のまとめ方: 検索の間は当たったものだけ出し、当
   assert.deepEqual(view.candidates?.loose, []);
   assert.deepEqual(view.candidates?.headings, []);
   assert.deepEqual(view.candidates?.closed.map((i) => i.path), ["案/b.md"]);
-  assert.deepEqual(view.groups.map((g) => [g.state, g.tasks.map((t) => t.number)]), [["considering", [2]]]);
+  assert.deepEqual(view.phases.map((p) => [p.phase, p.states.map((g) => [g.state, g.tasks.map((t) => t.number)])]), [["spec", [["spec_writing", [2]]]]]);
   const none = boardView(board, { tasks: [], candidates: [] });
   assert.equal(none.candidates, null);
   assert.equal(isEmptyView(none), true);
@@ -81,7 +110,7 @@ test("一覧のまとめ方: 取り込み待ちはいちばん上に全部出し
 });
 
 test("一覧の値を直す: タスクは番号で置き換えて並べ直し、消したら外す", () => {
-  const moved = withTask(board, makeTaskSummary(1, { state: "running" }));
+  const moved = withTask(board, makeTaskSummary(1, { state: "implementing" }));
   assert.deepEqual(moved.tasks.map((t) => t.number), [2, 1, 3, 4]);
   const added = withTask(board, makeTaskSummary(9));
   assert.deepEqual(added.tasks.map((t) => t.number), [1, 2, 9, 3, 4]);

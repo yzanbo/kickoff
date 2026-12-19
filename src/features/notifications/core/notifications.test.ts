@@ -13,16 +13,16 @@ test("noticeChatName: 子チャット・ノートのチャットは頭に添え�
 });
 
 test("noticeChatName: タスクのチャットは番号を前に付けて状態を添える（子チャットの頭はその前。スマホのプッシュの名前も同じ）", () => {
-  const task = makeChatTask(63, "inherited", { state: "running" });
+  const task = makeChatTask(63, "inherited", { state: "implementing" });
   assert.equal(noticeChatName(makeChat(4, { title: "移行", parent_chat_id: 1, task })), "子チャット: 0063 移行 ［実装中］");
   const done = chatNotice(makeChat(5, { title: "調査", status: "completed", task: makeChatTask(7) }), "P")!;
-  assert.equal(done.title, "✓ 完了: 0007 調査 ［検討中］");
-  assert.deepEqual(done.push, { title: "0007 調査 ［検討中］", body: "終わりました" });
+  assert.equal(done.title, "✓ 完了: 0007 調査 ［仕様作成］");
+  assert.deepEqual(done.push, { title: "0007 調査 ［仕様作成］", body: "終わりました" });
 });
 
 test("chatNotice: 添える行（タスクを人の番へ移したなど）は、この Mac の通知の本文だけに足す（スマホのプッシュには載せない）", () => {
-  const done = chatNotice(makeChat(1, { title: "調査", status: "completed" }), "P", ["タスク 0095 はレビュー待ちです"])!;
-  assert.equal(done.body, "P ・ AI の作業が終わりました\nタスク 0095 はレビュー待ちです");
+  const done = chatNotice(makeChat(1, { title: "調査", status: "completed" }), "P", ["タスク 0095 を実装後レビュー待ちにしました"])!;
+  assert.equal(done.body, "P ・ AI の作業が終わりました\nタスク 0095 を実装後レビュー待ちにしました");
   assert.deepEqual(done.push, { title: "調査", body: "終わりました" });
 });
 

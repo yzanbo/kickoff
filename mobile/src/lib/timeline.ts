@@ -85,8 +85,8 @@ function visualItemFromEvent(v: ChatEventOf<"visual">, visuals: ReadonlyMap<stri
 /** 記録から画面の行を作る（サブエージェントの中の発言・ツール・思考・セッションの始まり・サブエージェントの図は出さない） */
 export function timelineOf(events: readonly ChatEvent[], currentProvider?: ProviderId): TimelineItem[] {
   const items: TimelineItem[] = [];
-  // 呼び出し ID → 行と、ツールの名前（結果が届いたときに添える文を決めるため）
-  const tools = new Map<string, { item: Extract<TimelineItem, { kind: "tool" }>; name: string }>();
+  // 呼び出し ID → 行と、ツールの名前と入力（結果が届いたときに添える文を決めるため。確かめはなくした種類なら添えない）
+  const tools = new Map<string, { item: Extract<TimelineItem, { kind: "tool" }>; name: string; input: Record<string, unknown> }>();
   // AI が描いた図（描いた呼び出しの位置に、いちばん新しい中身で出す。描き直しの位置は 1 行のお知らせ）
   const visuals = collectVisuals(events);
   const visualPlan = planVisualBindings(events);
@@ -118,8 +118,9 @@ export function timelineOf(events: readonly ChatEvent[], currentProvider?: Provi
           visualCalls.set(e.data.id, item);
           items.push(item);
         } else if (!e.data.parent) {
-          const item = { kind: "tool" as const, id: e.id, name: toolText.toolLabel(e.data.name), summary: toolText.describeToolInput(e.data.name, (e.data.input ?? {}) as Record<string, unknown>).replace(/\s+/g, " ").trim(), state: "running" as const };
-          tools.set(e.data.id, { item, name: e.data.name });
+          const input = (e.data.input ?? {}) as Record<string, unknown>;
+          const item = { kind: "tool" as const, id: e.id, name: toolText.toolLabel(e.data.name), summary: toolText.describeToolInput(e.data.name, input).replace(/\s+/g, " ").trim(), state: "running" as const };
+          tools.set(e.data.id, { item, name: e.data.name, input });
           items.push(item);
         }
         break;
@@ -128,7 +129,7 @@ export function timelineOf(events: readonly ChatEvent[], currentProvider?: Provi
         const tool = tools.get(e.data.tool_use_id);
         if (tool) {
           tool.item.state = e.data.is_error ? "error" : "ok";
-          const note = proposalNoteOf(tool.name, e.data);
+          const note = proposalNoteOf(tool.name, tool.input, e.data);
           if (note !== null) tool.item.note = note;
         }
         const drawn = visualCalls.get(e.data.tool_use_id);

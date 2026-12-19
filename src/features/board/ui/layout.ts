@@ -80,7 +80,7 @@ export function applyView(current: BoardLayoutState, view: BoardViewState, kind:
 }
 
 /** 状態の列・タスクの状態の列は、チャットがなくてもすべて出す（レーン・グループはチャットか下書きのあるものだけ） */
-const keepColumns = (head: BucketHead) => head.kind === "status" || head.kind === "taskState";
+const keepColumns = (head: BucketHead) => head.kind === "status" || head.kind === "taskPhase";
 /** レーン: グループ（プロジェクトのボード）では、チャットのないグループのレーンも出す（カードを落としてそのグループへ移せるように） */
 const keepColumnsAndGroups = (head: BucketHead) => keepColumns(head) || head.kind === "group";
 /** レーン: タスクでは、閉じていないタスクとタスクなしのレーンもチャットがなくても出す（カードを落としてつなぐ・外せるように） */

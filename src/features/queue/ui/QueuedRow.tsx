@@ -29,7 +29,6 @@ export function QueuedRow({
   index: i,
   count,
   busy,
-  held = false,
   selected,
   stopBefore,
   stopAfter,
@@ -38,8 +37,6 @@ export function QueuedRow({
   index: number;
   count: number;
   busy: boolean;
-  /** 送信直前ゲートの不一致で先頭保留中の行か */
-  held?: boolean;
   selected: boolean;
   /** この指示のすぐ前・すぐあとに一時停止があるか */
   stopBefore: boolean;
@@ -59,7 +56,7 @@ export function QueuedRow({
   return (
     <>
       <div
-        className={cx("queued-row", selected && "selected", held && "held")}
+        className={cx("queued-row", selected && "selected")}
         // 入る位置の線（動かしても変わらないところには出さない）
         {...dragAttrs(dnd.rowMark(i), { source: dnd.drag?.id === m.id || dnd.drag?.ids?.includes(m.id) })}
         onDragOver={(e) => dnd.overRow(e, i)}
@@ -110,7 +107,7 @@ export function QueuedRow({
             <AttachmentPeek attachments={m.attachments} />
             {/* 子チャットから渡した依頼（「親チャットに渡す」の送信待ち）の出どころ */}
             {m.handoff_from && <HandBackFromChip from={m.handoff_from} />}
-            {/* 送信直前ゲート付きの独立依頼（タスクレビュー依頼など） */}
+            {/* 送る直前に照らし合わせる印のある独立行（タスクの依頼など）の呼び名 */}
             {m.gate && <span className="queued-gate-tag tag">{m.gate.label}</span>}
             {/* サブエージェントに「あとで」伝える指示は、AI への前置きを隠して宛先のバッジと本文だけ */}
             {relay && <span className="queued-relay-tag tag">伝える → {relay.name}</span>}

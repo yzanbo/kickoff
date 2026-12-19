@@ -58,7 +58,7 @@ test("タスクにつながったチャットには、指示に添える文脈�
     context,
     /^Kickoff からのタスクの文脈（利用者の発言ではありません。変わったときだけ Kickoff が添え直します。添えていない回は、最後に添えたものがいまの中身です）:\nこのチャットは、Kickoff のタスク「0001 設計」（ツールパネルの「タスク」の 1 件）のチャット（このタスクに直につないだ）です。/,
   );
-  assert.match(context, /- 状態: 検討中（実行のリストは確定前）\n- フォルダ（資料の置き場。中の資料は要るときに読む）: `.*0001_設計`/);
+  assert.match(context, /- 状態: 仕様作成\n- フォルダ（資料の置き場。中の資料は要るときに読む）: `.*0001_設計`/);
   assert.match(context, /  - \[ \] ID \d+: 調べる/);
   assert.match(context, /すぐ check_step でチェックを入れてください/);
   assert.ok(!provider.lastSystemPrompt.includes("0001 設計"), "システムプロンプトには入れない");
@@ -100,12 +100,14 @@ test("タスクから外したら、前に添えた文脈を使わないよう 1
 });
 
 test("止めた作業で添えた確かめの結果と変わった中身は、次の送信でもう一度添える（最後まで終わってから伝えたと覚える）", async () => {
-  const { api, provider, runner, send, call, accept, linkedChat } = setupPrompt();
+  const { api, projectId, provider, runner, send, call, accept, linkedChat } = setupPrompt();
   const { n, chatId } = await linkedChat();
+  await api("POST /api/projects/:projectId/candidates", { params: { projectId }, body: { title: "案" } });
   await send(chatId);
-  const id = proposalIdOf(await call("propose_task", { kind: "confirm_steps", number: n }))!;
+  const id = proposalIdOf(await call("propose_task", { kind: "candidate_done", candidate_path: "案.md" }))!;
   await send(chatId);
   await accept(id);
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "impl_waiting", via: "menu" } });
 
   const release = provider.hold();
   await api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: "止める" } });
@@ -115,32 +117,36 @@ test("止めた作業で添えた確かめの結果と変わった中身は、�
   release();
 
   const again = await send(chatId);
-  assert.match(again, new RegExp(`- 前に送ったあとの確かめの結果:\\n {2}- タスク 0001 の「実行待ちにする」（確かめ ID: ${id}）→ 利用者が押しました`));
-  assert.match(again, /- 状態: 実行待ち（実行のリストは確定済み）/);
+  assert.match(again, new RegExp(`- 前に送ったあとの確かめの結果:\\n {2}- タスク候補「案\\.md」の「候補を完了にする」（確かめ ID: ${id}）→ 利用者が押しました`));
+  assert.match(again, /- 状態: 実装待ち\n/);
   assert.equal(await send(chatId), "");
 });
 
 test("確かめ: まだ押されていないものは毎回、押した結果は次の送信で 1 回だけ伝わる。前に送ったときが分からないチャットには最近のものを伝える", async () => {
   const { api, projectId, create, link, start, send, call, accept } = setupPrompt();
+  const a = await create("前");
   const n = await create("設計");
   await api("POST /api/projects/:projectId/tasks/:number/steps", { params: { projectId, number: n }, body: { text: "調べる" } });
   const chatId = await start();
   await link(n, chatId);
   await send(chatId);
-  const id = proposalIdOf(await call("propose_task", { kind: "confirm_steps", number: n }))!;
-  assert.match(await send(chatId), new RegExp(`- まだ押されていない確かめ（押すのは利用者）:\\n  - タスク 0001 の「実行待ちにする」（確かめ ID: ${id}）`));
+  // ほかのタスクにつないだチャットが、このタスクへのつなぎ替えの確かめを出す（つながったチャットには、このタスクの確かめとして伝わる）
+  const other = await start();
+  await link(a, other);
+  await send(other);
+  const id = proposalIdOf(await call("propose_task", { kind: "relink_chat", number: n }))!;
+  assert.match(await send(chatId), new RegExp(`- まだ押されていない確かめ（押すのは利用者）:\\n  - タスク 0002 の「つなぎ替える」（確かめ ID: ${id}）`));
 
   await accept(id);
   const told = await send(chatId);
-  assert.match(told, new RegExp(`- 前に送ったあとの確かめの結果:\\n  - タスク 0001 の「実行待ちにする」（確かめ ID: ${id}）→ 利用者が押しました`));
-  assert.match(told, /- 状態: 実行待ち（実行のリストは確定済み）/);
+  assert.match(told, new RegExp(`- 前に送ったあとの確かめの結果:\\n  - タスク 0002 の「つなぎ替える」（確かめ ID: ${id}）→ 利用者が押しました`));
   assert.ok(!told.includes("まだ押されていない確かめ"));
   assert.ok(!(await send(chatId)).includes("確かめの結果"), "伝えたあとは出さない");
 
   // 同じタスクにあとからつないだチャットは、前に送ったときが分からないので最近のものを伝える
   const later = await start();
   await link(n, later);
-  assert.match(await send(later), /- 最近の確かめの結果（前に伝えたものを含むことがあります）:\n  - タスク 0001 の「実行待ちにする」/);
+  assert.match(await send(later), /- 最近の確かめの結果（前に伝えたものを含むことがあります）:\n  - タスク 0002 の「つなぎ替える」/);
 });
 
 test("タスクにつながっていないチャットにも、自分が出した確かめ（タスク候補）を伝える", async () => {

@@ -129,42 +129,6 @@
     font-size: 10.5px;
   }
 
-  /* 送信直前ゲートの不一致により先頭保留中の知らせ（畳んでいても上に表示する） */
-
-  .queued-gate-hold {
-    display: flex;
-    align-items: flex-start;
-    gap: 8px;
-    padding: 6px 10px;
-    margin-bottom: 4px;
-    font-size: var(--fs-12);
-  }
-
-  .queued-gate-hold-icon {
-    flex: none;
-    margin-top: 2px;
-    color: var(--state-needs-input);
-  }
-
-  .queued-gate-hold-text {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-
-  .queued-gate-hold-note {
-    margin-left: 6px;
-    color: var(--muted);
-  }
-
-  .queued-messages.collapsed .queued-gate-hold {
-    margin-bottom: 2px;
-  }
-
-  .queued-messages.compact .queued-gate-hold {
-    padding: 4px 8px;
-    font-size: var(--fs-11);
-  }
-
   .queued-messages.compact .queued-editor-body {
     --queued-editor-line-height: 26px;
   }

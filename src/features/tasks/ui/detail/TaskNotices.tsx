@@ -2,7 +2,8 @@ import "./TaskNotices.css";
 import type { TaskSummary } from "@shared/tasks/types";
 import { Notice } from "@/foundation/ui/kit/Notice";
 import { editCancelReason, moveTaskState } from "@/features/tasks/ui/taskActions";
-import { allStepsChecked, stateActionsOf } from "@/features/tasks/ui/taskStateModel";
+import { moveLockOf, stateActionsOf } from "@/features/tasks/ui/taskStateModel";
+import { finishedNoticeOf } from "./taskNoticesModel";
 
 /** 取消の理由（状態のすぐ下。直せる。書かれていなければ「理由が書かれていません［書く］」） */
 export function CancelReason({ projectId, task }: { projectId: number; task: TaskSummary }) {
@@ -19,15 +20,13 @@ export function CancelReason({ projectId, task }: { projectId: number; task: Tas
 }
 
 /**
- * フォルダが見つからない・実装ステップや選んだレビュー指摘が全部済んだ・再レビュー必須の知らせ
+ * フォルダが見つからない・ステップや直す指摘が全部済んだ（taskNoticesModel.ts）の知らせ。
+ * 全部済んだ知らせのボタンは、ロック中は押せず、乗せると作業中のチャットを出す（そのチャットが止まるまで人は移せず、押してもコアが断るため）
  */
 export function TaskNotices({ projectId, task }: { projectId: number; task: TaskSummary }) {
-  const finishedSteps = allStepsChecked(task) ? stateActionsOf(task).find((a) => a.to === "review_waiting") : undefined;
-  const finishedFix =
-    task.state === "review_fixing" && task.fix_selected_total > 0 && task.fix_selected_done >= task.fix_selected_total
-      ? stateActionsOf(task).find((a) => a.to === "review_waiting")
-      : undefined;
-  const moveBack = finishedSteps ?? finishedFix;
+  const finished = finishedNoticeOf(task);
+  const moveOn = finished === null ? undefined : stateActionsOf(task).find((a) => a.to === finished.to);
+  const blocked = moveLockOf(task);
   return (
     <>
       {task.folder_missing && (
@@ -35,16 +34,18 @@ export function TaskNotices({ projectId, task }: { projectId: number; task: Task
           フォルダ「{task.folder}」が見つかりません。名前を変えた・動かした・ゴミ箱に入れたあと、見つけ直せませんでした（元の名前に戻すか、ゴミ箱から戻すと見つかります）。
         </Notice>
       )}
-      {task.state === "review_waiting" && task.needs_re_review && (
-        <Notice look="boxed" className="task-notice task-notice-review" role="status">
-          レビュー指摘の修正後は、再レビューを済ませてから完了にしてください。
-        </Notice>
-      )}
-      {moveBack && (
+      {finished && moveOn && (
         <Notice look="boxed" className="task-notice task-notice-done" role="status">
-          <span>{finishedFix ? "選んだレビュー指摘の対応が全部済みました。レビュー待ちに戻しますか？" : "実装ステップが全部チェック済みです。レビュー待ちにしますか？"}</span>
-          <button type="button" className="btn btn-primary" data-size="sm" onClick={() => void moveTaskState(projectId, task, moveBack)}>
-            {moveBack.label}
+          <span>{finished.text}</span>
+          <button
+            type="button"
+            className="btn btn-primary"
+            data-size="sm"
+            disabled={blocked !== null}
+            data-tip={blocked ?? undefined}
+            onClick={() => void moveTaskState(projectId, task, moveOn, "notice")}
+          >
+            {moveOn.label}
           </button>
         </Notice>
       )}

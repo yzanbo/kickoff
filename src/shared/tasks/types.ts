@@ -6,9 +6,12 @@ import type { Chat, ChatOptionsPatch } from "@shared/chat/types";
 import type { TaskState } from "@shared/chat/chatTask";
 import type { EffortLevel, ProviderId } from "@shared/settings/types";
 import type { TaskBranchPrefixChoice } from "./branches";
+import type { TaskCleanupNotice } from "./cleanup";
 import type { TaskGitHubLink, TaskGitHubLinkKind } from "./githubLinks";
-import type { FindingStatus, ReviewWorkplace, TaskReview, TaskReviewFinding } from "./reviews";
-import type { StepKind } from "./steps";
+import type { TaskLock } from "./lock";
+import type { TaskPromptKind } from "./prompts";
+import type { FindingStatus, ReviewSide, TaskReview, TaskReviewFinding, TaskReviewViewpoint } from "./reviews";
+import type { TaskStepList } from "./steps";
 import type { ImplWorkplaceResolution, TaskWorkplace } from "./workplace";
 
 export type { TaskState } from "@shared/chat/chatTask";
@@ -16,14 +19,14 @@ export type { TaskState } from "@shared/chat/chatTask";
 /** 変えたのは人か AI か（記録・チェック・確かめ。ノートの操作の知らせと同じ値なので土台に置く） */
 export { ACTORS, ACTOR_LABELS, type Actor } from "@shared/foundation/actors";
 
-/** ステップ（やる順の区切り。回ごとに実行・レビューの 2 つのリスト。実行のリストは最後の行が完了条件） */
+/** ステップ（やる順の区切り。実装 N・直し N のリストの行。完了条件は行に付けた印で決まる。レビューの観点はレビューの中に持つ） */
 export interface TaskStep {
   id: number;
   text: string;
-  /** 何回目か（1 から。直しで検討中へ戻すたびにタスクの回が増え、新しい回のステップはそこへ入る） */
-  round: number;
-  /** 実行のリストかレビューのリストか */
-  kind: StepKind;
+  /** 入っているリスト（TaskStepList の ID） */
+  list_id: number;
+  /** 完了条件の印（1 つのリストに 1 つ） */
+  is_goal: boolean;
   /** チェックした時刻（null = まだ） */
   checked_at: string | null;
   /** チェックしたのは人か AI か（まだなら null） */
@@ -68,29 +71,38 @@ export interface TaskSummary {
   state_changed_at: string;
   /** 取消の理由（取消でなくても、最後に書いた理由を残す。次に取消にするときの下書き。書かれていなければ null） */
   cancel_reason: string | null;
-  /** いまの実行のリストを確定した時刻（null = 確定前。実行待ちにするときに入り、検討中へ戻すと消える） */
-  steps_confirmed_at: string | null;
-  /** いまの回（1 から。レビュー待ち・確認待ち・完了から検討中へ戻すたびに増える。取消から戻すときは増えない） */
-  round: number;
-  /** いまの回の、進みに数えるリスト（レビュー中はレビューのリスト・ほかは実行のリスト。steps.ts の progressKindOf）の数 */
+  /**
+   * 進みに数えるもの（steps.ts の progressKindOf。レビュー中はその側のまだ終えていないレビューの観点・仕様レビュー修正中は修正の記録の対象の指摘（修正済みか見送り / 全部）・
+   * ほかはいまのリスト）の数。仕様作成・仕様レビュー確認・仕様レビュー修正済み・実装待ちは数えず 0
+   */
   steps_total: number;
   steps_checked: number;
+  /** 進みに数えているリスト（いまのリストの種類と番号。リストを数えない状態と、いまのリストに行がなければ null） */
+  steps_list: Pick<TaskStepList, "kind" | "number"> | null;
   /** まだ押されていない確かめの数 */
   pending_proposals: number;
-  /** 完了から戻した回数（「直し」のバッジ。記録の状態の移り変わりから数え、もう一度完了にしても減らない。0 ならバッジを出さない） */
-  fix_count: number;
-  /** レビュー指摘修正後のレビュー待ちで、完了前に再レビューが必要か */
-  needs_re_review: boolean;
-  /** 完了したレビューの累計（実装の回が変わっても引き継ぐ） */
+  /** 完了したレビューの累計（仕様レビューと実装後レビューを合わせた数） */
   review_completed_count: number;
+  /** レビュー中で、その側の回が進行中か（回が始まる前（送信待ちのあいだ・送信待ちから消したあと）と、ほかの状態は false。確認へ移せるのは true のときだけ） */
+  review_started: boolean;
+  /** レビュー中のとき、中断して戻る先（状態の履歴の最後の行の from。ほかの状態は null） */
+  review_back_state: TaskState | null;
   /** 未対応のレビュー指摘の数 */
   open_findings_count: number;
   /** レビュー指摘の全件数 */
   total_findings_count: number;
-  /** 今回の修正対象として選んだ指摘の数 */
+  /** いまの修正の記録の対象（その修正のあいだに ☑ が付いた直す範囲の指摘。直し終える前に ☑ が外れたものは除く）の数 */
   fix_selected_total: number;
-  /** 今回の修正対象のうち対応済み（修正済み・見送り）の指摘の数 */
+  /** そのうち直し終えた（修正済み・見送り）指摘の数 */
   fix_selected_done: number;
+  /** 直す範囲（いまの大グループの直すボタンが直す側）の未対応の指摘の数（確認の状態で 0 なら「指摘なし」のバッジ） */
+  fix_scope_open_count: number;
+  /** 作業を頼まれたチャット（青の状態の作業を頼まれたチャット。青でない状態と、まだ決まっていなければ null） */
+  worker_chat_id: number | null;
+  /** ロック（作業を頼まれたチャットかその子孫が作業中のあいだ、人もほかのチャットの AI も状態を移せない。ロックしていなければ null） */
+  lock: TaskLock | null;
+  /** 片付けの知らせ（AI が完了・取消にしたあと、人が片付ける・閉じる・状態を移すまで。出ていなければ null。cleanup.ts） */
+  cleanup_notice: TaskCleanupNotice | null;
 }
 
 /** タスク候補の状態（open = タスク候補にある。完了・取消にしても .md は動かさない） */
@@ -142,7 +154,7 @@ export interface PendingFolder {
   number: number;
   /** 名前の頭の印を外した名前 */
   name: string;
-  /** 名前の頭の印から読んだ状態（印がなければ null = 検討中で取り込む） */
+  /** 名前の頭の印から読んだ状態（印がなければ null = 仕様作成で取り込む） */
   mark: TaskState | null;
   /** 控え（読めたときだけ。控えのとおりに戻せる。ステップの数は一覧の行と同じく、いまの回の進みに数えるリスト） */
   backup: { state: TaskState; steps_total: number; steps_checked: number } | null;
@@ -188,15 +200,15 @@ export interface TaskSearchResult {
   candidates: string[];
 }
 
-/** 確かめの種類（AI が出し、人が押すと変わる）。done は前に出した完了の確かめを読むためだけに残す（完了にするのは人だけで、AI のツールからは出せない） */
+/** 確かめの種類（AI が出し、人が押すと変わる）。AI_PROPOSAL_KINDS のほか（状態の確かめとステップを変える）は、前に出したものと押した結果の記録を読むためだけに残す（押せない。状態は AI が聞かずに移し、チェックのないステップは聞かずに直すので要らない） */
 const PROPOSAL_KINDS = ["confirm_steps", "edit_steps", "done", "cancel", "restore", "relink_chat", "candidate_done", "candidate_cancel"] as const;
 export type ProposalKind = (typeof PROPOSAL_KINDS)[number];
-/** AI のツール（propose_task）が出せる確かめの種類 */
-export const AI_PROPOSAL_KINDS = ["confirm_steps", "edit_steps", "cancel", "restore", "relink_chat", "candidate_done", "candidate_cancel"] as const satisfies readonly ProposalKind[];
+/** AI のツール（propose_task）がいま出せ、人が押せる確かめの種類（つなぎ替えとタスク候補の完了・取消） */
+export const AI_PROPOSAL_KINDS = ["relink_chat", "candidate_done", "candidate_cancel"] as const satisfies readonly ProposalKind[];
 export type AiProposalKind = (typeof AI_PROPOSAL_KINDS)[number];
 /** 確かめの押すボタンの文（［〜にする］） */
 export const PROPOSAL_KIND_LABELS: Record<ProposalKind, string> = {
-  confirm_steps: "実行待ちにする",
+  confirm_steps: "実装待ちにする",
   edit_steps: "ステップを変える",
   done: "完了にする",
   cancel: "取消にする",
@@ -254,13 +266,20 @@ export type TaskEventDetail =
   | { kind: "step_edited"; text: string }
   | { kind: "step_removed"; text: string }
   | { kind: "step_checked"; text: string; checked: boolean }
+  /** 完了条件の印を付けた（付け替えた。text は印を付けたステップの文） */
+  | { kind: "step_goal"; text: string }
   | { kind: "steps_reordered" }
-  /** レビューのリストを丸ごと書き直した（count は書いたあとの数。AI がレビューを始める・やり直すとき） */
+  /** レビューの観点の ☐ を丸ごと書き直した（count は書いたあとの観点の数。☑ は残す） */
   | { kind: "review_steps_written"; count: number }
-  /** レビュー指摘の追加・状態変更・修正対象の選択 */
-  | { kind: "finding_added"; title: string; review_number: number | null }
+  /** レビューの観点を足した・直した・消した・チェックした（text は足した・直したあとの文・消した文・チェックした観点の文） */
+  | { kind: "viewpoint"; change: "added" | "edited" | "removed" | "checked" | "unchecked"; text: string }
+  /** レビュー指摘の追加（review_side がない古い記録は実装後レビュー）・状態変更・直しを始めるときに選んだ数・☑ とチップと答え・まとめた ☑ */
+  | { kind: "finding_added"; title: string; review_side?: ReviewSide | null; review_number: number | null }
   | { kind: "finding_status"; title: string; from: FindingStatus; to: FindingStatus; note: string | null }
   | { kind: "fix_targets_selected"; count: number }
+  /** レビュー指摘の ☑ を付けた・外した、チップを付け替えた、答えた（answer は答えの文。ほかは null）・直す範囲の ☑ をまとめて付けた・外した */
+  | { kind: "finding_edit"; title: string; change: "checked" | "unchecked" | "needs_human" | "ai_ok" | "answered"; answer: string | null }
+  | { kind: "findings_checked"; count: number; checked: boolean }
   /** GitHub の PR・Issue 紐づけの追加・解除 */
   | { kind: "github_link_added"; repo: string; link_kind: TaskGitHubLinkKind; number: number; url: string }
   | { kind: "github_link_removed"; repo: string; link_kind: TaskGitHubLinkKind; number: number; url: string }
@@ -286,9 +305,13 @@ export interface TaskEvent {
 /** 1 件の画面（GET /api/projects/:projectId/tasks/:number） */
 export interface TaskDetail {
   task: TaskSummary;
+  /** ステップのリスト（実装 N・直し N。作った順。いまのリストは並びの最後とは限らず、最後に使い始めたもの（currentStepList）） */
+  step_lists: TaskStepList[];
   steps: TaskStep[];
-  /** レビューの回（古い順。画面では完了した各回を新しい順に表示する） */
+  /** レビューの記録（両側。始めた順） */
   reviews: TaskReview[];
+  /** レビューの観点（レビューごとに並びの順） */
+  viewpoints: TaskReviewViewpoint[];
   /** レビュー指摘（ID の順。各指摘に報告・修正・見送り・再指摘の経緯を持つ） */
   findings: TaskReviewFinding[];
   /** 紐づけた GitHub の PR・Issue */
@@ -316,31 +339,44 @@ export const TASK_SEARCH_MAX = 200;
 /** タスクを作る（name か、タスク候補 from_candidate のどちらか） */
 export type NewTaskBody = { name: string; from_candidate?: never } | { from_candidate: string; name?: never };
 
-/** タスクを変える（書いた項目だけ。state は人の操作の移り方だけ。取消には cancel_reason、レビュー指摘修正中への移行には fix_finding_ids が要る） */
+/**
+ * 人が状態を移す道（移し方。状態を移す PATCH の via）: menu = 状態のメニュー・drag = 一覧のドラッグ・notice = 1 件の画面の知らせのボタン・
+ * undo = 元に戻すボタン（［完了にしない］・レビューを中断して戻すなど）・start = 頼むボタン（いまあるチャットへの［実行する］［続ける］。
+ * 新しいチャット・レビュー・指摘の修正で頼むルートも start として扱う）。コアはこれで、AI の番（青）の状態へ入れるかを決める
+ */
+export const TASK_MOVE_VIAS = ["menu", "drag", "notice", "undo", "start"] as const;
+export type TaskMoveVia = (typeof TASK_MOVE_VIAS)[number];
+
+/** タスクを変える（書いた項目だけ。state はどの状態へも移せ、移し方 via が要る。取消には cancel_reason（省ける）） */
 export interface TaskPatch {
   state?: TaskState;
+  /** 状態を移す道（state を書くときは要る。省けば 400。state がなければ読まない） */
+  via?: TaskMoveVia;
   cancel_reason?: string;
   name?: string;
   /** 完了・取消にしたあと、つないだチャットもアーカイブする（作業中のものは除く。ほかの移り方では何もしない） */
   archive_chats?: boolean;
-  /** レビュー指摘修正中へ移すときに直す未対応の指摘の ID（1 件以上） */
-  fix_finding_ids?: number[];
-  /** レビュー開始・続行時に記録する、レビュー対象になった作業場所 */
-  review_workplace?: ReviewWorkplace;
-  /** 実行・続ける・指摘修正開始時に記録する、実装した作業場所 */
+  /** 頼んだチャットの作業場所（実行する・続けるで頼んだとき。実装の作業場所として記録する） */
   impl_workplace?: TaskWorkplace;
 }
 
-/** いまの回のステップを足す（kind のリストの after の後ろに。null なら先頭、省けば最後。kind を省けば実行のリスト） */
+/**
+ * ステップを足す。足すリストは after のステップのリスト（list_id も渡すなら同じリスト）、なければ list_id、どちらもなければいまのリスト（リストがなければ「実装 1」を作る）。
+ * 場所は after の後ろ（null ならリストの先頭）。省けば、そのリストの完了条件の行の上（印の行がなければいちばん下）。
+ * goal なら完了条件の行として、いちばん下に足す（前の行の印は外れる）
+ */
 export interface NewStepBody {
   text: string;
   after?: number | null;
-  kind?: StepKind;
+  list_id?: number;
+  goal?: boolean;
 }
 
+/** ステップを変える（goal はその行へ完了条件の印を付け替える。並びは変えない） */
 export interface StepPatch {
   text?: string;
   checked?: boolean;
+  goal?: true;
 }
 
 export interface NewRefBody {
@@ -356,15 +392,15 @@ export interface LinkChatBody {
 }
 
 /**
- * 新しいチャットで頼む（1 件の画面のボタン。new_worktree_branch があれば、本体のいまのコミットからそのブランチのワークツリーを作り、そこで動かす。
+ * 新しいチャットで頼む（1 件の画面の頼むボタン。new_worktree_branch があれば、本体のいまのコミットからそのブランチのワークツリーを作り、そこで動かす。
  * worktree_path があれば、いまあるそのワークツリーで動かす（レビューを実行したワークツリーで。どちらもなければ本体）
  */
 export interface NewTaskChatBody {
   text: string;
+  /** 押したボタンの頼み方（いまの状態にそのボタンがなければ断る。移す先はボタンで決まる） */
+  kind: TaskPromptKind;
   new_worktree_branch?: string;
   worktree_path?: string;
-  /** 確認待ちからレビュー指摘の修正を始めるときに選んだ未対応の指摘の ID（1 件以上） */
-  fix_finding_ids?: number[];
   /** 新しいチャットの AI（省略時はプロジェクトの既定） */
   provider?: ProviderId;
   /** 新しいチャットへ渡す設定（モデル・推論の深さ・ファストモード。権限モードは含めない） */
@@ -393,11 +429,12 @@ export interface TaskBranchNameResult {
   suffix: string;
 }
 
-/** 確認待ちから既存チャットでレビュー指摘の修正を始める入力 */
+/** 確認の状態から、いまあるチャットで直すボタンの修正を始める入力（直すのは直す範囲の ☑ の付いた指摘） */
 export interface FixTaskChatBody {
   chat_id: number;
   text: string;
-  fix_finding_ids: number[];
+  /** 押した直すボタンの頼み方（いまの状態の直すボタンでなければ断る） */
+  kind: TaskPromptKind;
   /** 頼むチャットへ反映する設定（モデル・推論の深さ・ファストモード。権限モードは含めない） */
   options?: TaskChatOptionsPatch;
 }
@@ -405,12 +442,16 @@ export interface FixTaskChatBody {
 /** タスク詳細の各入口で選べるチャット設定（権限モードは含めない） */
 export type TaskChatOptionsPatch = Pick<ChatOptionsPatch, "model" | "effort" | "fast_mode">;
 
-/** 既存チャットでレビュー指摘の修正を始めた結果 */
+/** いまあるチャットで直すボタンの修正を始めた結果 */
 export interface FixTaskChatResult {
   result: TellResult["result"];
   chat: Chat;
   detail: TaskDetail;
 }
+
+/** いまあるチャットに、直すボタンと実装後レビューのほかの頼むボタン（仕様レビュー開始・再レビュー・実行する・［続ける］）で頼む入力と結果（形は直すボタンと同じ） */
+export type StartTaskChatBody = FixTaskChatBody;
+export type StartTaskChatResult = FixTaskChatResult;
 
 /** 既存チャットへレビュー依頼を送る入力 */
 export interface ReviewTaskChatBody {
@@ -430,34 +471,4 @@ export interface ReviewTaskChatResult {
 export interface NewTaskChatResult {
   chat: Chat;
   detail: TaskDetail;
-}
-
-/** タスク候補を入れる（タスク候補/見出し/タイトル.md。content は本文） */
-export interface NewCandidateBody {
-  title: string;
-  heading?: string | null;
-  content?: string;
-}
-
-/** タスク候補のフォルダを作る（heading = タスク候補のフォルダからの相対。「a/b」で入れ子。途中のフォルダも作る） */
-export interface NewCandidateFolderBody {
-  heading: string;
-}
-
-/** タスク候補のフォルダの名前を変える（name は最後の 1 つの名前。ほかのフォルダへは動かさない） */
-export interface CandidateFolderRenameBody {
-  heading: string;
-  name: string;
-}
-
-/** 作った・名前を変えたあとのタスク候補のフォルダ（使えない文字を置き換えたあとの、タスク候補のフォルダからの相対） */
-export interface CandidateFolderRef {
-  heading: string;
-}
-
-/** タスク候補の状態を変える（取消には cancel_reason が要る。open で戻す） */
-export interface CandidatePatch {
-  path: string;
-  state: CandidateState;
-  cancel_reason?: string;
 }

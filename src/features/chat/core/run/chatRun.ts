@@ -8,7 +8,7 @@ import type { ProviderHandoff, WorkplaceMoveReservation } from "@shared/chat/cha
 import type { Outbox } from "@shared/chat/outbox";
 import { EDIT_HOLD_TTL_MS } from "@shared/chat/queueEditHolds";
 import type { ApiRetryInfo, BackgroundState } from "@shared/ai/turnEvents";
-import type { ChatStatus, QueuedMessage } from "@shared/chat/types";
+import type { ChatStatus, QueuedMessage, WorkChain } from "@shared/chat/types";
 
 export type { Lane };
 
@@ -37,7 +37,7 @@ export interface TurnDisplay {
 export const EMPTY_DISPLAY: TurnDisplay = { background: null, retry: null, drawingVisual: false };
 
 /**
- * 1 つのチャットの作業中の状態（保存しない。出す箱だけは変わるたびに DB に書く）。殻 ChatRunner が ChatRuns でチャットごとに 1 つ持つ。
+ * 1 つのチャットの作業中の状態（保存しない。出す箱と一続きの作業だけは変わるたびに DB に書く）。殻 ChatRunner が ChatRuns でチャットごとに 1 つ持つ。
  * 移り変わる状態（run。再開の段取りの門も）は step（machine/step.ts）の答えだけで変わり（殻の dispatch が commit で書く）、殻の持ち物（作業の取っ手・表示・
  * 予約した移動）はここに直に持つ。画面に配る形（ChatLive）は live.ts の liveOf で作る
  */
@@ -78,6 +78,9 @@ export class ChatRun {
       saved?: Outbox | null;
       /** 出す箱の保存先（省けば保存しない） */
       save?: (box: Outbox) => void;
+      /** 保存した一続きの作業（読み戻す。起動し直したあとも、止まった作業を続けるときに引き継ぐ）と、その保存先（省けば保存しない） */
+      chain?: WorkChain | null;
+      saveChain?: (chain: WorkChain | null) => void;
       clock?: Pick<Clock, "setTimeout" | "clearTimeout">;
       editTtlMs?: number;
       /** 出来事を渡す（殻の dispatch。プロバイダーの知らせ・予約した移動から） */
@@ -87,7 +90,7 @@ export class ChatRun {
     },
   ) {
     this.marks = opts.marks;
-    this.state = initialRunState(opts.saved ?? null);
+    this.state = initialRunState(opts.saved ?? null, opts.chain ?? null);
   }
 
   /** 移り変わる状態（読むだけ。変えるのは殻の dispatch） */
@@ -95,9 +98,10 @@ export class ChatRun {
     return this.state;
   }
 
-  /** step の答えを書く（出す箱が変わったら保存する。配るのは dispatch の終わりにまとめて） */
+  /** step の答えを書く（出す箱・一続きの作業が変わったら保存する。配るのは dispatch の終わりにまとめて） */
   commit(next: ChatRunState) {
     if (next.outbox !== this.state.outbox) this.opts.save?.(next.outbox);
+    if (next.chain?.id !== this.state.chain?.id) this.opts.saveChain?.(next.chain);
     this.state = next;
   }
 

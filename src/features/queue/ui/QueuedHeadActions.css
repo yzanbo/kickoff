@@ -170,12 +170,7 @@
     color: var(--warn);
   }
 
-  .queued-hint.hold {
-    color: var(--state-needs-input);
-  }
-
   .queued-hint.stop svg,
-  .queued-hint.hold svg,
   .queued-hint.ready svg {
     margin-right: 3px;
     vertical-align: -1px;

@@ -30,15 +30,8 @@ export type ProviderHandoff = { state: HandoffState; provider: ProviderId };
 /** 作業の終わりの予約の種類（いまは AI が予約した作業場所の移動だけ） */
 const TURN_END_KINDS = ["workplace_move"] as const;
 
-/** 送信待ちの頭が待っている理由（作業中 / 止めている・線で待つ / Kickoff が止めた / AI の引き継ぎ / 書き直し / 起動したときの確かめ / プロジェクトの信頼 / 送信直前ゲート保留） */
-const QUEUE_WAIT_REASONS = ["busy", "paused", "recovery", "handoff", "editing", "hold", "trust", "gate"] as const;
-
-/** 送信直前ゲートの不一致により先頭で自動送信を保留している状態（先頭行 ID・ゲート種別・保留理由） */
-export interface QueueGateHold {
-  item_id: string;
-  kind: string;
-  reason: string;
-}
+/** 送信待ちの頭が待っている理由（作業中 / 止めている・線で待つ / Kickoff が止めた / AI の引き継ぎ / 書き直し / 起動したときの確かめ / プロジェクトの信頼） */
+const QUEUE_WAIT_REASONS = ["busy", "paused", "recovery", "handoff", "editing", "hold", "trust"] as const;
 
 /** 通信が切れて止まったチャットの、つながったら自動で再開するのを待っている状態（保存しない） */
 export interface ReconnectState {
@@ -65,8 +58,6 @@ export interface QueueState {
   waiting: (typeof QUEUE_WAIT_REASONS)[number] | null;
   /** 作業の終わりにすぐ行う圧縮・消去（列の頭の予約。なければ null） */
   reserved: QueueAction | null;
-  /** 送信直前ゲートの不一致で先頭保留中の状態（なければ null） */
-  hold: QueueGateHold | null;
   /** 送信待ちから取り出して送っている途中の指示（発言を記録するまで。画面は送信待ちの下に「送信中…」で出す） */
   sending: QueuedMessage[];
 }
@@ -141,7 +132,7 @@ export interface LiveCompaction {
 }
 
 /** 送信待ちが空で、待っていない様子 */
-export const EMPTY_QUEUE_STATE: QueueState = { messages: [], paused: false, stops: [], waiting_edit: false, now: [], waiting: null, reserved: null, hold: null, sending: [] };
+export const EMPTY_QUEUE_STATE: QueueState = { messages: [], paused: false, stops: [], waiting_edit: false, now: [], waiting: null, reserved: null, sending: [] };
 
 /** 何も起きていない作業中の様子（画面の既定・テストの元。status はまだ知らない間の completed） */
 export const EMPTY_CHAT_LIVE: ChatLive = {

@@ -2,20 +2,24 @@
 import { isQueueAction } from "@shared/chat/queueActions";
 import { EMPTY_OUTBOX, restoreOutbox, type Outbox } from "@shared/chat/outbox";
 import type { HoldReason } from "@shared/chat/chatLive";
-import type { QueuedMessage } from "@shared/chat/types";
+import type { QueuedMessage, WorkChain } from "@shared/chat/types";
 import type { ChatRunState, Compaction, ProviderHandoffGate, Phase, TurnKind, TurnPhase } from "./types";
 
 export const noCompaction = (): Compaction => ({ awaiting: false, afterTurn: false, running: null, done: false });
 
-/** 作業していない状態（保存した出す箱を読み戻すときは restoreOutbox の形で） */
-export function initialRunState(saved: Outbox | null = null): ChatRunState {
+/** 作業していない状態（保存した出す箱を読み戻すときは restoreOutbox の形で。chain: 保存した一続きの作業） */
+export function initialRunState(saved: Outbox | null = null, chain: WorkChain | null = null): ChatRunState {
   return {
     phase: { kind: "idle" },
     outbox: saved ? restoreOutbox(saved) : EMPTY_OUTBOX,
     editing: { now: [], later: [] },
-    gates: { recovery: null, restart: null, trust: false, gateHold: null },
+    gates: { recovery: null, restart: null, trust: false },
+    chain,
   };
 }
+
+/** 止まった作業の続きの行に、引き継ぐ一続きの作業を付ける（まだ作業を動かしていなければそのまま = 新しく始める） */
+export const chained = (item: QueuedMessage, chain: WorkChain | null): QueuedMessage => (chain ? { ...item, work_chain: chain } : item);
 
 /** 作業中の段階（作業していなければ null） */
 export const turnOf = (s: ChatRunState): TurnPhase | null => (s.phase.kind === "turn" ? s.phase : null);

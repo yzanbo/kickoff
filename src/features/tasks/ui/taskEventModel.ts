@@ -3,7 +3,7 @@ import { TASK_STATE_LABELS } from "@shared/chat/chatTask";
 import { parentPath } from "@shared/foundation/path";
 import { candidateItemName } from "@shared/tasks/names";
 import { taskGitHubLinkLabel } from "@shared/tasks/githubLinks";
-import { FINDING_STATUS_LABELS } from "@shared/tasks/reviews";
+import { FINDING_STATUS_LABELS, reviewTitle } from "@shared/tasks/reviews";
 import { PROPOSAL_KIND_LABELS, TASK_REF_KIND_LABELS, type TaskEventDetail, type TaskRefKind } from "@shared/tasks/types";
 import { refLabelOf } from "./refModel";
 import { firstLine } from "./taskStateModel";
@@ -16,6 +16,15 @@ const reasonPart = (reason: string | null): string => {
 
 /** ステップの文（1 行目だけ） */
 const stepPart = (text: string): string => `「${firstLine(text) ?? text}」`;
+
+/** レビューの観点をどう変えたか */
+const VIEWPOINT_TEXTS = {
+  added: (t: string) => `観点${t}を足した`,
+  edited: (t: string) => `観点を${t}に直した`,
+  removed: (t: string) => `観点${t}を消した`,
+  checked: (t: string) => `観点${t}にチェックを入れた`,
+  unchecked: (t: string) => `観点${t}のチェックを外した`,
+} satisfies Record<Extract<TaskEventDetail, { kind: "viewpoint" }>["change"], (text: string) => string>;
 
 /** 参考資料の名前と種類（参考資料の欄の行と同じ名前。タスク・チャットは記録したときの名前、ほかのプロジェクトのタスクはそのときのプロジェクトの名前も） */
 const refPart = (ref: { ref_kind: TaskRefKind; target: string; title: string | null; project: string | null }): string =>
@@ -33,6 +42,15 @@ export function candidateMoveText(from: string, to: string): string {
     parts.push(toHeading === null ? `見出し「${fromHeading}」から外し` : fromHeading === null ? `見出しを「${toHeading}」にし` : `見出しを「${fromHeading}」から「${toHeading}」に変え`);
   return parts.length > 0 ? `${parts.join("、")}た` : "動かした";
 }
+
+/** 指摘の ☑・チップ・答えの記録の文（answer は答えの文の 1 行目） */
+const FINDING_EDIT_TEXTS: Record<Extract<TaskEventDetail, { kind: "finding_edit" }>["change"], (title: string, answer: string | null) => string> = {
+  checked: (title) => `レビュー指摘「${title}」に ☑ を付けた`,
+  unchecked: (title) => `レビュー指摘「${title}」の ☑ を外した`,
+  needs_human: (title) => `レビュー指摘「${title}」を「人の判断が要る」にした`,
+  ai_ok: (title) => `レビュー指摘「${title}」を「AI に任せてよい」にした`,
+  answered: (title, answer) => (answer ? `レビュー指摘「${title}」に答えた（${answer}）` : `レビュー指摘「${title}」に答えた`),
+};
 
 /** 何が変わったか */
 export function eventText(detail: TaskEventDetail): string {
@@ -62,19 +80,28 @@ export function eventText(detail: TaskEventDetail): string {
       return `ステップ${stepPart(detail.text)}を消した`;
     case "step_checked":
       return detail.checked ? `ステップ${stepPart(detail.text)}にチェックを入れた` : `ステップ${stepPart(detail.text)}のチェックを外した`;
+    case "step_goal":
+      return `ステップ${stepPart(detail.text)}を完了条件にした`;
     case "steps_reordered":
       return "ステップを並べ替えた";
     case "review_steps_written":
-      return `レビューのリストを書き直した（${detail.count} 個）`;
+      return `レビューの観点を書き直した（${detail.count} 個）`;
+    case "viewpoint":
+      return VIEWPOINT_TEXTS[detail.change](stepPart(detail.text));
     case "finding_added":
-      return detail.review_number === null ? `レビュー指摘「${detail.title}」を登録した` : `${detail.review_number} 回目のレビューで指摘「${detail.title}」を登録した`;
+      // 側のない古い記録は実装後レビュー
+      return detail.review_number === null ? `レビュー指摘「${detail.title}」を登録した` : `${reviewTitle(detail.review_side ?? "impl", detail.review_number)}で指摘「${detail.title}」を登録した`;
     case "finding_status": {
       const note = firstLine(detail.note);
       const base = `レビュー指摘「${detail.title}」を「${FINDING_STATUS_LABELS[detail.from]}」から「${FINDING_STATUS_LABELS[detail.to]}」にした`;
       return note ? `${base}（${note}）` : base;
     }
     case "fix_targets_selected":
-      return `修正対象のレビュー指摘を ${detail.count} 件選んだ`;
+      return `直すレビュー指摘を ${detail.count} 件選んで ☑ を付けた`;
+    case "finding_edit":
+      return FINDING_EDIT_TEXTS[detail.change](detail.title, firstLine(detail.answer));
+    case "findings_checked":
+      return detail.checked ? `直す範囲の未対応 ${detail.count} 件に ☑ を付けた` : `直す範囲の未対応 ${detail.count} 件の ☑ を外した`;
     case "github_link_added":
       return `GitHub の ${taskGitHubLinkLabel({ kind: detail.link_kind, repo: detail.repo, number: detail.number })} を紐づけた`;
     case "github_link_removed":

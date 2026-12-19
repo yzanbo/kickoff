@@ -56,6 +56,8 @@ export class ChatRuns implements ChatRunLookup {
         marks: marksFrom(this.deps.store.events, chatId),
         saved: this.deps.store.outbox.get(chatId),
         save: (box) => this.deps.store.outbox.save(chatId, box),
+        chain: this.deps.store.chats.workChain(chatId),
+        saveChain: (chain) => this.deps.store.chats.setWorkChain(chatId, chain),
         clock: this.deps.clock ?? systemClock,
         editTtlMs: this.deps.editTtlMs,
         dispatch: (event) => this.deps.dispatch?.(chatId, event),
