@@ -1,11 +1,12 @@
 // 状態ごとに AI へ伝える、次にすることの 1 行と使い方の行（指示に添えるタスクの文脈の終わりと read_task に出す。純粋な関数）。
-// edit_task の state に渡す値が分かるよう、状態の名前に id を添える。チャットで頼まれて移す先は、同じことをするボタンの移す先（startButtons.ts）にそろえる
+// edit_task の state に渡す値が分かるよう、状態の名前に id を添える。状態の名前・作業を終えたときの移す先・チャットで頼まれて移す先は、
+// 表（TASK_STATE_LABELS・nextStateOf・同じことをするボタンの移す先 startButtons.ts）から引く（文に写すと、流れを変えたときに古いまま残るため）
 import { TASK_STATE_LABELS, type TaskState } from "@shared/chat/chatTask";
-import { nextStateOf, workFinishOf, type FinishCounts, type FinishPart } from "@shared/tasks/flow";
+import { nextStateOf, taskStateRef as stateRef, workFinishOf, type FinishCounts, type FinishPart } from "@shared/tasks/flow";
 import { reviewFileName } from "@shared/tasks/names";
-import { IMPL_REVIEW_FOCUS } from "@shared/tasks/prompts";
+import { IMPL_REVIEW_FOCUS, type TaskPromptKind } from "@shared/tasks/prompts";
 import { REVIEW_SIDE_LABELS, reviewCheckingStateOf, reviewFallbackBackOf, type ReviewSide } from "@shared/tasks/reviews";
-import { fixButtonOf } from "@shared/tasks/startButtons";
+import { askMoveTo, fixButtonOf } from "@shared/tasks/startButtons";
 import { isStepWritingState } from "@shared/tasks/steps";
 import type { TaskSummary } from "@shared/tasks/types";
 
@@ -15,8 +16,15 @@ const reviewFileNames = (side: ReviewSide): string => `\`${reviewFileName(side, 
 const reviewFiles = (side: ReviewSide): string =>
   `タスクのフォルダの \`${reviewFileName(side, 1)}\`（2 回目からは \`${reviewFileName(side, 2)}\` のように、いまのレビューの回の番号を付ける）`;
 
-/** 状態の名前と id（「実装後レビュー待ち（impl_review_waiting）」） */
-const stateRef = (state: TaskState): string => `${TASK_STATE_LABELS[state]}（${state}）`;
+/** チャットで頼まれたときに移す先の名前と id（その状態の、同じことをするボタンの移す先） */
+export const askRef = (state: TaskState, kind: TaskPromptKind): string => stateRef(askMoveTo(state, kind));
+
+/** 作業を終えたときに移す先の名前と id（次の状態の表から引く。次のない状態は表が食い違っているので投げる） */
+export function nextRef(state: TaskState): string {
+  const next = nextStateOf(state);
+  if (next === null) throw new Error(`${state} には次の状態がありません`);
+  return stateRef(next);
+}
 
 /**
  * レビュー中の次にすること（観点を書いて見る・指摘を登録する・ファイルにまとめる・終えたら確認へ）。観点を書くなどの作業の書き込みで回が始まり、
@@ -40,8 +48,7 @@ function reviewingHint(side: ReviewSide, back: TaskState): string {
 
 /** 作業を終えたら次へ移す文（AI の番の状態の「次へ」。次へのない状態は空） */
 function finishHint(state: TaskState): string {
-  const next = nextStateOf(state);
-  return next === null ? "" : `作業を終えたら、edit_task の state で${stateRef(next)}にしてください（聞かずに移す）。`;
+  return nextStateOf(state) === null ? "" : `作業を終えたら、edit_task の state で${nextRef(state)}にしてください（聞かずに移す）。`;
 }
 
 /**
@@ -62,9 +69,8 @@ export function workWriteHint(t: FinishCounts, touched: FinishPart): string {
  * 続けるときは人がチャットで「進めて」と言う）。ステップ作成でない状態は空
  */
 export function stepWritingNext(state: TaskState): string {
-  const next = nextStateOf(state);
-  if (!isStepWritingState(state) || next === null) return "";
-  return `書けたら、聞かずに edit_task の state で${stateRef(next)}にして、そのまま進めてください（止まるよう頼まれたときだけ、この状態のまま「ステップを書いたので確かめてください」と伝えて止まり、「進めて」と言われたら移す）。`;
+  if (!isStepWritingState(state) || nextStateOf(state) === null) return "";
+  return `書けたら、聞かずに edit_task の state で${nextRef(state)}にして、そのまま進めてください（止まるよう頼まれたときだけ、この状態のまま「ステップを書いたので確かめてください」と伝えて止まり、「進めて」と言われたら移す）。`;
 }
 
 /** 直す指摘の決まり（修正の状態で添える。答えのない「人の判断が要る」指摘は、聞かずに直さない） */
@@ -83,7 +89,7 @@ function checkingHint(state: TaskState, scopeOpen: number, then: TaskState): str
 }
 
 /** 仕様作成で、チャットで頼まれたときに移す先（仕様レビューと、実装待ちなどほかの状態。確かめは出さない） */
-const SPEC_WRITING_MOVES = `仕様レビューを頼まれたら edit_task の state で${stateRef("spec_reviewing")}にしてから始め、実装待ちなどほかの状態へも、チャットで頼まれたら聞かずに移してください（確かめは出さない）。`;
+const SPEC_WRITING_MOVES = `仕様レビューを頼まれたら edit_task の state で${askRef("spec_writing", "spec_review")}にしてから始め、${TASK_STATE_LABELS.impl_waiting}などほかの状態へも、チャットで頼まれたら聞かずに移してください（確かめは出さない）。`;
 
 /** 状態ごとに、次にすることの 1 行 */
 export function nextStepHint(
@@ -98,12 +104,12 @@ export function nextStepHint(
   switch (t.state) {
     case "spec_writing":
       return t.review_completed_count > 0
-        ? `- 仕様作成のタスクです（レビューを終えたあと）。いちばん新しいレビューのファイル（${reviewFileNames("spec")}や${reviewFileNames("impl")}の番号の大きいもの）の指摘をもとに、利用者と仕様を考えてください。${SPEC_WRITING_MOVES}`
-        : `- 仕様作成のタスクです（利用者と仕様を考えます）。${SPEC_WRITING_MOVES}`;
+        ? `- ${TASK_STATE_LABELS[t.state]}のタスクです（レビューを終えたあと）。いちばん新しいレビューのファイル（${reviewFileNames("spec")}や${reviewFileNames("impl")}の番号の大きいもの）の指摘をもとに、利用者と仕様を考えてください。${SPEC_WRITING_MOVES}`
+        : `- ${TASK_STATE_LABELS[t.state]}のタスクです（利用者と仕様を考えます）。${SPEC_WRITING_MOVES}`;
     case "spec_reviewing":
       return reviewingHint("spec", t.review_back_state ?? reviewFallbackBackOf("spec"));
     case "spec_review_fixing":
-      return `- 仕様レビュー修正中です。仕様側の指摘をタスクのフォルダの .md で直します（コードは触らない）。${FIX_RULE}${finishHint(t.state)}`;
+      return `- ${TASK_STATE_LABELS[t.state]}です。仕様側の指摘をタスクのフォルダの .md で直します（コードは触らない）。${FIX_RULE}${finishHint(t.state)}`;
     case "impl_step_writing":
       return `- ${TASK_STATE_LABELS[t.state]}です。いまのリスト（実装 N）にステップを書き、完了条件の行には印を付けてください（edit_task の add_step に goal: true）。${stepWritingNext(t.state)}`;
     case "impl_review_fix_step_writing":
@@ -111,25 +117,25 @@ export function nextStepHint(
     case "spec_review_checking":
       return checkingHint(t.state, t.fix_scope_open_count, "impl_waiting");
     case "spec_review_fixed":
-      return `- ${TASK_STATE_LABELS[t.state]}です（☑ の付いた仕様側の指摘を直し終えたところ。再レビューするか実装へ進むかは利用者が決めます）。再レビューを頼まれたら edit_task の state で${stateRef("spec_reviewing")}に、実装を頼まれたら${stateRef("impl_step_writing")}にしてから始めてください。`;
+      return `- ${TASK_STATE_LABELS[t.state]}です（☑ の付いた仕様側の指摘を直し終えたところ。再レビューするか実装へ進むかは利用者が決めます）。再レビューを頼まれたら edit_task の state で${askRef(t.state, "spec_review")}に、実装を頼まれたら${askRef(t.state, "execute")}にしてから始めてください。`;
     case "impl_waiting":
-      return `- 実装待ちのタスクです（実装を始めるかは利用者が決めます）。実装を頼まれたら edit_task の state で${stateRef("impl_step_writing")}にして、ステップを書くところから始めてください。`;
+      return `- ${TASK_STATE_LABELS[t.state]}のタスクです（実装を始めるかは利用者が決めます）。実装を頼まれたら edit_task の state で${askRef(t.state, "execute")}にして、ステップを書くところから始めてください。`;
     case "implementing":
-      return `- 作業を終えたら（ステップに全部チェックを入れたら）、edit_task の state で${stateRef("impl_review_waiting")}にしてください（聞かずに移す）。`;
+      return `- 作業を終えたら（ステップに全部チェックを入れたら）、edit_task の state で${nextRef(t.state)}にしてください（聞かずに移す）。`;
     case "impl_review_waiting":
-      return `- 実装後レビュー待ちです（実装後レビューを頼むか、そのまま完了にするかは利用者が決めます）。実装後レビューを頼まれたら edit_task の state で${stateRef("impl_reviewing")}にしてから始めてください。`;
+      return `- ${TASK_STATE_LABELS[t.state]}です（実装後レビューを頼むか、そのまま完了にするかは利用者が決めます）。実装後レビューを頼まれたら edit_task の state で${askRef(t.state, "review")}にしてから始めてください。`;
     case "impl_reviewing":
       return reviewingHint("impl", t.review_back_state ?? reviewFallbackBackOf("impl"));
     case "impl_review_checking":
       return checkingHint(t.state, t.fix_scope_open_count, "done");
     case "impl_review_fixing":
-      return `- 実装後レビュー修正中です。いまのリスト（直し N）のステップに沿って直します（チェックの付いたステップは変えない。コードも .md も直してよい）。${FIX_RULE}直し N のステップに全部チェックを入れ、☑ の付いた指摘の対応も全部済んだら、edit_task の state で${stateRef("impl_review_fixed")}にしてください（聞かずに移す）。`;
+      return `- ${TASK_STATE_LABELS[t.state]}です。いまのリスト（直し N）のステップに沿って直します（チェックの付いたステップは変えない。コードも .md も直してよい）。${FIX_RULE}直し N のステップに全部チェックを入れ、☑ の付いた指摘の対応も全部済んだら、edit_task の state で${nextRef(t.state)}にしてください（聞かずに移す）。`;
     case "impl_review_fixed":
-      return `- 実装後レビュー修正済みです（☑ の付いたレビュー指摘を直し終えたところ。再レビューするか完了にするかは利用者が決めます）。再レビューを頼まれたら edit_task の state で${stateRef("impl_reviewing")}にしてから始めてください。`;
+      return `- ${TASK_STATE_LABELS[t.state]}です（☑ の付いたレビュー指摘を直し終えたところ。再レビューするか完了にするかは利用者が決めます）。再レビューを頼まれたら edit_task の state で${askRef(t.state, "review")}にしてから始めてください。`;
     case "done":
-      return "- このタスクは完了です。続き・直しを頼まれたら、edit_task の state で当たる状態へ戻してください（聞かずに移す）。";
+      return `- このタスクは${TASK_STATE_LABELS[t.state]}です。続き・直しを頼まれたら、edit_task の state で当たる状態へ戻してください（聞かずに移す）。`;
     case "cancelled":
-      return "- このタスクは取消です。続きを頼まれたら、edit_task の state で当たる状態へ戻してください（聞かずに移す）。";
+      return `- このタスクは${TASK_STATE_LABELS[t.state]}です。続きを頼まれたら、edit_task の state で当たる状態へ戻してください（聞かずに移す）。`;
   }
 }
 

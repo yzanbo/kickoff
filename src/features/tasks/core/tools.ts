@@ -5,7 +5,10 @@ import { z } from "zod";
 import { defineAiTool, type AiToolGroup } from "@/foundation/core/aiTools/tool";
 import { isCommonChatTurn, projectRefInput, projectRefSchema } from "@/features/chat/core/index";
 import { TASK_PHASE_LABELS, TASK_PHASES, TASK_STATE_LABELS, TASK_STATES, taskPhaseOf } from "@shared/chat/chatTask";
-import { FINDING_STATUSES, REVIEW_PARTS } from "@shared/tasks/reviews";
+import { nextMoveLines, nextStateOf } from "@shared/tasks/flow";
+import { FINDING_STATUSES, REVIEW_PARTS, REVIEW_SIDES, reviewCheckingStateOf } from "@shared/tasks/reviews";
+import { askMoveTo, startButtonsOf } from "@shared/tasks/startButtons";
+import { isStepWritingState } from "@shared/tasks/steps";
 import { CANDIDATE_EDIT_KINDS, LINK_CHAT_ACTIONS, TASK_EDIT_KINDS, TASK_TOOLS } from "@shared/tasks/tools";
 import { AI_PROPOSAL_KINDS, TASK_NAME_MAX, TASK_REF_KINDS, TASK_REF_TARGET_MAX, TASK_SEARCH_MAX, TASK_TEXT_MAX } from "@shared/tasks/types";
 import type { TaskToolDeps } from "./aiTaskBase";
@@ -16,15 +19,29 @@ import { createTaskWrites } from "./aiTaskWrites";
 /** 状態の流れ（大グループごとに流れの順で並べる。名前は画面と同じものを使い、状態を変えたときに案内がずれないようにする） */
 const STATE_FLOW = TASK_PHASES.map((phase) => TASK_STATES.filter((s) => taskPhaseOf(s) === phase).map((s) => TASK_STATE_LABELS[s]).join(" → ")).join("、");
 
+// 使い方の文の移す先は、表（次の状態・ボタンの移す先・レビューの確認の状態）から作る（文に写すと、流れを変えたときに古い移す先が残るため）
+const L = TASK_STATE_LABELS;
+/** チャットで頼まれたときに移す先（ボタンと同じ移す先）と、終えた作業の続きを頼まれたときに直に移す状態（［続ける］の「続ける」の頼み方がある状態） */
+const ASK_MOVES = `「実行して」「実装して」は${L[askMoveTo("impl_waiting", "execute")]}、「仕様レビューして」は${L[askMoveTo("spec_writing", "spec_review")]}、実装のあとの「レビューして」は${L[askMoveTo("impl_review_waiting", "review")]}、「直して」は大グループが仕様なら${L[askMoveTo("spec_review_checking", "spec_fix")]}・ほかは${L[askMoveTo("impl_review_checking", "review_fix")]}。終えた作業の続き（「実装の続きをして」）は${TASK_STATES.filter((s) => startButtonsOf(s).some((b) => b.kind === "continue"))
+  .map((s) => L[s])
+  .join("・")}へ直に移す`;
+/** ステップ作成で、書いたら進む先 */
+const STEPS_WRITTEN_TO = TASK_STATES.filter(isStepWritingState)
+  .flatMap((s) => {
+    const next = nextStateOf(s);
+    return next === null ? [] : [L[next]];
+  })
+  .join("・");
+
 /** タスクのツールの使い方（MCP の instructions として AI に渡す） */
 const TASK_INSTRUCTIONS = [
   "list_tasks・read_task・edit_candidate・create_task・edit_task・check_step・link_chat・propose_task は、Kickoff のタスク（ツールパネルの「タスク」。番号付きのフォルダ（資料の置き場）と、状態・ステップ・参考資料の組。番号が ID で「63」「0063」と呼ばれる）とタスク候補（タスク化する前の思いつき）を扱う。どれも聞かずに使う（誰が変えたかは記録に残る）。",
-  "「63 を実行して」「仕様レビューして」「続けて」「レビューして」「直して」と頼まれたら、read_task で読み、link_chat でこのチャットをつなぐ（読むだけではつながらない）。いまの状態の作業でなければ、確かめを出さずに edit_task の state で当たる状態へ聞かずに移してから始める（ボタンと同じ移す先: 「実行して」「実装して」は実装ステップ作成、「仕様レビューして」は仕様レビュー中、実装のあとの「レビューして」は実装後レビュー中、「直して」は大グループが仕様なら仕様レビュー修正中・ほかは実装後レビュー修正ステップ作成。終えた作業の続き（「実装の続きをして」）は実装中・実装後レビュー修正中へ直に移す）。",
+  `「63 を実行して」「仕様レビューして」「続けて」「レビューして」「直して」と頼まれたら、read_task で読み、link_chat でこのチャットをつなぐ（読むだけではつながらない）。いまの状態の作業でなければ、確かめを出さずに edit_task の state で当たる状態へ聞かずに移してから始める（ボタンと同じ移す先: ${ASK_MOVES}）。`,
   "タスクを作る・名前を変える・取消の理由を直す・タスク候補をゴミ箱へ入れる・タスク候補のフォルダを作る / 名前を変える / 消すのは、頼まれたときだけ。自分で見つけたことは edit_candidate の add でタスク候補へ入れる。",
   "タスクの作業で PR・Issue を作ったら、聞かずに edit_task の add_github でそのタスクに紐づける。ほかの PR・Issue の紐づけ（人が作ったものなど）と外す（remove_github）のは、頼まれたときだけ。番号だけ言われたら「#45」のまま url に渡す（Kickoff がプロジェクトの連携先のリポジトリで、PR か Issue かを引く）。",
   "ステップは「実装 N」「直し N」のリスト（実装ステップ作成・実装後レビュー修正ステップ作成に入ると、チェックのあるリストなら次のリストが作られる。いまのリストは、状態に入って最後に使い始めたもの）の行。完了条件は、行に付けた完了条件の印で決まる（1 つのリストに 1 つ。完了条件の行は edit_task の add_step に goal: true を付けて足すと、いちばん下に入って印が付く。付け替えは set_goal）。位置を指定せずに足す行は、いまのリストの完了条件の行の上に入る。チェックのないステップは、どのリストのものでも聞かずに直せる・消せる。チェックの付いたステップは直さない・消さない・チェックを外さない（誤りに気づいたら、チャットで利用者に伝える。直すのは利用者）。",
-  "レビュー（仕様レビュー・実装後レビュー）は側ごとに回で記録する。レビュー中に観点を書く・チェックする・指摘を書くと、その側の回が始まる（中断していた回は、見ていたものが同じなら続き、変わっていれば閉じて新しい回）。観点は始めに edit_task の write_viewpoints で書き（チェックのないものだけを書き直し、チェック済みは残る。実装後レビューは part でコード・仕様に分ける）、1 つ見たら check_step の viewpoint_id でチェックを入れる。チェックの付いた観点も、ステップと同じく直さない・消さない・チェックを外さない。最初から見直すときは new_review で新しい回にする。レビューで見つけた問題は edit_task の add_finding でレビュー指摘として登録する（実装後レビューは part でコード・仕様に分ける）。指摘ごとにチップを選ぶ: AI が決めて直してよいものは「AI に任せてよい」（needs_human を省く。☑ が付く）、人に聞きたいもの（直す先がコードか .md か迷うものなど）は「人の判断が要る」（needs_human: true と、問い question・選択肢 options（おすすめの 1 つに recommended）・「直さない」の理由 skip_reason）。直すときは ☑ の付いた指摘だけを、答えがあればその答えに従って直し、1 件直すたびに update_finding（finding_status: fixed、note に修正内容）で修正済みにする（再レビューで同じ問題が残っていれば update_finding で未対応へ戻し、チップを付け直す）。☑ の付いた「人の判断が要る」指摘に答えがなければ、直し始める前にチャットで聞き、answer_finding で答えを書く。「この指摘だけ直して」と頼まれたら select_findings で ☑ を付け直す。見送り（update_finding の wont_fix）は、人に頼まれたときだけ（チャットで「直さない」と答えた・見送るよう頼まれたときは note に理由を書き、「そのほか」の答えが直さない意味のときは note を付けない。その答えの文が理由になる）。指摘がなくても、レビューを終えたら確認へ移して止まる。レビュー中から確認（仕様レビュー確認・実装後レビュー確認）へ移すと回を終え、ほかの状態へ移すとレビューを中断して入る前の状態へ戻してから移る（回が始まる前は確認へ移せない）。",
-  `状態は ${TASK_STATES.length} 個で、大グループ（${TASK_PHASES.map((p) => TASK_PHASE_LABELS[p]).join("・")}）に分かれる: ${STATE_FLOW}。AI の番（AI が作業する）は「〜中」と「〜ステップ作成」、仕様作成は利用者と AI で考え、ほかは利用者の番。edit_task の state で、どの状態へも聞かずに移す（作業を始めるとき・終えたとき・チャットで頼まれたとき。実装待ち・完了・取消・取消から戻すも、確かめを出さずに移す）。作業を終えたら次へ移す（実装中 → 実装後レビュー待ち・実装後レビュー中 → 実装後レビュー確認・実装後レビュー修正中 → 実装後レビュー修正済みなど）。ステップ作成では、ステップを書いたらそのまま実装中・実装後レビュー修正中へ移して進める（止まるのは利用者がはっきり頼んだときだけ。そのときは「ステップを書いたので確かめてください」と伝え、「進めて」と言われたら移す）。人の番の状態（〜待ち・〜確認・〜修正済み）では、自分では先へ進めない（チャットで頼まれたら移す）。`,
+  `レビュー（仕様レビュー・実装後レビュー）は側ごとに回で記録する。レビュー中に観点を書く・チェックする・指摘を書くと、その側の回が始まる（中断していた回は、見ていたものが同じなら続き、変わっていれば閉じて新しい回）。観点は始めに edit_task の write_viewpoints で書き（チェックのないものだけを書き直し、チェック済みは残る。実装後レビューは part でコード・仕様に分ける）、1 つ見たら check_step の viewpoint_id でチェックを入れる。チェックの付いた観点も、ステップと同じく直さない・消さない・チェックを外さない。最初から見直すときは new_review で新しい回にする。レビューで見つけた問題は edit_task の add_finding でレビュー指摘として登録する（実装後レビューは part でコード・仕様に分ける）。指摘ごとにチップを選ぶ: AI が決めて直してよいものは「AI に任せてよい」（needs_human を省く。☑ が付く）、人に聞きたいもの（直す先がコードか .md か迷うものなど）は「人の判断が要る」（needs_human: true と、問い question・選択肢 options（おすすめの 1 つに recommended）・「直さない」の理由 skip_reason）。直すときは ☑ の付いた指摘だけを、答えがあればその答えに従って直し、1 件直すたびに update_finding（finding_status: fixed、note に修正内容）で修正済みにする（再レビューで同じ問題が残っていれば update_finding で未対応へ戻し、チップを付け直す）。☑ の付いた「人の判断が要る」指摘に答えがなければ、直し始める前にチャットで聞き、answer_finding で答えを書く。「この指摘だけ直して」と頼まれたら select_findings で ☑ を付け直す。見送り（update_finding の wont_fix）は、人に頼まれたときだけ（チャットで「直さない」と答えた・見送るよう頼まれたときは note に理由を書き、「そのほか」の答えが直さない意味のときは note を付けない。その答えの文が理由になる）。指摘がなくても、レビューを終えたら確認へ移して止まる。レビュー中から確認（${REVIEW_SIDES.map((side) => L[reviewCheckingStateOf(side)]).join("・")}）へ移すと回を終え、ほかの状態へ移すとレビューを中断して入る前の状態へ戻してから移る（回が始まる前は確認へ移せない）。`,
+  `状態は ${TASK_STATES.length} 個で、大グループ（${TASK_PHASES.map((p) => TASK_PHASE_LABELS[p]).join("・")}）に分かれる: ${STATE_FLOW}。AI の番（AI が作業する）は「〜中」と「〜ステップ作成」、仕様作成は利用者と AI で考え、ほかは利用者の番。edit_task の state で、どの状態へも聞かずに移す（作業を始めるとき・終えたとき・チャットで頼まれたとき。実装待ち・完了・取消・取消から戻すも、確かめを出さずに移す）。作業を終えたら次へ移す（${nextMoveLines().join("・")}）。ステップ作成では、ステップを書いたらそのまま${STEPS_WRITTEN_TO}へ移して進める（止まるのは利用者がはっきり頼んだときだけ。そのときは「ステップを書いたので確かめてください」と伝え、「進めて」と言われたら移す）。人の番の状態（〜待ち・〜確認・〜修正済み）では、自分では先へ進めない（チャットで頼まれたら移す）。`,
   "AI の番の状態で、作業を頼まれたチャットかその子・孫のチャットの AI が作業中のあいだ（ロック）は、ほかのチャットからの状態の移しと、その状態の作業の書き込み（ステップ・チェック・観点・指摘など）が「チャット〇〇で AI が作業中です」と断られる。そのときは利用者に伝え、終わるのを待つか止めてもらう。",
   "propose_task で確かめを出すのは、つなぎ替えとタスク候補の完了 / 取消だけ（押すのは利用者。出したら待たずに作業を続ける。結果は次に送るときの指示で伝わる）。タスクを消す・ほかのチャットをつなぐのは利用者だけ。",
 ];
@@ -187,9 +204,7 @@ export function taskToolGroup(d: TaskToolDeps): AiToolGroup {
           state: z
             .enum(TASK_STATES)
             .optional()
-            .describe(
-              "state: 移す先（spec_writing = 仕様作成・spec_reviewing = 仕様レビュー中・spec_review_checking = 仕様レビュー確認・spec_review_fixing = 仕様レビュー修正中・spec_review_fixed = 仕様レビュー修正済み・impl_waiting = 実装待ち・impl_step_writing = 実装ステップ作成・implementing = 実装中・impl_review_waiting = 実装後レビュー待ち・impl_reviewing = 実装後レビュー中・impl_review_checking = 実装後レビュー確認・impl_review_fix_step_writing = 実装後レビュー修正ステップ作成・impl_review_fixing = 実装後レビュー修正中・impl_review_fixed = 実装後レビュー修正済み・done = 完了・cancelled = 取消。どれも聞かずに移せる）",
-            ),
+            .describe(`state: 移す先（${TASK_STATES.map((s) => `${s} = ${L[s]}`).join("・")}。どれも聞かずに移せる）`),
           project: projectRefInput("タスクの"),
         },
         run: (input, turn) => writes.edit(input, turn),

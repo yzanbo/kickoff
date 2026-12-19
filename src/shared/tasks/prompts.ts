@@ -1,6 +1,7 @@
 // タスクの頼み方（1 件の画面の頼むボタンで送る文のテンプレート。どのボタンがどの頼み方で送るかは startButtons.ts）。プロジェクトの ⚙ の「タスクの頼み方」で変えられ、
 // 送る前に差し込み（{番号}・{名前}・{フォルダ}）を入れ替える。コア（変えていないものに既定を重ねて返す）と画面（欄・送る文）で同じに読む
-import { formatTaskNumber } from "@shared/chat/chatTask";
+import { formatTaskNumber, TASK_STATE_LABELS, type TaskState } from "@shared/chat/chatTask";
+import { nextStateOf, taskStateRef } from "./flow";
 import { taskFolderPath } from "./names";
 
 /**
@@ -64,16 +65,27 @@ const ASK_RULES =
 const GOAL_RULES = "edit_task の add_step。完了条件の行は goal: true を付けて足すか、set_goal で印を付けます";
 
 /**
+ * 作業を終えたときに移す先の名前と id（次の状態の表から引く。文に写すと、流れを変えたときに古い移す先が残るため）。次のない状態は空で、
+ * 頼み方ごとに文の中の移す先がボタンの移す先の次の状態と合うかを prompts.test.ts で確かめる
+ */
+const nextRef = (state: TaskState): string => {
+  const next = nextStateOf(state);
+  return next === null ? "" : taskStateRef(next);
+};
+const L = TASK_STATE_LABELS;
+
+/**
  * 既定の文（どれもタスクの場所と、途中まで済んでいれば続きからと書く。新しいチャットでやり直しても、AI が何をすればよいか分かるように）。
- * ツールの名前と引数（edit_task・check_step）は AI のツールと同じ。ボタンで移すので、文はボタンで移したあとの状態から書く
+ * ツールの名前と引数（edit_task・check_step）は AI のツールと同じ。ボタンで移すので、文はボタンで移したあとの状態から書く（どの状態から書くかは
+ * startButtons.ts の移す先・［続ける］の状態と同じで、prompts.test.ts で照らす）
  */
 export const DEFAULT_TASK_PROMPTS: Record<TaskPromptKind, string> = {
-  spec_review: `ノートフォルダの「{フォルダ}」にあるタスク {番号}「{名前}」の仕様をレビューしてください。フォルダの .md と参考資料を読んで点検し、コードも仕様の .md も直さずに、見つけたことをまとめるだけにします。途中まで済んでいれば、観点のチェックと登録した指摘で済んだところを確かめ、続きから進めます。始めに、このタスクで見る観点を書き（edit_task の write_viewpoints。チェックのない観点だけが書き直ります）、1 つ見たら check_step の viewpoint_id でチェックを入れます。見つけた問題は edit_task の add_finding でレビュー指摘として登録します。${CHIP_RULES}必要に応じて「仕様レビュー.md」（2 回目からは「仕様レビュー 2.md」…と回の番号）にもまとめ、要点はチャットにも答えます。終えたら、指摘が 0 件でも edit_task の state で仕様レビュー確認（spec_review_checking）にしてください。`,
-  spec_fix: `ノートフォルダの「{フォルダ}」にあるタスク {番号}「{名前}」の、☑ の付いた仕様側のレビュー指摘を直してください。直すのはフォルダの .md だけで、コードは変えません。途中まで済んでいれば、修正済みにした指摘で済んだところを確かめ、続きから進めます。${ASK_RULES}1 件直すたびに edit_task の update_finding（finding_status: fixed、note に修正内容）で修正済みにします。☑ の付いた指摘を全部直したら、edit_task の state で仕様レビュー修正済み（spec_review_fixed）にしてください。`,
-  execute: `ノートフォルダの「{フォルダ}」にあるタスク {番号}「{名前}」を実行してください。仕様はフォルダの .md です。タスクはいま実装ステップ作成なので、まず .md をもとに、いまのリスト（「実装 N」）にステップを書きます（${GOAL_RULES}）。途中まで済んでいれば、ステップのチェックとフォルダの .md の更新記録で済んだところを確かめ、続きから進めます。ステップを書けたら edit_task の state で実装中（implementing）にして、ステップの順に進め、1 つ終えるたびに check_step でチェックを入れます。${WORK_RULES}全部終えたら edit_task の state で実装後レビュー待ち（impl_review_waiting）にしてください。`,
-  continue: `ノートフォルダの「{フォルダ}」にあるタスク {番号}「{名前}」の続きを進めてください。仕様はフォルダの .md、やることはタスクのいまのリストのステップです。途中まで済んでいれば、いまのリストのステップのチェックとフォルダの .md の更新記録で済んだところを確かめ、残りのステップを順に進めます。1 つ終えるたびに check_step でチェックを入れます。${WORK_RULES}実装中なら、全部終えたら edit_task の state で実装後レビュー待ち（impl_review_waiting）にします。実装後レビュー修正中なら、ステップの順に ☑ の付いた指摘を直します。${ASK_RULES}1 件直すたびに edit_task の update_finding（finding_status: fixed、note に修正内容）で修正済みにし、全部終えたら実装後レビュー修正済み（impl_review_fixed）にしてください。`,
-  review: `ノートフォルダの「{フォルダ}」にあるタスク {番号}「{名前}」の実装後レビューをしてください。仕様はフォルダの .md、やったことはタスクのステップと変更・コミットです。コードも仕様の .md も直さずに見て、見つけたことをまとめるだけにします。途中まで済んでいれば、観点のチェックと登録した指摘で済んだところを確かめ、続きから進めます。始めに、このタスクで見る観点を書き（edit_task の write_viewpoints。part でコードと仕様に分け、チェックのない観点だけが書き直ります）、1 つ見たら check_step の viewpoint_id でチェックを入れます。見つけた問題は edit_task の add_finding でレビュー指摘として登録し、part でコードか仕様かを分けます。${IMPL_REVIEW_FOCUS}${CHIP_RULES}修正済みや見送りの指摘に同じ問題が残っていれば、edit_task の update_finding で未対応に戻します（見送りの指摘は「人の判断が要る」にし、前に直さないと決めたことに触れた問いと選択肢を添えます）。必要に応じて「実装後レビュー.md」（2 回目からは「実装後レビュー 2.md」…と回の番号）にもまとめ、要点はチャットにも答えます。終えたら、指摘が 0 件でも edit_task の state で実装後レビュー確認（impl_review_checking）にしてください。`,
-  review_fix: `ノートフォルダの「{フォルダ}」にあるタスク {番号}「{名前}」の、☑ の付いたレビュー指摘（仕様・コードの両方の側）を直してください。仕様はフォルダの .md です。タスクはいま実装後レビュー修正ステップ作成なので、まず ☑ の付いた指摘をもとに、いまのリスト（「直し N」）に直すステップを書きます（${GOAL_RULES}）。途中まで済んでいれば、ステップのチェックと修正済みにした指摘で済んだところを確かめ、続きから進めます。ステップを書けたら edit_task の state で実装後レビュー修正中（impl_review_fixing）にして、ステップの順に直し、1 つ終えるたびに check_step でチェックを入れます。${ASK_RULES}1 件直すたびに edit_task の update_finding（finding_status: fixed、note に修正内容）で修正済みにします。${WORK_RULES}☑ の付いた指摘を全部直したら、edit_task の state で実装後レビュー修正済み（impl_review_fixed）にしてください。`,
+  spec_review: `ノートフォルダの「{フォルダ}」にあるタスク {番号}「{名前}」の仕様をレビューしてください。フォルダの .md と参考資料を読んで点検し、コードも仕様の .md も直さずに、見つけたことをまとめるだけにします。途中まで済んでいれば、観点のチェックと登録した指摘で済んだところを確かめ、続きから進めます。始めに、このタスクで見る観点を書き（edit_task の write_viewpoints。チェックのない観点だけが書き直ります）、1 つ見たら check_step の viewpoint_id でチェックを入れます。見つけた問題は edit_task の add_finding でレビュー指摘として登録します。${CHIP_RULES}必要に応じて「仕様レビュー.md」（2 回目からは「仕様レビュー 2.md」…と回の番号）にもまとめ、要点はチャットにも答えます。終えたら、指摘が 0 件でも edit_task の state で${nextRef("spec_reviewing")}にしてください。`,
+  spec_fix: `ノートフォルダの「{フォルダ}」にあるタスク {番号}「{名前}」の、☑ の付いた仕様側のレビュー指摘を直してください。直すのはフォルダの .md だけで、コードは変えません。途中まで済んでいれば、修正済みにした指摘で済んだところを確かめ、続きから進めます。${ASK_RULES}1 件直すたびに edit_task の update_finding（finding_status: fixed、note に修正内容）で修正済みにします。☑ の付いた指摘を全部直したら、edit_task の state で${nextRef("spec_review_fixing")}にしてください。`,
+  execute: `ノートフォルダの「{フォルダ}」にあるタスク {番号}「{名前}」を実行してください。仕様はフォルダの .md です。タスクはいま${L.impl_step_writing}なので、まず .md をもとに、いまのリスト（「実装 N」）にステップを書きます（${GOAL_RULES}）。途中まで済んでいれば、ステップのチェックとフォルダの .md の更新記録で済んだところを確かめ、続きから進めます。ステップを書けたら edit_task の state で${nextRef("impl_step_writing")}にして、ステップの順に進め、1 つ終えるたびに check_step でチェックを入れます。${WORK_RULES}全部終えたら edit_task の state で${nextRef("implementing")}にしてください。`,
+  continue: `ノートフォルダの「{フォルダ}」にあるタスク {番号}「{名前}」の続きを進めてください。仕様はフォルダの .md、やることはタスクのいまのリストのステップです。途中まで済んでいれば、いまのリストのステップのチェックとフォルダの .md の更新記録で済んだところを確かめ、残りのステップを順に進めます。1 つ終えるたびに check_step でチェックを入れます。${WORK_RULES}${L.implementing}なら、全部終えたら edit_task の state で${nextRef("implementing")}にします。${L.impl_review_fixing}なら、ステップの順に ☑ の付いた指摘を直します。${ASK_RULES}1 件直すたびに edit_task の update_finding（finding_status: fixed、note に修正内容）で修正済みにし、全部終えたら${nextRef("impl_review_fixing")}にしてください。`,
+  review: `ノートフォルダの「{フォルダ}」にあるタスク {番号}「{名前}」の実装後レビューをしてください。仕様はフォルダの .md、やったことはタスクのステップと変更・コミットです。コードも仕様の .md も直さずに見て、見つけたことをまとめるだけにします。途中まで済んでいれば、観点のチェックと登録した指摘で済んだところを確かめ、続きから進めます。始めに、このタスクで見る観点を書き（edit_task の write_viewpoints。part でコードと仕様に分け、チェックのない観点だけが書き直ります）、1 つ見たら check_step の viewpoint_id でチェックを入れます。見つけた問題は edit_task の add_finding でレビュー指摘として登録し、part でコードか仕様かを分けます。${IMPL_REVIEW_FOCUS}${CHIP_RULES}修正済みや見送りの指摘に同じ問題が残っていれば、edit_task の update_finding で未対応に戻します（見送りの指摘は「人の判断が要る」にし、前に直さないと決めたことに触れた問いと選択肢を添えます）。必要に応じて「実装後レビュー.md」（2 回目からは「実装後レビュー 2.md」…と回の番号）にもまとめ、要点はチャットにも答えます。終えたら、指摘が 0 件でも edit_task の state で${nextRef("impl_reviewing")}にしてください。`,
+  review_fix: `ノートフォルダの「{フォルダ}」にあるタスク {番号}「{名前}」の、☑ の付いたレビュー指摘（仕様・コードの両方の側）を直してください。仕様はフォルダの .md です。タスクはいま${L.impl_review_fix_step_writing}なので、まず ☑ の付いた指摘をもとに、いまのリスト（「直し N」）に直すステップを書きます（${GOAL_RULES}）。途中まで済んでいれば、ステップのチェックと修正済みにした指摘で済んだところを確かめ、続きから進めます。ステップを書けたら edit_task の state で${nextRef("impl_review_fix_step_writing")}にして、ステップの順に直し、1 つ終えるたびに check_step でチェックを入れます。${ASK_RULES}1 件直すたびに edit_task の update_finding（finding_status: fixed、note に修正内容）で修正済みにします。${WORK_RULES}☑ の付いた指摘を全部直したら、edit_task の state で${nextRef("impl_review_fixing")}にしてください。`,
 };
 
 /** 保存した文（種類ごと。変えていない種類はない）に既定を重ねたもの（並びは TASK_PROMPT_KINDS） */

@@ -1,6 +1,6 @@
 // タスクの流れの決まり（人がメニュー・ドラッグで入れる状態・AI が作業を終えたときの移り先・作業が全部済んだか・確かめがいまも押せるか）。
 // コア・画面・AI のツールで同じものを使う（一覧の並び・大グループ・誰の番は @shared/chat/chatTask）
-import { isAiTurnState, TASK_STATE_LABELS, type TaskState } from "@shared/chat/chatTask";
+import { isAiTurnState, TASK_STATE_LABELS, TASK_STATES, type TaskState } from "@shared/chat/chatTask";
 import { reviewCheckingStateOf, reviewFallbackBackOf, reviewingSideOf } from "./reviews";
 import { workListOf } from "./steps";
 import type { CandidateState, ProposalPayload, TaskMoveVia, TaskSummary } from "./types";
@@ -71,9 +71,8 @@ export function reviewExitActionsOf(task: Pick<TaskSummary, "state" | "review_st
 }
 
 /**
- * 次へ（AI が作業を終えたときの既定の移り先）。AI の番（青）の状態だけにある: 仕様レビュー中 → 仕様レビュー確認・仕様レビュー修正中 → 仕様レビュー修正済み・
- * 実装ステップ作成 → 実装中・実装中 → 実装後レビュー待ち・実装後レビュー中 → 実装後レビュー確認・実装後レビュー修正ステップ作成 → 実装後レビュー修正中・
- * 実装後レビュー修正中 → 実装後レビュー修正済み
+ * 次へ（AI が作業を終えたときの既定の移り先）。AI の番（青）の状態だけにある。AI への案内・ツールの説明・頼み方の既定の文の「A → B」と
+ * 移す先は、この表から作る（写すと、流れを変えたときに古い移す先が残るため）
  */
 const NEXT_STATES: Record<TaskState, TaskState | null> = {
   spec_writing: null,
@@ -96,6 +95,16 @@ const NEXT_STATES: Record<TaskState, TaskState | null> = {
 
 /** AI が作業を終えたときの既定の移り先（人の番・完了・取消は null） */
 export const nextStateOf = (state: TaskState): TaskState | null => NEXT_STATES[state];
+
+/** 状態の名前と id（AI への文で、edit_task の state に渡す値が分かるように添える。「実装後レビュー待ち（impl_review_waiting）」） */
+export const taskStateRef = (state: TaskState): string => `${TASK_STATE_LABELS[state]}（${state}）`;
+
+/** 次へ移す組の並び（「実装中 → 実装後レビュー待ち」。AI の番の状態を流れの順に。AI への使い方の文で使う） */
+export const nextMoveLines = (): string[] =>
+  TASK_STATES.flatMap((state) => {
+    const next = NEXT_STATES[state];
+    return next === null ? [] : [`${TASK_STATE_LABELS[state]} → ${TASK_STATE_LABELS[next]}`];
+  });
 
 /**
  * ステップ作成から、書き終えて同じ種類のリストの作業中へ進んだ移しか（実装ステップ作成 → 実装中・実装後レビュー修正ステップ作成 → 実装後レビュー修正中）。

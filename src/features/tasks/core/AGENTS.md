@@ -24,4 +24,4 @@ AI がタスクとタスク候補を扱うツール（kickoff_chat の 8 つ）�
 
 ## 落とし穴
 - ツールを変えたら `app/core/net/mcpTools.test.ts` を `--update` で直す。
-- テスト: `tools*`・`routes.*`・`aiText`・`aiGitHubText`・`githubStates`・`turnParts`・`turnNotes`・`paletteItems`・`stepListModel`・`backupSteps`・`reviewRoundModel`・`reviewSnapshot`・`findingModel`・`lockModel`・`workerModel`・`stoppedWorkModel`・`cleanupModel`。
+- テスト: `tools*`・`routes.*`・`aiText`・`aiTextTables`・`aiGitHubText`・`githubStates`・`turnParts`・`turnNotes`・`paletteItems`・`stepListModel`・`backupSteps`・`reviewRoundModel`・`reviewSnapshot`・`findingModel`・`lockModel`・`workerModel`・`stoppedWorkModel`・`cleanupModel`。
