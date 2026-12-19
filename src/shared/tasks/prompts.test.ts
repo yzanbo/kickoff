@@ -67,6 +67,10 @@ test("表と照らす決まり（stateTextMismatches）: 名前と id が違う�
   assert.deepEqual(stateTextMismatches("update_finding（fixed）・part でコード（code）・code = コード"), []);
 });
 
+test("実装後レビュー修正中で終える頼み方（続ける・実装後レビュー指摘を直す）は、ステップと ☑ の付いた指摘の両方が済んだら次へ移すと書く（作業が全部済んだかの決まりと同じ）", () => {
+  for (const kind of ["continue", "review_fix"] as const) assert.ok(DEFAULT_TASK_PROMPTS[kind].includes(`ステップと ☑ の付いた指摘が全部済んだら`), kind);
+});
+
 test("実装後レビューの頼み方だけに、コードの部分と仕様の部分で見ることと、直す先の書き方を入れる", () => {
   assert.ok(DEFAULT_TASK_PROMPTS.review.includes(IMPL_REVIEW_FOCUS));
   for (const kind of TASK_PROMPT_KINDS.filter((k) => k !== "review")) assert.ok(!DEFAULT_TASK_PROMPTS[kind].includes(IMPL_REVIEW_FOCUS), kind);
