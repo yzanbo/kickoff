@@ -173,7 +173,9 @@
   cursor: pointer;
 }
 
-.link-button:hover {
+/* 一覧・メニューを開くボタン（aria-haspopup）は、開いている間（aria-expanded）も乗せたときと同じ色にする（開閉の切り替えのボタンは変えない） */
+
+.link-button:is(:hover, [aria-haspopup][aria-expanded="true"]) {
   color: var(--text);
 }
 

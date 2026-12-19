@@ -235,6 +235,15 @@ export class FakeProvider extends FakeProviderBase {
   asked: { prompt: string; model: string | undefined; modelId?: string | null; effort?: EffortLevel | null }[] = [];
   askReply: string | ((prompt: string) => string) | null = null;
   askDefault?: () => Promise<ProviderAskDefault>;
+  /** いま答えを待たせている 1 回だけ聞く頼みの数（同時に動く数の確かめに使う） */
+  askWaiting = 0;
+  private askGate: Promise<void> | null = null;
+  /** 次からの 1 回だけ聞く頼み（名前・ノートの要約を除く）を、返した関数を呼ぶまで答えさせない */
+  holdAsk(): () => void {
+    let release = () => {};
+    this.askGate = new Promise((resolve) => (release = () => ((this.askGate = null), resolve())));
+    return release;
+  }
   async ask(prompt: string, options?: AskOptions) {
     if (prompt.startsWith(titlePrompt(""))) throw new Error("偽のプロバイダーは名前を付けません");
     if (prompt.startsWith(summarizePrompt(""))) {
@@ -248,6 +257,11 @@ export class FakeProvider extends FakeProviderBase {
       ...(options?.modelId !== undefined ? { modelId: options.modelId } : {}),
       ...(options?.effort !== undefined ? { effort: options.effort } : {}),
     });
+    if (this.askGate) {
+      this.askWaiting++;
+      await this.askGate;
+      this.askWaiting--;
+    }
     if (typeof this.askReply === "function") return this.askReply(prompt);
     return this.askReply ?? `答え: ${prompt.split("\n").at(-1)}`;
   }

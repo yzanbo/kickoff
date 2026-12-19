@@ -18,6 +18,11 @@ interface PopoverProps extends Omit<HTMLAttributes<HTMLDivElement>, "title"> {
   align?: FloatingAlign;
   /** 基準の要素との間（px） */
   gap?: number;
+  /**
+   * 基準の要素でなく画面の点（clientX・clientY）に置く（右クリックした位置など）。基準の要素は、外側のクリックにしない・消えたら閉じる、に使う。
+   * 省けば基準の要素の side・align に置く
+   */
+  at?: { x: number; y: number } | null;
   /** 見出しの題名（PopoverHeader。閉じるボタン付き）。省けば見出しを出さない */
   title?: ReactNode;
   /** 見出しの取り直しのボタン */
@@ -47,6 +52,7 @@ export function Popover({
   side = "below",
   align = "start",
   gap = 6,
+  at = null,
   title,
   refresh,
   label,
@@ -72,7 +78,7 @@ export function Popover({
         close();
         return null;
       }
-      return anchorPlacement(el, { side, align, gap });
+      return at ?? anchorPlacement(el, { side, align, gap });
     },
     { track: true },
   );

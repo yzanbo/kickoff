@@ -1,7 +1,8 @@
 import type { ChatEvent } from "@shared/chat/chatEvent";
 import type { Chat } from "@shared/chat/types";
 import { EFFORT_LABELS, PERMISSION_LABELS, PROVIDER_LABELS, type EffortLevel, type PermissionMode } from "@shared/settings/types";
-import { modelDisplayName, ProviderIcon, useModels } from "@/features/ai/ui";
+import { ProviderIcon, useModels } from "@/features/ai/ui";
+import { modelDisplayName } from "@shared/ai/models";
 import { cx } from "@/foundation/ui/lib/cx";
 import { workingExecutionOf, type WorkingExecutionOptions } from "./executionSettings";
 

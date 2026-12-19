@@ -37,6 +37,15 @@
     flex: none;
   }
 
+  /*
+   * 押せるバッジ（ボタンのすぐ中に置いたもの。見出しの状態の数の組など）: 乗せた・開いている（aria-expanded）間は、同じ色で地を少し濃くして押せると分かるようにする
+   * （決まった色の乗せたときを機能の側で作らないよう、ここだけに置く）
+   */
+
+  .tone-chip:is(button:is(:hover, [aria-expanded="true"]) > *) {
+    --tag-bg: color-mix(in srgb, var(--head-color) 24%, transparent);
+  }
+
   .tone-chip-label {
     overflow: hidden;
     text-overflow: ellipsis;

@@ -2,7 +2,7 @@
 import { providerCan } from "@shared/ai/providers";
 import type { ModelOption, ProviderStatus } from "@shared/ai/types";
 import { EFFORT_LABELS, OTHER_PROVIDER_IDS, PERMISSION_LABELS, type ChatOptions, type ProviderId } from "@shared/settings/types";
-import { modelDisplayName } from "@/features/ai/ui/options/models";
+import { modelDisplayName } from "@shared/ai/models";
 import { EFFORT_UNSET_LABEL, providerDefaultModelLabel } from "@/features/ai/ui/options/AiOptions";
 import { statusOf } from "@/features/ai/ui/provider/providerChoice";
 

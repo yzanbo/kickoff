@@ -15,7 +15,7 @@ export const chatStateOf = (chat: Chat, approvals: ApprovalIndex): AgentState =>
 /** 数を出す状態（カンバンの列のうち既読を除いたもの。並びは全体の順 STATE_ORDER: 作業中 → 回答待ち → 未読 → 失敗） */
 export const COUNTED_COLUMNS = inStateOrder(["running", "needs_input", "unread", "failed"]);
 
-/** 数を出す状態（作業中・回答待ち・未読・失敗。サイドバーの見出しの数で絞る状態・⌘⇧A のまとまりも同じ） */
+/** 数を出す状態（作業中・回答待ち・未読・失敗。サイドバーの見出しの数で絞る状態・状態ごとの一覧で並べる状態も同じ） */
 export type CountedColumn = (typeof COUNTED_COLUMNS)[number];
 
 /** 状態ごとのチャット数（作業中・回答待ち・未読・失敗） */

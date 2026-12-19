@@ -5,6 +5,7 @@
 import type { ModelOption, ProviderAskDefault, ProviderStatus } from "@shared/ai/types";
 import type { GitHubStatus } from "@shared/foundation/server";
 import type { ProviderId } from "@shared/settings/types";
+import { askApi } from "@/features/ai/ui/api/ask";
 import { providersApi } from "@/features/ai/ui/api/providers";
 import { createStore } from "@/foundation/ui/store/createStore";
 import { createKeyedStore } from "@/foundation/ui/store/keyedStore";
@@ -12,8 +13,8 @@ import { useKeyedStore, useStore } from "@/foundation/ui/store/useStore";
 
 export const providersStore = createStore<ProviderStatus[]>({ load: () => providersApi.providers(), maxAge: 0 });
 export const githubStore = createStore<GitHubStatus>({ load: () => providersApi.github(), maxAge: 0 });
-const modelsStore = createKeyedStore<ProviderId, ModelOption[]>({ load: (provider) => providersApi.models(provider) });
-const askDefaultStore = createKeyedStore<ProviderId, ProviderAskDefault>({ load: (provider) => providersApi.askDefault(provider), maxAge: 0 });
+const modelsStore = createKeyedStore<ProviderId, ModelOption[]>({ load: (providerId) => askApi("GET /api/providers/:providerId/models", { params: { providerId } }) });
+const askDefaultStore = createKeyedStore<ProviderId, ProviderAskDefault>({ load: (providerId) => askApi("GET /api/providers/:providerId/ask-default", { params: { providerId } }), maxAge: 0 });
 
 export const NO_MODELS: ModelOption[] = Object.freeze([]) as unknown as ModelOption[];
 

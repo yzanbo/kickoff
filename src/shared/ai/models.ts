@@ -1,5 +1,5 @@
-import type { ModelOption } from "@shared/ai/types";
-import { providerCan } from "@shared/ai/providers";
+import type { ModelOption } from "./types";
+import { providerCan } from "./providers";
 import { EFFORT_LEVELS, PERMISSION_MODES, type EffortLevel, type PermissionMode, type ProviderId } from "@shared/settings/types";
 
 /** 各 AI の系統（性能の高い順。Gemini の一覧に混ざる Claude は後ろに置く） */

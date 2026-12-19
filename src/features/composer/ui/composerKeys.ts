@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { matchKeyOf } from "@/foundation/ui/commands";
 import { consumeKey } from "@/foundation/ui/lib/keys";
-import { type ChatOptionsState, permissionChoices } from "@/features/ai/ui";
+import { type ChatOptionsState } from "@/features/ai/ui";
+import { permissionChoices } from "@shared/ai/models";
 import type { SettingValue } from "@/foundation/ui/storage";
 import type { storage } from "./storage";
 import { composerKeys } from "./keys";
 import type { SubmitHow } from "./messageFieldModel";
+import { isShownField } from "./fieldEdit";
 
 /** 作業中に送るときの扱い（コアの送るルートの when と同じ名前。now = 伝える（止めずに、いまのやり取りに足す）/ later = ためておく（終わったら送る）） */
 export type SendWhen = SettingValue<typeof storage.settings.queueMode>;
@@ -71,12 +73,10 @@ export function useComposerKeys({ busy, onStop, options }: { busy?: boolean; onS
  * 移せたら true
  */
 export function focusChatComposer(): boolean {
-  // 見えていて押せる欄（閉じたノートのチャットの欄は、描いたまま inert で置いているので選ばない）
-  const visible = (el: HTMLTextAreaElement) => el.offsetParent !== null && !el.closest("[inert]");
   const inPage = document.activeElement?.closest(".panel-tab-page")?.querySelector<HTMLTextAreaElement>(".composer-field");
   const focusedPane = document.querySelector<HTMLTextAreaElement>(".panel-tab-page.pane-focused:not([hidden]) .composer-field");
   const target = [inPage, focusedPane, ...document.querySelectorAll<HTMLTextAreaElement>(".composer-field")].find(
-    (el): el is HTMLTextAreaElement => Boolean(el) && visible(el!),
+    (el): el is HTMLTextAreaElement => Boolean(el) && isShownField(el!),
   );
   if (!target) return false;
   target.focus();

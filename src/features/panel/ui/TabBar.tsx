@@ -5,7 +5,7 @@ import { cx } from "@/foundation/ui/lib/cx";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { dragAttrs } from "@/foundation/ui/kit/drag/dragAttrs";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
-import { isHomePane, leavesOf, topRightPane, type PaneLeaf } from "@/features/panel/ui/layout/paneTree";
+import { isHomePane, leavesOf, type PaneLeaf } from "@/features/panel/ui/layout/paneTree";
 import type { TabDrag } from "@/features/panel/ui/tabs/useTabDrag";
 import { confirmTabsClose } from "@/features/panel/ui/state/closeTabs";
 import { splitShownTab } from "@/features/panel/ui/state/actions";
@@ -14,7 +14,7 @@ import { PaneTab } from "@/features/panel/ui/tabs/PaneTab";
 import { tabKeyAttrs } from "@/features/panel/ui/tabs/shownTabOrder";
 import type { PanelViewMenu } from "@/features/panel/ui/tabs/PanelViewMenu";
 import type { TabRename } from "@/features/panel/ui/tabs/useTabRename";
-import { PanelCloseButton, PanelTools, type PanelFrame } from "./PanelTools";
+import { PanelTools, type PanelFrame } from "./PanelTools";
 import { PlainStrip } from "./PlainStrip";
 import { storage } from "./storage";
 import type { StripOrder, TabLook } from "./surface";
@@ -25,8 +25,7 @@ const PLAIN_LOOK: TabLook = { show: () => true, groupOf: () => undefined };
 
 /**
  * パネルの 1 つのペインのタブの列の骨。左にタブの列の道具（左上のペインだけ）、タブ（並べ方は欄の Strip。なければペインの並びのまま）、
- * タブのすぐ右に欄の新しいタブのボタン（欄の Adds）、右端に右・下に分ける（欄の決まりで出さない欄もある）・ペインを閉じる（分けているときだけ）と、
- * その後ろに右上のペインだけ閉じるボタン（欄の決まりの closeButton が right の欄）。
+ * タブのすぐ右に欄の新しいタブのボタン（欄の Adds）、右端に右・下に分ける（欄の決まりで出さない欄もある）・ペインを閉じる（分けているときだけ）。
  * タブが多いときはタブの並びの中だけを横にスクロールし、新しいタブのボタンはいつもタブのすぐ右に見せる。
  * 押すとこのペインにピントを移す（新しく開くタブはここに入る）。タブの列の何もないところの右クリックで「表示」のメニュー
  */
@@ -135,7 +134,6 @@ export function TabBar({
           </>
         )}
         {split && <IconButton icon={X} label="ペインを閉じる" title="ペインを閉じる（チャットは一覧のペインに戻し、ほかのタブは閉じる）" iconSize={15} onClick={closePane} />}
-        {rules.closeButton?.at === "right" && pane.id === topRightPane(panel.layout.root).id && <PanelCloseButton panel={panel} frame={frame} />}
       </span>
     </div>
   );

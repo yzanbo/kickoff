@@ -135,16 +135,6 @@
     gap: 8px;
   }
 
-  .task-branch-panel-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 6px;
-  }
-
-  .task-branch-panel-default-note {
-    margin: 2px 0;
-  }
-
   .task-branch-panel-actions {
     display: flex;
     justify-content: flex-end;

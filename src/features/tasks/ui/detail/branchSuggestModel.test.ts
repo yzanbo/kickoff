@@ -1,14 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { makeProviderStatus } from "@shared/ai/testing";
 import type { ModelOption } from "@shared/ai/types";
 import {
   applySuggestedBranch,
-  askableProvidersOf,
   askDefaultLabelOf,
   initialBranchParts,
-  keptCustomPick,
-  sanitizeCustomEffort,
   shouldApplyBranchSuggestion,
 } from "./branchSuggestModel";
 
@@ -20,18 +16,6 @@ const model = (value: string, patch: Partial<ModelOption> = {}): ModelOption => 
   supports_auto_mode: false,
   supports_fast_mode: null,
   ...patch,
-});
-
-test("askableProvidersOf: capabilities に ask を含む AI のみを返す", () => {
-  const statuses = [
-    makeProviderStatus("claude", { capabilities: ["ask", "models"] }),
-    makeProviderStatus("codex", { capabilities: ["ask", "models"] }),
-    makeProviderStatus("gemini", { capabilities: ["ask", "models"] }),
-    makeProviderStatus("copilot", { capabilities: ["ask", "models"] }),
-    makeProviderStatus("cursor", { capabilities: [] }),
-  ];
-  assert.deepEqual(askableProvidersOf(statuses), ["claude", "codex", "gemini", "copilot"]);
-  assert.deepEqual(askableProvidersOf(undefined), []);
 });
 
 test("askDefaultLabelOf: 5 AI の読み込み中・失敗・1 プッシュ実効設定・非対応 effort の表示文を作る", () => {
@@ -78,16 +62,6 @@ test("initialBranchParts & applySuggestedBranch: 接頭辞 8 候補・なしと�
   );
 });
 
-test("sanitizeCustomEffort: モデル変更時に非対応の推論の深さだけ null に戻す", () => {
-  const models = [
-    model("m-low", { efforts: ["low", "medium"] }),
-    model("m-high", { efforts: ["medium", "high"] }),
-  ];
-  assert.equal(sanitizeCustomEffort("high", "m-low", models), null);
-  assert.equal(sanitizeCustomEffort("high", "m-high", models), "high");
-  assert.equal(sanitizeCustomEffort("high", null, models), "high");
-});
-
 test("shouldApplyBranchSuggestion: 待機中に別リクエスト・手入力・固定設定変更が起きた古い応答を破棄する", () => {
   const snap = { reqId: 1, mut: 2, prefix: "task/" as const, suffix: "0116-a", settingsKey: "task/|1" };
   assert.equal(shouldApplyBranchSuggestion(snap, { ...snap }), true);
@@ -96,13 +70,4 @@ test("shouldApplyBranchSuggestion: 待機中に別リクエスト・手入力・
   assert.equal(shouldApplyBranchSuggestion(snap, { ...snap, prefix: "fix/" }), false);
   assert.equal(shouldApplyBranchSuggestion(snap, { ...snap, suffix: "0116-edited" }), false);
   assert.equal(shouldApplyBranchSuggestion(snap, { ...snap, settingsKey: "task/|0" }), false);
-});
-
-test("keptCustomPick: ［∨］で選んだモデル・推論の深さは、選んだときの AI の間だけ残し、AI が替わったら消えたものとして扱う", () => {
-  const pick = { provider: "claude" as const, model: "opus", effort: "high" as const };
-  assert.equal(keptCustomPick(pick, "claude"), pick);
-  // 頼むチャットの AI に合わせて［∨］の AI が Codex に替わった: Claude のモデルを Codex へ送らない
-  assert.equal(keptCustomPick(pick, "codex"), null);
-  assert.equal(keptCustomPick(pick, null), null);
-  assert.equal(keptCustomPick(null, "claude"), null);
 });

@@ -3,6 +3,8 @@ import { bundledClaudeVersion, claudeEffort, resolveClaudeExecutable, type Query
 import { realClaudeSdk, type ClaudeProviderOptions, type ClaudeSdk } from "./sdk";
 import { claudeSessionStore, findSessionFile, removeSession, writeRecentSegments } from "./sessionFiles";
 import { errorMessage } from "@shared/foundation/errors";
+import { realTimers, withTimeout, type Timers } from "@shared/foundation/time";
+import { ASK_TIMEOUT_MS } from "@/features/ai/core/providers/shared/turnLifecycle";
 import { TERMINAL_ONLY_COMMANDS } from "./labels";
 import type { ProviderCliStatus, SlashCommandOption, EffortDefault, ModelOption, ProviderAskDefault } from "@shared/ai/types";
 import { isEffortLevel } from "@shared/ai/effort";
@@ -33,10 +35,12 @@ export class ClaudeProvider implements AgentProvider {
   }
   private readonly sdk: ClaudeSdk;
   private readonly executable: string | undefined;
+  private readonly timers: Pick<Timers, "timer">;
 
   constructor(opts: ClaudeProviderOptions = {}) {
     this.sdk = opts.sdk ?? realClaudeSdk;
     this.executable = opts.executable ?? resolveClaudeExecutable();
+    this.timers = opts.timers ?? realTimers;
   }
 
   async status(): Promise<ProviderCliStatus> {
@@ -160,11 +164,13 @@ export class ClaudeProvider implements AgentProvider {
   /**
    * ツールを使わずに 1 回だけ聞く（名前を付ける・要約する・ノートの整理・ブランチ名の案。チャットの記録には残さない。既定は軽い区分 = haiku・low）。
    * 空の一時フォルダで動かす（Kickoff を起動したフォルダで動かすと、そこの CLAUDE.md・AGENTS.md・自動のメモリーを読み込み、答えに混ざる）。
-   * 会話記録は残さない（persistSession: false。続けることはなく、残すとチャットを作るたびに ~/.claude/projects に使わない記録が 1 つずつ増えていた）
+   * 会話記録は残さない（persistSession: false。続けることはなく、残すとチャットを作るたびに ~/.claude/projects に使わない記録が 1 つずつ増えていた）。
+   * ほかの AI の ask と同じ ASK_TIMEOUT_MS で打ち切り、Claude Code のプロセスも止める（答えないまま待つと、待つ画面が固まり、プロセスも残るため）
    */
   private async askOnce(prompt: string, options?: AskOptions): Promise<string> {
     const model = options?.modelId !== undefined ? (options.modelId || undefined) : ASK_MODELS[options?.model ?? "light"];
     const effort = options?.effort !== undefined ? claudeEffort(options.effort) : "low";
+    const abortController = new AbortController();
     const q = this.sdk.query({
       prompt,
       options: {
@@ -177,14 +183,22 @@ export class ClaudeProvider implements AgentProvider {
         settingSources: [],
         env: agentEnv(),
         pathToClaudeCodeExecutable: this.executable,
+        abortController,
       },
     });
-    try {
+    const read = async () => {
       let result = "";
       for await (const msg of q) {
         if (msg.type === "result" && msg.subtype === "success") result = msg.result;
       }
       return result;
+    };
+    try {
+      return await withTimeout(read(), ASK_TIMEOUT_MS, "Claude Code が時間内に答えませんでした", this.timers);
+    } catch (e) {
+      // 時間切れでは読む側がまだ待っているので、SDK にも止める合図を送ってプロセスを終わらせる
+      abortController.abort();
+      throw e;
     } finally {
       // 途中で失敗しても Claude Code のプロセスを残さない（withIdleSession と同じ）
       q.close();

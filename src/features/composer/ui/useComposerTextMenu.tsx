@@ -2,13 +2,13 @@ import { Check } from "lucide-react";
 import type { MouseEvent, ReactNode, RefObject } from "react";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { storage } from "./storage";
-import { spliceText } from "./spliceText";
+import { replaceInField } from "./fieldEdit";
 import { ClipboardItems } from "@/foundation/ui/kit/ClipboardItems";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 
 /** 右クリックしたときの選択範囲と、その文 */
-interface Picked {
+export interface Picked {
   start: number;
   end: number;
   text: string;
@@ -27,10 +27,13 @@ export function useComposerTextMenu({
   textareaRef,
   setText,
   items,
+  rangeItems,
 }: {
   textareaRef: RefObject<HTMLTextAreaElement | null>;
   setText: (text: string) => void;
   items?: ReactNode;
+  /** 右クリックしたときの範囲に効く項目（クリップボードの組のすぐ下。要約など。point は右クリックした画面の点で、項目から開くパネルをそこに置く） */
+  rangeItems?: (picked: Picked, point: { x: number; y: number } | null) => ReactNode;
 }): {
   onContextMenu: (e: MouseEvent<HTMLTextAreaElement>) => void;
   /** 下の道具の行の右クリック（ボタン・選択欄の上は、そのものに任せる） */
@@ -41,10 +44,7 @@ export function useComposerTextMenu({
   const [compact, setCompact] = useSetting(storage.settings.compact);
   const replace = (picked: Picked, value: string) => {
     const el = textareaRef.current;
-    if (!el) return;
-    el.focus();
-    el.setSelectionRange(picked.start, picked.end);
-    if (!document.execCommand(value ? "insertText" : "delete", false, value)) setText(spliceText(el.value, picked, value).text);
+    if (el) replaceInField(el, picked, value, setText);
   };
   const picked = menu.menu?.value;
   const open = (e: MouseEvent) => {
@@ -62,6 +62,7 @@ export function useComposerTextMenu({
       <PopupMenu at={menu.menu.at} label="入力欄" onClose={menu.close}>
         <ClipboardItems text={picked.text} path={null} onCut={() => replace(picked, "")} onPaste={(text) => replace(picked, text)} />
         <div className="menu-separator" role="separator" />
+        {rangeItems?.(picked, "x" in menu.menu.at ? menu.menu.at : null)}
         {items}
         <MenuItem
           role="menuitemcheckbox"

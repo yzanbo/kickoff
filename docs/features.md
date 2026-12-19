@@ -5,7 +5,7 @@
 
 ## 前提
 - Kickoff は Mac（Apple Silicon）の Electron アプリ。利用者はアプリの開発者で、作るアプリの種類・技術・デプロイ先は限らない。
-- チャットが中心: プロジェクトに作業場所・グループ・状態で分けたチャットを並べ AI と並行して進める。作業中・回答待ちがすぐ分かり、チャット・作業場所・差分・PR が 1 か所でつながる。
+- チャットが中心: 作業場所・グループ・状態で分けたチャットを並べ AI と並行して進める。作業中・回答待ちがすぐ分かり、チャット・作業場所・差分・PR が 1 か所でつながる。
 - 関門（確定のボタンで次へ進む）は設けない。AI の役割と権限はどのチャットも同じで、承認の仕方は権限モードで選ぶ。
 - 要件などの文書・デプロイの手順はリポジトリ（`docs/` など）に置き、Kickoff の DB に持たない。
 - AI はチャットごとに選ぶ（Claude Code・Codex・Gemini・GitHub Copilot・Cursor）。既定は各 CLI のログイン（サブスク）で、API キーも選べる。
@@ -24,7 +24,8 @@
 | PRJ-004 | 見出しの歯車の右でボードとチャットを切り替える | projects | M |
 | PRJ-006 | 見出しの行をいつも出す | projects | M |
 | PRJ-007 | 見出しの名前でプロジェクトを切り替える | projects | M |
-| PRJ-008 | 状態ごとの数からチャットの一覧を開く | projects | M |
+| PRJ-008 | 見出しの組（このプロジェクト・すべて。全プロジェクトの画面はすべて）のチップ・名前から、その範囲と状態のタブで一覧を開く（範囲とまとめ方は一覧で替える） | chatList | T:scopeChatsModel,M |
+| PRJ-036 | 見出しの組は幅で 4 通りに縮む（名前＋チップ → 印＋数 → 組の印 → 合計 1 つ）。すべての組は右端 | chatList | M |
 | PRJ-009 | プロジェクトを固定・アーカイブする | projects | T:projectOrder |
 | PRJ-010 | プロジェクトの右クリックメニュー | projects | M |
 | PRJ-011 | タグを付け外し・名前変更・削除する | projects | M |
@@ -162,22 +163,23 @@
 | LST-089 | ⌘K の行の右にキー・下に使えるキー・⌘↵ で別ウィンドウ・選んだ行のボタンと右クリック（キーを付ける・最近開いたものから消す）。枠はウィンドウに合わせ、⇧⌘A・全文検索・DB のテーブル・列を探すも同じ大きさ | palette | T:rowModel,M |
 | LST-090 | ⌘K の画面の行（ツールバーのプロジェクトの画面を同じ並びで。何も打たないときは「このプロジェクトの画面」・読みと英語でも当てる・↵ は閉じずに開いてピントを移す。右のキーは押してその行の画面が開く・閉じるものだけ）と ⌘1〜⌘9 でツールバーの n 番目（ブラウザの中でも）。最近開いたものに画面・ボード・「全〇〇」も載せる | projects | T:toolBarViewsModel,idleModel,M |
 | LST-091 | ⌘K の操作の行（どこで開いても同じ操作と、いま見ているチャット・欄に効く操作。後者は相手の名前を添え、相手がなければ出さない: 子チャットを作成・名前を変更・アーカイブ・右の欄の開閉・閉じたタブを開き直す。読みと英語でも当てる） | palette | T:commands,chatCommands,registry,M |
-| LST-092 | ⌘K の設定の行（アプリの設定とツールバーのプロジェクトの設定の節と、その中の項目（節が自分で描く欄も全部）。読みと英語でも当て、項目の右に入っている節の名前。↵ でその節を開き、項目はスクロールして光らせる。見せた節・項目は最近開いたものに載せる） | projects | T:settingsRowsModel,registry,points,M |
+| LST-092 | ⌘K の設定の行（アプリの設定とツールバーのプロジェクトの設定の節と、その中の項目（節が自分で描く欄も全部）。読みと英語でも当て、項目の右に節の名前。↵ でその節を開き、項目はスクロールして光らせる。見せた節・項目は最近開いたものに載せる） | projects | T:settingsRowsModel,registry,points,M |
 | LST-093 | ⌘K のタスクの行（全プロジェクトのタスクを、番号・名前と状態のバッジで。番号だけ・「0063_名前」でも当て、ツールバーのプロジェクトのものを先に、番号がぴったりなら先頭。↵ はツールパネル、⌘↵ は画面だけの別ウィンドウで開いて本体を変えない。開いたタスクは最近開いたものに載せる） | tasks | T:taskPaletteModel,arrangeModel,routes.index,M |
 | LST-094 | ⌘K の定型文の行（見ているチャットのプロジェクトの定型文を、⌘K を開いたときのキャレットの位置に入れる。チャットを見ていなければ出さない）と、チャットをブランチ名・グループ名でも当てる | snippets | T:chatPaletteModel,arrangeModel,M |
-| LST-095 | ⌘K の画面の中のもの（2 文字から、名前の行の下に種類ごとの見出しと探している作業場所のチップ・3 件・「もっと見る」で 20 件・「すべて表示」で全部（スクロールで続き）。↵ はその作業場所に切り替えて画面のその 1 件を開き、⌘↵ はその画面だけの別ウィンドウで同じに。⌘K から開いたものは開いた作業場所と最近開いたものに載せる。ファイルはツールパネルの作業場所の一覧から） | files | T:sectionModel,filePaletteModel,toolViewSearchModel,M |
+| LST-095 | ⌘K の画面の中のもの（2 文字から、名前の行の下に種類ごとの見出しと探している作業場所のチップ・3 件・「もっと見る」で 20 件・「すべて表示」で全部（スクロールで続き）。↵ はその作業場所に切り替えてその 1 件を開き、⌘↵ は画面だけの別ウィンドウで同じに。⌘K から開いたものは開いた作業場所と最近開いたものに載せる。ファイルはツールパネルの作業場所の一覧から） | files | T:sectionModel,filePaletteModel,toolViewSearchModel,M |
 | LST-096 | ⌘K のコミットとブランチ（コミットは履歴と同じ範囲をメッセージとハッシュで、⌘K と同じ照合で当てる。ブランチはツールパネルの作業場所のもの。↵ は「履歴」でそのコミット・ブランチの行を選ぶ（checkout しない）） | git | T:routes.gitCommitSearch,gitPaletteModel,refGroups,M |
-| LST-097 | ⌘K の DB のテーブルと接続（この Mac のアプリの中だけ。テーブル・ビューはいまつないでいる接続の、ツールパネルの DB の木で開いている場所（なければ既定の DB・スキーマ）から読み、⌘K からはつなぎに行かない。接続はつないでいないものも出す。↵ は「DB」でその接続を選び・そのテーブルのタブを開く。DB で見ている表のタブとその接続は最近開いたものから除く） | database | T:dbPaletteModel,M |
+| LST-097 | ⌘K の DB のテーブルと接続（この Mac のアプリの中だけ。テーブル・ビューはつないでいる接続の、ツールパネルの DB の木で開いている場所（なければ既定の DB・スキーマ）から読み、⌘K からはつなぎに行かない。接続はつないでいないものも出す。↵ は「DB」でその接続を選び・そのテーブルのタブを開く。DB で見ている表のタブとその接続は最近開いたものから除く） | database | T:dbPaletteModel,M |
 | LST-098 | AI のツールが開いたファイル・差分・コミット・SQL の接続も、頼んだチャットの作業場所で「AI が開いた」の印を付けて最近開いたものに載せる（共通のチャットのものは載せない）。差分は「〇〇 の変更」の行で、↵ は「変更」でそのファイルを選ぶ | chat | T:filePaletteModel,gitPaletteModel,dbPaletteModel,M |
 | LST-099 | ⌘K のコンテナ（この Mac のアプリの中だけ。ツールバーのプロジェクトの「Docker」の compose のサービスを組の名前・イメージでも当て、ワークツリーの compose には作業場所のチップ。↵ は「Docker」でそのサービスの行までスクロールして光らせる（ログ・操作は開かない）） | docker | T:dockerPaletteModel,M |
 | LST-100 | ⌘K のゴミ箱の中身（初めは OFF。ツールバーのプロジェクトのゴミ箱の行。↵ は「ゴミ箱」でその行までスクロールして光らせる（戻すのは利用者）。もう戻した・消えたものは出さない） | projects | T:trashPaletteModel,M |
 | LST-101 | ⌘K のブラウザのタブ（ツールバーのプロジェクトのツールパネルとブラウザの別ウィンドウのタブを題名とアドレスで当て、右にある所。↵ はそのタブのある所で前に出し、⌘↵ は新しいウィンドウへ移す。AI の browser_open で開いたタブも最近開いたものに載せ、閉じたタブは出さない） | browser | T:browserPaletteModel,M |
-| LST-102 | ⌘K のターミナル（この Mac のアプリの中だけ。ツールバーのプロジェクトの下のパネルのタブとターミナルの別ウィンドウをタブの名前で当て、右にある所とフォルダかコマンド。↵ は下のパネルならその欄の画面へ移ってタブを出し、別ウィンドウなら前に出す。⌘↵ は下のパネルのタブを別ウィンドウへ移す） | terminal | T:terminalPaletteModel,M |
+| LST-102 | ⌘K のターミナル（この Mac のアプリの中だけ。ツールバーのプロジェクトの下のパネルのタブとターミナルの別ウィンドウをタブの名前で当て、右にある所とフォルダかコマンド。↵ は下のパネルならその画面へ移ってタブを出し、別ウィンドウなら前に出す。⌘↵ は下のパネルのタブを別ウィンドウへ移す） | terminal | T:terminalPaletteModel,M |
 | LST-103 | ⌘K の PR・Issue・CI の実行（初めは OFF。前に読んだものからすぐ出し、打つのが止まってから GitHub の検索の行を下に足して、選んでいる行は変えない。聞けなければ前に読んだものだけ。続きは検索の 1,000 件・新しい 1,000 件の実行まで。↵ は「GitHub」「CI」でその 1 件を開く） | github | T:routes.palette,githubPaletteModel,M |
 | LST-104 | 別ウィンドウの ⌘K・⇧⌘A・全文検索はその上に開き、中身のプロジェクトと作業場所で探す（↵ は本体かツールバーのアイコンと同じ所・⌘↵ は新しい別ウィンドウで本体を動かさない。操作の行はそのウィンドウでキーを押したときと同じで、効かないものは出さない） | palette | T:windowPlaceModel,commands,M |
 | LST-105 | AI の search_kickoff でツールパネルの画面・設定の欄と項目・ゴミ箱の中身・コンテナを ⌘K と同じ照合で探し、open_tool_view・open_settings で画面（その 1 件も）・設定を開く（聞かない。見せない DB の接続・ノートは出さず断る。開いたものは AI の印で最近開いたものに） | palette | T:aiSearch,tools,paletteItems,registry,M |
 | LST-069 | やり取りを全文検索する | palette | M |
-| LST-070 | ⇧⌘A・状態ごとの一覧を状態・プロジェクトごとに並べる | chatList | T:activeChatGroups |
+| LST-070 | ⇧⌘A・状態ごとの一覧をまとめない・プロジェクト別・タスク別に並べる（上の行の切り替えと設定の欄で同じ値） | chatList | T:activeChatsView,activeChatGroups |
+| LST-106 | 状態ごとの一覧の行にタスクのチップ（押すとタスクを開く）。未読だけのときは並ぶ未読をまとめて既読にする（子孫はたどらない） | chatList | T:activeChatsView,M |
 | LST-071 | 前に見た画面・チャットへ戻る・進む | 土台:ui | M |
 | LST-072 | ⌘F・⇧⌘F・⌘L で探す・ピントを移す | app | E:board-find |
 | LST-073 | ドラッグ中に欄の端でスクロールする | 土台:ui | M |
@@ -250,6 +252,7 @@
 | CHT-038 | 文の右クリック（コピー・追加・ノート・issue） | conversation | M |
 | CHT-039 | 全エージェントの動きを時系列で見る | conversation | M |
 | CHT-040 | 動きを絞る・あるエージェントを強調する | conversation | M |
+| CHT-063 | 入力欄の文を AI で要約する | composer | T:draftSummaryFlow,summaryStore,M |
 
 ### 書式・図・数式・画像とリンク
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -369,7 +372,7 @@
 | RUN-060 | GitHub Copilot で動かす（一部） | ai | T:copilot/provider |
 | RUN-061 | Gemini（Antigravity。agy のログインか API キー）・Cursor（一部）で動かす | ai | T:acp/provider,gemini/provider,gemini/rules |
 | RUN-069 | 指示に添える家系・タスクの文脈は、変わった・別のセッション・圧縮か消去のあとだけ添え直す（手での圧縮には添えない） | chat | T:standing,runnerProviderSwitch,tasks/turnParts |
-| RUN-070 | チャットの制限（コマンドの砂場・編集先）を途中や送る前に Mac から個別に切り替え、次の送信から反映して AI へ知らせる（外部端末は 403） | chat | T:routes.restrictions,routes.createRestrictions,restrictionTurns,chatRestrictionsModel,M |
+| RUN-070 | チャットの制限（コマンドの砂場・編集先）を途中や送る前に Mac から個別に切り替え、次の送信から反映し AI へ知らせる（外部端末は 403） | chat | T:routes.restrictions,routes.createRestrictions,restrictionTurns,chatRestrictionsModel,M |
 
 ## SUB サブエージェント・子チャット
 
@@ -578,8 +581,8 @@
 | TSK-056 | 指摘は側（手動登録は大グループ）・部分（実装側。＋の欄で選ぶ・最初はコード）・チップ（AI に任せてよい・人の判断が要る。押して付け替え）を持つ。人の判断が要るものは問いと選択肢（おすすめ・最後の「直さない」はすぐ見送り。理由に答えた所を添える）に画面かチャット（`answer_finding`）で答える。見出しに「まだ答えていない 人の判断が要る N 件」、仕様側に「仕様レビュー」のバッジ。AI の見送りは頼まれたときだけ | tasks | T:tasks/findings,findingModel,routes.findings,tools.findings,taskReviewsModel,migrations.v27,M |
 | TSK-057 | ☑ は未対応だけ: AI に任せてよい・＋で足した指摘は書くと付け、直し終えると外し、修正中の訂正で付け直す。再指摘は書いたときと同じ（見送りからは人の判断が要るで ☑ なし）、［未対応に戻す…］は付けて答えを消す。［すべてチェック］・`select_findings` は直す範囲だけ。修正の状態へ入るとき範囲の ☑ が 0 件なら付け（答えのない人の判断が要るは除く）、付けられなければ断る。進みは修正の記録。確認の知らせも範囲の未対応を数え、0 件なら「指摘なし」のバッジ | tasks | T:tasks/findings,routes.findings,tools.findings,routes.reviews,taskReviewsModel,taskNoticesModel,migrations.v27,M |
 | TSK-047 | 「GitHub」欄で PR・Issue を複数紐づけ・解除（URL 正規化・重複防止・連携先でいま聞けたものはアプリ内、他は保存 URL・控え復元） | tasks | T:tasks/githubLinks,routes.githubLinks,taskGitHubModel,migrations.v22,M |
-| TSK-050 | 「GitHub」欄の行に題名と、状態（GitHub と同じ名前・色）・PR のブランチ（元 → マージ先）を出す（欄が狭ければ状態・ブランチは次の行、リポジトリ名を省く）。欄を開く・戻る・紐づけを変えると GitHub に聞き、聞けなければ最後に確認した状態か「状態を取れません」と理由 | tasks | T:githubStates,routes.githubLinks,taskGitHubModel,itemState,itemLookup,M |
-| TSK-051 | AI が `edit_task` の `add_github`（URL か連携先の「#番号」）・`remove_github` で紐づけ・外し（作った PR・Issue は聞かずに、ほかは頼まれたときだけ）、`read_task`（理由つき）と送るたびの文脈（取れなければ「状態を取れません」だけ）に紐づけの ID と状態を出す | tasks | T:tools.github,aiGitHubText,githubStates,mcpTools,M |
+| TSK-050 | 「GitHub」欄の行に題名と、状態（GitHub と同じ名前・色）・PR のブランチ（元 → マージ先）を出す（欄が狭ければ状態・ブランチは次の行、リポジトリ名を省く。欄を開いた・ウィンドウに戻った・紐づけを変えたときに GitHub に聞く。聞けなければ最後に確認した状態か「状態を取れません」と理由） | tasks | T:githubStates,routes.githubLinks,taskGitHubModel,itemState,itemLookup,M |
+| TSK-051 | AI が `edit_task` の `add_github`（URL か連携先の「#番号」）・`remove_github` で紐づけ・外し（作った PR・Issue は聞かずに、ほかは頼まれたときだけ）、`read_task`（理由つき・10 秒まで待つ）と送るたびの文脈（2 秒まで・取れなければ「状態を取れません」だけ）に紐づけの ID と状態を出す | tasks | T:tools.github,aiGitHubText,githubStates,mcpTools,M |
 | TSK-048 | 実装場所の記録（DB・控え・古いタスクの補完）。実装側の頼むボタンとステップ作成を通った実装中・修正中への移しで上書きし、AI が直に入るときは確かめられる記録を残す（確かめられない記録はないのと同じ）。頼む先の行の［実装の作業場所をここにする］ | tasks | T:tasks/workplace,routes.start,routes.implWorkplace,routes.imports,tools.implWorkplace,migrations.v23 |
 | TSK-049 | 頼むボタンの依頼に番号の印（押すたびに新しい番号。人の移しと作業を頼まれたチャットの入れ替えで消す）を付け、送る直前に番号か状態（実装後レビューは実装場所も）が合わない依頼は保留せず送信待ちから外して知らせる。いまの依頼を送信待ちから消すと作業を頼まれたチャットを空にする（回は送るとき） | tasks | T:routes.requests,routes.reviewQueue,routes.queueGate,queueGate,start.inChat,queueOps,M |
 
@@ -610,7 +613,7 @@
 |---|---|---|---|
 | CODE-053 | ツールパネルの「AI の設定」に各 AI の管理者・このプロジェクト・すべてのプロジェクトの設定を表と実物から並べる（共通にも出す・Mac だけ） | aiConfig | T:aiConfig/core/scan,aiConfig/ui/aiConfigModel,M |
 | CODE-054 | AI の設定を開いて保存する（形式の誤りを保存前に知らせる・CLI が書くファイルは変えた所だけ重ねる・いつ効くかを知らせる） | aiConfig | T:aiConfig/core/merge,aiConfig/core/routes,aiConfig/ui/validateSyntax,M |
-| CODE-055 | すべてのプロジェクト・管理者の分の秘密の値を名前と値の形で伏せて出し、押したとき・カーソルがあるときだけ見せる（AI に渡す道は伏せ字・コピーは本物） | aiConfig | T:shared/aiConfig/secrets,aiConfig/ui/secretMaskModel,codePick,M |
+| CODE-055 | すべてのプロジェクト・管理者の分の秘密の値を名前と値の形で伏せて出し、押したとき・カーソルがあるときだけ見せる（AI には伏せ字・コピーは本物） | aiConfig | T:shared/aiConfig/secrets,aiConfig/ui/secretMaskModel,codePick,M |
 | CODE-056 | 保存と削除の前の中身を AI の読めない置き場に残し（20 件・30 日・初めの中身）、違いを見て戻せる（このプロジェクトの削除はゴミ箱・リンクはリンクだけ消す） | aiConfig | T:aiConfig/core/snapshots,aiConfig/core/routes,aiConfig/ui/aiConfigModel,M |
 | CODE-057 | 外からの変更を見張って反映し、信頼の確かめ・AI のツール `open_ai_config` から AI の設定のタブで開く | aiConfig | T:aiConfig/core/routes,aiConfig/ui/viewDescriber,trustFileOpener,M |
 
@@ -864,6 +867,7 @@
 | MOB-027 | スマホで数式と図を描く | mobile | M |
 | MOB-026 | iPhone のブラウザから使う（一部） | devices | T:devices/pairing |
 | MOB-028 | PR の印から片付けのボトムシートを開く（1 回だけひとりでに開く・結果はプッシュ） | mobile | T:lib/prCleanup |
+| MOB-029 | 入力欄の文を要約する | mobile | M |
 
 ## SET 設定・使用状況・通知
 

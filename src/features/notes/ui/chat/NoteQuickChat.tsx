@@ -5,7 +5,7 @@ import type { AgentState, Attachment, Chat } from "@shared/chat/types";
 import { isTextNoteKind, noteFileKindOf } from "@shared/notes/fileKinds";
 import { notesApi } from "@/features/notes/ui/api";
 import { chatComposerDraft, Composer, useSendKeyHints } from "@/features/composer/ui";
-import { useChatOptions } from "@/features/ai/ui";
+import { ChatProviderContext, useChatOptions } from "@/features/ai/ui";
 import { useChatSend } from "@/features/composer/ui";
 import { handBackFromOf } from "@/features/childChats/ui";
 import { addChat, ChatRestrictionsControl, ChatStateMark, RestrictionNotice, useChatRestrictionsControl, useChatStates, useDraftRestrictionsPopover, useNoteChatOf, type DraftRestrictionsState } from "@/features/chat/ui";
@@ -220,26 +220,29 @@ function NoteQuickComposer({
       {trust.confirm}
       {/* ノートのチャットの送信待ち（閉じている欄の中のチャットの画面がここに描く。入力欄とつなげて 1 枚の枠に見せる） */}
       <div ref={queueRef} className="note-quick-queue" />
-      <Composer
-        place={{ projectId, worktree: chat?.worktree_path ?? null, chatId: chat?.id ?? null }}
-        options={options}
-        restrictionControl={restrictionControl}
-        barFitKey={existingRestrictions?.barFitKey ?? draftRestrictions.barFitKey}
-        // 作業中・止めている送信待ちがあるときは、送り方（いま / あとで）に合わせた案内と送信ボタンの説明（チャット欄と同じ）
-        placeholder={busy || queued ? send.placeholder : hints ? `${ask}。${hints}` : ask}
-        send={{
-          busy,
-          stopping,
-          holdsQueue: !busy && queued,
-          submit: chat ? send.submit : ({ text, attachments }) => start(text, attachments),
-          // 定型文の「すぐ送る」（チャットの画面と同じく出どころを付けない）
-          sendOther: trust.blocked ? undefined : chat ? (text) => send.sendOther(text, []) : (text) => start(text, []),
-          blocked: trust.blocked,
-          stop: chat ? send.stop : undefined,
-          label: busy || queued ? send.sendLabel : undefined,
-        }}
-        draft={chat ? chatComposerDraft(chat.id) : undefined}
-      />
+      {/* 欄の AI（要約・候補が読む。入れないと Claude Code として扱われる） */}
+      <ChatProviderContext.Provider value={options.provider}>
+        <Composer
+          place={{ projectId, worktree: chat?.worktree_path ?? null, chatId: chat?.id ?? null }}
+          options={options}
+          restrictionControl={restrictionControl}
+          barFitKey={existingRestrictions?.barFitKey ?? draftRestrictions.barFitKey}
+          // 作業中・止めている送信待ちがあるときは、送り方（いま / あとで）に合わせた案内と送信ボタンの説明（チャット欄と同じ）
+          placeholder={busy || queued ? send.placeholder : hints ? `${ask}。${hints}` : ask}
+          send={{
+            busy,
+            stopping,
+            holdsQueue: !busy && queued,
+            submit: chat ? send.submit : ({ text, attachments }) => start(text, attachments),
+            // 定型文の「すぐ送る」（チャットの画面と同じく出どころを付けない）
+            sendOther: trust.blocked ? undefined : chat ? (text) => send.sendOther(text, []) : (text) => start(text, []),
+            blocked: trust.blocked,
+            stop: chat ? send.stop : undefined,
+            label: busy || queued ? send.sendLabel : undefined,
+          }}
+          draft={chat ? chatComposerDraft(chat.id) : undefined}
+        />
+      </ChatProviderContext.Provider>
     </div>
   );
 }

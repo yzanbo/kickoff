@@ -10,19 +10,9 @@ const chats = [chat(1, { status: "running" }), chat(2), chat(3, { archived_at: "
 // 4 は回答待ちの依頼がある
 const pending = approvalIndex([{ chat_id: 4 }]);
 
-test("chatsByState: 初めは作業中・回答待ち・未読・失敗だけ（既読・アーカイブ済みは入れない）", () => {
+test("chatsByState: 既読と、いちばん下にアーカイブ済みも並べる（中は最後に動いた順）", () => {
   assert.deepEqual(
-    chatsByState(chats, pending).map((s) => [s.key, s.chats.map((r) => r.id)]),
-    [
-      ["status:running", [1]],
-      ["status:needs_input", [4]],
-    ],
-  );
-});
-
-test("chatsByState: all なら既読と、いちばん下にアーカイブ済みも並べる（中は最後に動いた順）", () => {
-  assert.deepEqual(
-    chatsByState(chats, pending, { all: true }).map((s) => [s.key, s.label, s.chats.map((r) => r.id)]),
+    chatsByState(chats, pending).map((s) => [s.key, s.label, s.chats.map((r) => r.id)]),
     [
       ["status:running", "作業中", [1]],
       ["status:needs_input", "回答待ち", [4]],

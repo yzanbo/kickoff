@@ -3,7 +3,8 @@ import { providerCan } from "@shared/ai/providers";
 import type { Chat } from "@shared/chat/types";
 import type { EffortLevel, ProviderId } from "@shared/settings/types";
 import { useProjects } from "@/features/projects/ui";
-import { effectiveFastMode, fastSupportOf, useChatDefaults, useModelsState, useProviders } from "@/features/ai/ui";
+import { useChatDefaults, useModelsState, useProviders } from "@/features/ai/ui";
+import { effectiveFastMode, fastSupportOf } from "@shared/ai/models";
 import {
   fitTaskChatAiValues,
   resolveTaskChatAiValues,

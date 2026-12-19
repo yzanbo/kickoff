@@ -85,8 +85,27 @@ export function appendDraft(draft: ComposerDraft, text: string, attachments: rea
   });
 }
 
+/** 書きかけの知らせ（gone = 書きかけごと要らなくなった・moved = 別の残す先へ移した。値は ComposerDraft.id。要約の案など、書きかけに付いて生きるものが読む） */
+export type DraftEvent = { gone: string } | { moved: readonly [from: string, to: string] };
+
+const draftEvents = createSignal<DraftEvent>();
+
+/** 書きかけの知らせを受ける（やめるときは返り値を呼ぶ） */
+export const subscribeDraftEvents = (listener: (event: DraftEvent) => void): (() => void) => draftEvents.subscribe(listener);
+
+/** 書きかけごと要らなくなったと知らせる（利用者が文を空にしただけのときは知らせない） */
+export const draftGone = (id: string) => draftEvents.emit({ gone: id });
+
+/** 書きかけを別の残す先へ移したと知らせる */
+export const draftMoved = (from: string, to: string) => {
+  if (from !== to) draftEvents.emit({ moved: [from, to] });
+};
+
 /** 書きかけの文と送る前の添付を残さない（作った・終えた・持ち主のチャットを消したとき） */
-export const clearDraft = (draft: ComposerDraft) => draft.write({ text: "", attachments: NO_ATTACHMENTS });
+export const clearDraft = (draft: ComposerDraft) => {
+  draft.write({ text: "", attachments: NO_ATTACHMENTS });
+  draftGone(draft.id);
+};
 
 /** チャットを消したとき: 書きかけの文と送る前の添付を残さない */
 export const forgetChatDraft = (chatId: number) => clearDraft(chatComposerDraft(chatId));

@@ -175,6 +175,7 @@ export default function ChatScreen() {
           onQueue={async (t) => void (await client.api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: t, when: "later" } }))}
           onCancel={() => client.api("POST /api/chats/:chatId/cancel", { params: { chatId } })}
           blocked={blockReason(trustConfirm, providerLabel)}
+          provider={chat?.provider ?? null}
         />
       )}
     </KeyboardAvoidingView>

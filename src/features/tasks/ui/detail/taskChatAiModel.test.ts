@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { ModelOption } from "@shared/ai/types";
 import { makeChat } from "@shared/chat/testing";
-import { effectiveFastMode, fastSupportOf } from "@/features/ai/ui";
+import { effectiveFastMode, fastSupportOf } from "@shared/ai/models";
 import {
   fitTaskChatAiValues,
   resolveTaskChatAiValues,

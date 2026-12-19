@@ -22,7 +22,7 @@ export interface PanelFrame {
 }
 
 /** 欄の閉じるボタン（欄の決まりの closeButton。欄が画面そのもののときは出さない） */
-export function PanelCloseButton({ panel, frame }: { panel: PanelController; frame?: PanelFrame }) {
+function PanelCloseButton({ panel, frame }: { panel: PanelController; frame?: PanelFrame }) {
   const { closeButton } = surfaceOf(panel.surface)!;
   // 閉じるキー（開閉のコマンドを先に、なければ欄の中の閉じるキー）。フッターは ⌃` と ⌘J のどちらでも閉じるので、説明にはキーを全部出す
   const target = closeButton ? [closeButton.command, closeButton.keys].flatMap((one) => one ?? []) : [];
@@ -53,8 +53,7 @@ export function MaximizeButton({ state }: { state: NonNullable<PanelFrame["maxim
 }
 
 /**
- * タブの列の左の道具（左上のペインにだけ置く）: 左から、閉じる（欄の決まりで先頭か最後。右端に置く欄（サブエージェントの欄）は PaneTabBar の endControls、
- * ツールパネルは右上のレイアウトの開閉で閉じるので出さない）・大きくする切り替え（横幅いっぱい ⇔ 元の幅 / 最大化 ⇔ 元の高さ）・「表示」のメニューのボタン（チャットのまとめ方・
+ * タブの列の左の道具（左上のペインにだけ置く）: 左から、閉じる（欄の決まりで先頭か最後。ツールパネルは右上のレイアウトの開閉で閉じるので出さない）・大きくする切り替え（横幅いっぱい ⇔ 元の幅 / 最大化 ⇔ 元の高さ）・「表示」のメニューのボタン（チャットのまとめ方・
  * アーカイブ済み・チャットの画面。usePanelViewMenu。タブの列の何もないところの右クリックでも同じメニュー）。
  * よく使い、状態が見た目で分かってほしい閉じる・大きくするはアイコンのまま、たまにしか変えない表示の選び方は 1 つのメニューにまとめる
  */

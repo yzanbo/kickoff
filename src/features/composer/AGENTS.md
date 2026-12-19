@@ -9,23 +9,24 @@
 - `ui/useChatSend`（`createChatSend` が `when`・`hold` を決める）・`sendModeOf`・`useEditHold`
 - 下書き `chatComposerDraft`（新チャット `newChatDrafts`）・`appendToDraft`・`caretInserter`・`focusComposer`・`handOffTargets.ts`（`viewing` で「いま見ているチャットに追加」）
 - 差し込み `composerSlots`（`topRow`・右クリック・メーター・ピル・音声。`load` で渡し `loadComposerSlots` が描く前に読む）
+- 要約 `ui/summary/`（中に AGENTS.md）
 
 ## 決まり
 - 送り方は `useChatSend` 1 本。`handoff_from` は `submit` だけ、定型文「すぐ送る」は `sendOther`。
 - 作業中の扱いは `composer:queue-mode`（`now` = いま / `later` = あとで）と ⌘Enter / ⇧⌘Enter。作業していなくて送信待ちが残るときは「すぐ送る / ためておく」。
 - 送信ボタンの右のボタン（`ComposerSend.sendMenu`。右クリックも同じ）は置く側が渡すほかの送り先（チャットの画面は「子チャット」）。確かめでやめたら `SendCancelled`（失敗を出さない）。送れない理由 `blocked` があればどれも送らない。
-- ピルの一覧は開いたときだけ呼ぶ関数で渡し、言葉は `ChipWord`・`.chip-detail`・`.chip-short-icon` の形（狭い所でアイコンと数だけ）。
+- ピルの一覧は開いたときだけ呼ぶ関数で渡し、言葉は `ChipWord`・`.chip-detail`・`.chip-short-icon` の形（狭いとアイコンと数だけ）。
 - 選択は `useChatOptions`。モデルに合わない選択は描くときに `fitChatOptions` で外す。Fast は対応が分からない間、希望を消さず実行にも渡さない。
 - 添付は選んだ時点でアップロードし、送るか外すまで残す（`mergeAttachments` で入れ替え、チップは `AttachmentChip`）。ほかのチャットを読ませるのは「参照」。
-- 高さは CSS（`field-sizing: content`）で伸ばす。コンパクトは `compact` のクラスを送信待ち・ピルの列にも付ける。
+- 高さは CSS（`field-sizing: content`）で伸ばす。`compact` のクラスは送信待ち・ピルの列にも付ける。
 
 ## 落とし穴
 - 変換中の Enter は送らない（IME）。Esc は 2 回で中断（パネルを閉じるのにも使う）。録音中・候補の一覧で先に扱ったキーは見ない。
 - 「いま」が伝えられない・圧縮を待つ間はコアが預かり、作業の終わりに送信待ちより先に送る。圧縮後指示は送信待ちに入らない（書き直しは `@/features/compact/ui/HeldEditComposer.tsx`）。
-- 書き直している間は `useEditHold` で `PUT …/queue/editing` を知らせ直す。保存の前に送られたら、書いた文をふつうのチャット欄に移す。
-- 会話の圧縮中は停止のボタンを出さない（止めるのは Esc 2 回）。
+- 書き直す間は `useEditHold` で `PUT …/queue/editing` を知らせ直す。保存の前に送られたら、書いた文をふつうのチャット欄に移す。
+- 圧縮中は停止のボタンを出さない（止めるのは Esc 2 回）。
 - ピル・送信待ちを外の描く先（`ChatHost.chipsPortal`・`queueTarget`）に描くときは、会話へ移る前に `reveal` で画面を見せる。
 - 下の行は 1 行に収める（`useComposerBarFit`）。決め打ちの幅で切り替えず測り、中身の幅が変わったら測り直す。
-- 入力欄が消えてから終わったアップロードも残す先へ足す。
+- 欄が消えたあとに終わったアップロードも残す先へ足す。
 - 離れる瞬間にピントがあった欄は、戻ったらピントとキャレットを戻す（`useMessageField` の `memoryKey`）。初めにピントを置く動きは `wasFieldRestored` なら譲る。
 - テスト: `ui/*.test.ts`（`composerModel`・`messageFieldModel`・`createChatSend`）。
