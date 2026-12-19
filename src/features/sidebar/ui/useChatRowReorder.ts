@@ -1,23 +1,25 @@
 import type { DragEvent } from "react";
 import type { Chat } from "@shared/chat/types";
 import { errorMessage } from "@shared/foundation/errors";
-import { useOverMark } from "@/foundation/ui/kit/drag/overMarks";
+import { useOverMarkWriter } from "@/foundation/ui/kit/drag/overMarks";
 import { showDropHint } from "@/foundation/ui/kit/DropHint";
 import { alert } from "@/foundation/ui/kit/ask";
 import { childRowsDrop } from "./childRowDrop";
-import { dragAttrs, type DragAttrs } from "@/foundation/ui/kit/drag/dragAttrs";
 import { chatDropLookup, draggedChats, draggingChats, topmostChats, useChatOrder, useManualChatReorder, useChatLayout } from "@/features/chatList/ui";
 import { detachChild, raiseChildren } from "@/features/childChats/ui";
 import { knownChat } from "@/features/chat/ui";
 
+type Side = "before" | "after" | "into";
+
 /** 行（ChatRow）に付ける、手動の並べ替えの落とし先 */
 export interface RowReorderProps {
-  /** 入る位置の線（data-drop="before" / "after"）・子にする行の枠（"into"） */
-  attrs: DragAttrs;
+  /**
+   * 入る位置の線（data-drop="before" / "after"）・子にする行の枠（"into"）を引く所（useOverMarkAt(owner, key) の印の中身が Side。
+   * 行が自分の分だけを読むので、線が替わっても一覧を描き直さない）
+   */
+  mark: { owner: string; key: string };
   handlers: { onDragOver: (e: DragEvent) => void; onDragLeave: (e: DragEvent) => void; onDrop: (e: DragEvent) => void };
 }
-
-type Side = "before" | "after" | "into";
 
 /** 外すのに失敗したとき（作業中になった・消えたなど） */
 const reportDetach = (e: unknown) => void alert("親から外せませんでした", errorMessage(e));
@@ -40,7 +42,7 @@ export function useChatRowReorder(projectId: number, chats: readonly Chat[], ena
   const { grouping } = useChatLayout();
   // 線・枠を出す行（key は行の置き場とチャット ID。同じチャットがほかの置き場・ほかの親の下にも出るので、重ねた行にだけ出す。detail は入る位置）。
   // 行が受けたら外へ渡さないので、受けたときは印がなくても receive する（外側のグループの前の印を消す）
-  const { mark, put, receive, clear } = useOverMark<string, Side>();
+  const { owner, put, receive, clear } = useOverMarkWriter<string, Side>();
 
   const sideOf = (e: DragEvent): "before" | "after" => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -98,11 +100,11 @@ export function useChatRowReorder(projectId: number, chats: readonly Chat[], ena
     const id = chat.id;
     const row = `${place}/${id}`;
     const child = childHandlers(chat, row);
-    const attrs = dragAttrs(mark?.key === row && mark.detail);
+    const mark = { owner, key: row };
     // 子チャットの行は並べ替えない（親から外す落とし先だけ）
-    if (chat.parent_chat_id !== null || !order.scope.has(id)) return { attrs, handlers: child };
+    if (chat.parent_chat_id !== null || !order.scope.has(id)) return { mark, handlers: child };
     return {
-      attrs,
+      mark,
       handlers: {
         onDragOver: (e) => {
           if (childDrop(chat)) return child.onDragOver(e);

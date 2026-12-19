@@ -13,6 +13,8 @@ import { open as openTarget } from "@/foundation/ui/navigation/open";
 import { href } from "@/foundation/ui/navigation/router";
 import { ChatRowFace, ChatRowTime, chatItemProps, useChatSelection, type HeadShownField } from "@/features/chatList/ui";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
+import { dragAttrs, type DropMark } from "@/foundation/ui/kit/drag/dragAttrs";
+import { useOverMarkAt } from "@/foundation/ui/kit/drag/overMarks";
 import { WorktreeChip } from "@/foundation/ui/workplace/WorktreeChip";
 import type { RowReorderProps } from "./useChatRowReorder";
 import { ChatLabel, type ChatTitleEditor, ChatTitleInput, StatusSlot } from "@/features/chat/ui";
@@ -66,6 +68,8 @@ export function ChatRow({
 }) {
   // hooks は、下の早い return（名前の変更中）より前に呼ぶ
   const selection = useChatSelection();
+  // 並べ替えの線・子にする枠（この行の分だけを読む）
+  const drop = useOverMarkAt<DropMark>(reorder?.mark.owner, reorder?.mark.key);
   const selected = selection?.has(chat.id) ?? false;
   // 複数選んでいる間は、選んだものだけを選択の地にする（開いているチャットを ⌘ で外したら、Finder と同じく地も消す。どちらも同じ選択の重ね）
   const picking = (selection?.ids.size ?? 0) > 0;
@@ -108,7 +112,7 @@ export function ChatRow({
     else onMenu(at);
   };
   return (
-    <li className="chat-row-item" {...reorder?.attrs} {...reorder?.handlers}>
+    <li className="chat-row-item" {...dragAttrs(drop)} {...reorder?.handlers}>
       <a
         ref={link}
         className={chatRowClass({ pinned, active: highlighted, archived: Boolean(chat.archived_at), selected, bold: showsBold(state, chat.unread) })}

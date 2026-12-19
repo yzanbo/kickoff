@@ -1,6 +1,5 @@
 import { useEffect, useId, type DragEvent } from "react";
 import { createCell, useCell } from "@/foundation/ui/store/cell";
-import { useDragEnd } from "./dragKind";
 
 /** 落とし先の印（owner は印を持つ部品・hook、key はその中の落とし先、detail は印の中身: 落とせない理由・入る位置など。落とし先が決める） */
 export interface OverMark<K = unknown, D = unknown> {
@@ -55,27 +54,46 @@ const update = (change: (cur: OverMarks) => OverMarks) => {
   pending = change(pending ?? marks.get());
 };
 
+// ドラッグが終わったら、すべての印を消す（落とした・やめた・ウィンドウを離れた（Esc でやめて dragend が来ないことがある）。中の落とし先が
+// stopPropagation した・重ねたままやめたときも残さない。消す時は dragKind の current と同じ）
+if (typeof window !== "undefined") {
+  const clearAll = () => update((cur) => (cur.list.length === 0 ? cur : { event: null, list: [] }));
+  window.addEventListener("dragend", clearAll, true);
+  window.addEventListener("drop", clearAll, true);
+  window.addEventListener("blur", clearAll);
+}
+
 /** 印が同じか（dragover ごとに印を作り直すので、中身で比べて描き直さない） */
 const sameMark = (a: OverMark | undefined, b: OverMark | undefined) =>
   a === b || (a !== undefined && b !== undefined && Object.is(a.key, b.key) && Object.is(a.detail, b.detail));
 
 /**
- * 落とし先の印を持つ（1 つの部品・hook に 1 つ。いくつもの落とし先を key で見分ける）。mark は、いまの dragover でこの落とし先のどれかが受けたときの印。
+ * 落とし先の印を付ける（1 つの部品・hook に 1 つ。いくつもの落とし先を key で見分ける）。印を読まないので、印が替わっても描き直さない
+ * （印は描く部品が useOverMarkAt(owner, key) で自分の分だけを読む。サイドバーの行のように、1 つの hook の落とし先が多いとき）。
  * dragover を受けて外へ渡さない落とし先は、印を付けないときも receive を呼ぶ（前の dragover の外側の印を消すため）。外へ出た・落としたときは clear。
- * ドラッグが終わった・消えたときは必ず消す
+ * 消えたときも消す
  */
-export function useOverMark<K, D>() {
+export function useOverMarkWriter<K, D>() {
   const owner = useId();
-  const mark = useCell(marks, (m) => m.list.find((x) => x.owner === owner), sameMark) as OverMark<K, D> | undefined;
-  const clear = (key?: K) => update((cur) => withoutOverMark(cur, owner, key));
-  useDragEnd(() => clear(), mark !== undefined);
   useEffect(() => () => update((cur) => withoutOverMark(cur, owner)), [owner]);
   return {
-    mark,
+    owner,
     /** dragover を受けて、key の落とし先に印を付ける */
     put: (e: DragEvent, key: K, detail: D) => update((cur) => withOverMark(cur, e.nativeEvent, { owner, key, detail })),
     /** dragover を受けたが印を付けない（外へ渡さない落とし先。前の dragover の印は消える） */
     receive: (e: DragEvent) => update((cur) => withOverMark(cur, e.nativeEvent, null)),
-    clear,
+    clear: (key?: K) => update((cur) => withoutOverMark(cur, owner, key)),
   };
+}
+
+/** useOverMarkWriter に、いまの dragover でこの hook の落とし先のどれかが受けたときの印 mark を足したもの（印を hook の持ち主が描くとき） */
+export function useOverMark<K, D>() {
+  const writer = useOverMarkWriter<K, D>();
+  const mark = useCell(marks, (m) => m.list.find((x) => x.owner === writer.owner), sameMark) as OverMark<K, D> | undefined;
+  return { ...writer, mark };
+}
+
+/** owner の key の落とし先の印の中身（いまの dragover で受けていなければ undefined。owner が undefined なら読まない） */
+export function useOverMarkAt<D>(owner: string | undefined, key: unknown): D | undefined {
+  return useCell(marks, (m) => m.list.find((x) => x.owner === owner && Object.is(x.key, key))?.detail as D | undefined);
 }
