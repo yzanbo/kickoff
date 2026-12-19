@@ -95,6 +95,8 @@ function createServiceCore(deps: TaskServiceDeps) {
   };
 
   const changed = (project: Project, number: number | null): void => deps.publish({ type: "tasks", project_id: project.id, number });
+  /** タスクの行の知らせ（プロジェクトを引かずに出す。ほかのプロジェクトのタスクを一緒に変えたとき） */
+  const changedRow = (t: Pick<TaskRow, "project_id" | "number">): void => deps.publish({ type: "tasks", project_id: t.project_id, number: t.number });
   const selfMoves = createSelfMoves((project) => changed(project, null));
 
   /** タスクの控えの中身（いまの DB の中身） */
@@ -210,6 +212,7 @@ function createServiceCore(deps: TaskServiceDeps) {
     selfMoves,
     require,
     changed,
+    changedRow,
     sync,
     carryOver,
     backupTask,

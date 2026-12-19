@@ -60,7 +60,7 @@ export function createStartMoves(
     actor: Actor,
     opts: { chatId: number | null; implWorkplace?: TaskWorkplace | null },
   ): { row: TaskRow; request: number; undo: StartMoveUndo; cancel: StoppedWorkPlan | null } {
-    return tx(
+    const { released, ...started } = tx(
       s.db,
       () => {
         const t = s.require(project, number);
@@ -77,12 +77,15 @@ export function createStartMoves(
             : { row: moves.recordInTx(t, opts.implWorkplace), eventIds: [] };
         const issued = workers.issueRequest(moved.row);
         const request = issued.last_request_number;
-        const row = workers.applyWorker(issued, workerOnMove(t.state, to, { actor: "user", via: "start", chatId: opts.chatId }), { kind: "button", request }, now);
+        const { row, released } = workers.applyWorker(issued, workerOnMove(t.state, to, { actor: "user", via: "start", chatId: opts.chatId }), { kind: "button", request }, now);
         const undo = { ...prev, prevWorker: { id: t.worker_chat_id, at: t.worker_chat_at, request: t.request_number }, eventIds: moved.eventIds };
-        return { row, request, undo, cancel: cancelPlanOf(t, row, { actor: "user" }) };
+        return { row, request, undo, cancel: cancelPlanOf(t, row, { actor: "user" }), released };
       },
       "immediate",
     );
+    // 頼んだチャットを作業を頼まれたチャットから外したほかのタスクは、送れなくても戻さない（そのチャットは、このタスクを頼まれたので）
+    workers.announce(released);
+    return started;
   }
 
   /** 頼むボタンで移したあと、チャットを始められたら止まった作業を取り消し（startMove の cancel）、控えと SSE を反映する */

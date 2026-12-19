@@ -12,6 +12,7 @@ import type { ProjectMoved } from "@/features/workplaceMove/core/index";
 import { resolveChatTaskOrigin, type ChatLinkReads, type ResolvedTaskLinkOrigin } from "./chatLinks";
 import type { TaskRow } from "./db/tasks";
 import type { TaskService } from "./service";
+import { releaseWorkers } from "./workerEdits";
 
 export interface TaskChatDeps {
   service: TaskService;
@@ -44,6 +45,11 @@ export function createTaskChats(d: TaskChatDeps) {
   const fileTaskOf = (chat: Chat): number | null => resolveChatTaskOrigin([chat], { ...reads, rowOf: () => undefined })?.task_id ?? null;
   /** 自分と子孫を知らせ直す（子孫は親のつながりを引き継ぐ） */
   const republishFamily = (chatId: number): void => d.chats.republishFamily(chatId);
+  /**
+   * そのチャットかその子孫を作業を頼まれたチャットにしているタスクのうち、which に当たるものから外す（releaseWorkers。つながりは子孫も一緒に動くので。
+   * ほかのタスクの作業に使い回したチャットに、前のタスクのロックと止まった作業の取り消しを効かせない）。外したタスクの行を返す
+   */
+  const releaseFamily = (chatId: number, which: (t: TaskRow) => boolean): TaskRow[] => releaseWorkers(s, [chatId, ...d.chats.descendants(chatId).map((c) => c.id)], which);
 
   /**
    * タスクのチャット（直につないだもの・その子孫・フォルダの中のノートのチャットとその子孫のうち、いまこのタスクにつながるもの。アーカイブしたものも）。
@@ -97,6 +103,8 @@ export function createTaskChats(d: TaskChatDeps) {
     const from = before && before.task_id !== task.id ? s.tasks.byId(before.task_id) : undefined;
     if (from && !relink) throw new Conflict(`ほかのタスク（${taskTitle({ number: from.number, name: taskNameOf(from.folder) })}）につながっています`);
     s.links.set(chat.id, task.id, actor);
+    // ほかのタスク（つなぎ替えた前のタスクも、つないでいないタスクも）の作業を頼まれたチャットのままなら、そのタスクからは外す
+    for (const r of releaseFamily(chat.id, (t) => t.id !== task.id)) if (r.id !== from?.id) s.changedRow(r);
     const title = chatName(chat, "ui");
     if (from) {
       s.records.events.add(from.id, actor, { kind: "chat_unlinked", chat_id: chat.id, title, moved: true, left_project: false });
@@ -169,6 +177,8 @@ export function createTaskChats(d: TaskChatDeps) {
       if (!chat || now?.task_id !== task.id) throw new Conflict("このタスクにつながっていないチャットです");
       if (fileTaskOf(chat) === task.id) throw new Conflict(FILE_CHAT_NOTE);
       s.links.remove(chat.id);
+      // 外したタスクの作業を頼まれたチャットが、そのチャットかその子孫なら外す（知らせは下のタスクの知らせ）
+      releaseFamily(chat.id, (t) => t.id === task.id);
       s.records.events.add(task.id, actor, { kind: "chat_unlinked", chat_id: chat.id, title: chatName(chat, "ui"), moved: false, left_project: false });
       s.changed(project, task.number);
       republishFamily(chat.id);
@@ -190,11 +200,15 @@ export function createTaskChats(d: TaskChatDeps) {
         }
       }
     },
-    /** ほかのプロジェクトへ移ったとき（つながりの行を消し、元のタスクにつないでいたなら記録に残す。引き継ぎを外した印も消す） */
+    /**
+     * ほかのプロジェクトへ移ったとき（つながりの行を消し、元のタスクにつないでいたなら記録に残す。引き継ぎを外した印も消す）。
+     * 移ったチャットかその子孫が、移った先でないプロジェクトのタスクの作業を頼まれたチャットなら外す（つないでいなくても。releaseWorkers）
+     */
     projectMoved({ chat, fromProjectId, by }: ProjectMoved): void {
       const from = d.project(fromProjectId);
       // 移ったチャットのつなぎ替えの確かめは、元のプロジェクトではもう押せない
       if (from) staleRelinks(from);
+      for (const t of releaseFamily(chat.id, (o) => o.project_id !== chat.project_id)) s.changedRow(t);
       const row = s.links.get(chat.id);
       if (!row) return;
       s.links.remove(chat.id);

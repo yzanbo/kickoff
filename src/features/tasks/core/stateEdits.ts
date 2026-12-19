@@ -47,7 +47,7 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">, stop
   const moves = createStateMoves(s);
   const { refuseLocked, moveInTx } = moves;
   const workers = createWorkerEdits(s, clock, stopped);
-  const { applyWorker } = workers;
+  const { applyWorker, announce } = workers;
 
   /** 移した人（作業を頼まれたチャットの決まりに渡す形） */
   const moverOf = (t: TaskRow, actor: Actor, opts: SetStateOptions): WorkerMover =>
@@ -108,7 +108,7 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">, stop
         const t = s.require(project, number);
         if (t.state === to) {
           const recorded = moves.recordInTx(t, opts.implWorkplace);
-          return { row: recorded, changed: false, notify: recorded !== t, cancel: null };
+          return { row: recorded, changed: false, notify: recorded !== t, cancel: null, released: [] };
         }
         refuseLocked(t, actor, opts.chatId, lockMoveNotice);
         if (actor === "user") refuseUndo(t, to, opts.via);
@@ -119,10 +119,10 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">, stop
         const mover = moverOf(t, actor, opts);
         // 作業を頼まれたチャットと止まった作業の取り消しは、レビューを中断してから移すときも移す前の状態から見る（1 回の移し）。
         // AI がこのタスクの青の状態へ移した一続きの作業には印を付ける
-        const settle = (row: TaskRow): { row: TaskRow; changed: boolean; notify: boolean; cancel: StoppedWorkPlan | null } => {
+        const settle = (row: TaskRow): { row: TaskRow; changed: boolean; notify: boolean; cancel: StoppedWorkPlan | null; released: TaskRow[] } => {
           if (mover.actor === "ai" && isAiTurnState(to)) stopped.mark(t.id, mover.chatId);
           const next = applyWorker(row, workerOnMove(t.state, to, mover), causeOf(actor, opts), entry.now);
-          return { row: next, changed: true, notify: true, cancel: cancelPlanOf(t, next, mover) };
+          return { row: next.row, changed: true, notify: true, cancel: cancelPlanOf(t, next.row, mover), released: next.released };
         };
         if (leave?.kind !== "interrupt") return settle(moveInTx(t, to, entry).row);
         // 中断して入る前の状態へ戻してから移す（状態の履歴に 2 行。行き先が戻る先なら 1 行）。回は中断中にして、次に始めるときに見ていたものを比べる。
@@ -136,6 +136,7 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">, stop
       "immediate",
     );
     stopped.cancel(result.cancel);
+    announce(result.released);
     if (result.notify) await s.afterTaskChange(project, result.row, { chats: result.changed });
     return result.row;
   }
