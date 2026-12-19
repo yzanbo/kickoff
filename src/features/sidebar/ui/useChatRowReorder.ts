@@ -1,7 +1,7 @@
-import { useState, type DragEvent } from "react";
+import type { DragEvent } from "react";
 import type { Chat } from "@shared/chat/types";
 import { errorMessage } from "@shared/foundation/errors";
-import { useDragEnd } from "@/foundation/ui/kit/drag/dragKind";
+import { useOverMark } from "@/foundation/ui/kit/drag/overMarks";
 import { showDropHint } from "@/foundation/ui/kit/DropHint";
 import { alert } from "@/foundation/ui/kit/ask";
 import { childRowsDrop } from "./childRowDrop";
@@ -38,10 +38,9 @@ export function useChatRowReorder(projectId: number, chats: readonly Chat[], ena
   const order = useChatOrder(chats, projectId, enabled);
   const { canMove, changes, move, insert } = useManualChatReorder(order);
   const { grouping } = useChatLayout();
-  // 線・枠を出す行（row は行の置き場とチャット ID。同じチャットがほかの置き場・ほかの親の下にも出るので、重ねた行にだけ出す）
-  const [target, setTarget] = useState<{ row: string; side: Side }>();
-  const clear = () => setTarget(undefined);
-  useDragEnd(clear, target !== undefined);
+  // 線・枠を出す行（key は行の置き場とチャット ID。同じチャットがほかの置き場・ほかの親の下にも出るので、重ねた行にだけ出す。detail は入る位置）。
+  // 行が受けたら外へ渡さないので、受けたときは印がなくても receive する（外側のグループの前の印を消す）
+  const { mark, put, receive, clear } = useOverMark<string, Side>();
 
   const sideOf = (e: DragEvent): "before" | "after" => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -63,18 +62,17 @@ export function useChatRowReorder(projectId: number, chats: readonly Chat[], ena
       // 子チャットの行は親の行の中にあるので、外側の行・グループの落とし先へ渡さない
       e.stopPropagation();
       if (drop.kind === "block") {
-        if (target?.row === row) clear();
+        receive(e);
         if (drop.reason) showDropHint(drop.reason, e.clientX, e.clientY);
         return;
       }
       e.preventDefault();
       e.dataTransfer.dropEffect = "move";
-      const side: Side = drop.kind === "into" ? "into" : sideOf(e);
-      if (target?.row !== row || target.side !== side) setTarget({ row, side });
+      put(e, row, drop.kind === "into" ? "into" : sideOf(e));
       if (drop.note) showDropHint(drop.note, e.clientX, e.clientY, "note");
     },
     onDragLeave: (e) => {
-      if (!e.currentTarget.contains(e.relatedTarget as Node | null) && target?.row === row) clear();
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) clear(row);
     },
     onDrop: (e) => {
       const drop = childDrop(chat);
@@ -100,7 +98,7 @@ export function useChatRowReorder(projectId: number, chats: readonly Chat[], ena
     const id = chat.id;
     const row = `${place}/${id}`;
     const child = childHandlers(chat, row);
-    const attrs = dragAttrs(target?.row === row && target.side);
+    const attrs = dragAttrs(mark?.key === row && mark.detail);
     // 子チャットの行は並べ替えない（親から外す落とし先だけ）
     if (chat.parent_chat_id !== null || !order.scope.has(id)) return { attrs, handlers: child };
     return {
@@ -116,8 +114,8 @@ export function useChatRowReorder(projectId: number, chats: readonly Chat[], ena
           e.dataTransfer.dropEffect = "move";
           const side = sideOf(e);
           // 落としても並びが変わらない所（選んだものの間・すぐ前後）には線を出さない
-          if (!changes(moved, id, side)) return void (target?.row === row && clear());
-          if (target?.row !== row || target.side !== side) setTarget({ row, side });
+          if (!changes(moved, id, side)) return receive(e);
+          put(e, row, side);
         },
         onDragLeave: child.onDragLeave,
         onDrop: (e) => {
