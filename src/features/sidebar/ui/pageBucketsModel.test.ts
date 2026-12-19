@@ -5,7 +5,7 @@ import { makeChat } from "@shared/chat/testing";
 import { makeGroup } from "@shared/groups/testing";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
 import { chatListOptions, draftAnchor } from "@/features/chatList/ui";
-import { bucketChats } from "@/features/chatList/ui/testing";
+import { arrangeBuckets, bucketChats } from "@/features/chatList/ui/testing";
 import { keepEmptyBucket, mainRowChats, pageBuckets, pageChats } from "./pageBucketsModel";
 import type { RowBucket, RowTable } from "./rowTableModel";
 import { BASE_ROW_DATA, ROW_DATA_VARIANTS, copyOrderOf, pageTableOf, sidebarOrderCombos, standardSidebarView, type RowData } from "./testing";
@@ -74,14 +74,14 @@ test("絞り込みで No Group より前のグループが隠れても、No Grou
   const keysFor = (keyword: string) => {
     const shown = pageChats(chats, [], { matches: (c) => c.title.includes(keyword), stateOf: () => "read", waitingOnly: false, stateFilter: null, showArchived: false });
     const filtering = keyword !== "";
-    const buckets = bucketChats<PlacedDraft>(shown, { pending: new Set(), groupsOf: () => groups, ...chatListOptions("group", "recent"), project: 1, keepEmpty: keepEmptyBucket(filtering) });
+    const split = bucketChats<PlacedDraft>(shown, { pending: new Set(), groupsOf: () => groups, ...chatListOptions("group", "recent"), project: 1, keepEmpty: keepEmptyBucket(filtering) });
+    const buckets = arrangeBuckets(split, { at: 2, groupIds: [1, 2, 3] });
     const page = pageBuckets({
       projectId: 1,
       buckets,
       mainRows: mainRowChats(buckets),
       grouping: "group",
-      groupIds: [1, 2, 3],
-      ungroupedAt: 2,
+      hasGroups: true,
       waitingTop: [],
       topDrafts: [],
       pinnedDrafts: [],

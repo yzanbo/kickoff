@@ -12,7 +12,8 @@ export { draggedIds, topmostChats, withChildChats } from "./selection/selectionM
 export { SelectionBar } from "./selection/SelectionBar";
 export { ActiveChatsPalette } from "./activeChats/ActiveChatsPalette";
 export type { ActiveChatsRequest } from "./activeChats/openActiveChats";
-export { chatListOptions, useChatOrder, useManualChatReorder } from "./chatOrder";
+export { chatListOptions } from "./bucketOrderModel";
+export { useChatListBuckets, useChatOrder, useManualChatReorder } from "./chatOrder";
 export { StateCornerCounts, cornerCountsSummary } from "./StateCornerCounts";
 export { AllProjectsStateScopes } from "./activeChats/StateScopeGroup";
 export { StateChip } from "./StateChip";

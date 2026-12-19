@@ -4,7 +4,7 @@ import type { CountedColumn } from "@shared/chat/stateCounts";
 import { useChatStates, useChatSearch, useChildChats } from "@/features/chat/ui";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
-import { chatListOptions, chatListSettings, useChatBuckets, useChatLayout } from "@/features/chatList/ui";
+import { chatListSettings, useChatListBuckets, useChatLayout } from "@/features/chatList/ui";
 import { storage } from "./storage";
 import { inboxSections, waitingSince } from "./inboxOrder";
 import { splitPinnedDrafts } from "./sidebarDrafts";
@@ -29,9 +29,9 @@ function usePageFlags(keyword: string, stateFilter: CountedColumn | null) {
 }
 
 /**
- * サイドバーの 1 プロジェクトの行の表（設定と店の値を集めて、純粋な関数に渡すだけ）: 出すチャットの絞り込み（pageChats）→ まとまり分け
- * （chatList の useChatBuckets）→ 上から並ぶまとまり（pageBuckets）→ 行の表（pageRowTable）。下書きの置き場（useDraftPlacement）は
- * タブの列の位置を読むので hook のまま
+ * サイドバーの 1 プロジェクトの行の表（設定と店の値を集めて、純粋な関数に渡すだけ）: 出すチャットの絞り込み（pageChats）→ まとまり分けと並べ直し
+ * （chatList の useChatListBuckets。No Group はグループの並びの中の位置）→ 上から並ぶまとまり（pageBuckets）→ 行の表（pageRowTable）。
+ * 下書きの置き場（useDraftPlacement）はタブの列の位置を読むので hook のまま
  */
 export function useWorkspaceRows({
   projectId,
@@ -48,9 +48,9 @@ export function useWorkspaceRows({
   chats: Chat[];
   /** 要対応・状態ごとの数で数えるチャット（アーカイブしていないもの。子チャットも入れる）。要対応・状態で絞るときは、合う子チャットも行に出す */
   counted: Chat[];
-  /** プロジェクトのグループ（並び順） */
+  /** プロジェクトのすべてのグループの ID（並び順。絞り込みで出していないグループも） */
   groupIds: readonly number[];
-  /** グループの並びの中の「No Group」の位置 */
+  /** グループの並びの中の「No Group」の位置（useGroupSections が覚えた値を解いたもの。覚えていなければいちばん下） */
   ungroupedAt: number;
   searchAll: string;
   /** チャット一覧を閉じているか（閉じている間は、作業場所で分けるためのワークツリーの一覧を読みに行かない） */
@@ -76,11 +76,12 @@ export function useWorkspaceRows({
   const { drafts, pinnedDrafts } = useMemo(() => splitPinnedDrafts(allDrafts, grouping === "none"), [allDrafts, grouping]);
 
   const shown = useMemo(() => pageChats(chats, counted, { matches, stateOf, waitingOnly, stateFilter, showArchived }), [chats, counted, showArchived, waitingOnly, matches, stateOf, stateFilter]);
-  const buckets = useChatBuckets(shown, {
-    ...chatListOptions(grouping, order),
+  // 描く行は、絞り込んだチャットを、No Group を覚えた位置に置いて並べる（並びを写す所は絞り込まず、No Group をいちばん下に置く。useChatOrder）
+  const buckets = useChatListBuckets(shown, {
     project: projectId,
     drafts: nestedDrafts && showDrafts ? drafts : NO_DRAFTS,
     keepEmpty: keepEmptyBucket(filtering),
+    place: { at: ungroupedAt, groupIds },
     idle: collapsed,
   });
   const mainRows = useMemo(() => mainRowChats(buckets), [buckets]);
@@ -103,8 +104,7 @@ export function useWorkspaceRows({
     buckets,
     mainRows,
     grouping,
-    groupIds,
-    ungroupedAt,
+    hasGroups: groupIds.length > 0,
     waitingTop,
     topDrafts,
     pinnedDrafts: showDrafts ? pinnedDrafts : NO_DRAFTS,

@@ -9,7 +9,7 @@
 ## 決まり
 - ほかの機能は `core/index.ts` だけを読む。チャットを入れるグループは同じプロジェクトのもの（`requireGroupOf`）。
 - 子チャットはグループに入らない（HTTP と AI のツールで同じ確かめ）。
-- 「No Group」の位置は全プロジェクトのボードと同じ設定。
+- 「No Group」の位置は全プロジェクトのボードと同じ設定。サイドバーの並びで置くのは chatList の `arrangeBuckets` だけ（`splitAtUngrouped` を呼ぶ。タブの列は写さない）。
 - `useGroupMenu` の「◯ 件を既読にする」（chat の `BulkSeenItem`）は、開く側が右クリック・「…」で `read` に渡す（中のチャットを知っているのは開く場所）。
 
 ## 落とし穴

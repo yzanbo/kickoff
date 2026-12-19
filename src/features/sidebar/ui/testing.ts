@@ -11,7 +11,7 @@ import { makeWorktree } from "@shared/foundation/testing/data";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
 import { byActive } from "@/features/chat/ui";
 import { chatListOptions } from "@/features/chatList/ui";
-import { bucketChats, bucketScopes, flattenBucketChats, type BucketContext } from "@/features/chatList/ui/testing";
+import { arrangeBuckets, bucketChats, chatListOrder, type BucketContext } from "@/features/chatList/ui/testing";
 import { ungroupedPosition } from "@/features/groups/ui";
 import { DEFAULT_SIDEBAR_VIEWS } from "./initialViews";
 import { parseSidebarViewState, sameSidebarViewState, VIEW_KEYS, VIEW_SETTINGS, type SidebarViewState, type ViewKey } from "./viewFields";
@@ -201,13 +201,18 @@ export function pageTableOf(view: SidebarViewState, d: RowData): { table: RowTab
   const counted = all.filter((c) => !c.archived_at);
   const shown = pageChats(chats, counted, { matches: (c) => c.title.includes(keyword), stateOf: stateOfChat, waitingOnly: flags.waitingOnly, stateFilter, showArchived: view.showArchivedChats });
   const { drafts, pinnedDrafts } = splitPinnedDrafts(d.drafts && d.empty === "no" ? DRAFTS : [], view.grouping === "none");
-  const buckets = bucketChats(shown, {
-    ...CONTEXT,
-    ...chatListOptions(view.grouping, view.chatOrder),
-    project: PROJECT,
-    drafts: flags.nestedDrafts && flags.showDrafts ? drafts : [],
-    keepEmpty: keepEmptyBucket(flags.filtering),
-  });
+  // useChatListBuckets と同じく並べ直す。No Group の位置は、useGroupSections と同じく覚えた値を解いてから渡す（覚えていなければいちばん下）
+  const place = { at: ungroupedPosition(d.ungrouped === "between" ? 1 : -1, 2, true), groupIds: [1, 2] };
+  const buckets = arrangeBuckets(
+    bucketChats(shown, {
+      ...CONTEXT,
+      ...chatListOptions(view.grouping, view.chatOrder),
+      project: PROJECT,
+      drafts: flags.nestedDrafts && flags.showDrafts ? drafts : [],
+      keepEmpty: keepEmptyBucket(flags.filtering),
+    }),
+    place,
+  );
   const mainRows = mainRowChats(buckets);
   const topDrafts = flags.showDrafts && !flags.nestedDrafts ? drafts : [];
   const placed = draftSlots(buckets, flags.nestedDrafts, topDrafts, mainRows).flatMap((slot) => slot.drafts.filter((x) => x.key === "d3" && slot.chats.some((c) => c.id === 5)));
@@ -218,9 +223,7 @@ export function pageTableOf(view: SidebarViewState, d: RowData): { table: RowTab
     buckets,
     mainRows,
     grouping: view.grouping,
-    groupIds: [1, 2],
-    // useGroupSections と同じく、覚えた位置を解いてから渡す（覚えていなければいちばん下）
-    ungroupedAt: ungroupedPosition(d.ungrouped === "between" ? 1 : -1, 2, true),
+    hasGroups: true,
     waitingTop,
     topDrafts,
     pinnedDrafts: flags.showDrafts ? pinnedDrafts : [],
@@ -238,10 +241,8 @@ export function pageTableOf(view: SidebarViewState, d: RowData): { table: RowTab
  * サイドバーの並びを写す所（行の並べ替えで保存する並び・下書きの置き場・タブの列。useChatOrder）の並び: ページと同じチャットを、絞り込まず、
  * No Group の位置を渡さずに分ける（No Group はグループのいちばん下）
  */
-export function copyOrderOf(view: SidebarViewState, d: RowData): { ids: readonly number[]; index: ReadonlyMap<number, number>; scope: ReadonlyMap<number, string> } {
-  const buckets = bucketChats(topLevelChats(view, rowDataChats(d)), { ...CONTEXT, ...chatListOptions(view.grouping, view.chatOrder), project: PROJECT });
-  const ids = flattenBucketChats(buckets).map((c) => c.id);
-  return { ids, index: new Map(ids.map((id, i) => [id, i])), scope: bucketScopes(buckets) };
+export function copyOrderOf(view: SidebarViewState, d: RowData): ReturnType<typeof chatListOrder> {
+  return chatListOrder(arrangeBuckets(bucketChats(topLevelChats(view, rowDataChats(d)), { ...CONTEXT, ...chatListOptions(view.grouping, view.chatOrder), project: PROJECT })), false);
 }
 
 /** 一覧の上の要対応の行の表（WaitingInbox と同じ。状態順はプロジェクトの印を添える） */
