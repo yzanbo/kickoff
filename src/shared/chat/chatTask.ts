@@ -45,6 +45,18 @@ export const TASK_STATE_LABELS: Record<TaskState, string> = {
 };
 
 /**
+ * 状態のチップとバッジに省かずに出す名前の文字数。これより長い名前は末尾を「…」にする（いまは「実装後レビュー修正ステップ作成」だけ）。
+ * 省いても「実装後レビュー修正中」「実装後レビュー修正済み」と見分けられる長さ
+ */
+const STATE_LABEL_FIT = 11;
+
+/**
+ * 状態のチップとバッジに出す名前（長い名前の省き方を、チャットの名前の横・タブ・一覧・ノートの一覧・スマホで同じにする。幅の狭い所で名前を
+ * 押し出さないため）。省いたときの全文は、使う所で乗せた文に出す
+ */
+export const shortTaskStateLabel = (label: string): string => (label.length > STATE_LABEL_FIT ? `${label.slice(0, STATE_LABEL_FIT - 1)}…` : label);
+
+/**
  * 状態の大グループ（タスクの一覧の見出し・ボードの列・状態のメニューの小見出しと、直す指摘の範囲の分け方）。
  * コードの名前を phase にするのは、チャットの「グループ」（group）とぶつからないため
  */

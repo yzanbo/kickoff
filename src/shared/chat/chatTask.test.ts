@@ -1,6 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { compareTasks, isAiTurnState, TASK_PHASES, TASK_STATES, taskNumberLabel, taskPhaseOf, taskTitle, taskTurnOf, type TaskState } from "./chatTask";
+import {
+  compareTasks,
+  isAiTurnState,
+  shortTaskStateLabel,
+  TASK_PHASES,
+  TASK_STATE_LABELS,
+  TASK_STATES,
+  taskNumberLabel,
+  taskPhaseOf,
+  taskTitle,
+  taskTurnOf,
+  type TaskState,
+} from "./chatTask";
 
 test("一覧の並び: 流れの順（仕様 → 実装 → 実装後レビュー → 完了 → 取消）。中は番号の小さい順、完了・取消は新しい順", () => {
   const t = (number: number, state: TaskState, at = "2026-12-01T00:00:00.000Z") => ({ number, state, state_changed_at: at });
@@ -53,4 +65,16 @@ test("taskNumberLabel: ほかのプロジェクトと区別が要る所はプロ
 test("taskTitle: 4 桁にそろえた番号に名前を続け、プロジェクトの名前は付けない", () => {
   assert.equal(taskTitle({ number: 63, name: "ツールパネルでタスクを管理する" }), "0063 ツールパネルでタスクを管理する");
   assert.equal(taskTitle({ number: 12345, name: "長い番号" }), "12345 長い番号");
+});
+
+test("状態のチップとバッジの名前: 長い名前だけ末尾を「…」にし、省いても 16 個の状態を見分けられる", () => {
+  assert.equal(shortTaskStateLabel(TASK_STATE_LABELS.impl_review_fix_step_writing), "実装後レビュー修正ス…");
+  // 「実装後レビュー修正済み」までは省かない
+  assert.deepEqual(
+    TASK_STATES.filter((s) => shortTaskStateLabel(TASK_STATE_LABELS[s]) !== TASK_STATE_LABELS[s]),
+    ["impl_review_fix_step_writing"],
+  );
+  assert.equal(new Set(TASK_STATES.map((s) => shortTaskStateLabel(TASK_STATE_LABELS[s]))).size, TASK_STATES.length);
+  // タスク候補の「完了」「取消」など、ほかの名前も同じ決まり
+  assert.equal(shortTaskStateLabel("完了"), "完了");
 });
