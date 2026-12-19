@@ -4,7 +4,7 @@ import type { Approval } from "@shared/chat/approvalTypes";
 import type { ReduceTable } from "@/foundation/ui/store";
 import { approvalsApi } from "@/features/chat/ui/api/approvals";
 import { createStore } from "@/foundation/ui/store/createStore";
-import { useStore } from "@/foundation/ui/store/useStore";
+import { useStore, useStoreStatus } from "@/foundation/ui/store/useStore";
 
 const NO_APPROVALS: Approval[] = Object.freeze([]) as unknown as Approval[];
 
@@ -24,6 +24,12 @@ export const subscribeApprovals = (listener: () => void): (() => void) => approv
 
 /** いまの回答待ちの一覧（まだ届いていなければ null。null と空を分けたいもの = 届く前に書きかけを片付けないため） */
 export const readApprovals = (): readonly Approval[] | null => approvalsStore.get().data ?? null;
+
+/**
+ * 回答待ちの一覧が届いたか（読み始めるのは startApprovals で、ここでは読みに行かない）。サイドバーが、要対応で絞った並びがそろうまで、
+ * 選んでいるプロジェクトを自動で書き換えないため
+ */
+export const useApprovalsLoaded = (): boolean => useStoreStatus(approvalsStore, { active: false }).loaded;
 
 /** 回答待ちの依頼（届くまでは空） */
 export const useApprovals = (): Approval[] => useStore(approvalsStore).data ?? NO_APPROVALS;

@@ -9,16 +9,17 @@ import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { storage } from "./storage";
 import { projectsSettings, projectsApi, reorderableIds, useProjects, useVisibleProjects, loadCurrentProject, saveCurrentProject, useProjectMenu, firstTargetOf, useSavedCurrentProject } from "@/features/projects/ui";
 import { chatListSettings, projectKey } from "@/features/chatList/ui";
-import { waitingChats, useChatStates, useChatSearch, useChatsWithChildrenByProject } from "@/features/chat/ui";
+import { waitingChats, useApprovalsLoaded, useChatStates, useChatSearch, useChatsLoaded, useChatsWithChildrenByProject } from "@/features/chat/ui";
 import { useReorder } from "@/foundation/ui/kit/drag/useReorder";
 import { ensureAllRows } from "@/foundation/ui/hooks/useProgressiveRows";
 import { moveInList } from "@/foundation/ui/lib/moveInList";
 import { PROJECT_DRAG_TYPE } from "@/features/chatList/ui";
 import { useWorkspaceSwipe } from "./useWorkspaceSwipe";
 import { projectMoves } from "./commands";
-import { useAllDrafts } from "@/features/chatPanel/ui";
+import { useAllDrafts, useDraftPlacesArrived } from "@/features/chatPanel/ui";
 import { samePinGroup } from "./projectListModel";
 import { showProjectScreen, useProjectScreenReceiver } from "./projectScreen";
+import { pickCurrent } from "./currentProjectModel";
 
 /**
  * サイドバーのプロジェクトの並びの状態と操作（並べ方・並び順・しまったものを出すか・要対応だけ・検索・
@@ -26,7 +27,7 @@ import { showProjectScreen, useProjectScreenReceiver } from "./projectScreen";
  */
 export function useProjectNav(chats: Record<number, Chat[]>) {
   const route = useRoute();
-  const { projects } = useProjects();
+  const { projects, loaded: projectsLoaded } = useProjects();
   const { pending } = useChatStates();
   // 横スライド / 縦並び
   const [layout] = useSetting(storage.settings.layout);
@@ -91,11 +92,15 @@ export function useProjectNav(chats: Record<number, Chat[]>) {
   const { set: setProjectOpen } = projectFolds;
   const setCollapsed = useCallback((id: number, collapsed: boolean) => setProjectOpen(projectKey(id), !collapsed), [setProjectOpen]);
   const collapsedMap = { get: (id: number) => !projectFolds.isOpen(projectKey(id)), set: setCollapsed };
-  // 覚えがない・もうないときは利用者のプロジェクトの先頭（1 つもなければ共通。並びの先頭の共通をいきなり選ばない）
-  const picked = ordered.findIndex((p) => p.id === currentId);
-  const fallbackId = firstTargetOf(ordered);
-  const index = picked >= 0 ? picked : Math.max(0, ordered.findIndex((p) => p.id === fallbackId));
-  const current = ordered[index];
+  // 並びの元（プロジェクト・チャット・回答待ち・下書き。サイドバーの別ウィンドウの下書きはメインのウィンドウの写し）がすべて届いたか。
+  // 届くまでの途中の並びの先頭で、選んでいるものを自動で書き換えない（起動したとき・別ウィンドウを開いたとき）
+  const chatsLoaded = useChatsLoaded();
+  const approvalsLoaded = useApprovalsLoaded();
+  const draftsArrived = useDraftPlacesArrived();
+  const sourcesReady = projectsLoaded && chatsLoaded && approvalsLoaded && draftsArrived;
+  // 出すのは選んでいるもの。覚えがない・もうない・隠れているときは利用者のプロジェクトの先頭（1 つもなければ共通。並びの先頭の共通をいきなり選ばない）
+  const { index, save } = pickCurrent(ordered, currentId, firstTargetOf(ordered), sourcesReady);
+  const current = ordered.at(index);
 
   // 開いた画面のプロジェクトにサイドバーも合わせる
   const routeProject = routeProjectId(route);
@@ -119,12 +124,12 @@ export function useProjectNav(chats: Record<number, Chat[]>) {
   };
   useProjectScreenReceiver();
 
-  // 保存するのは選んでいるものが替わったときだけ（同じプロジェクトの中身が変わって描き直したときに保存し直すと、
-  // ほかのウィンドウで選び直した値を、このウィンドウの古い値で上書きする）
-  const currentKey = current?.id;
+  // 保存するのは保存する値が替わったときだけ（同じプロジェクトの中身が変わって描き直したときに保存し直すと、
+  // ほかのウィンドウで選び直した値を、このウィンドウの古い値で上書きする）。並びの元が届いて自動で選んだものを保存してよくなったときは、
+  // 出すものが届く前と同じでも、保存の値と違えば 1 回書く（保存がないときも ⌘N の作成先をサイドバーにそろえる）
   useEffect(() => {
-    if (currentKey !== undefined) saveCurrentProject(currentKey);
-  }, [currentKey]);
+    if (save !== undefined && save !== loadCurrentProject()) saveCurrentProject(save);
+  }, [save]);
 
   // 縦並びでは、選んだプロジェクト（ショートカット・開いた画面）が見えるところまでスクロールする
   useEffect(() => {
