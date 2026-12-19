@@ -89,12 +89,14 @@ export function ChatRow({
     if (document.activeElement === null || document.activeElement === document.body) link.current?.focus({ preventScroll: true });
   }, [renaming]);
   if (rename) {
-    // 押しても開かず、ドラッグもしない（入力欄の文字を選べるように）
+    // 押しても開かず、ドラッグもしない（入力欄の文字を選べるように）。行の下の子の行（after）は、名前を変えている間も出したままにする
+    // （隠すと、子と孫の行が一覧からも ↑↓・範囲の並びからも消え、終えると戻って一覧が上下に動く）
     return (
       <li className="chat-row-item">
         <div className={chatRowClass({ pinned, active, renaming: true })}>
           <ChatRowFace mark={mark} editor={<ChatTitleInput chat={chat} editor={rename} />} />
         </div>
+        {after}
       </li>
     );
   }
