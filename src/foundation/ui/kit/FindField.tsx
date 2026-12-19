@@ -8,7 +8,7 @@ import type { FindOptionName, FindOptions } from "@/foundation/ui/lib/textFind";
 import { FindOptionButtons, handleFindOptionKey } from "./FindOptionButtons";
 import { CloseButton, IconButton } from "./IconButton";
 import { findKeys } from "./keys";
-import { rovingStep } from "./list/useRovingList";
+import { rovingStep } from "./list/roving";
 
 /**
  * 件数の文（どの検索の欄でも同じ形）: 正規表現の誤り = 「誤り」・文がない = 空・見つからない = 「0 件」・何番目か分かる = 「2/5」・

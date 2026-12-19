@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { keyInput } from "@/foundation/ui/testing/keyInput";
 import { menuKeys, pickerKeys, tabsKeys } from "@/foundation/ui/kit/keys";
-import { rovingStep, stepIndex, stepItem } from "./useRovingList";
+import { rovingStep, stepIndex, stepItem } from "./roving";
 
 test("stepIndex: ↑↓ で 1 つずつ動き、端では回り込む", () => {
   assert.equal(stepIndex(0, 1, 3), 1);

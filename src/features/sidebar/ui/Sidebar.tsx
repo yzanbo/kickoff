@@ -18,7 +18,7 @@ import { PaneButton } from "@/features/panel/ui";
 import { storage } from "./storage";
 import { NavRows } from "./NavRows";
 import { ensureAllRows } from "@/foundation/ui/hooks/useProgressiveRows";
-import { rovingStep, stepIndex, stepItem } from "@/foundation/ui/kit/list/useRovingList";
+import { rovingStep, stepIndex, stepItem } from "@/foundation/ui/kit/list/roving";
 import { useProjects } from "@/features/projects/ui";
 import { chatKeys, knownChat, toggleChatsRead, useChatsByProject, useChatsLoaded, useChildChats } from "@/features/chat/ui";
 import { useGroupsOf } from "@/features/groups/ui";

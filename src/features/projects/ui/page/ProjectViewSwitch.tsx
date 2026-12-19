@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useCommandHandler } from "@/foundation/ui/commands";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
-import { stepItem } from "@/foundation/ui/kit/list/useRovingList";
+import { stepItem } from "@/foundation/ui/kit/list/roving";
 import { navigate, type ProjectViewId } from "@/foundation/ui/navigation/router";
 import { availableProjectViews } from "@/features/projects/ui/projectViews";
 import { useIsCommonProject } from "@/features/projects/ui/currentProject";

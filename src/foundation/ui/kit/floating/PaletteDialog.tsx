@@ -4,7 +4,8 @@ import { keyHints, useCommandKeys, withKey } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useModalDialog } from "@/foundation/ui/hooks/useModalDialog";
 import { paletteFilterKeys } from "@/foundation/ui/kit/keys";
-import { rovingStep, type ActiveDescendantList } from "@/foundation/ui/kit/list/useRovingList";
+import { rovingStep } from "@/foundation/ui/kit/list/roving";
+import type { ActiveDescendantList } from "@/foundation/ui/kit/list/useRovingList";
 
 /** usePaletteDialog が返すもの（PaletteDialog に渡す。close は選んだときに閉じる） */
 export type PaletteModal = ReturnType<typeof useModalDialog>;

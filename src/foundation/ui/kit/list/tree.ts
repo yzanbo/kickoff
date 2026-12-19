@@ -2,7 +2,7 @@
 import { matchKeyOf } from "@/foundation/ui/commands";
 import type { KeyInput } from "@/foundation/ui/lib/keys";
 import { itemKeys, treeKeys } from "@/foundation/ui/kit/keys";
-import { stepIndex } from "./useRovingList";
+import { stepIndex } from "./roving";
 
 /** 木の 1 つ。children があればフォルダのように開閉できる（"lazy" は開いたときに子を読み込む） */
 export interface TreeNode<K> {

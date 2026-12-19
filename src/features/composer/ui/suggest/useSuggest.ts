@@ -3,7 +3,7 @@ import type { SlashCommandOption } from "@shared/ai/types";
 import type { GitTarget } from "@/foundation/ui/api/workdir";
 import { matchKeyOf } from "@/foundation/ui/commands";
 import { pickerKeys } from "@/foundation/ui/kit/keys";
-import { rovingStep, stepIndex } from "@/foundation/ui/kit/list/useRovingList";
+import { rovingStep, stepIndex } from "@/foundation/ui/kit/list/roving";
 import { createKeyedStore } from "@/foundation/ui/store/keyedStore";
 import { listWorkplaceFiles } from "@/foundation/ui/workplace/workplaceFiles";
 import { useKeyedStore } from "@/foundation/ui/store/useStore";
