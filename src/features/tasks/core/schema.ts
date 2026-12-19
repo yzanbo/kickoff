@@ -407,3 +407,12 @@ ALTER TABLE tasks ADD COLUMN cleanup_notice_at TEXT;
 ALTER TABLE tasks ADD COLUMN cleanup_notice_chat_id INTEGER REFERENCES chats(id) ON DELETE SET NULL CHECK (cleanup_notice_chat_id IS NULL OR cleanup_notice_at IS NOT NULL);
 CREATE INDEX idx_tasks_cleanup_notice_chat ON tasks(cleanup_notice_chat_id);
 `;
+
+/**
+ * v36: レビューの観点と指摘の経緯を、タスクごとに引く索引（1 件の画面・AI の文脈・控えを書くときに task_id で読み、タスクを消すときの ON DELETE CASCADE も
+ * task_id で子の行を探す。索引がなければ表の全行を読む。どちらもレビューの回・指摘を変えるたびに増え続ける）。並びは店の読む順（tables.ts の order）に合わせる
+ */
+export const TASKS_SCHEMA_V36 = `
+CREATE INDEX idx_task_review_viewpoints_task ON task_review_viewpoints(task_id, review_id, position);
+CREATE INDEX idx_task_review_finding_entries_task ON task_review_finding_entries(task_id, id);
+`;
