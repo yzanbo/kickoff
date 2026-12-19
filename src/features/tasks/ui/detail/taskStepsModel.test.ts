@@ -25,8 +25,9 @@ test("リストは作った順に並べ、いまのリスト（最後に使い�
       ["list-2", "直し 1（指摘 3 件）　1/2", true, true, "list:2", [3, 4]],
     ],
   );
-  // 欄の見出しの進みは、いまのリストの数
+  // 欄の見出しの進みは、いまのリストの数。見出しには、どのリストの進みかが分かるよう、いまのリストの名前を続ける（直す指摘の数は付けない）
   assert.deepEqual(view.progress, { checked: 1, total: 2 });
+  assert.equal(view.head, "ステップ　直し 1　1/2");
 });
 
 test("まだリストがなければ、足すと「実装 1」ができる空のリストを開いて出す（レビューの観点はステップの欄に出さない）", () => {
@@ -36,6 +37,7 @@ test("まだリストがなければ、足すと「実装 1」ができる空の
     [["new", "実装 1", true, true, "current", 0]],
   );
   assert.deepEqual(view.progress, { checked: 0, total: 0 });
+  assert.equal(view.head, "ステップ");
   // 空のリストの説明は、完了条件を位置で言わない
   assert.ok(view.lists.every((l) => !/最後|いちばん下/.test(l.texts.empty)));
 });

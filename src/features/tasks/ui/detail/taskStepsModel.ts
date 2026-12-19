@@ -1,7 +1,7 @@
 // 1 件の画面のステップの欄の計算: リスト（実装 N・直し N）を作った順に並べ、いまのリストを示す・見出しの進み・各行のタイトルと詳細・並べ替え。
 // レビューの観点は「レビュー指摘」の欄（レビューごと）に出す
 import { stepProgress } from "@shared/tasks/flow";
-import { countSteps, currentStepList, stepListTitle, stepsOfList, type StepListKind, type TaskStepList } from "@shared/tasks/steps";
+import { countSteps, currentStepList, stepListName, stepListTitle, stepsOfList, type StepListKind, type TaskStepList } from "@shared/tasks/steps";
 import type { TaskDetail, TaskStep } from "@shared/tasks/types";
 import { listDraftTarget, type StepDraftTarget } from "./stepDrafts";
 
@@ -41,6 +41,8 @@ export interface StepsView {
   lists: StepListView[];
   /** 欄の見出しの進み（いまのリスト） */
   progress: { checked: number; total: number };
+  /** 欄の見出し（ステップがあれば、どのリストの進みかが分かるよう、いまのリストの名前と進みを続ける。「ステップ　直し 2　1/2」） */
+  head: string;
 }
 
 /** 見出し（名前と、ステップがあれば進みを全角の空白で続ける） */
@@ -67,7 +69,9 @@ export function stepsViewOf(detail: Pick<TaskDetail, "step_lists" | "steps">): S
   const current = currentStepList(detail.step_lists);
   const lists = detail.step_lists.map((l) => listViewOf(l, stepsOfList(detail.steps, l.id), l.id === current?.id));
   if (current === null) lists.push({ key: "new", head: "実装 1", steps: [], current: true, defaultOpen: true, target: "current", texts: LIST_TEXTS.impl });
-  return { lists, progress: countSteps(current ? stepsOfList(detail.steps, current.id) : []) };
+  const steps = current ? stepsOfList(detail.steps, current.id) : [];
+  const head = current && steps.length > 0 ? `ステップ　${headOf(stepListName(current), steps)}` : "ステップ";
+  return { lists, progress: countSteps(steps), head };
 }
 
 /** ステップ 1 行の表示（1 行なら全文をタイトル、複数行なら先頭行をタイトル・残りを詳細。詳細かチェック記録があるとき開閉を出す） */

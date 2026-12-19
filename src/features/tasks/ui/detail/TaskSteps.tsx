@@ -1,6 +1,5 @@
 import "./TaskSteps.css";
 import { ChevronDown, ChevronRight, GripVertical, ListChecks, Trash2 } from "lucide-react";
-import { stepProgress } from "@shared/tasks/flow";
 import { ACTOR_LABELS, TASK_TEXT_MAX, type TaskDetail, type TaskStep } from "@shared/tasks/types";
 import { matchKeyOf } from "@/foundation/ui/commands";
 import { useFold } from "@/foundation/ui/hooks/useFold";
@@ -131,18 +130,17 @@ function StepList({ projectId, detail, view, stepDrafts }: { projectId: number; 
 }
 
 /**
- * 「ステップ」の欄: リスト（実装 N・直し N）を作った順に並べ、欄・リスト・各行の開閉を独立して保存する。見出しの進みはいまのリスト。
+ * 「ステップ」の欄: リスト（実装 N・直し N）を作った順に並べ、欄・リスト・各行の開閉を独立して保存する。見出しはいまのリストの名前と進み。
  * 実装中は見出しの下に進みのバーを出す（レビューの観点の進みと、修正中の直す指摘の進みはレビュー指摘欄に出す）
  */
 export function TaskSteps({ projectId, detail, stepDrafts }: { projectId: number; detail: TaskDetail; stepDrafts: StepDraftsController }) {
   const { number, state } = detail.task;
   const fold = useFold("tasks", taskSectionFoldKey(projectId, number, "steps"), { defaultOpen: true });
   const view = stepsViewOf(detail);
-  const progress = stepProgress(view.progress.checked, view.progress.total);
   const showStepBar = state === "implementing";
   return (
     <div className={FOLD_ROW.wrap}>
-      <FoldHead look={FOLD_ROW} icon={ListChecks} label={progress ? `ステップ ${progress}` : "ステップ"} open={fold.open} onToggle={fold.toggle} />
+      <FoldHead look={FOLD_ROW} icon={ListChecks} label={view.head} open={fold.open} onToggle={fold.toggle} />
       {showStepBar && (
         <StepProgressBar
           task={{ state, steps_checked: view.progress.checked, steps_total: view.progress.total, steps_list: detail.task.steps_list }}
