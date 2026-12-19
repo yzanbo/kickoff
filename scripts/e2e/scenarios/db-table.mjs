@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 
 const CONNECTION = `[...document.querySelectorAll("[role=tree] .db-tree-connection")].find((b) => b.querySelector(".db-tree-label")?.textContent === "サンプル")`;
+const CARD = `[...document.querySelectorAll(".db-home-card")].find((b) => b.querySelector(".db-home-card-name")?.textContent === "サンプル")`;
 const TABLE = `[...document.querySelectorAll("[role=tree] .db-tree-object")].find((b) => b.querySelector(".db-tree-label")?.textContent === "users")`;
 const GRID = `document.querySelector("[role=grid]")`;
 
@@ -10,6 +11,9 @@ export default {
   title: "ツールパネルの DB で SQLite の表を開くと、列と行が出る",
   async setup(ctx) {
     await ctx.openSide(ctx.fixture.projects.alpha, "db");
+    // ツールパネルは狭いので、左の一覧（木）は隠れていて重ねて出す形になる。ホームの接続のカードを押すと、その接続を開いた一覧が重なって出る
+    await ctx.waitFor(`${CONNECTION} || ${CARD}`, "接続「サンプル」が出る");
+    await ctx.eval(`(${CONNECTION} || ${CARD}.click(), 1)`);
     await ctx.waitFor(CONNECTION, "接続「サンプル」が木に出る");
   },
   async act(ctx) {
