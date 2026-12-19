@@ -96,21 +96,26 @@ export const WorkspacePage = memo(function WorkspacePage({
   // まとまり（グループ別のグループ・No Group、作業場所別の作業場所、タスク別のタスク）の中の行で隠す項目（見出しと同じことを言うため。グループは自分で作ったグループの見出しを出しているときだけ）
   const headField = list.layout.grouping === "group" && !list.layout.showGroups ? null : headShownField(list.layout.grouping);
   // 要対応・固定（まとまりの外）の行は、どのグループ・作業場所かがわかるようチップを残す。要対応の行の後ろには下書きを並べない
-  const renderRow = (chat: Chat, bucket?: ChatBucket<PlacedDraft>) => renderChat(chat, bucket, bucket?.kind === "waiting", false);
+  const renderRow = (chat: Chat, bucket?: ChatBucket<PlacedDraft>) => renderChat(chat, bucket, bucket?.kind === "waiting");
   // inWaiting: 要対応のまとまりの中の行（親の下の子も）。並べ替えない（落とすと見えていないグループの中の並びが変わり、手動の並びに切り替わるため）。
-  // nested: 親の行の中の子の行。どちらも同じチャットがほかにも出うる置き場なので、行の置き場（place）を分ける。
+  // parentPlace: 親の行の中の子の行なら、親の行の置き場（undefined = いちばん外の行）。
   // headTask: 子の行の上のタスク別の見出しのタスクの番号（子はほかのタスクにつながることがあるので、行ごとに比べる）
-  const renderChat = (chat: Chat, bucket: ChatBucket<PlacedDraft> | undefined, inWaiting: boolean, nested: boolean, headTask?: number) => {
+  const renderChat = (chat: Chat, bucket: ChatBucket<PlacedDraft> | undefined, inWaiting: boolean, parentPlace?: string, headTask?: number) => {
+    const nested = parentPlace !== undefined;
+    // 行の置き場: いちばん外の行は要対応か一覧か、子の行は親の行の置き場に親の ID を足した道筋（"waiting/18/19" = 要対応の 18 の下の 19 の下）。
+    // 同じチャットは要対応と一覧・絞り込みで親の外に並べた行と親の下・2 か所に出る親の下にも出るので、名前の変更の入力欄・メニューの印・
+    // 並べ替えの線と子にする枠は、置き場とチャットで引いて押した行・重ねた行にだけ出す（同じ置き場に同じチャットは 1 つしかない）
+    const place = parentPlace ?? (inWaiting ? "waiting" : "list");
     const outside = inWaiting || bucket?.key === pinnedKey(project.id);
     // タスク別では、まとまりの外でない行は自分のタスクの見出し（中の固定・状態の小見出しも）の下にある。子の行は親の見出しの下
     const head = nested ? headTask : list.layout.grouping === "task" && !outside ? chat.task?.number : undefined;
     return (
       <Fragment key={chat.id}>
         {rows.renderRow(chat, {
-          place: `${inWaiting ? "waiting" : "list"}${nested ? "/child" : ""}`,
+          place,
           // 子チャットは親の行の中にだけ置く（開閉と数。孫・ひ孫も同じ形で）
-          after: <ChildChatRows parentId={chat.id} parentArchived={chat.archived_at !== null} childrenOf={childChats} renderRow={(child) => renderChat(child, undefined, inWaiting, true, head)} />,
-          reorder: inWaiting ? undefined : rowReorder(chat),
+          after: <ChildChatRows parentId={chat.id} parentArchived={chat.archived_at !== null} childrenOf={childChats} renderRow={(child) => renderChat(child, undefined, inWaiting, `${place}/${chat.id}`, head)} />,
+          reorder: inWaiting ? undefined : rowReorder(chat, place),
           // タスクは見出しと同じタスクのときだけ、名前に番号と状態を重ねない
           hide: outside ? undefined : headField === "task" ? (head !== undefined && chat.task?.number === head ? "task" : undefined) : (headField ?? undefined),
           // 状態・要対応で絞ると子チャットも親の外に 1 行で並ぶので、子チャットだと分かるバッジを付ける
