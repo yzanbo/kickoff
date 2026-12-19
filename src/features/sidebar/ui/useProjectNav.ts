@@ -17,7 +17,7 @@ import { PROJECT_DRAG_TYPE } from "@/features/chatList/ui";
 import { useWorkspaceSwipe } from "./useWorkspaceSwipe";
 import { projectMoves } from "./commands";
 import { useAllDrafts, useDraftPlacesArrived } from "@/features/chatPanel/ui";
-import { samePinGroup } from "./projectListModel";
+import { foldTargets, samePinGroup } from "./projectListModel";
 import { showProjectScreen, useProjectScreenReceiver } from "./projectScreen";
 import { pickCurrent } from "./currentProjectModel";
 
@@ -84,10 +84,11 @@ export function useProjectNav(chats: Record<number, Chat[]>) {
   }, [savedId]);
   // 下の丸の右クリックメニュー（プロジェクトに対する操作）
   const projectMenu = useProjectMenu(projects);
-  // チャット一覧の開閉（プロジェクトのまとまりのキーで覚える。見出しの行の「すべて閉じる / 開く」でそろえる）。set は参照が変わらない（memo したページに渡す）
+  // チャット一覧の開閉（プロジェクトのまとまりのキーで覚える。見出しの行の「すべて閉じる / 開く」でそろえる）。set は参照が変わらない（memo したページに渡す）。
+  // 読むのは描くページ（共通だけのときは、並びから外れた共通も）
   const projectFolds = useFolds(
     "sidebar",
-    ordered.map((p) => projectKey(p.id)),
+    foldTargets(projects, visible, ordered).map((p) => projectKey(p.id)),
   );
   const { set: setProjectOpen } = projectFolds;
   const setCollapsed = useCallback((id: number, collapsed: boolean) => setProjectOpen(projectKey(id), !collapsed), [setProjectOpen]);
