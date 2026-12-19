@@ -10,6 +10,7 @@ import {
   closingPicksOf,
   doneConfirmTitle,
   firstLine,
+  lockChatOpenOf,
   moveLockOf,
   remainingWorktrees,
   stateActionsOf,
@@ -98,13 +99,15 @@ test("状態を移す操作: レビュー中は「終えて確認にする」（
   assert.deepEqual(exits({ state: "spec_reviewing", review_started: false, review_back_state: null }), [["spec_writing", "レビューを中断して、仕様作成に戻す", "undo"]]);
 });
 
-test("状態のメニュー: ロック中は項目を出さずに作業中のチャットの知らせだけ（レビュー中の「終える」「中断して戻す」も出さない）。ロックしていなければ移す操作", () => {
+test("状態のメニュー: ロック中は移す項目を出さずに作業中のチャットの知らせと、そのチャットを開く項目だけ（レビュー中の「終える」「中断して戻す」も出さない）。ロックしていなければ移す操作", () => {
+  const open = { chatId: 7, label: "チャット「実装」を開く" };
   assert.deepEqual(stateMenuOf(makeTaskSummary(1, { state: "implementing", lock: lockOf("busy") })), {
     kind: "locked",
     notice: "チャット「実装」で AI が作業中です。止めてから移せます",
+    open,
   });
   const reviewing = makeTaskSummary(1, { state: "impl_reviewing", review_started: true, review_back_state: "impl_review_waiting", lock: lockOf("answer_waiting") });
-  assert.deepEqual(stateMenuOf(reviewing), { kind: "locked", notice: "チャット「実装」の AI が返事を待っています。止めると移せます（答えると作業が続きます）" });
+  assert.deepEqual(stateMenuOf(reviewing), { kind: "locked", notice: "チャット「実装」の AI が返事を待っています。止めると移せます（答えると作業が続きます）", open });
   // ロックが外れたら、いつもの移す操作（レビュー中なら終える・中断して戻す）
   const free = { ...reviewing, lock: null };
   assert.deepEqual(stateMenuOf(free), { kind: "actions", groups: [{ label: null, actions: stateActionsOf(free) }] });
@@ -112,6 +115,12 @@ test("状態のメニュー: ロック中は項目を出さずに作業中のチ
     stateActionsOf(free).map((a) => a.to),
     ["impl_review_checking", "impl_review_waiting"],
   );
+});
+
+test("ロックしているチャットを開く: ID で開き、ボタンの名前は知らせと同じく長い名前を省く", () => {
+  assert.deepEqual(lockChatOpenOf(lockOf("queued")), { chatId: 7, label: "チャット「実装」を開く" });
+  const long = { ...lockOf("busy"), chat_id: 9, chat_name: "タスクの流れを作り直すための実装チャット" };
+  assert.deepEqual(lockChatOpenOf(long), { chatId: 9, label: "チャット「タスクの流れを作り直すための実…」を開く" });
 });
 
 test("人が移せない理由: ロック中は人が状態を移すときの知らせ（知らせのボタンも押せない）。移す操作の一覧はロックで変えない", () => {
