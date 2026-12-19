@@ -23,7 +23,7 @@ export function createServiceViews(core: TaskServiceCore, deps: TaskServiceDeps)
   const { tasks, steps, records, reviews, githubLinks, candidates, rootOf, folderPathOf, require, sync } = core;
 
   /** 片付けの知らせ（出ていなければ null。戻す先のロックは完了・取消にした AI のチャットとその子孫、作業中はアーカイブしていないタスクのチャットで見る） */
-  const cleanupOf = (project: Project, t: TaskRow) => cleanupNoticeOf(t, { last: () => records.events.stateChanges(t.id).at(-1), lockOn: (back) => deps.locks.chatLockOf(back, t.cleanup_notice_chat_id), chatsWorking: () => deps.chatsOf(project, t).some((c) => c.archived_at === null && deps.locks.busy(c.id)) });
+  const cleanupOf = (project: Project, t: TaskRow) => cleanupNoticeOf(t, { last: () => records.events.lastStateChange(t.id), lockOn: (back) => deps.locks.chatLockOf(back, t.cleanup_notice_chat_id), chatsWorking: () => deps.chatsOf(project, t).some((c) => c.archived_at === null && deps.locks.busy(c.id)) });
 
   /** 1 つのタスクの行（フォルダがあるかだけ確かめる。なければ置き場を読んで見つけ直す） */
   const summaryOf = async (project: Project, number: number): Promise<{ row: TaskRow; summary: TaskSummary }> => {
@@ -37,7 +37,7 @@ export function createServiceViews(core: TaskServiceCore, deps: TaskServiceDeps)
     const review = reviewGlanceOf(row, {
       completed: reviews.completedCountOf(row.id),
       startedSides: reviews.startedSides(project.id).get(row.id) ?? [],
-      last: () => records.events.stateChanges(row.id).at(-1),
+      last: () => records.events.lastStateChange(row.id),
       viewpoints: reviews.viewpoints.countOf(row.id),
     });
     return {
@@ -52,7 +52,7 @@ export function createServiceViews(core: TaskServiceCore, deps: TaskServiceDeps)
     const [counts, reviewCounts, findingCounts] = [steps.counts(project.id), reviews.completedCounts(project.id), reviews.fixRecords.countsIn(project.id, new Map(found.tasks.map((t) => [t.id, t.state])))];
     const [startedSides, viewpointCounts] = [reviews.startedSides(project.id), reviews.viewpoints.counts(project.id)];
     const glance = (t: TaskRow) =>
-      reviewGlanceOf(t, { completed: reviewCounts.get(t.id) ?? 0, startedSides: startedSides.get(t.id) ?? [], last: () => records.events.stateChanges(t.id).at(-1), viewpoints: viewpointCounts.get(t.id) });
+      reviewGlanceOf(t, { completed: reviewCounts.get(t.id) ?? 0, startedSides: startedSides.get(t.id) ?? [], last: () => records.events.lastStateChange(t.id), viewpoints: viewpointCounts.get(t.id) });
     const proposals = records.proposals.pending({ projectId: project.id });
     const byTask = countBy(proposals, (p) => p.task_id);
     const byCandidate = countBy(proposals, (p) => p.candidate_path);

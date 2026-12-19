@@ -31,6 +31,8 @@ export interface TaskLocks {
   chatLockOf(state: TaskState, chatId: number | null): TaskLock | null;
   /** そのチャットが作業中か（コアがターンを開いているか。片付けの知らせの、つないだチャットの作業中） */
   busy(chatId: number): boolean;
+  /** ロックを決めるのに見るチャット（chatId のチャットとその子孫の ID。lockOf・chatLockOf が見るもの。null なら空。見張りが求め直すタスクを絞るのに使う） */
+  familyOf(chatId: number | null): number[];
 }
 
 /** 止めたあとに自動で送られる送信待ちがあるか（送信待ちを止めた・1 件目の上に一時停止の印があるなら送られない） */
@@ -72,5 +74,6 @@ export function createTaskLocks(d: TaskLockDeps): TaskLocks {
       return taskLockOf(state, factsOf(chat, null), descendantsOf(d.chats, chat.id).map((c) => factsOf(c, null)));
     },
     busy: (chatId) => d.runner.isBusy(chatId),
+    familyOf: (chatId) => (chatId === null ? [] : [chatId, ...descendantsOf(d.chats, chatId).map((c) => c.id)]),
   };
 }

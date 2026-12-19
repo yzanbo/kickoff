@@ -53,7 +53,7 @@ async function setupInChat(state: TaskState, selected: boolean, send: TaskStartD
     chatsChanged: () => undefined,
     importChats: () => new Map(),
     implWorkplaceOf: (p, t) => workplace.resolve(p, t),
-    locks: { lockOf: () => null, underWorker: () => false, chatLockOf: () => null, busy: () => false },
+    locks: { lockOf: () => null, underWorker: () => false, chatLockOf: () => null, busy: () => false, familyOf: () => [] },
   });
   const task = service.tasks.insert({ project_id: project.id, number: 1, folder: "0001_送れない", state, impl_workplace_kind: "main", impl_worktree_path: null });
   const taskDir = service.folderPathOf(project, task.folder);

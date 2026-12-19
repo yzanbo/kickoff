@@ -41,7 +41,7 @@ function setupWorkers() {
     chatsChanged: () => undefined,
     importChats: () => new Map(),
     implWorkplaceOf: (p, t) => workplace.resolve(p, t),
-    locks: { lockOf: () => locks.now, underWorker: () => false, chatLockOf: () => null, busy: () => false },
+    locks: { lockOf: () => locks.now, underWorker: () => false, chatLockOf: () => null, busy: () => false, familyOf: () => [] },
   });
   const cancels: (StoppedWorkPlan | null)[] = [];
   const edits = createTaskEdits(service, clock, { chatTitle: () => null, projectName: () => null }, { mark: () => undefined, cancel: (plan) => void cancels.push(plan) });

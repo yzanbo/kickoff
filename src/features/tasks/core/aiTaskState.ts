@@ -63,7 +63,7 @@ export async function runTaskStateTool(
   if (row.state === to) return `${label}は、もう${TASK_STATE_LABELS[to]}です。`;
   const leaving = reviewingSideOf(row.state);
   const finishing = leaving !== null ? d.service.reviews.startedReview(row.id, leaving) : undefined;
-  const back = reviewBackOf(d.service.records.events.stateChanges(row.id).at(-1), row.state);
+  const back = reviewBackOf(d.service.records.events.lastStateChange(row.id), row.state);
   const leave = back === null ? null : reviewLeaveOf(row.state, to, finishing !== undefined, back);
   // 回が始まる前に確認へ移すのは、承認を聞く前に断る（setState も同じ決まりで断る）
   if (leave?.kind === "not_started") throw new Error(AI_REVIEW_NOT_STARTED);

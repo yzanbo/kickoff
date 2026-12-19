@@ -227,7 +227,9 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     glanceOf: (row) => {
       const project = projectOf(row.project_id);
       const [lock, cleanup] = [locks.lockOf(row), project ? service.cleanupOf(project, row) : null];
-      return lock === null && cleanup === null ? null : { lock, cleanup };
+      // 見たチャット: ロックは作業を頼まれたチャットと子孫、片付けの知らせは完了・取消にした AI のチャットと子孫（戻す先のロック）・つないだチャット（作業中）
+      const noticeChats = row.cleanup_notice_at === null ? [] : [...locks.familyOf(row.cleanup_notice_chat_id), ...(project ? chats.chatIdsOf(project, row) : [])];
+      return { glance: lock === null && cleanup === null ? null : { lock, cleanup }, chats: [...locks.familyOf(row.worker_chat_id), ...noticeChats] };
     },
     log: k.log,
   });

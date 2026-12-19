@@ -61,7 +61,7 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">, stop
     const side = reviewingSideOf(t.state);
     if (side === null || to === t.state) return null;
     const started = s.reviews.startedReview(t.id, side) !== undefined;
-    const back = reviewBackOf(s.records.events.stateChanges(t.id).at(-1), t.state) ?? reviewFallbackBackOf(side);
+    const back = reviewBackOf(s.records.events.lastStateChange(t.id), t.state) ?? reviewFallbackBackOf(side);
     const blocked = actor === "user" && via !== undefined ? reviewExitBlockReason(t.state, to, via, { started, back }) : null;
     if (blocked !== null) throw new Invalid(blocked);
     const leave = reviewLeaveOf(t.state, to, started, back, actor === "user" && via === "undo");
@@ -76,7 +76,7 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">, stop
    */
   function refuseUndo(t: TaskRow, to: TaskState, via: TaskMoveVia | undefined): void {
     if (via !== "undo") return;
-    const back = cleanupBackOf(t, () => s.records.events.stateChanges(t.id).at(-1));
+    const back = cleanupBackOf(t, () => s.records.events.lastStateChange(t.id));
     const blocked = undoBlockReason(t.state, to, via, back);
     if (blocked !== null) throw new Invalid(blocked);
     const lock = to === back ? s.locks.chatLockOf(to, t.cleanup_notice_chat_id) : null;
