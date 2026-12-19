@@ -20,9 +20,11 @@ import { WORKTREES_SCHEMA_V1, WORKTREES_SCHEMA_V12, WORKTREES_SCHEMA_V6 } from "
 /**
  * v33: 子チャットは家系のいちばん上の親チャットと同じタスクになる（tasks の chatLinks.ts の resolveChatTaskOrigin）ので、子チャット自身の
  * task_chats の行をなくす。chat の表（chats・chat_events）と tasks の表（task_chats・task_proposals）を一緒に書くので、両方を知る組み立てに置く。
- * どのチャットのタスクも黙って変えないよう、行のある子チャットごとに、書き換える前の形で決める: いちばん近い、行を持つ先祖の task_id が自分の行の
- * task_id と同じ（どちらも null でない）で、そこまでの先祖が同じプロジェクトでノートを持たない（タスクのフォルダの中のファイルのつながりを SQL では
- * 決めきれない）ときだけ行を消して親に従わせる。ほかは、親から外して（childChats の detachChat と同じ列を変え、同じお知らせと child_moved を残す）
+ * どのチャットのタスクも黙って変えないよう、行のある子チャットごとに、書き換える前の形で決める: 同じプロジェクトの先祖を上へたどり（親のある
+ * チャットのノートは新しい決まりでは効かないので通り抜ける）、いちばん近い、行を持つ先祖の task_id か、行のないいちばん上の親チャットのノートが
+ * タスクのフォルダの中ならそのタスク（resolveChatTaskOrigin と同じく tasks.folder で引く。フォルダの決め方は taskFolderOfNotePath と同じで、置き場
+ * 「タスク」の直下のフォルダの中のファイル。タスク候補と「.」で始まるものは除く）が、自分の行の task_id と同じ（どちらも null でない）
+ * ときだけ行を消して親に従わせる。ほかは、親から外して（childChats の detachChat と同じ列を変え、同じお知らせと child_moved を残す）
  * 行を残す（親のないチャットは自分の行が効くので、その子チャットと子孫のつながりも変わらない）。アーカイブ・ゴミ箱のチャットも同じ。
  * 最後に、まだ押されていない子チャットへのつなぎ替えの確かめを「済み」にする（子チャットはつなぎ替えない。chats.ts の relinkApplies）
  */
@@ -32,11 +34,18 @@ WITH RECURSIVE walk(child_id, project_id, task_id, at_id, steps) AS (
   SELECT c.id, c.project_id, l.task_id, c.parent_chat_id, 0 FROM chats c JOIN task_chats l ON l.chat_id = c.id WHERE c.parent_chat_id IS NOT NULL
   UNION ALL
   SELECT w.child_id, w.project_id, w.task_id, a.parent_chat_id, w.steps + 1 FROM walk w JOIN chats a ON a.id = w.at_id
-  WHERE a.project_id = w.project_id AND a.note_path IS NULL AND a.parent_chat_id IS NOT NULL AND w.steps < 64
+  WHERE a.project_id = w.project_id AND a.parent_chat_id IS NOT NULL AND w.steps < 64
     AND NOT EXISTS (SELECT 1 FROM task_chats x WHERE x.chat_id = a.id)
 )
 INSERT INTO v33_child_rows (chat_id, follow)
-SELECT w.child_id, EXISTS (SELECT 1 FROM chats a JOIN task_chats x ON x.chat_id = a.id WHERE a.id = w.at_id AND a.project_id = w.project_id AND x.task_id = w.task_id)
+SELECT w.child_id,
+  EXISTS (SELECT 1 FROM chats a JOIN task_chats x ON x.chat_id = a.id WHERE a.id = w.at_id AND a.project_id = w.project_id AND x.task_id = w.task_id)
+  OR EXISTS (
+    SELECT 1 FROM chats a JOIN tasks t ON t.id = w.task_id AND t.project_id = a.project_id
+    WHERE a.id = w.at_id AND a.project_id = w.project_id AND a.parent_chat_id IS NULL AND NOT EXISTS (SELECT 1 FROM task_chats x WHERE x.chat_id = a.id)
+      AND a.note_path LIKE 'タスク/%/%' AND t.folder = substr(a.note_path, 5, instr(substr(a.note_path, 5), '/') - 1)
+      AND t.folder <> 'タスク候補' AND t.folder NOT LIKE '.%'
+  )
 FROM walk w WHERE NOT EXISTS (SELECT 1 FROM walk v WHERE v.child_id = w.child_id AND v.steps > w.steps);
 INSERT INTO chat_events (chat_id, type, data)
 SELECT c.id, 'notice', json_object('message', '子チャットは親チャットと同じタスクになる決まりになったので、このチャットだけにあったタスクのつながりを変えないよう、親チャットから外しました')

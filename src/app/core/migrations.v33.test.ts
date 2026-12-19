@@ -103,15 +103,28 @@ test("移行 v33: 親と同じタスクの子チャットの行は消して子�
   }
 });
 
-test("移行 v33: そこまでの先祖にノートのチャットがある・ほかのプロジェクトの親なら決めきれないので親から外し、子チャットへのつなぎ替えの確かめは済みにする", () => {
+test("移行 v33: いちばん上の親チャットのノートがタスクのフォルダの中ならそのタスクで決め、親のあるノートのチャットは通り抜ける。ほかのプロジェクトの親は決めきれないので親から外し、子チャットへのつなぎ替えの確かめは済みにする", () => {
   const file = path.join(tempDir(), DB_FILE);
   const v32 = openDb(file, MIGRATIONS.slice(0, 32));
   const { task, chat, row, relink } = seedV32(v32);
-  const t1 = task(1);
-  // ノートのチャット（タスクのフォルダの中。行なし）の子（t1）と、ノートのチャットでも行があればその行で決める
+  const [t1, t2] = [task(1), task(2)];
+  // いちばん上の親がノートのチャット（タスク 1 のフォルダの中。行なし）: 同じタスクの子は従い、違うタスクの子は親から外す
   const note = chat("ノート", null, { note: "タスク/0001_t1/t1.md" });
   const noteChild = chat("ノートの子", note);
   row(noteChild, t1);
+  const noteOther = chat("ノートの違う子", note);
+  row(noteOther, t2);
+  // 親のあるノートのチャット（タスク 2 のフォルダの中）は通り抜け、その上の行（タスク 1）で決める
+  const top = chat("上", null);
+  row(top, t1);
+  const midNote = chat("間のノート", top, { note: "タスク/0002_t2/t2.md" });
+  const midNoteChild = chat("間のノートの子", midNote);
+  row(midNoteChild, t1);
+  // タスク候補のフォルダのノートはタスクにならない
+  const memo = chat("候補のノート", null, { note: "タスク/タスク候補/a.md" });
+  const memoChild = chat("候補のノートの子", memo);
+  row(memoChild, t1);
+  // ノートのチャットでも行があればその行で決める
   const linkedNote = chat("つないだノート", null, { note: "メモ/a.md" });
   row(linkedNote, t1);
   const linkedNoteChild = chat("つないだノートの子", linkedNote);
@@ -123,16 +136,16 @@ test("移行 v33: そこまでの先祖にノートのチャットがある・�
   row(strayChild, t1);
   // 確かめ: 子のまま残る子チャットへのものは済みに、親から外したもの・押したものはそのまま
   const stays = relink(t1, linkedNoteChild);
-  const moved = relink(t1, noteChild);
+  const moved = relink(t1, strayChild);
   const done = relink(t1, linkedNoteChild, "accepted");
   v32.close();
 
   const db = openDb(file, MIGRATIONS.slice(0, 33));
   try {
     const parentOf = (id: number) => (db.prepare("SELECT parent_chat_id FROM chats WHERE id = ?").get(id) as { parent_chat_id: number | null }).parent_chat_id;
-    assert.deepEqual([noteChild, linkedNoteChild, strayChild].map(parentOf), [null, linkedNote, null]);
+    assert.deepEqual([noteChild, noteOther, midNoteChild, memoChild, linkedNoteChild, strayChild].map(parentOf), [note, null, midNote, null, linkedNote, null]);
     const rows = db.prepare("SELECT chat_id FROM task_chats ORDER BY chat_id").all().map((r) => r.chat_id);
-    assert.deepEqual(rows, [noteChild, linkedNote, strayChild]);
+    assert.deepEqual(rows, [noteOther, top, memoChild, linkedNote, strayChild]);
     const statusOf = (id: number) => ({ ...db.prepare("SELECT status, resolved_at IS NOT NULL AS resolved FROM task_proposals WHERE id = ?").get(id) });
     assert.deepEqual([stays, moved, done].map(statusOf), [
       { status: "stale", resolved: 1 },
