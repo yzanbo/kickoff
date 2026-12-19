@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { proposalIdOf } from "@shared/tasks/tools";
-import { makeCandidateItem, makeTaskProposal, makeTaskReview, makeTaskReviewViewpoint, makeTaskStep, makeTaskStepList, makeTaskSummary } from "@shared/tasks/testing";
+import { makeCandidateItem, makeTaskProposal, makeTaskReview, makeTaskReviewFinding, makeTaskReviewViewpoint, makeTaskStep, makeTaskStepList, makeTaskSummary } from "@shared/tasks/testing";
 import type { TaskStep, TaskSummary } from "@shared/tasks/types";
 import { answeredProposals, candidateListLine, proposalResultsContext, proposalText, taskBodyLines, taskDetailText, taskListLine, taskListText, taskContext, type AiTaskView } from "./aiText";
 
@@ -200,6 +200,58 @@ test("レビューの行: 側ごとの完了の回数と終えていない回。
     "  - [ ] 観点 ID 6（仕様）: 受け入れ",
   ]);
   assert.equal(reviewing([current])[1], "- いまのレビュー「実装後レビュー 2 回目」の観点: まだありません（edit_task の write_viewpoints で見る観点を書く）");
+});
+
+test("指摘の行: 指示に添える文脈は済んだ指摘（修正済み・見送り）を 1 行にし、未対応と ☑ の未対応は全文。read_task は全部を全文で出す", () => {
+  const findings = [
+    makeTaskReviewFinding(1, "保存が遅い", { status: "fixed", selected_for_fix: true, evidence: "計測で 3 秒", body: "索引がない", resolution: "索引を足した" }),
+    makeTaskReviewFinding(2, "名前が長い", { status: "wont_fix", side: "spec", part: "spec", body: "画面からはみ出す", resolution: "このままでよい" }),
+    makeTaskReviewFinding(3, "消えない", { selected_for_fix: true, evidence: "手で試した", body: "ゴミ箱に入らない" }),
+    makeTaskReviewFinding(4, "色が薄い", { body: "見えにくい" }),
+  ];
+  const view = (state: TaskSummary["state"], list = findings): AiTaskView =>
+    running({
+      summary: makeTaskSummary(63, { state, open_findings_count: 2, total_findings_count: 4, fix_selected_total: 2, fix_selected_done: 1 }),
+      stepLists: [],
+      steps: [],
+      refs: [],
+      findings: list,
+    });
+  const open3 = "  - ID 3: 消えない［未対応・☑・AI に任せてよい・実装後レビュー（コード）・実装後レビュー 1 回目で報告］ / 根拠: 手で試した / 内容: ゴミ箱に入らない";
+  const open4 = "  - ID 4: 色が薄い［未対応・AI に任せてよい・実装後レビュー（コード）・実装後レビュー 1 回目で報告］ / 内容: 見えにくい";
+  const note = "- 修正済み・見送りの指摘は題だけです（根拠・内容・答え・修正内容は read_task で読む）";
+  assert.deepEqual(taskBodyLines(view("impl_review_checking")).slice(3), [
+    "- レビュー指摘（未対応 2 / 全 4 件）:",
+    "  - ID 1: 保存が遅い［修正済み］",
+    "  - ID 2: 名前が長い［見送り］",
+    open3,
+    open4,
+    note,
+  ]);
+  // 修正中も、今回直す ☑ のうち済んだものは 1 行（済んだかは見出しの数と［修正済み］で分かる）
+  assert.deepEqual(taskBodyLines(view("impl_review_fixing")).slice(3), [
+    "- 今回直すレビュー指摘（☑。1/2 対応済み。☑ の指摘だけを、答えがあればその答えに従って直す）:",
+    "  - ID 1: 保存が遅い［修正済み］",
+    open3,
+    "- そのほかのレビュー指摘（今回は直さない）:",
+    "  - ID 2: 名前が長い［見送り］",
+    open4,
+    note,
+  ]);
+  // 済んだ指摘がなければ、1 行にした旨の行も出さない
+  assert.deepEqual(taskBodyLines(view("impl_review_checking", findings.slice(2))).slice(4), [open3, open4]);
+  // read_task は済んだ指摘も根拠・内容・修正内容（見送りは見送り理由）まで出し、1 行にした旨の行は出さない
+  const read = taskBodyLines(view("impl_review_checking"), "read").slice(3);
+  assert.deepEqual(read, [
+    "- レビュー指摘（未対応 2 / 全 4 件）:",
+    "  - ID 1: 保存が遅い［修正済み・☑・実装後レビュー（コード）・実装後レビュー 1 回目で報告］ / 根拠: 計測で 3 秒 / 内容: 索引がない / 修正内容: 索引を足した",
+    "  - ID 2: 名前が長い［見送り・仕様レビュー（仕様）・実装後レビュー 1 回目で報告］ / 内容: 画面からはみ出す / 見送り理由: このままでよい",
+    open3,
+    open4,
+  ]);
+  const detail = taskDetailText({ project: "p", view: view("impl_review_checking"), chats: [], results: { list: [], recent: true }, self: "" });
+  assert.ok(detail.includes(read[1]) && !detail.includes(note));
+  assert.ok((taskContext({ task: { view: view("impl_review_checking"), link: "direct" }, otherPending: [] }) ?? "").includes("  - ID 1: 保存が遅い［修正済み］\n"));
 });
 
 test("ツールの結果: 一覧は除いた数・探した文・タスク候補・取り込み待ち、1 件はタスクのチャットとこのチャットのつながり", () => {
