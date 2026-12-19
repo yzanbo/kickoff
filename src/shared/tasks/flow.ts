@@ -2,6 +2,7 @@
 // コア・画面・AI のツールで同じものを使う（一覧の並び・大グループ・誰の番は @shared/chat/chatTask）
 import { isAiTurnState, TASK_STATE_LABELS, type TaskState } from "@shared/chat/chatTask";
 import { reviewCheckingStateOf, reviewFallbackBackOf, reviewingSideOf } from "./reviews";
+import { workListOf } from "./steps";
 import type { CandidateState, ProposalPayload, TaskMoveVia, TaskSummary } from "./types";
 
 /**
@@ -74,18 +75,33 @@ export function reviewExitActionsOf(task: Pick<TaskSummary, "state" | "review_st
  * 実装ステップ作成 → 実装中・実装中 → 実装後レビュー待ち・実装後レビュー中 → 実装後レビュー確認・実装後レビュー修正ステップ作成 → 実装後レビュー修正中・
  * 実装後レビュー修正中 → 実装後レビュー修正済み
  */
-const NEXT_STATES: Partial<Record<TaskState, TaskState>> = {
+const NEXT_STATES: Record<TaskState, TaskState | null> = {
+  spec_writing: null,
   spec_reviewing: "spec_review_checking",
+  spec_review_checking: null,
   spec_review_fixing: "spec_review_fixed",
+  spec_review_fixed: null,
+  impl_waiting: null,
   impl_step_writing: "implementing",
   implementing: "impl_review_waiting",
+  impl_review_waiting: null,
   impl_reviewing: "impl_review_checking",
+  impl_review_checking: null,
   impl_review_fix_step_writing: "impl_review_fixing",
   impl_review_fixing: "impl_review_fixed",
+  impl_review_fixed: null,
+  done: null,
+  cancelled: null,
 };
 
 /** AI が作業を終えたときの既定の移り先（人の番・完了・取消は null） */
-export const nextStateOf = (state: TaskState): TaskState | null => NEXT_STATES[state] ?? null;
+export const nextStateOf = (state: TaskState): TaskState | null => NEXT_STATES[state];
+
+/**
+ * ステップ作成から、書き終えて同じ種類のリストの作業中へ進んだ移しか（実装ステップ作成 → 実装中・実装後レビュー修正ステップ作成 → 実装後レビュー修正中）。
+ * そのリストで作業を続けるので、作業場所・☑・リストを、ほかの状態から直に入ったときと分ける（workplace.ts・fixTargets.ts・stepListModel.ts）
+ */
+export const isStepsWrittenMove = (from: TaskState, to: TaskState): boolean => workListOf(from)?.stage === "writing" && NEXT_STATES[from] === to;
 
 /** 確かめがいまも押せるかを決める、タスクと候補のいまの様子（ないものは null） */
 export interface ProposalTarget {

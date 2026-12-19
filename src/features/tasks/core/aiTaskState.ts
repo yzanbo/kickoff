@@ -15,8 +15,10 @@ import { AI_REVIEW_NOT_STARTED, reviewBackOf, reviewLeaveOf } from "./reviewRoun
 /** 完了・取消にしたあとの片付けの案内（人が 1 件の画面の片付けの知らせで、片付けるか、完了・取消にする前へ戻すかを選ぶので、AI は自分では片付けない） */
 const CLEANUP_BY_USER = "片付け（つないだチャットのアーカイブ・ワークツリーを消す）は、利用者が 1 件の画面の片付けの知らせで選びます。";
 
-/** 移したあとに次にすること（なければ空。人の番の状態では、AI は自分で先へ進めずに止まる） */
-const AFTER_MOVE: Partial<Record<TaskState, string>> = {
+/** 移したあとに次にすること（null = 添えない。人の番の状態では、AI は自分で先へ進めずに止まる）。状態を足したら、ここに書かないと型の誤りになる */
+const AFTER_MOVE: Record<TaskState, string | null> = {
+  // 実装中は、ステップの進みに合わせた案内をタスクの文脈（aiStateText.ts の状態ごとの案内）で出すので、ここでは添えない
+  implementing: null,
   impl_waiting: "実装を始めるかは利用者が決めます。",
   spec_review_fixed: "再レビューか実装へ進むかは利用者が決めます。",
   impl_review_waiting: "実装後レビューを頼むか、そのまま完了にするかは利用者が決めます。",

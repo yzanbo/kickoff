@@ -1,8 +1,10 @@
 // タスクの AI ツール（edit_task）のうち、レビュー指摘の登録・更新・答え・☑ の付け直し（aiTaskWrites.ts から呼ぶ）
 import type { Project } from "@shared/projects/types";
 import { TASK_STATE_LABELS, type TaskState } from "@shared/chat/chatTask";
-import { findingChipLabel } from "@shared/tasks/findings";
+import { findingChipLabel, fixingSideOf } from "@shared/tasks/findings";
+import { nextStateOf } from "@shared/tasks/flow";
 import { FINDING_STATUS_LABELS, reviewTitle, type FindingStatus, type ReviewPart, type ReviewWorkplace, type TaskReviewFinding } from "@shared/tasks/reviews";
+import { isStepWritingState } from "@shared/tasks/steps";
 import { need, type TaskToolDeps } from "./aiTaskBase";
 import type { TaskRow } from "./db/tasks";
 import { answerBodyOfTool, type ChipInput } from "./findingModel";
@@ -21,8 +23,11 @@ export interface FindingToolInput extends ChipInput {
   finding_ids?: number[];
 }
 
-/** 直し終えたら移す先（修正中の状態ごと。☑ の指摘が全部対応済みになったら案内する） */
-const FIXED_STATES: Partial<Record<TaskState, TaskState>> = { spec_review_fixing: "spec_review_fixed", impl_review_fixing: "impl_review_fixed" };
+/**
+ * 直し終えたら移す先（修正中の状態だけ。☑ の指摘が全部対応済みになったら案内する。ほかは null）。移す先は次の状態の表（flow.ts）から引く。
+ * 修正ステップ作成は、書き終えたら修正中へ進むので案内しない
+ */
+const fixedStateOf = (state: TaskState): TaskState | null => (fixingSideOf(state) !== null && !isStepWritingState(state) ? nextStateOf(state) : null);
 
 /** 結果の文の指摘の様子（チップと ☑） */
 const chipText = (f: Pick<TaskReviewFinding, "needs_human" | "selected_for_fix">): string => `「${findingChipLabel(f.needs_human)}」${f.selected_for_fix ? "・☑ 付き" : "・☑ なし"}`;
@@ -76,8 +81,8 @@ export async function runFindingTool(
       await approve(`レビュー指摘 ID ${current.id}「${current.title}」を${FINDING_STATUS_LABELS[status]}にする`);
       const updated = await d.edits.findings.update(project, row.number, current.id, { status, note }, "ai", workplace, input);
       const reopened = updated.status === "open" ? `（${chipText(updated)}）` : "";
-      const next = updated.status !== "open" ? FIXED_STATES[row.state] : undefined;
-      if (next === undefined) return `${label}のレビュー指摘 ID ${updated.id}「${updated.title}」を${FINDING_STATUS_LABELS[updated.status]}にしました${reopened}。`;
+      const next = updated.status !== "open" ? fixedStateOf(row.state) : null;
+      if (next === null) return `${label}のレビュー指摘 ID ${updated.id}「${updated.title}」を${FINDING_STATUS_LABELS[updated.status]}にしました${reopened}。`;
       const c = d.service.reviews.fixRecords.countsOf(row.id, row.state);
       const progress =
         c.fixTotal > 0 && c.fixDone >= c.fixTotal

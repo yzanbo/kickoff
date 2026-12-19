@@ -93,8 +93,25 @@ export function checkAllViewOf(state: TaskState, findings: readonly Pick<TaskRev
   return { label: allChecked ? "チェックをすべて外す" : `${name}（${open.length}）`, count: open.length, allChecked };
 }
 
-/** 確認の状態の側 */
-const CHECKING_SIDES: Partial<Record<TaskState, ReviewSide>> = { spec_review_checking: "spec", impl_review_checking: "impl" };
+/** 確認の状態の側（確認でない状態は null） */
+const CHECKING_SIDES: Record<TaskState, ReviewSide | null> = {
+  spec_writing: null,
+  spec_reviewing: null,
+  spec_review_checking: "spec",
+  spec_review_fixing: null,
+  spec_review_fixed: null,
+  impl_waiting: null,
+  impl_step_writing: null,
+  implementing: null,
+  impl_review_waiting: null,
+  impl_reviewing: null,
+  impl_review_checking: "impl",
+  impl_review_fix_step_writing: null,
+  impl_review_fixing: null,
+  impl_review_fixed: null,
+  done: null,
+  cancelled: null,
+};
 
 /**
  * 「仕様レビュー指摘なし」「実装後レビュー指摘なし」のバッジ（確認の状態で、直す範囲に未対応の指摘が 0 件のとき。ほかは null）。
@@ -103,7 +120,7 @@ const CHECKING_SIDES: Partial<Record<TaskState, ReviewSide>> = { spec_review_che
  */
 export function noFindingsLabelOf(state: TaskState, scopeOpenCount: number): string | null {
   const side = CHECKING_SIDES[state];
-  return side === undefined || scopeOpenCount > 0 ? null : `${REVIEW_SIDE_LABELS[side]}指摘なし`;
+  return side === null || scopeOpenCount > 0 ? null : `${REVIEW_SIDE_LABELS[side]}指摘なし`;
 }
 
 /** 指摘の件数の要約（一覧の行・1 件の画面・AI の文で共通に使う） */

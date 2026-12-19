@@ -45,16 +45,30 @@ const HEAD_BUTTONS: Record<TaskState, readonly StartButton[]> = {
 };
 
 /** 直すボタン（確認の状態だけ。直す範囲の ☑ の付いた指摘を直す。［仕様修正開始］は仕様側、［実装後レビュー指摘を直す］は両方の側） */
-const FIX_BUTTONS: Partial<Record<TaskState, StartButton>> = {
+const FIX_BUTTONS: Record<TaskState, StartButton | null> = {
+  spec_writing: null,
+  spec_reviewing: null,
   spec_review_checking: button("spec_fix", "spec_review_fixing", "仕様の修正を始める"),
+  spec_review_fixing: null,
+  spec_review_fixed: null,
+  impl_waiting: null,
+  impl_step_writing: null,
+  implementing: null,
+  impl_review_waiting: null,
+  impl_reviewing: null,
   impl_review_checking: button("review_fix", "impl_review_fix_step_writing", "実装後レビュー指摘を直す"),
+  impl_review_fix_step_writing: null,
+  impl_review_fixing: null,
+  impl_review_fixed: null,
+  done: null,
+  cancelled: null,
 };
 
 /** 見出しの横に並ぶボタン（ない状態は空） */
 export const startButtonsOf = (state: TaskState): readonly StartButton[] => HEAD_BUTTONS[state];
 
 /** 直すボタン（確認の状態でなければ null） */
-export const fixButtonOf = (state: TaskState): StartButton | null => FIX_BUTTONS[state] ?? null;
+export const fixButtonOf = (state: TaskState): StartButton | null => FIX_BUTTONS[state];
 
 /**
  * 押したボタン（その状態の、その頼み方のボタン。どの状態にも同じ頼み方のボタンは 1 つまで）。null ならいまの状態では頼めない

@@ -1,8 +1,10 @@
 // タスクの「実装した作業場所」の解決と照合（記録済みの検証・未記録の過去タスクの補完・レビュー先との一致判定）と、AI が状態を移したときの記録の決まり。
 // UI・コアの両方で同じ判定を使う（画面専用の直結ワークツリー推定 taskWorktreeOf とは別に、アーカイブ済み直結チャットや片付け印まで厳密に扱う）
-import type { TaskState } from "@shared/chat/chatTask";
+import { TASK_STATES, type TaskState } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import { isUsableWorktree, type GitWorktree } from "@shared/foundation/workplace";
+import { isStepsWrittenMove } from "./flow";
+import { workListOf } from "./steps";
 
 /** 実装した作業場所の種類（main = プロジェクト本体・worktree = ワークツリー） */
 export const TASK_WORKPLACE_KINDS = ["main", "worktree"] as const;
@@ -117,11 +119,8 @@ export function matchesImplWorkplace(chat: Pick<Chat, "worktree_path">, impl: Im
   return false;
 }
 
-/** 実装の作業場所を、頼んだ・移したチャットの作業場所で記録する状態（実装・直しのステップ作成と作業中） */
-export const IMPL_WORK_STATES: readonly TaskState[] = ["impl_step_writing", "implementing", "impl_review_fix_step_writing", "impl_review_fixing"];
-
-/** ステップ作成を通って入る作業中の状態と、その前のステップ作成 */
-const STEP_WRITING_BEFORE: Partial<Record<TaskState, TaskState>> = { implementing: "impl_step_writing", impl_review_fixing: "impl_review_fix_step_writing" };
+/** 実装の作業場所を、頼んだ・移したチャットの作業場所で記録する状態（作業のリストを持つ状態 = 実装・直しのステップ作成と作業中） */
+export const IMPL_WORK_STATES: readonly TaskState[] = TASK_STATES.filter((s) => workListOf(s) !== null);
 
 /**
  * AI が状態を移したときに記録する実装の作業場所（記録しなければ null）。chat は AI のチャットの作業場所（ほかのプロジェクトのチャットなら null で、
@@ -133,6 +132,6 @@ const STEP_WRITING_BEFORE: Partial<Record<TaskState, TaskState>> = { implementin
  */
 export function aiImplWorkplaceOf(move: { from: TaskState; to: TaskState }, chat: TaskWorkplace | null, recorded: ImplWorkplaceResolution | null): TaskWorkplace | null {
   if (chat === null || move.from === move.to || !IMPL_WORK_STATES.includes(move.to)) return null;
-  if (STEP_WRITING_BEFORE[move.to] === move.from) return chat;
+  if (isStepsWrittenMove(move.from, move.to)) return chat;
   return recorded === null || recorded.kind === "unavailable" ? chat : null;
 }

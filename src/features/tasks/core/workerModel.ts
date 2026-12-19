@@ -61,21 +61,60 @@ export type AiTaskWrite = TaskEditKind | "check_step" | "check_viewpoint" | "fix
 export const editWriteOf = (kind: TaskEditKind, status: FindingStatus | undefined): AiTaskWrite =>
   kind !== "update_finding" ? kind : status === "fixed" ? "fix_finding" : status === "open" ? "reopen_finding" : kind;
 
-const STEP_WRITES: readonly AiTaskWrite[] = ["add_step", "edit_step", "remove_step", "set_goal"];
-const FIX_WRITES: readonly AiTaskWrite[] = ["check_step", "fix_finding"];
-// 観点を書くことと新しい回にするのも入れる（外の AI がロック中に、作業中の回を閉じないように）
-const REVIEW_WRITES: readonly AiTaskWrite[] = ["write_viewpoints", "add_viewpoint", "edit_viewpoint", "remove_viewpoint", "check_viewpoint", "add_finding", "reopen_finding", "new_review"];
+/** 作業の組（steps = ステップ作成のステップ・完了条件の印・fix = 実装中と修正中のステップのチェック・修正済み・review = レビュー中の観点・指摘・再指摘・新しい回） */
+type WorkKind = "steps" | "fix" | "review";
 
-/** 青の状態ごとの作業の書き込み（ステップ作成ではステップ・完了条件の印、実装中と修正中ではステップのチェック・修正済み、レビュー中では観点・指摘・再指摘・新しい回） */
-const WORK_WRITES: Partial<Record<TaskState, readonly AiTaskWrite[]>> = {
-  impl_step_writing: STEP_WRITES,
-  impl_review_fix_step_writing: STEP_WRITES,
-  implementing: FIX_WRITES,
-  spec_review_fixing: FIX_WRITES,
-  impl_review_fixing: FIX_WRITES,
-  spec_reviewing: REVIEW_WRITES,
-  impl_reviewing: REVIEW_WRITES,
+/**
+ * 書き込みの種類ごとの作業の組（null = どの状態でも作業の書き込みにしない。相談の中の書き込みとして何もしない）。種類を足したら、ここに書かないと
+ * 型の誤りになる（書き忘れて作業でないとみなされると、ロック中でもほかのチャットの AI から通るため）。レビューの観点を書くことと新しい回にするのも
+ * 作業に入れる（外の AI がロック中に、作業中の回を閉じないように）
+ */
+const WRITE_WORKS: Record<AiTaskWrite, WorkKind | null> = {
+  add_step: "steps",
+  edit_step: "steps",
+  remove_step: "steps",
+  set_goal: "steps",
+  check_step: "fix",
+  fix_finding: "fix",
+  write_viewpoints: "review",
+  add_viewpoint: "review",
+  edit_viewpoint: "review",
+  remove_viewpoint: "review",
+  check_viewpoint: "review",
+  add_finding: "review",
+  reopen_finding: "review",
+  new_review: "review",
+  update_finding: null,
+  answer_finding: null,
+  select_findings: null,
+  add_ref: null,
+  remove_ref: null,
+  add_github: null,
+  remove_github: null,
+  rename: null,
+  cancel_reason: null,
+  state: null,
+};
+
+/** 状態ごとの作業の組（AI の番（青）の状態だけ。ほかは null）。状態を足したら、ここに書かないと型の誤りになる */
+const STATE_WORKS: Record<TaskState, WorkKind | null> = {
+  spec_writing: null,
+  spec_reviewing: "review",
+  spec_review_checking: null,
+  spec_review_fixing: "fix",
+  spec_review_fixed: null,
+  impl_waiting: null,
+  impl_step_writing: "steps",
+  implementing: "fix",
+  impl_review_waiting: null,
+  impl_reviewing: "review",
+  impl_review_checking: null,
+  impl_review_fix_step_writing: "steps",
+  impl_review_fixing: "fix",
+  impl_review_fixed: null,
+  done: null,
+  cancelled: null,
 };
 
 /** いまの状態の作業に当たる AI の書き込みか（作業を頼まれたチャットを決める・入れ替える・ロック中に断るもの。ほかの書き込みは、相談の中の書き込みとして何もしない） */
-export const isWorkWrite = (state: TaskState, write: AiTaskWrite): boolean => WORK_WRITES[state]?.includes(write) ?? false;
+export const isWorkWrite = (state: TaskState, write: AiTaskWrite): boolean => STATE_WORKS[state] !== null && STATE_WORKS[state] === WRITE_WORKS[write];

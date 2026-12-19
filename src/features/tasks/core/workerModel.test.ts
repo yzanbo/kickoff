@@ -61,6 +61,14 @@ test("作業の書き込み: 青の状態ごとに、その作業に当たる書
   );
 });
 
+test("作業の書き込みがある状態は、AI の番（青）の状態とちょうど同じ（青の状態を足したら、作業の組も書く）", () => {
+  const writes: AiTaskWrite[] = [...TASK_EDIT_KINDS, "check_step", "check_viewpoint", "fix_finding", "reopen_finding"];
+  assert.deepEqual(
+    TASK_STATES.filter((s) => writes.some((w) => isWorkWrite(s, w))),
+    TASK_STATES.filter((s) => isAiTurnState(s)),
+  );
+});
+
 test("指摘の更新は、修正済みにする・未対応に戻す（再指摘）を分け、ほかの行き先は update_finding のまま（作業の書き込みにしない）", () => {
   assert.equal(editWriteOf("update_finding", "fixed"), "fix_finding");
   assert.equal(editWriteOf("update_finding", "open"), "reopen_finding");

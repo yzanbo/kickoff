@@ -4,6 +4,7 @@ import { isAiTurnState, TASK_STATES, type TaskState } from "@shared/chat/chatTas
 import {
   AI_TURN_ENTRY_NOTE,
   handMoveBlockReason,
+  isStepsWrittenMove,
   moveBlockReason,
   nextStateOf,
   proposalApplies,
@@ -13,6 +14,7 @@ import {
   reviewExitBlockReason,
   stepProgress,
 } from "./flow";
+import { isStepWritingState, workListOf } from "./steps";
 import { makeTaskSummary } from "./testing";
 import { TASK_MOVE_VIAS, type ProposalPayload } from "./types";
 
@@ -47,6 +49,19 @@ test("次へ（AI が作業を終えたときの移り先）は AI の番の状�
     "impl_review_fixing→impl_review_fixed",
   ]);
   for (const s of ["spec_writing", "impl_waiting", "impl_review_checking", "impl_review_fixed", "done", "cancelled"] as const) assert.equal(nextStateOf(s), null, s);
+});
+
+test("ステップ作成から書き終えて進む先（次の状態）は、同じ種類のリストの作業中。ほかの移しは、ステップ作成からの続きにしない", () => {
+  for (const s of TASK_STATES.filter(isStepWritingState)) {
+    const to = nextStateOf(s);
+    assert.ok(to !== null, s);
+    assert.deepEqual(workListOf(to), { kind: workListOf(s)?.kind, stage: "working" }, s);
+    assert.equal(isStepsWrittenMove(s, to), true, s);
+  }
+  assert.equal(isStepsWrittenMove("impl_waiting", "implementing"), false);
+  assert.equal(isStepsWrittenMove("impl_review_checking", "impl_review_fixing"), false);
+  assert.equal(isStepsWrittenMove("impl_review_fix_step_writing", "implementing"), false);
+  assert.equal(isStepsWrittenMove("implementing", "impl_review_waiting"), false);
 });
 
 test("確かめは、つなぎ替えはタスクがあるあいだ、タスク候補の完了・取消はまだ完了・取消にしていない候補だけ押せる。なくした種類（状態の確かめ・ステップを変える）はいつも押せない", () => {
