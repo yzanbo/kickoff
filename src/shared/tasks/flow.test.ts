@@ -13,6 +13,7 @@ import {
   reviewExitActionsOf,
   reviewExitBlockReason,
   stepProgress,
+  workFinishOf,
 } from "./flow";
 import { isStepWritingState, workListOf } from "./steps";
 import { makeTaskSummary } from "./testing";
@@ -119,4 +120,33 @@ test("レビュー中の状態のメニューは「終えて確認にする」�
     { to: "spec_writing", via: "undo", label: "レビューを中断して、仕様作成に戻す" },
   ]);
   assert.equal(reviewExitActionsOf(makeTaskSummary(1, { state: "impl_review_checking" })), null);
+});
+
+test("作業が全部済んだか: 実装中はステップ、仕様レビュー修正中は ☑ の付いた指摘、実装後レビュー修正中は両方を見て、次の状態へ移す", () => {
+  type Counts = Partial<Record<"steps_total" | "steps_checked" | "fix_selected_total" | "fix_selected_done", number>>;
+  const finish = (state: TaskState, counts: Counts = {}) => workFinishOf(makeTaskSummary(1, { state, ...counts }));
+  // 決まりのある状態は 3 つだけ（ほかの状態は、レビューの観点やステップが全部済んでも作業の終わりにしない）
+  assert.deepEqual(
+    TASK_STATES.filter((s) => finish(s) !== null),
+    ["spec_review_fixing", "implementing", "impl_review_fixing"],
+  );
+  assert.deepEqual(finish("implementing", { steps_total: 2, steps_checked: 2 })?.finished, { to: "impl_review_waiting", text: "ステップが全部済みました" });
+  assert.equal(finish("implementing", { steps_total: 2, steps_checked: 1 })?.finished, null);
+  assert.deepEqual(finish("implementing"), { counts: [], finished: null }); // 数えるものがなければ済んでいない
+  assert.deepEqual(finish("spec_review_fixing", { fix_selected_total: 2, fix_selected_done: 2 })?.finished, { to: "spec_review_fixed", text: "☑ の付いた指摘が全部済みました" });
+
+  // 実装後レビュー修正中は、ステップと ☑ の両方が済んだときだけ（片方だけでは済んでいない）
+  const fixing = { steps_total: 3, steps_checked: 3, fix_selected_total: 2, fix_selected_done: 2 };
+  assert.deepEqual(finish("impl_review_fixing", fixing)?.finished, { to: "impl_review_fixed", text: "☑ の付いた指摘とステップが全部済みました" });
+  assert.equal(finish("impl_review_fixing", { ...fixing, steps_checked: 2 })?.finished, null);
+  assert.deepEqual(finish("impl_review_fixing", { ...fixing, fix_selected_done: 1 }), {
+    counts: [
+      { part: "fixes", name: "☑ の付いた指摘", done: 1, total: 2 },
+      { part: "steps", name: "ステップ", done: 3, total: 3 },
+    ],
+    finished: null,
+  });
+  // 片方がなければ、もう片方だけで決める
+  assert.equal(finish("impl_review_fixing", { steps_total: 3, steps_checked: 3 })?.finished?.text, "ステップが全部済みました");
+  assert.equal(finish("impl_review_fixing", { fix_selected_total: 2, fix_selected_done: 2 })?.finished?.text, "☑ の付いた指摘が全部済みました");
 });

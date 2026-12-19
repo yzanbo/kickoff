@@ -99,7 +99,7 @@ test("指示に添える文脈: タスクのチャットは中身・押されて
   // 頼まれたらステップ作成を通って実装する、実装後レビュー中はレビューのファイルと実装後レビュー確認へ、修正済みは再レビューへ、完了・取消は当たる状態へ戻すよう添える
   // （状態の名前に edit_task の state に渡す id を添える）
   const contextOf = (summary: Partial<TaskSummary>) => taskContext({ task: { view: running({ summary: { ...running().summary, ...summary } }), link: "direct" }, otherPending: [] }) ?? "";
-  assert.match(contextOf({ steps_checked: 2 }), /全部チェック済みです。.*edit_task の state で実装後レビュー待ち（impl_review_waiting）/);
+  assert.match(contextOf({ steps_checked: 2 }), /- ステップが全部済みました。作業を終えたら、edit_task の state で実装後レビュー待ち（impl_review_waiting）にしてください（聞かずに移す）/);
   assert.match(contextOf({}), /作業を終えたら.*実装後レビュー待ち（impl_review_waiting）/);
   assert.match(contextOf({ state: "spec_writing" }), /仕様作成のタスクです（利用者と仕様を考えます）。仕様レビューを頼まれたら edit_task の state で仕様レビュー中（spec_reviewing）にしてから始め、実装待ちなどほかの状態へも、チャットで頼まれたら聞かずに移して/);
   assert.match(contextOf({ state: "spec_writing", review_completed_count: 1 }), /の指摘をもとに、利用者と仕様を考えてください。仕様レビューを頼まれたら.*仕様レビュー中（spec_reviewing）/);
@@ -126,7 +126,13 @@ test("指示に添える文脈: タスクのチャットは中身・押されて
   assert.match(contextOf({ state: "impl_review_fixing", fix_selected_total: 2, fix_selected_done: 1 }), /実装後レビュー修正中です.*update_finding.*実装後レビュー修正済み（impl_review_fixed）/);
   // 「そのほか」の答えが直さない意味なら、note を付けずに見送る（その答えの文が理由になり、画面では「見送り理由（そのほかの答え）」と出る）
   assert.match(contextOf({ state: "impl_review_fixing", fix_selected_total: 2, fix_selected_done: 1 }), /「そのほか」の答えが直さない意味なら、note を付けずに update_finding の wont_fix/);
-  assert.match(contextOf({ state: "impl_review_fixing", fix_selected_total: 2, fix_selected_done: 2 }), /対応が全部済みました。.*実装後レビュー修正済み（impl_review_fixed）/);
+  // 実装後レビュー修正中が全部済んだのは、「直し N」のステップと ☑ の付いた指摘の両方が済んだときだけ（1 件の画面の知らせと同じ決まり）
+  assert.match(
+    contextOf({ state: "impl_review_fixing", steps_checked: 2, fix_selected_total: 2, fix_selected_done: 2 }),
+    /- ☑ の付いた指摘とステップが全部済みました。作業を終えたら、edit_task の state で実装後レビュー修正済み（impl_review_fixed）/,
+  );
+  assert.match(contextOf({ state: "impl_review_fixing", fix_selected_total: 2, fix_selected_done: 2 }), /実装後レビュー修正中です。.*直し N のステップに全部チェックを入れ、☑ の付いた指摘の対応も全部済んだら/);
+  assert.match(contextOf({ state: "impl_review_fixing", steps_checked: 2, fix_selected_total: 2, fix_selected_done: 1 }), /実装後レビュー修正中です。/);
   assert.match(contextOf({ state: "impl_review_fixed" }), /実装後レビュー修正済みです.*再レビューを頼まれたら.*実装後レビュー中（impl_reviewing）/);
   assert.match(contextOf({ state: "spec_reviewing" }), /仕様レビュー中です。始めにレビューの観点を書き（edit_task の write_viewpoints。書くと.*`仕様レビュー\.md`.*仕様レビュー確認（spec_review_checking）.*入る前の仕様作成（spec_writing）/);
   // ステップ作成は、書けたら聞かずに次へ進める（止まるのは頼まれたときだけで、そのときは確かめを頼み、「進めて」で移す）

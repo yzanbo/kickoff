@@ -15,7 +15,7 @@
 | TSK-058 | ロック: 青の状態で作業を頼まれたチャットか子孫が作業中（回答待ちも）は、人の移し・［続ける］と外の AI の移し・作業の書き込みを断る（送信待ちにいまの依頼があれば「送信待ちから消すと移せます」）。作業を頼まれたチャットは 1 つのタスクだけで、ほかのタスクの作業を頼まれる・ほかのタスクにつなぐ・つながりを外す・ほかのプロジェクトへ移すと前のタスクから外す（止まった作業は取り消さない）。新しいチャットへ入れ替える前にロックを見直す。ロックの知らせ（状態のメニュー・頼むボタンの行・片付けの知らせ）から、ロックしているチャットを開ける。ロックが変わったタスクの知らせは、関わるチャットが動いたときだけ求め直す | tasks | T:tasks/lock,lockModel,lockWatch,workerModel,workerEdits,routes.locks,routes.workerRelease,tools.locks,taskStateModel,stateDropModel,taskStartModel,taskCleanupModel,records,M |
 | TSK-059 | 止まった作業の取り消し: 作業を頼まれたチャットが替わる・人（どの道でも）か外の AI が青から移すと、前のチャットと子孫の止まった作業（通信・使用枠の待ち・確かめのカード・起動時の確かめ）を消す。頼まれる前に始まり、このタスクの青へ移した・作業の書き込みの印のない一続きの作業は残す（AI が作った子・孫は作ったほうに従う）。人が移したら前のチャット（作業を終えていても）と取り消した先の次の実行に一度「止まっているあいだに〇〇へ移しました」 | tasks | T:stoppedWorkModel,routes.stoppedWork,migrations.v32,tasks/requests |
 | TSK-060 | 片付けの知らせ: AI が完了・取消にすると 1 件の画面に出す（ほかへ移すと消す）。人の完了と同じチェックで［片付ける］（つないだチャットの作業中は不可）・［完了にしない（〇〇に戻す）］（移す前か中断で戻った先。青へは AI のチャットか子孫の作業中は不可）・×。人の元に戻すはレビューの中断とこれだけ | tasks | T:cleanupModel,routes.cleanup,taskCleanupModel,migrations.v35,M |
-| TSK-008 | ステップ（チェックと誰がいつ・直す・消す・並べ替え・足す（完了条件の上へ）・完了条件にする・全部済むと次の状態にするかの知らせ（仕様レビュー修正中は直す指摘）） | tasks | T:tasks/routes,routes.stepLists,taskNoticesModel,M |
+| TSK-008 | ステップ（チェックと誰がいつ・直す・消す・並べ替え・足す（完了条件の上へ）・完了条件にする・全部済むと次の状態にするかの知らせ（仕様レビュー修正中は ☑ の指摘、実装後レビュー修正中は ☑ の指摘とステップの両方。AI への案内と同じ決まり）） | tasks | T:tasks/routes,routes.stepLists,taskNoticesModel,tasks/flow,aiText,tools.findings,M |
 | TSK-009 | 参考資料（ノート・タスク（ほかのプロジェクトも）・ファイル・URL・チャット。理由のメモ・押して開く・落として足す・ない先は見つからない） | tasks | T:tasks/routes,routes.refs,refModel,refDropModel,M |
 | TSK-010 | フォルダの中を木で見て開く | tasks | T:fileTreeModel,M |
 | TSK-011 | 記録（人か AI か・いつ・何が変わったか。タスク候補も） | tasks | T:tasks/routes,routes.candidates,taskEventModel,candidateRowModel,M |

@@ -1,10 +1,10 @@
 // タスクの AI のツールのうち、ステップを変えるもの（edit_task の add_step・set_goal・edit_step・remove_step と、check_step のステップのチェック）。
-// AI はチェックの付いたステップを直す・消す・外すを断る（stepListModel.ts の aiStepBlock。人はいつでも）。作業しているリストに全部チェックが入ったら、次へ移すよう案内する
-import { TASK_STATE_LABELS } from "@shared/chat/chatTask";
+// AI はチェックの付いたステップを直す・消す・外すを断る（stepListModel.ts の aiStepBlock。人はいつでも）。作業が全部済んだら、次へ移すよう案内する
 import type { Project } from "@shared/projects/types";
-import { nextStateOf, stepProgress } from "@shared/tasks/flow";
+import { stepProgress } from "@shared/tasks/flow";
 import { countSteps, currentStepList, stepListName, stepsOfList } from "@shared/tasks/steps";
 import type { TaskStep } from "@shared/tasks/types";
+import { workWriteHint } from "./aiStateText";
 import { need, type TaskToolDeps } from "./aiTaskBase";
 import type { TaskRow } from "./db/tasks";
 import { aiStepBlock } from "./stepListModel";
@@ -61,7 +61,10 @@ export async function runStepTool(d: TaskToolDeps, project: Project, row: TaskRo
   return `${label}のステップ ID ${step.id}「${step.text}」を消しました。`;
 }
 
-/** ステップのチェックを入れる・外す（check_step。チェックの付いたものは外さない。作業しているリストに全部入ったら、次へ移すよう案内する） */
+/**
+ * ステップのチェックを入れる・外す（check_step。チェックの付いたものは外さない）。いまのリストのステップなら、作業の済み具合を添える
+ * （全部済んだら次へ移すよう案内し、実装後レビュー修正中は ☑ の付いた指摘が残っていればそれを添える。数は要約と同じ）
+ */
 export async function checkStepTool(
   d: TaskToolDeps,
   project: Project,
@@ -78,11 +81,7 @@ export async function checkStepTool(
   await approve(`ステップ ID ${step.id} のチェックを${checked ? "入れる" : "外す"}`);
   await d.edits.steps.check(project, row.number, step.id, checked, "ai");
   const { checked: done, total } = countSteps(stepsOfList(d.service.steps.list(row.id), step.list_id));
-  const state = d.service.require(project, row.number).state;
-  // 作業しているリスト（実装中・修正中のいまのリスト）を全部チェックしたら、次へ移すよう案内する
   const current = currentStepList(d.service.steps.lists.list(row.id));
-  const working = step.list_id === current?.id && (state === "implementing" || state === "impl_review_fixing");
-  const next = nextStateOf(state);
-  const hint = `全部のステップにチェックが入りました。作業を終えたら、edit_task の state で${next ? `${TASK_STATE_LABELS[next]}（${next}）` : "次の状態"}にしてください（聞かずに移せます）。`;
-  return [`${label}の${placeOf(d, row, step)}のステップ ID ${step.id}「${step.text}」のチェックを${checked ? "入れました" : "外しました"}（${stepProgress(done, total)}）。`, ...(done === total && working ? [hint] : [])].join("");
+  const hint = step.list_id === current?.id ? workWriteHint((await d.service.summaryOf(project, row.number)).summary, "steps") : "";
+  return `${label}の${placeOf(d, row, step)}のステップ ID ${step.id}「${step.text}」のチェックを${checked ? "入れました" : "外しました"}（${stepProgress(done, total)}）。${hint}`;
 }

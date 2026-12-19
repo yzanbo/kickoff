@@ -1,7 +1,7 @@
 // 状態ごとに AI へ伝える、次にすることの 1 行と使い方の行（指示に添えるタスクの文脈の終わりと read_task に出す。純粋な関数）。
 // edit_task の state に渡す値が分かるよう、状態の名前に id を添える。チャットで頼まれて移す先は、同じことをするボタンの移す先（startButtons.ts）にそろえる
 import { TASK_STATE_LABELS, type TaskState } from "@shared/chat/chatTask";
-import { nextStateOf } from "@shared/tasks/flow";
+import { nextStateOf, workFinishOf, type FinishCounts, type FinishPart } from "@shared/tasks/flow";
 import { reviewFileName } from "@shared/tasks/names";
 import { IMPL_REVIEW_FOCUS } from "@shared/tasks/prompts";
 import { REVIEW_SIDE_LABELS, reviewCheckingStateOf, reviewFallbackBackOf, type ReviewSide } from "@shared/tasks/reviews";
@@ -45,6 +45,19 @@ function finishHint(state: TaskState): string {
 }
 
 /**
+ * 作業の書き込み（check_step のステップ・update_finding の指摘）のあとに添える文（その状態の作業の済み具合で touched を見るときだけ。ほかは空）。
+ * 全部済んだら（workFinishOf。1 件の画面の知らせと同じ決まり）次へ移すよう案内し、済んでいなければ書き込んだもののほかに残っているものを添える
+ * （実装後レビュー修正中に、ステップだけ・☑ だけが済んだところで次へ移さないため）
+ */
+export function workWriteHint(t: FinishCounts, touched: FinishPart): string {
+  const work = workFinishOf(t);
+  if (work === null || !work.counts.some((c) => c.part === touched)) return "";
+  if (work.finished !== null) return `${work.finished.text}。${finishHint(t.state)}`;
+  const left = work.counts.filter((c) => c.part !== touched && c.done < c.total).map((c) => `${c.name}（${c.done}/${c.total}）`);
+  return left.length === 0 ? "" : `まだ済んでいないもの: ${left.join("・")}。`;
+}
+
+/**
  * ステップ作成の状態で、書けたら自分で次へ進める文（ステップの確かめを待たずに実装・直しまで進めるため。止まるのは人がはっきり頼んだときだけで、
  * 続けるときは人がチャットで「進めて」と言う）。ステップ作成でない状態は空
  */
@@ -79,7 +92,9 @@ export function nextStepHint(
     "state" | "review_completed_count" | "review_back_state" | "steps_total" | "steps_checked" | "fix_selected_total" | "fix_selected_done" | "fix_scope_open_count"
   >,
 ): string {
-  const allFixed = t.fix_selected_total > 0 && t.fix_selected_done >= t.fix_selected_total;
+  // 作業が全部済んだら、どの状態でも次へ移すよう案内する（1 件の画面の知らせと同じ決まり）
+  const finished = workFinishOf(t)?.finished ?? null;
+  if (finished !== null) return `- ${finished.text}。${finishHint(t.state)}`;
   switch (t.state) {
     case "spec_writing":
       return t.review_completed_count > 0
@@ -88,9 +103,7 @@ export function nextStepHint(
     case "spec_reviewing":
       return reviewingHint("spec", t.review_back_state ?? reviewFallbackBackOf("spec"));
     case "spec_review_fixing":
-      return allFixed
-        ? `- ☑ の付いた指摘の対応が全部済みました。${finishHint(t.state)}`
-        : `- 仕様レビュー修正中です。仕様側の指摘をタスクのフォルダの .md で直します（コードは触らない）。${FIX_RULE}${finishHint(t.state)}`;
+      return `- 仕様レビュー修正中です。仕様側の指摘をタスクのフォルダの .md で直します（コードは触らない）。${FIX_RULE}${finishHint(t.state)}`;
     case "impl_step_writing":
       return `- ${TASK_STATE_LABELS[t.state]}です。いまのリスト（実装 N）にステップを書き、完了条件の行には印を付けてください（edit_task の add_step に goal: true）。${stepWritingNext(t.state)}`;
     case "impl_review_fix_step_writing":
@@ -102,9 +115,7 @@ export function nextStepHint(
     case "impl_waiting":
       return `- 実装待ちのタスクです（実装を始めるかは利用者が決めます）。実装を頼まれたら edit_task の state で${stateRef("impl_step_writing")}にして、ステップを書くところから始めてください。`;
     case "implementing":
-      return t.steps_total > 0 && t.steps_checked === t.steps_total
-        ? `- ステップは全部チェック済みです。${finishHint("implementing")}`
-        : `- 作業を終えたら（ステップに全部チェックを入れたら）、edit_task の state で${stateRef("impl_review_waiting")}にしてください（聞かずに移す）。`;
+      return `- 作業を終えたら（ステップに全部チェックを入れたら）、edit_task の state で${stateRef("impl_review_waiting")}にしてください（聞かずに移す）。`;
     case "impl_review_waiting":
       return `- 実装後レビュー待ちです（実装後レビューを頼むか、そのまま完了にするかは利用者が決めます）。実装後レビューを頼まれたら edit_task の state で${stateRef("impl_reviewing")}にしてから始めてください。`;
     case "impl_reviewing":
@@ -112,9 +123,7 @@ export function nextStepHint(
     case "impl_review_checking":
       return checkingHint(t.state, t.fix_scope_open_count, "done");
     case "impl_review_fixing":
-      return allFixed
-        ? `- ☑ の付いた指摘の対応が全部済みました。${finishHint("impl_review_fixing")}`
-        : `- 実装後レビュー修正中です。いまのリスト（直し N）のステップに沿って直します（チェックの付いたステップは変えない。コードも .md も直してよい）。${FIX_RULE}全部終えたら edit_task の state で${stateRef("impl_review_fixed")}にしてください。`;
+      return `- 実装後レビュー修正中です。いまのリスト（直し N）のステップに沿って直します（チェックの付いたステップは変えない。コードも .md も直してよい）。${FIX_RULE}直し N のステップに全部チェックを入れ、☑ の付いた指摘の対応も全部済んだら、edit_task の state で${stateRef("impl_review_fixed")}にしてください（聞かずに移す）。`;
     case "impl_review_fixed":
       return `- 実装後レビュー修正済みです（☑ の付いたレビュー指摘を直し終えたところ。再レビューするか完了にするかは利用者が決めます）。再レビューを頼まれたら edit_task の state で${stateRef("impl_reviewing")}にしてから始めてください。`;
     case "done":

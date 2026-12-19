@@ -269,7 +269,7 @@ test("edit_task の名前・取消の理由・参考資料（基の中の絶対�
     (await detail(n)).steps.map((s) => s.checked_by),
     ["ai", null],
   );
-  assert.match(await call("check_step", { number: n, step_id: s2 }), /（2\/2）。全部のステップにチェックが入りました。.*edit_task の state で実装後レビュー待ち/);
+  assert.match(await call("check_step", { number: n, step_id: s2 }), /（2\/2）。ステップが全部済みました。作業を終えたら、edit_task の state で実装後レビュー待ち（impl_review_waiting）にしてください（聞かずに移す）。$/);
   assert.match(await call("check_step", { number: n, step_id: s2 }), /もうチェックが入っています/);
   // チェックの付いたステップのチェックは、AI は外さない（外すのは利用者）
   await assert.rejects(call("check_step", { number: n, step_id: s1, checked: false }), new RegExp(`ステップ ID ${s1} はチェック済みなので、AI は変えられません`));
