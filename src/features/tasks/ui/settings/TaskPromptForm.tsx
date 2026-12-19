@@ -33,11 +33,11 @@ export function TaskPromptForm({ projectId, prompt }: { projectId: number; promp
         {promptKindUsageText(prompt.kind)}
         送る前に、ボタンのポップオーバーで直せます。{prompt.custom ? "" : "いまは既定の文です。"}
       </p>
-      {/* 見るのは保存した文（ボタンが送るもと）。既定の文にはいまない言葉がないので、出るのは変えた文だけ */}
-      <StalePromptNote words={stalePromptWordsOf(prompt.text)}>
-        <span className="muted small">下の［既定に戻す］で、いまの既定の文にできます。</span>
-      </StalePromptNote>
       <div className="form">
+        {/* 見るのは保存した文（ボタンが送るもと）。既定の文にはいまない言葉がないので、出るのは変えた文だけ。欄との間はフォームの間隔で空ける */}
+        <StalePromptNote words={stalePromptWordsOf(prompt.text)}>
+          <span className="muted small">下の［既定に戻す］で、いまの既定の文にできます。</span>
+        </StalePromptNote>
         <Field label={TASK_PROMPT_ITEM_NAMES[prompt.kind].label} help={FIELD_HELP}>
           {unsaved && <UnsavedDraftNote onDiscard={discard} />}
           <textarea ref={textRef} rows={6} value={draft} maxLength={TASK_TEXT_MAX} onChange={(e) => setDraft(e.target.value)} />
