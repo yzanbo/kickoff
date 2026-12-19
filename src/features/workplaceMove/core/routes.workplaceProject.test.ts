@@ -142,3 +142,24 @@ test("移す関数は、移す先がアーカイブしたプロジェクトな�
   await workplaceMover(chatId, { worktreePath: null, projectId: project.id, reason: "project_moved", returning: true });
   assert.equal(store.chats.get(chatId)?.project_id, project.id);
 });
+
+test("移す関数が移せない先を断るときは、何も変えないうちに断る（会話・作業場所・区切りを変えず、止まったあとの再開の待ちも消さない）", async () => {
+  const ctx = setup({ features: ["workplaceMove", "settings"] });
+  const { api, store, project, workplaceMover, runner, provider, network } = ctx;
+  const closed = closedProject(ctx, "しまった");
+  // 通信が切れて止まり、つながったら自動で再開するのを待っているチャット
+  network.online = false;
+  provider.networkFailures = 1;
+  const chatId = (await api("POST /api/projects/:projectId/chats", { params: { projectId: project.id }, body: { text: "話す" } })).body.id;
+  await until(() => runner.live(chatId).reconnect !== null);
+  const before = store.chats.get(chatId);
+  const events = store.events.list(chatId).length;
+  await assert.rejects(workplaceMover(chatId, { worktreePath: null, projectId: closed.id, reason: "project_moved" }), /アーカイブしたプロジェクト「しまった」へは、チャットを移せません/);
+  const after = store.chats.get(chatId);
+  assert.deepEqual(
+    [after?.project_id, after?.session_id, after?.worktree_path, after?.failure_handling],
+    [project.id, before?.session_id, before?.worktree_path, "awaiting_resume"],
+  );
+  assert.equal(store.events.list(chatId).length, events);
+  assert.notEqual(runner.live(chatId).reconnect, null);
+});
