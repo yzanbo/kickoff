@@ -258,9 +258,14 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
         implWorkplace: (project, task) => workplace.resolve(project, task, { fresh: true }),
       }),
     ],
-    // 前の呼び名の置き場（タスク/受け箱/）は、タスクの画面を開く前でもノートの一覧で新しい名前に見えるよう、起動したら引き継ぐ（読み直しも同じ引き継ぎを待つ）
+    // 前の呼び名の置き場（タスク/受け箱/）は、タスクの画面を開く前でもノートの一覧で新しい名前に見えるよう、起動したら引き継ぐ（読み直しも同じ引き継ぎを待つ）。
+    // 引き継いだら、DB にあるタスクの前の版の控えを、いまの版に書き直す（前の版の読み替えに頼る控えを残さない）
     start: () => {
-      for (const project of deps.projects.store.list()) void service.carryOver(project);
+      for (const project of deps.projects.store.list())
+        void service
+          .carryOver(project)
+          .then(() => service.refreshBackups(project))
+          .catch((err: unknown) => k.log.warn("タスクの控えを書き直せませんでした", err));
     },
     stop: () => {
       stopFollowing();

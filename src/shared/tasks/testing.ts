@@ -160,5 +160,5 @@ export function makeTaskBoard(patch: Partial<TaskBoard> = {}): TaskBoard {
 export function makePendingFolder(folder: string, patch: Partial<PendingFolder> = {}): PendingFolder {
   const parsed = parseTaskFolder(folder);
   const { name, mark } = stripTaskMark(parsed?.name ?? folder);
-  return { folder, number: parsed?.number ?? 1, name, mark, backup: null, duplicate: false, chats: [], ...patch };
+  return { folder, number: parsed?.number ?? 1, name, mark, backup: null, backup_problem: null, duplicate: false, chats: [], ...patch };
 }

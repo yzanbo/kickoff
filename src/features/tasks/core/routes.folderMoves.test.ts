@@ -78,7 +78,7 @@ test("まとめて取り込むと、一覧の知らせは終わりに 1 回だ�
   }
   events.length = 0;
   const result = (await api("POST /api/projects/:projectId/task-imports", { params: { projectId }, body: { folders } })).body;
-  assert.deepEqual(result, { imported: [81, 82, 83], failed: [] });
+  assert.deepEqual(result, { imported: [81, 82, 83], failed: [], kept_backups: [] });
   assert.equal(listed(), 1);
   assert.deepEqual(
     ["0081_一", "0082_二", "0083_三"].map(backupName),

@@ -39,7 +39,7 @@
 | TSK-029 | タスクの見出し・レーン・タブのまとまりへチャットを落とすとつなぐ（つなぎ替えは確かめ・アーカイブ済みと子は除く。タスクなしは外す） | tasks | T:dropPlan,clusterTabDrop,chatDropModel,M |
 | TSK-030 | ノートの一覧のタスクのフォルダと完了・取消のタスク候補に状態のバッジ | tasks | T:noteTaskModel,M |
 | TSK-031 | 見つからないノートの番号付きのフォルダを同じ番号のタスクで探し直す（open_note・リンク・開いたノート） | tasks | T:relocate,tasks/tools,noteRelocateModel,M |
-| TSK-032 | 取り込み待ち（DB にない番号付きのフォルダ。一覧の上）を行のボタンか［まとめて取り込む］で取り込む（印は状態へ・番号で始まる名前の親のないチャットをつなぐ・同じ番号は除く） | tasks | T:importing,routes.imports,pendingModel,boardModel,M |
+| TSK-032 | 取り込み待ち（DB にない番号付きのフォルダ。一覧の上）を行のボタンか［まとめて取り込む］で取り込む（印は状態へ・番号で始まる名前の親のないチャットをつなぐ・同じ番号は除く・DB に入れるのは 1 つのトランザクションで、入れられなければフォルダの名前を戻す）。控えを読めない・新しすぎるときは行にそう出して先に確かめ、印の状態で取り込む（読めない控えは別の名前で残して知らせ、新しすぎる控えは書き直さない）。起動したときに前の版の控えを DB の中身で書き直す（控えのほうが新しければ触らない） | tasks | T:importing,routes.imports,routes.backupVersions,backup,pendingModel,boardModel,M |
 | TSK-033 | 番号付きのフォルダと置き場はほかのプロジェクト・共通へ移さない（タスク候補は状態ごと運ぶ） | tasks | T:tasks/routes.transfer |
 | TSK-035 | 仕様レビュー確認・実装後レビュー確認の 1 件の画面に、その側のいちばん新しい「仕様レビュー N.md」「実装後レビュー N.md」（古い「レビュー N.md」は実装後）を開く行 | tasks | T:fileTreeModel,tasks/names,M |
 | TSK-036 | AI が人の番・完了・取消へ移した作業の完了の通知に「タスク 0095 を実装後レビュー待ちにしました」、ステップ作成で書いて止めたら「…のステップを書きました」（Mac だけ） | tasks | T:turnNotes,tasks/tools,notifications/routes |

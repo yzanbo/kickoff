@@ -1,121 +1,89 @@
 // 控え（DB の管理の情報を、タスクのフォルダの .kickoff-task.json とタスク候補の .kickoff-candidate.json に書き出したもの）。
-// DB が正で、ふだんは読まない（読むのは、名前の変わったフォルダの番号を知るときと、取り込み待ちを控えから戻すときだけ）。
-// 書くときは「.」で始まる別の名前に書いてから置き換える（書きかけを読ませない。ノートの見張りも「.」で始まるものは知らせない）
+// DB が正で、ふだんは読まない（読むのは、名前の変わったフォルダの番号を知るときと、取り込み待ちを控えから戻すとき、起動したときの前の版の書き直しだけ）。
+// 書くときは「.」で始まる別の名前に書いてから置き換える（書きかけを読ませない。ノートの見張りも「.」で始まるものは知らせない）。
+// 読むときは「ない」「読めた」「読めない（壊れた・形が違う）」「新しすぎる（新しい Kickoff が書いた）」を分ける。読めない控えは取り込むときに別の名前で残し、
+// 新しすぎる控えは上書きしない（どちらも、取り込んだあとに書き直す控えで中身を消さないため）
 import fs from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { TASK_STATES } from "@shared/chat/chatTask";
-import { TASK_GITHUB_LINK_KINDS, type TaskGitHubLink } from "@shared/tasks/githubLinks";
-import { historyFromLegacy, LEGACY_TASK_STATES, taskStateFromLegacy } from "@shared/tasks/legacyStates";
+import type { TaskGitHubLink } from "@shared/tasks/githubLinks";
 import type { TaskReview, TaskReviewFinding, TaskReviewViewpoint } from "@shared/tasks/reviews";
-import { STEP_LIST_KINDS, type TaskStepList } from "@shared/tasks/steps";
-import { ACTORS, CANDIDATE_STATES, TASK_REF_KINDS, type TaskRef, type TaskStep } from "@shared/tasks/types";
-import { TASK_WORKPLACE_KINDS } from "@shared/tasks/workplace";
+import type { TaskStepList } from "@shared/tasks/steps";
+import { ACTORS, CANDIDATE_STATES, type TaskRef, type TaskStep } from "@shared/tasks/types";
 import { CANDIDATE_BACKUP_FILE, TASK_BACKUP_FILE, taskNameOf } from "@shared/tasks/names";
 import { isDirectory } from "@/foundation/core/system/paths";
-import { findingBackupSchema, findingsBackupOf, pairMatches, restoredFindingOf, reviewBackupSchema, reviewsBackupOf } from "./backupReviews";
-import { listsFromRounds, oneGoalPerList, stepListsProblem, type BackupStep } from "./backupSteps";
-import { deriveLegacyReviews, reviewsFromRounds, type LegacyReview, type RestoredReview } from "./db/reviewLegacy";
+import { legacyTaskBackupSchema } from "./backupLegacy";
+import { findingsBackupOf, reviewsBackupOf } from "./backupReviews";
+import { backupHeadSchema, TASK_BACKUP_VERSION, taskBackupSchema, type TaskBackup } from "./backupSchema";
 import type { TaskRow } from "./db/tasks";
-import { partForSide } from "./reviewRoundModel";
 
 const actor = z.enum(ACTORS);
 const time = z.string().max(40);
 
-/** 状態（いまの 16 個と、前の Kickoff が書いた古い状態。古い状態は読むときにいまの状態へ割り当てる。legacyStates.ts） */
-const stateSchema = z.enum([...TASK_STATES, ...LEGACY_TASK_STATES]);
+/** 控えを読んだ結果（version は読んだ控えに書いてあった版。新しすぎる控えの number は、頭から読めたときだけ） */
+export type TaskBackupRead =
+  | { kind: "none" }
+  | { kind: "ok"; backup: TaskBackup; version: number }
+  | { kind: "unreadable" }
+  | { kind: "too_new"; version: number; number: number | null };
 
-const stepListBackupSchema = z
-  .object({
-    kind: z.enum(STEP_LIST_KINDS),
-    number: z.number().int().positive(),
-    finding_count: z.number().int().nonnegative().nullable().default(null),
-    created_at: time,
-    used_at: time.optional(),
-    confirmed_at: time.nullable().default(null),
-  })
-  // いまのリストにした時刻のない控えは、作ったときにいまのリストにしたとみなす（同じ時刻なら後に作ったものが、いまのリスト）
-  .transform(({ used_at, ...l }) => ({ ...l, used_at: used_at ?? l.created_at }));
+/** 控えの中身を、頭の版で読み方を選んで読む（版 1 は古い形の読み替え、いまの版はいまの形。どちらでも形が合わなければ読めない） */
+export function parseTaskBackup(text: string): TaskBackupRead {
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    return { kind: "unreadable" };
+  }
+  const head = backupHeadSchema.safeParse(json);
+  if (!head.success) return { kind: "unreadable" };
+  const { version } = head.data;
+  if (version > TASK_BACKUP_VERSION) return { kind: "too_new", version, number: head.data.number ?? null };
+  const parsed = version === TASK_BACKUP_VERSION ? taskBackupSchema.safeParse(json) : legacyTaskBackupSchema.safeParse(json);
+  return parsed.success ? { kind: "ok", backup: parsed.data, version } : { kind: "unreadable" };
+}
 
-const taskBackupSchema = z
-  .object({
-    kind: z.literal("kickoff-task"),
-    version: z.literal(1),
-    number: z.number().int().positive(),
-    name: z.string(),
-    state: stateSchema,
-    state_changed_at: time,
-    cancel_reason: z.string().nullable(),
-    // リストを持つ前の控えの、いまの回の実行のリストを確定した時刻（いまはリストごとに持つので書かない。読み替えにだけ使う）
-    steps_confirmed_at: time.nullable().optional(),
-    // 回を持っていた控えの、いまの回（回を持つ前の控えは、全部が 1 回目。DB の移行と同じ読み方。いまは書かず、読み替えにだけ使う）
-    round: z.number().int().positive().default(1),
-    // 古い控えの「レビュー指摘を直したあとの再レビュー待ち」の印（いまは実装後レビュー修正済みの状態で表すので、状態へ写して捨てる）
-    needs_re_review: z.boolean().default(false),
-    impl_workplace_kind: z.enum(TASK_WORKPLACE_KINDS).nullable().default(null),
-    impl_worktree_path: z.string().min(1).nullable().default(null),
-    // リストを持つ前の控えにはないので、読むときに回から作る（backupSteps.ts の listsFromRounds）
-    step_lists: z.array(stepListBackupSchema).optional(),
-    steps: z.array(
-      z.object({
-        text: z.string().min(1),
-        // 回を持っていた控えの回と種類（review = 回ごとのレビューの観点。読むときにレビューの記録へ移す）
-        round: z.number().int().positive().default(1),
-        kind: z.enum(["run", "review"]).default("run"),
-        // 入っているリスト（step_lists の何番目か）と完了条件の印
-        list: z.number().int().nonnegative().nullable().default(null),
-        goal: z.boolean().default(false),
-        checked_at: time.nullable(),
-        checked_by: actor.nullable(),
-      }),
-    ),
-    // 旧控え（reviews がない）と新控え（reviews が配列）を見分けるため optional にする（旧控えだけ history から完了回数を引き継ぐ）
-    reviews: z.array(reviewBackupSchema).optional(),
-    findings: z.array(findingBackupSchema).default([]),
-    github_links: z
-      .array(
-        z.object({
-          host: z.string().min(1),
-          repo: z.string().min(1),
-          kind: z.enum(TASK_GITHUB_LINK_KINDS),
-          number: z.number().int().positive(),
-          url: z.string().min(1),
-          created_at: time,
-        }),
-      )
-      .default([]),
-    refs: z.array(z.object({ kind: z.enum(TASK_REF_KINDS), target: z.string().min(1), memo: z.string().nullable() })),
-    history: z.array(z.object({ from: stateSchema, to: stateSchema, reason: z.string().nullable(), actor, at: time })),
-  })
-  // 古い状態はいまの状態へ割り当て、種類とパスの組が DB の tasks の制約に合わないものは、実装した作業場所だけを未記録として読む（ほかは戻す。未記録はチャットから補う）。
-  // リストを持つ前の控えは回からリストを作り、リストの合わない控えは読まない（戻すと DB の制約で止まるため）。側を持つ前の控えのレビューの記録と回ごとの観点は、
-  // 移行と同じ決まりで側を持つ記録へ移す（reviews がない旧控えだけ history から完了した回を引き継ぎ、reviews と二重に数えない）
-  .transform(({ needs_re_review, steps_confirmed_at, step_lists, round, steps, reviews, findings, ...b }, ctx) => {
-    const state = taskStateFromLegacy(b.state, needs_re_review);
-    const history = historyFromLegacy(b.history);
-    const at = history.reduce((first, h) => (h.at < first ? h.at : first), b.state_changed_at);
-    const runs = steps.filter((st) => st.kind === "run");
-    const problem = step_lists ? stepListsProblem(step_lists, runs) : null;
-    if (problem !== null) {
-      ctx.addIssue({ code: "custom", message: problem });
-      return z.NEVER;
-    }
-    const listed = step_lists
-      ? { step_lists, steps: oneGoalPerList(runs.map(({ round: _round, kind: _kind, list, ...st }): BackupStep => ({ ...st, list: list ?? 0 }))) }
-      : listsFromRounds(runs, { round, state, steps_confirmed_at: steps_confirmed_at ?? null, at });
-    const points = steps.flatMap((st) => (st.kind === "review" ? [{ text: st.text, round: st.round, checked_at: st.checked_by === null ? null : st.checked_at, checked_by: st.checked_by }] : []));
-    const legacy = { round, state, at, stateChangedAt: b.state_changed_at };
-    const restored: RestoredReview[] =
-      reviews === undefined
-        ? reviewsFromRounds(deriveLegacyReviews(history, round, state, b.state_changed_at), points, legacy)
-        : reviews.every((r) => r.side !== undefined)
-          ? reviews.map(({ side, impl_round: _round, ...r }) => ({ ...r, side: side!, viewpoints: r.viewpoints.map((v) => ({ ...v, part: partForSide(side!, v.part) })) }))
-          : reviewsFromRounds(reviews.map(({ side: _side, viewpoints: _viewpoints, ...r }): LegacyReview => r), points, legacy);
-    const states = { ...b, ...listed, reviews: restored, findings: findings.map(restoredFindingOf), state, history };
-    return pairMatches(b.impl_workplace_kind, b.impl_worktree_path) ? states : { ...states, impl_workplace_kind: null, impl_worktree_path: null };
-  });
-export type TaskBackup = z.infer<typeof taskBackupSchema>;
+/** タスクのフォルダの控えを読む（ファイルがなければ「ない」。ほかの読めない理由は「読めない」） */
+export async function readTaskBackup(folderPath: string): Promise<TaskBackupRead> {
+  let text: string;
+  try {
+    text = await fs.readFile(path.join(folderPath, TASK_BACKUP_FILE), "utf8");
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === "ENOENT" ? { kind: "none" } : { kind: "unreadable" };
+  }
+  return parseTaskBackup(text);
+}
+
+/** 控えの頭の版（頭が読めなければ null。中まで読まずに版だけ見る = 控えを書くたび・起動したときに、いまの版の控えを全部読み直さないため） */
+export function backupVersionOf(text: string): number | null {
+  try {
+    const head = backupHeadSchema.safeParse(JSON.parse(text));
+    return head.success ? head.data.version : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 中のいちばん新しい時刻（キーが at か …_at の文字列。ミリ秒。読めない時刻は数えず、なければ 0）。キーで拾うので、時刻の欄を足しても数え漏れない。
+ * 前の版の読み替えは、ない時刻を中の時刻から作るので、同じ DB から書いた控えは、DB の中身より新しくならない
+ */
+export function latestTimeOf(value: unknown): number {
+  let latest = 0;
+  const walk = (v: unknown, key: string | null): void => {
+    if (typeof v === "string") {
+      const t = key !== null && (key === "at" || key.endsWith("_at")) ? Date.parse(v) : Number.NaN;
+      if (t > latest) latest = t;
+    } else if (Array.isArray(v)) for (const x of v) walk(x, key);
+    else if (v !== null && typeof v === "object") for (const [k, x] of Object.entries(v)) walk(x, k);
+  };
+  walk(value, null);
+  return latest;
+}
+
+/** 控えの番号（読めた控えと、頭から番号の読めた新しすぎる控え。名前の変わったフォルダを見つける・次の番号を決めるのに使う） */
+export const backupNumberOf = (read: TaskBackupRead): number | null => (read.kind === "ok" ? read.backup.number : read.kind === "too_new" ? read.number : null);
 
 /** 控えに書くレビューと GitHub の紐づけ（どれも DB の中身のまま） */
 export interface BackupReviews {
@@ -135,7 +103,7 @@ export const taskBackupOf = (
   { reviews, viewpoints, findings, githubLinks }: BackupReviews = { reviews: [], viewpoints: [], findings: [], githubLinks: [] },
 ): TaskBackup => ({
   kind: "kickoff-task",
-  version: 1,
+  version: TASK_BACKUP_VERSION,
   number: t.number,
   name: taskNameOf(t.folder),
   state: t.state,
@@ -182,22 +150,41 @@ async function writeJsonReplacing(file: string, value: unknown): Promise<void> {
   }
 }
 
-/** 読めて形の合う控えだけを返す（ない・壊れた・形の違うものは null） */
-async function readJson<T>(file: string, schema: z.ZodType<T>): Promise<T | null> {
-  try {
-    const parsed = schema.safeParse(JSON.parse(await fs.readFile(file, "utf8")));
-    return parsed.success ? parsed.data : null;
-  } catch {
-    return null;
-  }
+/** 読めない控えを、取り込んだあとに書き直す控えで消さないよう、同じフォルダの別の名前（「.」で始まる）へ移す。移した名前を返す */
+export async function keepUnreadableBackup(folderPath: string, stamp: string): Promise<string> {
+  const kept = `.kickoff-task.unreadable-${stamp.replace(/[^0-9A-Za-z]/g, "")}.json`;
+  await fs.rename(path.join(folderPath, TASK_BACKUP_FILE), path.join(folderPath, kept));
+  return kept;
 }
 
-/** タスクのフォルダに控えを書く（フォルダがなければ書かない） */
+/**
+ * タスクのフォルダに控えを書く（フォルダがなければ書かない）。いまの控えが新しすぎる（新しい Kickoff が書いた）なら書かない
+ * （同じノートのフォルダを前の Kickoff と新しい Kickoff で使うと、前の Kickoff が新しい形の中身を消すため。DB が正なので、ここでは書かなくてよい）
+ */
 export async function writeTaskBackup(folderPath: string, backup: TaskBackup): Promise<void> {
-  if (await isDirectory(folderPath)) await writeJsonReplacing(path.join(folderPath, TASK_BACKUP_FILE), backup);
+  if (!(await isDirectory(folderPath))) return;
+  const file = path.join(folderPath, TASK_BACKUP_FILE);
+  const version = await fs.readFile(file, "utf8").then(backupVersionOf, () => null);
+  if (version !== null && version > TASK_BACKUP_VERSION) return;
+  await writeJsonReplacing(file, backup);
 }
 
-export const readTaskBackup = (folderPath: string): Promise<TaskBackup | null> => readJson(path.join(folderPath, TASK_BACKUP_FILE), taskBackupSchema);
+/**
+ * 前の版の控えを、DB の中身（current。書き直すと決まってから作る）でいまの版に書き直す（起動したとき。前の版の読み替えに頼る控えを残さない）。
+ * 控えのいちばん新しい時刻が DB の中身より新しければ書き直さない（同じノートのフォルダを使うほかの Kickoff（開発版など）があとから書いた中身を、
+ * 古い DB の中身で消さないため）。いまの版・新しすぎる・ない・読めない控えには触らない（いまの版は頭だけ読む）。書き直したら true
+ */
+export async function refreshOutdatedBackup(folderPath: string, current: () => TaskBackup | null): Promise<boolean> {
+  const file = path.join(folderPath, TASK_BACKUP_FILE);
+  const text = await fs.readFile(file, "utf8").catch(() => null);
+  const version = text === null ? null : backupVersionOf(text);
+  if (text === null || version === null || version >= TASK_BACKUP_VERSION) return false;
+  const read = parseTaskBackup(text);
+  const fromDb = read.kind === "ok" ? current() : null;
+  if (read.kind !== "ok" || fromDb === null || latestTimeOf(read.backup) > latestTimeOf(fromDb)) return false;
+  await writeJsonReplacing(file, fromDb);
+  return true;
+}
 
 /** タスク候補に控えを書く（タスク候補がなければ書かない） */
 export async function writeCandidateBackup(candidatePath: string, backup: CandidateBackup): Promise<void> {

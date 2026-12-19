@@ -1,5 +1,7 @@
 // 取り込み待ちのフォルダを取り込む（人が一覧の［控えから戻す］［取り込む］［まとめて取り込む］を押したときだけ。AI もシェルで控えを書けるので、自動では取り込まない）。
-// 控えがあれば控えのとおりに、なければ名前の頭の印の状態（なければ仕様作成）で DB に入れ、印はフォルダと中の同じ名前のファイルの名前から外す。
+// 控えが読めれば控えのとおりに、なければ名前の頭の印の状態（なければ仕様作成）で DB に入れ、印はフォルダと中の同じ名前のファイルの名前から外す。
+// 読めない控えは別の名前で残し（取り込んだあとに書き直す控えで消さない）、新しすぎる控えは書き直さないので、そのまま残る。
+// DB に入れるのは 1 つのトランザクションで、入れられなければフォルダの名前を戻す（半端なタスクを残さない・印の状態を失わない）。
 // 名前が番号で始まるチャットはつないで、名前から番号と印を外す
 import { formatTaskNumber } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
@@ -8,8 +10,9 @@ import type { Project } from "@shared/projects/types";
 import { importStateOf, numberedChatTitle, unmarkedFolderName } from "@shared/tasks/importing";
 import { stripTaskMark, taskNameOf } from "@shared/tasks/names";
 import type { PendingChat, TaskImportResult } from "@shared/tasks/types";
+import { tx } from "@/foundation/core/db/tx";
 import type { Log } from "@/foundation/core/kernel";
-import { readTaskBackup, type TaskBackup } from "./backup";
+import { keepUnreadableBackup, readTaskBackup, type TaskBackupRead } from "./backup";
 import type { TaskChats } from "./chats";
 import { moveTaskFolder } from "./folderRename";
 import type { ImportChats } from "./pending";
@@ -32,40 +35,60 @@ export function createTaskImports(d: TaskImportDeps) {
   const s = d.service;
 
   /**
-   * 1 つ取り込む（印を外してから DB に入れる。印を外せなければ取り込まず、印を残す = 状態が分かるまま）。取り込んだタスクの ID。
-   * known = 置き場を読み直したとき（sync）に読んだ控え（ないものは null。読んでいなければ undefined で、ここで読む）
+   * 1 つ取り込む（印を外してから DB に入れる。印を外せなければ取り込まず、印を残す = 状態が分かるまま）。取り込んだタスクの ID と、読めない控えを残した名前。
+   * known = 置き場を読み直したとき（sync）に読んだ控え（読んでいなければ undefined で、ここで読む）。own = 自分で動かすフォルダの名前を預ける（selfMoves）
    */
-  const importOne = async (project: Project, folder: string, number: number, known: TaskBackup | null | undefined): Promise<number> => {
-    const backup = known === undefined ? await readTaskBackup(s.folderPathOf(project, folder)) : known;
+  const importOne = async (project: Project, folder: string, number: number, known: TaskBackupRead | undefined, own: (folder: string) => void): Promise<{ id: number; kept: string | null }> => {
+    const read = known ?? (await readTaskBackup(s.folderPathOf(project, folder)));
+    const backup = read.kind === "ok" ? read.backup : null;
+    const kept = read.kind === "unreadable" ? await keepUnreadableBackup(s.folderPathOf(project, folder), s.clock.iso()) : null;
     const name = taskNameOf(folder);
     const { name: unmarked, mark } = stripTaskMark(name);
     const state = importStateOf({ mark, backup });
     const target = unmarkedFolderName(folder);
     if (target !== folder) await moveTaskFolder(d.notes, project, { dir: s.folderPathOf(project, folder), from: folder, to: target, fromName: name, toName: unmarked });
-    const row = s.tasks.insert(
-      backup
-        ? {
-            project_id: project.id,
-            number,
-            folder: target,
-            state,
-            cancel_reason: backup.cancel_reason,
-            impl_workplace_kind: backup.impl_workplace_kind,
-            impl_worktree_path: backup.impl_worktree_path,
-            state_changed_at: backup.state_changed_at,
+    try {
+      const id = tx(
+        s.db,
+        () => {
+          const row = s.tasks.insert(
+            backup
+              ? {
+                  project_id: project.id,
+                  number,
+                  folder: target,
+                  state,
+                  cancel_reason: backup.cancel_reason,
+                  impl_workplace_kind: backup.impl_workplace_kind,
+                  impl_worktree_path: backup.impl_worktree_path,
+                  state_changed_at: backup.state_changed_at,
+                }
+              : { project_id: project.id, number, folder: target, state },
+          );
+          if (backup) {
+            s.steps.restore(row.id, backup.step_lists, backup.steps);
+            s.tasks.refs.restore(row.id, backup.refs);
+            s.records.events.restore(row.id, backup.history);
+            // 古い形の控えは、読むときにいまの形へ読み替えてある（backupLegacy.ts）。回は、AI が実際にレビューを始めたときに始まる
+            s.reviews.restore(row.id, state, backup.reviews, backup.findings);
+            s.githubLinks.restore(row.id, backup.github_links);
           }
-        : { project_id: project.id, number, folder: target, state },
-    );
-    if (backup) {
-      s.steps.restore(row.id, backup.step_lists, backup.steps);
-      s.tasks.refs.restore(row.id, backup.refs);
-      s.records.events.restore(row.id, backup.history);
-      // 旧控えのレビューの記録は、読むときに側を持つ記録へ移してある（backup.ts）。回は、AI が実際にレビューを始めたときに始まる
-      s.reviews.restore(row.id, state, backup.reviews, backup.findings);
-      s.githubLinks.restore(row.id, backup.github_links);
+          s.records.events.add(row.id, "user", { kind: "imported", from_backup: backup !== null });
+          return row.id;
+        },
+        "immediate",
+      );
+      return { id, kept };
+    } catch (err) {
+      // 入れられなかったら、印のあるフォルダの名前に戻す（次に取り込むときも、印の状態が分かるように）。戻せなくても、取り込めなかったわけを返す
+      if (target !== folder) {
+        own(target);
+        await moveTaskFolder(d.notes, project, { dir: s.folderPathOf(project, target), from: target, to: folder, fromName: unmarked, toName: name }).catch((e: unknown) =>
+          d.log.warn("取り込めなかったフォルダの名前を戻せませんでした", e),
+        );
+      }
+      throw err;
     }
-    s.records.events.add(row.id, "user", { kind: "imported", from_backup: backup !== null });
-    return row.id;
   };
 
   /** 名前が番号で始まるチャットをつなぎ、名前から番号と印を外す（いまほかのタスクにつながっていれば何もしない。名前はつなげるときだけ変える） */
@@ -96,7 +119,7 @@ export function createTaskImports(d: TaskImportDeps) {
         const pending = new Map(resolution.pending.map((p) => [p.folder, p]));
         const wanted = [...new Set(folders)];
         const chats = d.importChats(project, new Set(wanted.flatMap((f) => (pending.get(f)?.duplicate === false ? [pending.get(f)!.number] : []))));
-        const result: TaskImportResult = { imported: [], failed: [] };
+        const result: TaskImportResult = { imported: [], failed: [], kept_backups: [] };
         const ids: number[] = [];
         return s.selfMoves.run(project, async (move) => {
           for (const folder of wanted) {
@@ -111,9 +134,10 @@ export function createTaskImports(d: TaskImportDeps) {
             }
             try {
               move.own(folder);
-              const id = await importOne(project, folder, p.number, backups.get(folder));
+              const { id, kept } = await importOne(project, folder, p.number, backups.get(folder), (f) => move.own(f));
               ids.push(id);
               result.imported.push(p.number);
+              if (kept !== null) result.kept_backups.push({ folder: unmarkedFolderName(folder), file: kept });
               for (const chat of chats.get(p.number) ?? []) linkChat(project, p.number, id, chat);
             } catch (err) {
               result.failed.push({ folder, error: errorMessage(err) });

@@ -20,7 +20,7 @@ import { createTaskRecords } from "./db/records";
 import { createReviewStore } from "./db/reviews";
 import { createStepStore } from "./db/steps";
 import { createTaskStore, type TaskRow } from "./db/tasks";
-import { readTaskBackup, taskBackupOf, writeCandidateBackup, writeTaskBackup, type TaskBackup } from "./backup";
+import { backupNumberOf, readTaskBackup, refreshOutdatedBackup, taskBackupOf, writeCandidateBackup, writeTaskBackup, type TaskBackupRead } from "./backup";
 import { largestNumber, resolveFolders, scanTaskRoot, type FolderResolution, type TaskRootScan } from "./folders";
 import { carryOverLegacyCandidates } from "./candidateCarryOver";
 import type { ImportChats } from "./pending";
@@ -62,7 +62,7 @@ export type TaskService = ReturnType<typeof createTaskService>;
 export interface TaskSync {
   scan: TaskRootScan;
   resolution: FolderResolution;
-  backups: ReadonlyMap<string, TaskBackup | null>;
+  backups: ReadonlyMap<string, TaskBackupRead>;
   backupNumbers: ReadonlyMap<string, number>;
   tasks: readonly TaskRow[];
 }
@@ -97,22 +97,36 @@ function createServiceCore(deps: TaskServiceDeps) {
   const changed = (project: Project, number: number | null): void => deps.publish({ type: "tasks", project_id: project.id, number });
   const selfMoves = createSelfMoves((project) => changed(project, null));
 
+  /** タスクの控えの中身（いまの DB の中身） */
+  const backupOf = (t: TaskRow) =>
+    taskBackupOf(t, steps.lists.list(t.id), steps.list(t.id), tasks.refs.list(t.id), records.events.stateChanges(t.id), {
+      reviews: reviews.listReviews(t.id),
+      viewpoints: reviews.viewpoints.listViewpoints(t.id),
+      findings: reviews.listFindings(t.id),
+      githubLinks: githubLinks.list(t.id),
+    });
+
   /** タスクの控えを書き直す（同じタスクへの書き込みは順に。書く時点の DB の中身で書く） */
   const backupTask = (project: Project, taskId: number): Promise<void> =>
     writer(`task:${taskId}`, async () => {
       const t = tasks.byId(taskId);
-      if (t) {
-        await writeTaskBackup(
-          folderPathOf(project, t.folder),
-          taskBackupOf(t, steps.lists.list(t.id), steps.list(t.id), tasks.refs.list(t.id), records.events.stateChanges(t.id), {
-            reviews: reviews.listReviews(t.id),
-            viewpoints: reviews.viewpoints.listViewpoints(t.id),
-            findings: reviews.listFindings(t.id),
-            githubLinks: githubLinks.list(t.id),
-          }),
-        );
-      }
+      if (t) await writeTaskBackup(folderPathOf(project, t.folder), backupOf(t));
     });
+
+  /** 起動したとき、DB にあるタスクの前の版の控えを、いまの版に書き直す（決まりは refreshOutdatedBackup。控えを書くのと同じ順番待ちに並べる） */
+  const refreshBackups = async (project: Project): Promise<void> => {
+    for (const { id } of tasks.list(project.id)) {
+      await writer(`task:${id}`, async () => {
+        const t = tasks.byId(id);
+        // 中身は書き直すと決まった時点の行から作る（控えを読むあいだに変わっていても、いまの中身で書く）
+        if (t)
+          await refreshOutdatedBackup(folderPathOf(project, t.folder), () => {
+            const now = tasks.byId(id);
+            return now ? backupOf(now) : null;
+          });
+      });
+    }
+  };
 
   /** タスク候補の控えを書き直す（候補の状態と記録） */
   const backupCandidate = (project: Project): Promise<void> =>
@@ -155,8 +169,13 @@ function createServiceCore(deps: TaskServiceDeps) {
     const names = new Set(known.map((t) => t.folder));
     const unknown = scan.folders.filter((f) => !names.has(f.name));
     const read = await Promise.all(unknown.map((f) => readTaskBackup(path.join(root, f.name))));
-    const backups = new Map(unknown.map((f, i) => [f.name, read[i] ?? null]));
-    const backupNumbers = new Map([...backups].flatMap(([name, backup]): [string, number][] => (backup ? [[name, backup.number]] : [])));
+    const backups = new Map(unknown.map((f, i): [string, TaskBackupRead] => [f.name, read[i] ?? { kind: "none" }]));
+    const backupNumbers = new Map(
+      [...backups].flatMap(([name, r]): [string, number][] => {
+        const number = backupNumberOf(r);
+        return number === null ? [] : [[name, number]];
+      }),
+    );
     const resolution = resolveFolders(known, scan.folders, backupNumbers);
     const moves = known.flatMap((t) => {
       const folder = resolution.found.get(t.id);
@@ -174,6 +193,7 @@ function createServiceCore(deps: TaskServiceDeps) {
 
   return {
     db,
+    clock,
     tasks,
     steps,
     records,
@@ -193,6 +213,7 @@ function createServiceCore(deps: TaskServiceDeps) {
     sync,
     carryOver,
     backupTask,
+    refreshBackups,
     backupCandidate,
     afterTaskChange,
     /** 次に付ける番号（覚えた次の番号と、置き場のフォルダ・控えのいちばん大きい番号の次の、大きいほう） */
