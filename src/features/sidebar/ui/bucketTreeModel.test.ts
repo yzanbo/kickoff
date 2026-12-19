@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { TASK_STATES, type TaskState } from "@shared/chat/chatTask";
+import type { TaskState } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import { EMPTY_STATE_COUNTS } from "@shared/chat/stateCounts";
 import { makeChat } from "@shared/chat/testing";
 import { allocateRows } from "@/foundation/ui/lib/progressive";
-import type { ChatBucket } from "./buckets";
-import { bucketOpen, opensByDefault, splitPinned } from "./bucketTreeModel";
+import type { ChatBucket } from "@/features/chatList/ui";
+import { bucketOpen, splitPinned } from "./bucketTreeModel";
 
 type Draft = { projectId: number; key: string; pinned: boolean };
 const ZERO = EMPTY_STATE_COUNTS;
@@ -50,12 +50,11 @@ test("最初に描く行の上限を上から並ぶ順に配り、閉じてい�
   assert.equal(bucketOpen(buckets[1], true, fresh), true);
 });
 
-test("覚えた開閉がなければ、完了・取消のタスクのまとまりは閉じておく（ほかの状態とタスクなしは開く）", () => {
-  const task = (state: TaskState) => ({ kind: "task" as const, task: { number: 1, name: "a", state, state_changed_at: "2026-12-01T00:00:00Z" } });
-  assert.deepEqual(TASK_STATES.map((s) => opensByDefault(task(s))), [...Array<boolean>(TASK_STATES.length - 2).fill(true), false, false]);
-  assert.equal(opensByDefault({ kind: "untasked" }), true);
-  assert.equal(opensByDefault({ kind: "archived" }), false);
-  assert.equal(bucketOpen(bucket("p1/t:1", "task", [], task("done")), false, (_key, defaultOpen) => defaultOpen), false);
+test("覚えた開閉がなければ、chatList の既定（opensByDefault）で開閉を決める（完了のタスクのまとまりは閉じる）", () => {
+  const task = (state: TaskState) => ({ number: 1, name: "a", state, state_changed_at: "2026-12-01T00:00:00Z" });
+  const fresh = (_key: string, defaultOpen: boolean) => defaultOpen;
+  assert.equal(bucketOpen(bucket("p1/t:1", "task", [], { task: task("done") }), false, fresh), false);
+  assert.equal(bucketOpen(bucket("p1/t:2", "task", [], { task: task("implementing") }), false, fresh), true);
 });
 
 test("固定と通常に分けても、まとまりの上限は 1 つ", () => {

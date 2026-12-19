@@ -11,7 +11,7 @@ import { anchorPlacement, type Placement } from "@/foundation/ui/lib/floating";
 import { draggedIds, startChatDrag } from "@/features/chatList/ui";
 import { open as openTarget } from "@/foundation/ui/navigation/open";
 import { href } from "@/foundation/ui/navigation/router";
-import { ChatRowFace, ChatRowTime, chatItemProps, useChatSelection, type HeadShownField } from "@/features/chatList/ui";
+import { chatItemProps, type HeadShownField } from "@/features/chatList/ui";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { dragAttrs, type DropMark } from "@/foundation/ui/kit/drag/dragAttrs";
 import { useOverMarkAt } from "@/foundation/ui/kit/drag/overMarks";
@@ -21,6 +21,8 @@ import { ChatLabel, type ChatTitleEditor, ChatTitleInput, StatusSlot } from "@/f
 import { GroupChip } from "@/features/groups/ui";
 import { ProjectMark } from "@/features/projects/ui";
 import { ChildDepthMark } from "@/features/childChats/ui";
+import { ChatRowFace, ChatRowTime } from "./ChatRowFace";
+import { useSidebarSelection } from "./sidebarSelection";
 
 /**
  * サイドバーのチャットの行（押すと右のパネルで開く・⌘ / Shift を押しながらで複数選ぶ・ダブルクリックで名前を変える・ドラッグでグループへ移す・
@@ -67,7 +69,7 @@ export function ChatRow({
   childMark?: boolean;
 }) {
   // hooks は、下の早い return（名前の変更中）より前に呼ぶ
-  const selection = useChatSelection();
+  const selection = useSidebarSelection();
   // 並べ替えの線・子にする枠（この行の分だけを読む）
   const drop = useOverMarkAt<DropMark>(reorder?.mark.owner, reorder?.mark.key);
   const selected = selection?.has(chat.id) ?? false;

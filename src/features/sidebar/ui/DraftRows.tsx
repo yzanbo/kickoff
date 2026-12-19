@@ -5,9 +5,9 @@ import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { startDraftDrag } from "@/features/chatList/ui";
 import { useRoute } from "@/foundation/ui/navigation/router";
 import { draftRowClass } from "./chatRowClass";
-import { ChatRowFace } from "@/features/chatList/ui";
 import { panelKey } from "@/features/panel/ui";
 import { draftTitleOf, hasDraftAttachments, openDraft, useAllDrafts, type PlacedDraft, DraftMenuItems, DraftSplitItems, DraftTitleInput } from "@/features/chatPanel/ui";
+import { ChatRowFace } from "./ChatRowFace";
 
 /**
  * 下書きのタブを、いまの画面のプロジェクトのチャットのパネルで表示しているか（サイドバーの行を選択中に見せる。チャットの行が URL で

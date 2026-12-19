@@ -17,7 +17,7 @@ import { RowBudgetScope, useProgressivePage } from "@/foundation/ui/hooks/usePro
 import { useChatDragging } from "@/features/chatList/ui";
 import { NO_CHATS, useChatStates, useChatsWithChildrenByProject, useChildChats } from "@/features/chat/ui";
 import { stateCounts } from "@shared/chat/stateCounts";
-import { BucketTree, chatListSettings, headShownField, pinnedKey, useChatLayout, type ChatBucket } from "@/features/chatList/ui";
+import { chatListSettings, headShownField, pinnedKey, useChatLayout, type ChatBucket } from "@/features/chatList/ui";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
 import { ChildChatRows } from "./ChildChatRows";
 import { useGroupSections } from "./useGroupSections";
@@ -31,6 +31,7 @@ import { useWorkspaceDrops } from "./useWorkspaceDrops";
 import { useChatRowRenderer } from "./useChatRowRenderer";
 import { workspaceHeads } from "./sidebarHeads";
 import { familyCounts, familyIndex } from "./familyCounts";
+import { BucketTree } from "./BucketTree";
 
 // プロジェクトを切り替えても、中身の変わらないページは描き直さない
 export const WorkspacePage = memo(function WorkspacePage({

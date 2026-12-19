@@ -14,13 +14,14 @@ import { InlineName } from "@/foundation/ui/kit/InlineName";
 import { WORKPLACE_KIND_LABELS } from "@/foundation/ui/workplace/workplace";
 import { BulkSeenItem, NewChatItem } from "@/features/chat/ui";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
-import { bucketMembers, newChatPlaceOf, type ChatBucket, type ChatGrouping, type HeadSpec, type HeadTable } from "@/features/chatList/ui";
+import { bucketMembers, newChatPlaceOf, type ChatBucket, type ChatGrouping } from "@/features/chatList/ui";
 import { AFTER_PINNED, FOLD_GROUP, FOLD_SECTION } from "./foldLooks";
 import { huedHeadProps } from "./bucketColor";
 import { HeadCounts } from "./HeadCounts";
 import type { useGroupSections } from "./useGroupSections";
 import { useBucketArchiveDrop, type useWorkspaceDrops } from "./useWorkspaceDrops";
 import { taskHeads } from "./sidebarTaskHeads";
+import type { HeadSpec, HeadTable } from "./BucketTree";
 
 type Bucket = ChatBucket<PlacedDraft>;
 type Drop = ReturnType<typeof useWorkspaceDrops>["archiveDrop"];

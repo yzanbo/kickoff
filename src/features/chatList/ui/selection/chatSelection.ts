@@ -1,4 +1,3 @@
-import { createContext, useContext } from "react";
 import type { Placement } from "@/foundation/ui/lib/floating";
 import { type Spot, useMultiSelect } from "@/foundation/ui/hooks/useMultiSelect";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
@@ -25,9 +24,6 @@ export interface ChatSelection {
   menuAt: Placement | null;
   closeMenu: () => void;
 }
-
-export const ChatSelectionContext = createContext<ChatSelection | null>(null);
-export const useChatSelection = () => useContext(ChatSelectionContext);
 
 /** サイドバーの行の要素（画面の並び順をここから取る） */
 const CHAT_ROW_SELECTOR = ".workspaces a.chat-row[data-chat-id]";

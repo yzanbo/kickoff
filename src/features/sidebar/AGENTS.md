@@ -2,15 +2,15 @@
 
 上に新しいチャット・「全」の行・検索、その下にプロジェクトごとのチャットの一覧、左下に設定。まとめ方・並び・行の操作は chatList、プロジェクトの印・メニューは projects の `AGENTS.md`。受け入れの一覧: `docs/features/lst.md`。
 
-## 地図
-- `ui/Sidebar`・`useSidebar`（殻・開閉と幅）・`useProjectNav`・`ProjectNav`・`ProjectList`
-- `ui/NavRows`（上の行と右クリック）・`NavRowsField`（設定）・`useNavRowsShown`・`allViewRowsModel.ts`
-- `ui/ProjectListHead`・`SidebarViewTuner`・`viewFields.ts`（ビューの項目の表）・`inboxOrder.ts`・`WaitingInbox`（要対応）
-- `ui/WorkspacePage`・`WorkspaceHead`・`useWorkspaceRows`・`sidebarHeads.tsx`・`sidebarTaskHeads.tsx`（タスク別）・`inboxHeads.tsx`（要対応）・`useWorkspaceDrops.ts`・`useChatRowRenderer.tsx`
-- `ui/ChatRow`・`ChildChatRows`・`DraftRows`
+## 地図（`ui/`）
+- 殻と出し分け: `Sidebar`・`ProjectNav`・`ProjectList`・上の行 `NavRows`・ビューの項目 `viewFields.ts`
+- 出すプロジェクト: `useProjectNav`・`currentProjectModel.ts`
+- まとまりと行: `WorkspacePage`・`useWorkspaceRows`・木 `BucketTree`（見出しの表 `HeadTable` は `*Heads.tsx`）・`ChatRow`（中身 `ChatRowFace`）・`ChildChatRows`・`DraftRows`・要対応 `WaitingInbox`
+- 落とし先: `useWorkspaceDrops.ts`・`projectChatDrop.ts`・`childRowDrop.ts`
 
 ## 決まり
 - サイドバーは入れ物にしない（chat・projects・chatList・groups・panel を 1 方向に読む）。
+- 行の一覧は `ChatRowList` で描く（`ul.chat-rows` に手で `.map` を書かない）。
 - 全プロジェクトに効く設定は一覧の上の見出しに置く（⚙ の中のボタン 1 つに設定は 1 種類）。ビューの項目は `viewFields.ts` の表 1 つ。ビューは値の組を覚え、当てるときに各設定へ書く。
 - 押し方はサイドバー全体で同じ: 名前より左（`pressedLeftOfName`）は開閉だけ、ほかは選び直して開く。
 - ⌘ / Shift で選び始めるときは、開いているものも入れる（Finder と同じ）。選んでいる間は選んだ行だけを選択の地にする。子・孫も選べる。

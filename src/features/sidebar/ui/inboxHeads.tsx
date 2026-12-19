@@ -1,8 +1,8 @@
 import "./sidebarHeads.css";
 import { STATE_LOOKS } from "@shared/chat/stateLooks";
-import type { HeadTable } from "@/features/chatList/ui";
 import { ProjectMarkedName } from "@/features/projects/ui";
 import { FOLD_SECTION } from "./foldLooks";
+import type { HeadTable } from "./BucketTree";
 
 /** 要対応の見出しの表（状態順 = 状態の色の点・名前 / プロジェクト別 = プロジェクトの印・名前） */
 export const INBOX_HEADS: HeadTable = {

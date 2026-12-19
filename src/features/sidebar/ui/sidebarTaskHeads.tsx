@@ -5,8 +5,9 @@ import { open as openTarget } from "@/foundation/ui/navigation/open";
 import { MenuItem } from "@/foundation/ui/kit/PopupMenu";
 import { TaskStateBadge } from "@/features/chat/ui";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
-import { taskDropTargetOf, useTaskDropTargets, type ChatBucket, type HeadSpec, type HeadTable } from "@/features/chatList/ui";
+import { taskDropTargetOf, useTaskDropTargets, type ChatBucket } from "@/features/chatList/ui";
 import { AFTER_PINNED, FOLD_SECTION } from "./foldLooks";
+import type { HeadSpec, HeadTable } from "./BucketTree";
 
 type Bucket = ChatBucket<PlacedDraft>;
 type Fold = { open: boolean; toggle: () => void };

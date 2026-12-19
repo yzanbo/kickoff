@@ -3,7 +3,7 @@ import type { Chat } from "@shared/chat/types";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useProgressiveRows } from "@/foundation/ui/hooks/useProgressiveRows";
 import { ProgressiveSpacer } from "@/foundation/ui/kit/ProgressiveRows";
-import { preloadChatMenuActions } from "./menu/chatMenuActions";
+import { preloadChatMenuActions } from "@/features/chatList/ui";
 
 /**
  * サイドバーのチャットの行の一覧（`ul.chat-rows`）。プロジェクトの一覧を開いた直後は、配られた上限（hooks/useProgressiveRows.ts）の数だけ

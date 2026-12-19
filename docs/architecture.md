@@ -245,7 +245,7 @@ scripts/  docs/    道具と文書
 | チャットの置き場所 | `ChatHost`・`ChatScreen` | タブ・右の欄・別ウィンドウの違いを 1 つの値に |
 | いま見ているチャット | `ViewingChatContext`・`useViewingChat` | ツールパネルが足す先 |
 | いま見えているチャット | `visibleChatIds`・`useVisibleChildChats` | 中央のチャット＋右の欄で見えている子チャット。サイドバーとタスクの一覧の灰色の行のもと |
-| 表示選択 / 選んだチャット | `ChatDisplaySelection` / `ChatSelection`・`useChatSelection` | 最後に選び直したチャット（中央か右の欄。1 件の画面の切り替え・一覧のスクロールの行き先）/ サイドバー・ボードで ⌘・⇧ で選ぶ複数 |
+| 表示選択 / 選んだチャット | `ChatDisplaySelection` / `ChatSelection`・`useSidebarSelection` | 最後に選び直したチャット（中央か右の欄。1 件の画面の切り替え・一覧のスクロールの行き先）/ サイドバー・ボードで ⌘・⇧ で選ぶ複数 |
 | ツールパネル | `ToolPanel`・`ToolView`・`openToolView` | 上下左右の欄 |
 | ツールバー | `ToolBar` | 中身を選ぶアイコンの列 |
 | プロジェクトの画面 | `projectViews` | ボード・チャット・ツールパネル |

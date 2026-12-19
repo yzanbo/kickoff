@@ -4,12 +4,12 @@ import type { Chat } from "@shared/chat/types";
 import { FOLD_ROW, FoldSection } from "@/foundation/ui/kit/FoldHead";
 import { useFold } from "@/foundation/ui/hooks/useFold";
 import { useChatStates, useChatsWithChildrenByProject } from "@/features/chat/ui";
-import { BucketTree } from "@/features/chatList/ui";
 import { inboxBuckets, inboxByProject, inboxSections, waitingSince } from "./inboxOrder";
 import type { SidebarViewState } from "./viewFields";
 import { INBOX_HEADS } from "./inboxHeads";
 import { useChatRowRenderer } from "./useChatRowRenderer";
 import { useVisibleProjects } from "@/features/projects/ui";
+import { BucketTree } from "./BucketTree";
 
 /**
  * 要対応のチャットのまとまり。並べ方（order）は、状態順 = プロジェクトをまたいで回答待ち → 未読 → 失敗の見出しに分ける（見出しの中は待っている時間の長い順。

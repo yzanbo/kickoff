@@ -4,7 +4,7 @@ import { useFolds } from "@/foundation/ui/hooks/useFold";
 import { RowBudgetScope, useRowBudgets } from "@/foundation/ui/hooks/useProgressiveRows";
 import { Collapse } from "@/foundation/ui/kit/Collapse";
 import { FoldHead, type FoldHeadProps } from "@/foundation/ui/kit/FoldHead";
-import type { BucketKind, ChatBucket } from "./buckets";
+import type { BucketKind, ChatBucket } from "@/features/chatList/ui";
 import { ChatRowList } from "./ChatRowList";
 import { bucketOpen, splitPinned, type TreeDraft } from "./bucketTreeModel";
 
