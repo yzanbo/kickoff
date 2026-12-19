@@ -1,4 +1,4 @@
-{"hash":"#/projects/1","theme":"dark","size":[1360,880],"count":550,"items":[
+{"hash":"#/projects/1","theme":"dark","size":[1360,880],"count":555,"items":[
 {"role":"separator","name":"サイドバーの幅を変える","depth":0,"visible":true},
 {"role":"button","name":"サイドバーの開き方","depth":0,"visible":true,"state":["expanded=false"]},
 {"role":"img","name":"lucide-chevron-down","depth":1,"visible":true},
@@ -406,6 +406,11 @@
 {"role":"text","name":"main","depth":10,"visible":true},
 {"role":"button","name":"メニュー","depth":8,"visible":true,"state":["expanded=false"]},
 {"role":"img","name":"lucide-ellipsis","depth":9,"visible":true},
+{"role":"button","name":"","depth":8,"visible":true,"state":["expanded=false"]},
+{"role":"img","name":"lucide-messages-square","depth":9,"visible":true},
+{"role":"text","name":"子チャット","depth":9,"visible":true},
+{"role":"text","name":"1","depth":9,"visible":true},
+{"role":"img","name":"lucide-chevron-right","depth":9,"visible":true},
 {"role":"listitem","name":"","depth":3,"visible":true},
 {"role":"link","name":"子をすべてしまった親チャット（既読）","depth":4,"data":{"chatId":"23"},"visible":true},
 {"role":"img","name":"既読","depth":5,"data":{"state":"read"},"visible":true},

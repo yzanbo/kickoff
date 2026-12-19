@@ -1,6 +1,7 @@
 // 決まったデータのうち、サイドバーの見え方の組（snap-all のサイドバーの組・e2e の本）のために足すもの（scripts/devtools/seed.ts が呼ぶ）。
 // 作業場所（ワークツリー）のチャット・タスクにつないだチャット（子のある親も。子は親と同じタスクになる）・要対応の親と子と孫・
-// アーカイブした子の 3 つの形（①親ごと・②子をすべて・③子を一部）・しまったプロジェクト。しまったプロジェクトのほかは撮るページのプロジェクト alpha に置く。
+// アーカイブした子の 3 つの形（①親ごと・②子をすべて・③子を一部）・しまったプロジェクト・要対応の孫の子（ひ孫）。しまったプロジェクトのほかは撮るページのプロジェクト alpha に置く。
+// 前からあるチャットの ID を動かさないよう、新しく足すものは表の最後に足す。
 // 終わりの時刻は seed.ts の 12 件（いちばん古いもので 412 分前）より古くして、前からあるチャットの時刻と ID を動かさない
 import type { DatabaseSync } from "node:sqlite";
 import { taskFolderName, taskFolderPath } from "@shared/tasks/names";
@@ -60,6 +61,8 @@ export const SIDEBAR_CHATS: SidebarChatSpec[] = [
   { key: "someKeptChild", title: "残した子チャット（一部）", project: "alpha", parent: "someArchivedParent", status: "completed", turns: 1, seed: 36, ageMinutes: 632 },
   // しまったプロジェクトのチャット
   { key: "gamma", title: "しまったプロジェクトのチャット", project: "gamma", status: "completed", turns: 1, seed: 37, ageMinutes: 700 },
+  // 要対応の孫の子（4 段目）。要対応で絞ると要対応の子が 2 か所に出るので、ひ孫をその子へ重ねて、子にする枠が重ねた行にだけ出るかを見る
+  { key: "waitGreatGrandchild", title: "要対応のひ孫チャット", project: "alpha", parent: "waitGrandchild", status: "completed", turns: 1, seed: 38, ageMinutes: 570 },
 ];
 
 /** 形①: 親をアーカイブし直して、あとから作った子を「親と一緒にアーカイブした」にする（店の archive は子孫も一緒にアーカイブする） */

@@ -513,7 +513,7 @@
 {"role":"button","name":"要対応の親チャット（alpha · main）（ダブルクリック・Enter で名前を変更）","depth":4,"visible":true},
 {"role":"img","name":"未読","depth":5,"data":{"state":"unread"},"visible":true},
 {"role":"text","name":"要対応の親チャット","depth":5,"visible":false},
-{"role":"button","name":"子チャット 2 件。子チャットを一覧する","depth":5,"visible":false,"state":["expanded=false"]},
+{"role":"button","name":"子チャット 3 件。子チャットを一覧する","depth":5,"visible":false,"state":["expanded=false"]},
 {"role":"text","name":"ブランチ: main 作業場所: 本体","depth":5,"visible":false},
 {"role":"button","name":"要対応の親チャット のタブを閉じる","depth":4,"visible":false},
 {"role":"tab","name":"","depth":3,"visible":true,"state":["selected=false"]},
