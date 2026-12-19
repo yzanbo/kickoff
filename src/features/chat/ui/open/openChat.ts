@@ -7,6 +7,7 @@ import { open as openTarget } from "@/foundation/ui/navigation/open";
 import { postToMainWindow } from "@/foundation/ui/navigation/windowBus";
 import { storage } from "@/features/chat/ui/storage";
 import { readSetting } from "@/foundation/ui/storage";
+import { chatsApi } from "@/features/chat/ui/api/chats";
 import { addChat, knownChat } from "@/features/chat/ui/store/knownChats";
 import { isScreenShown, screenOfChat } from "@/features/chat/ui/screen/chatScreens";
 import { openKey, setOpen, timelineView } from "@/features/chat/ui/timeline/timelineView";
@@ -138,6 +139,22 @@ export function openChatAt(chatId: number, place: ChatOpenPlace): boolean {
   if (!chat || place === "tab" || (place === "auto" && chat.parent_chat_id === null)) return false;
   openChat(chat, place);
   return true;
+}
+
+/**
+ * ID だけ分かっているチャットを開く（Mac の通知・タスクのロックの知らせ）。知っているチャットはそのまま、知らなければ行を 1 件読んでから
+ * （子チャットは設定の開き方で開くので、親が要る）。ノートのチャットはそのノートを開く。読めなければいちばん上のチャットとして開く
+ */
+export async function openChatById(projectId: number, chatId: number): Promise<void> {
+  const chat =
+    knownChat(chatId) ??
+    (await chatsApi.chatDetail(chatId, { limit: 1 }).then(
+      (d) => d.chat,
+      () => null,
+    ));
+  if (!chat) openTarget({ kind: "chat", projectId, chatId });
+  else if (chat.note_path !== null) openTarget({ kind: "note", projectId: chat.project_id, path: chat.note_path });
+  else openChat(chat);
 }
 
 /**
