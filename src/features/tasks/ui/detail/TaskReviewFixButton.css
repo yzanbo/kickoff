@@ -1,0 +1,27 @@
+/* 直すボタンのポップオーバーの、直す指摘の一覧（features/tasks/detail/TaskReviewFixButton）: 1 行に題とどの回で出たか。多いときは一覧の中だけをスクロールする */
+@layer feature {
+  .task-fix-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-height: 160px;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+  }
+
+  .task-fix-list li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 8px;
+    min-width: 0;
+  }
+
+  /* 長い題は折り返す（題を省くと、どれを直すかが分からなくなるため） */
+  .task-fix-list-title {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}

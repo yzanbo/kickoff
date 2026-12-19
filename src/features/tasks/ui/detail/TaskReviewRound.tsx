@@ -1,5 +1,6 @@
 import { useFold } from "@/foundation/ui/hooks/useFold";
 import { FOLD_ROW, FoldSection } from "@/foundation/ui/kit/FoldHead";
+import { Tag } from "@/foundation/ui/kit/Tag";
 import { formatDayTime, formatFullDateTime } from "@/foundation/ui/lib/time";
 import { ReviewViewpoints } from "./ReviewViewpoints";
 import { TaskFindingRow } from "./TaskFindingRow";
@@ -14,7 +15,7 @@ const emptyFindingsText = (round: ReviewRoundView): string => {
 };
 
 /**
- * レビュー 1 件（「実装後レビュー 2 回目（中断中）」と「観点 2/4・指摘 0 件」と「まだ答えていない 人の判断が要る N 件」の見出しで、独立して開閉を保存する）。
+ * レビュー 1 件（「実装後レビュー 2 回目（中断中）」と「観点 2/4・指摘 0 件」と「まだ答えていない 人の判断が要る N 件」と「☑ N 件」の見出しで、独立して開閉を保存する）。
  * 中に部分ごとの観点と指摘（実装後レビューはコード・仕様）を並べる。指摘はその回で報告・再指摘されたもの
  */
 export function TaskReviewRound({ projectId, number, round }: { projectId: number; number: number; round: ReviewRoundView }) {
@@ -36,6 +37,7 @@ export function TaskReviewRound({ projectId, number, round }: { projectId: numbe
           )}
           <span className="muted small">{round.countLabel}</span>
           {round.unansweredLabel && <span className="task-review-unanswered small">{round.unansweredLabel}</span>}
+          {round.checkedLabel && <Tag className="task-review-checked">{round.checkedLabel}</Tag>}
         </span>
       }
       open={fold.open}

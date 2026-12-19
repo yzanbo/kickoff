@@ -1,8 +1,8 @@
 // 1 件の画面の「レビュー指摘」欄の計算: 見出しの側ごとのレビュー完了回数・指摘件数、レビューごと（両側。新しく始めた順）の見出しと数・
-// まだ答えていない「人の判断が要る」の数・部分ごとの観点と指摘、レビューのファイル、直す指摘と進み、修正時の作業場所候補
+// まだ答えていない「人の判断が要る」の数・☑ の数・部分ごとの観点と指摘、レビューのファイル、直す指摘（一覧）と進み、修正時の作業場所候補
 import type { Chat } from "@shared/chat/types";
 import type { GitWorktree } from "@shared/foundation/workplace";
-import { fixingSideOf, unansweredLabelOf } from "@shared/tasks/findings";
+import { fixingSideOf, fixScopeOf, inFixScope, isUnanswered, unansweredLabelOf } from "@shared/tasks/findings";
 import {
   completedReviewCountOf,
   findingsInReview,
@@ -48,6 +48,8 @@ export interface ReviewRoundView {
   countLabel: string;
   /** 「まだ答えていない 人の判断が要る N 件」（0 件なら null） */
   unansweredLabel: string | null;
+  /** 「☑ N 件」（0 件なら null。checkedLabelOf） */
+  checkedLabel: string | null;
   groups: ViewpointGroupView[];
   findings: TaskReviewFinding[];
   defaultOpen: boolean;
@@ -108,28 +110,62 @@ export function viewpointGroupsOf(review: Pick<TaskReview, "id" | "side">, viewp
   }));
 }
 
+/** ☑ の付いた指摘か（☑ は未対応にだけ付くが、画面の古い中身でも数えないよう状態も見る） */
+const isChecked = (f: Pick<TaskReviewFinding, "status" | "selected_for_fix">): boolean => f.status === "open" && f.selected_for_fix;
+
+/** 回の見出しに出す「☑ N 件」（0 件なら null）。古い回で付けた ☑ も、直すボタンに入る前に見えるように */
+export function checkedLabelOf(findings: readonly Pick<TaskReviewFinding, "status" | "selected_for_fix">[]): string | null {
+  const n = findings.filter(isChecked).length;
+  return n > 0 ? `☑ ${n} 件` : null;
+}
+
 /**
  * レビュー指摘欄の中身（レビューごと（新しく始めた順）・回が始まる前の案内・手動登録の指摘・レビューのファイル）。初めて見るときは、
- * まだ終えていない回を開き、なければいちばん新しい回だけを開く
+ * まだ終えていない回を開き、なければいちばん新しい回だけを開く。直す範囲の ☑ がある回も開く（古い回の ☑ が、見えないまま直しに入らないように）
  */
 export function reviewsViewOf(detail: Pick<TaskDetail, "task" | "reviews" | "viewpoints" | "findings">, files: readonly string[]): ReviewsView {
   const sorted = [...detail.reviews].sort((a, b) => b.id - a.id);
   const anyOpen = sorted.some((r) => r.status === "in_progress" || r.status === "interrupted");
+  const scope = fixScopeOf(detail.task.state);
   const rounds = sorted.map((review, index): ReviewRoundView => {
     const findings = findingsInReview(detail.findings, review.id);
     const open = review.status === "in_progress" || review.status === "interrupted";
+    const checkedInScope = findings.some((f) => isChecked(f) && inFixScope(scope, f));
     return {
       review,
       title: reviewRoundTitle(review),
       countLabel: reviewRoundCountLabel(review, viewpointsOf(detail.viewpoints, review.id), findings.length),
       unansweredLabel: unansweredLabelOf(findings),
+      checkedLabel: checkedLabelOf(findings),
       groups: viewpointGroupsOf(review, detail.viewpoints, findings),
       findings,
-      defaultOpen: anyOpen ? open : index === 0,
+      defaultOpen: (anyOpen ? open : index === 0) || checkedInScope,
     };
   });
   const side = reviewingSideOf(detail.task.state);
   return { rounds, waiting: side !== null && !detail.task.review_started ? side : null, standalone: standaloneFindings(detail.findings), files: [...files] };
+}
+
+/** 直すボタンのポップオーバーに並べる、直す指摘の 1 行 */
+export interface FixListItem {
+  id: number;
+  title: string;
+  /** 「実装後レビュー 1 回目・コード」「手動登録」（最後に出た回と部分。まだ答えていない人の判断が要るものは「・まだ答えていない」） */
+  where: string;
+}
+
+/**
+ * 直すボタンのポップオーバーに並べる、直す指摘（ids。並びは指摘の並び）。どの回で出たかを添える（古い回で付けた ☑ も、頼む前に見えるように）。
+ * 回は最後に報告・再指摘した回（「レビュー指摘」の欄で並ぶ回と同じ）
+ */
+export function fixListOf(findings: readonly TaskReviewFinding[], ids: readonly number[]): FixListItem[] {
+  return findings.flatMap((f) => {
+    if (!ids.includes(f.id)) return [];
+    const last = f.entries.findLast((e) => (e.kind === "reported" || e.kind === "reopened") && e.review_side !== null && e.review_number !== null);
+    const round = last?.review_side && last.review_number !== null ? reviewTitle(last.review_side, last.review_number) : "手動登録";
+    const where = [round, f.part === null ? null : REVIEW_PART_LABELS[f.part], isUnanswered(f) ? "まだ答えていない" : null].filter((part) => part !== null);
+    return [{ id: f.id, title: f.title, where: where.join("・") }];
+  });
 }
 
 /** 直すボタンのポップオーバーの先頭の説明（直すのは ☑ の付いた指摘だけ。仕様側は .md だけを直し、実装後レビューの直しはステップを書いてから直す） */

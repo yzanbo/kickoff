@@ -3,9 +3,12 @@ import { test } from "vitest";
 import { makeChat } from "@shared/chat/testing";
 import { makeWorktree } from "@shared/foundation/testing/data";
 import { makeTaskDetail, makeTaskReview, makeTaskReviewFinding, makeTaskReviewViewpoint, makeTaskSummary } from "@shared/tasks/testing";
+import type { TaskSummary } from "@shared/tasks/types";
 import {
+  checkedLabelOf,
   fixButtonNoteOf,
   fixChatWorkplaceNoticeOf,
+  fixListOf,
   fixProgressLabelOf,
   fixTargetOf,
   fixWorkplaceStateOf,
@@ -100,6 +103,65 @@ test("reviewsViewOf: レビューを両側とも新しく始めた順に並べ�
   assert.equal(view.waiting, null);
   // まだ終えていない回がなければ、いちばん新しい回だけを開く
   assert.deepEqual(reviewsViewOf(makeTaskDetail(1, { reviews: [spec1, impl1] }), []).rounds.map((r) => r.defaultOpen), [true, false]);
+});
+
+test("☑ の数と、直す範囲の ☑ がある回を開く: 見出しは未対応の ☑ だけを数え、古い回でも直す範囲の ☑ があれば開く（範囲の外の ☑ では開かない）", () => {
+  const entry = (id: number, review_id: number, review_side: "spec" | "impl", review_number: number, kind: "reported" | "reopened" = "reported") => ({
+    id,
+    review_id,
+    review_side,
+    review_number,
+    kind,
+    note: null,
+    actor: "ai" as const,
+    created_at: "2026-12-01T00:30:00Z",
+  });
+  assert.equal(checkedLabelOf([makeTaskReviewFinding(1, "a", { selected_for_fix: true }), makeTaskReviewFinding(2, "b", { status: "fixed", selected_for_fix: true })]), "☑ 1 件");
+  assert.equal(checkedLabelOf([makeTaskReviewFinding(1, "a")]), null);
+
+  // 仕様レビュー 1 回目で ☑ を付けたまま実装へ進んだ指摘と、実装後レビュー 1 回目・2 回目（いちばん新しい回は開いていない回がない）
+  const spec1 = makeTaskReview(1, { side: "spec", review_number: 1, finding_count: 1 });
+  const impl1 = makeTaskReview(2, { review_number: 1, finding_count: 1 });
+  const impl2 = makeTaskReview(3, { review_number: 2, finding_count: 0 });
+  const old = makeTaskReviewFinding(10, "仕様の抜け", { side: "spec", part: null, selected_for_fix: true, first_review_id: 1, first_review_side: "spec", entries: [entry(100, 1, "spec", 1)] });
+  const impl = makeTaskReviewFinding(11, "境界値", { first_review_id: 2, entries: [entry(101, 2, "impl", 1)] });
+  const view = (state: TaskSummary["state"]) =>
+    reviewsViewOf(makeTaskDetail(1, { task: makeTaskSummary(1, { state }), reviews: [spec1, impl1, impl2], findings: [old, impl] }), []).rounds.map((r) => [r.title, r.checkedLabel, r.defaultOpen]);
+  // 実装側の直す範囲は両方の側なので、仕様レビュー 1 回目も開く
+  assert.deepEqual(view("impl_review_checking"), [
+    ["実装後レビュー 2 回目", null, true],
+    ["実装後レビュー 1 回目", null, false],
+    ["仕様レビュー 1 回目", "☑ 1 件", true],
+  ]);
+  // 仕様の大グループの直す範囲は仕様側だけ。実装側の ☑ では古い回を開かない
+  const implChecked = { ...impl, selected_for_fix: true };
+  const specState = reviewsViewOf(makeTaskDetail(1, { task: makeTaskSummary(1, { state: "spec_review_checking" }), reviews: [impl1, impl2], findings: [implChecked] }), []);
+  assert.deepEqual(specState.rounds.map((r) => [r.checkedLabel, r.defaultOpen]), [
+    [null, true],
+    ["☑ 1 件", false],
+  ]);
+});
+
+test("fixListOf: 直す指摘だけを指摘の並びで、題と最後に出た回（再指摘ならその回）・部分・まだ答えていないかを添える。回のないものは手動登録", () => {
+  const reported = { id: 100, review_id: 2, review_side: "impl" as const, review_number: 1, kind: "reported" as const, note: null, actor: "ai" as const, created_at: "2026-12-01T00:30:00Z" };
+  const findings = [
+    makeTaskReviewFinding(10, "境界値", { selected_for_fix: true, entries: [reported] }),
+    makeTaskReviewFinding(11, "直さない", { entries: [reported] }),
+    makeTaskReviewFinding(12, "仕様の書き方", {
+      part: "spec",
+      selected_for_fix: true,
+      needs_human: true,
+      question: "どちらを直しますか",
+      options: [{ text: ".md", recommended: false }],
+      entries: [reported, { ...reported, id: 101, review_id: 3, review_number: 2, kind: "reopened" }],
+    }),
+    makeTaskReviewFinding(13, "手で足した", { side: "spec", part: null, selected_for_fix: true, entries: [{ ...reported, review_id: null, review_side: null, review_number: null, actor: "user" }] }),
+  ];
+  assert.deepEqual(fixListOf(findings, [13, 10, 12]), [
+    { id: 10, title: "境界値", where: "実装後レビュー 1 回目・コード" },
+    { id: 12, title: "仕様の書き方", where: "実装後レビュー 2 回目・仕様・まだ答えていない" },
+    { id: 13, title: "手で足した", where: "手動登録" },
+  ]);
 });
 
 test("reviewsViewOf: レビュー中で回が始まる前は、その側を waiting にする（始まれば null）", () => {
