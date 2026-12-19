@@ -1,6 +1,6 @@
 // 文書の検査。決まりは scripts/docs.config.mjs。違反が 1 つでもあれば終了コード 1（コミット時のフックが止める）。
-// 見るもの: 大きさの上限・祖先の AGENTS.md との合計・長い行・書かない言葉・切れた参照・置かない AGENTS.md・CLAUDE.md・docs/features.md の形・
-// docs/architecture.md の語彙の名前がコードにあるか・機能の表の並びが FEATURES と同じか・コードのコメントの書かない言葉
+// 見るもの: 大きさの上限・祖先の AGENTS.md との合計・長い行・書かない言葉・切れた参照・置かない AGENTS.md・CLAUDE.md・受け入れの一覧（docs/features/）の形・
+// 語彙の表（docs/architecture.md・docs/tasks.md）の名前がコードにあるか・機能の表の並びが FEATURES と同じか・コードのコメントの書かない言葉
 // node scripts/check-docs.mjs             … 確かめる（違反を 1 つずつ出す）
 // node scripts/check-docs.mjs --comments  … コードのコメントの検査だけを流す
 // node scripts/check-docs.mjs --count     … 種類ごとの数と合計を JSON で出す（終了コード 0）
@@ -27,7 +27,7 @@ function readRepo(root, config) {
   const exists = (file) => existsSync(path.join(root, file));
   const markdown = new Map(tracked.filter((f) => f.endsWith(".md") && exists(f)).map((f) => [f, read(f)]));
   const docs = new Map([...markdown].filter(([f]) => matchesAny(f, config.files ?? [])));
-  const searchDirs = config.vocabulary?.search ?? [];
+  const searchDirs = [config.vocabulary ?? []].flat().flatMap((vocab) => vocab.search);
   const wanted = (f) => SOURCE_FILE.test(f) && (searchDirs.some((dir) => f.startsWith(`${dir}/`)) || matchesAny(f, config.commentFiles ?? []));
   const code = new Map(tracked.filter((f) => wanted(f) && exists(f)).map((f) => [f, read(f)]));
   return { files, markdown, docs, code };

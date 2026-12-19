@@ -1,6 +1,6 @@
 # 定型文（`features/snippets`）
 
-よく送る指示を定型文として持ち、入力欄の枠の中の定型文の列から入れる・送る。受け入れの一覧: `docs/features.md` の `CHT-`。
+よく送る指示を定型文として持ち、入力欄の枠の中の定型文の列から入れる・送る。受け入れの一覧: `docs/features/cht.md`。
 
 ## 地図
 - `@shared/snippets/contract.ts`: ルート（一覧・作る・直す・並べ替える・消す）と SSE。範囲の計算は `snippets.ts`（`snippetsFor`・`scopeIncludes`・`normalizeScope`）

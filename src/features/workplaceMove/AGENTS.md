@@ -1,6 +1,6 @@
 # 作業場所を移す（`features/workplaceMove`）
 
-チャットの作業場所（本体 / ワークツリー・プロジェクト・作業フォルダ）を変える。受け入れの一覧: `docs/features.md` の `RUN-`。
+チャットの作業場所（本体 / ワークツリー・プロジェクト・作業フォルダ）を変える。受け入れの一覧: `docs/features/run.md`。
 
 ## 地図
 - `core/move.ts`: `moveChatWorkplace`（手順の順は頭のコメント）・`core/routes.ts`・付け替え `afterRepoMove`

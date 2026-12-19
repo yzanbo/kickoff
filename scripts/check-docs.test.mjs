@@ -142,8 +142,12 @@ test("機能の一覧: 正しい表は通す。列は見出しの名前で引き
     "|---|---|---|",
     "| NF-01 | 速い | M |",
   ].join("\n");
-  assert.deepEqual(checkFeatures(text, FEATURE_FILES), []);
+  // 名前が頭の形でないファイル（mixed-table）は、ID の頭を見ない
+  assert.deepEqual(checkFeatures([["docs/features/mixed-table.md", text]], FEATURE_FILES), []);
 });
+
+/** 誤りを「ファイル:行: 中身」の文にして比べる */
+const featureErrors = (docs) => checkFeatures(docs, FEATURE_FILES).map((e) => `${e.file}:${e.line}: ${e.message}`);
 
 test("機能の一覧: ID の形・重なり・確かめ方の形・T: と E: の名前の実在", () => {
   const text = [
@@ -156,13 +160,22 @@ test("機能の一覧: ID の形・重なり・確かめ方の形・T: と E: �
     "| CHT-002 | e | E:nothing |",
     "| CHT-003 | f | |",
   ].join("\n");
-  assert.deepEqual(checkFeatures(text, FEATURE_FILES), [
-    "docs/features.md:3: ID「PRJ-1」の形が違う（PRJ-001・NF-01 の形）",
-    "docs/features.md:5: ID PRJ-001 が 4 行目と重なる",
-    "docs/features.md:5: PRJ-001: 確かめ方「X」は M・T:<テストの名前>・E:<通しの確かめの名前> をカンマで並べる",
-    "docs/features.md:6: CHT-001: T:nothing のテスト（nothing.test.ts・.test.tsx）がない",
-    "docs/features.md:7: CHT-002: E:nothing の通しの確かめ（scripts/e2e/scenarios/nothing.mjs）がない",
-    "docs/features.md:8: CHT-003: 確かめ方「」は M・T:<テストの名前>・E:<通しの確かめの名前> をカンマで並べる",
+  assert.deepEqual(featureErrors([["docs/features/mixed-table.md", text]]), [
+    "docs/features/mixed-table.md:3: ID「PRJ-1」の形が違う（PRJ-001・NF-01 の形）",
+    "docs/features/mixed-table.md:5: ID PRJ-001 が docs/features/mixed-table.md:4 と重なる",
+    "docs/features/mixed-table.md:5: PRJ-001: 確かめ方「X」は M・T:<テストの名前>・E:<通しの確かめの名前> をカンマで並べる",
+    "docs/features/mixed-table.md:6: CHT-001: T:nothing のテスト（nothing.test.ts・.test.tsx）がない",
+    "docs/features/mixed-table.md:7: CHT-002: E:nothing の通しの確かめ（scripts/e2e/scenarios/nothing.mjs）がない",
+    "docs/features/mixed-table.md:8: CHT-003: 確かめ方「」は M・T:<テストの名前>・E:<通しの確かめの名前> をカンマで並べる",
+  ]);
+});
+
+test("機能の一覧: 頭ごとのファイルは、ファイルの名前と ID の頭が合うかと、ファイルをまたいだ重なりを見る", () => {
+  const table = (...ids) => ["| ID | 確かめ方 |", "|---|---|", ...ids.map((id) => `| ${id} | M |`)].join("\n");
+  assert.deepEqual(featureErrors([["docs/features/prj.md", table("PRJ-001", "TSK-001")], ["docs/features/tsk.md", table("TSK-001", "NF-01")], ["docs/features/nf.md", table("NF-02")]]), [
+    "docs/features/prj.md:4: ID TSK-001 の頭がファイルの頭（PRJ-）と違う",
+    "docs/features/tsk.md:3: ID TSK-001 が docs/features/prj.md:4 と重なる",
+    "docs/features/tsk.md:4: ID NF-01 の頭がファイルの頭（TSK-）と違う",
   ]);
 });
 
@@ -276,6 +289,34 @@ test("読んだ中身から数える: 大きさ・祖先との合計・置かな
     total: 6,
   });
   assert.deepEqual(measureDocs({ docs, code, files, config, only: "comments" }).files, {});
+});
+
+test("数える: 語彙の表は並べて書け、受け入れの一覧は頭ごとのファイルを全部見る", () => {
+  const vocabTable = (name) => ["## 語彙", "| 言葉 | コード |", "|---|---|", `| x | \`${name}\` |`].join("\n");
+  const markdown = new Map([
+    ["docs/architecture.md", vocabTable("Chat")],
+    ["docs/tasks.md", vocabTable("MissingTask")],
+    ["docs/features/prj.md", ["| ID | 確かめ方 |", "|---|---|", "| PRJ-001 | M |"].join("\n")],
+    ["docs/features/tsk.md", ["| ID | 確かめ方 |", "|---|---|", "| PRJ-001 | M |"].join("\n")],
+  ]);
+  const code = new Map([["src/a.ts", "export type Chat = 1;"]]);
+  const config = {
+    features: ["docs/features/*.md"],
+    vocabulary: [
+      { file: "docs/architecture.md", heading: "語彙", column: 2, search: ["src"] },
+      { file: "docs/tasks.md", heading: "語彙", column: 2, search: ["src"] },
+    ],
+  };
+  const measured = measureDocs({ docs: new Map(), markdown, code, files: new Set([...markdown.keys(), ...code.keys()]), config });
+  assert.equal(measured.vocabulary, 1);
+  assert.deepEqual(
+    measured.details.map((d) => `${d.metric} ${d.file}:${d.line ?? ""} ${d.message}`),
+    [
+      "features docs/features/tsk.md:3 ID PRJ-001 が docs/features/prj.md:3 と重なる",
+      "features docs/features/tsk.md:3 ID PRJ-001 の頭がファイルの頭（TSK-）と違う",
+      "vocabulary docs/tasks.md: 語彙の名前 MissingTask がコード（src）にない",
+    ],
+  );
 });
 
 /** 決まりの値ごとに「通る・止まる」を見るための、小さな決まりと文書 */

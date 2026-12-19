@@ -1,6 +1,6 @@
 # AI が描く図（`features/visuals`）
 
-AI が返答に描く図（SVG・HTML）と、図を入れる枠。受け入れの一覧: `docs/features.md` の `CHT-`。
+AI が返答に描く図（SVG・HTML）と、図を入れる枠。受け入れの一覧: `docs/features/cht.md`。
 
 ## 地図
 - `core/aiVisual.ts`（ツールと直接保存）・`core/tools.ts`（組とシステムプロンプトの「図と数式」の節・`parent` 事後確定）・`core/index.ts`（枠のページ `/visual-frame`）

@@ -1,6 +1,6 @@
 # AI を替えて会話を続ける（`features/providerSwitch`）
 
-チャットの AI を替え、会話と Git の状態の資料を添えて続ける。受け入れの一覧: `docs/features.md` の `RUN-`。
+チャットの AI を替え、会話と Git の状態の資料を添えて続ける。受け入れの一覧: `docs/features/run.md`。
 
 ## 地図
 - `core/providerSwitch*.ts`: `prepareAndCommitProviderSwitch`（準備してまとめて書く）・`core/routes.ts`

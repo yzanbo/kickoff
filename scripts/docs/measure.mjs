@@ -66,9 +66,10 @@ export function measureDocs({ docs, markdown = docs, code = new Map(), files, co
     detail("forbiddenFiles", f, msg);
   }
 
-  if (config.features && markdown.has(config.features)) {
-    measured.features = checkFeatures(markdown.get(config.features), files);
-    for (const message of measured.features) detail("features", config.features, message);
+  const featureDocs = [...markdown].filter(([f]) => matchesAny(f, config.features ?? [])).sort(([a], [b]) => (a < b ? -1 : 1));
+  for (const e of checkFeatures(featureDocs, files)) {
+    measured.features.push(`${e.file}:${e.line}: ${e.message}`);
+    detail("features", e.file, e.message, e.line);
   }
   // 設計書の機能の表の並び（誤りは機能の一覧の誤りに数える）
   const order = config.featureOrder;
@@ -78,11 +79,12 @@ export function measureDocs({ docs, markdown = docs, code = new Map(), files, co
     for (const message of errors) detail("features", order.file, message);
   }
 
-  const vocab = config.vocabulary;
-  if (vocab && markdown.has(vocab.file)) {
+  // 語彙の表は 1 つでも並びでもよい（設計書の語彙と、機能の文書の語彙）
+  for (const vocab of [config.vocabulary ?? []].flat()) {
+    if (!markdown.has(vocab.file)) continue;
     const searched = new Map([...code].filter(([f]) => vocab.search.some((dir) => f.startsWith(`${dir}/`))));
     const missing = missingNames(vocabularyNames(markdown.get(vocab.file), vocab.heading, vocab.column), searched);
-    measured.vocabulary = missing.length;
+    measured.vocabulary += missing.length;
     for (const name of missing) detail("vocabulary", vocab.file, `語彙の名前 ${name} がコード（${vocab.search.join("・")}）にない`);
   }
   return measured;

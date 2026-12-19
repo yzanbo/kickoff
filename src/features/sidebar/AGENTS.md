@@ -1,6 +1,6 @@
 # 左のサイドバー（`features/sidebar`）
 
-上に新しいチャット・「全」の行・検索、その下にプロジェクトごとのチャットの一覧、左下に設定。まとめ方・並び・行の操作は chatList、プロジェクトの印・メニューは projects の `AGENTS.md`。受け入れの一覧: `docs/features.md` の `LST-`。
+上に新しいチャット・「全」の行・検索、その下にプロジェクトごとのチャットの一覧、左下に設定。まとめ方・並び・行の操作は chatList、プロジェクトの印・メニューは projects の `AGENTS.md`。受け入れの一覧: `docs/features/lst.md`。
 
 ## 地図
 - `ui/Sidebar`・`useSidebar`（殻・開閉と幅）・`useProjectNav`・`ProjectNav`・`ProjectList`

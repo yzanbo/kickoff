@@ -1,6 +1,6 @@
 # 入力欄（`features/composer`）
 
-チャット欄（書く欄・送り方・ピル・下の行）。選択は `src/features/ai/AGENTS.md`、添付は `src/features/attachments/AGENTS.md`。受け入れの一覧: `docs/features.md` の `CHT-`。
+チャット欄（書く欄・送り方・ピル・下の行）。選択は `src/features/ai/AGENTS.md`、添付は `src/features/attachments/AGENTS.md`。受け入れの一覧: `docs/features/cht.md`。
 
 ## 地図
 - `ui/ChatComposerArea`: 上から 流れ → 作業中の知らせ → ピル → 定型文の列 → 送信待ち → 入力欄

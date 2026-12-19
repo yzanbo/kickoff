@@ -1,6 +1,6 @@
 # 送信待ち（`features/queue`）
 
-送信待ちの一覧と操作、起動したときの再開の確かめ。中身と受け手は chat の殻（`src/features/chat/core/AGENTS.md`）。受け入れの一覧: `docs/features.md` の `RUN-`。
+送信待ちの一覧と操作、起動したときの再開の確かめ。中身と受け手は chat の殻（`src/features/chat/core/AGENTS.md`）。受け入れの一覧: `docs/features/run.md`。
 
 ## 地図
 - `core/routes.ts`: 起動したときの再開の確かめのルート（コアはこれだけ）

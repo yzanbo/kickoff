@@ -1,6 +1,6 @@
 # パレット（`features/palette`）
 
-キーで開いて探して移る一覧（⌘K）と、AI が Kickoff の中を探して開くツール。開くのはコマンド `palette.open`（`ui/contributes.ts`）。受け入れ: `docs/features.md` の `LST-`。
+キーで開いて探して移る一覧（⌘K）と、AI が Kickoff の中を探して開くツール。開くのはコマンド `palette.open`（`ui/contributes.ts`）。受け入れ: `docs/features/lst.md`。
 
 ## 地図
 - `ui/`: ⌘K の部品・状態・並べ方・ピル・最近開いたもの（地図と、行・節の決まりは `ui/AGENTS.md`）
@@ -22,5 +22,5 @@
 ## 落とし穴
 - ↑↓ で選んだ行は見える所へ寄せる。
 - 操作の行は開いたときに 1 回読む（ピントが ⌘K に移ると、見ているチャット・欄の相手が分からなくなる）。
-- 対象を足すときは仲間とピルの初めの値（`byDefault`）を決め、`docs/features.md` に行を足す。
+- 対象を足すときは仲間とピルの初めの値（`byDefault`）を決め、`docs/features/lst.md` に行を足す。
 - テスト: `ui/*.test.ts`・`core/*.test.ts`・`@shared/foundation/search/name*.test.ts`。

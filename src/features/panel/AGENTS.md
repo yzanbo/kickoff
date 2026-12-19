@@ -1,6 +1,6 @@
 # タブの入れ物（`features/panel`）
 
-タブを並べる欄。どの欄も同じ `Panel` / `usePanel` で、違いは欄の項目と殻が渡す `frame` だけ（欄の項目・殻・タブの種類は持ち主の機能が出す）。受け入れ: `docs/features.md` の `BASE-`。
+タブを並べる欄。どの欄も同じ `Panel` / `usePanel` で、違いは欄の項目と殻が渡す `frame` だけ（欄の項目・殻・タブの種類は持ち主の機能が出す）。受け入れ: `docs/features/base.md`。
 
 ## 地図
 - `ui/surface.ts`: 欄の API（`defineSurface`・`panelSurfaces`・`panelKey(欄, scope)`・`parsePanelKey`）。欄の一覧は `PANEL_SURFACE_IDS` が正
