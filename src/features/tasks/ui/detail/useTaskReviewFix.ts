@@ -5,6 +5,7 @@ import type { TaskDetail } from "@shared/tasks/types";
 import { useAction } from "@/foundation/ui/hooks/useAction";
 import { useWorktrees } from "@/foundation/ui/workplace/worktreesStore";
 import { useTaskPrompts } from "@/features/tasks/ui/stores";
+import { useStalePrompt } from "@/features/tasks/ui/settings/useTaskPrompt";
 import { startInChat, startInNewChat } from "./startTask";
 import { fixChatWorkplaceNoticeOf, fixTargetOf, fixWorkplaceStateOf } from "./taskReviewsModel";
 import { startButtonLabel, startChatsOf, targetOf, taskBranchName, type StartTarget } from "./taskStartModel";
@@ -39,6 +40,7 @@ export function useTaskReviewFix(projectId: number, detail: TaskDetail, button: 
   const initialBranch = taskBranchName(task.number, worktrees?.map((w) => w.branch) ?? []);
   const template = prompts.data?.find((p) => p.kind === button.kind)?.text;
   const text = editedText ?? (template === undefined ? "" : renderTaskPrompt(template, task));
+  const stale = useStalePrompt(projectId, button.kind, text, () => setEditedText(null));
   // 作業場所を読み込んでいる間・選んでいない間は頼めない（仕様側は作業場所を使わないので待たない）
   const placeReady = isSpec || (!wpState.loading && !(target === "new" && selectedPlace === null));
   const canSubmit = selectedIds.length > 0 && text.trim() !== "" && placeReady && action.busy === null;
@@ -80,6 +82,8 @@ export function useTaskReviewFix(projectId: number, detail: TaskDetail, button: 
     chatNotice,
     selectedPlace,
     text,
+    /** 送る文にある、いまの Kickoff にない言葉と［既定に戻す］ */
+    stale,
     canStop,
     stop,
     canSubmit,

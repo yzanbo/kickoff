@@ -2,7 +2,17 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { TASK_STATES } from "@shared/chat/chatTask";
 import { nextStateOf, taskStateRef } from "./flow";
-import { DEFAULT_TASK_PROMPTS, IMPL_REVIEW_FOCUS, isTaskPromptKind, renderTaskPrompt, TASK_PROMPT_KIND_LABELS, TASK_PROMPT_KINDS, TASK_PROMPT_PLACEHOLDERS, taskPromptsOf } from "./prompts";
+import {
+  DEFAULT_TASK_PROMPTS,
+  IMPL_REVIEW_FOCUS,
+  isTaskPromptKind,
+  renderTaskPrompt,
+  stalePromptWordsOf,
+  TASK_PROMPT_KIND_LABELS,
+  TASK_PROMPT_KINDS,
+  TASK_PROMPT_PLACEHOLDERS,
+  taskPromptsOf,
+} from "./prompts";
 import { fixButtonOf, startButtonsOf } from "./startButtons";
 import { isStepWritingState } from "./steps";
 import { stateTextMismatches } from "./testing";
@@ -91,4 +101,13 @@ test("保存した文に既定を重ねる（変えたものは custom。並び�
   );
   assert.equal(prompts[2]?.text, "実行して {番号}");
   assert.equal(prompts[0]?.text, DEFAULT_TASK_PROMPTS.spec_review);
+});
+
+test("いまない言葉（stalePromptWordsOf）: 前の状態の id と、edit_task の知らない種類を文に出た順で拾う。いまの id・種類と、いまの id の中の一部は拾わない", () => {
+  // 前の Kickoff の既定の文にあった書き方
+  const old =
+    "edit_task の write_review_steps で観点を書きます。選んだ指摘の対応を全部終えたら、edit_task の state でレビュー待ち（review_waiting）に戻してください。review_waiting のまま、running";
+  assert.deepEqual(stalePromptWordsOf(old), ["write_review_steps", "review_waiting", "running"]);
+  assert.deepEqual(stalePromptWordsOf("edit_task の write_viewpoints・edit_task の state で実装後レビュー修正中（impl_review_fixing）、impl_reviewing・spec_reviewing"), []);
+  for (const kind of TASK_PROMPT_KINDS) assert.deepEqual(stalePromptWordsOf(DEFAULT_TASK_PROMPTS[kind]), [], kind);
 });

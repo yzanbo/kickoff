@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { TASK_PROMPT_KIND_LABELS, TASK_PROMPT_PLACEHOLDERS, type TaskPrompt } from "@shared/tasks/prompts";
+import { stalePromptWordsOf, TASK_PROMPT_KIND_LABELS, TASK_PROMPT_PLACEHOLDERS, type TaskPrompt } from "@shared/tasks/prompts";
 import { promptKindUsageText } from "@shared/tasks/startButtons";
 import { TASK_TEXT_MAX } from "@shared/tasks/types";
 import { useFieldMemory } from "@/foundation/ui/hooks/useFieldMemory";
@@ -7,6 +7,7 @@ import { DialogActions } from "@/foundation/ui/kit/DialogActions";
 import { Field } from "@/foundation/ui/kit/Field";
 import { ResultMessage } from "@/foundation/ui/kit/SaveActions";
 import { UnsavedDraftNote } from "@/foundation/ui/kit/UnsavedDraftNote";
+import { StalePromptNote } from "./StalePromptNote";
 import { useTaskPrompt } from "./useTaskPrompt";
 import { TASK_PROMPT_ITEM_NAMES } from "@shared/tasks/settingsNames";
 
@@ -15,7 +16,8 @@ const FIELD_HELP = `差し込み: ${TASK_PROMPT_PLACEHOLDERS.map((p) => `${p.key
 
 /**
  * タスクの頼み方の 1 つの欄（ツールパネルのタスクの 1 件の画面のボタンで、チャットに送る文のもと）。
- * 送る前にボタンのポップオーバーで直せるので、ここはそのたびに書き直さなくてよい文を置く。既定から変えていれば［既定に戻す］
+ * 送る前にボタンのポップオーバーで直せるので、ここはそのたびに書き直さなくてよい文を置く。既定から変えていれば［既定に戻す］。
+ * 保存した文にいまの Kickoff にない言葉があれば知らせる（StalePromptNote）
  */
 export function TaskPromptForm({ projectId, prompt }: { projectId: number; prompt: TaskPrompt }) {
   const { draft, setDraft, dirty, save, submit, reset, unsaved, discard, memoryKey } = useTaskPrompt(projectId, prompt);
@@ -31,6 +33,10 @@ export function TaskPromptForm({ projectId, prompt }: { projectId: number; promp
         {promptKindUsageText(prompt.kind)}
         送る前に、ボタンのポップオーバーで直せます。{prompt.custom ? "" : "いまは既定の文です。"}
       </p>
+      {/* 見るのは保存した文（ボタンが送るもと）。既定の文にはいまない言葉がないので、出るのは変えた文だけ */}
+      <StalePromptNote words={stalePromptWordsOf(prompt.text)}>
+        <span className="muted small">下の［既定に戻す］で、いまの既定の文にできます。</span>
+      </StalePromptNote>
       <div className="form">
         <Field label={TASK_PROMPT_ITEM_NAMES[prompt.kind].label} help={FIELD_HELP}>
           {unsaved && <UnsavedDraftNote onDiscard={discard} />}

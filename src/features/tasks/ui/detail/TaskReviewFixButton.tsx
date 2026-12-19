@@ -5,6 +5,7 @@ import type { TaskDetail } from "@shared/tasks/types";
 import { Notice } from "@/foundation/ui/kit/Notice";
 import { Popover, usePopover } from "@/foundation/ui/kit/Popover";
 import { ChatLabel, ChatStateMark, useChatStates } from "@/features/chat/ui";
+import { StalePromptReset } from "@/features/tasks/ui/settings/StalePromptNote";
 import { TaskChatAiField } from "./TaskChatAiField";
 import { StepStopField, TaskPromptField, TaskStartCard, TaskStartFrame } from "./TaskStartFrame";
 import { fixButtonNoteOf } from "./taskReviewsModel";
@@ -49,6 +50,7 @@ export function TaskReviewFixButton({ projectId, detail, button, selectedIds }: 
               <FixTargetField f={f} />
               <TaskChatAiField ai={f.ai} />
               <TaskPromptField rows={6} value={f.text} onChange={f.setText} onSubmit={submit} />
+              <StalePromptReset stale={f.stale} />
               {f.canStop && <StepStopField checked={f.stop} onChange={f.setStop} />}
             </TaskStartCard>
             {!f.isSpec && <FixPlaceCard f={f} />}

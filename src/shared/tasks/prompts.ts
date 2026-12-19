@@ -2,7 +2,9 @@
 // 送る前に差し込み（{番号}・{名前}・{フォルダ}）を入れ替える。コア（変えていないものに既定を重ねて返す）と画面（欄・送る文）で同じに読む
 import { formatTaskNumber, TASK_STATE_LABELS, type TaskState } from "@shared/chat/chatTask";
 import { nextStateOf, taskStateRef } from "./flow";
+import { LEGACY_TASK_STATES } from "./legacyStates";
 import { taskFolderPath } from "./names";
+import { TASK_EDIT_KINDS } from "./tools";
 
 /**
  * 頼み方の種類（並びは ⚙ の欄の順）。名前が同じボタンは、どの状態でも同じ頼み方で送る（［再レビュー］は仕様レビュー開始の文）。
@@ -108,4 +110,22 @@ export function renderTaskPrompt(template: string, task: TaskPromptValues): stri
   const values: Record<string, string> = { 番号: formatTaskNumber(task.number), 名前: task.name, フォルダ: taskFolderPath(task.folder) };
   // 入れる値の $ を置き換えの記号として読まないよう、関数で返す
   return template.replace(/\{(番号|名前|フォルダ)\}/g, (_, key: string) => values[key] ?? "");
+}
+
+/**
+ * 頼み方の文にある、いまの Kickoff にない言葉（前の状態の id と、「edit_task の 〇〇」の知らない種類。文に出た順・重なりなし）。保存した文は移行で
+ * 書き換えないので、前の Kickoff で直した文が古い指示のまま送られ、AI が近い状態を推測して進めないよう、⚙ の欄と頼むボタンのポップオーバーで知らせる。
+ * 言葉は英数字と _ の切れ目で切り出す（impl_reviewing の中の reviewing を拾わないため）
+ */
+export function stalePromptWordsOf(text: string): string[] {
+  const words = new Set<string>();
+  const legacy: readonly string[] = LEGACY_TASK_STATES;
+  const kinds: readonly string[] = TASK_EDIT_KINDS;
+  for (const m of text.matchAll(/edit_task\s*の\s*([A-Za-z0-9_]+)|[A-Za-z0-9_]+/g)) {
+    const kind = m[1];
+    if (kind !== undefined) {
+      if (!kinds.includes(kind)) words.add(kind);
+    } else if (legacy.includes(m[0])) words.add(m[0]);
+  }
+  return [...words];
 }
