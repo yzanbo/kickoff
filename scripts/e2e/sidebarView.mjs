@@ -15,6 +15,42 @@ export const SIDEBAR_HELPERS = `
   const focusedId = () => (document.activeElement?.matches("a.chat-row[data-chat-id]") ? Number(document.activeElement.dataset.chatId) : null);
 `;
 
+/**
+ * 画面の中で使うドラッグの補助の文（SIDEBAR_HELPERS のあとに置く）。drag(from) は from からドラッグを始め、over(el, frac) で el に重ね
+ * （前に重ねた要素へ dragleave を、el へ dragenter・dragover を、本物のブラウザと同じ順と relatedTarget で送る。frac は el の高さのどこか）、
+ * drop(el, frac) で落とし、end() でやめる。dropMarks() はいま出ている落とし先の印（クラスと data-drop）を持つ要素
+ */
+export const DRAG_HELPERS = `
+  const DROP_MARKS = ".drop-target, .drop-blocked, .chat-drop-over, .chat-drop-blocked, [data-drop]";
+  const dropMarks = () => [...document.querySelectorAll(DROP_MARKS)].filter((el) => !el.closest("[inert]"));
+  const drag = (from, data = new DataTransfer()) => {
+    let prev = null;
+    from.dispatchEvent(new DragEvent("dragstart", { bubbles: true, cancelable: true, dataTransfer: data }));
+    const at = (el, frac) => { const r = el.getBoundingClientRect(); return { clientX: r.left + Math.min(30, r.width / 2), clientY: r.top + r.height * frac }; };
+    const send = (el, type, frac, extra = {}) => { const ev = new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data, ...at(el, frac), ...extra }); el.dispatchEvent(ev); return ev; };
+    return {
+      async over(el, frac = 0.5) {
+        if (prev && prev !== el) send(prev, "dragleave", frac, { relatedTarget: el });
+        if (prev !== el) send(el, "dragenter", frac, { relatedTarget: prev });
+        const ev = send(el, "dragover", frac);
+        prev = el;
+        await frame();
+        await frame();
+        return ev.defaultPrevented;
+      },
+      async drop(el, frac = 0.5) {
+        send(el, "drop", frac);
+        from.dispatchEvent(new DragEvent("dragend", { bubbles: true, dataTransfer: data }));
+        await frame();
+      },
+      async end() {
+        from.dispatchEvent(new DragEvent("dragend", { bubbles: true, dataTransfer: data }));
+        await frame();
+      },
+    };
+  };
+`;
+
 /** 画面の中で、条件が真になるまで待つ文（longList.mjs の until。5 秒で投げる） */
 export { until };
 
@@ -35,3 +71,6 @@ export async function openSidebar(ctx, view = {}, folds = [], hash = `#/projects
 
 /** 画面の中で流す式（補助の文のあとに body を流し、その値を返す） */
 export const inSidebar = (body) => `(async () => { ${SIDEBAR_HELPERS} ${body} })()`;
+
+/** inSidebar に、ドラッグの補助の文も足したもの */
+export const inSidebarDrag = (body) => inSidebar(`${DRAG_HELPERS} ${body}`);

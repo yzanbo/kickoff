@@ -24,6 +24,7 @@ import { taskHeads } from "./sidebarTaskHeads";
 
 type Bucket = ChatBucket<PlacedDraft>;
 type Drop = ReturnType<typeof useWorkspaceDrops>["archiveDrop"];
+/** 落とし先の印（落とせないときは、落とせる見た目にせず赤くする。アーカイブ・戻す・まとまりのアーカイブ済みで同じ） */
 const dropClass = (drop: Drop) => drop.over && (drop.blocked ? "drop-blocked" : "drop-target");
 
 /** まとまりの見出しの印（状態 = 列の色の点 / 作業場所 = ブランチ。ワークツリーは色付き、フォルダなしは薄く） */
@@ -107,7 +108,7 @@ export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable<PlacedDraft> {
   // グループの見出しを出していないときの一覧（グループ別ならグループなしのまとまり。アーカイブ済みを落とすと戻す）
   const main = (bucket: Bucket): HeadSpec => ({
     head: null,
-    wrap: cx("restore-drop", drops.restoreDrop.over && "drop-target"),
+    wrap: cx("restore-drop", dropClass(drops.restoreDrop)),
     wrapProps: drops.restoreDrop.props,
     open: true,
     indent: false,
