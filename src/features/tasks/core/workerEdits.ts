@@ -106,14 +106,15 @@ export function createWorkerEdits(s: TaskService, clock: Pick<Clock, "iso">, sto
    * 人が送信待ちから依頼を消したとき、それがいまの依頼（request がいまの番号と同じ）なら、作業を頼まれたチャットといまの番号を空にする（ロックが外れる。
    * 状態はそのまま）。古い依頼を消しても、いま作業しているチャットのロックは外さない。作業を頼まれたチャットは控えに入れないので、知らせだけ出す
    */
-  function releaseRequest(project: Project, number: number, request: number): void {
+  function releaseRequest(project: Project, mark: { task_id: number; task_number: number; request_number: number }): void {
     const changed = tx(s.db, () => {
-      const t = s.tasks.get(project.id, number);
-      if (t === undefined || t.request_number !== request) return false;
+      const t = s.tasks.get(project.id, mark.task_number);
+      // 前の行（消して取り込み直す前）の依頼は、番号が同じでも新しいタスクのいまの依頼ではない
+      if (t === undefined || t.id !== mark.task_id || t.request_number !== mark.request_number) return false;
       s.tasks.update(t.id, { worker_chat_id: null, worker_chat_at: null, request_number: null });
       return true;
     }, "immediate");
-    if (changed) s.changed(project, number);
+    if (changed) s.changed(project, mark.task_number);
   }
 
   return { applyWorker, announce, issueRequest, reserveRequest, setWorker, claimWorker, releaseRequest };

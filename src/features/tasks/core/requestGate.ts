@@ -1,5 +1,5 @@
-// 頼むボタンの依頼の印（送信待ちの行の QueuedMessage.gate。タスク・依頼の番号・頼んだときの状態）と、送る直前の照らし合わせ（chat の ChatQueueGate）。
-// 送る直前に、印の番号がタスクのいまの番号と同じで、状態が頼んだときのままかを確かめ、合わなければ chat が送信待ちから外して知らせを残す
+// 頼むボタンの依頼の印（送信待ちの行の QueuedMessage.gate。タスクの行 ID と番号・依頼の番号・頼んだときの状態）と、送る直前の照らし合わせ（chat の ChatQueueGate）。
+// 送る直前に、印の行 ID と番号がタスクのいまのものと同じで、状態が頼んだときのままかを確かめ、合わなければ chat が送信待ちから外して知らせを残す
 // （保留しない: 番号は戻らないので、待っても送れる時が来ず、送信待ちの後ろまで止まるため）。実装後レビューの依頼は reviewCheck.ts も通す。
 // レビュー中（仕様・実装後）の依頼は、送るとき（onStart）に回を始める。
 // 人が送信待ちから消した依頼は、いまの依頼のときだけ作業を頼まれたチャットを空にする（workerEdits.ts の releaseRequest）
@@ -23,6 +23,11 @@ const LEGACY_REVIEW_GATE_KIND = "task_review";
 /** 依頼の印（どのタスクの何番の依頼か・頼んだときの状態 = 頼むボタンで移したあとの状態） */
 export interface TaskRequestMark {
   project_id: number;
+  /**
+   * タスクの行 ID（タスクを消してゴミ箱から戻し、取り込み直すと変わる。新しい行は依頼の番号を 1 から振り直すので、タスクの番号と依頼の番号だけでは、
+   * 送信待ちに残った前の行の依頼を、新しいタスクのいまの依頼と見分けられない）
+   */
+  task_id: number;
   task_number: number;
   request_number: number;
   state: TaskState;
@@ -38,12 +43,12 @@ export const taskRequestMeta = (mark: TaskRequestMark): QueueGateMeta => ({
   payload: { ...mark },
 });
 
-/** 送信待ちの行の依頼の印（印がない・形が合わなければ null） */
+/** 送信待ちの行の依頼の印（印がない・形が合わなければ null。行 ID を入れる前の印も null で、送る直前に古い依頼として外す） */
 export function requestMarkOf(message: Pick<QueuedMessage, "gate">): TaskRequestMark | null {
   if (message.gate?.kind !== TASK_REQUEST_GATE_KIND) return null;
-  const { project_id, task_number, request_number, state } = message.gate.payload;
-  if (!isPositiveInt(project_id) || !isPositiveInt(task_number) || !isPositiveInt(request_number) || !isTaskState(state)) return null;
-  return { project_id, task_number, request_number, state };
+  const { project_id, task_id, task_number, request_number, state } = message.gate.payload;
+  if (!isPositiveInt(project_id) || !isPositiveInt(task_id) || !isPositiveInt(task_number) || !isPositiveInt(request_number) || !isTaskState(state)) return null;
+  return { project_id, task_id, task_number, request_number, state };
 }
 
 type Dropped = Extract<QueueGateCheck, { ok: false }>;
@@ -63,12 +68,12 @@ export function createTaskRequestGates(d: TaskRequestGateDeps): ChatQueueGate[] 
     return { ok: false, reason: STALE_REQUEST_REASON, notice: staleRequestNotice(isPositiveInt(n) ? n : null) };
   };
 
-  /** 送る直前の照らし合わせ（番号と状態。実装後レビューの依頼は、つながり・作業場所も） */
+  /** 送る直前の照らし合わせ（行 ID・番号と状態。実装後レビューの依頼は、つながり・作業場所も） */
   async function verify(chat: Chat, item: QueuedMessage): Promise<{ ok: true; project: Project; mark: TaskRequestMark } | Dropped> {
     const mark = requestMarkOf(item);
     const project = mark ? d.projectOf(mark.project_id) : undefined;
     const task = mark && project ? d.service.tasks.get(project.id, mark.task_number) : undefined;
-    if (!mark || !project || !task || task.request_number !== mark.request_number || task.state !== mark.state) return stale(item);
+    if (!mark || !project || !task || task.id !== mark.task_id || task.request_number !== mark.request_number || task.state !== mark.state) return stale(item);
     if (mark.state !== "impl_reviewing") return { ok: true, project, mark };
     const review = await d.review.verify(project, mark.task_number, chat, "send");
     return review.ok ? { ok: true, project, mark } : { ok: false, reason: review.reason, notice: droppedRequestNotice(mark.task_number, review.reason) };
@@ -91,7 +96,7 @@ export function createTaskRequestGates(d: TaskRequestGateDeps): ChatQueueGate[] 
     onRemoved(item) {
       const mark = requestMarkOf(item);
       const project = mark ? d.projectOf(mark.project_id) : undefined;
-      if (mark && project) d.edits.releaseRequest(project, mark.task_number, mark.request_number);
+      if (mark && project) d.edits.releaseRequest(project, mark);
     },
   };
   const legacy: ChatQueueGate = { kind: LEGACY_REVIEW_GATE_KIND, check: async (_chat, item) => stale(item) };

@@ -125,7 +125,7 @@ export function createTaskStart(d: TaskStartDeps) {
     const implWorkplace = recordsImplWorkplace(body.kind) ? workplaceOfChat(target) : undefined;
     const started = d.edits.startMove(project, number, body.kind, "user", { chatId: target.id, implWorkplace });
     try {
-      const gate = taskRequestMeta({ project_id: project.id, task_number: number, request_number: started.request, state: started.row.state });
+      const gate = taskRequestMeta({ project_id: project.id, task_id: started.row.id, task_number: number, request_number: started.request, state: started.row.state });
       const sent = await d.sendChat(target.id, body.text, { ...(body.options ? { options: body.options } : {}), gate, ...(review ? { queueBehindExisting: true } : {}) });
       await d.edits.finishStartMove(project, started.row, started.cancel);
       return { result: sent.result, chat: sent.chat, detail: await d.service.detail(project, number) };
@@ -169,7 +169,7 @@ export function createTaskStart(d: TaskStartDeps) {
       const fixStart = isFixButton(task.state, body.kind) ? d.edits.startMove(project, number, body.kind, "user", { chatId: null }) : null;
       const request = fixStart?.request ?? d.edits.reserveRequest(project, number);
       const state = fixStart?.row.state ?? startButtonOf(task.state, body.kind)?.moveTo ?? task.state;
-      const gate = taskRequestMeta({ project_id: project.id, task_number: number, request_number: request, state });
+      const gate = taskRequestMeta({ project_id: project.id, task_id: task.id, task_number: number, request_number: request, state });
       const moving: Promise<unknown>[] = [];
       let chat;
       try {
