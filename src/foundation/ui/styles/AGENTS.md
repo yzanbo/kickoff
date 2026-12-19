@@ -22,4 +22,5 @@
 - `getComputedStyle` で読む変数は、名を変えたら読む側も直す。
 - state の層に置くのは状態の印と、Markdown の中の HTML の要素にほかの CSS を当てない決まり（`markdown/MarkdownHtml.css`）だけ。
 - ドラッグ領域の中で操作するものは `no-drag`（計算後のスタイルで確かめる）。
+- 縦の flex で縮める欄（`min-height: 0` で中をスクロールする箱）の中で、`overflow` を付けた子は高さ 0 まで縮んで消えることがある（自動の最小の高さが 0 になるため）。中をスクロールさせる子には `flex: none` を付ける。
 - テスト: `scripts/check-structure.mjs` の CSS の検査（最初のクラスの持ち主）・`node scripts/ui-audit-buttons.mjs`・地の変数 `backgrounds.test.ts`。

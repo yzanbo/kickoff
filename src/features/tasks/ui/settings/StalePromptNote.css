@@ -1,0 +1,17 @@
+/* 頼み方のいまない言葉の知らせ（features/tasks/settings/StalePromptNote。⚙ の頼み方の欄と、頼むボタン・直すボタンのポップオーバー）: 文の下に直し方を並べる */
+@layer feature {
+  .task-stale-prompt {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 6px 8px;
+  }
+
+  /* ［既定に戻す］と、⚙ の文も戻ることの添え書きを 1 行に */
+  .task-stale-prompt-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+}

@@ -23,8 +23,40 @@ export interface TaskStepList {
   confirmed_at: string | null;
 }
 
+/** 作業のリストを持つ状態での、リストの種類と役目（writing = ステップ作成。入るたびにリストを作り、AI がステップを書く・working = 作業中。そのリストの続きで作業する） */
+export interface WorkList {
+  kind: StepListKind;
+  stage: "writing" | "working";
+}
+
+/**
+ * 状態ごとの作業のリスト（実装・直しのステップ作成と作業中だけ。ほかは null。仕様の側の状態にはリストを作らない）。状態に入ったときに作る・使うリスト
+ * （stepListModel.ts の listOnEnter）・進みに数えるリスト・実装の作業場所を記録する状態は、どれもここから引く。ステップ作成から進む先は次の状態（flow.ts）
+ */
+const WORK_LISTS: Record<TaskState, WorkList | null> = {
+  spec_writing: null,
+  spec_reviewing: null,
+  spec_review_checking: null,
+  spec_review_fixing: null,
+  spec_review_fixed: null,
+  impl_waiting: null,
+  impl_step_writing: { kind: "impl", stage: "writing" },
+  implementing: { kind: "impl", stage: "working" },
+  impl_review_waiting: null,
+  impl_reviewing: null,
+  impl_review_checking: null,
+  impl_review_fix_step_writing: { kind: "fix", stage: "writing" },
+  impl_review_fixing: { kind: "fix", stage: "working" },
+  impl_review_fixed: null,
+  done: null,
+  cancelled: null,
+};
+
+/** その状態の作業のリスト（持たない状態は null） */
+export const workListOf = (state: TaskState): WorkList | null => WORK_LISTS[state];
+
 /** ステップ作成の状態（実装ステップ作成・実装後レビュー修正ステップ作成。入るたびにリストを作り、AI がステップを書く） */
-export const isStepWritingState = (state: TaskState): boolean => state === "impl_step_writing" || state === "impl_review_fix_step_writing";
+export const isStepWritingState = (state: TaskState): boolean => WORK_LISTS[state]?.stage === "writing";
 
 /**
  * 進みに数えるもの（viewpoints = レビュー中の側の、まだ終えていないレビューの観点・fix_targets = 修正の記録の対象の指摘（仕様レビュー修正中はステップがないため）・
@@ -35,23 +67,22 @@ export type ProgressKind = "viewpoints" | "fix_targets" | "list";
 /**
  * 状態ごとの、一覧の行の進み（null = 出さない・bar = 進みのバーも出す）。AI が進めている作業を数え、人の番では直前の作業の結果（最後のリスト）を見せる。
  * 仕様作成・仕様レビュー確認・仕様レビュー修正済み・実装待ちは次のリストを書く前なので、やり直しで前の「実装 N」が残っていても出さない。
- * バーは作業を進めている状態だけ（ステップ作成は書いている途中で、待ち・確認・完了は動かないので、割合の意味がないため）。
- * list = AI が進めている作業のリストの種類（実装の作業は実装 N・直しの作業は直し N。人の番は直前の作業の結果なので、どちらでも数える）
+ * バーは作業を進めている状態だけ（ステップ作成は書いている途中で、待ち・確認・完了は動かないので、割合の意味がないため）
  */
-const PROGRESS: Record<TaskState, { kind: ProgressKind; bar: boolean; list?: StepListKind } | null> = {
+const PROGRESS: Record<TaskState, { kind: ProgressKind; bar: boolean } | null> = {
   spec_writing: null,
   spec_reviewing: { kind: "viewpoints", bar: true },
   spec_review_checking: null,
   spec_review_fixing: { kind: "fix_targets", bar: true },
   spec_review_fixed: null,
   impl_waiting: null,
-  impl_step_writing: { kind: "list", bar: false, list: "impl" },
-  implementing: { kind: "list", bar: true, list: "impl" },
+  impl_step_writing: { kind: "list", bar: false },
+  implementing: { kind: "list", bar: true },
   impl_review_waiting: { kind: "list", bar: false },
   impl_reviewing: { kind: "viewpoints", bar: true },
   impl_review_checking: { kind: "list", bar: false },
-  impl_review_fix_step_writing: { kind: "list", bar: false, list: "fix" },
-  impl_review_fixing: { kind: "list", bar: true, list: "fix" },
+  impl_review_fix_step_writing: { kind: "list", bar: false },
+  impl_review_fixing: { kind: "list", bar: true },
   impl_review_fixed: { kind: "list", bar: false },
   done: { kind: "list", bar: false },
   cancelled: { kind: "list", bar: false },
@@ -61,11 +92,12 @@ const PROGRESS: Record<TaskState, { kind: ProgressKind; bar: boolean; list?: Ste
 export const progressKindOf = (state: TaskState): ProgressKind | null => PROGRESS[state]?.kind ?? null;
 
 /**
- * いまのリストを、その状態の進みに数えるか。AI が進めている作業のリストの種類が決まっている状態では、いまのリストが違う種類なら数えない
- * （古い Kickoff から移した修正中のタスクには直しのリストがなく、いまのリストが済んだ「実装 N」になる。それを数えると、直す前から全部済んだように見えるため）
+ * いまのリストを、その状態の進みに数えるか。AI が進めている作業のリストの種類が決まっている状態（作業のリストを持つ状態）では、いまのリストが違う種類なら
+ * 数えない（古い Kickoff から移した修正中のタスクには直しのリストがなく、いまのリストが済んだ「実装 N」になる。それを数えると、直す前から全部済んだように
+ * 見えるため）。人の番は直前の作業の結果なので、どちらでも数える
  */
 export const progressCountsList = (state: TaskState, kind: StepListKind): boolean => {
-  const want = PROGRESS[state]?.list;
+  const want = WORK_LISTS[state]?.kind;
   return want === undefined || want === kind;
 };
 

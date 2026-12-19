@@ -6,7 +6,8 @@ import { stripTaskMark, taskNameOf } from "@shared/tasks/names";
 import { isOpenReview, reviewingSideOf } from "@shared/tasks/reviews";
 import { countSteps, currentStepList, progressCountsList, progressKindOf } from "@shared/tasks/steps";
 import type { PendingChat, PendingFolder } from "@shared/tasks/types";
-import { readTaskBackup, type TaskBackup } from "./backup";
+import { readTaskBackup, type TaskBackupRead } from "./backup";
+import type { TaskBackup } from "./backupSchema";
 import type { FolderResolution } from "./folders";
 
 /**
@@ -51,18 +52,19 @@ export function importChatsOf(listChats: () => readonly Chat[], numbers: Readonl
 
 /**
  * 取り込み待ちの一覧（並びは置き場を読んだ順。同じ番号のタスクがあって取り込めないものにはチャットを添えない）。
- * 控えは置き場を読み直したとき（sync）に読んだもの（backups。ないものは null）を使い、読んでいないものだけ一緒に読む
+ * 控えは置き場を読み直したとき（sync）に読んだもの（backups）を使い、読んでいないものだけ一緒に読む
  */
 export async function pendingFoldersOf(
   r: { folderPathOf(project: Project, folder: string): string; importChats: ImportChats },
   project: Project,
   pending: FolderResolution["pending"],
-  backups: ReadonlyMap<string, TaskBackup | null>,
+  backups: ReadonlyMap<string, TaskBackupRead>,
 ): Promise<PendingFolder[]> {
   const chats = r.importChats(project, new Set(pending.filter((p) => !p.duplicate).map((p) => p.number)));
-  const read = await Promise.all(pending.map((p) => backups.get(p.folder) ?? (backups.has(p.folder) ? null : readTaskBackup(r.folderPathOf(project, p.folder)))));
+  const read = await Promise.all(pending.map((p) => backups.get(p.folder) ?? readTaskBackup(r.folderPathOf(project, p.folder))));
   return pending.map((p, i) => {
-    const backup = read[i] ?? null;
+    const got = read[i] ?? { kind: "none" };
+    const backup = got.kind === "ok" ? got.backup : null;
     const { name, mark } = stripTaskMark(taskNameOf(p.folder));
     const progress = backup ? backupProgress(backup) : null;
     return {
@@ -71,6 +73,7 @@ export async function pendingFoldersOf(
       name,
       mark,
       backup: backup && progress ? { state: backup.state, steps_total: progress.total, steps_checked: progress.checked } : null,
+      backup_problem: got.kind === "unreadable" || got.kind === "too_new" ? got.kind : null,
       duplicate: p.duplicate,
       chats: p.duplicate ? [] : (chats.get(p.number) ?? []),
     };

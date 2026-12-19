@@ -15,16 +15,18 @@ test("片付けの知らせの文: 出ていなければ出さず、完了と取
     back: "impl_review_checking",
     undoLabel: "完了にしない（実装後レビュー確認に戻す）",
     undoBlocked: null,
+    undoLockChat: null,
     cleanupBlocked: null,
   });
   const cancelled = cleanupViewOf(makeTaskSummary(1, { state: "cancelled", cleanup_notice: { ...notice, back: "spec_writing" } }));
   assert.deepEqual([cancelled?.title, cancelled?.undoLabel], ["AI が取消にしました。片付けますか？", "取消にしない（仕様作成に戻す）"]);
 });
 
-test("片付けの知らせのボタン: つないだチャットが作業中は［片付ける］を押せず、戻す先が青で AI が作業中は［完了にしない］にロックと同じ知らせ", () => {
+test("片付けの知らせのボタン: つないだチャットが作業中は［片付ける］を押せず、戻す先が青で AI が作業中は［完了にしない］にロックと同じ知らせと、そのチャットを開くボタン", () => {
   const working = cleanupViewOf(makeTaskSummary(1, { state: "done", cleanup_notice: { back: "implementing", back_lock: lock, chats_working: true } }));
   assert.equal(working?.cleanupBlocked, "片付けは、AI の作業が終わると選べます");
   assert.equal(working?.undoBlocked, "チャット「実装」で AI が作業中です。止めてから移せます");
+  assert.deepEqual(working?.undoLockChat, { chatId: 3, label: "チャット「実装」を開く" });
 });
 
 test("片付けの知らせのチェック: 人のダイアログと同じ選び（チャットがあればアーカイブ、残っているワークツリーごとに消す）。選んだ鍵から片付けるものを決める", () => {

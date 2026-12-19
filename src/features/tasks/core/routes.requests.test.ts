@@ -1,6 +1,7 @@
 // API のテスト: 頼むボタンの依頼の番号（どのボタンも押すたびに新しい番号を出していまの番号にし、送信待ちの印に番号と頼んだときの状態を入れる）・
 // 人が移すといまの番号が消え、送信待ちに残った古い依頼は送る直前に外れて知らせが残る（後ろの指示は送る）・いまの依頼を送信待ちから消すと
-// 作業を頼まれたチャットが空になりロックが外れる（古い依頼を消しても外れず、古い依頼だけなら送信待ちのロックの知らせにしない）・番号のない古い印も古い依頼として外す。
+// 作業を頼まれたチャットが空になりロックが外れる（古い依頼を消しても外れず、古い依頼だけなら送信待ちのロックの知らせにしない）・番号のない古い印と、
+// 行 ID が違う印（消して取り込み直す前の行の依頼）・行 ID のない前の印も古い依頼として外す。
 // 実装後レビューの依頼は routes.reviewQueue.test.ts
 import assert from "node:assert/strict";
 import { onTestFinished, test } from "vitest";
@@ -22,6 +23,8 @@ function setupRequests() {
   const reviewChat = (body: ReviewTaskChatBody) => t.api("POST /api/projects/:projectId/tasks/:number/review-chat", { params, body });
   /** 最後に出した依頼の番号と、いまの依頼の番号（DB の列。要約には出さない） */
   const numbers = () => ({ ...(t.k.db.prepare("SELECT last_request_number AS last, request_number AS current FROM tasks WHERE project_id = ? AND number = 1").get(projectId) as object) });
+  /** タスク 0001 の行 ID（依頼の印に入る） */
+  const taskId = () => Number((t.k.db.prepare("SELECT id FROM tasks WHERE project_id = ? AND number = 1").get(projectId) as { id: number }).id);
   const chat = (title: string) => t.store.chats.create({ project_id: projectId, provider: "claude", title, status: "completed" });
   const send = (chatId: number, text: string, extra: { when?: "later"; hold?: boolean } = {}) => t.api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text, ...extra } });
   const queue = (chatId: number, commands: unknown[]) => t.api("POST /api/chats/:chatId/queue", { params: { chatId }, body: { commands } as never });
@@ -32,7 +35,7 @@ function setupRequests() {
     assert.equal((await patch({ state: "impl_waiting", via: "menu" })).status, 200);
     assert.equal((await patch({ state: "implementing", via: "start" })).status, 200);
   };
-  return { ...t, projectId, params, detail, lockNow, patch, newChat, startChat, fixChat, reviewChat, numbers, chat, send, queue, implementing };
+  return { ...t, projectId, params, detail, lockNow, patch, newChat, startChat, fixChat, reviewChat, numbers, taskId, chat, send, queue, implementing };
 }
 
 test("どのボタン（new-chat・fix-chat・start-chat・review-chat）も押すたびに新しい依頼の番号を出していまの番号にし、人が移すといまの番号だけ消える", async () => {
@@ -71,9 +74,9 @@ test("どのボタン（new-chat・fix-chat・start-chat・review-chat）も押�
   await untilIdle({ call }, chatId);
 });
 
-test("止めた送信待ちに残った依頼は、人が状態を移すと古い依頼になり、送る直前に外れて知らせが残る（後ろの指示は送る）。印には番号と頼んだときの状態が入る", async () => {
+test("止めた送信待ちに残った依頼は、人が状態を移すと古い依頼になり、送る直前に外れて知らせが残る（後ろの指示は送る）。印には行 ID・番号と頼んだときの状態が入る", async () => {
   const t = setupRequests();
-  const { call, provider, projectId, lockNow, patch, startChat, numbers, chat, send, queue, implementing } = t;
+  const { call, provider, projectId, lockNow, patch, startChat, numbers, taskId, chat, send, queue, implementing } = t;
   await implementing();
   const worker = chat("実装");
   const release = provider.hold();
@@ -83,7 +86,7 @@ test("止めた送信待ちに残った依頼は、人が状態を移すと古�
   assert.deepEqual([asked.status, asked.body.result, numbers()], [200, "queued", { last: 1, current: 1 }]);
   assert.equal((await send(worker.id, "後ろの指示", { when: "later" })).status, 200);
   const [request] = (await liveOf(t, worker.id)).queue.messages;
-  assert.deepEqual(request?.gate, { kind: "task_request", label: "タスク 0001 の依頼", payload: { project_id: projectId, task_number: 1, request_number: 1, state: "implementing" } });
+  assert.deepEqual(request?.gate, { kind: "task_request", label: "タスク 0001 の依頼", payload: { project_id: projectId, task_id: taskId(), task_number: 1, request_number: 1, state: "implementing" } });
   // 作業しているあいだは、送信待ちのいまの依頼でロックする
   assert.equal(errorOf(await patch({ state: "impl_review_waiting", via: "menu" })), "チャット「実装」の送信待ちに入っています。送信待ちから消すと移せます");
 
@@ -184,6 +187,37 @@ test("番号のない古い印（実装後レビューの依頼だけに付け�
   await runner.queueSend(target.id, { mode: "in_order" });
   await until(async () => (await liveOf(t, target.id)).queue.messages.length === 0 && !(await isBusy(t, target.id)));
   assert.equal(provider.prompts.some((p) => p.includes("前のレビュー")), false);
+  assert.ok((await noticesOf(t, target.id)).includes("0001 の古い依頼を、送信待ちから外しました"));
+  await untilIdle({ call }, target.id);
+});
+
+test("印の行 ID が違う依頼（消して取り込み直す前の行の依頼）と、行 ID のない前の印は、番号・依頼の番号・状態が合っても古い依頼として外し、消してもいまの作業を頼まれたチャットを空にしない", async () => {
+  const t = setupRequests();
+  const { call, provider, projectId, runner, detail, startChat, numbers, taskId, chat, queue, implementing } = t;
+  await implementing();
+  const worker = chat("実装");
+  assert.equal((await startChat({ chat_id: worker.id, text: "続けて", kind: "continue" })).status, 200);
+  await untilIdle({ call }, worker.id);
+  assert.deepEqual([numbers(), (await detail()).task.worker_chat_id], [{ last: 1, current: 1 }, worker.id]);
+
+  // 同じ番号の前の行の依頼 #1（新しい行も #1 から振り直すので、番号だけなら同じになる）と、行 ID を入れる前の形の印
+  const mark = { project_id: projectId, task_number: 1, request_number: 1, state: "implementing" };
+  const gate = (payload: Record<string, unknown>) => ({ gate: { kind: "task_request", label: "タスク 0001 の依頼", payload } });
+  const target = chat("前の依頼");
+  assert.equal((await runner.message(target.id, { text: "前の行の依頼", when: "later", hold: true }, gate({ ...mark, task_id: taskId() + 100 }))).result, "queued");
+  assert.equal((await runner.message(target.id, { text: "前の形の依頼", when: "later", hold: true }, gate(mark))).result, "queued");
+  // 送信待ちから消しても、いまのタスクの依頼ではないので外れない
+  const [older] = (await liveOf(t, target.id)).queue.messages;
+  assert.equal((await queue(target.id, [{ op: "remove", ids: [older!.id] }])).status, 200);
+  assert.deepEqual([numbers(), (await detail()).task.worker_chat_id], [{ last: 1, current: 1 }, worker.id]);
+  // 送る直前に、古い依頼として外す
+  assert.equal((await runner.message(target.id, { text: "前の行の依頼", when: "later", hold: true }, gate({ ...mark, task_id: taskId() + 100 }))).result, "queued");
+  await runner.queueSend(target.id, { mode: "in_order" });
+  await until(async () => (await liveOf(t, target.id)).queue.messages.length === 0 && !(await isBusy(t, target.id)));
+  assert.equal(
+    provider.prompts.some((p) => p.includes("前の行の依頼") || p.includes("前の形の依頼")),
+    false,
+  );
   assert.ok((await noticesOf(t, target.id)).includes("0001 の古い依頼を、送信待ちから外しました"));
   await untilIdle({ call }, target.id);
 });

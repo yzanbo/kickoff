@@ -1,6 +1,6 @@
 # AI のつなぎ込み（`features/ai`）
 
-プロバイダー・ログイン・モデル選択・使用状況。チャット実行はプロバイダー API のみ使い SDK・CLI を直呼びしない。実装差異は `core/providers/AGENTS.md`。受け入れ: `docs/features.md` の `AIT-`。
+プロバイダー・ログイン・モデル選択・使用状況。チャット実行はプロバイダー API のみ使い SDK・CLI を直呼びしない。実装差異は `core/providers/AGENTS.md`。受け入れ: `docs/features/ait.md`。
 
 ## 地図
 - `core/providers/types.ts`: `AgentProvider`・`ProviderTurnParams`・`ProviderCallbacks`。追加は `providers/index.ts` の `createProviders`

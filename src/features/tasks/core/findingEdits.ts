@@ -23,7 +23,7 @@ import { tx } from "@/foundation/core/db/tx";
 import { Invalid, NotFound } from "@/foundation/core/errors";
 import type { FindingChip } from "./db/findings";
 import type { TaskRow } from "./db/tasks";
-import { answerNoteOf, answerOfBody, chipOfInput, reopenEffectOf, reopenKindOf, type ChipInput } from "./findingModel";
+import { answerNoteOf, answerOfBody, checkAiFindingMove, chipOfInput, reopenEffectOf, reopenKindOf, type ChipInput } from "./findingModel";
 import { syncFixRecord } from "./fixTargets";
 import type { ReviewEdits } from "./reviewEdits";
 import { partForSide } from "./reviewRoundModel";
@@ -144,9 +144,9 @@ export function createFindingEdits(s: TaskService, reviews: Pick<ReviewEdits, "e
     },
 
     /**
-     * レビュー指摘を変える（書いた項目だけ。答え → 状態 → チップ → ☑ の順に当てる）。見送りには理由が要る（AI は人に頼まれたときだけ。案内で守る。
-     * 「そのほか」の答えのある指摘を AI が理由なしで見送るときは、その答えを理由にする）。レビュー中の未対応戻しは、その側の回に再指摘として記録する。
-     * chip は AI が未対応へ戻すときに書き直すチップと問い
+     * レビュー指摘を変える（書いた項目だけ。答え → 状態 → チップ → ☑ の順に当てる）。AI は人だけの変え方（見送り → 修正済み）を断る。
+     * 見送りには理由が要る（AI は人に頼まれたときだけ。案内で守る。「そのほか」の答えのある指摘を AI が理由なしで見送るときは、その答えを理由にする）。
+     * レビュー中の未対応戻しは、その側の回に再指摘として記録する。chip は AI が未対応へ戻すときに書き直すチップと問い
      */
     async update(
       project: Project,
@@ -168,6 +168,8 @@ export function createFindingEdits(s: TaskService, reviews: Pick<ReviewEdits, "e
       return commit(project, number, (row) => {
         let f = findingOf(row, findingId);
         if (patch.answer !== undefined) f = writeAnswer(row, f, patch.answer, note, "screen", actor);
+        // AI の変え方はトランザクションの中の状態で確かめる（人だけの変え方を断る。findingModel の AI_FINDING_MOVES）
+        if (patch.status !== undefined && actor === "ai") checkAiFindingMove(f.status, patch.status);
         // 既に同じ状態で、レビュー中の再指摘でもなければ状態は変えない
         if (patch.status !== undefined && (f.status !== patch.status || (patch.status === "open" && active))) f = changeStatus(row, f, patch.status, note, actor, active, chip);
         if (patch.needs_human !== undefined) f = setChip(row, f, patch.needs_human, actor);

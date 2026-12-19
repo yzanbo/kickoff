@@ -1,7 +1,8 @@
-// タスクの流れの決まり（人がメニュー・ドラッグで入れる状態・AI が作業を終えたときの移り先・確かめがいまも押せるか）。
+// タスクの流れの決まり（人がメニュー・ドラッグで入れる状態・AI が作業を終えたときの移り先・作業が全部済んだか・確かめがいまも押せるか）。
 // コア・画面・AI のツールで同じものを使う（一覧の並び・大グループ・誰の番は @shared/chat/chatTask）
-import { isAiTurnState, TASK_STATE_LABELS, type TaskState } from "@shared/chat/chatTask";
+import { isAiTurnState, TASK_STATE_LABELS, TASK_STATES, type TaskState } from "@shared/chat/chatTask";
 import { reviewCheckingStateOf, reviewFallbackBackOf, reviewingSideOf } from "./reviews";
+import { workListOf } from "./steps";
 import type { CandidateState, ProposalPayload, TaskMoveVia, TaskSummary } from "./types";
 
 /**
@@ -70,22 +71,103 @@ export function reviewExitActionsOf(task: Pick<TaskSummary, "state" | "review_st
 }
 
 /**
- * 次へ（AI が作業を終えたときの既定の移り先）。AI の番（青）の状態だけにある: 仕様レビュー中 → 仕様レビュー確認・仕様レビュー修正中 → 仕様レビュー修正済み・
- * 実装ステップ作成 → 実装中・実装中 → 実装後レビュー待ち・実装後レビュー中 → 実装後レビュー確認・実装後レビュー修正ステップ作成 → 実装後レビュー修正中・
- * 実装後レビュー修正中 → 実装後レビュー修正済み
+ * 次へ（AI が作業を終えたときの既定の移り先）。AI の番（青）の状態だけにある。AI への案内・ツールの説明・頼み方の既定の文の「A → B」と
+ * 移す先は、この表から作る（写すと、流れを変えたときに古い移す先が残るため）
  */
-const NEXT_STATES: Partial<Record<TaskState, TaskState>> = {
+const NEXT_STATES: Record<TaskState, TaskState | null> = {
+  spec_writing: null,
   spec_reviewing: "spec_review_checking",
+  spec_review_checking: null,
   spec_review_fixing: "spec_review_fixed",
+  spec_review_fixed: null,
+  impl_waiting: null,
   impl_step_writing: "implementing",
   implementing: "impl_review_waiting",
+  impl_review_waiting: null,
   impl_reviewing: "impl_review_checking",
+  impl_review_checking: null,
   impl_review_fix_step_writing: "impl_review_fixing",
   impl_review_fixing: "impl_review_fixed",
+  impl_review_fixed: null,
+  done: null,
+  cancelled: null,
 };
 
 /** AI が作業を終えたときの既定の移り先（人の番・完了・取消は null） */
-export const nextStateOf = (state: TaskState): TaskState | null => NEXT_STATES[state] ?? null;
+export const nextStateOf = (state: TaskState): TaskState | null => NEXT_STATES[state];
+
+/** 状態の名前と id（AI への文で、edit_task の state に渡す値が分かるように添える。「実装後レビュー待ち（impl_review_waiting）」） */
+export const taskStateRef = (state: TaskState): string => `${TASK_STATE_LABELS[state]}（${state}）`;
+
+/** 次へ移す組の並び（「実装中 → 実装後レビュー待ち」。AI の番の状態を流れの順に。AI への使い方の文で使う） */
+export const nextMoveLines = (): string[] =>
+  TASK_STATES.flatMap((state) => {
+    const next = NEXT_STATES[state];
+    return next === null ? [] : [`${TASK_STATE_LABELS[state]} → ${TASK_STATE_LABELS[next]}`];
+  });
+
+/**
+ * ステップ作成から、書き終えて同じ種類のリストの作業中へ進んだ移しか（実装ステップ作成 → 実装中・実装後レビュー修正ステップ作成 → 実装後レビュー修正中）。
+ * そのリストで作業を続けるので、作業場所・☑・リストを、ほかの状態から直に入ったときと分ける（workplace.ts・fixTargets.ts・stepListModel.ts）
+ */
+export const isStepsWrittenMove = (from: TaskState, to: TaskState): boolean => workListOf(from)?.stage === "writing" && NEXT_STATES[from] === to;
+
+/** 作業の済み具合を決める数（要約の数。steps_* は状態で決まる進みで、実装中・実装後レビュー修正中はいまのリストのステップ） */
+export type FinishCounts = Pick<TaskSummary, "state" | "steps_total" | "steps_checked" | "fix_selected_total" | "fix_selected_done">;
+
+/** 作業の済み具合で見るもの（steps = いまのリスト（実装 N・直し N）のステップ・fixes = ☑ の付いた指摘（修正の記録の対象）） */
+export type FinishPart = "steps" | "fixes";
+
+const FINISH_PART_NAMES: Record<FinishPart, string> = { steps: "ステップ", fixes: "☑ の付いた指摘" };
+
+/**
+ * 状態ごとに、作業が全部済んだかを見るもの（決まりのない状態は null）。実装中は「実装 N」のステップ、仕様レビュー修正中は ☑ の付いた指摘（ステップがないため）、
+ * 実装後レビュー修正中は ☑ の付いた指摘と「直し N」のステップの両方（片方だけで決めると、完了条件などの確かめのステップを飛ばすか、
+ * 修正済みにし忘れた指摘を残したまま次へ進むため。並びは文の並びで、「☑ の付いた指摘とステップ」）
+ */
+const FINISH_PARTS: Record<TaskState, readonly FinishPart[] | null> = {
+  spec_writing: null,
+  spec_reviewing: null,
+  spec_review_checking: null,
+  spec_review_fixing: ["fixes"],
+  spec_review_fixed: null,
+  impl_waiting: null,
+  impl_step_writing: null,
+  implementing: ["steps"],
+  impl_review_waiting: null,
+  impl_reviewing: null,
+  impl_review_checking: null,
+  impl_review_fix_step_writing: null,
+  impl_review_fixing: ["fixes", "steps"],
+  impl_review_fixed: null,
+  done: null,
+  cancelled: null,
+};
+
+/**
+ * 作業の済み具合（counts = 見るもののうち数えるもの（合計が 1 以上）の数・finished = 全部済んだときの移す先（次の状態）と文（数えたものの名前で
+ * 「☑ の付いた指摘とステップが全部済みました」）。済んでいなければ null）
+ */
+export interface WorkFinish {
+  counts: { part: FinishPart; name: string; done: number; total: number }[];
+  finished: { to: TaskState; text: string } | null;
+}
+
+/**
+ * 作業の済み具合（決まりのない状態は null）。1 件の画面の「全部済んだ」の知らせ・AI への状態ごとの案内・check_step と update_finding のあとの案内が、
+ * ここから引く。全部済んだのは、数えるものが 1 つ以上あり、それが全部済んだとき（数えるものがなければ済んでいない。実装後レビュー修正中で ☑ かステップの
+ * 片方がなければ、もう片方だけで決める）
+ */
+export function workFinishOf(t: FinishCounts): WorkFinish | null {
+  const parts = FINISH_PARTS[t.state];
+  const to = NEXT_STATES[t.state];
+  if (parts === null || to === null) return null;
+  const counts = parts
+    .map((part) => ({ part, name: FINISH_PART_NAMES[part], ...(part === "steps" ? { done: t.steps_checked, total: t.steps_total } : { done: t.fix_selected_done, total: t.fix_selected_total }) }))
+    .filter((c) => c.total > 0);
+  const finished = counts.length > 0 && counts.every((c) => c.done >= c.total);
+  return { counts, finished: finished ? { to, text: `${counts.map((c) => c.name).join("と")}が全部済みました` } : null };
+}
 
 /** 確かめがいまも押せるかを決める、タスクと候補のいまの様子（ないものは null） */
 export interface ProposalTarget {

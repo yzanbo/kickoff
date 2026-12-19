@@ -2,6 +2,7 @@ import { STATE_LOOKS } from "@shared/chat/stateLooks";
 import { cx } from "@/foundation/ui/lib/cx";
 import { Notice } from "@/foundation/ui/kit/Notice";
 import { ChatLabel, ChatStateMark, useChatStates } from "@/features/chat/ui";
+import { StalePromptReset } from "@/features/tasks/ui/settings/StalePromptNote";
 import { BranchNameField } from "./BranchNameField";
 import { TaskChatAiField } from "./TaskChatAiField";
 import { StepStopField, TaskPromptField, TaskStartCard, TaskStartFrame } from "./TaskStartFrame";
@@ -186,6 +187,7 @@ export function TaskStartForm({ s, onStarted }: { s: TaskStartState; onStarted: 
         <TargetField s={s} />
         <TaskChatAiField ai={s.ai} />
         <TaskPromptField rows={7} value={s.text} placeholder={s.loadingPrompt ? "頼み方を読んでいます…" : undefined} onChange={s.setText} onSubmit={submit} />
+        <StalePromptReset stale={s.stale} />
         {s.canStop && <StepStopField checked={s.stop} onChange={s.setStop} />}
       </TaskStartCard>
       <PlaceCard s={s} />

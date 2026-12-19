@@ -14,6 +14,7 @@ import {
   stepListSummary,
   stepListTitle,
   stepsOfList,
+  workListOf,
 } from "./steps";
 
 const checked = "2026-12-01T00:00:00Z";
@@ -89,6 +90,16 @@ test("ステップ作成の状態: 実装ステップ作成と実装後レビュ
   assert.deepEqual(
     TASK_STATES.filter((state) => isStepWritingState(state)),
     ["impl_step_writing", "impl_review_fix_step_writing"],
+  );
+});
+
+test("作業のリスト: 実装・直しのステップ作成と作業中だけが持ち、種類と役目（ステップ作成・作業中）を決める。仕様の側と人の番は持たない", () => {
+  assert.deepEqual(
+    TASK_STATES.flatMap((state) => {
+      const work = workListOf(state);
+      return work === null ? [] : [`${state}:${work.kind}:${work.stage}`];
+    }),
+    ["impl_step_writing:impl:writing", "implementing:impl:working", "impl_review_fix_step_writing:fix:writing", "impl_review_fixing:fix:working"],
   );
 });
 

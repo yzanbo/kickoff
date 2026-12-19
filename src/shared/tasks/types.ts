@@ -148,6 +148,16 @@ export interface PendingChat {
   archived: boolean;
 }
 
+/** 控えがあるのに読めないわけ（unreadable = 壊れた・形が違う / too_new = 新しい Kickoff が書いた） */
+export const BACKUP_PROBLEMS = ["unreadable", "too_new"] as const;
+export type BackupProblem = (typeof BACKUP_PROBLEMS)[number];
+
+/** 取り込み待ちの行に出す、控えを読めないわけ */
+export const BACKUP_PROBLEM_LABELS: Record<BackupProblem, string> = {
+  unreadable: "控えを読めません",
+  too_new: "控えが新しい Kickoff の形です",
+};
+
 /** 取り込み待ち（タスクの置き場にあるのに DB にない、番号付きのフォルダ） */
 export interface PendingFolder {
   folder: string;
@@ -158,6 +168,8 @@ export interface PendingFolder {
   mark: TaskState | null;
   /** 控え（読めたときだけ。控えのとおりに戻せる。ステップの数は一覧の行と同じく、いまの回の進みに数えるリスト） */
   backup: { state: TaskState; steps_total: number; steps_checked: number } | null;
+  /** 控えがあるのに読めないわけ（読めない・新しすぎる。ない・読めたときは null。どちらも名前の印の状態で取り込み、控えの中身は消さない） */
+  backup_problem: BackupProblem | null;
   /** 同じ番号のタスクがもうある（取り込めない。DB に記録したフォルダが正） */
   duplicate: boolean;
   /** 取り込むときにつなぐチャット（取り込めないものは空） */
@@ -173,6 +185,8 @@ export interface TaskImportBody {
 export interface TaskImportResult {
   imported: number[];
   failed: { folder: string; error: string }[];
+  /** 読めない控えを、別の名前で残したもの（folder は取り込んだあとのフォルダの名前・file は残した名前） */
+  kept_backups: { folder: string; file: string }[];
 }
 
 /** ツールパネルの一覧（GET /api/projects/:projectId/tasks） */

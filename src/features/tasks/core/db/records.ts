@@ -46,6 +46,12 @@ export function createTaskRecords(db: DatabaseSync, clock: Pick<Clock, "iso">) {
   const writeEvent = (taskId: number, kind: TaskEventDetail["kind"], actor: Actor, detail: Record<string, unknown>, at: string): number =>
     events.insert({ task_id: taskId, kind, actor, detail, created_at: at }).id;
   const deleteEventById = db.prepare("DELETE FROM task_events WHERE task_id = ? AND id = ?");
+  // 索引 (task_id, id) を新しい方から読み、最初の state の行で止める（要約・片付けの知らせ・見張りがタスクごとに読むので、履歴を全部読まない）
+  const lastStateEvent = db.prepare("SELECT * FROM task_events WHERE task_id = ? AND kind = 'state' ORDER BY id DESC LIMIT 1");
+  const stateChangeOf = (r: ReturnType<typeof events.list>[number]): StateChange[] => {
+    const d = toDetail(r);
+    return d.kind === "state" ? [{ from: d.from, to: d.to, reason: d.reason, actor: r.actor, at: r.created_at }] : [];
+  };
 
   const toProposal = (r: Record<string, SQLOutputValue>): StoredProposal => {
     const row = proposals.fromRow(r);
@@ -121,11 +127,12 @@ export function createTaskRecords(db: DatabaseSync, clock: Pick<Clock, "iso">) {
       },
       list: (taskId: number): TaskEvent[] => events.list("task_id = ?", [taskId]).map((r) => ({ id: r.id, actor: r.actor, created_at: r.created_at, detail: toDetail(r) })),
       /** 状態の移り変わり（控えに書く。古い順） */
-      stateChanges: (taskId: number): StateChange[] =>
-        events.list("task_id = ? AND kind = 'state'", [taskId]).flatMap((r) => {
-          const d = toDetail(r);
-          return d.kind === "state" ? [{ from: d.from, to: d.to, reason: d.reason, actor: r.actor, at: r.created_at }] : [];
-        }),
+      stateChanges: (taskId: number): StateChange[] => events.list("task_id = ? AND kind = 'state'", [taskId]).flatMap(stateChangeOf),
+      /** いちばん新しい状態の移り変わり（なければ undefined。片付けの知らせ・レビューの戻る先の求め方が見る最後の行） */
+      lastStateChange(taskId: number): StateChange | undefined {
+        const row = lastStateEvent.get(taskId) as Record<string, SQLOutputValue> | undefined;
+        return row === undefined ? undefined : stateChangeOf(events.fromRow(row))[0];
+      },
     },
     proposals: {
       get: (id: number): StoredProposal | undefined => byId(id)[0],

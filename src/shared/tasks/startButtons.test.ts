@@ -3,10 +3,12 @@ import { test } from "vitest";
 import { isAiTurnState, TASK_STATES, type TaskState } from "@shared/chat/chatTask";
 import { TASK_PROMPT_KINDS } from "./prompts";
 import {
+  askMoveTo,
   canStopAfterSteps,
   fixButtonOf,
   isFixButton,
   isSpecPromptKind,
+  promptKindUsageText,
   recordsImplWorkplace,
   startButtonOf,
   startButtonsOf,
@@ -105,4 +107,25 @@ test("「ステップを書いたら止まる」は、移す先がステップ�
 test("仕様側の頼み方と、頼んだチャットの作業場所を実装の作業場所に記録する頼み方", () => {
   assert.deepEqual(TASK_PROMPT_KINDS.filter(isSpecPromptKind), ["spec_review", "spec_fix"]);
   assert.deepEqual(TASK_PROMPT_KINDS.filter(recordsImplWorkplace), ["execute", "continue", "review_fix"]);
+});
+
+test("頼み方を送るボタンの説明: どの状態のどのボタンで送るかと移す先を、ボタンの表から作る（直すボタンは ☑ を付けた指摘の）", () => {
+  assert.deepEqual(
+    TASK_PROMPT_KINDS.map((kind) => promptKindUsageText(kind)),
+    [
+      "仕様作成のタスクの［仕様レビュー開始］・仕様レビュー修正済みのタスクの［再レビュー］と、仕様レビュー中のタスクの［続ける］で送る文です（押すとタスクは仕様レビュー中に移ります）。",
+      "仕様レビュー確認で ☑ を付けた指摘の［仕様修正開始］と、仕様レビュー修正中のタスクの［続ける］で送る文です（押すとタスクは仕様レビュー修正中に移ります）。",
+      "仕様レビュー修正済み・実装待ちのタスクの［実行する］で送る文です（押すとタスクは実装ステップ作成に移ります）。",
+      "実装中・実装後レビュー修正中のタスクの［続ける］で送る文です。",
+      "実装後レビュー待ち・実装後レビュー修正済みのタスクの［実装後レビューを頼む］と、実装後レビュー中のタスクの［続ける］で送る文です（押すとタスクは実装後レビュー中に移ります）。",
+      "実装後レビュー確認で ☑ を付けた指摘の［実装後レビュー指摘を直す］で送る文です（押すとタスクは実装後レビュー修正ステップ作成に移ります）。",
+    ],
+  );
+});
+
+test("askMoveTo: その状態の、その頼み方のボタンで移す先（AI への文で使う）。移すボタンがなければ投げる", () => {
+  assert.equal(askMoveTo("impl_waiting", "execute"), "impl_step_writing");
+  assert.equal(askMoveTo("impl_review_checking", "review_fix"), "impl_review_fix_step_writing");
+  assert.throws(() => askMoveTo("implementing", "continue"), /移すボタンがありません/);
+  assert.throws(() => askMoveTo("done", "execute"), /移すボタンがありません/);
 });

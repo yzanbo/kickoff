@@ -1,6 +1,6 @@
 # 版と更新（`features/updates`）
 
-この版の番号を出し、新しい版を確かめて入れる（electron-updater）。受け入れの一覧: `docs/features.md` の `SET-029` から。
+この版の番号を出し、新しい版を確かめて入れる（electron-updater）。受け入れの一覧: `docs/features/set.md` の `SET-029` から。
 
 ## 地図
 - 版の情報: `scripts/build-stamp.mjs` が作り、`electron.vite.config.ts` がメインに `__KICKOFF_BUILD__` として埋め込む。読むのは `desktop/buildInfo.ts` だけ（形は `@shared/updates/types`、文は `buildLabel`）。

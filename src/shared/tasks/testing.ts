@@ -1,5 +1,7 @@
 // タスクのテストのデータ（テストからだけ使う）
-import { formatTaskNumber } from "@shared/chat/chatTask";
+import { formatTaskNumber, TASK_STATE_LABELS, TASK_STATES, type TaskState } from "@shared/chat/chatTask";
+import { nextStateOf } from "./flow";
+import { LEGACY_TASK_STATES } from "./legacyStates";
 import { parseTaskFolder, stripTaskMark } from "./names";
 import type { TaskGitHubLink } from "./githubLinks";
 import type { TaskReview, TaskReviewFinding, TaskReviewViewpoint } from "./reviews";
@@ -160,5 +162,37 @@ export function makeTaskBoard(patch: Partial<TaskBoard> = {}): TaskBoard {
 export function makePendingFolder(folder: string, patch: Partial<PendingFolder> = {}): PendingFolder {
   const parsed = parseTaskFolder(folder);
   const { name, mark } = stripTaskMark(parsed?.name ?? folder);
-  return { folder, number: parsed?.number ?? 1, name, mark, backup: null, duplicate: false, chats: [], ...patch };
+  return { folder, number: parsed?.number ?? 1, name, mark, backup: null, backup_problem: null, duplicate: false, chats: [], ...patch };
+}
+
+const isTaskState = (id: string): id is TaskState => (TASK_STATES as readonly string[]).includes(id);
+const isLegacyState = (id: string): boolean => (LEGACY_TASK_STATES as readonly string[]).includes(id);
+/** 状態の名前（長いものから。「実装後レビュー修正中」を「実装中」より先に見る） */
+const LABEL_PATTERN = TASK_STATES.map((s) => TASK_STATE_LABELS[s])
+  .sort((a, b) => b.length - a.length)
+  .join("|");
+const stateOfLabel = (label: string): TaskState | undefined => TASK_STATES.find((s) => TASK_STATE_LABELS[s] === label);
+
+/**
+ * AI への文の中の状態の書き方が、表と合わない所（テストで照らす。合えば空）。手で書いた文が、状態を足す・名前を変える・流れを変えたときに
+ * 古いまま残るのを見つける: 「名前（id）」と「id = 名前」は、id がいまの状態の id で名前が同じか（古い状態の id は合わない）。
+ * 「A → B」は、B が A の次の状態（nextStateOf）か（「A → B → C」と 3 つ以上つながるのは流れの並びなので見ない）
+ */
+export function stateTextMismatches(text: string): string[] {
+  const out: string[] = [];
+  for (const m of text.matchAll(/（([a-z_]+)）/g)) {
+    const id = m[1];
+    const before = text.slice(0, m.index);
+    if (isLegacyState(id) && /[ぁ-んァ-ヶ一-龠]$/.test(before)) out.push(`古い状態の id: …${before.slice(-12)}（${id}）`);
+    else if (isTaskState(id) && !before.endsWith(TASK_STATE_LABELS[id])) out.push(`名前が合わない: …${before.slice(-12)}（${id}）`);
+  }
+  for (const m of text.matchAll(/([a-z_]+) = ([^・。、）\s]+)/g)) {
+    const [, id, name] = m;
+    if (isTaskState(id) && name !== TASK_STATE_LABELS[id]) out.push(`名前が合わない: ${m[0]}`);
+  }
+  for (const m of text.matchAll(new RegExp(`(?:${LABEL_PATTERN})(?: → (?:${LABEL_PATTERN}))+`, "g"))) {
+    const [from, to, ...rest] = m[0].split(" → ").map(stateOfLabel);
+    if (rest.length === 0 && from !== undefined && nextStateOf(from) !== to) out.push(`次の状態と合わない: ${m[0]}`);
+  }
+  return out;
 }

@@ -1,6 +1,6 @@
 # Kickoff の設計
 
-書き方の決まりはルートの `AGENTS.md`、機能の地図と決まりは各 `AGENTS.md`、受け入れの一覧は `docs/features.md`、コマンドは `README.md`。
+書き方の決まりはルートの `AGENTS.md`、機能の地図と決まりは各 `AGENTS.md`、受け入れの一覧は `docs/features.md`（頭ごとのファイルは `docs/features/`）、タスクの流れの決まりは `docs/tasks.md`、コマンドは `README.md`。
 
 ## 0. この文書の役目
 
@@ -178,7 +178,7 @@ scripts/  docs/    道具と文書
 
 ## 5. 語彙
 
-チャットの軸（親・子）とエージェントの軸（メイン・サブ）は別なので、画面の言葉で混ぜない。単独の「メイン」は画面に出さない（メインエージェント・メインウィンドウだけ）。動詞は向きで分ける（頭の 3 行）。
+チャットの軸（親・子）とエージェントの軸（メイン・サブ）は別なので、画面の言葉で混ぜない。単独の「メイン」は画面に出さない（メインエージェント・メインウィンドウだけ）。動詞は向きで分ける（頭の 3 行）。タスクの流れ（状態・ステップ・レビュー・指摘・ロック・頼むボタン）の語彙は `docs/tasks.md` の「語彙」。
 
 | 画面の言葉 | コードの名前 | ひとこと |
 |---|---|---|
@@ -292,29 +292,11 @@ scripts/  docs/    道具と文書
 | ノートの置き場 / AI に見せないノート | `NoteArea`・`NOTE_AREAS`（`ai_hidden`） | 後者はデータのフォルダの中。AI に渡さない |
 | タスク | `TaskSummary`・表 `tasks`・`TASK_ROOT` | ノートの `タスク/` の番号付きのフォルダと DB の情報の組。番号が ID |
 | タスク候補 / そのフォルダ | `CandidateItem`・`CANDIDATE_FOLDER` / `heading` | タスク化する前の思いつき（1 つの .md）。置き場 `タスク/タスク候補/`。番号なし / 中の仕分け（コードは見出し） |
-| タスクの状態 / 大グループ | `TaskState`・`handMoveBlockReason` / `TaskPhase` | 16 個を流れの順に 5 つ（仕様 5・実装 3・レビュー 6・完了・取消）へ分ける。どこへでも移せる（例外はロック・メニューとドラッグで青へ・レビュー中の抜け方） |
-| 誰の番 / 次へ | `taskTurnOf`・`isAiTurnState` / `nextStateOf` | 色: 紫 = 仕様作成・黄 = 人・青 = AI（〜中・〜ステップ作成）・緑 = 完了・灰 = 取消 / AI が作業を終えたときの移り先 |
-| 移し方 / 入ったときに起きること | `TaskMoveVia`（PATCH の `via`）/ `enterState` | 人が移す道: メニュー（menu）・ドラッグ（drag）・知らせ（notice）・元に戻す（undo）・頼むボタン（start）/ 状態ごとに 1 つ（どの移し方でも同じ）。移しても消さない |
-| 作業を頼まれたチャット | `worker_chat_id`・`workerOnMove` | 頼むボタンの先・青へ移した・作業を書き込んだ AI のチャット（そのチャットと子孫では替えない）。青でない状態へ移る・いまの依頼を消すと空 |
-| 依頼の番号 | `request_number`・`last_request_number`・印 `task_request` | 頼むボタンで頼むたびに出す（戻らない）。人の移しと作業を頼まれたチャットの入れ替えで消え、合わない依頼は送る直前に外す |
-| ロック | `TaskLock`・`taskLockOf`・`lockMoveNotice` | 作業を頼まれたチャットか子孫が作業中（回答待ちも）は、人とほかの AI の移し・［続ける］・ほかの AI の作業の書き込みを断る |
-| 片付けの知らせ | `cleanup_notice`・`cleanup_notice_at`・`TaskCleanupNotice` | AI が完了・取消にしたときだけ 1 件の画面に出す（ほかへ移すと消える）。［片付ける］（チャットのアーカイブ・ワークツリーを消す）・［完了にしない］（元に戻すで移す前の状態へ）・× |
-| 止まった作業 / その取り消し | `stoppedWork`・`forgetStoppedWork` / `chatsToCancel`・表 `task_work_chains` | 通信・使用枠の待ち・確かめのカード・起動時の確かめで止まった作業 / 青で作業を頼まれたチャットが替わる・人か外の AI が青から移すと、前のチャットと子孫の分を消す（頼まれる前に始まり印のない一続きの作業は残す） |
 | タスク化 | `create_task` | タスクを作る（候補から・AI に頼んで。仕様作成に） |
-| ステップ / リスト（実装 N・直し N）/ いまのリスト | `TaskStep` / `TaskStepList`・表 `task_step_lists` / `currentStepList`・`used_at` | 実装と直しのステップ（AI の ToDo とは別）/ 作った順に並べる。ステップ作成・実装中・修正中へ入ると作る・使う / 最後に使い始めたリスト |
-| 完了条件 / 確定 | `is_goal` / `confirmed_at` | リストに 1 つの行の印 / 実装中・修正中へ入ったときにする |
-| レビューの回 / 側 / 回の状態 | `TaskReview`・表 `task_reviews` / `ReviewSide` / `ReviewStatus` | 1 回の記録（終えると指摘数を固定）/ 仕様レビュー・実装後レビュー（番号は側ごと）/ 進行中・中断中・中断して閉じた・完了 |
-| 見ていたもの / 観点 / 部分 | `snapshot` / `TaskReviewViewpoint`・表 `task_review_viewpoints` / `ReviewPart` | 中断した回を続けるか閉じるかを比べる .md と Git / レビューごとに見るもの / 実装後レビューのコード・仕様 |
-| 終えて確認にする / 中断して戻す | `reviewExitActionsOf`・`reviewLeaveOf` | レビュー中から抜ける 2 つだけ（AI はほかへ移すと中断して戻してから） |
-| レビュー指摘 | `TaskReviewFinding`・表 `task_review_findings` | 未対応・修正済み・見送りと再指摘の経緯。側（`side`）と、実装側は部分（`part`）を持つ |
-| チップ / 問いと選択肢 / 答え | `needs_human` / `question`・`FindingOption`（「直さない」の理由は `skip_reason`）/ `FindingAnswer` | AI に任せてよい・人の判断が要る / 人の判断が要る指摘に AI が添える / 選択肢・そのほか・直さない（すぐ見送り） |
-| ☑（直す指摘）/ 直す範囲 | `selected_for_fix` / `fixScopeOf` | 未対応だけに付く。直すのは ☑ だけ / 大グループが仕様なら仕様側、ほかは両方の側 |
-| 修正の記録 / 「指摘なし」のバッジ | 表 `task_fix_records` / `noFindingsLabelOf` | 修正を始めるたびに側ごとに作り（元に戻す・ステップ作成から修正中へは続ける）、進みの分母と分子を数える / 確認の状態で直す範囲の未対応が 0 件 |
-| 実装した作業場所 / レビュー先 | `impl_workplace_kind`・`ImplWorkplaceResolution` / `reviewChatCandidatesOf`・`setImplWorkplaceHere` | 実装した本体かワークツリー / 頼むチャット（実装した作業場所だけ。違えば［実装の作業場所をここにする］） |
 | タスクの GitHub 紐づけ | `TaskGitHubLink`・表 `task_github_links` | タスクに関連する複数の PR・Issue（ホスト・リポジトリ・種類・番号で重複防止） |
 | 紐づけの状態 / 最後に確認した状態 | `TaskGitHubLinkState`・`GitHubItemSummary` / `TASK_GITHUB_STALE` | GitHub に聞いた題名・状態・ブランチ（メモリだけ）/ いま聞けないときに出す前の答え |
-| 進み / 進みのバー | `progressKindOf` / `StepProgressBar` | 一覧の行で状態ごとに数えるもの（観点・直す指摘・いまのリスト。仕様作成・仕様レビュー確認と修正済み・実装待ちは出さない）/ レビュー中・修正中・実装中だけ |
 | 控え | `TASK_BACKUP_FILE`・`writeTaskBackup` | 管理の情報をフォルダに書き出した隠しファイル。正は DB |
+| 読めない控え・新しすぎる控え | `BackupProblem`（`unreadable`・`too_new`）・`TASK_BACKUP_VERSION` | 取り込み待ちの行に出す。読めない控えは取り込むときに別の名前で残し、新しすぎる控え（新しい版）は上書きしない |
 | 取り込み待ち | `PendingFolder` | `タスク/` にあって DB にない番号付きのフォルダ |
 | 確かめ | `TaskProposal`・表 `task_proposals` | AI が出し、人が押すと変わる。AI を待たせない（承認とは別） |
 | タスクの記録 | `TaskEvent`・表 `task_events` | 変わったことの履歴（人か AI か・いつ） |
@@ -327,8 +309,6 @@ scripts/  docs/    道具と文書
 | 状態ごとの一覧 / そのまとめ方 | `ActiveChatsList` / `ActiveChatsGrouping` | 作業中・回答待ち・未読・失敗のチャットの一覧（⇧⌘A と見出しの組の下に置く）/ まとめない・プロジェクト別・タスク別 |
 | 組 / 範囲 / 状態のタブ | `StateScopeGroup` / `ActiveScope` / `StateTabs` | 見出しの範囲（このプロジェクト・すべて）ごとの状態の数のまとまり / 数えて並べるプロジェクト / 組の下の一覧で状態を 1 つ選ぶタブ |
 | 頼み方 / 頼む文 | `TaskPrompt`・表 `task_prompts` / `renderTaskPrompt` | 頼むボタン・直すボタンで送る文のもと（6 種。⚙ で直す）/ そこから作り、直して送る文 |
-| 頼むボタン / 直すボタン | `startButtonsOf` / `fixButtonOf` | 状態ごとの名前・頼み方・押すと移す先（送信待ちでも）: 仕様レビュー開始・続ける・再レビュー・実行する・実装後レビューを頼む / 確認の状態の仕様修正開始・実装後レビュー指摘を直す |
-| ステップを書いたら止まる / 自動の再開待ち | `STEP_STOP_TEXT` / `chatStateTextOf` | ステップ作成へ移すボタンのチェック（文末に 1 文を足す）/ 頼む先の行で自動の再開を待つチャットに出す |
 | 頼むチャットの AI / 新しいチャットの AI | `TaskChatAiField`・`useTaskChatAiOptions` | タスクを始めるポップオーバーで頼むチャットの AI・モデル・推論の深さ / 新しいチャットで始めるときの同じ欄 |
 | 一時的に開く / 押して畳んだ印 | `FoldMemo`・`foldShownOpen` | 灰色の行のある畳んだまとまりを、覚え（`ui:fold`）を変えずに開く / 押して畳んだ見出しは開かない。新しいチャットが見えたら作り直す |
 | 「全」の画面 | Route `allView`・`allViews` | 全プロジェクト（`#/`）・全ノート・全 GitHub・全 Docker・全変更・全 DB（`#/<id>`） |

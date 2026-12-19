@@ -1,6 +1,6 @@
 # グループ（`features/groups`）
 
-利用者が作るチャットのグループ（表 `chat_groups`）。受け入れの一覧: `docs/features.md` の `LST-`。
+利用者が作るチャットのグループ（表 `chat_groups`）。受け入れの一覧: `docs/features/lst.md`。
 
 ## 地図
 - `@shared/groups/contract.ts`・`core/routes.ts`・`core/db/groups.ts`・`core/index.ts`（`requireGroupOf`）

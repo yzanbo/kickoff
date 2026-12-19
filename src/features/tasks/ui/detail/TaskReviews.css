@@ -65,6 +65,13 @@
     color: var(--state-needs-input);
   }
 
+  /* 回の見出しの「☑ N 件」のバッジ（直すボタンに入る指摘が、どの回にあるかを見せる） */
+  .task-review-checked {
+    flex: none;
+    font-size: var(--fs-11);
+    --tag-color: var(--accent);
+  }
+
   .task-review-group + .task-review-group,
   .task-review-group + .task-review-part-head,
   .task-review-part + .task-review-part-head {

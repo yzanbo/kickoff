@@ -8,7 +8,7 @@ import { reviewingSideOf, type TaskReview, type TaskReviewFinding, type TaskRevi
 import { currentStepList, stepListSummary, stepListTitle, stepsOfList, type TaskStepList } from "@shared/tasks/steps";
 import { proposalMark } from "@shared/tasks/tools";
 import { CANDIDATE_STATE_LABELS, PROPOSAL_KIND_LABELS, type CandidateItem, type TaskProposal, type TaskStep, type TaskSummary } from "@shared/tasks/types";
-import { githubLinkLines, type GitHubLineOptions } from "./aiGitHubText";
+import { githubLinkLines } from "./aiGitHubText";
 import { reviewLines } from "./aiReviewText";
 import { nextStepHint, USAGE_LINES } from "./aiStateText";
 
@@ -157,15 +157,18 @@ function stepLines(v: AiTaskView): string[] {
   return lines;
 }
 
-/** タスクの中身の行（文脈と read_task で同じ。確かめは呼ぶ側が足す。GitHub の聞けない理由は read_task だけ） */
-export function taskBodyLines(v: AiTaskView, github: GitHubLineOptions = { reasons: false }): string[] {
+/**
+ * タスクの中身の行（文脈と read_task で同じ形。確かめは呼ぶ側が足す）。read_task だけが、GitHub の聞けない理由と済んだ指摘の全文を出す
+ * （文脈は済んだ指摘を 1 行にする。aiReviewText.ts）
+ */
+export function taskBodyLines(v: AiTaskView, use: "context" | "read" = "context"): string[] {
   const t = v.summary;
   const lines = [`- 状態: ${TASK_STATE_LABELS[t.state]}`];
   if (t.cancel_reason) lines.push(`- ${t.state === "cancelled" ? "取消の理由" : "前に取消にしたときの理由"}: ${oneLine(t.cancel_reason)}`);
   lines.push(v.folder === null ? "- フォルダ: 見つかりません（名前を変えた・動かした・ゴミ箱に入れたなど。利用者に確かめてください）" : `- フォルダ（資料の置き場。中の資料は要るときに読む）: \`${v.folder}\``);
   lines.push(...stepLines(v));
-  lines.push(...reviewLines(t, v.reviews ?? [], v.findings ?? [], v.viewpoints ?? []));
-  lines.push(...githubLinkLines(v.githubLinks ?? [], v.githubStates, github));
+  lines.push(...reviewLines(t, v.reviews ?? [], v.findings ?? [], v.viewpoints ?? [], use === "read" ? "full" : "brief"));
+  lines.push(...githubLinkLines(v.githubLinks ?? [], v.githubStates, { reasons: use === "read" }));
   if (v.refs.length > 0) lines.push("- 参考資料:", ...v.refs.map((r) => `  - ID ${r.id} ${r.where}${r.missing ? `（${REF_MISSING}）` : ""}${r.memo ? ` — ${oneLine(r.memo)}` : ""}`));
   return lines;
 }
@@ -212,7 +215,7 @@ export function taskDetailText(input: { project: string; view: AiTaskView; chats
   });
   return [
     `タスク「${taskTitle(view.summary)}」（プロジェクト「${input.project}」）`,
-    ...taskBodyLines(view, { reasons: true }),
+    ...taskBodyLines(view, "read"),
     ...pendingLines(view.pending, ownProject),
     ...resultLines(input.results, ownProject),
     ...(chats.length > 0 ? ["- このタスクのチャット:", ...chats] : ["- このタスクのチャット: まだありません"]),

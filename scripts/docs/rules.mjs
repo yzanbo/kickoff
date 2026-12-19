@@ -60,25 +60,33 @@ function testNamesOf(files) {
   return names;
 }
 
+/** 頭ごとのファイル（docs/features/tsk.md）の名前から、その中の ID の頭（TSK）を引く。合わない名前は null（頭を見ない） */
+const FEATURE_FILE = /(?:^|\/)([a-z]+)\.md$/;
+
 /**
- * docs/features.md の表の誤り（ID の形と重なり・確かめ方の形・T: と E: の名前の実在）。
- * 列は見出しの名前で引く（ID の列がない表は見ない・知らない列は読み飛ばす）
+ * 受け入れの一覧（頭ごとのファイル）の表の誤り（ID の形と、ファイルをまたいだ重なり・ファイルの頭と ID の頭・確かめ方の形・
+ * T: と E: の名前の実在）。docs は [ファイル, 中身] の並び。列は見出しの名前で引く（ID の列がない表は見ない・知らない列は読み飛ばす）。
+ * 返すのは { file, line, message } の並び
  */
-export function checkFeatures(text, files) {
+export function checkFeatures(docs, files) {
   const ctx = { all: files, testNames: testNamesOf(files) };
   const seen = new Map();
   const errors = [];
-  for (const table of tablesIn(text.split("\n"))) {
-    const idAt = table.header.indexOf("ID");
-    if (idAt < 0) continue;
-    const verifyAt = table.header.indexOf("確かめ方");
-    for (const row of table.rows) {
-      const id = (row.cells[idAt] ?? "").replace(/`/g, "");
-      const at = `docs/features.md:${row.line}`;
-      if (!FEATURE_ID.test(id) && !NF_ID.test(id)) errors.push(`${at}: ID「${id}」の形が違う（PRJ-001・NF-01 の形）`);
-      else if (seen.has(id)) errors.push(`${at}: ID ${id} が ${seen.get(id)} 行目と重なる`);
-      else seen.set(id, row.line);
-      if (verifyAt >= 0) for (const e of verifyErrors(row.cells[verifyAt] ?? "", ctx)) errors.push(`${at}: ${id}: ${e}`);
+  for (const [file, text] of docs) {
+    const prefix = FEATURE_FILE.exec(file)?.[1]?.toUpperCase() ?? null;
+    for (const table of tablesIn(text.split("\n"))) {
+      const idAt = table.header.indexOf("ID");
+      if (idAt < 0) continue;
+      const verifyAt = table.header.indexOf("確かめ方");
+      for (const row of table.rows) {
+        const id = (row.cells[idAt] ?? "").replace(/`/g, "");
+        const error = (message) => errors.push({ file, line: row.line, message });
+        if (!FEATURE_ID.test(id) && !NF_ID.test(id)) error(`ID「${id}」の形が違う（PRJ-001・NF-01 の形）`);
+        else if (seen.has(id)) error(`ID ${id} が ${seen.get(id)} と重なる`);
+        else seen.set(id, `${file}:${row.line}`);
+        if (prefix !== null && !id.startsWith(`${prefix}-`)) error(`ID ${id} の頭がファイルの頭（${prefix}-）と違う`);
+        if (verifyAt >= 0) for (const e of verifyErrors(row.cells[verifyAt] ?? "", ctx)) error(`${id}: ${e}`);
+      }
     }
   }
   return errors;

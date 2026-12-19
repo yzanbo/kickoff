@@ -1,6 +1,6 @@
 # ファイル（`features/files`）
 
-プロジェクトの「ファイル」「検索」と、別ウィンドウの「ファイル」・返答のファイルのチップ。変更・履歴は `src/features/git/AGENTS.md`。受け入れ: `docs/features.md` の `CODE-`。
+プロジェクトの「ファイル」「検索」と、別ウィンドウの「ファイル」・返答のファイルのチップ。変更・履歴は `src/features/git/AGENTS.md`。受け入れ: `docs/features/code.md`。
 
 ## 地図
 - `core/files.ts`（読み書き・保存前の登録先 `addBeforeWrite`。土台の `workplaceFiles`、ほかの機能へは `FilesApi`）・`core/search.ts`・`core/routes/files.ts`（`@shared/files/contract.ts`・`workdirInput`）・`core/tools.ts`（`open_file`）

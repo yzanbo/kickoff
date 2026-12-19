@@ -4,16 +4,16 @@ import { FolderInput } from "lucide-react";
 import { formatTaskNumber } from "@shared/chat/chatTask";
 import { stepProgress } from "@shared/tasks/flow";
 import { importStateOf } from "@shared/tasks/importing";
-import type { PendingFolder } from "@shared/tasks/types";
+import { BACKUP_PROBLEM_LABELS, type PendingFolder } from "@shared/tasks/types";
 import { FOLD_ROW, FoldSection } from "@/foundation/ui/kit/FoldHead";
 import { TaskStateBadge } from "@/features/chat/ui";
-import { importableOf, importLabelOf } from "./pendingModel";
+import { BACKUP_PROBLEM_TIPS, importableOf, importLabelOf } from "./pendingModel";
 import { foldKey } from "./foldModel";
 import { progressTipOf } from "./taskRowModel";
 import type { TaskListState } from "./useTaskList";
 
 /**
- * 行（番号・名前・控えの進み（一覧の行と同じ決まり。控えにはリストの番号を載せないので、乗せた文は「ステップ」）・取り込んだあとの状態・ボタン。
+ * 行（番号・名前・控えの進み（一覧の行と同じ決まり。控えにはリストの番号を載せないので、乗せた文は「ステップ」）・控えを読めないわけ・取り込んだあとの状態・ボタン。
  * 同じ番号のタスクがあれば、ボタンの代わりにそう出す）。行そのものは押せない
  */
 function PendingRow({ s, folder }: { s: TaskListState; folder: PendingFolder }) {
@@ -25,6 +25,11 @@ function PendingRow({ s, folder }: { s: TaskListState; folder: PendingFolder }) 
       <span className="task-row-main">
         <span className="task-row-name">{folder.name}</span>
         {folder.duplicate && <span className="task-row-reason muted">同じ番号のフォルダがあります</span>}
+        {folder.backup_problem && (
+          <span className="task-row-reason muted" data-tip={BACKUP_PROBLEM_TIPS[folder.backup_problem]}>
+            {BACKUP_PROBLEM_LABELS[folder.backup_problem]}
+          </span>
+        )}
       </span>
       {progress && (
         <span className="task-row-progress muted" data-tip={tip ? `控えの${tip}` : undefined}>

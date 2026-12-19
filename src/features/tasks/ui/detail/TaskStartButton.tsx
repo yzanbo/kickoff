@@ -1,26 +1,28 @@
 import "./TaskStartButton.css";
 import { useState } from "react";
 import type { TaskState } from "@shared/chat/chatTask";
-import { startButtonsOf, type StartButton } from "@shared/tasks/startButtons";
+import type { StartButton } from "@shared/tasks/startButtons";
 import type { TaskDetail } from "@shared/tasks/types";
 import { Popover, usePopover } from "@/foundation/ui/kit/Popover";
+import { LockChatButton } from "./LockChatButton";
 import { TaskStartForm } from "./TaskStartForm";
-import { startLockOf } from "./taskStartModel";
+import { startLockOf, startRowOf } from "./taskStartModel";
 import { useTaskStart } from "./useTaskStart";
 
 /**
  * 1 件の画面の頼むボタン（見出しの下の行の右端。状態ごとの並びは @shared/tasks/startButtons。仕様レビュー修正済みは［再レビュー］［実行する］の 2 つ。
- * ボタンのない状態には何も出さない）。始めている間は、始めたときの状態で並べる（ボタンの移す先へ移した知らせでボタンが入れ替わり、
- * 始めているポップオーバーが閉じる前に消えないように）
+ * ロック中は前にロックしているチャットを開くボタン。どちらもない状態には何も出さない。startRowOf）。始めている間は、始めたときの状態で並べる
+ * （ボタンの移す先へ移した知らせでボタンが入れ替わり、始めているポップオーバーが閉じる前に消えないように）
  */
 export function TaskStartButtons({ projectId, detail }: { projectId: number; detail: TaskDetail }) {
   const [frozen, setFrozen] = useState<TaskState | null>(null);
   const state = frozen ?? detail.task.state;
-  const buttons = startButtonsOf(state);
-  if (buttons.length === 0) return null;
+  const row = startRowOf(state, detail.task.lock);
+  if (row === null) return null;
   return (
     <div className="task-start">
-      {buttons.map((b) => (
+      {row.lockChat && <LockChatButton projectId={projectId} open={row.lockChat} />}
+      {row.buttons.map((b) => (
         <TaskStartButton key={b.kind} projectId={projectId} detail={detail} button={b} state={state} freeze={setFrozen} />
       ))}
     </div>

@@ -3,7 +3,7 @@ import { hasStateHeads, TASK_PHASE_LABELS, TASK_STATE_LABELS, TASK_STATES, taskP
 import type { Chat } from "@shared/chat/types";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import { handMoveBlockReason, reviewExitActionsOf } from "@shared/tasks/flow";
-import { lockMoveNotice } from "@shared/tasks/lock";
+import { lockChatLabel, lockMoveNotice, type TaskLock } from "@shared/tasks/lock";
 import { reviewingSideOf } from "@shared/tasks/reviews";
 import { PROPOSAL_KIND_LABELS, type TaskMoveVia, type TaskSummary } from "@shared/tasks/types";
 
@@ -74,16 +74,28 @@ function phaseGroupsOf(actions: readonly StateAction[]): StateMenuGroup[] {
  */
 export const moveLockOf = (task: Pick<TaskSummary, "lock">): string | null => (task.lock === null ? null : lockMoveNotice(task.lock));
 
-/** 状態のメニューの中身（locked = 押せない知らせの文だけを出す・actions = 移す操作を組ごとに並べる） */
-export type StateMenu = { kind: "locked"; notice: string } | { kind: "actions"; groups: StateMenuGroup[] };
+/** ロックしているチャットを開くボタン（chatId = 開くチャット・label = ボタンの文） */
+export interface LockChatOpen {
+  chatId: number;
+  label: string;
+}
+
+/**
+ * ロックの知らせに添える「チャット「名前」を開く」（状態のメニュー・頼むボタンの行・片付けの知らせ）。知らせの名前は省いた文なので、子孫のチャット・
+ * つないでいないチャット・同じ名前の多いチャットは名前だけでは探せない。ID で開いて、止める・答える・送信待ちから消す所へすぐ行けるようにする
+ */
+export const lockChatOpenOf = (lock: TaskLock): LockChatOpen => ({ chatId: lock.chat_id, label: `${lockChatLabel(lock)}を開く` });
+
+/** 状態のメニューの中身（locked = 押せない知らせの文と、ロックしているチャットを開く項目だけを出す・actions = 移す操作を組ごとに並べる） */
+export type StateMenu = { kind: "locked"; notice: string; open: LockChatOpen } | { kind: "actions"; groups: StateMenuGroup[] };
 
 /**
  * 状態のメニュー（1 件の画面の状態のチップ・一覧の行の右クリックの「状態を移す」）の中身。16 個を大グループの小見出しで区切る（レビュー中の 2 つは見出しなしの 1 組）。
- * ロック中は項目を出さずに知らせの文だけにする（コアがどの移し方も断るので、レビュー中の「終えて確認にする」「中断して戻す」も出さない）
+ * ロック中は移す項目を出さずに知らせの文と、ロックしているチャットを開く項目だけにする（コアがどの移し方も断るので、レビュー中の「終えて確認にする」
+ * 「中断して戻す」も出さない）
  */
 export function stateMenuOf(task: StateActionTask): StateMenu {
-  const notice = moveLockOf(task);
-  if (notice !== null) return { kind: "locked", notice };
+  if (task.lock !== null) return { kind: "locked", notice: lockMoveNotice(task.lock), open: lockChatOpenOf(task.lock) };
   const actions = stateActionsOf(task);
   return { kind: "actions", groups: reviewingSideOf(task.state) !== null ? [{ label: null, actions }] : phaseGroupsOf(actions) };
 }

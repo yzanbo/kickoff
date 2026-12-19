@@ -1,6 +1,6 @@
 # 通知（`features/notifications`）
 
-完了・失敗・回答待ち・AI からの知らせ・CI の失敗を、見ていない人に Mac の通知とスマホのプッシュで知らせる。作業中・回答待ち・未読の数を Dock の隅に出す。受け入れ: `docs/features.md` の `MOB-`。
+完了・失敗・回答待ち・AI からの知らせ・CI の失敗を、見ていない人に Mac の通知とスマホのプッシュで知らせる。作業中・回答待ち・未読の数を Dock の隅に出す。受け入れ: `docs/features/mob.md`。
 
 ## 地図
 - `core/center.ts`: 知らせるかの判断（1 か所）。届け先 `NoticeSink`（`desktop` = Mac、`push` = devices の `pushSink.ts` が `addSink`）

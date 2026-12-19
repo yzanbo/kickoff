@@ -9,6 +9,7 @@ import { workplaceMoveBlock } from "@/features/workplaceMove/ui";
 import { useIsCommonProject } from "@/features/projects/ui";
 import { useProviders } from "@/features/ai/ui";
 import { useTaskPrompts } from "@/features/tasks/ui/stores";
+import { useStalePrompt } from "@/features/tasks/ui/settings/useTaskPrompt";
 import { reviewChatCandidatesOf, reviewNewChatWorkplaceOf, reviewPlaceOf, reviewPlanOf, reviewTargetOf, type ReviewChatCandidate } from "./reviewTargetModel";
 import { setImplWorkplace, setImplWorkplaceHere, startInChat, startInNewChat } from "./startTask";
 import { useTaskChatAiOptions } from "./useTaskChatAiOptions";
@@ -86,6 +87,7 @@ export function useTaskStart(projectId: number, detail: TaskDetail, button: Star
 
   const template = prompts.data?.find((p) => p.kind === kind)?.text;
   const text = edited !== null && edited.kind === kind ? edited.text : template === undefined ? "" : renderTaskPrompt(template, task);
+  const stale = useStalePrompt(projectId, kind, text, () => setEdited(null));
 
   // レビューは、確かめられないときに新しいチャットで選んだ作業場所を、頼む前に実装の作業場所として記録する（record）
   const review = reviewWorkplace === null ? null : reviewPlanOf(target, text, reviewWorkplace, reviewPlace);
@@ -152,6 +154,8 @@ export function useTaskStart(projectId: number, detail: TaskDetail, button: Star
     place,
     branch,
     text,
+    /** 送る文にある、いまの Kickoff にない言葉と［既定に戻す］ */
+    stale,
     /** 「ステップを書いたら止まる」のチェックを出すか（移す先がステップ作成のボタンだけ）と、いまの選び */
     canStop,
     stop,

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { proposalIdOf } from "@shared/tasks/tools";
-import { makeCandidateItem, makeTaskProposal, makeTaskReview, makeTaskReviewViewpoint, makeTaskStep, makeTaskStepList, makeTaskSummary } from "@shared/tasks/testing";
+import { makeCandidateItem, makeTaskProposal, makeTaskReview, makeTaskReviewFinding, makeTaskReviewViewpoint, makeTaskStep, makeTaskStepList, makeTaskSummary } from "@shared/tasks/testing";
 import type { TaskStep, TaskSummary } from "@shared/tasks/types";
 import { answeredProposals, candidateListLine, proposalResultsContext, proposalText, taskBodyLines, taskDetailText, taskListLine, taskListText, taskContext, type AiTaskView } from "./aiText";
 
@@ -99,7 +99,7 @@ test("指示に添える文脈: タスクのチャットは中身・押されて
   // 頼まれたらステップ作成を通って実装する、実装後レビュー中はレビューのファイルと実装後レビュー確認へ、修正済みは再レビューへ、完了・取消は当たる状態へ戻すよう添える
   // （状態の名前に edit_task の state に渡す id を添える）
   const contextOf = (summary: Partial<TaskSummary>) => taskContext({ task: { view: running({ summary: { ...running().summary, ...summary } }), link: "direct" }, otherPending: [] }) ?? "";
-  assert.match(contextOf({ steps_checked: 2 }), /全部チェック済みです。.*edit_task の state で実装後レビュー待ち（impl_review_waiting）/);
+  assert.match(contextOf({ steps_checked: 2 }), /- ステップが全部済みました。作業を終えたら、edit_task の state で実装後レビュー待ち（impl_review_waiting）にしてください（聞かずに移す）/);
   assert.match(contextOf({}), /作業を終えたら.*実装後レビュー待ち（impl_review_waiting）/);
   assert.match(contextOf({ state: "spec_writing" }), /仕様作成のタスクです（利用者と仕様を考えます）。仕様レビューを頼まれたら edit_task の state で仕様レビュー中（spec_reviewing）にしてから始め、実装待ちなどほかの状態へも、チャットで頼まれたら聞かずに移して/);
   assert.match(contextOf({ state: "spec_writing", review_completed_count: 1 }), /の指摘をもとに、利用者と仕様を考えてください。仕様レビューを頼まれたら.*仕様レビュー中（spec_reviewing）/);
@@ -126,7 +126,13 @@ test("指示に添える文脈: タスクのチャットは中身・押されて
   assert.match(contextOf({ state: "impl_review_fixing", fix_selected_total: 2, fix_selected_done: 1 }), /実装後レビュー修正中です.*update_finding.*実装後レビュー修正済み（impl_review_fixed）/);
   // 「そのほか」の答えが直さない意味なら、note を付けずに見送る（その答えの文が理由になり、画面では「見送り理由（そのほかの答え）」と出る）
   assert.match(contextOf({ state: "impl_review_fixing", fix_selected_total: 2, fix_selected_done: 1 }), /「そのほか」の答えが直さない意味なら、note を付けずに update_finding の wont_fix/);
-  assert.match(contextOf({ state: "impl_review_fixing", fix_selected_total: 2, fix_selected_done: 2 }), /対応が全部済みました。.*実装後レビュー修正済み（impl_review_fixed）/);
+  // 実装後レビュー修正中が全部済んだのは、「直し N」のステップと ☑ の付いた指摘の両方が済んだときだけ（1 件の画面の知らせと同じ決まり）
+  assert.match(
+    contextOf({ state: "impl_review_fixing", steps_checked: 2, fix_selected_total: 2, fix_selected_done: 2 }),
+    /- ☑ の付いた指摘とステップが全部済みました。作業を終えたら、edit_task の state で実装後レビュー修正済み（impl_review_fixed）/,
+  );
+  assert.match(contextOf({ state: "impl_review_fixing", fix_selected_total: 2, fix_selected_done: 2 }), /実装後レビュー修正中です。.*直し N のステップに全部チェックを入れ、☑ の付いた指摘の対応も全部済んだら/);
+  assert.match(contextOf({ state: "impl_review_fixing", steps_checked: 2, fix_selected_total: 2, fix_selected_done: 1 }), /実装後レビュー修正中です。/);
   assert.match(contextOf({ state: "impl_review_fixed" }), /実装後レビュー修正済みです.*再レビューを頼まれたら.*実装後レビュー中（impl_reviewing）/);
   assert.match(contextOf({ state: "spec_reviewing" }), /仕様レビュー中です。始めにレビューの観点を書き（edit_task の write_viewpoints。書くと.*`仕様レビュー\.md`.*仕様レビュー確認（spec_review_checking）.*入る前の仕様作成（spec_writing）/);
   // ステップ作成は、書けたら聞かずに次へ進める（止まるのは頼まれたときだけで、そのときは確かめを頼み、「進めて」で移す）
@@ -194,6 +200,58 @@ test("レビューの行: 側ごとの完了の回数と終えていない回。
     "  - [ ] 観点 ID 6（仕様）: 受け入れ",
   ]);
   assert.equal(reviewing([current])[1], "- いまのレビュー「実装後レビュー 2 回目」の観点: まだありません（edit_task の write_viewpoints で見る観点を書く）");
+});
+
+test("指摘の行: 指示に添える文脈は済んだ指摘（修正済み・見送り）を 1 行にし、未対応と ☑ の未対応は全文。read_task は全部を全文で出す", () => {
+  const findings = [
+    makeTaskReviewFinding(1, "保存が遅い", { status: "fixed", selected_for_fix: true, evidence: "計測で 3 秒", body: "索引がない", resolution: "索引を足した" }),
+    makeTaskReviewFinding(2, "名前が長い", { status: "wont_fix", side: "spec", part: "spec", body: "画面からはみ出す", resolution: "このままでよい" }),
+    makeTaskReviewFinding(3, "消えない", { selected_for_fix: true, evidence: "手で試した", body: "ゴミ箱に入らない" }),
+    makeTaskReviewFinding(4, "色が薄い", { body: "見えにくい" }),
+  ];
+  const view = (state: TaskSummary["state"], list = findings): AiTaskView =>
+    running({
+      summary: makeTaskSummary(63, { state, open_findings_count: 2, total_findings_count: 4, fix_selected_total: 2, fix_selected_done: 1 }),
+      stepLists: [],
+      steps: [],
+      refs: [],
+      findings: list,
+    });
+  const open3 = "  - ID 3: 消えない［未対応・☑・AI に任せてよい・実装後レビュー（コード）・実装後レビュー 1 回目で報告］ / 根拠: 手で試した / 内容: ゴミ箱に入らない";
+  const open4 = "  - ID 4: 色が薄い［未対応・AI に任せてよい・実装後レビュー（コード）・実装後レビュー 1 回目で報告］ / 内容: 見えにくい";
+  const note = "- 修正済み・見送りの指摘は題だけです（根拠・内容・答え・修正内容は read_task で読む）";
+  assert.deepEqual(taskBodyLines(view("impl_review_checking")).slice(3), [
+    "- レビュー指摘（未対応 2 / 全 4 件）:",
+    "  - ID 1: 保存が遅い［修正済み］",
+    "  - ID 2: 名前が長い［見送り］",
+    open3,
+    open4,
+    note,
+  ]);
+  // 修正中も、今回直す ☑ のうち済んだものは 1 行（済んだかは見出しの数と［修正済み］で分かる）
+  assert.deepEqual(taskBodyLines(view("impl_review_fixing")).slice(3), [
+    "- 今回直すレビュー指摘（☑。1/2 対応済み。☑ の指摘だけを、答えがあればその答えに従って直す）:",
+    "  - ID 1: 保存が遅い［修正済み］",
+    open3,
+    "- そのほかのレビュー指摘（今回は直さない）:",
+    "  - ID 2: 名前が長い［見送り］",
+    open4,
+    note,
+  ]);
+  // 済んだ指摘がなければ、1 行にした旨の行も出さない
+  assert.deepEqual(taskBodyLines(view("impl_review_checking", findings.slice(2))).slice(4), [open3, open4]);
+  // read_task は済んだ指摘も根拠・内容・修正内容（見送りは見送り理由）まで出し、1 行にした旨の行は出さない
+  const read = taskBodyLines(view("impl_review_checking"), "read").slice(3);
+  assert.deepEqual(read, [
+    "- レビュー指摘（未対応 2 / 全 4 件）:",
+    "  - ID 1: 保存が遅い［修正済み・☑・実装後レビュー（コード）・実装後レビュー 1 回目で報告］ / 根拠: 計測で 3 秒 / 内容: 索引がない / 修正内容: 索引を足した",
+    "  - ID 2: 名前が長い［見送り・仕様レビュー（仕様）・実装後レビュー 1 回目で報告］ / 内容: 画面からはみ出す / 見送り理由: このままでよい",
+    open3,
+    open4,
+  ]);
+  const detail = taskDetailText({ project: "p", view: view("impl_review_checking"), chats: [], results: { list: [], recent: true }, self: "" });
+  assert.ok(detail.includes(read[1]) && !detail.includes(note));
+  assert.ok((taskContext({ task: { view: view("impl_review_checking"), link: "direct" }, otherPending: [] }) ?? "").includes("  - ID 1: 保存が遅い［修正済み］\n"));
 });
 
 test("ツールの結果: 一覧は除いた数・探した文・タスク候補・取り込み待ち、1 件はタスクのチャットとこのチャットのつながり", () => {
