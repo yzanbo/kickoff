@@ -13,7 +13,7 @@ Electron に依存しないサーバー（HTTP・SQLite・外部コマンド・A
 
 ## 決まり
 - 時間に頼る処理は `Clock` を受ける（`setTimeout`・`Date.now()` を直に書かない）。知らせはすべて `Bus` を通す（SSE へ直に書かない）。
-- 表はすべて STRICT。真偽値は `CHECK (x IN (0, 1))`、JSON は `json_valid` と `json_type`。値の一覧は CHECK にしない。版は `@/app/core/migrations.ts` の末尾に足し、版ごとに 1 つのトランザクション。
+- 版は `@/app/core/migrations.ts` の末尾に足し、版ごとに 1 つのトランザクション。前の版の DB は先に `migrationBackupOf` へ写す（1 世代。失敗の文に戻し方）。
 - 読み書きは表ごとの店（機能の `core/db/<表>.ts`）を通し、ルートで SQL を書かない。変える操作は `onChange` で知らせる（秘密の値は知らせない）。
 - ルートは機能の取り決めを `implement.ts` で受けて `CoreFeature.routes` で出す。本文とクエリは zod で確かめる。失敗は `Invalid` / `Forbidden` / `NotFound` / `Conflict` を投げ包み直さない（外は `.catch(asInvalid)`）。
 - 応答は、変えたら変えたあとの資源・作ったら 201・待たずに始めたら 202・返すものがなければ 204。API・SSE の形は足すだけ（壊すなら `API_VERSION` を上げる）。

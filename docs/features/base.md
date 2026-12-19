@@ -13,7 +13,7 @@
 | BASE-006 | 起動の記録を残す | 土台:desktop | M |
 | BASE-007 | 詰まりを見張り起動の時刻とメモリを記録する | 土台:desktop | M |
 | BASE-008 | 製品版と開発版を分けて同時に動かす | 土台:core | M |
-| BASE-009 | DB を版ごとに引き継ぐ | 土台:core | M |
+| BASE-009 | DB を版ごとに引き継ぐ（そろえる前に 1 世代写し、そろえられなければ写しの場所と戻し方を出す） | 土台:core | T:foundation/core/db/db |
 | BASE-010 | ⇧⌘S で書きかけをすべて保存する | app | M |
 | BASE-011 | DB を作り直したら ID 付きの表示の設定を捨てる | 土台:ui | T:prepareStorage |
 | BASE-012 | 削除したチャットの会話記録をゴミ箱へ | chat | T:sessionCleanup |

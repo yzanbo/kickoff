@@ -1,4 +1,7 @@
+import fs from "node:fs";
+import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { errorMessage } from "@shared/foundation/errors";
 import { timed } from "@/foundation/core/system/stallWatch";
 
 /** 保存先の中のデータベースのファイル名 */
@@ -60,13 +63,40 @@ function migrate(db: DatabaseSync, migrations: readonly Migration[], from: numbe
   }
 }
 
+/** 版をそろえる前の写しのファイル（DB のファイルの名前に足す。1 世代で、そろえるたびに書き直す） */
+export const migrationBackupOf = (file: string): string => `${file}.before-update`;
+
+/**
+ * 版をそろえる前に、いまの DB を写す（途中の版で止まると、新しい Kickoff はその版を流せず、前の Kickoff は新しすぎて開けないので、
+ * 前の Kickoff で開ける DB を残す）。書きかけの写しで前の写しを消さないよう、別の名前に書いてから置き換える
+ */
+function backupBeforeMigrate(db: DatabaseSync, file: string): string {
+  const backup = migrationBackupOf(file);
+  const writing = `${backup}.tmp`;
+  fs.rmSync(writing, { force: true });
+  db.exec(`VACUUM INTO '${writing.replaceAll("'", "''")}'`);
+  fs.renameSync(writing, backup);
+  return backup;
+}
+
+/** 版をそろえられなかったときの文（そろえる前の写しの場所と、前の Kickoff に戻す手順。WAL の残りは写しに当たると壊すので消してもらう） */
+function migrationFailure(e: unknown, file: string, backup: string, from: number, to: number): Error {
+  const name = path.basename(file);
+  return new Error(
+    `データベースの版を v${from} から v${to} へそろえられませんでした（${errorMessage(e)}）。そろえる前の写しが ${backup} にあります。` +
+      `前の Kickoff に戻すときは、Kickoff を終了してから、この写しの名前を ${name} に変えて置き換え、同じフォルダの ${name}-wal と ${name}-shm があれば消してください`,
+    { cause: e },
+  );
+}
+
 /** DB を作ったときに決めた ID（meta の表。画面が覚えている ID 入りの表示の状態を、DB を作り直したら捨てる目印） */
 export function readDatabaseId(db: Pick<DatabaseSync, "prepare">): string {
   return (db.prepare("SELECT value FROM meta WHERE key = 'database_id'").get() as { value: string }).value;
 }
 
 /**
- * Kickoff のデータベースを開く: 何のデータベースかを触る前に調べる（違えば例外）→ WAL・外部キー → 版をそろえる → 詰まりの見張りの名前付け
+ * Kickoff のデータベースを開く: 何のデータベースかを触る前に調べる（違えば例外）→ WAL・外部キー → 版をそろえる（前の版の DB なら先に写す）→
+ * 詰まりの見張りの名前付け
  */
 export const openDb = timed("boot:openDatabase", (file: string, migrations: readonly Migration[]): DatabaseSync => {
   const db = new DatabaseSync(file);
@@ -74,7 +104,15 @@ export const openDb = timed("boot:openDatabase", (file: string, migrations: read
     // WAL にするとファイルが変わるので、その前に調べる
     const state = inspectSchema(db, migrations.at(-1)?.version ?? 0);
     db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
-    timed("boot:migrate", migrate)(db, migrations, state.kind === "current" ? state.version : 0);
+    const from = state.kind === "current" ? state.version : 0;
+    const latest = migrations.at(-1)?.version ?? 0;
+    // 作ったばかりの DB と、もう最新の DB は写さない（守るデータがない・何も変えない）
+    const backup = state.kind === "current" && from < latest ? timed("boot:backupBeforeMigrate", backupBeforeMigrate)(db, file) : null;
+    try {
+      timed("boot:migrate", migrate)(db, migrations, from);
+    } catch (e) {
+      throw backup === null ? e : migrationFailure(e, file, backup, from, latest);
+    }
     return timeStatements(db);
   } catch (e) {
     db.close();
