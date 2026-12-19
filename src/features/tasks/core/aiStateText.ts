@@ -3,6 +3,7 @@
 import { TASK_STATE_LABELS, type TaskState } from "@shared/chat/chatTask";
 import { nextStateOf } from "@shared/tasks/flow";
 import { reviewFileName } from "@shared/tasks/names";
+import { IMPL_REVIEW_FOCUS } from "@shared/tasks/prompts";
 import { REVIEW_SIDE_LABELS, reviewCheckingStateOf, reviewFallbackBackOf, type ReviewSide } from "@shared/tasks/reviews";
 import { fixButtonOf } from "@shared/tasks/startButtons";
 import { isStepWritingState } from "@shared/tasks/steps";
@@ -24,10 +25,11 @@ const stateRef = (state: TaskState): string => `${TASK_STATE_LABELS[state]}（${
  */
 function reviewingHint(side: ReviewSide, back: TaskState): string {
   const part = side === "impl" ? "。part でコード（code）と仕様（spec）に分ける" : "";
+  const focus = side === "impl" ? IMPL_REVIEW_FOCUS : "";
   const checking = reviewCheckingStateOf(side);
   const stop = back === checking ? "" : `やめるよう頼まれたら、入る前の${stateRef(back)}にします（レビューを中断して戻し、回は続きのために残る）。`;
   return [
-    `- ${REVIEW_SIDE_LABELS[side]}中です。始めにレビューの観点を書き（edit_task の write_viewpoints${part}。書くとレビューの回が始まる）、1 つ見たら check_step の viewpoint_id でチェックを入れます。`,
+    `- ${REVIEW_SIDE_LABELS[side]}中です。始めにレビューの観点を書き（edit_task の write_viewpoints${part}。書くとレビューの回が始まる）、1 つ見たら check_step の viewpoint_id でチェックを入れます。${focus}`,
     "見つけた問題は edit_task の add_finding で登録します。指摘ごとにチップを選び、AI が決めて直してよいものは「AI に任せてよい」（☑ が付く）、人に聞きたいものは「人の判断が要る」（needs_human: true と、問い question・選択肢 options（おすすめに recommended）・「直さない」の理由 skip_reason）にします。",
     "修正済みの指摘に同じ問題が残っていれば edit_task の update_finding（finding_status: open）で再指摘し、チップを付け直します。見送りの指摘を未対応に戻すときは、いつも「人の判断が要る」にして、前に直さないと決めたことに触れた問いと選択肢を添えます。",
     `最初から見直すときは edit_task の new_review で新しい回にします。必要に応じて${reviewFiles(side)}にもまとめ、要点をチャットにも答えてください。`,
@@ -54,7 +56,7 @@ export function stepWritingNext(state: TaskState): string {
 
 /** 直す指摘の決まり（修正の状態で添える。答えのない「人の判断が要る」指摘は、聞かずに直さない） */
 const FIX_RULE =
-  "☑ の付いた指摘だけを、答えがあればその答えに従って直し、1 件直すたびに edit_task の update_finding（finding_status: fixed、note に修正内容）で修正済みにしてください。☑ の付いた「人の判断が要る」指摘に答えがなければ、直し始める前にチャットで聞き、edit_task の answer_finding で答えを書いてください。「そのほか」の答えが直さない意味なら、update_finding の wont_fix で見送りにします。";
+  "☑ の付いた指摘だけを、答えがあればその答えに従って直し、1 件直すたびに edit_task の update_finding（finding_status: fixed、note に修正内容）で修正済みにしてください。☑ の付いた「人の判断が要る」指摘に答えがなければ、直し始める前にチャットで聞き、edit_task の answer_finding で答えを書いてください。「そのほか」の答えが直さない意味なら、note を付けずに update_finding の wont_fix で見送りにします（その答えの文が理由になる）。";
 
 /**
  * 確認の状態の 1 行（直す範囲に未対応がなければ「指摘なし」のバッジが出ている。AI は先へ進めず、利用者が進めるのを待つ）。

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { TaskState } from "@shared/chat/chatTask";
-import { DEFAULT_TASK_PROMPTS, isTaskPromptKind, renderTaskPrompt, TASK_PROMPT_KIND_LABELS, TASK_PROMPT_KINDS, TASK_PROMPT_PLACEHOLDERS, taskPromptsOf, type TaskPromptKind } from "./prompts";
+import { DEFAULT_TASK_PROMPTS, IMPL_REVIEW_FOCUS, isTaskPromptKind, renderTaskPrompt, TASK_PROMPT_KIND_LABELS, TASK_PROMPT_KINDS, TASK_PROMPT_PLACEHOLDERS, taskPromptsOf, type TaskPromptKind } from "./prompts";
 
 test("頼み方の種類は 6 つ（調べるはない）。名前は ⚙ の欄とボタンの名前", () => {
   assert.deepEqual(
@@ -51,6 +51,11 @@ test("既定の文は、終えたときに移す状態を id で書く（AI が 
   // ステップを書く頼み方は、書けたら作業の状態へ移す
   assert.ok(DEFAULT_TASK_PROMPTS.execute.includes("（implementing）"));
   assert.ok(DEFAULT_TASK_PROMPTS.review_fix.includes("（impl_review_fixing）"));
+});
+
+test("実装後レビューの頼み方だけに、コードの部分と仕様の部分で見ることと、直す先の書き方を入れる", () => {
+  assert.ok(DEFAULT_TASK_PROMPTS.review.includes(IMPL_REVIEW_FOCUS));
+  for (const kind of TASK_PROMPT_KINDS.filter((k) => k !== "review")) assert.ok(!DEFAULT_TASK_PROMPTS[kind].includes(IMPL_REVIEW_FOCUS), kind);
 });
 
 test("保存した文に既定を重ねる（変えたものは custom。並びは頼み方の種類の順）", () => {
