@@ -3,7 +3,7 @@
 import { z } from "zod";
 import type { AiTurn } from "@/foundation/core/aiTools/tool";
 import type { Chat } from "@shared/chat/types";
-import { isActiveUserProject, isCommonProject } from "@shared/projects/kinds";
+import { isActiveUserProject, isCommonProject, isMoveTargetProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
 import type { ProjectStore } from "@/features/projects/core/index";
 
@@ -72,11 +72,11 @@ export function projectForTool(projects: Projects, self: Chat, given: string | n
 }
 
 /**
- * チャットを移す先のプロジェクト（given = 名前か ID）。プロジェクトのチャットからも、共通とアーカイブしていない利用者のプロジェクトを指せる
+ * チャットを移す先のプロジェクト（given = 名前か ID）。プロジェクトのチャットからも、移せる先（isMoveTargetProject。共通とアーカイブしていない利用者のプロジェクト）を指せる
  * （画面の「プロジェクトを変更」と同じ行き先。移すのは自分のチャットだけなので、ほかのプロジェクトの中身は教えない）
  */
 export function moveTargetProject(projects: Projects, given: string | number): Project {
-  const list = projects.list().filter((p) => isCommonProject(p) || isActiveUserProject(p));
+  const list = projects.list().filter(isMoveTargetProject);
   const text = String(given).trim();
   const found = matchProjects(list, text);
   if (found.length === 1) return found[0];

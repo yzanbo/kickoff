@@ -4,7 +4,7 @@
 import type { Actor } from "@shared/foundation/actors";
 import type { Chat } from "@shared/chat/types";
 import type { NoteRef } from "@shared/notes/types";
-import { isCommonProject } from "@shared/projects/kinds";
+import { isCommonProject, isMoveTargetProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
 import type { ChatStoreDeps } from "@/features/chat/core/index";
 import type { WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
@@ -31,11 +31,11 @@ export type NoteTransfer = (source: Project, from: string, targetId: number, to:
 /** 移すチャットのノートのパスを、動かしたあとのパスへ（フォルダなら中のノートも） */
 const remap = (notePath: string, from: string, to: string) => (notePath === from ? to : `${to}${notePath.slice(from.length)}`);
 
-/** 行き先のプロジェクト（ゴミ箱・アーカイブ・使えない共通のノートは断る） */
+/** 行き先のプロジェクト（ゴミ箱・チャットを移せない先（アーカイブ）・使えない共通のノートは、ファイルを動かす前に断る） */
 function targetOf(d: NoteTransferDeps, id: number): Project {
   const target = d.store.projects.get(id);
   if (!target) throw new NotFound("移す先のプロジェクトが見つかりません");
-  if (target.archived_at) throw new Conflict(`アーカイブしたプロジェクト「${target.name}」へは、ノートを動かせません`);
+  if (!isMoveTargetProject(target)) throw new Conflict(`アーカイブしたプロジェクト「${target.name}」へは、ノートを動かせません`);
   if (isCommonProject(target) && d.common.project()?.id !== target.id) throw new Conflict(`共通のノートを使えないため、ノートを動かせません（${d.common.unavailable()?.message ?? "共通のノートをまだ用意していません"}）`);
   return target;
 }
@@ -62,9 +62,10 @@ export function createNoteTransfer(d: NoteTransferDeps): NoteTransfer {
         if (chat.note_path !== null) chats.setNotePath(chat.id, remap(chat.note_path, from, to));
       }
     } catch (e) {
-      // 途中で失敗したら、移したチャットとファイルを元のプロジェクトへ戻す（ノートとチャットを別のプロジェクトに分けたままにしない）
+      // 途中で失敗したら、移したチャットとファイルを元のプロジェクトへ戻す（ノートとチャットを別のプロジェクトに分けたままにしない。
+      // 元のプロジェクトがアーカイブしてあっても戻せるよう、移せる先かを見ない returning で）
       for (const chat of moved.reverse()) {
-        await d.moveChat(chat.id, { worktreePath: null, projectId: source.id, reason: "project_moved" }).catch(() => {});
+        await d.moveChat(chat.id, { worktreePath: null, projectId: source.id, reason: "project_moved", returning: true }).catch(() => {});
         if (chat.note_path !== null) chats.setNotePath(chat.id, chat.note_path);
       }
       await d.notes.moveAcross(target, to, source, from).catch(() => {});

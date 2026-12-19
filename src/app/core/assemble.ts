@@ -21,7 +21,7 @@ import { createCompact } from "@/features/compact/core/index";
 import { createProviderHandoffs, createProviderSwitch } from "@/features/providerSwitch/core/index";
 import { createSubagents } from "@/features/subagents/core/index";
 import { createChildChats } from "@/features/childChats/core/index";
-import { createWorkplaceMove } from "@/features/workplaceMove/core/index";
+import { createWorkplaceMove, type WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
 import { createQueue } from "@/features/queue/core/index";
 import { createProjectTrust } from "@/features/projectTrust/core/index";
 import { createFiles } from "@/features/files/core/index";
@@ -61,6 +61,7 @@ export interface AppAssembly extends AssembledCore {
     worktrees: WorktreesApi;
     github: GitHubApi;
     notes: NotesApi;
+    workplaceMove: WorkplaceMoveApi;
   };
   runningChats(): { id: number; title: string }[];
   /** 終わるときに待つ裏の仕事の数（メインが終了の上限を延ばすかを決める） */
@@ -222,6 +223,9 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
       },
       get notes() {
         return existing(notes).api;
+      },
+      get workplaceMove() {
+        return existing(workplaceMove).api;
       },
     },
     runningChats: () => (chat.built ? chat().api.runner.busyChats() : []),

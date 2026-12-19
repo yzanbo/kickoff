@@ -9,9 +9,10 @@ import type { Attachment, Chat } from "@shared/chat/types";
 import type { ProviderId } from "@shared/settings/types";
 import { providerCan } from "@shared/ai/providers";
 import { workplaceMoveNote } from "@shared/workplaceMove/workplaceMoves";
+import { moveTargetRefusal } from "@shared/projects/kinds";
 import { prepareTranscriptHandoff, replaceSession, resumePointBefore, workdirOf, type ChatRunner, type SessionTrash, type ChatStoreDeps } from "@/features/chat/core/index";
 import { currentBranch } from "@/foundation/core/workplace/reads";
-import { Invalid, NotFound } from "@/foundation/core/errors";
+import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import { KICKOFF_NOTICE_HEAD } from "@/foundation/core/aiTools/lateAnswer";
 import type { AgentProvider } from "@/features/ai/core/index";
 import { transcriptFilesOf, type UploadStore } from "@/features/attachments/core/index";
@@ -56,6 +57,11 @@ export interface WorkplaceMoveInput {
   afterFinish?: boolean;
   /** 移したのが人か AI か（AI の予約で移したら ai。省けば人。ほかのプロジェクトへ移したとき、上の機能が誰が移したかを残す） */
   by?: Actor;
+  /**
+   * 元のプロジェクトへ戻す（移せる先かを見ない）。ノートを動かすのに失敗して、先に移したチャットを戻すときだけ渡す
+   * （元のプロジェクトがアーカイブしてあっても、ノートとチャットを別のプロジェクトに分けたままにしないため）
+   */
+  returning?: true;
 }
 
 /**
@@ -175,13 +181,17 @@ export function workplaceMoveContext(pending: ChatEventDataOf<"workplace_moved">
 
 /**
  * チャットの作業場所を移す関数（作業場所が変わる道はすべてここを通す）。利用者・AI が移すときは作業中なら 409。
+ * ほかのプロジェクトへ移すとき、移せない先（@shared/projects/kinds の isMoveTargetProject でないもの）は、どの理由で移すときも 409（元へ戻す returning を除く）。
  * 移している間（会話を写す間）も作業中として数え（chat の withIdleChat。送る準備 move_workplace）、その間の「いま」は預かって、
  * 利用者が移したなら済んでから送る。止まったあとの再開を待っていたら、待つのをやめる（再開の指示を移した先で送らない。止めた送信待ちは止めたまま）
  */
 export function createMover(deps: WorkplaceMoveDeps & { runner: Pick<ChatRunner, "withIdleChat"> }) {
-  return (chatId: number, input: WorkplaceMoveInput, steps?: WorkplaceMoveSteps): Promise<Chat> =>
+  return async (chatId: number, input: WorkplaceMoveInput, steps?: WorkplaceMoveSteps): Promise<Chat> => {
+    // 移せない先（アーカイブしたプロジェクト）は、作業中に数える前に断る（withIdleChat は中身より前に止まったあとの再開の待ちを消し、
+    // そのあと会話を写し始めるので、何も変えないうちに。呼ぶ所ごとに確かめると、呼ぶ所が増えたときに確かめ忘れが起こるため、ここ 1 か所で）
+    refuseClosedProject(deps.store, chatId, input);
     // AI の予約は作業の終わりに移す（作業中として数えたまま呼ぶ）ので、確かめるのは利用者が移すときだけ
-    deps.runner.withIdleChat(
+    return deps.runner.withIdleChat(
       chatId,
       "move_workplace",
       "作業場所の変更",
@@ -195,4 +205,14 @@ export function createMover(deps: WorkplaceMoveDeps & { runner: Pick<ChatRunner,
       },
       { check: input.reason === "user", forgetRecovery: true, next: () => (input.reason === "user" ? "deliver" : undefined) },
     );
+  };
+}
+
+/** ほかのプロジェクトへ移すとき、移す先が移せない先なら Conflict で断る（同じプロジェクトの中・元のプロジェクトへ戻すときは見ない。ない先は moveChatWorkplace が断る） */
+function refuseClosedProject(store: WorkplaceMoveDeps["store"], chatId: number, input: WorkplaceMoveInput) {
+  if (input.projectId === undefined || input.returning) return;
+  if (store.chats.get(chatId)?.project_id === input.projectId) return;
+  const target = store.projects.get(input.projectId);
+  const refusal = target ? moveTargetRefusal(target) : null;
+  if (refusal !== null) throw new Conflict(refusal);
 }

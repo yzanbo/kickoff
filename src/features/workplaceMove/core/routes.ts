@@ -1,10 +1,11 @@
 // 作業場所の移動のルート（取り決めは @shared/workplaceMove/contract.ts）: 別のプロジェクトへ移す・作業場所を移す前の確かめと移す・AI が予約した移動の取り消し（作業中かは chat の殻で見る）
 import { z } from "zod";
 import type { Chat } from "@shared/chat/types";
+import { moveTargetRefusal } from "@shared/projects/kinds";
 import { workplaceMoveContract } from "@shared/workplaceMove/contract";
 import { implement, type Param } from "@/foundation/core/http/implement";
 import { requireProject } from "@/foundation/core/http/lookups";
-import { Invalid } from "@/foundation/core/errors";
+import { Conflict, Invalid } from "@/foundation/core/errors";
 import { branchName } from "@/foundation/core/http/zodParts";
 import { descendantsOf, type ChatRunner, type ChatStoreDeps } from "@/features/chat/core/index";
 import type { createMover } from "./move";
@@ -29,6 +30,9 @@ export function workplaceMoveRoutes({ store, runner, move, terminals, workplace,
       run: async ({ chatId: chat, body }) => {
         const target = requireProject(store, body.project_id);
         if (target.id === chat.project_id) return chat;
+        // 移せない先（アーカイブしたプロジェクト）は、作業中かを見るより前に理由を返す（移す関数の守りと同じ決まり）
+        const refusal = moveTargetRefusal(target);
+        if (refusal !== null) throw new Conflict(refusal);
         // 子チャットだけは移さない（親を置いたまま、ほかのプロジェクトの親のないチャットになるため）。移すのはいちばん上の親チャットから
         if (chat.parent_chat_id !== null) throw new Invalid(CHILD_PROJECT_MOVE_REFUSAL);
         // 子チャット（子・孫…）も一緒に移す

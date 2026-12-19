@@ -30,6 +30,8 @@ export interface DropLookup<T> {
   busyReason: (chat: T, action: "移動" | "アーカイブ") => string | null;
   /** 作業中のため、親から外せない理由（外せるなら null） */
   detachReason: (chat: T) => string | null;
+  /** チャットを移せない先のプロジェクトの理由（@shared/projects/kinds の moveTargetRefusal。移せる・一覧にまだないなら null で、コアが断る） */
+  projectRefusal: (projectId: number) => string | null;
 }
 
 /** 除いたもの（label は件数の前に付ける言葉、reason はそれだけを運んだときに出す理由） */
@@ -80,12 +82,14 @@ export function skipBusy<T>(list: readonly T[], reasonOf: (chat: T) => string | 
 /**
  * ほかのプロジェクトへ落としたとき（プロジェクトのまとまり・丸・共通の枠・そのプロジェクトのグループ）: 移すもの。
  * 先祖と一緒に運んだ子チャットは先祖についていくので除き、子チャットだけ・作業中（子孫も）のものは除いて知らせる。
- * 同じプロジェクトのチャットは ignore（中の落とし先に任せる）
+ * 同じプロジェクトのチャットは ignore（中の落とし先に任せる）。移せない先（アーカイブしたプロジェクト）へは落とせない（その理由）
  */
 export function planProjectMove<T extends DropChat>(dragged: readonly T[], projectId: number, lookup: DropLookup<T>): DropVerdict<T[]> {
   if (dragged.length === 0) return { kind: "ignore" };
   if (mixedProjects(dragged)) return { kind: "blocked", reason: MIXED_PROJECTS_REASON };
   if (dragged[0].project_id === projectId) return { kind: "ignore" };
+  const refusal = lookup.projectRefusal(projectId);
+  if (refusal !== null) return { kind: "blocked", reason: refusal };
   const chats: T[] = [];
   const skips: Skip[] = [];
   for (const c of topmostChats(dragged, lookup.parentOf)) {
