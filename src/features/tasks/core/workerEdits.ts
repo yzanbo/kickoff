@@ -1,5 +1,5 @@
 // 作業を頼まれたチャットと、いまの依頼の番号の書き込み（決まりは workerModel.ts）。状態を移すのと同じトランザクションで決める applyWorker・頼むボタンの番号を出す
-// issueRequest は stateEdits.ts が使う。新しいチャットで頼んだあと・AI の作業の書き込みのあと・人が送信待ちから依頼を消したときの書き込みもここ。
+// issueRequest は startMoves.ts が使う。新しいチャットで頼んだあと・AI の作業の書き込みのあと・人が送信待ちから依頼を消したときの書き込みもここ。
 // 作業を頼まれたチャットがほかのチャットに入れ替わったら、確定したあとで前のチャットとその子孫の止まった作業を取り消す（stoppedWork.ts）
 import type { Project } from "@shared/projects/types";
 import { isAiTurnState } from "@shared/chat/chatTask";

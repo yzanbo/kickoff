@@ -9,7 +9,8 @@ import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import type { StoredProposal } from "./db/records";
 import type { TaskRow } from "./db/tasks";
 import type { TaskEdits } from "./edits";
-import { publicProposal, type TaskService } from "./service";
+import type { TaskService } from "./service";
+import { publicProposal } from "./serviceViews";
 
 /** 確かめを押したときに要る、ほかの機能の力（チャットのつなぎ替え） */
 export interface ProposalHooks {

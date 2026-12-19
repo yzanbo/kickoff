@@ -4,7 +4,7 @@ AI がタスクとタスク候補を扱うツール（kickoff_chat の 8 つ）�
 
 ## 地図
 - `tools.ts`: ツールの組（order 65）と使い方の文（共通のチャットには足す）。名前・種類・表示の文は `@shared/tasks/tools.ts`
-- `aiTaskBase.ts`: `toolTarget`・`approveTaskWrite`・つながりの文。中身は `aiTaskReads.ts`・`aiTaskWrites.ts`・`aiTaskFindings.ts`・`aiTaskGitHub.ts`・`aiTaskProposals.ts`
+- `aiTaskBase.ts`: `toolTarget`・`approveTaskWrite`・つながりの文。中身は `aiTaskReads.ts`・`aiTaskWrites.ts`（`aiTaskSteps.ts`・`aiTaskRefs.ts`）・`aiTaskFindings.ts`・`aiTaskGitHub.ts`・`aiTaskProposals.ts`
 - `aiView.ts`: AI に見せる形。文は純粋な `aiText.ts`・`aiReviewText.ts`・`aiGitHubText.ts`
 - `turnParts.ts`: 指示に添える文脈（order 65）。`turnNotes.ts`: 終わりの通知に添える行（`addTurnNote`）
 - `githubStates.ts`: GitHub 紐づけの状態（github の `lookupItems` に聞く。組み立てが両方を作ったときだけ `provideGitHub` でつなぐ）

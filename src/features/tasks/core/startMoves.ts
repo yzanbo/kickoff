@@ -1,0 +1,122 @@
+// 頼むボタンの状態の移し。チャットに送る前に移し（startMove）、送れたら控えと知らせを出し（finishStartMove）、送れなければ戻す（rollbackStartMove）。
+// 移すのと同じトランザクションで、頼んだチャットを作業を頼まれたチャットにし、新しい依頼の番号を出す（workerEdits.ts）。ロック中の［続ける］は断る（checkAsk も同じ決まり）
+import type { Project } from "@shared/projects/types";
+import { TASK_STATE_LABELS, type TaskState } from "@shared/chat/chatTask";
+import { checkedFixIdsOf, NO_FIX_CHECKS } from "@shared/tasks/findings";
+import { lockAskNotice } from "@shared/tasks/lock";
+import { TASK_PROMPT_KIND_LABELS, type TaskPromptKind } from "@shared/tasks/prompts";
+import { isFixButton, startButtonOf } from "@shared/tasks/startButtons";
+import type { Actor } from "@shared/tasks/types";
+import type { TaskWorkplace, TaskWorkplaceKind } from "@shared/tasks/workplace";
+import type { Clock } from "@/foundation/core/clock";
+import { tx } from "@/foundation/core/db/tx";
+import { Conflict } from "@/foundation/core/errors";
+import type { TaskRow } from "./db/tasks";
+import type { TaskService } from "./service";
+import type { TaskStateMoves } from "./stateMoves";
+import type { TaskStoppedWork } from "./stoppedWork";
+import { cancelPlanOf, type StoppedWorkPlan } from "./stoppedWorkModel";
+import type { createWorkerEdits } from "./workerEdits";
+import { workerOnMove } from "./workerModel";
+
+/** 頼むボタンで移したのを取り消すときに戻すもの（移す前と後の状態・前の状態になった時刻・前の実装の作業場所・足した記録） */
+export interface StartMoveUndo {
+  from: TaskState;
+  to: TaskState;
+  prevChangedAt: string;
+  prevImplWorkplace: { kind: TaskWorkplaceKind | null; worktree_path: string | null };
+  /** 頼む前の作業を頼まれたチャットと、そのチャットになった時刻・いまの依頼の番号（出した番号は戻さない） */
+  prevWorker: { id: number | null; at: string | null; request: number | null };
+  eventIds: number[];
+}
+
+/** そのボタンで頼めないときの文（画面の古い状態で押した・ほかで状態が変わった） */
+export const cannotAskWith = (state: TaskState, kind: TaskPromptKind): string => `${TASK_STATE_LABELS[state]}のタスクには「${TASK_PROMPT_KIND_LABELS[kind]}」で頼めません`;
+
+export function createStartMoves(
+  s: TaskService,
+  clock: Pick<Clock, "iso">,
+  stopped: TaskStoppedWork,
+  moves: TaskStateMoves,
+  workers: ReturnType<typeof createWorkerEdits>,
+) {
+  /** 頼むボタンで頼めるかを、チャットを作る前に確かめる（ロック中の［続ける］を断る。startMove も同じ決まりで断る） */
+  function checkAsk(project: Project, number: number): void {
+    moves.refuseLocked(s.require(project, number), "user", undefined, lockAskNotice);
+  }
+
+  /**
+   * 頼むボタンで、チャットに送る前に状態を移し（移す先のないボタン（［続ける］）は移さない）、頼んだチャット（chatId。新しいチャットで作る前なら null で、
+   * つないだあとに setWorker）を作業を頼まれたチャットにし、新しい依頼の番号（request。送る依頼の印に入れる）をいまの番号にする。
+   * DB だけを原子的に書き、送れたら finishStartMove で控えと知らせを出し（青の状態の［続ける］でほかのチャットを選んだら、cancel で前のチャットとその子孫の
+   * 止まった作業も取り消す。送れなければ取り消さない）、送れなければ rollbackStartMove で戻す。
+   * いまの状態にそのボタンがなければ断り、ロック中も断る。直すボタンは、直す範囲の ☑ が 0 件なら移さずに断る（直すのは ☑ の付いた指摘だけ。
+   * チャットで頼まれたときの自動の ☑ は、入るときの決まりのまま）。入ったときに起きることは setState と同じ。implWorkplace は実装・直しの状態で記録する
+   */
+  function startMove(
+    project: Project,
+    number: number,
+    kind: TaskPromptKind,
+    actor: Actor,
+    opts: { chatId: number | null; implWorkplace?: TaskWorkplace | null },
+  ): { row: TaskRow; request: number; undo: StartMoveUndo; cancel: StoppedWorkPlan | null } {
+    return tx(
+      s.db,
+      () => {
+        const t = s.require(project, number);
+        const button = startButtonOf(t.state, kind);
+        if (button === null) throw new Conflict(cannotAskWith(t.state, kind));
+        moves.refuseLocked(t, "user", undefined, lockAskNotice);
+        if (isFixButton(t.state, kind) && checkedFixIdsOf(t.state, s.reviews.listFindings(t.id)).length === 0) throw new Conflict(NO_FIX_CHECKS);
+        const to = button.moveTo ?? t.state;
+        const now = clock.iso();
+        const prev = { from: t.state, to, prevChangedAt: t.state_changed_at, prevImplWorkplace: { kind: t.impl_workplace_kind, worktree_path: t.impl_worktree_path } };
+        const moved =
+          button.moveTo !== null
+            ? moves.moveInTx(t, to, { actor, now, reason: null, via: "start", implWorkplace: opts.implWorkplace })
+            : { row: moves.recordInTx(t, opts.implWorkplace), eventIds: [] };
+        const issued = workers.issueRequest(moved.row);
+        const request = issued.last_request_number;
+        const row = workers.applyWorker(issued, workerOnMove(t.state, to, { actor: "user", via: "start", chatId: opts.chatId }), { kind: "button", request }, now);
+        const undo = { ...prev, prevWorker: { id: t.worker_chat_id, at: t.worker_chat_at, request: t.request_number }, eventIds: moved.eventIds };
+        return { row, request, undo, cancel: cancelPlanOf(t, row, { actor: "user" }) };
+      },
+      "immediate",
+    );
+  }
+
+  /** 頼むボタンで移したあと、チャットを始められたら止まった作業を取り消し（startMove の cancel）、控えと SSE を反映する */
+  async function finishStartMove(project: Project, row: TaskRow, cancel: StoppedWorkPlan | null = null): Promise<void> {
+    stopped.cancel(cancel);
+    await s.afterTaskChange(project, row, { chats: true });
+  }
+
+  /**
+   * チャットの起動や送信に失敗したとき、頼むボタンで移したのを取り消す（移す前の状態へ戻し、足した記録・実装の作業場所・作業を頼まれたチャットといまの依頼の番号を戻す。
+   * 出した番号は戻さない。その間にほかで移していれば何もしない）。
+   * 入ったときに作った・確定したステップのリストと完了条件の印・修正の記録は残す（空のリストと記録は次に入ったときに使い回し、確定と印は書き換えを止めない記録なので）
+   */
+  async function rollbackStartMove(project: Project, number: number, undo: StartMoveUndo): Promise<void> {
+    const row = tx(
+      s.db,
+      () => {
+        const t = s.require(project, number);
+        if (t.state !== undo.to) return t;
+        s.records.events.removeByIds(t.id, undo.eventIds);
+        return s.tasks.update(t.id, {
+          state: undo.from,
+          state_changed_at: undo.prevChangedAt,
+          impl_workplace_kind: undo.prevImplWorkplace.kind,
+          impl_worktree_path: undo.prevImplWorkplace.worktree_path,
+          worker_chat_id: undo.prevWorker.id,
+          worker_chat_at: undo.prevWorker.at,
+          request_number: undo.prevWorker.request,
+        });
+      },
+      "immediate",
+    );
+    await s.afterTaskChange(project, row, { chats: true });
+  }
+
+  return { checkAsk, startMove, finishStartMove, rollbackStartMove };
+}

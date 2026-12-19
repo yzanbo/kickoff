@@ -1,6 +1,6 @@
 // 1 件の画面の頼むボタン（状態ごとの並びと移す先は @shared/tasks/startButtons）で頼む: 頼み方（表 task_prompts。変えていない種類は既定の文）と、
 // 新しいチャットで始める・いまあるチャットで直す・いまあるチャットに実装後レビューを頼む・いまあるチャットにほかのボタンで頼む・新しいワークツリーのブランチの名前の案を AI に聞く。
-// どの道も、ロック中の［続ける］を断り（stateEdits の checkAsk・startMove）、頼んだチャットを作業を頼まれたチャットにし、新しい依頼の番号を出して
+// どの道も、ロック中の［続ける］を断り（startMoves の checkAsk・startMove）、頼んだチャットを作業を頼まれたチャットにし、新しい依頼の番号を出して
 // いまの番号にする。送る依頼には依頼の印（requestGate.ts。番号と頼んだときの状態）を付け、送る直前に古くなっていれば送信待ちから外す
 import type { DatabaseSync } from "node:sqlite";
 import type { BusEvent } from "@shared/foundation/contract";
@@ -39,7 +39,7 @@ import type { TaskRow } from "./db/tasks";
 import type { TaskEdits } from "./edits";
 import { taskRequestMeta } from "./requestGate";
 import type { TaskService } from "./service";
-import { cannotAskWith } from "./stateEdits";
+import { cannotAskWith } from "./startMoves";
 
 export interface TaskStartDeps {
   db: DatabaseSync;
