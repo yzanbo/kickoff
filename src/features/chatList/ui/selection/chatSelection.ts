@@ -47,8 +47,17 @@ export function rowChatOrder(root: Element): number[] {
   return [...new Set(rows.map((el) => Number(el.dataset.chatId)))];
 }
 const rowIds = () => visibleRows().map((el) => Number(el.dataset.chatId));
-/** サイドバーの行の、画面の並び（rowIds）の中の位置（行が消えていれば -1。useMultiSelect は同じチャットの最初の位置を使う） */
-const rowSpot = (row: HTMLElement | undefined): Spot | undefined => (row ? () => visibleRows().indexOf(row) : undefined);
+/** 行の要素の行のキー（行の要素 li.chat-row-item の data-row-key。子の行は親の行の要素の中にあるので、いちばん近いもの） */
+const rowKeyOfRow = (el: Element) => el.closest<HTMLElement>("[data-row-key]")?.dataset.rowKey;
+/**
+ * サイドバーの行の、画面の並び（rowIds）の中の位置。行のキーで引く（起点にした行が描き直されて要素が替わっても、同じ行の位置を返す。
+ * 要素で引くと -1 になり、同じチャットが 2 か所に出るとき範囲が最初の行から始まる）。行が消えていれば -1（useMultiSelect は同じチャットの最初の位置を使う）
+ */
+const rowSpot = (row: HTMLElement | undefined): Spot | undefined => {
+  if (!row) return undefined;
+  const key = rowKeyOfRow(row);
+  return () => visibleRows().findIndex((el) => (key === undefined ? el === row : rowKeyOfRow(el) === key));
+};
 
 /** 行が消えるのを見張る長さ（ミリ秒。操作の結果がサーバーの知らせで届き、描き直されるまで） */
 const ROW_WATCH_MS = 3000;
