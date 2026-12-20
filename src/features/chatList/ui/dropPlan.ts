@@ -61,6 +61,16 @@ function verdictOf<P>(plan: P, nothing: boolean, skips: readonly Skip[], words: 
 /** 運んだものが 2 つ以上のプロジェクトにまたがるか */
 const mixedProjects = (chats: readonly DropChat[]) => new Set(chats.map((c) => c.project_id)).size > 1;
 
+/**
+ * そのプロジェクトのチャットだけを扱う落とし先（アーカイブ・戻す・タスク）の初めの判断: 何も運んでいなければ ignore・混ざっていれば落とせない・
+ * ほかのプロジェクトのチャットなら pass（外側のプロジェクトのまとまりへ）。そのプロジェクトのチャットなら null（落とし先ごとに決める）
+ */
+function sameProjectOnly(dragged: readonly DropChat[], projectId: number): DropVerdict<never> | null {
+  if (dragged.length === 0) return { kind: "ignore" };
+  if (mixedProjects(dragged)) return { kind: "blocked", reason: MIXED_PROJECTS_REASON };
+  return dragged[0].project_id !== projectId ? { kind: "pass" } : null;
+}
+
 /** 作業中のものを除く（除いたら skips に足して true） */
 function skippedBusy(reason: string | null, label: string, skips: Skip[]): boolean {
   if (reason === null) return false;
@@ -111,9 +121,8 @@ export interface ArchivePlan<T> {
  * 先祖と一緒に運んだ子チャットは先祖と一緒にしまうので除く。ほかのプロジェクトのチャットは pass（外側のプロジェクトのまとまりへ）
  */
 export function planArchiveDrop<T extends DropChat>(dragged: readonly T[], { projectId, groupId }: { projectId: number; groupId?: number | null }, lookup: DropLookup<T>): DropVerdict<ArchivePlan<T>> {
-  if (dragged.length === 0) return { kind: "ignore" };
-  if (mixedProjects(dragged)) return { kind: "blocked", reason: MIXED_PROJECTS_REASON };
-  if (dragged[0].project_id !== projectId) return { kind: "pass" };
+  const first = sameProjectOnly(dragged, projectId);
+  if (first) return first;
   const plan: ArchivePlan<T> = { archive: [], regroup: [] };
   const skips: Skip[] = [];
   for (const c of topmostChats(dragged, lookup.parentOf)) {
@@ -131,9 +140,8 @@ export function planArchiveDrop<T extends DropChat>(dragged: readonly T[], { pro
  * ものは親を戻しても戻らないので、先祖と一緒に選んだものも送る。作業中でも戻せる）。ほかのプロジェクトのチャットは pass
  */
 export function planRestoreDrop<T extends DropChat>(dragged: readonly T[], projectId: number): DropVerdict<T[]> {
-  if (dragged.length === 0) return { kind: "ignore" };
-  if (mixedProjects(dragged)) return { kind: "blocked", reason: MIXED_PROJECTS_REASON };
-  if (dragged[0].project_id !== projectId) return { kind: "pass" };
+  const first = sameProjectOnly(dragged, projectId);
+  if (first) return first;
   const chats = dragged.filter((c) => c.archived_at);
   return chats.length === 0 ? { kind: "ignore" } : { kind: "ok", plan: chats, note: null };
 }
@@ -217,9 +225,8 @@ export function planTaskDrop<T extends TaskDropChat>(
   { projectId, task }: { projectId: number; task: { number: number } | null },
   lookup: Pick<DropLookup<T>, "parentOf">,
 ): DropVerdict<TaskDropPlan<T>> {
-  if (dragged.length === 0) return { kind: "ignore" };
-  if (mixedProjects(dragged)) return { kind: "blocked", reason: MIXED_PROJECTS_REASON };
-  if (dragged[0].project_id !== projectId) return { kind: "pass" };
+  const first = sameProjectOnly(dragged, projectId);
+  if (first) return first;
   const plan: TaskDropPlan<T> = { link: [], relink: 0, unlink: [] };
   const skips: Skip[] = [];
   for (const c of topmostChats(dragged, lookup.parentOf)) {

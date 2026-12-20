@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { withOverMark, withoutOverMark, type OverMarks } from "./overMarks";
+import { withOverMark, withOverMarks, withoutOverMark, type OverMarks } from "./overMarks";
 
 const empty: OverMarks = { event: null, list: [] };
 const mark = (owner: string, key: unknown, detail: unknown = null) => ({ owner, key, detail });
@@ -35,4 +35,21 @@ test("withoutOverMark: owner の印を消す（key を渡すとその落とし�
   assert.deepEqual(withoutOverMark(marks, "group", 2).list, [mark("lane", "a")]);
   assert.equal(withoutOverMark(marks, "group", 3), marks); // ほかの落とし先から出たときは消さない
   assert.equal(withoutOverMark(marks, "rows"), marks);
+});
+
+test("withOverMarks: 受け手が 1 回の dragover で決めた印に、その owner の印をまとめて替える（新しい dragover はほかの owner の印も捨てる）", () => {
+  const first = {};
+  const second = {};
+  const both = withOverMarks(empty, first, "receiver", [
+    { key: "column", detail: "ok" },
+    { key: "lane", detail: "blocked" },
+  ]);
+  assert.deepEqual(both.list, [mark("receiver", "column", "ok"), mark("receiver", "lane", "blocked")]);
+  // 同じ dragover でほかの owner が付けた印は残し、自分の分だけを替える
+  const other = withOverMark(both, first, mark("tasks", 1));
+  assert.deepEqual(withOverMarks(other, first, "receiver", [{ key: "lane", detail: "ok" }]).list, [mark("tasks", 1), mark("receiver", "lane", "ok")]);
+  // 新しい dragover で印がなければ、前の dragover の印をすべて捨てる。同じ dragover で消すものがなければ同じ物を返す
+  assert.deepEqual(withOverMarks(other, second, "receiver", []), { event: second, list: [] });
+  const none = withOverMarks(empty, second, "receiver", []);
+  assert.equal(withOverMarks(none, second, "receiver", []), none);
 });

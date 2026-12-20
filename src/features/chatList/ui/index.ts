@@ -32,6 +32,10 @@ export { CHAT_DRAG, draggedChats, draggingChats, GROUP_DRAG_TYPE, PROJECT_DRAG_T
 export { useGroupDrop } from "./groupDrop";
 export { archiveDroppedChats, chatDropLookup, dropChatsToGroup, restoreDroppedChats } from "./dropActions";
 export { planArchiveDrop, planProjectMove, planRestoreDrop, planTaskDrop, skipBusy, type TaskDropPlan } from "./dropPlan";
+export { PASS, type ReceiverLookup, type TargetRule, type TargetRules, type TargetVerdict } from "./dropTargetModel";
+export { archiveRule, groupRule, projectMoveRule, restoreRule, taskRule, type ArchiveTargetContext, type GroupTargetContext, type GroupTargetPlan, type ProjectTargetContext } from "./dropRuleModel";
+export type { ArchivePlan } from "./dropPlan";
+export { canMoveTogether } from "./manualOrder";
 
 /** ほかの機能も読む保存の設定（宣言は ./storage.ts） */
 export const chatListSettings = {
