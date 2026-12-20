@@ -40,12 +40,8 @@ export { canMoveTogether } from "./manualOrder";
 
 /** ほかの機能も読む保存の設定（宣言は ./storage.ts） */
 export const chatListSettings = {
-  projectCompact: storage.settings.projectCompact,
   sections: storage.settings.sections,
   order: storage.settings.order,
-  compact: storage.settings.compact,
-  showArchived: storage.settings.showArchived,
-  bucketColors: storage.settings.bucketColors,
 } as const;
 export { StateChatsPopover, bucketTone, chatsByState } from "./StateChatsPopover";
 export { BucketChip } from "./StateChip";
