@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import type { ReviewPart } from "@shared/tasks/reviews";
 import type { NewStepBody } from "@shared/tasks/types";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
@@ -7,6 +8,7 @@ import { storage } from "@/features/tasks/ui/storage";
 
 /** リストがまだなければ current へ足すと最初のリストができる */
 export type StepDraftTarget = `list:${number}` | "current";
+type AddDraftField = StepDraftTarget | `review:${number}:${ReviewPart | "all"}`;
 
 export const listDraftTarget = (listId: number): StepDraftTarget => `list:${listId}`;
 
@@ -15,7 +17,7 @@ export function stepDraftBody(target: StepDraftTarget, text: string): NewStepBod
   return target === "current" ? { text } : { text, list_id: Number(target.slice("list:".length)) };
 }
 
-const addDraftKey = (projectId: number, number: number, field: StepDraftTarget): string => `${projectId}:${number}:${field}`;
+const addDraftKey = (projectId: number, number: number, field: AddDraftField): string => `${projectId}:${number}:${field}`;
 const settingOf = storage.settings.addDraft;
 const inFlight = new Map<string, Promise<boolean>>();
 const changed = createSignal();
@@ -50,7 +52,7 @@ export function submitAddDraft(key: string, send: (text: string) => Promise<bool
   return result;
 }
 
-export function useAddDraft(projectId: number, number: number, field: StepDraftTarget) {
+export function useAddDraft(projectId: number, number: number, field: AddDraftField) {
   const key = addDraftKey(projectId, number, field);
   const [value, setValue] = useSetting(settingOf(key));
   const saving = useSyncExternalStore(changed.subscribe, () => inFlight.has(key));
