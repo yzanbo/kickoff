@@ -4,6 +4,12 @@ import { defineSettings, draftText, family, json } from "@/foundation/ui/storage
 /** 開いているタスクの番号（0 = 一覧を見ている。番号は 1 から） */
 const openNumber = () => json((v) => (typeof v === "number" && Number.isInteger(v) && v > 0 ? v : undefined), 0, (v) => v <= 0);
 
+function parseAddDraft(value: unknown) {
+  if (!value || typeof value !== "object" || !("text" in value) || !("revision" in value)) return undefined;
+  const { text, revision } = value;
+  if (typeof text === "string" && text && typeof revision === "string" && revision) return { text, revision };
+}
+
 export const storage = defineSettings("tasks", {
   /** プロジェクトごとの、ツールパネルのタスクの画面で開いている 1 件（別ウィンドウとは別に覚える） */
   panelOpen: family(openNumber(), { ids: true }),
@@ -11,4 +17,6 @@ export const storage = defineSettings("tasks", {
   windowOpen: family(openNumber(), { ids: true }),
   /** ⚙ の「タスクの頼み方」の保存していない書きかけ（キーは「プロジェクト:種類」。保存した・既定に戻した・プロジェクトを消したら消す。settings/useTaskPrompt.ts） */
   promptDraft: family(draftText(), { ids: true }),
+  /** 同じ文を書き直したときも、古い送信結果で消さないように書き込みを区別する */
+  addDraft: family(json(parseAddDraft, null, (value) => value === null), { ids: true }),
 });

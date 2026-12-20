@@ -9,7 +9,6 @@ import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { fieldKeys } from "@/foundation/ui/kit/keys";
 import { formatDayTime, formatFullDateTime } from "@/foundation/ui/lib/time";
 import { StepProgressBar } from "@/features/tasks/ui/parts/StepProgressBar";
-import type { StepDraftsController } from "./stepDrafts";
 import { StepTextEditor } from "./StepTextEditor";
 import { stepListFoldKey, stepRowFoldKey, taskSectionFoldKey } from "./taskFoldKeys";
 import { stepDisplayOf, stepsViewOf, type StepListView } from "./taskStepsModel";
@@ -89,10 +88,10 @@ function StepRow({ projectId, number, s, step }: { projectId: number; number: nu
 }
 
 /** 1 つのリスト（独立して開閉を保存する。いまのリストは初めは開いて色で示し、前のリストも開けば同じように直せる） */
-function StepList({ projectId, detail, view, stepDrafts }: { projectId: number; detail: TaskDetail; view: StepListView; stepDrafts: StepDraftsController }) {
+function StepList({ projectId, detail, view }: { projectId: number; detail: TaskDetail; view: StepListView }) {
   const { number } = detail.task;
   const fold = useFold("tasks", stepListFoldKey(projectId, number, view.key), { defaultOpen: view.defaultOpen });
-  const s = useTaskSteps(projectId, detail, view, stepDrafts);
+  const s = useTaskSteps(projectId, detail, view);
   const label = (
     <span className="task-step-list-name" data-current={view.current || undefined}>
       {view.head}
@@ -133,7 +132,7 @@ function StepList({ projectId, detail, view, stepDrafts }: { projectId: number; 
  * 「ステップ」の欄: リスト（実装 N・直し N）を作った順に並べ、欄・リスト・各行の開閉を独立して保存する。見出しはいまのリストの名前と進み。
  * 実装中は見出しの下に進みのバーを出す（レビューの観点の進みと、修正中の直す指摘の進みはレビュー指摘欄に出す）
  */
-export function TaskSteps({ projectId, detail, stepDrafts }: { projectId: number; detail: TaskDetail; stepDrafts: StepDraftsController }) {
+export function TaskSteps({ projectId, detail }: { projectId: number; detail: TaskDetail }) {
   const { number, state } = detail.task;
   const fold = useFold("tasks", taskSectionFoldKey(projectId, number, "steps"), { defaultOpen: true });
   const view = stepsViewOf(detail);
@@ -149,7 +148,7 @@ export function TaskSteps({ projectId, detail, stepDrafts }: { projectId: number
       )}
       <Collapse open={fold.open} indent>
         {view.lists.map((list) => (
-          <StepList key={list.key} projectId={projectId} detail={detail} view={list} stepDrafts={stepDrafts} />
+          <StepList key={list.key} projectId={projectId} detail={detail} view={list} />
         ))}
       </Collapse>
     </div>

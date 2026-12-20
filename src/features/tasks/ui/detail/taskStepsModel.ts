@@ -3,7 +3,7 @@
 import { stepProgress } from "@shared/tasks/flow";
 import { countSteps, currentStepList, stepListName, stepListTitle, stepsOfList, type StepListKind, type TaskStepList } from "@shared/tasks/steps";
 import type { TaskDetail, TaskStep } from "@shared/tasks/types";
-import { listDraftTarget, type StepDraftTarget } from "./stepDrafts";
+import { listDraftTarget, type StepDraftTarget } from "./addDrafts";
 
 /** 欄の 1 つのリスト */
 export interface StepListView {

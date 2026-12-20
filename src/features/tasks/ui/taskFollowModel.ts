@@ -1,5 +1,4 @@
 // チャットの表示選択に合わせてツールパネルのタスク詳細を切り替える判定と、確認・保存の前後での整合性チェック（純粋）
-import { formatTaskNumber } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import type { ChatDisplaySelection } from "@/features/chat/ui";
 
@@ -166,77 +165,4 @@ export function isFollowIntentValid(
   if (!now.selection || now.selection.seq !== intent.seq || now.selection.chatId !== intent.chatId) return false;
   if (!now.chat || now.chat.id !== intent.chatId || now.chat.project_id !== intent.projectId) return false;
   return (now.chat.task?.number ?? null) === intent.toTask;
-}
-
-export type FollowConfirmChoice = "save" | "discard" | null;
-
-export interface RunTaskFollowDeps {
-  /** 確認対象（チャット・詳細・行き先）がいまも有効か */
-  isValid(): boolean;
-  /** 未送信の書きかけがあるか */
-  hasUnsavedDrafts(): boolean;
-  /** 進行中のステップ追加があるか */
-  hasInFlight(): boolean;
-  /** 3 択の確認ダイアログを出す（signal で中断可能） */
-  confirm(intent: TaskFollowIntent, signal: AbortSignal): Promise<FollowConfirmChoice>;
-  /** 未送信の書きかけを保存する（成功した欄はクリア・失敗した欄は残す） */
-  saveDrafts(): Promise<boolean>;
-  /** 進行中の送信の完了を待つ */
-  waitInFlight(): Promise<boolean>;
-  /** 未送信の書きかけを破棄する */
-  discardDrafts(): void;
-  /** ツールパネルのタスク番号を切り替える */
-  switchTo(number: number): void;
-}
-
-/** 書きかけステップの確認ダイアログに出す文（編集中と切り替え先のタスク番号を示す） */
-export function followConfirmCopy(intent: Pick<TaskFollowIntent, "fromTask" | "toTask">): { title: string; message: string } {
-  const from = formatTaskNumber(intent.fromTask);
-  const to = formatTaskNumber(intent.toTask);
-  return {
-    title: "ステップの書きかけを保存しますか？",
-    message: `タスク ${from} に追加していないステップがあります。タスク ${to} へ切り替える前にどうしますか？`,
-  };
-}
-
-/**
- * 自動切り替えの 1 回を実行する: 書きかけがなければそのまま切り替え（送信中があれば完了を待つ）、
- * 書きかけがあれば確認し、保存・破棄の直前と切り替え直前に確認対象がまだ有効かを確かめる
- */
-export async function runTaskFollowIntent(
-  intent: TaskFollowIntent,
-  signal: AbortSignal,
-  deps: RunTaskFollowDeps,
-): Promise<"switched" | "cancelled" | "failed" | "stale"> {
-  if (signal.aborted || !deps.isValid()) return "stale";
-
-  if (!deps.hasUnsavedDrafts()) {
-    if (deps.hasInFlight()) {
-      const ok = await deps.waitInFlight();
-      if (signal.aborted || !deps.isValid()) return "stale";
-      if (!ok || deps.hasUnsavedDrafts()) return "failed";
-    }
-    if (signal.aborted || !deps.isValid()) return "stale";
-    deps.switchTo(intent.toTask);
-    return "switched";
-  }
-
-  const choice = await deps.confirm(intent, signal);
-  // 保存や破棄を行う直前に、確認対象がまだ有効か確かめる
-  if (signal.aborted || !deps.isValid()) return "stale";
-  if (choice === null) return "cancelled";
-
-  if (choice === "discard") {
-    deps.discardDrafts();
-    if (signal.aborted || !deps.isValid()) return "stale";
-    deps.switchTo(intent.toTask);
-    return "switched";
-  }
-
-  const saved = await deps.saveDrafts();
-  // 保存中に対象が変わった場合は、中断による false でも失敗ではなく stale として扱い古い行き先へ切り替えない
-  if (signal.aborted || !deps.isValid()) return "stale";
-  if (!saved) return "failed";
-  deps.switchTo(intent.toTask);
-  return "switched";
 }

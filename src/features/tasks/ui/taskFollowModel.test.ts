@@ -5,14 +5,11 @@ import type { ChatDisplaySelection } from "@/features/chat/ui";
 import {
   cancelPendingFollow,
   evaluateTaskFollow,
-  followConfirmCopy,
   initialTaskFollowState,
   isFollowIntentValid,
   resolveInitialSettledSeq,
   type TaskFollowContext,
 } from "./taskFollowModel";
-
-// 書きかけの確かめと保存の流れ（runTaskFollowIntent）は taskFollowIntent.test.ts
 
 const taskRef = (number: number, link: ChatTask["link"] = "direct"): ChatTask => ({
   number,
@@ -101,12 +98,6 @@ test("isFollowIntentValid: チャット・表示中の詳細・行き先がす�
   assert.equal(isFollowIntentValid(intent, { ...base, visible: false }), false);
   assert.equal(isFollowIntentValid(intent, { ...base, chat: chatOf(100, 1, taskRef(88)) }), false);
   assert.equal(isFollowIntentValid(intent, { ...base, chat: chatOf(100, 1, null) }), false);
-});
-
-test("followConfirmCopy: 編集中と切り替え先のタスク番号を 4 桁で示す", () => {
-  const copy = followConfirmCopy({ fromTask: 42, toTask: 71 });
-  assert.match(copy.message, /0042/);
-  assert.match(copy.message, /0071/);
 });
 
 test("確認中に元のチャットへ戻ると evaluateTaskFollow が abortConfirm: true を返して確認を閉じ、表示を保つ", () => {
