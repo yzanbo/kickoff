@@ -1,6 +1,6 @@
 // 決まったデータの開発版（npm run dev:fixture。CDP 9335）で主な画面を順に記録し、変更の前後で比べる。
 //
-//   node scripts/devtools/snap-all.mjs take <名前> [--only <画面>,<画面>]（sidebar~ で終わる名前はサイドバーの組すべて）
+//   node scripts/devtools/snap-all.mjs take <名前> [--only <画面>,<画面>]（sidebar~・board~ のように ~ で終わる名前は、その頭の組すべて）
 //   node scripts/devtools/snap-all.mjs diff <前> <後> [--style] [--limit 40]
 //
 // 意味の記録（devtools/semantic.mjs）は test-records/ui/<名前>/<画面>.<テーマ>.json（コミットする）、
@@ -8,13 +8,15 @@
 // 画面ごとに保存を空にしてテーマと画面の設定だけを置き、時計を決まった起点に戻して読み込み直してから、記録が 1 秒変わらなくなるのを待って取る
 // （画面の時計は読み込んでから進むので、毎回読み込み直して「n 分前」をそろえる）。終わったら localStorage を元に戻す。
 // 記録は npm run fixture:seed で作り直して起動した直後に取る（通しの確かめは DB の接続の最後に使った時刻などをコアに残す）。
-// サイドバーの見え方の組（sidebar~<組の名前>。sidebarSnaps.mjs）は、サイドバーだけを 1 つのテーマで撮る
+// サイドバーの見え方の組（sidebar~<組の名前>。sidebarSnaps.mjs）はサイドバーだけを、ボードの見え方の組（board~<ボード>~<組の名前>。boardSnaps.mjs）は
+// ボードだけを、1 つのテーマで撮る
 import fs from "node:fs";
 import path from "node:path";
 import { STORAGE_IMPORTS, api, cdpPort, connectPage, press, rendererModule, resetPage, sleep, withSavedStorage } from "./cdp.mjs";
 import { fixedClockSource } from "./clock.mjs";
 import { FIXTURE, readFixture } from "./fixture.mjs";
 import { SEMANTIC_JS, diffSemantic, formatSemantic, formatSemanticDiff, semanticJs } from "./semantic.mjs";
+import { BOARD_COMBOS_JS, boardScreens } from "./boardSnaps.mjs";
 import { SIDEBAR_COMBOS_JS, sidebarScreens } from "./sidebarSnaps.mjs";
 import { CSS_RULES_JS, SNAPSHOT_JS, diffRecords } from "../ui-snapshot.mjs";
 
@@ -111,9 +113,10 @@ async function take(name, only) {
   const page = await connectPage({ port: cdpPort([...process.argv, "--fixture"]) });
   try {
     await page.send("Page.enable");
-    // サイドバーの組は、画面のページで保存の宣言から作る（下書きを残すための DB の印はコアに聞く）
+    // サイドバー・ボードの組は、画面のページで保存の宣言と値の一覧から作る（下書きを残すための DB の印はコアに聞く）
     const { database_id: databaseId } = await api("GET", "/api/status", null, { port: FIXTURE.api, dataDir: FIXTURE.dataDir });
-    const screens = [...SCREENS, ...sidebarScreens(await page.evaluate(SIDEBAR_COMBOS_JS), fixture, databaseId)].filter((s) => picked(only, s));
+    const combos = [...sidebarScreens(await page.evaluate(SIDEBAR_COMBOS_JS), fixture, databaseId), ...boardScreens(await page.evaluate(BOARD_COMBOS_JS), fixture, databaseId)];
+    const screens = [...SCREENS, ...combos].filter((s) => picked(only, s));
     const { identifier } = await page.send("Page.addScriptToEvaluateOnNewDocument", { source: fixedClockSource(FIXTURE.now) });
     try {
       await withSavedStorage(page, async () => {
