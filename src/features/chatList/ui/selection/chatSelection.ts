@@ -27,7 +27,7 @@ export interface ChatSelection {
 
 /**
  * 選んでいる状態（existing: いまあるチャット。消えたものは選択から外す。order: 範囲を決める画面の並び（サイドバーは見えている行の並びで、2 か所に出るチャットは 2 回入る。
- * ボードは board の boardCardIds）。current: 開いているチャット（null は開いていない）。⌘ / Shift で選び始めたとき、それも選んだものに入れる。
+ * ボードは board の boardRange: 描き分けのモデルの並び）。current: 開いているチャット（null は開いていない）。⌘ / Shift で選び始めたとき、それも選んだものに入れる。
  * spot: 行のキーから、その行の order の中の位置を引く（同じチャットが 2 か所に出る画面だけ渡す。ボードは渡さない））
  */
 export function useChatSelectionState(existing: readonly number[], order: () => readonly number[], current: number | null = null, spot?: (row: string) => Spot): ChatSelection {
@@ -39,7 +39,7 @@ export function useChatSelectionState(existing: readonly number[], order: () => 
     ids: select.ids,
     has: select.has,
     click: (e, id, row) => {
-      // 開いた直後でまだ描いていない行があれば、先にすべて描く（ボードは範囲を描いた並びから読む。サイドバーも、範囲に入った行をすぐ選んだ印つきで見せる）
+      // 開いた直後でまだ描いていない行があれば、先にすべて描く（範囲はモデルの並びで決まるが、範囲に入った行・カードをすぐ選んだ印つきで見せる）
       if (e.shiftKey) ensureAllRows();
       return select.click(e, id, current, spotOf(row));
     },

@@ -1,6 +1,6 @@
 # ボード（`features/board`）
 
-チャットのカンバン（プロジェクトのボード `KanbanBoard` と全プロジェクトのボード `AllProjectsKanban`。中身は共通の `KanbanView`）。まとまりは `bucketChats`（`src/features/chatList/AGENTS.md`）、受け入れ: `docs/features/lst.md`。
+チャットのカンバン（プロジェクトのボード `KanbanBoard` と全プロジェクトのボード `AllProjectsKanban`。中身は共通の `KanbanView`）。まとまりは chatList の `bucketChats`、受け入れ: `docs/features/lst.md`。
 
 ## 地図
 - `ui/BoardShell`・`BoardHeader`（ボードの操作の行。文言で「見出し」と呼ばない）・`KanbanBoard`・`KanbanBody`・`KanbanView`
@@ -24,8 +24,8 @@
 
 - アーカイブの絞り込み（見え方の `archive`）はサイドバーの `chatList:show-archived` と連動させない（両方のビューが同じ設定を取り合い、どちらも「変えている」になる）。
 - 全プロジェクトのボードの開閉の場所は `board:kanban:all` のまま（覚えた開閉を消さない）。
-- 複数選択はボードごとに `useChatSelectionState`（範囲は `boardCardIds`。サイドバーの選択とは別）。
-- アーカイブ済みは下に畳む部品 `ArchivedFold`。カードはどこも `ProgressiveItems` で描く。範囲の選択・ドラッグでは、先に `ensureAllRows` で残りを描く。⌘F は名前の検索欄（データで絞るので描いていないカードも）。
+- 複数選択はボードごとに `useChatSelectionState`。範囲は `boardModel.ts` のモデルの並び（`boardRange`。chatList の決まり）。
+- アーカイブ済みは下に畳む部品 `ArchivedFold`。カードはどこも `ProgressiveItems` で描く。範囲の選択・ドラッグは先に `ensureAllRows` で残りを描く。⌘F は名前の検索欄（データで絞るので描いていないカードも）。
 - フィードは届いた返答を 1 フレームの分まとめて `upsertFeedItems` で当てる（1 件ごとに描き直さない）。
 - グループの並びは DB（`groupsApi.reorderGroups`）、「No Group」の位置は画面に覚える（`groups:ungrouped-at`。サイドバーと共通。並べ方は groups の `groupOrder.ts`）。
 - レーン・グループの数は下書きも数える（サイドバーと同じ）。

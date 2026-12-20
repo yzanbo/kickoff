@@ -1,0 +1,187 @@
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import type { FoldRule } from "@/foundation/ui/hooks/foldRule";
+import type { BoardModel } from "./boardModel";
+import { ALL_OPEN, boardFoldRules, boardRangeOrder, type SavedFold } from "./boardRangeModel";
+import type { BoardKind } from "./layout";
+import { BASE_BOARD_DATA, BOARD_SNAP_UNGROUPED, boardLayoutCombos, boardModelOf, boardSnapCombos, type BoardData } from "./testing";
+
+/** 覚えた開閉がない（レーンは既定、アーカイブ済みは閉じている） */
+const DEFAULTS: SavedFold = () => null;
+/** 渡したキーだけ覚えた値（ほかは覚えていない） */
+const saved =
+  (values: Record<string, boolean>): SavedFold =>
+  (key) =>
+    values[key] ?? null;
+const keysOf = (rules: readonly FoldRule[]) => rules.flatMap((r) => (r.kind === "fold" ? [r.key] : []));
+const columnKeys = (model: BoardModel) => {
+  assert.equal(model.kind, "kanban");
+  const part = model.kind === "kanban" ? model.whole : null;
+  return part?.kind === "groups" || part?.kind === "columns" || part?.kind === "list" ? part.columns.map((c) => c.bucket.key) : [];
+};
+
+test("状態の列（ボード）: いちばん左に下書きの列、列ごとのアーカイブ済みは閉じていると範囲に入らず、開くとその列の後ろに入る", () => {
+  const model = boardModelOf("project", { view: "board", lanes: "none", columns: "state" });
+  assert.deepEqual(columnKeys(model), ["p1/status:running", "p1/status:needs_input", "p1/status:unread", "p1/status:read", "p1/status:failed"]);
+  assert.ok(model.kind === "kanban" && model.whole?.kind === "columns");
+  assert.deepEqual(model.whole.draftColumn?.map((d) => d.key), ["d1", "d2"]);
+  assert.deepEqual(model.whole.columns.flatMap((c) => c.drafts), []);
+  assert.deepEqual(boardRangeOrder(model, DEFAULTS), [1, 3, 7, 4, 5, 8]);
+  assert.deepEqual(boardRangeOrder(model, saved({ "p1/status:read/archived": true })), [1, 3, 7, 4, 5, 11, 6, 2, 8]);
+  assert.deepEqual(keysOf(boardFoldRules(model)), columnKeys(model).map((k) => `${k}/archived`));
+});
+
+test("リスト: アーカイブ済みはいちばん下の 1 つのまとまり（レーンに分けなければキー archived）で、中は状態の列の順", () => {
+  const model = boardModelOf("project", { view: "list", lanes: "none", columns: "state" });
+  assert.deepEqual(boardRangeOrder(model, DEFAULTS), [1, 3, 7, 4, 5, 8]);
+  assert.deepEqual(boardRangeOrder(model, saved({ archived: true })), [1, 3, 7, 4, 5, 8, 11, 6, 2]);
+  assert.deepEqual(keysOf(boardFoldRules(model)), ["archived"]);
+  assert.ok(model.kind === "kanban" && model.whole?.kind === "list");
+  assert.equal(model.whole.archived.count, 3);
+});
+
+test("分けない並び: 下書き → チャット、アーカイブ済みはキー flat/archived（レーンに分けたらレーンのキー/archived）", () => {
+  const model = boardModelOf("project", { view: "board", lanes: "none", columns: "none" });
+  assert.ok(model.kind === "kanban" && model.whole?.kind === "flat");
+  assert.deepEqual(model.whole.drafts.map((d) => d.key), ["d1", "d2"]);
+  assert.deepEqual(boardRangeOrder(model, DEFAULTS), [8, 7, 5, 4, 3, 1]);
+  assert.deepEqual(boardRangeOrder(model, saved({ "flat/archived": true })), [8, 7, 5, 4, 3, 1, 11, 6, 2]);
+  const lanes = boardModelOf("project", { view: "board", lanes: "worktree", columns: "none" });
+  assert.deepEqual(keysOf(boardFoldRules(lanes)), ["p1/w:main", "p1/w:main/archived", "p1/w:/wt/a", "p1/w:/wt/a/archived"]);
+});
+
+test("レーン: 閉じたレーンのカードは範囲に入らない（完了・取消のタスクのレーンは、覚えていなければ閉じている）", () => {
+  const model = boardModelOf("project", { view: "board", lanes: "task", columns: "state" });
+  assert.ok(model.kind === "kanban" && model.lanes);
+  assert.deepEqual(
+    model.lanes.map((l) => [l.bucket.key, l.open.defaultOpen]),
+    [
+      ["p1/t:1", true],
+      ["p1/t:2", false],
+      ["p1/t:none", true],
+    ],
+  );
+  assert.deepEqual(boardRangeOrder(model, DEFAULTS), [3, 1, 7, 4, 8]);
+  assert.deepEqual(boardRangeOrder(model, saved({ "p1/t:2": true })), [3, 5, 1, 7, 4, 8]);
+  assert.deepEqual(boardRangeOrder(model, saved({ "p1/t:1": false })), [1, 7, 4, 8]);
+});
+
+test("グループの列: No Group は覚えた位置、覚えていなければボードは先頭・リストはいちばん下。レーンのグループは位置を見ず No Group がいちばん下", () => {
+  const board = (data: BoardData) => columnKeys(boardModelOf("project", { view: "board", lanes: "none", columns: "groups" }, data));
+  assert.deepEqual(board(BASE_BOARD_DATA), ["p1/ungrouped", "p1/g4", "p1/g5"]);
+  assert.deepEqual(board({ ...BASE_BOARD_DATA, ungroupedAt: { 1: 1 } }), ["p1/g4", "p1/ungrouped", "p1/g5"]);
+  // 全プロジェクトのボードのリスト（プロジェクトのレーンの中のグループの列）
+  const list = (data: BoardData) => {
+    const model = boardModelOf("all", { view: "list", lanes: "project", columns: "groups" }, data);
+    return model.kind === "kanban" ? model.lanes?.map((l) => (l.part?.kind === "groups" ? l.part.columns.map((c) => c.bucket.key) : [])) : [];
+  };
+  assert.deepEqual(list(BASE_BOARD_DATA), [
+    ["p1/g4", "p1/g5", "p1/ungrouped"],
+    ["p2/g7", "p2/ungrouped"],
+  ]);
+  assert.deepEqual(list({ ...BASE_BOARD_DATA, ungroupedAt: { 1: 0 } }), [
+    ["p1/ungrouped", "p1/g4", "p1/g5"],
+    ["p2/g7", "p2/ungrouped"],
+  ]);
+  // レーン: グループ（snap-all の No Group を覚えた組）。ボードとリストのどちらも、覚えた位置によらず No Group がいちばん下
+  for (const { name, state } of BOARD_SNAP_UNGROUPED) {
+    const model = boardModelOf("project", state, { ...BASE_BOARD_DATA, ungroupedAt: { 1: 0 } });
+    assert.ok(model.kind === "kanban" && model.lanes, name);
+    assert.deepEqual(
+      model.lanes.map((l) => l.bucket.key),
+      ["p1/g4", "p1/g5", "p1/ungrouped"],
+      name,
+    );
+  }
+});
+
+test("グループ×状態: グループの列の中を状態の順に分け、アーカイブ済みはグループの列のいちばん下（キーはグループのキー/archived）", () => {
+  const byState = boardModelOf("project", { view: "board", lanes: "none", columns: "groupsState" });
+  assert.deepEqual(boardRangeOrder(byState, DEFAULTS), [4, 5, 8, 1, 7, 3]);
+  assert.deepEqual(boardRangeOrder(byState, saved({ "p1/g4/archived": true })), [4, 5, 8, 1, 7, 2, 3]);
+  // グループだけ（状態で分けない）は、グループの中が並び順のまま
+  assert.deepEqual(boardRangeOrder(boardModelOf("project", { view: "board", lanes: "none", columns: "groups" }), DEFAULTS), [8, 5, 4, 7, 1, 3]);
+});
+
+test("タスクの状態の列: 下書きはタスクなしの列の頭に入り、下書きの列は出さない", () => {
+  const model = boardModelOf("project", { view: "board", lanes: "none", columns: "taskState" });
+  assert.ok(model.kind === "kanban" && model.whole?.kind === "columns");
+  assert.equal(model.whole.draftColumn, null);
+  assert.deepEqual(
+    model.whole.columns.filter((c) => c.drafts.length > 0).map((c) => [c.bucket.key, c.drafts.map((d) => d.key)]),
+    [["p1/phase:none", ["d1", "d2"]]],
+  );
+  assert.deepEqual(boardRangeOrder(model, DEFAULTS), [3, 5, 8, 7, 4, 1]);
+});
+
+test("フィード: 返答のあるチャットを返答の新しい順に、アーカイブ済みはキー feed/archived のまとまりへ", () => {
+  const model = boardModelOf("all", { view: "feed", lanes: "project", columns: "groups" });
+  assert.equal(model.kind, "feed");
+  assert.deepEqual(boardRangeOrder(model, DEFAULTS), [4, 20, 1, 8]);
+  assert.deepEqual(boardRangeOrder(model, saved({ "feed/archived": true })), [4, 20, 1, 8, 2, 21]);
+  // プロジェクトのボードはフィードを出さない（ボードの表示で描く）
+  assert.equal(boardModelOf("project", { view: "feed", lanes: "none", columns: "state" }).kind, "kanban");
+});
+
+/** a が b の部分列か */
+const isSubsequence = (a: readonly number[], b: readonly number[]) => {
+  let i = 0;
+  for (const x of b) if (x === a[i]) i++;
+  return i === a.length;
+};
+
+test("不変条件 B1・B2: どの描き分けでも、カードは 1 つずつ違い、範囲の並びは描くカードの並びの部分列で、閉じたものの中は入らない", () => {
+  const data: BoardData[] = [BASE_BOARD_DATA, { archive: "active", ungroupedAt: {} }, { archive: "archived", ungroupedAt: {} }, { archive: "all", ungroupedAt: { 1: 1, 2: 0 } }];
+  let checked = 0;
+  for (const kind of ["project", "all"] as BoardKind[]) {
+    for (const { name, state } of boardLayoutCombos(kind)) {
+      for (const d of data) {
+        const label = `${kind} ${name} ${JSON.stringify(d)}`;
+        const model = boardModelOf(kind, state, d);
+        const all = boardRangeOrder(model, ALL_OPEN);
+        // B1: 同じカードは 2 か所に出ない
+        assert.equal(new Set(all).size, all.length, `${label}: カードが重なる`);
+        const ruleKeys = keysOf(boardFoldRules(model));
+        // 開閉のキーが重なるのは、プロジェクトのボードでレーンに分けたときのグループの列のアーカイブ済みだけ
+        // （グループの列のキーはプロジェクトのグループのキーなので、レーンが違っても同じキーで覚える。いまのまま）
+        const shared = ruleKeys.filter((k, i) => ruleKeys.indexOf(k) !== i);
+        assert.ok(
+          shared.every((k) => /\/(g\d+|ungrouped)\/archived$/.test(k)),
+          `${label}: 重なる開閉のキー ${shared.join("・")}`,
+        );
+        const keys = [...new Set(ruleKeys)];
+        // B2: 既定の開閉・1 つおきに閉じる・すべて閉じるの、どれでも部分列
+        const alternate = saved(Object.fromEntries(keys.map((k, i) => [k, i % 2 === 1])));
+        const allClosed = saved(Object.fromEntries(keys.map((k) => [k, false])));
+        for (const fold of [DEFAULTS, alternate, allClosed]) assert.ok(isSubsequence(boardRangeOrder(model, fold), all), `${label}: 範囲の並びが描く並びの部分列でない`);
+        // 1 つだけ閉じると、そのキーのまとまりの中のカードだけが抜ける（描く並びの中で続いた所。同じキーのまとまりがいくつもあれば、その数まで）
+        for (const key of keys) {
+          const range = new Set(boardRangeOrder(model, saved(Object.fromEntries(keys.map((k) => [k, k !== key])))));
+          const blocks = all.filter((id, i) => !range.has(id) && (i === 0 || range.has(all[i - 1]!))).length;
+          assert.ok(blocks <= ruleKeys.filter((k) => k === key).length, `${label}: ${key} を閉じて抜けるカードが ${blocks} か所に分かれる`);
+        }
+        // アーカイブ済みのまとまりがすべて閉じていて、レーンが開いていれば、アーカイブ済みのカードは入らない
+        const archivedClosed = saved(Object.fromEntries(keys.map((k) => [k, !k.endsWith("archived")])));
+        const archivedIds = new Set(boardRangeOrder(model, ALL_OPEN).filter((id) => [2, 6, 11, 21].includes(id)));
+        assert.deepEqual(
+          boardRangeOrder(model, archivedClosed).filter((id) => archivedIds.has(id)),
+          [],
+          `${label}: 閉じたアーカイブ済みのカードが範囲に入る`,
+        );
+        checked++;
+      }
+    }
+  }
+  assert.ok(checked > 100, `回した組が少ない（${checked}）`);
+});
+
+test("snap-all の組: 初めの見え方と 1 項目ずつ変えた組で、描き分けが重ならない（全プロジェクトのボードはリスト × 列: グループも入る）", () => {
+  for (const kind of ["project", "all"] as BoardKind[]) {
+    const combos = boardSnapCombos(kind);
+    assert.equal(combos[0]?.name, "base");
+    assert.equal(new Set(combos.map((c) => c.name)).size, combos.length);
+    const orders = combos.map((c) => JSON.stringify(boardFoldRules(boardModelOf(kind, c.state))) + boardRangeOrder(boardModelOf(kind, c.state), ALL_OPEN).join(","));
+    assert.ok(new Set(orders).size > 1, `${kind}: 描き分けが変わらない`);
+  }
+  assert.ok(boardSnapCombos("all").some((c) => c.state.view === "list" && c.state.columns === "groups"));
+});

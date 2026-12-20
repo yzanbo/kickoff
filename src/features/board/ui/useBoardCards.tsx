@@ -8,12 +8,6 @@ import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { chatItemProps, type ChatSelection } from "@/features/chatList/ui";
 import { useChatStates, type useChatRename } from "@/features/chat/ui";
 
-/** ボードのカード・リストの行の、画面に出ている上からの並び（閉じているレーン・まとまりの中は除く。ボードで選ぶときの範囲） */
-export const boardCardIds = () =>
-  [...document.querySelectorAll<HTMLElement>(".board-main [data-chat-id]")]
-    .filter((el) => !el.closest("[inert]") && !el.closest(".collapse:not(.open)"))
-    .map((el) => Number(el.dataset.chatId));
-
 /** カードの右クリックメニュー（どこに・どのチャットの） */
 export const useCardMenu = () => useContextMenu<Chat>();
 

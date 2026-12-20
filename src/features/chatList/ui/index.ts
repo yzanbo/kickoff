@@ -19,7 +19,7 @@ export { AllProjectsStateScopes } from "./activeChats/StateScopeGroup";
 export { StateChip } from "./StateChip";
 export { activeOf, ArchivableItems, archivedOf, ColumnBody } from "./ArchivableItems";
 export { chatItemProps } from "./chatItemProps";
-export { bucketMembers, newChatPlaceOf, type BucketBy, type BucketHead, type BucketKind, type ChatBucket } from "./buckets";
+export { bucketChats, bucketMembers, newChatPlaceOf, type BucketBy, type BucketHead, type BucketKind, type ChatBucket } from "./buckets";
 export { opensByDefault } from "./bucketFoldModel";
 export { chatTaskSources, dropChatsOnTask, taskDropTargetOf, type ChatTaskSource, type TaskDropTarget } from "./chatTasks";
 export { useTaskTargets } from "./taskDrop";
