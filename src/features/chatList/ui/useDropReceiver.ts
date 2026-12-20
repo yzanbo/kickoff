@@ -130,8 +130,9 @@ export function useTargetProps<T extends DropTypes<T>>() {
   const uid = useId();
   return {
     uid,
-    propsFor: <K extends keyof T & string>(kind: K, key: string | number, context: T[K]["context"], run: TargetRun<T[K]["plan"]>, id: DropTargetId = `${uid}:${key}`) => ({
-      ref: targetRef({ id, kind, context, run: run as TargetRun<never> }),
+    // ID の既定値は本体で作る（引数の既定値にテンプレート文字列を書くと、React Compiler がこの hook を最適化できない）
+    propsFor: <K extends keyof T & string>(kind: K, key: string | number, context: T[K]["context"], run: TargetRun<T[K]["plan"]>, id?: DropTargetId) => ({
+      ref: targetRef({ id: id ?? `${uid}:${key}`, kind, context, run: run as TargetRun<never> }),
     }),
   };
 }
