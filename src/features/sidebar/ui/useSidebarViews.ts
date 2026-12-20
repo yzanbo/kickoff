@@ -2,7 +2,8 @@ import { useMemo } from "react";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { addView, moveView, removeView, renameView, replaceViewState } from "@/foundation/ui/lib/namedViews";
 import { storage } from "./storage";
-import { activeSidebarView, applySidebarView, parseSidebarViews, useSidebarViewState, type SidebarView, type SidebarViewState } from "./viewFields";
+import { activeSidebarView, parseSidebarViews } from "./viewFields";
+import { applySidebarView, useSidebarViewState, type SidebarView, type SidebarViewState } from "./viewSettings";
 
 /**
  * サイドバーのビュー（見出しのタブ・⚙ のポップオーバー・設定の画面で共通）と、いまの見え方・当てる操作。

@@ -5,7 +5,7 @@ import { FOLD_ROW, FoldSection } from "@/foundation/ui/kit/FoldHead";
 import { useFold } from "@/foundation/ui/hooks/useFold";
 import { useChatStates, useChatsWithChildrenByProject } from "@/features/chat/ui";
 import { inboxBuckets, inboxByProject, inboxSections, waitingSince } from "./inboxOrder";
-import type { SidebarViewState } from "./viewFields";
+import type { SidebarViewState } from "./viewSettings";
 import { INBOX_HEADS } from "./inboxHeads";
 import { useChatRowRenderer } from "./useChatRowRenderer";
 import { useVisibleProjects } from "@/features/projects/ui";

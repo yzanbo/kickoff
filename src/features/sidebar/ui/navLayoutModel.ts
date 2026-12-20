@@ -1,5 +1,5 @@
 // サイドバーの出し分け（純粋）: 見え方と並びの様子から、ProjectNav・ProjectList が描き分ける形を決める
-import type { SidebarViewState } from "./viewFields";
+import type { SidebarViewState } from "./viewSettings";
 
 /** 出し分けに効く見え方（ビューの 4 項目） */
 export type NavView = Pick<SidebarViewState, "layout" | "waitingOn" | "waitingScope" | "waitingOrder">;

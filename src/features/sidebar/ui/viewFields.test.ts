@@ -11,11 +11,10 @@ import {
   parseSidebarViewState,
   patchOf,
   sameSidebarViewState,
-  VIEW_KEYS,
+  VIEW_FIELDS,
   viewField,
-  type SidebarView,
-  type SidebarViewState,
 } from "./viewFields";
+import { VIEW_KEYS, type SidebarView, type SidebarViewState } from "./viewSettings";
 
 const base: SidebarViewState = {
   layout: "stack",
@@ -95,6 +94,10 @@ test("describeSidebarView: 行ごとに選んだものの短い名前。要対�
     describeSidebarView({ ...base, showArchivedProjects: true, waitingOn: true, waitingScope: "project" }),
     "プロジェクト: 縦並び・最近順・2 行・アーカイブを表示 / チャット: グループ別・最近順・2 行 / 要対応: プロジェクト内・プロジェクト別",
   );
+});
+
+test("項目の表（VIEW_FIELDS）は、入口（viewSettings.ts）の項目と同じキーを同じ順に持つ（行の中のボタンとビューの説明はこの順）", () => {
+  assert.deepEqual(Object.keys(VIEW_FIELDS), VIEW_KEYS);
 });
 
 test("メニューの並び（VIEW_FIELDS の choices）と保存の宣言の選べる値は、同じ値の集まり", () => {
