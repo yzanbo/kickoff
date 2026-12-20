@@ -9,13 +9,13 @@ import { cx } from "@/foundation/ui/lib/cx";
 import { useRoute } from "@/foundation/ui/navigation/router";
 import { open as openTarget } from "@/foundation/ui/navigation/open";
 import { ProjectNav } from "./ProjectNav";
-import { chatListSettings } from "@/features/chatList/ui";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import type { SidebarController } from "./useSidebar";
 import { DropReceiverScope, useChatSelectionState, useDropReceiver, withChildChats } from "@/features/chatList/ui";
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
 import { PaneButton } from "@/features/panel/ui";
 import { storage } from "./storage";
+import { VIEW_SETTINGS } from "./viewSettings";
 import { NavRows } from "./NavRows";
 import { ensureAllRows } from "@/foundation/ui/hooks/useProgressiveRows";
 import { rovingStep, stepItem } from "@/foundation/ui/kit/list/roving";
@@ -61,7 +61,7 @@ export function Sidebar({ sidebar, onNewChat, newChatProject, onSearch, onNewPro
     if (projectsLoaded && chatsLoaded) markInteractive("sidebar");
   }, [projectsLoaded, chatsLoaded]);
   // すべてのプロジェクトのチャット（アーカイブ済みは、一覧の下に出すときだけ）とグループ（スライドしたときにすぐ見えるよう、しまったプロジェクトの分も先に読み込む）
-  const [showArchivedChats] = useSetting(chatListSettings.showArchived);
+  const [showArchivedChats] = useSetting(VIEW_SETTINGS.showArchivedChats);
   const chats = useChatsByProject({ archived: showArchivedChats });
   const groupsOf = useGroupsOf(projects.map((p) => p.id));
   const groups = Object.fromEntries(projects.map((p) => [p.id, groupsOf(p.id)]));

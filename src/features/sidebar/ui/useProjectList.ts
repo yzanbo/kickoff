@@ -3,10 +3,9 @@ import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { useVisibleProjects } from "@/features/projects/ui";
-import { chatListSettings } from "@/features/chatList/ui";
 import { waitingChats, useApprovalsLoaded, useChatStates, useChatSearch, useChatsLoaded, useChatsWithChildrenByProject } from "@/features/chat/ui";
 import { useAllDrafts, useDraftPlacesArrived } from "@/features/chatPanel/ui";
-import { storage } from "./storage";
+import { VIEW_SETTINGS } from "./viewSettings";
 import { filtersByWaiting, type NavView } from "./navLayoutModel";
 
 /**
@@ -16,17 +15,17 @@ import { filtersByWaiting, type NavView } from "./navLayoutModel";
 export function useProjectList(chats: Record<number, Chat[]>) {
   const { pending } = useChatStates();
   // 横スライド / 縦並び
-  const [layout] = useSetting(storage.settings.layout);
+  const [layout] = useSetting(VIEW_SETTINGS.layout);
   // しまった（アーカイブした）プロジェクトは、下の行の切り替えで出したときだけ、いちばん下に並べる（並べ替えはできない）
-  const [showArchived, setShowArchived] = useSetting(storage.settings.showArchivedProjects);
+  const [showArchived, setShowArchived] = useSetting(VIEW_SETTINGS.showArchivedProjects);
   // サイドバーでの並び順（上に固定したもの → ドラッグで並べ替えた順 / 最近動いた順）と、タグでの絞り込み（見出しの「タグ」。
   // 合わないプロジェクトは、固定・しまったものも含めて出さない）。sorted は絞り込む前のしまっていないもの
   const { active: sorted, visible, archived, tagFilter, loaded: visibleLoaded } = useVisibleProjects();
   // 要対応だけを出すときは、要対応のチャットか、送る前の新しいチャット（下書き）があるプロジェクトだけを並べる（チャットの一覧も開いて見せる）
-  const [waitingOnly, setWaitingOnly] = useSetting(storage.settings.waitingOnly);
+  const [waitingOnly, setWaitingOnly] = useSetting(VIEW_SETTINGS.waitingOn);
   // オンのときの出し方 × 並べ方。プロジェクトとチャットを絞るのは「要対応だけ × プロジェクト別」のときだけ
-  const [waitingScope] = useSetting(storage.settings.waitingScope);
-  const [waitingOrder] = useSetting(storage.settings.waitingOrder);
+  const [waitingScope] = useSetting(VIEW_SETTINGS.waitingScope);
+  const [waitingOrder] = useSetting(VIEW_SETTINGS.waitingOrder);
   const view: NavView = { layout, waitingOn: waitingOnly, waitingScope, waitingOrder };
   const filterByWaiting = filtersByWaiting(view);
   const drafts = useAllDrafts();
@@ -37,7 +36,7 @@ export function useProjectList(chats: Record<number, Chat[]>) {
   // すべてのプロジェクトをまたぐ検索（縦並びの上の欄）: 一致するチャットがあるプロジェクトだけを並べ、一覧も開いて見せる
   const [searchAll, setSearchAll] = useState("");
   const allSearch = useChatSearch(layout === "stack" ? searchAll : "");
-  const [showArchivedChats] = useSetting(chatListSettings.showArchived);
+  const [showArchivedChats] = useSetting(VIEW_SETTINGS.showArchivedChats);
   const hasMatch = (p: Project) => (chats[p.id] ?? []).some((r) => (!r.archived_at || showArchivedChats) && allSearch.matches(r));
   const base = filterByWaiting ? visible.filter(hasWaiting) : showArchived ? [...visible, ...archived] : visible;
   const ordered = allSearch.keyword ? base.filter(hasMatch) : base;
