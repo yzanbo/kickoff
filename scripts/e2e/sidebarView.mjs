@@ -51,8 +51,60 @@ export const DRAG_HELPERS = `
   };
 `;
 
+/**
+ * 画面の中で使う、印の出ている落とし先の名前（DRAG_HELPERS のあとに置く）。marked() はいま印の出ている落とし先の名前を並べ替えたもの:
+ * サイドバーのページの中は「p<プロジェクト ID>/…」（グループは名前・まとまりの中のアーカイブ済みはそのまとまりの名前・タスク別の見出しはその名前）、
+ * 行は「row:<行のキー>:<線の向き>」、丸は「dot:<プロジェクト名>」、ボードは「lane:<レーンの名前>」「column:<レーンの名前>/<グループの ID か none>」
+ */
+export const DROP_NAMES = `
+  const pageOf = (el) => "p" + (el.closest(".workspace-page")?.dataset.projectId ?? "-");
+  const groupName = (el) => el?.querySelector(":scope > .custom-group-head .custom-group-name")?.textContent.trim() ?? "-";
+  const laneName = (el) => el.closest(".board-lane")?.querySelector(".board-lane-label")?.textContent.trim() ?? "-";
+  const dropName = (el) =>
+    el.matches(".workspace-dot") ? "dot:" + el.title.split("（")[0]
+    : el.matches(".workspace-page") ? "page:" + el.dataset.projectId
+    : el.matches(".nested-archive") ? pageOf(el) + "/archive-in:" + groupName(el.parentElement.closest(".custom-group"))
+    : el.matches(".archive-drop.ghost") ? pageOf(el) + "/archive-ghost"
+    : el.matches(".archive-drop") ? pageOf(el) + "/archive"
+    : el.matches(".restore-drop") ? pageOf(el) + "/restore"
+    : el.matches(".custom-group") ? pageOf(el) + "/group:" + groupName(el)
+    : el.matches(".sidebar-task-drop") ? pageOf(el) + "/task:" + (el.querySelector(".status-group-label")?.textContent.trim() ?? "-")
+    : el.matches("li.chat-row-item") ? "row:" + el.dataset.rowKey + ":" + el.dataset.drop
+    : el.matches(".board-lane") ? "lane:" + laneName(el)
+    : el.matches(".board-column") ? "column:" + laneName(el) + "/" + (el.dataset.groupId ?? "none")
+    : el.className;
+  const marked = () => dropMarks().map(dropName).sort();
+`;
+
+/**
+ * 画面の中で使う、確かめの画面に答える補助（answer(label) は確かめが出るまで待ち、label の押しボタンを押して、閉じるまで待つ。確かめの見出しを返す）
+ */
+export const ANSWER_HELPER = `
+  const answer = async (label) => {
+    ${until(`document.querySelector("dialog[open] .app-dialog-title")`, "確かめが出る")}
+    const dialog = document.querySelector("dialog[open]");
+    const title = dialog.querySelector(".app-dialog-title").textContent.trim();
+    [...dialog.querySelectorAll("button")].find((b) => b.textContent.trim() === label).click();
+    ${until(`!document.querySelector("dialog[open] .app-dialog-title")`, "確かめが閉じる")}
+    return title;
+  };
+`;
+
 /** 画面の中で、条件が真になるまで待つ文（longList.mjs の until。5 秒で投げる） */
 export { until };
+
+/**
+ * API で読んだチャットが want を満たすまで待ち、そのチャットを返す（落としたあと、画面が頼んだ書き換えがコアに届くまで。5 秒で投げる）
+ */
+export async function chatUntil(ctx, chatId, want, label) {
+  let chat = null;
+  for (let i = 0; i < 100; i++) {
+    chat = (await ctx.api("GET", `/api/chats/${chatId}`)).chat;
+    if (want(chat)) return chat;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  throw new Error(`5 秒待っても「${label}」になりません（group_id ${chat?.group_id}・archived_at ${chat?.archived_at}・task ${JSON.stringify(chat?.task ?? null)}）`);
+}
 
 /**
  * alpha（hash を渡せばその画面）を開き、ビュー「標準」に view（見え方の項目の一部）を重ねて当て、folds（開閉のキー）を開いて、行が出るまで待つ
