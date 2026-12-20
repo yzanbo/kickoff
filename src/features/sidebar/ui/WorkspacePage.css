@@ -1,0 +1,33 @@
+/* ==== サイドバーの 1 つのプロジェクトのページ（WorkspacePage。並べ方ごとの違いは ProjectList.css・ProjectNav.css） ==== */
+@layer feature {
+  /*
+   * 一覧のページ: まわりは --gutter。スクロールバーの場所をいつも空けておき（出る・出ないで中身の幅が変わらないように）、
+   * そのぶん右の余白を減らして、見た目の右の余白は --gutter のままにする（--scrollbar-w が --gutter より太い分は 0 に丸まる）
+   */
+
+  .workspace-page {
+    flex: 0 0 100%;
+    min-width: 0;
+    padding: var(--gutter) calc(var(--gutter) - var(--scrollbar-w)) var(--gutter) var(--gutter);
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+  }
+
+  /*
+   * ほかのプロジェクトのチャットを、プロジェクトのまとまりへドラッグしているとき（落とすと、確かめてからそのプロジェクトへ移す）。
+   * 色はほかのチャットの落とし先（.drop-target）と同じ。まとまりは見出しのカードも含めて囲む
+   */
+
+  .workspace-page.chat-drop-over {
+    outline: 1px dashed var(--accent);
+    outline-offset: -1px;
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+
+  /* グループを作り始める入力欄（見出しの形で、開閉の矢印の分だけ右へ寄せる） */
+
+  .editing.custom-group-head {
+    padding-left: 20px;
+  }
+}

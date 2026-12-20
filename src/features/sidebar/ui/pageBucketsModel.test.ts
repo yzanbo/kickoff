@@ -9,7 +9,7 @@ import { arrangeBuckets, bucketChats } from "@/features/chatList/ui/testing";
 import { keepEmptyBucket, mainRowChats, pageBuckets, pageChats } from "./pageBucketsModel";
 import type { RowBucket, RowTable } from "./rowTableModel";
 import { BASE_ROW_DATA, ROW_DATA_VARIANTS, copyOrderOf, pageTableOf, sidebarOrderCombos, standardSidebarView, type RowData } from "./testing";
-import type { SidebarViewState } from "./viewFields";
+import type { SidebarViewState } from "./viewSettings";
 
 /** 一覧の置き場のいちばん外の行（子の行と要対応の置き場の行は除く）を描く順に、入ったいちばん外のまとまりのキーと一緒に */
 function listRows(table: RowTable): { id: number; top: string }[] {

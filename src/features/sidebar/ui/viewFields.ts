@@ -1,5 +1,6 @@
-// サイドバーのビューの項目の表（見え方の 11 項目）。型・読む・比べる・当てる・⚙ のポップオーバーのボタン・設定の画面の欄・一覧の説明は、この表を回して作る。
-// 項目を足すときは、保存の宣言（持ち主の storage.ts）と VIEW_SETTINGS・VIEW_FIELDS の 1 行と、初めのビュー（initialViews.ts）を足す
+// サイドバーのビューの項目の表（見え方の 11 項目）。比べる・⚙ のポップオーバーのボタン・設定の画面の欄・一覧の説明・保存したビューの読み方は、この表を回して作る。
+// 11 項目を読む・当てる入口（項目の設定 VIEW_SETTINGS と型）は viewSettings.ts。
+// 項目を足すときは、保存の宣言（持ち主の storage.ts）と VIEW_SETTINGS（viewSettings.ts）・VIEW_FIELDS の 1 行と、初めのビュー（initialViews.ts）を足す
 import {
   Archive,
   ArchiveX,
@@ -19,32 +20,8 @@ import {
   ToggleRight,
   type LucideIcon,
 } from "lucide-react";
-import { useSyncExternalStore } from "react";
-import type { NamedView } from "@/foundation/ui/lib/namedViews";
-import { readSetting, subscribeSetting, writeSetting, type Setting, type SettingValue } from "@/foundation/ui/storage";
-import { CHAT_GROUPINGS, CHAT_ORDERS, chatListSettings, GROUPING_META, ORDER_META } from "@/features/chatList/ui";
-import { projectsSettings } from "@/features/projects/ui";
-import { storage } from "./storage";
-
-/** 項目の設定（ビューはこの組を覚えるだけで、当てるときにそれぞれの設定へ書く） */
-export const VIEW_SETTINGS = {
-  layout: storage.settings.layout,
-  projectOrder: projectsSettings.listOrder,
-  projectCompact: chatListSettings.projectCompact,
-  showArchivedProjects: storage.settings.showArchivedProjects,
-  grouping: chatListSettings.sections,
-  chatOrder: chatListSettings.order,
-  chatCompact: chatListSettings.compact,
-  showArchivedChats: chatListSettings.showArchived,
-  waitingOn: storage.settings.waitingOnly,
-  waitingScope: storage.settings.waitingScope,
-  waitingOrder: storage.settings.waitingOrder,
-} as const;
-
-/** ビューに入れる見え方（⚙ のポップオーバーの 3 行のボタンの値。それぞれの設定と 1 対 1） */
-export type SidebarViewState = { -readonly [K in keyof typeof VIEW_SETTINGS]: SettingValue<(typeof VIEW_SETTINGS)[K]> };
-export type ViewKey = keyof SidebarViewState;
-export type SidebarView = NamedView<SidebarViewState>;
+import { CHAT_GROUPINGS, CHAT_ORDERS, GROUPING_META, ORDER_META } from "@/features/chatList/ui";
+import { VIEW_KEYS, type SidebarView, type SidebarViewState, type ViewKey } from "./viewSettings";
 
 type Value = string | boolean;
 /** 選択肢 1 つ（short = ボタン・欄に出すいまの値 / label = メニューの項目と説明） */
@@ -212,14 +189,11 @@ export const VIEW_FIELDS: { [K in ViewKey]: ViewField<SidebarViewState[K]> } = {
   },
 };
 
-export const VIEW_KEYS = Object.keys(VIEW_FIELDS) as ViewKey[];
-
 /** ビューを消しても残るもの（削除の確かめの説明。見出しのタブと設定の画面で同じ） */
 export const SIDEBAR_REMOVE_NOTE = "サイドバーの見え方はいまのまま残ります。";
 
 /** 項目 1 つ（表を回すときに値の型をそろえて読む） */
 export const viewField = (key: ViewKey) => VIEW_FIELDS[key] as unknown as ViewField<Value>;
-const settingOf = (key: ViewKey) => VIEW_SETTINGS[key] as Setting<Value>;
 export const keysOfRow = (row: ViewRow) => VIEW_KEYS.filter((k) => VIEW_FIELDS[k].row === row);
 export const choiceMeta = (key: ViewKey, value: Value) => (viewField(key).meta as Record<string, ChoiceMeta>)[String(value)];
 export const fieldEnabled = (key: ViewKey, state: SidebarViewState) => viewField(key).enabledWhen?.(state) ?? true;
@@ -266,25 +240,3 @@ export function describeSidebarView(s: SidebarViewState): string {
     .map((row) => `${ROW_LABELS[row]}: ${keysOfRow(row).map(brief).filter(Boolean).join("・")}`)
     .join(" / ");
 }
-
-/** いまの見え方を読む */
-export const readSidebarView = () => Object.fromEntries(VIEW_KEYS.map((k) => [k, readSetting(settingOf(k))])) as SidebarViewState;
-
-/** 見え方を当てる（渡した項目をそれぞれの設定に書く） */
-export function applySidebarView(state: Partial<SidebarViewState>): void {
-  for (const k of VIEW_KEYS) if (k in state) writeSetting(settingOf(k), state[k] as Value);
-}
-
-let lastView: SidebarViewState | undefined;
-const snapshotView = () => {
-  const next = readSidebarView();
-  if (lastView && VIEW_KEYS.every((k) => lastView?.[k] === next[k])) return lastView;
-  return (lastView = next);
-};
-const subscribeView = (listener: () => void) => {
-  const offs = VIEW_KEYS.map((k) => subscribeSetting(settingOf(k), listener));
-  return () => offs.forEach((off) => off());
-};
-
-/** いまの見え方（どれかの設定が変わったら描き直す） */
-export const useSidebarViewState = () => useSyncExternalStore(subscribeView, snapshotView);

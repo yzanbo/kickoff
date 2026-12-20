@@ -33,7 +33,7 @@ const COMPARE = inSidebar(`
 
 /** 画面の中で、見え方（state）を当て、開閉（folds: キー → 開くか）を覚えさせる式 */
 const apply = (state, folds = {}) => `(async () => {
-  (await import(${JSON.stringify(rendererModule("src/features/sidebar/ui/viewFields.ts"))})).applySidebarView(${JSON.stringify(state)});
+  (await import(${JSON.stringify(rendererModule("src/features/sidebar/ui/viewSettings.ts"))})).applySidebarView(${JSON.stringify(state)});
   const f = await import(${FOLD});
   for (const [key, open] of Object.entries(${JSON.stringify(folds)})) f.setFold("sidebar", key, open);
   return 1;

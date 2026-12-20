@@ -2,7 +2,8 @@ import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { ChoiceField } from "@/foundation/ui/kit/ChoiceField";
 import { HeadMenu, HeadToggle } from "./HeadMenu";
-import { choiceMeta, fieldEnabled, patchOf, viewField, type SidebarViewState, type TunerContext, type ViewKey } from "./viewFields";
+import { choiceMeta, fieldEnabled, patchOf, viewField, type TunerContext } from "./viewFields";
+import type { SidebarViewState, ViewKey } from "./viewSettings";
 
 type Value = string | boolean;
 /** 設定の画面の選ぶ欄の値（オン・オフは on / off） */

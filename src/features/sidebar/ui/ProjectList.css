@@ -47,21 +47,6 @@
   }
 
   /*
-   * サイドバーのチャット一覧: スクロールバーの場所をいつも空けておき（出る・出ないで中身の幅が変わらないように）、
-   * そのぶん右の余白を減らして、見た目の右の余白は --gutter のままにする
-   */
-
-  /* 一覧のページ: まわりは --gutter。右はスクロールバー（--scrollbar-w）の場所をいつも空ける（--gutter より太い分は 0 に丸まる） */
-
-  .workspace-page {
-    flex: 0 0 100%;
-    min-width: 0;
-    padding: var(--gutter) calc(var(--gutter) - var(--scrollbar-w)) var(--gutter) var(--gutter);
-    overflow-y: auto;
-    scrollbar-gutter: stable;
-  }
-
-  /*
    * サイドバーのプロジェクトの見出し。名前の前の印（ProjectMark）＋ プロジェクトの色の薄い地（地の色は project-mark.css で、画面の見出しの名前・バッジと共通）。
    * 開閉の矢印は灰色（画面の見出し・バッジなどほかの場所の出し方とそろえる）
    */

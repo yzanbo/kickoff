@@ -11,11 +11,10 @@ import {
   parseSidebarViewState,
   patchOf,
   sameSidebarViewState,
-  VIEW_KEYS,
+  VIEW_FIELDS,
   viewField,
-  type SidebarView,
-  type SidebarViewState,
 } from "./viewFields";
+import { VIEW_KEYS, type SidebarView, type SidebarViewState } from "./viewSettings";
 
 const base: SidebarViewState = {
   layout: "stack",
@@ -73,6 +72,16 @@ test("初めのビュー: 標準・コンパクト・要対応の順で、どれ
   assert.equal(sameSidebarViewState(standard.state, waiting.state), false);
 });
 
+test("保存したビュー: 前に保存した形（11 個のキーを文字で書いた JSON）をそのまま読み、初めのビューも捨てない", () => {
+  // VIEW_KEYS・SidebarViewState から作らない（キーの名前か値の形を変えると、parseSidebarViewState が保存したビューを捨てるので、ここで落ちるように）
+  const saved = JSON.parse(
+    '{"id":"v1","name":"自分のビュー","state":{"layout":"slide","projectOrder":"manual","projectCompact":true,"showArchivedProjects":true,"grouping":"task","chatOrder":"status","chatCompact":false,"showArchivedChats":true,"waitingOn":true,"waitingScope":"only","waitingOrder":"status"}}',
+  ) as { id: string; name: string; state: unknown };
+  assert.deepEqual(parseSidebarViews([saved]), [saved]);
+  const initial = storage.settings.savedViews.initial;
+  assert.equal(parseSidebarViews(initial).length, initial.length);
+});
+
 test("patchOf: プロジェクト内の上にするときは並べ方をプロジェクト別に戻す（ほかの出し方はそのまま）", () => {
   assert.deepEqual(patchOf("waitingScope", "project"), { waitingScope: "project", waitingOrder: "project" });
   assert.deepEqual(patchOf("waitingScope", "only"), { waitingScope: "only" });
@@ -85,6 +94,10 @@ test("describeSidebarView: 行ごとに選んだものの短い名前。要対�
     describeSidebarView({ ...base, showArchivedProjects: true, waitingOn: true, waitingScope: "project" }),
     "プロジェクト: 縦並び・最近順・2 行・アーカイブを表示 / チャット: グループ別・最近順・2 行 / 要対応: プロジェクト内・プロジェクト別",
   );
+});
+
+test("項目の表（VIEW_FIELDS）は、入口（viewSettings.ts）の項目と同じキーを同じ順に持つ（行の中のボタンとビューの説明はこの順）", () => {
+  assert.deepEqual(Object.keys(VIEW_FIELDS), VIEW_KEYS);
 });
 
 test("メニューの並び（VIEW_FIELDS の choices）と保存の宣言の選べる値は、同じ値の集まり", () => {

@@ -7,7 +7,8 @@ import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { InlineName } from "@/foundation/ui/kit/InlineName";
 import { useSidebarViews, type SidebarViews } from "./useSidebarViews";
 import { SettingsFieldControl } from "./ViewFieldControl";
-import { describeSidebarView, newSidebarViewName, SIDEBAR_REMOVE_NOTE, VIEW_KEYS, type SidebarView, type SidebarViewState } from "./viewFields";
+import { describeSidebarView, newSidebarViewName, SIDEBAR_REMOVE_NOTE } from "./viewFields";
+import { VIEW_KEYS, type SidebarView, type SidebarViewState } from "./viewSettings";
 import { SettingsMark } from "@/features/settings/ui";
 import { SIDEBAR_VIEWS_ITEM_NAME } from "@shared/sidebar/settingsNames";
 

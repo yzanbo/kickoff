@@ -6,7 +6,7 @@ import { focusAfterLoss, pageTableId, rangeOrder, spotOf, stepOrder, stepRow, vi
 import type { RowBucket, RowEntry, RowTable } from "./rowTableModel";
 import { NO_FRAME, projectFold, type SidebarFrame } from "./sidebarFrameModel";
 import { BASE_ROW_DATA, ROW_DATA_VARIANTS, inboxTableOf, pageTableOf, sidebarOrderCombos, standardSidebarView } from "./testing";
-import type { SidebarViewState } from "./viewFields";
+import type { SidebarViewState } from "./viewSettings";
 
 /** 決まったデータのページのプロジェクト（testing.ts の PROJECT） */
 const PAGE = 1;

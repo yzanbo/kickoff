@@ -49,7 +49,7 @@ export function sidebarScreens(combos, fixture, databaseId) {
     // 初めて開くと当たる「標準」が当たってから（選んだビューを覚えてから）組の見え方を当てる。開閉はそのあとに開く
     pre: `${STORAGE_IMPORTS}
       for (let i = 0; i < 100 && !s.readSetting(k.sidebar.viewSelected); i++) await new Promise((r) => setTimeout(r, 50));
-      (await import(${JSON.stringify(rendererModule("src/features/sidebar/ui/viewFields.ts"))})).applySidebarView(${JSON.stringify(state)});
+      (await import(${JSON.stringify(rendererModule("src/features/sidebar/ui/viewSettings.ts"))})).applySidebarView(${JSON.stringify(state)});
       ${folds.map((key) => `f.setFold("sidebar", ${JSON.stringify(key)}, true);`).join(" ")}`,
   });
   const byName = new Map(combos.map((c) => [c.name, c]));

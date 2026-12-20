@@ -4,7 +4,7 @@ import { defineNewProjectAfter, type ProjectChat, type ProjectChats } from "@/fe
 import { reportFailure } from "@/foundation/ui/kit/ask";
 import { confirmMoveChatToProject } from "./chatActions";
 import { useKnownChat } from "./store/knownChatHooks";
-import { currentChats, knownChat, useChats, useChatsValue } from "./store/knownChats";
+import { currentChats, knownChat, useChats, useChatsLoaded, useChatsValue } from "./store/knownChats";
 
 declare module "@/features/projects/ui/new/openNewProject" {
   interface NewProjectAfterMap {
@@ -15,6 +15,11 @@ declare module "@/features/projects/ui/new/openNewProject" {
 
 function useChatsValueOf<T extends string | number>(select: (chats: readonly ProjectChat[]) => T, enabled: boolean): T | undefined {
   return useChatsValue(select, enabled);
+}
+
+/** アーカイブしていないチャットの一覧が届いたか（enabled でなければ読まず true） */
+function useChatsLoadedOf(enabled: boolean): boolean {
+  return useChatsLoaded(enabled) || !enabled;
 }
 
 function useLoad(projectId: number) {
@@ -30,6 +35,7 @@ export const chatsForProjects: ProjectChats = {
   useKnownChat: useKnown,
   currentChats: (projectId) => currentChats({ projectId }),
   useChatsValue: useChatsValueOf,
+  useChatsLoaded: useChatsLoadedOf,
   useLoad,
 };
 

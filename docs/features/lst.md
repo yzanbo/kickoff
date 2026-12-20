@@ -90,7 +90,7 @@
 | LST-063 | タブを外へドラッグして別ウィンドウで開く | panel | T:tabDragOut |
 | LST-064 | チャットのパネルのチャットを別ウィンドウ（タブの列つき）で開く | panel | T:tabTransfer |
 | LST-065 | ブラウザ・ターミナルのタブを別ウィンドウで開く | panel | M |
-| LST-066 | 左のサイドバーを別ウィンドウで開く | 土台:ui | T:popoutNavigation |
+| LST-066 | 左のサイドバーを別ウィンドウで開く | 土台:ui | T:popoutNavigation,currentProjectModel |
 | LST-067 | ⌘K でプロジェクト・チャット・ノートへ移る | palette | E:palette-open |
 | LST-068 | ⌘K でチャット・ノートの文言を探す | palette | M |
 | LST-086 | ⌘K で打った言葉との合い方の順に並べる（ひらがなとカタカナ・全角と半角を同じに・飛び飛びでも当てる・名前がぴったりなら先頭） | palette | T:nameMatch,arrangeModel |

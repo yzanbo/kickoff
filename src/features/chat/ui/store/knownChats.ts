@@ -234,9 +234,9 @@ export function useChildChats({ archived = false }: { archived?: boolean } = {})
   return useSyncExternalStore(subscribeChats, () => childView(archived));
 }
 
-/** アーカイブしていないチャットの一覧が届いたか（起動の時刻の記録でサイドバーが読む） */
-export function useChatsLoaded(): boolean {
-  return useStoreStatus(activeChats).loaded;
+/** アーカイブしていないチャットの一覧が届いたか（起動の時刻の記録・サイドバーの並び。enabled でなければ読み込みを頼まない） */
+export function useChatsLoaded(enabled = true): boolean {
+  return useStoreStatus(activeChats, { active: enabled }).loaded;
 }
 
 /** すべてのプロジェクトのチャットを、プロジェクトごとに（サイドバー。archived: アーカイブ済みも含める） */

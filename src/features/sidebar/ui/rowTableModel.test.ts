@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { isFoldOpen } from "@/foundation/ui/hooks/foldRule";
 import type { RowBucket, RowEntry, RowTable } from "./rowTableModel";
 import { BASE_ROW_DATA, ROW_DATA_VARIANTS, inboxTableOf, pageTableOf, sidebarOrderCombos, standardSidebarView, type RowData } from "./testing";
-import type { SidebarViewState } from "./viewFields";
+import type { SidebarViewState } from "./viewSettings";
 
 /** 表のすべての行（子の行・アーカイブ済みの子の行も）を、描く順に、親の行と入ったまとまりと一緒に */
 function allRows(table: RowTable): { row: RowEntry; parent: RowEntry | null; bucket: RowBucket }[] {

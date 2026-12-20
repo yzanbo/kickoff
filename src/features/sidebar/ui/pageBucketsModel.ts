@@ -8,7 +8,7 @@ import type { PlacedDraft } from "@/features/chatPanel/ui";
 import { pinnedKey, projectKey, type BucketHead, type ChatBucket, type ChatGrouping } from "@/features/chatList/ui";
 import { unplacedDrafts, type DraftSlot, type DraftsAfter } from "./sidebarDrafts";
 import type { EmptyGuide, EmptyGuides, PageLayout } from "./bucketViewModel";
-import type { SidebarViewState } from "./viewFields";
+import type { SidebarViewState } from "./viewSettings";
 
 type Bucket = ChatBucket<PlacedDraft>;
 

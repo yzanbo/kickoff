@@ -1,5 +1,5 @@
 // サイドバーの見え方の組（表のテスト・snap-all・e2e が同じ組を使う。テストからだけ使う。snap-all・e2e は画面のページで開発の Vite から import する）。
-// 値の一覧は保存の宣言（viewFields.ts の VIEW_SETTINGS が指す、各機能の storage.ts）から作る: choice は choices、flag は [false, true]。
+// 値の一覧は保存の宣言（viewSettings.ts の VIEW_SETTINGS が指す、各機能の storage.ts）から作る: choice は choices、flag は [false, true]。
 // メニューの並び（VIEW_FIELDS の choices）は画面の順なので使わない（同じ値の集まりかは viewFields.test.ts が見る）
 import type { Setting } from "@/foundation/ui/storage";
 import { crossed, distinctCombos, eachOneChanged, namedCombo, BASE_COMBO, type Combo, type ValueTable } from "@shared/foundation/testing/combos";
@@ -14,7 +14,8 @@ import { chatListOptions } from "@/features/chatList/ui";
 import { arrangeBuckets, bucketChats, chatListOrder, type BucketContext } from "@/features/chatList/ui/testing";
 import { ungroupedPosition } from "@/features/groups/ui";
 import { DEFAULT_SIDEBAR_VIEWS } from "./initialViews";
-import { parseSidebarViewState, sameSidebarViewState, VIEW_KEYS, VIEW_SETTINGS, type SidebarViewState, type ViewKey } from "./viewFields";
+import { parseSidebarViewState, sameSidebarViewState } from "./viewFields";
+import { VIEW_KEYS, VIEW_SETTINGS, type SidebarViewState, type ViewKey } from "./viewSettings";
 import { draftSlots, keepEmptyBucket, mainRowChats, pageBuckets, pageChats, pageFlags, type PageBuckets } from "./pageBucketsModel";
 import { pageRowTable, type RowTable } from "./rowTableModel";
 import { inboxRowTable, type InboxTable } from "./inboxRowsModel";

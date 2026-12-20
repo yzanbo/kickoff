@@ -35,7 +35,7 @@ const PAGES = `
   };
 `;
 
-const viewFields = JSON.stringify(rendererModule("src/features/sidebar/ui/viewFields.ts"));
+const viewSettings = JSON.stringify(rendererModule("src/features/sidebar/ui/viewSettings.ts"));
 const commands = JSON.stringify(rendererModule("src/features/sidebar/ui/commands.ts"));
 
 export default {
@@ -53,7 +53,7 @@ export default {
         let t0 = performance.now();
         while (tablePage() === first.table && performance.now() - t0 < 5000) await frame();
         const moved = await settled();
-        const { applySidebarView } = await import(${viewFields});
+        const { applySidebarView } = await import(${viewSettings});
         applySidebarView({ waitingScope: "only", waitingOrder: "status" });
         t0 = performance.now();
         while (document.querySelector(".workspace-track") && performance.now() - t0 < 5000) await frame();

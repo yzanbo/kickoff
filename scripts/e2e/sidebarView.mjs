@@ -115,7 +115,7 @@ export async function openSidebar(ctx, view = {}, folds = [], hash = `#/projects
   await ctx.eval(`(async () => {
     ${STORAGE_IMPORTS}
     ${until("s.readSetting(k.sidebar.viewSelected)", "サイドバーのビューが当たる")}
-    (await import(${JSON.stringify(rendererModule("src/features/sidebar/ui/viewFields.ts"))})).applySidebarView(${JSON.stringify(view)});
+    (await import(${JSON.stringify(rendererModule("src/features/sidebar/ui/viewSettings.ts"))})).applySidebarView(${JSON.stringify(view)});
     ${folds.map((k) => `f.setFold("sidebar", ${JSON.stringify(k)}, true);`).join(" ")}
     return 1;
   })()`);

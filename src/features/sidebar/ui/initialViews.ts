@@ -1,8 +1,8 @@
-// サイドバーのビューの初めの値（保存の宣言は storage.ts。形は viewFields.ts の SidebarViewState）
+// サイドバーのビューの初めの値（保存の宣言は storage.ts。形は viewSettings.ts の SidebarViewState）
 import type { StoredView } from "@/foundation/ui/storage";
 
 /**
- * サイドバーのビュー（プロジェクト・チャット・要対応の見え方の組に名前を付けたもの。viewFields.ts の SidebarViewState）。
+ * サイドバーのビュー（プロジェクト・チャット・要対応の見え方の組に名前を付けたもの。viewSettings.ts の SidebarViewState）。
  * 初めは「標準」「コンパクト」「要対応」の順。すべて消したら [] を覚え、初めのビューには戻さない（ボードの保存したビューと同じ）
  */
 const sidebarView = (id: string, name: string, state: Readonly<Record<string, unknown>>): StoredView => ({
