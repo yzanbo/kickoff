@@ -27,7 +27,7 @@ import { storage } from "./storage";
 const succeeded = ({ result }: ToolRowProps): boolean => result !== undefined && !result.is_error;
 
 export const contributes = [
-  appHosts.item(projectDraftCleanup("tasks.draftCleanup", [storage.settings.promptDraft])),
+  appHosts.item(projectDraftCleanup("tasks.draftCleanup", [storage.settings.promptDraft, storage.settings.addDraft])),
   // ツールパネルの「タスク」の画面（ツールバーのアイコンと、開く・閉じるの項目も）
   ...toolViewContributions(tasksView),
   // 一覧のまとまりの一時的な開きと押して畳んだ印を、新しいチャットが見えたら作り直す（一覧が描かれていない間も。メインのウィンドウとツールパネルの別ウィンドウ）

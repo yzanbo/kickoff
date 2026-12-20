@@ -9,6 +9,7 @@ import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { fieldKeys } from "@/foundation/ui/kit/keys";
 import { formatDayTime, formatFullDateTime } from "@/foundation/ui/lib/time";
 import { StepProgressBar } from "@/features/tasks/ui/parts/StepProgressBar";
+import { useMoveCurrentDraft } from "./addDrafts";
 import { StepTextEditor } from "./StepTextEditor";
 import { stepListFoldKey, stepRowFoldKey, taskSectionFoldKey } from "./taskFoldKeys";
 import { stepDisplayOf, stepsViewOf, type StepListView } from "./taskStepsModel";
@@ -136,6 +137,8 @@ export function TaskSteps({ projectId, detail }: { projectId: number; detail: Ta
   const { number, state } = detail.task;
   const fold = useFold("tasks", taskSectionFoldKey(projectId, number, "steps"), { defaultOpen: true });
   const view = stepsViewOf(detail);
+  const target = view.lists.find((list) => list.current)?.target;
+  useMoveCurrentDraft(projectId, number, target === "current" ? null : (target ?? null));
   const showStepBar = state === "implementing";
   return (
     <div className={FOLD_ROW.wrap}>

@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { test, vi } from "vitest";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { storage } from "@/features/tasks/ui/storage";
-import { listDraftTarget, stepDraftBody, submitAddDraft } from "./addDrafts";
+import { forgetTaskDrafts, listDraftTarget, moveCurrentDraft, stepDraftBody, submitAddDraft } from "./addDrafts";
 
-installMemoryStorage();
+const { local } = installMemoryStorage();
 
 const settingOf = storage.settings.addDraft;
 
@@ -71,4 +71,102 @@ test("別ウィンドウが欄をロックしている間は予約も送信も�
     assert.equal(await submitAddDraft(key, () => assert.fail("ロック中は送らない")), false);
   });
   assert.equal(readSetting(setting)?.text, "a");
+});
+
+test("タスクを消すとそのタスクの欄だけが消え、遅い失敗応答でも復活しない", async () => {
+  const key = "2:3:current";
+  const setting = settingOf(key);
+  const review = settingOf("2:3:review:5:spec");
+  const other = settingOf("2:30:current");
+  const otherProject = settingOf("1:3:current");
+  const draft = { text: "a", revision: "a" };
+  for (const field of [setting, review, other, otherProject]) writeSetting(field, draft);
+  assert.equal(await submitAddDraft(key, async () => {
+    forgetTaskDrafts(2, 3);
+    return false;
+  }), false);
+  assert.equal(readSetting(setting), null);
+  assert.equal(readSetting(review), null);
+  assert.deepEqual(readSetting(other), draft);
+  assert.deepEqual(readSetting(otherProject), draft);
+});
+
+for (const success of [true, false]) {
+  test(`移し先への送信結果が ${success ? "成功" : "失敗"} のとき、移す元と送信した文を正しく片付ける`, async () => {
+    const number = success ? 6 : 7;
+    const from = settingOf(`1:${number}:current`);
+    const toKey = `1:${number}:list:2`;
+    const to = settingOf(toKey);
+    const a = { text: "元", revision: "a" };
+    const b = { text: "移し先", revision: "b" };
+    writeSetting(from, a);
+    writeSetting(to, b);
+    const sent = Promise.withResolvers<void>();
+    const reply = Promise.withResolvers<boolean>();
+    const shipping = submitAddDraft(toKey, () => {
+      sent.resolve();
+      return reply.promise;
+    });
+    await sent.promise;
+    const moving = moveCurrentDraft(1, number, "list:2");
+    try {
+      assert.deepEqual(readSetting(from), a);
+      assert.deepEqual(readSetting(to), b);
+    } finally {
+      reply.resolve(success);
+      await Promise.all([moving, shipping]);
+    }
+    assert.deepEqual(readSetting(from), success ? null : a);
+    assert.deepEqual(readSetting(to), success ? a : b);
+  });
+}
+
+test("リストがない欄から送信中にリストができても、送信に成功した文は移さない", async () => {
+  const key = "1:8:current";
+  const from = settingOf(key);
+  const to = settingOf("1:8:list:2");
+  writeSetting(from, { text: "元", revision: "a" });
+  const sent = Promise.withResolvers<void>();
+  const reply = Promise.withResolvers<boolean>();
+  const shipping = submitAddDraft(key, () => {
+    sent.resolve();
+    return reply.promise;
+  });
+  await sent.promise;
+  const moving = moveCurrentDraft(1, 8, "list:2");
+  try {
+    assert.equal(readSetting(to), null);
+  } finally {
+    reply.resolve(true);
+    await Promise.all([moving, shipping]);
+  }
+  assert.equal(readSetting(from), null);
+  assert.equal(readSetting(to), null);
+});
+
+test("移し先に保存できなければ、元の書きかけを残す", async ({ onTestFinished }) => {
+  const from = settingOf("1:9:current");
+  const to = settingOf("1:9:list:2");
+  const draft = { text: "元", revision: "a" };
+  writeSetting(from, draft);
+  const denied = vi.spyOn(local, "setItem").mockImplementation(() => { throw new DOMException("保存容量", "QuotaExceededError"); });
+  onTestFinished(() => denied.mockRestore());
+  await moveCurrentDraft(1, 9, "list:2");
+  assert.equal(readSetting(to), null);
+  assert.deepEqual(readSetting(from), draft);
+});
+
+test("待機を中止した移動はロックが空いてからも実行されない", async () => {
+  const from = settingOf("1:10:current");
+  const to = settingOf("1:10:list:2");
+  const draft = { text: "元", revision: "a" };
+  writeSetting(from, draft);
+  const controller = new AbortController();
+  await navigator.locks.request(from.key, async () => {
+    const moving = moveCurrentDraft(1, 10, "list:2", controller.signal);
+    controller.abort();
+    await assert.rejects(moving, { name: "AbortError" });
+  });
+  assert.equal(readSetting(to), null);
+  assert.deepEqual(readSetting(from), draft);
 });
