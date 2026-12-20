@@ -24,6 +24,8 @@ export interface ProjectChats {
   currentChats(projectId: number): readonly ProjectChat[];
   /** アーカイブしていないチャットの一覧から選んだ値（結果が変わったときだけ描き直す。enabled でなければ読まず undefined） */
   useChatsValue<T extends string | number>(select: (chats: readonly ProjectChat[]) => T, enabled: boolean): T | undefined;
+  /** アーカイブしていないチャットの一覧が届いたか（enabled でなければ読まず true。読み込みに失敗している間は false） */
+  useChatsLoaded(enabled: boolean): boolean;
   /** そのプロジェクトのチャットの一覧を読み終えたか（プロジェクトの画面は届くまで前のプロジェクトを出す） */
   useLoad(projectId: number): ProjectLoad;
 }
@@ -37,7 +39,7 @@ export const projectChats = definePoint<ProjectChats>("projectChats", { key: () 
 export const projectGroups = definePoint<ProjectGroups>("projectGroups", { key: () => "groups" });
 
 const LOADED: ProjectLoad = { loaded: true, error: undefined };
-const NO_CHATS: ProjectChats = { useKnownChat: () => undefined, currentChats: () => [], useChatsValue: () => undefined, useLoad: () => LOADED };
+const NO_CHATS: ProjectChats = { useKnownChat: () => undefined, currentChats: () => [], useChatsValue: () => undefined, useChatsLoaded: () => true, useLoad: () => LOADED };
 const NO_GROUPS: ProjectGroups = { useLoad: () => LOADED };
 
 /** 登録された実装（hook の名前にしない。理由は files の filesGit.ts の filesGitImpl） */
@@ -51,6 +53,10 @@ export function useKnownProjectChat(id: number): ProjectChat | undefined {
 
 export function useProjectChatsValue<T extends string | number>(select: (chats: readonly ProjectChat[]) => T, enabled: boolean): T | undefined {
   return chatsImpl().useChatsValue(select, enabled);
+}
+
+export function useProjectChatsLoaded(enabled: boolean): boolean {
+  return chatsImpl().useChatsLoaded(enabled);
 }
 
 export function useProjectChatsLoad(projectId: number): ProjectLoad {

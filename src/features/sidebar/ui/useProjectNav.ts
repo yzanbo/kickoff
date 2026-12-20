@@ -8,7 +8,7 @@ import { useCommandHandler } from "@/foundation/ui/commands";
 import { href, routeProjectId, useRoute } from "@/foundation/ui/navigation/router";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { storage } from "./storage";
-import { projectsSettings, projectsApi, reorderableIds, useProjects, useVisibleProjects, loadCurrentProject, saveCurrentProject, useProjectMenu, firstTargetOf, useSavedCurrentProject } from "@/features/projects/ui";
+import { projectsSettings, projectsApi, reorderableIds, useProjects, useVisibleProjects, useProjectMenu } from "@/features/projects/ui";
 import { chatListSettings, projectKey } from "@/features/chatList/ui";
 import { waitingChats, useApprovalsLoaded, useChatStates, useChatSearch, useChatsLoaded, useChatsWithChildrenByProject } from "@/features/chat/ui";
 import { useReorder } from "@/foundation/ui/kit/drag/useReorder";
@@ -20,7 +20,7 @@ import { projectMoves } from "./commands";
 import { useAllDrafts, useDraftPlacesArrived } from "@/features/chatPanel/ui";
 import { foldTargets, samePinGroup } from "./projectListModel";
 import { showProjectScreen, useProjectScreenReceiver } from "./projectScreen";
-import { pickCurrent } from "./currentProjectModel";
+import { useShownProject } from "./useShownProject";
 import { filtersByWaiting, navLayout } from "./navLayoutModel";
 import { NO_FRAME, sidebarFrame } from "./sidebarFrameModel";
 import { frameCell } from "./sidebarStores";
@@ -31,7 +31,7 @@ import { frameCell } from "./sidebarStores";
  */
 export function useProjectNav(chats: Record<number, Chat[]>) {
   const route = useRoute();
-  const { projects, loaded: projectsLoaded } = useProjects();
+  const { projects } = useProjects();
   const { pending } = useChatStates();
   // 横スライド / 縦並び
   const [layout] = useSetting(storage.settings.layout);
@@ -40,7 +40,7 @@ export function useProjectNav(chats: Record<number, Chat[]>) {
   // サイドバーでの並び順（上に固定したもの → ドラッグで並べ替えた順 / 最近動いた順）と、タグでの絞り込み（見出しの「タグ」。
   // 合わないプロジェクトは、固定・しまったものも含めて出さない）。sorted は絞り込む前のしまっていないもの
   const [projectOrder, setProjectOrder] = useSetting(projectsSettings.listOrder);
-  const { active: sorted, visible, archived, tagFilter } = useVisibleProjects();
+  const { active: sorted, visible, archived, tagFilter, loaded: visibleLoaded } = useVisibleProjects();
   // 要対応だけを出すときは、要対応のチャットか、送る前の新しいチャット（下書き）があるプロジェクトだけを並べる（チャットの一覧も開いて見せる）
   const [waitingOnly, setWaitingOnly] = useSetting(storage.settings.waitingOnly);
   // オンのときの出し方 × 並べ方。プロジェクトとチャットを絞るのは「要対応だけ × プロジェクト別」のときだけ
@@ -81,12 +81,6 @@ export function useProjectNav(chats: Record<number, Chat[]>) {
       if (projectOrder !== "manual") setProjectOrder("manual");
     },
   });
-  const [currentId, setCurrentId] = useState(loadCurrentProject);
-  // ほかのウィンドウ（別ウィンドウのサイドバー）で選び直したら、このウィンドウの選んでいるものも合わせる（古いまま保存し直さないように）
-  const savedId = useSavedCurrentProject();
-  useEffect(() => {
-    if (savedId !== undefined) setCurrentId(savedId);
-  }, [savedId]);
   // 下の丸の右クリックメニュー（プロジェクトに対する操作）
   const projectMenu = useProjectMenu(projects);
   // チャット一覧の開閉（プロジェクトのまとまりのキーで覚える。見出しの行の「すべて閉じる / 開く」でそろえる）。set は参照が変わらない（memo したページに渡す）。
@@ -98,14 +92,16 @@ export function useProjectNav(chats: Record<number, Chat[]>) {
   const { set: setProjectOpen } = projectFolds;
   const setCollapsed = useCallback((id: number, collapsed: boolean) => setProjectOpen(projectKey(id), !collapsed), [setProjectOpen]);
   const collapsedMap = { get: (id: number) => !projectFolds.isOpen(projectKey(id)), set: setCollapsed };
-  // 並びの元（プロジェクト・チャット・回答待ち・下書き。サイドバーの別ウィンドウの下書きはメインのウィンドウの写し）がすべて届いたか。
-  // 届くまでの途中の並びの先頭で、選んでいるものを自動で書き換えない（起動したとき・別ウィンドウを開いたとき）
-  const chatsLoaded = useChatsLoaded();
+  // 出している並びの元が届いたか（プロジェクトの一覧と、最近動いた順ならチャット。要対応だけ × プロジェクト別なら、チャット・回答待ち・下書きも。
+  // サイドバーの別ウィンドウの下書きはメインのウィンドウの写し）。届くまでの途中の並びで、選んでいるものを自動で書き換えない（起動したとき・別ウィンドウを開いたとき）
+  const chatsLoaded = useChatsLoaded(filterByWaiting);
   const approvalsLoaded = useApprovalsLoaded();
   const draftsArrived = useDraftPlacesArrived();
-  const sourcesReady = projectsLoaded && chatsLoaded && approvalsLoaded && draftsArrived;
-  // 出すのは選んでいるもの。覚えがない・もうない・隠れているときは利用者のプロジェクトの先頭（1 つもなければ共通。並びの先頭の共通をいきなり選ばない）
-  const { index, save } = pickCurrent(ordered, currentId, firstTargetOf(ordered), sourcesReady);
+  const listLoaded = visibleLoaded && (!filterByWaiting || (chatsLoaded && approvalsLoaded && draftsArrived));
+  // 出すのは保存の値（どのウィンドウも同じ）と開いた画面のプロジェクトから決めたもの（決め方は currentProjectModel。出せなければ利用者のプロジェクトの先頭）
+  const routeProject = routeProjectId(route);
+  const shown = useShownProject(ordered, listLoaded, routeProject);
+  const index = Math.max(0, ordered.findIndex((p) => p.id === shown.shown));
   const current = ordered.at(index);
 
   // 出し分け（ProjectNav・ProjectList が描き分ける形）と、サイドバーの枠（キーの操作が行の表と一緒に読む。描いた直後に置く）
@@ -124,12 +120,6 @@ export function useProjectNav(chats: Record<number, Chat[]>) {
     return () => frameCell.set(NO_FRAME);
   }, [frame]);
 
-  // 開いた画面のプロジェクトにサイドバーも合わせる
-  const routeProject = routeProjectId(route);
-  useEffect(() => {
-    if (routeProject !== null) setCurrentId(routeProject);
-  }, [routeProject]);
-
   // プロジェクトごとに、最後に見ていた画面（URL）を覚えておく（横スライドで戻ってきたときに開く。アプリを閉じるまで）
   useEffect(() => {
     if (routeProject === null) return;
@@ -146,13 +136,6 @@ export function useProjectNav(chats: Record<number, Chat[]>) {
   };
   useProjectScreenReceiver();
 
-  // 保存するのは保存する値が替わったときだけ（同じプロジェクトの中身が変わって描き直したときに保存し直すと、
-  // ほかのウィンドウで選び直した値を、このウィンドウの古い値で上書きする）。並びの元が届いて自動で選んだものを保存してよくなったときは、
-  // 出すものが届く前と同じでも、保存の値と違えば 1 回書く（保存がないときも ⌘N の作成先をサイドバーにそろえる）
-  useEffect(() => {
-    if (save !== undefined && save !== loadCurrentProject()) saveCurrentProject(save);
-  }, [save]);
-
   // 縦並びでは、選んだプロジェクト（ショートカット・開いた画面）が見えるところまでスクロールする
   useEffect(() => {
     if (layout !== "stack" || !current) return;
@@ -162,7 +145,7 @@ export function useProjectNav(chats: Record<number, Chat[]>) {
   const go = (to: number) => {
     const target = ordered[Math.min(Math.max(to, 0), ordered.length - 1)];
     if (!target) return;
-    setCurrentId(target.id);
+    shown.pick(target.id);
     showProject(target.id);
   };
   // トラックパッドの 2 本指スワイプ・タッチのドラッグで隣のプロジェクトへ（縦スライドは縦方向で受け取る）

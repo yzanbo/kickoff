@@ -18,7 +18,7 @@
 | PRJ-009 | プロジェクトを固定・アーカイブする | projects | T:projectOrder |
 | PRJ-010 | プロジェクトの右クリックメニュー | projects | M |
 | PRJ-011 | タグを付け外し・名前変更・削除する | projects | M |
-| PRJ-012 | タグでプロジェクトを絞り込む | sidebar | M |
+| PRJ-012 | タグでプロジェクトを絞り込む | sidebar | T:currentProjectModel,M |
 
 ## プロジェクトの設定
 | ID | 機能 | 持ち主 | 確かめ方 |
