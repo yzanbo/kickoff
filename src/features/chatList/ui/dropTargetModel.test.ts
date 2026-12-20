@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { dropHandling, overHandling, resolveDrop, type DropDecision, type DropTargetRef, type TargetRules, type TargetVerdict } from "./dropTargetModel";
+import { dropHandling, overHandling, resolveDrop, type DropDecision, type DropTargetRef, type KindsOf, type TargetRules, type TargetVerdict } from "./dropTargetModel";
 import { dropFixture } from "./testing";
 
 // 決め方だけを見る表（落とし先の値 context をそのまま判断にする）
@@ -58,4 +58,14 @@ test("overHandling・dropHandling: 判断ごとのイベントの扱い（受け
     assert.deepEqual(overHandling(d), over, name);
     assert.deepEqual(dropHandling(d), drop, name);
   }
+});
+
+test("KindsOf: 画面の種類の表のうち、判断に要る値と計画が同じ形の種類の名前だけを受ける（違う形・表にない名前は型の検査で落ちる）", () => {
+  type Screen = { a: { context: number; plan: string }; b: { context: number; plan: string }; c: { context: string; plan: string } };
+  const same: KindsOf<Screen, { context: number; plan: string }>[] = ["a", "b"];
+  // @ts-expect-error 形の違う種類は受けない
+  const other: KindsOf<Screen, { context: number; plan: string }> = "c";
+  // @ts-expect-error 表にない名前は受けない
+  const missing: KindsOf<Screen, { context: number; plan: string }> = "d";
+  assert.deepEqual([...same, other, missing], ["a", "b", "c", "d"]);
 });

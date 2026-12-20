@@ -8,6 +8,7 @@ import type { PlacedDraft } from "@/features/chatPanel/ui";
 import { taskDropTargetOf, useTaskTargets, type ChatBucket } from "@/features/chatList/ui";
 import { FOLD_SECTION } from "./foldLooks";
 import type { HeadContext, HeadLook, HeadTable } from "./BucketTree";
+import type { SidebarDropTypes } from "./sidebarDrops";
 
 type Bucket = ChatBucket<PlacedDraft>;
 type Fold = Pick<HeadContext, "open" | "toggle">;
@@ -25,7 +26,7 @@ export interface TaskHeadsInput {
  * タスクなしへ落とすと外す（確かめない）。扱いはボードのタスクのレーンと同じ chatList の useTaskTargets（サイドバーの受け手の落とし先）
  */
 function TaskDropFrame({ bucket, children }: { bucket: Bucket; children: ReactNode }) {
-  const drop = useTaskTargets("taskBucket");
+  const drop = useTaskTargets<SidebarDropTypes>("taskBucket");
   const target = taskDropTargetOf(bucket);
   return (
     <div className={cx("sidebar-task-drop", drop.classFor(bucket.key))} {...(target && drop.propsFor(bucket.key, target))}>

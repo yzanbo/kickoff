@@ -5,8 +5,6 @@ import { open } from "@/foundation/ui/navigation/open";
 import { panelKey } from "@/features/panel/ui";
 import { BoardColumnsToggle } from "./BoardColumnsToggle";
 import { BoardContext, useBoard, useBoardContextValue } from "./BoardContext";
-import { useGroupLaneDrop } from "./useGroupLaneDrop";
-import { useTaskLaneDrop } from "./useTaskLaneDrop";
 import { useProjectLaneReorder } from "./useProjectLaneReorder";
 import { BoardHeader } from "./BoardHeader";
 import { KanbanFilters } from "./KanbanFilters";
@@ -90,7 +88,8 @@ function KanbanContent({ projectId, menu, onOpen, drafts: allDrafts }: ViewProps
   // 表示・レーン・列の分け方（見え方から layout.ts の boardLayout が決める）。全プロジェクトのボードだけ、フィード（チャットごとの最新の返答を新しい順に）で見られる
   const { feed, view, lanes, laneSplit, byGroup } = layout;
   const feedData = useFeed(feed);
-  const groupLaneDrop = useGroupLaneDrop(projectId, layout.groupLanes);
+  // カードを落とす先になるレーン（プロジェクトのボードのグループ・タスクのレーン）。落とし先は KanbanBody が作る（受け手の中で印を読むため）
+  const laneDrop = projectId === undefined ? undefined : layout.groupLanes ? "group" : layout.taskLanes ? "task" : undefined;
   // 「アーカイブ済み」も、アーカイブを含めて読み込んでから、下で絞り込む
   const { chats, loaded, error: loadError } = useChats({ projectId, archived: filters.archive !== "active" });
   useTicker(30_000); // 経過時間の表示を進める
@@ -135,9 +134,6 @@ function KanbanContent({ projectId, menu, onOpen, drafts: allDrafts }: ViewProps
     keepEmpty: layout.keepEmpty,
     sort: compare,
   });
-  // タスクのレーン（プロジェクトのボード）: カードをタスクのレーンへ落とすとつなぎ、「タスクなし」へ落とすと外す
-  const taskLaneDrop = useTaskLaneDrop(projectId, buckets, layout.taskLanes);
-  const laneDrop = groupLaneDrop.laneProps ?? taskLaneDrop.laneProps;
   const cards = useBoardCards({
     rename,
     menu,
@@ -149,9 +145,9 @@ function KanbanContent({ projectId, menu, onOpen, drafts: allDrafts }: ViewProps
     // タスクのレーンでは、ほかのタスクのレーンへ落としてつなぐ
     drag: byGroup
       ? { hint: allProjects ? "ドラッグでグループを移す（ほかのプロジェクトのグループへ落とすと、確かめてからそのプロジェクトへ移します）" : "ドラッグでグループを移す" }
-      : groupLaneDrop.laneProps
+      : laneDrop === "group"
         ? { hint: "ドラッグでほかのグループのレーンへ移す" }
-        : taskLaneDrop.laneProps
+        : laneDrop === "task"
           ? { hint: "ドラッグでほかのタスクのレーンへ落とすとつなぐ（「タスクなし」へ落とすと外す）" }
           : undefined,
   });
@@ -214,7 +210,6 @@ function KanbanContent({ projectId, menu, onOpen, drafts: allDrafts }: ViewProps
           foldPlace={foldPlace}
           cards={cards}
           laneReorder={laneReorder}
-          laneDrop={laneDrop}
         />
       )}
       </RowBudgetScope>

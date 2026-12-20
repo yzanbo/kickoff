@@ -9,6 +9,7 @@ import { confirmDeleteGroup, groupsSettings, UNGROUPED_SORT_ID, ungroupedPositio
 import { dropChatsToGroup, targetMarkClass, useGroupTargets } from "@/features/chatList/ui";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { setDraftGroup } from "@/features/chatPanel/ui";
+import type { SidebarDropTypes } from "./sidebarDrops";
 
 /** サイドバーのグループ 1 つに渡す、見出しの操作の束（メニュー・名前の変更・ドロップ先・並べ替え） */
 export interface GroupSectionProps {
@@ -46,7 +47,7 @@ export function useGroupSections({ project, groups, menuExtra }: { project: Proj
   const [savedUngroupedAt, setUngroupedAt] = useSetting(groupsSettings.ungroupedAt(projectId));
   const ungroupedAt = ungroupedPosition(savedUngroupedAt, groups.length, true);
   // グループの並びは DB、「No Group」の位置は画面に覚える（変わった方だけ書く）
-  const { reorder, markOf, dropProps } = useGroupTargets({
+  const { reorder, markOf, dropProps } = useGroupTargets<SidebarDropTypes>({
     projectId,
     groups,
     ungroupedAt,

@@ -2,10 +2,8 @@ import type { DragEvent } from "react";
 import { ensureAllRows } from "@/foundation/ui/hooks/useProgressiveRows";
 import { startDragGhost } from "@/foundation/ui/kit/dragGhost";
 import { dragKind, useDragging } from "@/foundation/ui/kit/drag/dragKind";
-import { useDropTargets, type DropRules } from "@/foundation/ui/kit/drag/useDropTargets";
 import type { Chat } from "@shared/chat/types";
 import { knownChat } from "@/features/chat/ui";
-import type { DropVerdict } from "./dropPlan";
 import { parseDraggedIds } from "./selection/selectionModel";
 
 // チャットの一覧のドラッグの種類と中身（サイドバー・ボード・タブのまとまりで共通。仕組みは kit/drag）
@@ -64,35 +62,3 @@ export const useChatDragging = (): boolean => useDragging(CHAT_DRAG);
 
 /** 運んでいる ID のうち、読み込んだ一覧で分かるチャット */
 export const draggedChats = (ids: readonly number[]): Chat[] => ids.map(knownChat).filter((c) => c !== undefined);
-
-/** 落とし先の判断を、kit/drag の落とし先の決まりにする（pass は外へ渡す・blocked は赤い枠と理由・ok の note はカーソルの横に添える） */
-function planRules<K, P>(plan: (chats: Chat[], key: K) => DropVerdict<P>): DropRules<readonly number[], K> {
-  const verdict = (ids: readonly number[], key: K) => plan(draggedChats(ids), key);
-  return {
-    accepts: (ids, key) => ["ok", "blocked"].includes(verdict(ids, key).kind),
-    passThrough: (ids, key) => verdict(ids, key).kind === "pass",
-    blockedBy: (ids, key) => {
-      const v = verdict(ids, key);
-      return v.kind === "blocked" ? v.reason : null;
-    },
-    noteBy: (ids, key) => {
-      const v = verdict(ids, key);
-      return v.kind === "ok" ? v.note : null;
-    },
-  };
-}
-
-/**
- * 運んだチャットを落とせる所がいくつもあるとき（key で見分ける。サイドバーの丸の列の、プロジェクトごとの丸など）。plan で落とし先ごとに扱いを決め（dropPlan.ts）、
- * 落としたら、落とした時点の判断が ok のときだけ onDrop に扱うものを渡す（下書き・グループ・プロジェクトのドラッグは受けない）
- */
-export function useChatDropTargets<K, P>(plan: (chats: Chat[], key: K) => DropVerdict<P>, onDrop: (plan: P, key: K) => void) {
-  return useDropTargets(
-    CHAT_DRAG,
-    (ids, key: K) => {
-      const v = plan(draggedChats(ids), key);
-      if (v.kind === "ok") onDrop(v.plan, key);
-    },
-    planRules(plan),
-  );
-}

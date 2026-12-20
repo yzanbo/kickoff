@@ -5,7 +5,8 @@ import { FlatTasks } from "./FlatTasks";
 import { LaneGroupCreate } from "./GroupCreateForm";
 import { ProjectGroupColumns } from "./ProjectGroupColumns";
 import { ListSections, StateColumns } from "./StateColumn";
-import { linkBeforeGroupMove } from "./useTaskLaneDrop";
+import { useGroupLaneDrop } from "./useGroupLaneDrop";
+import { linkBeforeGroupMove, useTaskLaneDrop } from "./useTaskLaneDrop";
 import type { useBoardCards } from "./useBoardCards";
 import type { useProjectLaneReorder } from "./useProjectLaneReorder";
 import { taskDropTargetOf, type ChatBucket } from "@/features/chatList/ui";
@@ -19,8 +20,6 @@ interface Props {
   foldPlace: string;
   cards: ReturnType<typeof useBoardCards>;
   laneReorder: ReturnType<typeof useProjectLaneReorder>;
-  /** レーンを落とし先にする（プロジェクトのボードのレーン: グループ・タスク。useGroupLaneDrop・useTaskLaneDrop の laneProps） */
-  laneDrop?: (lane: ChatBucket<PlacedDraft>) => Record<string, unknown>;
 }
 
 /** 1 つのまとまり（レーンの中か、レーンに分けない全体）の中身 */
@@ -40,8 +39,13 @@ interface Part {
  * カンバン（プロジェクト・全プロジェクトで共通）の中身。外はレーンに分けるか、中は列の分け方（グループの列 / 分けない / 状態の列）で描き分ける。
  * 表示（ボード / リスト）は中の部品が受ける。分け方は BoardContext の layout（layout.ts の boardLayout）
  */
-export function KanbanBody({ buckets, drafts, showLaneProject, foldPlace, cards, laneReorder, laneDrop }: Props) {
+export function KanbanBody({ buckets, drafts, showLaneProject, foldPlace, cards, laneReorder }: Props) {
   const { kind, projectId, layout } = useBoard();
+  // レーンを落とし先にする（プロジェクトのボードのグループのレーン・タスクのレーン）。ボードの受け手（BoardShell）の中で作り、印を読む
+  const groupLaneDrop = useGroupLaneDrop(projectId, layout.groupLanes);
+  // タスクのレーン: カードをタスクのレーンへ落とすとつなぎ、「タスクなし」へ落とすと外す
+  const taskLaneDrop = useTaskLaneDrop(projectId, layout.taskLanes);
+  const laneDrop = groupLaneDrop.laneProps ?? taskLaneDrop.laneProps;
   const allProjects = kind === "all";
   const list = layout.view === "list";
   const render = list ? cards.row : cards.card;

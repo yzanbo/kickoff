@@ -56,6 +56,12 @@ export interface TargetRule<C, P> {
 /** 画面ごとの種類の表の形（種類 → 判断に要る値と計画） */
 export type DropTypes<T> = { [K in keyof T]: { context: unknown; plan: unknown } };
 
+/**
+ * 種類の表 T のうち、判断に要る値と計画が S と同じ種類の名前（画面をまたいで使う落とし先の hook が、その画面の表にある種類だけを受けるように。
+ * 表にない種類を登録すると、受け手はその落とし先を黙って飛ばすため）
+ */
+export type KindsOf<T extends DropTypes<T>, S> = { [K in keyof T]: [T[K]] extends [S] ? ([S] extends [T[K]] ? K : never) : never }[keyof T] & string;
+
 /** 画面ごとの判断の表（satisfies で書き、種類の表のすべての種類をそろえる。種類を足すと、判断を書くまで型の検査で落ちる） */
 export type TargetRules<T extends DropTypes<T>> = { [K in keyof T]: TargetRule<T[K]["context"], T[K]["plan"]> };
 

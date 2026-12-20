@@ -136,16 +136,29 @@ export function useTargetProps<T extends DropTypes<T>>() {
   };
 }
 
+/**
+ * 落とし先の印を読む部品の受け手の owner（use(DropReceiverScope) の値）を確かめる。受け手の外（DropReceiverScope の上）で落とし先を作ると、
+ * 受け手が決めても印が出ないまま黙って効かないので、開発中は投げ、製品では知らせを残して印を読まない
+ */
+function receiverOwner(owner: string | undefined): string | undefined {
+  if (owner !== undefined) return owner;
+  const message = "落とし先の印は、受け手（useDropReceiver）の DropReceiverScope の中の部品で読む";
+  if (import.meta.env.DEV) throw new Error(message);
+  console.error(`[drop] ${message}`);
+  return undefined;
+}
+
 /** useTargetProps の落とし先の印（hook の持ち主が描くとき。キー → 印。いまの dragover で受けていなければ undefined） */
 export function useTargetMarks(uid: string): (key: string | number) => TargetMark | undefined {
   const prefix = `${uid}:`;
-  const marks = useOverMarksWhere<string, TargetMark>(use(DropReceiverScope), (key): key is string => typeof key === "string" && key.startsWith(prefix));
+  const marks = useOverMarksWhere<string, TargetMark>(receiverOwner(use(DropReceiverScope)), (key): key is string => typeof key === "string" && key.startsWith(prefix));
   return (key) => marks.find((m) => m.key === `${prefix}${key}`)?.detail;
 }
 
-/** 1 つの落とし先の印（行・枠の部品が自分の分だけ読む。印が動いても、印の変わった落とし先だけを描き直す）。id が undefined なら読まない */
+/** 1 つの落とし先の印（行・枠の部品が自分の分だけ読む。印が動いても、印の変わった落とし先だけを描き直す）。id が undefined なら読まない（受け手の外でもよい） */
 export function useTargetMark(id: DropTargetId | undefined): TargetMark | undefined {
-  return useOverMarkAt<TargetMark>(use(DropReceiverScope), id);
+  const owner = use(DropReceiverScope);
+  return useOverMarkAt<TargetMark>(id === undefined ? owner : receiverOwner(owner), id);
 }
 
 /** 印の見た目のクラス（落とせないときは赤く。ok と位置は落とせる） */

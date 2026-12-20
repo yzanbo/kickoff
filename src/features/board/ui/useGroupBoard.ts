@@ -40,7 +40,7 @@ export function useGroupBoard({ projectId, groups, beforeMove }: { projectId: nu
   // 覚えていなければ、ボードは先頭・リストはいちばん下
   const ungroupedAt = ungroupedPosition(savedUngroupedAt, groups.length, view !== "board");
   // 列をドロップ先にする。チャットはその列のグループへ、グループ・「No Group」の列はその位置へ並べ替える
-  const { reorder, over, dropProps, dropClass } = useGroupDropTargets(projectId, "columns", {
+  const { reorder, dropProps, dropClass } = useGroupDropTargets(projectId, "columns", {
     groups,
     ungroupedAt,
     setUngroupedAt,
@@ -56,7 +56,6 @@ export function useGroupBoard({ projectId, groups, beforeMove }: { projectId: nu
     error: error ?? loadError,
     groupMenu,
     reorder,
-    over,
     dropProps,
     dropClass,
     /** グループの並びの中の「No Group」の位置（前にあるグループの数） */

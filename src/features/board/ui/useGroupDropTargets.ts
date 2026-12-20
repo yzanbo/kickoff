@@ -1,8 +1,9 @@
 import type { Chat } from "@shared/chat/types";
 import type { ChatGroup } from "@shared/groups/types";
 import { groupsApi } from "@/features/groups/ui";
-import { dropChatsToGroup, useGroupDrop } from "@/features/chatList/ui";
+import { dropChatsToGroup, targetMarkClass, useGroupTargets } from "@/features/chatList/ui";
 import { useProjects } from "@/features/projects/ui";
+import type { BoardDropTypes } from "./boardDrops";
 
 /** 落としたあとの操作を流す（失敗の出し方は呼ぶ側。列は列の上の文、レーンはお知らせ） */
 type Run = (task: () => Promise<unknown>, failed: string) => void;
@@ -26,7 +27,7 @@ export function useGroupDropTargets(
 ) {
   const { projectName } = useProjects();
   const columns = mode === "columns";
-  const drop = useGroupDrop({
+  const drop = useGroupTargets<BoardDropTypes>({
     projectId,
     groups,
     ungroupedAt: columns ? ungroupedAt : undefined,
@@ -40,12 +41,15 @@ export function useGroupDropTargets(
     },
     // アーカイブ済みのカードは確かめて戻してから入れる。ほかのプロジェクトのチャットは列だけ
     handles: { archived: true, foreign: columns, child: false },
-    // タスクのレーンの中の列: レーンのタスクにつないでから移す（useGroupDrop の before）
+    // タスクのレーンの中の列: レーンのタスクにつないでから移す（useGroupTargets の before）
     before,
+    // 「No Group」の列・レーンも、ボードの判断の表ではグループと同じ種類
+    kinds: { group: "group", ungrouped: "group" },
   });
   return {
-    ...drop,
+    reorder: drop.reorder,
+    dropProps: drop.dropProps,
     /** 列・レーンの落とし先の見た目（重ねている間。落とせないときは赤） */
-    dropClass: (groupId: number | null) => (drop.over === (groupId ?? "none") ? (drop.blocked ? "drop-blocked" : "drop-target") : undefined),
+    dropClass: (groupId: number | null) => targetMarkClass(drop.markOf(groupId)),
   };
 }
