@@ -1,6 +1,6 @@
 # 画面の土台（`src/foundation/ui`）
 
-画面の部品と仕組み（2 つ以上の機能が使い、機能の言葉・型・クラス名を持たない）。機能のものは `src/features/<機能>/ui`、CSS・Markdown は `styles/`・`markdown/` の AGENTS.md、App・起動・ステータスバーは `@/app/renderer/`。
+画面の部品と仕組み（2 つ以上の機能が使い、機能の言葉・型・クラス名を持たない）。CSS・Markdown は `styles/`・`markdown/` の AGENTS.md、App・起動・ステータスバーは `@/app/renderer/`。
 
 ## API の一覧
 - `store/`: `createStore`・`createKeyedStore`・`createCell`・`createSignal`・`createRegistry`・`useController`（店はこれだけ）・`settings/appSettings`
@@ -15,7 +15,7 @@
 ## 決まり
 - 土台は機能・`app` を読まない。機能のものが要るときは拡張点か引数で受ける。
 - サーバーのデータは店に集め、自動更新は `refreshAfterMaxAge`（props で 3 階層以上中継しない）。応答の値は `set` / `update` で反映し、失敗は `ApiError` のまま返す。
-- 保存は `defineSettings` で宣言したキーだけ（`kickoff:<機能>:<名前>`）。部品にキーの文字列を書かない。ID を含むなら `ids: true`、名前を変えたら `storedAs` でキーを残す。値の形を変えたら読む側（`public/boot.js` など）も直す。
+- 保存は `defineSettings` で宣言したキーだけ（`kickoff:<機能>:<名前>`）。部品にキーの文字列を書かない。ID を含むなら `ids: true`、名前や持ち主を変えたら `storedAs`（移したら `前の機能:名前`）でキーを残す。値の形を変えたら読む側も直す。
 - window のイベントは `useWindowEvent`、大きさは `useSizeObserver`（要素ごとに Observer を作らない）、時刻は `lib/time.ts`（`toLocaleTimeString` を直に呼ばない）、例外の文は `errorMessage`。
 - 浮かぶもの・メニュー・ダイアログ・タブの列・木・並べ替えは `kit` を使う（骨組みを手書きしない）。説明は `data-tip`（title と重ねない）。空の画面は `EmptyState`（なぜ空かと次にできること）、取り直すは `RefreshButton`（⌘R の範囲は `refreshScopeProps`）。
 - アイコンだけの操作には名前を付ける（`IconButton` の `label`）。選択肢の組は radiogroup、開閉は aria-expanded。同じ意味には同じ lucide のアイコン（表は `kit/icons.ts`）。

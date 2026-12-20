@@ -50,6 +50,26 @@ test("defineSettings: storedAs を付けると、キーの名前の部分を宣�
   assert.throws(() => defineSettings("tBad", { a: single(flag(), { storedAs: "Bad_Key" }) }), /storedAs/);
 });
 
+test("defineSettings: storedAs に前の機能の名前を付けると、ほかの機能へ移した宣言が前のキーのまま読み書きし、片付けでも消えない", () => {
+  const moved = defineSettings("tNew", {
+    rowCompact: single(flag(true), { storedAs: "tOld:compact" }),
+    laneOpen: family(flag(), { storedAs: "tOld:lane-closed" }),
+  });
+  assert.equal(moved.settings.rowCompact.key, "kickoff:tOld:compact");
+  assert.equal(moved.settings.laneOpen(3).key, "kickoff:tOld:lane-closed:3");
+  // 前の機能のときに保存した値を、移したあとの宣言で読める
+  local.setItem("kickoff:tOld:compact", "0");
+  local.setItem("kickoff:tOld:lane-closed:3", "1");
+  assert.deepEqual(pruneUndeclared([moved]), []);
+  assert.equal(readSetting(moved.settings.rowCompact), false);
+  assert.equal(readSetting(moved.settings.laneOpen(3)), true);
+  // 前の機能に同じキーの宣言が残っていれば投げる（1 つのキーがどの宣言のものか、1 通りに決まるように）
+  assert.throws(() => assertGroups([defineSettings("tOld", { compact: flag(true) }), moved]), /重なって/);
+  for (const bad of ["tOld:Compact", "t-old:compact", ":compact", "tOld:compact:x"]) {
+    assert.throws(() => defineSettings("tBad", { a: single(flag(), { storedAs: bad }) }), /storedAs/, bad);
+  }
+});
+
 test("assertGroups: 同じ namespace を 2 回・同じキーを 2 回・ほかの ID ごとの頭と重なるキーは投げる（別の保存先の同じキーはよい）", () => {
   assert.doesNotThrow(() => assertGroups(GROUPS));
   assert.throws(() => assertGroups([board, defineSettings("tBoard", { other: flag() })]), /namespace/);

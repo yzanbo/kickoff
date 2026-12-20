@@ -4,7 +4,6 @@ import { hasUserProjects, isCommonProject } from "@shared/projects/kinds";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { routeProjectId, useRoute } from "@/foundation/ui/navigation/router";
 import { useProjects, useProjectMenu } from "@/features/projects/ui";
-import { chatListSettings } from "@/features/chatList/ui";
 import { showProjectScreen, useProjectScreens } from "./projectScreen";
 import { useProjectList } from "./useProjectList";
 import { useProjectFolds } from "./useProjectFolds";
@@ -14,6 +13,7 @@ import { useShownProject } from "./useShownProject";
 import { navLayout } from "./navLayoutModel";
 import { NO_FRAME, sidebarFrame } from "./sidebarFrameModel";
 import { frameCell } from "./sidebarStores";
+import { VIEW_SETTINGS } from "./viewSettings";
 
 /**
  * サイドバーのプロジェクトの並びの状態と操作。役目ごとの hook（並びと絞り込み useProjectList・選んでいるプロジェクト useShownProject・
@@ -29,8 +29,8 @@ export function useProjectNav(chats: Record<number, Chat[]>) {
   // 下の丸の右クリックメニュー（プロジェクトに対する操作）
   const projectMenu = useProjectMenu(projects);
   const { collapsedMap, fold } = useProjectFolds(projects, visible, ordered);
-  const [compact] = useSetting(chatListSettings.compact);
-  const [compactProjects] = useSetting(chatListSettings.projectCompact);
+  const [compact] = useSetting(VIEW_SETTINGS.chatCompact);
+  const [compactProjects] = useSetting(VIEW_SETTINGS.projectCompact);
   // 出すのは保存の値（どのウィンドウも同じ）と開いた画面のプロジェクトから決めたもの（決め方は currentProjectModel。出せなければ利用者のプロジェクトの先頭）
   const routeProject = routeProjectId(route);
   const shown = useShownProject(ordered, list.loaded, routeProject);

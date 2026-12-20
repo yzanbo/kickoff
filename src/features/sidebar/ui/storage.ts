@@ -1,4 +1,4 @@
-// sidebar の画面の保存（キーは kickoff:sidebar:<名前の kebab>。ほかの機能が読むものは ui/index.ts から出す）
+// sidebar の画面の保存（キーは kickoff:sidebar:<名前の kebab>。chatList から移したものは storedAs で前のキー kickoff:chatList:<…> のまま。ほかの機能が読むものは ui/index.ts から出す）
 import { choice, defineSettings, flag, namedViews, number, record, single, text } from "@/foundation/ui/storage";
 import { PANE_BUTTON_ACTIONS } from "@shared/foundation/paneButton";
 import { DEFAULT_SIDEBAR_VIEWS } from "./initialViews";
@@ -17,6 +17,16 @@ export const storage = defineSettings("sidebar", {
   layout: choice(["slide", "stack", "rail"], "rail"),
   /** しまった（アーカイブした）プロジェクトもサイドバーの下に出すか */
   showArchivedProjects: flag(),
+  // ここから 4 つは、サイドバーしか読まないので sidebar が持つ（設定の持ち主の決まりは chatList の AGENTS.md）。
+  // chatList から移したので、キーは前のまま（storedAs。利用者が選んだ値を引き継ぐ。キーが変わると起動したときに消える）
+  /** プロジェクトのカードを 1 行で出すか（名前だけにして、チャット数の行を隠す） */
+  projectCompact: single(flag(), { storedAs: "chatList:project-compact" }),
+  /** チャットの行を 1 行で出すか（2 行目のブランチを隠す） */
+  chatCompact: single(flag(true), { storedAs: "chatList:compact" }),
+  /** アーカイブ済みのチャットを出すか（パネルのタブは chatPanel:show-archived で別。ボードのアーカイブの絞り込み（board の見え方）とは連動しない。初めは隠す） */
+  showArchivedChats: single(flag(false), { storedAs: "chatList:show-archived" }),
+  /** グループ別・作業場所別のまとまりの見出しに色を付けるか（タスク別は付けない）（パネルのタブのまとまりと同じ色。初めは付ける。chatList の bucketHues.ts） */
+  bucketColors: single(flag(true), { storedAs: "chatList:bucket-colors" }),
   /** 上の「新しいチャット」の行を出すか（隠しても ⌘N・見出しの＋・右クリックで始められる） */
   newChatShown: flag(true),
   /** 上の「検索」の行を出すか（隠しても ⌘K で開ける） */

@@ -4,8 +4,8 @@ import type { CountedColumn } from "@shared/chat/stateCounts";
 import { useChatStates, useChatSearch, useChildChats } from "@/features/chat/ui";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
-import { chatListSettings, useChatListBuckets, useChatLayout } from "@/features/chatList/ui";
-import { storage } from "./storage";
+import { useChatListBuckets, useChatLayout } from "@/features/chatList/ui";
+import { VIEW_SETTINGS } from "./viewSettings";
 import { inboxSections, waitingSince } from "./inboxOrder";
 import { splitPinnedDrafts } from "./sidebarDrafts";
 import { useProjectDrafts } from "./DraftRows";
@@ -22,9 +22,9 @@ const NO_DRAFTS: PlacedDraft[] = [];
 function usePageFlags(keyword: string, stateFilter: CountedColumn | null) {
   const { grouping, order } = useChatLayout();
   // 要対応の出し方（オン・オフ・一覧の上 / プロジェクト内の上 / 要対応だけ・並べ方）
-  const [waitingOn] = useSetting(storage.settings.waitingOnly);
-  const [waitingScope] = useSetting(storage.settings.waitingScope);
-  const [waitingOrder] = useSetting(storage.settings.waitingOrder);
+  const [waitingOn] = useSetting(VIEW_SETTINGS.waitingOn);
+  const [waitingScope] = useSetting(VIEW_SETTINGS.waitingScope);
+  const [waitingOrder] = useSetting(VIEW_SETTINGS.waitingOrder);
   return { grouping, order, ...pageFlags({ grouping, chatOrder: order, waitingOn, waitingScope, waitingOrder, keyword, stateFilter }) };
 }
 
@@ -60,7 +60,7 @@ export function useWorkspaceRows({
   /** 手動の並べ替えの範囲（useChatRowReorder の scope） */
   reorderScope: ReadonlyMap<number, string>;
 }) {
-  const [showArchived] = useSetting(chatListSettings.showArchived);
+  const [showArchived] = useSetting(VIEW_SETTINGS.showArchivedChats);
   // プロジェクト内の検索: チャット名と、やり取りの中身（サーバーで全文検索）の両方で絞り込む
   const [query, setQuery] = useState("");
   const { keyword, matches } = useChatSearch(query || searchAll);

@@ -1,9 +1,10 @@
 import { Plus, Save, Settings } from "lucide-react";
 import { useState } from "react";
-import { BucketColorItem, chatListSettings } from "@/features/chatList/ui";
+import { BucketColorItem } from "@/features/chatList/ui";
 import { sameViewExistsText, viewNameTaken } from "@/foundation/ui/lib/namedViews";
 import { openSettings } from "@/features/settings/ui";
 import { InlineName } from "@/foundation/ui/kit/InlineName";
+import { storage } from "./storage";
 import type { SidebarViews } from "./useSidebarViews";
 import { TunerFieldButton } from "./ViewFieldControl";
 import { keysOfRow, ROW_LABELS, sameSidebarViewState, type ViewRow } from "./viewFields";
@@ -29,7 +30,7 @@ export function SidebarViewTuner({ views, archivedCount, waitingCount }: { views
           set={views.set}
           ctx={ctx}
           // グループ別・作業場所別の見出しの色（色付き / 色なし。見出しの右クリックにも同じ項目）。選んでもメニューは閉じない
-          extra={k === "grouping" ? <BucketColorItem setting={chatListSettings.bucketColors} keepOpen /> : undefined}
+          extra={k === "grouping" ? <BucketColorItem setting={storage.settings.bucketColors} keepOpen /> : undefined}
         />
       ))}
     </div>

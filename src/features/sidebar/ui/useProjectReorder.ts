@@ -3,9 +3,10 @@ import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { useReorder } from "@/foundation/ui/kit/drag/useReorder";
 import { ensureAllRows } from "@/foundation/ui/hooks/useProgressiveRows";
 import { moveInList } from "@/foundation/ui/lib/moveInList";
-import { projectsSettings, projectsApi, reorderableIds } from "@/features/projects/ui";
+import { projectsApi, reorderableIds } from "@/features/projects/ui";
 import { PROJECT_DRAG_TYPE } from "@/features/chatList/ui";
 import { samePinGroup } from "./projectListModel";
+import { VIEW_SETTINGS } from "./viewSettings";
 
 /**
  * プロジェクトのドラッグでの並べ替え（縦並びのカード・横スライドとアイコンの列の丸で共通。しまったもの・いつも先頭の共通は除く）。
@@ -13,7 +14,7 @@ import { samePinGroup } from "./projectListModel";
  * 最近動いた順でも並べ替えられ、落とすと手動の並びに切り替える（見えている並びのまま、動かしたものだけが動く）
  */
 export function useProjectReorder(sorted: readonly Project[]) {
-  const [projectOrder, setProjectOrder] = useSetting(projectsSettings.listOrder);
+  const [projectOrder, setProjectOrder] = useSetting(VIEW_SETTINGS.projectOrder);
   const projectIds = reorderableIds(sorted);
   return useReorder({
     keys: projectIds,

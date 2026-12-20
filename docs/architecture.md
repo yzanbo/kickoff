@@ -254,7 +254,7 @@ scripts/  docs/    道具と文書
 | メインウィンドウ / 別ウィンドウ | `popoutKinds`・`PopoutApp` | |
 | 開く | `open`・`OpenTarget`・`openTargets` | 行き先の表 |
 | 登録先 / 拡張点 | `addTurnContributor` / `definePoint` | 上が登録する所 / その画面の仕組み |
-| 画面の保存 | `defineSettings`・`useSetting` | 機能の `ui/storage.ts`。キーは `kickoff:<機能>:<名前>` |
+| 画面の保存 | `defineSettings`・`useSetting` | 機能の `ui/storage.ts`。キーは `kickoff:<機能>:<名前>`（ほかの機能から移した宣言は `storedAs` で前の機能のキーのまま） |
 | アプリの設定 | `setting`・`AppSettings` | 機能ごとに宣言する |
 | どこでも効くキー / その場所だけで効くキー / 変えられないキー / 2 回押すキー | `Command` / `localKey` / `fixedKey` / `keySequence` | キーの登録の一覧の項目。2 回押すキーは ⇧⇧・⌘K ⌘S |
 | ほかのアプリの上でも効くキー | `meeting_recording_hotkey` | Kickoff が前に出ていなくても効くキー（会議の録音を始める・止める） |
