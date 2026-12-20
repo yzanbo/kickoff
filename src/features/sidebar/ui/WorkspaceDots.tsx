@@ -3,7 +3,7 @@ import { isCommonProject } from "@shared/projects/kinds";
 import { Fragment, useEffect, useRef, type MouseEvent } from "react";
 import type { Project } from "@shared/projects/types";
 import { cx } from "@/foundation/ui/lib/cx";
-import type { ProjectReorder } from "./useProjectNav";
+import type { ProjectReorder } from "./useProjectReorder";
 import { useProjectChatDrops } from "./projectChatDrop";
 import { useCommandKeyList } from "@/foundation/ui/commands";
 import { ProjectIcon, projectTone } from "@/features/projects/ui";

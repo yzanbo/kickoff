@@ -1,118 +1,51 @@
-import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { useLayoutEffect } from "react";
 import type { Chat } from "@shared/chat/types";
-import type { Project } from "@shared/projects/types";
 import { hasUserProjects, isCommonProject } from "@shared/projects/kinds";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
-import { foldAll, useFolds } from "@/foundation/ui/hooks/useFold";
-import { useCommandHandler } from "@/foundation/ui/commands";
-import { href, routeProjectId, useRoute } from "@/foundation/ui/navigation/router";
-import { readSetting, writeSetting } from "@/foundation/ui/storage";
-import { storage } from "./storage";
-import { projectsSettings, projectsApi, reorderableIds, useProjects, useVisibleProjects, useProjectMenu } from "@/features/projects/ui";
-import { chatListSettings, projectKey } from "@/features/chatList/ui";
-import { waitingChats, useApprovalsLoaded, useChatStates, useChatSearch, useChatsLoaded, useChatsWithChildrenByProject } from "@/features/chat/ui";
-import { useReorder } from "@/foundation/ui/kit/drag/useReorder";
-import { ensureAllRows } from "@/foundation/ui/hooks/useProgressiveRows";
-import { moveInList } from "@/foundation/ui/lib/moveInList";
-import { PROJECT_DRAG_TYPE } from "@/features/chatList/ui";
-import { useWorkspaceSwipe } from "./useWorkspaceSwipe";
-import { projectMoves } from "./commands";
-import { useAllDrafts, useDraftPlacesArrived } from "@/features/chatPanel/ui";
-import { foldTargets, samePinGroup } from "./projectListModel";
-import { showProjectScreen, useProjectScreenReceiver } from "./projectScreen";
+import { routeProjectId, useRoute } from "@/foundation/ui/navigation/router";
+import { useProjects, useProjectMenu } from "@/features/projects/ui";
+import { chatListSettings } from "@/features/chatList/ui";
+import { showProjectScreen, useProjectScreens } from "./projectScreen";
+import { useProjectList } from "./useProjectList";
+import { useProjectFolds } from "./useProjectFolds";
+import { useProjectReorder } from "./useProjectReorder";
+import { useProjectMoves } from "./useProjectMoves";
 import { useShownProject } from "./useShownProject";
-import { filtersByWaiting, navLayout } from "./navLayoutModel";
+import { navLayout } from "./navLayoutModel";
 import { NO_FRAME, sidebarFrame } from "./sidebarFrameModel";
 import { frameCell } from "./sidebarStores";
 
 /**
- * サイドバーのプロジェクトの並びの状態と操作（並べ方・並び順・しまったものを出すか・要対応だけ・検索・
- * いま選んでいるプロジェクトと切り替え・ショートカット・スワイプ・すべて閉じる / 開く）。表示は ProjectNav（ProjectList）
+ * サイドバーのプロジェクトの並びの状態と操作。役目ごとの hook（並びと絞り込み useProjectList・選んでいるプロジェクト useShownProject・
+ * 開閉 useProjectFolds・並べ替え useProjectReorder・スワイプとショートカット useProjectMoves）を組み、出し分けとサイドバーの枠を置く。
+ * 表示は ProjectNav（ProjectList）
  */
 export function useProjectNav(chats: Record<number, Chat[]>) {
   const route = useRoute();
   const { projects } = useProjects();
-  const { pending } = useChatStates();
-  // 横スライド / 縦並び
-  const [layout] = useSetting(storage.settings.layout);
-  // しまった（アーカイブした）プロジェクトは、下の行の切り替えで出したときだけ、いちばん下に並べる（並べ替えはできない）
-  const [showArchived, setShowArchived] = useSetting(storage.settings.showArchivedProjects);
-  // サイドバーでの並び順（上に固定したもの → ドラッグで並べ替えた順 / 最近動いた順）と、タグでの絞り込み（見出しの「タグ」。
-  // 合わないプロジェクトは、固定・しまったものも含めて出さない）。sorted は絞り込む前のしまっていないもの
-  const [projectOrder, setProjectOrder] = useSetting(projectsSettings.listOrder);
-  const { active: sorted, visible, archived, tagFilter, loaded: visibleLoaded } = useVisibleProjects();
-  // 要対応だけを出すときは、要対応のチャットか、送る前の新しいチャット（下書き）があるプロジェクトだけを並べる（チャットの一覧も開いて見せる）
-  const [waitingOnly, setWaitingOnly] = useSetting(storage.settings.waitingOnly);
-  // オンのときの出し方 × 並べ方。プロジェクトとチャットを絞るのは「要対応だけ × プロジェクト別」のときだけ
-  const [waitingScope] = useSetting(storage.settings.waitingScope);
-  const [waitingOrder] = useSetting(storage.settings.waitingOrder);
-  const view = { layout, waitingOn: waitingOnly, waitingScope, waitingOrder };
-  const filterByWaiting = filtersByWaiting(view);
-  const [compact] = useSetting(chatListSettings.compact);
-  const [compactProjects] = useSetting(chatListSettings.projectCompact);
-  const drafts = useAllDrafts();
-  // 要対応の数（タグで絞り込んでいれば、出しているプロジェクトの分だけ。しまったプロジェクトは数えない。子チャットも数える）
-  const counted = useChatsWithChildrenByProject();
-  const waitingCount = visible.reduce((n, p) => n + waitingChats(counted[p.id] ?? [], pending).length, 0);
-  const hasWaiting = (p: Project) => waitingChats(counted[p.id] ?? [], pending).length > 0 || drafts.some((d) => d.projectId === p.id);
-  // すべてのプロジェクトをまたぐ検索（縦並びの上の欄）: 一致するチャットがあるプロジェクトだけを並べ、一覧も開いて見せる
-  const [searchAll, setSearchAll] = useState("");
-  const allSearch = useChatSearch(layout === "stack" ? searchAll : "");
-  const [showArchivedChats] = useSetting(chatListSettings.showArchived);
-  const hasMatch = (p: Project) => (chats[p.id] ?? []).some((r) => (!r.archived_at || showArchivedChats) && allSearch.matches(r));
-  const base = filterByWaiting ? visible.filter(hasWaiting) : showArchived ? [...visible, ...archived] : visible;
-  const ordered = allSearch.keyword ? base.filter(hasMatch) : base;
-  const isArchived = (id: number) => archived.some((p) => p.id === id);
-  // ドラッグでの並べ替え（縦並びのカード・横スライドとアイコンの列の丸で共通。しまったもの・いつも先頭の共通は除く）。
-  // タグで絞り込んでいても、隠れたものを含む並び全体の中で動かす（隠れたものの位置を崩さない）。
-  // 最近動いた順でも並べ替えられ、落とすと手動の並びに切り替える（見えている並びのまま、動かしたものだけが動く）
-  const projectIds = reorderableIds(sorted);
-  const reorder = useReorder({
-    keys: projectIds,
-    type: PROJECT_DRAG_TYPE,
-    axis: "y",
-    sideBy: "order",
-    can: (id) => projectIds.includes(id),
-    // 固定したものはいつも先に並ぶので、固定したものとしていないものの境をまたぐ所には線を出さない（落とした所に収まる所だけ）
-    canDrop: (from, to) => samePinGroup(sorted, from, to),
-    onStart: ensureAllRows,
-    onMove: (from, to, side) => {
-      void projectsApi.reorderProjects(moveInList(projectIds, from, to, side) ?? projectIds);
-      if (projectOrder !== "manual") setProjectOrder("manual");
-    },
-  });
+  const list = useProjectList(chats);
+  const { layout, visible, ordered, archived } = list;
+  const reorder = useProjectReorder(list.sorted);
   // 下の丸の右クリックメニュー（プロジェクトに対する操作）
   const projectMenu = useProjectMenu(projects);
-  // チャット一覧の開閉（プロジェクトのまとまりのキーで覚える。見出しの行の「すべて閉じる / 開く」でそろえる）。set は参照が変わらない（memo したページに渡す）。
-  // 読むのは描くページ（共通だけのときは、並びから外れた共通も）
-  const projectFolds = useFolds(
-    "sidebar",
-    foldTargets(projects, visible, ordered).map((p) => projectKey(p.id)),
-  );
-  const { set: setProjectOpen } = projectFolds;
-  const setCollapsed = useCallback((id: number, collapsed: boolean) => setProjectOpen(projectKey(id), !collapsed), [setProjectOpen]);
-  const collapsedMap = { get: (id: number) => !projectFolds.isOpen(projectKey(id)), set: setCollapsed };
-  // 出している並びの元が届いたか（プロジェクトの一覧と、最近動いた順ならチャット。要対応だけ × プロジェクト別なら、チャット・回答待ち・下書きも。
-  // サイドバーの別ウィンドウの下書きはメインのウィンドウの写し）。届くまでの途中の並びで、選んでいるものを自動で書き換えない（起動したとき・別ウィンドウを開いたとき）
-  const chatsLoaded = useChatsLoaded(filterByWaiting);
-  const approvalsLoaded = useApprovalsLoaded();
-  const draftsArrived = useDraftPlacesArrived();
-  const listLoaded = visibleLoaded && (!filterByWaiting || (chatsLoaded && approvalsLoaded && draftsArrived));
+  const { collapsedMap, fold } = useProjectFolds(projects, visible, ordered);
+  const [compact] = useSetting(chatListSettings.compact);
+  const [compactProjects] = useSetting(chatListSettings.projectCompact);
   // 出すのは保存の値（どのウィンドウも同じ）と開いた画面のプロジェクトから決めたもの（決め方は currentProjectModel。出せなければ利用者のプロジェクトの先頭）
   const routeProject = routeProjectId(route);
-  const shown = useShownProject(ordered, listLoaded, routeProject);
+  const shown = useShownProject(ordered, list.loaded, routeProject);
   const index = Math.max(0, ordered.findIndex((p) => p.id === shown.shown));
   const current = ordered.at(index);
 
   // 出し分け（ProjectNav・ProjectList が描き分ける形）と、サイドバーの枠（キーの操作が行の表と一緒に読む。描いた直後に置く）
-  const shape = navLayout(view, {
+  const shape = navLayout(list.view, {
     userProjects: hasUserProjects(projects),
-    tagActive: tagFilter.active,
+    tagActive: list.tagFilter.active,
     visibleUser: hasUserProjects(visible),
     orderedUser: hasUserProjects(ordered),
     shownCount: ordered.length,
     archivedCount: archived.length,
-    searchKeyword: allSearch.keyword,
+    searchKeyword: list.allSearch.keyword,
   });
   const frame = sidebarFrame(shape, layout, { shown: ordered.map((p) => p.id), common: visible.find(isCommonProject)?.id ?? null, table: current?.id ?? null });
   useLayoutEffect(() => {
@@ -120,76 +53,49 @@ export function useProjectNav(chats: Record<number, Chat[]>) {
     return () => frameCell.set(NO_FRAME);
   }, [frame]);
 
-  // プロジェクトごとに、最後に見ていた画面（URL）を覚えておく（横スライドで戻ってきたときに開く。アプリを閉じるまで）
-  useEffect(() => {
-    if (routeProject === null) return;
-    // 新しいチャットの画面は覚えない（戻るたびに新しいチャットが開かないように）
-    if (route.name === "newChat") return;
-    // URL ではなく画面から作る（サイドバーの別ウィンドウの URL は別ウィンドウの行き先で、画面はメインのウィンドウのもの）
-    writeSetting(storage.settings.lastHashByProject, { ...readSetting(storage.settings.lastHashByProject), [routeProject]: href(route) });
-  }, [route, routeProject]);
-
+  // 最後に見ていた画面を覚え、別ウィンドウからの頼みを受ける（どちらもメインのウィンドウだけ）
+  useProjectScreens(route);
   /** 横スライドで切り替えたプロジェクトを、右側にも表示する（最後に見ていた画面。サイドバーの別ウィンドウからはメインのウィンドウの覚えで） */
   const showProject = (id: number) => {
     if (layout === "stack" || routeProject === id) return;
     showProjectScreen(id);
   };
-  useProjectScreenReceiver();
-
-  // 縦並びでは、選んだプロジェクト（ショートカット・開いた画面）が見えるところまでスクロールする
-  useEffect(() => {
-    if (layout !== "stack" || !current) return;
-    document.querySelector(`.workspace-stack [data-project-id="${current.id}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }, [layout, current]);
-
   const go = (to: number) => {
     const target = ordered[Math.min(Math.max(to, 0), ordered.length - 1)];
     if (!target) return;
     shown.pick(target.id);
     showProject(target.id);
   };
-  // トラックパッドの 2 本指スワイプ・タッチのドラッグで隣のプロジェクトへ（縦スライドは縦方向で受け取る）
-  const swipe = useWorkspaceSwipe({ index, count: ordered.length, current: current?.id, go, active: layout !== "stack", axis: layout === "rail" ? "y" : "x" });
+  const swipe = useProjectMoves({ layout, ordered, index, current, go });
 
-  // ショートカット（コマンドの表は ./commands.ts）: ⌥⌘← / ⌥⌘→（縦スライドは ↑ / ↓ も）・⌃Tab / ⌃⇧Tab で前後、⌃1〜9 で n 番目
-  useCommandHandler(projectMoves, (move) => {
-    if ("at" in move) return go(move.at);
-    if (move.vertical && layout !== "rail") return false;
-    if (!move.wrap) return go(index + move.step);
-    if (ordered.length > 1) go((index + move.step + ordered.length) % ordered.length);
-  });
-
-  // プロジェクトと、その中のまとまりをすべて閉じる・開く（縦並び・横スライドのどちらでも、見出しの行から）
-  const allCollapsed = ordered.every((p) => collapsedMap.get(p.id));
-  const setAllCollapsed = (on: boolean) => foldAll("sidebar", on);
   return {
     projects,
-    pending,
+    pending: list.pending,
     layout,
     /** 描き分ける形（navLayoutModel） */
     shape,
     /** すべて閉じる / 開く（一覧の上の見出しの行） */
-    fold: { allCollapsed, set: setAllCollapsed },
+    fold,
     /** 要対応の数（⚙ のポップオーバーの「要対応」の行） */
-    waitingCount,
+    waitingCount: list.waitingCount,
     /** しまったものを除いた並び / 絞り込みも通した並び（画面に出す順） */
     visible,
     ordered,
     archived,
-    isArchived,
+    isArchived: list.isArchived,
     reorder,
     /** 横スライドで表示中のプロジェクトの位置と、位置で切り替える操作 */
     index,
     go,
     swipe,
-    waitingOnly,
-    setWaitingOnly,
-    tagFilter,
-    showArchived,
-    setShowArchived,
-    searchAll,
-    setSearchAll,
-    allSearch,
+    waitingOnly: list.waitingOnly,
+    setWaitingOnly: list.setWaitingOnly,
+    tagFilter: list.tagFilter,
+    showArchived: list.showArchived,
+    setShowArchived: list.setShowArchived,
+    searchAll: list.searchAll,
+    setSearchAll: list.setSearchAll,
+    allSearch: list.allSearch,
     collapsedMap,
     compact,
     compactProjects,
@@ -198,6 +104,3 @@ export function useProjectNav(chats: Record<number, Chat[]>) {
 }
 
 export type ProjectNavController = ReturnType<typeof useProjectNav>;
-
-/** プロジェクトのドラッグでの並べ替え（縦並びのカード・横スライドとアイコンの列の丸で共通。しまったものはつかめず、落とす先にもならない） */
-export type ProjectReorder = ProjectNavController["reorder"];
