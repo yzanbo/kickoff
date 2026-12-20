@@ -1,4 +1,4 @@
-import type { HTMLAttributes, ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { useFolds } from "@/foundation/ui/hooks/useFold";
 import { RowBudgetScope, useRowBudgets } from "@/foundation/ui/hooks/useProgressiveRows";
 import { Collapse } from "@/foundation/ui/kit/Collapse";
@@ -22,7 +22,7 @@ export interface HeadLook {
   /** 見出しと中身を包む div のクラス（既定は見出しの look.wrap。null = 包まない） */
   wrap?: string | null;
   /** 包む div に付けるもの（落とし先・並べ替え） */
-  wrapProps?: HTMLAttributes<HTMLDivElement>;
+  wrapProps?: ComponentProps<"div">;
   /** いちばん外を包む（hook を使う落とし先の部品で包むとき） */
   frame?: (section: ReactNode) => ReactNode;
   /** 中身を字下げするか（既定 true） */

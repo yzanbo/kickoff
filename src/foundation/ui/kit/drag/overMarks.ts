@@ -24,6 +24,17 @@ export function withOverMark(cur: OverMarks, event: object, mark: OverMark | nul
   return { event, list: [...list.filter((m) => m.owner !== mark.owner), mark] };
 }
 
+/**
+ * dragover を受けたあとの印を、owner の印を list に替えて作り直したもの（1 回の dragover で、内と外のいくつもの落とし先に印を付ける受け手）。
+ * 新しい dragover なら前の dragover の印を捨てる（list が空なら、新しい dragover の始まりだけ）。同じ dragover で何も変わらなければ cur のまま
+ */
+export function withOverMarks(cur: OverMarks, event: object, owner: string, list: readonly { key: unknown; detail: unknown }[]): OverMarks {
+  const same = cur.event === event;
+  const rest = same ? cur.list.filter((m) => m.owner !== owner) : [];
+  if (same && list.length === 0 && rest.length === cur.list.length) return cur;
+  return { event, list: [...rest, ...list.map(({ key, detail }) => ({ owner, key, detail }))] };
+}
+
 /** owner の印を消したあと（key を渡すと、その落とし先の印のときだけ。消すものがなければ cur のまま） */
 export function withoutOverMark(cur: OverMarks, owner: string, key?: unknown): OverMarks {
   const list = cur.list.filter((m) => m.owner !== owner || (key !== undefined && !Object.is(m.key, key)));
@@ -82,6 +93,8 @@ export function useOverMarkWriter<K, D>() {
     put: (e: DragEvent, key: K, detail: D) => update((cur) => withOverMark(cur, e.nativeEvent, { owner, key, detail })),
     /** dragover を受けたが印を付けない（外へ渡さない落とし先。前の dragover の印は消える） */
     receive: (e: DragEvent) => update((cur) => withOverMark(cur, e.nativeEvent, null)),
+    /** dragover を受けて、この owner の印をすべて list に替える（受け手が 1 回の dragover で決めた印。空なら印を付けない） */
+    putAll: (e: DragEvent, list: readonly { key: K; detail: D }[]) => update((cur) => withOverMarks(cur, e.nativeEvent, owner, list)),
     clear: (key?: K) => update((cur) => withoutOverMark(cur, owner, key)),
   };
 }
@@ -91,6 +104,17 @@ export function useOverMark<K, D>() {
   const writer = useOverMarkWriter<K, D>();
   const mark = useCell(marks, (m) => m.list.find((x) => x.owner === writer.owner), sameMark) as OverMark<K, D> | undefined;
   return { ...writer, mark };
+}
+
+/** 印の並びが同じか（中身で比べる） */
+const sameMarks = (a: readonly OverMark[], b: readonly OverMark[]) => a === b || (a.length === b.length && a.every((m, i) => sameMark(m, b[i])));
+
+/**
+ * owner の印のうち、key が where に合うもの（1 つの hook がいくつもの落とし先を描き、その印を hook で読むとき。where は描くたびに作り直さない。
+ * owner が undefined なら読まない）
+ */
+export function useOverMarksWhere<K, D>(owner: string | undefined, where: (key: unknown) => key is K): readonly OverMark<K, D>[] {
+  return useCell(marks, (m) => m.list.filter((x) => x.owner === owner && where(x.key)), sameMarks) as readonly OverMark<K, D>[];
 }
 
 /** owner の key の落とし先の印の中身（いまの dragover で受けていなければ undefined。owner が undefined なら読まない） */

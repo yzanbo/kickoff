@@ -22,16 +22,21 @@ export { chatItemProps } from "./chatItemProps";
 export { bucketMembers, newChatPlaceOf, type BucketBy, type BucketHead, type BucketKind, type ChatBucket } from "./buckets";
 export { opensByDefault } from "./bucketFoldModel";
 export { chatTaskSources, dropChatsOnTask, taskDropTargetOf, type ChatTaskSource, type TaskDropTarget } from "./chatTasks";
-export { useTaskDropTargets } from "./taskDrop";
+export { useTaskTargets } from "./taskDrop";
 export { pinnedKey, projectKey } from "./bucketHeads";
 export { useChatBuckets } from "./useChatBuckets";
 export { CHAT_ORDERS, GROUPING_META, ORDER_META, useChatLayout } from "./chatLayout";
 export { CHAT_GROUPINGS, headShownField, type HeadShownField } from "./chatGrouping";
 export { confirmRemoveView, NamedViewTabs } from "./NamedViewTabs";
-export { CHAT_DRAG, draggedChats, draggingChats, GROUP_DRAG_TYPE, PROJECT_DRAG_TYPE, startChatDrag, startDraftDrag, useChatDragging, useChatDropTarget, useChatDropTargets, type DraftRef } from "./drag";
-export { useGroupDrop } from "./groupDrop";
+export { CHAT_DRAG, GROUP_DRAG_TYPE, PROJECT_DRAG_TYPE, startChatDrag, startDraftDrag, useChatDragging, type DraftRef } from "./drag";
+export { useGroupTargets } from "./groupDrop";
 export { archiveDroppedChats, chatDropLookup, dropChatsToGroup, restoreDroppedChats } from "./dropActions";
-export { planArchiveDrop, planProjectMove, planRestoreDrop, planTaskDrop, skipBusy, type TaskDropPlan } from "./dropPlan";
+export { planTaskDrop, skipBusy, type TaskDropPlan } from "./dropPlan";
+export { markAt, PASS, type ReceiverLookup, type TargetRule, type TargetRules, type TargetVerdict } from "./dropTargetModel";
+export { DropReceiverScope, targetMarkClass, useDropReceiver, useTargetMark, useTargetMarks, useTargetProps, type TargetRun } from "./useDropReceiver";
+export { archiveRule, groupRule, projectMoveRule, restoreRule, taskRule, type ArchiveTargetContext, type GroupTargetContext, type GroupTargetPlan, type ProjectTargetContext } from "./dropRuleModel";
+export type { ArchivePlan } from "./dropPlan";
+export { canMoveTogether } from "./manualOrder";
 
 /** ほかの機能も読む保存の設定（宣言は ./storage.ts） */
 export const chatListSettings = {

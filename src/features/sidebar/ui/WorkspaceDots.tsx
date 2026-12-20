@@ -1,6 +1,6 @@
 import { MessageCircle, Plus } from "lucide-react";
 import { isCommonProject } from "@shared/projects/kinds";
-import { Fragment, useEffect, useRef, type DragEvent, type MouseEvent } from "react";
+import { Fragment, useEffect, useRef, type MouseEvent } from "react";
 import type { Project } from "@shared/projects/types";
 import { cx } from "@/foundation/ui/lib/cx";
 import type { ProjectReorder } from "./useProjectNav";
@@ -8,7 +8,7 @@ import { useProjectChatDrops } from "./projectChatDrop";
 import { useCommandKeyList } from "@/foundation/ui/commands";
 import { ProjectIcon, projectTone } from "@/features/projects/ui";
 import type { CornerCounts } from "@shared/chat/stateCounts";
-import { StateCornerCounts, cornerCountsSummary } from "@/features/chatList/ui";
+import { StateCornerCounts, cornerCountsSummary, targetMarkClass } from "@/features/chatList/ui";
 
 /**
  * 横スライドの下の行の、プロジェクトの丸の列（押すとそのプロジェクトへ・ドラッグで並べ替え・ほかのプロジェクトのチャットを落とすと確かめて移す・右クリックでメニュー）。
@@ -45,17 +45,9 @@ export function WorkspaceDots({
   const dotsRef = useRef<HTMLDivElement>(null);
   // n 番目のプロジェクトへ移るキー（⌃1〜⌃9）
   const dotKeys = useCommandKeyList("sidebar.projectN");
-  // ほかのプロジェクトのチャットを丸へ落とすと、確かめてからそのプロジェクトへ移す（並べ替えのドラッグとは種類で分かれる）
+  // ほかのプロジェクトのチャットを丸へ落とすと、確かめてからそのプロジェクトへ移す（並べ替えのドラッグとは種類で分かれる。チャットはサイドバーの受け手が受ける）
   const chatDrop = useProjectChatDrops((id) => projects.find((p) => p.id === id));
-  const dropProps = (id: number) => {
-    const chat = chatDrop.propsFor(id);
-    const order = reorder.dropProps(id);
-    return {
-      onDragOver: (e: DragEvent) => (chat.onDragOver(e), order.onDragOver?.(e)),
-      onDragLeave: (e: DragEvent) => (chat.onDragLeave(e), order.onDragLeave?.(e)),
-      onDrop: (e: DragEvent) => (chat.onDrop(e), order.onDrop?.(e)),
-    };
-  };
+  const dropProps = (id: number) => ({ ...reorder.dropProps(id), ...chatDrop.propsFor(id) });
   useEffect(() => {
     dotsRef.current?.querySelector(".workspace-dot.active")?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [index]);
@@ -85,7 +77,7 @@ export function WorkspaceDots({
           <button
             role="tab"
             aria-selected={i === index}
-            className={cx("workspace-dot", i === index && "active", p.pinned && "pinned", common && "common", tone.className, isArchived(p.id) && "archived", chatDrop.over === p.id && (chatDrop.blockedAt(p.id) ? "chat-drop-blocked" : "chat-drop-over"))}
+            className={cx("workspace-dot", i === index && "active", p.pinned && "pinned", common && "common", tone.className, isArchived(p.id) && "archived", targetMarkClass(chatDrop.markOf(p.id), { ok: "chat-drop-over", blocked: "chat-drop-blocked" }))}
             style={tone.style}
             {...reorder.attrsFor(p.id, axis)}
             title={`${p.name}${summary ? `（${summary}）` : ""}${p.pinned ? "（固定）" : ""}${isArchived(p.id) ? "（アーカイブ済み）" : ""}${dotKeys[i] ? `（${dotKeys[i]}）` : ""}（${hints}）`}

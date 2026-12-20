@@ -6,9 +6,10 @@ import { NewChatItem } from "@/features/chat/ui";
 import { open } from "@/foundation/ui/navigation/open";
 import { cx } from "@/foundation/ui/lib/cx";
 import { confirmDeleteGroup, groupsSettings, UNGROUPED_SORT_ID, ungroupedPosition, groupsApi, useGroupMenu } from "@/features/groups/ui";
-import { dropChatsToGroup, useGroupDrop } from "@/features/chatList/ui";
+import { dropChatsToGroup, targetMarkClass, useGroupTargets } from "@/features/chatList/ui";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { setDraftGroup } from "@/features/chatPanel/ui";
+import type { SidebarDropTypes } from "./sidebarDrops";
 
 /** サイドバーのグループ 1 つに渡す、見出しの操作の束（メニュー・名前の変更・ドロップ先・並べ替え） */
 export interface GroupSectionProps {
@@ -46,7 +47,7 @@ export function useGroupSections({ project, groups, menuExtra }: { project: Proj
   const [savedUngroupedAt, setUngroupedAt] = useSetting(groupsSettings.ungroupedAt(projectId));
   const ungroupedAt = ungroupedPosition(savedUngroupedAt, groups.length, true);
   // グループの並びは DB、「No Group」の位置は画面に覚える（変わった方だけ書く）
-  const { reorder, over, blocked, dropProps } = useGroupDrop({
+  const { reorder, markOf, dropProps } = useGroupTargets<SidebarDropTypes>({
     projectId,
     groups,
     ungroupedAt,
@@ -63,6 +64,7 @@ export function useGroupSections({ project, groups, menuExtra }: { project: Proj
       draft: (draft, groupId) => setDraftGroup(draft, groupId ?? undefined, groups.find((g) => g.id === groupId)?.name),
     },
     handles: { archived: true, foreign: true, child: true },
+    kinds: { group: "group", ungrouped: "ungrouped" },
   });
   return {
     sectionProps: (group: ChatGroup): GroupSectionProps => ({
@@ -70,7 +72,7 @@ export function useGroupSections({ project, groups, menuExtra }: { project: Proj
       renaming: renaming === group.id,
       onRenameStart: () => setRenaming(group.id),
       onRenameEnd: () => setRenaming(undefined),
-      dropClass: cx(over === group.id && (blocked ? "drop-blocked" : "drop-target")),
+      dropClass: targetMarkClass(markOf(group.id)),
       dropProps: { ...dropProps(group.id), ...reorder.attrsFor(group.id) },
       dragProps: reorder.handle(group.id),
     }),
@@ -78,7 +80,7 @@ export function useGroupSections({ project, groups, menuExtra }: { project: Proj
     ungroupedAt,
     /** 「No Group」のまとまり（見出しと中身を包む要素）: ドロップ先（チャットをグループから外す・並べ替えの位置）と、見出しのドラッグ */
     ungrouped: {
-      className: cx("custom-group", over === "none" && (blocked ? "drop-blocked" : "drop-target")),
+      className: cx("custom-group", targetMarkClass(markOf(null))),
       dropProps: { ...dropProps(null), ...reorder.attrsFor(UNGROUPED_SORT_ID) },
       dragProps: reorder.handle(UNGROUPED_SORT_ID),
     },

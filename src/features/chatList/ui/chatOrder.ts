@@ -57,9 +57,7 @@ export function useManualChatReorder(order: ChatListOrder) {
   const { order: current, setOrder } = useChatLayout();
   /** moved（選んでいた複数も）を target の側へ動かせるか（同じ範囲のチャットどうしか） */
   const canMove = useCallback((moved: number | readonly number[], target: number) => canMoveTogether(order.scope, [moved].flat(), target), [order]);
-  /** 落としても並びが変わるか（変わらない所には入る位置の線を出さない） */
-  const changes = (moved: readonly number[], target: number, side: "before" | "after") => moveInList(order.ids, moved, target, side) !== null;
-  /** moved（選んでいた複数なら、いまの並びの順のまま続けて）を target の前後へ動かす */
+  /** moved（選んでいた複数なら、いまの並びの順のまま続けて）を target の前後へ動かす（同じ範囲のチャットどうしで、並びが変わるときだけ） */
   const move = useCallback(
     (projectId: number, moved: number | readonly number[], target: number, side: "before" | "after") => {
       if (!canMove(moved, target)) return;
@@ -80,5 +78,5 @@ export function useManualChatReorder(order: ChatListOrder) {
     },
     [order, current, setOrder],
   );
-  return { canMove, changes, move, insert };
+  return { canMove, move, insert };
 }

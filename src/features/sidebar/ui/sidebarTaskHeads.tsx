@@ -5,9 +5,10 @@ import { open as openTarget } from "@/foundation/ui/navigation/open";
 import { MenuItem } from "@/foundation/ui/kit/PopupMenu";
 import { TaskStateBadge } from "@/features/chat/ui";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
-import { taskDropTargetOf, useTaskDropTargets, type ChatBucket } from "@/features/chatList/ui";
+import { taskDropTargetOf, useTaskTargets, type ChatBucket } from "@/features/chatList/ui";
 import { FOLD_SECTION } from "./foldLooks";
 import type { HeadContext, HeadLook, HeadTable } from "./BucketTree";
+import type { SidebarDropTypes } from "./sidebarDrops";
 
 type Bucket = ChatBucket<PlacedDraft>;
 type Fold = Pick<HeadContext, "open" | "toggle">;
@@ -22,12 +23,13 @@ export interface TaskHeadsInput {
 
 /**
  * タスク・タスクなしのまとまり全体の落とし先: 同じプロジェクトのチャットを落とすと、そのタスクにつなぐ（ほかのタスクのものは確かめてつなぎ替える）。
- * タスクなしへ落とすと外す（確かめない）。扱いはボードのタスクのレーンと同じ chatList の useTaskDropTargets
+ * タスクなしへ落とすと外す（確かめない）。扱いはボードのタスクのレーンと同じ chatList の useTaskTargets（サイドバーの受け手の落とし先）
  */
 function TaskDropFrame({ bucket, children }: { bucket: Bucket; children: ReactNode }) {
-  const drop = useTaskDropTargets(() => taskDropTargetOf(bucket));
+  const drop = useTaskTargets<SidebarDropTypes>("taskBucket");
+  const target = taskDropTargetOf(bucket);
   return (
-    <div className={cx("sidebar-task-drop", drop.classFor(bucket.key))} {...drop.propsFor(bucket.key)}>
+    <div className={cx("sidebar-task-drop", drop.classFor(bucket.key))} {...(target && drop.propsFor(bucket.key, target))}>
       {children}
     </div>
   );

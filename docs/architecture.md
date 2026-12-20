@@ -312,6 +312,7 @@ scripts/  docs/    道具と文書
 | 頼むチャットの AI / 新しいチャットの AI | `TaskChatAiField`・`useTaskChatAiOptions` | タスクを始めるポップオーバーで頼むチャットの AI・モデル・推論の深さ / 新しいチャットで始めるときの同じ欄 |
 | 一時的に開く / 押して畳んだ印 | `FoldMemo`・`foldShownOpen` | 灰色の行のある畳んだまとまりを、覚え（`ui:fold`）を変えずに開く / 押して畳んだ見出しは開かない。新しいチャットが見えたら作り直す |
 | 行の表 / 行のキー / 行の置き場 | `RowTable`・`pageRowTable` / `RowKey`・`data-row-key` / `RowPlace` | サイドバーの行と開閉を決める純粋な表（部品は描くだけ）/ 行を指す道筋（子は `list/12/34`）/ 一覧の上の要対応・プロジェクト内の要対応・一覧 |
+| 落とし先 / 落とす操作の受け手 / 判断の表 | `useTargetProps` / `useDropReceiver`・`resolveDrop` / `SIDEBAR_DROP_RULES`・`BOARD_DROP_RULES` | 登録して印を読むだけ / 画面の根に 1 つ。内側から表に聞く / 画面ごとの落とし先の種類 → 判断（純粋） |
 | 「全」の画面 | Route `allView`・`allViews` | 全プロジェクト（`#/`）・全ノート・全 GitHub・全 Docker・全変更・全 DB（`#/<id>`） |
 | 自分に関わるもの / 失敗している実行 | `GitHubMinePage`・`CiFailingPage` | 全 GitHub の上の欄（連携先だけ） |
 | 見えないプロジェクト | `isUserProject`・`projects.kind` | Kickoff が用意するもの（いまは共通だけ）。操作させず一覧の先頭に並べる（`commonFirst`） |

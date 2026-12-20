@@ -1,12 +1,12 @@
 # 左のサイドバー（`features/sidebar`）
 
-上に新しいチャット・「全」の行・検索、下にプロジェクトごとのチャットの一覧と設定。まとめ方・並び・行の操作は chatList、プロジェクトの印・メニューは projects の `AGENTS.md`。受け入れの一覧: `docs/features/lst.md`。
+上に新しいチャット・「全」の行・検索、下にプロジェクトごとのチャットの一覧と設定。まとめ方・並び・行の操作は chatList、プロジェクトの印・メニューは projects の `AGENTS.md`。受け入れ: `docs/features/lst.md`。
 
 ## 地図（`ui/`）
 - 殻と出し分け: `Sidebar`・`ProjectNav`・`ProjectList`（`navLayoutModel.ts`）・上の行 `NavRows`・ビューの項目 `viewFields.ts`
 - 出すプロジェクト: `useProjectNav`・`currentProjectModel.ts`
 - まとまりと行: 行の表 `rowTableModel.ts`（ほかの `*Model.ts` も）を `useWorkspaceRows` が作り、`WorkspacePage`・`BucketTree`（見出しの見た目 `*Heads.tsx`）・`ChatRow`・`ChildChatRows` が描く。要対応 `WaitingInbox`
-- 落とし先: `useWorkspaceDrops.ts`・`projectChatDrop.ts`・`childRowDrop.ts`
+- 落とし先: 表 `sidebarDrops.ts`・`rowDropModel.ts`・`useWorkspaceDrops`・`projectChatDrop.ts`
 - キーの操作: 店 `sidebarStores.ts`・並び `rowOrderModel.ts`・ピント `rowFocus.ts`・メニュー `SidebarRowMenu`
 
 ## 決まり
