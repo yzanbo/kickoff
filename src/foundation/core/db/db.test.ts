@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "vitest";
-import { APPLICATION_ID, DB_FILE, USER_VERSION_BASE, openDb, sqliteLabel, type Migration } from "./db";
+import { APPLICATION_ID, DB_FILE, USER_VERSION_BASE, migrationBackupOf, openDb, sqliteLabel, type Migration } from "./db";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { afterTest } from "@/foundation/core/testing/afterTest";
 import { startStallWatch, type StallRecord } from "@/foundation/core/system/stallWatch";
@@ -54,6 +54,56 @@ test("openDb: いまの版より新しい版だけを順に流す。流せなか
   assert.equal(pragma(after, "user_version"), USER_VERSION_BASE + 2);
   assert.equal(after.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name = 'c'").get()?.n, 0);
   after.close();
+});
+
+test("openDb: 前の版の DB は、版をそろえる前に写す（1 世代。作ったばかりの DB と、もう最新の DB は写さない）", () => {
+  const file = path.join(tempDir(), DB_FILE);
+  const backup = migrationBackupOf(file);
+  const first = openDb(file, [V1]);
+  first.exec("INSERT INTO a (x) VALUES (1)");
+  first.close();
+  assert.equal(fs.existsSync(backup), false);
+  openDb(file, [V1]).close();
+  assert.equal(fs.existsSync(backup), false);
+
+  openDb(file, [V1, V2]).close();
+  // 写しは、そろえる前の版とデータのまま（前の Kickoff で開ける）
+  const old = openDb(backup, [V1]);
+  assert.equal(pragma(old, "user_version"), USER_VERSION_BASE + 1);
+  assert.equal(old.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name = 'b'").get()?.n, 0);
+  assert.deepEqual(old.prepare("SELECT x FROM a").all().map((r) => r.x), [1]);
+  old.close();
+
+  // 次にそろえるときは、そのときの DB で写しを書き直す（書きかけの名前は残さない）
+  const V3: Migration = { version: 3, sql: "CREATE TABLE c (z TEXT) STRICT;" };
+  openDb(file, [V1, V2, V3]).close();
+  const again = openDb(backup, [V1, V2]);
+  assert.equal(pragma(again, "user_version"), USER_VERSION_BASE + 2);
+  again.close();
+  assert.equal(fs.existsSync(`${backup}.tmp`), false);
+});
+
+test("openDb: 版をそろえられなかったら、そろえる前の写しの場所と戻し方を文に入れて投げる。写しに置き換えると前の Kickoff で開ける", () => {
+  const file = path.join(tempDir(), DB_FILE);
+  openDb(file, [V1]).close();
+  const broken: Migration = { version: 3, sql: "CREATE TABLE c (z TEXT) STRICT; CREATE TABLE c (z TEXT) STRICT;" };
+  const backup = migrationBackupOf(file);
+  assert.throws(
+    () => openDb(file, [V1, V2, broken]),
+    (e: Error) =>
+      e.message.includes("v1 から v3 へそろえられませんでした") &&
+      e.message.includes("already exists") &&
+      e.message.includes(backup) &&
+      e.message.includes(`${DB_FILE}-wal`) &&
+      e.cause instanceof Error,
+  );
+  // v2 までは流れて残る（前の Kickoff では開けない）が、写しは v1 のまま
+  assert.throws(() => openDb(file, [V1]), /対応していない版/);
+  fs.renameSync(backup, file);
+  for (const leftover of [`${file}-wal`, `${file}-shm`]) fs.rmSync(leftover, { force: true });
+  const restored = openDb(file, [V1]);
+  assert.equal(pragma(restored, "user_version"), USER_VERSION_BASE + 1);
+  restored.close();
 });
 
 test("openDb: Kickoff のものでない・このアプリより新しい版の DB は、触らずに分かる文の例外を投げる", () => {

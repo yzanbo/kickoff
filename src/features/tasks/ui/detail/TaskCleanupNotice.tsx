@@ -9,6 +9,7 @@ import { worktreeLabel } from "@/foundation/ui/workplace/WorktreePicker";
 import { useWorktrees } from "@/foundation/ui/workplace/worktreesStore";
 import { cleanupTask, dismissCleanupNotice, moveTaskState } from "@/features/tasks/ui/taskActions";
 import { closingChoicesOf } from "@/features/tasks/ui/taskStateModel";
+import { LockChatButton } from "./LockChatButton";
 import { cleanupChecksOf, cleanupPicksOf, cleanupViewOf, type CleanupView } from "./taskCleanupModel";
 
 /**
@@ -73,6 +74,7 @@ function CleanupNoticeBody({ projectId, detail, view }: { projectId: number; det
         >
           {view.undoLabel}
         </button>
+        {view.undoLockChat && <LockChatButton projectId={projectId} open={view.undoLockChat} />}
       </div>
     </Notice>
   );

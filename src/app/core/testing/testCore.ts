@@ -139,7 +139,9 @@ export function createTestCore(opts: { features?: readonly FeatureName[]; static
   });
   // 組み立てたあとの店は chat の束（記録を変えた知らせ logRevisions を実行と同じものにする）。chat を組み立てないときは組み立てる前の店
   const featureStore = built("chat") ? withFeatureStores(apis.chat.store, { databaseId: k.paths.databaseId, secrets: k.secrets }, (e) => k.bus.publish(e)) : store;
-  return Object.assign(parts, { ...fakes, store: featureStore, bus: k.bus, k, app, routes, project, call, api, browserLogin, close, codexCalls: () => fakes.counts.codex });
+  /** 機能の起動したときの仕事を流す（組み立てただけでは start しないので、起動したときの動きを確かめるテストが呼ぶ。止めるのはテストの終わりの close） */
+  const startFeature = (name: FeatureName): void => assembled.features.find((f) => f.name === name)?.start?.();
+  return Object.assign(parts, { ...fakes, store: featureStore, bus: k.bus, k, app, routes, project, call, api, browserLogin, close, startFeature, codexCalls: () => fakes.counts.codex });
 }
 
 /**

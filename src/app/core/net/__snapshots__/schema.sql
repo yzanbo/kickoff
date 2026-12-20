@@ -1,5 +1,5 @@
 -- application_id: 1263092555
--- user_version: 335
+-- user_version: 336
 CREATE INDEX idx_candidate_events_path ON candidate_events(project_id, path, id);
 CREATE INDEX idx_chat_events_meta ON chat_events( chat_id, id, type, json_extract(data, '$.id'), json_extract(data, '$.name'), json_extract(data, '$.parent'), json_extract(data, '$.tool_use_id'), json_extract(data, '$.task_id'), json_extract(data, '$.status'), length(data) );
 CREATE INDEX idx_chat_groups_project ON chat_groups(project_id, position);
@@ -34,8 +34,10 @@ CREATE INDEX idx_task_proposals_task ON task_proposals(task_id, status);
 CREATE INDEX idx_task_refs_task ON task_refs(task_id, position);
 CREATE INDEX idx_task_review_finding_entries_finding ON task_review_finding_entries(finding_id, id);
 CREATE INDEX idx_task_review_finding_entries_review ON task_review_finding_entries(review_id, id);
+CREATE INDEX idx_task_review_finding_entries_task ON task_review_finding_entries(task_id, id);
 CREATE INDEX idx_task_review_findings_task ON task_review_findings(task_id, id);
 CREATE INDEX idx_task_review_viewpoints_review ON task_review_viewpoints(review_id, position);
+CREATE INDEX idx_task_review_viewpoints_task ON task_review_viewpoints(task_id, review_id, position);
 CREATE UNIQUE INDEX idx_task_reviews_open ON task_reviews(task_id, side) WHERE status IN ('in_progress', 'interrupted');
 CREATE UNIQUE INDEX idx_task_steps_goal ON task_steps(list_id) WHERE is_goal = 1;
 CREATE INDEX idx_task_steps_list ON task_steps(list_id);

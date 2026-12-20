@@ -1,7 +1,21 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { TaskState } from "@shared/chat/chatTask";
-import { DEFAULT_TASK_PROMPTS, IMPL_REVIEW_FOCUS, isTaskPromptKind, renderTaskPrompt, TASK_PROMPT_KIND_LABELS, TASK_PROMPT_KINDS, TASK_PROMPT_PLACEHOLDERS, taskPromptsOf, type TaskPromptKind } from "./prompts";
+import { TASK_STATES } from "@shared/chat/chatTask";
+import { nextStateOf, taskStateRef } from "./flow";
+import {
+  DEFAULT_TASK_PROMPTS,
+  IMPL_REVIEW_FOCUS,
+  isTaskPromptKind,
+  renderTaskPrompt,
+  stalePromptWordsOf,
+  TASK_PROMPT_KIND_LABELS,
+  TASK_PROMPT_KINDS,
+  TASK_PROMPT_PLACEHOLDERS,
+  taskPromptsOf,
+} from "./prompts";
+import { fixButtonOf, startButtonsOf } from "./startButtons";
+import { isStepWritingState } from "./steps";
+import { stateTextMismatches } from "./testing";
 
 test("頼み方の種類は 6 つ（調べるはない）。名前は ⚙ の欄とボタンの名前", () => {
   assert.deepEqual(
@@ -37,20 +51,34 @@ test("既定の文はどれもタスクの場所を示して差し込みを使�
   }
 });
 
-test("既定の文は、終えたときに移す状態を id で書く（AI が edit_task の state に渡す値）", () => {
-  const ends: [TaskPromptKind, TaskState][] = [
-    ["spec_review", "spec_review_checking"],
-    ["spec_fix", "spec_review_fixed"],
-    ["execute", "impl_review_waiting"],
-    ["review", "impl_review_checking"],
-    ["review_fix", "impl_review_fixed"],
-  ];
-  for (const [kind, state] of ends) assert.ok(DEFAULT_TASK_PROMPTS[kind].includes(`（${state}）`), kind);
-  // 続けるは、実装中と実装後レビュー修正中のどちらの［続ける］でも送るので、両方の終わり方を書く
-  assert.ok(DEFAULT_TASK_PROMPTS.continue.includes("（impl_review_waiting）") && DEFAULT_TASK_PROMPTS.continue.includes("（impl_review_fixed）"));
-  // ステップを書く頼み方は、書けたら作業の状態へ移す
-  assert.ok(DEFAULT_TASK_PROMPTS.execute.includes("（implementing）"));
-  assert.ok(DEFAULT_TASK_PROMPTS.review_fix.includes("（impl_review_fixing）"));
+test("既定の文は、ボタンで移した先（［続ける］ならその状態）の次の状態を名前と id で書き、ステップ作成なら、その次の作業中の次も書く。状態の書き方は表と合う", () => {
+  for (const kind of TASK_PROMPT_KINDS) assert.deepEqual(stateTextMismatches(DEFAULT_TASK_PROMPTS[kind]), [], kind);
+  for (const state of TASK_STATES) {
+    const fix = fixButtonOf(state);
+    for (const b of [...startButtonsOf(state), ...(fix === null ? [] : [fix])]) {
+      const text = DEFAULT_TASK_PROMPTS[b.kind];
+      const work = b.moveTo ?? state;
+      const next = nextStateOf(work);
+      assert.ok(next !== null, `${state} の［${b.label}］で作業する状態に次がない`);
+      assert.ok(text.includes(taskStateRef(next)), `${state} の［${b.label}］の文に ${next} がない`);
+      if (!isStepWritingState(work)) continue;
+      const after = nextStateOf(next);
+      assert.ok(after !== null && text.includes(taskStateRef(after)), `${state} の［${b.label}］の文に作業中の次がない`);
+    }
+  }
+});
+
+test("表と照らす決まり（stateTextMismatches）: 名前と id が違う・古い状態の id・次の状態でない「A → B」を見つけ、流れの並びとほかの id は見ない", () => {
+  assert.deepEqual(
+    stateTextMismatches("実装中（implementing）・実装中（impl_reviewing）・実行中（running）・implementing = 実装後").map((m) => m.split(":")[0]),
+    ["名前が合わない", "古い状態の id", "名前が合わない"],
+  );
+  assert.deepEqual(stateTextMismatches("実装中 → 実装後レビュー待ち・実装中 → 完了・仕様作成 → 仕様レビュー中 → 仕様レビュー確認"), ["次の状態と合わない: 実装中 → 完了"]);
+  assert.deepEqual(stateTextMismatches("update_finding（fixed）・part でコード（code）・code = コード"), []);
+});
+
+test("実装後レビュー修正中で終える頼み方（続ける・実装後レビュー指摘を直す）は、ステップと ☑ の付いた指摘の両方が済んだら次へ移すと書く（作業が全部済んだかの決まりと同じ）", () => {
+  for (const kind of ["continue", "review_fix"] as const) assert.ok(DEFAULT_TASK_PROMPTS[kind].includes(`ステップと ☑ の付いた指摘が全部済んだら`), kind);
 });
 
 test("実装後レビューの頼み方だけに、コードの部分と仕様の部分で見ることと、直す先の書き方を入れる", () => {
@@ -73,4 +101,13 @@ test("保存した文に既定を重ねる（変えたものは custom。並び�
   );
   assert.equal(prompts[2]?.text, "実行して {番号}");
   assert.equal(prompts[0]?.text, DEFAULT_TASK_PROMPTS.spec_review);
+});
+
+test("いまない言葉（stalePromptWordsOf）: 前の状態の id と、edit_task の知らない種類を文に出た順で拾う。いまの id・種類と、いまの id の中の一部は拾わない", () => {
+  // 前の Kickoff の既定の文にあった書き方
+  const old =
+    "edit_task の write_review_steps で観点を書きます。選んだ指摘の対応を全部終えたら、edit_task の state でレビュー待ち（review_waiting）に戻してください。review_waiting のまま、running";
+  assert.deepEqual(stalePromptWordsOf(old), ["write_review_steps", "review_waiting", "running"]);
+  assert.deepEqual(stalePromptWordsOf("edit_task の write_viewpoints・edit_task の state で実装後レビュー修正中（impl_review_fixing）、impl_reviewing・spec_reviewing"), []);
+  for (const kind of TASK_PROMPT_KINDS) assert.deepEqual(stalePromptWordsOf(DEFAULT_TASK_PROMPTS[kind]), [], kind);
 });

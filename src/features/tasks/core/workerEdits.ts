@@ -1,27 +1,55 @@
 // 作業を頼まれたチャットと、いまの依頼の番号の書き込み（決まりは workerModel.ts）。状態を移すのと同じトランザクションで決める applyWorker・頼むボタンの番号を出す
-// issueRequest は stateEdits.ts が使う。新しいチャットで頼んだあと・AI の作業の書き込みのあと・人が送信待ちから依頼を消したときの書き込みもここ。
-// 作業を頼まれたチャットがほかのチャットに入れ替わったら、確定したあとで前のチャットとその子孫の止まった作業を取り消す（stoppedWork.ts）
+// issueRequest は startMoves.ts が使う。新しいチャットで頼んだあと・AI の作業の書き込みのあと・人が送信待ちから依頼を消したときの書き込みもここ。
+// 作業を頼まれたチャットがほかのチャットに入れ替わったら、確定したあとで前のチャットとその子孫の止まった作業を取り消す（stoppedWork.ts）。
+// 1 つのチャットが作業を頼まれるのは 1 つのタスクだけ（ほかのタスクの作業を頼まれたら、前のタスクからは外す。releaseWorkers）
 import type { Project } from "@shared/projects/types";
 import { isAiTurnState } from "@shared/chat/chatTask";
+import { lockAskNotice } from "@shared/tasks/lock";
 import type { Clock } from "@/foundation/core/clock";
 import { tx } from "@/foundation/core/db/tx";
+import { Conflict } from "@/foundation/core/errors";
 import type { TaskRow } from "./db/tasks";
 import type { TaskService } from "./service";
 import type { TaskStoppedWork } from "./stoppedWork";
 import { cancelPlanOf } from "./stoppedWorkModel";
 import { requestAfter, workerOnWorkWrite, type RequestCause, type WorkerChange } from "./workerModel";
 
+/**
+ * そのチャット（chatIds のどれか）が作業を頼まれたチャットのタスクのうち、which に当たるものから、作業を頼まれたチャットといまの依頼の番号を外す
+ * （トランザクションの中でも外でも呼べる。つながりを外した・つなぎ替えた・ほかのプロジェクトへ移した・ほかのタスクの作業を頼まれたチャットになったとき。
+ * そのチャットをほかの作業に使い続けても、前のタスクのロックと止まった作業の取り消しが効かないように）。チャットはほかの作業に使うので、止まった作業は取り消さない。
+ * 外したタスクの行を返す（作業を頼まれたチャットは控えに入れないので、呼んだほうが確定したあとに知らせだけ出す）
+ */
+export function releaseWorkers(s: Pick<TaskService, "tasks">, chatIds: readonly number[], which: (t: TaskRow) => boolean): TaskRow[] {
+  return s.tasks
+    .workedBy(chatIds)
+    .filter(which)
+    .map((t) => s.tasks.update(t.id, { worker_chat_id: null, worker_chat_at: null, request_number: null }));
+}
+
+/** 作業を頼まれたチャットを決めた結果（row = 決めた行・released = そのチャットを作業を頼まれたチャットから外したほかのタスク） */
+export interface AppliedWorker {
+  row: TaskRow;
+  released: TaskRow[];
+}
+
 export function createWorkerEdits(s: TaskService, clock: Pick<Clock, "iso">, stopped: TaskStoppedWork) {
   /**
    * 作業を頼まれたチャットと、いまの依頼の番号を決めた行（トランザクションの中で呼ぶ。同じチャットのままなら、そのチャットになった時刻も変えない。
-   * 何も変わらなければ書かない）
+   * 何も変わらなければ書かない）。ほかのタスクの作業を頼まれていたチャットなら、そのタスクからは外す（知らせは呼んだほうが確定したあとに出す）
    */
-  const applyWorker = (t: TaskRow, change: WorkerChange, cause: RequestCause, now: string): TaskRow => {
+  const applyWorker = (t: TaskRow, change: WorkerChange, cause: RequestCause, now: string): AppliedWorker => {
     const id = change.kind === "set" ? change.chatId : change.kind === "clear" ? null : t.worker_chat_id;
     const request = requestAfter(t.request_number, t.worker_chat_id, id, cause);
-    if (id === t.worker_chat_id && request === t.request_number) return t;
+    if (id === t.worker_chat_id && request === t.request_number) return { row: t, released: [] };
     const worker = id === t.worker_chat_id ? {} : { worker_chat_id: id, worker_chat_at: id === null ? null : now };
-    return s.tasks.update(t.id, { ...worker, request_number: request });
+    const released = id !== null && id !== t.worker_chat_id ? releaseWorkers(s, [id], (o) => o.id !== t.id) : [];
+    return { row: s.tasks.update(t.id, { ...worker, request_number: request }), released };
+  };
+
+  /** ほかのタスクから外した知らせ（確定したあとに出す） */
+  const announce = (released: readonly TaskRow[]): void => {
+    for (const r of released) s.changedRow(r);
   };
 
   /** 頼むボタンの依頼の番号を出した行（トランザクションの中で呼ぶ。最後に出した番号を進めるだけで、いまの番号にはしない。番号は戻さない） */
@@ -38,16 +66,20 @@ export function createWorkerEdits(s: TaskService, clock: Pick<Clock, "iso">, sto
   /**
    * 新しいチャットで頼んだとき、作ってつないだチャットを作業を頼まれたチャットにし、request（その依頼の番号）をいまの番号にする（青の状態のときだけ。
    * 直すボタンと［続ける］。ほかのボタンは移すときに決まる）。ほかのチャットから入れ替えたら、前のチャットとその子孫の止まった作業を取り消す。
-   * silent 時は控えと知らせを出さない（あとで finishStartMove が出す）
+   * 入れ替える前に、このトランザクションの中でロックを見直し、前のチャットが動いていれば入れ替えずに断る（チャットを作っているあいだに、前のチャットの
+   * 自動の再開が始まることがあるため。頼む前の確かめ checkAsk はチャットを作る前の 1 回だけ）。silent 時は控えと知らせを出さない（あとで finishStartMove が出す）
    */
   async function setWorker(project: Project, number: number, chatId: number, request: number, opts: { silent?: boolean } = {}): Promise<void> {
-    const { row, cancel } = tx(s.db, () => {
+    const { row, cancel, released } = tx(s.db, () => {
       const t = s.require(project, number);
-      if (!isAiTurnState(t.state)) return { row: t, cancel: null };
+      if (!isAiTurnState(t.state)) return { row: t, cancel: null, released: [] };
+      const lock = t.worker_chat_id === chatId ? null : s.locks.lockOf(t);
+      if (lock !== null) throw new Conflict(lockAskNotice(lock));
       const next = applyWorker(t, { kind: "set", chatId }, { kind: "button", request }, clock.iso());
-      return { row: next, cancel: cancelPlanOf(t, next, { actor: "user" }) };
+      return { row: next.row, cancel: cancelPlanOf(t, next.row, { actor: "user" }), released: next.released };
     }, "immediate");
     stopped.cancel(cancel);
+    announce(released);
     if (!opts.silent) await s.afterTaskChange(project, row);
   }
 
@@ -62,10 +94,11 @@ export function createWorkerEdits(s: TaskService, clock: Pick<Clock, "iso">, sto
       stopped.mark(t.id, chatId);
       const underWorker = s.locks.underWorker(t, chatId);
       const next = applyWorker(t, workerOnWorkWrite(t.worker_chat_id, chatId, underWorker, s.locks.lockOf(t) !== null), { kind: "ai" }, clock.iso());
-      return next === t ? null : { cancel: cancelPlanOf(t, next, { actor: "ai", underWorker }) };
+      return next.row === t ? null : { cancel: cancelPlanOf(t, next.row, { actor: "ai", underWorker }), released: next.released };
     }, "immediate");
     if (claimed === null) return;
     stopped.cancel(claimed.cancel);
+    announce(claimed.released);
     s.changed(project, number);
   }
 
@@ -73,15 +106,16 @@ export function createWorkerEdits(s: TaskService, clock: Pick<Clock, "iso">, sto
    * 人が送信待ちから依頼を消したとき、それがいまの依頼（request がいまの番号と同じ）なら、作業を頼まれたチャットといまの番号を空にする（ロックが外れる。
    * 状態はそのまま）。古い依頼を消しても、いま作業しているチャットのロックは外さない。作業を頼まれたチャットは控えに入れないので、知らせだけ出す
    */
-  function releaseRequest(project: Project, number: number, request: number): void {
+  function releaseRequest(project: Project, mark: { task_id: number; task_number: number; request_number: number }): void {
     const changed = tx(s.db, () => {
-      const t = s.tasks.get(project.id, number);
-      if (t === undefined || t.request_number !== request) return false;
+      const t = s.tasks.get(project.id, mark.task_number);
+      // 前の行（消して取り込み直す前）の依頼は、番号が同じでも新しいタスクのいまの依頼ではない
+      if (t === undefined || t.id !== mark.task_id || t.request_number !== mark.request_number) return false;
       s.tasks.update(t.id, { worker_chat_id: null, worker_chat_at: null, request_number: null });
       return true;
     }, "immediate");
-    if (changed) s.changed(project, number);
+    if (changed) s.changed(project, mark.task_number);
   }
 
-  return { applyWorker, issueRequest, reserveRequest, setWorker, claimWorker, releaseRequest };
+  return { applyWorker, announce, issueRequest, reserveRequest, setWorker, claimWorker, releaseRequest };
 }

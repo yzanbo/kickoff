@@ -1,6 +1,6 @@
 # 守り（`features/guard`）
 
-AI のツールの呼び出しを、書き込み・見せない DB・自分（Kickoff）・砂場の決まりに当てる門。受け入れの一覧: `docs/features.md` の `RUN-`。
+AI のツールの呼び出しを、書き込み・見せない DB・自分（Kickoff）・砂場の決まりに当てる門。受け入れの一覧: `docs/features/run.md`。
 
 ## 地図
 - `core/rules.ts`: 判定 `GuardVerdict`・`GuardRule`・当てる順 `GUARD_ORDER`

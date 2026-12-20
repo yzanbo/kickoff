@@ -1,28 +1,27 @@
 // タスクの AI のツールの変えるもの（edit_candidate・create_task・edit_task・check_step・link_chat）。どれも聞かずに使わせ、人か AI かは "ai" で残す。
+// edit_task は種類ごとに分けて渡す（ステップ aiTaskSteps.ts・参考資料 aiTaskRefs.ts・観点と回 aiTaskReviews.ts・指摘 aiTaskFindings.ts・GitHub aiTaskGitHub.ts・状態 aiTaskState.ts）。
 // AI に許す範囲（チェックの付いたステップ・観点は変えない（stepListModel.ts・reviewRoundModel.ts）・状態はどこへでも聞かずに移せる（flow.ts）・つなぐのは呼んだチャットだけ）は先に確かめ、
 // 合わないものは人に頼むよう案内する。ロック中は、作業を頼まれたチャットとその子孫の外の AI の状態の移しと作業の書き込み（workerModel.ts）を断る。
 // 作ったタスクには呼んだチャットをつなぐ（ほかのタスクにつながっていれば、つなぎ替えの確かめを出す。子チャットは親と同じタスクなので、つながない）。
 // タスクを消す・ほかのチャットをつなぐ・タスク候補を完了・取消にするのは入れない
-import { CHILD_CHAT_LINK_NOTE, TASK_STATE_LABELS, taskNumberLabel, type TaskState } from "@shared/chat/chatTask";
+import { CHILD_CHAT_LINK_NOTE, type TaskState } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
-import { nextStateOf, stepProgress } from "@shared/tasks/flow";
-import { countSteps, currentStepList, stepListName, stepsOfList } from "@shared/tasks/steps";
 import { taskNameOf } from "@shared/tasks/names";
-import { positiveNumberOf, taskRefTarget } from "@shared/tasks/refs";
 import { TASK_TOOLS, type TaskEditKind } from "@shared/tasks/tools";
-import { TASK_REF_KIND_LABELS, type TaskRefKind, type TaskStep } from "@shared/tasks/types";
+import type { TaskRefKind } from "@shared/tasks/types";
 import type { AiTurn } from "@/foundation/core/aiTools/tool";
 import { approveTaskWrite, need, OTHER_PROJECT_LINK, otherProjectName, taskRef, toolTarget, type TaskToolDeps } from "./aiTaskBase";
 import { runCandidateTool, type CandidateToolInput } from "./aiTaskCandidates";
 import { runFindingTool } from "./aiTaskFindings";
 import { runGitHubLinkTool } from "./aiTaskGitHub";
+import { runRefTool } from "./aiTaskRefs";
 import { chatReviewWorkplace, createReviewTools, type ViewpointToolInput } from "./aiTaskReviews";
 import { runTaskStateTool } from "./aiTaskState";
+import { checkStepTool, runStepTool } from "./aiTaskSteps";
 import { proposalText } from "./aiText";
 import type { TaskRow } from "./db/tasks";
 import { aiLockRefusal } from "./lockModel";
-import { aiStepBlock } from "./stepListModel";
 import { editWriteOf, isWorkWrite } from "./workerModel";
 
 type Turn = Pick<AiTurn, "chatId" | "ask" | "workdir">;
@@ -52,37 +51,12 @@ type EditTaskInput = {
 
 export function createTaskWrites(d: TaskToolDeps) {
   const reviews = createReviewTools(d);
-  /**
-   * 参考資料にするタスク（target = 番号。ref_project = そのプロジェクトで、省けば変えるタスクと同じ。指せるのは呼んだチャットが読めるプロジェクトだけ）。
-   * 先の書き方（ほかのプロジェクトなら「プロジェクト ID:番号」）と、結果の文の呼び名（呼んだチャットから見て、ほかのプロジェクトなら番号の前に名前）
-   */
-  const refTaskOf = (input: EditTaskInput, turn: Turn, self: Chat, project: Project, given: string): { target: string; what: string } => {
-    const number = positiveNumberOf(given.trim());
-    if (number === null) throw new Error("ref_kind: task の target はタスクの番号だけです（ほかのプロジェクトのタスクは ref_project でプロジェクトを指します）");
-    const owner = input.ref_project === undefined ? project : toolTarget(d, turn, input.ref_project).project;
-    const t = d.service.tasks.get(owner.id, number);
-    if (!t) throw new Error(`タスク ${taskNumberLabel(number, otherProjectName(self, owner))} は見つかりません（list_tasks で番号を確かめてください）`);
-    return { target: taskRefTarget(owner.id, t.number, project.id), what: taskRef(t, otherProjectName(self, owner)) };
-  };
-
-  /** タスクのステップ（どのリストのものでも。label は taskRef。共通のチャットからほかのプロジェクトを指せば、番号の前にプロジェクトの名前） */
-  const stepOf = (row: TaskRow, label: string, stepId: number): TaskStep => {
-    const step = d.service.steps.get(row.id, stepId);
-    if (!step) throw new Error(`${label}にステップ ID ${stepId} はありません（read_task で ID を確かめてください）`);
-    return step;
-  };
   /** ロック中なら、作業を頼まれたチャットとその子孫の外の AI（ほかのプロジェクトのチャットも）を断る（タスクは読み直す） */
   const refuseLocked = (project: Project, number: number, chatId: number): void => {
     const row = d.service.require(project, number);
     const lock = d.service.locks.lockOf(row);
     if (lock !== null && !d.service.locks.underWorker(row, chatId)) throw new Error(aiLockRefusal(lock));
   };
-  /** ステップの入っているリストの呼び名（かぎかっこ付きの「実装 2」「直し 1」） */
-  const placeOf = (row: TaskRow, step: TaskStep): string => {
-    const list = d.service.steps.lists.get(row.id, step.list_id);
-    return list ? `「${stepListName(list)}」` : "リスト";
-  };
-
   /**
    * 作ったタスクに呼んだチャットをつなぐ（チャットで頼んで作ったタスクは、そのチャットで続けて扱うことが多いため）。どこにもつながっていなければ
    * 聞かずにつなぎ、ほかのタスクにつながっていれば（ファイルのチャットも）つなぎ替えの確かめ（relink_chat）を出す。
@@ -135,21 +109,11 @@ export function createTaskWrites(d: TaskToolDeps) {
       };
       const run = async (): Promise<string> => {
         switch (input.kind) {
-          case "add_step": {
-            const text = need(input.text, "text", input.kind);
-            if (input.after != null) stepOf(row, label, input.after);
-            if (input.goal && input.after !== undefined) throw new Error("goal: true の行は after を付けずに足してください（いちばん下に入り、前の完了条件の印は外れます）");
-            await approve(`ステップ「${text}」を足す${input.goal ? "（完了条件にする）" : ""}`);
-            const step = await d.edits.steps.add(project, row.number, { text, after: input.after, goal: input.goal }, "ai");
-            return `${label}の${placeOf(row, step)}にステップ「${step.text}」（ID ${step.id}）を足しました${step.is_goal ? "（完了条件。前の完了条件の印は外れました）" : ""}。`;
-          }
-          case "set_goal": {
-            const step = stepOf(row, label, need(input.step_id, "step_id", input.kind));
-            if (step.is_goal) return `ステップ ID ${step.id} は、もう${placeOf(row, step)}の完了条件です。`;
-            await approve(`ステップ ID ${step.id}「${step.text}」を完了条件にする`);
-            await d.edits.steps.setGoal(project, row.number, step.id, "ai");
-            return `${label}の${placeOf(row, step)}の完了条件を、ステップ ID ${step.id}「${step.text}」にしました（前の完了条件の印は外れました）。`;
-          }
+          case "add_step":
+          case "set_goal":
+          case "edit_step":
+          case "remove_step":
+            return runStepTool(d, project, row, label, { ...input, kind: input.kind }, approve);
           case "write_viewpoints":
           case "add_viewpoint":
           case "edit_viewpoint":
@@ -161,43 +125,9 @@ export function createTaskWrites(d: TaskToolDeps) {
           case "answer_finding":
           case "select_findings":
             return runFindingTool(d, project, row, label, { ...input, kind: input.kind }, approve, chatReviewWorkplace(self, project));
-          case "edit_step":
-          case "remove_step": {
-            const step = stepOf(row, label, need(input.step_id, "step_id", input.kind));
-            const editing = input.kind === "edit_step";
-            const blocked = aiStepBlock(step);
-            if (blocked !== null) throw new Error(blocked);
-            if (editing) {
-              const text = need(input.text, "text", input.kind);
-              await approve(`ステップ ID ${step.id} を「${text}」に直す`);
-              await d.edits.steps.setText(project, row.number, step.id, text, "ai");
-              return `${label}のステップ ID ${step.id} を「${text.trim()}」に直しました。`;
-            }
-            await approve(`ステップ ID ${step.id}「${step.text}」を消す`);
-            await d.edits.steps.remove(project, row.number, step.id, "ai");
-            return `${label}のステップ ID ${step.id}「${step.text}」を消しました。`;
-          }
-          case "add_ref": {
-            const kind = need(input.ref_kind, "ref_kind", input.kind);
-            const given = need(input.target, "target", input.kind);
-            if (input.ref_project !== undefined && kind !== "task") throw new Error("ref_project は ref_kind: task のときだけ使えます");
-            const pointed = kind === "task" ? refTaskOf(input, turn, self, project, given) : null;
-            const body = { kind, target: pointed?.target ?? d.views.refTargetOf(project, kind, given, turn.workdir), memo: input.memo ?? null };
-            // 自分自身・もうある先などは、承認を聞く前に断る
-            const target = d.edits.refs.prepare(project, row.number, body);
-            const what = pointed?.what ?? `${TASK_REF_KIND_LABELS[kind]}「${target}」`;
-            await approve(`参考資料に${what}を足す`);
-            const ref = await d.edits.refs.add(project, row.number, body, "ai");
-            const missing = await d.views.refMissing(project, ref);
-            return `${label}の参考資料に${what}（ID ${ref.id}）を足しました。${missing ? "ただし、いまは見つかりません（パスを確かめてください）。" : ""}`;
-          }
-          case "remove_ref": {
-            const refId = need(input.ref_id, "ref_id", input.kind);
-            if (!d.service.tasks.refs.get(row.id, refId)) throw new Error(`${label}に参考資料 ID ${refId} はありません（read_task で ID を確かめてください）`);
-            await approve(`参考資料 ID ${refId} を外す`);
-            await d.edits.refs.remove(project, row.number, refId, "ai");
-            return `${label}の参考資料 ID ${refId} を外しました。`;
-          }
+          case "add_ref":
+          case "remove_ref":
+            return runRefTool(d, { project, row, label, self, turn }, { ...input, kind: input.kind }, approve);
           case "add_github":
           case "remove_github":
             return runGitHubLinkTool(d, project, row, label, { kind: input.kind, url: input.url, github_link_id: input.github_link_id }, approve);
@@ -251,22 +181,7 @@ export function createTaskWrites(d: TaskToolDeps) {
         return text;
       };
       if (input.viewpoint_id !== undefined) return settle(await reviews.check(project, row, label, self, input.viewpoint_id, checked, approve));
-      const step = stepOf(row, label, need(input.step_id, "step_id", "check_step"));
-      if ((step.checked_at !== null) === checked) return `ステップ ID ${step.id} は、もうチェックが${checked ? "入っています" : "外れています"}。`;
-      const blocked = checked ? null : aiStepBlock(step);
-      if (blocked !== null) throw new Error(blocked);
-      await approve(`ステップ ID ${step.id} のチェックを${checked ? "入れる" : "外す"}`);
-      await d.edits.steps.check(project, row.number, step.id, checked, "ai");
-      const { checked: done, total } = countSteps(stepsOfList(d.service.steps.list(row.id), step.list_id));
-      const state = d.service.require(project, row.number).state;
-      // 作業しているリスト（実装中・修正中のいまのリスト）を全部チェックしたら、次へ移すよう案内する
-      const current = currentStepList(d.service.steps.lists.list(row.id));
-      const working = step.list_id === current?.id && (state === "implementing" || state === "impl_review_fixing");
-      const next = nextStateOf(state);
-      const hint = `全部のステップにチェックが入りました。作業を終えたら、edit_task の state で${next ? `${TASK_STATE_LABELS[next]}（${next}）` : "次の状態"}にしてください（聞かずに移せます）。`;
-      return settle(
-        [`${label}の${placeOf(row, step)}のステップ ID ${step.id}「${step.text}」のチェックを${checked ? "入れました" : "外しました"}（${stepProgress(done, total)}）。`, ...(done === total && working ? [hint] : [])].join(""),
-      );
+      return settle(await checkStepTool(d, project, row, label, need(input.step_id, "step_id", "check_step"), checked, approve));
     },
 
     /**

@@ -1,6 +1,6 @@
 # 設定の画面（`features/settings`）
 
-アプリの設定ダイアログ `SettingsDialog`（`openSettings(section)`。開いていればその節へ）と設定値の宣言の束ね。受け入れ: `docs/features.md` の `SET-`。
+アプリの設定ダイアログ `SettingsDialog`（`openSettings(section)`。開いていればその節へ）と設定値の宣言の束ね。受け入れ: `docs/features/set.md`。
 
 ## 地図
 - `ui/points.ts`: `settingsSections`・`settingsItems`（`scope`: `app`/`project`、共通 `common: true`、差し込み先 `after`）・`settingsSlots`（updates）・`settingsWatchers`（projects→⌘K）・`editorKeyLists`（files・notes）・`globalKeyRows`（meetingRecording）

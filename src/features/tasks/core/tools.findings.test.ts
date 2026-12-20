@@ -1,5 +1,5 @@
 // AI のツール（edit_task）のレビュー指摘: 書くときのチップと問いと ☑・チャットの答えを書く（「直さない」ですぐ見送り）・見送り・
-// 未対応へ戻す（見送りから・再指摘・訂正）・「この指摘だけ直して」の ☑ の付け直し。画面からの操作は routes.findings.test.ts
+// 未対応へ戻す（見送りから・再指摘・訂正）・「この指摘だけ直して」の ☑ の付け直し・修正中の作業の済み具合の案内。画面からの操作は routes.findings.test.ts
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { TaskState } from "@shared/chat/chatTask";
@@ -26,7 +26,7 @@ async function setupTools() {
     return (await detail(number)).findings.find((f) => f.title === title)!;
   };
   const get = async (number: number, id: number) => (await detail(number)).findings.find((f) => f.id === id)!;
-  return { ...t, projectId, tool, create, detail, move, add, get };
+  return { ...t, projectId, tools, tool, create, detail, move, add, get };
 }
 
 test("add_finding: AI に任せてよいものは ☑ 付き、人の判断が要るものは問いと選択肢が要り ☑ なし。「直さない」は選択肢に書かせず、おすすめは 1 つまで", async () => {
@@ -101,6 +101,9 @@ test("未対応へ戻す: 修正中の訂正は ☑ を付け直して答えを�
   const corrected = await get(n, f.id);
   assert.deepEqual([corrected.status, corrected.selected_for_fix, corrected.needs_human, corrected.answer?.option], ["open", true, true, 1]);
 
+  // 見送りは人が直さないと決めたものなので、AI は修正済みにできない（未対応へ戻す道を案内する）
+  await assert.rejects(tool({ kind: "update_finding", number: n, finding_id: g.id, finding_status: "fixed", note: "直した" }), /人だけです（直すなら、finding_status: open/);
+  assert.equal((await get(n, g.id)).status, "wont_fix");
   // 見送りから: 前に直さないと決めたことに触れた問いが要り、☑ なしの「人の判断が要る」になる
   await assert.rejects(tool({ kind: "update_finding", number: n, finding_id: g.id, finding_status: "open" }), /前に直さないと決めたこと/);
   await tool({ kind: "update_finding", number: n, finding_id: g.id, finding_status: "open", question: "見送ったが、やはり直しますか", options: [{ text: "直す" }] });
@@ -139,4 +142,28 @@ test("select_findings（「この指摘だけ直して」）: 直す範囲の中
   await move(n, "impl_review_checking");
   await tool({ kind: "select_findings", number: n, finding_ids: [impl.id] });
   assert.deepEqual(await checked(), [true, false, false]);
+});
+
+test("修正中の作業の済み具合: 実装後レビュー修正中は「直し N」のステップと ☑ の付いた指摘の両方が済んだときだけ次へ移すよう案内し、片方だけなら残りを添える", async () => {
+  const { tools, tool, create, move, add, detail } = await setupTools();
+  const n = await create("済み具合");
+  await move(n, "impl_review_checking");
+  const f = await add(n, "名前の揺れ");
+  const g = await add(n, "抜け");
+  await tool({ kind: "state", number: n, state: "impl_review_fix_step_writing" });
+  await tool({ kind: "add_step", number: n, text: "直す" });
+  await tool({ kind: "add_step", number: n, text: "確かめる" });
+  await tool({ kind: "state", number: n, state: "impl_review_fixing" });
+  const stepId = async (text: string) => (await detail(n)).steps.find((s) => s.text === text)!.id;
+  const check = async (text: string) => tools.call("check_step", { number: n, step_id: await stepId(text) });
+  const fix = (id: number) => tool({ kind: "update_finding", number: n, finding_id: id, finding_status: "fixed", note: "直した" });
+
+  assert.match(await check("直す"), /（1\/2）。まだ済んでいないもの: ☑ の付いた指摘（0\/2）。$/);
+  assert.match(await fix(f.id), /を修正済みにしました（☑ の付いた指摘 1\/2）。まだ済んでいないもの: ステップ（1\/2）。$/);
+  // ☑ が全部済んでも、ステップが残っていれば次へ移すよう案内しない
+  assert.match(await fix(g.id), /（☑ の付いた指摘 2\/2）。まだ済んでいないもの: ステップ（1\/2）。$/);
+  assert.match(
+    await check("確かめる"),
+    /（2\/2）。☑ の付いた指摘とステップが全部済みました。作業を終えたら、edit_task の state で実装後レビュー修正済み（impl_review_fixed）にしてください（聞かずに移す）。$/,
+  );
 });

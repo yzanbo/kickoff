@@ -2,6 +2,7 @@
 // どの指摘に ☑ を付けるか・断るかは @shared/tasks/findings の fixEntryCheckOf、どの記録がいまの記録かは currentFixRecordOf
 import type { TaskState } from "@shared/chat/chatTask";
 import { fixEntryCheckOf, fixingSideOf, scopeOfSide } from "@shared/tasks/findings";
+import { isStepsWrittenMove } from "@shared/tasks/flow";
 import type { TaskMoveVia } from "@shared/tasks/types";
 import { Invalid } from "@/foundation/core/errors";
 import type { TaskRow } from "./db/tasks";
@@ -32,7 +33,7 @@ interface FixEntry {
 export function enterFixing(s: TaskService, t: TaskRow, to: TaskState, e: FixEntry): void {
   const side = fixingSideOf(to);
   if (side === null) return;
-  const keep = e.via === "undo" || (to === "impl_review_fixing" && e.from === "impl_review_fix_step_writing");
+  const keep = e.via === "undo" || isStepsWrittenMove(e.from, to);
   if (!keep) {
     const check = fixEntryCheckOf(to, s.reviews.listFindings(t.id));
     if (check.kind === "refuse") throw new Invalid(check.reason);

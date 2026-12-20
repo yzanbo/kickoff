@@ -46,7 +46,7 @@ export { CHAT_SIDE_SURFACE, CHATS_SURFACE, chatSidePanel, chatsPanel, openChatTa
 export { chatRecent } from "./open/chatRecent";
 export { aiOpenRecents } from "./open/aiOpenRecents";
 export { aiToolViewItems, defineAiToolViewItem } from "./open/aiToolViewItems";
-export { childCardAttach, createdChildPlace, openAskChild, openChat, type AskChildTarget, openCreatedChild, openInRootSide, resolveOpenPlace } from "./open/openChat";
+export { childCardAttach, createdChildPlace, openAskChild, openChat, openChatById, type AskChildTarget, openCreatedChild, openInRootSide, resolveOpenPlace } from "./open/openChat";
 export { addChat, addChats, knownChat } from "./store/knownChats";
 export { appendBlock, quoteCode, quoteComment } from "./quote";
 export { chatTargetName, chatTitle, NEW_CHAT_TITLE } from "./chatTitle";

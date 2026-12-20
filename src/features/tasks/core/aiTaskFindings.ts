@@ -1,11 +1,12 @@
 // タスクの AI ツール（edit_task）のうち、レビュー指摘の登録・更新・答え・☑ の付け直し（aiTaskWrites.ts から呼ぶ）
 import type { Project } from "@shared/projects/types";
-import { TASK_STATE_LABELS, type TaskState } from "@shared/chat/chatTask";
 import { findingChipLabel } from "@shared/tasks/findings";
+import { workFinishOf } from "@shared/tasks/flow";
 import { FINDING_STATUS_LABELS, reviewTitle, type FindingStatus, type ReviewPart, type ReviewWorkplace, type TaskReviewFinding } from "@shared/tasks/reviews";
+import { workWriteHint } from "./aiStateText";
 import { need, type TaskToolDeps } from "./aiTaskBase";
 import type { TaskRow } from "./db/tasks";
-import { answerBodyOfTool, type ChipInput } from "./findingModel";
+import { answerBodyOfTool, checkAiFindingMove, type ChipInput } from "./findingModel";
 
 export interface FindingToolInput extends ChipInput {
   kind: "add_finding" | "update_finding" | "answer_finding" | "select_findings";
@@ -20,9 +21,6 @@ export interface FindingToolInput extends ChipInput {
   answer_text?: string;
   finding_ids?: number[];
 }
-
-/** 直し終えたら移す先（修正中の状態ごと。☑ の指摘が全部対応済みになったら案内する） */
-const FIXED_STATES: Partial<Record<TaskState, TaskState>> = { spec_review_fixing: "spec_review_fixed", impl_review_fixing: "impl_review_fixed" };
 
 /** 結果の文の指摘の様子（チップと ☑） */
 const chipText = (f: Pick<TaskReviewFinding, "needs_human" | "selected_for_fix">): string => `「${findingChipLabel(f.needs_human)}」${f.selected_for_fix ? "・☑ 付き" : "・☑ なし"}`;
@@ -70,20 +68,19 @@ export async function runFindingTool(
       const current = findingOf(need(input.finding_id, "finding_id", input.kind));
       const status = need(input.finding_status, "finding_status", input.kind);
       const note = input.note?.trim() || null;
+      // 確かめを出す前に断る（共通のチャットからほかのプロジェクトへ書くときは、承認のあとで断ることになるため。コアも同じ表で断る）
+      checkAiFindingMove(current.status, status);
       if (status === "fixed" && !note) throw new Error("finding_status: fixed のときは修正内容を note に書いてください");
       // 「そのほか」の答えのある指摘は、その答えを理由にできる（答えが直さない意味のとき）
       if (status === "wont_fix" && !note && current.answer?.kind !== "other") throw new Error("finding_status: wont_fix のときは見送りの理由を note に書いてください（見送りは人に頼まれたときだけ）");
       await approve(`レビュー指摘 ID ${current.id}「${current.title}」を${FINDING_STATUS_LABELS[status]}にする`);
       const updated = await d.edits.findings.update(project, row.number, current.id, { status, note }, "ai", workplace, input);
-      const reopened = updated.status === "open" ? `（${chipText(updated)}）` : "";
-      const next = updated.status !== "open" ? FIXED_STATES[row.state] : undefined;
-      if (next === undefined) return `${label}のレビュー指摘 ID ${updated.id}「${updated.title}」を${FINDING_STATUS_LABELS[updated.status]}にしました${reopened}。`;
-      const c = d.service.reviews.fixRecords.countsOf(row.id, row.state);
-      const progress =
-        c.fixTotal > 0 && c.fixDone >= c.fixTotal
-          ? `☑ の指摘が全部対応済みです（${c.fixDone}/${c.fixTotal}）。作業を終えたら edit_task の state で${TASK_STATE_LABELS[next]}（${next}）にしてください。`
-          : `（直す指摘の進み: ${c.fixDone}/${c.fixTotal}）`;
-      return `${label}のレビュー指摘 ID ${updated.id}「${updated.title}」を${FINDING_STATUS_LABELS[updated.status]}にしました。${progress}`;
+      const result = `${label}のレビュー指摘 ID ${updated.id}「${updated.title}」を${FINDING_STATUS_LABELS[updated.status]}にしました`;
+      if (updated.status === "open") return `${result}（${chipText(updated)}）。`;
+      // 修正中は ☑ の付いた指摘の進みと、作業が全部済んだら次へ移す案内を添える（数は要約と同じ。実装後レビュー修正中はステップも見る）
+      const { summary } = await d.service.summaryOf(project, row.number);
+      const fixes = workFinishOf(summary)?.counts.find((c) => c.part === "fixes");
+      return `${result}${fixes ? `（${fixes.name} ${fixes.done}/${fixes.total}）` : ""}。${workWriteHint(summary, "fixes")}`;
     }
   }
 }

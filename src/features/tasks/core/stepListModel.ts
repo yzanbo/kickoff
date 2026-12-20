@@ -1,6 +1,7 @@
 // ステップのリストの決まり（純粋な関数）: 状態に入ったときにどのリストを作る・使うか、足す行の位置、AI がステップを変えられるか
 import type { TaskState } from "@shared/chat/chatTask";
-import type { StepListKind, TaskStepList } from "@shared/tasks/steps";
+import { isStepsWrittenMove } from "@shared/tasks/flow";
+import { workListOf, type StepListKind, type TaskStepList } from "@shared/tasks/steps";
 import type { TaskStep } from "@shared/tasks/types";
 import type { StepPlace } from "./db/steps";
 
@@ -13,14 +14,6 @@ export interface ListOnEnter {
   confirm: boolean;
 }
 
-/** リストを作る・使う状態と、そのリストの種類（仕様の側の状態にはリストを作らない） */
-const LIST_KIND_OF: Partial<Record<TaskState, StepListKind>> = {
-  impl_step_writing: "impl",
-  implementing: "impl",
-  impl_review_fix_step_writing: "fix",
-  impl_review_fixing: "fix",
-};
-
 const newest = (lists: readonly ListFacts[]): ListFacts | undefined => lists.reduce<ListFacts | undefined>((a, l) => (a === undefined || l.id > a.id ? l : a), undefined);
 
 /**
@@ -32,13 +25,14 @@ const newest = (lists: readonly ListFacts[]): ListFacts | undefined => lists.red
  *   前のレビューのための済んだリストに、新しい直しを混ぜないため）
  */
 export function listOnEnter(to: TaskState, from: TaskState, lists: readonly ListFacts[], reviewCompletedAt: string | null): ListOnEnter | null {
-  const kind = LIST_KIND_OF[to];
-  if (kind === undefined) return null;
+  const work = workListOf(to);
+  if (work === null) return null;
+  const { kind } = work;
   const latest = newest(lists.filter((l) => l.kind === kind));
-  if (to === "impl_step_writing" || to === "impl_review_fix_step_writing") {
+  if (work.stage === "writing") {
     return { list: latest !== undefined && !latest.checked ? { reuse: latest.id } : { create: kind }, confirm: false };
   }
-  const direct = to === "impl_review_fixing" && from !== "impl_review_fix_step_writing";
+  const direct = kind === "fix" && !isStepsWrittenMove(from, to);
   const beforeReview = latest !== undefined && reviewCompletedAt !== null && latest.created_at < reviewCompletedAt;
   return { list: latest !== undefined && !(direct && beforeReview) ? { reuse: latest.id } : { create: kind }, confirm: true };
 }

@@ -1,3 +1,4 @@
+import "./TaskReviewFixButton.css";
 import { STATE_LOOKS } from "@shared/chat/stateLooks";
 import { NO_FIX_CHECKS } from "@shared/tasks/findings";
 import type { StartButton } from "@shared/tasks/startButtons";
@@ -5,15 +6,16 @@ import type { TaskDetail } from "@shared/tasks/types";
 import { Notice } from "@/foundation/ui/kit/Notice";
 import { Popover, usePopover } from "@/foundation/ui/kit/Popover";
 import { ChatLabel, ChatStateMark, useChatStates } from "@/features/chat/ui";
+import { StalePromptReset } from "@/features/tasks/ui/settings/StalePromptNote";
 import { TaskChatAiField } from "./TaskChatAiField";
 import { StepStopField, TaskPromptField, TaskStartCard, TaskStartFrame } from "./TaskStartFrame";
-import { fixButtonNoteOf } from "./taskReviewsModel";
+import { fixButtonNoteOf, fixListOf } from "./taskReviewsModel";
 import { chatStateTextOf, taskWorktreeLabel } from "./taskStartModel";
 import { useTaskReviewFix, type TaskReviewFixState } from "./useTaskReviewFix";
 
 /**
  * 確認の状態の直すボタン（［仕様修正開始］・［実装後レビュー指摘を直す］）とポップオーバー。直す範囲の ☑ が 0 件のあいだは押せない。中身は頼むボタンと同じ組み立て:
- * 先頭の説明 →［どのチャットで］の枠（頼む先のチャット・頼むチャットの AI・頼む文・ステップを書いたら止まる）→［修正先の作業場所］の枠（仕様側は出さない）→
+ * 先頭の説明と直す指摘の一覧（どの回で出たか。古い回の ☑ も見えるように）→［どのチャットで］の枠（頼む先のチャット・頼むチャットの AI・頼む文・ステップを書いたら止まる）→［修正先の作業場所］の枠（仕様側は出さない）→
  * 下に固定した始めるボタン
  */
 export function TaskReviewFixButton({ projectId, detail, button, selectedIds }: { projectId: number; detail: TaskDetail; button: StartButton; selectedIds: readonly number[] }) {
@@ -45,10 +47,19 @@ export function TaskReviewFixButton({ projectId, detail, button, selectedIds }: 
         <Popover anchor={anchor} align="end" label={button.title} title={button.title} className="task-start-pop" dismissable={!f.starting} onClose={close}>
           <TaskStartFrame submitLabel={f.submitLabel} canSubmit={f.canSubmit} error={f.error} onSubmit={submit}>
             <p className="muted small">{fixButtonNoteOf(button.kind, selectedIds.length)}</p>
+            <ul className="task-fix-list" aria-label="直す指摘">
+              {fixListOf(detail.findings, selectedIds).map((item) => (
+                <li key={item.id}>
+                  <span className="task-fix-list-title">{item.title}</span>
+                  <span className="muted small">{item.where}</span>
+                </li>
+              ))}
+            </ul>
             <TaskStartCard>
               <FixTargetField f={f} />
               <TaskChatAiField ai={f.ai} />
               <TaskPromptField rows={6} value={f.text} onChange={f.setText} onSubmit={submit} />
+              <StalePromptReset stale={f.stale} />
               {f.canStop && <StepStopField checked={f.stop} onChange={f.setStop} />}
             </TaskStartCard>
             {!f.isSpec && <FixPlaceCard f={f} />}

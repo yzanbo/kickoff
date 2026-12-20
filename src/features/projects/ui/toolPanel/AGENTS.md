@@ -1,6 +1,6 @@
 # ツールパネル（`features/projects/ui/toolPanel`）
 
-プロジェクトの画面を開く欄とツールバー（置く辺は設定 `toolPanelPosition`。全体で 1 つ）。受け入れ: `docs/features.md` の `LST-074`〜`LST-083`・`LST-090`・`LST-093`・`LST-104`。
+プロジェクトの画面を開く欄とツールバー（置く辺は設定 `toolPanelPosition`。全体で 1 つ）。受け入れ: `docs/features/lst.md` の `LST-074`〜`LST-083`・`LST-090`・`LST-093`・`LST-104`。
 
 ## 地図
 - `ToolPanel.tsx`（欄・`TOOL_PANEL_SCOPE_SELECTOR`）・`ToolBar.tsx`・`ToolViewBody.tsx`（`InToolPanelContext` の `useInToolPanel`）・`PopoutToolPanel.tsx`・`PopoutProjectView.tsx`（`viewWindow.ts`）

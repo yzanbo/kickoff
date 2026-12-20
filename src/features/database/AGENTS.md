@@ -1,6 +1,6 @@
 # DB クライアント（`features/database`）
 
-ツールパネルの「DB」・その別ウィンドウ・「全 DB」。ワーカーは `worker/AGENTS.md`。受け入れ: `docs/features.md` の `DB-`。
+ツールパネルの「DB」・その別ウィンドウ・「全 DB」。ワーカーは `worker/AGENTS.md`。受け入れ: `docs/features/db.md`。
 
 ## 地図
 - `core/service.ts`: 登録 `connections`・つなぐ先 `target`・木 `browse`・SQL のタブ `sqlTabs`・AI の SQL `aiQuery`・金庫 `secrets`。`core/workerClient.ts`（`DbWorkerClient`）

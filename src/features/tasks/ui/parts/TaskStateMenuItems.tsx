@@ -1,17 +1,31 @@
 import { Fragment } from "react";
+import { MessageSquare } from "lucide-react";
 import type { TaskSummary } from "@shared/tasks/types";
 import { MenuEmpty, MenuSeparator } from "@/foundation/ui/kit/menuParts";
 import { MenuItem } from "@/foundation/ui/kit/PopupMenu";
+import { openChatById } from "@/features/chat/ui";
 import { moveTaskState } from "@/features/tasks/ui/taskActions";
 import { stateMenuOf } from "@/features/tasks/ui/taskStateModel";
 
 /**
  * 状態のメニューの中身（1 件の画面の状態のチップと、一覧の行の右クリックの「状態を移す」で同じ）。大グループの小見出しの下に移す操作を並べ（見出しのない組は線で区切る）、
- * いまの状態には ✓ を付ける。押せないものは理由を乗せたときに出す。ロック中は項目を出さず、押せない知らせの文だけにする（stateMenuOf）
+ * いまの状態には ✓ を付ける。押せないものは理由を乗せたときに出す。ロック中は移す項目を出さず、押せない知らせの文と、ロックしているチャットを
+ * 開く項目だけにする（stateMenuOf）
  */
 export function TaskStateMenuItems({ projectId, task }: { projectId: number; task: TaskSummary }) {
   const menu = stateMenuOf(task);
-  if (menu.kind === "locked") return <MenuEmpty>{menu.notice}</MenuEmpty>;
+  if (menu.kind === "locked") {
+    const { chatId } = menu.open;
+    return (
+      <>
+        <MenuEmpty>{menu.notice}</MenuEmpty>
+        <MenuSeparator />
+        <MenuItem onSelect={() => void openChatById(projectId, chatId)}>
+          <MessageSquare size={14} aria-hidden /> {menu.open.label}
+        </MenuItem>
+      </>
+    );
+  }
   return menu.groups.map((group, i) => (
     <Fragment key={group.label ?? `group-${i}`}>
       {group.label !== null ? <div className="menu-label">{group.label}</div> : i > 0 && <MenuSeparator />}

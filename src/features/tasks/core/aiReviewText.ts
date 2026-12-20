@@ -1,4 +1,5 @@
-// AI に渡すレビューの記録・観点・レビュー指摘の行（aiText.ts から分けた純粋な関数）
+// AI に渡すレビューの記録・観点・レビュー指摘の行（aiText.ts から分けた純粋な関数）。指示に添える文脈では、済んだ指摘（修正済み・見送り）を
+// 1 行（ID・題・状態）にする（文脈は変わるたびに丸ごと添え直すので、指摘の数に比例して増え続けないように。全文は read_task で出す）
 import {
   answerHeadOf,
   answerTextOf,
@@ -56,6 +57,21 @@ const findingLine = (f: TaskReviewFinding): string => {
   return `  - ${parts.join(" / ")}`;
 };
 
+/** 指摘の書き方（full = 全文。read_task・brief = 済んだ指摘を 1 行にする。指示に添える文脈） */
+export type FindingDetail = "full" | "brief";
+
+/** 済んだ指摘の 1 行（ID・題・状態。根拠・内容・答え・修正内容は read_task で読む） */
+const resolvedLine = (f: TaskReviewFinding): string => `  - ID ${f.id}: ${oneLine(f.title)}［${FINDING_STATUS_LABELS[f.status]}］`;
+
+/** 1 件の行（brief では済んだ指摘だけを 1 行にし、未対応は全文のまま） */
+const lineOf =
+  (detail: FindingDetail) =>
+  (f: TaskReviewFinding): string =>
+    detail === "brief" && f.status !== "open" ? resolvedLine(f) : findingLine(f);
+
+/** 済んだ指摘を 1 行にしたときに添える行 */
+const BRIEF_NOTE = "- 修正済み・見送りの指摘は題だけです（根拠・内容・答え・修正内容は read_task で読む）";
+
 /** 観点の行（「  - [x] 観点 ID 5（コード）: 文（AI がチェック）」。ID は edit_task・check_step の viewpoint_id） */
 function viewpointLine(v: TaskReviewViewpoint): string {
   const by = v.checked_by === null ? "" : v.checked_by === "ai" ? "（AI がチェック）" : "（人がチェック）";
@@ -85,8 +101,16 @@ function reviewingLines(summary: TaskSummary, reviews: readonly TaskReview[], vi
   return [`- いまのレビュー「${title}」の観点（[x] は見たもの）:`, ...list.map(viewpointLine)];
 }
 
-/** タスクの文脈・read_task に添えるレビューの記録・いまの回の観点・指摘の行 */
-export function reviewLines(summary: TaskSummary, reviews: readonly TaskReview[], findings: readonly TaskReviewFinding[], viewpoints: readonly TaskReviewViewpoint[]): string[] {
+/** タスクの文脈・read_task に添えるレビューの記録・いまの回の観点・指摘の行（detail = 指摘の書き方。文脈は brief） */
+export function reviewLines(
+  summary: TaskSummary,
+  reviews: readonly TaskReview[],
+  findings: readonly TaskReviewFinding[],
+  viewpoints: readonly TaskReviewViewpoint[],
+  detail: FindingDetail = "full",
+): string[] {
+  const line = lineOf(detail);
+  const note = detail === "brief" && findings.some((f) => f.status !== "open") ? [BRIEF_NOTE] : [];
   const history = historyLine(reviews);
   const fixed = summary.state === "impl_review_fixed" ? ["- 指摘修正後の再レビューがまだです"] : [];
   const lines = [...(history === null ? [] : [history]), ...fixed, ...reviewingLines(summary, reviews, viewpoints)];
@@ -95,16 +119,16 @@ export function reviewLines(summary: TaskSummary, reviews: readonly TaskReview[]
     const scope = fixScopeOf(summary.state);
     const toFix = findings.filter((f) => f.selected_for_fix && inFixScope(scope, f));
     lines.push(`- 今回直すレビュー指摘（☑。${summary.fix_selected_done}/${summary.fix_selected_total} 対応済み。☑ の指摘だけを、答えがあればその答えに従って直す）:`);
-    if (toFix.length > 0) lines.push(...toFix.map(findingLine));
+    if (toFix.length > 0) lines.push(...toFix.map(line));
     const unanswered = toFix.filter(isUnanswered).length;
     if (unanswered > 0) lines.push(`- ☑ の付いた「人の判断が要る」指摘のうち ${unanswered} 件は、まだ答えがありません（直し始める前にチャットで聞き、edit_task の answer_finding で答えを書く）`);
     const others = findings.filter((f) => !toFix.includes(f));
-    if (others.length > 0) lines.push(`- そのほかのレビュー指摘（今回は直さない）:`, ...others.map(findingLine));
-    return lines;
+    if (others.length > 0) lines.push(`- そのほかのレビュー指摘（今回は直さない）:`, ...others.map(line));
+    return [...lines, ...note];
   }
   if (findings.length > 0) {
     const unanswered = unansweredLabelOf(findings);
-    lines.push(`- レビュー指摘（未対応 ${summary.open_findings_count} / 全 ${summary.total_findings_count} 件${unanswered === null ? "" : `・${unanswered}`}）:`, ...findings.map(findingLine));
+    lines.push(`- レビュー指摘（未対応 ${summary.open_findings_count} / 全 ${summary.total_findings_count} 件${unanswered === null ? "" : `・${unanswered}`}）:`, ...findings.map(line), ...note);
   } else if (reviewingSideOf(summary.state) !== null) {
     lines.push("- レビュー指摘: まだありません（見つけた問題は edit_task の add_finding で登録する）");
   }

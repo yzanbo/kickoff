@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makePendingFolder } from "@shared/tasks/testing";
-import { importableOf, importChatsText, importFailureOf, importLabelOf, importNotesOf, importTitleOf, needsImportConfirm } from "./pendingModel";
+import { importableOf, importChatsText, importLabelOf, importNoticeOf, importNotesOf, importTitleOf, needsImportConfirm } from "./pendingModel";
 
 const backup = { state: "implementing" as const, steps_total: 3, steps_checked: 1 };
 const chat = { id: 7, title: "0083_【仕様済】移したもの", archived: false };
@@ -17,6 +17,9 @@ test("1 つ取り込むときは、名前が変わる（印を外す・チャッ
   assert.equal(needsImportConfirm(makePendingFolder("0005_控えあり", { backup })), false);
   assert.equal(needsImportConfirm(makePendingFolder("0083_【仕様済】移したもの")), true);
   assert.equal(needsImportConfirm(makePendingFolder("0084_印なし", { chats: [chat] })), true);
+  // 控えがあるのに使えないときは、ステップなどが戻らないので先に聞く
+  assert.equal(needsImportConfirm(makePendingFolder("0085_読めない控え", { backup_problem: "unreadable" })), true);
+  assert.equal(needsImportConfirm(makePendingFolder("0086_新しい控え", { backup_problem: "too_new" })), true);
 });
 
 test("確かめの題と説明: 1 件は番号と名前、まとめては件数。説明は当てはまるものだけ", () => {
@@ -30,13 +33,26 @@ test("確かめの題と説明: 1 件は番号と名前、まとめては件数�
   assert.match(notes[1] ?? "", /チャットをつなぎ/);
   assert.equal(notes[2], "同じ番号のタスクがある 2 件は取り込みません。");
   assert.equal(importChatsText({ chats: [chat, { id: 8, title: "0083 続き", archived: true }] }), "0083_【仕様済】移したもの、0083 続き（アーカイブ済み）");
+  const problems = importNotesOf([makePendingFolder("0085_読めない", { backup_problem: "unreadable" }), makePendingFolder("0086_新しい", { backup_problem: "too_new" })], 0);
+  assert.equal(problems.length, 2);
+  assert.match(problems[0] ?? "", /読めない控えは中身を使わず、別の名前で残します/);
+  assert.match(problems[1] ?? "", /新しい Kickoff の形の控えは中身を使わず、書き直さずに残します/);
 });
 
-test("結果のお知らせ: 取り込めなかったものがあるときだけ、件数とフォルダごとの理由", () => {
-  assert.equal(importFailureOf({ imported: [2], failed: [] }), null);
-  assert.deepEqual(importFailureOf({ imported: [2], failed: [{ folder: "0001_写し", error: "同じ番号" }] }), {
+test("結果のお知らせ: 取り込めなかったもの・読めない控えを残したものがあるときだけ、件数とフォルダごとの理由・残した名前", () => {
+  assert.equal(importNoticeOf({ imported: [2], failed: [], kept_backups: [] }), null);
+  assert.deepEqual(importNoticeOf({ imported: [2], failed: [{ folder: "0001_写し", error: "同じ番号" }], kept_backups: [] }), {
     title: "1 件を取り込み、1 件は取り込めませんでした",
     message: "・0001_写し: 同じ番号",
   });
-  assert.equal(importFailureOf({ imported: [], failed: [{ folder: "ない", error: "見つかりません" }] })?.title, "取り込めませんでした");
+  assert.equal(importNoticeOf({ imported: [], failed: [{ folder: "ない", error: "見つかりません" }], kept_backups: [] })?.title, "取り込めませんでした");
+  const kept = { folder: "0005_読めない", file: ".kickoff-task.unreadable-20260102T030405000Z.json" };
+  assert.deepEqual(importNoticeOf({ imported: [5], failed: [], kept_backups: [kept] }), {
+    title: "読めない控えを別の名前で残しました",
+    message: "・0005_読めない/.kickoff-task.unreadable-20260102T030405000Z.json",
+  });
+  assert.deepEqual(importNoticeOf({ imported: [5], failed: [{ folder: "0001_写し", error: "同じ番号" }], kept_backups: [kept] }), {
+    title: "1 件を取り込み、1 件は取り込めませんでした",
+    message: "・0001_写し: 同じ番号\n\n読めない控えは別の名前で残しました:\n・0005_読めない/.kickoff-task.unreadable-20260102T030405000Z.json",
+  });
 });

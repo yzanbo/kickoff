@@ -1,6 +1,6 @@
 # プロジェクト（`features/projects`）
 
-プロジェクトの印・色・タグ・並び・メニュー・画面・編集のダイアログ・新しいプロジェクト・ツールパネル。サイドバーの見出しは sidebar、ボードは board。受け入れ: `docs/features.md` の `PRJ-`。
+プロジェクトの印・色・タグ・並び・メニュー・画面・編集のダイアログ・新しいプロジェクト・ツールパネル。サイドバーの見出しは sidebar、ボードは board。受け入れ: `docs/features/prj.md`。
 
 ## 地図
 - `core/service.ts`（HTTP を知らない手順）・`core/routes.ts`（取り決め `@shared/projects/contract.ts`）・登録先 `ProjectsApi`

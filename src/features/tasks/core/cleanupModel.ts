@@ -1,5 +1,5 @@
 // 片付けの知らせ（AI が完了・取消にしたタスクの 1 件の画面の知らせ）の純粋な決まり: 状態を移したときの印・［完了にしない］で戻す先・要約に載せる形。
-// 印を書くのは状態を移す 1 か所（stateEdits の moveInTx）、戻す先のロックとチャットの作業中を集めるのは service.ts（locks.ts とタスクのチャット）
+// 印を書くのは状態を移す 1 か所（stateMoves の moveInTx）、戻す先のロックとチャットの作業中を集めるのは service.ts（locks.ts とタスクのチャット）
 import type { TaskState } from "@shared/chat/chatTask";
 import { CLEANUP_NOTICE_STATES, type TaskCleanupNotice } from "@shared/tasks/cleanup";
 import type { TaskLock } from "@shared/tasks/lock";

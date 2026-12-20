@@ -5,12 +5,12 @@ import { alert, reportFailure } from "@/foundation/ui/kit/ask";
 import { confirmLeaveNotesUnder, trashNote } from "@/features/notes/ui";
 import { tasksApi } from "@/features/tasks/ui/api";
 import { reloadTaskBoard } from "@/features/tasks/ui/stores";
-import { importableOf, importFailureOf } from "./pendingModel";
+import { importableOf, importNoticeOf } from "./pendingModel";
 import { askTaskImport } from "./TaskImportDialog";
 
 /**
  * 取り込む（同じ番号のタスクがあるものは除く）。confirm なら先に番号・名前・状態・つなぐチャットを確かめる。印を外すフォルダは名前が変わるので、
- * 中の開いているノートの書きかけを先に聞く。取り込めなかったものはお知らせで出す。結果を返す（やめた・失敗したら null）
+ * 中の開いているノートの書きかけを先に聞く。取り込めなかったもの・読めない控えを残した名前はお知らせで出す。結果を返す（やめた・失敗したら null）
  */
 export async function importPendingFolders(projectId: number, list: readonly PendingFolder[], { confirm }: { confirm: boolean }): Promise<TaskImportResult | null> {
   const targets = importableOf(list);
@@ -25,8 +25,8 @@ export async function importPendingFolders(projectId: number, list: readonly Pen
     return null;
   }
   reloadTaskBoard(projectId);
-  const failure = importFailureOf(result);
-  if (failure) void alert(failure.title, failure.message);
+  const notice = importNoticeOf(result);
+  if (notice) void alert(notice.title, notice.message);
   return result;
 }
 

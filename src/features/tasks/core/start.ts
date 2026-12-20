@@ -1,6 +1,6 @@
 // 1 件の画面の頼むボタン（状態ごとの並びと移す先は @shared/tasks/startButtons）で頼む: 頼み方（表 task_prompts。変えていない種類は既定の文）と、
 // 新しいチャットで始める・いまあるチャットで直す・いまあるチャットに実装後レビューを頼む・いまあるチャットにほかのボタンで頼む・新しいワークツリーのブランチの名前の案を AI に聞く。
-// どの道も、ロック中の［続ける］を断り（stateEdits の checkAsk・startMove）、頼んだチャットを作業を頼まれたチャットにし、新しい依頼の番号を出して
+// どの道も、ロック中の［続ける］を断り（startMoves の checkAsk・startMove）、頼んだチャットを作業を頼まれたチャットにし、新しい依頼の番号を出して
 // いまの番号にする。送る依頼には依頼の印（requestGate.ts。番号と頼んだときの状態）を付け、送る直前に古くなっていれば送信待ちから外す
 import type { DatabaseSync } from "node:sqlite";
 import type { BusEvent } from "@shared/foundation/contract";
@@ -39,7 +39,7 @@ import type { TaskRow } from "./db/tasks";
 import type { TaskEdits } from "./edits";
 import { taskRequestMeta } from "./requestGate";
 import type { TaskService } from "./service";
-import { cannotAskWith } from "./stateEdits";
+import { cannotAskWith } from "./startMoves";
 
 export interface TaskStartDeps {
   db: DatabaseSync;
@@ -125,7 +125,7 @@ export function createTaskStart(d: TaskStartDeps) {
     const implWorkplace = recordsImplWorkplace(body.kind) ? workplaceOfChat(target) : undefined;
     const started = d.edits.startMove(project, number, body.kind, "user", { chatId: target.id, implWorkplace });
     try {
-      const gate = taskRequestMeta({ project_id: project.id, task_number: number, request_number: started.request, state: started.row.state });
+      const gate = taskRequestMeta({ project_id: project.id, task_id: started.row.id, task_number: number, request_number: started.request, state: started.row.state });
       const sent = await d.sendChat(target.id, body.text, { ...(body.options ? { options: body.options } : {}), gate, ...(review ? { queueBehindExisting: true } : {}) });
       await d.edits.finishStartMove(project, started.row, started.cancel);
       return { result: sent.result, chat: sent.chat, detail: await d.service.detail(project, number) };
@@ -169,7 +169,7 @@ export function createTaskStart(d: TaskStartDeps) {
       const fixStart = isFixButton(task.state, body.kind) ? d.edits.startMove(project, number, body.kind, "user", { chatId: null }) : null;
       const request = fixStart?.request ?? d.edits.reserveRequest(project, number);
       const state = fixStart?.row.state ?? startButtonOf(task.state, body.kind)?.moveTo ?? task.state;
-      const gate = taskRequestMeta({ project_id: project.id, task_number: number, request_number: request, state });
+      const gate = taskRequestMeta({ project_id: project.id, task_id: task.id, task_number: number, request_number: request, state });
       const moving: Promise<unknown>[] = [];
       let chat;
       try {

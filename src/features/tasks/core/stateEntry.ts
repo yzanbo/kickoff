@@ -1,5 +1,5 @@
 // 状態に入ったときに起きること（状態ごとに 1 つ。メニュー・ドラッグ・知らせ・元に戻す・頼むボタン・AI のツールのどれで入っても同じ）。
-// 状態を移すトランザクション（stateEdits の moveInTx）の中で呼び、tasks に一緒に書く列を返す。出るときの後始末は持たない
+// 状態を移すトランザクション（stateMoves の moveInTx）の中で呼び、tasks に一緒に書く列を返す。出るときの後始末は持たない
 // （状態を移しても、直す指摘の ☑・ステップのリストと確定とチェック・作業場所・レビューの記録は消さない。間違えて移しても、すぐ戻せば元どおりになるように）。
 // ただしレビュー中から抜けるときだけは、終えるか中断するかを stateEdits が先に決める。レビューの回を始めるのは、入ったときではなく AI が実際に始めたとき（reviewEdits.ts の begin）
 import type { TaskState } from "@shared/chat/chatTask";
@@ -45,8 +45,19 @@ const finishReview =
     return {};
   };
 
-/** 状態ごとの入ったときに起きること（ない状態は何もしない。ステップのリストの決まりは stepListModel.ts の listOnEnter） */
-const ON_ENTER: Partial<Record<TaskState, OnEnter>> = {
+/**
+ * 状態ごとの入ったときに起きること（null = 何もしない。ステップ・チェック・☑ はそのまま。ステップのリストの決まりは stepListModel.ts の listOnEnter）。
+ * 状態を足したら、ここに書かないと型の誤りになる
+ */
+const ON_ENTER: Record<TaskState, OnEnter | null> = {
+  spec_writing: null,
+  spec_reviewing: null,
+  spec_review_fixed: null,
+  impl_waiting: null,
+  impl_review_waiting: null,
+  impl_reviewing: null,
+  impl_review_fixed: null,
+  done: null,
   // 実装のリストを作る（前の「実装 N」にチェックがあれば次の番号。なければ使い回す）。［実行する］で頼んだら、頼んだチャットの作業場所を実装の作業場所に記録する
   impl_step_writing: (s, t, e) => {
     enterStepList(s, t, "impl_step_writing", e);

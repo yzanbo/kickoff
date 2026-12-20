@@ -1,6 +1,6 @@
 # 入力欄の要約（`composer/ui/summary`）
 
-入力欄の文を AI で短くする（下の行の［要約］と ▾・右クリック・⌥⌘S）。受け入れ: `docs/features.md` の `CHT-063`（スマホは `MOB-029`）。
+入力欄の文を AI で短くする（下の行の［要約］と ▾・右クリック・⌥⌘S）。受け入れ: `docs/features/cht.md` の `CHT-063`（スマホは `MOB-029`）。
 
 ## 地図
 - 決まり（範囲・場所・押せない理由・届いた時の決め方・文）は `@shared/composer/draftSummaryFlow.ts`、店（欄ごとの待ち・届いた答え・案・失敗）は `@shared/composer/summaryStore.ts`。スマホも同じものを使う。

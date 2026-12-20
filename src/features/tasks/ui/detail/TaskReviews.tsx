@@ -10,6 +10,7 @@ import { useFold } from "@/foundation/ui/hooks/useFold";
 import { Collapse } from "@/foundation/ui/kit/Collapse";
 import { FOLD_ROW, FoldHead, FoldSection } from "@/foundation/ui/kit/FoldHead";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
+import { Tag } from "@/foundation/ui/kit/Tag";
 import { useNoteList } from "@/features/notes/ui";
 import { taskReviewFiles } from "@/features/tasks/ui/fileTreeModel";
 import { StepProgressBar } from "@/features/tasks/ui/parts/StepProgressBar";
@@ -20,7 +21,7 @@ import { TaskFindingRow } from "./TaskFindingRow";
 import { taskSectionFoldKey, reviewSpecialFoldKey } from "./taskFoldKeys";
 import { TaskReviewFixButton } from "./TaskReviewFixButton";
 import { TaskReviewRound } from "./TaskReviewRound";
-import { fixProgressLabelOf, reviewSectionSummaryOf, reviewsViewOf } from "./taskReviewsModel";
+import { checkedLabelOf, fixProgressLabelOf, reviewSectionSummaryOf, reviewsViewOf } from "./taskReviewsModel";
 
 /**
  * 「レビュー指摘」の欄: 側ごとに完了したレビューの回数・未対応/全件数を見出しに表示（閉じていても読める）。レビューごと（両側）に観点と指摘を並べ、
@@ -43,6 +44,7 @@ export function TaskReviews({ nav, detail }: { nav: TaskNav; detail: TaskDetail 
   const fixIds = fixButton ? checkedFixIdsOf(task.state, detail.findings) : [];
   const progress = fixProgressLabelOf(task);
   const standaloneUnanswered = unansweredLabelOf(view.standalone);
+  const standaloneChecked = checkedLabelOf(view.standalone);
 
   return (
     <div className={FOLD_ROW.wrap}>
@@ -113,6 +115,7 @@ export function TaskReviews({ nav, detail }: { nav: TaskNav; detail: TaskDetail 
               <span className="task-review-round-head">
                 <span>手動登録の指摘</span>
                 {standaloneUnanswered && <span className="task-review-unanswered small">{standaloneUnanswered}</span>}
+                {standaloneChecked && <Tag className="task-review-checked">{standaloneChecked}</Tag>}
               </span>
             }
             count={view.standalone.length}

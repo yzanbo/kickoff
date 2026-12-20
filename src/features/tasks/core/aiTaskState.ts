@@ -6,7 +6,7 @@ import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import { reviewingSideOf, reviewTitle } from "@shared/tasks/reviews";
 import { aiImplWorkplaceOf, IMPL_WORK_STATES, workplaceOfChat, type TaskWorkplace } from "@shared/tasks/workplace";
-import { stepWritingNext } from "./aiStateText";
+import { askRef, nextRef, stepWritingNext } from "./aiStateText";
 import { need, type TaskToolDeps } from "./aiTaskBase";
 import { beganText, chatReviewWorkplace } from "./aiTaskReviews";
 import type { TaskRow } from "./db/tasks";
@@ -15,15 +15,20 @@ import { AI_REVIEW_NOT_STARTED, reviewBackOf, reviewLeaveOf } from "./reviewRoun
 /** 完了・取消にしたあとの片付けの案内（人が 1 件の画面の片付けの知らせで、片付けるか、完了・取消にする前へ戻すかを選ぶので、AI は自分では片付けない） */
 const CLEANUP_BY_USER = "片付け（つないだチャットのアーカイブ・ワークツリーを消す）は、利用者が 1 件の画面の片付けの知らせで選びます。";
 
-/** 移したあとに次にすること（なければ空。人の番の状態では、AI は自分で先へ進めずに止まる） */
-const AFTER_MOVE: Partial<Record<TaskState, string>> = {
+/**
+ * 移したあとに次にすること（null = 添えない。人の番の状態では、AI は自分で先へ進めずに止まる）。状態を足したら、ここに書かないと型の誤りになる。
+ * 移す先の名前と id は表から引く（nextRef・askRef）
+ */
+const AFTER_MOVE: Record<TaskState, string | null> = {
+  // 実装中は、ステップの進みに合わせた案内をタスクの文脈（aiStateText.ts の状態ごとの案内）で出すので、ここでは添えない
+  implementing: null,
   impl_waiting: "実装を始めるかは利用者が決めます。",
   spec_review_fixed: "再レビューか実装へ進むかは利用者が決めます。",
   impl_review_waiting: "実装後レビューを頼むか、そのまま完了にするかは利用者が決めます。",
   spec_reviewing:
-    "始めにレビューの観点を書き（edit_task の write_viewpoints）、1 つ見たら check_step の viewpoint_id でチェックを入れます。見つけた問題は edit_task の add_finding で登録し、終えたら仕様レビュー確認（spec_review_checking）にしてください。",
+    `始めにレビューの観点を書き（edit_task の write_viewpoints）、1 つ見たら check_step の viewpoint_id でチェックを入れます。見つけた問題は edit_task の add_finding で登録し、終えたら${nextRef("spec_reviewing")}にしてください。`,
   impl_reviewing:
-    "始めにレビューの観点を書き（edit_task の write_viewpoints。part でコード（code）と仕様（spec）に分ける）、1 つ見たら check_step の viewpoint_id でチェックを入れます。見つけた問題は edit_task の add_finding で登録し（再指摘は update_finding で未対応に戻す）、終えたら実装後レビュー確認（impl_review_checking）にしてください。",
+    `始めにレビューの観点を書き（edit_task の write_viewpoints。part でコード（code）と仕様（spec）に分ける）、1 つ見たら check_step の viewpoint_id でチェックを入れます。見つけた問題は edit_task の add_finding で登録し（再指摘は update_finding で未対応に戻す）、終えたら${nextRef("impl_reviewing")}にしてください。`,
   spec_review_checking: "利用者がレビュー指摘を読み、☑ で直すものを選んで直すか、実装待ちにするかを決めます（指摘がなくても、自分では先へ進めない）。",
   spec_review_fixing: "☑ の付いた仕様側の指摘だけを .md で直し（答えのない「人の判断が要る」指摘は先にチャットで聞いて answer_finding で書く）、1 件直すたびに update_finding（fixed）で修正済みにしてください。",
   impl_review_checking: "利用者がレビュー指摘を読み、☑ で直すものを選んで直すか、見送るか、完了にするかを決めます（指摘がなくても、自分では先へ進めない）。",
@@ -31,11 +36,13 @@ const AFTER_MOVE: Partial<Record<TaskState, string>> = {
   impl_review_fixed: "再レビュー（実装後レビューを頼む）か完了かは利用者が決めます。",
   impl_step_writing: `いまのリスト（実装 N）にステップを書いてください（完了条件の行は add_step の goal: true）。${stepWritingNext("impl_step_writing")}`,
   impl_review_fix_step_writing: `いまのリスト（直し N）に、☑ の付いた指摘を直すステップを書いてください（完了条件の行は add_step の goal: true）。${stepWritingNext("impl_review_fix_step_writing")}`,
-  spec_writing:
-    "ステップ・チェック・直す指摘の ☑ はそのままです。利用者と仕様を考え、仕様レビューを頼まれたら仕様レビュー中（spec_reviewing）に、実装待ちなどほかの状態へもチャットで頼まれたら edit_task の state で聞かずに移してください。",
+  spec_writing: `ステップ・チェック・直す指摘の ☑ はそのままです。利用者と仕様を考え、仕様レビューを頼まれたら${askRef("spec_writing", "spec_review")}に、${TASK_STATE_LABELS.impl_waiting}などほかの状態へもチャットで頼まれたら edit_task の state で聞かずに移してください。`,
   done: CLEANUP_BY_USER,
   cancelled: CLEANUP_BY_USER,
 };
+
+/** 移したあとに添える、次にすること（添えなければ空） */
+export const afterMoveHint = (to: TaskState): string => AFTER_MOVE[to] ?? "";
 
 /**
  * AI が to へ移すときに記録する実装の作業場所（記録しなければ undefined。決まりは aiImplWorkplaceOf）。いまの記録を確かめるのは、記録があって
@@ -63,7 +70,7 @@ export async function runTaskStateTool(
   if (row.state === to) return `${label}は、もう${TASK_STATE_LABELS[to]}です。`;
   const leaving = reviewingSideOf(row.state);
   const finishing = leaving !== null ? d.service.reviews.startedReview(row.id, leaving) : undefined;
-  const back = reviewBackOf(d.service.records.events.stateChanges(row.id).at(-1), row.state);
+  const back = reviewBackOf(d.service.records.events.lastStateChange(row.id), row.state);
   const leave = back === null ? null : reviewLeaveOf(row.state, to, finishing !== undefined, back);
   // 回が始まる前に確認へ移すのは、承認を聞く前に断る（setState も同じ決まりで断る）
   if (leave?.kind === "not_started") throw new Error(AI_REVIEW_NOT_STARTED);
@@ -80,5 +87,5 @@ export async function runTaskStateTool(
     began = beganText(before, open, await d.edits.reviews.begin(project, row.number, entering, chatReviewWorkplace(self, project)));
   }
   d.turnNotes.moved(chatId, project.id, row.number, to);
-  return `${label}を${TASK_STATE_LABELS[to]}にしました${left}${began}。${AFTER_MOVE[to] ?? ""}`;
+  return `${label}を${TASK_STATE_LABELS[to]}にしました${left}${began}。${afterMoveHint(to)}`;
 }

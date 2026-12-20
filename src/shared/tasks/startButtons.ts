@@ -1,6 +1,6 @@
 // 1 件の画面の頼むボタン（状態ごとに見出しの横に並ぶボタンと、確認の状態の「レビュー指摘」の欄の直すボタン）: 名前・送る文の頼み方・押したときに移す先・
 // ポップオーバーの見出し。コア（押したボタンがいまの状態にあるか・どこへ移すか）と画面（ボタン・ポップオーバー）で同じ表を読む
-import type { TaskState } from "@shared/chat/chatTask";
+import { TASK_STATE_LABELS, TASK_STATES, type TaskState } from "@shared/chat/chatTask";
 import { TASK_PROMPT_KIND_LABELS, type TaskPromptKind } from "./prompts";
 import { isStepWritingState } from "./steps";
 
@@ -45,16 +45,30 @@ const HEAD_BUTTONS: Record<TaskState, readonly StartButton[]> = {
 };
 
 /** 直すボタン（確認の状態だけ。直す範囲の ☑ の付いた指摘を直す。［仕様修正開始］は仕様側、［実装後レビュー指摘を直す］は両方の側） */
-const FIX_BUTTONS: Partial<Record<TaskState, StartButton>> = {
+const FIX_BUTTONS: Record<TaskState, StartButton | null> = {
+  spec_writing: null,
+  spec_reviewing: null,
   spec_review_checking: button("spec_fix", "spec_review_fixing", "仕様の修正を始める"),
+  spec_review_fixing: null,
+  spec_review_fixed: null,
+  impl_waiting: null,
+  impl_step_writing: null,
+  implementing: null,
+  impl_review_waiting: null,
+  impl_reviewing: null,
   impl_review_checking: button("review_fix", "impl_review_fix_step_writing", "実装後レビュー指摘を直す"),
+  impl_review_fix_step_writing: null,
+  impl_review_fixing: null,
+  impl_review_fixed: null,
+  done: null,
+  cancelled: null,
 };
 
 /** 見出しの横に並ぶボタン（ない状態は空） */
 export const startButtonsOf = (state: TaskState): readonly StartButton[] => HEAD_BUTTONS[state];
 
 /** 直すボタン（確認の状態でなければ null） */
-export const fixButtonOf = (state: TaskState): StartButton | null => FIX_BUTTONS[state] ?? null;
+export const fixButtonOf = (state: TaskState): StartButton | null => FIX_BUTTONS[state];
 
 /**
  * 押したボタン（その状態の、その頼み方のボタン。どの状態にも同じ頼み方のボタンは 1 つまで）。null ならいまの状態では頼めない
@@ -63,6 +77,48 @@ export const fixButtonOf = (state: TaskState): StartButton | null => FIX_BUTTONS
 export function startButtonOf(state: TaskState, kind: TaskPromptKind): StartButton | null {
   const fix = fixButtonOf(state);
   return fix?.kind === kind ? fix : (HEAD_BUTTONS[state].find((b) => b.kind === kind) ?? null);
+}
+
+/**
+ * その状態の、その頼み方のボタンで移す先（AI への文で、チャットで頼まれたときの移す先をボタンとそろえる）。移すボタンがなければ表が食い違っているので投げる
+ * （AI への文はどれもテストで作るので、出す前に見つかる）
+ */
+export function askMoveTo(state: TaskState, kind: TaskPromptKind): TaskState {
+  const to = startButtonOf(state, kind)?.moveTo ?? null;
+  if (to === null) throw new Error(`${state} に ${kind} の移すボタンがありません`);
+  return to;
+}
+
+/** 頼み方を送るボタンの組（同じ名前・同じ移す先のボタンの状態をまとめる。fix = 直すボタン） */
+interface ButtonUse {
+  label: string;
+  moveTo: TaskState | null;
+  fix: boolean;
+  states: TaskState[];
+}
+
+/**
+ * その頼み方を送るボタンの説明（⚙ の「タスクの頼み方」の欄の下。どの状態のどのボタンで送るかと、押したときに移す先）。ボタンの表から作る
+ * （画面に写すと、ボタンや移す先を変えたときに古い説明が残るため）。並びは状態の流れの順で、移すボタン・［続ける］の順
+ */
+export function promptKindUsageText(kind: TaskPromptKind): string {
+  const uses = new Map<string, ButtonUse>();
+  for (const state of TASK_STATES) {
+    const fix = FIX_BUTTONS[state];
+    for (const b of [...HEAD_BUTTONS[state], ...(fix === null ? [] : [fix])]) {
+      if (b.kind !== kind) continue;
+      const key = `${b.label}:${b.moveTo}:${b === fix}`;
+      const use = uses.get(key) ?? { label: b.label, moveTo: b.moveTo, fix: b === fix, states: [] };
+      use.states.push(state);
+      uses.set(key, use);
+    }
+  }
+  const textOf = (u: ButtonUse): string => `${u.states.map((s) => TASK_STATE_LABELS[s]).join("・")}${u.fix ? "で ☑ を付けた指摘" : "のタスク"}の［${u.label}］`;
+  const all = [...uses.values()];
+  const moveTo = [...new Set(all.flatMap((u) => (u.moveTo === null ? [] : [u.moveTo])))];
+  const sends = [all.filter((u) => u.moveTo !== null), all.filter((u) => u.moveTo === null)].map((list) => list.map(textOf).join("・")).filter((t) => t !== "");
+  const after = moveTo.length === 0 ? "" : `（押すとタスクは${moveTo.map((s) => TASK_STATE_LABELS[s]).join("・")}に移ります）`;
+  return `${sends.join("と、")}で送る文です${after}。`;
 }
 
 /** その頼み方が、その状態の直すボタンか（直すボタンは ☑ が 0 件なら断り、移してからチャットを始める） */

@@ -1,6 +1,6 @@
 # 会話の画面（`features/conversation`）
 
-1 つのチャットの画面・流れ・発言・ツールの行・作業中の様子・動き・承認・検索（パスは `ui/` から）。チャットの店は `src/features/chat/AGENTS.md`。受け入れ: `docs/features.md` の `CHT-`。
+1 つのチャットの画面・流れ・発言・ツールの行・作業中の様子・動き・承認・検索（パスは `ui/` から）。チャットの店は `src/features/chat/AGENTS.md`。受け入れ: `docs/features/cht.md`。
 
 ## 地図
 - `screen/`: `ChatScreen` → 殻 `ChatShell` → 会話の欄 `ChatColumn`・操作 `createScreenActions`。見出しと「表示」は `display/`、キーは `keys.ts`・`chatHotkeys.ts`・`useReadControls`

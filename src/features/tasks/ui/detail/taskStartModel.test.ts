@@ -15,6 +15,7 @@ import {
   startButtonLabel,
   startChatsOf,
   startLockOf,
+  startRowOf,
   startPlanOf,
   startTaskWorktreeOf,
   targetOf,
@@ -38,6 +39,19 @@ test("頼むボタンを押せない理由: ロック中は頼むときの知ら
   // 開いたあとにロックがかかっても、開いているポップオーバーと始めている流れはそのまま（始めればコアが断る）
   assert.equal(startLockOf(lockOf("busy"), true), null);
   assert.equal(startLockOf(null, false), null);
+});
+
+test("頼むボタンの行: ロック中は頼むボタンの前にロックしているチャットを開くボタン（頼むボタンのないステップ作成でも出す）。どちらもなければ行を出さない", () => {
+  const lock: TaskLock = { kind: "busy", chat_id: 7, chat_name: "実装", has_queue: false };
+  const open = { chatId: 7, label: "チャット「実装」を開く" };
+  assert.deepEqual(
+    startRowOf("implementing", null)?.buttons.map((b) => b.label),
+    ["続ける"],
+  );
+  assert.equal(startRowOf("implementing", null)?.lockChat, null);
+  assert.equal(startRowOf("implementing", lock)?.lockChat?.label, open.label);
+  assert.equal(startRowOf("impl_step_writing", null), null);
+  assert.deepEqual(startRowOf("impl_step_writing", lock), { buttons: [], lockChat: open });
 });
 
 test("頼む先: 直につないだ・アーカイブしていないチャットを最後に動いた順に並べ、既定はいちばん最近のもの（なければ新しいチャット）", () => {
