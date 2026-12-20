@@ -1,37 +1,37 @@
 import { useMemo, useState } from "react";
-import { boardColumnOf, needsAttention } from "@shared/chat/state";
 import type { Chat } from "@shared/chat/types";
-import { useChatStates, useChatSearch } from "@/features/chat/ui";
-import { EMPTY_STATE_COUNTS, type CountedColumn } from "@shared/chat/stateCounts";
-import { splitAtUngrouped } from "@/features/groups/ui";
+import type { CountedColumn } from "@shared/chat/stateCounts";
+import { useChatStates, useChatSearch, useChildChats } from "@/features/chat/ui";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
-import { chatListOptions, chatListSettings, pinnedKey, projectKey, useChatBuckets, useChatLayout, type BucketHead, type ChatBucket } from "@/features/chatList/ui";
+import { chatListOptions, chatListSettings, useChatBuckets, useChatLayout } from "@/features/chatList/ui";
 import { storage } from "./storage";
 import { inboxSections, waitingSince } from "./inboxOrder";
 import { splitPinnedDrafts } from "./sidebarDrafts";
 import { useProjectDrafts } from "./DraftRows";
-import { unplacedDrafts, useDraftPlacement, type DraftSlot } from "./useDraftPlacement";
+import { useDraftPlacement } from "./useDraftPlacement";
+import { draftSlots, keepEmptyBucket, mainRowChats, pageBuckets, pageChats, pageFlags } from "./pageBucketsModel";
+import { pageRowTable } from "./rowTableModel";
 
-type Bucket = ChatBucket<PlacedDraft>;
-
-/**
- * チャットのないグループ・まだ閉じていないタスクも出す（落とし先として。グループなし・タスクなしは出すかを見出しの決まりで決めるので、いつも作っておく）。
- * 絞り込み中は一致するものだけ
- */
-const KEEP_GROUPS = (head: BucketHead) => head.kind === "group" || head.kind === "ungrouped" || head.kind === "task" || head.kind === "untasked";
-const KEEP_UNGROUPED = (head: BucketHead) => head.kind === "ungrouped";
 const NO_DRAFTS: PlacedDraft[] = [];
-const ZERO = EMPTY_STATE_COUNTS;
-/** 見出しの下に並べるまとまり（固定・アーカイブ済み・自分で作ったグループ以外） */
-const isMainBucket = (b: BucketHead) => b.kind !== "pinned" && b.kind !== "archived" && b.kind !== "group";
 
 /**
- * サイドバーの 1 プロジェクトのチャットの行の絞り込みと、上から並ぶまとまり（分けるのは bucketChats）。
- * 検索（プロジェクトの検索欄か、すべてのプロジェクトをまたぐ検索欄 searchAll）・要対応・見出しの状態の数で絞り、
- * 要対応（プロジェクト内の上に）→ いちばん上の下書き → 固定 → グループ → 見出しの下の一覧（グループなし・作業場所・状態）→ グループ → アーカイブ済み に並べる
- * （「No Group」はグループの並びの中の ungroupedAt の位置。アーカイブ済みは、グループ別・作業場所別ならまとまりごとの archived、まとめないときはいちばん下）。
- * 下書きはまとまりの drafts（手動の並びでチャットの行の後ろに置くものは draftsAfter）
+ * まとめ方・並び順と、見え方の印（pageFlags）。hook の戻り値として受ける（React Compiler は、ふつうの関数が返した物から取り出した値を
+ * あとで書き換わりうるとみなし、それを依存に持つ useMemo を保てずに useWorkspaceRows ごと最適化から外す。hook の戻り値は書き換えない値として扱う）
+ */
+function usePageFlags(keyword: string, stateFilter: CountedColumn | null) {
+  const { grouping, order } = useChatLayout();
+  // 要対応の出し方（オン・オフ・一覧の上 / プロジェクト内の上 / 要対応だけ・並べ方）
+  const [waitingOn] = useSetting(storage.settings.waitingOnly);
+  const [waitingScope] = useSetting(storage.settings.waitingScope);
+  const [waitingOrder] = useSetting(storage.settings.waitingOrder);
+  return { grouping, order, ...pageFlags({ grouping, chatOrder: order, waitingOn, waitingScope, waitingOrder, keyword, stateFilter }) };
+}
+
+/**
+ * サイドバーの 1 プロジェクトの行の表（設定と店の値を集めて、純粋な関数に渡すだけ）: 出すチャットの絞り込み（pageChats）→ まとまり分け
+ * （chatList の useChatBuckets）→ 上から並ぶまとまり（pageBuckets）→ 行の表（pageRowTable）。下書きの置き場（useDraftPlacement）は
+ * タブの列の位置を読むので hook のまま
  */
 export function useWorkspaceRows({
   projectId,
@@ -41,6 +41,8 @@ export function useWorkspaceRows({
   ungroupedAt,
   searchAll,
   collapsed,
+  common,
+  reorderScope,
 }: {
   projectId: number;
   chats: Chat[];
@@ -53,130 +55,88 @@ export function useWorkspaceRows({
   searchAll: string;
   /** チャット一覧を閉じているか（閉じている間は、作業場所で分けるためのワークツリーの一覧を読みに行かない） */
   collapsed: boolean;
+  /** 共通の枠（チャットがなければ、一覧の案内は CommonChatsEmpty に任せる） */
+  common: boolean;
+  /** 手動の並べ替えの範囲（useChatRowReorder の scope） */
+  reorderScope: ReadonlyMap<number, string>;
 }) {
-  const { grouping, order } = useChatLayout();
-  // 要対応（回答待ち・未読・失敗）だけを出すか（表示が「プロジェクトで絞る」のときだけ絞る）・プロジェクト内の上にまとめるか
-  const [waitingOn] = useSetting(storage.settings.waitingOnly);
-  const [waitingScope] = useSetting(storage.settings.waitingScope);
-  const [waitingOrder] = useSetting(storage.settings.waitingOrder);
-  const waitingOnly = waitingOn && waitingScope === "only" && waitingOrder === "project";
   const [showArchived] = useSetting(chatListSettings.showArchived);
   // プロジェクト内の検索: チャット名と、やり取りの中身（サーバーで全文検索）の両方で絞り込む
   const [query, setQuery] = useState("");
   const { keyword, matches } = useChatSearch(query || searchAll);
   // 見出しの状態の数を押して、その状態のチャットだけに絞る（このプロジェクトだけ。もう一度押すと戻す）
   const [stateFilter, setStateFilter] = useState<CountedColumn | null>(null);
-  // 検索・要対応・状態で絞り込んでいる間は、まとまりを開いて見せ、空のまとまりは隠す
-  const filtering = Boolean(keyword) || waitingOnly || stateFilter !== null;
+  const { grouping, order, waitingOnly, filtering, showDrafts, nestedDrafts, showWaitingTop, childMark } = usePageFlags(keyword, stateFilter);
   const { stateOf, approvals } = useChatStates();
-  const showGroups = grouping === "group" && groupIds.length > 0;
+  // 子チャット（親ごと。サイドバーの一覧には並べず、親の行の中に開閉で出す。アーカイブ済みはサイドバーの表示の切り替えに従う）
+  const childrenOf = useChildChats({ archived: showArchived });
   // 送る前の新しいチャット（下書き）。グループ・作業場所でまとめるときは作成先のまとまりの中（もうないグループのものはグループなし）、まとめないときはいちばん上
-  // （ピン留めしたものは「固定」）。自分が続きを書くものなので「要対応」でも出す（検索・状態での絞り込み中は出さない）
+  // （ピン留めしたものは「固定」）
   const allDrafts = useProjectDrafts(projectId);
-  const showDrafts = !keyword && stateFilter === null;
   const { drafts, pinnedDrafts } = useMemo(() => splitPinnedDrafts(allDrafts, grouping === "none"), [allDrafts, grouping]);
-  const nestedDrafts = grouping !== "none";
 
-  // 出すチャット: アーカイブしていないものは検索・要対応・状態で絞り、アーカイブ済みは（出すときだけ）検索で絞る（要対応・状態で絞っているときは出さない。
-  // 作業中・回答待ち・未読・失敗はアーカイブしていないチャットだけを数えるので、出すと数と合わない）。要対応・状態で絞るときは、合う子チャットも行に並べる
-  const shown = useMemo(() => {
-    const fits = (chat: Chat) => {
-      const state = stateOf(chat);
-      return matches(chat) && (!waitingOnly || needsAttention(state)) && (stateFilter === null || boardColumnOf(state) === stateFilter);
-    };
-    const top = chats.filter((chat) => (chat.archived_at ? showArchived && !waitingOnly && stateFilter === null && matches(chat) : fits(chat)));
-    if (!waitingOnly && stateFilter === null) return top;
-    const children = counted.filter((chat) => chat.parent_chat_id !== null && fits(chat));
-    return children.length > 0 ? [...top, ...children] : top;
-  }, [chats, counted, showArchived, waitingOnly, matches, stateOf, stateFilter]);
+  const shown = useMemo(() => pageChats(chats, counted, { matches, stateOf, waitingOnly, stateFilter, showArchived }), [chats, counted, showArchived, waitingOnly, matches, stateOf, stateFilter]);
   const buckets = useChatBuckets(shown, {
     ...chatListOptions(grouping, order),
     project: projectId,
     drafts: nestedDrafts && showDrafts ? drafts : NO_DRAFTS,
-    keepEmpty: filtering ? KEEP_UNGROUPED : KEEP_GROUPS,
+    keepEmpty: keepEmptyBucket(filtering),
     idle: collapsed,
   });
-  const main = buckets.filter(isMainBucket);
-  const mainRows = useMemo(() => buckets.filter(isMainBucket).flatMap((b) => b.chats), [buckets]);
+  const mainRows = useMemo(() => mainRowChats(buckets), [buckets]);
 
   // 手動の並びのときは、下書きの行をタブの列での位置に合わせてチャットの行の間に置く（置かないものは、まとまりのいちばん上）
-  const topDraftList = showDrafts && !nestedDrafts ? drafts : NO_DRAFTS;
-  const slots = useMemo<DraftSlot[]>(
-    () =>
-      nestedDrafts
-        ? buckets.filter((b) => b.drafts.length > 0).map((b) => ({ drafts: b.drafts.filter((d) => !d.pinned), chats: b.chats.filter((c) => !c.pinned) }))
-        : [{ drafts: topDraftList.filter((d) => !d.pinned), chats: mainRows }],
-    [nestedDrafts, buckets, topDraftList, mainRows],
-  );
+  const topDrafts = showDrafts && !nestedDrafts ? drafts : NO_DRAFTS;
+  const slots = useMemo(() => draftSlots(buckets, nestedDrafts, topDrafts, mainRows), [nestedDrafts, buckets, topDrafts, mainRows]);
   const draftsAfter = useDraftPlacement(slots, chats, projectId, order === "manual" && !collapsed);
-  const withUnplaced = (b: Bucket): Bucket => {
-    const rest = unplacedDrafts(b.drafts, draftsAfter);
-    return rest === b.drafts ? b : { ...b, drafts: rest };
-  };
-  const draftCounts = useMemo(() => new Map(buckets.filter((b) => b.drafts.length > 0).map((b) => [b.key, b.drafts.length])), [buckets]);
 
-  // 要対応の「プロジェクト内の上に」: このプロジェクトの待っているチャットを、いちばん上のまとまりに状態順で並べる（下のいつもの一覧にも残す。検索・状態で絞っている間は出さない）
-  const showWaitingTop = waitingOn && waitingScope === "project" && !keyword && !stateFilter;
+  // 要対応の「プロジェクト内の上に」: このプロジェクトの待っているチャットを、いちばん上のまとまりに状態順で並べる（下のいつもの一覧にも残す）
   const waitingTop = useMemo(
     () => (showWaitingTop ? inboxSections(counted, stateOf, (chat, state) => waitingSince(chat, state, approvals)).flatMap((s) => s.chats) : []),
     [showWaitingTop, counted, stateOf, approvals],
   );
 
   const visibleCount = shown.filter((c) => !c.archived_at).length;
-  const pinned = buckets.find((b) => b.kind === "pinned");
-  const groups = buckets.filter((b) => b.kind === "group").map(withUnplaced);
-  const ungroupedBucket = main.find((b) => b.kind === "ungrouped");
-  const ungrouped = ungroupedBucket && withUnplaced(ungroupedBucket);
-  // 見出しの下の一覧: グループ別ならグループなしのまとまり、まとめないなら all、作業場所別・状態順なら見出しのまとまりを中の階層に持つ all
-  const mainBucket: Bucket =
-    ungrouped ?? (main[0]?.kind === "all" ? main[0] : { key: projectKey(projectId), kind: "all", label: "", chats: mainRows, drafts: [], counts: ZERO, children: main.map(withUnplaced) });
-  const { before, after } = showGroups ? splitAtUngrouped(groups, (b) => b.group!.id, groupIds, ungroupedAt) : { before: groups, after: [] };
-  const topDrafts = unplacedDrafts(topDraftList, draftsAfter);
-  const shownPinnedDrafts = showDrafts ? pinnedDrafts : NO_DRAFTS;
-  const tree: Bucket[] = [
-    ...(waitingTop.length > 0 ? [{ key: `waiting:in:${projectId}`, kind: "waiting" as const, label: "要対応", chats: waitingTop, drafts: [], counts: ZERO }] : []),
-    ...(topDrafts.length > 0 ? [{ key: `${projectKey(projectId)}/drafts`, kind: "all" as const, label: "", chats: [], drafts: topDrafts, counts: ZERO }] : []),
-    ...(pinned || shownPinnedDrafts.length > 0
-      ? [{ ...(pinned ?? { key: pinnedKey(projectId), kind: "pinned" as const, label: "固定", chats: [], counts: ZERO }), drafts: shownPinnedDrafts }]
-      : []),
-    ...before,
-    mainBucket,
-    ...after,
-    ...buckets.filter((b) => b.kind === "archived"),
-  ];
-
-  // 見出しの下の一覧の空のとき（下書きは手動の並びで行の後ろに置いたものも数える）
-  const mainDraftCount = main.reduce((count, b) => count + b.drafts.length, 0);
-  const mainArchived = main.some((b) => b.archived);
-  const restCount = visibleCount - (pinned?.chats.length ?? 0);
-  const mainEmpty = (hidden: boolean): "start" | null | undefined => {
-    const nothing = mainDraftCount === 0 && !mainArchived;
-    if ((filtering && restCount === 0 && nothing) || (visibleCount === 0 && mainDraftCount === 0 && hidden)) return null;
-    if (visibleCount === 0 && nothing) return "start";
-    return mainRows.length === 0 && nothing ? null : undefined;
-  };
+  const chatCount = chats.filter((c) => !c.archived_at).length + allDrafts.length;
+  const page = pageBuckets({
+    projectId,
+    buckets,
+    mainRows,
+    grouping,
+    groupIds,
+    ungroupedAt,
+    waitingTop,
+    topDrafts,
+    pinnedDrafts: showDrafts ? pinnedDrafts : NO_DRAFTS,
+    draftsAfter,
+    filtering,
+    visibleCount,
+    commonEmpty: common && chatCount === 0,
+  });
+  const table = pageRowTable(page.buckets, {
+    projectId,
+    layout: page.layout,
+    forceOpen: filtering,
+    childMark,
+    draftsAfter,
+    childrenOf,
+    reorderScope,
+  });
 
   return {
-    filter: { query, setQuery, keyword, stateFilter, setStateFilter, filtering, waitingOnly },
-    /** 上から並ぶまとまり（BucketTree に渡す） */
-    buckets: tree,
+    filter: { query, setQuery, keyword, stateFilter, setStateFilter, filtering },
+    /** 行の表（BucketTree に渡す） */
+    table,
+    /** 見出しの数に足す下書きの数（まとまりのキー → 数） */
+    draftCounts: page.layout.draftCounts,
+    /** 親の ID → 子チャット（子の行の開閉の行で、子孫の様子を数える） */
+    childrenOf,
+    showArchived,
     counts: {
       /** アーカイブしていないチャットの数（絞り込む前。下書きも数える） */
-      chats: chats.filter((c) => !c.archived_at).length + allDrafts.length,
+      chats: chatCount,
       /** 絞り込んだあとのアーカイブしていないチャットの数（下書きは含めない） */
       visible: visibleCount,
-      /** まとまりのキー → 下書きの数（手動の並びでチャットの行の後ろに置いたものも。見出しの数に足す） */
-      drafts: draftCounts,
-    },
-    /** 手動の並びで、チャットの行のすぐ後ろに置く下書き（チャットの ID → 下書き） */
-    draftsAfter,
-    layout: {
-      grouping,
-      showGroups,
-      mainKey: mainBucket.key,
-      /** 「No Group」の見出しを出すか（グループに入れた下書きがあれば、グループなしのチャットがなくても下書きを戻す落とし先として出す） */
-      ungroupedHead: showGroups && ungrouped !== undefined && (ungrouped.chats.length > 0 || ungrouped.drafts.length > 0 || groups.some((g) => g.drafts.length > 0) || Boolean(ungrouped.archived)),
-      mainEmpty,
     },
   };
 }

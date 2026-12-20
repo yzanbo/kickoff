@@ -6,7 +6,7 @@ import type { ChatGroup } from "@shared/groups/types";
 import { hasUserProjects, isCommonProject } from "@shared/projects/kinds";
 import { NO_CHATS } from "@/features/chat/ui";
 import { NO_GROUPS } from "@/features/groups/ui";
-import { SelectionBar, useChatSelection } from "@/features/chatList/ui";
+import { SelectionBar } from "@/features/chatList/ui";
 import { FOLD_ROW, FoldHead } from "@/foundation/ui/kit/FoldHead";
 import { ProjectList } from "./ProjectList";
 import { useProjectNav } from "./useProjectNav";
@@ -14,6 +14,7 @@ import { WaitingInbox } from "./WaitingInbox";
 import { WorkspacePage } from "./WorkspacePage";
 import { ProjectListHead } from "./ProjectListHead";
 import { tagLabel } from "@/features/projects/ui";
+import { useSidebarSelection } from "./sidebarSelection";
 
 interface Props {
   /** プロジェクトごとのチャット（アーカイブ済みは一覧の下に出すときだけ含む）とグループ（どちらも店 stores/ から） */
@@ -34,7 +35,7 @@ export function ProjectNav({ chats, selectable, groups, onNewProject }: Props) {
   const nav = useProjectNav(chats);
   const { projects, archived, ordered, visible, waitingOnly, waitingScope, waitingOrder, filterByWaiting, setWaitingOnly, tagFilter, showArchived, setShowArchived } = nav;
   // 複数選んだチャットをまとめて操作する欄（選んでいるときだけ、下の行の上に出す）。hooks は、下の早い return より前に呼ぶ
-  const selection = useChatSelection();
+  const selection = useSidebarSelection();
 
   // 共通だけのときも「プロジェクトがまだありません」の案内を出す。共通の枠はその上に置く（並べ方によらず、すぐ共通で相談を始められるように）
   if (!hasUserProjects(projects)) {

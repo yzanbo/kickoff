@@ -1,0 +1,224 @@
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import { isFoldOpen } from "@/foundation/ui/hooks/foldRule";
+import type { RowBucket, RowEntry, RowTable } from "./rowTableModel";
+import { BASE_ROW_DATA, ROW_DATA_VARIANTS, inboxTableOf, pageTableOf, sidebarOrderCombos, standardSidebarView, type RowData } from "./testing";
+import type { SidebarViewState } from "./viewFields";
+
+/** 表のすべての行（子の行・アーカイブ済みの子の行も）を、描く順に、親の行と入ったまとまりと一緒に */
+function allRows(table: RowTable): { row: RowEntry; parent: RowEntry | null; bucket: RowBucket }[] {
+  const out: { row: RowEntry; parent: RowEntry | null; bucket: RowBucket }[] = [];
+  const walkRow = (row: RowEntry, parent: RowEntry | null, bucket: RowBucket) => {
+    out.push({ row, parent, bucket });
+    for (const child of [...(row.children?.rows ?? []), ...(row.children?.archived.rows ?? [])]) walkRow(child, row, bucket);
+  };
+  const walkBucket = (b: RowBucket) => {
+    if (b.pinned) walkBucket(b.pinned);
+    for (const row of b.rows) walkRow(row, null, b);
+    for (const s of b.sections ?? []) walkBucket(s);
+    if (b.archived) walkBucket(b.archived);
+  };
+  table.buckets.forEach(walkBucket);
+  return out;
+}
+
+/** 表のすべてのまとまり（中の階層・固定の小見出し・アーカイブ済みも） */
+function allBuckets(table: RowTable): RowBucket[] {
+  const out: RowBucket[] = [];
+  const walk = (b: RowBucket) => {
+    out.push(b);
+    if (b.pinned) walk(b.pinned);
+    (b.sections ?? []).forEach(walk);
+    if (b.archived) walk(b.archived);
+  };
+  table.buckets.forEach(walk);
+  return out;
+}
+
+const keys = (table: RowTable) => allRows(table).map((r) => r.row.key);
+const view = (patch: Partial<SidebarViewState> = {}): SidebarViewState => ({ ...standardSidebarView(), ...patch });
+const page = (patch: Partial<SidebarViewState> = {}, data: Partial<RowData> = {}) => pageTableOf(view(patch), { ...BASE_ROW_DATA, ...data });
+const bucketOf = (table: RowTable, key: string) => {
+  const found = allBuckets(table).find((b) => b.key === key);
+  assert.ok(found, `まとまり ${key} がない`);
+  return found;
+};
+const rowOf = (table: RowTable, key: string) => {
+  const found = allRows(table).find((r) => r.row.key === key);
+  assert.ok(found, `行 ${key} がない`);
+  return found.row;
+};
+
+test("状態で絞ると親 → 子 → 孫が親の外にも並び、同じチャットの行もキーは 1 つずつ違う", () => {
+  const { table } = page({ grouping: "none" }, { filter: "state" });
+  const all: readonly string[] = keys(table);
+  for (const key of ["list/6", "list/6/7", "list/6/7/8", "list/7", "list/7/8"]) assert.ok(all.includes(key), key);
+  assert.equal(new Set(all).size, all.length);
+  // 親の外に 1 行で並ぶ子には子のバッジ、親のない行には付けない
+  assert.equal(rowOf(table, "list/7").childMark, true);
+  assert.equal(rowOf(table, "list/6").childMark, false);
+});
+
+test("要対応「プロジェクト内」で親と子が要対応なら、孫は要対応の置き場に 3 か所・一覧に 1 か所出て、キーは 1 つずつ違う", () => {
+  const { table } = page({ waitingOn: true, waitingScope: "project" });
+  const eights = keys(table).filter((k) => k.endsWith("/8"));
+  assert.deepEqual(eights.sort(), ["list/6/7/8", "waiting/6/7/8", "waiting/7/8", "waiting/8"]);
+  assert.equal(new Set(keys(table)).size, keys(table).length);
+  // 要対応の行（下の子も）は落とし先にならず、後ろに下書きを置かない
+  for (const { row } of allRows(table).filter((r) => r.row.key.startsWith("waiting/"))) {
+    assert.equal(row.drop, null, row.key);
+    assert.equal(row.draftsAfter.length, 0, row.key);
+    assert.equal(row.hide, null, row.key);
+  }
+});
+
+test("行の落とし先: 一覧の行は並べ替えと子の行、子の行と範囲の外の行は子の行だけ", () => {
+  const { table } = page();
+  assert.equal(rowOf(table, "list/6").drop, "reorder");
+  assert.equal(rowOf(table, "list/6/7").drop, "child");
+  assert.equal(rowOf(table, "list/6/7/8").drop, "child");
+});
+
+test("子の行のアーカイブ済みは 3 つの形で分かれ方が違う（アーカイブ済みを出すとき）", () => {
+  const { table } = page({ showArchivedChats: true, grouping: "none" });
+  // ① 親ごとアーカイブ: 分けずにそのまま並べ、子孫の数にアーカイブ済みも数える
+  const whole = rowOf(table, "list/10").children;
+  assert.deepEqual([whole?.rows.map((r) => r.key), whole?.archived.rows.length, whole?.onlyArchived, whole?.countArchived], [["list/10/11"], 0, false, true]);
+  // ② 子がすべてアーカイブ済み: 開閉の行を薄くして分けない
+  const only = rowOf(table, "list/12").children;
+  assert.deepEqual([only?.rows.map((r) => r.key), only?.archived.rows.length, only?.onlyArchived, only?.countArchived], [["list/12/13"], 0, true, true]);
+  // ③ 一部だけ: アーカイブ済みの子だけを children:<ID>/archived（初めは閉じる）に分ける
+  const part = rowOf(table, "list/14").children;
+  assert.deepEqual([part?.rows.map((r) => r.key), part?.archived.rows.map((r) => r.key), part?.archived.open, part?.countArchived], [["list/14/15"], ["list/14/16"], { kind: "fold", key: "children:14/archived", defaultOpen: false }, false]);
+  assert.deepEqual(part?.open, { kind: "fold", key: "children:14", defaultOpen: false });
+});
+
+test("アーカイブ済みを出さないときは、アーカイブした子を描かず、子がアーカイブ済みだけの親は子の行を持たない", () => {
+  const { table } = page({ showArchivedChats: false, grouping: "none" });
+  assert.equal(rowOf(table, "list/12").children, null);
+  assert.deepEqual(rowOf(table, "list/14").children?.rows.map((r) => r.key), ["list/14/15"]);
+  assert.equal(keys(table).some((k) => k === "list/10"), false);
+});
+
+test("グループ別: 固定 → グループ 1 → No Group → グループ 2 の順（No Group はグループの並びの中の位置）で、どれも固定を分けて開閉を覚える", () => {
+  const { table } = page({ grouping: "group", showArchivedChats: true });
+  assert.deepEqual(table.buckets.map((b) => b.key), ["p1/g1", "p1/ungrouped", "p1/g2"]);
+  const g1 = bucketOf(table, "p1/g1");
+  assert.deepEqual([g1.view.head, g1.view.splitPinned, g1.view.open], ["fold", true, { kind: "fold", key: "p1/g1", defaultOpen: true }]);
+  // 固定したチャットは小見出しへ、まとまりのアーカイブ済みは初めは閉じる
+  assert.deepEqual(g1.pinned?.rows.map((r) => r.key), ["list/1"]);
+  assert.equal(g1.archived?.view.open.kind === "fold" && g1.archived.view.open.defaultOpen, false);
+  // グループの中の行はグループのチップを隠す
+  assert.equal(rowOf(table, "list/2").hide, "group");
+  const ungrouped = bucketOf(table, "p1/ungrouped");
+  assert.deepEqual([ungrouped.view.head, ungrouped.view.main, ungrouped.view.empty], ["fold", false, { open: null, closed: null }]);
+});
+
+test("まとめないとき: いちばん外の「固定」は開閉を覚え、見出しの下の一覧はいつも開く。固定の行と要対応の行は項目を隠さない", () => {
+  const { table } = page({ grouping: "none", waitingOn: true, waitingScope: "project" });
+  assert.deepEqual(table.buckets.map((b) => b.bucket.kind), ["waiting", "all", "pinned", "all", "archived"]);
+  const [waiting, drafts, pinned, main] = table.buckets;
+  assert.deepEqual([waiting.view.head, waiting.view.open], ["fold", { kind: "fold", key: "waiting:in:1", defaultOpen: true }]);
+  // いちばん上の下書き（作成先なし。手動の並びでないので行の後ろに置かない）と、固定の下書き
+  assert.deepEqual([drafts.view.head, drafts.drafts.map((d) => d.key)], ["bare", ["d1", "d3"]]);
+  assert.deepEqual(pinned.drafts.map((d) => d.key), ["d2"]);
+  assert.equal(pinned.view.head, "fold");
+  assert.deepEqual([main.view.head, main.view.main, main.view.open], ["none", true, { kind: "always" }]);
+  assert.equal(rowOf(table, "list/5").hide, null);
+});
+
+test("手動の並びでは、作成先なしの下書きをチャットの行の後ろに置き、まとまりのいちばん上からは除く", () => {
+  const { table } = page({ grouping: "group", chatOrder: "manual" });
+  assert.deepEqual(rowOf(table, "list/5").draftsAfter.map((d) => d.key), ["d3"]);
+  assert.deepEqual(bucketOf(table, "p1/ungrouped").drafts.map((d) => d.key), []);
+});
+
+test("タスク別: 完了のタスクは初めは閉じ、空の「タスクなし」はドラッグの間だけ。子の行は親の見出しのタスクと同じならタスクを隠す", () => {
+  const { table } = page({ grouping: "task" });
+  // タスクのまとまりは、見出しの下の一覧（all）の中の階層
+  assert.deepEqual(table.buckets.map((b) => [b.bucket.kind, b.view.head]), [["all", "none"]]);
+  const task1 = allBuckets(table).find((b) => b.bucket.task?.number === 1);
+  const task2 = allBuckets(table).find((b) => b.bucket.task?.number === 2);
+  assert.deepEqual(task1?.view.open, { kind: "fold", key: "p1/t:1", defaultOpen: true });
+  assert.deepEqual(task2?.view.open, { kind: "fold", key: "p1/t:2", defaultOpen: false });
+  assert.equal(rowOf(table, "list/6").hide, "task");
+  assert.equal(rowOf(table, "list/6/7").hide, "task");
+  // 作成先なしの下書きがあれば「タスクなし」は空でないのでいつも出し、チャットも下書きもなければドラッグの間だけ
+  const untasked = (data: Partial<RowData>) => allBuckets(page({ grouping: "task" }, data).table).find((b) => b.bucket.kind === "untasked")?.view.whileDragging;
+  assert.equal(untasked({}), false);
+  assert.equal(untasked({ archived: false, drafts: false, filter: "state" }), undefined);
+});
+
+test("見出しの下の一覧の案内: チャットのないプロジェクトは「最初のチャットを始める」、共通の枠で 0 件・絞り込みで 0 件なら何も出さない", () => {
+  const guides = (patch: Partial<SidebarViewState>, data: Partial<RowData>) => page(patch, data).table.buckets.find((b) => b.view.main)?.view.empty;
+  // 開いているとき（まとめないときの一覧はいつも開く）は案内、閉じた「No Group」の中には出さない
+  assert.deepEqual(guides({ grouping: "none" }, { empty: "user" }), { open: "start", closed: "nothing" });
+  assert.deepEqual(guides({ grouping: "none" }, { empty: "common" }), { open: "nothing", closed: "nothing" });
+  assert.deepEqual(guides({ grouping: "none" }, {}), { open: null, closed: null });
+  assert.deepEqual(guides({ grouping: "none" }, { filter: "state", drafts: false, archived: false, pinned: false })?.open, null);
+});
+
+test("絞り込みの間は覚えた開閉によらず開いて見せる", () => {
+  assert.equal(page({}, { filter: "search" }).table.forceOpen, true);
+  assert.equal(page().table.forceOpen, false);
+  assert.equal(isFoldOpen({ kind: "fold", key: "p1/g1", defaultOpen: true }, false, true), true);
+});
+
+test("一覧の上の要対応: 一覧の上にまとめると waiting:top で開閉し、「要対応だけ」で一覧の代わりに出すときは開閉を当てない", () => {
+  const top = inboxTableOf("status", "top", BASE_ROW_DATA);
+  assert.deepEqual(top.fold, { kind: "fold", key: "waiting:top", defaultOpen: true });
+  assert.deepEqual(inboxTableOf("status", "list", BASE_ROW_DATA).fold, { kind: "always" });
+  // 状態順は回答待ち → 未読 → 失敗の見出しで、行にプロジェクトの印と子のバッジ（子のときだけ）を付け、子の行は描かない
+  assert.deepEqual(top.buckets.map((b) => b.key), ["waiting:needs_input", "waiting:unread", "waiting:failed"]);
+  const seven = allRows(top).find((r) => r.row.key === "inbox/7")?.row;
+  assert.deepEqual([seven?.project?.id, seven?.childMark, seven?.children, seven?.drop], [1, true, null, null]);
+  assert.equal(allRows(inboxTableOf("project", "top", BASE_ROW_DATA)).every((r) => r.row.project === null), true);
+});
+
+// ── 不変条件: 並びに効く見え方のすべての組 × データの軸を 1 つずつ変えたもの ──
+
+test("不変条件 I1・I2・I7・I8・I9 がプロジェクトのページの行の表のどの組でも成り立つ", () => {
+  const combos = sidebarOrderCombos();
+  assert.ok(combos.length > 1000, `組が少ない: ${combos.length}`);
+  for (const combo of combos) {
+    for (const data of ROW_DATA_VARIANTS) {
+      const name = `${combo.name} / ${JSON.stringify(data)}`;
+      const { table, chats } = pageTableOf(combo.state, data);
+      const rows = allRows(table);
+      const all = rows.map((r) => r.row.key);
+      // I1 行のキーは表の中で 1 つずつ違う
+      assert.equal(new Set(all).size, all.length, `I1 ${name}`);
+      const input = new Set(chats);
+      for (const { row, parent, bucket } of rows) {
+        // I2 子の行のキーは親の行のキーで始まり、いちばん外の行のキーは置き場（要対応のまとまりなら waiting、ほかは list）で始まる
+        const place = bucket.bucket.kind === "waiting" ? "waiting" : "list";
+        assert.ok(parent ? row.key === `${parent.key}/${row.chat.id}` : row.key === `${place}/${row.chat.id}`, `I2 ${row.key} ${name}`);
+        // I7 要対応の置き場の行は落とし先にならず、子チャットの行は子の行の落とし先だけ
+        if (row.key.startsWith("waiting/")) assert.equal(row.drop, null, `I7 ${row.key} ${name}`);
+        else if (row.chat.parent_chat_id !== null) assert.equal(row.drop, "child", `I7 ${row.key} ${name}`);
+        // I8 表のチャットは入力のチャット
+        assert.ok(input.has(row.chat), `I8 ${row.key} ${name}`);
+      }
+      // I9 同じ入力なら同じ表
+      assert.deepEqual(keys(pageTableOf(combo.state, data).table), all, `I9 ${name}`);
+    }
+  }
+});
+
+test("不変条件 I1・I2・I7・I8 が一覧の上の要対応の行の表のどの組でも成り立つ", () => {
+  for (const order of ["status", "project"] as const) {
+    for (const variant of ["top", "list"] as const) {
+      for (const data of ROW_DATA_VARIANTS) {
+        const table = inboxTableOf(order, variant, data);
+        const rows = allRows(table);
+        assert.equal(new Set(rows.map((r) => r.row.key)).size, rows.length);
+        for (const { row, parent } of rows) {
+          assert.equal(parent, null);
+          assert.equal(row.key, `inbox/${row.chat.id}`);
+          assert.equal(row.drop, null);
+        }
+        assert.equal(table.total, rows.length);
+      }
+    }
+  }
+});

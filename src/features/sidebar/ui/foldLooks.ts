@@ -7,5 +7,5 @@ export const FOLD_GROUP: FoldLook = { wrap: "custom-group", head: "custom-group-
 /** 並べ方のまとまり（状態・作業場所・タスク。件数は名前のボタンの中） */
 export const FOLD_SECTION: FoldLook = { wrap: "status-group", head: "status-group-head", name: "status-group-name", count: "status-group-count", countInName: true };
 
-/** まとまりの中で「固定」の小見出しの後ろに並ぶ残りを包むクラス（HeadSpec の pinnedApart） */
+/** まとまりの中で「固定」の小見出しの後ろに並ぶ残りを包むクラス（行の表の view が固定を分けるとき。BucketTree） */
 export const AFTER_PINNED = "sidebar-after-pinned";

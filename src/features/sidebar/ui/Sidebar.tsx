@@ -12,7 +12,7 @@ import { ProjectNav } from "./ProjectNav";
 import { chatListSettings } from "@/features/chatList/ui";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import type { SidebarController } from "./useSidebar";
-import { ChatSelectionContext, keepRowFocus, rowChatOrder, useChatSelectionState, visibleRows, withChildChats } from "@/features/chatList/ui";
+import { keepRowFocus, rowChatOrder, useChatSelectionState, visibleRows, withChildChats } from "@/features/chatList/ui";
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
 import { PaneButton } from "@/features/panel/ui";
 import { storage } from "./storage";
@@ -24,6 +24,7 @@ import { chatKeys, knownChat, toggleChatsRead, useChatsByProject, useChatsLoaded
 import { useGroupsOf } from "@/features/groups/ui";
 import { sidebarKeys } from "./keys";
 import { chatSteps } from "./commands";
+import { SidebarSelectionContext } from "./sidebarSelection";
 
 /** チャットの行を移るキーと、移って選ぶものに足すキー（sidebarKeys） */
 const MOVE_KEYS = { next: sidebarKeys.nextChat, previous: sidebarKeys.previousChat };
@@ -125,9 +126,9 @@ export function Sidebar({ sidebar, onNewChat, newChatProject, onSearch, onNewPro
       <div className="sidebar-body">
       <NavRows newChatProject={newChatProject} onNewChat={onNewChat} onSearch={onSearch} />
       <nav className="sidebar-section" aria-label="プロジェクトとチャット">
-        <ChatSelectionContext.Provider value={selection}>
+        <SidebarSelectionContext.Provider value={selection}>
           <ProjectNav chats={chats} selectable={selectable} groups={groups} onNewProject={onNewProject} />
-        </ChatSelectionContext.Provider>
+        </SidebarSelectionContext.Provider>
       </nav>
       </div>
     </aside>

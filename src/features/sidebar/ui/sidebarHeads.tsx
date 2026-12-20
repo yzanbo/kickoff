@@ -14,13 +14,14 @@ import { InlineName } from "@/foundation/ui/kit/InlineName";
 import { WORKPLACE_KIND_LABELS } from "@/foundation/ui/workplace/workplace";
 import { BulkSeenItem, NewChatItem } from "@/features/chat/ui";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
-import { bucketMembers, newChatPlaceOf, type ChatBucket, type ChatGrouping, type HeadSpec, type HeadTable } from "@/features/chatList/ui";
-import { AFTER_PINNED, FOLD_GROUP, FOLD_SECTION } from "./foldLooks";
+import { bucketMembers, newChatPlaceOf, type ChatBucket } from "@/features/chatList/ui";
+import { FOLD_GROUP, FOLD_SECTION } from "./foldLooks";
 import { huedHeadProps } from "./bucketColor";
 import { HeadCounts } from "./HeadCounts";
 import type { useGroupSections } from "./useGroupSections";
 import { useBucketArchiveDrop, type useWorkspaceDrops } from "./useWorkspaceDrops";
 import { taskHeads } from "./sidebarTaskHeads";
+import type { HeadContext, HeadLook, HeadTable } from "./BucketTree";
 
 type Bucket = ChatBucket<PlacedDraft>;
 type Drop = ReturnType<typeof useWorkspaceDrops>["archiveDrop"];
@@ -45,11 +46,9 @@ function ArchiveDropFrame({ projectId, groupId, children }: { projectId: number;
   );
 }
 
-/** 固定したチャットと下書きの小見出し（グループ・作業場所の中） */
-const PINNED_LIST: HeadSpec = {
-  head: null,
+/** 固定したチャットと下書きの小見出し（グループ・作業場所の中。行の表で固定を分けたまとまり） */
+const PINNED_LIST: HeadLook = {
   wrap: null,
-  bare: true,
   frame: (section) => (
     <section className="sidebar-pinned-list" aria-label="固定したチャット">
       <div className="sidebar-pinned-head">
@@ -63,30 +62,29 @@ const PINNED_LIST: HeadSpec = {
 
 export interface WorkspaceHeadsInput {
   projectId: number;
-  /** 見出しの下の一覧（グループの見出しを出していないときの一覧・まとめないときの all） */
-  mainKey: string;
-  showGroups: boolean;
-  grouping: ChatGrouping;
   /** まとまりのキー → 下書きの数（見出しの数に足す） */
   draftCounts: ReadonlyMap<string, number>;
-  /** 「No Group」の見出しを出すか */
-  ungroupedHead: boolean;
-  /** 見出しの下の一覧の中身の代わり（hidden = 「No Group」を閉じているか。undefined = いつもどおり / null = 何も描かない / start = 最初のチャットを始める） */
-  mainEmpty: (hidden: boolean) => "start" | null | undefined;
   colors: { hueOf: (bucket: Pick<Bucket, "key" | "kind" | "group" | "hue">) => number | null; onContextMenu: (e: MouseEvent, items: readonly ReactNode[]) => void };
   sections: ReturnType<typeof useGroupSections>;
   drops: ReturnType<typeof useWorkspaceDrops>;
   /** まとまりのチャットと、その子チャット（孫も）の状態ごとの数（閉じた見出しに出す。familyCounts） */
   familyCountsOf: (chats: readonly Chat[]) => StateCounts;
-  /** チャットをドラッグしているか（ドラッグの間だけ出す落とし先） */
-  chatDragging: boolean;
 }
 
 /** 見出しの開閉（BucketTree が渡す HeadContext の一部） */
-type Fold = { open: boolean; toggle: () => void };
+type Fold = Pick<HeadContext, "open" | "toggle">;
 
-/** サイドバーの 1 つのプロジェクトのまとまりの見出しの表（BucketTree に渡す） */
-export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable<PlacedDraft> {
+/** 見出しの下の一覧が空のときの案内「最初のチャットを始める」（BucketTree の startGuide） */
+export function StartChatGuide({ projectId }: { projectId: number }) {
+  return (
+    <button className="chat-row ghost" onClick={() => openTarget({ kind: "newChat", projectId })}>
+      <SquarePen size={13} /> 最初のチャットを始める
+    </button>
+  );
+}
+
+/** サイドバーの 1 つのプロジェクトのまとまりの見出しの見た目の表（BucketTree に渡す。出すか・開閉・固定を分けるか・案内は行の表の view） */
+export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable {
   const { projectId, colors, sections, drops, draftCounts } = o;
   const count = (bucket: Bucket) => bucket.chats.length + (draftCounts.get(bucket.key) ?? 0);
   // 閉じた見出しだけに、中（子チャットも）の状態ごとの数を出す（開いていれば行の印で分かるので重ねない）。押すとそのまとまりを開く
@@ -95,28 +93,10 @@ export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable<PlacedDraft> {
   const seen = (bucket: Bucket) => <BulkSeenItem key="seen" chats={bucketMembers(bucket)} />;
   // 見出しの右クリック: 上から「新しいチャット」（渡したときだけ）・「◯ 件を既読にする」・（まとめているとき）「まとまりを色付きで表示」
   const headMenu = (bucket: Bucket, lead?: ReactNode) => (e: MouseEvent) => colors.onContextMenu(e, [lead, seen(bucket)]);
-  const content = (hidden: boolean) => {
-    const empty = o.mainEmpty(hidden);
-    return empty === "start" ? (
-      <button className="chat-row ghost" onClick={() => openTarget({ kind: "newChat", projectId })}>
-        <SquarePen size={13} /> 最初のチャットを始める
-      </button>
-    ) : (
-      empty
-    );
-  };
-  // グループの見出しを出していないときの一覧（グループ別ならグループなしのまとまり。アーカイブ済みを落とすと戻す）
-  const main = (bucket: Bucket): HeadSpec => ({
-    head: null,
-    wrap: cx("restore-drop", dropClass(drops.restoreDrop)),
-    wrapProps: drops.restoreDrop.props,
-    open: true,
-    indent: false,
-    content: content(false),
-    pinnedApart: bucket.kind === "ungrouped" ? AFTER_PINNED : undefined,
-  });
+  // 見出しの下の一覧（グループの見出しを出していないときの一覧・まとめないときの all。アーカイブ済みを落とすと戻す）
+  const main: HeadLook = { wrap: cx("restore-drop", dropClass(drops.restoreDrop)), wrapProps: drops.restoreDrop.props, indent: false };
   // 作業場所・状態のまとまり（いちばん外の階層だけ色。作業場所のいちばん外の見出しの右クリックは、いちばん上にその作業場所で始める「新しいチャット」）
-  const section = (bucket: Bucket, fold: Fold, parent?: Bucket): HeadSpec => {
+  const section = (bucket: Bucket, fold: Fold, parent?: Bucket): HeadLook => {
     const outer = !parent || parent.kind === "all";
     const place = outer ? newChatPlaceOf(bucket) : null;
     return {
@@ -138,14 +118,13 @@ export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable<PlacedDraft> {
           place && <NewChatItem key="new" place={place} branch={bucket.place?.name ?? null} sameAs="" onSelect={() => openTarget({ kind: "newChat", projectId: place.projectId, groupId: place.group, worktree: place.worktree })} />,
         ),
       },
-      pinnedApart: AFTER_PINNED,
       childrenClass: "custom-group-grouped",
     };
   };
   return {
     waiting: (bucket) => ({ head: { look: FOLD_ROW, icon: Inbox, label: "要対応", count: bucket.chats.length, onContextMenu: headMenu(bucket) } }),
     // まとめないときの一覧と、いちばん上の下書き
-    all: (bucket) => (bucket.key === o.mainKey ? main(bucket) : { head: null, wrap: null, bare: true }),
+    all: (_bucket, { view }) => (view.main ? main : { wrap: null }),
     pinned: (bucket, ctx) =>
       ctx.parent
         ? PINNED_LIST
@@ -224,44 +203,39 @@ export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable<PlacedDraft> {
         },
         wrap: cx("custom-group", s.dropClass),
         wrapProps: s.dropProps as HTMLAttributes<HTMLDivElement>,
-        pinnedApart: AFTER_PINNED,
         childrenClass: "custom-group-grouped",
       };
     },
     ungrouped: (bucket, fold) => {
-      if (!o.showGroups) return main(bucket);
+      if (fold.view.main) return main;
       const hued = huedHeadProps(colors.hueOf(bucket));
       return {
-        // グループと同じく、見出しのドラッグでグループの間へ並べ替える（チャットを落とすとグループから外す落とし先は、包む要素）
-        head: o.ungroupedHead
-          ? {
-              look: FOLD_ROW,
-              className: hued.className,
-              style: hued.style,
-              draggable: true,
-              title: "ドラッグでグループの間へ並べ替える",
-              onContextMenu: headMenu(bucket, <NewChatItem key="new" place={{ projectId }} sameAs="" onSelect={() => openTarget({ kind: "newChat", projectId })} />),
-              ...sections.ungrouped.dragProps,
-              label: NO_GROUP_LABEL,
-              count: count(bucket),
-              actions: (
-                <>
-                  {closedCounts(bucket, fold)}
-                  <IconButton icon={SquarePen} label={`${NO_GROUP_LABEL} で新しいチャット`} iconSize={13} className="custom-group-add" onClick={() => openTarget({ kind: "newChat", projectId })} />
-                  {/* グループの見出しと＋の位置をそろえるため、右端の「…」の分を空けておく */}
-                  <span className="group-menu-spacer" aria-hidden />
-                </>
-              ),
-            }
-          : null,
+        // グループと同じく、見出しのドラッグでグループの間へ並べ替える（チャットを落とすとグループから外す落とし先は、包む要素。見出しを出すかは行の表の view）
+        head: {
+          look: FOLD_ROW,
+          className: hued.className,
+          style: hued.style,
+          draggable: true,
+          title: "ドラッグでグループの間へ並べ替える",
+          onContextMenu: headMenu(bucket, <NewChatItem key="new" place={{ projectId }} sameAs="" onSelect={() => openTarget({ kind: "newChat", projectId })} />),
+          ...sections.ungrouped.dragProps,
+          label: NO_GROUP_LABEL,
+          count: count(bucket),
+          actions: (
+            <>
+              {closedCounts(bucket, fold)}
+              <IconButton icon={SquarePen} label={`${NO_GROUP_LABEL} で新しいチャット`} iconSize={13} className="custom-group-add" onClick={() => openTarget({ kind: "newChat", projectId })} />
+              {/* グループの見出しと＋の位置をそろえるため、右端の「…」の分を空けておく */}
+              <span className="group-menu-spacer" aria-hidden />
+            </>
+          ),
+        },
         wrap: sections.ungrouped.className,
         wrapProps: sections.ungrouped.dropProps as HTMLAttributes<HTMLDivElement>,
-        content: content(!fold.open),
-        pinnedApart: AFTER_PINNED,
       };
     },
     worktree: (bucket, ctx) => section(bucket, ctx, ctx.parent),
-    ...taskHeads({ projectId, count, closedCounts, headMenu, dragging: o.chatDragging }),
+    ...taskHeads({ projectId, count, closedCounts, headMenu }),
     status: (bucket, ctx) => section(bucket, ctx, ctx.parent),
     archived: (bucket, { parent }) =>
       parent

@@ -1,20 +1,9 @@
-// まとまりの木（BucketTree.tsx）の決め方のうち、部品・店を読まない純粋なもの（開いているか・固定したものを小見出しへ分ける）
-import { isClosedState } from "@shared/chat/chatTask";
+// まとまりの固定したものを「固定」の小見出しへ分ける（純粋。行の表 rowTableModel が使う）
 import type { Chat } from "@shared/chat/types";
-import type { BucketHead, ChatBucket, DraftTarget } from "./buckets";
+import type { ChatBucket, DraftTarget } from "@/features/chatList/ui";
 
 /** 下書き（固定したものは「固定」の小見出しへ分ける） */
 export type TreeDraft = DraftTarget & { pinned?: boolean };
-
-/**
- * 覚えた開閉がないときに開いておくか（アーカイブ済みと、完了・取消のタスクは閉じる。タスクの一覧で完了・取消を畳むのと同じ）。
- * サイドバーのまとまり・ボードのレーン・タブのまとまりで同じ決まり
- */
-export const opensByDefault = (bucket: Pick<BucketHead, "kind" | "task">): boolean => bucket.kind !== "archived" && !(bucket.task && isClosedState(bucket.task.state));
-
-/** まとまりが開いているか（まとめない all・絞り込み中はいつも開く。覚えた値がなければ opensByDefault） */
-export const bucketOpen = (bucket: Pick<ChatBucket, "key" | "kind" | "task">, forceOpen: boolean, isOpen: (key: string, defaultOpen: boolean) => boolean): boolean =>
-  bucket.kind === "all" || forceOpen || isOpen(bucket.key, opensByDefault(bucket));
 
 /** 固定の小見出しに入るか（アーカイブ済みは固定に数えない） */
 const pinnedChat = (c: Chat) => c.pinned && !c.archived_at;
