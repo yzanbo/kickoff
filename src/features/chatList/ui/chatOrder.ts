@@ -1,60 +1,50 @@
 import { useCallback, useMemo } from "react";
 import type { Chat } from "@shared/chat/types";
 import { chatsApi, addChats } from "@/features/chat/ui";
-import { flattenBucketChats, type BucketBy, type BucketOptions } from "./buckets";
-import type { ChatGrouping } from "./chatGrouping";
-import { bucketScopes, byManual, canMoveTogether, insertNear } from "./manualOrder";
-import { moveInList } from "@/foundation/ui/lib/moveInList";
-import { useChatBuckets } from "./useChatBuckets";
-import { useChatLayout, type ChatOrder } from "./chatLayout";
 import { useVisibleProjects } from "@/features/projects/ui";
+import { moveInList } from "@/foundation/ui/lib/moveInList";
+import type { BucketOptions, ChatBucket, DraftTarget } from "./buckets";
+import { arrangeBuckets, chatListOptions, chatListOrder, type ChatListOrder, type UngroupedPlace } from "./bucketOrderModel";
+import { canMoveTogether, insertNear } from "./manualOrder";
+import { useChatBuckets } from "./useChatBuckets";
+import { useChatLayout } from "./chatLayout";
 
 /**
- * サイドバー・パネルのタブ（一覧のペイン）で同じ分け方: 中の階層はまとめ方（グループ・作業場所）の中を、状態順なら状態ごとに分ける
- * （まとめない × 最近動いた順・手動は分けない）。まとまりの中は手動ならドラッグで並べた順（byManual。ほかは最後に動いた順 = bucketChats の既定）。
- * まとめないときは固定・アーカイブ済みを 1 つのまとまりに、まとめるときはまとまりごとの先頭・いちばん下に入れる
+ * サイドバーと同じまとまりの並び: まとめ方・並び順（useChatLayout）から chatListOptions で分け、arrangeBuckets で並べ直す。
+ * サイドバーの描く行（絞り込んだチャットと No Group の置き場所 place）と、写す所（useChatOrder。絞り込まないチャットで place なし）が、同じ決まりを
+ * 入力だけ替えて呼ぶ。project がなければ全プロジェクトで、サイドバーのプロジェクトの並びで分ける。下書きの型（D）は呼び手が決める。
+ * idle の間は一覧（グループ・作業場所・タスク）を読みに行かず、読んである一覧で分ける（useChatBuckets）
  */
-export function chatListOptions(grouping: ChatGrouping, order: ChatOrder): { by: BucketBy[] } & Pick<BucketOptions, "pinned" | "archived" | "sort"> {
-  return {
-    by: [...(grouping === "none" ? [] : [grouping]), ...(order === "status" ? (["status"] as const) : [])],
-    pinned: grouping === "none" ? true : "nested",
-    archived: grouping === "none" ? "tail" : "perBucket",
-    sort: order === "manual" ? byManual : undefined,
-  };
-}
-
-/** サイドバーのチャットの並び（useChatOrder） */
-export interface ChatListOrder {
-  /** 画面に並ぶ順のチャットの ID */
-  ids: readonly number[];
-  /** チャットの ID → 何番目か */
-  index: ReadonlyMap<number, number>;
-  /** チャットの ID → 並べ替えられる範囲（いちばん外のまとまり。bucketScopes） */
-  scope: ReadonlyMap<number, string>;
-}
-
-/**
- * サイドバーのチャットの並び。サイドバーと同じまとめ方・並び順・固定・アーカイブ済みで分けて 1 列にする
- * （useWorkspaceRows と同じ分け方。絞り込みは入れない）。project がなければ全プロジェクトで、サイドバーのプロジェクトの並びで分ける。
- * パネルのチャットのタブをサイドバーと同じ順に並べ、ドラッグで並べ替えた順を保存するのに使う
- */
-export function useChatOrder(chats: readonly Chat[], project: number | undefined, enabled: boolean): ChatListOrder {
+export function useChatListBuckets<D extends DraftTarget = DraftTarget>(
+  chats: readonly Chat[],
+  o: { project: number | undefined; drafts?: readonly D[]; keepEmpty?: BucketOptions<D>["keepEmpty"]; place?: UngroupedPlace; idle: boolean },
+): readonly ChatBucket<D>[] {
   const { grouping, order } = useChatLayout();
   const { visible } = useVisibleProjects();
   const options = chatListOptions(grouping, order);
-  const buckets = useChatBuckets(chats, {
+  const buckets = useChatBuckets<D>(chats, {
     ...options,
-    by: project === undefined ? ["project", ...options.by] : options.by,
-    project,
-    projects: project === undefined ? visible : undefined,
-    idle: !enabled,
+    by: o.project === undefined ? ["project", ...options.by] : options.by,
+    project: o.project,
+    projects: o.project === undefined ? visible : undefined,
+    drafts: o.drafts,
+    keepEmpty: o.keepEmpty,
+    idle: o.idle,
   });
-  return useMemo(() => {
-    const ids = flattenBucketChats(buckets).map((c) => c.id);
-    // 全プロジェクトで分けたときは、プロジェクトの中のまとまりを範囲にする（中の階層がなければプロジェクト）
-    const scope = bucketScopes(project === undefined ? buckets.flatMap((b) => b.children ?? [b]) : buckets);
-    return { ids, index: new Map(ids.map((id, i) => [id, i])), scope };
-  }, [buckets, project]);
+  // No Group の置き場所は、値が変わったときだけ並べ直す（グループの ID の並びを描くたびに作って渡されても、同じなら前の並びを使う）
+  const placeKey = o.place ? JSON.stringify(o.place) : null;
+  const place = useMemo(() => (placeKey === null ? undefined : (JSON.parse(placeKey) as UngroupedPlace)), [placeKey]);
+  return useMemo(() => arrangeBuckets(buckets, place), [buckets, place]);
+}
+
+/**
+ * サイドバーの並びを写す所（パネルの一覧のペインのチャットのタブ・サイドバーの行の並べ替えで保存する並び・下書きの置き場）の並び。
+ * サイドバーと同じまとまりの並び（useChatListBuckets）を、絞り込まないチャットで作り、No Group の置き場所は渡さない（No Group はいつもグループの
+ * いちばん下。手動の並べ替えはプロジェクトのすべてのチャットの並びを保存するので、絞り込みにも No Group の位置にも左右されない並びにする）
+ */
+export function useChatOrder(chats: readonly Chat[], project: number | undefined, enabled: boolean): ChatListOrder {
+  const buckets = useChatListBuckets(chats, { project, idle: !enabled });
+  return useMemo(() => chatListOrder(buckets, project === undefined), [buckets, project]);
 }
 
 /**

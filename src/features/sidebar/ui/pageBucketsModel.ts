@@ -1,10 +1,10 @@
 // サイドバーの 1 プロジェクトのページのまとまり（純粋）: 出すチャットの絞り込みと、上から並ぶまとまりの組み立て・「No Group」の見出し・
-// 見出しの下の一覧の空のときの案内。分けるのは chatList の bucketChats（useWorkspaceRows が useChatBuckets で呼ぶ）
+// 見出しの下の一覧の空のときの案内。分けて並べ直す（No Group をグループの並びの中の位置に置く）のは chatList（useWorkspaceRows が useChatListBuckets で呼ぶ）。
+// ここは、その並びにサイドバーだけの並べ直し（要対応・いちばん上の下書き・見出しの下の一覧）を足す
 import { boardColumnOf, needsAttention } from "@shared/chat/state";
 import { EMPTY_STATE_COUNTS, type CountedColumn } from "@shared/chat/stateCounts";
 import type { AgentState, Chat } from "@shared/chat/types";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
-import { splitAtUngrouped } from "@/features/groups/ui";
 import { pinnedKey, projectKey, type BucketHead, type ChatBucket, type ChatGrouping } from "@/features/chatList/ui";
 import { unplacedDrafts, type DraftSlot, type DraftsAfter } from "./sidebarDrafts";
 import type { EmptyGuide, EmptyGuides, PageLayout } from "./bucketViewModel";
@@ -107,14 +107,12 @@ export function draftSlots(buckets: readonly Bucket[], nested: boolean, topDraft
 
 export interface PageBucketsInput {
   projectId: number;
-  /** まとまり分けの結果（useChatBuckets） */
+  /** 並べ直したまとまりの並び（chatList の useChatListBuckets。固定 → グループと No Group（覚えた位置）→ アーカイブ済み） */
   buckets: readonly Bucket[];
   mainRows: readonly Chat[];
   grouping: ChatGrouping;
-  /** プロジェクトのグループ（並び順） */
-  groupIds: readonly number[];
-  /** グループの並びの中の「No Group」の位置 */
-  ungroupedAt: number;
+  /** プロジェクトにグループがあるか（絞り込みで出していなくても。No Group の見出しを出すかに使う） */
+  hasGroups: boolean;
   /** プロジェクト内の要対応（状態順。出さないときは空） */
   waitingTop: readonly Chat[];
   /** いちばん上に置く下書き（まとめないとき。手動の並びで行の後ろに置いたものも含む） */
@@ -136,25 +134,29 @@ export interface PageBuckets {
 }
 
 /**
- * 上から並ぶまとまり（「No Group」はグループの並びの中の ungroupedAt の位置。アーカイブ済みは、グループ別・作業場所別ならまとまりごとの archived、
+ * 上から並ぶまとまり（グループと「No Group」は並べ直した並びのまま。アーカイブ済みは、グループ別・作業場所別ならまとまりごとの archived、
  * まとめないときはいちばん下）。下書きはまとまりの drafts（手動の並びでチャットの行の後ろに置くものは draftsAfter に入れて、ここからは除く）
  */
 export function pageBuckets(o: PageBucketsInput): PageBuckets {
   const { projectId, buckets, draftsAfter } = o;
-  const showGroups = o.grouping === "group" && o.groupIds.length > 0;
+  const showGroups = o.grouping === "group" && o.hasGroups;
   const withUnplaced = (b: Bucket): Bucket => {
     const rest = unplacedDrafts(b.drafts, draftsAfter);
     return rest === b.drafts ? b : { ...b, drafts: rest };
   };
   const main = buckets.filter(isMainBucket);
   const pinned = buckets.find((b) => b.kind === "pinned");
-  const groups = buckets.filter((b) => b.kind === "group").map(withUnplaced);
   const ungroupedBucket = main.find((b) => b.kind === "ungrouped");
   const ungrouped = ungroupedBucket && withUnplaced(ungroupedBucket);
   // 見出しの下の一覧: グループ別ならグループなしのまとまり、まとめないなら all、作業場所別・状態順なら見出しのまとまりを中の階層に持つ all
   const mainBucket: Bucket =
     ungrouped ?? (main[0]?.kind === "all" ? main[0] : { key: projectKey(projectId), kind: "all", label: "", chats: [...o.mainRows], drafts: [], counts: ZERO, children: main.map(withUnplaced) });
-  const { before, after } = showGroups ? splitAtUngrouped(groups, (b) => b.group!.id, o.groupIds, o.ungroupedAt) : { before: groups, after: [] };
+  // 固定とアーカイブ済みの間: グループは並べ直した位置のまま、見出しの下の一覧に並べるまとまり（グループ別なら No Group、ほかはすべて）は
+  // mainBucket 1 つにまとめて、その最初の位置に置く（グループ別では No Group のまとまりはいつもある（keepEmptyBucket）。ないときはグループの後ろ）
+  const firstMain = main[0];
+  const middle = buckets.flatMap((b) => (b.kind === "group" ? [withUnplaced(b)] : b === firstMain ? [mainBucket] : []));
+  if (firstMain === undefined) middle.push(mainBucket);
+  const groups = middle.filter((b) => b.kind === "group");
   const topDrafts = unplacedDrafts([...o.topDrafts], draftsAfter);
   const tree: Bucket[] = [
     ...(o.waitingTop.length > 0 ? [{ key: `waiting:in:${projectId}`, kind: "waiting" as const, label: "要対応", chats: [...o.waitingTop], drafts: NO_DRAFTS, counts: ZERO }] : []),
@@ -162,9 +164,7 @@ export function pageBuckets(o: PageBucketsInput): PageBuckets {
     ...(pinned || o.pinnedDrafts.length > 0
       ? [{ ...(pinned ?? { key: pinnedKey(projectId), kind: "pinned" as const, label: "固定", chats: [], counts: ZERO }), drafts: [...o.pinnedDrafts] }]
       : []),
-    ...before,
-    mainBucket,
-    ...after,
+    ...middle,
     ...buckets.filter((b) => b.kind === "archived"),
   ];
   return {

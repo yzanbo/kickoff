@@ -12,7 +12,7 @@
 | LST-005 | プロジェクトの並び順を選びドラッグで並べ替える | sidebar | M |
 | LST-006 | プロジェクトのカードで開閉し状態で絞る（閉じたまとまりにも数） | sidebar | T:familyCounts,M |
 | LST-007 | チャットを名前と中身で探す | sidebar | M |
-| LST-008 | チャットのまとめ方と並び順を選ぶ | chatList | M |
+| LST-008 | チャットのまとめ方と並び順を選ぶ | chatList | T:bucketOrderModel,pageBucketsModel,M |
 | LST-009 | 行の 1 行 / 2 行・見出しの色を選ぶ | sidebar | M |
 | LST-010 | チャットの行で開き状態と経過時間を見る | sidebar | M |
 | LST-011 | アーカイブ済みを出す・ドラッグでアーカイブ | sidebar | M |

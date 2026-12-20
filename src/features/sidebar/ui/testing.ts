@@ -11,7 +11,8 @@ import { makeWorktree } from "@shared/foundation/testing/data";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
 import { byActive } from "@/features/chat/ui";
 import { chatListOptions } from "@/features/chatList/ui";
-import { bucketChats, type BucketContext } from "@/features/chatList/ui/testing";
+import { arrangeBuckets, bucketChats, chatListOrder, type BucketContext } from "@/features/chatList/ui/testing";
+import { ungroupedPosition } from "@/features/groups/ui";
 import { DEFAULT_SIDEBAR_VIEWS } from "./initialViews";
 import { parseSidebarViewState, sameSidebarViewState, VIEW_KEYS, VIEW_SETTINGS, type SidebarViewState, type ViewKey } from "./viewFields";
 import { draftSlots, keepEmptyBucket, mainRowChats, pageBuckets, pageChats, pageFlags, type PageBuckets } from "./pageBucketsModel";
@@ -109,9 +110,11 @@ export interface RowData {
   archived: boolean;
   /** チャットも下書きもないページ: user = 利用者のプロジェクト（案内「最初のチャットを始める」）/ common = 共通の枠（案内は CommonChatsEmpty に任せる） */
   empty: "no" | "user" | "common";
+  /** No Group の覚えた位置: between = グループ 1 のあと（1）/ unset = 覚えていない（-1。サイドバーはいちばん下） */
+  ungrouped: "between" | "unset";
 }
 
-export const BASE_ROW_DATA: RowData = { filter: "none", drafts: true, pinned: true, archived: true, empty: "no" };
+export const BASE_ROW_DATA: RowData = { filter: "none", drafts: true, pinned: true, archived: true, empty: "no", ungrouped: "between" };
 
 /** 基準のデータから 1 項目ずつ変えたもの（基準も入れる） */
 export const ROW_DATA_VARIANTS: readonly RowData[] = [
@@ -123,6 +126,7 @@ export const ROW_DATA_VARIANTS: readonly RowData[] = [
   { ...BASE_ROW_DATA, archived: false },
   { ...BASE_ROW_DATA, empty: "user" },
   { ...BASE_ROW_DATA, empty: "common" },
+  { ...BASE_ROW_DATA, ungrouped: "unset" },
 ];
 
 const PROJECT = 1;
@@ -184,23 +188,31 @@ function childrenOfChats(all: readonly Chat[], archived: boolean): Map<number, C
   return map;
 }
 
+/** ページに並べるチャット（親のないもの。アーカイブ済みは出すときだけ。WorkspacePage が useWorkspaceRows・useChatRowReorder に渡すもの） */
+const topLevelChats = (view: SidebarViewState, all: readonly Chat[]): Chat[] => all.filter((c) => c.parent_chat_id === null && (view.showArchivedChats || !c.archived_at)).sort(byActive);
+
 /** 1 ページの行の表（useWorkspaceRows と同じ順に純粋な関数を呼ぶ。下書きの置き場はタブの列の代わりに、手動の並びで作成先なしの下書きをチャット 5 の後ろに置く） */
 export function pageTableOf(view: SidebarViewState, d: RowData): { table: RowTable; page: PageBuckets; chats: readonly Chat[] } {
   const all = rowDataChats(d);
   const keyword = d.filter === "search" ? "チャット1" : "";
   const stateFilter: CountedColumn | null = d.filter === "state" ? "needs_input" : null;
   const flags = pageFlags({ ...view, keyword, stateFilter });
-  const chats = all.filter((c) => c.parent_chat_id === null && (view.showArchivedChats || !c.archived_at)).sort(byActive);
+  const chats = topLevelChats(view, all);
   const counted = all.filter((c) => !c.archived_at);
   const shown = pageChats(chats, counted, { matches: (c) => c.title.includes(keyword), stateOf: stateOfChat, waitingOnly: flags.waitingOnly, stateFilter, showArchived: view.showArchivedChats });
   const { drafts, pinnedDrafts } = splitPinnedDrafts(d.drafts && d.empty === "no" ? DRAFTS : [], view.grouping === "none");
-  const buckets = bucketChats(shown, {
-    ...CONTEXT,
-    ...chatListOptions(view.grouping, view.chatOrder),
-    project: PROJECT,
-    drafts: flags.nestedDrafts && flags.showDrafts ? drafts : [],
-    keepEmpty: keepEmptyBucket(flags.filtering),
-  });
+  // useChatListBuckets と同じく並べ直す。No Group の位置は、useGroupSections と同じく覚えた値を解いてから渡す（覚えていなければいちばん下）
+  const place = { at: ungroupedPosition(d.ungrouped === "between" ? 1 : -1, 2, true), groupIds: [1, 2] };
+  const buckets = arrangeBuckets(
+    bucketChats(shown, {
+      ...CONTEXT,
+      ...chatListOptions(view.grouping, view.chatOrder),
+      project: PROJECT,
+      drafts: flags.nestedDrafts && flags.showDrafts ? drafts : [],
+      keepEmpty: keepEmptyBucket(flags.filtering),
+    }),
+    place,
+  );
   const mainRows = mainRowChats(buckets);
   const topDrafts = flags.showDrafts && !flags.nestedDrafts ? drafts : [];
   const placed = draftSlots(buckets, flags.nestedDrafts, topDrafts, mainRows).flatMap((slot) => slot.drafts.filter((x) => x.key === "d3" && slot.chats.some((c) => c.id === 5)));
@@ -211,8 +223,7 @@ export function pageTableOf(view: SidebarViewState, d: RowData): { table: RowTab
     buckets,
     mainRows,
     grouping: view.grouping,
-    groupIds: [1, 2],
-    ungroupedAt: 1,
+    hasGroups: true,
     waitingTop,
     topDrafts,
     pinnedDrafts: flags.showDrafts ? pinnedDrafts : [],
@@ -224,6 +235,14 @@ export function pageTableOf(view: SidebarViewState, d: RowData): { table: RowTab
   const scope = new Map(chats.map((c) => [c.id, "scope"]));
   const table = pageRowTable(page.buckets, { projectId: PROJECT, layout: page.layout, forceOpen: flags.filtering, childMark: flags.childMark, draftsAfter, childrenOf: childrenOfChats(all, view.showArchivedChats), reorderScope: scope });
   return { table, page, chats: all };
+}
+
+/**
+ * サイドバーの並びを写す所（行の並べ替えで保存する並び・下書きの置き場・タブの列。useChatOrder）の並び: ページと同じチャットを、絞り込まず、
+ * No Group の位置を渡さずに分ける（No Group はグループのいちばん下）
+ */
+export function copyOrderOf(view: SidebarViewState, d: RowData): ReturnType<typeof chatListOrder> {
+  return chatListOrder(arrangeBuckets(bucketChats(topLevelChats(view, rowDataChats(d)), { ...CONTEXT, ...chatListOptions(view.grouping, view.chatOrder), project: PROJECT })), false);
 }
 
 /** 一覧の上の要対応の行の表（WaitingInbox と同じ。状態順はプロジェクトの印を添える） */
