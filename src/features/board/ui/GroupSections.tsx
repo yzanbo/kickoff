@@ -2,35 +2,32 @@ import type { ReactNode } from "react";
 import type { Chat } from "@shared/chat/types";
 import { cx } from "@/foundation/ui/lib/cx";
 import type { NewChatPlace } from "@/features/chat/ui";
-import { activeOf, ArchivableItems, bucketMembers, ColumnBody, type ChatBucket, bucketTone, BucketChip } from "@/features/chatList/ui";
-import { orderGroupBuckets, UNGROUPED_SORT_ID } from "@/features/groups/ui";
+import { ArchivableItems, bucketMembers, ColumnBody, bucketTone, BucketChip } from "@/features/chatList/ui";
+import { UNGROUPED_SORT_ID } from "@/features/groups/ui";
 import { DraftCards } from "./DraftCards";
 import { GroupColumnHead } from "./GroupColumnHead";
 import type { GroupBoardState } from "./useGroupBoard";
 import { RowBudgetScope, useRowBudgets } from "@/foundation/ui/hooks/useProgressiveRows";
 import { ProgressiveItems } from "@/foundation/ui/kit/ProgressiveRows";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
+import type { BoardPart, GroupColumnModel } from "./boardModel";
 
 /**
- * 全プロジェクトのボードの「列: グループ」の、グループごとの列（ボード）・まとまり（リスト）。buckets は bucketChats のグループのまとまり（自分で作ったグループ → グループなし。
- * もうないグループのチャット・下書きはグループなしに入る）。「No Group」はグループの並びの board.ungroupedAt の位置
- * （覚えていなければ、ボードは先頭・リストはスイムレーンと同じくいちばん下。見出しのドラッグで並べ替える）。
+ * グループの列（ボード）・まとまり（リスト）。描くのはモデルのグループの列（boardModel.ts。自分で作ったグループと No Group を、
+ * No Group の覚えた位置（覚えていなければ、ボードは先頭・リストはスイムレーンと同じくいちばん下）に並べたもの。見出しのドラッグで並べ替える）。
  * 列はドロップ先（チャットを移す・グループ・「No Group」を並べ替える）で、サイドバーから来たグループはハイライトする。
  * アーカイブ済みは、グループのいちばん下の閉じたまとまりに分ける（件数はアーカイブしていないものだけ。開閉はボードとリストで共通）。
- * byState なら、グループの中を状態の小見出しで区切る（列の分け方の「グループ×状態」）
+ * グループ×状態なら、グループの中を状態の小見出しで区切る（モデルの parts）
  */
 export function GroupSections({
-  projectId,
-  buckets,
+  part,
   board,
   onNewChat,
   render,
   foldPlace,
   list = false,
-  byState = false,
 }: {
-  projectId: number;
-  buckets: readonly ChatBucket<PlacedDraft>[];
+  part: Extract<BoardPart<PlacedDraft>, { kind: "groups" }>;
   board: GroupBoardState;
   /** グループの列の＋（そのグループで新しいチャットを始める。チャットタブで開く） */
   onNewChat: (target: NewChatPlace) => void;
@@ -39,21 +36,19 @@ export function GroupSections({
   /** アーカイブ済みのまとまりの開閉を覚える場所（ボード） */
   foldPlace: string;
   list?: boolean;
-  /** グループの中を状態（作業中・回答待ち・未読・既読・失敗）の小見出しで区切る（列の分け方の「グループ×状態」。buckets は by: ["group", "status"] で分けたもの） */
-  byState?: boolean;
 }) {
   const { dropClass, reorder, dropProps } = board;
-  const ordered = orderGroupBuckets(buckets, board.ungroupedAt);
+  const { projectId } = part;
   // 最初に描く行の上限（hooks/useProgressiveRows.ts）: 横に並ぶ列（ボード）はどれにも同じだけ、縦に並ぶまとまり（リスト）は上から順に
   const budgets = useRowBudgets(
-    ordered.map((b) => activeOf(b.chats).length),
+    part.columns.map((c) => c.active.length),
     list,
     boardWidth,
   );
-  return ordered.map((bucket, i) => {
+  return part.columns.map((column, i) => {
+    const { bucket } = column;
     const g = bucket.group ?? null;
     const key = g?.id ?? "none";
-    const members = activeOf(bucket.chats);
     return (
       <RowBudgetScope key={key} value={budgets[i]}>
       <section
@@ -67,17 +62,17 @@ export function GroupSections({
         {...dropProps(g?.id ?? null)}
       >
         {/* 数は送る前の新しいチャット（下書き。New Chat）も 1 つと数える（サイドバーのグループの見出しと同じ） */}
-        <GroupColumnHead group={g} count={members.length + bucket.drafts.length} chats={bucketMembers(bucket)} board={board} onNewChat={() => onNewChat(g ? { projectId, group: g.id } : { projectId })} />
+        <GroupColumnHead group={g} count={column.active.length + bucket.drafts.length} chats={bucketMembers(bucket)} board={board} onNewChat={() => onNewChat(g ? { projectId, group: g.id } : { projectId })} />
         <ColumnBody list={list}>
           <ArchivableItems
-            items={bucket.chats}
+            active={column.active}
+            archived={column.archived}
             render={render}
             // その列（グループ）で入力中の新しいチャット
             lead={<DraftCards drafts={bucket.drafts} />}
             empty={<p className="empty-note column-empty">{g ? "チャットをここへドラッグ" : "なし"}</p>}
-            inner={byState && bucket.children ? <StateParts parts={bucket.children} render={render} /> : undefined}
+            inner={column.parts ? <StateParts parts={column.parts} render={render} /> : undefined}
             foldPlace={foldPlace}
-            foldKey={`${bucket.key}/archived`}
           />
         </ColumnBody>
       </section>
@@ -87,25 +82,22 @@ export function GroupSections({
 }
 
 /**
- * グループの中の状態ごとの小分け（小見出しのバッジ ＋ カード・行。チャットのない状態は出さない。アーカイブ済みはグループのいちばん下の閉じたまとまりのまま）
+ * グループの中の状態ごとの小分け（小見出しのバッジ ＋ カード・行。モデルの parts は、アーカイブしていないもののある状態だけ。
+ * アーカイブ済みはグループのいちばん下の閉じたまとまりのまま）
  */
-function StateParts({ parts, render }: { parts: readonly ChatBucket<PlacedDraft>[]; render: (chat: Chat) => ReactNode }) {
+function StateParts({ parts, render }: { parts: NonNullable<GroupColumnModel<PlacedDraft>["parts"]>; render: (chat: Chat) => ReactNode }) {
   // 最初に描く行の上限を、縦に並ぶ小分けの上から順に配る
-  const budgets = useRowBudgets(parts.map((part) => activeOf(part.chats).length));
-  return parts.map((part, i) => {
-    const active = activeOf(part.chats);
-    if (active.length === 0) return null;
-    return (
-      <RowBudgetScope key={part.key} value={budgets[i]}>
+  const budgets = useRowBudgets(parts.map((part) => part.chats.length));
+  return parts.map(({ bucket, chats }, i) => (
+    <RowBudgetScope key={bucket.key} value={budgets[i]}>
       <div className="group-state-part">
         <div className="group-state-head">
-          <BucketChip bucket={part} tone={bucketTone(part)} count={active.length} chats={active} />
+          <BucketChip bucket={bucket} tone={bucketTone(bucket)} count={chats.length} chats={chats} />
         </div>
-        <ProgressiveItems items={active} render={render} />
+        <ProgressiveItems items={chats} render={render} />
       </div>
-      </RowBudgetScope>
-    );
-  });
+    </RowBudgetScope>
+  ));
 }
 
 /**

@@ -4,29 +4,26 @@ import type { Chat } from "@shared/chat/types";
 import { ArchivableItems } from "@/features/chatList/ui";
 import { DraftCards } from "./DraftCards";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
+import type { BoardPart } from "./boardModel";
 
 /**
  * 状態で分けない並び（全プロジェクトのボードの「列: 分けない」。レーンに分けたときはレーンごと）。
- * 下書き → チャット（最後に動いた順。chats は bucketChats のまとまりの並びのまま）を、作業中・回答待ち・未読・既読・失敗で分けずに 1 つに並べ、
- * アーカイブ済みはいちばん下の閉じたまとまりにする。list でなければカードを幅に合わせて何列にも折り返し、list なら 1 列の行
+ * 下書き → チャット（最後に動いた順。モデルの並びのまま）を、作業中・回答待ち・未読・既読・失敗で分けずに 1 つに並べ、
+ * アーカイブ済みはいちばん下の閉じたまとまりにする（開閉のキーはモデルの。レーンごと）。list でなければカードを幅に合わせて何列にも折り返し、list なら 1 列の行
  */
 export function FlatTasks({
-  chats,
-  drafts,
+  part,
   list,
   showDraftProject,
   foldPlace,
-  archivedKey,
   render,
 }: {
-  chats: readonly Chat[];
-  drafts: readonly PlacedDraft[];
+  part: Extract<BoardPart<PlacedDraft>, { kind: "flat" }>;
   list: boolean;
   /** 下書きにプロジェクトのバッジを付ける（全プロジェクトのボード） */
   showDraftProject?: boolean;
-  /** アーカイブ済みのまとまりの開閉を覚える場所（ボード）とキー（レーンごと） */
+  /** アーカイブ済みのまとまりの開閉を覚える場所（ボード） */
   foldPlace: string;
-  archivedKey: string;
   /** カード（ボード）・行（リスト）の描き方 */
   render: (chat: Chat) => ReactNode;
 }) {
@@ -34,14 +31,14 @@ export function FlatTasks({
   return (
     <section className={list ? "flat-tasks list-group" : "flat-tasks"}>
       <ArchivableItems
-        items={chats}
+        active={part.active}
+        archived={part.archived}
         render={render}
-        lead={<DraftCards drafts={drafts} showProject={showDraftProject} />}
-        leadCount={drafts.length}
+        lead={<DraftCards drafts={part.drafts} showProject={showDraftProject} />}
+        leadCount={part.drafts.length}
         empty={<p className="empty-note column-empty">なし</p>}
         wrap={items}
         foldPlace={foldPlace}
-        foldKey={archivedKey}
         foldClass={`archived-fold ${items}`}
       />
     </section>

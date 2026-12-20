@@ -6,15 +6,9 @@
 // まとまりのキーの形（chatList の buckets.ts）は決め打ちしない
 import type { Chat, FeedItem } from "@shared/chat/types";
 import { foldRule, type RememberedFold } from "@/foundation/ui/hooks/foldRule";
-import { opensByDefault, type BucketBy, type ChatBucket, type DraftTarget } from "@/features/chatList/ui";
+import { opensByDefault, type ArchivedItems, type BucketBy, type ChatBucket, type DraftTarget } from "@/features/chatList/ui";
 import { orderGroupBuckets, ungroupedPosition } from "@/features/groups/ui";
 import type { BoardKind, BoardLayout } from "./layout";
-
-/** いちばん下の閉じたまとまり「アーカイブ済み」（初めは閉じる。0 件なら描かない） */
-export interface ArchivedRun<T> {
-  open: RememberedFold;
-  items: readonly T[];
-}
 
 /** フィードの 1 枚（チャットと、その最新の返答） */
 export interface FeedRow {
@@ -27,15 +21,15 @@ export interface StateColumnModel<D extends DraftTarget> {
   bucket: ChatBucket<D>;
   drafts: readonly D[];
   active: readonly Chat[];
-  archived: ArchivedRun<Chat> | null;
+  archived: ArchivedItems<Chat> | null;
 }
 
-/** グループの列 1 本。parts はグループ×状態の小分け（中の状態のまとまりすべて。アーカイブしていないものがない状態は描かない）で、分けないときは null */
+/** グループの列 1 本。parts はグループ×状態の小分け（アーカイブしていないもののある状態だけ）で、分けないときは null */
 export interface GroupColumnModel<D extends DraftTarget> {
   bucket: ChatBucket<D>;
   active: readonly Chat[];
   parts: readonly { bucket: ChatBucket<D>; chats: readonly Chat[] }[] | null;
-  archived: ArchivedRun<Chat>;
+  archived: ArchivedItems<Chat>;
 }
 
 /** リストのいちばん下のアーカイブ済み（中は状態の列ごと。件数はすべての列の合計） */
@@ -51,7 +45,7 @@ export interface ListArchived<D extends DraftTarget> {
  */
 export type BoardPart<D extends DraftTarget> =
   | { kind: "groups"; projectId: number; byState: boolean; ungroupedAt: number; columns: readonly GroupColumnModel<D>[] }
-  | { kind: "flat"; drafts: readonly D[]; active: readonly Chat[]; archived: ArchivedRun<Chat> }
+  | { kind: "flat"; drafts: readonly D[]; active: readonly Chat[]; archived: ArchivedItems<Chat> }
   | { kind: "columns"; draftColumn: readonly D[] | null; columns: readonly StateColumnModel<D>[] }
   | { kind: "list"; draftColumn: readonly D[] | null; columns: readonly StateColumnModel<D>[]; archived: ListArchived<D> };
 
@@ -74,7 +68,7 @@ export interface KanbanModel<D extends DraftTarget> {
 export interface FeedModel {
   kind: "feed";
   active: readonly FeedRow[];
-  archived: ArchivedRun<FeedRow>;
+  archived: ArchivedItems<FeedRow>;
 }
 
 export type BoardModel<D extends DraftTarget = DraftTarget> = KanbanModel<D> | FeedModel;
@@ -111,8 +105,8 @@ const NO_DRAFTS: readonly never[] = Object.freeze([]);
 /** アーカイブしていないものとアーカイブ済みに分ける（並びはそのまま） */
 const splitArchived = (chats: readonly Chat[]): [Chat[], Chat[]] => [chats.filter((c) => !c.archived_at), chats.filter((c) => c.archived_at)];
 
-/** アーカイブ済みのまとまり（初めは閉じる。ArchivedFold と同じ） */
-const archivedRun = <T>(key: string, items: readonly T[]): ArchivedRun<T> => ({ open: foldRule(key, false), items });
+/** いちばん下の閉じたまとまり「アーカイブ済み」（初めは閉じる。ArchivedFold と同じ。0 件なら描かない） */
+const archivedRun = <T>(key: string, items: readonly T[]): ArchivedItems<T> => ({ open: foldRule(key, false), items });
 
 /**
  * 下書きを入れる列のキー: タスクの状態の列ではタスクなしの列（下書きはタスクにつながらない）。状態の列では null（いちばん左に「下書き」の列を足す）
@@ -174,7 +168,7 @@ function groupsPart<D extends DraftTarget>(input: BoardModelInput<D>, projectId:
   const ungroupedAt = ungroupedPosition(input.savedUngroupedAt(projectId), input.groupCount(projectId), view !== "board");
   const columns = orderGroupBuckets(buckets, ungroupedAt).map((bucket) => {
     const [active, archived] = splitArchived(bucket.chats);
-    const parts = byState && bucket.children ? bucket.children.map((part) => ({ bucket: part, chats: splitArchived(part.chats)[0] })) : null;
+    const parts = byState && bucket.children ? bucket.children.map((part) => ({ bucket: part, chats: splitArchived(part.chats)[0] })).filter((part) => part.chats.length > 0) : null;
     return { bucket, active, parts, archived: archivedRun(`${bucket.key}/archived`, archived) };
   });
   return { kind: "groups", projectId, byState, ungroupedAt, columns };

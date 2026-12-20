@@ -4,19 +4,20 @@
 
 ## 地図
 - `ui/BoardShell`・`BoardHeader`（ボードの操作の行。文言で「見出し」と呼ばない）・`KanbanBoard`・`KanbanBody`・`KanbanView`
-- `ui/StateColumn`・`BoardLanes`・`FlatTasks`・`ProjectGroupColumns`・`useBoardCards`・`ChatCard`
-- `ui/layout.ts`（見え方 `BoardViewState`・`boardLayout`）・`BoardContext`（`useBoard`）・`savedViews.ts`・`initialViews.ts`
+- `ui/boardModel.ts`・`useShownBoard`・`StateColumn`・`BoardLanes`・`FlatTasks`・`ProjectGroupColumns`・`useBoardCards`・`ChatCard`
+- `ui/layout.ts`（見え方 `BoardViewState`・`boardLayout`）・`BoardContext`（`useBoard`）・`savedViews.ts`
 - `ui/useFeed`・`feed.ts`・`FeedList`・`useKanbanFilters`・`archiveFilter.ts`・`chatSort.ts`・`cardFields.ts`
 - `ui/allViews.ts`（「全」の全プロジェクト `AllProjectsPage`。初めに開く画面なので遅延読み込みにしない）
 
 ## 決まり
 
+- 描き分け（レーン・列・開閉のキー・No Group の位置）は純粋な `boardLayout` と `buildBoardModel` が決め、部品は描くだけ。範囲の選択はモデルの並び（`boardRange`）。
 - 状態の列は AI の状態（`boardColumnOf`）かタスクの大グループ（`taskPhase`）で決め、落としても変わらない。並びは `URGENCY_ORDER`（失敗は既読の後）と流れの順（下書きはタスクなしの頭）。
-- 落とす所は根の受け手が表 `boardDrops.ts`（サイドバーと同じ判断）で決める。グループの列・レーンは `useGroupDropTargets`（アーカイブ済みは確かめて戻してから）、タスクのレーンは `useTaskLaneDrop`（つなぐ・外す。中のグループの列はつないでから移す）。
+- 落とす所は根の受け手が表 `boardDrops.ts` で決める。グループの列・レーンは `useGroupDropTargets`（アーカイブ済みは確かめて戻してから）、タスクのレーンは `useTaskLaneDrop`（つなぐ・外す。中のグループの列はつないでから移す）。
 - プロジェクトのボードはチャットを開かず、カードを押すと「チャット」タブへ移って開く（`useChatsTabLinks` の `BoardChats`）。全プロジェクトのボードはそのプロジェクトへ移って開く。ボードはパネルを持たない。
 - ボードごとの違いは `useBoardCards` の `classFor` などだけで渡す（カードを描く所を増やさない）。
-- 見え方は 1 つの設定 `BoardViewState`。全プロジェクトとプロジェクトのボードで別のキー。部品は `useBoard()` から読み、`allProjects` を props で渡さない。列・レーンの決まりは純粋な `boardLayout` に足す。
-- ビューは見え方の組を覚え、当てるときに各設定へ書く（`apply`）。名前の検索・作業場所の絞り込みは入れない。タブはサイドバーと共通の chatList の `NamedViewTabs`、一覧の操作は `namedViews.ts`。
+- 見え方は 1 つの設定 `BoardViewState`。全プロジェクトとプロジェクトのボードで別のキー。部品は `useBoard()` から読み、`allProjects` を props で渡さない。
+- ビューは見え方の組を覚え、当てるときに各設定へ書く（`apply`）。名前の検索・作業場所の絞り込みは入れない。タブと一覧の操作は chatList（`NamedViewTabs`・`namedViews.ts`）。
 - 初めのビューは `ui/initialViews.ts` の `DEFAULT_PROJECT_VIEWS` など。すべて消したら `[]` を覚えて戻さない。
 - 狭いときは `@container` と `useWrapCompact` で詰める（決め打ちの幅で切り替えない）。
 
@@ -24,8 +25,8 @@
 
 - アーカイブの絞り込み（見え方の `archive`）はサイドバーの `chatList:show-archived` と連動させない（両方のビューが同じ設定を取り合い、どちらも「変えている」になる）。
 - 全プロジェクトのボードの開閉の場所は `board:kanban:all` のまま（覚えた開閉を消さない）。
-- 複数選択はボードごとに `useChatSelectionState`。範囲は `boardModel.ts` のモデルの並び（`boardRange`。chatList の決まり）。
-- アーカイブ済みは下に畳む部品 `ArchivedFold`。カードはどこも `ProgressiveItems` で描く。範囲の選択・ドラッグは先に `ensureAllRows` で残りを描く。⌘F は名前の検索欄（データで絞るので描いていないカードも）。
+- 複数選択はボードごとに `useChatSelectionState`。
+- カードはどこも `ProgressiveItems`、アーカイブ済みは下に畳む `ArchivedFold` で描く。範囲の選択・ドラッグは先に `ensureAllRows` で残りを描く。⌘F は名前の検索欄（データで絞るので描いていないカードも）。
 - フィードは届いた返答を 1 フレームの分まとめて `upsertFeedItems` で当てる（1 件ごとに描き直さない）。
 - グループの並びは DB（`groupsApi.reorderGroups`）、「No Group」の位置は画面に覚える（`groups:ungrouped-at`。サイドバーと共通。並べ方は groups の `groupOrder.ts`）。
 - レーン・グループの数は下書きも数える（サイドバーと同じ）。

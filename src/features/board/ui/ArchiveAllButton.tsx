@@ -6,7 +6,7 @@ import { errorMessage } from "@shared/foundation/errors";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 
 /** 「既読」の列の見出しに置く、列のチャットをすべてアーカイブするボタン（確かめてから。アーカイブ済みは数えない） */
-export function ArchiveAllButton({ chats }: { chats: Chat[] }) {
+export function ArchiveAllButton({ chats }: { chats: readonly Chat[] }) {
   const targets = chats.filter((r) => !r.archived_at);
   if (targets.length === 0) return null;
   return (

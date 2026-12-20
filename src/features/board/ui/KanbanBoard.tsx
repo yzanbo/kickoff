@@ -120,8 +120,8 @@ function KanbanContent({ projectId, menu, onOpen, drafts: allDrafts }: ViewProps
    * ボードがパネルを持っていたときと同じ名前のまま）
    */
   const foldPlace = `board:${panelKey("kanban", projectId ?? "all")}`;
-  // 描き分けのモデル（boardModel.ts）。範囲の選択はこのモデルの並びで決める（画面を読まない）
-  useShownBoard({ place: foldPlace, kind, layout, projectId, buckets, drafts, feed: feed ? { items: feedData.items, chats: shown } : null, sort: compare });
+  // 描き分けのモデル（boardModel.ts）。部品はこの木を描くだけで、範囲の選択もこのモデルの並びで決める（画面を読まない）
+  const model = useShownBoard({ place: foldPlace, kind, layout, projectId, buckets, drafts, feed: feed ? { items: feedData.items, chats: shown } : null, sort: compare });
   // ⌘ / Shift ＋クリックで選んだカード（サイドバーと同じ決まりで、まとめて操作する欄とメニューもサイドバーと同じ SelectionBar。範囲は描き分けのモデルの並び）
   const selection = useChatSelectionState(
     shown.map((c) => c.id),
@@ -204,12 +204,11 @@ function KanbanContent({ projectId, menu, onOpen, drafts: allDrafts }: ViewProps
       <RowBudgetScope value={rowBudget}>
       {!loaded ? (
         <p className="muted small board-loading">読み込み中…</p>
-      ) : feed ? (
-        <FeedList items={feedData.items} chats={shown} loaded={feedData.loaded} foldPlace={foldPlace} render={cards.feedCard} />
+      ) : model.kind === "feed" ? (
+        <FeedList model={model} loaded={feedData.loaded} foldPlace={foldPlace} render={cards.feedCard} />
       ) : (
         <KanbanBody
-          buckets={buckets}
-          drafts={drafts}
+          model={model}
           showLaneProject={allProjects && projects.length > 1}
           foldPlace={foldPlace}
           cards={cards}
