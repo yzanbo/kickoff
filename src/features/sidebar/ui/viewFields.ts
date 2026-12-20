@@ -27,7 +27,7 @@ import { projectsSettings } from "@/features/projects/ui";
 import { storage } from "./storage";
 
 /** 項目の設定（ビューはこの組を覚えるだけで、当てるときにそれぞれの設定へ書く） */
-const VIEW_SETTINGS = {
+export const VIEW_SETTINGS = {
   layout: storage.settings.layout,
   projectOrder: projectsSettings.listOrder,
   projectCompact: chatListSettings.projectCompact,

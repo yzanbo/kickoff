@@ -1,7 +1,7 @@
 // サイドバーの別ウィンドウへ写す、メインのウィンドウのパネルの要る値だけ（下書きのタブの欄と表示・一覧のペインでの位置・右の欄で見えている子チャット）。
 // サイドバーの別ウィンドウの種類の follow（sidebar の ui/popoutKinds.ts）がこれを送り・受ける。受けている間、下書きと子チャットの行はこの写しから読む
 import type { PopoutFollow } from "@/foundation/ui/navigation/popout";
-import { createCell } from "@/foundation/ui/store";
+import { createCell, useCell } from "@/foundation/ui/store";
 import type { DraftTabSpot } from "@/features/chatList/ui";
 import { allPanels, homePane, isTabVisible, leavesOf, parsePanelKey, setPanelReplica, subscribePanels, type PanelState } from "@/features/panel/ui";
 import { chatSidePanel } from "@/features/chat/ui";
@@ -27,6 +27,12 @@ export interface PanelFollowSnapshot {
 const followed = createCell<PanelFollowSnapshot | null>(null);
 
 const EMPTY: PanelFollowSnapshot = { drafts: [], spots: {}, children: {} };
+
+/**
+ * 下書きの置き場所が届いたか（サイドバーの別ウィンドウは、写しを受け始めてからメインのウィンドウの写しが届くまで false。受けていないウィンドウはいつも true）。
+ * サイドバーが、要対応で絞った並び（下書きのあるプロジェクトも並べる）がそろうまで、選んでいるプロジェクトを自動で書き換えないため
+ */
+export const useDraftPlacesArrived = (): boolean => useCell(followed, (f) => f !== EMPTY);
 
 /** 受けている写し（メインのウィンドウ・受けていないときは null） */
 export const followedPanels = (): PanelFollowSnapshot | null => followed.get();

@@ -1,4 +1,4 @@
-// 長くなる一覧（サイドバー・ボード・全プロジェクトの画面）を描く時間を、JS（React）とレイアウト・スタイルに分けて測る。
+// 長くなる一覧（サイドバー・ボード・全プロジェクトの画面）を描く時間と、サイドバーの行の並べ替えのドラッグで線を動かす重さを、JS（React）とレイアウト・スタイルに分けて測る。
 // チャットは DB に足さない: 画面の fetch を差し替えて、GET /api/chats に偽のチャットを足して返す（API で作ると AI に送るため）。
 // 測り終えたら差し替えを外し、localStorage を元に戻して読み込み直す。
 // node scripts/perf/lists.mjs [--count 1000] [--project 21] [--groups 8] [--runs 3] [--json] [--fixture]（--fixture は決まったデータの開発版の ID・ポート）
@@ -97,13 +97,17 @@ async function measure(page, { action, count, first, all }) {
   const nodes = await page.evaluate(`document.getElementsByTagName("*").length`);
   const shape = await page.evaluate(`(() => {
     const median = (sel) => { const hs = [...document.querySelectorAll(sel)].map((e) => e.getBoundingClientRect().height).filter((h) => h > 0).sort((a, b) => a - b); return hs.length ? Math.round(hs[hs.length >> 1]) : null; };
-    return { rows: document.querySelectorAll(".workspaces a.chat-row[data-chat-id]").length, cards: ${CARDS}, board: document.querySelector(".board-main")?.className ?? null, rowH: median(".workspaces a.chat-row"), rowHist: (() => { const c = {}; document.querySelectorAll(".workspaces a.chat-row").forEach((e) => { const h = Math.round(e.getBoundingClientRect().height); c[h] = (c[h] ?? 0) + 1; }); return c; })(), cardH: median(".board-main .board-card"), listH: median(".board-main .list-row") };
+    return { rows: document.querySelectorAll(".workspaces a.chat-row[data-chat-id]").length, cards: ${CARDS}, board: document.querySelector(".board-main")?.className ?? null, rowH: median(".workspaces a.chat-row"), rowHist: (() => { const c = {}; document.querySelectorAll(".workspaces a.chat-row").forEach((e) => { const h = Math.round(e.getBoundingClientRect().height); c[h] = (c[h] ?? 0) + 1; }); return c; })(), cardH: median(".board-main .board-card"), listH: median(".board-main .list-row"), dragShown: window.__drag?.shown ?? null };
   })()`);
   return { ...shown, ...metricsDelta(before, after), react: p.categories.react ?? 0, app: p.categories.app ?? 0, lib: p.categories.lib ?? 0, gc: p.categories.gc ?? 0, nodes, ...shape, top: p.top.slice(0, 6) };
 }
 
 const ROWS = (projectId) => `document.querySelectorAll('.workspace-page[data-project-id="${projectId}"] a.chat-row[data-chat-id]').length`;
 const CARDS = `document.querySelectorAll(".board-main [data-chat-id]").length`;
+/** 場面の準備の前に、前の場面の値を消す文（ドラッグの場面の線を出せた回数が、あとの場面の記録に残らないように） */
+const CLEAR_SCENE = "delete window.__drag;";
+/** 偽のチャットの最初の ID（listShim.mjs） */
+const FAKE_FIRST_ID = 900001;
 const imports = STORAGE_IMPORTS;
 
 /** 測る場面（setup で前の状態にしてから、action で開く） */
@@ -127,13 +131,43 @@ function scenarios(projectId, count) {
     action: `location.hash = "${hash}";`,
     count: CARDS,
   });
-  // 最初に見えた = 10 行・カード、すべて描いた = 足した偽のチャットの数
-  const done = (sc) => ({ ...sc, first: Math.min(count, 10), all: count });
+  const sidebarDrag = (steps) => ({
+    name: `サイドバー: 行の並べ替えのドラッグで線を ${steps} 行またいで動かす`,
+    // まとめない一覧を開き、偽のチャットの先頭の行のドラッグを始めておく（始めたときに残りの行をすべて描くので、その時間は測らない）。
+    // 偽のチャット（ID が 900001 から）は固定もアーカイブもしていないので、どれも同じ並べ替えの範囲（見出しの下の一覧）に並ぶ
+    setup: `${imports} f.foldAll("sidebar", false); s.writeSetting(k.chatList.sections, "none"); location.hash = "#/projects/${projectId}/chats";
+      const fakeRows = () => [...document.querySelectorAll('.workspace-page[data-project-id="${projectId}"] a.chat-row[data-chat-id]')].filter((a) => Number(a.dataset.chatId) >= ${FAKE_FIRST_ID});
+      const t0 = performance.now();
+      while (fakeRows().length < 2 && performance.now() - t0 < 10000) await new Promise((r) => setTimeout(r, 50));
+      const row = fakeRows()[0];
+      window.__drag = { data: new DataTransfer(), row, fakeRows, step: 0, shown: 0 };
+      row.dispatchEvent(new DragEvent("dragstart", { bubbles: true, cancelable: true, dataTransfer: window.__drag.data }));`,
+    // 1 行ずつ下の行の下半分へ重ねて描き直しを待ち（線を出せた回数を数える）、最後にドラッグを終える（落とさないので並びは変わらない）。
+    // 測るのは重ねるたびの判断と描き直しなので、待たずに始めて、重ねた回数を数で見る
+    action: `(async () => {
+      const d = window.__drag;
+      const links = d.fakeRows();
+      for (let i = 1; i <= ${steps}; i++) {
+        const link = links[i], li = link.closest("li.chat-row-item"), box = li.getBoundingClientRect();
+        for (const type of ["dragenter", "dragover"]) link.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: d.data, clientX: box.left + 20, clientY: box.top + box.height * 0.75 }));
+        await new Promise((r) => requestAnimationFrame(r));
+        if (li.hasAttribute("data-drop")) d.shown++;
+        d.step = i;
+      }
+      d.row.dispatchEvent(new DragEvent("dragend", { bubbles: true, dataTransfer: d.data }));
+    })();`,
+    count: `(window.__drag?.step ?? 0)`,
+    first: 1,
+    all: steps,
+  });
+  // 最初に見えた = 10 行・カード、すべて描いた = 足した偽のチャットの数（ドラッグは、最初に重ねた・すべて重ねた）
+  const done = (sc) => ({ first: Math.min(count, 10), all: count, ...sc });
   return [
     sidebarOpen("none"),
     sidebarOpen("group"),
     sidebarOpen("worktree"),
     sidebarSwitch("none", "group"),
+    sidebarDrag(40),
     board("ボード: カンバン（状態の列）", "board", "state", `#/projects/${projectId}/board`),
     board("ボード: カンバン（グループの列）", "board", "groups", `#/projects/${projectId}/board`),
     board("ボード: リスト（状態）", "list", "state", `#/projects/${projectId}/board`),
@@ -164,14 +198,14 @@ export async function measureLists({ count = 1000, projectId = 21, groups = 8, r
           if (only && !sc.name.includes(only)) continue;
           const list = [];
           for (let i = 0; i < runs; i++) {
-            await page.evaluate(`(async () => { ${sc.setup} })()`);
+            await page.evaluate(`(async () => { ${CLEAR_SCENE} ${sc.setup} })()`);
             await sleep(1200);
             list.push(await measure(page, sc));
           }
           // トレースは別の 1 回で取る（プロファイルと重ねると、どちらの時間も伸びるため）
           let traced = null;
           if (trace) {
-            await page.evaluate(`(async () => { ${sc.setup} })()`);
+            await page.evaluate(`(async () => { ${CLEAR_SCENE} ${sc.setup} })()`);
             await sleep(1200);
             traced = await measureTrace(page, sc);
           }
@@ -197,6 +231,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.log(`偽のチャット ${r.count} 件（プロジェクト ${r.projectId}・グループ ${r.groups}）。中央値:`);
     for (const m of r.results) {
       console.log(`${m.name}: 最初に見えるまで ${m.firstMs}ms・すべて描くまで ${m.paintMs}ms・いちばん長いタスク ${m.longest}ms・JS ${m.scriptMs}ms（React ${m.react}・アプリ ${m.app}）・レイアウト ${m.layoutMs}ms・スタイル ${m.styleMs}ms・タスク ${m.taskMs}ms・DOM ${m.nodes}（行 ${m.runs[0].rows}・カード ${m.runs[0].cards}・高さ 行 ${m.runs[0].rowH}/カード ${m.runs[0].cardH}/リスト ${m.runs[0].listH}）`);
+      if (m.runs[0].dragShown !== null) console.log(`    線を出せた回数 ${m.runs.map((r) => r.dragShown).join("・")}（重ねた回数ごと）`);
       if (m.trace) console.log(`    トレース（最初に見えるまで ${m.trace.firstMs}ms・すべて ${m.trace.paintMs}ms）の自分の時間:`, JSON.stringify(m.trace.trace));
       else m.runs[0].top.forEach((t) => console.log("    ", String(t.ms).padStart(7), t.label));
     }

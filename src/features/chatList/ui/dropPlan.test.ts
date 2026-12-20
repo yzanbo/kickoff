@@ -6,7 +6,7 @@ import { CHILD_CHAT_LINK_NOTE, CHILD_CHAT_UNLINK_NOTE, FILE_CHAT_NOTE, type Chat
 import { acceptsDraftDrop, CHILD_TO_PROJECT_REASON, MIXED_PROJECTS_REASON, planArchiveDrop, planGroupDrop, planProjectMove, planRestoreDrop, planTaskDrop, skipBusy, type DropLookup } from "./dropPlan";
 
 // プロジェクト 1: 1（グループ 4）─ 2（子）─ 3（孫）、5（作業中）、6（アーカイブ済み・グループ 4）、7（作業中の子。親は 1）、8（子が作業中）─ 9（作業中の子）
-// プロジェクト 2: 20・21
+// プロジェクト 2: 20・21。プロジェクト 3 はアーカイブした（チャットを移せない先）
 const chats: Chat[] = [
   makeChat(1, { group_id: 4 }),
   makeChat(2, { parent_chat_id: 1 }),
@@ -26,6 +26,7 @@ const lookup: DropLookup<Chat> = {
   // 自分か子孫が作業中（8 は子の 9 が作業中）
   busyReason: (c, action) => (c.status === "running" ? `作業中のチャットは${action}できません` : c.id === 8 ? `作業中の子チャットがあるので${action}できません` : null),
   detachReason: (c) => (c.status === "running" ? "作業中の子チャットは親から外せません" : null),
+  projectRefusal: (projectId) => (projectId === 3 ? "アーカイブしたプロジェクト「古い」へは、チャットを移せません" : null),
 };
 const ids = (list: readonly { id: number }[]) => list.map((c) => c.id);
 const okPlan = <P>(v: { kind: string; plan?: P }): P => {
@@ -104,6 +105,14 @@ test("planGroupDrop: ほかのプロジェクトのチャットは planProjectMo
   assert.deepEqual(planGroupDrop(pick(1, 20), { projectId: 1, groupId: 4, handles: all }, lookup), { kind: "blocked", reason: MIXED_PROJECTS_REASON });
   // 知らないチャットしかない（ほかのウィンドウから運んだ）ときは、落とせるが何もしない
   assert.deepEqual(planGroupDrop([], { projectId: 1, groupId: 4, handles: all }, lookup), { kind: "ok", plan: { move: [], restore: [], detach: [], foreign: [] }, note: null });
+});
+
+test("planProjectMove・planGroupDrop: 移せない先（アーカイブしたプロジェクト）へは、作業中かを見るより前にその理由で落とせない。そのプロジェクトのチャットは今のまま受けない", () => {
+  const refused = { kind: "blocked", reason: "アーカイブしたプロジェクト「古い」へは、チャットを移せません" };
+  assert.deepEqual(planProjectMove(pick(1, 8), 3, lookup), refused);
+  assert.deepEqual(planProjectMove(pick(5), 3, lookup), refused);
+  assert.deepEqual(planGroupDrop(pick(20), { projectId: 3, groupId: null, handles: all }, lookup), refused);
+  assert.deepEqual(planProjectMove([makeChat(30, { project_id: 3 })], 3, lookup), { kind: "ignore" });
 });
 
 test("acceptsDraftDrop: 下書きは同じプロジェクトのものだけ（プロジェクトが分からない間は受け、落としたときに確かめる）", () => {

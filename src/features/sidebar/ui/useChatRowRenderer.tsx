@@ -11,7 +11,8 @@ import { ChatRow } from "./ChatRow";
 
 /**
  * 行ごとに変える ChatRow の props（チップ・子チャットの開閉・並べ替え・プロジェクトの印）と、行の置き場 place
- * （同じチャットが 2 か所に出るまとまり（要対応とグループなど）を分ける名前。名前の変更の入力欄・メニューの印を押した方の行にだけ出す。省けば一覧）
+ * （同じチャットが何か所にも出るとき（要対応とグループ・ほかの親の下など）に行を分ける名前。子の行は親の行の置き場に親の ID を足した道筋で、
+ * 同じ置き場に同じチャットは 1 つしかない。名前の変更の入力欄・メニューの印を押した方の行にだけ出す。省けば一覧）
  */
 type RowExtras = Pick<ComponentProps<typeof ChatRow>, "after" | "reorder" | "hide" | "childMark" | "project"> & { place?: string };
 

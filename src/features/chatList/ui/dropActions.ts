@@ -1,21 +1,26 @@
 import type { Chat } from "@shared/chat/types";
 import type { ChatGroup } from "@shared/groups/types";
 import { NO_GROUP_LABEL } from "@shared/groups/labels";
-import type { ProjectKind } from "@shared/projects/kinds";
+import { moveTargetRefusal, type ProjectKind } from "@shared/projects/kinds";
 import { errorMessage } from "@shared/foundation/errors";
 import { alert, reportFailure } from "@/foundation/ui/kit/ask";
 import { busyBlockReason, chatsApi, confirmArchiveChats, confirmChatsToGroup, eachChat, knownChat, moveDroppedChatToProject } from "@/features/chat/ui";
 import { detachBlockReason, detachChild, detachChildNow } from "@/features/childChats/ui";
 import { groupNameIn } from "@/features/groups/ui";
+import { currentProjectsIndex } from "@/features/projects/ui";
 import { groupPlanSize, type ArchivePlan, type DropLookup, type GroupDropPlan } from "./dropPlan";
 
 // 落としたチャットを扱う（dropPlan.ts の判断のあと。1 件なら名前を出す 1 件の確かめ、2 件以上なら確かめを 1 回にまとめる）
 
-/** 判断に要る外の値（読み込んだ一覧・作業中かの決まりはコアと同じ busyBlockReason・detachBlockReason） */
+/** 判断に要る外の値（読み込んだ一覧・作業中かと移せる先の決まりはコアと同じ busyBlockReason・detachBlockReason・moveTargetRefusal） */
 export const chatDropLookup: DropLookup<Chat> = {
   parentOf: (id) => knownChat(id)?.parent_chat_id ?? null,
   busyReason: (chat, action) => busyBlockReason(chat.id, action),
   detachReason: (chat) => detachBlockReason(knownChat(chat.id) ?? chat),
+  projectRefusal: (projectId) => {
+    const project = currentProjectsIndex().projectsById.get(projectId);
+    return project ? moveTargetRefusal(project) : null;
+  },
 };
 
 /** 1 つだけなら直に、2 つ以上なら配列で渡す（confirmArchiveChats・eachChat は、1 件を直に渡すと失敗を投げ、配列なら最後にまとめて知らせる） */

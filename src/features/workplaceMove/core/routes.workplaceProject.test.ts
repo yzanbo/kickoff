@@ -7,13 +7,20 @@ import { test } from "vitest";
 import { setup, until } from "@/app/core/testing/testServer";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { busyTurn, continuations, mainChat } from "@/features/workplaceMove/core/testing";
-import { chatOf, sendAndWait, untilIdle } from "@/features/chat/core/testing";
+import { chatOf, eventsOf, sendAndWait, untilIdle } from "@/features/chat/core/testing";
 
 /** 共通のプロジェクト（作業フォルダはプロジェクトの外） */
 function commonOf(ctx: ReturnType<typeof setup>) {
   const work = path.join(path.dirname(ctx.project.repo_path), `${path.basename(ctx.project.repo_path)}-common-work`);
   fs.mkdirSync(work, { recursive: true });
   return ctx.store.projects.create({ name: "共通", repo_path: work, provider: "claude", kind: "common" });
+}
+
+/** アーカイブしたプロジェクト（チャットを移せない先） */
+function closedProject(ctx: ReturnType<typeof setup>, name: string) {
+  const closed = ctx.store.projects.create({ name, repo_path: tempDir(), provider: "claude" });
+  ctx.store.projects.update(closed.id, { archived_at: new Date().toISOString() });
+  return closed;
 }
 
 /** 聞かれた数を数えて、決めた答えを返す承認 */
@@ -90,4 +97,69 @@ test("画面の「プロジェクトを変更」（POST /api/chats/:chatId/move�
   assert.equal((await api("POST /api/chats/:chatId/move", { params: { chatId: childId }, body: { project_id: project.id } })).status, 200);
   assert.equal((await api("POST /api/chats/:chatId/move", { params: { chatId: parentId }, body: { project_id: other.id } })).status, 200);
   assert.deepEqual([store.chats.get(parentId)?.project_id, store.chats.get(childId)?.project_id], [other.id, other.id]);
+});
+
+test("移す先がアーカイブしたプロジェクトなら、画面の「プロジェクトを変更」は作業中かを見るより前に 409 で断り、移さない", async () => {
+  const ctx = setup({ features: ["workplaceMove", "worktrees", "childChats"] });
+  const { api, store, project } = ctx;
+  const closed = closedProject(ctx, "しまった");
+  const chatId = await mainChat(ctx);
+  const { release } = await busyTurn(ctx, chatId);
+  const refused = await api("POST /api/chats/:chatId/move", { params: { chatId }, body: { project_id: closed.id } });
+  assert.equal(refused.status, 409);
+  assert.match(refused.body.error ?? "", /アーカイブしたプロジェクト「しまった」へは、チャットを移せません/);
+  release();
+  await untilIdle(ctx, chatId);
+  assert.equal(store.chats.get(chatId)?.project_id, project.id);
+});
+
+test("AI が予約したほかのプロジェクトへの移動は、作業が終わるまでに移す先がアーカイブされたら、子チャットも移さずに知らせる（移す関数の守り）", async () => {
+  const ctx = setup({ features: ["workplaceMove", "worktrees", "childChats"] });
+  const { store, project } = ctx;
+  const chatId = await mainChat(ctx);
+  const child = await sendAndWait(ctx, { projectId: project.id, parentChatId: chatId, text: "子" });
+  const other = store.projects.create({ name: "o", repo_path: tempDir(), provider: "claude" });
+  const { tools, release } = await busyTurn(ctx, chatId);
+  assert.match(await tools.move({ to: "main", project: "o", continuation: "続ける" }, counter(false).ask), /プロジェクト「o」へ移し、続きの指示を送ります/);
+  store.projects.update(other.id, { archived_at: new Date().toISOString() });
+  release();
+  const refusedNotice = (e: { type: string; data: unknown }) => e.type === "notice" && /アーカイブしたプロジェクト「o」へは、チャットを移せません/.test(JSON.stringify(e.data));
+  await until(async () => (await eventsOf(ctx, chatId)).some(refusedNotice));
+  await untilIdle(ctx, chatId);
+  assert.deepEqual([store.chats.get(chatId)?.project_id, store.chats.get(child)?.project_id], [project.id, project.id]);
+  assert.deepEqual(await continuations(ctx, chatId), []);
+});
+
+test("移す関数は、移す先がアーカイブしたプロジェクトならどの理由でも断り、元へ戻す returning のときだけ通す（ノートを移すのに失敗して戻すとき）", async () => {
+  const ctx = setup({ features: ["workplaceMove"] });
+  const { store, project, workplaceMover } = ctx;
+  const other = store.projects.create({ name: "o", repo_path: tempDir(), provider: "claude" });
+  const chatId = await sendAndWait(ctx, { projectId: project.id, text: "話す" });
+  await workplaceMover(chatId, { worktreePath: null, projectId: other.id, reason: "project_moved" });
+  store.projects.update(project.id, { archived_at: new Date().toISOString() });
+  await assert.rejects(workplaceMover(chatId, { worktreePath: null, projectId: project.id, reason: "project_moved" }), /アーカイブしたプロジェクト「.+」へは、チャットを移せません/);
+  assert.equal(store.chats.get(chatId)?.project_id, other.id);
+  await workplaceMover(chatId, { worktreePath: null, projectId: project.id, reason: "project_moved", returning: true });
+  assert.equal(store.chats.get(chatId)?.project_id, project.id);
+});
+
+test("移す関数が移せない先を断るときは、何も変えないうちに断る（会話・作業場所・区切りを変えず、止まったあとの再開の待ちも消さない）", async () => {
+  const ctx = setup({ features: ["workplaceMove", "settings"] });
+  const { api, store, project, workplaceMover, runner, provider, network } = ctx;
+  const closed = closedProject(ctx, "しまった");
+  // 通信が切れて止まり、つながったら自動で再開するのを待っているチャット
+  network.online = false;
+  provider.networkFailures = 1;
+  const chatId = (await api("POST /api/projects/:projectId/chats", { params: { projectId: project.id }, body: { text: "話す" } })).body.id;
+  await until(() => runner.live(chatId).reconnect !== null);
+  const before = store.chats.get(chatId);
+  const events = store.events.list(chatId).length;
+  await assert.rejects(workplaceMover(chatId, { worktreePath: null, projectId: closed.id, reason: "project_moved" }), /アーカイブしたプロジェクト「しまった」へは、チャットを移せません/);
+  const after = store.chats.get(chatId);
+  assert.deepEqual(
+    [after?.project_id, after?.session_id, after?.worktree_path, after?.failure_handling],
+    [project.id, before?.session_id, before?.worktree_path, "awaiting_resume"],
+  );
+  assert.equal(store.events.list(chatId).length, events);
+  assert.notEqual(runner.live(chatId).reconnect, null);
 });

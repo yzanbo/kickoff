@@ -1,7 +1,8 @@
 // ⌘K でコマンドパレットが開き、チャットの名前で探して Enter で開く（ハッシュがそのチャットに変わる）
 import assert from "node:assert/strict";
 
-const INPUT = `document.querySelector("input[placeholder='プロジェクト・チャット・ノートを検索']")`;
+// 探す欄は文言（探す対象の並びで変わる）でなく、コマンドパレットのダイアログの中の欄で指す
+const INPUT = `document.querySelector("dialog.palette[open] .palette-input input")`;
 const SELECTED = `document.querySelector(".palette-list [role=option][aria-selected=true]")`;
 
 export default {

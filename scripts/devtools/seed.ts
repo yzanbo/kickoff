@@ -14,6 +14,7 @@ import { scenarioChat } from "@shared/chat/testing/chatScenarios";
 import { allProjectsScope, projectScope } from "@shared/snippets/snippets";
 import { DB_FILE } from "../../src/foundation/core/db/db.js";
 import { testStore } from "../../src/app/core/testing/testStore.js";
+import { ALPHA_WORKTREE, ARCHIVED_WITH_CHILDREN, SIDEBAR_CHATS, seedTask, TASK_NOTE } from "./seedSidebar";
 
 const { values } = parseArgs({ options: { root: { type: "string" }, data: { type: "string" }, now: { type: "string" } } });
 if (!values.root || !values.data || !values.now) throw new Error("--root <置き場所>・--data <保存先> と --now <ms> を渡してください");
@@ -57,7 +58,7 @@ const commits: { message: string; files: Record<string, string> }[] = [
   { message: "ボタンと見た目を足す", files: { "src/components/Button.tsx": "export function Button() {\n  return null;\n}\n", "src/styles.css": ".button {\n  padding: 4px 8px;\n}\n" } },
   { message: "補助の関数を足す", files: { "src/util.ts": "export const sum = (a: number, b: number) => a + b;\n", "docs/guide.md": "# 使い方\n\n1. 起動する\n2. 開く\n" } },
   { message: "ノートを足す", files: { "notes/plan.md": "# 計画\n\n- 一覧を作る\n- 検索を足す\n", "notes/todo.md": "# やること\n\n- [ ] 名前を決める\n" } },
-  { message: "ノートを整える", files: { "notes/meeting.md": "# 打ち合わせ\n\n決めたこと: 段階に分けて進める。\n", "notes/ideas/backlog.md": "# あとで\n\n- 色を選べるようにする\n" } },
+  { message: "ノートを整える", files: { "notes/meeting.md": "# 打ち合わせ\n\n決めたこと: 段階に分けて進める。\n", "notes/ideas/backlog.md": "# あとで\n\n- 色を選べるようにする\n", [`notes/${TASK_NOTE.path}`]: TASK_NOTE.text } },
 ];
 fs.mkdirSync(alphaDir, { recursive: true });
 git(alphaDir, ["init", "-q"]);
@@ -72,11 +73,16 @@ commits.forEach((commit, i) => {
 });
 write(path.join(alphaDir, "src/util.ts"), "export const sum = (a: number, b: number) => a + b;\nexport const twice = (a: number) => a * 2;\n", now - 30 * MINUTE);
 write(path.join(alphaDir, "src/search.ts"), "export const search = (words: string[], q: string) => words.filter((w) => w.includes(q));\n", now - 20 * MINUTE);
+// 作業場所別の見出しのためのワークツリー（seedSidebar.ts のチャットが使う）
+const worktreeDir = path.join(dir, ALPHA_WORKTREE.dir);
+git(alphaDir, ["worktree", "add", "-q", "-b", ALPHA_WORKTREE.branch, worktreeDir]);
 
-// --- プロジェクト beta（Git なしのフォルダ）
+// --- プロジェクト beta（Git なしのフォルダ）と、しまったプロジェクト gamma（Git なし）
 const betaDir = path.join(dir, "repos", "beta");
 write(path.join(betaDir, "README.md"), "# beta\n\nGit で管理していないフォルダ。\n");
 write(path.join(betaDir, "note.txt"), "ノート\n");
+const gammaDir = path.join(dir, "repos", "gamma");
+write(path.join(gammaDir, "README.md"), "# gamma\n\nしまったプロジェクト。\n");
 
 // --- SQLite の DB（表 2 つ）
 const sqliteFile = path.join(dir, "sample.sqlite");
@@ -101,6 +107,8 @@ const beta = store.projects.create({ name: "beta", repo_path: betaDir, provider:
 // ノートのフォルダはプロジェクトごとに保存先の中へ（既定の ~/Documents の下を使わない）
 store.projects.update(alpha.id, { note_dir: notesDir });
 store.projects.update(beta.id, { note_dir: path.join(dir, "beta-notes") });
+const gamma = store.projects.create({ name: "gamma", repo_path: gammaDir, provider: "claude" });
+store.projects.update(gamma.id, { note_dir: path.join(dir, "gamma-notes"), archived_at: ago(2 * 24 * 60 * MINUTE) });
 const research = store.groups.create(alpha.id, "調べもの");
 const fixes = store.groups.create(alpha.id, "直しもの");
 
@@ -113,13 +121,17 @@ interface ChatSpec extends Omit<NewChat, "provider" | "title"> {
   pinned?: boolean;
   archived?: boolean;
   error?: string;
+  /** 親のチャット（表の前の key。子は親の最後の返答から聞いた） */
+  parent?: string;
+  /** 最後に動いた時刻（何分前。省けば表の位置から決める） */
+  ageMinutes?: number;
 }
 // 作業中（running）は入れない（コアが起動で失敗に直すため）。未読 2・失敗（未読）1・固定 1・アーカイブ 1・子 1・孫 1・ノートのチャット 1
 const specs: ChatSpec[] = [
   { key: "long", title: "長いチャット（120 回）", project_id: alpha.id, group_id: research.id, status: "completed", turns: 120, seed: 7 },
   { key: "parent", title: "子チャットのある親チャット", project_id: alpha.id, status: "completed", turns: 3, seed: 2 },
-  { key: "child", title: "子チャット", project_id: alpha.id, status: "completed", turns: 2, seed: 3 },
-  { key: "grandchild", title: "孫チャット", project_id: alpha.id, status: "completed", turns: 1, seed: 4 },
+  { key: "child", title: "子チャット", project_id: alpha.id, status: "completed", turns: 2, seed: 3, parent: "parent" },
+  { key: "grandchild", title: "孫チャット", project_id: alpha.id, status: "completed", turns: 1, seed: 4, parent: "child" },
   { key: "queued", title: "送信待ちのあるチャット", project_id: alpha.id, status: "completed", turns: 2, seed: 5 },
   { key: "unread", title: "未読のチャット", project_id: alpha.id, group_id: research.id, status: "completed", turns: 2, seed: 6, unread: true },
   { key: "unread2", title: "もう 1 つの未読", project_id: alpha.id, group_id: fixes.id, status: "completed", turns: 1, seed: 8, unread: true },
@@ -129,19 +141,24 @@ const specs: ChatSpec[] = [
   { key: "archived", title: "アーカイブしたチャット", project_id: alpha.id, status: "completed", turns: 1, seed: 12, archived: true },
   { key: "note", title: "計画のノートのチャット", project_id: alpha.id, status: "completed", turns: 1, seed: 13, note_path: "plan.md" },
 ];
+// 表の位置から時刻を決めるのは、この 12 件（サイドバーのために足すものは、それより古い時刻を書く）
+const placedCount = specs.length;
+const projectIds = { alpha: alpha.id, gamma: gamma.id };
+const groupIds = { research: research.id, fixes: fixes.id };
+for (const { project, group, worktree, ...spec } of SIDEBAR_CHATS) {
+  specs.push({ ...spec, project_id: projectIds[project], group_id: group ? groupIds[group] : null, worktree_path: worktree ? worktreeDir : null });
+}
 const chatIds: Record<string, number> = {};
 const setEventTime = db.prepare("UPDATE chat_events SET created_at = ? WHERE id = ?");
 const setChatTimes = db.prepare("UPDATE chats SET created_at = ?, active_at = ?, turn_started_at = ? WHERE id = ?");
 specs.forEach((spec, i) => {
-  const { key, turns, seed, unread, pinned, archived, error, ...input } = spec;
-  // 子は 1 つ前（親・子）の最後の返答から聞いた
-  const parentKey = key === "child" ? "parent" : key === "grandchild" ? "child" : null;
-  const parentId = parentKey ? chatIds[parentKey] : null;
+  const { key, turns, seed, unread, pinned, archived, error, parent, ageMinutes, ...input } = spec;
+  const parentId = parent ? chatIds[parent] : null;
   const parentEvent = parentId ? (db.prepare("SELECT max(id) AS id FROM chat_events WHERE chat_id = ?").get(parentId) as { id: number }).id : null;
   const chat = store.chats.create({ ...input, provider: "claude", parent_chat_id: parentId, parent_event_id: parentEvent });
   chatIds[key] = chat.id;
   // 新しいチャットほど上（12 番目のチャットの終わりが 5 分前、1 つ前ごとに 37 分ずつさかのぼる）
-  const end = now - (5 + (specs.length - 1 - i) * 37) * MINUTE;
+  const end = now - (ageMinutes ?? 5 + (placedCount - 1 - i) * 37) * MINUTE;
   const events = scenarioChat({ turns, seed, chatId: chat.id });
   let lastUser = end;
   events.forEach((event, j) => {
@@ -155,7 +172,11 @@ specs.forEach((spec, i) => {
   if (pinned) store.chats.setPinned(chat.id, true);
   if (error) store.chats.update(chat.id, { error });
   if (archived) store.chats.archive(chat.id, true, new Date(end + MINUTE));
+  if (input.worktree_path) store.chats.setWorkplace(chat.id, input.worktree_path, ALPHA_WORKTREE.branch);
 });
+// 親ごとアーカイブした親と子（子を作ったあとで親をアーカイブする。子も親と一緒にアーカイブした印になる）
+for (const key of ARCHIVED_WITH_CHILDREN) store.chats.archive(chatIds[key] as number, true, new Date(now - 590 * MINUTE));
+const taskId = seedTask(db, alpha.id, chatIds, ago(3 * 24 * 60 * MINUTE));
 
 // 送信待ち 3 件（自動で送るのを止め、2 件目のあとに「ここまで」の線。止めてあるので、起動しても送らず、再開の確かめも出ない）
 const queued = (n: number, text: string): QueuedMessage => ({ id: `fixture-queue-${n}`, text, attachments: [], options: {}, created_at: ago((10 - n) * MINUTE) });
@@ -182,12 +203,14 @@ db.close();
 
 const fixture = {
   seededAt: new Date(now).toISOString(),
-  projects: { alpha: alpha.id, beta: beta.id },
+  projects: { alpha: alpha.id, beta: beta.id, gamma: gamma.id },
   groups: { research: research.id, fixes: fixes.id },
   chats: chatIds,
+  tasks: { list: taskId },
+  worktrees: { list: worktreeDir },
   snippets: snippetIds,
   dbConnections: { sample: connection.id },
   notes: ["plan.md", "todo.md", "meeting.md", "ideas/backlog.md"],
 };
 fs.writeFileSync(path.join(dir, "fixture.json"), `${JSON.stringify(fixture, null, 2)}\n`);
-console.log(`決まったデータを作りました: ${dir}（チャット ${specs.length}・プロジェクト 2）`);
+console.log(`決まったデータを作りました: ${dir}（チャット ${specs.length}・プロジェクト 3（しまったもの 1））`);

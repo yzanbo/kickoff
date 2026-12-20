@@ -2,6 +2,7 @@ import { Check, Plus } from "lucide-react";
 import { useState } from "react";
 import type { Project } from "@shared/projects/types";
 import { SearchPickFlyout } from "@/foundation/ui/kit/MenuFlyout";
+import { isMoveTargetProject } from "@shared/projects/kinds";
 import { sidebarOrder } from "@shared/projects/order";
 import { useProjects } from "@/features/projects/ui/stores/projects";
 import { projectsKeys } from "./keys";
@@ -9,7 +10,7 @@ import { projectsKeys } from "./keys";
 /**
  * メニューの項目の横に開く、プロジェクトを選ぶ一覧:
  * 上に「プロジェクトを検索または作成」の欄、その下に「新規プロジェクト」、区切り線、プロジェクトの一覧（サイドバーの並び。
- * 先頭に共通。いまのプロジェクトにチェック。しまったものは出さない）。検索欄で先頭を選ぶキー（projectsKeys.pickFirst。既定は Enter）で、絞り込んだ先頭を選び、
+ * 先頭に共通。いまのプロジェクトにチェック。チャットを移せない先（isMoveTargetProject でないもの）は出さない）。検索欄で先頭を選ぶキー（projectsKeys.pickFirst。既定は Enter）で、絞り込んだ先頭を選び、
  * 合うものがなければ書いた名前で新しく作る。
  * 探す欄・置き場所・↑↓・← で戻るは SearchPickFlyout
  */
@@ -34,7 +35,7 @@ export function ProjectPickFlyout({
   const [query, setQuery] = useState("");
 
   const words = query.trim().toLowerCase();
-  const shown = sidebarOrder(projects).filter((p) => !words || p.name.toLowerCase().includes(words));
+  const shown = sidebarOrder(projects).filter((p) => isMoveTargetProject(p) && (!words || p.name.toLowerCase().includes(words)));
   const pick = (project: Project) => (project.id === current ? onBack() : onPick(project));
 
   return (

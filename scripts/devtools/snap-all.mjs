@@ -1,24 +1,28 @@
 // 決まったデータの開発版（npm run dev:fixture。CDP 9335）で主な画面を順に記録し、変更の前後で比べる。
 //
-//   node scripts/devtools/snap-all.mjs take <名前> [--only <画面>,<画面>]
+//   node scripts/devtools/snap-all.mjs take <名前> [--only <画面>,<画面>]（sidebar~ で終わる名前はサイドバーの組すべて）
 //   node scripts/devtools/snap-all.mjs diff <前> <後> [--style] [--limit 40]
 //
 // 意味の記録（devtools/semantic.mjs）は test-records/ui/<名前>/<画面>.<テーマ>.json（コミットする）、
 // スタイルつきの記録と CSS の規則（ui-snapshot.mjs の take・css と同じ形）は .snapshots/<名前>/（コミットしない）。
 // 画面ごとに保存を空にしてテーマと画面の設定だけを置き、時計を決まった起点に戻して読み込み直してから、記録が 1 秒変わらなくなるのを待って取る
 // （画面の時計は読み込んでから進むので、毎回読み込み直して「n 分前」をそろえる）。終わったら localStorage を元に戻す。
-// 記録は npm run fixture:seed で作り直して起動した直後に取る（通しの確かめは DB の接続の最後に使った時刻などをコアに残す）
+// 記録は npm run fixture:seed で作り直して起動した直後に取る（通しの確かめは DB の接続の最後に使った時刻などをコアに残す）。
+// サイドバーの見え方の組（sidebar~<組の名前>。sidebarSnaps.mjs）は、サイドバーだけを 1 つのテーマで撮る
 import fs from "node:fs";
 import path from "node:path";
-import { STORAGE_IMPORTS, cdpPort, connectPage, press, rendererModule, resetPage, sleep, withSavedStorage } from "./cdp.mjs";
+import { STORAGE_IMPORTS, api, cdpPort, connectPage, press, rendererModule, resetPage, sleep, withSavedStorage } from "./cdp.mjs";
 import { fixedClockSource } from "./clock.mjs";
 import { FIXTURE, readFixture } from "./fixture.mjs";
-import { SEMANTIC_JS, diffSemantic, formatSemantic, formatSemanticDiff } from "./semantic.mjs";
+import { SEMANTIC_JS, diffSemantic, formatSemantic, formatSemanticDiff, semanticJs } from "./semantic.mjs";
+import { SIDEBAR_COMBOS_JS, sidebarScreens } from "./sidebarSnaps.mjs";
 import { CSS_RULES_JS, SNAPSHOT_JS, diffRecords } from "../ui-snapshot.mjs";
 
 const RECORDS_DIR = path.resolve("test-records/ui");
 const STYLES_DIR = path.resolve(".snapshots");
 const THEMES = ["dark", "light"];
+/** 一覧などが届くまで画面に出る文（DB の画面の接続の一覧など、画面ごとに「読み込み中…」と出す） */
+const LOADING_TEXT = "読み込み中";
 
 /** ツールパネルでその画面を見せた、プロジェクト alpha の画面（ボード・チャット以外の画面はどれもツールパネルで開く。画面の開く関数 openToolView を呼ぶ） */
 const sideScreen = (name, title, view) => ({
@@ -30,7 +34,8 @@ const sideScreen = (name, title, view) => ({
 
 /**
  * 記録する画面。hash は fixture.json の ID から作る。keys: 読み込んだあとに押すキー（⌘ つき）。
- * pre: 読み込んだあとに画面で流す文（fixture.json から作る関数でもよい。画面のモジュールは開発の Vite から import する）
+ * pre: 読み込んだあとに画面で流す文（fixture.json から作る関数でもよい。画面のモジュールは開発の Vite から import する）。
+ * 省ける項目: local（テーマのほかに置く保存）・root（意味の記録を取る根）・themes（撮るテーマ。省けば THEMES のすべて）
  */
 export const SCREENS = [
   { name: "all-projects", title: "全プロジェクトのボード", hash: () => "#/" },
@@ -65,26 +70,28 @@ const ANIMATIONS_DONE_JS = `(async () => {
 })()`;
 
 /** 意味の記録が quietMs の間変わらなくなるまで待って返す（読み込み・段階の描画・動きが終わるのを待つ） */
-async function settledSemantic(page, { quietMs = 1000, timeoutMs = 20000 } = {}) {
+async function settledSemantic(page, { expr = SEMANTIC_JS, quietMs = 1000, timeoutMs = 20000 } = {}) {
   const t0 = Date.now();
   let last = null;
   let since = 0;
   while (Date.now() - t0 < timeoutMs) {
-    const now = await page.evaluate(SEMANTIC_JS);
+    const now = await page.evaluate(expr);
     if (now !== last) [last, since] = [now, Date.now()];
-    else if (Date.now() - since >= quietMs) return JSON.parse(now);
+    // 「読み込み中…」のままの間は落ち着いたとみなさない（起動の直後は、あとから読む部品（DB の画面など）の読み込みが 1 秒を超えることがある）
+    else if (Date.now() - since >= quietMs && !now.includes(LOADING_TEXT)) return JSON.parse(now);
     await sleep(250);
   }
-  throw new Error(`画面が ${timeoutMs / 1000} 秒で落ち着きません（${JSON.parse(last).hash}）`);
+  const loading = last?.includes(LOADING_TEXT) ? `「${LOADING_TEXT}」のまま` : "";
+  throw new Error(`画面が ${timeoutMs / 1000} 秒で落ち着きません${loading}（${JSON.parse(last).hash}）`);
 }
 
 /** 1 つの画面を 1 つのテーマで開いて記録する */
 async function takeScreen(page, screen, theme, fixture, { name }) {
-  await resetPage(page, { local: { "kickoff:shell:theme": theme }, hash: screen.hash(fixture), clearSession: true });
+  await resetPage(page, { local: { ...screen.local, "kickoff:shell:theme": theme }, hash: screen.hash(fixture), clearSession: true });
   const pre = typeof screen.pre === "function" ? screen.pre(fixture) : screen.pre;
   if (pre) await page.evaluate(`(async () => { ${pre} })()`);
   for (const key of screen.keys ?? []) await press(page, key, { meta: true });
-  const semantic = await settledSemantic(page);
+  const semantic = await settledSemantic(page, { expr: screen.root ? semanticJs(screen.root) : SEMANTIC_JS });
   const file = `${screen.name}.${theme}`;
   fs.writeFileSync(path.join(RECORDS_DIR, name, `${file}.json`), formatSemantic(semantic));
   // スタイルつきの記録はピントを外し動きを止めるので、意味の記録のあとに取る。開閉の動きの途中の高さを記録しないよう、終わりのある動きが済むのを待つ
@@ -94,18 +101,23 @@ async function takeScreen(page, screen, theme, fixture, { name }) {
   console.log(`${file}: ${semantic.count} 物（${semantic.hash}）`);
 }
 
+/** --only の 1 つに当たるか（sidebar~ のように ~ で終わるものは、その頭の名前すべて） */
+const picked = (only, screen) => !only || only.some((o) => screen.name === o || (o.endsWith("~") && screen.name.startsWith(o)));
+
 async function take(name, only) {
   if (!name) throw new Error("記録の名前を指定してください");
   const fixture = readFixture();
-  const screens = only ? SCREENS.filter((s) => only.includes(s.name)) : SCREENS;
   for (const dir of [RECORDS_DIR, STYLES_DIR]) fs.mkdirSync(path.join(dir, name), { recursive: true });
   const page = await connectPage({ port: cdpPort([...process.argv, "--fixture"]) });
   try {
     await page.send("Page.enable");
+    // サイドバーの組は、画面のページで保存の宣言から作る（下書きを残すための DB の印はコアに聞く）
+    const { database_id: databaseId } = await api("GET", "/api/status", null, { port: FIXTURE.api, dataDir: FIXTURE.dataDir });
+    const screens = [...SCREENS, ...sidebarScreens(await page.evaluate(SIDEBAR_COMBOS_JS), fixture, databaseId)].filter((s) => picked(only, s));
     const { identifier } = await page.send("Page.addScriptToEvaluateOnNewDocument", { source: fixedClockSource(FIXTURE.now) });
     try {
       await withSavedStorage(page, async () => {
-        for (const theme of THEMES) for (const screen of screens) await takeScreen(page, screen, theme, fixture, { name });
+        for (const theme of THEMES) for (const screen of screens) if ((screen.themes ?? THEMES).includes(theme)) await takeScreen(page, screen, theme, fixture, { name });
       });
     } finally {
       await page.send("Page.removeScriptToEvaluateOnNewDocument", { identifier }).catch(() => {});

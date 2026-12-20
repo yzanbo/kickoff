@@ -1,6 +1,6 @@
 # 画面の土台（`src/foundation/ui`）
 
-機能の言葉を持たない画面の部品と仕組み（2 つ以上の機能が使い、機能の型・クラス名を持たない）。機能のものは `src/features/<機能>/ui`、CSS・Markdown は `styles/`・`markdown/` の AGENTS.md、App・起動・ステータスバーは `@/app/renderer/`。
+画面の部品と仕組み（2 つ以上の機能が使い、機能の言葉・型・クラス名を持たない）。機能のものは `src/features/<機能>/ui`、CSS・Markdown は `styles/`・`markdown/` の AGENTS.md、App・起動・ステータスバーは `@/app/renderer/`。
 
 ## API の一覧
 - `store/`: `createStore`・`createKeyedStore`・`createCell`・`createSignal`・`createRegistry`・`useController`（店はこれだけ）・`settings/appSettings`
@@ -30,7 +30,7 @@
 - 裏のタブは `Activity` の hidden で止める。隠すと effect が流れ直すので、外の値は `useSyncExternalStore` で読み、隠しても続ける仕事は殻に置く。
 - memo した部品・`Markdown` へ描くたびに新しい値を渡さない。店の値は中身が同じなら同じ参照を返す。速く変わる値（書いている途中の返答）は state に入れない。
 - 長い一覧は仮想スクロールか段階に分けて描き、行の DOM を読む前に `ensureAllRows()`。`content-visibility` で省いた行の中の位置を読まない。
-- ドラッグ中の見た目を変える state は `startDragGhost` の `after` で（`dragstart` の中で描き直すと取り消される）。端のスクロールは `dragAutoScroll.ts`。
+- ドラッグ中の見た目を変える state は `startDragGhost` の `after` で（`dragstart` の中だと取り消される）。落とし先の印は `useOverMark`、端のスクロールは `dragAutoScroll.ts`。
 - 戻る・進むは画面単位の履歴（`useHashRoute` が描く前に積む。たどるときは `replace`）。動けない方向は無効にする。
 - ページの ⌘F は `kit/usePageFind`（要素は `position: relative`。エディタの検索に任せるなら `native`）。チャットの中の検索は捕捉で先に受ける。
 - 重いもの（Mermaid・図・色付け）は `useNearViewport` で手前から。色付けは Web Worker。

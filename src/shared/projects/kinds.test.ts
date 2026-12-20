@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeProject } from "./testing";
-import { activeUserProjectsIn, hasUserProjects, isActiveProject, isActiveUserProject, isCommonProject, isCommonProjectIn, isUserProject, projectOwnerLabel } from "./kinds";
+import { activeUserProjectsIn, hasUserProjects, isActiveProject, isActiveUserProject, isCommonProject, isCommonProjectIn, isMoveTargetProject, isUserProject, moveTargetRefusal, projectOwnerLabel } from "./kinds";
 
 const ARCHIVED = { archived_at: "2026-01-01T00:00:00.000Z" };
 
@@ -18,6 +18,15 @@ test("isActiveProject・isActiveUserProject: アーカイブしていないも�
   assert.equal(isActiveProject(makeProject(1)), true);
   assert.equal(isActiveProject(makeProject(2, ARCHIVED)), false);
   assert.equal(isActiveProject(makeProject(3, { kind: "common" })), true);
+});
+
+test("isMoveTargetProject・moveTargetRefusal: チャットを移せるのは共通とアーカイブしていない利用者のプロジェクトで、アーカイブしたものは名前を添えて断る", () => {
+  assert.equal(isMoveTargetProject(makeProject(1)), true);
+  assert.equal(isMoveTargetProject(makeProject(2, { kind: "common" })), true);
+  assert.equal(isMoveTargetProject(makeProject(3, ARCHIVED)), false);
+  assert.equal(moveTargetRefusal(makeProject(1)), null);
+  assert.equal(moveTargetRefusal(makeProject(2, { kind: "common" })), null);
+  assert.equal(moveTargetRefusal(makeProject(3, { ...ARCHIVED, name: "古い" })), "アーカイブしたプロジェクト「古い」へは、チャットを移せません");
 });
 
 test("activeUserProjectsIn: 渡した ID の順に、ない・アーカイブした・共通のプロジェクトを外して引く", () => {

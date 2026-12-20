@@ -1,9 +1,9 @@
-import { useState, type DragEvent } from "react";
+import type { DragEvent } from "react";
 import type { Chat } from "@shared/chat/types";
 import type { ChatGroup } from "@shared/groups/types";
 import { showDropHint } from "@/foundation/ui/kit/DropHint";
 import { useReorder } from "@/foundation/ui/kit/drag/useReorder";
-import { useDragEnd } from "@/foundation/ui/kit/drag/dragKind";
+import { useOverMark } from "@/foundation/ui/kit/drag/overMarks";
 import { ensureAllRows } from "@/foundation/ui/hooks/useProgressiveRows";
 import { moveInList } from "@/foundation/ui/lib/moveInList";
 import { UNGROUPED_SORT_ID } from "@/features/groups/ui";
@@ -63,15 +63,11 @@ export function useGroupDrop({
   });
   /** 並べ替えの並びの中の ID（「No Group」は並べ替えるときだけ UNGROUPED_SORT_ID） */
   const sortId = (groupId: number | null) => groupId ?? (sortable ? UNGROUPED_SORT_ID : null);
-  /** ドラッグ中のチャットを重ねている先（グループの ID / "none" はグループなし） */
-  const [over, setOver] = useState<number | "none">();
-  /** 重ねているチャットを、いまは落とせない理由（なければ null） */
-  const [blocked, setBlocked] = useState<string | null>(null);
-  // 中の行（並べ替え・子にする行）が stopPropagation すると、このグループは dragleave も drop も受けないので、ドラッグが終わったら必ず消す
-  useDragEnd(() => {
-    setOver(undefined);
-    setBlocked(null);
-  }, over !== undefined);
+  /**
+   * ドラッグ中のチャットを重ねている先（key はグループの ID / "none" はグループなし、detail はいまは落とせない理由。なければ null）。
+   * いまの dragover で受けたときだけ（中の行（並べ替え・子にする行）が受けて stopPropagation したら消える）
+   */
+  const { mark, put, clear } = useOverMark<number | "none", string | null>();
   const planOf = (chats: Chat[], groupId: number | null) => planGroupDrop(chats, { projectId, groupId, handles }, chatDropLookup);
   /**
    * ドラッグ中の物の扱い（チャットでも下書きでもなければ null。下書きは ok か pass）。ほかのウィンドウから運んでいる間は中身を読めないので、
@@ -92,8 +88,7 @@ export function useGroupDrop({
       if (!v || v.kind === "pass" || v.kind === "ignore") return;
       if (keeps(v)) e.stopPropagation();
       const reason = v.kind === "blocked" ? v.reason : null;
-      if (reason !== blocked) setBlocked(reason);
-      setOver(groupId ?? "none");
+      put(e, groupId ?? "none", reason);
       if (reason) return showDropHint(reason, e.clientX, e.clientY);
       e.preventDefault();
       e.dataTransfer.dropEffect = "move";
@@ -101,13 +96,11 @@ export function useGroupDrop({
     },
     onDragLeave: (e: DragEvent) => {
       if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
-      setOver(undefined);
-      setBlocked(null);
+      clear(groupId ?? "none");
       reorder.leave(e, sortId(groupId));
     },
     onDrop: (e: DragEvent) => {
-      setOver(undefined);
-      setBlocked(null);
+      clear();
       if (reorder.drop(e, sortId(groupId))) return;
       e.preventDefault();
       if (!CHAT_DRAG.isIn(e)) {
@@ -129,5 +122,5 @@ export function useGroupDrop({
     },
   });
 
-  return { reorder, over, blocked: over === undefined ? null : blocked, dropProps };
+  return { reorder, over: mark?.key, blocked: mark?.detail ?? null, dropProps };
 }
