@@ -1,5 +1,5 @@
 import { Archive, Folder } from "lucide-react";
-import { Fragment, memo, useState, type ReactNode } from "react";
+import { Fragment, memo, useLayoutEffect, useState, type ReactNode } from "react";
 import type { Chat } from "@shared/chat/types";
 import { COLUMN_LOOKS } from "@shared/chat/stateLooks";
 import type { ChatGroup } from "@shared/groups/types";
@@ -30,6 +30,9 @@ import { StartChatGuide, workspaceHeads } from "./sidebarHeads";
 import { familyCounts, familyIndex } from "./familyCounts";
 import { BucketTree } from "./BucketTree";
 import type { RowEntry } from "./rowTableModel";
+import { pageTableId } from "./rowOrderModel";
+import { projectFold } from "./sidebarFrameModel";
+import { rowTables } from "./sidebarStores";
 
 // プロジェクトを切り替えても、中身の変わらないページは描き直さない
 export const WorkspacePage = memo(function WorkspacePage({
@@ -83,6 +86,8 @@ export const WorkspacePage = memo(function WorkspacePage({
     reorderScope: rowReorder.scope,
   });
   const { query, setQuery, keyword, stateFilter, setStateFilter } = list.filter;
+  // 行の表を、キーの操作が読む登録先に置く（描いた直後。開閉はプロジェクトの p<ID>）
+  useLayoutEffect(() => rowTables.set(pageTableId(project.id), { table: list.table, fold: projectFold(project.id) }), [project.id, list.table]);
   // 一覧を開いた直後（まとめ方・並び順・開閉・アーカイブ済みを出すか・チャットが届いたかが変わったとき）は画面に入る数の行だけを描き、
   // 最初の描画のあとに残りを描く（見えていない裏のページは初めは描かない）
   const rowBudget = useProgressivePage(`${grouping}/${order}/${collapsed ? 1 : 0}/${list.showArchived ? 1 : 0}/${chats.length > 0 ? 1 : 0}`, hidden);
@@ -187,7 +192,6 @@ export const WorkspacePage = memo(function WorkspacePage({
       </Collapse>
       {sections.menuElement}
       {colors.menuElement}
-      {rows.menuElement}
     </section>
   );
 });

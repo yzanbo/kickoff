@@ -91,7 +91,7 @@ export const chatSettings = {
   fileOpenIn: storage.settings.fileOpenIn,
 };
 export { busyBlockReason } from "./state/chatBusy";
-export { useChatRename } from "./useChatRename";
+export { chatTitleEditor, useChatRename } from "./useChatRename";
 export { workingFor } from "./currentWork";
 export { useChatActivity } from "./currentWorkStore";
 export { ChatTitleInput } from "./ChatTitleInput";

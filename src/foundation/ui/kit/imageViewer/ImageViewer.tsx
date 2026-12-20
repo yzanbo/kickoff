@@ -5,7 +5,7 @@ import { useModalDialog } from "@/foundation/ui/hooks/useModalDialog";
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { imageKeys } from "@/foundation/ui/kit/keys";
-import { rovingStep } from "@/foundation/ui/kit/list/useRovingList";
+import { rovingStep } from "@/foundation/ui/kit/list/roving";
 import { ImageView, type ViewerImage } from "./ImageView";
 import { ViewerHead } from "./ViewerHead";
 

@@ -1,5 +1,5 @@
 import { useEffectEvent, useLayoutEffect, useState, type RefObject } from "react";
-import { stepIndex } from "@/foundation/ui/kit/list/useRovingList";
+import { stepIndex } from "@/foundation/ui/kit/list/roving";
 import { useOptionalActivityNav, usePortValue } from "@/features/chat/ui";
 import { agentScope, focusedRowIndexes, type ActivityRow } from "./activityRows";
 import type { SubagentTree } from "@/features/subagents/ui";

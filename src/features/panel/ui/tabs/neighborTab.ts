@@ -1,5 +1,5 @@
 // 次・前のタブ（⌘} / ⌘{）: ピントのある欄（⌘W と同じ tabKeysPanelKey）の、ピントのあるペインで、見た目の並びの隣のタブを表示する。端では反対の端へ回る
-import { stepItem } from "@/foundation/ui/kit/list/useRovingList";
+import { stepItem } from "@/foundation/ui/kit/list/roving";
 import { focusedPane } from "@/features/panel/ui/layout/paneTree";
 import { tabKeysTarget } from "@/features/panel/ui/panelHost";
 import { showTab } from "@/features/panel/ui/state/actions";

@@ -12,19 +12,24 @@ import { ProjectNav } from "./ProjectNav";
 import { chatListSettings } from "@/features/chatList/ui";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import type { SidebarController } from "./useSidebar";
-import { keepRowFocus, rowChatOrder, useChatSelectionState, visibleRows, withChildChats } from "@/features/chatList/ui";
+import { useChatSelectionState, withChildChats } from "@/features/chatList/ui";
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
 import { PaneButton } from "@/features/panel/ui";
 import { storage } from "./storage";
 import { NavRows } from "./NavRows";
 import { ensureAllRows } from "@/foundation/ui/hooks/useProgressiveRows";
-import { rovingStep, stepIndex, stepItem } from "@/foundation/ui/kit/list/useRovingList";
+import { rovingStep, stepItem } from "@/foundation/ui/kit/list/roving";
 import { useProjects } from "@/features/projects/ui";
 import { chatKeys, knownChat, toggleChatsRead, useChatsByProject, useChatsLoaded, useChildChats } from "@/features/chat/ui";
 import { useGroupsOf } from "@/features/groups/ui";
 import { sidebarKeys } from "./keys";
 import { chatSteps } from "./commands";
 import { SidebarSelectionContext } from "./sidebarSelection";
+import { SidebarRowMenu } from "./SidebarRowMenu";
+import { rangeOrder, spotOf, stepOrder, stepRow } from "./rowOrderModel";
+import { sidebarRows } from "./sidebarStores";
+import { focusedRowKey, focusRow, keepRowFocus } from "./rowFocus";
+import type { RowKey } from "./rowKeyModel";
 
 /** チャットの行を移るキーと、移って選ぶものに足すキー（sidebarKeys） */
 const MOVE_KEYS = { next: sidebarKeys.nextChat, previous: sidebarKeys.previousChat };
@@ -58,54 +63,56 @@ export function Sidebar({ sidebar, onNewChat, newChatProject, onSearch, onNewPro
   const groupsOf = useGroupsOf(projects.map((p) => p.id));
   const groups = Object.fromEntries(projects.map((p) => [p.id, groupsOf(p.id)]));
   // チャットの複数選択（⌘ / Shift を押しながらクリック）。サイドバー全体で 1 つ。選び始めたときは、開いているチャットも選んだものに入れる（Finder と同じ）。
-  // 子チャット（孫も）の行も選べる（親の下・要対応・状態で絞ったときの行。アーカイブ済みは一覧の下に出すときだけ）
+  // 子チャット（孫も）の行も選べる（親の下・要対応・状態で絞ったときの行。アーカイブ済みは一覧の下に出すときだけ）。
+  // 範囲は見えている行の並び（2 か所に出るチャットは 2 回入る）で決め、押した行は行のキーでその並びの中の位置を引く
   const childChats = useChildChats({ archived: showArchivedChats });
   const selectable = withChildChats(chats, childChats);
   const selection = useChatSelectionState(
     Object.values(selectable).flatMap((list) => list.map((r) => r.id)),
-    undefined,
+    () => rangeOrder(sidebarRows()),
     route.name === "chat" ? route.chatId : null,
+    (row) => () => spotOf(sidebarRows(), row as RowKey),
   );
   // チャットの行を移るキー（既定 ↑↓）で、チャットの行を移る（サイドバーにピントがあるとき。開く Space・名前を変える Enter は行のキー（ChatRow）。
   // 選ぶものに足すキー（既定 ⇧↑ / ⇧↓）は、移る前と移った先の行を選ぶものに足す）。既読と未読を切り替えるキー（既定 ⌘⇧U。チャットの画面と同じ）は、
-  // 選んだチャット（選んでいなければピントのある行のチャット）を切り替える
+  // 選んだチャット（選んでいなければピントのある行のチャット）を切り替える。移る先・切り替えるチャットは見えている行の並びと行のキーで決める
   useWindowEvent("keydown", (e) => {
     const target = e.target as HTMLElement | null;
     if (!target?.closest(".sidebar-section") || target.closest("input, textarea, select, [role=menu]")) return;
+    const focused = focusedRowKey(target);
     if (matchKeyOf(e, chatKeys.readToggle)) {
-      const row = target.closest<HTMLElement>("a.chat-row");
-      const ids = selection.ids.size > 0 ? [...selection.ids] : [Number(row?.dataset.chatId)];
+      const rows = sidebarRows();
+      const own = focused === null ? undefined : rows[spotOf(rows, focused)];
+      const ids = selection.ids.size > 0 ? [...selection.ids] : own ? [own.chatId] : [];
       const picked = ids.flatMap((id) => knownChat(id) ?? []);
       if (picked.length === 0) return;
       e.preventDefault();
-      if (row) keepRowFocus(row);
+      if (focused !== null) keepRowFocus(focused);
       return void toggleChatsRead(picked);
     }
     const selectStep = rovingStep(e, SELECT_KEYS);
     const step = selectStep ?? rovingStep(e, MOVE_KEYS);
     if (step === null) return;
-    // 開いた直後でまだ描いていない行があれば、先にすべて描く（最後の行まで移れるように）
+    // 開いた直後でまだ描いていない行があれば、先にすべて描く（移った先の行にピントを当てられるように）
     ensureAllRows();
-    const rows = visibleRows();
-    if (rows.length === 0) return;
-    const current = rows.indexOf(target.closest<HTMLElement>("a.chat-row") as HTMLElement);
+    const rows = sidebarRows();
+    const from = focused === null ? -1 : spotOf(rows, focused);
     // 移るキーは端で回り込む（最後の次は先頭。候補・メニューと同じ決まり）。選ぶものに足すキーは端で止まる（回り込むと離れた 2 か所が選ばれる。Finder と同じ）
-    const next = rows[stepIndex(current, step, rows.length, selectStep === null)];
+    const next = stepRow(rows, from, step, selectStep === null);
+    if (next === null) return;
     e.preventDefault();
-    next.focus();
-    next.scrollIntoView({ block: "nearest" });
+    focusRow(next.key);
     if (selectStep !== null) {
-      if (current >= 0) selection.add(Number(rows[current].dataset.chatId), rows[current]);
-      selection.add(Number(next.dataset.chatId), next);
+      if (from >= 0) selection.add(rows[from].chatId, rows[from].key);
+      selection.add(next.chatId, next.key);
     }
   });
-  // 次・前のチャットを開く（既定はキーなし。commands.ts）: サイドバーに並ぶ順で、開いているチャットの隣を開く（端では回り込み、開いていなければ先頭・最後。
-  // 閉じていても開いたときと同じ並び）。メインのウィンドウのサイドバーだけが受ける
+  // 次・前のチャットを開く（既定はキーなし。commands.ts）: サイドバーに並ぶ順（同じチャットの 2 つ目からの行は除く）で、開いているチャットの隣を開く
+  // （端では回り込み、開いていなければ先頭・最後。閉じていても開いたときと同じ並び）。メインのウィンドウのサイドバーだけが受ける
   useCommandHandler(
     chatSteps,
     (step) => {
-      const root = document.querySelector("aside.sidebar");
-      const next = root ? stepItem(rowChatOrder(root), route.name === "chat" ? route.chatId : null, step) : null;
+      const next = stepItem(stepOrder(sidebarRows()), route.name === "chat" ? route.chatId : null, step);
       const chat = next === null ? undefined : knownChat(next);
       if (!chat) return false;
       openTarget({ kind: "chat", projectId: chat.project_id, chatId: chat.id });
@@ -128,6 +135,7 @@ export function Sidebar({ sidebar, onNewChat, newChatProject, onSearch, onNewPro
       <nav className="sidebar-section" aria-label="プロジェクトとチャット">
         <SidebarSelectionContext.Provider value={selection}>
           <ProjectNav chats={chats} selectable={selectable} groups={groups} onNewProject={onNewProject} />
+          <SidebarRowMenu />
         </SidebarSelectionContext.Provider>
       </nav>
       </div>

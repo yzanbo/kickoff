@@ -54,9 +54,12 @@ export const DRAG_HELPERS = `
 /** 画面の中で、条件が真になるまで待つ文（longList.mjs の until。5 秒で投げる） */
 export { until };
 
-/** alpha（hash を渡せばその画面）を開き、ビュー「標準」に view（見え方の項目の一部）を重ねて当て、folds（開閉のキー）を開いて、行が出るまで待つ */
-export async function openSidebar(ctx, view = {}, folds = [], hash = `#/projects/${ctx.fixture.projects.alpha}`) {
-  await ctx.open(hash);
+/**
+ * alpha（hash を渡せばその画面）を開き、ビュー「標準」に view（見え方の項目の一部）を重ねて当て、folds（開閉のキー）を開いて、行が出るまで待つ
+ * （local は開く前に置く localStorage。下書きなど）
+ */
+export async function openSidebar(ctx, view = {}, folds = [], hash = `#/projects/${ctx.fixture.projects.alpha}`, local = {}) {
+  await ctx.open(hash, local);
   await ctx.eval(`(async () => {
     ${STORAGE_IMPORTS}
     ${until("s.readSetting(k.sidebar.viewSelected)", "サイドバーのビューが当たる")}

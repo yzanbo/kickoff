@@ -14,16 +14,19 @@ import type { ProjectNavController } from "./useProjectNav";
 import { WorkspaceDots } from "./WorkspaceDots";
 import { WorkspacePage } from "./WorkspacePage";
 import { archivedHeadAt } from "./projectListModel";
+import type { NavLayout } from "./navLayoutModel";
 
 /**
  * プロジェクトの一覧（layout で出し分ける）:
  * - 縦並び（stack）: 見出しの行・すべてのプロジェクトをまたぐ検索欄・プロジェクトのカードの列（先頭に共通）・下の「新しいプロジェクト」
  * - スライド: 1 ページ = 1 プロジェクトのチャット一覧で、スワイプ・丸・ショートカットで切り替える。横スライドは丸を下に並べて横にスワイプ、
  *   縦スライド（rail）は丸を左に縦に並べて縦にスワイプする（どちらも丸の列の先頭に共通）
- * archivedHead（しまったプロジェクトの見出し。縦並びだけ）・waitingEmpty（要対応がないとき）・topInbox（要対応を上にまとめるとき）・selectionBar は ProjectNav が作る
+ * archivedHead（しまったプロジェクトの見出し。縦並びだけ）・waitingEmpty（要対応がないとき）・topInbox（要対応を上にまとめるとき）・selectionBar は ProjectNav が作る。
+ * 閉じたプロジェクトも開いて見せるか・全体の検索に合うものがない知らせを出すかは、出し分けの結果（shape）が決める
  */
 export function ProjectList({
   nav,
+  shape,
   chats,
   groups,
   onNewProject,
@@ -33,6 +36,7 @@ export function ProjectList({
   selectionBar,
 }: {
   nav: ProjectNavController;
+  shape: Extract<NavLayout, { kind: "projects" }>;
   chats: Record<number, Chat[]>;
   groups: Record<number, ChatGroup[]>;
   onNewProject: () => void;
@@ -41,7 +45,7 @@ export function ProjectList({
   topInbox: ReactNode;
   selectionBar: ReactNode;
 }) {
-  const { ordered, index, isArchived, reorder, collapsedMap, filterByWaiting, allSearch, compact, compactProjects, projectMenu, pending } = nav;
+  const { ordered, index, isArchived, reorder, collapsedMap, allSearch, compact, compactProjects, projectMenu, pending } = nav;
   const stack = nav.layout === "stack";
   const rail = nav.layout === "rail";
   // 丸の角の状態ごとの数は、子チャットも数える（見出しの数・要対応と同じ）
@@ -74,7 +78,7 @@ export function ProjectList({
                   chats={chats[p.id] ?? NO_CHATS}
                   groups={groups[p.id] ?? NO_GROUPS}
                   hidden={false}
-                  collapsed={!filterByWaiting && !allSearch.keyword && collapsedMap.get(p.id)}
+                  collapsed={!shape.forceOpen && collapsedMap.get(p.id)}
                   onCollapsedChange={collapsedMap.set}
                   searchAll={allSearch.keyword}
                   headDrag={reorder.handle(p.id)}
@@ -84,7 +88,7 @@ export function ProjectList({
           ))}
           {archivedAt === ordered.length && archivedHead}
           {waitingEmpty}
-          {allSearch.keyword && ordered.length === 0 && <p className="empty-note chat-search-empty search-all-empty">「{allSearch.keyword}」に一致するチャットはありません</p>}
+          {shape.searchEmpty && <p className="empty-note chat-search-empty search-all-empty">「{allSearch.keyword}」に一致するチャットはありません</p>}
         </div>
         {selectionBar}
         <div className="workspace-switcher stack">
@@ -127,7 +131,7 @@ export function ProjectList({
                 chats={chats[p.id] ?? NO_CHATS}
                 groups={groups[p.id] ?? NO_GROUPS}
                 hidden={i !== index}
-                collapsed={!filterByWaiting && collapsedMap.get(p.id)}
+                collapsed={!shape.forceOpen && collapsedMap.get(p.id)}
                 onCollapsedChange={collapsedMap.set}
               />
             ))}
