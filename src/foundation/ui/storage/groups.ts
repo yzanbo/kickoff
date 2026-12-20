@@ -5,7 +5,8 @@ import { defineSetting, defineSettingFamily, KEY_PREFIX, removeStored, type Sett
 
 /**
  * 群の中の宣言に付ける指定。storedAs はキーの名前の部分（kebab）を宣言の名前と別に決める
- * （宣言の名前を変えても、保存した値を引き継ぐため。キーが変わると宣言していないキーとして起動したときに消える）
+ * （宣言の名前を変えても、保存した値を引き継ぐため。キーが変わると宣言していないキーとして起動したときに消える）。
+ * 宣言をほかの機能へ移したときは、前に前の機能の名前と ":" を付ける（"chatList:compact"。キーは前の kickoff:chatList:compact のまま）
  */
 export interface SpecOptions extends SettingOptions {
   storedAs?: string;
@@ -57,12 +58,15 @@ function kebab(name: string): string {
   return name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 }
 
+/** storedAs の形: 名前の部分（小文字の英字と "-"）か、その前に前の機能の名前（英字。namespace と同じ形）と ":" を付けたもの */
+const STORED_AS = /^(?:[a-zA-Z]+:)?[a-z]+(?:-[a-z]+)*$/;
+
 const isFamilySpec = (spec: Spec): spec is FamilySpec<Shape<unknown>> => "family" in spec && spec.family === true;
 const isSingleSpec = (spec: Spec): spec is SingleSpec<Shape<unknown>> => "family" in spec && spec.family === false;
 
 /**
- * 機能の保存のキーを宣言する。キーは kickoff:<namespace>:<名前の kebab か storedAs>（ID ごとは、その後ろに ":" ＋ ID）。
- * namespace は機能のフォルダの名前（土台は ui・shell・external）。純粋（どこにも登録しない）
+ * 機能の保存のキーを宣言する。キーは kickoff:<namespace>:<名前の kebab か storedAs>（storedAs に前の機能の名前があれば kickoff:<storedAs>。
+ * ID ごとは、その後ろに ":" ＋ ID）。namespace は機能のフォルダの名前（土台は ui・shell・external）。純粋（どこにも登録しない）
  */
 export function defineSettings<const N extends string, S extends Record<string, Spec>>(namespace: N, spec: S): SettingsGroup<N, S> {
   if (!/^[a-zA-Z]+$/.test(namespace)) throw new Error(`保存の namespace は英字だけにしてください: ${namespace}`);
@@ -74,8 +78,9 @@ export function defineSettings<const N extends string, S extends Record<string, 
     }
     // storedAs はキーを決めるだけで、設定そのものには渡さない
     const { storedAs, ...options } = item.options;
-    if (storedAs !== undefined && !/^[a-z]+(-[a-z]+)*$/.test(storedAs)) throw new Error(`storedAs は小文字の英字と "-" だけにしてください: ${storedAs}`);
-    const key = `${KEY_PREFIX}${namespace}:${storedAs ?? kebab(name)}`;
+    if (storedAs !== undefined && !STORED_AS.test(storedAs)) throw new Error(`storedAs は小文字の英字と "-" だけ（前の機能から移したものは、その前に機能の名前と ":"）にしてください: ${storedAs}`);
+    // 前の機能の名前があれば namespace の代わりに使う（持ち主の機能を移しても、前のキーのまま読み書きする。重なりは assertGroups が見る）
+    const key = `${KEY_PREFIX}${storedAs?.includes(":") ? storedAs : `${namespace}:${storedAs ?? kebab(name)}`}`;
     settings[name] = isFamilySpec(item) ? (defineSettingFamily(`${key}:`, item.shape, options) as DeclaredSetting) : defineSetting(key, item.shape, options);
   }
   return { namespace, settings } as unknown as SettingsGroup<N, S>;

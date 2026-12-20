@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 import { defineSettings, family, single } from "./groups";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
-import { choice, optionalFlag, readSetting, record, text } from "./settings";
+import { choice, flag, optionalFlag, readSetting, record, text } from "./settings";
 import { storage as legacyKeys } from "./legacyKeys";
 import { storage as shellStorage } from "./storage";
 import { toolPanelOpen } from "./storageKeys";
@@ -10,12 +10,13 @@ import { adoptDatabase, prepareStorage } from "./prepareStorage";
 
 const { local, session } = installMemoryStorage();
 
-// このファイルだけの群（まとまりの開閉・アプリを閉じるまで覚える ID を含むもの・ID を含まないもの）
+// このファイルだけの群（まとまりの開閉・アプリを閉じるまで覚える ID を含むもの・ID を含まないもの・ほかの機能から移したもの）
 const extra = defineSettings("tPrepare", {
   fold: family(optionalFlag(), { ids: true }),
   lastHashes: single(record(), { ids: true, session: true }),
   queueMode: choice(["queue", "tell"], "tell"),
   picked: family(text(), { ids: true }),
+  moved: single(flag(true), { storedAs: "tFormer:moved" }),
 });
 const GROUPS = [shellStorage, legacyKeys, extra];
 const DATABASE_ID = shellStorage.settings.databaseId;
@@ -73,6 +74,17 @@ test("prepareStorage: 宣言していない古いキーを消し、/api/status �
   for (const key of ID_KEYS) assert.equal(local.getItem(key), null, key);
   assert.equal(local.getItem(shellStorage.settings.theme.key), "light");
   assert.equal(readSetting(DATABASE_ID), "db-new");
+});
+
+test("prepareStorage: ほかの機能から移した宣言（storedAs に前の機能の名前）は、前の機能のキーのまま残り、移したあとの宣言で読める", async () => {
+  local.setItem("kickoff:tFormer:moved", "0");
+  local.setItem("kickoff:tFormer:other", "1");
+  serveStatus("db-new");
+  await prepareStorage(GROUPS);
+  assert.equal(local.getItem("kickoff:tFormer:moved"), "0");
+  assert.equal(readSetting(extra.settings.moved), false);
+  // 前の機能のキーでも、宣言していないものは消える
+  assert.equal(local.getItem("kickoff:tFormer:other"), null);
 });
 
 test("prepareStorage: つながらなければ、ID を含むものは捨てない（古いキーは消す）", async () => {
