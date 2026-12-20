@@ -41,9 +41,6 @@ export const DRAFT_DRAG = dragKind<DraggedDraft>("application/x-kickoff-draft", 
 export const GROUP_DRAG_TYPE = "application/x-kickoff-group";
 export const PROJECT_DRAG_TYPE = "application/x-kickoff-project";
 
-/** いまドラッグしているチャットの ID の並び（ドラッグの間だけ。dragover で受けるかを決める。ほかのウィンドウから運んでいる間は undefined） */
-export const draggingChats = (): readonly number[] | undefined => CHAT_DRAG.current();
-
 /** 一覧の行のドラッグの絵を出し、次の回にまだ描いていない一覧の行もすべて描く（落とす先は並んだ行・カードの位置で決める）。count はまとめて運ぶ数 */
 const startRowDrag = (e: DragEvent, after?: () => void, count = 1) => startDragGhost(e, { count, after: () => (ensureAllRows(), after?.()) });
 
@@ -98,10 +95,4 @@ export function useChatDropTargets<K, P>(plan: (chats: Chat[], key: K) => DropVe
     },
     planRules(plan),
   );
-}
-
-/** useChatDropTargets の、落とし先が 1 つの形（サイドバーの「アーカイブ済み」など、グループ以外の落とし先） */
-export function useChatDropTarget<P>(plan: (chats: Chat[]) => DropVerdict<P>, onDrop: (plan: P) => void) {
-  const targets = useChatDropTargets<true, P>((chats) => plan(chats), (p) => onDrop(p));
-  return { over: targets.over === true, blocked: targets.blockedAt(true), props: targets.propsFor(true) };
 }

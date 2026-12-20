@@ -8,13 +8,12 @@ import type { AgentState } from "@shared/chat/types";
 import { cx } from "@/foundation/ui/lib/cx";
 import { chatRowClass, showsPinned } from "./chatRowClass";
 import { anchorPlacement, type Placement } from "@/foundation/ui/lib/floating";
-import { draggedIds, startChatDrag } from "@/features/chatList/ui";
+import { draggedIds, markAt, startChatDrag, useTargetMark } from "@/features/chatList/ui";
 import { open as openTarget } from "@/foundation/ui/navigation/open";
 import { href } from "@/foundation/ui/navigation/router";
 import { chatItemProps } from "@/features/chatList/ui";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
-import { dragAttrs, type DropMark } from "@/foundation/ui/kit/drag/dragAttrs";
-import { useOverMarkAt } from "@/foundation/ui/kit/drag/overMarks";
+import { dragAttrs } from "@/foundation/ui/kit/drag/dragAttrs";
 import { WorktreeChip } from "@/foundation/ui/workplace/WorktreeChip";
 import type { RowReorderProps } from "./useChatRowReorder";
 import { ChatLabel, ChatTitleInput, StatusSlot, chatTitleEditor } from "@/features/chat/ui";
@@ -48,7 +47,7 @@ export function ChatRow({
   after?: ReactNode;
   /** 押したときの開き方（省けばプロジェクトのチャットのパネルで開く。子チャットは別ウィンドウ） */
   onOpen?: () => void;
-  /** ドラッグでの手動の並べ替えの落とし先（入る位置の線の属性と、行に付ける dragover / drop。useChatRowReorder） */
+  /** ドラッグでの手動の並べ替え・子にする落とし先（行の li に付ける。useChatRowReorder） */
   reorder?: RowReorderProps;
 }) {
   // 見出しと同じことを言うので出さない項目（グループ・作業場所は 2 行目のチップ、タスクは名前の番号と状態）・子のバッジ（「子」「孫」）・
@@ -56,8 +55,8 @@ export function ChatRow({
   const { chat, hide, childMark, project } = row;
   // hooks は、下の早い return（名前の変更中）より前に呼ぶ
   const selection = useSidebarSelection();
-  // 並べ替えの線・子にする枠（この行の分だけを読む）
-  const drop = useOverMarkAt<DropMark>(reorder?.mark.owner, reorder?.mark.key);
+  // 並べ替えの線・子にする枠（この行の分だけを読む。落とし先でない行は読まない）
+  const drop = markAt(useTargetMark(reorder ? row.key : undefined));
   // 名前をその場で変えているか・この行のメニューを開いているか（「…」を出したままにし、もう一度押すと閉じる）
   const renaming = useCell(renamingRow, (key) => key === row.key);
   const menuOpen = useCell(rowMenu, (menu) => menu?.key === row.key);
@@ -103,7 +102,7 @@ export function ChatRow({
     else rowMenu.set({ key: row.key, chat, at });
   };
   return (
-    <li className="chat-row-item" data-row-key={row.key} {...dragAttrs(drop)} {...reorder?.handlers}>
+    <li className="chat-row-item" data-row-key={row.key} {...dragAttrs(drop)} ref={reorder?.ref}>
       <a
         ref={link}
         className={chatRowClass({ pinned, active: highlighted, archived: Boolean(chat.archived_at), selected, bold: showsBold(state, chat.unread) })}

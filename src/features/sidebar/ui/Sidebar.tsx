@@ -12,7 +12,7 @@ import { ProjectNav } from "./ProjectNav";
 import { chatListSettings } from "@/features/chatList/ui";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import type { SidebarController } from "./useSidebar";
-import { useChatSelectionState, withChildChats } from "@/features/chatList/ui";
+import { DropReceiverScope, useChatSelectionState, useDropReceiver, withChildChats } from "@/features/chatList/ui";
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
 import { PaneButton } from "@/features/panel/ui";
 import { storage } from "./storage";
@@ -29,6 +29,7 @@ import { SidebarRowMenu } from "./SidebarRowMenu";
 import { rangeOrder, spotOf, stepOrder, stepRow } from "./rowOrderModel";
 import { sidebarRows } from "./sidebarStores";
 import { focusedRowKey, focusRow, keepRowFocus } from "./rowFocus";
+import { SIDEBAR_DROP_RULES } from "./sidebarDrops";
 import type { RowKey } from "./rowKeyModel";
 
 /** チャットの行を移るキーと、移って選ぶものに足すキー（sidebarKeys） */
@@ -51,6 +52,8 @@ interface Props {
  */
 export function Sidebar({ sidebar, onNewChat, newChatProject, onSearch, onNewProject }: Props) {
   const route = useRoute();
+  // チャット・下書きの落とし先の受け手（サイドバーの判断の表で決める）
+  const drops = useDropReceiver(SIDEBAR_DROP_RULES);
   const { projects, loaded: projectsLoaded } = useProjects();
   // プロジェクトとチャットの一覧が初めて届いて描けたら、起動の時刻の記録に知らせる（app/bootMarks.ts）
   const chatsLoaded = useChatsLoaded();
@@ -132,11 +135,14 @@ export function Sidebar({ sidebar, onNewChat, newChatProject, onSearch, onNewPro
       {/* 中身（メインのウィンドウではチャットの囲いと同じ囲い。上の信号機・開閉の行は囲いの外） */}
       <div className="sidebar-body">
       <NavRows newChatProject={newChatProject} onNewChat={onNewChat} onSearch={onSearch} />
-      <nav className="sidebar-section" aria-label="プロジェクトとチャット">
-        <SidebarSelectionContext.Provider value={selection}>
-          <ProjectNav chats={chats} selectable={selectable} groups={groups} onNewProject={onNewProject} />
-          <SidebarRowMenu />
-        </SidebarSelectionContext.Provider>
+      {/* チャット・下書きの落とし先は、ここで受ける 1 つの受け手が決める（落とし先は登録して印を読むだけ） */}
+      <nav className="sidebar-section" aria-label="プロジェクトとチャット" {...drops.rootProps}>
+        <DropReceiverScope value={drops.owner}>
+          <SidebarSelectionContext.Provider value={selection}>
+            <ProjectNav chats={chats} selectable={selectable} groups={groups} onNewProject={onNewProject} />
+            <SidebarRowMenu />
+          </SidebarSelectionContext.Provider>
+        </DropReceiverScope>
       </nav>
       </div>
     </aside>

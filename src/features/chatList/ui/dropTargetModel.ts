@@ -73,6 +73,9 @@ export interface DropTargetRef {
 /** 印（overMarks に入れる中身。dragover ごとに作り直すので、同じなら描き直さないよう文字 1 つ）: blocked = 落とせない（赤）/ ok = 落とせる / 位置 = 落とせて、そこに線・枠 */
 export type TargetMark = "blocked" | "ok" | TargetAt;
 
+/** 印の位置（行の線・枠。位置のない印・印がなければ null） */
+export const markAt = (mark: TargetMark | undefined): TargetAt | null => (mark === "before" || mark === "after" || mark === "into" ? mark : null);
+
 /** カーソルの横に出す文（error = 落とせない理由 / note = 除いたものの知らせ） */
 export interface DropHint {
   text: string;

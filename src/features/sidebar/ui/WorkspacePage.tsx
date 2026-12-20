@@ -13,7 +13,7 @@ import { InlineName } from "@/foundation/ui/kit/InlineName";
 import { SearchField } from "@/foundation/ui/kit/SearchField";
 import { Collapse } from "@/foundation/ui/kit/Collapse";
 import { RowBudgetScope, useProgressivePage } from "@/foundation/ui/hooks/useProgressiveRows";
-import { useChatDragging, useChatLayout } from "@/features/chatList/ui";
+import { targetMarkClass, useChatDragging, useChatLayout } from "@/features/chatList/ui";
 import { NO_CHATS, useChatStates, useChatsWithChildrenByProject } from "@/features/chat/ui";
 import { stateCounts } from "@shared/chat/stateCounts";
 import { ChildChatRows } from "./ChildChatRows";
@@ -126,9 +126,9 @@ export const WorkspacePage = memo(function WorkspacePage({
 
   return (
     <section
-      className={cx("workspace-page", tone.className, drops.projectDrop.over === project.id && (drops.projectDrop.blockedAt(project.id) ? "chat-drop-blocked" : "chat-drop-over"))}
+      className={cx("workspace-page", tone.className, targetMarkClass(drops.projectDrop.mark, { ok: "chat-drop-over", blocked: "chat-drop-blocked" }))}
       data-project-id={project.id}
-      {...drops.projectDrop.propsFor(project.id)}
+      {...drops.projectDrop.props}
       aria-hidden={hidden}
       inert={hidden}
       style={tone.style}
@@ -185,7 +185,7 @@ export const WorkspacePage = memo(function WorkspacePage({
         </RowBudgetScope>
         {/* アーカイブ済みのまとまりがない（まだない・隠している）ときも、チャットをドラッグしている間だけ同じ場所に落とし先を出す */}
         {!list.table.buckets.some((b) => b.bucket.kind === "archived") && chatDragging && (
-          <div className={cx("chat-row ghost archive-drop", drops.archiveDrop.over && (drops.archiveDrop.blocked ? "drop-blocked" : "drop-target"))} {...drops.archiveDrop.props}>
+          <div className={cx("chat-row ghost archive-drop", targetMarkClass(drops.archiveRow.mark))} {...drops.archiveRow.props}>
             <Archive size={13} aria-hidden /> アーカイブ済みへ（落とすとアーカイブ）
           </div>
         )}

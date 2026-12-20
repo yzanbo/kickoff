@@ -1,6 +1,6 @@
 import "./sidebarHeads.css";
 import { Archive, Folder, GitBranch, Inbox, Pin, SquarePen } from "lucide-react";
-import type { HTMLAttributes, MouseEvent, ReactNode } from "react";
+import type { ComponentProps, MouseEvent, ReactNode } from "react";
 import { COLUMN_LOOKS } from "@shared/chat/stateLooks";
 import type { Chat } from "@shared/chat/types";
 import type { StateCounts } from "@shared/chat/stateCounts";
@@ -14,7 +14,7 @@ import { InlineName } from "@/foundation/ui/kit/InlineName";
 import { WORKPLACE_KIND_LABELS } from "@/foundation/ui/workplace/workplace";
 import { BulkSeenItem, NewChatItem } from "@/features/chat/ui";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
-import { bucketMembers, newChatPlaceOf, type ChatBucket } from "@/features/chatList/ui";
+import { bucketMembers, newChatPlaceOf, targetMarkClass, type ChatBucket } from "@/features/chatList/ui";
 import { FOLD_GROUP, FOLD_SECTION } from "./foldLooks";
 import { huedHeadProps } from "./bucketColor";
 import { HeadCounts } from "./HeadCounts";
@@ -24,9 +24,9 @@ import { taskHeads } from "./sidebarTaskHeads";
 import type { HeadContext, HeadLook, HeadTable } from "./BucketTree";
 
 type Bucket = ChatBucket<PlacedDraft>;
-type Drop = ReturnType<typeof useWorkspaceDrops>["archiveDrop"];
+type Drop = ReturnType<typeof useWorkspaceDrops>["archiveFoot"];
 /** 落とし先の印（落とせないときは、落とせる見た目にせず赤くする。アーカイブ・戻す・まとまりのアーカイブ済みで同じ） */
-const dropClass = (drop: Drop) => drop.over && (drop.blocked ? "drop-blocked" : "drop-target");
+const dropClass = (drop: Drop) => targetMarkClass(drop.mark);
 
 /** まとまりの見出しの印（状態 = 列の色の点 / 作業場所 = ブランチ。ワークツリーは色付き、フォルダなしは薄く） */
 function BucketMark({ bucket }: { bucket: Bucket }) {
@@ -202,7 +202,7 @@ export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable {
           ),
         },
         wrap: cx("custom-group", s.dropClass),
-        wrapProps: s.dropProps as HTMLAttributes<HTMLDivElement>,
+        wrapProps: s.dropProps as ComponentProps<"div">,
         childrenClass: "custom-group-grouped",
       };
     },
@@ -231,7 +231,7 @@ export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable {
           ),
         },
         wrap: sections.ungrouped.className,
-        wrapProps: sections.ungrouped.dropProps as HTMLAttributes<HTMLDivElement>,
+        wrapProps: sections.ungrouped.dropProps as ComponentProps<"div">,
       };
     },
     worktree: (bucket, ctx) => section(bucket, ctx, ctx.parent),
@@ -252,7 +252,7 @@ export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable {
             // チャットの行をここへドラッグすると、確かめてからアーカイブする（中も、ほかのチャットと同じまとめ方で出す。グループには分けない）
             head: { look: FOLD_ROW, icon: Archive, label: "アーカイブ済み", count: bucket.chats.length, ...huedHeadProps(colors.hueOf(bucket)), onContextMenu: headMenu(bucket) },
             frame: (s) => (
-              <div className={cx("archive-drop", dropClass(drops.archiveDrop))} {...drops.archiveDrop.props}>
+              <div className={cx("archive-drop", dropClass(drops.archiveFoot))} {...drops.archiveFoot.props}>
                 {s}
               </div>
             ),

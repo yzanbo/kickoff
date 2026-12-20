@@ -106,6 +106,17 @@ export function useOverMark<K, D>() {
   return { ...writer, mark };
 }
 
+/** 印の並びが同じか（中身で比べる） */
+const sameMarks = (a: readonly OverMark[], b: readonly OverMark[]) => a === b || (a.length === b.length && a.every((m, i) => sameMark(m, b[i])));
+
+/**
+ * owner の印のうち、key が where に合うもの（1 つの hook がいくつもの落とし先を描き、その印を hook で読むとき。where は描くたびに作り直さない。
+ * owner が undefined なら読まない）
+ */
+export function useOverMarksWhere<K, D>(owner: string | undefined, where: (key: unknown) => key is K): readonly OverMark<K, D>[] {
+  return useCell(marks, (m) => m.list.filter((x) => x.owner === owner && where(x.key)), sameMarks) as readonly OverMark<K, D>[];
+}
+
 /** owner の key の落とし先の印の中身（いまの dragover で受けていなければ undefined。owner が undefined なら読まない） */
 export function useOverMarkAt<D>(owner: string | undefined, key: unknown): D | undefined {
   return useCell(marks, (m) => m.list.find((x) => x.owner === owner && Object.is(x.key, key))?.detail as D | undefined);
