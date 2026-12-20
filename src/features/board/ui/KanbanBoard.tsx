@@ -20,7 +20,9 @@ import { useFeed } from "./useFeed";
 import { useKanbanChats } from "./useKanbanChats";
 import { useKanbanFilters, useWorktreeChoices } from "./useKanbanFilters";
 import { BoardShell } from "./BoardShell";
-import { boardCardIds, useBoardCards, useCardMenu } from "./useBoardCards";
+import { useBoardCards, useCardMenu } from "./useBoardCards";
+import { boardRange } from "./boardStores";
+import { useShownBoard } from "./useShownBoard";
 import { SelectionBar, useChatSelectionState, useChatBuckets } from "@/features/chatList/ui";
 import { RowBudgetScope, useProgressivePage } from "@/foundation/ui/hooks/useProgressiveRows";
 import { useChatRename, useChats } from "@/features/chat/ui";
@@ -103,10 +105,27 @@ function KanbanContent({ projectId, menu, onOpen, drafts: allDrafts }: ViewProps
   const laneReorder = useProjectLaneReorder(allProjects);
   // 並び順（ボードの操作の行の「並び順」。列・まとまりの中もこの順）
   const { sort, setSort, compare } = useChatSort(projectIds ? [...projectIds] : projectId !== undefined ? [projectId] : []);
-  // ⌘ / Shift ＋クリックで選んだカード（サイドバーと同じ決まりで、まとめて操作する欄とメニューもサイドバーと同じ SelectionBar。範囲はボードの画面の並び）
+  // 状態の列（レーンに分けるときは、レーン（グループ・作業場所・プロジェクト・タスク）ごとに状態の列。レーンには、そのレーンに入る作成先の下書きも入る）。
+  // 状態で分けないときは、レーンだけで分ける（レーンに分けなければ見出しのないまとまり 1 つ。中のチャットは最後に動いた順）
+  const buckets = useChatBuckets(shown, {
+    by: layout.bucketBy,
+    project: projectId,
+    projects: allProjects ? projects : undefined,
+    drafts,
+    keepEmpty: layout.keepEmpty,
+    sort: compare,
+  });
+  /**
+   * レーン・アーカイブ済みのまとまりの開閉を覚える場所（ボードごと。列・レーンはまとまりのキーで分ける。覚えた開閉を消さないよう、
+   * ボードがパネルを持っていたときと同じ名前のまま）
+   */
+  const foldPlace = `board:${panelKey("kanban", projectId ?? "all")}`;
+  // 描き分けのモデル（boardModel.ts）。部品はこの木を描くだけで、範囲の選択もこのモデルの並びで決める（画面を読まない）
+  const model = useShownBoard({ place: foldPlace, kind, layout, projectId, buckets, drafts, feed: feed ? { items: feedData.items, chats: shown } : null, sort: compare });
+  // ⌘ / Shift ＋クリックで選んだカード（サイドバーと同じ決まりで、まとめて操作する欄とメニューもサイドバーと同じ SelectionBar。範囲は描き分けのモデルの並び）
   const selection = useChatSelectionState(
     shown.map((c) => c.id),
-    boardCardIds,
+    () => boardRange(foldPlace),
   );
   const shownProjects = [...new Set(shown.map((c) => c.project_id))];
   const groupsOf = useGroupsOf(shownProjects);
@@ -124,16 +143,6 @@ function KanbanContent({ projectId, menu, onOpen, drafts: allDrafts }: ViewProps
    * カード・リストの行（クリックで開く・右クリックでメニュー・名前をその場で変える）。全プロジェクトのボードではプロジェクトのバッジ（印と名前）を付け、
    * 乗せるとどのプロジェクトへ移って開くかを出す
    */
-  // 状態の列（レーンに分けるときは、レーン（グループ・作業場所・プロジェクト・タスク）ごとに状態の列。レーンには、そのレーンに入る作成先の下書きも入る）。
-  // 状態で分けないときは、レーンだけで分ける（レーンに分けなければ見出しのないまとまり 1 つ。中のチャットは最後に動いた順）
-  const buckets = useChatBuckets(shown, {
-    by: layout.bucketBy,
-    project: projectId,
-    projects: allProjects ? projects : undefined,
-    drafts,
-    keepEmpty: layout.keepEmpty,
-    sort: compare,
-  });
   const cards = useBoardCards({
     rename,
     menu,
@@ -151,11 +160,6 @@ function KanbanContent({ projectId, menu, onOpen, drafts: allDrafts }: ViewProps
           ? { hint: "ドラッグでほかのタスクのレーンへ落とすとつなぐ（「タスクなし」へ落とすと外す）" }
           : undefined,
   });
-  /**
-   * レーン・アーカイブ済みのまとまりの開閉を覚える場所（ボードごと。列・レーンはまとまりのキーで分ける。覚えた開閉を消さないよう、
-   * ボードがパネルを持っていたときと同じ名前のまま）
-   */
-  const foldPlace = `board:${panelKey("kanban", projectId ?? "all")}`;
   // ボードを開いた直後（見え方を変えた・チャットが届いたときも）は画面に入る数のカードだけを描き、最初の描画のあとに残りを描く
   const rowBudget = useProgressivePage(
     `${projectId ?? "all"}/${feed ? `feed/${feedData.loaded ? 1 : 0}` : view}/${laneSplit ? lanes : "none"}/${state.columns}/${filters.archive}/${loaded ? 1 : 0}`,
@@ -200,12 +204,11 @@ function KanbanContent({ projectId, menu, onOpen, drafts: allDrafts }: ViewProps
       <RowBudgetScope value={rowBudget}>
       {!loaded ? (
         <p className="muted small board-loading">読み込み中…</p>
-      ) : feed ? (
-        <FeedList items={feedData.items} chats={shown} loaded={feedData.loaded} foldPlace={foldPlace} render={cards.feedCard} />
+      ) : model.kind === "feed" ? (
+        <FeedList model={model} loaded={feedData.loaded} foldPlace={foldPlace} render={cards.feedCard} />
       ) : (
         <KanbanBody
-          buckets={buckets}
-          drafts={drafts}
+          model={model}
           showLaneProject={allProjects && projects.length > 1}
           foldPlace={foldPlace}
           cards={cards}

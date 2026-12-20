@@ -9,12 +9,12 @@ import { DEFAULT_CHAT_SORT, parseChatSort, type ChatSort } from "./chatSort";
 export type BoardKind = "all" | "project";
 
 /** 表示（feed は全プロジェクトのボードだけ） */
-const VIEW_KINDS = ["board", "list", "feed"] as const;
+export const VIEW_KINDS = ["board", "list", "feed"] as const;
 /** レーンの分け方（none = 分けない / task = つないだタスク） */
-const VIEW_LANES = ["none", "group", "worktree", "project", "task"] as const;
+export const VIEW_LANES = ["none", "group", "worktree", "project", "task"] as const;
 /** 列の分け方（groupsState = グループ×状態。グループの列の中を状態で小分け / taskState = つないだタスクの状態） */
-const VIEW_COLUMNS = ["state", "groups", "groupsState", "none", "taskState"] as const;
-const VIEW_ARCHIVES = ["all", "active", "archived"] as const;
+export const VIEW_COLUMNS = ["state", "groups", "groupsState", "none", "taskState"] as const;
+export const VIEW_ARCHIVES = ["all", "active", "archived"] as const;
 
 export type BoardLane = Exclude<(typeof VIEW_LANES)[number], "none">;
 

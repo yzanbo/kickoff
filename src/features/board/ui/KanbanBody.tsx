@@ -9,12 +9,13 @@ import { useGroupLaneDrop } from "./useGroupLaneDrop";
 import { linkBeforeGroupMove, useTaskLaneDrop } from "./useTaskLaneDrop";
 import type { useBoardCards } from "./useBoardCards";
 import type { useProjectLaneReorder } from "./useProjectLaneReorder";
+import type { BoardPart, KanbanModel } from "./boardModel";
 import { taskDropTargetOf, type ChatBucket } from "@/features/chatList/ui";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
 
 interface Props {
-  buckets: ChatBucket<PlacedDraft>[];
-  drafts: readonly PlacedDraft[];
+  /** 描き分けのモデル（boardModel.ts。レーン → 中身 → 列 → カード） */
+  model: KanbanModel<PlacedDraft>;
   /** 作業場所のレーンにプロジェクト名を添える（いくつかのプロジェクトが並ぶ全プロジェクトのボード） */
   showLaneProject: boolean;
   foldPlace: string;
@@ -22,24 +23,11 @@ interface Props {
   laneReorder: ReturnType<typeof useProjectLaneReorder>;
 }
 
-/** 1 つのまとまり（レーンの中か、レーンに分けない全体）の中身 */
-interface Part {
-  chats: ChatBucket<PlacedDraft>["chats"];
-  /** 状態の列（レーンの中ならレーンの子） */
-  columns: ChatBucket<PlacedDraft>[];
-  drafts: readonly PlacedDraft[];
-  archivedKey: string;
-  /** グループの列のプロジェクト（全プロジェクトのボードではレーンのプロジェクト） */
-  projectId: number | undefined;
-  /** 中を描くレーン（レーンに分けるときだけ） */
-  lane?: ChatBucket<PlacedDraft>;
-}
-
 /**
- * カンバン（プロジェクト・全プロジェクトで共通）の中身。外はレーンに分けるか、中は列の分け方（グループの列 / 分けない / 状態の列）で描き分ける。
- * 表示（ボード / リスト）は中の部品が受ける。分け方は BoardContext の layout（layout.ts の boardLayout）
+ * カンバン（プロジェクト・全プロジェクトで共通）の中身。描き分けはモデルが決め（レーンに分けるか・中身はグループの列 / 分けない並び / 状態の列 / リスト）、
+ * ここはその木を描くだけ。表示（ボード / リスト）は中の部品が受ける
  */
-export function KanbanBody({ buckets, drafts, showLaneProject, foldPlace, cards, laneReorder }: Props) {
+export function KanbanBody({ model, showLaneProject, foldPlace, cards, laneReorder }: Props) {
   const { kind, projectId, layout } = useBoard();
   // レーンを落とし先にする（プロジェクトのボードのグループのレーン・タスクのレーン）。ボードの受け手（BoardShell）の中で作り、印を読む
   const groupLaneDrop = useGroupLaneDrop(projectId, layout.groupLanes);
@@ -47,42 +35,33 @@ export function KanbanBody({ buckets, drafts, showLaneProject, foldPlace, cards,
   const taskLaneDrop = useTaskLaneDrop(projectId, layout.taskLanes);
   const laneDrop = groupLaneDrop.laneProps ?? taskLaneDrop.laneProps;
   const allProjects = kind === "all";
-  const list = layout.view === "list";
+  const { list } = model;
   const render = list ? cards.row : cards.card;
 
-  const part = ({ chats, columns, drafts: partDrafts, archivedKey, projectId: groupProject, lane }: Part) => {
-    // グループの列: グループを列にして並べ、カードのドラッグでグループを移す。タスクのレーンの中では、レーンのタスクにつないでから移す
-    if (layout.byGroup) {
-      if (groupProject === undefined) return null;
-      const taskTarget = layout.taskLanes && lane ? taskDropTargetOf(lane) : undefined;
-      return (
-        <ProjectGroupColumns
-          projectId={groupProject}
-          chats={chats}
-          drafts={partDrafts}
-          list={list}
-          foldPlace={foldPlace}
-          render={render}
-          beforeMove={taskTarget && ((moved) => linkBeforeGroupMove(moved, taskTarget))}
-        />
-      );
+  /** 1 つのまとまり（レーンの中か、レーンに分けない全体）の中身。lane はそのレーン（タスクのレーンの中のグループの列は、レーンのタスクにつないでから移す） */
+  const part = (p: BoardPart<PlacedDraft> | null, lane?: ChatBucket<PlacedDraft>) => {
+    if (!p) return null;
+    switch (p.kind) {
+      case "groups": {
+        // グループの列: グループを列にして並べ、カードのドラッグでグループを移す
+        const taskTarget = layout.taskLanes && lane ? taskDropTargetOf(lane) : undefined;
+        return <ProjectGroupColumns part={p} list={list} foldPlace={foldPlace} render={render} beforeMove={taskTarget && ((moved) => linkBeforeGroupMove(moved, taskTarget))} />;
+      }
+      // 状態で分けない: 下書き → チャット（並び順）を 1 つの並びに（ボードはカードを幅に合わせて折り返し、リストは 1 列）
+      case "flat":
+        return <FlatTasks part={p} list={list} showDraftProject={allProjects} foldPlace={foldPlace} render={render} />;
+      // リスト: 下書き → 状態のまとまり → アーカイブ済み を縦に
+      case "list":
+        return <ListSections part={p} showDraftProject={allProjects} foldPlace={foldPlace} render={cards.row} />;
+      case "columns":
+        return <StateColumns part={p} showDraftProject={allProjects} foldPlace={foldPlace} render={cards.card} />;
     }
-    // 状態で分けない: 下書き → チャット（並び順）を 1 つの並びに（ボードはカードを幅に合わせて折り返し、リストは 1 列）
-    if (layout.flat)
-      return <FlatTasks chats={chats} drafts={partDrafts} list={list} showDraftProject={allProjects} foldPlace={foldPlace} archivedKey={archivedKey} render={render} />;
-    // 状態の列（リストなら 下書き → 状態のまとまり → アーカイブ済み を縦に）
-    return list ? (
-      <ListSections columns={columns} drafts={partDrafts} showDraftProject={allProjects} foldPlace={foldPlace} archivedKey={archivedKey} render={cards.row} />
-    ) : (
-      <StateColumns columns={columns} drafts={partDrafts} showDraftProject={allProjects} foldPlace={foldPlace} render={cards.card} />
-    );
   };
 
-  // レーンに分ける（全プロジェクトのボードのグループの列は、いつもプロジェクトのレーンの中で、そのプロジェクトのグループに分ける）
-  if (layout.laneSplit || (layout.byGroup && allProjects)) {
+  if (model.lanes) {
     return (
       <BoardLanes
-        lanes={buckets}
+        lanes={model.lanes}
         list={list}
         foldPlace={foldPlace}
         showProject={showLaneProject}
@@ -91,15 +70,9 @@ export function KanbanBody({ buckets, drafts, showLaneProject, foldPlace, cards,
         // 「グループを作成」はレーンの見出しのプロジェクト名の右に置く（全プロジェクトのボードのグループの列）
         actions={layout.byGroup && allProjects ? (lane) => lane.projectId !== undefined && <LaneGroupCreate projectId={lane.projectId} /> : undefined}
       >
-        {(lane) =>
-          part({ chats: lane.chats, columns: lane.children ?? [], drafts: lane.drafts, archivedKey: `${lane.key}/archived`, projectId: allProjects ? lane.projectId : projectId, lane })
-        }
+        {(lane) => part(lane.part, lane.bucket)}
       </BoardLanes>
     );
   }
-  return (
-    <div className={list ? "board-list" : layout.flat ? "board-flat" : "board-columns"}>
-      {part({ chats: buckets[0]?.chats ?? [], columns: buckets, drafts, archivedKey: layout.flat ? "flat/archived" : "archived", projectId })}
-    </div>
-  );
+  return <div className={list ? "board-list" : model.whole?.kind === "flat" ? "board-flat" : "board-columns"}>{part(model.whole)}</div>;
 }
