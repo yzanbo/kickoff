@@ -73,6 +73,16 @@ test("初めのビュー: 標準・コンパクト・要対応の順で、どれ
   assert.equal(sameSidebarViewState(standard.state, waiting.state), false);
 });
 
+test("保存したビュー: 前に保存した形（11 個のキーを文字で書いた JSON）をそのまま読み、初めのビューも捨てない", () => {
+  // VIEW_KEYS・SidebarViewState から作らない（キーの名前か値の形を変えると、parseSidebarViewState が保存したビューを捨てるので、ここで落ちるように）
+  const saved = JSON.parse(
+    '{"id":"v1","name":"自分のビュー","state":{"layout":"slide","projectOrder":"manual","projectCompact":true,"showArchivedProjects":true,"grouping":"task","chatOrder":"status","chatCompact":false,"showArchivedChats":true,"waitingOn":true,"waitingScope":"only","waitingOrder":"status"}}',
+  ) as { id: string; name: string; state: unknown };
+  assert.deepEqual(parseSidebarViews([saved]), [saved]);
+  const initial = storage.settings.savedViews.initial;
+  assert.equal(parseSidebarViews(initial).length, initial.length);
+});
+
 test("patchOf: プロジェクト内の上にするときは並べ方をプロジェクト別に戻す（ほかの出し方はそのまま）", () => {
   assert.deepEqual(patchOf("waitingScope", "project"), { waitingScope: "project", waitingOrder: "project" });
   assert.deepEqual(patchOf("waitingScope", "only"), { waitingScope: "only" });
