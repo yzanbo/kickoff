@@ -124,7 +124,9 @@ export function App() {
           </ToolPanelChatScope>
         )}
         {/* ツールバー（ツールパネルを閉じていても・別ウィンドウへ移していても置く） */}
-        {toolPanel.projectId !== undefined && toolPanelSide && <ToolBar projectId={toolPanel.projectId} position={toolPanelSide} open={toolPanel.open} held={sideHeld} />}
+        {toolPanel.projectId !== undefined && toolPanelSide && (
+          <ToolBar projectId={toolPanel.projectId} position={toolPanelSide} open={toolPanel.open} held={sideHeld} currentViewButtonRef={toolPanel.currentViewButtonRef} />
+        )}
         </div>
         <MaximizedHeaderBar />
         <StatusBar projectId={projectId} />

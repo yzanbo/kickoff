@@ -1,7 +1,7 @@
 import "./ToolBar.css";
 import "./ToolBarPlacement.css";
 import { AppWindow, GripHorizontal, GripVertical, type LucideIcon } from "lucide-react";
-import { useMemo, type ComponentProps, type MouseEvent } from "react";
+import { useMemo, type ComponentProps, type MouseEvent, type Ref } from "react";
 import { useCommandHandler } from "@/foundation/ui/commands";
 import { canPopout } from "@/foundation/ui/navigation/popout";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
@@ -134,7 +134,14 @@ function BadgedToolBarTab({ def, projectId, worktree, ...rest }: Omit<ToolBarTab
  * 右クリックのメニューには、アイコンの上でも空きでも、ツールパネルの位置の選び直しを入れる。
  * inWindow: ツールパネルの別ウィンドウの中のツールバー（切り替えるだけで、閉じない）
  */
-export function ToolBar({ projectId, position, open, held = false, inWindow = false }: { projectId: number; position: ToolPanelPosition; open: boolean; held?: boolean; inWindow?: boolean }) {
+export function ToolBar({ projectId, position, open, held = false, inWindow = false, currentViewButtonRef }: {
+  projectId: number;
+  position: ToolPanelPosition;
+  open: boolean;
+  held?: boolean;
+  inWindow?: boolean;
+  currentViewButtonRef?: Ref<HTMLButtonElement>;
+}) {
   const common = useIsCommonProject(projectId);
   const groups = useToolBarGroups(common);
   const flow = toolBarFlow(position);
@@ -194,6 +201,7 @@ export function ToolBar({ projectId, position, open, held = false, inWindow = fa
     const closes = active && closesOnRepeat;
     const windowable = windowableOf(v);
     return {
+      ref: view === v ? currentViewButtonRef : undefined,
       active,
       closes,
       windowable,

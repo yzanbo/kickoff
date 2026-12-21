@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import { openPopout } from "@/foundation/ui/navigation/popout";
 import { useDragSize } from "@/foundation/ui/kit/drag/useDragSize";
 import { useNarrowLayout } from "@/foundation/ui/kit/layout/useMediaQuery";
@@ -55,6 +55,7 @@ export function useToolPanel(projectId: number | undefined, { inWindow = false }
   });
   // 広げる（左右なら左のサイドバーの右からウィンドウの右端まで、上下ならチャットパネルの高さいっぱい。チャットを覆う）
   const [maximized, setMaximized] = useSetting(storage.settings.projectChatMaximized);
+  const currentViewButtonRef = useRef<HTMLButtonElement>(null);
 
   /** 開閉（タブがなくても、開くだけ） */
   const toggle = () => {
@@ -62,12 +63,15 @@ export function useToolPanel(projectId: number | undefined, { inWindow = false }
     if (key) togglePanel(key);
   };
   const close = useCallback(() => {
-    if (key) setPanelOpen(key, false);
+    if (!key) return;
+    // 閉じるボタンが inert になる前に、同じ画面を開けるボタンへピントを移す。
+    currentViewButtonRef.current?.focus();
+    setPanelOpen(key, false);
   }, [key]);
 
   useCommandHandler(toolPanelToggles, toggle, projectId !== undefined);
 
-  return { projectId, open, toggle, close, size, inWindow, maximized, setMaximized, shown };
+  return { projectId, open, toggle, close, currentViewButtonRef, size, inWindow, maximized, setMaximized, shown };
 }
 
 /**
