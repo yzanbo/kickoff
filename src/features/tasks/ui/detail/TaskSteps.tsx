@@ -9,10 +9,11 @@ import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { fieldKeys } from "@/foundation/ui/kit/keys";
 import { formatDayTime, formatFullDateTime } from "@/foundation/ui/lib/time";
 import { StepProgressBar } from "@/features/tasks/ui/parts/StepProgressBar";
+import { AddDraftSaveNotice } from "./AddDraftSaveNotice";
 import { useMoveCurrentDraft } from "./addDrafts";
 import { StepTextEditor } from "./StepTextEditor";
 import { stepListFoldKey, stepRowFoldKey, taskSectionFoldKey } from "./taskFoldKeys";
-import { stepDisplayOf, stepsViewOf, type StepListView } from "./taskStepsModel";
+import { stepDisplayOf, stepsViewOf, unlistedStepsView, type StepListView } from "./taskStepsModel";
 import { useTaskSteps, type TaskStepsState } from "./useTaskSteps";
 
 /** 行の詳細（複数行の 2 行目以降と、チェックした人・時刻） */
@@ -125,6 +126,7 @@ function StepList({ projectId, detail, view }: { projectId: number; detail: Task
           s.add();
         }}
       />
+      {s.saveFailed && <AddDraftSaveNotice />}
     </FoldSection>
   );
 }
@@ -138,7 +140,8 @@ export function TaskSteps({ projectId, detail }: { projectId: number; detail: Ta
   const fold = useFold("tasks", taskSectionFoldKey(projectId, number, "steps"), { defaultOpen: true });
   const view = stepsViewOf(detail);
   const target = view.lists.find((list) => list.current)?.target;
-  useMoveCurrentDraft(projectId, number, target === "current" ? null : (target ?? null));
+  const hasUnlistedDraft = useMoveCurrentDraft(projectId, number, target === "current" ? null : (target ?? null));
+  const lists = hasUnlistedDraft ? [...view.lists, unlistedStepsView("リストを作る前の書きかけ")] : view.lists;
   const showStepBar = state === "implementing";
   return (
     <div className={FOLD_ROW.wrap}>
@@ -150,7 +153,7 @@ export function TaskSteps({ projectId, detail }: { projectId: number; detail: Ta
         />
       )}
       <Collapse open={fold.open} indent>
-        {view.lists.map((list) => (
+        {lists.map((list) => (
           <StepList key={list.key} projectId={projectId} detail={detail} view={list} />
         ))}
       </Collapse>

@@ -15,7 +15,7 @@ export function useReviewViewpoints(projectId: number, number: number, reviewId:
   const params = { projectId, number };
   const put = (d: Parameters<typeof putTaskDetail>[1]) => putTaskDetail(projectId, d);
   const [editing, setEditing] = useState<number | null>(null);
-  const { draft, setDraft, saving, submit } = useAddDraft(projectId, number, `review:${reviewId}:${part ?? "all"}`);
+  const { draft, setDraft, saving, saveFailed, submit } = useAddDraft(projectId, number, `review:${reviewId}:${part ?? "all"}`);
   const viewpointParams = (v: TaskReviewViewpoint) => ({ ...params, viewpointId: v.id });
 
   return {
@@ -24,6 +24,7 @@ export function useReviewViewpoints(projectId: number, number: number, reviewId:
     draft,
     setDraft,
     saving,
+    saveFailed,
     toggle: (v: TaskReviewViewpoint, checked: boolean) =>
       void tasksApi("PATCH /api/projects/:projectId/tasks/:number/viewpoints/:viewpointId", { params: viewpointParams(v), body: { checked } }).then(put, failed),
     saveText: (v: TaskReviewViewpoint, text: string) => {

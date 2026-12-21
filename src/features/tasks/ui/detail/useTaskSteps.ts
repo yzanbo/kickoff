@@ -24,7 +24,7 @@ export function useTaskSteps(projectId: number, detail: TaskDetail, view: StepLi
   };
   const [editing, setEditing] = useState<number | null>(null);
   const { target } = view;
-  const { draft, setDraft, saving, submit } = useAddDraft(projectId, number, target);
+  const { draft, setDraft, saving, saveFailed, submit } = useAddDraft(projectId, number, target);
   const ids = view.steps.map((s) => s.id);
 
   const reorder = (next: number[]) => {
@@ -50,6 +50,7 @@ export function useTaskSteps(projectId: number, detail: TaskDetail, view: StepLi
     draft,
     setDraft,
     saving,
+    saveFailed,
     drag,
     toggle: (step: TaskStep, checked: boolean) => void tasksApi("PATCH /api/projects/:projectId/tasks/:number/steps/:stepId", { params: stepParams(step), body: { checked } }).then(put, failed),
     saveText: (step: TaskStep, text: string) => {

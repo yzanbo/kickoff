@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import type { ReviewPart } from "@shared/tasks/reviews";
 import type { NewStepBody } from "@shared/tasks/types";
 import { useOptionalSetting, useSetting } from "@/foundation/ui/hooks/useSetting";
-import { clearStoredIds, readSetting, writeSetting } from "@/foundation/ui/storage";
+import { clearStoredIds, readSetting, subscribeSetting, writeSetting } from "@/foundation/ui/storage";
 import { createSignal } from "@/foundation/ui/store";
 import { storage } from "@/features/tasks/ui/storage";
 
@@ -23,21 +23,64 @@ const settingOf = storage.settings.addDraft;
 const inFlight = new Map<string, Promise<boolean>>();
 const changed = createSignal();
 
-export function submitAddDraft(key: string, send: (text: string) => Promise<boolean>): Promise<boolean> {
+type Draft = ReturnType<typeof settingOf>["initial"];
+interface DraftWrite {
+  value: Draft;
+  result: Promise<boolean>;
+  failed: boolean;
+}
+
+/** 応答を待つ間も入力欄の値とカーソルを保ち、保存できなかった文も同じウィンドウに残す。 */
+const draftWrites = new Map<string, DraftWrite>();
+
+/** ネットワークを待つロックとは分け、保存値を判断して書き換える間だけ同じプロジェクトの処理をそろえる。 */
+function withDraftStorage<T>(project: number | string, run: () => T): Promise<T> {
+  const locks = navigator.locks;
+  return locks ? locks.request(`kickoff:tasks:add-draft-storage:${project}`, async () => run()) : Promise.resolve().then(run);
+}
+
+export function writeAddDraft(key: string, text: string): Promise<boolean> {
+  const value = text ? { text, revision: crypto.randomUUID() } : null;
+  const result: Promise<boolean> = Promise.resolve().then(() => withDraftStorage(key.split(":")[0]!, () => {
+    if (draftWrites.get(key)?.result !== result) return false;
+    const setting = settingOf(key);
+    writeSetting(setting, value);
+    return readSetting(setting)?.revision === value?.revision;
+  })).catch(() => false).then((saved) => {
+    const current = draftWrites.get(key);
+    if (current?.result === result) {
+      if (saved) draftWrites.delete(key);
+      else draftWrites.set(key, { ...current, failed: true });
+      changed.emit();
+    }
+    return saved;
+  });
+  draftWrites.set(key, { value, result, failed: false });
+  changed.emit();
+  return result;
+}
+
+export function submitAddDraft(key: string, revision: string | null, send: (text: string) => Promise<boolean>): Promise<boolean> {
   const active = inFlight.get(key);
   if (active) return active;
-
+  if (revision === null) return Promise.resolve(false);
   const setting = settingOf(key);
-  const draft = readSetting(setting);
-  const text = draft?.text.trim();
-  if (!draft || !text) return Promise.resolve(false);
+  const project = key.split(":")[0]!;
 
   const sendCurrent = async () => {
-    // ロックを取る間に別の文に変わったら、元の操作で送らない。
-    if (readSetting(setting)?.revision !== draft.revision) return false;
+    const pending = draftWrites.get(key);
+    if (pending && (pending.value?.revision !== revision || !(await pending.result))) return false;
+    const text = await withDraftStorage(project, () => {
+      const saved = readSetting(setting);
+      // 画面がまだ共有先の新しい値を描いていなければ、見えていない文を送らない。
+      return saved?.revision === revision && !draftWrites.has(key) ? saved.text.trim() : "";
+    });
+    if (!text) return false;
     if (!(await send(text))) return false;
     // 閉じたウィンドウでは応答を処理できないので、保存は成功を確認してから消す。
-    if (readSetting(setting)?.revision === draft.revision) writeSetting(setting, null);
+    await withDraftStorage(project, () => {
+      if (readSetting(setting)?.revision === revision) writeSetting(setting, null);
+    });
     return true;
   };
   const locks = navigator.locks;
@@ -55,13 +98,21 @@ export function submitAddDraft(key: string, send: (text: string) => Promise<bool
 
 export function useAddDraft(projectId: number, number: number, field: AddDraftField) {
   const key = addDraftKey(projectId, number, field);
-  const [value, setValue] = useSetting(settingOf(key));
+  const setting = settingOf(key);
+  const saved = useSyncExternalStore((listener) => {
+    const offSetting = subscribeSetting(setting, listener);
+    const offDraft = changed.subscribe(listener);
+    return () => { offSetting(); offDraft(); };
+  }, () => readSetting(setting));
+  const pending = useSyncExternalStore(changed.subscribe, () => draftWrites.get(key));
+  const value = pending ? pending.value : saved;
   const saving = useSyncExternalStore(changed.subscribe, () => inFlight.has(key));
   return {
     draft: value?.text ?? "",
-    setDraft: (text: string) => setValue(text ? { text, revision: crypto.randomUUID() } : null),
+    setDraft: (text: string) => { void writeAddDraft(key, text); },
+    saveFailed: pending?.failed ?? false,
     saving,
-    submit: (send: (text: string) => Promise<boolean>) => submitAddDraft(key, send),
+    submit: (send: (text: string) => Promise<boolean>) => submitAddDraft(key, value?.revision ?? null, send),
   };
 }
 
@@ -76,7 +127,7 @@ export async function moveCurrentDraft(projectId: number, number: number, target
   const from = settingOf(fromKey);
   const to = settingOf(toKey);
   const move = () => {
-    if (signal?.aborted) return;
+    if (signal?.aborted || draftWrites.has(fromKey) || draftWrites.has(toKey)) return;
     const draft = readSetting(from);
     if (draft === null || readSetting(to) !== null) return;
     writeSetting(to, draft);
@@ -86,25 +137,30 @@ export async function moveCurrentDraft(projectId: number, number: number, target
   const locks = navigator.locks;
   if (locks) {
     // 送信が終わるまで待つ。複数の画面で動いても、ロックを取る順はそろえる。
-    await locks.request(from.key, { signal }, () => locks.request(to.key, { signal }, move));
+    await locks.request(from.key, { signal }, () => locks.request(to.key, { signal }, () => withDraftStorage(projectId, move)));
     return;
   }
   while (inFlight.has(fromKey) || inFlight.has(toKey)) {
     if (signal?.aborted) return;
     await Promise.all([inFlight.get(fromKey), inFlight.get(toKey)]);
   }
-  move();
+  await withDraftStorage(projectId, move);
 }
 
-export function useMoveCurrentDraft(projectId: number, number: number, target: `list:${number}` | null): void {
-  const [from] = useSetting(settingOf(addDraftKey(projectId, number, "current")));
-  const [to] = useOptionalSetting(target === null ? undefined : settingOf(addDraftKey(projectId, number, target)), null);
+export function useMoveCurrentDraft(projectId: number, number: number, target: `list:${number}` | null): boolean {
+  const fromKey = addDraftKey(projectId, number, "current");
+  const toKey = target === null ? null : addDraftKey(projectId, number, target);
+  const [from] = useSetting(settingOf(fromKey));
+  const [to] = useOptionalSetting(toKey === null ? undefined : settingOf(toKey), null);
+  const fromWrite = useSyncExternalStore(changed.subscribe, () => draftWrites.get(fromKey));
+  const toWrite = useSyncExternalStore(changed.subscribe, () => toKey === null ? undefined : draftWrites.get(toKey));
   useEffect(() => {
-    if (target === null || from === null || to !== null) return;
+    if (target === null || from === null || to !== null || fromWrite || toWrite) return;
     const waiting = new AbortController();
     void moveCurrentDraft(projectId, number, target, waiting.signal).catch((error: unknown) => {
       if (!waiting.signal.aborted) console.warn("ステップの書きかけを移せませんでした", error);
     });
     return () => waiting.abort();
-  }, [projectId, number, target, from, to]);
+  }, [projectId, number, target, from, to, fromWrite, toWrite]);
+  return target !== null && fromWrite !== undefined;
 }

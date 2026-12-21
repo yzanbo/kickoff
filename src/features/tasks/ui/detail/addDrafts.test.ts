@@ -3,11 +3,12 @@ import { test, vi } from "vitest";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { storage } from "@/features/tasks/ui/storage";
-import { forgetTaskDrafts, listDraftTarget, moveCurrentDraft, stepDraftBody, submitAddDraft } from "./addDrafts";
+import { forgetTaskDrafts, listDraftTarget, moveCurrentDraft, stepDraftBody, submitAddDraft, writeAddDraft } from "./addDrafts";
 
 const { local } = installMemoryStorage();
 
 const settingOf = storage.settings.addDraft;
+const submitVisible = (key: string, send: (text: string) => Promise<boolean>) => submitAddDraft(key, readSetting(settingOf(key))?.revision ?? null, send);
 
 test("リストの欄はそのリストへ、リストがない欄は足す先を指定せず送る", () => {
   assert.deepEqual(stepDraftBody(listDraftTarget(12), "a"), { text: "a", list_id: 12 });
@@ -23,14 +24,14 @@ test("送信中は保存に残し、同じ欄の送信を重ねず、成功し�
   writeSetting(other, { text: "b", revision: "b" });
   const sent = Promise.withResolvers<string>();
   const reply = Promise.withResolvers<boolean>();
-  const pending = submitAddDraft(key, (text) => {
+  const pending = submitVisible(key, (text) => {
     sent.resolve(text);
     return reply.promise;
   });
   try {
     assert.equal(await sent.promise, "a");
     assert.deepEqual(readSetting(setting), draft);
-    assert.equal(submitAddDraft(key, () => assert.fail("重ねて送らない")), pending);
+    assert.equal(submitVisible(key, () => assert.fail("重ねて送らない")), pending);
   } finally {
     reply.resolve(true);
     assert.equal(await pending, true);
@@ -44,9 +45,9 @@ test("失敗の応答でも例外でも保存に残る", async () => {
   const draft = { text: "a", revision: "a" };
   const setting = settingOf(key);
   writeSetting(setting, draft);
-  assert.equal(await submitAddDraft(key, async () => false), false);
+  assert.equal(await submitVisible(key, async () => false), false);
   assert.deepEqual(readSetting(setting), draft);
-  assert.equal(await submitAddDraft(key, async () => { throw new Error("送れない"); }), false);
+  assert.equal(await submitVisible(key, async () => { throw new Error("送れない"); }), false);
   assert.deepEqual(readSetting(setting), draft);
 });
 
@@ -55,7 +56,7 @@ test("送信中に同じ文を書き直しても、古い成功応答で消え�
   const setting = settingOf(key);
   const newer = { text: "a", revision: "new" };
   writeSetting(setting, { text: "a", revision: "old" });
-  assert.equal(await submitAddDraft(key, async () => {
+  assert.equal(await submitVisible(key, async () => {
     writeSetting(setting, null);
     writeSetting(setting, newer);
     return true;
@@ -68,7 +69,7 @@ test("別ウィンドウが欄をロックしている間は予約も送信も�
   const setting = settingOf(key);
   writeSetting(setting, { text: "a", revision: "a" });
   await navigator.locks.request(setting.key, async () => {
-    assert.equal(await submitAddDraft(key, () => assert.fail("ロック中は送らない")), false);
+    assert.equal(await submitVisible(key, () => assert.fail("ロック中は送らない")), false);
   });
   assert.equal(readSetting(setting)?.text, "a");
 });
@@ -81,7 +82,7 @@ test("タスクを消すとそのタスクの欄だけが消え、遅い失敗�
   const otherProject = settingOf("1:3:current");
   const draft = { text: "a", revision: "a" };
   for (const field of [setting, review, other, otherProject]) writeSetting(field, draft);
-  assert.equal(await submitAddDraft(key, async () => {
+  assert.equal(await submitVisible(key, async () => {
     forgetTaskDrafts(2, 3);
     return false;
   }), false);
@@ -103,7 +104,7 @@ for (const success of [true, false]) {
     writeSetting(to, b);
     const sent = Promise.withResolvers<void>();
     const reply = Promise.withResolvers<boolean>();
-    const shipping = submitAddDraft(toKey, () => {
+    const shipping = submitVisible(toKey, () => {
       sent.resolve();
       return reply.promise;
     });
@@ -128,7 +129,7 @@ test("リストがない欄から送信中にリストができても、送信�
   writeSetting(from, { text: "元", revision: "a" });
   const sent = Promise.withResolvers<void>();
   const reply = Promise.withResolvers<boolean>();
-  const shipping = submitAddDraft(key, () => {
+  const shipping = submitVisible(key, () => {
     sent.resolve();
     return reply.promise;
   });
@@ -169,4 +170,50 @@ test("待機を中止した移動はロックが空いてからも実行され�
   });
   assert.equal(readSetting(to), null);
   assert.deepEqual(readSetting(from), draft);
+});
+
+test("画面の表示が古ければ、保存先にある新しい文を送らない", async () => {
+  const key = "1:11:current";
+  writeSetting(settingOf(key), { text: "別の文", revision: "other" });
+  assert.equal(await submitAddDraft(key, "visible", () => assert.fail("表示していない文は送らない")), false);
+  assert.equal(readSetting(settingOf(key))?.text, "別の文");
+});
+
+test("移す先への入力が先なら、移動で新しい文を上書きしない", async () => {
+  const from = settingOf("1:12:current");
+  const to = settingOf("1:12:list:2");
+  writeSetting(from, { text: "元", revision: "source" });
+  const writing = writeAddDraft("1:12:list:2", "新しい文");
+  const moving = moveCurrentDraft(1, 12, "list:2");
+  assert.equal(await writing, true);
+  await moving;
+  assert.equal(readSetting(from)?.text, "元");
+  assert.equal(readSetting(to)?.text, "新しい文");
+});
+
+test("成功応答が待っている間に入力を保存した場合、その入力は消さない", async () => {
+  const key = "1:13:current";
+  const setting = settingOf(key);
+  writeSetting(setting, { text: "先の文", revision: "older" });
+  assert.equal(await submitAddDraft(key, "older", async () => {
+    const writing = writeAddDraft(key, "新しい文");
+    assert.equal(await writing, true);
+    return true;
+  }), true);
+  assert.equal(readSetting(setting)?.text, "新しい文");
+});
+
+test("入力を保存できないと失敗が返り、前に保存した文は残る", async ({ onTestFinished }) => {
+  const key = "1:14:current";
+  const setting = settingOf(key);
+  const saved = { text: "前の文", revision: "saved" };
+  writeSetting(setting, saved);
+  const denied = vi.spyOn(local, "setItem").mockImplementation(() => { throw new DOMException("保存容量", "QuotaExceededError"); });
+  onTestFinished(async () => {
+    denied.mockRestore();
+    await writeAddDraft(key, "");
+  });
+  assert.equal(await writeAddDraft(key, "新しい文"), false);
+  assert.deepEqual(readSetting(setting), saved);
+  assert.equal(await submitAddDraft(key, "saved", () => assert.fail("欄に表示していない文を送らない")), false);
 });
