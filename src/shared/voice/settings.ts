@@ -16,6 +16,8 @@ export const voiceSettings = {
   voice_openai_base_url: setting({ default: "" }),
   /** OpenAI の文字起こしのモデル */
   voice_openai_model: setting({ default: OPENAI_TRANSCRIBE_DEFAULT_MODEL }),
+  /** 音声モードで AI の返答を自動で読み上げるか */
+  voice_tts_enabled: setting({ default: true }),
   /** この Mac の声の名前（空なら話す言語の既定の声） */
   voice_tts_voice: setting({ default: "" }),
   /** 読み上げの速さ（1 が標準。VOICE_TTS_RATE_MIN〜MAX） */

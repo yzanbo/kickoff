@@ -16,6 +16,7 @@ export interface VoiceSessionDeps {
   /** 起こした文を渡す（すぐ送る・入力欄に入れる。送ったなら呼ぶ側が noteSent を呼ぶ） */
   deliver: (text: string) => Promise<void>;
   transcribe: (audio: Blob) => Promise<string>;
+  speechEnabled: () => boolean;
   speakerSettings: () => SpeakerSettings;
   onState: (state: VoiceModeState) => void;
   /** 起こした文（パネルに「あなた: …」と出す） */
@@ -92,13 +93,19 @@ export class VoiceSession {
     this.setState({ kind: "off" });
   }
 
-  /** チャットの返答と作業中かが変わった（新しい返答を読み上げる。作業が終わったら、止めていた読み上げを戻す） */
+  /** チャットの返答・作業の状態・読み上げの設定を反映する */
   update(replies: VoiceReply[], busy: boolean) {
     if (this.ended) return;
+    const speechEnabled = this.deps.speechEnabled();
+    if (!speechEnabled) {
+      this.pending = [];
+      if (this.speaker.speaking) this.speaker.stop();
+      this.setMuted(false);
+    }
     for (const reply of replies) {
       if (this.seen.has(reply.id)) continue;
       this.seen.add(reply.id);
-      if (!this.muted) this.hear(reply.text);
+      if (speechEnabled && !this.muted) this.hear(reply.text);
     }
     const finished = this.busy && !busy;
     this.busy = busy;
@@ -150,7 +157,7 @@ export class VoiceSession {
   /** 手が空いたら: 取っておいた返答があれば読み、なければ聞く */
   private resume() {
     if (this.ended) return;
-    const pending = this.muted ? [] : this.pending;
+    const pending = !this.muted && this.deps.speechEnabled() ? this.pending : [];
     this.pending = [];
     this.listen();
     for (const text of pending) this.speaker.enqueue(text);

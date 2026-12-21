@@ -45,6 +45,7 @@ export function useVoiceMode({
 }) {
   const status = useVoiceStatus().data;
   const settings = useAppSettings().data;
+  const speechEnabled = settings?.voice_tts_enabled ?? voiceSettings.voice_tts_enabled.default;
   const [state, setState] = useState<VoiceModeState>({ kind: "off" });
   const [error, setError] = useState<string | null>(null);
   const [heard, setHeard] = useState<string | null>(null);
@@ -52,13 +53,13 @@ export function useVoiceMode({
   const [delivery, setDelivery] = useSetting(storage.settings.modeDelivery);
   const session = useRef<VoiceSession | null>(null);
   const [levels] = useState(createLevelChannel);
-  const latest = useLatest({ replies, busy, send, fill, settings, delivery });
+  const latest = useLatest({ replies, busy, send, fill, settings, speechEnabled, delivery });
   // 音声モードの間は、タブを裏に回しても会話の欄を止めない（裏でも聞き続け、届いた返答を読み上げる。止めると下の片付けで終わる）
   const hold = useKeepAliveHold("voice");
 
   useEffect(() => {
     session.current?.update(replies, busy);
-  }, [replies, busy]);
+  }, [replies, busy, speechEnabled]);
 
   async function start({ readAll = false }: { readAll?: boolean } = {}) {
     if (session.current) return;
@@ -78,6 +79,7 @@ export function useVoiceMode({
         s.noteSent();
       },
       transcribe: transcribeAudio,
+      speechEnabled: () => latest.current.speechEnabled,
       speakerSettings: () => latest.current.settings ?? defaultsOf(voiceSettings),
       onState: setState,
       onHeard: setHeard,
@@ -128,6 +130,7 @@ export function useVoiceMode({
     heard,
     /** 読み上げを止めているか（次に送るか、作業が終わるまで） */
     muted,
+    speechEnabled,
     busy,
     delivery: delivery as VoiceDelivery,
     setDelivery,

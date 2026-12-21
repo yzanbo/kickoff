@@ -5,7 +5,7 @@ import type { AppSettings } from "@shared/foundation/contract/settings";
 import { useLatest } from "@/foundation/ui/hooks/useLatest";
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
-import { Field } from "@/foundation/ui/kit/Field";
+import { CheckField, Field } from "@/foundation/ui/kit/Field";
 import { Speaker, systemVoices } from "@/features/voice/ui/mode/speaker";
 import { VOICE_TTS_RATES } from "./voiceOptions";
 import { VOICE_SPEECH_ITEM_NAME } from "@shared/voice/settingsNames";
@@ -25,7 +25,7 @@ function useSystemVoices(language: string) {
   return voices;
 }
 
-/** 設定の「音声入力」の読み上げ（音声モード）: この Mac の声・速さと「試しに聞く」 */
+/** 設定の「音声入力」の読み上げ（音声モード）: 自動読み上げ・この Mac の声・速さと「試しに聞く」 */
 export function VoiceSpeechSettings({ settings, apply }: { settings: AppSettings; apply: (patch: Partial<AppSettings>) => void }) {
   const voices = useSystemVoices(settings.voice_language);
   const [speaking, setSpeaking] = useState(false);
@@ -48,7 +48,8 @@ export function VoiceSpeechSettings({ settings, apply }: { settings: AppSettings
   };
 
   return (
-    <Field as="div" label={VOICE_SPEECH_ITEM_NAME.label} help="チャット欄の波形のボタンの音声モードで、この Mac の声を使って AI の返答の文章を読み上げます。コード・表は読まずに「画面に出しました」と伝えます。">
+    <Field as="div" label={VOICE_SPEECH_ITEM_NAME.label} help="読み上げには、この Mac の声を使います。コードや表は「画面に出しました」と伝えます。">
+      <CheckField label="AI の返答を自動で読み上げる" checked={settings.voice_tts_enabled} onChange={(enabled) => apply({ voice_tts_enabled: enabled })} />
       <div className="voice-speech-row">
         <label className="voice-speech-field">
           <span>声</span>

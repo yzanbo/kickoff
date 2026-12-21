@@ -155,3 +155,13 @@ test("設定: 読み上げの項目を検証する（範囲の外の速さは 40
   assert.equal(saved.voice_tts_voice, "Kyoko");
   assert.equal(saved.voice_tts_rate, 0.75);
 });
+
+test("設定: 音声モードの自動読み上げは既定でオン、オフにすると保存される", async () => {
+  const { call } = setup({ features: ["voice", "settings"] });
+  assert.equal((await call("GET", "/api/settings")).body.voice_tts_enabled, true);
+  assert.equal((await call("PUT", "/api/settings", { voice_tts_enabled: "false" })).status, 400);
+  const saved = await call("PUT", "/api/settings", { voice_tts_enabled: false });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.body.voice_tts_enabled, false);
+  assert.equal((await call("GET", "/api/settings")).body.voice_tts_enabled, false);
+});

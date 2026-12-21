@@ -9,6 +9,7 @@ const fake = vi.hoisted(() => ({
   recordings: [] as { cancelled: boolean }[],
   spoken: [] as string[],
   stops: 0,
+  speaking: false,
   onSpeaking: null as ((speaking: boolean) => void) | null,
 }));
 vi.mock("@/features/voice/ui/capture/recorder", () => ({ // test-rules-ignore: マイクと声を出す部品を偽物にする（ブラウザーの API）
@@ -28,12 +29,17 @@ vi.mock("./speaker", () => ({ // test-rules-ignore: マイクと声を出す部�
     constructor(_settings: unknown, onSpeaking: (speaking: boolean) => void) {
       fake.onSpeaking = onSpeaking;
     }
+    get speaking() {
+      return fake.speaking;
+    }
     enqueue(text: string) {
       fake.spoken.push(text);
+      fake.speaking = true;
       fake.onSpeaking?.(true);
     }
     stop() {
       fake.stops++;
+      fake.speaking = false;
       fake.onSpeaking?.(false);
     }
   },
@@ -54,15 +60,16 @@ function feed(level: number, ms: number) {
   }
 }
 
-async function session() {
+async function session(speechEnabled = true) {
   clock = createFakeScheduler(1_000_000);
-  Object.assign(fake, { level: null, recordings: [], spoken: [], stops: 0, onSpeaking: null });
+  Object.assign(fake, { level: null, recordings: [], spoken: [], stops: 0, speaking: false, onSpeaking: null });
   const delivered: string[] = [];
   const states: VoiceModeState[] = [];
   let muted = false;
   const s = new VoiceSession({
     deliver: async (text) => void delivered.push(text),
     transcribe: async () => "こんにちは",
+    speechEnabled: () => speechEnabled,
     speakerSettings: () => ({ voice_tts_voice: "", voice_tts_rate: 1, voice_language: "ja" }),
     onState: (state) => void states.push(state),
     onHeard: () => {},
@@ -73,7 +80,15 @@ async function session() {
     now: clock.now,
   });
   await s.start([{ id: 1, text: "前からある返答" }], true);
-  return { s, delivered, state: () => states.at(-1), muted: () => muted };
+  return {
+    s,
+    delivered,
+    state: () => states.at(-1),
+    muted: () => muted,
+    setSpeechEnabled: (enabled: boolean) => {
+      speechEnabled = enabled;
+    },
+  };
 }
 
 test("音声モード: 話したあと 1.5 秒黙ったら文字にして渡す（その前には渡さない）", async () => {
@@ -126,4 +141,42 @@ test("音声モード: 話している途中・起こしている間に届いた
   await flush();
   assert.deepEqual(delivered, ["こんにちは"]);
   assert.deepEqual(fake.spoken, ["途中の返答"]);
+});
+
+test("音声モード: 読み上げがオフでも話した文を渡し、オンに戻したら新しい返答だけを読む", async () => {
+  const { s, delivered, state, setSpeechEnabled } = await session(false);
+  const skipped = { id: 2, text: "オフの間の返答" };
+  s.update([skipped], true);
+  assert.deepEqual(state(), { kind: "listening", heard: false });
+  feed(0.2, 300);
+  feed(0, 1600);
+  await flush();
+  assert.deepEqual(delivered, ["こんにちは"]);
+  assert.deepEqual(fake.spoken, []);
+
+  setSpeechEnabled(true);
+  s.update([skipped, { id: 3, text: "オンに戻した後の返答" }], false);
+  assert.deepEqual(fake.spoken, ["オンに戻した後の返答"]);
+});
+
+test("音声モード: オフへの切り替えで読む前の返答を捨て、読み上げ中なら止めて聞く", async () => {
+  const { s, state, setSpeechEnabled } = await session();
+  feed(0.2, 300);
+  const pending = { id: 2, text: "順番待ちの返答" };
+  s.update([pending], true);
+  setSpeechEnabled(false);
+  s.update([pending], true);
+  setSpeechEnabled(true);
+  s.update([pending], true);
+  feed(0, 1600);
+  await flush();
+  assert.deepEqual(fake.spoken, []);
+
+  const next = { id: 3, text: "読み上げ中の返答" };
+  s.update([pending, next], true);
+  assert.equal(state()?.kind, "speaking");
+  setSpeechEnabled(false);
+  s.update([pending, next], true);
+  assert.equal(fake.stops, 1);
+  assert.deepEqual(state(), { kind: "listening", heard: false });
 });

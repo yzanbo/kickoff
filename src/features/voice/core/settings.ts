@@ -16,6 +16,7 @@ export const voiceSettingSchemas = defineSettingSchemas(voiceSettings, {
   voice_openai_base_url: z.union([z.literal(""), z.url({ protocol: /^https?$/ })]),
   voice_openai_model: z.string().trim().min(1).max(100),
   // 音声モードの読み上げ（声の名前は空ならその言語の既定の声）
+  voice_tts_enabled: z.boolean(),
   voice_tts_voice: z.string().trim().max(200),
   voice_tts_rate: z.number().min(VOICE_TTS_RATE_MIN).max(VOICE_TTS_RATE_MAX),
 });
