@@ -2,7 +2,7 @@ import "./ToolPanel.css";
 import { useMemo, type CSSProperties } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
 import { fieldScopeProps } from "@/foundation/ui/lib/fieldMemory";
-import { CloseButton } from "@/foundation/ui/kit/IconButton";
+import { IconButton } from "@/foundation/ui/kit/IconButton";
 import type { PanelFrame } from "@/features/panel/ui";
 import { isCommonProject } from "@shared/projects/kinds";
 import { availableProjectViews } from "@/features/projects/ui/projectViews";
@@ -14,6 +14,7 @@ import { writeSetting } from "@/foundation/ui/storage";
 import { storage } from "@/features/projects/ui/storage";
 import { projectViewSurface, useLeaveGuard } from "@/features/projects/ui/viewLeave";
 import { toolPanelAxis } from "./toolPanelLayoutModel";
+import { TOGGLE_ICONS } from "./ToolPanelIcons";
 import { TOGGLE_TOOL_PANEL_COMMAND_ID } from "./toolViewKeys";
 import { useOpenedHere } from "@/features/palette/ui";
 import { viewRecentRef } from "@/features/projects/ui/recentRefs";
@@ -31,8 +32,8 @@ export function ToolPanel({ panel }: { panel: ToolPanelController }) {
   const axis = toolPanelAxis(shown);
   const frame = useMemo<PanelFrame>(() => ({
     maximize: { on: maximized, toggle: () => setMaximized(!maximized) },
-    closeButton: <CloseButton type="button" iconSize={15} label="ツールパネルを閉じる" command={TOGGLE_TOOL_PANEL_COMMAND_ID} onClick={close} />,
-  }), [maximized, setMaximized, close]);
+    closeButton: <IconButton type="button" icon={TOGGLE_ICONS[shown].close} iconSize={15} label="ツールパネルを閉じる" command={TOGGLE_TOOL_PANEL_COMMAND_ID} onClick={close} />,
+  }), [maximized, setMaximized, shown, close]);
   if (projectId === undefined) return null;
   return (
     <aside

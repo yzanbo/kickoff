@@ -1,4 +1,4 @@
-// ツールパネルの開閉のアイコン（置いた辺の向き。右上のボタン ToolPanelButton と ⌘K の「ツールパネルの開閉」の行が同じ形を使う）
+// ツールパネルの開閉のアイコン（置いた辺の向き。右上のボタン・ツールパネルの見出し・⌘K で共通）
 import { PanelBottom, PanelBottomDashed, PanelLeft, PanelLeftDashed, PanelRightClose, PanelRightOpen, PanelTopClose, PanelTopOpen, type LucideIcon } from "lucide-react";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { storage } from "@/features/projects/ui/storage";
