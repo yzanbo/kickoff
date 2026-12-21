@@ -7,7 +7,7 @@ import { useLatest } from "@/foundation/ui/hooks/useLatest";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { storage } from "@/features/voice/ui/storage";
 import { useVoiceStatus } from "@/features/voice/ui/store";
-import { useAppSettings } from "@/foundation/ui/settings/appSettings";
+import { applySettings, useAppSettings } from "@/foundation/ui/settings/appSettings";
 import { ensureVoiceReady } from "@/features/voice/ui/capture/ensureVoiceReady";
 import { createLevelChannel } from "@/features/voice/ui/capture/levelChannel";
 import { armVoiceHandoff, disarmVoiceHandoff, RETURN_MS, returnVoiceHandoff, takeVoiceHandoff } from "./voiceHandoff";
@@ -131,6 +131,7 @@ export function useVoiceMode({
     /** 読み上げを止めているか（次に送るか、作業が終わるまで） */
     muted,
     speechEnabled,
+    setSpeechEnabled: (enabled: boolean) => applySettings({ voice_tts_enabled: enabled }, "自動読み上げの設定を保存できませんでした"),
     busy,
     delivery: delivery as VoiceDelivery,
     setDelivery,

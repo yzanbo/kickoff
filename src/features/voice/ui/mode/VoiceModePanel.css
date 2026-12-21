@@ -12,7 +12,7 @@
     background: var(--accent);
   }
 
-  /* 音声モードの欄: 上の行が丸・様子・操作、下の行が話し終わったときの扱いと作業中の送り方 */
+  /* 音声モードの欄: 上の行が丸・様子・操作、下の行が送り方と自動読み上げ */
 
   .voice-mode {
     display: flex;
@@ -28,9 +28,10 @@
     min-height: 40px;
   }
 
-  /* 話し終わったら（すぐ送る / 入力欄に入れる）・作業中は（いま / あとで）。狭ければ折り返す */
+  /* 狭いときは送り方を組ごとに折り返し、自動読み上げは右端に置く */
 
-  .voice-mode-options {
+  .voice-mode-options,
+  .voice-mode-option-group {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -40,6 +41,11 @@
   .voice-mode-option-label {
     font-size: var(--fs-12);
     color: var(--muted);
+  }
+
+  .voice-mode-speech {
+    margin-inline-start: auto;
+    --btn-tone: var(--accent-fg);
   }
 
   /* 入力欄に入れるときは、音声モードの欄の下に文を書く欄を出すので、間を線で区切る */

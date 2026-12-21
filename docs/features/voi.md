@@ -20,7 +20,7 @@
 | VOI-013 | macOS の音声認識で起こす | voice | M |
 | VOI-014 | OpenAI で起こす | voice | T:voice/routes |
 | VOI-015 | 読み上げのこの Mac の声と速さを選ぶ | voice | M |
-| VOI-028 | 音声モードの自動読み上げをオン・オフする | voice | T:voice/routes,voiceSession |
+| VOI-028 | 設定と音声モード中のチャット欄で、自動読み上げをオン・オフする | voice | T:voice/routes,voiceSession,M |
 
 ## 会議の録音（一部）
 | ID | 機能 | 持ち主 | 確かめ方 |

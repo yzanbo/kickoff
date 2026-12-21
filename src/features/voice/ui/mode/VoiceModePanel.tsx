@@ -1,7 +1,7 @@
 import "./VoiceModePanel.css";
 import { useRef, type ReactNode } from "react";
 import { useLevelVar } from "@/features/voice/ui/capture/levelChannel";
-import { AudioLines, SendHorizontal, SkipForward, TextCursorInput, X } from "lucide-react";
+import { AudioLines, SendHorizontal, SkipForward, TextCursorInput, Volume2, VolumeX, X } from "lucide-react";
 import { useCommandKeys, type KeyEntry } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
@@ -64,7 +64,7 @@ export function VoiceModeButton({ voice }: { voice: VoiceMode }) {
 /**
  * 音声モードの間、チャット欄の上に出す音声モードの欄: マイクの音量で大きさの変わる丸・いまの様子・起こした自分の文・失敗の文と、
  * 聞いている間の「話し終えた」（黙るのを待たない）・読み上げ中の「読み上げを止める」・終了。
- * 下の行で、話し終わったら「すぐ送る / 入力欄に入れる」と、すぐ送るときの作業中の送り方（queueToggle。いま / あとで）を選ぶ。
+ * 下の行で、話し終わったときの扱い・作業中の送り方（queueToggle）・自動読み上げを切り替える。
  * submitKey はチャット欄の送るキー（入力欄に入れるときの説明に添える）
  */
 export function VoiceModePanel({ voice, queueToggle, submitKey }: { voice: VoiceMode; queueToggle?: ReactNode; submitKey: KeyEntry }) {
@@ -73,6 +73,7 @@ export function VoiceModePanel({ voice, queueToggle, submitKey }: { voice: Voice
   const sendKey = useCommandKeys(submitKey);
   const { state } = voice;
   const fill = voice.delivery === "fill";
+  const SpeechIcon = voice.speechEnabled ? Volume2 : VolumeX;
   return (
     <div className={cx("voice-mode", `voice-mode-${state.kind}`)}>
       <div className="voice-mode-main">
@@ -109,14 +110,30 @@ export function VoiceModePanel({ voice, queueToggle, submitKey }: { voice: Voice
         </div>
       </div>
       <div className="voice-mode-options">
-        <span className="voice-mode-option-label">話し終わったら</span>
-        <Segmented<VoiceDelivery> value={voice.delivery} options={deliveryOptions(sendKey)} onChange={voice.setDelivery} label="話し終わったときの扱い" look="toggle" className="queue-mode voice-mode-delivery" />
+        <div className="voice-mode-option-group">
+          <span className="voice-mode-option-label">話し終わったら</span>
+          <Segmented<VoiceDelivery> value={voice.delivery} options={deliveryOptions(sendKey)} onChange={voice.setDelivery} label="話し終わったときの扱い" look="toggle" className="queue-mode voice-mode-delivery" />
+        </div>
         {!fill && queueToggle && (
-          <>
+          <div className="voice-mode-option-group">
             <span className="voice-mode-option-label">作業中は</span>
             {queueToggle}
-          </>
+          </div>
         )}
+        <button
+          type="button"
+          className="btn voice-mode-speech"
+          data-size="sm"
+          data-look={voice.speechEnabled ? "outline" : undefined}
+          role="switch"
+          aria-checked={voice.speechEnabled}
+          aria-label="読み上げ"
+          data-tip="すべてのチャットの音声モードで、AI の返答を自動で読み上げる設定を切り替えます"
+          onClick={() => voice.setSpeechEnabled(!voice.speechEnabled)}
+        >
+          <SpeechIcon size={14} aria-hidden />
+          読み上げ {voice.speechEnabled ? "オン" : "オフ"}
+        </button>
       </div>
     </div>
   );
