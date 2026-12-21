@@ -19,6 +19,8 @@ export function stepDraftBody(target: StepDraftTarget, text: string): NewStepBod
 
 const taskDraftPrefix = (projectId: number, number: number): string => `${projectId}:${number}:`;
 const addDraftKey = (projectId: number, number: number, field: AddDraftField): string => taskDraftPrefix(projectId, number) + field;
+const draftProjectOf = (key: string): string => key.split(":")[0]!;
+const draftOwnerOf = (key: string): string => key.split(":").slice(0, 2).join(":") + ":";
 const settingOf = storage.settings.addDraft;
 const inFlight = new Map<string, Promise<boolean>>();
 const changed = createSignal();
@@ -32,6 +34,29 @@ interface DraftWrite {
 
 /** 応答を待つ間も入力欄の値とカーソルを保ち、保存できなかった文も同じウィンドウに残す。 */
 const draftWrites = new Map<string, DraftWrite>();
+const taskDraftOwners = new Map<string, { revision: symbol; removed: boolean }>();
+const removedProjects = new Set<string>();
+
+const canWrite = (key: string): boolean => !taskDraftOwners.get(draftOwnerOf(key))?.removed && !removedProjects.has(draftProjectOf(key));
+
+export function taskDraftsAllowed(projectId: number, number: number): boolean {
+  return canWrite(addDraftKey(projectId, number, "current"));
+}
+
+export function taskDraftRemoval(projectId: number, number: number): symbol | undefined {
+  return taskDraftOwners.get(taskDraftPrefix(projectId, number))?.revision;
+}
+
+/** 一覧の再取得や遅い操作の応答では開け直さず、削除の後に取得した詳細だけを使う。 */
+export function allowTaskDrafts(projectId: number, number: number, beforeLoad: symbol | undefined): boolean {
+  if (removedProjects.has(String(projectId)) || taskDraftRemoval(projectId, number) !== beforeLoad) return false;
+  if (beforeLoad) taskDraftOwners.set(taskDraftPrefix(projectId, number), { revision: beforeLoad, removed: false });
+  return true;
+}
+
+export function allowProjectDrafts(projectId: number): void {
+  removedProjects.delete(String(projectId));
+}
 
 /** ネットワークを待つロックとは分け、保存値を判断して書き換える間だけ同じプロジェクトの処理をそろえる。 */
 function withDraftStorage<T>(project: number | string, run: () => T): Promise<T> {
@@ -40,9 +65,10 @@ function withDraftStorage<T>(project: number | string, run: () => T): Promise<T>
 }
 
 export function writeAddDraft(key: string, text: string): Promise<boolean> {
+  if (!canWrite(key)) return Promise.resolve(false);
   const value = text ? { text, revision: crypto.randomUUID() } : null;
-  const result: Promise<boolean> = Promise.resolve().then(() => withDraftStorage(key.split(":")[0]!, () => {
-    if (draftWrites.get(key)?.result !== result) return false;
+  const result: Promise<boolean> = Promise.resolve().then(() => withDraftStorage(draftProjectOf(key), () => {
+    if (!canWrite(key) || draftWrites.get(key)?.result !== result) return false;
     const setting = settingOf(key);
     writeSetting(setting, value);
     return readSetting(setting)?.revision === value?.revision;
@@ -63,9 +89,9 @@ export function writeAddDraft(key: string, text: string): Promise<boolean> {
 export function submitAddDraft(key: string, revision: string | null, send: (text: string) => Promise<boolean>): Promise<boolean> {
   const active = inFlight.get(key);
   if (active) return active;
-  if (revision === null) return Promise.resolve(false);
+  if (revision === null || !canWrite(key)) return Promise.resolve(false);
   const setting = settingOf(key);
-  const project = key.split(":")[0]!;
+  const project = draftProjectOf(key);
 
   const sendCurrent = async () => {
     const pending = draftWrites.get(key);
@@ -73,7 +99,7 @@ export function submitAddDraft(key: string, revision: string | null, send: (text
     const text = await withDraftStorage(project, () => {
       const saved = readSetting(setting);
       // 画面がまだ共有先の新しい値を描いていなければ、見えていない文を送らない。
-      return saved?.revision === revision && !draftWrites.has(key) ? saved.text.trim() : "";
+      return saved?.revision === revision && canWrite(key) && !draftWrites.has(key) ? saved.text.trim() : "";
     });
     if (!text) return false;
     if (!(await send(text))) return false;
@@ -116,9 +142,24 @@ export function useAddDraft(projectId: number, number: number, field: AddDraftFi
   };
 }
 
-export function forgetTaskDrafts(projectId: number, number: number): void {
+function forgetDrafts(projectId: number, prefix: string): Promise<void> {
+  const owned = (key: string) => key.startsWith(prefix);
+  for (const key of draftWrites.keys()) if (owned(key)) draftWrites.delete(key);
+  changed.emit();
+  return withDraftStorage(projectId, () => clearStoredIds(settingOf, owned));
+}
+
+export function forgetTaskDrafts(projectId: number, number: number): Promise<void> {
   const prefix = taskDraftPrefix(projectId, number);
-  clearStoredIds(settingOf, (key) => key.startsWith(prefix));
+  taskDraftOwners.set(prefix, { revision: Symbol(), removed: true });
+  return forgetDrafts(projectId, prefix);
+}
+
+export function forgetProjectDrafts(projectId: number): Promise<void> {
+  removedProjects.add(String(projectId));
+  const prefix = `${projectId}:`;
+  for (const task of taskDraftOwners.keys()) if (task.startsWith(prefix)) taskDraftOwners.delete(task);
+  return forgetDrafts(projectId, prefix);
 }
 
 export async function moveCurrentDraft(projectId: number, number: number, target: `list:${number}`, signal?: AbortSignal): Promise<void> {
@@ -127,7 +168,7 @@ export async function moveCurrentDraft(projectId: number, number: number, target
   const from = settingOf(fromKey);
   const to = settingOf(toKey);
   const move = () => {
-    if (signal?.aborted || draftWrites.has(fromKey) || draftWrites.has(toKey)) return;
+    if (signal?.aborted || !canWrite(fromKey) || draftWrites.has(fromKey) || draftWrites.has(toKey)) return;
     const draft = readSetting(from);
     if (draft === null || readSetting(to) !== null) return;
     writeSetting(to, draft);

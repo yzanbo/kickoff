@@ -10,7 +10,7 @@ import { worktreesStore } from "@/foundation/ui/workplace/worktreesStore";
 import { confirmLeaveNote, confirmLeaveNotesUnder, trashNote } from "@/features/notes/ui";
 import { confirmRemoveWorktree } from "@/features/worktrees/ui";
 import { tasksApi } from "./api";
-import { forgetTaskDrafts } from "./detail/addDrafts";
+import { taskDraftRemoval } from "./detail/addDrafts";
 import { forgetCandidateItem, forgetTask, putCandidateItem, putTaskDetail } from "./stores";
 import { closingChecksOf, closingChoicesOf, closingPicksOf, doneConfirmTitle, NO_CLOSING_CHOICES, type ClosingChoices, type StateAction } from "./taskStateModel";
 
@@ -189,9 +189,9 @@ export async function deleteTask(projectId: number, task: TaskSummary): Promise<
   });
   if (!ok || !(await confirmLeaveNotesUnder(projectId, "notes", taskFolderPath(task.folder)))) return false;
   try {
+    const before = taskDraftRemoval(projectId, task.number);
     await tasksApi("DELETE /api/projects/:projectId/tasks/:number", { params: { projectId, number: task.number } });
-    forgetTaskDrafts(projectId, task.number);
-    forgetTask(projectId, task.number);
+    if (taskDraftRemoval(projectId, task.number) === before) await forgetTask(projectId, task.number);
     return true;
   } catch (e) {
     report("タスクを消せませんでした", e);

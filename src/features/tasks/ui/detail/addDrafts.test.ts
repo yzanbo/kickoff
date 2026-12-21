@@ -3,7 +3,7 @@ import { test, vi } from "vitest";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { storage } from "@/features/tasks/ui/storage";
-import { forgetTaskDrafts, listDraftTarget, moveCurrentDraft, stepDraftBody, submitAddDraft, writeAddDraft } from "./addDrafts";
+import { allowTaskDrafts, forgetTaskDrafts, listDraftTarget, moveCurrentDraft, stepDraftBody, submitAddDraft, taskDraftRemoval, writeAddDraft } from "./addDrafts";
 
 const { local } = installMemoryStorage();
 
@@ -83,7 +83,7 @@ test("タスクを消すとそのタスクの欄だけが消え、遅い失敗�
   const draft = { text: "a", revision: "a" };
   for (const field of [setting, review, other, otherProject]) writeSetting(field, draft);
   assert.equal(await submitVisible(key, async () => {
-    forgetTaskDrafts(2, 3);
+    await forgetTaskDrafts(2, 3);
     return false;
   }), false);
   assert.equal(readSetting(setting), null);
@@ -216,4 +216,24 @@ test("入力を保存できないと失敗が返り、前に保存した文は�
   assert.equal(await writeAddDraft(key, "新しい文"), false);
   assert.deepEqual(readSetting(setting), saved);
   assert.equal(await submitAddDraft(key, "saved", () => assert.fail("欄に表示していない文を送らない")), false);
+});
+
+test("削除が分かったら、保存待ちの入力と削除前に要求した詳細では再保存しない", async () => {
+  const key = "3:17:current";
+  const before = taskDraftRemoval(3, 17);
+  writeSetting(settingOf(key), { text: "元の文", revision: "older" });
+  await navigator.locks.request("kickoff:tasks:add-draft-storage:3", async () => {
+    const waiting = writeAddDraft(key, "保存待ちの文");
+    const cleanup = forgetTaskDrafts(3, 17);
+    assert.equal(allowTaskDrafts(3, 17, before), false);
+    assert.equal(await writeAddDraft(key, "削除後の文"), false);
+    return { waiting, cleanup };
+  }).then(async ({ waiting, cleanup }) => {
+    assert.equal(await waiting, false);
+    await cleanup;
+  });
+  assert.equal(readSetting(settingOf(key)), null);
+  assert.equal(allowTaskDrafts(3, 17, taskDraftRemoval(3, 17)), true);
+  assert.equal(await writeAddDraft(key, "取り込み後の文"), true);
+  assert.equal(readSetting(settingOf(key))?.text, "取り込み後の文");
 });

@@ -3,6 +3,7 @@
 import type { TaskBranchSettings } from "@shared/tasks/branches";
 import type { TaskPrompt } from "@shared/tasks/prompts";
 import type { CandidateItem, TaskBoard, TaskDetail, TaskIndexEntry, TaskProposal } from "@shared/tasks/types";
+import { useServerEvent } from "@/foundation/ui/api/events";
 import { ApiError } from "@/foundation/ui/api/http";
 import { createStore } from "@/foundation/ui/store/createStore";
 import { createKeyedStore } from "@/foundation/ui/store/keyedStore";
@@ -10,6 +11,7 @@ import type { KeyedStore } from "@/foundation/ui/store/storeTypes";
 import { useKeyedStore, useKeyedStores, useStore } from "@/foundation/ui/store/useStore";
 import { tasksApi } from "./api";
 import { withCandidateItem, withoutCandidateItem, withoutTask, withTask } from "./boardModel";
+import { allowProjectDrafts, allowTaskDrafts, forgetProjectDrafts, forgetTaskDrafts, taskDraftRemoval, taskDraftsAllowed } from "./detail/addDrafts";
 import { refsPointToTask } from "./refModel";
 import { chatMembershipChanged, withChatUpdate, withoutChat } from "./taskChatModel";
 
@@ -34,15 +36,28 @@ function keyParts(key: string): { projectId: number; number: number } {
 }
 
 // 型を書くのは、取り直すかを決める関数が自分の値を読むため（書かないと型が自分に頼って決まらない）
-const detailStore: KeyedStore<string, TaskDetail> = createKeyedStore<string, TaskDetail>({
-  load: (key) => tasksApi("GET /api/projects/:projectId/tasks/:number", { params: keyParts(key) }),
+const detailStore: KeyedStore<string, TaskDetail | null> = createKeyedStore<string, TaskDetail | null>({
+  load: async (key) => {
+    const params = keyParts(key);
+    const { projectId, number } = params;
+    const before = taskDraftRemoval(projectId, number);
+    try {
+      const detail = await tasksApi("GET /api/projects/:projectId/tasks/:number", { params });
+      return allowTaskDrafts(projectId, number, before) ? detail : null;
+    } catch (error: unknown) {
+      if (!isGone(error)) throw error;
+      // 知らせが届かない間に消された場合にも、古い入力欄と保存を片付ける。
+      if (taskDraftRemoval(projectId, number) === before) void forgetTaskDrafts(projectId, number).catch(reportDraftCleanupFailure);
+      return null;
+    }
+  },
   // 参考資料のノート・ファイルが見つからないかは読むたびにコアが調べるので、Kickoff の外で消した・戻したものも、しばらくたって戻ってきたら読み直す
   maxAge: MAX_AGE_MS,
   refreshOnFocus: true,
   // 並んでいるチャットの様子（状態・名前）は知らせのまま直す。消したチャットは外す
   reduce: {
-    chat: (detail, e, key) => withChatUpdate(detail, e.chat, keyParts(key).projectId),
-    chat_deleted: (detail, e) => withoutChat(detail, e.id),
+    chat: (detail, e, key) => detail && withChatUpdate(detail, e.chat, keyParts(key).projectId),
+    chat_deleted: (detail, e) => detail && withoutChat(detail, e.id),
   },
   // number が null の知らせは、いくつものタスク・タスク候補・分からないもの（そのプロジェクトの 1 件をすべて取り直す）。
   // チャットが入った・出た（つないだ・子チャットを作った・ノートを動かしたなど）も取り直す（並びのほかのチャットも変わりうる）
@@ -54,7 +69,7 @@ const detailStore: KeyedStore<string, TaskDetail> = createKeyedStore<string, Tas
       const refs = detailStore.get(key).data?.refs;
       return refs !== undefined && refsPointToTask(refs, e.project_id, e.number);
     },
-    chat: (e, key): boolean => chatMembershipChanged(detailStore.get(key).data, e.chat, keyParts(key).projectId),
+    chat: (e, key): boolean => chatMembershipChanged(detailStore.get(key).data ?? undefined, e.chat, keyParts(key).projectId),
   },
 });
 
@@ -78,6 +93,7 @@ export const useTaskDetail = (projectId: number, number: number | null) => useKe
 
 /** 操作の応答の 1 件を入れる（一覧の行も直す） */
 export function putTaskDetail(projectId: number, detail: TaskDetail): void {
+  if (!taskDraftsAllowed(projectId, detail.task.number)) return;
   detailStore.set(detailKey(projectId, detail.task.number), detail);
   boardStore.update(projectId, (board) => withTask(board, detail.task));
 }
@@ -87,10 +103,25 @@ export const reloadTaskDetail = (projectId: number, number: number): void => voi
 
 /** 届いている 1 件を直す（ステップの並べ替えを、応答を待たずに見せる） */
 export const updateTaskDetail = (projectId: number, number: number, change: (detail: TaskDetail) => TaskDetail): void =>
-  detailStore.update(detailKey(projectId, number), change);
+  detailStore.update(detailKey(projectId, number), (detail) => detail && change(detail));
 
-/** 消したタスクを一覧から外す（1 件の値は、まだ描いている画面が読み直さないよう残す） */
-export const forgetTask = (projectId: number, number: number): void => boardStore.update(projectId, (board) => withoutTask(board, number));
+const reportDraftCleanupFailure = (error: unknown): void => console.warn("タスクの書きかけを片付けられませんでした", error);
+
+/** null にすると、読み込み中の古い応答を無効にし、別ウィンドウで開きっぱなしの入力欄も閉じる。 */
+export function forgetTask(projectId: number, number: number): Promise<void> {
+  const cleanup = forgetTaskDrafts(projectId, number);
+  detailStore.set(detailKey(projectId, number), null);
+  boardStore.update(projectId, (board) => withoutTask(board, number));
+  return cleanup.catch(reportDraftCleanupFailure);
+}
+
+export function useTaskDraftCleanup(): void {
+  useServerEvent("tasks", (e) => {
+    if (e.deleted && e.number !== null) void forgetTask(e.project_id, e.number);
+  });
+  useServerEvent("project_deleted", (e) => { void forgetProjectDrafts(e.id).catch(reportDraftCleanupFailure); });
+  useServerEvent("project", (e) => allowProjectDrafts(e.project.id));
+}
 
 /** 操作の応答の候補を一覧に入れる */
 export const putCandidateItem = (projectId: number, item: CandidateItem): void => boardStore.update(projectId, (board) => withCandidateItem(board, item));

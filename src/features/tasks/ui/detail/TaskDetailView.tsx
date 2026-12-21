@@ -28,13 +28,14 @@ import { TaskSteps } from "./TaskSteps";
 export function TaskDetailView({ nav, number }: { nav: TaskNav; number: number }) {
   const { data, error } = useTaskDetail(nav.projectId, number);
   if (!data) {
+    const failure = data === null ? "タスクが見つかりません" : error;
     return (
       <div className="task-detail">
         <div className="task-detail-bar">
           <IconButton icon={ArrowLeft} label="一覧へ戻る" onClick={nav.back} />
           <span className="muted">{formatTaskNumber(number)}</span>
         </div>
-        {error && (
+        {failure && (
           <EmptyState
             icon={SearchX}
             title="タスクを開けませんでした"
@@ -49,7 +50,7 @@ export function TaskDetailView({ nav, number }: { nav: TaskNav; number: number }
               </>
             }
           >
-            {error}
+            {failure}
           </EmptyState>
         )}
       </div>
