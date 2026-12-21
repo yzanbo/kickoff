@@ -168,7 +168,7 @@ export function createTaskStructure(d: TaskStructureDeps) {
         const chatIds = d.chatIdsOf(project, row);
         if (!summary.folder_missing) await notes.trash(project, taskFolderPath(row.folder));
         s.tasks.remove(row.id);
-        s.changed(project, number);
+        s.deleted(project, number);
         d.republishChats(chatIds);
       });
     },

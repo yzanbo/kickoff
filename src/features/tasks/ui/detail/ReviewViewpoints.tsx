@@ -7,6 +7,7 @@ import { useFold } from "@/foundation/ui/hooks/useFold";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { fieldKeys } from "@/foundation/ui/kit/keys";
 import { formatDayTime, formatFullDateTime } from "@/foundation/ui/lib/time";
+import { AddDraftSaveNotice } from "./AddDraftSaveNotice";
 import { StepTextEditor } from "./StepTextEditor";
 import { viewpointRowFoldKey } from "./taskFoldKeys";
 import type { ViewpointGroupView } from "./taskReviewsModel";
@@ -101,6 +102,7 @@ export function ReviewViewpoints({ projectId, number, review, group }: { project
           s.add();
         }}
       />
+      {s.saveFailed && <AddDraftSaveNotice />}
     </div>
   );
 }

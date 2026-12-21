@@ -1,11 +1,11 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { TaskDetail, TaskStep } from "@shared/tasks/types";
 import { reportFailure } from "@/foundation/ui/kit/ask";
 import { useReorder } from "@/foundation/ui/kit/drag/useReorder";
 import { moveInList } from "@/foundation/ui/lib/moveInList";
 import { tasksApi } from "@/features/tasks/ui/api";
 import { putTaskDetail, reloadTaskDetail, updateTaskDetail } from "@/features/tasks/ui/stores";
-import { stepDraftBody, useStepDraftSaving, useStepDraftValue, type StepDraftsController } from "./stepDrafts";
+import { stepDraftBody, useAddDraft } from "./addDrafts";
 import { moveGoalTo, reorderInList, type StepListView } from "./taskStepsModel";
 
 const failed = reportFailure("ステップを変えられませんでした");
@@ -14,7 +14,7 @@ const failed = reportFailure("ステップを変えられませんでした");
  * 1 つのリスト（view）の状態と操作: チェック・文をその場で直す・完了条件にする・消す・足す・ドラッグで並べ替える（並べ替えと完了条件は応答を待たずに見せ、
  * 失敗したら読み直す）。応答の 1 件はそのまま店に入れる（一覧の進みも直る）
  */
-export function useTaskSteps(projectId: number, detail: TaskDetail, view: StepListView, drafts: StepDraftsController) {
+export function useTaskSteps(projectId: number, detail: TaskDetail, view: StepListView) {
   const { number } = detail.task;
   const params = { projectId, number };
   const put = (next: TaskDetail) => putTaskDetail(projectId, next);
@@ -24,12 +24,8 @@ export function useTaskSteps(projectId: number, detail: TaskDetail, view: StepLi
   };
   const [editing, setEditing] = useState<number | null>(null);
   const { target } = view;
-  const draft = useStepDraftValue(drafts, target);
-  const saving = useStepDraftSaving(drafts, target);
-  const setDraft = (value: string) => drafts.setDraft(target, value);
+  const { draft, setDraft, saving, saveFailed, submit } = useAddDraft(projectId, number, target);
   const ids = view.steps.map((s) => s.id);
-  // ステップ欄を折りたたんで入力欄が画面から外れたら、送信中でない書きかけを片付ける
-  useEffect(() => () => drafts.clearIdleDraft(target), [drafts, target]);
 
   const reorder = (next: number[]) => {
     updateTaskDetail(projectId, number, (d) => ({ ...d, steps: reorderInList(d.steps, next) }));
@@ -54,6 +50,7 @@ export function useTaskSteps(projectId: number, detail: TaskDetail, view: StepLi
     draft,
     setDraft,
     saving,
+    saveFailed,
     drag,
     toggle: (step: TaskStep, checked: boolean) => void tasksApi("PATCH /api/projects/:projectId/tasks/:number/steps/:stepId", { params: stepParams(step), body: { checked } }).then(put, failed),
     saveText: (step: TaskStep, text: string) => {
@@ -66,9 +63,9 @@ export function useTaskSteps(projectId: number, detail: TaskDetail, view: StepLi
       void tasksApi("PATCH /api/projects/:projectId/tasks/:number/steps/:stepId", { params: stepParams(step), body: { goal: true } }).then(put, reloadOnFail);
     },
     remove: (step: TaskStep) => void tasksApi("DELETE /api/projects/:projectId/tasks/:number/steps/:stepId", { params: stepParams(step) }).then(put, failed),
-    /** 下の欄の文を、そのリストの完了条件の行の上（なければいちばん下）に足す（送信中の二重追加を防ぎ、失敗したら文を欄に戻す） */
+    /** 下の欄の文を、そのリストの完了条件の行の上（なければいちばん下）に足す（送信中の二重追加を防ぎ、成功するまで文を残す） */
     add: () => {
-      void drafts.submit(target, async (text) => {
+      void submit(async (text) => {
         try {
           put(await tasksApi("POST /api/projects/:projectId/tasks/:number/steps", { params, body: stepDraftBody(target, text) }));
           return true;

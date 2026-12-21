@@ -250,10 +250,13 @@ test("取り込み待ち: DB にない番号付きのフォルダを出し、印
 });
 
 test("タスクを消すとフォルダをゴミ箱へ入れ、番号は使い直さない", async () => {
-  const { api, projectId, root, create, detail } = setupTasks();
+  const { api, bus, projectId, root, create, detail } = setupTasks();
   await create({ name: "一つ目" });
   await create({ name: "二つ目" });
+  const events: BusEvent[] = [];
+  bus.subscribe((e) => events.push(e));
   assert.equal((await api("DELETE /api/projects/:projectId/tasks/:number", { params: { projectId, number: 2 } })).status, 204);
+  assert.ok(events.some((e) => e.type === "tasks" && e.project_id === projectId && e.number === 2 && e.deleted));
   assert.equal(fs.existsSync(path.join(root, "0002_二つ目")), false);
   assert.equal((await detail(2)).status, 404);
   assert.equal((await create({ name: "三つ目" })).body.task.number, 3);

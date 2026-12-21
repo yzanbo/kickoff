@@ -3,6 +3,7 @@ import type { ReviewPart, TaskReviewViewpoint } from "@shared/tasks/reviews";
 import { reportFailure } from "@/foundation/ui/kit/ask";
 import { tasksApi } from "@/features/tasks/ui/api";
 import { putTaskDetail } from "@/features/tasks/ui/stores";
+import { useAddDraft } from "./addDrafts";
 
 const failed = reportFailure("レビューの観点を変えられませんでした");
 
@@ -14,8 +15,7 @@ export function useReviewViewpoints(projectId: number, number: number, reviewId:
   const params = { projectId, number };
   const put = (d: Parameters<typeof putTaskDetail>[1]) => putTaskDetail(projectId, d);
   const [editing, setEditing] = useState<number | null>(null);
-  const [draft, setDraft] = useState("");
-  const [saving, setSaving] = useState(false);
+  const { draft, setDraft, saving, saveFailed, submit } = useAddDraft(projectId, number, `review:${reviewId}:${part ?? "all"}`);
   const viewpointParams = (v: TaskReviewViewpoint) => ({ ...params, viewpointId: v.id });
 
   return {
@@ -24,6 +24,7 @@ export function useReviewViewpoints(projectId: number, number: number, reviewId:
     draft,
     setDraft,
     saving,
+    saveFailed,
     toggle: (v: TaskReviewViewpoint, checked: boolean) =>
       void tasksApi("PATCH /api/projects/:projectId/tasks/:number/viewpoints/:viewpointId", { params: viewpointParams(v), body: { checked } }).then(put, failed),
     saveText: (v: TaskReviewViewpoint, text: string) => {
@@ -33,15 +34,16 @@ export function useReviewViewpoints(projectId: number, number: number, reviewId:
     remove: (v: TaskReviewViewpoint) => void tasksApi("DELETE /api/projects/:projectId/tasks/:number/viewpoints/:viewpointId", { params: viewpointParams(v) }).then(put, failed),
     /** 欄の文をこの部分のいちばん下に足す（送信中は重ねて送らず、失敗したら文を欄に残す） */
     add: () => {
-      const text = draft.trim();
-      if (!text || saving) return;
-      setSaving(true);
-      tasksApi("POST /api/projects/:projectId/tasks/:number/reviews/:reviewId/viewpoints", { params: { ...params, reviewId }, body: { text, ...(part ? { part } : {}) } })
-        .then((d) => {
-          put(d);
-          setDraft("");
-        }, failed)
-        .finally(() => setSaving(false));
+      void submit(async (text) => {
+        const body = { text, ...(part ? { part } : {}) };
+        try {
+          put(await tasksApi("POST /api/projects/:projectId/tasks/:number/reviews/:reviewId/viewpoints", { params: { ...params, reviewId }, body }));
+          return true;
+        } catch (e: unknown) {
+          void failed(e);
+          return false;
+        }
+      });
     },
   };
 }

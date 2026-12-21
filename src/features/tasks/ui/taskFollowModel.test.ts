@@ -5,14 +5,11 @@ import type { ChatDisplaySelection } from "@/features/chat/ui";
 import {
   cancelPendingFollow,
   evaluateTaskFollow,
-  followConfirmCopy,
   initialTaskFollowState,
   isFollowIntentValid,
   resolveInitialSettledSeq,
   type TaskFollowContext,
 } from "./taskFollowModel";
-
-// 書きかけの確かめと保存の流れ（runTaskFollowIntent）は taskFollowIntent.test.ts
 
 const taskRef = (number: number, link: ChatTask["link"] = "direct"): ChatTask => ({
   number,
@@ -34,7 +31,6 @@ test("表示中のツールパネルにある同一プロジェクトの別タ�
   // 同じチャットで紐づけだけが後から変わっても、同じ seq では再発火しない
   const r2 = evaluateTaskFollow(r1.state, ctxOf({ open: 71 }), sel(1, 100), chatOf(100, 1, taskRef(88)));
   assert.equal(r2.intent, null);
-  assert.equal(r2.abortConfirm, false);
 
   // 右の欄で開いた子チャット（親から引き継いだタスクも含む）でも切り替わる
   const r3 = evaluateTaskFollow(r1.state, ctxOf({ open: 42 }), sel(2, 101, 1, "side"), chatOf(101, 1, taskRef(71, "inherited")));
@@ -103,25 +99,17 @@ test("isFollowIntentValid: チャット・表示中の詳細・行き先がす�
   assert.equal(isFollowIntentValid(intent, { ...base, chat: chatOf(100, 1, null) }), false);
 });
 
-test("followConfirmCopy: 編集中と切り替え先のタスク番号を 4 桁で示す", () => {
-  const copy = followConfirmCopy({ fromTask: 42, toTask: 71 });
-  assert.match(copy.message, /0042/);
-  assert.match(copy.message, /0071/);
-});
-
-test("確認中に元のチャットへ戻ると evaluateTaskFollow が abortConfirm: true を返して確認を閉じ、表示を保つ", () => {
+test("元のチャットやチャット以外の画面へ移るとタスクの表示を保つ", () => {
   const s0 = initialTaskFollowState(0);
   const openOther = evaluateTaskFollow(s0, ctxOf({ open: 42 }), sel(1, 100), chatOf(100, 1, taskRef(71)));
   assert.equal(openOther.intent?.toTask, 71);
 
-  // 元のチャット（タスク 42）に戻る → 確認を閉じ、切り替えなし
+  // 元のチャット（タスク 42）に戻る → タスクは切り替えない
   const backToOrigin = evaluateTaskFollow(openOther.state, ctxOf({ open: 42 }), sel(2, 50), chatOf(50, 1, taskRef(42)));
-  assert.equal(backToOrigin.abortConfirm, true);
   assert.equal(backToOrigin.intent, null);
 
-  // チャット以外の画面へ移る（selection = null）→ 確認を閉じ、切り替えなし
+  // チャット以外の画面へ移る（selection = null）→ タスクは切り替えない
   const leaveChat = evaluateTaskFollow(openOther.state, ctxOf({ open: 42 }), null, undefined);
-  assert.equal(leaveChat.abortConfirm, true);
   assert.equal(leaveChat.intent, null);
 });
 

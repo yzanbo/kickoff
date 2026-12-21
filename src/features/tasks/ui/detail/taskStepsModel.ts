@@ -3,7 +3,7 @@
 import { stepProgress } from "@shared/tasks/flow";
 import { countSteps, currentStepList, stepListName, stepListTitle, stepsOfList, type StepListKind, type TaskStepList } from "@shared/tasks/steps";
 import type { TaskDetail, TaskStep } from "@shared/tasks/types";
-import { listDraftTarget, type StepDraftTarget } from "./stepDrafts";
+import { listDraftTarget, type StepDraftTarget } from "./addDrafts";
 
 /** 欄の 1 つのリスト */
 export interface StepListView {
@@ -62,13 +62,17 @@ const listViewOf = (list: TaskStepList, steps: TaskStep[], current: boolean): St
   texts: LIST_TEXTS[list.kind],
 });
 
+export const unlistedStepsView = (head = "実装 1"): StepListView => ({
+  key: "new", head, steps: [], current: true, defaultOpen: true, target: "current", texts: LIST_TEXTS.impl,
+});
+
 /**
  * 欄に出すリスト。リストは作った順で、いまのリスト（最後に使い始めたもの）だけを開く。まだリストがなければ、足すと「実装 1」ができる空のリストを出す
  */
 export function stepsViewOf(detail: Pick<TaskDetail, "step_lists" | "steps">): StepsView {
   const current = currentStepList(detail.step_lists);
   const lists = detail.step_lists.map((l) => listViewOf(l, stepsOfList(detail.steps, l.id), l.id === current?.id));
-  if (current === null) lists.push({ key: "new", head: "実装 1", steps: [], current: true, defaultOpen: true, target: "current", texts: LIST_TEXTS.impl });
+  if (current === null) lists.push(unlistedStepsView());
   const steps = current ? stepsOfList(detail.steps, current.id) : [];
   const head = current && steps.length > 0 ? `ステップ　${headOf(stepListName(current), steps)}` : "ステップ";
   return { lists, progress: countSteps(steps), head };

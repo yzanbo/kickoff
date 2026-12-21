@@ -4,6 +4,7 @@ import { PROPOSING_TOOLS, proposalMade, TASK_TOOLS } from "@shared/tasks/tools";
 import { keyItems } from "@/foundation/ui/commands";
 import { lazyPart } from "@/foundation/ui/points";
 import { openTargets } from "@/foundation/ui/navigation/open";
+import { projectDraftCleanup } from "@/foundation/ui/shell/draftCleanup";
 import { appHosts } from "@/foundation/ui/shell/points";
 import { chatMenuActions, chatTaskSources, type ChatMenuActionProps } from "@/features/chatList/ui";
 import { aiToolViewItems } from "@/features/chat/ui";
@@ -20,11 +21,15 @@ import { taskTarget } from "./openTargets";
 import { taskAiItem, taskPaletteSource } from "./paletteSources";
 import { tasksView } from "./projectViews";
 import { projectTaskPromptItems, projectTaskPromptSection } from "./settingsSections";
+import { storage } from "./storage";
+import { useTaskDraftCleanup } from "./stores";
 
 /** ツールの結果が届いて、失敗していない（確かめのカード・つないだ行は、それまで出さない） */
 const succeeded = ({ result }: ToolRowProps): boolean => result !== undefined && !result.is_error;
 
 export const contributes = [
+  appHosts.item(projectDraftCleanup("tasks.promptDraftCleanup", [storage.settings.promptDraft])),
+  appHosts.item({ id: "tasks.draftCleanup", windows: "both", useEffect: useTaskDraftCleanup }),
   // ツールパネルの「タスク」の画面（ツールバーのアイコンと、開く・閉じるの項目も）
   ...toolViewContributions(tasksView),
   // 一覧のまとまりの一時的な開きと押して畳んだ印を、新しいチャットが見えたら作り直す（一覧が描かれていない間も。メインのウィンドウとツールパネルの別ウィンドウ）
