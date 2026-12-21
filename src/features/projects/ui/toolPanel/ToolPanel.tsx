@@ -2,6 +2,7 @@ import "./ToolPanel.css";
 import { useMemo, type CSSProperties } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
 import { fieldScopeProps } from "@/foundation/ui/lib/fieldMemory";
+import { CloseButton } from "@/foundation/ui/kit/IconButton";
 import type { PanelFrame } from "@/features/panel/ui";
 import { isCommonProject } from "@shared/projects/kinds";
 import { availableProjectViews } from "@/features/projects/ui/projectViews";
@@ -13,6 +14,7 @@ import { writeSetting } from "@/foundation/ui/storage";
 import { storage } from "@/features/projects/ui/storage";
 import { projectViewSurface, useLeaveGuard } from "@/features/projects/ui/viewLeave";
 import { toolPanelAxis } from "./toolPanelLayoutModel";
+import { TOGGLE_TOOL_PANEL_COMMAND_ID } from "./toolViewKeys";
 import { useOpenedHere } from "@/features/palette/ui";
 import { viewRecentRef } from "@/features/projects/ui/recentRefs";
 
@@ -25,10 +27,12 @@ export const TOOL_PANEL_SCOPE_SELECTOR = "[data-tool-panel-scope]:not([inert])";
  * 置く辺を変えても同じ要素のまま、画面の格子（mainColumn.css の .main-column）の場所だけを変える（作り直すとブラウザのページ・書きかけが消えるため）
  */
 export function ToolPanel({ panel }: { panel: ToolPanelController }) {
-  const { size: { paneRef: sizePaneRef, ...size }, projectId, maximized, setMaximized, shown } = panel;
+  const { size: { paneRef: sizePaneRef, ...size }, projectId, maximized, setMaximized, shown, close } = panel;
   const axis = toolPanelAxis(shown);
-  // タブの列の左端の「広げる ⇔ 元の大きさに戻す」
-  const frame = useMemo<PanelFrame>(() => ({ maximize: { on: maximized, toggle: () => setMaximized(!maximized) } }), [maximized, setMaximized]);
+  const frame = useMemo<PanelFrame>(() => ({
+    maximize: { on: maximized, toggle: () => setMaximized(!maximized) },
+    closeButton: <CloseButton type="button" iconSize={15} label="ツールパネルを閉じる" command={TOGGLE_TOOL_PANEL_COMMAND_ID} onClick={close} />,
+  }), [maximized, setMaximized, close]);
   if (projectId === undefined) return null;
   return (
     <aside

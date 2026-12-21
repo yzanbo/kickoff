@@ -116,8 +116,7 @@ export interface SurfaceSpec<E = unknown> {
   /** 開いているかを覚える設定（プロジェクトごと）。なければアプリを閉じるまで覚える */
   openSetting?: SettingFamily<boolean>;
   /**
-   * 閉じるボタン（start / end = タブの列の左の道具の先頭か最後。
-   * なければ出さない: ツールパネルは右上のレイアウトの開閉で閉じる）
+   * 欄の決まりで出す閉じるボタン（start / end = タブの列の左の道具の先頭か最後）
    */
   /** keys は欄の中の閉じるキーの宣言（panelKeys.close）、command は開閉のコマンドの id（どちらもキーの表示をキーの登録の一覧から出す） */
   closeButton?: { icon: LucideIcon; label: string; keys?: KeyEntry; command?: string; at: "start" | "end" };

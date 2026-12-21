@@ -55,7 +55,7 @@ export function ToolViewContent({ project, def, frame, windowed, visible }: { pr
 }
 
 /**
- * 見ているときだけ描く中身の枠（見出しの行の名前と、横幅いっぱいの切り替え。windowed: 画面だけの別ウィンドウの中・visible: 利用者に見せているか（閉じたツールパネルは false））。
+ * 見ているときだけ描く中身の枠（見出しの行の名前と、広げる・閉じるボタン。windowed: 画面だけの別ウィンドウの中・visible: 利用者に見せているか（閉じたツールパネルは false））。
  * 見ていない中身は描かない（裏で取り直し・見張りを続けない。開いていたもの・絞り込みは設定と欄の店に残る）
  */
 export function ToolViewBody({ project, def, frame, windowed, visible }: { project: Project; def: ProjectViewDef; frame?: PanelFrame; windowed?: boolean; visible?: boolean }) {
@@ -66,6 +66,7 @@ export function ToolViewBody({ project, def, frame, windowed, visible }: { proje
     <div className="tool-view" data-tool-view={def.id} tabIndex={-1} {...refreshScopeProps}>
       <div className="tool-view-head bar">
         {maximize && <MaximizeButton state={maximize} />}
+        {frame?.closeButton}
         <strong className="tool-view-title">{def.tip ?? def.label}</strong>
       </div>
       <div className="project-content side-project-view">

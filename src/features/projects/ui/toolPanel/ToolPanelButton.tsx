@@ -5,6 +5,7 @@ import { storage } from "@/features/projects/ui/storage";
 import { openToolPanelWindow } from "./useToolPanel";
 import { ToolPanelPositionMenu } from "./ToolPanelPositionMenu";
 import { TOGGLE_ICONS } from "./ToolPanelIcons";
+import { TOGGLE_TOOL_PANEL_COMMAND_ID } from "./toolViewKeys";
 import type { ToolPanelPosition } from "@/features/projects/ui/toolPanelPositions";
 
 /**
@@ -21,7 +22,7 @@ export function ToolPanelButton({ open, inWindow, shown, onToggle }: { open: boo
       name="ツールパネル"
       open={open}
       inWindow={inWindow}
-      command="projects.toggleToolPanel"
+      command={TOGGLE_TOOL_PANEL_COMMAND_ID}
       action={action}
       onActionChange={setAction}
       onToggle={onToggle}

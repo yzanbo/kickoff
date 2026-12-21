@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import { openPopout } from "@/foundation/ui/navigation/popout";
 import { useDragSize } from "@/foundation/ui/kit/drag/useDragSize";
 import { useNarrowLayout } from "@/foundation/ui/kit/layout/useMediaQuery";
@@ -5,7 +6,7 @@ import { commandHandler, useCommandHandler } from "@/foundation/ui/commands";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { storage } from "@/features/projects/ui/storage";
 import type { ToolPanelPosition } from "@/features/projects/ui/toolPanelPositions";
-import { panelKey, togglePanel, usePanelOpen } from "@/features/panel/ui";
+import { panelKey, setPanelOpen, togglePanel, usePanelOpen } from "@/features/panel/ui";
 import { shownToolPanelPosition, toolPanelAxis, toolPanelResizeEdge } from "./toolPanelLayoutModel";
 
 export type ToolPanelController = ReturnType<typeof useToolPanel>;
@@ -60,10 +61,13 @@ export function useToolPanel(projectId: number | undefined, { inWindow = false }
     if (inWindow) return openToolPanelWindow();
     if (key) togglePanel(key);
   };
+  const close = useCallback(() => {
+    if (key) setPanelOpen(key, false);
+  }, [key]);
 
   useCommandHandler(toolPanelToggles, toggle, projectId !== undefined);
 
-  return { projectId, open, toggle, size, inWindow, maximized, setMaximized, shown };
+  return { projectId, open, toggle, close, size, inWindow, maximized, setMaximized, shown };
 }
 
 /**

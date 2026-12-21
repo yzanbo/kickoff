@@ -7,8 +7,10 @@ import { ToolPanelToggleIcon } from "./ToolPanelIcons";
 import { toolPanelToggles } from "./useToolPanel";
 
 /** ツールパネルの開閉（印は置く辺の向き） */
+export const TOGGLE_TOOL_PANEL_COMMAND_ID = "projects.toggleToolPanel";
+
 export const toggleToolPanelCommand = commands.item({
-  id: "projects.toggleToolPanel",
+  id: TOGGLE_TOOL_PANEL_COMMAND_ID,
   title: "ツールパネルの開閉",
   group: "操作",
   icon: ToolPanelToggleIcon,

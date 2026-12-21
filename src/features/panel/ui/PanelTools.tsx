@@ -1,5 +1,5 @@
 import { FoldHorizontal, Maximize2, Minimize2, UnfoldHorizontal } from "lucide-react";
-import type { HTMLAttributes, RefObject } from "react";
+import type { HTMLAttributes, ReactNode, RefObject } from "react";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { useCommandShortcut } from "@/foundation/ui/commands";
 import { surfaceOf } from "./state/panelStore";
@@ -15,6 +15,8 @@ export interface PanelFrame {
   resizeHandle?: HTMLAttributes<HTMLDivElement>;
   /** 大きくする切り替えの状態（欄の決まりの maximize で出す。disabled: 狭くて元の大きさに戻せない） */
   maximize?: { on: boolean; disabled?: boolean; toggle: () => void };
+  /** 欄の殻が用意する閉じるボタン（大きくする切り替えの直後） */
+  closeButton?: ReactNode;
   /** 欄が画面そのもの（ノート・ファイルの画面）で、閉じるボタンを出さず、いつも開いておく（Esc でも閉じない） */
   fixed?: boolean;
   /** 開けるターミナルの場所（フッター。Mac のアプリでだけ。チャットを表示しているペインでは、そのチャットの作業場所で開く） */
@@ -53,9 +55,9 @@ export function MaximizeButton({ state }: { state: NonNullable<PanelFrame["maxim
 }
 
 /**
- * タブの列の左の道具（左上のペインにだけ置く）: 左から、閉じる（欄の決まりで先頭か最後。ツールパネルは右上のレイアウトの開閉で閉じるので出さない）・大きくする切り替え（横幅いっぱい ⇔ 元の幅 / 最大化 ⇔ 元の高さ）・「表示」のメニューのボタン（チャットのまとめ方・
+ * タブの列の左の道具（左上のペインにだけ置く）: 大きくする切り替え（横幅いっぱい ⇔ 元の幅 / 最大化 ⇔ 元の高さ）・「表示」のメニューのボタン（チャットのまとめ方・
  * アーカイブ済み・チャットの画面。usePanelViewMenu。タブの列の何もないところの右クリックでも同じメニュー）。
- * よく使い、状態が見た目で分かってほしい閉じる・大きくするはアイコンのまま、たまにしか変えない表示の選び方は 1 つのメニューにまとめる
+ * 欄の決まりの閉じるボタンは先頭か最後、殻が渡す閉じるボタンは大きくする切り替えの直後に置く。
  */
 export function PanelTools({ panel, frame, view }: { panel: PanelController; frame?: PanelFrame; view: PanelViewMenu }) {
   const { closeButton, maximize } = surfaceOf(panel.surface)!;
@@ -75,6 +77,7 @@ export function PanelTools({ panel, frame, view }: { panel: PanelController; fra
           onClick={state.toggle}
         />
       )}
+      {!frame?.fixed && frame?.closeButton}
       <PanelViewButton view={view} />
       {closeButton?.at === "end" && close}
     </div>
