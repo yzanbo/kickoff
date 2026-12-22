@@ -44,7 +44,7 @@ import { newChatStarter, type StartNewChat } from "./newChat";
 import type { GroupsApi } from "@/features/groups/core/index";
 
 export type { ChatRunner, ChatRunPort } from "./run/runner";
-export { requireFree, WorkplaceHeld } from "./run/workplaceHolds";
+export { requireFree, WorkplaceHeld, type WorkplaceHold } from "./run/workplaceHolds";
 export type { StartNewChat } from "./newChat";
 export type { TurnEndTask } from "./turnEnd";
 export { turnProjects, type TurnContributor } from "./run/turn/contributor";

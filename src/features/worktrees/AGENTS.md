@@ -11,11 +11,11 @@
 ## 決まり
 - 置き場所は一番上の隣の `<名前>-worktrees/<ブランチ>`。`GitWorktree` の `root` は一番上、`path` は作業するフォルダ（`worktree_path`・`?worktree=`。一番上へ戻すのはコアだけ）。
 - 作る道はどれも `WorktreeService.create`（ほかの機能は土台の `creator()`、github は `WorktreesApi.create`）。`node_modules` を APFS の複製で写し、新しく作るときだけ実行環境を整える。
-- 消すのは画面も AI も `WorktreeRemover`（画面は `confirmRemoveWorktree` で失うもの（`leftoversOf`・`only_here`）を先に出す）。すぐ済ませる手順でフォルダと管理フォルダをゴミ箱へ（prune しない。外付けは隣の `.kickoff-trash/`）・中のターミナルを止め（`close_terminals`）・チャットを本体へ（`usersOf`）・範囲を空ける。
-- Docker・リモート・本体の pull・外付けからの写しは `WorktreeCleanups` が裏で続け、SSE `worktree_cleanup` で知らせる（なければ `removed`）。画面はトースト 1 つ（つなぎ直すと聞き直す）、失敗はダイアログ（`window_id` のウィンドウ。ないならメイン）。重ねて消すと 409。
+- 消すのは画面も AI も `WorktreeRemover`（画面は `confirmRemoveWorktree` で失うもの（`core/loss.ts`。git の失敗は 0 件にしない）を先に出す）。消す間は片付け中の印（`holdWorkplace`。`opts.hold` なら呼ぶ側の印）。すぐ済ませる手順でフォルダと管理フォルダをゴミ箱へ（prune しない。外付けは隣の `.kickoff-trash/`）・中のターミナルを止め（`close_terminals`）・チャットを本体へ（`usersOf`）・範囲を空ける。
+- Docker・リモート・本体の pull・外付けからの写しは `WorktreeCleanups` が裏で続け、SSE `worktree_cleanup` で知らせる（なければ `removed`）。画面はトースト 1 つ、失敗はダイアログ（`window_id` のウィンドウ。ないならメイン）。重ねて消すと 409。
 - 終了時は後片付けを `CLEANUP_SETTLE_MS` まで待ち（`lingering`）、打ち切った手順は `worktree_cleanup_leftovers` へ（次の起動でメインが知らせる）。外付けからの写しは起動時に続ける（写し終えるまで `details.place` は隠しフォルダ。戻す・消すは 409）。
 - 実行環境はワークツリーごとにポートの範囲と Docker の組の名前を分ける（本体と同じ組なら「コンテナとデータも消す」は出さない）。決めるのは作るときだけ、書くのは Git の外のファイルだけ（管理している `.env` なら `blocked`）。
-- 色は `GitWorktree.hue`。一覧は土台の `worktreesStore` だけ。
+- 色は `GitWorktree.hue`、一覧は `worktreesStore`。
 
 ## 落とし穴
 - 片付けを予約したワークツリーは移す先にできない（`reservedFolders`）。Git でないフォルダの一覧は空で返す（失敗だと取り直し続ける）。

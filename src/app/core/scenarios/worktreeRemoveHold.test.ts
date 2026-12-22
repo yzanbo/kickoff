@@ -1,0 +1,81 @@
+// 機能をまたぐ筋書き: ワークツリーを消している間の印（worktrees が chat の片付け中の印を付ける）× チャットの作業・AI の予約 × 外れたコミットの控え（trash）
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import { test } from "vitest";
+import { setup, until } from "@/app/core/testing/testServer";
+import { chatOf, isBusy, noticesOf, sendAndWait } from "@/features/chat/core/testing";
+import { gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
+
+type Ctx = ReturnType<typeof setup>;
+
+/** Git のプロジェクトと、新しいワークツリーで動かして終わったチャット */
+async function worktreeChat(ctx: Ctx, branch: string) {
+  gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "a\n" } });
+  const chatId = await sendAndWait(ctx, { projectId: ctx.project.id, text: "並行で", body: { new_worktree_branch: branch } });
+  return { chatId, wt: (await chatOf(ctx, chatId)).worktree_path! };
+}
+
+const remove = (ctx: Ctx, wt: string, deleteBranch: boolean) => ctx.api("POST /api/projects/:projectId/git/worktrees/remove", { params: { projectId: ctx.project.id }, body: { path: wt, delete_branch: deleteBranch } });
+const refs = (repo: string) => execFileSync("git", ["for-each-ref", "--format=%(refname)", "refs/kickoff/"], { cwd: repo }).toString().trim();
+
+test("消している間は、そのワークツリーを使い始められず、使っていたチャットにも送れない。済んだら本体で続けられる", async () => {
+  const ctx = setup();
+  const { api, runner } = ctx;
+  const { chatId, wt } = await worktreeChat(ctx, "feat/hold");
+  let finished = false;
+  const removing = remove(ctx, wt, true).finally(() => (finished = true));
+  // 印は、消す側が一覧を読み終えてから、チャットを本体へ戻し終えるまで付く
+  await until(() => runner.occupiedBy(chatId) === "held");
+  await assert.rejects(runner.enterWorkplace(wt, async () => {}), /片付け中です/);
+  await assert.rejects(runner.message(chatId, { text: "続き" }), /片付け中です/);
+  assert.equal(finished, false);
+  assert.equal((await removing).status, 200);
+  assert.equal(runner.occupiedBy(chatId), null);
+  assert.ok((await api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: "本体で続き" } })).status < 300);
+  await until(async () => !(await isBusy(ctx, chatId)));
+  assert.equal((await chatOf(ctx, chatId)).worktree_path, null);
+});
+
+test("ブランチから外れたワークツリーを消すと、どのブランチにもないコミットを控えに入れる（ブランチにあるものだけなら入れない）", async () => {
+  const ctx = setup();
+  const { api, project, store } = ctx;
+  const repo = project.repo_path;
+  const { wt } = await worktreeChat(ctx, "feat/detached");
+  gitIn(wt)("checkout", "-q", "--detach");
+  gitIn(wt)("commit", "-q", "--allow-empty", "-m", "どのブランチにもない");
+  const lost = gitIn(wt)("rev-parse", "HEAD").trim();
+  assert.equal((await remove(ctx, wt, false)).status, 200);
+  const [item] = store.trash.list(project.id);
+  assert.match(item.label, /取り込んでいないコミット 1 個/);
+  assert.equal(gitIn(repo)("rev-parse", refs(repo)).trim(), lost);
+  // 戻すと、外れたままの同じコミットに戻り、控えは消える
+  assert.equal((await api("POST /api/trash/:itemId/restore", { params: { itemId: item.id }, body: {} })).status, 200);
+  assert.equal(gitIn(wt)("rev-parse", "HEAD").trim(), lost);
+  assert.equal(refs(repo), "");
+  gitIn(wt)("checkout", "-q", "--detach", "feat/detached");
+  assert.equal((await remove(ctx, wt, false)).status, 200);
+  assert.equal(refs(repo), "");
+});
+
+test("予約した後始末: ほかの片付けの途中なら待ち、もう片付いていたら、できなかったとは書かずにそう知らせる", async () => {
+  const ctx = setup();
+  const { api, project, runner, provider, worktreeFinisher } = ctx;
+  const { chatId, wt } = await worktreeChat(ctx, "feat/twice");
+  const other = await sendAndWait(ctx, { projectId: project.id, text: "同じ場所で", body: { worktree_path: wt } });
+  const release = provider.hold();
+  await api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: "片付けて" } });
+  await until(() => isBusy(ctx, chatId));
+  await worktreeFinisher.finishFromChat(chatId, undefined);
+  // 別の片付けが、同じワークツリーを使うほかのチャットに印を付けている
+  const hold = runner.holdWorkplace({ roots: [], chatIds: [other] });
+  release();
+  await until(async () => !(await isBusy(ctx, chatId)));
+  assert.ok(runner.hasTurnEnd(chatId, "finish_worktree"));
+  assert.ok(fs.existsSync(wt));
+  gitIn(project.repo_path)("worktree", "remove", "--force", wt);
+  hold.release();
+  await until(() => !runner.hasTurnEnd(chatId, "finish_worktree"));
+  assert.match((await noticesOf(ctx, chatId)).at(-1) ?? "", /もう片付いています/);
+  assert.equal(runner.hasTurnEnd(chatId, "finish_worktree"), false);
+});

@@ -99,7 +99,7 @@ export function registerWorktreeTrash(trashBin: TrashApi, deps: WorktreeTrashDep
         await deps.events.changed();
         return;
       }
-      if (!details.branch) throw new Invalid("ブランチのないワークツリーは戻せません");
+      if (!details.branch) throw new Invalid(`ブランチのないワークツリーは、フォルダが残っていないので戻せません。コミットは、ゴミ箱にある間なら ${details.head ?? "控え"} から取り出せます`);
       await recreateBranch(repo, item, { ...details, branch: details.branch });
       const { worktree: made } = await deps.create(project, details.branch);
       if (made && details.has_changes_ref) await applySnapshot(made.root, trashRef(item.id, "changes"));
