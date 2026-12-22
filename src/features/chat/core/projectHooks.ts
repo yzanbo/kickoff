@@ -6,11 +6,11 @@ import type { ChatStoreDeps } from "./stores";
 /** プロジェクトの API に、チャットの分を登録する（作業中か・ゴミ箱に入れたら作業中の状態を捨てる。本体のフォルダを変えたら作業場所を移すのは workplaceMove） */
 export function registerProjectHooks(projects: ProjectsApi, store: Pick<ChatStoreDeps, "chats">, runner: ChatRunner): void {
   projects.addBusyCheck((projectId) => store.chats.list({ projectId, includeArchived: true }).some((chat) => runner.isBusy(chat.id)));
-  // プロジェクトをゴミ箱に入れたら、中のチャット（アーカイブ・子孫も）を同じ行で入れる（戻すと一緒に戻る）
+  // プロジェクトをゴミ箱に入れたら、中のチャット（アーカイブ・子孫も）を同じ行で入れる（戻すと一緒に、固定も戻る）
   projects.onTrashed((project, trashId, at) => {
     const chats = store.chats.list({ projectId: project.id, includeArchived: true });
     const ids = [...new Set(chats.flatMap((chat) => [chat.id, ...descendantsOf(store.chats, chat.id).map((c) => c.id)]))];
-    store.chats.trash(ids, trashId, at);
+    store.chats.trash(ids, trashId, { at, keepPinned: true });
     for (const id of ids) runner.forget(id);
   });
 }

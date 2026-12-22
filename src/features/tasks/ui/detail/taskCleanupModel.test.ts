@@ -31,7 +31,7 @@ test("片付けの知らせのボタン: つないだチャットが作業中は
 
 test("片付けの知らせのチェック: 人のダイアログと同じ選び（チャットがあればアーカイブ、残っているワークツリーごとに消す）。選んだ鍵から片付けるものを決める", () => {
   const worktrees = [makeWorktree("/wt/a", { branch: "feat-a" }), makeWorktree("/wt/b", { branch: "feat-b" })];
-  const both = { openChats: 2, worktrees };
+  const both = { openChats: 2, pinnedChats: 0, worktrees };
   const checks = cleanupChecksOf(both, (w) => w.branch ?? "");
   assert.deepEqual(
     checks.map((c) => [c.label, c.help]),
@@ -44,7 +44,7 @@ test("片付けの知らせのチェック: 人のダイアログと同じ選び
   assert.deepEqual(cleanupPicksOf(both, new Set()), { archive: false, worktrees: [] });
   assert.deepEqual(cleanupPicksOf(both, new Set([checks[0]?.key ?? "", "/wt/b"])), { archive: true, worktrees: [worktrees[1]] });
   // チャットが全部アーカイブ済みならアーカイブのチェックは出さず、前に選んだ鍵が残っていてもアーカイブしない。なくなったワークツリーの鍵も捨てる
-  const onlyWorktree = { openChats: 0, worktrees: worktrees.slice(0, 1) };
+  const onlyWorktree = { openChats: 0, pinnedChats: 0, worktrees: worktrees.slice(0, 1) };
   assert.deepEqual(cleanupChecksOf(onlyWorktree, (w) => w.path).map((c) => c.label), ["ワークツリー「/wt/a」を消す"]);
   assert.deepEqual(cleanupPicksOf(onlyWorktree, new Set([checks[0]?.key ?? "", "/wt/b"])), { archive: false, worktrees: [] });
 });

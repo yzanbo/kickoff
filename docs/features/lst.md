@@ -34,7 +34,7 @@
 | LST-022 | 既読 / 未読（見出しでまとめて）・固定・セッション ID のコピー | chatList | T:bulkSeenModel,E:sidebar-read-focus,M |
 | LST-023 | グループを変える（新しいグループも） | chatList | M |
 | LST-024 | チャットを別のプロジェクトへ移す（アーカイブしたプロジェクトへは移せない） | chat | T:routes.workplaceProject,dropPlan,E:sidebar-drop-marks,M |
-| LST-025 | アーカイブ・戻す・削除（確かめる・省ける） | chat | M |
+| LST-025 | アーカイブ・戻す・削除（確かめる・省ける。固定も外れ、固定を含むときは必ず確かめる） | chat | T:chatActions,routes.chatUpdate,routes.trashChats,M |
 | LST-026 | 右・下に分けて開く | chatList | M |
 | LST-027 | いくつも選んでまとめて操作する | chatList | T:rowOrderModel,boardModel,E:sidebar-range,sidebar-row-order,sidebar-twice-range,sidebar-range-redraw,board-range,board-card-order |
 

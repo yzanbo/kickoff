@@ -1,4 +1,5 @@
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
+import { pinnedIncludedNote } from "@shared/chat/family";
 import type { Chat } from "@shared/chat/types";
 import { failureRemains } from "@shared/chat/state";
 import { COMMON_WORKDIR_LABEL, isCommonProject, type ProjectKind } from "@shared/projects/kinds";
@@ -7,13 +8,14 @@ import { chatTitle } from "./chatTitle";
 import { alert, confirm, sendEach, type ConfirmOptions } from "@/foundation/ui/kit/ask";
 import { confirmUnlessSkipped, type SkipCheck } from "@/foundation/ui/kit/confirmUnlessSkipped";
 import { errorMessage } from "@shared/foundation/errors";
-import { knownDescendantCount } from "@/features/chat/ui/store/knownChats";
+import { knownChat, knownDescendantCount, knownPinnedCount } from "@/features/chat/ui/store/knownChats";
 import { open } from "@/foundation/ui/navigation/open";
 import { parse } from "@/foundation/ui/navigation/router";
 import { showToast } from "@/foundation/ui/kit/toast";
 import { showTrashedToast } from "@/features/trash/ui";
 import { readHolds } from "./state/readHolds";
 import { storage } from "./storage";
+import type { Setting } from "@/foundation/ui/storage";
 
 /** 子チャットがあれば、アーカイブ・戻す・削除の確かめに添える文（子孫も一緒に扱う） */
 function childNote(chat: Pick<Chat, "id">, action: "archive" | "restore" | "delete"): string {
@@ -27,6 +29,15 @@ function childNote(chat: Pick<Chat, "id">, action: "archive" | "restore" | "dele
     ? "一緒にアーカイブした子チャットも戻ります（子チャットだけを先にアーカイブしていたものは、アーカイブしたままです）。"
     : `子チャット ${count} 件（孫も）も一緒に削除します。`;
 }
+
+/** 固定も外れることの文（固定したものがなければ空。1 件で、固定しているのがそのチャットだけなら短く） */
+function pinnedNote(chats: readonly Pick<Chat, "id">[], count: number): string {
+  return count === 1 && chats.length === 1 && knownChat(chats[0].id)?.pinned ? "固定も外れます。" : pinnedIncludedNote(count);
+}
+
+/** 確かめる（「次からは確かめない」にしていても、固定したものを含むときは聞く。ずっと残すつもりの印を、気づかないうちに外さないため） */
+const confirmRemoval = (setting: Setting<boolean>, options: ConfirmOptions, skip: SkipCheck, pinned: number): Promise<boolean> =>
+  pinned > 0 ? confirm(options).then((answer) => answer !== null) : confirmUnlessSkipped(setting, options, skip);
 
 /** アーカイブ・削除の確かめに渡すチャット（1 件を直に渡すか、配列でまとめて渡す） */
 type ChatTarget = Pick<Chat, "id" | "title" | "archived_at">;
@@ -57,12 +68,14 @@ export async function confirmArchiveChats(target: ChatTarget | readonly ChatTarg
   const restore = chats.every((r) => r.archived_at);
   const targets = restore ? chats : chats.filter((r) => !r.archived_at);
   const one = targets.length === 1 && chats.length === 1 ? targets[0] : null;
+  const pinned = restore ? 0 : knownPinnedCount(targets);
+  const pinNote = pinnedNote(targets, pinned);
   const options: ConfirmOptions = one
     ? one.archived_at
       ? { title: `チャット「${chatTitle(one.title)}」をアーカイブから戻しますか？`, message: `一覧に、また出るようになります。${childNote(one, "restore")}`, confirmLabel: "戻す" }
       : {
           title: `チャット「${chatTitle(one.title)}」をアーカイブしますか？`,
-          message: `一覧から隠れます。会話の記録は残ります。${childNote(one, "archive")}サイドバーの「チャット」の行の「アーカイブ」を「表示」にすると出せ、右クリックのメニューから戻せます。`,
+          message: `一覧から隠れます。${pinNote}会話の記録は残ります。${childNote(one, "archive")}サイドバーの「チャット」の行の「アーカイブ」を「表示」にすると出せ、右クリックのメニューから戻せます。`,
           confirmLabel: "アーカイブ",
         }
     : restore
@@ -73,10 +86,10 @@ export async function confirmArchiveChats(target: ChatTarget | readonly ChatTarg
         }
       : {
           title: `${targets.length} 件のチャットをアーカイブしますか？`,
-          message: "一覧から隠れます。会話の記録は残ります。子チャット（孫も）も一緒にアーカイブします。作業中のチャットはアーカイブできません。",
+          message: `一覧から隠れます。${pinNote}会話の記録は残ります。子チャット（孫も）も一緒にアーカイブします。作業中のチャットはアーカイブできません。`,
           confirmLabel: "アーカイブ",
         };
-  const ok = await confirmUnlessSkipped(restore ? storage.settings.confirmRestore : storage.settings.confirmArchive, options, skipCheck(`次からは確かめずに${restore ? "戻す" : "アーカイブする"}`));
+  const ok = await confirmRemoval(restore ? storage.settings.confirmRestore : storage.settings.confirmArchive, options, skipCheck(`次からは確かめずに${restore ? "戻す" : "アーカイブする"}`), pinned);
   if (ok) await eachChat(Array.isArray(target) ? targets : targets[0], restore ? "戻す" : "アーカイブ", (r) => chatsApi.archiveChat(r.id, !restore));
   return ok;
 }
@@ -101,17 +114,20 @@ export async function deleteChat(chatId: number, label?: string) {
 export async function confirmDeleteChats(target: Pick<Chat, "id" | "title"> | readonly Pick<Chat, "id" | "title">[]): Promise<boolean> {
   const chats = listOf(target);
   const one = chats.length === 1 ? chats[0] : null;
-  const ok = await confirmUnlessSkipped(
+  const pinned = knownPinnedCount(chats);
+  const pinNote = pinnedNote(chats, pinned);
+  const ok = await confirmRemoval(
     storage.settings.confirmDelete,
     {
       title: one ? `チャット「${chatTitle(one.title)}」を削除しますか？` : `${chats.length} 件のチャットを削除しますか？`,
       message: one
-        ? `Kickoff のゴミ箱に ${TRASH_KEEP_DAYS} 日入り、その間はプロジェクトの「ゴミ箱」から戻せます（${TRASH_KEEP_DAYS} 日たつと会話の記録・添付ごと消えます）。${childNote(one, "delete")}残しておきたいときはアーカイブを使ってください。`
-        : `Kickoff のゴミ箱に ${TRASH_KEEP_DAYS} 日入り、その間はプロジェクトの「ゴミ箱」から戻せます（${TRASH_KEEP_DAYS} 日たつと会話の記録・添付ごと消えます）。子チャット（孫も）も一緒に削除します。残しておきたいときはアーカイブを使ってください。作業中のチャットは削除できません。`,
+        ? `Kickoff のゴミ箱に ${TRASH_KEEP_DAYS} 日入り、その間はプロジェクトの「ゴミ箱」から戻せます（${TRASH_KEEP_DAYS} 日たつと会話の記録・添付ごと消えます）。${childNote(one, "delete")}${pinNote}残しておきたいときはアーカイブを使ってください。`
+        : `Kickoff のゴミ箱に ${TRASH_KEEP_DAYS} 日入り、その間はプロジェクトの「ゴミ箱」から戻せます（${TRASH_KEEP_DAYS} 日たつと会話の記録・添付ごと消えます）。子チャット（孫も）も一緒に削除します。${pinNote}残しておきたいときはアーカイブを使ってください。作業中のチャットは削除できません。`,
       confirmLabel: "削除",
       danger: true,
     },
     skipCheck("次からは確かめずに削除する"),
+    pinned,
   );
   if (!ok) return false;
   if (!Array.isArray(target)) {

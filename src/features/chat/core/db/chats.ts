@@ -165,13 +165,14 @@ export function createChatStore(
     publish: (chat: Chat): void => onChange({ type: "chat", chat }),
     /**
      * Kickoff のゴミ箱に入れる（ids のチャットに入れた時刻と一緒に入れたゴミ箱の行を書く。ふだんの読み取りから外れるので、消したのと同じに知らせる）。
-     * 子孫も入れるなら呼ぶ側が ids に入れる
+     * 子孫も入れるなら呼ぶ側が ids に入れる。固定は外す（戻しても戻らない）。keepPinned = プロジェクト・ノートごと入れるとき
+     * （チャットを選んで消したわけではないので、戻せば固定も戻るよう印を残す）
      */
-    trash(ids: number[], itemId: string, at = systemClock.iso()): Chat[] {
+    trash(ids: number[], itemId: string, { at = systemClock.iso(), keepPinned = false }: { at?: string; keepPinned?: boolean } = {}): Chat[] {
       const chats = ids.map(get).filter((c): c is Chat => c !== undefined);
       // ゴミ箱に入れたら、起動したときの再開の確かめでもう聞かない（戻しても聞かない）
-      const stmt = db.prepare("UPDATE chats SET trashed_at = ?, trashed_with = ?, resume_pending = 0 WHERE id = ?");
-      for (const chat of chats) stmt.run(at, itemId, chat.id);
+      const stmt = db.prepare("UPDATE chats SET trashed_at = ?, trashed_with = ?, resume_pending = 0, pinned = pinned AND ? WHERE id = ?");
+      for (const chat of chats) stmt.run(at, itemId, bit(keepPinned), chat.id);
       for (const chat of chats) onChange({ type: "chat_deleted", id: chat.id, project_id: chat.project_id });
       return chats;
     },

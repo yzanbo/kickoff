@@ -7,8 +7,9 @@ import { bit, type Notify } from "@/foundation/core/db/common";
 export function createChatArchive(db: DatabaseSync, onChange: Notify, get: (id: number) => Chat | undefined, descendants: (id: number) => Chat[]) {
   /** アーカイブの列を書いて、変更を知らせる（最後に動いた時刻は進めない） */
   const setArchived = (id: number, archivedAt: string | null, withParent: boolean) => {
-    // しまったら、起動したときの再開の確かめでもう聞かない（戻しても聞かない）
-    db.prepare(`UPDATE chats SET archived_at = ?, archived_with_parent = ?${archivedAt !== null ? ", resume_pending = 0" : ""} WHERE id = ?`).run(archivedAt, bit(withParent), id);
+    // しまったら、起動したときの再開の確かめでもう聞かない・固定も外す（どちらも、戻しても元に戻さない）。
+    // 固定は「ずっと残す」の印で、アーカイブしたチャットは日がたつとゴミ箱に入るので、両方は成り立たない
+    db.prepare(`UPDATE chats SET archived_at = ?, archived_with_parent = ?${archivedAt !== null ? ", resume_pending = 0, pinned = 0" : ""} WHERE id = ?`).run(archivedAt, bit(withParent), id);
     onChange({ type: "chat", chat: get(id)! });
   };
   /** 子の行（親と一緒にアーカイブした印 archived_with_parent は店の中だけの列なので、Chat に直さずに読む） */

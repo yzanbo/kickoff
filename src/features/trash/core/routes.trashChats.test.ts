@@ -90,3 +90,27 @@ test("どのチャットも使っていない会話記録: 一覧（チャット
   assert.equal(unassigned[0].origin, path.join(dir, `${ids.outside}.jsonl`));
 });
 
+
+test("ゴミ箱と固定: チャットを選んで消すと固定も外れ、戻しても戻らない。プロジェクトごと・ノートごと消したものは、戻すと固定も戻る", async () => {
+  const { api, project, store } = setup({ features: ["trash", "chat", "projects", "notes"] });
+  const pinnedChat = (title: string, note_path: string | null = null) => {
+    const { id } = store.chats.create({ project_id: project.id, provider: "claude", title, status: "completed", note_path });
+    store.chats.setPinned(id, true);
+    return id;
+  };
+  const restore = (itemId: string) => api("POST /api/trash/:itemId/restore", { params: { itemId }, body: {} });
+
+  const picked = pinnedChat("選んで消す");
+  await restore((await api("DELETE /api/chats/:chatId", { params: { chatId: picked } })).body.trash_id);
+  assert.equal(store.chats.get(picked)?.pinned, false);
+
+  await api("POST /api/projects/:projectId/notes", { params: { projectId: project.id }, body: { path: "案.md", content: "# 案" } });
+  const ofNote = pinnedChat("ノートのチャット", "案.md");
+  const { trash_id } = (await api("DELETE /api/projects/:projectId/note", { params: { projectId: project.id }, query: { path: "案.md" } })).body;
+  assert.equal(store.chats.get(ofNote), undefined);
+  await restore(trash_id);
+  assert.equal(store.chats.get(ofNote)?.pinned, true);
+
+  await restore((await api("DELETE /api/projects/:projectId", { params: { projectId: project.id } })).body.trash_id);
+  assert.deepEqual([picked, ofNote].map((id) => store.chats.get(id)?.pinned), [false, true]);
+});

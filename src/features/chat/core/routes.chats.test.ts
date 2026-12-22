@@ -164,9 +164,9 @@ test("作業中のチャットはアーカイブ・削除できない（409）�
   const release = provider.hold();
   const chatId: number = (await api("POST /api/projects/:projectId/chats", { params: { projectId: project.id }, body: { text: "1" } })).body.id;
   await until(() => provider.prompts.length === 1);
-  const busy = await api("PATCH /api/chats/:chatId", { params: { chatId: chatId }, body: { archived: true, pinned: true } });
+  const busy = await api("PATCH /api/chats/:chatId", { params: { chatId: chatId }, body: { archived: true, title: "変えない" } });
   assert.deepEqual(busy, { status: 409, body: { error: "作業中のチャットはアーカイブできません。終わってから（または中断してから）行ってください" } });
-  assert.equal(store.chats.get(chatId)?.pinned, false);
+  assert.notEqual(store.chats.get(chatId)?.title, "変えない");
   assert.equal(store.chats.get(chatId)?.archived_at, null);
   assert.equal((await api("DELETE /api/chats/:chatId", { params: { chatId: chatId } })).status, 409);
   // 固定は作業中でもできる

@@ -73,7 +73,7 @@ export function trashChatRows(deps: ChatTrashDeps, chat: Chat, opts: { byChatId?
 }
 
 /**
- * ノートと一緒に、そのノートのチャット（フォルダならその中のノートのもの。子孫も）をゴミ箱の同じ行に入れる（一覧には 1 行で出る。作業中のものはそのまま）。
+ * ノートと一緒に、そのノートのチャット（フォルダならその中のノートのもの。子孫も）をゴミ箱の同じ行に入れる（一覧には 1 行で出る。戻すと固定も戻る。作業中のものはそのまま）。
  * 入れたチャットの数を返す
  */
 export function trashNoteChats(deps: Omit<ChatTrashDeps, "trashBin">, projectId: number, notePath: string, itemId: string): number {
@@ -84,7 +84,7 @@ export function trashNoteChats(deps: Omit<ChatTrashDeps, "trashBin">, projectId:
     ids.push(...family.map((c) => c.id));
   }
   if (ids.length === 0) return 0;
-  deps.store.chats.trash(ids, itemId);
+  deps.store.chats.trash(ids, itemId, { keepPinned: true });
   for (const id of ids) deps.runner.forget(id);
   return ids.length;
 }

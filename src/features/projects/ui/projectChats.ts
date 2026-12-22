@@ -22,6 +22,8 @@ export interface ProjectChats {
   useKnownChat(id: number): ProjectChat | undefined;
   /** そのプロジェクトのいまのチャット（部品の外・操作の途中で読むとき） */
   currentChats(projectId: number): readonly ProjectChat[];
+  /** プロジェクトの削除の確かめに添える文（固定したチャットの件数。なければ空） */
+  deleteNote(projectId: number): string;
   /** アーカイブしていないチャットの一覧から選んだ値（結果が変わったときだけ描き直す。enabled でなければ読まず undefined） */
   useChatsValue<T extends string | number>(select: (chats: readonly ProjectChat[]) => T, enabled: boolean): T | undefined;
   /** アーカイブしていないチャットの一覧が届いたか（enabled でなければ読まず true。読み込みに失敗している間は false） */
@@ -39,7 +41,7 @@ export const projectChats = definePoint<ProjectChats>("projectChats", { key: () 
 export const projectGroups = definePoint<ProjectGroups>("projectGroups", { key: () => "groups" });
 
 const LOADED: ProjectLoad = { loaded: true, error: undefined };
-const NO_CHATS: ProjectChats = { useKnownChat: () => undefined, currentChats: () => [], useChatsValue: () => undefined, useChatsLoaded: () => true, useLoad: () => LOADED };
+const NO_CHATS: ProjectChats = { useKnownChat: () => undefined, currentChats: () => [], deleteNote: () => "", useChatsValue: () => undefined, useChatsLoaded: () => true, useLoad: () => LOADED };
 const NO_GROUPS: ProjectGroups = { useLoad: () => LOADED };
 
 /** 登録された実装（hook の名前にしない。理由は files の filesGit.ts の filesGitImpl） */
@@ -47,6 +49,7 @@ const chatsImpl = (): ProjectChats => projectChats.items()[0] ?? NO_CHATS;
 const groupsImpl = (): ProjectGroups => projectGroups.items()[0] ?? NO_GROUPS;
 
 export const currentProjectChats = (projectId: number) => chatsImpl().currentChats(projectId);
+export const projectChatsDeleteNote = (projectId: number) => chatsImpl().deleteNote(projectId);
 export function useKnownProjectChat(id: number): ProjectChat | undefined {
   return chatsImpl().useKnownChat(id);
 }

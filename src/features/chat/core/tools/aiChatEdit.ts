@@ -79,6 +79,7 @@ function refusedForAi<T>(fn: () => T, input: Pick<UpdateChatInput, "group_id">):
     child_group: () => new Error("子チャットはグループに入りません（グループを変えられるのは親のないチャットだけです。parent_id: null で親から外すなら、一緒にグループへ入れられます）"),
     group_missing: groupGone,
     group_other_project: groupGone,
+    pin_archived: () => new Error("アーカイブしたチャットは固定できません（利用者が一覧に戻してから固定します）"),
   });
 }
 

@@ -68,7 +68,7 @@ export { StatusSlot } from "./state/StatusSlot";
 export { summaryState } from "./state/chatState";
 export { useChatStates } from "./state/chatStates";
 export { waitingChats } from "./state/chatState";
-export { currentChats, NO_CHATS, useChats, useChatsWithChildren, useChatsWithChildrenByProject, useChildChats, useNoteChatOf } from "./store/knownChats";
+export { currentChats, knownNoteChats, knownPinnedCount, NO_CHATS, useChats, useChatsWithChildren, useChatsWithChildrenByProject, useChildChats, useNoteChatOf } from "./store/knownChats";
 export { useKnownChat, useKnownChats } from "./store/knownChatHooks";
 export type { ChipsPortal } from "./screen/chipsPortal";
 export { useChatsLinkedTo } from "./store/linkedChats";

@@ -17,7 +17,7 @@ import { mapTabs } from "@/features/panel/ui";
 import { postWindowMessage } from "@/foundation/ui/navigation/windowBus";
 import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
 import { createOncePerMove, foldersAfterTransfer, foldersShowing, noteMoveKey } from "./noteMoveModel";
-import { confirmTrashWith, moveNoteToTrash, planCompanionTrash, trashNote, trashNotice } from "@/features/notes/ui/noteTrash";
+import { confirmTrashWith, moveNoteToTrash, noteChatsNotice, planCompanionTrash, trashNote, trashNotice } from "@/features/notes/ui/noteTrash";
 import { confirmLeaveNotesUnder } from "@/features/notes/ui/noteLeave";
 import { moveNoteDrafts } from "@/features/notes/ui/chat/noteChatStartDraft";
 
@@ -183,7 +183,7 @@ export function useNoteActions(
     const ok = await confirmTrashWith(
       {
         title: `${targets.length} 件をゴミ箱に入れますか？`,
-        message: `${names.join("\n")}\n\n${targets.some((n) => n.dir) ? "フォルダの中のノートもすべてゴミ箱に入ります。" : ""}${trashNotice(projectId, area)}`,
+        message: `${names.join("\n")}\n\n${targets.some((n) => n.dir) ? "フォルダの中のノートもすべてゴミ箱に入ります。" : ""}${noteChatsNotice(projectId, area, targets.map((n) => n.path))}${trashNotice(projectId, area)}`,
       },
       warning,
     );

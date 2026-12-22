@@ -4,6 +4,7 @@
 // ただし、作業中なのがツールを呼んだチャット自身だけ（自分・自分の祖先を頼まれた）なら、その作業が終わってから行う（作業の終わりの予約 reserveAtTurnEnd。送信待ちは止めておく）
 import type { TurnEndTask } from "@/features/chat/core/turnEnd";
 import { errorMessage } from "@shared/foundation/errors";
+import { pinnedIncludedNote, pinnedInFamilies } from "@shared/chat/family";
 import { chatName, type Chat } from "@shared/chat/types";
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
 import type { ChatStoreDeps } from "@/features/chat/core/stores";
@@ -53,7 +54,7 @@ export class ChatRemover {
     // 自分（自分の祖先なら子孫の自分も）は作業中なので、この作業が終わってから行う（行う前に送信待ちを止める = アーカイブ・削除するつもりのチャットで次の指示が勝手に動かないように）
     runner.reserveAtTurnEnd(chatId, { kind: action === "archive" ? "archive_chat" : "delete_chat", key: String(targetId), order: 30, label: `${label}の${ACTION_LABELS[action]}`, when: "any", pauseQueue: true, run: async () => this.runReserved(chatId, action, targetId) });
     return [
-      `予約しました。このチャットの作業が終わったら、Kickoff が${label}${withOthers(family.length - 1)}を${ACTION_LABELS[action]}します。`,
+      `予約しました。このチャットの作業が終わったら、Kickoff が${label}${withOthers(family.length - 1)}を${ACTION_LABELS[action]}します。${pinnedIncludedNote(this.pinnedCount(target))}`,
       action === "archive" ? "利用者はサイドバーのアーカイブから戻せます。" : `${TRASH_KEEP_DAYS} 日間はツールパネルの「ゴミ箱」から戻せます。`,
       "送信待ちが残っていれば止めておきます。予約したら、結果を返答で伝えて作業を終えてください。",
     ].join("\n");
@@ -74,18 +75,25 @@ export class ChatRemover {
     return action === "archive" ? family.filter((c) => c.archived_at === null) : family;
   }
 
+  /** 一緒に扱うチャットのうち、固定しているものの数（固定も外れるので、AI の返答で利用者に伝えてもらう） */
+  private pinnedCount(target: Chat): number {
+    return pinnedInFamilies([target], (id) => descendantsOf(this.deps.store.chats, id));
+  }
+
   /** その場で行う（作業中のものがあれば Conflict）。AI に返す文を返す */
   private perform(action: RemoveAction, target: Chat, byChatId: number | null): string {
     const { store, runner, trashBin } = this.deps;
     const others = withOthers(this.familyOf(action, target).length - 1);
     const label = `チャット「${chatName(target, "ui")}」（ID ${target.id}）`;
+    const pinned = this.pinnedCount(target);
+    const released = pinned > 0 ? `固定していた ${pinned} 件は、固定も外れました。` : "";
     if (action === "archive") {
       // 子孫ごとしまう（作業中のものがあれば断る。決まりは PATCH /api/chats/:id と同じ update.ts）
       archiveChatFamily({ store, requireIdle: (id, why) => runner.requireIdle(id, why) }, target);
-      return `${label}${others}をアーカイブしました。利用者はサイドバーのアーカイブから戻せます。`;
+      return `${label}${others}をアーカイブしました。${released}利用者はサイドバーのアーカイブから戻せます。`;
     }
     trashChat({ store, trashBin, runner }, target, { byChatId });
-    return `${label}${others}を Kickoff のゴミ箱に入れました。${TRASH_KEEP_DAYS} 日間はツールパネルの「ゴミ箱」から戻せます。`;
+    return `${label}${others}を Kickoff のゴミ箱に入れました。${released}${TRASH_KEEP_DAYS} 日間はツールパネルの「ゴミ箱」から戻せます。`;
   }
 
   /** 予約を行う（頼んだチャットと一緒に扱うチャットがどれも作業中でなくなったら。結果は頼んだチャットのお知らせに残す） */
