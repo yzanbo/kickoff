@@ -87,14 +87,13 @@ export interface ProviderHandoffPort {
   /** そのチャットが覚えている離れた AI のセッション（会話記録の片付けで、使っているものとして数える） */
   sessionsOf(chatId: number): { session_id: string; provider: ProviderId }[];
   /** どれかのチャットが離れた AI のセッションとして覚えている ID（会話記録を片付けるかの判定） */
-  rememberedSessions: RememberedSessionIds;
+  rememberedSessions: SessionHolderIds;
 }
 
 /**
- * chat の表のほかで覚えているセッションの ID（ids を渡せばそのうち覚えているものだけ。db を渡せば、ほかの Kickoff の DB（読むだけで開いたもの）で調べる。
- * 表がないなど読めなければ投げる）
+ * ids のうち、chat の表のほかで持っているセッションの ID（db を渡せば、ほかの Kickoff の DB（読むだけで開いたもの）で調べる。表がないなど読めなければ投げる）
  */
-export type RememberedSessionIds = (ids?: readonly string[], db?: DatabaseSync) => Set<string>;
+export type SessionHolderIds = (ids: readonly string[], db?: DatabaseSync) => Set<string>;
 
 /**
  * チャットに添えるタスクを決める（tasks が実装する。chat はタスクの表を読めないので、決め方だけを受ける）。

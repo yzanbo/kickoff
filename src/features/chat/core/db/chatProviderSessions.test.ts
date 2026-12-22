@@ -29,8 +29,7 @@ test("いまの AI のセッションは chats.session_id だけに持ち、変�
   store.chats.update(chat.id, { session_id: "claude-2" });
   assert.equal(store.chatProviderSessions.get(chat.id, "claude"), undefined);
   assert.equal(store.chatProviderSessions.get(chat.id, "codex")?.last_event_id, 50);
-  assert.equal(store.events.sessionInUse("codex-1"), true);
-  assert.equal(store.events.usedSessionIds().has("codex-1"), true);
+  assert.equal(store.sessionUse.isHeld("codex-1"), true);
   store.chats.update(chat.id, { session_id: null });
   assert.equal(store.chatProviderSessions.get(chat.id, "codex")?.session_id, "codex-1");
   // 引き継ぎ済みの位置は記録の ID（1 から）

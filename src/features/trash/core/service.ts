@@ -2,14 +2,14 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { errorMessage } from "@shared/foundation/errors";
-import { TRASH_KEEP_MS, type FileTrashDetails, type TrashKind, type TrashRestoreResult, type WorktreeTrashDetails } from "@shared/trash/types";
+import { TRASH_KEEP_MS, type FileTrashDetails, type SessionTrashDetails, type TrashKind, type TrashPurgeResult, type TrashRestoreResult, type WorktreeTrashDetails } from "@shared/trash/types";
 import type { NewTrashItem, StoredTrashItem, TrashChats, TrashStore } from "@/features/trash/core/db/trash";
 import { systemClock, type Clock } from "@/foundation/core/clock";
 import { Conflict, NotFound } from "@/foundation/core/errors";
 import type { RestoreContext, RestoreLeftover } from "@/foundation/core/feature";
 import { createPoller, type Poller } from "@/foundation/core/watch/poller";
-import type { TrashKindDef, TrashKindHandler } from "./kinds";
-import { TrashPurger } from "./purger";
+import type { PurgeContext, PurgeOutcome, TrashKindDef, TrashKindHandler } from "./kinds";
+import { TrashPurger, type PurgeAllResult } from "./purger";
 import { move } from "./trashFiles";
 import { restoreStored } from "./restoreFiles";
 import { readInbox } from "./inbox";
@@ -48,7 +48,7 @@ export class TrashService {
 
   constructor(private readonly deps: TrashServiceDeps) {
     this.poller = createPoller({ intervalMs: SWEEP_INTERVAL_MS, runAtStart: true, run: () => this.sweep(), clock: deps.clock ?? systemClock });
-    this.purger = new TrashPurger({ items: deps.items, handlerOf: (kind) => this.handlers.get(kind), placeOf: (item) => this.placeOf(item) });
+    this.purger = new TrashPurger({ items: deps.items, handlerOf: (kind) => this.handlers.get(kind), placeOf: (item) => this.placeOf(item), now: () => this.stamp() });
   }
 
   /** 覚え書きの店（chat がチャットの行の中身を書く）と置き場 */
@@ -124,7 +124,7 @@ export class TrashService {
   /** ファイル・フォルダを置き場へ移して覚える（なければ 404） */
   async putPath(
     target: string,
-    opts: { projectId: number | null; byChatId?: number | null; details?: FileTrashDetails; label?: string; kind?: "file" | "session" | "ai_hidden_note"; companions?: string[] },
+    opts: { projectId: number | null; byChatId?: number | null; details?: FileTrashDetails | SessionTrashDetails; label?: string; kind?: "file" | "session" | "ai_hidden_note"; companions?: string[] },
   ): Promise<StoredTrashItem> {
     const abs = path.resolve(target);
     const st = await fs.lstat(abs).catch(() => null);
@@ -249,9 +249,10 @@ export class TrashService {
     return { path: target, renamed: target !== item.origin, note: typeof note === "string" ? note : null };
   }
 
-  /** 本当に消す・利用者が選んだものを待たずに完全に消す（purger.ts） */
-  purge(item: StoredTrashItem): Promise<void> { return this.purger.purge(item); }
-  purgeNow(ids: string[]): Promise<number> { return this.purger.purgeNow(ids); }
+  /** 本当に消す・まとめて消す・利用者が選んだものを待たずに完全に消す（purger.ts） */
+  purge(item: StoredTrashItem, ctx?: PurgeContext): Promise<PurgeOutcome> { return this.purger.purge(item, ctx); }
+  purgeAll(items: readonly StoredTrashItem[], ctx: PurgeContext): Promise<PurgeAllResult> { return this.purger.purgeAll(items, ctx); }
+  purgeNow(ids: string[]): Promise<TrashPurgeResult> { return this.purger.purgeNow(ids); }
 
   /**
    * 片付け（AI が入れたものを取り込み、3 日たったものを本当に消す）。動いている片付けがあれば、それが終わってからもう一度流す
@@ -271,11 +272,7 @@ export class TrashService {
       try {
         await this.importInbox();
         for (const step of this.sweepSteps) await step().catch((e: unknown) => console.warn(`[trash] 片付けの途中で失敗しました: ${errorMessage(e)}`));
-        const before = new Date(this.now() - TRASH_KEEP_MS).toISOString();
-        for (const item of this.deps.items.toPurge(before)) {
-          if (this.purger.stopped) break;
-          await this.purge(item).catch((e: unknown) => console.warn(`[trash] ${item.label} を消せませんでした: ${errorMessage(e)}`));
-        }
+        await this.purger.purgeExpired(new Date(this.now() - TRASH_KEEP_MS).toISOString());
       } finally {
         this.sweeping = null;
       }

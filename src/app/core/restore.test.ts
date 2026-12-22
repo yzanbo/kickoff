@@ -8,7 +8,9 @@ import { TASK_BACKUP_FILE } from "@shared/tasks/names";
 import type { RestoreContext } from "@/foundation/core/feature";
 import { gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
+import type { AgentProvider } from "@/features/ai/core";
 import { fakeClaudeSdk } from "@/features/ai/core/testing";
+import { CliProvider } from "@/features/chat/core/sessions/testing/cleanupCore";
 import { createRecordingStore } from "@/features/meetingRecording/core/store";
 import { repairRestoredDb, repairRestoredFiles, RESTORE_FILE_STEPS } from "./afterRestore";
 import { testFakes } from "./testing/testEnv";
@@ -21,14 +23,14 @@ const SESSION = "11111111-2222-4333-8444-555555555555";
 type Core = ReturnType<typeof setup>;
 
 /** コアを起こし、控えを取り（before までの中身）、after を流してから、その控えに戻して起こし直す */
-async function restoredAfter(before: (core: Core) => Promise<void>, after: (core: Core) => Promise<void>) {
+async function restoredAfter(before: (core: Core) => Promise<void>, after: (core: Core) => Promise<void>, provider?: AgentProvider) {
   vi.stubEnv("CLAUDE_CONFIG_DIR", tempDir());
   onTestFinished(() => void vi.unstubAllEnvs());
   const dataDir = tempDir();
   const sdk = fakeClaudeSdk();
   // 起こし直したコアでも同じ偽物を使う（ノートのフォルダ・時計が続く）
   const fakes = testFakes(dataDir);
-  const first = setup({ dbFile: path.join(dataDir, "kickoff.db"), dataDir, fakes, claudeSdk: sdk });
+  const first = setup({ dbFile: path.join(dataDir, "kickoff.db"), dataDir, fakes, claudeSdk: sdk, provider });
   await before(first);
   const backup = path.join(dataDir, "backup.db");
   first.k.db.prepare("VACUUM INTO ?").run(backup);
@@ -42,6 +44,7 @@ async function restoredAfter(before: (core: Core) => Promise<void>, after: (core
     dataDir,
     fakes,
     claudeSdk: sdk,
+    provider,
     recoveredReason: "restored",
     beforeStart: (store) => repairRestoredDb(store.db, { id: ctx.id, kind: "restore", decidedAt: ctx.decidedAt }),
   });
@@ -185,13 +188,39 @@ test("直しの途中で落ちて流し直しても同じ結果になり、ゴ�
   assert.equal((await repairFiles(["trash"])).leftovers.length, 1);
 });
 
+test("AI の置き場で消すのを待つ会話は、戻した時刻から 3 日を数え直す。その間に「元に戻す」をすれば残り、しなければ消える", async () => {
+  const provider = new CliProvider();
+  for (const id of ["戻す", "そのまま"]) provider.alive.set(id, []);
+  const { core, ctx, repairFiles } = await restoredAfter(
+    async (a) => {
+      for (const id of provider.alive.keys()) {
+        a.trashBin.addRecord({ project_id: a.project.id, kind: "session", label: id, details: { session_id: id, provider: "codex", cwd: a.project.repo_path, cause: "unused", in_place: true } });
+      }
+      // 控えの時点で、もう期限が近い
+      a.k.db.prepare("UPDATE trash_items SET trashed_at = ?").run(new Date(Date.now() - 3 * DAY + HOUR).toISOString());
+    },
+    // 控えのあとに戻した覚え（restored_sessions）は、控えに戻すとなくなる
+    async (a) => void (await a.trashBin.restore(a.trashBin.items.ofKind("session").find((i) => i.label === "戻す")!.id)),
+    provider,
+  );
+  assert.deepEqual((await repairFiles()).pending, []);
+  core.trashClock.now = ctx.decidedAt + 2 * DAY;
+  await core.trashBin.sweep();
+  const rows = core.trashBin.items.ofKind("session");
+  assert.deepEqual([rows.length, provider.asked], [2, []]);
+  await core.trashBin.restore(rows.find((i) => i.label === "戻す")!.id);
+  core.trashClock.now = ctx.decidedAt + 4 * DAY;
+  await core.trashBin.sweep();
+  assert.deepEqual([[...provider.alive.keys()], core.trashBin.items.ofKind("session")], [["戻す"], []]);
+});
+
 /** DB を控えに戻したあとに直す表（afterRestore.ts か、機能の組み立て・afterRestore が直す）と、控えの時点のままでよい表 */
 const REPAIRED = ["chats", "chat_outbox", "chat_expiry_notices", "trash_items", "tasks", "meeting_recordings"];
 const AS_IS = [
   "agent_sessions", "candidate_events", "candidate_items", "chat_event_search", "chat_events", "chat_groups", "chat_image_cache", "chat_image_hosts",
   "chat_provider_handoffs", "chat_provider_sessions", "db_connections", "db_er_layouts", "db_prep_runs", "db_query_history", "devices", "file_snapshots",
   "github_ci_notices", "meeting_recording_note_ops", "meta", "note_image_cache", "note_image_hosts", "note_image_scopes", "project_ai_defaults", "project_icons",
-  "project_trust", "project_trust_mcps", "projects", "secrets", "settings", "snippet_scopes", "snippets", "task_branch_settings", "task_chats", "task_events",
+  "project_trust", "project_trust_mcps", "projects", "restored_sessions", "secrets", "session_cleanup_health", "session_disposals", "session_sources", "settings", "snippet_scopes", "snippets", "task_branch_settings", "task_chats", "task_events",
   "task_fix_record_findings", "task_fix_records", "task_github_links", "task_numbers", "task_prompts", "task_proposals", "task_refs", "task_review_finding_entries",
   "task_review_findings", "task_review_viewpoints", "task_reviews", "task_step_lists", "task_steps", "task_work_chains", "worktree_cleanup_leftovers",
   "worktree_pr_dismissals", "worktrees",

@@ -51,6 +51,8 @@ export class ChatRun {
    * 次の実行の文脈か、次に伝える発言の頭に添えて外す。保存しない）
    */
   pendingNote: string | null = null;
+  /** いまの実行に「いま」で足した発言（AI に渡した文のまま。会話がなくなっていて動かし直すとき、もう一度渡す。実行の初めに空にする） */
+  told: string[] = [];
   /** 記録から導く印（記録を足すたびに recordEvent が進める。もう圧縮前指示を送ったかは preCompactSent(marks)） */
   marks: TurnMarks;
   /**

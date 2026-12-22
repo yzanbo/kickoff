@@ -1,23 +1,21 @@
 // チャットを Kickoff のゴミ箱に入れる・戻す・本当に消す。
 // ゴミ箱にある間はチャットの行（会話の記録・会話記録のファイル・添付）を残し、ふだんの読み取りから外すだけ（store.chats.trash）。
 // 3 日たって本当に消すとき、残ったチャットが使っていない会話記録のファイル・添付・AI の SQL の CSV も消す
-import fs from "node:fs/promises";
 import path from "node:path";
-import { errorMessage } from "@shared/foundation/errors";
 import { chatName, type Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import type { FileTrashDetails } from "@shared/trash/types";
-import type { ProviderId } from "@shared/settings/types";
 import type { BusEvent } from "@shared/foundation/contract";
 import type { ChatStoreDeps } from "@/features/chat/core/stores";
 import { descendantsOf } from "@/features/chat/core/family";
 import type { ChatAttachments } from "@/features/chat/core/ports";
-import { collectChatSessions, discardUnusedSessions, type RememberedSessions } from "./sessionCleanup";
+import { collectChatSessions, type RememberedSessions } from "./sessionCleanup";
+import type { SessionRemover } from "./sessionRemover";
+import { rememberSession } from "./sessionTrashKind";
 import type { Clock } from "@/foundation/core/clock";
 import { tx } from "@/foundation/core/db/tx";
 import { isInside, realPathLoose } from "@/foundation/core/system/paths";
-import type { StoredTrashItem, TrashApi, TrashKindDef } from "@/features/trash/core/index";
-import type { AgentProvider } from "@/features/ai/core";
+import type { PurgeContext, StoredTrashItem, TrashApi, TrashKindDef } from "@/features/trash/core/index";
 
 /** チャットをゴミ箱に入れるときに使うもの（作業中か確かめる・作業中の状態を捨てる） */
 export interface ChatTrashDeps {
@@ -28,8 +26,9 @@ export interface ChatTrashDeps {
 
 /** 本当に消すときに使うもの */
 export interface ChatPurgeDeps {
-  store: Pick<ChatStoreDeps, "chats" | "events" | "agentSessions" | "logRevisions" | "db" | "projects" | "groups" | "trash">;
-  providers: Record<ProviderId, AgentProvider>;
+  store: Pick<ChatStoreDeps, "chats" | "events" | "agentSessions" | "logRevisions" | "db" | "projects" | "groups" | "trash" | "sessionUse" | "sessionSources" | "restoredSessions">;
+  /** 使われなくなった AI の会話を消す */
+  remover: SessionRemover;
   /** 記録を少しずつ消す間に、ほかの処理へ順番を渡す時計 */
   clock: Pick<Clock, "iso" | "sleep">;
   /** 添付の API（どこからも使われなくなった添付を消す） */
@@ -38,8 +37,6 @@ export interface ChatPurgeDeps {
   onPurged?: (chatIds: number[]) => Promise<void>;
   /** チャットが覚えている離れた AI のセッション（その会話記録も消す候補に入れる。providerSwitch の ProviderHandoffPort.sessionsOf） */
   remembered?: RememberedSessions;
-  /** ほかの Kickoff（製品版と開発版）のチャットが使っているセッション（その会話記録は消さない。siblingSessions.ts） */
-  sessionsElsewhere?: (ids: string[]) => Set<string>;
 }
 
 /** 子孫も一緒にゴミ箱へ入れる（どれかが作業中なら 409）。入れたゴミ箱の行を返す */
@@ -113,28 +110,41 @@ export function trashNoteChatsOnImport(
 }
 
 /** ゴミ箱の行と一緒に入れたチャットを戻す（親がもう消えたものは親のないチャットに） */
-export function restoreChatsOf(store: Pick<ChatStoreDeps, "chats" | "events" | "agentSessions" | "logRevisions" | "db" | "projects" | "groups" | "trash">, itemId: string): Chat[] {
+export function restoreChatsOf(store: Pick<ChatStoreDeps, "chats">, itemId: string): Chat[] {
   return store.chats.untrash(itemId);
 }
 
 /**
- * ゴミ箱の行と一緒に入れたチャットを本当に消す。記録が消える前に会話記録のファイルと添付の候補を集め、行を消したあとで、
- * 残ったチャットが使っていないものだけを消す（ゴミ箱を通さない。失敗しても止めず、記録に残すだけ）。
- * 記録は少しずつ消す（1 回ごとにほかの処理へ順番を渡す）。signal で途中で止めたか落ちたら、次の片付けが続きから消す。そのとき集め損ねた
- * 会話記録と添付は、使われていないものの片付け（ゴミ箱の addSweepStep に登録したもの）が拾う
+ * ゴミ箱の行と一緒に入れたチャットを本当に消す。記録が消える前に AI の会話と添付の候補を集め、行を消したあとで、
+ * 残ったチャットが使っていないものだけを消す（ゴミ箱を通さない）。記録は少しずつ消す（1 回ごとにほかの処理へ順番を渡す）。
+ * 途中で止めたか落ちたら、次の片付けが続きから消す。会話は記録から読み取るので、記録が欠ける前に覚えに足しておき、
+ * 消せなくても・途中で落ちても、毎時の片付けが拾えるようにする（集め損ねた添付は、使われていないものの片付けが拾う）
  */
-export async function purgeChatsOf(deps: ChatPurgeDeps, itemId: string, signal: AbortSignal): Promise<void> {
+export async function purgeChatsOf(deps: ChatPurgeDeps, itemId: string, ctx: PurgeContext): Promise<void> {
   const chats = deps.store.chats.trashedWith(itemId);
   if (chats.length === 0) return;
   const ids = chats.map((c) => c.id);
   const sessions = collectChatSessions(deps.store, chats, deps.remembered);
   const uploadIds = deps.store.events.uploadIdsIn(ids);
-  // ここから先は中身が欠けていくので、戻せないように印を付ける
-  deps.store.trash.startPurge(itemId, deps.clock.iso());
-  for (const id of ids) while (deps.store.events.purgeBatch(id)) await deps.clock.sleep(0, signal);
+  const { agentSessions, sessionUse } = deps.store;
+  tx(deps.store.db, () => {
+    // もうゴミ箱の行で待っている会話は、その行が片付ける
+    const awaiting = sessionUse.awaiting(sessions.map((s) => s.id));
+    for (const session of sessions) if (!awaiting.has(session.id)) rememberSession(deps.store, session);
+    // ここから先は中身が欠けていくので、戻せないように印を付ける
+    deps.store.trash.startPurge(itemId, deps.clock.iso());
+  });
+  for (const id of ids) while (deps.store.events.purgeBatch(id)) await deps.clock.sleep(0, ctx.signal);
   deps.store.chats.purgeTrashed(itemId);
-  await discardUnusedSessions(deps.store, deps.providers, sessions, (file) => fs.rm(file, { recursive: true, force: true }), deps.sessionsElsewhere).catch((e: unknown) =>
-    console.warn(`[trash] 会話記録を消せませんでした: ${errorMessage(e)}`),
+  await deps.remover.each(
+    sessions.filter((s) => agentSessions.has(s.id) && !sessionUse.isHeld(s.id)),
+    { id: (s) => s.id, provider: (s) => s.provider },
+    async (s) => {
+      const result = await deps.remover.remove(s);
+      if (result.kind === "elsewhere") agentSessions.forget(s.id);
+      return { gone: result.kind === "gone", reason: result.kind === "kept" ? result.reason : null };
+    },
+    ctx,
   );
   const used = deps.store.events.uploadsInUse([...uploadIds]);
   await deps.attachments.discard([...uploadIds].filter((id) => !used.has(id)));
@@ -143,19 +153,19 @@ export async function purgeChatsOf(deps: ChatPurgeDeps, itemId: string, signal: 
 
 /**
  * ゴミ箱の種類のうちチャットが扱うもの（チャットの行・ノート・プロジェクトのどれから戻しても、一緒に入れたチャットを戻し、本当に消すときは一緒に消す）。
- * 先に別の行に入れた子孫のチャットも、親と一緒に本当に消す（その行・会話記録・添付も片付ける）。
+ * 先に別の行に入れた子孫のチャットも、親と一緒に本当に消す（その行・AI の会話・添付も片付ける）。
  * ノートを別の名前で戻したら、ノートのチャットの note_path も付け替える。createChat が 1 つずつ trash の registerKind に渡す
  */
 export function chatTrashKinds(trashBin: Pick<TrashApi, "purge">, deps: ChatPurgeDeps): TrashKindDef[] {
-  const purge = async (item: StoredTrashItem, signal: AbortSignal) => {
+  const purge = async (item: StoredTrashItem, ctx: PurgeContext) => {
     const nested = [...new Set(deps.store.chats.trashedBelow(item.id).map((c) => c.trashed_with))];
     // 途中で止まっても次の片付けが続きから消し、その間に子だけを戻せないように、先に全部へ印を付ける
     if (nested.length > 0) for (const id of [item.id, ...nested]) deps.store.trash.startPurge(id, deps.clock.iso());
     for (const id of nested) {
       const child = deps.store.trash.get(id);
-      if (child) await trashBin.purge(child);
+      if (child) await trashBin.purge(child, ctx);
     }
-    await purgeChatsOf(deps, item.id, signal);
+    await purgeChatsOf(deps, item.id, ctx);
   };
   const file: TrashKindDef = {
     kind: "file",

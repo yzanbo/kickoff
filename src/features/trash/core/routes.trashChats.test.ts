@@ -189,7 +189,7 @@ test("完全に消す: 親を消すと、先に別の行でゴミ箱に入れた
   const { items, listed, nested, left } = await trashFamilyApart(ctx);
   const counts = await nested();
   assert.deepEqual(items.map((id) => counts.get(id)), [2, 1, 0]);
-  assert.equal((await ctx.api("DELETE /api/trash/:itemId", { params: { itemId: items[0] } })).status, 204);
+  assert.equal((await ctx.api("DELETE /api/trash/:itemId", { params: { itemId: items[0] } })).status, 200);
   assert.deepEqual([await listed(), left()], [[], 0]);
   assert.deepEqual(ctx.provider.discarded.flatMap((d) => d.sessionIds).sort(), ["sess-子", "sess-祖父母", "sess-親"].sort());
 });
@@ -208,7 +208,7 @@ test("完全に消す: まとめて消すと、親と一緒に消えた子の行
   const ctx = setup({ features: ["trash", "chat", "projects", "notes"] });
   const { api, store, trashBin } = ctx;
   const all = await trashFamilyApart(ctx);
-  assert.deepEqual((await api("POST /api/trash/purge", { body: { ids: all.items } })).body, { purged: 3 });
+  assert.deepEqual((await api("POST /api/trash/purge", { body: { ids: all.items } })).body, { purged: 3, released: 0, kept: [] });
 
   const { items, chats, left } = await trashFamilyApart(ctx);
   for (let i = 0; i < 450; i++) store.events.add(chats[2], { type: "text", text: `発言 ${i}` });

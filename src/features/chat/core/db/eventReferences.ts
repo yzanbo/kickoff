@@ -2,12 +2,26 @@
 // 部分索引 idx_chat_events_session・idx_chat_events_upload（schema.ts）で、関係する記録だけを読む。種類の一覧は索引の WHERE と並び順まで同じ、
 // 式は索引と同じ書き方にする（違うと、エラーも出ずに全部の記録を読む。eventIndex.test.ts が見張る）。一覧を変えるときは、新しい版の移行で索引も作り直す
 import type { DatabaseSync } from "node:sqlite";
-import type { ChatEventType } from "@shared/chat/chatEvent";
+import type { ChatEventData, ChatEventType } from "@shared/chat/chatEvent";
 
 const typeIn = (types: readonly ChatEventType[]) => `type IN (${types.map((t) => `'${t}'`).join(", ")})`;
 
+/** 中身に session_id を持つ記録の種類 */
+type SessionIdEvent = ChatEventData extends infer E ? (E extends { type: infer T extends ChatEventType } ? ("session_id" extends keyof E ? T : never) : never) : never;
+/**
+ * session_id を持つ記録のうち、会話を使っているものに数えるか（種類を増やすと、ここに書くまで型の検査で落ちる。数え漏らすと、使っている会話を消す）。
+ * 数える種類の並びは、部分索引の WHERE と同じにする
+ */
+const SESSION_ID_EVENTS: Record<SessionIdEvent, boolean> = {
+  init: true,
+  result: true,
+  workplace_moved: true,
+  // ToDo がどの会話のものかの印だけで、会話の続きには使わない
+  todo_snapshot: false,
+  todo_resolution: false,
+};
 /** 会話の続きに使うセッションを指す記録 */
-const SESSION_EVENTS = typeIn(["init", "result", "workplace_moved"]);
+const SESSION_EVENTS = typeIn((Object.keys(SESSION_ID_EVENTS) as SessionIdEvent[]).filter((type) => SESSION_ID_EVENTS[type]));
 /** 添付の ID を中身に持つ記録（自分の発言・質問への回答・AI の交代・作業場所を移して新しい会話にした引き継ぎ・記録での引き継ぎ） */
 const UPLOAD_EVENTS = typeIn(["user", "approval_resolved", "provider_switched", "workplace_moved", "transcript_handoff"]);
 
@@ -18,19 +32,7 @@ const UUID_PATTERN = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 
 const sidsOf = (rows: unknown[]) => new Set((rows as { sid: string }[]).map((r) => r.sid));
 
-/** チャット（ゴミ箱のものも）の session_id か記録が指しているセッションの ID すべて */
-export function allSessionIds(db: DatabaseSync): Set<string> {
-  return sidsOf(
-    db
-      .prepare(
-        `SELECT session_id AS sid FROM chats WHERE session_id IS NOT NULL
-         UNION SELECT ${SESSION_ID} FROM chat_events WHERE ${SESSION_EVENTS} AND ${SESSION_ID} IS NOT NULL`,
-      )
-      .all(),
-  );
-}
-
-/** ids のうち、チャットの session_id か記録が指しているもの（allSessionIds と同じ所を見る。ほかの Kickoff の DB にも使うので INDEXED BY は付けない。索引のない前の版の DB で例外になる） */
+/** ids のうち、チャット（ゴミ箱のものも）の session_id か記録が指しているもの（ほかの Kickoff の DB にも使うので INDEXED BY は付けない。索引のない前の版の DB で例外になる） */
 export function sessionIdsAmong(db: DatabaseSync, ids: readonly string[]): Set<string> {
   if (ids.length === 0) return new Set();
   const marks = ids.map(() => "?").join(", ");

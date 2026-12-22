@@ -18,11 +18,14 @@ export const realTimers: Timers = {
 /** ms だけ待つ */
 export const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** promise が ms のうちに終わらなければ message のエラーにする（終わったらタイマーを片付ける） */
+/** withTimeout の時間切れ（ほかの失敗と分けて扱う所のための型） */
+export class TimeoutError extends Error {}
+
+/** promise が ms のうちに終わらなければ message の TimeoutError にする（終わったらタイマーを片付ける） */
 export function withTimeout<T>(promise: Promise<T>, ms: number, message: string, timers: Pick<Timers, "timer"> = realTimers): Promise<T> {
   let cancel: (() => void) | undefined;
   const timeout = new Promise<never>((_, reject) => {
-    cancel = timers.timer(() => reject(new Error(message)), ms);
+    cancel = timers.timer(() => reject(new TimeoutError(message)), ms);
   });
   return Promise.race([promise, timeout]).finally(() => cancel?.());
 }

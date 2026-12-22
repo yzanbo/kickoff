@@ -45,6 +45,31 @@ test("AI の切り替えより前の時点への巻き戻し・分岐は記録�
   assert.equal(provider.lastTurnContext, null);
 });
 
+test("分岐・巻き戻し: 写す元の会話が AI の側にもうなければ、400 にせず同じ時点までを記録で引き継ぐ（ほかの失敗は 400）", async () => {
+  const ctx = setup({ features: ["chat", "childChats"] });
+  const { api, project, store, runner, provider } = ctx;
+  const chatId = await sendAndWait(ctx, { projectId: project.id, text: "最初の依頼" });
+  await api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: "次の依頼" } });
+  await until(() => !runner.isBusy(chatId) && store.events.list(chatId).filter((e) => e.type === "result").length === 2);
+  const events = store.events.list(chatId);
+  const first = events.find((e) => e.type === "result")!;
+  const second = events.filter((e) => e.type === "user")[1];
+  provider.forkError = "写せません";
+  assert.equal((await api("POST /api/chats/:chatId/fork", { params: { chatId }, body: { event_id: first.id } })).status, 400);
+  provider.gone.add("s1");
+  const forked = await api("POST /api/chats/:chatId/fork", { params: { chatId }, body: { event_id: first.id } });
+  assert.equal(forked.status, 201);
+  assert.equal(forked.body.session_id, null);
+  const handoff = JSON.stringify(store.events.list(forked.body.id).find((e) => e.type === "transcript_handoff")?.data);
+  assert.match(handoff, /最初の依頼/);
+  assert.doesNotMatch(handoff, /次の依頼/);
+  const rewound = await api("POST /api/chats/:chatId/rewind", { params: { chatId }, body: { event_id: second.id, text: "書き直し" } });
+  assert.equal(rewound.status, 200);
+  await until(() => !runner.isBusy(chatId) && provider.prompts.length === 3);
+  assert.equal(provider.resumes.at(-1), null);
+  assert.match(provider.lastTurnContext ?? "", /最初の依頼/);
+});
+
 test("分岐の API: 作業の終わりの時点までの会話を新しいチャットに写す（元のチャットは変えない）", async () => {
   const ctx = setup({ features: ["chat", "childChats"] });
   const { api, project, store, runner, provider } = ctx;

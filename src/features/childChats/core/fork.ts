@@ -1,4 +1,4 @@
-import { continuationAt, copyPlanOf, keptBoundaries, prepareContinuation, transcriptHandoffData, type ChatRunPort, type ChatStoreDeps, type TranscriptFiles } from "@/features/chat/core/index";
+import { continuationAt, copyPlanOf, keptBoundaries, prepareContinuation, transcriptHandoffData, type ChatRunPort, type ChatStoreDeps, type SessionCopyStores, type TranscriptFiles } from "@/features/chat/core/index";
 import type { Chat } from "@shared/chat/types";
 import type { ProviderId } from "@shared/settings/types";
 import { Invalid } from "@/foundation/core/errors";
@@ -13,7 +13,7 @@ import type { AgentProvider } from "@/features/ai/core";
  * 写すのに AI の CLI を動かす AI は、プロジェクトの信頼の門を通るときだけ写す（通らなければ記録で引き継ぐ。chat の copyPlanOf）
  */
 export async function forkChat(
-  deps: { store: Pick<ChatStoreDeps, "chats" | "events" | "projects">; runner: Pick<ChatRunPort, "trustOf">; providers: Record<ProviderId, AgentProvider>; files: TranscriptFiles },
+  deps: { store: Pick<ChatStoreDeps, "chats" | "events" | "projects" | SessionCopyStores>; runner: Pick<ChatRunPort, "trustOf">; providers: Record<ProviderId, AgentProvider>; files: TranscriptFiles },
   chat: Chat,
   eventId: number,
   cwd: string,
@@ -26,7 +26,7 @@ export async function forkChat(
   const provider = providers[chat.provider];
   const plan = copyPlanOf(provider, deps.runner.trustOf(chat));
   const continuation = continuationAt(events, { end: index + 1, can: plan.can, session: chat.session_id });
-  const { sessionId, transcript } = await prepareContinuation({ provider, sources: { files: deps.files, events: store.events } }, chat.id, events, continuation, cwd, plan.stoppedMcps);
+  const { sessionId, transcript } = await prepareContinuation({ provider, store, projectId: chat.project_id, sources: { files: deps.files, events: store.events } }, chat.id, events, continuation, cwd, plan.stoppedMcps);
 
   const forked = store.chats.create({
     project_id: chat.project_id,

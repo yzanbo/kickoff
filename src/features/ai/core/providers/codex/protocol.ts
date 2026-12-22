@@ -85,6 +85,10 @@ export interface ThreadResponse {
   reasoningEffort?: string | null;
   activePermissionProfile?: ActivePermissionProfile | null;
 }
+/** thread/read の答えのうち読む所（preview は最初の発言。なければ空） */
+export interface ThreadReadResponse {
+  thread: { preview: string };
+}
 /** スレッドの設定が変わった知らせ（thread/settings/updated。turn/start に深さを渡すと、この作業とそれ以降の設定が変わる） */
 export interface ThreadSettingsUpdatedNotification {
   threadId: string;

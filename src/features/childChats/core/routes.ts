@@ -7,7 +7,7 @@ import { requireProject } from "@/foundation/core/http/lookups";
 import type { ChatDetachBody } from "@shared/childChats/types";
 import type { AgentProvider } from "@/features/ai/core/index";
 import { transcriptFilesOf, type UploadStore } from "@/features/attachments/core/index";
-import { CONTENT_REQUIRED, firstMessageShape, hasContent, restrictionsShape, workdirOf, type ChatRunPort, type ChatStoreDeps } from "@/features/chat/core/index";
+import { CONTENT_REQUIRED, firstMessageShape, hasContent, restrictionsShape, workdirOf, type ChatRunPort, type ChatStoreDeps, type SessionCopyStores } from "@/features/chat/core/index";
 import { HANDOFF_VIAS } from "@shared/chat/chatEvent";
 import { PROVIDER_IDS, type ProviderId } from "@shared/settings/types";
 import { readChildCards } from "./cards";
@@ -24,7 +24,7 @@ const chatDetachSchema = z.object({
 }) satisfies z.ZodType<ChatDetachBody>;
 
 export interface ChildChatRouteDeps {
-  store: Pick<ChatStoreDeps, "chats" | "events" | "settings" | "projects" | "groups" | "aiDefaults">;
+  store: Pick<ChatStoreDeps, "chats" | "events" | "settings" | "projects" | "groups" | "aiDefaults" | SessionCopyStores>;
   runner: ChatRunPort;
   providers: Record<ProviderId, AgentProvider>;
   uploads: UploadStore;

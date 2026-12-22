@@ -2,8 +2,10 @@
 // 3 日たったら、チャットの分と上の機能が足した後片付けを済ませてからプロジェクトの行を消す
 import type { Project } from "@shared/projects/types";
 import type { ProjectTrashDetails } from "@shared/trash/types";
+import { tx } from "@/foundation/core/db/tx";
 import type { TrashApi, TrashKindDef } from "@/features/trash/core/index";
 import { purgeChatsOf, restoreChatsOf, type ChatPurgeDeps } from "./chatTrash";
+import { rememberSession, sessionOfRow } from "./sessionTrashKind";
 
 /**
  * プロジェクトを本当に消すときの上の機能の後片付け（choices はゴミ箱に入れる確かめで聞いた選択。notes が登録: 「一緒に消す」なら AI に見せないノートを消す）。
@@ -12,7 +14,7 @@ import { purgeChatsOf, restoreChatsOf, type ChatPurgeDeps } from "./chatTrash";
 export type ProjectPurgeStep = (project: Project, choices: Readonly<Record<string, string>>) => Promise<void>;
 
 /** ゴミ箱の種類 project の扱い（createChat が trash の registerKind に渡す） */
-export function projectTrashKind(trashBin: Pick<TrashApi, "purge">, deps: ChatPurgeDeps, steps: readonly ProjectPurgeStep[] = []): TrashKindDef {
+export function projectTrashKind(trashBin: Pick<TrashApi, "purgeAll">, deps: ChatPurgeDeps, steps: readonly ProjectPurgeStep[] = []): TrashKindDef {
   return {
     kind: "project",
     restore: (item) => {
@@ -20,17 +22,29 @@ export function projectTrashKind(trashBin: Pick<TrashApi, "purge">, deps: ChatPu
       deps.store.projects.setTrashed(item.project_id, null);
       restoreChatsOf(deps.store, item.id);
     },
-    purge: async (item, signal) => {
+    purge: async (item, ctx) => {
       if (item.project_id === null) return;
       // そのプロジェクトのほかのゴミ箱の行（先に消したファイル・チャット）を先に片付ける（置き場のフォルダ・会話記録のファイルを残さない）
-      for (const other of deps.store.trash.list(item.project_id)) {
-        if (other.id !== item.id) await trashBin.purge(other);
-      }
-      await purgeChatsOf(deps, item.id, signal);
+      const others = deps.store.trash.list(item.project_id).filter((other) => other.id !== item.id);
+      const { failures } = await trashBin.purgeAll(others, ctx);
+      // 終了で止まったら、まだ試していないものがある（このまま進むと、プロジェクトの行と一緒に消えて中身だけが残る）
+      ctx.signal.throwIfAborted();
+      // AI の置き場にある会話は、消せなくても下で覚えに戻せる。ほかのものが残ったら、プロジェクトの行を残して次にやり直す
+      const failed = failures.find((f) => !sessionOfRow(f.item)?.inPlace);
+      if (failed) throw failed.error;
+      await purgeChatsOf(deps, item.id, ctx);
       const project = deps.store.projects.trashed().find((p) => p.id === item.project_id);
       const choices = (item.details as ProjectTrashDetails).choices ?? {};
       if (project) for (const step of steps) await step(project, choices);
-      deps.store.projects.delete(item.project_id);
+      const projectId = item.project_id;
+      tx(deps.store.db, () => {
+        // プロジェクトの行を消すと、残ったゴミ箱の行も一緒に消える。消せなかった会話は覚えに戻し、毎時の片付けに見させる
+        for (const row of deps.store.trash.list(projectId)) {
+          const session = sessionOfRow(row);
+          if (session?.inPlace) rememberSession(deps.store, session, null);
+        }
+        deps.store.projects.delete(projectId);
+      });
     },
   };
 }

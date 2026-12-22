@@ -22,6 +22,8 @@ export interface AgentHandlers {
   onNotification?: (method: string, params: unknown) => void;
   onServerRequest?: (method: string, params: unknown) => Promise<unknown>;
   onClosed?: (reason: string) => void;
+  /** 止める合図（起動・ログインの途中でもプロセスを止め、待っている頼みを失敗にする。省けば、起動の途中では止められない） */
+  stop?: AbortSignal;
 }
 
 /** 起動して初期化を済ませたエージェント */
@@ -35,6 +37,7 @@ export async function openAgent(
   deps: { launch: AgentLaunch; spec: AcpAgentSpec },
   opts: { env: Record<string, string | undefined>; cwd: string; params: Pick<ProviderTurnParams, "auth" | "onAgentSpawned"> } & AgentHandlers,
 ): Promise<OpenedAgent> {
+  opts.stop?.throwIfAborted();
   const proc = deps.launch.spawn(deps.launch.args, { env: opts.env, cwd: opts.cwd });
   // 診断が今回の AI のプロセスを見分けるよう pid を知らせる（メインへの知らせは spawnStdio が済ませる）
   if (proc.pid !== undefined) opts.params.onAgentSpawned?.(proc.pid);
@@ -47,6 +50,7 @@ export async function openAgent(
     if (!failedToOpen) opts.onClosed?.(reason);
   };
   const rpc = new StdioRpc(proc, opts.onNotification ?? (() => {}), opts.onServerRequest ?? refuse, onClosed, { label: deps.spec.label, provider: deps.spec.id, jsonrpc: true });
+  opts.stop?.addEventListener("abort", () => rpc.close(), { once: true });
   try {
     const init = await rpc.request<InitializeResponse>("initialize", { protocolVersion: ACP_PROTOCOL_VERSION, clientCapabilities: CLIENT_CAPABILITIES, clientInfo: CLIENT_INFO });
     const method = deps.spec.authMethod(opts.params);

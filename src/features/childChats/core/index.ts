@@ -43,7 +43,7 @@ export function createChildChats(k: Pick<Kernel, "bus" | "clock">, deps: ChildCh
     // 写すのは作ったあとで待たずに進める。もう写し終えていることもあるので店から引き直す
     const live = runner.live(chat.id);
     const copying = live.phase === "preparing" && live.preparing_for === "inherit";
-    return { chat, inherited: copying || (store.chats.get(chat.id)?.session_id ?? null) !== null || store.events.pendingTranscriptHandoff(chat.id) !== null };
+    return { chat, inherited: copying || (store.chats.get(chat.id)?.session_id ?? null) !== null || store.events.pendingHandoff(chat.id) !== null };
   };
   const forked: ((fromChatId: number, toChatId: number) => Promise<void>)[] = [];
   deps.chat.addTurnContributor(childChatTurnParts(store));

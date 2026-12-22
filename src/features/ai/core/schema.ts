@@ -10,3 +10,19 @@ CREATE TABLE project_ai_defaults (
   PRIMARY KEY (project_id, provider)
 ) STRICT;
 `;
+
+/**
+ * v41: 消すのを待っている AI の会話。Kickoff が裏で開いた一時の会話と、消した会話のサブエージェントの残り物（parent_id はその消した会話。一時の会話は NULL）。
+ * leftover_only は、会話ではなく残り物だけを消すもの。tried_at は最後に消そうとした時刻（NULL = まだ）
+ */
+export const AI_SCHEMA_V41 = `
+CREATE TABLE session_disposals (
+  provider TEXT NOT NULL CHECK (provider <> ''),
+  session_id TEXT NOT NULL CHECK (session_id <> ''),
+  parent_id TEXT CHECK (parent_id <> ''),
+  leftover_only INTEGER NOT NULL CHECK (leftover_only IN (0, 1)),
+  created_at TEXT NOT NULL,
+  tried_at TEXT,
+  PRIMARY KEY (provider, session_id)
+) STRICT;
+`;

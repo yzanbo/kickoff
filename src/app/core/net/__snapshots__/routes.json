@@ -676,6 +676,10 @@
     "device": "open"
   },
   {
+    "route": "GET /api/session-cleanup",
+    "device": "none"
+  },
+  {
     "route": "GET /api/settings",
     "device": "none"
   },

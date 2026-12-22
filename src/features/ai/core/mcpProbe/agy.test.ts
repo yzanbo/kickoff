@@ -4,6 +4,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { onTestFinished, test } from "vitest";
 import { ACP_AUTH_REQUIRED } from "@/features/ai/core/providers/acp/protocol";
+import type { SessionRemoval } from "@/features/ai/core/providers/sessionRemoval";
 import { fakeAcpAgent, type FakeAcpAgent } from "@/features/ai/core/testing/fakeStdioServer";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { runAgyProbe } from "./agy";
@@ -124,11 +125,19 @@ test("agy プローブ: 正常系（Lazy call_mcp_tool + 分割 read_file + set_
     return { stopReason: "end_turn" };
   });
 
-  const baseDeps = { spawn: agent.spawn, cliVersion: async () => "1.5.30", savedRulesProblem: () => null, baseEnv: { PATH: "/usr/bin", GEMINI_API_KEY: "should-be-dropped" } };
+  const removed: string[] = [];
+  const warned: string[] = [];
+  const sessionRemoval: SessionRemoval = {
+    remove: async (id) => (removed.push(id), sessionCount === 4 ? { kind: "kept", reason: "timeout" } : { kind: "gone" }),
+  };
+  const baseDeps = { sessionRemoval, warn: (m: string) => void warned.push(m), spawn: agent.spawn, cliVersion: async () => "1.5.30", savedRulesProblem: () => null, baseEnv: { PATH: "/usr/bin", GEMINI_API_KEY: "should-be-dropped" } };
   const result = await runAgyProbe(server, { cwd, model: null, timeoutMs: 10_000, signal: new AbortController().signal }, baseDeps);
   assert.equal(result.status, "ok", JSON.stringify(result.cases.filter((c) => c.status !== "ok"), null, 2));
   assert.equal(result.model, "gemini-4-neon");
   assert.equal(result.cases.length, 4);
+  // 1 ケースごとに作った会話を消し、消せなかったものは ID を知らせる
+  assert.deepEqual([removed.length, warned.length], [4, 1]);
+  assert.match(warned[0], /timeout）: ses-1$/);
   assert.deepEqual(agent.spawned[0].args, ["acp", "--process-per-session"]);
   assert.equal(agent.spawned[0].env.GEMINI_API_KEY, undefined);
   assert.equal(result.cases[0].rawSummary.readFileCount, 2);

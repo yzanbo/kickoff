@@ -8,14 +8,14 @@ import { isCommonProject } from "@shared/projects/kinds";
 import type { ProviderId } from "@shared/settings/types";
 import { resolveChatOptions } from "@shared/ai/chatOptions";
 import type { AiChatRelation } from "@shared/chat/aiCreateChat";
-import { assertAutoCompactTokens, assertCreateRestrictions, continuationAt, copyExactly, copyPlanOf, prepareTranscriptHandoff, settledEnd, transcriptHandoffData, workdirOf, type ChatStoreDeps, type TranscriptFiles } from "@/features/chat/core/index";
+import { assertAutoCompactTokens, assertCreateRestrictions, continuationAt, copyExactly, copyPlanOf, prepareTranscriptHandoff, settledEnd, transcriptHandoffData, workdirOf, type ChatStoreDeps, type SessionCopyStores, type TranscriptFiles } from "@/features/chat/core/index";
 import { asInvalid, Invalid, NotFound } from "@/foundation/core/errors";
 import type { Caller } from "@/foundation/core/http/caller";
 import type { ChatRunPort } from "@/features/chat/core/index";
-import { CHILD_FORK_KEEP, type AgentProvider } from "@/features/ai/core";
+import { CHILD_FORK_KEEP, SessionMissingError, type AgentProvider } from "@/features/ai/core";
 
 export interface ChildChatDeps {
-  store: Pick<ChatStoreDeps, "chats" | "events" | "settings" | "projects" | "groups" | "aiDefaults">;
+  store: Pick<ChatStoreDeps, "chats" | "events" | "settings" | "projects" | "groups" | "aiDefaults" | SessionCopyStores>;
   runner: ChatRunPort;
   providers: Record<ProviderId, AgentProvider>;
   files: TranscriptFiles;
@@ -121,11 +121,11 @@ async function inheritAndStart(deps: ChildChatDeps, parent: Chat, input: ChildCh
     const continuation = continuationAt(events, { end: settledEnd(events), can: { fork: can.fork, copy: can.copy && samePlace }, session: parent.session_id });
     if (continuation.kind === "fork" || continuation.kind === "copy") {
       // 子チャットは最新の区切り（最後の圧縮の要約とそのあと）だけを写す
-      fork = () => copyExactly(provider, continuation, workdir, { keep: CHILD_FORK_KEEP, stoppedMcps });
+      fork = () => copyExactly({ provider, store, projectId: parent.project_id }, continuation, workdir, { keep: CHILD_FORK_KEEP, stoppedMcps });
       copied = { from_chat_id: parent.id, through: continuation.through };
     } else if (continuation.kind === "transcript") {
       const prepared = await prepareTranscriptHandoff({ files: deps.files, events: store.events }, parent.id, events, { through: continuation.through });
-      transcript = transcriptHandoffData(prepared, parent.id);
+      transcript = transcriptHandoffData(prepared, { fromChatId: parent.id });
     } else {
       notice = asChild
         ? `親のチャット「${parentName}」には引き継げる会話がまだないので、選択部分だけで始めました`
@@ -149,7 +149,18 @@ async function inheritAndStart(deps: ChildChatDeps, parent: Chat, input: ChildCh
   // 聞くことがない: 会話を引き継いだ子チャットを作るだけ（動かさない。名前は最初に送った文から付ける runner.send）
   if (!input.text.trim() && !input.attachments?.length) {
     if (!fork && !transcript) throw new Invalid(input.inherit ? `親のチャット「${parentName}」には引き継げる会話がまだありません。聞きたいことを書いてください` : "メッセージか添付ファイルが必要です");
-    const sessionId = fork ? await fork().catch(asInvalid) : null;
+    let sessionId: string | null = null;
+    if (fork && copied) {
+      const { through } = copied;
+      try {
+        sessionId = await fork();
+      } catch (e) {
+        // 親の会話が AI の側にもうなければ、同じところまでを記録で引き継ぐ（文を付けて始める子は chat の handOffUncopied が同じことをする）
+        if (!(e instanceof SessionMissingError)) asInvalid(e);
+        transcript = transcriptHandoffData(await prepareTranscriptHandoff({ files: deps.files, events: store.events }, parent.id, store.events.list(parent.id), { through }), { fromChatId: parent.id });
+        copied = undefined;
+      }
+    }
     return openChildChat(store, parent, {
       sessionId,
       transcript,

@@ -22,9 +22,9 @@ test("CLI の /usage: 実行中は預かり、引き継ぎの文は次の通常�
   await api("POST /api/chats/:chatId/messages", { params, body: { text: "/usage" } });
   await until(() => provider.prompts.length === 3 && !runner.isBusy(chat.id));
   assert.equal(provider.lastTurnContext, null);
-  assert.equal(store.events.pendingTranscriptHandoff(chat.id), "会話の引き継ぎ");
+  assert.equal(store.events.pendingHandoff(chat.id)?.context ?? null, "会話の引き継ぎ");
   await api("POST /api/chats/:chatId/messages", { params, body: { text: "続き" } });
   await until(() => provider.prompts.length === 4 && !runner.isBusy(chat.id));
   assert.equal(provider.lastTurnContext, "会話の引き継ぎ");
-  assert.equal(store.events.pendingTranscriptHandoff(chat.id), null);
+  assert.equal(store.events.pendingHandoff(chat.id)?.context ?? null, null);
 });

@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import { TRASH_KEEP_MS, type TrashDetails, type TrashItem, type TrashKind } from "@shared/trash/types";
+import { TRASH_KEEP_MS, type SessionKeptReason, type SessionTrashDetails, type TrashDetails, type TrashItem, type TrashKind } from "@shared/trash/types";
 import type { Notify } from "@/foundation/core/db/common";
 import type { RowOf } from "@/foundation/core/db/table";
 import { trashItemsTable } from "@/features/trash/core/schema";
@@ -34,6 +34,9 @@ export interface TrashChats {
   nestedCount(itemId: string): number;
 }
 
+/** 会話記録の行の覚え書き（ほかの種類なら null） */
+export const sessionDetails = (row: { kind: TrashKind; details: TrashDetails }): SessionTrashDetails | null => (row.kind === "session" ? (row.details as SessionTrashDetails) : null);
+
 export type TrashStore = ReturnType<typeof createTrashStore>;
 
 /**
@@ -60,6 +63,8 @@ export function createTrashStore(db: DatabaseSync, onChange: Notify) {
         by_chat_id: titles && title === null ? null : r.by_chat_id,
         by_chat_title: title,
         expires_at: new Date(Date.parse(r.trashed_at) + TRASH_KEEP_MS).toISOString(),
+        session_cause: sessionDetails(r)?.cause ?? null,
+        kept_reason: sessionDetails(r)?.kept_reason ?? null,
       };
     });
   };
@@ -111,6 +116,13 @@ export function createTrashStore(db: DatabaseSync, onChange: Notify) {
     /** 種類ごとの覚え書きを書き直す（AI が入れたノートに、ノートのフォルダからのパスを足すなど） */
     setDetails(id: string, details: TrashDetails): void {
       if (rows.get(id)) rows.update(id, { details });
+    },
+    /** 本当に消せなかった理由と、試した時刻を書く（知らせも出す） */
+    setKept(id: string, reason: SessionKeptReason, triedAt: string): void {
+      const item = rows.get(id);
+      if (!item) return;
+      rows.update(id, { details: { ...item.details, kept_reason: reason, tried_at: triedAt } });
+      changed(item.project_id);
     },
     /** DB を控えに戻したあと: 入れてからの日数を at から数え直す */
     restartPeriods: (at: string): void => restartTrashPeriods(db, at),

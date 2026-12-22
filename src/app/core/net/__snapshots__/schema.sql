@@ -1,5 +1,5 @@
 -- application_id: 1263092555
--- user_version: 340
+-- user_version: 342
 CREATE INDEX idx_candidate_events_path ON candidate_events(project_id, path, id);
 CREATE INDEX idx_chat_events_meta ON chat_events( chat_id, id, type, json_extract(data, '$.id'), json_extract(data, '$.name'), json_extract(data, '$.parent'), json_extract(data, '$.tool_use_id'), json_extract(data, '$.task_id'), json_extract(data, '$.status'), length(data) );
 CREATE INDEX idx_chat_events_session ON chat_events(json_extract(data, '$.session_id')) WHERE type IN ('init', 'result', 'workplace_moved');
@@ -22,6 +22,7 @@ CREATE INDEX idx_file_snapshots_chat ON file_snapshots(chat_id, id);
 CREATE INDEX idx_meeting_recording_note_ops_recording ON meeting_recording_note_ops(recording_id, id);
 CREATE INDEX idx_meeting_recordings_note ON meeting_recordings(project_id, place, note_path);
 CREATE INDEX idx_note_image_cache_fetched ON note_image_cache(fetched_at);
+CREATE INDEX idx_session_sources_source ON session_sources(source_id);
 CREATE UNIQUE INDEX idx_snippet_scopes_project ON snippet_scopes(snippet_id, project_id) WHERE project_id IS NOT NULL;
 CREATE INDEX idx_snippet_scopes_project_id ON snippet_scopes(project_id);
 CREATE UNIQUE INDEX idx_snippet_scopes_tag ON snippet_scopes(snippet_id, tag) WHERE tag IS NOT NULL;
@@ -85,7 +86,11 @@ CREATE TABLE project_icons ( project_id INTEGER PRIMARY KEY REFERENCES projects(
 CREATE TABLE project_trust ( project_id INTEGER PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE, trust TEXT NOT NULL, decided_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')) ) STRICT;
 CREATE TABLE project_trust_mcps ( project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, file TEXT NOT NULL CHECK (file <> ''), name TEXT NOT NULL CHECK (name <> ''), answer TEXT NOT NULL, decided_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), PRIMARY KEY (project_id, file, name) ) STRICT;
 CREATE TABLE projects ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL CHECK (name <> ''), repo_path TEXT NOT NULL UNIQUE, provider TEXT NOT NULL, hue INTEGER NOT NULL CHECK (hue BETWEEN 0 AND 359), tags TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(tags) AND json_type(tags) = 'array'), reference_paths TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(reference_paths) AND json_type(reference_paths) = 'array'), note_folder TEXT CHECK (note_folder <> ''), note_dir TEXT CHECK (note_dir <> ''), pre_compact_prompt TEXT CHECK (pre_compact_prompt <> ''), pre_compact_enabled INTEGER NOT NULL DEFAULT 1 CHECK (pre_compact_enabled IN (0, 1)), post_compact_prompt TEXT CHECK (post_compact_prompt <> ''), post_compact_enabled INTEGER NOT NULL DEFAULT 1 CHECK (post_compact_enabled IN (0, 1)), github_account TEXT CHECK (github_account <> ''), github_remote TEXT CHECK (github_remote <> ''), pr_watch INTEGER NOT NULL DEFAULT 1 CHECK (pr_watch IN (0, 1)), ci_watch INTEGER NOT NULL DEFAULT 1 CHECK (ci_watch IN (0, 1)), position INTEGER NOT NULL, pinned INTEGER NOT NULL DEFAULT 0 CHECK (pinned IN (0, 1)), archived_at TEXT, trashed_at TEXT, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')) , kind TEXT CHECK (kind <> ''), icon_kind TEXT CHECK (icon_kind <> ''), icon_text TEXT CHECK (icon_text <> ''), icon_image_at TEXT) STRICT;
+CREATE TABLE restored_sessions ( session_id TEXT PRIMARY KEY CHECK (session_id <> ''), provider TEXT NOT NULL CHECK (provider <> ''), restored_at TEXT NOT NULL, checked_at TEXT ) STRICT;
 CREATE TABLE secrets ( key TEXT PRIMARY KEY, value TEXT NOT NULL CHECK (value <> '') ) STRICT;
+CREATE TABLE session_cleanup_health ( scope TEXT PRIMARY KEY CHECK (scope <> ''), reason TEXT NOT NULL CHECK (reason <> ''), since TEXT NOT NULL ) STRICT;
+CREATE TABLE session_disposals ( provider TEXT NOT NULL CHECK (provider <> ''), session_id TEXT NOT NULL CHECK (session_id <> ''), parent_id TEXT CHECK (parent_id <> ''), leftover_only INTEGER NOT NULL CHECK (leftover_only IN (0, 1)), created_at TEXT NOT NULL, tried_at TEXT, PRIMARY KEY (provider, session_id) ) STRICT;
+CREATE TABLE session_sources ( session_id TEXT NOT NULL CHECK (session_id <> ''), source_id TEXT NOT NULL CHECK (source_id <> '' AND source_id <> session_id), source_provider TEXT NOT NULL CHECK (source_provider <> ''), source_cwd TEXT NOT NULL CHECK (source_cwd <> ''), created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), PRIMARY KEY (session_id, source_id) ) STRICT;
 CREATE TABLE settings ( key TEXT PRIMARY KEY, value TEXT NOT NULL CHECK (json_valid(value)) ) STRICT;
 CREATE TABLE snippet_scopes ( snippet_id INTEGER NOT NULL REFERENCES snippets(id) ON DELETE CASCADE, project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE, tag TEXT CHECK (tag <> ''), CHECK ((project_id IS NULL) <> (tag IS NULL)) ) STRICT;
 CREATE TABLE snippets ( id INTEGER PRIMARY KEY AUTOINCREMENT, all_projects INTEGER NOT NULL CHECK (all_projects IN (0, 1)), label TEXT CHECK (label <> ''), text TEXT NOT NULL CHECK (text <> ''), position INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')) ) STRICT;
