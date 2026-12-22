@@ -11,7 +11,7 @@ const own = (source: ChatFileSource) => source as FileLinkSource;
 export const filesChatFileLinks: ChatFileLinksPort = {
   Provider: FileLinksProvider,
   useSource: useFileLinks,
-  sourceFor: (place, files) =>
+  sourceFor: (place, files, scope) =>
     fileLinksFor({
       files,
       root: place.root,
@@ -20,6 +20,7 @@ export const filesChatFileLinks: ChatFileLinksPort = {
       chatId: place.chatId,
       common: isCommonProjectId(place.projectId),
       setting: readSetting(chatSettings.fileOpenIn),
+      scope,
     }),
   // チップはいまの一覧の名前で出し（作業場所のフォルダはそのときのもの。変更カードの絶対パスも作業場所の中として読む）、押すと開けないと知らせる
   goneSource: (current, root, tell) => {
@@ -31,6 +32,7 @@ export const filesChatFileLinks: ChatFileLinksPort = {
       openInEditor: links.openInEditor && tell,
       openInWindow: links.openInWindow && tell,
       openChanges: tell,
+      ...(links.scope ? { scope: { label: links.scope.label, openInToolPanel: links.scope.openInToolPanel && tell } } : {}),
     } satisfies FileLinkSource;
   },
 };

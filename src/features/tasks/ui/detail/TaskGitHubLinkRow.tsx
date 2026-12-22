@@ -4,7 +4,7 @@ import { TASK_GITHUB_LINK_KIND_LABELS, type TaskGitHubLink } from "@shared/tasks
 import { useLinkOpener } from "@/foundation/ui/external/LinkOpenerProvider";
 import { reportFailure } from "@/foundation/ui/kit/ask";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
-import { open } from "@/foundation/ui/navigation/open";
+import { scopeLabelFor, useOpen, useOpenScope } from "@/foundation/ui/navigation/openScope";
 import { GitHubStateIcon } from "@/features/github/ui";
 import { tasksApi } from "@/features/tasks/ui/api";
 import { putTaskDetail } from "@/features/tasks/ui/stores";
@@ -19,10 +19,13 @@ const removeFailed = reportFailure("GitHub の紐づけを外せませんでし�
  */
 export function TaskGitHubLinkRow({ projectId, number, link, view, inKickoff }: { projectId: number; number: number; link: TaskGitHubLink; view: GitHubLinkRowView; inKickoff: boolean }) {
   const linkOpener = useLinkOpener();
+  const open = useOpen();
+  const target = { kind: "githubItem", projectId, itemKind: link.kind, number: link.number } as const;
+  const openPlace = scopeLabelFor(useOpenScope(), target) ?? "Kickoff の GitHub ";
   const KindIcon = link.kind === "pr" ? GitPullRequest : CircleDot;
   const openItem = (e: MouseEvent) => {
     if (inKickoff) {
-      open({ kind: "githubItem", projectId, itemKind: link.kind, number: link.number });
+      open(target);
       return;
     }
     linkOpener.open(e, link.url, "text");
@@ -44,7 +47,7 @@ export function TaskGitHubLinkRow({ projectId, number, link, view, inKickoff }: 
       <button
         type="button"
         className="list-item task-github-open"
-        data-tip={inKickoff ? `Kickoff の GitHub で開く（${link.url}）` : `保存 URL を開く（${link.url}）`}
+        data-tip={inKickoff ? `${openPlace}で開く（${link.url}）` : `保存 URL を開く（${link.url}）`}
         onClick={openItem}
       >
         {view.item ? <GitHubStateIcon item={view.item} size={14} /> : <KindIcon size={13} className="muted" aria-hidden />}

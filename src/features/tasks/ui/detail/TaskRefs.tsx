@@ -9,7 +9,7 @@ import { prompt, reportFailure } from "@/foundation/ui/kit/ask";
 import { FOLD_ROW, FoldSection } from "@/foundation/ui/kit/FoldHead";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { cx } from "@/foundation/ui/lib/cx";
-import { open } from "@/foundation/ui/navigation/open";
+import { useOpen } from "@/foundation/ui/navigation/openScope";
 import { ChatLabel, useKnownChat } from "@/features/chat/ui";
 import { useProjects } from "@/features/projects/ui";
 import { tasksApi } from "@/features/tasks/ui/api";
@@ -63,6 +63,7 @@ function RefRow({ nav, number, item, task }: { nav: TaskNav; number: number; ite
   const { label, tip, missing } = refLabelOf(item, named, { project: task.project, missing: item.missing });
   const target = refOpenOf(item);
   const link = useLinkOpener();
+  const open = useOpen();
   const Icon = REF_ICONS[item.kind];
   const params = { projectId, number, refId: item.id };
 

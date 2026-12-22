@@ -5,7 +5,7 @@ import { LazyDetails } from "@/foundation/ui/kit/LazyDetails";
 import { PathParts } from "@/foundation/ui/kit/PathParts";
 import { FileIcon } from "@/foundation/ui/code/FileIcon";
 import type { FileChange } from "./turnFileChanges";
-import { openByClick, openKey, useChatFileLinks, useTimelineOpen } from "@/features/chat/ui";
+import { chatFileTitle, openByClick, openKey, useChatFileLinks, useTimelineOpen } from "@/features/chat/ui";
 
 /** 足した行・消した行（＋12 −3）。書き直しは消した行が分からないので足した行だけ */
 function ChangeCounts({ added, removed }: { added: number; removed: number }) {
@@ -48,9 +48,9 @@ export function TurnChanges({ files, chatId, resultId }: { files: FileChange[]; 
               type="button"
               className="link-button turn-changes-diff"
               title={
-                links.place === "window"
-                  ? "この作業の変更を、別ウィンドウで見ます（変えた最初のファイルの位置へ）"
-                  : "この作業の変更を、ツールパネルの「変更」で見ます（変えた最初のファイルの位置へ）"
+                links.place === "toolPanel"
+                  ? "この作業の変更を、ツールパネルの「変更」で見ます（変えた最初のファイルの位置へ）"
+                  : "この作業の変更を、別ウィンドウで見ます（変えた最初のファイルの位置へ）"
               }
               onClick={(e) => {
                 // 見出しの開閉はしない
@@ -83,11 +83,7 @@ export function TurnChanges({ files, chatId, resultId }: { files: FileChange[]; 
                   <button
                     type="button"
                     className="turn-change-file"
-                    title={
-                      links.place
-                        ? `${rel} を${links.place === "window" ? "別ウィンドウ" : "ツールパネル"}で開く（変わっていれば差分。${links.openInEditor ? "⌘クリックでツールパネルのファイル・右クリックでほかの開き方" : "右クリックでパスのコピーなど"}）`
-                        : `${rel}（右クリックでパスのコピーなど）`
-                    }
+                    title={chatFileTitle(links, rel, { diff: true })}
                     onClick={(e) => openByClick(links, e, { path: rel })}
                     onContextMenu={(e) => links.showMenu(e, { path: rel })}
                   >

@@ -2,7 +2,7 @@ import "./ToolGroup.css";
 import { Suspense } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
 import { visibleToolResult } from "@shared/chat/toolText";
-import { openByClick, openKey, toolText, useChatFileLinks, useTimelineOpen, type ToolCall } from "@/features/chat/ui";
+import { chatFileTitle, openByClick, openKey, toolText, useChatFileLinks, useTimelineOpen, type ToolCall } from "@/features/chat/ui";
 import { LazyDetails } from "@/foundation/ui/kit/LazyDetails";
 import { CallTime } from "./ToolTime";
 import { callStatus } from "./toolStatus";
@@ -78,13 +78,11 @@ function ToolFileArg({ path, label }: { path: string; label: string }) {
   const root = links ? `${links.root}/` : undefined;
   if (!links || !root || !path.startsWith(root)) return <ToolPath path={label} />;
   const ref = { path: path.slice(root.length) };
-  const hint = links.openInEditor ? "⌘クリックでツールパネルのファイル・右クリックでほかの開き方" : "右クリックでパスのコピーなど";
-  const title = links.place ? `${ref.path} を${links.place === "window" ? "別ウィンドウ" : "ツールパネル"}で開く（${hint}）` : `${ref.path}（${hint}）`;
   return (
     <button
       type="button"
       className="link-button hover-bg tool-file-link"
-      title={title}
+      title={chatFileTitle(links, ref.path)}
       onClick={(e) => {
         e.preventDefault();
         openByClick(links, e, ref);

@@ -22,7 +22,7 @@ import { openNewIssue } from "./NewIssueDialog";
 import { GitHubItemRow } from "./GitHubItemRow";
 import { githubListUrl, githubRepoUrl } from "./githubLinks";
 import { useGitHubList } from "./useGitHubList";
-import { parseGitHubSelected } from "./openGitHubItem";
+import { parseGitHubSelected, selectGitHubItem } from "./openGitHubItem";
 import { useShownHere } from "@/features/palette/ui";
 import { githubItemRecentRef } from "./githubPaletteModel";
 import { useLinkOpener } from "@/foundation/ui/external/LinkOpenerProvider";
@@ -130,6 +130,7 @@ function GitHubBrowser({ projectId, host, repo, visible }: { projectId: number; 
             kind={selected.kind}
             number={selected.number}
             fallbackUrl={`${githubRepoUrl(host, repo)}/${selected.kind === "pr" ? "pull" : "issues"}/${selected.number}`}
+            onSelectItem={(ref) => selectGitHubItem(projectId, ref)}
             onBack={narrow ? () => setSelectedText("") : undefined}
           />
         ) : (

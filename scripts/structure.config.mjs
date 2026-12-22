@@ -174,6 +174,8 @@ export default {
     { name: "ui-contributes-static", from: CONTRIBUTES, typeOnlyAllowed: true, dynamicAllowed: true, deny: ["**/*.tsx"], allowModules: [], message: "contributes.ts が静的に読むのは型・純粋な関数・拡張点・lazyPart だけ（部品は lazyPart(() => import(\"./X\")) で包む）" },
     // 画面のモデルの純粋さ（hook のファイルは名前で見る。glob は文字の組を書けないので「use で始まる」。画面のフォルダで use で始まるファイルは hook だけ）
     { name: "ui-model-pure", from: PURE_UI_MODELS, tests: "exclude", typeOnlyAllowed: true, deny: ["**/*.tsx", "**/use*.ts", "src/foundation/ui/store/**", "src/foundation/ui/storage/**"], allowModules: [], pureLocal: true, message: PURE_UI_MODEL_RULE },
+    // タスク関連ウィンドウのタブにもなる部品は、開き先を自分で決めない（本体の画面を直に切り替えると、別ウィンドウの中から本体が替わる）
+    { name: "ui-open-scope", from: ["src/features/tasks/ui/{detail,related}/**", "src/features/github/ui/{GitHubDetail,GitHubChecksList}.tsx", "src/features/github/ui/ci/CiRunDetail.tsx"], tests: "exclude", typeOnlyAllowed: true, deny: ["src/foundation/ui/navigation/open.ts", "src/features/github/ui/openGitHubItem.ts", "src/features/github/ui/ci/ciLinks.ts"], message: "開くのは useOpen()（@/foundation/ui/navigation/openScope）を通す（どこに開くかは、包む開く範囲が決める）" },
     // 組み立て（ここだけが全部の機能を知る）とスマホ
     { name: "app-shared", from: ["src/app/shared/**"], allow: ["src/shared/**", "src/app/shared/**"], message: "app/shared は純粋な束ねだけ" },
     // 機能の testing/（ワーカーの中身を同じプロセスで動かす偽物など）は、テストだけが読む（コアの起動でドライバを読み込まない）
