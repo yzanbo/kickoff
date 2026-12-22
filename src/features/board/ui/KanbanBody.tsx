@@ -1,4 +1,5 @@
 import "./KanbanBody.css";
+import type { ReactElement } from "react";
 import { useBoard } from "./BoardContext";
 import { BoardLanes } from "./BoardLanes";
 import { FlatTasks } from "./FlatTasks";
@@ -38,8 +39,11 @@ export function KanbanBody({ model, showLaneProject, foldPlace, cards, laneReord
   const { list } = model;
   const render = list ? cards.row : cards.card;
 
-  /** 1 つのまとまり（レーンの中か、レーンに分けない全体）の中身。lane はそのレーン（タスクのレーンの中のグループの列は、レーンのタスクにつないでから移す） */
-  const part = (p: BoardPart<PlacedDraft> | null, lane?: ChatBucket<PlacedDraft>) => {
+  /**
+   * 1 つのまとまり（レーンの中か、レーンに分けない全体）の中身。lane はそのレーン（タスクのレーンの中のグループの列は、レーンのタスクにつないでから移す）。
+   * 戻り値の型は、種類（BoardPart の kind）を足して case を書き忘れると型の検査で落ちるように書く（ReactNode は undefined を含むので気づけない）
+   */
+  const part = (p: BoardPart<PlacedDraft> | null, lane?: ChatBucket<PlacedDraft>): ReactElement | null => {
     if (!p) return null;
     switch (p.kind) {
       case "groups": {
