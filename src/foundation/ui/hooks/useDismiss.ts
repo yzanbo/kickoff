@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, type RefObject } from "react";
+import { onEmbeddedPageFocus } from "@/foundation/ui/lib/embeddedPage";
 
 interface DismissOptions {
   /** false の間は何もしない（開いているときだけ有効にする） */
@@ -36,9 +37,6 @@ function holdDragRegions(): () => void {
     if (openCount === 0) delete document.documentElement.dataset.dismissable;
   };
 }
-
-/** 埋め込みのページ（埋め込みブラウザの webview・HTML のノートの iframe）か。中を押してもこのページには mousedown が届かない */
-const isEmbeddedPage = (el: Element | null): el is HTMLElement => el instanceof HTMLElement && (el.tagName === "WEBVIEW" || el.tagName === "IFRAME");
 
 /** 開いている層（useDismiss を使うポップオーバー・メニュー）の要素。開いた順 */
 type Layer = () => (HTMLElement | null)[];
@@ -88,14 +86,6 @@ export function useDismiss(ref: RefObject<HTMLElement | null> | readonly RefObje
     };
     /** 外側の要素へ移ったか（中・後から開いた層の中なら閉じない） */
     const outsideOf = (target: Node) => !elements().some((el) => el?.contains(target)) && !insideLaterLayer(elements, target);
-    // 埋め込みのページを押した: ピントがその要素へ移る（webview は focusin、iframe はこのウィンドウの blur のときに activeElement が iframe になる）
-    const onFocusIn = (e: FocusEvent) => {
-      if (isEmbeddedPage(e.target as Element | null) && outsideOf(e.target as Node)) dismiss();
-    };
-    const onBlur = () => {
-      const active = document.activeElement;
-      if (isEmbeddedPage(active) && outsideOf(active)) dismiss();
-    };
     const onKey = (e: KeyboardEvent) => {
       if (!closeKey(e)) return;
       if (escape === "stop") {
@@ -106,11 +96,9 @@ export function useDismiss(ref: RefObject<HTMLElement | null> | readonly RefObje
       }
       dismiss();
     };
-    if (outside) {
-      window.addEventListener("mousedown", onDown);
-      window.addEventListener("focusin", onFocusIn);
-      window.addEventListener("blur", onBlur);
-    }
+    if (outside) window.addEventListener("mousedown", onDown);
+    // 埋め込みのページの中を押した（mousedown は届かない）
+    const offEmbedded = outside ? onEmbeddedPageFocus((el) => outsideOf(el) && dismiss()) : undefined;
     const release = outside ? holdDragRegions() : undefined;
     // "stop" はほかより先に受け取るため、捕捉フェーズで聞く
     const capture = escape === "stop";
@@ -118,8 +106,7 @@ export function useDismiss(ref: RefObject<HTMLElement | null> | readonly RefObje
     return () => {
       layers.splice(layers.indexOf(elements), 1);
       window.removeEventListener("mousedown", onDown);
-      window.removeEventListener("focusin", onFocusIn);
-      window.removeEventListener("blur", onBlur);
+      offEmbedded?.();
       window.removeEventListener("keydown", onKey, capture);
       release?.();
     };
