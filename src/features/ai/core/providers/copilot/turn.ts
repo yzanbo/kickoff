@@ -5,6 +5,8 @@ import { todoStatusOf } from "@shared/ai/todoStatus";
 import { createStopper, failureFlags, type Stopper } from "@/features/ai/core/providers/shared/turnLifecycle";
 import { setCompacting, tellFailedNotice } from "@/features/ai/core/providers/shared/events";
 import type { ProviderCallbacks, ProviderTurnParams, ProviderTurnResult } from "@/features/ai/core/providers/types";
+import { copilotCompactRatio } from "@shared/ai/autoCompact";
+import { contextWindowOf } from "./catalog";
 import { byokProvider, copilotSandbox, mcpServersOf, runtimeEnv, turnPrompt } from "./config";
 import { createEventState, handleEvent, type EventState } from "./events";
 import { noteSyncSince, syncStart } from "@/foundation/core/system/stallWatch";
@@ -36,7 +38,7 @@ export function turnResult(state: EventState, sessionId: string, aborted: boolea
 }
 
 /** セッションの設定（作るときと続けるときで同じ。続けるときも砂場・MCP・承認の関数は渡し直す） */
-function sessionConfig(params: ProviderTurnParams, cb: ProviderCallbacks, signal: AbortSignal, effort: string | null): SessionConfig {
+function sessionConfig(params: ProviderTurnParams, cb: ProviderCallbacks, signal: AbortSignal, effort: string | null, contextWindow: number | null): SessionConfig {
   const deps = { params, cb, signal };
   const byok = byokProvider(params.auth, params.model);
   const model = byok?.model ?? params.model;
@@ -55,6 +57,10 @@ function sessionConfig(params: ProviderTurnParams, cb: ProviderCallbacks, signal
     hooks: { onPreToolUse: createPreToolUseHook(deps) },
     ...(model ? { model } : {}),
     ...(effort ? { reasoningEffort: effort } : {}),
+    // 自動圧縮の上限は、モデルの上限に対する割合で渡す（上限が分からなければ渡さず、Copilot の既定で動かす）
+    ...(params.autoCompactTokens !== null && contextWindow !== null
+      ? { infiniteSessions: { enabled: true, backgroundCompactionThreshold: copilotCompactRatio(params.autoCompactTokens, contextWindow) } }
+      : {}),
     ...(params.systemPrompt ? { systemMessage: { content: params.systemPrompt } } : {}),
     ...(tools.length > 0 ? { mcpServers: mcpServersOf(tools) } : {}),
     ...(sandbox ? { sandboxConfig: sandbox } : {}),
@@ -94,9 +100,12 @@ export async function runCopilotTurn(deps: TurnDeps, params: ProviderTurnParams,
     client = deps.clientFactory({ env: runtimeEnv(deps.baseEnv, params.env), cwd: params.cwd });
     const pid = await client.start();
     if (pid !== null) params.onAgentSpawned?.(pid);
+    // 深さと自動圧縮の上限を決めるのに、そのモデルの行が要る（一覧が読めない・一覧にないモデルなら undefined）
+    const wanted = params.model && (params.effort || params.autoCompactTokens !== null);
+    const model = wanted ? (await client.listModels().catch(() => [])).find((m) => m.id === params.model) : undefined;
     // 深さはそのモデルが持つ中に寄せる（画面のバッジと同じ effortWithin。一覧が読めなければそのまま）
-    const effort = params.effort && params.model ? effortWithin(params.effort, (await client.listModels().catch(() => [])).find((m) => m.id === params.model)?.supportedReasoningEfforts ?? []) : params.effort;
-    const config = sessionConfig(params, cb, signal, effort);
+    const effort = params.effort && params.model ? effortWithin(params.effort, model?.supportedReasoningEfforts ?? []) : params.effort;
+    const config = sessionConfig(params, cb, signal, effort, contextWindowOf(model));
     session = sessionId ? await client.resumeSession(sessionId, config) : await client.createSession(config);
     sessionId = session.sessionId;
     state.sessionId = sessionId;

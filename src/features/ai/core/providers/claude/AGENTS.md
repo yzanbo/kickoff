@@ -17,5 +17,5 @@ Agent SDK の `query` で動かす実装。外の形を写すのは `wire.ts`（
 - 入力を閉じるのは `session_state_changed` の `idle` で裏の作業がないとき（`result` だけでは閉じない）。`promptId` を渡す（巻き戻しの目印）。指示に添える文脈は `turnContextHook`。承認の待ち時間は `APPROVAL_WAIT_S`。圧縮は要約の `compact` を先に出す。
 - `auto_mode_unchecked` の拒否による is_error の success は断った訳を失敗の理由に（`turnTracker.ts`）。`unfinished_at_resume` は記録しない（前の作業は終わりで閉じた）。
 - 実行の外（使用枠・モデル・/ のコマンド）は送らないセッション `withIdleSession`。/ のコマンドは作業場所を読まない扱い（`CommandsScope`。信頼していない・まだ聞いていない）なら一時フォルダで自分の設定だけを読み、読むなら止める MCP を実行と同じく止める（`commandsSessionOf`）。使用枠とプラン種別は SDK の実験的な API だけで取る。分岐は直近の区切りだけを写す。
-- 自動圧縮の枠は計算せず `getContextUsage` で読む（init と圧縮のあと）。コンテキストの上限は `modelUsage` のメインのモデルの行だけから取る（`windowOf`）。
+- 自動圧縮の上限は設定 `autoCompactWindow`。枠は計算せず `getContextUsage` で読む（init と圧縮のあと）。コンテキストの上限は `modelUsage` のメインのモデルの行だけ（`windowOf`）。
 - `askOnce` は空の一時フォルダで動かし、ほかの AI と同じ `ASK_TIMEOUT_MS` で止める（`abortController`）。

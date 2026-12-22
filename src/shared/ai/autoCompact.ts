@@ -11,3 +11,11 @@ export const AUTO_COMPACT_TOKENS_MAX = 10_000_000;
 export function fitAutoCompactTokens(provider: ProviderId, tokens: number | null): number | null {
   return providerCan(provider, "auto_compact_window") ? tokens : null;
 }
+
+/** Copilot で圧縮を始めさせる、いちばん遅い割合（0.95 で会話を止めて圧縮を待つので、その手前） */
+const COPILOT_RATIO_MAX = 0.94;
+
+/** Copilot に渡す、圧縮を始める割合（limit = モデルの一覧の上限） */
+export function copilotCompactRatio(tokens: number, limit: number): number {
+  return Math.min(tokens / limit, COPILOT_RATIO_MAX);
+}

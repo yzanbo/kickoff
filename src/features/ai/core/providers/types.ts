@@ -140,8 +140,10 @@ export interface ProviderTurnParams {
   permissionMode: PermissionMode;
   /** ファストモード（対応していないモデル・プランでは通常の速度になる） */
   fastMode: boolean;
-  /** 自動圧縮を始めるコンテキストの使用率（%。null なら指定しない＝ Claude Code の既定） */
-  autoCompactPct: number | null;
+  /** 自動圧縮の上限（トークン数。null なら指定しない = その AI・モデルの既定）。モデルの上限より大きい値も来るので、渡すときに収める */
+  autoCompactTokens: number | null;
+  /** 前の作業で分かったコンテキストの上限（まだ分からない・モデルを替えた直後なら null） */
+  knownContextWindow: number | null;
   /**
    * 上限に近づいて自動で圧縮する前に足す圧縮前指示（null なら足さない）。message: AI に送る文（前置き付き）・
    * contextWindow: コンテキストウィンドウ（前の作業で分かったもの。分からなければ null = プロバイダーが作業の初めに読んだ枠で見る）・contextTokens: いまのコンテキストの大きさ（前の作業の終わりの値。分からなければ null）・

@@ -1,3 +1,4 @@
+import type { ProviderTurnParams } from "@/features/ai/core/providers/types";
 import type { ProviderAuth } from "@/features/ai/core/providers/keys";
 import { CLIENT_INFO, launchEnv } from "@/features/ai/core/providers/shared/process";
 import { CLAUDE_ENV } from "./internals";
@@ -32,4 +33,15 @@ export function agentEnv(): Record<string, string | undefined> {
       [CLAUDE_ENV.disableAutoMemory]: "1",
     },
   });
+}
+
+/**
+ * 1 回の実行の Claude Code の環境変数。API キーで動かす設定なら、鍵を外したあとに重ねる。自動圧縮の上限を決めた作業では、
+ * 手元のシェルや実行環境（params.env）に残った同じ働きの変数を最後に外す（設定 autoCompactWindow より先に効き、選んだ量が使われないため）
+ */
+export function claudeTurnEnv(params: Pick<ProviderTurnParams, "env" | "auth" | "autoCompactTokens">): Record<string, string | undefined> {
+  const env = { ...agentEnv(), ...params.env, ...claudeAuthEnv(params.auth) };
+  if (params.autoCompactTokens === null) return env;
+  const { [CLAUDE_ENV.autoCompactPct]: _pct, [CLAUDE_ENV.autoCompactWindow]: _window, ...rest } = env;
+  return rest;
 }

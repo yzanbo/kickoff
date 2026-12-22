@@ -8,6 +8,12 @@ import type { ModelInfo } from "./sdk";
 
 const usable = (m: ModelInfo) => m.policy?.state !== "disabled";
 
+/** モデルのコンテキストの上限（SDK は分からないときに 0 を入れるので、0 以下は null） */
+export function contextWindowOf(model: ModelInfo | undefined): number | null {
+  const limit = model?.capabilities?.limits?.max_context_window_tokens ?? 0;
+  return limit > 0 ? limit : null;
+}
+
 /** チャット欄のモデルの一覧（組織の決まりで切られたものは除く。ファストモードは Copilot にないので出さない） */
 export function toModelOptions(models: ModelInfo[]): ModelOption[] {
   return models.filter(usable).map((m) => ({
@@ -17,6 +23,7 @@ export function toModelOptions(models: ModelInfo[]): ModelOption[] {
     efforts: (m.supportedReasoningEfforts ?? []).filter(isEffortLevel),
     supports_auto_mode: true,
     supports_fast_mode: false,
+    ...(contextWindowOf(m) !== null ? { context_window: contextWindowOf(m)! } : {}),
   }));
 }
 

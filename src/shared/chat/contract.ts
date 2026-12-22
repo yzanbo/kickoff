@@ -49,6 +49,8 @@ export const chatContract = {
   "PATCH /api/chats/:chatId": route<ChatPatch, Chat>({ access: "device" }),
   /** チャットの制限（コマンドのサンドボックス・編集先の制限）を変える（ローカル Mac 専用。作業中・共通・［AI で整える］・アーカイブ済みは 409） */
   "PUT /api/chats/:chatId/restrictions": route<ChatRestrictionsBody, Chat>(),
+  /** 自動圧縮の上限（トークン数。null = AI の既定）を変える（ローカル Mac 専用。作業中もよく、次の作業から効く。渡せない AI への指定は 400・アーカイブ済みは 409） */
+  "PUT /api/chats/:chatId/auto-compact": route<{ auto_compact_tokens: number | null }, Chat>(),
   /** 確認した（未読を消す。event_id より新しい返答が届いていれば消さない。どちらもなければ残っている失敗も確認したにする。keep_failure なら失敗は残す） */
   "POST /api/chats/:chatId/seen": route<{ event_id?: number; keep_failure?: boolean }, Chat>({ access: "device" }),
   /** 未読にする（次に開くまで残る。作業中・回答待ちは 409） */

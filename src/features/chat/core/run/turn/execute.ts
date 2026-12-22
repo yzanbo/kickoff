@@ -131,7 +131,6 @@ export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: T
         images,
         model,
         compact: compact || prompt.trim() === "/compact", // 手で頼んだ圧縮（送信待ちの圧縮の行・チャット欄に書いた /compact）
-        autoCompactPct: store.settings.get().auto_compact_pct,
         auth,
         cb: callbacks,
         signal,

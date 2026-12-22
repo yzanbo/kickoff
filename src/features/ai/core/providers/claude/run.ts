@@ -12,8 +12,7 @@ import { mcpjsonNames, mcpStarter } from "./projectMcps";
 import { createCompactMeasure } from "./compactMeasure";
 import { createMcpStatusWatcher } from "./mcpStatus";
 import { agentSpawnNotes } from "./spawnNotes";
-import { agentEnv, claudeAuthEnv } from "./env";
-import { autoCompactEnv } from "./internals";
+import { claudeTurnEnv } from "./env";
 import { createMessageState, emitSdkMessage } from "./messages";
 import { effortHooks, mergeHooks } from "./effortHook";
 import { KICKOFF_DISALLOWED_TOOLS, turnContextHook, turnHooks, toAllowedTools, toDeniedTools } from "./policy";
@@ -28,14 +27,16 @@ export interface ClaudeRunDeps {
   executable: string | undefined;
 }
 
-/** SDK に渡す設定（ファストモード・権限の deny・止める .mcp.json の MCP）。どれもなければ渡さない */
-function settingsOf(params: ProviderTurnParams): { settings?: { fastMode?: true; permissions?: { deny: string[] }; disabledMcpjsonServers?: string[] } } {
+/** SDK に渡す設定（ファストモード・自動圧縮の枠・権限の deny・止める .mcp.json の MCP）。どれもなければ渡さない */
+function settingsOf(params: ProviderTurnParams): { settings?: { fastMode?: true; autoCompactWindow?: number; permissions?: { deny: string[] }; disabledMcpjsonServers?: string[] } } {
   const deny = toDeniedTools(params.gate.hiddenDirs);
   const stopped = mcpjsonNames(params.stoppedMcps);
-  if (!params.fastMode && deny.length === 0 && stopped.length === 0) return {};
+  if (!params.fastMode && params.autoCompactTokens === null && deny.length === 0 && stopped.length === 0) return {};
   return {
     settings: {
       ...(params.fastMode ? { fastMode: true as const } : {}),
+      // 圧縮はこの枠の手前で始まる（モデルの上限より大きければ Claude Code が収める）
+      ...(params.autoCompactTokens !== null ? { autoCompactWindow: params.autoCompactTokens } : {}),
       ...(deny.length > 0 ? { permissions: { deny } } : {}),
       ...(stopped.length > 0 ? { disabledMcpjsonServers: stopped } : {}),
     },
@@ -73,9 +74,8 @@ export async function runClaudeTurn(deps: ClaudeRunDeps, params: ProviderTurnPar
   // Claude Code のプロセスの pid を知らせる（コアのプロセスが落ちたときに、メインが作り直す前に止める）
   const spawnNotes = agentSpawnNotes(params.onAgentSpawned);
   const sandbox = claudeSandboxOption(params.sandbox, params.sandboxOff);
-  // Claude Code の環境（自動圧縮を始める使用率を決めていれば渡す。API キーで動かす設定ならキーを渡す = agentEnv はプランで動かすため鍵の環境変数を外すので、そのあとに重ねる）。
-  // 途中で起動する .mcp.json の MCP の変数も、この環境で開く
-  const env = { ...agentEnv(), ...autoCompactEnv(params.autoCompactPct), ...params.env, ...claudeAuthEnv(params.auth) };
+  // Claude Code の環境。途中で起動する .mcp.json の MCP の変数も、この環境で開く
+  const env = claudeTurnEnv(params);
   let mcpStatus: ReturnType<typeof createMcpStatusWatcher> | null = null;
   let compactMeasure: ReturnType<typeof createCompactMeasure> | null = null;
   try {

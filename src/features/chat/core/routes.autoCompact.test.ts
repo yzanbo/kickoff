@@ -108,3 +108,52 @@ test("その AI の一覧にないモデルを既定に直して動かすとき�
   const c = store.chats.get(chat.id)!;
   assert.deepEqual([c.model, c.context_window, c.context_auto_compact_window], [null, null, 200_000]);
 });
+
+test("PUT /api/chats/:chatId/auto-compact: 上限を変えて前の上限の実測を消し、並び順は変えずに 1 回だけ知らせる。同じ値なら何もしない", async () => {
+  const { api, project, store, bus } = setup({ features: ["chat"] });
+  const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "c", status: "completed" });
+  store.chats.update(chat.id, { context_window: 1_000_000, context_auto_compact_window: 400_000, context_auto_compact_threshold: 367_000, context_auto_compact_enabled: true });
+  let told = 0;
+  bus.subscribe((e) => {
+    if (e.type === "chat" && e.chat.id === chat.id) told++;
+  });
+  const put = (tokens: number | null) => api("PUT /api/chats/:chatId/auto-compact", { params: { chatId: chat.id }, body: { auto_compact_tokens: tokens } });
+  const same = await put(null);
+  assert.deepEqual([same.status, told, same.body.context_auto_compact_window], [200, 0, 400_000]);
+  const { body } = await put(200_000);
+  assert.deepEqual([body.auto_compact_tokens, body.context_auto_compact_window, body.context_auto_compact_threshold, body.context_auto_compact_enabled], [200_000, null, null, null]);
+  assert.deepEqual([body.context_window, body.active_at, told], [1_000_000, chat.active_at, 1]);
+  assert.equal((await put(null)).body.auto_compact_tokens, null);
+});
+
+test("PUT /api/chats/:chatId/auto-compact: 作業中も変えられ、いまの作業が前の上限で読んだ実測は残さない", async () => {
+  const { api, project, store, runner, provider } = setup({ features: ["chat"] });
+  const release = provider.hold();
+  const chatId: number = (await api("POST /api/projects/:projectId/chats", { params: { projectId: project.id }, body: { text: "x" } })).body.id;
+  await until(() => provider.prompts.length === 1);
+  assert.equal((await api("PUT /api/chats/:chatId/auto-compact", { params: { chatId }, body: { auto_compact_tokens: 200_000 } })).status, 200);
+  assert.ok(runner.isBusy(chatId));
+  release();
+  await until(() => !runner.isBusy(chatId));
+  assert.equal(store.chats.get(chatId)!.auto_compact_tokens, 200_000);
+});
+
+test("PUT /api/chats/:chatId/auto-compact: 範囲の外・知らない欄・渡せない AI への量は 400、アーカイブ済みは 409、スマホは 403", async () => {
+  const { call, app, project, store } = setup();
+  const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "c", status: "completed" });
+  const path = `/api/chats/${chat.id}/auto-compact`;
+  for (const body of [{ auto_compact_tokens: 99_999 }, { auto_compact_tokens: 10_000_001 }, {}, { auto_compact_tokens: null, model: "opus" }]) assert.equal((await call("PUT", path, body)).status, 400, JSON.stringify(body));
+  const cursor = store.chats.create({ project_id: project.id, provider: "cursor", title: "c", status: "completed" });
+  assert.equal((await call("PUT", `/api/chats/${cursor.id}/auto-compact`, { auto_compact_tokens: 200_000 })).status, 400);
+  assert.equal((await call("PUT", `/api/chats/${cursor.id}/auto-compact`, { auto_compact_tokens: null })).status, 200);
+
+  const token = "d".repeat(43);
+  store.settings.update({ mobile_enabled: true });
+  store.devices.create("Pixel 8", token);
+  const res = await app.request(path, { method: "PUT", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ auto_compact_tokens: 200_000 }) });
+  assert.equal(res.status, 403);
+
+  assert.equal((await call("PATCH", `/api/chats/${chat.id}`, { archived: true })).status, 200);
+  assert.equal((await call("PUT", path, { auto_compact_tokens: 200_000 })).status, 409);
+  assert.equal(store.chats.get(chat.id)!.auto_compact_tokens, null);
+});
