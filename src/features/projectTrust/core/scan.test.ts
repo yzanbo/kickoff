@@ -21,6 +21,37 @@ test("置き場がなければ空（ルートの CLAUDE.md・AGENTS.md だけで
   assert.deepEqual(found, { places: [], hooks: [], mcps: [], plugins: [], unreadable: [], files: [], more_files: false });
 });
 
+test(".claude の中身が Claude Code の作る .cc-writes のフォルダだけなら、置き場がないものとみなす", () => {
+  const dir = workplace({});
+  fs.mkdirSync(path.join(dir, ".claude", ".cc-writes"), { recursive: true });
+  assert.deepEqual(scanWorkplace(dir).places, []);
+  // ほかの置き場は、これまでどおり数える
+  fs.mkdirSync(path.join(dir, ".agents"));
+  assert.deepEqual(scanWorkplace(dir).places, [".agents"]);
+  // ほかのものが 1 つでもあれば（読み分けられない隠しファイルでも）数える
+  fs.writeFileSync(path.join(dir, ".claude", ".unknown"), "x");
+  assert.deepEqual(scanWorkplace(dir).places, [".claude", ".agents"]);
+});
+
+test("空の .claude・リンクの .claude・フォルダでない .cc-writes は、置き場として数える", () => {
+  const empty = workplace({});
+  fs.mkdirSync(path.join(empty, ".claude"));
+  assert.deepEqual(scanWorkplace(empty).places, [".claude"]);
+
+  const outside = workplace({});
+  fs.mkdirSync(path.join(outside, ".cc-writes"));
+  const linked = workplace({});
+  fs.symlinkSync(outside, path.join(linked, ".claude"));
+  assert.deepEqual(scanWorkplace(linked).places, [".claude"]);
+
+  const inner = workplace({});
+  fs.mkdirSync(path.join(inner, ".claude"));
+  fs.symlinkSync(outside, path.join(inner, ".claude", ".cc-writes"));
+  assert.deepEqual(scanWorkplace(inner).places, [".claude"]);
+
+  assert.deepEqual(scanWorkplace(workplace({ ".claude/.cc-writes": "x" })).places, [".claude"]);
+});
+
 test("3 つの AI の置き場から、フック・MCP・プラグイン・そのほかのファイルを拾う", () => {
   const dir = workplace({
     ".claude/settings.json": JSON.stringify({ hooks: { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: "echo hi" }] }] }, enabledPlugins: { "p@m": true } }),

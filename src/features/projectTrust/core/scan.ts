@@ -109,9 +109,21 @@ function walkFiles(dir: string, rel: string, depth: number, read: Set<string>, a
   }
 }
 
+/**
+ * Claude Code が作った内部のフォルダだけの .claude か。砂場でコマンドを流すたびに空の .claude/.cc-writes を作るので、
+ * 数えると、AI の設定のないプロジェクトでも次の発言で信頼を聞いて止まる。
+ * リンク・ほかのものが混ざるもの・読めないものは、設定があるかもしれないので当てはめない（読めなければ listDir が空を返す）
+ */
+function isOnlyClaudeInternal(dir: string): boolean {
+  const place = path.join(dir, ".claude");
+  if (!fs.lstatSync(place, { throwIfNoEntry: false })?.isDirectory()) return false;
+  const entries = listDir(place);
+  return entries.length === 1 && entries[0]?.name === ".cc-writes" && entries[0].isDirectory();
+}
+
 /** 作業場所の AI の設定（置き場がなければ空。読むだけで、どの CLI も動かさない） */
 export function scanWorkplace(dir: string): FoundConfig {
-  const places = CONFIG_PLACES.filter((place) => fs.existsSync(path.join(dir, place)));
+  const places = CONFIG_PLACES.filter((place) => fs.existsSync(path.join(dir, place)) && !(place === ".claude" && isOnlyClaudeInternal(dir)));
   const out: Found = { hooks: [], mcps: [], plugins: [], unreadable: [], claudeDisabled: [] };
   const acc = { files: [] as string[], more: false };
   if (places.length === 0) return { places, hooks: [], mcps: [], plugins: [], unreadable: [], files: acc.files, more_files: false };

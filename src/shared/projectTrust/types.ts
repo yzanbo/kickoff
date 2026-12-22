@@ -18,6 +18,7 @@ export const MCP_ANSWER_LABELS: Record<McpAnswer, string> = { use: "使う", ski
 /**
  * 聞くきっかけにする AI の設定の置き場（作業場所の直下。どれかがあれば、未確認のプロジェクトで聞く）。
  * 中身を読み分けて「動く設定があるか」で決めると、各 CLI が新しい仕組みを足したときに見落とすので、置き場があるかで決める
+ * （例外は、Claude Code が作る内部のフォルダだけの .claude。core/scan.ts の isOnlyClaudeInternal）
  */
 export const CONFIG_PLACES = [".claude", ".mcp.json", ".codex", ".agents"] as const;
 export type ConfigPlace = (typeof CONFIG_PLACES)[number];

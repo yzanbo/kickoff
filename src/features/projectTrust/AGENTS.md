@@ -9,7 +9,7 @@
 - `ui/useTrustGate.tsx`・`ui/TrustConfirm.tsx`・`ui/FoundDetails.tsx`（ファイルを開く登録先 `ui/trustFileOpener.ts`）・`ui/McpPill.tsx`・`ui/McpDialog.tsx`・`ui/trustStores.ts`・`ui/settings/`。スマホは `mobile/src/chat/TrustConfirm.tsx`
 
 ## 決まり
-- 聞くきっかけは置き場（`CONFIG_PLACES`: `.claude`・`.mcp.json`・`.codex`・`.agents`）があるか。中身で決めない。ルートの CLAUDE.md・AGENTS.md・GEMINI.md だけなら聞かない。
+- 聞くきっかけは置き場（`CONFIG_PLACES`: `.claude`・`.mcp.json`・`.codex`・`.agents`）があるか。中身で決めない（`.claude` が `.cc-writes` だけなら、ないとみなす）。ルートの CLAUDE.md・AGENTS.md・GEMINI.md だけなら聞かない。
 - 読むのは決まった設定ファイルだけ（大きさに上限）。ほかは名前を並べるだけで、信頼するまでどの CLI も動かさない（/ のコマンドも設定を読ませずに聞く。ai の `provideCommandsScope`・画面は `refreshSlashCommands`）。
 - 行のないプロジェクトは未確認（`trust: null`）。信頼したら（信頼の確かめ・設定の「信頼」）見つけた MCP を「使う」と覚える。前に答えた MCP は書き換えない（信頼し直しても「使わない」は残る。消すのは設定の「忘れる」）。
 - 共通は Kickoff が用意する作業フォルダで動くので、信頼を決めない・作業場所を見ない。
@@ -20,5 +20,5 @@
 - MCP は設定ファイルと名前で覚える（`mcpKey`。設定ファイルが違えば別の MCP）。設定が止めているもの（`enabled = false`・Claude の `disabledMcpjsonServers`）は数えない。
 
 ## 落とし穴
-- `.claude/worktrees`（Claude Code のワークツリー）と、置き場の中の隠しファイルは並べない。
+- `.claude/worktrees` と、置き場の中の隠しファイルは並べない。
 - テスト: `core/*.test.ts`・`ui/settings/*.test.ts`・`@shared/projectTrust/*.test.ts`。
