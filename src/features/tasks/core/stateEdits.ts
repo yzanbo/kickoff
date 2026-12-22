@@ -14,7 +14,7 @@ import type { Clock } from "@/foundation/core/clock";
 import { tx } from "@/foundation/core/db/tx";
 import { Conflict, Invalid } from "@/foundation/core/errors";
 import type { TaskRow } from "./db/tasks";
-import { cleanupBackOf } from "./cleanupModel";
+import { closingBackOf } from "./closing/closingModel";
 import { createImplWorkplaceEdits } from "./implWorkplaceEdits";
 import { AI_REVIEW_NOT_STARTED, reviewBackOf, reviewLeaveOf, type ReviewLeave } from "./reviewRoundModel";
 import type { TaskService } from "./service";
@@ -33,6 +33,8 @@ export interface SetStateOptions {
   implWorkplace?: TaskWorkplace | null;
   /** AI が移したときのそのチャットと、頼むボタンで頼んだチャット（作業を頼まれたチャットを決める。人のほかの道は省く） */
   chatId?: number;
+  /** 片付けの手順からの移し（片付けている途中でも通す。外からは渡せない） */
+  closing?: true;
   /** 新しいチャットで頼むボタンで頼んだ依頼の番号（いまの番号にする。省けば、人の移しは消し、AI の移しは作業を頼まれたチャットが替わったら消す） */
   request?: number;
 }
@@ -76,7 +78,7 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">, stop
    */
   function refuseUndo(t: TaskRow, to: TaskState, via: TaskMoveVia | undefined): void {
     if (via !== "undo") return;
-    const back = cleanupBackOf(t, () => s.records.events.lastStateChange(t.id));
+    const back = closingBackOf(t, () => s.records.events.lastStateChange(t.id));
     const blocked = undoBlockReason(t.state, to, via, back);
     if (blocked !== null) throw new Invalid(blocked);
     const lock = to === back ? s.locks.chatLockOf(to, t.cleanup_notice_chat_id) : null;
@@ -88,6 +90,7 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">, stop
     const blocked = moveBlockReason(to, via);
     if (blocked !== null) throw new Invalid(blocked);
     const t = s.require(project, number);
+    s.closing.refuse(t.id);
     if (t.state !== to) refuseLocked(t, "user", undefined, lockMoveNotice);
     refuseUndo(t, to, via);
     reviewLeave(t, to, "user", via);
@@ -106,6 +109,7 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">, stop
       s.db,
       () => {
         const t = s.require(project, number);
+        if (!opts.closing) s.closing.refuse(t.id);
         if (t.state === to) {
           const recorded = moves.recordInTx(t, opts.implWorkplace);
           return { row: recorded, changed: false, notify: recorded !== t, cancel: null, released: [] };
@@ -136,6 +140,8 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">, stop
       "immediate",
     );
     stopped.cancel(result.cancel);
+    // 取消に着いたら、つないだチャットの待っている再開をやめる（作業中のものは除く。途中で取消を通っただけなら、ほかの状態に着いているのでやめない）
+    if (result.changed && result.row.state === "cancelled") s.closing.dropped(result.row, stopped.dropWaiting(s.chatsOf(project, result.row).map((c) => c.id)));
     announce(result.released);
     if (result.notify) await s.afterTaskChange(project, result.row, { chats: result.changed });
     return result.row;

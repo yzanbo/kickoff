@@ -1,11 +1,11 @@
 # チャットの実行（`features/chat/core`）
 
-実行・送信待ち・再開・巻き戻し。純粋な `step` と殻 `ChatRunner`。
+純粋な `step` と殻 `ChatRunner`。
 
 ## 地図
-- `run/machine/`: `step`・`types.ts`・預かり理由 `state.ts`（`holdOf`）・終了処理 `turnEnd.ts`・再開 `recovery.ts`
+- `run/machine/`: `step`・`types.ts`・預かり理由 `state.ts`（`holdOf`）・終了処理 `turnEnd.ts`・再開 `recovery.ts`（待つのをやめる `run/waitingWork.ts`）
 - `run/chatRun.ts`: チャットごとの `ChatRun`（`step` の答えだけで変わる）
-- `run/turn/`: 1 回実行（`execute`・`params`・`standing`・`providerEvents`・`result`）。`run/recovery/`: 見張り・カード
+- `run/turn/`: 実行（`execute`・`params`・`standing`・`providerEvents`・`result`）。`run/recovery/`: 見張り・カード
 - `input.ts`（`beforeRun`）・`tools/`（`kickoff_chat`・`lateTools.ts`）・`transcript.ts`・`snapshots/`
 
 | 状態機械 | 中身 |

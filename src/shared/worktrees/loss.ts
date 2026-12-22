@@ -22,3 +22,24 @@ export interface WorktreeLoss {
 
 /** 数えられなければ 0 とみなす（おおよその数でよい所だけ。消してよいかの判断には使わない） */
 export const countOrZero = (counted: Counted): number => (counted.ok ? counted.count : 0);
+
+/** コミットも失いうる消し方か（ブランチも消すか、残すブランチがない） */
+export const losesCommits = (loss: Pick<WorktreeLoss, "detached">, deleteBranch: boolean): boolean => deleteBranch || loss.detached;
+
+/** その消し方で失うものを数えられなかった理由（数えられていれば null。数えられないまま消さないために使う） */
+export function lossUnknown(loss: WorktreeLoss, deleteBranch: boolean): string | null {
+  const failed = [loss.changes, ...(losesCommits(loss, deleteBranch) ? [loss.only_here] : [])].find((c) => !c.ok);
+  return failed && !failed.ok ? failed.reason : null;
+}
+
+const more = (seen: Counted, now: Counted): boolean => now.ok && (!seen.ok || now.count > seen.count);
+
+/**
+ * 画面に見せたとき（seen）より、いま消すと失うもの（now）が増えたか。数が同じでも、失うコミットの先が変わっていれば別のものを失うので、増えたとみなす。
+ * 数えられないものは、ここではなく lossUnknown で断る
+ */
+export function lossGrew(seen: WorktreeLoss, now: WorktreeLoss, deleteBranch: boolean): boolean {
+  if (seen.detached !== now.detached || more(seen.changes, now.changes)) return true;
+  if (!losesCommits(now, deleteBranch)) return false;
+  return more(seen.only_here, now.only_here) || more(seen.unpushed, now.unpushed) || (seen.tip !== now.tip && countOrZero(now.only_here) > 0);
+}

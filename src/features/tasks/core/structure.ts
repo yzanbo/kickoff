@@ -165,6 +165,8 @@ export function createTaskStructure(d: TaskStructureDeps) {
     remove(project: Project, number: number): Promise<void> {
       return s.serial(project.id, async () => {
         const { row, summary } = await s.summaryOf(project, number);
+        // 片付けの途中で消すと、結果の行き先がなくなる
+        s.closing.refuse(row.id);
         const chatIds = d.chatIdsOf(project, row);
         if (!summary.folder_missing) await notes.trash(project, taskFolderPath(row.folder));
         s.tasks.remove(row.id);

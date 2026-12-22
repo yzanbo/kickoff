@@ -1,15 +1,15 @@
 // タスクとタスク候補の操作（確かめ・API・店への反映）。一覧と 1 件の画面で同じものを使い、失敗はお知らせで出す
 import { taskTitle } from "@shared/chat/chatTask";
-import type { GitWorktree } from "@shared/foundation/workplace";
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
 import { candidateNotePath, taskFolderPath } from "@shared/tasks/names";
 import { PROPOSAL_KIND_LABELS, TASK_NAME_MAX, TASK_TEXT_MAX, type CandidateItem, type CandidateState, type TaskDetail, type TaskMoveVia, type TaskSummary } from "@shared/tasks/types";
-import { confirm, prompt, reportFailure, type AskCheck } from "@/foundation/ui/kit/ask";
+import { confirm, prompt, reportFailure } from "@/foundation/ui/kit/ask";
 import { worktreeLabel } from "@/foundation/ui/workplace/WorktreePicker";
 import { worktreesStore } from "@/foundation/ui/workplace/worktreesStore";
 import { confirmLeaveNote, confirmLeaveNotesUnder, trashNote } from "@/features/notes/ui";
 import { confirmRemoveWorktree } from "@/features/worktrees/ui";
 import { tasksApi } from "./api";
+import { askCancelTask } from "./closing/CancelTaskDialog";
 import { taskDraftRemoval } from "./detail/addDrafts";
 import { forgetCandidateItem, forgetTask, putCandidateItem, putTaskDetail } from "./stores";
 import { closingChecksOf, closingChoicesOf, closingPicksOf, doneConfirmTitle, NO_CLOSING_CHOICES, type ClosingChoices, type StateAction } from "./taskStateModel";
@@ -20,22 +20,13 @@ function report(title: string, e: unknown): null {
   return null;
 }
 
-/**
- * 取消の理由を聞く（複数行。前に書いた理由を下書きに入れる。checks は欄の下に添える）。やめたら null。
- * optional なら空でも決められる（タスクの取消は理由を省ける。タスク候補の取消と、理由を書く・直すときは空では決められない）
- */
-async function askCancelReason(
-  title: string,
-  draft: string | null,
-  confirmLabel: string,
-  checks: AskCheck[] = [],
-  optional = false,
-): Promise<{ value: string; checked: boolean[] } | null> {
-  const answer = await prompt({ title, label: optional ? "取消の理由（省けます）" : "取消の理由", initial: draft ?? "", multiline: true, maxLength: TASK_TEXT_MAX, confirmLabel, checks, optional });
-  return answer ? { value: answer.value, checked: answer.checked } : null;
+/** 取消の理由を聞く（タスク候補の取消と、タスクの理由を書く・直すとき。前に書いた理由を下書きに入れる。空では決められない）。やめたら null */
+async function askCancelReason(title: string, draft: string | null, confirmLabel: string): Promise<string | null> {
+  const answer = await prompt({ title, label: "取消の理由", initial: draft ?? "", multiline: true, maxLength: TASK_TEXT_MAX, confirmLabel });
+  return answer?.value ?? null;
 }
 
-/** 完了・取消のダイアログに添える選び（タスクのチャットとワークツリーの一覧を取り直す。読めなければ添えずに進める） */
+/** 完了のダイアログに添える選び（タスクのチャットとワークツリーの一覧を取り直す。読めなければ添えずに進める） */
 async function loadClosingChoices(projectId: number, number: number): Promise<ClosingChoices> {
   const [detail, worktrees] = await Promise.all([
     tasksApi("GET /api/projects/:projectId/tasks/:number", { params: { projectId, number } }).catch(() => null),
@@ -81,9 +72,9 @@ export async function candidateToTask(projectId: number, item: CandidateItem): P
 export async function setCandidateState(projectId: number, item: CandidateItem, state: CandidateState): Promise<void> {
   let cancel_reason: string | undefined;
   if (state === "cancelled") {
-    const answer = await askCancelReason(`「${item.name}」を取消にしますか？`, item.cancel_reason, "取消にする");
-    if (!answer) return;
-    cancel_reason = answer.value;
+    const reason = await askCancelReason(`「${item.name}」を取消にしますか？`, item.cancel_reason, "取消にする");
+    if (reason === null) return;
+    cancel_reason = reason;
   }
   try {
     putCandidateItem(projectId, await tasksApi("PATCH /api/projects/:projectId/candidates", { params: { projectId }, body: { path: item.path, state, cancel_reason } }));
@@ -101,31 +92,24 @@ export async function trashCandidateItem(projectId: number, item: CandidateItem)
  * 状態を移す（完了は確かめ、取消は理由を聞く（省ける）、ほかはそのまま移す。どれもやめたら移さない）。変えたあとの 1 件を返す。
  * 状態のメニュー・一覧の行を状態の小見出しへ落としたとき・1 件の画面の知らせのボタンで同じ（via に移し方を書き、コアが青へ入れるかを決める）。
  * 確かめのボタンの文は AI の確かめのカードと同じ（PROPOSAL_KIND_LABELS）。
- * 完了・取消のダイアログには「つないだチャットもアーカイブする」と、残っているワークツリーごとの「続けて消す」を添える（どれもはじめは外れている）
+ * 取消のダイアログは、片付けの選びも聞いてコアの片付けの手順で取消にする（closing/CancelTaskDialog）
  */
 export async function moveTaskState(projectId: number, task: TaskSummary, action: StateAction, via: TaskMoveVia): Promise<TaskDetail | null> {
   const params = { projectId, number: task.number };
   if (action.disabled !== null) return null;
-  const closing = action.kind === "done" || action.kind === "cancel";
-  const choices = closing ? await loadClosingChoices(projectId, task.number) : NO_CLOSING_CHOICES;
-  const checks = closingChecksOf(choices, worktreeLabel, action.kind === "done");
-  let cancel_reason: string | undefined;
+  if (action.kind === "cancel") return askCancelTask(projectId, task);
+  const choices = action.kind === "done" ? await loadClosingChoices(projectId, task.number) : NO_CLOSING_CHOICES;
+  const checks = closingChecksOf(choices, worktreeLabel);
   let checked: boolean[] = [];
   if (action.kind === "done") {
     const answer = await confirm({ title: doneConfirmTitle(task), confirmLabel: PROPOSAL_KIND_LABELS.done, checks });
     if (!answer) return null;
     checked = answer.checked;
   }
-  if (action.kind === "cancel") {
-    const answer = await askCancelReason(`「${taskTitle(task)}」を取消にしますか？`, task.cancel_reason, PROPOSAL_KIND_LABELS.cancel, checks, true);
-    if (!answer) return null;
-    cancel_reason = answer.value;
-    checked = answer.checked;
-  }
   const picks = closingPicksOf(choices, checked);
   let detail: TaskDetail;
   try {
-    detail = await tasksApi("PATCH /api/projects/:projectId/tasks/:number", { params, body: { state: action.to, via, cancel_reason, ...(picks.archive ? { archive_chats: true } : {}) } });
+    detail = await tasksApi("PATCH /api/projects/:projectId/tasks/:number", { params, body: { state: action.to, via, ...(picks.archive ? { archive_chats: true } : {}) } });
     putTaskDetail(projectId, detail);
   } catch (e) {
     return report("状態を変えられませんでした", e);
@@ -135,22 +119,8 @@ export async function moveTaskState(projectId: number, task: TaskSummary, action
   return detail;
 }
 
-/**
- * 片付けの知らせの［片付ける］（選んだならつないだチャットもアーカイブし、知らせを消す）。通ったら、選んだワークツリーを人の完了のダイアログと同じく
- * いつものダイアログで 1 つずつ消す（やめても片付けは戻さない。失敗はダイアログが知らせる）
- */
-export async function cleanupTask(projectId: number, number: number, picks: { archive: boolean; worktrees: readonly GitWorktree[] }): Promise<void> {
-  try {
-    putTaskDetail(projectId, await tasksApi("POST /api/projects/:projectId/tasks/:number/cleanup", { params: { projectId, number }, body: { archive_chats: picks.archive } }));
-  } catch (e) {
-    report("片付けられませんでした", e);
-    return;
-  }
-  for (const w of picks.worktrees) await confirmRemoveWorktree(projectId, w, worktreeLabel(w));
-}
-
 /** 片付けの知らせを閉じる（×。片付けず、状態も変えない） */
-export async function dismissCleanupNotice(projectId: number, number: number): Promise<void> {
+export async function dismissClosingNotice(projectId: number, number: number): Promise<void> {
   try {
     putTaskDetail(projectId, await tasksApi("DELETE /api/projects/:projectId/tasks/:number/cleanup-notice", { params: { projectId, number } }));
   } catch (e) {
@@ -160,10 +130,10 @@ export async function dismissCleanupNotice(projectId: number, number: number): P
 
 /** 取消の理由を書く・直す（前の理由を下書きに入れる） */
 export async function editCancelReason(projectId: number, task: TaskSummary): Promise<void> {
-  const answer = await askCancelReason(`「${taskTitle(task)}」の取消の理由`, task.cancel_reason, "保存");
-  if (!answer) return;
+  const cancel_reason = await askCancelReason(`「${taskTitle(task)}」の取消の理由`, task.cancel_reason, "保存");
+  if (cancel_reason === null) return;
   try {
-    putTaskDetail(projectId, await tasksApi("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: task.number }, body: { cancel_reason: answer.value } }));
+    putTaskDetail(projectId, await tasksApi("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: task.number }, body: { cancel_reason } }));
   } catch (e) {
     report("理由を保存できませんでした", e);
   }

@@ -214,6 +214,8 @@ export type RunEvent =
   | { type: "send_next" }
   /** 作業場所の片付け中の印が外れた（印のせいで留めたものだけを見直す） */
   | { type: "workplace_released" }
+  /** 待っている再開をやめ、送信待ちは止めて残す（作業場所を片付ける・頼んだ作業をやめる） */
+  | { type: "drop_waiting" }
   /** 再開の段取り: つながった・時計（ミリ秒）・枠の戻る時刻が分かった・再開するかに答えた・自動で再開しない・自分で送った・再開の指示を送り終えた */
   | { type: "online" }
   | { type: "clock"; now: number }

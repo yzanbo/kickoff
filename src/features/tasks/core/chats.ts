@@ -7,7 +7,8 @@ import type { Project } from "@shared/projects/types";
 import { taskFolderPath, taskNameOf } from "@shared/tasks/names";
 import type { Actor } from "@shared/tasks/types";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
-import type { ChatStoreDeps } from "@/features/chat/core/index";
+import { errorMessage } from "@shared/foundation/errors";
+import type { ChatStoreDeps, WorkplaceHold } from "@/features/chat/core/index";
 import type { ProjectMoved } from "@/features/workplaceMove/core/index";
 import { resolveChatTaskOrigin, type ChatLinkReads, type ResolvedTaskLinkOrigin } from "./chatLinks";
 import type { TaskRow } from "./db/tasks";
@@ -21,8 +22,8 @@ export interface TaskChatDeps {
   upward(chat: Chat): Iterable<Chat>;
   /** プロジェクトを引く（ほかのプロジェクトへ移ったチャットの、元のプロジェクト） */
   project(id: number): Project | undefined;
-  /** 子孫ごとアーカイブする（まだしまっていないものが作業中なら Conflict。chat の archiveChatFamily） */
-  archiveFamily(chat: Chat): void;
+  /** 子孫ごとアーカイブする（まだしまっていないものが作業中・片付け中なら Conflict。own = 片付けている自分の印。chat の archiveChatFamily） */
+  archiveFamily(chat: Chat, own?: WorkplaceHold): void;
 }
 
 export type TaskChats = ReturnType<typeof createTaskChats>;
@@ -101,6 +102,7 @@ export function createTaskChats(d: TaskChatDeps) {
     if (s.links.get(chat.id)?.task_id === task.id) return;
     const before = resolve(chat);
     const from = before && before.task_id !== task.id ? s.tasks.byId(before.task_id) : undefined;
+    for (const t of [task, ...(from ? [from] : [])]) s.closing.refuse(t.id);
     if (from && !relink) throw new Conflict(`ほかのタスク（${taskTitle({ number: from.number, name: taskNameOf(from.folder) })}）につながっています`);
     s.links.set(chat.id, task.id, actor);
     // ほかのタスク（つなぎ替えた前のタスクも、つないでいないタスクも）の作業を頼まれたチャットのままなら、そのタスクからは外す
@@ -171,6 +173,7 @@ export function createTaskChats(d: TaskChatDeps) {
      */
     unlink(project: Project, number: number, chatId: number, actor: Actor): void {
       const task = s.require(project, number);
+      s.closing.refuse(task.id);
       const chat = d.chats.get(chatId);
       if (chat && chat.project_id === project.id && chat.parent_chat_id !== null) throw new Invalid(CHILD_CHAT_UNLINK_NOTE);
       const now = chat && chat.project_id === project.id ? resolve(chat) : null;
@@ -186,19 +189,31 @@ export function createTaskChats(d: TaskChatDeps) {
     },
     /** 確かめ「つなぎ替える」を押したとき（押したのは人。proposalId = 押した確かめ） */
     relinkChat: async (project: Project, task: TaskRow, chatId: number, proposalId: number): Promise<void> => link(project, task.number, chatId, "user", true, proposalId),
-    /** 人が完了・取消にするときに「つないだチャットもアーカイブする」を選んだとき（作業中の家系はしまわずに残す。完了・取消にしたことは戻さない） */
-    async archiveChats(project: Project, task: TaskRow): Promise<void> {
+    /**
+     * 片付けで「つないだチャットもアーカイブする」を選んだとき。作業中の家系は決まりどおり残し（kept）、ほかの理由で断られたものは理由と一緒に返す（refused）。
+     * own = 片付けている自分の印（自分の片付けの中なので断られないように）
+     */
+    archiveChats(project: Project, task: TaskRow, own?: WorkplaceHold): { archived: number; kept: string[]; refused: { name: string; reason: string }[] } {
       const open = chatsOf(project, task).filter((c) => c.archived_at === null);
       const ids = new Set(open.map((c) => c.id));
+      const result = { archived: 0, kept: [] as string[], refused: [] as { name: string; reason: string }[] };
       for (const c of open) {
         // 子孫は親と一緒にしまうので、親がこの中にあるものは親に任せる
         if (c.parent_chat_id !== null && ids.has(c.parent_chat_id)) continue;
+        const name = chatName(c, "ui");
+        if ([c, ...d.chats.descendants(c.id)].some((x) => x.archived_at === null && s.locks.busy(x.id))) {
+          result.kept.push(name);
+          continue;
+        }
         try {
-          d.archiveFamily(c);
+          d.archiveFamily(c, own);
+          result.archived += 1;
         } catch (err) {
           if (!(err instanceof Conflict)) throw err;
+          result.refused.push({ name, reason: errorMessage(err) });
         }
       }
+      return result;
     },
     /**
      * ほかのプロジェクトへ移ったとき（つながりの行を消し、元のタスクにつないでいたなら記録に残す。引き継ぎを外した印も消す）。

@@ -10,15 +10,16 @@ function setup(working: number[] = []) {
   const clock = manualClock();
   const log: string[] = [];
   const released: number[] = [];
+  const droppedIds: number[] = [];
   let freed = 0;
   const holds = new WorkplaceHolds({
     working: (id) => working.includes(id),
-    released: (id) => void released.push(id),
+    released: (id, dropped) => void (released.push(id), dropped && droppedIds.push(id)),
     freed: () => void (freed += 1),
     clock,
     log: { warn: (message: string) => void log.push(message) },
   });
-  return { holds, clock, log, released, freed: () => freed };
+  return { holds, clock, log, released, droppedIds, freed: () => freed };
 }
 
 test("重なる印は何も付けずに断り、先の印は残る（フォルダの中と外・チャット）。外せるのは自分の印だけ", () => {
@@ -78,4 +79,12 @@ test("requireFree: 作業中の文を先に、片付け中なら共通の文で�
   requireFree([1, 2], () => null, "作業中");
   assert.throws(() => requireFree([1, 2], (id) => (id === 1 ? "held" : "busy"), "作業中です"), /作業中です/);
   assert.throws(() => requireFree([1, 2], (id) => (id === 2 ? "held" : null), "作業中"), WorkplaceHeld);
+});
+
+test("再開を取り消したチャットは印に覚え、外すときにそのチャットだけ、留めたものも送らないように伝える", () => {
+  const { holds, released, droppedIds } = setup();
+  const hold = holds.hold({ roots: [TREE], chatIds: [1, 2] });
+  holds.keepDropped(hold, 2);
+  hold.release();
+  assert.deepEqual([released, droppedIds], [[1, 2], [2]]);
 });

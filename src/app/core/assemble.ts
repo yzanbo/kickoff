@@ -153,8 +153,11 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
   const github = slot("github", () => createGitHub(k, { git: git().api, worktrees: worktrees().api, projects: projects().api, chat: chat().api, notifications: notifications().api, palette: palette().api }, env.github));
   const notes = slot("notes", () => createNotes(k, { settings: settings().api, trash: trash().api, projects: projects().api, ai: ai().api, chat: chat().api, attachments: attachments().api, workplaceMove: workplaceMove().api, remoteImages: remoteImages().api, guard: guard().api }, env.notes));
   const tasks = slot("tasks", () => createTasks(k, { projects: projects().api, ai: ai().api, notes: notes().api, chat: chat().api, workplaceMove: workplaceMove().api, notifications: notifications().api, palette: palette().api }));
-  // ワークツリーが削除されたら、タスク側の作業場所キャッシュを破棄して詳細に取り直させる（tasks より上でも下でも安全につなぐ）
-  const taskWorktreeSync = slot("tasks", () => worktrees().api.onRemoved((e) => tasks().api.onWorktreeRemoved(e.project_id)));
+  // タスクの片付けでワークツリーも消せるようにし、ワークツリーが削除されたらタスク側の作業場所の覚えを捨てて詳細に取り直させる（両方を作ったときだけつなぐ）
+  const taskWorktrees = slot("tasks", () => {
+    tasks().api.provideWorktrees(worktrees().api.removal);
+    worktrees().api.onRemoved((e) => tasks().api.onWorktreeRemoved(e.project_id));
+  });
   // タスクの GitHub 紐づけの状態は github に聞く（タスクだけのテストでワークツリー・Docker まで作らないよう、両方を作ったときだけつなぐ）
   const taskGitHub = slot("tasks", () => tasks().api.provideGitHub(github().api));
   const database = slot("database", () => createDatabase(k, { projects: projects().api, ai: ai().api, chat: chat().api, notes: notes().api, docker: docker().api, worktrees: worktrees().api, guard: guard().api, palette: palette().api }, { ...env.database, secretCipher: env.secretCipher }));
@@ -176,11 +179,11 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
       found();
     }
     if (chat.built && notifications.built) turnEndNotices();
-    if (tasks.built && worktrees.built) taskWorktreeSync();
+    if (tasks.built && worktrees.built) taskWorktrees();
     if (tasks.built && github.built) taskGitHub();
   } else {
     // 作る順（並べる順と違う所がある: 通知・端末はチャットより先に作り、利用者が見ているものはチャットのあと）
-    for (const make of [settings, palette, trash, projects, groups, ai, attachments, snippets, notifications, voice, devices, providerHandoffs, chat, userView, guard, compact, subagents, childChats, visuals, remoteImages, providerSwitch, workplaceMove, queue, projectTrust, chatExpiry, files, aiConfig, git, docker, worktrees, github, notes, tasks, taskWorktreeSync, taskGitHub, database, terminal, browser, turnEndNotices, ports, meetingRecording, dbBackup]) make();
+    for (const make of [settings, palette, trash, projects, groups, ai, attachments, snippets, notifications, voice, devices, providerHandoffs, chat, userView, guard, compact, subagents, childChats, visuals, remoteImages, providerSwitch, workplaceMove, queue, projectTrust, chatExpiry, files, aiConfig, git, docker, worktrees, github, notes, tasks, taskWorktrees, taskGitHub, database, terminal, browser, turnEndNotices, ports, meetingRecording, dbBackup]) make();
   }
   const features = listed.filter((s) => s.built).map((s) => s());
   return {

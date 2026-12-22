@@ -12,7 +12,7 @@ import { requestMarkOf } from "./requestGate";
 
 export interface TaskLockDeps {
   chats: Pick<ChatStoreDeps["chats"], "get" | "descendants">;
-  runner: Pick<ChatRunner, "isBusy" | "queueState">;
+  runner: Pick<ChatRunner, "isBusy" | "queueState" | "waitsToResume">;
   approvals: Pick<ChatApi["approvals"], "list">;
 }
 
@@ -31,6 +31,8 @@ export interface TaskLocks {
   chatLockOf(state: TaskState, chatId: number | null): TaskLock | null;
   /** そのチャットが作業中か（コアがターンを開いているか。片付けの知らせの、つないだチャットの作業中） */
   busy(chatId: number): boolean;
+  /** そのチャットに待っている再開があるか（片付けの知らせの、再開を待っているチャットの数） */
+  waits(chatId: number): boolean;
   /** ロックを決めるのに見るチャット（chatId のチャットとその子孫の ID。lockOf・chatLockOf が見るもの。null なら空。見張りが求め直すタスクを絞るのに使う） */
   familyOf(chatId: number | null): number[];
 }
@@ -74,6 +76,7 @@ export function createTaskLocks(d: TaskLockDeps): TaskLocks {
       return taskLockOf(state, factsOf(chat, null), descendantsOf(d.chats, chat.id).map((c) => factsOf(c, null)));
     },
     busy: (chatId) => d.runner.isBusy(chatId),
+    waits: (chatId) => d.runner.waitsToResume(chatId),
     familyOf: (chatId) => (chatId === null ? [] : [chatId, ...descendantsOf(d.chats, chatId).map((c) => c.id)]),
   };
 }

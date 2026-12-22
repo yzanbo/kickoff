@@ -4,7 +4,7 @@ import type { ReconnectState } from "@shared/chat/chatLive";
 import type { FailureHandling } from "@shared/chat/types";
 import { addLater, moveOne, newMessage, setPaused } from "@shared/chat/outbox";
 import { restartResumePrompt, USAGE_RESUME_PROMPT } from "@shared/chat/prompts";
-import { deliverNext, heldByTrust, pumpLater, startItem } from "./outbox";
+import { answerRestartQueue, deliverNext, heldByTrust, parkNow, pumpLater, startItem } from "./outbox";
 import { chained, isBusy } from "./state";
 import type { ChatRunState, Effect, Env, RecoveryGate, RunEvent, TurnOutcome, WatchedWait } from "./types";
 
@@ -170,7 +170,19 @@ export function recoveryStep(s: ChatRunState, e: Extract<RunEvent, { type: Recov
       return env.workplaceHeld() ? s : answerRestart(s, e, env, effects);
     case "workplace_released":
       return workplaceReleased(s, env, effects);
+    case "drop_waiting":
+      return dropWaiting(s, env, effects);
   }
+}
+
+/**
+ * 待っている再開（state.ts の waitsToResume が数えるもの）を全部やめる: 通信・使用枠の待ちも、続けるかの確かめもやめ、預かりは送信待ちの頭へ戻し、
+ * 送信待ちが残れば止める（指示は消さない）。作業中・再開の指示を送っているところなら、もう続きを始めているので何もしない
+ */
+function dropWaiting(s: ChatRunState, env: Env, effects: Effect[]): ChatRunState {
+  if (isBusy(s) || s.gates.recovery?.step.at === "resuming") return s;
+  s = answerRestartQueue(forgetInterrupted(release(s, true, effects), effects));
+  return { ...s, gates: { ...s.gates, workplace: false }, outbox: setPaused(parkNow(s.outbox, env), true) };
 }
 
 /**
@@ -191,7 +203,7 @@ function workplaceReleased(s: ChatRunState, env: Env, effects: Effect[]): ChatRu
 }
 
 /** 再開の段取りの出来事の種類 */
-export type RecoveryEventType = "online" | "clock" | "limit_found" | "answer_recovery" | "stop_reconnect" | "forget_recovery" | "recovery_resumed" | "forget_interrupted" | "answer_restart" | "workplace_released";
+export type RecoveryEventType = "online" | "clock" | "limit_found" | "answer_recovery" | "stop_reconnect" | "forget_recovery" | "recovery_resumed" | "forget_interrupted" | "answer_restart" | "workplace_released" | "drop_waiting";
 
 /** 自分で送った: 前回の終了で止まった作業を続けるかは、もう聞かない（印も外す）。送信待ちを聞いていれば、それは聞き続ける */
 function forgetInterrupted(s: ChatRunState, effects: Effect[]): ChatRunState {

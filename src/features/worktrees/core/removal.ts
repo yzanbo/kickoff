@@ -1,0 +1,71 @@
+// ほかの機能が、自分の片付けの中でワークツリーも消すときに使うもの（確かめてから消すまでの間に、呼ぶ側が印を付けて自分の手順を挟めるように、
+// 一覧・使っているチャット・失うもの・一緒に消せるもの・消すを分けて出す）。消す手順そのものは画面の「消す」と同じ WorktreeRemover
+import type { Chat } from "@shared/chat/types";
+import type { GitWorktree } from "@shared/foundation/workplace";
+import type { Project } from "@shared/projects/types";
+import type { WorktreeLoss } from "@shared/worktrees/loss";
+import type { RunningTerminal } from "@shared/workplaceMove/types";
+import type { WorkplaceHold } from "@/features/chat/core/index";
+import { hasGitWorkplace } from "@/features/projects/core/index";
+import { listWorktrees } from "@/foundation/core/workplace/worktrees";
+import type { WorktreeStores } from "./db/stores";
+import { hasRemoteIn, lossOf, type AlsoDeleting } from "./loss";
+import type { FailedMove, WorktreeRemover, WorktreeTerminalsPort } from "./remove";
+
+/** 消すときに、一緒に消すかを選べるもの */
+export interface RemovalExtras {
+  /** Kickoff が割り当てた Docker の組の名前 */
+  compose_names: string[];
+  /** このワークツリーの DB から作った接続 */
+  db_connections: { id: number; name: string }[];
+  /** 中で開いている内蔵ターミナル */
+  terminals: RunningTerminal[];
+}
+
+/** 消し方（コミットしていない変更は、呼ぶ側が失うものとして見せたうえで force にする） */
+export interface PlannedRemovalOptions {
+  force: boolean;
+  deleteBranch: boolean;
+  downVolumes: boolean;
+  dropDbConnections: boolean;
+  closeTerminals: boolean;
+  /** 頼んだウィンドウ（裏の後片付けの知らせに載せる） */
+  windowId: string | null;
+  /** 呼ぶ側が付けた片付け中の印（外すのも呼ぶ側） */
+  hold: WorkplaceHold;
+}
+
+export interface WorktreeRemoval {
+  /** いまのワークツリー（本体も。Git の作業場所を持たないプロジェクトなら空） */
+  list(project: Project): Promise<GitWorktree[]>;
+  /** そのワークツリーを使っているチャット（同じリポジトリのほかのプロジェクトのものも・アーカイブしたものも） */
+  usersOf(worktree: GitWorktree, list: GitWorktree[]): Chat[];
+  /** 消すと失うもの（also = 一緒に消すもの） */
+  lossOf(project: Project, worktree: GitWorktree, also: AlsoDeleting): Promise<WorktreeLoss>;
+  extrasOf(worktree: GitWorktree): RemovalExtras;
+  /** 消す（本体へ戻したが会話を引き継げなかったチャットを返す。消せなければ投げる） */
+  remove(project: Project, worktree: GitWorktree, opts: PlannedRemovalOptions): Promise<{ failedMoves: FailedMove[] }>;
+}
+
+export function createWorktreeRemoval(d: {
+  remover: WorktreeRemover;
+  stores: Pick<WorktreeStores, "worktreeEnvs">;
+  connectionsIn(folder: string): { id: number; name: string }[];
+  terminals(): WorktreeTerminalsPort | null;
+}): WorktreeRemoval {
+  return {
+    // 消すかを決めるので、覚えではなくいまの一覧を読む
+    list: async (project) => ((await hasGitWorkplace(project)) ? listWorktrees(project.repo_path, { fresh: true }) : []),
+    usersOf: (worktree, list) => d.remover.chatsOf(d.remover.usersOf(worktree, list)),
+    lossOf: async (project, worktree, also) => lossOf(project.repo_path, worktree, { hasRemote: await hasRemoteIn(project.repo_path), also }),
+    extrasOf: (worktree) => ({
+      compose_names: d.stores.worktreeEnvs.get(worktree.path)?.compose_names.map((c) => c.name) ?? [],
+      db_connections: d.connectionsIn(worktree.path).map(({ id, name }) => ({ id, name })),
+      terminals: d.terminals()?.in(worktree.root, null) ?? [],
+    }),
+    remove: async (project, worktree, opts) => {
+      const { failedMoves } = await d.remover.remove(project, worktree.path, { ...opts, deleteMergedRemote: false, pullMain: false, byChatId: null });
+      return { failedMoves };
+    },
+  };
+}

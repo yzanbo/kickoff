@@ -3,6 +3,7 @@ import { queueWindow, type InternalSendOptions } from "./queueWindow";
 import { preparations } from "./preparations";
 import { restartResumes } from "./restartResumes";
 import { workChains } from "./workChains";
+import { waitingWork } from "./waitingWork";
 import type { HoldTarget, WorkplaceHold } from "./workplaceHolds";
 import { withIdleChat, type IdleChat, type IdleChatOptions } from "./idle";
 import { ChatRecovery } from "@/features/chat/core/run/recovery/recovery";
@@ -167,6 +168,7 @@ export function createChatRunner(deps: RunnerDeps) {
     restartResumes: restart.restartResumes,
     resolveRestartResumes: restart.resolveRestartResumes,
     ...workChains(shell),
+    ...waitingWork(shell),
     isBusy: (chatId: number) => shell.isBusy(chatId),
     occupiedBy: (chatId: number) => shell.occupiedBy(chatId),
     requireIdle: (chatId: number, action: string, own?: WorkplaceHold) => shell.requireIdle(chatId, action, own),

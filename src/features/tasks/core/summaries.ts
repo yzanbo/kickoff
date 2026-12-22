@@ -1,6 +1,6 @@
 // タスク 1 行（TaskSummary）とタスク候補 1 件（CandidateItem）の組み立て（service.ts から分けた純粋な関数）
 import type { TaskState } from "@shared/chat/chatTask";
-import type { TaskCleanupNotice } from "@shared/tasks/cleanup";
+import type { TaskClosing } from "@shared/tasks/closing";
 import { parentPath } from "@shared/foundation/path";
 import { candidateItemName, taskNameOf } from "@shared/tasks/names";
 import type { FindingCounts } from "@shared/tasks/findings";
@@ -59,7 +59,7 @@ export function reviewGlanceOf(
 
 /**
  * 一覧の 1 行のタスクを組み立てる（進みの数は、状態で決まる対象（progressKindOf）: いまのリスト（stepCount）か、レビュー中の側のレビューの観点か、
- * 仕様レビュー修正中の修正の記録の対象の指摘。出さない状態は 0。lock = いまのロック・cleanup = 片付けの知らせ）
+ * 仕様レビュー修正中の修正の記録の対象の指摘。出さない状態は 0。lock = いまのロック・closing = 片付けの知らせ）
  */
 export function summarizeTask(
   t: TaskRow,
@@ -69,7 +69,7 @@ export function summarizeTask(
   review: ReviewGlance,
   findings: FindingCounts,
   lock: TaskLock | null,
-  cleanup: TaskCleanupNotice | null,
+  closing: TaskClosing | null,
 ): TaskSummary {
   const kind = progressKindOf(t.state);
   // いまのリストが、その状態で AI が進めている作業のリストと違う種類なら数えない（progressCountsList）
@@ -98,7 +98,7 @@ export function summarizeTask(
     fix_scope_open_count: findings.scopeOpen,
     worker_chat_id: t.worker_chat_id,
     lock,
-    cleanup_notice: cleanup,
+    closing,
   };
 }
 

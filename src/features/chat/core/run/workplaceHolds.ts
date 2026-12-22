@@ -37,6 +37,8 @@ export interface HoldTarget {
 interface Entry {
   roots: readonly string[];
   chatIds: ReadonlySet<number>;
+  /** 片付けが待っている再開を取り消したチャット（取り消したあとに届いた指示も、印を外したときに動かさない） */
+  dropped: Set<number>;
 }
 
 const within = (root: string, folder: string) => folder === root || folder.startsWith(root + path.sep);
@@ -51,8 +53,8 @@ export class WorkplaceHolds {
     private readonly deps: {
       /** 作業中か（再開の指示を送り始めたところも数える。印を付けるとその再開が断られ、待ちが終わってしまうため） */
       working(chatId: number): boolean;
-      /** 印が外れたチャットの、留めたものを見直す */
-      released(chatId: number): void;
+      /** 印が外れたチャットの、留めたものを見直す（dropped: 再開を取り消したチャットなので、留めたものも送らずに止める） */
+      released(chatId: number, dropped: boolean): void;
       /** 印か登録が外れた（待たせている予約をもう一度試す） */
       freed(): void;
       clock: Pick<Clock, "setTimeout" | "clearTimeout">;
@@ -72,16 +74,22 @@ export class WorkplaceHolds {
     const slow = this.deps.clock.setTimeout(() => {
       this.deps.log?.warn(`作業場所の片付けが ${SLOW_HOLD_MS / 1000} 秒たっても終わりません（フォルダ ${roots.join("、") || "なし"}・チャット ${[...chatIds].join("、") || "なし"}）`);
     }, SLOW_HOLD_MS);
+    const dropped = new Set<number>();
     const hold: WorkplaceHold = {
       release: () => {
         if (!this.holds.delete(hold)) return;
         this.deps.clock.clearTimeout(slow);
-        for (const id of new Set(chatIds)) this.deps.released(id);
+        for (const id of new Set(chatIds)) this.deps.released(id, dropped.has(id));
         this.deps.freed();
       },
     };
-    this.holds.set(hold, { roots, chatIds: new Set(chatIds) });
+    this.holds.set(hold, { roots, chatIds: new Set(chatIds), dropped });
     return hold;
+  }
+
+  /** 片付けが、このチャットの待っている再開を取り消した（waitingWork.ts の dropWaiting） */
+  keepDropped(hold: WorkplaceHold, chatId: number): void {
+    this.holds.get(hold)?.dropped.add(chatId);
   }
 
   /**

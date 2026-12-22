@@ -14,6 +14,7 @@ import { Conflict } from "@/foundation/core/errors";
 import { manualClock } from "@/foundation/core/testing/manualClock";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { testStore } from "@/app/core/testing/testStore";
+import { createClosingJobs } from "./closing/jobs";
 import { createTaskEdits } from "./edits";
 import { createTaskService, type TaskNotes } from "./service";
 import { createTaskStart, type TaskStartDeps } from "./start";
@@ -53,7 +54,8 @@ async function setupInChat(state: TaskState, selected: boolean, send: TaskStartD
     chatsChanged: () => undefined,
     importChats: () => new Map(),
     implWorkplaceOf: (p, t) => workplace.resolve(p, t),
-    locks: { lockOf: () => null, underWorker: () => false, chatLockOf: () => null, busy: () => false, familyOf: () => [] },
+    locks: { lockOf: () => null, underWorker: () => false, chatLockOf: () => null, busy: () => false, familyOf: () => [], waits: () => false },
+    closing: createClosingJobs(() => undefined),
   });
   const task = service.tasks.insert({ project_id: project.id, number: 1, folder: "0001_送れない", state, impl_workplace_kind: "main", impl_worktree_path: null });
   const taskDir = service.folderPathOf(project, task.folder);
@@ -64,7 +66,7 @@ async function setupInChat(state: TaskState, selected: boolean, send: TaskStartD
   service.reviews.completeReview(r1.id, clock.iso());
   await service.backupTask(project, task.id);
 
-  const edits = createTaskEdits(service, clock, { chatTitle: () => null, projectName: () => null }, { mark: () => undefined, cancel: () => undefined });
+  const edits = createTaskEdits(service, clock, { chatTitle: () => null, projectName: () => null }, { mark: () => undefined, cancel: () => undefined, dropWaiting: () => 0 });
   const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "作業チャット", status: "completed", worktree_path: "/tmp/wt-1" });
   const start = createTaskStart({
     db: store.db,

@@ -4,7 +4,7 @@ import type { TaskState } from "@shared/chat/chatTask";
 import type { StartButton } from "@shared/tasks/startButtons";
 import type { TaskDetail } from "@shared/tasks/types";
 import { Popover, usePopover } from "@/foundation/ui/kit/Popover";
-import { LockChatButton } from "./LockChatButton";
+import { LockChatButton } from "@/features/tasks/ui/parts/LockChatButton";
 import { TaskStartForm } from "./TaskStartForm";
 import { startLockOf, startRowOf } from "./taskStartModel";
 import { useTaskStart } from "./useTaskStart";

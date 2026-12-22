@@ -4,7 +4,7 @@ import { test } from "vitest";
 import { EMPTY_OUTBOX, newMessage, type Outbox } from "@shared/chat/outbox";
 import { WORKPLACE_HELD_NOTE } from "@shared/foundation/workplaceHold";
 import { step } from "./step";
-import { initialRunState, noCompaction } from "./state";
+import { initialRunState, noCompaction, waitsToResume } from "./state";
 import type { ChatRunState, Effect, Env, RecoveryGate, RunEvent } from "./types";
 
 const NOW = "2026-12-23T00:00:00.000Z";
@@ -96,6 +96,7 @@ const EVENTS: Record<RunEvent["type"], RunEvent[]> = {
   continuation: [{ type: "continuation", text: "続き", afterFinish: true }],
   send_next: [{ type: "send_next" }],
   workplace_released: [{ type: "workplace_released" }],
+  drop_waiting: [{ type: "drop_waiting" }],
   online: [{ type: "online" }],
   clock: [{ type: "clock", now: Date.parse(NOW) }],
   limit_found: [{ type: "limit_found", at: NOW }],
@@ -172,4 +173,23 @@ test("再開: 通信・時刻の待ちは待ったまま。「再開する」と
 
 test("起動したときの確かめ: 片付け中の答えは受けず、カードを残す", () => {
   for (const event of EVENTS.answer_restart) assert.deepEqual(run(STATES.起動したときの確かめ, [event], true).s, STATES.起動したときの確かめ);
+});
+
+test("待っている再開をやめる: 数えるものは全部やめて数えなくなり、指示は順番のまま止めた送信待ちに残る。作業中なら何もしない", () => {
+  const still = ["何もない", "止めた送信待ちがある", "送信待ちの上に線がある", "準備の途中", "作業の終わりにすることの途中", "作業の終わり"];
+  const waiting = Object.entries(STATES).filter(([name]) => !still.includes(name));
+  for (const [name, state] of Object.entries(STATES)) assert.equal(waitsToResume(state), !still.includes(name), name);
+  for (const [name, state] of waiting) {
+    const { s, effects } = run(state, [{ type: "drop_waiting" }], false);
+    assert.equal(waitsToResume(s), false, name);
+    assert.deepEqual(effects.filter((e) => STARTS.includes(e.do)), [], name);
+    assert.deepEqual(s.outbox.later.map((m) => m.text), [...state.outbox.now, ...state.outbox.later].map((m) => m.text), name);
+    assert.deepEqual([s.gates.recovery, s.gates.restart, s.outbox.paused], [null, null, s.outbox.later.length > 0], name);
+    // 印が外れても、つながっても動かない
+    assert.deepEqual(kinds(run(s, [{ type: "workplace_released" }, { type: "online" }, { type: "clock", now: Date.parse(NOW) }], false).effects), [], name);
+  }
+  assert.deepEqual(run(STATES.作業の終わり, [{ type: "drop_waiting" }], false).s, STATES.作業の終わり);
+  // 聞いていた確かめは取り下げ、起動したときの印も外す
+  assert.deepEqual(kinds(run(STATES.再開するか聞いている, [{ type: "drop_waiting" }], false).effects), ["withdraw_ask"]);
+  assert.deepEqual(kinds(run(STATES.起動したときの確かめ, [{ type: "drop_waiting" }], false).effects), ["resume_pending"]);
 });

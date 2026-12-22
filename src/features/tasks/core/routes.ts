@@ -9,7 +9,8 @@ import { implement, type Param } from "@/foundation/core/http/implement";
 import { parseId } from "@/foundation/core/http/input";
 import { idsBody } from "@/foundation/core/http/zodParts";
 import type { TaskChats } from "./chats";
-import type { TaskCleanup } from "./cleanup";
+import type { TaskClosings } from "./closing/index";
+import { closingBodySchema } from "./closing/schemas";
 import type { TaskEdits } from "./edits";
 import { GITHUB_WAIT_READ_MS, type TaskGitHubStatesApi } from "./githubStates";
 import type { TaskImports } from "./imports";
@@ -41,7 +42,6 @@ import {
   stepPatchSchema,
   viewpointPatchSchema,
   taskBranchSettingsSchema,
-  taskCleanupSchema,
   taskImportSchema,
   taskPatchSchema,
   taskPromptSchema,
@@ -71,9 +71,9 @@ export function taskRoutes(d: {
   start: TaskStart;
   imports: TaskImports;
   githubStates: TaskGitHubStatesApi;
-  cleanup: TaskCleanup;
+  closings: TaskClosings;
 }) {
-  const { service: s, structure, edits, proposals, chats, start, imports, githubStates, cleanup } = d;
+  const { service: s, structure, edits, proposals, chats, start, imports, githubStates, closings } = d;
   return implement(taskContract, {
     context: { projectId: d.projectParam, number: numberParam, stepId: numberParam, reviewId: numberParam, viewpointId: numberParam, findingId: numberParam, linkId: numberParam, refId: numberParam, proposalId: numberParam, chatId: numberParam, kind: kindParam },
     "GET /api/tasks": { run: () => s.index() },
@@ -112,16 +112,14 @@ export function taskRoutes(d: {
         return s.detail(projectId, number);
       },
     },
+    "GET /api/projects/:projectId/tasks/:number/cleanup": { run: ({ projectId, number }) => closings.planOf(projectId, number) },
     "POST /api/projects/:projectId/tasks/:number/cleanup": {
-      body: taskCleanupSchema,
-      run: async ({ projectId, number, body }) => {
-        await cleanup.cleanup(projectId, number, body.archive_chats);
-        return s.detail(projectId, number);
-      },
+      body: closingBodySchema,
+      run: ({ projectId, number, body }) => closings.close(projectId, number, body),
     },
     "DELETE /api/projects/:projectId/tasks/:number/cleanup-notice": {
       run: ({ projectId, number }) => {
-        cleanup.dismiss(projectId, number);
+        closings.dismiss(projectId, number);
         return s.detail(projectId, number);
       },
     },

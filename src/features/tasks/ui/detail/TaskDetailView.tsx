@@ -4,10 +4,10 @@ import { formatTaskNumber } from "@shared/chat/chatTask";
 import { EmptyState } from "@/foundation/ui/kit/EmptyState";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
+import { ClosingNotice } from "@/features/tasks/ui/closing/ClosingNotice";
 import { reloadTaskDetail, useTaskDetail } from "@/features/tasks/ui/stores";
 import type { TaskNav } from "@/features/tasks/ui/taskNav";
 import { TaskChats } from "./TaskChats";
-import { TaskCleanupNotice } from "./TaskCleanupNotice";
 import { TaskFiles } from "./TaskFiles";
 import { TaskGitHubLinks } from "./TaskGitHubLinks";
 import { TaskHeader } from "./TaskHeader";
@@ -65,7 +65,7 @@ export function TaskDetailView({ nav, number }: { nav: TaskNav; number: number }
         <ErrorText message={error} />
         <CancelReason projectId={nav.projectId} task={task} />
         <TaskNotices projectId={nav.projectId} task={task} />
-        <TaskCleanupNotice projectId={nav.projectId} detail={data} />
+        <ClosingNotice projectId={nav.projectId} task={task} />
         <TaskReviewFile nav={nav} task={task} />
         <TaskProposals detail={data} />
         <TaskFiles nav={nav} task={task} />

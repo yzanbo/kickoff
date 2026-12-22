@@ -1,4 +1,4 @@
-// 実行の状態から導く印（純粋）: 作業中か・「いま」を預かる理由・送信待ちを止めているか・書き直しを待っているか・足すところか
+// 実行の状態から導く印（純粋）: 作業中か・待っている再開があるか・「いま」を預かる理由・送信待ちを止めているか・書き直しを待っているか・足すところか
 import { isQueueAction } from "@shared/chat/queueActions";
 import { EMPTY_OUTBOX, restoreOutbox, type Outbox } from "@shared/chat/outbox";
 import type { HoldReason } from "@shared/chat/chatLive";
@@ -74,6 +74,18 @@ export function queuePaused(s: ChatRunState): boolean {
 export function waitingEdit(s: ChatRunState): boolean {
   const head = s.outbox.later[0];
   return !isBusy(s) && !s.gates.restart?.queued && head !== undefined && !queuePaused(s) && s.editing.later.includes(head.id);
+}
+
+/**
+ * 放っておくと動き出すか、続けるかを聞いてくるか（作業中なら false）: 通信・使用枠の待ち（時刻を調べている間も）・再開するかの確かめ・起動したときの確かめ・
+ * 書き直しの途中などで預かっている指示・止めていない送信待ち（いちばん上に線があれば送られないので除く）。やめ方は recovery.ts の dropWaiting
+ */
+export function waitsToResume(s: ChatRunState): boolean {
+  const { gates, outbox } = s;
+  const at = gates.recovery?.step.at;
+  if (isBusy(s) || at === "resuming") return false;
+  if (at === "wait" || at === "lookup" || at === "asking" || gates.restart?.interrupted) return true;
+  return outbox.now.some((m) => !m.post_compact) || (outbox.later.length > 0 && !outbox.paused && outbox.stops[0] !== 0);
 }
 
 /**

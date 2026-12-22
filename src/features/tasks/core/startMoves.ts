@@ -42,7 +42,9 @@ export function createStartMoves(
 ) {
   /** 頼むボタンで頼めるかを、チャットを作る前に確かめる（ロック中の［続ける］を断る。startMove も同じ決まりで断る） */
   function checkAsk(project: Project, number: number): void {
-    moves.refuseLocked(s.require(project, number), "user", undefined, lockAskNotice);
+    const t = s.require(project, number);
+    s.closing.refuse(t.id);
+    moves.refuseLocked(t, "user", undefined, lockAskNotice);
   }
 
   /**
@@ -64,6 +66,7 @@ export function createStartMoves(
       s.db,
       () => {
         const t = s.require(project, number);
+        s.closing.refuse(t.id);
         const button = startButtonOf(t.state, kind);
         if (button === null) throw new Conflict(cannotAskWith(t.state, kind));
         moves.refuseLocked(t, "user", undefined, lockAskNotice);

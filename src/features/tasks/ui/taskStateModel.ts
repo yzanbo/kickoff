@@ -1,13 +1,12 @@
 // タスクの状態を移す操作の一覧（状態のバッジ・一覧の右クリックの「状態を移す」）と、ロック中に移せない理由・確かめの文・完了・取消に添える選び
 import { hasStateHeads, TASK_PHASE_LABELS, TASK_STATE_LABELS, TASK_STATES, taskPhaseOf, taskTitle, type TaskPhase, type TaskState } from "@shared/chat/chatTask";
-import { ARCHIVED_EXPIRY_NOTE } from "@shared/chat/expiry";
-import { pinnedIncludedNote } from "@shared/chat/family";
 import type { Chat } from "@shared/chat/types";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import { handMoveBlockReason, reviewExitActionsOf } from "@shared/tasks/flow";
 import { lockChatLabel, lockMoveNotice, type TaskLock } from "@shared/tasks/lock";
 import { reviewingSideOf } from "@shared/tasks/reviews";
 import { PROPOSAL_KIND_LABELS, type TaskMoveVia, type TaskSummary } from "@shared/tasks/types";
+import { archiveHelpOf } from "./closing/closingModel";
 
 /** move = ほかの状態へ移す・done = 完了へ（確かめる）・cancel = 取消へ（理由を聞く） */
 export type StateActionKind = "move" | "done" | "cancel";
@@ -121,9 +120,9 @@ export function remainingWorktrees(chats: readonly Pick<Chat, "worktree_path">[]
 }
 
 /** アーカイブしていないタスクのチャットの数（「つないだチャットもアーカイブする」を出すか） */
-export const openChatCount = (chats: readonly Pick<Chat, "archived_at">[]): number => chats.filter((c) => c.archived_at === null).length;
+const openChatCount = (chats: readonly Pick<Chat, "archived_at">[]): number => chats.filter((c) => c.archived_at === null).length;
 
-/** 完了・取消にするときに添える選び（人のダイアログ）。openChats: アーカイブしていないタスクのチャットの数・pinnedChats: そのうち固定しているもの */
+/** 完了にするときに添える選び（人のダイアログ）。openChats: アーカイブしていないタスクのチャットの数・pinnedChats: そのうち固定しているもの */
 export interface ClosingChoices {
   openChats: number;
   pinnedChats: number;
@@ -138,22 +137,14 @@ export const closingChoicesOf = (chats: readonly Pick<Chat, "archived_at" | "pin
   worktrees: remainingWorktrees(chats, worktrees),
 });
 
-/** 人の完了・取消のダイアログと片付けの知らせで同じチェックの文 */
-export const ARCHIVE_CHATS_LABEL = "つないだチャットもアーカイブする";
-
-/** 「つないだチャットもアーカイブする」の添え書き（アーカイブはコアが作業中のチャットを除いて行う） */
-export const archiveChatsHelp = ({ openChats, pinnedChats }: Pick<ClosingChoices, "openChats" | "pinnedChats">): string =>
-  `タスクのチャット ${openChats} 件（作業中のものはアーカイブしません）。${pinnedChats > 0 ? pinnedIncludedNote(pinnedChats) : ""}${ARCHIVED_EXPIRY_NOTE}`;
-
 /**
- * 人の完了・取消のダイアログのチェック（どれもはじめは外れている）: チャットがあれば「つないだチャットもアーカイブする」、
+ * 人の完了のダイアログのチェック（どれもはじめは外れている）: チャットがあれば「つないだチャットもアーカイブする」、
  * 残っているワークツリーごとに「続けてワークツリー「…」を消す」（ダイアログにボタンを置けないので、変えたあといつものワークツリーを消すダイアログを出す）。
- * done: 完了にする（でなければ取消にする）
  */
-export function closingChecksOf(c: ClosingChoices, labelOf: (w: GitWorktree) => string, done: boolean): { label: string; help: () => string }[] {
-  const after = `${done ? "完了" : "取消"}にしたあと、ワークツリーを消すダイアログを出します`;
+export function closingChecksOf(c: ClosingChoices, labelOf: (w: GitWorktree) => string): { label: string; help: () => string }[] {
+  const after = "完了にしたあと、ワークツリーを消すダイアログを出します";
   return [
-    ...(c.openChats > 0 ? [{ label: ARCHIVE_CHATS_LABEL, help: () => archiveChatsHelp(c) }] : []),
+    ...(c.openChats > 0 ? [{ label: "つないだチャットもアーカイブする", help: () => archiveHelpOf({ chats: c.openChats, pinned: c.pinnedChats }) }] : []),
     ...c.worktrees.map((w) => ({ label: `続けてワークツリー「${labelOf(w)}」を消す`, help: () => after })),
   ];
 }

@@ -61,7 +61,7 @@ export class RunShell {
     this.trustAsks = new TrustAsks({ store: deps.store, approvals: deps.approvals });
     this.holds = new WorkplaceHolds({
       working: (chatId) => this.isBusy(chatId) || this.runs.peek(chatId)?.run.gates.recovery?.step.at === "resuming",
-      released: (chatId) => void (this.runs.peek(chatId) && this.dispatch(chatId, { type: "workplace_released" })),
+      released: (chatId, dropped) => void (this.runs.peek(chatId) && this.dispatch(chatId, { type: dropped ? "drop_waiting" : "workplace_released" })),
       freed: () => hooks.workplaceFreed(),
       clock: deps.clock,
       log: deps.log,

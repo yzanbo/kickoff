@@ -2,7 +2,7 @@
 // 変える操作は、変えたあとの 1 件の画面を返す（画面は知らせを待たずに入れ替える）。スマホには開かない（スマホはチャットの名前の番号とバッジだけ）
 import { empty, route, type Contract } from "@shared/foundation/contract";
 import type { TaskBranchSettings } from "./branches";
-import type { TaskCleanupBody } from "./cleanup";
+import type { ClosingBody, ClosingOutcome, ClosingPlan } from "./closing";
 import type { NewGitHubLinkBody, TaskGitHubStates } from "./githubLinks";
 import type { TaskPrompt, TaskPromptBody } from "./prompts";
 import type { CandidateFolderRef, CandidateFolderRenameBody, CandidatePatch, NewCandidateBody, NewCandidateFolderBody } from "./candidateBodies";
@@ -58,12 +58,15 @@ export const taskContract = {
    * 完了・取消なら archive_chats でつないだチャットもアーカイブする）
    */
   "PATCH /api/projects/:projectId/tasks/:number": route<TaskPatch, TaskDetail>(),
+  /** 片付けの計画（つないだチャットの様子と、そのチャットがいま使っているワークツリー。git を呼ぶので、1 件の画面を開いたときに読む） */
+  "GET /api/projects/:projectId/tasks/:number/cleanup": route<never, ClosingPlan>(),
   /**
-   * 片付けの知らせの［片付ける］（archive_chats ならつないだチャットもアーカイブする。作業中の家系は残す）。知らせを消して、変えたあとの 1 件を返す。
-   * 知らせが出ていない・つないだチャットが作業中なら、何も変えずに 409。ワークツリーは画面が 1 つずつ確かめて消す
+   * 選んだものを片付ける（最後まで待って答える）。to = 片付けたあとの状態（null ならいまのままで、知らせを消す）。見せたときから失うものが増えた・ブランチが変わったなどなら、
+   * 何も変えずに changed（新しい計画）。一部でもできなければ partial で、完了・知らせを消すまでは進めない（取消は、確かめのあと先に移す）。
+   * 片付けている途中・知らせが出ていない・つないだチャットが作業中（取消のほか）なら、何も変えずに 409
    */
-  "POST /api/projects/:projectId/tasks/:number/cleanup": route<TaskCleanupBody, TaskDetail>(),
-  /** 片付けの知らせを閉じる（×。印を消すだけで、いつでもできる。出ていなければ何もしない） */
+  "POST /api/projects/:projectId/tasks/:number/cleanup": route<ClosingBody, ClosingOutcome>(),
+  /** 片付けの知らせを閉じる（×。印を消すだけ。出ていなければ何もしない。片付けている途中は 409） */
   "DELETE /api/projects/:projectId/tasks/:number/cleanup-notice": route<never, TaskDetail>(),
   /** タスクを消す（フォルダを Kickoff のゴミ箱へ入れ、管理の情報を消す。つないだチャットは消さない。番号は使い直さない） */
   "DELETE /api/projects/:projectId/tasks/:number": empty(),
