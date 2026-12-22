@@ -6,12 +6,25 @@ import type { WorktreeTrashDetails } from "@shared/trash/types";
 import type { TrashApi } from "@/features/trash/core/index";
 import { copyTree, ratioProgress } from "@/foundation/core/files/copyTree";
 import { isDirectory } from "@/foundation/core/system/paths";
+import { listWorktrees, worktreeRootFor } from "@/foundation/core/workplace/worktrees";
+import { EXTERNAL_TRASH_DIR } from "./discard";
 
 /** 写している途中の入れ物の名前の後ろ（ゴミ箱の ID の形でなくなるので、ゴミ箱の取り込みが拾わない） */
 const PARTIAL_SUFFIX = ".copying";
 
 /** 写している途中の入れ物（ゴミ箱の件を本当に消すときに、打ち切った写しの残りも消す） */
 export const partialCopyOf = (trashBin: TrashApi, id: string) => path.join(trashBin.dirOf("worktree"), `${id}${PARTIAL_SUFFIX}`);
+
+/** 外付けの隠しフォルダがありうる場所（新しいワークツリーの置き場と、いまあるワークツリーの隣）。リポジトリを読めないプロジェクトは飛ばす */
+export async function externalPlacesOf(projects: readonly { repo_path: string }[]): Promise<string[]> {
+  const found = await Promise.all(
+    projects.map(async ({ repo_path }) => {
+      const roots = await Promise.all([worktreeRootFor(repo_path, "x"), listWorktrees(repo_path, { fresh: true }).then((all) => all.map((w) => w.root))]).catch(() => []);
+      return roots.flat().map((root) => path.join(path.dirname(root), EXTERNAL_TRASH_DIR));
+    }),
+  );
+  return [...new Set(found.flat())];
+}
 
 /** まだ外付けの隠しフォルダにある件か */
 export const awaitingCopy = (details: WorktreeTrashDetails) => Boolean(details.has_folder && details.place);

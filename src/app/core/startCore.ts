@@ -2,7 +2,7 @@ import path from "node:path";
 import { listBackups } from "@/foundation/core/db/backup";
 import { DB_FILE } from "@/foundation/core/db/db";
 import { DATABASE_MARK, readMeta } from "@/foundation/core/db/meta";
-import { prepareRestore, restoredMigrationBackupOf, writeRestorePlan, type FreshFolder, type RestorePlan } from "@/foundation/core/db/restore";
+import { givesUpFiles, prepareRestore, restoredMigrationBackupOf, writeRestorePlan, type FreshFolder, type RestorePlan } from "@/foundation/core/db/restore";
 import { assertDatabasePresent, findUsable, StartError, startFailureOf } from "@/foundation/core/db/startFailure";
 import { closeKernel, createKernel, type Kernel } from "@/foundation/core/kernel";
 import { serveCore, stopFeatures } from "@/foundation/core/serve";
@@ -93,12 +93,20 @@ async function assemble(k: Kernel, env: CoreEnv, plan: RestorePlan | null): Prom
   }
 }
 
+/** ファイルの直しを飛ばしたことの知らせ */
+const SKIPPED = { text: "控えに戻したあとのファイルの確かめが、続けて途中で止まったので、飛ばして起動しました。ゴミ箱のものは、日数がたっても消しません。", path: null };
+
 /** ファイルの直し。ここまで来れば DB は使えるので、済まなかった機能の分だけを次の起動に残す（起動は止めない） */
 async function repairFiles(k: Kernel, assembled: AppAssembly, plan: RestorePlan): Promise<void> {
   const { dataDir } = k.paths;
-  const files: RestorePlan = plan.state === "files" ? plan : { ...plan, state: "files", pending: plan.kind === "restore" ? [...RESTORE_FILE_STEPS] : [] };
+  if (givesUpFiles(plan)) {
+    k.log.warn(`控えに戻したあとのファイルの直し（${plan.pending.join("・")}）が続けて途中で止まったので、飛ばします`);
+    for (const f of assembled.features) if (plan.pending.includes(f.name)) f.skipAfterRestore?.();
+    return rememberReplaced(k.db, plan, [SKIPPED], dataDir);
+  }
+  const files: RestorePlan = plan.state === "files" ? plan : { ...plan, state: "files", tries: 1, pending: plan.kind === "restore" ? [...RESTORE_FILE_STEPS] : [] };
   writeRestorePlan(dataDir, files);
   const { pending, leftovers } = await repairRestoredFiles(assembled.features, files.pending, { id: files.id, backupAt: files.backupAt ?? files.decidedAt, decidedAt: files.decidedAt }, k.log);
   rememberReplaced(k.db, files, leftovers, dataDir);
-  writeRestorePlan(dataDir, pending.length > 0 ? { ...files, pending } : null);
+  writeRestorePlan(dataDir, pending.length > 0 ? { ...files, tries: 0, pending } : null);
 }

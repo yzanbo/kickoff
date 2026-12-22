@@ -6,6 +6,7 @@ import { onTestFinished, test, vi } from "vitest";
 import { MEETING_RECORDING_DATA_FOLDER } from "@shared/meetingRecording/types";
 import { TASK_BACKUP_FILE } from "@shared/tasks/names";
 import type { RestoreContext } from "@/foundation/core/feature";
+import { gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { fakeClaudeSdk } from "@/features/ai/core/testing";
 import { createRecordingStore } from "@/features/meetingRecording/core/store";
@@ -82,6 +83,9 @@ test("控えのあとに進んだファイルを失わず、控えの時点の�
       at.session = path.join(projects, a.project.repo_path.replace(/[^a-zA-Z0-9]/g, "-"), `${SESSION}.jsonl`);
       fs.mkdirSync(path.dirname(at.session), { recursive: true });
       fs.writeFileSync(at.session, "会話の記録");
+      // 同じ名前のフォルダは、サブエージェントの記録
+      fs.mkdirSync(at.session.replace(/\.jsonl$/, ""));
+      fs.writeFileSync(path.join(at.session.replace(/\.jsonl$/, ""), "agent.jsonl"), "サブエージェントの記録");
     },
     async (a) => {
       const params = { projectId: a.project.id };
@@ -91,7 +95,7 @@ test("控えのあとに進んだファイルを失わず、控えの時点の�
       at.outside = path.join(noteDirOf(a), "控えのあと.md");
       fs.writeFileSync(at.outside, "控えのあとに書いて消した");
       await a.trashBin.putPath(at.outside, { projectId: a.project.id });
-      await a.trashBin.putPath(at.session, { projectId: a.project.id, kind: "session" });
+      await a.trashBin.putPath(at.session, { projectId: a.project.id, kind: "session", companions: [at.session.replace(/\.jsonl$/, "")] });
       for (const name of ["202612230100-aaaaaa", "202612230300-cccccc"]) {
         fs.mkdirSync(path.join(a.k.paths.dataDir, MEETING_RECORDING_DATA_FOLDER, name), { recursive: true });
         fs.writeFileSync(path.join(a.k.paths.dataDir, MEETING_RECORDING_DATA_FOLDER, name, "1.wav"), "音声");
@@ -134,6 +138,7 @@ test("控えのあとに進んだファイルを失わず、控えの時点の�
 
   // ゴミ箱: まだ使う会話記録は元の場所へ、控えのあとに入れたものは別のフォルダへ。プロジェクトの「一緒に消す」は外れる
   assert.equal(fs.readFileSync(at.session, "utf8"), "会話の記録");
+  assert.equal(fs.readFileSync(path.join(at.session.replace(/\.jsonl$/, ""), "agent.jsonl"), "utf8"), "サブエージェントの記録");
   const keptTrash = path.join(dataDir, `trash-kept-${ctx.id}`);
   const files = () => (fs.readdirSync(keptTrash, { recursive: true }) as string[]).filter((f) => f.endsWith(".md"));
   assert.equal(files().length, 1);
@@ -165,7 +170,7 @@ test("直しの途中で落ちて流し直しても同じ結果になり、ゴ�
   );
   const waiting = fs.readdirSync(trashDir).sort();
   assert.equal(waiting.length, 2);
-  core.trashBin.useOrphanHomes(() => {
+  core.trashBin.repairSources.useOrphanHomes(() => {
     throw new Error("わざと失敗");
   });
   assert.deepEqual((await repairFiles()).pending, ["trash"]);
@@ -174,7 +179,7 @@ test("直しの途中で落ちて流し直しても同じ結果になり、ゴ�
   await core.trashBin.list(core.project.id);
   assert.deepEqual(fs.readdirSync(trashDir).sort(), waiting);
 
-  core.trashBin.useOrphanHomes(() => null);
+  core.trashBin.repairSources.useOrphanHomes(() => null);
   assert.deepEqual(await repairFiles(["trash"]).then((r) => [r.pending, r.leftovers.length]), [[], 1]);
   assert.deepEqual(fs.readdirSync(path.join(dataDir, `trash-kept-${ctx.id}`)).sort(), waiting);
   assert.equal((await repairFiles(["trash"])).leftovers.length, 1);
@@ -196,4 +201,66 @@ test("どの表も、控えに戻したあとに直すか、そのままでよ�
   const { k } = setup({ features: ["settings"] });
   const tables = (k.db.prepare("SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'chat_event_search_%'").all() as { name: string }[]).map((r) => r.name);
   assert.deepEqual(tables.sort(), [...REPAIRED, ...AS_IS].sort());
+});
+
+test("別の置き場: AI に見せないノートはその中でよけ、外付けの隠しフォルダのワークツリーは動かさず、どちらも場所を知らせる", async () => {
+  const at = { hidden: "", external: "" };
+  const { ctx, repairFiles, dataDir } = await restoredAfter(
+    async (a) => void gitRepo({ dir: a.project.repo_path, files: { "a.txt": "a\n" } }),
+    async (a) => {
+      const note = path.join(tempDir(), "秘密.md");
+      fs.writeFileSync(note, "見せない");
+      at.hidden = a.trashBin.dirOf("ai_hidden_note");
+      await a.trashBin.putPath(note, { projectId: a.project.id, kind: "ai_hidden_note" });
+      at.external = path.join(`${fs.realpathSync(a.project.repo_path)}-worktrees`, ".kickoff-trash");
+      fs.mkdirSync(path.join(at.external, "11111111-2222-4333-8444-666666666666", "item", "feat"), { recursive: true });
+      fs.writeFileSync(path.join(at.external, "11111111-2222-4333-8444-666666666666", "item", "feat", "b.txt"), "b");
+    },
+  );
+  const kept = path.join(at.hidden, `kept-${ctx.id}`);
+  // 途中で落ちて流し直しても、同じ場所を知らせる
+  for (let i = 0; i < 2; i++) {
+    const { pending, leftovers } = await repairFiles();
+    assert.deepEqual([pending, leftovers.map((l) => l.path)], [[], [kept, at.external]]);
+  }
+  const files = (fs.readdirSync(kept, { recursive: true }) as string[]).filter((f) => f.endsWith(".md"));
+  assert.deepEqual([files.length, fs.readdirSync(at.external).length], [1, 1]);
+  // AI が読める保存先の直下には出さない
+  assert.equal(fs.existsSync(path.join(dataDir, `trash-kept-${ctx.id}`)), false);
+});
+
+test("置き場を読めないときは直し済みにせず、読めるようになった次の起動でよける", async () => {
+  const { ctx, repairFiles, trashDir, dataDir } = await restoredAfter(
+    async () => {},
+    async (a) => {
+      fs.writeFileSync(path.join(a.project.repo_path, "a.txt"), "a");
+      await a.trashBin.putPath(path.join(a.project.repo_path, "a.txt"), { projectId: a.project.id });
+    },
+  );
+  fs.chmodSync(trashDir, 0o000);
+  onTestFinished(() => {
+    if (fs.existsSync(trashDir)) fs.chmodSync(trashDir, 0o700);
+  });
+  assert.deepEqual((await repairFiles()).pending, ["trash"]);
+  fs.chmodSync(trashDir, 0o700);
+  assert.deepEqual((await repairFiles(["trash"])).pending, []);
+  assert.equal(fs.readdirSync(path.join(dataDir, `trash-kept-${ctx.id}`)).length, 1);
+});
+
+test("書きかけで止まったタスクの記録の写しは、次の起動で写し直す", async () => {
+  const { core, ctx, repairFiles } = await restoredAfter(
+    async (a) => void (await a.api("POST /api/projects/:projectId/tasks", { params: { projectId: a.project.id }, body: { name: "進める" } })),
+    async (a) => {
+      const file = path.join(noteDirOf(a), "タスク", "0001_進める", TASK_BACKUP_FILE);
+      fs.writeFileSync(file, "控えのあとの記録");
+      const later = new Date(Date.now() + 1000);
+      fs.utimesSync(file, later, later);
+    },
+  );
+  const folder = path.join(noteDirOf(core), "タスク", "0001_進める");
+  const kept = `.kickoff-task.before-restore-${ctx.id}.json`;
+  fs.writeFileSync(path.join(folder, `${kept}.tmp`), "控え");
+  assert.deepEqual((await repairFiles(["tasks"])).pending, []);
+  assert.equal(fs.readFileSync(path.join(folder, kept), "utf8"), "控えのあとの記録");
+  assert.equal(fs.existsSync(path.join(folder, `${kept}.tmp`)), false);
 });

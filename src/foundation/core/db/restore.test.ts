@@ -6,7 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { test, vi } from "vitest";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { DB_BACKUPS_FOLDER, DB_FILE, DB_RESTORE_FILE } from "./db";
-import { prepareRestore, readRestorePlan, writeRestorePlan, type RestoreChoice } from "./restore";
+import { givesUpFiles, prepareRestore, readRestorePlan, writeRestorePlan, type RestoreChoice } from "./restore";
 import { clearPage, kickoffDb } from "./testing";
 
 const NOON = Date.UTC(2026, 11, 23, 12);
@@ -165,9 +165,11 @@ test("直しの途中で落ち続けたら、4 回目は始めずに投げる。
   assert.equal(contentsOf(dir)[DB_FILE], "古い控え");
 });
 
-test("ファイルの直しだけが残っているときは、数えずにそのまま返す", () => {
+test("ファイルの直しの途中で止まり続けたら、投げずに、飛ばす印の付いた進み具合を返し続ける", () => {
   const dir = brokenDir();
   const plan = run(dir, restoreNew)!;
   writeRestorePlan(dir, { ...plan, state: "files", pending: ["trash"] });
-  for (let i = 0; i < 5; i++) assert.deepEqual(run(dir, null)?.pending, ["trash"]);
+  const seen = Array.from({ length: 5 }, () => run(dir, null)!);
+  assert.deepEqual(seen.map(givesUpFiles), [false, false, true, true, true]);
+  for (const { pending } of seen) assert.deepEqual(pending, ["trash"]);
 });

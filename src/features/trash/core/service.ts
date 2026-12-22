@@ -13,7 +13,7 @@ import { TrashPurger } from "./purger";
 import { move } from "./trashFiles";
 import { restoreStored } from "./restoreFiles";
 import { readInbox } from "./inbox";
-import { repairTrash } from "./afterRestore";
+import { createRepairSources, repairTrash } from "./afterRestore";
 import { hold, measureLater, moveCompanions, moveTogether, storedParts, type StoredParts } from "./holder";
 
 /** 片付け（期限の来たものを本当に消す・AI が kickoff-trash で入れたものを覚える）を流す間隔 */
@@ -81,17 +81,17 @@ export class TrashService {
     this.sweepSteps.push(step);
   }
 
-  /** 控えに戻したあと、覚え書きのないものの元の場所を中身の名前から引く関数（chat が登録する: まだ使っている会話記録。分からなければ null） */
-  private homeOf: (name: string) => string | null = () => null;
-  useOrphanHomes(homeOf: (name: string) => string | null): void {
-    this.homeOf = homeOf;
-  }
+  /** 控えに戻したあとの直し（afterRestore.ts）のために、上の機能が登録するもの */
+  readonly repairSources = createRepairSources();
   /** 控えに戻したあとの直しが済んでいない間は、片付けも取り込みも止める（覚え書きが前に戻っていて、残すものまで消すため） */
   private held = false;
+  holdSweep(): void {
+    this.held = true;
+  }
   /** 控えに戻したあとの直し（afterRestore.ts）。投げたら、次の起動で直し終えるまで片付けを止めたままにする */
   async repairAfterRestore(ctx: RestoreContext): Promise<RestoreLeftover[]> {
     this.held = true;
-    const left = await repairTrash({ items: this.deps.items, dir: this.deps.dir, placeOf: (item) => this.placeOf(item), handlerOf: (kind) => this.handlers.get(kind), homeOf: this.homeOf }, ctx);
+    const left = await repairTrash({ items: this.deps.items, dir: this.deps.dir, otherDirs: [...this.places.values()], sources: this.repairSources, placeOf: (item) => this.placeOf(item), handlerOf: (kind) => this.handlers.get(kind) }, ctx);
     this.held = false;
     // 控えのあとに AI が入れたものは、入れた時刻のファイルから取り込むので、日数はそのあとで数え直す
     await this.importInbox();

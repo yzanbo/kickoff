@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
 import { DB_BACKUPS_FOLDER, DB_FILE, DB_RESTORE_FILE, openDb } from "@/foundation/core/db/db";
-import type { RestoreChoice } from "@/foundation/core/db/restore";
+import { readRestorePlan, writeRestorePlan, type RestoreChoice } from "@/foundation/core/db/restore";
 import { StartError } from "@/foundation/core/db/startFailure";
 import { breakHeader } from "@/foundation/core/db/testing";
 import { afterTest } from "@/foundation/core/testing/afterTest";
@@ -125,4 +125,36 @@ test("戻したあとの直しが失敗しても、戻す前の DB で起動で�
   await (await t.start({ kind: "undo" })).close();
   assert.deepEqual(t.titles(), ["古い控えのチャット", "新しい控えのチャット", "控えのあとのチャット"]);
   assert.equal(t.names().some((n) => n.startsWith(`${DB_FILE}.broken-`)), false);
+});
+
+test("前に戻したときの知らせが控えに入っていても、今回の日付と、今回よけた DB の場所を知らせる", async () => {
+  const t = await setup();
+  await (await t.start({ kind: "restore", name: OLDER })).close();
+  // 知らせを閉じないうちに取った控え
+  fs.copyFileSync(t.file, t.backupFile(NEWER));
+  await (await t.start({ kind: "restore", name: NEWER })).close();
+  const saved = JSON.parse(t.query<{ value: string }>("SELECT value FROM meta WHERE key = 'db_replaced'")[0].value) as { backup_at: string; leftovers: { path: string | null }[] };
+  assert.equal(saved.backup_at, "2026-12-22T12:00:00.000Z");
+  const aside = saved.leftovers.flatMap((l) => (l.path?.includes(".broken-") ? [l.path] : []));
+  assert.equal(aside.length, 1);
+  // 1 回目によけたものではない
+  assert.equal(aside[0], t.names().filter((n) => /\.broken-\w+$/.test(n)).sort().map((n) => path.join(t.dataDir, n)).at(-1));
+});
+
+test("ファイルの直しが残ったまま、もう一度別の控えに戻せる。途中で止まり続けたら、飛ばして起動する", async () => {
+  const t = await setup();
+  const plan = () => readRestorePlan(t.dataDir);
+  const trash = path.join(t.dataDir, "trash");
+  fs.chmodSync(trash, 0o000);
+  afterTest(() => fs.chmodSync(trash, 0o700));
+  await (await t.start({ kind: "restore", name: NEWER })).close();
+  assert.deepEqual([plan()?.state, plan()?.pending, plan()?.tries], ["files", ["trash"], 0]);
+  await (await t.start({ kind: "restore", name: OLDER })).close();
+  assert.deepEqual([t.titles(), plan()?.pending], [["古い控えのチャット"], ["trash"]]);
+  // 直しを始めたまま、何も返さずに 3 回落ちた
+  writeRestorePlan(t.dataDir, { ...plan()!, tries: 3 });
+  fs.chmodSync(trash, 0o700);
+  for (let i = 0; i < 2; i++) await (await t.start()).close();
+  assert.deepEqual([plan()?.pending, fs.existsSync(path.join(trash, "1-x", "a.txt"))], [["trash"], true]);
+  assert.match(t.query<{ value: string }>("SELECT value FROM meta WHERE key = 'db_replaced'")[0].value, /飛ばして起動しました/);
 });

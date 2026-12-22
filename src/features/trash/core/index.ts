@@ -45,6 +45,7 @@ export function createTrash(k: Kernel, deps: TrashDeps, env: TrashEnv): CoreFeat
     api: trashBin,
     routes: [trashRoutes({ projectParam: idParam((id) => deps.projects().get(id), "プロジェクトが見つかりません"), items, trashBin })],
     afterRestore: (ctx) => trashBin.repairAfterRestore(ctx),
+    skipAfterRestore: () => trashBin.holdSweep(),
     start: () => trashBin.start(),
     stop: () => trashBin.close(),
   };

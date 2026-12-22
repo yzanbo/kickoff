@@ -44,6 +44,8 @@ export interface CoreFeature<Api = unknown> {
    * 途中で落ちる・投げると次の起動でもう一度呼ぶので、済んだ所を二度直さないように書く
    */
   afterRestore?(ctx: RestoreContext): Promise<RestoreLeftover[]>;
+  /** afterRestore の途中で何度も止まるので、飛ばして起動する（起動のたびに呼ぶ。直していないまま動くと失うものを、守る所） */
+  skipAfterRestore?(): void;
   /** 待ち受けを始めたあとに呼ぶ（作った順） */
   start?(): void;
   /** 止める（serve.ts の close の順） */

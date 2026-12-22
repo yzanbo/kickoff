@@ -27,7 +27,7 @@ export function setupChatTrash(input: {
   // Kickoff が作ったセッションのうち、どのチャットからも使われなくなったものの会話記録を、ゴミ箱の片付けのたびにゴミ箱へ（ほかの Kickoff を調べられないときは片付けない）
   if (sessionsElsewhere) trashBin.addSweepStep(() => sweepUnusedSessions({ store, providers, trashBin, sessionsElsewhere }));
   // 控えに戻すと、乗り換える前の会話記録をまた使うことがある。控えのあとにゴミ箱へ入れていたら、元の場所を教えて戻させる（記録と同じ名前のフォルダも）
-  trashBin.useOrphanHomes((name) => {
+  trashBin.repairSources.useOrphanHomes((name) => {
     const id = name.replace(/\.jsonl$/, "");
     const session = store.agentSessions.get(id);
     const file = session && store.events.sessionInUse(id) ? providers[session.provider].sessions?.fileOf?.(id, session.cwd) : undefined;

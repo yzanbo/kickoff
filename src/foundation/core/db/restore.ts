@@ -28,7 +28,7 @@ export interface RestorePlan {
   backupAt: number | null;
   /** 利用者が選んだ日時（ms） */
   decidedAt: number;
-  /** 直しを始めた回数 */
+  /** 直しを始めた回数（fix と files で別に数える。files は、最後まで流せたら 0 に戻す = 済まなかった機能を何度でも試す） */
   tries: number;
   /** ファイルの直しがまだの機能 */
   pending: string[];
@@ -40,8 +40,10 @@ export interface FreshFolder {
   keep?: readonly string[];
 }
 
-/** 直しを始めてよい回数。何も返せずに落ち続けるときに、同じ直しを繰り返さず利用者に聞く */
+/** 直しを始めてよい回数。何も返せずに落ち続けるときに、同じ直しを繰り返さない（DB の直しなら利用者に聞き、ファイルの直しなら飛ばして起動する） */
 const MAX_TRIES = 3;
+/** ファイルの直しの途中で何度も止まったので、飛ばすか */
+export const givesUpFiles = (plan: RestorePlan): boolean => plan.state === "files" && plan.tries > MAX_TRIES;
 /** 控えの写し（中身を確かめるまで入れ替えない） */
 const COPYING = `${DB_FILE}.restoring`;
 /** 使われないまま入れ替えた控えの写しの名前の頭（元の控えは db-backups にあるので、入れ替えが済んだら消す） */
@@ -109,8 +111,9 @@ export function prepareRestore(input: RestoreInput): RestorePlan | null {
     writeRestorePlan(dataDir, next);
     plan = finishMoves(dataDir, next);
   }
-  if (plan?.state !== "fix") return plan;
-  if (plan.tries >= MAX_TRIES) throw new Error("控えに戻したあとの直しが、続けて途中で止まりました");
+  if (!plan) return null;
+  if (plan.state === "fix" && plan.tries >= MAX_TRIES) throw new Error("控えに戻したあとの直しが、続けて途中で止まりました");
+  if (givesUpFiles(plan)) return plan;
   plan = { ...plan, tries: plan.tries + 1 };
   writeRestorePlan(dataDir, plan);
   return plan;

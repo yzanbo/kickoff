@@ -1,6 +1,5 @@
 // DB を控えに戻したあとの、タスクの直し。タスクのフォルダの控え（.kickoff-task.json）は DB より新しいことがあり、次の読み直しで DB の中身に
 // 書き直されて消えるので、その前に別の名前で写しておく（名前は替えない: フォルダの名前が変わったタスクを、控えの番号で見つけ直すため）
-import { constants } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { CANDIDATE_BACKUP_FILE, TASK_BACKUP_FILE } from "@shared/tasks/names";
@@ -23,7 +22,10 @@ async function keepNewer(dir: string, file: string, ctx: RestoreContext): Promis
     throw e;
   });
   if (!st || st.mtimeMs <= ctx.backupAt) return false;
-  await fs.copyFile(from, to, constants.COPYFILE_EXCL);
+  // 途中で落ちた書きかけを、次の起動で「写してある」と取り違えないよう、写し終えてから名前を付ける
+  const writing = `${to}.tmp`;
+  await fs.copyFile(from, writing);
+  await fs.rename(writing, to);
   return true;
 }
 
