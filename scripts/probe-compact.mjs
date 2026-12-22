@@ -3,6 +3,8 @@
 // 本物のバイナリを起動するので npm test・Git のフックには入れない。
 //   終わりのコード: 0 = 決まりどおり・1 = 余白かモデルの名前が決まりと違う（autoCompact.ts の定数か、claude/turnTracker.ts の名前の引き方を直す）・2 = 動かせなかった
 //   既定の枠と、40 万トークンを超えて再開した会話の枠は、Claude Code の側の都合で変わる（Kickoff は実測で追う）ので、値を出すだけにする
+// 本番の既定の枠は最初の返答が届くまで決まらず（claude/internals.ts の nextCompactWindow）、模擬では初めから決まっている。SDK を上げたら、開発版で上限が「既定」の
+// 1M のモデルのチャットに 1 回送り、メーターの線が 1M の手前（約 967k）でなく、実際に圧縮が始まる約 367k に出ることも見る
 // ほかの AI は、始まる位置を模擬では確かめられない。上限を 100k にしたチャットを開発版で圧縮まで動かし、次と比べる:
 //   Codex・Copilot … 記録（chat_events）の compact の pre_tokens と、メーターの線の位置
 //   agy            … 自動の圧縮を知らせないので、メーターの使用量が落ちた所
@@ -79,9 +81,11 @@ async function measure({ model, window = null, resume, tokens = 1_000 }) {
     const q = query({ prompt: prompt(), options: { cwd, env, model, resume, abortController, settingSources: [], ...(window ? { settings: { autoCompactWindow: window } } : {}) } });
     let usage = null;
     for await (const msg of q) {
-      if (msg.type === "system" && msg.subtype === "init") usage = q.getContextUsage({ detail: "summary" });
+      // 結果を待つ間に読みが失敗しても落ちないよう、失敗もここで受けておく（下で投げ直す）
+      if (msg.type === "system" && msg.subtype === "init") usage = q.getContextUsage({ detail: "summary" }).then((read) => ({ read }), (error) => ({ error }));
       if (msg.type !== "result") continue;
-      const read = await usage;
+      const { read, error } = (await usage) ?? { error: new Error("init が届きませんでした") };
+      if (error) throw error;
       close();
       return { sessionId: msg.session_id, window: read.rawMaxTokens, at: read.autoCompactThreshold, enabled: read.isAutoCompactEnabled, model: read.model, resultModels: Object.keys(msg.modelUsage) };
     }
