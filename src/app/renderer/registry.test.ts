@@ -325,7 +325,7 @@ test("⌘K に出す操作の線引き: group を持つのは、どこで開い�
     ["chat.new", "notes.newNote", "terminal.new"],
     ["settings.open", "settings.shortcuts", "chatList.activeChats", "palette.contentSearch", "files.codeSearch", "ports.open"],
     ["allViews.projects", "allViews.notes", "allViews.github", "allViews.docker", "allViews.changes", "allViews.db"],
-    ["sidebar.toggle", "projects.toggleToolPanel", "terminal.toggleBottom", "projects.switchBoardChats", "conversation.toggleHeaderRow", "notes.toggleHiddenFiles"],
+    ["sidebar.toggle", "projects.toggleToolPanel", "terminal.toggleBottom", "projects.switchBoardChats", "tasks.toggleHeaderTasks", "conversation.toggleHeaderRow", "notes.toggleHiddenFiles"],
     ["document.saveAll", "palette.clearRecents"],
   ].flat();
   const aimed = ["chat.newChild", "chat.rename", "chat.archive", "chatPanel.toggleSide", "panel.reopenClosedTab"];

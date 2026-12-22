@@ -1,0 +1,12 @@
+@layer feature {
+  /*
+   * 行の左端の印の置き場（タスクはチャットの状態の点。ツールパネルの一覧のタスク候補の行も、ファイルのアイコンを入れて使う）。
+   * 印のない行も同じ幅を空けて、名前の頭をそろえる（幅は状態の点 .status-slot と同じ）
+   */
+  .task-row-lead {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 16px;
+  }
+}

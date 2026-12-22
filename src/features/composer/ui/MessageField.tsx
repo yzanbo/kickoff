@@ -104,6 +104,8 @@ export function useMessageField(input: MessageFieldInput) {
     if (action?.kind === "submit") {
       e.preventDefault();
       submit(action.how);
+    } else if (action?.kind === "held") {
+      e.preventDefault();
     } else if (action?.kind === "cancel") {
       consumeKey(e);
       onCancel?.();

@@ -69,6 +69,7 @@ export function useBottomPanel(scope: PanelScope, targets: TerminalTarget[]) {
     terminals: nativeTerminal() ? targets : [],
     toggle,
     toggleMaximized: () => setMaximized((m) => !m),
+    unmaximize: () => setMaximized(false),
     /** 上の端のつまみに渡す */
     resizeHandle: resize.handle,
     /** パネルの要素に渡す */

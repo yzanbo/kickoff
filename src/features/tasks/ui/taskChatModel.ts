@@ -10,6 +10,15 @@ import { ancestorsOf, byActive } from "@/features/chat/ui";
 export const chatInTask = (chat: Chat, projectId: number, number: number): boolean => chat.project_id === projectId && chat.task?.number === number;
 
 /**
+ * タスクと一緒に開くチャット: 作業を頼まれたチャット（worker_chat_id。子チャットのこともある）、なければ最後に動いた親のないチャット、なければ null。
+ * chats は画面が知っているプロジェクトのチャット。どちらの決め方でも、いまこのタスクにつながる、アーカイブしていない、ノートのものでないチャットだけ
+ */
+export function taskChatToOpen(task: Pick<TaskSummary, "number" | "worker_chat_id">, projectId: number, chats: readonly Chat[]): Chat | null {
+  const linked = chats.filter((c) => !c.archived_at && c.note_path === null && chatInTask(c, projectId, task.number));
+  return linked.find((c) => c.id === task.worker_chat_id) ?? linked.filter((c) => c.parent_chat_id === null).sort(byActive)[0] ?? null;
+}
+
+/**
  * チャットの知らせを 1 件に当てる（並んでいて、まだこのタスクにつながっているチャットだけ置き換える）。
  * 入った・出たはここでは変えない（並びに要るほかのチャットも変わりうるので、chatMembershipChanged で読み直す）
  */

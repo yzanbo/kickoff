@@ -35,6 +35,7 @@ export const SHORTCUT_LAYOUT: Record<ShortcutCategory, readonly string[]> = {
     "navigation.forward",
     ...dirs("allViews", ["projects", "notes", "github", "docker", "changes", "db"]),
     "projects.switchBoardChats",
+    "tasks.toggleHeaderTasks",
     "settings.open",
     "settings.shortcuts",
     "paletteFilter.next",

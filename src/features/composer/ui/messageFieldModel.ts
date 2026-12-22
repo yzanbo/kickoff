@@ -27,11 +27,11 @@ function submitHowOf(e: KeyInput, keys: FieldKeys): SubmitHow | null {
   return matchKeyOf(e, keys.submit) ? "plain" : null;
 }
 
-/** キーをどう扱ったか（submit = 送る。how はどのキーで送ったか・handled = 呼ぶ側か音声が扱った・cancel = やめる） */
-export type FieldKeyAction = { kind: "submit"; how: SubmitHow } | { kind: "handled" | "cancel" } | null;
+/** キーをどう扱ったか（submit = 送る。how はどのキーで送ったか・held = 送るキーを押したままの繰り返しで、送らず改行もしない・handled = 呼ぶ側か音声が扱った・cancel = やめる） */
+export type FieldKeyAction = { kind: "submit"; how: SubmitHow } | { kind: "held" | "handled" | "cancel" } | null;
 
 /**
- * 欄のキーを見る順:
+ * 欄のキーを見る順（送るキーを押したままの繰り返しは、どれより先に捨てる。別の所で押した Enter を持ったまま欄にピントが移ると、書きかけが送られるため）:
  * 1. 録音中の送るキー（起こした文を入れてから送る。候補の一覧より先）
  * 2. 呼ぶ側（候補の一覧・前の発言の呼び出し。扱ったら true）
  * 3. 音声（録音の開始・停止・録音中のやめるキー。扱ったら true）
@@ -44,6 +44,7 @@ export function fieldKeyAction(
   f: { recording: boolean; cancellable: boolean; caller: () => boolean; voice: () => boolean },
 ): FieldKeyAction {
   const how = submitHowOf(e, keys);
+  if (how && e.repeat) return { kind: "held" };
   if (f.recording && how) return { kind: "submit", how };
   if (f.caller() || f.voice()) return { kind: "handled" };
   if (how) return { kind: "submit", how };

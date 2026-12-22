@@ -1,0 +1,6 @@
+@layer feature {
+  /* 見出しの切り替えの右のボタン（大きさと色は見出しの行の決まり .project-title-row .icon-button のまま） */
+  .header-tasks-button {
+    flex: none;
+  }
+}
