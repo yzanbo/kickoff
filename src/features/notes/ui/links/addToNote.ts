@@ -1,12 +1,13 @@
 // チャットの文をノートにする（新しいノートを作る・AI で要約して新しいノートを作る・既存のノートに追記・既存のノートに AI で組み込んで書き直す）。
 // 画面は移らず（続けてほかの文もノートできるように）、画面の下に進行中の知らせを出す（要約は数秒かかる）。
-// 終わったら知らせの「開く」で、設定の開き方（右の欄 / 別ウィンドウ）でそのノートを開ける（openNoteFromChat）
+// 終わったら知らせの「開く」で、設定の開き方（右の欄 / 別ウィンドウ。開く範囲の中で押したなら、その範囲）でそのノートを開ける
 import { baseName } from "@shared/foundation/path";
 import { notesApi } from "@/features/notes/ui/api";
 import { invalidateNoteList } from "@/features/notes/ui/store";
 import { reportFailure } from "@/foundation/ui/kit/ask";
 import { showProgressToast } from "@/foundation/ui/kit/toast";
-import { openNoteFromChat } from "@/features/notes/ui/openNote";
+import { openNoteIn } from "@/features/notes/ui/openNote";
+import type { OpenScope } from "@/foundation/ui/navigation/openScope";
 
 /**
  * ノートへの入れ方: new = 選択部分をそのまま新しいノートにする / summarize = AI で要約して新しいノートにする /
@@ -41,10 +42,12 @@ interface AddToNoteInput {
   mode: NoteAddMode;
   /** 足す・まとめる先のノート（append / merge のとき。new / summarize は新しいノート「<チャット名> チャットノート<n>」） */
   target: string | null;
+  /** 押した所の開く範囲（範囲の外なら null） */
+  scope: OpenScope | null;
 }
 
 /** チャットの文をノートにする（失敗はお知らせで出す） */
-export async function addToNote({ projectId, chatId, text, mode, target }: AddToNoteInput): Promise<void> {
+export async function addToNote({ projectId, chatId, text, mode, target, scope }: AddToNoteInput): Promise<void> {
   const texts = MODE_TEXTS[mode];
   const existing = needsTargetNote(mode);
   const progress = showProgressToast(texts.busy);
@@ -58,7 +61,7 @@ export async function addToNote({ projectId, chatId, text, mode, target }: AddTo
       folder: null,
     } });
     invalidateNoteList(projectId);
-    progress.done(texts.done(baseName(ref.path)), { label: "開く", run: () => openNoteFromChat({ projectId, path: ref.path, chatId }) });
+    progress.done(texts.done(baseName(ref.path)), { label: "開く", run: () => openNoteIn(scope, { projectId, path: ref.path, chatId }) });
   } catch (e) {
     progress.fail(texts.failed);
     void reportFailure(texts.failed)(e);

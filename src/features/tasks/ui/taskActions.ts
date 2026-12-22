@@ -11,7 +11,7 @@ import { confirmLeaveNote, noteDocKey, trashNote } from "@/features/notes/ui";
 import { confirmRemoveWorktree } from "@/features/worktrees/ui";
 import { tasksApi } from "./api";
 import { taskDraftRemoval } from "./detail/addDrafts";
-import { prepareLeave } from "./prepareLeave";
+import { prepareLeave } from "@/foundation/ui/document/prepareLeave";
 import { taskWindowHeads } from "./related/relatedRequests";
 import { forgetCandidateItem, forgetTask, putCandidateItem, putTaskDetail } from "./stores";
 import { closingChecksOf, closingChoicesOf, closingPicksOf, doneConfirmTitle, NO_CLOSING_CHOICES, type ClosingChoices, type StateAction } from "./taskStateModel";

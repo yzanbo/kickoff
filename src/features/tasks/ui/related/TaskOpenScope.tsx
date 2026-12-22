@@ -6,7 +6,7 @@ import { openTaskItem } from "./relatedWindow";
 import { taskItemOf, type TaskPlace } from "./taskItem";
 
 /**
- * このタスクの開く範囲: 同じプロジェクトのノート・コード・PR・Issue・CI・ブラウザを、タスク関連ウィンドウで開く。チャットとタスクは受けない（本体で開く）。
+ * このタスクの開く範囲: 同じプロジェクトのノート・コード・PR・Issue・CI・ブラウザと、共通のノートを、タスク関連ウィンドウで開く。チャットとタスクは受けない（本体で開く）。
  * 別ウィンドウを開けない所（ブラウザで開いた画面）では何も受けず、いつもの開き先のまま
  */
 export function taskOpenScope(place: TaskPlace, name: string | null): OpenScope {

@@ -1,6 +1,7 @@
 import "./DeleteProject.css";
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
 import { projectsApi } from "@/features/projects/ui/api/projects";
+import { prepareLeave } from "@/foundation/ui/document/prepareLeave";
 import { confirm } from "@/foundation/ui/kit/ask";
 import { useAction } from "@/foundation/ui/hooks/useAction";
 import { navigate } from "@/foundation/ui/navigation/router";
@@ -8,7 +9,7 @@ import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { showTrashedToast } from "@/features/trash/ui";
 import { useEditedProject } from "./editedProject";
 import { projectChatsDeleteNote } from "@/features/projects/ui/projectChats";
-import { trashChoiceOf } from "@/features/projects/ui/trashChoices";
+import { projectLeaveScope, trashChoiceOf } from "@/features/projects/ui/trashChoices";
 import { ALL_PROJECTS_ROUTE } from "@/features/projects/ui/allViews/allViews";
 import { SettingsMark } from "@/features/settings/ui";
 import { DELETE_PROJECT_ITEM_NAME } from "@shared/projects/settingsNames";
@@ -28,9 +29,17 @@ export function DeleteProject() {
     });
     if (!ok) return;
     await guard(async () => {
-      const { trash_id } = await projectsApi.deleteProject(project.id, choice ? { [choice.key]: ok.selected } : {});
-      navigate(ALL_PROJECTS_ROUTE);
-      showTrashedToast(trash_id, project.name);
+      const leave = await prepareLeave(projectLeaveScope(project.id), "プロジェクトを削除します。");
+      if (!leave) return;
+      try {
+        const { trash_id } = await projectsApi.deleteProject(project.id, choice ? { [choice.key]: ok.selected } : {});
+        // 消せたと決まってから捨てる（作業中のチャットがあるなどで断られたら、「保存しない」と答えたものも残す）
+        await leave.close();
+        navigate(ALL_PROJECTS_ROUTE);
+        showTrashedToast(trash_id, project.name);
+      } finally {
+        await leave.release();
+      }
     });
   };
   return (

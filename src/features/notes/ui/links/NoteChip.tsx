@@ -9,7 +9,7 @@ import { useNoteList } from "@/features/notes/ui/store";
 import { usePopover } from "@/foundation/ui/kit/Popover";
 import { ChipWord, ComposerChip, DefaultOpenPlace, useMainChat } from "@/features/chat/ui";
 import { attachNoteToChat } from "./attachNote";
-import { openNoteFromChat } from "@/features/notes/ui/openNote";
+import { openNoteIn } from "@/features/notes/ui/openNote";
 import { useDraftSide } from "@/features/chatPanel/ui";
 import { notesApi } from "@/features/notes/ui/api";
 import { reportFailure } from "@/foundation/ui/kit/ask";
@@ -45,12 +45,9 @@ export function NoteChip({ projectId, chatId, onAttach }: { projectId: number; c
   const places = canPopout() ? (["side", "window"] as const) : (["side"] as const);
   const open = (noteProjectId: number, path: string, place?: "side" | "window") => {
     popover.close();
-    // 開く範囲の中なら、場所を名指ししないノートはその範囲で開く
-    const target = { kind: "note", projectId: noteProjectId, path } as const;
-    if (place === undefined && scope?.accepts(target)) return scope.open(target);
     // 右の欄・別ウィンドウの中（ノートのタブの中のノートのチャットなど）では、その右の欄を持つチャットの右の欄に新しいタブで開く
     // （ノートのチャット自身の右の欄を探すと、ノートのチャットをチャットのパネルに開いてしまう）
-    openNoteFromChat({ projectId: noteProjectId, path, chatId: mainChat ?? chatId, place, draftSide });
+    openNoteIn(scope, { projectId: noteProjectId, path, chatId: mainChat ?? chatId, place, draftSide });
   };
   const attach = (noteProjectId: number, path: string) => {
     // 続けていくつも足せるよう、一覧は閉じない

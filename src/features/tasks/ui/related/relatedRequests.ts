@@ -59,6 +59,9 @@ export async function deliverTo(route: PopoutRoute, title: string, address: stri
   }
 }
 
+/** そのプロジェクトを消すとき、一緒に確かめて閉じる別ウィンドウの行き先の頭（どのタスクのものも。番号の手前まで） */
+export const projectWindowHeads = (projectId: number): string[] => taskWindowHeads({ projectId, number: 0 }).map((head) => head.replace(/&number=0$/, ""));
+
 /** そのタスクを消すとき、一緒に確かめて閉じる別ウィンドウの行き先の頭（外に出したタブは、id の手前まで） */
 export const taskWindowHeads = ({ projectId, number }: TaskPlace): string[] => [
   popoutPath({ kind: "taskRelated", projectId, number }),

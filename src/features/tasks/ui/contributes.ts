@@ -11,7 +11,7 @@ import { appHosts } from "@/foundation/ui/shell/points";
 import { chatMenuActions, chatTaskSources, type ChatMenuActionProps } from "@/features/chatList/ui";
 import { aiToolViewItems } from "@/features/chat/ui";
 import { toolRowViews, type ToolRowProps } from "@/features/conversation/ui";
-import { projectHeaderItems, toolViewContributions } from "@/features/projects/ui";
+import { projectHeaderItems, projectWindows, toolViewContributions } from "@/features/projects/ui";
 import { noteTaskSources } from "@/features/notes/ui";
 import { paletteSources } from "@/features/palette/ui";
 import { settingsItems, settingsSections } from "@/features/settings/ui";
@@ -26,6 +26,7 @@ import { taskTarget } from "./openTargets";
 import { taskAiItem, taskPaletteSource } from "./paletteSources";
 import { taskRelatedPopout, taskRelatedTabPopout, taskRelatedTabUserView, taskRelatedUserView } from "./popoutKinds";
 import { tasksView } from "./projectViews";
+import { projectWindowHeads } from "./related/relatedRequests";
 import { relatedSurface } from "./related/relatedSurface";
 import { projectTaskPromptItems, projectTaskPromptSection } from "./settingsSections";
 import { storage } from "./storage";
@@ -46,6 +47,8 @@ export const contributes = [
   popoutKinds.item(taskRelatedTabPopout),
   userViewPopouts.item(taskRelatedTabUserView),
   panelSurfaces.item(relatedSurface),
+  // プロジェクトを消すとき、一緒に確かめて閉じる
+  projectWindows.item({ id: "tasks.related", heads: projectWindowHeads }),
   // プロジェクトの画面の見出しの、タスクの一覧のボタンと、それを開く・閉じるコマンド
   projectHeaderItems.item(headerTasksItem),
   headerTasksCommand,

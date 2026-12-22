@@ -8,9 +8,9 @@ import type { TaskItem, TaskPlace } from "./taskItem";
 type ItemOf<K extends TaskItem["kind"]> = Extract<TaskItem, { kind: K }>;
 
 const OPENERS = {
-  note: (panel, projectId, { area, path, showChat }) => {
+  note: (panel, projectId, { area, path, common, showChat }) => {
     if (showChat) showNoteChat();
-    openTab(panel, noteTabOf({ chatId: null, projectId, area, path }));
+    openTab(panel, noteTabOf({ chatId: null, projectId: common ?? projectId, area, path }));
   },
   file: (panel, projectId, { worktree, path, line }) => void openPlacedFile(panel, { projectId, worktree }, { path, line }),
   githubItem: (panel, projectId, { itemKind, number }) => openTab(panel, githubItemTab({ projectId, itemKind, number })),
@@ -34,7 +34,7 @@ export const openItemTab = (panel: string, projectId: number, item: TaskItem): v
 function tabOfItem(projectId: number, item: TaskItem): PanelTab {
   switch (item.kind) {
     case "note":
-      return noteTabOf({ chatId: null, projectId, area: item.area, path: item.path });
+      return noteTabOf({ chatId: null, projectId: item.common ?? projectId, area: item.area, path: item.path });
     case "file":
       return placedFileTabOf({ projectId, worktree: item.worktree }, { path: item.path });
     case "githubItem":

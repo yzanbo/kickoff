@@ -34,7 +34,7 @@ export const ciRunTabKind = defineTabKind<CiRunTab>({
   hint: (t) => `CI の実行 ${t.runId}`,
   projectOf: (t) => t.projectId,
   createWhen: "shown",
-  // 開いている実行の別のジョブを押したら、そのジョブを開く
-  reopen: (t) => (t.jobId === undefined ? undefined : { kind: "ciRun", fields: { jobId: t.jobId } }),
+  // 開いている実行のジョブを押したら、そのジョブを開く（同じジョブでも、閉じた・離れた所までスクロールしたあとなら開き直す）
+  reopen: (t) => (t.jobId === undefined ? undefined : { kind: "ciRun", fields: { jobId: t.jobId, askedAt: Date.now() } }),
   Page: CiRunPage,
 });

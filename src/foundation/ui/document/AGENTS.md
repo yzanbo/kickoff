@@ -1,6 +1,7 @@
 # 開いて保存する文書（`src/foundation/ui/document`）
 
 - `useDocument`（開く・保存・ほかで変わったとき。様子の決め方は純粋な `documentState.ts`）・控え `draftKeeper`・未保存の登録簿 `unsaved`・離れる前の確かめ `leaveLocal`（計画は `@shared/foundation/leave.ts`）。
+- 消す・名前を変えるなどの前に、ほかのウィンドウも含めて確かめる `prepareLeave`（`discard`・`close` を呼ぶまで捨てない。`release` は必ず呼ぶ）。
 - メインからの確かめの受け手 `leaveRequests`（入力を止める覆い `holdCover`。順番はメインの `src/foundation/desktop/leave`）。
 - 別ウィンドウの ✕ の確かめ `useCloseCheck`・知らせ `DocumentConflictNotice`（ほかで変わった）と `DocumentGoneNotice`（なくなった。写すか捨てる）。
 

@@ -47,8 +47,8 @@ function CiRunBody({ tab: t, repo }: { tab: TabOf<"ciRun">; repo: string }) {
   const list = useQuery(["CiTab.list", t.projectId], () => ciApi.ciRuns(t.projectId), { keepPrevious: true, refetchOnOpen: false });
   return (
     <CiRunDetailView
-      // 初めに開くジョブは、作ったときに 1 回だけ決まる。別のジョブを指されたら作り直す
-      key={`${t.runId}:${t.jobId ?? ""}`}
+      // 初めに開くジョブは、作ったときに 1 回だけ決まる。ジョブを押し直されたら作り直す
+      key={`${t.runId}:${t.jobId ?? ""}:${t.askedAt ?? ""}`}
       projectId={t.projectId}
       repo={repo}
       runId={t.runId}

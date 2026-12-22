@@ -25,8 +25,8 @@ export type PanelTab =
   | { key: string; kind: "projectFile"; projectId: number; path: string; worktree?: string | null; staged?: boolean; line?: number; edit?: boolean; focus?: boolean }
   /** GitHub の PR・Issue 1 件（タスク関連ウィンドウ。プロジェクトの連携先のリポジトリのもの） */
   | { key: string; kind: "githubItem"; projectId: number; itemKind: "pr" | "issue"; number: number }
-  /** GitHub Actions の実行 1 件（タスク関連ウィンドウ）。jobId: 初めに開くジョブ */
-  | { key: string; kind: "ciRun"; projectId: number; runId: number; jobId?: number }
+  /** GitHub Actions の実行 1 件（タスク関連ウィンドウ）。jobId: 初めに開くジョブ。askedAt: 開いたあとでジョブを押し直した時刻（ミリ秒。同じジョブでも開き直すための印） */
+  | { key: string; kind: "ciRun"; projectId: number; runId: number; jobId?: number; askedAt?: number }
   /** チャットの画面の右の欄に開いた、プロジェクトのノート。chatId: どのチャットの右の欄か。area: 置き場（省けば notes）。path: 置き場のフォルダからの相対パス */
   | { key: string; kind: "note"; chatId: number | null; projectId: number; area?: ValueOf<"noteArea">; path: string }
   /**

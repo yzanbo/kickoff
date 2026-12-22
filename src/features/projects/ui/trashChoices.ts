@@ -1,5 +1,6 @@
 // プロジェクトをゴミ箱に入れる確かめで、上の機能が一緒に聞く選択の拡張点（notes が AI に見せないノートを残すか一緒に消すかを登録する）。
 // 選んだ値はゴミ箱に入れるクエリ（キー = key）で送り、コアがゴミ箱の行に持つ。本当に消すとき（3 日後・「今すぐ消す」）に登録した機能が読む
+import type { LeaveScope } from "@shared/foundation/ipc";
 import type { Project } from "@shared/projects/types";
 import type { AskSelect } from "@/foundation/ui/kit/ask";
 import { definePoint } from "@/foundation/ui/points";
@@ -17,6 +18,18 @@ export interface ProjectTrashChoice {
   /** そのプロジェクトで聞くこと（聞かないなら null。読めなかったときも null = コアは初めの値で扱う） */
   ask(project: Project): Promise<ProjectTrashQuestion | null>;
 }
+
+/** プロジェクトと一緒に閉じる別ウィンドウ（消す前に、その中の書きかけも全部確かめる） */
+export interface ProjectWindows {
+  id: string;
+  /** そのプロジェクトのウィンドウの、行き先の頭 */
+  heads(projectId: number): string[];
+}
+
+export const projectWindows = definePoint<ProjectWindows>("projectWindows", { key: (w) => w.id });
+
+/** 消す前に確かめる範囲: 一緒に閉じる別ウィンドウと、どのウィンドウで開いていても、そのプロジェクトの文書（見分けは「プロジェクト:…」） */
+export const projectLeaveScope = (projectId: number): LeaveScope => ({ windows: projectWindows.items().flatMap((w) => w.heads(projectId)), under: [`${projectId}:`] });
 
 export const projectTrashChoices = definePoint<ProjectTrashChoice>("projectTrashChoices", { key: (c) => c.key });
 

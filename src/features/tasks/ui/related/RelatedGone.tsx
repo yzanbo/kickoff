@@ -16,7 +16,7 @@ export function RelatedGone({ projectId, taskGone }: { projectId: number; taskGo
   if (end !== "notice") return null;
   return (
     <p className="task-related-gone" role="status">
-      このタスクは消されました。保存していない変更を片付けると、このウィンドウは閉じます。
+      {projectGone ? "このプロジェクトは削除されました。" : "このタスクは消されました。"}保存していない変更を片付けると、このウィンドウは閉じます。
     </p>
   );
 }

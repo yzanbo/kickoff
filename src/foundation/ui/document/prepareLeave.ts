@@ -1,4 +1,4 @@
-// 仕事（タスクを消す・名前を変えるなど）の前に、ほかのウィンドウも含めて書きかけを確かめる。confirmLeave と違い、「保存しない」と答えたものは
+// 仕事（タスクやプロジェクトを消す・名前を変えるなど）の前に、ほかのウィンドウも含めて書きかけを確かめる。confirmLeave と違い、「保存しない」と答えたものは
 // 呼ぶ側が discard か close を呼ぶまで捨てないので、仕事が失敗しても書きかけは残る。仕事の間は全部のウィンドウの入力を止める
 import type { LeaveScope } from "@shared/foundation/ipc";
 import { finishLeaveEverywhere, prepareLeaveEverywhere } from "@/foundation/ui/lib/desktopApp";

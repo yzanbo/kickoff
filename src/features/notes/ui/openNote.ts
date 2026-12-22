@@ -3,6 +3,7 @@
 // 別ウィンドウの中ならメインのウィンドウに頼む / ノートのチャットからならツールパネルのノート / そのチャット（子チャットなら、いちばん上の親）の右の欄 / だめならツールパネルのノート
 import { canPopout, openPopout, parsePopout } from "@/foundation/ui/navigation/popout";
 import { baseName } from "@shared/foundation/path";
+import type { OpenScope } from "@/foundation/ui/navigation/openScope";
 import { navigate, parse, routeProjectId } from "@/foundation/ui/navigation/router";
 import { setFold } from "@/foundation/ui/hooks/useFold";
 import { postToMainWindow, postWindowMessage } from "@/foundation/ui/navigation/windowBus";
@@ -95,6 +96,13 @@ function showInAllNotes(projectId: number, area: NoteArea, path: string, hidden:
 export function openNoteInToolPanel(projectId: number, area: NoteArea, path: string) {
   if (parsePopout(location.hash)) return postToMainWindow("openNote", { projectId, area, path, chatId: null });
   showNote(projectId, path, { area });
+}
+
+/** チャットからノートを開く（場所を名指ししないノートは、押した所の開く範囲が受けるならその範囲で。範囲の外なら openNoteFromChat） */
+export function openNoteIn(scope: OpenScope | null, note: Parameters<typeof openNoteFromChat>[0]) {
+  const target = { kind: "note", projectId: note.projectId, ...areaField(note.area ?? "notes"), path: note.path } as const;
+  if (note.place === undefined && scope?.accepts(target)) return scope.open(target);
+  openNoteFromChat(note);
 }
 
 export function openNoteFromChat({
