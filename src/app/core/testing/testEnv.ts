@@ -140,12 +140,14 @@ export interface TestEnvOptions {
   provider?: AgentProvider;
   /** チャットの実行の値（つながったかの確かめ方・枠の時計・持ち時間・ファイルの控えを取るか。省いたものはテストの既定） */
   chat?: Partial<Pick<CoreEnv["chat"], "reconnect" | "usageLimit" | "editHoldTtlMs" | "fileSnapshots">>;
+  /** 前のコアの終わり方（省けばアプリの終了） */
+  recoveredReason?: CoreEnv["recoveredReason"];
 }
 
 /**
  * 偽物を本物と同じ組み立てに渡す（いまのテストの振る舞いを保つ値: kickoff-trash を置かない・砂場と中継なし・ほかの Kickoff を調べない・確かめ直しは短く）
  */
-export function testEnv(f: TestFakes, { secretCipher = null, claudeSdk, provider = f.provider, chat }: TestEnvOptions = {}): CoreEnv {
+export function testEnv(f: TestFakes, { secretCipher = null, claudeSdk, provider = f.provider, chat, recoveredReason }: TestEnvOptions = {}): CoreEnv {
   return {
     platformParts: {
       speech: {
@@ -160,6 +162,7 @@ export function testEnv(f: TestFakes, { secretCipher = null, claudeSdk, provider
       terminalShell: () => ({ file: "/bin/sh", args: (c) => (c ? ["-c", c] : []) }),
     },
     secretCipher,
+    recoveredReason,
     hostPid: 1000,
     // テストは app.request で /mcp/<名前> を呼ぶので、URL の頭は使わない
     mcpBaseUrl: "http://127.0.0.1",

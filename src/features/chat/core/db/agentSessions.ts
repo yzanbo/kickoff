@@ -31,6 +31,7 @@ export function createAgentSessionStore(db: DatabaseSync) {
     olderThan(before: string): AgentSessionRow[] {
       return db.prepare("SELECT * FROM agent_sessions WHERE created_at < ? ORDER BY created_at").all(before) as unknown as AgentSessionRow[];
     },
+    get: (sessionId: string): AgentSessionRow | null => (db.prepare("SELECT * FROM agent_sessions WHERE session_id = ?").get(sessionId) as unknown as AgentSessionRow | undefined) ?? null,
     has(sessionId: string): boolean {
       return Boolean(db.prepare("SELECT 1 FROM agent_sessions WHERE session_id = ?").get(sessionId));
     },

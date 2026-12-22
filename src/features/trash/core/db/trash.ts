@@ -34,6 +34,15 @@ export interface TrashChats {
 
 export type TrashStore = ReturnType<typeof createTrashStore>;
 
+/**
+ * DB を控えに戻したあと: 入れてからの日数を、戻すと決めた時刻 at から数え直す（控えが古いと、戻してすぐの片付けで消えるため）。
+ * プロジェクトの行からは、入れるときに選んだ「一緒に消す」を外す（控えのあとに戻して使っていたプロジェクトのノートを消さないため）
+ */
+export function restartTrashPeriods(db: DatabaseSync, at: string): void {
+  db.prepare("UPDATE trash_items SET trashed_at = ? WHERE trashed_at < ?").run(at, at);
+  db.prepare("UPDATE trash_items SET details = json_remove(details, '$.choices') WHERE kind = 'project'").run();
+}
+
 /** Kickoff のゴミ箱（trash_items の表）。中身のファイルは trash/TrashService が置き場に置き、ここは覚え書きだけ */
 export function createTrashStore(db: DatabaseSync, onChange: Notify) {
   const rows = trashItemsTable.on(db);
@@ -101,6 +110,8 @@ export function createTrashStore(db: DatabaseSync, onChange: Notify) {
     setDetails(id: string, details: TrashDetails): void {
       if (rows.get(id)) rows.update(id, { details });
     },
+    /** DB を控えに戻したあと: 入れてからの日数を at から数え直す */
+    restartPeriods: (at: string): void => restartTrashPeriods(db, at),
     /** 行を消す（戻した・本当に消した） */
     remove(id: string): void {
       const item = rows.get(id);

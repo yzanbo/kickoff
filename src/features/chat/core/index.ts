@@ -73,6 +73,7 @@ export { assertAutoCompactTokens } from "./autoCompact";
 const RECOVERED_MESSAGES: Record<RecoveredReason, string> = {
   quit: "アプリの終了により中断しました。メッセージを送ると続きから再開できます。",
   crash: "Kickoff のコアが止まったため中断しました。メッセージを送ると続きから再開できます。",
+  restored: "Kickoff のデータを控えに戻したため中断しました。メッセージを送ると続きから再開できます。",
 };
 
 export interface ChatDeps {
@@ -190,6 +191,9 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
   if (recovered.length > 0) k.log.info(`前回の終了で作業の途中で止まったチャットが ${recovered.length} 件あります（起動したときの再開の確かめで聞きます）`);
   // そのうち最後の作業に終わりの記録がないもの（終える・落ちるときに書けなかった）に、終わりの記録と止まったサブエージェントのお知らせを足す
   endInterruptedTurns(store, recovered);
+  // 控えに戻したときは再開を聞かない（控えのあとに終えた作業かもしれず、続けると同じ書き換えを二度する）
+  const restored = env.recoveredReason === "restored";
+  if (restored) store.chats.clearResumePending();
   const approvals = new ApprovalCenter(bus, k.clock);
   // AI の rm の代わりの kickoff-trash（置けていなければ守りも付けない。AI が消せなくなって止まらないように）
   const trashCommand = env.trashCommandFile ? { path: env.trashCommandFile, dir: trashBin.dir } : undefined;
@@ -210,7 +214,7 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
   // ファイルの控えの置き場は保存先の下（AI の砂場からは読めない）。どの AI の作業も、始めと終わりに控える
   const fileSnapshots = takeSnapshots === false ? null : new FileSnapshots({ root: path.join(k.paths.dataDir, FILE_SNAPSHOTS_FOLDER), store: createFileSnapshotStore(k.db), log: k.log, trash: trashBin });
   if (fileSnapshots) contributors.push(snapshotTurnParts(fileSnapshots, (chatId) => store.events.latestId(chatId)));
-  const runner = createChatRunner({ store, approvals, providers, usage, attachments, aiTools: deps.aiTools, providerHandoff: deps.providerHandoff, bus, trashCommand, sessionTrash, toolHost: mcpTools, providerKeys, contributors, interrupted: recovered, clock: k.clock, trace, log: k.log, ...timing });
+  const runner = createChatRunner({ store, approvals, providers, usage, attachments, aiTools: deps.aiTools, providerHandoff: deps.providerHandoff, bus, trashCommand, sessionTrash, toolHost: mcpTools, providerKeys, contributors, interrupted: restored ? [] : recovered, clock: k.clock, trace, log: k.log, ...timing });
   // ゴミ箱に入れたチャット・プロジェクトと、不要になったセッション・添付の後片付けを設定する
   const titlesOf = chatTitlesOf(k.db);
   const { onChatsPurged, addProjectPurgeStep } = setupChatTrash({
@@ -286,4 +290,5 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
 }
 
 export { chatTranscript, transcriptFileName } from "./transcript";
+export { pauseOutboxes } from "./db/outbox";
 export { FILE_SNAPSHOTS_FOLDER } from "./snapshots/fileSnapshots";

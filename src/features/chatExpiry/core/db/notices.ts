@@ -2,6 +2,11 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { ExpiryNotice } from "@/features/chatExpiry/core/plan";
 
+/** DB を控えに戻したあと: 7 日の数えを消す（控えのあとに見た日・残した日が分からないので、一覧に出す所から数え直す） */
+export function clearExpiryNotices(db: DatabaseSync): void {
+  db.prepare("DELETE FROM chat_expiry_notices").run();
+}
+
 export function createNoticeStore(db: DatabaseSync) {
   return {
     all(): Map<number, ExpiryNotice> {

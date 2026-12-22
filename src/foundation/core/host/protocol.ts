@@ -4,8 +4,8 @@
 import type { StallRecord } from "@/foundation/core/system/stallWatch";
 import type { ChildProcessNote } from "@/foundation/core/system/childProcesses";
 
-/** 中断にした作業中のチャットの文を選ぶ（前のコアの終わり方: アプリの終了 / コアが落ちた） */
-export type RecoveredReason = "quit" | "crash";
+/** 中断にした作業中のチャットの文を選ぶ（前のコアの終わり方: アプリの終了 / コアが落ちた / DB を控えに戻した） */
+export type RecoveredReason = "quit" | "crash" | "restored";
 
 /** メインがコアに渡す起動の値 */
 export interface CoreInit {

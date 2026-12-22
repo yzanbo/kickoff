@@ -1,16 +1,18 @@
 // 会議の録音のコアの流れ: 録り始める（starter）・録音のコマンドにつなぐ・区切りを順に文字にして書き足す・止まったら afterStop へ。
 // どのノートかは DB に持ち、コアが作り直されても、動いている録音のコマンドにつなぎ直して続ける。つなげなければ recovery で続きを決める
+import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { createSerial } from "@shared/foundation/serial";
 import { stopReasonText, withContinueHint } from "@shared/meetingRecording/alerts";
 import type { RecorderEvent, RecorderSegment, RecorderState } from "@shared/meetingRecording/recorderProtocol";
 import type { MeetingRecordingStartRequest, MeetingRecordingStatus, MeetingRecordingSummary } from "@shared/meetingRecording/types";
 import { Conflict } from "@/foundation/core/errors";
+import { isDirectory } from "@/foundation/core/system/paths";
 import type { AfterStop } from "./afterStop";
 import type { RecorderConnect, RecorderConnection } from "./recorderClient";
 import { createRecovery, type RecoveryDeps, type StopState } from "./recovery";
 import { transcribeSegment } from "./segmentTranscriber";
-import { startContinuation, startNew, timedOptionsOf } from "./starter";
+import { isRecorderId, startContinuation, startNew, timedOptionsOf } from "./starter";
 import { timedOptionsOfRow, type RecordingRow } from "./store";
 import type { Utterance } from "./transcriptModel";
 
@@ -189,6 +191,18 @@ export function createRecordingSession(d: RecordingSessionDeps) {
         finishing.add(row.id);
         void d.afterStop.run(row, read.kind === "state" ? read.state : null, Promise.resolve()).finally(() => finishing.delete(row.id));
       }
+    },
+    /**
+     * DB を控えに戻したあと: 済んでいない録音は続けない（控えのあとに書き足したノートへ、同じ文を二度書かないため）。区切りが残っていればノートの隣へ移し、
+     * 行のない録音（控えのあとに録った）の区切りの場所を返す
+     */
+    async stopAfterRestore(): Promise<string[]> {
+      for (const row of store.unfinished()) {
+        if (row.recorder_id && (await isDirectory(path.join(d.folder, row.recorder_id)))) await recovery.giveUp(row);
+        else d.publishRow(store.update(row.id, { state: "failed", error: "データを控えに戻したため、この録音の続きを扱えませんでした", ended_at: row.ended_at ?? k.clock.iso() }));
+      }
+      const names = await readdir(d.folder).catch(() => [] as string[]);
+      return names.filter((name) => isRecorderId(name) && !store.byRecorderId(name)).map((name) => path.join(d.folder, name));
     },
     close() {
       closed = true;

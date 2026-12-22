@@ -27,6 +27,7 @@ AI の kickoff-trash で入れたものの元の場所の引き当て `addOrigin
 
 ## 落とし穴
 
+- DB を控えに戻したあと（`core/afterRestore.ts`）は、覚え書きのないものをよけ、中身のない覚え書きを外すまで、片付けと取り込みを止める（`held`）。
 - 片付けの途中に頼まれたら、終わってから流し直す。
 - AI の kickoff-trash は画面を通らずに入れ、コアが一覧を読むときに取り込む（守りは `src/features/guard/AGENTS.md`）。店は SSE `trash` とウィンドウに戻ったとき取り直す。
 - 会話記録を片付ける前に、ほかの Kickoff の DB も使っていないか確かめる（`siblingSessions.ts`。製品版と開発版は同じ `~/.claude/projects`）。使っていない会話記録はターミナルの Claude Code の分も出るので自動では消さない・入れない。

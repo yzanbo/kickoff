@@ -17,6 +17,16 @@ export async function storedPathOf(dir: string, id: string): Promise<string | nu
   return names.length === 1 ? path.join(holder, names[0]) : null;
 }
 
+/** 覚え書きのない置き場のフォルダのうち、取り込めないもの（元の場所か中身が分からない。readInbox は、古くなったら消す） */
+export async function unknownFolders(dir: string, known: (id: string) => boolean): Promise<string[]> {
+  const out: string[] = [];
+  for (const id of await fs.readdir(dir).catch(() => [] as string[])) {
+    if (!isTrashId(id) || known(id)) continue;
+    if (!(await readText(path.join(dir, id, "origin"))) || !(await storedPathOf(dir, id))) out.push(id);
+  }
+  return out;
+}
+
 /** AI の kickoff-trash が置いたもの 1 つ（chatId は入れたチャットの ID の印。なければ null） */
 export interface InboxEntry {
   id: string;

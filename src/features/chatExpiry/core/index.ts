@@ -4,6 +4,8 @@ import type { Kernel } from "@/foundation/core/kernel";
 import { ExpiryKeeper, type ExpiryChatApi } from "./keeper";
 import { chatExpiryRoutes } from "./routes";
 
+export { clearExpiryNotices } from "./db/notices";
+
 /** 30 日動いていないチャットを一覧に出し、ゴミ箱に入れる */
 export function createChatExpiry(k: Kernel, deps: { chat: ExpiryChatApi }): CoreFeature<null> {
   const keeper = new ExpiryKeeper(k, deps.chat);

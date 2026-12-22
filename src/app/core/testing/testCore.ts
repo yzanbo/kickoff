@@ -83,14 +83,14 @@ function featureParts<T extends Record<string, unknown>>(built: (name: FeatureNa
 /**
  * 偽物で機能を組み立てた API のアプリ（待ち受けない。見張りは ports だけ動かし、テストが終わったら機能を止める）。
  * features を渡すと、その機能と作るのに要る下の機能だけを組み立てる（省けば全部。機能をまたぐ筋書きと網だけ）。
- * 起動し直しを試すときは、同じ dbFile と fakes を渡してもう一度組み立てる（プロジェクトは組み立てるたびに 1 つ足す）
+ * 起動し直しを試すときは、同じ dbFile（保存先のファイルも見るなら dataDir も）と fakes を渡してもう一度組み立てる（プロジェクトは組み立てるたびに 1 つ足す）
  */
-export function createTestCore(opts: { features?: readonly FeatureName[]; staticDir?: string; drawioEditorDir?: string; beforeStart?: BeforeStart; dbFile?: string; fakes?: TestFakes; clock?: Clock } & Omit<TestEnvOptions, "secretCipher"> & { secretCipher?: SecretCipher } = {}) {
-  const dataDir = tempDir();
+export function createTestCore(opts: { features?: readonly FeatureName[]; staticDir?: string; drawioEditorDir?: string; beforeStart?: BeforeStart; dbFile?: string; dataDir?: string; fakes?: TestFakes; clock?: Clock } & Omit<TestEnvOptions, "secretCipher"> & { secretCipher?: SecretCipher } = {}) {
+  const dataDir = opts.dataDir ?? tempDir();
   const fakes = opts.fakes ?? testFakes(dataDir);
   const { k, store, project } = testKernel(dataDir, testPlatform(fakes), { staticDir: opts.staticDir, drawioEditorDir: opts.drawioEditorDir }, opts.dbFile, opts.clock);
   opts.beforeStart?.(store, project);
-  const assembled = assembleCore(k, testEnv(fakes, { secretCipher: opts.secretCipher, claudeSdk: opts.claudeSdk, provider: opts.provider, chat: opts.chat }), undefined, opts.features);
+  const assembled = assembleCore(k, testEnv(fakes, { secretCipher: opts.secretCipher, claudeSdk: opts.claudeSdk, provider: opts.provider, chat: opts.chat, recoveredReason: opts.recoveredReason }), undefined, opts.features);
   const browserLogin = new BrowserLogin();
   const { app, routes } = appOf(k, assembled, { token: TOKEN, browserLogin });
   // 止めるのは 1 回だけ（テストの途中で止めて確かめたあと、テストの終わりにもう一度呼ばれる）
@@ -142,7 +142,7 @@ export function createTestCore(opts: { features?: readonly FeatureName[]; static
   const featureStore = built("chat") ? withFeatureStores(apis.chat.store, { databaseId: k.paths.databaseId, secrets: k.secrets }, (e) => k.bus.publish(e)) : store;
   /** 機能の起動したときの仕事を流す（組み立てただけでは start しないので、起動したときの動きを確かめるテストが呼ぶ。止めるのはテストの終わりの close） */
   const startFeature = (name: FeatureName): void => assembled.features.find((f) => f.name === name)?.start?.();
-  return Object.assign(parts, { ...fakes, store: featureStore, bus: k.bus, k, app, routes, project, call, api, browserLogin, close, startFeature, codexCalls: () => fakes.counts.codex });
+  return Object.assign(parts, { ...fakes, store: featureStore, bus: k.bus, k, app, routes, project, call, api, browserLogin, close, startFeature, assembled, codexCalls: () => fakes.counts.codex });
 }
 
 /**

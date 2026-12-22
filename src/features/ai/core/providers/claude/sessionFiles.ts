@@ -22,10 +22,13 @@ const exists = (path: string) => stat(path).then(
   () => false,
 );
 
+/** 作業フォルダ cwd で動かしたセッションの記録の場所 */
+const sessionFileOf = (sessionId: string, cwd: string, root = claudeProjectsDir()): string => join(root, projectDirName(cwd), `${sessionId}.jsonl`);
+
 /** セッションの記録のファイルを探す（作業フォルダから決まる場所 → すべてのプロジェクトのフォルダ。なければ null） */
 export async function findSessionFile(sessionId: string, cwds: string[], root = claudeProjectsDir()): Promise<string | null> {
   for (const cwd of cwds) {
-    const guess = join(root, projectDirName(cwd), `${sessionId}.jsonl`);
+    const guess = sessionFileOf(sessionId, cwd, root);
     if (await exists(guess)) return guess;
   }
   const dirs = await readdir(root).catch(() => [] as string[]);
@@ -246,5 +249,6 @@ export const claudeSessionStore: SessionStore = {
     return { sessionId: copied.sessionId, previousFile: file };
   },
   info: (sessionId, cwds) => sessionFileInfo(sessionId, cwds),
+  fileOf: (sessionId, cwd) => sessionFileOf(sessionId, cwd),
   list: () => listSessionFiles(),
 };

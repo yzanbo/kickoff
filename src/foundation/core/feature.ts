@@ -14,6 +14,21 @@ export type FeatureName =
   | "files" | "aiConfig" | "git" | "worktrees" | "github" | "docker" | "database" | "notes" | "tasks" | "terminal" | "browser" | "ports" | "voice"
   | "meetingRecording" | "devices" | "diagnostics" | "chatExpiry" | "dbBackup";
 
+/** 控えに戻したときの日時と、よけたものの名前に付ける ID（直しを流し直しても同じ結果になるよう、機能は「いま」を使わずこれを見る） */
+export interface RestoreContext {
+  id: string;
+  /** 控えを取った日時（epoch ms） */
+  backupAt: number;
+  /** 戻すと決めた日時（epoch ms） */
+  decidedAt: number;
+}
+
+/** 控えに戻したあとに残したもの（利用者に知らせる文と、開いて見せる場所。場所がなければ null） */
+export interface RestoreLeftover {
+  text: string;
+  path: string | null;
+}
+
 export interface CoreFeature<Api = unknown> {
   readonly name: FeatureName;
   /** ほかの機能に出す API（上の機能が createX の deps で受ける） */
@@ -24,6 +39,11 @@ export interface CoreFeature<Api = unknown> {
   readonly aiTools?: readonly AiToolGroup[];
   /** 認証の外のページ（GET） */
   readonly pages?: Readonly<Record<`/${string}`, (c: Context) => Response | Promise<Response>>>;
+  /**
+   * 控えに戻したあと、DB より先に進んでいるファイルを直す（待ち受けの前に、組み立ての afterRestore.ts が決めた順に呼ぶ）。
+   * 途中で落ちる・投げると次の起動でもう一度呼ぶので、済んだ所を二度直さないように書く
+   */
+  afterRestore?(ctx: RestoreContext): Promise<RestoreLeftover[]>;
   /** 待ち受けを始めたあとに呼ぶ（作った順） */
   start?(): void;
   /** 止める（serve.ts の close の順） */

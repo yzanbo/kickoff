@@ -26,6 +26,10 @@ export function createChatResume(db: DatabaseSync) {
       const stmt = db.prepare("UPDATE chats SET resume_pending = ? WHERE id = ?");
       for (const id of ids) stmt.run(bit(pending), id);
     },
+    /** 控えに戻したあと: 再開の確かめの印を、アーカイブ・ゴミ箱のチャットも含めて全部外す（控えのあとに進んだ作業を、前の時点から続けさせないため） */
+    clearResumePending(): void {
+      db.prepare("UPDATE chats SET resume_pending = 0 WHERE resume_pending = 1").run();
+    },
     /** いま・最後に動かした作業の一続きの作業（まだ動かしていない・ないチャットは null） */
     workChain(id: number): WorkChain | null {
       return chainOf(db.prepare("SELECT work_chain_id AS id, work_chain_at AS at FROM chats WHERE id = ?").get(id) as { id: string | null; at: string | null } | undefined);

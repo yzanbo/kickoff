@@ -6,12 +6,14 @@ import { TRASH_KEEP_MS, type FileTrashDetails, type TrashKind, type TrashRestore
 import type { NewTrashItem, StoredTrashItem, TrashChats, TrashStore } from "@/features/trash/core/db/trash";
 import { systemClock, type Clock } from "@/foundation/core/clock";
 import { Conflict, NotFound } from "@/foundation/core/errors";
+import type { RestoreContext, RestoreLeftover } from "@/foundation/core/feature";
 import { createPoller, type Poller } from "@/foundation/core/watch/poller";
 import type { TrashKindDef, TrashKindHandler } from "./kinds";
 import { TrashPurger } from "./purger";
 import { move } from "./trashFiles";
 import { restoreStored } from "./restoreFiles";
 import { readInbox } from "./inbox";
+import { repairTrash } from "./afterRestore";
 import { hold, measureLater, moveCompanions, moveTogether, storedParts, type StoredParts } from "./holder";
 
 /** 片付け（期限の来たものを本当に消す・AI が kickoff-trash で入れたものを覚える）を流す間隔 */
@@ -77,6 +79,24 @@ export class TrashService {
   }
   addSweepStep(step: () => Promise<unknown>): void {
     this.sweepSteps.push(step);
+  }
+
+  /** 控えに戻したあと、覚え書きのないものの元の場所を中身の名前から引く関数（chat が登録する: まだ使っている会話記録。分からなければ null） */
+  private homeOf: (name: string) => string | null = () => null;
+  useOrphanHomes(homeOf: (name: string) => string | null): void {
+    this.homeOf = homeOf;
+  }
+  /** 控えに戻したあとの直しが済んでいない間は、片付けも取り込みも止める（覚え書きが前に戻っていて、残すものまで消すため） */
+  private held = false;
+  /** 控えに戻したあとの直し（afterRestore.ts）。投げたら、次の起動で直し終えるまで片付けを止めたままにする */
+  async repairAfterRestore(ctx: RestoreContext): Promise<RestoreLeftover[]> {
+    this.held = true;
+    const left = await repairTrash({ items: this.deps.items, dir: this.deps.dir, placeOf: (item) => this.placeOf(item), handlerOf: (kind) => this.handlers.get(kind), homeOf: this.homeOf }, ctx);
+    this.held = false;
+    // 控えのあとに AI が入れたものは、入れた時刻のファイルから取り込むので、日数はそのあとで数え直す
+    await this.importInbox();
+    this.deps.items.restartPeriods(new Date(ctx.decidedAt).toISOString());
+    return left;
   }
 
   /** 種類ごとの扱いと置き場を登録する（チャット・プロジェクト・AI に見せないノートなど。trash は種類の中身を知らない） */
@@ -175,6 +195,7 @@ export class TrashService {
    * 中身のないまま古くなったもの（途中で止まった）は消す。取り込んだ数を返す
    */
   async importInbox(): Promise<number> {
+    if (this.held) return 0;
     const found = await readInbox(this.deps.dir, (id) => Boolean(this.deps.items.get(id)), () => this.now());
     for (const entry of found) {
       const chatProject = entry.chatId !== null ? (this.chats?.projectOf(entry.chatId) ?? null) : null;
@@ -234,6 +255,7 @@ export class TrashService {
    * 待っている頼みは 1 つにまとめる
    */
   sweep(): Promise<void> {
+    if (this.held) return Promise.resolve();
     if (this.sweeping) {
       this.sweepAgain ??= this.sweeping.then(() => {
         this.sweepAgain = null;
