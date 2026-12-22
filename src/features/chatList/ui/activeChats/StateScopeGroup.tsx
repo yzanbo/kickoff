@@ -63,7 +63,7 @@ function StateScopeGroups({ project, scopes }: { project: Project | null; scopes
   );
 }
 
-/** プロジェクトの画面の見出しの組（左から このプロジェクト・すべて。拡張点 projectHeaderStats） */
+/** プロジェクトの画面の見出しの組（左から このプロジェクト・すべて。拡張点 projectHeaderItems） */
 export function ProjectStateScopes({ project }: { project: Project }) {
   return <StateScopeGroups project={project} scopes={ACTIVE_SCOPES} />;
 }

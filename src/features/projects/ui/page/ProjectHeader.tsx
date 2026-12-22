@@ -8,12 +8,18 @@ import { HoistableHeader } from "@/foundation/ui/shell/WindowHeaderContent";
 import { isCommonProject } from "@shared/projects/kinds";
 import { ProjectSwitcher } from "./ProjectSwitcher";
 import { ProjectViewSwitch } from "./ProjectViewSwitch";
-import { projectHeaderStats } from "@/features/projects/ui/projectHeaderStats";
+import { projectHeaderItems, type ProjectHeaderSlot } from "@/features/projects/ui/projectHeaderItems";
+import type { Project } from "@shared/projects/types";
 import type { ProjectData } from "./useProjectData";
+
+/** その置き場所に、ほかの機能が登録したもの（囲いの要素は置かない。何も描かない項目で行の間が二重に空かないように） */
+function HeaderItems({ slot, project }: { slot: ProjectHeaderSlot; project: Project }) {
+  return projectHeaderItems.items().map(({ id, slot: at, Component }) => (at === slot ? <Component key={id} project={project} /> : null));
+}
 
 /**
  * プロジェクト画面の見出し: 名前（プロジェクトの切り替え）・設定の歯車・ボード / チャットの切り替え（ProjectViewSwitch）・しまったものを戻す・
- * 範囲ごとの状態の数の組など（拡張点 projectHeaderStats）。
+ * ほかの機能のボタンと、範囲ごとの状態の数の組（拡張点 projectHeaderItems）。
  * 名前の行はいつも出す（ボード / チャットの切り替えがこの行にあるため、隠す・上端に寄せたときだけ出す出し方は持たない）。
  */
 export function ProjectHeader({
@@ -41,6 +47,7 @@ export function ProjectHeader({
           onClick={onEdit}
         />
         <ProjectViewSwitch projectId={project.id} tab={tab} />
+        <HeaderItems slot="afterViews" project={project} />
         {/* しまった（アーカイブした）プロジェクト: サイドバーに出ないので、ここから戻せるようにする */}
         {project.archived_at && (
           <button
@@ -56,9 +63,7 @@ export function ProjectHeader({
         {project.archived_at && <ToneChip label="アーカイブ済み" />}
         <div className="project-stats">
           {/* 範囲ごとの状態の数の組（chatList が登録する） */}
-          {projectHeaderStats.items().map(({ id, Component }) => (
-            <Component key={id} project={project} />
-          ))}
+          <HeaderItems slot="stats" project={project} />
         </div>
       </div>
     </HoistableHeader>

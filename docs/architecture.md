@@ -140,7 +140,7 @@ scripts/  docs/    道具と文書
 | 拡張点 | 持ち主 | 登録するもの |
 |---|---|---|
 | `panelTabs`・`panelSurfaces` | `panel` | タブの種類・欄 |
-| `projectViews`・`allViews`・`projectHeaderStats` | `projects` | 画面（真ん中・ツールパネル）・「全」の画面 |
+| `projectViews`・`allViews`・`projectHeaderItems` | `projects` | 画面（真ん中・ツールパネル）・「全」の画面・見出しに並べるもの |
 | `commands` | 土台 `commands` | コマンド（⌘K・ショートカット・キーの表示） |
 | `paletteSources` | `palette` | ⌘K で探す対象 |
 | `settingsSections`・`settingsItems` | `settings` | 設定の節と項目 |
