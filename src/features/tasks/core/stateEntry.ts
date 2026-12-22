@@ -57,6 +57,7 @@ const ON_ENTER: Record<TaskState, OnEnter | null> = {
   impl_review_waiting: null,
   impl_reviewing: null,
   impl_review_fixed: null,
+  done_checking: null,
   done: null,
   // 実装のリストを作る（前の「実装 N」にチェックがあれば次の番号。なければ使い回す）。［実行する］で頼んだら、頼んだチャットの作業場所を実装の作業場所に記録する
   impl_step_writing: (s, t, e) => {

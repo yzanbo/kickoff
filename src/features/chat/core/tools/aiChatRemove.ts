@@ -8,6 +8,7 @@ import { ARCHIVED_EXPIRY_NOTE } from "@shared/chat/expiry";
 import { pinnedIncludedNote, pinnedInFamilies } from "@shared/chat/family";
 import { chatName, type Chat } from "@shared/chat/types";
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
+import { WORKPLACE_HELD_NOTE, type Occupied } from "@shared/foundation/workplaceHold";
 import type { ChatStoreDeps } from "@/features/chat/core/stores";
 import type { TrashApi } from "@/features/trash/core/index";
 import { toolChat } from "./context";
@@ -23,7 +24,7 @@ const ACTION_LABELS: Record<RemoveAction, string> = { archive: "アーカイブ"
 export interface ChatRemoverDeps {
   store: Pick<ChatStoreDeps, "chats" | "events" | "agentSessions" | "logRevisions" | "db" | "settings" | "projects" | "groups" | "trash" | "snippets">;
   /** チャットの実行の殻（作業中か・作業中の状態を捨てる・作業の終わりの予約） */
-  runner: { isBusy(chatId: number): boolean; requireIdle(chatId: number, action: string): void; forget(chatId: number): void; reserveAtTurnEnd(chatId: number, task: TurnEndTask): void };
+  runner: { isBusy(chatId: number): boolean; occupiedBy(chatId: number): Occupied | null; requireIdle(chatId: number, action: string): void; forget(chatId: number): void; reserveAtTurnEnd(chatId: number, task: TurnEndTask): void };
   trashBin: Pick<TrashApi, "addRecord">;
 }
 
@@ -51,6 +52,8 @@ export class ChatRemover {
         `作業中のチャット（${busy.map((c) => `「${chatName(c, "ui")}」`).join("・")}）が含まれているので${ACTION_LABELS[action]}できません（待たずに断りました）。作業が終わってから、もう一度頼んでください`,
       );
     }
+    // 片付け中なら、予約もせずに断る（片付けが済めば頼み直せる）
+    if (family.some((c) => runner.occupiedBy(c.id) === "held")) throw new Error(WORKPLACE_HELD_NOTE);
     if (!family.some((c) => c.id === chatId)) return this.perform(action, target, chatId);
     // 自分（自分の祖先なら子孫の自分も）は作業中なので、この作業が終わってから行う（行う前に送信待ちを止める = アーカイブ・削除するつもりのチャットで次の指示が勝手に動かないように）
     runner.reserveAtTurnEnd(chatId, { kind: action === "archive" ? "archive_chat" : "delete_chat", key: String(targetId), order: 30, label: `${label}の${ACTION_LABELS[action]}`, when: "any", pauseQueue: true, run: async () => this.runReserved(chatId, action, targetId) });
@@ -97,7 +100,7 @@ export class ChatRemover {
     return `${label}${others}を Kickoff のゴミ箱に入れました。${released}${TRASH_KEEP_DAYS} 日間はツールパネルの「ゴミ箱」から戻せます。`;
   }
 
-  /** 予約を行う（頼んだチャットと一緒に扱うチャットがどれも作業中でなくなったら。結果は頼んだチャットのお知らせに残す） */
+  /** 予約を行う（頼んだチャットと一緒に扱うチャットがどれも作業中・作業場所の片付け中でなくなったら。結果は頼んだチャットのお知らせに残す） */
   private runReserved(chatId: number, action: RemoveAction, targetId: number): "done" | "wait" {
     const { store, runner } = this.deps;
     if (!store.chats.get(chatId)) return "done";
@@ -106,7 +109,7 @@ export class ChatRemover {
     const target = store.chats.get(targetId);
     // 利用者が先にアーカイブした・消したなら、することはない
     if (!target || (action === "archive" && target.archived_at !== null)) return "done";
-    if (this.familyOf(action, target).some((c) => runner.isBusy(c.id))) return "wait";
+    if (this.familyOf(action, target).some((c) => runner.occupiedBy(c.id) !== null)) return "wait";
     try {
       const text = this.perform(action, target, chatId);
       // 消したチャットには残さない（ゴミ箱から戻したときに見える所がないため、残すのはアーカイブだけ）

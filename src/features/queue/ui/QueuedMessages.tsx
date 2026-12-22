@@ -126,7 +126,7 @@ export function QueuedMessages({
           overflowing={overflowing}
           sending={sending.length}
           readyForEdit={readyForEdit}
-          held={resume !== null || queue.waiting === "trust"}
+          held={resume !== null || queue.waiting === "trust" || queue.waiting === "workplace"}
         />
         {/* 増えてもチャット欄を押し上げすぎないよう、決めた高さ（初めは 5 件ほど）を超えたら中でスクロールする */}
         {!collapsed && (

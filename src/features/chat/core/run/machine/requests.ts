@@ -3,7 +3,8 @@ import { addAction, addLater, mergeLater, newMessage, reserve, reserveRow, setSt
 import { applyQueueCommand, isQueueReject, type QueueCommand } from "@shared/chat/queueCommand";
 import { isClearCommand, isGatedMessage, queueActionOf } from "@shared/chat/queueActions";
 import type { QueueAction, QueuedMessage } from "@shared/chat/types";
-import { answerRestartQueue, deliverNow, NO_SESSION, pumpLater, resetHandoffQueue, startCompact, startItem, heldByTrust } from "./outbox";
+import { WORKPLACE_HELD_NOTE } from "@shared/foundation/workplaceHold";
+import { answerRestartQueue, deliverNow, NO_SESSION, pumpLater, resetHandoffQueue, startCompact, startItem, heldByTrust, heldByWorkplace } from "./outbox";
 import { chained, providerHandoffAllows, holdOf, isBusy, isSwitching, queuePaused, waitingEdit } from "./state";
 import type { ChatRunState, Effect, Env, Lane, RunEvent } from "./types";
 
@@ -29,6 +30,12 @@ function changesNowWhileTelling(s: ChatRunState, cmd: QueueCommand): boolean {
   return cmd.op === "edit" && held(cmd.id) && !editing.now.includes(cmd.id);
 }
 
+/**
+ * 作業場所の片付け中なので断るか。作業中なら断らない（終わりに送る）が、片付けがこのチャットの作業場所を移している間（会話を写している準備）は断る:
+ * その準備は済んでも次を送らないので、預かると、片付けのあとも動き出さないまま残る
+ */
+const refusedByCleanup = (s: ChatRunState, env: Env): boolean => (!isBusy(s) || (s.phase.kind === "preparing" && s.phase.why === "move_workplace")) && env.workplaceHeld();
+
 /** いまのやり取りが終わったら、すぐ行う（送信待ちのいちばん上に入れる。@shared/chat/outbox の reserve） */
 const reserveAction = (s: ChatRunState, action: QueueAction, env: Env): ChatRunState => ({ ...s, outbox: reserve(s.outbox, action, env) });
 
@@ -36,8 +43,16 @@ const reserveAction = (s: ChatRunState, action: QueueAction, env: Env): ChatRunS
 export function sendOf(s: ChatRunState, e: Extract<RunEvent, { type: "send" }>, env: Env, effects: Effect[]): ChatRunState {
   const { text, options, attachments, marks, gate, chain } = e.message;
   const item = chained(newMessage(env, text, options, attachments, marks, gate), chain ?? null);
-  if (e.when === "now") return sendNow(s, item, env, effects, true);
+  // 作業場所の片付け中に始まる指示: Kickoff が中から送るものは、断ると消えるので送信待ちに留める（人が送ったものは断る）
+  const cleaning = refusedByCleanup(s, env);
+  const held = e.keepWhenHeld && cleaning ? heldByWorkplace(s, env) : null;
+  if (held) {
+    effects.push({ do: "reply", result: "queued", id: item.id });
+    return { ...held, outbox: addLater(held.outbox, item) };
+  }
   const mustQueue = Boolean(e.hold) || (Boolean(e.queueBehindExisting) && s.outbox.later.length > 0);
+  if (cleaning && (e.when !== "later" || !mustQueue)) return reject(s, effects, 409, WORKPLACE_HELD_NOTE);
+  if (e.when === "now") return sendNow(s, item, env, effects, true);
   if (e.when === "idle" || (!mustQueue && !isBusy(s))) return sendIdle(s, item, env, effects, true);
   // 送信待ちに入れる /clear は、文の指示ではなくコンテキスト消去の行にする（順が来たら消去する）
   if (isClearCommand(text, attachments)) {
@@ -51,11 +66,12 @@ export function sendOf(s: ChatRunState, e: Extract<RunEvent, { type: "send" }>, 
 }
 
 /**
- * 作業していないときに送る（作業中なら 409。チャット欄の /clear は送らずにコンテキストを消去し、送信待ちの次を送る）。
+ * 作業していないときに送る（作業中・作業場所の片付け中なら 409。チャット欄の /clear は送らずにコンテキストを消去し、送信待ちの次を送る）。
  * プロジェクトの信頼で始められなければ、送信待ちの後ろに入れる（信頼したら送る。信頼の確かめが出る前に送ったもの・AI が作ったチャット・自動の送信）
  */
 function sendIdle(s: ChatRunState, item: QueuedMessage, env: Env, effects: Effect[], fresh = false): ChatRunState {
   if (isBusy(s)) return reject(s, effects, 409, "作業中のチャットは送信できません。終わってから（または中断してから）行ってください");
+  if (env.workplaceHeld()) return reject(s, effects, 409, WORKPLACE_HELD_NOTE);
   if (!providerHandoffAllows(env.providerHandoff)) return reject(s, effects, 409, HANDOFF_PENDING);
   s = resetHandoffQueue(s, env);
   const clear = isClearCommand(item.text, item.attachments);
@@ -132,9 +148,10 @@ export function editingOf(s: ChatRunState, lane: Lane, ids: string[], env: Env, 
   return deliverNow(s, env, effects);
 }
 
-/** すぐ送る（1 件・まとめて・順に）。引き継ぎを確かめるまで・AI の交代の準備中は 409 */
+/** すぐ送る（1 件・まとめて・順に）。引き継ぎを確かめるまで・AI の交代の準備中・作業場所の片付け中は 409 */
 export function queueSendOf(s: ChatRunState, e: Extract<RunEvent, { type: "queue_send" }>, env: Env, effects: Effect[]): ChatRunState {
   if (!providerHandoffAllows(env.providerHandoff) || isSwitching(s.phase)) return reject(s, effects, 409, HANDOFF_PENDING);
+  if (refusedByCleanup(s, env)) return reject(s, effects, 409, WORKPLACE_HELD_NOTE);
   if (e.mode === "in_order") {
     // 止めている・「ここまで」の印があっても順に送るよう、印を外して自動で送るに戻す
     if (s.outbox.later.length === 0) return reject(s, effects, 409, "送信待ちの指示がありません");
@@ -188,6 +205,7 @@ export function compactOf(s: ChatRunState, env: Env, effects: Effect[]): ChatRun
     effects.push({ do: "tell_pre_compact", text: env.preCompact });
     return s;
   }
+  if (refusedByCleanup(s, env)) return reject(s, effects, 409, WORKPLACE_HELD_NOTE);
   if (isBusy(s)) return reserveAction(s, "compact", env);
   if (!env.hasSession) return reject(s, effects, 409, NO_SESSION.compact);
   const hold = env.trustHold();
@@ -204,13 +222,15 @@ export function preCompactToldOf(s: ChatRunState, ok: boolean, env: Env): ChatRu
 
 /** コンテキストを消去する（作業中なら、いまのやり取りが終わったらすぐ消去する予約。pump なら、消したあと送信待ちの次を送る） */
 export function clearOf(s: ChatRunState, env: Env, effects: Effect[], pump: boolean): ChatRunState {
+  if (refusedByCleanup(s, env)) return reject(s, effects, 409, WORKPLACE_HELD_NOTE);
   if (isBusy(s)) return reserveAction(s, "clear", env);
   s = clearIdle(s, env, effects);
   return pump && !effects.some((e) => e.do === "reject") ? pumpLater(s, { ...env, hasSession: false }, effects) : s;
 }
 
-/** 作業していないときにコンテキストを消去する（引き継ぎが終わるまで・まだ会話がなければ 409） */
+/** 作業していないときにコンテキストを消去する（作業場所の片付け中・引き継ぎが終わるまで・まだ会話がなければ 409） */
 function clearIdle(s: ChatRunState, env: Env, effects: Effect[]): ChatRunState {
+  if (env.workplaceHeld()) return reject(s, effects, 409, WORKPLACE_HELD_NOTE);
   if (env.providerHandoff !== null) return reject(s, effects, 409, "AI の引き継ぎが終わるまでコンテキストを消去できません");
   if (!env.hasSession) return reject(s, effects, 409, NO_SESSION.clear);
   effects.push({ do: "clear_session" });

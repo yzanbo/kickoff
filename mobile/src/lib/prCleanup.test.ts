@@ -6,7 +6,7 @@ import { makeChat } from "@shared/chat/testing";
 import { applyHostEvent, emptyHostState, prNoticeOf } from "./hostState";
 import { cleanupBodyOf, parseSeen, prNoticeSeenKey, riskConfirmText, SEEN_MAX, shouldAutoOpen, withSeen, type PrCleanupChoice } from "./prCleanup";
 
-const info = (patch: Partial<WorktreeRemovalInfo> = {}): WorktreeRemovalInfo => ({ branch: "x", changes: 0, unpushed: 0, only_here: 0, pushed: true, has_remote: true, db_connections: [], terminals: [], ...patch });
+const info = (patch: Partial<WorktreeRemovalInfo> = {}): WorktreeRemovalInfo => ({ branch: "x", changes: 0, unpushed: 0, only_here: 0, detached_commits: 0, changes_unknown: false, commits_unknown: false, pushed: true, has_remote: true, db_connections: [], terminals: [], ...patch });
 const choice: PrCleanupChoice = { worktreeAction: "both", chatAction: "archive", downVolumes: true, dropConnections: false, closeTerminals: false };
 
 test("PR の知らせ: プロジェクトごとに丸ごと入れ替え、ワークツリーのチャットの知らせを引く（本体のチャットにはない）", () => {

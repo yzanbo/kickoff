@@ -13,7 +13,8 @@
 - `detail/TaskChatAiField.tsx`・`useTaskChatAiOptions.ts`・`taskChatAiModel.ts`・`DetailsToggle.tsx`: 頼むチャットの AI
 - `detail/TaskSteps.tsx`・`StepTextEditor.tsx`: ステップのリスト（いまのリストだけ開く・完了条件は `goal`。`useTaskSteps`・`addDrafts.ts`・`taskStepsModel.ts`・`taskFoldKeys.ts`）
 - `detail/TaskReviews.tsx`・`TaskReviewRound.tsx`・`ReviewViewpoints.tsx`・`TaskFindingRow.tsx`・`TaskReviewFixButton.tsx`: レビューごと（部分・観点・指摘・☑・答え）・直す（`useTaskReviewFix.ts`・`taskReviewsModel.ts`）
-- `detail/TaskNotices.tsx`・`taskNoticesModel.ts`・`TaskReviewFile.tsx`・`TaskCleanupNotice.tsx`・`taskCleanupModel.ts`: 知らせ（全部済んだ・レビュー確認・片付け）
+- `detail/TaskNotices.tsx`・`taskNoticesModel.ts`・`TaskReviewFile.tsx`: 知らせ（全部済んだ・レビュー確認）
+- `closing/`: 片付けの知らせ・取消のダイアログ・選び
 - `detail/TaskGitHubLinks.tsx`・`settings/`: GitHub 紐づけ（行 `TaskGitHubLinkRow.tsx`）・⚙「タスク」節（接頭辞＋ 6 種の頼み方。共通は接頭辞非表示。いまない言葉の知らせ `StalePromptNote` はポップオーバーも使う）。`chatTaskSource.ts`・`noteTasks.ts`: 連携
 
 ## 決まり

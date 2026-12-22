@@ -191,25 +191,29 @@ export function workplaceMoveContext(pending: ChatEventDataOf<"workplace_moved">
  * 移している間（会話を写す間）も作業中として数え（chat の withIdleChat。送る準備 move_workplace）、その間の「いま」は預かって、
  * 利用者が移したなら済んでから送る。止まったあとの再開を待っていたら、待つのをやめる（再開の指示を移した先で送らない。止めた送信待ちは止めたまま）
  */
-export function createMover(deps: WorkplaceMoveDeps & { runner: Pick<ChatRunner, "withIdleChat"> }) {
+export function createMover(deps: WorkplaceMoveDeps & { runner: Pick<ChatRunner, "withIdleChat" | "enterWorkplace"> }) {
+  const { runner } = deps;
   return async (chatId: number, input: WorkplaceMoveInput, steps?: WorkplaceMoveSteps): Promise<Chat> => {
     // 移せない先（アーカイブしたプロジェクト）は、作業中に数える前に断る（withIdleChat は中身より前に止まったあとの再開の待ちを消し、
     // そのあと会話を写し始めるので、何も変えないうちに。呼ぶ所ごとに確かめると、呼ぶ所が増えたときに確かめ忘れが起こるため、ここ 1 か所で）
     refuseClosedProject(deps.store, chatId, input);
-    // AI の予約は作業の終わりに移す（作業中として数えたまま呼ぶ）ので、確かめるのは利用者が移すときだけ
-    return deps.runner.withIdleChat(
-      chatId,
-      "move_workplace",
-      "作業場所の変更",
-      async ({ undo }) => {
-        // 移す前の用意（新しいワークツリーを作る・変更を持っていく）も作業中として数える間に行い、移せなければ元に戻す
-        const prepared = { ...input, ...(await steps?.before?.()) };
-        undo.add(() => steps?.undo?.());
-        const chat = await moveChatWorkplace(deps, chatId, prepared);
-        await steps?.after?.();
-        return chat;
-      },
-      { check: input.reason === "user", forgetRecovery: true, next: () => (input.reason === "user" ? "deliver" : undefined) },
+    // 片付け中のワークツリーへは移せない。これも withIdleChat より前に見る（同じ理由）。会話を写す間に、移す先を片付けられないようにも効く
+    return runner.enterWorkplace(input.worktreePath, () =>
+      // AI の予約は作業の終わりに移す（作業中として数えたまま呼ぶ）ので、確かめるのは利用者が移すときだけ
+      runner.withIdleChat(
+        chatId,
+        "move_workplace",
+        "作業場所の変更",
+        async ({ undo }) => {
+          // 移す前の用意（新しいワークツリーを作る・変更を持っていく）も作業中として数える間に行い、移せなければ元に戻す
+          const prepared = { ...input, ...(await steps?.before?.()) };
+          undo.add(() => steps?.undo?.());
+          const chat = await moveChatWorkplace(deps, chatId, prepared);
+          await steps?.after?.();
+          return chat;
+        },
+        { check: input.reason === "user", forgetRecovery: true, next: () => (input.reason === "user" ? "deliver" : undefined) },
+      ),
     );
   };
 }

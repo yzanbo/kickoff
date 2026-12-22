@@ -10,6 +10,7 @@ import type { Log } from "@/foundation/core/kernel";
 import { manualClock } from "@/foundation/core/testing/manualClock";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { testStore } from "@/app/core/testing/testStore";
+import { createClosingJobs } from "./closing/jobs";
 import { createTaskEdits } from "./edits";
 import { createTaskService, type TaskNotes } from "./service";
 import type { StoppedWorkPlan } from "./stoppedWorkModel";
@@ -41,10 +42,11 @@ function setupWorkers() {
     chatsChanged: () => undefined,
     importChats: () => new Map(),
     implWorkplaceOf: (p, t) => workplace.resolve(p, t),
-    locks: { lockOf: () => locks.now, underWorker: () => false, chatLockOf: () => null, busy: () => false, familyOf: () => [] },
+    locks: { lockOf: () => locks.now, underWorker: () => false, chatLockOf: () => null, busy: () => false, familyOf: () => [], waits: () => false },
+    closing: createClosingJobs(() => undefined),
   });
   const cancels: (StoppedWorkPlan | null)[] = [];
-  const edits = createTaskEdits(service, clock, { chatTitle: () => null, projectName: () => null }, { mark: () => undefined, cancel: (plan) => void cancels.push(plan) });
+  const edits = createTaskEdits(service, clock, { chatTitle: () => null, projectName: () => null }, { mark: () => undefined, cancel: (plan) => void cancels.push(plan), dropWaiting: () => 0 });
   const chat = (title: string) => store.chats.create({ project_id: project.id, provider: "claude", title, status: "completed" });
   /** 実装中のタスク（作業を頼まれたチャット worker） */
   const implementing = (number: number, worker: number | null) =>

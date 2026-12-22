@@ -142,12 +142,17 @@ export interface BranchSuggestions {
 /** ワークツリーを消す前の確かめ（コミットしていない変更・プッシュしていないコミット） */
 export interface WorktreeRemovalInfo {
   branch: string | null;
-  /** コミットしていない変更のファイル数（フォルダがなくなっていれば 0） */
+  /** コミットしていない変更のファイル数（フォルダがなくなっていれば 0。数えられなかったときも 0 で、changes_unknown が true） */
   changes: number;
+  changes_unknown: boolean;
   /** どのリモートにもないコミットの数（リモートがなければ 0） */
   unpushed: number;
   /** このブランチにしかない（ほかのブランチにもリモートにもない）コミットの数。ブランチも消すとなくなる */
   only_here: number;
+  /** ブランチから外れたワークツリーの、どのブランチにもないコミットの数（残すブランチがないので、いつも失う。外れていなければ 0） */
+  detached_commits: number;
+  /** 失うコミット（only_here・detached_commits）を数えられなかった（数は 0 になる） */
+  commits_unknown: boolean;
   /** リモートの追跡先があるか（一度でもプッシュしたか） */
   pushed: boolean;
   /** リポジトリにリモートがあるか（なければプッシュの話はしない） */

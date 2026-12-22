@@ -23,6 +23,10 @@ export interface TrashKindHandler {
    */
   restore?(item: StoredTrashItem, restoredPath: string | null): void | string | Promise<void | string>;
   /**
+   * 戻す手順の全体（ファイルを元の場所へ動かすところから restore まで）を包む。戻してはいけないときは、run を呼ぶ前に投げる（何も動かないうちに断れるように）
+   */
+  whileRestoring?<T>(item: StoredTrashItem, run: () => Promise<T>): Promise<T>;
+  /**
    * 置き場の中身を restore の中で自分で元へ戻す（ワークツリー: 戻す前に元の場所・git の管理フォルダ・ブランチを確かめ、ブランチを作り直してから移す）。
    * サービスは中身を動かさず、restore が済んだら空になった入れ物を消す（中身の場所は storedOf）
    */

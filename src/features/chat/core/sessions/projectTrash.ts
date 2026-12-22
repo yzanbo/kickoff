@@ -4,7 +4,7 @@ import type { Project } from "@shared/projects/types";
 import type { ProjectTrashDetails } from "@shared/trash/types";
 import { tx } from "@/foundation/core/db/tx";
 import type { TrashApi, TrashKindDef } from "@/features/trash/core/index";
-import { purgeChatsOf, restoreChatsOf, type ChatPurgeDeps } from "./chatTrash";
+import { purgeChatsOf, restoreChatsOf, whileRestoringChats, type ChatTrashKindDeps } from "./chatTrash";
 import { rememberSession, sessionOfRow } from "./sessionTrashKind";
 
 /**
@@ -14,9 +14,10 @@ import { rememberSession, sessionOfRow } from "./sessionTrashKind";
 export type ProjectPurgeStep = (project: Project, choices: Readonly<Record<string, string>>) => Promise<void>;
 
 /** ゴミ箱の種類 project の扱い（createChat が trash の registerKind に渡す） */
-export function projectTrashKind(trashBin: Pick<TrashApi, "purgeAll">, deps: ChatPurgeDeps, steps: readonly ProjectPurgeStep[] = []): TrashKindDef {
+export function projectTrashKind(trashBin: Pick<TrashApi, "purgeAll">, deps: ChatTrashKindDeps, steps: readonly ProjectPurgeStep[] = []): TrashKindDef {
   return {
     kind: "project",
+    whileRestoring: (item, run) => whileRestoringChats(deps, item, run),
     restore: (item) => {
       if (item.project_id === null) return;
       deps.store.projects.setTrashed(item.project_id, null);

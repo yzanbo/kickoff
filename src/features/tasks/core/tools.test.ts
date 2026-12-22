@@ -183,12 +183,12 @@ test("edit_task: チェックのないステップは確定のあとも書く・
   // AI がレビュー中へ移すと、そのとき回を始め、確認へ移すと終える
   assert.match(await move("impl_reviewing"), /を実装後レビュー中にしました（実装後レビュー 1 回目を始めました）。始めにレビューの観点を書き/);
   assert.match(await move("impl_review_checking"), /を実装後レビュー確認にしました（実装後レビュー 1 回目を終えました）。/);
-  // どの状態へも聞かずに移せる（流れを戻す・完了・取消も）
+  // どの状態へも聞かずに移せる（流れを戻す・完了確認・取消も）
   assert.match(await move("implementing"), /を実装中にしました。/);
   // 仕様作成へ戻しても確定の記録は消さない
   assert.match(await move("spec_writing"), /を仕様作成にしました。ステップ・チェック・直す指摘の ☑ はそのままです/);
   assert.notEqual((await detail(n)).step_lists.at(0)?.confirmed_at ?? null, null);
-  assert.match(await move("done"), /を完了にしました。/);
+  assert.match(await move("done_checking"), /を完了確認にしました。/);
   assert.match(await call("edit_task", { kind: "state", number: n, state: "cancelled", reason: "要らなくなった" }), /を取消にしました。/);
   assert.equal((await detail(n)).task.cancel_reason, "要らなくなった");
   assert.deepEqual(
@@ -201,13 +201,13 @@ test("edit_task: チェックのないステップは確定のあとも書く・
       "ai:impl_reviewing→impl_review_checking",
       "ai:impl_review_checking→implementing",
       "ai:implementing→spec_writing",
-      "ai:spec_writing→done",
-      "ai:done→cancelled",
+      "ai:spec_writing→done_checking",
+      "ai:done_checking→cancelled",
     ],
   );
 });
 
-test("作業の終わりの通知: ステップ作成でステップを書いてそのまま終えたら「ステップを書きました」、完了・取消へ移したら「〇〇にしました」と添える（紫でのステップ・青へ進めたら添えない）", async () => {
+test("作業の終わりの通知: ステップ作成でステップを書いてそのまま終えたら「ステップを書きました」、完了確認・取消へ移したら「〇〇にしました」と添える（紫でのステップ・青へ進めたら添えない）", async () => {
   const { create, chatWithTools, notifications, notifyFake } = setupTools();
   const n = await create("設計");
   const { chatId, call } = await chatWithTools();
@@ -225,8 +225,8 @@ test("作業の終わりの通知: ステップ作成でステップを書いて
   await call("edit_task", { kind: "add_step", number: n, text: "確かめる" });
   await move("implementing");
   assert.equal(noteAtEnd(), "");
-  await move("done");
-  assert.equal(noteAtEnd(), "タスク 0001 を完了にしました");
+  await move("done_checking");
+  assert.equal(noteAtEnd(), "タスク 0001 を完了確認にしました");
   await call("edit_task", { kind: "state", number: n, state: "cancelled", reason: "要らなくなった" });
   assert.equal(noteAtEnd(), "タスク 0001 を取消にしました");
 });

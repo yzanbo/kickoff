@@ -47,11 +47,17 @@ export function heldByTrust(s: ChatRunState, env: Env, effects: Effect[]): ChatR
   return s.gates.trust ? s : { ...s, gates: { ...s.gates, trust: true } };
 }
 
-/** 送る準備に入る（始めたので、信頼で留めた印は外す） */
+/** 作業場所の片付け中なら、留めた印（gates.workplace）を付けた状態を返す（始めてよければ null）。指示は動かさない（印が外れたら workplace_released が見直す） */
+export function heldByWorkplace(s: ChatRunState, env: Env): ChatRunState | null {
+  if (!env.workplaceHeld()) return null;
+  return s.gates.workplace ? s : { ...s, gates: { ...s.gates, workplace: true } };
+}
+
+/** 送る準備に入る（始めたので、信頼・片付けで留めた印は外す） */
 const preparing = (s: ChatRunState): ChatRunState => ({
   ...s,
   phase: { kind: "preparing", why: "send", stopRequested: false },
-  gates: s.gates.trust ? { ...s.gates, trust: false } : s.gates,
+  gates: s.gates.trust || s.gates.workplace ? { ...s.gates, trust: false, workplace: false } : s.gates,
 });
 
 /**
@@ -98,20 +104,32 @@ export function pumpNow(s: ChatRunState, effects: Effect[]): ChatRunState {
 
 /**
  * 作業していないときに、預かりの頭を新しい作業として送る（送信待ちより先。止めていても・線があっても）。残りはその作業に足す。
- * 頭を書き直している間は送らない（書き直しが終わったら送る）。プロジェクトの信頼で始められなければ、送れない終わり方と同じく送信待ちの頭へ置く
+ * 頭を書き直している間は送らない（書き直しが終わったら送る）。プロジェクトの信頼で始められなければ、送れない終わり方と同じく送信待ちの頭へ置く。
+ * 作業場所の片付け中なら、預かりのまま留める
  */
 export function deliverNow(s: ChatRunState, env: Env, effects: Effect[]): ChatRunState {
   const head = s.outbox.now[0];
   if (!head || isBusy(s) || s.editing.now.includes(head.id)) return s;
+  const cleaning = heldByWorkplace(s, env);
+  if (cleaning) return cleaning;
   const held = heldByTrust(s, env, effects);
   if (held) return { ...held, outbox: parkNow(held.outbox, env) };
   return startItem({ ...s, outbox: { ...s.outbox, now: s.outbox.now.slice(1) } }, head, "held", effects);
 }
 
 /**
+ * 準備が済んだ・片付けの印が外れたとき: 預かりの頭を送り、預かりがなければ送信待ちの次を送る。
+ * 作業していないのに残っている圧縮後指示は、次に送る指示と一緒に伝えるので、それだけでは送らない
+ */
+export function deliverNext(s: ChatRunState, env: Env, effects: Effect[]): ChatRunState {
+  const head = s.outbox.now[0];
+  return head && !head.post_compact ? deliverNow(s, env, effects) : pumpLater(s, env, effects);
+}
+
+/**
  * 送信待ちの頭を送る（作業の終わり・自動で送るに戻した・線や書き直しが外れたとき）。作業中・引き継ぎを確かめるまで・起動したときの確かめで送信待ちを
  * 聞いている間・書き直しを待つ間・止めている・先頭の上に線があるときは送らない（列が空なら、すべて送ったあとの線も外す）。
- * プロジェクトの信頼で始められないときは、取り出さずに残す（消去の行も。順を変えない）。
+ * プロジェクトの信頼で始められない・作業場所の片付け中のときは、取り出さずに残す（消去の行も。順を変えない）。
  * 圧縮の行は圧縮し（始められなければ理由を残して次へ）、消去の行はその場で消して次へ（会話がなければそのまま次へ）
  */
 export function pumpLater(s: ChatRunState, env: Env, effects: Effect[]): ChatRunState {
@@ -127,7 +145,7 @@ export function pumpLater(s: ChatRunState, env: Env, effects: Effect[]): ChatRun
     if ((head && !providerHandoffAllows(env.providerHandoff, head)) || waitingEdit(s) || queuePaused(s)) return s;
     const taken = takeNext(s.outbox);
     const next = taken.item;
-    const held = next ? heldByTrust(s, env, effects) : null;
+    const held = next ? (heldByWorkplace(s, env) ?? heldByTrust(s, env, effects)) : null;
     if (held) return held;
     s = taken.box === s.outbox ? s : { ...s, outbox: taken.box };
     if (!next) return s;

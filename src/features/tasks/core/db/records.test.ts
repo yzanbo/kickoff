@@ -25,6 +25,13 @@ test("いちばん新しい状態の移り変わり: ほかの記録が後ろに
   assert.deepEqual(records.events.lastStateChange(task.id), { from: "impl_review_checking", to: "done", reason: null, actor: "ai", at: "2026-12-01T00:02:00.000Z" });
   assert.deepEqual(records.events.lastStateChange(task.id), records.events.stateChanges(task.id).at(-1));
 
+  // 新しい順に 1 行ずつ読み、途中で止めても次の読みは初めから
+  for (const row of records.events.stateChangesNewestFirst(task.id)) {
+    assert.equal(row.to, "done");
+    break;
+  }
+  assert.deepEqual([...records.events.stateChangesNewestFirst(task.id)], records.events.stateChanges(task.id).reverse());
+
   const plan = (store.db.prepare("EXPLAIN QUERY PLAN SELECT * FROM task_events WHERE task_id = ? AND kind = 'state' ORDER BY id DESC LIMIT 1").all(task.id) as { detail: string }[])
     .map((r) => r.detail)
     .join("\n");

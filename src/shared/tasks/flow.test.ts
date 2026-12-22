@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { isAiTurnState, TASK_STATES, type TaskState } from "@shared/chat/chatTask";
+import { TASK_STATES, type TaskState } from "@shared/chat/chatTask";
 import {
   AI_TURN_ENTRY_NOTE,
+  DONE_ENTRY_NOTE,
+  doneEntryBlockReason,
   handMoveBlockReason,
   isStepsWrittenMove,
   moveBlockReason,
@@ -19,20 +21,31 @@ import { isStepWritingState, workListOf } from "./steps";
 import { makeTaskSummary } from "./testing";
 import { TASK_MOVE_VIAS, type ProposalPayload } from "./types";
 
-test("人がメニュー・ドラッグで入れないのは AI の番（青）の 7 つだけ。完了・取消を含め、ほかはどこへでも入れる", () => {
+test("人がメニュー・ドラッグで入れないのは AI の番（青）の 7 つと完了だけ。完了確認・取消を含め、ほかはどこへでも入れる", () => {
   const blocked = TASK_STATES.filter((to) => handMoveBlockReason(to) !== null);
-  assert.deepEqual(blocked, ["spec_reviewing", "spec_review_fixing", "impl_step_writing", "implementing", "impl_reviewing", "impl_review_fix_step_writing", "impl_review_fixing"]);
+  assert.deepEqual(blocked, ["spec_reviewing", "spec_review_fixing", "impl_step_writing", "implementing", "impl_reviewing", "impl_review_fix_step_writing", "impl_review_fixing", "done"]);
   assert.equal(handMoveBlockReason("implementing"), AI_TURN_ENTRY_NOTE);
-  assert.equal(handMoveBlockReason("done"), null);
+  assert.equal(handMoveBlockReason("done"), DONE_ENTRY_NOTE);
+  assert.equal(handMoveBlockReason("done_checking"), null);
   assert.equal(handMoveBlockReason("cancelled"), null);
 });
 
-test("移し方: メニュー・ドラッグだけが青へ入れない（同じ理由の文）。知らせ・元に戻す・頼むボタンは青へも入れ、青でない状態へはどの移し方でも入れる", () => {
+test("移し方: メニュー・ドラッグだけが青と完了へ入れない（同じ理由の文）。知らせ・元に戻す・頼むボタンは青へも入れ、ほかの状態へはどの移し方でも入れる", () => {
   const blocking = TASK_MOVE_VIAS.filter((via) => TASK_STATES.some((to) => moveBlockReason(to, via) !== null));
   assert.deepEqual(blocking, ["menu", "drag"]);
   for (const via of TASK_MOVE_VIAS) {
-    for (const to of TASK_STATES) assert.equal(moveBlockReason(to, via), blocking.includes(via) && isAiTurnState(to) ? AI_TURN_ENTRY_NOTE : null, `${via}→${to}`);
+    for (const to of TASK_STATES) assert.equal(moveBlockReason(to, via), blocking.includes(via) ? handMoveBlockReason(to) : null, `${via}→${to}`);
   }
+});
+
+test("完了へ入れるのは、完了確認からの片付けの最後・取消を完了へ戻す・完了のタスクのレビューの中断だけ", () => {
+  for (const from of TASK_STATES) {
+    assert.equal(doneEntryBlockReason({ by: "closing", from }), from === "done_checking" ? null : DONE_ENTRY_NOTE, from);
+    assert.equal(doneEntryBlockReason({ by: "undo", from, back: "done" }), from === "cancelled" ? null : DONE_ENTRY_NOTE, from);
+    assert.equal(doneEntryBlockReason({ by: "interrupt", back: from }), from === "done" ? null : DONE_ENTRY_NOTE, from);
+  }
+  assert.equal(doneEntryBlockReason({ by: "undo", from: "cancelled", back: null }), DONE_ENTRY_NOTE);
+  assert.equal(doneEntryBlockReason({ by: "other" }), DONE_ENTRY_NOTE);
 });
 
 test("次へ（AI が作業を終えたときの移り先）は AI の番の状態だけにあり、どれも流れの先の状態", () => {
@@ -49,7 +62,7 @@ test("次へ（AI が作業を終えたときの移り先）は AI の番の状�
     "impl_review_fix_step_writing→impl_review_fixing",
     "impl_review_fixing→impl_review_fixed",
   ]);
-  for (const s of ["spec_writing", "impl_waiting", "impl_review_checking", "impl_review_fixed", "done", "cancelled"] as const) assert.equal(nextStateOf(s), null, s);
+  for (const s of ["spec_writing", "impl_waiting", "impl_review_checking", "impl_review_fixed", "done_checking", "done", "cancelled"] as const) assert.equal(nextStateOf(s), null, s);
 });
 
 test("ステップ作成から書き終えて進む先（次の状態）は、同じ種類のリストの作業中。ほかの移しは、ステップ作成からの続きにしない", () => {

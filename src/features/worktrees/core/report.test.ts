@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { finishedText, lossText, plannedText, type FinishOutcome } from "./report";
 
-const base: FinishOutcome = { branch: "feat-x", changes: 0, merged: null, unmerged: 0, trashId: null, folderInTrash: false, docker: "none", remote: null, chats: 0 };
+const base: FinishOutcome = { branch: "feat-x", changes: 0, merged: null, unmerged: 0, trashId: null, folderInTrash: false, docker: "none", remote: null, chats: 0, handover_failed: 0 };
 
 test("lossText: 取り込んでいないコミットとコミットしていない変更（GitHub でマージ済みならコミットは数えない）", () => {
   assert.equal(lossText({ ...base, unmerged: 2, changes: 3 }), "取り込んでいないコミット 2 個・変更 3 ファイル");
   assert.equal(lossText({ ...base, unmerged: 2, merged: { via: "github", pr: 12 } }), null);
   assert.equal(lossText(base), null);
+  // 数えられなかったものは、ないことにしない
+  assert.equal(lossText({ ...base, unmerged: null, changes: null }), "取り込んでいないコミット（数は分かりません）・変更（数は分かりません）");
 });
 
 test("finishedText: 取り込み済みで失うものがなければ、どこで取り込んだかを書く", () => {

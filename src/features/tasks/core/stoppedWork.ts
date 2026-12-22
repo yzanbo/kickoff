@@ -10,7 +10,7 @@ import { chatsToCancel, chatsToNote, type StoppedWorkPlan } from "./stoppedWorkM
 export interface TaskStoppedWorkDeps {
   db: DatabaseSync;
   chats: Pick<ChatStoreDeps["chats"], "get" | "descendants" | "creatorChain">;
-  runner: Pick<ChatRunner, "workChainOf" | "stoppedWork" | "forgetStoppedWork">;
+  runner: Pick<ChatRunner, "workChainOf" | "stoppedWork" | "forgetStoppedWork" | "dropWaiting">;
   /** 人が青の状態から移したとき、前の作業を頼まれたチャットと取り消したチャットの次の実行に一度だけ添える知らせを置く（turnParts） */
   note(chatId: number, taskId: number, text: string): void;
   log: Log;
@@ -24,6 +24,8 @@ export interface TaskStoppedWork {
   mark(taskId: number, chatId: number): void;
   /** 取り消す（トランザクションを確定したあとで呼ぶ。取り消さなければ null） */
   cancel(plan: StoppedWorkPlan | null): void;
+  /** そのチャットの待っている再開をみなやめる（送信待ちも止めて残す。作業中のものは除く）。やめた件数を返す */
+  dropWaiting(chatIds: readonly number[]): number;
 }
 
 export function createTaskStoppedWork(d: TaskStoppedWorkDeps): TaskStoppedWork {
@@ -55,5 +57,6 @@ export function createTaskStoppedWork(d: TaskStoppedWorkDeps): TaskStoppedWork {
         d.log.warn("止まった作業を取り消せませんでした", err);
       }
     },
+    dropWaiting: (chatIds) => chatIds.filter((id) => d.runner.dropWaiting(id)).length,
   };
 }

@@ -8,9 +8,9 @@ import { draggedTaskOf, stateDropOf, type StateDrop } from "./stateDropModel";
 import type { TaskListState } from "./useTaskList";
 
 /**
- * 状態の小見出し（完了・取消は大グループの見出し）を、タスクの行の落とし先にする（運ぶ中身は TASK_DRAG だけ。チャット・ノートなどのドラッグは受けない）。key は状態。
+ * 状態の小見出し（完了確認・完了・取消は大グループの見出し）を、タスクの行の落とし先にする（運ぶ中身は TASK_DRAG だけ。チャット・ノートなどのドラッグは受けない）。key は状態。
  * 受けるのは移せる先と、押せない理由のある先（赤い枠とカーソルの横に理由）。いまの状態・流れでつながっていない先は受けず、見出しを薄くするだけ。
- * 落としたら、落とした時点の判断が ok のときだけ状態のメニューと同じ操作で移す（moveTaskState。確かめのダイアログも同じ）
+ * 落としたら、落とした時点の判断が ok のときだけ状態のメニューと同じ操作で移す（moveTaskState。確かめのダイアログも同じ）。続けて何件か整理することが多いので、完了確認にしても 1 件の画面は開かない
  */
 export function useStateDrop(s: TaskListState) {
   const { projectId } = s;

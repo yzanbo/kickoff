@@ -11,7 +11,7 @@ import { addCandidateFolder, renameCandidateFolder, trashCandidateFolder } from 
 import { importLabelOf } from "./pendingModel";
 import type { ListMenuTarget, TaskListState } from "./useTaskList";
 
-/** タスクの行の右クリック: 開く・新しいチャット（このタスクにつながる。1 件の画面の「＋」と同じ）・状態を移す（ロック中は作業中のチャットの知らせだけ）・消す */
+/** タスクの行の右クリック: 開く・新しいチャット（このタスクにつながる。1 件の画面の「＋」と同じ）・状態を移す（完了確認にしたら開く。ロック中は作業中のチャットの知らせだけ）・消す */
 function TaskItems({ s, task }: { s: TaskListState; task: TaskSummary }) {
   const { projectId } = s;
   return menuGroups([
@@ -23,7 +23,7 @@ function TaskItems({ s, task }: { s: TaskListState; task: TaskSummary }) {
         新しいチャット
       </MenuItem>,
       <MenuSub key="state" label="状態を移す" menuLabel="状態を移す">
-        <TaskStateMenuItems projectId={projectId} task={task} />
+        <TaskStateMenuItems projectId={projectId} task={task} onDoneChecking={() => s.openTask(task.number)} />
       </MenuSub>,
     ],
     [

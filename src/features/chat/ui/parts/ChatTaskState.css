@@ -24,7 +24,7 @@
   }
 
   /*
-   * ボードの列の見出し: 包む要素の大グループの色を、中の ToneChip の色にする。完了・取消は状態が 1 つなので、その状態と同じ色（タスクなしも灰）。
+   * ボードの列の見出し: 包む要素の大グループの色を、中の ToneChip の色にする。完了確認・完了・取消は状態が 1 つなので、その状態と同じ色（タスクなしは灰）。
    * 仕様・実装・レビューは誰の番の違う状態が混ざるので、誰の番の色でなく本文の色にする（どの状態かはカードの状態のチップで読む）
    */
   .chat-task-tone {
@@ -47,7 +47,8 @@
     --task-color: var(--chart-4);
   }
 
-  .chat-task-state[data-task-turn="human"] {
+  .chat-task-state[data-task-turn="human"],
+  .chat-task-tone[data-task-phase="done_checking"] {
     --task-color: var(--dot-needs-input);
   }
 

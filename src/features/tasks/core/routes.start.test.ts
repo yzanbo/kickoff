@@ -124,15 +124,15 @@ test("新しいチャットで頼む: ボタンの移す先へ移す（［仕様
   await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "impl_review_fixed", via: "menu" } });
   const againRes = await newChat(n, { text: "再レビューして", kind: "review" });
   const again = againRes.body.detail;
-  // 頼んで送った（beforeRun）ときに回が始まる。レビュー中からは、終えて確認にするか中断して戻すだけなので、終えてから完了にする
+  // 頼んで送った（beforeRun）ときに回が始まる。レビュー中からは、終えて確認にするか中断して戻すだけなので、終えてから完了確認にする
   assert.deepEqual([again.task.state, again.task.review_started], ["impl_reviewing", true]);
   await untilIdle({ call }, againRes.body.chat.id);
-  assert.equal((await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "done", via: "menu" } })).status, 400);
+  assert.equal((await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "done_checking", via: "menu" } })).status, 400);
   await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "impl_review_checking", via: "menu" } });
-  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "done", via: "menu" } });
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "done_checking", via: "menu" } });
   const done = await newChat(n, { text: "x", kind: "continue" });
   assert.equal(done.status, 409);
-  assert.match(errorOf(done), /完了のタスクには「続ける」で頼めません/);
+  assert.match(errorOf(done), /完了確認のタスクには「続ける」で頼めません/);
   const m = await create("取りやめ");
   await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: m }, body: { state: "cancelled", via: "menu", cancel_reason: "要らない" } });
   assert.match(errorOf(await newChat(m, { text: "x", kind: "spec_review" })), /取消のタスクには「仕様レビュー開始」で頼めません/);

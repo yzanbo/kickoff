@@ -1,28 +1,22 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { makeChat } from "@shared/chat/testing";
-import { makeWorktree } from "@shared/foundation/testing/data";
 import type { TaskLock } from "@shared/tasks/lock";
 import { makeTaskSummary } from "@shared/tasks/testing";
 import {
-  closingChecksOf,
-  closingChoicesOf,
-  closingPicksOf,
-  doneConfirmTitle,
   firstLine,
   lockChatOpenOf,
   moveLockOf,
-  remainingWorktrees,
   stateActionsOf,
   stateMenuOf,
 } from "./taskStateModel";
 
 const actions = (patch: Parameters<typeof makeTaskSummary>[1]) => stateActionsOf(makeTaskSummary(1, patch)).map((a) => [a.kind, a.to, a.label, a.disabled, a.current ?? false]);
 const AI = "AI に頼むと入ります";
+const DONE = "完了確認の画面から完了にします";
 const NOW = "いまの状態です";
 const lockOf = (kind: TaskLock["kind"], hasQueue = false): TaskLock => ({ kind, chat_id: 7, chat_name: "実装", has_queue: hasQueue });
 
-test("状態を移す操作: 16 個をいつも全部、流れの順に「〇〇にする」で並べる（前の状態も「戻す」と書き分けない）。いまの状態と AI の番（青）は押せず、「…」は完了・取消だけ", () => {
+test("状態を移す操作: 全部の状態をいつも、流れの順に「〇〇にする」で並べる（前の状態も「戻す」と書き分けない）。いまの状態・AI の番（青）・完了は押せず、「…」は取消だけ", () => {
   assert.deepEqual(actions({ state: "impl_review_checking" }), [
     ["move", "spec_writing", "仕様作成にする", null, false],
     ["move", "spec_reviewing", "仕様レビュー中にする", AI, false],
@@ -38,7 +32,8 @@ test("状態を移す操作: 16 個をいつも全部、流れの順に「〇〇
     ["move", "impl_review_fix_step_writing", "実装後レビュー修正ステップ作成にする", AI, false],
     ["move", "impl_review_fixing", "実装後レビュー修正中にする", AI, false],
     ["move", "impl_review_fixed", "実装後レビュー修正済みにする", null, false],
-    ["done", "done", "完了にする…", null, false],
+    ["move", "done_checking", "完了確認にする", null, false],
+    ["move", "done", "完了にする", DONE, false],
     ["cancel", "cancelled", "取消にする…", null, false],
   ]);
   // 青の状態がいまの状態なら、押せない理由は「いまの状態です」
@@ -46,20 +41,20 @@ test("状態を移す操作: 16 個をいつも全部、流れの順に「〇〇
   // 完了・取消がいまの状態なら、その項目だけ押せない（ほかへはどこへでも移せる）
   const fromDone = actions({ state: "done" });
   assert.deepEqual(fromDone.slice(-2), [
-    ["done", "done", "完了にする…", NOW, true],
+    ["move", "done", "完了にする", NOW, true],
     ["cancel", "cancelled", "取消にする…", null, false],
   ]);
   assert.deepEqual(fromDone.at(0), ["move", "spec_writing", "仕様作成にする", null, false]);
   assert.deepEqual(actions({ state: "cancelled" }).slice(-2), [
-    ["done", "done", "完了にする…", null, false],
+    ["move", "done", "完了にする", DONE, false],
     ["cancel", "cancelled", "取消にする…", NOW, true],
   ]);
-  // 仕様作成から実装待ちへも、ステップの有無によらず、そのまま移す（確定は実装中に入ったときにコアがする）。完了は未対応の指摘が残っていても押せる
+  // 仕様作成から実装待ちへも、ステップの有無によらず、そのまま移す（確定は実装中に入ったときにコアがする）。完了確認は未対応の指摘が残っていても押せる
   assert.deepEqual(actions({ state: "spec_writing", steps_total: 0 }).find((a) => a[1] === "impl_waiting"), ["move", "impl_waiting", "実装待ちにする", null, false]);
-  assert.deepEqual(actions({ state: "impl_review_fixed", open_findings_count: 2 }).find((a) => a[1] === "done"), ["done", "done", "完了にする…", null, false]);
+  assert.deepEqual(actions({ state: "impl_review_fixed", open_findings_count: 2 }).find((a) => a[1] === "done_checking"), ["move", "done_checking", "完了確認にする", null, false]);
 });
 
-test("状態のメニュー: 大グループの小見出し（仕様・実装・レビュー）で区切り、状態が 1 つの完了・取消は見出しなしの 1 組。✓ はいまの状態だけ", () => {
+test("状態のメニュー: 大グループの小見出し（仕様・実装・レビュー）で区切り、状態が 1 つの完了確認・完了・取消は見出しなしの 1 組。✓ はいまの状態だけ", () => {
   const menu = stateMenuOf(makeTaskSummary(1, { state: "impl_waiting" }));
   assert.ok(menu.kind === "actions");
   assert.deepEqual(
@@ -68,7 +63,7 @@ test("状態のメニュー: 大グループの小見出し（仕様・実装・
       ["仕様", ["spec_writing", "spec_reviewing", "spec_review_checking", "spec_review_fixing", "spec_review_fixed"]],
       ["実装", ["impl_waiting", "impl_step_writing", "implementing"]],
       ["レビュー", ["impl_review_waiting", "impl_reviewing", "impl_review_checking", "impl_review_fix_step_writing", "impl_review_fixing", "impl_review_fixed"]],
-      [null, ["done", "cancelled"]],
+      [null, ["done_checking", "done", "cancelled"]],
     ],
   );
   assert.deepEqual(menu.groups.flatMap((g) => g.actions.filter((a) => a.current).map((a) => a.to)), ["impl_waiting"]);
@@ -132,41 +127,8 @@ test("人が移せない理由: ロック中は人が状態を移すときの知
   assert.deepEqual(stateActionsOf(locked), stateActionsOf({ ...locked, lock: null }));
 });
 
-test("完了にする確かめ: 見出しだけで、チェックのないステップが残っていても添え書きはない", () => {
-  assert.equal(doneConfirmTitle(makeTaskSummary(63, { name: "一覧", steps_total: 5, steps_checked: 3 })), "「0063 一覧」を完了にしますか？");
-});
-
 test("理由の 1 行目: 空の行を飛ばし、書かれていなければ null", () => {
   assert.equal(firstLine("\n  要らなくなった  \n詳しく"), "要らなくなった");
   assert.equal(firstLine(null), null);
   assert.equal(firstLine("\n \n"), null);
-});
-
-test("残っているワークツリー: タスクのチャットが作業しているもののうち、本体・フォルダのなくなったものを除く（一覧が届く前は出さない）", () => {
-  const chats = [makeChat(1, { worktree_path: "/wt/a" }), makeChat(2, { worktree_path: "/wt/gone" }), makeChat(3, { worktree_path: null }), makeChat(4, { worktree_path: "/wt/a" })];
-  const worktrees = [makeWorktree("/repo", { branch: "main", main: true }), makeWorktree("/wt/a", { branch: "feat-a" }), makeWorktree("/wt/gone", { prunable: true }), makeWorktree("/wt/other")];
-  assert.deepEqual(remainingWorktrees(chats, worktrees).map((w) => w.path), ["/wt/a"]);
-  assert.deepEqual(remainingWorktrees(chats, undefined), []);
-});
-
-test("完了・取消のダイアログのチェック: チャットがあればアーカイブ、残っているワークツリーごとに続けて消す。選んだものはチェックの順で読む", () => {
-  const worktrees = [makeWorktree("/wt/a", { branch: "feat-a" }), makeWorktree("/wt/b", { branch: "feat-b" })];
-  const chats = [makeChat(1, { worktree_path: "/wt/a" }), makeChat(2, { worktree_path: "/wt/b", archived_at: "2026-12-01T00:00:00.000Z" })];
-  const both = closingChoicesOf(chats, worktrees);
-  assert.equal(both.openChats, 1);
-  const checks = closingChecksOf(both, (w) => w.branch ?? "", true);
-  assert.deepEqual(checks.map((c) => c.label), ["つないだチャットもアーカイブする", "続けてワークツリー「feat-a」を消す", "続けてワークツリー「feat-b」を消す"]);
-  assert.equal(checks[0]?.help(), "タスクのチャット 1 件（作業中のものはアーカイブしません）。30 日たつと、ゴミ箱に入ります（その前の 7 日は「もうすぐ消えるチャット」に出ます）。");
-  // 固定したものを含むなら、固定が外れることも添える（アーカイブ済みの固定は数えない）
-  const pinned = closingChoicesOf([makeChat(1, { pinned: true }), makeChat(2), makeChat(3, { pinned: true, archived_at: "2026-12-01T00:00:00.000Z" })], []);
-  assert.equal(closingChecksOf(pinned, (w) => w.path, true)[0]?.help(), "タスクのチャット 2 件（作業中のものはアーカイブしません）。固定したチャット 1 件も含みます（固定は外れます）。30 日たつと、ゴミ箱に入ります（その前の 7 日は「もうすぐ消えるチャット」に出ます）。");
-  assert.equal(checks[1]?.help(), "完了にしたあと、ワークツリーを消すダイアログを出します");
-  assert.deepEqual(closingPicksOf(both, [false, false, true]), { archive: false, worktrees: [worktrees[1]] });
-  assert.deepEqual(closingPicksOf(both, [true]), { archive: true, worktrees: [] });
-
-  // チャットが全部アーカイブ済みなら、ワークツリーのチェックが先頭から並ぶ（取消の文）
-  const onlyWorktrees = { openChats: 0, pinnedChats: 0, worktrees };
-  assert.equal(closingChecksOf(onlyWorktrees, (w) => w.path, false)[0]?.help(), "取消にしたあと、ワークツリーを消すダイアログを出します");
-  assert.deepEqual(closingPicksOf(onlyWorktrees, [true, false]), { archive: false, worktrees: [worktrees[0]] });
-  assert.deepEqual(closingChecksOf({ openChats: 0, pinnedChats: 0, worktrees: [] }, (w) => w.path, true), []);
 });

@@ -1,5 +1,5 @@
 // 作業の終わりに次にすることを決める純粋な関数（命令は殻の Runner が実行する）
-import { deliverNow, heldByTrust, parkNow, pumpLater, reserveCompactAfter, startCompact } from "./outbox";
+import { deliverNow, heldByTrust, heldByWorkplace, parkNow, pumpLater, reserveCompactAfter, startCompact } from "./outbox";
 import { recoveryOnEnd } from "./recovery";
 import { providerHandoffAllows } from "./state";
 import type { AfterTurn, ChatRunState, Effect, Env, Step, TurnOutcome } from "./types";
@@ -35,12 +35,12 @@ export function onTurnEnded(s: ChatRunState, outcome: TurnOutcome, env: Env): St
 
 /**
  * 続き: 続けての圧縮 → 預かった「いま」（送れない終わり方なら送信待ちの頭へ置く）→ 送信待ちの次。
- * 続けての圧縮も新しい作業なので、プロジェクトの信頼で始められなければ、いちばん上に圧縮の行を入れて信頼を待つ（作業中に信頼を取り消したとき。
+ * 続けての圧縮も新しい作業なので、プロジェクトの信頼で始められない・作業場所の片付け中なら、いちばん上に圧縮の行を入れて待つ（作業中に信頼を取り消したときなど。
  * 圧縮前指示はもう送ったので、行に始まり方を残して送り直さない）
  */
 export function afterTurn(s: ChatRunState, then: AfterTurn, env: Env, effects: Effect[]): ChatRunState {
   if (then.compact) {
-    const held = heldByTrust(s, env, effects);
+    const held = heldByWorkplace(s, env) ?? heldByTrust(s, env, effects);
     return held ? { ...held, outbox: reserveCompactAfter(held.outbox, then.compact, env) } : startCompact(s, env, then.compact, effects);
   }
   if (s.outbox.now.length > 0) return then.send ? deliverNow(s, env, effects) : { ...s, outbox: parkNow(s.outbox, env) };

@@ -47,6 +47,7 @@ import { awaitingSessionIds } from "@/features/trash/core/index";
 import type { SessionHolders } from "./sessions/sessionUse";
 
 export type { ChatRunner, ChatRunPort } from "./run/runner";
+export { requireFree, WorkplaceHeld, type WorkplaceHold } from "./run/workplaceHolds";
 export type { StartNewChat } from "./newChat";
 export type { TurnEndTask } from "./turnEnd";
 export { turnProjects, type TurnContributor } from "./run/turn/contributor";
@@ -230,6 +231,7 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
     sessionsElsewhere,
     fileSnapshots,
     titlesOf,
+    runner,
   });
   registerProjectHooks(deps.projects, store, runner);
   // チャットのアーカイブ・削除（自分・自分の祖先を頼まれたら作業の終わりに行う予約）

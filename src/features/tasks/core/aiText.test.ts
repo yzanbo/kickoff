@@ -94,7 +94,7 @@ test("指示に添える文脈: タスクのチャットは中身・押されて
   // 押した結果は一度だけの知らせ（proposalResultsContext）で添える（中に入れると、結果が載る回と消える回で文が 2 回変わる）
   assert.ok(!text.includes("確かめの結果"));
   assert.match(text, /check_step/);
-  assert.match(text, /確かめを出さずに当たる状態へ移す。実装待ち・完了・取消・取消から戻すも/);
+  assert.match(text, /確かめを出さずに当たる状態へ移す。実装待ち・完了確認・取消・取消から戻すも.*完了にするよう頼まれたら、edit_task の state で完了確認（done_checking）にしてください/);
   // 実装中は終えたら実装後レビュー待ちへ、仕様作成は仕様レビューを頼まれたら仕様レビュー中へ（ほかへも頼まれたら聞かずに移す）、実装待ち・仕様レビュー修正済みは
   // 頼まれたらステップ作成を通って実装する、実装後レビュー中はレビューのファイルと実装後レビュー確認へ、修正済みは再レビューへ、完了・取消は当たる状態へ戻すよう添える
   // （状態の名前に edit_task の state に渡す id を添える）
@@ -122,7 +122,8 @@ test("指示に添える文脈: タスクのチャットは中身・押されて
   assert.doesNotMatch(contextOf({ state: "impl_reviewing", review_back_state: "impl_review_checking" }), /やめるよう頼まれたら/);
   // 確認の状態は、直す範囲に未対応が残っていれば利用者が選ぶのを待ち（直すよう頼まれたら直すボタンと同じ状態へ）、なければ「指摘なし」で止まる（自分では先へ進めない）
   assert.match(contextOf({ state: "impl_review_checking", fix_scope_open_count: 2 }), /実装後レビュー確認です（利用者がレビュー指摘を読み.*直すよう頼まれたら edit_task の state で実装後レビュー修正ステップ作成（impl_review_fix_step_writing）.*select_findings/);
-  assert.match(contextOf({ state: "impl_review_checking" }), /直す範囲に未対応の指摘はありません（指摘なし）。自分では先へ進めず.*完了（done）/);
+  assert.match(contextOf({ state: "impl_review_checking" }), /直す範囲に未対応の指摘はありません（指摘なし）。自分では先へ進めず.*完了確認（done_checking）/);
+  assert.match(contextOf({ state: "done_checking" }), /完了確認です（利用者が結果を確かめて.*AI は完了にできません.*当たる状態へ戻して/);
   assert.match(contextOf({ state: "impl_review_fixing", fix_selected_total: 2, fix_selected_done: 1 }), /実装後レビュー修正中です.*update_finding.*実装後レビュー修正済み（impl_review_fixed）/);
   // 「そのほか」の答えが直さない意味なら、note を付けずに見送る（その答えの文が理由になり、画面では「見送り理由（そのほかの答え）」と出る）
   assert.match(contextOf({ state: "impl_review_fixing", fix_selected_total: 2, fix_selected_done: 1 }), /「そのほか」の答えが直さない意味なら、note を付けずに update_finding の wont_fix/);

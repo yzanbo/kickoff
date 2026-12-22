@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { createChatRunner } from "@/features/chat/core/run/runner";
+import { WorkplaceHeld } from "@/features/chat/core/run/workplaceHolds";
 import { gatedScript, ScriptedProvider, type Script } from "@/features/ai/core/testing";
 import { settle } from "@shared/foundation/testing/async";
 import { setupCore, until } from "@/app/core/testing/testCore";
@@ -131,6 +132,10 @@ test("起動したときの再開の確かめ: アプリを終えるときに作
     ]),
     /送信待ちのないチャットには/,
   );
+  // 作業場所の片付け中は「続ける」を選べない（確かめは残り、片付けが済んでから答えられる）
+  const hold = restarted.holdWorkplace({ roots: [], chatIds: [continued.id] });
+  await assert.rejects(restarted.resolveRestartResumes([{ chatId: continued.id, action: "continue" }]), WorkplaceHeld);
+  hold.release();
   assert.equal(restarted.restartResumes().length, 3);
 
   await restarted.resolveRestartResumes([

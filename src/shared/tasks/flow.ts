@@ -8,9 +8,10 @@ import type { CandidateState, ProposalPayload, TaskMoveVia, TaskSummary } from "
 /**
  * 人も AI も、どの状態からどの状態へも移せる（状態を移すことに前の状態の決まりはない）。ただし AI の番（青）の状態へは、
  * 人はメニュー・ドラッグでは入れない（青は AI が作業しているのを表すが、人が入れても作業する AI がいないため。入るのは AI に頼んだときだけ）。
- * 人がメニュー・ドラッグでその状態へ入れないときの理由（入れれば null）
+ * 完了へ入るのは完了確認の画面から（doneEntryBlockReason）なので、完了も押せない。人がメニュー・ドラッグでその状態へ入れないときの理由（入れれば null）
  */
 export function handMoveBlockReason(to: TaskState): string | null {
+  if (to === "done") return DONE_ENTRY_NOTE;
   return isAiTurnState(to) ? AI_TURN_ENTRY_NOTE : null;
 }
 
@@ -18,10 +19,40 @@ export function handMoveBlockReason(to: TaskState): string | null {
 export const AI_TURN_ENTRY_NOTE = "AI に頼むと入ります";
 
 /**
- * 人がその移し方で状態へ入れないときの理由（入れれば null。コアが PATCH で確かめる）。メニュー・ドラッグは青へ入れない（handMoveBlockReason）。
+ * 人がその移し方で状態へ入れないときの理由（入れれば null。コアが PATCH で確かめる）。メニュー・ドラッグは青と完了へ入れない（handMoveBlockReason）。
  * 知らせ・元に戻す・頼むボタンは青へも入れる（元に戻すのは作業を新しく始めるのではなく、頼むボタンは AI に頼むので）
  */
 export const moveBlockReason = (to: TaskState, via: TaskMoveVia): string | null => (via === "menu" || via === "drag" ? handMoveBlockReason(to) : null);
+
+/** 完了の項目を押せない理由（状態のメニュー・一覧のドラッグに添え、コアが人の移しを断るときも同じ文） */
+export const DONE_ENTRY_NOTE = "完了確認の画面から完了にします";
+
+/**
+ * 完了へ入る道（closing = 片付けの手順の最後・undo = 元に戻す（back = 戻す先）・interrupt = レビューの中断（back = 戻る先）・other = そのほか）。
+ * 道を足すときは、ここに種類を足して doneEntryBlockReason で決める
+ */
+export type DoneEntry =
+  | { by: "closing"; from: TaskState }
+  | { by: "undo"; from: TaskState; back: TaskState | null }
+  | { by: "interrupt"; back: TaskState }
+  | { by: "other" };
+
+/**
+ * 完了へ入れない理由（入れれば null）。人が結果を確かめた記録にするため、入れるのは完了確認の画面からの片付けの最後だけ。ほかに通すのは、前に人が
+ * 確かめた完了へ戻すだけの 2 つ（取消を元に戻す・完了のタスクで始めたレビューを中断する）。人も AI も同じ
+ */
+export function doneEntryBlockReason(entry: DoneEntry): string | null {
+  switch (entry.by) {
+    case "closing":
+      return entry.from === "done_checking" ? null : DONE_ENTRY_NOTE;
+    case "undo":
+      return entry.from === "cancelled" && entry.back === "done" ? null : DONE_ENTRY_NOTE;
+    case "interrupt":
+      return entry.back === "done" ? null : DONE_ENTRY_NOTE;
+    case "other":
+      return DONE_ENTRY_NOTE;
+  }
+}
 
 /** レビュー中から、終えるか中断するか以外で移そうとしたときの理由（人の PATCH の 400） */
 export const REVIEW_EXIT_ONLY = "レビュー中からは、終えて確認にするか、中断して戻すだけです";
@@ -41,16 +72,16 @@ export function reviewExitBlockReason(from: TaskState, to: TaskState, via: TaskM
 }
 
 /** 元に戻すボタンで、決まりの外へ戻そうとしたときの理由（人の PATCH の 400） */
-export const UNDO_ONLY = "元に戻せるのは、レビューを中断して戻すときと、AI が完了・取消にしたタスクをその前の状態へ戻すときだけです";
+export const UNDO_ONLY = "元に戻せるのは、レビューを中断して戻すときと、完了確認か、AI が完了・取消にしたタスクを、その前の状態へ戻すときだけです";
 
 /**
  * 人が元に戻すボタン（via: undo）で移すときに止める理由（止めなければ null。コアが PATCH で確かめる）。戻せるのは 2 つだけ: レビュー中から中断して戻す
- * （reviewExitBlockReason が決める）と、片付けの知らせの出ている完了・取消から、完了・取消にする前の状態（cleanupBack。知らせがなければ null）へ戻す
+ * （reviewExitBlockReason が決める）と、片付けの知らせの出ている完了確認・完了・取消から、その前の状態（closingBack。知らせがなければ null）へ戻す
  * （［完了にしない］）。元に戻すは青へも入れ、修正の状態へ入っても ☑ を付けないので、ほかの移しには使わせない
  */
-export function undoBlockReason(from: TaskState, to: TaskState, via: TaskMoveVia, cleanupBack: TaskState | null): string | null {
+export function undoBlockReason(from: TaskState, to: TaskState, via: TaskMoveVia, closingBack: TaskState | null): string | null {
   if (via !== "undo" || to === from || reviewingSideOf(from) !== null) return null;
-  return to === cleanupBack ? null : UNDO_ONLY;
+  return to === closingBack ? null : UNDO_ONLY;
 }
 
 /** レビュー中の状態のメニューの項目（移す先・移し方・文） */
@@ -89,11 +120,12 @@ const NEXT_STATES: Record<TaskState, TaskState | null> = {
   impl_review_fix_step_writing: "impl_review_fixing",
   impl_review_fixing: "impl_review_fixed",
   impl_review_fixed: null,
+  done_checking: null,
   done: null,
   cancelled: null,
 };
 
-/** AI が作業を終えたときの既定の移り先（人の番・完了・取消は null） */
+/** AI が作業を終えたときの既定の移り先（人の番・完了・取消は null。完了確認へも、人に頼まれたときだけ移す） */
 export const nextStateOf = (state: TaskState): TaskState | null => NEXT_STATES[state];
 
 /** 状態の名前と id（AI への文で、edit_task の state に渡す値が分かるように添える。「実装後レビュー待ち（impl_review_waiting）」） */
@@ -140,6 +172,7 @@ const FINISH_PARTS: Record<TaskState, readonly FinishPart[] | null> = {
   impl_review_fix_step_writing: null,
   impl_review_fixing: ["fixes", "steps"],
   impl_review_fixed: null,
+  done_checking: null,
   done: null,
   cancelled: null,
 };

@@ -236,15 +236,21 @@ export class TrashService {
     if (!item) throw new NotFound("ゴミ箱にありません（もう消えたか、戻したあとです）");
     if (this.purger.isPurging(item)) throw new Conflict("完全に消している途中なので、戻せません");
     const handler = this.handlers.get(item.kind);
+    const run = () => this.bringBack(item, handler, opts.rename ?? false);
+    return handler?.whileRestoring ? handler.whileRestoring(item, run) : run();
+  }
+
+  /** 中身を元の場所へ戻し、行を消して、種類ごとの扱いを呼ぶ */
+  private async bringBack(item: StoredTrashItem, handler: TrashKindHandler | undefined, rename: boolean): Promise<TrashRestoreResult> {
     // 中身を自分で戻す種類は、戻せたら空になった入れ物を消す
     if (item.origin === null || handler?.ownsFiles) {
       const note = await handler?.restore?.(item, item.origin);
-      if (item.origin !== null) await fs.rm(path.join(this.placeOf(item), id), { recursive: true, force: true });
-      this.deps.items.remove(id);
+      if (item.origin !== null) await fs.rm(path.join(this.placeOf(item), item.id), { recursive: true, force: true });
+      this.deps.items.remove(item.id);
       return { path: item.origin, renamed: false, note: typeof note === "string" ? note : null };
     }
-    const target = await restoreStored(this.placeOf(item), { ...item, origin: item.origin }, opts.rename ?? false);
-    this.deps.items.remove(id);
+    const target = await restoreStored(this.placeOf(item), { ...item, origin: item.origin }, rename);
+    this.deps.items.remove(item.id);
     const note = await handler?.restore?.(item, target);
     return { path: target, renamed: target !== item.origin, note: typeof note === "string" ? note : null };
   }

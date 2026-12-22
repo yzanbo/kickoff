@@ -77,7 +77,7 @@ test("タスク候補に入れた候補をタスク化する: 次の番号のフ
   assert.equal((await create({ name: "  " })).status, 400);
 });
 
-test("ステップを書いて実装待ちにし、実装・実装後レビュー・確認を通って完了へ進める。どの状態へも移せ、取消の理由は省け、仕様作成へ戻してもリストの確定・ステップ・チェックは消さない", async () => {
+test("ステップを書いて実装待ちにし、実装・実装後レビュー・確認を通って完了確認へ進める。どの状態へも移せ、取消の理由は省け、仕様作成へ戻してもリストの確定・ステップ・チェックは消さない", async () => {
   const { api, projectId, create, patch, detail, board, readBackup } = setupTasks();
   await create({ name: "流れ" });
   const step = (text: string, after?: number | null) => api("POST /api/projects/:projectId/tasks/:number/steps", { params: { projectId, number: 1 }, body: { text, after } });
@@ -122,14 +122,14 @@ test("ステップを書いて実装待ちにし、実装・実装後レビュ�
   assert.equal(checked.task.steps_checked, 1);
   assert.equal(checked.task.steps_total, 3);
 
-  // 実装中から実装後レビュー待ち → 実装後レビュー中。回が始まる前は確認へ移せないので中断して戻し（元に戻す）、実装後レビュー確認へはメニューで移す（どの状態からも完了にできる）
+  // 実装中から実装後レビュー待ち → 実装後レビュー中。回が始まる前は確認へ移せないので中断して戻し（元に戻す）、実装後レビュー確認へはメニューで移す（どの状態からも完了確認にできる）
   assert.equal((await patch(1, { state: "impl_review_waiting", via: "menu" })).body.task.state, "impl_review_waiting");
   assert.equal((await patch(1, { state: "impl_reviewing", via: "start" })).body.task.state, "impl_reviewing");
   assert.equal((await patch(1, { state: "impl_review_checking", via: "menu" })).status, 400);
   assert.equal((await patch(1, { state: "impl_review_waiting", via: "undo" })).body.task.state, "impl_review_waiting");
   assert.equal((await patch(1, { state: "impl_review_checking", via: "menu" })).body.task.state, "impl_review_checking");
-  assert.equal((await patch(1, { state: "done", via: "menu" })).body.task.state, "done");
-  // 完了から戻せる（一覧にも出る）
+  assert.equal((await patch(1, { state: "done_checking", via: "menu" })).body.task.state, "done_checking");
+  // 完了確認から戻せる（一覧にも出る）
   assert.equal((await patch(1, { state: "impl_review_checking", via: "drag" })).body.task.state, "impl_review_checking");
   assert.equal((await board()).tasks[0].state, "impl_review_checking");
   // 仕様作成へ戻しても、確定・ステップ・チェックは消さない（新しいリストを作らない。すぐ戻せば元どおり）。一覧の行の進みは、仕様作成では出さない
@@ -164,8 +164,8 @@ test("ステップを書いて実装待ちにし、実装・実装後レビュ�
     "impl_review_waiting→impl_reviewing",
     "impl_reviewing→impl_review_waiting",
     "impl_review_waiting→impl_review_checking",
-    "impl_review_checking→done",
-    "done→impl_review_checking",
+    "impl_review_checking→done_checking",
+    "done_checking→impl_review_checking",
     "impl_review_checking→spec_writing",
     "spec_writing→impl_waiting",
     "impl_waiting→cancelled",

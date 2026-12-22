@@ -632,6 +632,10 @@
     "device": "none"
   },
   {
+    "route": "GET /api/projects/:projectId/tasks/:number/cleanup",
+    "device": "none"
+  },
+  {
     "route": "GET /api/projects/:projectId/tasks/:number/github-states",
     "device": "none"
   },

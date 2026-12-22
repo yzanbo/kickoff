@@ -21,7 +21,9 @@ import { createTaskStructure, transferRefusalOf } from "./structure";
 import { createTaskEdits } from "./edits";
 import { createTaskProposals } from "./proposals";
 import { createTaskChats } from "./chats";
-import { createTaskCleanup } from "./cleanup";
+import { createTaskClosings, type TaskWorktreesSource } from "./closing/index";
+import { showsClosing } from "./closing/closingModel";
+import { createClosingJobs } from "./closing/jobs";
 import { createTaskStart } from "./start";
 import { createTaskImports } from "./imports";
 import { importChatsOf } from "./pending";
@@ -45,6 +47,8 @@ export interface TasksApi {
   onWorktreeRemoved(projectId: number): void;
   /** GitHub の紐づけの状態を聞く関数をつなぐ（github は tasks より下だが、組み立てが両方を作ったときだけつなぐ） */
   provideGitHub(source: TaskGitHubSource): void;
+  /** ワークツリーを調べる・消す関数をつなぐ（片付けで使う。つながなければ、ワークツリーは「ない」として動く） */
+  provideWorktrees(source: TaskWorktreesSource): void;
 }
 
 export interface TasksDeps {
@@ -81,6 +85,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   // 芯とチャットのつながりは互いを使う（芯は 1 件の画面と知らせ直しにタスクのチャットを、つながりは芯の店を）。どちらも呼ぶのは作り終えたあと
   // ロック（作業を頼まれたチャットかその子孫が作業中か）。要約・状態の変更・頼むボタン・AI のツールは service.locks で読む
   const locks = createTaskLocks({ chats: store.chats, runner, approvals: deps.chat.approvals });
+  const jobs = createClosingJobs((t) => k.bus.publish({ type: "tasks", project_id: t.project_id, number: t.number }));
   const workplace = createTaskWorkplaceResolver({
     directChatIdsOf: (taskId) => service.links.directChatIdsOf(taskId),
     chatOf: (id) => store.chats.get(id),
@@ -97,18 +102,19 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     importChats,
     implWorkplaceOf: (project, task) => workplace.resolve(project, task),
     locks,
+    closing: jobs,
   });
   const chats = createTaskChats({
     service,
     chats: store.chats,
     upward: (chat) => lineageUpward(store.chats, chat),
     project: projectOf,
-    archiveFamily: (chat) => archiveChatFamily({ store, requireIdle: (id, why) => runner.requireIdle(id, why) }, chat),
+    archiveFamily: (chat, own) => archiveChatFamily({ store, requireIdle: (id, why) => runner.requireIdle(id, why, own) }, chat),
   });
   deps.chat.provideTaskOf((chat) => chats.taskOf(chat));
   // タスクの「＋」で始めた新しいチャット（チャットのルートの task_number）は、作る前にタスクを確かめ、最初の作業の前に人がつないだことにする
   deps.chat.provideTaskLinker({
-    check: (project, number) => void service.require(project, number),
+    check: (project, number) => jobs.refuse(service.require(project, number).id),
     link: (project, number, chatId) => chats.link(project, number, chatId, "user", false),
   });
   deps.workplaceMove.onProjectMoved((moved) => chats.projectMoved(moved));
@@ -126,6 +132,8 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     projectName: (id: number) => projectOf(id)?.name ?? null,
   };
   const edits = createTaskEdits(service, k.clock, names, stoppedWork);
+  let worktrees: TaskWorktreesSource | null = null;
+  const closings = createTaskClosings({ service, chats, chatStore: store.chats, edits, runner, worktrees: () => worktrees, projectName: names.projectName });
   const proposals = createTaskProposals(service, edits, { relinkChat: chats.relinkChat, relinkApplies: chats.relinkApplies });
   // 頼むボタンの依頼の印を、送る直前に照らし合わせる（古い依頼は送信待ちから外す。実装後レビューは、つながりと作業場所も）
   const reviewCheck = createTaskReviewCheck({ service, chats, workplace });
@@ -219,10 +227,10 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     watchedRows: () => service.tasks.watched(),
     glanceOf: (row) => {
       const project = projectOf(row.project_id);
-      const [lock, cleanup] = [locks.lockOf(row), project ? service.cleanupOf(project, row) : null];
-      // 見たチャット: ロックは作業を頼まれたチャットと子孫、片付けの知らせは完了・取消にした AI のチャットと子孫（戻す先のロック）・つないだチャット（作業中）
-      const noticeChats = row.cleanup_notice_at === null ? [] : [...locks.familyOf(row.cleanup_notice_chat_id), ...(project ? chats.chatIdsOf(project, row) : [])];
-      return { glance: lock === null && cleanup === null ? null : { lock, cleanup }, chats: [...locks.familyOf(row.worker_chat_id), ...noticeChats] };
+      const [lock, closing] = [locks.lockOf(row), project ? service.closingOf(project, row) : null];
+      // 見たチャット: ロックは作業を頼まれたチャットと子孫、片付けの知らせは移した AI のチャットと子孫（戻す先のロック）・つないだチャット（作業中・再開を待っている）
+      const noticeChats = !showsClosing(row) ? [] : [...locks.familyOf(row.cleanup_notice_chat_id), ...(project ? chats.chatIdsOf(project, row) : [])];
+      return { glance: lock === null && closing === null ? null : { lock, closing }, chats: [...locks.familyOf(row.worker_chat_id), ...noticeChats] };
     },
     log: k.log,
   });
@@ -237,8 +245,9 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
         service.changed(project, null);
       },
       provideGitHub: (source) => githubStates.provide(source),
+      provideWorktrees: (source) => void (worktrees = source),
     },
-    routes: [taskRoutes({ projectParam: deps.projects.param, service, structure, edits, proposals, chats, start, imports, githubStates, cleanup: createTaskCleanup({ service, chats }) })],
+    routes: [taskRoutes({ projectParam: deps.projects.param, service, structure, edits, proposals, chats, start, imports, githubStates, closings })],
     aiTools: [
       taskToolGroup({
         store,
@@ -264,6 +273,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
           .catch((err: unknown) => k.log.warn("タスクの控えを書き直せませんでした", err));
     },
     stop: () => {
+      jobs.stop();
       stopFollowing();
       stopLockWatch();
       for (const t of timers.values()) k.clock.clearTimeout(t);

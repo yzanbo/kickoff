@@ -4,7 +4,7 @@
 import { errorMessage } from "@shared/foundation/errors";
 import { KICKOFF_NOTICE_HEAD } from "@/foundation/core/aiTools/lateAnswer";
 import type { WorkplaceMoveBody } from "@shared/workplaceMove/types";
-import { descendantsOf, workdirOf, type ChatRunPort, type TurnEndTask, type ChatStoreDeps } from "@/features/chat/core/index";
+import { descendantsOf, WorkplaceHeld, workdirOf, type ChatRunPort, type TurnEndTask, type ChatStoreDeps } from "@/features/chat/core/index";
 import type { createMover } from "./move";
 import { busyChatsIn, terminalLabel } from "./target";
 import { planUserWorkplaceMove, runningTerminals, type WorkplaceUserMoveDeps } from "./userMove";
@@ -22,7 +22,7 @@ export interface WorkplaceMovePlan {
 
 export interface WorkplaceMoveRunDeps extends Pick<WorkplaceUserMoveDeps, "terminals" | "workplace"> {
   store: Pick<ChatStoreDeps, "chats" | "events" | "projects">;
-  runner: Pick<ChatRunPort, "isBusy" | "live" | "reservedFolders" | "reserveAtTurnEnd" | "continuation">;
+  runner: Pick<ChatRunPort, "isBusy" | "occupiedBy" | "live" | "reservedFolders" | "reserveAtTurnEnd" | "continuation">;
   /** 作業場所を移す関数（move.ts の createMover） */
   move: ReturnType<typeof createMover>;
 }
@@ -36,10 +36,7 @@ export function reserveMove(deps: WorkplaceMoveRunDeps, chatId: number, plan: Wo
     when: "completed",
     pauseQueue: false,
     shown: { label: plan.label, carry: Boolean(plan.body.carry), continuation: plan.continuation !== null },
-    run: async ({ done }) => {
-      await runReservedMove(deps, chatId, plan, done.includes("finish_worktree"));
-      return "done";
-    },
+    run: ({ done }) => runReservedMove(deps, chatId, plan, done.includes("finish_worktree")),
     skipped: () => notMovedNotice(plan),
     cancelled: () => cancelledNote(plan),
   };
@@ -62,9 +59,10 @@ function notMovedNotice(plan: WorkplaceMovePlan): string {
 /**
  * 最後まで終わった作業の終わり（段階 settling）に、予約どおり移す。片付けの予約が同じチャットにあれば、先にそれを済ませてある（afterFinish）。
  * 移せたら続きの指示を置く（placeContinuation）。移せなければお知らせを残し、続きは送らない。
+ * 移すチャット（子チャットごと移すときは子も）・移す先の作業場所が片付け中なら、1 つも移さずに wait（片付けが終わったらもう一度）。
  * このあと殻がいつもの作業の終わりの処理（圧縮・預かった「いま」・送信待ち）を続ける
  */
-async function runReservedMove(deps: WorkplaceMoveRunDeps, chatId: number, plan: WorkplaceMovePlan, afterFinish: boolean) {
+async function runReservedMove(deps: WorkplaceMoveRunDeps, chatId: number, plan: WorkplaceMovePlan, afterFinish: boolean): Promise<"done" | "wait"> {
   const { store, runner } = deps;
   // 移すチャット自身は作業の終わりにすること（settling）の中で移すので、そのチャットは次の作業が始まったときだけ作業中に数える
   const isBusy = (id: number) => (id === chatId ? runner.live(id).phase !== "settling" && runner.isBusy(id) : runner.isBusy(id));
@@ -72,15 +70,16 @@ async function runReservedMove(deps: WorkplaceMoveRunDeps, chatId: number, plan:
     if (isBusy(chatId)) throw new Error("待つ間に次の作業が始まったため");
     const chat = store.chats.get(chatId);
     const project = chat ? store.projects.get(chat.project_id) : undefined;
-    if (!chat || !project) return;
+    if (!chat || !project) return "done";
+    const family = plan.projectId === undefined ? [] : descendantsOf(store.chats, chatId);
+    if ([chat, ...family].some((c) => runner.occupiedBy(c.id) === "held")) return "wait";
     if (plan.projectId !== undefined) {
       // ほかのプロジェクトへ: 画面の「プロジェクトを変更」（POST /api/chats/:chatId/move）と同じく子チャットも移す（どれかが作業中なら移さない）
-      const family = descendantsOf(store.chats, chatId);
       if (family.some((c) => isBusy(c.id))) throw new Error("子チャットが作業中のため");
       for (const c of family) await deps.move(c.id, { worktreePath: null, projectId: plan.projectId, reason: "project_moved", by: "ai" });
       await deps.move(chatId, { worktreePath: null, projectId: plan.projectId, reason: "project_moved", by: "ai" });
       if (plan.continuation !== null) runner.continuation(chatId, plan.continuation, false);
-      return;
+      return "done";
     }
     // 移す先が本体で、片付けで本体に戻ったなら、移す予約は済んだものとする
     const body: WorkplaceMoveBody = afterFinish ? { ...plan.body, carry: false } : plan.body;
@@ -96,6 +95,8 @@ async function runReservedMove(deps: WorkplaceMoveRunDeps, chatId: number, plan:
     // 移したあとの続きの指示を出す箱に置く（止めていて送らないときはお知らせを残す。@shared/chat/outbox の placeContinuation）
     if (plan.continuation !== null) runner.continuation(chatId, plan.continuation, afterFinish);
   } catch (e) {
+    if (e instanceof WorkplaceHeld) return "wait";
     store.events.add(chatId, { type: "notice", message: `AI が予約した「${plan.label}へ移る」ができませんでした（${errorMessage(e)}）。元の作業場所のまま、続きの指示は送りません` });
   }
+  return "done";
 }

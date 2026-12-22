@@ -1,11 +1,13 @@
-// ワークツリーを消す手順（画面の「消す」と AI の後始末が通る）。すぐ済ませる手順: 重ねた頼みか → 作業中か → 確かめ → 追いかけ先・実行環境の覚えを先に読む
+// ワークツリーを消す手順（画面の「消す」と AI の後始末が通る）。すぐ済ませる手順: 重ねた頼みか → 作業中か → 片付け中の印 → 確かめ → 追いかけ先・実行環境の覚えを先に読む
 // → フォルダごとゴミ箱へ移す（失敗時の戻し）→ 内蔵ターミナルを止める（選んだとき）→ チャットを本体へ → 範囲を空ける → 消した知らせ、で返す。時間のかかる後片付け（Docker・リモート・本体の pull・
 // 外付けから写す）は cleanup.ts が裏で続ける
 import path from "node:path";
+import type { Chat } from "@shared/chat/types";
+import { errorMessage } from "@shared/foundation/errors";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import type { Project } from "@shared/projects/types";
 import type { WorktreeTrashDetails } from "@shared/trash/types";
-import type { ChatRunPort, ChatStoreDeps } from "@/features/chat/core/index";
+import type { ChatRunPort, ChatStoreDeps, WorkplaceHold } from "@/features/chat/core/index";
 import type { ComposeReader } from "@/features/docker/core/index";
 import type { TrashApi } from "@/features/trash/core/index";
 import type { RunningTerminalsPort, WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
@@ -26,7 +28,7 @@ import { awaitingCopy } from "./trashCopy";
 
 /** 消し方（画面の「消す」の選択と、AI の後始末の決まった選び方） */
 export interface FinishOptions {
-  /** コミットしていない変更があっても消す（変更はフォルダごとゴミ箱へ移る） */
+  /** コミットしていない変更がある・あるか分からないときも消す（変更はフォルダごとゴミ箱へ移る） */
   force: boolean;
   /** 取り出していたブランチも消す（取り込んでいないコミットがあれば控えに入れる） */
   deleteBranch: boolean;
@@ -44,6 +46,14 @@ export interface FinishOptions {
   byChatId: number | null;
   /** 頼んだウィンドウ（後片付けの知らせに載せる。AI・付けなかったら null） */
   windowId: string | null;
+  /** 呼ぶ側が付けた片付け中の印（その印のまま消し、外すのも呼ぶ側。省けば、消す間だけ自分で付ける） */
+  hold?: WorkplaceHold;
+}
+
+/** 本体へ戻したが、会話を引き継げなかったチャットと理由 */
+export interface FailedMove {
+  chatId: number;
+  reason: string;
 }
 
 /** そのフォルダの内蔵ターミナルを数える・止める関数（terminal が createTerminal の中で worktrees.api.provideTerminals で登録する。数えるのは作業場所を移すときと同じ関数） */
@@ -59,6 +69,7 @@ export interface FinishResult {
   text: string;
   /** 裏で続ける後片付けの ID（なければ null） */
   cleanupId: string | null;
+  failedMoves: FailedMove[];
 }
 
 export interface WorktreeRemoverDeps {
@@ -97,9 +108,14 @@ export class WorktreeRemover {
       .map((p) => ({ projectId: p.id, path: path.join(worktree.root, path.relative(top, p.real)) }));
   }
 
+  /** そのワークツリーを作業場所にしているチャット（usersOf の持ち主の全部。アーカイブしたものも） */
+  chatsOf(users: { projectId: number; path: string }[]): Chat[] {
+    return users.flatMap((u) => this.deps.store.chats.inWorktree(u.projectId, u.path));
+  }
+
   /** そのワークツリーで作業中のチャットがあるか（settling: 作業の終わりにすること（この片付けを待つ予約した移動）の間は数えないチャット） */
   busyIn(users: { projectId: number; path: string }[], settling: number | null = null) {
-    return users.some((u) => this.deps.store.chats.inWorktree(u.projectId, u.path).some((r) => this.deps.runner.isBusy(r.id) && !(r.id === settling && this.deps.runner.live(r.id).phase === "settling")));
+    return this.chatsOf(users).some((c) => this.deps.runner.isBusy(c.id) && !(c.id === settling && this.deps.runner.live(c.id).phase === "settling"));
   }
 
   /** そのフォルダを消している途中・後片付けの途中か（重ねて消す頼みは 409） */
@@ -149,21 +165,39 @@ export class WorktreeRemover {
     }
   }
 
+  /**
+   * 片付け中の印を付けて消す（確かめてから消し終えるまで何度も待つので、その間に作業を始める・このフォルダを使い始めるのを断る）。
+   * 使っているチャットを集めてから印を付けるまでは、待ちを挟まない（挟むと、集めたあとに来たチャットに印が付かない）
+   */
   private async removeAs(project: Project, folder: string, opts: FinishOptions): Promise<FinishResult> {
-    const { store, trashBin, envs, events } = this.deps;
-    const repo = project.repo_path;
-    const list = await listWorktrees(repo, { fresh: true });
+    const list = await listWorktrees(project.repo_path, { fresh: true });
     const target = list.find((w) => w.path === folder);
-    const users = target ? this.usersOf(target, list) : [{ projectId: project.id, path: folder }];
-    if (this.busyIn(users, opts.byChatId)) throw new Conflict("このワークツリーで作業中のチャットがあります。終わってから消してください");
     if (!target) throw new NotFound("ワークツリーが見つかりません");
     if (target.main) throw new Invalid("本体のフォルダは消せません");
+    const users = this.usersOf(target, list);
+    if (this.busyIn(users, opts.byChatId)) throw new Conflict("このワークツリーで作業中のチャットがあります。終わってから消してください");
+    const hold = opts.hold ?? this.deps.runner.holdWorkplace({ roots: [target.root], chatIds: this.chatsOf(users).map((c) => c.id), settling: opts.byChatId });
+    try {
+      return await this.removeHeld(project, target, list, opts);
+    } finally {
+      if (!opts.hold) hold.release();
+    }
+  }
+
+  private async removeHeld(project: Project, target: GitWorktree, list: GitWorktree[], opts: FinishOptions): Promise<FinishResult> {
+    const { store, trashBin, envs, events } = this.deps;
+    const repo = project.repo_path;
+    const folder = target.path;
+    const users = this.usersOf(target, list);
     const facts = await inspectWorktree(project, target, list, this.deps.mergeChecks);
     // git worktree remove と同じ守り（変更ごと消すのは確かめてから force で頼まれたときだけ）
     if (target.locked) throw new Invalid("ロックされたワークツリーは消せません（git worktree unlock で外してから消してください）");
-    if (!opts.force && facts.changes > 0) throw new Invalid(`ワークツリーにコミットしていない変更があります（${facts.changes} ファイル）`);
-    const loseChanges = opts.force && facts.changes > 0;
-    const loseCommits = opts.deleteBranch && facts.merged === null && facts.unmerged > 0 && facts.tip !== null;
+    if (!opts.force && facts.changes === null) throw new Invalid("ワークツリーにコミットしていない変更があるか調べられませんでした");
+    if (!opts.force && facts.changes !== 0) throw new Invalid(`ワークツリーにコミットしていない変更があります（${facts.changes} ファイル）`);
+    // 数えられなかったときは、変更があったものとして扱う
+    const loseChanges = facts.changes !== 0;
+    // ブランチから外れたワークツリーは、残すブランチがないので、いつも控えに入れる。数えられなかったときも、失うものとして扱う
+    const loseCommits = (opts.deleteBranch || facts.branch === null) && facts.merged === null && facts.unmerged !== 0 && facts.tip !== null;
     const loss = lossText({ ...facts, changes: loseChanges ? facts.changes : 0, unmerged: loseCommits ? facts.unmerged : 0 });
     const label = `ワークツリー ${facts.branch ?? path.basename(target.root)}${loss ? `（${loss}）` : ""}`;
     const details: WorktreeTrashDetails = { branch: facts.branch, head: target.head || null, has_branch_ref: loseCommits, has_changes_ref: false };
@@ -172,11 +206,12 @@ export class WorktreeRemover {
     // 組の名前も先に読む（フォルダを移したあとに画面が一覧を取り直すと、一覧にないワークツリーの覚えとして消える = 範囲を空ける時には残っていないことがある）
     const composeNames = store.worktreeEnvs.get(folder)?.compose_names.map((c) => c.name) ?? [];
     const hasCompose = !target.prunable && this.deps.compose.findFiles(target.path).length > 0;
-    const moved = users.flatMap((u) => store.chats.inWorktree(u.projectId, u.path));
+    const moved = this.chatsOf(users);
+    const failedMoves: FailedMove[] = [];
     // そこで作業していたチャットを本体に戻す。作業フォルダが変わるので、作業場所を移すのと同じく会話を新しいセッションに写して区切りを置く
     // （区切りの 1 行と AI への知らせに、片付けたことと控えに入れたかを書く）。ゴミ箱のチャットは付け替えるだけ
     const clearChats = async () => {
-      for (const chat of moved) await this.deps.moveWorkplace(chat.id, { worktreePath: null, reason: "worktree_finished", backedUp: loseChanges, finishedBranch: facts.branch }).catch(() => {});
+      for (const chat of moved) await this.deps.moveWorkplace(chat.id, { worktreePath: null, reason: "worktree_finished", backedUp: loseChanges, finishedBranch: facts.branch }).catch((e: unknown) => void failedMoves.push({ chatId: chat.id, reason: errorMessage(e) }));
       for (const u of users) store.chats.clearWorktree(u.projectId, u.path, facts.branch);
     };
     let trashId: string | null = null;
@@ -213,7 +248,7 @@ export class WorktreeRemover {
     await events.changed();
     const steps = cleanupSteps(this.deps, { repo, composeNames: opts.downVolumes ? composeNames : [], remote: upstream, pullDir: opts.pullMain ? repo : null, copyTrashId });
     const cleanupId = this.deps.cleanups.start({ projectId: project.id, path: folder, branch: facts.branch, windowId: opts.windowId, byChatId: opts.byChatId, trashId: copyTrashId, steps });
-    const outcome: FinishOutcome = { branch: facts.branch, changes: facts.changes, merged: facts.merged, unmerged: facts.unmerged, trashId, folderInTrash: !target.prunable, docker, remote: upstream && `${upstream.remote}/${upstream.branch}`, chats: moved.length };
-    return { worktrees, outcome, text: finishedText(outcome), cleanupId };
+    const outcome: FinishOutcome = { branch: facts.branch, changes: facts.changes, merged: facts.merged, unmerged: facts.unmerged, trashId, folderInTrash: !target.prunable, docker, remote: upstream && `${upstream.remote}/${upstream.branch}`, chats: moved.length, handover_failed: failedMoves.length };
+    return { worktrees, outcome, text: finishedText(outcome), cleanupId, failedMoves };
   }
 }

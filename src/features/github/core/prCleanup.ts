@@ -9,7 +9,7 @@ import type { PrCleanupBody } from "@shared/worktrees/contract";
 import { effectivePrChatAction, prNoticeBlocked, prNoticeDoesNothing, rootChatIds } from "@shared/worktrees/prNotice";
 import { WORKTREE_CLEANUP_STEP_LABELS, type WorktreeCleanupError } from "@shared/worktrees/cleanup";
 import { Conflict, NotFound } from "@/foundation/core/errors";
-import type { ChatApi, ChatStoreDeps } from "@/features/chat/core/index";
+import { WorkplaceHeld, type ChatApi, type ChatStoreDeps } from "@/features/chat/core/index";
 import type { WorktreesApi } from "@/features/worktrees/core/index";
 import type { WorktreePrWatch } from "./prWatch";
 
@@ -58,14 +58,16 @@ export class PrNoticeCleanup {
 
   /**
    * 確かめて片付けを始め、裏で進める（返す Promise は片付けと知らせが済んだとき。ルートは待たずに返す）。
-   * 知らせがなければ 404、片付け中・作業中のチャットがあれば 409（Mac の片付けのダイアログと同じ決め方）。何もしない選び方なら何もしない
+   * 知らせがなければ 404、片付け中・触れない（作業中・作業場所の片付け中の）チャットがあれば 409（Mac の片付けのダイアログと同じ決め方）。何もしない選び方なら何もしない
    */
   start(project: Project, prNumber: number, body: PrCleanupBody): Promise<void> {
     const notice = this.deps.prWatch.list().find((n) => n.project_id === project.id && n.pr.number === prNumber);
     if (!notice) throw new NotFound("その PR の知らせはありません");
     if (notice.cleaning) throw new Conflict("このワークツリーは、いま片付けている途中です");
     const chats = this.chatsIn(notice);
-    const running = chats.filter((c) => this.deps.chat.runner.isBusy(c.id)).length;
+    const reasons = chats.map((c) => this.deps.chat.runner.occupiedBy(c.id));
+    if (reasons.includes("held")) throw new WorkplaceHeld();
+    const running = reasons.filter((reason) => reason === "busy").length;
     const chatAction = effectivePrChatAction(chats.length, body.chat_action);
     if (prNoticeBlocked(running, body.worktree_action, chatAction)) throw new Conflict(`作業中のチャットが ${running} 件あります。終わってから片付けてください`);
     if (prNoticeDoesNothing(body.worktree_action, chatAction)) return Promise.resolve();

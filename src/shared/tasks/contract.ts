@@ -2,7 +2,7 @@
 // 変える操作は、変えたあとの 1 件の画面を返す（画面は知らせを待たずに入れ替える）。スマホには開かない（スマホはチャットの名前の番号とバッジだけ）
 import { empty, route, type Contract } from "@shared/foundation/contract";
 import type { TaskBranchSettings } from "./branches";
-import type { TaskCleanupBody } from "./cleanup";
+import type { ClosingBody, ClosingOutcome, ClosingPlan } from "./closing";
 import type { NewGitHubLinkBody, TaskGitHubStates } from "./githubLinks";
 import type { TaskPrompt, TaskPromptBody } from "./prompts";
 import type { CandidateFolderRef, CandidateFolderRenameBody, CandidatePatch, NewCandidateBody, NewCandidateFolderBody } from "./candidateBodies";
@@ -55,15 +55,21 @@ export const taskContract = {
    * 状態・取消の理由・名前（フォルダの名前）を変える（状態はどこからどこへも移せ、移し方 via が要る（省けば 400。menu・drag で AI の番へは 400）。
    * 元に戻す（undo）は、レビュー中から中断して戻すのと、片付けの知らせの出ている完了・取消から戻す先へ戻すのだけ（ほかは 400。戻す先が青で、完了・取消にした
    * AI のチャットかその子孫が作業中なら 409）。移しても直す指摘の ☑・ステップの確定・レビューの記録は消さない。取消の理由は省ける。
-   * 完了・取消なら archive_chats でつないだチャットもアーカイブする）
+   * チャットのアーカイブとワークツリーの片付けは POST …/cleanup）
    */
   "PATCH /api/projects/:projectId/tasks/:number": route<TaskPatch, TaskDetail>(),
   /**
-   * 片付けの知らせの［片付ける］（archive_chats ならつないだチャットもアーカイブする。作業中の家系は残す）。知らせを消して、変えたあとの 1 件を返す。
-   * 知らせが出ていない・つないだチャットが作業中なら、何も変えずに 409。ワークツリーは画面が 1 つずつ確かめて消す
+   * 片付けの計画（つないだチャットの様子と、そのチャットがいま使っているワークツリー。git を呼ぶので、1 件の画面を開いたときに読む）。
+   * deleting = 消すと選んでいるブランチ（空白でつなぐ。まとめて除いて、たどれなくなるコミットを数える）
    */
-  "POST /api/projects/:projectId/tasks/:number/cleanup": route<TaskCleanupBody, TaskDetail>(),
-  /** 片付けの知らせを閉じる（×。印を消すだけで、いつでもできる。出ていなければ何もしない） */
+  "GET /api/projects/:projectId/tasks/:number/cleanup": route<never, ClosingPlan, { deleting?: string }>(),
+  /**
+   * 選んだものを片付ける（最後まで待って答える）。to = 片付けたあとの状態（null ならいまのままで、知らせを消す）。見せたときから失うものが増えた・ブランチが変わったなどなら、
+   * 何も変えずに changed（新しい計画）。一部でもできなければ partial で、完了・知らせを消すまでは進めない（取消は、確かめのあと先に移す）。
+   * 片付けている途中・知らせが出ていない・つないだチャットが作業中（取消のほか）なら、何も変えずに 409
+   */
+  "POST /api/projects/:projectId/tasks/:number/cleanup": route<ClosingBody, ClosingOutcome>(),
+  /** 片付けの知らせを閉じる（×。印を消すだけ。出ていなければ何もしない。片付けている途中は 409） */
   "DELETE /api/projects/:projectId/tasks/:number/cleanup-notice": route<never, TaskDetail>(),
   /** タスクを消す（フォルダを Kickoff のゴミ箱へ入れ、管理の情報を消す。つないだチャットは消さない。番号は使い直さない） */
   "DELETE /api/projects/:projectId/tasks/:number": empty(),

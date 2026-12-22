@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { TASK_STATES, type TaskState } from "@shared/chat/chatTask";
-import { REVIEW_EXIT_ONLY } from "@shared/tasks/flow";
+import { DONE_ENTRY_NOTE, REVIEW_EXIT_ONLY } from "@shared/tasks/flow";
 import type { TaskLock } from "@shared/tasks/lock";
 import { makeTaskSummary } from "@shared/tasks/testing";
 import { draggedTaskOf, phaseGroupsFor, stateDropOf } from "./stateDropModel";
@@ -15,7 +15,7 @@ const drops = (state: TaskState) =>
     }),
   );
 
-test("stateDropOf: 仕様作成からは、AI の番（青）のほかへ落とせる。実装待ちへはそのまま移し、取消は理由を聞く", () => {
+test("stateDropOf: 仕様作成からは、AI の番（青）のほかへ落とせる。実装待ちへはそのまま移し、取消は理由を聞く。完了の見出しへ落とすと完了確認にする", () => {
   assert.deepEqual(drops("spec_writing"), {
     spec_writing: "self",
     spec_reviewing: "blocked",
@@ -31,9 +31,14 @@ test("stateDropOf: 仕様作成からは、AI の番（青）のほかへ落と�
     impl_review_fix_step_writing: "blocked",
     impl_review_fixing: "blocked",
     impl_review_fixed: "ok:move",
-    done: "ok:done",
+    done_checking: "ok:move",
+    done: "ok:move",
     cancelled: "ok:cancel",
   });
+  const onDone = stateDropOf(makeTaskSummary(1, { state: "spec_writing" }), "done");
+  assert.equal(onDone.kind === "ok" && onDone.action.to, "done_checking");
+  // もう完了確認にいれば、画面から完了にするよう理由を出す
+  assert.deepEqual(stateDropOf(makeTaskSummary(1, { state: "done_checking" }), "done"), { kind: "blocked", reason: DONE_ENTRY_NOTE });
 });
 
 test("stateDropOf: ステップがなくても仕様作成から実装待ちへ落とせる（ステップの確定は実装中に入ったとき）", () => {
@@ -78,7 +83,7 @@ test("draggedTaskOf: この一覧のプロジェクトの、一覧にある番�
   assert.equal(draggedTaskOf(tasks, 1, null), null);
 });
 
-test("phaseGroupsFor: 運んでいる間だけ、全部の大グループと中の全部の状態を流れの順に出す（中のタスクはそのまま。完了・取消は状態 1 つ）", () => {
+test("phaseGroupsFor: 運んでいる間だけ、全部の大グループと中の全部の状態を流れの順に出す（中のタスクはそのまま。完了確認・完了・取消は状態 1 つ）", () => {
   const implementing = { state: "implementing" as const, tasks: [makeTaskSummary(2, { state: "implementing" })] };
   const impl = { phase: "impl" as const, states: [implementing] };
   assert.deepEqual(phaseGroupsFor([impl], false), [impl]);
@@ -89,6 +94,7 @@ test("phaseGroupsFor: 運んでいる間だけ、全部の大グループと中�
       ["spec", ["spec_writing", "spec_reviewing", "spec_review_checking", "spec_review_fixing", "spec_review_fixed"]],
       ["impl", ["impl_waiting", "impl_step_writing", "implementing"]],
       ["review", ["impl_review_waiting", "impl_reviewing", "impl_review_checking", "impl_review_fix_step_writing", "impl_review_fixing", "impl_review_fixed"]],
+      ["done_checking", ["done_checking"]],
       ["done", ["done"]],
       ["cancelled", ["cancelled"]],
     ],

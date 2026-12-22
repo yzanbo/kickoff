@@ -27,6 +27,7 @@ import type { ImportChats } from "./pending";
 import { createSelfMoves } from "./selfMoves";
 import type { TaskLocks } from "./locks";
 import { createServiceViews } from "./serviceViews";
+import type { TaskClosingJobs } from "./closing/jobs";
 
 /** ノートの機能から借りるもの（ノートの操作と同じ道で、ノートのチャットの付け替えと notes も出る。by は人か AI か（タスク候補の記録。残さない操作では省く）） */
 export interface TaskNotes {
@@ -54,6 +55,8 @@ export interface TaskServiceDeps {
   implWorkplaceOf(project: Project, task: TaskRow): Promise<ImplWorkplaceResolution>;
   /** ロック（要約に載せる。状態の変更・頼むボタン・AI のツールも、ここから読む） */
   locks: TaskLocks;
+  /** 片付けている途中のタスクと前回の結果（途中のタスクを変える操作は、ここで断る） */
+  closing: TaskClosingJobs;
 }
 
 export type TaskService = ReturnType<typeof createTaskService>;
@@ -206,6 +209,8 @@ function createServiceCore(deps: TaskServiceDeps) {
     links,
     branchSettings,
     locks: deps.locks,
+    closing: deps.closing,
+    chatsOf: deps.chatsOf,
     rootOf,
     folderPathOf,
     candidateDirOf,

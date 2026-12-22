@@ -27,10 +27,8 @@ export const taskPatchSchema = z.object({
   via: z.enum(TASK_MOVE_VIAS).optional(),
   cancel_reason: reason.optional(),
   name: name.optional(),
-  archive_chats: z.boolean().optional(),
   impl_workplace: implWorkplaceSchema.optional(),
 });
-export const taskCleanupSchema = z.object({ archive_chats: z.boolean() });
 export const newFindingSchema = z.object({
   title: z.string().min(1).max(TASK_NAME_MAX),
   body: text.optional(),

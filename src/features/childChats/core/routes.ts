@@ -63,7 +63,8 @@ export function childChatRoutes({ store, runner, providers, uploads, forked, cha
       run: async ({ chatId: chat, body }) => {
         runner.requireIdle(chat.id, "分岐");
         const cwd = workdirOf(chat, requireProject(store, chat.project_id));
-        const made = await forkChat(deps, chat, body.event_id, cwd);
+        // 会話を写している間に、分岐したチャットが使うフォルダを片付けられないように
+        const made = await runner.enterWorkplace(chat.worktree_path, () => forkChat(deps, chat, body.event_id, cwd));
         // 分岐したチャットには元の返答がそのまま並ぶので、外の画像の表示の許可と覚えた画像も写す
         await forked(chat.id, made.id);
         return made;
@@ -106,7 +107,7 @@ export function childChatRoutes({ store, runner, providers, uploads, forked, cha
      */
     "POST /api/chats/:chatId/detach": {
       body: chatDetachSchema,
-      run: ({ chatId: chat, body }) => detachChat(store, (id) => runner.isBusy(id), chat, { parentId: body.parent_chat_id, groupId: body.group_id ?? null }),
+      run: ({ chatId: chat, body }) => detachChat(store, (id) => runner.occupiedBy(id), chat, { parentId: body.parent_chat_id, groupId: body.group_id ?? null }),
     },
   });
 }

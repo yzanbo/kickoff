@@ -7,11 +7,11 @@ type MergeState = { via: "local"; into: string } | { via: "github"; pr: number }
 /** 消す前に確かめたこと */
 export interface FinishFacts {
   branch: string | null;
-  /** コミットしていない変更のファイルの数 */
-  changes: number;
+  /** コミットしていない変更のファイルの数（数えられなければ null） */
+  changes: number | null;
   merged: MergeState;
-  /** 本体のブランチに入っていないコミットの数（GitHub でマージ済みなら数えない） */
-  unmerged: number;
+  /** 本体のブランチに入っていないコミットの数（ブランチから外れていれば、消すとどこからもたどれなくなる数。GitHub でマージ済みなら数えない。数えられなければ null） */
+  unmerged: number | null;
 }
 
 /** 後始末でしたこと */
@@ -26,6 +26,8 @@ export interface FinishOutcome extends FinishFacts {
   remote: string | null;
   /** 本体に戻したチャットの数 */
   chats: number;
+  /** そのうち、会話を引き継げなかった数 */
+  handover_failed: number;
 }
 
 /** 取り込み済みの書き方（「ローカル」「GitHub の PR #12」） */
@@ -33,7 +35,9 @@ const mergedText = (merged: Exclude<MergeState, null>) => (merged.via === "local
 
 /** 消すと失うもの（取り込んでいないコミット・コミットしていない変更）の文。なければ null */
 export function lossText(facts: FinishFacts): string | null {
-  const parts = [...(facts.merged === null && facts.unmerged > 0 ? [`取り込んでいないコミット ${facts.unmerged} 個`] : []), ...(facts.changes > 0 ? [`変更 ${facts.changes} ファイル`] : [])];
+  const commits = facts.merged !== null || facts.unmerged === 0 ? [] : [facts.unmerged === null ? "取り込んでいないコミット（数は分かりません）" : `取り込んでいないコミット ${facts.unmerged} 個`];
+  const changes = facts.changes === 0 ? [] : [facts.changes === null ? "変更（数は分かりません）" : `変更 ${facts.changes} ファイル`];
+  const parts = [...commits, ...changes];
   return parts.length > 0 ? parts.join("・") : null;
 }
 
@@ -62,6 +66,6 @@ export function finishedText(o: FinishOutcome): string {
   if (o.docker === "removed") lines.push("Docker のコンテナとデータ（ボリューム）も裏で消します（戻せません）。");
   if (o.docker === "kept_shared") lines.push("Docker の組の名前を本体などと共有しているので、Docker のデータは消さずに残しました。");
   if (o.remote) lines.push(`リモートのブランチ（${o.remote}）も裏で消します。`);
-  if (o.chats > 0) lines.push(`このワークツリーで作業していたチャット ${o.chats} 件は、次から本体で動きます。`);
+  if (o.chats > 0) lines.push(`このワークツリーで作業していたチャット ${o.chats} 件は、次から本体で動きます。${o.handover_failed > 0 ? `うち ${o.handover_failed} 件は、会話を引き継げませんでした。` : ""}`);
   return lines.join("\n");
 }

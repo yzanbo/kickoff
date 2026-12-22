@@ -112,6 +112,7 @@ const STATE_WORKS: Record<TaskState, WorkKind | null> = {
   impl_review_fix_step_writing: "steps",
   impl_review_fixing: "fix",
   impl_review_fixed: null,
+  done_checking: null,
   done: null,
   cancelled: null,
 };

@@ -133,6 +133,7 @@ export function createTestCore(opts: { features?: readonly FeatureName[]; static
     prWatch: ["github", () => apis.github.prWatch],
     notes: ["notes", () => apis.notes],
     workplaceMover: ["workplaceMove", () => apis.workplaceMove.move],
+    tasksApi: ["tasks", () => apis.tasks],
     terminals: ["terminal", () => assembled.terminals],
     notifications: ["notifications", () => apis.notifications],
     trashBin: ["trash", () => apis.trash],
@@ -182,7 +183,7 @@ export function setupCore<P extends AgentProvider>(provider: P, runnerOptions: R
   const attachments = uploads ? chatAttachmentsOf(uploads) : undefined;
   const runner = createChatRunner({ store, approvals, providers, usage, bus, providerHandoff: providerHandoffPortOf(store), ...(interrupted ? { interrupted } : {}), ...(attachments ? { attachments } : {}), ...rest, contributors, aiTools: () => [diagnosticToolGroup, ...(givenTools?.() ?? [])] });
   // 子チャットを親から外す関数と、AI の切り替えの準備（添付の置き場があるとき）も本物と同じく登録する
-  const detach = chatDetachPort(store, (chatId) => runner.isBusy(chatId));
+  const detach = chatDetachPort(store, (chatId) => runner.occupiedBy(chatId));
   runner.provide({ detach, ...(uploads ? { providerSwitch: providerSwitchPort(store, uploads) } : {}) });
   return { bus, deltas, store, approvals, providers, usage, runner, provider, project, gateMaterials, detach };
 }

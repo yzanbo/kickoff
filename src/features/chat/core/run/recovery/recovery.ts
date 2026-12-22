@@ -87,9 +87,9 @@ export class ChatRecovery {
     } else void this.lookup(chatId);
   }
 
-  /** 通信の切断で止まり、つながったら自動で再開するのを待っているチャット（アプリを終えるとき、起動したときの再開の確かめの印を付ける） */
-  waitingForReconnect(): number[] {
-    return this.waiting("online");
+  /** 聞かずに再開するのを待っているチャット（通信がつながる・作業場所の片付けが終わる。アプリを終えるとき、起動したときの再開の確かめの印を付ける） */
+  waitingToResume(): number[] {
+    return [...this.waiting("online"), ...this.waiting("workplace")];
   }
 
   /** アプリを終えるとき（もう待たない） */

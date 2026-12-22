@@ -1,8 +1,7 @@
 // AI の finish_worktree: 本体のチャットからは指したワークツリーをその場で消し、ワークツリー自身のチャットからは作業の終わりに消す予約をする（ほかのワークツリーのチャットからは断る）
-import type { GitWorktree } from "@shared/foundation/workplace";
 import { errorMessage } from "@shared/foundation/errors";
-import type { ChatRunPort, ChatStoreDeps } from "@/features/chat/core/index";
-import { Conflict } from "@/foundation/core/errors";
+import { WorkplaceHeld, type ChatRunPort, type ChatStoreDeps } from "@/features/chat/core/index";
+import { Conflict, NotFound } from "@/foundation/core/errors";
 import { isGitWorkTree } from "@/foundation/core/workplace/reads";
 import { listWorktrees } from "@/foundation/core/workplace/worktrees";
 import { findNamedWorktree, worktreeNames } from "./inspect";
@@ -63,6 +62,7 @@ export class AiWorktreeFinish {
       store.events.add(chatId, { type: "notice", message: result.text });
       return result.text;
     } catch (e) {
+      if (e instanceof WorkplaceHeld) throw new Error(e.message);
       if (e instanceof Conflict) throw new Error("このワークツリーで作業中のチャットがあるので消せません（待たずに断りました）。作業が終わってから、もう一度頼んでください");
       throw e;
     }
@@ -70,7 +70,7 @@ export class AiWorktreeFinish {
 
   /**
    * 予約した後始末: 頼んだチャットとそのワークツリーで作業中のチャットがなくなったら消し、結果を頼んだチャットのお知らせに残す
-   * （作業の終わりにすること settling の間は待たない = 予約した移動がこの片付けのあとに続く。作業中なら wait）
+   * （作業の終わりにすること settling の間は待たない = 予約した移動がこの片付けのあとに続く。作業中・ほかの片付けの途中なら wait）
    */
   private async runReserved(chatId: number, projectId: number, folder: string): Promise<"done" | "wait"> {
     const { store, runner, remover } = this.deps;
@@ -79,15 +79,25 @@ export class AiWorktreeFinish {
     if (!chat || !project) return "done";
     const phase = runner.live(chatId).phase;
     if (phase !== "idle" && phase !== "settling") return "wait";
-    const list = await listWorktrees(project.repo_path).catch((): GitWorktree[] => []);
-    const target = list.find((w) => w.path === folder);
-    if (target && remover.busyIn(remover.usersOf(target, list), chatId)) return "wait";
+    // 待つ間に消えたかを見るので、一覧の覚えは使わない。読めなかったとき（null）は、もうないとは決めつけない（消す関数がもう一度読み、読めなければその理由を残す）
+    const list = await listWorktrees(project.repo_path, { fresh: true }).catch(() => null);
+    const target = list?.find((w) => w.path === folder);
+    // 待つ間に、利用者がほかの画面などから片付けた
+    const alreadyGone = () => {
+      store.events.add(chatId, { type: "notice", message: "予約したワークツリーは、もう片付いています" });
+      return "done" as const;
+    };
+    if (list && !target) return alreadyGone();
+    // 作業中のチャットがある・ほかの頼みで消している途中なら待つ
+    if (list && target && (remover.removing(folder) || remover.busyIn(remover.usersOf(target, list), chatId))) return "wait";
     try {
       const result = await remover.remove(project, folder, { ...AI_FINISH, byChatId: chatId });
       // 予約したチャットが、待つ間によそへ作業場所を移していても予約は残す。そのことを結果に添える
       const movedAway = chat.worktree_path !== folder;
       store.events.add(chatId, { type: "notice", message: movedAway ? `${result.text}\n（このチャットは予約のあとで作業場所を移していたので、移した先のまま続きます）` : result.text });
     } catch (e) {
+      if (e instanceof WorkplaceHeld) return "wait";
+      if (e instanceof NotFound) return alreadyGone();
       store.events.add(chatId, { type: "notice", message: `ワークツリーを片付けられませんでした（${errorMessage(e)}）` });
     }
     return "done";

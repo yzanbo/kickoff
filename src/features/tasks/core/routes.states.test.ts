@@ -33,9 +33,9 @@ test("移し方: メニュー・ドラッグでは AI の番（青）へ入れ�
   assert.equal((await detail(n)).task.state, "spec_writing");
   assert.deepEqual(await stateMoves(n), []);
 
-  // 人の番・完了・取消へは、メニュー・ドラッグで移せる
+  // 人の番・取消へは、メニュー・ドラッグで移せる
   assert.equal((await move(n, "impl_review_checking", "drag")).body.task.state, "impl_review_checking");
-  assert.equal((await move(n, "done", "menu")).body.task.state, "done");
+  assert.equal((await move(n, "done_checking", "menu")).body.task.state, "done_checking");
   // 知らせ・頼むボタン・元に戻す（レビューを中断して、入る前の状態へ戻す）は青へも入れる
   for (const [state, via] of [
     ["implementing", "notice"],
@@ -44,7 +44,7 @@ test("移し方: メニュー・ドラッグでは AI の番（青）へ入れ�
   ] as const) {
     assert.equal((await move(n, state, via)).body.task.state, state);
   }
-  // 元に戻すは、レビュー中からと片付けの知らせのある完了・取消からだけ（ほかへの移しに使うと 400・何も変えない）
+  // 元に戻すは、レビュー中からと片付けの知らせのある完了確認・完了・取消からだけ（ほかへの移しに使うと 400・何も変えない）
   const notUndo = await move(n, "impl_review_fixing", "undo");
   assert.deepEqual([notUndo.status, errorOf(notUndo)], [400, UNDO_ONLY]);
   // もうその状態にいても、メニューからは断る（移し方を取り違えた呼び出しを、何もせずに通さない）
@@ -61,8 +61,8 @@ test("移し方: メニュー・ドラッグでは AI の番（青）へ入れ�
   assert.equal((await patch(n, { name: "名前だけ" })).status, 200);
   assert.deepEqual(await stateMoves(n), [
     "spec_writing→impl_review_checking",
-    "impl_review_checking→done",
-    "done→implementing",
+    "impl_review_checking→done_checking",
+    "done_checking→implementing",
     "implementing→impl_reviewing",
     "impl_reviewing→implementing",
   ]);
@@ -104,7 +104,7 @@ test("移しても消さない: 中断して戻しても回（中断中）とそ
     [confirmedAt],
   );
 
-  // ☑ は、再レビューから確認へ移しても、仕様作成・完了・取消へ移しても外れない
+  // ☑ は、再レビューから確認へ移しても、仕様作成・完了確認・取消へ移しても外れない
   await move(n, "impl_review_checking", "menu");
   assert.equal((await patch(n, { state: "impl_review_fixing", via: "start" })).status, 200);
   const selected = async () => (await detail(n)).findings.map((f) => f.selected_for_fix);
@@ -114,7 +114,7 @@ test("移しても消さない: 中断して戻しても回（中断中）とそ
   for (const [state, via] of [
     ["impl_review_checking", "menu"],
     ["spec_writing", "drag"],
-    ["done", "menu"],
+    ["done_checking", "menu"],
     ["cancelled", "menu"],
   ] as const) {
     assert.equal((await move(n, state, via)).status, 200, state);

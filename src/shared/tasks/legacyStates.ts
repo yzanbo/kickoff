@@ -1,4 +1,4 @@
-// 古い Kickoff の 9 個の状態（検討中・実行待ち・…）から、いまの 16 個への割り当て。古い控え（.kickoff-task.json）を読むときと、
+// 古い Kickoff の 9 個の状態（検討中・実行待ち・…）から、いまの状態への割り当て。古い控え（.kickoff-task.json）を読むときと、
 // 前に AI が呼んだツールの記録を見せるときに使う。DB は移行 v24（tasks の TASKS_SCHEMA_V24）が同じ割り当てで書き換える
 import { TASK_STATES, type TaskState } from "@shared/chat/chatTask";
 

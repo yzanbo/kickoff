@@ -24,6 +24,7 @@ import { WorktreeRemover, type WorktreeTerminalsPort } from "./remove";
 import { worktreeRoutes } from "./routes/worktrees";
 import { allChangesRoutes } from "./routes/allChanges";
 import { cleanupRoutes } from "./routes/cleanups";
+import { createWorktreeRemoval, type WorktreeRemoval } from "./removal";
 import { WorktreeService } from "./service";
 import { worktreeToolGroup, worktreeTurnParts } from "./tools";
 import { registerWorktreeTrash } from "./trash";
@@ -65,6 +66,8 @@ export interface WorktreesApi extends Pick<WorktreeEvents, "onRemoving" | "onRem
   cleanups: WorktreeCleanups;
   /** ワークツリーを消す（画面の「消す」と同じ手順。github がスマホで頼んだ片付けで呼ぶ） */
   remove: WorktreeRemover["remove"];
+  /** ほかの機能が、自分の片付けの中でワークツリーも消す（調べる・印を付けたまま消す） */
+  removal: WorktreeRemoval;
   /** 取り込み済みかの Git の外の見分けを足す（github がマージ済みの PR を登録する） */
   mergeChecks: { register(check: MergeCheck): () => void };
   /** ワークツリーの DB から作った接続を引く関数（database が登録する。消す確認の「この接続も消す」） */
@@ -145,6 +148,7 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
       stores,
       cleanups,
       remove: (project, folder, opts) => remover.remove(project, folder, opts),
+      removal: createWorktreeRemoval({ remover, stores, connectionsIn: (folder) => connectionsIn(folder), terminals }),
       onRemoving: worktreeEvents.onRemoving,
       onRemoved: worktreeEvents.onRemoved,
       onChanged: worktreeEvents.onChanged,

@@ -139,4 +139,6 @@ export const MIGRATIONS: readonly Migration[] = [
   // 前からある子チャットの写し元は、chat と providerSwitch の表から割り出して埋める
   { version: 40, sql: `${CHAT_SCHEMA_V40}INSERT OR IGNORE INTO session_sources (session_id, source_id, source_provider, source_cwd)${SESSION_LINEAGE_SELECT};` },
   { version: 41, sql: `${AI_SCHEMA_V41}${CHAT_SCHEMA_V41}` },
+  // タスクの状態に「完了確認」を足した。表は変わらないが、この状態を知らない前の Kickoff が DB を開いて一覧を壊さないように、版だけを上げる
+  { version: 42, sql: "" },
 ];

@@ -19,7 +19,7 @@ const env: Env = {
   preCompactSent: false,
   autoResumeOnReconnect: true,
   chatFailed: false,
-  trustHold: () => null,
+  trustHold: () => null, workplaceHeld: () => false,
 };
 
 function run(s: ChatRunState, events: RunEvent[]): { s: ChatRunState; effects: Effect[] } {

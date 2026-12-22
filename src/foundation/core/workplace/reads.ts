@@ -69,9 +69,9 @@ export async function readStashes(repo: string): Promise<{ ref: string; sha: str
   });
 }
 
-/** コミットしていない変更の数（git status の行。scope を渡すとその中だけ） */
+/** コミットしていない変更の数（git status の行。scope を渡すとその中だけ）。まだ Git にないファイルも、利用者の設定（status.showUntrackedFiles）に関わらず数える（失うものを 0 件と取り違えないため） */
 export async function changedCount(dir: string, opts: { scope?: string } = {}): Promise<number> {
-  return (await git(dir).lines(["status", "--porcelain", ...(opts.scope ? ["--", opts.scope] : [])])).length;
+  return (await git(dir).lines(["status", "--porcelain", "--untracked-files=normal", ...(opts.scope ? ["--", opts.scope] : [])])).length;
 }
 
 /** Git が追いかけているファイルか */

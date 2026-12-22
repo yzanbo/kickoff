@@ -42,6 +42,7 @@ test("状態ごとの見出しのボタン: 名前・送る文の頼み方・押
     impl_review_fix_step_writing: [],
     impl_review_fixing: ["続ける:continue→移さない"],
     impl_review_fixed: ["実装後レビューを頼む:review→impl_reviewing"],
+    done_checking: [],
     done: [],
     cancelled: [],
   });

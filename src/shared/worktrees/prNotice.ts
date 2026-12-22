@@ -4,7 +4,7 @@ import type { Chat } from "@shared/chat/types";
 import { PR_STATE_LABELS, prStateOf } from "@shared/git/prState";
 import type { WorktreePrNotice, WorktreeRemovalInfo } from "@shared/git/types";
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
-import { removalNotes } from "./removal";
+import { removalNotes, removalUnknown } from "./removal";
 
 /** ワークツリーの扱い（both = ワークツリーとブランチを消す / worktree = ワークツリーだけ消す / keep = 残す。名前は削除の確認と同じ） */
 export const PR_WORKTREE_ACTIONS = ["both", "worktree", "keep"] as const;
@@ -65,12 +65,13 @@ export const prNoticeDoesNothing = (action: PrWorktreeAction, chatAction: PrChat
 export const prNoticeBlocked = (running: number, action: PrWorktreeAction, chatAction: PrChatAction) => running > 0 && !prNoticeDoesNothing(action, chatAction);
 
 /**
- * 消すと失うものの短い一覧（コミットしていない変更・プッシュしていないコミット）。スマホは、これがあるときだけ片付ける前にもう 1 回確かめる
+ * 消すと失うものの短い一覧（調べられなかったこと・コミットしていない変更・プッシュしていないコミット）。スマホは、これがあるときだけ片付ける前にもう 1 回確かめる
  * （ゴミ箱から戻せるのは Mac だけなので）。消さないなら空
  */
 export function prNoticeRisks(info: WorktreeRemovalInfo | undefined, action: PrWorktreeAction): string[] {
   if (action === "keep" || !info) return [];
   return [
+    removalUnknown(info, action === "both") && "失うものがあるか調べられませんでした",
     info.changes > 0 && `コミットしていない変更 ${info.changes} ファイル`,
     info.has_remote && info.unpushed > 0 && `GitHub にプッシュしていないコミット ${info.unpushed} 件`,
   ].filter((r): r is string => Boolean(r));

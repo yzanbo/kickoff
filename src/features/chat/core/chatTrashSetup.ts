@@ -2,7 +2,7 @@
 import path from "node:path";
 import { chatTitlesOf } from "./db/chatTitles";
 import { FileSnapshots } from "./snapshots/fileSnapshots";
-import { chatTrashKinds, type ChatPurgeDeps } from "./sessions/chatTrash";
+import { chatTrashKinds, type ChatPurgeDeps, type ChatTrashKindDeps } from "./sessions/chatTrash";
 import { projectTrashKind, type ProjectPurgeStep } from "./sessions/projectTrash";
 import { createSessionRemover, type SessionRemoverDeps } from "./sessions/sessionRemover";
 import { sweepSessionRecords, sweepUnusedSessions, type SessionSweepDeps } from "./sessions/sessionTrash";
@@ -27,8 +27,9 @@ export function setupChatTrash(input: {
   sessionsElsewhere?: SessionsUsedElsewhere;
   fileSnapshots: FileSnapshots | null;
   titlesOf: ReturnType<typeof chatTitlesOf>;
+  runner: ChatTrashKindDeps["runner"];
 }): { onChatsPurged: (fn: (ids: number[]) => void | Promise<void>) => void; addProjectPurgeStep: (step: ProjectPurgeStep) => void } {
-  const { trash: trashBin, store, providers, disposer, now, log, attachments, clock, remembered, sessionsElsewhere, fileSnapshots, titlesOf } = input;
+  const { trash: trashBin, store, providers, disposer, now, log, attachments, clock, remembered, sessionsElsewhere, fileSnapshots, titlesOf, runner } = input;
   const remover = createSessionRemover({ store, providers, disposer, sessionsElsewhere, now, log });
   // ゴミ箱の片付けのたびに: 消し残した一時の会話を消す → どのチャットからも使われなくなった会話をゴミ箱へ → 余った覚えを消す（ほかの Kickoff を調べられない組み立てでは、会話を片付けない）
   trashBin.addSweepStep(() => disposer.sweep());
@@ -45,8 +46,9 @@ export function setupChatTrash(input: {
     return file ? path.join(path.dirname(file), name) : null;
   });
   const purged: ((chatIds: number[]) => void | Promise<void>)[] = [];
-  const purgeDeps: ChatPurgeDeps = {
+  const purgeDeps: ChatTrashKindDeps = {
     store,
+    runner,
     remover,
     attachments,
     clock,

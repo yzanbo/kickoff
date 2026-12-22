@@ -1,6 +1,6 @@
 // 状態を移す道（人と AI の setState・頼むボタンの startMove・実装の作業場所の記録）が共通に使う部品。どれもトランザクションの中で呼ぶ。
 // 状態を移すのは moveInTx の 1 か所で、入ったときに起きることは stateEntry.ts（どの移し方でも同じ。移しても何も消さない）。
-// 片付けの知らせの印も、移すたびに moveInTx で決め直す（cleanupModel.ts）
+// 片付けの知らせの印も、移すたびに moveInTx で決め直す（closing/closingModel.ts）
 import { isAiTurnState, type TaskState } from "@shared/chat/chatTask";
 import { proposalApplies } from "@shared/tasks/flow";
 import type { TaskLock } from "@shared/tasks/lock";
@@ -8,7 +8,7 @@ import type { Actor } from "@shared/tasks/types";
 import { IMPL_WORK_STATES, implWorkplacePatch, type TaskWorkplace } from "@shared/tasks/workplace";
 import { Conflict } from "@/foundation/core/errors";
 import type { TaskRow } from "./db/tasks";
-import { cleanupMarkOnMove } from "./cleanupModel";
+import { closingMarkOnMove } from "./closing/closingModel";
 import { aiLockRefusal } from "./lockModel";
 import type { TaskService } from "./service";
 import { enterState, type StateEntry } from "./stateEntry";
@@ -35,11 +35,11 @@ export function createStateMoves(s: TaskService) {
 
   /**
    * 状態を移す。入ったときに起きること（stateEntry）を当て、状態の記録を残し、合わなくなった確かめを「済んでいます」にする。
-   * 片付けの知らせは、AI が完了・取消へ入ったら出し、ほかの移しでは消す。足した記録も返す（頼むボタンで移したのを取り消すときに消す）
+   * 片付けの知らせの印は、AI が完了確認・取消へ入ったら付け、ほかの移しでは消す。足した記録も返す（頼むボタンで移したのを取り消すときに消す）
    */
   function moveInTx(t: TaskRow, to: TaskState, e: Omit<StateEntry, "from">) {
     const entered = enterState(s, t, to, { ...e, from: t.state });
-    const row = s.tasks.update(t.id, { state: to, state_changed_at: e.now, ...entered.patch, ...cleanupMarkOnMove(to, e) });
+    const row = s.tasks.update(t.id, { state: to, state_changed_at: e.now, ...entered.patch, ...closingMarkOnMove(to, e) });
     const moved = s.records.events.add(t.id, e.actor, { kind: "state", from: t.state, to, reason: e.reason });
     staleProposals(row);
     return { row, eventIds: [moved] };

@@ -4,6 +4,7 @@ import { providerCan } from "@shared/ai/providers";
 import { resumeMomentsOf, stoppedSubagentsOf } from "@/features/chat/core/log/restartMoments";
 import type { RestartResume, RestartResumeAction } from "@shared/chat/chatLive";
 import type { RunShell } from "./shell";
+import { WorkplaceHeld } from "./workplaceHolds";
 
 /** 起動したときの再開の確かめで、止まったところを探す記録の数（新しいほうから） */
 const RESUME_EVENTS = 300;
@@ -79,12 +80,13 @@ export function restartResumes(shell: RunShell) {
      * 起動したときの再開の確かめに答える（チャットごと。答えなかったチャットは待ったまま = 「あとで」）。
      * 送る: 送信待ちだけを送る（自動で送るのまま先頭を送る）/ 続ける: 中断した作業を続けるよう頼み（止まったサブエージェントの再開も）、
      * 送信待ちはその作業が終わってから送る（中断していなければ、送ると同じ）/ 止めておく: 送信待ちは止めています、作業は止めたまま。
-     * 送信待ちのないチャットに「送る」は 400（どれも変えない）。自分で送って作業中なら、続けるは頼まず、送信待ちはその作業の終わりで送る。
+     * 送信待ちのないチャットに「送る」は 400、作業場所の片付け中のチャットに「送る」「続ける」は 409（どちらも、どれも変えない）。自分で送って作業中なら、続けるは頼まず、送信待ちはその作業の終わりで送る。
      * 確かめを待っていないチャットは飛ばす
      */
     async resolveRestartResumes(decisions: { chatId: number; action: RestartResumeAction }[]): Promise<void> {
       for (const { chatId, action } of decisions) {
         if (action === "send" && shell.runs.peek(chatId)?.run.gates.restart?.queued === false) throw new Invalid("送信待ちのないチャットには「送る」を選べません");
+        if (action !== "pause" && shell.runs.peek(chatId)?.run.gates.restart && shell.holds.heldChat(chatId)) throw new WorkplaceHeld();
       }
       for (const { chatId, action } of decisions) {
         const resume = shell.runs.get(chatId).run.gates.restart;

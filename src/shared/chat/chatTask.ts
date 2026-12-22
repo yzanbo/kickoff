@@ -2,7 +2,7 @@
 // チャットの取り決めは上の機能の取り決めを読めないため。@shared/tasks もここから読む）
 
 /**
- * タスクの状態（流れの順。大グループ TASK_PHASES の順に、仕様 5 つ・実装 3 つ・レビュー 6 つ・完了・取消）。
+ * タスクの状態（流れの順。大グループ TASK_PHASES の順に、仕様 5 つ・実装 3 つ・レビュー 6 つ・完了確認・完了・取消）。
  * どの状態からどの状態へも移せる（決まりは @shared/tasks/flow）。タスクの一覧の状態のまとまり・ボードの列・タスク別の見出しもこの順に並べる
  */
 export const TASK_STATES = [
@@ -20,11 +20,12 @@ export const TASK_STATES = [
   "impl_review_fix_step_writing",
   "impl_review_fixing",
   "impl_review_fixed",
+  "done_checking",
   "done",
   "cancelled",
 ] as const;
 export type TaskState = (typeof TASK_STATES)[number];
-/** 状態の名前（「確認」は人が指摘を読んで直すものを選ぶ状態。コードの checking は、ステップの「確定」と分けるため） */
+/** 状態の名前（「レビュー確認」は人が指摘を読んで直すものを選ぶ状態、「完了確認」は人が結果を確かめて完了にする状態。コードの checking は、ステップの「確定」と分けるため） */
 export const TASK_STATE_LABELS: Record<TaskState, string> = {
   spec_writing: "仕様作成",
   spec_reviewing: "仕様レビュー中",
@@ -40,6 +41,7 @@ export const TASK_STATE_LABELS: Record<TaskState, string> = {
   impl_review_fix_step_writing: "実装後レビュー修正ステップ作成",
   impl_review_fixing: "実装後レビュー修正中",
   impl_review_fixed: "実装後レビュー修正済み",
+  done_checking: "完了確認",
   done: "完了",
   cancelled: "取消",
 };
@@ -60,10 +62,10 @@ export const shortTaskStateLabel = (label: string): string => (label.length > ST
  * 状態の大グループ（タスクの一覧の見出し・ボードの列・状態のメニューの小見出しと、直す指摘の範囲の分け方）。
  * コードの名前を phase にするのは、チャットの「グループ」（group）とぶつからないため
  */
-export const TASK_PHASES = ["spec", "impl", "review", "done", "cancelled"] as const;
+export const TASK_PHASES = ["spec", "impl", "review", "done_checking", "done", "cancelled"] as const;
 export type TaskPhase = (typeof TASK_PHASES)[number];
 /** 大グループの名前（「レビュー」は実装後レビューの大グループ。中の状態の名前で実装のレビューだと分かる） */
-export const TASK_PHASE_LABELS: Record<TaskPhase, string> = { spec: "仕様", impl: "実装", review: "レビュー", done: "完了", cancelled: "取消" };
+export const TASK_PHASE_LABELS: Record<TaskPhase, string> = { spec: "仕様", impl: "実装", review: "レビュー", done_checking: "完了確認", done: "完了", cancelled: "取消" };
 const STATE_PHASES: Record<TaskState, TaskPhase> = {
   spec_writing: "spec",
   spec_reviewing: "spec",
@@ -79,6 +81,7 @@ const STATE_PHASES: Record<TaskState, TaskPhase> = {
   impl_review_fix_step_writing: "review",
   impl_review_fixing: "review",
   impl_review_fixed: "review",
+  done_checking: "done_checking",
   done: "done",
   cancelled: "cancelled",
 };
@@ -86,7 +89,7 @@ const STATE_PHASES: Record<TaskState, TaskPhase> = {
 export const taskPhaseOf = (state: TaskState): TaskPhase => STATE_PHASES[state];
 /** 大グループの中の状態（流れの順） */
 export const statesOfPhase = (phase: TaskPhase): TaskState[] => TASK_STATES.filter((state) => STATE_PHASES[state] === phase);
-/** 大グループの下に状態の小見出しを出すか（タスクの一覧・状態のメニュー。完了・取消は状態が 1 つなので、大グループの見出しの下に行・項目を直に並べる） */
+/** 大グループの下に状態の小見出しを出すか（タスクの一覧・状態のメニュー。完了確認・完了・取消は状態が 1 つなので、大グループの見出しの下に行・項目を直に並べる） */
 export const hasStateHeads = (phase: TaskPhase): boolean => statesOfPhase(phase).length > 1;
 
 /**
@@ -110,6 +113,7 @@ const STATE_TURNS: Record<TaskState, TaskTurn> = {
   impl_review_fix_step_writing: "ai",
   impl_review_fixing: "ai",
   impl_review_fixed: "human",
+  done_checking: "human",
   done: "done",
   cancelled: "cancelled",
 };

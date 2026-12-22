@@ -85,11 +85,11 @@ test("タスクの状態: 大グループの 5 列を流れの順に並べ、タ
   );
 });
 
-test("タスクの状態: keepEmpty なら、チャットのない大グループの列も 6 つとも出す。プロジェクト・レーンの中では親のキーにつなぐ", () => {
+test("タスクの状態: keepEmpty なら、チャットのない大グループの列も全部出す。プロジェクト・レーンの中では親のキーにつなぐ", () => {
   const keepEmpty = (h: { kind: string }) => h.kind === "taskPhase";
   assert.deepEqual(
     bucketChats([], { pending, by: "taskState", keepEmpty }).map((b) => b.key),
-    ["phase:spec", "phase:impl", "phase:review", "phase:done", "phase:cancelled", "phase:none"],
+    ["phase:spec", "phase:impl", "phase:review", "phase:done_checking", "phase:done", "phase:cancelled", "phase:none"],
   );
   // プロジェクトの中で分けるときは、プロジェクトの下のキー。下書きは入れない
   const inProject = bucketChats([chat(1, implementing)], { pending, by: "taskState", project: 1, drafts: [{ projectId: 1 }] });

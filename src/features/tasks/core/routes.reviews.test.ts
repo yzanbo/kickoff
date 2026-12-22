@@ -37,14 +37,14 @@ function setupReviews() {
   return { ...t, projectId, create, detail, patch, prepareToReviewWaiting, openTools };
 }
 
-test("完了は制限しない（未対応の指摘があっても・再レビューの前でも）。指摘を直したら実装後レビュー修正済みへ、そこから再レビューする", async () => {
+test("完了確認へは制限しない（未対応の指摘があっても・再レビューの前でも）。指摘を直したら実装後レビュー修正済みへ、そこから再レビューする", async () => {
   const { api, projectId, detail, patch, prepareToReviewWaiting, openTools } = setupReviews();
   const tool = await openTools();
 
-  // 実装後レビュー待ちからはそのまま完了できる
+  // 実装後レビュー待ちからは、そのまま完了確認へ進める
   const first = await prepareToReviewWaiting("初回完了");
-  assert.equal((await patch(first.n, { state: "done", via: "menu" })).status, 200);
-  assert.equal((await detail(first.n)).task.state, "done");
+  assert.equal((await patch(first.n, { state: "done_checking", via: "menu" })).status, 200);
+  assert.equal((await detail(first.n)).task.state, "done_checking");
 
   // レビュー → 指摘 2 件 → 実装後レビュー確認 → 1 件選択して修正 → 実装後レビュー修正済み → 再レビュー → 再指摘
   const { n, stepId } = await prepareToReviewWaiting("指摘修正の流れ");
@@ -64,8 +64,8 @@ test("完了は制限しない（未対応の指摘があっても・再レビ�
   const [f1, f2] = afterReview1.findings;
   assert.ok(f1 && f2);
 
-  // 未対応の指摘が残っていても完了にでき、そこから戻せる
-  assert.equal((await patch(n, { state: "done", via: "menu" })).status, 200);
+  // 未対応の指摘が残っていても完了確認にでき、そこから戻せる
+  assert.equal((await patch(n, { state: "done_checking", via: "menu" })).status, 200);
   assert.equal((await patch(n, { state: "impl_review_checking", via: "menu" })).status, 200);
 
   // AI が「AI に任せてよい」で書いた指摘には ☑ が付く（［完了にしない］（元に戻す）で修正中へ戻しても ☑ を付けないのは routes.findings.test.ts）
@@ -87,10 +87,10 @@ test("完了は制限しない（未対応の指摘があっても・再レビ�
   await tool("edit_task", { kind: "update_finding", number: n, finding_id: f1.id, finding_status: "fixed", note: "0 件ガードを追加" });
   assert.deepEqual([(await detail(n)).task.fix_selected_total, (await detail(n)).task.fix_selected_done], [1, 1]);
 
-  // AI が修正を終えて実装後レビュー修正済みへ移す。再レビューの前でも完了にでき、戻せる
+  // AI が修正を終えて実装後レビュー修正済みへ移す。再レビューの前でも完了確認にでき、戻せる
   await tool("edit_task", { kind: "state", number: n, state: "impl_review_fixed" });
   assert.equal((await detail(n)).task.state, "impl_review_fixed");
-  assert.equal((await patch(n, { state: "done", via: "menu" })).status, 200);
+  assert.equal((await patch(n, { state: "done_checking", via: "menu" })).status, 200);
   assert.equal((await patch(n, { state: "impl_review_fixed", via: "menu" })).status, 200);
 
   // 再レビュー（2 回目）: AI がレビュー中へ移すと、そのとき回を始める。f1 を再指摘し、履歴に修正記録と再指摘の両方が残る
@@ -110,7 +110,7 @@ test("完了は制限しない（未対応の指摘があっても・再レビ�
     ],
   );
 
-  // 残りの指摘を修正・見送り（理由必須）すると完了できる
+  // 残りの指摘を修正・見送り（理由必須）すると完了確認へ進める
   const missingReason = await api("PATCH /api/projects/:projectId/tasks/:number/findings/:findingId", {
     params: { projectId, number: n, findingId: f2.id },
     body: { status: "wont_fix", note: "  " },
@@ -124,7 +124,7 @@ test("完了は制限しない（未対応の指摘があっても・再レビ�
     params: { projectId, number: n, findingId: f1.id },
     body: { status: "fixed", note: "負数も対応" },
   });
-  assert.equal((await patch(n, { state: "done", via: "menu" })).status, 200);
+  assert.equal((await patch(n, { state: "done_checking", via: "menu" })).status, 200);
 });
 
 test("直す ☑ が 0 件なら直すボタンはチャットを作らずに断り、0 件レビュー・完了再試行・同時操作でもレビュー回数が重複しない", async () => {

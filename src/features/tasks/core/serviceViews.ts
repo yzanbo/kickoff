@@ -1,5 +1,7 @@
 // タスクの一覧・1 件の画面・探すの組み立て（芯の店と置き場から読むだけ。書くのは控えを読み直す sync だけ）。TaskService に芯と並べて出す
 import type { Project } from "@shared/projects/types";
+import { chatName } from "@shared/chat/types";
+import type { TaskClosing } from "@shared/tasks/closing";
 import { compareTasks } from "@shared/chat/chatTask";
 import { EMPTY_FINDING_COUNTS } from "@shared/tasks/findings";
 import { candidateItemName, taskNameOf } from "@shared/tasks/names";
@@ -9,7 +11,7 @@ import { NotFound } from "@/foundation/core/errors";
 import { isDirectory } from "@/foundation/core/system/paths";
 import type { StoredProposal } from "./db/records";
 import type { TaskRow } from "./db/tasks";
-import { cleanupNoticeOf } from "./cleanupModel";
+import { closingBackOf, showsClosing } from "./closing/closingModel";
 import { candidateExists, scanTaskRoot } from "./folders";
 import { pendingFoldersOf } from "./pending";
 import { refViewOf } from "./refPresence";
@@ -22,8 +24,23 @@ export const publicProposal = ({ task_id: _taskId, ...p }: StoredProposal): Task
 export function createServiceViews(core: TaskServiceCore, deps: TaskServiceDeps) {
   const { tasks, steps, records, reviews, githubLinks, candidates, rootOf, folderPathOf, require, sync } = core;
 
-  /** 片付けの知らせ（出ていなければ null。戻す先のロックは完了・取消にした AI のチャットとその子孫、作業中はアーカイブしていないタスクのチャットで見る） */
-  const cleanupOf = (project: Project, t: TaskRow) => cleanupNoticeOf(t, { last: () => records.events.lastStateChange(t.id), lockOn: (back) => deps.locks.chatLockOf(back, t.cleanup_notice_chat_id), chatsWorking: () => deps.chatsOf(project, t).some((c) => c.archived_at === null && deps.locks.busy(c.id)) });
+  /**
+   * 片付けの知らせ（出さなければ null）。戻す先のロックは移した AI のチャットとその子孫で見る。作業中と再開待ちには、アーカイブしたチャットも数える
+   * （しまっても、ワークツリーを使っていることは変わらないため）
+   */
+  const closingOf = (project: Project, t: TaskRow): TaskClosing | null => {
+    if (!showsClosing(t)) return null;
+    const back = closingBackOf(t, () => records.events.stateChangesNewestFirst(t.id));
+    const chats = deps.chatsOf(project, t);
+    return {
+      back,
+      back_lock: back === null ? null : deps.locks.chatLockOf(back, t.cleanup_notice_chat_id),
+      working: chats.filter((c) => deps.locks.busy(c.id)).map((c) => ({ id: c.id, name: chatName(c, "ui") })),
+      waiting: chats.filter((c) => deps.locks.waits(c.id)).length,
+      running: deps.closing.isRunning(t.id),
+      last: deps.closing.lastOf(t),
+    };
+  };
 
   /** 1 つのタスクの行（フォルダがあるかだけ確かめる。なければ置き場を読んで見つけ直す） */
   const summaryOf = async (project: Project, number: number): Promise<{ row: TaskRow; summary: TaskSummary }> => {
@@ -42,7 +59,7 @@ export function createServiceViews(core: TaskServiceCore, deps: TaskServiceDeps)
     });
     return {
       row,
-      summary: summarizeTask(row, found, steps.countOf(row.id), records.proposals.pending({ taskId: row.id }).length, review, reviews.fixRecords.countsOf(row.id, row.state), deps.locks.lockOf(row), cleanupOf(project, row)),
+      summary: summarizeTask(row, found, steps.countOf(row.id), records.proposals.pending({ taskId: row.id }).length, review, reviews.fixRecords.countsOf(row.id, row.state), deps.locks.lockOf(row), closingOf(project, row)),
     };
   };
 
@@ -57,7 +74,7 @@ export function createServiceViews(core: TaskServiceCore, deps: TaskServiceDeps)
     const byTask = countBy(proposals, (p) => p.task_id);
     const byCandidate = countBy(proposals, (p) => p.candidate_path);
     const list = found.tasks
-      .map((t) => summarizeTask(t, found.resolution.found.get(t.id) != null, counts.get(t.id), byTask.get(t.id) ?? 0, glance(t), findingCounts.get(t.id) ?? EMPTY_FINDING_COUNTS, deps.locks.lockOf(t), cleanupOf(project, t)))
+      .map((t) => summarizeTask(t, found.resolution.found.get(t.id) != null, counts.get(t.id), byTask.get(t.id) ?? 0, glance(t), findingCounts.get(t.id) ?? EMPTY_FINDING_COUNTS, deps.locks.lockOf(t), closingOf(project, t)))
       .sort(compareTasks);
     const rows = new Map(candidates.list(project.id).map((r) => [r.path, r]));
     const events = eventsByPath(candidates.events(project.id));
@@ -73,7 +90,7 @@ export function createServiceViews(core: TaskServiceCore, deps: TaskServiceDeps)
       return { ...board, pending: await pendingFoldersOf({ folderPathOf, importChats: deps.importChats }, project, found.resolution.pending, found.backups) };
     },
     summaryOf,
-    cleanupOf,
+    closingOf,
     /** 1 件の画面の中身（参考資料には、ノート・ファイルの先がいまあるかと、ほかのプロジェクトのタスクの名前も添える） */
     async detail(project: Project, number: number): Promise<TaskDetail> {
       const { row, summary } = await summaryOf(project, number);

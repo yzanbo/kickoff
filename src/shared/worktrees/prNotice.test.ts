@@ -5,7 +5,7 @@ import { makeWorktreePrNotice } from "@shared/git/testing";
 import { defaultWorktreeAction, effectivePrChatAction, isPrNoticeChat, prNoticeBlocked, prNoticeKey, prNoticeDoesNothing, prNoticeMarkLabel, prNoticeRisks, prNoticeTitle, prNoticeWarnings, rootChatIds } from "./prNotice";
 
 const notice = (state: "MERGED" | "CLOSED") => makeWorktreePrNotice(12, { pr: { number: 12, title: "t", url: "u", state } });
-const info = (patch: Partial<WorktreeRemovalInfo> = {}): WorktreeRemovalInfo => ({ branch: "x", changes: 0, unpushed: 0, only_here: 0, pushed: true, has_remote: true, db_connections: [], terminals: [], ...patch });
+const info = (patch: Partial<WorktreeRemovalInfo> = {}): WorktreeRemovalInfo => ({ branch: "x", changes: 0, unpushed: 0, only_here: 0, detached_commits: 0, changes_unknown: false, commits_unknown: false, pushed: true, has_remote: true, db_connections: [], terminals: [], ...patch });
 
 test("PR の知らせ: 見出し・印・ワークツリーの扱いの初めの値（マージ = ブランチも消す / 閉じた = ワークツリーだけ）", () => {
   assert.equal(prNoticeTitle(notice("MERGED")), "PR #12 がマージされました");
@@ -73,6 +73,7 @@ test("PR の知らせ: 失うもの（スマホでもう 1 回確かめるもの
   assert.deepEqual(prNoticeRisks(all, "worktree"), ["コミットしていない変更 2 ファイル", "GitHub にプッシュしていないコミット 1 件"]);
   assert.deepEqual(prNoticeRisks(all, "keep"), []);
   assert.deepEqual(prNoticeRisks(info({ only_here: 3 }), "both"), []);
+  assert.deepEqual(prNoticeRisks(info({ changes_unknown: true }), "worktree"), ["失うものがあるか調べられませんでした"]);
   assert.deepEqual(prNoticeRisks(info({ unpushed: 1, has_remote: false }), "both"), []);
   assert.deepEqual(prNoticeRisks(undefined, "both"), []);
 });
