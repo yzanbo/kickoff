@@ -1,5 +1,5 @@
 // files の画面の保存（キーは kickoff:files:<名前の kebab>。ほかの機能が読むものは ui/index.ts から出す）
-import { defineSettings, flag, list, number } from "@/foundation/ui/storage";
+import { defineSettings, documentDraft, family, flag, list, number } from "@/foundation/ui/storage";
 
 export const storage = defineSettings("files", {
   /** 検索の画面の検索の履歴（新しい順。入力欄の ↑↓ でたどる。features/editor/useProjectSearch.ts） */
@@ -12,4 +12,6 @@ export const storage = defineSettings("files", {
   wordWrap: flag(),
   /** Markdown・HTML のファイルを開いたとき、プレビューで出すか（ファイルの見出しの「プレビュー / コードを表示」で最後に選んだ方を覚える。初めはコード） */
   pagePreview: flag(),
+  /** まだ保存していないコード（キーは文書の見分け「プロジェクト:ワークツリー:パス」。残してよいか・上限・片付けは fileDrafts.ts。アプリを閉じても残す） */
+  draft: family(documentDraft(), { ids: true }),
 });

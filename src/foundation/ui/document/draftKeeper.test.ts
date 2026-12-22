@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { createFakeScheduler } from "@shared/foundation/testing/fakeScheduler";
-import type { DocumentDraft } from "./documentState";
+import type { DocumentDraft } from "@/foundation/ui/storage";
 import { createDraftKeeper, DRAFT_DELAY_MS } from "./draftKeeper";
 
 /** 1 つの控えを共有する置き場（full にすると残せない） */

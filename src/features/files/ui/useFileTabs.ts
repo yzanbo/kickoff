@@ -5,6 +5,7 @@ import { isUnder, remapPrefix } from "@shared/foundation/path";
 import { dirtyUnder } from "@/foundation/ui/document/unsaved";
 import { useWorkplace } from "@/foundation/ui/workplace/workplaceContext";
 import { workplaceKey } from "@/foundation/ui/workplace/workplace";
+import { forgetFileDrafts, moveFileDrafts } from "./fileDrafts";
 import { fileTabOf, openFileTab, selectionOf } from "./fileTabs";
 
 /**
@@ -26,16 +27,20 @@ export function useFileTabs(projectId: number, scope: PanelScope) {
     setSelected: (next: Selection, newTab = false) => openFileTab(key, projectId, next, newTab),
     /** そのファイル・フォルダの中の、保存していない変更のあるファイル（別ウィンドウに開いたものも。名前を変える・ゴミ箱に入れる・置換の前に確かめる。なければ null） */
     dirtyUnder: (path: string) => dirtyUnder(root, path),
-    /** 名前を変えたファイル・フォルダ（from）のタブを、新しいパス（to）に付け替える（確かめない。先に保存してもらっている） */
-    relocate: (from: string, to: string) =>
+    /** 名前を変えたファイル・フォルダ（from）のタブと書きかけの控えを、新しいパス（to）に付け替える（確かめない。先に保存してもらっている） */
+    relocate: (from: string, to: string) => {
       mapTabs(
         "projectFile",
         (t) => (isUnder(t.path, from) ? fileTabOf(projectId, { ...selectionOf(t), path: remapPrefix(t.path, from, to) }) : t),
         [key],
-      ),
-    /** ゴミ箱に入れたファイル・フォルダ（path）のタブを閉じる（確かめない。保存していない変更も捨てる） */
-    forget: (path: string) =>
-      mapTabs("projectFile", (t) => (isUnder(t.path, path) ? null : t), [key]),
+      );
+      moveFileDrafts(root, from, to);
+    },
+    /** ゴミ箱に入れたファイル・フォルダ（path）のタブを閉じ、書きかけの控えを消す（確かめない。保存していない変更も捨てる） */
+    forget: (path: string) => {
+      mapTabs("projectFile", (t) => (isUnder(t.path, path) ? null : t), [key]);
+      forgetFileDrafts(root, path);
+    },
   };
 }
 

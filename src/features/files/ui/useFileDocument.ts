@@ -8,6 +8,7 @@ import type { WorkplaceRef } from "@/foundation/ui/workplace/workplace";
 import { workplaceKey } from "@/foundation/ui/workplace/workplace";
 import type { FilesGitStatus } from "./filesGit";
 import { filesApi } from "./api";
+import { fileDocKey, fileDraftFits, fileDraftLostText, fileDraftOf } from "./fileDrafts";
 
 interface Options {
   target: WorkplaceRef;
@@ -25,7 +26,7 @@ interface Options {
  */
 export function useFileDocument({ target, path, line, git, onSaved, tab }: Options) {
   const root = workplaceKey(target);
-  const key = `${root}:${path}`;
+  const key = fileDocKey(root, path);
   // 保存しました（次に書くまで出す）
   const [savedNote, setSavedNote] = useState(false);
   // 編集の部品を作り直す番号（書きかけを捨てて読み直したとき）
@@ -42,6 +43,8 @@ export function useFileDocument({ target, path, line, git, onSaved, tab }: Optio
       setSavedNote(true);
       onSaved?.();
     },
+    draft: fileDraftOf(path),
+    draftFits: fileDraftFits,
     exit: "ask",
     title: baseName(path),
     surface: "files",
@@ -61,6 +64,8 @@ export function useFileDocument({ target, path, line, git, onSaved, tab }: Optio
     base,
     /** 読むだけの表（大きすぎて途中まで） */
     readOnly: Boolean(file && !file.binary && file.truncated),
+    /** 書きかけを残せないときの知らせ（残せていれば null） */
+    draftNotice: doc.draftLost ? fileDraftLostText(key) : null,
     loadError: file === undefined && doc.error ? errorText(doc.error) : null,
     state: { text, error: Boolean(saveFailed) && !savedNote, unsaved: doc.dirty && !savedNote && !saveFailed },
     revision,

@@ -1,7 +1,7 @@
 // 書きかけの控え（保存していない文を、離れても・アプリを閉じても残すもの）1 つの読み書きの決まり。React を読まない。
 // 同じ文書を 2 か所（ほかのウィンドウも含む）で開くと、控えは 1 つを共有する。消してよいのは「自分が最後に書いた・戻したもの」と同じときだけで、
 // 違えばほかの所が書いたものなので残す（両方で書いたら、あとに書いたほうが残る）
-import type { DocumentDraft } from "./documentState";
+import type { DocumentDraft } from "@/foundation/ui/storage";
 
 /** 控えの置き場（画面では localStorage の設定 1 つ） */
 export interface DraftIO {

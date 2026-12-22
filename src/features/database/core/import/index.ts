@@ -9,6 +9,7 @@ import { candidateFromPrisma, parsePrismaConfig, parsePrismaSchema, type PrismaU
 import { findSqliteFiles } from "./sqliteFiles";
 import { candidateName, guessEnvironment, identityOf, type FoundDb } from "./found";
 import { isFileDb } from "@shared/database/connectionShape";
+import { isEnvFile } from "@shared/foundation/secretFiles";
 
 // プロジェクトから DB の接続を取り込む: .env の DATABASE_URL など・docker compose の DB のサービス・
 // Prisma の設定・SQLite のファイルを探して案にする。読むだけで、プロジェクトの中は変えない
@@ -17,8 +18,6 @@ const TEXT_MAX = 1024 * 1024;
 const COMPOSE_FILES = ["compose.yaml", "compose.yml", "docker-compose.yml", "docker-compose.yaml"];
 const PRISMA_CONFIGS = ["prisma.config.ts", "prisma.config.mts", "prisma.config.js", "prisma.config.mjs"];
 const PRISMA_SCHEMAS = ["prisma/schema.prisma", "schema.prisma"];
-/** 見本の .env（値は仮のもの）は読まない */
-const ENV_SAMPLE = /\.(example|sample|template|dist|defaults?)$/i;
 
 async function readText(file: string): Promise<string | null> {
   try {
@@ -30,10 +29,10 @@ async function readText(file: string): Promise<string | null> {
   }
 }
 
-/** プロジェクトフォルダの一番上の .env たち（.env を先に、ほかは名前の順） */
+/** プロジェクトフォルダの一番上の .env たち（見本は読まない。.env を先に、ほかは名前の順） */
 async function envFiles(root: string): Promise<string[]> {
   const names = await fs.readdir(root).catch(() => [] as string[]);
-  return names.filter((n) => /^\.env(\..+)?$/.test(n) && !ENV_SAMPLE.test(n)).sort((a, b) => (a === ".env" ? -1 : b === ".env" ? 1 : a.localeCompare(b)));
+  return names.filter(isEnvFile).sort((a, b) => (a === ".env" ? -1 : b === ".env" ? 1 : a.localeCompare(b)));
 }
 
 /** Prisma の datasource（prisma.config.ts の url を先に、なければ schema.prisma の url） */

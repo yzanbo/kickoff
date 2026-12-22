@@ -1,14 +1,9 @@
 // 文書（開いて保存するもの）の様子の決め方。useDocument が使う純粋な部分
+import type { DocumentDraft } from "@/foundation/ui/storage";
 
 /** 文書の中身と指紋 */
 export interface DocumentFile {
   content: string;
-  hash: string;
-}
-
-/** まだ保存していない書きかけ（書いたものと、書き始めたときの指紋） */
-export interface DocumentDraft {
-  text: string;
   hash: string;
 }
 

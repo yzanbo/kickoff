@@ -30,6 +30,7 @@ export function useDocument<F extends DocumentFile = DocumentFile>({
   onSaved,
   onDiscarded,
   draft,
+  draftFits,
   exit,
   title,
   surface: ownSurface,
@@ -62,7 +63,7 @@ export function useDocument<F extends DocumentFile = DocumentFile>({
     setOpened(next);
   };
   const openKeeper = (of: string): DraftKeeper | null =>
-    draft ? createDraftKeeper({ read: () => readSetting(draft(of)), write: (d) => writeSetting(draft(of), d), onWritten: (kept) => setDraftLost(!kept) }) : null;
+    draft ? createDraftKeeper({ read: () => readSetting(draft(of)), write: (d) => (d === null || !draftFits || draftFits(of, d)) && writeSetting(draft(of), d), onWritten: (kept) => setDraftLost(!kept) }) : null;
   /** 保存の元が替わった: いまの文をすぐ残し直す（保存したものと同じなら消す） */
   const keepNow = (o: Opened) => {
     const left = draftOf(text.current ?? o.base.content, o.base);

@@ -1,7 +1,7 @@
 // 開いて保存する文書（useDocument）の、渡すものと返すものの形
 import type { QueryOptions } from "@/foundation/ui/query/useQuery";
-import type { SettingFamily } from "@/foundation/ui/storage";
-import type { DocumentDraft, DocumentFile, DocumentStatus } from "./documentState";
+import type { DocumentDraft, SettingFamily } from "@/foundation/ui/storage";
+import type { DocumentFile, DocumentStatus } from "./documentState";
 import type { UnsavedEntry } from "./unsaved";
 
 /** 文書の読み書きの API（ファイル・ノートが渡す。F は読んだ中身の形で、中身と指紋のほかを持ってよい） */
@@ -28,6 +28,8 @@ export interface UseDocumentOptions<F extends DocumentFile = DocumentFile> {
   onDiscarded?(): void;
   /** 書きかけを保存に残す（渡さなければ残さない） */
   draft?: SettingFamily<DocumentDraft | null>;
+  /** この書きかけを残してよいか（置き場の合計の上限など。false なら残せなかったことにする。省けばいつも残す） */
+  draftFits?(key: string, draft: DocumentDraft): boolean;
   /** アプリを終えるときに保存するかを聞くか（UnsavedEntry の exit） */
   exit: UnsavedEntry["exit"];
   /** 未保存の登録簿に出す名前・置き場所（入れ物が UnsavedSurfaceContext で渡していればそちら） */
