@@ -11,7 +11,7 @@ const INHERIT = "__inherit__";
 /** 「その AI の既定のモデル」（null）を表す select の値（Claude Code のほかの AI だけ） */
 const PROVIDER_DEFAULT = "";
 /** 自動圧縮の上限の説明 */
-const AUTO_COMPACT_HELP = "会話がこの量に近づいたら、AI が自動で要約してコンテキストを空けます。チャットごとの上限は、チャット欄の右下の円から変えられます。";
+const AUTO_COMPACT_HELP = "この量に近づくと、AI が会話を自動で要約します。チャットごとの上限は、チャット欄の右下の円から変えられます。";
 
 type ChatDefaultsFieldsProps =
   /** アプリの設定の AI の既定（項目をすべて持つ） */
