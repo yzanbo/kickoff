@@ -128,7 +128,7 @@
   --z-menu: 50; /* メニュー・ノートの浮く知らせ */
   --z-toast: 60;
   --z-indicator: 900; /* 診断の印 */
-  --z-alert: 950; /* コアの状態の知らせ */
+  --z-alert: 950; /* アプリ全体に関わる知らせ（TopNotice） */
   --z-drag: 1000; /* ドラッグの写し */
   --z-drag-hint: 1001; /* 落とせない理由 */
   --mono: SFMono-Regular, Menlo, Monaco, Consolas, monospace;

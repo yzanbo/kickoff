@@ -17,8 +17,11 @@ export interface TrashKindHandler {
    * サービスは中身を動かさず、restore が済んだら空になった入れ物を消す（中身の場所は storedOf）
    */
   ownsFiles?: boolean;
-  /** 本当に消す */
-  purge?(item: StoredTrashItem): void | Promise<void>;
+  /**
+   * 本当に消す。長くかかる種類は少しずつ消し、中身を消し始める直前に店の startPurge で印を付ける。signal が止まったら（アプリの終了）投げてやめ、
+   * 次に呼ばれたときに続きから消す
+   */
+  purge?(item: StoredTrashItem, signal: AbortSignal): void | Promise<void>;
 }
 
 /** 登録する種類（上の機能が createX の中で registerKind に渡す） */

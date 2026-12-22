@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { DbPrep } from "./types";
-import { allPrepCommands, expandPrepCommand, hasConnectCommands, isCheckDue, localToday, normalizePrep, prepConfirmKey, prepPlaceholders, shellQuote, usesMyIp } from "./dbPrep";
+import { allPrepCommands, expandPrepCommand, hasConnectCommands, isCheckDue, normalizePrep, prepConfirmKey, prepPlaceholders, shellQuote, usesMyIp } from "./dbPrep";
 
 const prep = (patch: Partial<DbPrep> = {}): DbPrep => ({ prepare: [], cleanup: [], tunnel: null, password: null, my_ip_url: null, ...patch });
 
@@ -41,10 +41,9 @@ test("allPrepCommands・hasConnectCommands・prepConfirmKey", () => {
   assert.equal(prepConfirmKey(p), prepConfirmKey({ ...p }));
 });
 
-test("isCheckDue・localToday: 当日から印を出す", () => {
+test("isCheckDue: 当日から印を出す", () => {
   assert.equal(isCheckDue(null, "2026-11-11"), false);
   assert.equal(isCheckDue("2026-11-12", "2026-11-11"), false);
   assert.equal(isCheckDue("2026-11-11", "2026-11-11"), true);
   assert.equal(isCheckDue("2026-10-01", "2026-11-11"), true);
-  assert.equal(localToday(new Date(2026, 0, 5, 23, 59)), "2026-01-05");
 });

@@ -11,6 +11,7 @@ import { waitForShellPath } from "@/foundation/core/system/exec";
 import { startProcessRecording } from "@/foundation/core/diagnostics/processRecording";
 import { startStallWatch, type StallRecord } from "@/foundation/core/system/stallWatch";
 import { RPC_TIMEOUTS, timeoutOf, type AwakeNeeds, type CoreEvents, type CoreInit, type CoreMethods, type CoreToHost, type HostEvents, type HostMethods } from "@/foundation/core/host/protocol";
+import { StartError } from "@/foundation/core/db/startFailure";
 import type { RpcPort } from "@/foundation/core/host/ports";
 import { createRpc } from "@/foundation/core/host/rpc";
 import { hostDbWorker, remoteBrowser, remoteCipher, remoteMeetingRecording, remoteNotify } from "./hostRemote";
@@ -21,6 +22,8 @@ export interface CoreHostDeps {
   platform: (init: CoreInit) => HostPlatform;
   /** 機能だけが使う OS の値を作る（音声認識の補助コマンドの場所は init から） */
   platformParts: (init: CoreInit, platform: HostPlatform) => CorePlatformParts;
+  /** DB の控えを取る別スレッドのファイル（テストでは渡さない = 控えを取らない） */
+  backupWorker?: string;
   now: () => number;
   /** プロセスを終える（テストでは覚えるだけ） */
   exit: (code: number) => void;
@@ -116,6 +119,7 @@ export async function runCoreHost(parent: RpcPort, deps: CoreHostDeps): Promise<
       "terminal.countOwnedBy": async (owner) => requireCore().terminals.countOwnedBy(owner),
       runningChats: async () => requireCore().runningChats(),
       lingeringWork: async () => requireCore().lingeringWork(),
+      restoreOffer: async () => requireCore().restoreOffer(),
       "updates.settings": async () => {
         const settings = requireCore().settings();
         return { autoCheck: settings.auto_check_updates, skippedVersion: settings.skipped_update_version };
@@ -139,17 +143,19 @@ export async function runCoreHost(parent: RpcPort, deps: CoreHostDeps): Promise<
       platformParts: deps.platformParts(init, platform),
       hostPid: init.hostPid,
       recoveredReason: init.recoveredReason,
+      choice: init.choice,
       browser: remoteBrowser(rpc),
       meetingRecording: { host: remoteMeetingRecording(rpc), recorderHelper: init.recorderHelper, diarizerHelper: init.diarizerHelper },
       secretCipher: remoteCipher(rpc),
       notify: remoteNotify(rpc),
       dbWorker: hostDbWorker(rpc, parent),
+      backupWorker: deps.backupWorker,
       onChildProcess: (note) => rpc.emit("children", note),
       onStage: (stage) => (stages[stage] = deps.now()),
     });
   } catch (e) {
-    // メインはいまと同じ「Kickoff を起動できません」を出して終える（作り直さない）
-    post({ t: "failed", message: errorMessage(e) });
+    // メインは、控えに戻せる失敗ならどうするかを聞き、ほかは「Kickoff を起動できません」を出して終える（作り直さない）
+    post({ t: "failed", message: errorMessage(e), failure: e instanceof StartError ? e.failure : null });
     rpc.close();
     deps.exit(1);
     return;
@@ -209,6 +215,7 @@ export async function runCoreHost(parent: RpcPort, deps: CoreHostDeps): Promise<
       token: started.token,
       localUrl: started.localUrl,
       pid: process.pid,
+      databaseMark: started.databaseMark,
       timings: { processStart: deps.timings.processStart, modulesLoaded: deps.timings.modulesLoaded, dbOpened: stages.dbOpened ?? now, listening: stages.listening ?? now },
     },
   });

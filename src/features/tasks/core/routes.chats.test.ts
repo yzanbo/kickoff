@@ -43,6 +43,18 @@ function setupLinks() {
   return { ...t, projectId, events, create, chat, link, unlink, detail, taskOf, published, chatsOf, records, propose, accept, statusOf };
 }
 
+test("タスクを読めないとき、チャットの応答は止めずに task を null にし、requireTaskOf は投げて「タスクがない」と見分けられる", async () => {
+  const { k, store, create, chat, link, taskOf, requireTaskOf } = setupLinks();
+  const [linked, free] = [chat(), chat()];
+  await link(await create("設計"), linked.id);
+  assert.equal(requireTaskOf(store.chats.get(linked.id)!)?.name, "設計");
+  assert.equal(requireTaskOf(store.chats.get(free.id)!), null);
+
+  k.db.exec("ALTER TABLE tasks RENAME TO tasks_unreadable");
+  assert.equal(await taskOf(linked.id), null);
+  assert.throws(() => requireTaskOf(store.chats.get(linked.id)!));
+});
+
 test("つなぐと、1 件の画面のチャット・記録と、チャットの応答・一覧・知らせに添えるタスクに出る（子孫は引き継ぐ）", async () => {
   const { api, projectId, events, create, chat, link, taskOf, published, chatsOf, records } = setupLinks();
   const n = await create("設計");

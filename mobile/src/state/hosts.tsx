@@ -3,11 +3,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AppState } from "react-native";
 import * as SecureStore from "expo-secure-store";
+import { findGoneChats } from "@shared/chat/goneChats";
 import { HostRegistry, type HostRecord } from "../lib/hosts";
 import { HostSession, type SessionState } from "./hostSession";
 import { draftBook, forgetHostDrafts } from "./drafts";
 import { forgetPrNoticesSeen } from "./prNoticeSeen";
-import { forgetChat, withQuestion } from "../lib/drafts";
+import { draftedChatIds, forgetChat, withQuestion } from "../lib/drafts";
 
 interface HostsValue {
   hosts: HostRecord[];
@@ -19,6 +20,14 @@ interface HostsValue {
 }
 
 const HostsContext = createContext<HostsValue | null>(null);
+
+/** もうないチャットの書きかけを消す（切れていた間に消えたチャットは、知らせ chat_deleted が届かない。一覧を読めなければ、次につながったときに確かめる） */
+async function forgetGoneChats(s: HostSession): Promise<void> {
+  const book = draftBook(s.hostId);
+  await book.load();
+  const gone = await findGoneChats(draftedChatIds(book.get()), (archived) => s.client.api("GET /api/chats", { query: { archived: archived ? "1" : "0" } }));
+  for (const id of gone) book.update((d) => forgetChat(d, id));
+}
 
 export function HostsProvider({ children }: { children: ReactNode }) {
   const registry = useMemo(() => new HostRegistry(SecureStore), []);
@@ -52,6 +61,7 @@ export function HostsProvider({ children }: { children: ReactNode }) {
         if (e.type === "chat_deleted") book.update((d) => forgetChat(d, e.id));
         else if (e.type === "approval_resolved") book.update((d) => withQuestion(d, e.chat_id, e.id, null));
       });
+      s.onOpen(() => void forgetGoneChats(s).catch(() => {}));
       if (AppState.currentState === "active") s.start();
     }
     setHosts(list);

@@ -21,8 +21,8 @@ export function useNavRowsShown() {
   const [shown] = useSetting(storage.settings.allViewsShown);
   const [newChatShown, setNewChatShown] = useSetting(storage.settings.newChatShown);
   const [searchShown, setSearchShown] = useSetting(storage.settings.searchShown);
-  // 切り替えの候補はこのウィンドウで使える画面だけ（ブラウザ・スマホで使えない画面は、覚えによらず出さず、選ばせもしない）
-  const views = availableAllViews();
+  // 切り替えの候補はこのウィンドウで使える画面だけ（ブラウザ・スマホで使えない画面は、覚えによらず出さず、選ばせもしない）。持ち主が自分で出す行も入れない
+  const views = availableAllViews().filter((v) => !v.ownRow);
   const toggles: NavRowToggle[] = [
     { key: "newChat", label: "新しいチャット", shown: newChatShown, setShown: setNewChatShown },
     ...views.map((view) => ({

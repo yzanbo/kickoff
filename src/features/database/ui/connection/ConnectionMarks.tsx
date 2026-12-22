@@ -1,6 +1,7 @@
 import "./ConnectionMarks.css";
 import { CalendarClock, Lock, StickyNote } from "lucide-react";
-import { isCheckDue, localToday } from "@shared/database/dbPrep";
+import { isCheckDue } from "@shared/database/dbPrep";
+import { localDateOf } from "@shared/foundation/localDate";
 import type { DbConnection } from "@shared/database/types";
 import { StatusDot } from "@/foundation/ui/kit/StatusDot";
 
@@ -26,7 +27,7 @@ export function ConnectionMarks({ connection: c, connected }: { connection: DbCo
           <StickyNote size={11} aria-hidden />
         </span>
       )}
-      {isCheckDue(c.check_on, localToday()) && (
+      {isCheckDue(c.check_on, localDateOf()) && (
         <span className="db-mark db-mark-check" data-tip={`確かめる日（${c.check_on}）が来ました${c.check_note ? `: ${c.check_note}` : ""}`} aria-label="確かめる日が来ました">
           <CalendarClock size={11} aria-hidden />
         </span>

@@ -24,6 +24,13 @@ CREATE INDEX idx_trash_items_project ON trash_items(project_id, trashed_at);
 CREATE INDEX idx_trash_items_trashed ON trash_items(trashed_at);
 `;
 
+/**
+ * v39: 完全に消し始めた時刻。中身を少しずつ消すので、途中で落ちると半分だけ残る。印のある行は戻せず、一覧にも出さず、次の片付けで続きから消す
+ */
+export const TRASH_SCHEMA_V39 = `
+ALTER TABLE trash_items ADD COLUMN purge_started_at TEXT CHECK (purge_started_at <> '');
+`;
+
 /** trash_items の表の列 */
 export const trashItemsTable = table(
   "trash_items",
@@ -39,6 +46,7 @@ export const trashItemsTable = table(
     by_chat_id: col.int().nullable(),
     details: col.json<TrashDetails>(),
     trashed_at: col.time(),
+    purge_started_at: col.time().nullable(),
   },
   { order: "trashed_at DESC, id" },
 );

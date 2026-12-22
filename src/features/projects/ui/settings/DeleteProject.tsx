@@ -7,6 +7,7 @@ import { navigate } from "@/foundation/ui/navigation/router";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { showTrashedToast } from "@/features/trash/ui";
 import { useEditedProject } from "./editedProject";
+import { projectChatsDeleteNote } from "@/features/projects/ui/projectChats";
 import { trashChoiceOf } from "@/features/projects/ui/trashChoices";
 import { ALL_PROJECTS_ROUTE } from "@/features/projects/ui/allViews/allViews";
 import { SettingsMark } from "@/features/settings/ui";
@@ -20,7 +21,7 @@ export function DeleteProject() {
     const choice = await trashChoiceOf(project);
     const ok = await confirm({
       title: `プロジェクト「${project.name}」を削除しますか？`,
-      message: `チャット・グループなどの Kickoff 上の記録ごと Kickoff のゴミ箱に ${TRASH_KEEP_DAYS} 日入り、その間は戻せます（${TRASH_KEEP_DAYS} 日たつと会話の記録・添付ごと消えます）。フォルダとリポジトリ（${project.repo_path}）は削除されません。作業中のチャットがあると削除できません。${choice ? `\n\n${choice.message}` : ""}`,
+      message: `チャット・グループなどの Kickoff 上の記録ごと Kickoff のゴミ箱に ${TRASH_KEEP_DAYS} 日入り、その間は戻せます（${TRASH_KEEP_DAYS} 日たつと会話の記録・添付ごと消えます）。${projectChatsDeleteNote(project.id)}フォルダとリポジトリ（${project.repo_path}）は削除されません。作業中のチャットがあると削除できません。${choice ? `\n\n${choice.message}` : ""}`,
       confirmLabel: "削除",
       danger: true,
       ...(choice ? { select: choice.select } : {}),

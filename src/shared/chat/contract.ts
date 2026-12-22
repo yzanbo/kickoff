@@ -1,4 +1,4 @@
-// チャットの取り決め（チャットの資源・実行・送信待ち・承認と質問）。ルートは src/features/chat/core/routes/（アーカイブの整理は @shared/trash/contract.ts）
+// チャットの取り決め（チャットの資源・実行・送信待ち・承認と質問）。ルートは src/features/chat/core/routes/
 import { empty, route, type Contract } from "@shared/foundation/contract";
 import type { ChatEventOf, TodoResolution } from "./chatEvent";
 import type { Approval, ApprovalDecisionBody } from "./approvalTypes";

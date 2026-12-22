@@ -2,6 +2,8 @@
 import type { Bus } from "@/foundation/core/bus";
 import type { AppSettings } from "@shared/foundation/contract/settings";
 import type { DatabaseStats } from "@shared/chat/databaseStats";
+import type { RestoreChoice } from "@/foundation/core/db/restore";
+import type { BackupOffer } from "@/foundation/core/db/startFailure";
 import type { RecoveredReason } from "@/foundation/core/host/protocol";
 import type { HostPlatform } from "@/foundation/core/platform/types";
 import type { ChildProcessNote } from "@/foundation/core/system/childProcesses";
@@ -27,6 +29,7 @@ import type { ChatImageServiceOptions } from "@/features/remoteImages/core/chatI
 import type { DatabaseEnv } from "@/features/database/core/index";
 import type { WorkerChannel } from "@/features/database/core/index";
 import type { SelfInfo } from "@/features/guard/core/guard/selfProtection";
+import type { DbBackupEnv } from "@/features/dbBackup/core/index";
 import type { MeetingRecordingEnv, MeetingRecordingHost } from "@/features/meetingRecording/core/index";
 
 export interface CoreOptions {
@@ -46,6 +49,8 @@ export interface CoreOptions {
   platformParts: CorePlatformParts;
   /** DB ワーカーを起動してつなぐ（Electron のアプリはメインが utilityProcess で out/main/dbWorker.js を起動する。渡さなければソースの worker/main.ts を node ＋ tsx で fork） */
   dbWorker?: () => WorkerChannel;
+  /** DB の控えを取る・調べる別スレッドのファイル（アプリはビルドした backupWorker.js、daemon はソースの backupWorker.ts。渡さなければ控えを取らない） */
+  backupWorker?: string;
   /** DB のパスワードの暗号化（Electron の safeStorage。渡さなければ、暗号化せずに置く） */
   secretCipher?: SecretCipher;
   /** この Mac の通知を出す関数（Mac のアプリのメインプロセスが渡す。出すかはコアが決める = notifications の center.ts。単体のコアにはない） */
@@ -56,6 +61,8 @@ export interface CoreOptions {
   hostPid?: number;
   /** 前のコアの終わり方（作業中のまま残ったチャットを中断にする文を選ぶ。省けばアプリの終了） */
   recoveredReason?: RecoveredReason;
+  /** DB を開く前に行う入れ替え（控えに戻す・新しく始める・戻す前の DB に戻す） */
+  choice?: RestoreChoice | null;
   /** 起こした子プロセス（エージェントの CLI・DB ワーカーの子）の知らせ（コアのプロセスがメインへ送る。system/childProcesses.ts） */
   onChildProcess?: (note: ChildProcessNote) => void;
   /**
@@ -70,6 +77,8 @@ export interface Core {
   port: number;
   token: string;
   localUrl: string;
+  /** 開いた DB の、最後の入れ替えの ID（入れ替えたことがなければ null） */
+  databaseMark: string | null;
   /** 変更の知らせ（性能の記録で、画面へ送った知らせ・つないでいる SSE を数える） */
   bus: Bus;
   /** 性能の記録（メインプロセスの診断）に載せる DB の様子（ファイルの大きさ・チャットと記録の数・記録の多いチャット） */
@@ -80,6 +89,8 @@ export interface Core {
   runningChats(): { id: number; title: string }[];
   /** 終わるときに待つ裏の仕事（ワークツリーの後片付けなど）の数（メインプロセスが、あれば終了の上限を延ばす） */
   lingeringWork(): number;
+  /** いま使っている DB を戻せる控え（中身を確かめた、いちばん新しいもの。なければ null） */
+  restoreOffer(): Promise<BackupOffer | null>;
   /** 作業中のチャットの数と、スマホ連携がオンか（メインプロセスが本体を眠らせないかを決める。変わったら turns の知らせか bus の settings が届く） */
   awakeNeeds(): { running: number; mobileEnabled: boolean };
   /** アプリの設定（メインプロセスの更新の仕組みが、自動で確かめるか・飛ばした版を読む） */
@@ -136,6 +147,7 @@ export interface CoreEnv {
   github: GitHubEnv;
   /** 暗号化の関数は secretCipher から渡す */
   database: Omit<DatabaseEnv, "secretCipher">;
+  dbBackup: DbBackupEnv;
 
   guard: {
     /** AI の Bash の砂場を付けるか */

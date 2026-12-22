@@ -5,6 +5,7 @@ import { setAppMenu } from "@/foundation/desktop/app/appMenu";
 import { dropCompileCacheEnv } from "@/foundation/desktop/app/compileCache";
 import { prepareAppSession } from "@/foundation/desktop/app/appSession";
 import { createCoreProcess } from "@/foundation/desktop/app/coreHost";
+import { CoreStartError } from "@/foundation/desktop/app/coreChild";
 import type { CoreProcess } from "@/foundation/desktop/app/coreProcess";
 import { seedDevDataOnce, setupEnvironment } from "@/foundation/desktop/app/environment";
 import { registerShutdown } from "@/foundation/desktop/app/shutdown";
@@ -82,15 +83,18 @@ async function start() {
   // 開発時は electron-vite の dev サーバーが画面を配り、製品版はコアが配る（URL はポートから先に分かる）
   const url = devUrl ?? `http://127.0.0.1:${port}`;
   const parts: DesktopPart[] = [foundationDesktop(url, pinstageBadges.setStateBadges), ...featureParts];
-  const coreProcess = createCoreProcess({ port, devUrl, hostMethods: mergeParts(parts).hostMethods });
+  const coreProcess = createCoreProcess({ port, devUrl, hostMethods: mergeParts(parts).hostMethods, holdAsking: meetingRecording.holdAsking });
   for (const part of parts) part.connectCore?.(coreProcess);
   core = coreProcess;
   markMain("coreForked");
   const ready = coreProcess.start();
   // ディスプレイの抜き差し・スリープを起動の記録に書く（画面が応答しなくなったきっかけを照らし合わせるため）
   logDisplayEvents();
-  setMainWindowUrl(url);
-  const merged = mergeParts([...parts, coreDesktop(coreProcess)]);
+  const restoreGate = {
+    blockedBy: () => (meetingRecording.busy() ? "会議の録音とまとめが終わってから戻してください" : null),
+    hold: (held: boolean) => meetingRecording.setStartBlock("restore", held ? "控えに戻しています" : null),
+  };
+  const merged = mergeParts([...parts, coreDesktop(coreProcess, restoreGate)]);
   registerIpc(url, NATIVE_API, merged);
   setAppMenu({ helpItems: merged.menu, appItems: merged.appMenu, reload: (win) => void confirmReload(win).then((ok) => ok && win.webContents.reload()) });
   // 画面のセッション（認証の Cookie）はコアの ready のあと。ウィンドウはその前に作り、読み込みだけ待たせる（部品の読み込み前の用意も待つ）
@@ -102,6 +106,7 @@ async function start() {
     }),
     ...parts.map((part) => part.beforeLoad?.()),
   ]).then(() => {});
+  setMainWindowUrl(url, session);
   // ログイン時に起動したときも、自分で起動したときと同じくウィンドウを出す
   openMainWindow(url, session);
   // ウィンドウを閉じきったら Dock から消し、開いたら戻す
@@ -117,12 +122,15 @@ async function start() {
     startupLog(`コアを起動しました ${r.localUrl} pid=${r.pid}`);
   } catch (e) {
     startupLog(`コアを起動できません: ${errorMessage(e)}`);
+    // 終了の片付け中なら、任せて何も出さない（ダイアログを出すと、閉じるまで片付けも止まる）
+    if (isQuitting()) return;
     // 会議の録音中なら終えずに、待たない出し方で知らせ、メニューバーの経過と「止める」を残す（読み込めない画面のウィンドウは閉じる）
     if (await meetingRecording.holdWithoutCore(errorMessage(e))) {
       for (const win of BrowserWindow.getAllWindows()) win.destroy();
       return;
     }
-    dialog.showErrorBox("Kickoff を起動できません", `コアの起動に失敗しました（ポート ${port}）。\n${errorMessage(e)}`);
+    // どうするかを聞いて［終了］を選んだ・聞いている間に終了したときは、重ねて出さない
+    if (!(e instanceof CoreStartError && e.answered)) dialog.showErrorBox("Kickoff を起動できません", `コアの起動に失敗しました（ポート ${port}）。\n${errorMessage(e)}`);
     app.quit();
     return;
   }

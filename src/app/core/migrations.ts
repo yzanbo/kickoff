@@ -1,7 +1,8 @@
 import { BASE_SCHEMA_V1 } from "@/foundation/core/db/baseSchema";
 import { NOW, type Migration } from "@/foundation/core/db/db";
 import { AI_SCHEMA_V1 } from "@/features/ai/core/schema";
-import { CHAT_SCHEMA_V1, CHAT_SCHEMA_V20, CHAT_SCHEMA_V31, CHAT_SCHEMA_V37, CHAT_SCHEMA_V38, CHAT_SCHEMA_V7, CHAT_SCHEMA_V8 } from "@/features/chat/core/schema";
+import { CHAT_SCHEMA_V1, CHAT_SCHEMA_V20, CHAT_SCHEMA_V31, CHAT_SCHEMA_V37, CHAT_SCHEMA_V38, CHAT_SCHEMA_V39, CHAT_SCHEMA_V7, CHAT_SCHEMA_V8 } from "@/features/chat/core/schema";
+import { CHAT_EXPIRY_SCHEMA_V39 } from "@/features/chatExpiry/core/schema";
 import { DATABASE_SCHEMA_V1 } from "@/features/database/core/schema";
 import { DEVICES_SCHEMA_V1, DEVICES_SCHEMA_V13 } from "@/features/devices/core/schema";
 import { GITHUB_SCHEMA_V1 } from "@/features/github/core/schema";
@@ -14,7 +15,7 @@ import { REMOTE_IMAGES_SCHEMA_V1, REMOTE_IMAGES_SCHEMA_V3 } from "@/features/rem
 import { SNIPPETS_SCHEMA_V1, SNIPPETS_SCHEMA_V5 } from "@/features/snippets/core/schema";
 import { TASKS_SCHEMA_V10, TASKS_SCHEMA_V14, TASKS_SCHEMA_V15, TASKS_SCHEMA_V16, TASKS_SCHEMA_V21, TASKS_SCHEMA_V22, TASKS_SCHEMA_V23, TASKS_SCHEMA_V24, TASKS_SCHEMA_V25, TASKS_SCHEMA_V27, TASKS_SCHEMA_V28, TASKS_SCHEMA_V29, TASKS_SCHEMA_V30, TASKS_SCHEMA_V32, TASKS_SCHEMA_V34, TASKS_SCHEMA_V35, TASKS_SCHEMA_V36, TASKS_SCHEMA_V9 } from "@/features/tasks/core/schema";
 import { TASKS_SCHEMA_V26 } from "@/features/tasks/core/reviewSidesSchema";
-import { TRASH_SCHEMA_V1 } from "@/features/trash/core/schema";
+import { TRASH_SCHEMA_V1, TRASH_SCHEMA_V39 } from "@/features/trash/core/schema";
 import { WORKTREES_SCHEMA_V1, WORKTREES_SCHEMA_V12, WORKTREES_SCHEMA_V6 } from "@/features/worktrees/core/schema";
 
 /**
@@ -121,4 +122,6 @@ export const MIGRATIONS: readonly Migration[] = [
   // 上限をトークン数でチャットごとに持つので、割合で決めるアプリの設定をなくす（割合からは決められないため、値は移さない）
   { version: 37, sql: `${CHAT_SCHEMA_V37}DELETE FROM settings WHERE key = 'auto_compact_pct';` },
   { version: 38, sql: CHAT_SCHEMA_V38 },
+  // 自動アーカイブはなくしたので、その日数の設定も消す
+  { version: 39, sql: `${CHAT_SCHEMA_V39}${TRASH_SCHEMA_V39}${CHAT_EXPIRY_SCHEMA_V39}DELETE FROM settings WHERE key = 'auto_archive_days';` },
 ];

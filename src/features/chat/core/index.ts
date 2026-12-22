@@ -11,12 +11,12 @@ import type { PaletteApi } from "@/features/palette/core/index";
 import type { ProjectsApi } from "@/features/projects/core/index";
 import type { TrashApi } from "@/features/trash/core/index";
 import { ApprovalCenter } from "./approvals";
-import { startAutoArchive } from "./autoArchive";
 import { chatTitlesOf } from "./db/chatTitles";
 import { chatDeltaStage } from "./deltaStage";
 import { endInterruptedTurns } from "./run/turn/result";
 import { createChatRunner, type ChatRunner, type RunnerDeps } from "./run/runner";
 import { setupChatTrash } from "./chatTrashSetup";
+import { trashChat } from "./sessions/chatTrash";
 import type { ProjectPurgeStep } from "./sessions/projectTrash";
 import type { SessionsUsedElsewhere, SiblingSessionCheck } from "./sessions/siblingSessions";
 import type { SessionTrash } from "./sessionSwitch";
@@ -29,7 +29,7 @@ import type { ChatAttachments, ChatDetachPort, ChatQueueGate, ChatTaskLinker, Ch
 import { approvalRoutes } from "./routes/approvals";
 import { chatRoutes } from "./routes/chats";
 import { queueRoutes } from "./routes/queue";
-import { archiveCleanupRoutes, orphanSessionRoutes } from "./routes/sessions";
+import { orphanSessionRoutes } from "./routes/sessions";
 import { turnRoutes } from "./routes/turns";
 import { databaseStats } from "./db/stats";
 import type { DatabaseStats } from "@shared/chat/databaseStats";
@@ -73,6 +73,7 @@ export { assertAutoCompactTokens } from "./autoCompact";
 const RECOVERED_MESSAGES: Record<RecoveredReason, string> = {
   quit: "アプリの終了により中断しました。メッセージを送ると続きから再開できます。",
   crash: "Kickoff のコアが止まったため中断しました。メッセージを送ると続きから再開できます。",
+  restored: "Kickoff のデータを控えに戻したため中断しました。メッセージを送ると続きから再開できます。",
 };
 
 export interface ChatDeps {
@@ -116,6 +117,8 @@ export interface ChatApi {
   mcpTools: McpToolHost;
   /** チャットのアーカイブ・削除（AI の archive_chat・delete_chat） */
   chatRemover: ChatRemover;
+  /** 子孫も一緒に Kickoff のゴミ箱へ入れる（どれかが作業中なら投げる）。入れたゴミ箱の行の ID を返す */
+  trashChat(chat: Chat): string;
   /** 新しいチャットを作って最初の依頼を送る（チャットのルートと同じ確かめ・ワークツリーの作り方。上の機能のボタンから） */
   startNewChat: StartNewChat;
   /** ファイルの控え（作業の始めと終わりに取り、巻き戻しでファイルを戻す。取らない設定なら null） */
@@ -129,6 +132,8 @@ export interface ChatApi {
   provideDetach(port: ChatDetachPort): void;
   /** チャットに添えるタスク（Chat の task）を決める関数を受ける（tasks が createTasks の中で登録する。なければどのチャットも null） */
   provideTaskOf(fn: ChatTaskOf): void;
+  /** チャットに添えるタスク。決められなければ投げる（Chat の task は null になる。「タスクがない」と取り違えると困る判定で使う） */
+  requireTaskOf: ChatTaskOf;
   /** 新しいチャットを作るときにタスクへつなぐ関数を受ける（tasks が createTasks の中で登録する。なければ task_number を断る） */
   provideTaskLinker(linker: ChatTaskLinker): void;
   /** AI の切り替えの準備と確定を受ける（providerSwitch が createProviderSwitch の中で登録する） */
@@ -155,13 +160,15 @@ export interface ChatApi {
   stats(): DatabaseStats;
 }
 
-/** チャットの実行（殻 ChatRunner・承認・起動したときの再開の確かめ・削除の予約・自動のアーカイブ・チャットとプロジェクトのゴミ箱の扱い）。エージェントは先に止める */
+/** チャットの実行（殻 ChatRunner・承認・起動したときの再開の確かめ・削除の予約・チャットとプロジェクトのゴミ箱の扱い）。エージェントは先に止める */
 export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature<ChatApi> {
   const { bus } = k;
   let taskOf: ChatTaskOf | null = null;
   let taskLinker: ChatTaskLinker | null = null;
   const store: ChatStoreDeps = {
-    ...createChatStores(k.db, (e) => bus.publish(e), k.settings, deps.providerHandoff.rememberedSessions, () => taskOf),
+    ...createChatStores(k.db, (e) => bus.publish(e), k.settings, deps.providerHandoff.rememberedSessions, () => taskOf, (err) =>
+      k.log.warn("チャットのタスクを決められませんでした", err),
+    ),
     db: k.db,
     settings: k.settings,
     projects: deps.projects.store,
@@ -184,6 +191,9 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
   if (recovered.length > 0) k.log.info(`前回の終了で作業の途中で止まったチャットが ${recovered.length} 件あります（起動したときの再開の確かめで聞きます）`);
   // そのうち最後の作業に終わりの記録がないもの（終える・落ちるときに書けなかった）に、終わりの記録と止まったサブエージェントのお知らせを足す
   endInterruptedTurns(store, recovered);
+  // 控えに戻したときは再開を聞かない（控えのあとに終えた作業かもしれず、続けると同じ書き換えを二度する）
+  const restored = env.recoveredReason === "restored";
+  if (restored) store.chats.clearResumePending();
   const approvals = new ApprovalCenter(bus, k.clock);
   // AI の rm の代わりの kickoff-trash（置けていなければ守りも付けない。AI が消せなくなって止まらないように）
   const trashCommand = env.trashCommandFile ? { path: env.trashCommandFile, dir: trashBin.dir } : undefined;
@@ -204,7 +214,7 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
   // ファイルの控えの置き場は保存先の下（AI の砂場からは読めない）。どの AI の作業も、始めと終わりに控える
   const fileSnapshots = takeSnapshots === false ? null : new FileSnapshots({ root: path.join(k.paths.dataDir, FILE_SNAPSHOTS_FOLDER), store: createFileSnapshotStore(k.db), log: k.log, trash: trashBin });
   if (fileSnapshots) contributors.push(snapshotTurnParts(fileSnapshots, (chatId) => store.events.latestId(chatId)));
-  const runner = createChatRunner({ store, approvals, providers, usage, attachments, aiTools: deps.aiTools, providerHandoff: deps.providerHandoff, bus, trashCommand, sessionTrash, toolHost: mcpTools, providerKeys, contributors, interrupted: recovered, clock: k.clock, trace, log: k.log, ...timing });
+  const runner = createChatRunner({ store, approvals, providers, usage, attachments, aiTools: deps.aiTools, providerHandoff: deps.providerHandoff, bus, trashCommand, sessionTrash, toolHost: mcpTools, providerKeys, contributors, interrupted: restored ? [] : recovered, clock: k.clock, trace, log: k.log, ...timing });
   // ゴミ箱に入れたチャット・プロジェクトと、不要になったセッション・添付の後片付けを設定する
   const titlesOf = chatTitlesOf(k.db);
   const { onChatsPurged, addProjectPurgeStep } = setupChatTrash({
@@ -212,6 +222,7 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
     store,
     providers,
     attachments,
+    clock: k.clock,
     remembered: deps.providerHandoff.sessionsOf,
     sessionsElsewhere,
     fileSnapshots,
@@ -231,8 +242,6 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
   const chatParam = idParam((id) => store.chats.get(id), "チャットが見つかりません");
   const startNewChat = newChatStarter({ store, runner, workplace: k.workplace, taskLinker: () => taskLinker });
   const routeDeps = { store, bus, streamingText: deltas.streamingText, providers, runner, approvals, attachments, providerHandoff: deps.providerHandoff, userSent, sessionsElsewhere, trashBin, startNewChat, chatParam, projectParam: deps.projects.param, fileSnapshots };
-  // 完了したチャットの自動のアーカイブ（設定でオンにしたときだけ。始めるのは待ち受けのあと）
-  let stopAutoArchive: (() => void) | null = null;
   return {
     name: "chat",
     // エージェントを先に止める（通知のあと・流れ続けている外部コマンドとほかの機能より前）
@@ -244,6 +253,7 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
       streamingText: deltas.streamingText,
       mcpTools,
       chatRemover,
+      trashChat: (chat) => trashChat({ store, trashBin, runner }, chat).id,
       startNewChat,
       fileSnapshots,
       noteChats: createNoteChatLink({ store, runner, trashBin, publish: (e) => bus.publish(e) }),
@@ -251,6 +261,7 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
       sessionTrash,
       provideDetach: (port) => runner.provide({ detach: port }),
       provideTaskOf: (fn) => void (taskOf = fn),
+      requireTaskOf: (chat) => taskOf?.(chat) ?? null,
       provideTaskLinker: (linker) => void (taskLinker = linker),
       provideProviderSwitch: (port) => runner.provide({ providerSwitch: port }),
       provideTrustGate: (gate) => runner.provide({ trustGate: gate }),
@@ -269,19 +280,15 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
       turnRoutes(routeDeps),
       queueRoutes(routeDeps),
       approvalRoutes(routeDeps),
-      archiveCleanupRoutes(routeDeps),
       orphanSessionRoutes(routeDeps),
     ],
-    start: () => {
-      stopAutoArchive = startAutoArchive(store, bus, k.clock);
-    },
     stop: () => {
-      // エージェント → 削除の予約・自動のアーカイブ（流れ続けている外部コマンドは、このあと土台が聞かずに止める）
+      // エージェント → 削除の予約（流れ続けている外部コマンドは、このあと土台が聞かずに止める）
       runner.shutdown();
-      stopAutoArchive?.();
     },
   };
 }
 
 export { chatTranscript, transcriptFileName } from "./transcript";
+export { pauseOutboxes } from "./db/outbox";
 export { FILE_SNAPSHOTS_FOLDER } from "./snapshots/fileSnapshots";

@@ -6,6 +6,10 @@ import { timed } from "@/foundation/core/system/stallWatch";
 
 /** 保存先の中のデータベースのファイル名 */
 export const DB_FILE = "kickoff.db";
+/** 保存先の中の、DB の控えのフォルダ（backup.ts） */
+export const DB_BACKUPS_FOLDER = "db-backups";
+/** 保存先の中の、控えに戻している途中の進み具合のファイル */
+export const DB_RESTORE_FILE = "db-restore.json";
 
 /** SQLite で今の時刻（ISO 8601・ミリ秒まで）を作る式 */
 export const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ','now')";
@@ -21,6 +25,11 @@ export interface Migration {
   readonly version: number;
   readonly sql: string;
 }
+
+/** 新しい Kickoff で開いたことのある DB（この Kickoff では開けない。壊れてはいない） */
+export class NewerDatabase extends Error {}
+/** 版をそろえられなかった（元の失敗は cause） */
+export class MigrationFailure extends Error {}
 
 /** データベースの系統と版。empty: 作ったばかり（空） / current: いまの系統の v<version> */
 export type SchemaState = { kind: "empty" } | { kind: "current"; version: number };
@@ -42,7 +51,8 @@ export function inspectSchema(db: DatabaseSync, latest: number): SchemaState {
     const { objects } = db.prepare("SELECT count(*) AS objects FROM sqlite_master").get() as { objects: number };
     if (objects === 0) return { kind: "empty" };
   }
-  throw new Error(
+  const Failure = applicationId === APPLICATION_ID && raw > USER_VERSION_BASE + latest ? NewerDatabase : Error;
+  throw new Failure(
     `Kickoff のデータベースではないか、対応していない版のため開けません（application_id = ${applicationId}、user_version = ${raw}）。データには触れていません`,
   );
 }
@@ -70,8 +80,7 @@ export const migrationBackupOf = (file: string): string => `${file}.before-updat
  * 版をそろえる前に、いまの DB を写す（途中の版で止まると、新しい Kickoff はその版を流せず、前の Kickoff は新しすぎて開けないので、
  * 前の Kickoff で開ける DB を残す）。書きかけの写しで前の写しを消さないよう、別の名前に書いてから置き換える
  */
-function backupBeforeMigrate(db: DatabaseSync, file: string): string {
-  const backup = migrationBackupOf(file);
+function backupBeforeMigrate(db: DatabaseSync, backup: string): string {
   const writing = `${backup}.tmp`;
   fs.rmSync(writing, { force: true });
   db.exec(`VACUUM INTO '${writing.replaceAll("'", "''")}'`);
@@ -82,7 +91,7 @@ function backupBeforeMigrate(db: DatabaseSync, file: string): string {
 /** 版をそろえられなかったときの文（そろえる前の写しの場所と、前の Kickoff に戻す手順。WAL の残りは写しに当たると壊すので消してもらう） */
 function migrationFailure(e: unknown, file: string, backup: string, from: number, to: number): Error {
   const name = path.basename(file);
-  return new Error(
+  return new MigrationFailure(
     `データベースの版を v${from} から v${to} へそろえられませんでした（${errorMessage(e)}）。そろえる前の写しが ${backup} にあります。` +
       `前の Kickoff に戻すときは、Kickoff を終了してから、この写しの名前を ${name} に変えて置き換え、同じフォルダの ${name}-wal と ${name}-shm があれば消してください`,
     { cause: e },
@@ -96,9 +105,9 @@ export function readDatabaseId(db: Pick<DatabaseSync, "prepare">): string {
 
 /**
  * Kickoff のデータベースを開く: 何のデータベースかを触る前に調べる（違えば例外）→ WAL・外部キー → 版をそろえる（前の版の DB なら先に写す）→
- * 詰まりの見張りの名前付け
+ * 詰まりの見張りの名前付け。backupFile = 版をそろえる前の写しの置き場
  */
-export const openDb = timed("boot:openDatabase", (file: string, migrations: readonly Migration[]): DatabaseSync => {
+export const openDb = timed("boot:openDatabase", (file: string, migrations: readonly Migration[], backupFile: string = migrationBackupOf(file)): DatabaseSync => {
   const db = new DatabaseSync(file);
   try {
     // WAL にするとファイルが変わるので、その前に調べる
@@ -107,7 +116,7 @@ export const openDb = timed("boot:openDatabase", (file: string, migrations: read
     const from = state.kind === "current" ? state.version : 0;
     const latest = migrations.at(-1)?.version ?? 0;
     // 作ったばかりの DB と、もう最新の DB は写さない（守るデータがない・何も変えない）
-    const backup = state.kind === "current" && from < latest ? timed("boot:backupBeforeMigrate", backupBeforeMigrate)(db, file) : null;
+    const backup = state.kind === "current" && from < latest ? timed("boot:backupBeforeMigrate", backupBeforeMigrate)(db, backupFile) : null;
     try {
       timed("boot:migrate", migrate)(db, migrations, from);
     } catch (e) {

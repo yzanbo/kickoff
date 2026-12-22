@@ -1,0 +1,9 @@
+/* ==== 左のサイドバーの「もうすぐ消えるチャット」の件数（ChatExpiryRow） ==== */
+@layer feature {
+  .chat-expiry-count {
+    margin-left: auto;
+    font-size: var(--fs-12);
+    font-variant-numeric: tabular-nums;
+    color: var(--warn);
+  }
+}

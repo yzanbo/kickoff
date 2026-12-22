@@ -3,6 +3,7 @@
 // 「片付ける」で、失うものがあれば Alert でもう 1 回確かめてから本体に頼み、すぐ閉じる（済んだ・失敗はプッシュで届く）。「あとで」はこの端末だけに覚える
 import { useState } from "react";
 import { Alert, Modal, Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { familyOrder, pinnedInFamilies } from "@shared/chat/family";
 import type { Chat } from "@shared/chat/types";
 import type { WorktreePrNotice } from "@shared/git/types";
 import { closeTerminalsCheck, downVolumesCheck, dropConnectionsCheck, type RemovalCheck } from "@shared/worktrees/removal";
@@ -47,7 +48,10 @@ export function PrCleanupSheet({ session, notice, projectName, chats, onClose }:
   const [closeTerminals, setCloseTerminals] = useState(true);
   const [stopWatching, setStopWatching] = useState(false);
   const effectiveChatAction = effectivePrChatAction(mine.length, chatAction);
-  const warnings = prNoticeWarnings(facts.info ?? undefined, running, worktreeAction, effectiveChatAction);
+  // 別の作業場所にいる子孫・アーカイブ済みの子の下も、親と一緒に片付くので数える
+  const known = [...chats, ...facts.archived];
+  const pinned = pinnedInFamilies(mine, (id) => chats.filter((c) => c.id === id).flatMap((c) => familyOrder(c, known).slice(1)));
+  const warnings = prNoticeWarnings(facts.info ?? undefined, running, pinned, worktreeAction, effectiveChatAction);
   const nothing = prNoticeDoesNothing(worktreeAction, effectiveChatAction);
   const blocked = prNoticeBlocked(running, worktreeAction, effectiveChatAction);
   const removing = worktreeAction !== "keep";

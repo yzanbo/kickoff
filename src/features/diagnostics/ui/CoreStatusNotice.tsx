@@ -1,7 +1,7 @@
-import "./CoreStatusNotice.css";
 import { useEffect, useState } from "react";
 import { CORE_STATE_LABELS, type CoreState } from "@shared/foundation/ipc";
 import { errorMessage } from "@shared/foundation/errors";
+import { TopNotice } from "@/foundation/ui/kit/TopNotice";
 import { coreNative } from "./native";
 
 /**
@@ -19,10 +19,7 @@ export function CoreStatusNotice() {
   const core = coreNative();
   const act = (fn: (() => Promise<void>) | undefined) => () => void fn?.().catch((e: unknown) => setError(errorMessage(e)));
   return (
-    <div className={`core-status-notice floating core-${state}`} role="alert">
-      {state === "restarting" && <span className="spinner" aria-hidden />}
-      <strong>{label}</strong>
-      {error && <span className="core-status-error">{error}</span>}
+    <TopNotice tone={state === "failed" || state === "unresponsive" ? "ng" : undefined} busy={state === "restarting"} title={label} error={error}>
       {(state === "failed" || state === "unresponsive") && (
         <button type="button" className="btn btn-primary" onClick={act(core?.restart)}>
           起動し直す
@@ -33,7 +30,7 @@ export function CoreStatusNotice() {
           待つ
         </button>
       )}
-    </div>
+    </TopNotice>
   );
 }
 

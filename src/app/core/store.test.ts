@@ -72,9 +72,9 @@ test("実行イベントは JSON で保存され、順番どおりに読み出�
 
 test("設定は既定値とマージされる", () => {
   const { store } = setup();
-  assert.equal(store.settings.get().auto_archive_days, null);
-  store.settings.update({ auto_archive_days: 4 });
-  assert.equal(store.settings.get().auto_archive_days, 4);
+  assert.equal(store.settings.get().auto_resume_on_reconnect, true);
+  store.settings.update({ auto_resume_on_reconnect: false });
+  assert.equal(store.settings.get().auto_resume_on_reconnect, false);
   assert.equal(store.settings.get().default_provider, "claude");
 });
 
@@ -296,7 +296,7 @@ test("設定: 既定とマージし、AI ごとのチャットの選択の既定
   assert.deepEqual([claude, codex], [{ model: "sonnet", effort: null, permission_mode: "default", fast_mode: false, auto_compact_tokens: null }, { model: null, effort: null, permission_mode: "default", fast_mode: false, auto_compact_tokens: null }]);
   const saved = store.settings.update({ provider_chat_defaults: { codex: { ...codex, model: "gpt-6-luna" } } }).provider_chat_defaults;
   assert.deepEqual([saved.claude.model, saved.codex.model], ["sonnet", "gpt-6-luna"]);
-  assert.equal(store.settings.update({ auto_archive_days: 7 }).auto_archive_days, 7);
+  assert.equal(store.settings.update({ auto_resume_on_reconnect: false }).auto_resume_on_reconnect, false);
 });
 
 test("子チャットのアーカイブ: 親をしまうと子孫も一緒に、戻すと一緒にしまったものだけ戻す。子だけをしまう・戻すときは親に触らない", () => {
@@ -328,22 +328,6 @@ test("子チャットのアーカイブ: 親をしまうと子孫も一緒に、
   assert.deepEqual(state(), [false, false, false, false, false]);
   // Chat には内部の印を出さない
   assert.equal("archived_with_parent" in store.chats.get(a.id)!, false);
-});
-
-test("自動のアーカイブ: 親のないチャットだけを見て、子孫も一緒にしまう。しまっていない子孫が最近動いた・未読ならしまわない", () => {
-  const { store, project } = setup();
-  const parent = mkChat(store, project.id, "親");
-  const child = mkChat(store, project.id, "子", { parent_chat_id: parent.id });
-  const busyParent = mkChat(store, project.id, "親 2");
-  const unreadChild = mkChat(store, project.id, "子 2", { parent_chat_id: busyParent.id });
-  store.chats.setUnread(unreadChild.id, true);
-  const later = new Date(Date.now() + 8 * 86_400_000);
-  // 数えるのは親だけ（子孫は親と一緒）
-  assert.equal(store.chats.archiveStale(7, later), 1);
-  assert.deepEqual([parent, child, busyParent, unreadChild].map((c) => store.chats.get(c.id)!.archived_at !== null), [true, true, false, false]);
-  // 一緒にしまった子は、親を戻すと戻る
-  store.chats.archive(parent.id, false);
-  assert.equal(store.chats.get(child.id)!.archived_at, null);
 });
 
 test("端末: トークンの hash で引き、プッシュの宛先は一覧に出さない。最後に使った時刻は間を空けて書く。取り消したら引けない", () => {

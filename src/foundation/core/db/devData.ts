@@ -1,9 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { APPLICATION_ID, DB_FILE, USER_VERSION_BASE } from "./db";
+import { APPLICATION_ID, DB_BACKUPS_FOLDER, DB_FILE, DB_RESTORE_FILE, USER_VERSION_BASE } from "./db";
 
-/** 写さないもの（起動中の印・作り直せるキャッシュ。データベースは下で別に写す） */
+/** 写さないもの（起動中の印・作り直せるキャッシュ） */
 const SKIP = new Set([
   "SingletonLock",
   "SingletonSocket",
@@ -16,10 +16,13 @@ const SKIP = new Set([
   "DawnGraphiteCache",
   "DawnWebGPUCache",
   "GraphiteDawnCache",
-  DB_FILE,
-  `${DB_FILE}-wal`,
-  `${DB_FILE}-shm`,
 ]);
+
+/**
+ * 保存先の直下の、データベースに関わるものか（データベースは下で別に写す）。控え・更新前の写し・よけておいた壊れた DB とフォルダも写さない
+ * （becomeAnotherHost を通らないので、開発版でその控えに戻すと、製品版と同じ本体になってしまう）
+ */
+const isDbEntry = (name: string): boolean => name.startsWith(DB_FILE) || name === DB_BACKUPS_FOLDER || name === DB_RESTORE_FILE || name.includes("-kept-");
 
 /**
  * 機能が足す、写すときの決まり（土台は機能の名前を持たないので、src/app が並べて渡す）。
@@ -46,7 +49,7 @@ const TABLE_NAME = /^[a-z_][a-z0-9_]*$/;
 export function seedDevData(prodDir: string, devDir: string, rules: DevDataSeedRules): boolean {
   if (fs.existsSync(devDir) || !fs.existsSync(prodDir)) return false;
   const skipped = new Set(rules.skip.map((p) => path.join(prodDir, p)));
-  fs.cpSync(prodDir, devDir, { recursive: true, filter: (src) => !SKIP.has(path.basename(src)) && !skipped.has(src) });
+  fs.cpSync(prodDir, devDir, { recursive: true, filter: (src) => !SKIP.has(path.basename(src)) && !skipped.has(src) && !(path.dirname(src) === path.normalize(prodDir) && isDbEntry(path.basename(src))) });
   const prodDb = path.join(prodDir, DB_FILE);
   if (fs.existsSync(prodDb)) {
     const devDb = path.join(devDir, DB_FILE);

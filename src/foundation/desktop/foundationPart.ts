@@ -14,6 +14,7 @@ import { foundationArgs } from "@/foundation/desktop/ipc/args";
 import { fromApp, registerIpcHandlers, type IpcHandlers } from "@/foundation/desktop/ipc/register";
 import { notificationHandlers } from "@/foundation/desktop/app/notifications";
 import { defineDesktopPart, type MergedParts } from "@/foundation/desktop/parts";
+import type { RestoreGate } from "@/foundation/desktop/app/restoreInUse";
 import { terminalHandlers } from "@/foundation/desktop/terminal/terminals";
 
 /** 土台の部品（appUrl: Kickoff の画面の URL。別ウィンドウはそこから開く） */
@@ -33,8 +34,8 @@ export const foundationDesktop = (appUrl: string, setStateBadges: IpcHandlers["n
     argSchemas: foundationArgs,
   });
 
-/** コアの状態の知らせの部品（画面の上の知らせの操作。コアのプロセスを作ってから並べる） */
-export const coreDesktop = (core: CoreProcess) => defineDesktopPart({ name: "core", ipc: { core: coreIpcHandlers(core) } });
+/** コアの状態の知らせの部品（画面の上の知らせの操作。コアのプロセスを作ってから並べる。restoreGate = いまは控えに戻せないわけと、戻している間の守り） */
+export const coreDesktop = (core: CoreProcess, restoreGate: RestoreGate) => defineDesktopPart({ name: "core", ipc: { core: coreIpcHandlers(core, restoreGate) } });
 
 /**
  * 画面（preload）から届く IPC をすべて登録する（table は全部のまとまりを並べた表）。

@@ -11,7 +11,7 @@ const WRITE_DELAY_MS = 800;
 
 class DraftBook {
   private data: HostDrafts = EMPTY_HOST_DRAFTS;
-  private loaded = false;
+  private loading: Promise<void> | null = null;
   /** 読み終わる前に書き換えたか（読んだ値で上書きしない） */
   private touched = false;
   private parts = 0;
@@ -20,16 +20,14 @@ class DraftBook {
 
   constructor(private readonly hostId: string) {}
 
-  load() {
-    if (this.loaded) return;
-    this.loaded = true;
-    void readHostDrafts(SecureStore, this.hostId).then((stored) => {
+  /** 保管庫から読む（初めの 1 回だけ。読み終えたら済む） */
+  load = (): Promise<void> =>
+    (this.loading ??= readHostDrafts(SecureStore, this.hostId).then((stored) => {
       this.parts = Math.max(this.parts, stored.parts);
       if (this.touched) return;
       this.data = stored.drafts;
       this.changed.emit();
-    });
-  }
+    }));
 
   get = (): HostDrafts => this.data;
 
@@ -80,7 +78,7 @@ export function draftBook(hostId: string): DraftBook {
       if (state !== "active") for (const b of books.values()) void b.flush();
     });
   }
-  book.load();
+  void book.load();
   return book;
 }
 
@@ -91,6 +89,6 @@ export const forgetHostDrafts = (hostId: string) => draftBook(hostId).clear();
 export function useHostDrafts(hostId: string): readonly [HostDrafts, (change: (d: HostDrafts) => HostDrafts) => void] {
   const book = draftBook(hostId);
   const drafts = useSyncExternalStore(book.subscribe, book.get);
-  useEffect(() => book.load(), [book]);
+  useEffect(() => void book.load(), [book]);
   return [drafts, book.update];
 }

@@ -22,10 +22,13 @@ const exists = (path: string) => stat(path).then(
   () => false,
 );
 
+/** 作業フォルダ cwd で動かしたセッションの記録の場所 */
+const sessionFileOf = (sessionId: string, cwd: string, root = claudeProjectsDir()): string => join(root, projectDirName(cwd), `${sessionId}.jsonl`);
+
 /** セッションの記録のファイルを探す（作業フォルダから決まる場所 → すべてのプロジェクトのフォルダ。なければ null） */
 export async function findSessionFile(sessionId: string, cwds: string[], root = claudeProjectsDir()): Promise<string | null> {
   for (const cwd of cwds) {
-    const guess = join(root, projectDirName(cwd), `${sessionId}.jsonl`);
+    const guess = sessionFileOf(sessionId, cwd, root);
     if (await exists(guess)) return guess;
   }
   const dirs = await readdir(root).catch(() => [] as string[]);
@@ -141,26 +144,6 @@ export async function trashSessions(sessionIds: string[], cwds: string[], trash:
 }
 
 /**
- * セッションの記録のファイルの大きさの合計（アーカイブ済みのチャットの整理の見込み）。作業フォルダから決まる場所だけを見る
- * （すべてのプロジェクトのフォルダを探すと、件数が多いと遅いため。見つからないものは数えない）
- */
-export async function sessionFilesSize(sessionIds: string[], cwds: string[], root = claudeProjectsDir()): Promise<number> {
-  let total = 0;
-  for (const id of new Set(sessionIds)) {
-    for (const cwd of cwds) {
-      const size = await stat(join(root, projectDirName(cwd), `${id}.jsonl`)).then(
-        (s) => (s.isFile() ? s.size : null),
-        () => null,
-      );
-      if (size === null) continue;
-      total += size;
-      break;
-    }
-  }
-  return total;
-}
-
-/**
  * 長く続けたセッションの記録を、終わりの直近 keep 個の区切り（圧縮の印から次の印まで）だけにした新しいセッションとして同じフォルダに書く
  * （圧縮した作業が終わったら乗り換える）。分岐（forkSession）と違い、発言の ID をそのまま残すので、残した区切りの中の発言からは
  * 時点を指して会話を写せる。Claude Code は続きのセッションでは最後の印から後ろだけを読むので、
@@ -266,7 +249,6 @@ export const claudeSessionStore: SessionStore = {
     return { sessionId: copied.sessionId, previousFile: file };
   },
   info: (sessionId, cwds) => sessionFileInfo(sessionId, cwds),
+  fileOf: (sessionId, cwd) => sessionFileOf(sessionId, cwd),
   list: () => listSessionFiles(),
-  /** 作業フォルダから決まる場所だけを見る（アーカイブ済みのチャットの整理の見込み） */
-  size: (sessionIds, cwds) => sessionFilesSize(sessionIds, cwds),
 };

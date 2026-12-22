@@ -15,6 +15,7 @@ import type { NotificationsApi } from "@/features/notifications/core/index";
 import type { PaletteApi } from "@/features/palette/core/index";
 import type { ProjectsApi } from "@/features/projects/core/index";
 import type { WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
+import { keepTaskBackups } from "./afterRestore";
 import { createTaskService, type TaskNotes } from "./service";
 import { createTaskStructure, transferRefusalOf } from "./structure";
 import { createTaskEdits } from "./edits";
@@ -104,15 +105,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     project: projectOf,
     archiveFamily: (chat) => archiveChatFamily({ store, requireIdle: (id, why) => runner.requireIdle(id, why) }, chat),
   });
-  // chat は決められなかったときに null にして知らせを止めないので、なぜ決められなかったかはここで残す
-  deps.chat.provideTaskOf((chat) => {
-    try {
-      return chats.taskOf(chat);
-    } catch (err) {
-      k.log.warn("チャットのタスクを決められませんでした", err);
-      return null;
-    }
-  });
+  deps.chat.provideTaskOf((chat) => chats.taskOf(chat));
   // タスクの「＋」で始めた新しいチャット（チャットのルートの task_number）は、作る前にタスクを確かめ、最初の作業の前に人がつないだことにする
   deps.chat.provideTaskLinker({
     check: (project, number) => void service.require(project, number),
@@ -260,6 +253,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
         implWorkplace: (project, task) => workplace.resolve(project, task, { fresh: true }),
       }),
     ],
+    afterRestore: (ctx) => keepTaskBackups(service, [...deps.projects.store.list(), ...deps.projects.store.trashed()], ctx),
     // 前の呼び名の置き場（タスク/受け箱/）は、タスクの画面を開く前でもノートの一覧で新しい名前に見えるよう、起動したら引き継ぐ（読み直しも同じ引き継ぎを待つ）。
     // 引き継いだら、DB にあるタスクの前の版の控えを、いまの版に書き直す（前の版の読み替えに頼る控えを残さない）
     start: () => {

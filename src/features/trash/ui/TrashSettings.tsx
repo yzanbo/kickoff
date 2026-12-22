@@ -1,5 +1,5 @@
 // 設定の「ゴミ箱と整理」の節: 中身は持ち主が settingsItems に section: "trash" で入れる欄を order の順に並べる
-// （ゴミ箱のプロジェクト = projects・アーカイブ済みのチャットの整理と使っていない会話記録 = chat・プロジェクトのないもの = trash）
+// （ゴミ箱のプロジェクト = projects・使っていない会話記録 = chat・プロジェクトのないもの = trash）
 import { TRASH_SECTION_NAME, UNASSIGNED_TRASH_ITEM_NAME } from "@shared/trash/settingsNames";
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
 import { SettingsItems } from "@/features/settings/ui";
