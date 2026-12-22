@@ -13,11 +13,17 @@ import { checkBackup, readRestorePlan, type FreshFolder, type RestorePlan } from
  */
 export type StartFailureKind = "damaged" | "missing" | "newer" | "migration" | "full" | "busy" | "restore" | "other";
 
+/** 戻せる控え（name = db-backups の中の名前・at = 取った時刻 ms） */
+export interface BackupOffer {
+  name: string;
+  at: number;
+}
+
 export interface StartFailure {
   kind: StartFailureKind;
   message: string;
   /** 戻せる控え（中身を確かめたうちの、いちばん新しいもの。なければ null） */
-  offer: { name: string; at: number } | null;
+  offer: BackupOffer | null;
   /** 控えはあるが、どれも使えない */
   backupsUnusable: boolean;
   /** 戻す前の DB に戻せる（restore だけ） */
@@ -73,6 +79,12 @@ const usable = (backup: BackupFile, latest: number): boolean => {
   }
 };
 
+/** 並びの初めから見て、中身を確かめて使えると分かった控え（なければ null） */
+export function firstUsable(backups: readonly BackupFile[], latest: number): BackupOffer | null {
+  const best = backups.find((b) => usable(b, latest));
+  return best ? { name: path.basename(best.file), at: best.at } : null;
+}
+
 /** 起動できなかった原因と、選べるもの。控えは database_id を問わない（頭の壊れた DB からは ID を読めないため） */
 export function startFailureOf(e: unknown, dataDir: string, latest: number, now: number): StartFailure {
   let plan: RestorePlan | null = null;
@@ -86,8 +98,8 @@ export function startFailureOf(e: unknown, dataDir: string, latest: number, now:
   if (kind !== "damaged" && kind !== "missing" && kind !== "restore") return failure;
   const failed = kind === "restore" ? (plan?.backupAt ?? null) : null;
   const backups = listAllBackups(dataDir, now).filter((b) => failed === null || b.at < failed);
-  const best = backups.find((b) => usable(b, latest));
-  if (best) return { ...failure, offer: { name: path.basename(best.file), at: best.at } };
+  const offer = firstUsable(backups, latest);
+  if (offer) return { ...failure, offer };
   const where = kind === "damaged" ? `\nデータベース: ${path.join(dataDir, DB_FILE)}${backups.length > 0 ? `\n控え: ${path.join(dataDir, DB_BACKUPS_FOLDER)}` : ""}` : "";
   return { ...failure, message: `${failure.message}${where}`, backupsUnusable: backups.length > 0 };
 }

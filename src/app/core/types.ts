@@ -3,6 +3,7 @@ import type { Bus } from "@/foundation/core/bus";
 import type { AppSettings } from "@shared/foundation/contract/settings";
 import type { DatabaseStats } from "@shared/chat/databaseStats";
 import type { RestoreChoice } from "@/foundation/core/db/restore";
+import type { BackupOffer } from "@/foundation/core/db/startFailure";
 import type { RecoveredReason } from "@/foundation/core/host/protocol";
 import type { HostPlatform } from "@/foundation/core/platform/types";
 import type { ChildProcessNote } from "@/foundation/core/system/childProcesses";
@@ -86,6 +87,8 @@ export interface Core {
   runningChats(): { id: number; title: string }[];
   /** 終わるときに待つ裏の仕事（ワークツリーの後片付けなど）の数（メインプロセスが、あれば終了の上限を延ばす） */
   lingeringWork(): number;
+  /** いま使っている DB を戻せる控え（中身を確かめた、いちばん新しいもの。なければ null） */
+  restoreOffer(): BackupOffer | null;
   /** 作業中のチャットの数と、スマホ連携がオンか（メインプロセスが本体を眠らせないかを決める。変わったら turns の知らせか bus の settings が届く） */
   awakeNeeds(): { running: number; mobileEnabled: boolean };
   /** アプリの設定（メインプロセスの更新の仕組みが、自動で確かめるか・飛ばした版を読む） */

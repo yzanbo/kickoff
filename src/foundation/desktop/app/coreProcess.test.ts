@@ -161,6 +161,7 @@ test("起動できなかった（failed のあとに終わった）コアは、�
 async function brokenDb(answers: (() => FailureAnswer | Promise<FailureAnswer>)[]) {
   const { CoreProcess } = await import("./coreProcess");
   const clock = manualClock();
+  let failOnce = false;
   const seen = { asked: [] as boolean[], choices: [] as (RestoreChoice | null)[], states: [] as CoreState[], replaced: 0 };
   FakeChild.failure = { kind: "damaged", message: "壊れています", offer: { name: "控え", at: 0 }, backupsUnusable: false, canUndo: false };
   onTestFinished(() => void ((FakeChild.failing = false), (FakeChild.failure = null)));
@@ -170,7 +171,8 @@ async function brokenDb(answers: (() => FailureAnswer | Promise<FailureAnswer>)[
     dbWorkerFile: "dbWorker.js",
     init: (_reason, choice) => {
       seen.choices.push(choice);
-      if (choice) FakeChild.failing = false;
+      if (failOnce) [FakeChild.failing, failOnce] = [true, false];
+      else if (choice || seen.choices.at(-2)) FakeChild.failing = false;
       return {} as never;
     },
     handlers: {} as never,
@@ -181,7 +183,7 @@ async function brokenDb(answers: (() => FailureAnswer | Promise<FailureAnswer>)[
     clock,
     host: { processTable: async () => new Map(), alive: () => false },
   });
-  return { core, clock, seen };
+  return { core, clock, seen, failOnce: () => void (failOnce = true) };
 }
 const RESTORE: RestoreChoice = { kind: "restore", name: "控え" };
 
@@ -232,4 +234,35 @@ test("使っている途中: 落ちて起こせないときも 1 回目で聞き
   await core.restart();
   assert.deepEqual([seen.choices.slice(2), core.state, seen.replaced], [[null, RESTORE], "ready", 1]);
   await core.close(10);
+});
+
+test("使っている最中の入れ替え: コアに片付けさせてから起こし直す。入れ替えられなければ、元の DB で起こし直してわけを返す", async () => {
+  const { core, clock, seen } = await brokenDb([]);
+  await core.start();
+  const before = forked.length;
+  assert.equal(await core.replace(RESTORE, 1000), null);
+  assert.deepEqual([forked.length - before, seen.choices, seen.states, seen.replaced], [1, [null, RESTORE], ["ready", "restarting", "ready"], 1]);
+
+  // 控えを写せない（DB は元のまま）: 1 回目だけ失敗する
+  FakeChild.failure = { kind: "other", message: "写せません", offer: null, backupsUnusable: false, canUndo: false };
+  const failing = await brokenDb([() => "unavailable"]);
+  await failing.core.start();
+  failing.failOnce();
+  assert.equal(await failing.core.replace(RESTORE, 1000), "DB を開けません");
+  assert.deepEqual([failing.seen.choices, failing.core.state, failing.seen.replaced], [[null, RESTORE, null], "ready", 0]);
+  await failing.core.close(10);
+
+  // 片付けが終わらなければ、待つ上限で止めてから入れ替える
+  forked.at(-1)!.exitOnClose = false;
+  const child = [...forked].reverse().find((c) => c.pid === 1000 + before)!;
+  child.exitOnClose = false;
+  const replacing = core.replace(RESTORE, 1000);
+  await settle();
+  await clock.advance(1000);
+  await settle();
+  await clock.advance(0);
+  assert.equal(await replacing, null);
+  assert.equal(seen.replaced, 2);
+  await core.close(10);
+  assert.match((await core.replace(RESTORE, 1000)) ?? "", /動いていない/);
 });

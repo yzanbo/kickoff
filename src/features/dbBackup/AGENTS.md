@@ -9,7 +9,7 @@
 - `src/shared/dbBackup/`: 取り決めと SSE（`db_backup`）。端末（スマホ）には開かない。
 - `ui/DbBackupNotice.tsx`: 画面の上の知らせ（`kit/TopNotice`）。文は `ui/noticeModel.ts`。
 - 取り方・残す数・壊れの見分けは土台（`@/foundation/core/db/backup.ts`・`backupWorker.ts`・`damage.ts`）。
-- 控えに戻す: 入れ替えは `@/foundation/core/db/restore.ts`、起動できない原因は `startFailure.ts`、直しは `src/app/core/afterRestore.ts`、聞くダイアログは `src/foundation/desktop/app/startFailureDialog.ts`。
+- 控えに戻す: 入れ替えは `@/foundation/core/db/restore.ts`、起動できない原因は `startFailure.ts`、直しは `src/app/core/afterRestore.ts`、聞くダイアログは `src/foundation/desktop/app/startFailureDialog.ts`、使っている最中は `restoreInUse.ts`（画面は `ui/native.ts` から頼む）。戻したあとの知らせは `core/replaced.ts`。
 
 ## 決まり
 
@@ -23,11 +23,11 @@
 
 ## 控えに戻す
 
-- 入れ替えは、コアが DB を開く前に名前替えだけで行う。並びを `db-restore.json` に書いてから始めるので、どこで落ちても次の起動で続きから進む。新しい手を足すときも「元があり、先がなければ替える」を守る。
-- 控えは写して `quick_check` に通してから入れ替える。いまの DB は `-wal`・`-shm` ごと `kickoff.db.broken-<ID>` に残し、自動では消さない。
-- 直しの途中（`fix`）で起動できなければ、1 つ前の控えか、戻す前の DB を選べる。何度戻しても、戻る先は初めの DB。
+- 入れ替えは、コアが DB を開く前に名前替えだけで行う。並びを `db-restore.json` に書いてから始め、どこで落ちても次の起動で続きから進む。
+- 控えは `quick_check` に通してから入れ替える。いまの DB は `-wal`・`-shm` ごと `kickoff.db.broken-<ID>` に残し、自動では消さない。
+- 直しの途中（`fix`）で起動できなければ、1 つ前の控えか、戻す前の DB（何度戻しても初めの DB）を選べる。
 - DB がない・0 バイトなのに使っていた跡があれば、空の DB で始めずに止める。「新しく始める」は、DB と組のフォルダ（`startCore.ts` の `FRESH_FOLDERS`）もよける。
 - 戻す先を出すのは、壊れている・ない・戻したあとの失敗だけ（使用中・空き不足・新しい DB・版の失敗は、戻しても直らない）。
-- 選んだものは 1 回の起動にだけ渡す（作り直しに引き継ぐと、落ちるたびに戻る）。会議の録音中は聞かない。
+- 選んだものは 1 回の起動にだけ渡す（引き継ぐと、落ちるたびに戻る）。会議の録音中は聞かず、使っている最中の「戻す」も断る。
 
 - テスト: `core/*.test.ts`・`ui/noticeModel.test.ts`・`src/foundation/core/db/backup.test.ts`・`damage.test.ts`・`restore.test.ts`・`startFailure.test.ts`・`src/app/core/startCore.test.ts`・`restore.test.ts`。わざと壊す DB は `@/foundation/core/db/testing`。

@@ -8,7 +8,7 @@ interface TopNoticeProps {
   busy?: boolean;
   title: string;
   /** 見出しの下の説明 */
-  detail?: string;
+  detail?: ReactNode;
   /** 中のボタンを押して失敗したときの文 */
   error?: string | null;
   children?: ReactNode;

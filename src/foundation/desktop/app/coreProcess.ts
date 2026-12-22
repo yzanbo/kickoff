@@ -180,30 +180,56 @@ export class CoreProcess {
       this.opts.log("コアが続けて落ちたので、作り直すのを止めました");
       return;
     }
-    this.restartTimer = this.clock.setTimeout(() => void this.respawn(null), delay);
+    this.restartTimer = this.clock.setTimeout(() => void this.respawn("crash"), delay);
   }
 
-  /** 作り直す。DB が壊れているなどで選べるものがあれば、続けて落ちるのを待たずに聞く（同じ DB では何度起こしても同じなので） */
-  private async respawn(first: RestoreChoice | null): Promise<void> {
+  /**
+   * 作り直す。DB が壊れているなどで選べるものがあれば、続けて落ちるのを待たずに聞く（同じ DB では何度起こしても同じなので）。
+   * first を渡して入れ替えられなければ（控えを写せないなど。DB は元のまま）、元の DB で起こし直し、入れ替えられなかったわけを返す
+   */
+  private async respawn(reason: RecoveredReason, first: RestoreChoice | null = null): Promise<string | null> {
     this.restartTimer = null;
+    let failed: string | null = null;
     for (let choice = first; !this.closing; ) {
       this.transition("restarting");
       try {
-        await this.spawn("crash", choice);
+        await this.spawn(reason, choice);
         this.opts.log(choice ? "DB を入れ替えて、コアを作り直しました" : "コアを作り直しました");
         if (choice) this.opts.onReplaced();
-        return;
+        break;
       } catch (e) {
         this.opts.log(`コアを作り直せません: ${errorMessage(e)}`);
         const answer = await this.askAbout(e, false);
         // 古いコアの exit を確かめてから
         await this.exited;
-        if (answer === "later") return this.transition("gaveUp");
-        // 起動の途中で終わった・失敗したのも、落ちた回数に数える
-        if (answer === "unavailable") return void this.recover();
-        choice = answer;
+        if (typeof answer !== "string") {
+          choice = answer;
+        } else if (answer === "unavailable" && choice) {
+          failed = errorMessage(e);
+          choice = null;
+        } else {
+          if (answer === "later") this.transition("gaveUp");
+          // 起動の途中で終わった・失敗したのも、落ちた回数に数える
+          else void this.recover();
+          break;
+        }
       }
     }
+    return failed;
+  }
+
+  /** 使っている最中に DB を入れ替える: 終了と同じくコアに片付けさせてから（待つのは timeoutMs まで）、入れ替えて起こし直す。入れ替えられなければ、そのわけを返す */
+  async replace(choice: RestoreChoice, timeoutMs: number): Promise<string | null> {
+    if (this.closing || this.state !== "ready" || !this.child) return "Kickoff のコアが動いていないので、いまは戻せません";
+    const child = this.child;
+    this.opts.log("DB を入れ替えるので、コアを止めます");
+    this.transition("restarting");
+    this.watchdog.stop();
+    this.lastAwake = null;
+    // DB を開いたままのコアを残して入れ替えない
+    if ((await this.closeChild(child, timeoutMs)) === "terminated") await killCore(child, this.exited);
+    await this.stopLeftovers();
+    return this.respawn("quit", choice);
   }
 
   /** 利用者が起動し直す（止まった・応答しないとき）。動いているコアは止めて、終わったのを確かめてから作り直す */
@@ -216,7 +242,7 @@ export class CoreProcess {
     this.watchdog.stop();
     if (this.child) await killCore(this.child, this.exited);
     await this.stopLeftovers();
-    await this.respawn(null);
+    await this.respawn("crash");
   }
 
   /** 終了: close を頼み、exit を待つ。timeoutMs を過ぎたら kill（SIGTERM）して待たずに返す。どう終わったかを返す（終了の記録に書く） */

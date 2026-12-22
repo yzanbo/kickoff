@@ -4,6 +4,8 @@ import type { Kernel } from "@/foundation/core/kernel";
 import { BackupKeeper } from "./keeper";
 import { dbBackupRoutes } from "./routes";
 
+export { rememberReplaced } from "./replaced";
+
 export interface DbBackupEnv {
   /** 控えを取る別スレッドのファイル（@/foundation/core/db/backupWorker。null なら控えを取らない） */
   workerFile: string | null;
@@ -13,5 +15,5 @@ export interface DbBackupEnv {
 export function createDbBackup(k: Kernel, env: DbBackupEnv): CoreFeature<null> {
   const file = k.db.location();
   const keeper = file !== null && env.workerFile !== null ? new BackupKeeper(k, { file, workerFile: env.workerFile }) : null;
-  return { name: "dbBackup", api: null, routes: [dbBackupRoutes(keeper)], start: () => keeper?.start(), stop: () => keeper?.stop() };
+  return { name: "dbBackup", api: null, routes: [dbBackupRoutes(k, keeper)], start: () => keeper?.start(), stop: () => keeper?.stop() };
 }

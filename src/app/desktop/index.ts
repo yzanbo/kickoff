@@ -90,7 +90,7 @@ async function start() {
   const ready = coreProcess.start();
   // ディスプレイの抜き差し・スリープを起動の記録に書く（画面が応答しなくなったきっかけを照らし合わせるため）
   logDisplayEvents();
-  const merged = mergeParts([...parts, coreDesktop(coreProcess)]);
+  const merged = mergeParts([...parts, coreDesktop(coreProcess, () => (meetingRecording.busy() ? "会議の録音とまとめが終わってから戻してください" : null))]);
   registerIpc(url, NATIVE_API, merged);
   setAppMenu({ helpItems: merged.menu, appItems: merged.appMenu, reload: (win) => void confirmReload(win).then((ok) => ok && win.webContents.reload()) });
   // 画面のセッション（認証の Cookie）はコアの ready のあと。ウィンドウはその前に作り、読み込みだけ待たせる（部品の読み込み前の用意も待つ）

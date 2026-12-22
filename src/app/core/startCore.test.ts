@@ -84,6 +84,7 @@ test("壊れた DB: 控えに戻すと起動でき、直しが済み、壊れた
   assert.ok(t.query<{ seq: number }>("SELECT seq FROM sqlite_sequence WHERE name = 'chats'")[0].seq > 1e12);
   assert.ok(t.names().some((n) => n.startsWith(`${DB_FILE}.broken-`)));
   assert.equal(fs.existsSync(path.join(t.dataDir, DB_RESTORE_FILE)), false);
+  assert.match(t.query<{ value: string }>("SELECT value FROM meta WHERE key = 'db_replaced'")[0].value, /"backup_at":"2026-12-22T12:00:00.000Z".*kickoff\.db\.broken-/);
   await (await t.start()).close();
   assert.equal(t.titles().length, 2);
 });

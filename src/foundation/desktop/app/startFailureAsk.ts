@@ -6,7 +6,7 @@ import { failureDialogOf } from "./startFailureDialog";
 import { isQuitting, mainWindow, showMainWindow } from "./window";
 
 /** メインのウィンドウのシートで聞く。親のないダイアログは、閉じるまでメインのプロセスを止めてしまう（終了も受けられない）ので、ウィンドウがなければ先に作る */
-async function askSheet(options: MessageBoxOptions & { cancelId: number }): Promise<number> {
+export async function askSheet(options: MessageBoxOptions & { cancelId: number }): Promise<number> {
   if (!mainWindow()) showMainWindow();
   const parent = mainWindow();
   if (!parent) return options.cancelId;

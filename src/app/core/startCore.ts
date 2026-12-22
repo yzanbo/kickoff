@@ -1,11 +1,13 @@
 import path from "node:path";
+import { listBackups } from "@/foundation/core/db/backup";
 import { DB_FILE } from "@/foundation/core/db/db";
 import { prepareRestore, restoredMigrationBackupOf, writeRestorePlan, type FreshFolder, type RestorePlan } from "@/foundation/core/db/restore";
-import { assertDatabasePresent, StartError, startFailureOf } from "@/foundation/core/db/startFailure";
+import { assertDatabasePresent, firstUsable, StartError, startFailureOf } from "@/foundation/core/db/startFailure";
 import { closeKernel, createKernel, type Kernel } from "@/foundation/core/kernel";
 import { serveCore, stopFeatures } from "@/foundation/core/serve";
 import { UPLOADS_FOLDER } from "@/features/attachments/core/index";
 import { FILE_SNAPSHOTS_FOLDER } from "@/features/chat/core/index";
+import { rememberReplaced } from "@/features/dbBackup/core/index";
 import { TRASH_FOLDER } from "@/features/trash/core/index";
 import { ALL_SETTINGS } from "@/app/shared/settings";
 import { repairRestoredDb, repairRestoredFiles, RESTORE_FILE_STEPS } from "./afterRestore";
@@ -61,6 +63,7 @@ async function start(opts: CoreOptions, envOf: (opts: CoreOptions) => CoreEnv): 
     databaseStats: () => assembled.apis.chat.stats(),
     runningChats: assembled.runningChats,
     lingeringWork: assembled.lingeringWork,
+    restoreOffer: () => firstUsable(listBackups(k.paths.dataDir, k.paths.databaseId, Date.now()), LATEST),
     awakeNeeds: assembled.awakeNeeds,
     settings: () => k.settings.get(),
     turns: assembled.apis.chat.runner,
@@ -92,6 +95,7 @@ async function repairFiles(k: Kernel, assembled: AppAssembly, plan: RestorePlan)
   const { dataDir } = k.paths;
   const files: RestorePlan = plan.state === "files" ? plan : { ...plan, state: "files", pending: plan.kind === "restore" ? [...RESTORE_FILE_STEPS] : [] };
   writeRestorePlan(dataDir, files);
-  const { pending } = await repairRestoredFiles(assembled.features, files.pending, { id: files.id, backupAt: files.backupAt ?? files.decidedAt, decidedAt: files.decidedAt }, k.log);
+  const { pending, leftovers } = await repairRestoredFiles(assembled.features, files.pending, { id: files.id, backupAt: files.backupAt ?? files.decidedAt, decidedAt: files.decidedAt }, k.log);
+  rememberReplaced(k.db, files, leftovers, dataDir);
   writeRestorePlan(dataDir, pending.length > 0 ? { ...files, pending } : null);
 }

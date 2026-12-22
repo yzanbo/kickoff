@@ -33,11 +33,18 @@ const backupTime = (at: number): string => `${backupDay(at)} ${new Date(at).getH
 const restoreConfirmOf = (at: number, keeps: boolean): FailureConfirm => ({
   message: `${backupDay(at)} の控えに戻しますか？`,
   detail: [
-    `${backupTime(at)} の控えのあとの会話はなくなります。書きかけ・設定・プロジェクトの信頼・スマホの連携も、控えの時点に戻ります。`,
+    `${backupTime(at)} の控えのあとの会話はなくなります。設定・プロジェクトの信頼・スマホの連携も、控えの時点に戻ります。`,
     `プロジェクトのファイルは変わりません。${keeps ? "いまのデータベースは、別の名前で残します。" : ""}`,
   ].join("\n"),
   label: "控えに戻す",
 });
+
+/** 使っている最中に控えに戻す前の確かめ（終わるまで待たずに止める。待つ間の会話も、戻すとなくなるため） */
+export function restoreInUseConfirm(at: number, runningChats: number): FailureConfirm {
+  const confirm = restoreConfirmOf(at, true);
+  const stopping = runningChats > 0 ? `作業中のチャット ${runningChats} 件とターミナル` : "ターミナル";
+  return { ...confirm, detail: `${stopping}を止めて戻します。\n${confirm.detail}` };
+}
 
 const FRESH_CONFIRM: FailureConfirm = {
   message: "新しく始めますか？",

@@ -3,7 +3,7 @@
 // 機能の呼び出し・知らせ（ブラウザ・鍵・診断・ターミナル・通知）は @/app/core/hostRemote.ts が declare module で足す
 import type { StallRecord } from "@/foundation/core/system/stallWatch";
 import type { RestoreChoice } from "@/foundation/core/db/restore";
-import type { StartFailure } from "@/foundation/core/db/startFailure";
+import type { BackupOffer, StartFailure } from "@/foundation/core/db/startFailure";
 import type { ChildProcessNote } from "@/foundation/core/system/childProcesses";
 
 /** 中断にした作業中のチャットの文を選ぶ（前のコアの終わり方: アプリの終了 / コアが落ちた / DB を控えに戻した） */
@@ -113,6 +113,8 @@ export interface BaseCoreMethods {
   runningChats(): Promise<{ id: number; title: string }[]>;
   /** 終わるときに待つ裏の仕事の数（あれば、メインは終了の上限を延ばす） */
   lingeringWork(): Promise<number>;
+  /** いま使っている DB を戻せる控え（中身を確かめた、いちばん新しいもの。なければ null） */
+  restoreOffer(): Promise<BackupOffer | null>;
   /** コアのプロセスのメモリ（60 秒ごとの metrics.jsonl） */
   metrics(): Promise<{ heapUsedMB: number; rssMB: number }>;
 }

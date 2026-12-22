@@ -33,8 +33,8 @@ export const foundationDesktop = (appUrl: string, setStateBadges: IpcHandlers["n
     argSchemas: foundationArgs,
   });
 
-/** コアの状態の知らせの部品（画面の上の知らせの操作。コアのプロセスを作ってから並べる） */
-export const coreDesktop = (core: CoreProcess) => defineDesktopPart({ name: "core", ipc: { core: coreIpcHandlers(core) } });
+/** コアの状態の知らせの部品（画面の上の知らせの操作。コアのプロセスを作ってから並べる。restoreBlockedBy = いまは控えに戻せないわけ） */
+export const coreDesktop = (core: CoreProcess, restoreBlockedBy: () => string | null) => defineDesktopPart({ name: "core", ipc: { core: coreIpcHandlers(core, restoreBlockedBy) } });
 
 /**
  * 画面（preload）から届く IPC をすべて登録する（table は全部のまとまりを並べた表）。

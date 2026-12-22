@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { StartFailure } from "@/foundation/core/db/startFailure";
-import { failureDialogOf } from "./startFailureDialog";
+import { failureDialogOf, restoreInUseConfirm } from "./startFailureDialog";
 
 const at = new Date(2026, 11, 21, 9, 5).getTime();
 const make = (over: Partial<StartFailure>): StartFailure => ({ kind: "damaged", message: "file is not a database", offer: { name: "控え", at }, backupsUnusable: false, canUndo: false, ...over });
@@ -28,4 +28,9 @@ test("控えに戻す前に、なくなるものと残るものを確かめる�
   assert.match(dialog.buttons[0].confirm!.detail, /12\/21 9:05 の控えのあとの会話はなくなります/);
   assert.match(dialog.buttons[0].confirm!.detail, /別の名前で残します/);
   assert.doesNotMatch(failureDialogOf(make({ kind: "missing" }), true)!.buttons[0].confirm!.detail, /別の名前で残します/);
+});
+
+test("使っている最中に戻す前は、止めるものも書く", () => {
+  assert.match(restoreInUseConfirm(at, 2).detail, /^作業中のチャット 2 件とターミナルを止めて戻します。\n12\/21 9:05 の控えのあとの会話はなくなります/);
+  assert.match(restoreInUseConfirm(at, 0).detail, /^ターミナルを止めて戻します。/);
 });
