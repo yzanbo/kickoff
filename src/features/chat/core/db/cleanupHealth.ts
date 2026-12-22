@@ -12,13 +12,10 @@ interface CleanupTrouble {
 /** AI の会話の片付けが続けてできていない覚え。「1 日続けて」を、Kickoff を毎日終える人でも数えられるように DB に置く */
 export function createCleanupHealthStore(db: DatabaseSync) {
   return {
-    /** できなかった（始まりの時刻は、続いている間は変えない） */
-    failed(scope: CleanupScope, reason: string, at: string): void {
-      db.prepare("INSERT INTO session_cleanup_health (scope, reason, since) VALUES (?, ?, ?) ON CONFLICT (scope) DO UPDATE SET reason = excluded.reason").run(scope, reason, at);
-    },
-    /** できた（続けて失敗していた覚えを消す） */
-    recovered(scope: CleanupScope): void {
-      db.prepare("DELETE FROM session_cleanup_health WHERE scope = ?").run(scope);
+    /** 試した結果を書く。reason はできなかった理由（始まりの時刻は、続いている間は変えない）。null = できたので、続けて失敗していた覚えを消す */
+    note(scope: CleanupScope, reason: string | null, at: string): void {
+      if (reason === null) db.prepare("DELETE FROM session_cleanup_health WHERE scope = ?").run(scope);
+      else db.prepare("INSERT INTO session_cleanup_health (scope, reason, since) VALUES (?, ?, ?) ON CONFLICT (scope) DO UPDATE SET reason = excluded.reason").run(scope, reason, at);
     },
     get(scope: CleanupScope): CleanupTrouble | null {
       const row = db.prepare("SELECT reason, since FROM session_cleanup_health WHERE scope = ?").get(scope) as CleanupTrouble | undefined;

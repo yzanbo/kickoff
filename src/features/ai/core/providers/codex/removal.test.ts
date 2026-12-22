@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { TimeoutError } from "@shared/foundation/time";
 import { fakeCodexServer } from "@/features/ai/core/testing/fakeStdioServer";
-import { StdioRpcError } from "@/features/ai/core/providers/stdioRpc";
+import { StdioRpcError, type StdioRpc } from "@/features/ai/core/providers/stdioRpc";
 import { CodexProvider } from "./provider";
 import { codexRemoveFailure, codexSessionRemoval } from "./removal";
 
@@ -46,6 +46,17 @@ test("CLI がなければ起動せずに残す。使っている途中でなく�
   installed = true;
   assert.deepEqual(await removal.remove("t-1", guards), { kind: "kept", reason: "cli_missing" });
   assert.equal(sessions, 1);
+});
+
+test("まだあるか: 「その会話はない」という答えだけを「ない」とし、読めない・CLI がないときは分からないとする", async () => {
+  const failures: Record<string, StdioRpcError> = {
+    gone: new StdioRpcError("thread/read", "thread not loaded: gone", -32600),
+    other: new StdioRpcError("thread/read", "thread not loaded: gone", -32600),
+    broken: new StdioRpcError("thread/read", "failed to read thread: Permission denied (os error 13)", -32603),
+  };
+  const session = (failure?: StdioRpcError) => (failure ? () => Promise.reject(failure) : <T>(fn: (rpc: StdioRpc) => Promise<T>) => fn({ request: async () => ({}) } as unknown as StdioRpc));
+  const exists = (id: string, installed = true) => codexSessionRemoval({ installed: () => installed, session: session(failures[id]) }).exists!(id);
+  assert.deepEqual([await exists("alive"), await exists("gone"), await exists("other"), await exists("broken"), await exists("alive", false)], [true, false, null, null, null]);
 });
 
 test("名前は会話の最初の発言から。読めない会話は飛ばす", async () => {

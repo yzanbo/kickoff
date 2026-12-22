@@ -47,12 +47,22 @@ test("消える会話の残り物を先に控え、消えたら残り物も消�
   assert.deepEqual([asked.length, t.rows()], [2, []]);
 });
 
-test("会話が消えなかったら、残り物の控えも外す。投げても、消えたことにしない", async () => {
+test("会話が消えたか決められなければ、残り物の控えを残す。あとで本体が残っていると分かるか、使われていたら外す。投げても、消えたことにしない", async () => {
+  let main: SessionRemoveResult = { kind: "kept", reason: "unknown_answer" };
+  let leftover: SessionRemoveResult = { kind: "gone" };
   const t = prepare({
-    gemini: { remove: async (_id, { saveLeftovers }) => (saveLeftovers(["sub"]), { kind: "kept", reason: "unknown_answer" }) },
+    gemini: { remove: async (_id, { saveLeftovers }) => (saveLeftovers(["sub"]), main), removeLeftover: async () => leftover },
     codex: { remove: () => Promise.reject(new Error("壊れた")) },
   });
-  assert.deepEqual(await t.disposer.remove("gemini", "main", guards), { kind: "kept", reason: "unknown_answer" });
+  for (leftover of [{ kind: "gone" }, { kind: "in_use" }] satisfies SessionRemoveResult[]) {
+    assert.deepEqual(await t.disposer.remove("gemini", "main", guards), { kind: "kept", reason: "unknown_answer" });
+    assert.deepEqual(t.rows(), ["sub"]);
+    t.clock.now += HOUR + 1;
+    await t.disposer.sweep();
+    assert.deepEqual(t.rows(), []);
+  }
+  main = { kind: "in_use" };
+  await t.disposer.remove("gemini", "main", guards);
   assert.deepEqual(t.rows(), []);
   assert.deepEqual(await t.disposer.remove("codex", "c", guards), { kind: "kept", reason: "unknown_answer" });
   assert.match(t.warned[0], /壊れた/);
@@ -81,6 +91,18 @@ test("一時の会話: 用事が終われば消えて控えも外れる。途中
   t.clock.now += HOUR + 1;
   await t.disposer.sweep();
   assert.deepEqual([removed, t.rows()], [["a", "b"], []]);
+});
+
+test("消せていない数: 前に控えて、試しても残っているものだけを AI ごとに数える", async () => {
+  const t = prepare({ gemini: { remove: async () => ({ kind: "kept", reason: "unknown_answer" }) } });
+  t.disposer.beginTemporary("gemini", "a");
+  t.disposer.beginTemporary("gemini", "b");
+  const at = () => new Date(t.clock.now).toISOString();
+  t.clock.now += HOUR + 1;
+  assert.deepEqual(t.disposer.stuck(at()), [], "まだ試していない");
+  await t.disposer.sweep();
+  t.disposer.beginTemporary("gemini", "new");
+  assert.deepEqual(t.disposer.stuck(at()), [{ provider: "gemini", count: 2 }]);
 });
 
 test("プロバイダーに渡す控え: 消す方法のない AI は控えない。控えに書けなくても投げず、記録に残す", async () => {

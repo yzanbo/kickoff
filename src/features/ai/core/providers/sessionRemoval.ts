@@ -27,6 +27,11 @@ export interface SessionRemoval {
   remove(sessionId: string, opts: SessionRemovalGuards & { saveLeftovers(sessionIds: string[]): void }): Promise<SessionRemoveResult>;
   /** 会話を消したあとに残る、下の会話の残り物を消す（parentId は消した会話。どちらかの会話がまだあれば何もしない） */
   removeLeftover?(sessionId: string, parentId: string): Promise<SessionRemoveResult>;
+  /**
+   * 会話が AI の側にまだあるか（分からなければ null）。AgentProvider.sessionExists を持たない AI だけが持つ
+   * （あちらは会話の続きの判定にも使うので、足すと続きの動きが変わる）
+   */
+  exists?(sessionId: string): Promise<boolean | null>;
   /** ゴミ箱の行に出す名前の元（読めなければ入れない） */
   labels?(sessionIds: readonly string[]): Promise<Map<string, string>>;
 }

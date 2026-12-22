@@ -19,7 +19,7 @@ export interface SessionToRemove {
 }
 
 export interface SessionRemoverDeps {
-  store: Pick<ChatStoreDeps, "db" | "sessionUse" | "sessionSources" | "agentSessions">;
+  store: Pick<ChatStoreDeps, "db" | "sessionUse" | "sessionSources" | "agentSessions" | "cleanupHealth">;
   providers: Record<ProviderId, AgentProvider>;
   disposer: Pick<SessionDisposer, "canRemove" | "remove">;
   /** ほかの Kickoff（製品版と開発版）が使っている会話（省けば、ほかの Kickoff はない） */
@@ -34,6 +34,12 @@ interface Attempt {
   reason: SessionKeptReason | null;
 }
 
+/** まとめて消すものの読み方（id = 指す会話。なければ null / provider = 上限を付ける AI。付けないなら null） */
+interface ItemReaders<T> {
+  id(item: T): string | null;
+  provider(item: T): ProviderId | null;
+}
+
 export type SessionRemover = ReturnType<typeof createSessionRemover>;
 
 export function createSessionRemover(deps: SessionRemoverDeps) {
@@ -44,11 +50,26 @@ export function createSessionRemover(deps: SessionRemoverDeps) {
     return found === "unreadable" || found.size > 0;
   };
 
-  /** 写し元の覚えでつながる会話（写した元・写した先・同じ元を写したもの）が、どこかで使われているか */
+  // いま消しているまとまりの会話（消し終わるまで。重なったまとまりに同じ会話があることもあるので、数で持つ）
+  const removing = new Map<string, number>();
+  const mark = (ids: readonly string[], by: 1 | -1): void => {
+    for (const id of ids) {
+      const count = (removing.get(id) ?? 0) + by;
+      if (count > 0) removing.set(id, count);
+      else removing.delete(id);
+    }
+  };
+
+  /**
+   * 写し元の覚えでつながる会話（写した元・写した先・同じ元を写したもの）が、どこかで使われているか。
+   * ゴミ箱の行で待っているものは、まだ「元に戻す」ができるので使われているとみなす。ただし、一緒に消しているものは数えない（互いを待って、どちらも消えなくなる）
+   */
   const relativesInUse = (id: string): boolean => {
     const sources = store.sessionSources.sourcesOf(id).map((s) => s.source_id);
     const relatives = [...new Set([...sources, ...store.sessionSources.copiesOf([id, ...sources])])].filter((other) => other !== id);
-    return relatives.length > 0 && (store.sessionUse.held(relatives).size > 0 || usedElsewhere(relatives));
+    if (relatives.length === 0) return false;
+    const awaiting = [...store.sessionUse.awaiting(relatives)].some((other) => !removing.has(other));
+    return awaiting || store.sessionUse.held(relatives, { awaitingCopies: false }).size > 0 || usedElsewhere(relatives);
   };
 
   /**
@@ -83,6 +104,7 @@ export function createSessionRemover(deps: SessionRemoverDeps) {
   /** 1 件を消す（elsewhere = ほかの Kickoff が使っているので手を引く / in_use = 自分のチャットなどが使っている）。覚えに戻すかは呼ぶ側が決める */
   const remove = async (session: SessionToRemove): Promise<SessionRemoveResult | { kind: "elsewhere" }> => {
     const used = elsewhere([session.id]);
+    store.cleanupHealth.note("sibling", used === "unreadable" ? "sibling_unreadable" : null, new Date(deps.now()).toISOString());
     if (used === "unreadable") return { kind: "kept", reason: "sibling_unreadable" };
     if (used.size > 0) return { kind: "elsewhere" };
     if (store.sessionUse.isHeld(session.id)) {
@@ -121,9 +143,19 @@ export function createSessionRemover(deps: SessionRemoverDeps) {
 
   /**
    * まとめて消す。1 件でも消えたら、AI の側で参照されていて残ったものを試し直す（Codex は、写した先が先に消えていないと断るため）。
-   * providerOf が null のものには上限を付けない。attempt の null（失敗）は、呼ぶ側が覚える
+   * of.provider が null のものには上限を付けない。attempt の null（失敗）は、呼ぶ側が覚える
    */
-  const each = async <T>(items: readonly T[], providerOf: (item: T) => ProviderId | null, attempt: (item: T) => Promise<Attempt | null>, ctx: PurgeContext): Promise<void> => {
+  const each = async <T>(items: readonly T[], of: ItemReaders<T>, attempt: (item: T) => Promise<Attempt | null>, ctx: PurgeContext): Promise<void> => {
+    const ids = items.flatMap((item) => of.id(item) ?? []);
+    mark(ids, 1);
+    try {
+      await attemptAll(items, of.provider, attempt, ctx);
+    } finally {
+      mark(ids, -1);
+    }
+  };
+
+  const attemptAll = async <T>(items: readonly T[], providerOf: ItemReaders<T>["provider"], attempt: (item: T) => Promise<Attempt | null>, ctx: PurgeContext): Promise<void> => {
     const started = deps.now();
     const results = new Map<T, Attempt>();
     let round = [...items];
@@ -144,5 +176,11 @@ export function createSessionRemover(deps: SessionRemoverDeps) {
     report(items, providerOf, results, deps.now() - started);
   };
 
-  return { remove, settle, each };
+  return {
+    remove,
+    settle,
+    each,
+    /** いま消している途中の会話か（毎時の片付けが、消えかけの会話をゴミ箱の行に足さないように） */
+    isRemoving: (sessionId: string): boolean => removing.has(sessionId),
+  };
 }

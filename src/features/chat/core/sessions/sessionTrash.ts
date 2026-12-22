@@ -19,11 +19,14 @@ const RESTORED_CHECK_MS = 24 * 60 * 60 * 1000;
 /** 1 回の片付けで確かめる、戻した会話の数 */
 const RESTORED_CHECK_LIMIT = 20;
 
+/** どの会話でもない ID */
+const NO_SESSION = "-";
+
 export interface SessionSweepDeps {
   store: Pick<ChatStoreDeps, "db" | "sessionUse" | "agentSessions" | "sessionSources" | "restoredSessions" | "cleanupHealth">;
   providers: Record<ProviderId, AgentProvider>;
-  disposer: Pick<SessionDisposer, "canRemove" | "labels">;
-  remover: Pick<SessionRemover, "settle">;
+  disposer: Pick<SessionDisposer, "canRemove" | "labels" | "exists">;
+  remover: Pick<SessionRemover, "settle" | "isRemoving">;
   trashBin: Pick<TrashApi, "putPath" | "addRecord">;
   /** ほかの Kickoff（製品版と開発版）が使っているセッション（それは片付けず、覚えからだけ外す） */
   sessionsElsewhere: SessionsUsedElsewhere;
@@ -55,18 +58,18 @@ export async function sweepUnusedSessions(deps: SessionSweepDeps): Promise<numbe
   const candidates = store.agentSessions.olderThan(new Date(deps.now() - SESSION_SWEEP_GRACE_MS).toISOString());
   const used = store.sessionUse.held(candidates.map((row) => row.session_id));
   const unused = candidates.filter((row) => !used.has(row.session_id));
-  const elsewhere = deps.sessionsElsewhere(unused.map((row) => row.session_id));
+  // 候補がなければ相手の DB を読まない。読めないと覚えている間だけは、読めるようになったかを、どの会話でもない ID で確かめる
+  if (unused.length === 0 && !store.cleanupHealth.get("sibling")) return 0;
+  const elsewhere = deps.sessionsElsewhere(unused.length > 0 ? unused.map((row) => row.session_id) : [NO_SESSION]);
+  store.cleanupHealth.note("sibling", elsewhere === "unreadable" ? "sibling_unreadable" : null, new Date(deps.now()).toISOString());
   // 使っているかが分からないあいだは、覚えを残して次に回す
-  if (elsewhere === "unreadable") {
-    store.cleanupHealth.failed("sibling", "sibling_unreadable", new Date(deps.now()).toISOString());
-    return 0;
-  }
-  store.cleanupHealth.recovered("sibling");
+  if (elsewhere === "unreadable") return 0;
   // もうゴミ箱の行で待っているものは、その行が片付ける（2 行目を足さない）
   const awaiting = store.sessionUse.awaiting(unused.map((row) => row.session_id));
   let trashed = 0;
   const inPlace = new Map<ProviderId, AgentSessionRow[]>();
   for (const row of unused) {
+    if (deps.remover.isRemoving(row.session_id)) continue;
     if (elsewhere.has(row.session_id) || awaiting.has(row.session_id)) store.agentSessions.forget(row.session_id);
     else if (deps.disposer.canRemove(row.provider)) inPlace.set(row.provider, [...(inPlace.get(row.provider) ?? []), row]);
     else if (await trashFile(deps, row)) trashed++;
@@ -99,9 +102,9 @@ async function addRows(deps: SessionSweepDeps, provider: ProviderId, rows: Agent
   const { store } = deps;
   const titles = await deps.disposer.labels(provider, rows.map((row) => row.session_id));
   return tx(store.db, () => {
-    // 名前を聞いている間に使われたものは、次に回す
+    // 名前を聞いている間に使われたもの・消し始めたものは、次に回す
     const used = store.sessionUse.held(rows.map((row) => row.session_id));
-    const waiting = rows.filter((row) => !used.has(row.session_id) && store.agentSessions.has(row.session_id));
+    const waiting = rows.filter((row) => !used.has(row.session_id) && !deps.remover.isRemoving(row.session_id) && store.agentSessions.has(row.session_id));
     for (const row of waiting) {
       deps.trashBin.addRecord({ project_id: row.project_id, kind: "session", label: sessionLabel(titles.get(row.session_id)), details: { ...sessionRowDetails(row, "unused"), in_place: true } });
       store.agentSessions.forget(row.session_id);
@@ -116,7 +119,7 @@ export async function sweepSessionRecords(deps: SessionSweepDeps): Promise<void>
   const now = deps.now();
   for (const { session_id: id, provider } of store.restoredSessions.toCheck(new Date(now - RESTORED_CHECK_MS).toISOString(), RESTORED_CHECK_LIMIT)) {
     // 調べられない・分からないものは、まだあるものとして守る
-    const exists = await Promise.resolve(deps.providers[provider]?.sessionExists?.(id, [])).catch(() => null);
+    const exists = await deps.disposer.exists(provider, id);
     if (exists !== false) store.restoredSessions.checked(id, new Date(now).toISOString());
     else {
       store.restoredSessions.forget(id);

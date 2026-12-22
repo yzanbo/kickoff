@@ -51,7 +51,7 @@ export function sessionTrashKind(deps: { store: Pick<ChatStoreDeps, "restoredSes
     purgeEach: (items, purge, ctx) =>
       remover.each(
         [...items].sort((a, b) => triedAt(a).localeCompare(triedAt(b)) || a.trashed_at.localeCompare(b.trashed_at)),
-        limitedBy,
+        { id: (item) => sessionOfRow(item)?.id ?? null, provider: limitedBy },
         async (item) => {
           const outcome = await purge(item);
           return outcome && { gone: outcome.kind === "purged", reason: outcome.kind === "kept" ? outcome.reason : null };

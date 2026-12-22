@@ -28,6 +28,9 @@ export function createSessionDisposalStore(db: DatabaseSync) {
     leftoversOf: (provider: ProviderId, parentId: string): SessionDisposal[] => list("provider = ? AND parent_id = ?", provider, parentId),
     /** before より前に控えたもの（まだ試していないもの・試した時刻の古いものから） */
     waiting: (before: string): SessionDisposal[] => list("created_at < ? ORDER BY tried_at, created_at, session_id", before),
+    /** before より前に控え、試しても残っているものの数（AI ごと） */
+    stuck: (before: string) =>
+      (db.prepare("SELECT provider, count(*) AS count FROM session_disposals WHERE created_at < ? AND tried_at IS NOT NULL GROUP BY provider ORDER BY provider").all(before) as { provider: ProviderId; count: number }[]).map((r) => ({ ...r })),
     tried(provider: ProviderId, sessionId: string, at: string): void {
       db.prepare("UPDATE session_disposals SET tried_at = ? WHERE provider = ? AND session_id = ?").run(at, provider, sessionId);
     },

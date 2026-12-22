@@ -279,7 +279,7 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
       approvalRoutes(routeDeps),
       archiveCleanupRoutes(routeDeps),
       orphanSessionRoutes(routeDeps),
-      sessionCleanupRoutes({ store, now: () => k.clock.now() }),
+      sessionCleanupRoutes({ store, disposer: deps.ai.sessions, now: () => k.clock.now() }),
     ],
     start: () => {
       stopAutoArchive = startAutoArchive(store, bus, k.clock);

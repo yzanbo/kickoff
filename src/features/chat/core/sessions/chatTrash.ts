@@ -131,7 +131,7 @@ export async function purgeChatsOf(deps: ChatPurgeDeps, itemId: string, ctx: Pur
   });
   await deps.remover.each(
     sessions.filter((s) => agentSessions.has(s.id) && !sessionUse.isHeld(s.id)),
-    (s) => s.provider,
+    { id: (s) => s.id, provider: (s) => s.provider },
     async (s) => {
       const result = await deps.remover.remove(s);
       if (result.kind === "elsewhere") agentSessions.forget(s.id);

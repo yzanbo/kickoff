@@ -3,6 +3,7 @@ import { z } from "zod";
 import { archiveCleanupContract, orphanSessionsContract, sessionCleanupContract } from "@shared/trash/contract";
 import type { OrphanSessionsTrashBody } from "@shared/trash/types";
 import type { ChatStoreDeps } from "@/features/chat/core/stores";
+import type { SessionDisposer } from "@/features/ai/core/index";
 import type { ChatRouteDeps } from "./deps";
 import { implement } from "@/foundation/core/http/implement";
 import { realPathLoose } from "@/foundation/core/system/paths";
@@ -33,10 +34,10 @@ export function orphanSessionRoutes({ store, trashBin, providers, sessionsElsewh
 }
 
 /** 片付けられていない AI の会話の知らせ（設定の「ゴミ箱と整理」） */
-export function sessionCleanupRoutes({ store, now }: { store: Pick<ChatStoreDeps, "trash" | "cleanupHealth">; now: () => number }) {
+export function sessionCleanupRoutes({ store, disposer, now }: { store: Pick<ChatStoreDeps, "trash" | "cleanupHealth">; disposer: Pick<SessionDisposer, "stuck">; now: () => number }) {
   return implement(sessionCleanupContract, {
     context: {},
-    "GET /api/session-cleanup": { run: () => sessionCleanupTroubles(store, now()) },
+    "GET /api/session-cleanup": { run: () => sessionCleanupTroubles(store, disposer, now()) },
   });
 }
 

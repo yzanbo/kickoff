@@ -1,7 +1,8 @@
 // agy の会話を消す手順（--dry-run で対象を確かめる → 消す → 残ったフォルダを消す）と、知らない答えのときに何も消さないこと。本物の agy・~/.gemini は触らない
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { test } from "vitest";
+import path from "node:path";
+import { onTestFinished, test } from "vitest";
 import { CommandError } from "@/foundation/core/system/exec";
 import { fakeAgyConversations } from "@/features/ai/core/providers/testing/agyConversations";
 import { agyCleanTargets, agySessionRemoval } from "./removal";
@@ -98,6 +99,20 @@ test("成功と答えても本体が残っていれば（開いている会話�
     throw new CommandError({ code: 1, stderr: "途中で失敗" });
   });
   assert.deepEqual(await removal.remove(MAIN, guards), { kind: "gone" });
+});
+
+test("本体は消えたのに brain のフォルダを消せなければ、サブエージェントを控えたうえで残す（控えがあれば、あとで消せる）", async () => {
+  const { agy, removal, guards, saved } = prepare();
+  agy.add(id(2));
+  agy.add(MAIN, [id(2)]);
+  const locked = path.join(agy.brainOf(MAIN), "locked");
+  fs.mkdirSync(locked);
+  fs.writeFileSync(path.join(locked, "a.txt"), "");
+  fs.chmodSync(locked, 0o500);
+  onTestFinished(() => fs.chmodSync(locked, 0o700));
+  assert.deepEqual(await removal.remove(MAIN, guards), { kind: "kept", reason: "unknown_answer" });
+  assert.deepEqual([agy.exists(MAIN), saved], [false, [[id(2)]]]);
+  assert.deepEqual(await removal.removeLeftover?.(id(2), MAIN), { kind: "gone" });
 });
 
 test("CLI がない・時間切れは、それぞれの理由で残す", async () => {

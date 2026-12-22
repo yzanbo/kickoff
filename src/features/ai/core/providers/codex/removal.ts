@@ -20,6 +20,10 @@ export function codexRemoveFailure(error: unknown, sessionId: string): SessionRe
   return kept(error instanceof TimeoutError ? "timeout" : "unknown_answer");
 }
 
+/** thread/read の「その会話はない」（読めない・壊れているは別の番号で答える） */
+const threadNotFound = (error: unknown, sessionId: string): boolean =>
+  error instanceof StdioRpcError && error.code === -32600 && error.message === `thread not loaded: ${sessionId}`;
+
 export function codexSessionRemoval(deps: CodexRemovalDeps): SessionRemoval {
   return oneAtATime({
     async remove(sessionId, { stillUnused }) {
@@ -33,6 +37,12 @@ export function codexSessionRemoval(deps: CodexRemovalDeps): SessionRemoval {
       } catch (e) {
         return deps.installed() ? codexRemoveFailure(e, sessionId) : kept("cli_missing");
       }
+    },
+    async exists(threadId) {
+      if (!deps.installed()) return null;
+      return deps
+        .session((rpc) => rpc.request("thread/read", { threadId, includeTurns: false }), SESSION_COMMAND_TIMEOUT_MS)
+        .then(() => true, (e: unknown) => (threadNotFound(e, threadId) ? false : null));
     },
     /** 会話の最初の発言（preview） */
     async labels(sessionIds) {

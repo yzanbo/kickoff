@@ -16,6 +16,13 @@ export function remainingLabel(item: Pick<TrashItem, "expires_at" | "kept_reason
   return item.kept_reason ? `まだ消せません（${SESSION_KEPT_REASON_LABELS[item.kept_reason]}）` : remainingText(item.expires_at, now);
 }
 
+/** 残りの時間の所の吹き出し（消せなかったものは、消す時刻を過ぎていれば試し直していることを、まだなら、その時刻から試すことを言う） */
+export function expiryTitle(item: Pick<TrashItem, "expires_at" | "kept_reason">, now = Date.now()): string {
+  const at = new Date(item.expires_at).toLocaleString();
+  if (!item.kept_reason) return `${at} に消えます`;
+  return Date.parse(item.expires_at) <= now ? `${at} に消す予定でした。1 時間ごとに試し直します` : `${at} を過ぎたら、1 時間ごとに試し直します`;
+}
+
 /** 完全に消したあとの知らせ（name は 1 件だけ消したときの名前。残したもの・外しただけのものは、消した数に入れずに別に言う） */
 export function purgedText({ purged, released, kept }: TrashPurgeResult, name?: string): string {
   const what = (count: number) => (name === undefined ? `${count} 件` : `「${name}」`);

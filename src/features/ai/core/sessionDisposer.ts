@@ -41,7 +41,21 @@ export class SessionDisposer {
     });
   }
 
-  /** 1 つの会話を消す（投げない）。消えたら、下の会話の残り物も消す。残り物が残れば控えに残り、次の sweep が消し直す */
+  /** 会話が AI の側にまだあるか（確かめられなければ null） */
+  async exists(provider: ProviderId, sessionId: string): Promise<boolean | null> {
+    const agent = this.deps.providers[provider];
+    return (await (agent?.sessionExists?.(sessionId, []) ?? agent?.sessionRemoval?.exists?.(sessionId))?.catch(() => null)) ?? null;
+  }
+
+  /** before より前に控えた一時の会話・残り物のうち、試しても消せていないものの数（AI ごと） */
+  stuck(before: string): { provider: ProviderId; count: number }[] {
+    return this.deps.store.stuck(before);
+  }
+
+  /**
+   * 1 つの会話を消す（投げない）。消えたら、下の会話の残り物も消す。残り物が残れば控えに残り、次の sweep が消し直す。
+   * 消えたか決められなければ、控えも残す（本体だけが消えていると、下の会話の ID は二度と読めない。本体が残っていれば、sweep が控えを外す）
+   */
   async remove(provider: ProviderId, sessionId: string, guards: SessionRemovalGuards): Promise<SessionRemoveResult> {
     const removal = this.deps.providers[provider]?.sessionRemoval;
     if (!removal) return kept("cleanup_off");
@@ -52,8 +66,8 @@ export class SessionDisposer {
         this.deps.warn(`[session] ${provider} の会話 ${sessionId} を消せませんでした: ${errorMessage(e)}`);
         return kept("unknown_answer");
       });
-    if (result.kind !== "gone") store.forgetLeftoversOf(provider, sessionId);
-    else for (const leftover of store.leftoversOf(provider, sessionId)) await this.dispose(leftover);
+    if (result.kind === "in_use") store.forgetLeftoversOf(provider, sessionId);
+    if (result.kind === "gone") for (const leftover of store.leftoversOf(provider, sessionId)) await this.dispose(leftover);
     return result;
   }
 

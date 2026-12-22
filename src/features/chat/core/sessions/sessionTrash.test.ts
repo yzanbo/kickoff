@@ -41,7 +41,7 @@ function prepare(provider: CliProvider = new CliProvider()) {
     features: ["chat"],
     provider,
     clock: { ...systemClock, now: () => time.now },
-    chat: { sessionsElsewhere: (ids) => (elsewhere === "unreadable" ? elsewhere : new Set(ids.filter((id) => elsewhere.includes(id)))) },
+    chat: { sessionsElsewhere: (ids) => (elsewhere === "unreadable" ? (ids.length > 0 ? elsewhere : new Set()) : new Set(ids.filter((id) => elsewhere.includes(id)))) },
   });
   const { store, project } = t;
   const newChat = (sessions: string[], parent: number | null = null) => {
@@ -216,6 +216,56 @@ test("サブエージェントを共に持つ会話（写した元・写した�
   assert.deepEqual(answers, { copy1: true, alone: false });
 });
 
+test("サブエージェントを共に持つ会話どうしは、使われているもの・まだ戻せるものがあれば残し、一緒に消すものどうしは互いを待たない", async () => {
+  const t = prepare();
+  const remove = t.provider.sessionRemoval!.remove;
+  t.provider.sessionRemoval!.remove = async (id, guards) => (guards.relativesInUse() ? { kind: "kept", reason: "referenced" } : remove(id, guards));
+  const purge = (...labels: string[]) => t.api("POST /api/trash/purge", { body: { ids: t.store.trash.ofKind("session").filter((r) => labels.includes(r.label)).map((r) => r.id) } });
+  t.newChat(["source", "copy1", "last1"]);
+  const other = t.newChat(["copy2"]);
+  t.copied("copy1", "source");
+  t.copied("copy2", "source");
+  await t.sweepAfter(HOUR);
+  await t.sweepAfter(EXPIRED);
+  assert.deepEqual([t.rows(), t.provider.asked], [["会話記録「copy1 の話」"], []], "copy2 のチャットが、同じサブエージェントを使っている");
+  t.store.chats.update(other.id, { session_id: "last2" });
+  await t.sweepAfter(HOUR);
+  await purge("会話記録「copy1 の話」");
+  assert.deepEqual([t.rows().length, t.provider.asked], [2, []], "copy2 は、まだ戻せる");
+  await purge("会話記録「copy1 の話」", "会話記録「copy2 の話」");
+  assert.deepEqual([t.rows(), [...t.provider.asked].sort()], [[], ["copy1", "copy2"]]);
+  await t.sweepAfter(HOUR);
+  await t.sweepAfter(EXPIRED);
+  assert.deepEqual([...t.provider.alive.keys()], ["last1"]);
+
+  // 写した会話と写し元の行が、一緒に消す時刻を過ぎたとき
+  t.newChat(["source", "copy", "last3"]);
+  t.copied("copy", "source");
+  await t.sweepAfter(HOUR);
+  assert.equal(t.rows().length, 2);
+  await t.sweepAfter(EXPIRED);
+  assert.deepEqual([t.rows(), [...t.provider.alive.keys()]], [[], ["last1", "last3"]]);
+});
+
+test("チャットを完全に消している途中の会話は、重なった毎時の片付けがゴミ箱の行に足さない", async () => {
+  const t = prepare();
+  const chat = t.newChat(["a"]);
+  await t.sweepAfter(HOUR);
+  const answer = Promise.withResolvers<void>();
+  const started = Promise.withResolvers<void>();
+  const remove = t.provider.sessionRemoval!.remove;
+  t.provider.sessionRemoval!.remove = async (id, guards) => (started.resolve(), await answer.promise, remove(id, guards));
+  await t.api("DELETE /api/chats/:chatId", { params: { chatId: chat.id } });
+  const purging = t.api("DELETE /api/trash/:itemId", { params: { itemId: t.store.trash.ofChat(chat.id)!.id } });
+  await started.promise;
+  await t.sweepAfter(HOUR);
+  assert.deepEqual([t.rows(), t.remembered()], [[], ["a"]]);
+  answer.resolve();
+  await purging;
+  await t.sweepAfter(HOUR);
+  assert.deepEqual([t.rows(), t.remembered(), [...t.provider.alive.keys()]], [[], [], []]);
+});
+
 test("一覧から選んで片付けた会話記録は、一度戻しても、また選んで片付けられる", async () => {
   const dir = tempDir();
   const SID = "00000000-0000-4000-8000-000000000001";
@@ -291,12 +341,33 @@ test("片付けられていない会話の知らせ: 消す時刻を 1 日過ぎ
   t.provider.answer = (id) => (id === "waiting" ? "referenced" : "unknown_answer");
   await t.sweepAfter(HOUR);
   await t.sweepAfter(EXPIRED);
-  assert.deepEqual([t.rows().length, await troubles()], [3, { stuck: [], sibling_since: null }]);
+  assert.deepEqual([t.rows().length, await troubles()], [3, { stuck: [], background: [], sibling_since: null }]);
   await t.sweepAfter(24 * HOUR);
-  assert.deepEqual(await troubles(), { stuck: [{ provider: "codex", reason: "unknown_answer", count: 2 }], sibling_since: null });
+  assert.deepEqual(await troubles(), { stuck: [{ provider: "codex", reason: "unknown_answer", count: 2 }], background: [], sibling_since: null });
   t.usedElsewhere("unreadable");
   await t.sweepAfter(HOUR);
   assert.equal((await troubles()).sibling_since, null, "読めなくなったばかりでは知らせない");
   await t.sweepAfter(24 * HOUR);
-  assert.deepEqual(await troubles(), { stuck: [], sibling_since: t.store.cleanupHealth.get("sibling")?.since });
+  assert.deepEqual(await troubles(), { stuck: [], background: [], sibling_since: t.store.cleanupHealth.get("sibling")?.since });
+  // 読めるようになれば、片付けるものがなくても知らせをやめる
+  t.usedElsewhere(["a", "b", "waiting"]);
+  await t.sweepAfter(HOUR);
+  t.usedElsewhere("unreadable");
+  t.store.cleanupHealth.note("sibling", "sibling_unreadable", "2026-01-01T00:00:00.000Z");
+  await t.sweepAfter(HOUR);
+  assert.ok((await troubles()).sibling_since);
+  t.usedElsewhere([]);
+  await t.sweepAfter(HOUR);
+  assert.equal((await troubles()).sibling_since, null);
+});
+
+test("片付けられていない会話の知らせ: 裏で使った一時の会話が 1 日たっても消せなければ、ゴミ箱に行がなくても知らせる", async () => {
+  const t = prepare();
+  t.provider.answer = () => "unknown_answer";
+  t.store.db.prepare("INSERT INTO session_disposals (provider, session_id, leftover_only, created_at) VALUES ('gemini', 'temp', 0, ?)").run(new Date(t.trashClock.now).toISOString());
+  const background = async () => (await t.api("GET /api/session-cleanup")).body.background;
+  await t.sweepAfter(2 * HOUR);
+  assert.deepEqual(await background(), []);
+  await t.sweepAfter(24 * HOUR);
+  assert.deepEqual(await background(), [{ provider: "gemini", count: 1 }]);
 });

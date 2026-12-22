@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { purgedText, purgeMessage, remainingLabel, remainingText } from "./trashText";
+import { expiryTitle, purgedText, purgeMessage, remainingLabel, remainingText } from "./trashText";
 
 test("remainingText: 消えるまでの残りを日・時間・分で", () => {
   const now = Date.parse("2026-11-14T00:00:00Z");
@@ -17,6 +17,15 @@ test("remainingLabel: 消そうとして消せなかったものは、残りの�
   const now = Date.parse("2026-11-14T00:00:00Z");
   assert.equal(remainingLabel({ expires_at, kept_reason: null }, now), "あと 12 分");
   assert.equal(remainingLabel({ expires_at, kept_reason: "referenced" }, now), "まだ消せません（ほかの会話が参照しています）");
+});
+
+test("expiryTitle: 消せなかったものは、過ぎた時刻を「に消えます」と言わない", () => {
+  const expires_at = "2026-11-14T00:12:00Z";
+  const before = Date.parse("2026-11-14T00:00:00Z");
+  const after = Date.parse("2026-11-15T00:00:00Z");
+  assert.match(expiryTitle({ expires_at, kept_reason: null }, before), /に消えます$/);
+  assert.match(expiryTitle({ expires_at, kept_reason: "timeout" }, after), /に消す予定でした。1 時間ごとに試し直します$/);
+  assert.match(expiryTitle({ expires_at, kept_reason: "timeout" }, before), /を過ぎたら、1 時間ごとに試し直します$/);
 });
 
 test("purgedText: 残したもの・外しただけのものは、消した数に入れずに理由と一緒に知らせる", () => {

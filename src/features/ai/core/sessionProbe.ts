@@ -60,11 +60,14 @@ async function probeCodex(home: string, executable: string): Promise<Check[]> {
     await rpc.exited(5000);
   }
   const { sessionRemoval } = new CodexProvider({ spawn, env });
+  const before = String(await sessionRemoval.exists!(SOURCE));
   return [
     ["写した会話が残っている間の元の会話", "残した（referenced）", said(await sessionRemoval.remove(SOURCE, guards))],
     ["写した会話", GONE, said(await sessionRemoval.remove(copy, guards))],
     ["元の会話", GONE, said(await sessionRemoval.remove(SOURCE, guards))],
     ["もうない会話", GONE, said(await sessionRemoval.remove(SOURCE, guards))],
+    ["ある会話がまだあるか", "true", before],
+    ["もうない会話がまだあるか", "false", String(await sessionRemoval.exists!(SOURCE))],
   ];
 }
 

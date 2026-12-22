@@ -227,6 +227,8 @@ export interface OrphanSession {
 export interface SessionCleanupTroubles {
   /** AI と理由ごとの件数 */
   stuck: { provider: ProviderId; reason: SessionKeptReason; count: number }[];
+  /** ゴミ箱に出さないもの（Kickoff が裏で使った一時の会話と、消した会話のサブエージェントの残り）の、AI ごとの件数 */
+  background: { provider: ProviderId; count: number }[];
   /** もう片方の Kickoff の DB を続けて読めなくなった時刻（使っているか確かめられず、どの会話も片付けられない。読めていれば null） */
   sibling_since: string | null;
 }
