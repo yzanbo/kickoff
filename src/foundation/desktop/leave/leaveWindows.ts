@@ -2,9 +2,10 @@
 // 同時に動く確かめは 1 つ（動いている間に次を頼まれたら、聞いているウィンドウを前に出して断る）。ウィンドウの番号は WebContents の ID
 import { app, BrowserWindow, dialog } from "electron";
 import { errorMessage } from "@shared/foundation/errors";
+import type { LeaveFinish, LeaveScope } from "@shared/foundation/ipc";
 import { lostOnExit, mustAskOnExit, type LeaveItem } from "@shared/foundation/leave";
 import { realTimers, sleep } from "@shared/foundation/time";
-import { appWindows, closeQuietly, windowsClosingWith } from "@/foundation/desktop/app/popouts";
+import { appWindows, closeQuietly, windowsClosingWith, windowsUnder } from "@/foundation/desktop/app/popouts";
 import { createRendererLifetimeWatcher } from "@/foundation/desktop/app/rendererLifetime";
 import type { ShutdownDrafts } from "@/foundation/desktop/app/shutdown";
 import { startupLog } from "@/foundation/desktop/app/startupLog";
@@ -53,13 +54,48 @@ const calls = createLeaveCalls({
   timers: realTimers,
 });
 // 閉じた・落ちた・読み込み直したウィンドウの返事は待たない
-const watchWindow = createRendererLifetimeWatcher((contents) => calls.lost(contents.id));
+const watchWindow = createRendererLifetimeWatcher((contents) => {
+  calls.lost(contents.id);
+  // 先に確かめてもらった画面がなくなったら、止めた入力を戻す（終える頼みがもう来ない）
+  for (const [id, p] of prepared) if (p.asker === contents.id) void finishPrepared(id, "release");
+});
 
 /** IPC の leave（画面からの返事） */
 export const leaveHandlers: IpcHandlers["leave"] = {
   reply: (e, id, reply) => calls.reply(e.sender.id, id, reply),
   dirtyFile: (e, root, paths) => dirtyFileElsewhere(e.sender.id, root, paths),
+  prepare: (e, scope, action) => {
+    watchWindow(e.sender);
+    return prepareFor(e.sender, scope, action);
+  },
+  finish: (e, id, how) => (prepared.get(id)?.asker === e.sender.id ? finishPrepared(id, how) : undefined),
 };
+
+/** 画面の仕事が済むのを待っている、確かめの済んだもの（入力は止めたまま） */
+const prepared = new Map<number, { asker: number; scope: LeaveScope; end: Extract<LeaveEnd, { ok: true }> }>();
+let lastPrepared = 0;
+
+async function prepareFor(asker: Electron.WebContents, scope: LeaveScope, action: string): Promise<number | null> {
+  const under = (id: number) => (windowsUnder(scope.windows).some((w) => w.webContents.id === id) ? null : scope.under);
+  // 閉じる・消すので、控えに残るものも聞く
+  const end = await confirmWindows({ under, needs: () => true, action });
+  if (!end.ok) return null;
+  if (asker.isDestroyed()) {
+    end.release();
+    return null;
+  }
+  prepared.set(++lastPrepared, { asker: asker.id, scope, end });
+  return lastPrepared;
+}
+
+async function finishPrepared(id: number, how: LeaveFinish): Promise<void> {
+  const p = prepared.get(id);
+  if (!p) return;
+  if (how !== "discard") prepared.delete(id);
+  if (how !== "release") await p.end.discard();
+  if (how === "close") for (const w of windowsUnder(p.scope.windows)) closeQuietly(w);
+  if (how !== "discard") p.end.release();
+}
 
 /** 頼んだウィンドウのほかで、書きかけのあるファイルを 1 つ探す（名前の変更・ゴミ箱・置換の前。返事のないウィンドウは、待つかを聞く） */
 async function dirtyFileElsewhere(asker: number, root: string, paths: string[]): Promise<string | null> {
@@ -85,6 +121,8 @@ let running: { asking: number | null } | null = null;
 interface ConfirmWindowsOptions {
   /** 確かめるウィンドウ（省けば全部） */
   windows?(): BrowserWindow[];
+  /** そのウィンドウで確かめる文書の見分けの頭（null・省けば全部） */
+  under?(window: number): string[] | null;
   needs(item: LeaveItem): boolean;
   /** 聞かずに見るだけ（聞くものがあれば進まない） */
   quiet?: boolean;
@@ -96,7 +134,7 @@ interface ConfirmWindowsOptions {
  * ウィンドウの書きかけを確かめる（ok なら入力は止めたまま。仕事が済んだら discard、やめる・失敗したら release を呼ぶ）。
  * ほかの確かめが動いていれば、聞いているウィンドウを前に出して断る
  */
-async function confirmWindows({ windows = appWindows, needs, quiet, action }: ConfirmWindowsOptions): Promise<LeaveEnd> {
+async function confirmWindows({ windows = appWindows, under = () => null, needs, quiet, action }: ConfirmWindowsOptions): Promise<LeaveEnd> {
   if (running) {
     frontAsking();
     return { ok: false };
@@ -115,7 +153,7 @@ async function confirmWindows({ windows = appWindows, needs, quiet, action }: Co
         },
         asker: (ids) => ids.find((id) => id === BrowserWindow.getFocusedWindow()?.webContents.id) ?? ids[0],
       },
-      { under: null, needs, quiet, action },
+      { under, needs, quiet, action },
     );
   } finally {
     running = null;

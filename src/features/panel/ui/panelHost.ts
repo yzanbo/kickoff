@@ -35,6 +35,9 @@ export function declareWindowPanel(key: string): () => void {
   return () => (windowPanelKey = undefined);
 }
 
+// ウィンドウの中身そのものの欄（declareWindowPanel。なければ null）
+export const declaredWindowPanel = (): string | null => windowPanelKey ?? null;
+
 /** その欄が、ウィンドウの中身そのものか（タブがなければ、⌘W でウィンドウを閉じる） */
 export const isWindowPanel = (key: string): boolean => key === windowPanelKey;
 

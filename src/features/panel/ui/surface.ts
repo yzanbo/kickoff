@@ -139,6 +139,8 @@ export interface SurfaceSpec<E = unknown> {
   onChatCreated?(chat: { id: number; project_id: number }): void;
   /** false: タブの種類のバッジ（「ノート」「サブ」「子」）を付けない（1 つの種類しか並ばない欄） */
   kindBadges?: false;
+  /** この欄のブラウザのタブは、AI が名指ししたときだけ操作する（タブを省いたときに選ばない） */
+  browserNamedOnly?: true;
   /** タブの列を隠せる欄か（チャットのパネル。設定の chatTabRowHidden で隠す。隠すとタブの列の道具も出ない） */
   hideableTabs?: boolean;
   /** タブがないときの案内の文 */

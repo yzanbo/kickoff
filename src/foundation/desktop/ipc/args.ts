@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Same } from "@shared/foundation/contract";
 import { HOME_FOLDER } from "@shared/foundation/path";
 import { webLinkOf } from "@shared/foundation/linkTarget";
-import { APP_MENU_PLACES, EXTERNAL_BROWSER_SETTINGS, EXTERNAL_TERMINALS, FOUNDATION_IPC } from "@shared/foundation/ipc";
+import { APP_MENU_PLACES, EXTERNAL_BROWSER_SETTINGS, EXTERNAL_TERMINALS, FOUNDATION_IPC, LEAVE_FINISHES } from "@shared/foundation/ipc";
 import { LEAVE_STEPS } from "@shared/foundation/leave";
 import { TAP_MODIFIERS } from "@shared/foundation/doubleTap";
 import { THEME_CHOICES } from "@shared/foundation/theme/backgrounds";
@@ -70,6 +70,8 @@ export const foundationArgs = {
   leave: {
     reply: z.tuple([positiveInt, z.discriminatedUnion("state", [z.object({ state: z.literal("working") }), z.object({ state: z.literal("waiting") }), z.object({ state: z.literal("done"), result: leaveResult })])]),
     dirtyFile: z.tuple([z.string().max(5000), z.array(z.string().max(4000)).max(20_000)]),
+    prepare: z.tuple([z.object({ windows: z.array(z.string().startsWith("/popout/").max(4000)).max(20), under: z.array(z.string().min(1).max(5000)).max(20) }), z.string().max(300)]),
+    finish: z.tuple([positiveInt, z.enum(LEAVE_FINISHES)]),
   },
   externalApps: {
     openPath: z.tuple([absolutePath]),

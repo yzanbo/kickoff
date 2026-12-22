@@ -64,7 +64,7 @@ function fakeWindows(
         front: () => {},
         asker: ([first]) => first,
       },
-      { under: null, needs: mustAskOnExit, ...o },
+      { under: () => null, needs: mustAskOnExit, ...o },
     );
   return { docs, log, held, run };
 }
@@ -165,10 +165,20 @@ test("「保存せずに進む」を選んだウィンドウは、以後は頼�
   assert.deepEqual([...w.held], [2]);
 });
 
-test("under は、文書の見分けの頭で絞る", async () => {
-  const w = fakeWindows({ 1: [doc("x/a"), doc("y/a")] });
-  assert.ok((await w.run({ under: ["x/"] })).ok);
+test("under は、ウィンドウごとに文書の見分けの頭で絞る（null のウィンドウは全部）", async () => {
+  const w = fakeWindows({ 1: [doc("x/a"), doc("y/a")], 2: [doc("y/b")] });
+  assert.ok((await w.run({ under: (window) => (window === 2 ? null : ["x/"]) })).ok);
   assert.deepEqual(w.docs[1].map((d) => d.key), ["y/a"]);
+  assert.deepEqual(w.docs[2], []);
+});
+
+test("discard を呼ばずに release したら（頼んだ仕事が失敗した）、「保存しない」と答えたものも残る", async () => {
+  const w = fakeWindows({ 1: [doc("a")] }, { answer: () => "discard" });
+  const end = await w.run();
+  assert.ok(end.ok);
+  end.release();
+  assert.deepEqual(w.docs[1].map((d) => d.key), ["a"]);
+  assert.deepEqual([...w.held], []);
 });
 
 test("quiet: 聞くものがあれば、聞かずに・入力を止めずに断る", async () => {

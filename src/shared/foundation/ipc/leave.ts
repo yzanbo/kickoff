@@ -2,6 +2,21 @@
 // 文の中身は渡さない（渡すのは見分け・題名・文の短い見分けだけ）
 import type { LeaveAnswer, LeaveItem, LeaveQuestion } from "@shared/foundation/leave";
 
+/** 画面が先に確かめてもらう範囲（どちらの配列も、当てはまるものが 1 つもなくてよい） */
+export interface LeaveScope {
+  /** 仕事が済んだら閉じる別ウィンドウの、行き先の頭（開いていれば、その書きかけを全部確かめる） */
+  windows: string[];
+  /** どのウィンドウで開いていても確かめる、文書の見分けの頭 */
+  under: string[];
+}
+
+/**
+ * 先に確かめたものの終え方。discard = 「保存しない」と答えたものを捨てる（入力は止めたまま） / close = 捨てて、範囲の別ウィンドウを閉じ、入力を戻す /
+ * release = 何も捨てずに入力を戻す。close か release で終わり
+ */
+export const LEAVE_FINISHES = ["discard", "close", "release"] as const;
+export type LeaveFinish = (typeof LEAVE_FINISHES)[number];
+
 /** 書きかけ 1 つの指し方（描き直しで登録し直されても引けるよう、登録の番号では指さない） */
 export type LeaveAddress = Pick<LeaveItem, "key" | "step" | "stamp">;
 

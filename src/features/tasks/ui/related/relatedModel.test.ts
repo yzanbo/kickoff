@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { refRowPlace, relatedTitle } from "./relatedModel";
+import { refRowPlace, relatedEnd, relatedTitle } from "./relatedModel";
 
 test("relatedTitle: 名前が分からない間は番号だけ", () => {
   assert.equal(relatedTitle(134, "一覧を直す"), "タスク 0134 の関連 — 一覧を直す");
@@ -13,4 +13,11 @@ test("refRowPlace: チャットとタスクは本体、ほかはタブ。見つ�
   assert.equal(refRowPlace({ kind: "task", projectId: null, number: 3 }, false), "main");
   assert.equal(refRowPlace({ kind: "file", path: "a.ts" }, true), "none");
   assert.equal(refRowPlace(null, false), "none");
+});
+
+test("relatedEnd: タスクが消えても、書きかけがあれば片付くまで閉じない", () => {
+  assert.equal(relatedEnd(false, false), "open");
+  assert.equal(relatedEnd(false, true), "open");
+  assert.equal(relatedEnd(true, true), "notice");
+  assert.equal(relatedEnd(true, false), "close");
 });

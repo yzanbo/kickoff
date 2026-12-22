@@ -11,5 +11,7 @@ export const relatedSurface = defineSurface({
   alwaysOpen: true,
   emptyHint: "左の一覧から選んでください",
   kindBadges: false,
+  // 利用者が資料として見ているページを、AI がほかのページへ動かさないように
+  browserNamedOnly: true,
   className: "as-sidebar",
 });

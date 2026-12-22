@@ -26,7 +26,7 @@ export { defineSurface, draftScope, panelKey, panelSurfaces, parsePanelKey, wind
 export { defineTabKind, panelTabs, type TabFaceProps, type TabMenuProps, type TabPageProps } from "./kind";
 export { projectOfPanel } from "./surfaces";
 export { panelKeys } from "./keys";
-export { declareWindowPanel, tabKeysPanelKey } from "./panelHost";
+export { declaredWindowPanel, declareWindowPanel, tabKeysPanelKey } from "./panelHost";
 export {
   allPanels,
   createPanelStore,
@@ -44,6 +44,7 @@ export {
   startPanelServerEvents,
   subscribePanels,
   surfaceOf,
+  surfaceSpecOf,
   takePanels,
   usePanelOpen,
   usePanelState,

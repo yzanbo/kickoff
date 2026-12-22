@@ -19,6 +19,9 @@ export function normalizeBrowserUrl(input: string): string | null {
   return `${local ? "http" : "https"}://${s}`;
 }
 
+// タブを省いたときに操作するタブ（このプロジェクトの、いちばん新しいもの。名指しだけのタブは選ばない）
+export const defaultTabId = (tabs: readonly BrowserTabInfo[], projectId: number): number | undefined => tabs.filter((t) => t.project_id === projectId && !t.named_only).at(-1)?.id;
+
 /** タブの一覧の文（このチャットのプロジェクトのタブを先に） */
 export function formatTabs(tabs: BrowserTabInfo[], projectId: number, lastUsed: number | null): string {
   if (tabs.length === 0) return "ブラウザのタブはまだありません。browser_open で開いてください。";

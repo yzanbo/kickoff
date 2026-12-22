@@ -122,6 +122,20 @@
     margin: 16px;
   }
 
+  /* 書きかけのまま、ノートがなくなったとき */
+
+  .note-gone {
+    margin: 16px;
+    font-size: var(--fs-13);
+  }
+
+  .note-gone-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+  }
+
   /* そのまま表示するファイル・Excel の中身の包み（ノートのチャットの欄を横に並べても、中は .note-body と同じ縦の並びのまま） */
 
   .note-file-content {

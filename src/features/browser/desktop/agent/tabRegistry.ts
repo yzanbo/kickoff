@@ -8,6 +8,7 @@ export interface Entry {
   wc: WebContents;
   tabKey: string;
   projectId: number | null;
+  namedOnly: boolean;
 }
 
 /** 登録したタブ（WebContents の ID ごと） */
@@ -40,7 +41,7 @@ export function afterKeyOf(request: RevealRequest): string | null | undefined {
   return liveEntry(request.after)?.tabKey;
 }
 
-export const infoOf = ({ wc, projectId }: Entry): BrowserTabInfo => ({ id: wc.id, project_id: projectId, url: wc.getURL(), title: wc.getTitle(), loading: wc.isLoading() });
+export const infoOf = ({ wc, projectId, namedOnly }: Entry): BrowserTabInfo => ({ id: wc.id, project_id: projectId, named_only: namedOnly, url: wc.getURL(), title: wc.getTitle(), loading: wc.isLoading() });
 
 /** そのキーのタブ（まだ登録されていなければ、登録されるまで ms 待つ。間に合わなければ message のエラー） */
 export async function waitForTab(tabKey: string, ms: number, message: string): Promise<Entry> {
@@ -50,15 +51,15 @@ export async function waitForTab(tabKey: string, ms: number, message: string): P
 }
 
 /** 画面のブラウザのタブ（webview）を登録する（頼んできた画面の中の webview に限る） */
-export function registerTab(e: IpcMainEvent, webContentsId: number, tabKey: string, projectId: number | null) {
+export function registerTab(e: IpcMainEvent, webContentsId: number, tabKey: string, projectId: number | null, namedOnly: boolean) {
   const wc = webContents.fromId(webContentsId);
   if (!isOurWebview(e.sender, wc)) return;
   const known = entries.get(webContentsId);
   if (known) {
-    entries.set(webContentsId, { ...known, tabKey, projectId });
+    entries.set(webContentsId, { ...known, tabKey, projectId, namedOnly });
     return;
   }
-  const entry: Entry = { wc, tabKey, projectId };
+  const entry: Entry = { wc, tabKey, projectId, namedOnly };
   entries.set(webContentsId, entry);
   wc.once("destroyed", () => {
     if (entries.get(webContentsId) === entry) entries.delete(webContentsId);

@@ -33,10 +33,12 @@ import { DrawioEditToggle } from "@/foundation/ui/kit/drawio/DrawioEditToggle";
 import { NoteTitleField } from "./NoteTitleField";
 import { useNoteTitle } from "./useNoteTitle";
 import { isTextViewer, noteSharesWithAi, noteViewerOf, type NoteTextViewer } from "./viewers/noteViewerModel";
+import { NoteGoneNotice } from "./NoteGoneNotice";
 import { NoteFileView } from "./viewers/NoteFileView";
 import { NoteOutsideButtons } from "./viewers/NoteOutsideButtons";
 import { NoteHeadMore, useNoteHeadFit } from "./NoteHeadMore";
 import { cx } from "@/foundation/ui/lib/cx";
+import { noteDocKey } from "@/features/notes/ui/noteLeave";
 import { noteAddonImpl } from "@/features/notes/ui/noteAddons";
 import { noteFileUrl } from "@/features/notes/ui/notePaths";
 import { NoteAudioBar } from "./NoteAudioBar";
@@ -222,7 +224,9 @@ function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, a
       )}
       {(doc.saveError || doc.draftLost) && <ErrorText message={doc.saveError ?? DRAFT_LOST_TEXT} className="note-message" />}
       <NoteChatBody chat={chat} projectId={projectId} path={path}>
-        {doc.loadError ? (
+        {doc.goneDirty ? (
+          <NoteGoneNotice text={() => doc.text() ?? ""} noteKey={noteDocKey(projectId, area, path)} />
+        ) : doc.loadError ? (
           <ErrorText message={doc.loadError} className="note-message" />
         ) : doc.initial === null ? (
           <p className="muted small note-message">読み込み中…</p>

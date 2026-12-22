@@ -71,6 +71,9 @@ export function useHasUnsaved(filter: (entry: UnsavedEntry) => boolean): boolean
   return useCell(entries, (list) => list.some((e) => filter(e) && e.dirty()));
 }
 
+// 開いた・閉じた・書きかけの有無が変わったときに呼ぶ（描く所の外から見る。やめるときは返り値を呼ぶ）
+export const onUnsavedChange = (listener: () => void): (() => void) => entries.subscribe(listener);
+
 const sameItems = (a: readonly UnsavedEntry[], b: readonly UnsavedEntry[]) => a.length === b.length && a.every((e, i) => e === b[i]);
 
 /** 開いている文書のうち filter に当てはまるもの（開く・閉じると描き直す。書きかけの有無では描き直さない） */

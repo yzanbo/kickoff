@@ -1,5 +1,5 @@
 // この Mac のアプリの API のうち、機能と土台の部品が使う小さなもの（window.kickoff はブラウザ（スマホ・ほかのブラウザ）で開いた画面にはない）
-import type { LeaveReply, LeaveRequest } from "@shared/foundation/ipc";
+import type { LeaveFinish, LeaveReply, LeaveRequest, LeaveScope } from "@shared/foundation/ipc";
 
 /** この Mac のアプリの中か */
 export const inDesktopApp = (): boolean => typeof window !== "undefined" && window.kickoff !== undefined;
@@ -24,6 +24,12 @@ export const onLeaveRequest = (handler: (window: number, id: number, request: Le
 
 /** ほかのウィンドウで開いている、作業場所（root）の paths の中の書きかけのあるファイル（ブラウザで開いた画面では null） */
 export const dirtyFileElsewhere = (root: string, paths: string[]): Promise<string | null> => window.kickoff?.leave.dirtyFile(root, paths) ?? Promise.resolve(null);
+
+/** 全部のウィンドウの、範囲の中の書きかけを先に確かめてもらう（進んでよければ終えるときに渡す番号、やめたら null。ブラウザで開いた画面では undefined） */
+export const prepareLeaveEverywhere = (scope: LeaveScope, action: string): Promise<number | null> | undefined => window.kickoff?.leave.prepare(scope, action);
+
+/** 先に確かめたものの仕事を終える */
+export const finishLeaveEverywhere = async (id: number, how: LeaveFinish): Promise<void> => window.kickoff?.leave.finish(id, how);
 
 /** 書きかけの確かめの頼みに返事をする */
 export const replyLeave = (id: number, reply: LeaveReply): void => window.kickoff?.leave.reply(id, reply);

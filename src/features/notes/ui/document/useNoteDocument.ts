@@ -3,6 +3,7 @@ import type { FileContent } from "@shared/foundation/fileTypes";
 import { baseName } from "@shared/foundation/path";
 import { safeNoteName } from "@shared/notes/names";
 import { notesApi } from "@/features/notes/ui/api";
+import { ApiError } from "@/foundation/ui/api/http";
 import { errorText } from "@/foundation/ui/query";
 import { useDocument } from "@/foundation/ui/document/useDocument";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
@@ -45,6 +46,8 @@ export function useNoteDocument(projectId: number, area: NoteArea, path: string,
   return {
     ...doc,
     loadError: doc.file === undefined && doc.error ? errorText(doc.error) : null,
+    // 書いたあとで、ノートがなくなった（保存する先がない）
+    goneDirty: doc.file === undefined && doc.dirty && doc.error instanceof ApiError && doc.error.status === 404,
     /** 保存の失敗の文 */
     saveError: doc.base && doc.status === "error" ? errorText(doc.error) : null,
     /**

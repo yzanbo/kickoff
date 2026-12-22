@@ -15,6 +15,7 @@ export type { BlameLines, ChangeMark, ChangeMarks, FileChange, FilesChangesPaneP
 export type { Selection } from "./tabSelection";
 export { FileTree, siblingNameError, type TreeMulti } from "./FileTree";
 export { FILE_DRAG, openPlacedFile } from "./fileTabs";
+export { followPlacedFiles } from "./placedFiles";
 export type { FileRename } from "./useFileOps";
 export { useCodeMenu } from "./useCodeMenu";
 /** パスの右クリックの項目（外のアプリ・パスのコピー。git の履歴のコミットのファイルも使う） */

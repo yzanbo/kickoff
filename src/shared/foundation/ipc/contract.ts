@@ -6,7 +6,7 @@ import type { TapModifier } from "@shared/foundation/doubleTap";
 import type { AppMenuItemSpec, AppMenuPassKey, AppMenuSequenceKey } from "./appMenu";
 import type { CoreStatus } from "./core";
 import type { ExternalBrowserId, ExternalBrowserSetting, ExternalTerminalId } from "./externalApps";
-import type { LeaveReply, LeaveRequest } from "./leave";
+import type { LeaveFinish, LeaveReply, LeaveRequest, LeaveScope } from "./leave";
 import type { LoginItemState } from "./loginItem";
 import type { NotifyRequest, NotifyResult, StateBadges } from "./notifications";
 import type { ThemeChoice } from "@shared/foundation/theme/backgrounds";
@@ -99,6 +99,10 @@ export const FOUNDATION_IPC = {
     reply: send<[id: number, reply: LeaveReply]>(),
     /** 呼んだウィンドウのほかで開いている、作業場所（root）の paths の中の書きかけのあるファイル（なければ null。返事のないウィンドウを待つのをやめたら失敗） */
     dirtyFile: invoke<[root: string, paths: string[]], string | null>(),
+    /** 画面の仕事（タスクを消すなど）の前に、全部のウィンドウの範囲の中の書きかけを確かめる。進んでよければ入力を止めたまま番号を返す（やめたら null）。番号は finish で必ず終える */
+    prepare: invoke<[scope: LeaveScope, action: string], number | null>(),
+    /** prepare の番号の仕事を終える */
+    finish: invoke<[id: number, how: LeaveFinish]>(),
   },
   /** アプリの外で開く（Finder・VS Code・外部のターミナル・ブラウザ） */
   externalApps: {

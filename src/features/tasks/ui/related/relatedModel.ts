@@ -13,3 +13,7 @@ export function refRowPlace(target: RefOpen | null, missing: boolean): RefRowPla
   if (target === null || missing) return "none";
   return target.kind === "chat" || target.kind === "task" ? "main" : "tab";
 }
+
+// タスクが消えたかと、このウィンドウに書きかけが残っているかから、ウィンドウをどうするか（open = そのまま / notice = 消えたと知らせて、片付くのを待つ / close = 閉じる）。
+// 消えた知らせとゴミ箱の知らせはどちらが先に届くか分からないので、いまの値だけで決める
+export const relatedEnd = (gone: boolean, dirty: boolean): "open" | "notice" | "close" => (!gone ? "open" : dirty ? "notice" : "close");

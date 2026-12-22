@@ -7,10 +7,12 @@ import { PROPOSAL_KIND_LABELS, TASK_NAME_MAX, TASK_TEXT_MAX, type CandidateItem,
 import { confirm, prompt, reportFailure, type AskCheck } from "@/foundation/ui/kit/ask";
 import { worktreeLabel } from "@/foundation/ui/workplace/WorktreePicker";
 import { worktreesStore } from "@/foundation/ui/workplace/worktreesStore";
-import { confirmLeaveNote, confirmLeaveNotesUnder, trashNote } from "@/features/notes/ui";
+import { confirmLeaveNote, noteDocKey, trashNote } from "@/features/notes/ui";
 import { confirmRemoveWorktree } from "@/features/worktrees/ui";
 import { tasksApi } from "./api";
 import { taskDraftRemoval } from "./detail/addDrafts";
+import { prepareLeave } from "./prepareLeave";
+import { taskWindowHeads } from "./related/relatedWindow";
 import { forgetCandidateItem, forgetTask, putCandidateItem, putTaskDetail } from "./stores";
 import { closingChecksOf, closingChoicesOf, closingPicksOf, doneConfirmTitle, NO_CLOSING_CHOICES, type ClosingChoices, type StateAction } from "./taskStateModel";
 
@@ -19,6 +21,9 @@ function report(title: string, e: unknown): null {
   void reportFailure(title)(e);
   return null;
 }
+
+// そのタスクのフォルダの中のノートの見分けの頭（未保存の登録簿の key）
+const notesHeadOf = (projectId: number, task: TaskSummary): string => `${noteDocKey(projectId, "notes", taskFolderPath(task.folder))}/`;
 
 /**
  * 取消の理由を聞く（複数行。前に書いた理由を下書きに入れる。checks は欄の下に添える）。やめたら null。
@@ -171,15 +176,22 @@ export async function editCancelReason(projectId: number, task: TaskSummary): Pr
 
 /** 名前（フォルダの名前）を変える。中のファイルも動くので、開いている書きかけを先に聞く */
 export async function renameTask(projectId: number, task: TaskSummary, name: string): Promise<void> {
-  if (!(await confirmLeaveNotesUnder(projectId, "notes", taskFolderPath(task.folder)))) return;
   try {
-    putTaskDetail(projectId, await tasksApi("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: task.number }, body: { name } }));
+    const leave = await prepareLeave({ windows: [], under: [notesHeadOf(projectId, task)] }, "タスクの名前を変えます。");
+    if (!leave) return;
+    try {
+      // 変えたあとは開いているノートの見分け（パス）が変わり、捨てるものを引けなくなるので、先に捨てる
+      await leave.discard();
+      putTaskDetail(projectId, await tasksApi("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: task.number }, body: { name } }));
+    } finally {
+      await leave.release();
+    }
   } catch (e) {
     report("名前を変えられませんでした", e);
   }
 }
 
-/** タスクを消す（フォルダは Kickoff のゴミ箱へ・管理の情報は消す）。消したら true */
+/** タスクを消す（フォルダは Kickoff のゴミ箱へ・管理の情報は消す。そのタスクの別ウィンドウは閉じる）。消したら true */
 export async function deleteTask(projectId: number, task: TaskSummary): Promise<boolean> {
   const ok = await confirm({
     title: `タスク「${taskTitle(task)}」を消しますか？`,
@@ -187,12 +199,20 @@ export async function deleteTask(projectId: number, task: TaskSummary): Promise<
     confirmLabel: "消す",
     danger: true,
   });
-  if (!ok || !(await confirmLeaveNotesUnder(projectId, "notes", taskFolderPath(task.folder)))) return false;
+  if (!ok) return false;
   try {
-    const before = taskDraftRemoval(projectId, task.number);
-    await tasksApi("DELETE /api/projects/:projectId/tasks/:number", { params: { projectId, number: task.number } });
-    if (taskDraftRemoval(projectId, task.number) === before) await forgetTask(projectId, task.number);
-    return true;
+    const leave = await prepareLeave({ windows: taskWindowHeads({ projectId, number: task.number }), under: [notesHeadOf(projectId, task)] }, "タスクを消します。");
+    if (!leave) return false;
+    try {
+      const before = taskDraftRemoval(projectId, task.number);
+      await tasksApi("DELETE /api/projects/:projectId/tasks/:number", { params: { projectId, number: task.number } });
+      // 消せたと決まってから捨てる（消せなければ、「保存しない」と答えたものも残す）
+      await leave.close();
+      if (taskDraftRemoval(projectId, task.number) === before) await forgetTask(projectId, task.number);
+      return true;
+    } finally {
+      await leave.release();
+    }
   } catch (e) {
     report("タスクを消せませんでした", e);
     return false;

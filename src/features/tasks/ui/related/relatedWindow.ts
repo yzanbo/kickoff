@@ -1,10 +1,11 @@
 // タスク関連ウィンドウ: タスクの画面から開いたもの（ノート・コード・PR・Issue・CI・ブラウザ）を、タスクの画面を残したままタブで並べる別ウィンドウ。
 // タスクごとに 1 つを使い回し（行き先がプロジェクトと番号だけなので、もう開いていればメインプロセスがそのウィンドウを前に出す）、いつも Kickoff の本体より前に置く。
 // 開く頼みの受け渡しは土台の windowRequests.ts
-import { openPopout } from "@/foundation/ui/navigation/popout";
+import { openPopout, popoutPath } from "@/foundation/ui/navigation/popout";
 import { onWindowMessage } from "@/foundation/ui/navigation/windowBus";
 import { createWindowRequests } from "@/foundation/ui/navigation/windowRequests";
 import { declareWindowPanel, mapTabs, ownScopedPanelsOnly, panelKey, windowScope, type WindowScope } from "@/features/panel/ui";
+import { followPlacedFiles } from "@/features/files/ui";
 import { movedNoteTab } from "@/features/notes/ui";
 import { relatedTitle } from "./relatedModel";
 import type { TaskItem, TaskPlace } from "./taskItem";
@@ -18,6 +19,9 @@ export const relatedScope = ({ projectId, number }: TaskPlace): WindowScope => w
 
 /** 頼み（宛先はタスク。中身は開くもの） */
 const requests = createWindowRequests<TaskItem>("taskRelated");
+
+// そのタスクを消すとき、一緒に確かめて閉じる別ウィンドウの行き先の頭
+export const taskWindowHeads = ({ projectId, number }: TaskPlace): string[] => [popoutPath({ kind: "taskRelated", projectId, number })];
 
 /** このウィンドウがタスク関連ウィンドウなら、どのタスクのものか */
 let here: string | null = null;
@@ -37,7 +41,7 @@ export function openTaskItem(place: TaskPlace, name: string | null, item: TaskIt
   });
 }
 
-/** タスク関連ウィンドウ: 自分の欄だけを持ち、頼みを受け始め、ほかのウィンドウで動かしたノートのタブを付け替える。やめるときは返り値を呼ぶ */
+/** タスク関連ウィンドウ: 自分の欄だけを持ち、頼みを受け始め、ほかのウィンドウで動かしたノート・コードのタブを付け替える。やめるときは返り値を呼ぶ */
 export function startRelatedWindow(place: TaskPlace): () => void {
   const panel = panelKey("task", relatedScope(place));
   // このウィンドウが書くのは自分の欄だけ（ツールパネルの保存を、起動したときに読んだ古い写しで上書きしない）
@@ -46,6 +50,7 @@ export function startRelatedWindow(place: TaskPlace): () => void {
   const offs = [
     declareWindowPanel(panel),
     onWindowMessage("noteMoved", (m) => mapTabs("note", movedNoteTab(m), [panel])),
+    followPlacedFiles(panel),
     requests.receive(placeKey(place), (item) => openItemTab(panel, place.projectId, item)),
   ];
   return () => {

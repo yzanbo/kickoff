@@ -96,6 +96,10 @@ export function appWindows(): BrowserWindow[] {
 /** 本体を閉じると一緒に閉じる別ウィンドウ（aboveMain で本体を親に持つもの） */
 export const windowsClosingWith = (main: BrowserWindow): BrowserWindow[] => [...popouts.values()].filter((w) => !w.isDestroyed() && w.getParentWindow() === main);
 
+/** 行き先がその頭のどれかに当てはまる、開いている別ウィンドウ（後ろに続いてよいのは次の項目だけ。タスク 1 の頭で、タスク 12 のウィンドウを選ばない） */
+export const windowsUnder = (heads: readonly string[]): BrowserWindow[] =>
+  [...popouts].flatMap(([route, w]) => (!w.isDestroyed() && heads.some((head) => route === head || route.startsWith(`${head}&`)) ? [w] : []));
+
 /** 別ウィンドウを、閉じ方を聞かずに閉じる（確かめが済んだもの） */
 export function closeQuietly(win: BrowserWindow): void {
   closingQuietly.add(win);

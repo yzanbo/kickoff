@@ -20,8 +20,8 @@ export interface LeaveSessionPort {
 }
 
 export interface LeaveSessionOptions {
-  /** 確かめる文書の見分けの頭（null なら全部） */
-  under: string[] | null;
+  /** そのウィンドウで確かめる文書の見分けの頭（null なら全部） */
+  under(window: number): string[] | null;
   /** 聞くものか */
   needs(item: LeaveItem): boolean;
   /** 聞かずに見るだけ（聞くものがあれば進まない。利用者が席を外しているかもしれないとき） */
@@ -66,7 +66,7 @@ export async function runLeaveSession(port: LeaveSessionPort, { under, needs, qu
   };
   /** まだ答えを聞いていない書きかけ */
   const listOpen = async (): Promise<LeaveItem[]> => {
-    const results = await Promise.all(windows().map((w) => call(w, { kind: "list", under })));
+    const results = await Promise.all(windows().map((w) => call(w, { kind: "list", under: under(w) })));
     return results.flatMap((r) => (r?.kind === "items" ? r.items : [])).filter((i) => needs(i) && !drops.has(idOf(i)));
   };
   const hold = () =>
