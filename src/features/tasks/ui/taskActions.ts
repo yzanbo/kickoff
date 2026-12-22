@@ -2,17 +2,14 @@
 import { taskTitle } from "@shared/chat/chatTask";
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
 import { candidateNotePath, taskFolderPath } from "@shared/tasks/names";
-import { PROPOSAL_KIND_LABELS, TASK_NAME_MAX, TASK_TEXT_MAX, type CandidateItem, type CandidateState, type TaskDetail, type TaskMoveVia, type TaskSummary } from "@shared/tasks/types";
+import { TASK_NAME_MAX, TASK_TEXT_MAX, type CandidateItem, type CandidateState, type TaskDetail, type TaskMoveVia, type TaskSummary } from "@shared/tasks/types";
 import { confirm, prompt, reportFailure } from "@/foundation/ui/kit/ask";
-import { worktreeLabel } from "@/foundation/ui/workplace/WorktreePicker";
-import { worktreesStore } from "@/foundation/ui/workplace/worktreesStore";
 import { confirmLeaveNote, confirmLeaveNotesUnder, trashNote } from "@/features/notes/ui";
-import { confirmRemoveWorktree } from "@/features/worktrees/ui";
 import { tasksApi } from "./api";
 import { askCancelTask } from "./closing/CancelTaskDialog";
 import { taskDraftRemoval } from "./detail/addDrafts";
 import { forgetCandidateItem, forgetTask, putCandidateItem, putTaskDetail } from "./stores";
-import { closingChecksOf, closingChoicesOf, closingPicksOf, doneConfirmTitle, NO_CLOSING_CHOICES, type ClosingChoices, type StateAction } from "./taskStateModel";
+import type { StateAction } from "./taskStateModel";
 
 /** 失敗をお知らせで出す（呼ぶ側は null を受けて何もしない） */
 function report(title: string, e: unknown): null {
@@ -24,15 +21,6 @@ function report(title: string, e: unknown): null {
 async function askCancelReason(title: string, draft: string | null, confirmLabel: string): Promise<string | null> {
   const answer = await prompt({ title, label: "取消の理由", initial: draft ?? "", multiline: true, maxLength: TASK_TEXT_MAX, confirmLabel });
   return answer?.value ?? null;
-}
-
-/** 完了のダイアログに添える選び（タスクのチャットとワークツリーの一覧を取り直す。読めなければ添えずに進める） */
-async function loadClosingChoices(projectId: number, number: number): Promise<ClosingChoices> {
-  const [detail, worktrees] = await Promise.all([
-    tasksApi("GET /api/projects/:projectId/tasks/:number", { params: { projectId, number } }).catch(() => null),
-    worktreesStore.reload(projectId).catch(() => undefined),
-  ]);
-  return detail ? closingChoicesOf(detail.chats, worktrees) : NO_CLOSING_CHOICES;
 }
 
 /** 「＋」: タイトルを聞いてタスク候補（タスク候補/フォルダ/タイトル.md。heading が null なら直下）を作る。作った候補を返す（開くのは呼ぶ側） */
@@ -89,34 +77,20 @@ export async function trashCandidateItem(projectId: number, item: CandidateItem)
 }
 
 /**
- * 状態を移す（完了は確かめ、取消は理由を聞く（省ける）、ほかはそのまま移す。どれもやめたら移さない）。変えたあとの 1 件を返す。
+ * 状態を移す（取消はダイアログで理由（省ける）と片付けを聞く。ほかはそのまま移す。やめたら移さない）。変えたあとの 1 件を返す。
  * 状態のメニュー・一覧の行を状態の小見出しへ落としたとき・1 件の画面の知らせのボタンで同じ（via に移し方を書き、コアが青へ入れるかを決める）。
- * 確かめのボタンの文は AI の確かめのカードと同じ（PROPOSAL_KIND_LABELS）。
- * 取消のダイアログは、片付けの選びも聞いてコアの片付けの手順で取消にする（closing/CancelTaskDialog）
+ * 完了へはここから移せない（完了確認の画面が片付けと一緒に移す。closing/useClosing）
  */
 export async function moveTaskState(projectId: number, task: TaskSummary, action: StateAction, via: TaskMoveVia): Promise<TaskDetail | null> {
-  const params = { projectId, number: task.number };
   if (action.disabled !== null) return null;
   if (action.kind === "cancel") return askCancelTask(projectId, task);
-  const choices = action.kind === "done" ? await loadClosingChoices(projectId, task.number) : NO_CLOSING_CHOICES;
-  const checks = closingChecksOf(choices, worktreeLabel);
-  let checked: boolean[] = [];
-  if (action.kind === "done") {
-    const answer = await confirm({ title: doneConfirmTitle(task), confirmLabel: PROPOSAL_KIND_LABELS.done, checks });
-    if (!answer) return null;
-    checked = answer.checked;
-  }
-  const picks = closingPicksOf(choices, checked);
-  let detail: TaskDetail;
   try {
-    detail = await tasksApi("PATCH /api/projects/:projectId/tasks/:number", { params, body: { state: action.to, via, ...(picks.archive ? { archive_chats: true } : {}) } });
+    const detail = await tasksApi("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: task.number }, body: { state: action.to, via } });
     putTaskDetail(projectId, detail);
+    return detail;
   } catch (e) {
     return report("状態を変えられませんでした", e);
   }
-  // 変えられてから、選んだワークツリーをいつものダイアログで 1 つずつ消す（やめても状態は戻さない。失敗はダイアログが知らせる）
-  for (const w of picks.worktrees) await confirmRemoveWorktree(projectId, w, worktreeLabel(w));
-  return detail;
 }
 
 /** 片付けの知らせを閉じる（×。片付けず、状態も変えない） */

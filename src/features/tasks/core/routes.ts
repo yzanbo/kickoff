@@ -107,8 +107,6 @@ export function taskRoutes(d: {
           if (body.cancel_reason !== undefined) await edits.setCancelReason(projectId, number, body.cancel_reason, "user");
           if (body.impl_workplace !== undefined) await edits.recordImplWorkplace(projectId, number, body.impl_workplace);
         }
-        // 状態を変えられてから（移せなければ上で 400 になり、チャットはそのまま）
-        if (body.archive_chats && (body.state === "done" || body.state === "cancelled")) await chats.archiveChats(projectId, s.require(projectId, number));
         return s.detail(projectId, number);
       },
     },

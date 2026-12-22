@@ -368,8 +368,6 @@ export interface TaskPatch {
   via?: TaskMoveVia;
   cancel_reason?: string;
   name?: string;
-  /** 完了・取消にしたあと、つないだチャットもアーカイブする（作業中のものは除く。ほかの移り方では何もしない） */
-  archive_chats?: boolean;
   /** 頼んだチャットの作業場所（実行する・続けるで頼んだとき。実装の作業場所として記録する） */
   impl_workplace?: TaskWorkplace;
 }

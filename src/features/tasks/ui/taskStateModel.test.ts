@@ -1,18 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { makeChat } from "@shared/chat/testing";
-import { makeWorktree } from "@shared/foundation/testing/data";
 import type { TaskLock } from "@shared/tasks/lock";
 import { makeTaskSummary } from "@shared/tasks/testing";
 import {
-  closingChecksOf,
-  closingChoicesOf,
-  closingPicksOf,
-  doneConfirmTitle,
   firstLine,
   lockChatOpenOf,
   moveLockOf,
-  remainingWorktrees,
   stateActionsOf,
   stateMenuOf,
 } from "./taskStateModel";
@@ -134,41 +127,8 @@ test("人が移せない理由: ロック中は人が状態を移すときの知
   assert.deepEqual(stateActionsOf(locked), stateActionsOf({ ...locked, lock: null }));
 });
 
-test("完了にする確かめ: 見出しだけで、チェックのないステップが残っていても添え書きはない", () => {
-  assert.equal(doneConfirmTitle(makeTaskSummary(63, { name: "一覧", steps_total: 5, steps_checked: 3 })), "「0063 一覧」を完了にしますか？");
-});
-
 test("理由の 1 行目: 空の行を飛ばし、書かれていなければ null", () => {
   assert.equal(firstLine("\n  要らなくなった  \n詳しく"), "要らなくなった");
   assert.equal(firstLine(null), null);
   assert.equal(firstLine("\n \n"), null);
-});
-
-test("残っているワークツリー: タスクのチャットが作業しているもののうち、本体・フォルダのなくなったものを除く（一覧が届く前は出さない）", () => {
-  const chats = [makeChat(1, { worktree_path: "/wt/a" }), makeChat(2, { worktree_path: "/wt/gone" }), makeChat(3, { worktree_path: null }), makeChat(4, { worktree_path: "/wt/a" })];
-  const worktrees = [makeWorktree("/repo", { branch: "main", main: true }), makeWorktree("/wt/a", { branch: "feat-a" }), makeWorktree("/wt/gone", { prunable: true }), makeWorktree("/wt/other")];
-  assert.deepEqual(remainingWorktrees(chats, worktrees).map((w) => w.path), ["/wt/a"]);
-  assert.deepEqual(remainingWorktrees(chats, undefined), []);
-});
-
-test("完了・取消のダイアログのチェック: チャットがあればアーカイブ、残っているワークツリーごとに続けて消す。選んだものはチェックの順で読む", () => {
-  const worktrees = [makeWorktree("/wt/a", { branch: "feat-a" }), makeWorktree("/wt/b", { branch: "feat-b" })];
-  const chats = [makeChat(1, { worktree_path: "/wt/a" }), makeChat(2, { worktree_path: "/wt/b", archived_at: "2026-12-01T00:00:00.000Z" })];
-  const both = closingChoicesOf(chats, worktrees);
-  assert.equal(both.openChats, 1);
-  const checks = closingChecksOf(both, (w) => w.branch ?? "");
-  assert.deepEqual(checks.map((c) => c.label), ["つないだチャットもアーカイブする", "続けてワークツリー「feat-a」を消す", "続けてワークツリー「feat-b」を消す"]);
-  assert.equal(checks[0]?.help(), "タスクのチャット 1 件（作業中のものはアーカイブしません）。30 日たつと、ゴミ箱に入ります（その前の 7 日は「もうすぐ消えるチャット」に出ます）。");
-  // 固定したものを含むなら、固定が外れることも添える（アーカイブ済みの固定は数えない）
-  const pinned = closingChoicesOf([makeChat(1, { pinned: true }), makeChat(2), makeChat(3, { pinned: true, archived_at: "2026-12-01T00:00:00.000Z" })], []);
-  assert.equal(closingChecksOf(pinned, (w) => w.path)[0]?.help(), "タスクのチャット 2 件（作業中のものはアーカイブしません）。固定したチャット 1 件も含みます（固定は外れます）。30 日たつと、ゴミ箱に入ります（その前の 7 日は「もうすぐ消えるチャット」に出ます）。");
-  assert.equal(checks[1]?.help(), "完了にしたあと、ワークツリーを消すダイアログを出します");
-  assert.deepEqual(closingPicksOf(both, [false, false, true]), { archive: false, worktrees: [worktrees[1]] });
-  assert.deepEqual(closingPicksOf(both, [true]), { archive: true, worktrees: [] });
-
-  // チャットが全部アーカイブ済みなら、ワークツリーのチェックが先頭から並ぶ
-  const onlyWorktrees = { openChats: 0, pinnedChats: 0, worktrees };
-  assert.equal(closingChecksOf(onlyWorktrees, (w) => w.path)[0]?.help(), "完了にしたあと、ワークツリーを消すダイアログを出します");
-  assert.deepEqual(closingPicksOf(onlyWorktrees, [true, false]), { archive: false, worktrees: [worktrees[0]] });
-  assert.deepEqual(closingChecksOf({ openChats: 0, pinnedChats: 0, worktrees: [] }, (w) => w.path), []);
 });

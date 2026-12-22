@@ -193,7 +193,7 @@ export function createTaskChats(d: TaskChatDeps) {
      * 片付けで「つないだチャットもアーカイブする」を選んだとき。作業中の家系は決まりどおり残し（kept）、ほかの理由で断られたものは理由と一緒に返す（refused）。
      * own = 片付けている自分の印（自分の片付けの中なので断られないように）
      */
-    archiveChats(project: Project, task: TaskRow, own?: WorkplaceHold): { archived: number; kept: string[]; refused: { name: string; reason: string }[] } {
+    archiveChats(project: Project, task: TaskRow, own: WorkplaceHold): { archived: number; kept: string[]; refused: { name: string; reason: string }[] } {
       const open = chatsOf(project, task).filter((c) => c.archived_at === null);
       const ids = new Set(open.map((c) => c.id));
       const result = { archived: 0, kept: [] as string[], refused: [] as { name: string; reason: string }[] };
