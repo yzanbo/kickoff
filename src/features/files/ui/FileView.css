@@ -15,6 +15,12 @@
     position: relative;
   }
 
+  /* タブの中身（.panel-tab-page はブロックの箱）では、その高さいっぱいに見出しと中身を並べる（ファイルの画面のタブと、タスク関連ウィンドウのタブ） */
+
+  .changes-diff:is(.panel-tab-page > *) {
+    height: 100%;
+  }
+
   .diff-head {
     gap: 8px;
     padding: 6px 10px;

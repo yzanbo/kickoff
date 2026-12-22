@@ -2,12 +2,18 @@ import { app, autoUpdater, BrowserWindow, dialog, powerMonitor, session } from "
 import type { CoreProcess } from "./coreProcess";
 import { desktopPlatform, hostPlatform } from "@/foundation/desktop/platform/index";
 import { stopChildElectronApps } from "./childApps";
-import { closingChecksOf, collectQuitQuestions, createQuitRequest, quitReasonOf, runClosing, runningChatsQuestion, type QuitCheck, type QuitQuestion, type QuitReason } from "./quitConfirm";
+import { closingChecksOf, collectQuitQuestions, createQuitRequest, quitReasonOf, runClosing, runningChatsQuestion, type QuitCheck, type QuitLeave, type QuitQuestion, type QuitReason } from "./quitConfirm";
 import { shutdownLimitMs } from "./shutdownLimit";
 import { childAppsNote, coreCloseNote, createShutdownTimeline, type ShutdownTimeline } from "./shutdownTimeline";
 import { startupLog } from "./startupLog";
 import { hideWindowsForQuit } from "./window";
 import { sleep } from "@shared/foundation/time";
+
+/** 書きかけの確かめ（leave/leaveWindows.ts。土台のウィンドウの部品を読むので、src/app/desktop が渡す） */
+export interface ShutdownDrafts extends QuitLeave {
+  /** 全部のウィンドウの書きかけを控えに残させる（自分で時間を切る） */
+  flush(): Promise<unknown>;
+}
 
 /** 子の Electron のアプリが終わるのを待つ上限（残りの時間はコアに回す） */
 const CHILD_APPS_WAIT_MS = 3000;
@@ -22,9 +28,10 @@ const CORE_CLOSE_MARGIN_MS = 300;
  * 作業中のチャットがあれば、片付けの前に終了してよいかを聞く（⌘Q・メニュー・Dock・AppleScript の quit。名前はコアに RPC の runningChats で聞く）。
  * 機能が登録した「終える前に聞くもの」（quitChecks）もチャットのあとに集め、1 つのダイアログで聞く。終了が決まったら、終わり方（QuitReason）を
  * 渡して機能の closing を、子やコアを止める前に待つ（扱いを終わり方で変える機能のため。機能の印は土台が読めないので、ここで見分ける）。
+ * そのあと、保存していない書きかけを全部のウィンドウで確かめる（drafts。控えに残るものは聞かない）。終了が決まったら、片付けの前に控えを残させる。
  * Mac の終了・再起動・ログアウトと、アプリの中の更新と、シグナル（kill -TERM・Ctrl+C）では聞かない（止めた作業は、次に起動したときの再開の確かめで聞く）
  */
-export function registerShutdown(core: () => CoreProcess | undefined, cleanupLocalFiles: () => Promise<void>, quitChecks: readonly QuitCheck<CoreProcess>[]) {
+export function registerShutdown(core: () => CoreProcess | undefined, cleanupLocalFiles: () => Promise<void>, quitChecks: readonly QuitCheck<CoreProcess>[], drafts: ShutdownDrafts) {
   /** 終了が決まったときの処理を持つもの（登録は起動のときに決まり、あとで変わらない） */
   const closingChecks = closingChecksOf(quitChecks);
   /** 届いた終わり方の印（どれもなければ ⌘Q などの user） */
@@ -58,6 +65,8 @@ export function registerShutdown(core: () => CoreProcess | undefined, cleanupLoc
     const deadline = Date.now() + limitMs;
     startupLog(`終わり方: ${reason}`);
     const stopProcesses = async () => {
+      // 聞けない終わり方・聞かない書きかけも、次に開いたら戻るように、控えを残させる。更新はウィンドウを壊す前に済ませてある
+      if (reason !== "update") await timeline.measure("drafts", () => drafts.flush());
       // 機能の終える前の処理（動いている仕事を止める・切り離すなど）は、コアを止める前に済ませる（コアに頼む処理もあるため）。あるときだけ測る
       if (closingChecks.length > 0) {
         const results = await timeline.measure("before_close", () => runClosing(closingChecks, reason), (all) => `${all.length} 件`);
@@ -90,7 +99,8 @@ export function registerShutdown(core: () => CoreProcess | undefined, cleanupLoc
       const first = runningChatsQuestion(chats);
       return [...(first ? [first] : []), ...others];
     },
-    confirm: (question, timeline) => timeline.measure("confirm", () => confirmQuit(question), (quit) => (quit ? "終了する" : "やめる")),
+    confirm: (question, timeline, signal) => timeline.measure("confirm", () => confirmQuit(question, signal), (quit) => (quit ? "終了する" : "やめる")),
+    leave: drafts,
     close: (coreToClose, timeline, reason) => void cleanupAndExit(coreToClose, timeline, reason),
   });
   app.on("before-quit", (e) => {
@@ -102,9 +112,9 @@ export function registerShutdown(core: () => CoreProcess | undefined, cleanupLoc
   });
 }
 
-/** 終了してよいかを聞く（聞くものをまとめた 1 つのダイアログ。Return =［終える側のボタン］・Esc =［やめる］）。終了するなら true */
-async function confirmQuit({ message, detail, quitLabel }: QuitQuestion): Promise<boolean> {
-  const options = { type: "warning" as const, message, detail, buttons: [quitLabel, "やめる"], defaultId: 0, cancelId: 1, noLink: true };
+/** 終了してよいかを聞く（聞くものをまとめた 1 つのダイアログ。Return =［終える側のボタン］・Esc =［やめる］）。終了するなら true。signal はもう一度 ⌘Q されたら中断） */
+async function confirmQuit({ message, detail, quitLabel }: QuitQuestion, signal: AbortSignal): Promise<boolean> {
+  const options = { signal, type: "warning" as const, message, detail, buttons: [quitLabel, "やめる"], defaultId: 0, cancelId: 1, noLink: true };
   // 前にあるウィンドウのシートにする（なければ、アプリのダイアログ）。前にウィンドウがないとき（ウィンドウを閉じて Dock から消えている・
   // メニューバーのメニューから終了した）は、ダイアログがほかのアプリの後ろに隠れないよう、先に Kickoff を前に出す
   const parent = BrowserWindow.getFocusedWindow();

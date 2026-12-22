@@ -1,0 +1,5 @@
+/* 入力を止める覆い（アプリを終える・更新する前の見直しの間） */
+.hold-cover {
+  padding: 16px 24px;
+  text-align: center;
+}

@@ -41,7 +41,7 @@ export { openAll, openKey, setOpen, timelineView, useTimelineOpen } from "./time
 export { TimelineBusyContext, useTimelineBusy } from "./timeline/timelineBusy";
 export type { RenderScope, ToolCall } from "./timeline/toolCall";
 export { addTargetsOf } from "./screen/addTargets";
-export { chatFileLinks, chatFileLinksPort, ChatFileLinksContext, openByClick, useChatFileLinks, useChatFileSource, type ChatFileLinks, type ChatFileLinksPort, type ChatFilePlace, type ChatFileSource, type FileOpenPlace } from "./screen/fileLinks";
+export { chatFileLinks, chatFileLinksPort, ChatFileLinksContext, chatFileTitle, fileLinkTitle, openByClick, useChatFileLinks, useChatFileSource, type ChatFileLinks, type ChatFileLinksPort, type ChatFilePlace, type ChatFileSource, type FileOpenPlace } from "./screen/fileLinks";
 export { CHAT_SIDE_SURFACE, CHATS_SURFACE, chatSidePanel, chatsPanel, openChatTab, useShownInChatSide } from "./places";
 export { chatRecent } from "./open/chatRecent";
 export { aiOpenRecents } from "./open/aiOpenRecents";

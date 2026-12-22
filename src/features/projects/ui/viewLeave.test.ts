@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { onTestFinished, test } from "vitest";
-import { registerUnsaved } from "@/foundation/ui/document/unsaved";
 import { setAskHost, type AskRequest } from "@/foundation/ui/kit/ask";
+import { openUnsaved } from "@/foundation/ui/testing/openUnsaved";
 import { confirmLeaveView, projectViewSurface } from "./viewLeave";
 
 test("置き場所の名前: 真ん中・ツールパネルはプロジェクトごと、画面ごとに分かれる", () => {
@@ -19,7 +19,7 @@ test("離れる前の確かめ: その画面の書きかけだけを聞き、「
   onTestFinished(() => setAskHost(undefined));
   let dirty = true;
   const surface = projectViewSurface({ place: "center", projectId: 3, view: "db" });
-  onTestFinished(registerUnsaved({ key: "a", surface, title: "users", dirty: () => dirty, save: async () => true, discard: () => (dirty = false) }));
+  openUnsaved({ key: "a", surface, title: "users", dirty: () => dirty, discard: () => void (dirty = false) });
   assert.equal(await confirmLeaveView(projectViewSurface({ place: "toolPanel", projectId: 3, view: "db" }), "x"), true);
   assert.equal(asked.length, 0);
   assert.equal(await confirmLeaveView(surface, "画面を切り替えます。"), true);

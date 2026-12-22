@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { centerIn, clampInto, displayAreaFor, fitRect, fitSize, placeIn } from "./windowPlacement";
+import { cascadeFrom, centerIn, clampInto, displayAreaFor, fitRect, fitSize, placeIn } from "./windowPlacement";
 
 /** MacBook の画面ほど（メニューバー 25px と下の Dock を除いた作業領域） */
 const laptop = { x: 0, y: 25, width: 1440, height: 805 };
@@ -69,4 +69,12 @@ test("どの画面にも重ならなければ（外付けの画面を外した�
 
 test("画面がなければ選ばない", () => {
   assert.equal(displayAreaFor({ x: 0, y: 0, width: 100, height: 100 }, []), undefined);
+});
+
+test("cascadeFrom は同じ大きさで右下へずらし、画面の端では placeIn が収める", () => {
+  const first = { x: 100, y: 60, width: 1160, height: 700 };
+  const second = cascadeFrom(first);
+  assert.deepEqual(second, { x: 124, y: 84, width: 1160, height: 700 });
+  assert.deepEqual(cascadeFrom(second), { x: 148, y: 108, width: 1160, height: 700 });
+  assert.deepEqual(placeIn(cascadeFrom({ x: 280, y: 130, width: 1160, height: 700 }), laptop, min), { x: 280, y: 130, width: 1160, height: 700 });
 });

@@ -1,7 +1,5 @@
 # GitHub と CI の画面（`features/github/ui`）
 
-ツールパネルの「GitHub」「CI」、PR の知らせ、全 GitHub、⌘K の PR・Issue・CI の実行の節。
-
 ## 地図
 
 | ファイル | 中身 |
@@ -11,8 +9,10 @@
 | `githubHandoff.ts`・`githubPrompt.ts` | AI に渡す |
 | `MergeDialog`・`githubCheckout.ts`・`GitHubReview.tsx` | 書く操作 |
 | `ci/`・`prNotice/` | CI の画面・PR の知らせ（`prNotice/AGENTS.md`）。ほかの機能は行き先 `githubItem`・`ciRun` で開く |
+| `tabKinds.ts`・`tabPages.tsx` | 1 件だけのタブ（タスク関連ウィンドウ） |
+| `githubWrites.ts` | 書いたあとの聞き直しの合図 |
 | `allGitHub/` | 全 GitHub の画面（並び `allGitHubModel.ts`） |
-| `paletteSources.ts`・`githubItemPaletteSource.tsx`・`ci/ciRunPaletteSource.tsx` | ⌘K の PR・Issue・CI の実行の節（同じ形の hook は `githubPaletteHooks.ts`、計算は `githubPaletteModel.ts`、API は `api/palette.ts`）と AI の `open_tool_view` の開き方（`githubItemAiItem`・`ciRunAiItem`） |
+| `paletteSources.ts`・`githubItemPaletteSource.tsx`・`ci/ciRunPaletteSource.tsx` | ⌘K の PR・Issue・CI の実行の節（hook `githubPaletteHooks.ts`・計算 `githubPaletteModel.ts`・`api/palette.ts`）と AI の `open_tool_view` の開き方（`githubItemAiItem`・`ciRunAiItem`） |
 
 ## 決まり
 
@@ -31,4 +31,3 @@
 - 覚えた中身（`githubCachedDetail`）は、頼みの番号でなく、未表示の同じものかで受ける。
 - レビューの行は `reviewLines.ts` が差分の表の `DIFF_ROW_ATTRS` で読む。
 - ⌘K の節の行は hook をすべて呼んだあとで作る（hook の前や hook を呼ばない `use…` で作ると React Compiler が覚えず、描くたびに別の行になって ⌘K が節を受け直し続ける）。続きは `useLoadMoreWhileShort` で読む（判断は `useEffectEvent` にし、読める間かを依存に入れる）。
-- テスト: `githubPaletteModel`・`githubFilters` ほか隣の `*.test.ts`。

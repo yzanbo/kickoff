@@ -26,7 +26,7 @@ export const browserArgs = {
     close: z.tuple([webContentsId]),
   },
   agentBrowser: {
-    register: z.tuple([webContentsId, z.string().min(1).max(200), positiveInt.nullable()]),
+    register: z.tuple([webContentsId, z.string().min(1).max(200), positiveInt.nullable(), z.boolean()]),
     unregister: z.tuple([webContentsId]),
     opened: z.tuple([positiveInt, z.string().min(1).max(200).nullable(), z.boolean(), z.string().max(1000).nullable()]),
     revealed: z.tuple([positiveInt, z.boolean()]),

@@ -5,11 +5,12 @@ import { queryWords } from "@shared/tasks/search";
 import { TASK_SEARCH_MAX, type CandidateItem, type PendingFolder, type TaskSearchResult, type TaskSummary } from "@shared/tasks/types";
 import { useDebouncedSearch } from "@/foundation/ui/hooks/useDebouncedSearch";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
+import { openInDocsWindow } from "@/features/notes/ui";
 import { tasksApi } from "@/features/tasks/ui/api";
 import { boardView } from "@/features/tasks/ui/boardModel";
 import { reloadTaskBoard, useTaskBoard } from "@/features/tasks/ui/stores";
 import { addCandidateItem, candidateToTask } from "@/features/tasks/ui/taskActions";
-import { openNoteFrom, type TaskNav } from "@/features/tasks/ui/taskNav";
+import type { TaskNav } from "@/features/tasks/ui/taskNav";
 import { useTaskChatStates } from "@/features/tasks/ui/useTaskChatStates";
 import { foldKey } from "./foldModel";
 import { importPendingFolders, trashPendingFolder } from "./pendingActions";
@@ -71,7 +72,7 @@ export function useTaskList(nav: TaskNav, { windowed }: TaskListPlace) {
   const menu = useContextMenu<ListMenuTarget>();
   const { chatStates } = useTaskChatStates(projectId);
 
-  const openCandidate = (item: CandidateItem) => openNoteFrom(nav, candidateNotePath(item.path));
+  const openCandidate = (item: CandidateItem) => openInDocsWindow(nav.projectId, candidateNotePath(item.path));
   return {
     projectId,
     board,

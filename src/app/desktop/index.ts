@@ -13,7 +13,7 @@ import { watchDockPresence } from "@/foundation/desktop/app/dockPresence";
 import { startKeepAwake } from "@/foundation/desktop/app/keepAwake";
 import { logLaunch, startupLog, watchChildProcesses } from "@/foundation/desktop/app/startupLog";
 import { allowHangStacks, enableHangStacks, logDisplayEvents } from "@/foundation/desktop/app/hangWatch";
-import { isQuitting, mainWindow, openMainWindow, setMainWindowUrl, showMainWindow } from "@/foundation/desktop/app/window";
+import { isQuitting, mainWindow, openMainWindow, setMainCloseGuard, setMainWindowUrl, showMainWindow } from "@/foundation/desktop/app/window";
 import { browserDesktop } from "@/features/browser/desktop";
 import { diagnosticsDesktop } from "@/features/diagnostics/desktop";
 import { checkUpdatesFromMenu, setRecordingGate, updatesDesktop, watchUpdateNotice } from "@/features/updates/desktop";
@@ -22,6 +22,7 @@ import { createMenubarDesktop, createPinstageBadges } from "@/features/notificat
 import { watchMainStalls } from "@/foundation/desktop/app/stalls";
 import { markMain, startMetricsLog } from "@/foundation/desktop/app/bootRecorder";
 import { coreDesktop, foundationDesktop, registerIpc } from "@/foundation/desktop/foundationPart";
+import { confirmForRestore, confirmMainClose, quitDrafts } from "@/foundation/desktop/leave/leaveWindows";
 import { mergeParts, type DesktopPart } from "@/foundation/desktop/parts";
 import { NATIVE_API } from "@/app/shared/ipc";
 import { DEV_DATA_SEED_RULES } from "@/app/shared/devData";
@@ -90,9 +91,12 @@ async function start() {
   const ready = coreProcess.start();
   // ディスプレイの抜き差し・スリープを起動の記録に書く（画面が応答しなくなったきっかけを照らし合わせるため）
   logDisplayEvents();
+  // 本体を閉じる前に、保存していない書きかけを確かめる
+  setMainCloseGuard(confirmMainClose);
   const restoreGate = {
     blockedBy: () => (meetingRecording.busy() ? "会議の録音とまとめが終わってから戻してください" : null),
     hold: (held: boolean) => meetingRecording.setStartBlock("restore", held ? "控えに戻しています" : null),
+    confirmLeave: confirmForRestore,
   };
   const merged = mergeParts([...parts, coreDesktop(coreProcess, restoreGate)]);
   registerIpc(url, NATIVE_API, merged);
@@ -157,11 +161,12 @@ app.on("window-all-closed", () => {
 });
 
 // 5. 終了時の片付け（shutdown.ts。before-quit の流れは変えない）。終了が決まったら、Pinstage のバッジを消し、メニューバーの補助コマンドを止める。
-// 終える前に聞くもの（作業中のチャットのあと）は機能の部品が quitChecks で出す
+// 終える前に聞くもの（作業中のチャットのあと）は機能の部品が quitChecks で出し、そのあとに保存していない書きかけを確かめる（quitDrafts）
 registerShutdown(
   () => core,
   async () => {
     await Promise.all([pinstageBadges.close(), menubar.close()]);
   },
   mergeParts(featureParts).quitChecks,
+  quitDrafts,
 );

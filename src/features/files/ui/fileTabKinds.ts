@@ -4,7 +4,7 @@ import { baseName } from "@/foundation/ui/lib/format";
 import { defineTabKind } from "@/features/panel/ui";
 import { FileTabLead } from "./FileTabLead";
 import { ProjectFileFace, ProjectFilePage, type ProjectFileTabData } from "./fileTabPages";
-import { confirmCloseFileTab } from "./fileTabs";
+import { confirmCloseFileTab, inTab } from "./fileTabs";
 
 export const projectFileTabKind = defineTabKind<ProjectFileTabData>({
   id: "projectFile",
@@ -18,6 +18,7 @@ export const projectFileTabKind = defineTabKind<ProjectFileTabData>({
   createWhen: "shown",
   // 保存していない書きかけがあれば保存するかを聞く
   confirmClose: (t, panel) => confirmCloseFileTab(panel, t.key),
+  unsavedIn: (t, panel) => inTab(panel, t.key),
   Face: ProjectFileFace,
   Page: ProjectFilePage,
 });

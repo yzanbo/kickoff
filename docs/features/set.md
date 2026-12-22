@@ -51,11 +51,11 @@
 | SET-024 | 記録の様子と保存先を出す | diagnostics | M |
 | SET-025 | 詰まりと起動の時刻を見る | diagnostics | M |
 | SET-044 | DB の控えを 1 日 1 回取り、壊れていないかも調べて、新しいほうから 3 つ残す | dbBackup | T:foundation/core/db/backup,dbBackup/core/keeper |
-| SET-045 | DB の一部が壊れている・控えを 3 日取れていないときに、画面の上に知らせる（閉じても、直るまで 1 日 1 回出す）。壊れているなら、確かめてからコアを止めて控えに戻せる | dbBackup | T:dbBackup/core/health,dbBackup/core/keeper,noticeModel,restoreInUse,coreProcess,M |
+| SET-045 | DB の一部が壊れている・控えを 3 日取れていないときに、画面の上に知らせる（閉じても、直るまで 1 日 1 回出す）。壊れているなら、確かめて（残らない書きかけも聞く）からコアを止めて控えに戻せる | dbBackup | T:dbBackup/core/health,dbBackup/core/keeper,noticeModel,restoreInUse,coreProcess,M |
 | SET-046 | DB が壊れている・ないために起動できないときに、控えに戻すかを 1 回で聞く（ない・使える控えがないときは、新しく始めるかも。会議の録音を書き終えるまで待つ）。戻しても起動できなければ、1 つ前の控えか戻す前の DB を選べる | dbBackup | T:foundation/core/db/restore,foundation/core/db/startFailure,app/core/startCore,app/core/restore,startFailureDialog,startFailureAsk,holdAsking,coreProcess,M |
 | SET-047 | 控えに戻した・新しく始めたあとに、戻ったもの・なくなったもの・残したファイルの場所を、閉じるまで知らせる | dbBackup | T:dbBackup/core/routes,noticeModel,app/core/startCore,M |
 | SET-029 | 設定とメニューの「Kickoff について」にバージョン・ビルド番号・短い SHA・手元ビルドか | updates | T:buildLabel |
 | SET-030 | 署名した製品版だけ起動後と 1 時間ごとに更新を確かめ、裏で落として ⚙ とメニューバーに印 | updates | T:updater,updateModel |
-| SET-031 | 更新の知らせに進み具合・［更新して開き直す］［このバージョンは飛ばす］・変わった点。作業中のチャットと録音を待つ | updates | T:updateNoticeModel,updateModel,M |
+| SET-031 | 更新の知らせに進み具合・［更新して開き直す］［このバージョンは飛ばす］・変わった点。作業中のチャットと録音を待ち、保存していない書きかけを確かめる | updates | T:updateNoticeModel,updateModel,M |
 | SET-032 | メニューの「アップデートを確認…」（確認中は 0.5 秒以上・なければ「最新のバージョンです」） | updates | T:updater,M |
 | SET-033 | 入れられなければ知らせでダウンロードのページへ導き、ビルドが変わった初回に HTTP キャッシュを消す | updates | T:updater,cacheReset |

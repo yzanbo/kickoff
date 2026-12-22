@@ -12,6 +12,7 @@ import { loginItemHandlers } from "@/foundation/desktop/app/loginItem";
 import { popoutHandlers } from "@/foundation/desktop/app/popouts";
 import { foundationArgs } from "@/foundation/desktop/ipc/args";
 import { fromApp, registerIpcHandlers, type IpcHandlers } from "@/foundation/desktop/ipc/register";
+import { leaveHandlers } from "@/foundation/desktop/leave/leaveWindows";
 import { notificationHandlers } from "@/foundation/desktop/app/notifications";
 import { defineDesktopPart, type MergedParts } from "@/foundation/desktop/parts";
 import type { RestoreGate } from "@/foundation/desktop/app/restoreInUse";
@@ -24,6 +25,7 @@ export const foundationDesktop = (appUrl: string, setStateBadges: IpcHandlers["n
     ipc: {
       dialog: dialogHandlers,
       windows: popoutHandlers(appUrl),
+      leave: leaveHandlers,
       externalApps: externalAppHandlers,
       terminal: terminalHandlers,
       notifications: notificationHandlers(setStateBadges),

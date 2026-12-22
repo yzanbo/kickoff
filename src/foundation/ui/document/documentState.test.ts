@@ -5,11 +5,13 @@ import { draftOf, freshAction, rebaseDocument, startDocument, statusAfterEdit } 
 const file = { content: "本文", hash: "h1" };
 
 test("startDocument: 書きかけの戻し方 3 通り（なし・同じ指紋は dirty・違う指紋は conflict）", () => {
-  assert.deepEqual(startDocument(file, null), { text: "本文", status: "saved", dropDraft: false });
-  assert.deepEqual(startDocument(file, { text: "書きかけ", hash: "h1" }), { text: "書きかけ", status: "dirty", dropDraft: false });
-  assert.deepEqual(startDocument(file, { text: "書きかけ", hash: "h0" }), { text: "書きかけ", status: "conflict", dropDraft: false });
+  const base = file;
+  assert.deepEqual(startDocument(file, null), { base, text: "本文", status: "saved", dropDraft: false });
+  assert.deepEqual(startDocument(file, { text: "書きかけ", hash: "h1" }), { base, text: "書きかけ", status: "dirty", dropDraft: false });
+  // ほかで変わっていたら、保存の元の指紋は書き始めたときのまま（⌘S が黙って上書きしない）
+  assert.deepEqual(startDocument(file, { text: "書きかけ", hash: "h0" }), { base: { content: "本文", hash: "h0" }, text: "書きかけ", status: "conflict", dropDraft: false });
   // 書きかけが読み込んだ中身と同じなら、保存済みとして残りを消す
-  assert.deepEqual(startDocument(file, { text: "本文", hash: "h0" }), { text: "本文", status: "saved", dropDraft: true });
+  assert.deepEqual(startDocument(file, { text: "本文", hash: "h0" }), { base, text: "本文", status: "saved", dropDraft: true });
 });
 
 test("statusAfterEdit: 保存したものと同じに戻れば saved、conflict は選ぶまでそのまま", () => {
@@ -22,6 +24,10 @@ test("freshAction: ほかで変わったら、書きかけがなければ読み�
   assert.equal(freshAction(file, "書きかけ", { content: "本文", hash: "h1" }), "none");
   assert.equal(freshAction(file, "本文", { content: "外で", hash: "h2" }), "reload");
   assert.equal(freshAction(file, "書きかけ", { content: "外で", hash: "h2" }), "conflict");
+  // 書いた文と同じ中身が届いた（もう片方で保存した）ら、ぶつかったことにしない
+  assert.equal(freshAction(file, "書きかけ", { content: "書きかけ", hash: "h2" }), "adopt");
+  // 書きかけを戻して conflict のとき、外の変更が書き始めたときの中身に戻った
+  assert.equal(freshAction({ content: "外で", hash: "h1" }, "書きかけ", { content: "本文", hash: "h1" }), "adopt");
 });
 
 test("draftOf: 保存したものと同じなら残さない", () => {

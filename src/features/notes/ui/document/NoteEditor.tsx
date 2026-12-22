@@ -28,7 +28,7 @@ import { previewRich } from "./previewRich";
 import type { NoteLines } from "./noteAttachment";
 import { NOTE_MARKDOWN_EXTENSIONS } from "./noteMarkdown";
 import { createWidgetPortals, WidgetPortalOutlet, widgetPortalsFacet } from "./widgetPortals";
-import { externalEdit, markPlayingLine, playingLine, replaceQuietly } from "./noteExternal";
+import { externalEdit, isReload, markPlayingLine, playingLine, replaceInPlace, replaceQuietly } from "./noteExternal";
 
 /** 外から編集の部品を動かす API（右クリックのメニュー。選んだ文を読む・選んだ所に入れる） */
 export interface NoteEditorHandle {
@@ -47,6 +47,8 @@ export interface NoteEditorHandle {
   contextItems: (target: OpenCell | null) => EditorMenuGroup[];
   /** 中身を外からの書き換え（後からの書き込み）に置き換える（⌘Z の履歴に入れない。見るだけの部品にも当てる） */
   replaceQuietly: (next: string) => void;
+  /** ほかで変わったファイルの中身にする（読んでいた位置とカーソルを保つ。⌘Z の履歴に入れず、onChange も呼ばない。見るだけの部品にも当てる） */
+  replaceInPlace: (next: string) => void;
   /** 再生している発言の行（1 から。null は印を外す）に印を付け、follow ならその行まで送る（本文にピントがある間は送らない） */
   markPlaying: (line: number | null, follow: boolean) => void;
 }
@@ -63,7 +65,7 @@ export interface EditorMenuGroup {
 type NoteEditorKind = NoteKind | "text";
 
 interface Props {
-  /** 書き始めの中身（作ったときだけ読む。読み直したときは key を変えて作り直す） */
+  /** 書き始めの中身（作ったときだけ読む。ほかで変わって読み直したときは replaceInPlace、書きかけを捨てるときは key を変えて作り直す） */
   initialValue: string;
   /** ノートの種類（Markdown か HTML か文字のファイルか。言語の色分けと Enter の続け方。作ったときだけ読む） */
   kind: NoteEditorKind;
@@ -132,7 +134,9 @@ export default function NoteEditor({ initialValue, kind, preview, hidden = false
   const receive = readOnly || kind === "text" || !imageActions ? undefined : receiveImages(imageActions);
   const { host } = useCodeMirror({
     initialValue,
-    onChange,
+    onChange: (text, update) => {
+      if (!isReload(update)) onChange(text);
+    },
     // 表示の切り替え（Markdown の表示 / そのまま）は作り直さずに差し替える
     dynamic: preview && kind === "markdown" ? [blockWidgets, previewRich, previewDecorations, codeHighlight, linkPopover] : [],
     dynamicDeps: [preview, kind],
@@ -205,6 +209,7 @@ export default function NoteEditor({ initialValue, kind, preview, hidden = false
           return kind === "markdown" ? [{ place: "bottom", label: "表", items: [{ label: "表を入れる", run: () => insertTable(v) }] }] : [];
         },
         replaceQuietly: (next) => replaceQuietly(v, next),
+        replaceInPlace: (next) => replaceInPlace(v, next),
         markPlaying: (line, follow) => markPlayingLine(v, line, follow),
         revealLine: (line) => {
           const target = v.state.doc.line(Math.min(Math.max(1, line), v.state.doc.lines));

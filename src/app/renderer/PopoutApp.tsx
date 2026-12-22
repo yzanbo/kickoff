@@ -20,6 +20,7 @@ export function PopoutApp({ route }: { route: PopoutRoute }) {
   // 種類の項目（名前・中身・別ウィンドウの見出しを描くか・⌘F。持ち主の機能が popoutKinds に登録する）
   const kind = popoutKindOf(route.kind) as PopoutKind | undefined;
   const Page = kind?.Page as ComponentType<{ route: PopoutRoute }> | undefined;
+  const BarLabel = kind?.BarLabel as ComponentType<{ route: PopoutRoute }> | undefined;
   const BarTools = kind?.BarTools as ComponentType<{ route: PopoutRoute }> | undefined;
   // 最初の描き終わり（起動の時刻の記録。app/bootMarks.ts）
   useLayoutEffect(() => bootMark("firstCommit"), []);
@@ -41,7 +42,7 @@ export function PopoutApp({ route }: { route: PopoutRoute }) {
           {kind?.bar !== false && (
             // 別ウィンドウの見出し（子チャットは系譜の行に同じボタンを置く）
             <div className="popout-bar">
-              <span className="popout-bar-label">{kind?.label}</span>
+              <span className="popout-bar-label">{BarLabel ? <BarLabel route={route} /> : kind?.label}</span>
               <span className="spacer" />
               {BarTools && <BarTools route={route} />}
               <PopoutDockButton route={route} />

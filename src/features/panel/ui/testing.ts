@@ -29,11 +29,11 @@ const TEST_SURFACES: readonly AnySurface[] = [
   defineSurface({ id: "win", label: "ブラウザの別ウィンドウ", accepts: ["browser"], closeOnEsc: false, whenEmpty: "closeWindow" }),
 ];
 
-/** テストの店を作って入れる。kinds は既定の種類を差し替える（id が同じものを置き換える） */
-export function useTestPanelStore({ kinds = [] }: { kinds?: readonly AnyTabKind[] } = {}): PanelStore {
+/** テストの店を作って入れる。kinds は既定の種類に足し（id が同じものは置き換える）、surfaces は自分の機能の欄を足す */
+export function useTestPanelStore({ kinds = [], surfaces = [] }: { kinds?: readonly AnyTabKind[]; surfaces?: readonly AnySurface[] } = {}): PanelStore {
   const chat = testTabKind("chat", { ownerChatId: (t) => t.id });
-  const all = [chat, ...DEFAULT_KINDS].map((k) => kinds.find((x) => x.id === k.id) ?? k);
-  const store = createPanelStore({ kinds: all, surfaces: TEST_SURFACES });
+  const usual = [chat, ...DEFAULT_KINDS].filter((k) => !kinds.some((x) => x.id === k.id));
+  const store = createPanelStore({ kinds: [...usual, ...kinds], surfaces: [...TEST_SURFACES, ...surfaces] });
   const before = installPanelStore(store);
   onTestFinished(() => void installPanelStore(before));
   return store;

@@ -46,6 +46,21 @@ export function usePopoutOpen(route: PopoutRoute): boolean {
   return useCell(openRoutes, (routes) => routes.has(path));
 }
 
+/** その行き先の別ウィンドウが閉じたら 1 回呼ぶ（開くのと同時に見始めてよい。一覧に出るまでは待つ）。見るのをやめるときは返り値を呼ぶ */
+export function onPopoutClosed(route: PopoutRoute, closed: () => void): () => void {
+  watchPopouts();
+  const path = popoutPath(route);
+  let seen = openRoutes.get().has(path);
+  const off = openRoutes.subscribe(() => {
+    if (openRoutes.get().has(path)) seen = true;
+    else if (seen) {
+      off();
+      closed();
+    }
+  });
+  return off;
+}
+
 /** その ID のウィンドウ（thisWindowId）が開いているか（メインのウィンドウはいつも開いている。別ウィンドウは一覧で見る） */
 export function windowIsOpen(id: string): boolean {
   watchPopouts();

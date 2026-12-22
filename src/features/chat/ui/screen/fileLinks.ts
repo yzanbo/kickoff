@@ -2,6 +2,7 @@
 // 返答のファイルのチップ・ターンの変更カード・ツールの行・変更の別ウィンドウが、押して開く・右クリックのメニューを読む
 import { createContext, useContext, type ComponentType, type MouseEvent, type ReactNode } from "react";
 import type { ProjectFiles } from "@shared/foundation/fileTypes";
+import type { OpenScope } from "@/foundation/ui/navigation/openScope";
 import { definePoint } from "@/foundation/ui/points";
 
 /** 作業場所からの相対パスと行 */
@@ -23,8 +24,10 @@ export interface ChatFileLinks {
   openInEditor: ((ref: ChatFileRef) => void) | null;
   /** 変更を開く（focus のファイルの位置へ。ツールパネルなら「変更」でそのファイルを選び、別ウィンドウなら変更の別ウィンドウ） */
   openChanges: (focus?: string) => void;
-  /** 押したときの開き先（null = 共通のチャットで別ウィンドウを開けないとき） */
-  place: FileOpenPlace | null;
+  /** 押したときの開き先（scope = チャットの画面のある開く範囲。null = 共通のチャットで別ウィンドウを開けないとき） */
+  place: FileOpenPlace | "scope" | null;
+  /** place が scope のときの、範囲の名前 */
+  scopeLabel?: string;
   /** 右クリックのメニュー（開き方・外のアプリ・パスのコピー） */
   showMenu: (e: MouseEvent, ref: ChatFileRef) => void;
 }
@@ -46,8 +49,8 @@ export interface ChatFileLinksPort {
   Provider: ComponentType<{ source: ChatFileSource | undefined; children: ReactNode }>;
   /** いまの作業場所のリンクの元（version が変わるたびに一覧を読み直す） */
   useSource(place: ChatFilePlace, version: unknown): ChatFileSource | undefined;
-  /** 読んだ一覧からリンクの元を作る（作業場所を移す前の作業場所） */
-  sourceFor(place: ChatFilePlace & { root: string }, files: ProjectFiles): ChatFileSource;
+  /** 読んだ一覧からリンクの元を作る（作業場所を移す前の作業場所）。scope はチャットの画面のある開く範囲 */
+  sourceFor(place: ChatFilePlace & { root: string }, files: ProjectFiles, scope: OpenScope | null): ChatFileSource;
   /** そのときの作業場所がもうないときの元（チップはいまの一覧の名前で出し、押すと tell） */
   goneSource(current: ChatFileSource, root: string | undefined, tell: () => void): ChatFileSource;
 }
@@ -80,3 +83,14 @@ export function openByClick(links: ChatFileLinks, e: MouseEvent, ref: ChatFileRe
   if (e.metaKey && links.openInEditor) links.openInEditor(ref);
   else links.open(ref);
 }
+
+/** 押せるファイルの説明の文（target はファイルの名前。diff: 変わったファイルなら差分を開くことも添える。開く範囲ではいつも中身を開くので添えない） */
+export function fileLinkTitle({ place, scopeLabel, toolPanelFiles }: Pick<ChatFileLinks, "place" | "scopeLabel"> & { toolPanelFiles: boolean }, target: string, { diff = false } = {}): string {
+  if (place === null) return `${target}（右クリックでパスのコピーなど）`;
+  if (place === "scope") return `${target} を${scopeLabel}で開く（右クリックでほかの開き方）`;
+  const hint = toolPanelFiles ? "⌘クリックでツールパネルのファイル・右クリックでほかの開き方" : "右クリックでパスのコピーなど";
+  return `${target} を${place === "window" ? "別ウィンドウ" : "ツールパネル"}で開く（${diff ? "変わっていれば差分。" : ""}${hint}）`;
+}
+
+/** 配られたリンクの説明の文（ツールの行・変更カード） */
+export const chatFileTitle = (links: ChatFileLinks, target: string, options?: { diff?: boolean }): string => fileLinkTitle({ ...links, toolPanelFiles: links.openInEditor !== null }, target, options);

@@ -3,6 +3,7 @@ import { test } from "vitest";
 import { useTestContributions } from "@/foundation/ui/testing/contributions";
 import { panelTabs, type TransferredTab } from "@/features/panel/ui/kind";
 import { allPanels, panelStateOf } from "@/features/panel/ui/state/panelStore";
+import { defineSurface } from "@/features/panel/ui/surface";
 import { testTabKind, useTestPanelStore } from "@/features/panel/ui/testing";
 import { movingMimeFor, movingMimeOf, parseMovingTab, takeMovingTab } from "./tabTransfer";
 
@@ -44,10 +45,10 @@ test("ウィンドウをまたいで渡すタブ: 種類の transfer で読み�
 
 test("受け取れるタブの型: 欄が出す種類の型だけ（新しいチャットはチャットを出す欄が受け、チャットの欄はブラウザのタブを受けない）", () => {
   install();
-  assert.equal(movingMimeFor([movingMimeOf("new")], (k) => k === "chat"), movingMimeOf("new"));
+  assert.equal(movingMimeFor([movingMimeOf("new")], (k) => k === "chat", "kanban:1"), movingMimeOf("new"));
   const types = ["text/plain", movingMimeOf("browser")];
-  assert.equal(movingMimeFor(types, (k) => k === "browser"), movingMimeOf("browser"));
-  assert.equal(movingMimeFor(types, (k) => k === "chat"), null);
+  assert.equal(movingMimeFor(types, (k) => k === "browser", "side:1"), movingMimeOf("browser"));
+  assert.equal(movingMimeFor(types, (k) => k === "chat", "kanban:1"), null);
 });
 
 test("ほかのウィンドウの欄から落とされたタブ: この欄に開き、元の欄はこのウィンドウの店に作らない", () => {
@@ -55,4 +56,10 @@ test("ほかのウィンドウの欄から落とされたタブ: この欄に開
   takeMovingTab("kanban:31", { panel: "cwin:win-31-chat:7", tab: { kind: "chat", key: "chat:7", id: 7, projectId: 31 } });
   assert.deepEqual(panelStateOf("kanban:31").tabs.map((t) => t.key), ["chat:7"]);
   assert.deepEqual([...allPanels().keys()], ["kanban:31"]);
+});
+
+test("受け取れるタブの型: ドラッグでやり取りしない欄は、出す種類でも受け取らない", () => {
+  const surface = defineSurface({ id: "task", label: "", accepts: ["browser"], closeOnEsc: false, whenEmpty: "keep", dragAcross: false });
+  useTestPanelStore({ kinds, surfaces: [surface] });
+  assert.equal(movingMimeFor([movingMimeOf("browser")], () => true, "task:1"), null);
 });

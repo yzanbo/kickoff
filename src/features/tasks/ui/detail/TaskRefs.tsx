@@ -1,74 +1,36 @@
 import "./TaskRefs.css";
 import type { MouseEvent } from "react";
-import { Bookmark, ClipboardList, FileText, Link, MessageSquare, StickyNote, X, type LucideIcon } from "lucide-react";
-import { chatLabelText } from "@shared/chat/chatLabel";
-import { TASK_REF_KIND_LABELS, TASK_TEXT_MAX, type TaskDetail, type TaskRefKind, type TaskRefView } from "@shared/tasks/types";
+import { Bookmark, X } from "lucide-react";
+import { TASK_REF_KIND_LABELS, TASK_TEXT_MAX, type TaskDetail, type TaskRefView } from "@shared/tasks/types";
 import { useLinkOpener } from "@/foundation/ui/external/LinkOpenerProvider";
 import { useFold } from "@/foundation/ui/hooks/useFold";
 import { prompt, reportFailure } from "@/foundation/ui/kit/ask";
 import { FOLD_ROW, FoldSection } from "@/foundation/ui/kit/FoldHead";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { cx } from "@/foundation/ui/lib/cx";
-import { open } from "@/foundation/ui/navigation/open";
-import { ChatLabel, useKnownChat } from "@/features/chat/ui";
-import { useProjects } from "@/features/projects/ui";
+import { useOpen } from "@/foundation/ui/navigation/openScope";
+import { ChatLabel } from "@/features/chat/ui";
 import { tasksApi } from "@/features/tasks/ui/api";
-import { refChatId, refLabelOf, refOpenOf, refTaskOf, type RefOpen } from "@/features/tasks/ui/refModel";
-import { putTaskDetail, useTaskBoard } from "@/features/tasks/ui/stores";
-import { openNoteFrom, type TaskNav } from "@/features/tasks/ui/taskNav";
+import type { RefOpen } from "@/features/tasks/ui/refModel";
+import { putTaskDetail } from "@/features/tasks/ui/stores";
+import type { TaskNav } from "@/features/tasks/ui/taskNav";
+import { REF_ICONS, useRefTaskNames, useRefView, type RefTaskName } from "@/features/tasks/ui/useRefViews";
 import { RefAddButton } from "./RefAddButton";
 import { useRefDrop } from "./useRefDrop";
 
-/** 種類のアイコン（タスクはタスクの画面と同じ、チャット・ファイル・ノートはそれぞれの画面と同じ） */
-const REF_ICONS: Record<TaskRefKind, LucideIcon> = { note: StickyNote, task: ClipboardList, file: FileText, url: Link, chat: MessageSquare };
-
 const failed = reportFailure("参考資料を変えられませんでした");
-
-/** 参考資料のタスクの名前（見つからなければ null・一覧がまだ届かなければ undefined）と、ほかのプロジェクトのタスクならそのプロジェクトの名前 */
-interface RefTaskName {
-  named: string | null | undefined;
-  project: string | null;
-}
-
-/**
- * 参考資料のタスクの名前。同じプロジェクトのタスクはこのプロジェクトの一覧から引き、ほかのプロジェクトのタスクはコアが 1 件の応答に添えた名前を出す
- * （名前を出すためだけにほかのプロジェクトの一覧を読まない）。プロジェクトの名前は一覧から引き、ないプロジェクトは見つからないと出す
- */
-function useRefTaskNames(projectId: number): (item: TaskRefView) => RefTaskName {
-  const { projectsById, loaded } = useProjects();
-  const board = useTaskBoard(projectId);
-  return (item) => {
-    const pointed = refTaskOf(item);
-    if (!pointed) return { named: null, project: null };
-    if (pointed.projectId === null) return { named: nameIn(board.data?.tasks, pointed.number), project: null };
-    const project = projectsById.get(pointed.projectId);
-    if (!project) return { named: loaded ? null : undefined, project: null };
-    return { named: item.missing ? null : item.task_name, project: project.name };
-  };
-}
-
-/** 一覧の中の番号のタスクの名前（一覧がまだなければ undefined） */
-const nameIn = (tasks: readonly { number: number; name: string }[] | undefined, number: number): string | null | undefined => (tasks ? (tasks.find((t) => t.number === number)?.name ?? null) : undefined);
 
 /** 参考資料 1 件（上の行に種類のアイコン・名前（押すと開く）・外す、下の行になぜ参考かのメモ（押すと直す）） */
 function RefRow({ nav, number, item, task }: { nav: TaskNav; number: number; item: TaskRefView; task: RefTaskName }) {
   const { projectId } = nav;
-  const chatId = refChatId(item);
-  // チャットは一覧にまだなければ 1 件だけ取る（名前とプロジェクトを出すため）
-  const chat = useKnownChat(chatId ?? 0, { fetch: chatId !== null });
-  // チャットの名前はタスクの番号と状態も（説明は文で、見せるのは ChatLabel）
-  const refChat = item.kind === "chat" ? chat : undefined;
-  const named = item.kind === "task" ? task.named : refChat ? chatLabelText(refChat, "ui") : null;
-  // ノート・ファイルの先がないかはコアが読むたびに添える（タスクは useRefTaskNames、チャットは一覧から引く）
-  const { label, tip, missing } = refLabelOf(item, named, { project: task.project, missing: item.missing });
-  const target = refOpenOf(item);
+  const { label, tip, missing, target, chat } = useRefView(item, task);
   const link = useLinkOpener();
+  const open = useOpen();
   const Icon = REF_ICONS[item.kind];
   const params = { projectId, number, refId: item.id };
 
   const openRef = (e: MouseEvent, to: RefOpen) => {
-    if (to.kind === "note") openNoteFrom(nav, to.path);
-    else if (to.kind === "file") open({ kind: "file", projectId, path: to.path });
+    if (to.kind === "note" || to.kind === "file") open({ kind: to.kind, projectId, path: to.path });
     else if (to.kind === "url") link.open(e, to.url, "text");
     else if (to.kind === "task") to.projectId === null ? nav.openTask(to.number) : open({ kind: "task", projectId: to.projectId, number: to.number });
     else open({ kind: "chat", projectId: chat?.project_id ?? projectId, chatId: to.chatId });
@@ -84,7 +46,7 @@ function RefRow({ nav, number, item, task }: { nav: TaskNav; number: number; ite
     <li className="task-ref">
       <button type="button" className="list-item task-ref-open" data-tip={tip} disabled={target === null || missing} onClick={(e) => target && openRef(e, target)}>
         <Icon size={13} className="task-ref-icon muted" aria-label={TASK_REF_KIND_LABELS[item.kind]} />
-        <span className="task-ref-label">{refChat ? <ChatLabel chat={refChat} /> : label}</span>
+        <span className="task-ref-label">{chat ? <ChatLabel chat={chat} /> : label}</span>
       </button>
       <button type="button" className="link-button task-ref-memo small" data-tip="なぜ参考かを直す" onClick={() => void editMemo()}>
         {item.memo ? `なぜ: ${item.memo}` : "なぜ参考かを書く"}

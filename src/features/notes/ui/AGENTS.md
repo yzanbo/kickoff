@@ -17,7 +17,7 @@
 | `tree/noteRowModel`・`hiddenFiles` | 行のアイコン・メニュー（隠しファイルは見るだけ。⇧⌘.） |
 | `noteTasks` | tasks に聞くもの（行の状態のバッジ・探し直し `useRelocatedNote`） |
 | `noteAddons` | 上の機能が足す欄の操作・上の行・見るだけ・後からの書き込み |
-| `docsWindow`・`DocsWindowPage` | 資料のウィンドウ（tasks の資料。プロジェクトごとに 1 つ・本体より前） |
+| `docsWindow`・`DocsWindowPage` | 資料のウィンドウ（tasks の候補のノート。プロジェクトごとに 1 つ・本体より前） |
 
 ## 決まり
 
@@ -29,6 +29,7 @@
 - 共通のノートの id は `useCommonNotes`。理由や読み込みまで欄を出さない（秘密ノートは ⚠）。名前は `noteOwnerName`。
 - 選択は欄ごと。⌘N（`newNote`）は全ノート・別ウィンドウならそこ、ほかはツールパネルの選択欄に作る。
 - 欄間の移動はドラッグ・「〜へ移す」で 1 つずつ（`followMovedNote`。置き場またぎは同じ持ち主のみ）。Finder 取込は `tree/noteImport`、ゴミ箱は `moveToMacTrash`。
+- ゴミ箱に入ったノートのタブは、どのウィンドウも `closeTrashedNoteTabs` で閉じる（書きかけがあれば残し、`DocumentGoneNotice` で写すか捨てる）。
 - 欄が低く本文が残らないときは、ノートの下の入力欄を自動で畳む（`useQuickCramped`。設定は変えず、書いている間は畳まない）。
 
 ## 落とし穴

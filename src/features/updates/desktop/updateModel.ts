@@ -13,8 +13,14 @@ export type UpdateEvent =
   | { type: "progress"; percent: number }
   | { type: "downloaded"; version: string }
   | { type: "downloadFailed" }
-  /** ［更新して開き直す］を押した（running はそのときの作業中のチャットの数・recording は会議の録音のコマンドが動いているか） */
-  | { type: "installRequested"; running: number; recording: boolean }
+  /** ［更新して開き直す］を押した */
+  | { type: "installRequested" }
+  /** 書きかけの確かめが済み、入れてよい（running はそのときの作業中のチャットの数・recording は会議の録音のコマンドが動いているか） */
+  | { type: "leaveCleared"; running: number; recording: boolean }
+  /** 書きかけの確かめをやめた・消える書きかけがあった */
+  | { type: "leaveRefused" }
+  /** 書きかけを控えに残し終わらなかった（入れると消えるので待つ） */
+  | { type: "draftsNotKept" }
   | { type: "runningChanged"; running: number }
   | { type: "recordingChanged"; recording: boolean }
   | { type: "installCancelled" }
@@ -28,11 +34,12 @@ const settled = (s: UpdateState): UpdateState => (s.kind === "checking" ? s.prev
 const isQuiet = (s: UpdateState) => s.kind === "idle" || s.kind === "latest" || s.kind === "unreachable";
 
 /**
- * 作業中のチャットも会議の録音もなければ入れ、どちらかがあれば待つ（動いている録音のコマンドの下でアプリを入れ替えないため。
+ * 作業中のチャットか会議の録音があれば待ち、どちらもなければ ready の様子にする（動いている録音のコマンドの下でアプリを入れ替えないため。
  * 録音が終わったとは、録音のコマンドが終わったとき）
  */
-const waitOrInstall = (version: string, running: number, recording: boolean): UpdateState =>
-  running > 0 || recording ? { kind: "waiting", version, running, recording } : { kind: "installing", version };
+const waitOr = (ready: UpdateState, version: string, running: number, recording: boolean): UpdateState => (running > 0 || recording ? { kind: "waiting", version, running, recording } : ready);
+/** 待っていた作業が終わったら、書きかけを聞かずに見る（席を外しているかもしれないので、ダイアログは出さない） */
+const lookQuietly = (version: string): UpdateState => ({ kind: "confirming", version, quiet: true });
 
 /** 出来事から次の様子を決める（当てはまらない出来事は、いまの様子のまま） */
 export function nextUpdateState(state: UpdateState, event: UpdateEvent): UpdateState {
@@ -59,13 +66,20 @@ export function nextUpdateState(state: UpdateState, event: UpdateEvent): UpdateS
     case "downloadFailed":
       return state.kind === "downloading" ? { kind: "idle" } : state;
     case "installRequested":
-      return state.kind === "ready" ? waitOrInstall(state.version, event.running, event.recording) : state;
+      return state.kind === "ready" || state.kind === "held" ? { kind: "confirming", version: state.version, quiet: false } : state;
+    case "leaveCleared":
+      // 確かめている間に作業・録音が始まっていれば、待つ側へ戻す
+      return state.kind === "confirming" ? waitOr({ kind: "installing", version: state.version }, state.version, event.running, event.recording) : state;
+    case "leaveRefused":
+      return state.kind === "confirming" ? { kind: state.quiet ? "held" : "ready", version: state.version } : state;
+    case "draftsNotKept":
+      return state.kind === "confirming" ? { kind: "held", version: state.version } : state;
     case "runningChanged":
-      return state.kind === "waiting" ? waitOrInstall(state.version, event.running, state.recording) : state;
+      return state.kind === "waiting" ? waitOr(lookQuietly(state.version), state.version, event.running, state.recording) : state;
     case "recordingChanged":
-      return state.kind === "waiting" ? waitOrInstall(state.version, state.running, event.recording) : state;
+      return state.kind === "waiting" ? waitOr(lookQuietly(state.version), state.version, state.running, event.recording) : state;
     case "installCancelled":
-      return state.kind === "waiting" ? { kind: "ready", version: state.version } : state;
+      return state.kind === "waiting" || state.kind === "held" ? { kind: "ready", version: state.version } : state;
     case "installFailed":
       return state.kind === "installing" ? { kind: "failed", version: state.version } : state;
     case "skipped":

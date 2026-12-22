@@ -7,6 +7,8 @@ export interface BrowserTabInfo {
   id: number;
   /** どのプロジェクトのパネルのタブか（全プロジェクトの画面の下のパネルなどは null） */
   project_id: number | null;
+  /** タブを名指ししたときだけ操作する（省いたときに選ばない。タスク関連ウィンドウで利用者が見ているページ） */
+  named_only: boolean;
   url: string;
   title: string;
   loading: boolean;

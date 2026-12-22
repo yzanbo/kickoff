@@ -1,7 +1,7 @@
 import { StickyNote } from "lucide-react";
 import type { Attachment, NoteAttachment } from "@shared/chat/types";
 import { attachmentUrl } from "@/features/attachments/ui/api/uploads";
-import { open } from "@/foundation/ui/navigation/open";
+import { useOpen } from "@/foundation/ui/navigation/openScope";
 import { knownChat, useOptionalChatScreen } from "@/features/chat/ui";
 import { FileIcon } from "@/foundation/ui/code/FileIcon";
 import { formatDayTime } from "@/foundation/ui/lib/time";
@@ -114,11 +114,12 @@ export function AttachmentChips({ attachments, onRemove }: { attachments: Attach
 
 /**
  * ノートの添付（ノートのフォルダからの相対パス。付けたときの写しの時刻を添える）。
- * 送った発言の中では押すとそのノートを開く（設定の開き方。チャットの画面の中だけ）
+ * 送った発言の中では押すとそのノートを開く（設定の開き方。開く範囲の中ならその範囲で。チャットの画面の中だけ）
  */
 function NoteAttachmentChip({ attachment, onRemove }: { attachment: NoteAttachment; onRemove?: () => void }) {
   const { note } = attachment;
   const screen = useOptionalChatScreen();
+  const open = useOpen();
   const chat = screen && !onRemove ? knownChat(screen.chatId) : undefined;
   const text = ATTACHMENT_CARDS.note(attachment, { clock: formatDayTime });
   return (

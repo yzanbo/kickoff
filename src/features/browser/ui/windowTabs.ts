@@ -10,7 +10,7 @@ import { useOpenPopouts, windowIsOpen } from "@/foundation/ui/navigation/openPop
 import { MAIN_WINDOW_ID, thisWindowId } from "@/foundation/ui/navigation/windowId";
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
 import type { AppHost } from "@/foundation/ui/shell/points";
-import { isSidePanel, ownsPanel, panelStateOf, peekPanel, popOutTab, projectOfPanel, showTab, sidePanelsHandedOut, subscribePanels, tabWindowPanel, type PanelTab } from "@/features/panel/ui";
+import { canPopOut, declaredWindowPanel, isSidePanel, ownsPanel, panelStateOf, peekPanel, popOutTab, projectOfPanel, showTab, sidePanelsHandedOut, subscribePanels, tabWindowPanel, type PanelTab } from "@/features/panel/ui";
 import type { BrowserWindowTabs, SharedBrowserTab } from "./browserPaletteModel";
 
 type BrowserTab = Extract<PanelTab, { kind: "browser" }>;
@@ -43,10 +43,10 @@ function receive(tabs: BrowserWindowTabs): void {
   });
 }
 
-/** このウィンドウがブラウザの別ウィンドウなら、その欄（ほかのウィンドウは null） */
+/** このウィンドウがブラウザの別ウィンドウか、左に一覧を並べた別ウィンドウ（タスク関連ウィンドウ）なら、その欄（ほかのウィンドウは null） */
 function ownWindowPanel(): string | null {
   const route = parsePopout(thisWindowId());
-  return route?.kind === "browser" ? tabWindowPanel(route, "win") : null;
+  return route?.kind === "browser" ? tabWindowPanel(route, "win") : declaredWindowPanel();
 }
 
 /** このウィンドウ（ブラウザの別ウィンドウ）のタブ */
@@ -64,7 +64,7 @@ function actOnOwnedTab(panel: string, key: string, popOut: boolean): boolean {
   const state = isSidePanel(panel) ? panelStateOf(panel) : peekPanel(panel);
   if (!state?.tabs.some((t) => t.key === key)) return false;
   // タブがあるのは確かめたので、showTab だけで欄も開く
-  if (popOut) popOutTab(panel, key);
+  if (popOut && canPopOut(state.tabs.find((t) => t.key === key), panel)) popOutTab(panel, key);
   else showTab(panel, key);
   return true;
 }
@@ -93,9 +93,10 @@ export function useBrowserWindowTabs(on: boolean): readonly BrowserWindowTabs[] 
 /** どのウィンドウも: 届いたタブを覚え、頼まれたタブを前に出す・移す。ブラウザの別ウィンドウ: 自分のタブを知らせる（変わったときだけ） */
 function useBrowserWindowTabsBridge() {
   useEffect(() => {
-    const panel = ownWindowPanel();
     let last = "";
     const publish = (force: boolean) => {
+      // 欄が決まるのは中身を描いたあとのこともあるので、そのたびに見る
+      const panel = ownWindowPanel();
       if (panel === null) return;
       const tabs = windowTabsOf(panel);
       const text = JSON.stringify(tabs);
@@ -108,7 +109,7 @@ function useBrowserWindowTabsBridge() {
       onWindowMessage("browserWindowTabs", receive),
       onWindowMessage("browserWindowTabsAsk", () => publish(true)),
       onWindowMessage("browserTabAct", (m) => void (m.window === thisWindowId() && actOnOwnedTab(m.panel, m.key, m.popOut))),
-      ...(panel === null ? [] : [subscribePanels(() => publish(false))]),
+      subscribePanels(() => publish(false)),
     ];
     publish(true);
     postWindowMessage("browserWindowTabsAsk", null);

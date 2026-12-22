@@ -2,13 +2,14 @@ import "./NoteChip.css";
 import { StickyNote } from "lucide-react";
 import { canPopout } from "@/foundation/ui/navigation/popout";
 import { open as openTarget } from "@/foundation/ui/navigation/open";
+import { useOpenScope } from "@/foundation/ui/navigation/openScope";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { storage } from "@/features/notes/ui/storage";
 import { useNoteList } from "@/features/notes/ui/store";
 import { usePopover } from "@/foundation/ui/kit/Popover";
 import { ChipWord, ComposerChip, DefaultOpenPlace, useMainChat } from "@/features/chat/ui";
 import { attachNoteToChat } from "./attachNote";
-import { openNoteFromChat } from "@/features/notes/ui/openNote";
+import { openNoteIn } from "@/features/notes/ui/openNote";
 import { useDraftSide } from "@/features/chatPanel/ui";
 import { notesApi } from "@/features/notes/ui/api";
 import { reportFailure } from "@/foundation/ui/kit/ask";
@@ -19,7 +20,7 @@ import { NoteChipSection } from "./NoteChipSection";
 
 /**
  * 入力欄の上の「ノート」（指示の履歴・子チャットと同じピルの列）。押すと、いちばん上に共通のノート、その下にこのプロジェクトのノートのフォルダの木（ノートのタブと同じ並び・同じ開いているフォルダ。
- * ノートの入っていないフォルダは出さない）を開閉できる欄ごとに出し（NoteChipSection）、ノートの行を押すと設定の開き方（右の欄 / 別ウィンドウ）で開く。共通のノートはどのプロジェクトのチャットにも足せる。
+ * ノートの入っていないフォルダは出さない）を開閉できる欄ごとに出し（NoteChipSection）、ノートの行を押すと設定の開き方（右の欄 / 別ウィンドウ。開く範囲の中ならその範囲）で開く。共通のノートはどのプロジェクトのチャットにも足せる。
  * 行の右のボタンで、ノートを開かずにこのチャットの入力欄に追加する（押した時点の写しのチップ。一覧は閉じず、続けていくつも足せる）・設定によらずその場所に開ける。一覧の上で、行を押したときの開き方（設定）を変えられる。
  * 行をドラッグしてフォルダ（欄の空いている所なら根）へ落とすと動かす（ほかの欄へはノートのチャットごと移す。ノートのタブの木と同じ）。
  * どちらにもノートがなければ出さない。
@@ -35,6 +36,7 @@ export function NoteChip({ projectId, chatId, onAttach }: { projectId: number; c
   const mainChat = useMainChat();
   // 送る前の新しいチャットなら、そのタブの右の欄
   const draftSide = useDraftSide();
+  const scope = useOpenScope();
   const [openIn, setOpenIn] = useSetting(storage.settings.openIn);
   const projectName = noteOwnerName(useProjects().projectsById.get(projectId));
   const hasNotes = (entries: readonly { dir: boolean }[] | undefined) => Boolean(entries?.some((e) => !e.dir));
@@ -45,7 +47,7 @@ export function NoteChip({ projectId, chatId, onAttach }: { projectId: number; c
     popover.close();
     // 右の欄・別ウィンドウの中（ノートのタブの中のノートのチャットなど）では、その右の欄を持つチャットの右の欄に新しいタブで開く
     // （ノートのチャット自身の右の欄を探すと、ノートのチャットをチャットのパネルに開いてしまう）
-    openNoteFromChat({ projectId: noteProjectId, path, chatId: mainChat ?? chatId, place, draftSide });
+    openNoteIn(scope, { projectId: noteProjectId, path, chatId: mainChat ?? chatId, place, draftSide });
   };
   const attach = (noteProjectId: number, path: string) => {
     // 続けていくつも足せるよう、一覧は閉じない

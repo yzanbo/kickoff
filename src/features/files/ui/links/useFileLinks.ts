@@ -3,19 +3,22 @@ import type { ProjectFiles } from "@shared/foundation/fileTypes";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { baseName } from "@/foundation/ui/lib/format";
 import { open } from "@/foundation/ui/navigation/open";
+import { useOpenScope, type OpenScope } from "@/foundation/ui/navigation/openScope";
 import { canPopout, openPopout } from "@/foundation/ui/navigation/popout";
 import { filesGitImpl } from "@/features/files/ui/filesGit";
 import { useWorkplaceFiles } from "@/features/files/ui/filesStore";
 import { changesRequest, openToolView, useIsCommonProject } from "@/features/projects/ui";
 import { chatSettings, type ChatFileLinks, type ChatFilePlace, type ChatFileSource, type FileOpenPlace } from "@/features/chat/ui";
 import { buildFileIndex, type FileIndex, type FileRef } from "./fileRefs";
-import { fileLinkPlaceOf, type FileLinkPlace } from "./linkPlace";
+import { fileLinkPlaceOf, type FileLinkPlace, type FileLinkScope } from "./linkPlace";
 
 /** リンクの元（チャットの拡張点の ChatFileSource の中身）: 作業場所のファイルの一覧（ここにあるものだけをチップにする。root は作業場所のフォルダ）と開き方。右クリックのメニューは FileLinksProvider が足す */
 export interface FileLinkSource extends ChatFileSource, Pick<ChatFileLinks, "open" | "openInEditor" | "openChanges" | "place"> {
   index: FileIndex;
   /** 右クリックの「別ウィンドウで開く」（変わったファイルなら変更の別ウィンドウ、なければ中身。別ウィンドウを開けないときは null） */
   openInWindow: ((ref: FileRef) => void) | null;
+  /** 開く範囲の中のリンクなら、その範囲（右クリックのメニューの項目を変える） */
+  scope?: FileLinkScope;
 }
 
 /**
@@ -39,10 +42,11 @@ export function useFileLinks(place: ChatFilePlace, version: unknown): FileLinkSo
   const { chatId, projectId, worktree, root } = place;
   const common = useIsCommonProject(projectId);
   const [setting] = useSetting(chatSettings.fileOpenIn);
+  const scope = useOpenScope();
   const { data } = useWorkplaceFiles({ projectId, worktree: worktree ?? null }, { version });
   return useMemo(
-    () => (data && root ? fileLinksFor({ files: data, root, projectId, worktree, chatId, common, setting }) : undefined),
-    [data, root, projectId, worktree, chatId, common, setting],
+    () => (data && root ? fileLinksFor({ files: data, root, projectId, worktree, chatId, common, setting, scope }) : undefined),
+    [data, root, projectId, worktree, chatId, common, setting, scope],
   );
 }
 
@@ -52,7 +56,8 @@ export const changesWindowTitle = (worktree?: string): string => `変更 — ${w
 /**
  * 作業場所のファイルの一覧から、押して開くための情報を作る（いまの作業場所と、作業場所を移す前の作業場所（pastWorkplace.tsx）で同じ形）。
  * 開くのはその作業場所（worktree。本体なら undefined）のファイル・変更。共通のチャット（common）は共通の画面にファイルのタブがないので、
- * 設定によらず別ウィンドウで開き、「ツールパネルのファイルで開く」は出さない（openInEditor が null）
+ * 設定によらず別ウィンドウで開き、「ツールパネルのファイルで開く」は出さない（openInEditor が null）。
+ * 開く範囲（scope）がファイルを受けるなら、押し方・設定・変更の有無によらず中身をその範囲で開く（変更は「差分を見る」を押したときだけ、変更の別ウィンドウで）
  */
 export function fileLinksFor({
   files,
@@ -62,6 +67,7 @@ export function fileLinksFor({
   chatId,
   common,
   setting,
+  scope = null,
   canWindow = canPopout(),
 }: {
   files: ProjectFiles;
@@ -71,6 +77,7 @@ export function fileLinksFor({
   chatId: number;
   common: boolean;
   setting: FileOpenPlace;
+  scope?: OpenScope | null;
   canWindow?: boolean;
 }): FileLinkSource {
   const place = { projectId, ...(worktree ? { worktree } : {}) };
@@ -80,6 +87,20 @@ export function fileLinksFor({
   const noDock = common ? { noDock: 1 } : {};
   const openFileWindow = (ref: FileRef) => openPopout({ kind: "file", chatId, ...place, ...ref, ...noDock }, ref.path);
   const openChangesWindow = (focus?: string) => openPopout({ kind: "changes", chatId, ...place, ...noDock, ...(focus ? { focus } : {}) }, changesWindowTitle(worktree));
+  const targetOf = (ref: FileRef) => ({ kind: "file", projectId, ...ref, worktree }) as const;
+  if (scope?.accepts(targetOf({ path: "" }))) {
+    return {
+      index: buildFileIndex(files.files, root, files.truncated),
+      place: "scope",
+      open: (ref) => scope.open(targetOf(ref)),
+      // ⌘ を押しながらでも範囲で開く（null なら open と同じ）
+      openInEditor: null,
+      openInWindow: null,
+      openChanges: openChangesWindow,
+      // 名指しなので、別ウィンドウの中からでも本体のツールパネルに開く
+      scope: { label: scope.label, openInToolPanel: common ? null : (ref) => open(targetOf(ref), { surface: "page" }) },
+    };
+  }
   const openInWindow = canWindow ? (ref: FileRef) => openFileRef(ref, place, { file: openFileWindow, changes: openChangesWindow }) : null;
   const openChanges = (focus?: string) => {
     if (at === "window") openChangesWindow(focus);

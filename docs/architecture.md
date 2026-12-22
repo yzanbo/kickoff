@@ -307,7 +307,8 @@ scripts/  docs/    道具と文書
 | タスクの記録 | `TaskEvent`・表 `task_events` | 変わったことの履歴（人か AI か・いつ） |
 | タスクのつながり / タスクのチャット | `ChatTask`・`TaskLink`・表 `task_chats` / `chatsOf` | チャットが入る 1 つのタスク（直か、子チャットはいちばん上の親から引き継ぐ）/ 直につないだ・その子孫・フォルダの中のノートのチャット（ファイルのチャット。外せない） |
 | タスクの新しいチャット / つなぐチャット | `openTaskChat`・`task_number` / `ChatLinkButton` | 「＋」で開く、送るとつながる下書き / 🔗 で選ぶ、いまあるチャット |
-| 資料のウィンドウ | `openInDocsWindow`・`DocsWindowPage` | タスクの資料（ノート）をタブで並べる別ウィンドウ。プロジェクトごとに 1 つ・本体より前 |
+| 資料のウィンドウ | `openInDocsWindow` | タスク候補のノートの別ウィンドウ |
+| タスク関連ウィンドウ | `taskRelated`・`TaskOpenScope` | 1 件の画面で押したもの |
 | ブランチの名前の案 | `suggestTaskBranch`・`aiTaskBranch` | ［実行する］で AI に考えてもらう新しいワークツリーの名前（task/0095-英語） |
 | 接頭辞 / AI編集可・AI編集不可 / 1 プッシュ・提案に使う AI | `TASK_BRANCH_PREFIXES` / `ai_can_edit_prefix` / `askDefault` | ブランチ名の左端（8 候補と「なし」）/ AI が接頭辞を変えてよいか / ［AI に考えてもらう］で軽い設定に 1 回聞く・聞く AI |
 | タスク別 / タスクなし | まとめ方 `task` / `untasked` | つないだタスクで見出しに分ける / どのタスクにもつながっていないチャット |

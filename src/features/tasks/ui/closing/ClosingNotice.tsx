@@ -56,7 +56,7 @@ function ClosingNoticeBody({ projectId, task, view }: { projectId: number; task:
           </button>
         )}
         {[...view.workingChats, ...(undo?.openChat ? [undo.openChat] : [])].map((open) => (
-          <LockChatButton key={open.chatId} projectId={projectId} open={open} />
+          <LockChatButton key={open.chatId} projectId={projectId} task={task} open={open} />
         ))}
       </div>
       {undo !== null && undo.notes.length > 0 && <span className="muted small">{undo.notes.join("。")}。</span>}

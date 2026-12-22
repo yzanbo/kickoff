@@ -1,6 +1,8 @@
 // 新しい版を確かめて入れる仕組み（electron-updater の上の殻。様子の移り変わりは updateModel.ts）。
 // 起動して少しあとと 1 時間ごとに確かめ、見つけたら裏でダウンロードする。ウィンドウ・ダイアログ・通知は出さず、様子を画面へ知らせる（⚙ の印と設定の更新の知らせ）。
-// ［更新して開き直す］で作業中のチャットか会議の録音があれば、なくなるまで待ってから入れる（数え方は install-app と同じ /api/status の agents.running）
+// ［更新して開き直す］では、保存していない書きかけを確かめてから入れる。作業中のチャットか会議の録音があれば、なくなるまで待ってから入れる（数え方は install-app と同じ /api/status の agents.running）
+import { errorMessage } from "@shared/foundation/errors";
+import type { LeaveEnd } from "@/foundation/desktop/leave/leaveSession";
 import type { Clock, TimerHandle } from "@/foundation/core/clock";
 import type { UpdatePrefs, UpdateState } from "@shared/updates/types";
 import { blocksCheck, updateVersionOf } from "@shared/updates/state";
@@ -12,6 +14,9 @@ export const FIRST_CHECK_MS = 30_000;
 export const CHECK_INTERVAL_MS = 60 * 60 * 1000;
 /** 手で確かめたとき「確認中…」を出しておく短さ（すぐ消えると、確かめたのか分からない） */
 export const MIN_CHECKING_MS = 500;
+
+/** 入れている間、入力を止めて出しておく文 */
+const INSTALLING_TEXT = "更新しています…";
 
 /** electron-updater の autoUpdater のうち使う所（テストは偽物を渡す） */
 export interface UpdaterPort {
@@ -36,6 +41,10 @@ export interface UpdateControllerDeps {
   /** 会議の録音のコマンドが動いているかと、その変わり目 */
   recording(): boolean;
   onRecording(fn: (recording: boolean) => void): () => void;
+  /** 保存していない書きかけを確かめる（ask = 聞く / quiet = 聞かずに見て、消えるものがあれば進まない）。ok なら入力は止めたまま */
+  confirmLeave(how: "ask" | "quiet"): Promise<LeaveEnd>;
+  /** 全部のウィンドウの書きかけを控えに残させる（入れるとウィンドウは壊れるので、その前に済ませる）。残し終えたか */
+  keepDrafts(): Promise<boolean>;
   publish(state: UpdateState): void;
   log(message: string): void;
 }
@@ -46,6 +55,8 @@ export function createUpdateController(deps: UpdateControllerDeps) {
   let checking: Promise<void> | null = null;
   /** 待つのをやめるときに呼ぶもの（作業中のチャットと会議の録音の見張り） */
   let offWait: (() => void)[] = [];
+  /** 済んだ書きかけの確かめ（入力は止めたまま。入れられなかったら戻す。確かめていなければ null） */
+  let leave: Extract<LeaveEnd, { ok: true }> | null = null;
   const stopWaiting = () => {
     for (const off of offWait) off();
     offWait = [];
@@ -54,11 +65,13 @@ export function createUpdateController(deps: UpdateControllerDeps) {
   const apply = (event: UpdateEvent) => {
     const next = nextUpdateState(state, event);
     if (next === state) return;
-    const startDownload = next.kind === "downloading" && state.kind !== "downloading";
+    const before = state.kind;
     state = next;
     deps.publish(state);
-    if (startDownload) void download();
-    if (state.kind === "installing") install();
+    if (state.kind === "downloading" && before !== "downloading") void download();
+    if (state.kind === "waiting" && before !== "waiting") waitForWork();
+    if (state.kind === "confirming") void confirmLeave(state.quiet ? "quiet" : "ask");
+    if (state.kind === "installing") void install();
   };
 
   async function download() {
@@ -70,9 +83,36 @@ export function createUpdateController(deps: UpdateControllerDeps) {
     }
   }
 
-  function install() {
+  /** 作業中のチャットと会議の録音の変わり目を見る */
+  function waitForWork() {
     stopWaiting();
+    offWait = [deps.onRunning((n) => apply({ type: "runningChanged", running: n })), deps.onRecording((r) => apply({ type: "recordingChanged", recording: r }))];
+  }
+
+  /** 書きかけを確かめ、控えを残させてから、作業と録音をもう一度見て、入れるか待つ */
+  async function confirmLeave(how: "ask" | "quiet") {
+    stopWaiting();
+    const end = await deps.confirmLeave(how).catch((e: unknown): LeaveEnd => {
+      deps.log(`書きかけを確かめられませんでした: ${errorMessage(e)}`);
+      return { ok: false };
+    });
+    if (!end.ok) return apply({ type: "leaveRefused" });
+    end.setHoldText(INSTALLING_TEXT);
+    leave = end;
+    const kept = await deps.keepDrafts();
+    apply(kept ? { type: "leaveCleared", running: deps.running(), recording: deps.recording() } : { type: "draftsNotKept" });
+    if (state.kind !== "installing") letInput();
+  }
+
+  function letInput() {
+    leave?.release();
+    leave = null;
+  }
+
+  async function install() {
     deps.log(`新しい版 ${updateVersionOf(state)} を入れて開き直します`);
+    // 待つほうへ戻ることがあるので、入れると決まってから捨てる
+    await leave?.discard();
     deps.port.quitAndInstall();
   }
 
@@ -113,7 +153,9 @@ export function createUpdateController(deps: UpdateControllerDeps) {
   // 確かめ・ダウンロードの失敗は呼び出しの失敗で受ける。ここで受けるのは、入れるときの Squirrel の確かめの失敗（にせもの・置き場所に書けない）
   deps.port.on("error", (e) => {
     deps.log(`更新の仕組みが失敗しました: ${e.message}`);
-    if (state.kind === "installing") apply({ type: "installFailed" });
+    if (state.kind !== "installing") return;
+    apply({ type: "installFailed" });
+    void leave?.undo().finally(letInput);
   });
 
   return {
@@ -122,16 +164,8 @@ export function createUpdateController(deps: UpdateControllerDeps) {
       if (timer === null) schedule(FIRST_CHECK_MS);
     },
     check,
-    /** ［更新して開き直す］: 作業中のチャットか会議の録音があれば、なくなったら入れる */
-    requestInstall() {
-      if (state.kind !== "ready") return;
-      const running = deps.running();
-      const recording = deps.recording();
-      if (running > 0 || recording) {
-        offWait = [deps.onRunning((n) => apply({ type: "runningChanged", running: n })), deps.onRecording((r) => apply({ type: "recordingChanged", recording: r }))];
-      }
-      apply({ type: "installRequested", running, recording });
-    },
+    /** ［更新して開き直す］: 書きかけを確かめ、作業中のチャットか会議の録音があれば、なくなったら入れる */
+    requestInstall: () => apply({ type: "installRequested" }),
     cancelInstall() {
       stopWaiting();
       apply({ type: "installCancelled" });

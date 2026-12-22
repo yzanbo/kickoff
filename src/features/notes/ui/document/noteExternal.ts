@@ -1,6 +1,7 @@
-// 編集の部品への外からの書き換え（後からの書き込み。⌘Z の履歴に入れず、見るだけの部品にも通す）と、再生している発言の行の印
+// 編集の部品への外からの書き換え（後からの書き込み・ほかで変わったファイルの読み直し。⌘Z の履歴に入れず、見るだけの部品にも通す）と、再生している発言の行の印
 import { Annotation, StateEffect, StateField, Transaction, type Extension } from "@codemirror/state";
-import { Decoration, EditorView, type DecorationSet } from "@codemirror/view";
+import { Decoration, EditorView, type DecorationSet, type ViewUpdate } from "@codemirror/view";
+import { inPlaceChanges } from "./inPlaceChanges";
 
 /** 外からの書き換えの印（見るだけの部品の書き換えの止めを通す） */
 export const externalEdit = Annotation.define<boolean>();
@@ -20,6 +21,34 @@ export function replaceQuietly(view: EditorView, next: string): void {
   view.dispatch({
     changes: { from: head, to: now.length - tail, insert: next.slice(head, next.length - tail) },
     annotations: [Transaction.addToHistory.of(false), externalEdit.of(true)],
+  });
+}
+
+/** ファイルを読み直した中身への差し替えの印（文書はもうその中身を持っているので、書いたことにしない） */
+const reloaded = Annotation.define<boolean>();
+
+/** ファイルを読み直した差し替えだけの変化か */
+export const isReload = (u: ViewUpdate) => u.transactions.every((tr) => !tr.docChanged || tr.annotation(reloaded) === true);
+
+/**
+ * ほかで変わったファイルの中身 next にする。読んでいた位置・カーソル・選んだ範囲を、変わった所の外なら保つ（書き換え方は inPlaceChanges）。⌘Z の履歴には入れない。
+ * 末尾まで送っていると CodeMirror は末尾に付いていくので、いまの位置をはっきり渡す（録音の後からの書き込みは付いていってよいので、replaceQuietly のまま）
+ */
+export function replaceInPlace(view: EditorView, next: string): void {
+  const { state } = view;
+  const now = state.doc.toString();
+  // 部品の中の改行はいつも LF（CRLF のファイルを、全部の行が違うと数えない）
+  const text = state.toText(next).toString();
+  if (now === text) return;
+  const changes = state.changes(inPlaceChanges(now, text));
+  // 隠れている間（HTML のページ・CSV の表を見ている間）は位置を測れない
+  const place = view.scrollDOM.clientHeight > 0 ? view.scrollSnapshot().map(changes) : undefined;
+  view.dispatch({
+    changes,
+    // 表のセルを開いていたら、動いたあとの位置のセルを選び直す（行が足されても、別の行のセルに書かない）
+    selection: state.selection.map(changes),
+    effects: place ?? [],
+    annotations: [Transaction.addToHistory.of(false), externalEdit.of(true), reloaded.of(true)],
   });
 }
 

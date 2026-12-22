@@ -14,6 +14,7 @@
 - 見つけても自動では取りに行かず、飛ばした版でなければ取りに行く（`autoDownload: false`）。終了のときに黙って入れない（`autoInstallOnAppQuit: false`）。`channel` は代入しない（`allowDowngrade` が true になる）。
 - 作業中のチャットの数はコアの `awake` の `running`（install-app と同じ数え方）。
 - ［更新して開き直す］は会議の録音のコマンドが終わるまでも待ち、入れ始めたら（Squirrel の確かめの間も）録り始めさせない（動いている録音のコマンドの下で入れ替えない。app が `setRecordingGate` で渡す）。
+- 入れる前に、保存していない書きかけを確かめる（`foundation/desktop/leave` の `confirmForUpdate`）。ボタンを押したときは聞き、待っていた作業が終わったあとは聞かずに見て、消えるものがあれば `held` で待つ。控えを残させるのは、ウィンドウを壊す前（`before-quit-for-update` より前）に済ませ、残し終わらなければ入れずに `held` で待つ。捨てるのは入れると決まってから（失敗したら戻す）。
 - 作り方は環境変数 `KICKOFF_BUILD_KIND`。知らない値はビルドを止める。
 
 ## 落とし穴

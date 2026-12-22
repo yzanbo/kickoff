@@ -6,6 +6,7 @@ import type { NoteKind } from "@shared/notes/kinds";
 import { useNoteList } from "@/features/notes/ui/store";
 import { MenuFlyout, useSubmenu } from "@/foundation/ui/kit/MenuFlyout";
 import { MenuItem } from "@/foundation/ui/kit/PopupMenu";
+import { useOpenScope } from "@/foundation/ui/navigation/openScope";
 import { addToNote, NOTE_ADD_MODE_LABELS, type NoteAddMode } from "./addToNote";
 import { parentOf, recentNotes } from "@/features/notes/ui/notePaths";
 
@@ -31,10 +32,11 @@ const PICK_NOTE_LABELS: Record<"append" | "merge", string> = { append: "追記�
  * text は選んでいる部分（なければ発言の全体）
  */
 export function NoteMenuItems({ projectId, chatId, text }: { projectId: number; chatId: number; text: string }) {
+  const scope = useOpenScope();
   return (
     <>
       <div className="menu-separator" role="separator" />
-      <NoteModeItems projectId={projectId} onAdd={(mode, target) => void addToNote({ projectId, chatId, text, mode, target })} />
+      <NoteModeItems projectId={projectId} onAdd={(mode, target) => void addToNote({ projectId, chatId, text, mode, target, scope })} />
     </>
   );
 }

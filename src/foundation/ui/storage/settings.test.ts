@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { test, vi } from "vitest";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import {
   choice,
@@ -154,4 +154,15 @@ test("ほかのウィンドウが localStorage をすべて消したら、キー
   assert.equal(keyCalls, 1);
   assert.ok(familyVersion(groupClosed) > before);
   assert.equal(readSetting(groupClosed(1)), false);
+});
+
+test("writeSetting: 保存できたかを返す（容量の上限で書けなければ false で、前の値のまま）", () => {
+  assert.equal(writeSetting(DRAFT, "a"), true);
+  assert.equal(writeSetting(DRAFT, "a"), true);
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  vi.spyOn(local, "setItem").mockImplementation(() => {
+    throw new Error("QuotaExceededError");
+  });
+  assert.equal(writeSetting(DRAFT, "b"), false);
+  assert.equal(readSetting(DRAFT), "a");
 });

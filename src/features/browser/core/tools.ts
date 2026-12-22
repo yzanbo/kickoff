@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { defineAiTool, type AiToolGroup } from "@/foundation/core/aiTools/tool";
 import type { BrowserControl } from "@shared/browser/control";
-import { formatSnapshot, formatTab, formatTabs, normalizeBrowserUrl } from "./format";
+import { defaultTabId, formatSnapshot, formatTab, formatTabs, normalizeBrowserUrl } from "./format";
 import { turnReveal } from "./browserReveal";
 
 /** このツールの使い方（MCP の instructions として AI に渡す） */
@@ -34,7 +34,7 @@ function browserTools(control: BrowserControl, lastTabs: Map<number, number>, pr
     const tabs = await control.tabs();
     const known = (id: number | undefined) => id !== undefined && tabs.some((t) => t.id === id);
     const last = lastTabs.get(chatId);
-    const id = tabId ?? (known(last) ? last : tabs.filter((t) => t.project_id === projectId).at(-1)?.id);
+    const id = tabId ?? (known(last) ? last : defaultTabId(tabs, projectId));
     if (id === undefined) throw new Error("ブラウザのタブがありません。browser_open で開いてください。");
     if (!known(id)) throw new Error(`tab_id=${id} のタブはありません（閉じられた可能性があります）。browser_tabs で確かめてください。`);
     lastTabs.set(chatId, id);

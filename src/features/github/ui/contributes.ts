@@ -21,7 +21,9 @@ import { pushPrItem } from "./pushPrItem";
 import { viewDescribers } from "@/foundation/ui/shell/viewDescribers";
 import { githubDescriber } from "./viewDescriber";
 import { allGitHubUserView } from "./allGitHub/allGitHubUserView";
-import { userViewAllViews } from "@/features/userView/ui";
+import { describeTab, userViewAllViews, userViewTabs } from "@/features/userView/ui";
+import { panelTabs } from "@/features/panel/ui";
+import { ciRunTabKind, githubItemTabKind } from "./tabKinds";
 import { githubKeys } from "./keys";
 import { paletteSources } from "@/features/palette/ui";
 import { ciRunAiItem, githubItemAiItem, githubPaletteSources } from "./paletteSources";
@@ -32,6 +34,11 @@ export const contributes = [
   appHosts.item(projectDraftCleanup("github.draftCleanup", [storage.settings.commentDraft, storage.settings.newIssueTitle, storage.settings.newIssueBody])),
   openTargets.item(githubItemTarget),
   openTargets.item(ciRunTarget),
+  // 一覧なしで 1 件ずつ並べるタブ（タスク関連ウィンドウ）と、AI の get_user_view に返すその説明
+  panelTabs.item(githubItemTabKind),
+  panelTabs.item(ciRunTabKind),
+  userViewTabs.item(describeTab("githubItem", (t) => ({ kind: "github", item: { kind: t.itemKind, number: t.number }, project_id: t.projectId }))),
+  userViewTabs.item(describeTab("ciRun", (t) => ({ kind: "page", label: "CI の実行", project_id: t.projectId }))),
   ...toolViewContributions(githubView),
   ...toolViewContributions(ciView),
   // 左のサイドバーの「全 GitHub」（真ん中の画面・URL #/github・⌘K の「全 GitHub を開く」）

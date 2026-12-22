@@ -1,6 +1,7 @@
 import { ChevronDown, StickyNote } from "lucide-react";
 import { useEffect } from "react";
 import { PopupMenu } from "@/foundation/ui/kit/PopupMenu";
+import { useOpenScope } from "@/foundation/ui/navigation/openScope";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { addToNote, type NoteAddMode } from "./addToNote";
 import { NoteModeItems } from "./NoteMenuItems";
@@ -27,10 +28,11 @@ export function SelectionNoteButton({
   onHold: (hold: boolean) => void;
   onDone: () => void;
 }) {
+  const scope = useOpenScope();
   const menu = useContextMenu<true>({ gap: 6 });
   useEffect(() => onHold(menu.isOpen), [menu.isOpen, onHold]);
   const add = (mode: NoteAddMode, target: string | null) => {
-    void addToNote({ projectId, chatId, text, mode, target });
+    void addToNote({ projectId, chatId, text, mode, target, scope });
     onDone();
   };
   return (

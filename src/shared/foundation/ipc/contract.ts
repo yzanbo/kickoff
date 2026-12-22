@@ -6,6 +6,7 @@ import type { TapModifier } from "@shared/foundation/doubleTap";
 import type { AppMenuItemSpec, AppMenuPassKey, AppMenuSequenceKey } from "./appMenu";
 import type { CoreStatus } from "./core";
 import type { ExternalBrowserId, ExternalBrowserSetting, ExternalTerminalId } from "./externalApps";
+import type { LeaveFinish, LeaveReply, LeaveRequest, LeaveScope } from "./leave";
 import type { LoginItemState } from "./loginItem";
 import type { NotifyRequest, NotifyResult, StateBadges } from "./notifications";
 import type { ThemeChoice } from "@shared/foundation/theme/backgrounds";
@@ -75,6 +76,12 @@ export const FOUNDATION_IPC = {
     requestClose: invoke<[]>(),
     /** 呼んだ別ウィンドウを、ほかのアプリのウィンドウより前に固定する・外す（メインのウィンドウから呼んでも何もしない） */
     setAlwaysOnTop: invoke<[on: boolean]>(),
+    /** 呼んだ別ウィンドウの名前を変える（中身の名前が変わったとき。メインのウィンドウから呼んでも何もしない） */
+    setTitle: invoke<[title: string]>(),
+    // 呼んだ別ウィンドウが、いま見せているものの見分け（意味は使う側が決める。null なら何も見せていない）
+    setShowing: invoke<[key: string | null]>(),
+    // key のものを見せている別ウィンドウを前に出し、その route を返す（なければ null）
+    focusShowing: invoke<[key: string], string | null>(),
     /** ✕・⌘W で閉じようとした（子チャット・チャット欄のウィンドウ。メインプロセスが閉じるのを止めて知らせ、画面が閉じ方を聞く・状態を戻す） */
     onCloseRequested: event<[]>(),
     /**
@@ -87,6 +94,19 @@ export const FOUNDATION_IPC = {
     listPopouts: invoke<[], string[]>(),
     /** 開いている別ウィンドウが変わった（開いた・閉じた。メインのウィンドウと全部の別ウィンドウへ、いまの一覧を丸ごと） */
     onPopoutsChanged: event<[routes: string[]]>(),
+  },
+  /** ウィンドウをまたぐ書きかけの確かめ（アプリを終える・本体を閉じる・更新の前。メインが頼み、画面が答える） */
+  leave: {
+    /** メインからの頼み（window = このウィンドウの番号・id = 頼みの番号。返事が来るまで同じ番号で送り直すので、画面は 1 回だけ行う） */
+    onRequest: event<[window: number, id: number, request: LeaveRequest]>(),
+    /** 頼みへの返事 */
+    reply: send<[id: number, reply: LeaveReply]>(),
+    /** 呼んだウィンドウのほかで開いている、作業場所（root）の paths の中の書きかけのあるファイル（なければ null。返事のないウィンドウを待つのをやめたら失敗） */
+    dirtyFile: invoke<[root: string, paths: string[]], string | null>(),
+    /** 画面の仕事（タスクを消すなど）の前に、全部のウィンドウの範囲の中の書きかけを確かめる。進んでよければ入力を止めたまま番号を返す（やめたら null）。番号は finish で必ず終える */
+    prepare: invoke<[scope: LeaveScope, action: string], number | null>(),
+    /** prepare の番号の仕事を終える */
+    finish: invoke<[id: number, how: LeaveFinish]>(),
   },
   /** アプリの外で開く（Finder・VS Code・外部のターミナル・ブラウザ） */
   externalApps: {

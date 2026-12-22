@@ -2,6 +2,7 @@ import "./FileView.css";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { baseName } from "@shared/foundation/path";
 import { DocumentConflictNotice } from "@/foundation/ui/document/DocumentConflictNotice";
+import { DocumentGoneNotice } from "@/foundation/ui/document/DocumentGoneNotice";
 import { cx } from "@/foundation/ui/lib/cx";
 import { registerEditorCursor, type EditorCursor } from "@/features/userView/ui";
 import { useQuery } from "@/foundation/ui/query";
@@ -55,7 +56,7 @@ const message = (text: string) => <p className="muted small diff-message">{text}
  */
 export function FileView({ projectId, repoPath, path, line, git, diffBase, onSaved, tab, autoFocus = false }: Props) {
   const target = useWorkplace(projectId); // 作業場所（ワークツリー）を見ていれば、そのフォルダのファイル
-  const { key, doc, file, base, readOnly, loadError, state, revision, change, reload } = useFileDocument({ target, path, line, git, onSaved, tab });
+  const { key, doc, file, base, readOnly, loadError, state, draftNotice, gone, change, reload } = useFileDocument({ target, path, line, git, onSaved, tab });
   // カーソルと選んでいる範囲（利用者が見ているものの知らせが読む。AI の get_user_view）
   const cursor = useRef<(() => EditorCursor | null) | null>(null);
   useEffect(() => registerEditorCursor(projectId, path, () => cursor.current?.() ?? null), [projectId, path]);
@@ -77,8 +78,8 @@ export function FileView({ projectId, repoPath, path, line, git, diffBase, onSav
   const quickDiffBase = useQuickDiffBase(target, path, git, base ? (file?.content ?? null) : null);
   const blame = useBlame(target, path, git, base?.hash ?? null);
   const diffTitle = `左は${diffOf?.staged ? "コミット（HEAD）の中身" : "ステージした中身（なければコミットの中身）"}。右を編集すると、差分がその場で変わります`;
-  // プレビューに出す中身（書きかけがあればそれ。読むだけの表なら読み込んだ途中までの中身。まだ読んでいなければ null）
-  const previewSource = base ? (doc.dirty && preview.draft !== null ? preview.draft : base.content) : readOnly ? (file?.content ?? null) : null;
+  // プレビューに出す中身（書きかけがあればそれ（コードを出していなければ、控えから戻した書き始めの中身）。読むだけの表なら読み込んだ途中までの中身。まだ読んでいなければ null）
+  const previewSource = base ? (doc.dirty ? (preview.draft ?? doc.initial ?? base.content) : base.content) : readOnly ? (file?.content ?? null) : null;
   const codeMenu = useCodeMenu({ projectId, dir: target.worktree ?? (repoPath || undefined) });
 
   return (
@@ -100,6 +101,12 @@ export function FileView({ projectId, repoPath, path, line, git, diffBase, onSav
           開いたあとで、ほかでこのファイルが変わりました。
         </DocumentConflictNotice>
       )}
+      {gone && (
+        <DocumentGoneNotice text={gone.text} onDiscard={gone.discard}>
+          このファイルは消されたか、名前が変わりました。書きかけは保存できません。
+        </DocumentGoneNotice>
+      )}
+      {draftNotice && <ErrorText message={draftNotice} className="diff-message" />}
       <div className={cx("diff-body", (base || kind === "raster" || previewing) && "editing")}>
         {kind === "raster" && <ImagePreview projectId={projectId} path={path} version={git.version} />}
         {previewing && kind === "svg" && <ImagePreview projectId={projectId} path={path} version={git.version} source={base ? (previewSource ?? undefined) : undefined} />}
@@ -133,7 +140,7 @@ export function FileView({ projectId, repoPath, path, line, git, diffBase, onSav
             {base && original !== undefined ? (
               <Suspense fallback={message("編集の準備中…")}>
                 <CodeEditor
-                  key={`${key}:${revision}`}
+                  key={`${key}:${doc.rebuilt}`}
                   path={path}
                   initialValue={(kind === "drawio" ? doc.text() : null) ?? doc.initial ?? base.content}
                   savedValue={base.content}

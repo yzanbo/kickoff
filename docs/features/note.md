@@ -17,7 +17,7 @@
 | NOTE-044 | 画像・PDF・動画・音声・Office を見る・Excel・draw.io を直す | notes | T:noteViewerModel,officeFrame,drawioEditor,xlsxSheetModel,M |
 | NOTE-010 | Markdown 表示で書く（返答と同じ所を飾る） | notes | T:previewMarks,markdownParity |
 | NOTE-011 | ⌘S で保存・書きかけを残す | notes | E:note-edit |
-| NOTE-012 | ほかで変わったノートを読み直す | notes | T:noteWatcher,notes/routes |
+| NOTE-012 | ほかで変わったノートを読み直す（読んでいた位置・カーソルを保ち、⌘Z に入れない） | notes | T:noteWatcher,notes/routes,inPlaceChanges,M |
 | NOTE-013 | 題名を書き換えて名前を変える | notes | M |
 | NOTE-014 | ノートの中を探す・置き換える（表の中も） | notes | M |
 | NOTE-015 | HTML で書く | notes | M |

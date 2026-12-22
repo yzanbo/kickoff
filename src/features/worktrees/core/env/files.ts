@@ -1,10 +1,8 @@
 // ワークツリーの実行環境のファイルの読み書き（.env を写す・Git に無視させる・開発サーバーの見分け）
 import fs from "node:fs/promises";
 import path from "node:path";
+import { isEnvFile } from "@shared/foundation/secretFiles";
 import { gitCommonDir } from "@/foundation/core/workplace/reads";
-
-/** 見本の .env（値は仮のもの）は写さない */
-const ENV_SAMPLE = /\.(example|sample|template|dist|defaults?)$/i;
 
 /** Kickoff が書くファイルを置くフォルダ（compose のフォルダごと。.git/info/exclude で無視させる） */
 export const KICKOFF_DIR = ".kickoff";
@@ -16,7 +14,7 @@ export const exists = (p: string) => fs.stat(p).then(() => true, () => false);
 /** フォルダの直下の .env たち（.env・.env.local など。見本は除く。名前の順） */
 export async function envFilesIn(dir: string): Promise<string[]> {
   const names = await fs.readdir(dir).catch(() => [] as string[]);
-  return names.filter((n) => /^\.env(\..+)?$/.test(n) && !ENV_SAMPLE.test(n)).sort();
+  return names.filter(isEnvFile).sort();
 }
 
 /** .git/info/exclude に足す（同じ行があれば何もしない。exclude はワークツリーで共通） */
