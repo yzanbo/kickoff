@@ -1,5 +1,6 @@
 // 使っている最中に、DB をいちばん新しい控えに戻す（確かめる → 終了と同じ手順で止める → 入れ替えて起こし直す。IPC の core.restoreBackup）
 import type { CoreProcess } from "./coreProcess";
+import type { SheetQuestion } from "./sheet";
 import { shutdownLimitMs } from "./shutdownLimit";
 import { restoreInUseConfirm } from "./startFailureDialog";
 
@@ -15,7 +16,7 @@ export interface RestoreInUseDeps {
   core: Pick<CoreProcess, "call" | "replace">;
   gate: RestoreGate;
   /** 確かめのダイアログ（押したボタンの番号） */
-  ask: (options: { message: string; detail: string; buttons: string[]; defaultId: number; cancelId: number }) => Promise<number>;
+  ask: (question: SheetQuestion) => Promise<number>;
   /** ターミナルなどから起動した Electron のアプリを止める */
   stopChildApps: () => Promise<unknown>;
 }

@@ -101,3 +101,10 @@ test("使っている間に探す控え: 別スレッドで調べても、同じ
   // 調べても、横に書くファイルを作らない
   assert.deepEqual(fs.readdirSync(path.join(dir, DB_BACKUPS_FOLDER)).filter((name) => !name.endsWith(".db")), []);
 });
+
+test("新しく始めたあとの失敗: 控えに戻したあとの失敗と分け、どの控えも、始める前の DB も選べる", () => {
+  const { dir } = setup();
+  prepareRestore({ dataDir: dir, latest: 1, freshFolders: FOLDERS, choice: { kind: "fresh" }, now: NOW });
+  const failure = startFailureOf(new Error("組み立てに失敗"), dir, 1, NOW);
+  assert.deepEqual([failure.kind, failure.offer?.name, failure.canUndo], ["fresh", names.newest, true]);
+});

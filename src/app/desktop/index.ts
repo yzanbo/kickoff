@@ -83,7 +83,7 @@ async function start() {
   // 開発時は electron-vite の dev サーバーが画面を配り、製品版はコアが配る（URL はポートから先に分かる）
   const url = devUrl ?? `http://127.0.0.1:${port}`;
   const parts: DesktopPart[] = [foundationDesktop(url, pinstageBadges.setStateBadges), ...featureParts];
-  const coreProcess = createCoreProcess({ port, devUrl, hostMethods: mergeParts(parts).hostMethods, holdAsking: meetingRecording.recordingNow });
+  const coreProcess = createCoreProcess({ port, devUrl, hostMethods: mergeParts(parts).hostMethods, holdAsking: meetingRecording.holdAsking });
   for (const part of parts) part.connectCore?.(coreProcess);
   core = coreProcess;
   markMain("coreForked");
@@ -122,6 +122,8 @@ async function start() {
     startupLog(`コアを起動しました ${r.localUrl} pid=${r.pid}`);
   } catch (e) {
     startupLog(`コアを起動できません: ${errorMessage(e)}`);
+    // 終了の片付け中なら、任せて何も出さない（ダイアログを出すと、閉じるまで片付けも止まる）
+    if (isQuitting()) return;
     // 会議の録音中なら終えずに、待たない出し方で知らせ、メニューバーの経過と「止める」を残す（読み込めない画面のウィンドウは閉じる）
     if (await meetingRecording.holdWithoutCore(errorMessage(e))) {
       for (const win of BrowserWindow.getAllWindows()) win.destroy();

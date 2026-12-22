@@ -14,6 +14,7 @@ import { signalProcess } from "@/foundation/desktop/app/processes";
 import type { QuitReason } from "@/foundation/desktop/app/quitConfirm";
 import { startupLog } from "@/foundation/desktop/app/startupLog";
 import { defineDesktopPart } from "@/foundation/desktop/parts";
+import { holdAskingFor } from "./holdAsking";
 import { createHotkey } from "./hotkey";
 import { createRecordingMenubar } from "./menubar";
 import { TRANSCRIPTION_STOPPED_TEXT } from "./menuModel";
@@ -182,7 +183,8 @@ export function createMeetingRecordingDesktop() {
     menubar: menubar.contribution,
     /** 録音のコマンドが動いているか（アプリの中の更新の待ち）と、その変わり目（やめるときは返り値を呼ぶ） */
     busy: () => busy,
-    recordingNow,
+    /** 起動できないときの問いを、いまは出さないか */
+    holdAsking: () => holdAskingFor(link),
     onBusy: (fn: (busy: boolean) => void): (() => void) => busyChanged.subscribe(fn),
     /** 録り始めさせない理由（アプリの中の更新を入れ始めたら「更新を入れています」。null で owner の分を外す） */
     setStartBlock(owner: "updates" | "restore", reason: string | null) {

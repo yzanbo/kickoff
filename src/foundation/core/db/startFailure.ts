@@ -9,9 +9,9 @@ import { checkBackup, readRestorePlan, type FreshFolder, type RestorePlan } from
 
 /**
  * damaged = DB が壊れている / missing = DB だけがない / newer = 新しい Kickoff の DB / migration = 版をそろえられない / full = 空きがない /
- * busy = ほかが使っている / restore = 控えに戻したが始められない / other = ほか
+ * busy = ほかが使っている / restore = 控えに戻したが始められない / fresh = 新しく始めたが始められない / other = ほか
  */
-export type StartFailureKind = "damaged" | "missing" | "newer" | "migration" | "full" | "busy" | "restore" | "other";
+export type StartFailureKind = "damaged" | "missing" | "newer" | "migration" | "full" | "busy" | "restore" | "fresh" | "other";
 
 /** 戻せる控え（name = db-backups の中の名前・at = 取った時刻 ms） */
 export interface BackupOffer {
@@ -26,7 +26,7 @@ export interface StartFailure {
   offer: BackupOffer | null;
   /** 控えはあるが、どれも使えない */
   backupsUnusable: boolean;
-  /** 戻す前の DB に戻せる（restore だけ） */
+  /** 入れ替える前の DB に戻せる（restore・fresh だけ） */
   canUndo: boolean;
 }
 
@@ -63,7 +63,7 @@ function kindOf(e: unknown, plan: RestorePlan | null): StartFailureKind {
   const codes = chain.map(errcodeOf).flatMap((c) => (c === null ? [] : [c & 0xff]));
   if (codes.some((c) => c === 5 || c === 6)) return "busy";
   if (codes.includes(13) || chain.some((x) => x instanceof Error && "code" in x && x.code === "ENOSPC")) return "full";
-  if (plan?.state === "fix") return "restore";
+  if (plan?.state === "fix") return plan.kind === "fresh" ? "fresh" : "restore";
   if (codes.some(isDamageCode)) return "damaged";
   if (e instanceof DatabaseMissing) return "missing";
   if (e instanceof NewerDatabase) return "newer";
@@ -102,9 +102,10 @@ export function startFailureOf(e: unknown, dataDir: string, latest: number, now:
     // 進み具合を読めないこと自体が、もとの失敗
   }
   const kind = kindOf(e, plan);
-  const failure: StartFailure = { kind, message: errorMessage(e), offer: null, backupsUnusable: false, canUndo: kind === "restore" && plan !== null && plan.undoDb.length + plan.undoFolders.length > 0 };
-  if (kind !== "damaged" && kind !== "missing" && kind !== "restore") return failure;
-  const failed = kind === "restore" ? (plan?.backupAt ?? null) : null;
+  const replaced = kind === "restore" || kind === "fresh";
+  const failure: StartFailure = { kind, message: errorMessage(e), offer: null, backupsUnusable: false, canUndo: replaced && plan !== null && plan.undoDb.length + plan.undoFolders.length > 0 };
+  if (kind !== "damaged" && kind !== "missing" && !replaced) return failure;
+  const failed = replaced ? (plan?.backupAt ?? null) : null;
   const backups = listAllBackups(dataDir, now).filter((b) => failed === null || b.at < failed);
   const offer = firstUsable(backups, latest);
   if (offer) return { ...failure, offer };

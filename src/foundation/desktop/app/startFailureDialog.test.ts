@@ -14,20 +14,36 @@ test("原因ごとに、選べるものだけをボタンに出す", () => {
   assert.deepEqual(labels(make({ kind: "missing" })), ["12/21 の控えに戻す", "新しく始める", "終了"]);
   assert.deepEqual(labels(make({ kind: "missing", offer: null })), ["新しく始める", "終了"]);
   assert.deepEqual(labels(make({ kind: "restore", canUndo: true })), ["12/21 の控えに戻す", "戻す前のデータベースに戻す", "終了"]);
+  assert.deepEqual(labels(make({ kind: "fresh", offer: null, canUndo: true })), ["始める前のデータベースに戻す", "終了"]);
+  // 壊れていて、使える控えが 1 つもない
+  assert.deepEqual(labels(make({ offer: null })), ["新しく始める", "終了"]);
 });
 
 test("選べるものがなければ、いつもの「起動できません」に任せる", () => {
-  assert.equal(failureDialogOf(make({ offer: null, backupsUnusable: true }), true), null);
   assert.equal(failureDialogOf(make({ kind: "migration", offer: null }), true), null);
+  assert.equal(failureDialogOf(make({ kind: "busy", offer: null }), true), null);
 });
 
-test("控えに戻す前に、なくなるものと残るものを確かめる（DB がなければ、残すとは言わない）", () => {
+test("なくなるものと残るものを 1 つ目に書き、確かめるのは、控えに戻せるのに新しく始めるときだけ", () => {
   const dialog = failureDialogOf(make({}), true)!;
-  assert.match(dialog.detail, /12\/21 9:05/);
+  assert.match(dialog.detail, /12\/21 9:05 の控えのあとの会話はなくなります/);
+  assert.match(dialog.detail, /壊れたデータベースは、別の名前で残します/);
   assert.match(dialog.detail, /file is not a database/);
-  assert.match(dialog.buttons[0].confirm!.detail, /12\/21 9:05 の控えのあとの会話はなくなります/);
-  assert.match(dialog.buttons[0].confirm!.detail, /別の名前で残します/);
-  assert.doesNotMatch(failureDialogOf(make({ kind: "missing" }), true)!.buttons[0].confirm!.detail, /別の名前で残します/);
+  assert.deepEqual(dialog.buttons.map((b) => b.confirm), [null, null]);
+
+  const missing = failureDialogOf(make({ kind: "missing" }), true)!;
+  assert.doesNotMatch(missing.detail, /別の名前で残/);
+  assert.deepEqual(missing.buttons.map((b) => b.confirm?.message ?? null), [null, "新しく始めますか？", null]);
+
+  const none = failureDialogOf(make({ offer: null, backupsUnusable: true }), true)!;
+  assert.match(none.detail, /どれも使えません。\n新しく始めると、チャットや設定が何もない状態で始めます/);
+  assert.match(none.detail, /壊れたデータベースも、別の名前で残します/);
+  assert.deepEqual(none.buttons.map((b) => b.confirm), [null, null]);
+});
+
+test("見出しは、控えに戻したあとの失敗と、新しく始めたあとの失敗を分ける", () => {
+  assert.match(failureDialogOf(make({ kind: "restore" }), true)!.message, /^控えに戻しましたが/);
+  assert.match(failureDialogOf(make({ kind: "fresh" }), true)!.message, /^新しく始めましたが/);
 });
 
 test("使っている最中に戻す前は、止めるものも書く", () => {

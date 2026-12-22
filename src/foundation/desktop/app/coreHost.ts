@@ -17,8 +17,10 @@ import { CORE_FILE, DB_WORKER_FILE, DRAWIO_EDITOR_DIR, RENDERER_DIR, SPEECH_HELP
 import { logsDir } from "./logs";
 import { safeStorageCipher } from "./secretCipher";
 import { restoreLatestBackup, type RestoreGate } from "./restoreInUse";
-import { askSheet, askStartFailure } from "./startFailureAsk";
+import { askSheet, type SheetQuestion } from "./sheet";
+import { askStartFailure } from "./startFailureAsk";
 import { startupLog } from "./startupLog";
+import { isQuitting, mainWindow } from "./window";
 
 /** 使っている最中に控えに戻すとき、ターミナルなどから起動した Electron のアプリが終わるのを待つ上限 */
 const CHILD_APPS_WAIT_MS = 3000;
@@ -32,9 +34,18 @@ function coreCacheArgs(): string[] {
   return [`${COMPILE_CACHE_ARG}${dir}`];
 }
 
-/** コアのプロセスを作る（まだ起動しない。start で fork する）。holdAsking = 起動できなくても、いまは聞かない（会議の録音中。DB を入れ替えると、録っている音の行き先を失う） */
+/** コアのプロセスを作る（まだ起動しない。start で fork する）。holdAsking = 起動できなくても、いまは聞かない（会議の録音中。DB を入れ替えると、録っている音の行き先を失う。録り終えて書いている間は、書き終えるのを待ってから答える） */
 export function createCoreProcess(opts: { port: number; devUrl: string | undefined; hostMethods: Partial<FeatureHostHandlers>; holdAsking: () => Promise<boolean> }): CoreProcess {
-  const core = new CoreProcess({
+  /** 次にコアが起きるまで待つ（起きていない間に作ったウィンドウは、画面を配る相手がいない） */
+  const nextReady = () =>
+    new Promise<void>((resolve) => {
+      const off = core.onState((state) => {
+        if (state !== "ready") return;
+        off();
+        resolve();
+      });
+    });
+  const core: CoreProcess = new CoreProcess({
     file: CORE_FILE,
     // コアのコンパイルキャッシュの場所（init は本体を読んだあとに届くので、起動の引数で渡す）
     args: coreCacheArgs(),
@@ -56,7 +67,11 @@ export function createCoreProcess(opts: { port: number; devUrl: string | undefin
       recoveredReason,
       choice,
     }),
-    ask: async (failure, starting) => ((await opts.holdAsking()) ? "unavailable" : askStartFailure(failure, starting)),
+    ask: async (failure, starting) => {
+      if (await opts.holdAsking()) return "unavailable";
+      const ask = (question: SheetQuestion) => askSheet(question, starting ? undefined : nextReady);
+      return askStartFailure(failure, starting, { ask, hasWindow: () => mainWindow() !== undefined, isQuitting, quit: () => app.quit() });
+    },
     onReplaced: () => {
       for (const win of BrowserWindow.getAllWindows()) win.webContents.reload();
     },

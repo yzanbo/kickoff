@@ -129,8 +129,8 @@ export function hideWindowsForQuit() {
 /** 終了の片付け中か（Dock を押したときにウィンドウを作り直さないため） */
 export const isQuitting = (): boolean => quitting;
 
-/** メインのウィンドウを前に出す（2 つ目を起動しようとしたとき・通知を押したとき。終了の片付け中は出さない） */
-export function showMainWindow(hash = ""): boolean {
+/** メインのウィンドウを前に出す（2 つ目を起動しようとしたとき・通知を押したとき。終了の片付け中は出さない）。before = なければ作るウィンドウの、画面を読み込む前に待つもの */
+export function showMainWindow(hash = "", before = mainBefore): boolean {
   if (quitting) return false;
   const existed = current !== undefined;
   if (current) {
@@ -138,7 +138,7 @@ export function showMainWindow(hash = ""): boolean {
     current.show();
   } else if (mainUrl) {
     // ウィンドウがなければ（閉じた）、その画面（hash）で作る。作ったときは false（中身の画面はまだ読み込んでいない）
-    openMainWindow(mainUrl + hash, mainBefore);
+    openMainWindow(mainUrl + hash, before);
   }
   // 選んだのはほかのアプリ（通知・メニューバーの補助コマンド）のことがあり、ウィンドウがない間は Dock からも消えているので、ウィンドウがほかのアプリの後ろに出ないよう前に出す
   app.focus({ steal: true });

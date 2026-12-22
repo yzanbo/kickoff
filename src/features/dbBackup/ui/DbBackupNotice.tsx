@@ -16,7 +16,7 @@ export function DbBackupNotice() {
   if (notice === null) return null;
   const { title, lines, restore, dismiss } = noticeTextOf(notice);
   const detail = lines.map(({ text, path }) => (
-    <div key={text} className="db-backup-line">
+    <div key={`${text}\n${path ?? ""}`} className="db-backup-line">
       {text}
       {path !== null && (
         <button type="button" className="btn" onClick={() => void guard(() => openExternal({ kind: "reveal", path }))}>
