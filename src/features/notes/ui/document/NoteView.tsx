@@ -26,7 +26,6 @@ import { useNoteLinkOpener } from "./useNoteLinkOpener";
 import { useRelocatedNote } from "./useRelocatedNote";
 import { NoteImagesProvider } from "@/features/remoteImages/ui";
 import { DocumentConflictNotice } from "@/foundation/ui/document/DocumentConflictNotice";
-import { DRAFT_LOST_TEXT } from "@/foundation/ui/document/documentState";
 import { useNoteEditMenu } from "./useNoteEditMenu";
 import { NoteReadOnlyTag, NoteSaveState, NoteViewToggle } from "./NoteHeadTools";
 import { DrawioEditToggle } from "@/foundation/ui/kit/drawio/DrawioEditToggle";
@@ -121,7 +120,7 @@ function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, a
   const editor = useRef<NoteEditorHandle | null>(null);
   // 登録先（会議の録音）が足すもの: 録音中などに書かせない・後からの書き込みを開いている編集に当てる。音声の時刻のリンクの再生のバーも
   const extras = useNoteExtras({ projectId, area, path, editor, doc });
-  const { rebuilt, reload } = useNoteReload(doc, editor);
+  useNoteReload(doc, editor);
   const readOnly = hiddenFile || extras.lock !== null;
   const pageHandle = useRef<HtmlNotePageHandle | null>(null);
   // ノートのチャット（読めたノートで、AI に見せないノート・隠しファイルでないとき。読めないファイルは下で枠に替える）。送る前に書きかけの本文を保存する（AI はファイルを読むので）
@@ -220,11 +219,11 @@ function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, a
         <NoteAudioBar play={extras.playing} url={noteFileUrl(location.origin, projectId, area, "raw", extras.playing.audio)} onTime={extras.onTime} onEnded={extras.onEnded} onClose={extras.stop} />
       )}
       {doc.status === "conflict" && (
-        <DocumentConflictNotice onReload={() => void reload()} onOverwrite={() => void doc.save({ force: true })}>
+        <DocumentConflictNotice onReload={() => void doc.reload()} onOverwrite={() => void doc.save({ force: true })}>
           開いたあとで、ほかでこのノートが変わりました（チャットからの追記・ほかのアプリなど）。
         </DocumentConflictNotice>
       )}
-      {(doc.saveError || doc.draftLost) && <ErrorText message={doc.saveError ?? DRAFT_LOST_TEXT} className="note-message" />}
+      {(doc.saveError || doc.draftLost) && <ErrorText message={doc.saveError ?? doc.draftLost ?? ""} className="note-message" />}
       <NoteChatBody chat={chat} projectId={projectId} path={path}>
         {doc.goneDirty ? (
           <NoteGoneNotice text={() => doc.text() ?? ""} noteKey={noteDocKey(projectId, area, path)} />
@@ -262,7 +261,7 @@ function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, a
                   <NoteEditor
                     // ほかで変わって読み直したときは作り直さない（useNoteReload）。書かせない間（会議の録音中）が変わったら作り直す（見るだけかは作るときだけ読む）。作り直す・遅れて作るときは、
                     // 書き始めの中身でなくいまの中身から（その間に後からの書き込みを当てていても、古い中身に戻さない）
-                    key={`${projectId}:${area}:${path}:${rebuilt}:${readOnly ? "view" : "edit"}`}
+                    key={`${projectId}:${area}:${path}:${doc.rebuilt}:${readOnly ? "view" : "edit"}`}
                     imageActions={viewer === "document" && !readOnly ? noteImageActions(projectId, area, path, noteKind) : undefined}
                     initialValue={doc.text() ?? doc.initial}
                     kind={kind}

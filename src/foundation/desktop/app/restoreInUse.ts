@@ -11,7 +11,7 @@ export interface RestoreGate {
   /** 戻している間、録音を始めさせない */
   hold: (held: boolean) => void;
   // 保存していない書きかけを確かめる（戻すと全部のウィンドウを読み込み直すので、控えに残らないものが消える）。ok なら入力は止めたまま
-  confirmLeave: () => Promise<{ ok: false } | { ok: true; discard: () => Promise<void>; release: () => void }>;
+  confirmLeave: () => Promise<{ ok: false } | { ok: true; discard: () => Promise<void>; undo: () => Promise<void>; release: () => void }>;
 }
 
 export interface RestoreInUseDeps {
@@ -45,7 +45,12 @@ export async function restoreLatestBackup({ core, gate, ask, stopChildApps }: Re
     await stopChildApps();
     // 読み込み直すと答えが消えるので、「保存しない」と答えたものは入れ替える前に捨てる
     await leave.discard();
-    return await core.replace({ kind: "restore", name: offer.name }, shutdownLimitMs(lingering));
+    const failed = await core.replace({ kind: "restore", name: offer.name }, shutdownLimitMs(lingering)).catch(async (e: unknown) => {
+      await leave.undo();
+      throw e;
+    });
+    if (failed !== null) await leave.undo();
+    return failed;
   } finally {
     leave.release();
     gate.hold(false);

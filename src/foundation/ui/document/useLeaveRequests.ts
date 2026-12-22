@@ -1,13 +1,13 @@
 import { useEffect } from "react";
 import { onLeaveRequest, replyLeave } from "@/foundation/ui/lib/desktopApp";
 import { realTimers } from "@shared/foundation/time";
-import { hideHoldCover, isAskingUser, showHoldCover } from "./holdCover";
+import { hideHoldCover, showHoldCover, watchDialogs } from "./holdCover";
 import { createLeaveReceiver } from "./leaveRequests";
 
 const receive = createLeaveReceiver({
   reply: replyLeave,
   hold: (text) => (text === null ? hideHoldCover() : showHoldCover(text)),
-  askingUser: isAskingUser,
+  watchDialogs,
   timer: realTimers.timer,
 });
 

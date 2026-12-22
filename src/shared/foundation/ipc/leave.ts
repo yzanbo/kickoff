@@ -12,9 +12,9 @@ export interface LeaveScope {
 
 /**
  * 先に確かめたものの終え方。discard = 「保存しない」と答えたものを捨てる（入力は止めたまま） / close = 捨てて、範囲の別ウィンドウを閉じ、入力を戻す /
- * release = 何も捨てずに入力を戻す。close か release で終わり
+ * release = 何も捨てずに入力を戻す / undo = 仕事に失敗したので、捨てたものも戻して入力を戻す。discard のほかは、それで終わり
  */
-export const LEAVE_FINISHES = ["discard", "close", "release"] as const;
+export const LEAVE_FINISHES = ["discard", "close", "release", "undo"] as const;
 export type LeaveFinish = (typeof LEAVE_FINISHES)[number];
 
 /** 書きかけ 1 つの指し方（描き直しで登録し直されても引けるよう、登録の番号では指さない） */
@@ -34,6 +34,8 @@ export type LeaveRequest =
   /** ほかのウィンドウが同じ文を保存した: 保存済みにそろえる */
   | { kind: "settle"; at: LeaveAddress; hash: string }
   | { kind: "discard"; items: LeaveAddress[] }
+  /** 仕事に失敗した: いちばん最後の discard で捨てたものを戻す */
+  | { kind: "undiscard" }
   /** 書きかけを、待たずに控えに残す */
   | { kind: "flush" }
   /** 作業場所（root）のファイル・フォルダ（paths）の中で、書きかけのあるファイルを 1 つ探す（聞かない・何も変えない） */

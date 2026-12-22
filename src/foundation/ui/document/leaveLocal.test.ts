@@ -100,10 +100,10 @@ test("saveAll: 書きかけのある文書だけを順に保存し、失敗し�
   docs[2].onSave = () => {
     throw new Error("x");
   };
-  assert.deepEqual(await saveAll(), { saved: 2, failed: 2 });
+  assert.deepEqual(await saveAll(), { saved: 2, failed: 2, differing: 0 });
   assert.equal(clean.saves, 0);
   docs.forEach((d) => d.off());
-  assert.deepEqual(await saveAll(), { saved: 0, failed: 0 });
+  assert.deepEqual(await saveAll(), { saved: 0, failed: 0, differing: 0 });
 });
 
 test("listLeave: 控えに残っているか・聞く扱いかを添えて並べる", () => {
@@ -112,4 +112,36 @@ test("listLeave: 控えに残っているか・聞く扱いかを添えて並べ
     listLeave(all, 7).map((i) => [i.window, i.key, i.exit, i.kept]),
     [[7, "note", "keep", true]],
   );
+});
+
+test("confirmLeave: 「保存しない」は当てはまる欄だけを捨て、ほかの欄の同じ文書は書きかけのまま控えも残し直す", async () => {
+  answer("discard");
+  const [closing, staying] = [openDirtyDocument({ key: "a", surface: "side" }), openDirtyDocument({ key: "a", surface: "notes" })];
+  assert.equal(await confirmLeave((e) => e.surface === "side"), true);
+  assert.equal(closing.discarded, true);
+  assert.deepEqual([staying.discarded, staying.text, staying.rekept], [false, "書きかけ", 1]);
+});
+
+test("confirmLeave: 「保存」は当てはまる欄から保存し、ほかの欄の同じ文は保存済みにそろえる。違う文は触らない", async () => {
+  answer("0");
+  const other = openDirtyDocument({ key: "a", surface: "notes" });
+  const differing = openDirtyDocument({ key: "a", surface: "notes" }, "違う文");
+  const closing = openDirtyDocument({ key: "a", surface: "side" });
+  assert.equal(await confirmLeave((e) => e.surface === "side"), true);
+  assert.deepEqual([closing.saves, other.saves, other.saved], [1, 0, "書きかけ"]);
+  assert.deepEqual([differing.text, differing.saved], ["違う文", ""]);
+});
+
+test("confirmLeave: 保存を待つ間にもう一方で書き足されたら、書き足した分を保存済みにしない", async () => {
+  answer("0");
+  const [one, two] = [openDirtyDocument({ key: "a", surface: "side" }), openDirtyDocument({ key: "a", surface: "notes" })];
+  one.onSave = () => void (two.text = "書き足した");
+  assert.equal(await confirmLeave((e) => e.surface === "side"), true);
+  assert.deepEqual([two.text, two.saved], ["書き足した", ""]);
+});
+
+test("saveAll: 2 か所で違う文なら、保存しなかった所の数も返す", async () => {
+  openDirtyDocument({ key: "a" }, "先");
+  openDirtyDocument({ key: "a" }, "後");
+  assert.deepEqual(await saveAll(), { saved: 1, failed: 0, differing: 1 });
 });

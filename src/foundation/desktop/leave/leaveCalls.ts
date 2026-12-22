@@ -10,20 +10,22 @@ export const RECEIVE_LIMIT_MS = 3000;
 /** 受け取ったあと、利用者を待っていないのに進まない上限（保存の API には時間切れがない） */
 export const STALL_LIMIT_MS = 15_000;
 
-/** 進まない理由（silent = 受け取った返事がない / stuck = 受け取ったのに終わらない） */
-export type LeaveStall = "silent" | "stuck";
-/** 進まないときの選び方（wait = もう少し待つ / skip = そのウィンドウの分は保存せずに進む / cancel = やめる） */
+/** 進まない理由（silent = 受け取った返事がない / stuck = 受け取ったのに終わらない / failed = 画面の中で失敗した） */
+export type LeaveStall = "silent" | "stuck" | "failed";
+/** 進まないときの選び方（wait = もう少し待つ・失敗ならもう一度 / skip = そのウィンドウの分は保存せずに進む / cancel = やめる） */
 export type StallChoice = "wait" | "skip" | "cancel";
 
 /** 頼みの結末（lost = ウィンドウが閉じた・落ちた・読み込み直した） */
 export type LeaveOutcome = { kind: "done"; result: LeaveResult } | { kind: "lost" } | { kind: "skip" } | { kind: "cancel" };
+
+export type AskStalled = (window: number, why: LeaveStall, signal: AbortSignal) => Promise<StallChoice>;
 
 export interface LeaveCallsDeps {
   send(window: number, id: number, request: LeaveRequest): void;
   /** 画面を読み込み終えているか（読み込み中は受け手がないので、送らずに待つ） */
   ready(window: number): boolean;
   /** 進まないことを利用者に知らせて選んでもらう（signal は、待っている間に返事が来た・ウィンドウが閉じたら中断される） */
-  stalled(window: number, why: LeaveStall, signal: AbortSignal): Promise<StallChoice>;
+  stalled: AskStalled;
   timers: Timers;
 }
 
@@ -37,7 +39,7 @@ export function createLeaveCalls({ send, ready, stalled, timers }: LeaveCallsDep
   const open = new Map<number, OpenCall>();
   let nextId = 1;
 
-  const call = (window: number, request: LeaveRequest): Promise<LeaveOutcome> =>
+  const callOnce = (window: number, request: LeaveRequest, ask: AskStalled): Promise<LeaveOutcome> =>
     new Promise((resolve) => {
       const id = nextId++;
       const ended = new AbortController();
@@ -54,10 +56,17 @@ export function createLeaveCalls({ send, ready, stalled, timers }: LeaveCallsDep
       };
       const askUser = async (why: LeaveStall) => {
         asking = true;
-        const choice = await stalled(window, why, ended.signal);
+        const choice = await ask(window, why, ended.signal);
         asking = false;
         since = timers.now();
         if (choice !== "wait") finish({ kind: choice });
+      };
+      const retryOrStop = async () => {
+        const choice = await ask(window, "failed", ended.signal);
+        if (!open.has(id)) return;
+        if (choice !== "wait") return finish({ kind: choice });
+        // 受け手は同じ番号を 2 回行わないので、新しい番号で頼み直す
+        void callOnce(window, request, ask).then(finish);
       };
       const tick = () => {
         if (!open.has(id)) return;
@@ -78,7 +87,12 @@ export function createLeaveCalls({ send, ready, stalled, timers }: LeaveCallsDep
         window,
         finish,
         onReply: (reply) => {
-          if (reply.state === "done") return finish({ kind: "done", result: reply.result });
+          if (reply.state === "done") {
+            if (reply.result.kind !== "failed") return finish({ kind: "done", result: reply.result });
+            // 「書きかけなし」と取り違えて進まないよう、どうするかを選んでもらう
+            state = "waiting";
+            return void retryOrStop();
+          }
           if (reply.state !== state) since = timers.now();
           state = reply.state;
         },
@@ -87,8 +101,8 @@ export function createLeaveCalls({ send, ready, stalled, timers }: LeaveCallsDep
     });
 
   return {
-    /** 頼みを送り、済む・ウィンドウがなくなる・利用者が飛ばすかやめるまで待つ */
-    call,
+    /** 頼みを送り、済む・ウィンドウがなくなる・利用者が飛ばすかやめるまで待つ（ask は進まないときの聞き方。省けばダイアログ） */
+    call: (window: number, request: LeaveRequest, ask: AskStalled = stalled) => callOnce(window, request, ask),
     /** 返事を待たずに頼む（読み込み中のウィンドウには送らない） */
     tell(window: number, request: LeaveRequest): void {
       if (ready(window)) send(window, nextId++, request);

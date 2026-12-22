@@ -30,6 +30,8 @@ export interface UseDocumentOptions<F extends DocumentFile = DocumentFile> {
   draft?: SettingFamily<DocumentDraft | null>;
   /** この書きかけを残してよいか（置き場の合計の上限など。false なら残せなかったことにする。省けばいつも残す） */
   draftFits?(key: string, draft: DocumentDraft): boolean;
+  /** 残せなかったときの知らせの文（残せないと分かったときに 1 回作る。省けば決まった文） */
+  draftLostText?(key: string): string;
   /** アプリを終えるときに保存するかを聞くか（UnsavedEntry の exit） */
   exit: UnsavedEntry["exit"];
   /** 未保存の登録簿に出す名前・置き場所（入れ物が UnsavedSurfaceContext で渡していればそちら） */
@@ -52,10 +54,12 @@ export interface DocumentState<F extends DocumentFile = DocumentFile> {
   initial: string | null;
   /** 編集の部品に中身を入れ直す番号（読み直したら増える） */
   revision: number;
+  /** 編集の部品を作り直す番号（書きかけを捨てた・戻したら増える。部品の key に入れ、捨てた文を ⌘Z で戻さない） */
+  rebuilt: number;
   /** ほかで変わった（書きかけがあるので読み直していない） */
   changedOnDisk: boolean;
-  /** 書きかけを残せなかった（保存場所の上限など。保存するまで、閉じると消える） */
-  draftLost: boolean;
+  /** 書きかけを残せなかったときの知らせの文（保存場所の上限など。保存するまで、閉じると消える。残せていれば null） */
+  draftLost: string | null;
   error: Error | undefined;
   /** いま書いてある中身（描き直しの合図にはならない） */
   text(): string | null;
@@ -64,8 +68,8 @@ export interface DocumentState<F extends DocumentFile = DocumentFile> {
   save(o?: { force?: boolean }): Promise<boolean>;
   /** ほかで変わった中身を読み直す（書きかけを捨てる） */
   reload(): Promise<void>;
-  /** 書きかけを捨てる（書いたものを保存したものに戻し、残した書きかけも消す。閉じるときにまた残さない） */
-  discard(): void;
+  /** 書きかけを捨てる（見えている中身も保存したものに戻し、残した書きかけも消す。閉じるときにまた残さない）。返す関数は書きかけを戻す */
+  discard(): () => void;
   /** ほかで当てた書き込みを保存の元と書きかけにも当てる（決まりは documentState の rebaseDocument。⌘S が 409 にならない）。当てたら新しい書きかけ、当てなければ null */
   rebase(edit: (text: string) => string, from: string | null, to: string): string | null;
 }

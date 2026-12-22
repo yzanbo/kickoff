@@ -55,7 +55,7 @@ const message = (text: string) => <p className="muted small diff-message">{text}
  */
 export function FileView({ projectId, repoPath, path, line, git, diffBase, onSaved, tab, autoFocus = false }: Props) {
   const target = useWorkplace(projectId); // 作業場所（ワークツリー）を見ていれば、そのフォルダのファイル
-  const { key, doc, file, base, readOnly, loadError, state, draftNotice, revision, change, reload } = useFileDocument({ target, path, line, git, onSaved, tab });
+  const { key, doc, file, base, readOnly, loadError, state, draftNotice, change, reload } = useFileDocument({ target, path, line, git, onSaved, tab });
   // カーソルと選んでいる範囲（利用者が見ているものの知らせが読む。AI の get_user_view）
   const cursor = useRef<(() => EditorCursor | null) | null>(null);
   useEffect(() => registerEditorCursor(projectId, path, () => cursor.current?.() ?? null), [projectId, path]);
@@ -134,7 +134,7 @@ export function FileView({ projectId, repoPath, path, line, git, diffBase, onSav
             {base && original !== undefined ? (
               <Suspense fallback={message("編集の準備中…")}>
                 <CodeEditor
-                  key={`${key}:${revision}`}
+                  key={`${key}:${doc.rebuilt}`}
                   path={path}
                   initialValue={(kind === "drawio" ? doc.text() : null) ?? doc.initial ?? base.content}
                   savedValue={base.content}

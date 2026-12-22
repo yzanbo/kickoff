@@ -11,15 +11,17 @@ export interface LeaveReceiverDeps {
   reply(id: number, reply: LeaveReply): void;
   /** 入力を止めて text を重ねる（null で戻す） */
   hold(text: string | null): void;
-  /** 利用者の答えを待つダイアログが出ているか */
-  askingUser(): boolean;
+  /** いまから出るダイアログを見張る（返す関数は、見張り始めたあとに出たダイアログが、利用者の答えを待っているか） */
+  watchDialogs(): () => boolean;
   timer: Timers["timer"];
 }
 
 /** 頼みを受ける関数を作る（同じ番号は送り直しなので、1 回だけ行う） */
-export function createLeaveReceiver({ reply, hold, askingUser, timer }: LeaveReceiverDeps) {
+export function createLeaveReceiver({ reply, hold, watchDialogs, timer }: LeaveReceiverDeps) {
   const seen = new Set<number>();
   let asking: AbortController | null = null;
+  /** 最後の discard で捨てたものを戻す */
+  let undo = () => {};
 
   const run = async (window: number, id: number, request: LeaveRequest): Promise<LeaveResult> => {
     switch (request.kind) {
@@ -51,7 +53,11 @@ export function createLeaveReceiver({ reply, hold, askingUser, timer }: LeaveRec
         settleLeave(request.at, request.hash);
         return { kind: "ok" };
       case "discard":
-        discardLeave(request.items);
+        undo = discardLeave(request.items);
+        return { kind: "ok" };
+      case "undiscard":
+        undo();
+        undo = () => {};
         return { kind: "ok" };
       case "flush":
         flushDrafts();
@@ -63,6 +69,7 @@ export function createLeaveReceiver({ reply, hold, askingUser, timer }: LeaveRec
 
   /** 保存の間、確かめのダイアログが出た・閉じたことをメインへ知らせる（出ている間は「進まない」と数えないように） */
   const watchAsking = (id: number): (() => void) => {
+    const askingUser = watchDialogs();
     let waiting = false;
     let cancel = () => {};
     const look = () => {

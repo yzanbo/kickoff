@@ -115,3 +115,25 @@ test("ほかのウィンドウからの返事は受けず、ウィンドウが�
   await two.done;
   assert.deepEqual(two.got, [{ kind: "cancel" }]);
 });
+
+test("画面の中で失敗したら、済んだことにせず聞く。「もう一度」なら新しい番号で頼み直す", async () => {
+  const t = setup({ choices: ["wait", "cancel"] });
+  const c = t.start();
+  const first = c.id();
+  t.calls.reply(1, first, { state: "done", result: { kind: "failed" } });
+  await t.pass(RESEND_MS);
+  assert.deepEqual(t.stalls, ["failed"]);
+  assert.notEqual(c.id(), first);
+  t.calls.reply(1, c.id(), { state: "done", result: { kind: "failed" } });
+  await c.done;
+  assert.deepEqual(c.got, [{ kind: "cancel" }]);
+  assert.equal(t.clock.pending.timers, 0);
+});
+
+test("聞き方を渡した頼みは、進まなくてもダイアログを出さない", async () => {
+  const t = setup();
+  const got = t.calls.call(1, FLUSH, async () => "cancel");
+  await t.pass(RECEIVE_LIMIT_MS);
+  assert.deepEqual(await got, { kind: "cancel" });
+  assert.deepEqual(t.stalls, []);
+});

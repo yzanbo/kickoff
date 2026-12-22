@@ -2,7 +2,6 @@
 // 同時に動く確かめは 1 つ（動いている間に次を頼まれたら、聞いているウィンドウを前に出して断る）。ウィンドウの番号は WebContents の ID
 import { app, BrowserWindow, dialog } from "electron";
 import { errorMessage } from "@shared/foundation/errors";
-import type { LeaveFinish, LeaveScope } from "@shared/foundation/ipc";
 import { lostOnExit, mustAskOnExit, type LeaveItem } from "@shared/foundation/leave";
 import { realTimers, sleep } from "@shared/foundation/time";
 import { appWindows, closeQuietly, windowsClosingWith, windowsUnder } from "@/foundation/desktop/app/popouts";
@@ -11,15 +10,20 @@ import type { ShutdownDrafts } from "@/foundation/desktop/app/shutdown";
 import { startupLog } from "@/foundation/desktop/app/startupLog";
 import { sendEvent, type IpcHandlers } from "@/foundation/desktop/ipc/register";
 import { createLeaveCalls, type LeaveStall, type StallChoice } from "./leaveCalls";
+import { createPreparedLeaves, PREPARED_LIMIT_MS } from "./leavePrepared";
 import { runLeaveSession, type LeaveEnd } from "./leaveSession";
 
 /** 終える前に、全部のウィンドウの控えを残し終えるのを待つ上限（終了の片付けの上限の中に収める） */
 const FLUSH_LIMIT_MS = 1000;
 
+/** 書きかけを持ちうるウィンドウ（まだ Kickoff の画面を読み込んでいない・落ちた画面は、返事をする相手がいないので除く） */
+const answering = (w: BrowserWindow): boolean => !w.isDestroyed() && w.webContents.getURL() !== "" && !w.webContents.isCrashed();
+
 const windowOf = (id: number): BrowserWindow | undefined => appWindows().find((w) => w.webContents.id === id);
 
 const STALL_TEXTS: Record<LeaveStall, { message: string; detail: string }> = {
   silent: { message: "ウィンドウが応答しません", detail: "保存していない変更があるか、確かめられません。" },
+  failed: { message: "書きかけを確かめられません", detail: "このまま進むと、そのウィンドウの保存していない変更は消えることがあります。" },
   stuck: { message: "保存が終わりません", detail: "このまま進むと、そのウィンドウの保存していない変更は消えることがあります。" },
 };
 const STALL_CHOICES: readonly StallChoice[] = ["wait", "skip", "cancel"];
@@ -33,7 +37,7 @@ function askStalled(id: number, why: LeaveStall, signal: AbortSignal): Promise<S
     if (signal.aborted) return "wait";
     const { message, detail } = STALL_TEXTS[why];
     const win = windowOf(id);
-    const options = { type: "warning" as const, message, detail, buttons: ["待つ", "保存せずに進む", "やめる"], defaultId: 0, cancelId: 2, noLink: true, signal };
+    const options = { type: "warning" as const, message, detail, buttons: [why === "failed" ? "もう一度" : "待つ", "保存せずに進む", "やめる"], defaultId: 0, cancelId: 2, noLink: true, signal };
     startupLog(`書きかけの確かめが進みません（${why}）`);
     const { response } = win ? await dialog.showMessageBox(win, options) : await dialog.showMessageBox(options);
     return signal.aborted ? "wait" : STALL_CHOICES[response];
@@ -56,8 +60,7 @@ const calls = createLeaveCalls({
 // 閉じた・落ちた・読み込み直したウィンドウの返事は待たない
 const watchWindow = createRendererLifetimeWatcher((contents) => {
   calls.lost(contents.id);
-  // 先に確かめてもらった画面がなくなったら、止めた入力を戻す（終える頼みがもう来ない）
-  for (const [id, p] of prepared) if (p.asker === contents.id) void finishPrepared(id, "release");
+  prepared.lost(contents.id);
 });
 
 /** IPC の leave（画面からの返事） */
@@ -66,40 +69,27 @@ export const leaveHandlers: IpcHandlers["leave"] = {
   dirtyFile: (e, root, paths) => dirtyFileElsewhere(e.sender.id, root, paths),
   prepare: (e, scope, action) => {
     watchWindow(e.sender);
-    return prepareFor(e.sender, scope, action);
+    return prepared.prepare(e.sender.id, scope, action);
   },
-  finish: (e, id, how) => (prepared.get(id)?.asker === e.sender.id ? finishPrepared(id, how) : undefined),
+  finish: (e, id, how) => prepared.finish(e.sender.id, id, how),
 };
 
-/** 画面の仕事が済むのを待っている、確かめの済んだもの（入力は止めたまま） */
-const prepared = new Map<number, { asker: number; scope: LeaveScope; end: Extract<LeaveEnd, { ok: true }> }>();
-let lastPrepared = 0;
-
-async function prepareFor(asker: Electron.WebContents, scope: LeaveScope, action: string): Promise<number | null> {
-  const under = (id: number) => (windowsUnder(scope.windows).some((w) => w.webContents.id === id) ? null : scope.under);
-  // 閉じる・消すので、控えに残るものも聞く
-  const end = await confirmWindows({ under, needs: () => true, action });
-  if (!end.ok) return null;
-  if (asker.isDestroyed()) {
-    end.release();
-    return null;
-  }
-  prepared.set(++lastPrepared, { asker: asker.id, scope, end });
-  return lastPrepared;
-}
-
-async function finishPrepared(id: number, how: LeaveFinish): Promise<void> {
-  const p = prepared.get(id);
-  if (!p) return;
-  if (how !== "discard") prepared.delete(id);
-  if (how !== "release") await p.end.discard();
-  if (how === "close") for (const w of windowsUnder(p.scope.windows)) closeQuietly(w);
-  if (how !== "discard") p.end.release();
-}
+const prepared = createPreparedLeaves({
+  confirm: (scope, action) => {
+    const under = (id: number) => (windowsUnder(scope.windows).some((w) => w.webContents.id === id) ? null : scope.under);
+    // 閉じる・消すので、控えに残るものも聞く
+    return confirmWindows({ under, needs: () => true, action });
+  },
+  close: (heads) => {
+    for (const w of windowsUnder(heads)) closeQuietly(w);
+  },
+  timer: realTimers.timer,
+  onExpired: () => startupLog(`書きかけを確かめたあとの仕事が ${PREPARED_LIMIT_MS / 1000} 秒で終わらないので、入力を戻します`),
+});
 
 /** 頼んだウィンドウのほかで、書きかけのあるファイルを 1 つ探す（名前の変更・ゴミ箱・置換の前。返事のないウィンドウは、待つかを聞く） */
 async function dirtyFileElsewhere(asker: number, root: string, paths: string[]): Promise<string | null> {
-  const others = appWindows().filter((w) => w.webContents.id !== asker);
+  const others = appWindows().filter((w) => w.webContents.id !== asker && answering(w));
   const outcomes = await Promise.all(others.map((w) => calls.call(w.webContents.id, { kind: "dirtyFile", root, paths })));
   if (outcomes.some((o) => o.kind === "cancel")) throw new Error("ほかのウィンドウに保存していない変更があるか、確かめるのをやめました");
   for (const o of outcomes) if (o.kind === "done" && o.result.kind === "file" && o.result.path !== null) return o.result.path;
@@ -115,7 +105,7 @@ function front(id: number): void {
   win.focus();
 }
 
-/** 動いている確かめ（asking = 最後に聞いたウィンドウ） */
+/** 動いている確かめ（asking = 最後に聞いたウィンドウ。確かめが済んでも、入力を戻すまでは動いているうち） */
 let running: { asking: number | null } | null = null;
 
 interface ConfirmWindowsOptions {
@@ -131,7 +121,7 @@ interface ConfirmWindowsOptions {
 }
 
 /**
- * ウィンドウの書きかけを確かめる（ok なら入力は止めたまま。仕事が済んだら discard、やめる・失敗したら release を呼ぶ）。
+ * ウィンドウの書きかけを確かめる（ok なら入力は止めたまま。終え方は LeaveEnd。必ず release で終える）。
  * ほかの確かめが動いていれば、聞いているウィンドウを前に出して断る
  */
 async function confirmWindows({ windows = appWindows, under = () => null, needs, quiet, action }: ConfirmWindowsOptions): Promise<LeaveEnd> {
@@ -141,11 +131,15 @@ async function confirmWindows({ windows = appWindows, under = () => null, needs,
   }
   const session = { asking: null as number | null };
   running = session;
+  const done = () => {
+    if (running === session) running = null;
+  };
   try {
-    return await runLeaveSession(
+    const end = await runLeaveSession(
       {
-        windows: () => windows().flatMap((w) => (w.isDestroyed() ? [] : [w.webContents.id])),
-        call: calls.call,
+        windows: () => windows().flatMap((w) => (answering(w) ? [w.webContents.id] : [])),
+        // 聞かずに見るだけのときは、席を外しているかもしれないので、進まないことも聞かずにやめる
+        call: (id, request) => (quiet ? calls.call(id, request, async () => "cancel") : calls.call(id, request)),
         tell: calls.tell,
         front: (id) => {
           session.asking = id;
@@ -155,8 +149,20 @@ async function confirmWindows({ windows = appWindows, under = () => null, needs,
       },
       { under, needs, quiet, action },
     );
-  } finally {
-    running = null;
+    if (!end.ok) {
+      done();
+      return end;
+    }
+    return {
+      ...end,
+      release: () => {
+        end.release();
+        done();
+      },
+    };
+  } catch (e) {
+    done();
+    throw e;
   }
 }
 
@@ -165,13 +171,14 @@ function frontAsking(): void {
   if (running?.asking != null) front(running.asking);
 }
 
-/** 全部のウィンドウに、書きかけを控えへ残させる（読み込み中・返事のないウィンドウは待たない） */
-export async function flushWindows(): Promise<void> {
-  const flushing = Promise.all(appWindows().map((w) => calls.call(w.webContents.id, { kind: "flush" })));
-  const done = await Promise.race([flushing.then(() => true), sleep(FLUSH_LIMIT_MS).then(() => false)]);
-  if (done) return;
+/** 全部のウィンドウに、書きかけを控えへ残させる（返事のないウィンドウは待たない）。残し終えたか */
+export async function flushWindows(): Promise<boolean> {
+  const flushing = Promise.all(appWindows().filter(answering).map((w) => calls.call(w.webContents.id, { kind: "flush" }, async () => "cancel")));
+  const done = await Promise.race([flushing.then((all) => all.every((o) => o.kind === "done" || o.kind === "lost")), sleep(FLUSH_LIMIT_MS).then(() => false)]);
+  if (done) return true;
   startupLog(`書きかけの控えが ${FLUSH_LIMIT_MS / 1000} 秒で残し終わりません`);
   calls.cancelAll();
+  return false;
 }
 
 /** アプリを終える前の確かめ（registerShutdown に渡す） */
@@ -193,13 +200,17 @@ export const quitDrafts: ShutdownDrafts = {
   flush: flushWindows,
 };
 
-/** 本体を閉じてよいか（setMainCloseGuard に渡す）。一緒に閉じる別ウィンドウの書きかけも確かめる。閉じると見えなくなるので、控えに残るものも聞く */
+/**
+ * 本体を閉じてよいか（setMainCloseGuard に渡す）。一緒に閉じる別ウィンドウの書きかけも確かめる（本体が読み込み中・落ちているときは、別ウィンドウの分だけ）。
+ * 閉じると見えなくなるので、控えに残るものも聞く
+ */
 export async function confirmMainClose(main: BrowserWindow): Promise<boolean> {
   const together = () => windowsClosingWith(main);
-  const end = await confirmWindows({ windows: () => [main, ...together()], needs: () => true, action: "Kickoff のウィンドウを閉じます。" });
+  const end = await confirmWindows({ windows: () => [...(main.webContents.isLoadingMainFrame() ? [] : [main]), ...together()], needs: () => true, action: "Kickoff のウィンドウを閉じます。" });
   if (!end.ok) return false;
   await end.discard();
   for (const win of together()) closeQuietly(win);
+  end.release();
   return true;
 }
 

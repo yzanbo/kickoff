@@ -126,8 +126,13 @@ export function useTableEdits(tab: DbTableTab, connection: DbConnection, detail:
         exit: "ask",
         kept: () => false,
         discard: () => {
+          const written = latest.current;
           latest.current = NO_EDITS;
           setEdits(NO_EDITS);
+          return () => {
+            latest.current = written;
+            setEdits(written);
+          };
         },
       }),
     [flag, surface, tab.name, openId],

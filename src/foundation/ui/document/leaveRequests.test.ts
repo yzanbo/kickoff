@@ -20,7 +20,7 @@ function setup() {
   const receive = createLeaveReceiver({
     reply: (_id, r) => void replies.push(r),
     hold: (text) => void holds.push(text),
-    askingUser: () => user.asking,
+    watchDialogs: () => () => user.asking,
     timer: clock.timer,
   });
   let nextId = 1;
@@ -124,4 +124,16 @@ test("dirtyFile: 作業場所の、渡したファイル・フォルダの中の
   openDirtyDocument({ key: "1::src/b.ts", file: { root: "1:", path: "src/b.ts" } });
   assert.deepEqual(await t.request({ kind: "dirtyFile", root: "1:", paths: ["docs", "src"] }), { kind: "file", path: "src/b.ts" });
   assert.deepEqual(await t.request({ kind: "dirtyFile", root: "1:/wt", paths: ["src"] }), { kind: "file", path: null });
+});
+
+test("undiscard: 最後に捨てたものを 1 回だけ戻す", async () => {
+  const t = setup();
+  const doc = openDirtyDocument({ key: "a" });
+  await t.request({ kind: "discard", items: [at("a", "書きかけ")] });
+  assert.equal(doc.text, "");
+  await t.request({ kind: "undiscard" });
+  assert.equal(doc.text, "書きかけ");
+  doc.text = "そのあと";
+  await t.request({ kind: "undiscard" });
+  assert.equal(doc.text, "そのあと");
 });

@@ -6,7 +6,7 @@ import { useQuery } from "@/foundation/ui/query/useQuery";
 import { toError } from "@/foundation/ui/query/queryState";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { createDraftKeeper, type DraftKeeper } from "./draftKeeper";
-import { draftOf, freshAction, rebaseDocument, startDocument, statusAfterEdit, type DocumentFile, type DocumentStatus } from "./documentState";
+import { DRAFT_LOST_TEXT, draftOf, freshAction, rebaseDocument, startDocument, statusAfterEdit, type DocumentFile, type DocumentStatus } from "./documentState";
 import type { DocumentState, UseDocumentOptions } from "./documentTypes";
 import { notifyUnsavedChange, registerUnsaved, useUnsavedSurface } from "./unsaved";
 
@@ -31,6 +31,7 @@ export function useDocument<F extends DocumentFile = DocumentFile>({
   onDiscarded,
   draft,
   draftFits,
+  draftLostText = () => DRAFT_LOST_TEXT,
   exit,
   title,
   surface: ownSurface,
@@ -47,11 +48,12 @@ export function useDocument<F extends DocumentFile = DocumentFile>({
   const [opened, setOpened] = useState<Opened | null>(null);
   const [initial, setInitial] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
+  const [rebuilt, setRebuilt] = useState(0);
   const [status, setStatus] = useState<DocumentStatus>("loading");
   const [changedOnDisk, setChangedOnDisk] = useState(false);
   const [saveError, setSaveError] = useState<Error | undefined>(undefined);
   const [dirty, setDirty] = useState(false);
-  const [draftLost, setDraftLost] = useState(false);
+  const [draftLost, setDraftLost] = useState<string | null>(null);
   // いま書いてある中身と、開いている文書（描き直しを待たずに読む。保存してすぐ閉じたときも、保存したあとの中身と比べるように）
   const text = useRef<string | null>(null);
   const current = useRef<Opened | null>(null);
@@ -63,7 +65,7 @@ export function useDocument<F extends DocumentFile = DocumentFile>({
     setOpened(next);
   };
   const openKeeper = (of: string): DraftKeeper | null =>
-    draft ? createDraftKeeper({ read: () => readSetting(draft(of)), write: (d) => (d === null || !draftFits || draftFits(of, d)) && writeSetting(draft(of), d), onWritten: (kept) => setDraftLost(!kept) }) : null;
+    draft ? createDraftKeeper({ read: () => readSetting(draft(of)), write: (d) => (d === null || !draftFits || draftFits(of, d)) && writeSetting(draft(of), d), onWritten: (kept) => setDraftLost(kept ? null : draftLostText(of)) }) : null;
   /** 保存の元が替わった: いまの文をすぐ残し直す（保存したものと同じなら消す） */
   const keepNow = (o: Opened) => {
     const left = draftOf(text.current ?? o.base.content, o.base);
@@ -71,7 +73,7 @@ export function useDocument<F extends DocumentFile = DocumentFile>({
     keeper.current?.changed(left);
     keeper.current?.flush();
   };
-  /** 中身を入れ直す（読み込んだ・読み直した）。書きかけは捨てる */
+  /** 中身を入れ直す（読み込んだ・読み直した・捨てた）。書きかけは捨てる */
   const startFrom = (o: Opened, body: string, next: DocumentStatus) => {
     changeBase(o);
     text.current = body;
@@ -80,7 +82,7 @@ export function useDocument<F extends DocumentFile = DocumentFile>({
     setStatus(next);
     setChangedOnDisk(next === "conflict");
     setSaveError(undefined);
-    setDraftLost(false);
+    setDraftLost(null);
     setRevision((n) => n + 1);
   };
   /** いまの文を、保存の元 base（同じ文か、書き始めたときの指紋に戻った中身）に合わせる */
@@ -186,6 +188,7 @@ export function useDocument<F extends DocumentFile = DocumentFile>({
     const fresh = await source.read(new AbortController().signal);
     keeper.current?.clear();
     startFrom({ key, base: fresh }, fresh.content, "saved");
+    setRebuilt((n) => n + 1);
   };
   /** 書きかけを待たずに残す（別の文書へ移る・閉じる・ページを離れるとき。保存はしない）。of は開いていた文書の見分け */
   const flush = (of: string) => {
@@ -194,17 +197,32 @@ export function useDocument<F extends DocumentFile = DocumentFile>({
   useEffect(() => () => flush(key), [key]);
   useWindowEvent("pagehide", () => flush(key), Boolean(draft));
   const discard = () => {
-    // 書いたものを保存したものに戻す（閉じるときに、捨てた書きかけをまた残さないように）
+    // 書いたものを保存したものに戻す（閉じるときに、捨てた書きかけをまた残さないように。開いたままなら、捨てた文が見えたまま保存済みにならないように）
     const now = current.current;
-    if (now?.key === key) text.current = now.base.content;
-    setDirty(false);
-    if (now?.key === key) keeper.current?.clear();
+    const written = text.current;
     afterDiscard();
+    if (now?.key !== key || written === null) return () => {};
+    keeper.current?.clear();
+    // ほかで変わっていたら、いまの中身から（書き始めたときの指紋のままだと、次の保存が必ず断られる）
+    const base = changedOnDisk && loaded.data ? { content: loaded.data.content, hash: loaded.data.hash } : now.base;
+    startFrom({ key, base }, base.content, "saved");
+    setRebuilt((n) => n + 1);
+    return () => {
+      // 別の文書へ移った・もう書き始めていたら戻さない
+      if (current.current?.key !== key || text.current !== base.content) return;
+      startFrom(now, written, changedOnDisk ? "conflict" : "dirty");
+      setRebuilt((n) => n + 1);
+      keepNow(now);
+    };
   };
   const discardNow = useEffectEvent(discard);
   // ほかの所（同じ文書を開いた別のタブ・ウィンドウ）が同じ文を保存した
   const settleNow = useEffectEvent((hash: string) => {
     if (current.current?.key === key && text.current !== null) adopt({ content: text.current, hash });
+  });
+  const rekeepNow = useEffectEvent(() => {
+    const now = current.current;
+    if (now?.key === key) keepNow(now);
   });
   const rebase = (edit: (text: string) => string, from: string | null, to: string): string | null => {
     const now = current.current;
@@ -240,6 +258,7 @@ export function useDocument<F extends DocumentFile = DocumentFile>({
           return text.current !== null && (keeper.current?.keeps(text.current) ?? false);
         },
         settle: (hash) => settleNow(hash),
+        rekeep: draft ? () => rekeepNow() : undefined,
         flush: draft ? () => flush(key) : undefined,
         tab,
         file: place && { root: place.root, path: place.path },
@@ -257,8 +276,9 @@ export function useDocument<F extends DocumentFile = DocumentFile>({
     dirty: mine && dirty,
     initial: mine ? initial : null,
     revision,
+    rebuilt,
     changedOnDisk: mine && changedOnDisk,
-    draftLost: mine && dirty && draftLost,
+    draftLost: mine && dirty ? draftLost : null,
     error: loaded.error ?? saveError,
     text: () => text.current,
     setText,

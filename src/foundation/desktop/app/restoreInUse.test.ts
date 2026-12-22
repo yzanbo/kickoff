@@ -16,7 +16,7 @@ function setup(over: { offer?: BackupOffer | null; press?: number; failed?: stri
       call: (async (method: string) => (steps.push(method), answers[method])) as RestoreInUseDeps["core"]["call"],
       replace: async (choice, timeoutMs) => (steps.push(`replace ${choice.kind === "restore" ? choice.name : choice.kind} ${timeoutMs}`), over.failed ?? null),
     },
-    gate: { blockedBy: () => blocked.shift() ?? null, hold: (held) => void steps.push(held ? "hold" : "release"), confirmLeave: async () => (steps.push("confirmLeave"), over.stay ? { ok: false } : { ok: true, discard: async () => void steps.push("discard"), release: () => void steps.push("releaseInput") }) },
+    gate: { blockedBy: () => blocked.shift() ?? null, hold: (held) => void steps.push(held ? "hold" : "release"), confirmLeave: async () => (steps.push("confirmLeave"), over.stay ? { ok: false } : { ok: true, discard: async () => void steps.push("discard"), undo: async () => void steps.push("undo"), release: () => void steps.push("releaseInput") }) },
     ask: async ({ detail }) => (steps.push("ask"), asked.push(detail), over.press ?? 0),
     stopChildApps: async () => void steps.push("stopChildApps"),
   };
@@ -48,4 +48,10 @@ test("使える控えがない・［やめる］・会議の録音中なら、�
   const stay = setup({ stay: true });
   assert.equal(await stay.run(), null);
   assert.equal(stay.steps.at(-1), "confirmLeave");
+});
+
+test("入れ替えに失敗したら、捨てた書きかけを戻してから入力を戻す", async () => {
+  const t = setup({ failed: "戻せませんでした" });
+  assert.equal(await t.run(), "戻せませんでした");
+  assert.deepEqual(t.steps.slice(-5), ["discard", "replace 控え 30000", "undo", "releaseInput", "release"]);
 });

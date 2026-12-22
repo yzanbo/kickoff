@@ -66,8 +66,10 @@ export function useNoteTitle({
         dirty: () => savable.current.titleChanged && savable.current.title !== settled.current,
         save: async (): Promise<SaveResult> => ((await savable.current.saveTitle()) ? { ok: true, hash: null } : { ok: false }),
         discard: () => {
-          settled.current = savable.current.title;
-          setTitleState(savable.current.savedTitle);
+          const { title: written, savedTitle: saved } = savable.current;
+          settled.current = written;
+          setTitleState(saved);
+          return () => setTitle(written);
         },
         stamp: () => stampOf(savable.current.title.trim()),
         step: "name",

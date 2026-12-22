@@ -9,6 +9,8 @@ export interface PreparedLeave {
   discard(): Promise<void>;
   /** 仕事が済んだ: 捨てて、範囲の別ウィンドウを閉じ、入力を戻す */
   close(): Promise<void>;
+  /** 仕事に失敗した: discard で捨てたものを戻し、入力を戻す */
+  undo(): Promise<void>;
   /** 入力を戻す（discard の前に呼べば、何も捨てない。close のあとなら何もしない） */
   release(): Promise<void>;
 }
@@ -16,20 +18,21 @@ export interface PreparedLeave {
 const nothing = () => Promise.resolve();
 
 /**
- * scope の中の書きかけを確かめる（やめたら null）。返したものは、close か release で必ず終える。action は何をするか（確かめの文の頭に出す 1 文）。
+ * scope の中の書きかけを確かめる（やめたら null）。返したものは、close・undo・release のどれかで必ず終える。action は何をするか（確かめの文の頭に出す 1 文）。
  * ブラウザで開いた画面では、このウィンドウだけを確かめ、答えた時点で捨てる（ほかのウィンドウを確かめる・入力を止める仕組みがない）
  */
 export async function prepareLeave(scope: LeaveScope, action: string): Promise<PreparedLeave | null> {
   const preparing = prepareLeaveEverywhere(scope, action);
   if (!preparing) {
     const ok = await confirmLeave((e) => scope.under.some((head) => e.key.startsWith(head)), { action });
-    return ok ? { discard: nothing, close: nothing, release: nothing } : null;
+    return ok ? { discard: nothing, close: nothing, undo: nothing, release: nothing } : null;
   }
   const id = await preparing;
   if (id === null) return null;
   return {
     discard: () => finishLeaveEverywhere(id, "discard"),
     close: () => finishLeaveEverywhere(id, "close"),
+    undo: () => finishLeaveEverywhere(id, "undo"),
     release: () => finishLeaveEverywhere(id, "release"),
   };
 }

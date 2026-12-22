@@ -38,7 +38,7 @@ function setup(prefs: UpdatePrefs | null = { autoCheck: true, skippedVersion: nu
   let recording = false;
   const recordingListeners = new Set<(r: boolean) => void>();
   // 書きかけの確かめ（ok でなければ進まない。during は確かめている間の出来事）
-  const leave = { ok: true, log: [] as string[], during: async () => {} };
+  const leave = { ok: true, kept: true, log: [] as string[], during: async () => {} };
   const controller = createUpdateController({
     port: updater.port,
     clock,
@@ -57,9 +57,9 @@ function setup(prefs: UpdatePrefs | null = { autoCheck: true, skippedVersion: nu
       leave.log.push(how);
       await leave.during();
       if (!leave.ok) return { ok: false };
-      return { ok: true, discard: async () => void leave.log.push("discard"), setHoldText: (text) => void leave.log.push(text), release: () => void leave.log.push("release") };
+      return { ok: true, discard: async () => void leave.log.push("discard"), undo: async () => void leave.log.push("undo"), setHoldText: (text) => void leave.log.push(text), release: () => void leave.log.push("release") };
     },
-    keepDrafts: async () => void leave.log.push("keep"),
+    keepDrafts: async () => (leave.log.push("keep"), leave.kept),
     publish: (s) => states.push(s),
     log: () => {},
   });
@@ -185,13 +185,23 @@ async function setupReady() {
   return t;
 }
 
-test("書きかけの確かめ: 聞いて、捨てて、控えを残させてから入れる。入れられなければ入力を戻す", async () => {
+test("書きかけの確かめ: 聞いて、控えを残させ、入れると決まってから捨てて入れる。入れられなければ、捨てたものと入力を戻す", async () => {
   const { controller, updater, leave } = await setupReady();
   controller.requestInstall();
-  await until(() => controller.state().kind === "installing");
-  assert.deepEqual(leave.log, ["ask", "更新しています…", "discard", "keep"]);
+  await until(() => updater.calls.includes("install"));
+  assert.deepEqual(leave.log, ["ask", "更新しています…", "keep", "discard"]);
   updater.events.emit("error", new Error("code failed to satisfy specified code requirement(s)"));
-  assert.equal(leave.log.at(-1), "release");
+  await until(() => leave.log.at(-1) === "release");
+  assert.equal(leave.log.at(-2), "undo");
+});
+
+test("書きかけの確かめ: 控えを残し終わらなければ、入れずに入力を戻して待つ。何も捨てない", async () => {
+  const { controller, updater, leave } = await setupReady();
+  leave.kept = false;
+  controller.requestInstall();
+  await until(() => controller.state().kind === "held");
+  assert.deepEqual(leave.log, ["ask", "更新しています…", "keep", "release"]);
+  assert.equal(updater.calls.includes("install"), false);
 });
 
 test("書きかけの確かめ: やめたら入れない。待ったあとは聞かずに見て、消えるものがあれば待つ", async () => {
@@ -218,6 +228,7 @@ test("書きかけの確かめ: 確かめている間に録音が始まったら
   controller.requestInstall();
   await until(() => controller.state().kind === "waiting");
   assert.equal(leave.log.at(-1), "release");
+  assert.equal(leave.log.includes("discard"), false);
   assert.equal(updater.calls.includes("install"), false);
   controller.stop();
 });

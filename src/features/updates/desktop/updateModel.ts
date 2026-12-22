@@ -19,6 +19,8 @@ export type UpdateEvent =
   | { type: "leaveCleared"; running: number; recording: boolean }
   /** 書きかけの確かめをやめた・消える書きかけがあった */
   | { type: "leaveRefused" }
+  /** 書きかけを控えに残し終わらなかった（入れると消えるので待つ） */
+  | { type: "draftsNotKept" }
   | { type: "runningChanged"; running: number }
   | { type: "recordingChanged"; recording: boolean }
   | { type: "installCancelled" }
@@ -70,6 +72,8 @@ export function nextUpdateState(state: UpdateState, event: UpdateEvent): UpdateS
       return state.kind === "confirming" ? waitOr({ kind: "installing", version: state.version }, state.version, event.running, event.recording) : state;
     case "leaveRefused":
       return state.kind === "confirming" ? { kind: state.quiet ? "held" : "ready", version: state.version } : state;
+    case "draftsNotKept":
+      return state.kind === "confirming" ? { kind: "held", version: state.version } : state;
     case "runningChanged":
       return state.kind === "waiting" ? waitOr(lookQuietly(state.version), state.version, event.running, state.recording) : state;
     case "recordingChanged":

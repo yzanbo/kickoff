@@ -30,12 +30,14 @@ export interface LeaveSessionOptions {
   action?: string;
 }
 
-/** 確かめの結果。ok なら入力は止めたまま: 仕事が済んだら discard、やめる・失敗したら release を呼ぶ */
+/** 確かめの結果。ok なら入力は止めたまま: 進むと決まったら discard、捨てたあとで失敗したら undo を呼び、どれでも最後に release で終える */
 export type LeaveEnd =
   | { ok: false }
   | {
       ok: true;
       discard(): Promise<void>;
+      /** discard で捨てたものを戻す */
+      undo(): Promise<void>;
       /** 止めている間に出す文を替える */
       setHoldText(text: string): void;
       release(): void;
@@ -77,7 +79,8 @@ export async function runLeaveSession(port: LeaveSessionPort, { under, needs, qu
       }),
     );
   const release = () => {
-    for (const w of held) port.tell(w, { kind: "release" });
+    // 飛ばしたウィンドウも、止める頼みを遅れて行うことがある（頼みは送った順に届くので、あとから送れば外れる）
+    for (const w of port.windows()) port.tell(w, { kind: "release" });
     held.clear();
   };
   const setHoldText = (text: string) => {
@@ -113,9 +116,15 @@ export async function runLeaveSession(port: LeaveSessionPort, { under, needs, qu
     }
     return "ok";
   };
+  let discarded: number[] = [];
+  const undo = async () => {
+    await Promise.all(discarded.map((w) => call(w, { kind: "undiscard" }).catch(() => null)));
+    discarded = [];
+  };
   const discard = async () => {
     const byWindow = new Map<number, LeaveItem[]>();
     for (const item of drops.values()) byWindow.set(item.window, [...(byWindow.get(item.window) ?? []), item]);
+    discarded = [...byWindow.keys()];
     await Promise.all([...byWindow].map(([w, items]) => call(w, { kind: "discard", items: items.map(({ key, step, stamp }) => ({ key, step, stamp })) }).catch(() => null)));
   };
 
@@ -127,7 +136,7 @@ export async function runLeaveSession(port: LeaveSessionPort, { under, needs, qu
         await hold();
         const left = await listOpen();
         // 止めている間に開いた・読み込み直したウィンドウがあれば、そこも止めて見直す
-        if (left.length === 0 && windows().every((w) => held.has(w))) return { ok: true, discard, setHoldText, release };
+        if (left.length === 0 && windows().every((w) => held.has(w))) return { ok: true, discard, undo, setHoldText, release };
         release();
         continue;
       }
@@ -141,7 +150,7 @@ export async function runLeaveSession(port: LeaveSessionPort, { under, needs, qu
     }
   } catch (e) {
     // 止めた入力を戻し、聞いている途中でやめたとき（Mac の終了など）に出ているダイアログも閉じる
-    for (const w of windows()) port.tell(w, { kind: "release" });
+    release();
     if (e instanceof Cancelled) return { ok: false };
     throw e;
   }

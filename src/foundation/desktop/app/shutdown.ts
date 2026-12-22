@@ -12,7 +12,7 @@ import { sleep } from "@shared/foundation/time";
 /** 書きかけの確かめ（leave/leaveWindows.ts。土台のウィンドウの部品を読むので、src/app/desktop が渡す） */
 export interface ShutdownDrafts extends QuitLeave {
   /** 全部のウィンドウの書きかけを控えに残させる（自分で時間を切る） */
-  flush(): Promise<void>;
+  flush(): Promise<unknown>;
 }
 
 /** 子の Electron のアプリが終わるのを待つ上限（残りの時間はコアに回す） */

@@ -9,6 +9,7 @@ import { saveAll } from "@/foundation/ui/document/leaveLocal";
 import { dialogKeys, documentKeys, editorKeys, fieldKeys, findKeys, imageKeys, itemKeys, linkKeys, menuKeys, paletteFilterKeys, pickerKeys, popoverKeys, selectKeys, tabsKeys, treeKeys, verticalTabsKeys } from "@/foundation/ui/kit/keys";
 import { runPageFind } from "@/foundation/ui/kit/pageFind";
 import { pressFocusedRefresh } from "@/foundation/ui/kit/refreshKey";
+import { showToast } from "@/foundation/ui/kit/toast";
 import { appMenuItems } from "@/foundation/ui/shell/appMenu";
 import { appMenuKeys, macKeys } from "@/foundation/ui/shell/appMenuKeys";
 
@@ -43,7 +44,10 @@ export const appCommands = [
     keywords: "すべてほぞん subetehozon すべて subete ぜんぶ zenbu ほぞん hozon save all",
     keys: "mod+shift+s",
     windows: "both",
-    run: () => void saveAll(),
+    run: () =>
+      void saveAll().then(({ differing }) => {
+        if (differing > 0) showToast("同じ文書を 2 か所で違う内容にしているため、片方だけを保存しました。残りは、その画面で保存してください");
+      }),
   }),
   commands.item({ id: "navigation.back", title: "前の画面", keys: "mod+[", when: outsideDialogs, run: () => historySteps.run(-1) }),
   commands.item({ id: "navigation.forward", title: "次の画面", keys: "mod+]", when: outsideDialogs, run: () => historySteps.run(1) }),

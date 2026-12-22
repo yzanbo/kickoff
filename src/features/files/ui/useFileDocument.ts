@@ -29,8 +29,6 @@ export function useFileDocument({ target, path, line, git, onSaved, tab }: Optio
   const key = fileDocKey(root, path);
   // 保存しました（次に書くまで出す）
   const [savedNote, setSavedNote] = useState(false);
-  // 編集の部品を作り直す番号（書きかけを捨てて読み直したとき）
-  const [revision, setRevision] = useState(0);
   const doc = useDocument<FileContent>({
     key,
     source: {
@@ -45,6 +43,7 @@ export function useFileDocument({ target, path, line, git, onSaved, tab }: Optio
     },
     draft: fileDraftOf(path),
     draftFits: fileDraftFits,
+    draftLostText: fileDraftLostText,
     exit: "ask",
     title: baseName(path),
     surface: "files",
@@ -65,16 +64,15 @@ export function useFileDocument({ target, path, line, git, onSaved, tab }: Optio
     /** 読むだけの表（大きすぎて途中まで） */
     readOnly: Boolean(file && !file.binary && file.truncated),
     /** 書きかけを残せないときの知らせ（残せていれば null） */
-    draftNotice: doc.draftLost ? fileDraftLostText(key) : null,
+    draftNotice: doc.draftLost,
     loadError: file === undefined && doc.error ? errorText(doc.error) : null,
     state: { text, error: Boolean(saveFailed) && !savedNote, unsaved: doc.dirty && !savedNote && !saveFailed },
-    revision,
     /** 編集の部品の中身が変わった（書いた・ほかで変わって読み直した。書いたときだけ「保存しました」を消す） */
     change: (value: string) => {
       doc.setText(value);
       if (value !== doc.base?.content) setSavedNote(false);
     },
     /** ほかで変わった中身を読み直す（書きかけを捨て、編集の部品を作り直す） */
-    reload: () => void doc.reload().then(() => setRevision((n) => n + 1)),
+    reload: () => void doc.reload(),
   };
 }

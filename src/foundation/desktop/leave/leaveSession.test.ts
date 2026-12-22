@@ -49,6 +49,7 @@ function fakeWindows(
       case "discard":
         for (const at of request.items) remove(window, at);
         return done({ kind: "ok" });
+      case "undiscard":
       case "flush":
         return done({ kind: "ok" });
       case "dirtyFile":
@@ -185,4 +186,22 @@ test("quiet: 聞くものがあれば、聞かずに・入力を止めずに断�
   const w = fakeWindows({ 1: [doc("a")] });
   assert.deepEqual(await w.run({ quiet: true }), { ok: false });
   assert.deepEqual(w.log, []);
+});
+
+test("undo は、捨てたものを持っていたウィンドウだけに戻すよう頼む。続けて呼んでも 1 回だけ", async () => {
+  const w = fakeWindows({ 1: [doc("a")], 2: [] }, { answer: () => "discard" });
+  const end = await w.run();
+  assert.ok(end.ok);
+  await end.discard();
+  await end.undo();
+  await end.undo();
+  assert.deepEqual(w.log.filter((l) => l.endsWith("discard")), ["1:discard", "1:undiscard"]);
+});
+
+test("応答しないので飛ばしたウィンドウにも release を送る（遅れて止めたままにしない）", async () => {
+  const w = fakeWindows({ 1: [], 2: [] }, { on: (window, r) => (window === 2 && r.kind === "hold" ? { kind: "skip" } : undefined) });
+  const end = await w.run();
+  assert.ok(end.ok);
+  end.release();
+  assert.ok(w.log.includes("2:release"));
 });

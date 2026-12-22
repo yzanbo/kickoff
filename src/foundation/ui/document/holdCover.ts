@@ -36,5 +36,10 @@ export function hideHoldCover(): void {
   cover = null;
 }
 
-/** 覆いのほかに、利用者の答えを待つダイアログが出ているか */
-export const isAskingUser = (): boolean => [...document.querySelectorAll("dialog:modal")].some((d) => d !== cover);
+const modals = () => [...document.querySelectorAll("dialog:modal")];
+
+/** いまから出るダイアログを見張る（返す関数は、新しく出たものがあるか。前から開いていたものは、この保存の答えを待っているのではないので数えない） */
+export function watchDialogs(): () => boolean {
+  const before = new Set(modals());
+  return () => modals().some((d) => d !== cover && !before.has(d));
+}

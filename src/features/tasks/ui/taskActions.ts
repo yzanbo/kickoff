@@ -180,9 +180,12 @@ export async function renameTask(projectId: number, task: TaskSummary, name: str
     const leave = await prepareLeave({ windows: [], under: [notesHeadOf(projectId, task)] }, "タスクの名前を変えます。");
     if (!leave) return;
     try {
-      // 変えたあとは開いているノートの見分け（パス）が変わり、捨てるものを引けなくなるので、先に捨てる
+      // 変えたあとは開いているノートの見分け（パス）が変わり、捨てるものを引けなくなるので、先に捨てる（変えられなければ戻す）
       await leave.discard();
       putTaskDetail(projectId, await tasksApi("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: task.number }, body: { name } }));
+    } catch (e) {
+      await leave.undo();
+      throw e;
     } finally {
       await leave.release();
     }

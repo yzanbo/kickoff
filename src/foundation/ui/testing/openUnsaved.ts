@@ -20,9 +20,9 @@ export function openUnsaved(entry: Partial<UnsavedEntry> & Pick<UnsavedEntry, "k
   return off;
 }
 
-/** 書きかけのある文書 1 つ（文・保存した回数・捨てたかを持つ。text を替えると書き足したことになる） */
+/** 書きかけのある文書 1 つ（文・保存した回数・捨てたか・控えを残し直した回数を持つ。text を替えると書き足したことになる） */
 export function openDirtyDocument(entry: Partial<UnsavedEntry> & Pick<UnsavedEntry, "key">, text = "書きかけ") {
-  const doc = { text, saved: "", saves: 0, discarded: false, onSave: () => {}, ok: true };
+  const doc = { text, saved: "", saves: 0, discarded: false, rekept: 0, onSave: () => {}, ok: true };
   const off = openUnsaved({
     dirty: () => doc.text !== doc.saved,
     stamp: () => stampOf(doc.text),
@@ -36,9 +36,15 @@ export function openDirtyDocument(entry: Partial<UnsavedEntry> & Pick<UnsavedEnt
     },
     settle: () => void (doc.saved = doc.text),
     discard: () => {
+      const written = doc.text;
       doc.discarded = true;
       doc.text = doc.saved;
+      return () => {
+        doc.discarded = false;
+        doc.text = written;
+      };
     },
+    rekeep: () => void doc.rekept++,
     ...entry,
   });
   return Object.assign(doc, { off });

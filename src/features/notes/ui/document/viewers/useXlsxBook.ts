@@ -147,6 +147,19 @@ export function useXlsxBook({ projectId, area, path, onRenamed }: { projectId: n
     void sync(url, true);
   };
 
+  /** 離れる前の確かめの「保存しない」: 捨てて読み直す。返す関数は、書いていたブックに戻す */
+  const discard = () => {
+    const written = { workbook: book.current, hash: base.current, lossy: opened?.lossy ?? [] };
+    reload();
+    return () => {
+      if (!written.workbook || written.hash === null) return;
+      // 読んでいる途中の読み直しは、入れ替えさせない
+      seq.current++;
+      apply(written.workbook, written.lossy, written.hash);
+      touched();
+    };
+  };
+
   const touched = () => {
     edits.current++;
     setDirty(true);
@@ -158,7 +171,7 @@ export function useXlsxBook({ projectId, area, path, onRenamed }: { projectId: n
   const surface = useUnsavedSurface("notes");
   const key = noteDocKey(projectId, area, path);
   const root = noteFileRoot(projectId, area);
-  const entry = useLatest({ isDirty, save, reload });
+  const entry = useLatest({ isDirty, save, discard });
   useEffect(
     () =>
       registerUnsaved({
@@ -167,7 +180,7 @@ export function useXlsxBook({ projectId, area, path, onRenamed }: { projectId: n
         title: baseName(path),
         dirty: () => entry.current.isDirty(),
         save: async () => ((await entry.current.save()) ? { ok: true, hash: base.current } : { ok: false }),
-        discard: () => entry.current.reload(),
+        discard: () => entry.current.discard(),
         // ブックの中身は比べられないので、開いた所ごとに別のものとして扱う
         stamp: () => `${openId}:${edits.current}`,
         step: "body",

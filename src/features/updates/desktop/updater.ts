@@ -43,8 +43,8 @@ export interface UpdateControllerDeps {
   onRecording(fn: (recording: boolean) => void): () => void;
   /** 保存していない書きかけを確かめる（ask = 聞く / quiet = 聞かずに見て、消えるものがあれば進まない）。ok なら入力は止めたまま */
   confirmLeave(how: "ask" | "quiet"): Promise<LeaveEnd>;
-  /** 全部のウィンドウの書きかけを控えに残させる（入れるとウィンドウは壊れるので、その前に済ませる） */
-  keepDrafts(): Promise<void>;
+  /** 全部のウィンドウの書きかけを控えに残させる（入れるとウィンドウは壊れるので、その前に済ませる）。残し終えたか */
+  keepDrafts(): Promise<boolean>;
   publish(state: UpdateState): void;
   log(message: string): void;
 }
@@ -55,8 +55,8 @@ export function createUpdateController(deps: UpdateControllerDeps) {
   let checking: Promise<void> | null = null;
   /** 待つのをやめるときに呼ぶもの（作業中のチャットと会議の録音の見張り） */
   let offWait: (() => void)[] = [];
-  /** 書きかけの確かめで止めた入力を戻すもの（入れられなかったとき。止めていなければ null） */
-  let releaseInput: (() => void) | null = null;
+  /** 済んだ書きかけの確かめ（入力は止めたまま。入れられなかったら戻す。確かめていなければ null） */
+  let leave: Extract<LeaveEnd, { ok: true }> | null = null;
   const stopWaiting = () => {
     for (const off of offWait) off();
     offWait = [];
@@ -71,7 +71,7 @@ export function createUpdateController(deps: UpdateControllerDeps) {
     if (state.kind === "downloading" && before !== "downloading") void download();
     if (state.kind === "waiting" && before !== "waiting") waitForWork();
     if (state.kind === "confirming") void confirmLeave(state.quiet ? "quiet" : "ask");
-    if (state.kind === "installing") install();
+    if (state.kind === "installing") void install();
   };
 
   async function download() {
@@ -98,20 +98,21 @@ export function createUpdateController(deps: UpdateControllerDeps) {
     });
     if (!end.ok) return apply({ type: "leaveRefused" });
     end.setHoldText(INSTALLING_TEXT);
-    await end.discard();
-    await deps.keepDrafts();
-    releaseInput = end.release;
-    apply({ type: "leaveCleared", running: deps.running(), recording: deps.recording() });
+    leave = end;
+    const kept = await deps.keepDrafts();
+    apply(kept ? { type: "leaveCleared", running: deps.running(), recording: deps.recording() } : { type: "draftsNotKept" });
     if (state.kind !== "installing") letInput();
   }
 
   function letInput() {
-    releaseInput?.();
-    releaseInput = null;
+    leave?.release();
+    leave = null;
   }
 
-  function install() {
+  async function install() {
     deps.log(`新しい版 ${updateVersionOf(state)} を入れて開き直します`);
+    // 待つほうへ戻ることがあるので、入れると決まってから捨てる
+    await leave?.discard();
     deps.port.quitAndInstall();
   }
 
@@ -154,7 +155,7 @@ export function createUpdateController(deps: UpdateControllerDeps) {
     deps.log(`更新の仕組みが失敗しました: ${e.message}`);
     if (state.kind !== "installing") return;
     apply({ type: "installFailed" });
-    letInput();
+    void leave?.undo().finally(letInput);
   });
 
   return {

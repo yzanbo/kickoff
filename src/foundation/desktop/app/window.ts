@@ -31,11 +31,10 @@ export function setMainCloseGuard(guard: (win: BrowserWindow) => Promise<boolean
   closeGuard = guard;
 }
 
-/** ✕・⇧⌘W を止めて確かめる（読み込み中・落ちた画面は確かめる相手がいないので、そのまま閉じる。終了と更新は close を通らない） */
+/** ✕・⇧⌘W を止めて確かめる（読み込み中・落ちた画面でも、一緒に閉じる別ウィンドウに書きかけがありうる。終了と更新は close を通らない） */
 function guardMainClose(win: BrowserWindow) {
   win.on("close", (e) => {
-    const { webContents } = win;
-    if (!closeGuard || quitting || closeAllowed.has(win) || webContents.isLoadingMainFrame() || webContents.isCrashed()) return;
+    if (!closeGuard || quitting || closeAllowed.has(win)) return;
     e.preventDefault();
     // 確かめの不具合で、閉じられなくしない
     void closeGuard(win).catch(() => true).then((ok) => {

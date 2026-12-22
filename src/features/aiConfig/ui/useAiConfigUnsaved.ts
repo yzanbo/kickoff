@@ -16,7 +16,7 @@ interface Options {
   save(): Promise<boolean>;
   /** 保存の元と書いている文を入れ直す */
   settleAt(file: AiConfigFileContent, draft: string): void;
-  /** 書いたものを捨てたので、編集の部品を作り直す */
+  /** 書いたものを捨てた・戻したので、編集の部品を作り直す */
   onDiscarded(): void;
 }
 
@@ -28,10 +28,14 @@ export function useAiConfigUnsaved({ projectId, worktree, surface, file, dirty, 
     if (open) settleAt({ ...open, content: draft, hash }, draft);
   });
   const discard = useEffectEvent(() => {
-    const { file: open } = current();
+    const { file: open, draft } = current();
     if (!open) return;
     settleAt(open, open.content);
     onDiscarded();
+    return () => {
+      settleAt(open, draft);
+      onDiscarded();
+    };
   });
   useEffect(() => {
     if (!file || file.read_only) return;
