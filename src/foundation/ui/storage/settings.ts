@@ -200,10 +200,10 @@ export function readSetting<T>(setting: Setting<T>): T {
   return value;
 }
 
-/** 値を保存して、その設定を見ているものに知らせる（保存する文字が変わらなければ何もしない） */
-export function writeSetting<T>(setting: Setting<T>, value: T): void {
+/** 値を保存して、その設定を見ているものに知らせる（保存する文字が変わらなければ何もしない）。保存できたか（容量の上限などで false） */
+export function writeSetting<T>(setting: Setting<T>, value: T): boolean {
   const raw = setting.encode(value);
-  if (raw === getRaw(setting.area, setting.key)) return;
+  if (raw === getRaw(setting.area, setting.key)) return true;
   try {
     const storage = storageOf(setting.area);
     if (raw === null) storage?.removeItem(setting.key);
@@ -211,10 +211,11 @@ export function writeSetting<T>(setting: Setting<T>, value: T): void {
   } catch (e) {
     // 容量の上限などで残せなければ、値は前のまま（画面の操作は止めない）
     console.warn(`[storage] ${setting.key} を保存できませんでした`, e);
-    return;
+    return false;
   }
   cache.set(idOf(setting.area, setting.key), { raw, value: valueOf(setting, raw) });
   notify(setting.area, setting.key);
+  return true;
 }
 
 // ---- 知らせ ----

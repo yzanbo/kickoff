@@ -45,6 +45,10 @@ export function noticeOf(state: UpdateState, currentVersion: string): UpdateNoti
       return info(`新しいバージョン ${state.version} があります`, ["install", "skip", "notes"]);
     case "waiting":
       return info(`作業が終わったら開き直します（${waitingText(state)}）`, ["cancel"]);
+    case "confirming":
+      return info("保存していない変更を確かめています…");
+    case "held":
+      return info("保存していない変更があるので、更新を待っています。保存してから、もう一度押してください", ["install", "cancel"]);
     case "installing":
       return info(`新しいバージョン ${state.version} を入れて開き直しています…`);
     case "failed":

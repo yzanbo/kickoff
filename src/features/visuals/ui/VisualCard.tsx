@@ -2,6 +2,7 @@ import { CodeXml, Eye, Maximize2, StickyNote, TriangleAlert } from "lucide-react
 import { useState } from "react";
 import { VISUAL_KIND_LABELS, type ChatVisual } from "@shared/visuals/aiVisual";
 import { open } from "@/foundation/ui/navigation/open";
+import { useOpenScope } from "@/foundation/ui/navigation/openScope";
 import { CopyButton } from "@/foundation/ui/kit/CopyButton";
 import { HighlightedCode } from "@/foundation/ui/kit/HighlightedCode";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
@@ -58,6 +59,7 @@ export function VisualError({
 /** 図のカード（上の図の見出し: 題名・種類・ソース・コピー・全画面・ノートに保存） */
 export function VisualCard({ visual }: { visual: ChatVisual }) {
   const screen = useOptionalChatScreen();
+  const scope = useOpenScope();
   const [showSource, setShowSource] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [error, setError] = useState<{ code: string; message: string } | null>(null);
@@ -81,7 +83,7 @@ export function VisualCard({ visual }: { visual: ChatVisual }) {
   const save = () => {
     if (!screen) return;
     // ノートの名前の決まりと保存は notes が持つ（行き先 noteFromVisual）
-    open({ kind: "noteFromVisual", projectId: screen.projectId, visual, onError: (message) => setError({ code: visual.code, message: `ノートに保存できませんでした: ${message}` }) }, { fromChatId: screen.chatId });
+    open({ kind: "noteFromVisual", projectId: screen.projectId, visual, scope, onError: (message) => setError({ code: visual.code, message: `ノートに保存できませんでした: ${message}` }) }, { fromChatId: screen.chatId });
   };
   return (
     <div className="visual-card" data-keep-row={touched ? "" : undefined}>

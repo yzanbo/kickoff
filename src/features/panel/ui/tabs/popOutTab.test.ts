@@ -3,11 +3,12 @@ import { test, vi } from "vitest";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { popoutKinds } from "@/foundation/ui/navigation/popout";
 import { useTestContributions } from "@/foundation/ui/testing/contributions";
+import { defineSurface } from "@/features/panel/ui/surface";
 import { testTabKind, useTestPanelStore } from "@/features/panel/ui/testing";
 import { openTab } from "@/features/panel/ui/state/actions";
 import { panelStateOf } from "@/features/panel/ui/state/panelStore";
 import { browserTab } from "@/features/panel/ui/tabData";
-import { popOutTab } from "./popOutTab";
+import { canPopOut, popOutTab } from "./popOutTab";
 
 installMemoryStorage();
 
@@ -41,4 +42,27 @@ test("popOutTab: 別ウィンドウを開けなければ元のタブを閉じな
   popOutTab(PANEL, key);
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.deepEqual(tabKeys(), [key]);
+});
+
+test("popOutTab: 外に出す先を決めている欄では、種類の別ウィンドウを開かずに、欄の道に渡す（出せないと答えた欄からは出さない）", () => {
+  const openPopout = vi.fn(async () => {});
+  const ran: string[] = [];
+  const surface = defineSurface({
+    id: "task",
+    label: "",
+    accepts: ["browser"],
+    closeOnEsc: false,
+    whenEmpty: "keep",
+    popOut: { can: (panel) => panel === "task:1", run: (tab, panel) => void ran.push(`${panel} ${tab.key}`) },
+  });
+  useTestPanelStore({ kinds: [testTabKind("browser", { popout: () => ({ route: { kind: "sidebar" }, title: "t" }) })], surfaces: [surface] });
+  vi.stubGlobal("window", { kickoff: { windows: { openPopout } } });
+  const tab = browserTab("https://example.com");
+  for (const panel of ["task:1", "task:2"]) {
+    openTab(panel, tab);
+    popOutTab(panel, tab.key);
+  }
+  assert.deepEqual(ran, [`task:1 ${tab.key}`]);
+  assert.equal(canPopOut(tab, "task:2"), false);
+  assert.equal(openPopout.mock.calls.length, 0);
 });

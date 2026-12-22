@@ -1,6 +1,6 @@
 # プロジェクト（`features/projects`）
 
-プロジェクトの印・色・タグ・並び・メニュー・画面・編集のダイアログ・新しいプロジェクト・ツールパネル。サイドバーの見出しは sidebar、ボードは board。受け入れ: `docs/features/prj.md`。
+サイドバーの見出しは sidebar、ボードは board。受け入れ: `docs/features/prj.md`。
 
 ## 地図
 - `core/service.ts`（HTTP を知らない手順）・`core/routes.ts`（取り決め `@shared/projects/contract.ts`）・登録先 `ProjectsApi`
@@ -11,7 +11,7 @@
 - プロジェクトの色は印 `ProjectMark` だけが出す（地と枠は `ProjectMark.css`）。色は `Project.hue`（部品は `useProjectHue(id)`、塗るのは `projectTone`。共通は灰色）。
 - 見せるプロジェクトは `useVisibleProjects`。並びは `@shared/projects/order.ts`（スマホも。共通は先頭・絞っても残す・`reorderableIds` の外）。
 - 共通（`kind` あり）は API・店に残す。判定と呼び名は `@shared/projects/kinds`（操作は `isUserProject`、Git の作業場所は `hasGitWorkplace`、画面は `useIsCommonProject`）。ルートは `requireUserProject` で 409（PATCH は共通でも `COMMON_PATCH_KEYS` を通す）、店の `update` は断らない。持ち主がフォルダを変えるときは `ProjectsApi.changeOwnedFolder`（作業中なら 409、チャットは `afterRepoMove` で移す）。
-- アーカイブ・戻すは確かめる（`confirmArchiveProject` など）。
+- アーカイブ・戻すは確かめる（`confirmArchiveProject` など）。削除の前に書きかけも確かめる（一緒に閉じる別ウィンドウは `projectWindows` に登録）。
 - 操作は右クリックの `useProjectMenu`（共通は `CommonMenu`）。
 - 印の中身は `@shared/projects/icon.ts`、欄と切り抜きは `settings/icon/`。画像は表 `project_icons`（一覧に入れない。`core/icon.ts`）。
 - タグの整え方は `@shared/projects/tags.ts`、名前の変更・削除は `tagActions.ts`。

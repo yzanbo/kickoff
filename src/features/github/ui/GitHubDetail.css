@@ -9,6 +9,12 @@
     min-height: 0;
   }
 
+  /* タブの中身（.panel-tab-page はブロックの箱）では、その高さに収める（収めないと、本文だけを送れずに下が切れる） */
+
+  .github-detail:is(.panel-tab-page > *) {
+    height: 100%;
+  }
+
   .github-detail-head {
     flex-direction: column;
     align-items: normal;

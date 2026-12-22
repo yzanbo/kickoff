@@ -1,5 +1,6 @@
 import { app, BrowserWindow, screen, type BrowserWindowConstructorOptions } from "electron";
 import { followAppearance, windowBackground } from "./appearance";
+import { guardClose } from "./closeGuard";
 import { PRELOAD_FILE } from "./environment";
 import { denyNewWindows, guardAppNavigation } from "./windowGuard";
 import { watchWindowLoad } from "./startupLog";
@@ -18,6 +19,25 @@ let mainUrl: string | undefined;
 let mainBefore: Promise<unknown> | undefined;
 /** 終了の片付け中か（ウィンドウを隠したあと。片付けが終わればプロセスごと終わるので戻さない） */
 let quitting = false;
+
+/** 閉じる前に呼ぶ関数（setMainCloseGuard） */
+let closeGuard: ((win: BrowserWindow) => Promise<boolean>) | undefined;
+
+/**
+ * メインのウィンドウを閉じる前に呼ぶ関数を決める（保存していない書きかけの確かめ。閉じてよければ true）。
+ * 別ウィンドウの部品がこのファイルを読むので、逆は読めず、src/app/desktop がつなぐ
+ */
+export function setMainCloseGuard(guard: (win: BrowserWindow) => Promise<boolean>) {
+  closeGuard = guard;
+}
+
+/** ✕・⇧⌘W を止めて確かめる（読み込み中・落ちた画面でも、一緒に閉じる別ウィンドウに書きかけがありうる。終了と更新は close を通らない） */
+function guardMainClose(win: BrowserWindow) {
+  guardClose(win, () => {
+    const guard = quitting ? undefined : closeGuard;
+    return guard ? () => guard(win) : null;
+  });
+}
 
 /** 画面の URL を覚える（ウィンドウを出さずに起動したとき・ウィンドウを閉じたあとに、通知・2 つ目の起動からウィンドウを作るため） */
 export function setMainWindowUrl(url: string, before: Promise<unknown>) {
@@ -84,6 +104,7 @@ export function openMainWindow(url: string, before?: Promise<unknown>) {
   );
   if (saved?.maximized && !saved.fullScreen) win.maximize();
   trackMainBounds(win);
+  guardMainClose(win);
   // 起動の時刻（diagnostics/bootRecorder.ts。最初の 1 回だけ覚える）
   markMain("windowCreated");
   win.webContents.on("did-start-loading", () => markMain("loadStart"));

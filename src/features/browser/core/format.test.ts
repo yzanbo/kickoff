@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { formatSnapshot, formatTabs, normalizeBrowserUrl, SNAPSHOT_TEXT_MAX } from "./format";
+import { defaultTabId, formatSnapshot, formatTabs, normalizeBrowserUrl, SNAPSHOT_TEXT_MAX } from "./format";
 
 test("ブラウザの URL: 書いてあればそのまま、ローカルとポート付きは http、ほかは https。http(s) 以外は開かない", () => {
   assert.equal(normalizeBrowserUrl("https://example.com/a"), "https://example.com/a");
@@ -16,14 +16,20 @@ test("ブラウザの URL: 書いてあればそのまま、ローカルとポ�
 test("タブの一覧: このプロジェクトのタブを先に、前に使ったタブ・読み込み中の印を添える", () => {
   const text = formatTabs(
     [
-      { id: 3, project_id: 9, url: "https://a.test", title: "A", loading: false },
-      { id: 5, project_id: 1, url: "http://localhost:3000", title: "", loading: true },
+      { id: 3, project_id: 9, named_only: false, url: "https://a.test", title: "A", loading: false },
+      { id: 5, project_id: 1, named_only: true, url: "http://localhost:3000", title: "", loading: true },
     ],
     1,
     5,
   );
   assert.deepEqual(text.split("\n"), ["- tab_id=5: (題なし) — http://localhost:3000（このプロジェクト・前に使ったタブ・読み込み中）", "- tab_id=3: A — https://a.test（ほかのプロジェクト）"]);
   assert.match(formatTabs([], 1, null), /browser_open/);
+});
+
+test("defaultTabId: このプロジェクトのいちばん新しいタブ。名指しだけのタブは選ばない", () => {
+  const tab = (id: number, project_id: number, named_only = false) => ({ id, project_id, named_only, url: "", title: "", loading: false });
+  assert.equal(defaultTabId([tab(1, 1), tab(2, 1), tab(3, 1, true), tab(4, 9)], 1), 2);
+  assert.equal(defaultTabId([tab(3, 1, true)], 1), undefined);
 });
 
 test("ページの読み取り: 要素は [ref] 種類 名前 → リンク先、長い文は切る", () => {

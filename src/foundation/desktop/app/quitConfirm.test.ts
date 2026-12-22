@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { deferred } from "@shared/foundation/testing/async";
-import { closingChecksOf, collectQuitQuestions, createQuitRequest, mergeQuitQuestions, quitConfirmText, quitReasonOf, runClosing, runningChatsQuestion, type QuitQuestion, type QuitReason } from "./quitConfirm";
+import { until } from "@/foundation/core/testing/until";
+import { closingChecksOf, collectQuitQuestions, createQuitRequest, mergeQuitQuestions, quitConfirmText, quitReasonOf, runClosing, runningChatsQuestion, type QuitLeave, type QuitQuestion, type QuitReason } from "./quitConfirm";
 
 test("終了してよいかの文: 件数を見出しに、名前を 5 件まで並べ、残りは数だけ（名前のないチャットの既定の名前はコアが付ける）", () => {
   const one = quitConfirmText([{ title: "調べもの" }]);
@@ -12,6 +13,8 @@ test("終了してよいかの文: 件数を見出しに、名前を 5 件まで
   assert.deepEqual(many.detail.split("\n").slice(0, 6), ["・a", "・b", "・c", "・d", "・e", "ほか 2 件"]);
 });
 
+// 書きかけがなく、いつも終えてよい
+const NO_DRAFTS: QuitLeave = { ask: async () => true, front: () => {}, cancel: () => {} };
 /** 聞くもの 1 つ（見出しで見分ける） */
 const question = (message: string, quitLabel = "終了する"): QuitQuestion => ({ message, detail: `${message}の本文`, quitLabel });
 
@@ -73,7 +76,8 @@ test("⌘Q などは聞くものを 1 つのダイアログで聞いてから片
       begin: () => null,
       questions: async () => [question("チャット"), question("書き出し")],
       confirm: async (q) => (shown.push(q.message), true),
-      close: (_core: string, _attempt, reason) => void closed.push(reason),
+      leave: NO_DRAFTS,
+    close: (_core: string, _attempt, reason) => void closed.push(reason),
     });
   for (const reason of ["user", "system", "update", "signal"] as const) await make()("core", reason);
   assert.deepEqual(shown, ["チャット\n書き出し"]);
@@ -87,6 +91,7 @@ test("聞くものがなければ確かめずに終える", async () => {
     begin: () => null,
     questions: async () => [],
     confirm: async () => (++confirmations, false),
+    leave: NO_DRAFTS,
     close: (core: string) => void closed.push(core),
   });
   await quit("core", "user");
@@ -102,6 +107,7 @@ test("終了をやめたときは片付けず、次に了承したときだけ�
     begin: () => null,
     questions: async (core: string) => [question(core)],
     confirm: async () => ++confirmations === 1 ? answer.promise : true,
+    leave: NO_DRAFTS,
     close: (core) => void closed.push(core),
   });
   const cancelled = quit("最初", "user");
@@ -114,28 +120,71 @@ test("終了をやめたときは片付けず、次に了承したときだけ�
   assert.deepEqual(closed, ["了承"]);
 });
 
-test("確認中の再度の終了では先に片付け、遅れて確認が戻っても二度は片付けない", async () => {
+test("ダイアログの間の再度の終了は「終了する」と同じ: ダイアログを閉じ、書きかけは確かめてから片付ける。遅れて答えが戻っても二度は片付けない", async () => {
   const answer = deferred<boolean>();
-  const asked = deferred<void>();
-  const closed: string[] = [];
+  const asked = deferred<AbortSignal>();
+  const log: string[] = [];
   const quit = createQuitRequest({
     begin: () => null,
     questions: async (core: string) => [question(core)],
-    confirm: () => {
-      asked.resolve();
+    confirm: (_question, _attempt, signal) => {
+      asked.resolve(signal);
       return answer.promise;
     },
-    close: (core) => void closed.push(core),
+    leave: { ...NO_DRAFTS, ask: async () => (log.push("書きかけ"), true) },
+    close: (core) => void log.push(core),
   });
   const first = quit("最初", "user");
-  await asked.promise;
+  const signal = await asked.promise;
   await quit("再度", "user");
-  answer.resolve(true);
   await first;
-  assert.deepEqual(closed, ["再度"]);
+  answer.resolve(true);
+  assert.equal(signal.aborted, true);
+  assert.deepEqual(log, ["書きかけ", "最初"]);
 });
 
-test("終了の頼みごとに持ち物を作り、確認中の再度の終了は確認中の持ち物のまま片付ける", async () => {
+test("書きかけの確かめ: やめたら片付けず、確かめている間の再度の終了は聞いているウィンドウを前に出すだけ", async () => {
+  const answers = [deferred<boolean>(), deferred<boolean>()];
+  const waiting = [...answers];
+  const log: string[] = [];
+  const quit = createQuitRequest({
+    begin: () => null,
+    questions: async () => [],
+    confirm: async () => true,
+    leave: { ask: () => (log.push("聞く"), waiting.shift()!.promise), front: () => void log.push("前に出す"), cancel: () => void log.push("やめさせる") },
+    close: (_core: string, _attempt, reason) => void log.push(reason),
+  });
+  const first = quit("core", "user");
+  await until(() => log.includes("聞く"));
+  await quit("core", "user");
+  answers[0].resolve(false);
+  await first;
+  assert.deepEqual(log, ["聞く", "前に出す"]);
+  const second = quit("core", "user");
+  await until(() => log.length === 3);
+  answers[1].resolve(true);
+  await second;
+  assert.deepEqual(log.slice(2), ["聞く", "user"]);
+});
+
+test("書きかけを確かめている間に Mac の終了が来たら、確かめをやめて、その終わり方で 1 回だけ片付ける", async () => {
+  const answer = deferred<boolean>();
+  const log: string[] = [];
+  const quit = createQuitRequest({
+    begin: () => null,
+    questions: async () => [],
+    confirm: async () => true,
+    leave: { ask: () => (log.push("聞く"), answer.promise), front: () => {}, cancel: () => (log.push("やめさせる"), answer.resolve(false)) },
+    close: (_core: string, _attempt, reason) => void log.push(reason),
+  });
+  const first = quit("core", "user");
+  await until(() => log.length > 0);
+  await quit("core", "system");
+  await first;
+  assert.deepEqual(log, ["聞く", "やめさせる", "system"]);
+});
+
+test("終了の頼みごとに持ち物を作り、確認中の再度の終了は、確認中の持ち物のまま片付ける", async () => {
   const answer = deferred<boolean>();
   const asked = deferred<void>();
   let made = 0;
@@ -149,6 +198,7 @@ test("終了の頼みごとに持ち物を作り、確認中の再度の終了�
       asked.resolve();
       return answer.promise;
     },
+    leave: NO_DRAFTS,
     close: (_core, attempt) => void seen.push({ stage: "close", attempt }),
   });
   // 1 回目はやめる → 2 回目は新しい持ち物で聞き、確認中の再度の終了は 2 回目の持ち物で片付ける

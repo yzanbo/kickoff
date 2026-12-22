@@ -1,0 +1,58 @@
+/* タスク関連ウィンドウ（features/tasks/related）: 左の一覧と、その行 */
+@layer feature {
+  /* 広げたあとでウィンドウを狭めても、右の中身が入る幅を残す */
+  .task-related-list.list-detail-list {
+    max-width: 40%;
+  }
+
+  .task-related-head {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 6px 2px 12px;
+  }
+
+  .task-related-body {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+    padding: 4px 6px 12px;
+    overflow: auto;
+  }
+
+  .task-related-rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .task-related-row {
+    width: 100%;
+    gap: 6px;
+    min-width: 0;
+    min-height: var(--row-tight);
+    padding: 2px 6px;
+    border-radius: var(--radius-sm);
+    font-size: var(--fs-13);
+  }
+
+  .task-related-row > svg {
+    flex: none;
+  }
+
+  .task-related-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .task-related-aside {
+    flex: none;
+    font-size: var(--fs-11);
+  }
+}

@@ -6,7 +6,7 @@ import { restoreLatestBackup, type RestoreInUseDeps } from "./restoreInUse";
 
 const OFFER: BackupOffer = { name: "控え", at: new Date(2026, 11, 21, 9, 5).getTime() };
 
-function setup(over: { offer?: BackupOffer | null; press?: number; failed?: string | null; blocked?: (string | null)[] } = {}) {
+function setup(over: { offer?: BackupOffer | null; press?: number; failed?: string | null; blocked?: (string | null)[]; stay?: boolean } = {}) {
   const steps: string[] = [];
   const asked: string[] = [];
   const blocked = [...(over.blocked ?? [])];
@@ -16,7 +16,7 @@ function setup(over: { offer?: BackupOffer | null; press?: number; failed?: stri
       call: (async (method: string) => (steps.push(method), answers[method])) as RestoreInUseDeps["core"]["call"],
       replace: async (choice, timeoutMs) => (steps.push(`replace ${choice.kind === "restore" ? choice.name : choice.kind} ${timeoutMs}`), over.failed ?? null),
     },
-    gate: { blockedBy: () => blocked.shift() ?? null, hold: (held) => void steps.push(held ? "hold" : "release") },
+    gate: { blockedBy: () => blocked.shift() ?? null, hold: (held) => void steps.push(held ? "hold" : "release"), confirmLeave: async () => (steps.push("confirmLeave"), over.stay ? { ok: false } : { ok: true, discard: async () => void steps.push("discard"), undo: async () => void steps.push("undo"), release: () => void steps.push("releaseInput") }) },
     ask: async ({ detail }) => (steps.push("ask"), asked.push(detail), over.press ?? 0),
     stopChildApps: async () => void steps.push("stopChildApps"),
   };
@@ -26,7 +26,7 @@ function setup(over: { offer?: BackupOffer | null; press?: number; failed?: stri
 test("控えを探してから作業中の数を数え、確かめてから止めて入れ替える", async () => {
   const t = setup();
   assert.equal(await t.run(), null);
-  assert.deepEqual(t.steps, ["restoreOffer", "runningChats", "ask", "hold", "lingeringWork", "stopChildApps", "replace 控え 30000", "release"]);
+  assert.deepEqual(t.steps, ["restoreOffer", "runningChats", "ask", "confirmLeave", "hold", "lingeringWork", "stopChildApps", "discard", "replace 控え 30000", "releaseInput", "release"]);
   assert.match(t.asked[0], /^作業中のチャット 1 件とターミナルを止めて戻します/);
 });
 
@@ -43,5 +43,15 @@ test("使える控えがない・［やめる］・会議の録音中なら、�
   // 確かめている間に録音が始まった
   const started = setup({ blocked: [null, "録音中"] });
   assert.equal(await started.run(), "録音中");
-  assert.deepEqual(started.steps.slice(-3), ["ask", "hold", "release"]);
+  assert.deepEqual(started.steps.slice(-5), ["ask", "confirmLeave", "hold", "releaseInput", "release"]);
+  // 書きかけの確かめでキャンセルした
+  const stay = setup({ stay: true });
+  assert.equal(await stay.run(), null);
+  assert.equal(stay.steps.at(-1), "confirmLeave");
+});
+
+test("入れ替えに失敗したら、捨てた書きかけを戻してから入力を戻す", async () => {
+  const t = setup({ failed: "戻せませんでした" });
+  assert.equal(await t.run(), "戻せませんでした");
+  assert.deepEqual(t.steps.slice(-5), ["discard", "replace 控え 30000", "undo", "releaseInput", "release"]);
 });

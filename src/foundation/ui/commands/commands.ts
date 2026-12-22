@@ -252,7 +252,7 @@ export function keyChipsOf(entry: KeyEntry, keys: readonly KeyCombo[], mac = IS_
 }
 
 /** 変えたキーを全部消して、どの項目も既定のキーに戻す */
-export const resetAllKeys = (): void => writeSetting(storage.settings.keys, {});
+export const resetAllKeys = (): void => void writeSetting(storage.settings.keys, {});
 
 /** id の項目（なければ undefined） */
 export const entryOf = (id: string): KeyEntry | undefined => commands.items().find((c) => c.id === id);

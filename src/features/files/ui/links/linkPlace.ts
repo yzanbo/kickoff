@@ -1,5 +1,6 @@
 // チャットの中のファイル・変更を押したときに開く場所（ツールパネル / 別ウィンドウ）を決める
 import type { FileOpenPlace } from "@/features/chat/ui";
+import type { FileRef } from "./fileRefs";
 
 /** 開く場所（toolPanel: ツールパネルのファイル・変更 / window: 別ウィンドウ） */
 export type FileLinkPlace = FileOpenPlace;
@@ -27,12 +28,33 @@ export function fileLinkPlaceOf({ setting, toolPanelFiles, canWindow, alwaysWind
   return alwaysWindow || setting === "window" ? "window" : "toolPanel";
 }
 
+/** ファイルを開く関数 */
+type OpenFile = (ref: FileRef) => void;
+
+/** 右クリックのメニューの開き方の 1 項目 */
+export interface FileOpenItem {
+  place: FileLinkPlace | "scope";
+  label: string;
+  open: OpenFile;
+}
+
+/** 開く範囲の中のリンク（openInToolPanel は「ツールパネルのファイルで開く」と名指ししたときだけ使う。共通のチャットは null） */
+export interface FileLinkScope {
+  label: string;
+  openInToolPanel: OpenFile | null;
+}
+
 /**
- * 右クリックのメニューに出す開き方の項目（並びのとおり）。
- * ツールパネルのファイルで開く・別ウィンドウで開くの 2 つ（共通のチャットは別ウィンドウだけ、別ウィンドウを開けないときはツールパネルだけ）
+ * 右クリックのメニューに出す開き方の項目（並びのとおり。開けない場所は省く）: 開く範囲の中なら、その範囲と「ツールパネルのファイルで開く」。
+ * 範囲の外なら、ツールパネルのファイルと別ウィンドウ（共通のチャットは別ウィンドウだけ、別ウィンドウを開けないときはツールパネルだけ）
  */
-export function fileMenuPlaces({ toolPanelFiles, canWindow }: Pick<FileLinkCan, "toolPanelFiles" | "canWindow">): FileLinkPlace[] {
-  return [...(toolPanelFiles ? (["toolPanel"] as const) : []), ...(canWindow ? (["window"] as const) : [])];
+export function fileOpenItems({ scope, open, openInEditor, openInWindow }: { scope?: FileLinkScope; open: OpenFile; openInEditor: OpenFile | null; openInWindow: OpenFile | null }): FileOpenItem[] {
+  const toolPanel = scope ? scope.openInToolPanel : openInEditor;
+  return [
+    ...(scope ? [{ place: "scope", label: `${scope.label}で開く`, open } as const] : []),
+    ...(toolPanel ? [{ place: "toolPanel", label: "ツールパネルのファイルで開く", open: toolPanel } as const] : []),
+    ...(openInWindow ? [{ place: "window", label: "別ウィンドウで開く", open: openInWindow } as const] : []),
+  ];
 }
 
 /**

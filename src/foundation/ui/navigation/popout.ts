@@ -3,6 +3,7 @@
 // 種類は持ち主の機能が ui/popoutKinds.ts で PopoutParamsMap に足し、URL の項目の表を popoutKinds に入れる */
 import type { ComponentType } from "react";
 import { definePoint } from "@/foundation/ui/points";
+import { fitWindowTitle } from "@shared/foundation/ipc";
 import { realTimers, type Timers } from "@shared/foundation/time";
 import { onWindowMessage, postWindowMessage, type WindowMessageMap } from "./windowBus";
 
@@ -37,6 +38,8 @@ export interface PopoutKind<K extends PopoutKindId = PopoutKindId> {
   kind: K;
   /** 別ウィンドウの見出しの、何のウィンドウかの名前 */
   label: string;
+  /** 別ウィンドウの見出しの名前を行き先ごとに変えるときの部品（なければ label。中身の名前が変わったら、ウィンドウの名前も setPopoutTitle でそろえる） */
+  BarLabel?: ComponentType<{ route: RouteOf<K> }>;
   /** 中身（PopoutApp が描く。右の欄と同じく開いたチャットを「メインのチャット」にするものは、中で SideScope に包む） */
   Page: ComponentType<{ route: RouteOf<K> }>;
   /** 別ウィンドウの見出し（名前と「戻す」）を描くか（既定は描く。子チャットは系譜の行に同じボタンを置く） */
@@ -220,7 +223,7 @@ export async function openPopout(route: PopoutRoute, title: string, at: { x: num
   const windows = window.kickoff?.windows;
   if (!windows) return false;
   try {
-    await windows.openPopout(popoutPath(route), title, at);
+    await windows.openPopout(popoutPath(route), fitWindowTitle(title), at);
   } catch (e) {
     console.error("別ウィンドウを開けなかった", e);
     return false;

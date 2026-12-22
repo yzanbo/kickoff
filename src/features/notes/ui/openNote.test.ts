@@ -1,6 +1,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { noteOpenWay, noteShowPlace, type NoteOpenWay, type NoteShowPlace } from "./openNote";
+import type { OpenTarget } from "@/foundation/ui/navigation/open";
+import { noteOpenWay, noteShowPlace, openNoteIn, type NoteOpenWay, type NoteShowPlace } from "./openNote";
 
 const base = { place: "side", canPopout: true, chatId: 5, hasDraftSide: false, inPopout: false, fromNoteChat: false } as const;
 
@@ -36,3 +37,9 @@ for (const [name, args, want] of showCases) {
     assert.equal(noteShowPlace(...args), want);
   });
 }
+
+test("openNoteIn: 押した所の開く範囲が受けるノートは、チャットの設定によらずその範囲で開く", () => {
+  const got: OpenTarget[] = [];
+  openNoteIn({ label: "範囲", accepts: () => true, open: (target) => void got.push(target) }, { projectId: 1, path: "a.md", chatId: 5 });
+  assert.deepEqual(got, [{ kind: "note", projectId: 1, path: "a.md" }]);
+});

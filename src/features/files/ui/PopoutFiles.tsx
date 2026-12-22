@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode } from "react";
 import { canPopout, openPopout, type PopoutRoute } from "@/foundation/ui/navigation/popout";
 import { open as openTarget } from "@/foundation/ui/navigation/open";
+import { useCloseCheck } from "@/foundation/ui/document/useCloseCheck";
 import { useDeclareWindowPlace } from "@/foundation/ui/navigation/windowPlace";
 import { SideScope } from "@/features/conversation/ui";
 import { SideFileView } from "./SideFileView";
@@ -68,6 +69,8 @@ export function PopoutFilesFrame({ chatId, projectId, worktree, noDock, children
 export function FilePopoutPage({ route }: { route: Extract<PopoutRoute, { kind: "file" }> }) {
   // このウィンドウの ⌘K は、このファイルのプロジェクトと作業場所のものを探す
   useDeclareWindowPlace({ projectId: route.projectId, worktree: route.worktree ?? null });
+  // 控えに残るものは、次に開いたときに戻るので聞かない（.env など、残らないものだけ）
+  useCloseCheck((e) => !e.kept());
   return (
     <PopoutFilesFrame chatId={route.chatId} projectId={route.projectId} worktree={route.worktree} noDock={route.noDock}>
       <SideFileView projectId={route.projectId} worktree={route.worktree} noDock={route.noDock} path={route.path} line={route.line} />

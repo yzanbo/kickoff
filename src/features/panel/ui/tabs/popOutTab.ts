@@ -4,10 +4,11 @@ import { tabKeysTarget } from "@/features/panel/ui/panelHost";
 import { closeTab } from "@/features/panel/ui/state/actions";
 import { focusedTabOf } from "@/features/panel/ui/state/panelState";
 import { panelStateOf } from "@/features/panel/ui/state/panelStore";
-import { kindOf } from "@/features/panel/ui/state/panelStore";
+import { kindOf, surfaceSpecOf } from "@/features/panel/ui/state/panelStore";
 
 /** 別ウィンドウで開けるタブか（Mac のアプリで、チャットの画面の右の欄のサブエージェント・子チャット・ノートなどのタブと、パネルのチャット・ブラウザ・ターミナルのタブ） */
-export const canPopOut = (tab: PanelTab | undefined, panel: string): boolean => canPopout() && tab !== undefined && kindOf(tab).popout?.(tab, panel) !== undefined;
+export const canPopOut = (tab: PanelTab | undefined, panel: string): boolean =>
+  canPopout() && tab !== undefined && (surfaceSpecOf(panel)?.popOut?.can(panel) ?? kindOf(tab).popout?.(tab, panel) !== undefined);
 
 /**
  * 欄 panel（panelKey）のタブを別ウィンドウで開き、開けたら欄からは閉じる（別ウィンドウへ移す。同じものがもう開いていれば、それを前に出す。開けなければタブを残す）。
@@ -16,6 +17,11 @@ export const canPopOut = (tab: PanelTab | undefined, panel: string): boolean => 
  */
 export function popOutTab(panel: string, tabKey: string, at: { x: number; y: number } | null = null) {
   const tab = panelStateOf(panel).tabs.find((t) => t.key === tabKey);
+  const own = surfaceSpecOf(panel)?.popOut;
+  if (own) {
+    if (tab && canPopOut(tab, panel)) own.run(tab, panel, at);
+    return;
+  }
   const target = canPopout() && tab ? kindOf(tab).popout?.(tab, panel) : undefined;
   if (!tab || !target) return;
   void openPopout(target.route, target.title, at).then((opened) => {

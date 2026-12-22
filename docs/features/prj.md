@@ -29,7 +29,7 @@
 | PRJ-016 | 参照資料（AI が読むフォルダ・ファイル）を足す | projects | M |
 | PRJ-017 | 使う AI と既定（モデルなど）を選ぶ | projects | M |
 | PRJ-018 | GitHub のアカウント・連携先を選ぶ | projects | M |
-| PRJ-019 | プロジェクトを削除する | projects | M |
+| PRJ-019 | プロジェクトを削除する（消す前に、そのプロジェクトの書きかけをほかのウィンドウの分も確かめる。断られたら何も捨てない） | projects | T:trashChoices,prepareLeave,relatedRequests,M |
 | PRJ-028 | アイコンを頭文字・文字・画像から選び名前が切れたら隠す | projects | T:icon,iconCropModel,routes.icon,M |
 
 ## プロジェクトの信頼

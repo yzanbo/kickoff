@@ -3,7 +3,7 @@ import { MessageSquare } from "lucide-react";
 import type { TaskSummary } from "@shared/tasks/types";
 import { MenuEmpty, MenuSeparator } from "@/foundation/ui/kit/menuParts";
 import { MenuItem } from "@/foundation/ui/kit/PopupMenu";
-import { openChatById } from "@/features/chat/ui";
+import { openLockChat } from "@/features/tasks/ui/openLockChat";
 import { moveTaskState } from "@/features/tasks/ui/taskActions";
 import { stateMenuOf } from "@/features/tasks/ui/taskStateModel";
 
@@ -20,7 +20,7 @@ export function TaskStateMenuItems({ projectId, task }: { projectId: number; tas
       <>
         <MenuEmpty>{menu.notice}</MenuEmpty>
         <MenuSeparator />
-        <MenuItem onSelect={() => void openChatById(projectId, chatId)}>
+        <MenuItem onSelect={() => void openLockChat(projectId, task, chatId)}>
           <MessageSquare size={14} aria-hidden /> {menu.open.label}
         </MenuItem>
       </>

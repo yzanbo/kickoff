@@ -3,6 +3,7 @@
 import { useEffect, type ComponentType, type ReactNode } from "react";
 import { createCell, useCell } from "@/foundation/ui/store";
 import { useCommandShortcuts } from "@/foundation/ui/commands";
+import { useLeaveRequests } from "@/foundation/ui/document/useLeaveRequests";
 import { LinkOpenerProvider } from "@/foundation/ui/external/LinkOpenerProvider";
 import { LinkMenuHost } from "@/foundation/ui/external/LinkMenu";
 import { AskHost } from "@/foundation/ui/kit/AskHost";
@@ -22,6 +23,8 @@ type ShellWindow = "main" | "popout";
 
 /** 土台が置く物（機能の物と同じ order の並びに入る） */
 const BUILT_IN: readonly AppHost[] = [
+  // メインからの書きかけの確かめの頼み（アプリを終える・本体を閉じる・更新の前）
+  { id: "leave", windows: "both", useEffect: useLeaveRequests },
   // マウスを乗せたときの説明（data-tip を付けた要素。ウィンドウ全体で 1 つ）
   { id: "hoverTip", windows: "both", order: 120, Host: HoverTip },
   { id: "toast", windows: "both", order: 140, Host: ToastHost },

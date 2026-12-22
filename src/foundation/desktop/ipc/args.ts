@@ -3,7 +3,8 @@ import { z } from "zod";
 import type { Same } from "@shared/foundation/contract";
 import { HOME_FOLDER } from "@shared/foundation/path";
 import { webLinkOf } from "@shared/foundation/linkTarget";
-import { APP_MENU_PLACES, EXTERNAL_BROWSER_SETTINGS, EXTERNAL_TERMINALS, FOUNDATION_IPC } from "@shared/foundation/ipc";
+import { APP_MENU_PLACES, EXTERNAL_BROWSER_SETTINGS, EXTERNAL_TERMINALS, FOUNDATION_IPC, LEAVE_FINISHES, WINDOW_TITLE_MAX } from "@shared/foundation/ipc";
+import { LEAVE_STEPS } from "@shared/foundation/leave";
 import { TAP_MODIFIERS } from "@shared/foundation/doubleTap";
 import { THEME_CHOICES } from "@shared/foundation/theme/backgrounds";
 import type { ArgSchemasFor, ArgsOfTable, ZodArgsOf } from "./register";
@@ -28,6 +29,24 @@ const acceleratorText = z.string().min(1).max(60).regex(/^[\x21-\x7e]+$/, { mess
 /** 外で開く URL の長さの上限（ブラウザが扱える長さより十分大きく、桁違いに長いものだけを断る） */
 const MAX_URL_LENGTH = 32_000;
 
+const leaveItem = z.object({
+  window: z.number().int().nonnegative(),
+  key: z.string().max(5000),
+  step: z.enum(LEAVE_STEPS),
+  title: z.string().max(2000),
+  stamp: z.string().max(200),
+  exit: z.enum(["ask", "keep"]),
+  kept: z.boolean(),
+});
+const leaveResult = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("items"), items: z.array(leaveItem) }),
+  z.object({ kind: z.literal("answer"), answer: z.discriminatedUnion("kind", [z.object({ kind: z.literal("save"), pick: leaveItem }), z.object({ kind: z.literal("discard") })]).nullable() }),
+  z.object({ kind: z.literal("saved"), ok: z.boolean(), hash: z.string().max(200).nullable() }),
+  z.object({ kind: z.literal("file"), path: z.string().max(4000).nullable() }),
+  z.object({ kind: z.literal("ok") }),
+  z.object({ kind: z.literal("failed") }),
+]);
+
 export const foundationArgs = {
   dialog: {
     pickFolder: z.tuple([
@@ -37,7 +56,7 @@ export const foundationArgs = {
     pickReferences: none,
   },
   windows: {
-    openPopout: z.tuple([z.string().startsWith("/popout/").max(4000), z.string().max(300), z.object({ x: z.number().finite(), y: z.number().finite() }).nullable()]),
+    openPopout: z.tuple([z.string().startsWith("/popout/").max(4000), z.string().max(WINDOW_TITLE_MAX), z.object({ x: z.number().finite(), y: z.number().finite() }).nullable()]),
     captureRegion: z.tuple([
       z.object({ x: z.number().finite().min(0), y: z.number().finite().min(0), width: z.number().finite().positive().max(20_000), height: z.number().finite().positive().max(20_000) }),
     ]),
@@ -45,7 +64,16 @@ export const foundationArgs = {
     closeSelf: none,
     requestClose: none,
     setAlwaysOnTop: z.tuple([z.boolean()]),
+    setTitle: z.tuple([z.string().max(WINDOW_TITLE_MAX)]),
+    setShowing: z.tuple([z.string().min(1).max(40_000).nullable()]),
+    focusShowing: z.tuple([z.string().min(1).max(40_000)]),
     listPopouts: none,
+  },
+  leave: {
+    reply: z.tuple([positiveInt, z.discriminatedUnion("state", [z.object({ state: z.literal("working") }), z.object({ state: z.literal("waiting") }), z.object({ state: z.literal("done"), result: leaveResult })])]),
+    dirtyFile: z.tuple([z.string().max(5000), z.array(z.string().max(4000)).max(20_000)]),
+    prepare: z.tuple([z.object({ windows: z.array(z.string().startsWith("/popout/").max(4000)).max(20), under: z.array(z.string().min(1).max(5000)).max(20) }), z.string().max(300)]),
+    finish: z.tuple([positiveInt, z.enum(LEAVE_FINISHES)]),
   },
   externalApps: {
     openPath: z.tuple([absolutePath]),

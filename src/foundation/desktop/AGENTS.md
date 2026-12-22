@@ -7,7 +7,7 @@ Electron のメインプロセスと preload の土台。ウィンドウ・OS �
 - `app/`: ウィンドウ `window.ts`（位置 `windowBounds.ts`・守り `windowGuard.ts`）・別ウィンドウ `popouts.ts`（`POPOUT_KINDS`。本体より前 `aboveMain`）・終了 `shutdown.ts`・コアのプロセス `coreProcess.ts`（様子は `coreState.ts`）・子の Electron `childApps.ts`・外のアプリ `externalApps.ts`・眠らせない `keepAwakeRules.ts`・鍵 `secretCipher.ts`・許可 `mediaPermission.ts`・起動の記録 `startupLog.ts`・`bootRecorder.ts`・詰まり `stalls.ts`・通知 `notifications.ts`・`hangWatch.ts`
 - Dock とメニューバー: アイコン `app/dockIcon.ts`・出し入れ `app/dockPresence.ts`・メニューバー `app/statusTray.ts`（補助コマンドと 1 行 1 JSON）
 - `ipc/`: 登録 `register.ts`・引数の zod `args.ts`。表は土台の `FOUNDATION_IPC` と機能の `@shared/<機能>/ipc.ts`（並べるのは `@/app/shared/ipc.ts`）
-- `platform/`（`hostPlatform`・`desktopPlatform`）・`terminal/`・埋め込み・出どころの判定 `urls.ts`
+- `platform/`・`leave/`（書きかけの確かめ）・`terminal/`・埋め込み・出どころの判定 `urls.ts`
 
 ## 決まり
 - IPC は登録 `register.ts` を通す（送り手と引数の zod をそこで確かめる）。チャンネル名は手書きしない。足すときは表 → 引数の形（機能は `desktop/ipcArgs.ts`。末尾の `Same` で表と比べる）→ 処理の順。

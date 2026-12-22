@@ -1,0 +1,7 @@
+/* タスクの欄（ファイル・参考資料・GitHub など）が空のときの説明。1 件の画面と、タスク関連ウィンドウの一覧 */
+@layer feature {
+  .task-detail-note {
+    margin: 0;
+    padding: 4px 8px;
+  }
+}

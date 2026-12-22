@@ -34,10 +34,10 @@ export function useSearchReplace(projectId: number, { search, selection, git }: 
   const [busy, setBusy] = useState(false);
   const [last, setLast] = useState<LastReplace | null>(null);
 
-  const replace = async (files: readonly SearchFileResult[], scope: "all" | "file" | "line") => {
+  const startReplace = async (files: readonly SearchFileResult[], scope: "all" | "file" | "line") => {
     const result = search.result;
     if (!result || files.length === 0 || busy) return;
-    const open = files.map((f) => selection.dirtyUnder(f.path)).find((p) => p !== null);
+    const open = await selection.dirtyAmong(files.map((f) => f.path));
     if (open) {
       void alert("保存していない変更があります", `「${baseName(open)}」を保存してから置換してください。`);
       return;
@@ -55,6 +55,7 @@ export function useSearchReplace(projectId: number, { search, selection, git }: 
     await replaceFiles(result.query, files).catch((e: unknown) => void reportFailure("置換できませんでした")(e));
     setBusy(false);
   };
+  const replace = (files: readonly SearchFileResult[], scope: "all" | "file" | "line") => startReplace(files, scope).catch(reportFailure("置換できませんでした"));
   /** 置換して、探し直し・Git の状態を取り直す（失敗は投げる） */
   const replaceFiles = async (query: ProjectSearchQuery, files: readonly SearchFileResult[]) => {
     const r = await filesApi("POST /api/projects/:projectId/search/replace", { ...workdirInput(target), body: { query, replace: search.replace, preserve_case: search.preserveCase, files: replaceTargets(files) } });

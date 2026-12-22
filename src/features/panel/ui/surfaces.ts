@@ -5,7 +5,7 @@ import { parsePanelKey } from "./surface";
 /** 欄のプロジェクト（プロジェクトごとの欄でなければ null。チャットの右の欄の範囲はチャットの ID なので取り違えない） */
 export function projectOfPanel(key: string): number | null {
   const at = parsePanelKey(key);
-  // ブラウザの別ウィンドウは、範囲に入れたプロジェクト（0 はプロジェクトなし）
+  // 別ウィンドウは、範囲に入れたプロジェクト（0 はプロジェクトなし）
   if (at && typeof at.scope === "string" && at.scope.startsWith("win-")) return Number(at.scope.split("-")[1]) || null;
   return at && at.surface !== "agents" && typeof at.scope === "number" ? at.scope : null;
 }

@@ -82,35 +82,57 @@ export const closingChecksOf = <Core>(checks: readonly QuitCheck<Core>[]): Closi
 /** 終了が決まったときの処理を全部待つ（1 つが失敗しても、ほかは待つ。失敗は呼ぶ側が記録に書く） */
 export const runClosing = <Core>(checks: readonly ClosingCheck<Core>[], reason: QuitReason) => Promise.allSettled(checks.map((c) => c.closing(reason)));
 
+/** 終える前の、書きかけの確かめ */
+export interface QuitLeave {
+  /** 保存していない書きかけを確かめる。終えてよければ true（ほかの確かめが動いていて断られたときも false） */
+  ask(): Promise<boolean>;
+  /** 聞いているウィンドウを前に出す */
+  front(): void;
+  /** 確かめをやめる（待ってもらえない終わり方が来た） */
+  cancel(): void;
+}
+
 /**
- * 終了が決まるまで片付けを始めない。確認中にもう一度終了を頼まれたら、そのまま終える。
- * begin は終了の頼み 1 回ごとの持ち物（終了の記録）を作る。確認中にもう一度頼まれたときは、確認中の持ち物のまま片付ける。
- * 聞くのは終わり方が user のときだけ。questions が並べたものを 1 つのダイアログにまとめて confirm で聞き、close には終わり方を渡す
- * （確認中に重ねて頼まれたら、あとの頼みの終わり方。確認中に Mac の終了が来たら、Mac の終了として片付ける）
+ * 終了が決まるまで片付けを始めない。聞くのは終わり方が user のときだけで、ダイアログ（questions を 1 つにまとめて confirm で聞く）→ 書きかけの確かめ（leave）の順。
+ * ダイアログの間にもう一度終了を頼まれたら「終了する」と同じに扱い（書きかけは確かめる）、書きかけを確かめている間なら聞いているウィンドウを前に出す。
+ * 待ってもらえない終わり方（Mac の終了など）が来たら、確かめをやめてその終わり方で片付ける。
+ * begin は終了の頼み 1 回ごとの持ち物（終了の記録）を作る（重ねて頼まれても、確かめている頼みの持ち物のまま）。
+ * confirm の signal は、答えを待たずに進むときに中断される（親のウィンドウのないダイアログは閉じられないので、あとで届く答えは見ない）
  */
-export function createQuitRequest<Core, Attempt>({ begin, questions, confirm, close }: {
+export function createQuitRequest<Core, Attempt>({ begin, questions, confirm, leave, close }: {
   begin(): Attempt;
   questions(core: Core, attempt: Attempt): Promise<QuitQuestion[]>;
-  confirm(question: QuitQuestion, attempt: Attempt): Promise<boolean>;
+  confirm(question: QuitQuestion, attempt: Attempt, signal: AbortSignal): Promise<boolean>;
+  leave: QuitLeave;
   close(core: Core, attempt: Attempt, reason: QuitReason): void;
 }) {
   let closing = false;
-  /** 確認中の頼み（null = 確認していない） */
-  let asking: { attempt: Attempt } | null = null;
+  /** 確かめている頼み（null = 確かめていない）。goOn は、ダイアログの答えを待たずに「終了する」で進む */
+  let asking: { attempt: Attempt; stage: "dialog" | "leave"; goOn: () => void } | null = null;
   return async (core: Core, reason: QuitReason): Promise<void> => {
     if (closing) return;
-    const attempt = asking ? asking.attempt : begin();
-    const finish = (how: QuitReason) => {
+    if (reason !== "user") {
+      const attempt = asking ? asking.attempt : begin();
       closing = true;
-      close(core, attempt, how);
-    };
-    if (reason !== "user" || asking) return finish(reason);
-    asking = { attempt };
+      if (asking?.stage === "leave") leave.cancel();
+      asking?.goOn();
+      return close(core, attempt, reason);
+    }
+    if (asking?.stage === "dialog") return asking.goOn();
+    if (asking) return leave.front();
+    const attempt = begin();
+    const skip = new AbortController();
+    const skipped = new Promise<true>((resolve) => skip.signal.addEventListener("abort", () => resolve(true)));
+    const now = { attempt, stage: "dialog" as "dialog" | "leave", goOn: () => skip.abort() };
+    asking = now;
     try {
       const question = mergeQuitQuestions(await questions(core, attempt).catch(() => []));
-      if (closing) return;
-      const quit = question === null || (await confirm(question, attempt));
-      if (quit && !closing) finish("user");
+      const quit = question === null || skip.signal.aborted || (await Promise.race([confirm(question, attempt, skip.signal), skipped]));
+      if (closing || !quit) return;
+      now.stage = "leave";
+      if (!(await leave.ask()) || closing) return;
+      closing = true;
+      close(core, attempt, "user");
     } finally {
       asking = null;
     }

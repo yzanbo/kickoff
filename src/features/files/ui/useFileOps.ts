@@ -69,25 +69,26 @@ export function useFileOps(
   const [creating, setCreating] = useState<FileCreate["creating"]>(null);
   const menu = useContextMenu<FileMenuTarget>();
 
-  const start = (path: string) => {
-    const unsaved = selection.dirtyUnder(path);
-    if (unsaved) {
-      void alert("保存していない変更があります", `「${baseName(unsaved)}」を保存してから、名前を変えてください。`);
-      return;
-    }
+  /** 保存していない変更があれば、先に保存してもらう（ほかのウィンドウで開いているものも） */
+  const blockedByUnsaved = async (path: string): Promise<boolean> => {
+    const unsaved = await selection.dirtyAmong([path]);
+    if (unsaved) void alert("保存していない変更があります", `「${baseName(unsaved)}」を保存してから、名前を変えてください。`);
+    return unsaved !== null;
+  };
+  const start = async (path: string) => {
+    if (await blockedByUnsaved(path)) return;
     setCreating(null);
     setRenaming(path);
   };
-  const submit = (path: string, name: string) => {
+  const submit = async (path: string, name: string) => {
     setRenaming(null);
     if (name === baseName(path)) return;
-    void filesApi("POST /api/projects/:projectId/file/rename", { ...workdirInput(target), body: { path, name } })
-      .then(({ path: to }) => {
-        selection.relocate(path, to);
-        onMoved?.(path, to);
-        void git.refresh();
-      })
-      .catch(reportFailure("名前を変えられませんでした"));
+    // 名前を書いている間に、ほかのウィンドウで書き始めていることがある
+    if (await blockedByUnsaved(path)) return;
+    const { path: to } = await filesApi("POST /api/projects/:projectId/file/rename", { ...workdirInput(target), body: { path, name } });
+    selection.relocate(path, to);
+    onMoved?.(path, to);
+    void git.refresh();
   };
 
   const startCreate = (parent: string, dir: boolean) => {
@@ -111,10 +112,10 @@ export function useFileOps(
   };
 
   const trashOne = async (path: string, dir: boolean) => {
-    const unsaved = selection.dirtyUnder(path) !== null;
+    const unsaved = await selection.losesDraft([path]);
     const ok = await confirm({
       title: dir ? `フォルダー「${baseName(path)}」をゴミ箱に入れますか？` : `「${baseName(path)}」をゴミ箱に入れますか？`,
-      message: `${dir ? "中のファイルもすべてゴミ箱に入ります。" : ""}Kickoff のゴミ箱に ${TRASH_KEEP_DAYS} 日入り、その間はプロジェクトの「ゴミ箱」から戻せます。${unsaved ? "開いているファイルの保存していない変更は消えます。" : ""}`,
+      message: `${dir ? "中のファイルもすべてゴミ箱に入ります。" : ""}Kickoff のゴミ箱に ${TRASH_KEEP_DAYS} 日入り、その間はプロジェクトの「ゴミ箱」から戻せます。${unsaved ? "保存していない変更は消えます。" : ""}`,
       confirmLabel: "ゴミ箱に入れる",
       danger: true,
     });
@@ -133,10 +134,10 @@ export function useFileOps(
     if (targets.length === 1) return trashOne(targets[0].path, targets[0].dir);
     const names = targets.slice(0, 10).map((n) => `・${baseName(n.path)}${n.dir ? "（フォルダー）" : ""}`);
     if (targets.length > names.length) names.push(`ほか ${targets.length - names.length} 件`);
-    const unsaved = targets.some((n) => selection.dirtyUnder(n.path) !== null);
+    const unsaved = await selection.losesDraft(targets.map((n) => n.path));
     const ok = await confirm({
       title: `${targets.length} 件をゴミ箱に入れますか？`,
-      message: `${names.join("\n")}\n\n${targets.some((n) => n.dir) ? "フォルダーの中のファイルもすべてゴミ箱に入ります。" : ""}Kickoff のゴミ箱に ${TRASH_KEEP_DAYS} 日入り、その間はプロジェクトの「ゴミ箱」から戻せます。${unsaved ? "開いているファイルの保存していない変更は消えます。" : ""}`,
+      message: `${names.join("\n")}\n\n${targets.some((n) => n.dir) ? "フォルダーの中のファイルもすべてゴミ箱に入ります。" : ""}Kickoff のゴミ箱に ${TRASH_KEEP_DAYS} 日入り、その間はプロジェクトの「ゴミ箱」から戻せます。${unsaved ? "保存していない変更は消えます。" : ""}`,
       confirmLabel: "ゴミ箱に入れる",
       danger: true,
     });
@@ -163,14 +164,14 @@ export function useFileOps(
 
   const rename: FileRename = {
     renaming,
-    start,
-    submit,
+    start: (path) => void start(path).catch(reportFailure("名前を変えられませんでした")),
+    submit: (path, name) => void submit(path, name).catch(reportFailure("名前を変えられませんでした")),
     cancel: () => setRenaming(null),
     openMenu: (e, path, row, many) =>
       menu.open(e, path === null ? null : { path, dir: row?.dir ?? false, ignored: row?.ignored ?? false, staged: row?.staged, many: many ?? null }),
   };
   const create: FileCreate = { creating, start: startCreate, submit: submitCreate, cancel: () => setCreating(null) };
-  return { rename, create, trash, runGit, menu: menu.menu, closeMenu: menu.close };
+  return { rename, create, trash: (entries: readonly PickedEntry[]) => trash(entries).catch(reportFailure("ゴミ箱に入れられませんでした")), runGit, menu: menu.menu, closeMenu: menu.close };
 }
 
 export type FileOps = ReturnType<typeof useFileOps>;

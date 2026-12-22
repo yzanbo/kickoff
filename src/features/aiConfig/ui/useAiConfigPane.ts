@@ -6,14 +6,15 @@ import type { EditorCursor } from "@/features/userView/ui";
 import type { ProjectViewContext } from "@/features/projects/ui";
 import { onServerEvent } from "@/foundation/ui/api/events";
 import { workdirInput } from "@/foundation/ui/api/workdir";
-import { confirmLeave, notifyUnsavedChange, registerUnsaved, useUnsavedSurface } from "@/foundation/ui/document/unsaved";
+import { confirmLeave } from "@/foundation/ui/document/leaveLocal";
+import { useUnsavedSurface } from "@/foundation/ui/document/unsaved";
 import { useLatest } from "@/foundation/ui/hooks/useLatest";
 import { usePendingRequest } from "@/foundation/ui/hooks/usePendingRequest";
-import { workplaceKey } from "@/foundation/ui/workplace/workplace";
 import { useWorkplace } from "@/foundation/ui/workplace/workplaceContext";
-import { effectNoticeText, nextSavedFile, setActiveAiConfigView, shouldReloadOnChatEvent } from "./aiConfigModel";
+import { afterSave, effectNoticeText, setActiveAiConfigView, shouldReloadOnChatEvent } from "./aiConfigModel";
 import { aiConfigApi } from "./api";
 import { useAiConfigActions } from "./useAiConfigActions";
+import { useAiConfigUnsaved } from "./useAiConfigUnsaved";
 import { validateConfigSyntax, type SyntaxErrorInfo } from "./validateSyntax";
 
 export function useAiConfigPane(ctx: ProjectViewContext) {
@@ -48,7 +49,14 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
   const chatTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const dirty = file !== null && !file.read_only && draft !== file.content;
-  const latest = useLatest({ projectId, worktree, file, draft, dirty, selectedPath, surface });
+  const latestRef = useLatest({ projectId, worktree, file, draft, dirty, selectedPath, surface });
+
+  /** 保存の元と書いている文を入れ直す（未保存の登録簿が、描き直しを待たずに読めるように latestRef にも入れる） */
+  const settleAt = (nextFile: AiConfigFileContent, nextDraft: string) => {
+    latestRef.current = { ...latestRef.current, file: nextFile, draft: nextDraft, dirty: nextDraft !== nextFile.content };
+    setFile(nextFile);
+    setDraft(nextDraft);
+  };
 
   const clearViewState = (dropFile: boolean) => {
     setError(null);
@@ -66,7 +74,7 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
   };
 
   const loadList = async () => {
-    const cur = latest.current;
+    const cur = latestRef.current;
     const seq = ++listSeqRef.current;
     setListLoading(true);
     try {
@@ -82,7 +90,7 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
   };
 
   const openPath = async (filePath: string, line?: number, opts: { skipConfirm?: boolean; silent?: boolean } = {}) => {
-    const cur = latest.current;
+    const cur = latestRef.current;
     if (!opts.skipConfirm && cur.dirty && cur.selectedPath !== filePath) {
       const ok = await confirmLeave((e) => e.surface === cur.surface && e.key === `aiconfig:${cur.projectId}:${cur.selectedPath}`, {
         action: "別の設定ファイルを開く前に、",
@@ -107,7 +115,7 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
     if (seq !== openSeqRef.current) return;
     if (opts.silent) {
       // 静かな読み直しでは、開いたままの中身と一致していれば画面の状態を触らない
-      const now = latest.current;
+      const now = latestRef.current;
       if (loaded && !now.dirty && now.selectedPath === filePath && now.file?.hash !== loaded.hash) {
         setFile(loaded);
         setDraft(loaded.content);
@@ -179,7 +187,7 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
 
   const refreshFromOutside = useEffectEvent((changedScope: string, changedPath: string | null) => {
     void loadList();
-    const cur = latest.current;
+    const cur = latestRef.current;
     if (!cur.file) return;
     if (changedPath === null && changedScope !== cur.file.scope) return;
     if (changedPath && changedPath !== cur.file.path && changedPath !== cur.file.display_path) return;
@@ -223,7 +231,7 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
   }, [file?.display_path, file?.scope, viewSurface]);
 
   const saveContent = async (nextContent: string): Promise<boolean> => {
-    const cur = latest.current;
+    const cur = latestRef.current;
     if (!cur.file || cur.file.read_only) return false;
     const syn = validateConfigSyntax(nextContent, cur.file.format);
     if (syn) {
@@ -245,9 +253,11 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
     }
     setSaving(false);
     if (!res) return false;
-    setFile((prev) => nextSavedFile(prev, res));
-    setDraft(res.content);
-    if (res.content !== nextContent) setEditorGen((g) => g + 1);
+    // 保存している間に別のファイルへ移っていれば、いま開いているほうは触らない
+    if (latestRef.current.file?.path !== cur.file.path) return true;
+    const next = afterSave(cur.file, nextContent, valueRef.current?.() ?? latestRef.current.draft, res);
+    settleAt(next.file, next.draft);
+    if (next.remount) setEditorGen((g) => g + 1);
     setExternalChanged(false);
     setSaveNotice(effectNoticeText(res.effect, res.busy_chats));
     void loadSnapshotsRef.current?.(cur.file.path);
@@ -255,30 +265,17 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
     return true;
   };
 
-  const saveCurrentEffect = useEffectEvent(() => saveContent(valueRef.current?.() ?? latest.current.draft));
-
-  useEffect(() => {
-    if (!file || file.read_only) return;
-    const key = `aiconfig:${projectId}:${file.path}`;
-    const wpRoot = file.scope === "project" ? workplaceKey({ projectId, worktree }) : null;
-    return registerUnsaved({
-      key,
-      surface,
-      title: file.display_path,
-      dirty: () => latest.current.dirty,
-      save: () => saveCurrentEffect(),
-      discard: () => {
-        if (!latest.current.file) return;
-        setDraft(latest.current.file.content);
-        setEditorGen((g) => g + 1);
-      },
-      ...(wpRoot ? { file: { root: wpRoot, path: file.path } } : {}),
-    });
-  }, [file, latest, projectId, surface, worktree]);
-
-  useEffect(() => {
-    notifyUnsavedChange();
-  }, [dirty]);
+  useAiConfigUnsaved({
+    projectId,
+    worktree,
+    surface,
+    file,
+    dirty,
+    current: () => latestRef.current,
+    save: () => saveContent(valueRef.current?.() ?? latestRef.current.draft),
+    settleAt,
+    onDiscarded: () => setEditorGen((g) => g + 1),
+  });
 
   return {
     worktree, editorGen, list, listVersion, listLoading, selectedPath, openLine, file, draft, dirty, loadingFile, saving,

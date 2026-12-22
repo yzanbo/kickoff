@@ -50,6 +50,12 @@ export function placeIn(placement: Placement, area: Rect, min: Size): Rect {
   return x === undefined || y === undefined ? centerIn({ width, height }, area, min) : fitRect({ x, y, width, height }, area, min);
 }
 
+/** 同じ種類の別ウィンドウを重ねて開くときに、右下へずらす幅（px。後ろの見出しが見える幅） */
+const CASCADE = 24;
+
+/** ずらして重ねる位置と大きさ（大きさは同じ） */
+export const cascadeFrom = (from: Rect): Rect => ({ ...from, x: from.x + CASCADE, y: from.y + CASCADE });
+
 /** 2 つの範囲が重なる面積（重ならなければ 0） */
 const overlapArea = (a: Rect, b: Rect): number =>
   Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));

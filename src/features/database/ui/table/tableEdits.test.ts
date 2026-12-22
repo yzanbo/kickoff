@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { DbColumnInfo, DbValue } from "@shared/database/types";
-import { addInserts, buildEdits, displayRows, editableText, editCounts, keyValuesOf, NO_EDITS, removeInsert, revertCell, rowKey, setCell, setInsertCell, toggleDelete } from "./tableEdits";
+import { addInserts, buildEdits, displayRows, editableText, editCounts, editsAfterSave, keyValuesOf, NO_EDITS, removeInsert, revertCell, rowKey, setCell, setInsertCell, toggleDelete } from "./tableEdits";
 
 const cols: DbColumnInfo[] = [
   { name: "id", type: "integer" },
@@ -83,4 +83,18 @@ test("keyValuesOf: キーの列の値の並び。キーの列がない・行に�
   assert.equal(keyValuesOf(cols, [1, "a", bin], ["blob"]), null);
   assert.equal(keyValuesOf(cols, [1, "a", null], ["nope"]), null);
   assert.equal(keyValuesOf(cols, [1, "a", null], null), null);
+});
+
+test("editsAfterSave: 保存している間に書き足した分だけを残す。保存で足した行に書き足した分は、残さずに数を返す", () => {
+  let saved = setCell(NO_EDITS, "[1]", "name", "x", "a");
+  saved = addInserts(toggleDelete(saved, "[3]"), [{ name: "新しい行" }]);
+  assert.deepEqual(editsAfterSave(saved, saved), { left: NO_EDITS, missed: 0 });
+  // 同じセルの書き直し・別のセル・別の行の削除・新しく足した行は残る。消した行の書き換えは残さない
+  let now = setCell(saved, "[1]", "name", "xy", "a");
+  now = setCell(setCell(now, "[2]", "name", "z", null), "[3]", "name", "gone", "c");
+  now = addInserts(toggleDelete(now, "[4]"), [{ name: "もう 1 行" }]);
+  const { left, missed } = editsAfterSave(saved, now);
+  assert.deepEqual(left, { changes: { "[1]": { name: "xy" }, "[2]": { name: "z" } }, deletes: ["[4]"], inserts: [{ id: 2, values: { name: "もう 1 行" } }] });
+  assert.equal(missed, 0);
+  assert.equal(editsAfterSave(saved, setInsertCell(saved, 1, "name", "書き直した")).missed, 1);
 });

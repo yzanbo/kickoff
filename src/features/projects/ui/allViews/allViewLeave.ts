@@ -1,6 +1,7 @@
 // 「全」の画面を離れる前の確かめ（プロジェクトの画面の viewLeave と同じく、中の部品が未保存の登録簿に出した書きかけを聞く）。
 // 書きかけを持つ画面（AllViewDef の unsavedSurface）ごとに allViewContributions がルーターに登録する
-import { confirmLeave, hasUnsaved } from "@/foundation/ui/document/unsaved";
+import { confirmLeave } from "@/foundation/ui/document/leaveLocal";
+import { hasUnsaved } from "@/foundation/ui/document/unsaved";
 import type { AllViewId, Route, RouteLeaveGuard } from "@/foundation/ui/navigation/router";
 
 const isView = (route: Route, id: AllViewId) => route.name === "allView" && route.id === id;

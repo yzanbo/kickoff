@@ -1,0 +1,14 @@
+/* ==== 書きかけのまま文書がなくなったときの知らせ（DocumentGoneNotice） ==== */
+@layer ui {
+  .document-gone {
+    margin: 16px;
+    font-size: var(--fs-13);
+  }
+
+  .document-gone-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+  }
+}

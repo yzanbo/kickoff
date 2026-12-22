@@ -3,6 +3,7 @@
 import type { ComponentType, HTMLAttributes, ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { definePoint } from "@/foundation/ui/points";
+import type { UnsavedEntry } from "@/foundation/ui/document/unsaved";
 import type { PopoutRoute } from "@/foundation/ui/navigation/popout";
 import type { PanelController, PanelPageOps } from "./usePanel";
 import type { TabPatch } from "./state/panelState";
@@ -152,6 +153,8 @@ export interface TabKind<T extends TabBase> {
   restore?(tab: T): T | null;
   /** 閉じてよいか（保存していない書きかけを聞く）。×・右クリックの「タブを閉じる」・ペインを閉じる、のどれでも聞く */
   confirmClose?(tab: T, panel: string): Promise<boolean>;
+  // このタブの中の、未保存の登録簿の項目か（タブをほかのウィンドウへ移す前に、引き継げない書きかけだけを聞くため。書きかけを持たない種類は省く）
+  unsavedIn?(tab: T, panel: string): (entry: UnsavedEntry) => boolean;
   /** × と ⌘W の動きの差し替え（チャットは閉じ方を聞く。panel は欄の住所）。分けたペインの連動したチャットを一覧のペインへ戻すのは、これより先に土台がする */
   close?(tab: T, ctx: { panel: string; close(opts?: { dismiss?: boolean }): void }): void;
   /** その場で名前を変えられる種類（ダブルクリック・Enter・右クリックの「名前を変更」） */

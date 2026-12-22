@@ -1,7 +1,8 @@
 // プロジェクトの画面を離れる前の確かめ: 中の部品は書きかけ（DB の表の変更など）を土台の未保存の登録簿に置き場所の名前 unsavedSurface で出し、
 // 入れ物（ツールパネル）は画面・作業場所を替える前にその名前で聞く
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { confirmLeave, hasUnsaved } from "@/foundation/ui/document/unsaved";
+import { confirmLeave } from "@/foundation/ui/document/leaveLocal";
+import { hasUnsaved } from "@/foundation/ui/document/unsaved";
 import type { ProjectViewPlace } from "./projectViews";
 
 /** 画面 1 つの、未保存の登録簿の置き場所の名前（真ん中・ツールパネルはプロジェクトごと、画面ごとに分かれる） */

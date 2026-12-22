@@ -8,7 +8,7 @@ export type { PaneLayout, PaneLeaf, PaneNode, SplitDir } from "./layout/paneTree
 export { activeTabOf, focusedPane, homePane, isTabVisible, leavesOf, paneOfTab, singlePane } from "./layout/paneTree";
 export { reconcileLayout } from "./layout/paneLayout";
 export { forwardPanelOp } from "./state/panelMirror";
-export type { DraftScope, PanelScope, PanelSurface, SavedTabs, StripProps, SurfaceExt, TabLook, ViewScope } from "./surface";
+export type { DraftScope, PanelScope, PanelSurface, SavedTabs, StripProps, SurfaceExt, TabLook, ViewScope, WindowScope } from "./surface";
 export { usePanel, type PanelController } from "./usePanel";
 export { PopOutTabButton } from "./tabs/PopOutTabButton";
 export { BrowserAdds, TerminalAdds } from "./openWith/OpenWithAdds";
@@ -22,11 +22,11 @@ export { canPopOut, popOutTab } from "./tabs/popOutTab";
 export { activeTabKeyOf } from "./tabs/shownTabOrder";
 export { adoptSidePanels, handSidePanelsOut, isSidePanel, ownScopedPanelsOnly, ownSidePanelsAgain, ownSidePanelsOnly, sidePanelsHandedOut, takeSidePanelsBack } from "./state/panelHandOff";
 export { isTabShown, panelOfTab } from "./state/tabPlace";
-export { defineSurface, draftScope, panelKey, panelSurfaces, parsePanelKey } from "./surface";
+export { defineSurface, draftScope, panelKey, panelSurfaces, parsePanelKey, windowScope } from "./surface";
 export { defineTabKind, panelTabs, type TabFaceProps, type TabMenuProps, type TabPageProps } from "./kind";
 export { projectOfPanel } from "./surfaces";
 export { panelKeys } from "./keys";
-export { tabKeysPanelKey } from "./panelHost";
+export { declaredWindowPanel, declareWindowPanel, tabKeysPanelKey } from "./panelHost";
 export {
   allPanels,
   createPanelStore,
@@ -44,6 +44,7 @@ export {
   startPanelServerEvents,
   subscribePanels,
   surfaceOf,
+  surfaceSpecOf,
   takePanels,
   usePanelOpen,
   usePanelState,

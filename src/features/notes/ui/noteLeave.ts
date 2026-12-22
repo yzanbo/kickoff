@@ -1,6 +1,6 @@
 // まだ保存していないノートを離れるときの確かめ（別のノートへ移る・右の欄のノートのタブを閉じる・名前を変える / 動かす / ゴミ箱に入れる前）。
 // 開いているノート（useNoteDocument）は土台の未保存の登録簿に出ているので、ここはその中から選んで聞くだけ
-import { confirmLeave } from "@/foundation/ui/document/unsaved";
+import { confirmLeave } from "@/foundation/ui/document/leaveLocal";
 import { isUnder } from "@shared/foundation/path";
 import { noteKeyPath, type NoteArea } from "@shared/notes/areas";
 

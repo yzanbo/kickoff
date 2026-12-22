@@ -11,10 +11,10 @@ import { Collapse } from "@/foundation/ui/kit/Collapse";
 import { FOLD_ROW, FoldHead, FoldSection } from "@/foundation/ui/kit/FoldHead";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { Tag } from "@/foundation/ui/kit/Tag";
+import { useOpen } from "@/foundation/ui/navigation/openScope";
 import { useNoteList } from "@/features/notes/ui";
 import { taskReviewFiles } from "@/features/tasks/ui/fileTreeModel";
 import { StepProgressBar } from "@/features/tasks/ui/parts/StepProgressBar";
-import { openNoteFrom, type TaskNav } from "@/features/tasks/ui/taskNav";
 import { AddFindingForm } from "./AddFindingForm";
 import { checkAllFindings } from "./findingActions";
 import { TaskFindingRow } from "./TaskFindingRow";
@@ -28,8 +28,8 @@ import { checkedLabelOf, fixProgressLabelOf, reviewSectionSummaryOf, reviewsView
  * 各回と各指摘の開閉を独立して保存する。直す範囲に未対応があれば［〇〇の未対応をすべてチェック］を置き、確認の状態では ☑ の指摘を
  * 直すボタン（［仕様修正開始］・［実装後レビュー指摘を直す］）で直し始められる。修正の状態では直す指摘の進みを出す。レビュー中で回が始まる前は、AI がレビューを始めると回が出ることを添える
  */
-export function TaskReviews({ nav, detail }: { nav: TaskNav; detail: TaskDetail }) {
-  const { projectId } = nav;
+export function TaskReviews({ projectId, detail }: { projectId: number; detail: TaskDetail }) {
+  const open = useOpen();
   const { task } = detail;
   const fold = useFold("tasks", taskSectionFoldKey(projectId, task.number, "reviews"), { defaultOpen: true });
   const manualFold = useFold("tasks", reviewSpecialFoldKey(projectId, task.number, "manual"), { defaultOpen: true });
@@ -134,7 +134,7 @@ export function TaskReviews({ nav, detail }: { nav: TaskNav; detail: TaskDetail 
             <ul className="task-review-files">
               {view.files.map((file) => (
                 <li key={file}>
-                  <button type="button" className="list-item task-review-file-link" onClick={() => openNoteFrom(nav, taskFolderPath(task.folder, file))}>
+                  <button type="button" className="list-item task-review-file-link" onClick={() => open({ kind: "note", projectId, path: taskFolderPath(task.folder, file) })}>
                     <FileText size={13} className="muted" aria-hidden />
                     <span>{file}</span>
                   </button>

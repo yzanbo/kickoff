@@ -14,8 +14,8 @@ vi.mock("@/features/github/ui/GitHubHtml", () => ({ GitHubHtml: () => null })); 
 afterAll(() => vi.resetModules());
 
 /** パネルのタブの種類（panelTypes.ts の PanelTab の kind）と欄（surface.ts の PanelSurface）のすべて */
-const KINDS: readonly PanelTab["kind"][] = ["chat", "new", "subagent", "projectFile", "note", "child", "newChild", "browser", "terminal"];
-const SURFACES: readonly PanelSurface[] = ["kanban", "side", "bottom", "agents", "notes", "files", "win", "cwin"];
+const KINDS: readonly PanelTab["kind"][] = ["chat", "new", "subagent", "projectFile", "note", "child", "newChild", "browser", "terminal", "githubItem", "ciRun"];
+const SURFACES: readonly PanelSurface[] = ["kanban", "side", "bottom", "agents", "notes", "files", "win", "cwin", "task"];
 
 /**
  * 漢字の名前が、名前全体の読み（ひらがな 1 語）を探す言葉に持つか（変換前の読みを最後まで打っても ⌘K・AI の探すツールで出るように。語ごとの読みだけでは「あたらしいちゃっと」が当たらない）。
@@ -32,7 +32,7 @@ function readsWhole(label: string, words: readonly string[]): boolean {
   const whole = new RegExp(`^${pattern}$`);
   return words.some((w) => /^[ぁ-ゖー]+$/.test(w) && whole.test(w));
 }
-test("登録の網羅: タブの種類 9 と欄 8 がどれも 1 つずつ登録され（同じ id は点が断る）、どの種類にも AI への説明がある", () => {
+test("登録の網羅: タブの種類 11 と欄 9 がどれも 1 つずつ登録され（同じ id は点が断る）、どの種類にも AI への説明がある", () => {
   useTestContributions(registryContributions());
   assert.deepEqual(panelTabs.items().map((k) => k.id).sort(), [...KINDS].sort());
   assert.deepEqual(panelSurfaces.items().map((s) => s.id).sort(), [...SURFACES].sort());

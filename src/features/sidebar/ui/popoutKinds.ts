@@ -21,7 +21,7 @@ export const sidebarPopout: PopoutKind<"sidebar"> = {
   BarTools: SidebarWindowPin,
   dockLabel: () => ({ label: "左の欄に戻す", tip: "メインのウィンドウのサイドバーを開いて、このウィンドウを閉じる", left: true }),
   // メインのウィンドウのサイドバーを開く
-  dock: () => writeSetting(storage.settings.open, true),
+  dock: () => void writeSetting(storage.settings.open, true),
   // 下書きの行・子チャットの行の「開いている」見た目に要る、メインのウィンドウのパネルの値だけを写す
   follow: panelFollow,
 };

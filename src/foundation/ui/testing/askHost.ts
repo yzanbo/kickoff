@@ -15,3 +15,14 @@ export function answerConfirm(reply: boolean | null | { ok: boolean; checked: bo
   onTestFinished(() => setAskHost(undefined));
   return asked;
 }
+
+/** 選ぶダイアログ（保存 / 保存しない など）の依頼に、answers を順に答える（null・足りなければキャンセル）。出た依頼を配列で返す */
+export function answerChoices(...answers: (string | null)[]): AskRequest[] {
+  const asked: AskRequest[] = [];
+  setAskHost((req) => {
+    asked.push(req);
+    if (req.kind === "choice") req.resolve(answers.shift() ?? null, false, []);
+  });
+  onTestFinished(() => setAskHost(undefined));
+  return asked;
+}

@@ -10,7 +10,7 @@ import { CopyButton } from "@/foundation/ui/kit/CopyButton";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { IconButton, RefreshButton } from "@/foundation/ui/kit/IconButton";
 import { showToast } from "@/foundation/ui/kit/toast";
-import { openGitHubItem } from "@/features/github/ui/openGitHubItem";
+import { scopeLabelFor, useOpen, useOpenScope } from "@/foundation/ui/navigation/openScope";
 import { GITHUB_REFRESH_MS, githubRefresh } from "@/features/github/ui/githubRefresh";
 import { CiHandoffMenu } from "./CiHandoffMenu";
 import { CiJobSection } from "./CiJobLog";
@@ -47,6 +47,9 @@ export function CiRunDetailView({
   onBack?: () => void;
 }) {
   const link = useLinkOpener();
+  const open = useOpen();
+  const scope = useOpenScope();
+  const pullTarget = (number: number) => ({ kind: "githubItem", projectId, itemKind: "pr", number }) as const;
   const detail = useQuery(["CiRunDetail.detail", projectId, runId], () => ciApi.ciRun(projectId, runId), {
     keepPrevious: true,
     ...githubRefresh<CiRunDetail>((d) => (d?.run.state === "pending" ? CI_PENDING_REFRESH_MS : GITHUB_REFRESH_MS)),
@@ -108,7 +111,7 @@ export function CiRunDetailView({
               <span className="muted small">{run.event}</span>
               <code className="muted small">{run.sha.slice(0, 7)}</code>
               {run.pulls.map((n) => (
-                <button key={n} type="button" className="ci-pull-link small" data-tip="ツールパネルの GitHub でこの PR を開く" onClick={() => openGitHubItem(projectId, { kind: "pr", number: n })}>
+                <button key={n} type="button" className="ci-pull-link small" data-tip={`${scopeLabelFor(scope, pullTarget(n)) ?? "ツールパネルの GitHub"}でこの PR を開く`} onClick={() => open(pullTarget(n))}>
                   <GitPullRequest size={12} aria-hidden /> #{n}
                 </button>
               ))}

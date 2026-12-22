@@ -49,7 +49,7 @@ export function useTabDrag(panel: PanelController) {
   useMovedOutTabs(panel.key);
   const accepts = (e: DragEvent) => dragging !== null && (e.dataTransfer.types.includes(TAB_MIME) || e.dataTransfer.types.includes(EXTERNAL_TAB_MIME));
   /** ほかのウィンドウ（同じウィンドウのほかの欄も）からドラッグしてきたタブの型（その種類を出す欄のタブの列だけで受ける。受けなければ null） */
-  const movingMime = (e: DragEvent) => (dragging === null ? movingMimeFor(e.dataTransfer.types, (kind) => panel.kinds.has(kind)) : null);
+  const movingMime = (e: DragEvent) => (dragging === null ? movingMimeFor(e.dataTransfer.types, (kind) => panel.kinds.has(kind), panel.key) : null);
   /** 落としたタブのキー（外から来たものは、ここでタブを開く） */
   const dropped = () => {
     if (!own && external) openTab(panel.key, external);

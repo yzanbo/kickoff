@@ -14,6 +14,7 @@ import { IconButton, RefreshButton } from "@/foundation/ui/kit/IconButton";
 import { reportFailure } from "@/foundation/ui/kit/ask";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
+import { noteGitHubWrite } from "./githubWrites";
 import { GitHubHtml } from "./GitHubHtml";
 import type { GitHubItemRef } from "./githubLinks";
 import { GitHubChecksList } from "./GitHubChecksList";
@@ -31,7 +32,7 @@ import { fixReviewComments } from "./githubHandoff";
 import { linkOf } from "./githubPrompt";
 import { useGitHubDetail, type GitHubDetail as Detail } from "./useGitHubDetail";
 import { useGitHubBodyActions } from "./useGitHubBodyActions";
-import { selectGitHubItem } from "./openGitHubItem";
+import { useOpen } from "@/foundation/ui/navigation/openScope";
 import { useLinkOpener } from "@/foundation/ui/external/LinkOpenerProvider";
 
 /** PR の中身の切り替え */
@@ -45,8 +46,8 @@ const isPull = (d: Detail): d is GitHubPullDetail => d.item.kind === "pr";
  * GitHub の画面の右（開いた issue・PR の中身）。見出し（題名・状態・作った人・ラベル・担当・issue を閉じる PR、PR はブランチ・増減・レビュー・マージできるか・承認の数・衝突）と、
  * issue は本文と会話の流れ、PR は会話・変更（差分と行のスレッド）・チェックの切り替え。取り直している間は前の中身に「更新中」の印を出す。
  * 書く: 会話の下のコメント欄（閉じる・開き直すも）・ラベル・URL のコピー、PR はチェックアウト・マージ・行のスレッドへの返信と解決・「変更」でのレビュー。
- * 書いたら中身を取り直す。onSelectItem は中のこのリポジトリの issue・PR（本文の #番号・結び付いた PR）を押したときに開く先（省けばツールパネルの GitHub の開いているもの。
- * 全 GitHub は自分の右を切り替える）
+ * 書いたら中身を取り直す。onSelectItem は中のこのリポジトリの issue・PR（本文の #番号・結び付いた PR）を押したときに開く先
+ * （GitHub の画面と全 GitHub は、自分の右を切り替える。省けば行き先 githubItem = 開く範囲の中ならその範囲）
  */
 export function GitHubDetail({
   projectId,
@@ -65,11 +66,17 @@ export function GitHubDetail({
   onSelectItem?: (ref: GitHubItemRef) => void;
 }) {
   const link = useLinkOpener();
-  const selectItem = onSelectItem ?? ((ref: GitHubItemRef) => selectGitHubItem(projectId, ref));
+  const open = useOpen();
+  const selectItem = onSelectItem ?? ((ref: GitHubItemRef) => void open({ kind: "githubItem", projectId, itemKind: ref.kind, number: ref.number }));
   const detail = useGitHubDetail(projectId, kind, number);
   const [view, setView] = useState<PrView>("conversation");
   const data = detail.data;
   const refresh = detail.refresh;
+  // 書いたあと: 中身を取り直し、同じ PR・Issue の状態を出しているほかの所にも聞き直させる
+  const changed = () => {
+    refresh();
+    noteGitHubWrite(projectId);
+  };
   // 行のスレッドへの返信と解決（返信・解決済みにするのは人）。したら取り直す
   const threadActions = useMemo<ThreadActions>(
     () => ({
@@ -96,7 +103,7 @@ export function GitHubDetail({
   const setLabels = (labels: string[]) =>
     void githubApi
       .githubSetLabels(projectId, number, labels)
-      .then(refresh)
+      .then(changed)
       .catch(reportFailure("ラベルを変えられませんでした"));
 
   return (
@@ -143,7 +150,7 @@ export function GitHubDetail({
                 <GitHubLabels labels={data.item.labels} />
                 {data.item.assignees.length > 0 && <span className="muted small">担当: {data.item.assignees.map((a) => a.login).join("、")}</span>}
                 {data.item.milestone && <span className="muted small">マイルストーン: {data.item.milestone}</span>}
-                {isPull(data) && <GitHubPullActions projectId={projectId} detail={data} onChanged={refresh} />}
+                {isPull(data) && <GitHubPullActions projectId={projectId} detail={data} onChanged={changed} />}
               </div>
             )}
             {isPull(data) && data.item.state === "open" && data.mergeable === "conflicting" && (
@@ -184,7 +191,7 @@ export function GitHubDetail({
           {isPull(data) && view === "checks" ? (
             <GitHubChecksList projectId={projectId} checks={data.checks} />
           ) : isPull(data) && view === "files" ? (
-            <GitHubPullChanges projectId={projectId} number={number} threads={data.review_threads} version={data.head_sha ?? data.fetched_at} headSha={data.head_sha} onChanged={refresh} />
+            <GitHubPullChanges projectId={projectId} number={number} threads={data.review_threads} version={data.head_sha ?? data.fetched_at} headSha={data.head_sha} onChanged={changed} />
           ) : (
             <>
               <article className="github-entry github-body">
@@ -195,7 +202,7 @@ export function GitHubDetail({
                 <GitHubHtml html={data.body_html} />
               </article>
               <GitHubTimeline entries={data.timeline} threads={isPull(data) ? data.review_threads : []} truncated={data.timeline_truncated} />
-              <GitHubCommentBox key={`${kind}:${number}`} projectId={projectId} detail={data} onChanged={refresh} />
+              <GitHubCommentBox key={`${kind}:${number}`} projectId={projectId} detail={data} onChanged={changed} />
             </>
           )}
         </DetailBody>

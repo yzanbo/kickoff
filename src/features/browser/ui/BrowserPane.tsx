@@ -32,7 +32,7 @@ interface Props {
   /** ページのタイトル・URL が変わったとき（タブの表示と、次回の初期 URL の保存に使う） */
   onChange?: (info: { url: string; title: string }) => void;
   /** AI に操作させるときの登録先（パネルのタブのキーと、どのプロジェクトの欄か） */
-  agentTarget?: { tabKey: string; projectId: number | null };
+  agentTarget?: { tabKey: string; projectId: number | null; namedOnly: boolean };
 }
 
 /**
@@ -113,7 +113,7 @@ export function BrowserPane({ url, onChange, agentTarget, visible, onOpenTab }: 
   });
 
   // AI に操作させるため、準備ができたら webview をメインプロセスに登録する（閉じたら外す）
-  useAgentRegistration(ref, agentTarget?.tabKey ?? null, agentTarget?.projectId ?? null);
+  useAgentRegistration(ref, agentTarget?.tabKey ?? null, agentTarget?.projectId ?? null, agentTarget?.namedOnly ?? false);
 
   if (!isDesktopApp()) {
     return (

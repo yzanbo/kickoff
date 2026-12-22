@@ -25,6 +25,8 @@ export interface LinkRequest {
   projectId: number | undefined;
   /** 右クリックのメニューで選んだ開き先（その回だけ。確認の画面の初めの値にもなる） */
   pick?: LinkDestination;
+  /** 「Kickoff のブラウザ」の代わりの開き先（開く範囲の中のリンク。省けばプロジェクトのツールパネルのブラウザ） */
+  openInKickoff?: (url: string) => void;
 }
 
 /** 開く所を決めるのに要る様子（設定・入っているブラウザ・既定のブラウザの名前）を読む */
@@ -57,9 +59,10 @@ async function confirmOpen(href: string, text: string, initial: LinkDestination,
   return answer.selected as LinkDestination;
 }
 
-/** 決めた所で開く（Kickoff のブラウザはそのプロジェクトのチャット欄に新しいタブ。AI の browser_open と同じ所） */
-function openAt(url: string, dest: LinkDestination, projectId: number | undefined): void {
-  if (dest === KICKOFF_BROWSER && projectId !== undefined) open({ kind: "browser", projectId, url });
+/** 決めた所で開く（Kickoff のブラウザは、範囲の開き先があればそこ、なければそのプロジェクトのチャット欄に新しいタブ。AI の browser_open と同じ所） */
+function openAt(url: string, dest: LinkDestination, { projectId, openInKickoff }: Pick<LinkRequest, "projectId" | "openInKickoff">): void {
+  if (dest === KICKOFF_BROWSER && openInKickoff) openInKickoff(url);
+  else if (dest === KICKOFF_BROWSER && projectId !== undefined) open({ kind: "browser", projectId, url });
   else void openInBrowserApp(url, dest === KICKOFF_BROWSER ? "default" : dest).catch(reportFailure("ブラウザを開けませんでした"));
 }
 
@@ -73,7 +76,7 @@ export async function openLink(req: LinkRequest): Promise<void> {
   const { settings, env } = await linkContext(req.projectId);
   const initial = req.pick !== undefined ? settleDestination(req.pick, settings, env) : usualDestination(settings, req.invert ?? false, env);
   const dest = req.origin === "app" ? initial : await confirmOpen(url, req.text ?? "", initial, settings, env);
-  if (dest !== null) openAt(url, settleDestination(dest, settings, env), req.projectId);
+  if (dest !== null) openAt(url, settleDestination(dest, settings, env), req);
 }
 
 /**

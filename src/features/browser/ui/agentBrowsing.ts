@@ -27,7 +27,7 @@ export function useAgentBrowsing(tabKey: string | null): boolean {
 }
 
 /** ブラウザのタブの webview を、準備ができたら AI の操作先としてメインプロセスに登録する（外したら・タブを閉じたら外す） */
-export function useAgentRegistration(viewRef: RefObject<WebviewTag | null>, tabKey: string | null, projectId: number | null) {
+export function useAgentRegistration(viewRef: RefObject<WebviewTag | null>, tabKey: string | null, projectId: number | null, namedOnly: boolean) {
   useEffect(() => {
     const view = viewRef.current;
     const api = nativeAgentBrowser();
@@ -39,7 +39,7 @@ export function useAgentRegistration(viewRef: RefObject<WebviewTag | null>, tabK
       } catch {
         return;
       }
-      api.register(id, tabKey, projectId);
+      api.register(id, tabKey, projectId, namedOnly);
     };
     // すでに準備ができていれば（プロジェクトを変えたなど）すぐ、まだならページの準備ができたとき
     register();
@@ -48,5 +48,5 @@ export function useAgentRegistration(viewRef: RefObject<WebviewTag | null>, tabK
       view.removeEventListener("dom-ready", register);
       if (id !== undefined) api.unregister(id);
     };
-  }, [viewRef, tabKey, projectId]);
+  }, [viewRef, tabKey, projectId, namedOnly]);
 }

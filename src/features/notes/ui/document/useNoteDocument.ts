@@ -3,9 +3,10 @@ import type { FileContent } from "@shared/foundation/fileTypes";
 import { baseName } from "@shared/foundation/path";
 import { safeNoteName } from "@shared/notes/names";
 import { notesApi } from "@/features/notes/ui/api";
+import { ApiError } from "@/foundation/ui/api/http";
 import { errorText } from "@/foundation/ui/query";
 import { useDocument } from "@/foundation/ui/document/useDocument";
-import { writeSetting } from "@/foundation/ui/storage";
+import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { storage } from "@/features/notes/ui/storage";
 import { invalidateNoteList } from "@/features/notes/ui/store";
 import { areaField, areaOrNotes, type NoteArea } from "@shared/notes/areas";
@@ -32,6 +33,7 @@ export function useNoteDocument(projectId: number, area: NoteArea, path: string,
     // 欄の間で動かしている途中は元の場所を読み直さない（もうないので 404。タブを付け替えたら行き先のノートとして開き直す）
     refetchOn: { notes: (e) => e.project_id === projectId && areaOrNotes(e.area) === area && (e.path === null || e.path === path) && !isNoteMoving(projectId, area, path) },
     draft: readOnly ? undefined : storage.settings.draft,
+    exit: "keep",
     // 書きかけを片付けたら登録先に知らせる（会議の録音が、書きかけに当て直すために残した後からの書き込みを消す）
     onSaved: () => noteAddonImpl().settled({ projectId, area, path }, null),
     onDiscarded: () => noteAddonImpl().settled({ projectId, area, path }, null),
@@ -44,6 +46,8 @@ export function useNoteDocument(projectId: number, area: NoteArea, path: string,
   return {
     ...doc,
     loadError: doc.file === undefined && doc.error ? errorText(doc.error) : null,
+    // 書いたあとで、ノートがなくなった（保存する先がない）
+    goneDirty: doc.file === undefined && doc.dirty && doc.error instanceof ApiError && doc.error.status === 404,
     /** 保存の失敗の文 */
     saveError: doc.base && doc.status === "error" ? errorText(doc.error) : null,
     /**
@@ -55,10 +59,19 @@ export function useNoteDocument(projectId: number, area: NoteArea, path: string,
       const base = doc.base;
       const body = doc.text();
       if (to === path || !base) return null;
-      await notesApi("POST /api/projects/:projectId/notes/move", { params: { projectId }, body: { from: path, to, ...at } });
+      // 書きかけは、名前を変える前に新しい名前で残す（残せないまま変えると、開き直したときに消える）
+      const moved = storage.settings.draft(noteDocKey(projectId, area, to));
+      const before = readSetting(moved);
+      const dirty = body !== null && body !== base.content;
+      if (dirty && !writeSetting(moved, { text: body, hash: base.hash })) throw new Error("本文の書きかけを残せません。先に本文を保存してください");
+      try {
+        await notesApi("POST /api/projects/:projectId/notes/move", { params: { projectId }, body: { from: path, to, ...at } });
+      } catch (e) {
+        if (dirty) writeSetting(moved, before);
+        throw e;
+      }
       // 前の名前で書きかけを残さない
       doc.discard();
-      if (body !== null && body !== base.content) writeSetting(storage.settings.draft(noteDocKey(projectId, area, to)), { text: body, hash: base.hash });
       invalidateNoteList(projectId, area);
       return to;
     },

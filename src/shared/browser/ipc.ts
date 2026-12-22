@@ -28,8 +28,8 @@ export const BROWSER_IPC = {
    * 画面のブラウザのタブは webview の準備ができたら登録し、AI が新しいタブを開くときはメインが画面に頼む
    */
   agentBrowser: {
-    /** ブラウザのタブの webview を登録する（webContentsId: その WebContents の ID / tabKey: パネルのタブのキー / projectId: どのプロジェクトのパネルか） */
-    register: send<[webContentsId: number, tabKey: string, projectId: number | null]>(),
+    /** ブラウザのタブの webview を登録する（webContentsId: その WebContents の ID / tabKey: パネルのタブのキー / projectId: どのプロジェクトのパネルか / namedOnly: AI がタブを名指ししたときだけ操作する） */
+    register: send<[webContentsId: number, tabKey: string, projectId: number | null, namedOnly: boolean]>(),
     /** タブを閉じた */
     unregister: send<[webContentsId: number]>(),
     /** 開く頼み（onOpenRequest）の返事（足したタブのキー・表に出したか。開けなければ null と理由） */

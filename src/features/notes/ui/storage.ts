@@ -1,7 +1,6 @@
 // notes の画面の保存（キーは kickoff:notes:<名前の kebab>。ほかの機能が読むものは ui/index.ts から出す）
-import { arrayOf, choice, defineSettings, family, flag, json, list, number, text } from "@/foundation/ui/storage";
+import { arrayOf, choice, defineSettings, documentDraft, family, flag, list, number, text } from "@/foundation/ui/storage";
 import { parseAttachments } from "@shared/chat/storedAttachments";
-import { parseNoteDraft } from "./noteDraft";
 
 export const storage = defineSettings("notes", {
   /** プロジェクトごとの、ノートのタブで開いているノート（置き場を含めた noteKeyPath。空なら選んでいない） */
@@ -17,7 +16,7 @@ export const storage = defineSettings("notes", {
   /** draw.io の図の表示（preview = 図（ふだんは見るだけ。「図を編集」で draw.io の編集画面にして直せる）/ edit = 元の文字（XML のまま書ける）。どのファイルでも同じ。ほかの view と別に覚える） */
   drawioView: choice(["edit", "preview"], "preview"),
   /** まだ保存していないノート（キーは「プロジェクト:ノートのパス（置き場を含めた noteKeyPath）」。値は書いたものと、書き始めたときのノートの指紋。保存する・捨てると消す。アプリを閉じても残す） */
-  draft: family(json(parseNoteDraft, null, (v) => v === null), { ids: true }),
+  draft: family(documentDraft(), { ids: true }),
   /** まだチャットのないノートの、ノートのチャットの最初の指示の書きかけ（キーは「プロジェクト:ノートのパス」。作った・ノートをゴミ箱に入れた・プロジェクトを消した・AI に見せないノートへ入れたら消し、画面で動かしたら付いていく。chat/noteChatStartDraft.ts） */
   chatStartDraft: family(text(), { ids: true }),
   /** 同じく、最初の指示に添付して送る前のもの（アップロード済み。形の合わないものは捨てる） */

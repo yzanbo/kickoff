@@ -26,6 +26,8 @@ import { useNoteLinkOpener } from "./useNoteLinkOpener";
 import { useRelocatedNote } from "./useRelocatedNote";
 import { NoteImagesProvider } from "@/features/remoteImages/ui";
 import { DocumentConflictNotice } from "@/foundation/ui/document/DocumentConflictNotice";
+import { DocumentGoneNotice } from "@/foundation/ui/document/DocumentGoneNotice";
+import { discardLeave, listLeave } from "@/foundation/ui/document/leaveLocal";
 import { useNoteEditMenu } from "./useNoteEditMenu";
 import { NoteReadOnlyTag, NoteSaveState, NoteViewToggle } from "./NoteHeadTools";
 import { DrawioEditToggle } from "@/foundation/ui/kit/drawio/DrawioEditToggle";
@@ -36,10 +38,12 @@ import { NoteFileView } from "./viewers/NoteFileView";
 import { NoteOutsideButtons } from "./viewers/NoteOutsideButtons";
 import { NoteHeadMore, useNoteHeadFit } from "./NoteHeadMore";
 import { cx } from "@/foundation/ui/lib/cx";
+import { noteDocKey } from "@/features/notes/ui/noteLeave";
 import { noteAddonImpl } from "@/features/notes/ui/noteAddons";
 import { noteFileUrl } from "@/features/notes/ui/notePaths";
 import { NoteAudioBar } from "./NoteAudioBar";
 import { useNoteExtras } from "./useNoteExtras";
+import { useNoteReload } from "./useNoteReload";
 import { useViewingChat } from "@/features/chat/ui";
 
 /** 見出しの「〜に追加」の説明（見出しのボタンと「…」のメニューで同じ。ツールパネルでは「いま見ているチャットに追加」と足す先のチャット名を出す） */
@@ -105,7 +109,7 @@ export function NoteView(props: NoteViewProps) {
  * 文字のファイル（viewer が text）は表示の切り替えを出さず、いつも元の文字のまま書く。CSV・TSV（csv）は表 / 元の文字を切り替え（表は書けず、元の文字で書いて ⌘S）、
  * 表に戻すと書きかけから表を作り直す。draw.io の図（drawio）も図 / 元の文字で、図はふだん見るだけ（DrawioEditor）。見出しの「図を編集」を押したときだけ
  * 編集画面で直す（直すと未保存、⌘S で保存。編集をやめても書きかけは残る。編集画面かはノートごとに覚えず、開き直すと見るだけ）。
- * ほかで変わって読み直したら、図は作り直さずに中身を差し替える。図で見ている間は元の文字の部品を外し、元の文字に戻したら書きかけから作り直す（直した図を元の文字に写すため）。
+ * ほかで変わって読み直したら、本文も図も作り直さずに中身を差し替える（本文は読んでいた位置を保つ）。図で見ている間は元の文字の部品を外し、元の文字に戻したら書きかけから作り直す（直した図を元の文字に写すため）。
  * ノートでないファイルの見出しには「Finder で表示」「既定のアプリで開く」も置く。
  * 隠しファイルは見るだけ（書けない部品・題名・「見るだけ」の印。⌘S・書きかけを残す・離れる前の確かめもない）。文字として読めないファイルは枠（NoteFileView）の中の案内にする
  */
@@ -117,6 +121,7 @@ function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, a
   const editor = useRef<NoteEditorHandle | null>(null);
   // 登録先（会議の録音）が足すもの: 録音中などに書かせない・後からの書き込みを開いている編集に当てる。音声の時刻のリンクの再生のバーも
   const extras = useNoteExtras({ projectId, area, path, editor, doc });
+  useNoteReload(doc, editor);
   const readOnly = hiddenFile || extras.lock !== null;
   const pageHandle = useRef<HtmlNotePageHandle | null>(null);
   // ノートのチャット（読めたノートで、AI に見せないノート・隠しファイルでないとき。読めないファイルは下で枠に替える）。送る前に書きかけの本文を保存する（AI はファイルを読むので）
@@ -219,9 +224,14 @@ function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, a
           開いたあとで、ほかでこのノートが変わりました（チャットからの追記・ほかのアプリなど）。
         </DocumentConflictNotice>
       )}
-      {doc.saveError && <ErrorText message={doc.saveError} className="note-message" />}
+      {(doc.saveError || doc.draftLost) && <ErrorText message={doc.saveError ?? doc.draftLost ?? ""} className="note-message" />}
       <NoteChatBody chat={chat} projectId={projectId} path={path}>
-        {doc.loadError ? (
+        {doc.goneDirty ? (
+          // 捨てたら trashedNoteTabs.ts がタブを閉じる
+          <DocumentGoneNotice text={() => doc.text() ?? ""} onDiscard={() => discardLeave(listLeave((e) => e.key === noteDocKey(projectId, area, path)))}>
+            このノートはゴミ箱に入ったか、消されました。書きかけは保存できません。
+          </DocumentGoneNotice>
+        ) : doc.loadError ? (
           <ErrorText message={doc.loadError} className="note-message" />
         ) : doc.initial === null ? (
           <p className="muted small note-message">読み込み中…</p>
@@ -253,9 +263,9 @@ function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, a
               <Suspense fallback={<p className="muted small note-message">編集の準備中…</p>}>
                 {!diagram && (
                   <NoteEditor
-                    // 書かせない間（会議の録音中）が変わったら作り直す（見るだけかは作るときだけ読む）。作り直す・遅れて作るときは、
+                    // ほかで変わって読み直したときは作り直さない（useNoteReload）。書かせない間（会議の録音中）が変わったら作り直す（見るだけかは作るときだけ読む）。作り直す・遅れて作るときは、
                     // 書き始めの中身でなくいまの中身から（その間に後からの書き込みを当てていても、古い中身に戻さない）
-                    key={`${projectId}:${area}:${path}:${doc.revision}:${readOnly ? "view" : "edit"}`}
+                    key={`${projectId}:${area}:${path}:${doc.rebuilt}:${readOnly ? "view" : "edit"}`}
                     imageActions={viewer === "document" && !readOnly ? noteImageActions(projectId, area, path, noteKind) : undefined}
                     initialValue={doc.text() ?? doc.initial}
                     kind={kind}

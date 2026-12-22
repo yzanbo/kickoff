@@ -15,9 +15,9 @@ import type { PanelController } from "./usePanel";
  * 欄の名前（覚える状態の名前の頭）:
  * kanban = チャットのパネル（「チャット」タブ）/ side = ツールパネル（ブラウザ）/ bottom = フッター（ターミナル）/
  * agents = チャットの画面の右の欄（チャットのタブの中に入れ子で置く）/ notes・files = プロジェクトの「ノート」「ファイル」の画面の右 /
- * win = ブラウザの別ウィンドウ / cwin = チャットの別ウィンドウ
+ * win = ブラウザの別ウィンドウ / cwin = チャットの別ウィンドウ / task = タスク関連ウィンドウ
  */
-const PANEL_SURFACE_IDS = ["kanban", "side", "bottom", "agents", "notes", "files", "win", "cwin"] as const;
+const PANEL_SURFACE_IDS = ["kanban", "side", "bottom", "agents", "notes", "files", "win", "cwin", "task"] as const;
 export type PanelSurface = (typeof PANEL_SURFACE_IDS)[number];
 
 /** 欄に出すタブのまとまり（chat = チャットと新しいチャット・file = ファイルとノート。サブエージェント・ファイルはチャットの画面の右の欄・ノートとファイルのタブの右だけ） */
@@ -39,13 +39,13 @@ export type DraftScope = `draft-${string}`;
 export type ViewScope = `view-${string}`;
 
 /**
- * ブラウザの別ウィンドウの欄の範囲（win-<プロジェクト>-<開いたタブのキー>。プロジェクトのないものは 0）。
+ * 別ウィンドウの欄の範囲（win-<プロジェクト>-<中身の見分け>。見分けは、ブラウザ・チャットは開いたタブのキー、タスク関連ウィンドウはタスク。プロジェクトのないものは 0）。
  * どのプロジェクトのブラウザか（AI の操作の対象・ツールパネルに戻す先）を、欄の名前から読めるように入れておく
  */
 export type WindowScope = `win-${number}-${string}`;
 
-/** ブラウザの別ウィンドウの欄の範囲 */
-export const windowScope = (projectId: number | null, tabKey: string): WindowScope => `win-${projectId ?? 0}-${tabKey}`;
+/** 別ウィンドウの欄の範囲 */
+export const windowScope = (projectId: number | null, id: string): WindowScope => `win-${projectId ?? 0}-${id}`;
 
 /** 下書きのタブの右の欄の範囲 */
 export const draftScope = (tabKey: string): DraftScope => `draft-${tabKey}`;
@@ -139,6 +139,12 @@ export interface SurfaceSpec<E = unknown> {
   onChatCreated?(chat: { id: number; project_id: number }): void;
   /** false: タブの種類のバッジ（「ノート」「サブ」「子」）を付けない（1 つの種類しか並ばない欄） */
   kindBadges?: false;
+  /** タブを外に出す（別ウィンドウで開く）ときの、この欄だけの道（あれば種類の popout より先に使う。欄からタブを閉じるのも持ち主がする。at は離した所） */
+  popOut?: { can(panel: string): boolean; run(tab: PanelTab, panel: string, at: { x: number; y: number } | null): void };
+  /** false: ほかのウィンドウ・ほかの欄のタブの列と、ドラッグでタブをやり取りしない */
+  dragAcross?: false;
+  /** この欄のブラウザのタブは、AI が名指ししたときだけ操作する（タブを省いたときに選ばない） */
+  browserNamedOnly?: true;
   /** タブの列を隠せる欄か（チャットのパネル。設定の chatTabRowHidden で隠す。隠すとタブの列の道具も出ない） */
   hideableTabs?: boolean;
   /** タブがないときの案内の文 */

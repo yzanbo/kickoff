@@ -246,6 +246,11 @@ export const panelsVersion = () => store().version();
 export const subscribePanels = (listener: () => void) => store().subscribe(listener);
 export const kindOf = (tab: TabBase) => store().kindOf(tab);
 export const surfaceOf = (id: PanelSurface) => store().surfaceOf(id);
+// 欄の名前（panelKey）から、その欄の決まり
+export const surfaceSpecOf = (key: string): AnySurface | undefined => {
+  const surface = parsePanelKey(key)?.surface;
+  return surface && store().surfaceOf(surface);
+};
 export const movePanel = (from: string, to: string, mapTab?: (tab: PanelTab) => PanelTab) => store().move(from, to, mapTab);
 export const setPanelReplica = (on: boolean) => store().setReplica(on);
 export const setPanelOwnership = (fn: (key: string) => boolean) => store().setOwnership(fn);

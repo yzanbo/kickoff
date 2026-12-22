@@ -3,6 +3,7 @@
 import type { ChatVisual } from "@shared/visuals/aiVisual";
 import { errorMessage } from "@shared/foundation/errors";
 import type { OpenTargetHandler } from "@/foundation/ui/navigation/open";
+import type { OpenScope } from "@/foundation/ui/navigation/openScope";
 import { openNoteFromChat, showNote } from "./openNote";
 import { saveVisualToNote } from "@/features/notes/ui/links/saveVisualNote";
 import type { NoteArea } from "@shared/notes/areas";
@@ -11,8 +12,8 @@ declare module "@/foundation/ui/navigation/open" {
   interface OpenTargetMap {
     /** プロジェクトのノート（area は置き場で省けば notes。path は置き場のフォルダからの相対。line はそのノートで移る行） */
     note: { projectId: number; area?: NoteArea; path: string; line?: number; place?: "side" | "window" };
-    /** AI が描いた図をノートに保存して開く（名前は作った日付と題名。開き方はチャットからノートを開くときと同じ。失敗は onError に文で返す） */
-    noteFromVisual: { projectId: number; visual: ChatVisual; onError: (message: string) => void };
+    /** AI が描いた図をノートに保存して開く（名前は作った日付と題名。開き方はチャットからノートを開くときと同じ。失敗は onError に文で返す。scope は押した所の開く範囲で、保存したあとのノートをそこで開く） */
+    noteFromVisual: { projectId: number; visual: ChatVisual; scope: OpenScope | null; onError: (message: string) => void };
   }
 }
 
@@ -27,8 +28,8 @@ export const noteTarget: OpenTargetHandler<"note"> = {
 
 export const noteFromVisualTarget: OpenTargetHandler<"noteFromVisual"> = {
   kind: "noteFromVisual",
-  open({ projectId, visual, onError }, { fromChatId }) {
-    saveVisualToNote(visual, fromChatId ?? null, projectId).catch((e: unknown) => onError(errorMessage(e)));
+  open({ projectId, visual, scope, onError }, { fromChatId }) {
+    saveVisualToNote(visual, fromChatId ?? null, projectId, scope).catch((e: unknown) => onError(errorMessage(e)));
     return true;
   },
 };

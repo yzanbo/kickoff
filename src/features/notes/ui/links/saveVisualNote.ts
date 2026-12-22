@@ -4,7 +4,8 @@ import { visualNoteHtml } from "@shared/visuals/visualDocument";
 import { datedNoteName, safeNoteName } from "@shared/notes/names";
 import { notesApi } from "@/features/notes/ui/api";
 import { ApiError } from "@/foundation/ui/api/http";
-import { openNoteFromChat } from "@/features/notes/ui/openNote";
+import { openNoteIn } from "@/features/notes/ui/openNote";
+import type { OpenScope } from "@/foundation/ui/navigation/openScope";
 
 /** 同じ名前があったときに番号を付けて試す回数 */
 const NAME_TRIES = 20;
@@ -17,9 +18,9 @@ function noteOf(visual: ChatVisual, title: string): { ext: string; content: stri
 
 /**
  * 図をノートのフォルダのいちばん外側に保存して開く（名前は作った日付と題名。同じ名前があれば「-2」から番号を付ける）。
- * 開く場所はチャットからノートを開くときと同じ設定
+ * 開く場所はチャットからノートを開くときと同じ設定（scope = 押した所の開く範囲が受けるなら、その範囲）
  */
-export async function saveVisualToNote(visual: ChatVisual, chatId: number | null, projectId: number): Promise<void> {
+export async function saveVisualToNote(visual: ChatVisual, chatId: number | null, projectId: number, scope: OpenScope | null): Promise<void> {
   const title = visual.title?.trim() || "図";
   const base = datedNoteName(safeNoteName(title), new Date());
   const { ext, content } = noteOf(visual, title);
@@ -27,7 +28,7 @@ export async function saveVisualToNote(visual: ChatVisual, chatId: number | null
     const path = `${n === 1 ? base : `${base}-${n}`}${ext}`;
     try {
       const ref = await notesApi("POST /api/projects/:projectId/notes", { params: { projectId }, body: { path, content } });
-      openNoteFromChat({ projectId, path: ref.path, chatId });
+      openNoteIn(scope, { projectId, path: ref.path, chatId });
       return;
     } catch (e) {
       if (!(e instanceof ApiError && e.status === 409)) throw e;

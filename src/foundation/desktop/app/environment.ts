@@ -50,6 +50,9 @@ export function setupEnvironment(): { port: number; devUrl: string | undefined }
   // 30 分放っておいたあと、長いチャットを開き直す JS が 115 → 71ms（コンパイルし直し 43 → 0ms）、画面のメモリの増えは約 5MB だった。
   // 起動のあとに足すので、画面（埋め込みブラウザの webview も）にだけ効き、メインには効かない
   app.commandLine.appendSwitch("js-flags", "--no-flush-bytecode");
+  // Chromium は同じ相手への接続を 6 本までにするが、どのウィンドウもコアの知らせ（/api/events）を 1 本ずつつないだままにする。
+  // 外さないと、本体と合わせて 6 つ目のウィンドウを開いたところで、全部のウィンドウの読み書きが止まる（localhost は開発版の Vite）
+  app.commandLine.appendSwitch("ignore-connections-limit", "127.0.0.1,localhost");
   return { port: Number(process.env.KICKOFF_PORT ?? env.port), devUrl: process.env.ELECTRON_RENDERER_URL };
 }
 

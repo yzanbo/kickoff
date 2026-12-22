@@ -19,6 +19,8 @@ export interface PanelFrame {
   closeButton?: ReactNode;
   /** 欄が画面そのもの（ノート・ファイルの画面）で、閉じるボタンを出さず、いつも開いておく（Esc でも閉じない） */
   fixed?: boolean;
+  // タブを 1 つだけ見せる欄（分けるボタンを出さない）
+  single?: boolean;
   /** 開けるターミナルの場所（フッター。Mac のアプリでだけ。チャットを表示しているペインでは、そのチャットの作業場所で開く） */
   terminals?: readonly TerminalTarget[];
 }

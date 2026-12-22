@@ -5,7 +5,7 @@
 export interface PanelTabValues {}
 type ValueOf<K extends string> = K extends keyof PanelTabValues ? PanelTabValues[K] : never;
 
-/** パネルのタブ（チャット・新しいチャット・サブエージェント・ファイル（プロジェクトの画面用）・ノート・子チャット・新しい子チャット・ブラウザ・ターミナル。種類ごとの違いは tabKinds.ts の表） */
+/** パネルのタブ（チャット・新しいチャット・サブエージェント・ファイル・PR と Issue・CI の実行・ノート・子チャット・新しい子チャット・ブラウザ・ターミナル。種類ごとの違いは tabKinds.ts の表） */
 export type PanelTab =
   /** title: タブに出すチャットの名前（開いたとき・チャットの画面が読み込んだときに入れる）。チャットそのものは持たず、ID で知っているチャットから引く */
   | { key: string; kind: "chat"; id: number; projectId: number; focus?: number; title?: string }
@@ -20,8 +20,13 @@ export type PanelTab =
   /**
    * プロジェクトの「ファイル」「検索」「変更」の画面の右（パネルの files）に開いたファイル（features/editor/fileTabs.ts）。path: 作業場所からの相対パス。
    * staged: 変更の一覧から開いた差分（ステージ済みか。なければ中身）。line: 検索の行から開いたときの行。edit: 差分を見ながら編集する。focus: 開いたら編集の部品にピントを置く
+   * worktree: タブが自分で持つ作業場所（ワークツリーのフォルダ・本体なら null。タスク関連ウィンドウのように、作業場所の違うファイルを並べる欄）。なければ画面の作業場所
    */
-  | { key: string; kind: "projectFile"; projectId: number; path: string; staged?: boolean; line?: number; edit?: boolean; focus?: boolean }
+  | { key: string; kind: "projectFile"; projectId: number; path: string; worktree?: string | null; staged?: boolean; line?: number; edit?: boolean; focus?: boolean }
+  /** GitHub の PR・Issue 1 件（タスク関連ウィンドウ。プロジェクトの連携先のリポジトリのもの） */
+  | { key: string; kind: "githubItem"; projectId: number; itemKind: "pr" | "issue"; number: number }
+  /** GitHub Actions の実行 1 件（タスク関連ウィンドウ）。jobId: 初めに開くジョブ。askedAt: 開いたあとでジョブを押し直した時刻（ミリ秒。同じジョブでも開き直すための印） */
+  | { key: string; kind: "ciRun"; projectId: number; runId: number; jobId?: number; askedAt?: number }
   /** チャットの画面の右の欄に開いた、プロジェクトのノート。chatId: どのチャットの右の欄か。area: 置き場（省けば notes）。path: 置き場のフォルダからの相対パス */
   | { key: string; kind: "note"; chatId: number | null; projectId: number; area?: ValueOf<"noteArea">; path: string }
   /**
