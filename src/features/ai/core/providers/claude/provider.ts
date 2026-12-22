@@ -1,7 +1,8 @@
 import os from "node:os";
 import { bundledClaudeVersion, claudeEffort, resolveClaudeExecutable, type Query } from "./wire";
 import { realClaudeSdk, type ClaudeProviderOptions, type ClaudeSdk } from "./sdk";
-import { claudeSessionStore, findSessionFile, removeSession, sessionFileExists, writeRecentSegments } from "./sessionFiles";
+import { claudeSessionStore, findSessionFile, sessionFileExists, writeRecentSegments } from "./sessionFiles";
+import { removeSession } from "./sidecar";
 import { SessionMissingError } from "@/features/ai/core/providers/sessionMissing";
 import { errorMessage } from "@shared/foundation/errors";
 import { realTimers, withTimeout, type Timers } from "@shared/foundation/time";

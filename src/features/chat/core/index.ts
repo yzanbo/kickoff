@@ -20,6 +20,7 @@ import { setupChatTrash } from "./chatTrashSetup";
 import type { ProjectPurgeStep } from "./sessions/projectTrash";
 import type { SessionsUsedElsewhere, SiblingSessionCheck } from "./sessions/siblingSessions";
 import type { SessionTrash } from "./sessionSwitch";
+import { sessionCompanion } from "./sessions/sessionTrash";
 import { ChatRemover } from "./tools/aiChatRemove";
 import { paletteChats } from "./tools/paletteChats";
 import { registerProjectHooks } from "./projectHooks";
@@ -196,7 +197,7 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
   const sessionTrash: SessionTrash = async (sessionId, file, { projectId, label }) => {
     const elsewhere = sessionsElsewhere?.([sessionId]);
     if (elsewhere === "unreadable" || (elsewhere && elsewhere.size > 0)) return;
-    await trashBin.putPath(file, { projectId, label, kind: "session" });
+    await trashBin.putPath(file, { projectId, label, kind: "session", companions: [sessionCompanion(file)] });
   };
   // AI の操作ツールを実行ごとの鍵で出すコアの MCP サーバー（どの CLI もこの Mac の中から HTTP でつなぐ）
   const mcpTools = new McpToolHost(() => mcpBaseUrl);

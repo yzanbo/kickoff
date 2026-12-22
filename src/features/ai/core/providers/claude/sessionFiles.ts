@@ -2,13 +2,11 @@
 // 探す・分岐する位置の手前の直近の区切り（圧縮の印から次の印まで）だけを切り出す・チャットを消したらゴミ箱へ移す。
 // Claude Code は圧縮しても古いやり取りを消さずに書き足し続けるので、長く続けたチャットの記録は 1GB を超える
 import { randomUUID } from "node:crypto";
-import { once } from "node:events";
-import { createReadStream, createWriteStream } from "node:fs";
-import { open, readdir, rename, rm, stat } from "node:fs/promises";
+import { open, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { createInterface } from "node:readline";
 import type { SessionFileInfo, SessionStore } from "@/features/ai/core/providers/types";
 import { claudeProjectsDir, isBoundary, isFileHistoryLine, projectDirName, SESSION_FILE } from "./internals";
+import { copySidecar, relinkToolResults, removeSession, rewriteLines, sidecarOf } from "./sidecar";
 
 /**
  * 会話を写すとき残す区切り（圧縮の印から次の印まで）の数:
@@ -93,29 +91,27 @@ export async function segmentStart(path: string, keep: number, before?: string):
  * 記録の一部（start から end の手前まで。end がなければ終わりまで）を、新しい ID のセッションとして同じフォルダに流して書く
  * （全部をメモリに持たない。ID は記録の sessionId の欄だけ置き換え、本文に出てくる ID は変えない）。
  * dropFileHistory: ファイルの控えの行（file-history-snapshot・file-history-delta）を写さない。
- * adoptSidecar: 同じ名前のフォルダ（サブエージェントの記録など）を新しいセッションの名前に移す（前のサブエージェントの会話を読めるように）
+ * withSidecar: 同じ名前のフォルダ（長すぎるツールの結果・サブエージェントの記録）も写し、会話に書かれたその場所を新しいセッションのものにする。
+ * 途中で失敗したら、書きかけを消して投げる（呼ぶ側は元のセッションを使い続ける）
  */
 export async function writeSlice(
   path: string,
   sessionId: string,
   slice: { start: number; end?: number },
-  opts: { dropFileHistory?: boolean; adoptSidecar?: boolean } = {},
+  opts: { dropFileHistory?: boolean; withSidecar?: boolean } = {},
 ): Promise<{ sessionId: string; path: string }> {
   const newId = randomUUID();
   const newPath = join(path, "..", `${newId}.jsonl`);
-  const out = createWriteStream(newPath, { flags: "wx", mode: 0o600 });
+  const relabel = (line: string) => line.split(`"sessionId":"${sessionId}"`).join(`"sessionId":"${newId}"`);
+  // 読む範囲の end は終わりの位置を含むので 1 つ手前
+  const range = { start: slice.start, ...(slice.end !== undefined ? { end: slice.end - 1 } : {}) };
   try {
-    // 読む範囲の end は終わりの位置を含むので 1 つ手前
-    const input = createReadStream(path, { start: slice.start, ...(slice.end !== undefined ? { end: slice.end - 1 } : {}) });
-    for await (const line of createInterface({ input, crlfDelay: Infinity })) {
-      if (!line || (opts.dropFileHistory && isFileHistoryLine(line))) continue;
-      if (!out.write(`${line.split(`"sessionId":"${sessionId}"`).join(`"sessionId":"${newId}"`)}\n`)) await once(out, "drain");
-    }
-  } finally {
-    await new Promise<void>((resolve, reject) => out.end((e?: Error | null) => (e ? reject(e) : resolve())));
+    await rewriteLines(path, newPath, (line) => (opts.dropFileHistory && isFileHistoryLine(line) ? null : relabel(opts.withSidecar ? relinkToolResults(line, sessionId, newId) : line)), range);
+    if (opts.withSidecar) await copySidecar(path, sessionId, newPath, newId);
+  } catch (e) {
+    await removeSession(newPath).catch(() => {});
+    throw e;
   }
-  const oldDir = path.replace(/\.jsonl$/, "");
-  if (opts.adoptSidecar && (await stat(oldDir).then((s) => s.isDirectory(), () => false))) await rename(oldDir, newPath.replace(/\.jsonl$/, "")).catch(() => {});
   return { sessionId: newId, path: newPath };
 }
 
@@ -129,12 +125,6 @@ export async function writeRecentSegments(path: string, sessionId: string, messa
   return range?.end === undefined ? null : writeSlice(path, sessionId, range);
 }
 
-/** 一時のセッションを消す（記録と、Claude Code が作ることのある同じ名前のフォルダ） */
-export async function removeSession(path: string): Promise<void> {
-  await rm(path, { force: true });
-  await rm(path.replace(/\.jsonl$/, ""), { recursive: true, force: true });
-}
-
 /** セッションの記録（と、サブエージェントの記録などを置く同じ名前のフォルダ）をゴミ箱へ移す。移した記録の数を返す */
 export async function trashSessions(sessionIds: string[], cwds: string[], trash: (path: string) => Promise<void>, root = claudeProjectsDir()): Promise<number> {
   let moved = 0;
@@ -143,7 +133,7 @@ export async function trashSessions(sessionIds: string[], cwds: string[], trash:
     if (!file) continue;
     await trash(file);
     moved++;
-    const dir = file.replace(/\.jsonl$/, "");
+    const dir = sidecarOf(file);
     if (await stat(dir).then((s) => s.isDirectory(), () => false)) await trash(dir);
   }
   return moved;
@@ -178,7 +168,7 @@ export async function sessionFilesSize(sessionIds: string[], cwds: string[], roo
 export async function trimToRecentSegments(path: string, sessionId: string, keep = FORK_KEEP_SEGMENTS): Promise<{ sessionId: string; path: string; dropped: number } | null> {
   const segment = await segmentStart(path, keep);
   if (!segment || segment.start === 0) return null;
-  return { ...(await writeSlice(path, sessionId, segment, { adoptSidecar: true })), dropped: segment.start };
+  return { ...(await writeSlice(path, sessionId, segment, { withSidecar: true })), dropped: segment.start };
 }
 
 /**
@@ -186,10 +176,10 @@ export async function trimToRecentSegments(path: string, sessionId: string, keep
  * 終わりの直近 keep 個の区切り（圧縮の印から次の印まで）があればそこから、足りなければ丸ごと写す（短い会話なので小さい）。発言の ID は保つ
  * （移したあとの起点 = 区切りの直前の作業の終わりのメッセージを、新しいセッションでも同じ ID で指せるように）。
  * Claude Code のファイルの控えの行（file-history-snapshot・file-history-delta）は写さない: 元の作業場所のファイルを指していて、移したあとの
- * 作業場所では意味がない（分岐の forkSession も写さない。ファイルは Kickoff の控えから戻す）。同じ名前のフォルダ（サブエージェントの記録など）は新しいセッションの名前に移す
+ * 作業場所では意味がない（分岐の forkSession も写さない。ファイルは Kickoff の控えから戻す）。同じ名前のフォルダ（サブエージェントの記録など）も写す
  */
 export async function copyForWorkplaceMove(path: string, sessionId: string, keep = FORK_KEEP_SEGMENTS): Promise<{ sessionId: string; path: string }> {
-  return writeSlice(path, sessionId, (await segmentStart(path, keep)) ?? { start: 0 }, { dropFileHistory: true, adoptSidecar: true });
+  return writeSlice(path, sessionId, (await segmentStart(path, keep)) ?? { start: 0 }, { dropFileHistory: true, withSidecar: true });
 }
 
 /** 頭だけ読む大きさ（最初の発言と作業フォルダを探す。大きなファイルを全部読まない） */
