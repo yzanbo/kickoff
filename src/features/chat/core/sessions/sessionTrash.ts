@@ -8,7 +8,7 @@ import { tx } from "@/foundation/core/db/tx";
 import type { AgentSessionRow } from "@/features/chat/core/db/agentSessions";
 import type { ChatStoreDeps } from "@/features/chat/core/stores";
 import type { TrashApi } from "@/features/trash/core/index";
-import type { AgentProvider, SessionDisposer } from "@/features/ai/core";
+import { removalBudget, type AgentProvider, type RemovalBudget, type SessionDisposer } from "@/features/ai/core";
 import type { SessionRemover } from "./sessionRemover";
 import type { SessionsUsedElsewhere } from "./siblingSessions";
 
@@ -117,9 +117,15 @@ async function addRows(deps: SessionSweepDeps, provider: ProviderId, rows: Agent
 export async function sweepSessionRecords(deps: SessionSweepDeps): Promise<void> {
   const { store } = deps;
   const now = deps.now();
+  const budgets = new Map<ProviderId, RemovalBudget>();
   for (const { session_id: id, provider } of store.restoredSessions.toCheck(new Date(now - RESTORED_CHECK_MS).toISOString(), RESTORED_CHECK_LIMIT)) {
+    // CLI が答えないときに、後ろのゴミ箱の片付けを待たせない（聞かなかったものは、次の片付けで聞く）
+    const budget = budgets.get(provider) ?? removalBudget(deps.now);
+    budgets.set(provider, budget);
+    if (!budget.open()) continue;
     // 調べられない・分からないものは、まだあるものとして守る
     const exists = await deps.disposer.exists(provider, id);
+    budget.note(exists === null ? { kind: "kept", reason: "timeout" } : { kind: "gone" });
     if (exists !== false) store.restoredSessions.checked(id, new Date(now).toISOString());
     else {
       store.restoredSessions.forget(id);

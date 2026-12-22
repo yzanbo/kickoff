@@ -24,6 +24,8 @@ export interface PurgeAllResult {
 export class TrashPurger {
   /** いま本当に消している途中のものと、その終わり */
   private readonly running = new Map<string, Promise<PurgeOutcome>>();
+  /** まとめて消す種類（purgeEach）で、同じまとまりの順番を待っているもの */
+  private readonly grouped = new Set<string>();
 
   constructor(private readonly deps: PurgerDeps) {}
 
@@ -39,9 +41,12 @@ export class TrashPurger {
     return started;
   }
 
-  /** いま本当に消している途中か（途中で戻すと、戻したのに中身がないことになる） */
+  /**
+   * いま本当に消している途中か（途中で戻すと、戻したのに中身がないことになる）。まとめて消す種類は、順番を待っているものも（まとまりの全部が消える前提で
+   * 消しているので、待っているものだけを戻すと、一緒に使っているもの（サブエージェントの会話）が欠ける）
+   */
   isRunning(id: string): boolean {
-    return this.running.has(id);
+    return this.running.has(id) || this.grouped.has(id);
   }
 
   private async run(item: StoredTrashItem, ctx: PurgeContext): Promise<PurgeOutcome> {
@@ -79,7 +84,14 @@ export class TrashPurger {
       if (!this.deps.handlerOf(item.kind)?.purgeEach) await purgeOne(item);
       else grouped.set(item.kind, [...(grouped.get(item.kind) ?? []), item]);
     }
-    for (const [kind, group] of grouped) await this.deps.handlerOf(kind)?.purgeEach?.(group, purgeOne, ctx);
+    for (const [kind, group] of grouped) {
+      for (const { id } of group) this.grouped.add(id);
+      try {
+        await this.deps.handlerOf(kind)?.purgeEach?.(group, purgeOne, ctx);
+      } finally {
+        for (const { id } of group) this.grouped.delete(id);
+      }
+    }
     return { outcomes, failures: [...failures.values()] };
   }
 

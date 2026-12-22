@@ -158,3 +158,9 @@ test("同じ AI への消す命令は 1 つずつ流し、前の失敗で後ろ�
   assert.deepEqual(await b, { kind: "gone" });
   assert.deepEqual(started, ["a", "b"]);
 });
+
+test("会話がまだあるかは、消す仕組みだけが答えを持つ AI（Codex）にも聞く。答えられない・失敗したなら null", async () => {
+  const removal = (exists: SessionRemoval["exists"]): SessionRemoval => ({ remove: async () => ({ kind: "gone" }), exists });
+  const t = prepare({ codex: removal(async (id) => id === "a"), gemini: removal(() => Promise.reject(new Error("答えない"))), copilot: removal(undefined) });
+  assert.deepEqual(await Promise.all([t.disposer.exists("codex", "a"), t.disposer.exists("codex", "b"), t.disposer.exists("gemini", "a"), t.disposer.exists("copilot", "a"), t.disposer.exists("cursor", "a")]), [true, false, null, null, null]);
+});

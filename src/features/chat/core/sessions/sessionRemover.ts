@@ -50,36 +50,40 @@ export function createSessionRemover(deps: SessionRemoverDeps) {
     return found === "unreadable" || found.size > 0;
   };
 
-  // いま消しているまとまりの会話（消し終わるまで。重なったまとまりに同じ会話があることもあるので、数で持つ）
-  const removing = new Map<string, number>();
-  const mark = (ids: readonly string[], by: 1 | -1): void => {
+  // いま消しているまとまりの会話（count: 重なったまとまりに同じ会話があることもあるので、数で持つ / gone: もう消えた）
+  const removing = new Map<string, { count: number; gone: boolean }>();
+  const mark = (ids: Iterable<string>, by: 1 | -1): void => {
     for (const id of ids) {
-      const count = (removing.get(id) ?? 0) + by;
-      if (count > 0) removing.set(id, count);
+      const { count, gone } = removing.get(id) ?? { count: 0, gone: false };
+      if (count + by > 0) removing.set(id, { count: count + by, gone });
       else removing.delete(id);
     }
   };
 
   /**
    * 写し元の覚えでつながる会話（写した元・写した先・同じ元を写したもの）が、どこかで使われているか。
-   * ゴミ箱の行で待っているものは、まだ「元に戻す」ができるので使われているとみなす。ただし、一緒に消しているものは数えない（互いを待って、どちらも消えなくなる）
+   * ゴミ箱の行で待っているものは、まだ「元に戻す」ができるので使われているとみなす。ただし、一緒に消しているものは数えない（互いを待って、どちらも消えなくなる）。
+   * 覚えにだけある会話も、次の片付けでゴミ箱の行になって「元に戻す」ができるので数える。写し元は数えない（id の行が守っている間は行にならず、互いを待つ）
    */
   const relativesInUse = (id: string): boolean => {
     const sources = store.sessionSources.sourcesOf(id).map((s) => s.source_id);
     const relatives = [...new Set([...sources, ...store.sessionSources.copiesOf([id, ...sources])])].filter((other) => other !== id);
     if (relatives.length === 0) return false;
     const awaiting = [...store.sessionUse.awaiting(relatives)].some((other) => !removing.has(other));
-    return awaiting || store.sessionUse.held(relatives, { awaitingCopies: false }).size > 0 || usedElsewhere(relatives);
+    const remembered = relatives.some((other) => !sources.includes(other) && !removing.has(other) && store.agentSessions.has(other));
+    return awaiting || remembered || store.sessionUse.held(relatives, { awaitingCopies: false }).size > 0 || usedElsewhere(relatives);
   };
 
   /**
    * 消えた会話の覚えを外す。写し元は、この会話が守っていただけかもしれないので、覚えに足して毎時の片付けに見させる
-   * （ゴミ箱の行で待っているものは、その行が片付ける）
+   * （ゴミ箱の行で待っているものは、その行が片付ける。同じまとまりでもう消えたものは足さない: 中身のない行がゴミ箱に出るため）
    */
   const settle = (id: string, projectId: number | null): void =>
     tx(store.db, () => {
       if (store.sessionUse.isHeld(id)) return;
-      const sources = store.sessionSources.sourcesOf(id);
+      const own = removing.get(id);
+      if (own) own.gone = true;
+      const sources = store.sessionSources.sourcesOf(id).filter((s) => !removing.get(s.source_id)?.gone);
       const awaiting = store.sessionUse.awaiting(sources.map((s) => s.source_id));
       for (const s of sources) if (!awaiting.has(s.source_id)) store.agentSessions.remember({ session_id: s.source_id, provider: s.source_provider, project_id: projectId, cwd: s.source_cwd });
       store.sessionSources.forget(id);
@@ -146,16 +150,21 @@ export function createSessionRemover(deps: SessionRemoverDeps) {
    * of.provider が null のものには上限を付けない。attempt の null（失敗）は、呼ぶ側が覚える
    */
   const each = async <T>(items: readonly T[], of: ItemReaders<T>, attempt: (item: T) => Promise<Attempt | null>, ctx: PurgeContext): Promise<void> => {
-    const ids = items.flatMap((item) => of.id(item) ?? []);
-    mark(ids, 1);
+    const marked = new Set(items.flatMap((item) => of.id(item) ?? []));
+    mark(marked, 1);
+    // 残ると決まった会話は、まとまりの終わりを待たずに外す（まだ「元に戻す」ができるので、サブエージェントを共に持つ会話を先に消させない）
+    const release = (item: T): void => {
+      const id = of.id(item);
+      if (id !== null && marked.delete(id)) mark([id], -1);
+    };
     try {
-      await attemptAll(items, of.provider, attempt, ctx);
+      await attemptAll(items, of.provider, attempt, release, ctx);
     } finally {
-      mark(ids, -1);
+      mark(marked, -1);
     }
   };
 
-  const attemptAll = async <T>(items: readonly T[], providerOf: ItemReaders<T>["provider"], attempt: (item: T) => Promise<Attempt | null>, ctx: PurgeContext): Promise<void> => {
+  const attemptAll = async <T>(items: readonly T[], providerOf: ItemReaders<T>["provider"], attempt: (item: T) => Promise<Attempt | null>, release: (item: T) => void, ctx: PurgeContext): Promise<void> => {
     const started = deps.now();
     const results = new Map<T, Attempt>();
     let round = [...items];
@@ -164,8 +173,8 @@ export function createSessionRemover(deps: SessionRemoverDeps) {
       for (const item of round) {
         const provider = providerOf(item);
         const budget = ctx.limited && provider ? budgetOf(ctx, provider) : null;
-        if (budget && !budget.open()) continue;
-        const result = await attempt(item);
+        const result = budget && !budget.open() ? null : await attempt(item);
+        if (!result || (!result.gone && result.reason !== "referenced")) release(item);
         if (!result) continue;
         results.set(item, result);
         budget?.note(result.reason ? { kind: "kept", reason: result.reason } : { kind: "gone" });

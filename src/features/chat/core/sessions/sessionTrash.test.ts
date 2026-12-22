@@ -1,80 +1,14 @@
-// 使われなくなった AI の会話の片付けを、本物の組み立て（ゴミ箱・チャット・DB）で通す。AI だけ偽物（会話を集合で持つ）
+// 使われなくなった AI の会話の片付けを、本物の組み立て（ゴミ箱・チャット・DB）で通す。AI だけ偽物（testing/cleanupCore.ts）
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
-import { TRASH_KEEP_MS, type SessionKeptReason } from "@shared/trash/types";
 import { setup } from "@/app/core/testing/testServer";
 import { systemClock } from "@/foundation/core/clock";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { ScriptedProvider } from "@/features/ai/core/testing";
-import type { AgentProvider } from "@/features/ai/core";
-import { SESSION_SWEEP_GRACE_MS, sessionLabel } from "./sessionTrash";
-
-/** 会話を AI の置き場に置いたまま、正式な方法で消す AI（Codex のように、写した先が残る会話は断る） */
-class CliProvider extends ScriptedProvider {
-  constructor() {
-    super(async () => ({ status: "completed", sessionId: null }));
-  }
-  /** 残っている会話 → それを写した会話 */
-  readonly alive = new Map<string, string[]>();
-  readonly asked: string[] = [];
-  answer: (id: string) => SessionKeptReason | null = () => null;
-  sessionRemoval: AgentProvider["sessionRemoval"] = {
-    remove: async (id, guards) => {
-      if (!guards.stillUnused()) return { kind: "in_use" };
-      this.asked.push(id);
-      const reason = this.answer(id) ?? (this.alive.get(id)?.some((copy) => this.alive.has(copy)) ? "referenced" : null);
-      if (reason) return { kind: "kept", reason };
-      this.alive.delete(id);
-      return { kind: "gone" };
-    },
-    labels: async (ids) => new Map(ids.map((id) => [id, `${id} の話`])),
-  };
-  sessionExists = async (id: string) => this.alive.has(id);
-}
-
-function prepare(provider: CliProvider = new CliProvider()) {
-  const time = { now: Date.now() };
-  let elsewhere: string[] | "unreadable" = [];
-  const t = setup({
-    features: ["chat"],
-    provider,
-    clock: { ...systemClock, now: () => time.now },
-    chat: { sessionsElsewhere: (ids) => (elsewhere === "unreadable" ? (ids.length > 0 ? elsewhere : new Set()) : new Set(ids.filter((id) => elsewhere.includes(id)))) },
-  });
-  const { store, project } = t;
-  const newChat = (sessions: string[], parent: number | null = null) => {
-    const chat = store.chats.create({ project_id: project.id, title: "c", provider: "codex", status: "completed", parent_chat_id: parent });
-    for (const id of sessions) {
-      provider.alive.set(id, []);
-      store.chats.update(chat.id, { session_id: id });
-    }
-    return chat;
-  };
-  return {
-    ...t,
-    store,
-    provider,
-    newChat,
-    /** copy は source を写した会話 */
-    copied: (copy: string, source: string) => {
-      provider.alive.get(source)!.push(copy);
-      store.sessionSources.add(copy, { source_id: source, source_provider: "codex", source_cwd: project.repo_path });
-    },
-    usedElsewhere: (ids: string[] | "unreadable") => void (elsewhere = ids),
-    /** ms だけ進めて片付ける */
-    sweepAfter: (ms: number) => {
-      time.now += ms;
-      t.trashClock.now += ms;
-      return t.trashBin.sweep();
-    },
-    rows: () => store.trash.ofKind("session").map((r) => r.label).sort(),
-    remembered: () => store.db.prepare("SELECT session_id FROM agent_sessions ORDER BY session_id").all().map((r) => r.session_id),
-  };
-}
-const HOUR = SESSION_SWEEP_GRACE_MS + 1000;
-const EXPIRED = TRASH_KEEP_MS + 1000;
+import { sessionLabel } from "./sessionTrash";
+import { EXPIRED, HOUR, prepare } from "./testing/cleanupCore";
 
 test("使われなくなった会話は、ゴミ箱の行だけを入れて 3 日待ち、正式な方法で消す。使っている会話・ほかの Kickoff が使う会話は消さない", async () => {
   const t = prepare();
@@ -201,50 +135,6 @@ test("上限: 裏の片付けは CLI の失敗が 3 回続いたら打ち切り�
   t.provider.asked.length = 0;
   const res = await t.api("POST /api/trash/purge", { body: { ids: t.store.trash.ofKind("session").map((r) => r.id) } });
   assert.deepEqual([t.provider.asked.length, res.body.purged, res.body.kept.length], [5, 0, 5]);
-});
-
-test("サブエージェントを共に持つ会話（写した元・写した先・同じ元を写したもの）が使われているかを、消す側に答える", async () => {
-  const t = prepare();
-  const answers: Record<string, boolean> = {};
-  const remove = t.provider.sessionRemoval!.remove;
-  t.provider.sessionRemoval!.remove = (id, guards) => ((answers[id] = guards.relativesInUse()), remove(id, guards));
-  t.newChat(["copy1", "alone", "source", "copy2"]);
-  t.copied("copy1", "source");
-  t.copied("copy2", "source");
-  await t.sweepAfter(HOUR);
-  await t.sweepAfter(EXPIRED);
-  assert.deepEqual(answers, { copy1: true, alone: false });
-});
-
-test("サブエージェントを共に持つ会話どうしは、使われているもの・まだ戻せるものがあれば残し、一緒に消すものどうしは互いを待たない", async () => {
-  const t = prepare();
-  const remove = t.provider.sessionRemoval!.remove;
-  t.provider.sessionRemoval!.remove = async (id, guards) => (guards.relativesInUse() ? { kind: "kept", reason: "referenced" } : remove(id, guards));
-  const purge = (...labels: string[]) => t.api("POST /api/trash/purge", { body: { ids: t.store.trash.ofKind("session").filter((r) => labels.includes(r.label)).map((r) => r.id) } });
-  t.newChat(["source", "copy1", "last1"]);
-  const other = t.newChat(["copy2"]);
-  t.copied("copy1", "source");
-  t.copied("copy2", "source");
-  await t.sweepAfter(HOUR);
-  await t.sweepAfter(EXPIRED);
-  assert.deepEqual([t.rows(), t.provider.asked], [["会話記録「copy1 の話」"], []], "copy2 のチャットが、同じサブエージェントを使っている");
-  t.store.chats.update(other.id, { session_id: "last2" });
-  await t.sweepAfter(HOUR);
-  await purge("会話記録「copy1 の話」");
-  assert.deepEqual([t.rows().length, t.provider.asked], [2, []], "copy2 は、まだ戻せる");
-  await purge("会話記録「copy1 の話」", "会話記録「copy2 の話」");
-  assert.deepEqual([t.rows(), [...t.provider.asked].sort()], [[], ["copy1", "copy2"]]);
-  await t.sweepAfter(HOUR);
-  await t.sweepAfter(EXPIRED);
-  assert.deepEqual([...t.provider.alive.keys()], ["last1"]);
-
-  // 写した会話と写し元の行が、一緒に消す時刻を過ぎたとき
-  t.newChat(["source", "copy", "last3"]);
-  t.copied("copy", "source");
-  await t.sweepAfter(HOUR);
-  assert.equal(t.rows().length, 2);
-  await t.sweepAfter(EXPIRED);
-  assert.deepEqual([t.rows(), [...t.provider.alive.keys()]], [[], ["last1", "last3"]]);
 });
 
 test("チャットを完全に消している途中の会話は、重なった毎時の片付けがゴミ箱の行に足さない", async () => {
