@@ -1,4 +1,5 @@
-// この Mac のアプリの API のうち、機能が使う小さなもの（window.kickoff はブラウザ（スマホ・ほかのブラウザ）で開いた画面にはない）
+// この Mac のアプリの API のうち、機能と土台の部品が使う小さなもの（window.kickoff はブラウザ（スマホ・ほかのブラウザ）で開いた画面にはない）
+import type { LeaveReply, LeaveRequest } from "@shared/foundation/ipc";
 
 /** この Mac のアプリの中か */
 export const inDesktopApp = (): boolean => typeof window !== "undefined" && window.kickoff !== undefined;
@@ -14,3 +15,9 @@ export const requestWindowClose = (): void => void window.kickoff?.windows.reque
 
 /** 別ウィンドウ: ほかのアプリのウィンドウより前に固定する・外す（ブラウザで開いた画面では何もしない） */
 export const setPopoutOnTop = (on: boolean): void => void window.kickoff?.windows.setAlwaysOnTop(on);
+
+/** ウィンドウをまたぐ書きかけの確かめの頼みを受ける（メインから。やめるときは返り値を呼ぶ） */
+export const onLeaveRequest = (handler: (window: number, id: number, request: LeaveRequest) => void): (() => void) | undefined => window.kickoff?.leave.onRequest(handler);
+
+/** 書きかけの確かめの頼みに返事をする */
+export const replyLeave = (id: number, reply: LeaveReply): void => window.kickoff?.leave.reply(id, reply);

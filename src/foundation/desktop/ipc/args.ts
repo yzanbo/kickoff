@@ -4,6 +4,7 @@ import type { Same } from "@shared/foundation/contract";
 import { HOME_FOLDER } from "@shared/foundation/path";
 import { webLinkOf } from "@shared/foundation/linkTarget";
 import { APP_MENU_PLACES, EXTERNAL_BROWSER_SETTINGS, EXTERNAL_TERMINALS, FOUNDATION_IPC } from "@shared/foundation/ipc";
+import { LEAVE_STEPS } from "@shared/foundation/leave";
 import { TAP_MODIFIERS } from "@shared/foundation/doubleTap";
 import { THEME_CHOICES } from "@shared/foundation/theme/backgrounds";
 import type { ArgSchemasFor, ArgsOfTable, ZodArgsOf } from "./register";
@@ -28,6 +29,23 @@ const acceleratorText = z.string().min(1).max(60).regex(/^[\x21-\x7e]+$/, { mess
 /** 外で開く URL の長さの上限（ブラウザが扱える長さより十分大きく、桁違いに長いものだけを断る） */
 const MAX_URL_LENGTH = 32_000;
 
+const leaveItem = z.object({
+  window: z.number().int().nonnegative(),
+  key: z.string().max(5000),
+  step: z.enum(LEAVE_STEPS),
+  title: z.string().max(2000),
+  stamp: z.string().max(200),
+  exit: z.enum(["ask", "keep"]),
+  kept: z.boolean(),
+});
+const leaveResult = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("items"), items: z.array(leaveItem) }),
+  z.object({ kind: z.literal("answer"), answer: z.discriminatedUnion("kind", [z.object({ kind: z.literal("save"), pick: leaveItem }), z.object({ kind: z.literal("discard") })]).nullable() }),
+  z.object({ kind: z.literal("saved"), ok: z.boolean(), hash: z.string().max(200).nullable() }),
+  z.object({ kind: z.literal("ok") }),
+  z.object({ kind: z.literal("failed") }),
+]);
+
 export const foundationArgs = {
   dialog: {
     pickFolder: z.tuple([
@@ -46,6 +64,9 @@ export const foundationArgs = {
     requestClose: none,
     setAlwaysOnTop: z.tuple([z.boolean()]),
     listPopouts: none,
+  },
+  leave: {
+    reply: z.tuple([positiveInt, z.discriminatedUnion("state", [z.object({ state: z.literal("working") }), z.object({ state: z.literal("waiting") }), z.object({ state: z.literal("done"), result: leaveResult })])]),
   },
   externalApps: {
     openPath: z.tuple([absolutePath]),

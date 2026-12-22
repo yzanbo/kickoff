@@ -59,6 +59,14 @@ export async function saveLeave(at: Address): Promise<SaveResult> {
   return result;
 }
 
+/** ほかのウィンドウが同じ文を保存した（hash は保存したあとの指紋）: 保存済みにそろえる */
+export function settleLeave(at: Address, hash: string): void {
+  for (const e of entriesAt(at)) e.settle?.(hash);
+}
+
+/** その文が、まだ書きかけのままか */
+export const isLeft = (at: Address): boolean => entriesAt(at).length > 0;
+
 /** 捨てる（聞いたあとに書き足されたものは、見分けが違うので捨てない） */
 export function discardLeave(items: readonly Address[]): void {
   for (const at of items) for (const e of entriesAt(at)) e.discard();
@@ -68,7 +76,7 @@ export function discardLeave(items: readonly Address[]): void {
 async function runSaves(saves: readonly LeaveSave[]): Promise<boolean> {
   for (const { item } of saves) {
     const result = await saveLeave(item);
-    if (!result.ok || entriesAt(item).length > 0) return false;
+    if (!result.ok || isLeft(item)) return false;
   }
   return true;
 }

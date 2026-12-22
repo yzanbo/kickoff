@@ -6,6 +6,7 @@ import type { TapModifier } from "@shared/foundation/doubleTap";
 import type { AppMenuItemSpec, AppMenuPassKey, AppMenuSequenceKey } from "./appMenu";
 import type { CoreStatus } from "./core";
 import type { ExternalBrowserId, ExternalBrowserSetting, ExternalTerminalId } from "./externalApps";
+import type { LeaveReply, LeaveRequest } from "./leave";
 import type { LoginItemState } from "./loginItem";
 import type { NotifyRequest, NotifyResult, StateBadges } from "./notifications";
 import type { ThemeChoice } from "@shared/foundation/theme/backgrounds";
@@ -87,6 +88,13 @@ export const FOUNDATION_IPC = {
     listPopouts: invoke<[], string[]>(),
     /** 開いている別ウィンドウが変わった（開いた・閉じた。メインのウィンドウと全部の別ウィンドウへ、いまの一覧を丸ごと） */
     onPopoutsChanged: event<[routes: string[]]>(),
+  },
+  /** ウィンドウをまたぐ書きかけの確かめ（アプリを終える・本体を閉じる・更新の前。メインが頼み、画面が答える） */
+  leave: {
+    /** メインからの頼み（window = このウィンドウの番号・id = 頼みの番号。返事が来るまで同じ番号で送り直すので、画面は 1 回だけ行う） */
+    onRequest: event<[window: number, id: number, request: LeaveRequest]>(),
+    /** 頼みへの返事 */
+    reply: send<[id: number, reply: LeaveReply]>(),
   },
   /** アプリの外で開く（Finder・VS Code・外部のターミナル・ブラウザ） */
   externalApps: {

@@ -21,6 +21,7 @@ import { createMenubarDesktop, createPinstageBadges } from "@/features/notificat
 import { watchMainStalls } from "@/foundation/desktop/app/stalls";
 import { markMain, startMetricsLog } from "@/foundation/desktop/app/bootRecorder";
 import { coreDesktop, foundationDesktop, registerIpc } from "@/foundation/desktop/foundationPart";
+import { quitDrafts } from "@/foundation/desktop/leave/leaveWindows";
 import { mergeParts, type DesktopPart } from "@/foundation/desktop/parts";
 import { NATIVE_API } from "@/app/shared/ipc";
 import { DEV_DATA_SEED_RULES } from "@/app/shared/devData";
@@ -149,11 +150,12 @@ app.on("window-all-closed", () => {
 });
 
 // 5. 終了時の片付け（shutdown.ts。before-quit の流れは変えない）。終了が決まったら、Pinstage のバッジを消し、メニューバーの補助コマンドを止める。
-// 終える前に聞くもの（作業中のチャットのあと）は機能の部品が quitChecks で出す
+// 終える前に聞くもの（作業中のチャットのあと）は機能の部品が quitChecks で出し、そのあとに保存していない書きかけを確かめる（quitDrafts）
 registerShutdown(
   () => core,
   async () => {
     await Promise.all([pinstageBadges.close(), menubar.close()]);
   },
   mergeParts(featureParts).quitChecks,
+  quitDrafts,
 );

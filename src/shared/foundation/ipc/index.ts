@@ -7,5 +7,6 @@ export * from "./core";
 export * from "./devtools";
 export * from "./diagnostics";
 export * from "./externalApps";
+export * from "./leave";
 export * from "./loginItem";
 export * from "./notifications";
