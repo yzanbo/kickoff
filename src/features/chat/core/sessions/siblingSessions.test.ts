@@ -25,6 +25,11 @@ test("ほかの Kickoff の DB が使っているセッションだけを返す�
   const fromDev = siblingSessionCheck(dev, root);
   const remembered = store.chatProviderSessions.remembered;
   assert.deepEqual([...fromDev(["s-chat", "s-init", "s-other-ai", "s-none"], remembered)].sort(), ["s-chat", "s-init", "s-other-ai"]);
+  // 相手がまだ前の版で、記録の索引がなくても答えは同じ
+  const older = testStore({ file: path.join(prod, DB_FILE) });
+  older.db.exec("DROP INDEX idx_chat_events_session; DROP INDEX idx_chat_events_upload;");
+  older.close();
+  assert.deepEqual([...fromDev(["s-chat", "s-init", "s-other-ai", "s-none"], remembered)].sort(), ["s-chat", "s-init", "s-other-ai"]);
   // 製品版から見ると、開発版の DB はないので空（自分の DB は見ない）
   assert.equal(siblingSessionCheck(prod, root)(["s-chat"], remembered).size, 0);
 });

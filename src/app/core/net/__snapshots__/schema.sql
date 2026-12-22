@@ -1,7 +1,9 @@
 -- application_id: 1263092555
--- user_version: 337
+-- user_version: 338
 CREATE INDEX idx_candidate_events_path ON candidate_events(project_id, path, id);
 CREATE INDEX idx_chat_events_meta ON chat_events( chat_id, id, type, json_extract(data, '$.id'), json_extract(data, '$.name'), json_extract(data, '$.parent'), json_extract(data, '$.tool_use_id'), json_extract(data, '$.task_id'), json_extract(data, '$.status'), length(data) );
+CREATE INDEX idx_chat_events_session ON chat_events(json_extract(data, '$.session_id')) WHERE type IN ('init', 'result', 'workplace_moved');
+CREATE INDEX idx_chat_events_upload ON chat_events(type) WHERE type IN ('user', 'approval_resolved', 'provider_switched', 'workplace_moved', 'transcript_handoff');
 CREATE INDEX idx_chat_groups_project ON chat_groups(project_id, position);
 CREATE INDEX idx_chat_image_cache_fetched ON chat_image_cache(fetched_at);
 CREATE INDEX idx_chats_awaiting_resume ON chats(failure_handling) WHERE failure_handling = 'awaiting_resume';
