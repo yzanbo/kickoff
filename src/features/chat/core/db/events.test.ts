@@ -112,6 +112,8 @@ test("pendingTranscriptHandoff: 記録で引き継ぐ文（作業場所を移し
   store.events.add(chat.id, { type: "result", status: "completed", local_command: true, session_id: "s2" });
   assert.ok(store.events.pendingWorkplaceMove(chat.id));
   assert.equal(store.events.pendingHandoff(chat.id)?.context ?? null, "記録 1");
+  store.events.add(chat.id, { type: "result", status: "completed", compact: true, session_id: "s2" });
+  assert.equal(store.events.pendingHandoff(chat.id)?.context ?? null, "記録 1", "圧縮だけの実行には添えていない");
   store.events.add(chat.id, { type: "result", status: "failed", session_id: "s2" });
   assert.equal(store.events.pendingHandoff(chat.id)?.context ?? null, "記録 1");
   store.events.add(chat.id, { type: "result", status: "completed", session_id: "s2" });

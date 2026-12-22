@@ -363,7 +363,7 @@ export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (i
     /**
      * 新しい会話にまだ渡し終えていない、記録で引き継ぐ文（いちばん新しい、記録での引き継ぎ transcript_handoff か、作業場所を移して新しい会話にした区切りの
      * handoff_context。そのあとに最後まで終わった作業がなく、AI の交代・コンテキストの消去もない。なければ null）。
-     * 作業が失敗しても渡し直す（同じ資料が 2 度届いても重なるだけで、届かないと会話の文脈を失う）
+     * 圧縮だけの実行（/compact）には添えないので、終わっても渡したことにしない。作業が失敗しても渡し直す（同じ資料が 2 度届いても重なるだけで、届かないと会話の文脈を失う）
      */
     pendingHandoff(chatId: number): PendingHandoff | null {
       const row = db
@@ -371,7 +371,7 @@ export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (i
           `SELECT coalesce(json_extract(m.data, '$.handoff_context'), json_extract(m.data, '$.context')) AS context, coalesce(json_extract(m.data, '$.through'), m.id) AS through FROM chat_events m
            WHERE m.chat_id = $chat AND ((m.type = 'workplace_moved' AND json_extract(m.data, '$.handoff_context') IS NOT NULL) OR m.type = 'transcript_handoff')
              AND NOT EXISTS (SELECT 1 FROM chat_events r WHERE r.chat_id = $chat AND r.id > m.id
-               AND ((r.type = 'result' AND json_extract(r.data, '$.status') = 'completed' AND json_extract(r.data, '$.local_command') IS NOT 1)
+               AND ((r.type = 'result' AND json_extract(r.data, '$.status') = 'completed' AND json_extract(r.data, '$.local_command') IS NOT 1 AND json_extract(r.data, '$.compact') IS NOT 1)
                  OR r.type IN ('provider_switched', 'context_cleared')))
            ORDER BY m.id DESC LIMIT 1`,
         )

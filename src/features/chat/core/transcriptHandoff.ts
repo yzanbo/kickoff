@@ -2,7 +2,8 @@
 // 巻き戻し・分岐・子チャットで写せない時点）に、Kickoff が持つ記録（写して始めたチャットは写した元の記録も）から新しい会話に渡す。
 // 文を作る所はここ 1 つ（ファイルに置くのは transcriptHandoffPrepare.ts）
 import { claudeToolOf, toolKindOf } from "@shared/ai/claudeTools";
-import type { ChatEvent } from "@shared/chat/chatEvent";
+import type { ChatEvent, ChatEventOf } from "@shared/chat/chatEvent";
+import { collectSubagents, HANDOVER_REPORT_MAX } from "@shared/chat/subagents";
 import { mainVisualReplies, visualCallIdsIn } from "@shared/chat/visualReplies";
 import type { Attachment } from "@shared/chat/types";
 
@@ -106,6 +107,14 @@ export function transcriptAttachments(events: readonly ChatEvent[]): Attachment[
   return events.flatMap((e) => (e.type === "user" ? (e.data.attachments ?? []) : []));
 }
 
+/** その発言に添えて渡した、届いていなかったサブエージェントの報告（発言の文には入っていないので、別に渡す。発言より前の記録から引く） */
+function handedReports(events: readonly ChatEvent[], message: ChatEventOf<"user">): { description: string; report: string }[] {
+  const keys = message.data.handover;
+  if (!keys?.length) return [];
+  const before = events.filter((e) => e.id < message.id);
+  return collectSubagents(before, {}, false).flatMap((s) => (keys.includes(s.key) && s.undeliveredReport ? [{ description: s.description, report: s.undeliveredReport.slice(0, HANDOVER_REPORT_MAX) }] : []));
+}
+
 /** 記録の行（transcriptEvents で絞ったものを渡す） */
 export function transcriptLines(events: readonly ChatEvent[], paths: AttachmentPaths): TranscriptLine[] {
   const results = new Map<string, { content: string; is_error: boolean }>();
@@ -123,6 +132,7 @@ export function transcriptLines(events: readonly ChatEvent[], paths: AttachmentP
           const at = paths.get(a.id);
           push(e.id, at ? `添付（記録 ${e.id}）: ${at}（${a.mime}）` : `添付が見つかりません（記録 ${e.id}）: ${a.name}`);
         }
+        for (const { description, report } of handedReports(events, e)) push(e.id, `[この発言に添えた、サブエージェント「${description}」の報告・記録 ${e.id}] ${JSON.stringify(report)}`);
         break;
       case "approval_resolved":
         if (e.data.action === "answer") push(e.id, `[利用者の回答・記録 ${e.id}] ${JSON.stringify(e.data.answers)}`);

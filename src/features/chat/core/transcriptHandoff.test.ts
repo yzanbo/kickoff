@@ -37,6 +37,19 @@ test("発言・返答・読んだ／変えたファイル・コマンドと結�
   ]);
 });
 
+test("発言に添えて渡したサブエージェントの報告も載せる", () => {
+  const ev = eventSequence();
+  const events = [
+    ev("tool_use", { id: "bg", name: "Agent", input: { description: "調査" } }),
+    ev("subagent", { task_id: "a1", tool_use_id: "bg", description: "調査", status: "running" }),
+    ev("subagent", { task_id: "a1", tool_use_id: "bg", description: "", status: "completed", summary: "見つけたのは 3 件" }),
+    ev("result", { status: "cancelled" }),
+    ev("user", { text: "続けて", handover: ["bg"] }),
+  ];
+  const lines = transcriptLines(events, NO_PATHS).map((l) => l.text);
+  assert.deepEqual(lines.slice(-2), ['[利用者・記録 5] "続けて"', '[この発言に添えた、サブエージェント「調査」の報告・記録 5] "見つけたのは 3 件"']);
+});
+
 test("範囲は after より後・through まで。範囲の中でコンテキストを消去していれば、そのあとだけ", () => {
   const ev = eventSequence();
   const a = ev("user", { text: "a" });
