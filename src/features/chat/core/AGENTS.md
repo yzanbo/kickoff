@@ -6,7 +6,7 @@
 - `run/machine/`: `step`・`types.ts`・預かり理由 `state.ts`（`holdOf`）・終了処理 `turnEnd.ts`・再開 `recovery.ts`
 - `run/chatRun.ts`: チャットごとの `ChatRun`（`step` の答えだけで変わる）
 - `run/turn/`: 1 回実行（`execute`・`params`・`standing`・`providerEvents`・`result`）。`run/recovery/`: 見張り・カード
-- `input.ts`（`beforeRun`）・`sessionSwitch.ts`・`tools/`（`kickoff_chat`・`lateTools.ts`）・`transcript.ts`・`autoArchive.ts`・`snapshots/`
+- `input.ts`（`beforeRun`）・`sessionSwitch.ts`・`tools/`（`kickoff_chat`・`lateTools.ts`）・`transcript.ts`・`snapshots/`
 
 | 状態機械 | 中身 |
 |---|---|

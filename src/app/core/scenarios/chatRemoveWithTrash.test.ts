@@ -167,3 +167,18 @@ test("AI 切り替え用の長文ファイルはアーカイブ・ゴミ箱で�
   await trashBin.sweep();
   assert.equal(await uploads.resolve(file.id), undefined);
 });
+
+test("archive_chat・delete_chat: 固定したものも一緒に片付け、固定が外れたことを AI の返答に入れる（予約したときは先に伝える）", async () => {
+  const ctx = setup();
+  const { store, chatRemover } = ctx;
+  const me = await doneChat(ctx, "わたし");
+  const target = await doneChat(ctx, "片付ける");
+  const child = await doneChat(ctx, "子", target);
+  for (const id of [target, child]) store.chats.setPinned(id, true);
+  assert.match(chatRemover.fromChat(me, "archive", target), /固定していた 2 件は、固定も外れました。/);
+  assert.deepEqual([target, child].map((id) => store.chats.get(id)?.pinned), [false, false]);
+  // もう固定がないので、消すときは何も添えない
+  assert.doesNotMatch(chatRemover.fromChat(me, "delete", target), /固定/);
+  store.chats.setPinned(me, true);
+  assert.match(chatRemover.fromChat(me, "delete", me), /予約しました。.*固定したチャット 1 件も含みます（固定は外れます）。/);
+});

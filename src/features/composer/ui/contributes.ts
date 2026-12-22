@@ -1,12 +1,15 @@
 // 入力欄が拡張点に出すもの（app/renderer/registry.ts が入れる）: 「AI に渡す」の渡し先のうち、入力欄に足すもの・⌘L・チャット欄と文を書く欄のキー
+import { chatDrafts } from "@/features/chat/ui";
 import { settingsItems } from "@/features/settings/ui";
 import { handOffTargets } from "@/features/attachments/ui";
 import { innerChatHandOff, innerChatPathHandOff, otherChatHandOff, thisChatHandOff, thisChatPathHandOff } from "./handOffTargets";
 import { commands, keyItems } from "@/foundation/ui/commands";
 import { IS_MAC } from "@/foundation/ui/lib/keys";
 import { focusChatComposer } from "./composerKeys";
+import { forgetChatDraft } from "./composerDraft";
 import { composerKeys } from "./keys";
 import { composerCompactItem, composerSummaryItem } from "./settings/appSettings";
+import { storage } from "./storage";
 
 export const contributes = [
   handOffTargets.item(thisChatHandOff),
@@ -21,4 +24,5 @@ export const contributes = [
   settingsItems.item(composerCompactItem),
   settingsItems.item(composerSummaryItem),
   ...keyItems(composerKeys),
+  chatDrafts.item({ id: "composer", families: [storage.settings.draft, storage.settings.attachments], forget: forgetChatDraft }),
 ];

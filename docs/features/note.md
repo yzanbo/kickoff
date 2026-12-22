@@ -36,7 +36,7 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | NOTE-016 | どの種類のノートの横でも AI と話す | notes | T:routes.fileChat,M |
-| NOTE-017 | ノートの下の入力欄から頼む | notes | M |
+| NOTE-017 | ノートの下の入力欄から頼む（欄が低ければ畳んで本文を残す） | notes | T:quickFitModel,M |
 | NOTE-018 | AI でフォルダを整理する | notes | M |
 | NOTE-019 | チャットの文をノートにする | notes | M |
 | NOTE-020 | 既存のノートに足す・AI で組み込む | notes | T:noteAi,notes/routes |

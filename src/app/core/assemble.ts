@@ -23,6 +23,8 @@ import { createSubagents } from "@/features/subagents/core/index";
 import { createChildChats } from "@/features/childChats/core/index";
 import { createWorkplaceMove, type WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
 import { createQueue } from "@/features/queue/core/index";
+import { createDbBackup } from "@/features/dbBackup/core/index";
+import { createChatExpiry } from "@/features/chatExpiry/core/index";
 import { createProjectTrust } from "@/features/projectTrust/core/index";
 import { createFiles } from "@/features/files/core/index";
 import { createAiConfig } from "@/features/aiConfig/core/index";
@@ -136,6 +138,8 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
   const workplaceMove = slot("workplaceMove", () => createWorkplaceMove(k, { chat: chat().api, ai: ai().api, projects: projects().api, uploads: attachments().api.uploads }));
   const queue = slot("queue", () => createQueue({ chat: chat().api }));
   const projectTrust = slot("projectTrust", () => createProjectTrust(k, { projects: projects().api, ai: ai().api, chat: chat().api }));
+  // タスクにつながるかは、判定のたびに chat を通して引く（tasks はあとで作るので、始めるのは全部を作り終えてから）
+  const chatExpiry = slot("chatExpiry", () => createChatExpiry(k, { chat: chat().api }));
   const files = slot("files", () => createFiles(k, { trash: trash().api, projects: projects().api, chat: chat().api }));
   const aiConfig = slot("aiConfig", () => {
     const feature = createAiConfig(k, { projects: projects().api, ai: ai().api, chat: chat().api, trash: trash().api, projectTrust: projectTrust().api }, env.aiConfig);
@@ -162,8 +166,9 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
   const meetingRecording = slot("meetingRecording", () =>
     createMeetingRecording(k, { voice: voice().api, notes: notes().api, guard: guard().api, projects: projects().api, settings: settings().api }, env.meetingRecording),
   );
+  const dbBackup = slot("dbBackup", () => createDbBackup(k, env.dbBackup));
   /** 並べる順（始める順・止める順の元） */
-  const listed: Slot<CoreFeature>[] = [settings, palette, trash, projects, groups, ai, attachments, snippets, userView, notifications, voice, devices, chat, guard, compact, subagents, childChats, visuals, remoteImages, providerSwitch, workplaceMove, queue, projectTrust, files, aiConfig, git, docker, worktrees, github, notes, tasks, database, terminal, browser, ports, meetingRecording];
+  const listed: Slot<CoreFeature>[] = [settings, palette, trash, projects, groups, ai, attachments, snippets, userView, notifications, voice, devices, chat, guard, compact, subagents, childChats, visuals, remoteImages, providerSwitch, workplaceMove, queue, projectTrust, chatExpiry, files, aiConfig, git, docker, worktrees, github, notes, tasks, database, terminal, browser, ports, meetingRecording, dbBackup];
   if (only) {
     for (const name of only) {
       const found = listed.find((s) => s.label === name);
@@ -175,7 +180,7 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
     if (tasks.built && github.built) taskGitHub();
   } else {
     // 作る順（並べる順と違う所がある: 通知・端末はチャットより先に作り、利用者が見ているものはチャットのあと）
-    for (const make of [settings, palette, trash, projects, groups, ai, attachments, snippets, notifications, voice, devices, providerHandoffs, chat, userView, guard, compact, subagents, childChats, visuals, remoteImages, providerSwitch, workplaceMove, queue, projectTrust, files, aiConfig, git, docker, worktrees, github, notes, tasks, taskWorktreeSync, taskGitHub, database, terminal, browser, turnEndNotices, ports, meetingRecording]) make();
+    for (const make of [settings, palette, trash, projects, groups, ai, attachments, snippets, notifications, voice, devices, providerHandoffs, chat, userView, guard, compact, subagents, childChats, visuals, remoteImages, providerSwitch, workplaceMove, queue, projectTrust, chatExpiry, files, aiConfig, git, docker, worktrees, github, notes, tasks, taskWorktreeSync, taskGitHub, database, terminal, browser, turnEndNotices, ports, meetingRecording, dbBackup]) make();
   }
   const features = listed.filter((s) => s.built).map((s) => s());
   return {

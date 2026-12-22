@@ -1,12 +1,11 @@
 // チャットの入力欄に外から文を入れる関数: 後ろに文（と添付）を足す（右の欄・別ウィンドウの「チャットに追加」・右クリックの「メインのチャット」・ノートの添付・「AI に渡す」・子チャットの答えで共通）・
 // ⌘K を開いたときのキャレットの位置に入れる（⌘K の定型文）
 import type { Attachment } from "@shared/chat/types";
-import { onServerEvent } from "@/foundation/ui/api/events";
 import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
 import { onWindowMessage, postToMainWindow } from "@/foundation/ui/navigation/windowBus";
 import { showToast } from "@/foundation/ui/kit/toast";
 import { chatTargetName, knownChat, openChat, screenOfChat } from "@/features/chat/ui";
-import { appendDraft, chatComposerDraft, forgetChatDraft } from "./composerDraft";
+import { appendDraft, chatComposerDraft } from "./composerDraft";
 import { composerFieldOf, focusComposer, focusFieldAt } from "./composerFields";
 import { spliceText } from "@shared/composer/spliceText";
 
@@ -51,8 +50,7 @@ export function caretInserter(chatId: number): (text: string) => void {
   };
 }
 
-/** 別ウィンドウから頼まれた足し込みと、消したチャットの下書きの片付けを受け始める（起動したときに 1 回） */
+/** 別ウィンドウから頼まれた足し込みを受け始める（起動したときに 1 回） */
 export function startComposerDrafts() {
   onWindowMessage("appendToDraft", ({ chatId, text, attachments }) => appendToDraft(chatId, text, attachments));
-  onServerEvent("chat_deleted", (e) => forgetChatDraft(e.id));
 }

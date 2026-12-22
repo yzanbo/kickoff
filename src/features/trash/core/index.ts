@@ -7,11 +7,13 @@ import { trashRoutes } from "./routes/trash";
 import { TrashService } from "./service";
 import { createTrashStore } from "./db/trash";
 
+/** ゴミ箱の置き場（保存先からの相対） */
+export const TRASH_FOLDER = "trash";
+
 /** ゴミ箱の API（入れる・種類の登録・片付けの手順・元の場所の引き当て・取り込みのあと） */
 export type TrashApi = TrashService;
-export type { StoredTrashItem, TrashStore } from "./db/trash";
+export { restartTrashPeriods, sessionDetails, type StoredTrashItem, type TrashStore } from "./db/trash";
 export { awaitingSessionIds } from "./db/sessionItems";
-export { sessionDetails } from "./db/trash";
 export type { PurgeContext, PurgeOutcome, TrashKindDef } from "./kinds";
 export { TRASH_COMMAND, trashCommandEnv, type TrashCommand } from "./command";
 
@@ -36,13 +38,15 @@ export interface TrashEnv {
 /** Kickoff のゴミ箱（置き場は保存先の trash/。片付けは待ち受けのあとに始める） */
 export function createTrash(k: Kernel, deps: TrashDeps, env: TrashEnv): CoreFeature<TrashApi> {
   const items = createTrashStore(k.db, (e) => k.bus.publish(e));
-  const trashBin = new TrashService({ items, dir: path.join(k.paths.dataDir, "trash"), now: env.now, clock: k.clock });
+  const trashBin = new TrashService({ items, dir: path.join(k.paths.dataDir, TRASH_FOLDER), now: env.now, clock: k.clock });
   const first = env.projectOfPath;
   if (first) trashBin.addOriginResolver((origin) => first(origin, deps.projects().list()));
   return {
     name: "trash",
     api: trashBin,
     routes: [trashRoutes({ projectParam: idParam((id) => deps.projects().get(id), "プロジェクトが見つかりません"), items, trashBin })],
+    afterRestore: (ctx) => trashBin.repairAfterRestore(ctx),
+    skipAfterRestore: () => trashBin.holdSweep(),
     start: () => trashBin.start(),
     stop: () => trashBin.close(),
   };

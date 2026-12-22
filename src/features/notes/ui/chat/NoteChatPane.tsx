@@ -62,10 +62,12 @@ export function NoteChatPane({
 /**
  * ノートのチャットの欄を閉じている間の、ページの下のこのノートを AI に直してもらう入力欄（会話は出さず、様子の 1 行だけ）。
  * 欄を開いても描いたまま置き、欄が開くのと同じ動きで高さを畳む（すぐ消すと、欄が開ききるまでの間、入力欄のあった所が空いて見えた）。
+ * 欄が低くて本文が残らないときも畳む（useQuickCramped。slotRef と quickRef で高さを測る）。
  * 欄を下に置くときは、すぐ入れ替えて、欄をこの入力欄の高さから伸ばす（useBottomChatMotion。quickRef で高さを測る）
  */
 export function NoteQuickSlot({
   layout,
+  slotRef,
   quickRef,
   projectId,
   path,
@@ -73,6 +75,7 @@ export function NoteQuickSlot({
   draftRestrictions,
 }: {
   layout: NoteChatLayout;
+  slotRef: RefObject<HTMLDivElement | null>;
   quickRef: (el: HTMLDivElement | null) => void;
   projectId: number;
   path: string;
@@ -81,7 +84,7 @@ export function NoteQuickSlot({
 }) {
   const { quickFolded } = layout;
   return (
-    <div className={cx("note-quick-slot", quickFolded && "folded", layout.place === "bottom" && "chat-bottom", layout.moved && "chat-moved")} aria-hidden={quickFolded} inert={quickFolded}>
+    <div ref={slotRef} className={cx("note-quick-slot", quickFolded && "folded", layout.place === "bottom" && "chat-bottom", layout.moved && "chat-moved")} aria-hidden={quickFolded} inert={quickFolded}>
       <div className="note-quick-clip">
         <div ref={quickRef}>
           <NoteQuickChat

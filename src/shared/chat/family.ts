@@ -1,4 +1,4 @@
-// チャットの家系（いちばん上の親チャットから下にぶら下がるチャットの全部）の、関係の呼び名（AI が家系のチャットを変えるツールで使う。純粋関数）
+// チャットの家系（いちばん上の親チャットから下にぶら下がるチャットの全部）の、関係の呼び名（AI が家系のチャットを変えるツールで使う）・並び・固定の数（純粋関数）
 import { walkDown } from "@shared/foundation/tree";
 
 /**
@@ -35,3 +35,13 @@ export function familyOrder<T extends { id: number; parent_chat_id: number | nul
   walkDown([root], (node) => (childrenOf.get(node.id) ?? []).sort((a, b) => a.id - b.id), (node) => void out.push(node), { key: (node) => node.id });
   return out;
 }
+
+/** targets とその子孫のうち、固定しているチャットの数（アーカイブ・削除すると一緒に固定も外れるので、選ぶ画面と AI の返答に出す） */
+export function pinnedInFamilies<T extends { id: number; pinned: boolean }>(targets: readonly T[], descendantsOf: (id: number) => readonly T[]): number {
+  const pinned = new Set<number>();
+  for (const target of targets) for (const c of [target, ...descendantsOf(target.id)]) if (c.pinned) pinned.add(c.id);
+  return pinned.size;
+}
+
+/** まとめて片付ける前に添える文（固定したものがなければ空）。releases = 固定が外れる（プロジェクト・ノートごとの削除は、戻すと固定も戻るので添えない） */
+export const pinnedIncludedNote = (count: number, releases = true): string => (count === 0 ? "" : `固定したチャット ${count} 件も含みます${releases ? "（固定は外れます）" : ""}。`);

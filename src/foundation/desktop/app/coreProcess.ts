@@ -5,13 +5,14 @@ import { errorMessage } from "@shared/foundation/errors";
 import type { CoreState } from "@shared/foundation/ipc";
 import { createSignal, type Signal } from "@shared/foundation/signal";
 import { systemClock, type Clock, type TimerHandle } from "@/foundation/core/clock";
+import type { RestoreChoice } from "@/foundation/core/db/restore";
 import type { AwakeNeeds, CoreEvents, CoreMethods, CoreReady, HostEvents, RecoveredReason } from "@/foundation/core/host/protocol";
 import type { ChildProcessNote } from "@/foundation/core/system/childProcesses";
 import type { CoreRpc } from "@/foundation/core/host/rpc";
 import { applyChildNote, type CoreChildren } from "./coreChildren";
 import { CRASH_HISTORY_MS, restartDelay } from "./coreRestart";
 import { coreStateAfter, type CoreStateEvent } from "./coreState";
-import { forkCore, killCore, type CoreProcessOptions } from "./coreChild";
+import { CoreStartError, forkCore, killCore, type CoreProcessOptions, type FailureAnswer } from "./coreChild";
 
 export type { HostHandlers } from "./coreChild";
 import { CORE_PING_EVERY_MS, CORE_UNRESPONSIVE_MS, createWatchdog, type Watchdog } from "./coreWatchdog";
@@ -84,9 +85,26 @@ export class CoreProcess {
     this.rpc?.emit(name, payload);
   }
 
-  /** 最初の起動（失敗したら投げる。メインは「Kickoff を起動できません」を出して終える） */
-  start(): Promise<CoreReady> {
-    return this.spawn("quit");
+  /** 最初の起動。控えに戻せるなどの失敗なら聞いて、選んだもので起こし直す。ほかの失敗・選ばなかったときは投げる（メインは「Kickoff を起動できません」を出して終える） */
+  async start(): Promise<CoreReady> {
+    let choice: RestoreChoice | null = null;
+    for (;;) {
+      try {
+        return await this.spawn("quit", choice);
+      } catch (e) {
+        const answer = await this.askAbout(e, true);
+        if (e instanceof CoreStartError) e.answered = answer === "later" || this.closing;
+        if (this.closing || typeof answer === "string") throw e;
+        choice = answer;
+        // 前のコアが DB を閉じて終わってから入れ替える
+        await this.exited;
+      }
+    }
+  }
+
+  private async askAbout(e: unknown, starting: boolean): Promise<FailureAnswer> {
+    if (this.closing || !(e instanceof CoreStartError) || !e.failure) return "unavailable";
+    return this.opts.ask(e.failure, starting);
   }
 
   private transition(event: CoreStateEvent) {
@@ -98,11 +116,11 @@ export class CoreProcess {
   }
 
   /** fork → init → ready / failed / exit を待つ */
-  private spawn(recoveredReason: RecoveredReason): Promise<CoreReady> {
+  private spawn(recoveredReason: RecoveredReason, choice: RestoreChoice | null): Promise<CoreReady> {
     const core = forkCore({
       file: this.opts.file,
       args: this.opts.args,
-      init: this.opts.init(recoveredReason),
+      init: this.opts.init(recoveredReason, choice),
       handlers: (child) => ({
         ...this.opts.handlers,
         "dbWorker.spawn": async (env) => this.dbWorkers.spawn(child, env),
@@ -126,11 +144,14 @@ export class CoreProcess {
     core.rpc.on("children", (note: ChildProcessNote) => applyChildNote(this.children, note));
     core.rpc.on("awake", (needs) => (this.lastAwake = needs));
     return core.ready.then((ready) => {
+      // 入れ替えたかは DB の印で見る（頼んだ入れ替えのあとで失敗すると、次に起こしたコアが続きから進めて、頼んでいないのに入れ替わるため）
+      const replaced = this.ready !== null && this.ready.databaseMark !== ready.databaseMark;
       this.ready = ready;
       this.corePid = ready.pid;
       this.watchdog.reset();
       this.watchdog.start();
       this.transition("ready");
+      if (replaced) this.opts.onReplaced();
       return ready;
     });
   }
@@ -162,22 +183,58 @@ export class CoreProcess {
       this.opts.log("コアが続けて落ちたので、作り直すのを止めました");
       return;
     }
-    this.restartTimer = this.clock.setTimeout(() => void this.respawn(), delay);
+    this.restartTimer = this.clock.setTimeout(() => void this.respawn("crash"), delay);
   }
 
-  private async respawn() {
+  /**
+   * 作り直す。DB が壊れているなどで選べるものがあれば、続けて落ちるのを待たずに聞く（同じ DB では何度起こしても同じなので）。
+   * first を渡して入れ替えられなければ（控えを写せないなど。DB は元のまま）、元の DB で起こし直し、入れ替えられなかったわけを返す
+   */
+  private async respawn(reason: RecoveredReason, first: RestoreChoice | null = null): Promise<string | null> {
     this.restartTimer = null;
-    if (this.closing) return;
-    this.transition("restarting");
-    try {
-      await this.spawn("crash");
-      this.opts.log("コアを作り直しました");
-    } catch (e) {
-      this.opts.log(`コアを作り直せません: ${errorMessage(e)}`);
-      // 起動の途中で終わった・失敗したのも、落ちた回数に数える（古いコアの exit を確かめてから）
-      await this.exited;
-      void this.recover();
+    let failed: string | null = null;
+    for (let choice = first; !this.closing; ) {
+      this.transition("restarting");
+      try {
+        await this.spawn(reason, choice);
+        this.opts.log(choice ? "DB を入れ替えて、コアを作り直しました" : "コアを作り直しました");
+        break;
+      } catch (e) {
+        this.opts.log(`コアを作り直せません: ${errorMessage(e)}`);
+        const answer = await this.askAbout(e, false);
+        // 古いコアの exit を確かめてから
+        await this.exited;
+        if (typeof answer !== "string") {
+          choice = answer;
+        } else if (answer === "unavailable" && choice) {
+          failed = errorMessage(e);
+          choice = null;
+        } else {
+          if (answer === "later") this.transition("gaveUp");
+          // 起動の途中で終わった・失敗したのも、落ちた回数に数える
+          else void this.recover();
+          break;
+        }
+      }
     }
+    return failed;
+  }
+
+  /** 使っている最中に DB を入れ替える: 終了と同じくコアに片付けさせてから（待つのは timeoutMs まで）、入れ替えて起こし直す。入れ替えられなければ、どうなったかの文を返す */
+  async replace(choice: RestoreChoice, timeoutMs: number): Promise<string | null> {
+    if (this.closing || this.state !== "ready" || !this.child) return "Kickoff のコアが動いていないので、いまは戻せません";
+    const child = this.child;
+    this.opts.log("DB を入れ替えるので、コアを止めます");
+    this.transition("restarting");
+    this.watchdog.stop();
+    this.lastAwake = null;
+    // DB を開いたままのコアを残して入れ替えない
+    if ((await this.closeChild(child, timeoutMs)) === "terminated") await killCore(child, this.exited);
+    await this.stopLeftovers();
+    const before = this.ready?.databaseMark;
+    const failed = await this.respawn("quit", choice);
+    if (failed === null || this.ready?.databaseMark !== before) return null;
+    return (this.state as CoreState) === "ready" ? `控えに戻せなかったので、元のまま起動し直しました。${failed}` : `控えに戻せませんでした。${failed}`;
   }
 
   /** 利用者が起動し直す（止まった・応答しないとき）。動いているコアは止めて、終わったのを確かめてから作り直す */
@@ -190,7 +247,7 @@ export class CoreProcess {
     this.watchdog.stop();
     if (this.child) await killCore(this.child, this.exited);
     await this.stopLeftovers();
-    await this.respawn();
+    await this.respawn("crash");
   }
 
   /** 終了: close を頼み、exit を待つ。timeoutMs を過ぎたら kill（SIGTERM）して待たずに返す。どう終わったかを返す（終了の記録に書く） */

@@ -19,6 +19,9 @@ test("seedDevData: 開発の保存先がなければ、本番のデータを一�
   fs.writeFileSync(path.join(prod, "token"), "x".repeat(32));
   fs.writeFileSync(path.join(prod, "SingletonLock"), "");
   fs.mkdirSync(path.join(prod, "Cache"));
+  // 控えに関わるものは写さない（開発版で製品版の控えに戻すと、同じ本体になってしまう）。同じ名前でも、直下でなければ写す
+  for (const name of ["db-backups", "uploads-kept-20261223T000000Z", "notes/db-backups"]) fs.mkdirSync(path.join(prod, name), { recursive: true });
+  for (const name of ["kickoff.db.before-338", "kickoff.db-kept-20261223T000000Z", "db-restore.json"]) fs.writeFileSync(path.join(prod, name), "");
   // 本番のアプリが開いたままの（WAL に書きかけがある）データベース
   const db = new DatabaseSync(path.join(prod, "kickoff.db"));
   db.exec("PRAGMA journal_mode = WAL; CREATE TABLE projects (name TEXT); INSERT INTO projects VALUES ('kickoff');");
@@ -32,7 +35,8 @@ test("seedDevData: 開発の保存先がなければ、本番のデータを一�
   assert.ok(fs.existsSync(path.join(dev, "token")));
   assert.ok(!fs.existsSync(path.join(dev, "SingletonLock")));
   assert.ok(!fs.existsSync(path.join(dev, "Cache")));
-  assert.ok(!fs.existsSync(path.join(dev, "kickoff.db-wal")));
+  assert.deepEqual(fs.readdirSync(dev).sort(), ["Local Storage", "kickoff.db", "notes", "token"]);
+  assert.ok(fs.existsSync(path.join(dev, "notes", "db-backups")));
   const copy = new DatabaseSync(path.join(dev, "kickoff.db"));
   assert.deepEqual(copy.prepare("SELECT name FROM projects").all().map((r) => r.name), ["kickoff"]);
   // 写した先は別の本体: 本体の ID を作り直し、端末の表と Kickoff が作ったセッションの覚えを空にする（本番の DB は変えない）

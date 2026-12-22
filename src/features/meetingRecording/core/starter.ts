@@ -41,6 +41,8 @@ async function readyOptions(d: StarterDeps) {
 }
 
 const newRecorderId = (at: Date) => `${recordingStamp(at).replace(/\D/g, "")}-${randomBytes(3).toString("hex")}`;
+/** 録音の区切りの置き場の名前か（同じ場所にあるログのフォルダなどと見分ける） */
+export const isRecorderId = (name: string): boolean => /^\d+-[0-9a-f]{6}$/.test(name);
 
 /** 録音のコマンドを起こしてもらう（起こせなければ行を消して投げる） */
 async function spawnFor(d: StarterDeps, row: RecordingRow, place: ResolvedPlace): Promise<number> {

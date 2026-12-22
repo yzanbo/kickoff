@@ -27,6 +27,8 @@ export function projectTrashKind(trashBin: Pick<TrashApi, "purgeAll">, deps: Cha
       // そのプロジェクトのほかのゴミ箱の行（先に消したファイル・チャット）を先に片付ける（置き場のフォルダ・会話記録のファイルを残さない）
       const others = deps.store.trash.list(item.project_id).filter((other) => other.id !== item.id);
       const { failures } = await trashBin.purgeAll(others, ctx);
+      // 終了で止まったら、まだ試していないものがある（このまま進むと、プロジェクトの行と一緒に消えて中身だけが残る）
+      ctx.signal.throwIfAborted();
       // AI の置き場にある会話は、消せなくても下で覚えに戻せる。ほかのものが残ったら、プロジェクトの行を残して次にやり直す
       const failed = failures.find((f) => !sessionOfRow(f.item)?.inPlace);
       if (failed) throw failed.error;

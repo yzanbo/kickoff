@@ -2,17 +2,17 @@ import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { storage } from "@/features/chat/ui/storage";
 import { CHAT_CLOSE_ACTION_LABELS, CHAT_CLOSE_ACTIONS, type ChatCloseAction } from "@/features/chat/ui/closeChat";
 import { BUSY_WORKPLACE_ACTION_LABELS, BUSY_WORKPLACE_ACTIONS, type BusyWorkplaceAction } from "@/features/chat/ui/workplace/busyWorkplace";
-import { CheckField, Field, SettingCheckField } from "@/foundation/ui/kit/Field";
+import { CheckField, SettingCheckField } from "@/foundation/ui/kit/Field";
 import { ChoiceField } from "@/foundation/ui/kit/ChoiceField";
 import { applySettings, useAppSettings } from "@/foundation/ui/settings/appSettings";
 import { AiCreateChatField } from "./AiCreateChatField";
 import { AiWriteOtherProjectsField } from "./AiWriteOtherProjectsField";
 import { ReadTimingField } from "./ReadTimingField";
 import { SettingsItems, SettingsMark } from "@/features/settings/ui";
+import { CHAT_EXPIRY_DAYS } from "@shared/chat/expiry";
 import {
   AI_CREATE_CHAT_ITEM_NAME,
   AI_WRITE_OTHER_PROJECTS_ITEM_NAME,
-  AUTO_ARCHIVE_ITEM_NAME,
   AUTO_RESUME_ITEM_NAME,
   BUSY_WORKPLACE_ITEM_NAME,
   CLOSE_ACTION_ITEM_NAME,
@@ -22,17 +22,7 @@ import {
   READ_TIMING_ITEM_NAME,
 } from "@shared/chat/settingsNames";
 
-/** 自動のアーカイブで選べる日数（null はしない） */
-const ARCHIVE_CHOICES: { value: number | null; label: string }[] = [
-  { value: null, label: "しない" },
-  { value: 1, label: "1 日" },
-  { value: 3, label: "3 日" },
-  { value: 7, label: "7 日" },
-  { value: 14, label: "14 日" },
-  { value: 30, label: "30 日" },
-];
-
-/** 設定: チャットの扱い（既読にするタイミング・完了したチャットの自動のアーカイブ・通信が切れて止まったときの自動の再開・✕ を押したときの扱い・アーカイブ・削除の前に確かめるか・その下に上の機能の欄（AI の切り替え・作業場所の移動の確かめ: providerSwitch・workplaceMove）・作業中の作業場所で始めるときの扱い・AI が子チャットを作るとき。変えたらすぐ保存する） */
+/** 設定: チャットの扱い（既読にするタイミング・通信が切れて止まったときの自動の再開・✕ を押したときの扱い・アーカイブ・削除の前に確かめるか・その下に上の機能の欄（AI の切り替え・作業場所の移動の確かめ: providerSwitch・workplaceMove）・作業中の作業場所で始めるときの扱い・AI が子チャットを作るとき。変えたらすぐ保存する） */
 export function ChatSettings() {
   const settings = useAppSettings().data;
   // ✕ を押したときの扱い（この Mac の画面の設定）
@@ -46,23 +36,6 @@ export function ChatSettings() {
       <div className="form">
         <SettingsMark id={READ_TIMING_ITEM_NAME.id}>
           <ReadTimingField />
-        </SettingsMark>
-        <SettingsMark id={AUTO_ARCHIVE_ITEM_NAME.id}>
-          <Field
-            label={AUTO_ARCHIVE_ITEM_NAME.label}
-            help="終わって既読になったチャットを、最後に動いてからこの日数がたったら、一覧からしまいます。未読・回答待ち・作業中・失敗した・固定したチャットはしまいません。会話の記録は残り、アーカイブ済みから戻せます。"
-          >
-            <select
-              value={settings.auto_archive_days ?? ""}
-              onChange={(e) => applySettings({ auto_archive_days: e.target.value ? Number(e.target.value) : null })}
-            >
-              {ARCHIVE_CHOICES.map((c) => (
-                <option key={c.label} value={c.value ?? ""}>
-                  {c.value === null ? c.label : `完了から ${c.label}たったら`}
-                </option>
-              ))}
-            </select>
-          </Field>
         </SettingsMark>
         <SettingsMark id={AUTO_RESUME_ITEM_NAME.id}>
           <CheckField
@@ -85,7 +58,7 @@ export function ChatSettings() {
           <SettingCheckField
             setting={storage.settings.confirmArchive}
             label={CONFIRM_ARCHIVE_ITEM_NAME.label}
-            help="切ると、右クリックのメニュー・まとめての操作・✕ などからすぐアーカイブします。確かめのダイアログの「次からは確かめずにアーカイブする」でも切れます。"
+            help={`切ると、右クリックのメニュー・まとめての操作・✕ などからすぐアーカイブします（${CHAT_EXPIRY_DAYS} 日たつとゴミ箱に入ります）。固定したチャットは、切っていても確かめます。確かめのダイアログの「次からは確かめずにアーカイブする」でも切れます。`}
           />
         </SettingsMark>
         <SettingsMark id={CONFIRM_RESTORE_ITEM_NAME.id}>

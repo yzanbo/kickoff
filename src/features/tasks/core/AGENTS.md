@@ -12,6 +12,7 @@ AI がタスクとタスク候補を扱うツール（kickoff_chat の 8 つ）�
 - `reviewEdits.ts`・`reviewRoundModel.ts`・`reviewSnapshot.ts`・`viewpointEdits.ts`・`aiTaskReviews.ts`: レビューの回と観点
 - `findingEdits.ts`・`findingModel.ts`・`fixTargets.ts`・`db/fixRecords.ts`: 指摘のチップ・答え・☑・AI が変えられる状態の組（`AI_FINDING_MOVES`）と修正の記録
 - `cleanup.ts`・`cleanupModel.ts`: 片付けの知らせ（印・戻す先・［片付ける］・×）
+- `afterRestore.ts`: DB を控えに戻したあと、DB より新しいタスクの控えを別の名前で写して残す（ゴミ箱の直しより先）
 
 ## 決まり
 - タスクを削除したら `tasks` の知らせに `deleted` を付け、別ウィンドウに残る詳細も閉じる。

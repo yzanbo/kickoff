@@ -3,7 +3,6 @@ import type { DatabaseSync, SQLOutputValue } from "node:sqlite";
 import type { Chat, GitHubLink } from "@shared/chat/types";
 import type { AppSettings } from "@shared/foundation/contract/settings";
 import { bit, updateRow, type Notify } from "@/foundation/core/db/common";
-import { tx } from "@/foundation/core/db/tx";
 import { chatsTable } from "@/features/chat/core/schema";
 import { CHAT_COLUMNS, type ChatFilter, type ChatPatch, type NewChat } from "./types";
 import { createChatArchive } from "./chatArchive";
@@ -11,6 +10,7 @@ import { createChatParents } from "./chatParents";
 import { createChatNotes } from "./chatNotes";
 import { createChatFailure } from "./chatFailure";
 import { createChatRestrictions } from "./chatRestrictions";
+import { createChatKeep } from "./chatKeep";
 import { createChatResume } from "./chatResume";
 import { rememberChatSession } from "./agentSessions";
 import type { LogRevisions } from "./logRevisions";
@@ -18,8 +18,8 @@ import { withLazyTask } from "./lazyTask";
 import type { ChatTaskOf } from "@/features/chat/core/ports";
 
 /**
- * チャット（chats の表。エージェントとの会話。記録は events.ts）。Kickoff のゴミ箱に入れたチャット（trashed_at がある）は、get・一覧・子孫などのふだんの読み取りから外す（消したのと同じに見せる）。ゴミ箱から扱うのは trashedWith / untrash / purgeTrashed だけ。
- * taskOf: 添えるタスクを決める関数（tasks が登録したもの。読まれたときに引く）
+ * チャット（chats の表。エージェントとの会話。記録は events.ts）。Kickoff のゴミ箱に入れたチャット（trashed_at がある）は、get・一覧・子孫などのふだんの読み取りから外す（消したのと同じに見せる）。ゴミ箱から扱うのは trashedWith / trashedBelow / untrash / purgeTrashed だけ。
+ * taskOf: 添えるタスクを決める関数（tasks が登録したもの。読まれたときに引く）。taskFailed: それが失敗したとき（チャットの task は null にする）
  */
 export function createChatStore(
   db: DatabaseSync,
@@ -27,14 +27,15 @@ export function createChatStore(
   revisions: LogRevisions | undefined,
   settings: () => Pick<AppSettings, "sandbox_enabled_by_default" | "edit_scope_enabled_by_default">,
   taskOf: () => ChatTaskOf | null = () => null,
+  taskFailed: (err: unknown) => void = () => {},
 ) {
   // 行 ⇄ アプリの型は表の列の宣言（chatsTable）から（真偽値は 0 / 1。店の中だけの列は Chat に出さない。task は表の外から決める）
   const rows = chatsTable.on(db);
-  const toChat = (row: unknown): Chat => withLazyTask(rows.fromRow(row as Record<string, SQLOutputValue>) satisfies Omit<Chat, "task">, taskOf);
+  const toChat = (row: unknown): Chat => withLazyTask(rows.fromRow(row as Record<string, SQLOutputValue>) satisfies Omit<Chat, "task">, taskOf, taskFailed);
   // 表の店の get はゴミ箱のチャットを外し、文を覚えて使い回す（家系をたどると先祖ごとに呼ばれるため）
   const get = (id: number): Chat | undefined => {
     const row = rows.get(id);
-    return row ? withLazyTask(row satisfies Omit<Chat, "task">, taskOf) : undefined;
+    return row ? withLazyTask(row satisfies Omit<Chat, "task">, taskOf, taskFailed) : undefined;
   };
   /** 1 列だけ変えて、変更を知らせる（最後に動いた時刻は進めない: 並び順を変えない操作に使う） */
   const setColumn = (id: number, column: "unread" | "pinned" | "group_id", value: number | null): Chat => {
@@ -165,13 +166,14 @@ export function createChatStore(
     publish: (chat: Chat): void => onChange({ type: "chat", chat }),
     /**
      * Kickoff のゴミ箱に入れる（ids のチャットに入れた時刻と一緒に入れたゴミ箱の行を書く。ふだんの読み取りから外れるので、消したのと同じに知らせる）。
-     * 子孫も入れるなら呼ぶ側が ids に入れる
+     * 子孫も入れるなら呼ぶ側が ids に入れる。固定は外す（戻しても戻らない）。keepPinned = プロジェクト・ノートごと入れるとき
+     * （チャットを選んで消したわけではないので、戻せば固定も戻るよう印を残す）
      */
-    trash(ids: number[], itemId: string, at = systemClock.iso()): Chat[] {
+    trash(ids: number[], itemId: string, { at = systemClock.iso(), keepPinned = false }: { at?: string; keepPinned?: boolean } = {}): Chat[] {
       const chats = ids.map(get).filter((c): c is Chat => c !== undefined);
       // ゴミ箱に入れたら、起動したときの再開の確かめでもう聞かない（戻しても聞かない）
-      const stmt = db.prepare("UPDATE chats SET trashed_at = ?, trashed_with = ?, resume_pending = 0 WHERE id = ?");
-      for (const chat of chats) stmt.run(at, itemId, chat.id);
+      const stmt = db.prepare("UPDATE chats SET trashed_at = ?, trashed_with = ?, resume_pending = 0, pinned = pinned AND ? WHERE id = ?");
+      for (const chat of chats) stmt.run(at, itemId, bit(keepPinned), chat.id);
       for (const chat of chats) onChange({ type: "chat_deleted", id: chat.id, project_id: chat.project_id });
       return chats;
     },
@@ -179,13 +181,26 @@ export function createChatStore(
     trashedWith(itemId: string): Chat[] {
       return db.prepare("SELECT * FROM chats WHERE trashed_with = ? ORDER BY id DESC").all(itemId).map(toChat);
     },
+    /** そのゴミ箱の行のチャットの子孫で、先に別の行に入れたもの（親を完全に消すと、親子のつながりで行ごと消えるので、一緒に片付ける） */
+    trashedBelow(itemId: string): { id: number; trashed_with: string }[] {
+      return db
+        .prepare(
+          `WITH RECURSIVE below(id) AS (
+             SELECT c.id FROM chats c JOIN chats p ON p.id = c.parent_chat_id WHERE p.trashed_with = ?
+             UNION SELECT c.id FROM chats c JOIN below b ON c.parent_chat_id = b.id
+           )
+           SELECT id, trashed_with FROM chats WHERE id IN (SELECT id FROM below) AND trashed_with <> ? ORDER BY id DESC`,
+        )
+        .all(itemId, itemId) as { id: number; trashed_with: string }[];
+    },
     /**
      * ゴミ箱から戻す（そのゴミ箱の行と一緒に入れたチャット）。親がもう消えた・ゴミ箱にあるチャットは親のないチャットにする。戻したチャットを知らせて返す
      */
     untrash(itemId: string): Chat[] {
       const rows = db.prepare("SELECT id, parent_chat_id FROM chats WHERE trashed_with = ? ORDER BY id").all(itemId) as { id: number; parent_chat_id: number | null }[];
       const ids = new Set(rows.map((r) => r.id));
-      db.prepare("UPDATE chats SET trashed_at = NULL, trashed_with = NULL WHERE trashed_with = ?").run(itemId);
+      // 消えるまでの日は、戻した日から数え直す（戻したそばから、また消える一覧に並ばないように）
+      db.prepare("UPDATE chats SET trashed_at = NULL, trashed_with = NULL, kept_from = ? WHERE trashed_with = ?").run(systemClock.iso(), itemId);
       for (const r of rows) {
         if (r.parent_chat_id === null || ids.has(r.parent_chat_id) || get(r.parent_chat_id)) continue;
         db.prepare("UPDATE chats SET parent_chat_id = NULL, parent_event_id = NULL, archived_with_parent = 0 WHERE id = ?").run(r.id);
@@ -194,19 +209,10 @@ export function createChatStore(
       for (const chat of chats) onChange({ type: "chat", chat });
       return chats;
     },
-    /**
-     * ゴミ箱の行と一緒に入れたチャットを本当に消す（会話の記録・送信待ちも。消したチャットを返す。知らせは出さない = もう画面にない）。
-     * ゴミ箱の別の行で待っている子は、先に親のないチャットにする（つないだままだと、外部キーで子の行まで消えて戻せなくなる）
-     */
+    /** ゴミ箱の行と一緒に入れたチャットを本当に消す（会話の記録・送信待ちも。消したチャットを返す。知らせは出さない = もう画面にない） */
     purgeTrashed(itemId: string): Chat[] {
       const chats = db.prepare("SELECT * FROM chats WHERE trashed_with = ? ORDER BY id DESC").all(itemId).map(toChat);
-      tx(db, () => {
-        db.prepare(
-          `UPDATE chats SET parent_chat_id = NULL, parent_event_id = NULL, archived_with_parent = 0
-           WHERE parent_chat_id IN (SELECT id FROM chats WHERE trashed_with = $item) AND trashed_with IS NOT $item`,
-        ).run({ item: itemId });
-        db.prepare("DELETE FROM chats WHERE trashed_with = ?").run(itemId);
-      });
+      db.prepare("DELETE FROM chats WHERE trashed_with = ?").run(itemId);
       for (const c of chats) revisions?.changed(c.id);
       return chats;
     },
@@ -221,8 +227,11 @@ export function createChatStore(
     },
     /** 未読の印を付ける・外す */
     setUnread: (id: number, unread: boolean) => setColumn(id, "unread", bit(unread)),
-    /** サイドバーの上に固定する・やめる */
-    setPinned: (id: number, pinned: boolean) => setColumn(id, "pinned", bit(pinned)),
+    /** サイドバーの上に固定する・やめる（やめたら、消えるまでの日をそこから数える。固定の間は数えないため） */
+    setPinned(id: number, pinned: boolean): Chat {
+      if (!pinned) db.prepare("UPDATE chats SET kept_from = ? WHERE id = ? AND pinned = 1").run(systemClock.iso(), id);
+      return setColumn(id, "pinned", bit(pinned));
+    },
     /**
      * 手動の並び（サイドバーの並び順「手動順」）を ids の順にする（position = 何番目か。ほかのプロジェクトのチャットは無視し、
      * ids にないチャットはそのまま）。最後に動いた時刻は進めない。変わったチャットだけ知らせ、ids のうちこのプロジェクトのチャットを並びの順に返す
@@ -237,6 +246,7 @@ export function createChatStore(
     ...createChatFailure(db, onChange, get),
     ...createChatRestrictions(db),
     ...createChatResume(db),
+    ...createChatKeep(db),
     /** チャットをグループへ移す（null でグループから外す。同じプロジェクトのグループだけ: トリガーで守る） */
     setGroup: (id: number, groupId: number | null) => setColumn(id, "group_id", groupId),
     /**
@@ -259,25 +269,6 @@ export function createChatStore(
       const chat = get(id)!;
       onChange({ type: "chat", chat });
       return chat;
-    },
-    /**
-     * 完了したまま days 日たったチャットをアーカイブする（自動のアーカイブ）。アーカイブした数（子孫は数えない）を返す。
-     * 完了 = 終わっていて（完了・中断）、未読の印がなく、固定していないもの（失敗・作業中・固定したものはしない）。
-     * 子チャットは親と一緒にしまうので、見るのは親のないチャットだけ。しまっていない子孫も、どれも同じく完了したまま days 日たっていなければしまわない
-     */
-    archiveStale(days: number, now = new Date(systemClock.now())): number {
-      const before = new Date(now.getTime() - days * 86_400_000).toISOString();
-      const stale = (c: Pick<Chat, "status" | "unread" | "active_at">) => (c.status === "completed" || c.status === "cancelled") && !c.unread && c.active_at < before;
-      const rows = db
-        .prepare("SELECT id FROM chats WHERE archived_at IS NULL AND trashed_at IS NULL AND parent_chat_id IS NULL AND status IN ('completed', 'cancelled') AND unread = 0 AND pinned = 0 AND active_at < ?")
-        .all(before) as { id: number }[];
-      let count = 0;
-      for (const { id } of rows) {
-        if (!descendants(id).every((c) => c.archived_at !== null || stale(c))) continue;
-        archive(id, true, now);
-        count++;
-      }
-      return count;
     },
     /** その作業場所（ワークツリー）を使っているチャット */
     inWorktree,

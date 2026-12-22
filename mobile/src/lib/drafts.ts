@@ -82,6 +82,9 @@ export function forgetChat(d: HostDrafts, chatId: number): HostDrafts {
   return { ...d, chats, questions };
 }
 
+/** 書きかけの残っているチャット（チャット欄・質問） */
+export const draftedChatIds = (d: HostDrafts): number[] => [...new Set([...Object.keys(d.chats), ...Object.keys(d.questions)])].map(Number);
+
 /** 保管庫の 1 つの値に入れる文字の数（SecureStore は 1 つの値が 2048 バイトまで。日本語は 1 文字 3 バイトなので 600 文字ずつに分ける） */
 export const CHUNK_CHARS = 600;
 

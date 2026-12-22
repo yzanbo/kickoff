@@ -52,7 +52,7 @@ const ARCHIVE_KEY = "archive";
  */
 export function cleanupChecksOf(c: ClosingChoices, labelOf: (w: GitWorktree) => string): CleanupCheck[] {
   return [
-    ...(c.openChats > 0 ? [{ key: ARCHIVE_KEY, label: ARCHIVE_CHATS_LABEL, help: archiveChatsHelp(c.openChats) }] : []),
+    ...(c.openChats > 0 ? [{ key: ARCHIVE_KEY, label: ARCHIVE_CHATS_LABEL, help: archiveChatsHelp(c) }] : []),
     ...c.worktrees.map((w) => ({ key: w.path, label: `ワークツリー「${labelOf(w)}」を消す`, help: "片付けたあと、ワークツリーを消すダイアログを出します" })),
   ];
 }

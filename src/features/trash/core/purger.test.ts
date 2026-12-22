@@ -62,7 +62,7 @@ test("まとめて消す順番を種類が決められる。試さなかった�
       for (const item of [...items].sort((x, y) => y.label.localeCompare(x.label)).slice(0, 2)) seen.push(`${item.label}:${(await purge(item))?.kind ?? null}`);
     },
   });
-  const { outcomes, failures } = await t.trashBin.purgeAll(t.rows, { limited: true });
+  const { outcomes, failures } = await t.trashBin.purgeAll(t.rows, { limited: true, signal: new AbortController().signal });
   assert.deepEqual(seen, ["c:purged", "b:null"]);
   assert.deepEqual([outcomes.size, failures.map((f) => f.item.label)], [1, ["b"]]);
   assert.deepEqual(t.rows.map((r) => Boolean(t.store.trash.get(r.id))), [true, true, false]);

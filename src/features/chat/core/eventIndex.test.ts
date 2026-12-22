@@ -121,6 +121,7 @@ function eventCalls(store: Store): Record<keyof Store["events"], () => void> {
     copy: () => e.copy(chat, other, b),
     remapSession: () => e.remapSession(chat, "s1", "s2"),
     deleteFrom: () => e.deleteFrom(chat, b),
+    purgeBatch: () => e.purgeBatch(other),
   };
 }
 

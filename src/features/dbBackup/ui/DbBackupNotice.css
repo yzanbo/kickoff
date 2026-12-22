@@ -1,0 +1,13 @@
+/* ==== DB の控えの知らせの行（場所を開くボタンを右に添える） ==== */
+@layer feature {
+  .db-backup-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .db-backup-line + .db-backup-line {
+    margin-top: 4px;
+  }
+}

@@ -4,8 +4,6 @@ import { AI_WRITE_SETTING_LABELS } from "./aiWritePolicy";
 
 export const CHATS_SECTION_NAME = { scope: "app", id: "chats", label: "チャット", words: ["chatto", "chat", "chats", "archive"] } as const satisfies SettingsSectionName;
 /** アプリの設定の「ゴミ箱と整理」の欄 */
-export const ARCHIVE_CLEANUP_ITEM_NAME = { scope: "app", section: "trash", id: "chat-archive-cleanup", label: "アーカイブ済みのチャットを整理", words: ["あーかいぶずみのちゃっとをせいり", "せいり", "seiri", "archive", "archived", "cleanup"] } as const satisfies SettingsItemName;
-/** アプリの設定の「ゴミ箱と整理」の欄 */
 export const ORPHAN_SESSIONS_ITEM_NAME = { scope: "app", section: "trash", id: "chat-orphan-sessions", label: "どのチャットも使っていない会話記録", words: ["どのちゃっともつかっていないかいわきろく", "かいわきろく", "kaiwakiroku", "session", "sessions", "orphan"] } as const satisfies SettingsItemName;
 /** アプリの設定の「ゴミ箱と整理」の欄（片付けが止まっているときだけ中身が出る） */
 export const SESSION_CLEANUP_ITEM_NAME = { scope: "app", section: "trash", id: "chat-session-cleanup", label: "片付けられていない AI の会話", words: ["かたづけられていないえーあいのかいわ", "かたづけ", "katazuke", "session", "cleanup", "codex", "gemini"] } as const satisfies SettingsItemName;
@@ -17,13 +15,6 @@ export const READ_TIMING_ITEM_NAME = {
   id: "chat.readTiming",
   label: "既読にするタイミング",
   words: ["きどくにするたいみんぐ", "きどく", "kidoku", "read", "mark as read", "unread", "みどく", "timing"],
-} as const satisfies SettingsItemName;
-export const AUTO_ARCHIVE_ITEM_NAME = {
-  scope: "app",
-  section: "chats",
-  id: "chat.autoArchive",
-  label: "完了したチャットを自動でアーカイブ",
-  words: ["かんりょうしたちゃっとをじどうであーかいぶ", "じどうであーかいぶ", "jidou", "auto archive", "archive", "days"],
 } as const satisfies SettingsItemName;
 export const AUTO_RESUME_ITEM_NAME = {
   scope: "app",
@@ -85,7 +76,6 @@ export const AI_WRITE_OTHER_PROJECTS_ITEM_NAME = {
 /** 「チャット」の節が自分で描く項目の並び（画面の上から順。drawnSettingsItems でこの順に登録する） */
 export const CHATS_DRAWN_ITEMS: readonly SettingsItemName[] = [
   READ_TIMING_ITEM_NAME,
-  AUTO_ARCHIVE_ITEM_NAME,
   AUTO_RESUME_ITEM_NAME,
   CLOSE_ACTION_ITEM_NAME,
   CONFIRM_ARCHIVE_ITEM_NAME,
@@ -99,5 +89,5 @@ export const CHATS_DRAWN_ITEMS: readonly SettingsItemName[] = [
 /** chat の設定の名前の束（画面の並び） */
 export const CHAT_SETTINGS_NAMES: FeatureSettingsNames = {
   sections: [CHATS_SECTION_NAME],
-  items: [...CHATS_DRAWN_ITEMS, SESSION_CLEANUP_ITEM_NAME, ARCHIVE_CLEANUP_ITEM_NAME, ORPHAN_SESSIONS_ITEM_NAME],
+  items: [...CHATS_DRAWN_ITEMS, SESSION_CLEANUP_ITEM_NAME, ORPHAN_SESSIONS_ITEM_NAME],
 };

@@ -222,13 +222,22 @@ CREATE INDEX idx_chat_events_upload ON chat_events(type) WHERE type IN ('user', 
 `;
 
 /**
- * v39: AI の会話の後始末。
+ * v39: 30 日で消すための列。kept_from は「あと 30 日残す」・ゴミ箱やアーカイブから戻した・固定を外した時刻（NULL = どれもしていない。最後に動いた日と
+ * 並べて、新しい方から数える）。アーカイブすると固定も外れる決まりになったので、前からあるアーカイブ済みの固定も外す（残すと、いつまでも消えない）
+ */
+export const CHAT_SCHEMA_V39 = `
+ALTER TABLE chats ADD COLUMN kept_from TEXT CHECK (kept_from <> '');
+UPDATE chats SET pinned = 0 WHERE archived_at IS NOT NULL AND pinned = 1;
+`;
+
+/**
+ * v40: AI の会話の後始末。
  * - session_sources: 会話（session_id）と、その写し元（source_id。さかのぼった先まで全部）。写した会話が残る間は写し元を消さない（Gemini の大きな
  *   ファイルは写し元のフォルダを指し、Codex は写し元を消すのを断る）。source_provider・source_cwd は、写し元を agent_sessions に戻すときに使う。
  *   前からある子チャットの分は、移行が sessions/sessionLineage.ts の読み方で埋める
  * - restored_sessions: ゴミ箱から「元に戻す」で戻した会話（どのチャットも使っていなくても片付けない）。checked_at は、AI の側にまだあるかを最後に確かめた時刻（NULL = まだ）
  */
-export const CHAT_SCHEMA_V39 = `
+export const CHAT_SCHEMA_V40 = `
 CREATE TABLE session_sources (
   session_id TEXT NOT NULL CHECK (session_id <> ''),
   source_id TEXT NOT NULL CHECK (source_id <> '' AND source_id <> session_id),
@@ -247,10 +256,10 @@ CREATE TABLE restored_sessions (
 `;
 
 /**
- * v40: AI の会話の片付けが、続けてできていない理由。scope は調べる相手（いまは 'sibling' = もう片方の Kickoff の DB だけ）、since は続けて失敗し始めた時刻。
+ * v41: AI の会話の片付けが、続けてできていない理由。scope は調べる相手（いまは 'sibling' = もう片方の Kickoff の DB だけ）、since は続けて失敗し始めた時刻。
  * 1 回でもできたら行を消す。Kickoff を毎日終える人でも「1 日続けて」を数えられるように、DB に置く
  */
-export const CHAT_SCHEMA_V40 = `
+export const CHAT_SCHEMA_V41 = `
 CREATE TABLE session_cleanup_health (
   scope TEXT PRIMARY KEY CHECK (scope <> ''),
   reason TEXT NOT NULL CHECK (reason <> ''),
@@ -331,6 +340,7 @@ export const chatsTable = table(
     context_auto_compact_window: col.int().nullable(),
     context_auto_compact_threshold: col.int().nullable(),
     context_auto_compact_enabled: col.bool().nullable(),
+    kept_from: col.time().nullable().hidden(),
   },
   { hide: { column: "trashed_at" } },
 );

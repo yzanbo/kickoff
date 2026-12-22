@@ -97,7 +97,7 @@ export type SessionHolderIds = (ids: readonly string[], db?: DatabaseSync) => Se
 
 /**
  * チャットに添えるタスクを決める（tasks が実装する。chat はタスクの表を読めないので、決め方だけを受ける）。
- * 店のチャットの task は、読まれたときにこれで決める（登録がなければ null）
+ * 店のチャットの task は、読まれたときにこれで決める（登録がなければ null）。決められなければ投げる（null は「タスクがない」）
  */
 export type ChatTaskOf = (chat: Chat) => ChatTask | null;
 

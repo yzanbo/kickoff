@@ -148,12 +148,42 @@ test("チャットを完全に消している途中の会話は、重なった�
   await t.api("DELETE /api/chats/:chatId", { params: { chatId: chat.id } });
   const purging = t.api("DELETE /api/trash/:itemId", { params: { itemId: t.store.trash.ofChat(chat.id)!.id } });
   await started.promise;
-  await t.sweepAfter(HOUR);
+  // 片付けは、消している途中のチャットの行の終わりを待つので、会話を行に足す所まで進んだかは、後ろに足した手で知る
+  const stepped = Promise.withResolvers<void>();
+  t.trashBin.addSweepStep(async () => stepped.resolve());
+  const swept = t.sweepAfter(HOUR);
+  await stepped.promise;
   assert.deepEqual([t.rows(), t.remembered()], [[], ["a"]]);
   answer.resolve();
-  await purging;
+  await Promise.all([purging, swept]);
   await t.sweepAfter(HOUR);
   assert.deepEqual([t.rows(), t.remembered(), [...t.provider.alive.keys()]], [[], [], []]);
+});
+
+test("親のチャットを完全に消すと、先にゴミ箱へ入れた子の AI の会話も消える（写した子が先、写し元の親が後）", async () => {
+  const t = prepare();
+  const parent = t.newChat(["p"]);
+  const child = t.newChat(["c"], parent.id);
+  t.copied("c", "p");
+  for (const { id } of [child, parent]) await t.api("DELETE /api/chats/:chatId", { params: { chatId: id } });
+  const res = await t.api("DELETE /api/trash/:itemId", { params: { itemId: t.store.trash.ofChat(parent.id)!.id } });
+  assert.deepEqual(res.body, { purged: 1, released: 0, kept: [] });
+  assert.deepEqual([[...t.provider.alive.keys()], t.provider.asked, t.remembered(), t.store.trash.ofChat(child.id)], [[], ["c", "p"], [], null]);
+});
+
+test("長い記録を消している途中で終わっても、使っていた会話は全部覚えに残り、次の片付けが拾える", async () => {
+  const t = prepare();
+  const chat = t.newChat(["old", "now"]);
+  for (let i = 0; i < 250; i++) t.store.events.add(chat.id, { type: "text", text: `発言 ${i}` });
+  t.store.events.add(chat.id, { type: "init", session_id: "old" });
+  // 会話の覚えを始める前からあるチャット
+  t.store.db.exec("DELETE FROM agent_sessions");
+  await t.api("DELETE /api/chats/:chatId", { params: { chatId: chat.id } });
+  const stopped = assert.rejects(t.trashBin.purge(t.store.trash.ofChat(chat.id)!), { name: "AbortError" });
+  t.trashBin.close();
+  await stopped;
+  assert.equal(t.store.events.sessionRecords(chat.id).length, 0, "会話の ID のある記録は、もう消えている");
+  assert.deepEqual([t.remembered(), t.provider.asked], [["now", "old"], []]);
 });
 
 test("一覧から選んで片付けた会話記録は、一度戻しても、また選んで片付けられる", async () => {

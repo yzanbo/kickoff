@@ -7,7 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 import { appDataDir } from "@/foundation/core/system/appEnv";
 import { realPathLoose } from "@/foundation/core/system/paths";
 import { timed } from "@/foundation/core/system/stallWatch";
-import { DB_FILE } from "@/foundation/core/db/db";
+import { DB_BACKUPS_FOLDER, DB_FILE, DB_RESTORE_FILE } from "@/foundation/core/db/db";
 import { heldSessionIds, type SessionHolders } from "./sessionUse";
 
 /**
@@ -18,7 +18,7 @@ export type SessionsUsedElsewhere = (ids: string[]) => Set<string> | "unreadable
 /** ほかの Kickoff の DB を調べる関数（holders: chat の表のほかで会話の ID を持つ所を、相手の DB で読む関数。createChat が渡す） */
 export type SiblingSessionCheck = (ids: string[], holders: SessionHolders) => Set<string> | "unreadable";
 
-/** 自分の保存先（dataDir）でない製品版・開発版の保存先の DB を調べる関数を作る（DB のファイルがなければ、その Kickoff は使っていない） */
+/** 自分の保存先（dataDir）でない製品版・開発版の保存先の DB を調べる関数を作る（DB のファイルも控えもなければ、その Kickoff は使っていない） */
 export function siblingSessionCheck(dataDir: string, appDataRoot: string): SiblingSessionCheck {
   const self = realPathLoose(dataDir);
   const others = [appDataDir(appDataRoot, "production"), appDataDir(appDataRoot, "development")].filter((dir) => realPathLoose(dir) !== self);
@@ -27,7 +27,11 @@ export function siblingSessionCheck(dataDir: string, appDataRoot: string): Sibli
     if (ids.length === 0) return used;
     for (const dir of others) {
       const file = path.join(dir, DB_FILE);
-      if (!fs.existsSync(file)) continue;
+      if (!fs.existsSync(file)) {
+        // DB だけがない（控えに戻している途中・壊れてまだ戻していない）なら、戻したあとに使うものが分からない
+        if ([DB_BACKUPS_FOLDER, DB_RESTORE_FILE].some((name) => fs.existsSync(path.join(dir, name)))) return "unreadable";
+        continue;
+      }
       const found = usedIn(file, ids, holders);
       if (found === "unreadable") return found;
       for (const id of found) used.add(id);

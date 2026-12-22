@@ -114,6 +114,7 @@ export const foundationArgs = {
     state: none,
     restart: none,
     wait: none,
+    restoreBackup: none,
   },
 } satisfies ArgSchemasFor<typeof FOUNDATION_IPC>;
 true satisfies Same<ArgsOfTable<typeof FOUNDATION_IPC>, ZodArgsOf<typeof foundationArgs>>;

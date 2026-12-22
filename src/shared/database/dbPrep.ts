@@ -61,9 +61,3 @@ export const hasConnectCommands = (prep: DbPrep | null) => Boolean(prep?.tunnel 
 
 /** 次に確かめる日を過ぎたか（今日を含む。today は YYYY-MM-DD） */
 export const isCheckDue = (checkOn: string | null, today: string) => checkOn !== null && checkOn <= today;
-
-/** この Mac のタイムゾーンの今日（YYYY-MM-DD） */
-export function localToday(now = new Date()): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}

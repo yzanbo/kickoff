@@ -61,11 +61,11 @@ test("節の途中の差し込み先: after 未指定は既定の settingsItemsO
       item("base2", "app", "chats", 30),
       item("afterA2", "app", "chats", 20, "chat.confirmDelete"),
       item("afterA1", "app", "chats", 5, "chat.confirmDelete"),
-      item("afterB", "app", "chats", 1, "chat.autoArchive"),
+      item("afterB", "app", "chats", 1, "chat.autoResume"),
     ]),
   );
   assert.deepEqual(settingsItemsOf("app", "chats").map((i) => i.id), ["base1", "base2"]);
   assert.deepEqual(settingsItemsOf("app", "chats", "chat.confirmDelete").map((i) => i.id), ["afterA1", "afterA2"]);
-  assert.deepEqual(settingsItemsOf("app", "chats", "chat.autoArchive").map((i) => i.id), ["afterB"]);
+  assert.deepEqual(settingsItemsOf("app", "chats", "chat.autoResume").map((i) => i.id), ["afterB"]);
   assert.deepEqual(settingsItemsOf("app", "chats", "missing"), []);
 });

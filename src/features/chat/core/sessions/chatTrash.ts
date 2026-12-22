@@ -12,6 +12,7 @@ import type { ChatAttachments } from "@/features/chat/core/ports";
 import { collectChatSessions, type RememberedSessions } from "./sessionCleanup";
 import type { SessionRemover } from "./sessionRemover";
 import { rememberSession } from "./sessionTrashKind";
+import type { Clock } from "@/foundation/core/clock";
 import { tx } from "@/foundation/core/db/tx";
 import { isInside, realPathLoose } from "@/foundation/core/system/paths";
 import type { PurgeContext, StoredTrashItem, TrashApi, TrashKindDef } from "@/features/trash/core/index";
@@ -28,6 +29,8 @@ export interface ChatPurgeDeps {
   store: Pick<ChatStoreDeps, "chats" | "events" | "agentSessions" | "logRevisions" | "db" | "projects" | "groups" | "trash" | "sessionUse" | "sessionSources" | "restoredSessions">;
   /** 使われなくなった AI の会話を消す */
   remover: SessionRemover;
+  /** 記録を少しずつ消す間に、ほかの処理へ順番を渡す時計 */
+  clock: Pick<Clock, "iso" | "sleep">;
   /** 添付の API（どこからも使われなくなった添付を消す） */
   attachments: Pick<ChatAttachments, "discard">;
   /** 上の機能の後片付け（AI の SQL の結果を書き出した CSV・チャット欄の外の画像の覚え。chat の onChatsPurged に登録したもの） */
@@ -70,7 +73,7 @@ export function trashChatRows(deps: ChatTrashDeps, chat: Chat, opts: { byChatId?
 }
 
 /**
- * ノートと一緒に、そのノートのチャット（フォルダならその中のノートのもの。子孫も）をゴミ箱の同じ行に入れる（一覧には 1 行で出る。作業中のものはそのまま）。
+ * ノートと一緒に、そのノートのチャット（フォルダならその中のノートのもの。子孫も）をゴミ箱の同じ行に入れる（一覧には 1 行で出る。戻すと固定も戻る。作業中のものはそのまま）。
  * 入れたチャットの数を返す
  */
 export function trashNoteChats(deps: Omit<ChatTrashDeps, "trashBin">, projectId: number, notePath: string, itemId: string): number {
@@ -81,7 +84,7 @@ export function trashNoteChats(deps: Omit<ChatTrashDeps, "trashBin">, projectId:
     ids.push(...family.map((c) => c.id));
   }
   if (ids.length === 0) return 0;
-  deps.store.chats.trash(ids, itemId);
+  deps.store.chats.trash(ids, itemId, { keepPinned: true });
   for (const id of ids) deps.runner.forget(id);
   return ids.length;
 }
@@ -113,8 +116,9 @@ export function restoreChatsOf(store: Pick<ChatStoreDeps, "chats">, itemId: stri
 
 /**
  * ゴミ箱の行と一緒に入れたチャットを本当に消す。記録が消える前に AI の会話と添付の候補を集め、行を消したあとで、
- * 残ったチャットが使っていないものだけを消す（ゴミ箱を通さない）。会話は、行を消すのと同じ取引で覚えに足しておき、
- * 消せなくても・途中で落ちても、毎時の片付けが拾えるようにする
+ * 残ったチャットが使っていないものだけを消す（ゴミ箱を通さない）。記録は少しずつ消す（1 回ごとにほかの処理へ順番を渡す）。
+ * 途中で止めたか落ちたら、次の片付けが続きから消す。会話は記録から読み取るので、記録が欠ける前に覚えに足しておき、
+ * 消せなくても・途中で落ちても、毎時の片付けが拾えるようにする（集め損ねた添付は、使われていないものの片付けが拾う）
  */
 export async function purgeChatsOf(deps: ChatPurgeDeps, itemId: string, ctx: PurgeContext): Promise<void> {
   const chats = deps.store.chats.trashedWith(itemId);
@@ -127,8 +131,11 @@ export async function purgeChatsOf(deps: ChatPurgeDeps, itemId: string, ctx: Pur
     // もうゴミ箱の行で待っている会話は、その行が片付ける
     const awaiting = sessionUse.awaiting(sessions.map((s) => s.id));
     for (const session of sessions) if (!awaiting.has(session.id)) rememberSession(deps.store, session);
-    deps.store.chats.purgeTrashed(itemId);
+    // ここから先は中身が欠けていくので、戻せないように印を付ける
+    deps.store.trash.startPurge(itemId, deps.clock.iso());
   });
+  for (const id of ids) while (deps.store.events.purgeBatch(id)) await deps.clock.sleep(0, ctx.signal);
+  deps.store.chats.purgeTrashed(itemId);
   await deps.remover.each(
     sessions.filter((s) => agentSessions.has(s.id) && !sessionUse.isHeld(s.id)),
     { id: (s) => s.id, provider: (s) => s.provider },
@@ -146,10 +153,20 @@ export async function purgeChatsOf(deps: ChatPurgeDeps, itemId: string, ctx: Pur
 
 /**
  * ゴミ箱の種類のうちチャットが扱うもの（チャットの行・ノート・プロジェクトのどれから戻しても、一緒に入れたチャットを戻し、本当に消すときは一緒に消す）。
+ * 先に別の行に入れた子孫のチャットも、親と一緒に本当に消す（その行・AI の会話・添付も片付ける）。
  * ノートを別の名前で戻したら、ノートのチャットの note_path も付け替える。createChat が 1 つずつ trash の registerKind に渡す
  */
-export function chatTrashKinds(deps: ChatPurgeDeps): TrashKindDef[] {
-  const purge = (item: StoredTrashItem, ctx: PurgeContext) => purgeChatsOf(deps, item.id, ctx);
+export function chatTrashKinds(trashBin: Pick<TrashApi, "purge">, deps: ChatPurgeDeps): TrashKindDef[] {
+  const purge = async (item: StoredTrashItem, ctx: PurgeContext) => {
+    const nested = [...new Set(deps.store.chats.trashedBelow(item.id).map((c) => c.trashed_with))];
+    // 途中で止まっても次の片付けが続きから消し、その間に子だけを戻せないように、先に全部へ印を付ける
+    if (nested.length > 0) for (const id of [item.id, ...nested]) deps.store.trash.startPurge(id, deps.clock.iso());
+    for (const id of nested) {
+      const child = deps.store.trash.get(id);
+      if (child) await trashBin.purge(child, ctx);
+    }
+    await purgeChatsOf(deps, item.id, ctx);
+  };
   const file: TrashKindDef = {
     kind: "file",
     restore: (item, restoredPath) => {

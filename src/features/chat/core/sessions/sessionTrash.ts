@@ -6,6 +6,7 @@ import type { SessionTrashCause, SessionTrashDetails } from "@shared/trash/types
 import { errorMessage } from "@shared/foundation/errors";
 import { tx } from "@/foundation/core/db/tx";
 import type { AgentSessionRow } from "@/features/chat/core/db/agentSessions";
+import type { SessionTrash } from "@/features/chat/core/sessionSwitch";
 import type { ChatStoreDeps } from "@/features/chat/core/stores";
 import type { TrashApi } from "@/features/trash/core/index";
 import { removalBudget, type AgentProvider, type RemovalBudget, type SessionDisposer } from "@/features/ai/core";
@@ -51,6 +52,16 @@ export const sessionRowDetails = (session: { session_id: string; provider: Provi
   ...(session.cwd ? { cwd: session.cwd } : {}),
   cause,
 });
+
+/** 新しい会話に乗り換えたチャットの、古い会話記録のファイルをゴミ箱へ入れる（ほかの Kickoff が使っているか、使っているかが分からなければ残す） */
+export function switchedSessionTrash(deps: { store: Pick<ChatStoreDeps, "projects">; trashBin: Pick<TrashApi, "putPath">; sessionsElsewhere?: SessionsUsedElsewhere }): SessionTrash {
+  return async (sessionId, file, { chat, label }) => {
+    const elsewhere = deps.sessionsElsewhere?.([sessionId]);
+    if (elsewhere === "unreadable" || (elsewhere && elsewhere.size > 0)) return;
+    const cwd = chat.worktree_path ?? deps.store.projects.get(chat.project_id)?.repo_path ?? null;
+    await deps.trashBin.putPath(file, { projectId: chat.project_id, label, kind: "session", companions: [sessionCompanion(file)], details: sessionRowDetails({ session_id: sessionId, provider: chat.provider, cwd }, "switched") });
+  };
+}
 
 /** 使われなくなった会話をゴミ箱へ入れて忘れる。入れた数を返す（1 件の失敗では止めない） */
 export async function sweepUnusedSessions(deps: SessionSweepDeps): Promise<number> {

@@ -18,7 +18,7 @@ src/
     core/          コアの土台（Kernel・CoreFeature・db/・http/・bus・clock・system/・platform/・workplace/・files/・watch/・aiTools/・settings/・host/・testing/）
     ui/            画面の土台（store/・query/・storage/・api/・navigation/・points・kit/・hooks/・lib/・workplace/・document/・external/・commands/・shell/・theme/・styles/）
     desktop/       メインプロセスの土台（parts・app/・ipc/・platform/・notifications/・terminal/・diagnostics/）と preload/
-  features/<機能>/ 機能（3 章の 45 個）
+  features/<機能>/ 機能（3 章の 46 個）
     core/          コアの部分（index.ts が createX を出す・schema.ts・routes・tools.ts・db/・testing.ts）
     ui/            画面の部分（index.ts・contributes.ts・storage.ts・api・部品と隣の CSS・testing.ts）
     desktop/       メインの部分（browser・diagnostics・updates だけ）
@@ -82,31 +82,33 @@ scripts/  docs/    道具と文書
 | 18 | `providerSwitch` | AI を替えて会話を続ける |
 | 19 | `workplaceMove` | チャットの作業場所を変える |
 | 20 | `queue` | 送信待ちの画面と、起動したときの再開の確かめ |
-| 21 | `projectTrust` | プロジェクトの信頼（AI の設定の置き場を見つける・聞く・覚える・各 AI に渡す・取り消す・MCP の様子） |
+| 21 | `projectTrust` | プロジェクトの信頼（AI の設定の置き場を見つけて聞く・各 AI に渡す・MCP の様子） |
 | 22 | `userView` | AI が利用者の画面を知る |
 | 23 | `notifications` | 通知 |
 | 24 | `conversation` | 会話の画面（流れ・発言・ツールの表示・検索・状態の行・動き・承認・巻き戻し） |
 | 25 | `chatList` | チャットの並べ方と見せ方（まとめ方・カードと行・その操作・選択・状態ごとの一覧） |
 | 26 | `chatPanel` | チャットのパネル（タブのまとまり・新しいチャット・右の欄・連動・別ウィンドウ） |
-| 27 | `files` | ファイル（木・開く・保存・検索・置換・リンク） |
-| 28 | `aiConfig` | AI の設定（各 AI のプロジェクト・ホーム・管理者の設定ファイルの一覧・編集・伏せ字・前の中身・見張り・AI から開く） |
-| 29 | `git` | Git（状態・変更・コミット・履歴・ブランチ・差分） |
-| 30 | `docker` | Docker（compose・サービス・ログ・ポートの取り合い・全 Docker） |
-| 31 | `worktrees` | ワークツリー（作る・片付ける・実行環境・全変更） |
-| 32 | `github` | GitHub と CI（連携先・issue・PR・PR と CI の知らせ・全 GitHub） |
-| 33 | `notes` | ノート |
-| 34 | `tasks` | タスク（タスク候補・番号付きのフォルダ・状態・ステップ・控え・取り込み待ち・確かめ・チャットとのつながり・AI のツールと指示に添える文脈） |
-| 35 | `database` | DB クライアント（接続・SQL・テーブル・ER 図・ワーカー・全 DB） |
-| 36 | `terminal` | ターミナルと下のパネル |
-| 37 | `browser` | 埋め込みブラウザと AI のブラウザ操作 |
-| 38 | `ports` | ポートを使っているプロセス |
-| 39 | `voice` | 音声入力・音声モード（この Mac の声で読み上げ）・時刻付きの文字起こし |
-| 40 | `meetingRecording` | 会議の録音（ノートに録りながら文字にする・話者を分ける） |
-| 41 | `devices` | スマホ連携（ペアリング・端末・Tailscale・プッシュ） |
-| 42 | `diagnostics` | 診断 |
-| 43 | `updates` | 版と更新（版・ビルド番号の表示・新しい版を確かめて入れる） |
-| 44 | `sidebar` | サイドバー |
-| 45 | `board` | ボード |
+| 27 | `chatExpiry` | もうすぐ消えるチャット（30 日の一覧・片付け） |
+| 28 | `files` | ファイル（木・開く・保存・検索・置換・リンク） |
+| 29 | `aiConfig` | AI の設定（各 AI の設定ファイルの一覧・編集・伏せ字・前の中身・見張り） |
+| 30 | `git` | Git（状態・変更・コミット・履歴・ブランチ・差分） |
+| 31 | `docker` | Docker（compose・サービス・ログ・ポートの取り合い・全 Docker） |
+| 32 | `worktrees` | ワークツリー（作る・片付ける・実行環境・全変更） |
+| 33 | `github` | GitHub と CI（連携先・issue・PR・PR と CI の知らせ・全 GitHub） |
+| 34 | `notes` | ノート |
+| 35 | `tasks` | タスク（候補・フォルダ・状態・ステップ・控え・取り込み待ち・確かめ・チャットとのつながり・AI のツール） |
+| 36 | `database` | DB クライアント（接続・SQL・テーブル・ER 図・ワーカー・全 DB） |
+| 37 | `terminal` | ターミナルと下のパネル |
+| 38 | `browser` | 埋め込みブラウザと AI のブラウザ操作 |
+| 39 | `ports` | ポートを使っているプロセス |
+| 40 | `voice` | 音声入力・音声モード（この Mac の声で読み上げ）・時刻付きの文字起こし |
+| 41 | `meetingRecording` | 会議の録音（ノートに録りながら文字にする・話者を分ける） |
+| 42 | `devices` | スマホ連携（ペアリング・端末・Tailscale・プッシュ） |
+| 43 | `diagnostics` | 診断 |
+| 44 | `dbBackup` | DB の控え |
+| 45 | `updates` | 版と更新（版・ビルド番号の表示・新しい版を確かめて入れる） |
+| 46 | `sidebar` | サイドバー |
+| 47 | `board` | ボード |
 
 機能ではなく土台に置くもの:
 

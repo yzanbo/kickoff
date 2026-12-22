@@ -34,16 +34,14 @@ test("設定: 外部のブラウザ（既定は既定のブラウザ。EXTERNAL_
 
 test("設定・プロジェクトの API", async () => {
   const { call, api, project, store } = setup({ features: ["projects", "chat", "git", "settings", "childChats", "workplaceMove"] });
-  assert.equal((await call("PUT", "/api/settings", { auto_archive_days: 3 })).body.auto_archive_days, 3);
-  const invalid = await call("PUT", "/api/settings", { auto_archive_days: 999 });
+  assert.equal((await call("PUT", "/api/settings", { auto_resume_on_reconnect: false })).body.auto_resume_on_reconnect, false);
+  const invalid = await call("PUT", "/api/settings", { auto_resume_on_reconnect: "いいえ" });
   assert.equal(invalid.status, 400);
   assert.equal(invalid.body.error, "入力が正しくありません");
-  assert.equal((await call("GET", "/api/settings")).body.auto_archive_days, 3);
+  assert.equal((await call("GET", "/api/settings")).body.auto_resume_on_reconnect, false);
   const status = await api("GET /api/status");
   assert.equal(status.body.version, "0.1.0");
   assert.deepEqual(status.body.agents, { running: 0 });
-  // しないは null で保存する
-  assert.equal((await call("PUT", "/api/settings", { auto_archive_days: null })).body.auto_archive_days, null);
   // 圧縮前指示: 前後の空白を除き、空は 400（なしは null）
   assert.equal((await call("PUT", "/api/settings", { pre_compact_prompt: " ノート " })).body.pre_compact_prompt, "ノート");
   assert.equal((await call("PUT", "/api/settings", { pre_compact_prompt: "  " })).status, 400);

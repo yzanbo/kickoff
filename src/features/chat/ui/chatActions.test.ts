@@ -5,6 +5,7 @@ import { chatsApi } from "@/features/chat/ui/api/chats";
 import { setAskHost, type AskRequest } from "@/foundation/ui/kit/ask";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
+import { activeChats } from "./store/knownChats";
 import { storage } from "./storage";
 import { confirmArchiveChats, confirmDeleteChats } from "./chatActions";
 
@@ -56,6 +57,10 @@ test("1 件なら確かめの文に名前が入る（直に渡しても配列で
   );
   assert.deepEqual(fake.archived, [1, 1]);
   assert.deepEqual(fake.deleted, [1]);
+  // 30 日で消えることと、残し方を書く
+  const messages = asked.map((r) => (r.kind === "confirm" ? (r.message ?? "") : ""));
+  assert.match(messages[0] ?? "", /30 日たつと、ゴミ箱に入ります.*アーカイブせずに固定してください/s);
+  assert.match(messages[2] ?? "", /削除せずに固定してください/);
 });
 
 test("まとめては 1 件ずつ送り、断られたものを最後に 1 回だけ知らせる", async () => {
@@ -128,4 +133,35 @@ test("チェックせずに実行したら、次も確かめる", async () => {
   await confirmArchiveChats(chat);
   assert.equal(asked.length, 2);
   assert.equal(readSetting(storage.settings.confirmArchive), true);
+});
+
+test("固定したものを含むアーカイブ・削除は、「次からは確かめない」にしていても確かめ、固定が外れることを伝える", async () => {
+  const asked = answerAll();
+  writeSetting(storage.settings.confirmArchive, false);
+  writeSetting(storage.settings.confirmDelete, false);
+  const pinned = makeChat(11, { title: "残すつもり", pinned: true, archived_at: null });
+  const parent = makeChat(12, { title: "親", archived_at: null });
+  const old = makeChat(20, { title: "祖父母", archived_at: null });
+  const active = [pinned, parent, makeChat(13, { parent_chat_id: 12, pinned: true, archived_at: null }), old, makeChat(22, { parent_chat_id: 21, pinned: true, archived_at: null })];
+  const archived = [makeChat(21, { parent_chat_id: 20, archived_at: "2026-12-01T00:00:00Z" })];
+  const all = vi.spyOn(chatsApi, "allChats").mockImplementation(async (query) => (query?.archived ? archived : active));
+  onTestFinished(() => all.mockRestore());
+  await activeChats.reload();
+  const messages = () => asked.map((r) => (r.kind === "confirm" ? String(r.message) : ""));
+
+  assert.equal(await confirmArchiveChats(pinned), true);
+  assert.match(messages()[0], /固定も外れます。/);
+  assert.equal(await confirmDeleteChats([pinned, parent]), true);
+  assert.match(messages()[1], /固定したチャット 2 件も含みます（固定は外れます）。/);
+  // 親は固定していなくても、一緒に片付ける子が固定なら確かめる
+  assert.equal(await confirmArchiveChats(parent), true);
+  assert.match(messages()[2], /固定したチャット 1 件も含みます（固定は外れます）。/);
+  // 固定がなければ、これまでどおり聞かない
+  assert.equal(await confirmArchiveChats(makeChat(14, { archived_at: null })), true);
+  assert.equal(asked.length, 3);
+  // アーカイブした子の下の、一覧に戻して固定した孫も、一緒に片付くので数える
+  assert.equal(await confirmDeleteChats(old), true);
+  assert.match(messages()[3], /子チャット 2 件（孫も）も一緒に削除します。.*固定したチャット 1 件も含みます（固定は外れます）。/s);
+  assert.equal(await confirmArchiveChats(old), true);
+  assert.match(messages()[4], /固定したチャット 1 件も含みます（固定は外れます）。.*子チャット 1 件（孫も）も一緒にアーカイブします。/s);
 });

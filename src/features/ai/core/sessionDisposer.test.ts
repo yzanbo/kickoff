@@ -9,7 +9,7 @@ import { memoryDb } from "@/foundation/core/testing/memoryDb";
 import { createSessionDisposalStore } from "./db/sessionDisposals";
 import { oneAtATime, type SessionRemoval, type SessionRemoveResult } from "./providers/sessionRemoval";
 import type { AgentProvider } from "./providers/types";
-import { AI_SCHEMA_V40 } from "./schema";
+import { AI_SCHEMA_V41 } from "./schema";
 import { SessionDisposer } from "./sessionDisposer";
 
 const HOUR = 60 * 60 * 1000;
@@ -17,7 +17,7 @@ const guards = { stillUnused: () => true, relativesInUse: () => false };
 
 function prepare(removals: Partial<Record<ProviderId, SessionRemoval>>) {
   const db = memoryDb();
-  db.exec(AI_SCHEMA_V40);
+  db.exec(AI_SCHEMA_V41);
   onTestFinished(() => db.close());
   const clock = { now: Date.parse("2026-12-23T00:00:00Z") };
   const providers = Object.fromEntries(Object.entries(removals).map(([id, sessionRemoval]) => [id, { sessionRemoval }])) as unknown as Record<ProviderId, AgentProvider>;

@@ -1,7 +1,9 @@
 // 片付けのダイアログ（Mac）・片付けのボトムシート（スマホ）で選ぶもの（ワークツリー・チャットの扱い）と、初めの値・注意の決め方（純粋な関数）
+import { pinnedIncludedNote } from "@shared/chat/family";
 import type { Chat } from "@shared/chat/types";
 import { PR_STATE_LABELS, prStateOf } from "@shared/git/prState";
 import type { WorktreePrNotice, WorktreeRemovalInfo } from "@shared/git/types";
+import { TRASH_KEEP_DAYS } from "@shared/trash/types";
 import { removalNotes } from "./removal";
 
 /** ワークツリーの扱い（both = ワークツリーとブランチを消す / worktree = ワークツリーだけ消す / keep = 残す。名前は削除の確認と同じ） */
@@ -40,15 +42,16 @@ export function rootChatIds(chats: Pick<Chat, "id" | "parent_chat_id">[]): numbe
 }
 
 /**
- * 確認に出す注意（作業中のチャット・消すときの注意 removalNotes・チャットの削除）。
+ * 確認に出す注意（作業中のチャット・消すときの注意 removalNotes・固定したチャット・チャットの削除）。pinned は片付けるチャットとその子孫（別の作業場所のものも）の固定の数。
  * 消さないなら、ワークツリーの中身の注意は出さない
  */
-export function prNoticeWarnings(info: WorktreeRemovalInfo | undefined, running: number, action: PrWorktreeAction, chatAction: PrChatAction): string[] {
+export function prNoticeWarnings(info: WorktreeRemovalInfo | undefined, running: number, pinned: number, action: PrWorktreeAction, chatAction: PrChatAction): string[] {
   const removing = action !== "keep";
   return [
     running > 0 && (removing || chatAction !== "keep") && `作業中のチャットが ${running} 件あります。終わってから片付けてください。`,
     ...(removing && info ? removalNotes(info, { deleteBranch: action === "both" }) : []),
-    chatAction === "delete" && "チャットを削除すると、元に戻せません。",
+    chatAction !== "keep" && pinnedIncludedNote(pinned),
+    chatAction === "delete" && `削除したチャットは Kickoff のゴミ箱に ${TRASH_KEEP_DAYS} 日入り、その間は Mac から戻せます。`,
   ].filter((w): w is string => Boolean(w));
 }
 

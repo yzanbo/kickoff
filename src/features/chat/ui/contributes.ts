@@ -8,7 +8,8 @@ import { chatTarget } from "./openTargets";
 import { chatItems, chatSection } from "./settings/appSettings";
 import { appHosts } from "@/foundation/ui/shell/points";
 import { aiOpenRequestsHost, chatSelectionHosts } from "./appHosts";
-import { archiveCleanupItem, chatTrashKind, cleanupTroublesItem, orphanSessionsItem, sessionTrashKind } from "./trash/trashParts";
+import { chatDraftCleanupHost } from "./chatDrafts";
+import { chatTrashKind, cleanupTroublesItem, orphanSessionsItem, sessionTrashKind } from "./trash/trashParts";
 import { keyItems } from "@/foundation/ui/commands";
 import { chatKeys } from "./keys";
 import { chatCommands } from "./chatCommands";
@@ -19,12 +20,12 @@ export const contributes = [
   settingsSections.item(chatSection),
   ...chatItems.map((i) => settingsItems.item(i)),
   appHosts.item(aiOpenRequestsHost),
+  appHosts.item(chatDraftCleanupHost),
   ...chatSelectionHosts.map((h) => appHosts.item(h)),
   // AI の open_tool_view で開くゴミ箱の行（ゴミ箱の画面は chat より下の projects が出すので、chat が登録する）
   aiToolViewItems.item(trashAiItem),
   trashKinds.item(chatTrashKind),
   trashKinds.item(sessionTrashKind),
-  settingsItems.item(archiveCleanupItem),
   settingsItems.item(cleanupTroublesItem),
   settingsItems.item(orphanSessionsItem),
   projectChats.item(chatsForProjects),

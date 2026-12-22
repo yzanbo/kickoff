@@ -1,10 +1,7 @@
-// ゴミ箱の取り決め（ルートは src/features/trash/core/routes/trash.ts）と、上の機能が受けるもの（アーカイブ済みのチャットの整理・持ち主のない会話記録。
+// ゴミ箱の取り決め（ルートは src/features/trash/core/routes/trash.ts）と、上の機能が受けるもの（持ち主のない会話記録。
 // 設定の「ゴミ箱と整理」が呼び、ルートは chat の src/features/chat/core/routes/sessions.ts）。どれも端末には開かない
 import { route, type Contract } from "@shared/foundation/contract";
 import type {
-  ArchiveCleanupBody,
-  ArchiveCleanupPreview,
-  ArchiveCleanupResult,
   OrphanSession,
   OrphanSessionsTrashBody,
   SessionCleanupTroubles,
@@ -30,13 +27,6 @@ export const trashContract = {
   "DELETE /api/trash/:itemId": route<never, TrashPurgeResult>(),
   /** 元に戻す（同じ名前があれば 409 と TRASH_RESTORE_EXISTS。rename なら「名前 2」で戻す） */
   "POST /api/trash/:itemId/restore": route<TrashRestoreBody, TrashRestoreResult>(),
-} as const satisfies Contract;
-
-export const archiveCleanupContract = {
-  /** アーカイブ済みのチャットの整理の見込み（days 日より前から動いていないもの） */
-  "GET /api/archive-cleanup": route<never, ArchiveCleanupPreview, { days: number }>(),
-  /** まとめてゴミ箱へ入れる */
-  "POST /api/archive-cleanup": route<ArchiveCleanupBody, ArchiveCleanupResult>(),
 } as const satisfies Contract;
 
 export const orphanSessionsContract = {

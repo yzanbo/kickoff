@@ -124,7 +124,7 @@
     "device": "open"
   },
   {
-    "route": "GET /api/archive-cleanup",
+    "route": "GET /api/chat-expiry",
     "device": "none"
   },
   {
@@ -186,6 +186,10 @@
   {
     "route": "GET /api/chats/:id/tool-image",
     "device": "open"
+  },
+  {
+    "route": "GET /api/db-backup",
+    "device": "none"
   },
   {
     "route": "GET /api/devices",
@@ -828,11 +832,19 @@
     "device": "open"
   },
   {
-    "route": "POST /api/archive-cleanup",
+    "route": "POST /api/captures",
     "device": "none"
   },
   {
-    "route": "POST /api/captures",
+    "route": "POST /api/chat-expiry/keep",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/chat-expiry/seen",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/chat-expiry/trash",
     "device": "none"
   },
   {
@@ -929,6 +941,10 @@
   },
   {
     "route": "POST /api/chats/:id/transcript",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/db-backup/dismiss",
     "device": "none"
   },
   {

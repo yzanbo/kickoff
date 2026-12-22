@@ -1,6 +1,6 @@
 // Kickoff のゴミ箱の操作（元に戻す・3 日を待たずに完全に消す・ゴミ箱に入れた直後の「元に戻す」の知らせ）。プロジェクトの「ゴミ箱」の画面・
 // 会話の中の kickoff-trash の行・ゴミ箱のプロジェクト・ファイル / ノート / チャット / プロジェクトを消したあとの知らせで共通に使う
-import { TRASH_KEEP_DAYS, TRASH_RESTORE_EXISTS, type TrashKind } from "@shared/trash/types";
+import { TRASH_KEEP_DAYS, TRASH_RESTORE_EXISTS, type TrashItem, type TrashKind } from "@shared/trash/types";
 import { ApiError } from "@/foundation/ui/api/http";
 import { trashApi } from "./api";
 import { confirm, reportFailure } from "@/foundation/ui/kit/ask";
@@ -61,8 +61,8 @@ export function showTrashedManyToast(items: readonly { id: string; label: string
 }
 
 /** 3 日を待たずに 1 件を完全に消す（確かめてから。済んだら、消した・残した理由を知らせて true。やめた・失敗したら false。失敗はお知らせ） */
-export async function purgeFromTrash(item: { id: string; label: string; kind: TrashKind }): Promise<boolean> {
-  const ok = await confirm({ title: `「${item.label}」を完全に消しますか？`, message: purgeMessage([item.kind]), confirmLabel: "完全に消す", danger: true });
+export async function purgeFromTrash(item: Pick<TrashItem, "id" | "label" | "kind" | "nested_chats">): Promise<boolean> {
+  const ok = await confirm({ title: `「${item.label}」を完全に消しますか？`, message: purgeMessage([item.kind], item.nested_chats), confirmLabel: "完全に消す", danger: true });
   if (!ok) return false;
   try {
     showToast(purgedText(await trashApi("DELETE /api/trash/:itemId", { params: { itemId: item.id } }), item.label));

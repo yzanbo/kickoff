@@ -27,6 +27,7 @@ import { cleanupRoutes } from "./routes/cleanups";
 import { WorktreeService } from "./service";
 import { worktreeToolGroup, worktreeTurnParts } from "./tools";
 import { registerWorktreeTrash } from "./trash";
+import { externalPlacesOf } from "./trashCopy";
 
 export type { WorktreeEnvService } from "./env/service";
 export type { AiWorktreeFinish } from "./aiFinish";
@@ -117,6 +118,11 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
   const aiFinish = new AiWorktreeFinish({ store: { projects, chats, events }, runner: deps.chat.runner, remover });
   // ゴミ箱から戻す: フォルダと git の管理フォルダを元の場所へ戻す（前の形の件は控えから作り直す）。3 日たったら控えの参照を消す
   registerWorktreeTrash(deps.trash, { projects, create, events: worktreeEvents, cleanups, publish: (e) => k.bus.publish(e) });
+  // 控えに戻すと、外付けの隠しフォルダにあるワークツリーは覚え書きがなくなり、どこにも出なくなる（大きいので動かさず、場所を知らせる）
+  deps.trash.repairSources.addOutside({
+    dirs: () => externalPlacesOf([...projects.list(), ...projects.trashed()]),
+    text: "控えを取ったあとに消したワークツリーが、外付けのディスクの隠しフォルダに残っています。",
+  });
   // ワークツリーを作る人（新しいチャット・AI の create_chat・作業場所の移動が、作業場所の土台から呼ぶ。作ったら実行環境を整える）
   k.workplace.provideCreator({
     createWorktree: async (target, branch, fromDir) => {

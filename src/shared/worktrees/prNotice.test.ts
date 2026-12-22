@@ -45,15 +45,17 @@ test("PR の知らせ: アーカイブ・削除するのは、親が一緒に入
 
 test("PR の知らせ: 注意は消すものに合わせて出す（残すならワークツリーの中身の注意は出さない）", () => {
   const all = info({ changes: 2, unpushed: 1, only_here: 3 });
-  assert.deepEqual(prNoticeWarnings(all, 0, "both", "archive"), [
+  assert.deepEqual(prNoticeWarnings(all, 0, 0, "both", "archive"), [
     "コミットしていない変更が 2 ファイルあります。ワークツリーと一緒にゴミ箱へ移ります（3 日は戻せます）。",
     "GitHub にプッシュしていないコミットが 1 件あります。",
     "このブランチにしかないコミットが 3 件あります。ブランチも消すと、これらのコミットもゴミ箱へ移ります（3 日は戻せます）。",
   ]);
-  assert.equal(prNoticeWarnings(all, 0, "worktree", "archive").length, 2);
-  assert.deepEqual(prNoticeWarnings(all, 0, "keep", "keep"), []);
-  assert.deepEqual(prNoticeWarnings(info(), 1, "keep", "archive"), ["作業中のチャットが 1 件あります。終わってから片付けてください。"]);
-  assert.deepEqual(prNoticeWarnings(undefined, 0, "keep", "delete"), ["チャットを削除すると、元に戻せません。"]);
+  assert.equal(prNoticeWarnings(all, 0, 0, "worktree", "archive").length, 2);
+  assert.deepEqual(prNoticeWarnings(all, 0, 2, "keep", "keep"), []);
+  assert.deepEqual(prNoticeWarnings(info(), 1, 0, "keep", "archive"), ["作業中のチャットが 1 件あります。終わってから片付けてください。"]);
+  assert.deepEqual(prNoticeWarnings(undefined, 0, 0, "keep", "delete"), ["削除したチャットは Kickoff のゴミ箱に 3 日入り、その間は Mac から戻せます。"]);
+  // 固定したチャットは、片付けると固定も外れるので先に伝える（チャットを残すなら出さない）
+  assert.deepEqual(prNoticeWarnings(info(), 0, 2, "worktree", "archive"), ["固定したチャット 2 件も含みます（固定は外れます）。"]);
 });
 
 test("PR の知らせ: チャットがなければチャットの扱いはそのまま。作業中のチャットがあれば、何かを片付ける選び方はできない", () => {

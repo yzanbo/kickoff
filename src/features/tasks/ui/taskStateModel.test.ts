@@ -156,14 +156,17 @@ test("完了・取消のダイアログのチェック: チャットがあれば
   assert.equal(both.openChats, 1);
   const checks = closingChecksOf(both, (w) => w.branch ?? "", true);
   assert.deepEqual(checks.map((c) => c.label), ["つないだチャットもアーカイブする", "続けてワークツリー「feat-a」を消す", "続けてワークツリー「feat-b」を消す"]);
-  assert.equal(checks[0]?.help(), "タスクのチャット 1 件（作業中のものはアーカイブしません）");
+  assert.equal(checks[0]?.help(), "タスクのチャット 1 件（作業中のものはアーカイブしません）。30 日たつと、ゴミ箱に入ります（その前の 7 日は「もうすぐ消えるチャット」に出ます）。");
+  // 固定したものを含むなら、固定が外れることも添える（アーカイブ済みの固定は数えない）
+  const pinned = closingChoicesOf([makeChat(1, { pinned: true }), makeChat(2), makeChat(3, { pinned: true, archived_at: "2026-12-01T00:00:00.000Z" })], []);
+  assert.equal(closingChecksOf(pinned, (w) => w.path, true)[0]?.help(), "タスクのチャット 2 件（作業中のものはアーカイブしません）。固定したチャット 1 件も含みます（固定は外れます）。30 日たつと、ゴミ箱に入ります（その前の 7 日は「もうすぐ消えるチャット」に出ます）。");
   assert.equal(checks[1]?.help(), "完了にしたあと、ワークツリーを消すダイアログを出します");
   assert.deepEqual(closingPicksOf(both, [false, false, true]), { archive: false, worktrees: [worktrees[1]] });
   assert.deepEqual(closingPicksOf(both, [true]), { archive: true, worktrees: [] });
 
   // チャットが全部アーカイブ済みなら、ワークツリーのチェックが先頭から並ぶ（取消の文）
-  const onlyWorktrees = { openChats: 0, worktrees };
+  const onlyWorktrees = { openChats: 0, pinnedChats: 0, worktrees };
   assert.equal(closingChecksOf(onlyWorktrees, (w) => w.path, false)[0]?.help(), "取消にしたあと、ワークツリーを消すダイアログを出します");
   assert.deepEqual(closingPicksOf(onlyWorktrees, [true, false]), { archive: false, worktrees: [worktrees[0]] });
-  assert.deepEqual(closingChecksOf({ openChats: 0, worktrees: [] }, (w) => w.path, true), []);
+  assert.deepEqual(closingChecksOf({ openChats: 0, pinnedChats: 0, worktrees: [] }, (w) => w.path, true), []);
 });

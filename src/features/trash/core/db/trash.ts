@@ -18,8 +18,8 @@ export interface NewTrashItem {
   trashed_at: string;
 }
 
-/** 店の中だけで使う形（種類ごとの覚え書き details も持つ） */
-export type StoredTrashItem = TrashItem & { details: TrashDetails };
+/** 店の中だけで使う形（種類ごとの覚え書き details と、完全に消し始めた時刻も持つ。一緒に消えるチャットの数は、画面に返すときに数える） */
+export type StoredTrashItem = Omit<TrashItem, "nested_chats"> & { details: TrashDetails; purge_started_at: string | null };
 
 /** チャットの名前（ゴミ箱のチャットも。もうないチャットは入れない） */
 type ChatTitles = (ids: readonly number[]) => Map<number, string>;
@@ -30,12 +30,23 @@ export interface TrashChats {
   titlesOf: ChatTitles;
   /** チャットのプロジェクト（ゴミ箱のもの・もうないものは null。AI の kickoff-trash で入れたものを出すゴミ箱） */
   projectOf(chatId: number): number | null;
+  /** その行と一緒に入れたチャットの子孫で、先に別の行に入れたものの数 */
+  nestedCount(itemId: string): number;
 }
 
 /** 会話記録の行の覚え書き（ほかの種類なら null） */
 export const sessionDetails = (row: { kind: TrashKind; details: TrashDetails }): SessionTrashDetails | null => (row.kind === "session" ? (row.details as SessionTrashDetails) : null);
 
 export type TrashStore = ReturnType<typeof createTrashStore>;
+
+/**
+ * DB を控えに戻したあと: 入れてからの日数を、戻すと決めた時刻 at から数え直す（控えが古いと、戻してすぐの片付けで消えるため）。
+ * プロジェクトの行からは、入れるときに選んだ「一緒に消す」を外す（控えのあとに戻して使っていたプロジェクトのノートを消さないため）
+ */
+export function restartTrashPeriods(db: DatabaseSync, at: string): void {
+  db.prepare("UPDATE trash_items SET trashed_at = ? WHERE trashed_at < ?").run(at, at);
+  db.prepare("UPDATE trash_items SET details = json_remove(details, '$.choices') WHERE kind = 'project'").run();
+}
 
 /** Kickoff のゴミ箱（trash_items の表）。中身のファイルは trash/TrashService が置き場に置き、ここは覚え書きだけ */
 export function createTrashStore(db: DatabaseSync, onChange: Notify) {
@@ -76,15 +87,22 @@ export function createTrashStore(db: DatabaseSync, onChange: Notify) {
     ofKind: (kind: TrashKind): StoredTrashItem[] => toItems(rows.list("kind = ?", [kind])),
     /** すべて（置き場の片付けで、覚え書きのないフォルダを見分けるのに使う） */
     all: (): StoredTrashItem[] => toItems(rows.list()),
-    /** 入れた時刻が before より前のもの（本当に消すもの） */
-    expiredBefore: (before: string): StoredTrashItem[] => toItems(rows.list("trashed_at < ?", [before])),
+    /** 片付けで本当に消すもの（入れた時刻が before より前のものと、日数に関わらず、前に消し始めて途中で終わったもの） */
+    toPurge: (before: string): StoredTrashItem[] => toItems(rows.list("trashed_at < ? OR purge_started_at IS NOT NULL", [before])),
+    /** 中身を消し始めた印を付ける（もう付いていればそのまま。一覧から外れるので知らせる） */
+    startPurge(id: string, at: string): void {
+      const item = rows.get(id);
+      if (!item || item.purge_started_at !== null) return;
+      rows.update(id, { purge_started_at: at });
+      changed(item.project_id);
+    },
     /** ゴミ箱に入れたチャットの行（チャットを指すもの） */
     ofChat(chatId: number): StoredTrashItem | null {
       const r = rows.one("kind = 'chat' AND chat_id = ?", [chatId]);
       return r ? toItems([r])[0] : null;
     },
     add(item: NewTrashItem): StoredTrashItem {
-      rows.insert({ ...item, origin: item.origin ?? null, is_dir: item.is_dir ?? false, details: item.details ?? {} });
+      rows.insert({ ...item, origin: item.origin ?? null, is_dir: item.is_dir ?? false, details: item.details ?? {}, purge_started_at: null });
       changed(item.project_id);
       return get(item.id)!;
     },
@@ -106,6 +124,8 @@ export function createTrashStore(db: DatabaseSync, onChange: Notify) {
       rows.update(id, { details: { ...item.details, kept_reason: reason, tried_at: triedAt } });
       changed(item.project_id);
     },
+    /** DB を控えに戻したあと: 入れてからの日数を at から数え直す */
+    restartPeriods: (at: string): void => restartTrashPeriods(db, at),
     /** 行を消す（戻した・本当に消した） */
     remove(id: string): void {
       const item = rows.get(id);

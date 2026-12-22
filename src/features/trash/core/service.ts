@@ -6,12 +6,14 @@ import { TRASH_KEEP_MS, type FileTrashDetails, type SessionTrashDetails, type Tr
 import type { NewTrashItem, StoredTrashItem, TrashChats, TrashStore } from "@/features/trash/core/db/trash";
 import { systemClock, type Clock } from "@/foundation/core/clock";
 import { Conflict, NotFound } from "@/foundation/core/errors";
+import type { RestoreContext, RestoreLeftover } from "@/foundation/core/feature";
 import { createPoller, type Poller } from "@/foundation/core/watch/poller";
 import type { PurgeContext, PurgeOutcome, TrashKindDef, TrashKindHandler } from "./kinds";
+import { TrashPurger, type PurgeAllResult } from "./purger";
 import { move } from "./trashFiles";
 import { restoreStored } from "./restoreFiles";
 import { readInbox } from "./inbox";
-import { TrashPurger, type PurgeAllResult } from "./purger";
+import { createRepairSources, repairTrash } from "./afterRestore";
 import { hold, measureLater, moveCompanions, moveTogether, storedParts, type StoredParts } from "./holder";
 
 /** 片付け（期限の来たものを本当に消す・AI が kickoff-trash で入れたものを覚える）を流す間隔 */
@@ -42,12 +44,11 @@ export class TrashService {
   private sweeping: Promise<void> | null = null;
   /** 動いている片付けのあとに、もう一度流す片付け（待っている頼みは 1 つにまとめる） */
   private sweepAgain: Promise<void> | null = null;
-  /** 本当に消す処理 */
   private readonly purger: TrashPurger;
 
   constructor(private readonly deps: TrashServiceDeps) {
-    this.purger = new TrashPurger({ items: deps.items, handlerOf: (kind) => this.handlers.get(kind), placeOf: (item) => this.placeOf(item), now: () => this.stamp() });
     this.poller = createPoller({ intervalMs: SWEEP_INTERVAL_MS, runAtStart: true, run: () => this.sweep(), clock: deps.clock ?? systemClock });
+    this.purger = new TrashPurger({ items: deps.items, handlerOf: (kind) => this.handlers.get(kind), placeOf: (item) => this.placeOf(item), now: () => this.stamp() });
   }
 
   /** 覚え書きの店（chat がチャットの行の中身を書く）と置き場 */
@@ -80,6 +81,24 @@ export class TrashService {
     this.sweepSteps.push(step);
   }
 
+  /** 控えに戻したあとの直し（afterRestore.ts）のために、上の機能が登録するもの */
+  readonly repairSources = createRepairSources();
+  /** 控えに戻したあとの直しが済んでいない間は、片付けも取り込みも止める（覚え書きが前に戻っていて、残すものまで消すため） */
+  private held = false;
+  holdSweep(): void {
+    this.held = true;
+  }
+  /** 控えに戻したあとの直し（afterRestore.ts）。投げたら、次の起動で直し終えるまで片付けを止めたままにする */
+  async repairAfterRestore(ctx: RestoreContext): Promise<RestoreLeftover[]> {
+    this.held = true;
+    const left = await repairTrash({ items: this.deps.items, dir: this.deps.dir, otherDirs: [...this.places.values()], sources: this.repairSources, placeOf: (item) => this.placeOf(item), handlerOf: (kind) => this.handlers.get(kind) }, ctx);
+    this.held = false;
+    // 控えのあとに AI が入れたものは、入れた時刻のファイルから取り込むので、日数はそのあとで数え直す
+    await this.importInbox();
+    this.deps.items.restartPeriods(new Date(ctx.decidedAt).toISOString());
+    return left;
+  }
+
   /** 種類ごとの扱いと置き場を登録する（チャット・プロジェクト・AI に見せないノートなど。trash は種類の中身を知らない） */
   registerKind({ kind, dir, ...handler }: TrashKindDef): void {
     this.handlers.set(kind, handler);
@@ -96,6 +115,10 @@ export class TrashService {
   useChats(chats: TrashChats): void {
     this.chats = chats;
     this.deps.items.useChatTitles(chats.titlesOf);
+  }
+  /** 完全に消すと一緒に消える、先に別の行に入れたチャットの数（TrashItem.nested_chats） */
+  nestedChats(item: StoredTrashItem): number {
+    return item.kind === "project" ? 0 : (this.chats?.nestedCount(item.id) ?? 0);
   }
 
   /** ファイル・フォルダを置き場へ移して覚える（なければ 404） */
@@ -176,6 +199,7 @@ export class TrashService {
    * 中身のないまま古くなったもの（途中で止まった）は消す。取り込んだ数を返す
    */
   async importInbox(): Promise<number> {
+    if (this.held) return 0;
     const found = await readInbox(this.deps.dir, (id) => Boolean(this.deps.items.get(id)), () => this.now());
     for (const entry of found) {
       const chatProject = entry.chatId !== null ? (this.chats?.projectOf(entry.chatId) ?? null) : null;
@@ -195,22 +219,22 @@ export class TrashService {
     return found.length;
   }
 
-  /** プロジェクトのゴミ箱（AI が入れたばかりのものも取り込んでから） */
+  /** プロジェクトのゴミ箱（AI が入れたばかりのものも取り込んでから。完全に消している途中のものは、もう戻せないので出さない） */
   async list(projectId: number): Promise<StoredTrashItem[]> {
     await this.importInbox().catch(() => 0);
-    return this.deps.items.list(projectId);
+    return this.deps.items.list(projectId).filter((item) => item.purge_started_at === null);
   }
 
   /**
    * 元に戻す。ファイルは元の場所へ（元の場所に同じ名前があれば、rename でなければ 409 と TRASH_RESTORE_EXISTS。rename なら「名前 2」などで戻す。
-   * 途中のフォルダがなければ作る）。完全に消している途中なら 409。チャット・プロジェクトは種類ごとの扱いで戻す
+   * 途中のフォルダがなければ作る）。チャット・プロジェクトは種類ごとの扱いで戻す
    */
   async restore(id: string, opts: { rename?: boolean } = {}): Promise<TrashRestoreResult> {
     // AI が kickoff-trash で入れたばかりで、まだ取り込んでいないもの（会話の中の「戻す」）も戻せるように
     if (!this.deps.items.get(id)) await this.importInbox().catch(() => 0);
     const item = this.deps.items.get(id);
     if (!item) throw new NotFound("ゴミ箱にありません（もう消えたか、戻したあとです）");
-    if (this.purger.isRunning(id)) throw new Conflict("いま完全に消している途中なので、元に戻せません");
+    if (this.purger.isPurging(item)) throw new Conflict("完全に消している途中なので、戻せません");
     const handler = this.handlers.get(item.kind);
     // 中身を自分で戻す種類は、戻せたら空になった入れ物を消す
     if (item.origin === null || handler?.ownsFiles) {
@@ -225,17 +249,10 @@ export class TrashService {
     return { path: target, renamed: target !== item.origin, note: typeof note === "string" ? note : null };
   }
 
-  /** 本当に消す（purger.ts） */
-  purge(item: StoredTrashItem, ctx?: PurgeContext): Promise<PurgeOutcome> {
-    return this.purger.purge(item, ctx);
-  }
-  purgeAll(items: readonly StoredTrashItem[], ctx: PurgeContext): Promise<PurgeAllResult> {
-    return this.purger.purgeAll(items, ctx);
-  }
-  /** 3 日を待たずに、利用者が選んだものを完全に消す（消した数・外した数・残したものを返す） */
-  purgeNow(ids: string[]): Promise<TrashPurgeResult> {
-    return this.purger.purgeNow(ids);
-  }
+  /** 本当に消す・まとめて消す・利用者が選んだものを待たずに完全に消す（purger.ts） */
+  purge(item: StoredTrashItem, ctx?: PurgeContext): Promise<PurgeOutcome> { return this.purger.purge(item, ctx); }
+  purgeAll(items: readonly StoredTrashItem[], ctx: PurgeContext): Promise<PurgeAllResult> { return this.purger.purgeAll(items, ctx); }
+  purgeNow(ids: string[]): Promise<TrashPurgeResult> { return this.purger.purgeNow(ids); }
 
   /**
    * 片付け（AI が入れたものを取り込み、3 日たったものを本当に消す）。動いている片付けがあれば、それが終わってからもう一度流す
@@ -243,6 +260,7 @@ export class TrashService {
    * 待っている頼みは 1 つにまとめる
    */
   sweep(): Promise<void> {
+    if (this.held) return Promise.resolve();
     if (this.sweeping) {
       this.sweepAgain ??= this.sweeping.then(() => {
         this.sweepAgain = null;
@@ -269,5 +287,6 @@ export class TrashService {
 
   close(): void {
     this.poller.stop();
+    this.purger.stop();
   }
 }

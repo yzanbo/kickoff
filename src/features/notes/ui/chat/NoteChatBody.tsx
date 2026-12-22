@@ -17,12 +17,12 @@ const SAVE_FAILED = "書きかけを保存できなかったので送りませ�
  * save = 送る前に書きかけを保存する（AI はファイルを読むので。保存できなければ送らない。見るだけのファイルは省く）。handle = 欄を外から動かす API（「ノートのチャットに追加」）
  */
 export function useNoteChat({ shown, save }: { shown: boolean; save?: () => Promise<boolean> }) {
-  const { body, pane, quickRef, ...layout } = useNoteChatLayout();
+  const { body, pane, slot, quickRef, ...layout } = useNoteChatLayout();
   const handle = useRef<NoteChatHandle | null>(null);
   const beforeSend = async () => {
     if (save && !(await save())) throw new Error(SAVE_FAILED);
   };
-  return { shown, body, pane, quickRef, handle, layout, beforeSend };
+  return { shown, body, pane, slot, quickRef, handle, layout, beforeSend };
 }
 
 type NoteChatState = ReturnType<typeof useNoteChat>;
@@ -31,7 +31,7 @@ type NoteChatState = ReturnType<typeof useNoteChat>;
 export function NoteChatHeadToggle({ chat }: { chat: NoteChatState }) {
   const { layout } = chat;
   if (!chat.shown) return null;
-  return <NoteChatToggle open={layout.chatOpen} quickHidden={layout.quickHidden} onOpenChange={layout.setChatOpen} onQuickHiddenChange={layout.setQuickHidden} />;
+  return <NoteChatToggle open={layout.chatOpen} quickHidden={layout.quickHidden} quickCramped={layout.quickCramped} onOpenChange={layout.setChatOpen} onQuickHiddenChange={layout.setQuickHidden} />;
 }
 
 /**
@@ -39,7 +39,7 @@ export function NoteChatHeadToggle({ chat }: { chat: NoteChatState }) {
  * （中身は入れ物の直の子として並ぶので、横に並べるときは中身が自分で幅を取る。枠と Excel は .note-file-content で包む）
  */
 export function NoteChatBody({ chat, projectId, path, children }: { chat: NoteChatState; projectId: number; path: string; children: ReactNode }) {
-  const { shown, layout, body, pane, handle, quickRef, beforeSend } = chat;
+  const { shown, layout, body, pane, slot, handle, quickRef, beforeSend } = chat;
   // まだチャットがないノートの制限選択を、ノートのチャット欄と下の簡易入力欄で共有する（ノートを切り替えたら同期リセット）
   const provider = useProjects().projectsById.get(projectId)?.provider ?? "claude";
   const common = useIsCommonProject(projectId);
@@ -50,7 +50,7 @@ export function NoteChatBody({ chat, projectId, path, children }: { chat: NoteCh
         {children}
         {shown && <NoteChatPane layout={layout} paneRef={pane} projectId={projectId} path={path} beforeSend={beforeSend} handleRef={handle} draftRestrictions={draftRestrictions} />}
       </div>
-      {shown && <NoteQuickSlot layout={layout} quickRef={quickRef} projectId={projectId} path={path} beforeSend={beforeSend} draftRestrictions={draftRestrictions} />}
+      {shown && <NoteQuickSlot layout={layout} slotRef={slot} quickRef={quickRef} projectId={projectId} path={path} beforeSend={beforeSend} draftRestrictions={draftRestrictions} />}
     </>
   );
 }

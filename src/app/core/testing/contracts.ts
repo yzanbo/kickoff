@@ -1,7 +1,7 @@
 // テストの呼び手（testClient）に渡す、全部の機能の HTTP の取り決めを 1 つにした表（機能の並びの順）。テストからだけ使う
 import { serverContract } from "@shared/foundation/serverContract";
 import { shortcutsContract } from "@shared/settings/contract";
-import { trashContract, archiveCleanupContract, orphanSessionsContract, sessionCleanupContract } from "@shared/trash/contract";
+import { trashContract, orphanSessionsContract, sessionCleanupContract } from "@shared/trash/contract";
 import { projectContract } from "@shared/projects/contract";
 import { groupContract } from "@shared/groups/contract";
 import { aiAskContract, aiDefaultsContract, usageContract } from "@shared/ai/contract";
@@ -15,6 +15,7 @@ import { workplaceMoveContract } from "@shared/workplaceMove/contract";
 import { queueContract } from "@shared/queue/contract";
 import { projectTrustContract } from "@shared/projectTrust/contract";
 import { userViewContract } from "@shared/userView/contract";
+import { chatExpiryContract } from "@shared/chatExpiry/contract";
 import { notificationsContract } from "@shared/notifications/contract";
 import { filesContract } from "@shared/files/contract";
 import { aiConfigContract } from "@shared/aiConfig/contract";
@@ -29,13 +30,13 @@ import { terminalContract } from "@shared/terminal/contract";
 import { portsContract } from "@shared/ports/contract";
 import { voiceContract } from "@shared/voice/contract";
 import { meetingRecordingContract } from "@shared/meetingRecording/contract";
+import { dbBackupContract } from "@shared/dbBackup/contract";
 import { devicesContract } from "@shared/devices/contract";
 
 export const ALL_CONTRACTS = {
   ...serverContract,
   ...shortcutsContract,
   ...trashContract,
-  ...archiveCleanupContract,
   ...orphanSessionsContract,
   ...sessionCleanupContract,
   ...projectContract,
@@ -58,6 +59,7 @@ export const ALL_CONTRACTS = {
   ...projectTrustContract,
   ...userViewContract,
   ...notificationsContract,
+  ...chatExpiryContract,
   ...filesContract,
   ...aiConfigContract,
   ...gitContract,
@@ -77,4 +79,5 @@ export const ALL_CONTRACTS = {
   ...voiceContract,
   ...meetingRecordingContract,
   ...devicesContract,
+  ...dbBackupContract,
 } as const;

@@ -5,9 +5,11 @@ import type { StoredTrashItem } from "./db/trash";
 /** 本当に消した結果（purged = 消した / released = 使われていたので、消さずに行だけ外す / kept = 消せなかったので、理由を付けて行を残す） */
 export type PurgeOutcome = { kind: "purged" } | { kind: "released" } | { kind: "kept"; reason: SessionKeptReason };
 
-/** limited = 裏の片付けから呼ばれた（時間と失敗の数に上限を付ける）。利用者が「完全に消す」を押して待っているときは false */
 export interface PurgeContext {
+  /** 裏の片付けから呼ばれた（時間と失敗の数に上限を付ける）。利用者が「完全に消す」を押して待っているときは false */
   limited: boolean;
+  /** アプリの終了。止まったら投げてやめ、次に呼ばれたときに続きから消す */
+  signal: AbortSignal;
 }
 
 /**
@@ -25,7 +27,10 @@ export interface TrashKindHandler {
    * サービスは中身を動かさず、restore が済んだら空になった入れ物を消す（中身の場所は storedOf）
    */
   ownsFiles?: boolean;
-  /** 本当に消す（何も返さなければ、消したことにする） */
+  /**
+   * 本当に消す（何も返さなければ、消したことにする）。長くかかる種類は少しずつ消し、中身を消し始める直前に店の startPurge で印を付ける。
+   * 印の付いた行は一覧から外れて戻せなくなるので、残す（kept）ことのある種類は付けない
+   */
   purge?(item: StoredTrashItem, ctx: PurgeContext): void | PurgeOutcome | Promise<void | PurgeOutcome>;
   /**
    * この種類のものをまとめて消すときの順番・試し直し・打ち切りを決める（省けば、並びのまま 1 回ずつ消す）。
