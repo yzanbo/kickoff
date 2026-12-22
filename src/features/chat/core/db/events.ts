@@ -337,16 +337,11 @@ export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (i
     },
     /** AI 別にセッションを片付けるための最小の記録。切り替えの順序とセッション ID だけを読む。 */
     sessionRecords: (chatId: number) => list(chatId, { types: ["init", "result", "workplace_moved", "provider_switched"] }),
-    /**
-     * チャットの記録が指している添付の ID の候補（自分の発言・質問への回答の中の uuid。添付の保存先のフォルダ名と同じ形。
-     * 添付でない uuid も混ざるので、使う側が保存先にあるかで見分ける）
-     */
+    /** チャットの記録が指している添付の ID の候補（添付でない uuid も混ざるので、使う側が保存先にあるかで見分ける） */
     uploadIdsIn: (chatIds: number[]) => uploadIdsInChats(db, chatIds),
-    /**
-     * 候補の添付のうち、どれかのチャットの記録（自分の発言・質問への回答・AI の交代・作業場所を移して新しい会話にした引き継ぎ・記録での引き継ぎ）か送信待ち・預かりが使っているもの（ゴミ箱にあるチャットも数える）
-     */
+    /** 候補の添付のうち、どれかのチャットの記録か送信待ち・預かりが使っているもの（ゴミ箱にあるチャットも数える） */
     uploadsInUse: (uploadIds: readonly string[]) => uploadIdsAmong(db, uploadIds),
-    /** いまあるチャット（ゴミ箱のものも）が使っているセッションの ID すべて（チャットの session_id・記録の init・result・workplace_moved・離れた AI のセッションの覚え） */
+    /** いまあるチャット（ゴミ箱のものも）が使っているセッションの ID すべて（チャットの session_id・記録・離れた AI のセッションの覚え） */
     usedSessionIds: () => new Set([...allSessionIds(db), ...remembered()]),
     /** このセッション ID を、いまあるチャットのどれかが使っているか（usedSessionIds と同じ所を見る） */
     sessionInUse: (sessionId: string) => sessionIdsAmong(db, [sessionId]).size > 0 || remembered([sessionId]).size > 0,

@@ -112,6 +112,8 @@ function eventCalls(store: Store): Record<keyof Store["events"], () => void> {
       e.search("索引を");
       e.search("索引を", { projectId: project.id, chatId: chat });
       e.search("索引");
+      e.search("索引", { chatId: chat });
+      e.search("索引", { projectId: project.id });
     },
     add: () => e.add(chat, { type: "text", text: "追加" }),
     write: () => e.write(chat, { type: "text", text: "追加" }),
@@ -132,7 +134,8 @@ function planOf(store: Store, sql: string): string[] {
 
 test("記録の店のチャットごとの読み取りは、どれも覆う索引 idx_chat_events_meta か主キーで引く（(chat_id, id) の索引 idx_chat_events_chat を足しても引き方は同じなので作らない）", () => {
   const { store, record } = recordedStore();
-  // feed・search はチャットをまたぐ（端から読まないことは下のテストで見る）
+  // feed・search はチャットをまたぐ（端から読まないことは下のテストで見る）。uploadIdsIn も、チャットの数が多いと SQLite が添付の部分索引を選ぶ
+  // （全部のチャットの添付のある記録を読んでから絞る。続けて呼ぶ uploadsInUse と同じ量）。ここで見るのは少ないとき
   const { feed: _feed, search: _search, ...calls } = eventCalls(store);
   const statements = record(() => Object.values(calls).forEach((call) => call())).filter((sql) => /^\s*SELECT/i.test(sql) && /\bchat_id\b/.test(sql));
   assert.ok(statements.length >= 20, `読み取りの文が少ない: ${statements.length}`);
@@ -154,7 +157,8 @@ const NO_SQL: readonly string[] = ["publish"];
 
 /** 全部の記録を読んでよい文と、その理由 */
 const FULL_READS: readonly { reason: string; sql: RegExp }[] = [
-  { reason: "2 文字以下の検索は、全文検索の索引（trigram）が使えない", sql: /e\.text LIKE \$pattern/ },
+  // チャットかプロジェクトで絞る検索には当てない（絞る条件が後ろに続く。そのチャットの記録だけを読める）
+  { reason: "どこでも探す 2 文字以下の検索は、全文検索の索引（trigram）が使えない", sql: /e\.text LIKE \$pattern ESCAPE '\\'\s+ORDER BY/ },
   { reason: "記録の件数は、診断の記録を取るときだけ数える", sql: /^SELECT COUNT\(\*\) AS n FROM chat_events$/ },
   { reason: "記録の多いチャットは、診断の記録を取るときだけ数える", sql: /GROUP BY e\.chat_id ORDER BY events DESC/ },
 ];
