@@ -5,9 +5,10 @@ import { errorMessage } from "@shared/foundation/errors";
 import { TRASH_KEEP_MS, type FileTrashDetails, type TrashKind, type TrashRestoreResult, type WorktreeTrashDetails } from "@shared/trash/types";
 import type { NewTrashItem, StoredTrashItem, TrashChats, TrashStore } from "@/features/trash/core/db/trash";
 import { systemClock, type Clock } from "@/foundation/core/clock";
-import { NotFound } from "@/foundation/core/errors";
+import { Conflict, NotFound } from "@/foundation/core/errors";
 import { createPoller, type Poller } from "@/foundation/core/watch/poller";
 import type { TrashKindDef, TrashKindHandler } from "./kinds";
+import { TrashPurger } from "./purger";
 import { move } from "./trashFiles";
 import { restoreStored } from "./restoreFiles";
 import { readInbox } from "./inbox";
@@ -41,11 +42,11 @@ export class TrashService {
   private sweeping: Promise<void> | null = null;
   /** 動いている片付けのあとに、もう一度流す片付け（待っている頼みは 1 つにまとめる） */
   private sweepAgain: Promise<void> | null = null;
-  /** いま本当に消している途中のもの */
-  private readonly purging = new Set<string>();
+  private readonly purger: TrashPurger;
 
   constructor(private readonly deps: TrashServiceDeps) {
     this.poller = createPoller({ intervalMs: SWEEP_INTERVAL_MS, runAtStart: true, run: () => this.sweep(), clock: deps.clock ?? systemClock });
+    this.purger = new TrashPurger({ items: deps.items, handlerOf: (kind) => this.handlers.get(kind), placeOf: (item) => this.placeOf(item) });
   }
 
   /** 覚え書きの店（chat がチャットの行の中身を書く）と置き場 */
@@ -193,10 +194,10 @@ export class TrashService {
     return found.length;
   }
 
-  /** プロジェクトのゴミ箱（AI が入れたばかりのものも取り込んでから） */
+  /** プロジェクトのゴミ箱（AI が入れたばかりのものも取り込んでから。完全に消している途中のものは、もう戻せないので出さない） */
   async list(projectId: number): Promise<StoredTrashItem[]> {
     await this.importInbox().catch(() => 0);
-    return this.deps.items.list(projectId);
+    return this.deps.items.list(projectId).filter((item) => item.purge_started_at === null);
   }
 
   /**
@@ -208,6 +209,7 @@ export class TrashService {
     if (!this.deps.items.get(id)) await this.importInbox().catch(() => 0);
     const item = this.deps.items.get(id);
     if (!item) throw new NotFound("ゴミ箱にありません（もう消えたか、戻したあとです）");
+    if (this.purger.isPurging(item)) throw new Conflict("完全に消している途中なので、戻せません");
     const handler = this.handlers.get(item.kind);
     // 中身を自分で戻す種類は、戻せたら空になった入れ物を消す
     if (item.origin === null || handler?.ownsFiles) {
@@ -222,42 +224,9 @@ export class TrashService {
     return { path: target, renamed: target !== item.origin, note: typeof note === "string" ? note : null };
   }
 
-  /**
-   * 本当に消す（種類ごとの扱い → 置き場のフォルダ → 覚え書き）。同じものをいま消している途中なら何もしない
-   * （片付けと、利用者の「完全に消す」が重なったとき、種類ごとの扱いを 2 回流さないため）
-   */
-  async purge(item: StoredTrashItem): Promise<void> {
-    if (this.purging.has(item.id)) return;
-    this.purging.add(item.id);
-    try {
-      await this.handlers.get(item.kind)?.purge?.(item);
-      await fs.rm(path.join(this.placeOf(item), item.id), { recursive: true, force: true });
-      this.deps.items.remove(item.id);
-    } finally {
-      this.purging.delete(item.id);
-    }
-  }
-
-  /**
-   * 3 日を待たずに、利用者が選んだものを完全に消す（ゴミ箱の行の「完全に消す」・「ゴミ箱を空にする」）。もうないもの（戻した・消えた）は飛ばし、
-   * 消した数を返す。1 つ消せなくても残りは消し、最後に最初の失敗を投げる
-   */
-  async purgeNow(ids: string[]): Promise<number> {
-    let purged = 0;
-    let failure: unknown = null;
-    for (const id of new Set(ids)) {
-      const item = this.deps.items.get(id);
-      if (!item) continue;
-      try {
-        await this.purge(item);
-        if (!this.deps.items.get(id)) purged++;
-      } catch (e) {
-        failure ??= e;
-      }
-    }
-    if (failure) throw failure;
-    return purged;
-  }
+  /** 本当に消す・利用者が選んだものを待たずに完全に消す（purger.ts） */
+  purge(item: StoredTrashItem): Promise<void> { return this.purger.purge(item); }
+  purgeNow(ids: string[]): Promise<number> { return this.purger.purgeNow(ids); }
 
   /**
    * 片付け（AI が入れたものを取り込み、3 日たったものを本当に消す）。動いている片付けがあれば、それが終わってからもう一度流す
@@ -277,7 +246,8 @@ export class TrashService {
         await this.importInbox();
         for (const step of this.sweepSteps) await step().catch((e: unknown) => console.warn(`[trash] 片付けの途中で失敗しました: ${errorMessage(e)}`));
         const before = new Date(this.now() - TRASH_KEEP_MS).toISOString();
-        for (const item of this.deps.items.expiredBefore(before)) {
+        for (const item of this.deps.items.toPurge(before)) {
+          if (this.purger.stopped) break;
           await this.purge(item).catch((e: unknown) => console.warn(`[trash] ${item.label} を消せませんでした: ${errorMessage(e)}`));
         }
       } finally {
@@ -294,5 +264,6 @@ export class TrashService {
 
   close(): void {
     this.poller.stop();
+    this.purger.stop();
   }
 }

@@ -11,8 +11,10 @@ const restoreSchema = z.object({ rename: z.boolean().optional() }) satisfies z.Z
 const purgeSchema = z.object({ ids: z.array(z.string().uuid()).min(1).max(5000) }) satisfies z.ZodType<TrashPurgeBody>;
 const GONE = "ゴミ箱にありません（もう消えたか、戻したあとです）";
 
-/** 画面に返す形（種類ごとの覚え書き details は出さない） */
-const toApi = ({ details: _details, ...item }: StoredTrashItem): TrashItem => item;
+/** 画面に返す形（店の中だけの覚え書きは出さない） */
+const toApi = ({ details: _details, purge_started_at: _started, ...item }: StoredTrashItem): TrashItem => item;
+/** 一覧に出すもの（完全に消している途中のものは、もう戻せないので出さない） */
+const listed = (items: StoredTrashItem[]): TrashItem[] => items.filter((i) => i.purge_started_at === null).map(toApi);
 
 /**
  * Kickoff のゴミ箱。一覧はプロジェクトごと（AI が kickoff-trash で入れたばかりのものも取り込んでから返す）、
@@ -23,15 +25,15 @@ export function trashRoutes<P extends { id: number }>({ projectParam, items, tra
     context: { projectId: projectParam, itemId: { parse: (raw: string) => raw } },
     "GET /api/projects/:projectId/trash": { run: async ({ projectId: project }) => (await trashBin.list(project.id)).map(toApi) },
     // ゴミ箱のプロジェクト（プロジェクトそのものを消したもの。プロジェクトの「ゴミ箱」の画面には出せないので別に読む）
-    "GET /api/trash/projects": { run: () => items.ofKind("project").map(toApi) },
+    "GET /api/trash/projects": { run: () => listed(items.ofKind("project")) },
     // どのプロジェクトにも出ないもの（プロジェクトの外の会話記録など。設定の「ゴミ箱と整理」）
-    "GET /api/trash/unassigned": { run: () => items.unassigned().map(toApi) },
+    "GET /api/trash/unassigned": { run: () => listed(items.unassigned()) },
     // 1 件（会話の中の kickoff-trash の行の「戻す」が、まだ戻せるかを見る。AI が入れたばかりのものも取り込んでから）
     "GET /api/trash/:itemId": {
       run: async ({ itemId }) => {
         await trashBin.importInbox().catch(() => 0);
         const item = items.get(itemId);
-        if (!item) throw new NotFound(GONE);
+        if (!item || item.purge_started_at !== null) throw new NotFound(GONE);
         return toApi(item);
       },
     },

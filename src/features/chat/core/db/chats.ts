@@ -10,6 +10,7 @@ import { createChatParents } from "./chatParents";
 import { createChatNotes } from "./chatNotes";
 import { createChatFailure } from "./chatFailure";
 import { createChatRestrictions } from "./chatRestrictions";
+import { createChatKeep } from "./chatKeep";
 import { createChatResume } from "./chatResume";
 import { rememberChatSession } from "./agentSessions";
 import type { LogRevisions } from "./logRevisions";
@@ -186,7 +187,8 @@ export function createChatStore(
     untrash(itemId: string): Chat[] {
       const rows = db.prepare("SELECT id, parent_chat_id FROM chats WHERE trashed_with = ? ORDER BY id").all(itemId) as { id: number; parent_chat_id: number | null }[];
       const ids = new Set(rows.map((r) => r.id));
-      db.prepare("UPDATE chats SET trashed_at = NULL, trashed_with = NULL WHERE trashed_with = ?").run(itemId);
+      // 消えるまでの日は、戻した日から数え直す（戻したそばから、また消える一覧に並ばないように）
+      db.prepare("UPDATE chats SET trashed_at = NULL, trashed_with = NULL, kept_from = ? WHERE trashed_with = ?").run(systemClock.iso(), itemId);
       for (const r of rows) {
         if (r.parent_chat_id === null || ids.has(r.parent_chat_id) || get(r.parent_chat_id)) continue;
         db.prepare("UPDATE chats SET parent_chat_id = NULL, parent_event_id = NULL, archived_with_parent = 0 WHERE id = ?").run(r.id);
@@ -213,8 +215,11 @@ export function createChatStore(
     },
     /** 未読の印を付ける・外す */
     setUnread: (id: number, unread: boolean) => setColumn(id, "unread", bit(unread)),
-    /** サイドバーの上に固定する・やめる */
-    setPinned: (id: number, pinned: boolean) => setColumn(id, "pinned", bit(pinned)),
+    /** サイドバーの上に固定する・やめる（やめたら、消えるまでの日をそこから数える。固定の間は数えないため） */
+    setPinned(id: number, pinned: boolean): Chat {
+      if (!pinned) db.prepare("UPDATE chats SET kept_from = ? WHERE id = ? AND pinned = 1").run(systemClock.iso(), id);
+      return setColumn(id, "pinned", bit(pinned));
+    },
     /**
      * 手動の並び（サイドバーの並び順「手動順」）を ids の順にする（position = 何番目か。ほかのプロジェクトのチャットは無視し、
      * ids にないチャットはそのまま）。最後に動いた時刻は進めない。変わったチャットだけ知らせ、ids のうちこのプロジェクトのチャットを並びの順に返す
@@ -229,6 +234,7 @@ export function createChatStore(
     ...createChatFailure(db, onChange, get),
     ...createChatRestrictions(db),
     ...createChatResume(db),
+    ...createChatKeep(db),
     /** チャットをグループへ移す（null でグループから外す。同じプロジェクトのグループだけ: トリガーで守る） */
     setGroup: (id: number, groupId: number | null) => setColumn(id, "group_id", groupId),
     /**

@@ -16,12 +16,13 @@ export function setupChatTrash(input: {
   store: ChatStoreDeps;
   providers: Record<ProviderId, AgentProvider>;
   attachments: ChatPurgeDeps["attachments"];
+  clock: ChatPurgeDeps["clock"];
   remembered: ChatPurgeDeps["remembered"];
   sessionsElsewhere?: SessionsUsedElsewhere;
   fileSnapshots: FileSnapshots | null;
   titlesOf: ReturnType<typeof chatTitlesOf>;
 }): { onChatsPurged: (fn: (ids: number[]) => void | Promise<void>) => void; addProjectPurgeStep: (step: ProjectPurgeStep) => void } {
-  const { trash: trashBin, store, providers, attachments, remembered, sessionsElsewhere, fileSnapshots, titlesOf } = input;
+  const { trash: trashBin, store, providers, attachments, clock, remembered, sessionsElsewhere, fileSnapshots, titlesOf } = input;
   // Kickoff が作ったセッションのうち、どのチャットからも使われなくなったものの会話記録を、ゴミ箱の片付けのたびにゴミ箱へ（ほかの Kickoff を調べられないときは片付けない）
   if (sessionsElsewhere) trashBin.addSweepStep(() => sweepUnusedSessions({ store, providers, trashBin, sessionsElsewhere }));
   const purged: ((chatIds: number[]) => void | Promise<void>)[] = [];
@@ -29,6 +30,7 @@ export function setupChatTrash(input: {
     store,
     providers,
     attachments,
+    clock,
     remembered,
     sessionsElsewhere,
     // 1 つが失敗してもほかの後片付けは続ける

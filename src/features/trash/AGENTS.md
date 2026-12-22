@@ -7,6 +7,7 @@ Kickoff のゴミ箱（消したものを 3 日取っておき戻せる。OS の
 | ファイル | 中身 |
 |---|---|
 | `core/service.ts`・`holder.ts` | `TrashService`（入れる `putPath` / `addRecord` / 写し `putCopy` / フォルダ `putFolder`・種類の扱い `registerKind(def)`・置き場 `placeOf`・本当に消す `purge`）。覚え書きは表 `trash_items`（`details` の形は `TrashDetailsByKind`） |
+| `core/purger.ts` | 本当に消す 1 つの道（消している途中の見分け・終了で止める） |
 | `core/command.ts`・`core/inbox.ts` | AI の kickoff-trash（自分で置き場に書き、`importInbox` が取り込む） |
 | `ui/` | 画面（地図は `ui/AGENTS.md`） |
 
@@ -18,6 +19,7 @@ AI の kickoff-trash で入れたものの元の場所の引き当て `addOrigin
 
 - 入れた時刻は片付けと同じサービスの時計で付ける。本当に消すのは `sweep`・`purgeNow` とも `purge` を通す。
 - チャット・プロジェクトは行を残して読み取りから外すだけ。本当に消すとき（`purgeChatsOf`）は、行を消す前に会話記録と添付の候補を集め、消したあと使われていないものだけ消す。
+- チャットの記録は少しずつ消す（`events.purgeBatch`。1 回の DELETE ではコアが止まる）。消し始める直前に `purge_started_at` を書き、ある行は戻さず（409）・一覧に出さず、次の片付けが日数に関わらず続きから消す。
 - 同じフォルダのプロジェクトがゴミ箱にあるうちは、作る・取り込む・フォルダの変更を 409。API は端末に開かない。
 - 消す操作の領域は `showTrashedToast` で知らせる。
 - 戻すとき元の場所に同じ名前があれば上書きせず、別の名前で戻すか聞く。置き場は `placeOf`（種類の `dirOf` か `details.place`。取り込みは trash/ だけ）。`putFolder` は名前の変更だけで移し、失敗したら全部戻す。

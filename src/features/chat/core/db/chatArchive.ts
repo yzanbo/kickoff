@@ -9,7 +9,9 @@ export function createChatArchive(db: DatabaseSync, onChange: Notify, get: (id: 
   const setArchived = (id: number, archivedAt: string | null, withParent: boolean) => {
     // しまったら、起動したときの再開の確かめでもう聞かない・固定も外す（どちらも、戻しても元に戻さない）。
     // 固定は「ずっと残す」の印で、アーカイブしたチャットは日がたつとゴミ箱に入るので、両方は成り立たない
-    db.prepare(`UPDATE chats SET archived_at = ?, archived_with_parent = ?${archivedAt !== null ? ", resume_pending = 0, pinned = 0" : ""} WHERE id = ?`).run(archivedAt, bit(withParent), id);
+    if (archivedAt !== null) db.prepare("UPDATE chats SET archived_at = ?, archived_with_parent = ?, resume_pending = 0, pinned = 0 WHERE id = ?").run(archivedAt, bit(withParent), id);
+    // 一覧に戻したら、消えるまでの日をそこから数え直す（戻したそばから、また消える一覧に並ばないように）
+    else db.prepare("UPDATE chats SET archived_at = NULL, archived_with_parent = ?, kept_from = ? WHERE id = ?").run(bit(withParent), systemClock.iso(), id);
     onChange({ type: "chat", chat: get(id)! });
   };
   /** 子の行（親と一緒にアーカイブした印 archived_with_parent は店の中だけの列なので、Chat に直さずに読む） */

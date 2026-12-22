@@ -221,6 +221,15 @@ CREATE INDEX idx_chat_events_session ON chat_events(json_extract(data, '$.sessio
 CREATE INDEX idx_chat_events_upload ON chat_events(type) WHERE type IN ('user', 'approval_resolved', 'provider_switched', 'workplace_moved', 'transcript_handoff');
 `;
 
+/**
+ * v39: 30 日で消すための列。kept_from は「あと 30 日残す」・ゴミ箱やアーカイブから戻した・固定を外した時刻（NULL = どれもしていない。最後に動いた日と
+ * 並べて、新しい方から数える）。アーカイブすると固定も外れる決まりになったので、前からあるアーカイブ済みの固定も外す（残すと、いつまでも消えない）
+ */
+export const CHAT_SCHEMA_V39 = `
+ALTER TABLE chats ADD COLUMN kept_from TEXT CHECK (kept_from <> '');
+UPDATE chats SET pinned = 0 WHERE archived_at IS NOT NULL AND pinned = 1;
+`;
+
 /** file_snapshots の表の列（行の型は FileSnapshotRow） */
 export const fileSnapshotsTable = table(
   "file_snapshots",
@@ -294,6 +303,7 @@ export const chatsTable = table(
     context_auto_compact_window: col.int().nullable(),
     context_auto_compact_threshold: col.int().nullable(),
     context_auto_compact_enabled: col.bool().nullable(),
+    kept_from: col.time().nullable().hidden(),
   },
   { hide: { column: "trashed_at" } },
 );

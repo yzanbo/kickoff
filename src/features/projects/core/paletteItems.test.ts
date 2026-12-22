@@ -20,6 +20,7 @@ const item = (id: string, kind: TrashKind, label: string, origin: string | null 
   trashed_at: "2026-12-13T01:02:03.000Z",
   expires_at: "2026-12-16T01:02:03.000Z",
   details: {} as StoredTrashItem["details"],
+  purge_started_at: null,
 });
 
 const items = [

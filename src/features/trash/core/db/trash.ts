@@ -18,8 +18,8 @@ export interface NewTrashItem {
   trashed_at: string;
 }
 
-/** 店の中だけで使う形（種類ごとの覚え書き details も持つ） */
-export type StoredTrashItem = TrashItem & { details: TrashDetails };
+/** 店の中だけで使う形（種類ごとの覚え書き details と、完全に消し始めた時刻も持つ） */
+export type StoredTrashItem = TrashItem & { details: TrashDetails; purge_started_at: string | null };
 
 /** チャットの名前（ゴミ箱のチャットも。もうないチャットは入れない） */
 type ChatTitles = (ids: readonly number[]) => Map<number, string>;
@@ -71,15 +71,22 @@ export function createTrashStore(db: DatabaseSync, onChange: Notify) {
     ofKind: (kind: TrashKind): StoredTrashItem[] => toItems(rows.list("kind = ?", [kind])),
     /** すべて（置き場の片付けで、覚え書きのないフォルダを見分けるのに使う） */
     all: (): StoredTrashItem[] => toItems(rows.list()),
-    /** 入れた時刻が before より前のもの（本当に消すもの） */
-    expiredBefore: (before: string): StoredTrashItem[] => toItems(rows.list("trashed_at < ?", [before])),
+    /** 片付けで本当に消すもの（入れた時刻が before より前のものと、日数に関わらず、前に消し始めて途中で終わったもの） */
+    toPurge: (before: string): StoredTrashItem[] => toItems(rows.list("trashed_at < ? OR purge_started_at IS NOT NULL", [before])),
+    /** 中身を消し始めた印を付ける（もう付いていればそのまま。一覧から外れるので知らせる） */
+    startPurge(id: string, at: string): void {
+      const item = rows.get(id);
+      if (!item || item.purge_started_at !== null) return;
+      rows.update(id, { purge_started_at: at });
+      changed(item.project_id);
+    },
     /** ゴミ箱に入れたチャットの行（チャットを指すもの） */
     ofChat(chatId: number): StoredTrashItem | null {
       const r = rows.one("kind = 'chat' AND chat_id = ?", [chatId]);
       return r ? toItems([r])[0] : null;
     },
     add(item: NewTrashItem): StoredTrashItem {
-      rows.insert({ ...item, origin: item.origin ?? null, is_dir: item.is_dir ?? false, details: item.details ?? {} });
+      rows.insert({ ...item, origin: item.origin ?? null, is_dir: item.is_dir ?? false, details: item.details ?? {}, purge_started_at: null });
       changed(item.project_id);
       return get(item.id)!;
     },

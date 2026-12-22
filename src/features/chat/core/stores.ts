@@ -8,6 +8,7 @@ import type { ProjectStore } from "@/features/projects/core/index";
 import type { TrashStore } from "@/features/trash/core/index";
 import { createAgentSessionStore } from "./db/agentSessions";
 import { createChatStore } from "./db/chats";
+import { purgeEventBatch } from "./db/purgeEvents";
 import { readSubagentEvents } from "./db/subagentEvents";
 import { createEventStore } from "./db/events";
 import { createLogRevisions } from "./db/logRevisions";
@@ -32,7 +33,12 @@ export function createChatStores(
   const chats = createChatStore(db, onChange, logRevisions, settings.get, taskOf, taskFailed);
   const stores = {
     chats,
-    events: { ...createEventStore(db, onChange, chats.get, remembered, logRevisions), forSubagents: (chatId: number) => readSubagentEvents(db, chatId) },
+    events: {
+      ...createEventStore(db, onChange, chats.get, remembered, logRevisions),
+      forSubagents: (chatId: number) => readSubagentEvents(db, chatId),
+      /** 完全に消すチャットの記録を 1 回分だけ消す（まだ残っていそうなら true） */
+      purgeBatch: (chatId: number) => purgeEventBatch(db, chatId),
+    },
     outbox: createOutboxStore(db),
     /** Kickoff が作ったセッション（Claude Code の会話記録）の覚え（使われなくなったらゴミ箱へ） */
     agentSessions: createAgentSessionStore(db),

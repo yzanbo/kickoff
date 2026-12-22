@@ -88,7 +88,7 @@
 export const FEATURES = [
   "settings", "panel", "palette", "trash", "projects", "groups", "ai", "chat", "guard", "attachments",
   "composer", "snippets", "compact", "subagents", "childChats", "visuals", "remoteImages", "providerSwitch",
-  "workplaceMove", "queue", "projectTrust", "userView", "notifications", "conversation", "chatList", "chatPanel", "files", "aiConfig",
+  "workplaceMove", "queue", "projectTrust", "userView", "notifications", "conversation", "chatList", "chatPanel", "chatExpiry", "files", "aiConfig",
   "git", "docker", "worktrees", "github", "notes", "tasks", "database", "terminal", "browser", "ports", "voice",
   "meetingRecording", "devices", "diagnostics", "updates", "sidebar", "board",
 ];

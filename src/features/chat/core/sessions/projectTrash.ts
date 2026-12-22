@@ -20,13 +20,13 @@ export function projectTrashKind(trashBin: Pick<TrashApi, "purge">, deps: ChatPu
       deps.store.projects.setTrashed(item.project_id, null);
       restoreChatsOf(deps.store, item.id);
     },
-    purge: async (item) => {
+    purge: async (item, signal) => {
       if (item.project_id === null) return;
       // そのプロジェクトのほかのゴミ箱の行（先に消したファイル・チャット）を先に片付ける（置き場のフォルダ・会話記録のファイルを残さない）
       for (const other of deps.store.trash.list(item.project_id)) {
         if (other.id !== item.id) await trashBin.purge(other);
       }
-      await purgeChatsOf(deps, item.id);
+      await purgeChatsOf(deps, item.id, signal);
       const project = deps.store.projects.trashed().find((p) => p.id === item.project_id);
       const choices = (item.details as ProjectTrashDetails).choices ?? {};
       if (project) for (const step of steps) await step(project, choices);

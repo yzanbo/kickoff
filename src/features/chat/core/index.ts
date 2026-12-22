@@ -215,6 +215,7 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
     store,
     providers,
     attachments,
+    clock: k.clock,
     remembered: deps.providerHandoff.sessionsOf,
     sessionsElsewhere,
     fileSnapshots,
