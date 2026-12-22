@@ -26,13 +26,9 @@ export function useClosing(projectId: number, number: number, to: ClosingBody["t
     /** この選びのままでは片付けられない理由。調べられなかったときは、何も消さずに進められる */
     blocked: plan === undefined ? (error === undefined ? "残っているものを調べています" : null) : selectionBlockOf(plan, selection),
     /** ほかの操作の間も、ボタンを止める（重ねて頼まない） */
-    async run<T>(work: () => Promise<T>): Promise<T> {
+    run<T>(work: () => Promise<T>): Promise<T> {
       setBusy(true);
-      try {
-        return await work();
-      } finally {
-        setBusy(false);
-      }
+      return work().finally(() => setBusy(false));
     },
     /** 選んだものを片付ける（たどれなくなるコミットがあれば、もう一度確かめる）。やめた・断られたら null */
     async submit(cancel_reason?: string): Promise<ClosingOutcome | null> {
