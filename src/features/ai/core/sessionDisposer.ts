@@ -2,12 +2,15 @@
 // 途中で落ちても見失わないよう、消す前に session_disposals に控え、消えたら外す
 import type { ProviderId } from "@shared/settings/types";
 import { errorMessage } from "@shared/foundation/errors";
+import { withTimeout, type Timers } from "@shared/foundation/time";
 import type { SessionDisposal, SessionDisposalStore } from "./db/sessionDisposals";
-import { kept, removalBudget, type RemovalBudget, type SessionRemovalGuards, type SessionRemoveResult, type TemporarySessions } from "./providers/sessionRemoval";
+import { kept, removalBudget, SESSION_COMMAND_TIMEOUT_MS, type RemovalBudget, type SessionRemovalGuards, type SessionRemoveResult, type TemporarySessions } from "./providers/sessionRemoval";
 import type { AgentProvider } from "./providers/types";
 
 /** 控えてからこれだけたったものだけを消し直す（用事の途中の一時の会話を消さないように） */
 const DISPOSAL_GRACE_MS = 60 * 60 * 1000;
+/** 名前を待つ長さ。各 AI の時間切れ（SESSION_COMMAND_TIMEOUT_MS）が先に働き、途中まで読めた分を返せるように、少し長くする */
+const LABELS_WAIT_MS = SESSION_COMMAND_TIMEOUT_MS + 5_000;
 /** だれも使わない会話（一時の会話）の確かめ */
 const UNGUARDED: SessionRemovalGuards = { stillUnused: () => true, relativesInUse: () => false };
 
@@ -16,6 +19,8 @@ export interface SessionDisposerDeps {
   store: SessionDisposalStore;
   now(): number;
   warn(message: string): void;
+  /** 待ちの上限に使う時計（省けば本物） */
+  timers?: Pick<Timers, "timer">;
 }
 
 export class SessionDisposer {
@@ -26,9 +31,14 @@ export class SessionDisposer {
     return this.deps.providers[provider]?.sessionRemoval !== undefined;
   }
 
-  /** ゴミ箱の行に出す名前の元（読めなければ入れない） */
+  /** ゴミ箱の行に出す名前の元（読めなければ入れない）。CLI が答えなくても、毎時の片付けを止めない */
   async labels(provider: ProviderId, sessionIds: readonly string[]): Promise<Map<string, string>> {
-    return (await this.deps.providers[provider]?.sessionRemoval?.labels?.(sessionIds).catch(() => null)) ?? new Map();
+    const asked = this.deps.providers[provider]?.sessionRemoval?.labels?.(sessionIds);
+    if (!asked) return new Map();
+    return withTimeout(asked, LABELS_WAIT_MS, `${provider} が会話の名前を時間内に返しませんでした`, this.deps.timers).catch((e: unknown) => {
+      this.deps.warn(`[session] ${provider} の会話の名前を読めませんでした: ${errorMessage(e)}`);
+      return new Map<string, string>();
+    });
   }
 
   /** 1 つの会話を消す（投げない）。消えたら、下の会話の残り物も消す。残り物が残れば控えに残り、次の sweep が消し直す */

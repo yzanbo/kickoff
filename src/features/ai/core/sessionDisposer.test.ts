@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { onTestFinished, test } from "vitest";
 import type { ProviderId } from "@shared/settings/types";
 import { deferred } from "@shared/foundation/testing/async";
+import { createFakeScheduler } from "@shared/foundation/testing/fakeScheduler";
 import { until } from "@/foundation/core/testing/until";
 import { memoryDb } from "@/foundation/core/testing/memoryDb";
 import { createSessionDisposalStore } from "./db/sessionDisposals";
@@ -21,9 +22,10 @@ function prepare(removals: Partial<Record<ProviderId, SessionRemoval>>) {
   const clock = { now: Date.parse("2026-12-23T00:00:00Z") };
   const providers = Object.fromEntries(Object.entries(removals).map(([id, sessionRemoval]) => [id, { sessionRemoval }])) as unknown as Record<ProviderId, AgentProvider>;
   const warned: string[] = [];
-  const disposer = new SessionDisposer({ providers, store: createSessionDisposalStore(db), now: () => clock.now, warn: (m) => void warned.push(m) });
+  const timers = createFakeScheduler();
+  const disposer = new SessionDisposer({ providers, store: createSessionDisposalStore(db), now: () => clock.now, warn: (m) => void warned.push(m), timers });
   const rows = () => db.prepare("SELECT session_id FROM session_disposals ORDER BY session_id").all().map((r) => r.session_id);
-  return { disposer, clock, rows, warned, dropTable: () => db.exec("DROP TABLE session_disposals") };
+  return { disposer, clock, rows, warned, timers, dropTable: () => db.exec("DROP TABLE session_disposals") };
 }
 
 test("消える会話の残り物を先に控え、消えたら残り物も消して控えを外す。残り物が消せなければ、あとで消し直す", async () => {
@@ -55,6 +57,16 @@ test("会話が消えなかったら、残り物の控えも外す。投げて�
   assert.deepEqual(await t.disposer.remove("codex", "c", guards), { kind: "kept", reason: "unknown_answer" });
   assert.match(t.warned[0], /壊れた/);
   assert.deepEqual(await t.disposer.remove("cursor", "x", guards), { kind: "kept", reason: "cleanup_off" });
+});
+
+test("行に出す名前: AI がいつまでも答えなくても、名前なしで先へ進む", async () => {
+  const removal = { remove: async (): Promise<SessionRemoveResult> => ({ kind: "gone" }) };
+  const t = prepare({ gemini: { ...removal, labels: () => new Promise(() => {}) }, codex: { ...removal, labels: async () => new Map([["c", "題名"]]) } });
+  const waiting = t.disposer.labels("gemini", ["a"]);
+  t.timers.advance(60_000);
+  assert.equal((await waiting).size, 0);
+  assert.equal(t.warned.length, 1);
+  assert.equal((await t.disposer.labels("codex", ["c"])).get("c"), "題名");
 });
 
 test("一時の会話: 用事が終われば消えて控えも外れる。途中で落ちて残った分は、1 時間たってから消し直す", async () => {
