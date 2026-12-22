@@ -1,5 +1,5 @@
 // ノートの API の本文の型（取り決めは contract.ts）
-import type { MessageBody } from "@shared/chat/types";
+import type { FirstMessageBody } from "@shared/chat/types";
 import type { HideNoteChats, NoteArea } from "./areas";
 
 /** ノートを保存する（PUT /api/projects/:projectId/note。base_hash は開いたときの指紋。null なら確かめずに上書き） */
@@ -52,7 +52,7 @@ export interface NoteFromChatBody {
  * ノートのチャットを始める（POST /api/projects/:projectId/note/chat。最初の指示）。path はどのノートについてのチャットか（ノートのフォルダからの相対パス）。
  * 続きはふつうのチャットと同じく POST /api/chats/:id/messages
  */
-export interface NoteChatBody extends MessageBody {
+export interface NoteChatBody extends FirstMessageBody {
   path: string;
   /** 置き場（省けば notes。ai_hidden ではノートのチャットを作れない） */
   area?: NoteArea;

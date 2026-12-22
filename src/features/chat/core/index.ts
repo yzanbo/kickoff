@@ -65,7 +65,7 @@ export type { ChatAttachments, ChatDetachPort, ChatQueueGate, ChatTaskOf, ChatTr
 export { archiveChatFamily } from "./update";
 export type { ChatStoreDeps, ChatStores } from "./stores";
 export type { NoteChatLink } from "./notesLink";
-export { attachmentSourceSchema, CONTENT_REQUIRED, hasContent, messageShape, messageText, notePathSchema, restrictionsShape } from "./routes/schemas";
+export { attachmentSourceSchema, CONTENT_REQUIRED, firstMessageShape, hasContent, messageText, notePathSchema, restrictionsShape } from "./routes/schemas";
 export { assertCreateRestrictions } from "./restrictions";
 
 /** 前のコアの終わり方ごとの、中断したチャットに残す文 */

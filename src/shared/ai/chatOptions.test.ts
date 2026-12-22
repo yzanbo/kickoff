@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { resolveChatOptions } from "./chatOptions";
+import { pickRunOptions, resolveChatOptions } from "./chatOptions";
 import { PROVIDER_BASE_CHAT_OPTIONS } from "@shared/settings/types";
 import { defaultsOf, type AppSettings } from "@shared/foundation/contract/settings";
 import { aiSettings } from "./settings";
@@ -51,4 +51,11 @@ test("Claude Code のほかの AI は、アプリの既定 → プロジェク�
   assert.equal(resolveChatOptions(settings, "claude", project).model, "sonnet");
   // 決めていない AI は初めの既定
   assert.deepEqual(resolveChatOptions(settings, "copilot", project), PROVIDER_BASE_CHAT_OPTIONS);
+});
+
+test("pickRunOptions: 作業ごとの 4 項目だけを取り出し、書いていない項目は足さない（null は「指定しない」なので残す）", () => {
+  assert.deepEqual(pickRunOptions({}), {});
+  assert.deepEqual(pickRunOptions({ model: null, effort: undefined }), { model: null });
+  const all = { model: "opus", effort: "high", permission_mode: "plan", fast_mode: true } as const;
+  assert.deepEqual(pickRunOptions({ ...all, ...{ other: 1 } }), all);
 });

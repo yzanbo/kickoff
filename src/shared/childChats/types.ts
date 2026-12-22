@@ -1,7 +1,7 @@
 // 子チャットの取り決めに出る形（子チャットで聞く・親へ渡す・サブエージェントについて聞く・親から外す）
 import type { HandoffVia } from "@shared/chat/chatEvent";
 import type { TellResult } from "@shared/chat/send";
-import type { Attachment, ChatOptionsPatch, MessageBody } from "@shared/chat/types";
+import type { Attachment, ChatOptionsPatch, FirstMessageBody } from "@shared/chat/types";
 import type { ProviderId } from "@shared/settings/types";
 
 /** 子チャットで聞く（POST /api/chats/:chatId/children）。inherit なら親の会話を引き継ぐ（省けば引き継ぐ）。quote は親の会話から選んだ文、event_id は聞いた位置の記録 */
@@ -21,8 +21,8 @@ export interface ChildChatBody {
   edit_scope_enabled?: boolean;
 }
 
-/** サブエージェントに子チャットで聞く（POST /api/chats/:chatId/subagents/:agentId/children。サブエージェントの会話の記録を添付にして始める）。形は送る指示と同じ */
-export type SubagentChildBody = MessageBody;
+/** サブエージェントに子チャットで聞く（POST /api/chats/:chatId/subagents/:agentId/children。サブエージェントの会話の記録を添付にして始める）。形はチャットを作る最初の指示と同じ */
+export type SubagentChildBody = FirstMessageBody;
 
 /** 子チャットの作業の最後の返答を、親チャットに渡す（POST /api/chats/:chatId/handoff。turn_event_id は作業の終わりの記録） */
 export interface HandoffBody {

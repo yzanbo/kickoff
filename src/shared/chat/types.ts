@@ -1,11 +1,11 @@
-import type { ChatOptionsPatch, EffortLevel, PermissionMode, ProviderId } from "@shared/settings/types";
+import type { ChatOptionsPatch, EffortLevel, PermissionMode, ProviderId, RunOptionsPatch } from "@shared/settings/types";
 import type { CompactTrigger } from "@shared/ai/turnEvents";
 import type { MessageMarks } from "./chatEvent";
 import type { ChatTask } from "./chatTask";
 
 // チャット（エージェントとの会話）: 実行ごとの選択肢・カンバンの列・エージェントの状態・記録されるイベント
 /** 実行ごとに選べるオプション（チャット欄の選択）と、その一部（定義は値の一覧の隣 @shared/settings/types。設定・AI の画面も読む） */
-export type { ChatOptions, ChatOptionsPatch } from "@shared/settings/types";
+export type { ChatOptions, ChatOptionsPatch, RunOptionsPatch } from "@shared/settings/types";
 
 /** 名前が空のチャット（文字を書かずに添付だけで送ったときなど）の代わりの名前（画面・ノート・会話の書き出しで共通。New Chat・No Group とそろえて英語） */
 export const UNTITLED_CHAT_TITLE = "Untitled Chat";
@@ -140,14 +140,19 @@ export interface GitHubLink {
 }
 
 /**
- * 送る指示（新しいチャット・続き・止めずに伝える・送信待ち・ノートのチャットで同じ形）。文が空でも、添付があれば送れる。
+ * 送る指示（続き・止めずに伝える・送信待ちで同じ形。チャットを作るときは FirstMessageBody）。文が空でも、添付があれば送れる。
  * user_view は送った時点の画面の様子（この Mac の画面から送ったときだけ。形を確かめて覚えるのは userView。AI の get_user_view が読む）
  */
 export interface MessageBody {
   text?: string;
-  options?: ChatOptionsPatch;
+  options?: RunOptionsPatch;
   attachments?: Attachment[];
   user_view?: unknown;
+}
+
+/** チャットを作る最初の指示（新しいチャット・ノートのチャット・サブエージェントに聞く子チャット）。チャットが持つ選択をすべて決められる */
+export interface FirstMessageBody extends MessageBody {
+  options?: ChatOptionsPatch;
 }
 
 /** フィード（全プロジェクトの画面）の 1 件: チャットごとの、メインエージェントの最新の返答の初めの部分 */
@@ -213,7 +218,7 @@ export interface QueuedMessage extends MessageMarks {
   id: string;
   text: string;
   attachments: Attachment[];
-  options: ChatOptionsPatch;
+  options: RunOptionsPatch;
   created_at: string;
   compact?: boolean;
   /**

@@ -4,7 +4,7 @@ import { chatTurnContract } from "@shared/chat/contract";
 import type { ChatRouteDeps } from "./deps";
 import { implement } from "@/foundation/core/http/implement";
 import { requireProject } from "@/foundation/core/http/lookups";
-import { chatOptionsSchema, messageText } from "./schemas";
+import { runOptionsSchema, messageText } from "./schemas";
 import { sendBodySchema } from "./sendSchemas";
 import { rewindFiles, rewindChat } from "@/features/chat/core/rewind";
 import { workdirOf } from "@/features/chat/core/workdir";
@@ -38,7 +38,7 @@ export function turnRoutes({ store, runner, providers, attachments, providerHand
     // 自分の発言（user イベント）の手前まで巻き戻して、書き直した文で送り直す（添付は元の発言のもの。restore_files ならファイルも
     // その発言を送る前の状態に戻す。作業中は 409、巻き戻せない発言・ファイルを戻せない（控えがない）ときは 400）
     "POST /api/chats/:chatId/rewind": {
-      body: z.object({ event_id: z.number().int(), text: messageText.default(""), options: chatOptionsSchema, restore_files: z.boolean().default(false), restore_changed_elsewhere: elsewhere }),
+      body: z.object({ event_id: z.number().int(), text: messageText.default(""), options: runOptionsSchema, restore_files: z.boolean().default(false), restore_changed_elsewhere: elsewhere }),
       run: ({ chatId: chat, body: { event_id, text, options, restore_files, restore_changed_elsewhere } }) => {
         const cwd = workdirOf(chat, requireProject(store, chat.project_id));
         return rewindChat(deps, chat, { eventId: event_id, text, options, cwd, restoreFiles: restore_files ? { changedElsewhere: restore_changed_elsewhere } : undefined });

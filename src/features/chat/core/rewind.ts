@@ -2,7 +2,7 @@ import type { ChatRunner } from "@/features/chat/core/run/runner";
 import type { ChatStoreDeps } from "./stores";
 import type { ChatEvent } from "@shared/chat/chatEvent";
 import type { FileRestorePlan } from "@shared/chat/fileRestore";
-import type { Chat, ChatOptionsPatch } from "@shared/chat/types";
+import type { Chat, RunOptionsPatch } from "@shared/chat/types";
 import type { ProviderId } from "@shared/settings/types";
 import { Invalid } from "@/foundation/core/errors";
 import { continuationAt, copyPlanOf, keptBoundaries, prepareContinuation } from "./continuation";
@@ -36,7 +36,7 @@ export interface FileRestoreInput {
  * restoreFiles なら、写す前にファイルもその発言を送る前の状態に戻す（Kickoff の控えから。どの AI でも・区切りより前の発言でも）。
  * 写している間も作業中に数え（withIdleChat）、確かめ直しで断ったら記録を消さない。作業中なら 409、巻き戻せない発言・ファイルを戻せないなら 400
  */
-export async function rewindChat(deps: RewindDeps, chat: Chat, input: { eventId: number; text: string; options: ChatOptionsPatch; cwd: string; restoreFiles?: FileRestoreInput }): Promise<Chat> {
+export async function rewindChat(deps: RewindDeps, chat: Chat, input: { eventId: number; text: string; options: RunOptionsPatch; cwd: string; restoreFiles?: FileRestoreInput }): Promise<Chat> {
   const { store, runner, providers } = deps;
   runner.requireIdle(chat.id, "巻き戻し");
   const events = store.events.list(chat.id);

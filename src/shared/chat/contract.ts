@@ -7,7 +7,7 @@ import type { FileRestorePlan } from "./fileRestore";
 import type { QueueState } from "./chatLive";
 import type { NewChatBody, QueueCommandsBody, QueueEditingBody, QueueSendBody, SendBody, SendResult } from "./send";
 import type { ReadTiming } from "./readTiming";
-import type { Chat, ChatOptionsPatch, ChatPatch, ChatRestrictionsBody, FeedItem, GitHubLink, SearchHit } from "./types";
+import type { Chat, ChatPatch, ChatRestrictionsBody, FeedItem, GitHubLink, RunOptionsPatch, SearchHit } from "./types";
 
 /** チャットの一覧の絞り込み（archived=1 でアーカイブ済みだけ。limit を省けばすべて。並びは最後に動いた順） */
 type ChatListQuery = { archived?: "0" | "1"; limit?: number };
@@ -72,7 +72,7 @@ export const approvalContract = {
  * 巻き戻して送り直す（自分の発言の手前まで。restore_files ならファイルもその発言を送る前に戻す。
  * restore_changed_elsewhere は、ほかから変わったファイルのうち戻すもの = 戻す前の一覧の changed_elsewhere の path）
  */
-type RewindBody = { event_id: number; text?: string; options?: ChatOptionsPatch; restore_files?: boolean; restore_changed_elsewhere?: string[] };
+type RewindBody = { event_id: number; text?: string; options?: RunOptionsPatch; restore_files?: boolean; restore_changed_elsewhere?: string[] };
 /** ファイルだけを戻す（dry_run なら戻さずに一覧だけ。restore_changed_elsewhere は RewindBody と同じ） */
 type RewindFilesBody = { event_id: number; dry_run?: boolean; restore_changed_elsewhere?: string[] };
 

@@ -1,11 +1,19 @@
 // チャットの選択（モデル・推論の深さ・権限モード・ファストモード）の決め方（コアと画面で共通。Node 依存を持ち込まないこと）
-import type { ChatOptions, ChatOptionsPatch } from "@shared/settings/types";
+import type { ChatOptions, ChatOptionsPatch, RunOptionsPatch } from "@shared/settings/types";
 import type { ProviderId } from "@shared/settings/types";
 import type { AppSettings } from "@shared/foundation/contract/settings";
 
 /** 書いてある項目だけを取り出す（undefined の項目は次に優先されるものに従う。推論の深さ・モデルの null は「指定しない」なので残す） */
 function written(patch: ChatOptionsPatch | undefined): ChatOptionsPatch {
   return Object.fromEntries(Object.entries(patch ?? {}).filter(([, v]) => v !== undefined));
+}
+
+/**
+ * 送る指示に添えた選択から、作業ごとの項目だけを取り出す（書いていない項目は書いていないまま）。チャットの行に書き戻す前に通す:
+ * 送信待ちに残っていた指示が、あとから専用のルートで変えたチャットの選択を巻き戻さないように
+ */
+export function pickRunOptions({ model, effort, permission_mode, fast_mode }: RunOptionsPatch): RunOptionsPatch {
+  return written({ model, effort, permission_mode, fast_mode });
 }
 
 /** その AI のアプリの既定（設定の provider_chat_defaults。AI ごとに別に持つので、Claude Code のモデルの名前をほかの AI に重ねない） */

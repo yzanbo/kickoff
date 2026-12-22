@@ -9,6 +9,7 @@ import { Conflict } from "@/foundation/core/errors";
 import { errorMessage } from "@shared/foundation/errors";
 import { manualPreCompactMessage, postCompactMessage } from "@shared/chat/prompts";
 import { marksOf } from "@shared/chat/handoff";
+import { pickRunOptions } from "@shared/ai/chatOptions";
 import type { ChatRun } from "./chatRun";
 import type { RunShell } from "./shell";
 import type { TurnImage } from "@/features/ai/core/index";
@@ -87,7 +88,7 @@ export async function startTurn(shell: RunShell, chatId: number, run: ChatRun, e
   // 発言の記録を配ってから、送信中を外す（画面で送った指示が消えて見える間を作らない）
   run.endSending();
   // チャット欄でモデルや権限モードを変えた場合は、この続きから反映する
-  store.chats.update(chatId, { status: "running", error: null, unread: false, ...m.options });
+  store.chats.update(chatId, { status: "running", error: null, unread: false, ...pickRunOptions(m.options) });
   void shell.execute(chatId, { chatId, prompt: prepared.prompt, promptId: messageUuid, ...imagesOf(prepared.images) }, effect.turn, null, effect.chain);
 }
 
