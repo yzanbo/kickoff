@@ -48,7 +48,7 @@ function GroupHead({ group, onToggle }: { group: HeaderTaskGroup; onToggle: () =
 }
 
 /**
- * 見出しのボタンの下に開くタスクの一覧。大グループごとに、ツールパネルの一覧と同じ並びで出し、行を押すとそのタスクを開く。
+ * 見出しのボタンの下に開くタスクの一覧。大グループごとに、ツールパネルの一覧と同じ並びで出し、行を押すとそのタスクとチャットを開く。
  * 見出しの中に描くと見出しのボタンの大きさの規則が当たるので、body の直下に出す（portal）
  */
 export function HeaderTasksPopover({
@@ -81,7 +81,7 @@ export function HeaderTasksPopover({
             <div key={group.phase} role="group" aria-label={TASK_PHASE_LABELS[group.phase]} className="header-tasks-group">
               <GroupHead group={group} onToggle={() => togglePhase(group.phase)} />
               {group.tasks.map((task) => (
-                <TaskRow key={task.number} task={task} states={chatStates.get(task.number)} onOpen={() => openRow(task.number)} />
+                <TaskRow key={task.number} task={task} states={chatStates.get(task.number)} onOpen={() => openRow(task)} />
               ))}
             </div>
           ))}

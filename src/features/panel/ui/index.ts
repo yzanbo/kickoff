@@ -14,6 +14,7 @@ export { PopOutTabButton } from "./tabs/PopOutTabButton";
 export { BrowserAdds, TerminalAdds } from "./openWith/OpenWithAdds";
 export { Panel } from "./Panel";
 export { MaximizeButton, type PanelFrame } from "./PanelTools";
+export { unmaximizePanels } from "./panelMaximize";
 export type { TabGroupBadge, TabGroupLookup } from "./kind";
 export { useTabPage } from "./tabs/tabPageContext";
 export { closeTabsWhere } from "./state/closeTabs";

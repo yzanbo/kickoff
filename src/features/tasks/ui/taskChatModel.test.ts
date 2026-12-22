@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeChat, makeChatTask } from "@shared/chat/testing";
 import { makeTaskDetail, makeTaskSummary } from "@shared/tasks/testing";
-import { chatInTask, chatMembershipChanged, chatsToPick, linkItemOf, taskChatSections, tasksToPick, unlinkOf, withChatUpdate, withoutChat } from "./taskChatModel";
+import { chatInTask, chatMembershipChanged, chatsToPick, linkItemOf, taskChatSections, taskChatToOpen, tasksToPick, unlinkOf, withChatUpdate, withoutChat } from "./taskChatModel";
 
 const at = (minute: number) => `2026-12-01T00:${String(minute).padStart(2, "0")}:00Z`;
 const ids = (chats: readonly { id: number }[]) => chats.map((c) => c.id);
@@ -130,4 +130,33 @@ test("右クリックで選べるタスク: 一覧と同じ並び。探してい
   assert.deepEqual(numbers(tasksToPick(tasks, "0003")), [3]);
   assert.deepEqual(numbers(tasksToPick(tasks, "古い")), [5]);
   assert.equal(tasksToPick(tasks, "古い").closedHidden, 0);
+});
+
+test("タスクと一緒に開くチャット: 作業を頼まれたチャット（子チャットでも）、なければ最後に動いた親のないチャット", () => {
+  const chats = [
+    makeChat(1, { task: makeChatTask(7), active_at: at(1) }),
+    makeChat(2, { task: makeChatTask(7), active_at: at(5) }),
+    makeChat(3, { task: makeChatTask(7, "inherited"), parent_chat_id: 1, active_at: at(9) }),
+  ];
+  const open = (worker_chat_id: number | null) => taskChatToOpen(makeTaskSummary(7, { worker_chat_id }), 1, chats)?.id ?? null;
+  assert.equal(open(1), 1);
+  assert.equal(open(3), 3);
+  assert.equal(open(null), 2);
+  // 頼まれたチャットを画面が知らない（消した・読めていない）
+  assert.equal(open(99), 2);
+  // 子チャットしかなければ開かない
+  assert.equal(taskChatToOpen(makeTaskSummary(7), 1, chats.slice(2)), null);
+});
+
+test("タスクと一緒に開くチャット: どちらの決め方でも、アーカイブ・ノートのチャット・ほかのタスク・ほかのプロジェクトは選ばない", () => {
+  const outside = [
+    makeChat(1, { task: makeChatTask(7), archived_at: at(1) }),
+    makeChat(1, { task: makeChatTask(7, "file"), note_path: "タスク/0007_a/a.md" }),
+    makeChat(1, { task: makeChatTask(8) }),
+    makeChat(1, { task: makeChatTask(7), project_id: 2 }),
+    makeChat(1, { task: null }),
+  ];
+  for (const worker_chat_id of [1, null]) {
+    assert.deepEqual(outside.map((c) => taskChatToOpen(makeTaskSummary(7, { worker_chat_id }), 1, [c])), outside.map(() => null));
+  }
 });
