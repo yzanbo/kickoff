@@ -29,6 +29,7 @@
 - 共通のノートの id は `useCommonNotes`。理由や読み込みまで欄を出さない（秘密ノートは ⚠）。名前は `noteOwnerName`。
 - 選択は欄ごと。⌘N（`newNote`）は全ノート・別ウィンドウならそこ、ほかはツールパネルの選択欄に作る。
 - 欄間の移動はドラッグ・「〜へ移す」で 1 つずつ（`followMovedNote`。置き場またぎは同じ持ち主のみ）。Finder 取込は `tree/noteImport`、ゴミ箱は `moveToMacTrash`。
+- 欄が低く本文が残らないときは、ノートの下の入力欄を自動で畳む（`useQuickCramped`。設定は変えず、書いている間は畳まない）。
 
 ## 落とし穴
 
