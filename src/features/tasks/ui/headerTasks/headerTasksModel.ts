@@ -55,7 +55,7 @@ export function headerTasksView(board: Pick<StoreState<TaskBoard>, "data" | "err
   return { body: { kind: "list", groups }, notice, navKeys: groups.flatMap(keysOf) };
 }
 
-/** いまのピントの場所（holder = 項目がない間の置き場（一覧の入れ物・開いたボタン）・lost = どこにもない・elsewhere = 一覧の項目やほかの所） */
+/** いまのピントの場所（holder = 項目がない間の置き場（一覧の入れ物・ポップオーバーの枠・開いたボタン）・lost = どこにもない・elsewhere = 一覧の項目やほかの所） */
 export type FocusSpot = "holder" | "lost" | "elsewhere";
 
 /**

@@ -1,6 +1,6 @@
 import "./HeaderTasksPopover.css";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { useRef, type RefObject } from "react";
+import { useRef, type KeyboardEvent, type RefObject } from "react";
 import { formatTaskNumber, TASK_PHASE_LABELS } from "@shared/chat/chatTask";
 import type { AgentState } from "@shared/chat/types";
 import type { TaskSummary } from "@shared/tasks/types";
@@ -70,8 +70,14 @@ export function HeaderTasksPopover({
   const { body, notice, navKeys } = view;
   const { rememberFocus } = useHeaderTasksFocus({ bodyRef, anchor, navKeys });
   const nav = useRovingList({ mode: "focus", moveKeys: menuKeys, items: navItems });
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    // 見出しのボタンを Enter で押したまま開くと、ピントの移った先頭の行まで続けて押される（Space は離したときに押すので起きない）
+    if (e.repeat && e.key === "Enter") e.preventDefault();
+    else nav.onKeyDown(e);
+  };
   return (
-    <Popover anchor={anchor} title="タスク" label="タスク" portal className="header-tasks-popover" onClose={onDismiss} onKeyDown={nav.onKeyDown}>
+    // tabIndex: 題名や縁を押しても、ピントを一覧の中に残す（外れると ↑↓ が届かず、閉じてもボタンへ戻らない）
+    <Popover anchor={anchor} title="タスク" label="タスク" portal tabIndex={-1} className="header-tasks-popover" onClose={onDismiss} onKeyDown={onKeyDown}>
       <div ref={bodyRef} tabIndex={-1} className="header-tasks-body" onFocus={rememberFocus}>
         {notice && <ErrorText message={notice.message} className="header-tasks-note" onRetry={retry} />}
         {(body.kind === "loading" || notice?.retrying) && <p className="header-tasks-note muted small">読み込み中…</p>}

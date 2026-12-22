@@ -30,7 +30,8 @@
     flex: none;
   }
 
-  /* 入れ物のピントは、たどれる項目がない間の置き場なので枠を出さない */
+  /* 入れ物のピントは、たどれる項目がない間と、題名や縁を押したときの置き場なので枠を出さない */
+  .header-tasks-popover:focus,
   .header-tasks-body:focus {
     outline: none;
   }

@@ -33,7 +33,7 @@ export function useHeaderTasksFocus({
     const focusOn = (key: string | null, options?: FocusOptions) => (navItems(body).find((el) => el.dataset.navKey === key) ?? body).focus(options);
     const first = navKeys[0] ?? null;
     const active = document.activeElement;
-    const spot: FocusSpot = active === null || active === document.body ? "lost" : active === body || active === anchor.current ? "holder" : "elsewhere";
+    const spot: FocusSpot = active === null || active === document.body ? "lost" : active.contains(body) || active === anchor.current ? "holder" : "elsewhere";
     const move = focusMoveOf({ opened: opened.current, arrived: arrived.current, hasItems: first !== null, spot });
     if (move === "first") focusOn(first);
     else if (move === "restore") focusOn(focusKeyAfter(prevKeys.current, navKeys, lastKey.current), { preventScroll: true });
