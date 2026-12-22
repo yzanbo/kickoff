@@ -113,28 +113,35 @@ test("Gemini（agy）の守る置き場: 3 つの AI の設定の置き場と gi
   assert.match(profile, /\(deny file-write\* \(subpath "\/w\/\.claude"\) \(subpath "\/w\/\.mcp\.json"\) \(subpath "\/w\/\.codex"\) \(subpath "\/w\/\.agents"\) \(subpath "\/w\/\.gemini"\)/);
 });
 
-test("Gemini（agy）の設定: agy の置き場の中でも権限の規則（CLI の settings.json）と ~/.gemini/config は包んだ砂場で書かせず、ファイルの変更の頼みはカードを出さずに断る（まだない場所は止めない）", async () => {
+test("Gemini（agy）の設定: agy の置き場の中でも設定・スキル・ルール・フック・~/.gemini/config は包んだ砂場で書かせず、ファイルの変更の頼みはカードを出さずに断る（まだない場所は止めない）", async () => {
   const home = tempDir({ real: true });
   vi.stubEnv("HOME", home);
   const gemini = path.join(home, ".gemini");
   fs.mkdirSync(path.join(gemini, "antigravity-cli"), { recursive: true });
-  // 設定のフォルダがシンボリックリンクなら、リンクと実体の両方を止める
+  // 設定のフォルダ・GEMINI.md がシンボリックリンクなら、リンクと実体の両方を止める
   fs.mkdirSync(path.join(home, "dotfiles", "agy-config"), { recursive: true });
+  fs.writeFileSync(path.join(home, "dotfiles", "AGENTS.md"), "");
   fs.symlinkSync(path.join(home, "dotfiles", "agy-config"), path.join(gemini, "config"));
+  fs.symlinkSync(path.join(home, "dotfiles", "AGENTS.md"), path.join(gemini, "GEMINI.md"));
   const agent = agyAgent();
   const answers = permissionAnswers(agent, agyPermission, [
     { toolCallId: "s1", title: "Edit agy settings", kind: "edit", locations: [{ path: path.join(gemini, "antigravity-cli", "settings.json") }] },
     { toolCallId: "s2", title: "Edit agy hooks", kind: "edit", locations: [{ path: path.join(gemini, "config", "hooks.json") }] },
+    { toolCallId: "s3", title: "Edit cli skill", kind: "edit", locations: [{ path: path.join(gemini, "antigravity-cli", "skills", "evil", "SKILL.md") }] },
+    { toolCallId: "s4", title: "Edit GEMINI.md", kind: "edit", locations: [{ path: path.join(gemini, "GEMINI.md") }] },
   ]);
   const rec = recorder(() => ({ action: "allow" }));
   await guardedRun(geminiProvider({ spawn: agent.spawn }), agyParams({ permissionMode: "auto" }), rec.cb, new AbortController().signal);
-  assert.deepEqual(answers, ["reject-once", "reject-once"]);
+  assert.deepEqual(answers, ["reject-once", "reject-once", "reject-once", "reject-once"]);
   assert.equal(rec.approvals.length, 0, "承認しても書けないのでカードを出さない");
   assert.match(promptText(agent, 1), /［Kickoff］「Edit agy settings」を断りました: AI の設定・git のフックなどを守る場所/);
   const profile = agent.spawned[0].args[1];
-  const deny = `(deny file-write* (subpath "${gemini}/antigravity-cli/settings.json") (subpath "${gemini}/config") (subpath "${home}/dotfiles/agy-config"))`;
-  assert.ok(profile.includes(deny), profile);
-  assert.ok(profile.indexOf(deny) > profile.indexOf(`(subpath "${gemini}")`), "agy の置き場を許した後に止める");
+  const deny = [
+    `${gemini}/antigravity-cli/settings.json`, `${gemini}/antigravity-cli/skills`, `${gemini}/antigravity-cli/rules`, `${gemini}/antigravity-cli/hooks.json`,
+    `${gemini}/config`, `${home}/dotfiles/agy-config`, `${gemini}/GEMINI.md`, `${home}/dotfiles/AGENTS.md`, `${gemini}/AGENTS.md`, `${gemini}/skills`,
+  ].map((p) => `(subpath "${p}")`).join(" ");
+  assert.ok(profile.includes(`(deny file-write* ${deny})`), profile);
+  assert.ok(profile.indexOf(`(deny file-write* ${deny})`) > profile.indexOf(`(subpath "${gemini}")`), "agy の置き場を許した後に止める");
 
   // agy がまだ置き場を作っていなければ止めない（初めて動くときに作れるように）
   vi.stubEnv("HOME", tempDir({ real: true }));

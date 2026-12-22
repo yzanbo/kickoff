@@ -38,18 +38,27 @@ function agyOwnDirs(): string[] {
 const linkAndTarget = (p: string) => [path.join(realPathLoose(path.dirname(p)), path.basename(p)), realPathLoose(p)];
 
 /**
- * agy の置き場の中でも、包んだ砂場で書かせない agy の設定（実体のパス）: CLI の settings.json（権限の規則 permissions・toolPermission など）と
+ * agy の置き場の中でも、包んだ砂場で書かせない agy の設定（実体のパス）: CLI の settings.json（権限の規則 permissions・toolPermission など）・
+ * skills（移行済みでも直接読む）・rules・hooks.json（未移行時に config へ移す）、~/.gemini 直下の全体のルール・スキル（GEMINI.md・AGENTS.md・skills）、
  * ~/.gemini/config（全体で共有する設定 config.json・プロジェクトごとの権限の規則 projects/・フック hooks.json・MCP mcp_config.json・プラグイン・サイドカーなど）。
- * agy acp はこの 3 つの権限の規則を合わせて当て、allow に合う呼び出しや toolPermission の always-proceed は権限の頼みを出さずに動かすので、
- * AI が書くと次の会話から Kickoff の守りを通らない。ACP の会話では agy はどちらにも書かない（どちらも agy 1.5.30 で確かめた）。
+ * agy acp は権限の規則を合わせて当て、allow に合う呼び出しや toolPermission の always-proceed は権限の頼みを出さずに動かすので、
+ * AI が書くと次の会話から Kickoff の守りを通らない。ACP の会話では agy はどれにも書かない（agy 1.6.1 で確かめた）。
  * まだない場所は止めない（agy が初めて動くときに作る。上のフォルダの作り直しを止めると作れなくなるため。ふつうは Kickoff のログインの確かめなど、包まない起動で先に作られる）
  */
+const AGY_CLI_PROTECTED = ["settings.json", "skills", "rules", "hooks.json"] as const;
+/** ~/.gemini 直下で砂場から書かせない全体のルール・スキル */
+const AGY_ROOT_PROTECTED = ["GEMINI.md", "AGENTS.md", "skills"] as const;
+
 function agyOwnConfig(): string[] {
   const gemini = path.join(os.homedir(), ".gemini");
-  const settings = path.join(gemini, "antigravity-cli", "settings.json");
+  const cliDir = path.join(gemini, "antigravity-cli");
   const config = path.join(gemini, "config");
-  // settings.json はまだなくても、CLI の置き場があれば作らせない
-  const places = [...(fs.existsSync(path.dirname(settings)) ? [settings] : []), ...(fs.existsSync(config) ? [config] : [])];
+  // settings.json・skills・rules・hooks.json はまだなくても、CLI の置き場があれば作らせない。直下のルール・スキルも ~/.gemini があれば守る
+  const places = [
+    ...(fs.existsSync(cliDir) ? AGY_CLI_PROTECTED.map((name) => path.join(cliDir, name)) : []),
+    ...(fs.existsSync(config) ? [config] : []),
+    ...(fs.existsSync(gemini) ? AGY_ROOT_PROTECTED.map((name) => path.join(gemini, name)) : []),
+  ];
   return [...new Set(places.flatMap(linkAndTarget))];
 }
 
