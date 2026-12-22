@@ -77,6 +77,8 @@ export interface Core {
   port: number;
   token: string;
   localUrl: string;
+  /** 開いた DB の、最後の入れ替えの ID（入れ替えたことがなければ null） */
+  databaseMark: string | null;
   /** 変更の知らせ（性能の記録で、画面へ送った知らせ・つないでいる SSE を数える） */
   bus: Bus;
   /** 性能の記録（メインプロセスの診断）に載せる DB の様子（ファイルの大きさ・チャットと記録の数・記録の多いチャット） */

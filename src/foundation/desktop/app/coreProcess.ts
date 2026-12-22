@@ -144,11 +144,14 @@ export class CoreProcess {
     core.rpc.on("children", (note: ChildProcessNote) => applyChildNote(this.children, note));
     core.rpc.on("awake", (needs) => (this.lastAwake = needs));
     return core.ready.then((ready) => {
+      // 入れ替えたかは DB の印で見る（頼んだ入れ替えのあとで失敗すると、次に起こしたコアが続きから進めて、頼んでいないのに入れ替わるため）
+      const replaced = this.ready !== null && this.ready.databaseMark !== ready.databaseMark;
       this.ready = ready;
       this.corePid = ready.pid;
       this.watchdog.reset();
       this.watchdog.start();
       this.transition("ready");
+      if (replaced) this.opts.onReplaced();
       return ready;
     });
   }
@@ -195,7 +198,6 @@ export class CoreProcess {
       try {
         await this.spawn(reason, choice);
         this.opts.log(choice ? "DB を入れ替えて、コアを作り直しました" : "コアを作り直しました");
-        if (choice) this.opts.onReplaced();
         break;
       } catch (e) {
         this.opts.log(`コアを作り直せません: ${errorMessage(e)}`);
@@ -218,7 +220,7 @@ export class CoreProcess {
     return failed;
   }
 
-  /** 使っている最中に DB を入れ替える: 終了と同じくコアに片付けさせてから（待つのは timeoutMs まで）、入れ替えて起こし直す。入れ替えられなければ、そのわけを返す */
+  /** 使っている最中に DB を入れ替える: 終了と同じくコアに片付けさせてから（待つのは timeoutMs まで）、入れ替えて起こし直す。入れ替えられなければ、どうなったかの文を返す */
   async replace(choice: RestoreChoice, timeoutMs: number): Promise<string | null> {
     if (this.closing || this.state !== "ready" || !this.child) return "Kickoff のコアが動いていないので、いまは戻せません";
     const child = this.child;
@@ -229,7 +231,10 @@ export class CoreProcess {
     // DB を開いたままのコアを残して入れ替えない
     if ((await this.closeChild(child, timeoutMs)) === "terminated") await killCore(child, this.exited);
     await this.stopLeftovers();
-    return this.respawn("quit", choice);
+    const before = this.ready?.databaseMark;
+    const failed = await this.respawn("quit", choice);
+    if (failed === null || this.ready?.databaseMark !== before) return null;
+    return (this.state as CoreState) === "ready" ? `控えに戻せなかったので、元のまま起動し直しました。${failed}` : `控えに戻せませんでした。${failed}`;
   }
 
   /** 利用者が起動し直す（止まった・応答しないとき）。動いているコアは止めて、終わったのを確かめてから作り直す */

@@ -16,7 +16,7 @@ function setup(over: { offer?: BackupOffer | null; press?: number; failed?: stri
       call: (async (method: string) => (steps.push(method), answers[method])) as RestoreInUseDeps["core"]["call"],
       replace: async (choice, timeoutMs) => (steps.push(`replace ${choice.kind === "restore" ? choice.name : choice.kind} ${timeoutMs}`), over.failed ?? null),
     },
-    blockedBy: () => blocked.shift() ?? null,
+    gate: { blockedBy: () => blocked.shift() ?? null, hold: (held) => void steps.push(held ? "hold" : "release") },
     ask: async ({ detail }) => (steps.push("ask"), asked.push(detail), over.press ?? 0),
     stopChildApps: async () => void steps.push("stopChildApps"),
   };
@@ -26,7 +26,7 @@ function setup(over: { offer?: BackupOffer | null; press?: number; failed?: stri
 test("控えを探してから作業中の数を数え、確かめてから止めて入れ替える", async () => {
   const t = setup();
   assert.equal(await t.run(), null);
-  assert.deepEqual(t.steps, ["restoreOffer", "runningChats", "ask", "lingeringWork", "stopChildApps", "replace 控え 30000"]);
+  assert.deepEqual(t.steps, ["restoreOffer", "runningChats", "ask", "hold", "lingeringWork", "stopChildApps", "replace 控え 30000", "release"]);
   assert.match(t.asked[0], /^作業中のチャット 1 件とターミナルを止めて戻します/);
 });
 
@@ -43,5 +43,5 @@ test("使える控えがない・［やめる］・会議の録音中なら、�
   // 確かめている間に録音が始まった
   const started = setup({ blocked: [null, "録音中"] });
   assert.equal(await started.run(), "録音中");
-  assert.equal(started.steps.at(-1), "ask");
+  assert.deepEqual(started.steps.slice(-3), ["ask", "hold", "release"]);
 });

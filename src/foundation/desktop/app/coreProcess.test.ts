@@ -15,6 +15,8 @@ class FakeChild extends EventEmitter {
   exitOnClose = true;
   /** 起動に失敗するコアか（failed を返して終わる） */
   static failing = false;
+  /** 開いた DB の印 */
+  static mark: string | null = null;
   /** 失敗に付ける原因 */
   static failure: StartFailure | null = null;
   constructor(readonly pid: number) {
@@ -26,7 +28,7 @@ class FakeChild extends EventEmitter {
         this.emit("message", { t: "failed", message: "DB を開けません", failure: FakeChild.failure });
         queueMicrotask(() => this.emit("exit", 1));
       });
-    } else if (message.t === "init") queueMicrotask(() => this.emit("message", { t: "ready", ready: { pid: this.pid, token: "t", localUrl: "http://127.0.0.1:1", timings: {} } }));
+    } else if (message.t === "init") queueMicrotask(() => this.emit("message", { t: "ready", ready: { databaseMark: FakeChild.mark, pid: this.pid, token: "t", localUrl: "http://127.0.0.1:1", timings: {} } }));
     // 本物のコアと同じく、答えを返してから終わる
     if (message.t === "call" && message.method === "close" && this.exitOnClose) {
       queueMicrotask(() => {
@@ -161,17 +163,19 @@ test("起動できなかった（failed のあとに終わった）コアは、�
 async function brokenDb(answers: (() => FailureAnswer | Promise<FailureAnswer>)[]) {
   const { CoreProcess } = await import("./coreProcess");
   const clock = manualClock();
-  let failOnce = false;
+  /** 次に choice を渡したときの失敗: unchanged = 入れ替える前（DB は元のまま）/ swapped = 入れ替えたあと */
+  let failOnce: "unchanged" | "swapped" | null = null;
   const seen = { asked: [] as boolean[], choices: [] as (RestoreChoice | null)[], states: [] as CoreState[], replaced: 0 };
   FakeChild.failure = { kind: "damaged", message: "壊れています", offer: { name: "控え", at: 0 }, backupsUnusable: false, canUndo: false };
-  onTestFinished(() => void ((FakeChild.failing = false), (FakeChild.failure = null)));
+  onTestFinished(() => void ((FakeChild.failing = false), (FakeChild.failure = null), (FakeChild.mark = null)));
   const core = new CoreProcess({
     file: "core.js",
     args: [],
     dbWorkerFile: "dbWorker.js",
     init: (_reason, choice) => {
       seen.choices.push(choice);
-      if (failOnce) [FakeChild.failing, failOnce] = [true, false];
+      if (choice && failOnce !== "unchanged") FakeChild.mark = `入れ替え ${forked.length}`;
+      if (failOnce) [FakeChild.failing, failOnce] = [true, null];
       else if (choice || seen.choices.at(-2)) FakeChild.failing = false;
       return {} as never;
     },
@@ -183,7 +187,7 @@ async function brokenDb(answers: (() => FailureAnswer | Promise<FailureAnswer>)[
     clock,
     host: { processTable: async () => new Map(), alive: () => false },
   });
-  return { core, clock, seen, failOnce: () => void (failOnce = true) };
+  return { core, clock, seen, failOnce: (when: "unchanged" | "swapped") => void (failOnce = when) };
 }
 const RESTORE: RestoreChoice = { kind: "restore", name: "控え" };
 
@@ -247,8 +251,8 @@ test("使っている最中の入れ替え: コアに片付けさせてから起
   FakeChild.failure = { kind: "other", message: "写せません", offer: null, backupsUnusable: false, canUndo: false };
   const failing = await brokenDb([() => "unavailable"]);
   await failing.core.start();
-  failing.failOnce();
-  assert.equal(await failing.core.replace(RESTORE, 1000), "DB を開けません");
+  failing.failOnce("unchanged");
+  assert.equal(await failing.core.replace(RESTORE, 1000), "控えに戻せなかったので、元のまま起動し直しました。DB を開けません");
   assert.deepEqual([failing.seen.choices, failing.core.state, failing.seen.replaced], [[null, RESTORE, null], "ready", 0]);
   await failing.core.close(10);
 
@@ -265,4 +269,23 @@ test("使っている最中の入れ替え: コアに片付けさせてから起
   assert.equal(seen.replaced, 2);
   await core.close(10);
   assert.match((await core.replace(RESTORE, 1000)) ?? "", /動いていない/);
+});
+
+test("入れ替えたあとに失敗しても、次に起こしたコアが続きから進めたら、戻せたことにして画面を読み込み直す", async () => {
+  const full = await brokenDb([() => "unavailable"]);
+  await full.core.start();
+  full.failOnce("swapped");
+  assert.equal(await full.core.replace(RESTORE, 1000), null);
+  assert.deepEqual([full.seen.choices, full.core.state, full.seen.replaced], [[null, RESTORE, null], "ready", 1]);
+  await full.core.close(10);
+
+  // ［あとで］を選び、あとから［起動し直す］を押したとき
+  const later = await brokenDb([() => "later"]);
+  await later.core.start();
+  later.failOnce("swapped");
+  assert.equal(await later.core.replace(RESTORE, 1000), null);
+  assert.deepEqual([later.core.state, later.seen.replaced], ["failed", 0]);
+  await later.core.restart();
+  assert.deepEqual([later.core.state, later.seen.replaced], ["ready", 1]);
+  await later.core.close(10);
 });

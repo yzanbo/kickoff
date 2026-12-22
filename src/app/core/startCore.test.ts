@@ -27,7 +27,7 @@ async function setup() {
   const start = async (choice: RestoreChoice | null = null) => {
     const core = await startCore({ dataDir, port: 0, platform: testPlatform(fakes), platformParts: testEnv(fakes).platformParts, choice }, (opts) => testEnv(fakes, { recoveredReason: opts.recoveredReason }));
     running.add(core);
-    return { close: async () => (running.delete(core), core.close()) };
+    return { mark: core.databaseMark, close: async () => (running.delete(core), core.close()) };
   };
   const failure = async (choice: RestoreChoice | null = null) => {
     try {
@@ -78,14 +78,18 @@ test("壊れた DB: 控えに戻すと起動でき、直しが済み、壊れた
   breakHeader(t.file);
   const failure = await t.failure();
   assert.deepEqual([failure.kind, failure.offer?.name], ["damaged", NEWER]);
-  await (await t.start({ kind: "restore", name: NEWER })).close();
+  const restored = await t.start({ kind: "restore", name: NEWER });
+  assert.ok(restored.mark);
+  await restored.close();
   assert.deepEqual(t.titles(), ["古い控えのチャット", "新しい控えのチャット"]);
   assert.match(t.query<{ error: string }>("SELECT error FROM chats LIMIT 1")[0].error, /控えに戻した/);
   assert.ok(t.query<{ seq: number }>("SELECT seq FROM sqlite_sequence WHERE name = 'chats'")[0].seq > 1e12);
   assert.ok(t.names().some((n) => n.startsWith(`${DB_FILE}.broken-`)));
   assert.equal(fs.existsSync(path.join(t.dataDir, DB_RESTORE_FILE)), false);
   assert.match(t.query<{ value: string }>("SELECT value FROM meta WHERE key = 'db_replaced'")[0].value, /"backup_at":"2026-12-22T12:00:00.000Z".*kickoff\.db\.broken-/);
-  await (await t.start()).close();
+  const again = await t.start();
+  assert.equal(again.mark, restored.mark);
+  await again.close();
   assert.equal(t.titles().length, 2);
 });
 

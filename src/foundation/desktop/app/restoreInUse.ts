@@ -3,10 +3,17 @@ import type { CoreProcess } from "./coreProcess";
 import { shutdownLimitMs } from "./shutdownLimit";
 import { restoreInUseConfirm } from "./startFailureDialog";
 
+/** 控えに戻してよいか（会議の録音の行き先は DB にあるので、録っている間に入れ替えると、録音がどこにもつながらなくなる） */
+export interface RestoreGate {
+  /** いまは戻せないわけ（なければ null） */
+  blockedBy: () => string | null;
+  /** 戻している間、録音を始めさせない */
+  hold: (held: boolean) => void;
+}
+
 export interface RestoreInUseDeps {
   core: Pick<CoreProcess, "call" | "replace">;
-  /** いまは戻せないわけ（会議の録音中など。確かめている間に始まることもあるので 2 回見る） */
-  blockedBy: () => string | null;
+  gate: RestoreGate;
   /** 確かめのダイアログ（押したボタンの番号） */
   ask: (options: { message: string; detail: string; buttons: string[]; defaultId: number; cancelId: number }) => Promise<number>;
   /** ターミナルなどから起動した Electron のアプリを止める */
@@ -14,8 +21,8 @@ export interface RestoreInUseDeps {
 }
 
 /** 戻せなければそのわけを返す（やめた・戻したなら null） */
-export async function restoreLatestBackup({ core, blockedBy, ask, stopChildApps }: RestoreInUseDeps): Promise<string | null> {
-  const before = blockedBy();
+export async function restoreLatestBackup({ core, gate, ask, stopChildApps }: RestoreInUseDeps): Promise<string | null> {
+  const before = gate.blockedBy();
   if (before) return before;
   // 控えの中身は、止める前に確かめる（止めてから使えないと分かると、作業だけが止まる）
   const offer = await core.call("restoreOffer");
@@ -24,10 +31,15 @@ export async function restoreLatestBackup({ core, blockedBy, ask, stopChildApps 
   const chats = await core.call("runningChats");
   const { message, detail, label } = restoreInUseConfirm(offer.at, chats.length);
   if ((await ask({ message, detail, buttons: [label, "やめる"], defaultId: 1, cancelId: 1 })) !== 0) return null;
-  const after = blockedBy();
-  if (after) return after;
-  const lingering = await core.call("lingeringWork").catch(() => 0);
-  await stopChildApps();
-  const failed = await core.replace({ kind: "restore", name: offer.name }, shutdownLimitMs(lingering));
-  return failed && `控えに戻せなかったので、元のまま起動し直しました。${failed}`;
+  // 確かめている間に録音が始まることもある。先に始めさせないようにしてから見る（コアを止め終わるまで、まだ何秒かある）
+  gate.hold(true);
+  try {
+    const after = gate.blockedBy();
+    if (after) return after;
+    const lingering = await core.call("lingeringWork").catch(() => 0);
+    await stopChildApps();
+    return await core.replace({ kind: "restore", name: offer.name }, shutdownLimitMs(lingering));
+  } finally {
+    gate.hold(false);
+  }
 }

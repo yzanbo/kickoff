@@ -42,7 +42,7 @@ export interface CoreProcessOptions {
   init: (recoveredReason: RecoveredReason, choice: RestoreChoice | null) => CoreInit;
   /** 起動できないとき、どうするかを利用者に聞く（starting = アプリの起動のとき） */
   ask: (failure: StartFailure, starting: boolean) => Promise<FailureAnswer>;
-  /** 使っている途中で DB を入れ替えて、コアを起動し直した（開いている画面は前の DB のものなので、読み込み直す） */
+  /** 起こし直したコアの DB が、前のコアのものから入れ替わった（開いている画面は前の DB のものなので、読み込み直す） */
   onReplaced: () => void;
   handlers: HostHandlers;
   /** 様子が変わった（コアの状態の知らせ・眠らせない・起動の記録） */

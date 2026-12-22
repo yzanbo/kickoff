@@ -1,6 +1,7 @@
 import path from "node:path";
 import { listBackups } from "@/foundation/core/db/backup";
 import { DB_FILE } from "@/foundation/core/db/db";
+import { DATABASE_MARK, readMeta } from "@/foundation/core/db/meta";
 import { prepareRestore, restoredMigrationBackupOf, writeRestorePlan, type FreshFolder, type RestorePlan } from "@/foundation/core/db/restore";
 import { assertDatabasePresent, findUsable, StartError, startFailureOf } from "@/foundation/core/db/startFailure";
 import { closeKernel, createKernel, type Kernel } from "@/foundation/core/kernel";
@@ -59,6 +60,7 @@ async function start(opts: CoreOptions, envOf: (opts: CoreOptions) => CoreEnv): 
     port: k.paths.port,
     token: served.token,
     localUrl,
+    databaseMark: readMeta(k.db, DATABASE_MARK),
     bus: k.bus,
     databaseStats: () => assembled.apis.chat.stats(),
     runningChats: assembled.runningChats,
@@ -80,7 +82,7 @@ async function start(opts: CoreOptions, envOf: (opts: CoreOptions) => CoreEnv): 
 async function assemble(k: Kernel, env: CoreEnv, plan: RestorePlan | null): Promise<AppAssembly> {
   let assembled: AppAssembly | null = null;
   try {
-    if (plan?.state === "fix" && plan.kind !== "undo") repairRestoredDb(k.db, plan.kind, plan.decidedAt);
+    if (plan?.state === "fix") repairRestoredDb(k.db, plan);
     assembled = assembleCore(k, env, await prepareCore(k, env));
     if (plan) await repairFiles(k, assembled, plan);
     return assembled;

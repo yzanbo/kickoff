@@ -1,6 +1,9 @@
 // この DB だけの覚え（meta の表。設定ではないので、画面の設定には出ない）
 import type { DatabaseSync } from "node:sqlite";
 
+/** 最後に行った入れ替え（控えに戻す・新しく始める）の ID。メインが、開いている画面の DB から変わったかを見分ける */
+export const DATABASE_MARK = "database_mark";
+
 /** 覚えを読む（なければ null） */
 export function readMeta(db: DatabaseSync, key: string): string | null {
   return (db.prepare("SELECT value FROM meta WHERE key = ?").get(key) as { value: string } | undefined)?.value ?? null;

@@ -215,6 +215,7 @@ export async function runCoreHost(parent: RpcPort, deps: CoreHostDeps): Promise<
       token: started.token,
       localUrl: started.localUrl,
       pid: process.pid,
+      databaseMark: started.databaseMark,
       timings: { processStart: deps.timings.processStart, modulesLoaded: deps.timings.modulesLoaded, dbOpened: stages.dbOpened ?? now, listening: stages.listening ?? now },
     },
   });

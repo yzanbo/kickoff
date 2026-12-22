@@ -47,6 +47,8 @@ export interface CoreReady {
   token: string;
   localUrl: string;
   pid: number;
+  /** 開いた DB の、最後の入れ替えの ID（入れ替えたことがなければ null）。前のコアと違えば、開いている画面は前の DB のもの */
+  databaseMark: string | null;
   timings: CoreTimings;
 }
 

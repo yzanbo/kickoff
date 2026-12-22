@@ -34,8 +34,8 @@ export function createMeetingRecordingDesktop() {
   let place: { id: string; label: string } | null = null;
   /** コアが止まって作り直されない（起動のときに起こせなかったときも） */
   let coreDown = false;
-  /** 録り始めさせない理由（アプリの中の更新を入れ始めた。null = 始められる） */
-  let startBlock: string | null = null;
+  /** 録り始めさせない理由（アプリの中の更新を入れ始めた・控えに戻している。持ち主ごとに分け、片方が外してももう片方は残す） */
+  const startBlocks = new Map<"updates" | "restore", string>();
   let spawning = false;
   let busy = false;
   /** コアが停止のあとの仕事（話者分離など）をしている間。コアが落ちたら仕事も止まるので false に戻す */
@@ -78,6 +78,7 @@ export function createMeetingRecordingDesktop() {
 
   /** コアの頼みで録音のコマンドを起こし、録り始めたのを受けるまで待つ（録音は同時に 1 つ） */
   async function spawnRecorder(request: MeetingRecordingSpawnRequest): Promise<MeetingRecordingSpawnResult> {
+    const [startBlock] = startBlocks.values();
     if (startBlock) return { ok: false, error: startBlock };
     if (!link) return { ok: false, error: "会議の録音はこの環境では使えません" };
     if (spawning || session()) return { ok: false, error: spawnErrorText("already_running") };
@@ -183,9 +184,10 @@ export function createMeetingRecordingDesktop() {
     busy: () => busy,
     recordingNow,
     onBusy: (fn: (busy: boolean) => void): (() => void) => busyChanged.subscribe(fn),
-    /** 録り始めさせない理由（アプリの中の更新を入れ始めたら「更新を入れています」。null で戻す） */
-    setStartBlock(reason: string | null) {
-      startBlock = reason;
+    /** 録り始めさせない理由（アプリの中の更新を入れ始めたら「更新を入れています」。null で owner の分を外す） */
+    setStartBlock(owner: "updates" | "restore", reason: string | null) {
+      if (reason === null) startBlocks.delete(owner);
+      else startBlocks.set(owner, reason);
     },
     /**
      * 起動のときにコアを起こせなかった。会議の録音中なら Kickoff を終えず、メインを止めない出し方（Mac の通知と待たないダイアログ）で知らせ、

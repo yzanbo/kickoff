@@ -42,7 +42,7 @@ async function restoredAfter(before: (core: Core) => Promise<void>, after: (core
     fakes,
     claudeSdk: sdk,
     recoveredReason: "restored",
-    beforeStart: (store) => repairRestoredDb(store.db, "restore", ctx.decidedAt),
+    beforeStart: (store) => repairRestoredDb(store.db, { id: ctx.id, kind: "restore", decidedAt: ctx.decidedAt }),
   });
   const repairFiles = (pending: readonly string[] = RESTORE_FILE_STEPS) => repairRestoredFiles(core.assembled.features, pending, ctx, core.k.log);
   return { core, ctx, dataDir, projectId: first.project.id, lastIds, repairFiles, trashDir: path.join(dataDir, "trash") };

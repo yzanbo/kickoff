@@ -26,8 +26,8 @@ let controller: UpdateController | null = null;
 interface RecordingGate {
   busy(): boolean;
   onBusy(fn: (busy: boolean) => void): () => void;
-  /** 録り始めさせない理由（null = 始められる） */
-  setStartBlock(reason: string | null): void;
+  /** 録り始めさせない理由（null = 自分の分を外す。ほかの持ち主の理由は残る） */
+  setStartBlock(owner: "updates", reason: string | null): void;
 }
 let meetingRecording: RecordingGate | null = null;
 
@@ -47,7 +47,7 @@ const noticeListeners = new Set<(version: string | null) => void>();
 
 const publish = () => {
   const value = snapshot();
-  meetingRecording?.setStartBlock(value.state.kind === "installing" ? "更新を入れています" : null);
+  meetingRecording?.setStartBlock("updates", value.state.kind === "installing" ? "更新を入れています" : null);
   for (const win of BrowserWindow.getAllWindows()) sendEvent(win.webContents, "updates", "onState", value);
   const next = noticeVersionOf(value.state);
   if (next === notice) return;

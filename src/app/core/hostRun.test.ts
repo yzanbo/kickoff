@@ -39,6 +39,7 @@ function fakeCore() {
     port: 4999,
     token: "tok",
     localUrl: "http://127.0.0.1:4999",
+    databaseMark: "20261223T010203Z",
     bus,
     databaseStats: () => ({}) as never,
     browserLoginUrl: () => "",
@@ -100,9 +101,10 @@ test("runCoreHost: init を受けて startCore に渡し、ready で token・URL
   });
   run.hostPort.post({ t: "init", init });
   await until(() => run.messages.some((m) => (m as { t: string }).t === "ready"));
-  const ready = run.messages.find((m) => (m as { t: string }).t === "ready") as { ready: { token: string; localUrl: string; pid: number; timings: Record<string, number> } };
+  const ready = run.messages.find((m) => (m as { t: string }).t === "ready") as { ready: { token: string; localUrl: string; databaseMark: string | null; pid: number; timings: Record<string, number> } };
   assert.equal(ready.ready.token, "tok");
   assert.equal(ready.ready.localUrl, "http://127.0.0.1:4999");
+  assert.equal(ready.ready.databaseMark, "20261223T010203Z");
   assert.equal(ready.ready.pid, process.pid);
   assert.deepEqual(ready.ready.timings, { processStart: 1100, modulesLoaded: 1200, dbOpened: 5000, listening: 5000 });
   const opts = received as unknown as CoreOptions;

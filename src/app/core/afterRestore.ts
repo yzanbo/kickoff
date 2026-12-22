@@ -3,6 +3,8 @@
 // 新しい機能が「途中の仕事」を DB に持つときは、ここに足す（足し忘れは restore.test.ts の表の一覧が見つける）
 import type { DatabaseSync } from "node:sqlite";
 import { errorMessage } from "@shared/foundation/errors";
+import { DATABASE_MARK, writeMeta } from "@/foundation/core/db/meta";
+import type { RestorePlan } from "@/foundation/core/db/restore";
 import { tx } from "@/foundation/core/db/tx";
 import type { CoreFeature, FeatureName, RestoreContext, RestoreLeftover } from "@/foundation/core/feature";
 import type { Log } from "@/foundation/core/kernel";
@@ -27,9 +29,10 @@ function advanceSequences(db: DatabaseSync, floor: number): void {
   for (const { name } of tables) if (update.run(floor, name).changes === 0) insert.run(name, floor);
 }
 
-/** 機能を組み立てる前の DB の直し（1 つのトランザクション。流し直しても同じ結果になる）。新しく始めたときは続き番号だけ */
-export function repairRestoredDb(db: DatabaseSync, kind: "restore" | "fresh", decidedAt: number): void {
+/** 機能を組み立てる前の DB の直し（1 つのトランザクション。流し直しても同じ結果になる）。新しく始めたときは、入れ替えの印と続き番号だけ */
+export function repairRestoredDb(db: DatabaseSync, { id, kind, decidedAt }: Pick<RestorePlan, "id" | "kind" | "decidedAt">): void {
   tx(db, () => {
+    writeMeta(db, DATABASE_MARK, id);
     advanceSequences(db, decidedAt);
     if (kind === "fresh") return;
     clearExpiryNotices(db);
