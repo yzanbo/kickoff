@@ -10,7 +10,7 @@ Agent Client Protocol で話す AI（Cursor の `agent acp`・Gemini の `agy ac
 - agy の Lazy MCP は `call_mcp_tool` で届き、コア一致の名と `Arguments` を `toolCall.ts` で正規化する（`read_file` は読み取り扱い）。コアの MCP は `autoAllow` が効き、外部は権限モードに従う（計画モードの自動許可なし）。
 - CLI に保存した許可規則（`savedRulesProblem`）があれば始めず、見落としの頼みなし実行は `unaskedExemptDirs` で止める。
 - 作業中の発言は次の指示で送る（`steer` 対応ならすぐ）。断った理由も次に送り、止まったツールは `SKIPPED_AFTER_REJECT`。画像は `promptCapabilities.image` があれば渡す。文の塊は agy が区切りなしでつなぐので `textBlocks` で空行を挟む。
-- `ask`（`ask.ts`・`tempSession.ts`）は一時フォルダの新会話で聞き、消す API がなければ閉じるだけ。`models` 対応時（Gemini）は `session/set_config_option` でモデル・深さを反映し、非対応（Cursor）と `askDefault` は AI 既定を返す。答えが CLI の失敗の知らせ（agy の利用上限は stopReason `end_turn` の文）なら `spec.askFailure` で投げる（確かめた形だけ。Cursor は未確認で持たない）。
+- `ask`（`ask.ts`・`tempSession.ts`）は一時フォルダの新会話で聞き、終わったら消す（`closeTemporary`）。`models` 対応時（Gemini）は `session/set_config_option` でモデル・深さを反映し、非対応（Cursor）と `askDefault` は AI 既定を返す。答えが CLI の失敗の知らせ（agy の利用上限は stopReason `end_turn` の文）なら `spec.askFailure` で投げる（確かめた形だけ。Cursor は未確認で持たない）。
 - モデル・深さ・コマンドは `AcpCatalog` に覚える。モデルごとの深さ（`thought_level`）は一時会話の `session/set_config_option`（応答の `configOptions`・`config_option_update`）で集め、実行時もモデルを先に替えて応答に合わせ `effortWithin` で送る。
 - 実行だけの環境変数は `spec.turnEnv`（agy の自動圧縮の上限）。手動圧縮は `/compact` を送り（`compact.ts`）、`compaction_update` がなくコマンド一覧にあり `end_turn` で終われば記録する。
 - サブエージェント（`subagentOf`）は Agent 下に出す。`parseForeignToolCallId`（agy `<子ID>:<call_id>`）と他セッション通知は親 `flushText` を分断せず二重プレフィックスも避ける。`rejected` は会話別に持ち承認依頼へ `agentId` を渡す。`createSubagentTracker` は `subagentTools` と重複排除し内部手順・進捗・完了・入れ子を同期する（既完了 ID は再送しない）。計画文書は ExitPlanMode で出す。

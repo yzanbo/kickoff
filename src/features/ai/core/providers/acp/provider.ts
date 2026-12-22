@@ -9,7 +9,7 @@ import { realPathOrSelf } from "@/foundation/core/system/paths";
 import { spawnStdio, type StdioSpawn } from "@/features/ai/core/providers/stdioRpc";
 import type { ProviderAuth } from "@/features/ai/core/providers/keys";
 import type { AgentProvider, AskOptions, ProviderCallbacks, ProviderLogin, ProviderTurnParams, ProviderTurnResult } from "@/features/ai/core/providers/types";
-import type { SessionRemoval } from "@/features/ai/core/providers/sessionRemoval";
+import type { SessionRemoval, TemporarySessions } from "@/features/ai/core/providers/sessionRemoval";
 import { acpLoginWatch, probeAcpLogin, startAcpLogin, type AcpAuthDeps, type AcpLoginWatch } from "./auth";
 import { askAcp } from "./ask";
 import { acpEnv } from "./config";
@@ -42,6 +42,8 @@ export interface AcpProviderOpts {
   updates?: CliUpdateCheck;
   /** 使用枠のコマンドの実行（テストは偽物。省けば runCommand） */
   runCommand?: AcpUsageDeps["run"];
+  /** 裏で開いた一時の会話の控え（省けば閉じるだけ） */
+  temporary?: TemporarySessions;
 }
 
 /** 確かめの会話で / のコマンドの知らせを待つ長さ（会話を開いた直後に届く。届かなければ設定の選択肢だけで答える） */
@@ -129,7 +131,7 @@ export class AcpProvider implements AgentProvider {
   private authDeps(): AcpAuthDeps {
     const login = this.spec.login;
     if (!this.executable || !login) throw new Error(this.spec.installHint);
-    return { spawn: this.spawnFor(this.executable), spec: { ...this.spec, login }, baseEnv: this.baseEnv, seen: (session) => this.catalog?.noteConfig(session.configOptions) };
+    return { spawn: this.spawnFor(this.executable), spec: { ...this.spec, login }, baseEnv: this.baseEnv, seen: (session) => this.catalog?.noteConfig(session.configOptions), temporary: this.opts.temporary };
   }
 
   /** プランの使用枠を読む（API キーを外した環境で。ログインしていないと分かっていれば CLI を起動しない） */
@@ -259,6 +261,7 @@ export class AcpProvider implements AgentProvider {
       outside: this.outside,
       loginWatch: this.loginWatch,
       catalog: this.catalog,
+      temporary: this.opts.temporary,
       loginFailure: (e, auth) => this.loginFailure(e, auth),
     };
   }

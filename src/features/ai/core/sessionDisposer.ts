@@ -3,7 +3,7 @@
 import type { ProviderId } from "@shared/settings/types";
 import { errorMessage } from "@shared/foundation/errors";
 import type { SessionDisposal, SessionDisposalStore } from "./db/sessionDisposals";
-import { kept, removalBudget, type RemovalBudget, type SessionRemovalGuards, type SessionRemoveResult } from "./providers/sessionRemoval";
+import { kept, removalBudget, type RemovalBudget, type SessionRemovalGuards, type SessionRemoveResult, type TemporarySessions } from "./providers/sessionRemoval";
 import type { AgentProvider } from "./providers/types";
 
 /** 控えてからこれだけたったものだけを消し直す（用事の途中の一時の会話を消さないように） */
@@ -55,6 +55,27 @@ export class SessionDisposer {
   /** 一時の会話の用事が終わった（CLI のプロセスが終わってから呼ぶ） */
   async finishTemporary(provider: ProviderId, sessionId: string): Promise<void> {
     await this.dispose({ provider, session_id: sessionId, parent_id: null });
+  }
+
+  /**
+   * その AI に渡す、一時の会話の控え。消す方法のない AI では何もしない（控えが消えずにたまるため）。
+   * 控えの失敗（DB に書けないなど）で、名前の案やログインの確かめを止めない
+   */
+  temporaryOf(provider: ProviderId): TemporarySessions {
+    const failed = (sessionId: string) => (e: unknown) => this.deps.warn(`[session] ${provider} の一時の会話 ${sessionId} を片付けられませんでした: ${errorMessage(e)}`);
+    return {
+      begin: (sessionId) => {
+        if (!this.canRemove(provider)) return;
+        try {
+          this.beginTemporary(provider, sessionId);
+        } catch (e) {
+          failed(sessionId)(e);
+        }
+      },
+      finish: (sessionId) => {
+        if (this.canRemove(provider)) void this.finishTemporary(provider, sessionId).catch(failed(sessionId));
+      },
+    };
   }
 
   /** 控えに残ったものを消し直す（AI ごとに時間と失敗の数の上限を付ける） */

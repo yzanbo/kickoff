@@ -7,6 +7,7 @@ import { PROVIDER_LABELS, type ProviderId } from "@shared/settings/types";
 import { PROVIDERS } from "@shared/ai/providers";
 import { ClaudeProvider } from "@/features/ai/core/providers/claude/provider";
 import { PlannedProvider } from "./planned";
+import type { TemporarySessions } from "./sessionRemoval";
 import type { AgentProvider } from "./types";
 
 export type { AgentProvider } from "./types";
@@ -22,16 +23,17 @@ export function experimentalProviders(env: Record<string, string | undefined> = 
 
 /**
  * 利用可能なプロバイダー。新しいプロバイダーはここに追加する。
- * authFor: 実行の外で 1 回だけ聞くとき（名前・要約など）のログインの仕方（設定の API キー）。ACP の AI（Cursor・Gemini）が使う
+ * authFor: 実行の外で 1 回だけ聞くとき（名前・要約など）のログインの仕方（設定の API キー）。ACP の AI（Cursor・Gemini）が使う。
+ * temporaryOf: 裏で開いた一時の会話の控え（会話を残さずに聞けない ACP の AI が使う）
  */
-export function createProviders(authFor?: (id: ProviderId) => Promise<ProviderAuth>): Record<ProviderId, AgentProvider> {
+export function createProviders(authFor?: (id: ProviderId) => Promise<ProviderAuth>, temporaryOf?: (id: ProviderId) => TemporarySessions): Record<ProviderId, AgentProvider> {
   const experimental = experimentalProviders();
   return {
     claude: new ClaudeProvider(),
     codex: new CodexProvider(),
     // Gemini は Antigravity CLI（agy）を、agy 自身の Google のログイン（サブスク）か API キーで動かす
-    gemini: geminiProvider({ authFor: authFor && (() => authFor("gemini")) }),
+    gemini: geminiProvider({ authFor: authFor && (() => authFor("gemini")), temporary: temporaryOf?.("gemini") }),
     copilot: experimental.has("copilot") ? new CopilotProvider() : new PlannedProvider("copilot", PROVIDER_LABELS.copilot, PROVIDERS.copilot.cli),
-    cursor: experimental.has("cursor") ? cursorProvider({ authFor: authFor && (() => authFor("cursor")) }) : new PlannedProvider("cursor", PROVIDER_LABELS.cursor, PROVIDERS.cursor.cli),
+    cursor: experimental.has("cursor") ? cursorProvider({ authFor: authFor && (() => authFor("cursor")), temporary: temporaryOf?.("cursor") }) : new PlannedProvider("cursor", PROVIDER_LABELS.cursor, PROVIDERS.cursor.cli),
   };
 }

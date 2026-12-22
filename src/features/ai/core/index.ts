@@ -17,6 +17,7 @@ import type { CoreFeature } from "@/foundation/core/feature";
 import type { Kernel } from "@/foundation/core/kernel";
 import type { SecretCipher } from "@/foundation/core/system/sealedSecret";
 import type { ProjectsApi } from "@/features/projects/core/index";
+import type { TemporarySessions } from "./providers/sessionRemoval";
 import type { AgentProvider, CommandsScope } from "./providers/types";
 import { ProviderKeyVault, type ProviderAuth } from "./providers/keys";
 import { UsageMonitor, type UsageFetchers } from "./usage/monitor";
@@ -31,8 +32,8 @@ import { usageRoutes } from "./routes/usage";
 import { usageToolGroup } from "./tools";
 
 export interface AiEnv {
-  /** AI のつなぎ込み（本物は自分の情報と API キーを渡した各 AI。テストは偽のプロバイダー） */
-  providers(authFor: (id: ProviderId) => Promise<ProviderAuth>): Record<ProviderId, AgentProvider>;
+  /** AI のつなぎ込み（本物は自分の情報と API キーを渡した各 AI。テストは偽のプロバイダー）。temporaryOf は裏で開いた一時の会話の控え */
+  providers(authFor: (id: ProviderId) => Promise<ProviderAuth>, temporaryOf: (id: ProviderId) => TemporarySessions): Record<ProviderId, AgentProvider>;
   /** 使用状況の取り方（省けば本物。テストはネットワークに出ない偽物） */
   usage?: UsageFetchers;
   /** AI の API キーの暗号化（null なら暗号化せずに置く） */
@@ -59,10 +60,12 @@ export type CommandsScopeOf = (project: Project, workdir: string, provider: Prov
 /** AI のつなぎ込み（プロバイダー・API キー・使用状況。使用枠の見張りは待ち受けのあとに始める） */
 export function createAi(k: Kernel, deps: { projects: ProjectsApi }, env: AiEnv): CoreFeature<AiApi> {
   const keys = new ProviderKeyVault(k, env.secretCipher);
-  const providers = env.providers((id) => keys.authFor(id));
+  // 消す係はプロバイダーを使い、プロバイダーは控えを使う。控えを呼ぶのは会話を開いたあとなので、先に関数で渡す
+  const temporaryOf = (id: ProviderId): TemporarySessions => ({ begin: (sessionId) => sessions.temporaryOf(id).begin(sessionId), finish: (sessionId) => sessions.temporaryOf(id).finish(sessionId) });
+  const providers = env.providers((id) => keys.authFor(id), temporaryOf);
   const usage = new UsageMonitor(k.bus, env.usage ?? realUsageFetchers(providers));
   const defaults = createProjectAiDefaultsStore(k.db, (e) => k.bus.publish(e));
-  const sessions = new SessionDisposer({ providers, store: createSessionDisposalStore(k.db), now: () => k.clock.now(), warn: (message) => k.log.warn(message) });
+  const sessions: SessionDisposer = new SessionDisposer({ providers, store: createSessionDisposalStore(k.db), now: () => k.clock.now(), warn: (message) => k.log.warn(message) });
   let commandsScope: CommandsScopeOf = () => ({ workplace: true, stoppedMcps: [] });
   return {
     name: "ai",

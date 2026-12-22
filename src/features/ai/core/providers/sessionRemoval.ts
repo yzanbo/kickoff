@@ -31,6 +31,13 @@ export interface SessionRemoval {
   labels?(sessionIds: readonly string[]): Promise<Map<string, string>>;
 }
 
+/** Kickoff が裏で開いた一時の会話（ログインの確かめ・1 回だけの問い合わせなど）の控え。途中で落ちても見失わないよう、開いたらすぐ begin を呼ぶ */
+export interface TemporarySessions {
+  begin(sessionId: string): void;
+  /** 用事が終わった。CLI のプロセスが終わってから呼ぶ（動いている間は、消しても書き戻されうる）。待たせずに裏で消し、投げない */
+  finish(sessionId: string): void;
+}
+
 export const kept = (reason: SessionKeptReason): SessionRemoveResult => ({ kind: "kept", reason });
 
 /** 同じ AI への消す命令を 1 つずつ流す（片付けと、利用者の「完全に消す」が重なっても、CLI を同時に動かさない） */

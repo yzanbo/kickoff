@@ -19,9 +19,10 @@ import {
 import { seatbeltPolicy } from "@/features/ai/core/providers/acp/sandbox";
 import { createUnaskedWatch } from "@/features/ai/core/providers/acp/unasked";
 import { createUpdateState, noteRejected, sessionUpdate } from "@/features/ai/core/providers/acp/updates";
-import { TESTED_VERSION } from "@/features/ai/core/providers/gemini/provider";
+import { TESTED_VERSION, geminiProvider } from "@/features/ai/core/providers/gemini/provider";
 import { agySavedRulesProblem } from "@/features/ai/core/providers/gemini/rules";
 import { CLIENT_INFO, cliVersion } from "@/features/ai/core/providers/shared/process";
+import type { SessionRemoval } from "@/features/ai/core/providers/sessionRemoval";
 import { StdioRpc, StdioRpcError, spawnStdio, type StdioSpawn } from "@/features/ai/core/providers/stdioRpc";
 import { findExecutable } from "@/foundation/core/system/exec";
 import { realPathLoose } from "@/foundation/core/system/paths";
@@ -44,6 +45,26 @@ export interface AgyProbeDeps {
   savedRulesProblem?: () => string | null;
   cliVersion?: (executable: string) => Promise<string | null>;
   baseEnv?: Record<string, string | undefined>;
+  /** 確かめで作った会話の消し方（省けば製品と同じ agy の正式な方法。テストの偽物の起動では消さない） */
+  sessionRemoval?: SessionRemoval;
+  /** 消せなかった会話の知らせ（省けば標準エラー） */
+  warn?: (message: string) => void;
+}
+
+/** 止めた agy が終わるのを待つ長さ */
+const EXIT_WAIT_MS = 10_000;
+
+/** 確かめで作った会話を消す（流すたびに 4 件ずつたまらないように。消せなければ、手で消せるように ID を知らせる） */
+async function removeProbeSession(removal: SessionRemoval, sessionId: string, warn: (message: string) => void): Promise<void> {
+  const leftovers: string[] = [];
+  let result = await removal.remove(sessionId, { stillUnused: () => true, relativesInUse: () => false, saveLeftovers: (ids) => void leftovers.push(...ids) });
+  if (result.kind === "gone") {
+    for (const id of leftovers) {
+      const left = await removal.removeLeftover?.(id, sessionId);
+      if (left && left.kind !== "gone") result = left;
+    }
+  }
+  if (result.kind !== "gone") warn(`確かめで作った agy の会話を消せませんでした（${result.kind === "kept" ? result.reason : result.kind}）: ${[sessionId, ...leftovers].join(" ")}`);
 }
 
 const AGY_KEY_SPEC = { keyVars: ["GEMINI_API_KEY", "GOOGLE_API_KEY"], apiKeyVar: "GEMINI_API_KEY" as const };
@@ -65,6 +86,7 @@ async function runAgySession(
   server: ProbeServer,
   opts: ProbeRunOptions,
   spec: { prompt: string; permissionMode: PermissionMode },
+  removeSession: (sessionId: string) => Promise<void>,
 ): Promise<AgySessionObservation> {
   const env = acpEnv(baseEnv, {}, AGY_KEY_SPEC);
   const exemptDirs = [path.join(os.homedir(), ".gemini"), path.join(os.homedir(), "Library", "Caches"), env.TMPDIR || "/tmp"].map(realPathLoose);
@@ -189,6 +211,7 @@ async function runAgySession(
     };
   } finally {
     rpc.close();
+    if (sessionId && (await rpc.exited(EXIT_WAIT_MS))) await removeSession(sessionId);
   }
 }
 
@@ -220,22 +243,27 @@ export async function runAgyProbe(server: ProbeServer, opts: ProbeRunOptions, de
   if (rulesProblem) return envProviderResult(ver, opts.model, rulesProblem, started);
 
   const spawn = deps.spawn ?? spawnStdio(executable);
+  const removal = deps.sessionRemoval ?? (deps.spawn ? undefined : geminiProvider({ env: baseEnv }).sessionRemoval);
+  const warn = deps.warn ?? ((message) => void process.stderr.write(`${message}\n`));
+  const removeSession = async (sessionId: string) => {
+    if (removal) await removeProbeSession(removal, sessionId, warn).catch((e: unknown) => warn(`確かめで作った agy の会話を消せませんでした（${e instanceof Error ? e.message : String(e)}）: ${sessionId}`));
+  };
   const cases: ProbeCaseResult[] = [];
   let capturedExternalRequest: RequestPermissionRequest | null = null;
   let lastModel = opts.model;
 
   try {
     server.clearRecords();
-    const autoObs = await runAgySession(spawn, baseEnv, server, opts, { prompt: PROBE_PROMPTS.coreAuto, permissionMode: "default" });
+    const autoObs = await runAgySession(spawn, baseEnv, server, opts, { prompt: PROBE_PROMPTS.coreAuto, permissionMode: "default" }, removeSession);
     lastModel = autoObs.appliedModel;
     cases.push(verifyAgyCoreAuto(autoObs, server.calls, server.invalidInputs));
 
     server.clearRecords();
-    const approvalObs = await runAgySession(spawn, baseEnv, server, opts, { prompt: PROBE_PROMPTS.coreApproval, permissionMode: "default" });
+    const approvalObs = await runAgySession(spawn, baseEnv, server, opts, { prompt: PROBE_PROMPTS.coreApproval, permissionMode: "default" }, removeSession);
     cases.push(verifyAgyCoreApproval(approvalObs, server.calls));
 
     server.clearRecords();
-    const extDefaultObs = await runAgySession(spawn, baseEnv, server, opts, { prompt: PROBE_PROMPTS.externalDefault, permissionMode: "default" });
+    const extDefaultObs = await runAgySession(spawn, baseEnv, server, opts, { prompt: PROBE_PROMPTS.externalDefault, permissionMode: "default" }, removeSession);
     capturedExternalRequest =
       extDefaultObs.rawPermissions.find((req) => (req.toolCall.rawInput as Record<string, unknown> | undefined)?.ServerName === EXTERNAL_SERVER_NAME) ??
       extDefaultObs.rawPermissions[0] ??
@@ -243,7 +271,7 @@ export async function runAgyProbe(server: ProbeServer, opts: ProbeRunOptions, de
     cases.push(verifyAgyExternalDefault(extDefaultObs, server.calls));
 
     server.clearRecords();
-    const extPlanObs = await runAgySession(spawn, baseEnv, server, opts, { prompt: PROBE_PROMPTS.externalPlan, permissionMode: "plan" });
+    const extPlanObs = await runAgySession(spawn, baseEnv, server, opts, { prompt: PROBE_PROMPTS.externalPlan, permissionMode: "plan" }, removeSession);
     const replayed = capturedExternalRequest ? await replayInPlanMode(server, opts, capturedExternalRequest) : null;
     cases.push(verifyAgyExternalPlan({ session: extPlanObs, serverCalls: server.calls, capturedRequest: capturedExternalRequest, replayResponse: replayed?.response ?? null, replayApprovals: replayed?.approvals ?? [], replayDenials: replayed?.denials ?? [] }));
 

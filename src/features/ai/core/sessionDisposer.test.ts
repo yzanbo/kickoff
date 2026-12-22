@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { onTestFinished, test } from "vitest";
 import type { ProviderId } from "@shared/settings/types";
 import { deferred } from "@shared/foundation/testing/async";
+import { until } from "@/foundation/core/testing/until";
 import { memoryDb } from "@/foundation/core/testing/memoryDb";
 import { createSessionDisposalStore } from "./db/sessionDisposals";
 import { oneAtATime, type SessionRemoval, type SessionRemoveResult } from "./providers/sessionRemoval";
@@ -22,7 +23,7 @@ function prepare(removals: Partial<Record<ProviderId, SessionRemoval>>) {
   const warned: string[] = [];
   const disposer = new SessionDisposer({ providers, store: createSessionDisposalStore(db), now: () => clock.now, warn: (m) => void warned.push(m) });
   const rows = () => db.prepare("SELECT session_id FROM session_disposals ORDER BY session_id").all().map((r) => r.session_id);
-  return { disposer, clock, rows, warned };
+  return { disposer, clock, rows, warned, dropTable: () => db.exec("DROP TABLE session_disposals") };
 }
 
 test("消える会話の残り物を先に控え、消えたら残り物も消して控えを外す。残り物が消せなければ、あとで消し直す", async () => {
@@ -68,6 +69,20 @@ test("一時の会話: 用事が終われば消えて控えも外れる。途中
   t.clock.now += HOUR + 1;
   await t.disposer.sweep();
   assert.deepEqual([removed, t.rows()], [["a", "b"], []]);
+});
+
+test("プロバイダーに渡す控え: 消す方法のない AI は控えない。控えに書けなくても投げず、記録に残す", async () => {
+  const t = prepare({ gemini: { remove: async () => ({ kind: "gone" }) }, cursor: undefined });
+  t.disposer.temporaryOf("cursor").begin("c");
+  t.disposer.temporaryOf("gemini").begin("a");
+  assert.deepEqual(t.rows(), ["a"]);
+  t.disposer.temporaryOf("gemini").finish("a");
+  await until(() => t.rows().length === 0);
+  t.dropTable();
+  t.disposer.temporaryOf("gemini").begin("b");
+  t.disposer.temporaryOf("gemini").finish("b");
+  await until(() => t.warned.length === 2);
+  assert.match(t.warned[0], /一時の会話 b を片付けられませんでした/);
 });
 
 test("上限: CLI 全体の失敗が 3 回続いたらその AI だけ打ち切る。知らない答えは数えず、後ろへ進む。次は試していないものから", async () => {
