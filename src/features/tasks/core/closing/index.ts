@@ -1,7 +1,7 @@
 // 片付けの組み立て（計画・手順・知らせを閉じる）。1 件の画面の中身を添えて返す
 import type { Project } from "@shared/projects/types";
 import type { ClosingBody, ClosingOutcome, ClosingPlan } from "@shared/tasks/closing";
-import { NO_CLOSING_MARK } from "./closingModel";
+import { NO_CLOSING_MARK, showsMarkedNotice } from "./closingModel";
 import { createClosingPlans, type ClosingPlanDeps } from "./plan";
 import { createClosingRun, type ClosingRunDeps } from "./run";
 
@@ -20,11 +20,11 @@ export function createTaskClosings(d: Omit<ClosingRunDeps, "plans" | "chats" | "
       const done = await run(project, number, body);
       return done.kind === "changed" ? done : { ...done, task: await s.detail(project, number) };
     },
-    /** × で閉じる（知らせの印を消すだけ。片付けている途中は断り、出ていなければ何もしない） */
+    /** × で閉じる（知らせの印を消すだけ。片付けている途中は断り、× のない完了確認と、出ていないときは何もしない） */
     dismiss(project: Project, number: number): void {
       const t = s.require(project, number);
       s.closing.refuse(t.id);
-      if (t.cleanup_notice_at === null) return;
+      if (!showsMarkedNotice(t)) return;
       s.tasks.update(t.id, NO_CLOSING_MARK);
       s.changed(project, t.number);
     },

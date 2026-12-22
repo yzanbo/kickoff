@@ -35,7 +35,7 @@ export function createStateMoves(s: TaskService) {
 
   /**
    * 状態を移す。入ったときに起きること（stateEntry）を当て、状態の記録を残し、合わなくなった確かめを「済んでいます」にする。
-   * 片付けの知らせは、AI が完了・取消へ入ったら出し、ほかの移しでは消す。足した記録も返す（頼むボタンで移したのを取り消すときに消す）
+   * 片付けの知らせの印は、AI が完了確認・取消へ入ったら付け、ほかの移しでは消す。足した記録も返す（頼むボタンで移したのを取り消すときに消す）
    */
   function moveInTx(t: TaskRow, to: TaskState, e: Omit<StateEntry, "from">) {
     const entered = enterState(s, t, to, { ...e, from: t.state });

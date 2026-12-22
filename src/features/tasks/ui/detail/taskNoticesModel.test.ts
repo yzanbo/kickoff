@@ -14,7 +14,7 @@ test("レビュー確認の知らせ: 直す範囲の未対応だけを数える
     reviewCheckNoticeText("impl", makeTaskSummary(1, { state: "impl_review_checking", open_findings_count: 1, fix_scope_open_count: 1 })),
     "未対応のレビュー指摘が 1 件あります。指摘を選んで修正するか、理由を添えて見送ってください。",
   );
-  assert.equal(reviewCheckNoticeText("impl", makeTaskSummary(1, { state: "impl_review_checking", fix_scope_open_count: 0 })), "レビュー結果を確認し、問題がなければ完了にしてください。");
+  assert.equal(reviewCheckNoticeText("impl", makeTaskSummary(1, { state: "impl_review_checking", fix_scope_open_count: 0 })), "レビュー結果を確認し、問題がなければ完了確認へ進めてください。");
 });
 
 test("全部済んだ知らせ: 実装中は「実装 N」のステップ、実装後レビュー修正中は「直し N」のステップと ☑ の付いた指摘の両方が済んだら、次の人の番の状態へ移すかを聞く", () => {

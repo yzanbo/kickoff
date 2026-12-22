@@ -50,11 +50,11 @@ test("実装の作業場所を書き換える: どの状態でも記録して知
   assert.equal((await setImpl(n, { kind: "main", worktree_path: null })).status, 200);
   assert.equal(notices(n), before + 1);
 
-  // 完了でも書き換える
-  assert.equal((await move(n, "done")).status, 200);
+  // 完了確認でも書き換える
+  assert.equal((await move(n, "done_checking")).status, 200);
   const done = notices(n);
   const inWt = await setImpl(n, { kind: "worktree", worktree_path: wt });
-  assert.deepEqual([inWt.body.task.state, inWt.body.impl_workplace], ["done", { kind: "worktree", worktree_path: wt, branch: "task/0001-impl", recorded: true }]);
+  assert.deepEqual([inWt.body.task.state, inWt.body.impl_workplace], ["done_checking", { kind: "worktree", worktree_path: wt, branch: "task/0001-impl", recorded: true }]);
   assert.equal(notices(n), done + 1);
 
   // 一覧（git worktree list）に出る本体のパスは本体として記録する（一時フォルダの /var は /private/var の別名）

@@ -1,4 +1,4 @@
-// 版を分ける前の控え（版 1）を、いまの形（backupSchema.ts の TaskBackup）へ読み替える。古い形の読み替えは、控えではここ 1 か所だけ。
+// 前の版の控えを、いまの形（backupSchema.ts の TaskBackup）へ読み替える（版 2 は形が同じなので、版の数字だけを替える）。古い形の読み替えは、控えではここ 1 か所だけ。
 // 版 1 には、前の 9 個の状態・回ごとのステップとレビューの観点・側のないレビューの記録の控えと、いまの形で版 1 と書いた控えが混ざる。
 // 読み替えの決まりは DB の移行（v25 のリスト・v26 のレビューの側・v29 の状態）と同じ（レビューの記録のない回の観点も、記録を足して残す）
 import { z } from "zod";
@@ -7,12 +7,12 @@ import { historyFromLegacy, LEGACY_TASK_STATES, taskStateFromLegacy } from "@sha
 import { STEP_LIST_KINDS } from "@shared/tasks/steps";
 import { TASK_WORKPLACE_KINDS } from "@shared/tasks/workplace";
 import { findingBackupSchema, pairMatches, restoredFindingOf, reviewBackupSchema } from "./backupReviews";
-import { backupActor, backupTime, githubLinkBackupSchema, refBackupSchema, TASK_BACKUP_VERSION, type TaskBackup } from "./backupSchema";
+import { backupActor, backupTime, githubLinkBackupSchema, refBackupSchema, TASK_BACKUP_VERSION, taskBackupSchema, type TaskBackup } from "./backupSchema";
 import { listsFromRounds, oneGoalPerList, stepListsProblem, type BackupStep } from "./backupSteps";
 import { deriveLegacyReviews, reviewsFromRounds, type LegacyReview, type RestoredReview } from "./db/reviewLegacy";
 import { partForSide } from "./reviewRoundModel";
 
-/** 状態（いまの 16 個と、前の Kickoff が書いた古い状態。古い状態は読むときにいまの状態へ割り当てる。legacyStates.ts） */
+/** 状態（いまの状態と、前の Kickoff が書いた古い状態。古い状態は読むときにいまの状態へ割り当てる。legacyStates.ts） */
 const stateSchema = z.enum([...TASK_STATES, ...LEGACY_TASK_STATES]);
 
 const stepListBackupSchema = z
@@ -28,7 +28,7 @@ const stepListBackupSchema = z
   .transform(({ used_at, ...l }) => ({ ...l, used_at: used_at ?? l.created_at }));
 
 /** 版 1 の控え（読み替えたあとは、いまの形） */
-export const legacyTaskBackupSchema = z
+const legacyTaskBackupSchema = z
   .object({
     kind: z.literal("kickoff-task"),
     version: z.literal(1),
@@ -95,3 +95,12 @@ export const legacyTaskBackupSchema = z
     const read: TaskBackup = { ...b, version: TASK_BACKUP_VERSION, ...listed, reviews: restored, findings: findings.map(restoredFindingOf), state, history };
     return pairMatches(b.impl_workplace_kind, b.impl_worktree_path) ? read : { ...read, impl_workplace_kind: null, impl_worktree_path: null };
   });
+
+/** 版 2 の控え（完了確認の状態がないだけ） */
+const taskBackupV2Schema = z
+  .looseObject({ version: z.literal(2) })
+  .transform((b) => ({ ...b, version: TASK_BACKUP_VERSION }))
+  .pipe(taskBackupSchema);
+
+/** 前の版の控え（どちらも版の数字が合うものだけを読む） */
+export const olderTaskBackupSchema = z.union([legacyTaskBackupSchema, taskBackupV2Schema]);

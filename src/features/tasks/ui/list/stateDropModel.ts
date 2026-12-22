@@ -1,7 +1,7 @@
-// 一覧のタスクの行を、状態の小見出し（完了・取消は大グループの見出し）へ落として移すときの計算（どの見出しへ落とせるか・ドラッグの間に出す見出し）。
+// 一覧のタスクの行を、状態の小見出し（完了確認・完了・取消は大グループの見出し）へ落として移すときの計算（どの見出しへ落とせるか・ドラッグの間に出す見出し）。
 // 落とし先は TaskListSections の StateSection・PhaseSection
 import { isAiTurnState, statesOfPhase, TASK_PHASES, type TaskState } from "@shared/chat/chatTask";
-import { REVIEW_EXIT_ONLY } from "@shared/tasks/flow";
+import { DONE_ENTRY_NOTE, REVIEW_EXIT_ONLY } from "@shared/tasks/flow";
 import { reviewingSideOf } from "@shared/tasks/reviews";
 import type { TaskSummary } from "@shared/tasks/types";
 import type { PhaseGroupView } from "@/features/tasks/ui/boardModel";
@@ -15,7 +15,8 @@ import type { TaskDragData } from "@/features/tasks/ui/refDropModel";
 export type StateDrop = { kind: "self" } | { kind: "ok"; action: StateAction } | { kind: "blocked"; reason: string | null };
 
 /**
- * タスクを to の状態の見出しへ落としたときの扱い（移せる先は状態のメニュー stateActionsOf と同じ）。AI の番（青）の状態へは落とせない
+ * タスクを to の状態の見出しへ落としたときの扱い（移せる先は状態のメニュー stateActionsOf と同じ）。完了へ入るのは完了確認の画面からなので、完了の見出しへ
+ * 落としたら完了確認にする（もう完了確認にいれば、その画面から完了にするよう理由を出す）。AI の番（青）の状態へは落とせない
  * （入るのは AI に頼んだときだけ。メニューでは押せない理由を出すが、ドラッグでは見出しを薄くするだけにする）。
  * ロック中のタスクは、どの見出し（完了・取消も）へも落とせない（moveLockOf の文を出す）。レビュー中の理由より先に見る（ロック中は状態のメニューも
  * 文だけで、「終えて確認にする」へも案内できないため）。レビュー中のタスクもどこへも落とせない（抜けるのは状態のメニューの「終えて確認にする」と
@@ -27,7 +28,9 @@ export function stateDropOf(task: StateActionTask, to: TaskState): StateDrop {
   if (locked !== null) return { kind: "blocked", reason: locked };
   if (reviewingSideOf(task.state) !== null) return { kind: "blocked", reason: REVIEW_EXIT_ONLY };
   if (isAiTurnState(to)) return { kind: "blocked", reason: null };
-  const action = stateActionsOf(task).find((a) => a.to === to);
+  if (to === "done" && task.state === "done_checking") return { kind: "blocked", reason: DONE_ENTRY_NOTE };
+  const target = to === "done" ? "done_checking" : to;
+  const action = stateActionsOf(task).find((a) => a.to === target);
   if (!action) return { kind: "blocked", reason: null };
   return action.disabled === null ? { kind: "ok", action } : { kind: "blocked", reason: action.disabled };
 }

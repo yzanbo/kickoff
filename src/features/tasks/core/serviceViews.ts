@@ -30,7 +30,7 @@ export function createServiceViews(core: TaskServiceCore, deps: TaskServiceDeps)
    */
   const closingOf = (project: Project, t: TaskRow): TaskClosing | null => {
     if (!showsClosing(t)) return null;
-    const back = closingBackOf(t, () => records.events.lastStateChange(t.id));
+    const back = closingBackOf(t, () => records.events.stateChangesNewestFirst(t.id));
     const chats = deps.chatsOf(project, t);
     return {
       back,

@@ -109,6 +109,7 @@ const CHECKING_SIDES: Record<TaskState, ReviewSide | null> = {
   impl_review_fix_step_writing: null,
   impl_review_fixing: null,
   impl_review_fixed: null,
+  done_checking: null,
   done: null,
   cancelled: null,
 };

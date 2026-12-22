@@ -5,15 +5,16 @@ import { chatName } from "@shared/chat/types";
 import { errorMessage } from "@shared/foundation/errors";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import type { Project } from "@shared/projects/types";
-import { CLOSING_NOT_SHOWN, CLOSING_WAIT_NOTE, type ClosingBody, type ClosingPick, type ClosingPlan, type ClosingResult, worktreeNameOf } from "@shared/tasks/closing";
-import { countOrZero, type WorktreeLoss } from "@shared/worktrees/loss";
+import { CLOSING_NOT_SHOWN, closingWaitNote, type ClosingBody, type ClosingPick, type ClosingPlan, type ClosingResult, worktreeNameOf } from "@shared/tasks/closing";
+import { doneEntryBlockReason } from "@shared/tasks/flow";
+import { countOrZero,type WorktreeLoss } from "@shared/worktrees/loss";
 import type { ChatRunner, ChatStoreDeps, WorkplaceHold } from "@/features/chat/core/index";
 import { Conflict } from "@/foundation/core/errors";
 import type { TaskChats } from "@/features/tasks/core/chats";
 import type { TaskRow } from "@/features/tasks/core/db/tasks";
 import type { TaskEdits } from "@/features/tasks/core/edits";
 import type { TaskService } from "@/features/tasks/core/service";
-import { CLOSING_RULES, NO_CLOSING_MARK, reshowReasonOf, showsClosing } from "./closingModel";
+import { CLOSING_RULES, NO_CLOSING_MARK, reshowReasonOf, showsMarkedNotice } from "./closingModel";
 import type { ClosingPlans, TaskWorktreesSource } from "./plan";
 
 export interface ClosingRunDeps {
@@ -105,7 +106,7 @@ export function createClosingRun(d: ClosingRunDeps) {
     // ここから印を付けるまでは待ちを挟まない（挟むと、集めたあとに来たチャットに印が付かない）
     const t = s.require(project, number);
     const linked = d.chats.chatsOf(project, t).map((c) => c.id);
-    if (rule.waitsForWorking && linked.some((id) => d.runner.isBusy(id))) throw new Conflict(CLOSING_WAIT_NOTE);
+    if (rule.waitsForWorking && linked.some((id) => d.runner.isBusy(id))) throw new Conflict(closingWaitNote(body.to));
     const usersOf = (w: GitWorktree): number[] => source?.usersOf(w, list).map((c) => c.id) ?? [];
     const roots = targets.flatMap(({ worktree }) => (worktree && !worktree.main ? [worktree] : []));
     let hold: WorkplaceHold;
@@ -143,7 +144,10 @@ export function createClosingRun(d: ClosingRunDeps) {
 
   return async (project: Project, number: number, body: ClosingBody): Promise<ClosingDone> => {
     const t = s.require(project, number);
-    if (body.to === null && !showsClosing(t)) throw new Conflict(CLOSING_NOT_SHOWN);
+    if (body.to === null && !showsMarkedNotice(t)) throw new Conflict(CLOSING_NOT_SHOWN);
+    // 消したあとで完了へ移すのを断られないように、始める前に見る（始めたあとは、ほかから状態を移せない）
+    const blocked = body.to === "done" ? doneEntryBlockReason({ by: "closing", from: t.state }) : null;
+    if (blocked !== null) throw new Conflict(blocked);
     const result = s.closing.begin(t);
     let hold: WorkplaceHold | null = null;
     let kept: ClosingResult | null | undefined;

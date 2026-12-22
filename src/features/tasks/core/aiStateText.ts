@@ -19,6 +19,11 @@ const reviewFiles = (side: ReviewSide): string =>
 /** チャットで頼まれたときに移す先の名前と id（その状態の、同じことをするボタンの移す先） */
 export const askRef = (state: TaskState, kind: TaskPromptKind): string => stateRef(askMoveTo(state, kind));
 
+/** 完了にするよう頼まれたときの移す先（人が結果を確かめる前なので、AI は完了確認で止まる） */
+export const DONE_BY_USER = `完了にするよう頼まれたら、edit_task の state で${stateRef("done_checking")}にしてください（完了にするのは、利用者が結果を確かめて 1 件の画面で行う）。`;
+/** AI が完了へ移そうとしたときの断り */
+export const AI_DONE_REFUSED = `完了にできるのは利用者だけです。${DONE_BY_USER}`;
+
 /** 作業を終えたときに移す先の名前と id（次の状態の表から引く。次のない状態は表が食い違っているので投げる） */
 export function nextRef(state: TaskState): string {
   const next = nextStateOf(state);
@@ -123,15 +128,17 @@ export function nextStepHint(
     case "implementing":
       return `- 作業を終えたら（ステップに全部チェックを入れたら）、edit_task の state で${nextRef(t.state)}にしてください（聞かずに移す）。`;
     case "impl_review_waiting":
-      return `- ${TASK_STATE_LABELS[t.state]}です（実装後レビューを頼むか、そのまま完了にするかは利用者が決めます）。実装後レビューを頼まれたら edit_task の state で${askRef(t.state, "review")}にしてから始めてください。`;
+      return `- ${TASK_STATE_LABELS[t.state]}です（実装後レビューを頼むか、そのまま${TASK_STATE_LABELS.done_checking}へ進めるかは利用者が決めます）。実装後レビューを頼まれたら edit_task の state で${askRef(t.state, "review")}にしてから始めてください。${DONE_BY_USER}`;
     case "impl_reviewing":
       return reviewingHint("impl", t.review_back_state ?? reviewFallbackBackOf("impl"));
     case "impl_review_checking":
-      return checkingHint(t.state, t.fix_scope_open_count, "done");
+      return checkingHint(t.state, t.fix_scope_open_count, "done_checking");
     case "impl_review_fixing":
       return `- ${TASK_STATE_LABELS[t.state]}です。いまのリスト（直し N）のステップに沿って直します（チェックの付いたステップは変えない。コードも .md も直してよい）。${FIX_RULE}直し N のステップに全部チェックを入れ、☑ の付いた指摘の対応も全部済んだら、edit_task の state で${nextRef(t.state)}にしてください（聞かずに移す）。`;
     case "impl_review_fixed":
-      return `- ${TASK_STATE_LABELS[t.state]}です（☑ の付いたレビュー指摘を直し終えたところ。再レビューするか完了にするかは利用者が決めます）。再レビューを頼まれたら edit_task の state で${askRef(t.state, "review")}にしてから始めてください。`;
+      return `- ${TASK_STATE_LABELS[t.state]}です（☑ の付いたレビュー指摘を直し終えたところ。再レビューするか${TASK_STATE_LABELS.done_checking}へ進めるかは利用者が決めます）。再レビューを頼まれたら edit_task の state で${askRef(t.state, "review")}にしてから始めてください。${DONE_BY_USER}`;
+    case "done_checking":
+      return `- ${TASK_STATE_LABELS[t.state]}です（利用者が結果を確かめて、1 件の画面で完了にします。AI は完了にできません。片付けも利用者が選びます）。続き・直しを頼まれたら、edit_task の state で当たる状態へ戻してください（聞かずに移す）。`;
     case "done":
       return `- このタスクは${TASK_STATE_LABELS[t.state]}です。続き・直しを頼まれたら、edit_task の state で当たる状態へ戻してください（聞かずに移す）。`;
     case "cancelled":
@@ -143,6 +150,6 @@ export function nextStepHint(
 export const USAGE_LINES = [
   "- ステップを 1 つ終えたら（レビューの観点は 1 つ見たら viewpoint_id で）、すぐ check_step でチェックを入れてください（聞かずに使う。利用者の画面にすぐ出ます）。チェックの付いた観点も、ステップと同じく直さない・消さない・チェックを外さないでください。",
   "- チェックのないステップは、どのリストのものでも edit_task で聞かずに直す・消す（edit_step・remove_step）。チェックの付いたステップは直さない・消さない・チェックを外さないでください（誤りに気づいたら、チャットで利用者に伝える）。位置を指定せずに足す行は、いまのリストの完了条件の行の上に入ります（完了条件の行は add_step の goal: true で足し、付け替えは set_goal）。",
-  "- 状態は edit_task の state で、どの状態へも聞かずに移せます（チャットで頼まれたら、確かめを出さずに当たる状態へ移す。実装待ち・完了・取消・取消から戻すも。取消は reason に理由を添えられます）。",
+  `- 状態は edit_task の state で、どの状態へも聞かずに移せます（チャットで頼まれたら、確かめを出さずに当たる状態へ移す。実装待ち・完了確認・取消・取消から戻すも。取消は reason に理由を添えられます）。${DONE_BY_USER}`,
   "- このタスクの作業で PR・Issue を作ったら、聞かずに edit_task の add_github でこのタスクに紐づけてください。ほかの PR・Issue の紐づけと外す（remove_github）のは、頼まれたときだけです。",
 ];

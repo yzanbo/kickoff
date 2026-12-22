@@ -1,7 +1,7 @@
 // チャットの名前の部品: タスクのチャットは番号を前に付け、状態のバッジを添える（パソコンの chat の ChatLabel と同じ並び。中身は @shared/chat/chatLabel が決める）
 import { Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { chatLabelParts, type ChatLabelSource } from "@shared/chat/chatLabel";
-import { shortTaskStateLabel, TASK_STATE_LABELS, taskTurnOf, type TaskState } from "@shared/chat/chatTask";
+import { shortTaskStateLabel, TASK_STATE_LABELS, TASK_STATES, taskTurnOf, type TaskState } from "@shared/chat/chatTask";
 import { colors, TASK_TURN_COLORS } from "../ui/colors";
 import { ui } from "../ui/theme";
 
@@ -17,7 +17,8 @@ export function ChatLabel({ chat, nameStyle, style }: { chat: ChatLabelSource; n
       <Text style={[nameStyle, { flexShrink: 1 }]} numberOfLines={1}>
         {name}
       </Text>
-      {task && <TaskStateBadge state={task.state} />}
+      {/* 本体が新しく、このアプリの知らない状態が届いたら、名前も色も引けないのでバッジを出さない */}
+      {task && TASK_STATES.includes(task.state) && <TaskStateBadge state={task.state} />}
     </View>
   );
 }

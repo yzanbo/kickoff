@@ -266,10 +266,10 @@ test("人が完了・取消にするとき archive_chats を付けると、つ�
   await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "impl_waiting", via: "menu" } });
   assert.equal((await patch({ state: "implementing", via: "start", archive_chats: true })).status, 200);
   assert.equal((await patch({ state: "impl_review_waiting", via: "menu" })).status, 200);
-  assert.equal((await patch({ state: "done", via: "menu" })).status, 200);
+  assert.equal((await patch({ state: "done_checking", via: "menu" })).status, 200);
   assert.deepEqual(await archived(), [[c.id, false], [child.id, false]].sort());
 
-  // 完了から実装後レビュー確認へ戻して取消にする（子チャットは親と一緒にしまう）
+  // 完了確認から実装後レビュー確認へ戻して取消にする（子チャットは親と一緒にしまう）
   assert.equal((await patch({ state: "impl_review_checking", via: "menu" })).status, 200);
   assert.equal((await patch({ state: "cancelled", via: "menu", cancel_reason: "やめた", archive_chats: true })).status, 200);
   assert.deepEqual(await archived(), [[c.id, true], [child.id, true]].sort());

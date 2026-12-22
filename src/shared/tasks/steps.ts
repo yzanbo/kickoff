@@ -48,6 +48,7 @@ const WORK_LISTS: Record<TaskState, WorkList | null> = {
   impl_review_fix_step_writing: { kind: "fix", stage: "writing" },
   impl_review_fixing: { kind: "fix", stage: "working" },
   impl_review_fixed: null,
+  done_checking: null,
   done: null,
   cancelled: null,
 };
@@ -84,6 +85,7 @@ const PROGRESS: Record<TaskState, { kind: ProgressKind; bar: boolean } | null> =
   impl_review_fix_step_writing: { kind: "list", bar: false },
   impl_review_fixing: { kind: "list", bar: true },
   impl_review_fixed: { kind: "list", bar: false },
+  done_checking: { kind: "list", bar: false },
   done: { kind: "list", bar: false },
   cancelled: { kind: "list", bar: false },
 };

@@ -1,4 +1,4 @@
-// 控え（.kickoff-task.json）のいまの形（版 TASK_BACKUP_VERSION）。版を分ける前の控え（版 1）は backupLegacy.ts が、この形へ読み替える。
+// 控え（.kickoff-task.json）のいまの形（版 TASK_BACKUP_VERSION）。前の版の控えは backupLegacy.ts が、この形へ読み替える。
 // 形を変えたら版を上げ、前の版の読み替えを足す（前の版の Kickoff は、新しい版の控えを「新しすぎる」として読まず、上書きもしない）
 import { z } from "zod";
 import { TASK_STATES } from "@shared/chat/chatTask";
@@ -11,8 +11,8 @@ import { oneGoalPerList, stepListsProblem } from "./backupSteps";
 import type { RestoredReview } from "./db/reviewLegacy";
 import { partForSide } from "./reviewRoundModel";
 
-/** いまの控えの版（形を変えたら上げる。1 は版を分ける前の控えで、いろいろな形がある） */
-export const TASK_BACKUP_VERSION = 2;
+/** いまの控えの版（形か、状態などの値の種類を変えたら上げる。1 は版を分ける前の控えで、いろいろな形がある。2 は完了確認の状態がないだけで、形は 3 と同じ） */
+export const TASK_BACKUP_VERSION = 3;
 
 export const backupActor = z.enum(ACTORS);
 export const backupTime = z.string().max(40);

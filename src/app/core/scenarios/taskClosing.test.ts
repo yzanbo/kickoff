@@ -24,7 +24,7 @@ const pickOf = (item: ClosingItem, patch: Partial<ClosingPick> = {}): ClosingPic
   ...patch,
 });
 
-/** 実装中のタスクを作り、片付けの操作を返す関数（番号は作った順） */
+/** 完了確認のタスクを作り、片付けの操作を返す関数（番号は作った順） */
 async function tasksIn(ctx: Ctx) {
   const projectId = ctx.project.id;
   gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "a\n" } });
@@ -33,7 +33,7 @@ async function tasksIn(ctx: Ctx) {
     const patch = (body: TaskPatch) => ctx.api("PATCH /api/projects/:projectId/tasks/:number", { params, body });
     const link = (chatId: number) => ctx.api("POST /api/projects/:projectId/tasks/:number/chats", { params, body: { chat_id: chatId } });
     assert.equal((await ctx.api("POST /api/projects/:projectId/tasks", { params: { projectId }, body: { name: `片付け ${number}` } })).status, 201);
-    assert.equal((await patch({ state: "impl_review_waiting", via: "menu" })).status, 200);
+    assert.equal((await patch({ state: "done_checking", via: "menu" })).status, 200);
     for (const id of chatIds) assert.equal((await link(id)).status, 201);
     return {
       patch,
@@ -84,7 +84,7 @@ test("見せたあとで変更が増えた・ブランチが変わった・消�
     assert.equal(outcome.kind, "changed", JSON.stringify(outcome));
     if (outcome.kind !== "changed") throw new Error("出し直していない");
     assert.match(outcome.reason, reason);
-    assert.deepEqual([await t.state(), fs.existsSync(a.wt), (await chatOf(ctx, a.id)).archived_at, ctx.runner.occupiedBy(a.id)], ["impl_review_waiting", true, null, null]);
+    assert.deepEqual([await t.state(), fs.existsSync(a.wt), (await chatOf(ctx, a.id)).archived_at, ctx.runner.occupiedBy(a.id)], ["done_checking", true, null, null]);
     return outcome.plan;
   };
   const first = await t.plan();
@@ -131,8 +131,9 @@ test("一部だけ消せなければ、残りは消し、しまわず・完了�
   const { outcome } = await t.close({ archive_chats: true, picks: plan.items.map((i) => pickOf(i)) }).finally(() => fs.chmodSync(git, 0o700));
   if (outcome.kind !== "partial") throw new Error(`一部の失敗になっていない: ${JSON.stringify(outcome)}`);
   assert.deepEqual([outcome.result.removed.map((r) => r.name), outcome.result.failures.map((f) => [f.kind, f.name]), outcome.result.archived], [["feat/fine"], [["worktree", "feat/stuck"]], 0]);
-  assert.deepEqual([await t.state(), fs.existsSync(fine.wt), (await chatOf(ctx, fine.id)).archived_at], ["impl_review_waiting", false, null]);
-  assert.deepEqual(outcome.task.task.closing?.last ?? null, null, "知らせのない状態では、結果は答えだけに載る");
+  assert.deepEqual([await t.state(), fs.existsSync(fine.wt), (await chatOf(ctx, fine.id)).archived_at], ["done_checking", false, null]);
+  // 画面を開き直しても、できなかったことを出せるように、知らせにも載せる
+  assert.deepEqual(outcome.task.task.closing?.last, outcome.result);
   assert.equal(ctx.runner.occupiedBy(stuck.id), null);
   const rest = await t.plan();
   assert.equal((await t.close({ archive_chats: true, picks: rest.items.map((i) => pickOf(i)) })).outcome.kind, "finished");
@@ -160,7 +161,7 @@ test("片付けている間は、そのタスクの状態・チャットのつ�
   assert.equal((await closing).outcome.kind, "finished");
   // ほかのタスクのチャットは本体へ移り、待っていた再開は取り消される（指示は残る）
   assert.deepEqual([(await chatOf(ctx, other)).worktree_path, ctx.runner.waitsToResume(other), ctx.runner.queueState(other).messages.length], [null, false, 1]);
-  assert.deepEqual([await t1.state(), await t2.state()], ["done", "impl_review_waiting"]);
+  assert.deepEqual([await t1.state(), await t2.state()], ["done", "done_checking"]);
   assert.equal((await t2.close({})).outcome.kind, "finished");
 });
 
@@ -175,7 +176,7 @@ test("使い始めている途中のワークツリーは、完了なら断り�
   const entering = ctx.runner.enterWorkplace(wt, () => new Promise<void>((done) => (leave = done)));
   assert.equal((await t.close({ picks })).status, 409);
   assert.equal((await t.close({ to: "cancelled", picks })).outcome.kind, "changed");
-  assert.deepEqual([await t.state(), fs.existsSync(wt), ctx.runner.waitsToResume(id)], ["impl_review_waiting", true, true]);
+  assert.deepEqual([await t.state(), fs.existsSync(wt), ctx.runner.waitsToResume(id)], ["done_checking", true, true]);
   leave();
   await entering;
   assert.equal((await t.close({ to: "cancelled", cancel_reason: "いらない", picks })).outcome.kind, "finished");

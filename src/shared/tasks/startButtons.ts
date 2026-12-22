@@ -23,7 +23,7 @@ const ASK_REVIEW = button("review", "impl_reviewing", "実装後レビューを�
 
 /**
  * 見出しの横に並ぶボタン（状態ごと。仕様レビュー修正済みは 2 つ）。ステップ作成の状態には出さない（AI がステップを書いて、自分で次へ進むため）。
- * 確認の状態は直すボタン（FIX_BUTTONS）だけ、完了・取消には出さない
+ * 確認の状態は直すボタン（FIX_BUTTONS）だけ、完了確認・完了・取消には出さない（完了確認のボタンは片付けの知らせにある）
  */
 const HEAD_BUTTONS: Record<TaskState, readonly StartButton[]> = {
   spec_writing: [button("spec_review", "spec_reviewing", "仕様レビューを始める")],
@@ -40,6 +40,7 @@ const HEAD_BUTTONS: Record<TaskState, readonly StartButton[]> = {
   impl_review_fix_step_writing: [],
   impl_review_fixing: [keepOn("continue", "実装後レビュー指摘の修正を続ける")],
   impl_review_fixed: [ASK_REVIEW],
+  done_checking: [],
   done: [],
   cancelled: [],
 };
@@ -60,6 +61,7 @@ const FIX_BUTTONS: Record<TaskState, StartButton | null> = {
   impl_review_fix_step_writing: null,
   impl_review_fixing: null,
   impl_review_fixed: null,
+  done_checking: null,
   done: null,
   cancelled: null,
 };

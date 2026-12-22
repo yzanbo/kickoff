@@ -117,7 +117,7 @@ export interface TaskClosing {
 export const CLOSING_RUNNING_NOTE = "このタスクを片付けています。終わってから行ってください";
 
 /** つないだチャットが作業中のあいだの断り（画面の知らせにも出す） */
-export const CLOSING_WAIT_NOTE = "片付けは、AI の作業が終わると選べます";
+export const closingWaitNote = (to: ClosingBody["to"]): string => (to === "done" ? "AI の作業が終わると、完了にできます" : "片付けは、AI の作業が終わると選べます");
 
 /** 片付けの知らせが出ていないときの［片付ける］の断り（ほかの画面で閉じた・状態を移したあとに押した） */
 export const CLOSING_NOT_SHOWN = "片付けの知らせは出ていません";

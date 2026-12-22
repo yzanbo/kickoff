@@ -166,10 +166,19 @@ test("終わっていないタスクにつながるチャットは対象外。�
   const { number } = (await api("POST /api/projects/:projectId/tasks", { ...at, body: { name: "設計" } })).body.task;
   const task = { params: { projectId: project.id, number } };
   await api("POST /api/projects/:projectId/tasks/:number/chats", { ...task, body: { chat_id: id } });
-  const setState = (state: "done" | "impl_waiting") => api("PATCH /api/projects/:projectId/tasks/:number", { ...task, body: { state, via: "menu" } });
+  const setState = (state: "done_checking" | "impl_waiting") => api("PATCH /api/projects/:projectId/tasks/:number", { ...task, body: { state, via: "menu" } });
+  const finish = async () => {
+    await setState("done_checking");
+    const body = { to: "done" as const, archive_chats: false, picks: [], window_id: null };
+    assert.equal((await api("POST /api/projects/:projectId/tasks/:number/cleanup", { ...task, body })).status, 200);
+  };
   start();
   assert.deepEqual(await rows(), []);
-  await setState("done");
+  // 完了確認は、まだ終わっていない（片付けを選ぶまでチャットを残す）
+  await setState("done_checking");
+  await nextDay();
+  assert.deepEqual(await rows(), []);
+  await finish();
   await nextDay();
   assert.deepEqual(await rows(), [[id, "auto", 7]]);
   await post("seen", id);
@@ -186,7 +195,7 @@ test("終わっていないタスクにつながるチャットは対象外。�
   await setState("impl_waiting");
   await nextDay();
   assert.deepEqual(await rows(), []);
-  await setState("done");
+  await finish();
   await nextDay();
   assert.deepEqual(await rows(), [[id, "auto", 7]]);
 

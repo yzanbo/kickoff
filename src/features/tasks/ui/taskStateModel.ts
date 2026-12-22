@@ -31,8 +31,8 @@ const CURRENT_STATE_NOTE = "いまの状態です";
 export type StateActionTask = Pick<TaskSummary, "state" | "review_started" | "review_back_state" | "lock">;
 
 /**
- * 人が移す操作（16 個をいつも全部、流れの順に）。どこへでも移せるので、言葉は前の状態でも「〇〇にする」にそろえ、確かめを出す完了・取消だけ「…」を付ける。
- * いまの状態は current（押せない）、AI の番（青）の状態は押せない（handMoveBlockReason。コアと同じ）。ステップの確定は実装中・修正中へ入ったときにコアがするので、
+ * 人が移す操作（全部の状態をいつも、流れの順に）。どこへでも移せるので、言葉は前の状態でも「〇〇にする」にそろえ、確かめを出す取消だけ「…」を付ける。
+ * いまの状態は current（押せない）、AI の番（青）の状態と完了は押せない（handMoveBlockReason。コアと同じ）。ステップの確定は実装中・修正中へ入ったときにコアがするので、
  * 仕様作成から実装待ちへもそのまま移す。レビュー中は「レビューを終えて、確認にする」と「レビューを中断して、戻す」だけ（flow.ts の reviewExitActionsOf。コアも同じ決まりで断る）
  */
 export function stateActionsOf(task: StateActionTask): StateAction[] {
@@ -41,7 +41,6 @@ export function stateActionsOf(task: StateActionTask): StateAction[] {
   return TASK_STATES.map((to): StateAction => {
     const current = to === task.state;
     const disabled = current ? CURRENT_STATE_NOTE : handMoveBlockReason(to);
-    if (to === "done") return { kind: "done", to, label: `${PROPOSAL_KIND_LABELS.done}…`, disabled, current };
     if (to === "cancelled") return { kind: "cancel", to, label: `${PROPOSAL_KIND_LABELS.cancel}…`, disabled, current };
     return { kind: "move", to, label: `${TASK_STATE_LABELS[to]}にする`, disabled, current };
   });
@@ -53,10 +52,10 @@ export interface StateMenuGroup {
   actions: StateAction[];
 }
 
-/** メニューの組の見出し（状態が 1 つの大グループ（完了・取消）は、見出しが項目と同じ言葉になるので付けない） */
+/** メニューの組の見出し（状態が 1 つの大グループ（完了確認・完了・取消）は、見出しが項目と同じ言葉になるので付けない） */
 const menuHeadOf = (phase: TaskPhase): string | null => (hasStateHeads(phase) ? TASK_PHASE_LABELS[phase] : null);
 
-/** 移す操作を大グループごとの組に分ける（見出しのない大グループが続けば 1 つの組にまとめる = 完了・取消） */
+/** 移す操作を大グループごとの組に分ける（見出しのない大グループが続けば 1 つの組にまとめる = 完了確認・完了・取消） */
 function phaseGroupsOf(actions: readonly StateAction[]): StateMenuGroup[] {
   const groups: { phase: TaskPhase; group: StateMenuGroup }[] = [];
   for (const action of actions) {
@@ -91,7 +90,7 @@ export const lockChatOpenOf = (lock: TaskLock): LockChatOpen => ({ chatId: lock.
 export type StateMenu = { kind: "locked"; notice: string; open: LockChatOpen } | { kind: "actions"; groups: StateMenuGroup[] };
 
 /**
- * 状態のメニュー（1 件の画面の状態のチップ・一覧の行の右クリックの「状態を移す」）の中身。16 個を大グループの小見出しで区切る（レビュー中の 2 つは見出しなしの 1 組）。
+ * 状態のメニュー（1 件の画面の状態のチップ・一覧の行の右クリックの「状態を移す」）の中身。全部の状態を大グループの小見出しで区切る（レビュー中の 2 つは見出しなしの 1 組）。
  * ロック中は移す項目を出さずに知らせの文と、ロックしているチャットを開く項目だけにする（コアがどの移し方も断るので、レビュー中の「終えて確認にする」
  * 「中断して戻す」も出さない）
  */

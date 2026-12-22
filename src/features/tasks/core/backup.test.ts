@@ -59,13 +59,15 @@ const folderWith = (text: string | null): string => {
 };
 const fileOf = (dir: string) => fs.readFileSync(path.join(dir, TASK_BACKUP_FILE), "utf8");
 
-test("版で読み方を選ぶ: いまの版はいまの形・版 1 は読み替え・新しすぎる版は中を読まず、壊れた・形の違う控えは読めない", () => {
+test("版で読み方を選ぶ: いまの版はいまの形・版 1 と 2 は読み替え・新しすぎる版は中を読まず、壊れた・形の違う控えは読めない", () => {
   assert.deepEqual(parseTaskBackup(JSON.stringify(currentJson())), { kind: "ok", backup: current(), version: TASK_BACKUP_VERSION });
   const legacy = parseTaskBackup(JSON.stringify(legacyJson()));
   assert.equal(legacy.kind, "ok");
   assert.equal(legacy.kind === "ok" && legacy.version, 1);
   // 古い状態の id は、いまの状態へ読み替える
   assert.equal(legacy.kind === "ok" && legacy.backup.state, "implementing");
+  // 版 2 は、完了確認の状態がないだけ
+  assert.deepEqual(parseTaskBackup(JSON.stringify(currentJson({ version: 2 }))), { kind: "ok", backup: current(), version: 2 });
   // 新しすぎる控えは、中の形を見ずに分ける（頭の番号は、名前の変わったフォルダを見つけるのに使う）
   assert.deepEqual(parseTaskBackup(JSON.stringify({ ...currentJson(), version: TASK_BACKUP_VERSION + 1, state: "まだない状態" })), {
     kind: "too_new",

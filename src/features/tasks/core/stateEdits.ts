@@ -5,7 +5,7 @@
 // 青の状態から人か外の AI が移した・作業を頼まれたチャットが入れ替わったら、確定したあとで前のチャットとその子孫の止まった作業を取り消す（stoppedWork.ts）
 import type { Project } from "@shared/projects/types";
 import { isAiTurnState, type TaskState } from "@shared/chat/chatTask";
-import { moveBlockReason, reviewExitBlockReason, undoBlockReason } from "@shared/tasks/flow";
+import { doneEntryBlockReason, moveBlockReason, reviewExitBlockReason, undoBlockReason, type DoneEntry } from "@shared/tasks/flow";
 import { lockMoveNotice } from "@shared/tasks/lock";
 import { reviewFallbackBackOf, reviewingSideOf } from "@shared/tasks/reviews";
 import type { Actor, TaskMoveVia } from "@shared/tasks/types";
@@ -33,7 +33,7 @@ export interface SetStateOptions {
   implWorkplace?: TaskWorkplace | null;
   /** AI が移したときのそのチャットと、頼むボタンで頼んだチャット（作業を頼まれたチャットを決める。人のほかの道は省く） */
   chatId?: number;
-  /** 片付けの手順からの移し（片付けている途中でも通す。外からは渡せない） */
+  /** 片付けの手順からの移し（片付けている途中でも通し、完了確認から完了へ入れる。外からは渡せない） */
   closing?: true;
   /** 新しいチャットで頼むボタンで頼んだ依頼の番号（いまの番号にする。省けば、人の移しは消し、AI の移しは作業を頼まれたチャットが替わったら消す） */
   request?: number;
@@ -71,14 +71,31 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">, stop
     return leave;
   }
 
+  const closingBack = (t: TaskRow): TaskState | null => closingBackOf(t, () => s.records.events.stateChangesNewestFirst(t.id));
+
   /**
-   * 人の元に戻すボタン（via: undo）の決まり（レビュー中から中断して戻すのは reviewLeave が決める）。ほかは、片付けの知らせの出ている完了・取消から、
-   * 戻す先（［完了にしない］）へだけ戻せる。戻す先が青で、完了・取消にした AI のチャットかその子孫が作業中なら、まだ動いている AI の作業と食い違うので
-   * ロックと同じ知らせで断る（青でなければ、ロックのかからない完了・取消から移すだけなので、いつでも戻せる）
+   * 完了へ入れるか（doneEntryBlockReason）。見るのは最後に着く状態だけで、レビューを中断して完了を通り、ほかの状態へ移るときは見ない。
+   * leave は reviewLeave が決めた抜け方
+   */
+  function refuseDone(t: TaskRow, to: TaskState, opts: Pick<SetStateOptions, "via" | "closing">, leave: ReviewLeave | null): void {
+    if (to !== "done" || t.state === to) return;
+    const entry = (): DoneEntry => {
+      if (opts.closing) return { by: "closing", from: t.state };
+      if (leave?.kind === "interrupt" && leave.then === null) return { by: "interrupt", back: leave.back };
+      return opts.via === "undo" ? { by: "undo", from: t.state, back: closingBack(t) } : { by: "other" };
+    };
+    const blocked = doneEntryBlockReason(entry());
+    if (blocked !== null) throw new Invalid(blocked);
+  }
+
+  /**
+   * 人の元に戻すボタン（via: undo）の決まり（レビュー中から中断して戻すのは reviewLeave が決める）。ほかは、片付けの知らせの出ている完了確認・完了・取消から、
+   * 戻す先（［完了にしない］）へだけ戻せる。戻す先が青で、そこへ移した AI のチャットかその子孫が作業中なら、まだ動いている AI の作業と食い違うので
+   * ロックと同じ知らせで断る（青でなければ、ロックのかからない状態から移すだけなので、いつでも戻せる）
    */
   function refuseUndo(t: TaskRow, to: TaskState, via: TaskMoveVia | undefined): void {
     if (via !== "undo") return;
-    const back = closingBackOf(t, () => s.records.events.lastStateChange(t.id));
+    const back = closingBack(t);
     const blocked = undoBlockReason(t.state, to, via, back);
     if (blocked !== null) throw new Invalid(blocked);
     const lock = to === back ? s.locks.chatLockOf(to, t.cleanup_notice_chat_id) : null;
@@ -93,17 +110,17 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">, stop
     s.closing.refuse(t.id);
     if (t.state !== to) refuseLocked(t, "user", undefined, lockMoveNotice);
     refuseUndo(t, to, via);
-    reviewLeave(t, to, "user", via);
+    refuseDone(t, to, { via }, reviewLeave(t, to, "user", via));
   }
 
   /**
-   * 状態を変える（人も AI も、どの状態からどの状態へも移せる。flow.ts）。人がメニュー・ドラッグで AI の番（青）の状態へ入るのは断る（moveBlockReason）。
+   * 状態を変える（人も AI も、どの状態からどの状態へも移せる。flow.ts）。人がメニュー・ドラッグで AI の番（青）の状態へ入るのと、完了確認の画面を通らずに完了へ入るのは断る（moveBlockReason・refuseDone）。
    * レビュー開始・完了・直す指摘の ☑ と修正の記録・ステップのリストは同じ IMMEDIATE トランザクションで記録し、
    * 既に同じ状態なら冪等に何もしない（同時操作や完了の再試行でレビュー回数を二重に増やさない）
    */
   async function setState(project: Project, number: number, to: TaskState, actor: Actor, opts: SetStateOptions = {}): Promise<TaskRow> {
     // いまの状態によらない決まりなので、もうその状態にいても断る（移し方を取り違えた呼び出しを、何もせずに通さないため）
-    const blocked = actor === "user" && opts.via !== undefined ? moveBlockReason(to, opts.via) : null;
+    const blocked = actor === "user" && opts.via !== undefined && !opts.closing ? moveBlockReason(to, opts.via) : null;
     if (blocked !== null) throw new Invalid(blocked);
     const result = tx(
       s.db,
@@ -117,6 +134,7 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">, stop
         refuseLocked(t, actor, opts.chatId, lockMoveNotice);
         if (actor === "user") refuseUndo(t, to, opts.via);
         const leave = reviewLeave(t, to, actor, opts.via);
+        refuseDone(t, to, opts, leave);
         // 取消の理由は省ける。取消にするときは、書いた理由（なければなし）にする
         const reason = to === "cancelled" ? reasonOf(opts.reason) : null;
         const entry = { actor, now: clock.iso(), reason, via: opts.via, implWorkplace: opts.implWorkplace, chatId: opts.chatId };

@@ -124,4 +124,6 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 38, sql: CHAT_SCHEMA_V38 },
   // 自動アーカイブはなくしたので、その日数の設定も消す
   { version: 39, sql: `${CHAT_SCHEMA_V39}${TRASH_SCHEMA_V39}${CHAT_EXPIRY_SCHEMA_V39}DELETE FROM settings WHERE key = 'auto_archive_days';` },
+  // タスクの状態に「完了確認」を足した。表は変わらないが、この状態を知らない前の Kickoff が DB を開いて一覧を壊さないように、版だけを上げる
+  { version: 40, sql: "" },
 ];

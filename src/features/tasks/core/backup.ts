@@ -13,7 +13,7 @@ import type { TaskStepList } from "@shared/tasks/steps";
 import { ACTORS, CANDIDATE_STATES, type TaskRef, type TaskStep } from "@shared/tasks/types";
 import { CANDIDATE_BACKUP_FILE, TASK_BACKUP_FILE, taskNameOf } from "@shared/tasks/names";
 import { isDirectory } from "@/foundation/core/system/paths";
-import { legacyTaskBackupSchema } from "./backupLegacy";
+import { olderTaskBackupSchema } from "./backupLegacy";
 import { findingsBackupOf, reviewsBackupOf } from "./backupReviews";
 import { backupHeadSchema, TASK_BACKUP_VERSION, taskBackupSchema, type TaskBackup } from "./backupSchema";
 import type { TaskRow } from "./db/tasks";
@@ -28,7 +28,7 @@ export type TaskBackupRead =
   | { kind: "unreadable" }
   | { kind: "too_new"; version: number; number: number | null };
 
-/** 控えの中身を、頭の版で読み方を選んで読む（版 1 は古い形の読み替え、いまの版はいまの形。どちらでも形が合わなければ読めない） */
+/** 控えの中身を、頭の版で読み方を選んで読む（前の版は読み替え、いまの版はいまの形。どれも形が合わなければ読めない） */
 export function parseTaskBackup(text: string): TaskBackupRead {
   let json: unknown;
   try {
@@ -40,7 +40,7 @@ export function parseTaskBackup(text: string): TaskBackupRead {
   if (!head.success) return { kind: "unreadable" };
   const { version } = head.data;
   if (version > TASK_BACKUP_VERSION) return { kind: "too_new", version, number: head.data.number ?? null };
-  const parsed = version === TASK_BACKUP_VERSION ? taskBackupSchema.safeParse(json) : legacyTaskBackupSchema.safeParse(json);
+  const parsed = version === TASK_BACKUP_VERSION ? taskBackupSchema.safeParse(json) : olderTaskBackupSchema.safeParse(json);
   return parsed.success ? { kind: "ok", backup: parsed.data, version } : { kind: "unreadable" };
 }
 

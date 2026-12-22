@@ -55,7 +55,7 @@ test("人の抜け方: その側の確認へメニューで移す（回を終え
   assert.deepEqual([notStarted.status, errorOf(notStarted)], [400, REVIEW_NOT_STARTED]);
   // ほかの行き先・移し方は断る（戻る先へも、メニュー・ドラッグでは戻さない。元に戻すでも戻る先のほかへは移さない）
   for (const [state, via] of [
-    ["done", "menu"],
+    ["done_checking", "menu"],
     ["cancelled", "menu"],
     ["spec_writing", "drag"],
     ["impl_review_waiting", "menu"],
@@ -92,19 +92,19 @@ test("人の抜け方: その側の確認へメニューで移す（回を終え
   assert.deepEqual((await stateMoves()).slice(-2), ["user:impl_review_checking→impl_reviewing", "user:impl_reviewing→impl_review_checking"]);
 });
 
-test("AI の抜け方: 確認へは回を終えてから（回が始まる前は断る）、ほか（完了・取消も）は中断して戻してから移す（履歴 2 行。行き先が戻る先なら 1 行）", async () => {
+test("AI の抜け方: 確認へは回を終えてから（回が始まる前は断る）、ほか（完了確認・取消も）は中断して戻してから移す（履歴 2 行。行き先が戻る先なら 1 行）", async () => {
   const { detail, move, aiMove, write, rounds, stateMoves, toReviewWaiting } = setupRounds();
   await toReviewWaiting();
   await move("impl_reviewing", "start");
   await assert.rejects(aiMove("impl_review_checking"), /まだレビューを始めていません。観点を書いてレビューするか、中断して戻してください/);
   assert.equal((await detail()).task.state, "impl_reviewing");
   assert.match(await aiMove("impl_review_waiting"), /を実装後レビュー待ちにしました（レビューを中断しました）。/);
-  // AI がレビュー中へ移すと、そのとき回を始める。完了へ移すと、中断して戻してから移す
+  // AI がレビュー中へ移すと、そのとき回を始める。完了確認へ移すと、中断して戻してから移す
   assert.match(await aiMove("impl_reviewing"), /（実装後レビュー 1 回目を始めました）/);
   await write();
-  assert.match(await aiMove("done"), /を完了にしました（レビューを中断して実装後レビュー待ちに戻してから移しました）。/);
+  assert.match(await aiMove("done_checking"), /を完了確認にしました（レビューを中断して実装後レビュー待ちに戻してから移しました）。/);
   assert.deepEqual(await rounds(), ["impl 1 interrupted"]);
-  assert.deepEqual((await stateMoves()).slice(-3), ["ai:impl_review_waiting→impl_reviewing", "ai:impl_reviewing→impl_review_waiting", "ai:impl_review_waiting→done"]);
+  assert.deepEqual((await stateMoves()).slice(-3), ["ai:impl_review_waiting→impl_reviewing", "ai:impl_reviewing→impl_review_waiting", "ai:impl_review_waiting→done_checking"]);
   // 見ていたもの（タスクの .md と作業場所の Git）が変わっていなければ、戻ったときに中断していた回の続き
   assert.match(await aiMove("impl_reviewing"), /（中断していた実装後レビュー 1 回目を続けます）/);
   assert.match(await aiMove("impl_review_checking"), /（実装後レビュー 1 回目を終えました）/);

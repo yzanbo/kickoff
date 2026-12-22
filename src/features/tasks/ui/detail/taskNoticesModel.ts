@@ -24,7 +24,7 @@ export function finishedNoticeOf(task: FinishCounts): FinishedNotice | null {
 /** レビュー確認の知らせの、側ごとの案内（直す範囲に未対応の指摘があるとき・ないとき） */
 const REVIEW_CHECK_TEXTS: Record<ReviewSide, { open: string; none: string }> = {
   spec: { open: "直すか、理由を添えて見送ってください。", none: "レビュー結果を確認してください。" },
-  impl: { open: "指摘を選んで修正するか、理由を添えて見送ってください。", none: "レビュー結果を確認し、問題がなければ完了にしてください。" },
+  impl: { open: "指摘を選んで修正するか、理由を添えて見送ってください。", none: "レビュー結果を確認し、問題がなければ完了確認へ進めてください。" },
 };
 
 /**

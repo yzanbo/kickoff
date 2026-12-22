@@ -14,7 +14,7 @@ import {
   type TaskState,
 } from "./chatTask";
 
-test("一覧の並び: 流れの順（仕様 → 実装 → 実装後レビュー → 完了 → 取消）。中は番号の小さい順、完了・取消は新しい順", () => {
+test("一覧の並び: 流れの順（仕様 → 実装 → 実装後レビュー → 完了確認 → 完了 → 取消）。中は番号の小さい順、完了・取消は新しい順", () => {
   const t = (number: number, state: TaskState, at = "2026-12-01T00:00:00.000Z") => ({ number, state, state_changed_at: at });
   const list = [
     t(5, "spec_writing"),
@@ -29,27 +29,29 @@ test("一覧の並び: 流れの順（仕様 → 実装 → 実装後レビュ�
     t(11, "impl_review_waiting"),
     t(14, "spec_review_checking"),
     t(15, "impl_review_fixed"),
+    t(16, "done_checking"),
+    t(6, "done_checking"),
   ].sort(compareTasks);
   assert.deepEqual(
     list.map((x) => x.number),
-    [5, 14, 9, 2, 10, 11, 12, 13, 15, 4, 3, 7],
+    [5, 14, 9, 2, 10, 11, 12, 13, 15, 6, 16, 4, 3, 7],
   );
 });
 
-test("大グループ: 仕様 5・実装 3・レビュー 6・完了・取消。流れの順に並び、大グループの順と食い違わない", () => {
+test("大グループ: 仕様 5・実装 3・レビュー 6・完了確認・完了・取消。流れの順に並び、大グループの順と食い違わない", () => {
   const counts = TASK_PHASES.map((phase) => TASK_STATES.filter((s) => taskPhaseOf(s) === phase).length);
-  assert.deepEqual(counts, [5, 3, 6, 1, 1]);
+  assert.deepEqual(counts, [5, 3, 6, 1, 1, 1]);
   const phaseOrder = TASK_STATES.map((s) => TASK_PHASES.indexOf(taskPhaseOf(s)));
   assert.deepEqual(phaseOrder, [...phaseOrder].sort((a, b) => a - b));
   assert.equal(taskPhaseOf("impl_review_fixed"), "review");
   assert.equal(taskPhaseOf("impl_step_writing"), "impl");
 });
 
-test("誰の番: 仕様作成は人と AI・AI の番（青）は「〜中」と「〜ステップ作成」の 7 つ・人の番は 6 つ・完了と取消は別の色", () => {
+test("誰の番: 仕様作成は人と AI・AI の番（青）は「〜中」と「〜ステップ作成」の 7 つ・人の番は 7 つ・完了と取消は別の色", () => {
   const of = (turn: ReturnType<typeof taskTurnOf>) => TASK_STATES.filter((s) => taskTurnOf(s) === turn);
   assert.deepEqual(of("both"), ["spec_writing"]);
   assert.deepEqual(of("ai"), ["spec_reviewing", "spec_review_fixing", "impl_step_writing", "implementing", "impl_reviewing", "impl_review_fix_step_writing", "impl_review_fixing"]);
-  assert.deepEqual(of("human"), ["spec_review_checking", "spec_review_fixed", "impl_waiting", "impl_review_waiting", "impl_review_checking", "impl_review_fixed"]);
+  assert.deepEqual(of("human"), ["spec_review_checking", "spec_review_fixed", "impl_waiting", "impl_review_waiting", "impl_review_checking", "impl_review_fixed", "done_checking"]);
   assert.deepEqual(of("done"), ["done"]);
   assert.deepEqual(of("cancelled"), ["cancelled"]);
   assert.deepEqual(TASK_STATES.filter(isAiTurnState), of("ai"));
@@ -67,7 +69,7 @@ test("taskTitle: 4 桁にそろえた番号に名前を続け、プロジェク�
   assert.equal(taskTitle({ number: 12345, name: "長い番号" }), "12345 長い番号");
 });
 
-test("状態のチップとバッジの名前: 長い名前だけ末尾を「…」にし、省いても 16 個の状態を見分けられる", () => {
+test("状態のチップとバッジの名前: 長い名前だけ末尾を「…」にし、省いても、どの状態かを見分けられる", () => {
   assert.equal(shortTaskStateLabel(TASK_STATE_LABELS.impl_review_fix_step_writing), "実装後レビュー修正ス…");
   // 「実装後レビュー修正済み」までは省かない
   assert.deepEqual(
