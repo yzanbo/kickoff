@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { TASK_PHASES } from "@shared/chat/chatTask";
 import { makeCandidateItem, makePendingFolder, makeTaskBoard, makeTaskSummary } from "@shared/tasks/testing";
-import { boardView, candidatesInFolder, isEmptyView, phaseTaskCount, withCandidateItem, withoutCandidateItem, withoutTask, withTask } from "./boardModel";
+import { boardView, candidatesInFolder, isEmptyView, phaseOpenByDefault, phaseTaskCount, withCandidateItem, withoutCandidateItem, withoutTask, withTask } from "./boardModel";
 
 const board = makeTaskBoard({
   tasks: [
@@ -107,6 +108,10 @@ test("一覧のまとめ方: 取り込み待ちはいちばん上に全部出し
   assert.deepEqual(boardView(withPending, none, ["仕様済"]).pending.map((p) => p.number), [83]);
   assert.deepEqual(boardView(withPending, none, ["控え"]).pending.map((p) => p.number), [5]);
   assert.equal(isEmptyView(boardView(withPending, none, ["ない"])), true);
+});
+
+test("大グループは、完了・取消だけはじめ畳む", () => {
+  assert.deepEqual(TASK_PHASES.filter((phase) => !phaseOpenByDefault(phase)), ["done", "cancelled"]);
 });
 
 test("一覧の値を直す: タスクは番号で置き換えて並べ直し、消したら外す", () => {

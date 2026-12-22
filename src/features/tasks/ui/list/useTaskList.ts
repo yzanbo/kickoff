@@ -1,17 +1,16 @@
 import { useState } from "react";
-import { hasStateHeads, TASK_PHASES, TASK_STATES, taskPhaseOf, type TaskPhase } from "@shared/chat/chatTask";
+import { hasStateHeads, TASK_PHASES, TASK_STATES, taskPhaseOf } from "@shared/chat/chatTask";
 import { candidateNotePath } from "@shared/tasks/names";
 import { queryWords } from "@shared/tasks/search";
 import { TASK_SEARCH_MAX, type CandidateItem, type PendingFolder, type TaskSearchResult, type TaskSummary } from "@shared/tasks/types";
 import { useDebouncedSearch } from "@/foundation/ui/hooks/useDebouncedSearch";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
-import { useProjectChatsWithNoteChats, useChatStates } from "@/features/chat/ui";
 import { tasksApi } from "@/features/tasks/ui/api";
 import { boardView } from "@/features/tasks/ui/boardModel";
-import { taskChatStates } from "@/features/tasks/ui/chatDotModel";
 import { reloadTaskBoard, useTaskBoard } from "@/features/tasks/ui/stores";
 import { addCandidateItem, candidateToTask } from "@/features/tasks/ui/taskActions";
 import { openNoteFrom, type TaskNav } from "@/features/tasks/ui/taskNav";
+import { useTaskChatStates } from "@/features/tasks/ui/useTaskChatStates";
 import { foldKey } from "./foldModel";
 import { importPendingFolders, trashPendingFolder } from "./pendingActions";
 import { needsImportConfirm } from "./pendingModel";
@@ -70,8 +69,7 @@ export function useTaskList(nav: TaskNav, { windowed }: TaskListPlace) {
   const { visible, chats: visibleChats, highlighted } = useTaskHighlight(projectId);
   const folds = useTaskFolds({ projectId, keys, searching, windowed, tasks: board.data?.tasks ?? NO_TASKS, visible, highlighted });
   const menu = useContextMenu<ListMenuTarget>();
-  const chats = useProjectChatsWithNoteChats(projectId);
-  const { stateOf } = useChatStates();
+  const { chatStates } = useTaskChatStates(projectId);
 
   const openCandidate = (item: CandidateItem) => openNoteFrom(nav, candidateNotePath(item.path));
   return {
@@ -84,7 +82,7 @@ export function useTaskList(nav: TaskNav, { windowed }: TaskListPlace) {
     waiting: searching && hits === null && search.loading,
     view,
     /** タスクの番号 → つながるチャット（アーカイブしていないもの）の状態（行の点） */
-    chatStates: taskChatStates(chats, stateOf),
+    chatStates,
     /** 灰色の地を付けるタスクの番号（いま見えているチャットのタスク。並びは中央のチャットのタスクが先） */
     highlighted,
     /** いま見えているチャット（並びの順。スクロールの行き先で、選び直したチャットのタスクを引く） */
@@ -98,8 +96,6 @@ export function useTaskList(nav: TaskNav, { windowed }: TaskListPlace) {
     isOpen: folds.isOpen,
     /** 見出しを押したとき（useTaskFolds） */
     toggle: folds.toggle,
-    /** 大グループのまとまりがはじめに開いているか（完了・取消は畳む。状態の小見出しは、はじめ開く） */
-    phaseOpenByDefault: (phase: TaskPhase) => phase !== "done" && phase !== "cancelled",
     openTask: nav.openTask,
     openCandidate,
     /** 「＋」: タスク候補を作って開く（heading のフォルダの中。null は直下） */
