@@ -8,7 +8,7 @@ import { isCommonProject } from "@shared/projects/kinds";
 import type { ProviderId } from "@shared/settings/types";
 import { resolveChatOptions } from "@shared/ai/chatOptions";
 import type { AiChatRelation } from "@shared/chat/aiCreateChat";
-import { assertCreateRestrictions, continuationAt, copyExactly, copyPlanOf, prepareTranscriptHandoff, settledEnd, transcriptHandoffData, workdirOf, type ChatStoreDeps, type TranscriptFiles } from "@/features/chat/core/index";
+import { assertAutoCompactTokens, assertCreateRestrictions, continuationAt, copyExactly, copyPlanOf, prepareTranscriptHandoff, settledEnd, transcriptHandoffData, workdirOf, type ChatStoreDeps, type TranscriptFiles } from "@/features/chat/core/index";
 import { asInvalid, Invalid, NotFound } from "@/foundation/core/errors";
 import type { Caller } from "@/foundation/core/http/caller";
 import type { ChatRunPort } from "@/features/chat/core/index";
@@ -87,6 +87,7 @@ export async function startChildChat(
   const providerId = input.provider ?? parent.provider;
   // 制限指定の検証は会話の写しや記録の引き継ぎより前に済ませる
   assertCreateRestrictions(caller, targetProject, providerId, input);
+  assertAutoCompactTokens(providerId, input.options?.auto_compact_tokens);
   const otherAi = providerId !== parent.provider;
   // 親の会話を写す手順（写すのは親の記録の大きさに比例して時間がかかる。会話が長いと数十秒）か、記録で引き継ぐ文
   let fork: (() => Promise<string>) | undefined;

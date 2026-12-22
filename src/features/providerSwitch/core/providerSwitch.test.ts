@@ -15,7 +15,7 @@ test("AI を切り替えると会話と Git を準備し、対象 AI の既定�
   store.events.add(chat.id, { type: "user", text: "最初", message_uuid: "1" });
   const result = store.events.add(chat.id, { type: "result", status: "completed", session_id: "claude-1", message_id: "a" });
   store.chatProviderSessions.save(chat.id, "codex", "codex-1", null);
-  store.settings.update({ provider_chat_defaults: { codex: { model: null, effort: null, permission_mode: "auto", fast_mode: false } } });
+  store.settings.update({ provider_chat_defaults: { codex: { model: null, effort: null, permission_mode: "auto", fast_mode: false, auto_compact_tokens: null } } });
   const changed = await prepareAndCommitProviderSwitch({ store, uploads: new UploadStore(tempDir()), requireIdle: () => {}, git }, { chatId: chat.id, expectedProvider: "claude", target: "codex", queueWasPaused: false });
   assert.equal(changed.chat.provider, "codex");
   assert.equal(changed.chat.session_id, "codex-1");

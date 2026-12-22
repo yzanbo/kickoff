@@ -5,7 +5,7 @@ import { EFFORT_UNSET_LABEL } from "@/features/ai/ui/options/AiOptions";
 import { defaultsCardProviders, inheritLabels, offersProviderDefaultModel, showsFast } from "./chatDefaultsModel";
 
 test("プロジェクトの AI の既定: 「アプリの設定に従う」の横にアプリの設定の値を出し、アプリの設定が届くまでは「…」", () => {
-  const app = { model: "opus", effort: null, permission_mode: "auto" as const, fast_mode: true };
+  const app = { model: "opus", effort: null, permission_mode: "auto" as const, fast_mode: true, auto_compact_tokens: null };
   assert.deepEqual(inheritLabels("claude", [], app), { model: "opus", effort: EFFORT_UNSET_LABEL, permission: "Auto mode", fast: "使う" });
   assert.equal(inheritLabels("claude", [], { ...app, fast_mode: false }).fast, "使わない");
   assert.deepEqual(inheritLabels("codex", [], null), { model: "…", effort: "…", permission: "…", fast: "…" });

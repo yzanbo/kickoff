@@ -4,6 +4,7 @@ import { type Attachment, type AttachmentSource, type ChatOptionsPatch, type Git
 import { EFFORT_LEVELS, PERMISSION_MODES, PROVIDER_IDS } from "@shared/settings/types";
 import { HANDOFF_VIAS } from "@shared/chat/chatEvent";
 import { branchName, folderPath } from "@/foundation/core/http/zodParts";
+import { autoCompactTokensSchema } from "@/features/ai/core/index";
 
 /** 送る指示 1 件の文字数の上限（チャット・送信待ち・巻き戻しで同じ） */
 const MAX_MESSAGE_CHARS = 50_000;
@@ -24,10 +25,10 @@ const runOptions = z.object({
   permission_mode: z.enum(PERMISSION_MODES),
   fast_mode: z.boolean(),
 });
-/** 続きを送る・送信待ち・巻き戻しに添える選択（ほかの項目は落とす） */
+/** 続きを送る・送信待ち・巻き戻しに添える選択（自動圧縮の上限は、送ってきても落とす） */
 export const runOptionsSchema = runOptions.partial().default({}) satisfies z.ZodType<RunOptionsPatch>;
-/** チャットを作るときの選択 */
-const chatOptionsSchema = runOptions.partial().default({}) satisfies z.ZodType<ChatOptionsPatch>;
+/** チャットを作るときの選択（自動圧縮の上限も決められる） */
+const chatOptionsSchema = runOptions.extend({ auto_compact_tokens: autoCompactTokensSchema }).partial().default({}) satisfies z.ZodType<ChatOptionsPatch>;
 
 /** ノートのフォルダからの相対パス（外・隠しファイルは指せない） */
 export const notePathSchema = z

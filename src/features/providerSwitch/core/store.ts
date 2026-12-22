@@ -72,8 +72,8 @@ export function createProviderSwitchStore(db: DatabaseSync, onChange: Notify, s:
             ...(input.queuedIds?.length ? { queued_ids: input.queuedIds } : {}),
           });
           s.chatProviderHandoffs.save({ chatId: current.id, eventId: id, provider: input.target, context: input.context, state: input.state, error: input.error, lastEventId: input.afterEventId, queueWasPaused: input.queueWasPaused });
-          const { model, effort, permission_mode, fast_mode } = input.options;
-          s.chats.write(current.id, { provider: input.target, session_id: targetSession?.session_id ?? null, model, effort, permission_mode, fast_mode, context_tokens: null, context_window: null });
+          const { model, effort, permission_mode, fast_mode, auto_compact_tokens } = input.options;
+          s.chats.write(current.id, { provider: input.target, session_id: targetSession?.session_id ?? null, model, effort, permission_mode, fast_mode, auto_compact_tokens, context_tokens: null, context_window: null });
           return { eventId: id, superseded: pending !== undefined };
         },
         "immediate",

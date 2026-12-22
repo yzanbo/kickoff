@@ -38,6 +38,7 @@ const pickedFrom = (initial: ChatOptions | undefined): ChatOptions => ({
   effort: initial?.effort ?? null,
   permission_mode: initial?.permission_mode ?? "default",
   fast_mode: initial?.fast_mode ?? false,
+  auto_compact_tokens: initial?.auto_compact_tokens ?? null,
 });
 
 export interface ChatOptionsInput {
@@ -102,7 +103,7 @@ export function useChatOptions({ initial, projectId, worktree, provider: provide
 
   // 推論の深さの null は「指定しない」（モデルの既定に任せる）。ファストモードは対応が分からない間、希望を消さず実行にも渡さない
   const shownFastMode = effectiveFastMode(fastSupport, fastMode);
-  const options: ChatOptions = { model, effort, permission_mode: permission, fast_mode: shownFastMode };
+  const options: ChatOptions = { model, effort, permission_mode: permission, fast_mode: shownFastMode, auto_compact_tokens: next.picked.auto_compact_tokens };
   return {
     provider,
     models,

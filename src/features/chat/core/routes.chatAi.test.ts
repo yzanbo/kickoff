@@ -191,7 +191,7 @@ test("既定の推論の深さの API: 作業フォルダの Claude Code の設�
 
 test("Claude Code 以外の AI のチャット: Claude Code の既定（モデル・深さ・権限）を当てず、その AI の一覧にないモデルは外して動かす（メモの仕様書「0028」の G1・G2）", async () => {
   const { api, project, runner, provider, store } = setup({ features: ["chat", "childChats", "settings", "workplaceMove"] });
-  store.settings.update({ provider_chat_defaults: { claude: { model: "opus", effort: "high", permission_mode: "auto", fast_mode: false } } });
+  store.settings.update({ provider_chat_defaults: { claude: { model: "opus", effort: "high", permission_mode: "auto", fast_mode: false, auto_compact_tokens: null } } });
   const plain = await api("POST /api/projects/:projectId/chats", { params: { projectId: project.id }, body: { text: "1", provider: "codex" } });
   assert.equal(plain.status, 201);
   assert.deepEqual([plain.body.provider, plain.body.model, plain.body.effort, plain.body.permission_mode], ["codex", null, null, "default"]);

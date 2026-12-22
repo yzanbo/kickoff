@@ -89,7 +89,10 @@ export interface RunOptions {
 }
 
 /** チャットが持つ選択のすべて（チャットを作るとき・アプリの既定） */
-export type ChatOptions = RunOptions;
+export interface ChatOptions extends RunOptions {
+  /** 自動圧縮の上限（トークン数。null ならその AI・モデルの既定）。送る指示には添えない（送信待ちに残った古い値で巻き戻さないため） */
+  auto_compact_tokens: number | null;
+}
 
 /** 送る指示に添える選択の一部。書いていない項目は、チャットのいまの選択のまま */
 export type RunOptionsPatch = Partial<RunOptions>;
@@ -97,4 +100,4 @@ export type RunOptionsPatch = Partial<RunOptions>;
 export type ChatOptionsPatch = Partial<ChatOptions>;
 
 /** Claude Code のほかの AI の既定の初め（モデル・推論の深さはその AI の既定に任せ、権限モードは毎回確認） */
-export const PROVIDER_BASE_CHAT_OPTIONS: ChatOptions = { model: null, effort: null, permission_mode: "default", fast_mode: false };
+export const PROVIDER_BASE_CHAT_OPTIONS: ChatOptions = { model: null, effort: null, permission_mode: "default", fast_mode: false, auto_compact_tokens: null };

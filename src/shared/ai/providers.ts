@@ -38,6 +38,8 @@ export const PROVIDER_CAPABILITIES = [
   "wrapped_sandbox",
   /** 上限に近づいた自動の圧縮の前にも圧縮前指示を挟める（圧縮の前のフック。ない AI では、手で圧縮するときだけ先に送る） */
   "auto_pre_compact",
+  /** 自動圧縮の上限（トークン数）を渡せる（ない AI には設定の欄を出さず、指定を断る） */
+  "auto_compact_window",
   /** 計画モードの計画を承認のカード（ExitPlanMode）で聞ける。ない AI では、計画モードの作業の終わりに計画の文書と「この計画で進める」を出す */
   "plan_approval",
   /**
@@ -99,7 +101,7 @@ export const PROVIDERS = {
     hue: 20,
     mark: "claude",
     installHint: null,
-    capabilities: ["fork", "subagent_log", "commands", "models", "ask", "sessions", "effort_default", "sandbox_off", "sandbox_diagnostics", "switch", "any_model", "fast_mode", "plan_usage", "pay_as_you_go", "actual_effort", "claude_code_tools", "auto_pre_compact", "plan_approval", "workplace_resume", "mcp_stop_each", "mcp_status", "mcp_reconnect"],
+    capabilities: ["fork", "subagent_log", "commands", "models", "ask", "sessions", "effort_default", "sandbox_off", "sandbox_diagnostics", "switch", "any_model", "fast_mode", "plan_usage", "pay_as_you_go", "actual_effort", "claude_code_tools", "auto_pre_compact", "auto_compact_window", "plan_approval", "workplace_resume", "mcp_stop_each", "mcp_status", "mcp_reconnect"],
     reachability: ANTHROPIC_API,
     loginNotice: null,
     mcpToolTimeoutMs: null,
@@ -112,7 +114,7 @@ export const PROVIDERS = {
     hue: 160,
     mark: "letter",
     installHint: "codex CLI が見つかりません（brew install codex）",
-    capabilities: ["fork", "models", "ask", "login", "sandbox_off", "sandbox_diagnostics", "switch", "fast_mode", "plan_usage", "pay_as_you_go", "credits", "actual_effort", "workplace_resume", "mcp_stop_each", "mcp_status"],
+    capabilities: ["fork", "models", "ask", "login", "sandbox_off", "sandbox_diagnostics", "switch", "fast_mode", "plan_usage", "pay_as_you_go", "credits", "actual_effort", "auto_compact_window", "workplace_resume", "mcp_stop_each", "mcp_status"],
     reachability: "https://api.openai.com/",
     loginNotice: null,
     mcpToolTimeoutMs: null,
@@ -126,7 +128,7 @@ export const PROVIDERS = {
     hue: 45,
     mark: "letter",
     installHint: "Antigravity CLI（agy）が見つかりません（brew install --cask antigravity-cli）",
-    capabilities: ["commands", "models", "ask", "login", "sandbox_off", "switch", "plan_usage", "actual_effort", "wrapped_sandbox"],
+    capabilities: ["commands", "models", "ask", "login", "sandbox_off", "switch", "plan_usage", "actual_effort", "wrapped_sandbox", "auto_compact_window"],
     // agy がサブスクで話す先（Gemini Code Assist の API。agy 1.5.24 の本体の文字列で確かめた）
     reachability: "https://cloudcode-pa.googleapis.com/",
     loginNotice: {
@@ -137,7 +139,7 @@ export const PROVIDERS = {
     mcpToolTimeoutMs: 180_000,
     fastModeNote: null,
   },
-  copilot: { label: PROVIDER_LABELS.copilot, short: "Copilot", cli: "copilot", hue: 280, mark: "letter", installHint: null, capabilities: ["fork", "models", "ask"], reachability: ANTHROPIC_API, loginNotice: null, mcpToolTimeoutMs: null, fastModeNote: null },
+  copilot: { label: PROVIDER_LABELS.copilot, short: "Copilot", cli: "copilot", hue: 280, mark: "letter", installHint: null, capabilities: ["fork", "models", "ask", "auto_compact_window"], reachability: ANTHROPIC_API, loginNotice: null, mcpToolTimeoutMs: null, fastModeNote: null },
   cursor: {
     label: PROVIDER_LABELS.cursor,
     short: null,

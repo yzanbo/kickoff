@@ -63,6 +63,8 @@ export interface Chat {
   edit_scope_enabled: boolean;
   /** ファストモードを指定したか */
   fast_mode: boolean;
+  /** 自動圧縮の上限（トークン数。null ならその AI・モデルの既定） */
+  auto_compact_tokens: number | null;
   cost_usd: number;
   num_turns: number;
   /** 最後の作業が失敗したときの理由（なければ null） */
@@ -90,6 +92,13 @@ export interface Chat {
   /** 最後の応答の時点でコンテキストに入っていたトークン数と、その上限（まだ応答がなければ null） */
   context_tokens: number | null;
   context_window: number | null;
+  /**
+   * AI が知らせた、自動圧縮の枠・始まる位置（トークン数）と、AI の側で有効か（実測。知らせる AI だけ。まだ・当てにならなくなったら null）。
+   * 位置だけがないことがある
+   */
+  context_auto_compact_window: number | null;
+  context_auto_compact_threshold: number | null;
+  context_auto_compact_enabled: boolean | null;
   /** 親のチャット（子チャットのとき。null なら親のないふつうのチャット。子チャットはサイドバー・ボードに並べず、親の中から開く） */
   parent_chat_id: number | null;
   /** 親の会話のどの記録（発言・返答）から聞いたか（子チャットで、聞いた位置が分かるとき） */

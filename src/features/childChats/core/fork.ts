@@ -37,6 +37,7 @@ export async function forkChat(
     effort: chat.effort,
     permission_mode: chat.permission_mode,
     fast_mode: chat.fast_mode,
+    auto_compact_tokens: chat.auto_compact_tokens,
     sandbox_enabled: chat.sandbox_enabled,
     edit_scope_enabled: chat.edit_scope_enabled,
     group_id: chat.group_id,

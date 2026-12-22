@@ -46,7 +46,7 @@ test("実行するとイベントが記録され、続きのメッセージは�
 
 test("チャット欄で指定がなければ設定の既定（モデル・深さ・権限・ファストモード）を使う", async () => {
   const { store, runner, provider, project } = setup(async () => ({ status: "completed", sessionId: "s" }));
-  store.settings.update({ provider_chat_defaults: { claude: { model: "fable", effort: "high", permission_mode: "auto", fast_mode: true } } });
+  store.settings.update({ provider_chat_defaults: { claude: { model: "fable", effort: "high", permission_mode: "auto", fast_mode: true, auto_compact_tokens: null } } });
   const chat = await runner.start({ projectId: project.id, prompt: "x" });
   await until(() => store.chats.get(chat.id)?.status === "completed");
   const call = provider.calls[0];

@@ -1,6 +1,7 @@
 // チャット欄の選択（モデル・推論の深さ・権限モード・ファストモード）の純粋な決まり: 既定の当て方と、モデルに合わない選択の外し方
 import type { ChatOptions } from "@shared/settings/types";
 import type { ModelOption } from "@shared/ai/types";
+import { fitAutoCompactTokens } from "@shared/ai/autoCompact";
 import { providerCan } from "@shared/ai/providers";
 import type { ProviderId } from "@shared/settings/types";
 
@@ -20,12 +21,12 @@ function withDefaults(current: ChatOptions, defaults: ChatOptions, keepModel: bo
 
 /**
  * 新しいチャットに既定を当てた選択（当てなくてよければ null）。prev は前に当てた先（まだなら null）、next はいまの先。
- * 同じ先・同じ AI なら当てない（あとで既定を変えても、選び直したものは変えない）。AI だけを替えたら、モデルと推論の深さだけを新しい AI の既定にする
+ * 同じ先・同じ AI なら当てない（あとで既定を変えても、選び直したものは変えない）。AI だけを替えたら、モデル・推論の深さ・自動圧縮の上限だけを新しい AI の既定にする
  * （権限モードは利用者が選んだまま。使えなければ fitChatOptions で外れる）。開いて初めて当てるときは既定が届く前に選んだモデルを残し、プロジェクトを替えたらすべて当て直す
  */
 export function initialChatOptions(current: ChatOptions, defaults: ChatOptions, prev: DefaultedFor | null, next: DefaultedFor): ChatOptions | null {
   if (prev?.target === next.target && prev.provider === next.provider) return null;
-  if (prev && prev.target === next.target) return { ...current, model: defaults.model, effort: defaults.effort };
+  if (prev && prev.target === next.target) return { ...current, model: defaults.model, effort: defaults.effort, auto_compact_tokens: defaults.auto_compact_tokens };
   return withDefaults(current, defaults, prev === null);
 }
 
@@ -52,11 +53,15 @@ export function fitChatOptions(options: ChatOptions, models: readonly ModelOptio
     : current && options.fast_mode && current.supports_fast_mode === false
       ? false
       : options.fast_mode;
-  if (model === options.model && effort === options.effort && permission_mode === options.permission_mode && fast_mode === options.fast_mode) return options;
-  return { model, effort, permission_mode, fast_mode };
+  const auto_compact_tokens = fitAutoCompactTokens(provider, options.auto_compact_tokens);
+  const fitted: ChatOptions = { model, effort, permission_mode, fast_mode, auto_compact_tokens };
+  return sameChatOptions(fitted, options) && auto_compact_tokens === options.auto_compact_tokens ? options : fitted;
 }
 
-/** 2 つの ChatOptions の 4 項目（model・effort・permission_mode・fast_mode）がすべて等しいか */
+/**
+ * 2 つの ChatOptions の、作業ごとの 4 項目（model・effort・permission_mode・fast_mode）がすべて等しいか。
+ * 自動圧縮の上限は見ない（既存のチャットではすぐ保存して届くので、それで送る前の編集を消さないように）
+ */
 export function sameChatOptions(a: ChatOptions, b: ChatOptions): boolean {
   return a.model === b.model && a.effort === b.effort && a.permission_mode === b.permission_mode && a.fast_mode === b.fast_mode;
 }
