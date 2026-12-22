@@ -124,10 +124,6 @@
     "device": "open"
   },
   {
-    "route": "GET /api/archive-cleanup",
-    "device": "none"
-  },
-  {
     "route": "GET /api/chat-settings",
     "device": "open"
   },
@@ -822,10 +818,6 @@
   {
     "route": "POST /api/approvals/:approvalId",
     "device": "open"
-  },
-  {
-    "route": "POST /api/archive-cleanup",
-    "device": "none"
   },
   {
     "route": "POST /api/captures",

@@ -8,7 +8,7 @@ import { chatTarget } from "./openTargets";
 import { chatItems, chatSection } from "./settings/appSettings";
 import { appHosts } from "@/foundation/ui/shell/points";
 import { aiOpenRequestsHost, chatSelectionHosts } from "./appHosts";
-import { archiveCleanupItem, chatTrashKind, orphanSessionsItem, sessionTrashKind } from "./trash/trashParts";
+import { chatTrashKind, orphanSessionsItem, sessionTrashKind } from "./trash/trashParts";
 import { keyItems } from "@/foundation/ui/commands";
 import { chatKeys } from "./keys";
 import { chatCommands } from "./chatCommands";
@@ -24,7 +24,6 @@ export const contributes = [
   aiToolViewItems.item(trashAiItem),
   trashKinds.item(chatTrashKind),
   trashKinds.item(sessionTrashKind),
-  settingsItems.item(archiveCleanupItem),
   settingsItems.item(orphanSessionsItem),
   projectChats.item(chatsForProjects),
   newProjectAfters.item(moveChatAfterNewProject),

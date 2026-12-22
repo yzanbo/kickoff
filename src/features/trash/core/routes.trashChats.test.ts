@@ -1,4 +1,4 @@
-// API のテスト: プロジェクトのゴミ箱・アーカイブ済みのチャットの整理・どのチャットも使っていない会話記録（共通の準備は testing/testServer.ts）
+// API のテスト: プロジェクトのゴミ箱・どのチャットも使っていない会話記録（共通の準備は testing/testServer.ts）
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -47,34 +47,6 @@ test("プロジェクトのゴミ箱: 消すとチャットごと一覧から外
   assert.deepEqual((await api("GET /api/trash/projects")).body, []);
   // 本当に消えたら、同じフォルダをまた取り込める
   assert.equal((await api("POST /api/projects/import", { body: { path: repo, name: "新しく", provider: "claude" } })).status, 201);
-});
-
-test("アーカイブ済みのチャットの整理: 日数より前から動いていないものの数と、まとめてゴミ箱へ入れる（子チャットも一緒。新しいもの・アーカイブしていないものは残す）", async () => {
-  const { call, api, project, store } = setup({ features: ["trash", "chat", "projects", "notes"] });
-  const make = (title: string, parent: number | null = null) => store.chats.create({ project_id: project.id, title, provider: "claude", status: "completed", parent_chat_id: parent });
-  const old = make("古い");
-  const child = make("古い子", old.id);
-  const fresh = make("新しい");
-  const kept = make("アーカイブしていない");
-  store.chats.archive(old.id, true);
-  store.chats.archive(fresh.id, true);
-  const longAgo = new Date(Date.now() - 40 * 86_400_000).toISOString();
-  store.db.prepare("UPDATE chats SET active_at = ? WHERE id IN (?, ?, ?)").run(longAgo, old.id, child.id, kept.id);
-
-  const preview = await call("GET", "/api/archive-cleanup?days=30");
-  assert.equal(preview.status, 200);
-  assert.equal(preview.body.count, 2);
-  assert.equal((await call("GET", "/api/archive-cleanup?days=0")).status, 400);
-
-  const done = await api("POST /api/archive-cleanup", { body: { days: 30 } });
-  assert.deepEqual(done.body, { trashed: 2 });
-  assert.equal(store.chats.get(old.id), undefined);
-  assert.equal(store.chats.get(child.id), undefined);
-  assert.ok(store.chats.get(fresh.id));
-  assert.ok(store.chats.get(kept.id));
-  const list = (await api("GET /api/projects/:projectId/trash", { params: { projectId: project.id } })).body;
-  assert.deepEqual(list.map((i) => i.label), ["古い"]);
-  assert.equal((await call("GET", "/api/archive-cleanup?days=30")).body.count, 0);
 });
 
 test("どのチャットも使っていない会話記録: 一覧（チャットが使うもの・Kickoff が覚えたものは除く）と、選んだものをゴミ箱へ（作業フォルダのプロジェクトに出る。外のものはプロジェクトのない一覧へ）", async () => {

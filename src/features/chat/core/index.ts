@@ -11,7 +11,6 @@ import type { PaletteApi } from "@/features/palette/core/index";
 import type { ProjectsApi } from "@/features/projects/core/index";
 import type { TrashApi } from "@/features/trash/core/index";
 import { ApprovalCenter } from "./approvals";
-import { startAutoArchive } from "./autoArchive";
 import { chatTitlesOf } from "./db/chatTitles";
 import { chatDeltaStage } from "./deltaStage";
 import { endInterruptedTurns } from "./run/turn/result";
@@ -29,7 +28,7 @@ import type { ChatAttachments, ChatDetachPort, ChatQueueGate, ChatTaskLinker, Ch
 import { approvalRoutes } from "./routes/approvals";
 import { chatRoutes } from "./routes/chats";
 import { queueRoutes } from "./routes/queue";
-import { archiveCleanupRoutes, orphanSessionRoutes } from "./routes/sessions";
+import { orphanSessionRoutes } from "./routes/sessions";
 import { turnRoutes } from "./routes/turns";
 import { databaseStats } from "./db/stats";
 import type { DatabaseStats } from "@shared/chat/databaseStats";
@@ -157,7 +156,7 @@ export interface ChatApi {
   stats(): DatabaseStats;
 }
 
-/** チャットの実行（殻 ChatRunner・承認・起動したときの再開の確かめ・削除の予約・自動のアーカイブ・チャットとプロジェクトのゴミ箱の扱い）。エージェントは先に止める */
+/** チャットの実行（殻 ChatRunner・承認・起動したときの再開の確かめ・削除の予約・チャットとプロジェクトのゴミ箱の扱い）。エージェントは先に止める */
 export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature<ChatApi> {
   const { bus } = k;
   let taskOf: ChatTaskOf | null = null;
@@ -235,8 +234,6 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
   const chatParam = idParam((id) => store.chats.get(id), "チャットが見つかりません");
   const startNewChat = newChatStarter({ store, runner, workplace: k.workplace, taskLinker: () => taskLinker });
   const routeDeps = { store, bus, streamingText: deltas.streamingText, providers, runner, approvals, attachments, providerHandoff: deps.providerHandoff, userSent, sessionsElsewhere, trashBin, startNewChat, chatParam, projectParam: deps.projects.param, fileSnapshots };
-  // 完了したチャットの自動のアーカイブ（設定でオンにしたときだけ。始めるのは待ち受けのあと）
-  let stopAutoArchive: (() => void) | null = null;
   return {
     name: "chat",
     // エージェントを先に止める（通知のあと・流れ続けている外部コマンドとほかの機能より前）
@@ -274,16 +271,11 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
       turnRoutes(routeDeps),
       queueRoutes(routeDeps),
       approvalRoutes(routeDeps),
-      archiveCleanupRoutes(routeDeps),
       orphanSessionRoutes(routeDeps),
     ],
-    start: () => {
-      stopAutoArchive = startAutoArchive(store, bus, k.clock);
-    },
     stop: () => {
-      // エージェント → 削除の予約・自動のアーカイブ（流れ続けている外部コマンドは、このあと土台が聞かずに止める）
+      // エージェント → 削除の予約（流れ続けている外部コマンドは、このあと土台が聞かずに止める）
       runner.shutdown();
-      stopAutoArchive?.();
     },
   };
 }

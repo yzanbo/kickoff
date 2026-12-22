@@ -251,25 +251,6 @@ export function createChatStore(
       onChange({ type: "chat", chat });
       return chat;
     },
-    /**
-     * 完了したまま days 日たったチャットをアーカイブする（自動のアーカイブ）。アーカイブした数（子孫は数えない）を返す。
-     * 完了 = 終わっていて（完了・中断）、未読の印がなく、固定していないもの（失敗・作業中・固定したものはしない）。
-     * 子チャットは親と一緒にしまうので、見るのは親のないチャットだけ。しまっていない子孫も、どれも同じく完了したまま days 日たっていなければしまわない
-     */
-    archiveStale(days: number, now = new Date(systemClock.now())): number {
-      const before = new Date(now.getTime() - days * 86_400_000).toISOString();
-      const stale = (c: Pick<Chat, "status" | "unread" | "active_at">) => (c.status === "completed" || c.status === "cancelled") && !c.unread && c.active_at < before;
-      const rows = db
-        .prepare("SELECT id FROM chats WHERE archived_at IS NULL AND trashed_at IS NULL AND parent_chat_id IS NULL AND status IN ('completed', 'cancelled') AND unread = 0 AND pinned = 0 AND active_at < ?")
-        .all(before) as { id: number }[];
-      let count = 0;
-      for (const { id } of rows) {
-        if (!descendants(id).every((c) => c.archived_at !== null || stale(c))) continue;
-        archive(id, true, now);
-        count++;
-      }
-      return count;
-    },
     /** その作業場所（ワークツリー）を使っているチャット */
     inWorktree,
     /**

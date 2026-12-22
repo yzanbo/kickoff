@@ -451,8 +451,6 @@ export interface SessionStore {
   info?(sessionId: string, cwds: string[]): Promise<SessionFileInfo | null>;
   /** すべての会話記録のファイル（どのチャットも使っていない記録の一覧。新しい順） */
   list?(): Promise<SessionFileInfo[]>;
-  /** セッションの記録のファイルの大きさの合計（cwds は動かした作業フォルダの候補。アーカイブ済みのチャットの整理の見込み） */
-  size?(sessionIds: string[], cwds: string[]): Promise<number>;
 }
 
 /** 会話記録のファイルの様子（Kickoff が作ったセッションの片付け・どのチャットも使っていない記録の一覧） */

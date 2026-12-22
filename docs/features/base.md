@@ -22,7 +22,6 @@
 | BASE-015 | 消した直後の知らせから元に戻す | trash | M |
 | BASE-016 | AI が消すときもゴミ箱へ（kickoff-trash） | trash | T:command,routes.trash |
 | BASE-017 | ゴミ箱のプロジェクトを設定から戻す | trash | M |
-| BASE-018 | アーカイブ済みの古いチャットをまとめてゴミ箱へ | chat | T:archiveCleanup |
 | BASE-019 | どのチャットも使っていない会話記録を探してゴミ箱へ | chat | M |
 | BASE-020 | 3 日を待たずに 1 件ずつ完全に消す | trash | M |
 | BASE-021 | ゴミ箱をまとめて空にする | trash | M |

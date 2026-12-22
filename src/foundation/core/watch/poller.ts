@@ -1,4 +1,4 @@
-// 定期の取り直し（PR の見張り・使用枠・ゴミ箱の片付け・自動のアーカイブなど）。間隔ごとに run を流し、すぐ取り直す refresh も受ける
+// 定期の取り直し（PR の見張り・使用枠・ゴミ箱の片付けなど）。間隔ごとに run を流し、すぐ取り直す refresh も受ける
 import type { Clock, TimerHandle } from "@/foundation/core/clock";
 
 export interface Poller {
