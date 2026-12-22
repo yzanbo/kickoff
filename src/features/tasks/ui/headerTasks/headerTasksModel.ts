@@ -1,4 +1,4 @@
-// 見出しのタスクの一覧の計算: 中身（読み込み中・空・まとまり）と失敗の知らせ・↑↓ でたどる順・ピントのあった項目が消えたときの行き先
+// 見出しのタスクの一覧の計算: 中身（読み込み中・空・まとまり）と失敗の知らせ・↑↓ でたどる順・ピントを置くかと行き先・行を押したあとの扱い
 import type { TaskPhase } from "@shared/chat/chatTask";
 import type { TaskBoard, TaskSummary } from "@shared/tasks/types";
 import type { StoreState } from "@/foundation/ui/store/storeTypes";
@@ -53,6 +53,28 @@ export function headerTasksView(board: Pick<StoreState<TaskBoard>, "data" | "err
   const groups = groupsOf(board.data, opened);
   if (groups.length === 0) return { body: { kind: "empty" }, notice, navKeys: [] };
   return { body: { kind: "list", groups }, notice, navKeys: groups.flatMap(keysOf) };
+}
+
+/** いまのピントの場所（holder = 項目がない間の置き場（一覧の入れ物・開いたボタン）・lost = どこにもない・elsewhere = 一覧の項目やほかの所） */
+export type FocusSpot = "holder" | "lost" | "elsewhere";
+
+/**
+ * 描いたあとにピントを置くか: first = 先頭の項目（なければ入れ物）・restore = 失われた所の近く（focusKeyAfter）・null = 触らない。
+ * opened は開いたときに 1 度置いたか、arrived は項目を 1 度でも描いたか（初めて届いたときの 1 回だけ、置き場から先頭へ移す）
+ */
+export function focusMoveOf(now: { opened: boolean; arrived: boolean; hasItems: boolean; spot: FocusSpot }): "first" | "restore" | null {
+  if (!now.opened) return "first";
+  if (!now.arrived && now.hasItems && now.spot === "holder") return "first";
+  return now.spot === "lost" ? "restore" : null;
+}
+
+/**
+ * 行を押したあとの扱い（place は一緒に開くチャットの開く場所。チャットがなければ null）:
+ * - focus: ピントの行き先は 1 つだけ。composer = チャットの入力欄・task = タスクの画面（流れの中のカードには入力欄がなく、別ウィンドウの入力欄はここから触れない）
+ * - unmaximize: 最大表示のパネルを解くか（チャットがいまのウィンドウに開くときだけ）
+ */
+export function rowOpenPlan(place: "tab" | "inline" | "side" | "window" | null): { focus: "composer" | "task"; unmaximize: boolean } {
+  return { focus: place === "tab" || place === "side" ? "composer" : "task", unmaximize: place !== null && place !== "window" };
 }
 
 /**

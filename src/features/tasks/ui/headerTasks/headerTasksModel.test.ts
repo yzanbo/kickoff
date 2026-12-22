@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { TaskPhase } from "@shared/chat/chatTask";
 import { makeCandidateItem, makeTaskBoard, makeTaskSummary } from "@shared/tasks/testing";
-import { focusKeyAfter, headerTasksView } from "./headerTasksModel";
+import { focusKeyAfter, focusMoveOf, headerTasksView, rowOpenPlan } from "./headerTasksModel";
 
 /** 店の一覧と同じ、compareTasks の順 */
 const board = makeTaskBoard({
@@ -56,6 +56,23 @@ test("まとまりは流れの順で、空の大グループは出さず、完�
 test("↑↓ でたどる順は描く順と同じ（行と、畳める見出し。開いた見出しの行も）", () => {
   assert.deepEqual(headerTasksView(loaded, CLOSED).navKeys, ["task:1", "task:3", "task:2", "phase:done", "phase:cancelled"]);
   assert.deepEqual(headerTasksView(loaded, new Set<TaskPhase>(["done"])).navKeys, ["task:1", "task:3", "task:2", "phase:done", "task:9", "task:8", "phase:cancelled"]);
+});
+
+test("ピントを置くのは、開いたとき・初めて項目が届いて置き場にあるとき・失われたときだけ", () => {
+  const spots = ["holder", "lost", "elsewhere"] as const;
+  const moves = (now: { opened: boolean; arrived: boolean; hasItems: boolean }) => spots.map((spot) => focusMoveOf({ ...now, spot }));
+  assert.deepEqual(moves({ opened: false, arrived: false, hasItems: false }), ["first", "first", "first"]);
+  assert.deepEqual(moves({ opened: true, arrived: false, hasItems: false }), [null, "restore", null]);
+  assert.deepEqual(moves({ opened: true, arrived: false, hasItems: true }), ["first", "restore", null]);
+  assert.deepEqual(moves({ opened: true, arrived: true, hasItems: true }), [null, "restore", null]);
+});
+
+test("行を押したあと: 入力欄へ移るのはパネルと右の欄に開いたときだけ、最大表示を解くのはいまのウィンドウに開くときだけ", () => {
+  assert.deepEqual(rowOpenPlan("tab"), { focus: "composer", unmaximize: true });
+  assert.deepEqual(rowOpenPlan("side"), { focus: "composer", unmaximize: true });
+  assert.deepEqual(rowOpenPlan("inline"), { focus: "task", unmaximize: true });
+  assert.deepEqual(rowOpenPlan("window"), { focus: "task", unmaximize: false });
+  assert.deepEqual(rowOpenPlan(null), { focus: "task", unmaximize: false });
 });
 
 test("ピントの行き先: 残っていれば（別のまとまりへ移っても）同じ項目", () => {

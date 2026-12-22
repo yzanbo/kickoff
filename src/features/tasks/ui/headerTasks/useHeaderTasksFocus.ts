@@ -1,5 +1,5 @@
 import { useEffect, useRef, type FocusEvent, type RefObject } from "react";
-import { focusKeyAfter } from "./headerTasksModel";
+import { focusKeyAfter, focusMoveOf, type FocusSpot } from "./headerTasksModel";
 
 /** ↑↓ でたどる項目（行と、畳める見出し。画面の並び = navKeys の順） */
 export const navItems = (root: HTMLElement): HTMLElement[] => [...root.querySelectorAll<HTMLElement>("[data-nav-key]")];
@@ -33,9 +33,10 @@ export function useHeaderTasksFocus({
     const focusOn = (key: string | null, options?: FocusOptions) => (navItems(body).find((el) => el.dataset.navKey === key) ?? body).focus(options);
     const first = navKeys[0] ?? null;
     const active = document.activeElement;
-    if (!opened.current) focusOn(first);
-    else if (!arrived.current && first !== null && (active === body || active === anchor.current)) focusOn(first);
-    else if (active === null || active === document.body) focusOn(focusKeyAfter(prevKeys.current, navKeys, lastKey.current), { preventScroll: true });
+    const spot: FocusSpot = active === null || active === document.body ? "lost" : active === body || active === anchor.current ? "holder" : "elsewhere";
+    const move = focusMoveOf({ opened: opened.current, arrived: arrived.current, hasItems: first !== null, spot });
+    if (move === "first") focusOn(first);
+    else if (move === "restore") focusOn(focusKeyAfter(prevKeys.current, navKeys, lastKey.current), { preventScroll: true });
     opened.current = true;
     if (first !== null) arrived.current = true;
     prevKeys.current = navKeys;
