@@ -28,3 +28,27 @@ test("聞くことなしで開いた子チャットには、親と同じモデ�
   assert.deepEqual(await open("opus"), ["opus", 1_000_000, null]);
   assert.deepEqual(await open("sonnet"), ["sonnet", null, null]);
 });
+
+test("子チャットは、親の会話を引き継ぐときだけ親の自動圧縮の上限を引き継ぐ。選んだ値があればそれを使う", async () => {
+  const ctx = setup({ features: ["childChats"] });
+  const { api, store, project } = ctx;
+  store.settings.update({ provider_chat_defaults: { claude: { ...store.settings.get().provider_chat_defaults.claude, auto_compact_tokens: 300_000 } } });
+  const chatId = await sendAndWait(ctx, { projectId: project.id, text: "1" });
+  store.chats.update(chatId, { auto_compact_tokens: 200_000 });
+  const child = async (body: { text: string; inherit: boolean; provider?: "codex"; options?: { auto_compact_tokens: number | null } }) =>
+    (await api("POST /api/chats/:chatId/children", { params: { chatId }, body })).body.auto_compact_tokens;
+  assert.equal(await child({ text: "続き", inherit: true }), 200_000);
+  assert.equal(await child({ text: "", inherit: true }), 200_000);
+  assert.equal(await child({ text: "", inherit: true, options: { auto_compact_tokens: null } }), null);
+  assert.equal(await child({ text: "続き", inherit: true, options: { auto_compact_tokens: 500_000 } }), 500_000);
+  assert.equal(await child({ text: "新しく", inherit: false }), 300_000);
+  assert.equal(await child({ text: "別の AI", inherit: true, provider: "codex" }), null);
+});
+
+test("親に引き継げる会話がまだなければ、子チャットの自動圧縮の上限は設定の既定", async () => {
+  const ctx = setup({ features: ["childChats"] });
+  const { api, store, project } = ctx;
+  const parent = store.chats.create({ project_id: project.id, title: "まだ", provider: "claude", status: "completed", auto_compact_tokens: 200_000 });
+  const { body } = await api("POST /api/chats/:chatId/children", { params: { chatId: parent.id }, body: { text: "続き", inherit: true } });
+  assert.equal(body.auto_compact_tokens, null);
+});

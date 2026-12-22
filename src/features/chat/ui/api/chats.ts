@@ -54,4 +54,6 @@ export const chatsApi = {
   resolveTodos: (chatId: number, items: TodoResolutionInput[]) => request<ChatEventOf<"todo_resolution">[]>("POST", `/api/chats/${chatId}/todo-resolutions`, { items }),
   /** チャットの制限（コマンドのサンドボックス・編集先の制限）を変える（ローカル Mac 専用。作業中・共通・［AI で整える］・アーカイブ済みは 409） */
   updateRestrictions: (chatId: number, body: ChatRestrictionsBody) => request<Chat>("PUT", `/api/chats/${chatId}/restrictions`, body),
+  /** 自動圧縮の上限（トークン数。null = AI の既定）を変える（作業中もよく、次の作業から効く） */
+  setAutoCompact: (chatId: number, tokens: number | null) => request<Chat>("PUT", `/api/chats/${chatId}/auto-compact`, { auto_compact_tokens: tokens }),
 };

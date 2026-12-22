@@ -1,40 +1,37 @@
 import { useId } from "react";
-import { saveSettings, useAppSettings } from "@/foundation/ui/settings/appSettings";
-import { useAction } from "@/foundation/ui/hooks/useAction";
-import { formatTokens } from "@/foundation/ui/lib/format";
+import { AutoCompactOptions } from "@/features/ai/ui";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
-import { AUTO_COMPACT_CHOICES, autoCompactThreshold } from "@shared/compact/autoCompact";
+import type { AutoCompactState } from "./useAutoCompact";
 
 /**
- * チャット欄のメーターの詳細の「自動圧縮」: 自動圧縮を始める使用率を選ぶ（選んだらすぐ設定の auto_compact_pct に保存する。
- * 設定の「チャット」と同じ値で、どのチャットにも効く。効くのは次に送ったやり取りから）。選択肢には、このチャットのコンテキストウィンドウでのトークン数を添える。
- * 見出しを左・選択欄を右に置く 1 行（下の「圧縮前指示」の開閉の行とそろえる）。すべてのチャットに効くことは見出しに乗せたときの説明で出す
+ * チャット欄のメーターの詳細の「自動圧縮の上限」: このチャットの上限（トークン数）を選ぶ。効くのは次のやり取りから。
+ * 見出しを左・選択欄を右に置く 1 行（下の「圧縮前指示」の開閉の行とそろえる）で、その下に実際に始まる位置か、設定どおりにならない理由を出す
  */
-export function AutoCompactSelect({ windowSize }: { windowSize: number | null }) {
+export function AutoCompactSelect({ state }: { state: AutoCompactState }) {
   const id = useId();
-  const settings = useAppSettings().data;
-  const action = useAction<"save">();
-  const value = settings?.auto_compact_pct ?? null;
-  const change = (pct: number | null) => void action.run("save", () => saveSettings({ auto_compact_pct: pct }));
+  const lineId = `${id}-line`;
   return (
     <>
       <div className="context-auto-compact">
-        <label htmlFor={id} data-tip="すべてのチャットに同じ値で、次のやり取りから効きます（設定の「チャット」と同じ値）">
-          自動圧縮
+        <label htmlFor={id} data-tip="このチャットだけに、次のやり取りから効きます（新しいチャットの初めの値は、設定の「AI の既定」で選びます）">
+          自動圧縮の上限
         </label>
-        <select id={id} value={value ?? ""} disabled={!settings || action.busy !== null} onChange={(e) => change(e.target.value ? Number(e.target.value) : null)}>
-          <option value="">既定（上限の少し手前）</option>
-          {AUTO_COMPACT_CHOICES.map((pct) => {
-            const at = autoCompactThreshold(windowSize, pct);
-            return (
-              <option key={pct} value={pct}>
-                {pct}% で始める{at !== null ? `（${formatTokens(at)}）` : ""}
-              </option>
-            );
-          })}
+        <select
+          id={id}
+          value={state.tokens ?? ""}
+          disabled={state.saving}
+          aria-describedby={state.line ? lineId : undefined}
+          onChange={(e) => state.change(e.target.value ? Number(e.target.value) : null)}
+        >
+          <AutoCompactOptions provider={state.provider} value={state.tokens} window={state.window} />
         </select>
       </div>
-      <ErrorText message={action.error} />
+      {state.line && (
+        <p id={lineId} className="context-auto-compact-line">
+          {state.line}
+        </p>
+      )}
+      <ErrorText message={state.error} />
     </>
   );
 }

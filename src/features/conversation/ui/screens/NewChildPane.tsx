@@ -1,9 +1,9 @@
 import "./SideChildChat.css";
 import { MessageSquarePlus } from "lucide-react";
-import { useEffect, useEffectEvent, useRef } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { Attachment, Chat } from "@shared/chat/types";
 import { PROVIDER_LABELS, type ProviderId } from "@shared/settings/types";
-import { ChatProviderContext, ProviderPicker, useChatOptions } from "@/features/ai/ui";
+import { ChatProviderContext, ProviderPicker, useChatOptions, type ChatOptionsState } from "@/features/ai/ui";
 import { useActionButton, useKnownChat, addChat, chatTitle, quoteComment, ChatRestrictionsControl, RestrictionNotice, useDraftRestrictions, useDraftRestrictionsPopover } from "@/features/chat/ui";
 import { WorktreeChip } from "@/foundation/ui/workplace/WorktreeChip";
 import { withKey } from "@/foundation/ui/commands";
@@ -57,7 +57,12 @@ function NewChildForm({ parent, quote, text: seedText, attachments: seedAttachme
   // （文だけ戻って AI が親のものに戻ると、選び直した AI と違う AI に送ってしまうため）
   const [choice, setChoice] = useSetting(storage.settings.newChildChoice(parent.id));
   const provider = choice.provider ?? parent.provider;
-  const setProvider = (next: ProviderId) => setChoice({ ...choice, provider: next });
+  // このタブで選んだ自動圧縮の上限（undefined = 選んでいない。null は「既定」を選んだ）
+  const [autoCompact, setAutoCompact] = useState<number | null>();
+  const setProvider = (next: ProviderId) => {
+    setChoice({ ...choice, provider: next });
+    setAutoCompact(undefined);
+  };
   const otherAi = provider !== parent.provider;
   const options = useChatOptions({ projectId: parent.project_id, worktree: parent.worktree_path ?? undefined, provider });
   // プロジェクトの信頼の確かめ（子チャットは親と同じ作業場所。選んだ AI で、増えた MCP の聞き方が変わる）
@@ -65,6 +70,10 @@ function NewChildForm({ parent, quote, text: seedText, attachments: seedAttachme
   const inheritChoice = choice.inherit ?? true;
   const setInherit = (next: boolean) => setChoice({ ...choice, inherit: next });
   const inherit = inheritChoice && !otherAi;
+  // 会話を引き継ぐ子チャットは、選ばなければ親の上限を引き継ぐ。引き継ぐかを決めるのはコアなので、選んだときだけ送る（画面に見せている値は送らない）
+  const picked = { ...options.options, auto_compact_tokens: autoCompact };
+  const shownAutoCompact = autoCompact !== undefined ? autoCompact : inherit ? parent.auto_compact_tokens : options.options.auto_compact_tokens;
+  const shownOptions: ChatOptionsState = { ...options, options: { ...options.options, auto_compact_tokens: shownAutoCompact }, setAutoCompactTokens: setAutoCompact };
   const project = useProjects().projectsById.get(parent.project_id);
   const common = useIsCommonProject(parent.project_id);
   const restrictions = useDraftRestrictions({ common, provider });
@@ -93,7 +102,7 @@ function NewChildForm({ parent, quote, text: seedText, attachments: seedAttachme
   // 最初の文を送って子チャットを作る（チャット欄の送信と、定型文の列の ⌘クリック・「すぐ送る」で共通）
   const start = async (prompt: string, attachments: Attachment[]) => {
     // 選んだ文は入力欄の文に入れて送るので、quote は送らない
-    const body = { text: prompt, attachments, quote: null, inherit, event_id: eventId ?? null, provider, options: options.options, ...restrictions.payload };
+    const body = { text: prompt, attachments, quote: null, inherit, event_id: eventId ?? null, provider, options: picked, ...restrictions.payload };
     const child = await childChatsApi("POST /api/chats/:chatId/children", { params: { chatId: parent.id }, body });
     // 作ったら書きかけを消す（このタブはすぐ置き換わり、入力欄の送ったあとの片付けが添付まで届かないため）
     forgetNewChildDraft(parent.id);
@@ -109,7 +118,7 @@ function NewChildForm({ parent, quote, text: seedText, attachments: seedAttachme
     action.press(
       "open",
       async () => {
-        const body = { text: "", quote: null, inherit: true, event_id: eventId ?? null, options: options.options, ...restrictions.payload };
+        const body = { text: "", quote: null, inherit: true, event_id: eventId ?? null, options: picked, ...restrictions.payload };
         const child = await childChatsApi("POST /api/chats/:chatId/children", { params: { chatId: parent.id }, body });
         addChat(child);
         onCreated(child, { always: true });
@@ -169,7 +178,7 @@ function NewChildForm({ parent, quote, text: seedText, attachments: seedAttachme
           <ChatProviderContext.Provider value={provider}>
           <Composer
             place={{ projectId: parent.project_id, worktree: parent.worktree_path, chatId: null }}
-            options={options}
+            options={shownOptions}
             // 使う AI（チャット欄のモデルの左。押すと選び直す）
             providerChip={<ProviderPicker value={provider} onChange={setProvider} tipPrefix="この AI で子チャットを始めます" />}
             restrictionControl={<ChatRestrictionsControl {...restrictionPopover.controlProps} />}

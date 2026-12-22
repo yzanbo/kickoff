@@ -36,7 +36,7 @@
     transition: stroke-dasharray 0.3s;
   }
 
-  /* 自動圧縮が始まるところを指す矢印（設定で決めたとき） */
+  /* 自動圧縮が始まるところを指す矢印 */
 
   .context-ring-mark {
     fill: var(--text);
@@ -158,7 +158,7 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* 自動圧縮を始める量の選択（見出しの文字と小さな選択欄を 1 行に） */
+  /* 自動圧縮の上限の選択（見出しの文字と小さな選択欄を 1 行に） */
 
   .context-auto-compact {
     display: flex;
@@ -181,5 +181,14 @@
     padding-top: 4px;
     padding-bottom: 4px;
     font-size: var(--fs-12);
+  }
+
+  /* 選択欄の下の、始まる位置か注記（選択欄と同じ右寄せ） */
+
+  .context-auto-compact-line {
+    margin: -4px 0 0;
+    font-size: var(--fs-11);
+    color: var(--muted);
+    text-align: right;
   }
 }

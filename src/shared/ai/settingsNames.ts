@@ -86,6 +86,8 @@ export const NEW_PROJECT_PROVIDER_ITEM_NAME = {
   label: "新しいプロジェクトで使う AI",
   words: ["あたらしいぷろじぇくとでつかうえーあい", "あたらしいぷろじぇくと", "atarashii", "new project", "default provider", "provider"],
 } as const satisfies SettingsItemName;
+/** 自動圧縮の上限を探す言葉（上限の欄は AI の既定の中にあり、項目としては並ばないので、欄のある項目に足す） */
+const AUTO_COMPACT_WORDS = ["じどうあっしゅくのじょうげん", "jidouasshuku", "自動圧縮", "auto compact", "autocompact", "compaction", "context"] as const;
 /**
  * 「新しいチャット」の AI ごとのカード（名前は AI の名前）。Kickoff のチャットでいつも使える AI だけ
  * （対応予定の AI のカードは、試しに動かすときだけ出るので項目にしない）
@@ -98,9 +100,9 @@ const chatDefaultsCard = (provider: ProviderId, words: readonly string[]): Setti
   words,
 });
 export const AI_DEFAULTS_CARD_ITEM_NAMES = {
-  claude: chatDefaultsCard("claude", ["くろーどこーど", "kuroodo", "claude", "claude code", "あたらしいちゃっと", "new chat", "model", "もでる"]),
-  codex: chatDefaultsCard("codex", ["こーでっくす", "koodekkusu", "codex", "openai", "あたらしいちゃっと", "new chat", "model", "もでる"]),
-  gemini: chatDefaultsCard("gemini", ["じぇみに", "jemini", "gemini", "antigravity", "あたらしいちゃっと", "new chat", "model", "もでる"]),
+  claude: chatDefaultsCard("claude", ["くろーどこーど", "kuroodo", "claude", "claude code", "あたらしいちゃっと", "new chat", "model", "もでる", ...AUTO_COMPACT_WORDS]),
+  codex: chatDefaultsCard("codex", ["こーでっくす", "koodekkusu", "codex", "openai", "あたらしいちゃっと", "new chat", "model", "もでる", ...AUTO_COMPACT_WORDS]),
+  gemini: chatDefaultsCard("gemini", ["じぇみに", "jemini", "gemini", "antigravity", "あたらしいちゃっと", "new chat", "model", "もでる", ...AUTO_COMPACT_WORDS]),
 } as const satisfies Partial<Record<ProviderId, SettingsItemName>>;
 export const SANDBOX_DEFAULT_ITEM_NAME = {
   scope: "app",
@@ -140,7 +142,7 @@ export const PROJECT_AI_DEFAULTS_ITEM_NAME = {
   id: "ai.project.defaults",
   common: true,
   label: "AI の既定",
-  words: ["えーあいのきてい", "きてい", "kitei", "defaults", "model", "もでる", "effort", "permission mode"],
+  words: ["えーあいのきてい", "きてい", "kitei", "defaults", "model", "もでる", "effort", "permission mode", ...AUTO_COMPACT_WORDS],
 } as const satisfies SettingsItemName;
 /** プロジェクトの設定の「AI」の節が自分で描く項目の並び（画面の上から順。drawnSettingsItems でこの順に登録する） */
 export const PROJECT_AI_DRAWN_ITEMS: readonly SettingsItemName[] = [PROJECT_PROVIDER_ITEM_NAME, PROJECT_AI_DEFAULTS_ITEM_NAME];

@@ -57,7 +57,7 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | RUN-037 | 会話を圧縮する | chat | T:runner |
-| RUN-038 | 自動圧縮を始める使用率を選ぶ | compact | M |
+| RUN-038 | 自動圧縮の上限（トークン数）を既定・チャットごとに選び、始まる位置を示す | compact | T:autoCompact,autoCompactView,M |
 | RUN-039 | 圧縮前指示・圧縮後指示を書く | compact | M |
 | RUN-040 | 圧縮の前に圧縮前指示を送る（挟めない AI は理由を出す） | ai | T:preCompact,compactPromptKinds |
 | RUN-041 | 圧縮のあとに圧縮後指示を先に送る | chat | T:runner |

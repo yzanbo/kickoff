@@ -2,7 +2,7 @@
 import { composerSlots } from "@/features/composer/ui";
 import { settingsItems, settingsSections } from "@/features/settings/ui";
 import { projectCompactItems, projectCompactSection } from "./settingsSections";
-import { autoCompactItem, compactAppItems, compactAppSection } from "./appSettings";
+import { compactAppItems, compactAppSection } from "./appSettings";
 import { appHosts } from "@/foundation/ui/shell/points";
 import { compactHosts } from "./appHosts";
 
@@ -13,7 +13,6 @@ export const contributes = [
   // アプリの設定の節・欄
   settingsSections.item(compactAppSection),
   ...compactAppItems.map((i) => settingsItems.item(i)),
-  settingsItems.item(autoCompactItem),
   // 書きかけの片付け（消したプロジェクトの圧縮指示・消したチャットの預かった指示の書き直し）
   ...compactHosts.map((h) => appHosts.item(h)),
 ];

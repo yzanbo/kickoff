@@ -1,19 +1,18 @@
 import "./ContextMeter.css";
 import type { CompactingState } from "@shared/chat/chatLive";
 import type { Chat, QueueAction, QueuedMessage } from "@shared/chat/types";
-import { useAppSettings } from "@/foundation/ui/settings/appSettings";
-import { autoCompactThreshold } from "@shared/compact/autoCompact";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useAction } from "@/foundation/ui/hooks/useAction";
 import { formatTokens } from "@/foundation/ui/lib/format";
-import { UsageBar, usageLevel } from "@/features/ai/ui";
+import { UsageBar, usageLevel, type ChatOptionsState } from "@/features/ai/ui";
 import { Popover, usePopover } from "@/foundation/ui/kit/Popover";
 import { useChatDetail, useKnownChat } from "@/features/chat/ui";
 import { compactingLabel, compactsAfterTurn, reservedRow } from "./compactHold";
 import { CompactPromptEditor } from "./CompactPromptEditor";
 import { AutoCompactSelect } from "./AutoCompactSelect";
 import { FreeContextActions, type FreeContextAction } from "./FreeContextActions";
-import type { ComposerPlace } from "@/features/composer/ui";
+import type { ComposerMeterProps } from "@/features/composer/ui";
+import { useAutoCompact } from "./useAutoCompact";
 
 /** 丸いメーターの色（70% から注意、90% から警告） */
 const TONES = { normal: "ok", warning: "warn", critical: "danger" } as const;
@@ -23,13 +22,14 @@ const tone = (pct: number) => TONES[usageLevel(pct)];
  * チャット欄の右下の丸いメーター: コンテキストウィンドウの使用率。
  * 押すと、コンテキストの詳細を出す（使用率・ターン数と API 換算・自動圧縮・圧縮前指示・圧縮後指示・コンテキストを空ける。プランの使用枠はステータスバーで見る。もう一度押す・ポップオーバーの外を押す・Esc で閉じる。マウスを乗せただけでは出さない）。
  * 会話を圧縮している間（手で圧縮した・上限に近づいて自動で）は、弧を回して知らせる（終わるとコンテキストの大きさが届き、弧が縮む）。
- * 設定で自動圧縮を始める使用率を決めていれば、円の外にそこを指す矢印を、詳細の棒に縦線を出す（Claude Code の既定のままなら出さない）。
- * 使用率は詳細の「自動圧縮」でも選べる（AutoCompactSelect。設定の「チャット」と同じ値）。その下の「圧縮前指示」「圧縮後指示」で、圧縮の前・後に送る指示も書ける（CompactPromptEditor）。
+ * 自動圧縮が始まる位置が分かれば、円の外にそこを指す矢印を、詳細の棒に縦線を出す（位置と注記は useAutoCompact）。
+ * 上限は詳細の「自動圧縮の上限」でチャットごとに選ぶ（AutoCompactSelect）。その下の「圧縮前指示」「圧縮後指示」で、圧縮の前・後に送る指示も書ける（CompactPromptEditor）。
  * いちばん下の「コンテキストを空ける」で、会話を圧縮 / コンテキストを消去を選ぶ（FreeContextActions。作業中は予約になり、予約中は取り消せる）。
  * 送る前のチャット（新しいチャット・新しい子チャット。chat が null）でも、会話が始まったあとのチャット欄と同じ形で出す（0%・ターン 0。空けるものがないので「コンテキストを空ける」は出さない）
  */
 export function ContextMeter({
   chat,
+  options,
   projectId,
   compacting,
   reserved,
@@ -37,6 +37,8 @@ export function ContextMeter({
 }: {
   /** メーターのチャット（送る前のチャットでは null） */
   chat: Chat | null;
+  /** 送る前のチャットの選択（自動圧縮の上限を見せて変える。既存のチャットはチャットの値を使う） */
+  options?: ChatOptionsState;
   /** 圧縮前指示・圧縮後指示を書くプロジェクト */
   projectId: number;
   compacting: CompactingState | null;
@@ -56,11 +58,8 @@ export function ContextMeter({
   const tokens = chat?.context_tokens ?? 0;
   const windowSize = chat?.context_window ?? null;
   const pct = windowSize ? Math.min(100, Math.round((tokens / windowSize) * 100)) : 0;
-  // 自動圧縮が始まるところ（設定で決めたときだけ。トークン数と、コンテキストウィンドウに対する %）
-  const compactPct = useAppSettings().data?.auto_compact_pct ?? null;
-  const compactAt = compactPct === null ? null : autoCompactThreshold(windowSize, compactPct);
-  const markPct = compactAt !== null && windowSize ? (compactAt / windowSize) * 100 : null;
-  const markText = compactAt !== null && markPct !== null ? `${Math.round(markPct)}%（${formatTokens(compactAt)} トークン）で自動圧縮` : null;
+  const autoCompact = useAutoCompact(chat, options);
+  const { markPct, markText } = autoCompact;
 
   return (
     <div ref={popoverAnchor} className="context-meter">
@@ -106,9 +105,9 @@ export function ContextMeter({
             </dl>
           </section>
 
-          {/* 圧縮の設定: 自動圧縮を始める量（設定の「チャット」と同じ値）と、圧縮の前に AI に送る指示（設定の「圧縮前・圧縮後指示」と同じ値） */}
+          {/* 圧縮の設定: 自動圧縮の上限（このチャットの値。選べない AI では出さない）と、圧縮の前に AI に送る指示（設定の「圧縮前・圧縮後指示」と同じ値） */}
           <section className="context-section">
-            <AutoCompactSelect windowSize={windowSize} />
+            {autoCompact.supported && <AutoCompactSelect state={autoCompact} />}
             <CompactPromptEditor kind="pre" projectId={projectId} provider={chat?.provider ?? null} />
             <CompactPromptEditor kind="post" projectId={projectId} provider={chat?.provider ?? null} />
           </section>
@@ -150,9 +149,9 @@ function Ring({ pct, mark, compacting }: { pct: number; mark: number | null; com
   );
 }
 
-/** 入力欄の差し込み（composerSlots の meter）: 右下のコンテキストのメーター（既存のチャットはチャットと圧縮の様子を自分で読む。送る前の欄は 0% の形） */
-export function ComposerMeter({ place }: { place: ComposerPlace }) {
-  if (place.chatId === null) return <ContextMeter chat={null} projectId={place.projectId} compacting={null} reserved={null} afterTurn={false} />;
+/** 入力欄の差し込み（composerSlots の meter）: 右下のコンテキストのメーター（既存のチャットはチャットと圧縮の様子を自分で読む。送る前の欄は 0% の形で、上限は選択 options から） */
+export function ComposerMeter({ place, options }: ComposerMeterProps) {
+  if (place.chatId === null) return <ContextMeter chat={null} options={options} projectId={place.projectId} compacting={null} reserved={null} afterTurn={false} />;
   return <ChatContextMeter chatId={place.chatId} projectId={place.projectId} />;
 }
 

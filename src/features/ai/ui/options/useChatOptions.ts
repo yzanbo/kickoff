@@ -1,4 +1,4 @@
-// チャット欄の選択（モデル・推論の深さ・権限モード・ファストモード）の状態と操作。決まりは chatOptionsRules.ts
+// チャット欄の選択（モデル・推論の深さ・権限モード・ファストモード・送る前のチャットの自動圧縮の上限）の状態と操作。決まりは chatOptionsRules.ts
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { resolveChatOptions } from "@shared/ai/chatOptions";
 import type { EffortDefault } from "@shared/ai/types";
@@ -117,6 +117,8 @@ export function useChatOptions({ initial, projectId, worktree, provider: provide
     fastMode: shownFastMode,
     fastSupport,
     setFastMode: (value: boolean) => setPicked((p) => ({ ...p, fast_mode: value })),
+    /** 送る前のチャットの自動圧縮の上限を変える（既存のチャットはメーターがすぐ保存するので使わない） */
+    setAutoCompactTokens: (value: number | null) => setPicked((p) => ({ ...p, auto_compact_tokens: value })),
     effortDefault,
     options,
   };

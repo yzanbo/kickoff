@@ -125,6 +125,9 @@ export async function startChildChat(
         : `チャット「${parentName}」から作りました（引き継げる会話がまだないので、依頼の文だけで始めました）`;
     }
   }
+  // 親の会話を実際に引き継ぐなら、圧縮の始まる所も親とそろえる（選んでいればその値。違う AI はここまでに引き継ぎから外れている）
+  const options: ChatOptionsPatch | undefined =
+    (fork || transcript) && input.options?.auto_compact_tokens === undefined ? { ...input.options, auto_compact_tokens: parent.auto_compact_tokens } : input.options;
   // 親の会話を実際に引き継ぐとき、親と子の実効制限が異なるか親に未通知の制限変更が残っていれば、最初のお知らせに制限変化の目印を付ける（AI に新しい制限を知らせる）
   const defaults = store.settings.get();
   const parentRestrictions = chatRestrictions(parent, Boolean(project && isCommonProject(project)));
@@ -150,7 +153,7 @@ export async function startChildChat(
       notice,
       noticeRestrictionsChanged,
       eventId: anchorEventId(store, parent.id, input.eventId),
-      options: input.options,
+      options,
       sandboxEnabled: input.sandboxEnabled,
       editScopeEnabled: input.editScopeEnabled,
     });
@@ -163,7 +166,7 @@ export async function startChildChat(
     prompt,
     ...(input.title ? { title: input.title } : {}),
     titleText: titleSourceOf(input.text),
-    options: input.options,
+    options,
     provider: providerId,
     sandboxEnabled: input.sandboxEnabled,
     editScopeEnabled: input.editScopeEnabled,
