@@ -203,6 +203,9 @@ export async function confirmMainClose(main: BrowserWindow): Promise<boolean> {
   return true;
 }
 
+// DB を控えに戻す前の確かめ（全部のウィンドウを読み込み直す）
+export const confirmForRestore = (): Promise<LeaveEnd> => confirmWindows({ needs: lostOnExit, action: "控えに戻します。" });
+
 /** 更新を入れる前の確かめ。利用者がボタンを押したときは ⌘Q と同じに聞き、待っていた作業が終わったときは、消える書きかけがあれば進まない */
 export const confirmForUpdate = (how: "ask" | "quiet"): Promise<LeaveEnd> =>
   how === "ask" ? confirmWindows({ needs: mustAskOnExit, action: "Kickoff を更新して開き直します。" }) : confirmWindows({ needs: lostOnExit, quiet: true });

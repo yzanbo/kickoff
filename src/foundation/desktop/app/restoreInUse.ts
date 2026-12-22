@@ -10,6 +10,8 @@ export interface RestoreGate {
   blockedBy: () => string | null;
   /** 戻している間、録音を始めさせない */
   hold: (held: boolean) => void;
+  // 保存していない書きかけを確かめる（戻すと全部のウィンドウを読み込み直すので、控えに残らないものが消える）。ok なら入力は止めたまま
+  confirmLeave: () => Promise<{ ok: false } | { ok: true; discard: () => Promise<void>; release: () => void }>;
 }
 
 export interface RestoreInUseDeps {
@@ -32,6 +34,8 @@ export async function restoreLatestBackup({ core, gate, ask, stopChildApps }: Re
   const chats = await core.call("runningChats");
   const { message, detail, label } = restoreInUseConfirm(offer.at, chats.length);
   if ((await ask({ message, detail, buttons: [label, "やめる"], defaultId: 1, cancelId: 1 })) !== 0) return null;
+  const leave = await gate.confirmLeave();
+  if (!leave.ok) return null;
   // 確かめている間に録音が始まることもある。先に始めさせないようにしてから見る（コアを止め終わるまで、まだ何秒かある）
   gate.hold(true);
   try {
@@ -39,8 +43,11 @@ export async function restoreLatestBackup({ core, gate, ask, stopChildApps }: Re
     if (after) return after;
     const lingering = await core.call("lingeringWork").catch(() => 0);
     await stopChildApps();
+    // 読み込み直すと答えが消えるので、「保存しない」と答えたものは入れ替える前に捨てる
+    await leave.discard();
     return await core.replace({ kind: "restore", name: offer.name }, shutdownLimitMs(lingering));
   } finally {
+    leave.release();
     gate.hold(false);
   }
 }
