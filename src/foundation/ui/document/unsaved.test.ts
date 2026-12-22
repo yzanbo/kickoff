@@ -24,11 +24,11 @@ test("dirtyUnder: 置き場所を問わず、その作業場所のファイル�
   open({ key: "1::src/a.ts", surface: "files", file: { root: "1:", path: "src/a.ts" } });
   open({ key: "1::src/b.ts", surface: "side", dirty: () => true, file: { root: "1:", path: "src/b.ts" } });
   open({ key: "1:/wt:src/c.ts", surface: "files", dirty: () => true, file: { root: "1:/wt", path: "src/c.ts" } });
-  assert.equal(dirtyUnder("1:", "src"), "src/b.ts");
-  assert.equal(dirtyUnder("1:", "src/b.ts"), "src/b.ts");
-  assert.equal(dirtyUnder("1:", "src/a.ts"), null);
-  assert.equal(dirtyUnder("1:", "docs"), null);
-  assert.equal(dirtyUnder("1:/wt", ""), "src/c.ts");
+  assert.equal(dirtyUnder("1:", ["src"]), "src/b.ts");
+  assert.equal(dirtyUnder("1:", ["src/a.ts", "src/b.ts"]), "src/b.ts");
+  assert.equal(dirtyUnder("1:", ["src/a.ts"]), null);
+  assert.equal(dirtyUnder("1:", ["docs"]), null);
+  assert.equal(dirtyUnder("1:/wt", [""]), "src/c.ts");
 });
 
 test("hasUnsaved: 置いたタブ（tab）で引き、書きかけのあるものだけを数える", () => {

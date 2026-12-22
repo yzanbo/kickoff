@@ -51,6 +51,8 @@ function fakeWindows(
         return done({ kind: "ok" });
       case "flush":
         return done({ kind: "ok" });
+      case "dirtyFile":
+        return done({ kind: "file", path: null });
     }
   };
   const run = (o: Partial<LeaveSessionOptions> = {}) =>

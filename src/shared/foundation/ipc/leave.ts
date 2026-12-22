@@ -20,13 +20,16 @@ export type LeaveRequest =
   | { kind: "settle"; at: LeaveAddress; hash: string }
   | { kind: "discard"; items: LeaveAddress[] }
   /** 書きかけを、待たずに控えに残す */
-  | { kind: "flush" };
+  | { kind: "flush" }
+  /** 作業場所（root）のファイル・フォルダ（paths）の中で、書きかけのあるファイルを 1 つ探す（聞かない・何も変えない） */
+  | { kind: "dirtyFile"; root: string; paths: string[] };
 
 /** 済んだ頼みの答え（ok は答えのないもの。failed は画面の中で失敗した） */
 export type LeaveResult =
   | { kind: "items"; items: LeaveItem[] }
   | { kind: "answer"; answer: LeaveAnswer | null }
   | { kind: "saved"; ok: boolean; hash: string | null }
+  | { kind: "file"; path: string | null }
   | { kind: "ok" }
   | { kind: "failed" };
 

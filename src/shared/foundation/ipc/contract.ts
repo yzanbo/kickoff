@@ -95,6 +95,8 @@ export const FOUNDATION_IPC = {
     onRequest: event<[window: number, id: number, request: LeaveRequest]>(),
     /** 頼みへの返事 */
     reply: send<[id: number, reply: LeaveReply]>(),
+    /** 呼んだウィンドウのほかで開いている、作業場所（root）の paths の中の書きかけのあるファイル（なければ null。返事のないウィンドウを待つのをやめたら失敗） */
+    dirtyFile: invoke<[root: string, paths: string[]], string | null>(),
   },
   /** アプリの外で開く（Finder・VS Code・外部のターミナル・ブラウザ） */
   externalApps: {

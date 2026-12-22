@@ -1,6 +1,7 @@
 // 未保存の登録簿: このウィンドウで開いている文書（ファイル・ノート・DB の表の変更など）が、自分の様子と保存のしかたをここに出す。
 // ⌘⇧S（saveAll）・離れる前の確かめ（confirmLeave。どちらも leaveLocal.ts）・書きかけをすぐ残す（flushDrafts）が、置き場所を問わずここから読む
 import { createContext, useContext } from "react";
+import { dirtyFileElsewhere } from "@/foundation/ui/lib/desktopApp";
 import { createCell, useCell } from "@/foundation/ui/store";
 import type { LeaveExit, LeaveStep } from "@shared/foundation/leave";
 import { isUnder } from "@shared/foundation/path";
@@ -36,7 +37,7 @@ export interface UnsavedEntry {
   flush?(): void;
   /** 置いたタブ（パネルの欄のキーとタブのキー。タブの「●」・閉じる前の確かめが引く） */
   tab?: string;
-  /** 作業場所の中のファイル（root = 作業場所の見分け workplaceKey。名前の変更・ゴミ箱・置換の前の確かめが dirtyUnder で引く） */
+  /** 作業場所の中のファイル（root = 作業場所の見分け workplaceKey。名前の変更・ゴミ箱・置換の前の確かめが dirtyAnywhere で引く） */
   file?: { root: string; path: string };
 }
 
@@ -77,10 +78,17 @@ export function useUnsaved(filter: (entry: UnsavedEntry) => boolean): readonly U
   return useCell(entries, (list) => list.filter(filter), sameItems);
 }
 
-/** その作業場所のファイル・フォルダ（path。"" は全部）の中で、書きかけのあるファイル（置き場所を問わない。なければ null） */
-export function dirtyUnder(root: string, path: string): string | null {
-  return entries.get().find((e) => e.file?.root === root && isUnder(e.file.path, path) && e.dirty())?.file?.path ?? null;
+/** このウィンドウで開いている、作業場所のファイル・フォルダ（paths のどれか。"" は全部）の中の、書きかけのあるファイル（置き場所を問わない。なければ null） */
+export function dirtyUnder(root: string, paths: readonly string[]): string | null {
+  for (const e of entries.get()) {
+    const at = e.file?.root === root ? e.file.path : null;
+    if (at !== null && paths.some((path) => isUnder(at, path)) && e.dirty()) return at;
+  }
+  return null;
 }
+
+/** dirtyUnder を、ほかのウィンドウでも探す（名前の変更・ゴミ箱・置換の前の確かめ） */
+export const dirtyAnywhere = async (root: string, paths: string[]): Promise<string | null> => dirtyUnder(root, paths) ?? (await dirtyFileElsewhere(root, paths));
 
 /** 開いている文書の書きかけを、待たずに残す（別ウィンドウを閉じて右の欄で開き直す前・pagehide） */
 export function flushDrafts(): void {

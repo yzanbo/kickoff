@@ -19,5 +19,8 @@ export const setPopoutOnTop = (on: boolean): void => void window.kickoff?.window
 /** ウィンドウをまたぐ書きかけの確かめの頼みを受ける（メインから。やめるときは返り値を呼ぶ） */
 export const onLeaveRequest = (handler: (window: number, id: number, request: LeaveRequest) => void): (() => void) | undefined => window.kickoff?.leave.onRequest(handler);
 
+/** ほかのウィンドウで開いている、作業場所（root）の paths の中の書きかけのあるファイル（ブラウザで開いた画面では null） */
+export const dirtyFileElsewhere = (root: string, paths: string[]): Promise<string | null> => window.kickoff?.leave.dirtyFile(root, paths) ?? Promise.resolve(null);
+
 /** 書きかけの確かめの頼みに返事をする */
 export const replyLeave = (id: number, reply: LeaveReply): void => window.kickoff?.leave.reply(id, reply);

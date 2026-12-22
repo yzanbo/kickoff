@@ -58,7 +58,17 @@ const watchWindow = createRendererLifetimeWatcher((contents) => calls.lost(conte
 /** IPC の leave（画面からの返事） */
 export const leaveHandlers: IpcHandlers["leave"] = {
   reply: (e, id, reply) => calls.reply(e.sender.id, id, reply),
+  dirtyFile: (e, root, paths) => dirtyFileElsewhere(e.sender.id, root, paths),
 };
+
+/** 頼んだウィンドウのほかで、書きかけのあるファイルを 1 つ探す（名前の変更・ゴミ箱・置換の前。返事のないウィンドウは、待つかを聞く） */
+async function dirtyFileElsewhere(asker: number, root: string, paths: string[]): Promise<string | null> {
+  const others = appWindows().filter((w) => w.webContents.id !== asker);
+  const outcomes = await Promise.all(others.map((w) => calls.call(w.webContents.id, { kind: "dirtyFile", root, paths })));
+  if (outcomes.some((o) => o.kind === "cancel")) throw new Error("ほかのウィンドウに保存していない変更があるか、確かめるのをやめました");
+  for (const o of outcomes) if (o.kind === "done" && o.result.kind === "file" && o.result.path !== null) return o.result.path;
+  return null;
+}
 
 function front(id: number): void {
   const win = windowOf(id);

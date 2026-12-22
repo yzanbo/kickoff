@@ -42,6 +42,7 @@ const leaveResult = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("items"), items: z.array(leaveItem) }),
   z.object({ kind: z.literal("answer"), answer: z.discriminatedUnion("kind", [z.object({ kind: z.literal("save"), pick: leaveItem }), z.object({ kind: z.literal("discard") })]).nullable() }),
   z.object({ kind: z.literal("saved"), ok: z.boolean(), hash: z.string().max(200).nullable() }),
+  z.object({ kind: z.literal("file"), path: z.string().max(4000).nullable() }),
   z.object({ kind: z.literal("ok") }),
   z.object({ kind: z.literal("failed") }),
 ]);
@@ -67,6 +68,7 @@ export const foundationArgs = {
   },
   leave: {
     reply: z.tuple([positiveInt, z.discriminatedUnion("state", [z.object({ state: z.literal("working") }), z.object({ state: z.literal("waiting") }), z.object({ state: z.literal("done"), result: leaveResult })])]),
+    dirtyFile: z.tuple([z.string().max(5000), z.array(z.string().max(4000)).max(20_000)]),
   },
   externalApps: {
     openPath: z.tuple([absolutePath]),

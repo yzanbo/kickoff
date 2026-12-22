@@ -2,7 +2,7 @@
 import type { LeaveReply, LeaveRequest, LeaveResult } from "@shared/foundation/ipc";
 import type { Timers } from "@shared/foundation/time";
 import { askLeave, discardLeave, isLeft, listLeave, saveLeave, settleLeave } from "./leaveLocal";
-import { flushDrafts } from "./unsaved";
+import { dirtyUnder, flushDrafts } from "./unsaved";
 
 /** 保存の間に、利用者の答えを待っているか（DB の表の保存の確かめなど）を見る間隔 */
 const WATCH_MS = 500;
@@ -56,6 +56,8 @@ export function createLeaveReceiver({ reply, hold, askingUser, timer }: LeaveRec
       case "flush":
         flushDrafts();
         return { kind: "ok" };
+      case "dirtyFile":
+        return { kind: "file", path: dirtyUnder(request.root, request.paths) };
     }
   };
 

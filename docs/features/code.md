@@ -7,7 +7,7 @@
 |---|---|---|---|
 | CODE-001 | ファイルの木を見る | files | M |
 | CODE-002 | 新しいファイル・フォルダを作る | files | T:fileMenuItems |
-| CODE-003 | ファイル・フォルダの名前を変える | files | T:fileMenuItems |
+| CODE-003 | ファイル・フォルダの名前を変える（ほかのウィンドウに保存していない変更があれば先に保存してもらい、開いているタブも付け替える） | files | T:fileMenuItems |
 | CODE-004 | ゴミ箱・パスのコピー・Finder で表示 | files | M |
 | CODE-005 | いくつも選んでまとめて扱う | files | M |
 | CODE-058 | 保存していないコードの控えを残し、開き直したら戻す（合計 200 万文字まで。`.env`・鍵などは残さない） | files | T:fileDrafts,secretFiles,M |
