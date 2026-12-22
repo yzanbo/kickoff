@@ -6,7 +6,7 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | RUN-001 | 指示を送ってすぐ動かす | chat | T:runner |
-| RUN-002 | Enter で送る・書きかけとキャレットを残す | composer | M |
+| RUN-002 | Enter で送る（押したままの繰り返しでは送らない）・書きかけとキャレットを残す | composer | T:messageFieldModel,M |
 | RUN-003 | ↑↓ で前に送った発言を呼び出す | composer | M |
 | RUN-004 | / でコマンド・@ でファイルの候補 | composer | M |
 | RUN-005 | もう一度送る（同じ文と添付） | conversation | M |

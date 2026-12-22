@@ -23,6 +23,16 @@ test("fieldKeyAction: チャット欄は Enter で送る・⌘Enter はいま・
   assert.equal(fieldKeyAction(keyInput("Enter", { keyCode: 229 }), chat, base), null);
 });
 
+test("fieldKeyAction: 送るキーを押したままの繰り返しは、録音中でも候補の一覧でも使わずに捨てる（⇧Enter の改行は続く）", () => {
+  const taken = { ...base, caller: () => true };
+  for (const f of [base, taken, { ...taken, recording: true }]) {
+    assert.deepEqual(fieldKeyAction(keyInput("Enter", { repeat: true }), chat, f), { kind: "held" });
+    assert.deepEqual(fieldKeyAction(keyInput("Enter", { ...mod, repeat: true }), chat, f), { kind: "held" });
+  }
+  assert.deepEqual(fieldKeyAction(keyInput("Enter", { repeat: true }), edit, base), { kind: "held" });
+  assert.equal(fieldKeyAction(keyInput("Enter", { shiftKey: true, repeat: true }), chat, base), null);
+});
+
 test("nextHeld: 押している修飾キーを読み直し、どれも押していなければ null。同じ組なら前の値のまま", () => {
   const meta = nextHeld(null, keyInput("Meta", { metaKey: true }));
   assert.deepEqual(meta, { metaKey: true, ctrlKey: false, altKey: false, shiftKey: false });
