@@ -10,6 +10,7 @@
   "chat_draft",
   "chat_event",
   "chat_events_deleted",
+  "chat_expiry",
   "chat_image_hosts",
   "chat_live",
   "chat_mcps",

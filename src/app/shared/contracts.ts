@@ -2,6 +2,7 @@
 import { aiConfigEvents } from "@shared/aiConfig/events";
 import { aiEvents } from "@shared/ai/events";
 import { chatEvents } from "@shared/chat/events";
+import { chatExpiryEvents } from "@shared/chatExpiry/events";
 import { childChatEvents } from "@shared/childChats/events";
 import { databaseEvents } from "@shared/database/events";
 import { deviceEvents } from "@shared/devices/events";
@@ -36,6 +37,7 @@ export const ALL_EVENT_TABLES = [
   remoteImageEvents,
   projectTrustEvents,
   notificationEvents,
+  chatExpiryEvents,
   aiConfigEvents,
   dockerEvents,
   worktreeEvents,

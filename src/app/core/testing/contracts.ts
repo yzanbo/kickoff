@@ -15,6 +15,7 @@ import { workplaceMoveContract } from "@shared/workplaceMove/contract";
 import { queueContract } from "@shared/queue/contract";
 import { projectTrustContract } from "@shared/projectTrust/contract";
 import { userViewContract } from "@shared/userView/contract";
+import { chatExpiryContract } from "@shared/chatExpiry/contract";
 import { notificationsContract } from "@shared/notifications/contract";
 import { filesContract } from "@shared/files/contract";
 import { aiConfigContract } from "@shared/aiConfig/contract";
@@ -56,6 +57,7 @@ export const ALL_CONTRACTS = {
   ...projectTrustContract,
   ...userViewContract,
   ...notificationsContract,
+  ...chatExpiryContract,
   ...filesContract,
   ...aiConfigContract,
   ...gitContract,

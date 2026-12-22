@@ -18,6 +18,7 @@
 | LST-011 | アーカイブ済みを出す・ドラッグでアーカイブ | sidebar | E:sidebar-drop-one-of-two,sidebar-drop-marks,M |
 | LST-084 | 上部 3 行の表示（右クリック・設定）。全行を隠すと区切り線も消え、検索は ⌘K でも開く | sidebar | T:allViewRowsModel,router,M |
 | LST-012 | 要対応のチャットを上にまとめて出す | sidebar | T:navLayoutModel,E:sidebar-next-chat,M |
+| LST-107 | 30 日動いていないチャットを、残り 7 日から左上の「もうすぐ消えるチャット」に出す。アーカイブしていないチャットは確かめてから、アーカイブしたチャットは行が見えていた日を 7 日数えてからゴミ箱へ。固定・作業中・送信待ち・終わっていないタスクのチャットは対象外。「あと 30 日残す」で数え直す | chatExpiry | T:chatExpiry/core/plan,chatExpiry/core/routes,M |
 | LST-013 | ビューのタブで見え方を切り替える | sidebar | M |
 | LST-014 | 見え方を調整してビューに保存する | sidebar | M |
 

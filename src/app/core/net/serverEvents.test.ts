@@ -59,6 +59,7 @@ const SSE_TYPES = {
   project_trust: true,
   chat_mcps: true,
   ai_config_changed: true,
+  chat_expiry: true,
 } satisfies Record<BusEvent["type"], true>;
 
 /** まだコアのテストに名前が出ない種類（減らすだけ。テストを足したら消す） */
