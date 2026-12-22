@@ -234,6 +234,13 @@ export default {
       forbid: [{ exportExcept: ["storage"] }],
       message: "storage.ts は defineSettings の群 storage の 1 つだけを出す（ほかの機能が読むものは ui/index.ts の <機能>Settings、型・解析は同じフォルダの別のファイルへ）",
     },
+    // 会話の写し元を覚え忘れると、使っている元の会話を片付けてしまう。受け手の書き方（deps.provider.fork など）によらず見つけるため、文字で見る
+    {
+      name: "session-copy-one-way",
+      files: ["src/features/{chat,childChats,workplaceMove,providerSwitch}/core/**"], allow: ["src/features/chat/core/{continuation,sessionPoints}.ts"],
+      forbid: [{ text: ".fork(" }, { text: ".copySession(" }, { text: ".fork?.(" }, { text: ".copySession?.(" }],
+      message: "会話を写すときは chat の copyExactly か prepareContinuation（continuation.ts）を通す（写し元を覚える）",
+    },
     // 何を指すか分からない言葉は、画面の文言・AI に返す文・コメント・テストの名前のどこにも書かない（この決まりを書くファイルは除く）
     {
       name: "no-word-fuda",

@@ -1,7 +1,9 @@
 import os from "node:os";
 import { bundledClaudeVersion, claudeEffort, resolveClaudeExecutable, type Query } from "./wire";
 import { realClaudeSdk, type ClaudeProviderOptions, type ClaudeSdk } from "./sdk";
-import { claudeSessionStore, findSessionFile, removeSession, writeRecentSegments } from "./sessionFiles";
+import { claudeSessionStore, findSessionFile, sessionFileExists, writeRecentSegments } from "./sessionFiles";
+import { removeSession } from "./sidecar";
+import { SessionMissingError } from "@/features/ai/core/providers/sessionMissing";
 import { errorMessage } from "@shared/foundation/errors";
 import { realTimers, withTimeout, type Timers } from "@shared/foundation/time";
 import { ASK_TIMEOUT_MS } from "@/features/ai/core/providers/shared/turnLifecycle";
@@ -135,8 +137,18 @@ export class ClaudeProvider implements AgentProvider {
     try {
       return (await this.sdk.forkSession(sessionId, { dir: cwd, upToMessageId: messageId })).sessionId;
     } catch {
-      return (await this.sdk.forkSession(sessionId, { upToMessageId: messageId })).sessionId;
+      try {
+        return (await this.sdk.forkSession(sessionId, { upToMessageId: messageId })).sessionId;
+      } catch (e) {
+        // SDK の失敗には種類の印がないので、会話記録のファイルがないことで見分ける
+        if ((await this.sessionExists(sessionId, [cwd])) === false) throw new SessionMissingError(this.label);
+        throw e;
+      }
     }
+  }
+
+  sessionExists(sessionId: string, cwds: string[]): Promise<boolean | null> {
+    return sessionFileExists(sessionId, cwds);
   }
 
   /** 推論の深さの既定（環境変数と Claude Code の設定ファイル。effortDefault.ts） */

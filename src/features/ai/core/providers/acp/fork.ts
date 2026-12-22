@@ -1,6 +1,7 @@
 // 会話を写す（ACP の session/fork）。agy 1.5.24 で確かめた session/fork は会話を丸ごと写す（時点は指せず、新しい会話は前の会話の言葉を全部覚えていた）ので、
 // chat は会話の最後の時点からの分岐・子チャットにだけ使い、ほかの時点は会話の記録で引き継ぐ（chat の continuation.ts）
 import type { ProviderTurnParams } from "@/features/ai/core/providers/types";
+import { SessionMissingError } from "@/features/ai/core/providers/sessionMissing";
 import type { SessionResponse } from "./protocol";
 import { openOutside, type AcpOutsideDeps } from "./agent";
 
@@ -29,7 +30,11 @@ export async function copyAcpSession(deps: AcpCopyDeps, sessionId: string, cwd: 
   );
   try {
     if (!init.agentCapabilities?.sessionCapabilities?.fork) throw new Error(`${spec.label} は会話を写すメソッド（session/fork）を持っていません`);
-    const forked = await rpc.request<SessionResponse>("session/fork", { sessionId, cwd, mcpServers: [] }).catch((e: unknown) => Promise.reject(deps.loginFailure(e, auth)));
+    const forked = await rpc.request<SessionResponse>("session/fork", { sessionId, cwd, mcpServers: [] }).catch(async (e: unknown) => {
+      // 失敗の文だけで決めず、本体もないと確かめられたときだけ「会話がない」にする
+      if (spec.sessionMissing?.(e) && (await spec.sessionExists?.(sessionId, deps.baseEnv)) === false) throw new SessionMissingError(spec.label);
+      throw deps.loginFailure(e, auth);
+    });
     if (!forked.sessionId) throw new Error(`${spec.label} が写した会話の ID を返しませんでした`);
     return forked.sessionId;
   } finally {

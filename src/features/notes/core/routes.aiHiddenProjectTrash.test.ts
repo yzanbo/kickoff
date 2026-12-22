@@ -36,7 +36,7 @@ test("プロジェクトのゴミ箱: 「一緒に消す」は行に持ち、戻
 
   // もう一度入れて「今すぐ消す」: AI に見せないノートのフォルダも消える（ふつうのノートのフォルダは前と同じく残す）
   const again = (await api("DELETE /api/projects/:projectId", { params: { projectId: doomed.project.id }, query: { ai_hidden_notes: "delete" } })).body.trash_id;
-  assert.equal((await api("DELETE /api/trash/:itemId", { params: { itemId: again } })).status, 204);
+  assert.equal((await api("DELETE /api/trash/:itemId", { params: { itemId: again } })).status, 200);
   assert.equal(store.projects.trashed().some((p) => p.id === doomed.project.id), false);
   assert.equal(fs.existsSync(doomed.hiddenDir), false);
   assert.ok(fs.existsSync(path.join(noteDir, "メモ.md")));
@@ -81,6 +81,6 @@ test("プロジェクトのゴミ箱: ほかのプロジェクト（ゴミ箱の
   const twin = store.projects.create({ name: "双子", repo_path: tempDir(), provider: "claude" });
   store.projects.update(twin.id, { note_folder: store.projects.get(doomed.project.id)?.note_folder ?? null, note_dir: tempDir() });
   const id = (await api("DELETE /api/projects/:projectId", { params: { projectId: doomed.project.id }, query: { ai_hidden_notes: "delete" } })).body.trash_id;
-  assert.equal((await api("DELETE /api/trash/:itemId", { params: { itemId: id } })).status, 204);
+  assert.equal((await api("DELETE /api/trash/:itemId", { params: { itemId: id } })).status, 200);
   assert.equal(fs.readFileSync(path.join(doomed.hiddenDir, "鍵.md"), "utf8"), "暗証\n");
 });

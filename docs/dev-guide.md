@@ -74,11 +74,12 @@
   - 始まる位置は `npm run probe:compact`（模擬 API。使用枠・ログイン不要）で確かめる。ほかの AI の確かめ方は `scripts/probe-compact.mjs` の頭。実際の圧縮は、メーターで上限を 100k にした Haiku のチャットに、`/tmp` の一時 Git フォルダの約 80KB のテキスト 2 つを Read させる。終わったら一時プロジェクト削除と開発版停止。
   - 圧縮が多いときは `~/.claude/projects/…/*.jsonl` の `compact_boundary` の `compactMetadata` と `attachment.type`（`hook_additional_context`・`instructions`・`tool_result`）を集計する（外部フックの `hook_success` は AI に送られない）。記録ファイル名はセッション ID と異なることがあるため `grep` で探す。
   - 3 AI に添えた文脈の重複確認：Claude は上記 `.jsonl` の `hook_additional_context`、Codex は `~/.codex/sessions` rollout の `role=user`、agy は `~/.gemini/antigravity-cli/conversations/<ID>.db` を `$TMPDIR` へ写して `steps.step_payload` を数え、protobuf の 2 箇所重複分を 2 で割る。
-- **MCP 実機疎通プローブ（`npm run probe:mcp`）**:
-  - Electron を起動せず `src/features/ai/core/mcpProbe/` が仮 HTTP MCP サーバー（`onInvalidInput` 経路付き `show_visual` 等）を立て、空の一時フォルダで本物の CLI / SDK（サブスク既定）を流す。砂場外で手動実行する（`npm test`・Git フック外）。
-  - 実行: `npm run probe:mcp`（全 3 AI）、個別は `npm run probe:mcp -- agy|codex|claude`。枠切れ回避・軽量モデルは `--model <名前>`、伏せ字済み JSON は `--out <パス>`、1 ケースの上限は `--timeout <ms>`（既定 `120000`）。
-  - 確認項目: ① コア自動許可（`show_visual` 複数引数・`open_note` の `tool_use` 抽出と誤分類なし、`tool_result` の `is_error: false`・`visual_id`・結果文面印の保持、承認カードなし）、② コア承認あり（`probe_manual` が止まる）、③ 外部 MCP（同名 `open_note` がコアへ誤爆せず、通常・計画モードとも自動許可されない。計画モードは `agy` が `seatbeltPolicy` 付きで `PLAN_MODE_DECLINED`、Claude は `canUseTool`（2.1.351 で実測。モデルが控えると `2`））。
-  - 終了コード: `0` = 全 OK / `1` = プロトコル・判定 NG / `2` = 環境要因（未導入・未ログイン・利用枠切れ・ツール未呼び出し等）。
+- **会話を消す命令の確かめ（`npm run probe:sessions`）**:
+  - `codex`・`agy` を上げたら、砂場外で `npm run probe:sessions -- codex|agy` を流す（数秒。ログイン・使用枠は不要）。一時フォルダの作り物の会話を製品と同じコードで消し、「参照されている」「消えた」「もうない」の答えを正しく読めるかを見る。`NG` なら `codex/removal.ts`・`gemini/removal.ts` の読み方を直す（直すまでは、会話が消えずに残るだけ）。
+- **動作テストで作った Gemini の会話の後始末**:
+  - テストで会話を作った AI は、作るときに会話の ID を控え、終わったら自分で消す。`agy conversations clean --yes <ID>` のあと、`~/.gemini/antigravity-cli/brain/<ID>/` を `kickoff-trash` へ入れる。
+  - 消すのは自分が作って ID を控えた会話だけ。`--older-than` などの日数・件数でまとめて消す指定は使わない（利用者の会話も消える）。`probe:mcp` と、Kickoff のチャットを削除した分は自動で消える。
+- **MCP 実機疎通プローブ（`npm run probe:mcp`）**: 3 AI の CLI・SDK を上げたら砂場外で流す（使い方と確認項目は `src/features/ai/core/mcpProbe/AGENTS.md`）。
 
 ## 5. 砂場とワークツリーの操作上の注意
 

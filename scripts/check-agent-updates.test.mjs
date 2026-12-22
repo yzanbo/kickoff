@@ -82,8 +82,8 @@ test("フックの出力は SessionStart の additionalContext で、知らせ�
   );
   assert.equal(out.hookSpecificOutput.hookEventName, "SessionStart");
   assert.match(out.hookSpecificOutput.additionalContext, /2\.1\.322 → 最新 2\.1\.323.*npm install.*npm run probe:mcp -- claude.*npm run probe:compact.*claude\/wire\.ts.*TESTED_VERSION/);
-  assert.match(out.hookSpecificOutput.additionalContext, /Codex に新しい版.*0\.169\.0 → 最新 0\.170\.0.*brew upgrade --cask codex.*npm run probe:mcp -- codex.*codex\/protocol\.ts.*TESTED_VERSION/);
-  assert.match(out.hookSpecificOutput.additionalContext, /agy）に.*確かめた 1\.5\.24 → 最新 1\.5\.25.*npm run probe:mcp -- agy.*gemini\/provider\.ts.*TESTED_VERSION/);
+  assert.match(out.hookSpecificOutput.additionalContext, /Codex に新しい版.*0\.169\.0 → 最新 0\.170\.0.*brew upgrade --cask codex.*npm run probe:mcp -- codex.*npm run probe:sessions -- codex.*codex\/protocol\.ts.*TESTED_VERSION/);
+  assert.match(out.hookSpecificOutput.additionalContext, /agy）に.*確かめた 1\.5\.24 → 最新 1\.5\.25.*npm run probe:mcp -- agy.*npm run probe:sessions -- agy.*gemini\/provider\.ts.*TESTED_VERSION/);
 });
 
 test("Codex: 入れ方の聞く先に問い合わせ、新しい版があればフックで知らせて 1 日 1 回までに覚える", async () => {

@@ -63,6 +63,7 @@ export function fakeStdioServer(defaults: [string, Handler][] = []): FakeStdioSe
     },
     spawn: (args, opts) => {
       server.spawned.push({ args, env: opts.env, cwd: opts.cwd });
+      const exits: ((code: number | null, tail: string) => void)[] = [];
       const proc: StdioProcess = {
         write: (line) => {
           const msg = JSON.parse(line) as { id?: number; method?: string; params?: unknown; result?: unknown; error?: unknown };
@@ -92,10 +93,12 @@ export function fakeStdioServer(defaults: [string, Handler][] = []): FakeStdioSe
           lineListener = listener;
         },
         onExit: (listener) => {
-          exitListener = listener;
+          exits.push(listener);
+          exitListener = (code, tail) => exits.forEach((fn) => fn(code, tail));
         },
         kill: () => {
           server.killed++;
+          setImmediate(() => exits.forEach((fn) => fn(null, "")));
         },
       };
       return proc;

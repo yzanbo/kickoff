@@ -1,31 +1,58 @@
-// ゴミ箱のものを本当に消す（片付けと、利用者の「完全に消す」が通る 1 つの道）
+// ゴミ箱のものを本当に消す（3 日たったものの片付けと、利用者の「完全に消す」。TrashService の中で使う）
 import fs from "node:fs/promises";
 import path from "node:path";
-import type { TrashKind } from "@shared/trash/types";
-import type { StoredTrashItem, TrashStore } from "@/features/trash/core/db/trash";
-import type { TrashKindHandler } from "./kinds";
+import { errorMessage } from "@shared/foundation/errors";
+import type { TrashKind, TrashPurgeResult } from "@shared/trash/types";
+import type { StoredTrashItem, TrashStore } from "./db/trash";
+import type { PurgeContext, PurgeOutcome, TrashKindHandler } from "./kinds";
 
-interface TrashPurgerDeps {
+export interface PurgerDeps {
   items: TrashStore;
   handlerOf(kind: TrashKind): TrashKindHandler | undefined;
   /** その件の中身を置いたフォルダ */
   placeOf(item: StoredTrashItem): string;
+  /** いまの時刻（消せなかった行に、試した時刻として書く） */
+  now(): string;
+}
+
+/** まとめて消した結果（outcomes は 1 件ずつの結果。failures は投げたもの = 行は残る。どちらにもないものは、試さずに次へ回した） */
+export interface PurgeAllResult {
+  outcomes: Map<string, PurgeOutcome>;
+  failures: { item: StoredTrashItem; error: unknown }[];
 }
 
 export class TrashPurger {
-  /** いま本当に消している途中のもの（済んだら終わる約束） */
-  private readonly purging = new Map<string, Promise<void>>();
+  /** いま本当に消している途中のものと、その終わり */
+  private readonly running = new Map<string, Promise<PurgeOutcome>>();
+  /** まとめて消す種類（purgeEach）で、同じまとまりの順番を待っているもの */
+  private readonly grouped = new Set<string>();
   private readonly stopping = new AbortController();
 
-  constructor(private readonly deps: TrashPurgerDeps) {}
+  constructor(private readonly deps: PurgerDeps) {}
 
-  /** 消している途中か（中身が半分なくなっているかもしれないので、戻さない）。前に落ちて途中のままのものも */
-  isPurging(item: StoredTrashItem): boolean {
-    return item.purge_started_at !== null || this.purging.has(item.id);
+  /**
+   * 本当に消す（種類ごとの扱い → 置き場のフォルダ → 覚え書き）。同じものをいま消している途中なら、その終わりを待つ
+   * （片付けと、利用者の「完全に消す」が重なったとき、種類ごとの扱いを 2 回流さず、消し終わる前に次へ進ませないため）
+   */
+  purge(item: StoredTrashItem, ctx: PurgeContext = this.context(false)): Promise<PurgeOutcome> {
+    const running = this.running.get(item.id);
+    if (running) return running;
+    const started = this.run(item, ctx).finally(() => this.running.delete(item.id));
+    this.running.set(item.id, started);
+    return started;
   }
 
-  get stopped(): boolean {
-    return this.stopping.signal.aborted;
+  /** 1 回の片付けに渡すもの（同じ片付けの間は同じものを渡し続ける。上限をまたいで数えるため） */
+  private context(limited: boolean): PurgeContext {
+    return { limited, signal: this.stopping.signal };
+  }
+
+  /**
+   * 本当に消している途中か（途中で戻すと、戻したのに中身がないことになる）。前に落ちて途中のままのものも。まとめて消す種類は、順番を待っているものも
+   * （まとまりの全部が消える前提で消しているので、待っているものだけを戻すと、一緒に使っているもの（サブエージェントの会話）が欠ける）
+   */
+  isPurging(item: StoredTrashItem): boolean {
+    return item.purge_started_at !== null || this.running.has(item.id) || this.grouped.has(item.id);
   }
 
   /** やめる（いまの 1 回分を終えたところで止まる。続きは次の起動の片付けで） */
@@ -33,42 +60,72 @@ export class TrashPurger {
     this.stopping.abort();
   }
 
-  /**
-   * 本当に消す（種類ごとの扱い → 置き場のフォルダ → 覚え書き）。同じものをいま消している途中なら、それが終わるのを待つだけ
-   * （片付けと、利用者の「完全に消す」が重なったとき、種類ごとの扱いを 2 回流さないため。待つのは、親のチャットの行が、消し終えていない子より先に消えないように）
-   */
-  purge(item: StoredTrashItem): Promise<void> {
-    const running = this.purging.get(item.id);
-    if (running) return running;
-    const work = this.run(item).finally(() => this.purging.delete(item.id));
-    this.purging.set(item.id, work);
-    return work;
-  }
-
-  private async run(item: StoredTrashItem): Promise<void> {
-    this.stopping.signal.throwIfAborted();
-    await this.deps.handlerOf(item.kind)?.purge?.(item, this.stopping.signal);
+  private async run(item: StoredTrashItem, ctx: PurgeContext): Promise<PurgeOutcome> {
+    ctx.signal.throwIfAborted();
+    const outcome = (await this.deps.handlerOf(item.kind)?.purge?.(item, ctx)) ?? { kind: "purged" };
+    if (outcome.kind === "kept") {
+      this.deps.items.setKept(item.id, outcome.reason, this.deps.now());
+      return outcome;
+    }
     await fs.rm(path.join(this.deps.placeOf(item), item.id), { recursive: true, force: true });
     this.deps.items.remove(item.id);
+    return outcome;
   }
 
   /**
-   * 3 日を待たずに、利用者が選んだものを完全に消す（ゴミ箱の行の「完全に消す」・「ゴミ箱を空にする」）。もうないもの（戻した・消えた）は飛ばし、
-   * 消した数を返す（親のチャットと一緒に消えた子の行も数える）。1 つ消せなくても残りは消し、最後に最初の失敗を投げる
+   * まとめて本当に消す。1 つ消せなくても残りは消す。まとめ方を決める種類（purgeEach）は、その種類のものを 1 度に渡し、ほかは並びのまま消す。
+   * 前のものを消した間になくなったもの（プロジェクト・親のチャットと一緒に消えた行など）は飛ばす。やめたあとは、残りを試さない（失敗にもしない）
    */
-  async purgeNow(ids: string[]): Promise<number> {
-    const chosen = [...new Set(ids)].filter((id) => this.deps.items.get(id));
-    let failure: unknown = null;
-    for (const id of chosen) {
-      const item = this.deps.items.get(id);
-      if (!item) continue;
+  async purgeAll(items: readonly StoredTrashItem[], ctx: PurgeContext): Promise<PurgeAllResult> {
+    const outcomes = new Map<string, PurgeOutcome>();
+    const failures = new Map<string, { item: StoredTrashItem; error: unknown }>();
+    const purgeOne = async (item: StoredTrashItem): Promise<PurgeOutcome | null> => {
+      if (ctx.signal.aborted || !this.deps.items.get(item.id)) return null;
       try {
-        await this.purge(item);
-      } catch (e) {
-        failure ??= e;
+        const outcome = await this.purge(item, ctx);
+        outcomes.set(item.id, outcome);
+        failures.delete(item.id);
+        return outcome;
+      } catch (error) {
+        failures.set(item.id, { item, error });
+        return null;
+      }
+    };
+    const grouped = new Map<TrashKind, StoredTrashItem[]>();
+    for (const item of items) {
+      if (!this.deps.handlerOf(item.kind)?.purgeEach) await purgeOne(item);
+      else grouped.set(item.kind, [...(grouped.get(item.kind) ?? []), item]);
+    }
+    for (const [kind, group] of grouped) {
+      for (const { id } of group) this.grouped.add(id);
+      try {
+        await this.deps.handlerOf(kind)?.purgeEach?.(group, purgeOne, ctx);
+      } finally {
+        for (const { id } of group) this.grouped.delete(id);
       }
     }
-    if (failure) throw failure;
-    return chosen.filter((id) => !this.deps.items.get(id)).length;
+    return { outcomes, failures: [...failures.values()] };
+  }
+
+  /**
+   * 3 日を待たずに、利用者が選んだものを完全に消す（ゴミ箱の行の「完全に消す」・「ゴミ箱を空にする」）。もうないもの（戻した・消えた）は飛ばす。
+   * 1 つ消せなくても残りは消し、最後に最初の失敗を投げる。消した数には、選んだもののうち、親のチャットと一緒に消えた子の行も数える
+   */
+  async purgeNow(ids: string[]): Promise<TrashPurgeResult> {
+    const items = [...new Set(ids)].flatMap((id) => this.deps.items.get(id) ?? []);
+    const { outcomes, failures } = await this.purgeAll(items, this.context(false));
+    if (failures[0]) throw failures[0].error;
+    const released = [...outcomes.values()].filter((o) => o.kind === "released").length;
+    const kept = items.flatMap((item) => {
+      const outcome = outcomes.get(item.id);
+      return outcome?.kind === "kept" ? [{ id: item.id, label: item.label, reason: outcome.reason }] : [];
+    });
+    return { purged: items.filter((item) => !this.deps.items.get(item.id)).length - released, released, kept };
+  }
+
+  /** 片付け: before より前に入れたものと、前に消し始めて途中で終わったものを本当に消す（1 つ消せなくても残りは消す） */
+  async purgeExpired(before: string): Promise<void> {
+    const { failures } = await this.purgeAll(this.deps.items.toPurge(before), this.context(true));
+    for (const { item, error } of failures) console.warn(`[trash] ${item.label} を消せませんでした: ${errorMessage(error)}`);
   }
 }

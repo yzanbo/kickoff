@@ -76,6 +76,12 @@ export interface SessionResponse {
   _meta?: Record<string, unknown> | null;
 }
 
+/** session/list の答えのうち読む所（agy 1.5.32 で確かめた） */
+export interface SessionListResponse {
+  sessions: { sessionId: string; title?: string | null }[];
+  nextCursor?: string | null;
+}
+
 /** session/set_config_option の答え（切り替えたあとの設定の選択肢の全体） */
 export interface SetConfigOptionResponse {
   configOptions?: SessionConfigOption[] | null;

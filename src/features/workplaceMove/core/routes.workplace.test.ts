@@ -102,6 +102,25 @@ test("会話を写せなければ移さない（G6）: 作ったワークツリ�
   assert.equal((await boundaryOf(ctx, chatId)), null);
 });
 
+test("移す前の会話が AI の側にもうなければ、記録を引き継いだ新しい会話で移す（本体があるか分からないときは移さない）", async () => {
+  const ctx = setup({ features: ["workplaceMove", "terminal", "worktrees"] });
+  const { call, project, provider } = ctx;
+  const chatId = await mainChat(ctx);
+  provider.gone.add((await chatOf(ctx, chatId)).session_id!);
+  // 本体があるか確かめられないときは、いままでどおり移さない
+  const { sessionExists } = provider;
+  provider.sessionExists = async () => null;
+  assert.equal((await call("POST", `/api/chats/${chatId}/workplace`, { worktree_path: null, new_worktree_branch: "feat/unknown" })).status, 400);
+  assert.equal(gitIn(project.repo_path)("branch", "--list", "feat/unknown").trim(), "");
+
+  provider.sessionExists = sessionExists;
+  assert.equal((await call("POST", `/api/chats/${chatId}/workplace`, { worktree_path: null, new_worktree_branch: "feat/gone" })).status, 200);
+  const chat = await chatOf(ctx, chatId);
+  assert.notEqual(chat.worktree_path, null);
+  assert.equal(chat.session_id, null);
+  assert.match((await boundaryOf(ctx, chatId))?.handoff_context ?? "", /新しい会話で続けます/);
+});
+
 test("Git でないプロジェクトは移せない（I4）。移す前の確かめは、元の場所で動いているターミナルを知らせる（Q5）", async () => {
   const ctx = setup({ features: ["workplaceMove", "terminal", "worktrees"] });
   const { call, api, project, store } = ctx;

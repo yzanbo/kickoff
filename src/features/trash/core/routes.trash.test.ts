@@ -281,7 +281,7 @@ test("ゴミ箱: 3 日を待たずに 1 件を完全に消せる（置き場の�
   const put = await trashBin.putPath(file, { projectId: project.id });
 
   const removed = await api("DELETE /api/trash/:itemId", { params: { itemId: put.id } });
-  assert.equal(removed.status, 204);
+  assert.equal(removed.status, 200);
   assert.equal(store.trash.get(put.id), null);
   assert.equal(fs.existsSync(path.join(trashBin.dir, put.id)), false);
   assert.equal(fs.existsSync(file), false);
@@ -292,7 +292,7 @@ test("ゴミ箱: 3 日を待たずに 1 件を完全に消せる（置き場の�
   const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "消すチャット", status: "completed" });
   store.events.add(chat.id, { type: "init", session_id: "sess-now" });
   const trashed = (await api("DELETE /api/chats/:chatId", { params: { chatId: chat.id } })).body as { trash_id: string };
-  assert.equal((await api("DELETE /api/trash/:itemId", { params: { itemId: trashed.trash_id } })).status, 204);
+  assert.equal((await api("DELETE /api/trash/:itemId", { params: { itemId: trashed.trash_id } })).status, 200);
   assert.equal(store.trash.get(trashed.trash_id), null);
   assert.deepEqual(provider.discarded.at(-1)?.sessionIds, ["sess-now"]);
   assert.deepEqual((await api("GET /api/projects/:projectId/trash", { params: { projectId: project.id } })).body, []);
@@ -312,7 +312,7 @@ test("ゴミ箱: まとめて完全に消す（渡した ID だけ。もうな�
 
   const res = await api("POST /api/trash/purge", { body: { ids: [a.id, b.id, a.id] } });
   assert.equal(res.status, 200);
-  assert.deepEqual(res.body, { purged: 1 });
+  assert.deepEqual(res.body, { purged: 1, released: 0, kept: [] });
   assert.equal(store.trash.get(a.id), null);
   assert.equal(fs.existsSync(path.join(trashBin.dir, a.id)), false);
   // 渡していない c は残る
@@ -342,6 +342,24 @@ test("ゴミ箱: 片付けと「完全に消す」が重なっても、種類ご
   held.resolve();
   await Promise.all([sweeping, now]);
   assert.equal(calls, 1);
+  assert.equal(store.trash.get(record.id), null);
+});
+
+test("ゴミ箱: 完全に消している最中の「元に戻す」は 409。消している途中のものをもう一度消すと、終わるまで待つ", async () => {
+  const { api, project, trashBin, store } = setup({ features: ["trash", "projects"] });
+  const held = deferred<void>();
+  trashBin.registerKind({ kind: "chat", purge: () => held.promise });
+  const record = trashBin.addRecord({ project_id: project.id, kind: "chat", label: "消しているもの", chat_id: 1 });
+  const first = trashBin.purge(record);
+  const restored = await api("POST /api/trash/:itemId/restore", { params: { itemId: record.id }, body: {} });
+  assert.equal(restored.status, 409);
+  assert.ok(store.trash.get(record.id));
+  let waited = false;
+  const second = trashBin.purge(record).then(() => (waited = true));
+  await Promise.resolve();
+  assert.equal(waited, false);
+  held.resolve();
+  await Promise.all([first, second]);
   assert.equal(store.trash.get(record.id), null);
 });
 

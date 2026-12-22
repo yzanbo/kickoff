@@ -39,11 +39,11 @@ export function trashRoutes<P extends { id: number }>({ projectParam, items, tra
         return toApi(item);
       },
     },
-    "POST /api/trash/purge": { body: purgeSchema, run: async ({ body }) => ({ purged: await trashBin.purgeNow(body.ids) }) },
+    "POST /api/trash/purge": { body: purgeSchema, run: ({ body }) => trashBin.purgeNow(body.ids) },
     "DELETE /api/trash/:itemId": {
-      run: async ({ itemId }) => {
+      run: ({ itemId }) => {
         if (!items.get(itemId)) throw new NotFound(GONE);
-        await trashBin.purgeNow([itemId]);
+        return trashBin.purgeNow([itemId]);
       },
     },
     "POST /api/trash/:itemId/restore": { body: restoreSchema, run: ({ itemId, body }) => trashBin.restore(itemId, body) },

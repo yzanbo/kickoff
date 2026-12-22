@@ -33,6 +33,8 @@ export interface DevDataSeedRules {
   skip: readonly string[];
   /** 写した DB で空にする表（並びの順に消す。子の表を先に。写した DB にまだなければ飛ばす） */
   emptyTables: readonly string[];
+  /** 写した DB で一部の行だけを消す表と、その条件（where は src/app に固定で書いた SQL。外から受け取らない。表がまだなければ飛ばす） */
+  deleteRows: readonly { table: string; where: string }[];
   /** 写した DB で既定に戻す設定のキー（settings の行を消す = 既定） */
   resetSettings: readonly string[];
 }
@@ -86,10 +88,10 @@ function becomeAnotherHost(file: string, rules: DevDataSeedRules): void {
     // Kickoff が作ったセッションの覚えも空にする（写した先が製品版のセッションを自分のものとして片付けないように）
     db.exec("DELETE FROM devices; DELETE FROM agent_sessions");
     const exists = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?");
-    for (const table of rules.emptyTables) {
+    for (const { table, where } of [...rules.emptyTables.map((name) => ({ table: name, where: "1" })), ...rules.deleteRows]) {
       if (!TABLE_NAME.test(table)) throw new Error(`空にする表の名前が正しくありません: ${table}`);
       // 製品版がまだその表を作っていない（前の版）なら、開発版が作るときに空で作る
-      if (exists.get(table)) db.exec(`DELETE FROM ${table}`);
+      if (exists.get(table)) db.exec(`DELETE FROM ${table} WHERE ${where}`);
     }
     // 戻す設定がなければ設定の表に触らない（設定の表がない DB でも写せるように。prepare は表がなければ投げる）
     if (rules.resetSettings.length > 0) {

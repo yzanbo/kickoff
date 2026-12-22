@@ -2,11 +2,12 @@
 import type { ApprovalContext } from "@/features/ai/core/permissionMode";
 import type { TodoSnapshotItem, TodoUpdate } from "@shared/ai/turnEvents";
 import type { ProviderCallbacks, ProviderTurnParams } from "@/features/ai/core/providers/types";
+import type { SessionRemoval } from "@/features/ai/core/providers/sessionRemoval";
 import type { ProviderId } from "@shared/settings/types";
 import type { UpdatableCli } from "@shared/ai/cliUpdates";
 import type { SessionResponse, ToolCall } from "./protocol";
 import type { AcpPlanFile, AcpSubagentCall, AcpSubagentToolState, AcpSubagentTracker } from "./delegation";
-import type { AcpUsageSpec } from "./usage";
+import type { AcpUsageDeps, AcpUsageSpec } from "./usage";
 
 /** Kickoff から始めるログイン（サブスク。acp/auth.ts） */
 export interface AcpLogin {
@@ -69,8 +70,10 @@ export interface AcpAgentSpec {
   localCommands?: ReadonlyMap<string, string>;
   /** システムプロンプトに足す文を、標準の systemPrompt の代わりに渡す CLI 独自の _meta（新しい会話と続きの両方で渡す） */
   systemPromptMeta?(text: string): Record<string, unknown>;
-  /** 続ける会話がもうないと答えた失敗か（session/resume・session/load の失敗。AI を替えて続ける・作業場所を移すの戻り道が新しい会話に替える） */
+  /** 続ける・写す会話がもうないと答えた失敗か（session/resume・session/load・session/fork の失敗。chat は会話の記録で引き継いだ新しい会話に替える） */
   sessionMissing?(error: unknown): boolean;
+  /** 会話の本体が CLI の置き場に残っているか（AgentProvider.sessionExists。env は起動の環境。省けば確かめられない CLI） */
+  sessionExists?(sessionId: string, env: Record<string, string | undefined>): Promise<boolean | null>;
   /** toolCallId 自体に別会話 ID が埋め込まれている CLI で、親と同じ sessionId のツール通知・権限の頼みをサブエージェント分へ切り分ける */
   parseForeignToolCallId?(toolCallId: string): { sessionId: string; innerId: string } | null;
   /** サブエージェントを起動するツールの呼び出しか（あれば Agent の形の 1 行にし、ほかの会話から届いたツールをその下に出す。違えば null） */
@@ -140,4 +143,17 @@ export interface AcpProviderSpec extends AcpAgentSpec {
    * ACP が時点を指す分岐を出したら、時点の印を足して fork（時点まで）を持たせる。省けば写さない（chat は会話の記録で引き継ぐ）
    */
   sessionFork?: "whole";
+  /** 会話を CLI の正式な方法で消す（AgentProvider.sessionRemoval。省けば消さない） */
+  sessionRemoval?(deps: AcpRemovalDeps): SessionRemoval;
+}
+
+/** 会話を消すのに要るもの（AcpProvider が渡す） */
+export interface AcpRemovalDeps {
+  /** CLI の実行ファイル（なければ null） */
+  executable(): string | null;
+  /** 起動の環境（鍵を外したもの） */
+  env: Record<string, string | undefined>;
+  run?: AcpUsageDeps["run"];
+  /** 会話の一覧の題名（会話の ID → 題名。acp/sessionList.ts） */
+  titles(): Promise<Map<string, string>>;
 }

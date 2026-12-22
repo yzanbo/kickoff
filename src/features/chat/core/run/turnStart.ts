@@ -143,8 +143,10 @@ export async function tellItem(shell: RunShell, chatId: number, run: ChatRun, { 
   if (stale()) return;
   const messageUuid = randomUUID();
   const note = post ? null : run.pendingNote;
-  const ok = Boolean(run.handle?.control?.tell(note ? `${note}\n\n${prepared.prompt}` : prepared.prompt, messageUuid));
+  const prompt = note ? `${note}\n\n${prepared.prompt}` : prepared.prompt;
+  const ok = Boolean(run.handle?.control?.tell(prompt, messageUuid));
   if (ok) {
+    run.told.push(prompt);
     if (note && run.pendingNote === note) takePendingNote(run);
     // 自分で送った: つながったら再開する・再開するかを聞くのをやめる（起動したときの再開の確かめで、作業を続けるかも聞かない）
     if (!post) {

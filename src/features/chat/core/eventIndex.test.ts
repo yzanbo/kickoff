@@ -93,13 +93,11 @@ function eventCalls(store: Store): Record<keyof Store["events"], () => void> {
     latestUnreadId: () => e.latestUnreadId(chat),
     sessionRecords: () => e.sessionRecords(chat),
     pendingWorkplaceMove: () => e.pendingWorkplaceMove(chat),
-    pendingTranscriptHandoff: () => e.pendingTranscriptHandoff(chat),
+    pendingHandoff: () => e.pendingHandoff(chat),
     pendingRestrictionChange: () => e.pendingRestrictionChange(chat),
     workplaceMoves: () => e.workplaceMoves(chat),
     uploadIdsIn: () => e.uploadIdsIn([chat, other]),
     uploadsInUse: () => e.uploadsInUse(["x"]),
-    usedSessionIds: () => e.usedSessionIds(),
-    sessionInUse: () => e.sessionInUse("x"),
     latestId: () => {
       e.latestId(chat);
       e.latestId(chat, { type: ["result", "error"], mainText: true, before: b });
@@ -183,9 +181,11 @@ test("記録を読み書きする文は、全部の記録を端から読まな�
   const sibling = path.join(appDataDir(root, "production"), DB_FILE);
   fs.mkdirSync(path.dirname(sibling), { recursive: true });
   testStore({ file: sibling }).close();
-  const elsewhere = record(() => siblingSessionCheck(appDataDir(root, "development"), root)(["s1", "s2"], () => new Set()));
+  const elsewhere = record(() => siblingSessionCheck(appDataDir(root, "development"), root)(["s1", "s2"], { remembered: () => new Set(), awaiting: () => new Set() }));
   assert.equal(elsewhere.length, 1);
-  for (const sql of [...elsewhere, ...record(() => databaseStats(store.db, null))]) statements.add(sql);
+  const own = record(() => store.sessionUse.held(["s1", "s2"]));
+  assert.equal(own.length, 1);
+  for (const sql of [...elsewhere, ...own, ...record(() => databaseStats(store.db, null))]) statements.add(sql);
 
   const full = [...statements].filter((sql) => readsAll(store, sql));
   assert.deepEqual(full.filter((sql) => !FULL_READS.some((r) => r.sql.test(sql))), []);

@@ -3,11 +3,13 @@ import { errorMessage } from "@shared/foundation/errors";
 import { withTimeout } from "@shared/foundation/time";
 import type { ProviderAuth } from "@/features/ai/core/providers/keys";
 import { StdioRpcError } from "@/features/ai/core/providers/stdioRpc";
+import type { TemporarySessions } from "@/features/ai/core/providers/sessionRemoval";
 import type { ProviderLogin, ProviderTurnParams } from "@/features/ai/core/providers/types";
 import { acpEnv } from "./config";
 import { ACP_AUTH_REQUIRED, type SessionResponse } from "./protocol";
 import { openAgent, type AgentLaunch } from "./agent";
 import type { AcpAgentSpec, AcpLogin } from "./spec";
+import { closeTemporary } from "./tempSession";
 
 /**
  * サブスクのログイン（エージェント自身のログイン）: ブラウザでのログインと、ログインしているかの確かめ。
@@ -51,6 +53,8 @@ export interface AcpAuthDeps {
   baseEnv: Record<string, string | undefined>;
   /** ログインの確かめで会話を開けたときの答え（設定の選択肢をモデルの一覧に使う） */
   seen?(session: SessionResponse): void;
+  /** ログインの確かめで開いた会話の控え */
+  temporary?: TemporarySessions;
 }
 
 const SUBSCRIPTION: { auth: ProviderAuth } = { auth: { mode: "subscription", apiKey: null } };
@@ -99,20 +103,23 @@ export type AcpLoginProbe = { loggedIn: true; plan: string | null } | { loggedIn
 
 /**
  * ログインしているかをエージェントに聞く: 一時フォルダで会話を開き（session/new）、ログインが要る（auth_required）と断られたらログインしていない。
- * 開けたら閉じる（agy に消すメソッドはないので、空の会話の記録が agy の置き場に残る。聞き直しを減らすのは acp/loginState.ts）
+ * 開けたら閉じ、できた空の会話を消す（聞き直しを減らすのは acp/loginState.ts）
  */
 export async function probeAcpLogin(deps: AcpAuthDeps): Promise<AcpLoginProbe> {
   const { rpc, init } = await openForLogin(deps);
+  let sessionId: string | null = null;
   try {
     const cwd = os.tmpdir();
     const session = await withTimeout(rpc.request<SessionResponse>("session/new", { cwd, mcpServers: [] }), PROBE_TIMEOUT_MS, `${deps.spec.label} がログインの様子を時間内に答えませんでした`);
+    sessionId = session.sessionId ?? null;
+    if (sessionId) deps.temporary?.begin(sessionId);
     deps.seen?.(session);
-    if (session.sessionId && init.agentCapabilities?.sessionCapabilities?.close) await rpc.request("session/close", { sessionId: session.sessionId }).catch(() => {});
+    if (sessionId && init.agentCapabilities?.sessionCapabilities?.close) await rpc.request("session/close", { sessionId }).catch(() => {});
     return { loggedIn: true, plan: deps.spec.login.planOf?.(session) ?? null };
   } catch (e) {
     if (authRequired(e)) return { loggedIn: false };
     throw e;
   } finally {
-    rpc.close();
+    closeTemporary(rpc, sessionId, deps.temporary);
   }
 }

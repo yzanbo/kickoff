@@ -272,6 +272,7 @@ test("続ける会話がない: resume の -32603 Failed to read session と loa
   assert.equal(agySessionMissing(new StdioRpcError("session/resume", "Failed to read session", -32603)), true);
   assert.equal(agySessionMissing(new StdioRpcError("session/resume", "Failed to read session: no such file", -32603)), true);
   assert.equal(agySessionMissing(new StdioRpcError("session/load", "Session not found", -32002)), true);
+  assert.equal(agySessionMissing(new StdioRpcError("session/fork", "Session not found: ses-1", -32002)), true);
   assert.equal(agySessionMissing(new StdioRpcError("session/resume", "internal error", -32603)), false);
   assert.equal(agySessionMissing(new StdioRpcError("session/resume", "Failed to read sessions index", -32603)), false);
   assert.equal(agySessionMissing(new StdioRpcError("session/load", "Session not found", -32603)), false);

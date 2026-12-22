@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { errorMessage } from "@shared/foundation/errors";
+import { withTimeout } from "@shared/foundation/time";
 import { timed } from "@/foundation/core/system/stallWatch";
 import { noteAgentProcess } from "@/features/ai/core/providers/shared/process";
 
@@ -93,6 +94,8 @@ export class StdioRpc {
   private readonly pending = new Map<number, Pending>();
   private closedReason: string | null = null;
   private readonly envelope: Record<string, string>;
+  /** プロセスの終わり（close は止める合図だけなので、閉じたこととは別に持つ） */
+  private readonly exit: Promise<void>;
 
   constructor(
     private readonly proc: StdioProcess,
@@ -105,6 +108,7 @@ export class StdioRpc {
     this.envelope = opts.jsonrpc ? { jsonrpc: "2.0" } : {};
     // 1 行の受け取りに名前を付けて詰まりの見張りに知らせる（名前は遅かったときだけ行の頭から読む）
     proc.onLine(timed((line: string) => `provider:${opts.provider}:${/"method"\s*:\s*"([^"]*)"/.exec(line)?.[1] ?? "response"}`, (line: string) => this.receive(line)));
+    this.exit = new Promise((resolve) => proc.onExit(() => resolve()));
     proc.onExit((code, tail) => this.fail(`${opts.label}が終わりました（終了コード ${code ?? "不明"}）${tail.trim() ? `: ${tail.trim().split("\n").slice(-3).join(" / ")}` : ""}`));
   }
 
@@ -127,10 +131,18 @@ export class StdioRpc {
     this.write(params === undefined ? { method } : { method, params });
   }
 
-  /** CLI を止める（待っている頼みは失敗にする） */
+  /** CLI を止める（待っている頼みは失敗にする。プロセスの終わりまでは待たない） */
   close(): void {
     this.fail(`${this.opts.label}を止めました`);
     this.proc.kill();
+  }
+
+  /** プロセスが本当に終わるのを待つ（終われば true・timeoutMs たっても動いていれば false） */
+  exited(timeoutMs: number): Promise<boolean> {
+    return withTimeout(this.exit, timeoutMs, "").then(
+      () => true,
+      () => false,
+    );
   }
 
   private write(msg: Record<string, unknown>) {

@@ -88,9 +88,10 @@ export type ChatEventData =
    * 会話を記録で引き継いだ（巻き戻し・分岐・子チャットで、その時点の会話をそのまま写せなかったとき。新しい会話で始める）。
    * context: 新しい会話に渡す会話の記録の文。attachments: その長文の写し（チャットの添付の保存先。片付けは添付と同じ）。
    * from_chat_id: ほかのチャット（子チャットの親）の会話の記録なら、そのチャット（このチャットの記録にない会話なので、このチャットの記録で引き継ぐときに中身も渡す）。
-   * 新しい会話で作業が最後まで終わるまで、送るたびに添える（store.events.pendingTranscriptHandoff）
+   * through: 渡したのは、このチャットのこの記録まで（省けば、この印の前まで）。印より前に入った発言を渡していないときに書く。
+   * 新しい会話で作業が最後まで終わるまで、送るたびに添える（store.events.pendingHandoff）
    */
-  | { type: "transcript_handoff"; context: string; attachments?: Attachment[]; from_chat_id?: number }
+  | { type: "transcript_handoff"; context: string; attachments?: Attachment[]; from_chat_id?: number; through?: number }
   /**
    * ほかのチャット（子チャットの親）の会話をそのまま写して始めた印（お知らせのあと・最初の発言の前に残す。画面には出さない）。
    * from_chat_id: 写した元のチャット / through: 写した時点（元のチャットの記録の ID）。このチャットの会話の頭にはその記録までの会話があるが、

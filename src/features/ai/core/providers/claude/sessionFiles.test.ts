@@ -1,10 +1,11 @@
 // Claude Code の会話記録のファイルを探す・直近の区切りだけ切り出す・ゴミ箱へ移す
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { test } from "vitest";
+import { onTestFinished, test } from "vitest";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { copyForWorkplaceMove, findSessionFile, FORK_KEEP_SEGMENTS, listSessionFiles, readSessionHead, segmentStart, sessionFileInfo, trashSessions, trimToRecentSegments, writeRecentSegments } from "./sessionFiles";
+import { sidecarOf } from "./sidecar";
 
 const SID = "11111111-1111-1111-1111-111111111111";
 const line = (o: object) => JSON.stringify({ sessionId: SID, ...o });
@@ -112,9 +113,9 @@ test("作業場所を移すとき: 直近 3 区切り（足りなければ丸ご
   const written = readFileSync(copied.path, "utf8").trim().split("\n").map((l) => JSON.parse(l));
   assert.deepEqual(written.map((l) => l.uuid ?? l.type), ["b1", "c", "b2", "d", "b3", "e", "f"]);
   assert.ok(written.every((l) => l.sessionId === copied.sessionId));
-  // 同じ名前のフォルダ（サブエージェントの記録など）は新しいセッションの名前に移す。元の記録は変えない
-  assert.ok(existsSync(copied.path.replace(/\.jsonl$/, "")));
-  assert.ok(existsSync(long.path));
+  // 同じ名前のフォルダ（サブエージェントの記録など）も写す。元の記録とフォルダは残す
+  assert.ok(existsSync(sidecarOf(copied.path)));
+  assert.ok(existsSync(long.path) && existsSync(sidecarOf(long.path)));
   // 区切りが足りなければ丸ごと（控えは落とす）
   const short = sessionFile([msg("a"), history, boundary("b1"), msg("c")]);
   const whole = await copyForWorkplaceMove(short.path, SID);
@@ -137,13 +138,52 @@ test("記録の頭から作業フォルダと最初の自分の発言を読む�
   assert.equal((await sessionFileInfo(SID, ["/work/app"], root))?.file, path);
 });
 
-test("乗り換え: 同じ名前のフォルダ（サブエージェントの記録など）は新しいセッションの名前に移す", async () => {
-  const { path } = sessionFile([msg("a"), boundary("b1"), msg("c"), boundary("b2"), msg("d"), boundary("b3"), msg("e")]);
-  const dir = path.replace(/\.jsonl$/, "");
-  mkdirSync(join(dir, "subagents"), { recursive: true });
-  writeFileSync(join(dir, "subagents", "agent-1.jsonl"), "{}\n");
+/** 長すぎるツールの結果の代わりに、続きの場所が書かれた行 */
+const saved = (uuid: string, path: string) => line({ type: "user", uuid, message: { content: [{ type: "tool_result", content: `Full output saved to: ${path}` }] }, toolUseResult: { persistedOutputPath: path } });
+
+test("乗り換え: 同じ名前のフォルダも写し、ツールの結果に書かれた続きの場所だけを新しいフォルダにする。元のフォルダは残す", async () => {
+  const other = "/p/99999999-9999-9999-9999-999999999999/tool-results/o.txt";
+  const place = `/p/${SID}/tool-results/a.txt`;
+  const said = line({ type: "assistant", uuid: "said", message: { content: [{ type: "text", text: `${place} を読みます` }] } });
+  const { path } = sessionFile([msg("a"), boundary("b1"), saved("c", place), boundary("b2"), said, msg("d", place), boundary("b3"), saved("e", other)]);
+  const dir = sidecarOf(path);
+  mkdirSync(join(dir, "tool-results"), { recursive: true });
+  writeFileSync(join(dir, "tool-results", "a.txt"), "長い結果");
+  mkdirSync(join(dir, "subagents", "workflows", "w1"), { recursive: true });
+  writeFileSync(join(dir, "subagents", "agent-1.jsonl"), `${saved("s", place)}\n`);
+  writeFileSync(join(dir, "subagents", "workflows", "w1", "agent-2.jsonl"), `${saved("s", place)}\n${said}\n`);
+  writeFileSync(join(dir, "subagents", "agent-1.meta.json"), "{}");
+
   const trimmed = await trimToRecentSegments(path, SID);
   assert.ok(trimmed);
-  assert.equal(existsSync(dir), false);
-  assert.equal(readFileSync(join(trimmed.path.replace(/\.jsonl$/, ""), "subagents", "agent-1.jsonl"), "utf8"), "{}\n");
+  const moved = place.replace(SID, trimmed.sessionId);
+  const rows = readFileSync(trimmed.path, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  const row = (uuid: string) => rows.find((r) => r.uuid === uuid);
+  assert.equal(row("c").message.content[0].content, `Full output saved to: ${moved}`);
+  assert.equal(row("c").toolUseResult.persistedOutputPath, moved);
+  // 話した中身と、ほかの会話の続きの場所は変えない
+  assert.equal(row("said").message.content[0].text, `${place} を読みます`);
+  assert.equal(row("d").message.content, place);
+  assert.equal(row("e").toolUseResult.persistedOutputPath, other);
+
+  const copied = sidecarOf(trimmed.path);
+  assert.equal(readFileSync(join(copied, "tool-results", "a.txt"), "utf8"), "長い結果");
+  assert.equal(readFileSync(join(copied, "subagents", "agent-1.jsonl"), "utf8"), `${saved("s", moved)}\n`);
+  assert.equal(readFileSync(join(copied, "subagents", "workflows", "w1", "agent-2.jsonl"), "utf8"), `${saved("s", moved)}\n${said}\n`);
+  assert.deepEqual(readdirSync(join(copied, "subagents")).sort(), ["agent-1.jsonl", "agent-1.meta.json", "workflows"]);
+  // 元のフォルダは変えない（元の会話を写した子チャットが指していることがある）
+  assert.equal(readFileSync(join(dir, "subagents", "agent-1.jsonl"), "utf8"), `${saved("s", place)}\n`);
+  assert.ok(existsSync(join(dir, "tool-results", "a.txt")));
+});
+
+test("乗り換え・作業場所の移動: フォルダを写せなければ、書きかけを消して投げる（元の会話を使い続ける）", async () => {
+  const { path } = sessionFile([msg("a"), boundary("b1"), msg("c"), boundary("b2"), msg("d"), boundary("b3"), msg("e")]);
+  const locked = join(sidecarOf(path), "tool-results");
+  mkdirSync(locked, { recursive: true });
+  chmodSync(locked, 0o000);
+  onTestFinished(() => chmodSync(locked, 0o700));
+  const before = readdirSync(join(path, "..")).sort();
+  await assert.rejects(trimToRecentSegments(path, SID), /EACCES/);
+  await assert.rejects(copyForWorkplaceMove(path, SID), /EACCES/);
+  assert.deepEqual(readdirSync(join(path, "..")).sort(), before);
 });

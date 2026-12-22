@@ -45,3 +45,17 @@ test("乗り換え: ほかのチャット（分岐したものなど）が元の
   assert.equal(await switchAfterCompact({ store, provider, trash }, chat.id, "/work/p", 0), "new");
   assert.equal(trashed.length, 0);
 });
+
+test("乗り換え: 元の会話の写し元を新しいセッションに引き継ぎ、元の会話を写した子が使っている間は、古い記録を残す", async () => {
+  const { store, chat, provider, trashed, trash } = setup();
+  store.sessionSources.add("old", { source_id: "parent", source_provider: "claude", source_cwd: "/work/p" });
+  const child = store.chats.create({ project_id: chat.project_id, title: "子", provider: "claude", status: "completed" });
+  store.chats.update(child.id, { session_id: "child" });
+  store.sessionSources.add("child", { source_id: "old", source_provider: "claude", source_cwd: "/work/p" });
+  store.events.add(chat.id, { type: "compact", trigger: "manual", pre_tokens: 1000 });
+  assert.equal(await switchAfterCompact({ store, provider, trash }, chat.id, "/work/p", 0), "new");
+  assert.deepEqual(store.sessionSources.sourcesOf("new").map((s) => s.source_id), ["parent"]);
+  // 孫にあたる会話は、さかのぼった先も写し元に持つ
+  assert.deepEqual(store.sessionSources.sourcesOf("child").map((s) => s.source_id), ["old", "parent"]);
+  assert.equal(trashed.length, 0);
+});

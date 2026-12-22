@@ -12,8 +12,9 @@ export const TRASH_FOLDER = "trash";
 
 /** ゴミ箱の API（入れる・種類の登録・片付けの手順・元の場所の引き当て・取り込みのあと） */
 export type TrashApi = TrashService;
-export { restartTrashPeriods, type StoredTrashItem, type TrashStore } from "./db/trash";
-export type { TrashKindDef } from "./kinds";
+export { restartTrashPeriods, sessionDetails, type StoredTrashItem, type TrashStore } from "./db/trash";
+export { awaitingSessionIds } from "./db/sessionItems";
+export type { PurgeContext, PurgeOutcome, TrashKindDef } from "./kinds";
 export { TRASH_COMMAND, trashCommandEnv, type TrashCommand } from "./command";
 
 /** ゴミ箱が見るプロジェクトの項目（上の projects の Project の一部。:id の引き当てと、元の場所からプロジェクトを引くテストの前方一致） */
