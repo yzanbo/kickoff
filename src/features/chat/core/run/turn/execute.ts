@@ -7,6 +7,7 @@ import { networkStoppedSubagents } from "@shared/chat/subagents";
 import type { ChatEvent } from "@shared/chat/chatEvent";
 import type { CompactTrigger } from "@shared/ai/turnEvents";
 import type { McpServerStatus } from "@shared/ai/mcpStatus";
+import { NO_CONTEXT_LIMITS } from "@shared/chat/contextLimits";
 import { compactPromptFor } from "@shared/chat/prompts";
 import { PROVIDER_AUTH_MODE_LABELS } from "@shared/settings/types";
 import { providerCan } from "@shared/ai/providers";
@@ -97,7 +98,7 @@ export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: T
       // その AI のモデルの一覧にない名前（ほかの AI のモデルなど）は外し、その AI の既定で動かす。チャットにも直して残す
       const model = await knownModel(chat.provider, providers[chat.provider], chat.model);
       // このあとは直したあとのチャットで組み立てる（作業を始めたときのモデルとして覚える所がある）
-      const current = model === chat.model ? chat : store.chats.update(chatId, { model });
+      const current = model === chat.model ? chat : store.chats.update(chatId, { model, ...NO_CONTEXT_LIMITS });
       if (!compact) await recordPlannedEffort(deps, runtime, current, model, cwd);
       const recorded: ((event: ChatEvent) => void)[] = [];
       const mcpWatchers: ((servers: McpServerStatus[]) => void)[] = [];

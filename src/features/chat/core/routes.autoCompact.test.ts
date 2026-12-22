@@ -74,3 +74,37 @@ test("自動圧縮の実測: 作業を始めたあとに上限・モデルが変
     assert.equal(store.chats.get(chat.id)!.context_auto_compact_window, null, JSON.stringify(change));
   }
 });
+
+test("モデルを変えて送ると、前のモデルのコンテキストの上限と自動圧縮の実測を消す。変えていない・書いていないなら残す", async () => {
+  const { call, project, store, runner } = setup({ features: ["chat"] });
+  const known = { context_window: 1_000_000, context_auto_compact_window: 400_000, context_auto_compact_threshold: 367_000, context_auto_compact_enabled: true };
+  const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "c", status: "completed", model: "opus" });
+  /** 上限と実測がある状態で送り、終わったあとの値を返す（偽の AI は上限を知らせない） */
+  const after = async (options: object | undefined) => {
+    store.chats.update(chat.id, known);
+    assert.equal((await call("POST", `/api/chats/${chat.id}/messages`, { text: "続き", ...(options ? { options } : {}) })).status, 200);
+    await until(() => !runner.isBusy(chat.id));
+    const c = store.chats.get(chat.id)!;
+    return [c.context_window, c.context_auto_compact_window, c.context_auto_compact_threshold, c.context_auto_compact_enabled];
+  };
+  const kept = Object.values(known);
+  const cleared = [null, null, null, null];
+  assert.deepEqual(await after(undefined), kept);
+  assert.deepEqual(await after({}), kept);
+  assert.deepEqual(await after({ model: "opus", effort: "low" }), kept);
+  assert.deepEqual(await after({ model: "sonnet" }), cleared);
+  assert.deepEqual(await after({ model: null }), cleared, "AI の既定のモデルへ戻すのも、変えたことになる");
+  assert.deepEqual(await after({ model: null }), kept);
+});
+
+test("その AI の一覧にないモデルを既定に直して動かすときも前の上限を消し、直したあとのモデルで読んだ実測は残す", async () => {
+  const { project, store, runner, provider } = setup({ features: ["chat"] });
+  provider.models = async () => [{ value: "known", label: "known", description: "", efforts: [], supports_auto_mode: true, supports_fast_mode: false }];
+  provider.autoCompactMeasure = { window: 200_000, threshold: 167_000, enabled: true };
+  const chat = store.chats.create({ project_id: project.id, provider: "codex", title: "c", status: "completed", model: "gone" });
+  store.chats.update(chat.id, { context_window: 1_000_000, context_auto_compact_window: 400_000 });
+  await runner.message(chat.id, { text: "続き" });
+  await until(() => !runner.isBusy(chat.id));
+  const c = store.chats.get(chat.id)!;
+  assert.deepEqual([c.model, c.context_window, c.context_auto_compact_window], [null, null, 200_000]);
+});

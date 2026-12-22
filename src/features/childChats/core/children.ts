@@ -230,5 +230,7 @@ function openChildChat(
   store.events.add(created.id, { type: "notice", message: init.notice, ...(init.noticeRestrictionsChanged ? { restrictions_changed: true } : {}) });
   if (init.transcript) store.events.add(created.id, { type: "transcript_handoff", ...init.transcript });
   if (init.copied) store.events.add(created.id, { type: "conversation_copied", ...init.copied });
-  return store.chats.update(created.id, { session_id: init.sessionId, branch: parent.branch, context_window: parent.context_window });
+  // コンテキストの上限はモデルで決まるので、親と違うモデルなら写さない（最初の作業で分かる）
+  const context_window = created.model === parent.model ? parent.context_window : null;
+  return store.chats.update(created.id, { session_id: init.sessionId, branch: parent.branch, context_window });
 }

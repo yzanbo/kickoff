@@ -8,6 +8,7 @@ import { recordEvent } from "./record";
 import { Conflict } from "@/foundation/core/errors";
 import { errorMessage } from "@shared/foundation/errors";
 import { manualPreCompactMessage, postCompactMessage } from "@shared/chat/prompts";
+import { NO_CONTEXT_LIMITS } from "@shared/chat/contextLimits";
 import { marksOf } from "@shared/chat/handoff";
 import { pickRunOptions } from "@shared/ai/chatOptions";
 import type { ChatRun } from "./chatRun";
@@ -88,7 +89,10 @@ export async function startTurn(shell: RunShell, chatId: number, run: ChatRun, e
   // 発言の記録を配ってから、送信中を外す（画面で送った指示が消えて見える間を作らない）
   run.endSending();
   // チャット欄でモデルや権限モードを変えた場合は、この続きから反映する
-  store.chats.update(chatId, { status: "running", error: null, unread: false, ...pickRunOptions(m.options) });
+  const options = pickRunOptions(m.options);
+  // モデルが変わったら、前のモデルのコンテキストの上限は当てにならない（この作業で読み直す）。書いていない（undefined）は「変えない」、null は「AI の既定のモデル」
+  const modelChanged = options.model !== undefined && options.model !== store.chats.get(chatId)?.model;
+  store.chats.update(chatId, { status: "running", error: null, unread: false, ...options, ...(modelChanged ? NO_CONTEXT_LIMITS : {}) });
   void shell.execute(chatId, { chatId, prompt: prepared.prompt, promptId: messageUuid, ...imagesOf(prepared.images) }, effect.turn, null, effect.chain);
 }
 
