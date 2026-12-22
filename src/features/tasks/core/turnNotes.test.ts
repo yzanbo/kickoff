@@ -5,7 +5,7 @@ import { createTurnNotes } from "./turnNotes";
 
 const notesOver = (states: Map<string, TaskState>) => createTurnNotes((projectId, number) => states.get(`${projectId}:${number}`) ?? null);
 
-test("作業の終わりの通知の行: AI が黄の 6 つ・完了・取消へ移したタスクを「〇〇にしました」と添える。読んだら忘れ、チャットごとに分ける", () => {
+test("作業の終わりの通知の行: AI が人の番（黄）・完了・取消へ移したタスクを「〇〇にしました」と添える。読んだら忘れ、チャットごとに分ける", () => {
   const moves: [number, TaskState][] = [
     [1, "spec_review_checking"],
     [2, "spec_review_fixed"],

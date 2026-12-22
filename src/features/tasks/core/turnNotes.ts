@@ -1,4 +1,4 @@
-// AI が 1 回の作業の中でタスクを人の番（黄の 6 つ）・完了・取消へ移したことと、ステップ作成の状態でステップを書いたことを覚え、その作業が終わった通知に添える行にする
+// AI が 1 回の作業の中でタスクを人の番（黄）・完了・取消へ移したことと、ステップ作成の状態でステップを書いたことを覚え、その作業が終わった通知に添える行にする
 // （notifications の addTurnNote に登録する。Dock・メニューバーの数には足さない）
 import { formatTaskNumber, TASK_STATE_LABELS, taskTurnOf, type TaskState } from "@shared/chat/chatTask";
 import { isStepWritingState } from "@shared/tasks/steps";
