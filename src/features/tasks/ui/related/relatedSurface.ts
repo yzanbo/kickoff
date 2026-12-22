@@ -1,5 +1,6 @@
 // タスク関連ウィンドウの右の欄の決まり（ノート・コード・PR・Issue・CI・ブラウザを、種類を分けずにタブで並べる）。ui/contributes.ts が panelSurfaces に入れる
 import { defineSurface } from "@/features/panel/ui";
+import { canMoveOut, moveOut } from "./tabWindow";
 
 export const relatedSurface = defineSurface({
   id: "task",
@@ -13,5 +14,8 @@ export const relatedSurface = defineSurface({
   kindBadges: false,
   // 利用者が資料として見ているページを、AI がほかのページへ動かさないように
   browserNamedOnly: true,
+  // タブは 1 つずつ別ウィンドウに出せる。タスクの資料なので、ツールパネルなどのタブの列とは混ぜない
+  popOut: { can: canMoveOut, run: (tab, panel, at) => void moveOut(tab, panel, at) },
+  dragAcross: false,
   className: "as-sidebar",
 });

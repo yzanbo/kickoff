@@ -5,6 +5,9 @@ import type { RefOpen } from "@/features/tasks/ui/refModel";
 /** ウィンドウの名前（macOS の見出しと、ウィンドウの中の見出しで同じ。タスクの名前が分からない間は番号だけ） */
 export const relatedTitle = (number: number, name: string | null): string => `タスク ${formatTaskNumber(number)} の関連${name === null ? "" : ` — ${name}`}`;
 
+/** 外に出したタブのウィンドウの名前（タブが届く前は null） */
+export const relatedTabTitle = (number: number, tab: string | null): string => `${tab === null ? "" : `${tab} — `}${relatedTitle(number, null)}`;
+
 /** 参考資料の行の開き方（tab = このウィンドウのタブ / main = Kickoff の本体 / none = 見つからない・読めないので押せない） */
 export type RefRowPlace = "tab" | "main" | "none";
 

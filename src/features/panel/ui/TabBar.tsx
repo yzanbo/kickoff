@@ -127,7 +127,7 @@ export function TabBar({
       {Adds && <Adds panel={panel} pane={pane} />}
       {/* ペインを分ける・閉じる（右端。狭い欄は分けるボタンを置かない） */}
       <span className="panel-bar-buttons panel-pane-tools">
-        {rules.splitButtons !== false && (
+        {rules.splitButtons !== false && !frame?.single && (
           <>
             <IconButton icon={Columns2} label="右に分ける" command="panel.splitRight" iconSize={14} onClick={() => splitShownTab(panel.key, "row", pane.id)} />
             <IconButton icon={Rows2} label="下に分ける" iconSize={14} onClick={() => splitShownTab(panel.key, "column", pane.id)} />

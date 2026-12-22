@@ -139,6 +139,10 @@ export interface SurfaceSpec<E = unknown> {
   onChatCreated?(chat: { id: number; project_id: number }): void;
   /** false: タブの種類のバッジ（「ノート」「サブ」「子」）を付けない（1 つの種類しか並ばない欄） */
   kindBadges?: false;
+  /** タブを外に出す（別ウィンドウで開く）ときの、この欄だけの道（あれば種類の popout より先に使う。欄からタブを閉じるのも持ち主がする。at は離した所） */
+  popOut?: { can(panel: string): boolean; run(tab: PanelTab, panel: string, at: { x: number; y: number } | null): void };
+  /** false: ほかのウィンドウ・ほかの欄のタブの列と、ドラッグでタブをやり取りしない */
+  dragAcross?: false;
   /** この欄のブラウザのタブは、AI が名指ししたときだけ操作する（タブを省いたときに選ばない） */
   browserNamedOnly?: true;
   /** タブの列を隠せる欄か（チャットのパネル。設定の chatTabRowHidden で隠す。隠すとタブの列の道具も出ない） */

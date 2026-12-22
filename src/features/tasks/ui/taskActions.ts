@@ -12,7 +12,7 @@ import { confirmRemoveWorktree } from "@/features/worktrees/ui";
 import { tasksApi } from "./api";
 import { taskDraftRemoval } from "./detail/addDrafts";
 import { prepareLeave } from "./prepareLeave";
-import { taskWindowHeads } from "./related/relatedWindow";
+import { taskWindowHeads } from "./related/relatedRequests";
 import { forgetCandidateItem, forgetTask, putCandidateItem, putTaskDetail } from "./stores";
 import { closingChecksOf, closingChoicesOf, closingPicksOf, doneConfirmTitle, NO_CLOSING_CHOICES, type ClosingChoices, type StateAction } from "./taskStateModel";
 

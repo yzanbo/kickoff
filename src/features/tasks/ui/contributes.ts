@@ -24,7 +24,7 @@ import { tasksKeys } from "./keys";
 import { foldMemoHosts } from "./list/foldMemo";
 import { taskTarget } from "./openTargets";
 import { taskAiItem, taskPaletteSource } from "./paletteSources";
-import { taskRelatedPopout, taskRelatedUserView } from "./popoutKinds";
+import { taskRelatedPopout, taskRelatedTabPopout, taskRelatedTabUserView, taskRelatedUserView } from "./popoutKinds";
 import { tasksView } from "./projectViews";
 import { relatedSurface } from "./related/relatedSurface";
 import { projectTaskPromptItems, projectTaskPromptSection } from "./settingsSections";
@@ -42,6 +42,9 @@ export const contributes = [
   // タスク関連ウィンドウ（タスクの画面から開いたものを並べる別ウィンドウ）と、その右のタブの欄
   popoutKinds.item(taskRelatedPopout),
   userViewPopouts.item(taskRelatedUserView),
+  // そこから 1 つだけ外に出したタブの別ウィンドウ
+  popoutKinds.item(taskRelatedTabPopout),
+  userViewPopouts.item(taskRelatedTabUserView),
   panelSurfaces.item(relatedSurface),
   // プロジェクトの画面の見出しの、タスクの一覧のボタンと、それを開く・閉じるコマンド
   projectHeaderItems.item(headerTasksItem),

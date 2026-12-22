@@ -2,7 +2,7 @@
 import { StickyNote } from "lucide-react";
 import { baseName } from "@/foundation/ui/lib/format";
 import { defineTabKind } from "@/features/panel/ui";
-import { confirmLeaveNote } from "./noteLeave";
+import { confirmLeaveNote, noteDocKey } from "./noteLeave";
 import { NotePage, type NoteTab } from "./noteTabPage";
 import { areaField, areaOrNotes, NOTE_AREA_LABELS } from "@shared/notes/areas";
 
@@ -17,6 +17,7 @@ export const noteTabKind = defineTabKind<NoteTab>({
   ownerChatId: (t) => t.chatId,
   // 保存していない書きかけがあれば保存するかを聞く
   confirmClose: (t) => confirmLeaveNote(t.projectId, areaOrNotes(t.area), t.path),
+  unsavedIn: (t) => (e) => e.key === noteDocKey(t.projectId, areaOrNotes(t.area), t.path),
   popout: (t) => ({ route: { kind: "note", projectId: t.projectId, ...areaField(areaOrNotes(t.area)), path: t.path, ...(t.chatId !== null ? { chatId: t.chatId } : {}) }, title: `${baseName(t.path)} — ノート` }),
   Page: NotePage,
 });

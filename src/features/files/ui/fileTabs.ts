@@ -54,7 +54,7 @@ export const selectionOf = (t: FileTab): Selection => ({
 /** 未保存の登録簿の、タブの置き場所（欄の覚える名前とタブのキー。FileView が tab に入れる） */
 export const fileTabPlace = (panelKey: string, tabKey: string) => `${panelKey}\n${tabKey}`;
 
-const inTab = (panelKey: string, tabKey: string) => {
+export const inTab = (panelKey: string, tabKey: string) => {
   const place = fileTabPlace(panelKey, tabKey);
   return (e: UnsavedEntry) => e.tab === place;
 };

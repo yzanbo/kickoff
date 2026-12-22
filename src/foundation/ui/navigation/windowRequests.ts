@@ -20,15 +20,15 @@ interface RequestBus {
 }
 
 export interface WindowRequests<Body> {
-  /** 頼む（宛先のウィンドウを開くのは呼ぶ側。開けなければ settle で外す） */
-  send(to: string, body: Body): { settle(): void };
+  /** 頼む（宛先のウィンドウを開くのは呼ぶ側。開けなければ settle で外す）。taken は宛先が受け取って開いたあとに済む（受け取られなければ済まない） */
+  send(to: string, body: Body): { settle(): void; taken: Promise<void> };
   /** 宛先のウィンドウ: 受け始める（同じ頼みが 2 回届いても、開くのは 1 回）。やめるときは返り値を呼ぶ */
   receive(to: string, open: (body: Body) => void): () => void;
 }
 
 /** 頼みの種類 1 つ分を作る（name は種類の見分け） */
 export function createWindowRequests<Body>(name: string, bus: RequestBus = { post: postWindowMessage, on: onWindowMessage }): WindowRequests<Body> {
-  const pending = new Map<string, WindowMessageMap["windowRequest"]>();
+  const pending = new Map<string, { request: WindowMessageMap["windowRequest"]; onTaken(): void }>();
   let listening = false;
   /** 頼んだウィンドウの受け手は、初めて頼むときに付ける（読み込んだだけでは何もしない） */
   const listen = () => {
@@ -36,18 +36,22 @@ export function createWindowRequests<Body>(name: string, bus: RequestBus = { pos
     listening = true;
     bus.on("windowRequestReady", (m) => {
       if (m.name !== name) return;
-      for (const request of pending.values()) if (request.to === m.to) bus.post("windowRequest", request);
+      for (const { request } of pending.values()) if (request.to === m.to) bus.post("windowRequest", request);
     });
-    bus.on("windowRequestTaken", (m) => void pending.delete(m.id));
+    bus.on("windowRequestTaken", (m) => {
+      const taken = pending.get(m.id);
+      pending.delete(m.id);
+      taken?.onTaken();
+    });
   };
   return {
     send(to, body) {
       listen();
       const request = { name, to, id: crypto.randomUUID(), body };
-      pending.set(request.id, request);
+      const taken = new Promise<void>((resolve) => pending.set(request.id, { request, onTaken: resolve }));
       // もう開いているウィンドウはこれで受け取る。新しく開くウィンドウは受け損ねるので、ready で送り直す
       bus.post("windowRequest", request);
-      return { settle: () => void pending.delete(request.id) };
+      return { settle: () => void pending.delete(request.id), taken };
     },
     receive(to, open) {
       const taken = new Set<string>();

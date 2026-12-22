@@ -1,0 +1,13 @@
+/* タスクが消えたときの知らせ（タスク関連ウィンドウと、外に出したタブのウィンドウ） */
+@layer feature {
+  /* 別ウィンドウの中身の直下は高さいっぱいに伸びるので、文の高さに戻す */
+  .task-related-gone:is(.popout-body > *) {
+    flex: none;
+    margin: 0;
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--border);
+    font-size: var(--fs-12);
+    color: var(--warn);
+    background: color-mix(in srgb, var(--warn) 10%, transparent);
+  }
+}

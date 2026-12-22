@@ -19,6 +19,12 @@ export const setPopoutOnTop = (on: boolean): void => void window.kickoff?.window
 /** 別ウィンドウ: ウィンドウの名前（macOS の見出し・ウィンドウの一覧）を変える（ブラウザで開いた画面では何もしない） */
 export const setPopoutTitle = (title: string): void => void window.kickoff?.windows.setTitle(title);
 
+/** 別ウィンドウ: いま見せているものの見分けを届ける（focusShowing が引く。ブラウザで開いた画面では何もしない） */
+export const setShowing = (key: string | null): void => void window.kickoff?.windows.setShowing(key);
+
+/** key のものを見せている別ウィンドウを前に出し、その route を返す（なければ null。ブラウザで開いた画面では undefined） */
+export const focusShowing = (key: string): Promise<string | null> | undefined => window.kickoff?.windows.focusShowing(key);
+
 /** ウィンドウをまたぐ書きかけの確かめの頼みを受ける（メインから。やめるときは返り値を呼ぶ） */
 export const onLeaveRequest = (handler: (window: number, id: number, request: LeaveRequest) => void): (() => void) | undefined => window.kickoff?.leave.onRequest(handler);
 

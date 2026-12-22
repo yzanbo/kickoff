@@ -45,9 +45,13 @@ const POPOUT_KINDS: Readonly<Record<string, PopoutLook>> = {
   docs: { pane: { width: 920, height: 820, minWidth: 420 }, aboveMain: true },
   // タスク関連ウィンドウ（タスクごとに 1 つ。左にサイドバー、右にノート・コード・PR・ブラウザなどのタブ）。最小の幅は、サイドバーの横に GitHub の中身が入る幅
   taskRelated: { pane: { width: 1160, height: 820, minWidth: 680, shared: true }, webview: true, asksBeforeClose: true, aboveMain: true },
+  // タスク関連ウィンドウから外に出したタブ 1 つ
+  taskRelatedTab: { pane: { width: 920, height: 820, minWidth: 420, shared: true }, webview: true, asksBeforeClose: true, aboveMain: true },
   browser: { webview: true },
   terminal: { asksBeforeClose: true },
 };
+// 別ウィンドウが見せているものの見分け（画面が届ける。行き先からは分からない種類 = タブを外に出したウィンドウ）
+const showing = new WeakMap<BrowserWindow, string>();
 const kindOf = (route: string): string => route.slice("/popout/".length).split("?")[0];
 const lookOf = (route: string): PopoutLook => POPOUT_KINDS[kindOf(route)] ?? {};
 /** 閉じ方を聞かずに閉じてよい別ウィンドウ（closeSelf で閉じるもの） */
@@ -68,6 +72,18 @@ export function popoutHandlers(appUrl: string): IpcHandlers["windows"] {
     setTitle: (e, title) => {
       const win = BrowserWindow.fromWebContents(e.sender);
       if (win && isPopout(win)) win.setTitle(title);
+    },
+    setShowing: (e, key) => {
+      const win = BrowserWindow.fromWebContents(e.sender);
+      if (!win || !isPopout(win)) return;
+      if (key === null) showing.delete(win);
+      else showing.set(win, key);
+    },
+    focusShowing: (_e, key) => {
+      const found = [...popouts].find(([, w]) => !w.isDestroyed() && showing.get(w) === key);
+      if (!found) return null;
+      bringToFront(found[1]);
+      return found[0];
     },
     closeSelf: (e) => {
       const win = BrowserWindow.fromWebContents(e.sender);
@@ -162,14 +178,15 @@ function newestOf(kind: string): Rectangle | null {
   return win?.getNormalBounds() ?? null;
 }
 
+function bringToFront(win: BrowserWindow): void {
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
 function openPopout(appUrl: string, route: string, title: string, dropAt: { x: number; y: number } | null, opener: BrowserWindow | null) {
   const existing = popouts.get(route);
-  if (existing && !existing.isDestroyed()) {
-    if (existing.isMinimized()) existing.restore();
-    existing.show();
-    existing.focus();
-    return;
-  }
+  if (existing && !existing.isDestroyed()) return bringToFront(existing);
   const look = lookOf(route);
   const pane = look.pane;
   // 覚えた位置と大きさ（再起動しても残る。windowBounds.ts）。欄などは行き先ごと（shared は種類ごと）に同じ所へ、ほかは最後に閉じた（動かした）ものから少しずらして同じ大きさで開く

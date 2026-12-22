@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import { onWindowMessage, postWindowMessage } from "@/foundation/ui/navigation/windowBus";
 import { panelTabs, type AnyTabKind, type TransferredTab } from "@/features/panel/ui/kind";
 import { closeTab, openTab } from "@/features/panel/ui/state/actions";
-import { kindOf, panelStateOf, peekPanel, subscribePanels } from "@/features/panel/ui/state/panelStore";
+import { kindOf, panelStateOf, peekPanel, subscribePanels, surfaceSpecOf } from "@/features/panel/ui/state/panelStore";
 import type { PanelKind } from "@/features/panel/ui/surface";
 import type { PanelTab } from "@/features/panel/ui/panelTypes";
 
@@ -21,14 +21,18 @@ export const movingMimeOf = (kind: string): string => `application/x-kickoff-mov
 /** 移せる種類（種類の transfer があるもの） */
 const movableKinds = (): AnyTabKind[] => panelTabs.items().filter((k) => k.transfer);
 
+// ほかのウィンドウ・ほかの欄とタブをやり取りする欄か（渡す側と受ける側で同じ決まりを見る）
+const crossesWindows = (panel: string): boolean => surfaceSpecOf(panel)?.dragAcross !== false;
+
 /** ドラッグを始めたタブを、ほかのウィンドウでも受け取れるよう dataTransfer に入れる（移せない種類は入れない） */
 export function writeMovingTab(data: DataTransfer, panel: string, tab: PanelTab): void {
   const transfer = kindOf(tab).transfer;
-  if (transfer) data.setData(movingMimeOf(tab.kind), JSON.stringify({ panel, tab: transfer.save(tab) }));
+  if (transfer && crossesWindows(panel)) data.setData(movingMimeOf(tab.kind), JSON.stringify({ panel, tab: transfer.save(tab) }));
 }
 
 /** この欄（出す種類）で受け取れる、移しているタブの型（なければ null） */
-export function movingMimeFor(types: readonly string[], shows: (kind: PanelKind) => boolean): string | null {
+export function movingMimeFor(types: readonly string[], shows: (kind: PanelKind) => boolean, panel: string): string | null {
+  if (!crossesWindows(panel)) return null;
   for (const kind of movableKinds()) if (shows(kind.transfer!.shownAs) && types.includes(movingMimeOf(kind.id))) return movingMimeOf(kind.id);
   return null;
 }

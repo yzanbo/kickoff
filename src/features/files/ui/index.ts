@@ -14,7 +14,7 @@ export { filesGit } from "./filesGit";
 export type { BlameLines, ChangeMark, ChangeMarks, FileChange, FilesChangesPaneProps, FilesDiffTabProps, FilesGit, FilesGitStatus } from "./filesGit";
 export type { Selection } from "./tabSelection";
 export { FileTree, siblingNameError, type TreeMulti } from "./FileTree";
-export { FILE_DRAG, openPlacedFile } from "./fileTabs";
+export { FILE_DRAG, openPlacedFile, placedFileTabOf } from "./fileTabs";
 export { followPlacedFiles } from "./placedFiles";
 export type { FileRename } from "./useFileOps";
 export { useCodeMenu } from "./useCodeMenu";

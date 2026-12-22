@@ -63,3 +63,15 @@ test("同じ頼みが 2 回届いても、開くのは 1 回（受け取った�
   assert.deepEqual(got, ["a.md"]);
   assert.equal(windows.sent.filter((t) => t === "windowRequestTaken").length, 2);
 });
+
+test("taken: 宛先が受け取って開いたあとに済む（まだ受け取れないウィンドウを待つ間は済まない）", async () => {
+  const windows = fakeWindows();
+  const sent = createWindowRequests<string>("docs", windows.join()).send("1", "a.md");
+  const log: string[] = [];
+  void sent.taken.then(() => log.push("taken"));
+  await Promise.resolve();
+  assert.equal(log.length, 0);
+  createWindowRequests<string>("docs", windows.join()).receive("1", (b) => log.push(`open ${b}`));
+  await sent.taken;
+  assert.deepEqual(log, ["open a.md", "taken"]);
+});

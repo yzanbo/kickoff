@@ -78,6 +78,10 @@ export const FOUNDATION_IPC = {
     setAlwaysOnTop: invoke<[on: boolean]>(),
     /** 呼んだ別ウィンドウの名前を変える（中身の名前が変わったとき。メインのウィンドウから呼んでも何もしない） */
     setTitle: invoke<[title: string]>(),
+    // 呼んだ別ウィンドウが、いま見せているものの見分け（意味は使う側が決める。null なら何も見せていない）
+    setShowing: invoke<[key: string | null]>(),
+    // key のものを見せている別ウィンドウを前に出し、その route を返す（なければ null）
+    focusShowing: invoke<[key: string], string | null>(),
     /** ✕・⌘W で閉じようとした（子チャット・チャット欄のウィンドウ。メインプロセスが閉じるのを止めて知らせ、画面が閉じ方を聞く・状態を戻す） */
     onCloseRequested: event<[]>(),
     /**
