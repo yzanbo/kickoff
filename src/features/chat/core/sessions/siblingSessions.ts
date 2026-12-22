@@ -7,6 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 import { appDataDir } from "@/foundation/core/system/appEnv";
 import { realPathLoose } from "@/foundation/core/system/paths";
 import { DB_FILE } from "@/foundation/core/db/db";
+import { sessionIdsAmong } from "@/features/chat/core/db/eventReferences";
 import type { RememberedSessionIds } from "@/features/chat/core/ports";
 
 /** ids のうち、ほかの Kickoff のチャットが使っているもの（チャットの session_id か、記録の init・result・離れた AI のセッションの覚え）。読めない DB があれば、すべて使っている扱い */
@@ -38,15 +39,7 @@ function usedIn(file: string, ids: string[], remembered: RememberedSessionIds): 
   let db: DatabaseSync | null = null;
   try {
     db = new DatabaseSync(file, { readOnly: true });
-    const marks = ids.map(() => "?").join(", ");
-    const rows = db
-      .prepare(
-        `SELECT session_id AS sid FROM chats WHERE session_id IN (${marks})
-         UNION SELECT json_extract(data, '$.session_id') FROM chat_events
-         WHERE type IN ('init', 'result', 'workplace_moved') AND json_extract(data, '$.session_id') IN (${marks})`,
-      )
-      .all(...ids, ...ids) as { sid: string }[];
-    return [...new Set([...rows.map((r) => r.sid), ...remembered(ids, db)])];
+    return [...new Set([...sessionIdsAmong(db, ids), ...remembered(ids, db)])];
   } catch {
     return ids;
   } finally {
