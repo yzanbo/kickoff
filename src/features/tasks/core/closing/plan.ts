@@ -56,7 +56,7 @@ export function createClosingPlans(d: ClosingPlanDeps) {
 
   return {
     /**
-     * 計画。also = 一緒に消すと選んだブランチ（出し直すときだけ渡す。選ぶ前の計画では、ワークツリーごとに自分のブランチだけを除いて数える）。
+     * 計画。also = 一緒に消すと選んだブランチ（まとめて除いて数える。選ぶ前は空で、ワークツリーごとに自分のブランチだけを除いて数える）。
      * フォルダがもうないワークツリーは出さない
      */
     async planOf(project: Project, task: TaskRow, also: readonly string[] = []): Promise<ClosingPlan> {
@@ -70,7 +70,7 @@ export function createClosingPlans(d: ClosingPlanDeps) {
         const linked = new Set(d.chats.chatsOf(project, task).map((c) => c.id));
         const users = source.usersOf(worktree, list);
         const working = users.some((c) => d.runner.isBusy(c.id));
-        items.push({ kind: "worktree", path: worktree.path, branch: worktree.branch, locked: worktree.locked, working, loss, others: othersOf(task, users, linked), extras: source.extrasOf(worktree) });
+        items.push({ kind: "worktree", path: worktree.path, branch: worktree.branch, locked: worktree.locked, working, users: users.map((c) => c.id), loss, others: othersOf(task, users, linked), extras: source.extrasOf(worktree) });
       }
       // チャットの様子は、git を待ったあとのいまのものにする
       const chats = d.chats.chatsOf(project, task);

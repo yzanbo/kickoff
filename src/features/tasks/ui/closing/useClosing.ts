@@ -2,17 +2,21 @@
 import { useState } from "react";
 import type { ClosingBody, ClosingOutcome } from "@shared/tasks/closing";
 import { confirm } from "@/foundation/ui/kit/ask";
-import { closingPicksOf, commitsWarningOf, NO_SELECTION, selectionBlockOf } from "./closingModel";
-import { closeTask, reloadClosingPlan, useClosingPlan } from "./closingStore";
+import { closingPicksOf, commitsWarningOf, deletingBranchesOf, NO_SELECTION, selectionBlockOf } from "./closingModel";
+import { closeTask, putChangedPlan, reloadClosingPlan, useClosingPlan } from "./closingStore";
 
 export type Closing = ReturnType<typeof useClosing>;
 
 export function useClosing(projectId: number, number: number, to: ClosingBody["to"]) {
-  const { data: plan, error } = useClosingPlan(projectId, number);
+  const { data: base, error } = useClosingPlan(projectId, number, []);
   const [selection, setSelection] = useState(NO_SELECTION);
   const [busy, setBusy] = useState(false);
   /** 見せたあとで変わったので、消さずに出し直した理由 */
   const [changed, setChanged] = useState<string | null>(null);
+  // 2 つ以上のブランチを消すと選んだら、まとめて数え直した計画を使う（届くまでは選ぶ前の計画を出し、押せなくする）
+  const counted = useClosingPlan(projectId, number, deletingBranchesOf(base, selection));
+  const plan = counted.data ?? base;
+  const recounting = counted.data === undefined && counted.error === undefined;
   return {
     to,
     plan,
@@ -23,8 +27,8 @@ export function useClosing(projectId: number, number: number, to: ClosingBody["t
     setSelection,
     busy,
     changed,
-    /** この選びのままでは片付けられない理由。調べられなかったときは、何も消さずに進められる */
-    blocked: plan === undefined ? (error === undefined ? "残っているものを調べています" : null) : selectionBlockOf(plan, selection),
+    /** この選びのままでは片付けられない理由。調べられなかったときは、何も消さずに進められる（数え直せなかったときは、押したときにコアが確かめる） */
+    blocked: plan === undefined ? (error === undefined ? "残っているものを調べています" : null) : recounting ? "消すと失うものを数え直しています" : selectionBlockOf(plan, selection),
     /** ほかの操作の間も、ボタンを止める（重ねて頼まない） */
     run<T>(work: () => Promise<T>): Promise<T> {
       setBusy(true);
@@ -40,6 +44,7 @@ export function useClosing(projectId: number, number: number, to: ClosingBody["t
         archive_chats: selection.archive,
         picks: plan === undefined ? [] : closingPicksOf(plan, selection),
       });
+      if (outcome?.kind === "changed") putChangedPlan(projectId, number, deletingBranchesOf(outcome.plan, selection), outcome.plan);
       setChanged(outcome?.kind === "changed" ? outcome.reason : null);
       return outcome;
     },

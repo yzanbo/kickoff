@@ -10,7 +10,7 @@ import { parseId } from "@/foundation/core/http/input";
 import { idsBody } from "@/foundation/core/http/zodParts";
 import type { TaskChats } from "./chats";
 import type { TaskClosings } from "./closing/index";
-import { closingBodySchema } from "./closing/schemas";
+import { closingBodySchema, closingPlanQuery } from "./closing/schemas";
 import type { TaskEdits } from "./edits";
 import { GITHUB_WAIT_READ_MS, type TaskGitHubStatesApi } from "./githubStates";
 import type { TaskImports } from "./imports";
@@ -110,7 +110,7 @@ export function taskRoutes(d: {
         return s.detail(projectId, number);
       },
     },
-    "GET /api/projects/:projectId/tasks/:number/cleanup": { run: ({ projectId, number }) => closings.planOf(projectId, number) },
+    "GET /api/projects/:projectId/tasks/:number/cleanup": { query: closingPlanQuery, run: ({ projectId, number, query }) => closings.planOf(projectId, number, query.deleting?.split(" ") ?? []) },
     "POST /api/projects/:projectId/tasks/:number/cleanup": {
       body: closingBodySchema,
       run: ({ projectId, number, body }) => closings.close(projectId, number, body),

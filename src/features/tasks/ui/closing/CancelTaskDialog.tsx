@@ -8,7 +8,7 @@ import { DialogActions } from "@/foundation/ui/kit/DialogActions";
 import { dialogKeys } from "@/foundation/ui/kit/keys";
 import { askDialog } from "@/foundation/ui/kit/openDialog";
 import { ClosingFields } from "./ClosingFields";
-import { closingResultLines } from "./closingModel";
+import { closingResultLines, keptChatsLines } from "./closingModel";
 import { useClosing } from "./useClosing";
 
 /** 取消の理由（省ける）と片付けを聞いて、取消にする。やめた・断られたら null */
@@ -17,7 +17,7 @@ export const askCancelTask = (projectId: number, task: TaskSummary): Promise<Tas
 
 /**
  * 取消のダイアログ。コアは取消へ移してから片付けるので、失うものが増えていたら取消にせずに、開いたまま選び直してもらう。
- * 取消にしたあとの片付けの失敗は、もう選び直す場所がないので、閉じてからお知らせで出す
+ * 取消にしたあとの片付けの失敗と、作業中なので残したチャットは、もう選び直す場所がないので、閉じてからお知らせで出す
  */
 function CancelTaskDialog({ projectId, task, done }: { projectId: number; task: TaskSummary; done: (detail: TaskDetail | null) => void }) {
   const [reason, setReason] = useState(task.cancel_reason ?? "");
@@ -30,9 +30,9 @@ function CancelTaskDialog({ projectId, task, done }: { projectId: number; task: 
       if (outcome === null || outcome.kind === "changed") return;
       done(outcome.task);
       if (outcome.kind === "partial") {
-        const { failed, done: finished } = closingResultLines(outcome.result);
-        await alert("取消にしましたが、片付けられなかったものがあります", [...failed, ...finished].join("\n"));
-      }
+        const { failed, kept, done: finished } = closingResultLines(outcome.result);
+        await alert("取消にしましたが、片付けられなかったものがあります", [...failed, ...kept, ...finished].join("\n"));
+      } else if (outcome.kept_chats.length > 0) await alert("取消にしました", keptChatsLines(outcome.kept_chats).join("\n"));
     });
   };
   return (

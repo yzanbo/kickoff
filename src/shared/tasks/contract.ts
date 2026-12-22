@@ -58,8 +58,11 @@ export const taskContract = {
    * チャットのアーカイブとワークツリーの片付けは POST …/cleanup）
    */
   "PATCH /api/projects/:projectId/tasks/:number": route<TaskPatch, TaskDetail>(),
-  /** 片付けの計画（つないだチャットの様子と、そのチャットがいま使っているワークツリー。git を呼ぶので、1 件の画面を開いたときに読む） */
-  "GET /api/projects/:projectId/tasks/:number/cleanup": route<never, ClosingPlan>(),
+  /**
+   * 片付けの計画（つないだチャットの様子と、そのチャットがいま使っているワークツリー。git を呼ぶので、1 件の画面を開いたときに読む）。
+   * deleting = 消すと選んでいるブランチ（空白でつなぐ。まとめて除いて、たどれなくなるコミットを数える）
+   */
+  "GET /api/projects/:projectId/tasks/:number/cleanup": route<never, ClosingPlan, { deleting?: string }>(),
   /**
    * 選んだものを片付ける（最後まで待って答える）。to = 片付けたあとの状態（null ならいまのままで、知らせを消す）。見せたときから失うものが増えた・ブランチが変わったなどなら、
    * 何も変えずに changed（新しい計画）。一部でもできなければ partial で、完了・知らせを消すまでは進めない（取消は、確かめのあと先に移す）。

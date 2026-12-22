@@ -77,6 +77,35 @@ test("変更があるか調べられないワークツリーは、調べられ�
   assert.equal(fs.existsSync(wt), false);
 });
 
+test("ブランチから外れたワークツリーのコミットを数えられなければ、失うものとして控えに入れる", async () => {
+  const ctx = setup();
+  const { project, store } = ctx;
+  const repo = project.repo_path;
+  const { wt } = await worktreeChat(ctx, "feat/uncounted");
+  gitIn(wt)("checkout", "-q", "--detach");
+  gitIn(wt)("commit", "-q", "--allow-empty", "-m", "どのブランチにもない");
+  const lost = gitIn(wt)("rev-parse", "HEAD").trim();
+  // ないコミットを指すタグがあると、数える git rev-list だけが失敗する
+  fs.writeFileSync(path.join(repo, ".git/refs/tags/broken"), `${"1".repeat(40)}\n`);
+  assert.equal((await remove(ctx, wt, false)).status, 200);
+  assert.equal(store.trash.list(project.id).length, 1);
+  assert.equal(gitIn(repo)("rev-parse", refs(repo)).trim(), lost);
+});
+
+test("消すのに途中で失敗したら、印も消している途中の扱いも外れる。直せば、もう一度消せる", async () => {
+  const ctx = setup();
+  const { chatId, wt } = await worktreeChat(ctx, "feat/stuck");
+  // Git の管理フォルダを書き込めなくすると、ゴミ箱へ移せない
+  const git = gitIn(wt)("rev-parse", "--absolute-git-dir").trim();
+  fs.chmodSync(git, 0o500);
+  const failed = await remove(ctx, wt, true).finally(() => fs.chmodSync(git, 0o700));
+  assert.ok(failed.status >= 400, JSON.stringify(failed.body));
+  assert.deepEqual([fs.existsSync(wt), ctx.runner.occupiedBy(chatId), (await chatOf(ctx, chatId)).worktree_path], [true, null, wt]);
+  await ctx.runner.enterWorkplace(wt, async () => {});
+  assert.equal((await remove(ctx, wt, true)).status, 200);
+  assert.equal(fs.existsSync(wt), false);
+});
+
 test("消す前の確かめは、ブランチから外れたワークツリーの、どのブランチにもないコミットを数える", async () => {
   const ctx = setup();
   const { wt } = await worktreeChat(ctx, "feat/loose");

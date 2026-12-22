@@ -23,6 +23,8 @@ export type ClosingItem = {
   locked: boolean;
   /** ここを使うチャットが作業中か（つないだものも、ほかのものも。作業中なら、消すほうを選べない） */
   working: boolean;
+  /** ここを使うチャット（つないだものも、ほかのものも。画面が、作業中が変わったときに計画を取り直すため） */
+  users: number[];
   loss: WorktreeLoss;
   /** このタスクにつないでいない、同じワークツリーを使うチャット（project = ほかのプロジェクトのタスクなら、その名前） */
   others: { tasks: { number: number; name: string; project: string | null }[]; chats: number; waiting: number };
@@ -91,10 +93,11 @@ export interface ClosingResult {
 }
 
 export type ClosingOutcome =
-  | { kind: "finished"; task: TaskDetail }
+  /** 全部済んだ（kept_chats = 作業中なので残したチャットの名前。取消のときだけ残りうる） */
+  | { kind: "finished"; task: TaskDetail; kept_chats: string[] }
   /** 何も変えていない（見せたあとで変わっていた）。新しい計画で出し直す */
   | { kind: "changed"; plan: ClosingPlan; reason: string }
-  /** 一部か全部ができなかった */
+  /** 一部か全部ができなかった（取消のほかでは、作業中のチャットを残したときも） */
   | { kind: "partial"; task: TaskDetail; result: ClosingResult };
 
 /** 要約に載せる片付けの知らせ（出さなければ null。Git を呼ばずに分かるものだけ。一覧はタスクの数だけ作るため） */

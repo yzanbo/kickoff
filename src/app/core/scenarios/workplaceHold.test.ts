@@ -12,10 +12,16 @@ import { tempDir } from "@/foundation/core/testing/tempDir";
 
 type Ctx = ReturnType<typeof setup>;
 
-/** Git のプロジェクトと、ワークツリーで動かして終わったチャット */
+/** Git のプロジェクトと、ワークツリーで動かして終わったチャット（サブエージェント a1 を 1 つ動かした） */
 async function worktreeChat(ctx: Ctx, branch = "feat/held") {
   gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "a\n" } });
+  ctx.provider.emits = [
+    { type: "tool_use", id: "tu1", name: "Agent", input: { description: "調査", prompt: "調べて", subagent_type: "Explore" } },
+    { type: "subagent", task_id: "a1", tool_use_id: "tu1", description: "調査", status: "completed", summary: "3 件" },
+    { type: "tool_result", tool_use_id: "tu1", content: "3 件", is_error: false },
+  ];
   const chatId = await sendAndWait(ctx, { projectId: ctx.project.id, text: "並行で", body: { new_worktree_branch: branch } });
+  ctx.provider.emits = [];
   return { chatId, wt: (await chatOf(ctx, chatId)).worktree_path! };
 }
 
@@ -26,6 +32,7 @@ const usersOf = (ctx: Ctx, wt: string) => ctx.store.chats.inWorktree(ctx.project
 const ENTRANCES: Record<string, (ctx: Ctx, at: { chatId: number; wt: string; other: number }) => Promise<{ status: number; body: unknown }>> = {
   新しいチャット: (ctx, { wt }) => ctx.api("POST /api/projects/:projectId/chats", { params: { projectId: ctx.project.id }, body: { text: "ここで", worktree_path: wt } }),
   子チャット: (ctx, { chatId }) => ctx.api("POST /api/chats/:chatId/children", { params: { chatId }, body: { text: "寄り道", inherit: false } }),
+  サブエージェントから開く子チャット: (ctx, { chatId }) => ctx.api("POST /api/chats/:chatId/subagents/:agentId/children", { params: { chatId, agentId: "a1" }, body: { text: "どうだった？" } }),
   分岐: async (ctx, { chatId }) => ctx.api("POST /api/chats/:chatId/fork", { params: { chatId }, body: { event_id: await lastResult(ctx, chatId) } }),
   作業場所の移し: (ctx, { other, wt }) => ctx.api("POST /api/chats/:chatId/workplace", { params: { chatId: other }, body: { worktree_path: wt } }),
   "AI で整える": (ctx, { wt }) => ctx.api("POST /api/projects/:projectId/git/worktrees/env-setup", { params: { projectId: ctx.project.id }, body: { path: wt } }),

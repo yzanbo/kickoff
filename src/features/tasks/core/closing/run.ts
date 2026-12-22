@@ -7,7 +7,7 @@ import type { GitWorktree } from "@shared/foundation/workplace";
 import type { Project } from "@shared/projects/types";
 import { CLOSING_NOT_SHOWN, closingWaitNote, type ClosingBody, type ClosingPick, type ClosingPlan, type ClosingResult, worktreeNameOf } from "@shared/tasks/closing";
 import { doneEntryBlockReason } from "@shared/tasks/flow";
-import { countOrZero,type WorktreeLoss } from "@shared/worktrees/loss";
+import { countOrZero, type WorktreeLoss } from "@shared/worktrees/loss";
 import type { ChatRunner, ChatStoreDeps, WorkplaceHold } from "@/features/chat/core/index";
 import { Conflict } from "@/foundation/core/errors";
 import type { TaskChats } from "@/features/tasks/core/chats";
@@ -28,7 +28,7 @@ export interface ClosingRunDeps {
 }
 
 /** 片付けた答え（1 件の画面の中身はルートが足す） */
-export type ClosingDone = { kind: "finished" } | { kind: "changed"; plan: ClosingPlan; reason: string } | { kind: "partial"; result: ClosingResult };
+export type ClosingDone = { kind: "finished"; kept_chats: string[] } | { kind: "changed"; plan: ClosingPlan; reason: string } | { kind: "partial"; result: ClosingResult };
 
 /** 消すと選んだワークツリー（worktree = いまの一覧の行。もうなければ null） */
 interface Target {
@@ -129,7 +129,7 @@ export function createClosingRun(d: ClosingRunDeps) {
       result.kept_chats = archived.kept;
       result.failures.push(...archived.refused.map((r) => ({ kind: "archive" as const, ...r })));
     }
-    if (result.failures.length > 0) return { kind: "partial", result };
+    if (result.failures.length > 0 || (rule.waitsForWorking && result.kept_chats.length > 0)) return { kind: "partial", result };
     if (body.to !== null && !rule.movesFirst) {
       try {
         await d.edits.setState(project, number, body.to, "user", { via: "menu", closing: true });
@@ -139,7 +139,7 @@ export function createClosingRun(d: ClosingRunDeps) {
       }
     }
     if (body.to === null) s.tasks.update(t.id, NO_CLOSING_MARK);
-    return { kind: "finished" };
+    return { kind: "finished", kept_chats: result.kept_chats };
   };
 
   return async (project: Project, number: number, body: ClosingBody): Promise<ClosingDone> => {

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "vitest";
+import { test, vi } from "vitest";
 import { CLOSING_RUNNING_NOTE, type ClosingBody, type ClosingItem, type ClosingOutcome, type ClosingPick, type ClosingPlan } from "@shared/tasks/closing";
 import type { TaskDetail, TaskPatch } from "@shared/tasks/types";
 import { setup, until } from "@/app/core/testing/testServer";
@@ -38,7 +38,7 @@ async function tasksIn(ctx: Ctx) {
     return {
       patch,
       link,
-      plan: async () => (await ctx.api("GET /api/projects/:projectId/tasks/:number/cleanup", { params })).body as ClosingPlan,
+      plan: async (deleting?: string) => (await ctx.api("GET /api/projects/:projectId/tasks/:number/cleanup", { params, query: { deleting } })).body as ClosingPlan,
       state: async () => ((await ctx.api("GET /api/projects/:projectId/tasks/:number", { params })).body as TaskDetail).task.state,
       close: async (body: Partial<ClosingBody>) => {
         const res = await ctx.api("POST /api/projects/:projectId/tasks/:number/cleanup", { params, body: { to: "done", archive_chats: false, picks: [], window_id: null, ...body } });
@@ -99,7 +99,7 @@ test("見せたあとで変更が増えた・ブランチが変わった・消�
   assert.equal((await close(fourth)).kind, "finished");
 });
 
-test("同じコミットを指すブランチを 2 つ一緒に消すときは、どちらも残らないものとして数え、出し直す", async () => {
+test("同じコミットを指すブランチを 2 つ一緒に消すときは、どちらも残らないものとして数え、出し直す。消すと選んだブランチを渡して計画を取り直しても、同じ数で、そのまま片付けられる", async () => {
   const ctx = setup();
   const { task, chatIn, branches } = await tasksIn(ctx);
   const [a, b] = [await chatIn("feat/a"), await chatIn("feat/b")];
@@ -113,8 +113,10 @@ test("同じコミットを指すブランチを 2 つ一緒に消すときは�
   if (again.kind !== "changed") throw new Error(`出し直していない: ${JSON.stringify(again)}`);
   assert.deepEqual(again.plan.items.map((i) => i.loss.only_here), [{ ok: true, count: 1 }, { ok: true, count: 1 }]);
   assert.ok(branches().includes("feat/a") && branches().includes("feat/b"));
-  // 見せ直した数で選べば消せる
-  assert.equal((await t.close({ picks: again.plan.items.map((i) => pickOf(i)) })).outcome.kind, "finished");
+  // 見せ直した数のまま取り直し、それを選べば消せる
+  const reloaded = await t.plan("feat/a feat/b");
+  assert.deepEqual(reloaded.items, again.plan.items);
+  assert.equal((await t.close({ picks: reloaded.items.map((i) => pickOf(i)) })).outcome.kind, "finished");
   assert.ok(!branches().includes("feat/a") && !branches().includes("feat/b"));
 });
 
@@ -140,6 +142,46 @@ test("一部だけ消せなければ、残りは消し、しまわず・完了�
   assert.equal(await t.state(), "done");
 });
 
+test("ブランチから外れたワークツリー: コミットを数えられないあいだは消さずに出し直し、数えられたら、控えに入れて消す", async () => {
+  const ctx = setup();
+  const { task, chatIn } = await tasksIn(ctx);
+  const repo = ctx.project.repo_path;
+  const { id, wt } = await chatIn("feat/loose");
+  const t = await task(1, [id]);
+  gitIn(wt)("checkout", "-q", "--detach");
+  gitIn(wt)("commit", "-q", "--allow-empty", "-m", "どのブランチにもない");
+  const seen = await t.plan();
+  assert.deepEqual([seen.items[0].branch, seen.items[0].loss.only_here], [null, { ok: true, count: 1 }]);
+  // ないコミットを指すタグがあると、数える git rev-list だけが失敗する
+  const broken = path.join(repo, ".git/refs/tags/broken");
+  fs.writeFileSync(broken, `${"1".repeat(40)}\n`);
+  const refused = (await t.close({ picks: [pickOf(seen.items[0], { delete_branch: false })] })).outcome;
+  if (refused.kind !== "changed") throw new Error(`出し直していない: ${JSON.stringify(refused)}`);
+  assert.match(refused.reason, /調べられませんでした/);
+  assert.deepEqual([refused.plan.items[0].loss.only_here.ok, fs.existsSync(wt), await t.state()], [false, true, "done_checking"]);
+  gitIn(repo)("update-ref", "--no-deref", "-d", "refs/tags/broken");
+  const again = await t.plan();
+  assert.equal((await t.close({ picks: [pickOf(again.items[0], { delete_branch: false })] })).outcome.kind, "finished");
+  assert.deepEqual([fs.existsSync(wt), await t.state()], [false, "done"]);
+  assert.match(ctx.store.trash.list(ctx.project.id)[0].label, /取り込んでいないコミット 1 個/);
+});
+
+test("ワークツリーは消せたが、チャットの会話を本体へ引き継げなければ、そのチャットの名前を返して完了にしない。チャットは本体で動く", async () => {
+  const ctx = setup();
+  const { task, chatIn } = await tasksIn(ctx);
+  const { id, wt } = await chatIn("feat/lost");
+  const t = await task(1, [id]);
+  const plan = await t.plan();
+  vi.spyOn(ctx.store.chats, "setWorkplace").mockImplementationOnce(() => {
+    throw new Error("書き込めません");
+  });
+  const { outcome } = await t.close({ archive_chats: true, picks: [pickOf(plan.items[0])] });
+  if (outcome.kind !== "partial") throw new Error(`一部の失敗になっていない: ${JSON.stringify(outcome)}`);
+  const chat = await chatOf(ctx, id);
+  assert.deepEqual([outcome.result.removed.length, outcome.result.failures], [1, [{ kind: "move_chat", name: chat.title, reason: "書き込めません" }]]);
+  assert.deepEqual([fs.existsSync(wt), chat.worktree_path, chat.archived_at, await t.state(), ctx.runner.occupiedBy(id)], [false, null, null, "done_checking", null]);
+});
+
 test("片付けている間は、そのタスクの状態・チャットのつながり・二度目の片付けを断る。同じワークツリーを別のタスクから片付けるのも断る", async () => {
   const ctx = setup();
   const { task, chatIn } = await tasksIn(ctx);
@@ -149,6 +191,7 @@ test("片付けている間は、そのタスクの状態・チャットのつ�
   const [t1, t2] = [await task(1, [id]), await task(2, [other])];
   await queue(ctx, other);
   const plan = await t1.plan();
+  assert.deepEqual(plan.items[0].users, [id, other]);
   assert.deepEqual(plan.items[0].others, { tasks: [{ number: 2, name: "片付け 2", project: null }], chats: 1, waiting: 1 });
   const plan2 = await t2.plan();
   const closing = t1.close({ picks: [pickOf(plan.items[0])] });

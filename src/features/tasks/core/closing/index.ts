@@ -13,8 +13,8 @@ export function createTaskClosings(d: Omit<ClosingRunDeps, "plans" | "chats" | "
   const plans = createClosingPlans(d);
   const run = createClosingRun({ ...d, plans });
   return {
-    /** 何が残っているか */
-    planOf: (project: Project, number: number): Promise<ClosingPlan> => plans.planOf(project, s.require(project, number)),
+    /** 何が残っているか（deleting = 消すと選んでいるブランチ。まとめて数えないと、取り直したときに、片付ける直前の確かめと数が食い違う） */
+    planOf: (project: Project, number: number, deleting: readonly string[]): Promise<ClosingPlan> => plans.planOf(project, s.require(project, number), deleting),
     /** 選んだものを片付ける（最後まで待って答える） */
     async close(project: Project, number: number, body: ClosingBody): Promise<ClosingOutcome> {
       const done = await run(project, number, body);

@@ -70,9 +70,10 @@ export function closingBackOf(t: Pick<TaskRow, "state" | "cleanup_notice_at">, n
 
 /** 使い方ごとの違い（手順の中で状態を見て枝分かれさせないため、ここに並べる） */
 export interface ClosingRule {
-  /** つないだチャットにも印を付け、待っている再開を先に取り消す（false = 残すチャットの作業は止めない。取消の再開は、状態を移したときに取り消す） */
+  /** つないだチャットにも印を付け、待っている再開を先に取り消す（false = 残すチャットの作業は止めない。取消の再開は、状態を移したときに取り消す）。
+   * 知らせの［片付ける］でも取り消すのは、AI が取消にしたあとで、そのチャットに待ちが残ることがあるため（移した AI のチャットは作業中なので、移したときの取り消しから除く） */
   holdsChats: boolean;
-  /** つないだチャットが作業中なら断る */
+  /** つないだチャットが作業中なら断る（作業が終わるのを待つ使い方なので、しまえずに残ったチャットがあれば、済んだことにもしない） */
   waitsForWorking: boolean;
   /** 確かめのあと、消す前に状態を移す（false = 全部済んでから移す） */
   movesFirst: boolean;
@@ -83,7 +84,7 @@ export interface ClosingRule {
 export const CLOSING_RULES: Record<NonNullable<ClosingBody["to"]> | "stay", ClosingRule> = {
   done: { holdsChats: true, waitsForWorking: true, movesFirst: false, reshowsWhenOccupied: false },
   cancelled: { holdsChats: false, waitsForWorking: false, movesFirst: true, reshowsWhenOccupied: true },
-  stay: { holdsChats: false, waitsForWorking: true, movesFirst: false, reshowsWhenOccupied: false },
+  stay: { holdsChats: true, waitsForWorking: true, movesFirst: false, reshowsWhenOccupied: false },
 };
 
 export const emptyResult = (): ClosingResult => ({ removed: [], dropped: 0, archived: 0, kept_chats: [], failures: [] });

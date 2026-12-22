@@ -251,14 +251,28 @@ test("取消に着いたら、つないだチャットの待っている再開�
   assert.equal(runner.waitsToResume(child), false);
 });
 
-test("人が取消にする片付け: 作業中の家系は残して取消にし、残したことは失敗に数えない", async () => {
+test("［片付ける］は、アーカイブを選ばなくても、残っている再開をやめる（移した AI のチャットは作業中なので、取消に着いたときの取り消しから除かれている）", async () => {
+  const { runner, notice, cleanup, link, aiChat, implementing } = setupCleanup();
+  await implementing();
+  const ai = await aiChat("実装");
+  await link(ai.id);
+  await ai.move("cancelled");
+  await runner.message(ai.id, { text: "あとで", when: "later", hold: true });
+  assert.equal((await notice())?.waiting, 1);
+  assert.equal(finished(await cleanup(false)).task.closing, null);
+  assert.deepEqual([runner.waitsToResume(ai.id), runner.queueState(ai.id).paused, runner.queueState(ai.id).messages.map((m) => m.text)], [false, true, ["あとで"]]);
+});
+
+test("人が取消にする片付け: 作業中の家系は残して取消にし、残したことは失敗に数えず、名前を返す", async () => {
   const { detail, link, chat, close, keepBusy, implementing, archived } = setupCleanup();
   await implementing();
   const [idle, busy] = [chat("終わった"), chat("作業中")];
   await link(idle);
   await link(busy);
   const finish = await keepBusy(busy);
-  const done = finished(await close({ to: "cancelled", cancel_reason: "いらない", archive_chats: true }));
+  const res = await close({ to: "cancelled", cancel_reason: "いらない", archive_chats: true });
+  const done = finished(res);
+  assert.deepEqual((res.body as Extract<ClosingOutcome, { kind: "finished" }>).kept_chats, ["作業中"]);
   assert.deepEqual([done.task.state, done.task.cancel_reason, archived(done)], ["cancelled", "いらない", [[idle, true], [busy, false]]]);
   await finish();
   assert.equal((await detail()).task.closing, null);

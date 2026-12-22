@@ -37,7 +37,7 @@ import { createPorts } from "@/features/ports/core/index";
 import { createVisuals } from "@/features/visuals/core/index";
 import { createRemoteImages } from "@/features/remoteImages/core/index";
 import { createNotes, projectNoteFolder, type NotesApi } from "@/features/notes/core/index";
-import { createTasks } from "@/features/tasks/core/index";
+import { createTasks, type TasksApi } from "@/features/tasks/core/index";
 import { createDatabase } from "@/features/database/core/index";
 import { createBrowser } from "@/features/browser/core/index";
 import { deviceEventTypes } from "@shared/foundation/contract";
@@ -64,6 +64,7 @@ export interface AppAssembly extends AssembledCore {
     github: GitHubApi;
     notes: NotesApi;
     workplaceMove: WorkplaceMoveApi;
+    tasks: TasksApi;
   };
   runningChats(): { id: number; title: string }[];
   /** 終わるときに待つ裏の仕事の数（メインが終了の上限を延ばすかを決める） */
@@ -234,6 +235,9 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
       },
       get workplaceMove() {
         return existing(workplaceMove).api;
+      },
+      get tasks() {
+        return existing(tasks).api;
       },
     },
     runningChats: () => (chat.built ? chat().api.runner.busyChats() : []),

@@ -58,10 +58,11 @@ function WorktreeField({ view, disabled, change }: { view: ClosingItemView; disa
 
 /** 前回の片付けの結果（できなかったことと、済んだこと） */
 export function ClosingResultNote({ result }: { result: ClosingResult }) {
-  const { failed, done } = closingResultLines(result);
+  const { failed, kept, done } = closingResultLines(result);
   return (
     <>
       <Lines lines={failed} className="error" role="alert" />
+      <Lines lines={kept} className="warn-text" />
       <Lines lines={done} className="muted" />
     </>
   );

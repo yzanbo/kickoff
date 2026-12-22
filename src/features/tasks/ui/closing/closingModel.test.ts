@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { ClosingItem, ClosingPlan } from "@shared/tasks/closing";
 import type { Counted, WorktreeLoss } from "@shared/worktrees/loss";
-import { archiveHelpOf, closingItemView, closingPicksOf, closingResultLines, commitsWarningOf, NO_SELECTION, selectionBlockOf, waitingNoteOf, withChoice, withExtra } from "./closingModel";
+import { archiveHelpOf, changesUsers, changesWorking, closingItemView, closingPicksOf, closingResultLines, commitsWarningOf, deletingBranchesOf, NO_SELECTION, selectionBlockOf, waitingNoteOf, withChoice, withExtra } from "./closingModel";
 
 const n = (count: number): Counted => ({ ok: true, count });
 const loss = (patch: Partial<WorktreeLoss> = {}): WorktreeLoss => ({ tip: "a", detached: false, changes: n(0), unpushed: n(0), only_here: n(0), has_remote: true, pushed: true, ...patch });
@@ -12,6 +12,7 @@ const item = (patch: Partial<ClosingItem> = {}): ClosingItem => ({
   branch: "feat",
   locked: false,
   working: false,
+  users: [1],
   loss: loss(),
   others: { tasks: [], chats: 0, waiting: 0 },
   extras: { compose_names: [], db_connections: [], terminals: [] },
@@ -59,6 +60,32 @@ test("送る形: 残すものは送らない。見せたもの（ブランチ・
   assert.deepEqual(closingPicksOf(plan(item({ path: "/w/other" })), BOTH), []);
 });
 
+test("「ブランチも消す」を選んだあとでブランチから外れたら、「残す」と読む（印・送る形・渡すブランチ・確かめの文）。「ワークツリーだけ」は残る。ブランチへ戻れば、前の選びに戻る", () => {
+  const detached = item({ branch: null, loss: loss({ detached: true, only_here: n(1) }) });
+  const view = closingItemView(detached, BOTH);
+  assert.deepEqual([view.choice, view.notes, view.extras], ["keep", [], []]);
+  assert.deepEqual([closingPicksOf(plan(detached), BOTH), commitsWarningOf(plan(detached), BOTH), selectionBlockOf(plan({ ...detached, locked: true }), BOTH)], [[], null, null]);
+  assert.deepEqual([closingItemView(detached, FOLDER).choice, closingPicksOf(plan(detached), FOLDER).map((p) => p.delete_branch)], ["folder", [false]]);
+  assert.equal(closingItemView(item(), BOTH).choice, "both");
+});
+
+test("まとめて数え直すブランチは、ワークツリーが 2 つ以上あるときに、ブランチも消すと選んだもの（名前の順）", () => {
+  const [a, b] = [item({ path: "/w/a", branch: "a" }), item({ path: "/w/b", branch: "b" })];
+  const both = withChoice(withChoice(NO_SELECTION, "/w/b", "both"), "/w/a", "both");
+  assert.deepEqual(deletingBranchesOf(plan(b, a), both), ["a", "b"]);
+  assert.deepEqual(deletingBranchesOf(plan(b, a), withChoice(both, "/w/a", "folder")), ["b"]);
+  assert.deepEqual([deletingBranchesOf(plan(a), both), deletingBranchesOf(undefined, both)], [[], []]);
+});
+
+test("計画を取り直すきっかけ: ワークツリーを使うチャットの出入りと、作業の始まり・終わり。関わらないチャットと、変わっていない様子では取り直さない", () => {
+  const used = plan(item({ users: [1, 2], working: true }), item({ path: "/w/idle", users: [3] }));
+  assert.deepEqual(
+    [{ id: 1, worktree_path: "/w/feat" }, { id: 1, worktree_path: null }, { id: 9, worktree_path: "/w/feat" }, { id: 9, worktree_path: null }].map((c) => changesUsers(used, c)),
+    [false, true, true, false],
+  );
+  assert.deepEqual([changesWorking(used, 1, true), changesWorking(used, 1, false), changesWorking(used, 3, true), changesWorking(used, 3, false), changesWorking(used, 9, true)], [false, true, true, false, false]);
+});
+
 test("失うものを調べられなければ、その消し方では片付けられない。たどれなくなるコミットがあるときだけ、もう一度確かめる", () => {
   const unknown = plan(item({ loss: loss({ only_here: { ok: false, reason: "だめ" } }) }));
   assert.equal(selectionBlockOf(unknown, FOLDER), null);
@@ -74,18 +101,19 @@ test("失うものを調べられなければ、その消し方では片付け�
 test("アーカイブの添え書き・再開待ちの注意・結果の文", () => {
   assert.match(archiveHelpOf({ chats: 2, pinned: 1 }), /^タスクのチャット 2 件（作業中のものはアーカイブしません）。固定したチャット 1 件も/);
   assert.equal(waitingNoteOf(0, "cancelled"), null);
-  assert.equal(waitingNoteOf(2, null), null);
+  assert.equal(waitingNoteOf(2, null), "再開を待っているチャットが 2 件あります。片付けると、再開を取り消します。");
   assert.equal(waitingNoteOf(2, "cancelled"), "再開を待っているチャットが 2 件あります。取消にすると、再開を取り消します。");
   assert.deepEqual(
     closingResultLines({
       removed: [{ name: "a", branch_deleted: true }, { name: "b", branch_deleted: false }],
       dropped: 1,
       archived: 0,
-      kept_chats: [],
+      kept_chats: ["調べもの", "レビュー"],
       failures: [{ kind: "worktree", name: "c", reason: "だめ" }, { kind: "state", name: "完了", reason: "作業中" }],
     }),
     {
       failed: ["ワークツリー「c」を消せませんでした: だめ", "「完了」に移せませんでした: 作業中"],
+      kept: ["作業中なので、アーカイブせずに残しました: 調べもの・レビュー"],
       done: ["消しました: a（ブランチも）・b", "1 件の再開を取り消しました（指示は、止めた送信待ちに残っています）"],
     },
   );

@@ -1,0 +1,163 @@
+// 片付けの途中で起きること: ほかの操作の断り・アプリの終わり・しまえなかった・残した・完了へ移せなかった。ワークツリーを消す所だけを偽物にして、消している間に起こす。
+// 本物のワークツリーで通す筋書きは src/app/core/scenarios/taskClosing.test.ts、知らせとチャットだけの片付けは routes.cleanup.test.ts
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import type { GitWorktree } from "@shared/foundation/workplace";
+import { CLOSING_RUNNING_NOTE, type ClosingBody, type ClosingOutcome, type ClosingPlan } from "@shared/tasks/closing";
+import type { TaskDetail } from "@shared/tasks/types";
+import { isBusy, sendAndWait, untilIdle } from "@/features/chat/core/testing";
+import { errorOf, setup, until, watchTools } from "@/app/core/testing/testServer";
+
+const worktreeOf = (branch: string): GitWorktree => ({ path: `/w/${branch}`, root: `/w/${branch}`, branch, head: "a", main: false, locked: false, prunable: false, folder_missing: false });
+
+/**
+ * 完了確認のタスク 1 と、ワークツリー（branches）ごとに 1 つずつつないだチャット（ids）。片付けは、どれも消してアーカイブする。
+ * during = 1 つ目を消している間に起こすこと・checking = 片付け始めて、失うものを調べ直している間に起こすこと
+ */
+async function closingTask(branches: string[]) {
+  const ctx = setup({ features: ["tasks"] });
+  const projectId = ctx.project.id;
+  const params = { projectId, number: 1 };
+  const list = branches.map(worktreeOf);
+  const removed: string[] = [];
+  let during: () => Promise<void> = async () => {};
+  let checking: (() => Promise<void>) | null = null;
+  ctx.tasksApi.provideWorktrees({
+    list: async () => list.filter((w) => !removed.includes(w.path)),
+    usersOf: (w) => ctx.store.chats.inWorktree(projectId, w.path),
+    lossOf: async (_project, w) => {
+      await checking?.();
+      return { tip: w.head, detached: false, changes: { ok: true, count: 0 }, unpushed: { ok: true, count: 0 }, only_here: { ok: true, count: 0 }, has_remote: false, pushed: false };
+    },
+    extrasOf: () => ({ compose_names: [], db_connections: [], terminals: [] }),
+    remove: async (_project, w) => {
+      if (removed.length === 0) await during();
+      removed.push(w.path);
+      return { failedMoves: [] };
+    },
+  });
+  const chat = (title: string, parent?: number) =>
+    ctx.store.chats.create({ project_id: projectId, provider: "claude", title, status: "completed", ...(parent === undefined ? {} : { parent_chat_id: parent }) }).id;
+  assert.equal((await ctx.api("POST /api/projects/:projectId/tasks", { params: { projectId }, body: { name: "片付け" } })).status, 201);
+  assert.equal((await ctx.api("PATCH /api/projects/:projectId/tasks/:number", { params, body: { state: "done_checking", via: "menu" } })).status, 200);
+  const ids: number[] = [];
+  for (const w of list) {
+    const id = chat(`${w.branch} のチャット`);
+    ctx.store.chats.setWorkplace(id, w.path, w.branch);
+    assert.equal((await ctx.api("POST /api/projects/:projectId/tasks/:number/chats", { params, body: { chat_id: id } })).status, 201);
+    ids.push(id);
+  }
+  const state = async () => ((await ctx.api("GET /api/projects/:projectId/tasks/:number", { params })).body as TaskDetail).task.state;
+  /** 片付け中か（知らせのない状態では要約に出ないので、知らせを閉じるのが断られるかで見分ける） */
+  const running = async () => (await ctx.api("DELETE /api/projects/:projectId/tasks/:number/cleanup-notice", { params })).status === 409;
+  const close = async (body: Partial<ClosingBody> = {}) => {
+    const plan = (await ctx.api("GET /api/projects/:projectId/tasks/:number/cleanup", { params, query: {} })).body as ClosingPlan;
+    const picks = plan.items.map((i) => ({ kind: i.kind, path: i.path, branch: i.branch, delete_branch: true, seen: i.loss, down_volumes: false, drop_db_connections: false, close_terminals: false }));
+    return (await ctx.api("POST /api/projects/:projectId/tasks/:number/cleanup", { params, body: { to: "done", archive_chats: true, picks, window_id: null, ...body } })).body as ClosingOutcome;
+  };
+  const archived = (id: number) => ctx.store.chats.get(id)?.archived_at !== null;
+  return { ...ctx, stopApp: ctx.close, params, ids, removed, chat, state, running, close, archived, during: (fn: () => Promise<void>) => void (during = fn), checking: (fn: (() => Promise<void>) | null) => void (checking = fn) };
+}
+
+/** 一部ができなかった片付けの結果 */
+const partial = (outcome: ClosingOutcome) => {
+  if (outcome.kind !== "partial") throw new Error(`一部の失敗になっていない: ${JSON.stringify(outcome)}`);
+  return outcome.result;
+};
+
+test("片付けている間は、タスクの削除・チャットを外す・AI からの状態の移しを断る。済めば、できる", async () => {
+  const t = await closingTask(["a"]);
+  const tools = watchTools(t, t.mcpTools);
+  await sendAndWait(t, { projectId: t.project.id, text: "頼む" });
+  const servers = tools.lastTools();
+  const [id] = t.ids;
+  const refused: [string, number, string][] = [];
+  let byAi = "";
+  t.during(async () => {
+    const { params } = t;
+    const answers = {
+      削除: await t.api("DELETE /api/projects/:projectId/tasks/:number", { params }),
+      外す: await t.api("DELETE /api/projects/:projectId/tasks/:number/chats/:chatId", { params: { ...params, chatId: id } }),
+    };
+    for (const [name, res] of Object.entries(answers)) refused.push([name, res.status, errorOf(res)]);
+    byAi = await tools.call("edit_task", { kind: "state", number: 1, state: "implementing" }, servers).then(() => "通った", (e: Error) => e.message);
+  });
+  assert.equal((await t.close()).kind, "finished");
+  assert.deepEqual(refused, ["削除", "外す"].map((name) => [name, 409, CLOSING_RUNNING_NOTE]));
+  assert.ok(byAi.includes(CLOSING_RUNNING_NOTE), byAi);
+  assert.equal(await t.state(), "done");
+  assert.equal((await t.api("DELETE /api/projects/:projectId/tasks/:number/chats/:chatId", { params: { ...t.params, chatId: id } })).status, 200);
+});
+
+test("取消へ移す前の、失うものを調べ直している間は、頼むボタンも断る", async () => {
+  const t = await closingTask(["a"]);
+  const { params } = t;
+  const other = t.chat("頼む先");
+  assert.equal((await t.api("PATCH /api/projects/:projectId/tasks/:number", { params, body: { state: "impl_waiting", via: "menu" } })).status, 200);
+  const refused: [number, string][] = [];
+  t.checking(async () => {
+    if (!(await t.running())) return;
+    t.checking(null);
+    const res = await t.api("POST /api/projects/:projectId/tasks/:number/start-chat", { params, body: { chat_id: other, text: "実装して", kind: "execute" } });
+    refused.push([res.status, errorOf(res)]);
+  });
+  assert.equal((await t.close({ to: "cancelled" })).kind, "finished");
+  assert.deepEqual([refused, await t.state()], [[[409, CLOSING_RUNNING_NOTE]], "cancelled"]);
+});
+
+test("アプリを終えるところなら、消している 1 つは終えて、次のワークツリーへは進まない（完了確認のまま残す）", async () => {
+  const t = await closingTask(["a", "b"]);
+  t.during(() => t.stopApp());
+  const result = partial(await t.close());
+  assert.deepEqual([t.removed, result.removed.map((r) => r.name)], [["/w/a"], ["a"]]);
+  assert.deepEqual(result.failures, [{ kind: "worktree", name: "b", reason: "アプリを終えるので、消さずに残しました" }]);
+  assert.deepEqual([await t.state(), t.archived(t.ids[0])], ["done_checking", false]);
+});
+
+test("しまえないチャットがあれば、その名前と理由を返し、完了にしない（ほかはしまう）", async () => {
+  const t = await closingTask(["a", "b"]);
+  // 消している間に子チャットができ、別の片付けがその子に印を付けた
+  let release = () => {};
+  t.during(async () => {
+    release = t.runner.holdWorkplace({ roots: [], chatIds: [t.chat("子", t.ids[0])] }).release;
+  });
+  const result = partial(await t.close());
+  assert.deepEqual([result.archived, result.kept_chats, result.failures.map((f) => [f.kind, f.name])], [1, [], [["archive", "a のチャット"]]]);
+  assert.deepEqual([await t.state(), t.archived(t.ids[0]), t.archived(t.ids[1])], ["done_checking", false, true]);
+  release();
+  assert.equal((await t.close()).kind, "finished");
+});
+
+test("作業中になった子チャットの家系は、しまわずに残す。完了にはせず、残した名前を返す。取消なら、取消にして名前を返す", async () => {
+  for (const to of ["done", "cancelled"] as const) {
+    const t = await closingTask(["a"]);
+    const [id] = t.ids;
+    const release = t.provider.hold();
+    let child = 0;
+    t.during(async () => {
+      child = t.chat("子", id);
+      await t.runner.message(child, { text: "作業" });
+      await until(() => isBusy(t, child));
+    });
+    const outcome = await t.close({ to });
+    if (to === "done") {
+      const result = partial(outcome);
+      assert.deepEqual([result.kept_chats, result.failures, await t.state()], [["a のチャット"], [], "done_checking"]);
+    } else {
+      assert.ok(outcome.kind === "finished", JSON.stringify(outcome));
+      assert.deepEqual([outcome.kept_chats, await t.state()], [["a のチャット"], "cancelled"]);
+    }
+    assert.equal(t.archived(id), false);
+    release();
+    await untilIdle(t, child);
+  }
+});
+
+test("片付けは済んだのに完了へ移せなければ、済んだことと理由を返して、知らせに残す", async () => {
+  const t = await closingTask(["a"]);
+  // 断る道を通らずに状態が変わった（控えから戻したときなど）
+  t.during(async () => void t.store.db.prepare("UPDATE tasks SET state = 'implementing' WHERE number = 1").run());
+  const result = partial(await t.close());
+  assert.deepEqual([result.removed.length, result.archived, result.failures.map((f) => [f.kind, f.name])], [1, 1, [["state", "完了"]]]);
+  assert.equal(await t.state(), "implementing");
+});
