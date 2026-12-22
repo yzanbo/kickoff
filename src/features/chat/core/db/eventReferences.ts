@@ -1,4 +1,6 @@
-// 記録（chat_events）が指しているセッションと添付を、チャットをまたいで探す読み取り
+// 記録（chat_events）が指しているセッションと添付を、チャットをまたいで探す読み取り。
+// 部分索引 idx_chat_events_session・idx_chat_events_upload（schema.ts）で、関係する記録だけを読む。種類の一覧は索引の WHERE と並び順まで同じ、
+// 式は索引と同じ書き方にする（違うと、エラーも出ずに全部の記録を読む。eventIndex.test.ts が見張る）。一覧を変えるときは、新しい版の移行で索引も作り直す
 import type { DatabaseSync } from "node:sqlite";
 import type { ChatEventType } from "@shared/chat/chatEvent";
 
@@ -28,7 +30,7 @@ export function allSessionIds(db: DatabaseSync): Set<string> {
   );
 }
 
-/** ids のうち、チャットの session_id か記録が指しているもの（allSessionIds と同じ所を見る。ほかの Kickoff の DB にも使う） */
+/** ids のうち、チャットの session_id か記録が指しているもの（allSessionIds と同じ所を見る。ほかの Kickoff の DB にも使うので INDEXED BY は付けない。索引のない前の版の DB で例外になる） */
 export function sessionIdsAmong(db: DatabaseSync, ids: readonly string[]): Set<string> {
   if (ids.length === 0) return new Set();
   const marks = ids.map(() => "?").join(", ");

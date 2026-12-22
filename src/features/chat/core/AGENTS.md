@@ -33,3 +33,4 @@
 - `active_at` 更新と `failure_handling` 消去は `status` 変更時のみ。ゴミ箱は読み取り外（`sessionInUse` は数える）。
 - ターン頭は `result` 直後（`user` 不可）。消失時は `after_missing`。枠回復は時計で見る。
 - MCP 検証失敗は `host.ts` の `onInvalidInput` で通知し、`visual.parent` は `tool_result` 時に `setParent` で確定する。
+- `db/eventReferences.ts` の種類は部分索引と並び順も同じ（違うと黙って全件読み）。

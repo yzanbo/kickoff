@@ -6,6 +6,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { appDataDir } from "@/foundation/core/system/appEnv";
 import { realPathLoose } from "@/foundation/core/system/paths";
+import { timed } from "@/foundation/core/system/stallWatch";
 import { DB_FILE } from "@/foundation/core/db/db";
 import { sessionIdsAmong } from "@/features/chat/core/db/eventReferences";
 import type { RememberedSessionIds } from "@/features/chat/core/ports";
@@ -33,9 +34,10 @@ export function siblingSessionCheck(dataDir: string, appDataRoot: string): Sibli
 
 /**
  * 1 つの DB で使われている ID（読むだけで開く）。開けない・表や列が違う（相手の版が違う）ときは、すべて使っている扱いにする
- * （使っていない扱いにすると、相手のチャットが使う会話記録を片付けてしまうため）
+ * （使っていない扱いにすると、相手のチャットが使う会話記録を片付けてしまうため）。
+ * openDb を通らず SQL の名前が付かないので、詰まりの見張りに出る名前を全体に付ける
  */
-function usedIn(file: string, ids: string[], remembered: RememberedSessionIds): string[] {
+const usedIn = timed("chat:sessions-elsewhere", (file: string, ids: string[], remembered: RememberedSessionIds): string[] => {
   let db: DatabaseSync | null = null;
   try {
     db = new DatabaseSync(file, { readOnly: true });
@@ -45,4 +47,4 @@ function usedIn(file: string, ids: string[], remembered: RememberedSessionIds): 
   } finally {
     db?.close();
   }
-}
+});

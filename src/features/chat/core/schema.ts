@@ -11,7 +11,8 @@ import type { SkippedFile } from "@shared/chat/fileRestore";
  *   archived_with_parent は親と一緒にアーカイブした印、trashed_with は一緒にゴミ箱に入れた行（trash_items.id）。position は手動の並び（null = まだ並べていない）
  * - chat_events: 自分の発言とメインの AI の返答（type が user / サブエージェントでない text）の文は生成列 text に出し、全文検索の索引 chat_event_search
  *   （trigram で部分一致）はビュー chat_event_texts を中身にしてトリガーで追従させる。idx_chat_events_meta は記録の軽い形と大きさを data を解かずに読む覆う索引
- *   （式は店の SQL と同じに書く。チャットごとの読み取りはこれか主キーで引くので (chat_id, id) だけの索引は作らない。eventIndex.test.ts）
+ *   （式は店の SQL と同じに書く。チャットごとの読み取りはこれか主キーで引くので (chat_id, id) だけの索引は作らない。eventIndex.test.ts）。
+ *   チャットをまたいでセッションと添付を探す読み取り（db/eventReferences.ts）は、部分索引 idx_chat_events_session・idx_chat_events_upload（v37）で引く
  * - session_id: いまの AI（provider）のセッションの正（離れた AI のセッションの覚えは providerSwitch の表）
  * - agent_sessions: Kickoff が作ったセッションの覚え（チャットを消しても残す。使われなくなったら会話記録をゴミ箱へ）
  */
@@ -197,6 +198,16 @@ ALTER TABLE chats ADD COLUMN work_chain_id TEXT CHECK (work_chain_id <> '');
 ALTER TABLE chats ADD COLUMN work_chain_at TEXT CHECK ((work_chain_at IS NULL) = (work_chain_id IS NULL));
 ALTER TABLE chats ADD COLUMN creator_chain_id TEXT CHECK (creator_chain_id <> '');
 ALTER TABLE chats ADD COLUMN creator_chain_at TEXT CHECK ((creator_chain_at IS NULL) = (creator_chain_id IS NULL));
+`;
+
+/**
+ * v37: 記録が指すセッションと添付を、チャットをまたいで探すための部分索引（なければ、片付けのたびに全部の記録を読んでコアが止まる）。
+ * WHERE の種類は db/eventReferences.ts の一覧と並び順まで同じにする（違うと、エラーも出ずに使われない）。一覧を変えるときは、新しい版で索引を作り直す
+ * （ここに一覧の定数を読み込むと、流し終えた版の中身まで変わるので、文字のまま書く）
+ */
+export const CHAT_SCHEMA_V37 = `
+CREATE INDEX idx_chat_events_session ON chat_events(json_extract(data, '$.session_id')) WHERE type IN ('init', 'result', 'workplace_moved');
+CREATE INDEX idx_chat_events_upload ON chat_events(type) WHERE type IN ('user', 'approval_resolved', 'provider_switched', 'workplace_moved', 'transcript_handoff');
 `;
 
 /** file_snapshots の表の列（行の型は FileSnapshotRow） */
