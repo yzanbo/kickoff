@@ -26,8 +26,10 @@ export interface UseDocumentOptions<F extends DocumentFile = DocumentFile> {
   onSaved?(): void;
   /** 書きかけを捨てたとき（どこから捨てても。離れる前の確かめも） */
   onDiscarded?(): void;
-  /** 書きかけを保存に残す（ノートは残す・ファイルは渡さない＝残さない） */
+  /** 書きかけを保存に残す（渡さなければ残さない） */
   draft?: SettingFamily<DocumentDraft | null>;
+  /** アプリを終えるときに保存するかを聞くか（UnsavedEntry の exit） */
+  exit: UnsavedEntry["exit"];
   /** 未保存の登録簿に出す名前・置き場所（入れ物が UnsavedSurfaceContext で渡していればそちら） */
   title: string;
   surface: string;

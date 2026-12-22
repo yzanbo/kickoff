@@ -11,6 +11,7 @@ test("useDocument: 読み込むまでは loading で中身を持たない", () =
     const doc = useDocument({
       key: "1:a.md",
       source: { read: async () => ({ content: "本文", hash: "h1" }), write: async () => ({ hash: "h2" }) },
+      exit: "keep",
       title: "a.md",
       surface: "notes",
     });

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { editKeyColumns, editStatements } from "@shared/database/dbEdit";
 import { errorMessage } from "@shared/foundation/errors";
+import { stampOf } from "@shared/foundation/leave";
 import { DB_EDITS_MAX, DB_ENVIRONMENT_LABELS, type DbConnection, type DbRowEdit, type DbTableDetail } from "@shared/database/types";
 import { dbApi, dbAt } from "@/features/database/ui/api";
 import type { DbTableTab } from "@/features/database/ui/dbClientTabs";
@@ -10,7 +11,7 @@ import { registerUnsaved } from "@/foundation/ui/document/unsaved";
 import { confirm } from "@/foundation/ui/kit/ask";
 import { useDbClient } from "@/features/database/ui/state/dbClientContext";
 import { unsavedKey, unsavedTables } from "@/features/database/ui/state/tabFlags";
-import { buildEdits, editCounts, NO_EDITS, type TableEdits } from "./tableEdits";
+import { buildEdits, editCounts, editsAfterSave, NO_EDITS, type TableEdits } from "./tableEdits";
 import { clipSql, confirmByEnvName, useSqlWrite } from "@/features/database/ui/write/useSqlWrite";
 
 /**
@@ -22,6 +23,9 @@ export function useTableEdits(tab: DbTableTab, connection: DbConnection, detail:
   const [edits, setEdits] = useState<TableEdits>(NO_EDITS);
   // 保存は、書き直している欄を決めた直後のいちばん新しい変更で（描き直しを待たない）
   const latest = useRef(edits);
+  // 流している保存（重ねて頼まれたら、終わるのを待ってから、残った変更を保存する）
+  const running = useRef<Promise<boolean> | null>(null);
+  const [openId] = useState(() => crypto.randomUUID());
   const action = useAction<"save">();
   const saving = action.busy === "save";
   const write = useSqlWrite(connection, false);
@@ -59,12 +63,13 @@ export function useTableEdits(tab: DbTableTab, connection: DbConnection, detail:
   };
 
   const save = async (): Promise<boolean> => {
+    if (running.current) await running.current;
     // 書き直している欄があれば、先に決める（欄の blur で変更に入る）
     const active = document.activeElement;
     if (active instanceof HTMLTextAreaElement && active.classList.contains("db-grid-editor")) active.blur();
     const current = latest.current;
     const n = editCounts(current).total;
-    if (n === 0 || saving) return true;
+    if (n === 0) return true;
     if (connection.read_only && !write.on) {
       action.setError("読み取り専用の接続です。保存するには、上の「書き込む…」で読み取り専用を外してください");
       return false;
@@ -78,12 +83,19 @@ export function useTableEdits(tab: DbTableTab, connection: DbConnection, detail:
       return null;
     });
     if (!list) return false;
-    return action.run("save", async () => {
+    const done = action.run("save", async () => {
       await dbApi("POST /api/projects/:projectId/db-connections/:connectionId/edits", { ...dbAt(client.projectId, connection.id, worktree), body: { path: tab.path, table: tab.name, edits: list, write: write.on } });
-      latest.current = NO_EDITS;
-      setEdits(NO_EDITS);
+      // 保存している間に書き足した分は、未保存のまま残す
+      const { left, missed } = editsAfterSave(current, latest.current);
+      latest.current = left;
+      setEdits(left);
       write.touch();
       onSaved();
+      if (missed > 0) throw new Error(`保存している間に、足した行 ${missed.toLocaleString()} 件を書き換えました。その書き換えは保存していないので、表を見て書き直してください`);
+    });
+    running.current = done;
+    return done.finally(() => {
+      if (running.current === done) running.current = null;
     });
   };
 
@@ -103,17 +115,22 @@ export function useTableEdits(tab: DbTableTab, connection: DbConnection, detail:
   useEffect(
     () =>
       registerUnsaved({
-        key: flag,
+        // 同じ表を 2 つのウィンドウで開いていても、変更は別々なので、開いた所ごとに分ける
+        key: `${flag}\n${openId}`,
         surface,
         title: tab.name,
         dirty: () => editCounts(latest.current).total > 0,
-        save: () => saveRef.current(),
+        save: async () => ((await saveRef.current()) ? { ok: true, hash: null } : { ok: false }),
+        stamp: () => stampOf(JSON.stringify(latest.current)),
+        step: "confirm",
+        exit: "ask",
+        kept: () => false,
         discard: () => {
           latest.current = NO_EDITS;
           setEdits(NO_EDITS);
         },
       }),
-    [flag, surface, tab.name],
+    [flag, surface, tab.name, openId],
   );
 
   const isTable = detail?.kind === "table";

@@ -42,6 +42,7 @@ export function useFileDocument({ target, path, line, git, onSaved, tab }: Optio
       setSavedNote(true);
       onSaved?.();
     },
+    exit: "ask",
     title: baseName(path),
     surface: "files",
     tab,

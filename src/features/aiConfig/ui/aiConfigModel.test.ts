@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { canCreateEntry, deleteConfirmCopy, effectNoticeText, sharedWithLabel, shouldReloadOnChatEvent, symlinkLabel } from "./aiConfigModel";
+import type { AiConfigFileContent } from "@shared/aiConfig/types";
+import { afterSave, canCreateEntry, deleteConfirmCopy, effectNoticeText, sharedWithLabel, shouldReloadOnChatEvent, symlinkLabel } from "./aiConfigModel";
 
 test("effectNoticeText: いつ効くかの文言と、作業中のチャット数の添え書き", () => {
   assert.equal(effectNoticeText("next_send", 0), "次に送るときから効きます");
@@ -60,4 +61,17 @@ test("canCreateEntry: 削除済み「その他」はリンク記憶があると�
     true,
   );
   assert.equal(canCreateEntry({ ...base, read_only: true }), false);
+});
+
+test("afterSave: 保存している間に書き足した文は残す。ほかの変更と合わせた保存なら、もう一度合わせられるように送った文を元にする", () => {
+  const prev = { path: "/p/settings.json", content: "元", hash: "h1" } as AiConfigFileContent;
+  const saved = { content: "送った", hash: "h2", effect: "next_send", busy_chats: 0 } as const;
+  const same = afterSave(prev, "送った", "送った", saved);
+  assert.deepEqual([same.file.content, same.file.hash, same.draft, same.remount], ["送った", "h2", "送った", false]);
+  const typed = afterSave(prev, "送った", "送った＋", saved);
+  assert.deepEqual([typed.file.content, typed.file.hash, typed.draft, typed.remount], ["送った", "h2", "送った＋", false]);
+  const merged = { ...saved, content: "合わせた" };
+  assert.equal(afterSave(prev, "送った", "送った", merged).remount, true);
+  const both = afterSave(prev, "送った", "送った＋", merged);
+  assert.deepEqual([both.file.content, both.file.hash, both.draft, both.remount], ["送った", "h1", "送った＋", false]);
 });

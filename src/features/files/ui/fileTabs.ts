@@ -1,6 +1,7 @@
 // プロジェクトの「ファイル」「検索」「変更」の画面の右（パネルの files。開いたファイル・差分をタブで並べ、ドラッグで上下・左右に分けられる）の操作
 import { openInFocusedPane, panelStateOf, type PanelTab, beginExternalTabDrag, endExternalTabDrag, EXTERNAL_TAB_MIME } from "@/features/panel/ui";
-import { confirmLeave as confirmUnsavedLeave, useHasUnsaved, type UnsavedEntry } from "@/foundation/ui/document/unsaved";
+import { confirmLeave as confirmUnsavedLeave } from "@/foundation/ui/document/leaveLocal";
+import { useHasUnsaved, type UnsavedEntry } from "@/foundation/ui/document/unsaved";
 import { startDragGhost } from "@/foundation/ui/kit/dragGhost";
 import { dragKind, jsonCodec, projectPathsOf, type ProjectPaths } from "@/foundation/ui/kit/drag/dragKind";
 import type { DragEvent } from "react";

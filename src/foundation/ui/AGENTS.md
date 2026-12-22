@@ -10,7 +10,7 @@
 - `points.ts`: 拡張点 `definePoint`（入れるのは `@/app/renderer/registry.ts` だけ。部品は `lazyPart`）
 - `kit/`: `IconButton`・`Popover`・`PopupMenu`・`ask`・`Dialog`・`Field` ほか・`StatusDot`・`Markdown`・`RenderBoundary`・`drag/`・`tabs/`・`UnsavedDraftNote`・光る `reveal`・draw.io `drawio/`
 - `hooks/`: `useWindowEvent`・`useLatest`・`useSizeObserver`・`useNearViewport`・`useAction`・`useRovingList`・`useTree`・`useDragSize`・`useOverflowCompact`・`useTicker`・`useFieldMemory`・`useOpenRequest`・`usePendingRequest`・閉じた枠で 1 回描く `useRenderFrame`（`kit/RenderFrameView`）
-- `lib/`（`keys`・`time`・`textFind`・`desktopApp`・`download`）・`document/`（`useDocument`）・`workplace/`（`worktreeSource`・`listWorkplaceFiles`）・`external/`・`code/`（`useCodeMirror`・`CodeSelection`）・`markdown/`・`diff/`・`theme/`・`shell/`（`appHosts`・`openAppDialog`/`closeAppDialog`・`statusBarItems`・`draftCleanup`）・`testing/`
+- `lib/`（`keys`・`time`・`textFind`・`desktopApp`・`download`）・`document/`（その `AGENTS.md`）・`workplace/`（`worktreeSource`・`listWorkplaceFiles`）・`external/`・`code/`（`useCodeMirror`・`CodeSelection`）・`markdown/`・`diff/`・`theme/`・`shell/`（`appHosts`・`openAppDialog`/`closeAppDialog`・`statusBarItems`・`draftCleanup`）・`testing/`
 
 ## 決まり
 - 土台は機能・`app` を読まない。機能のものが要るときは拡張点か引数で受ける。

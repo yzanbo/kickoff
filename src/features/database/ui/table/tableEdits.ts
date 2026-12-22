@@ -113,6 +113,24 @@ export function editCounts(edits: TableEdits): { updates: number; inserts: numbe
   return { updates, inserts: edits.inserts.length, deletes: edits.deletes.length, total: updates + edits.inserts.length + edits.deletes.length };
 }
 
+/**
+ * saved を保存したあとに残る変更（保存している間に書き足した分）。missed は、保存で足した行に、保存している間に書き足した行の数
+ * （足した行のキーを画面は知らないので、書き換えとして残せない。もう一度足すと二重になる）
+ */
+export function editsAfterSave(saved: TableEdits, now: TableEdits): { left: TableEdits; missed: number } {
+  const gone = new Set(saved.deletes);
+  const changes: TableEdits["changes"] = {};
+  for (const [key, row] of Object.entries(now.changes)) {
+    if (gone.has(key)) continue;
+    const done = saved.changes[key] ?? {};
+    const rest = Object.fromEntries(Object.entries(row).filter(([column, value]) => !(column in done) || done[column] !== value));
+    if (Object.keys(rest).length > 0) changes[key] = rest;
+  }
+  const inserted = new Map(saved.inserts.map((r) => [r.id, r]));
+  const missed = now.inserts.filter((r) => inserted.has(r.id) && JSON.stringify(inserted.get(r.id)?.values) !== JSON.stringify(r.values)).length;
+  return { left: { changes, deletes: now.deletes.filter((k) => !gone.has(k)), inserts: now.inserts.filter((r) => !inserted.has(r.id)) }, missed };
+}
+
 /** 保存で送る形にする（消す → 書き換える → 足すの順。消す行の書き換えは送らない） */
 export function buildEdits(edits: TableEdits, keyColumns: string[] | null): DbRowEdit[] {
   const keyOf = (json: string): Record<string, DbKeyValue> => {

@@ -5,7 +5,7 @@
 import { SaveAll } from "lucide-react";
 import { DEVTOOLS_MENU_ID } from "@shared/foundation/ipc";
 import { commandHandler, commands, devtoolsOfFocused, keyItems, REFRESH_COMMAND_ID, refreshFocused, type CommandContext } from "@/foundation/ui/commands";
-import { saveAll } from "@/foundation/ui/document/unsaved";
+import { saveAll } from "@/foundation/ui/document/leaveLocal";
 import { dialogKeys, documentKeys, editorKeys, fieldKeys, findKeys, imageKeys, itemKeys, linkKeys, menuKeys, paletteFilterKeys, pickerKeys, popoverKeys, selectKeys, tabsKeys, treeKeys, verticalTabsKeys } from "@/foundation/ui/kit/keys";
 import { runPageFind } from "@/foundation/ui/kit/pageFind";
 import { pressFocusedRefresh } from "@/foundation/ui/kit/refreshKey";

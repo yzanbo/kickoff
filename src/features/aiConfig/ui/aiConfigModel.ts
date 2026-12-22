@@ -14,9 +14,19 @@ import type { ServerEvent } from "@/foundation/ui/api/events";
 import { createCell } from "@/foundation/ui/store";
 
 /** 保存成功後のファイル情報（本文・hash・空スキル判定）を更新する */
-export function nextSavedFile(prev: AiConfigFileContent | null, res: AiConfigSaveResult): AiConfigFileContent | null {
-  if (!prev) return prev;
+function nextSavedFile(prev: AiConfigFileContent, res: AiConfigSaveResult): AiConfigFileContent {
   return { ...prev, content: res.content, hash: res.hash, is_empty_skill: prev.path.endsWith("/SKILL.md") && res.content.trim().length === 0 };
+}
+
+/**
+ * 保存したあとの保存の元・書いている文・編集の部品を作り直すか。sent は送った文、typed は保存が済んだときに書いてある文。
+ * 保存している間に書き足していたら、書き足した文を残す。そのときコアがほかの変更と合わせていたら（res.content が送った文と違う）、
+ * 保存の元は送った文と前の指紋のままにして、次の保存でもう一度合わせてもらう（合わせた分を、書いた文で消さないため）
+ */
+export function afterSave(prev: AiConfigFileContent, sent: string, typed: string, res: AiConfigSaveResult): { file: AiConfigFileContent; draft: string; remount: boolean } {
+  const file = nextSavedFile(prev, res);
+  if (typed === sent) return { file, draft: res.content, remount: res.content !== sent };
+  return { file: res.content === sent ? file : { ...prev, content: sent }, draft: typed, remount: false };
 }
 
 /** 一覧の再読み込みが必要なチャット関連 SSE か（自プロジェクトのチャット更新・ツール結果だけ） */

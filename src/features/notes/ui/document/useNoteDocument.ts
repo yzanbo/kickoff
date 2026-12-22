@@ -32,6 +32,7 @@ export function useNoteDocument(projectId: number, area: NoteArea, path: string,
     // 欄の間で動かしている途中は元の場所を読み直さない（もうないので 404。タブを付け替えたら行き先のノートとして開き直す）
     refetchOn: { notes: (e) => e.project_id === projectId && areaOrNotes(e.area) === area && (e.path === null || e.path === path) && !isNoteMoving(projectId, area, path) },
     draft: readOnly ? undefined : storage.settings.draft,
+    exit: "keep",
     // 書きかけを片付けたら登録先に知らせる（会議の録音が、書きかけに当て直すために残した後からの書き込みを消す）
     onSaved: () => noteAddonImpl().settled({ projectId, area, path }, null),
     onDiscarded: () => noteAddonImpl().settled({ projectId, area, path }, null),

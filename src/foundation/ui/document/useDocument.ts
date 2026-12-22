@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { ApiError } from "@/foundation/ui/api/http";
+import { stampOf } from "@shared/foundation/leave";
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
 import { useQuery } from "@/foundation/ui/query/useQuery";
 import { toError } from "@/foundation/ui/query/queryState";
@@ -29,6 +30,7 @@ export function useDocument<F extends DocumentFile = DocumentFile>({
   onSaved,
   onDiscarded,
   draft,
+  exit,
   title,
   surface: ownSurface,
   tab,
@@ -105,15 +107,7 @@ export function useDocument<F extends DocumentFile = DocumentFile>({
     }
     const action = freshAction(now.base, text.current ?? now.base.content, f);
     if (action === "reload") startFrom({ key, base: f }, f.content, "saved");
-    else if (action === "adopt") {
-      const next = { key, base: f };
-      changeBase(next);
-      keepNow(next);
-      setDirty(text.current !== f.content);
-      setStatus(text.current === f.content ? "saved" : "dirty");
-      setChangedOnDisk(false);
-      setSaveError(undefined);
-    }
+    else if (action === "adopt") adopt(f);
     else if (action === "conflict") {
       setStatus("conflict");
       setChangedOnDisk(true);
@@ -197,6 +191,20 @@ export function useDocument<F extends DocumentFile = DocumentFile>({
     afterDiscard();
   };
   const discardNow = useEffectEvent(discard);
+  /** いまの文を、保存の元 base（同じ文か、書き始めたときの指紋に戻った中身）に合わせる */
+  const adopt = (base: DocumentFile) => {
+    const next = { key, base };
+    changeBase(next);
+    keepNow(next);
+    setDirty(text.current !== base.content);
+    setStatus(text.current === base.content ? "saved" : "dirty");
+    setChangedOnDisk(false);
+    setSaveError(undefined);
+  };
+  // ほかの所（同じ文書を開いた別のタブ・ウィンドウ）が同じ文を保存した
+  const settleNow = useEffectEvent((hash: string) => {
+    if (current.current?.key === key && text.current !== null) adopt({ content: text.current, hash });
+  });
   const rebase = (edit: (text: string) => string, from: string | null, to: string): string | null => {
     const now = current.current;
     const next = now?.key === key ? rebaseDocument({ base: now.base, text: text.current ?? now.base.content, status, loadedHash: loaded.data?.hash ?? null }, edit, from, to) : null;
@@ -221,13 +229,21 @@ export function useDocument<F extends DocumentFile = DocumentFile>({
           const now = current.current;
           return now?.key === key && text.current !== null && text.current !== now.base.content;
         },
-        save: () => saveNow(),
+        save: async () => ((await saveNow()) ? { ok: true, hash: current.current?.base.hash ?? null } : { ok: false }),
         discard: () => discardNow(),
+        stamp: () => stampOf(text.current ?? ""),
+        step: "body",
+        exit,
+        kept: () => {
+          flush(key);
+          return text.current !== null && (keeper.current?.keeps(text.current) ?? false);
+        },
+        settle: (hash) => settleNow(hash),
         flush: draft ? () => flush(key) : undefined,
         tab,
         file: place && { root: place.root, path: place.path },
       }),
-    [key, surface, title, draft, tab, place?.root, place?.path],
+    [key, surface, title, draft, exit, tab, place?.root, place?.path],
   );
   // タブの「●」など、書きかけの有無を読む所に知らせる
   useEffect(() => notifyUnsavedChange(), [dirty]);

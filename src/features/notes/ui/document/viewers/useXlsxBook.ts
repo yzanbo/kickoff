@@ -42,6 +42,7 @@ export function useXlsxBook({ projectId, area, path, onRenamed }: { projectId: n
   const sheetName = useRef<string | null>(null);
   // 書き換えた回数と、保存した時点の回数（違えば書きかけがある。保存している間に書いた分を数え落とさない）
   const edits = useRef(0);
+  const [openId] = useState(() => crypto.randomUUID());
   const savedEdits = useRef(0);
   const saving = useRef<Promise<boolean> | null>(null);
   // 保存している間に届いた版の知らせ（自分の保存かもしれないので、保存の指紋が入ってから比べる）
@@ -165,11 +166,16 @@ export function useXlsxBook({ projectId, area, path, onRenamed }: { projectId: n
         surface,
         title: baseName(path),
         dirty: () => entry.current.isDirty(),
-        save: () => entry.current.save(),
+        save: async () => ((await entry.current.save()) ? { ok: true, hash: base.current } : { ok: false }),
         discard: () => entry.current.reload(),
+        // ブックの中身は比べられないので、開いた所ごとに別のものとして扱う
+        stamp: () => `${openId}:${edits.current}`,
+        step: "body",
+        exit: "ask",
+        kept: () => false,
         file: { root, path },
       }),
-    [key, surface, root, path],
+    [key, surface, root, path, openId],
   );
   useEffect(() => notifyUnsavedChange(), [dirty]);
 
