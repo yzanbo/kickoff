@@ -1,11 +1,14 @@
 // プロジェクトの「ファイル」「検索」「変更」の画面の右（パネルの files。開いたファイル・差分をタブで並べ、ドラッグで上下・左右に分けられる）の操作
 import { openInFocusedPane, panelStateOf, type PanelTab, beginExternalTabDrag, endExternalTabDrag, EXTERNAL_TAB_MIME } from "@/features/panel/ui";
 import { confirmLeave as confirmUnsavedLeave } from "@/foundation/ui/document/leaveLocal";
-import { useHasUnsaved, type UnsavedEntry } from "@/foundation/ui/document/unsaved";
+import { useHasUnsaved, useUnsaved, type UnsavedEntry } from "@/foundation/ui/document/unsaved";
 import { startDragGhost } from "@/foundation/ui/kit/dragGhost";
 import { dragKind, jsonCodec, projectPathsOf, type ProjectPaths } from "@/foundation/ui/kit/drag/dragKind";
+import { useOptionalSetting } from "@/foundation/ui/hooks/useSetting";
+import { useWorkplace } from "@/foundation/ui/workplace/workplaceContext";
 import { workplaceKey, type WorkplaceRef } from "@/foundation/ui/workplace/workplace";
 import type { DragEvent } from "react";
+import { registerStoredDraft, storedDraftOf } from "./storedFileDraft";
 import type { Selection } from "./tabSelection";
 
 export type FileTab = Extract<PanelTab, { kind: "projectFile" }>;
@@ -59,17 +62,36 @@ export const inTab = (panelKey: string, tabKey: string) => {
   return (e: UnsavedEntry) => e.tab === place;
 };
 
-/** そのタブに保存していない変更があるか（タブの × の代わりに「●」を出す。VS Code と同じ） */
-export function useFileTabDirty(panelKey: string, tabKey: string): boolean {
-  return useHasUnsaved(inTab(panelKey, tabKey));
+/** そのタブに保存していない変更があるか（タブの × の代わりに「●」を出す。VS Code と同じ）。まだ表示していないタブは、残っている控えで見る */
+export function useFileTabDirty(panelKey: string, tab: FileTab): boolean {
+  const mine = inTab(panelKey, tab.key);
+  const opened = useUnsaved(mine).length > 0;
+  const dirty = useHasUnsaved(mine);
+  const [stored] = useOptionalSetting(storedDraftOf(workplaceKey(useWorkplace(tab.projectId, tab.worktree)), tab), null);
+  return opened ? dirty : stored !== null;
+}
+
+/** 欄ごとの、見ている作業場所（作業場所を持たないタブが、どこのファイルか。欄を描いている間だけ） */
+const panelPlaces = new Map<string, WorkplaceRef>();
+
+/** 欄の作業場所を届ける（やめるときは返り値を呼ぶ） */
+export function rememberPanelPlace(panelKey: string, place: WorkplaceRef): () => void {
+  panelPlaces.set(panelKey, place);
+  return () => {
+    if (panelPlaces.get(panelKey) === place) panelPlaces.delete(panelKey);
+  };
 }
 
 /**
  * 保存していない変更があれば、VS Code と同じく 保存 / 保存しない / キャンセル を選んでもらう（ないならそのまま true。未保存の登録簿の confirmLeave）。
  * 保存なら保存できたときだけ、保存しないなら書きかけを捨てて true。キャンセル・保存できなかった（ほかで変わっていたなど）なら false
  */
-const confirmLeave = (panelKey: string, tab: FileTab, action: "開く" | "閉じる"): Promise<boolean> =>
-  confirmUnsavedLeave(inTab(panelKey, tab.key), action === "開く" ? { action: "このタブで別のファイルを開きます。" } : {});
+const confirmLeave = (panelKey: string, tab: FileTab, action: "開く" | "閉じる"): Promise<boolean> => {
+  const place = tab.worktree !== undefined ? { projectId: tab.projectId, worktree: tab.worktree } : panelPlaces.get(panelKey);
+  // まだ表示していないタブの書きかけも聞く
+  const forget = place && registerStoredDraft(place, tab, fileTabPlace(panelKey, tab.key));
+  return confirmUnsavedLeave(inTab(panelKey, tab.key), action === "開く" ? { action: "このタブで別のファイルを開きます。" } : {}).finally(() => forget?.());
+};
 
 /** タブを閉じてよいか（×。保存していない変更があれば、保存するかを聞く） */
 export async function confirmCloseFileTab(panelKey: string, tabKey: string): Promise<boolean> {

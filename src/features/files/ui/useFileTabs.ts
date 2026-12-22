@@ -6,8 +6,8 @@ import { dirtyAnywhere } from "@/foundation/ui/document/unsaved";
 import { onWindowMessage, postWindowMessage } from "@/foundation/ui/navigation/windowBus";
 import { useWorkplace } from "@/foundation/ui/workplace/workplaceContext";
 import { workplaceKey } from "@/foundation/ui/workplace/workplace";
-import { forgetFileDrafts, moveFileDrafts } from "./fileDrafts";
-import { fileTabOf, openFileTab, selectionOf } from "./fileTabs";
+import { fileDraftUnder, forgetFileDrafts, moveFileDrafts } from "./fileDrafts";
+import { fileTabOf, openFileTab, rememberPanelPlace, selectionOf } from "./fileTabs";
 
 /**
  * ファイル・検索・変更のタブの右の、開いたファイルをタブで並べるパネル（files。ノートのタブの右と同じく、タブのドラッグ・右クリック・⌘\ で上下・左右に分けられる）と、
@@ -17,7 +17,9 @@ export function useFileTabs(projectId: number, scope: PanelScope) {
   // ファイルの一覧の右のタブの欄はいつも開いておく（タブがなければ案内。欄の決まりの alwaysOpen）
   const panel = usePanel("files", scope);
   const { key } = panel;
-  const root = workplaceKey(useWorkplace(projectId));
+  const { worktree } = useWorkplace(projectId);
+  const root = workplaceKey({ projectId, worktree });
+  useEffect(() => rememberPanelPlace(key, { projectId, worktree }), [key, projectId, worktree]);
   const focused = focusedTabOf(panel);
   const selected = useMemo(() => (focused?.kind === "projectFile" ? selectionOf(focused) : undefined), [focused]);
   const moveTabs = (from: string, to: string) =>
@@ -38,6 +40,8 @@ export function useFileTabs(projectId: number, scope: PanelScope) {
     setSelected: (next: Selection, newTab = false) => openFileTab(key, projectId, next, newTab),
     /** そのファイル・フォルダの中の、保存していない変更のあるファイル（ほかのウィンドウで開いたものも。名前を変える・ゴミ箱に入れる・置換の前に確かめる。なければ null） */
     dirtyAmong: (paths: string[]) => dirtyAnywhere(root, paths),
+    /** そのファイル・フォルダを消すと、消える書きかけがあるか（dirtyAmong に、まだ表示していないタブ・閉じたタブの控えを足したもの） */
+    losesDraft: async (paths: string[]) => fileDraftUnder(root, paths) || (await dirtyAnywhere(root, paths)) !== null,
     /** 名前を変えたファイル・フォルダ（from）のタブと書きかけの控えを、新しいパス（to）に付け替える（確かめない。先に保存してもらっている） */
     relocate: (from: string, to: string) => {
       moveTabs(from, to);

@@ -2,6 +2,7 @@ import "./FileView.css";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { baseName } from "@shared/foundation/path";
 import { DocumentConflictNotice } from "@/foundation/ui/document/DocumentConflictNotice";
+import { DocumentGoneNotice } from "@/foundation/ui/document/DocumentGoneNotice";
 import { cx } from "@/foundation/ui/lib/cx";
 import { registerEditorCursor, type EditorCursor } from "@/features/userView/ui";
 import { useQuery } from "@/foundation/ui/query";
@@ -55,7 +56,7 @@ const message = (text: string) => <p className="muted small diff-message">{text}
  */
 export function FileView({ projectId, repoPath, path, line, git, diffBase, onSaved, tab, autoFocus = false }: Props) {
   const target = useWorkplace(projectId); // 作業場所（ワークツリー）を見ていれば、そのフォルダのファイル
-  const { key, doc, file, base, readOnly, loadError, state, draftNotice, change, reload } = useFileDocument({ target, path, line, git, onSaved, tab });
+  const { key, doc, file, base, readOnly, loadError, state, draftNotice, gone, change, reload } = useFileDocument({ target, path, line, git, onSaved, tab });
   // カーソルと選んでいる範囲（利用者が見ているものの知らせが読む。AI の get_user_view）
   const cursor = useRef<(() => EditorCursor | null) | null>(null);
   useEffect(() => registerEditorCursor(projectId, path, () => cursor.current?.() ?? null), [projectId, path]);
@@ -99,6 +100,11 @@ export function FileView({ projectId, repoPath, path, line, git, diffBase, onSav
         <DocumentConflictNotice onReload={reload} onOverwrite={() => void doc.save({ force: true })}>
           開いたあとで、ほかでこのファイルが変わりました。
         </DocumentConflictNotice>
+      )}
+      {gone && (
+        <DocumentGoneNotice text={gone.text} onDiscard={gone.discard}>
+          このファイルは消されたか、名前が変わりました。書きかけは保存できません。
+        </DocumentGoneNotice>
       )}
       {draftNotice && <ErrorText message={draftNotice} className="diff-message" />}
       <div className={cx("diff-body", (base || kind === "raster" || previewing) && "editing")}>

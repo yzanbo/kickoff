@@ -2,11 +2,12 @@ import "./RelatedWindowPage.css";
 import { useEffect, useState } from "react";
 import { ListDetail } from "@/foundation/ui/kit/layout/ListDetail";
 import { useListDetail } from "@/foundation/ui/kit/layout/useListDetail";
+import { useCloseCheck } from "@/foundation/ui/document/useCloseCheck";
 import { useDeclareWindowPlace } from "@/foundation/ui/navigation/windowPlace";
 import { Panel, usePanel, type PanelFrame } from "@/features/panel/ui";
 import { storage } from "@/features/tasks/ui/storage";
 import { useTaskDetail } from "@/features/tasks/ui/stores";
-import { RelatedGone, useCloseCheck } from "./RelatedGone";
+import { RelatedGone } from "./RelatedGone";
 import { RelatedSidebar } from "./RelatedSidebar";
 import { relatedScope, startRelatedWindow } from "./relatedWindow";
 import type { TaskPlace } from "./taskItem";
@@ -25,7 +26,7 @@ export function RelatedWindowPage({ route: { projectId, number } }: { route: Tas
     setReady(true);
     return stop;
   }, [projectId, number]);
-  useCloseCheck();
+  useCloseCheck(() => true);
   return <div className="popout-body">{ready ? <RelatedPanes projectId={projectId} number={number} /> : <div className="page muted">読み込み中…</div>}</div>;
 }
 

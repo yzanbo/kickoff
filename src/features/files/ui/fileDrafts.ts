@@ -40,6 +40,13 @@ export function fileDraftLostText(key: string): string {
 /** root の中の控えのキーなら、そのパス（ほかの作業場所のものは null） */
 const pathIn = (root: string, key: string) => (key.startsWith(`${root}:`) ? key.slice(root.length + 1) : null);
 
+/** ファイル・フォルダ（paths のどれか）の中に、残っている控えがあるか */
+export const fileDraftUnder = (root: string, paths: readonly string[]): boolean =>
+  storedIds(draft).some((key) => {
+    const at = pathIn(root, key);
+    return at !== null && paths.some((path) => isUnder(at, path));
+  });
+
 /** ゴミ箱に入れたファイル・フォルダの中の控えを消す */
 export function forgetFileDrafts(root: string, path: string) {
   clearStoredIds(draft, (key) => {

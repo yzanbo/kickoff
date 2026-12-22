@@ -22,6 +22,6 @@ export const ProjectFilePage = ({ tab: t, panel, visible }: TabPageProps<Project
 
 /** 保存していない変更があれば × の代わりに「●」（乗せると ×。VS Code と同じ） */
 export function ProjectFileFace({ tab, panel, base, render }: TabFaceProps<ProjectFileTabData>) {
-  const dirty = useFileTabDirty(panel.key, tab.key);
+  const dirty = useFileTabDirty(panel.key, tab);
   return render({ dirty, closeLabel: dirty ? `${base.label} のタブを閉じる（保存していない変更があります）` : undefined });
 }

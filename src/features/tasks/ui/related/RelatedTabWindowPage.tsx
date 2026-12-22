@@ -1,8 +1,9 @@
 import { useEffect } from "react";
+import { useCloseCheck } from "@/foundation/ui/document/useCloseCheck";
 import { useDeclareWindowPlace } from "@/foundation/ui/navigation/windowPlace";
 import { Panel, usePanel, type PanelFrame } from "@/features/panel/ui";
 import { useTaskDetail } from "@/features/tasks/ui/stores";
-import { RelatedGone, useCloseCheck } from "./RelatedGone";
+import { RelatedGone } from "./RelatedGone";
 import type { TabWindowPlace } from "./relatedRequests";
 import { startRelatedTabWindow, tabWindowScope } from "./tabWindow";
 import { TaskOpenScope } from "./TaskOpenScope";
@@ -13,7 +14,7 @@ const SINGLE_FRAME: PanelFrame = { fixed: true, single: true };
 export function RelatedTabWindowPage({ route: { projectId, number, id } }: { route: TabWindowPlace }) {
   useDeclareWindowPlace({ projectId });
   useEffect(() => startRelatedTabWindow({ projectId, number, id }), [projectId, number, id]);
-  useCloseCheck();
+  useCloseCheck(() => true);
   const panel = usePanel("task", tabWindowScope({ projectId, number, id }));
   const { data: detail } = useTaskDetail(projectId, number);
   return (

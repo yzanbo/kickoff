@@ -4,6 +4,9 @@ import { workdirInput } from "@/foundation/ui/api/workdir";
 import { useDocument } from "@/foundation/ui/document/useDocument";
 import { baseName } from "@/foundation/ui/lib/format";
 import { errorText } from "@/foundation/ui/query";
+import { ApiError } from "@/foundation/ui/api/http";
+import { discardLeave, listLeave } from "@/foundation/ui/document/leaveLocal";
+import { useOptionalSetting } from "@/foundation/ui/hooks/useSetting";
 import type { WorkplaceRef } from "@/foundation/ui/workplace/workplace";
 import { workplaceKey } from "@/foundation/ui/workplace/workplace";
 import type { FilesGitStatus } from "./filesGit";
@@ -51,6 +54,15 @@ export function useFileDocument({ target, path, line, git, onSaved, tab }: Optio
     file: { root, path },
   });
   const file = doc.file;
+  // 外で消された（保存する先がない）。開き直したあとなら、文は控えにだけ残っている
+  const [stored, setStored] = useOptionalSetting(fileDraftOf(path)?.(key), null);
+  const lost = doc.file === undefined && doc.error instanceof ApiError && doc.error.status === 404;
+  const gone =
+    lost && doc.dirty
+      ? { text: () => doc.text() ?? "", discard: () => void discardLeave(listLeave((e) => e.key === key)) }
+      : lost && stored !== null
+        ? { text: () => stored.text, discard: () => setStored(null) }
+        : null;
   const base = file && !file.binary && !file.truncated ? doc.base : null;
   const saveFailed = base && doc.status === "error" ? errorText(doc.error) : null;
   const change = git.changeOf(path);
@@ -65,6 +77,8 @@ export function useFileDocument({ target, path, line, git, onSaved, tab }: Optio
     readOnly: Boolean(file && !file.binary && file.truncated),
     /** 書きかけを残せないときの知らせ（残せていれば null） */
     draftNotice: doc.draftLost,
+    /** 書きかけのまま、ファイルがなくなった（写すか捨てる。なければ null） */
+    gone,
     loadError: file === undefined && doc.error ? errorText(doc.error) : null,
     state: { text, error: Boolean(saveFailed) && !savedNote, unsaved: doc.dirty && !savedNote && !saveFailed },
     /** 編集の部品の中身が変わった（書いた・ほかで変わって読み直した。書いたときだけ「保存しました」を消す） */

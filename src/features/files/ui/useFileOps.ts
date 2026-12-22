@@ -112,10 +112,10 @@ export function useFileOps(
   };
 
   const trashOne = async (path: string, dir: boolean) => {
-    const unsaved = (await selection.dirtyAmong([path])) !== null;
+    const unsaved = await selection.losesDraft([path]);
     const ok = await confirm({
       title: dir ? `フォルダー「${baseName(path)}」をゴミ箱に入れますか？` : `「${baseName(path)}」をゴミ箱に入れますか？`,
-      message: `${dir ? "中のファイルもすべてゴミ箱に入ります。" : ""}Kickoff のゴミ箱に ${TRASH_KEEP_DAYS} 日入り、その間はプロジェクトの「ゴミ箱」から戻せます。${unsaved ? "開いているファイルの保存していない変更は消えます。" : ""}`,
+      message: `${dir ? "中のファイルもすべてゴミ箱に入ります。" : ""}Kickoff のゴミ箱に ${TRASH_KEEP_DAYS} 日入り、その間はプロジェクトの「ゴミ箱」から戻せます。${unsaved ? "保存していない変更は消えます。" : ""}`,
       confirmLabel: "ゴミ箱に入れる",
       danger: true,
     });
@@ -134,10 +134,10 @@ export function useFileOps(
     if (targets.length === 1) return trashOne(targets[0].path, targets[0].dir);
     const names = targets.slice(0, 10).map((n) => `・${baseName(n.path)}${n.dir ? "（フォルダー）" : ""}`);
     if (targets.length > names.length) names.push(`ほか ${targets.length - names.length} 件`);
-    const unsaved = (await selection.dirtyAmong(targets.map((n) => n.path))) !== null;
+    const unsaved = await selection.losesDraft(targets.map((n) => n.path));
     const ok = await confirm({
       title: `${targets.length} 件をゴミ箱に入れますか？`,
-      message: `${names.join("\n")}\n\n${targets.some((n) => n.dir) ? "フォルダーの中のファイルもすべてゴミ箱に入ります。" : ""}Kickoff のゴミ箱に ${TRASH_KEEP_DAYS} 日入り、その間はプロジェクトの「ゴミ箱」から戻せます。${unsaved ? "開いているファイルの保存していない変更は消えます。" : ""}`,
+      message: `${names.join("\n")}\n\n${targets.some((n) => n.dir) ? "フォルダーの中のファイルもすべてゴミ箱に入ります。" : ""}Kickoff のゴミ箱に ${TRASH_KEEP_DAYS} 日入り、その間はプロジェクトの「ゴミ箱」から戻せます。${unsaved ? "保存していない変更は消えます。" : ""}`,
       confirmLabel: "ゴミ箱に入れる",
       danger: true,
     });

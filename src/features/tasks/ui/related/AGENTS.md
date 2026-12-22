@@ -7,7 +7,7 @@
 - `relatedWindow.ts`: 開く `openTaskItem`（外に出したタブが同じものを見せていれば、そのウィンドウを前に出す）・始める `startRelatedWindow`。頼みの宛先と中身は `relatedRequests.ts`
 - `tabWindow.ts`・`RelatedTabWindowPage`: タブを 1 つだけ外に出したウィンドウ（TSK-065）。どの種類も `moveTabOut` を通し、控えに残らない書きかけだけを聞き、受け取られてから元のタブを閉じる。何を見せているかは行き先に入れず、`setShowing` でメインに届ける。見分けは `showingKeyOf`（種類を足したら `tabOfItem` にも）
 - `RelatedWindowPage`・`RelatedSidebar`・`relatedSurface.ts`・`relatedModel.ts`: 中身・一覧・タブの欄・計算
-- 消えた（タスク・プロジェクト）ときは `relatedEnd`。知らせの届く順に頼らず、いまの値だけで決める。人が消すときは `taskActions.ts` の `deleteTask` が、消す前に全部のウィンドウで確かめる（`prepareLeave`。失敗したら何も捨てない）。そのタスクの別ウィンドウを足したら `taskWindowHeads` に足す。知らせと ✕ の確かめは `RelatedGone.tsx`
+- 消えた（タスク・プロジェクト）ときは `relatedEnd`。知らせの届く順に頼らず、いまの値だけで決める。人が消すときは `taskActions.ts` の `deleteTask` が、消す前に全部のウィンドウで確かめる（`prepareLeave`。失敗したら何も捨てない）。そのタスクの別ウィンドウを足したら `taskWindowHeads` に足す。知らせは `RelatedGone.tsx`、✕ の確かめは土台の `useCloseCheck`
 - コードのタブは `followPlacedFiles`、ノートは `noteMoved` と notes の `closeTrashedNoteTabs` が付いていく
 
 `detail/` と同じ計算・行は `tasks/ui/` の直下と `parts/` に置く（`detail/` がここを読むので、ここから `detail/` は読まない）。

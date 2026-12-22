@@ -26,13 +26,14 @@ import { useNoteLinkOpener } from "./useNoteLinkOpener";
 import { useRelocatedNote } from "./useRelocatedNote";
 import { NoteImagesProvider } from "@/features/remoteImages/ui";
 import { DocumentConflictNotice } from "@/foundation/ui/document/DocumentConflictNotice";
+import { DocumentGoneNotice } from "@/foundation/ui/document/DocumentGoneNotice";
+import { discardLeave, listLeave } from "@/foundation/ui/document/leaveLocal";
 import { useNoteEditMenu } from "./useNoteEditMenu";
 import { NoteReadOnlyTag, NoteSaveState, NoteViewToggle } from "./NoteHeadTools";
 import { DrawioEditToggle } from "@/foundation/ui/kit/drawio/DrawioEditToggle";
 import { NoteTitleField } from "./NoteTitleField";
 import { useNoteTitle } from "./useNoteTitle";
 import { isTextViewer, noteSharesWithAi, noteViewerOf, type NoteTextViewer } from "./viewers/noteViewerModel";
-import { NoteGoneNotice } from "./NoteGoneNotice";
 import { NoteFileView } from "./viewers/NoteFileView";
 import { NoteOutsideButtons } from "./viewers/NoteOutsideButtons";
 import { NoteHeadMore, useNoteHeadFit } from "./NoteHeadMore";
@@ -226,7 +227,10 @@ function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, a
       {(doc.saveError || doc.draftLost) && <ErrorText message={doc.saveError ?? doc.draftLost ?? ""} className="note-message" />}
       <NoteChatBody chat={chat} projectId={projectId} path={path}>
         {doc.goneDirty ? (
-          <NoteGoneNotice text={() => doc.text() ?? ""} noteKey={noteDocKey(projectId, area, path)} />
+          // 捨てたら trashedNoteTabs.ts がタブを閉じる
+          <DocumentGoneNotice text={() => doc.text() ?? ""} onDiscard={() => discardLeave(listLeave((e) => e.key === noteDocKey(projectId, area, path)))}>
+            このノートはゴミ箱に入ったか、消されました。書きかけは保存できません。
+          </DocumentGoneNotice>
         ) : doc.loadError ? (
           <ErrorText message={doc.loadError} className="note-message" />
         ) : doc.initial === null ? (

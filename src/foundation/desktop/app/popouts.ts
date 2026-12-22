@@ -47,6 +47,8 @@ const POPOUT_KINDS: Readonly<Record<string, PopoutLook>> = {
   taskRelated: { pane: { width: 1160, height: 820, minWidth: 680, shared: true }, webview: true, asksBeforeClose: true, aboveMain: true },
   // タスク関連ウィンドウから外に出したタブ 1 つ
   taskRelatedTab: { pane: { width: 920, height: 820, minWidth: 420, shared: true }, webview: true, asksBeforeClose: true, aboveMain: true },
+  // ファイル 1 つ（控えに残らない書きかけがあるときだけ、閉じる前に聞く）
+  file: { asksBeforeClose: true },
   browser: { webview: true },
   terminal: { asksBeforeClose: true },
 };
