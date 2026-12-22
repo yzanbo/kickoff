@@ -18,8 +18,9 @@ export const CLAUDE_ENV = {
   /** API キー・トークン（サブスクで動かすときは外す） */
   apiKey: "ANTHROPIC_API_KEY",
   authToken: "ANTHROPIC_AUTH_TOKEN",
-  /** 自動の圧縮を始める使用率（%） */
+  /** 自動の圧縮を始める使用率（%）と枠（トークン数）。どちらも設定 autoCompactWindow より先に効く */
   autoCompactPct: "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE",
+  autoCompactWindow: "CLAUDE_CODE_AUTO_COMPACT_WINDOW",
   /** 推論の深さの既定 */
   effortLevel: "CLAUDE_CODE_EFFORT_LEVEL",
   /** 設定・会話記録のフォルダ（既定は ~/.claude） */
@@ -28,10 +29,11 @@ export const CLAUDE_ENV = {
   tmpDir: "CLAUDE_CODE_TMPDIR",
 } as const;
 
-/** 子の Claude Code に足す、自動の圧縮を始める使用率（決めていなければ何も足さない＝ Claude Code の既定） */
-export function autoCompactEnv(pct: number | null): Record<string, string> {
-  return pct === null ? {} : { [CLAUDE_ENV.autoCompactPct]: String(pct) };
-}
+/**
+ * getContextUsage の答えの autoWindowAhead（次の要求から使う自動圧縮の枠）。Claude Code は既定の枠を最初の返答が届くまで決めず、それまでは
+ * モデルの上限をそのまま枠として答える。1 回目の返答のあとはこの項目で次の枠を知らせ、2 回目の要求からは枠そのものが変わる
+ */
+export const nextCompactWindow = (usage: object): unknown => ("autoWindowAhead" in usage ? usage.autoWindowAhead : undefined);
 
 /** Claude Code が会話記録を置くフォルダ（CLAUDE_CONFIG_DIR があればその中） */
 export const claudeProjectsDir = (env: NodeJS.ProcessEnv = process.env): string => join(env[CLAUDE_ENV.configDir] || join(homedir(), ".claude"), "projects");

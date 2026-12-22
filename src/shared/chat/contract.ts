@@ -7,7 +7,7 @@ import type { FileRestorePlan } from "./fileRestore";
 import type { QueueState } from "./chatLive";
 import type { NewChatBody, QueueCommandsBody, QueueEditingBody, QueueSendBody, SendBody, SendResult } from "./send";
 import type { ReadTiming } from "./readTiming";
-import type { Chat, ChatOptionsPatch, ChatPatch, ChatRestrictionsBody, FeedItem, GitHubLink, SearchHit } from "./types";
+import type { Chat, ChatPatch, ChatRestrictionsBody, FeedItem, GitHubLink, RunOptionsPatch, SearchHit } from "./types";
 
 /** チャットの一覧の絞り込み（archived=1 でアーカイブ済みだけ。limit を省けばすべて。並びは最後に動いた順） */
 type ChatListQuery = { archived?: "0" | "1"; limit?: number };
@@ -49,6 +49,8 @@ export const chatContract = {
   "PATCH /api/chats/:chatId": route<ChatPatch, Chat>({ access: "device" }),
   /** チャットの制限（コマンドのサンドボックス・編集先の制限）を変える（ローカル Mac 専用。作業中・共通・［AI で整える］・アーカイブ済みは 409） */
   "PUT /api/chats/:chatId/restrictions": route<ChatRestrictionsBody, Chat>(),
+  /** 自動圧縮の上限（トークン数。null = AI の既定）を変える（ローカル Mac 専用。作業中もよく、次の作業から効く。渡せない AI への指定は 400・アーカイブ済みは 409） */
+  "PUT /api/chats/:chatId/auto-compact": route<{ auto_compact_tokens: number | null }, Chat>(),
   /** 確認した（未読を消す。event_id より新しい返答が届いていれば消さない。どちらもなければ残っている失敗も確認したにする。keep_failure なら失敗は残す） */
   "POST /api/chats/:chatId/seen": route<{ event_id?: number; keep_failure?: boolean }, Chat>({ access: "device" }),
   /** 未読にする（次に開くまで残る。作業中・回答待ちは 409） */
@@ -72,7 +74,7 @@ export const approvalContract = {
  * 巻き戻して送り直す（自分の発言の手前まで。restore_files ならファイルもその発言を送る前に戻す。
  * restore_changed_elsewhere は、ほかから変わったファイルのうち戻すもの = 戻す前の一覧の changed_elsewhere の path）
  */
-type RewindBody = { event_id: number; text?: string; options?: ChatOptionsPatch; restore_files?: boolean; restore_changed_elsewhere?: string[] };
+type RewindBody = { event_id: number; text?: string; options?: RunOptionsPatch; restore_files?: boolean; restore_changed_elsewhere?: string[] };
 /** ファイルだけを戻す（dry_run なら戻さずに一覧だけ。restore_changed_elsewhere は RewindBody と同じ） */
 type RewindFilesBody = { event_id: number; dry_run?: boolean; restore_changed_elsewhere?: string[] };
 

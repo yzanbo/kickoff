@@ -230,6 +230,8 @@ export function threadOverrides(params: ProviderTurnParams, profileName: string,
       "shell_environment_policy.exclude": HIDDEN_FROM_COMMANDS,
       ...trustedFolder(params.cwd),
       ...PLAN_TOOL_OVERRIDE,
+      // 自動圧縮の上限（モデルの上限の 90% を超える値は Codex が収めるので、そのまま渡す）
+      ...(params.autoCompactTokens !== null ? { model_auto_compact_token_limit: params.autoCompactTokens } : {}),
       ...(apiKey ? { "shell_environment_policy.ignore_default_excludes": false } : {}),
       ...(Object.keys(envSet).length > 0 ? { "shell_environment_policy.set": envSet } : {}),
     },

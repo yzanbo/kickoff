@@ -46,21 +46,25 @@ test("実行するとイベントが記録され、続きのメッセージは�
 
 test("チャット欄で指定がなければ設定の既定（モデル・深さ・権限・ファストモード）を使う", async () => {
   const { store, runner, provider, project } = setup(async () => ({ status: "completed", sessionId: "s" }));
-  store.settings.update({ provider_chat_defaults: { claude: { model: "fable", effort: "high", permission_mode: "auto", fast_mode: true } } });
+  store.settings.update({ provider_chat_defaults: { claude: { model: "fable", effort: "high", permission_mode: "auto", fast_mode: true, auto_compact_tokens: null } } });
   const chat = await runner.start({ projectId: project.id, prompt: "x" });
   await until(() => store.chats.get(chat.id)?.status === "completed");
   const call = provider.calls[0];
   assert.deepEqual([call.model, call.effort, call.permissionMode, call.fastMode], ["fable", "high", "auto", true]);
 });
 
-test("自動圧縮を始める使用率は設定の値を渡す（決めていなければ null）", async () => {
+test("自動圧縮の上限と、前の作業で分かったコンテキストの上限を渡す（どちらもなければ null）", async () => {
   const { store, runner, provider, project } = setup(async () => ({ status: "completed", sessionId: "s" }));
   const first = await runner.start({ projectId: project.id, prompt: "x" });
   await until(() => store.chats.get(first.id)?.status === "completed");
-  store.settings.update({ auto_compact_pct: 50 });
-  const second = await runner.start({ projectId: project.id, prompt: "y" });
-  await until(() => store.chats.get(second.id)?.status === "completed");
-  assert.deepEqual(provider.calls.map((c) => c.autoCompactPct), [null, 50]);
+  store.chats.update(first.id, { auto_compact_tokens: 200_000, context_window: 1_000_000 });
+  await runner.message(first.id, { text: "y" });
+  await until(() => provider.calls.length === 2 && !runner.isBusy(first.id));
+  // 上限を渡せない AI に残っていた値は渡さない
+  const cursor = store.chats.create({ project_id: project.id, provider: "cursor", title: "c", status: "completed", auto_compact_tokens: 200_000 });
+  await runner.message(cursor.id, { text: "z" });
+  await until(() => provider.calls.length === 3 && !runner.isBusy(cursor.id));
+  assert.deepEqual(provider.calls.map((c) => [c.autoCompactTokens, c.knownContextWindow]), [[null, null], [200_000, 1_000_000], [null, null]]);
 });
 
 test("どこでも決めていなければ、推論の深さは指定せず（null）、権限モードは毎回確認。指示と権限はどのチャットも同じ", async () => {

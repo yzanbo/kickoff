@@ -37,6 +37,8 @@ export interface AcpAgentSpec {
   args(params: Pick<ProviderTurnParams, "auth">): string[];
   /** 鍵の環境変数（サブスクでは外す）と、API キーを入れる変数（なければ null） */
   keys: { keyVars: string[]; apiKeyVar: string | null };
+  /** 実行のときだけ足す環境変数（ログインの確かめ・1 回だけの問い合わせには足さない） */
+  turnEnv?(params: Pick<ProviderTurnParams, "autoCompactTokens" | "knownContextWindow">): Record<string, string>;
   /** authenticate で使う方法の ID（エージェントが出した一覧にあるときだけ呼ぶ。null なら呼ばない） */
   authMethod(params: Pick<ProviderTurnParams, "auth">): string | null;
   /** 動かせない理由（API キーが要るのにないなど。なければ null） */

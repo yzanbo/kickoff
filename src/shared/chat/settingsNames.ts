@@ -8,7 +8,7 @@ export const ARCHIVE_CLEANUP_ITEM_NAME = { scope: "app", section: "trash", id: "
 /** アプリの設定の「ゴミ箱と整理」の欄 */
 export const ORPHAN_SESSIONS_ITEM_NAME = { scope: "app", section: "trash", id: "chat-orphan-sessions", label: "どのチャットも使っていない会話記録", words: ["どのちゃっともつかっていないかいわきろく", "かいわきろく", "kaiwakiroku", "session", "sessions", "orphan"] } as const satisfies SettingsItemName;
 
-/** 「チャット」の節が自分で描く項目（画面の上から順。「完了したチャットを自動でアーカイブ」の下に compact の「自動圧縮を始める量」、「チャットを削除する前に確かめる」の下に providerSwitch の「AI を切り替える前に確かめる」・workplaceMove の「作業場所を移す前に確かめる」が入る） */
+/** 「チャット」の節が自分で描く項目（画面の上から順。「チャットを削除する前に確かめる」の下に providerSwitch の「AI を切り替える前に確かめる」・workplaceMove の「作業場所を移す前に確かめる」が入る） */
 export const READ_TIMING_ITEM_NAME = {
   scope: "app",
   section: "chats",

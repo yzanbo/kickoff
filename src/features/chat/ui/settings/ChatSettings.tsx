@@ -32,7 +32,7 @@ const ARCHIVE_CHOICES: { value: number | null; label: string }[] = [
   { value: 30, label: "30 日" },
 ];
 
-/** 設定: チャットの扱い（既読にするタイミング・完了したチャットの自動のアーカイブ・上の機能の欄（自動圧縮を始める量）・通信が切れて止まったときの自動の再開・✕ を押したときの扱い・アーカイブ・削除の前に確かめるか・その下に上の機能の欄（AI の切り替え・作業場所の移動の確かめ: providerSwitch・workplaceMove）・作業中の作業場所で始めるときの扱い・AI が子チャットを作るとき。変えたらすぐ保存する） */
+/** 設定: チャットの扱い（既読にするタイミング・完了したチャットの自動のアーカイブ・通信が切れて止まったときの自動の再開・✕ を押したときの扱い・アーカイブ・削除の前に確かめるか・その下に上の機能の欄（AI の切り替え・作業場所の移動の確かめ: providerSwitch・workplaceMove）・作業中の作業場所で始めるときの扱い・AI が子チャットを作るとき。変えたらすぐ保存する） */
 export function ChatSettings() {
   const settings = useAppSettings().data;
   // ✕ を押したときの扱い（この Mac の画面の設定）
@@ -64,8 +64,6 @@ export function ChatSettings() {
             </select>
           </Field>
         </SettingsMark>
-        {/* 上の機能の欄（自動圧縮を始める量は compact） */}
-        <SettingsItems scope="app" section="chats" />
         <SettingsMark id={AUTO_RESUME_ITEM_NAME.id}>
           <CheckField
             label={AUTO_RESUME_ITEM_NAME.label}

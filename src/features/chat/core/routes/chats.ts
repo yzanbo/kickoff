@@ -2,6 +2,8 @@ import { z } from "zod";
 import type { ChatRouteDeps } from "./deps";
 import { implement } from "@/foundation/core/http/implement";
 import { applyChatUpdate, HTTP_REFUSALS, planChatUpdate, refusedAs } from "@/features/chat/core/update";
+import { autoCompactTokensSchema } from "@/features/ai/core/index";
+import { setAutoCompactTokens } from "@/features/chat/core/autoCompact";
 import { updateChatRestrictions } from "@/features/chat/core/restrictions";
 import { requireProject } from "@/foundation/core/http/lookups";
 import { chatTitle, githubLinkSchema, newChatSchema } from "./schemas";
@@ -171,6 +173,11 @@ export function chatRoutes({ store, streamingText, runner, approvals, startNewCh
     "PUT /api/chats/:chatId/restrictions": {
       body: chatRestrictionsSchema,
       run: ({ chatId: chat, body }) => updateChatRestrictions({ store, runner }, chat, body),
+    },
+    // 自動圧縮の上限（送る指示に添えず、選んだらすぐ変える。ローカル Mac 専用）
+    "PUT /api/chats/:chatId/auto-compact": {
+      body: z.object({ auto_compact_tokens: autoCompactTokensSchema }).strict(),
+      run: ({ chatId: chat, body }) => setAutoCompactTokens(store, chat, body.auto_compact_tokens),
     },
     // 確認した（未読を消す）。event_id = 画面で一番下まで見た記録。それより新しい返答が届いていれば、まだ見ていないので消さない。
     // event_id がなければ、手で選んだ「既読にする」（メニュー・既読ボタン）で、そのまま消し、残っている失敗も確認したにする（一番下まで見ただけでは失敗は消さない）。

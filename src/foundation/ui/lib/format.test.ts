@@ -21,11 +21,11 @@ test("splitPath: 最後の名前と親フォルダに分ける", () => {
   assert.deepEqual(splitPath("/"), { name: "", dir: "/" });
 });
 
-test("formatTokens: 1000 未満はそのまま、k・m に丸める", () => {
+test("formatTokens: 1000 未満はそのまま、k・M に丸める", () => {
   assert.equal(formatTokens(999), "999");
   assert.equal(formatTokens(246_000), "246k");
-  assert.equal(formatTokens(1_000_000), "1m");
-  assert.equal(formatTokens(1_250_000), "1.3m");
+  assert.equal(formatTokens(1_000_000), "1M");
+  assert.equal(formatTokens(1_250_000), "1.3M");
 });
 
 test("formatBadgeCount: 99 まではそのまま、100 以上は 99+", () => {

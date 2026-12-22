@@ -2,14 +2,14 @@
 import type { HandoffFrom, HandoffVia } from "./chatEvent";
 import type { QueueState } from "./chatLive";
 import type { QueueCommand } from "./queueCommand";
-import type { Chat, GitHubLink, MessageBody } from "./types";
+import type { Chat, FirstMessageBody, GitHubLink, MessageBody } from "./types";
 import type { ProviderId } from "@shared/settings/types";
 
 /**
  * 新しいチャットの最初の指示（POST /api/projects/:projectId/chats）。作業場所は、いまあるワークツリーのフォルダ（worktree_path）か、
  * 新しく作るワークツリーのブランチ名（new_worktree_branch）。どちらもなければ本体
  */
-export interface NewChatBody extends MessageBody {
+export interface NewChatBody extends FirstMessageBody {
   /** 送る前に付けた名前（あれば AI に名前を付けてもらわない） */
   title?: string;
   group_id?: number;

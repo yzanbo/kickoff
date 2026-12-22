@@ -199,6 +199,17 @@ ALTER TABLE chats ADD COLUMN creator_chain_id TEXT CHECK (creator_chain_id <> ''
 ALTER TABLE chats ADD COLUMN creator_chain_at TEXT CHECK ((creator_chain_at IS NULL) = (creator_chain_id IS NULL));
 `;
 
+/**
+ * v37: チャットごとの自動圧縮の上限（トークン数。NULL = その AI・モデルの既定）と、AI が知らせた枠・始まる位置・有効か（実測。NULL = まだ）。
+ * 上限の下限は CLI の都合で変わるので、ここでは正の数だけを確かめ、入口の検証（@shared/ai/autoCompact の定数）で守る
+ */
+export const CHAT_SCHEMA_V37 = `
+ALTER TABLE chats ADD COLUMN auto_compact_tokens INTEGER CHECK (auto_compact_tokens > 0);
+ALTER TABLE chats ADD COLUMN context_auto_compact_window INTEGER CHECK (context_auto_compact_window > 0);
+ALTER TABLE chats ADD COLUMN context_auto_compact_threshold INTEGER CHECK (context_auto_compact_threshold > 0);
+ALTER TABLE chats ADD COLUMN context_auto_compact_enabled INTEGER CHECK (context_auto_compact_enabled IN (0, 1));
+`;
+
 /** file_snapshots の表の列（行の型は FileSnapshotRow） */
 export const fileSnapshotsTable = table(
   "file_snapshots",
@@ -268,6 +279,10 @@ export const chatsTable = table(
     work_chain_at: col.time().nullable().hidden(),
     creator_chain_id: col.text().nullable().hidden(),
     creator_chain_at: col.time().nullable().hidden(),
+    auto_compact_tokens: col.int().nullable(),
+    context_auto_compact_window: col.int().nullable(),
+    context_auto_compact_threshold: col.int().nullable(),
+    context_auto_compact_enabled: col.bool().nullable(),
   },
   { hide: { column: "trashed_at" } },
 );

@@ -4,7 +4,7 @@ import type { HandoffState, PrepareReason, RestartResumeAction, RestartResumeSta
 import type { MessageMarks } from "@shared/chat/chatEvent";
 import type { Outbox } from "@shared/chat/outbox";
 import type { QueueCommand } from "@shared/chat/queueCommand";
-import type { Attachment, ChatOptionsPatch, QueuedMessage, QueueGateMeta, WorkChain } from "@shared/chat/types";
+import type { Attachment, QueuedMessage, QueueGateMeta, RunOptionsPatch, WorkChain } from "@shared/chat/types";
 
 /** 作業の種類（ふつうの指示・手で圧縮する前の圧縮前指示・手で圧縮する実行・圧縮後指示の作業・再開） */
 export type TurnKind = "message" | "pre_compact" | "compact" | "post_compact" | "resume";
@@ -155,7 +155,7 @@ export interface Env {
 /** 送る指示 */
 export interface NewSend {
   text: string;
-  options: ChatOptionsPatch;
+  options: RunOptionsPatch;
   attachments: Attachment[];
   marks: MessageMarks;
   gate?: QueueGateMeta;

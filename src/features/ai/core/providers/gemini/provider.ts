@@ -5,6 +5,7 @@ import { asRecord } from "@shared/foundation/record";
 import { PROVIDER_AUTH_MODE_LABELS, PROVIDER_LABELS } from "@shared/settings/types";
 import { realPathLoose } from "@/foundation/core/system/paths";
 import { AcpProvider, type AcpProviderOpts } from "@/features/ai/core/providers/acp/provider";
+import type { ProviderTurnParams } from "@/features/ai/core/providers/types";
 import type { AcpProviderSpec } from "@/features/ai/core/providers/acp/spec";
 import type { SessionResponse } from "@/features/ai/core/providers/acp/protocol";
 import { StdioRpcError } from "@/features/ai/core/providers/stdioRpc";
@@ -96,6 +97,15 @@ export function agyPlanOf(session: SessionResponse): string | null {
   return trimmed ? normalizeAgyPlan(trimmed) : null;
 }
 
+/**
+ * agy の自動圧縮の上限の渡し方（環境変数。トークン数）。モデルの上限以上の値を agy が収めるかは確かめていないので、
+ * 分かっている上限に収めて渡す（分からない初めの作業では、選んだ値のまま）
+ */
+function agyCompactEnv({ autoCompactTokens, knownContextWindow }: Pick<ProviderTurnParams, "autoCompactTokens" | "knownContextWindow">): Record<string, string> {
+  if (autoCompactTokens === null) return {};
+  return { AGY_CLI_AUTO_COMPACT_OVERRIDE: String(Math.min(autoCompactTokens, knownContextWindow ?? autoCompactTokens)) };
+}
+
 /** システムプロンプトに足す文の agy 独自の渡し方（_meta.antigravity.systemPrompt.append。append の欄がないと agy は黙って捨てる） */
 const agySystemPrompt = (text: string) => ({ antigravity: { systemPrompt: { append: text } } });
 
@@ -130,6 +140,7 @@ const GEMINI_SPEC: AcpProviderSpec = {
   statusDetail: "Google のアカウントでログイン済み",
   args: () => ["acp", "--process-per-session"],
   keys: { keyVars: ["GEMINI_API_KEY", "GOOGLE_API_KEY"], apiKeyVar: "GEMINI_API_KEY" },
+  turnEnv: agyCompactEnv,
   apiKeyAuthRequired: true,
   // ログインと確かめは --process-per-session を付けない（会話のための働き手を起こさずに、1 つのプロセスで答えさせる）
   login: { methodId: "oauth-personal", args: ["acp"], notLoggedIn: GEMINI_NOT_LOGGED_IN, planOf: agyPlanOf },

@@ -62,7 +62,7 @@
 
   .ai-defaults-card-form:is(.tabbed-dialog-content *) { gap: 16px; margin: 0; }
 
-  .ai-defaults-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .ai-defaults-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
 
   .ai-defaults-grid .field { min-width: 0; }
 

@@ -1,7 +1,7 @@
 // チャットへの送り方の決まり（画面は when・hold を決めて送る関数 1 本に渡すだけ。React と API に依存しない）
 import type { HandoffFrom, MessageMarks } from "@shared/chat/chatEvent";
 import type { SendBody } from "@shared/chat/send";
-import type { Attachment, ChatOptionsPatch } from "@shared/chat/types";
+import type { Attachment, RunOptionsPatch } from "@shared/chat/types";
 import type { SendWhen } from "../composerKeys";
 import type { OutgoingMessage } from "../composerModel";
 
@@ -17,7 +17,7 @@ export interface ChatSendDeps {
   queued: boolean;
   /** チャット欄の切り替え（いま / あとで） */
   mode: SendWhen;
-  options: ChatOptionsPatch;
+  options: RunOptionsPatch;
   /** 送る関数 1 本（POST /api/chats/:id/messages） */
   send: (body: SendBody) => Promise<unknown>;
   cancel: () => Promise<void>;

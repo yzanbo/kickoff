@@ -24,7 +24,8 @@ export function turnParams(patch: Partial<ProviderTurnParams> = {}): ProviderTur
     effort: null,
     permissionMode: "default",
     fastMode: false,
-    autoCompactPct: null,
+    autoCompactTokens: null,
+    knownContextWindow: null,
     additionalDirectories: [],
     sandbox: null,
     sandboxOff: false,
@@ -45,6 +46,7 @@ export function recorder(answer: (req: ApprovalRequest) => ApprovalReply = () =>
   const contexts: number[] = [];
   const retries: (ApiRetryInfo | null)[] = [];
   const mcps: McpServerStatus[][] = [];
+  const measures: Parameters<NonNullable<ProviderCallbacks["autoCompactMeasured"]>>[0][] = [];
   const todos: TodoUpdate[] = [];
   let control: TurnControl | null = null;
   const cb: ProviderCallbacks = {
@@ -55,6 +57,7 @@ export function recorder(answer: (req: ApprovalRequest) => ApprovalReply = () =>
       return answer(req);
     },
     context: (tokens) => contexts.push(tokens),
+    autoCompactMeasured: (measure) => measures.push(measure),
     retry: (info) => retries.push(info),
     control: (c) => {
       control = c;
@@ -62,7 +65,7 @@ export function recorder(answer: (req: ApprovalRequest) => ApprovalReply = () =>
     mcpStatus: (servers) => mcps.push(servers),
     todos: (update) => todos.push(update),
   };
-  return { cb, events, approvals, streamed, contexts, retries, mcps, todos, control: () => control };
+  return { cb, events, approvals, streamed, contexts, retries, mcps, measures, todos, control: () => control };
 }
 
 /**

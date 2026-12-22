@@ -13,7 +13,7 @@ export const aiSettings = {
    */
   provider_chat_defaults: setting<Record<ProviderId, typeof PROVIDER_BASE_CHAT_OPTIONS>>({
     default: {
-      claude: { model: "opus", effort: null, permission_mode: "default", fast_mode: false },
+      claude: { model: "opus", effort: null, permission_mode: "default", fast_mode: false, auto_compact_tokens: null },
       codex: PROVIDER_BASE_CHAT_OPTIONS,
       copilot: PROVIDER_BASE_CHAT_OPTIONS,
       cursor: PROVIDER_BASE_CHAT_OPTIONS,

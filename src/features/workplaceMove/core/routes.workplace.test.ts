@@ -156,16 +156,18 @@ test("共通: 作業フォルダが Git の中でも作業場所は移せない�
 
 test("作業場所を移しても会話を続けられない AI（Gemini）: 会話を写さずに新しい会話にし、会話の記録を新しい会話で作業が終わるまで添える", async () => {
   const ctx = setup({ features: ["workplaceMove", "terminal", "worktrees"] });
-  const { api, project, provider } = ctx;
+  const { api, project, provider, store } = ctx;
   gitRepo({ dir: project.repo_path, files: { "a.txt": "a\n" } });
   const chatId = await sendAndWait(ctx, { projectId: project.id, text: "前の作業場所での相談", body: { provider: "gemini" } });
   assert.ok((await chatOf(ctx, chatId)).session_id);
   const copies = provider.copies.length;
+  store.chats.update(chatId, { context_window: 1_000_000, context_auto_compact_window: 400_000 });
   const list = (await api("POST /api/projects/:projectId/git/worktrees", { params: { projectId: project.id }, body: { branch: "feat/g" } })).body as { path: string; main: boolean }[];
   const wt = list.find((w) => !w.main)!.path;
   const moved = await api("POST /api/chats/:chatId/workplace", { params: { chatId }, body: { worktree_path: wt } });
   assert.equal(moved.status, 200);
   assert.equal(moved.body.session_id, null);
+  assert.deepEqual([moved.body.context_window, moved.body.context_auto_compact_window], [null, null], "前の会話の上限と実測は消す");
   assert.equal(provider.copies.length, copies, "会話は写さない");
   assert.match((await boundaryOf(ctx, chatId))?.handoff_context ?? "", /前の作業場所での相談/);
 

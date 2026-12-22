@@ -1,4 +1,4 @@
-import type { Chat, ChatOptionsPatch, MessageBody } from "@shared/chat/types";
+import type { Chat, FirstMessageBody, RunOptionsPatch } from "@shared/chat/types";
 import type { SendBody, SendResult } from "@shared/chat/send";
 import type { FileRestorePlan } from "@shared/chat/fileRestore";
 import { withSendExtras } from "@/features/chat/ui/send/sendExtras";
@@ -30,13 +30,13 @@ export const turnsApi = {
   /** 作業の終わり（result イベント）の時点から、新しいチャットに分岐する */
   forkChat: (chatId: number, eventId: number) => request<Chat>("POST", `/api/chats/${chatId}/fork`, { event_id: eventId }),
   /** サブエージェントに子チャットで聞く（サブエージェントの会話の記録を添付にして、このチャットの子チャットを作って送る） */
-  askSubagentInChild: (chatId: number, agentId: string, body: MessageBody) =>
+  askSubagentInChild: (chatId: number, agentId: string, body: FirstMessageBody) =>
     request<Chat>("POST", `/api/chats/${chatId}/subagents/${encodeURIComponent(agentId)}/children`, body),
   /**
    * 自分の発言（user イベント）の手前まで巻き戻して、書き直した文で送り直す（添付は元の発言のもの）。
    * restoreFiles ならファイルも戻す（changedElsewhere は、ほかから変わったファイルのうち戻すものの絶対パス）
    */
-  rewindChat: (chatId: number, eventId: number, text: string, options: ChatOptionsPatch = {}, restoreFiles: { changedElsewhere: string[] } | null = null) =>
+  rewindChat: (chatId: number, eventId: number, text: string, options: RunOptionsPatch = {}, restoreFiles: { changedElsewhere: string[] } | null = null) =>
     request<Chat>("POST", `/api/chats/${chatId}/rewind`, {
       event_id: eventId,
       text,

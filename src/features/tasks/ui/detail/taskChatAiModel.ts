@@ -64,7 +64,7 @@ export function resolveTaskChatAiValues(input: {
 
 /** 設定値をモデルに合わせる（一覧にないモデル・そのモデルが対応していない深さとファストモードを外す。チャット欄と同じ fitChatOptions の決まり） */
 export function fitTaskChatAiValues(value: TaskChatAiValues, models: readonly ModelOption[], provider: ProviderId): TaskChatAiValues {
-  const fitted = fitChatOptions({ ...value, permission_mode: "default" }, models, provider);
+  const fitted = fitChatOptions({ ...value, permission_mode: "default", auto_compact_tokens: null }, models, provider);
   return { model: fitted.model, effort: fitted.effort, fast_mode: fitted.fast_mode };
 }
 

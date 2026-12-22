@@ -2,7 +2,7 @@
 import { moveToSlot, normalizeStops, remapStops, removeStopOnce, type QueueSlot } from "./queueStops";
 import { isIndependentQueueRow, isQueueAction, queueActionOf } from "./queueActions";
 import type { MessageMarks } from "./chatEvent";
-import type { Attachment, ChatOptionsPatch, QueueAction, QueuedMessage, QueueGateMeta } from "./types";
+import type { Attachment, QueueAction, QueuedMessage, QueueGateMeta, RunOptionsPatch } from "./types";
 
 /**
  * 出す箱。now = 預かり（いまのやり取りが終わったら送信待ちより先に送る。圧縮後指示・移動の続きも。ChatLive の now）、
@@ -35,7 +35,7 @@ export function restoreOutbox(saved: Outbox): Outbox {
 }
 
 /** 新しい指示の行 */
-export function newMessage(env: OutboxEnv, text: string, options: ChatOptionsPatch, attachments: Attachment[], marks: MessageMarks = {}, gate?: QueueGateMeta): QueuedMessage {
+export function newMessage(env: OutboxEnv, text: string, options: RunOptionsPatch, attachments: Attachment[], marks: MessageMarks = {}, gate?: QueueGateMeta): QueuedMessage {
   return { id: env.newId(), text, options, attachments, created_at: env.now, ...marks, ...(gate ? { gate } : {}) };
 }
 

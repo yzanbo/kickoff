@@ -9,10 +9,10 @@ import { createPreCompactGate, preCompactHook } from "./preCompact";
 import { createCanUseTool } from "./approvals";
 import { mcpServersOf, toolAllowList } from "./mcpServers";
 import { mcpjsonNames, mcpStarter } from "./projectMcps";
+import { createCompactMeasure } from "./compactMeasure";
 import { createMcpStatusWatcher } from "./mcpStatus";
 import { agentSpawnNotes } from "./spawnNotes";
-import { agentEnv, claudeAuthEnv } from "./env";
-import { autoCompactEnv } from "./internals";
+import { claudeTurnEnv } from "./env";
 import { createMessageState, emitSdkMessage } from "./messages";
 import { effortHooks, mergeHooks } from "./effortHook";
 import { KICKOFF_DISALLOWED_TOOLS, turnContextHook, turnHooks, toAllowedTools, toDeniedTools } from "./policy";
@@ -27,14 +27,16 @@ export interface ClaudeRunDeps {
   executable: string | undefined;
 }
 
-/** SDK に渡す設定（ファストモード・権限の deny・止める .mcp.json の MCP）。どれもなければ渡さない */
-function settingsOf(params: ProviderTurnParams): { settings?: { fastMode?: true; permissions?: { deny: string[] }; disabledMcpjsonServers?: string[] } } {
+/** SDK に渡す設定（ファストモード・自動圧縮の枠・権限の deny・止める .mcp.json の MCP）。どれもなければ渡さない */
+function settingsOf(params: ProviderTurnParams): { settings?: { fastMode?: true; autoCompactWindow?: number; permissions?: { deny: string[] }; disabledMcpjsonServers?: string[] } } {
   const deny = toDeniedTools(params.gate.hiddenDirs);
   const stopped = mcpjsonNames(params.stoppedMcps);
-  if (!params.fastMode && deny.length === 0 && stopped.length === 0) return {};
+  if (!params.fastMode && params.autoCompactTokens === null && deny.length === 0 && stopped.length === 0) return {};
   return {
     settings: {
       ...(params.fastMode ? { fastMode: true as const } : {}),
+      // 圧縮はこの枠の手前で始まる（モデルの上限より大きければ Claude Code が収める）
+      ...(params.autoCompactTokens !== null ? { autoCompactWindow: params.autoCompactTokens } : {}),
       ...(deny.length > 0 ? { permissions: { deny } } : {}),
       ...(stopped.length > 0 ? { disabledMcpjsonServers: stopped } : {}),
     },
@@ -72,10 +74,10 @@ export async function runClaudeTurn(deps: ClaudeRunDeps, params: ProviderTurnPar
   // Claude Code のプロセスの pid を知らせる（コアのプロセスが落ちたときに、メインが作り直す前に止める）
   const spawnNotes = agentSpawnNotes(params.onAgentSpawned);
   const sandbox = claudeSandboxOption(params.sandbox, params.sandboxOff);
-  // Claude Code の環境（自動圧縮を始める使用率を決めていれば渡す。API キーで動かす設定ならキーを渡す = agentEnv はプランで動かすため鍵の環境変数を外すので、そのあとに重ねる）。
-  // 途中で起動する .mcp.json の MCP の変数も、この環境で開く
-  const env = { ...agentEnv(), ...autoCompactEnv(params.autoCompactPct), ...params.env, ...claudeAuthEnv(params.auth) };
+  // Claude Code の環境。途中で起動する .mcp.json の MCP の変数も、この環境で開く
+  const env = claudeTurnEnv(params);
   let mcpStatus: ReturnType<typeof createMcpStatusWatcher> | null = null;
+  let compactMeasure: ReturnType<typeof createCompactMeasure> | null = null;
   try {
     const q = deps.query({
       prompt: input.messages,
@@ -121,6 +123,12 @@ export async function runClaudeTurn(deps: ClaudeRunDeps, params: ProviderTurnPar
     // MCP サーバーの様子（Kickoff の道具は除く）。作業の初め（init）・途中で起動したとき・つなぎ直したときに読む
     mcpStatus = cb.mcpStatus ? createMcpStatusWatcher(q, cb.mcpStatus, new Set(tools.map((t) => t.name))) : null;
     const refreshMcps = () => mcpStatus?.refresh();
+    // 自動圧縮の枠と始まる位置（作業の初め・初めの返答・圧縮のあとに読む）
+    compactMeasure = createCompactMeasure(q, params.autoCompactTokens !== null, ({ model, ...measure }, settled) => {
+      if (model) tracker.noteModel(model);
+      preCompact?.noteWindow(measure.window);
+      if (settled) cb.autoCompactMeasured?.(measure);
+    });
     // 作業中の発言の足し方と、裏の作業の止め方と、止めて始めた MCP の起動の仕方と、MCP のつなぎ直し方を Runner に渡す
     cb.control?.({
       tell: push,
@@ -135,7 +143,12 @@ export async function runClaudeTurn(deps: ClaudeRunDeps, params: ProviderTurnPar
     for await (const msg of q) {
       // 1 件の処理に名前を付けて詰まりの見張りに知らせる（system/stallWatch.ts）
       const handleStart = syncStart();
-      if (msg.type === "system" && msg.subtype === "init") refreshMcps();
+      if (msg.type === "system" && msg.subtype === "init") {
+        refreshMcps();
+        compactMeasure.refresh("init");
+      }
+      if (msg.type === "system" && msg.subtype === "compact_boundary") compactMeasure.refresh(msg.compact_metadata.trigger === "manual" ? "manual_compact" : "auto_compact");
+      if (msg.type === "assistant" && msg.parent_tool_use_id === null) compactMeasure.noteReply(msg.message.id);
       const notes = tracker.note(msg);
       if (notes.retry !== undefined) cb.retry?.(notes.retry);
       if (notes.overage !== undefined) cb.spending?.({ in_use: notes.overage });
@@ -161,6 +174,7 @@ export async function runClaudeTurn(deps: ClaudeRunDeps, params: ProviderTurnPar
     input.close(true);
     cb.control?.(null);
     mcpStatus?.stop();
+    compactMeasure?.stop();
     commandOutput.stopAll();
     spawnNotes.release();
   }

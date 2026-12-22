@@ -47,6 +47,9 @@ export function createTurnTracker(resumeSessionId: string | null, now: () => Dat
   let contextTokens: number | undefined;
   // 要約したあとの大きさが分からず、次のメインの応答で知らせるところか
   let contextAfterCompact = false;
+  // メインのモデルの名前（init の知らせと、getContextUsage の答え。答えのほうが modelUsage のキーと同じ書き方なので先に見る）
+  let initModel: string | null = null;
+  let measuredModel: string | null = null;
   // メインの会話の最後のメッセージの ID（分岐の位置。結果に残す）
   let lastMessageId: string | undefined;
   // 通信を再試行しているところか（返答が届き始めたら終わり）と、応答のないまま再試行したことがあるか（通信の切断の目印）
@@ -61,7 +64,21 @@ export function createTurnTracker(resumeSessionId: string | null, now: () => Dat
   /** 失敗が使用枠の上限によるものなら、枠が戻る時刻を添える */
   const usageLimit = (error: string | undefined) => (limited || isUsageLimitError(error) ? { usageLimit: { resetsAt: limitResetsAt } } : {});
 
+  /**
+   * メインのモデルのコンテキストウィンドウ。modelUsage には、サブエージェントのモデルと、再開した会話でモデルを替える前のモデルの行も入るので、
+   * 名前で引く。名前で見つからなければ、行が 1 つのときだけそれを使う（どれか分からなければ null = 覚えた値のまま）
+   */
+  const windowOf = (usage: SDKResultMessage["modelUsage"] | undefined): number | null => {
+    const known = new Map(Object.entries(usage ?? {}).flatMap(([name, m]) => (m.contextWindow > 0 ? [[name, m.contextWindow] as const] : [])));
+    const named = [measuredModel, initModel].flatMap((name) => known.get(name ?? "") ?? []);
+    return named[0] ?? (known.size === 1 ? [...known.values()][0] : null);
+  };
+
   return {
+    /** メインのモデルの名前を読めた（compactMeasure） */
+    noteModel(model: string) {
+      measuredModel = model;
+    },
     note(msg: SDKMessage): TrackerNotes {
       const notes: TrackerNotes = {};
       if (msg.type !== "result") seenOtherMessage = true;
@@ -86,7 +103,10 @@ export function createTurnTracker(resumeSessionId: string | null, now: () => Dat
       if (msg.type === "assistant" && msg.error === "rate_limit") limited = true;
       // メインの会話の最後のメッセージ（ここから分岐するときの位置）
       if ((msg.type === "assistant" || msg.type === "user") && msg.parent_tool_use_id === null && msg.uuid) lastMessageId = msg.uuid;
-      if (msg.type === "system" && msg.subtype === "init") sessionId = msg.session_id;
+      if (msg.type === "system" && msg.subtype === "init") {
+        sessionId = msg.session_id;
+        initModel = msg.model ?? null;
+      }
       if (msg.type === "result") final = msg;
       if (msg.type === "assistant" && msg.parent_tool_use_id === null) {
         const u = msg.message.usage;
@@ -125,9 +145,7 @@ export function createTurnTracker(resumeSessionId: string | null, now: () => Dat
         return { status: "failed", sessionId, error, lastMessageId, ...(missing ? { resumeSessionMissing: true as const } : {}), network: network(error), ...usageLimit(error) };
       }
       if (!final) return { status: "failed", sessionId, error: "エージェントが結果を返さずに終了しました", lastMessageId, network: noResponse };
-      // 上限は、使ったモデルのうちいちばん大きいコンテキストウィンドウ（サブエージェントの小さいモデルを除くため）
-      const windows = Object.values(final.modelUsage ?? {}).map((m) => m.contextWindow).filter((w) => w > 0);
-      const context = contextTokens === undefined ? undefined : { tokens: contextTokens, window: windows.length ? Math.max(...windows) : null };
+      const context = contextTokens === undefined ? undefined : { tokens: contextTokens, window: windowOf(final.modelUsage) };
       const common = { sessionId: final.session_id ?? sessionId, costUsd: final.total_cost_usd, turns: final.num_turns, context, lastMessageId };
       if (final.subtype === "success" && !final.is_error) return { ...common, status: "completed", result: final.result };
       // Auto mode が安全確認なしで断ったとき、Claude Code は is_error の success に最後の応答の文を入れる。

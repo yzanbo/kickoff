@@ -85,6 +85,8 @@ export interface ModelOption {
   supports_auto_mode: boolean;
   /** モデルの対応状況。null はプロバイダーが通知しなかった場合 */
   supports_fast_mode: boolean | null;
+  /** コンテキストの上限（トークン数。モデルの一覧が知らせる AI だけ。分からなければなし） */
+  context_window?: number;
   /** その AI の既定のモデル（Codex の一覧の isDefault。チャット欄でモデルを決めていないときに選んで見せる。分からなければなし） */
   is_default?: boolean;
 }

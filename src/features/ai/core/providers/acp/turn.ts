@@ -45,7 +45,7 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
   // 聞かずに動かす規則が CLI にあれば始めない（動いてしまったものは下の見張りが止める）
   const rules = deps.spec.savedRulesProblem?.();
   if (rules) return { status: "failed", sessionId: params.resumeSessionId, error: rules };
-  const env = acpEnv(deps.baseEnv, params, deps.spec.keys);
+  const env = { ...acpEnv(deps.baseEnv, params, deps.spec.keys), ...deps.spec.turnEnv?.(params) };
   const watch = deps.spec.unaskedExemptDirs ? createUnaskedWatch({ cwd: params.cwd, exemptDirs: deps.spec.unaskedExemptDirs(env) }) : null;
   // 頼みなしに動いた理由（見つけたら作業を止め、失敗で返す）。halt はその止める合図（利用者が止めたのと同じ道で止める）
   let unasked: string | null = null;

@@ -45,13 +45,13 @@ test("ツールの名前: コマンド・新しいファイル・置き換え・
   assert.deepEqual(toolAsKickoff("web_fetch", { url: "u" }), { name: "web_fetch", input: { url: "u" } });
 });
 
-test("モデルの一覧: 組織の決まりで切られたものは除き、深さは Kickoff の値だけ", () => {
+test("モデルの一覧: 組織の決まりで切られたものは除き、深さは Kickoff の値だけ、コンテキストの上限も入れる", () => {
   const caps = { supports: { vision: false, reasoningEffort: true }, limits: { max_context_window_tokens: 1 } };
   const options = toModelOptions([
     { id: "a", name: "A", capabilities: caps, supportedReasoningEfforts: ["low", "high", "weird"], billing: { multiplier: 1 } },
     { id: "b", name: "B", capabilities: caps, policy: { state: "disabled", terms: "" } },
   ]);
-  assert.deepEqual(options, [{ value: "a", label: "A", description: "プレミアムリクエスト ×1", efforts: ["low", "high"], supports_auto_mode: true, supports_fast_mode: false }]);
+  assert.deepEqual(options, [{ value: "a", label: "A", description: "プレミアムリクエスト ×1", efforts: ["low", "high"], supports_auto_mode: true, supports_fast_mode: false, context_window: 1 }]);
 });
 
 test("1 回問い合わせ（askDefault / copilotAskEffort）: billing.multiplier 最小と capabilities.supports.reasoningEffort に従って決める", () => {
