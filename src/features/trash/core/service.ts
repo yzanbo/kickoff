@@ -5,7 +5,7 @@ import { errorMessage } from "@shared/foundation/errors";
 import { TRASH_KEEP_MS, type FileTrashDetails, type TrashKind, type TrashRestoreResult, type WorktreeTrashDetails } from "@shared/trash/types";
 import type { NewTrashItem, StoredTrashItem, TrashChats, TrashStore } from "@/features/trash/core/db/trash";
 import { systemClock, type Clock } from "@/foundation/core/clock";
-import { NotFound } from "@/foundation/core/errors";
+import { Conflict, NotFound } from "@/foundation/core/errors";
 import { createPoller, type Poller } from "@/foundation/core/watch/poller";
 import type { TrashKindDef, TrashKindHandler } from "./kinds";
 import { move } from "./trashFiles";
@@ -203,13 +203,14 @@ export class TrashService {
 
   /**
    * 元に戻す。ファイルは元の場所へ（元の場所に同じ名前があれば、rename でなければ 409 と TRASH_RESTORE_EXISTS。rename なら「名前 2」などで戻す。
-   * 途中のフォルダがなければ作る）。チャット・プロジェクトは種類ごとの扱いで戻す
+   * 途中のフォルダがなければ作る）。完全に消している途中なら 409。チャット・プロジェクトは種類ごとの扱いで戻す
    */
   async restore(id: string, opts: { rename?: boolean } = {}): Promise<TrashRestoreResult> {
     // AI が kickoff-trash で入れたばかりで、まだ取り込んでいないもの（会話の中の「戻す」）も戻せるように
     if (!this.deps.items.get(id)) await this.importInbox().catch(() => 0);
     const item = this.deps.items.get(id);
     if (!item) throw new NotFound("ゴミ箱にありません（もう消えたか、戻したあとです）");
+    if (this.purger.isRunning(id)) throw new Conflict("いま完全に消している途中なので、元に戻せません");
     const handler = this.handlers.get(item.kind);
     // 中身を自分で戻す種類は、戻せたら空になった入れ物を消す
     if (item.origin === null || handler?.ownsFiles) {

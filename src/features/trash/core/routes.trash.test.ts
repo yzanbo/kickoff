@@ -345,6 +345,24 @@ test("ゴミ箱: 片付けと「完全に消す」が重なっても、種類ご
   assert.equal(store.trash.get(record.id), null);
 });
 
+test("ゴミ箱: 完全に消している最中の「元に戻す」は 409。消している途中のものをもう一度消すと、終わるまで待つ", async () => {
+  const { api, project, trashBin, store } = setup({ features: ["trash", "projects"] });
+  const held = deferred<void>();
+  trashBin.registerKind({ kind: "chat", purge: () => held.promise });
+  const record = trashBin.addRecord({ project_id: project.id, kind: "chat", label: "消しているもの", chat_id: 1 });
+  const first = trashBin.purge(record);
+  const restored = await api("POST /api/trash/:itemId/restore", { params: { itemId: record.id }, body: {} });
+  assert.equal(restored.status, 409);
+  assert.ok(store.trash.get(record.id));
+  let waited = false;
+  const second = trashBin.purge(record).then(() => (waited = true));
+  await Promise.resolve();
+  assert.equal(waited, false);
+  held.resolve();
+  await Promise.all([first, second]);
+  assert.equal(store.trash.get(record.id), null);
+});
+
 test("ゴミ箱: 置き場を登録した種類は、その置き場に入れ、戻す・3 日で消すもそこで行う（データのフォルダの trash/ には置かない）", async () => {
   const { project, trashBin, trashClock } = setup({ features: ["trash", "projects"] });
   const place = tempDir();

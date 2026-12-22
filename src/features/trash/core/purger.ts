@@ -14,25 +14,32 @@ export interface PurgerDeps {
 }
 
 export class TrashPurger {
-  /** いま本当に消している途中のもの */
-  private readonly running = new Set<string>();
+  /** いま本当に消している途中のものと、その終わり */
+  private readonly running = new Map<string, Promise<void>>();
 
   constructor(private readonly deps: PurgerDeps) {}
 
   /**
-   * 本当に消す（種類ごとの扱い → 置き場のフォルダ → 覚え書き）。同じものをいま消している途中なら何もしない
-   * （片付けと、利用者の「完全に消す」が重なったとき、種類ごとの扱いを 2 回流さないため）
+   * 本当に消す（種類ごとの扱い → 置き場のフォルダ → 覚え書き）。同じものをいま消している途中なら、その終わりを待つ
+   * （片付けと、利用者の「完全に消す」が重なったとき、種類ごとの扱いを 2 回流さず、消し終わる前に次へ進ませないため）
    */
-  async purge(item: StoredTrashItem): Promise<void> {
-    if (this.running.has(item.id)) return;
-    this.running.add(item.id);
-    try {
-      await this.deps.handlerOf(item.kind)?.purge?.(item);
-      await fs.rm(path.join(this.deps.placeOf(item), item.id), { recursive: true, force: true });
-      this.deps.items.remove(item.id);
-    } finally {
-      this.running.delete(item.id);
-    }
+  purge(item: StoredTrashItem): Promise<void> {
+    const running = this.running.get(item.id);
+    if (running) return running;
+    const started = this.run(item).finally(() => this.running.delete(item.id));
+    this.running.set(item.id, started);
+    return started;
+  }
+
+  /** いま本当に消している途中か（途中で戻すと、戻したのに中身がないことになる） */
+  isRunning(id: string): boolean {
+    return this.running.has(id);
+  }
+
+  private async run(item: StoredTrashItem): Promise<void> {
+    await this.deps.handlerOf(item.kind)?.purge?.(item);
+    await fs.rm(path.join(this.deps.placeOf(item), item.id), { recursive: true, force: true });
+    this.deps.items.remove(item.id);
   }
 
   /**

@@ -3,6 +3,7 @@ import type { DatabaseSync, SQLOutputValue } from "node:sqlite";
 import type { Chat, GitHubLink } from "@shared/chat/types";
 import type { AppSettings } from "@shared/foundation/contract/settings";
 import { bit, updateRow, type Notify } from "@/foundation/core/db/common";
+import { tx } from "@/foundation/core/db/tx";
 import { chatsTable } from "@/features/chat/core/schema";
 import { CHAT_COLUMNS, type ChatFilter, type ChatPatch, type NewChat } from "./types";
 import { createChatArchive } from "./chatArchive";
@@ -193,10 +194,19 @@ export function createChatStore(
       for (const chat of chats) onChange({ type: "chat", chat });
       return chats;
     },
-    /** ゴミ箱の行と一緒に入れたチャットを本当に消す（会話の記録・送信待ちも。消したチャットを返す。知らせは出さない = もう画面にない） */
+    /**
+     * ゴミ箱の行と一緒に入れたチャットを本当に消す（会話の記録・送信待ちも。消したチャットを返す。知らせは出さない = もう画面にない）。
+     * ゴミ箱の別の行で待っている子は、先に親のないチャットにする（つないだままだと、外部キーで子の行まで消えて戻せなくなる）
+     */
     purgeTrashed(itemId: string): Chat[] {
       const chats = db.prepare("SELECT * FROM chats WHERE trashed_with = ? ORDER BY id DESC").all(itemId).map(toChat);
-      db.prepare("DELETE FROM chats WHERE trashed_with = ?").run(itemId);
+      tx(db, () => {
+        db.prepare(
+          `UPDATE chats SET parent_chat_id = NULL, parent_event_id = NULL, archived_with_parent = 0
+           WHERE parent_chat_id IN (SELECT id FROM chats WHERE trashed_with = $item) AND trashed_with IS NOT $item`,
+        ).run({ item: itemId });
+        db.prepare("DELETE FROM chats WHERE trashed_with = ?").run(itemId);
+      });
       for (const c of chats) revisions?.changed(c.id);
       return chats;
     },

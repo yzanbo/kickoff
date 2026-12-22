@@ -118,3 +118,17 @@ test("どのチャットも使っていない会話記録: 一覧（チャット
   assert.equal(unassigned[0].origin, path.join(dir, `${ids.outside}.jsonl`));
 });
 
+test("子チャットを先に捨ててから親だけを完全に消しても、ゴミ箱の子は残り、親のないチャットとして元に戻せる（孫も）", async () => {
+  const { api, project, store } = setup({ features: ["trash", "chat", "projects"] });
+  const make = (title: string, parent: number | null = null) => store.chats.create({ project_id: project.id, title, provider: "claude", status: "completed", parent_chat_id: parent });
+  const parent = make("親");
+  const child = make("子", parent.id);
+  const grandchild = make("孫", child.id);
+  const trashed = async (chatId: number) => ((await api("DELETE /api/chats/:chatId", { params: { chatId } })).body as { trash_id: string }).trash_id;
+  const childItem = await trashed(child.id);
+  const parentItem = await trashed(parent.id);
+  assert.deepEqual((await api("POST /api/trash/purge", { body: { ids: [parentItem] } })).body, { purged: 1 });
+  assert.equal((await api("POST /api/trash/:itemId/restore", { params: { itemId: childItem }, body: {} })).status, 200);
+  assert.equal(store.chats.get(child.id)?.parent_chat_id, null);
+  assert.equal(store.chats.get(grandchild.id)?.parent_chat_id, child.id);
+});
