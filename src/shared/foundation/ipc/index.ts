@@ -10,3 +10,4 @@ export * from "./externalApps";
 export * from "./leave";
 export * from "./loginItem";
 export * from "./notifications";
+export * from "./windowTitle";

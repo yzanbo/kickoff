@@ -8,8 +8,8 @@ declare module "./windowBus" {
     windowRequest: { name: string; to: string; id: string; body: unknown };
     /** 宛先のウィンドウが受け取れるようになった（頼んだウィンドウは、受け取ったと返っていない頼みを送り直す） */
     windowRequestReady: { name: string; to: string };
-    /** 宛先のウィンドウが受け取った（頼んだウィンドウは送り直しをやめる） */
-    windowRequestTaken: { id: string };
+    /** 宛先のウィンドウが受け取った（頼んだウィンドウは送り直しをやめる）。ok は受けたか（false = 受けられないので、頼んだ側に残す） */
+    windowRequestTaken: { id: string; ok: boolean };
   }
 }
 
@@ -20,16 +20,24 @@ interface RequestBus {
 }
 
 export interface WindowRequests<Body> {
-  /** 頼む（宛先のウィンドウを開くのは呼ぶ側。開けなければ settle で外す）。taken は宛先が受け取って開いたあとに済む（受け取られなければ済まない） */
-  send(to: string, body: Body): { settle(): void; taken: Promise<void> };
-  /** 宛先のウィンドウ: 受け始める（同じ頼みが 2 回届いても、開くのは 1 回）。やめるときは返り値を呼ぶ */
-  receive(to: string, open: (body: Body) => void): () => void;
+  /**
+   * 頼む（宛先のウィンドウを開くのは呼ぶ側。開けない・もう閉じたら settle で外す）。
+   * taken は宛先が受け取って開いたら true、宛先が断ったか settle で外したら false
+   */
+  send(to: string, body: Body): { settle(): void; taken: Promise<boolean> };
+  /** 宛先のウィンドウ: 受け始める（同じ頼みが 2 回届いても、開くのは 1 回。open が false を返したら断る）。やめるときは返り値を呼ぶ */
+  receive(to: string, open: (body: Body) => boolean | void): () => void;
 }
 
 /** 頼みの種類 1 つ分を作る（name は種類の見分け） */
 export function createWindowRequests<Body>(name: string, bus: RequestBus = { post: postWindowMessage, on: onWindowMessage }): WindowRequests<Body> {
-  const pending = new Map<string, { request: WindowMessageMap["windowRequest"]; onTaken(): void }>();
+  const pending = new Map<string, { request: WindowMessageMap["windowRequest"]; onTaken(ok: boolean): void }>();
   let listening = false;
+  const finish = (id: string, ok: boolean) => {
+    const taken = pending.get(id);
+    pending.delete(id);
+    taken?.onTaken(ok);
+  };
   /** 頼んだウィンドウの受け手は、初めて頼むときに付ける（読み込んだだけでは何もしない） */
   const listen = () => {
     if (listening) return;
@@ -38,30 +46,24 @@ export function createWindowRequests<Body>(name: string, bus: RequestBus = { pos
       if (m.name !== name) return;
       for (const { request } of pending.values()) if (request.to === m.to) bus.post("windowRequest", request);
     });
-    bus.on("windowRequestTaken", (m) => {
-      const taken = pending.get(m.id);
-      pending.delete(m.id);
-      taken?.onTaken();
-    });
+    bus.on("windowRequestTaken", (m) => finish(m.id, m.ok));
   };
   return {
     send(to, body) {
       listen();
       const request = { name, to, id: crypto.randomUUID(), body };
-      const taken = new Promise<void>((resolve) => pending.set(request.id, { request, onTaken: resolve }));
+      const taken = new Promise<boolean>((resolve) => pending.set(request.id, { request, onTaken: resolve }));
       // もう開いているウィンドウはこれで受け取る。新しく開くウィンドウは受け損ねるので、ready で送り直す
       bus.post("windowRequest", request);
-      return { settle: () => void pending.delete(request.id), taken };
+      return { settle: () => finish(request.id, false), taken };
     },
     receive(to, open) {
-      const taken = new Set<string>();
+      const taken = new Map<string, boolean>();
       const off = bus.on("windowRequest", (m) => {
         if (m.name !== name || m.to !== to) return;
-        if (!taken.has(m.id)) {
-          taken.add(m.id);
-          open(m.body as Body);
-        }
-        bus.post("windowRequestTaken", { id: m.id });
+        const ok = taken.get(m.id) ?? open(m.body as Body) !== false;
+        taken.set(m.id, ok);
+        bus.post("windowRequestTaken", { id: m.id, ok });
       });
       bus.post("windowRequestReady", { name, to });
       return off;

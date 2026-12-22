@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Same } from "@shared/foundation/contract";
 import { HOME_FOLDER } from "@shared/foundation/path";
 import { webLinkOf } from "@shared/foundation/linkTarget";
-import { APP_MENU_PLACES, EXTERNAL_BROWSER_SETTINGS, EXTERNAL_TERMINALS, FOUNDATION_IPC, LEAVE_FINISHES } from "@shared/foundation/ipc";
+import { APP_MENU_PLACES, EXTERNAL_BROWSER_SETTINGS, EXTERNAL_TERMINALS, FOUNDATION_IPC, LEAVE_FINISHES, WINDOW_TITLE_MAX } from "@shared/foundation/ipc";
 import { LEAVE_STEPS } from "@shared/foundation/leave";
 import { TAP_MODIFIERS } from "@shared/foundation/doubleTap";
 import { THEME_CHOICES } from "@shared/foundation/theme/backgrounds";
@@ -56,7 +56,7 @@ export const foundationArgs = {
     pickReferences: none,
   },
   windows: {
-    openPopout: z.tuple([z.string().startsWith("/popout/").max(4000), z.string().max(300), z.object({ x: z.number().finite(), y: z.number().finite() }).nullable()]),
+    openPopout: z.tuple([z.string().startsWith("/popout/").max(4000), z.string().max(WINDOW_TITLE_MAX), z.object({ x: z.number().finite(), y: z.number().finite() }).nullable()]),
     captureRegion: z.tuple([
       z.object({ x: z.number().finite().min(0), y: z.number().finite().min(0), width: z.number().finite().positive().max(20_000), height: z.number().finite().positive().max(20_000) }),
     ]),
@@ -64,7 +64,7 @@ export const foundationArgs = {
     closeSelf: none,
     requestClose: none,
     setAlwaysOnTop: z.tuple([z.boolean()]),
-    setTitle: z.tuple([z.string().max(300)]),
+    setTitle: z.tuple([z.string().max(WINDOW_TITLE_MAX)]),
     setShowing: z.tuple([z.string().min(1).max(40_000).nullable()]),
     focusShowing: z.tuple([z.string().min(1).max(40_000)]),
     listPopouts: none,

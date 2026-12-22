@@ -1,19 +1,9 @@
 import assert from "node:assert/strict";
-import { onTestFinished, test } from "vitest";
-import { setAskHost, type AskRequest } from "@/foundation/ui/kit/ask";
+import { test } from "vitest";
+import { answerChoices as answer } from "@/foundation/ui/testing/askHost";
 import { openDirtyDocument, openUnsaved } from "@/foundation/ui/testing/openUnsaved";
 import { confirmLeave, listLeave, saveAll } from "./leaveLocal";
 
-/** 確かめのダイアログに、出た順に answers で答える（null はキャンセル） */
-function answer(...answers: (string | null)[]): AskRequest[] {
-  const asked: AskRequest[] = [];
-  setAskHost((req) => {
-    asked.push(req);
-    if (req.kind === "choice") req.resolve(answers.shift() ?? null, false, []);
-  });
-  onTestFinished(() => setAskHost(undefined));
-  return asked;
-}
 const all = () => true;
 
 test("confirmLeave: 当てはまる書きかけがなければ聞かずに進めてよい", async () => {

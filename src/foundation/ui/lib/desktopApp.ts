@@ -1,5 +1,5 @@
 // この Mac のアプリの API のうち、機能と土台の部品が使う小さなもの（window.kickoff はブラウザ（スマホ・ほかのブラウザ）で開いた画面にはない）
-import type { LeaveFinish, LeaveReply, LeaveRequest, LeaveScope } from "@shared/foundation/ipc";
+import { fitWindowTitle, type LeaveFinish, type LeaveReply, type LeaveRequest, type LeaveScope } from "@shared/foundation/ipc";
 
 /** この Mac のアプリの中か */
 export const inDesktopApp = (): boolean => typeof window !== "undefined" && window.kickoff !== undefined;
@@ -17,7 +17,7 @@ export const requestWindowClose = (): void => void window.kickoff?.windows.reque
 export const setPopoutOnTop = (on: boolean): void => void window.kickoff?.windows.setAlwaysOnTop(on);
 
 /** 別ウィンドウ: ウィンドウの名前（macOS の見出し・ウィンドウの一覧）を変える（ブラウザで開いた画面では何もしない） */
-export const setPopoutTitle = (title: string): void => void window.kickoff?.windows.setTitle(title);
+export const setPopoutTitle = (title: string): void => void window.kickoff?.windows.setTitle(fitWindowTitle(title));
 
 /** 別ウィンドウ: いま見せているものの見分けを届ける（focusShowing が引く。ブラウザで開いた画面では何もしない） */
 export const setShowing = (key: string | null): void => void window.kickoff?.windows.setShowing(key);

@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
+import { answerChoices } from "@/foundation/ui/testing/askHost";
 import { openDirtyDocument } from "@/foundation/ui/testing/openUnsaved";
-import { openTab, panelKey, panelStateOf, type PanelTab } from "@/features/panel/ui";
+import { openTab, panelKey, mapTabs, panelStateOf, type PanelTab } from "@/features/panel/ui";
 import { testTabKind, useTestPanelStore } from "@/features/panel/ui/testing";
 import { relatedSurface } from "./relatedSurface";
-import { relatedScope } from "./relatedWindow";
+import type { Delivery } from "./relatedRequests";
+import { relatedScope, takeInto } from "./relatedWindow";
 import { canMoveOut, moveTabOut, tabWindowPanel } from "./tabWindow";
 import { openItemTab, showingKeyOf, showingKeyOfItem } from "./taskItemKinds";
 
@@ -24,12 +26,12 @@ function setupNote(kept: boolean) {
 
 test("moveTabOut: 控えに残る書きかけは聞かずに、受け取られてから元のタブを後始末なしで閉じる", async () => {
   const { tab, disposed, doc } = setupNote(true);
-  let taken: (ok: boolean) => void = () => {};
-  const send = vi.fn(() => new Promise<boolean>((resolve) => (taken = resolve)));
+  let taken: (delivery: Delivery) => void = () => {};
+  const send = vi.fn(() => new Promise<Delivery>((resolve) => (taken = resolve)));
   const moving = moveTabOut(panel, tab.key, send);
   await vi.waitFor(() => assert.equal(send.mock.calls.length, 1));
   assert.deepEqual(keys(), [tab.key]);
-  taken(true);
+  taken("taken");
   await moving;
   assert.deepEqual(keys(), []);
   assert.deepEqual(disposed, []);
@@ -38,7 +40,7 @@ test("moveTabOut: 控えに残る書きかけは聞かずに、受け取られ�
 
 test("moveTabOut: ウィンドウを開けなければ、元のタブが残る", async () => {
   const { tab } = setupNote(true);
-  await moveTabOut(panel, tab.key, async () => false);
+  await moveTabOut(panel, tab.key, async () => "unopened");
   assert.deepEqual(keys(), [tab.key]);
 });
 
@@ -46,9 +48,43 @@ test("moveTabOut: 移している間に書き足したら、元のタブも残�
   const { tab, doc } = setupNote(true);
   await moveTabOut(panel, tab.key, async () => {
     doc.text = "書き足し";
-    return true;
+    return "taken";
   });
   assert.deepEqual(keys(), [tab.key]);
+});
+
+test("moveTabOut: 移している途中にもう一度頼んでも、2 回は移さない", async () => {
+  const { tab } = setupNote(true);
+  let taken: (delivery: Delivery) => void = () => {};
+  const send = vi.fn(() => new Promise<Delivery>((resolve) => (taken = resolve)));
+  const first = moveTabOut(panel, tab.key, send);
+  await moveTabOut(panel, tab.key, send);
+  await vi.waitFor(() => assert.equal(send.mock.calls.length, 1));
+  taken("taken");
+  await first;
+  assert.equal(send.mock.calls.length, 1);
+});
+
+test("moveTabOut: 聞いている間に題名を保存して名前が変わったら、同じ位置の新しいタブを移す", async () => {
+  const { tab, doc } = setupNote(false);
+  const renamed: PanelTab = { key: "note:b.md", kind: "note", chatId: null, projectId: 1, path: "b.md" };
+  doc.onSave = () => mapTabs("note", () => renamed, [panel]);
+  answerChoices("0");
+  const sent: string[] = [];
+  await moveTabOut(panel, tab.key, async (now) => {
+    sent.push(now.key);
+    return "taken";
+  });
+  assert.deepEqual(sent, ["note:b.md"]);
+  assert.deepEqual(keys(), []);
+});
+
+test("takeInto: 同じものをもう開いていて、書きかけのあるタブが来たら断る。書きかけがなければ受ける", () => {
+  const { tab } = setupNote(true);
+  assert.equal(takeInto(panel, 1, { tab, unsaved: true }), false);
+  assert.equal(takeInto(panel, 1, { tab, unsaved: false }), true);
+  assert.equal(takeInto(panel, 1, { tab: { key: "note:c.md", kind: "note", chatId: null, projectId: 1, path: "c.md" }, unsaved: true }), true);
+  assert.deepEqual(keys(), [tab.key, "note:c.md"]);
 });
 
 test("canMoveOut: 外に出せるのはタスク関連ウィンドウの欄だけ（外に出したウィンドウからは、もう出さない）", () => {

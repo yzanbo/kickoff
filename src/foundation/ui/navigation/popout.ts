@@ -3,6 +3,7 @@
 // 種類は持ち主の機能が ui/popoutKinds.ts で PopoutParamsMap に足し、URL の項目の表を popoutKinds に入れる */
 import type { ComponentType } from "react";
 import { definePoint } from "@/foundation/ui/points";
+import { fitWindowTitle } from "@shared/foundation/ipc";
 import { realTimers, type Timers } from "@shared/foundation/time";
 import { onWindowMessage, postWindowMessage, type WindowMessageMap } from "./windowBus";
 
@@ -222,7 +223,7 @@ export async function openPopout(route: PopoutRoute, title: string, at: { x: num
   const windows = window.kickoff?.windows;
   if (!windows) return false;
   try {
-    await windows.openPopout(popoutPath(route), title, at);
+    await windows.openPopout(popoutPath(route), fitWindowTitle(title), at);
   } catch (e) {
     console.error("別ウィンドウを開けなかった", e);
     return false;

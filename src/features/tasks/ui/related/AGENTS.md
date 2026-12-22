@@ -5,7 +5,8 @@
 - `TaskOpenScope`: 中で押したものをこのウィンドウで開く範囲（受けるのは同じプロジェクトの `TaskItem` だけ。チャットとほかのタスクは本体）
 - `taskItem.ts`・`taskItemKinds.ts`: 開ける種類とタブの開き方。種類を足すときは `TaskItem`・`taskItemOf`・`OPENERS`
 - `relatedWindow.ts`: 開く `openTaskItem`（外に出したタブが同じものを見せていれば、そのウィンドウを前に出す）・始める `startRelatedWindow`。頼みの宛先と中身は `relatedRequests.ts`
-- `tabWindow.ts`・`RelatedTabWindowPage`: タブを 1 つだけ外に出したウィンドウ（TSK-065）。どの種類も `moveTabOut` を通し、控えに残らない書きかけだけを聞き、受け取られてから元のタブを閉じる。何を見せているかは行き先に入れず、`setShowing` でメインに届ける。見分けは `showingKeyOf`（種類を足したら `tabOfItem` にも）
+- `tabWindow.ts`・`RelatedTabWindowPage`: タブを 1 つだけ外に出したウィンドウ（TSK-065）。どの種類も `moveTabOut` を通し、控えに残らない書きかけだけを聞き、受け取られてから元のタブを閉じる。移した先で同じものを開いていて書きかけがあれば断られ（`takeInto`）、元のタブが残る。送るのは `deliverTo`（受け取る前に閉じられたら `kept`）
+- 外に出したウィンドウが何を見せているかは行き先に入れず、`setShowing` でメインに届ける。見分けは `showingKeyOf`（種類を足したら `tabOfItem` にも）
 - `RelatedWindowPage`・`RelatedSidebar`・`relatedSurface.ts`・`relatedModel.ts`: 中身・一覧・タブの欄・計算
 - 消えた（タスク・プロジェクト）ときは `relatedEnd`。知らせの届く順に頼らず、いまの値だけで決める。人が消すときは `taskActions.ts` の `deleteTask` が、消す前に全部のウィンドウで確かめる（`prepareLeave`。失敗したら何も捨てない）。そのタスクの別ウィンドウを足したら `taskWindowHeads` に足す。知らせは `RelatedGone.tsx`、✕ の確かめは土台の `useCloseCheck`
 - コードのタブは `followPlacedFiles`、ノートは `noteMoved` と notes の `closeTrashedNoteTabs` が付いていく

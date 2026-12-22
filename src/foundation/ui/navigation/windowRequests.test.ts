@@ -29,9 +29,9 @@ test("もう受けているウィンドウは、頼んだその場で開く（�
   const windows = fakeWindows();
   const requests = createWindowRequests<string>("docs", windows.join());
   const got: string[] = [];
-  createWindowRequests<string>("docs", windows.join()).receive("1", (b) => got.push(`1:${b}`));
-  createWindowRequests<string>("docs", windows.join()).receive("2", (b) => got.push(`2:${b}`));
-  createWindowRequests<string>("related", windows.join()).receive("1", (b) => got.push(`related:${b}`));
+  createWindowRequests<string>("docs", windows.join()).receive("1", (b) => void got.push(`1:${b}`));
+  createWindowRequests<string>("docs", windows.join()).receive("2", (b) => void got.push(`2:${b}`));
+  createWindowRequests<string>("related", windows.join()).receive("1", (b) => void got.push(`related:${b}`));
   requests.send("1", "a.md");
   assert.deepEqual(got, ["1:a.md"]);
 });
@@ -44,11 +44,11 @@ test("開いたばかりのウィンドウには、受け取れるようにな�
   requests.send("1", "c.md");
   const got: string[] = [];
   const target = createWindowRequests<string>("docs", windows.join());
-  const stop = target.receive("1", (b) => got.push(b));
+  const stop = target.receive("1", (b) => void got.push(b));
   assert.deepEqual(got, ["a.md", "c.md"]);
   // 開き直しても、受け取ったものは届かない
   stop();
-  target.receive("1", (b) => got.push(`もう一度 ${b}`));
+  target.receive("1", (b) => void got.push(`もう一度 ${b}`));
   assert.deepEqual(got, ["a.md", "c.md"]);
 });
 
@@ -56,7 +56,7 @@ test("同じ頼みが 2 回届いても、開くのは 1 回（受け取った�
   const windows = fakeWindows();
   const sender = windows.join();
   const got: unknown[] = [];
-  createWindowRequests("docs", windows.join()).receive("1", (b) => got.push(b));
+  createWindowRequests("docs", windows.join()).receive("1", (b) => void got.push(b));
   const request = { name: "docs", to: "1", id: "x", body: "a.md" };
   sender.post("windowRequest", request);
   sender.post("windowRequest", request);
@@ -71,7 +71,29 @@ test("taken: 宛先が受け取って開いたあとに済む（まだ受け取�
   void sent.taken.then(() => log.push("taken"));
   await Promise.resolve();
   assert.equal(log.length, 0);
-  createWindowRequests<string>("docs", windows.join()).receive("1", (b) => log.push(`open ${b}`));
+  createWindowRequests<string>("docs", windows.join()).receive("1", (b) => void log.push(`open ${b}`));
   await sent.taken;
   assert.deepEqual(log, ["open a.md", "taken"]);
+});
+
+test("宛先が断ったら taken は false。送り直しても、断ったままにする", async () => {
+  const windows = fakeWindows();
+  const sent = createWindowRequests<string>("docs", windows.join()).send("1", "a.md");
+  let opened = 0;
+  createWindowRequests<string>("docs", windows.join()).receive("1", () => {
+    opened++;
+    return false;
+  });
+  assert.equal(await sent.taken, false);
+  assert.equal(opened, 1);
+});
+
+test("settle: 受け取られないまま外したら taken は false で済み、あとから受け始めても届かない", async () => {
+  const windows = fakeWindows();
+  const sent = createWindowRequests<string>("docs", windows.join()).send("1", "a.md");
+  sent.settle();
+  assert.equal(await sent.taken, false);
+  const got: string[] = [];
+  createWindowRequests<string>("docs", windows.join()).receive("1", (b) => void got.push(b));
+  assert.deepEqual(got, []);
 });
