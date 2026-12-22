@@ -10,6 +10,7 @@ import { isBusy } from "@/features/chat/core/run/machine/state";
 import type { ChatRunState, Effect, Env, RunEvent, TrustHold, TurnKind, TurnOutcome } from "@/features/chat/core/run/machine/types";
 import { TrustAsks } from "./trustAsks";
 import { TellWaits } from "./tellWaits";
+import { WorkplaceHeld, WorkplaceHolds, type Occupied, type WorkplaceHold } from "./workplaceHolds";
 import { preCompactSent } from "@/features/chat/core/run/machine/marks";
 import { awaitsResume, failureHandlingAtEnd } from "@/features/chat/core/run/machine/recovery";
 import type { ChatRecovery } from "@/features/chat/core/run/recovery/recovery";
@@ -21,30 +22,7 @@ import type { Chat, QueuedMessage, WorkChain } from "@shared/chat/types";
 
 import type { TurnRequest } from "@/features/chat/core/run/turn/contributor";
 import type { RunnerDeps } from "./runner";
-import type { Clock } from "@/foundation/core/clock";
-
-/** 殻が受けるもの（殻を組み立てる runner.ts が時計を決めて渡す） */
-export interface ShellDeps extends RunnerDeps {
-  clock: Clock;
-}
-
-/** 作業の終わりの予約（core/turnEnd.ts）と、プロジェクトの圧縮前指示（殻を組み立てる runner.ts が渡す） */
-export interface ShellHooks {
-  preCompactOf(projectId: number): string | null;
-  turnEndTasks(chatId: number, run: ChatRun, effect: Extract<Effect, { do: "run_turn_end_tasks" | "drop_turn_end_tasks" }>): void;
-  /** 最後まで終わった作業でだけ行う予約があるか（あれば作業の終わりは段階 settling） */
-  hasTurnEndTasks(chatId: number): boolean;
-  /** チャットが作業していないに戻った（出来事を回し終えたあと。待っている予約をもう一度試す） */
-  becameIdle(chatId: number): void;
-}
-
-/** 出来事を回した答え（渡した出来事の命令と、それが始めた作業の準備。命令の実行が出した出来事のものは含まない） */
-export interface Dispatched {
-  effects: Effect[];
-  started: Promise<void>[];
-  /** 出来事を回している間に渡したので、列に積んだだけ（答えはまだない） */
-  queued?: boolean;
-}
+import type { Dispatched, ShellDeps, ShellHooks } from "./shellTypes";
 
 /** 決まりが断った理由を、失敗の種類の例外にする */
 export const rejection = (status: 400 | 404 | 409, message: string): AppError => (status === 400 ? new Invalid(message) : status === 404 ? new NotFound(message) : new Conflict(message));
@@ -64,6 +42,8 @@ export class RunShell {
   shuttingDown = false;
   /** プロジェクトの信頼の答えを待つ回答待ち（チャットごとに 1 つ） */
   readonly trustAsks: TrustAsks;
+  /** 作業場所の片付け中の印と、使い始めている登録 */
+  readonly holds: WorkplaceHolds;
   /** 回している出来事の列（チャットごと） */
   private readonly queues = new Map<number, RunEvent[]>();
   /** 足した結果を待っている「いま」と、足せた「いま」（チャットごと） */
@@ -78,6 +58,13 @@ export class RunShell {
   ) {
     this.runs = new ChatRuns({ store: deps.store, providerHandoff: deps.providerHandoff, bus: deps.bus, clock: deps.clock, editTtlMs: deps.editHoldTtlMs, dispatch: (chatId, event) => this.dispatch(chatId, event) });
     this.trustAsks = new TrustAsks({ store: deps.store, approvals: deps.approvals });
+    this.holds = new WorkplaceHolds({
+      working: (chatId) => this.isBusy(chatId) || this.runs.peek(chatId)?.run.gates.recovery?.step.at === "resuming",
+      released: (chatId) => void (this.runs.peek(chatId) && this.dispatch(chatId, { type: "workplace_released" })),
+      freed: () => hooks.workplaceFreed(),
+      clock: deps.clock,
+      log: deps.log,
+    });
   }
 
   /**
@@ -178,6 +165,7 @@ export class RunShell {
       // 終わった実行の結果は、作業していないに戻るまで chats.status に書かないので、それを先に見る
       chatFailed: (run.endStatus ?? chat?.status) === "failed",
       trustHold: () => (hold === undefined ? (hold = this.trustHoldOf(chatId)) : hold),
+      workplaceHeld: () => this.holds.heldChat(chatId),
     };
   }
 
@@ -270,9 +258,15 @@ export class RunShell {
     return run ? isBusy(run.run) : false;
   }
 
-  /** 作業中（送る準備の途中も）なら 409。action は「削除」「分岐」などの、できない操作の名前 */
-  requireIdle(chatId: number, action: string): void {
+  /** チャットに触れない理由（作業中・作業場所の片付け中。触ってよければ null） */
+  occupiedBy(chatId: number): Occupied | null {
+    return this.isBusy(chatId) ? "busy" : this.holds.heldChat(chatId) ? "held" : null;
+  }
+
+  /** 作業中（送る準備の途中も）・作業場所の片付け中なら 409。action は「削除」「分岐」などの、できない操作の名前。own は、片付けている自分の印（自分の片付けの中で行う操作は断らない） */
+  requireIdle(chatId: number, action: string, own?: WorkplaceHold): void {
     if (this.isBusy(chatId)) throw new Conflict(`作業中のチャットは${action}できません。終わってから（または中断してから）行ってください`);
+    if (this.holds.heldChat(chatId, own)) throw new WorkplaceHeld();
   }
 
   /** 出来事・変わった項目・命令を 1 行ずつ書く（trace の関数があるときだけ） */

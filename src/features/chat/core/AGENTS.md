@@ -1,12 +1,12 @@
 # チャットの実行（`features/chat/core`）
 
-1 回の実行と、送信待ち・再開・巻き戻し。純粋な `step` と、命令を実行する殻 `ChatRunner`。
+実行・送信待ち・再開・巻き戻し。純粋な `step` と殻 `ChatRunner`。
 
 ## 地図
 - `run/machine/`: `step`・`types.ts`・預かり理由 `state.ts`（`holdOf`）・終了処理 `turnEnd.ts`・再開 `recovery.ts`
 - `run/chatRun.ts`: チャットごとの `ChatRun`（`step` の答えだけで変わる）
 - `run/turn/`: 1 回実行（`execute`・`params`・`standing`・`providerEvents`・`result`）。`run/recovery/`: 見張り・カード
-- `input.ts`（`beforeRun`）・`sessionSwitch.ts`・`tools/`（`kickoff_chat`・`lateTools.ts`）・`transcript.ts`・`snapshots/`
+- `input.ts`（`beforeRun`）・`tools/`（`kickoff_chat`・`lateTools.ts`）・`transcript.ts`・`snapshots/`
 
 | 状態機械 | 中身 |
 |---|---|
@@ -15,12 +15,12 @@
 | 命令 `Effect` | `start_turn`・`tell`・`abort_turn`・`record`・`reply`/`reject`・`watch`・`ask_*`・`run_turn_end_tasks` |
 
 ## 決まり
-- 作業中（`isBusy`）= `phase !== "idle"`。作業中不可は `requireIdle`（409）、準備確定は `withIdleChat`。
+- 作業中（`isBusy`）= `phase !== "idle"`。作業中・片付け中不可は `requireIdle`、準備確定は `withIdleChat`。
 - 送る関数は `message`・`queue`・`queueSend`。`now` は預かりに置き、`tell_ready` で頭から足す。印は `marksOf`。
-- 送信待ちと預かりは `Outbox` 1 つで変更毎に `chat_outbox` へ保存。`gates.restart`・`gates.recovery` は送らない。
-- 信頼の門（`provideTrustGate`・`env.trustHold`）で留める待機は `gates.trust`、回答待ちは承認 `trust`。
-- 送る直前の照合 `ChatQueueGate`（`registerQueueGate`・`QueuedMessage.gate`）: `startTurn` が組み立て前に `check` し、合わない行は保留せず外して `notice` を残し次を送る（新しい指示 `fresh` は残さず 409）。人が消した印の行は `queue_removed` で `onRemoved` へ。作業中［すぐ送る］は `tell` せず先頭予約、結合（`merge`/`all`）は除外、`providerSwitch` は gate 保持で `resetOptions`。
-- 上の機能は `addTurnContributor` で足す（`afterTurn` は失敗でも 1 回）。`hiddenDirs` は読ませない。
+- 送信待ちと預かりは `Outbox` 1 つ（変更毎に `chat_outbox` へ）。`gates.restart`・`gates.recovery` は送らない。
+- 信頼の門（`env.trustHold`）は `gates.trust`（回答待ちは承認 `trust`）、片付け中の印（`run/workplaceHolds.ts`）は `gates.workplace` で留める。外れたら留めたものだけ見直す（出来事は `workplaceHeld.test.ts` の表へ）。
+- 送る直前の照合 `ChatQueueGate`（`registerQueueGate`・`QueuedMessage.gate`）: `startTurn` が組み立て前に `check` し、合わない行は外して `notice` を残し次を送る（新しい指示 `fresh` は残さず 409）。人が消した印の行は `queue_removed` で `onRemoved` へ。作業中［すぐ送る］は `tell` せず先頭予約、結合（`merge`/`all`）は除外、`providerSwitch` は gate 保持で `resetOptions`。
+- 上の機能は `addTurnContributor` で足す（`afterTurn` は失敗でも 1 回）。
 - 選択は `resolveChatOptions`。制限は作成時指定（端末 403）か `PUT /api/chats/:chatId/restrictions` で `notice` と 1 取引保存＋SSE 同期（分岐引継）。自動圧縮の上限は送信に添えず `setAutoCompactTokens` だけで変える。
 - 巻き戻し・分岐・子チャットは記録で引き継ぎ（`continuation.ts`・`transcriptHandoff*.ts`）、ファイルは控えから戻す。
 - ToDo: `ProviderCallbacks.todos` を重ね（空除外・上限 `TODO_CONTENT_MAX`、`provider_switched`/`stale` 後は再記録）変化時のみ `todo_snapshot`（`todoSnapshot.ts`）、`POST /api/chats/:chatId/todo-resolutions`（`requireIdle`・SSE）で `todo_resolution`（両方 `INDEX_TYPES`）。
@@ -28,7 +28,7 @@
 
 ## 落とし穴
 - `chat_delta` 先配布（`streaming_text`＋`offset` で重複除去）、失敗は未読の失敗＋`error` 記録。
-- `ChatLive` は詳細・SSE 同形で変更毎に配る（`status` 変更時は `chat` 直後も）。
+- `ChatLive` は詳細・SSE 同形（`status` 変更時は `chat` 直後も）。
 - 終了時は作業中に `resume_pending` を付け即閉じ。起動時 `endInterruptedTurns` が抜けた `result` を足し未読失敗か `recoverInterrupted` へ。
 - `active_at` 更新と `failure_handling` 消去は `status` 変更時のみ。ゴミ箱は読み取り外（`sessionInUse` は数える）。
 - ターン頭は `result` 直後（`user` 不可）。消失時は `after_missing`。枠回復は時計で見る。

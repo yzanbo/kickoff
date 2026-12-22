@@ -4,9 +4,9 @@ import type { ReconnectState } from "@shared/chat/chatLive";
 import type { FailureHandling } from "@shared/chat/types";
 import { addLater, moveOne, newMessage, setPaused } from "@shared/chat/outbox";
 import { restartResumePrompt, USAGE_RESUME_PROMPT } from "@shared/chat/prompts";
-import { heldByTrust, pumpLater, startItem } from "./outbox";
+import { deliverNext, heldByTrust, pumpLater, startItem } from "./outbox";
 import { chained, isBusy } from "./state";
-import type { ChatRunState, Effect, Env, RecoveryGate, RunEvent, TurnOutcome, WaitFor } from "./types";
+import type { ChatRunState, Effect, Env, RecoveryGate, RunEvent, TurnOutcome, WatchedWait } from "./types";
 
 export type { RecoveryGate };
 
@@ -56,7 +56,7 @@ const withGate = (s: ChatRunState, gate: RecoveryGate | null): ChatRunState => (
 const notice = (effects: Effect[], message: string) => effects.push({ do: "record", kind: "notice", message });
 
 /** 条件を待つ（つながる・時計がその時刻を過ぎる。満たしたら then） */
-function waitFor(s: ChatRunState, gate: RecoveryGate, wait: WaitFor, then: "resume" | "ask", effects: Effect[]): ChatRunState {
+function waitFor(s: ChatRunState, gate: RecoveryGate, wait: WatchedWait, then: "resume" | "ask", effects: Effect[]): ChatRunState {
   effects.push({ do: "watch", what: wait.kind });
   return withGate(s, { ...gate, step: { at: "wait", for: wait, then } });
 }
@@ -141,14 +141,19 @@ export function recoveryStep(s: ChatRunState, e: Extract<RunEvent, { type: Recov
   const step = gate?.step;
   switch (e.type) {
     case "online":
+      // 片付け中は待ったままにする（見張りが次の間隔でまた渡す。ここで送って断られると、再開は 1 回しか試さないので待ちが終わる）
+      if (env.workplaceHeld()) return s;
       return gate && step?.at === "wait" && step.for.kind === "online" ? (step.then === "ask" ? ask(s, gate, env, effects) : resume(s, gate, env, effects, true)) : s;
     case "clock":
+      if (env.workplaceHeld()) return s;
       return gate && step?.at === "wait" && step.for.kind === "clock" && e.now >= step.for.at ? (step.then === "ask" ? ask(s, gate, env, effects) : resume(s, gate, env, effects, true)) : s;
     case "limit_found":
       return gate && step?.at === "lookup" ? planUsage(s, gate, e.at, effects) : s;
     case "answer_recovery":
       // 再開する: 数え直して、すぐ送る（また止まったら、決まりの段取りから）。やめる: 送信待ちは止めたまま（利用者が止めたものにする）
       if (!gate || step?.at !== "asking") return s;
+      // 片付け中に「再開する」と答えた: 印が外れるまで待つ（人が答えたので、自動で再開した回数には数えない）
+      if (e.allow && env.workplaceHeld()) return withGate(s, { ...gate, attempts: 0, step: { at: "wait", for: { kind: "workplace" }, then: "resume" } });
       return e.allow ? resume(s, { ...gate, attempts: 0 }, env, effects, false) : withGate({ ...s, outbox: gate.holds ? setPaused(s.outbox, true) : s.outbox }, null);
     case "stop_reconnect":
       if (!gate || step?.at !== "wait" || step.for.kind !== "online") return void effects.push({ do: "reject", status: 409, message: "つながるのを待っていません" }), s;
@@ -161,12 +166,32 @@ export function recoveryStep(s: ChatRunState, e: Extract<RunEvent, { type: Recov
     case "forget_interrupted":
       return forgetInterrupted(s, effects);
     case "answer_restart":
-      return answerRestart(s, e, env, effects);
+      // 片付け中は答えを受けない（確かめのカードを残し、片付けのあとで答え直せるように）
+      return env.workplaceHeld() ? s : answerRestart(s, e, env, effects);
+    case "workplace_released":
+      return workplaceReleased(s, env, effects);
   }
 }
 
+/**
+ * 作業場所の片付け中の印が外れた: 片付けが終わるのを待っていた再開をし、印のせいで留めた預かり・送信待ちを見直す。
+ * どちらもなければ何もしない（片付けの前から止まっていた送信待ちを、勝手に送らない）
+ */
+function workplaceReleased(s: ChatRunState, env: Env, effects: Effect[]): ChatRunState {
+  if (env.workplaceHeld()) return s;
+  const gate = s.gates.recovery;
+  const kept = s.gates.workplace;
+  if (kept) s = { ...s, gates: { ...s.gates, workplace: false } };
+  if (gate?.step.at === "wait" && gate.step.for.kind === "workplace") {
+    s = resume(s, gate, env, effects, false);
+    // 再開したら、留めた指示はその作業の終わりに送る
+    if (s.gates.recovery?.step.at === "resuming") return s;
+  }
+  return kept ? deliverNext(s, env, effects) : s;
+}
+
 /** 再開の段取りの出来事の種類 */
-export type RecoveryEventType = "online" | "clock" | "limit_found" | "answer_recovery" | "stop_reconnect" | "forget_recovery" | "recovery_resumed" | "forget_interrupted" | "answer_restart";
+export type RecoveryEventType = "online" | "clock" | "limit_found" | "answer_recovery" | "stop_reconnect" | "forget_recovery" | "recovery_resumed" | "forget_interrupted" | "answer_restart" | "workplace_released";
 
 /** 自分で送った: 前回の終了で止まった作業を続けるかは、もう聞かない（印も外す）。送信待ちを聞いていれば、それは聞き続ける */
 function forgetInterrupted(s: ChatRunState, effects: Effect[]): ChatRunState {

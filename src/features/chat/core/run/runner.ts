@@ -3,6 +3,7 @@ import { queueWindow, type InternalSendOptions } from "./queueWindow";
 import { preparations } from "./preparations";
 import { restartResumes } from "./restartResumes";
 import { workChains } from "./workChains";
+import type { HoldTarget, Occupied, WorkplaceHold } from "./workplaceHolds";
 import { withIdleChat, type IdleChat, type IdleChatOptions } from "./idle";
 import { ChatRecovery } from "@/features/chat/core/run/recovery/recovery";
 import type { ChatRunState, TurnOutcome } from "@/features/chat/core/run/machine/types";
@@ -88,7 +89,12 @@ export type RunnerProvided = Pick<RunnerDeps, "aiTools" | "detach" | "providerSw
 /** ほかの機能に出す API（作業中か・作業中の様子・送る・送信待ちを止める・用意して確定する・作業の終わりの予約・作業の始まりと終わりの知らせ） */
 export interface ChatRunPort {
   isBusy(chatId: number): boolean;
-  requireIdle(chatId: number, action: string): void;
+  /** チャットに触れない理由（作業中・作業場所の片付け中。いくつかを続けて変える前に、全部を見るのに使う） */
+  occupiedBy(chatId: number): Occupied | null;
+  requireIdle(chatId: number, action: string, own?: WorkplaceHold): void;
+  /** 作業場所の片付け中の印を付ける・使い始めていると登録する（workplaceHolds.ts） */
+  holdWorkplace(target: HoldTarget): WorkplaceHold;
+  enterWorkplace(folder: string | null | undefined): () => void;
   live(chatId: number): ChatLive;
   queueState(chatId: number): QueueState;
   start(input: StartChatInput): Promise<Chat>;
@@ -127,6 +133,7 @@ export function createChatRunner(deps: RunnerDeps) {
       turnEndTasks: (chatId, _run, effect) => (effect.do === "drop_turn_end_tasks" ? turnEnds.drop(chatId, effect.notice) : turnEnds.settle(chatId)),
       hasTurnEndTasks: (chatId) => turnEnds.hasSettling(chatId),
       becameIdle: () => turnEnds.retry(),
+      workplaceFreed: () => turnEnds.retry(),
     },
   );
   const window = queueWindow(shell);
@@ -144,7 +151,7 @@ export function createChatRunner(deps: RunnerDeps) {
   // チャットを消したときに聞く上の機能（守りの「このチャットでは許可」の覚えを捨てる）
   const forgetHooks: ((chatId: number) => void)[] = [];
   // ツールの待ち時間に上限のある AI で、先に答えたツールの結果を次の指示（作業中なら止めずに伝える）で送る
-  const lateTools = new LateToolAnswers({ send: (chatId, text) => window.message(chatId, { text, when: "now" }), exists: (chatId) => deps.store.chats.get(chatId) !== undefined, clock: shell.deps.clock, log: deps.log });
+  const lateTools = new LateToolAnswers({ send: (chatId, text) => window.message(chatId, { text, when: "now" }, { keepWhenHeld: true }), exists: (chatId) => deps.store.chats.get(chatId) !== undefined, clock: shell.deps.clock, log: deps.log });
   // 1 回の実行に渡すもの（上の機能の API は attach で両方に足す）
   shell.turnDeps = { ...shell.deps, lateTools };
   shell.recovery = new ChatRecovery({ store: deps.store, approvals: deps.approvals, runs: shell.runs, clock: shell.deps.clock, dispatch: (chatId, event) => shell.dispatch(chatId, event), send: (chatId, text, chain) => window.message(chatId, { text }, chain ? { chain } : {}), usage: deps.usage, reconnect: deps.reconnect, usageLimit: deps.usageLimit });
@@ -160,7 +167,10 @@ export function createChatRunner(deps: RunnerDeps) {
     resolveRestartResumes: restart.resolveRestartResumes,
     ...workChains(shell),
     isBusy: (chatId: number) => shell.isBusy(chatId),
-    requireIdle: (chatId: number, action: string) => shell.requireIdle(chatId, action),
+    occupiedBy: (chatId: number) => shell.occupiedBy(chatId),
+    requireIdle: (chatId: number, action: string, own?: WorkplaceHold) => shell.requireIdle(chatId, action, own),
+    holdWorkplace: (target: HoldTarget) => shell.holds.hold(target),
+    enterWorkplace: (folder: string | null | undefined) => shell.holds.enter(folder),
     /** 作業中でないと確かめてから準備の段階で用意して確定する（失敗なら戻す。idle.ts） */
     withIdleChat: <T>(chatId: number, why: PrepareReason, action: string, fn: (h: IdleChat) => Promise<T>, opts?: IdleChatOptions) => withIdleChat(shell, chatId, why, action, fn, opts),
     /** 作業中の様子（チャットの詳細の live。SSE の chat_live と同じ形） */

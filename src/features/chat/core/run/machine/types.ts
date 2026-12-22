@@ -65,8 +65,11 @@ export type TurnPhase = Extract<Phase, { kind: "turn" }>;
 /** 出す箱の列（now = 預かり、later = 送信待ち） */
 export type Lane = "now" | "later";
 
-/** 待つ条件: つながる（AI の API に届く）・時計がその時刻（ミリ秒）を過ぎる */
-export type WaitFor = { kind: "online" } | { kind: "clock"; at: number };
+/** 見張って待つ条件: つながる（AI の API に届く）・時計がその時刻（ミリ秒）を過ぎる */
+export type WatchedWait = { kind: "online" } | { kind: "clock"; at: number };
+
+/** 待つ条件: 見張る条件か、作業場所の片付けが終わる（片付け中に「再開する」と答えたとき。印が外れた知らせで再開する） */
+export type WaitFor = WatchedWait | { kind: "workplace" };
 
 /**
  * 止まったあとの再開の段取り（通信の切断・使用枠の上限。決まりは recovery.ts）。止まった理由に関係なく 1 つで持つので、続けて別の理由で止まっても、
@@ -95,6 +98,11 @@ export interface Gates {
    * 画面に配るたびには聞かず、始めようとしたときの答えを覚える。始めた・送信待ちが空になったら外す）
    */
   trust: boolean;
+  /**
+   * 作業場所の片付け中の印が、始めようとした作業を止めて留めた。印が外れたときに見直すのは、これの付いたチャットだけ
+   * （ほかの理由で前から止まっていた送信待ちを、片付けのあとで勝手に送らない）
+   */
+  workplace: boolean;
 }
 
 /**
@@ -150,6 +158,8 @@ export interface Env {
    * 始めさせない指示は送信待ちに置き、信頼したら送る（動いている作業に伝えるのは止めない。その作業はもう始まっている）
    */
   trustHold: () => TrustHold | null;
+  /** 作業場所の片付け中の印が付いているか（workplaceHolds.ts）。付いている間は新しい作業を始めず、指示は順番も変えずに留める */
+  workplaceHeld: () => boolean;
 }
 
 /** 送る指示 */
@@ -165,8 +175,8 @@ export interface NewSend {
 
 /** 出来事（利用者・API・プロバイダー・殻から。1 件ずつ step に渡す） */
 export type RunEvent =
-  /** 送る（idle = 作業中なら 409、now = 作業中なら止めずに伝える、later = 作業中なら送信待ちに入れる。hold なら作業していなくても入れる。queueBehindExisting なら空きチャットでも待ち行列があれば末尾へ積む） */
-  | { type: "send"; when: "idle" | "now" | "later"; message: NewSend; hold?: boolean; queueBehindExisting?: boolean }
+  /** 送る（idle = 作業中なら 409、now = 作業中なら止めずに伝える、later = 作業中なら送信待ちに入れる。hold なら作業していなくても入れる。queueBehindExisting なら空きチャットでも待ち行列があれば末尾へ積む。keepWhenHeld なら作業場所の片付け中でも断らずに送信待ちに留める = Kickoff が中から送るもの） */
+  | { type: "send"; when: "idle" | "now" | "later"; message: NewSend; hold?: boolean; queueBehindExisting?: boolean; keepWhenHeld?: boolean }
   /** 送信待ちから出して送る準備をしていた行を、止めるよう頼まれたので送らずに先頭へ戻す（線の位置も合わせる）。作業していないに戻る */
   | { type: "queue_restore_head"; item: QueuedMessage }
   /** 列を変える（命令を順に applyQueueCommand。now の行は預かりの書き直し・取り消し。1 つでも断られたら、どれも変えない） */
@@ -202,6 +212,8 @@ export type RunEvent =
   | { type: "continuation"; text: string; afterFinish: boolean }
   /** 送信待ちの次を送る */
   | { type: "send_next" }
+  /** 作業場所の片付け中の印が外れた（印のせいで留めたものだけを見直す） */
+  | { type: "workplace_released" }
   /** 再開の段取り: つながった・時計（ミリ秒）・枠の戻る時刻が分かった・再開するかに答えた・自動で再開しない・自分で送った・再開の指示を送り終えた */
   | { type: "online" }
   | { type: "clock"; now: number }
@@ -252,7 +264,7 @@ export type Effect =
   | { do: "reject"; status: 400 | 404 | 409; message: string }
   | { do: "refresh_usage" }
   /** 再開の条件を見張る（つながったか・時計。満たしたら online / clock を渡す） */
-  | { do: "watch"; what: WaitFor["kind"] }
+  | { do: "watch"; what: WatchedWait["kind"] }
   /** 再開するかを聞く（承認のカードと同じ回答待ち。答えは answer_recovery）・聞くのを取り下げる */
   | { do: "ask_recovery"; reason: RecoveryGate["reason"]; title: string; description: string; input: Record<string, unknown> }
   | { do: "withdraw_ask" }

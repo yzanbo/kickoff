@@ -17,6 +17,8 @@ export interface InternalSendOptions {
   queueBehindExisting?: boolean;
   /** 止まった作業を続ける指示（自動の再開）が引き継ぐ一続きの作業 */
   chain?: WorkChain;
+  /** 作業場所の片付け中でも断らずに送信待ちに留め、片付けが終わったら送る（Kickoff が中から送るもの。断ると消える） */
+  keepWhenHeld?: boolean;
 }
 
 export function queueWindow(shell: RunShell) {
@@ -38,6 +40,7 @@ export function queueWindow(shell: RunShell) {
       message: sent,
       hold: body.hold ?? false,
       ...(internal.queueBehindExisting ? { queueBehindExisting: true } : {}),
+      ...(internal.keepWhenHeld ? { keepWhenHeld: true } : {}),
     });
     const reply = done.effects.find((e) => e.do === "reply");
     const result = await shell.answer(chatId, done);

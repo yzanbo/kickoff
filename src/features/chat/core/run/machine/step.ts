@@ -2,7 +2,7 @@
 // 利用者・API の出来事は requests.ts、作業の終わりは turnEnd.ts、出す箱から次に出すものは outbox.ts
 import { newMessage, placeContinuation, setPaused } from "@shared/chat/outbox";
 import { recoveryStep } from "./recovery";
-import { deliverNow, pumpLater, pumpNow } from "./outbox";
+import { deliverNext, pumpLater, pumpNow } from "./outbox";
 import { clearOf, compactOf, editingOf, preCompactToldOf, queueOf, queueSendOf, sendOf } from "./requests";
 import { chained, compactionAtStart, compactPhase } from "./state";
 import { afterTurn, onTurnEnded } from "./turnEnd";
@@ -58,9 +58,7 @@ function apply(s: ChatRunState, e: RunEvent, env: Env, effects: Effect[]): ChatR
       if (p.stopRequested) return idle;
       if (e.next === "send_next") return pumpLater(idle, env, effects);
       // 預かりを送る。預かりがなければ、準備の間に入った送信待ちの次を送る（利用者が作業場所を移している間に入れた指示を取り残さない）
-      const head = idle.outbox.now[0];
-      if (e.next !== "deliver") return idle;
-      return head && !head.post_compact ? deliverNow(idle, env, effects) : pumpLater(idle, env, effects);
+      return e.next === "deliver" ? deliverNext(idle, env, effects) : idle;
     }
     case "turn_started": {
       // 送る準備の間（親の会話を写している間）に止めるよう頼んでいたら、動かし始めたらすぐ止める（プロバイダーを動かさずに中断で終える）
@@ -125,13 +123,14 @@ function apply(s: ChatRunState, e: RunEvent, env: Env, effects: Effect[]): ChatR
 }
 
 /**
- * 状態をそろえる: 送信待ちが空になったら Kickoff が止めている印・信頼で留めた印は外す。足している途中の行が、もう足せない（頭でなくなった・書き直し中・圧縮が始まった・
+ * 状態をそろえる: 送信待ちが空になったら Kickoff が止めている印・信頼で留めた印は外す（片付けで留めた印は、預かりも空になったら）。足している途中の行が、もう足せない（頭でなくなった・書き直し中・圧縮が始まった・
  * 圧縮したやり取りの途中の自分の指示・足す関数がなくなった）なら結果を待たない（殻は足さずにやめ、行は預かりに残る）
  */
 function normalize(s: ChatRunState): ChatRunState {
   const gate = s.gates.recovery;
   if (gate?.holds && s.outbox.later.length === 0) s = { ...s, gates: { ...s.gates, recovery: { ...gate, holds: false } } };
   if (s.gates.trust && s.outbox.later.length === 0) s = { ...s, gates: { ...s.gates, trust: false } };
+  if (s.gates.workplace && s.outbox.later.length === 0 && s.outbox.now.length === 0) s = { ...s, gates: { ...s.gates, workplace: false } };
   const p = s.phase;
   if (p.kind !== "turn" || p.telling === null) return s;
   const head = s.outbox.now[0];
