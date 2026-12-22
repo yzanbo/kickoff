@@ -1,5 +1,6 @@
 // プロジェクトの機能のコアの入口（ほかの機能はここだけを読む）
 import { firstAnswer } from "@shared/foundation/firstAnswer";
+import type { Occupied } from "@shared/foundation/workplaceHold";
 import type { Project } from "@shared/projects/types";
 import type { CoreFeature } from "@/foundation/core/feature";
 import { idParam, type Param } from "@/foundation/core/http/implement";
@@ -34,10 +35,10 @@ export interface ProjectsApi {
   require(id: number): Project;
   /** ルートの :projectId の引き当て（なければ 404。ルートの全体を登録された包み k.workplace.projectScopes の中で流す） */
   param: Param<Project>;
-  /** 作業中のチャットがあるか（chat が登録。フォルダを変える・git の管理を始める・ゴミ箱に入れるのを 409 で断る） */
-  addBusyCheck(check: ProjectHooks["isBusy"]): void;
-  /** 作業中のチャットがあるか（登録された確かめのどれかが true） */
-  isBusy(projectId: number): boolean;
+  /** チャットに触れない理由を返す確かめを足す（chat が登録。フォルダを変える・git の管理を始める・ゴミ箱に入れるのを 409 で断る） */
+  addOccupiedCheck(check: ProjectHooks["occupiedBy"]): void;
+  /** 触れないチャットがあるか（作業中・作業場所の片付け中。登録された確かめが初めに返した理由） */
+  occupiedBy(projectId: number): Occupied | null;
   /** ノートのフォルダごと変わる・消える操作（ゴミ箱に入れる・ノートのフォルダを変える）を断る理由を足す（meetingRecording が登録。理由の文を返すと 409） */
   addFolderLock(check: ProjectHooks["folderLock"]): void;
   /** 見えないプロジェクトのフォルダ（本体とノートのフォルダ）を変える（持ち主の機能だけ。作業中なら 409。チャットはフォルダを変えたときと同じく移す） */
@@ -58,14 +59,14 @@ export function createProjects(k: Kernel, deps: ProjectsDeps): CoreFeature<Proje
   deps.trash.addOriginResolver((origin) => store.list().find((p) => isInside(realPathLoose(p.repo_path), origin))?.id ?? null);
   // AI の探すツール・画面を開くツールに、ゴミ箱の中身を渡す（ゴミ箱の画面を出すのは projects）
   deps.palette.addAiItems(trashAiItems({ list: (id) => deps.trash.list(id) }));
-  const busyChecks: ProjectHooks["isBusy"][] = [];
+  const occupiedChecks: ProjectHooks["occupiedBy"][] = [];
   const folderLocks: ProjectHooks["folderLock"][] = [];
   const updated: ProjectHooks["afterUpdate"][] = [];
   const repoMoved: ProjectHooks["afterRepoMove"][] = [];
   const trashed: ProjectHooks["trashed"][] = [];
   const trashChoices: ProjectTrashChoice[] = [];
   const hooks: ProjectHooks = {
-    isBusy: (projectId) => busyChecks.some((check) => check(projectId)),
+    occupiedBy: (projectId) => firstAnswer(occupiedChecks, (check) => check(projectId)),
     folderLock: (projectId) => firstAnswer(folderLocks, (check) => check(projectId)),
     afterUpdate: (project, changed) => {
       for (const fn of updated) fn(project, changed);
@@ -86,9 +87,9 @@ export function createProjects(k: Kernel, deps: ProjectsDeps): CoreFeature<Proje
       store,
       require: (id) => requireProject({ projects: store }, id),
       param,
-      addBusyCheck: (check) => void busyChecks.push(check),
+      addOccupiedCheck: (check) => void occupiedChecks.push(check),
       addFolderLock: (check) => void folderLocks.push(check),
-      isBusy: hooks.isBusy,
+      occupiedBy: hooks.occupiedBy,
       changeOwnedFolder: (project, folders) => changeOwnedProjectFolder(ctx, project, folders),
       afterUpdate: (fn) => void updated.push(fn),
       afterRepoMove: (fn) => void repoMoved.push(fn),

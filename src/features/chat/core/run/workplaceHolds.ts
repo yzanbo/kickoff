@@ -6,7 +6,7 @@ import path from "node:path";
 import { Conflict } from "@/foundation/core/errors";
 import type { Clock } from "@/foundation/core/clock";
 import type { Log } from "@/foundation/core/kernel";
-import { WORKPLACE_HELD_NOTE } from "@shared/chat/workplaceHold";
+import { WORKPLACE_HELD_NOTE, type Occupied } from "@shared/foundation/workplaceHold";
 
 /** 印がこの時間たっても外れなければ、ログに書く（自動では外さない。片付けが遅いだけのときに外すと、守りたい事故がそのまま起きる） */
 const SLOW_HOLD_MS = 60_000;
@@ -33,9 +33,6 @@ export interface HoldTarget {
   /** 自分の作業の終わりに片付けるチャット（AI の finish_worktree。このチャットだけは作業中に数えない） */
   settling?: number | null;
 }
-
-/** チャットに触れない理由（busy = 作業中・held = 作業場所の片付け中） */
-export type Occupied = "busy" | "held";
 
 interface Entry {
   roots: readonly string[];
@@ -104,6 +101,16 @@ export class WorkplaceHolds {
       else this.entering.delete(folder);
       this.deps.freed();
     };
+  }
+
+  /** 使い始める手順の全体（フォルダがあるかの確かめから、チャットの行を書き終えるまで）を、登録で包む */
+  async whileEntering<T>(folder: string | null | undefined, fn: () => Promise<T>): Promise<T> {
+    const entered = this.enter(folder);
+    try {
+      return await fn();
+    } finally {
+      entered();
+    }
   }
 
   /** 印の付いたチャットか（own = 片付けている自分の印は数えない） */

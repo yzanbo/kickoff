@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { EMPTY_OUTBOX, newMessage, type Outbox } from "@shared/chat/outbox";
-import { WORKPLACE_HELD_NOTE } from "@shared/chat/workplaceHold";
+import { WORKPLACE_HELD_NOTE } from "@shared/foundation/workplaceHold";
 import { step } from "./step";
 import { initialRunState, noCompaction } from "./state";
 import type { ChatRunState, Effect, Env, RecoveryGate, RunEvent } from "./types";

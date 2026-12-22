@@ -3,10 +3,11 @@
 // 分かれてつながりが切れないよう、作業中のチャットがあればファイルを動かす前に断り、チャットを移せなければファイルとチャットを元に戻す
 import type { Actor } from "@shared/foundation/actors";
 import type { Chat } from "@shared/chat/types";
+import type { Occupied } from "@shared/foundation/workplaceHold";
 import type { NoteRef } from "@shared/notes/types";
 import { isCommonProject, isMoveTargetProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
-import type { ChatStoreDeps } from "@/features/chat/core/index";
+import { requireFree, type ChatStoreDeps } from "@/features/chat/core/index";
 import type { WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
 import { Conflict, NotFound } from "@/foundation/core/errors";
 import type { CommonNotes } from "./commonNotes";
@@ -15,7 +16,7 @@ import type { NoteService } from "./service";
 export interface NoteTransferDeps {
   notes: Pick<NoteService, "move" | "moveAcross">;
   store: Pick<ChatStoreDeps, "chats" | "projects">;
-  isBusy(chatId: number): boolean;
+  occupiedBy(chatId: number): Occupied | null;
   moveChat: WorkplaceMoveApi["move"];
   common: Pick<CommonNotes, "project" | "unavailable">;
   /** ほかの欄へ動かせない理由（上の機能が登録したもの。動かせるなら null） */
@@ -50,9 +51,12 @@ export function createNoteTransfer(d: NoteTransferDeps): NoteTransfer {
     // 移すチャット: ノートのチャット（アーカイブしたものも）と子孫。子孫を先に移す（プロジェクトを移す関数と同じ順）
     const noteChats = chats.noteChats(source.id, from);
     const family: Chat[] = noteChats.flatMap((chat) => [...chats.descendants(chat.id), chat]);
-    if (family.some((chat) => d.isBusy(chat.id))) {
-      throw new Conflict(`「${from}」のノートのチャット（か、その子チャット）が作業中なので、ほかの欄へ動かせません。終わってから（または中断してから）動かしてください`);
-    }
+    // 途中で断られて半分だけ移ることがないよう、動かす前に全部を見る
+    requireFree(
+      family.map((chat) => chat.id),
+      (chatId) => d.occupiedBy(chatId),
+      `「${from}」のノートのチャット（か、その子チャット）が作業中なので、ほかの欄へ動かせません。終わってから（または中断してから）動かしてください`,
+    );
     await d.notes.moveAcross(source, from, target, to, by);
     const moved: Chat[] = [];
     try {

@@ -47,7 +47,7 @@ export function createChildChats(k: Pick<Kernel, "bus" | "clock">, deps: ChildCh
   };
   const forked: ((fromChatId: number, toChatId: number) => Promise<void>)[] = [];
   deps.chat.addTurnContributor(childChatTurnParts(store));
-  deps.chat.provideDetach(chatDetachPort(store, (chatId) => runner.isBusy(chatId)));
+  deps.chat.provideDetach(chatDetachPort(store, (chatId) => runner.occupiedBy(chatId)));
   const stopCards = watchChildCards({ bus: k.bus, clock: k.clock, store });
   const stopAutoHandBack = watchAutoHandBack({ bus: k.bus, store, runner });
   return {

@@ -4,6 +4,7 @@
 // そのまま使う。起動したときと、利用者がフォルダの設定を変えたときに合わせる（sync）
 import { mkdirSync } from "node:fs";
 import path from "node:path";
+import { WORKPLACE_HELD_NOTE } from "@shared/foundation/workplaceHold";
 import { COMMON_NOTES_FOLDER, COMMON_WORK_FOLDER } from "@shared/notes/names";
 import type { CommonNotesUnavailable } from "@shared/notes/types";
 import type { AppSettings, SettingsPatch } from "@shared/foundation/contract/settings";
@@ -38,7 +39,7 @@ export interface CommonNotes {
 }
 
 export function createCommonNotes(d: {
-  projects: Pick<ProjectsApi, "store" | "isBusy" | "changeOwnedFolder">;
+  projects: Pick<ProjectsApi, "store" | "occupiedBy" | "changeOwnedFolder">;
   settings(): AppSettings;
   /** ノートの親フォルダの既定（設定の notes_dir が null のとき） */
   defaultRoot: string;
@@ -157,7 +158,9 @@ export function createCommonNotes(d: {
           // 作業フォルダの中にノートがあると、共通のチャットの AI が始めにノートを読みにいきやすい（ノートは頼まれたときだけ読む）
           if (isInside(realPathLoose(next.work), notes)) throw new Conflict("このフォルダは共通のチャットの作業フォルダ（の中）なので、共通のノートのフォルダにできません");
         }
-        if (project && d.projects.isBusy(project.id)) throw new Conflict("作業中の共通のチャット（共通のノートのチャットも）があるので、共通のフォルダを変えられません。終わってから（または中断してから）変えてください");
+        const occupied = project ? d.projects.occupiedBy(project.id) : null;
+        if (occupied === "held") throw new Conflict(WORKPLACE_HELD_NOTE);
+        if (occupied === "busy") throw new Conflict("作業中の共通のチャット（共通のノートのチャットも）があるので、共通のフォルダを変えられません。終わってから（または中断してから）変えてください");
       },
       async after(next, previous) {
         if (!samePlace(placeOf(next), placeOf(previous)) || unavailable) await sync();

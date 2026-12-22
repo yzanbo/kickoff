@@ -16,7 +16,7 @@ test("入れる: ノートのチャットを外せなければ、動かしたフ
   const move = createNoteAreaMove({
     notes: { moveBetweenAreas: async (_project, from, fromArea, to, toArea) => void moves.push([from, fromArea, to, toArea]) },
     store,
-    isBusy: () => false,
+    occupiedBy: () => null,
     noteChats: {
       unlink: () => {
         throw new Error("外せない");

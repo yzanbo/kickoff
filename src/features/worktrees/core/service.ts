@@ -5,9 +5,9 @@ import type { Project } from "@shared/projects/types";
 import type { WorktreeEnvSetupResult } from "@shared/worktrees/envTypes";
 import { gitRefs } from "@/features/git/core/index";
 import { canAsk, type AiApi } from "@/features/ai/core/index";
-import type { ChatRunPort, ChatStoreDeps } from "@/features/chat/core/index";
+import { requireFree, type ChatRunPort, type ChatStoreDeps } from "@/features/chat/core/index";
 import { hasGitWorkplace } from "@/features/projects/core/index";
-import { asInvalid, Conflict, Invalid } from "@/foundation/core/errors";
+import { asInvalid, Invalid } from "@/foundation/core/errors";
 import { listWorktrees } from "@/foundation/core/workplace/worktrees";
 import { branchSuggestPrompt, parseBranchSuggestions } from "./branchSuggest";
 import { attachWorktreeHues } from "./colors";
@@ -78,16 +78,23 @@ export class WorktreeService {
   /**
    * ［AI で整える］（利用者が押したときだけ）: 覚えのないワークツリー（Kickoff の外で作ったものなど）なら先に手順を流し、
    * そのワークツリーで新しいチャット「実行環境を整える（ブランチ）」を始める（Git で管理していないファイルだけを書ける。選択はプロジェクトの既定）。
-   * 同じワークツリーの［AI で整える］のチャットが作業中なら 409
+   * 同じワークツリーの［AI で整える］のチャットが作業中なら 409・そのワークツリーを片付け中でも 409
    */
-  async startEnvSetup(project: Project, folder: string): Promise<WorktreeEnvSetupResult> {
+  startEnvSetup(project: Project, folder: string): Promise<WorktreeEnvSetupResult> {
+    // 一覧を読む・手順を流す間に、そのワークツリーを片付けられないように
+    return this.deps.runner.enterWorkplace(folder, () => this.prepareEnvSetup(project, folder));
+  }
+
+  private async prepareEnvSetup(project: Project, folder: string): Promise<WorktreeEnvSetupResult> {
     const { store, runner, envs } = this.deps;
     const list = await listWorktrees(project.repo_path);
     const worktree = list.find((w) => w.path === folder && !w.main);
     if (!worktree) throw new Invalid("このプロジェクトのワークツリーではありません");
-    if (store.chats.inWorktree(project.id, folder).some((r) => r.untracked_only && runner.isBusy(r.id))) {
-      throw new Conflict("このワークツリーの実行環境を整えるチャットが作業中です。終わってから押してください");
-    }
+    requireFree(
+      store.chats.inWorktree(project.id, folder).flatMap((r) => (r.untracked_only ? [r.id] : [])),
+      (chatId) => runner.occupiedBy(chatId),
+      "このワークツリーの実行環境を整えるチャットが作業中です。終わってから押してください",
+    );
     const input = await envs.setupInput(project, worktree);
     const chat = await runner.start({ projectId: project.id, prompt: envSetupPrompt(input), title: envSetupTitle(input.label), worktreePath: folder, untrackedOnly: true });
     return { chat, worktrees: this.present(project.id, list) };

@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
+import { WORKPLACE_HELD_NOTE, type Occupied } from "@shared/foundation/workplaceHold";
 import { isUserProject } from "@shared/projects/kinds";
 import type { ImportProjectBody, NewProjectBody, ProjectPatch, ProjectRepoPathBody, FolderInspection, Project } from "@shared/projects/types";
 import type { ProviderId } from "@shared/settings/types";
@@ -18,8 +19,8 @@ import { createWorkspace, initGitRepo, inspectWorkspace, prepareImportedWorkspac
 
 /** 上の機能が登録した関数（core/index.ts の ProjectsApi の登録を束ねたもの） */
 export interface ProjectHooks {
-  /** 作業中のチャットがあるか（chat が登録） */
-  isBusy(projectId: number): boolean;
+  /** 触れないチャットがあるか（作業中・作業場所の片付け中。なければ null。chat が登録） */
+  occupiedBy(projectId: number): Occupied | null;
   /** ノートのフォルダごと変わる・消える操作を断る理由（なければ null。meetingRecording が登録: 録音中・話者を付けている間のノートがある） */
   folderLock(projectId: number): string | null;
   /** 設定を変えたあと（変えた項目の名前。github が登録: PR の見張りを聞き直す） */
@@ -57,9 +58,11 @@ type DefaultedNewProject = Omit<NewProjectBody, "idea" | "init_git"> & { idea: s
 /** 取り込みの入力（省いた項目は既定を入れたあと） */
 type DefaultedImportProject = Omit<ImportProjectBody, "init_git"> & { init_git: boolean };
 
-/** プロジェクトに作業中のチャットがあれば 409（フォルダを変える・git の管理を始めるなど、フォルダごと変わる操作の前に） */
+/** プロジェクトに作業中・作業場所の片付け中のチャットがあれば 409（フォルダを変える・git の管理を始めるなど、フォルダごと変わる操作の前に） */
 function requireNoBusyChat(ctx: ProjectsCtx, projectId: number, refusal: string) {
-  if (ctx.hooks.isBusy(projectId)) throw new Conflict(`作業中のチャットがあるので、${refusal}。終わってから（または中断してから）行ってください`);
+  const occupied = ctx.hooks.occupiedBy(projectId);
+  if (occupied === "held") throw new Conflict(WORKPLACE_HELD_NOTE);
+  if (occupied === "busy") throw new Conflict(`作業中のチャットがあるので、${refusal}。終わってから（または中断してから）行ってください`);
 }
 
 /** ノートのフォルダを動かせない間なら 409（中で動いている録音などが、ノートを見失わないように） */

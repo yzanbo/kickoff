@@ -3,7 +3,7 @@ import { queueWindow, type InternalSendOptions } from "./queueWindow";
 import { preparations } from "./preparations";
 import { restartResumes } from "./restartResumes";
 import { workChains } from "./workChains";
-import type { HoldTarget, Occupied, WorkplaceHold } from "./workplaceHolds";
+import type { HoldTarget, WorkplaceHold } from "./workplaceHolds";
 import { withIdleChat, type IdleChat, type IdleChatOptions } from "./idle";
 import { ChatRecovery } from "@/features/chat/core/run/recovery/recovery";
 import type { ChatRunState, TurnOutcome } from "@/features/chat/core/run/machine/types";
@@ -27,6 +27,7 @@ import type { Log } from "@/foundation/core/kernel";
 import type { ChatLive, PrepareReason, QueueState } from "@shared/chat/chatLive";
 import { chatName, type Chat } from "@shared/chat/types";
 import type { SendBody, SendResult } from "@shared/chat/send";
+import type { Occupied } from "@shared/foundation/workplaceHold";
 import type { ProviderId } from "@shared/settings/types";
 import { compactPromptFor } from "@shared/chat/prompts";
 
@@ -94,7 +95,7 @@ export interface ChatRunPort {
   requireIdle(chatId: number, action: string, own?: WorkplaceHold): void;
   /** 作業場所の片付け中の印を付ける・使い始めていると登録する（workplaceHolds.ts） */
   holdWorkplace(target: HoldTarget): WorkplaceHold;
-  enterWorkplace(folder: string | null | undefined): () => void;
+  enterWorkplace<T>(folder: string | null | undefined, fn: () => Promise<T>): Promise<T>;
   live(chatId: number): ChatLive;
   queueState(chatId: number): QueueState;
   start(input: StartChatInput): Promise<Chat>;
@@ -170,7 +171,7 @@ export function createChatRunner(deps: RunnerDeps) {
     occupiedBy: (chatId: number) => shell.occupiedBy(chatId),
     requireIdle: (chatId: number, action: string, own?: WorkplaceHold) => shell.requireIdle(chatId, action, own),
     holdWorkplace: (target: HoldTarget) => shell.holds.hold(target),
-    enterWorkplace: (folder: string | null | undefined) => shell.holds.enter(folder),
+    enterWorkplace: <T>(folder: string | null | undefined, fn: () => Promise<T>) => shell.holds.whileEntering(folder, fn),
     /** 作業中でないと確かめてから準備の段階で用意して確定する（失敗なら戻す。idle.ts） */
     withIdleChat: <T>(chatId: number, why: PrepareReason, action: string, fn: (h: IdleChat) => Promise<T>, opts?: IdleChatOptions) => withIdleChat(shell, chatId, why, action, fn, opts),
     /** 作業中の様子（チャットの詳細の live。SSE の chat_live と同じ形） */
@@ -271,13 +272,13 @@ export function createChatRunner(deps: RunnerDeps) {
 
     /**
      * アプリ終了時: 実行中のエージェントをすべて止める。止める前に、作業中（送る準備・親の会話を写している途中も）と、
-     * 通信の切断でつながるのを待っていたチャットに起動したときの再開の確かめの印を付ける（止めると中断で終わり、作業中のまま残らないため。
+     * 通信の切断でつながるのを待っていた・作業場所の片付けが終わったら再開するチャットに起動したときの再開の確かめの印を付ける（止めると中断で終わり、作業中のまま残らないため。
      * 使用枠の上限を待っていたものは付けない = 戻る時刻が分かれば、そのとき聞く）
      */
     shutdown() {
       shell.shuttingDown = true;
       const stopped = shell.runs.all().filter((r) => r.busy).map((r) => r.chatId);
-      deps.store.chats.setResumePending([...new Set([...stopped, ...shell.recovery.waitingForReconnect()])], true);
+      deps.store.chats.setResumePending([...new Set([...stopped, ...shell.recovery.waitingToResume()])], true);
       shell.recovery.shutdown();
       lateTools.stopAll();
       for (const run of shell.runs.running()) run.handle?.abort.abort();

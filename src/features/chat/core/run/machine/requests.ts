@@ -3,7 +3,7 @@ import { addAction, addLater, mergeLater, newMessage, reserve, reserveRow, setSt
 import { applyQueueCommand, isQueueReject, type QueueCommand } from "@shared/chat/queueCommand";
 import { isClearCommand, isGatedMessage, queueActionOf } from "@shared/chat/queueActions";
 import type { QueueAction, QueuedMessage } from "@shared/chat/types";
-import { WORKPLACE_HELD_NOTE } from "@shared/chat/workplaceHold";
+import { WORKPLACE_HELD_NOTE } from "@shared/foundation/workplaceHold";
 import { answerRestartQueue, deliverNow, NO_SESSION, pumpLater, resetHandoffQueue, startCompact, startItem, heldByTrust, heldByWorkplace } from "./outbox";
 import { chained, providerHandoffAllows, holdOf, isBusy, isSwitching, queuePaused, waitingEdit } from "./state";
 import type { ChatRunState, Effect, Env, Lane, RunEvent } from "./types";

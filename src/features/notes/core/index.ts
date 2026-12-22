@@ -113,7 +113,7 @@ export interface NotesApi {
 export interface NotesDeps {
   trash: TrashApi;
   /** パスの :projectId の引き当て・ノートのフォルダ名を覚える・共通のノートのプロジェクトを用意して付け替える・ゴミ箱に入れる確かめの選択 */
-  projects: Pick<ProjectsApi, "param" | "store" | "isBusy" | "changeOwnedFolder" | "addTrashChoice">;
+  projects: Pick<ProjectsApi, "param" | "store" | "occupiedBy" | "changeOwnedFolder" | "addTrashChoice">;
   /** 共通のノートのフォルダの設定を変える前と後 */
   settings: SettingsApi;
   /** ノートの案を AI に聞く */
@@ -182,9 +182,9 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
   // 欄の間で動かす（ノートのチャットごと）。同じプロジェクトの中ならふつうの移動。動かせないもの（上の機能が登録する）は、ファイルに触る前に断る
   const transferGuards: NoteTransferGuard[] = [];
   const refusalOf: NoteTransferGuard = (source, from, target) => firstAnswer(transferGuards, (guard) => guard(source, from, target));
-  const transfer = createNoteTransfer({ notes, store: chat.store, isBusy: (chatId) => chat.runner.isBusy(chatId), moveChat: deps.workplaceMove.move, common, refusalOf });
+  const transfer = createNoteTransfer({ notes, store: chat.store, occupiedBy: (chatId) => chat.runner.occupiedBy(chatId), moveChat: deps.workplaceMove.move, common, refusalOf });
   // 同じプロジェクトの中で置き場をまたぐ（AI に見せないノートへ入れるときは、ノートのチャットをノートから外す）
-  const areaMove = createNoteAreaMove({ notes, store: chat.store, isBusy: (chatId) => chat.runner.isBusy(chatId), noteChats: chat.noteChats, forgetImages: (projectId, path) => void deps.remoteImages.noteTrashed(projectId, path) });
+  const areaMove = createNoteAreaMove({ notes, store: chat.store, occupiedBy: (chatId) => chat.runner.occupiedBy(chatId), noteChats: chat.noteChats, forgetImages: (projectId, path) => void deps.remoteImages.noteTrashed(projectId, path) });
   // Finder から入れる（ノートのフォルダ（どのプロジェクトのも）と AI に見せないノートの場所の中のものは、一覧の中で動かしてもらう）
   const importNotes = createNoteImport({
     notes,

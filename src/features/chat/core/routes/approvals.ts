@@ -1,8 +1,10 @@
 // 回答待ちのルート（取り決めは @shared/chat/contract.ts の approvalContract）: ツールの承認依頼・AI からの質問・再開するかの確かめ（一覧と回答）
 import { z } from "zod";
 import { approvalContract } from "@shared/chat/contract";
-import { answeredByCard, type ApprovalDecision, type ApprovalDecisionBody } from "@shared/chat/approvalTypes";
+import { answeredByCard, asksInTurn, type ApprovalDecision, type ApprovalDecisionBody } from "@shared/chat/approvalTypes";
 import { Conflict } from "@/foundation/core/errors";
+import type { ChatRunPort } from "@/features/chat/core/run/runner";
+import { WorkplaceHeld } from "@/features/chat/core/run/workplaceHolds";
 import type { ChatRouteDeps } from "./deps";
 import { implement } from "@/foundation/core/http/implement";
 import { attachmentsSchema } from "./schemas";
@@ -20,7 +22,7 @@ const decisionSchema = z.discriminatedUnion("action", [
   }),
 ]);
 
-export function approvalRoutes({ approvals, attachments: files }: Pick<ChatRouteDeps, "approvals" | "attachments">) {
+export function approvalRoutes({ approvals, attachments: files, runner }: Pick<ChatRouteDeps, "approvals" | "attachments"> & { runner: Pick<ChatRunPort, "occupiedBy"> }) {
   return implement(approvalContract, {
     context: { approvalId: { parse: (raw: string) => raw } },
     "GET /api/approvals": { query: z.object({ project_id: optionalId }), run: ({ query }) => approvals.list({ projectId: query.project_id }) },
@@ -28,7 +30,10 @@ export function approvalRoutes({ approvals, attachments: files }: Pick<ChatRoute
       body: decisionSchema,
       run: async ({ approvalId, body }) => {
         // プロジェクトの信頼は入力欄の上の信頼の確かめで答える（カードの答えでは信頼を決めない。カードを描かない古い画面から答えられても、止めた送信待ちが宙に浮かないように）
-        if (approvals.list().some((a) => a.id === approvalId && !answeredByCard(a))) throw new Conflict("プロジェクトの信頼は、チャットの入力欄の上の信頼の確かめで答えてください");
+        const asked = approvals.list().find((a) => a.id === approvalId);
+        if (asked && !answeredByCard(asked)) throw new Conflict("プロジェクトの信頼は、チャットの入力欄の上の信頼の確かめで答えてください");
+        // 止まった作業を「再開する」は、作業場所の片付け中なら断る（カードは残るので、片付けが済んでから押せる。「やめる」は断らない）
+        if (asked && !asksInTurn(asked) && body.action !== "deny" && runner.occupiedBy(asked.chat_id) === "held") throw new WorkplaceHeld();
         let decision: ApprovalDecision = body;
         // 「その他」に添えた添付は、回答の文にパスを書き添えてから渡す（Claude Code には文字の回答しか渡せない）
         if (body.action === "answer" && body.attachments) {

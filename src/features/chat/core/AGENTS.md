@@ -15,11 +15,11 @@
 | 命令 `Effect` | `start_turn`・`tell`・`abort_turn`・`record`・`reply`/`reject`・`watch`・`ask_*`・`run_turn_end_tasks` |
 
 ## 決まり
-- 作業中（`isBusy`）= `phase !== "idle"`。作業中・片付け中不可は `requireIdle`、準備確定は `withIdleChat`。
+- 作業中（`isBusy`）= `phase !== "idle"`。作業中・片付け中不可は `requireIdle`・`occupiedBy`、準備確定は `withIdleChat`。
 - 送る関数は `message`・`queue`・`queueSend`。`now` は預かりに置き、`tell_ready` で頭から足す。印は `marksOf`。
 - 送信待ちと預かりは `Outbox` 1 つ（変更毎に `chat_outbox` へ）。`gates.restart`・`gates.recovery` は送らない。
-- 信頼の門（`env.trustHold`）は `gates.trust`（回答待ちは承認 `trust`）、片付け中の印（`run/workplaceHolds.ts`）は `gates.workplace` で留める。外れたら留めたものだけ見直す（出来事は `workplaceHeld.test.ts` の表へ）。
-- 送る直前の照合 `ChatQueueGate`（`registerQueueGate`・`QueuedMessage.gate`）: `startTurn` が組み立て前に `check` し、合わない行は外して `notice` を残し次を送る（新しい指示 `fresh` は残さず 409）。人が消した印の行は `queue_removed` で `onRemoved` へ。作業中［すぐ送る］は `tell` せず先頭予約、結合（`merge`/`all`）は除外、`providerSwitch` は gate 保持で `resetOptions`。
+- 信頼の門（`env.trustHold`）は `gates.trust`（回答待ちは承認 `trust`）、片付け中の印（`run/workplaceHolds.ts`）は `gates.workplace` で留め、外れたら見直す。フォルダを使い始める入口は `enterWorkplace` で包む。
+- 送る直前の照合 `ChatQueueGate`（`registerQueueGate`・`QueuedMessage.gate`）: `startTurn` が組み立て前に `check` し、合わない行は外して `notice` を残し次を送る（新しい指示 `fresh` は 409）。人が消した印の行は `queue_removed` で `onRemoved` へ。作業中［すぐ送る］は `tell` せず先頭予約、結合（`merge`/`all`）は除外、`providerSwitch` は gate 保持で `resetOptions`。
 - 上の機能は `addTurnContributor` で足す（`afterTurn` は失敗でも 1 回）。
 - 選択は `resolveChatOptions`。制限は作成時指定（端末 403）か `PUT /api/chats/:chatId/restrictions` で `notice` と 1 取引保存＋SSE 同期（分岐引継）。自動圧縮の上限は送信に添えず `setAutoCompactTokens` だけで変える。
 - 巻き戻し・分岐・子チャットは記録で引き継ぎ（`continuation.ts`・`transcriptHandoff*.ts`）、ファイルは控えから戻す。

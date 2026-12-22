@@ -142,6 +142,31 @@ export function preparations(shell: RunShell, turnEnds: TurnEndTasks) {
     );
   };
 
+  const startNow = async (input: StartChatInput): Promise<Chat> => {
+    const project = store.projects.get(input.projectId);
+    const provider = input.provider ?? project?.provider;
+    if (project && provider && shell.trustOf({ project_id: project.id, worktree_path: input.worktreePath || null, provider }).hold) return startQueued(input);
+    let made: number | null = null;
+    const begin = (chatId: number) => {
+      made = chatId;
+      shell.dispatch(chatId, { type: "begin", why: input.prepareSession ? "inherit" : "send" });
+    };
+    const { chat, prompt, messageUuid, images } = await createChat(deps, input, begin).catch((e: unknown) => {
+      if (made !== null) shell.dispatch(made, { type: "prepared" });
+      throw e;
+    });
+    const item = { chatId: chat.id, prompt, promptId: messageUuid, ...imagesOf(images) };
+    // 作ったチャットはもう一覧に出ているので、上の機能の準備が失敗しても止めずに動かす（何ができなかったかは会話に残す）
+    try {
+      input.beforeRun?.(chat, { queued: false });
+    } catch (e) {
+      recordEvent(store, runs.get(chat.id), { type: "notice", message: `始める前の準備ができませんでした（${errorMessage(e)}）。そのまま始めます` });
+    }
+    if (input.prepareSession) inheritThenExecute(chat.id, input.prepareSession, item);
+    else void shell.execute(chat.id, item, "message", null);
+    return store.chats.get(chat.id)!;
+  };
+
   return {
     retryProviderHandoff,
 
@@ -149,29 +174,9 @@ export function preparations(shell: RunShell, turnEnds: TurnEndTasks) {
      * 新しいチャットを作ってすぐ動かす（親の会話を写すなら、写し終えてから）。作った直後から作業中に数える（最初の発言の下ごしらえの間に送られても、実行を 2 つ並べない）。
      * プロジェクトの信頼で始められなければ、最初の依頼を送信待ちに置く（AI が作ったチャット・信頼を決める前に作ったチャット）
      */
-    async start(input: StartChatInput): Promise<Chat> {
-      const project = store.projects.get(input.projectId);
-      const provider = input.provider ?? project?.provider;
-      if (project && provider && shell.trustOf({ project_id: project.id, worktree_path: input.worktreePath || null, provider }).hold) return startQueued(input);
-      let made: number | null = null;
-      const begin = (chatId: number) => {
-        made = chatId;
-        shell.dispatch(chatId, { type: "begin", why: input.prepareSession ? "inherit" : "send" });
-      };
-      const { chat, prompt, messageUuid, images } = await createChat(deps, input, begin).catch((e: unknown) => {
-        if (made !== null) shell.dispatch(made, { type: "prepared" });
-        throw e;
-      });
-      const item = { chatId: chat.id, prompt, promptId: messageUuid, ...imagesOf(images) };
-      // 作ったチャットはもう一覧に出ているので、上の機能の準備が失敗しても止めずに動かす（何ができなかったかは会話に残す）
-      try {
-        input.beforeRun?.(chat, { queued: false });
-      } catch (e) {
-        recordEvent(store, runs.get(chat.id), { type: "notice", message: `始める前の準備ができませんでした（${errorMessage(e)}）。そのまま始めます` });
-      }
-      if (input.prepareSession) inheritThenExecute(chat.id, input.prepareSession, item);
-      else void shell.execute(chat.id, item, "message", null);
-      return store.chats.get(chat.id)!;
+    start(input: StartChatInput): Promise<Chat> {
+      // 行を書いたすぐあとに作業を始めるので、始め終えるまで「使い始めている」と登録しておく（片付けが、始まりかけの作業のフォルダを消さないように）
+      return shell.holds.whileEntering(input.worktreePath, () => startNow(input));
     },
 
     /** 切り替えを排他的に準備する。確認中に送信待ちが変わった場合は古い内容で確定しない。 */

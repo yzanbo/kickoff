@@ -14,6 +14,13 @@ import type { Caller } from "@/foundation/core/http/caller";
 import type { ChatRunPort } from "@/features/chat/core/index";
 import { CHILD_FORK_KEEP, type AgentProvider } from "@/features/ai/core";
 
+export interface ChildChatDeps {
+  store: Pick<ChatStoreDeps, "chats" | "events" | "settings" | "projects" | "groups" | "aiDefaults">;
+  runner: ChatRunPort;
+  providers: Record<ProviderId, AgentProvider>;
+  files: TranscriptFiles;
+}
+
 export interface ChildChatInput {
   /** 聞くこと */
   text: string;
@@ -69,12 +76,12 @@ function titleSourceOf(text: string): string {
  * 写す（親が作業中でも、1 つ前の終わった時点から始められる）。写せない時点・AI（区切りより前・丸ごとしか写せず親が作業中など。決め方は chat の continuationAt）は
  * 記録で引き継ぐ。引き継げる会話がまだないときは、選んだ文と質問だけで始め、そのことをお知らせに残す
  */
-export async function startChildChat(
-  deps: { store: Pick<ChatStoreDeps, "chats" | "events" | "settings" | "projects" | "groups" | "aiDefaults">; runner: ChatRunPort; providers: Record<ProviderId, AgentProvider>; files: TranscriptFiles },
-  parent: Chat,
-  input: ChildChatInput,
-  caller?: Caller,
-): Promise<Chat> {
+export function startChildChat(deps: ChildChatDeps, parent: Chat, input: ChildChatInput, caller?: Caller): Promise<Chat> {
+  // 親の会話を写す・記録を用意する間に、子が使う作業場所を片付けられないように
+  return deps.runner.enterWorkplace(input.placement ? input.placement.worktreePath : parent.worktree_path, () => inheritAndStart(deps, parent, input, caller));
+}
+
+async function inheritAndStart(deps: ChildChatDeps, parent: Chat, input: ChildChatInput, caller?: Caller): Promise<Chat> {
   const { store, runner, providers } = deps;
   const project = store.projects.get(parent.project_id);
   const targetProjectId = input.placement?.projectId ?? parent.project_id;
