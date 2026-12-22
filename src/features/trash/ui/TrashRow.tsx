@@ -10,7 +10,7 @@ import { Tag } from "@/foundation/ui/kit/Tag";
 import { useAction } from "@/foundation/ui/hooks/useAction";
 import { trashKindView, type TrashKindView } from "./points";
 import { emptyTrash, purgeFromTrash, restoreFromTrash } from "./trashActions";
-import { remainingText } from "./trashText";
+import { remainingLabel } from "./trashText";
 
 /** 誰が消したか（チャットの AI が消したものはそのチャットを開くボタン。ほかは種類の登録、なければ「あなた」） */
 function TrashBy({ item, By }: { item: TrashItem; By: TrashKindView["By"] }) {
@@ -61,7 +61,7 @@ export function TrashRow({ item, repoPath }: { item: TrashItem; repoPath?: strin
           </span>
           {item.size !== null && <span>{formatBytes(item.size)}</span>}
           <span className="trash-row-remaining" title={`${new Date(item.expires_at).toLocaleString()} に消えます`}>
-            {remainingText(item.expires_at)}
+            {remainingLabel(item)}
           </span>
         </div>
       </div>

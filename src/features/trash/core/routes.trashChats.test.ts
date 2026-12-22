@@ -127,7 +127,7 @@ test("子チャットを先に捨ててから親だけを完全に消しても�
   const trashed = async (chatId: number) => ((await api("DELETE /api/chats/:chatId", { params: { chatId } })).body as { trash_id: string }).trash_id;
   const childItem = await trashed(child.id);
   const parentItem = await trashed(parent.id);
-  assert.deepEqual((await api("POST /api/trash/purge", { body: { ids: [parentItem] } })).body, { purged: 1 });
+  assert.deepEqual((await api("POST /api/trash/purge", { body: { ids: [parentItem] } })).body, { purged: 1, released: 0, kept: [] });
   assert.equal((await api("POST /api/trash/:itemId/restore", { params: { itemId: childItem }, body: {} })).status, 200);
   assert.equal(store.chats.get(child.id)?.parent_chat_id, null);
   assert.equal(store.chats.get(grandchild.id)?.parent_chat_id, child.id);

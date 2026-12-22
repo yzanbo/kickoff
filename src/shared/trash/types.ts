@@ -32,6 +32,25 @@ export interface FileTrashDetails {
   companions?: string[];
 }
 
+/** 会話記録をゴミ箱に入れた理由（switched = チャットが新しい会話に乗り換えた / unused = どのチャットも使わなくなった / picked = 利用者が一覧から選んだ） */
+export const SESSION_TRASH_CAUSES = ["switched", "unused", "picked"] as const;
+export type SessionTrashCause = (typeof SESSION_TRASH_CAUSES)[number];
+
+/**
+ * 会話記録を本当に消せなかった理由（referenced = AI の側で、ほかの会話が参照している / cli_missing = CLI がない / timeout = CLI が答えない /
+ * unknown_answer = CLI の答えの意味が分からない / sibling_unreadable = もう片方の Kickoff が使っているか調べられない / cleanup_off = その AI の会話を消す仕組みがない）
+ */
+export const SESSION_KEPT_REASONS = ["referenced", "cli_missing", "timeout", "unknown_answer", "sibling_unreadable", "cleanup_off"] as const;
+export type SessionKeptReason = (typeof SESSION_KEPT_REASONS)[number];
+export const SESSION_KEPT_REASON_LABELS: Record<SessionKeptReason, string> = {
+  referenced: "ほかの会話が参照しています",
+  cli_missing: "AI の CLI が見つかりません",
+  timeout: "AI の CLI が時間内に答えませんでした",
+  unknown_answer: "AI の CLI の答えから、消えたか確かめられません",
+  sibling_unreadable: "もう片方の Kickoff が使っているか確かめられません",
+  cleanup_off: "この AI の会話の片付けは止めています",
+};
+
 /**
  * 会話記録の覚え書き。session_id・provider・cwd はその会話（前からの行にはない。cwd は、行を外して覚え（agent_sessions）に戻すときに使う作業フォルダ）
  */
@@ -39,6 +58,12 @@ export interface SessionTrashDetails extends FileTrashDetails {
   session_id?: string;
   provider?: ProviderId;
   cwd?: string;
+  /** 会話記録は AI の置き場に置いたままか（true なら、本当に消すときに AI の正式な方法で消す。なければファイルをゴミ箱へ移してある） */
+  in_place?: boolean;
+  cause?: SessionTrashCause;
+  /** 本当に消そうとして消せなかった理由と、最後に試した時刻（まだ試していなければない） */
+  kept_reason?: SessionKeptReason;
+  tried_at?: string;
 }
 
 /**
@@ -114,6 +139,10 @@ export interface TrashItem {
   trashed_at: string;
   /** 本当に消える時刻（trashed_at ＋ 3 日） */
   expires_at: string;
+  /** 会話記録なら、入れた理由（ほかの種類・前からの行は null） */
+  session_cause: SessionTrashCause | null;
+  /** 本当に消そうとして消せなかった理由（消せずに残っている会話記録だけ。なければ null） */
+  kept_reason: SessionKeptReason | null;
 }
 
 /** ゴミ箱に入れた結果（画面の「元に戻す」で使うゴミ箱の ID） */
@@ -140,9 +169,14 @@ export interface TrashPurgeBody {
   ids: string[];
 }
 
-/** まとめて完全に消した結果（消した数） */
+/** 完全に消した結果 */
 export interface TrashPurgeResult {
+  /** 消した数 */
   purged: number;
+  /** 使われていると分かり、消さずにゴミ箱の行だけを外した数 */
+  released: number;
+  /** 消せずにゴミ箱に残したもの */
+  kept: { id: string; label: string; reason: SessionKeptReason }[];
 }
 
 /** 元に戻せないとき（元の場所に同じ名前がある）の印。画面が「別の名前で戻す」を聞く */

@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { purgeMessage, remainingText } from "./trashText";
+import { purgedText, purgeMessage, remainingLabel, remainingText } from "./trashText";
 
 test("remainingText: 消えるまでの残りを日・時間・分で", () => {
   const now = Date.parse("2026-11-14T00:00:00Z");
@@ -10,6 +10,24 @@ test("remainingText: 消えるまでの残りを日・時間・分で", () => {
   assert.equal(remainingText(at(3 * 60 + 10), now), "あと 3 時間");
   assert.equal(remainingText(at(12), now), "あと 12 分");
   assert.equal(remainingText(at(-5), now), "あと 0 分");
+});
+
+test("remainingLabel: 消そうとして消せなかったものは、残りの時間の代わりに理由を出す", () => {
+  const expires_at = "2026-11-14T00:12:00Z";
+  const now = Date.parse("2026-11-14T00:00:00Z");
+  assert.equal(remainingLabel({ expires_at, kept_reason: null }, now), "あと 12 分");
+  assert.equal(remainingLabel({ expires_at, kept_reason: "referenced" }, now), "まだ消せません（ほかの会話が参照しています）");
+});
+
+test("purgedText: 残したもの・外しただけのものは、消した数に入れずに理由と一緒に知らせる", () => {
+  const kept = (reason: "timeout" | "cli_missing") => ({ id: reason, label: reason, reason });
+  assert.equal(purgedText({ purged: 1, released: 0, kept: [] }, "a.txt"), "「a.txt」を完全に消しました");
+  assert.equal(purgedText({ purged: 0, released: 0, kept: [kept("timeout")] }, "会話"), "「会話」はまだ消せないので、ゴミ箱に残しました（AI の CLI が時間内に答えませんでした）");
+  assert.equal(
+    purgedText({ purged: 3, released: 1, kept: [kept("timeout"), kept("timeout"), kept("cli_missing")] }),
+    "3 件を完全に消しました。3 件はまだ消せないので、ゴミ箱に残しました（AI の CLI が時間内に答えませんでした・AI の CLI が見つかりません）。1 件は使われているので、消さずにゴミ箱から外しました",
+  );
+  assert.equal(purgedText({ purged: 0, released: 0, kept: [] }), "もうゴミ箱にありませんでした");
 });
 
 test("purgeMessage: 元に戻せないことと、入っている種類ごとに一緒に消えるものを 1 回ずつ添える", () => {

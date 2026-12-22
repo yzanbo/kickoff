@@ -17,6 +17,8 @@ const item = (id: string, kind: TrashKind, label: string, origin: string | null 
   chat_id: null,
   by_chat_id: null,
   by_chat_title: null,
+  session_cause: null,
+  kept_reason: null,
   trashed_at: "2026-12-13T01:02:03.000Z",
   expires_at: "2026-12-16T01:02:03.000Z",
   details: {} as StoredTrashItem["details"],

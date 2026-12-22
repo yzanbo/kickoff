@@ -2,16 +2,16 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { errorMessage } from "@shared/foundation/errors";
-import { TRASH_KEEP_MS, type FileTrashDetails, type TrashKind, type TrashRestoreResult, type WorktreeTrashDetails } from "@shared/trash/types";
+import { TRASH_KEEP_MS, type FileTrashDetails, type TrashKind, type TrashPurgeResult, type TrashRestoreResult, type WorktreeTrashDetails } from "@shared/trash/types";
 import type { NewTrashItem, StoredTrashItem, TrashChats, TrashStore } from "@/features/trash/core/db/trash";
 import { systemClock, type Clock } from "@/foundation/core/clock";
 import { Conflict, NotFound } from "@/foundation/core/errors";
 import { createPoller, type Poller } from "@/foundation/core/watch/poller";
-import type { TrashKindDef, TrashKindHandler } from "./kinds";
+import type { PurgeContext, PurgeOutcome, TrashKindDef, TrashKindHandler } from "./kinds";
 import { move } from "./trashFiles";
 import { restoreStored } from "./restoreFiles";
 import { readInbox } from "./inbox";
-import { TrashPurger } from "./purger";
+import { TrashPurger, type PurgeAllResult } from "./purger";
 import { hold, measureLater, moveCompanions, moveTogether, storedParts, type StoredParts } from "./holder";
 
 /** 片付け（期限の来たものを本当に消す・AI が kickoff-trash で入れたものを覚える）を流す間隔 */
@@ -46,7 +46,7 @@ export class TrashService {
   private readonly purger: TrashPurger;
 
   constructor(private readonly deps: TrashServiceDeps) {
-    this.purger = new TrashPurger({ items: deps.items, handlerOf: (kind) => this.handlers.get(kind), placeOf: (item) => this.placeOf(item) });
+    this.purger = new TrashPurger({ items: deps.items, handlerOf: (kind) => this.handlers.get(kind), placeOf: (item) => this.placeOf(item), now: () => this.stamp() });
     this.poller = createPoller({ intervalMs: SWEEP_INTERVAL_MS, runAtStart: true, run: () => this.sweep(), clock: deps.clock ?? systemClock });
   }
 
@@ -226,11 +226,14 @@ export class TrashService {
   }
 
   /** 本当に消す（purger.ts） */
-  purge(item: StoredTrashItem): Promise<void> {
-    return this.purger.purge(item);
+  purge(item: StoredTrashItem, ctx?: PurgeContext): Promise<PurgeOutcome> {
+    return this.purger.purge(item, ctx);
   }
-  /** 3 日を待たずに、利用者が選んだものを完全に消す（消した数を返す） */
-  purgeNow(ids: string[]): Promise<number> {
+  purgeAll(items: readonly StoredTrashItem[], ctx: PurgeContext): Promise<PurgeAllResult> {
+    return this.purger.purgeAll(items, ctx);
+  }
+  /** 3 日を待たずに、利用者が選んだものを完全に消す（消した数・外した数・残したものを返す） */
+  purgeNow(ids: string[]): Promise<TrashPurgeResult> {
     return this.purger.purgeNow(ids);
   }
 

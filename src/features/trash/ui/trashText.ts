@@ -1,5 +1,5 @@
 // ゴミ箱の一覧の文（純粋な関数）
-import { TRASH_KEEP_DAYS, type TrashKind } from "@shared/trash/types";
+import { SESSION_KEPT_REASON_LABELS, TRASH_KEEP_DAYS, type TrashItem, type TrashKind, type TrashPurgeResult } from "@shared/trash/types";
 
 /** 消えるまでの残り（「あと 2 日 5 時間」「あと 3 時間」「あと 12 分」） */
 export function remainingText(expiresAt: string, now = Date.now()): string {
@@ -9,6 +9,23 @@ export function remainingText(expiresAt: string, now = Date.now()): string {
   if (days > 0) return `あと ${days} 日${hours > 0 ? ` ${hours} 時間` : ""}`;
   if (hours > 0) return `あと ${hours} 時間`;
   return `あと ${min % 60} 分`;
+}
+
+/** 行の残りの時間の所の文（消そうとして消せなかったものは、残りの時間の代わりに理由） */
+export function remainingLabel(item: Pick<TrashItem, "expires_at" | "kept_reason">, now = Date.now()): string {
+  return item.kept_reason ? `まだ消せません（${SESSION_KEPT_REASON_LABELS[item.kept_reason]}）` : remainingText(item.expires_at, now);
+}
+
+/** 完全に消したあとの知らせ（name は 1 件だけ消したときの名前。残したもの・外しただけのものは、消した数に入れずに別に言う） */
+export function purgedText({ purged, released, kept }: TrashPurgeResult, name?: string): string {
+  const what = (count: number) => (name === undefined ? `${count} 件` : `「${name}」`);
+  const reasons = [...new Set(kept.map((k) => SESSION_KEPT_REASON_LABELS[k.reason]))].join("・");
+  const parts = [
+    ...(purged > 0 ? [`${what(purged)}を完全に消しました`] : []),
+    ...(kept.length > 0 ? [`${what(kept.length)}はまだ消せないので、ゴミ箱に残しました（${reasons}）`] : []),
+    ...(released > 0 ? [`${what(released)}は使われているので、消さずにゴミ箱から外しました`] : []),
+  ];
+  return parts.length > 0 ? parts.join("。") : "もうゴミ箱にありませんでした";
 }
 
 /** 完全に消す前の確かめの文で、種類ごとに一緒に消えるもの（ファイル・フォルダは名前だけで分かるので添えない） */

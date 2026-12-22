@@ -5,7 +5,7 @@ import { ApiError } from "@/foundation/ui/api/http";
 import { trashApi } from "./api";
 import { confirm, reportFailure } from "@/foundation/ui/kit/ask";
 import { showToast } from "@/foundation/ui/kit/toast";
-import { purgeMessage } from "./trashText";
+import { purgedText, purgeMessage } from "./trashText";
 import { trashKinds } from "./points";
 
 /**
@@ -60,13 +60,12 @@ export function showTrashedManyToast(items: readonly { id: string; label: string
   });
 }
 
-/** 3 日を待たずに 1 件を完全に消す（確かめてから。消したら知らせて true。やめた・失敗したら false。失敗はお知らせ） */
+/** 3 日を待たずに 1 件を完全に消す（確かめてから。済んだら、消した・残した理由を知らせて true。やめた・失敗したら false。失敗はお知らせ） */
 export async function purgeFromTrash(item: { id: string; label: string; kind: TrashKind }): Promise<boolean> {
   const ok = await confirm({ title: `「${item.label}」を完全に消しますか？`, message: purgeMessage([item.kind]), confirmLabel: "完全に消す", danger: true });
   if (!ok) return false;
   try {
-    await trashApi("DELETE /api/trash/:itemId", { params: { itemId: item.id } });
-    showToast(`「${item.label}」を完全に消しました`);
+    showToast(purgedText(await trashApi("DELETE /api/trash/:itemId", { params: { itemId: item.id } }), item.label));
     return true;
   } catch (e) {
     await reportFailure("完全に消せませんでした")(e);
@@ -76,15 +75,14 @@ export async function purgeFromTrash(item: { id: string; label: string; kind: Tr
 
 /**
  * 3 日を待たずに、並んでいるものをまとめて完全に消す（「ゴミ箱を空にする」。確かめてから。消すのは確かめたときに並んでいたものだけ
- * = あとから入ったものは消さない）。消したら知らせて true（やめた・失敗したら false。失敗はお知らせ）
+ * = あとから入ったものは消さない）。済んだら、消した数と残した理由を知らせて true（やめた・失敗したら false。失敗はお知らせ）
  */
 export async function emptyTrash(items: readonly { id: string; kind: TrashKind }[], title: string): Promise<boolean> {
   if (items.length === 0) return false;
   const ok = await confirm({ title, message: purgeMessage(items.map((i) => i.kind)), confirmLabel: "完全に消す", danger: true });
   if (!ok) return false;
   try {
-    const { purged } = await trashApi("POST /api/trash/purge", { body: { ids: items.map((i) => i.id) } });
-    showToast(`${purged} 件を完全に消しました`);
+    showToast(purgedText(await trashApi("POST /api/trash/purge", { body: { ids: items.map((i) => i.id) } })));
     return true;
   } catch (e) {
     await reportFailure("完全に消せませんでした")(e);
