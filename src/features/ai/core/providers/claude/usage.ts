@@ -9,13 +9,18 @@ import { withIdleSession, type IdleSessionDeps } from "./idleSession";
 
 type RawWindow = { utilization: number | null; resets_at: string | null } | null | undefined;
 
+/** accountInfo の表示名で、具体的なプランを表さない語（未知のサブスク = "Claude subscription"・API キー = "Claude API"） */
+const NON_PLAN_NAMES = new Set(["api", "subscription"]);
+
 /**
- * accountInfo の表示名（"Claude Ultra" など）からプランの種別（"ultra"）を読む。形が違えば null。
+ * accountInfo の表示名（"Claude Ultra" など）からプランの種別（"ultra"）を読む。形が違う・具体的なプラン名でないときは null。
  * /usage の subscription_type は名前を変える前の種別のまま（Ultra でも "max"）なので、表示名のほうを先に見る
  */
 export function planOfDisplayName(name: string | null | undefined): string | null {
   const match = /^Claude\s+([A-Za-z]+)$/.exec(name?.trim() ?? "");
-  return match ? match[1].toLowerCase() : null;
+  if (!match) return null;
+  const plan = match[1].toLowerCase();
+  return NON_PLAN_NAMES.has(plan) ? null : plan;
 }
 
 /** SDK の /usage 応答を Kickoff の形に変換する（枠は 5 時間・週・モデル別の週の順）。displayName は accountInfo のプランの表示名 */

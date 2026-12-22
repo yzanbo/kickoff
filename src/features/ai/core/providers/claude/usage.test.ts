@@ -16,15 +16,19 @@ test("使用枠の変換: SDK が返したプラン種別だけを使う", () =>
 test("使用枠の変換: accountInfo の表示名があれば、そのプラン（Ultra でも /usage は max と答える）", () => {
   assert.equal(normalizeUsage(usage("max"), "Claude Ultra").plan, "ultra");
   assert.equal(normalizeUsage(usage("max"), "Claude Max").plan, "max");
-  // 表示名の形が違えば /usage の種別。種別がない（API キーなど）ときは表示名があっても null
+  // 表示名の形が違えば /usage の種別。具体的なプランを表さない語でも上書きしない。種別がない（API キーなど）ときは表示名があっても null
   assert.equal(normalizeUsage(usage("max"), "Max 20x").plan, "max");
+  assert.equal(normalizeUsage(usage("max"), "Claude subscription").plan, "max");
+  assert.equal(normalizeUsage(usage("pro"), "Claude API").plan, "pro");
   assert.equal(normalizeUsage(usage(null), "Claude Ultra").plan, null);
 });
 
-test("planOfDisplayName: \"Claude <名前>\" の名前を小文字で。形が違えば null", () => {
+test("planOfDisplayName: \"Claude <名前>\" の名前を小文字で。形が違う・具体的なプラン名でないときは null", () => {
   assert.equal(planOfDisplayName("Claude Ultra"), "ultra");
   assert.equal(planOfDisplayName(" Claude Team "), "team");
   assert.equal(planOfDisplayName("Claude Max 20x"), null);
+  assert.equal(planOfDisplayName("Claude subscription"), null);
+  assert.equal(planOfDisplayName("Claude API"), null);
   assert.equal(planOfDisplayName(""), null);
   assert.equal(planOfDisplayName(null), null);
 });
