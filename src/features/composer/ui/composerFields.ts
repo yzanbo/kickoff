@@ -1,7 +1,9 @@
 // 描いている入力欄の登録簿（下書きの残す先ごと）。外から入力欄にピントを移すのはここから（DOM のクラス名で探さない）
 import { createContext, useContext, useEffect, type RefObject } from "react";
+import { onEmbeddedPageFocus } from "@/foundation/ui/lib/embeddedPage";
 import { screenOfChat } from "@/features/chat/ui";
 import { chatComposerDraft, type ComposerDraft } from "./composerDraft";
+import { createFocusWait } from "./focusWait";
 
 type FieldRef = RefObject<HTMLTextAreaElement | null>;
 
@@ -68,6 +70,41 @@ function flashFrame(frame: HTMLElement | null) {
 export function focusComposer(chatId: number, opts: Omit<FocusOptions, "within"> = {}) {
   const screen = screenOfChat(chatId);
   if (screen) focusDraft(chatComposerDraft(chatId), { ...opts, within: screen.root.current });
+}
+
+const waitFocus = createFocusWait({
+  frame: (fn) => {
+    const id = requestAnimationFrame(fn);
+    return () => cancelAnimationFrame(id);
+  },
+  now: () => performance.now(),
+  onUserInput: (fn) => {
+    // キーを押したままの繰り返しは操作に数えない（行を ↵ で押して少し長く持っただけで、待つのをやめないように）
+    const onKey = (e: KeyboardEvent) => !e.repeat && fn();
+    window.addEventListener("pointerdown", fn, true);
+    window.addEventListener("keydown", onKey, true);
+    // 埋め込みのページの中を押した（pointerdown は届かない）
+    const offEmbedded = onEmbeddedPageFocus(fn);
+    return () => {
+      window.removeEventListener("pointerdown", fn, true);
+      window.removeEventListener("keydown", onKey, true);
+      offEmbedded();
+    };
+  },
+});
+
+/**
+ * これから画面を開くチャットの入力欄に、見えたらピントを移す（focusComposer は、画面がまだ描かれていないと何もしない）。
+ * キャレットは動かさない（useFieldMemory が戻した位置を守る）。出てこない（読めなかった・書き直しの欄に替わっている）・待つ間に利用者がほかの操作をしたら、やめる
+ */
+export function focusComposerWhenShown(chatId: number): void {
+  waitFocus(() => {
+    const screen = screenOfChat(chatId);
+    const el = screen ? composerFieldOf(chatComposerDraft(chatId), screen.root.current) : null;
+    if (!el || el.offsetParent === null) return false;
+    el.focus({ preventScroll: true });
+    return document.activeElement === el;
+  });
 }
 
 /** 入力欄の枠の中の上に置いたもの（定型文の列）から、文をキャレットの位置に入れる関数（Composer が配る。入力欄の外では null） */

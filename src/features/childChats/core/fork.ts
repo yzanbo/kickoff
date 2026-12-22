@@ -37,6 +37,7 @@ export async function forkChat(
     effort: chat.effort,
     permission_mode: chat.permission_mode,
     fast_mode: chat.fast_mode,
+    auto_compact_tokens: chat.auto_compact_tokens,
     sandbox_enabled: chat.sandbox_enabled,
     edit_scope_enabled: chat.edit_scope_enabled,
     group_id: chat.group_id,
@@ -52,5 +53,6 @@ export async function forkChat(
     message: `「${chat.title}」のこの時点から分岐しました（ファイルの変更は戻していません）`,
     ...(restrictionsChanged ? { restrictions_changed: true } : {}),
   });
-  return store.chats.update(forked.id, { session_id: sessionId, branch: chat.branch, context_window: chat.context_window });
+  const { context_window, context_auto_compact_window, context_auto_compact_threshold, context_auto_compact_enabled } = chat;
+  return store.chats.update(forked.id, { session_id: sessionId, branch: chat.branch, context_window, context_auto_compact_window, context_auto_compact_threshold, context_auto_compact_enabled });
 }

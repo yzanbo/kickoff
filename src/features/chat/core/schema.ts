@@ -12,7 +12,7 @@ import type { SkippedFile } from "@shared/chat/fileRestore";
  * - chat_events: 自分の発言とメインの AI の返答（type が user / サブエージェントでない text）の文は生成列 text に出し、全文検索の索引 chat_event_search
  *   （trigram で部分一致）はビュー chat_event_texts を中身にしてトリガーで追従させる。idx_chat_events_meta は記録の軽い形と大きさを data を解かずに読む覆う索引
  *   （式は店の SQL と同じに書く。チャットごとの読み取りはこれか主キーで引くので (chat_id, id) だけの索引は作らない。eventIndex.test.ts）。
- *   チャットをまたいでセッションと添付を探す読み取り（db/eventReferences.ts）は、部分索引 idx_chat_events_session・idx_chat_events_upload（v37）で引く
+ *   チャットをまたいでセッションと添付を探す読み取り（db/eventReferences.ts）は、部分索引 idx_chat_events_session・idx_chat_events_upload（v38）で引く
  * - session_id: いまの AI（provider）のセッションの正（離れた AI のセッションの覚えは providerSwitch の表）
  * - agent_sessions: Kickoff が作ったセッションの覚え（チャットを消しても残す。使われなくなったら会話記録をゴミ箱へ）
  */
@@ -201,11 +201,22 @@ ALTER TABLE chats ADD COLUMN creator_chain_at TEXT CHECK ((creator_chain_at IS N
 `;
 
 /**
- * v37: 記録が指すセッションと添付を、チャットをまたいで探すための部分索引（なければ、片付けのたびに全部の記録を読んでコアが止まる）。
+ * v37: チャットごとの自動圧縮の上限（トークン数。NULL = その AI・モデルの既定）と、AI が知らせた枠・始まる位置・有効か（実測。NULL = まだ）。
+ * 上限の下限は CLI の都合で変わるので、ここでは正の数だけを確かめ、入口の検証（@shared/ai/autoCompact の定数）で守る
+ */
+export const CHAT_SCHEMA_V37 = `
+ALTER TABLE chats ADD COLUMN auto_compact_tokens INTEGER CHECK (auto_compact_tokens > 0);
+ALTER TABLE chats ADD COLUMN context_auto_compact_window INTEGER CHECK (context_auto_compact_window > 0);
+ALTER TABLE chats ADD COLUMN context_auto_compact_threshold INTEGER CHECK (context_auto_compact_threshold > 0);
+ALTER TABLE chats ADD COLUMN context_auto_compact_enabled INTEGER CHECK (context_auto_compact_enabled IN (0, 1));
+`;
+
+/**
+ * v38: 記録が指すセッションと添付を、チャットをまたいで探すための部分索引（なければ、片付けのたびに全部の記録を読んでコアが止まる）。
  * WHERE の種類は db/eventReferences.ts の一覧と並び順まで同じにする（違うと、エラーも出ずに使われない）。一覧を変えるときは、新しい版で索引を作り直す
  * （ここに一覧の定数を読み込むと、流し終えた版の中身まで変わるので、文字のまま書く）
  */
-export const CHAT_SCHEMA_V37 = `
+export const CHAT_SCHEMA_V38 = `
 CREATE INDEX idx_chat_events_session ON chat_events(json_extract(data, '$.session_id')) WHERE type IN ('init', 'result', 'workplace_moved');
 CREATE INDEX idx_chat_events_upload ON chat_events(type) WHERE type IN ('user', 'approval_resolved', 'provider_switched', 'workplace_moved', 'transcript_handoff');
 `;
@@ -279,6 +290,10 @@ export const chatsTable = table(
     work_chain_at: col.time().nullable().hidden(),
     creator_chain_id: col.text().nullable().hidden(),
     creator_chain_at: col.time().nullable().hidden(),
+    auto_compact_tokens: col.int().nullable(),
+    context_auto_compact_window: col.int().nullable(),
+    context_auto_compact_threshold: col.int().nullable(),
+    context_auto_compact_enabled: col.bool().nullable(),
   },
   { hide: { column: "trashed_at" } },
 );

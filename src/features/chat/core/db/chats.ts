@@ -93,8 +93,8 @@ export function createChatStore(
       const defaults = settings();
       const { lastInsertRowid } = db
         .prepare(
-          `INSERT INTO chats (project_id, provider, title, status, model, effort, permission_mode, fast_mode, group_id, worktree_path, parent_chat_id, parent_event_id, note_path, untracked_only, github_repo, github_number, github_kind, ai_generation, creator_chain_id, creator_chain_at, sandbox_enabled, edit_scope_enabled)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO chats (project_id, provider, title, status, model, effort, permission_mode, fast_mode, group_id, worktree_path, parent_chat_id, parent_event_id, note_path, untracked_only, github_repo, github_number, github_kind, ai_generation, creator_chain_id, creator_chain_at, sandbox_enabled, edit_scope_enabled, auto_compact_tokens)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           input.project_id,
@@ -118,6 +118,7 @@ export function createChatStore(
           input.creator_chain?.started_at ?? null,
           bit(input.sandbox_enabled ?? defaults.sandbox_enabled_by_default),
           bit(input.edit_scope_enabled ?? defaults.edit_scope_enabled_by_default),
+          input.auto_compact_tokens ?? null,
         );
       const chat = get(Number(lastInsertRowid))!;
       onChange({ type: "chat", chat });

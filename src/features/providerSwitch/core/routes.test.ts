@@ -71,7 +71,7 @@ test("切り替えの準備中に権限の既定が変わったら確定しな�
   provider.status = async () => { entered(); await gate; return originalStatus(); };
   const switching = api("POST /api/chats/:chatId/provider-switch", { params: { chatId: chat.id }, body: { target: "codex", confirmation: preview.body.confirmation } });
   await started;
-  store.settings.update({ provider_chat_defaults: { codex: { model: null, effort: null, permission_mode: "auto", fast_mode: false } } });
+  store.settings.update({ provider_chat_defaults: { codex: { model: null, effort: null, permission_mode: "auto", fast_mode: false, auto_compact_tokens: null } } });
   release();
   assert.equal((await switching).status, 409);
   assert.equal((await chatOf(ctx, chat.id)).provider, "claude");
@@ -126,4 +126,13 @@ test("切り替えたあと何も送っていなければ、確認して元の A
   assert.equal(refused.status, 409);
   assert.match(refused.body.error, /受け取ったか確認/);
   assert.equal(provider.prompts.length, 0);
+});
+
+test("AI を切り替えると、自動圧縮の上限は替えた先の AI の既定になる（元の AI の値は残さない）", async () => {
+  const { store, project } = setup({ features: ["providerSwitch"] });
+  const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "c", status: "completed", auto_compact_tokens: 200_000 });
+  const commit = (expectedProvider: "claude" | "codex", target: "claude" | "codex", auto_compact_tokens: number | null) =>
+    store.providerSwitch.commit({ chatId: chat.id, expectedProvider, target, options: { ...PROVIDER_BASE_CHAT_OPTIONS, auto_compact_tokens }, context: "資料", state: "ready", error: null, attachments: [], expectedLastEventId: store.events.list(chat.id).at(-1)?.id ?? null, afterEventId: null, currentLastEventId: store.events.list(chat.id).at(-1)?.id ?? null, queueWasPaused: false });
+  assert.equal(commit("claude", "codex", 300_000).chat.auto_compact_tokens, 300_000);
+  assert.equal(commit("codex", "claude", null).chat.auto_compact_tokens, null);
 });

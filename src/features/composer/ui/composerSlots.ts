@@ -4,6 +4,7 @@
 import type { ComponentType, KeyboardEvent, ReactNode } from "react";
 import type { Attachment } from "@shared/chat/types";
 import type { ProviderId } from "@shared/settings/types";
+import type { ChatOptionsState } from "@/features/ai/ui";
 import type { KeyEntry } from "@/foundation/ui/commands";
 import { definePoint } from "@/foundation/ui/points";
 import type { VoiceReply } from "./selectors";
@@ -23,6 +24,12 @@ export interface ComposerPlace {
 export interface ComposerTopRowProps {
   place: ComposerPlace;
   send?: (text: string) => Promise<void>;
+}
+
+/** 右下のメーター。options は入力欄の選択（送る前のチャットの上限を変える・選び直したモデルを見る。選択のない欄では渡さない） */
+export interface ComposerMeterProps {
+  place: ComposerPlace;
+  options?: ChatOptionsState;
 }
 
 /** 入力欄の上のピル（ノート・MCP）。attach は送る前の欄の下書きに添付を足す（既存のチャットは自分で足す） */
@@ -106,7 +113,7 @@ export interface ComposerVoiceHooks {
 export type ComposerSlot =
   | { kind: "topRow"; id: string; order: number; load: () => Promise<ComponentType<ComposerTopRowProps>> }
   | { kind: "menu"; id: string; order: number; load: () => Promise<ComponentType<{ place: ComposerPlace }>> }
-  | { kind: "meter"; id: string; load: () => Promise<ComponentType<{ place: ComposerPlace }>> }
+  | { kind: "meter"; id: string; load: () => Promise<ComponentType<ComposerMeterProps>> }
   | { kind: "pill"; id: string; order: number; load: () => Promise<ComponentType<ComposerPillProps>> }
   | { kind: "voice"; id: string; load: () => Promise<ComposerVoiceHooks> };
 
@@ -122,7 +129,7 @@ const NO_VOICE_HOOKS: ComposerVoiceHooks = { useField: () => NO_VOICE, useMode: 
 interface ComposerParts {
   topRows: ComponentType<ComposerTopRowProps>[];
   menus: ComponentType<{ place: ComposerPlace }>[];
-  meter: ComponentType<{ place: ComposerPlace }> | null;
+  meter: ComponentType<ComposerMeterProps> | null;
   pills: ComponentType<ComposerPillProps>[];
   voice: ComposerVoiceHooks;
 }

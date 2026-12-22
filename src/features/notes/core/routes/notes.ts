@@ -16,7 +16,7 @@ import { Conflict, Invalid } from "@/foundation/core/errors";
 import { implement, type Param } from "@/foundation/core/http/implement";
 import { assetResponse, decodeLevels } from "@/foundation/core/http/assets";
 import { streamFileResponse } from "@/foundation/core/http/fileStream";
-import { CONTENT_REQUIRED, hasContent, messageShape, notePathSchema, restrictionsShape } from "@/features/chat/core/index";
+import { CONTENT_REQUIRED, firstMessageShape, hasContent, notePathSchema, restrictionsShape } from "@/features/chat/core/index";
 import { flag, folderPath, formFields, optionalId, repoPath } from "@/foundation/core/http/zodParts";
 import type { CommonNotes } from "@/features/notes/core/commonNotes";
 import type { NoteDirs } from "@/features/notes/core/noteDir";
@@ -59,7 +59,7 @@ const fromChatSchema = z.object({
 }) satisfies z.ZodType<NoteFromChatBody>;
 const aiPlanSchema = z.object({ instruction: z.string().trim().min(1).max(2000).nullable() }) satisfies z.ZodType<NoteAiPlanBody>;
 /** ノートのチャットの最初の指示（どのノートについてのチャットか） */
-const noteChatSchema = z.object({ ...messageShape, ...restrictionsShape, path: repoPath, area }).refine(hasContent, CONTENT_REQUIRED) satisfies z.ZodType<NoteChatBody, unknown>;
+const noteChatSchema = z.object({ ...firstMessageShape, ...restrictionsShape, path: repoPath, area }).refine(hasContent, CONTENT_REQUIRED) satisfies z.ZodType<NoteChatBody, unknown>;
 /** Finder から一度に入れる数の上限 */
 const MAX_IMPORT_SOURCES = 1000;
 /** Finder から入れる（元はこの Mac の絶対パスだけ。あるか・どこかはコアが確かめる） */

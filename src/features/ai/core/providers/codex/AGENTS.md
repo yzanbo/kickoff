@@ -12,6 +12,7 @@
 - 深さは開いたスレッドのモデル一覧（`listCodexModels`）に寄せ（`codexEffort`）、ファストモードは `priority` があるときだけ `turn/start` の `serviceTier` で送る（オフは `default` で標準に戻す。`null` は config.toml の指定に戻りうる）。
 - サブエージェント（`subAgentActivity`・`spawnAgent`）は Agent の 1 行と `subagent`（子スレッド ID・モデル）・`effort`（`agent_id`）を残し、中の作業はそのスレッド ID 付きの知らせでその行の下に出す（`subagents.ts`）。中の操作もメインと同じフックで守る。
 - 計画ツール（`PLAN_TOOL_OVERRIDE` / `tools.update_plan.enabled`）を start・resume・fork に入れ、`turn/plan/updated` はメインだけ `cb.todos` に渡す（行は出さない）。起動引数に `-c features.memories=false` を付けメモリを切る。
+- 自動圧縮の上限は `model_auto_compact_token_limit` にそのまま渡す（元の上限の 90% へは Codex が収める）。
 - `protocol.ts` の `TESTED_VERSION` を上げる際は、砂場外で `npm run probe:mcp -- codex` を流し、`mcpToolCall`・`tool_result` の `visual_id`・`elicitation` 承認停止・計画モード非自動許可を確かめる（手順 `docs/dev-guide.md`）。
 
 ## 落とし穴

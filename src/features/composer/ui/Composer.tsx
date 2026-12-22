@@ -227,7 +227,7 @@ export function Composer({ place, draft, send, options, history, voiceMode, head
           queueing={sender.queueing}
           heldMode={heldMode}
           busyControls={voice.sends ? undefined : queueToggle}
-          trailing={Meter && <Meter place={place} />}
+          trailing={Meter && <Meter place={place} options={options} />}
           voice={
             <>
               {!voice.active && field.voice.button}

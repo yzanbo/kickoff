@@ -141,13 +141,13 @@ test("圧縮前指示: 手で圧縮すると、先に共通 → プロジェク�
   assert.equal(provider.prompts[7], "/compact");
 });
 
-test("圧縮前指示: 自動の圧縮の前に足す指示は、コンテキストウィンドウが分かってから渡し、足したら記録して、圧縮するまで渡さない", async () => {
+test("圧縮前指示: 自動の圧縮の前に足す指示は、コンテキストウィンドウがまだ分からない初めの作業から渡し、足したら記録して、圧縮するまで渡さない", async () => {
   const { call, api, project, store, runner, provider } = setup({ features: ["chat", "compact", "settings", "subagents"] });
   await call("PUT", "/api/settings", { pre_compact_prompt: "ノートを書いて" });
   const chatId: number = (await api("POST /api/projects/:projectId/chats", { params: { projectId: project.id }, body: { text: "はじめ" } })).body.id;
   await until(() => !runner.isBusy(chatId));
-  // 最初の作業はウィンドウが分からない
-  assert.equal(provider.preCompacts[0], null);
+  // 最初の作業はウィンドウが分からないので null で渡す（プロバイダーが読んだ枠で見る）
+  assert.deepEqual([provider.preCompacts[0]?.contextWindow, provider.preCompacts[0]?.contextTokens], [null, null]);
   store.chats.update(chatId, { context_window: 200_000, context_tokens: 120_000 });
   provider.preCompactSentId = "pc-1";
   await api("POST /api/chats/:chatId/messages", { params: { chatId: chatId }, body: { text: "続けて" } });

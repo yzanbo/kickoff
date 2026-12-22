@@ -140,7 +140,7 @@ scripts/  docs/    道具と文書
 | 拡張点 | 持ち主 | 登録するもの |
 |---|---|---|
 | `panelTabs`・`panelSurfaces` | `panel` | タブの種類・欄 |
-| `projectViews`・`allViews`・`projectHeaderStats` | `projects` | 画面（真ん中・ツールパネル）・「全」の画面 |
+| `projectViews`・`allViews`・`projectHeaderItems` | `projects` | 画面（真ん中・ツールパネル）・「全」の画面・見出しに並べるもの |
 | `commands` | 土台 `commands` | コマンド（⌘K・ショートカット・キーの表示） |
 | `paletteSources` | `palette` | ⌘K で探す対象 |
 | `settingsSections`・`settingsItems` | `settings` | 設定の節と項目 |
@@ -211,7 +211,8 @@ scripts/  docs/    道具と文書
 | 既読にする / 未読にする | `readToggleOf`・`setChatRead` | 手で切り替える（⇧⌘U・右クリック・既読ボタン）。作業中・回答待ちは不可 |
 | 失敗の扱い | `failure_handling` | 手当てまで失敗 |
 | 既読ボタン / 既読の表示 | `readPillOf`・`ReadPillKind`・`READ_DONE_LABEL` | ボタンで既読にする設定で、一番下で入力欄の上に出す（既読なら表示だけ） |
-| チャットの選択 | `ChatOptions`・`resolveChatOptions` | モデル・深さ・権限・ファスト |
+| チャットの選択 | `ChatOptions`・`resolveChatOptions` | モデル・深さ・権限・ファスト（`RunOptions`）・自動圧縮の上限 |
+| 自動圧縮の上限 | `auto_compact_tokens` | `null` は既定 |
 | 権限モード | `PermissionMode` | |
 | 圧縮前指示 / 圧縮後指示 | `pre_compact_prompt`・`post_compact_prompt` | 圧縮の前後に AI に送る |
 | コンテキストの消去 | `context_cleared` | 会話を AI に引き継がない区切り |
@@ -292,6 +293,8 @@ scripts/  docs/    道具と文書
 | ノートの置き場 / AI に見せないノート | `NoteArea`・`NOTE_AREAS`（`ai_hidden`） | 後者はデータのフォルダの中。AI に渡さない |
 | タスク | `TaskSummary`・表 `tasks`・`TASK_ROOT` | ノートの `タスク/` の番号付きのフォルダと DB の情報の組。番号が ID |
 | タスク候補 / そのフォルダ | `CandidateItem`・`CANDIDATE_FOLDER` / `heading` | タスク化する前の思いつき（1 つの .md）。置き場 `タスク/タスク候補/`。番号なし / 中の仕分け（コードは見出し） |
+| 見出しのタスクの一覧 | `HeaderTasksPopover` | 見出しのボタンで開く一覧（ツールパネルの一覧とは別） |
+| 最大表示を解く | `unmaximizePanels` | 真ん中を隠すパネルを元の大きさへ戻す |
 | タスク化 | `create_task` | タスクを作る（候補から・AI に頼んで。仕様作成に） |
 | タスクの GitHub 紐づけ | `TaskGitHubLink`・表 `task_github_links` | タスクに関連する複数の PR・Issue（ホスト・リポジトリ・種類・番号で重複防止） |
 | 紐づけの状態 / 最後に確認した状態 | `TaskGitHubLinkState`・`GitHubItemSummary` / `TASK_GITHUB_STALE` | GitHub に聞いた題名・状態・ブランチ（メモリだけ）/ いま聞けないときに出す前の答え |

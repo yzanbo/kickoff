@@ -11,6 +11,8 @@ export interface KeyInput {
   altKey: boolean;
   shiftKey: boolean;
   keyCode?: number;
+  /** 押したままの繰り返しか */
+  repeat?: boolean;
   /** DOM の KeyboardEvent の、変換中か */
   isComposing?: boolean;
   /** React の KeyboardEvent（変換中かは元の知らせにある） */
@@ -89,7 +91,7 @@ export const forwardsKeys = (el: Element): boolean => el.hasAttribute("data-forw
  * 入れ子の文書（iframe・webview）の中で押したキーを、その要素で押したキーとして画面に渡し直す（中で押したキーは、外の文書の keydown に届かない）。
  * 外の受け手（どこでも効くキー・その要素を置いた場所のキー）が使ったら（preventDefault）true
  */
-export function redispatchKey(el: Element, key: KeyInput & { repeat?: boolean }): boolean {
+export function redispatchKey(el: Element, key: KeyInput): boolean {
   const { metaKey, ctrlKey, altKey, shiftKey } = key;
   const event = new KeyboardEvent("keydown", { key: key.key, code: key.code ?? "", metaKey, ctrlKey, altKey, shiftKey, repeat: key.repeat ?? false, bubbles: true, cancelable: true, composed: true });
   return !el.dispatchEvent(event);

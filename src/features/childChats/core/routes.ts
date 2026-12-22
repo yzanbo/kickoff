@@ -7,7 +7,7 @@ import { requireProject } from "@/foundation/core/http/lookups";
 import type { ChatDetachBody } from "@shared/childChats/types";
 import type { AgentProvider } from "@/features/ai/core/index";
 import { transcriptFilesOf, type UploadStore } from "@/features/attachments/core/index";
-import { CONTENT_REQUIRED, hasContent, messageShape, restrictionsShape, workdirOf, type ChatRunPort, type ChatStoreDeps } from "@/features/chat/core/index";
+import { CONTENT_REQUIRED, firstMessageShape, hasContent, restrictionsShape, workdirOf, type ChatRunPort, type ChatStoreDeps } from "@/features/chat/core/index";
 import { HANDOFF_VIAS } from "@shared/chat/chatEvent";
 import { PROVIDER_IDS, type ProviderId } from "@shared/settings/types";
 import { readChildCards } from "./cards";
@@ -36,7 +36,7 @@ export interface ChildChatRouteDeps {
 /** 子チャットで聞く（文か添付が要る。選んだ文の引用は任意。inherit なら親の会話を引き継ぐ） */
 const childChatSchema = z
   .object({
-    ...messageShape,
+    ...firstMessageShape,
     ...restrictionsShape,
     quote: z.string().max(20_000).nullable().default(null),
     inherit: z.boolean().default(true),
@@ -47,7 +47,7 @@ const childChatSchema = z
   .refine((v) => v.inherit || hasContent(v), CONTENT_REQUIRED);
 
 /** サブエージェントに子チャットで聞く（文か添付が要る） */
-const subagentChildSchema = z.object(messageShape).refine(hasContent, CONTENT_REQUIRED);
+const subagentChildSchema = z.object(firstMessageShape).refine(hasContent, CONTENT_REQUIRED);
 
 /** 子チャットの作業の最後の返答を、親チャットに渡す（POST /api/chats/:id/handoff） */
 const handoffSchema = z.object({ via: z.enum(HANDOFF_VIAS), turn_event_id: z.number().int().positive() });

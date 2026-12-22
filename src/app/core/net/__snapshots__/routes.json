@@ -1440,6 +1440,10 @@
     "device": "none"
   },
   {
+    "route": "PUT /api/chats/:chatId/auto-compact",
+    "device": "none"
+  },
+  {
     "route": "PUT /api/chats/:chatId/github",
     "device": "none"
   },

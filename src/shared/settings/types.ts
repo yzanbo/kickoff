@@ -78,9 +78,8 @@ export const LINK_OPEN_TARGET_LABELS: Record<LinkOpenTarget, string> = { kickoff
 /** 「今後確認しない」にできるドメインの数の上限（設定の一覧が長くなりすぎないように） */
 export const TRUSTED_LINK_DOMAINS_MAX = 500;
 
-/** Claude Code のほかの AI の既定の初め（モデル・推論の深さはその AI の既定に任せ、権限モードは毎回確認） */
-/** 実行ごとに選べるオプション（チャット欄の選択） */
-export interface ChatOptions {
+/** 作業ごとに選び直す選択（続きを送る・送信待ち・巻き戻しに添える） */
+export interface RunOptions {
   /** モデル（null ならプロバイダーの既定） */
   model: string | null;
   /** 推論の深さ（null なら指定しない＝モデルの既定） */
@@ -89,7 +88,16 @@ export interface ChatOptions {
   fast_mode: boolean;
 }
 
-/** 選択の一部（送るとき・送信待ち・プロジェクトの既定）。書いていない項目は、優先の順（送るとき → プロジェクト → アプリ）で次のものに従う */
+/** チャットが持つ選択のすべて（チャットを作るとき・アプリの既定） */
+export interface ChatOptions extends RunOptions {
+  /** 自動圧縮の上限（トークン数。null ならその AI・モデルの既定）。送る指示には添えない（送信待ちに残った古い値で巻き戻さないため） */
+  auto_compact_tokens: number | null;
+}
+
+/** 送る指示に添える選択の一部。書いていない項目は、チャットのいまの選択のまま */
+export type RunOptionsPatch = Partial<RunOptions>;
+/** チャットの選択の一部（チャットを作るとき・プロジェクトの既定）。書いていない項目は、優先の順（作るとき → プロジェクト → アプリ）で次のものに従う */
 export type ChatOptionsPatch = Partial<ChatOptions>;
 
-export const PROVIDER_BASE_CHAT_OPTIONS: ChatOptions = { model: null, effort: null, permission_mode: "default", fast_mode: false };
+/** Claude Code のほかの AI の既定の初め（モデル・推論の深さはその AI の既定に任せ、権限モードは毎回確認） */
+export const PROVIDER_BASE_CHAT_OPTIONS: ChatOptions = { model: null, effort: null, permission_mode: "default", fast_mode: false, auto_compact_tokens: null };

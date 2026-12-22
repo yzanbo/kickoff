@@ -12,6 +12,7 @@ import { until } from "@/app/core/testing/testCore";
 import { withGate } from "@/app/core/testing/testGate";
 import type { ApprovalRequest } from "@/features/ai/core/providers/types";
 import { chatToolEndpoint, recorder, turnParams } from "@/features/ai/core/providers/testing/contract";
+import { settle } from "@shared/foundation/testing/async";
 import { createFakeScheduler } from "@shared/foundation/testing/fakeScheduler";
 import { ASK_TIMEOUT_MS } from "@/features/ai/core/providers/shared/turnLifecycle";
 import { ClaudeProvider } from "./provider";
@@ -281,6 +282,41 @@ test("圧縮: 区切りの post_tokens を作業の終わりを待たずに cont
 
   await provider(fake).run(turnParams(), recorder().cb, signal());
   assert.equal(fake.queries[1].options.hooks?.PreCompact, undefined);
+});
+
+test("自動圧縮の枠: 既定の枠は返答と自動の圧縮のあとに知らせ、作業の初めに読んだ枠は圧縮前指示の残りの見積もりにだけ使う。読んだモデルの上限を結果に入れ、読めなくても作業は続ける", async () => {
+  const fake = fakeClaudeSdk();
+  const undecided = { model: "claude-test", rawMaxTokens: 1_000_000, autoCompactThreshold: 967_000, isAutoCompactEnabled: true };
+  fake.onQuery = (q) => {
+    q.contextUsage = undecided;
+    q.emit({ type: "system", subtype: "init", model: "claude-alias", permissionMode: "default" });
+  };
+  const rec = recorder();
+  const running = provider(fake).run(turnParams({ preCompact: { message: "まとめて", contextWindow: null, contextTokens: 900_000, nudge: "続けて", doneMark: "済んだ" } }), rec.cb, signal());
+  const q = await nextQuery(fake);
+  // 上限が分からない作業でも、読んだ枠で残りがあると分かれば、圧縮を止めて指示を足す
+  await until(() => q.contextUsageReads === 1);
+  await settle();
+  assert.deepEqual(await q.hook("PreCompact", { trigger: "auto" }), [{ decision: "block", reason: "圧縮前指示を済ませてから圧縮します" }]);
+  assert.deepEqual(rec.measures, []);
+  q.contextUsage = { ...undecided, autoWindowAhead: 400_000 };
+  q.emit({ type: "assistant", message: { id: "a1", content: [{ type: "text", text: "はい" }] } });
+  await until(() => rec.measures.length === 1);
+  q.contextUsage = { ...undecided, rawMaxTokens: 300_000, autoCompactThreshold: 267_000 };
+  q.emit({ type: "system", subtype: "compact_boundary", compact_metadata: { trigger: "auto", pre_tokens: 934_000, post_tokens: 20_000 } });
+  await until(() => rec.measures.length === 2);
+  assert.deepEqual(rec.measures, [
+    { window: 400_000, threshold: 367_000, enabled: true },
+    { window: 300_000, threshold: 267_000, enabled: true },
+  ]);
+  q.finish();
+  assert.deepEqual((await running).context, { tokens: 20_000, window: 200_000 });
+
+  // 既定の偽物は読めない（古い Claude Code と同じ）
+  const plain = fakeClaudeSdk();
+  const quiet = recorder();
+  assert.equal((await provider(plain).run(turnParams(), quiet.cb, signal())).status, "completed");
+  assert.deepEqual(quiet.measures, []);
 });
 
 test("文脈: turnContext があると UserPromptSubmit のフックが 1 回だけ additionalContext を返す", async () => {

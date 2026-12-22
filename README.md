@@ -45,17 +45,18 @@ npm run fixture:seed      # 固定データを /private/tmp/kickoff-fixture に�
 npm run dev:fixture       # 上のデータで開発版を起動（コア 4319・CDP 9335）
 npm run typecheck         # 型（使っていない import・変数も見る）
 npm run test:changed      # 変更に関係するテストだけ（作業中）
-npm test                  # 全体テスト（Vitest。実行順は毎回変える）
+npm test                  # 全体テスト（順は毎回変える）
 npm run test:isolated     # 全体をファイルごとに別プロセスで
-npm run test:db           # DB ドライバを Docker の本物の DB で確認
+npm run test:db           # Docker の本物の DB で確認
 npm run knip              # 使っていない export・ファイル・依存
 npm run build             # ビルド（out/）
 npm run mobile:typecheck  # スマホ（mobile/）の型
 npm run daemon            # Electron なしでコア起動（KICKOFF_DATA_DIR 使用）
 npm run dist              # 印鑑なしで .app・dmg・zip を作る
 npm run install-app       # 手元ビルドで製品版を入れ替え（下の「製品版を作る」）
-npm run icon              # build/icon*.svg からアイコンを作り直す
-npm run probe:mcp         # AI CLI 更新時の MCP 実機疎通確認（砂場外）
+npm run icon              # build/icon*.svg からアイコンを作る
+npm run probe:mcp         # AI CLI 更新時の MCP 疎通確認（砂場外）
+npm run probe:compact     # Claude の圧縮位置の確認
 node scripts/ui-snapshot.mjs take <名前>   # 画面 DOM・スタイル記録（diff 比較）
 ```
 

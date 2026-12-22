@@ -7,6 +7,7 @@ import { networkStoppedSubagents } from "@shared/chat/subagents";
 import type { ChatEvent } from "@shared/chat/chatEvent";
 import type { CompactTrigger } from "@shared/ai/turnEvents";
 import type { McpServerStatus } from "@shared/ai/mcpStatus";
+import { NO_CONTEXT_LIMITS } from "@shared/chat/contextLimits";
 import { compactPromptFor } from "@shared/chat/prompts";
 import { PROVIDER_AUTH_MODE_LABELS } from "@shared/settings/types";
 import { providerCan } from "@shared/ai/providers";
@@ -96,11 +97,12 @@ export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: T
       if (auth.mode === "api_key" && !auth.apiKey) throw new Error(`${providers[chat.provider].label} のログインの仕方が「${PROVIDER_AUTH_MODE_LABELS.api_key}」ですが、API キーを読めませんでした。設定の AI の欄で API キーを置き直してください`);
       // その AI のモデルの一覧にない名前（ほかの AI のモデルなど）は外し、その AI の既定で動かす。チャットにも直して残す
       const model = await knownModel(chat.provider, providers[chat.provider], chat.model);
-      if (model !== chat.model) store.chats.update(chatId, { model });
-      if (!compact) await recordPlannedEffort(deps, runtime, chat, model, cwd);
+      // このあとは直したあとのチャットで組み立てる（作業を始めたときのモデルとして覚える所がある）
+      const current = model === chat.model ? chat : store.chats.update(chatId, { model, ...NO_CONTEXT_LIMITS });
+      if (!compact) await recordPlannedEffort(deps, runtime, current, model, cwd);
       const recorded: ((event: ChatEvent) => void)[] = [];
       const mcpWatchers: ((servers: McpServerStatus[]) => void)[] = [];
-      const callbacks = callbacksFor(deps, runtime, chat, signal, compact, compactTrigger ?? compactTriggerOf(prompt, compact), { pre: preCompactText, post: postCompactText }, {
+      const callbacks = callbacksFor(deps, runtime, current, signal, compact, compactTrigger ?? compactTriggerOf(prompt, compact), { pre: preCompactText, post: postCompactText }, {
         record: (event) => recorded.forEach((fn) => fn(event)),
         mcpStatus: (servers) => mcpWatchers.forEach((fn) => fn(servers)),
       });
@@ -108,7 +110,7 @@ export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: T
       const phase = runtime.run.phase;
       const kind = phase.kind === "turn" ? phase.turn : compact ? "compact" : "message";
       const parts = await collectTurnParts(contributors, {
-        chat,
+        chat: current,
         project,
         cwd,
         kind,
@@ -122,14 +124,13 @@ export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: T
       });
       recorded.push(...parts.onRecord);
       mcpWatchers.push(...parts.onMcpStatus);
-      const params: ProviderTurnParams = toProviderParams(chat, parts, {
+      const params: ProviderTurnParams = toProviderParams(current, parts, {
         cwd,
         prompt,
         promptId,
         images,
         model,
         compact: compact || prompt.trim() === "/compact", // 手で頼んだ圧縮（送信待ちの圧縮の行・チャット欄に書いた /compact）
-        autoCompactPct: store.settings.get().auto_compact_pct,
         auth,
         cb: callbacks,
         signal,
@@ -141,7 +142,7 @@ export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: T
         const registry = new AiToolRegistry([...chatToolGroups(deps), ...(deps.aiTools?.() ?? [])]);
         // ツールの待ち時間に上限のある AI は、ツールを上限より前に答えさせ、あとの結果を次の指示で伝える（止めの印はあとでチャットを止める・消すでも止まる）
         const late = deps.lateTools?.forTurn(chat.id, chat.provider, signal) ?? null;
-        const turn = aiTurnOf(chat, cwd, callbacks.requestApproval, late?.signal ?? signal, perTurn, late?.lateAnswer);
+        const turn = aiTurnOf(current, cwd, callbacks.requestApproval, late?.signal ?? signal, perTurn, late?.lateAnswer);
         tools = deps.toolHost?.open(registry.serversFor(turn, { kickoff_chat: CHAT_TOOLS_HEAD })) ?? null;
         const endpoints = tools?.endpoints ?? [];
         // 登録した contributor の包み（診断の開け閉め・引き継ぎの印）の中でプロバイダーを動かす（包みが直した指定で動かし直すこともある）。

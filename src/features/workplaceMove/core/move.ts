@@ -8,6 +8,7 @@ import type { ChatEventDataOf, WorkplaceMoveReason, WorkplaceRef } from "@shared
 import type { Attachment, Chat } from "@shared/chat/types";
 import type { ProviderId } from "@shared/settings/types";
 import { providerCan } from "@shared/ai/providers";
+import { NO_COMPACT_MEASURE, NO_CONTEXT_LIMITS } from "@shared/chat/contextLimits";
 import { workplaceMoveNote } from "@shared/workplaceMove/workplaceMoves";
 import { moveTargetRefusal } from "@shared/projects/kinds";
 import { prepareTranscriptHandoff, replaceSession, resumePointBefore, workdirOf, type ChatRunner, type SessionTrash, type ChatStoreDeps } from "@/features/chat/core/index";
@@ -107,7 +108,9 @@ export async function moveChatWorkplace(deps: WorkplaceMoveDeps, chatId: number,
 
   // 移したあとの起点: 区切りの直前の、最後まで終わった作業の終わり（写したなら新しいセッションの同じ発言 ID）
   const point = resumePointBefore(store.events.list(chatId));
-  if (handoff) store.chats.update(chatId, { session_id: null, context_tokens: null, context_window: null });
+  if (handoff) store.chats.update(chatId, { session_id: null, context_tokens: null, ...NO_CONTEXT_LIMITS });
+  // 会話は続いても、別のプロジェクトの設定で自動圧縮の枠が変わりうる（次の作業で読み直す）
+  else if (target.id !== chat.project_id) store.chats.update(chatId, NO_COMPACT_MEASURE);
   if (target.id !== chat.project_id) {
     // 別のプロジェクトへ: グループ・作業場所・ブランチは元のプロジェクトのものなので外す（作業場所は移った先の本体）。
     // 上の機能が持つ元のプロジェクトのもの（タスクとのつながり）も、プロジェクトが変わったところで外させる

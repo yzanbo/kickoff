@@ -72,6 +72,9 @@ export const isEmptyView = (view: BoardView): boolean => view.pending.length ===
 /** 大グループの中のタスクの数（見出しの件数） */
 export const phaseTaskCount = (phase: PhaseGroupView): number => phase.states.reduce((n, g) => n + g.tasks.length, 0);
 
+/** 大グループのまとまりがはじめに開いているか（たまっていく完了・取消は畳む。状態の小見出しは、はじめ開く） */
+export const phaseOpenByDefault = (phase: TaskPhase): boolean => phase !== "done" && phase !== "cancelled";
+
 /** フォルダ（見出し）の中のタスク候補の数（入れ子のフォルダの中と、完了・取消も数える。フォルダを消す確かめに出す） */
 export const candidatesInFolder = (board: TaskBoard, heading: string): number =>
   board.candidates.filter((i) => i.heading !== null && (i.heading === heading || i.heading.startsWith(`${heading}/`))).length;

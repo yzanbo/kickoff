@@ -317,16 +317,22 @@ test("AI ごとの既定: 設定の新しいプロジェクトで使う AI と�
   const { call, api, project, runner, bus } = setup({ features: ["projects", "chat", "git", "settings", "childChats", "workplaceMove"] });
   const events: BusEvent[] = [];
   bus.subscribe((e) => events.push(e));
-  const codex = { model: null, effort: "low", permission_mode: "auto", fast_mode: false };
+  const codex = { model: null, effort: "low", permission_mode: "auto", fast_mode: false, auto_compact_tokens: 200_000 };
   const saved = await call("PUT", "/api/settings", { default_provider: "codex", provider_chat_defaults: { codex } });
   assert.equal(saved.status, 200);
   assert.equal(saved.body.default_provider, "codex");
   assert.deepEqual(saved.body.provider_chat_defaults.codex, codex);
   // 送らなかった AI の分は変えない
-  assert.deepEqual(saved.body.provider_chat_defaults.claude, { model: "opus", effort: null, permission_mode: "default", fast_mode: false });
+  assert.deepEqual(saved.body.provider_chat_defaults.claude, { model: "opus", effort: null, permission_mode: "default", fast_mode: false, auto_compact_tokens: null });
   // Claude Code は既定のモデルを null（その AI の既定）にできない（アプリ・プロジェクトとも）
   assert.equal((await call("PUT", "/api/settings", { provider_chat_defaults: { claude: codex } })).status, 400);
   assert.equal((await api("PUT /api/projects/:projectId/ai-defaults", { params: { projectId: project.id }, body: { provider: "claude", options: { model: null } } })).status, 400);
+  // 自動圧縮の上限は、範囲の外と、渡せない AI（Cursor）への指定を断る（アプリ・プロジェクトとも。null は通す）
+  const cursor = { ...codex, model: null };
+  assert.equal((await call("PUT", "/api/settings", { provider_chat_defaults: { cursor } })).status, 400);
+  assert.equal((await call("PUT", "/api/settings", { provider_chat_defaults: { cursor: { ...cursor, auto_compact_tokens: null } } })).status, 200);
+  assert.equal((await call("PUT", "/api/settings", { provider_chat_defaults: { codex: { ...codex, auto_compact_tokens: 99_999 } } })).status, 400);
+  assert.equal((await api("PUT /api/projects/:projectId/ai-defaults", { params: { projectId: project.id }, body: { provider: "cursor", options: { auto_compact_tokens: 200_000 } } })).status, 400);
   // 知らない項目・ないプロジェクトは断る
   assert.equal((await call("PUT", `/api/projects/${project.id}/ai-defaults`, { provider: "codex", options: { color: "red" } })).status, 400);
   assert.equal((await api("PUT /api/projects/:projectId/ai-defaults", { params: { projectId: 999 }, body: { provider: "codex", options: {} } })).status, 404);
@@ -341,7 +347,7 @@ test("AI ごとの既定: 設定の新しいプロジェクトで使う AI と�
   // 変えたら知らせる（ほかのウィンドウのプロジェクトの設定・新しいチャットの選択が読み直す）
   assert.ok(events.some((e) => e.type === "project_ai_defaults" && e.project_id === project.id && e.defaults.codex?.effort === "high"));
   const chat = await api("POST /api/projects/:projectId/chats", { params: { projectId: project.id }, body: { text: "1", provider: "codex" } });
-  assert.deepEqual([chat.body.model, chat.body.effort, chat.body.permission_mode], [null, "high", "auto"]);
+  assert.deepEqual([chat.body.model, chat.body.effort, chat.body.permission_mode, chat.body.auto_compact_tokens], [null, "high", "auto", 200_000]);
   await until(() => !runner.isBusy(chat.body.id));
   assert.deepEqual((await api("GET /api/projects/:projectId/ai-defaults", { params: { projectId: project.id } })).body, { codex: { effort: "high" } });
 });

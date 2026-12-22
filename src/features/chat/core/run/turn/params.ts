@@ -2,6 +2,7 @@
 // プロバイダーに渡す形にする（toProviderParams）。実行の組み立ては機能の名前を知らない
 import { joinSections } from "@/features/chat/core/prompt/sections";
 import { permissionOnlyGate, type PreCompactRequest, type ProviderCallbacks, type ProviderTurnResult, type SandboxPlan, type ToolGate } from "@/features/ai/core/index";
+import { fitAutoCompactTokens } from "@shared/ai/autoCompact";
 import type { ChatEvent } from "@shared/chat/chatEvent";
 import type { McpServerStatus } from "@shared/ai/mcpStatus";
 import type { Chat } from "@shared/chat/types";
@@ -91,7 +92,7 @@ export async function collectTurnParts(contributors: readonly TurnContributor[],
 export function toProviderParams(
   chat: Chat,
   parts: CollectedParts,
-  run: { cwd: string; prompt: string; promptId?: string; images?: TurnImage[]; model: string | null; compact: boolean; autoCompactPct: number | null; auth: NonNullable<ProviderTurnParams["auth"]>; cb: Pick<ProviderCallbacks, "requestApproval">; signal: AbortSignal },
+  run: { cwd: string; prompt: string; promptId?: string; images?: TurnImage[]; model: string | null; compact: boolean; auth: NonNullable<ProviderTurnParams["auth"]>; cb: Pick<ProviderCallbacks, "requestApproval">; signal: AbortSignal },
 ): ProviderTurnParams {
   return {
     cwd: run.cwd,
@@ -104,7 +105,8 @@ export function toProviderParams(
     effort: chat.effort,
     permissionMode: chat.permission_mode,
     fastMode: chat.fast_mode,
-    autoCompactPct: run.autoCompactPct,
+    autoCompactTokens: fitAutoCompactTokens(chat.provider, chat.auto_compact_tokens),
+    knownContextWindow: chat.context_window,
     additionalDirectories: parts.readableDirs,
     ...(parts.stoppedMcps.length > 0 ? { stoppedMcps: parts.stoppedMcps } : {}),
     sandbox: parts.sandbox,

@@ -15,7 +15,7 @@ const holdTextsOf = (hold: ReturnType<typeof compactHoldOf>) => (hold ? HOLD_TEX
 
 export function useChatSending(chat: Chat, scroll: TimelineScroll, beforeSend?: () => Promise<void>) {
   const options = useChatOptions({
-    initial: { model: chat.model, effort: chat.effort, permission_mode: chat.permission_mode, fast_mode: chat.fast_mode },
+    initial: { model: chat.model, effort: chat.effort, permission_mode: chat.permission_mode, fast_mode: chat.fast_mode, auto_compact_tokens: chat.auto_compact_tokens },
     projectId: chat.project_id,
     worktree: chat.worktree_path ?? undefined,
     provider: chat.provider,

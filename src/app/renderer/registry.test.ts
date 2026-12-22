@@ -70,7 +70,7 @@ test("設定の項目の名前: どの欄も入る節があり、after を指す
     [],
   );
   assert.equal(settingsSections.items().length, 29);
-  assert.equal(items.length, 138);
+  assert.equal(items.length, 137);
 });
 
 test("AI の探すツールに渡す名前（paletteNames.ts）: ツールパネルの画面・設定の節と欄の登録と、id・名前・探す言葉・共通にも出すかがそろう（足した画面・欄を束ね忘れないように）", async () => {
@@ -325,7 +325,7 @@ test("⌘K に出す操作の線引き: group を持つのは、どこで開い�
     ["chat.new", "notes.newNote", "terminal.new"],
     ["settings.open", "settings.shortcuts", "chatList.activeChats", "palette.contentSearch", "files.codeSearch", "ports.open"],
     ["allViews.projects", "allViews.notes", "allViews.github", "allViews.docker", "allViews.changes", "allViews.db"],
-    ["sidebar.toggle", "projects.toggleToolPanel", "terminal.toggleBottom", "projects.switchBoardChats", "conversation.toggleHeaderRow", "notes.toggleHiddenFiles"],
+    ["sidebar.toggle", "projects.toggleToolPanel", "terminal.toggleBottom", "projects.switchBoardChats", "tasks.toggleHeaderTasks", "conversation.toggleHeaderRow", "notes.toggleHiddenFiles"],
     ["document.saveAll", "palette.clearRecents"],
   ].flat();
   const aimed = ["chat.newChild", "chat.rename", "chat.archive", "chatPanel.toggleSide", "panel.reopenClosedTab"];

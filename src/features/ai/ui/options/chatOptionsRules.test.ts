@@ -17,22 +17,22 @@ test("一覧にないモデル（ほかの AI のモデル・null）は、その
   assert.equal(fallbackModel([m("opus", "Opus 5.5")], "claude-opus-4-1", "claude"), "claude-opus-4-1");
 });
 
-test("initialChatOptions: 初めては既定が届く前に選んだモデルを残し、プロジェクトを替えたらすべて、AI だけを替えたらモデルと深さだけ当て直し、同じ先なら当てない", () => {
-  const defaults: ChatOptions = { model: "opus", effort: "high", permission_mode: "acceptEdits", fast_mode: true };
-  const picked: ChatOptions = { model: "fable", effort: null, permission_mode: "default", fast_mode: false };
+test("initialChatOptions: 初めては既定が届く前に選んだモデルを残し、プロジェクトを替えたらすべて、AI だけを替えたらモデル・深さ・自動圧縮の上限だけ当て直し、同じ先なら当てない", () => {
+  const defaults: ChatOptions = { model: "opus", effort: "high", permission_mode: "acceptEdits", fast_mode: true, auto_compact_tokens: 300_000 };
+  const picked: ChatOptions = { model: "fable", effort: null, permission_mode: "default", fast_mode: false, auto_compact_tokens: null };
   const alpha = { target: 1, provider: "claude" } as const;
   assert.deepEqual(initialChatOptions(picked, defaults, null, alpha), { ...defaults, model: "fable" });
   assert.deepEqual(initialChatOptions({ ...picked, model: null }, defaults, null, alpha), defaults);
   assert.deepEqual(initialChatOptions(picked, defaults, alpha, { target: 2, provider: "claude" }), defaults);
-  assert.deepEqual(initialChatOptions(picked, defaults, alpha, { target: 1, provider: "codex" }), { ...picked, model: "opus", effort: "high" });
+  assert.deepEqual(initialChatOptions(picked, defaults, alpha, { target: 1, provider: "codex" }), { ...picked, model: "opus", effort: "high", auto_compact_tokens: 300_000 });
   assert.equal(initialChatOptions(picked, defaults, alpha, alpha), null);
 });
 
 test("fitChatOptions: モデルが対応していない深さ・Auto mode・ファストモードを外し、合っていれば同じ物を返す。モデルが分からなければ外さない", () => {
   const models = [m("haiku", "Haiku 5", { efforts: ["low"], supports_auto_mode: false, supports_fast_mode: false }), m("opus", "Opus 5.5", { efforts: ["low", "high"], supports_fast_mode: true })];
-  const options: ChatOptions = { model: "haiku", effort: "high", permission_mode: "auto", fast_mode: true };
-  assert.deepEqual(fitChatOptions(options, models, "claude"), { model: "haiku", effort: null, permission_mode: "default", fast_mode: false });
-  const fine: ChatOptions = { model: "opus", effort: "high", permission_mode: "auto", fast_mode: true };
+  const options: ChatOptions = { model: "haiku", effort: "high", permission_mode: "auto", fast_mode: true, auto_compact_tokens: null };
+  assert.deepEqual(fitChatOptions(options, models, "claude"), { model: "haiku", effort: null, permission_mode: "default", fast_mode: false, auto_compact_tokens: null });
+  const fine: ChatOptions = { model: "opus", effort: "high", permission_mode: "auto", fast_mode: true, auto_compact_tokens: null };
   assert.equal(fitChatOptions(fine, models, "claude"), fine);
   // 一覧の外のモデル（Claude Code はそのまま通す）・一覧が届く前は、ほかを外さない
   const unknown: ChatOptions = { ...options, model: "claude-opus-4-1" };
@@ -40,15 +40,22 @@ test("fitChatOptions: モデルが対応していない深さ・Auto mode・フ�
   assert.equal(fitChatOptions(options, [], "codex"), options);
   // ほかの AI のモデルは、その AI の既定のモデルにしてから合わせる
   const codex = [m("gpt-6-luna", "GPT-6 Luna", { is_default: true, efforts: ["low"], supports_auto_mode: true })];
-  assert.deepEqual(fitChatOptions(options, codex, "codex"), { model: "gpt-6-luna", effort: null, permission_mode: "auto", fast_mode: false });
+  assert.deepEqual(fitChatOptions(options, codex, "codex"), { model: "gpt-6-luna", effort: null, permission_mode: "auto", fast_mode: false, auto_compact_tokens: null });
   // ファストモード非対応 AI（Gemini・Copilot・Cursor）はモデル一覧の前後を問わず fast_mode を外す
-  assert.deepEqual(fitChatOptions({ ...fine, model: null }, [], "gemini"), { model: null, effort: "high", permission_mode: "auto", fast_mode: false });
-  assert.deepEqual(fitChatOptions({ ...fine, model: "gpt" }, [m("gpt", "GPT", { efforts: ["high"], supports_fast_mode: true })], "copilot"), { model: "gpt", effort: "high", permission_mode: "auto", fast_mode: false });
-  assert.deepEqual(fitChatOptions({ ...fine, model: null }, [], "cursor"), { model: null, effort: "high", permission_mode: "auto", fast_mode: false });
+  assert.deepEqual(fitChatOptions({ ...fine, model: null }, [], "gemini"), { model: null, effort: "high", permission_mode: "auto", fast_mode: false, auto_compact_tokens: null });
+  assert.deepEqual(fitChatOptions({ ...fine, model: "gpt" }, [m("gpt", "GPT", { efforts: ["high"], supports_fast_mode: true })], "copilot"), { model: "gpt", effort: "high", permission_mode: "auto", fast_mode: false, auto_compact_tokens: null });
+  assert.deepEqual(fitChatOptions({ ...fine, model: null }, [], "cursor"), { model: null, effort: "high", permission_mode: "auto", fast_mode: false, auto_compact_tokens: null });
+});
+
+test("fitChatOptions: 自動圧縮の上限は、ほかを直しても残し、渡せない AI（Cursor）では外す", () => {
+  const options: ChatOptions = { model: null, effort: null, permission_mode: "default", fast_mode: true, auto_compact_tokens: 200_000 };
+  assert.deepEqual(fitChatOptions(options, [], "gemini"), { ...options, fast_mode: false });
+  assert.equal(fitChatOptions(options, [], "codex"), options);
+  assert.equal(fitChatOptions(options, [], "cursor").auto_compact_tokens, null);
 });
 
 test("sameChatOptions & syncedInitialOptions: AI または 4 項目のいずれかが変化したときだけ新しい初期値を返し、同値の再描画は上書きしない", () => {
-  const base: ChatOptions = { model: "sonnet", effort: "medium", permission_mode: "default", fast_mode: false };
+  const base: ChatOptions = { model: "sonnet", effort: "medium", permission_mode: "default", fast_mode: false, auto_compact_tokens: null };
   const prev = { provider: "claude" as const, options: base };
   assert.equal(sameChatOptions(base, { ...base }), true);
   assert.equal(syncedInitialOptions(prev, { provider: "claude", options: { ...base } }), null);
@@ -58,21 +65,23 @@ test("sameChatOptions & syncedInitialOptions: AI または 4 項目のいずれ�
   assert.deepEqual(syncedInitialOptions(prev, { provider: "claude", options: { ...base, permission_mode: "acceptEdits" } }), { ...base, permission_mode: "acceptEdits" });
   assert.deepEqual(syncedInitialOptions(prev, { provider: "claude", options: { ...base, fast_mode: true } }), { ...base, fast_mode: true });
   assert.deepEqual(syncedInitialOptions(prev, { provider: "codex", options: { ...base } }), base);
+  // 自動圧縮の上限だけが変わって届いても（メーターですぐ保存した）、送る前の編集を消さない
+  assert.equal(syncedInitialOptions(prev, { provider: "claude", options: { ...base, auto_compact_tokens: 200_000 } }), null);
 });
 
 test("nextChatOptions: 受け取った値が変わったら、その値をモデルに合わせて 1 回で選択にし、前の選択を合わせ直した値で上書きしない。変わらなければ編集を残す", () => {
   const claude = [m("opus", "Opus", { efforts: ["low", "high"], supports_fast_mode: true }), m("sonnet", "Sonnet", { efforts: ["low"] })];
   const codex = [m("gpt-6.1-sol", "GPT-6.1 Sol", { efforts: ["medium"] }), m("gpt-6-luna", "GPT-6 Luna", { is_default: true, efforts: ["medium"] })];
   const gemini = [m("gemini-3", "Gemini 3", { efforts: ["medium"] })];
-  const onClaude: ChatOptions = { model: "opus", effort: "high", permission_mode: "acceptEdits", fast_mode: true };
+  const onClaude: ChatOptions = { model: "opus", effort: "high", permission_mode: "acceptEdits", fast_mode: true, auto_compact_tokens: null };
   const synced = { provider: "claude" as const, options: onClaude };
 
   // AI を替えた: 新しい AI で受け取った値（モデル・深さ）にする。前の AI のモデル・深さ・権限モードは残さない
-  const toCodex = { provider: "codex" as const, options: { model: "gpt-6.1-sol", effort: "medium" as const, permission_mode: "default" as const, fast_mode: false } };
+  const toCodex = { provider: "codex" as const, options: { model: "gpt-6.1-sol", effort: "medium" as const, permission_mode: "default" as const, fast_mode: false, auto_compact_tokens: null } };
   assert.deepEqual(nextChatOptions(onClaude, synced, toCodex, codex, "codex"), { picked: toCodex.options, received: toCodex });
 
   // ファストモード非対応の AI へ替えた: 受け取った値のファストモードがオンでも外し、ほかは受け取った値のまま
-  const toGemini = { provider: "gemini" as const, options: { model: "gemini-3", effort: "medium" as const, permission_mode: "default" as const, fast_mode: true } };
+  const toGemini = { provider: "gemini" as const, options: { model: "gemini-3", effort: "medium" as const, permission_mode: "default" as const, fast_mode: true, auto_compact_tokens: null } };
   assert.deepEqual(nextChatOptions(onClaude, synced, toGemini, gemini, "gemini"), { picked: { ...toGemini.options, fast_mode: false }, received: toGemini });
 
   // 編集中に無関係な更新（同じ AI と 4 項目）が来た: 送る前の編集を残し、覚え直さない（合っていれば同じ物）
@@ -83,5 +92,5 @@ test("nextChatOptions: 受け取った値が変わったら、その値をモデ
 
   // 初めて受け取った・新しいチャット（受け取った値なし）: 受け取った値か、いまの選択をモデルに合わせる
   assert.deepEqual(nextChatOptions(edited, null, synced, claude, "claude"), { picked: onClaude, received: synced });
-  assert.deepEqual(nextChatOptions({ ...onClaude, model: "sonnet" }, null, null, claude, "claude"), { picked: { ...onClaude, model: "sonnet", effort: null, fast_mode: false }, received: null });
+  assert.deepEqual(nextChatOptions({ ...onClaude, model: "sonnet" }, null, null, claude, "claude"), { picked: { ...onClaude, model: "sonnet", effort: null, fast_mode: false, auto_compact_tokens: null }, received: null });
 });

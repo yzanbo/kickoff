@@ -1,15 +1,17 @@
-import { PROVIDERS } from "@shared/ai/providers";
+import { providerCan, PROVIDERS } from "@shared/ai/providers";
 import { fastNote, inheritLabels, modelOf, offersProviderDefaultModel, showsFast } from "./chatDefaultsModel";
 import type { ModelOption } from "@shared/ai/types";
 import { type ChatOptions, type ChatOptionsPatch, type EffortLevel, type PermissionMode, type ProviderId } from "@shared/settings/types";
 import { useModels } from "@/features/ai/ui/stores/providers";
-import { EFFORT_UNSET_LABEL, EffortOptions, ModelOptions, PermissionOptions, providerDefaultModelLabel } from "@/features/ai/ui/options/AiOptions";
+import { AutoCompactOptions, EFFORT_UNSET_LABEL, EffortOptions, ModelOptions, PermissionOptions, providerDefaultModelLabel } from "@/features/ai/ui/options/AiOptions";
 import { CheckField, Field } from "@/foundation/ui/kit/Field";
 
 /** 「アプリの設定に従う」を表す select の値 */
 const INHERIT = "__inherit__";
 /** 「その AI の既定のモデル」（null）を表す select の値（Claude Code のほかの AI だけ） */
 const PROVIDER_DEFAULT = "";
+/** 自動圧縮の上限の説明 */
+const AUTO_COMPACT_HELP = "この量に近づくと、AI が会話を自動で要約します。チャットごとの上限は、チャット欄の右下の円から変えられます。";
 
 type ChatDefaultsFieldsProps =
   /** アプリの設定の AI の既定（項目をすべて持つ） */
@@ -18,8 +20,8 @@ type ChatDefaultsFieldsProps =
   | { provider: ProviderId; value: ChatOptionsPatch; onChange: (next: ChatOptionsPatch) => void; inherit: ChatOptions | null };
 
 /**
- * AI の新しいチャットの既定の欄（モデル・推論の深さ・権限モード・ファストモード）。アプリの設定の「AI の既定」とプロジェクトの設定の「AI」が使う。
- * モデルの「その AI の既定」（null）は Claude Code のほかの AI だけ。ファストモードは、ファストモードを持つ AI（Claude Code・Codex）と、モデルのどれかが対応している AI だけ出す
+ * AI の新しいチャットの既定の欄（モデル・推論の深さ・権限モード・自動圧縮の上限・ファストモード）。アプリの設定の「AI の既定」とプロジェクトの設定の「AI」が使う。
+ * モデルの「その AI の既定」（null）は Claude Code のほかの AI だけ。ファストモードは、ファストモードを持つ AI（Claude Code・Codex）と、モデルのどれかが対応している AI だけ、自動圧縮の上限は、上限を渡せる AI だけ出す
  */
 export function ChatDefaultsFields(props: ChatDefaultsFieldsProps) {
   const models = useModels(props.provider);
@@ -50,6 +52,13 @@ function AppFields({ provider, value, onChange, models }: Extract<ChatDefaultsFi
             <PermissionOptions model={currentModel} />
           </select>
         </Field>
+        {providerCan(provider, "auto_compact_window") && (
+          <Field label="自動圧縮の上限" help={AUTO_COMPACT_HELP}>
+            <select value={value.auto_compact_tokens ?? ""} onChange={(e) => set({ auto_compact_tokens: e.target.value ? Number(e.target.value) : null })}>
+              <AutoCompactOptions provider={provider} value={value.auto_compact_tokens} window={null} />
+            </select>
+          </Field>
+        )}
       </div>
       {showsFast(provider, models) && (
         <CheckField
@@ -111,6 +120,17 @@ function InheritFields({ provider, value, onChange, inherit, models }: Extract<C
           <PermissionOptions model={currentModel} />
         </select>
       </Field>
+      {providerCan(provider, "auto_compact_window") && (
+        <Field label="自動圧縮の上限" help={AUTO_COMPACT_HELP}>
+          <select
+            value={value.auto_compact_tokens === undefined ? INHERIT : (value.auto_compact_tokens ?? "")}
+            onChange={(e) => set("auto_compact_tokens", e.target.value === INHERIT ? INHERIT : e.target.value ? Number(e.target.value) : null)}
+          >
+            <option value={INHERIT}>アプリの設定に従う（{app.autoCompact}）</option>
+            <AutoCompactOptions provider={provider} value={value.auto_compact_tokens} window={null} />
+          </select>
+        </Field>
+      )}
       {showsFast(provider, models) && (
         <Field label="ファストモード">
           <select

@@ -1,4 +1,4 @@
-// チャット欄の選択（モデル・推論の深さ・権限モード・ファストモード）の状態と操作。決まりは chatOptionsRules.ts
+// チャット欄の選択（モデル・推論の深さ・権限モード・ファストモード・送る前のチャットの自動圧縮の上限）の状態と操作。決まりは chatOptionsRules.ts
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { resolveChatOptions } from "@shared/ai/chatOptions";
 import type { EffortDefault } from "@shared/ai/types";
@@ -38,6 +38,7 @@ const pickedFrom = (initial: ChatOptions | undefined): ChatOptions => ({
   effort: initial?.effort ?? null,
   permission_mode: initial?.permission_mode ?? "default",
   fast_mode: initial?.fast_mode ?? false,
+  auto_compact_tokens: initial?.auto_compact_tokens ?? null,
 });
 
 export interface ChatOptionsInput {
@@ -53,7 +54,7 @@ export interface ChatOptionsInput {
 /**
  * チャット欄で選ぶモデル・推論の深さ・権限モード・ファストモード。
  * 新しいチャットはプロジェクトの既定（なければ設定画面の既定）から始まり、ここでの変更はそのチャットだけに効く。
- * 新しいチャットでプロジェクトを替えたら（全プロジェクトのボード）、そのプロジェクトの既定に当て直す。AI を替えたら、モデル・推論の深さをその AI の既定に当て直す
+ * 新しいチャットでプロジェクトを替えたら（全プロジェクトのボード）、そのプロジェクトの既定に当て直す。AI を替えたら、モデル・推論の深さ・自動圧縮の上限をその AI の既定に当て直す
  * （前の AI のモデルの名前を残すと、その AI に知らない名前を渡す）。選択は描くたびに fitChatOptions でモデルに合わせる（外したものは戻さない）。
  */
 export function useChatOptions({ initial, projectId, worktree, provider: providerArg }: ChatOptionsInput) {
@@ -102,7 +103,7 @@ export function useChatOptions({ initial, projectId, worktree, provider: provide
 
   // 推論の深さの null は「指定しない」（モデルの既定に任せる）。ファストモードは対応が分からない間、希望を消さず実行にも渡さない
   const shownFastMode = effectiveFastMode(fastSupport, fastMode);
-  const options: ChatOptions = { model, effort, permission_mode: permission, fast_mode: shownFastMode };
+  const options: ChatOptions = { model, effort, permission_mode: permission, fast_mode: shownFastMode, auto_compact_tokens: next.picked.auto_compact_tokens };
   return {
     provider,
     models,
@@ -116,6 +117,8 @@ export function useChatOptions({ initial, projectId, worktree, provider: provide
     fastMode: shownFastMode,
     fastSupport,
     setFastMode: (value: boolean) => setPicked((p) => ({ ...p, fast_mode: value })),
+    /** 送る前のチャットの自動圧縮の上限を変える（既存のチャットはメーターがすぐ保存するので使わない） */
+    setAutoCompactTokens: (value: number | null) => setPicked((p) => ({ ...p, auto_compact_tokens: value })),
     effortDefault,
     options,
   };

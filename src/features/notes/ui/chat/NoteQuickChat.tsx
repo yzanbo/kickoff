@@ -152,7 +152,7 @@ function NoteQuickComposer({
   draftRestrictions: DraftRestrictionsState;
 }) {
   const options = useChatOptions({
-    initial: chat ? { model: chat.model, effort: chat.effort, permission_mode: chat.permission_mode, fast_mode: chat.fast_mode } : undefined,
+    initial: chat ? { model: chat.model, effort: chat.effort, permission_mode: chat.permission_mode, fast_mode: chat.fast_mode, auto_compact_tokens: chat.auto_compact_tokens } : undefined,
     projectId,
     worktree: chat?.worktree_path ?? undefined,
     provider: chat?.provider,

@@ -293,7 +293,7 @@ test("設定: 既定とマージし、AI ごとのチャットの選択の既定
   const { store } = setup();
   store.db.prepare("INSERT INTO settings (key, value) VALUES ('provider_chat_defaults', ?)").run(JSON.stringify({ claude: { model: "sonnet" } }));
   const { claude, codex } = store.settings.get().provider_chat_defaults;
-  assert.deepEqual([claude, codex], [{ model: "sonnet", effort: null, permission_mode: "default", fast_mode: false }, { model: null, effort: null, permission_mode: "default", fast_mode: false }]);
+  assert.deepEqual([claude, codex], [{ model: "sonnet", effort: null, permission_mode: "default", fast_mode: false, auto_compact_tokens: null }, { model: null, effort: null, permission_mode: "default", fast_mode: false, auto_compact_tokens: null }]);
   const saved = store.settings.update({ provider_chat_defaults: { codex: { ...codex, model: "gpt-6-luna" } } }).provider_chat_defaults;
   assert.deepEqual([saved.claude.model, saved.codex.model], ["sonnet", "gpt-6-luna"]);
   assert.equal(store.settings.update({ auto_archive_days: 7 }).auto_archive_days, 7);

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { resolveChatOptions } from "@shared/ai/chatOptions";
 import { knownModel, askTitle, canAsk, type TurnImage } from "@/features/ai/core/index";
 import type { RunnerDeps } from "@/features/chat/core/run/runner";
+import { assertAutoCompactTokens } from "./autoCompact";
 import type { Attachment, Chat, ChatOptionsPatch, GitHubLink, QueueGateMeta, WorkChain } from "@shared/chat/types";
 import type { ChatEventDataOf } from "@shared/chat/chatEvent";
 import type { Project } from "@shared/projects/types";
@@ -95,6 +96,8 @@ async function createChatRow(deps: RunnerDeps, input: StartChatInput, status: "r
   // 動かす AI は、指定がなければプロジェクトの AI（チャットごとに選べる。途中では変えない）
   const providerId = input.provider ?? project.provider;
   if (!providers[providerId].implemented) throw new Invalid(`${providers[providerId].label} はまだ使えません`);
+
+  assertAutoCompactTokens(providerId, input.options?.auto_compact_tokens);
 
   // チャット欄で指定がなければ、その AI のプロジェクトの既定 → アプリ全体の設定の順に使う。
   // その AI のモデルの一覧にない名前は外す（その AI の既定で動かす）

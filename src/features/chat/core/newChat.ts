@@ -9,6 +9,7 @@ import { requireWorktree } from "@/foundation/core/workplace/worktrees";
 import { requireGroupOf } from "@/features/groups/core/index";
 import type { StartChatInput } from "./input";
 import type { ChatTaskLinker } from "./ports";
+import { assertAutoCompactTokens } from "./autoCompact";
 import { assertCreateRestrictions } from "./restrictions";
 import type { ChatRunner } from "./run/runner";
 import type { ChatStoreDeps } from "./stores";
@@ -41,6 +42,7 @@ export function newChatStarter(d: {
   return async (project, { newWorktreeBranch, worktreePath, taskNumber, ...input }, caller) => {
     // 制限指定の検証はワークツリーを作る前に最先頭で済ませる（外部端末の 403 等で不要なワークツリーを作らない）
     assertCreateRestrictions(caller, project, input.provider ?? project.provider, input);
+    assertAutoCompactTokens(input.provider ?? project.provider, input.options?.auto_compact_tokens);
     if (isCommonProject(project) && (newWorktreeBranch || worktreePath)) throw new Conflict(COMMON_WORKTREE_CHAT_REFUSAL);
     if (input.groupId !== undefined) requireGroupOf(d.store.groups, input.groupId, project.id);
     const linker = taskNumber === undefined ? null : d.taskLinker();
