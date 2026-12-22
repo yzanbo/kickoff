@@ -13,7 +13,7 @@ import { ChatLabel } from "@/features/chat/ui";
 import { tasksApi } from "@/features/tasks/ui/api";
 import type { RefOpen } from "@/features/tasks/ui/refModel";
 import { putTaskDetail } from "@/features/tasks/ui/stores";
-import { openNoteFrom, type TaskNav } from "@/features/tasks/ui/taskNav";
+import type { TaskNav } from "@/features/tasks/ui/taskNav";
 import { REF_ICONS, useRefTaskNames, useRefView, type RefTaskName } from "@/features/tasks/ui/useRefViews";
 import { RefAddButton } from "./RefAddButton";
 import { useRefDrop } from "./useRefDrop";
@@ -30,8 +30,7 @@ function RefRow({ nav, number, item, task }: { nav: TaskNav; number: number; ite
   const params = { projectId, number, refId: item.id };
 
   const openRef = (e: MouseEvent, to: RefOpen) => {
-    if (to.kind === "note") openNoteFrom(nav, to.path);
-    else if (to.kind === "file") open({ kind: "file", projectId, path: to.path });
+    if (to.kind === "note" || to.kind === "file") open({ kind: to.kind, projectId, path: to.path });
     else if (to.kind === "url") link.open(e, to.url, "text");
     else if (to.kind === "task") to.projectId === null ? nav.openTask(to.number) : open({ kind: "task", projectId: to.projectId, number: to.number });
     else open({ kind: "chat", projectId: chat?.project_id ?? projectId, chatId: to.chatId });

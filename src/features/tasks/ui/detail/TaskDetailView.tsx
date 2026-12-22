@@ -7,6 +7,7 @@ import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { reloadTaskDetail, useTaskDetail } from "@/features/tasks/ui/stores";
 import type { TaskNav } from "@/features/tasks/ui/taskNav";
+import { TaskOpenScope } from "@/features/tasks/ui/related/TaskOpenScope";
 import { TaskChats } from "./TaskChats";
 import { TaskCleanupNotice } from "./TaskCleanupNotice";
 import { TaskFiles } from "./TaskFiles";
@@ -24,6 +25,7 @@ import { TaskSteps } from "./TaskSteps";
 /**
  * 1 件の画面（一覧と同じ欄に出す）: 見出し（戻る・番号と名前・状態）・頼むボタン（状態ごと。startButtons.ts）・取消の理由・知らせ（片付けの知らせ・実装後レビュー確認はレビューのファイル）・
  * AI の確かめ・ファイル・参考資料・チャット・ステップ・記録（ツールパネルと別ウィンドウで同じ並び）。
+ * 中で押したノート・コード・PR・CI・URL はタスク関連ウィンドウで開き、この画面は残す（TaskOpenScope。チャットとほかのタスクは本体）。
  * 読めなければ（消したタスクなど）理由と一覧へ戻るボタン
  */
 export function TaskDetailView({ nav, number }: { nav: TaskNav; number: number }) {
@@ -59,24 +61,26 @@ export function TaskDetailView({ nav, number }: { nav: TaskNav; number: number }
   }
   const { task } = data;
   return (
-    <div className="task-detail">
-      <TaskHeader nav={nav} task={task} />
-      <TaskStartButtons projectId={nav.projectId} detail={data} />
-      <div className="task-detail-body">
-        <ErrorText message={error} />
-        <CancelReason projectId={nav.projectId} task={task} />
-        <TaskNotices projectId={nav.projectId} task={task} />
-        <TaskCleanupNotice projectId={nav.projectId} detail={data} />
-        <TaskReviewFile nav={nav} task={task} />
-        <TaskProposals detail={data} />
-        <TaskFiles nav={nav} task={task} />
-        <TaskGitHubLinks nav={nav} detail={data} />
-        <TaskRefs nav={nav} detail={data} />
-        <TaskChats nav={nav} detail={data} />
-        <TaskSteps projectId={nav.projectId} detail={data} />
-        <TaskReviews nav={nav} detail={data} />
-        <TaskHistory events={data.events} />
+    <TaskOpenScope projectId={nav.projectId} number={task.number} name={task.name}>
+      <div className="task-detail">
+        <TaskHeader nav={nav} task={task} />
+        <TaskStartButtons projectId={nav.projectId} detail={data} />
+        <div className="task-detail-body">
+          <ErrorText message={error} />
+          <CancelReason projectId={nav.projectId} task={task} />
+          <TaskNotices projectId={nav.projectId} task={task} />
+          <TaskCleanupNotice projectId={nav.projectId} detail={data} />
+          <TaskReviewFile projectId={nav.projectId} task={task} />
+          <TaskProposals detail={data} />
+          <TaskFiles projectId={nav.projectId} task={task} />
+          <TaskGitHubLinks nav={nav} detail={data} />
+          <TaskRefs nav={nav} detail={data} />
+          <TaskChats nav={nav} detail={data} />
+          <TaskSteps projectId={nav.projectId} detail={data} />
+          <TaskReviews projectId={nav.projectId} detail={data} />
+          <TaskHistory events={data.events} />
+        </div>
       </div>
-    </div>
+    </TaskOpenScope>
   );
 }

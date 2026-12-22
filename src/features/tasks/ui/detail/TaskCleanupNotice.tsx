@@ -74,7 +74,7 @@ function CleanupNoticeBody({ projectId, detail, view }: { projectId: number; det
         >
           {view.undoLabel}
         </button>
-        {view.undoLockChat && <LockChatButton projectId={projectId} open={view.undoLockChat} />}
+        {view.undoLockChat && <LockChatButton projectId={projectId} task={detail.task} open={view.undoLockChat} />}
       </div>
     </Notice>
   );

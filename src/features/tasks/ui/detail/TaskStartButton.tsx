@@ -21,7 +21,7 @@ export function TaskStartButtons({ projectId, detail }: { projectId: number; det
   if (row === null) return null;
   return (
     <div className="task-start">
-      {row.lockChat && <LockChatButton projectId={projectId} open={row.lockChat} />}
+      {row.lockChat && <LockChatButton projectId={projectId} task={detail.task} open={row.lockChat} />}
       {row.buttons.map((b) => (
         <TaskStartButton key={b.kind} projectId={projectId} detail={detail} button={b} state={state} freeze={setFrozen} />
       ))}

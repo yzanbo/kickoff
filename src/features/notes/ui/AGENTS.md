@@ -17,7 +17,7 @@
 | `tree/noteRowModel`・`hiddenFiles` | 行のアイコン・メニュー（隠しファイルは見るだけ。⇧⌘.） |
 | `noteTasks` | tasks に聞くもの（行の状態のバッジ・探し直し `useRelocatedNote`） |
 | `noteAddons` | 上の機能が足す欄の操作・上の行・見るだけ・後からの書き込み |
-| `docsWindow`・`DocsWindowPage` | 資料のウィンドウ（tasks の資料。プロジェクトごとに 1 つ・本体より前） |
+| `docsWindow`・`DocsWindowPage` | 資料のウィンドウ（tasks の候補のノート。プロジェクトごとに 1 つ・本体より前） |
 
 ## 決まり
 
