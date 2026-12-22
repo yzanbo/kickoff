@@ -31,11 +31,18 @@ function setupExpiry(features: Parameters<typeof setup>[0] = {}) {
   const list = async () => (await t.api("GET /api/chat-expiry")).body;
   const rows = async () => (await list()).map((i) => [i.chat_id, i.kind, i.days_left]);
   const post = (what: "keep" | "trash" | "seen", ...chat_ids: number[]) => t.api(`POST /api/chat-expiry/${what}`, { body: { chat_ids } });
+  /** 確認を待っている組をゴミ箱に入れる（trash_id は、ゴミ箱の行にあることを確かめて外す） */
+  const trash = async (...chat_ids: number[]) => {
+    const { trashed, kept } = (await t.api("POST /api/chat-expiry/trash", { body: { chat_ids } })).body;
+    const bin = new Map((await t.trashBin.list(t.project.id)).map((i) => [i.id, i.chat_id]));
+    for (const row of trashed) assert.equal(bin.get(row.trash_id), row.chat_id);
+    return { trashed: trashed.map((r) => r.chat_id), kept };
+  };
   /** 次の日の昼まで進める（途中で 1 時間ごとの片付けが動く） */
   const nextDay = () => clock.advance(DAY);
   const alive = (id: number) => t.store.chats.get(id) !== undefined;
   const counts = () => events.flatMap((e) => (e.type === "chat_expiry" ? [e.count] : []));
-  return { ...t, clock, events, old, start, list, rows, post, nextDay, alive, counts };
+  return { ...t, clock, events, old, start, list, rows, post, nextDay, alive, counts, trash };
 }
 
 test("一覧: 残り 7 日のものから、残りの少ない順に出る。組の子の数・未読・失敗・ノートの場所も入る", async () => {
@@ -83,7 +90,7 @@ test("アーカイブしたチャット: 行が見えていた日だけ数え、
 });
 
 test("アーカイブしていないチャット: 答えるまで何日でも残り、「見えていた」でも消えない。削除を押すとゴミ箱へ入る", async () => {
-  const { old, start, rows, post, nextDay, alive } = setupExpiry();
+  const { old, start, rows, post, nextDay, alive, trash } = setupExpiry();
   const [waiting, soon] = [old({ days: 40 }), old({ days: 23 })];
   start();
   for (let i = 0; i < 5; i++) {
@@ -92,7 +99,7 @@ test("アーカイブしていないチャット: 答えるまで何日でも残
   }
   assert.deepEqual(await rows(), [[waiting, "confirm", 0], [soon, "confirm", 2]]);
   // まだ 30 日たっていないものは、頼まれても消さずに返す
-  assert.deepEqual((await post("trash", waiting, soon)).body, { trashed: [waiting], kept: [soon] });
+  assert.deepEqual(await trash(waiting, soon), { trashed: [waiting], kept: [soon] });
   assert.deepEqual([alive(waiting), alive(soon)], [false, true]);
 });
 
@@ -144,11 +151,11 @@ test("一覧から外れるのは操作のすぐあと。固定を外しても�
 });
 
 test("押す直前に動き始めたチャットは消さない（判定し直して残す）", async () => {
-  const { store, old, start, post, alive } = setupExpiry();
+  const { store, old, start, trash, alive } = setupExpiry();
   const [moved, waiting] = [old({ days: 40 }), old({ days: 40 })];
   start();
   store.chats.update(moved, { status: "running" });
-  assert.deepEqual((await post("trash", moved, waiting, 9999)).body, { trashed: [waiting], kept: [moved, 9999] });
+  assert.deepEqual(await trash(moved, waiting, 9999), { trashed: [waiting], kept: [moved, 9999] });
   assert.equal(alive(moved), true);
 });
 

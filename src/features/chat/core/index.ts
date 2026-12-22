@@ -116,8 +116,8 @@ export interface ChatApi {
   mcpTools: McpToolHost;
   /** チャットのアーカイブ・削除（AI の archive_chat・delete_chat） */
   chatRemover: ChatRemover;
-  /** 子孫も一緒に Kickoff のゴミ箱へ入れる（どれかが作業中なら投げる） */
-  trashChat(chat: Chat): void;
+  /** 子孫も一緒に Kickoff のゴミ箱へ入れる（どれかが作業中なら投げる）。入れたゴミ箱の行の ID を返す */
+  trashChat(chat: Chat): string;
   /** 新しいチャットを作って最初の依頼を送る（チャットのルートと同じ確かめ・ワークツリーの作り方。上の機能のボタンから） */
   startNewChat: StartNewChat;
   /** ファイルの控え（作業の始めと終わりに取り、巻き戻しでファイルを戻す。取らない設定なら null） */
@@ -249,7 +249,7 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
       streamingText: deltas.streamingText,
       mcpTools,
       chatRemover,
-      trashChat: (chat) => void trashChat({ store, trashBin, runner }, chat),
+      trashChat: (chat) => trashChat({ store, trashBin, runner }, chat).id,
       startNewChat,
       fileSnapshots,
       noteChats: createNoteChatLink({ store, runner, trashBin, publish: (e) => bus.publish(e) }),

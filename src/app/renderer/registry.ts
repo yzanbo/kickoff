@@ -4,6 +4,7 @@ import { contributes as ai } from "@/features/ai/ui/contributes";
 import { contributes as board } from "@/features/board/ui/contributes";
 import { contributes as browser } from "@/features/browser/ui/contributes";
 import { contributes as chat } from "@/features/chat/ui/contributes";
+import { contributes as chatExpiry } from "@/features/chatExpiry/ui/contributes";
 import { contributes as chatList } from "@/features/chatList/ui/contributes";
 import { contributes as chatPanel } from "@/features/chatPanel/ui/contributes";
 import { contributes as childChats } from "@/features/childChats/ui/contributes";
@@ -57,7 +58,7 @@ import { AI_TOOL_VIEWS } from "@/app/shared/aiToolViews";
  * AI のツールの表示の表（src/app/shared/aiToolViews.ts）は最後。registry.test.ts が網羅を確かめる
  */
 export const registryContributions = () => [
-  ...settings, ...panel, ...palette, ...trash, ...projects, ...groups, ...ai, ...chat, ...composer, ...snippets, ...compact, ...subagents, ...childChats, ...remoteImages, ...providerSwitch, ...workplaceMove, ...queue, ...projectTrust, ...userView, ...notifications, ...conversation, ...chatList, ...chatPanel, ...files, ...aiConfig, ...git, ...docker, ...worktrees, ...github, ...notes, ...tasks, ...database, ...terminal, ...browser, ...ports, ...voice, ...meetingRecording, ...devices, ...diagnostics, ...updates, ...sidebar, ...board,
+  ...settings, ...panel, ...palette, ...trash, ...projects, ...groups, ...ai, ...chat, ...composer, ...snippets, ...compact, ...subagents, ...childChats, ...remoteImages, ...providerSwitch, ...workplaceMove, ...queue, ...projectTrust, ...userView, ...notifications, ...conversation, ...chatList, ...chatPanel, ...chatExpiry, ...files, ...aiConfig, ...git, ...docker, ...worktrees, ...github, ...notes, ...tasks, ...database, ...terminal, ...browser, ...ports, ...voice, ...meetingRecording, ...devices, ...diagnostics, ...updates, ...sidebar, ...board,
   ...appCommands, settingsItems.item(statusBarModeItem), statusBarItems.item(offlineStatusBarItem), ...AI_TOOL_VIEWS.map((v) => aiToolViews.item(v)),
 ];
 

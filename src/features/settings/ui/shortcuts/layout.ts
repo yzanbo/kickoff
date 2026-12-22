@@ -33,7 +33,7 @@ export const SHORTCUT_LAYOUT: Record<ShortcutCategory, readonly string[]> = {
     "chatList.activeChats",
     "navigation.back",
     "navigation.forward",
-    ...dirs("allViews", ["projects", "notes", "github", "docker", "changes", "db"]),
+    ...dirs("allViews", ["projects", "notes", "github", "docker", "changes", "db", "expiring"]),
     "projects.switchBoardChats",
     "tasks.toggleHeaderTasks",
     "settings.open",

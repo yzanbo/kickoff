@@ -134,7 +134,7 @@ export function Sidebar({ sidebar, onNewChat, newChatProject, onSearch, onNewPro
       )}
       {/* 中身（メインのウィンドウではチャットの囲いと同じ囲い。上の信号機・開閉の行は囲いの外） */}
       <div className="sidebar-body">
-      <NavRows newChatProject={newChatProject} onNewChat={onNewChat} onSearch={onSearch} />
+      <NavRows newChatProject={newChatProject} onNewChat={onNewChat} onSearch={onSearch} open={sidebar?.open ?? true} />
       {/* チャット・下書きの落とし先は、ここで受ける 1 つの受け手が決める（落とし先は登録して印を読むだけ） */}
       <nav className="sidebar-section" aria-label="プロジェクトとチャット" {...drops.rootProps}>
         <DropReceiverScope value={drops.owner}>

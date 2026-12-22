@@ -28,8 +28,8 @@ export interface ChatExpiryBody {
   chat_ids: number[];
 }
 
-/** ゴミ箱に入れた結果（kept = 動いた・固定したなどで対象でなくなっていたか、入れられなかった組） */
+/** ゴミ箱に入れた結果（trash_id = ゴミ箱の行の ID。画面の「元に戻す」が使う / kept = 動いた・固定したなどで対象でなくなっていたか、入れられなかった組） */
 export interface ChatExpiryTrashResult {
-  trashed: number[];
+  trashed: { chat_id: number; trash_id: string }[];
   kept: number[];
 }

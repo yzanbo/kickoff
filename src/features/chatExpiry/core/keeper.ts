@@ -73,7 +73,7 @@ export class ExpiryKeeper {
       // 判定からゴミ箱に入れるまでの間に待ちを挟まない（調べたあとで作業が始まるすき間を作らない）。続きは判定し直してから
       const due = this.refresh("all").filter(({ unit, state }) => unit.kind === "auto" && state.state === "due" && !failed.has(unit.rootId));
       if (due.length === 0) return;
-      for (const { unit } of due.slice(0, TRASH_BATCH)) if (!this.trashUnit(unit)) failed.add(unit.rootId);
+      for (const { unit } of due.slice(0, TRASH_BATCH)) if (this.trashUnit(unit) === null) failed.add(unit.rootId);
       await this.k.clock.sleep(0);
     }
   }
@@ -89,9 +89,13 @@ export class ExpiryKeeper {
   /** 確認を待っている組をゴミ箱に入れる（対象でなくなっていた・入れられなかった組は kept で返す） */
   trash(chatIds: readonly number[]): ChatExpiryTrashResult {
     const waiting = this.judgedOf(chatIds).filter(({ unit, state }) => unit.kind === "confirm" && state.state === "due");
-    const trashed = waiting.flatMap(({ unit }) => (this.trashUnit(unit) ? [unit.rootId] : []));
+    const trashed = waiting.flatMap(({ unit }) => {
+      const trashId = this.trashUnit(unit);
+      return trashId === null ? [] : [{ chat_id: unit.rootId, trash_id: trashId }];
+    });
     this.refresh("listed");
-    return { trashed, kept: [...new Set(chatIds)].filter((id) => !trashed.includes(id)) };
+    const gone = new Set(trashed.map((t) => t.chat_id));
+    return { trashed, kept: [...new Set(chatIds)].filter((id) => !gone.has(id)) };
   }
 
   /** 左上の行が見えていた（一覧に出ている、確認なしで消える組だけを数える） */
@@ -113,15 +117,15 @@ export class ExpiryKeeper {
     return this.refresh("listed").filter(({ unit }) => wanted.has(unit.rootId));
   }
 
-  private trashUnit(unit: ExpiryUnit): boolean {
+  /** 組をゴミ箱に入れる（入れた行の ID。入れられなければ null） */
+  private trashUnit(unit: ExpiryUnit): string | null {
     const chat = this.chat.store.chats.get(unit.rootId);
-    if (!chat) return false;
+    if (!chat) return null;
     try {
-      this.chat.trashChat(chat);
-      return true;
+      return this.chat.trashChat(chat);
     } catch (e) {
       this.k.log.warn(`古いチャット ${unit.rootId} をゴミ箱に入れられませんでした`, e);
-      return false;
+      return null;
     }
   }
 

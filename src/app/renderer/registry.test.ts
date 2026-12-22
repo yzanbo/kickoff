@@ -288,13 +288,13 @@ test("土台が名前で書き写した効く場所: 保存（document.save）�
   );
 });
 
-test("「全」の画面: 全プロジェクト・全ノート・全 GitHub・全 Docker・全変更・全 DB の順で、どれにも ⌘K の「〜を開く」がある（左のサイドバーで隠しても開ける。英字の名前のあとは空白。全変更・全 DB は既定で隠す）", async () => {
+test("「全」の画面: 全プロジェクト・全ノート・全 GitHub・全 Docker・全変更・全 DB・もうすぐ消えるチャットの順で、どれにも ⌘K の「〜を開く」がある（左のサイドバーで隠しても開ける。英字の名前のあとは空白。全変更・全 DB は既定で隠す）", async () => {
   useTestContributions(registryContributions());
   const { allViews } = await import("@/features/projects/ui");
   const { commands } = await import("@/foundation/ui/commands");
-  assert.deepEqual(allViews.items().map((v) => [v.id, v.label, v.defaultShown, v.desktopOnly ?? false]), [["projects", "全プロジェクト", true, false], ["notes", "全ノート", true, false], ["github", "全 GitHub", true, true], ["docker", "全 Docker", true, true], ["changes", "全変更", false, false], ["db", "全 DB", false, true]]);
+  assert.deepEqual(allViews.items().map((v) => [v.id, v.label, v.defaultShown, v.desktopOnly ?? false]), [["projects", "全プロジェクト", true, false], ["notes", "全ノート", true, false], ["github", "全 GitHub", true, true], ["docker", "全 Docker", true, true], ["changes", "全変更", false, false], ["db", "全 DB", false, true], ["expiring", "もうすぐ消えるチャット", false, true]]);
   const opens = commands.items().filter((c) => c.id.startsWith("allViews."));
-  assert.deepEqual(opens.map((c) => [c.title, "group" in c ? c.group : undefined]).sort(), [["全 DB を開く", "操作"], ["全 Docker を開く", "操作"], ["全 GitHub を開く", "操作"], ["全ノートを開く", "操作"], ["全プロジェクトを開く", "操作"], ["全変更を開く", "操作"]]);
+  assert.deepEqual(opens.map((c) => [c.title, "group" in c ? c.group : undefined]).sort(), [["全 DB を開く", "操作"], ["全 Docker を開く", "操作"], ["全 GitHub を開く", "操作"], ["全ノートを開く", "操作"], ["全プロジェクトを開く", "操作"], ["全変更を開く", "操作"], ["もうすぐ消えるチャットを開く", "操作"]].sort());
 });
 
 test("ステータスバー: 項目 8 が前の並び（左 7・右 1）で重ならない", async () => {
@@ -324,7 +324,7 @@ test("⌘K に出す操作の線引き: group を持つのは、どこで開い�
   const anywhere = [
     ["chat.new", "notes.newNote", "terminal.new"],
     ["settings.open", "settings.shortcuts", "chatList.activeChats", "palette.contentSearch", "files.codeSearch", "ports.open"],
-    ["allViews.projects", "allViews.notes", "allViews.github", "allViews.docker", "allViews.changes", "allViews.db"],
+    ["allViews.projects", "allViews.notes", "allViews.github", "allViews.docker", "allViews.changes", "allViews.db", "allViews.expiring"],
     ["sidebar.toggle", "projects.toggleToolPanel", "terminal.toggleBottom", "projects.switchBoardChats", "tasks.toggleHeaderTasks", "conversation.toggleHeaderRow", "notes.toggleHiddenFiles"],
     ["document.saveAll", "palette.clearRecents"],
   ].flat();

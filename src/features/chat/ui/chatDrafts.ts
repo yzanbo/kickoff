@@ -1,12 +1,12 @@
 // チャットごとの書きかけの持ち主（拡張点 chatDrafts）と、消えたチャットの書きかけの片付け。
 // 書きかけは入力欄・送信待ち・会話の欄などの上の機能が別々に残すので、それぞれが登録し、消す時機はここで 1 つにそろえる
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { onServerEvent, onServerOpen } from "@/foundation/ui/api/events";
 import { findGoneChats } from "@shared/chat/goneChats";
 import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
 import { definePoint } from "@/foundation/ui/points";
 import type { AppHost } from "@/foundation/ui/shell/points";
-import { storedIds, type SettingFamily } from "@/foundation/ui/storage";
+import { storedIds, subscribeFamily, type SettingFamily } from "@/foundation/ui/storage";
 import { chatsApi } from "./api/chats";
 
 export interface ChatDraftOwner {
@@ -51,3 +51,14 @@ function useChatDraftCleanup() {
 }
 
 export const chatDraftCleanupHost: AppHost = { id: "chat.draftCleanup", windows: "both", useEffect: useChatDraftCleanup };
+
+function subscribeDrafts(listener: () => void): () => void {
+  const offs = chatDrafts.items().flatMap((o) => o.families.map((f) => subscribeFamily(f, listener)));
+  return () => offs.forEach((off) => off());
+}
+
+/** 書きかけの残っているチャット（書いた・消したら描き直す） */
+export function useDraftedChatIds(): ReadonlySet<number> {
+  const key = useSyncExternalStore(subscribeDrafts, () => draftedChatIds().join(","));
+  return new Set(key === "" ? [] : key.split(",").map(Number));
+}

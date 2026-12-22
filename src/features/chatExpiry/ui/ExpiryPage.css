@@ -1,0 +1,87 @@
+/* ==== もうすぐ消えるチャットの画面（ExpiryPage・ExpiryRow） ==== */
+@layer feature {
+  .expiry-page {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 20px;
+    min-height: 0;
+    padding: 0 12px 24px 0;
+    overflow-y: auto;
+  }
+
+  /* 文と見出しの下の余白は、並びの gap に任せる */
+  .expiry-page :is(p, .section-head) {
+    margin: 0;
+  }
+
+  .expiry-section {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .expiry-list {
+    /* まだ描いていない行の場所を取る箱の、1 行の高さの見積もり（ProgressiveSpacer） */
+    --progressive-row: 59px;
+
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+  }
+
+  .expiry-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+  }
+
+  .expiry-row + .expiry-row {
+    border-top: 1px solid var(--border);
+  }
+
+  .expiry-row > .btn {
+    flex: none;
+  }
+
+  .expiry-row-main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .expiry-row-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .expiry-row-name {
+    min-width: 0;
+    overflow: hidden;
+    font-weight: 600;
+    color: var(--text);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .expiry-row-title > .tag {
+    flex: none;
+  }
+
+  .expiry-row-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+  }
+
+  .expiry-row-days {
+    color: var(--warn);
+  }
+}
