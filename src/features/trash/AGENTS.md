@@ -6,7 +6,7 @@ Kickoff のゴミ箱（消したものを 3 日取っておき戻せる。OS の
 
 | ファイル | 中身 |
 |---|---|
-| `core/service.ts`・`holder.ts` | `TrashService`（入れる `putPath` / `addRecord` / 写し `putCopy` / フォルダ `putFolder`・種類の扱い `registerKind(def)`・置き場 `placeOf`・本当に消す `purge`）。覚え書きは表 `trash_items`（`details` の形は `TrashDetailsByKind`） |
+| `core/service.ts`・`holder.ts`・`purger.ts` | `TrashService`（入れる `putPath` / `addRecord` / 写し `putCopy` / フォルダ `putFolder`・種類の扱い `registerKind(def)`・置き場 `placeOf`・本当に消す `purge` は `purger.ts`）。覚え書きは表 `trash_items`（`details` の形は `TrashDetailsByKind`） |
 | `core/command.ts`・`core/inbox.ts` | AI の kickoff-trash（自分で置き場に書き、`importInbox` が取り込む） |
 | `ui/` | 画面（地図は `ui/AGENTS.md`） |
 
