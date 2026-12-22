@@ -36,6 +36,15 @@ export async function findSessionFile(sessionId: string, cwds: string[], root = 
   return null;
 }
 
+/** 会話記録のファイルが残っているか（置き場を読めなければ、ないとは言い切れないので null） */
+export async function sessionFileExists(sessionId: string, cwds: string[], root = claudeProjectsDir()): Promise<boolean | null> {
+  if (await findSessionFile(sessionId, cwds, root)) return true;
+  return readdir(root).then(
+    () => false,
+    () => null,
+  );
+}
+
 /** ファイルを後ろから 1 行ずつ読む（行の中身と、その行の始まりの位置。大きいファイルでも全部をメモリに持たない） */
 async function* linesBackward(path: string, chunkSize = 4 << 20): AsyncGenerator<{ line: string; offset: number }> {
   const fh = await open(path, "r");

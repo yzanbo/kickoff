@@ -142,6 +142,7 @@ export async function moveChatWorkplace(deps: WorkplaceMoveDeps, chatId: number,
 /**
  * 会話を移した先へ持っていく。移しても会話を続けられない AI（続きの会話が元の作業フォルダのまま動く）は、新しい会話にして渡す会話の記録を返す。
  * ほかは会話を新しいセッションに写し（直近の区切りだけを写し、古い会話記録はゴミ箱へ入れる）、写せなければ利用者・AI が移すときは移さずに 400
+ * （会話が AI の側にもうないときは、新しい会話にして記録を引き継ぐ）
  */
 async function carryConversation(deps: WorkplaceMoveDeps, chat: Chat, fromDir: string, reason: WorkplaceMoveReason): Promise<{ context: string; created: Attachment[] } | null> {
   const old = chat.session_id;
@@ -158,6 +159,8 @@ async function carryConversation(deps: WorkplaceMoveDeps, chat: Chat, fromDir: s
     failure = errorMessage(e);
   }
   if (copied) await replaceSession({ store: deps.store, trash: deps.sessionTrash }, chat, copied, "作業場所を移す前").catch(() => {});
+  // 会話が AI の側にもうないことは移さない理由にせず、記録で引き継ぐ（自動で変えるときは写さずに移し、次に送ったときに chat の missingSession が引き継ぐ）
+  else if (isManual(reason) && (await deps.providers[chat.provider].sessionExists?.(old, [fromDir])) === false) return restartHandoff(deps, chat.id, true);
   else if (isManual(reason)) throw new Invalid(`会話を新しいセッションに写せなかったので、作業場所を移しませんでした（${failure}）`);
   return null;
 }

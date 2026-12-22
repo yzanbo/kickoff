@@ -1,5 +1,5 @@
 // チャット自身が 1 回の実行に足すもの（contributor "chat"・order 30）: システムプロンプトのプロジェクト・作業の進め方・ゴミ箱の行・参照資料の節、
-// kickoff-trash の環境変数、記録で引き継ぐ文と一度だけ添える知らせ、読めるフォルダ（添付の保存先・参照資料。作業場所の外の参照資料と添付は書かせない）、作業の終わりの会話記録の乗り換え
+// kickoff-trash の環境変数、記録で引き継ぐ文と一度だけ添える知らせ、読めるフォルダ（添付の保存先・参照資料。作業場所の外の参照資料と添付は書かせない）、会話がなくなっていたときの動かし直し、作業の終わりの会話記録の乗り換え
 import { errorMessage } from "@shared/foundation/errors";
 import { turnRestrictions } from "@shared/chat/restrictionNotice";
 import { isCommonProject } from "@shared/projects/kinds";
@@ -12,12 +12,14 @@ import type { RunnerDeps } from "@/features/chat/core/run/runner";
 import type { ChatRun } from "@/features/chat/core/run/chatRun";
 import { userProjectsForCommonChat } from "@/features/chat/core/tools/projectScope";
 import { turnProjects, type TurnContributor } from "./contributor";
+import { continueWithoutSession } from "./missingSession";
 
 export function chatTurnParts(deps: RunnerDeps, runtime: ChatRun): TurnContributor {
   return {
     name: "chat",
     order: 30,
-    contribute({ chat, project, cwd, kind, localCommand, perTurn }) {
+    contribute(ctx) {
+      const { chat, project, cwd, kind, localCommand, perTurn } = ctx;
       // 次に送るものに一度だけ添える知らせ（利用者が作業場所を移す予約を取り消したときなど）。手で圧縮する実行には添えず、取り出したら外す
       const sendsContext = kind !== "compact" && !localCommand;
       const note = sendsContext ? runtime.pendingNote : null;
@@ -36,6 +38,8 @@ export function chatTurnParts(deps: RunnerDeps, runtime: ChatRun): TurnContribut
         readOnlyDirs: [...(deps.attachments ? [deps.attachments.dir] : []), ...readOnlyReferences(project, cwd)],
         promptSections: [projectSection(project, cwd, turnRestrictions(chat, common).editScope, commonChat), workSection(common, providerCan(chat.provider, "claude_code_tools")), ...(deps.trashCommand ? [TRASH_SECTION] : []), ...(references ? [references] : [])],
         turnContext: [handoff, note].filter(Boolean).join("\n\n") || null,
+        // 続ける会話が AI の側にもうなければ、記録で引き継いで新しい会話で動かし直す（AI の切り替えの包み order 40 の外側）
+        around: (run) => continueWithoutSession(deps, ctx, run),
       };
     },
     // 圧縮した作業が最後まで終わったら、直近の区切りだけの新しいセッションに乗り換える（会話記録が大きくなり続けないように。失敗しても作業は止めない）

@@ -75,6 +75,7 @@ export class AcpProvider implements AgentProvider {
   readonly isLocalCommand?: (prompt: string) => boolean;
   readonly usage?: () => Promise<ProviderUsage>;
   readonly copySession?: (sessionId: string, cwd: string) => Promise<string>;
+  readonly sessionExists?: (sessionId: string) => Promise<boolean | null>;
 
   constructor(
     private readonly spec: AcpProviderSpec,
@@ -106,6 +107,8 @@ export class AcpProvider implements AgentProvider {
     if (localCommands) this.isLocalCommand = (prompt) => localCommands.has(prompt.trim());
     const usage = spec.usage;
     if (usage) this.usage = () => this.readUsage(usage);
+    const exists = spec.sessionExists;
+    if (exists) this.sessionExists = (sessionId) => exists(sessionId, this.baseEnv);
     this.outside = { executable: this.executable, spawnFor: this.spawnFor, spec, baseEnv: this.baseEnv, authFor: opts.authFor };
     const fork = { ...this.outside, loginFailure: this.loginFailure.bind(this) };
     if (spec.sessionFork === "whole") this.copySession = (sessionId, cwd) => copyAcpSession(fork, sessionId, cwd);

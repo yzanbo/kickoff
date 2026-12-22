@@ -11,6 +11,7 @@ import type { SessionResponse } from "@/features/ai/core/providers/acp/protocol"
 import { StdioRpcError } from "@/features/ai/core/providers/stdioRpc";
 import { PROVIDERS } from "@shared/ai/providers";
 import { agyForeignToolCallId, agyPlanFileOf, agySubagentOf, agyTodosOf } from "./tools";
+import { agySessionExists } from "./sessionFiles";
 import { agyDataDir, createAgySubagentTracker } from "./subagents";
 import { agyNotLoggedIn, agyUsageOf } from "./usage";
 import { agySavedRulesProblem } from "./rules";
@@ -64,13 +65,13 @@ function agyOwnConfig(): string[] {
 }
 
 /**
- * 続ける会話が agy にもうないと答えた失敗か（agy 1.5.24 で確かめた形: session/resume は -32603 "Failed to read session"、
- * session/load は -32002 "Session not found"。-32603 はほかの内部の失敗にも使われるので、文の頭まで見る）
+ * 続ける・写す会話が agy にもうないと答えた失敗か（agy 1.5.24 で確かめた形: session/resume は -32603 "Failed to read session"、
+ * session/load は -32002 "Session not found"。session/fork は 1.5.32 で session/load と同じ形。-32603 はほかの内部の失敗にも使われるので、文の頭まで見る）
  */
 export function agySessionMissing(error: unknown): boolean {
   if (!(error instanceof StdioRpcError)) return false;
   if (error.method === "session/resume") return error.code === -32603 && /^Failed to read session\b/.test(error.message);
-  if (error.method === "session/load") return error.code === -32002 && /^Session not found\b/.test(error.message);
+  if (error.method === "session/load" || error.method === "session/fork") return error.code === -32002 && /^Session not found\b/.test(error.message);
   return false;
 }
 
@@ -158,6 +159,7 @@ const GEMINI_SPEC: AcpProviderSpec = {
   steer: true,
   systemPromptMeta: agySystemPrompt,
   sessionMissing: agySessionMissing,
+  sessionExists: (sessionId, env) => agySessionExists(agyDataDir(env), sessionId),
   parseForeignToolCallId: agyForeignToolCallId,
   subagentOf: agySubagentOf,
   createSubagentTracker: ({ sessionId, env, knownModels, mcpServers, resumed, cb, toolState, onLinked }) =>

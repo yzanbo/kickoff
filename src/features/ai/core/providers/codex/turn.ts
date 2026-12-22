@@ -19,9 +19,14 @@ import { createCodexMcpStatus } from "./mcpStatus";
 import { createCodexEffortTracker } from "./effort";
 import { createCodexSubagents } from "./subagents";
 
-/** app-server 0.169 の thread/resume が返す、対象 ID の履歴なしを示す応答だけを認める。 */
+/** 対象 ID の履歴なしを示す応答だけを認める（thread/resume は app-server 0.169、thread/fork は 0.179 で同じ形を確かめた）。 */
+export function confirmedMissingThread(error: unknown, sessionId: string, method: "thread/resume" | "thread/fork"): boolean {
+  return error instanceof StdioRpcError && error.method === method && error.code === -32600 && error.message === `no rollout found for thread id ${sessionId}`;
+}
+
+/** 続ける会話がもうないと答えた失敗か */
 export function confirmedMissingResume(error: unknown, sessionId: string | null): boolean {
-  return Boolean(sessionId && error instanceof StdioRpcError && error.method === "thread/resume" && error.code === -32600 && error.message === `no rollout found for thread id ${sessionId}`);
+  return Boolean(sessionId && confirmedMissingThread(error, sessionId, "thread/resume"));
 }
 
 export interface TurnDeps {

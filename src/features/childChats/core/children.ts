@@ -12,7 +12,7 @@ import { assertAutoCompactTokens, assertCreateRestrictions, continuationAt, copy
 import { asInvalid, Invalid, NotFound } from "@/foundation/core/errors";
 import type { Caller } from "@/foundation/core/http/caller";
 import type { ChatRunPort } from "@/features/chat/core/index";
-import { CHILD_FORK_KEEP, type AgentProvider } from "@/features/ai/core";
+import { CHILD_FORK_KEEP, SessionMissingError, type AgentProvider } from "@/features/ai/core";
 
 export interface ChildChatInput {
   /** 聞くこと */
@@ -142,7 +142,18 @@ export async function startChildChat(
   // 聞くことがない: 会話を引き継いだ子チャットを作るだけ（動かさない。名前は最初に送った文から付ける runner.send）
   if (!input.text.trim() && !input.attachments?.length) {
     if (!fork && !transcript) throw new Invalid(input.inherit ? `親のチャット「${parentName}」には引き継げる会話がまだありません。聞きたいことを書いてください` : "メッセージか添付ファイルが必要です");
-    const sessionId = fork ? await fork().catch(asInvalid) : null;
+    let sessionId: string | null = null;
+    if (fork && copied) {
+      const { through } = copied;
+      try {
+        sessionId = await fork();
+      } catch (e) {
+        // 親の会話が AI の側にもうなければ、同じところまでを記録で引き継ぐ（文を付けて始める子は chat の handOffUncopied が同じことをする）
+        if (!(e instanceof SessionMissingError)) asInvalid(e);
+        transcript = transcriptHandoffData(await prepareTranscriptHandoff({ files: deps.files, events: store.events }, parent.id, store.events.list(parent.id), { through }), parent.id);
+        copied = undefined;
+      }
+    }
     return openChildChat(store, parent, {
       sessionId,
       transcript,

@@ -19,6 +19,6 @@
 - 人が移すときは子チャットを移さない。確認は「次回以降表示しない」で省け設定「チャット」で戻せる（新ワークツリーへ未コミット変更があると省かない）。変更持出は `@/foundation/core/workplace/carry.ts`、失敗時は `undo` で戻す。
 
 ## 落とし穴
-- 写せないとき、利用者・AI なら移さずに 400、自動の道・写す関数がない・会話がないなら写さずに移す。
+- 写せないとき、利用者・AI は 400（会話がもうなければ記録で引き継ぐ）、ほかは写さず移す。
 - チップの印と説明は作業場所の飾り `workplaceDecor`（PR・実行環境の機能を読まない）。
 - テスト: `ui/moveWorkplace.test.ts`・`core/routes.*.test.ts`・`core/prompts.snapshot.test.ts`・`src/app/core/scenarios/workplaceReservation.test.ts`。

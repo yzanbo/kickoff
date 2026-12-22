@@ -11,7 +11,8 @@ import type { AccountResponse, CodexModel, RateLimitsResponse, ThreadForkParams,
 import { spawnStdio, type StdioSpawn } from "@/features/ai/core/providers/stdioRpc";
 import { stoppedServerTables } from "./projectMcps";
 import { listCodexModels, withSession } from "./session";
-import { runCodexTurn } from "./turn";
+import { confirmedMissingThread, runCodexTurn } from "./turn";
+import { SessionMissingError } from "@/features/ai/core/providers/sessionMissing";
 import { CliUpdateCheck } from "@/features/ai/core/providers/shared/cliUpdate";
 import { noCodexUsage, normalizeCodexUsage } from "./usage";
 import { USAGE_QUERY_TIMEOUT_MS, usageResult } from "@/features/ai/core/providers/shared/usage";
@@ -189,7 +190,9 @@ export class CodexProvider implements AgentProvider {
    */
   async fork(sessionId: string, messageId: string, cwd: string, opts: { stoppedMcps?: readonly ProjectMcpRef[] } = {}): Promise<string> {
     const params = { threadId: sessionId, lastTurnId: messageId, cwd, excludeTurns: true, config: forkConfig(cwd, stoppedServerTables(cwd, opts.stoppedMcps)) } satisfies ThreadForkParams;
-    const res = await this.session((rpc) => rpc.request<ThreadResponse>("thread/fork", params), cwd);
+    const res = await this.session((rpc) => rpc.request<ThreadResponse>("thread/fork", params), cwd).catch((e: unknown) => {
+      throw confirmedMissingThread(e, sessionId, "thread/fork") ? new SessionMissingError(this.label) : e;
+    });
     return res.thread.id;
   }
 

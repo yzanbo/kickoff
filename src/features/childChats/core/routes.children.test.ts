@@ -102,6 +102,20 @@ test("子チャット: 親の会話を写せなければ、写すはずだった
   assert.ok(provider.lastTurnContext?.includes(`[利用者・記録 ${parentUser.id}]`));
 });
 
+test("文を付けずに開く子チャット: 親の会話が AI の側にもうなければ、断らずに記録で引き継ぐ", async () => {
+  const ctx = setup({ features: ["childChats", "settings", "workplaceMove"] });
+  const { api, provider, store } = ctx;
+  const parentId = await finishedChat(ctx, "親の最初の依頼");
+  provider.gone.add((await chatOf(ctx, parentId)).session_id!);
+  const res = await api("POST /api/chats/:chatId/children", { params: { chatId: parentId }, body: { text: "", inherit: true } });
+  assert.equal(res.status, 201);
+  assert.equal(res.body.session_id, null);
+  const events = store.events.list(res.body.id);
+  const handoff = events.find((e) => e.type === "transcript_handoff");
+  assert.ok(handoff?.type === "transcript_handoff" && handoff.data.from_chat_id === parentId && handoff.data.context.includes("親の最初の依頼"));
+  assert.equal(events.some((e) => e.type === "conversation_copied"), false);
+});
+
 test("子チャット: 親の会話を写して始めた子の最初の発言を巻き戻すと、写した時点までの親の会話を記録で引き継ぐ（最初からにしない）", async () => {
   const ctx = setup({ features: ["childChats", "settings", "workplaceMove"] });
   const { api, provider, store } = ctx;

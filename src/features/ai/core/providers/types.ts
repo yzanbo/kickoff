@@ -52,7 +52,8 @@ export interface AgentProvider {
   /**
    * 会話を messageId の位置までで分けた、新しいセッションを作る（ここから分岐。対応していなければ未実装）。
    * keep は写す区切り（圧縮の印から次の印まで）の数: 同じ会話を続けるもの（分岐・巻き戻し）は既定の 3、子チャットは 1。
-   * stoppedMcps は写すときに起動させない作業場所の MCP（作業を始めるときの ProviderTurnParams.stoppedMcps と同じ。CLI を動かして写す AI が使う）
+   * stoppedMcps は写すときに起動させない作業場所の MCP（作業を始めるときの ProviderTurnParams.stoppedMcps と同じ。CLI を動かして写す AI が使う）。
+   * 写す元の会話がもうなければ SessionMissingError（sessionMissing.ts）を投げる（copySession も同じ）
    */
   fork?(sessionId: string, messageId: string, cwd: string, opts?: { keep?: number; stoppedMcps?: readonly ProjectMcpRef[] }): Promise<string>;
   /**
@@ -60,6 +61,11 @@ export interface AgentProvider {
    * ほかの時点は chat が会話の記録で引き継ぐ。対応していなければ未実装）
    */
   copySession?(sessionId: string, cwd: string): Promise<string>;
+  /**
+   * AI の会話の本体が残っているか（null = 分からない）。CLI が「会話がない」と答えたとき、新しい会話で動かし直す前に chat が確かめる
+   * （一時的に読めないだけの失敗と区別するため。失敗の文に会話の ID まで入り、それだけで決められる AI は未実装）
+   */
+  sessionExists?(sessionId: string, cwds: string[]): Promise<boolean | null>;
   /**
    * 会話を写す（fork・copySession）のが、会話記録のファイルを書くだけか（AI の CLI を動かさない）。
    * 省けば、写すのに作業場所で AI の CLI を動かす扱い（作業を始めるのと同じく作業場所の設定を読み、MCP サーバーなどを起動しうるので、

@@ -27,6 +27,7 @@
 | BASE-020 | 3 日を待たずに 1 件ずつ完全に消す | trash | M |
 | BASE-021 | ゴミ箱をまとめて空にする | trash | M |
 | BASE-053 | 巻き戻しなどで使われなくなった Kickoff が作った会話記録をゴミ箱へ | chat | M |
+| BASE-060 | AI の側の会話がなくなったチャットを、Kickoff の記録を引き継いで続ける（写す・移すときも） | chat | T:missingSession,sessionMissing |
 
 ## 守り
 | ID | 機能 | 持ち主 | 確かめ方 |
