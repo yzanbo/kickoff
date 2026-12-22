@@ -5,7 +5,7 @@ import { test } from "vitest";
 import { bareRemote, gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { listWorktrees } from "@/foundation/core/workplace/worktrees";
-import { leftoversOf, lossOf } from "./loss";
+import { leftoversIn, lossOf } from "./loss";
 
 const count = (n: number) => ({ ok: true, count: n });
 
@@ -35,7 +35,7 @@ test("lossOf: ブランチから外れていれば、いまのコミットから
   const loss = await lossOf(dir, await find(null), { hasRemote: false });
   assert.deepEqual([loss.detached, loss.only_here, loss.tip], [true, count(1), gitIn(wt)("rev-parse", "HEAD").trim()]);
   // 消す確認と全変更は「このブランチの」コミットとして出すので、外れていれば数えない
-  assert.equal((await leftoversOf(dir, await find(null), false)).only_here, 0);
+  assert.equal(leftoversIn(loss).only_here, 0);
   git("tag", "keep", loss.tip!);
   assert.deepEqual((await lossOf(dir, await find(null), { hasRemote: false })).only_here, count(0));
 });
@@ -59,8 +59,8 @@ test("lossOf: git が失敗したら 0 件とせず、数えられなかった�
   const nowhere = await lossOf(tempDir(), worktree, { hasRemote: true });
   assert.deepEqual([nowhere.only_here.ok, nowhere.unpushed.ok, nowhere.tip], [false, false, null]);
   const missing = { ...worktree, root: path.join(tempDir(), "ない") };
-  assert.equal((await lossOf(dir, missing, { hasRemote: false })).changes.ok, false);
-  assert.equal((await leftoversOf(dir, missing, false)).changes, 0);
+  const unread = await lossOf(dir, missing, { hasRemote: false });
+  assert.deepEqual([unread.changes.ok, leftoversIn(unread).changes], [false, 0]);
   // フォルダがなくなっていると分かっているなら、変更は 0 件
   assert.deepEqual((await lossOf(dir, { ...missing, prunable: true }, { hasRemote: false })).changes, count(0));
 });

@@ -60,10 +60,9 @@ export async function lossOf(repo: string, worktree: GitWorktree, opts: { hasRem
 
 /**
  * 作業場所に残っているもののおおよその数（消す確認と全変更）。数えられなければ 0、ブランチから外れていれば、コミットは数えない
- * （どちらの画面も「このブランチの」コミットとして出すため）
+ * （どちらの画面も「このブランチの」コミットとして出すため。消す確認は、数えられなかったことと外れたコミットを inspect.ts の removalInfo が添える）
  */
-export async function leftoversOf(repo: string, worktree: GitWorktree, hasRemote: boolean): Promise<Pick<WorktreeRemovalInfo, "changes" | "unpushed" | "only_here" | "pushed">> {
-  const loss = await lossOf(repo, worktree, { hasRemote });
+export function leftoversIn(loss: WorktreeLoss): Pick<WorktreeRemovalInfo, "changes" | "unpushed" | "only_here" | "pushed"> {
   const commits = (c: Counted) => (loss.detached ? 0 : countOrZero(c));
   return { changes: countOrZero(loss.changes), unpushed: commits(loss.unpushed), only_here: commits(loss.only_here), pushed: loss.pushed };
 }

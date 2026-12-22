@@ -5,31 +5,44 @@ import type { RunningTerminal } from "@shared/workplaceMove/types";
 import type { WorktreeEnv } from "./envTypes";
 import { countOrZero, lossUnknown, type WorktreeLoss } from "./loss";
 
+/** ブランチから外れたワークツリーの、どのブランチにもないコミットの注意 */
+const detachedNote = (count: number) => `どのブランチにもないコミットが ${count} 件あります。ゴミ箱に控えを入れますが、${TRASH_KEEP_DAYS} 日を過ぎると戻せません。`;
+
+/** 失うものを数えられなかったので、気をつけて消してもらうか（コミットは、失いうる消し方のときだけ） */
+export const removalUnknown = (info: Pick<WorktreeRemovalInfo, "changes_unknown" | "commits_unknown" | "branch">, deleteBranch: boolean | "ask"): boolean =>
+  info.changes_unknown || (info.commits_unknown && (deleteBranch !== false || info.branch === null));
+
+/** 消すのに force が要るか（変更がある・あるか分からない。どちらも確認の注意で知らせたうえで消す） */
+export const removalNeedsForce = (info: Pick<WorktreeRemovalInfo, "changes" | "changes_unknown">): boolean => info.changes > 0 || info.changes_unknown;
+
 /**
- * 消す前に知らせる注意（コミットしていない変更・プッシュしていないコミット・このブランチにしかないコミット）。
+ * 消す前に知らせる注意（調べられなかったこと・コミットしていない変更・プッシュしていないコミット・このブランチにしかないコミット・どのブランチにもないコミット）。
  * deleteBranch: "ask" はブランチも消すかをこれから選ぶ確認（まだプッシュしていないブランチも知らせる）、false ならブランチを残すので
  * このブランチにしかないコミットの注意は出さない
  */
-export function removalNotes(info: Pick<WorktreeRemovalInfo, "changes" | "unpushed" | "only_here" | "has_remote" | "pushed" | "branch">, { deleteBranch }: { deleteBranch: boolean | "ask" }): string[] {
+export function removalNotes(info: Omit<WorktreeRemovalInfo, "db_connections" | "terminals">, { deleteBranch }: { deleteBranch: boolean | "ask" }): string[] {
   return [
+    removalUnknown(info, deleteBranch) && `失うものがあるか調べられませんでした。変更が残っていても、${TRASH_KEEP_DAYS} 日を過ぎると戻せません。`,
     info.changes > 0 && `コミットしていない変更が ${info.changes} ファイルあります。ワークツリーと一緒にゴミ箱へ移ります（${TRASH_KEEP_DAYS} 日は戻せます）。`,
     deleteBranch === "ask" && info.has_remote && info.branch && !info.pushed && "このブランチは、まだ GitHub にプッシュしていません。",
     info.has_remote && info.unpushed > 0 && `GitHub にプッシュしていないコミットが ${info.unpushed} 件あります。`,
     deleteBranch !== false && info.only_here > 0 && `このブランチにしかないコミットが ${info.only_here} 件あります。ブランチも消すと、これらのコミットもゴミ箱へ移ります（${TRASH_KEEP_DAYS} 日は戻せます）。`,
+    info.detached_commits > 0 && detachedNote(info.detached_commits),
   ].filter((note): note is string => Boolean(note));
 }
 
 /**
- * 調べたもの（WorktreeLoss）から作る注意。文は removalNotes と同じで、数えられなかったときは 0 件とせずに知らせ、
- * ブランチから外れているときは残るブランチがないので、どのブランチにもないコミットも知らせる
+ * 調べたもの（WorktreeLoss）から作る注意。文は removalNotes と同じで、数えられなかったときは理由も添える
  */
 export function lossNotes(loss: WorktreeLoss, { deleteBranch }: { deleteBranch: boolean }): string[] {
   const unknown = lossUnknown(loss, deleteBranch);
   const [changes, unpushed, only_here] = [loss.changes, loss.unpushed, loss.only_here].map(countOrZero) as [number, number, number];
   return [
     ...(unknown === null ? [] : [`失うものがあるか調べられませんでした: ${unknown}`]),
-    ...removalNotes({ changes, unpushed, only_here, has_remote: loss.has_remote, pushed: loss.pushed, branch: null }, { deleteBranch: deleteBranch && !loss.detached }),
-    ...(loss.detached && only_here > 0 ? [`どのブランチにもないコミットが ${only_here} 件あります。ゴミ箱に控えを入れますが、${TRASH_KEEP_DAYS} 日を過ぎると戻せません。`] : []),
+    ...removalNotes(
+      { changes, unpushed, only_here, detached_commits: loss.detached ? only_here : 0, has_remote: loss.has_remote, pushed: loss.pushed, branch: null, changes_unknown: false, commits_unknown: false },
+      { deleteBranch: deleteBranch && !loss.detached },
+    ),
   ];
 }
 

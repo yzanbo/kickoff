@@ -9,7 +9,7 @@ import { alert, reportFailure } from "@/foundation/ui/kit/ask";
 import { DialogActions } from "@/foundation/ui/kit/DialogActions";
 import { CheckField } from "@/foundation/ui/kit/Field";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
-import { closeTerminalsCheck, downVolumesCheck, dropConnectionsCheck } from "@shared/worktrees/removal";
+import { closeTerminalsCheck, downVolumesCheck, dropConnectionsCheck, removalNeedsForce } from "@shared/worktrees/removal";
 import { removeWorktreeInBackground, useWorktreeEnv, worktreesApi } from "@/features/worktrees/ui";
 import {
   PR_CHAT_ACTIONS,
@@ -85,7 +85,7 @@ export function PrNoticeDialog({ notice, gone, onClose }: { notice: WorktreePrNo
     if (worktreeAction !== "keep") {
       // コミットしていない変更は、確認の中で知らせたうえで消すので force で消す。マージされたなら本体を最新にする（コアの後片付けで。できなければダイアログ）
       const removed = await removeWorktreeInBackground(projectId, notice.worktree, notice.branch, {
-        force: (info.data?.changes ?? 0) > 0,
+        force: info.data !== undefined && removalNeedsForce(info.data),
         deleteBranch: worktreeAction === "both",
         downVolumes: volumes !== null && downVolumes,
         dropDbConnections: connections !== null && dropConnections,

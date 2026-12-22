@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import path from "node:path";
 import { test } from "vitest";
 import { setup, until } from "@/app/core/testing/testServer";
 import { chatOf, isBusy, noticesOf, sendAndWait } from "@/features/chat/core/testing";
@@ -56,6 +57,33 @@ test("ブランチから外れたワークツリーを消すと、どのブラ�
   gitIn(wt)("checkout", "-q", "--detach", "feat/detached");
   assert.equal((await remove(ctx, wt, false)).status, 200);
   assert.equal(refs(repo), "");
+});
+
+test("変更があるか調べられないワークツリーは、調べられなかったと返し、force なしでは消さない。force なら、数は分からないまま控えに入れて消す", async () => {
+  const ctx = setup();
+  const { api, project, store } = ctx;
+  const { wt } = await worktreeChat(ctx, "feat/broken");
+  fs.writeFileSync(path.join(wt, "new.txt"), "失うもの\n");
+  // 索引を壊すと、一覧には出るが git status が失敗する
+  const index = gitIn(wt)("rev-parse", "--path-format=absolute", "--git-path", "index").trim();
+  fs.writeFileSync(index, "壊れた索引");
+  const params = { projectId: project.id };
+  const info = (await api("GET /api/projects/:projectId/git/worktrees/info", { params, query: { path: wt } })).body;
+  assert.deepEqual([info.changes, info.changes_unknown, info.commits_unknown], [0, true, false]);
+  const refused = await remove(ctx, wt, false);
+  assert.deepEqual([refused.status, JSON.stringify(refused.body).includes("調べられませんでした"), fs.existsSync(wt)], [400, true, true]);
+  assert.equal((await api("POST /api/projects/:projectId/git/worktrees/remove", { params, body: { path: wt, force: true } })).status, 200);
+  assert.match(store.trash.list(project.id)[0].label, /変更（数は分かりません）/);
+  assert.equal(fs.existsSync(wt), false);
+});
+
+test("消す前の確かめは、ブランチから外れたワークツリーの、どのブランチにもないコミットを数える", async () => {
+  const ctx = setup();
+  const { wt } = await worktreeChat(ctx, "feat/loose");
+  gitIn(wt)("checkout", "-q", "--detach");
+  gitIn(wt)("commit", "-q", "--allow-empty", "-m", "どのブランチにもない");
+  const info = (await ctx.api("GET /api/projects/:projectId/git/worktrees/info", { params: { projectId: ctx.project.id }, query: { path: wt } })).body;
+  assert.deepEqual([info.branch, info.only_here, info.detached_commits, info.commits_unknown], [null, 0, 1, false]);
 });
 
 test("予約した後始末: ほかの片付けの途中なら待ち、もう片付いていたら、できなかったとは書かずにそう知らせる", async () => {

@@ -2,6 +2,7 @@
 // ここは、スマホだけのもの（この端末で一度開いた覚え・頼む本文・片付ける前のもう 1 回の確かめの文）
 import type { WorktreePrNotice, WorktreeRemovalInfo } from "@shared/git/types";
 import type { PrCleanupBody } from "@shared/worktrees/contract";
+import { removalNeedsForce } from "@shared/worktrees/removal";
 import { prNoticeRisks, type PrChatAction, type PrWorktreeAction } from "@shared/worktrees/prNotice";
 
 /** この端末で覚える知らせの数（古いものから捨てる。保管庫の 1 つの値を小さく保つ） */
@@ -58,7 +59,7 @@ export function cleanupBodyOf(choice: PrCleanupChoice, info: WorktreeRemovalInfo
   return {
     worktree_action: choice.worktreeAction,
     chat_action: choice.chatAction,
-    force: (info?.changes ?? 0) > 0,
+    force: info !== null && removalNeedsForce(info),
     down_volumes: shown.volumes && choice.downVolumes,
     drop_db_connections: shown.connections && choice.dropConnections,
     close_terminals: !shown.terminals || choice.closeTerminals,

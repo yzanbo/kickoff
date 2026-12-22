@@ -28,7 +28,7 @@ import { awaitingCopy } from "./trashCopy";
 
 /** 消し方（画面の「消す」の選択と、AI の後始末の決まった選び方） */
 export interface FinishOptions {
-  /** コミットしていない変更があっても消す（変更はフォルダごとゴミ箱へ移る） */
+  /** コミットしていない変更がある・あるか分からないときも消す（変更はフォルダごとゴミ箱へ移る） */
   force: boolean;
   /** 取り出していたブランチも消す（取り込んでいないコミットがあれば控えに入れる） */
   deleteBranch: boolean;
@@ -192,8 +192,10 @@ export class WorktreeRemover {
     const facts = await inspectWorktree(project, target, list, this.deps.mergeChecks);
     // git worktree remove と同じ守り（変更ごと消すのは確かめてから force で頼まれたときだけ）
     if (target.locked) throw new Invalid("ロックされたワークツリーは消せません（git worktree unlock で外してから消してください）");
-    if (!opts.force && facts.changes > 0) throw new Invalid(`ワークツリーにコミットしていない変更があります（${facts.changes} ファイル）`);
-    const loseChanges = opts.force && facts.changes > 0;
+    if (!opts.force && facts.changes === null) throw new Invalid("ワークツリーにコミットしていない変更があるか調べられませんでした");
+    if (!opts.force && facts.changes !== 0) throw new Invalid(`ワークツリーにコミットしていない変更があります（${facts.changes} ファイル）`);
+    // 数えられなかったときは、変更があったものとして扱う
+    const loseChanges = facts.changes !== 0;
     // ブランチから外れたワークツリーは、残すブランチがないので、いつも控えに入れる。数えられなかったときも、失うものとして扱う
     const loseCommits = (opts.deleteBranch || facts.branch === null) && facts.merged === null && facts.unmerged !== 0 && facts.tip !== null;
     const loss = lossText({ ...facts, changes: loseChanges ? facts.changes : 0, unmerged: loseCommits ? facts.unmerged : 0 });

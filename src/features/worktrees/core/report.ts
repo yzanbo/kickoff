@@ -7,8 +7,8 @@ type MergeState = { via: "local"; into: string } | { via: "github"; pr: number }
 /** 消す前に確かめたこと */
 export interface FinishFacts {
   branch: string | null;
-  /** コミットしていない変更のファイルの数 */
-  changes: number;
+  /** コミットしていない変更のファイルの数（数えられなければ null） */
+  changes: number | null;
   merged: MergeState;
   /** 本体のブランチに入っていないコミットの数（ブランチから外れていれば、消すとどこからもたどれなくなる数。GitHub でマージ済みなら数えない。数えられなければ null） */
   unmerged: number | null;
@@ -36,7 +36,8 @@ const mergedText = (merged: Exclude<MergeState, null>) => (merged.via === "local
 /** 消すと失うもの（取り込んでいないコミット・コミットしていない変更）の文。なければ null */
 export function lossText(facts: FinishFacts): string | null {
   const commits = facts.merged !== null || facts.unmerged === 0 ? [] : [facts.unmerged === null ? "取り込んでいないコミット（数は分かりません）" : `取り込んでいないコミット ${facts.unmerged} 個`];
-  const parts = [...commits, ...(facts.changes > 0 ? [`変更 ${facts.changes} ファイル`] : [])];
+  const changes = facts.changes === 0 ? [] : [facts.changes === null ? "変更（数は分かりません）" : `変更 ${facts.changes} ファイル`];
+  const parts = [...commits, ...changes];
   return parts.length > 0 ? parts.join("・") : null;
 }
 

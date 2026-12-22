@@ -31,6 +31,9 @@ test("readStashes・changedCount: 退避を新しい順に読み、変更の数�
   fs.writeFileSync(path.join(dir, "new.txt"), "new\n");
   assert.equal(await changedCount(dir), 3);
   assert.equal(await changedCount(dir, { scope: "sub" }), 1);
+  // まだ Git にないファイルを出さない設定でも数える（消すと失うものを 0 件と取り違えない）
+  git("config", "status.showUntrackedFiles", "no");
+  assert.equal(await changedCount(dir), 3);
   git("stash", "push", "-q", "-m", "first", "--", "a.txt");
   git("stash", "push", "-q", "-m", "second", "--", "sub/b.txt");
   const stashes = await readStashes(dir);

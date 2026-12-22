@@ -4,11 +4,12 @@ import type { WorktreeRemovalInfo } from "@shared/git/types";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import type { Project } from "@shared/projects/types";
 import type { RunningTerminal } from "@shared/workplaceMove/types";
+import { countOrZero } from "@shared/worktrees/loss";
 import { NotFound } from "@/foundation/core/errors";
 import { git } from "@/foundation/core/workplace/git";
 import { changedCount, isAncestor } from "@/foundation/core/workplace/reads";
 import { listWorktrees } from "@/foundation/core/workplace/worktrees";
-import { countCommits, countOnlyHere, hasRemoteIn, leftoversOf } from "./loss";
+import { countCommits, countOnlyHere, hasRemoteIn, leftoversIn, lossOf } from "./loss";
 import type { FinishFacts } from "./report";
 
 /** 取り込み済みかの、Git の外の見分け（github が登録する: ブランチのマージ済みの PR。fork からの同じ名前の PR は除く） */
@@ -22,13 +23,13 @@ export interface WorktreeFacts extends FinishFacts {
 }
 
 /**
- * 消す前の確かめ（コミットしていない変更・取り込み済みか・取り込んでいないコミット）。変更があれば force でだけ消し、失うもの（ゴミ箱の件の名前・答えの文）と取り込み済みかを伝えるため。
+ * 消す前の確かめ（コミットしていない変更・取り込み済みか・取り込んでいないコミット）。変更がある・あるか分からないときは force でだけ消し、失うもの（ゴミ箱の件の名前・答えの文）と取り込み済みかを伝えるため。
  * 取り込み済み = ブランチの先が本体のブランチに含まれている、または mergeChecks の PR がマージ済みで、PR の最後のコミットが手元の先と同じか祖先（squash・rebase でマージしても見分けられる）。
  * ブランチから外れたワークツリーは、取り込み済みかではなく、消すとどこからもたどれなくなるコミットを数える（ほかのブランチ・タグ・リモートにあるものは、消しても残る）
  */
 export async function inspectWorktree(project: Project, worktree: GitWorktree, list: GitWorktree[], mergeChecks: readonly MergeCheck[]): Promise<WorktreeFacts> {
   const repo = project.repo_path;
-  const changes = worktree.prunable ? 0 : await changedCount(worktree.root).catch(() => 0);
+  const changes = worktree.prunable ? 0 : await changedCount(worktree.root).catch(() => null);
   const branch = worktree.branch;
   const tip = (branch ? (await git(repo).maybe(["rev-parse", `refs/heads/${branch}`])).trim() : worktree.head) || null;
   if (branch === null) {
@@ -64,11 +65,21 @@ export function worktreeNames(list: GitWorktree[]): string {
 
 /**
  * ワークツリーを消す前の確かめ（コミットしていない変更の数・どのリモートにもないコミットの数・プッシュしたことがあるか・開いている内蔵ターミナル）。
+ * 数えられなかったことと、ブランチから外れたコミットも返す（0 件と同じ画面にすると、気づかずに失うため）。
  * ターミナルは、消すときに止める範囲と同じく一番上（フォルダごとゴミ箱へ移る）の中を数える
  */
 export async function removalInfo(repo: string, target: string, terminalsIn: (root: string) => RunningTerminal[]): Promise<Omit<WorktreeRemovalInfo, "db_connections">> {
   const worktree = (await listWorktrees(repo, { fresh: true })).find((w) => w.path === target);
   if (!worktree) throw new NotFound("ワークツリーが見つかりません");
   const hasRemote = await hasRemoteIn(repo);
-  return { branch: worktree.branch, ...(await leftoversOf(repo, worktree, hasRemote)), has_remote: hasRemote, terminals: terminalsIn(worktree.root) };
+  const loss = await lossOf(repo, worktree, { hasRemote });
+  return {
+    branch: worktree.branch,
+    ...leftoversIn(loss),
+    changes_unknown: !loss.changes.ok,
+    detached_commits: loss.detached ? countOrZero(loss.only_here) : 0,
+    commits_unknown: !loss.only_here.ok,
+    has_remote: hasRemote,
+    terminals: terminalsIn(worktree.root),
+  };
 }

@@ -8,6 +8,8 @@ test("lossText: 取り込んでいないコミットとコミットしていな�
   assert.equal(lossText({ ...base, unmerged: 2, changes: 3 }), "取り込んでいないコミット 2 個・変更 3 ファイル");
   assert.equal(lossText({ ...base, unmerged: 2, merged: { via: "github", pr: 12 } }), null);
   assert.equal(lossText(base), null);
+  // 数えられなかったものは、ないことにしない
+  assert.equal(lossText({ ...base, unmerged: null, changes: null }), "取り込んでいないコミット（数は分かりません）・変更（数は分かりません）");
 });
 
 test("finishedText: 取り込み済みで失うものがなければ、どこで取り込んだかを書く", () => {

@@ -3,7 +3,7 @@
 import type { GitWorktree } from "@shared/foundation/workplace";
 import { errorMessage } from "@shared/foundation/errors";
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
-import { removalNotes } from "@shared/worktrees/removal";
+import { removalNeedsForce, removalNotes, removalUnknown } from "@shared/worktrees/removal";
 import { worktreesApi } from "@/features/worktrees/ui/api/worktrees";
 import { alert, choose, confirm } from "@/foundation/ui/kit/ask";
 import { thisWindowId } from "@/foundation/ui/navigation/windowId";
@@ -16,7 +16,7 @@ import { removalChecks } from "./worktreeEnvText";
 const REMOVE_FAILED = "ワークツリーを消せませんでした";
 
 export interface RemoveWorktreeOptions {
-  /** コミットしていない変更があっても消す（知らせたうえで消すとき） */
+  /** コミットしていない変更がある・あるか分からないときも消す（知らせたうえで消すとき） */
   force: boolean;
   deleteBranch: boolean;
   downVolumes: boolean;
@@ -66,8 +66,8 @@ export async function confirmRemoveWorktree(projectId: number, worktree: Pick<Gi
     ...(info.branch ? [`ブランチ「${info.branch}」は、「ブランチも消す」を選ばなければ残ります。`] : []),
     ...(notes.length > 0 ? ["", "注意:", ...notes] : []),
   ].join("\n");
-  // ブランチを消しても失うものがなければ「ブランチも消す」、あれば「ワークツリーだけ消す」をすすめる
-  const safeToDeleteBranch = info.only_here === 0 && info.unpushed === 0;
+  // ブランチを消しても失うものがなければ（調べられなかったときは、あるものとして）「ブランチも消す」、あれば「ワークツリーだけ消す」をすすめる
+  const safeToDeleteBranch = info.only_here === 0 && info.unpushed === 0 && !removalUnknown(info, "ask");
   const choices: { value: "keep" | "both"; label: string; primary: boolean }[] = info.branch
     ? [
         { value: "keep", label: "ワークツリーだけ消す", primary: !safeToDeleteBranch },
@@ -90,6 +90,6 @@ export async function confirmRemoveWorktree(projectId: number, worktree: Pick<Gi
     });
     if (!ok) return null;
   }
-  // コミットしていない変更は、上で知らせたうえで消すので force で消す
-  return removeWorktreeInBackground(projectId, worktree.path, label, { force: info.changes > 0, deleteBranch, ...read(picked.checked), pullMain: false });
+  // コミットしていない変更（あるか分からないときも）は、上で知らせたうえで消すので force で消す
+  return removeWorktreeInBackground(projectId, worktree.path, label, { force: removalNeedsForce(info), deleteBranch, ...read(picked.checked), pullMain: false });
 }
