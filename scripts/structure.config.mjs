@@ -247,16 +247,14 @@ export default {
     {
       name: "no-word-fuda",
       files: ["src/**", "mobile/src/**", "scripts/**"],
-      allow: ["scripts/structure.config.mjs", "scripts/docs.config.mjs"],
-      tests: "include",
+      allow: ["scripts/structure.config.mjs", "scripts/docs.config.mjs"], tests: "include",
       forbid: [{ text: "札" }],
       message: "「札」と書かない（押せる・外せる・右クリックできる小さなラベルはチップ、見るだけの表示はバッジ）",
     },
     {
       name: "no-word-mado",
       files: ["src/**", "mobile/src/**", "scripts/**", "*.{ts,mjs}"],
-      allow: ["scripts/structure.config.mjs", "scripts/docs.config.mjs"],
-      tests: "include",
+      allow: ["scripts/structure.config.mjs", "scripts/docs.config.mjs"], tests: "include",
       forbid: [{ text: "窓" }],
       message: "「窓」と書かない（アプリの枠はウィンドウ、<dialog> はダイアログ、Popover はポップオーバー、見えている行だけ描く仕組みは仮想スクロール、AI の文脈はコンテキストウィンドウ）",
     },
