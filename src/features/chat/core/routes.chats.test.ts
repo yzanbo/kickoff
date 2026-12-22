@@ -1,4 +1,4 @@
-// API のテスト: チャット（一覧・作成・共通に作る・変更・固定・並び・アーカイブ・移動・自動のアーカイブ・GitHub の結び付き）・グループ（共通の準備は testing/testServer.ts）
+// API のテスト: チャット（一覧・作成・共通に作る・変更・固定・並び・アーカイブ・移動・GitHub の結び付き）・グループ（共通の準備は testing/testServer.ts）
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -164,9 +164,9 @@ test("作業中のチャットはアーカイブ・削除できない（409）�
   const release = provider.hold();
   const chatId: number = (await api("POST /api/projects/:projectId/chats", { params: { projectId: project.id }, body: { text: "1" } })).body.id;
   await until(() => provider.prompts.length === 1);
-  const busy = await api("PATCH /api/chats/:chatId", { params: { chatId: chatId }, body: { archived: true, pinned: true } });
+  const busy = await api("PATCH /api/chats/:chatId", { params: { chatId: chatId }, body: { archived: true, title: "変えない" } });
   assert.deepEqual(busy, { status: 409, body: { error: "作業中のチャットはアーカイブできません。終わってから（または中断してから）行ってください" } });
-  assert.equal(store.chats.get(chatId)?.pinned, false);
+  assert.notEqual(store.chats.get(chatId)?.title, "変えない");
   assert.equal(store.chats.get(chatId)?.archived_at, null);
   assert.equal((await api("DELETE /api/chats/:chatId", { params: { chatId: chatId } })).status, 409);
   // 固定は作業中でもできる
@@ -201,36 +201,6 @@ test("チャットを別のプロジェクトへ移す: グループ・作業場
   await api("POST /api/chats/:chatId/messages", { params: { chatId: chatId }, body: { text: "続き" } });
   if (runner.isBusy(chatId)) assert.equal((await api("POST /api/chats/:chatId/move", { params: { chatId: chatId }, body: { project_id: project.id } })).status, 409);
   await until(() => !runner.isBusy(chatId));
-});
-
-test("自動のアーカイブ: 完了して日数がたったチャットだけをアーカイブする（未読・固定はしない）。設定で日数を選ぶ", async () => {
-  const { call, api, project, store } = setup({ features: ["chat", "childChats", "settings", "workplaceMove"] });
-  const finish = async (prompt: string) => {
-    const chat = (await api("POST /api/projects/:projectId/chats", { params: { projectId: project.id }, body: { text: prompt } })).body;
-    await until(() => store.chats.get(chat.id)?.status === "completed");
-    return chat.id as number;
-  };
-  const done = await finish("終わったもの");
-  const pinned = await finish("固定したもの");
-  const unread = await finish("まだ見ていないもの");
-  store.chats.setUnread(done, false);
-  store.chats.setUnread(pinned, false);
-  store.chats.setPinned(pinned, true);
-  store.chats.setUnread(unread, true);
-
-  // まだ日数がたっていなければ、何もしない
-  assert.equal(store.chats.archiveStale(7), 0);
-  // 8 日後: 完了して確認済みのものだけ
-  assert.equal(store.chats.archiveStale(7, new Date(Date.now() + 8 * 86_400_000)), 1);
-  assert.ok(store.chats.get(done)?.archived_at);
-  assert.equal(store.chats.get(pinned)?.archived_at, null);
-  assert.equal(store.chats.get(unread)?.archived_at, null);
-
-  // 設定（初めはしない。1〜365 日）
-  assert.equal((await call("GET", "/api/settings")).body.auto_archive_days, null);
-  assert.equal((await call("PUT", "/api/settings", { auto_archive_days: 0 })).status, 400);
-  assert.equal((await call("PUT", "/api/settings", { auto_archive_days: 7 })).body.auto_archive_days, 7);
-  assert.equal((await call("PUT", "/api/settings", { auto_archive_days: null })).body.auto_archive_days, null);
 });
 
 test("GitHub の結び付き: 作るときに付け、PUT で付け替え、DELETE で外す（形が違えば 400・最後に動いた時刻は進めない）", async () => {

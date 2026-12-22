@@ -206,6 +206,8 @@ export const FOUNDATION_IPC = {
     restart: invoke<[]>(),
     /** 応答しないまま待つ（知らせを閉じ、また 30 秒応答しなければ聞く） */
     wait: invoke<[]>(),
+    /** DB をいちばん新しい控えに戻して、コアを起動し直す（メインが確かめのダイアログを出す。戻せたら画面を読み込み直す。やめたら null、戻せなければそのわけ） */
+    restoreBackup: invoke<[], string | null>(),
     /** 様子が変わった */
     onState: event<[status: CoreStatus]>(),
   },

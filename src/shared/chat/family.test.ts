@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { familyOrder, familyRelation } from "./family";
+import { familyOrder, familyRelation, pinnedIncludedNote, pinnedInFamilies } from "./family";
 
 // 家系: 1 ─┬─ 2 ─┬─ 4
 //          │      └─ 5
@@ -35,4 +35,19 @@ test("familyOrder: 親のすぐ下に子が続く並び（子どうしは ID の
     familyOrder(chat(1, null), members).map((c) => c.id),
     [1, 2, 4, 5, 3, 6],
   );
+});
+
+test("pinnedInFamilies: 片付けるチャットと子孫の固定を、重なっても 1 回ずつ数える", () => {
+  const chat = (id: number, pinned: boolean) => ({ id, pinned });
+  const [root, child, other] = [chat(1, false), chat(2, true), chat(3, true)];
+  const below = (id: number) => (id === 1 ? [child] : []);
+  assert.equal(pinnedInFamilies([root], below), 1);
+  assert.equal(pinnedInFamilies([root, child, other], below), 2);
+  assert.equal(pinnedInFamilies([], below), 0);
+});
+
+test("pinnedIncludedNote: 固定がなければ空。戻すと固定も戻る削除では「外れます」を添えない", () => {
+  assert.equal(pinnedIncludedNote(0), "");
+  assert.equal(pinnedIncludedNote(2), "固定したチャット 2 件も含みます（固定は外れます）。");
+  assert.equal(pinnedIncludedNote(2, false), "固定したチャット 2 件も含みます。");
 });

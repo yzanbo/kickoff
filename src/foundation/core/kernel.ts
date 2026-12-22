@@ -75,6 +75,8 @@ export interface KernelOptions {
   onChildProcess?: (note: ChildProcessNote) => void;
   /** DB のファイル（既定は保存先の kickoff.db。テストは ":memory:"） */
   dbFile?: string;
+  /** 版をそろえる前の写しの置き場（既定は DB の隣の before-update。控えに戻したときは分ける） */
+  migrationBackup?: string;
   /** スキーマの版（組み立てが全部の機能の版を並べて渡す。@/app/core/migrations.ts） */
   migrations: readonly Migration[];
   /** 設定の表（組み立てが全部の機能の表を束ねて渡す。@/app/shared/settings.ts の ALL_SETTINGS） */
@@ -95,7 +97,7 @@ export function createKernel(opts: KernelOptions): Kernel {
   fs.mkdirSync(opts.dataDir, { recursive: true });
   const bus = new Bus();
   if (opts.onChildProcess) setChildProcessReporter(opts.onChildProcess);
-  const db = openDb(opts.dbFile ?? path.join(opts.dataDir, DB_FILE), opts.migrations);
+  const db = openDb(opts.dbFile ?? path.join(opts.dataDir, DB_FILE), opts.migrations, opts.migrationBackup);
   const databaseId = readDatabaseId(db);
   const k: Kernel = {
     clock: opts.clock ?? systemClock,

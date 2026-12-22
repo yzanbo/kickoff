@@ -197,6 +197,7 @@ export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, en
         },
       }),
     ],
+    afterRestore: async () => (await session.stopAfterRestore()).map((dir) => ({ text: "控えを取ったあとに録った会議の録音が残っています。", path: dir })),
     start: () => {
       reportPlaces();
       void session.resume().then(refreshHeld, (e: unknown) => k.log.warn("会議の録音の続きを流せませんでした", e));

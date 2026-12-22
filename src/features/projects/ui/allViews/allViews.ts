@@ -23,6 +23,8 @@ export interface AllViewDef {
   order: number;
   /** 覚えがないとき、左のサイドバーに行を出すか（サイドバーの上の段の右クリック・設定の「表示」で変える） */
   defaultShown: boolean;
+  /** 左のサイドバーの行は持ち主が自分で出す（あるときだけ出す行。並びにも、表示の切り替えの候補にも入れない） */
+  ownRow?: boolean;
   /** この Mac のアプリの中だけ（ブラウザ・スマホでは表示の設定によらず行を出さず、⌘K にも出さない） */
   desktopOnly?: boolean;
   /**

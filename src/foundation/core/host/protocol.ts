@@ -2,10 +2,12 @@
 // MessagePort は utilityProcess の parentPort 1 本で、呼ぶ・答える・知らせる（RpcMessage）と、起動の init / ready / failed、DB ワーカーの port を運ぶ。
 // 機能の呼び出し・知らせ（ブラウザ・鍵・診断・ターミナル・通知）は @/app/core/hostRemote.ts が declare module で足す
 import type { StallRecord } from "@/foundation/core/system/stallWatch";
+import type { RestoreChoice } from "@/foundation/core/db/restore";
+import type { BackupOffer, StartFailure } from "@/foundation/core/db/startFailure";
 import type { ChildProcessNote } from "@/foundation/core/system/childProcesses";
 
-/** 中断にした作業中のチャットの文を選ぶ（前のコアの終わり方: アプリの終了 / コアが落ちた） */
-export type RecoveredReason = "quit" | "crash";
+/** 中断にした作業中のチャットの文を選ぶ（前のコアの終わり方: アプリの終了 / コアが落ちた / DB を控えに戻した） */
+export type RecoveredReason = "quit" | "crash" | "restored";
 
 /** メインがコアに渡す起動の値 */
 export interface CoreInit {
@@ -28,6 +30,8 @@ export interface CoreInit {
   /** メインのプロセスが始まった時刻（epoch ms。起動の時刻の記録） */
   hostStartedAt: number;
   recoveredReason: RecoveredReason;
+  /** DB を開く前に行う入れ替え（利用者がダイアログ・画面で選んだもの。なければ null） */
+  choice: RestoreChoice | null;
 }
 
 /** コアの起動の各段階（epoch ms） */
@@ -43,6 +47,8 @@ export interface CoreReady {
   token: string;
   localUrl: string;
   pid: number;
+  /** 開いた DB の、最後の入れ替えの ID（入れ替えたことがなければ null）。前のコアと違えば、開いている画面は前の DB のもの */
+  databaseMark: string | null;
   timings: CoreTimings;
 }
 
@@ -56,7 +62,7 @@ export type RpcMessage =
 /** メイン → コア（port は DB ワーカーとの MessagePort を添えて送る） */
 export type HostToCore = { t: "init"; init: CoreInit } | { t: "port"; purpose: "dbWorker"; workerId: number } | RpcMessage;
 /** コア → メイン */
-export type CoreToHost = { t: "ready"; ready: CoreReady } | { t: "failed"; message: string } | RpcMessage;
+export type CoreToHost = { t: "ready"; ready: CoreReady } | { t: "failed"; message: string; failure: StartFailure | null } | RpcMessage;
 
 /** コアの性能の記録（診断の 10 秒の間。メインの mainProcess.ts の分と同じ形の、コアのプロセスの分） */
 export interface CoreDiagnostics {
@@ -109,6 +115,8 @@ export interface BaseCoreMethods {
   runningChats(): Promise<{ id: number; title: string }[]>;
   /** 終わるときに待つ裏の仕事の数（あれば、メインは終了の上限を延ばす） */
   lingeringWork(): Promise<number>;
+  /** いま使っている DB を戻せる控え（中身を確かめた、いちばん新しいもの。なければ null） */
+  restoreOffer(): Promise<BackupOffer | null>;
   /** コアのプロセスのメモリ（60 秒ごとの metrics.jsonl） */
   metrics(): Promise<{ heapUsedMB: number; rssMB: number }>;
 }
@@ -159,6 +167,8 @@ export const RPC_TIMEOUTS = {
   ping: 5_000,
   runningChats: 1_000,
   lingeringWork: 1_000,
+  // 大きな DB の控えを、最大 3 つ調べる
+  restoreOffer: 120_000,
   "terminal.countOwnedBy": 1_000,
   close: 4_500,
   "browser.*": 120_000,

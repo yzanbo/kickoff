@@ -41,7 +41,7 @@ export const reduceChats = (archived: boolean): ReduceTable<Chat[]> => ({
 });
 
 export const activeChats = createStore<Chat[]>({ load: () => chatsApi.allChats(), reduce: reduceChats(false) });
-const archivedChats = createStore<Chat[]>({ load: () => chatsApi.allChats({ archived: true }), reduce: reduceChats(true) });
+export const archivedChats = createStore<Chat[]>({ load: () => chatsApi.allChats({ archived: true }), reduce: reduceChats(true) });
 /** 詳細を読んだチャット（チャットの店が入れ、中身を捨てたら忘れる） */
 const seenChats = createSeenChats();
 onServerEvent("chat", (e) => seenChats.update(e.chat));
@@ -224,7 +224,7 @@ export function knownDescendants(id: number, { archived = false }: { archived?: 
   return out;
 }
 
-/** 読み込んだ一覧にある子孫（子・孫…）の数。アーカイブ・削除の確かめの文に使う */
+/** 読み込んだ一覧にある子孫（子・孫…）の数（アーカイブ・削除の確かめには chatFamilies.ts の descendantCountOf） */
 export const knownDescendantCount = (id: number, options: { archived?: boolean } = {}): number => knownDescendants(id, options).length;
 
 /** 子チャットを親ごとに（サイドバーの親の行の開閉・数、チャットの画面のチップ。archived: アーカイブ済みも含める） */

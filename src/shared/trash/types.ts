@@ -104,6 +104,8 @@ export interface TrashItem {
   trashed_at: string;
   /** 本当に消える時刻（trashed_at ＋ 3 日） */
   expires_at: string;
+  /** 完全に消すと一緒に消える、先に別の行でゴミ箱に入れた子孫のチャットの数（プロジェクトは、中のチャットごと消えると伝えるので 0） */
+  nested_chats: number;
 }
 
 /** ゴミ箱に入れた結果（画面の「元に戻す」で使うゴミ箱の ID） */
@@ -137,31 +139,6 @@ export interface TrashPurgeResult {
 
 /** 元に戻せないとき（元の場所に同じ名前がある）の印。画面が「別の名前で戻す」を聞く */
 export const TRASH_RESTORE_EXISTS = "trash_restore_exists";
-
-/** アーカイブ済みのチャットの整理で選べる日数（それより動いていないものをまとめてゴミ箱へ） */
-export const ARCHIVE_CLEANUP_DAYS = [7, 30, 90, 180, 365] as const;
-export type ArchiveCleanupDays = (typeof ARCHIVE_CLEANUP_DAYS)[number];
-export const ARCHIVE_CLEANUP_DAYS_LABELS: Record<ArchiveCleanupDays, string> = { 7: "1 週間", 30: "30 日", 90: "90 日", 180: "180 日", 365: "1 年" };
-
-/** 整理の見込み（GET /api/archive-cleanup?days=） */
-export interface ArchiveCleanupPreview {
-  days: number;
-  /** ゴミ箱に入れるチャットの数（一緒に入る子チャットも数える） */
-  count: number;
-  /** 会話記録のファイルの大きさの合計（バイト。数えられなければ null） */
-  size: number | null;
-}
-
-/** 整理する（POST /api/archive-cleanup） */
-export interface ArchiveCleanupBody {
-  days: number;
-}
-
-/** 整理した結果 */
-export interface ArchiveCleanupResult {
-  /** ゴミ箱に入れたチャットの数（子チャットも数える） */
-  trashed: number;
-}
 
 /** どのチャットも使っていない会話記録（GET /api/orphan-sessions） */
 export interface OrphanSession {

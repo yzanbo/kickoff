@@ -4,7 +4,7 @@
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { DB_FILE } from "@/foundation/core/db/db";
+import { DB_BACKUPS_FOLDER, DB_FILE, DB_RESTORE_FILE } from "@/foundation/core/db/db";
 import { TOKEN_FILE } from "@/foundation/core/http/auth";
 import { git } from "@/foundation/core/workplace/git";
 import type { AgentSandboxRules } from "@/features/guard/core/platformRules";
@@ -138,8 +138,8 @@ export function storeGuardOf(storeDir: string | null, dirs: { writable: string[]
   return { dir, readable: [...new Set(readable)], writable };
 }
 
-/** 保存先の中の決まりの名前（Kickoff が起動時・初めて使うときに作る。まだなくても書かせない。DB と WAL のファイル・token・ファイルの控えの置き場） */
-const STORE_FIXED_ENTRIES = [DB_FILE, `${DB_FILE}-wal`, `${DB_FILE}-shm`, TOKEN_FILE, FILE_SNAPSHOTS_FOLDER];
+/** 保存先の中の決まりの名前（Kickoff が起動時・初めて使うときに作る。まだなくても書かせない。DB と WAL のファイル・控え・token・ファイルの控えの置き場） */
+const STORE_FIXED_ENTRIES = [DB_FILE, `${DB_FILE}-wal`, `${DB_FILE}-shm`, DB_BACKUPS_FOLDER, DB_RESTORE_FILE, TOKEN_FILE, FILE_SNAPSHOTS_FOLDER];
 
 /**
  * 保存先の中の書かせない項目（StoreGuard.unwritable）。保存先の直下（readdir と決まりの名前）のうち、書ける例外でもその祖先でもないもの。

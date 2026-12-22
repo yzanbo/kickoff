@@ -3,7 +3,7 @@ import { NotebookPen, Play, RotateCcw, StickyNote } from "lucide-react";
 import { useEffect, useState } from "react";
 import { appendDbNoteFix, DB_FAILURE_CAUSES, DB_FAILURE_LABELS, dbFailureDocument, dbFailureKind, dbFixText, dbNoteFixEntry } from "./dbFailure";
 import { isAiVisible } from "@shared/database/aiVisibility";
-import { localToday } from "@shared/database/dbPrep";
+import { localDateOf } from "@shared/foundation/localDate";
 import { errorMessage } from "@shared/foundation/errors";
 import { DB_ENVIRONMENT_LABELS, type DbConnection } from "@shared/database/types";
 import { notesApi } from "@/features/notes/ui";
@@ -53,7 +53,7 @@ async function appendFixToNote(projectId: number, path: string, error: string): 
   }).then((r) => r?.value ?? null);
   if (!fix?.trim()) return false;
   const now = await notesApi("GET /api/projects/:projectId/note", { params: { projectId }, query: { path } });
-  await notesApi("PUT /api/projects/:projectId/note", { params: { projectId }, body: { path, content: appendDbNoteFix(now.content, dbNoteFixEntry(localToday(), error, fix)), base_hash: now.hash } });
+  await notesApi("PUT /api/projects/:projectId/note", { params: { projectId }, body: { path, content: appendDbNoteFix(now.content, dbNoteFixEntry(localDateOf(), error, fix)), base_hash: now.hash } });
   return true;
 }
 

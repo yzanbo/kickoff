@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
 import { testStore } from "@/app/core/testing/testStore";
-import { DB_FILE } from "@/foundation/core/db/db";
+import { DB_BACKUPS_FOLDER, DB_FILE, DB_RESTORE_FILE } from "@/foundation/core/db/db";
 import { appDataDir } from "@/foundation/core/system/appEnv";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { siblingSessionCheck } from "./siblingSessions";
@@ -41,4 +41,12 @@ test("ほかの Kickoff の DB が読めない（版が違って表がない・�
   fs.mkdirSync(prod, { recursive: true });
   fs.writeFileSync(path.join(prod, DB_FILE), "Kickoff のデータベースではない");
   assert.deepEqual([...siblingSessionCheck(dev, root)(["s1", "s2"], () => new Set())].sort(), ["s1", "s2"]);
+});
+
+test("ほかの Kickoff の DB だけがなく、控えか戻している途中の印があれば、すべて使っている扱い（戻したあとに使うものが分からない）", () => {
+  for (const name of [DB_BACKUPS_FOLDER, DB_RESTORE_FILE]) {
+    const root = tempDir();
+    fs.mkdirSync(path.join(appDataDir(root, "production"), name), { recursive: true });
+    assert.deepEqual([...siblingSessionCheck(appDataDir(root, "development"), root)(["s1"], () => new Set())], ["s1"]);
+  }
 });

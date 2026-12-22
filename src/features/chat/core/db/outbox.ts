@@ -3,6 +3,11 @@ import type { QueuedMessage } from "@shared/chat/types";
 import type { Outbox } from "@shared/chat/outbox";
 import { bit } from "@/foundation/core/db/common";
 
+/** 控えに戻したあと: 送信待ちを全部止める（控えのあとに送ったものを、起動してすぐ二度送らないため。続けるかは利用者が選ぶ） */
+export function pauseOutboxes(db: DatabaseSync): void {
+  db.prepare("UPDATE chat_outbox SET paused = 1").run();
+}
+
 /** 出す箱の保存（chat_outbox の表。ChatRun が、変わるたびに丸ごと書く。画面への知らせは殻が出す） */
 export function createOutboxStore(db: DatabaseSync) {
   const fromRow = (row: { now: string; later: string; stops: string; paused: number }): Outbox => ({

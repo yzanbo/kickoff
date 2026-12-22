@@ -1,0 +1,37 @@
+/* ==== アプリ全体に関わる知らせ（TopNotice。画面の上の真ん中に浮かせる） ==== */
+@layer ui {
+  .top-notice {
+    position: fixed;
+    top: 8px;
+    left: 50%;
+    z-index: var(--z-alert);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: max-content;
+    max-width: min(640px, calc(100vw - 2 * var(--gutter)));
+    padding: 6px 8px 6px 12px;
+    font-size: var(--fs-13);
+    transform: translateX(-50%);
+    /* ウィンドウの上の端（ドラッグ領域）に重なるので、押せるように外す */
+    -webkit-app-region: no-drag;
+  }
+
+  .top-notice[data-tone="ng"] {
+    --floating-border: var(--ng);
+  }
+
+  .top-notice .btn {
+    flex: none;
+  }
+
+  .top-notice-detail {
+    color: var(--muted);
+    font-size: var(--fs-12);
+  }
+
+  .top-notice-error {
+    color: var(--ng);
+    font-size: var(--fs-12);
+  }
+}

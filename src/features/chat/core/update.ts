@@ -4,7 +4,7 @@
 import { CHAT_TITLE_MAX } from "@shared/chat/types";
 import type { Chat } from "@shared/chat/types";
 import type { ChatGroup } from "@shared/groups/types";
-import { Invalid, NotFound } from "@/foundation/core/errors";
+import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import type { ChatStoreDeps } from "./stores";
 import { descendantsOf } from "./family";
 
@@ -17,7 +17,7 @@ export interface ChatPatch {
 }
 
 /** 断る理由 */
-export type ChatUpdateRefusal = "title_empty" | "title_long" | "child_group" | "group_missing" | "group_other_project";
+export type ChatUpdateRefusal = "title_empty" | "title_long" | "child_group" | "group_missing" | "group_other_project" | "pin_archived";
 
 export class ChatUpdateRefused extends Error {
   constructor(readonly kind: ChatUpdateRefusal) {
@@ -65,6 +65,8 @@ export function planChatUpdate(d: ChatUpdateDeps, target: Chat, patch: ChatPatch
     if (group && group.project_id !== target.project_id) throw new ChatUpdateRefused("group_other_project");
     if (patch.groupId !== target.group_id) plan.group = { id: patch.groupId, group };
   }
+  // 固定はずっと残す印なので、日がたつとゴミ箱に入るアーカイブ済みには付けない（一覧に戻すのと一緒なら付けてよい）
+  if (patch.pinned && (patch.archived ?? target.archived_at !== null)) throw new ChatUpdateRefused("pin_archived");
   if (patch.pinned !== undefined && patch.pinned !== target.pinned) plan.pinned = patch.pinned;
   // アーカイブはいまの値でも行う（しまってから戻した子孫も、もう一度しまう）
   if (patch.archived !== undefined) {
@@ -116,6 +118,7 @@ export const HTTP_REFUSALS: Record<ChatUpdateRefusal, () => Error> = {
   child_group: () => new Invalid("子チャットはグループに入りません（グループを変えられるのは親のないチャットだけです）"),
   group_missing: () => new NotFound("グループが見つかりません"),
   group_other_project: () => new Invalid("ほかのプロジェクトのグループには入れられません"),
+  pin_archived: () => new Conflict("アーカイブしたチャットは固定できません。一覧に戻してから固定してください"),
 };
 
 /** 決まりが断ったら、その理由の応答にして投げ直す */

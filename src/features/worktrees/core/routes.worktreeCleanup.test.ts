@@ -185,3 +185,19 @@ test("終わるときは後片付けを上限まで待ち、打ち切ったら�
   assert.deepEqual((await next.api("GET /api/worktree-cleanups")).body.leftovers, []);
   assert.equal((await next.api("DELETE /api/worktree-cleanups/leftovers/:leftoverId", { params: { leftoverId: id } })).status, 404);
 });
+
+test("写し終えたのに覚え書きだけが「写す前」に戻っていても（DB を控えに戻したとき）、ただ 1 つ残った中身を消さない", async () => {
+  const ctx = setup({ features: ["worktrees"] });
+  gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "a\n" } });
+  const wt = await worktreeOf(ctx, "feat/ext");
+  fs.writeFileSync(path.join(wt.root, "b.txt"), "b\n");
+  assert.equal((await remove(ctx, wt.path, { force: true })).status, 200);
+  const [listed] = (await ctx.api("GET /api/projects/:projectId/trash", { params: { projectId: ctx.project.id } })).body;
+  const item = ctx.trashBin.items.get(listed.id)!;
+  ctx.trashBin.items.setDetails(item.id, { ...item.details, place: path.join(path.dirname(wt.root), ".kickoff-trash") });
+  await until(() => ctx.worktreeCleanups.count() === 0);
+  resumeTrashCopies(ctx.trashBin, ctx.worktreeCleanups);
+  await until(() => (ctx.trashBin.items.get(item.id)?.details as WorktreeTrashDetails).place === null);
+  assert.equal((await ctx.api("POST /api/trash/:itemId/restore", { params: { itemId: item.id }, body: {} })).status, 200);
+  assert.equal(fs.readFileSync(path.join(wt.root, "b.txt"), "utf8"), "b\n");
+});

@@ -30,6 +30,7 @@
 - 選択は欄ごと。⌘N（`newNote`）は全ノート・別ウィンドウならそこ、ほかはツールパネルの選択欄に作る。
 - 欄間の移動はドラッグ・「〜へ移す」で 1 つずつ（`followMovedNote`。置き場またぎは同じ持ち主のみ）。Finder 取込は `tree/noteImport`、ゴミ箱は `moveToMacTrash`。
 - ゴミ箱に入ったノートのタブは、どのウィンドウも `closeTrashedNoteTabs` で閉じる（書きかけがあれば残し、`NoteGoneNotice` で写すか捨てる）。
+- 欄が低く本文が残らないときは、ノートの下の入力欄を自動で畳む（`useQuickCramped`。設定は変えず、書いている間は畳まない）。
 
 ## 落とし穴
 

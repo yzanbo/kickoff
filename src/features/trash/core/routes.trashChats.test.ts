@@ -1,4 +1,4 @@
-// API のテスト: プロジェクトのゴミ箱・アーカイブ済みのチャットの整理・どのチャットも使っていない会話記録（共通の準備は testing/testServer.ts）
+// API のテスト: プロジェクトのゴミ箱・どのチャットも使っていない会話記録（共通の準備は testing/testServer.ts）
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -49,34 +49,6 @@ test("プロジェクトのゴミ箱: 消すとチャットごと一覧から外
   assert.equal((await api("POST /api/projects/import", { body: { path: repo, name: "新しく", provider: "claude" } })).status, 201);
 });
 
-test("アーカイブ済みのチャットの整理: 日数より前から動いていないものの数と、まとめてゴミ箱へ入れる（子チャットも一緒。新しいもの・アーカイブしていないものは残す）", async () => {
-  const { call, api, project, store } = setup({ features: ["trash", "chat", "projects", "notes"] });
-  const make = (title: string, parent: number | null = null) => store.chats.create({ project_id: project.id, title, provider: "claude", status: "completed", parent_chat_id: parent });
-  const old = make("古い");
-  const child = make("古い子", old.id);
-  const fresh = make("新しい");
-  const kept = make("アーカイブしていない");
-  store.chats.archive(old.id, true);
-  store.chats.archive(fresh.id, true);
-  const longAgo = new Date(Date.now() - 40 * 86_400_000).toISOString();
-  store.db.prepare("UPDATE chats SET active_at = ? WHERE id IN (?, ?, ?)").run(longAgo, old.id, child.id, kept.id);
-
-  const preview = await call("GET", "/api/archive-cleanup?days=30");
-  assert.equal(preview.status, 200);
-  assert.equal(preview.body.count, 2);
-  assert.equal((await call("GET", "/api/archive-cleanup?days=0")).status, 400);
-
-  const done = await api("POST /api/archive-cleanup", { body: { days: 30 } });
-  assert.deepEqual(done.body, { trashed: 2 });
-  assert.equal(store.chats.get(old.id), undefined);
-  assert.equal(store.chats.get(child.id), undefined);
-  assert.ok(store.chats.get(fresh.id));
-  assert.ok(store.chats.get(kept.id));
-  const list = (await api("GET /api/projects/:projectId/trash", { params: { projectId: project.id } })).body;
-  assert.deepEqual(list.map((i) => i.label), ["古い"]);
-  assert.equal((await call("GET", "/api/archive-cleanup?days=30")).body.count, 0);
-});
-
 test("どのチャットも使っていない会話記録: 一覧（チャットが使うもの・Kickoff が覚えたものは除く）と、選んだものをゴミ箱へ（作業フォルダのプロジェクトに出る。外のものはプロジェクトのない一覧へ）", async () => {
   const { api, project, store, provider } = setup({ features: ["trash", "chat", "projects", "notes"] });
   const dir = tempDir();
@@ -118,3 +90,138 @@ test("どのチャットも使っていない会話記録: 一覧（チャット
   assert.equal(unassigned[0].origin, path.join(dir, `${ids.outside}.jsonl`));
 });
 
+
+test("ゴミ箱と固定: チャットを選んで消すと固定も外れ、戻しても戻らない。プロジェクトごと・ノートごと消したものは、戻すと固定も戻る", async () => {
+  const { api, project, store } = setup({ features: ["trash", "chat", "projects", "notes"] });
+  const pinnedChat = (title: string, note_path: string | null = null) => {
+    const { id } = store.chats.create({ project_id: project.id, provider: "claude", title, status: "completed", note_path });
+    store.chats.setPinned(id, true);
+    return id;
+  };
+  const restore = (itemId: string) => api("POST /api/trash/:itemId/restore", { params: { itemId }, body: {} });
+
+  const picked = pinnedChat("選んで消す");
+  await restore((await api("DELETE /api/chats/:chatId", { params: { chatId: picked } })).body.trash_id);
+  assert.equal(store.chats.get(picked)?.pinned, false);
+
+  await api("POST /api/projects/:projectId/notes", { params: { projectId: project.id }, body: { path: "案.md", content: "# 案" } });
+  const ofNote = pinnedChat("ノートのチャット", "案.md");
+  const { trash_id } = (await api("DELETE /api/projects/:projectId/note", { params: { projectId: project.id }, query: { path: "案.md" } })).body;
+  assert.equal(store.chats.get(ofNote), undefined);
+  await restore(trash_id);
+  assert.equal(store.chats.get(ofNote)?.pinned, true);
+
+  await restore((await api("DELETE /api/projects/:projectId", { params: { projectId: project.id } })).body.trash_id);
+  assert.deepEqual([picked, ofNote].map((id) => store.chats.get(id)?.pinned), [false, true]);
+});
+
+/** 1 回では消しきれない数の記録があるチャットを、ゴミ箱に入れる */
+async function trashBigChat(ctx: ReturnType<typeof setup>) {
+  const { api, project, store } = ctx;
+  const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "長い会話", status: "completed" });
+  for (let i = 0; i < 450; i++) store.events.add(chat.id, { type: "text", text: `発言 ${i}` });
+  const { trash_id } = (await api("DELETE /api/chats/:chatId", { params: { chatId: chat.id } })).body;
+  const left = () => (store.db.prepare("SELECT count(*) AS n FROM chat_events WHERE chat_id = ?").get(chat.id) as { n: number }).n;
+  const rows = () => (store.db.prepare("SELECT count(*) AS n FROM chats WHERE id = ?").get(chat.id) as { n: number }).n;
+  return { trash_id, left, rows };
+}
+
+test("完全に消す: 記録を少しずつ消し、途中のものは一覧に出さず、戻せない（409）。終わればチャットもゴミ箱の行も残らない", async () => {
+  const ctx = setup({ features: ["trash", "chat", "projects", "notes"] });
+  const { api, project, store, trashBin } = ctx;
+  const { trash_id, left, rows } = await trashBigChat(ctx);
+  const done = trashBin.purge(store.trash.get(trash_id)!);
+  // ほかの処理へ順番を渡しているところ（まだ残っている）
+  assert.equal(left(), 250);
+  assert.equal((await api("POST /api/trash/:itemId/restore", { params: { itemId: trash_id }, body: {} })).status, 409);
+  await done;
+  assert.deepEqual([left(), rows(), store.trash.get(trash_id)], [0, 0, null]);
+  assert.deepEqual((await api("GET /api/projects/:projectId/trash", { params: { projectId: project.id } })).body, []);
+});
+
+test("完全に消す: 終了で途中で止まったものは印が残り、3 日たっていなくても、次の片付けが続きから消す", async () => {
+  const ctx = setup({ features: ["trash", "chat", "projects", "notes"] });
+  const { api, project, store, trashBin } = ctx;
+  const { trash_id, left, rows } = await trashBigChat(ctx);
+  // 前の起動が、記録の一部を消したところで落ちた形
+  store.trash.startPurge(trash_id, "2026-12-01T00:00:00.000Z");
+  assert.equal(store.events.purgeBatch(store.trash.get(trash_id)!.chat_id!), true);
+  assert.equal(left(), 250);
+  assert.deepEqual((await api("GET /api/projects/:projectId/trash", { params: { projectId: project.id } })).body, []);
+  assert.equal((await api("GET /api/trash/:itemId", { params: { itemId: trash_id } })).status, 404);
+  assert.equal((await api("POST /api/trash/:itemId/restore", { params: { itemId: trash_id }, body: {} })).status, 409);
+  await trashBin.sweep();
+  assert.deepEqual([left(), rows(), store.trash.get(trash_id)], [0, 0, null]);
+});
+
+test("完全に消す: アプリの終了では、いまの 1 回分で止まり、チャットとゴミ箱の行を残す", async () => {
+  const ctx = setup({ features: ["trash", "chat", "projects", "notes"] });
+  const { store, trashBin } = ctx;
+  const { trash_id, left, rows } = await trashBigChat(ctx);
+  const stopped = assert.rejects(trashBin.purge(store.trash.get(trash_id)!), { name: "AbortError" });
+  trashBin.close();
+  await stopped;
+  assert.deepEqual([left(), rows()], [250, 1]);
+  assert.notEqual(store.trash.get(trash_id)?.purge_started_at, null);
+});
+
+/** 祖父母・親・子を、子 → 親 → 祖父母の順に別々にゴミ箱へ入れる（ゴミ箱には 3 行で並ぶ） */
+async function trashFamilyApart(ctx: ReturnType<typeof setup>) {
+  const { api, project, store } = ctx;
+  const make = (title: string, parent: number | null) => {
+    const { id } = store.chats.create({ project_id: project.id, provider: "claude", title, status: "completed", parent_chat_id: parent });
+    store.events.add(id, { type: "init", session_id: `sess-${title}` });
+    return id;
+  };
+  const top = make("祖父母", null);
+  const middle = make("親", top);
+  const chats = [top, middle, make("子", middle)];
+  const items: string[] = [];
+  for (const chatId of chats.toReversed()) items.unshift((await api("DELETE /api/chats/:chatId", { params: { chatId } })).body.trash_id);
+  const listed = async () => (await api("GET /api/projects/:projectId/trash", { params: { projectId: project.id } })).body;
+  const nested = async () => new Map((await listed()).map((i) => [i.id, i.nested_chats]));
+  const left = () => (store.db.prepare("SELECT count(*) AS n FROM chats WHERE project_id = ?").get(project.id) as { n: number }).n;
+  return { items, chats, listed, nested, left };
+}
+
+test("完全に消す: 親を消すと、先に別の行でゴミ箱に入れた子も孫も、その行・会話記録ごと消える。消す前に数を返す", async () => {
+  const ctx = setup({ features: ["trash", "chat", "projects", "notes"] });
+  const { items, listed, nested, left } = await trashFamilyApart(ctx);
+  const counts = await nested();
+  assert.deepEqual(items.map((id) => counts.get(id)), [2, 1, 0]);
+  assert.equal((await ctx.api("DELETE /api/trash/:itemId", { params: { itemId: items[0] } })).status, 204);
+  assert.deepEqual([await listed(), left()], [[], 0]);
+  assert.deepEqual(ctx.provider.discarded.flatMap((d) => d.sessionIds).sort(), ["sess-子", "sess-祖父母", "sess-親"].sort());
+});
+
+test("完全に消す: 子を先に元に戻せば、親を消しても残る（親のないチャットになる）", async () => {
+  const ctx = setup({ features: ["trash", "chat", "projects", "notes"] });
+  const { items, chats, nested, left } = await trashFamilyApart(ctx);
+  await ctx.api("POST /api/trash/:itemId/restore", { params: { itemId: items[2] }, body: {} });
+  assert.equal((await nested()).get(items[0]), 1);
+  await ctx.api("DELETE /api/trash/:itemId", { params: { itemId: items[0] } });
+  assert.equal(left(), 1);
+  assert.equal(ctx.store.chats.get(chats[2])?.parent_chat_id, null);
+});
+
+test("完全に消す: まとめて消すと、親と一緒に消えた子の行も数える。消している途中は子も戻せず、終了で止まったら、親にも子にも印が残る", async () => {
+  const ctx = setup({ features: ["trash", "chat", "projects", "notes"] });
+  const { api, store, trashBin } = ctx;
+  const all = await trashFamilyApart(ctx);
+  assert.deepEqual((await api("POST /api/trash/purge", { body: { ids: all.items } })).body, { purged: 3 });
+
+  const { items, chats, left } = await trashFamilyApart(ctx);
+  for (let i = 0; i < 450; i++) store.events.add(chats[2], { type: "text", text: `発言 ${i}` });
+  const done = trashBin.purge(store.trash.get(items[0])!);
+  // 子の記録を消している途中。親も子も、もう戻せない
+  for (const itemId of items) assert.equal((await api("POST /api/trash/:itemId/restore", { params: { itemId }, body: {} })).status, 409);
+  await done;
+  assert.deepEqual([left(), items.map((id) => store.trash.get(id))], [0, [null, null, null]]);
+
+  const again = await trashFamilyApart(ctx);
+  for (let i = 0; i < 450; i++) store.events.add(again.chats[2], { type: "text", text: `発言 ${i}` });
+  const stopped = assert.rejects(trashBin.purge(store.trash.get(again.items[0])!), { name: "AbortError" });
+  trashBin.close();
+  await stopped;
+  assert.ok(again.items.every((id) => store.trash.get(id)?.purge_started_at));
+});
