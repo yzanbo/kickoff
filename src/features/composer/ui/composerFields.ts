@@ -1,5 +1,6 @@
 // 描いている入力欄の登録簿（下書きの残す先ごと）。外から入力欄にピントを移すのはここから（DOM のクラス名で探さない）
 import { createContext, useContext, useEffect, type RefObject } from "react";
+import { onEmbeddedPageFocus } from "@/foundation/ui/lib/embeddedPage";
 import { screenOfChat } from "@/features/chat/ui";
 import { chatComposerDraft, type ComposerDraft } from "./composerDraft";
 import { createFocusWait } from "./focusWait";
@@ -82,9 +83,12 @@ const waitFocus = createFocusWait({
     const onKey = (e: KeyboardEvent) => !e.repeat && fn();
     window.addEventListener("pointerdown", fn, true);
     window.addEventListener("keydown", onKey, true);
+    // 埋め込みのページの中を押した（pointerdown は届かない）
+    const offEmbedded = onEmbeddedPageFocus(fn);
     return () => {
       window.removeEventListener("pointerdown", fn, true);
       window.removeEventListener("keydown", onKey, true);
+      offEmbedded();
     };
   },
 });
