@@ -7,7 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 import { appDataDir } from "@/foundation/core/system/appEnv";
 import { realPathLoose } from "@/foundation/core/system/paths";
 import { timed } from "@/foundation/core/system/stallWatch";
-import { DB_FILE } from "@/foundation/core/db/db";
+import { DB_BACKUPS_FOLDER, DB_FILE, DB_RESTORE_FILE } from "@/foundation/core/db/db";
 import { sessionIdsAmong } from "@/features/chat/core/db/eventReferences";
 import type { RememberedSessionIds } from "@/features/chat/core/ports";
 
@@ -25,7 +25,11 @@ export function siblingSessionCheck(dataDir: string, appDataRoot: string): Sibli
     if (ids.length === 0) return used;
     for (const dir of others) {
       const file = path.join(dir, DB_FILE);
-      if (!fs.existsSync(file)) continue;
+      if (!fs.existsSync(file)) {
+        // DB だけがない（控えに戻している途中・壊れてまだ戻していない）なら、戻したあとに使うものが分からないので、すべて使っている扱い
+        if ([DB_BACKUPS_FOLDER, DB_RESTORE_FILE].some((name) => fs.existsSync(path.join(dir, name)))) return new Set(ids);
+        continue;
+      }
       for (const id of usedIn(file, ids, remembered)) used.add(id);
     }
     return used;

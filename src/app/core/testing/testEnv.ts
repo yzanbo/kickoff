@@ -269,6 +269,7 @@ export function testEnv(f: TestFakes, { secretCipher = null, claudeSdk, provider
     },
     // DB クライアントは同じプロセスのワーカーで動かす（中身は本物と同じ）
     database: { worker: inProcessWorker, exportRoot: tempDir(), cleanExports: false },
+    dbBackup: { workerFile: null },
     guard: { sandbox: false, relay: false },
     aiConfig: f.aiConfigFake,
   };

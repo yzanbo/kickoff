@@ -42,6 +42,7 @@ export function realEnv(opts: CoreOptions): CoreEnv {
     github: { service: {}, ci: {}, prWatch: { listPullRequests } },
     // DB ワーカー（Electron のアプリはメインが起動する。渡されなければソースの worker を node ＋ tsx で fork）
     database: { worker: opts.dbWorker ?? (() => forkWorker(devWorkerEntry())), cleanExports: true },
+    dbBackup: { workerFile: opts.backupWorker ?? null },
     guard: { sandbox: true, relay: true, self },
   };
 }

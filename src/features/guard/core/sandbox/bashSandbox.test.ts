@@ -150,6 +150,8 @@ test("保存先の書かせない項目は、書ける場所が保存先を含�
   const containing = await bashSandboxFor(deps, { workdir: work, writableDirs: [root], readOnlyDirs: [] });
   assert.ok(containing.store?.unwritable?.includes(path.join(store, "kickoff.db")));
   assert.ok(containing.store?.unwritable?.includes(path.join(store, "token")));
+  // 控えと、戻している途中の印（まだなくても）
+  for (const name of ["db-backups", "db-restore.json"]) assert.ok(containing.store?.unwritable?.includes(path.join(store, name)));
   assert.ok(!containing.store?.unwritable?.includes(trash));
   assert.equal((await bashSandboxFor(deps, { workdir: work, writableDirs: [], readOnlyDirs: [] })).store?.unwritable, undefined);
   // 書ける例外がなければ数えない（砂場が保存先を丸ごと書かせない側に入れる）

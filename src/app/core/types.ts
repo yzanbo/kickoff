@@ -27,6 +27,7 @@ import type { ChatImageServiceOptions } from "@/features/remoteImages/core/chatI
 import type { DatabaseEnv } from "@/features/database/core/index";
 import type { WorkerChannel } from "@/features/database/core/index";
 import type { SelfInfo } from "@/features/guard/core/guard/selfProtection";
+import type { DbBackupEnv } from "@/features/dbBackup/core/index";
 import type { MeetingRecordingEnv, MeetingRecordingHost } from "@/features/meetingRecording/core/index";
 
 export interface CoreOptions {
@@ -46,6 +47,8 @@ export interface CoreOptions {
   platformParts: CorePlatformParts;
   /** DB ワーカーを起動してつなぐ（Electron のアプリはメインが utilityProcess で out/main/dbWorker.js を起動する。渡さなければソースの worker/main.ts を node ＋ tsx で fork） */
   dbWorker?: () => WorkerChannel;
+  /** DB の控えを取る別スレッドのファイル（アプリはビルドした backupWorker.js、daemon はソースの backupWorker.ts。渡さなければ控えを取らない） */
+  backupWorker?: string;
   /** DB のパスワードの暗号化（Electron の safeStorage。渡さなければ、暗号化せずに置く） */
   secretCipher?: SecretCipher;
   /** この Mac の通知を出す関数（Mac のアプリのメインプロセスが渡す。出すかはコアが決める = notifications の center.ts。単体のコアにはない） */
@@ -136,6 +139,7 @@ export interface CoreEnv {
   github: GitHubEnv;
   /** 暗号化の関数は secretCipher から渡す */
   database: Omit<DatabaseEnv, "secretCipher">;
+  dbBackup: DbBackupEnv;
 
   guard: {
     /** AI の Bash の砂場を付けるか */

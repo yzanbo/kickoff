@@ -6,6 +6,10 @@ import { timed } from "@/foundation/core/system/stallWatch";
 
 /** 保存先の中のデータベースのファイル名 */
 export const DB_FILE = "kickoff.db";
+/** 保存先の中の、DB の控えのフォルダ（backup.ts） */
+export const DB_BACKUPS_FOLDER = "db-backups";
+/** 保存先の中の、控えに戻している途中の進み具合のファイル */
+export const DB_RESTORE_FILE = "db-restore.json";
 
 /** SQLite で今の時刻（ISO 8601・ミリ秒まで）を作る式 */
 export const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ','now')";

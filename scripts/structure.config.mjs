@@ -90,7 +90,7 @@ export const FEATURES = [
   "composer", "snippets", "compact", "subagents", "childChats", "visuals", "remoteImages", "providerSwitch",
   "workplaceMove", "queue", "projectTrust", "userView", "notifications", "conversation", "chatList", "chatPanel", "chatExpiry", "files", "aiConfig",
   "git", "docker", "worktrees", "github", "notes", "tasks", "database", "terminal", "browser", "ports", "voice",
-  "meetingRecording", "devices", "diagnostics", "updates", "sidebar", "board",
+  "meetingRecording", "devices", "diagnostics", "dbBackup", "updates", "sidebar", "board",
 ];
 
 /** f と、f より下の機能の glob の { } */

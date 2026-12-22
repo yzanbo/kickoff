@@ -21,6 +21,8 @@ export interface CoreHostDeps {
   platform: (init: CoreInit) => HostPlatform;
   /** 機能だけが使う OS の値を作る（音声認識の補助コマンドの場所は init から） */
   platformParts: (init: CoreInit, platform: HostPlatform) => CorePlatformParts;
+  /** DB の控えを取る別スレッドのファイル（テストでは渡さない = 控えを取らない） */
+  backupWorker?: string;
   now: () => number;
   /** プロセスを終える（テストでは覚えるだけ） */
   exit: (code: number) => void;
@@ -144,6 +146,7 @@ export async function runCoreHost(parent: RpcPort, deps: CoreHostDeps): Promise<
       secretCipher: remoteCipher(rpc),
       notify: remoteNotify(rpc),
       dbWorker: hostDbWorker(rpc, parent),
+      backupWorker: deps.backupWorker,
       onChildProcess: (note) => rpc.emit("children", note),
       onStage: (stage) => (stages[stage] = deps.now()),
     });
