@@ -1,4 +1,5 @@
 import "./TaskDetail.css";
+import "@/features/tasks/ui/parts/sectionNote.css";
 import { ArrowLeft, SearchX } from "lucide-react";
 import { formatTaskNumber } from "@shared/chat/chatTask";
 import { EmptyState } from "@/foundation/ui/kit/EmptyState";

@@ -1,5 +1,5 @@
 // tasks の画面の保存（キーは kickoff:tasks:<名前の kebab>）
-import { defineSettings, draftText, family, json } from "@/foundation/ui/storage";
+import { defineSettings, draftText, family, flag, json, number } from "@/foundation/ui/storage";
 
 /** 開いているタスクの番号（0 = 一覧を見ている。番号は 1 から） */
 const openNumber = () => json((v) => (typeof v === "number" && Number.isInteger(v) && v > 0 ? v : undefined), 0, (v) => v <= 0);
@@ -19,4 +19,7 @@ export const storage = defineSettings("tasks", {
   promptDraft: family(draftText(), { ids: true }),
   /** 同じ文を書き直したときも、古い送信結果で消さないように書き込みを区別する */
   addDraft: family(json(parseAddDraft, null, (value) => value === null), { ids: true }),
+  // タスク関連ウィンドウの左の一覧の幅と、隠しているか（どのタスクでも同じ）
+  relatedListWidth: number(240),
+  relatedListHidden: flag(false),
 });

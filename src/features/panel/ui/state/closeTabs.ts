@@ -3,7 +3,7 @@ import type { PanelTab } from "@/features/panel/ui/panelTypes";
 import { focusedPane, isHomePane, isTabVisible } from "@/features/panel/ui/layout/paneTree";
 import { requestWindowClose } from "@/foundation/ui/lib/desktopApp";
 import { isTablessPopout } from "@/foundation/ui/navigation/popout";
-import { overlayOpen, tabKeysPanelKey } from "@/features/panel/ui/panelHost";
+import { isWindowPanel, overlayOpen, tabKeysPanelKey } from "@/features/panel/ui/panelHost";
 import { parsePanelKey, type PanelSurface } from "@/features/panel/ui/surface";
 import type { TabBase } from "@/features/panel/ui/kind";
 import { closeTab, returnToHome } from "./actions";
@@ -67,7 +67,8 @@ function closeAndRemember(panel: string, tab: PanelTab, opts: { dismiss?: boolea
 /**
  * ⌘W: ピントのある欄（いちばん内側。tabKeysPanelKey）の、ピントのあるペインで見ているタブを × と同じに閉じる。閉じにかかったら true。
  * ピントが欄の外なら、タブのない別ウィンドウ（子チャット・ファイルなど）だけ ✕ と同じにウィンドウを閉じる（閉じ方を聞く種類は聞く。本体のウィンドウは閉じない）。
- * ダイアログ・メニューが開いている・欄が閉じている・タブがないときは何もしない（false）
+ * タブが 1 つもなければ、ウィンドウの中身そのものの欄（declareWindowPanel）だけウィンドウを閉じる。
+ * ダイアログ・メニューが開いている・欄が閉じている・ペインにタブがないときは何もしない（false）
  */
 export function closeFocusedTabOrWindow(): boolean {
   if (overlayOpen()) return false;
@@ -79,6 +80,10 @@ export function closeFocusedTabOrWindow(): boolean {
   }
   const state = panelStateOf(panel);
   const tab = focusedTabOf(state);
+  if (state.tabs.length === 0 && isWindowPanel(panel)) {
+    requestWindowClose();
+    return true;
+  }
   if (!state.open || !tab) return false;
   closeTabAsButton(panel, tab, isHomePane(state.layout, focusedPane(state.layout).id));
   return true;

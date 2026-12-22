@@ -25,11 +25,4 @@
     flex-direction: column;
     gap: 8px;
   }
-
-  /* 欄が空のときの説明 */
-
-  .task-detail-note {
-    margin: 0;
-    padding: 4px 8px;
-  }
 }

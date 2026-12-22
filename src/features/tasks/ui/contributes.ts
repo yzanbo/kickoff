@@ -4,6 +4,8 @@ import { PROPOSING_TOOLS, proposalMade, TASK_TOOLS } from "@shared/tasks/tools";
 import { keyItems } from "@/foundation/ui/commands";
 import { lazyPart } from "@/foundation/ui/points";
 import { openTargets } from "@/foundation/ui/navigation/open";
+import { popoutKinds } from "@/foundation/ui/navigation/popout";
+import { panelSurfaces } from "@/features/panel/ui";
 import { projectDraftCleanup } from "@/foundation/ui/shell/draftCleanup";
 import { appHosts } from "@/foundation/ui/shell/points";
 import { chatMenuActions, chatTaskSources, type ChatMenuActionProps } from "@/features/chatList/ui";
@@ -13,6 +15,7 @@ import { projectHeaderItems, toolViewContributions } from "@/features/projects/u
 import { noteTaskSources } from "@/features/notes/ui";
 import { paletteSources } from "@/features/palette/ui";
 import { settingsItems, settingsSections } from "@/features/settings/ui";
+import { userViewPopouts } from "@/features/userView/ui";
 import { chatTaskSource } from "./chatTaskSource";
 import { headerTasksItem } from "./headerTasks/headerTasksItem";
 import { headerTasksCommand } from "./headerTasks/headerTasksKeys";
@@ -21,7 +24,9 @@ import { tasksKeys } from "./keys";
 import { foldMemoHosts } from "./list/foldMemo";
 import { taskTarget } from "./openTargets";
 import { taskAiItem, taskPaletteSource } from "./paletteSources";
+import { taskRelatedPopout, taskRelatedUserView } from "./popoutKinds";
 import { tasksView } from "./projectViews";
+import { relatedSurface } from "./related/relatedSurface";
 import { projectTaskPromptItems, projectTaskPromptSection } from "./settingsSections";
 import { storage } from "./storage";
 import { useTaskDraftCleanup } from "./stores";
@@ -34,6 +39,10 @@ export const contributes = [
   appHosts.item({ id: "tasks.draftCleanup", windows: "both", useEffect: useTaskDraftCleanup }),
   // ツールパネルの「タスク」の画面（ツールバーのアイコンと、開く・閉じるの項目も）
   ...toolViewContributions(tasksView),
+  // タスク関連ウィンドウ（タスクの画面から開いたものを並べる別ウィンドウ）と、その右のタブの欄
+  popoutKinds.item(taskRelatedPopout),
+  userViewPopouts.item(taskRelatedUserView),
+  panelSurfaces.item(relatedSurface),
   // プロジェクトの画面の見出しの、タスクの一覧のボタンと、それを開く・閉じるコマンド
   projectHeaderItems.item(headerTasksItem),
   headerTasksCommand,

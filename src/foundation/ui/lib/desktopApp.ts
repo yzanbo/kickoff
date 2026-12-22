@@ -16,6 +16,9 @@ export const requestWindowClose = (): void => void window.kickoff?.windows.reque
 /** 別ウィンドウ: ほかのアプリのウィンドウより前に固定する・外す（ブラウザで開いた画面では何もしない） */
 export const setPopoutOnTop = (on: boolean): void => void window.kickoff?.windows.setAlwaysOnTop(on);
 
+/** 別ウィンドウ: ウィンドウの名前（macOS の見出し・ウィンドウの一覧）を変える（ブラウザで開いた画面では何もしない） */
+export const setPopoutTitle = (title: string): void => void window.kickoff?.windows.setTitle(title);
+
 /** ウィンドウをまたぐ書きかけの確かめの頼みを受ける（メインから。やめるときは返り値を呼ぶ） */
 export const onLeaveRequest = (handler: (window: number, id: number, request: LeaveRequest) => void): (() => void) | undefined => window.kickoff?.leave.onRequest(handler);
 

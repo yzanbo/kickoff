@@ -76,6 +76,8 @@ export const FOUNDATION_IPC = {
     requestClose: invoke<[]>(),
     /** 呼んだ別ウィンドウを、ほかのアプリのウィンドウより前に固定する・外す（メインのウィンドウから呼んでも何もしない） */
     setAlwaysOnTop: invoke<[on: boolean]>(),
+    /** 呼んだ別ウィンドウの名前を変える（中身の名前が変わったとき。メインのウィンドウから呼んでも何もしない） */
+    setTitle: invoke<[title: string]>(),
     /** ✕・⌘W で閉じようとした（子チャット・チャット欄のウィンドウ。メインプロセスが閉じるのを止めて知らせ、画面が閉じ方を聞く・状態を戻す） */
     onCloseRequested: event<[]>(),
     /**

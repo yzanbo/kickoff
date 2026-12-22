@@ -4,6 +4,7 @@ import { confirmLeave as confirmUnsavedLeave } from "@/foundation/ui/document/le
 import { useHasUnsaved, type UnsavedEntry } from "@/foundation/ui/document/unsaved";
 import { startDragGhost } from "@/foundation/ui/kit/dragGhost";
 import { dragKind, jsonCodec, projectPathsOf, type ProjectPaths } from "@/foundation/ui/kit/drag/dragKind";
+import { workplaceKey, type WorkplaceRef } from "@/foundation/ui/workplace/workplace";
 import type { DragEvent } from "react";
 import type { Selection } from "./tabSelection";
 
@@ -29,6 +30,16 @@ export const fileTabOf = (projectId: number, sel: Selection): FileTab => ({
   ...(sel.line !== undefined ? { line: sel.line } : {}),
   ...(sel.edit ? { edit: true } : {}),
   ...(sel.focus ? { focus: true } : {}),
+});
+
+/**
+ * 自分の作業場所を持つ、中身のタブ（作業場所の違うファイルを並べる欄。タスク関連ウィンドウ）。キーにも作業場所を入れ、同じ名前の別のワークツリーのファイルと
+ * 取り違えない（取り違えると、本体のファイルに保存してしまう）
+ */
+export const placedFileTabOf = (place: WorkplaceRef, file: { path: string; line?: number }): FileTab => ({
+  ...fileTabOf(place.projectId, { path: file.path, ...(file.line !== undefined ? { line: file.line } : {}) }),
+  key: `wfile:${workplaceKey(place)}:${file.path}`,
+  worktree: place.worktree,
 });
 
 /** タブの選択（中身の出し方） */
@@ -79,6 +90,17 @@ export function openFileTab(panelKey: string, projectId: number, sel: Selection,
     confirmReplace: (current) => confirmLeave(panelKey, current, "開く"),
   });
 }
+
+/**
+ * 自分の作業場所を持つタブでファイルを開く（placedFileTabOf。いつも新しいタブで、開いていればそのタブを表示する）。別の行を指したときだけ、そのタブの中身を開き直す
+ * （書きかけがあれば保存するかを聞く。行を指さなければ、見ている所を動かさない）
+ */
+export const openPlacedFile = (panelKey: string, place: WorkplaceRef, file: { path: string; line?: number }): Promise<void> =>
+  openInFocusedPane(panelKey, placedFileTabOf(place, file), {
+    newTab: true,
+    changed: (existing) => file.line !== undefined && existing.line !== file.line,
+    confirmReplace: (current) => confirmLeave(panelKey, current, "開く"),
+  });
 
 /** ファイルの画面の木の行を運ぶドラッグ（中身は作業場所からの相対パス。tasks の参考資料の欄が受ける） */
 export const FILE_DRAG = dragKind<ProjectPaths>("application/x-kickoff-file", jsonCodec(projectPathsOf));

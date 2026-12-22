@@ -2,7 +2,7 @@
 // 持っているウィンドウだけがその欄を描き・変え・下書きを残す（setPanelOwnership）。受け取った側は種類の onMoveToWindow でタブを自分のものにしてから
 // （ターミナルはシェルの持ち主になってから）渡した側を閉じる
 import { postWindowMessage } from "@/foundation/ui/navigation/windowBus";
-import { parsePanelKey, type ViewScope } from "@/features/panel/ui/surface";
+import { parsePanelKey, type ViewScope, type WindowScope } from "@/features/panel/ui/surface";
 import type { PanelState } from "./panelState";
 import { kindOf, putPanels, setPanelOwnership, takePanels } from "./panelStore";
 
@@ -59,10 +59,10 @@ export function adoptSidePanels(panels: readonly (readonly [string, PanelState])
 }
 
 /**
- * 画面だけの別ウィンドウ: このウィンドウは、範囲が scope で始まる欄だけを持つ（ほかの欄は、起動したときに読んだ古い写しのまま書き戻さない。
+ * 画面だけの別ウィンドウ・タスク関連ウィンドウ: このウィンドウは、範囲が scope で始まる欄だけを持つ（ほかの欄は、起動したときに読んだ古い写しのまま書き戻さない。
  * メインのウィンドウはこの範囲の欄を開かないので、書くのはこのウィンドウだけ）
  */
-export function ownScopedPanelsOnly(scope: ViewScope): void {
+export function ownScopedPanelsOnly(scope: ViewScope | WindowScope): void {
   setPanelOwnership((key) => {
     const at = parsePanelKey(key)?.scope;
     return typeof at === "string" && at.startsWith(scope);

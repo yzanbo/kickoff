@@ -37,6 +37,8 @@ export interface PopoutKind<K extends PopoutKindId = PopoutKindId> {
   kind: K;
   /** 別ウィンドウの見出しの、何のウィンドウかの名前 */
   label: string;
+  /** 別ウィンドウの見出しの名前を行き先ごとに変えるときの部品（なければ label。中身の名前が変わったら、ウィンドウの名前も setPopoutTitle でそろえる） */
+  BarLabel?: ComponentType<{ route: RouteOf<K> }>;
   /** 中身（PopoutApp が描く。右の欄と同じく開いたチャットを「メインのチャット」にするものは、中で SideScope に包む） */
   Page: ComponentType<{ route: RouteOf<K> }>;
   /** 別ウィンドウの見出し（名前と「戻す」）を描くか（既定は描く。子チャットは系譜の行に同じボタンを置く） */

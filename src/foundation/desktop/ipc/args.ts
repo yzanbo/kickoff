@@ -64,6 +64,7 @@ export const foundationArgs = {
     closeSelf: none,
     requestClose: none,
     setAlwaysOnTop: z.tuple([z.boolean()]),
+    setTitle: z.tuple([z.string().max(300)]),
     listPopouts: none,
   },
   leave: {

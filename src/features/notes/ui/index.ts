@@ -7,5 +7,7 @@ export { trashNote } from "./noteTrash";
 export { noteTaskSources, type NoteTaskBadge, type NoteTaskLookup, type NoteTaskSource } from "./noteTasks";
 export { NOTE_DRAG } from "./tree/noteDrag";
 export { openInDocsWindow } from "./docsWindow";
+export { movedNoteTab, noteTabOf } from "./notePanel";
+export { showNoteChat } from "./chat/showNoteChat";
 export { currentNoteAreas } from "./commonNotes";
 export { noteAddons, type NoteAddon, type NoteAddonState, type NoteBannerProps, type NotePatch, type NoteSectionToolProps, type OpenNoteRef } from "./noteAddons";

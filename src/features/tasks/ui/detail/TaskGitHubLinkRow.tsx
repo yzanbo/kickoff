@@ -8,7 +8,7 @@ import { scopeLabelFor, useOpen, useOpenScope } from "@/foundation/ui/navigation
 import { GitHubStateIcon } from "@/features/github/ui";
 import { tasksApi } from "@/features/tasks/ui/api";
 import { putTaskDetail } from "@/features/tasks/ui/stores";
-import type { GitHubLinkRowView } from "./taskGitHubModel";
+import type { GitHubLinkRowView } from "@/features/tasks/ui/taskGitHubModel";
 
 const removeFailed = reportFailure("GitHub の紐づけを外せませんでした");
 

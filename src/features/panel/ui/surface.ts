@@ -15,9 +15,9 @@ import type { PanelController } from "./usePanel";
  * 欄の名前（覚える状態の名前の頭）:
  * kanban = チャットのパネル（「チャット」タブ）/ side = ツールパネル（ブラウザ）/ bottom = フッター（ターミナル）/
  * agents = チャットの画面の右の欄（チャットのタブの中に入れ子で置く）/ notes・files = プロジェクトの「ノート」「ファイル」の画面の右 /
- * win = ブラウザの別ウィンドウ / cwin = チャットの別ウィンドウ
+ * win = ブラウザの別ウィンドウ / cwin = チャットの別ウィンドウ / task = タスク関連ウィンドウ
  */
-const PANEL_SURFACE_IDS = ["kanban", "side", "bottom", "agents", "notes", "files", "win", "cwin"] as const;
+const PANEL_SURFACE_IDS = ["kanban", "side", "bottom", "agents", "notes", "files", "win", "cwin", "task"] as const;
 export type PanelSurface = (typeof PANEL_SURFACE_IDS)[number];
 
 /** 欄に出すタブのまとまり（chat = チャットと新しいチャット・file = ファイルとノート。サブエージェント・ファイルはチャットの画面の右の欄・ノートとファイルのタブの右だけ） */
@@ -39,13 +39,13 @@ export type DraftScope = `draft-${string}`;
 export type ViewScope = `view-${string}`;
 
 /**
- * ブラウザの別ウィンドウの欄の範囲（win-<プロジェクト>-<開いたタブのキー>。プロジェクトのないものは 0）。
+ * 別ウィンドウの欄の範囲（win-<プロジェクト>-<中身の見分け>。見分けは、ブラウザ・チャットは開いたタブのキー、タスク関連ウィンドウはタスク。プロジェクトのないものは 0）。
  * どのプロジェクトのブラウザか（AI の操作の対象・ツールパネルに戻す先）を、欄の名前から読めるように入れておく
  */
 export type WindowScope = `win-${number}-${string}`;
 
-/** ブラウザの別ウィンドウの欄の範囲 */
-export const windowScope = (projectId: number | null, tabKey: string): WindowScope => `win-${projectId ?? 0}-${tabKey}`;
+/** 別ウィンドウの欄の範囲 */
+export const windowScope = (projectId: number | null, id: string): WindowScope => `win-${projectId ?? 0}-${id}`;
 
 /** 下書きのタブの右の欄の範囲 */
 export const draftScope = (tabKey: string): DraftScope => `draft-${tabKey}`;

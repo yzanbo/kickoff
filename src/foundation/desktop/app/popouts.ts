@@ -4,7 +4,7 @@ import { sendEvent, type IpcHandlers } from "@/foundation/desktop/ipc/register";
 import { createAppWindow, mainWindow, showMainWindow } from "./window";
 import { screenAreaFor, snapshotOf, trackWindowBounds, windowBounds } from "./windowBounds";
 import { rememberBounds } from "./windowBoundsStore";
-import { fitRect, fitSize, placeIn, type Placement } from "./windowPlacement";
+import { cascadeFrom, fitRect, fitSize, placeIn, type Placement } from "./windowPlacement";
 
 // 別ウィンドウ（ファイル・変更・サブエージェント・子チャット・ノート・左のサイドバー・ツールパネル・タスクの資料などを、メインのウィンドウの外に出して見る。2 枚目の画面に置くなど）
 
@@ -14,9 +14,10 @@ const popouts = new Map<string, BrowserWindow>();
 interface PopoutLook {
   /**
    * 行き先ごとに 1 つの別ウィンドウ（欄・画面・プロジェクトごとの資料）の初めの大きさと最小の幅。最後の位置と大きさは行き先ごとに別に覚える（ほかの別ウィンドウと大きさが違うので、ほかに写さない）。
-   * 開くときは画面の作業領域に収める（初めの大きさが画面より大きくても縮めて開く）
+   * 開くときは画面の作業領域に収める（初めの大きさが画面より大きくても縮めて開く）。
+   * shared は位置と大きさを種類で 1 つだけ覚える（行き先が増え続ける種類。同時に開いた 2 つ目からは、いちばん新しいものからずらして重ねる）
    */
-  pane?: { width: number; height: number; minWidth: number };
+  pane?: { width: number; height: number; minWidth: number; shared?: true };
   /** 埋め込みブラウザ（webview）を置く */
   webview?: true;
   /** ✕・⌘W で閉じるのを止めて画面に知らせる（子チャット = 閉じ方を聞く・ツールパネル = 状態をメインのウィンドウに戻してから閉じる・ターミナル = 動いているコマンドがあれば聞く） */
@@ -42,10 +43,13 @@ const POPOUT_KINDS: Readonly<Record<string, PopoutLook>> = {
   chats: { firstTabX: 106 },
   // 資料のウィンドウ（タスクの資料のノートをタブで並べる。プロジェクトごとに 1 つ。位置と大きさもプロジェクトごとに覚える。大きさはノートの別ウィンドウと同じ）
   docs: { pane: { width: 920, height: 820, minWidth: 420 }, aboveMain: true },
+  // タスク関連ウィンドウ（タスクごとに 1 つ。左にサイドバー、右にノート・コード・PR・ブラウザなどのタブ）。最小の幅は、サイドバーの横に GitHub の中身が入る幅
+  taskRelated: { pane: { width: 1160, height: 820, minWidth: 680, shared: true }, webview: true, asksBeforeClose: true, aboveMain: true },
   browser: { webview: true },
   terminal: { asksBeforeClose: true },
 };
-const lookOf = (route: string): PopoutLook => POPOUT_KINDS[route.slice("/popout/".length).split("?")[0]] ?? {};
+const kindOf = (route: string): string => route.slice("/popout/".length).split("?")[0];
+const lookOf = (route: string): PopoutLook => POPOUT_KINDS[kindOf(route)] ?? {};
 /** 閉じ方を聞かずに閉じてよい別ウィンドウ（closeSelf で閉じるもの） */
 const closingQuietly = new WeakSet<BrowserWindow>();
 
@@ -60,6 +64,10 @@ export function popoutHandlers(appUrl: string): IpcHandlers["windows"] {
       const win = BrowserWindow.fromWebContents(e.sender);
       // 固定はほかのアプリの上に置く別ウィンドウだけ（メインのウィンドウは固定しない）。floating はメニューや Dock より下で、ふつうのウィンドウより上
       if (win && isPopout(win)) win.setAlwaysOnTop(on, "floating");
+    },
+    setTitle: (e, title) => {
+      const win = BrowserWindow.fromWebContents(e.sender);
+      if (win && isPopout(win)) win.setTitle(title);
     },
     closeSelf: (e) => {
       const win = BrowserWindow.fromWebContents(e.sender);
@@ -144,6 +152,12 @@ function isPopout(win: BrowserWindow): boolean {
   return false;
 }
 
+/** 開いている、同じ種類のいちばん新しい別ウィンドウの位置と大きさ（なければ null。最大化などの間は、戻したときの大きさ） */
+function newestOf(kind: string): Rectangle | null {
+  const win = [...popouts].findLast(([route, w]) => kindOf(route) === kind && !w.isDestroyed())?.[1];
+  return win?.getNormalBounds() ?? null;
+}
+
 function openPopout(appUrl: string, route: string, title: string, dropAt: { x: number; y: number } | null, opener: BrowserWindow | null) {
   const existing = popouts.get(route);
   if (existing && !existing.isDestroyed()) {
@@ -154,13 +168,13 @@ function openPopout(appUrl: string, route: string, title: string, dropAt: { x: n
   }
   const look = lookOf(route);
   const pane = look.pane;
-  // 覚えた位置と大きさ（再起動しても残る。windowBounds.ts）。欄などは行き先ごとに同じ所へ、ほかは最後に閉じた（動かした）ものから少しずらして同じ大きさで開く
-  const remembered = pane ? windowBounds().pane(route) : windowBounds().popout();
+  // 覚えた位置と大きさ（再起動しても残る。windowBounds.ts）。欄などは行き先ごと（shared は種類ごと）に同じ所へ、ほかは最後に閉じた（動かした）ものから少しずらして同じ大きさで開く
+  const paneKey = pane?.shared ? kindOf(route) : route;
+  const newest = pane?.shared ? newestOf(paneKey) : null;
+  const remembered = pane ? windowBounds().pane(paneKey) : windowBounds().popout();
   const usual: Placement = pane
-    ? (remembered ?? { width: pane.width, height: pane.height })
-    : remembered
-      ? { x: remembered.x + 24, y: remembered.y + 24, width: remembered.width, height: remembered.height }
-      : { width: 920, height: 820 };
+    ? newest ? cascadeFrom(newest) : (remembered ?? { width: pane.width, height: pane.height })
+    : remembered ? cascadeFrom(remembered) : { width: 920, height: 820 };
   const min = { width: pane?.minWidth ?? 420, height: 320 };
   // 開く画面の作業領域に収める（大きさが入らなければ縮め、はみ出す分はずらす。覚えた位置から 24px ずらして画面の外へ出たときも）
   const area = openingArea(usual, dropAt, opener);
@@ -185,7 +199,7 @@ function openPopout(appUrl: string, route: string, title: string, dropAt: { x: n
   const remember = () => {
     if (win.isDestroyed()) return;
     const store = windowBounds();
-    if (pane) store.setPane(route, rememberBounds(store.pane(route), snapshotOf(win)));
+    if (pane) store.setPane(paneKey, rememberBounds(store.pane(paneKey), snapshotOf(win)));
     else store.setPopout(rememberBounds(store.popout(), snapshotOf(win)));
   };
   trackWindowBounds(win, remember);

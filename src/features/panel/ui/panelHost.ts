@@ -26,6 +26,18 @@ export function watchPanelFocus(): void {
   for (const type of ["pointerdown", "focusin"] as const) window.addEventListener(type, (e) => (lastPanelKey = panelKeyOf(e.target)), true);
 }
 
+/** ウィンドウの中身そのものの欄（左に一覧を並べた別ウィンドウ。欄の外にピントがあっても、タブのキーはこの欄に効く） */
+let windowPanelKey: string | undefined;
+
+/** 別ウィンドウの中身: このウィンドウの欄を決める（描いている間だけ。やめるときは返り値を呼ぶ） */
+export function declareWindowPanel(key: string): () => void {
+  windowPanelKey = key;
+  return () => (windowPanelKey = undefined);
+}
+
+/** その欄が、ウィンドウの中身そのものか（タブがなければ、⌘W でウィンドウを閉じる） */
+export const isWindowPanel = (key: string): boolean => key === windowPanelKey;
+
 /** ダイアログ・メニューが開いているか（開いている間は、タブを閉じる・替えるキーで欄を動かさない。そちらが先に受ける） */
 export const overlayOpen = (): boolean => document.querySelector("dialog[open], [role=menu]") !== null;
 
@@ -38,12 +50,13 @@ const panelShown = (key: string): boolean =>
 
 /**
  * タブを閉じるキー（⌘W）が相手にする欄: ピントのある欄。ピントがどこにもない（閉じたタブの中身にピントがあって消えた）ときは、最後に押した・ピントが入った欄
- * （続けて押すと次のタブも閉じる）。欄の外を押した・その欄がもう見えていないなら undefined（見えない欄のタブを閉じたり開き直したりしないため）
+ * （続けて押すと次のタブも閉じる）。欄の外を押した・その欄がもう見えていないなら、ウィンドウの中身そのものの欄（declareWindowPanel）、
+ * それもなければ undefined（見えない欄のタブを閉じたり開き直したりしないため）
  */
 export function tabKeysPanelKey(): string | undefined {
   const active = document.activeElement;
-  if (active !== null && active !== document.body) return focusedPanelKey();
-  return lastPanelKey !== undefined && panelShown(lastPanelKey) ? lastPanelKey : undefined;
+  if (active !== null && active !== document.body) return focusedPanelKey() ?? windowPanelKey;
+  return lastPanelKey !== undefined && panelShown(lastPanelKey) ? lastPanelKey : windowPanelKey;
 }
 
 /** タブのキー（⇧⌘T・⌘}・⌘{・別ウィンドウで開く）が相手にする欄（ダイアログ・メニューが開いている間は undefined。そちらが先に受ける） */

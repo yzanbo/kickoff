@@ -29,7 +29,7 @@ import { aiOpenedFileRecent } from "./filePaletteModel";
 
 export const contributes = [
   panelTabs.item(projectFileTabKind),
-  userViewTabs.item(describeTab("projectFile", (t) => editorView(t.projectId, t.path, null, t.line))),
+  userViewTabs.item(describeTab("projectFile", (t) => editorView(t.projectId, t.path, t.worktree ?? null, t.line))),
   panelSurfaces.item(fileSurface),
   openTargets.item(fileTarget),
   ...toolViewContributions(filesView),
