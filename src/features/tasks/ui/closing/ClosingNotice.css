@@ -1,7 +1,7 @@
 /* 片付けの知らせ（features/tasks/closing）。地と色は 1 件の画面の知らせ（detail/TaskNotices.css の task-notice）と同じ */
 @layer feature {
-  /* 文・選び・ボタンを縦に並べる（× は文の右端） */
-  .task-closing-notice {
+  /* 文・選び・ボタンを縦に並べる（× は文の右端）。task-notice の並べ方を、CSS を読む順によらず上書きする */
+  .task-notice.task-closing-notice {
     flex-flow: column nowrap;
     align-items: stretch;
   }
