@@ -1,4 +1,5 @@
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
+import { archiveExpiryNote, deleteKeepNote } from "@shared/chat/expiry";
 import { pinnedIncludedNote } from "@shared/chat/family";
 import type { Chat } from "@shared/chat/types";
 import { failureRemains } from "@shared/chat/state";
@@ -75,7 +76,7 @@ export async function confirmArchiveChats(target: ChatTarget | readonly ChatTarg
       ? { title: `チャット「${chatTitle(one.title)}」をアーカイブから戻しますか？`, message: `一覧に、また出るようになります。${childNote(one, "restore")}`, confirmLabel: "戻す" }
       : {
           title: `チャット「${chatTitle(one.title)}」をアーカイブしますか？`,
-          message: `一覧から隠れます。${pinNote}会話の記録は残ります。${childNote(one, "archive")}サイドバーの「チャット」の行の「アーカイブ」を「表示」にすると出せ、右クリックのメニューから戻せます。`,
+          message: `一覧から隠れます。${archiveExpiryNote(pinNote)}${childNote(one, "archive")}サイドバーの「チャット」の行の「アーカイブ」を「表示」にすると出せ、右クリックのメニューから戻せます。`,
           confirmLabel: "アーカイブ",
         }
     : restore
@@ -86,7 +87,7 @@ export async function confirmArchiveChats(target: ChatTarget | readonly ChatTarg
         }
       : {
           title: `${targets.length} 件のチャットをアーカイブしますか？`,
-          message: `一覧から隠れます。${pinNote}会話の記録は残ります。子チャット（孫も）も一緒にアーカイブします。作業中のチャットはアーカイブできません。`,
+          message: `一覧から隠れます。${archiveExpiryNote(pinNote)}子チャット（孫も）も一緒にアーカイブします。作業中のチャットはアーカイブできません。`,
           confirmLabel: "アーカイブ",
         };
   const ok = await confirmRemoval(restore ? storage.settings.confirmRestore : storage.settings.confirmArchive, options, skipCheck(`次からは確かめずに${restore ? "戻す" : "アーカイブする"}`), pinned);
@@ -121,8 +122,8 @@ export async function confirmDeleteChats(target: Pick<Chat, "id" | "title"> | re
     {
       title: one ? `チャット「${chatTitle(one.title)}」を削除しますか？` : `${chats.length} 件のチャットを削除しますか？`,
       message: one
-        ? `Kickoff のゴミ箱に ${TRASH_KEEP_DAYS} 日入り、その間はプロジェクトの「ゴミ箱」から戻せます（${TRASH_KEEP_DAYS} 日たつと会話の記録・添付ごと消えます）。${childNote(one, "delete")}${pinNote}残しておきたいときはアーカイブを使ってください。`
-        : `Kickoff のゴミ箱に ${TRASH_KEEP_DAYS} 日入り、その間はプロジェクトの「ゴミ箱」から戻せます（${TRASH_KEEP_DAYS} 日たつと会話の記録・添付ごと消えます）。子チャット（孫も）も一緒に削除します。${pinNote}残しておきたいときはアーカイブを使ってください。作業中のチャットは削除できません。`,
+        ? `Kickoff のゴミ箱に ${TRASH_KEEP_DAYS} 日入り、その間はプロジェクトの「ゴミ箱」から戻せます（${TRASH_KEEP_DAYS} 日たつと会話の記録・添付ごと消えます）。${childNote(one, "delete")}${deleteKeepNote(pinNote)}`
+        : `Kickoff のゴミ箱に ${TRASH_KEEP_DAYS} 日入り、その間はプロジェクトの「ゴミ箱」から戻せます（${TRASH_KEEP_DAYS} 日たつと会話の記録・添付ごと消えます）。子チャット（孫も）も一緒に削除します。${deleteKeepNote(pinNote)}作業中のチャットは削除できません。`,
       confirmLabel: "削除",
       danger: true,
     },

@@ -4,6 +4,7 @@
 // ただし、作業中なのがツールを呼んだチャット自身だけ（自分・自分の祖先を頼まれた）なら、その作業が終わってから行う（作業の終わりの予約 reserveAtTurnEnd。送信待ちは止めておく）
 import type { TurnEndTask } from "@/features/chat/core/turnEnd";
 import { errorMessage } from "@shared/foundation/errors";
+import { ARCHIVED_EXPIRY_NOTE } from "@shared/chat/expiry";
 import { pinnedIncludedNote, pinnedInFamilies } from "@shared/chat/family";
 import { chatName, type Chat } from "@shared/chat/types";
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
@@ -55,7 +56,7 @@ export class ChatRemover {
     runner.reserveAtTurnEnd(chatId, { kind: action === "archive" ? "archive_chat" : "delete_chat", key: String(targetId), order: 30, label: `${label}の${ACTION_LABELS[action]}`, when: "any", pauseQueue: true, run: async () => this.runReserved(chatId, action, targetId) });
     return [
       `予約しました。このチャットの作業が終わったら、Kickoff が${label}${withOthers(family.length - 1)}を${ACTION_LABELS[action]}します。${pinnedIncludedNote(this.pinnedCount(target))}`,
-      action === "archive" ? "利用者はサイドバーのアーカイブから戻せます。" : `${TRASH_KEEP_DAYS} 日間はツールパネルの「ゴミ箱」から戻せます。`,
+      action === "archive" ? `利用者はサイドバーのアーカイブから戻せます。${ARCHIVED_EXPIRY_NOTE}` : `${TRASH_KEEP_DAYS} 日間はツールパネルの「ゴミ箱」から戻せます。`,
       "送信待ちが残っていれば止めておきます。予約したら、結果を返答で伝えて作業を終えてください。",
     ].join("\n");
   }
@@ -90,7 +91,7 @@ export class ChatRemover {
     if (action === "archive") {
       // 子孫ごとしまう（作業中のものがあれば断る。決まりは PATCH /api/chats/:id と同じ update.ts）
       archiveChatFamily({ store, requireIdle: (id, why) => runner.requireIdle(id, why) }, target);
-      return `${label}${others}をアーカイブしました。${released}利用者はサイドバーのアーカイブから戻せます。`;
+      return `${label}${others}をアーカイブしました。${released}利用者はサイドバーのアーカイブから戻せます。${ARCHIVED_EXPIRY_NOTE}`;
     }
     trashChat({ store, trashBin, runner }, target, { byChatId });
     return `${label}${others}を Kickoff のゴミ箱に入れました。${released}${TRASH_KEEP_DAYS} 日間はツールパネルの「ゴミ箱」から戻せます。`;

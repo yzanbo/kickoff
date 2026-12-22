@@ -1,4 +1,5 @@
 import { Archive } from "lucide-react";
+import { archiveExpiryNote } from "@shared/chat/expiry";
 import { pinnedIncludedNote } from "@shared/chat/family";
 import type { Chat } from "@shared/chat/types";
 import { chatsApi, knownPinnedCount } from "@/features/chat/ui";
@@ -19,7 +20,7 @@ export function ArchiveAllButton({ chats }: { chats: readonly Chat[] }) {
       onClick={async () => {
         const ok = await confirm({
           title: `既読の ${targets.length} 件をアーカイブしますか？`,
-          message: `一覧から隠れます。${pinnedIncludedNote(knownPinnedCount(targets))}会話の記録は残り、あとから戻せます。`,
+          message: `一覧から隠れます（あとから戻せます）。${archiveExpiryNote(pinnedIncludedNote(knownPinnedCount(targets)))}`,
           confirmLabel: "すべてアーカイブ",
         });
         if (!ok) return;

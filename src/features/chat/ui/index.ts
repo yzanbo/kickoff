@@ -49,6 +49,7 @@ export { aiToolViewItems, defineAiToolViewItem } from "./open/aiToolViewItems";
 export { chatOpenPlace, childCardAttach, createdChildPlace, openAskChild, openChat, openChatById, type AskChildTarget, openCreatedChild, openInRootSide, resolveOpenPlace } from "./open/openChat";
 export { addChat, addChats, knownChat } from "./store/knownChats";
 export { appendBlock, quoteCode, quoteComment } from "./quote";
+export { chatDrafts, type ChatDraftOwner } from "./chatDrafts";
 export { chatTargetName, chatTitle, NEW_CHAT_TITLE } from "./chatTitle";
 export { closeChatWithChoice } from "./closeChat";
 export { chatPaneSlot } from "./screen/ports";

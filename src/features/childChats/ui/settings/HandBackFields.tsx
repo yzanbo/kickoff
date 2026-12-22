@@ -1,3 +1,4 @@
+import { CHAT_EXPIRY_DAYS } from "@shared/chat/expiry";
 import { HANDOFF_AFTER_ITEM_NAME, HANDOFF_VIA_ITEM_NAME } from "@shared/childChats/settingsNames";
 import { HANDOFF_VIA_SHORT, HANDOFF_VIAS, type HandoffVia } from "@shared/chat/chatEvent";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
@@ -25,7 +26,7 @@ export function HandoffAfterField() {
   return (
     <ChoiceField<HandoffAfter>
       label={HANDOFF_AFTER_ITEM_NAME.label}
-      help="「親チャットに渡す」で渡せたあとの子チャットの扱いです。アーカイブ・削除は、確かめてから行います（子チャットが作業中ならしません）。削除は今すぐ送る・送信待ちで渡したときだけで、入力欄に入れたときはアーカイブにします（送る前に依頼文が消えないように）。削除すると、その子チャットの孫チャットも一緒に消えます。ボタンの ▾ で、今回だけ別の扱いを選べます。"
+      help={`「親チャットに渡す」で渡せたあとの子チャットの扱いです。アーカイブ・削除は、確かめてから行います（子チャットが作業中ならしません）。アーカイブしても、${CHAT_EXPIRY_DAYS} 日たつとゴミ箱に入ります。削除は今すぐ送る・送信待ちで渡したときだけで、入力欄に入れたときはアーカイブにします（送る前に依頼文が消えないように）。削除すると、その子チャットの孫チャットも一緒に消えます。ボタンの ▾ で、今回だけ別の扱いを選べます。`}
       value={value}
       onChange={setValue}
       options={HANDOFF_AFTERS.map((after) => ({ value: after, label: HANDOFF_AFTER_LABELS[after] }))}

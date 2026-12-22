@@ -1,9 +1,4 @@
-// もうすぐ消えるチャットの型と日数（コアの判定と画面の文が同じ日数を使う）
-
-/** 動いていないチャットをゴミ箱に入れるまでの日数 */
-export const CHAT_EXPIRY_DAYS = 30;
-/** ゴミ箱に入れる前に、一覧に出しておく日数 */
-export const CHAT_EXPIRY_NOTICE_DAYS = 7;
+// もうすぐ消えるチャットの型（日数と名前は @shared/chat/expiry）
 
 /** confirm = 一覧に見えているチャットなので、確かめてから消す / auto = 全部アーカイブ済みなので、確認なしで消す */
 export type ChatExpiryKind = "confirm" | "auto";

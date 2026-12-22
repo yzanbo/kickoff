@@ -1,5 +1,6 @@
 // タスクの状態を移す操作の一覧（状態のバッジ・一覧の右クリックの「状態を移す」）と、ロック中に移せない理由・確かめの文・完了・取消に添える選び
 import { hasStateHeads, TASK_PHASE_LABELS, TASK_STATE_LABELS, TASK_STATES, taskPhaseOf, taskTitle, type TaskPhase, type TaskState } from "@shared/chat/chatTask";
+import { ARCHIVED_EXPIRY_NOTE } from "@shared/chat/expiry";
 import { pinnedIncludedNote } from "@shared/chat/family";
 import type { Chat } from "@shared/chat/types";
 import type { GitWorktree } from "@shared/foundation/workplace";
@@ -142,7 +143,7 @@ export const ARCHIVE_CHATS_LABEL = "つないだチャットもアーカイブ�
 
 /** 「つないだチャットもアーカイブする」の添え書き（アーカイブはコアが作業中のチャットを除いて行う） */
 export const archiveChatsHelp = ({ openChats, pinnedChats }: Pick<ClosingChoices, "openChats" | "pinnedChats">): string =>
-  `タスクのチャット ${openChats} 件（作業中のものはアーカイブしません）${pinnedChats > 0 ? `。${pinnedIncludedNote(pinnedChats)}` : ""}`;
+  `タスクのチャット ${openChats} 件（作業中のものはアーカイブしません）。${pinnedChats > 0 ? pinnedIncludedNote(pinnedChats) : ""}${ARCHIVED_EXPIRY_NOTE}`;
 
 /**
  * 人の完了・取消のダイアログのチェック（どれもはじめは外れている）: チャットがあれば「つないだチャットもアーカイブする」、

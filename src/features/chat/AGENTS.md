@@ -24,5 +24,5 @@
 - `isUnreadEvent` はコア `store.events.latestUnreadId` の SQL と一致させる。
 - 画面は末尾と索引を `mergeById` で重ねる。規則は `selectIndexIds` だけ（SQL にしない）。変更時は `chatIndex.test.ts`・`aiVisual.test.ts` を通す。
 - `visual` は `setParent`（索引破棄・`reduceChatDetail`・FTS5 更新）・二重索引抑制（`chatIndex`）・v20 検索/`mainTexts`/`visualReplies` で図の前の文と題名も扱う（`visuals/AGENTS.md`）。
-- `streamingEffectOf`・`queueStops.ts` はコア・画面・スマホ共通。削除時の書きかけは `chat_deleted` で消す。
+- `streamingEffectOf`・`queueStops.ts` はコア・画面・スマホ共通。書きかけは `chatDrafts` に登録（消えたら消す）。
 - テスト: `core/routes.*.test.ts`・`run/machine/*.test.ts`・`run/scenarios.runner.test.ts`・`@shared/chat/*.test.ts`。

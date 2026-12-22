@@ -1,7 +1,8 @@
 // 古いチャットを消す判定（純粋。DB も時計も読まない）。一覧に出す・確認を待つ・自動で消すを、すべてここの結果で決める
 import { walkDown } from "@shared/foundation/tree";
 import { daysBetween, localDateOf } from "@shared/foundation/localDate";
-import { CHAT_EXPIRY_DAYS, CHAT_EXPIRY_NOTICE_DAYS, type ChatExpiryKind } from "@shared/chatExpiry/types";
+import { CHAT_EXPIRY_DAYS, CHAT_EXPIRY_NOTICE_DAYS } from "@shared/chat/expiry";
+import type { ChatExpiryKind } from "@shared/chatExpiry/types";
 
 /** 判定に使うチャットの項目（ゴミ箱のものは渡さない）。kept_from = 「あと 30 日残す」・戻した・固定を外した時刻 */
 export interface ExpiryChat {

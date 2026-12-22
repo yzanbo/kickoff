@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { SecretStore } from "./hosts";
-import { chunkText, deleteHostDrafts, EMPTY_HOST_DRAFTS, forgetChat, parseHostDrafts, pruneQuestions, readHostDrafts, withChatText, withQuestion, writeHostDrafts } from "./drafts";
+import { chunkText, deleteHostDrafts, draftedChatIds, EMPTY_HOST_DRAFTS, forgetChat, parseHostDrafts, pruneQuestions, readHostDrafts, withChatText, withQuestion, writeHostDrafts } from "./drafts";
 
 function memoryStore(): SecretStore & { data: Map<string, string> } {
   const data = new Map<string, string>();
@@ -22,6 +22,11 @@ test("書きかけ: チャット欄の文と質問を変え、空にしたら消
   assert.deepEqual(d.questions, { "3": { a1: q } });
   assert.deepEqual(withChatText(d, 3, "").chats, {});
   assert.deepEqual(withQuestion(d, 3, "a1", { picked: { "どちら？": [] }, other: { "なぜ？": "" } }).questions, {});
+});
+
+test("draftedChatIds: チャット欄か質問の書きかけのあるチャットを 1 つずつ", () => {
+  const d = withQuestion(withQuestion(withChatText(EMPTY_HOST_DRAFTS, 3, "x"), 3, "a1", q), 5, "a2", q);
+  assert.deepEqual(draftedChatIds(d), [3, 5]);
 });
 
 test("pruneQuestions・forgetChat: 回答待ちにない質問・消したチャットの書きかけを消し、変わらなければ同じもの", () => {

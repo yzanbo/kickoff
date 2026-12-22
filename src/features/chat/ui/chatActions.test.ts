@@ -57,6 +57,10 @@ test("1 件なら確かめの文に名前が入る（直に渡しても配列で
   );
   assert.deepEqual(fake.archived, [1, 1]);
   assert.deepEqual(fake.deleted, [1]);
+  // 30 日で消えることと、残し方を書く
+  const messages = asked.map((r) => (r.kind === "confirm" ? (r.message ?? "") : ""));
+  assert.match(messages[0] ?? "", /30 日たつと、ゴミ箱に入ります.*アーカイブせずに固定してください/s);
+  assert.match(messages[2] ?? "", /削除せずに固定してください/);
 });
 
 test("まとめては 1 件ずつ送り、断られたものを最後に 1 回だけ知らせる", async () => {
