@@ -55,8 +55,7 @@ npm run daemon            # Electron なしでコア起動（KICKOFF_DATA_DIR �
 npm run dist              # 印鑑なしで .app・dmg・zip を作る
 npm run install-app       # 手元ビルドで製品版を入れ替え（下の「製品版を作る」）
 npm run icon              # build/icon*.svg からアイコンを作る
-npm run probe:mcp         # AI CLI 更新時の MCP 疎通確認（砂場外）
-npm run probe:compact     # Claude の圧縮位置の確認
+npm run probe:mcp         # AI CLI 更新時の確認（砂場外。probe:sessions・probe:compact も。docs/dev-guide.md の 4）
 node scripts/ui-snapshot.mjs take <名前>   # 画面 DOM・スタイル記録（diff 比較）
 ```
 

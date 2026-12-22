@@ -22,6 +22,7 @@
     "postinstall": "chmod +x node_modules/node-pty/prebuilds/darwin-*/spawn-helper && node scripts/dev-app-identity.mjs && node scripts/install-git-hooks.mjs",
     "test:db": "node scripts/test-db.mjs",
     "probe:mcp": "node scripts/probe-mcp.mjs",
+    "probe:sessions": "tsx src/features/ai/core/sessionProbe.ts",
     "probe:compact": "tsx scripts/probe-compact.mjs",
     "knip": "knip",
     "mobile:typecheck": "npm --prefix mobile run typecheck"
