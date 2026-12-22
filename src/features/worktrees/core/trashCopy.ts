@@ -5,6 +5,7 @@ import path from "node:path";
 import type { WorktreeTrashDetails } from "@shared/trash/types";
 import type { TrashApi } from "@/features/trash/core/index";
 import { copyTree, ratioProgress } from "@/foundation/core/files/copyTree";
+import { isDirectory } from "@/foundation/core/system/paths";
 
 /** 写している途中の入れ物の名前の後ろ（ゴミ箱の ID の形でなくなるので、ゴミ箱の取り込みが拾わない） */
 const PARTIAL_SUFFIX = ".copying";
@@ -17,7 +18,8 @@ export const awaitingCopy = (details: WorktreeTrashDetails) => Boolean(details.h
 
 /**
  * ゴミ箱の件を外付けの隠しフォルダから Mac 内のゴミ箱へ写す: 途中の入れ物へ写し → 名前を変えて置き場へ → 覚え書きの place を外す → 隠しフォルダの分を消す。
- * 前に打ち切った写しの残り（途中の入れ物・名前を変えたが覚え書きを書き換える前のもの）は、隠しフォルダにある元から写し直す。
+ * 前に打ち切った写しの残り（途中の入れ物）は、隠しフォルダにある元から写し直す。置き場にあるものは、写し終えて名前を変えたものなので消さない
+ * （覚え書きだけが前の時点に戻ったとき = DB を控えに戻したときは、隠しフォルダにはもう元がなく、置き場の中身がただ 1 つ）。
  * もう無い件（戻した・消した）・もう写した件は何もしない
  */
 export async function copyIntoTrash(trashBin: TrashApi, id: string, progress: (ratio: number) => void): Promise<void> {
@@ -31,9 +33,10 @@ export async function copyIntoTrash(trashBin: TrashApi, id: string, progress: (r
   const partial = partialCopyOf(trashBin, id);
   await fs.mkdir(path.dirname(dest), { recursive: true });
   await fs.rm(partial, { recursive: true, force: true });
-  await fs.rm(dest, { recursive: true, force: true });
-  await copyTree(source, partial, ratioProgress(progress));
-  await fs.rename(partial, dest);
+  if (!(await isDirectory(dest))) {
+    await copyTree(source, partial, ratioProgress(progress));
+    await fs.rename(partial, dest);
+  }
   trashBin.items.setDetails(id, { ...details, place: null });
   // 写し終えたあとの消し残しは中身を失わないので、失敗しても後片付けは済んだことにする
   await fs.rm(source, { recursive: true, force: true }).catch(() => {});

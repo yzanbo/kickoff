@@ -64,7 +64,7 @@ export interface CoreChild {
   exited: Promise<void>;
 }
 
-/** コアを fork する（handlers: コアから呼ばれる受け手。onExit: 終わった。afterReady は ready のあとに終わった = 落ちた・止めた） */
+/** コアを fork する（handlers: コアから呼ばれる受け手。onExit: 終わった。afterReady は ready のあとに終わった = 落ちた・止めた。failed を返したあとの終了は、起動できなかっただけなので入れない） */
 export function forkCore(opts: {
   file: string;
   args: string[];
@@ -84,11 +84,13 @@ export function forkCore(opts: {
   const exited = new Promise<void>((resolve) => (resolveExit = resolve));
   const ready = new Promise<CoreReady>((resolve, reject) => {
     let settled = false;
+    let started = false;
     port.onMessage((m) => {
       const msg = m as { t?: string; ready?: CoreReady; message?: string };
       if (settled) return;
       if (msg.t === "ready" && msg.ready) {
         settled = true;
+        started = true;
         resolve(msg.ready);
       } else if (msg.t === "failed") {
         settled = true;
@@ -97,12 +99,11 @@ export function forkCore(opts: {
     });
     child.once("exit", (code) => {
       resolveExit();
-      const afterReady = settled;
       if (!settled) {
         settled = true;
         reject(new Error(`コアのプロセスが起動の途中で終わりました（終了コード ${code}）`));
       }
-      opts.onExit(code, afterReady);
+      opts.onExit(code, started);
     });
     child.postMessage({ t: "init", init: opts.init } satisfies HostToCore);
   });

@@ -10,11 +10,18 @@ import type { CoreState } from "@shared/foundation/ipc";
 class FakeChild extends EventEmitter {
   /** close を頼まれたら終わるか（false なら、頼まれても終わらない詰まったコア） */
   exitOnClose = true;
+  /** 起動に失敗するコアか（failed を返して終わる） */
+  static failing = false;
   constructor(readonly pid: number) {
     super();
   }
   postMessage(message: { t?: string; id?: number; method?: string }) {
-    if (message.t === "init") queueMicrotask(() => this.emit("message", { t: "ready", ready: { pid: this.pid, token: "t", localUrl: "http://127.0.0.1:1", timings: {} } }));
+    if (message.t === "init" && FakeChild.failing) {
+      queueMicrotask(() => {
+        this.emit("message", { t: "failed", message: "DB を開けません" });
+        this.emit("exit", 1);
+      });
+    } else if (message.t === "init") queueMicrotask(() => this.emit("message", { t: "ready", ready: { pid: this.pid, token: "t", localUrl: "http://127.0.0.1:1", timings: {} } }));
     // 本物のコアと同じく、答えを返してから終わる
     if (message.t === "call" && message.method === "close" && this.exitOnClose) {
       queueMicrotask(() => {
@@ -109,4 +116,33 @@ test("CoreProcess.close: 待つ上限までに終われば exited、終わらな
   await settle();
   assert.equal(await closing, "terminated");
   assert.equal(killed.mock.calls.length, 1);
+});
+
+test("起動できなかった（failed のあとに終わった）コアは、落ちた扱いにして作り直さない。もう一度 start できる", async () => {
+  const { CoreProcess } = await import("./coreProcess");
+  const clock = manualClock();
+  const states: CoreState[] = [];
+  const core = new CoreProcess({
+    file: "core.js",
+    args: [],
+    dbWorkerFile: "dbWorker.js",
+    init: () => ({}) as never,
+    handlers: {} as never,
+    onState: (s) => states.push(s),
+    log: () => {},
+    clock,
+    host: { processTable: async () => new Map(), alive: () => false },
+  });
+  const before = forked.length;
+  FakeChild.failing = true;
+  await assert.rejects(core.start(), /DB を開けません/);
+  await settle();
+  await clock.advance(60_000);
+  await settle();
+  assert.equal(forked.length, before + 1);
+  assert.deepEqual(states, []);
+  FakeChild.failing = false;
+  await core.start();
+  assert.deepEqual(states, ["ready"]);
+  await core.close(10);
 });
