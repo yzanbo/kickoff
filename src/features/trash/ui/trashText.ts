@@ -20,8 +20,11 @@ const PURGE_EXTRAS: Partial<Record<TrashKind, string>> = {
   reset_commits: "控えに入れた、リセットで外れたコミットも消えます。",
 };
 
-/** 完全に消す前の確かめの文（1 件なら種類ごとに一緒に消えるもの、いくつもなら入っている種類の分を添える） */
-export function purgeMessage(kinds: readonly TrashKind[]): string {
+/**
+ * 完全に消す前の確かめの文（1 件なら種類ごとに一緒に消えるもの、いくつもなら入っている種類の分を添える）。
+ * nestedChats は、先に別の行でゴミ箱に入れた子孫のチャットの数（まとめて消すときは、その行も並んでいるので添えない）
+ */
+export function purgeMessage(kinds: readonly TrashKind[], nestedChats = 0): string {
   const extras = [...new Set(kinds)].flatMap((kind) => PURGE_EXTRAS[kind] ?? []);
-  return [`${TRASH_KEEP_DAYS} 日を待たずに、いますぐ消します。元に戻せません。`, ...extras].join("");
+  return [`${TRASH_KEEP_DAYS} 日を待たずに、いますぐ消します。元に戻せません。`, ...extras, nestedChats > 0 ? `先にゴミ箱に入れた子チャット ${nestedChats} 件も、一緒に消えます。` : ""].join("");
 }

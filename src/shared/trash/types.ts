@@ -104,6 +104,8 @@ export interface TrashItem {
   trashed_at: string;
   /** 本当に消える時刻（trashed_at ＋ 3 日） */
   expires_at: string;
+  /** 完全に消すと一緒に消える、先に別の行でゴミ箱に入れた子孫のチャットの数（プロジェクトは、中のチャットごと消えると伝えるので 0） */
+  nested_chats: number;
 }
 
 /** ゴミ箱に入れた結果（画面の「元に戻す」で使うゴミ箱の ID） */

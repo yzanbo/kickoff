@@ -116,6 +116,10 @@ export class TrashService {
     this.chats = chats;
     this.deps.items.useChatTitles(chats.titlesOf);
   }
+  /** 完全に消すと一緒に消える、先に別の行に入れたチャットの数（TrashItem.nested_chats） */
+  nestedChats(item: StoredTrashItem): number {
+    return item.kind === "project" ? 0 : (this.chats?.nestedCount(item.id) ?? 0);
+  }
 
   /** ファイル・フォルダを置き場へ移して覚える（なければ 404） */
   async putPath(

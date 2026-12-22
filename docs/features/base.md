@@ -17,7 +17,7 @@
 | BASE-010 | ⇧⌘S で書きかけをすべて保存する | app | M |
 | BASE-011 | DB を作り直したら ID 付きの表示の設定を捨てる | 土台:ui | T:prepareStorage |
 | BASE-012 | 削除したチャットの会話記録をゴミ箱へ | chat | T:sessionCleanup |
-| BASE-013 | 消したものを 3 日残し、元に戻す（Kickoff のゴミ箱） | trash | T:routes.trash |
+| BASE-013 | 消したものを 3 日残し、元に戻す・待たずに完全に消す（親のチャットを完全に消すと、先にゴミ箱に入れた子も消える） | trash | T:routes.trash,routes.trashChats |
 | BASE-014 | ツールパネルの「ゴミ箱」で見て戻す | trash | E:trash-restore |
 | BASE-015 | 消した直後の知らせから元に戻す | trash | M |
 | BASE-016 | AI が消すときもゴミ箱へ（kickoff-trash） | trash | T:command,routes.trash |

@@ -18,7 +18,7 @@ import { withLazyTask } from "./lazyTask";
 import type { ChatTaskOf } from "@/features/chat/core/ports";
 
 /**
- * チャット（chats の表。エージェントとの会話。記録は events.ts）。Kickoff のゴミ箱に入れたチャット（trashed_at がある）は、get・一覧・子孫などのふだんの読み取りから外す（消したのと同じに見せる）。ゴミ箱から扱うのは trashedWith / untrash / purgeTrashed だけ。
+ * チャット（chats の表。エージェントとの会話。記録は events.ts）。Kickoff のゴミ箱に入れたチャット（trashed_at がある）は、get・一覧・子孫などのふだんの読み取りから外す（消したのと同じに見せる）。ゴミ箱から扱うのは trashedWith / trashedBelow / untrash / purgeTrashed だけ。
  * taskOf: 添えるタスクを決める関数（tasks が登録したもの。読まれたときに引く）。taskFailed: それが失敗したとき（チャットの task は null にする）
  */
 export function createChatStore(
@@ -180,6 +180,18 @@ export function createChatStore(
     /** そのゴミ箱の行と一緒に入れたチャット（深い方から） */
     trashedWith(itemId: string): Chat[] {
       return db.prepare("SELECT * FROM chats WHERE trashed_with = ? ORDER BY id DESC").all(itemId).map(toChat);
+    },
+    /** そのゴミ箱の行のチャットの子孫で、先に別の行に入れたもの（親を完全に消すと、親子のつながりで行ごと消えるので、一緒に片付ける） */
+    trashedBelow(itemId: string): { id: number; trashed_with: string }[] {
+      return db
+        .prepare(
+          `WITH RECURSIVE below(id) AS (
+             SELECT c.id FROM chats c JOIN chats p ON p.id = c.parent_chat_id WHERE p.trashed_with = ?
+             UNION SELECT c.id FROM chats c JOIN below b ON c.parent_chat_id = b.id
+           )
+           SELECT id, trashed_with FROM chats WHERE id IN (SELECT id FROM below) AND trashed_with <> ? ORDER BY id DESC`,
+        )
+        .all(itemId, itemId) as { id: number; trashed_with: string }[];
     },
     /**
      * ゴミ箱から戻す（そのゴミ箱の行と一緒に入れたチャット）。親がもう消えた・ゴミ箱にあるチャットは親のないチャットにする。戻したチャットを知らせて返す

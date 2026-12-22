@@ -11,16 +11,18 @@ const restoreSchema = z.object({ rename: z.boolean().optional() }) satisfies z.Z
 const purgeSchema = z.object({ ids: z.array(z.string().uuid()).min(1).max(5000) }) satisfies z.ZodType<TrashPurgeBody>;
 const GONE = "ゴミ箱にありません（もう消えたか、戻したあとです）";
 
-/** 画面に返す形（店の中だけの覚え書きは出さない） */
-const toApi = ({ details: _details, purge_started_at: _started, ...item }: StoredTrashItem): TrashItem => item;
-/** 一覧に出すもの（完全に消している途中のものは、もう戻せないので出さない） */
-const listed = (items: StoredTrashItem[]): TrashItem[] => items.filter((i) => i.purge_started_at === null).map(toApi);
-
 /**
  * Kickoff のゴミ箱。一覧はプロジェクトごと（AI が kickoff-trash で入れたばかりのものも取り込んでから返す）、
  * 元に戻すは戻した場所（同じ名前があれば 409 と TRASH_RESTORE_EXISTS。rename なら別の名前で戻す）。3 日で消えるのを待たずに、1 件・まとめて完全に消せる
  */
 export function trashRoutes<P extends { id: number }>({ projectParam, items, trashBin }: { projectParam: Param<P>; items: TrashStore; trashBin: TrashService }) {
+  /** 画面に返す形（店の中だけの覚え書きは出さない） */
+  const toApi = (stored: StoredTrashItem): TrashItem => {
+    const { details: _details, purge_started_at: _started, ...item } = stored;
+    return { ...item, nested_chats: trashBin.nestedChats(stored) };
+  };
+  /** 一覧に出すもの（完全に消している途中のものは、もう戻せないので出さない） */
+  const listed = (list: StoredTrashItem[]): TrashItem[] => list.filter((i) => i.purge_started_at === null).map(toApi);
   return implement(trashContract, {
     context: { projectId: projectParam, itemId: { parse: (raw: string) => raw } },
     "GET /api/projects/:projectId/trash": { run: async ({ projectId: project }) => (await trashBin.list(project.id)).map(toApi) },

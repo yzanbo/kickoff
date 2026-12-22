@@ -48,8 +48,8 @@ export function setupChatTrash(input: {
   };
   if (fileSnapshots) purged.push(() => fileSnapshots.sweep());
   const projectPurgeSteps: ProjectPurgeStep[] = [];
-  for (const def of [...chatTrashKinds(purgeDeps), projectTrashKind(trashBin, purgeDeps, projectPurgeSteps)]) trashBin.registerKind(def);
-  trashBin.useChats({ titlesOf, projectOf: (chatId) => store.chats.get(chatId)?.project_id ?? null });
+  for (const def of [...chatTrashKinds(trashBin, purgeDeps), projectTrashKind(trashBin, purgeDeps, projectPurgeSteps)]) trashBin.registerKind(def);
+  trashBin.useChats({ titlesOf, projectOf: (chatId) => store.chats.get(chatId)?.project_id ?? null, nestedCount: (itemId) => store.chats.trashedBelow(itemId).length });
   return {
     onChatsPurged: (fn) => void purged.push(fn),
     addProjectPurgeStep: (step) => void projectPurgeSteps.push(step),

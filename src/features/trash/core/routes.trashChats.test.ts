@@ -164,3 +164,64 @@ test("完全に消す: アプリの終了では、いまの 1 回分で止まり
   assert.deepEqual([left(), rows()], [250, 1]);
   assert.notEqual(store.trash.get(trash_id)?.purge_started_at, null);
 });
+
+/** 祖父母・親・子を、子 → 親 → 祖父母の順に別々にゴミ箱へ入れる（ゴミ箱には 3 行で並ぶ） */
+async function trashFamilyApart(ctx: ReturnType<typeof setup>) {
+  const { api, project, store } = ctx;
+  const make = (title: string, parent: number | null) => {
+    const { id } = store.chats.create({ project_id: project.id, provider: "claude", title, status: "completed", parent_chat_id: parent });
+    store.events.add(id, { type: "init", session_id: `sess-${title}` });
+    return id;
+  };
+  const top = make("祖父母", null);
+  const middle = make("親", top);
+  const chats = [top, middle, make("子", middle)];
+  const items: string[] = [];
+  for (const chatId of chats.toReversed()) items.unshift((await api("DELETE /api/chats/:chatId", { params: { chatId } })).body.trash_id);
+  const listed = async () => (await api("GET /api/projects/:projectId/trash", { params: { projectId: project.id } })).body;
+  const nested = async () => new Map((await listed()).map((i) => [i.id, i.nested_chats]));
+  const left = () => (store.db.prepare("SELECT count(*) AS n FROM chats WHERE project_id = ?").get(project.id) as { n: number }).n;
+  return { items, chats, listed, nested, left };
+}
+
+test("完全に消す: 親を消すと、先に別の行でゴミ箱に入れた子も孫も、その行・会話記録ごと消える。消す前に数を返す", async () => {
+  const ctx = setup({ features: ["trash", "chat", "projects", "notes"] });
+  const { items, listed, nested, left } = await trashFamilyApart(ctx);
+  const counts = await nested();
+  assert.deepEqual(items.map((id) => counts.get(id)), [2, 1, 0]);
+  assert.equal((await ctx.api("DELETE /api/trash/:itemId", { params: { itemId: items[0] } })).status, 204);
+  assert.deepEqual([await listed(), left()], [[], 0]);
+  assert.deepEqual(ctx.provider.discarded.flatMap((d) => d.sessionIds).sort(), ["sess-子", "sess-祖父母", "sess-親"].sort());
+});
+
+test("完全に消す: 子を先に元に戻せば、親を消しても残る（親のないチャットになる）", async () => {
+  const ctx = setup({ features: ["trash", "chat", "projects", "notes"] });
+  const { items, chats, nested, left } = await trashFamilyApart(ctx);
+  await ctx.api("POST /api/trash/:itemId/restore", { params: { itemId: items[2] }, body: {} });
+  assert.equal((await nested()).get(items[0]), 1);
+  await ctx.api("DELETE /api/trash/:itemId", { params: { itemId: items[0] } });
+  assert.equal(left(), 1);
+  assert.equal(ctx.store.chats.get(chats[2])?.parent_chat_id, null);
+});
+
+test("完全に消す: まとめて消すと、親と一緒に消えた子の行も数える。消している途中は子も戻せず、終了で止まったら、親にも子にも印が残る", async () => {
+  const ctx = setup({ features: ["trash", "chat", "projects", "notes"] });
+  const { api, store, trashBin } = ctx;
+  const all = await trashFamilyApart(ctx);
+  assert.deepEqual((await api("POST /api/trash/purge", { body: { ids: all.items } })).body, { purged: 3 });
+
+  const { items, chats, left } = await trashFamilyApart(ctx);
+  for (let i = 0; i < 450; i++) store.events.add(chats[2], { type: "text", text: `発言 ${i}` });
+  const done = trashBin.purge(store.trash.get(items[0])!);
+  // 子の記録を消している途中。親も子も、もう戻せない
+  for (const itemId of items) assert.equal((await api("POST /api/trash/:itemId/restore", { params: { itemId }, body: {} })).status, 409);
+  await done;
+  assert.deepEqual([left(), items.map((id) => store.trash.get(id))], [0, [null, null, null]]);
+
+  const again = await trashFamilyApart(ctx);
+  for (let i = 0; i < 450; i++) store.events.add(again.chats[2], { type: "text", text: `発言 ${i}` });
+  const stopped = assert.rejects(trashBin.purge(store.trash.get(again.items[0])!), { name: "AbortError" });
+  trashBin.close();
+  await stopped;
+  assert.ok(again.items.every((id) => store.trash.get(id)?.purge_started_at));
+});

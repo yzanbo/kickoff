@@ -143,10 +143,20 @@ export async function purgeChatsOf(deps: ChatPurgeDeps, itemId: string, signal: 
 
 /**
  * ゴミ箱の種類のうちチャットが扱うもの（チャットの行・ノート・プロジェクトのどれから戻しても、一緒に入れたチャットを戻し、本当に消すときは一緒に消す）。
+ * 先に別の行に入れた子孫のチャットも、親と一緒に本当に消す（その行・会話記録・添付も片付ける）。
  * ノートを別の名前で戻したら、ノートのチャットの note_path も付け替える。createChat が 1 つずつ trash の registerKind に渡す
  */
-export function chatTrashKinds(deps: ChatPurgeDeps): TrashKindDef[] {
-  const purge = (item: StoredTrashItem, signal: AbortSignal) => purgeChatsOf(deps, item.id, signal);
+export function chatTrashKinds(trashBin: Pick<TrashApi, "purge">, deps: ChatPurgeDeps): TrashKindDef[] {
+  const purge = async (item: StoredTrashItem, signal: AbortSignal) => {
+    const nested = [...new Set(deps.store.chats.trashedBelow(item.id).map((c) => c.trashed_with))];
+    // 途中で止まっても次の片付けが続きから消し、その間に子だけを戻せないように、先に全部へ印を付ける
+    if (nested.length > 0) for (const id of [item.id, ...nested]) deps.store.trash.startPurge(id, deps.clock.iso());
+    for (const id of nested) {
+      const child = deps.store.trash.get(id);
+      if (child) await trashBin.purge(child);
+    }
+    await purgeChatsOf(deps, item.id, signal);
+  };
   const file: TrashKindDef = {
     kind: "file",
     restore: (item, restoredPath) => {
