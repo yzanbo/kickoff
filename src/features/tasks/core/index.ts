@@ -104,15 +104,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     project: projectOf,
     archiveFamily: (chat) => archiveChatFamily({ store, requireIdle: (id, why) => runner.requireIdle(id, why) }, chat),
   });
-  // chat は決められなかったときに null にして知らせを止めないので、なぜ決められなかったかはここで残す
-  deps.chat.provideTaskOf((chat) => {
-    try {
-      return chats.taskOf(chat);
-    } catch (err) {
-      k.log.warn("チャットのタスクを決められませんでした", err);
-      return null;
-    }
-  });
+  deps.chat.provideTaskOf((chat) => chats.taskOf(chat));
   // タスクの「＋」で始めた新しいチャット（チャットのルートの task_number）は、作る前にタスクを確かめ、最初の作業の前に人がつないだことにする
   deps.chat.provideTaskLinker({
     check: (project, number) => void service.require(project, number),

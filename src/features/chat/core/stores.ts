@@ -17,12 +17,19 @@ import type { ChatTaskOf, RememberedSessionIds } from "./ports";
 /**
  * チャットの表の店（チャット・記録・送信待ち・Kickoff が作ったセッション・記録を変えた知らせ）。
  * remembered: chat の表のほかで覚えているセッション（providerSwitch の離れた AI のセッション。会話記録を片付けるかの判定に足す）。
- * taskOf: チャットに添えるタスクを決める関数（tasks が登録したもの。読まれたときに引く）
+ * taskOf: チャットに添えるタスクを決める関数（tasks が登録したもの。読まれたときに引く）。taskFailed: それが失敗したとき
  */
-export function createChatStores(db: DatabaseSync, onChange: Notify, settings: Pick<Kernel["settings"], "get">, remembered: RememberedSessionIds, taskOf?: () => ChatTaskOf | null) {
+export function createChatStores(
+  db: DatabaseSync,
+  onChange: Notify,
+  settings: Pick<Kernel["settings"], "get">,
+  remembered: RememberedSessionIds,
+  taskOf?: () => ChatTaskOf | null,
+  taskFailed?: (err: unknown) => void,
+) {
   /** 記録を足す以外の形で変えた知らせ（巻き戻し・セッションの付け替え・チャットの削除。コアの索引の覚えを捨てる合図） */
   const logRevisions = createLogRevisions();
-  const chats = createChatStore(db, onChange, logRevisions, settings.get, taskOf);
+  const chats = createChatStore(db, onChange, logRevisions, settings.get, taskOf, taskFailed);
   const stores = {
     chats,
     events: { ...createEventStore(db, onChange, chats.get, remembered, logRevisions), forSubagents: (chatId: number) => readSubagentEvents(db, chatId) },

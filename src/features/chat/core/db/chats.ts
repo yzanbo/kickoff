@@ -18,7 +18,7 @@ import type { ChatTaskOf } from "@/features/chat/core/ports";
 
 /**
  * チャット（chats の表。エージェントとの会話。記録は events.ts）。Kickoff のゴミ箱に入れたチャット（trashed_at がある）は、get・一覧・子孫などのふだんの読み取りから外す（消したのと同じに見せる）。ゴミ箱から扱うのは trashedWith / untrash / purgeTrashed だけ。
- * taskOf: 添えるタスクを決める関数（tasks が登録したもの。読まれたときに引く）
+ * taskOf: 添えるタスクを決める関数（tasks が登録したもの。読まれたときに引く）。taskFailed: それが失敗したとき（チャットの task は null にする）
  */
 export function createChatStore(
   db: DatabaseSync,
@@ -26,14 +26,15 @@ export function createChatStore(
   revisions: LogRevisions | undefined,
   settings: () => Pick<AppSettings, "sandbox_enabled_by_default" | "edit_scope_enabled_by_default">,
   taskOf: () => ChatTaskOf | null = () => null,
+  taskFailed: (err: unknown) => void = () => {},
 ) {
   // 行 ⇄ アプリの型は表の列の宣言（chatsTable）から（真偽値は 0 / 1。店の中だけの列は Chat に出さない。task は表の外から決める）
   const rows = chatsTable.on(db);
-  const toChat = (row: unknown): Chat => withLazyTask(rows.fromRow(row as Record<string, SQLOutputValue>) satisfies Omit<Chat, "task">, taskOf);
+  const toChat = (row: unknown): Chat => withLazyTask(rows.fromRow(row as Record<string, SQLOutputValue>) satisfies Omit<Chat, "task">, taskOf, taskFailed);
   // 表の店の get はゴミ箱のチャットを外し、文を覚えて使い回す（家系をたどると先祖ごとに呼ばれるため）
   const get = (id: number): Chat | undefined => {
     const row = rows.get(id);
-    return row ? withLazyTask(row satisfies Omit<Chat, "task">, taskOf) : undefined;
+    return row ? withLazyTask(row satisfies Omit<Chat, "task">, taskOf, taskFailed) : undefined;
   };
   /** 1 列だけ変えて、変更を知らせる（最後に動いた時刻は進めない: 並び順を変えない操作に使う） */
   const setColumn = (id: number, column: "unread" | "pinned" | "group_id", value: number | null): Chat => {

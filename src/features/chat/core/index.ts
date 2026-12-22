@@ -129,6 +129,8 @@ export interface ChatApi {
   provideDetach(port: ChatDetachPort): void;
   /** チャットに添えるタスク（Chat の task）を決める関数を受ける（tasks が createTasks の中で登録する。なければどのチャットも null） */
   provideTaskOf(fn: ChatTaskOf): void;
+  /** チャットに添えるタスク。決められなければ投げる（Chat の task は null になる。「タスクがない」と取り違えると困る判定で使う） */
+  requireTaskOf: ChatTaskOf;
   /** 新しいチャットを作るときにタスクへつなぐ関数を受ける（tasks が createTasks の中で登録する。なければ task_number を断る） */
   provideTaskLinker(linker: ChatTaskLinker): void;
   /** AI の切り替えの準備と確定を受ける（providerSwitch が createProviderSwitch の中で登録する） */
@@ -161,7 +163,9 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
   let taskOf: ChatTaskOf | null = null;
   let taskLinker: ChatTaskLinker | null = null;
   const store: ChatStoreDeps = {
-    ...createChatStores(k.db, (e) => bus.publish(e), k.settings, deps.providerHandoff.rememberedSessions, () => taskOf),
+    ...createChatStores(k.db, (e) => bus.publish(e), k.settings, deps.providerHandoff.rememberedSessions, () => taskOf, (err) =>
+      k.log.warn("チャットのタスクを決められませんでした", err),
+    ),
     db: k.db,
     settings: k.settings,
     projects: deps.projects.store,
@@ -251,6 +255,7 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
       sessionTrash,
       provideDetach: (port) => runner.provide({ detach: port }),
       provideTaskOf: (fn) => void (taskOf = fn),
+      requireTaskOf: (chat) => taskOf?.(chat) ?? null,
       provideTaskLinker: (linker) => void (taskLinker = linker),
       provideProviderSwitch: (port) => runner.provide({ providerSwitch: port }),
       provideTrustGate: (gate) => runner.provide({ trustGate: gate }),
