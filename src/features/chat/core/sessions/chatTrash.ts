@@ -39,6 +39,11 @@ export interface ChatPurgeDeps {
   remembered?: RememberedSessions;
 }
 
+/** ゴミ箱の種類の扱いに使うもの（runner: 戻すチャットの作業場所を使い始めると登録する） */
+export interface ChatTrashKindDeps extends ChatPurgeDeps {
+  runner: { enterWorkplace<T>(folder: string | null | undefined, fn: () => Promise<T>): Promise<T> };
+}
+
 /** 子孫も一緒にゴミ箱へ入れる（どれかが作業中なら 409）。入れたゴミ箱の行を返す */
 export function trashChat(deps: ChatTrashDeps, chat: Chat, opts: { byChatId?: number | null } = {}): StoredTrashItem {
   const { item, ids } = trashChatRows(deps, chat, opts);
@@ -115,6 +120,15 @@ export function restoreChatsOf(store: Pick<ChatStoreDeps, "chats">, itemId: stri
 }
 
 /**
+ * チャットを戻す手順を、その作業場所を使い始める登録で包む。片付け中のワークツリーのチャットが 1 つでもあれば、何も戻さずに断る
+ * （片付けはゴミ箱のチャットを数えていないので、戻すと、消えるフォルダを指したまま作業を始められる）
+ */
+export function whileRestoringChats<T>(deps: Pick<ChatTrashKindDeps, "store" | "runner">, item: StoredTrashItem, run: () => Promise<T>): Promise<T> {
+  const folders = new Set(deps.store.chats.trashedWith(item.id).map((c) => c.worktree_path));
+  return [...folders].reduce<() => Promise<T>>((next, folder) => () => deps.runner.enterWorkplace(folder, next), run)();
+}
+
+/**
  * ゴミ箱の行と一緒に入れたチャットを本当に消す。記録が消える前に AI の会話と添付の候補を集め、行を消したあとで、
  * 残ったチャットが使っていないものだけを消す（ゴミ箱を通さない）。記録は少しずつ消す（1 回ごとにほかの処理へ順番を渡す）。
  * 途中で止めたか落ちたら、次の片付けが続きから消す。会話は記録から読み取るので、記録が欠ける前に覚えに足しておき、
@@ -156,7 +170,8 @@ export async function purgeChatsOf(deps: ChatPurgeDeps, itemId: string, ctx: Pur
  * 先に別の行に入れた子孫のチャットも、親と一緒に本当に消す（その行・AI の会話・添付も片付ける）。
  * ノートを別の名前で戻したら、ノートのチャットの note_path も付け替える。createChat が 1 つずつ trash の registerKind に渡す
  */
-export function chatTrashKinds(trashBin: Pick<TrashApi, "purge">, deps: ChatPurgeDeps): TrashKindDef[] {
+export function chatTrashKinds(trashBin: Pick<TrashApi, "purge">, deps: ChatTrashKindDeps): TrashKindDef[] {
+  const whileRestoring: TrashKindDef["whileRestoring"] = (item, run) => whileRestoringChats(deps, item, run);
   const purge = async (item: StoredTrashItem, ctx: PurgeContext) => {
     const nested = [...new Set(deps.store.chats.trashedBelow(item.id).map((c) => c.trashed_with))];
     // 途中で止まっても次の片付けが続きから消し、その間に子だけを戻せないように、先に全部へ印を付ける
@@ -169,6 +184,7 @@ export function chatTrashKinds(trashBin: Pick<TrashApi, "purge">, deps: ChatPurg
   };
   const file: TrashKindDef = {
     kind: "file",
+    whileRestoring,
     restore: (item, restoredPath) => {
       const restored = restoreChatsOf(deps.store, item.id);
       const note = "note" in item.details ? (item.details.note ?? null) : null;
@@ -179,5 +195,5 @@ export function chatTrashKinds(trashBin: Pick<TrashApi, "purge">, deps: ChatPurg
     },
     purge,
   };
-  return [{ kind: "chat", restore: (item) => void restoreChatsOf(deps.store, item.id), purge }, file];
+  return [{ kind: "chat", whileRestoring, restore: (item) => void restoreChatsOf(deps.store, item.id), purge }, file];
 }

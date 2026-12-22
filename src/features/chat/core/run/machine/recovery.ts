@@ -166,8 +166,8 @@ export function recoveryStep(s: ChatRunState, e: Extract<RunEvent, { type: Recov
     case "forget_interrupted":
       return forgetInterrupted(s, effects);
     case "answer_restart":
-      // 片付け中は答えを受けない（確かめのカードを残し、片付けのあとで答え直せるように）
-      return env.workplaceHeld() ? s : answerRestart(s, e, env, effects);
+      // 片付け中は、作業を始める答えを受けない（確かめのカードを残し、片付けのあとで答え直せるように）。止めておくは何も始めないので受ける
+      return e.action !== "pause" && env.workplaceHeld() ? s : answerRestart(s, e, env, effects);
     case "workplace_released":
       return workplaceReleased(s, env, effects);
     case "drop_waiting":

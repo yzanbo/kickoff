@@ -8,9 +8,10 @@ import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
  * 子チャットの作業の最後の返答を、直接の親チャットに渡す（引用・見出しは付けず、返答のまま）。via:
  * composer = 親の入力欄に入れる（入れるのは画面。ここは渡す文を返して記録するだけ）/ send = 今すぐ送る（親が作業していなければ送り、作業中なら伝える）/
  * queue = 親の送信待ちの最後に足す（作業していなくても送らない）。親の発言には出どころ handoff_from を付け、子には渡したことの記録 handoff を残し、子を既読にする。
+ * keepWhenHeld = 作業場所の片付け中の親へも、断らずに送信待ちへ留める（自動で渡すとき。断ると、頼んだまとめが知らせもなく届かない）。
  * 親のないチャット・最後まで終わっていない作業・返答のない作業は 400、親が見つからなければ 404、親がアーカイブ済みなら 409
  */
-export async function handBackToParent(deps: { store: Pick<ChatStoreDeps, "chats" | "events" | "projects">; runner: ChatRunPort }, child: Chat, { via, turn_event_id }: HandoffBody): Promise<HandoffResult> {
+export async function handBackToParent(deps: { store: Pick<ChatStoreDeps, "chats" | "events" | "projects">; runner: ChatRunPort }, child: Chat, { via, turn_event_id }: HandoffBody, { keepWhenHeld = false }: { keepWhenHeld?: boolean } = {}): Promise<HandoffResult> {
   const { store, runner } = deps;
   if (child.parent_chat_id === null) throw new Invalid("親チャットのないチャットからは渡せません");
   const parent = store.chats.get(child.parent_chat_id);
@@ -24,7 +25,7 @@ export async function handBackToParent(deps: { store: Pick<ChatStoreDeps, "chats
   if (text === null) throw new Invalid("この作業には渡す返答がありません");
   const marks = { handoff_from: { chat_id: child.id, title: chatName(child, "ui") } };
   let sent: HandoffResult["sent"] = null;
-  if (via === "send") sent = (await runner.message(parent.id, { text, ...marks, when: "now" })).result;
+  if (via === "send") sent = (await runner.message(parent.id, { text, ...marks, when: "now" }, { keepWhenHeld })).result;
   else if (via === "queue") {
     await runner.message(parent.id, { text, ...marks, when: "later", hold: true });
     sent = "queued";

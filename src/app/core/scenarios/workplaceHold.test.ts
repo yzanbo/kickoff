@@ -5,7 +5,7 @@ import { setImmediate as nextTurn } from "node:timers/promises";
 import { test } from "vitest";
 import { WORKPLACE_HELD_NOTE } from "@shared/foundation/workplaceHold";
 import { setup, until } from "@/app/core/testing/testServer";
-import { chatOf, eventsOf, isBusy, noticesOf, sendAndWait } from "@/features/chat/core/testing";
+import { chatOf, eventsOf, isBusy, liveOf, noticesOf, sendAndWait } from "@/features/chat/core/testing";
 import { allowCarry, busyTurn, mainChat } from "@/features/workplaceMove/core/testing";
 import { gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
@@ -160,4 +160,48 @@ test("AI が予約した作業場所の移動は、移す先が片付け中な�
   hold.release();
   await until(async () => (await chatOf(ctx, chatId)).worktree_path === wt && !(await isBusy(ctx, chatId)));
   assert.ok(!(await noticesOf(ctx, chatId)).some((text) => text.includes("できませんでした")));
+});
+
+test("片付け中のワークツリーのチャットは、ゴミ箱から戻せない（チャット・ノート・プロジェクトのどれから戻しても、何も動かさずに断る）。印が外れたら戻せる", async () => {
+  const ctx = setup();
+  const { api, project } = ctx;
+  const { chatId, wt } = await worktreeChat(ctx);
+  const params = { projectId: project.id };
+  await api("POST /api/projects/:projectId/notes", { params, body: { path: "戻す.md", content: "# 戻す\n" } });
+  const noteChat = (await api("POST /api/projects/:projectId/note/chat", { params, body: { path: "戻す.md", text: "ノートで" } })).body.id;
+  await until(async () => !(await isBusy(ctx, noteChat)));
+  assert.equal((await api("POST /api/chats/:chatId/workplace", { params: { chatId: noteChat }, body: { worktree_path: wt } })).status, 200);
+  assert.equal(usersOf(ctx, wt), 2);
+  const refusedThenRestored = async (itemId: string) => {
+    const left = usersOf(ctx, wt);
+    assert.ok(left < 2);
+    const hold = ctx.runner.holdWorkplace({ roots: [wt], chatIds: [] });
+    const refused = await api("POST /api/trash/:itemId/restore", { params: { itemId }, body: {} });
+    assert.deepEqual([refused.status, JSON.stringify(refused.body).includes(WORKPLACE_HELD_NOTE)], [409, true], JSON.stringify(refused.body));
+    assert.equal(usersOf(ctx, wt), left);
+    hold.release();
+    const restored = await api("POST /api/trash/:itemId/restore", { params: { itemId }, body: {} });
+    assert.equal(restored.status, 200, JSON.stringify(restored.body));
+    assert.equal(usersOf(ctx, wt), 2);
+  };
+  await refusedThenRestored((await api("DELETE /api/chats/:chatId", { params: { chatId } })).body.trash_id);
+  await refusedThenRestored((await api("DELETE /api/projects/:projectId/note", { params, query: { path: "戻す.md" } })).body.trash_id);
+  await refusedThenRestored((await api("DELETE /api/projects/:projectId", { params })).body.trash_id);
+});
+
+test("「書けたら渡す」のまとめは、親が片付け中でも消えずに親の送信待ちに留まり、終わったら送る。人が渡すのは断る", async () => {
+  const ctx = setup();
+  const { api } = ctx;
+  const { chatId } = await worktreeChat(ctx);
+  const child = await sendAndWait(ctx, { projectId: ctx.project.id, text: "子", parentChatId: chatId });
+  const hold = ctx.runner.holdWorkplace({ roots: [], chatIds: [chatId] });
+  ctx.provider.emits = [{ type: "text", text: "まとめ" }];
+  await api("POST /api/chats/:chatId/messages", { params: { chatId: child }, body: { text: "依頼文を書いて", handoff_request: true, handoff_auto: "send" } });
+  await until(async () => (await liveOf(ctx, chatId)).queue.messages.at(-1)?.text === "まとめ");
+  assert.equal(await isBusy(ctx, chatId), false);
+  const byHand = await api("POST /api/chats/:chatId/handoff", { params: { chatId: child }, body: { via: "send", turn_event_id: await lastResult(ctx, child) } });
+  assert.equal(byHand.status, 409);
+  hold.release();
+  await until(async () => (await eventsOf(ctx, chatId)).some((e) => e.type === "user" && e.data.text === "まとめ"));
+  await until(() => ctx.runner.stats().running === 0);
 });

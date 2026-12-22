@@ -14,7 +14,7 @@ interface Due {
  * 子チャットの作業が最後まで終わったら、その作業が「書けたら渡す」の頼みに答えたものかを見て（autoHandoffVia）、親チャットに渡す。
  * 今すぐ送る・送信待ちはここで渡す。入力欄に入れるのは画面なので child_handoff_due で頼む（受ける画面がなければ渡さずに残り、作業の終わりのボタンで渡せる）。
  * 渡すのは、チャットが作業中でなくなってから（作業の終わりの記録は、状態が変わるより先に届く。先に渡すと、渡して既読にしたあとで未読が付く）。
- * 渡せなかったとき（親がアーカイブ済みなど）は何もしない（作業の終わりのボタンで渡すと、理由が出る）。止める関数を返す
+ * 親が作業場所の片付け中なら、送信待ちに留めて片付けのあとに送る。渡せなかったとき（親がアーカイブ済みなど）は何もしない（作業の終わりのボタンで渡すと、理由が出る）。止める関数を返す
  */
 export function watchAutoHandBack(deps: { bus: Bus; store: Pick<ChatStoreDeps, "chats" | "events" | "projects">; runner: ChatRunPort }): () => void {
   const { bus, store, runner } = deps;
@@ -24,7 +24,7 @@ export function watchAutoHandBack(deps: { bus: Bus; store: Pick<ChatStoreDeps, "
     const chat = store.chats.get(chatId);
     if (!chat || chat.parent_chat_id === null || chat.status !== "completed") return;
     if (due.via === "composer") bus.publish({ type: "child_handoff_due", project_id: chat.project_id, chat_id: chat.id, turn_event_id: due.turnEventId });
-    else void handBackToParent({ store, runner }, chat, { via: due.via, turn_event_id: due.turnEventId }).catch(() => {});
+    else void handBackToParent({ store, runner }, chat, { via: due.via, turn_event_id: due.turnEventId }, { keepWhenHeld: true }).catch(() => {});
   };
   return bus.subscribe((e) => {
     if (e.type === "chat_deleted") return void waiting.delete(e.id);

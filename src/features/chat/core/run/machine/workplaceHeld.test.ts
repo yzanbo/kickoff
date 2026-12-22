@@ -171,8 +171,26 @@ test("再開: 通信・時刻の待ちは待ったまま。「再開する」と
   assert.equal(run(STATES.再開するか聞いている, [{ type: "answer_recovery", allow: false }], true).s.gates.recovery, null);
 });
 
-test("起動したときの確かめ: 片付け中の答えは受けず、カードを残す", () => {
-  for (const event of EVENTS.answer_restart) assert.deepEqual(run(STATES.起動したときの確かめ, [event], true).s, STATES.起動したときの確かめ);
+test("片付けがチャットの作業場所を移している間（会話を写す準備）も、人の指示は断る。中から送るものは留め、印が外れたら送る", () => {
+  const moving = idle({ phase: { kind: "preparing", why: "move_workplace", stopRequested: false } });
+  const events: RunEvent[] = [...(["idle", "now", "later"] as const).map((when): RunEvent => ({ type: "send", when, message: msg("あ") })), ...EVENTS.queue_send, { type: "compact" }, { type: "clear", pump: true }];
+  for (const event of events) {
+    const done = run(moving, [event], true);
+    assert.deepEqual([kinds(done.effects), done.s], [[refused], moving], JSON.stringify(event));
+  }
+  const inner = run(moving, [{ type: "send", when: "now", message: msg("中から"), keepWhenHeld: true }, { type: "prepared" }], true);
+  assert.deepEqual([kinds(inner.effects), later(inner.s)], [["reply:queued"], ["中から"]]);
+  assert.deepEqual(kinds(run(inner.s, [{ type: "workplace_released" }], false).effects), ["start:中から"]);
+  // 片付けでない移し（利用者が移す）と、AI の作業の終わりの片付けの間は、いままでどおり預かる
+  assert.deepEqual(kinds(run(moving, [{ type: "send", when: "now", message: msg("あ") }], false).effects), ["reply:held"]);
+  assert.deepEqual(kinds(run(STATES.作業の終わりにすることの途中, [{ type: "send", when: "now", message: msg("あ") }], true).effects), ["reply:held"]);
+});
+
+test("起動したときの確かめ: 片付け中は、作業を始める答えを受けずカードを残す。止めておくは受け、印が外れても動かさない", () => {
+  for (const action of ["send", "continue"] as const) assert.deepEqual(run(STATES.起動したときの確かめ, [{ type: "answer_restart", action, agents: [] }], true).s, STATES.起動したときの確かめ);
+  const paused = run(STATES.起動したときの確かめ, [{ type: "answer_restart", action: "pause", agents: [] }], true);
+  assert.deepEqual([paused.s.gates.restart, paused.s.outbox.paused, later(paused.s), kinds(paused.effects)], [null, true, ["1"], ["resume_pending", "acknowledge_failure"]]);
+  assert.deepEqual(kinds(run(paused.s, [{ type: "workplace_released" }], false).effects), []);
 });
 
 test("待っている再開をやめる: 数えるものは全部やめて数えなくなり、指示は順番のまま止めた送信待ちに残る。作業中なら何もしない", () => {
