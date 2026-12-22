@@ -105,6 +105,8 @@ export class FakeProvider extends FakeProviderBase {
   lastGate: ToolGate | null = null;
   /** 最後の実行に渡したモデル（一覧にないモデルを外す確かめに使う） */
   lastModel: string | null = null;
+  /** 最後の実行に渡した、前の作業で分かったコンテキストの上限（前のモデルの上限を渡さない確かめに使う） */
+  lastKnownWindow: number | null = null;
   /** 最後の実行で止めて始めた作業場所の MCP（なければ空）と、作業の途中で起動を頼まれた MCP（頼まれた順） */
   lastStoppedMcps: NonNullable<ProviderTurnParams["stoppedMcps"]> = [];
   startedMcps: NonNullable<ProviderTurnParams["stoppedMcps"]> = [];
@@ -114,12 +116,13 @@ export class FakeProvider extends FakeProviderBase {
   /** モデルの一覧（テストで入れる。なければ一覧を持たない AI） */
   models?: () => Promise<ModelOption[]>;
   async run(
-    params: { cwd: string; model?: string | null; prompt: string; promptId?: string; resumeSessionId: string | null; additionalDirectories: string[]; systemPrompt: string; preCompact?: ProviderTurnParams["preCompact"]; turnContext?: string | null; gate?: ToolGate; images?: ProviderTurnParams["images"]; stoppedMcps?: ProviderTurnParams["stoppedMcps"] },
+    params: { cwd: string; model?: string | null; prompt: string; promptId?: string; resumeSessionId: string | null; additionalDirectories: string[]; systemPrompt: string; preCompact?: ProviderTurnParams["preCompact"]; turnContext?: string | null; gate?: ToolGate; images?: ProviderTurnParams["images"]; stoppedMcps?: ProviderTurnParams["stoppedMcps"]; knownContextWindow?: number | null },
     cb: Pick<ProviderCallbacks, "emit" | "background" | "compacting" | "context" | "control" | "retry" | "preCompactSent" | "mcpStatus" | "todos" | "autoCompactMeasured">,
     signal: AbortSignal,
   ): Promise<ProviderTurnResult> {
     this.lastCwd = params.cwd;
     this.lastModel = params.model ?? null;
+    this.lastKnownWindow = params.knownContextWindow ?? null;
     this.preCompacts.push(params.preCompact ?? null);
     if (params.preCompact && this.preCompactSentId) cb.preCompactSent?.(this.preCompactSentId);
     this.lastDirs = params.additionalDirectories;

@@ -123,11 +123,11 @@ export async function runClaudeTurn(deps: ClaudeRunDeps, params: ProviderTurnPar
     // MCP サーバーの様子（Kickoff の道具は除く）。作業の初め（init）・途中で起動したとき・つなぎ直したときに読む
     mcpStatus = cb.mcpStatus ? createMcpStatusWatcher(q, cb.mcpStatus, new Set(tools.map((t) => t.name))) : null;
     const refreshMcps = () => mcpStatus?.refresh();
-    // 自動圧縮の枠と始まる位置（作業の初めと、圧縮したあとに読む）
-    compactMeasure = createCompactMeasure(q, ({ model, ...measure }) => {
+    // 自動圧縮の枠と始まる位置（作業の初め・初めの返答・圧縮のあとに読む）
+    compactMeasure = createCompactMeasure(q, params.autoCompactTokens !== null, ({ model, ...measure }, settled) => {
       if (model) tracker.noteModel(model);
       preCompact?.noteWindow(measure.window);
-      cb.autoCompactMeasured?.(measure);
+      if (settled) cb.autoCompactMeasured?.(measure);
     });
     // 作業中の発言の足し方と、裏の作業の止め方と、止めて始めた MCP の起動の仕方と、MCP のつなぎ直し方を Runner に渡す
     cb.control?.({
@@ -143,8 +143,12 @@ export async function runClaudeTurn(deps: ClaudeRunDeps, params: ProviderTurnPar
     for await (const msg of q) {
       // 1 件の処理に名前を付けて詰まりの見張りに知らせる（system/stallWatch.ts）
       const handleStart = syncStart();
-      if (msg.type === "system" && msg.subtype === "init") refreshMcps();
-      if (msg.type === "system" && (msg.subtype === "init" || msg.subtype === "compact_boundary")) compactMeasure.refresh();
+      if (msg.type === "system" && msg.subtype === "init") {
+        refreshMcps();
+        compactMeasure.refresh("init");
+      }
+      if (msg.type === "system" && msg.subtype === "compact_boundary") compactMeasure.refresh(msg.compact_metadata.trigger === "manual" ? "manual_compact" : "auto_compact");
+      if (msg.type === "assistant" && msg.parent_tool_use_id === null) compactMeasure.noteReply(msg.message.id);
       const notes = tracker.note(msg);
       if (notes.retry !== undefined) cb.retry?.(notes.retry);
       if (notes.overage !== undefined) cb.spending?.({ in_use: notes.overage });

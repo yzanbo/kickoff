@@ -8,6 +8,7 @@ import type { Approval, ApprovalDecision, Question } from "@shared/chat/approval
 import type { ChatEvent, ChatEventData } from "@shared/chat/chatEvent";
 import { DRAWING_TOOLS } from "@shared/chat/indexedTools";
 import type { CompactTrigger } from "@shared/ai/turnEvents";
+import { NO_COMPACT_MEASURE } from "@shared/chat/contextLimits";
 import type { Chat } from "@shared/chat/types";
 import type { ProviderCallbacks } from "@/features/ai/core/index";
 import type { RunnerDeps } from "@/features/chat/core/run/runner";
@@ -67,6 +68,15 @@ function loadLastTodoSnapshot(store: RunnerDeps["store"], chatId: number, sessio
 }
 
 /**
+ * 圧縮だけの実行で圧縮したら、上限が「既定」のチャットの実測を消す（既定の枠は会話が長いと広がり、短くなると戻るので、圧縮の前に読んだ値は当てにならない。プロバイダーがこのあと次の枠を知らせなければ、次のやり取りで読み直す）。
+ * 上限を選んだチャットの枠は会話の長さで変わらないので残す
+ */
+function forgetDefaultMeasure(store: RunnerDeps["store"], chatId: number): void {
+  const chat = store.chats.get(chatId);
+  if (chat?.auto_compact_tokens === null && chat.context_auto_compact_window !== null) store.chats.update(chatId, NO_COMPACT_MEASURE);
+}
+
+/**
  * プロバイダーからの知らせ: 途中経過は配るだけ、作業中の様子は run に書き（殻が画面に配る）、イベントは記録、承認依頼は回答を待つ（待つ間は回答待ち）
  */
 export function callbacksFor(
@@ -83,6 +93,8 @@ export function callbacksFor(
   const chatId = chat.id;
   const projectId = chat.project_id;
   const lastTodos = new Map<string, LoadedTodoSnapshot>();
+  // 会話の圧縮だけをする実行（圧縮のボタン・圧縮前指示のあとの圧縮・チャット欄の /compact）
+  const compactOnly = compact || compactTrigger === "manual";
   return {
     subagentProgress: (subagent) => {
       bus?.publish({ type: "chat_subagent", project_id: projectId, chat_id: chatId, subagent });
@@ -146,6 +158,7 @@ export function callbacksFor(
       const saved = recordEvent(store, runtime, event.type === "compact" && compact ? { ...event, trigger: compactTrigger } : event);
       // 圧縮した（記録を残してから）: 圧縮後指示があれば、預かった指示の先頭に置く（step の compacted）
       if (event.type === "compact") runtime.dispatch({ type: "compacted", post: postCompactText, compactRun: compact });
+      if (event.type === "compact" && compactOnly) forgetDefaultMeasure(store, chatId);
       onRecord(saved);
       // 作業中でも、AI の文章の返答が届いたら未読にする（一番下まで見ると既読。要約の途中経過では付けない）
       if (!compact && isUnreadEvent(saved) && !store.chats.get(chatId)?.unread) store.chats.setUnread(chatId, true);

@@ -29,6 +29,12 @@ export const CLAUDE_ENV = {
   tmpDir: "CLAUDE_CODE_TMPDIR",
 } as const;
 
+/**
+ * getContextUsage の答えの autoWindowAhead（次の要求から使う自動圧縮の枠）。Claude Code は既定の枠を最初の返答が届くまで決めず、それまでは
+ * モデルの上限をそのまま枠として答える。1 回目の返答のあとはこの項目で次の枠を知らせ、2 回目の要求からは枠そのものが変わる
+ */
+export const nextCompactWindow = (usage: object): unknown => ("autoWindowAhead" in usage ? usage.autoWindowAhead : undefined);
+
 /** Claude Code が会話記録を置くフォルダ（CLAUDE_CONFIG_DIR があればその中） */
 export const claudeProjectsDir = (env: NodeJS.ProcessEnv = process.env): string => join(env[CLAUDE_ENV.configDir] || join(homedir(), ".claude"), "projects");
 

@@ -75,6 +75,27 @@ test("自動圧縮の実測: 作業を始めたあとに上限・モデルが変
   }
 });
 
+test("圧縮だけの実行で圧縮したら、上限が既定なら前の実測を消し（次の枠が分かれば入れ替え）、上限を選んでいれば残す", async () => {
+  const { project, store, runner, provider } = setup({ features: ["chat"] });
+  /** 実測のあるチャットで圧縮し、残った枠を返す */
+  const after = async (tokens: number | null, compact: (chatId: number) => Promise<unknown>) => {
+    const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "c", status: "completed", auto_compact_tokens: tokens });
+    store.chats.update(chat.id, { session_id: "s1", context_auto_compact_window: tokens ?? 900_000, context_auto_compact_threshold: (tokens ?? 900_000) - 33_000, context_auto_compact_enabled: true });
+    await compact(chat.id);
+    await until(() => !runner.isBusy(chat.id));
+    return store.chats.get(chat.id)!.context_auto_compact_window;
+  };
+  const byButton = (chatId: number) => runner.compact(chatId);
+  const byText = (chatId: number) => runner.message(chatId, { text: "/compact" });
+  assert.equal(await after(null, byButton), 900_000, "圧縮できなかったら、前の実測のまま");
+  provider.emitCompactOnCompact = true;
+  assert.equal(await after(null, byButton), null);
+  assert.equal(await after(null, byText), null);
+  assert.equal(await after(200_000, byButton), 200_000);
+  provider.autoCompactMeasure = { window: 400_000, threshold: 367_000, enabled: true };
+  assert.equal(await after(null, byButton), 400_000);
+});
+
 test("モデルを変えて送ると、前のモデルのコンテキストの上限と自動圧縮の実測を消す。変えていない・書いていないなら残す", async () => {
   const { call, project, store, runner } = setup({ features: ["chat"] });
   const known = { context_window: 1_000_000, context_auto_compact_window: 400_000, context_auto_compact_threshold: 367_000, context_auto_compact_enabled: true };
@@ -97,7 +118,7 @@ test("モデルを変えて送ると、前のモデルのコンテキストの�
   assert.deepEqual(await after({ model: null }), kept);
 });
 
-test("その AI の一覧にないモデルを既定に直して動かすときも前の上限を消し、直したあとのモデルで読んだ実測は残す", async () => {
+test("その AI の一覧にないモデルを既定に直して動かすときも前の上限を消し（AI にも渡さない）、直したあとのモデルで読んだ実測は残す", async () => {
   const { project, store, runner, provider } = setup({ features: ["chat"] });
   provider.models = async () => [{ value: "known", label: "known", description: "", efforts: [], supports_auto_mode: true, supports_fast_mode: false }];
   provider.autoCompactMeasure = { window: 200_000, threshold: 167_000, enabled: true };
@@ -107,6 +128,7 @@ test("その AI の一覧にないモデルを既定に直して動かすとき�
   await until(() => !runner.isBusy(chat.id));
   const c = store.chats.get(chat.id)!;
   assert.deepEqual([c.model, c.context_window, c.context_auto_compact_window], [null, null, 200_000]);
+  assert.equal(provider.lastKnownWindow, null);
 });
 
 test("PUT /api/chats/:chatId/auto-compact: 上限を変えて前の上限の実測を消し、並び順は変えずに 1 回だけ知らせる。同じ値なら何もしない", async () => {
@@ -129,13 +151,20 @@ test("PUT /api/chats/:chatId/auto-compact: 上限を変えて前の上限の実�
 test("PUT /api/chats/:chatId/auto-compact: 作業中も変えられ、いまの作業が前の上限で読んだ実測は残さない", async () => {
   const { api, project, store, runner, provider } = setup({ features: ["chat"] });
   const release = provider.hold();
+  const run = provider.run.bind(provider);
+  let measured: Parameters<typeof run>[1]["autoCompactMeasured"];
+  provider.run = (params, cb, signal) => {
+    measured = cb.autoCompactMeasured;
+    return run(params, cb, signal);
+  };
   const chatId: number = (await api("POST /api/projects/:projectId/chats", { params: { projectId: project.id }, body: { text: "x" } })).body.id;
   await until(() => provider.prompts.length === 1);
   assert.equal((await api("PUT /api/chats/:chatId/auto-compact", { params: { chatId }, body: { auto_compact_tokens: 200_000 } })).status, 200);
   assert.ok(runner.isBusy(chatId));
+  measured!({ window: 400_000, threshold: 367_000, enabled: true });
   release();
   await until(() => !runner.isBusy(chatId));
-  assert.equal(store.chats.get(chatId)!.auto_compact_tokens, 200_000);
+  assert.deepEqual([store.chats.get(chatId)!.auto_compact_tokens, store.chats.get(chatId)!.context_auto_compact_window], [200_000, null]);
 });
 
 test("PUT /api/chats/:chatId/auto-compact: 範囲の外・知らない欄・渡せない AI への量は 400、アーカイブ済みは 409、スマホは 403", async () => {
