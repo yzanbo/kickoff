@@ -49,7 +49,7 @@ export interface CoreOptions {
   platformParts: CorePlatformParts;
   /** DB ワーカーを起動してつなぐ（Electron のアプリはメインが utilityProcess で out/main/dbWorker.js を起動する。渡さなければソースの worker/main.ts を node ＋ tsx で fork） */
   dbWorker?: () => WorkerChannel;
-  /** DB の控えを取る別スレッドのファイル（アプリはビルドした backupWorker.js、daemon はソースの backupWorker.ts。渡さなければ控えを取らない） */
+  /** DB の控えを取る・調べる別スレッドのファイル（アプリはビルドした backupWorker.js、daemon はソースの backupWorker.ts。渡さなければ控えを取らない） */
   backupWorker?: string;
   /** DB のパスワードの暗号化（Electron の safeStorage。渡さなければ、暗号化せずに置く） */
   secretCipher?: SecretCipher;
@@ -88,7 +88,7 @@ export interface Core {
   /** 終わるときに待つ裏の仕事（ワークツリーの後片付けなど）の数（メインプロセスが、あれば終了の上限を延ばす） */
   lingeringWork(): number;
   /** いま使っている DB を戻せる控え（中身を確かめた、いちばん新しいもの。なければ null） */
-  restoreOffer(): BackupOffer | null;
+  restoreOffer(): Promise<BackupOffer | null>;
   /** 作業中のチャットの数と、スマホ連携がオンか（メインプロセスが本体を眠らせないかを決める。変わったら turns の知らせか bus の settings が届く） */
   awakeNeeds(): { running: number; mobileEnabled: boolean };
   /** アプリの設定（メインプロセスの更新の仕組みが、自動で確かめるか・飛ばした版を読む） */

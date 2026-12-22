@@ -6,7 +6,8 @@ import { test } from "vitest";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { DB_BACKUPS_FOLDER, DB_FILE, openDb, type Migration } from "./db";
 import { prepareRestore } from "./restore";
-import { assertDatabasePresent, startFailureOf } from "./startFailure";
+import { listAllBackups } from "./backup";
+import { assertDatabasePresent, findUsable, startFailureOf } from "./startFailure";
 import { breakHeader, clearPage, kickoffDb } from "./testing";
 
 const NOW = Date.UTC(2026, 11, 23, 12);
@@ -86,4 +87,17 @@ test("控えに戻したあとの失敗: いま失敗した控えより古いも
   prepareRestore({ ...input, choice: { kind: "restore", name: names.older }, now: NOW + 1000 });
   const next = startFailureOf(new Error("組み立てに失敗"), dir, 1, NOW);
   assert.deepEqual([next.kind, next.offer, next.canUndo], ["restore", null, true]);
+});
+
+test("使っている間に探す控え: 別スレッドで調べても、同じ控えを選ぶ（空・ほかの版・壊れたものは飛ばす）", async () => {
+  const { dir, backupOf } = setup(["newest", "older", "future"]);
+  const find = (latest = 1) => findUsable(listAllBackups(dir, NOW), latest, path.join(import.meta.dirname, "backupWorker.ts"));
+  assert.equal((await find())?.name, names.newest);
+  clearPage(backupOf("newest"), "notes");
+  assert.deepEqual(await find(), { name: names.older, at: Date.UTC(2026, 11, 21, 12) });
+  assert.equal(await find(0), null);
+  fs.writeFileSync(backupOf("older"), "");
+  assert.equal((await find())?.name, names.future);
+  // 調べても、横に書くファイルを作らない
+  assert.deepEqual(fs.readdirSync(path.join(dir, DB_BACKUPS_FOLDER)).filter((name) => !name.endsWith(".db")), []);
 });

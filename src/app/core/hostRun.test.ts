@@ -47,7 +47,7 @@ function fakeCore() {
     turns: { onTurnStarted: () => () => {}, onTurnEnded: () => () => {} },
     runningChats: () => [{ id: 7, title: "作業中" }],
     lingeringWork: () => 0,
-    restoreOffer: () => null,
+    restoreOffer: async () => null,
     menubar: {
       snapshot: () => EMPTY_MENUBAR,
       onChange: (fn: (s: MenubarSnapshot) => void) => {

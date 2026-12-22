@@ -89,7 +89,7 @@ export async function takeBackup(job: BackupJob): Promise<BackupResult> {
 /** 写して調べ、よければ控えにする（索引を作り直したので取り直すなら null） */
 async function copyAndCheck(job: BackupJob, file: string, mayRepair: boolean): Promise<BackupResult | null> {
   const writing = `${file}${WRITING}`;
-  const answer = await copyInWorker(job, { file: job.file, out: writing });
+  const answer = await runWorker(job.workerFile, { file: job.file, copyTo: writing }, job.signal);
   if (answer.kind === "failed") {
     fs.rmSync(writing, { force: true });
     return isDamageCode(answer.errcode) ? { kind: "damaged", detail: answer.message } : { kind: "failed", message: answer.message };
@@ -120,19 +120,26 @@ async function shortOfSpace(file: string, dir: string): Promise<string | null> {
   return bavail * bsize < need ? "ディスクの空きが足りません" : null;
 }
 
-function copyInWorker({ workerFile, signal }: BackupJob, input: BackupWorkerInput): Promise<BackupWorkerAnswer> {
-  if (signal.aborted) return Promise.resolve({ kind: "failed", errcode: null, message: "止めました" });
+/** 別スレッドで写して調べる・調べる（答えは、接続を閉じ終えてから返す） */
+function runWorker(workerFile: string, input: BackupWorkerInput, signal: AbortSignal | null = null): Promise<BackupWorkerAnswer> {
+  if (signal?.aborted) return Promise.resolve({ kind: "failed", errcode: null, message: "止めました" });
   return new Promise((resolve) => {
-    let answer: BackupWorkerAnswer = { kind: "failed", errcode: null, message: "控えを取る処理が、途中で終わりました" };
+    let answer: BackupWorkerAnswer = { kind: "failed", errcode: null, message: "控えを調べる処理が、途中で終わりました" };
     const worker = new Worker(workerFile, { workerData: input });
     const stop = () => void worker.terminate();
-    signal.addEventListener("abort", stop, { once: true });
+    signal?.addEventListener("abort", stop, { once: true });
     worker.once("message", (m: BackupWorkerAnswer) => (answer = m));
     worker.once("error", (e) => (answer = { kind: "failed", errcode: null, message: errorMessage(e) }));
     // 接続を閉じ終えてから次へ進む（答えは exit より先に届く）
     worker.once("exit", () => {
-      signal.removeEventListener("abort", stop);
+      signal?.removeEventListener("abort", stop);
       resolve(answer);
     });
   });
+}
+
+/** 控えの全部のページを別スレッドで調べる（壊れていない = true） */
+export async function pagesIntact(file: string, workerFile: string): Promise<boolean> {
+  const answer = await runWorker(workerFile, { file, copyTo: null });
+  return answer.kind === "checked" && answer.lines[0] === "ok";
 }

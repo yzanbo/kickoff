@@ -72,13 +72,14 @@ export function writeRestorePlan(dataDir: string, plan: RestorePlan | null): voi
   fs.renameSync(writing, file);
 }
 
-/** 控えの中身が使えるか（全部のページの調べと、Kickoff の DB かと版。だめなら投げる）。開くと横に書くファイルを作るので、変わらないものとして開く */
-export function checkBackup(file: string, latest: number): void {
+/** 控えの中身が使えるか（Kickoff の DB かと版。pages なら全部のページも調べる = 大きな DB では何秒も止まる。だめなら投げる）。開くと横に書くファイルを作るので、変わらないものとして開く */
+export function checkBackup(file: string, latest: number, pages = true): void {
   const url = pathToFileURL(file);
   url.searchParams.set("immutable", "1");
   const db = new DatabaseSync(url, { readOnly: true });
   try {
     if (inspectSchema(db, latest).kind === "empty") throw new Error("控えが空です");
+    if (!pages) return;
     const [first] = db.prepare("PRAGMA quick_check(1)").all() as { quick_check: string }[];
     if (first?.quick_check !== "ok") throw new Error(`控えが壊れています（${first?.quick_check}）`);
   } finally {

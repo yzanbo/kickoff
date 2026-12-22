@@ -165,6 +165,8 @@ export const RPC_TIMEOUTS = {
   ping: 5_000,
   runningChats: 1_000,
   lingeringWork: 1_000,
+  // 大きな DB の控えを、最大 3 つ調べる
+  restoreOffer: 120_000,
   "terminal.countOwnedBy": 1_000,
   close: 4_500,
   "browser.*": 120_000,

@@ -1,0 +1,47 @@
+// 使っている最中に控えに戻す（控えを探す → 確かめる → 止める → 入れ替える、の順と、戻さないとき）
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import type { BackupOffer } from "@/foundation/core/db/startFailure";
+import { restoreLatestBackup, type RestoreInUseDeps } from "./restoreInUse";
+
+const OFFER: BackupOffer = { name: "控え", at: new Date(2026, 11, 21, 9, 5).getTime() };
+
+function setup(over: { offer?: BackupOffer | null; press?: number; failed?: string | null; blocked?: (string | null)[] } = {}) {
+  const steps: string[] = [];
+  const asked: string[] = [];
+  const blocked = [...(over.blocked ?? [])];
+  const answers: Record<string, unknown> = { restoreOffer: over.offer === undefined ? OFFER : over.offer, runningChats: [{ id: 1, title: "作業中" }], lingeringWork: 1 };
+  const deps: RestoreInUseDeps = {
+    core: {
+      call: (async (method: string) => (steps.push(method), answers[method])) as RestoreInUseDeps["core"]["call"],
+      replace: async (choice, timeoutMs) => (steps.push(`replace ${choice.kind === "restore" ? choice.name : choice.kind} ${timeoutMs}`), over.failed ?? null),
+    },
+    blockedBy: () => blocked.shift() ?? null,
+    ask: async ({ detail }) => (steps.push("ask"), asked.push(detail), over.press ?? 0),
+    stopChildApps: async () => void steps.push("stopChildApps"),
+  };
+  return { steps, asked, run: () => restoreLatestBackup(deps) };
+}
+
+test("控えを探してから作業中の数を数え、確かめてから止めて入れ替える", async () => {
+  const t = setup();
+  assert.equal(await t.run(), null);
+  assert.deepEqual(t.steps, ["restoreOffer", "runningChats", "ask", "lingeringWork", "stopChildApps", "replace 控え 30000"]);
+  assert.match(t.asked[0], /^作業中のチャット 1 件とターミナルを止めて戻します/);
+});
+
+test("使える控えがない・［やめる］・会議の録音中なら、何も止めない", async () => {
+  const none = setup({ offer: null });
+  assert.equal(await none.run(), "使える控えがありません");
+  assert.deepEqual(none.steps, ["restoreOffer"]);
+  const cancelled = setup({ press: 1 });
+  assert.equal(await cancelled.run(), null);
+  assert.equal(cancelled.steps.at(-1), "ask");
+  const recording = setup({ blocked: ["録音中"] });
+  assert.equal(await recording.run(), "録音中");
+  assert.deepEqual(recording.steps, []);
+  // 確かめている間に録音が始まった
+  const started = setup({ blocked: [null, "録音中"] });
+  assert.equal(await started.run(), "録音中");
+  assert.equal(started.steps.at(-1), "ask");
+});

@@ -5,10 +5,11 @@ import { app, BrowserWindow } from "electron";
 import { recordCoreStall } from "@/foundation/desktop/app/stalls";
 import type { IpcHandlers } from "@/foundation/desktop/ipc/register";
 import { notifyFromCore } from "@/foundation/desktop/app/notifications";
-import { hostPlatform } from "@/foundation/desktop/platform/index";
+import { desktopPlatform, hostPlatform } from "@/foundation/desktop/platform/index";
 import { COMPILE_CACHE_ARG } from "@/foundation/core/system/compileCache";
 import { prefixedHandlers, type Prefixed } from "@/foundation/core/host/protocol";
 import { SECRET_METHODS, type SecretCipher } from "@/foundation/core/system/sealedSecret";
+import { stopChildElectronApps } from "./childApps";
 import { prepareCoreCompileCache } from "./compileCache";
 import { broadcast } from "./popouts";
 import { CoreProcess, type HostHandlers } from "./coreProcess";
@@ -16,8 +17,11 @@ import { CORE_FILE, DB_WORKER_FILE, DRAWIO_EDITOR_DIR, RENDERER_DIR, SPEECH_HELP
 import { logsDir } from "./logs";
 import { safeStorageCipher } from "./secretCipher";
 import { restoreLatestBackup } from "./restoreInUse";
-import { askStartFailure } from "./startFailureAsk";
+import { askSheet, askStartFailure } from "./startFailureAsk";
 import { startupLog } from "./startupLog";
+
+/** 使っている最中に控えに戻すとき、ターミナルなどから起動した Electron のアプリが終わるのを待つ上限 */
+const CHILD_APPS_WAIT_MS = 3000;
 
 /** コアから呼ばれるメインの受け手のうち、機能の部品が出すもの（埋め込みブラウザの操作。土台が持つのは DB のパスワード・API キーの暗号化） */
 type FeatureHostHandlers = Omit<HostHandlers, keyof Prefixed<"secret", SecretCipher>>;
@@ -78,6 +82,6 @@ export function coreIpcHandlers(core: CoreProcess, restoreBlockedBy: () => strin
     state: () => ({ state: core.state }),
     restart: () => core.restart(),
     wait: () => core.wait(),
-    restoreBackup: () => restoreLatestBackup(core, restoreBlockedBy),
+    restoreBackup: () => restoreLatestBackup({ core, blockedBy: restoreBlockedBy, ask: askSheet, stopChildApps: () => stopChildElectronApps(CHILD_APPS_WAIT_MS, hostPlatform, desktopPlatform) }),
   };
 }

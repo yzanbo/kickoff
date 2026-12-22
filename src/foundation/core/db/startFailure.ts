@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { errorMessage } from "@shared/foundation/errors";
-import { listAllBackups, type BackupFile } from "./backup";
+import { listAllBackups, pagesIntact, type BackupFile } from "./backup";
 import { errcodeOf, isDamageCode } from "./damage";
 import { DB_BACKUPS_FOLDER, DB_FILE, migrationBackupOf, MigrationFailure, NewerDatabase } from "./db";
 import { checkBackup, readRestorePlan, type FreshFolder, type RestorePlan } from "./restore";
@@ -70,19 +70,27 @@ function kindOf(e: unknown, plan: RestorePlan | null): StartFailureKind {
   return e instanceof MigrationFailure ? "migration" : "other";
 }
 
-const usable = (backup: BackupFile, latest: number): boolean => {
+const usable = (backup: BackupFile, latest: number, pages: boolean): boolean => {
   try {
-    checkBackup(backup.file, latest);
+    checkBackup(backup.file, latest, pages);
     return true;
   } catch {
     return false;
   }
 };
 
+const offerOf = ({ file, at }: BackupFile): BackupOffer => ({ name: path.basename(file), at });
+
 /** 並びの初めから見て、中身を確かめて使えると分かった控え（なければ null） */
-export function firstUsable(backups: readonly BackupFile[], latest: number): BackupOffer | null {
-  const best = backups.find((b) => usable(b, latest));
-  return best ? { name: path.basename(best.file), at: best.at } : null;
+function firstUsable(backups: readonly BackupFile[], latest: number): BackupOffer | null {
+  const best = backups.find((b) => usable(b, latest, true));
+  return best ? offerOf(best) : null;
+}
+
+/** firstUsable と同じ答えを、全部のページの調べを別スレッドに回して出す（コアが動いている間に使う。同期で調べると、大きな DB で画面も作業も止まる） */
+export async function findUsable(backups: readonly BackupFile[], latest: number, workerFile: string): Promise<BackupOffer | null> {
+  for (const backup of backups) if (usable(backup, latest, false) && (await pagesIntact(backup.file, workerFile))) return offerOf(backup);
+  return null;
 }
 
 /** 起動できなかった原因と、選べるもの。控えは database_id を問わない（頭の壊れた DB からは ID を読めないため） */

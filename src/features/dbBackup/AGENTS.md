@@ -9,7 +9,7 @@
 - `src/shared/dbBackup/`: 取り決めと SSE（`db_backup`）。端末（スマホ）には開かない。
 - `ui/DbBackupNotice.tsx`: 画面の上の知らせ（`kit/TopNotice`）。文は `ui/noticeModel.ts`。
 - 取り方・残す数・壊れの見分けは土台（`@/foundation/core/db/backup.ts`・`backupWorker.ts`・`damage.ts`）。
-- 控えに戻す: 入れ替えは `@/foundation/core/db/restore.ts`、起動できない原因は `startFailure.ts`、直しは `src/app/core/afterRestore.ts`、聞くダイアログは `src/foundation/desktop/app/startFailureDialog.ts`、使っている最中は `restoreInUse.ts`（画面は `ui/native.ts` から頼む）。戻したあとの知らせは `core/replaced.ts`。
+- 控えに戻す: 入れ替えは `@/foundation/core/db/restore.ts`、起動できない原因は `startFailure.ts`、直しは `src/app/core/afterRestore.ts`、聞くダイアログは `src/foundation/desktop/app/startFailureDialog.ts`、使っている最中は `restoreInUse.ts`（控えは別スレッドで調べる）。戻したあとの知らせは `core/replaced.ts`。
 
 ## 決まり
 

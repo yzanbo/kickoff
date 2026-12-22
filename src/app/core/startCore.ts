@@ -2,7 +2,7 @@ import path from "node:path";
 import { listBackups } from "@/foundation/core/db/backup";
 import { DB_FILE } from "@/foundation/core/db/db";
 import { prepareRestore, restoredMigrationBackupOf, writeRestorePlan, type FreshFolder, type RestorePlan } from "@/foundation/core/db/restore";
-import { assertDatabasePresent, firstUsable, StartError, startFailureOf } from "@/foundation/core/db/startFailure";
+import { assertDatabasePresent, findUsable, StartError, startFailureOf } from "@/foundation/core/db/startFailure";
 import { closeKernel, createKernel, type Kernel } from "@/foundation/core/kernel";
 import { serveCore, stopFeatures } from "@/foundation/core/serve";
 import { UPLOADS_FOLDER } from "@/features/attachments/core/index";
@@ -63,7 +63,8 @@ async function start(opts: CoreOptions, envOf: (opts: CoreOptions) => CoreEnv): 
     databaseStats: () => assembled.apis.chat.stats(),
     runningChats: assembled.runningChats,
     lingeringWork: assembled.lingeringWork,
-    restoreOffer: () => firstUsable(listBackups(k.paths.dataDir, k.paths.databaseId, Date.now()), LATEST),
+    // 別スレッドを渡されない起動（テスト）では控えも取らないので、戻す先もない
+    restoreOffer: async () => (opts.backupWorker ? findUsable(listBackups(k.paths.dataDir, k.paths.databaseId, Date.now()), LATEST, opts.backupWorker) : null),
     awakeNeeds: assembled.awakeNeeds,
     settings: () => k.settings.get(),
     turns: assembled.apis.chat.runner,
