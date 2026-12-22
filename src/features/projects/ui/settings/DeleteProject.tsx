@@ -14,6 +14,20 @@ import { ALL_PROJECTS_ROUTE } from "@/features/projects/ui/allViews/allViews";
 import { SettingsMark } from "@/features/settings/ui";
 import { DELETE_PROJECT_ITEM_NAME } from "@shared/projects/settingsNames";
 
+/** 書きかけを確かめてから消す（やめたら null）。返すのはゴミ箱の行の ID */
+async function deleteAfterLeave(projectId: number, choices: Record<string, string>) {
+  const leave = await prepareLeave(projectLeaveScope(projectId), "プロジェクトを削除します。");
+  if (!leave) return null;
+  try {
+    const { trash_id } = await projectsApi.deleteProject(projectId, choices);
+    // 消せたと決まってから捨てる（作業中のチャットがあるなどで断られたら、「保存しない」と答えたものも残す）
+    await leave.close();
+    return trash_id;
+  } finally {
+    await leave.release();
+  }
+}
+
 export function DeleteProject() {
   const project = useEditedProject();
   const { error, guard } = useAction();
@@ -29,17 +43,10 @@ export function DeleteProject() {
     });
     if (!ok) return;
     await guard(async () => {
-      const leave = await prepareLeave(projectLeaveScope(project.id), "プロジェクトを削除します。");
-      if (!leave) return;
-      try {
-        const { trash_id } = await projectsApi.deleteProject(project.id, choice ? { [choice.key]: ok.selected } : {});
-        // 消せたと決まってから捨てる（作業中のチャットがあるなどで断られたら、「保存しない」と答えたものも残す）
-        await leave.close();
-        navigate(ALL_PROJECTS_ROUTE);
-        showTrashedToast(trash_id, project.name);
-      } finally {
-        await leave.release();
-      }
+      const trashId = await deleteAfterLeave(project.id, choice ? { [choice.key]: ok.selected } : {});
+      if (trashId === null) return;
+      navigate(ALL_PROJECTS_ROUTE);
+      showTrashedToast(trashId, project.name);
     });
   };
   return (
