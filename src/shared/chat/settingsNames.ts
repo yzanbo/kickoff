@@ -7,6 +7,8 @@ export const CHATS_SECTION_NAME = { scope: "app", id: "chats", label: "チャッ
 export const ARCHIVE_CLEANUP_ITEM_NAME = { scope: "app", section: "trash", id: "chat-archive-cleanup", label: "アーカイブ済みのチャットを整理", words: ["あーかいぶずみのちゃっとをせいり", "せいり", "seiri", "archive", "archived", "cleanup"] } as const satisfies SettingsItemName;
 /** アプリの設定の「ゴミ箱と整理」の欄 */
 export const ORPHAN_SESSIONS_ITEM_NAME = { scope: "app", section: "trash", id: "chat-orphan-sessions", label: "どのチャットも使っていない会話記録", words: ["どのちゃっともつかっていないかいわきろく", "かいわきろく", "kaiwakiroku", "session", "sessions", "orphan"] } as const satisfies SettingsItemName;
+/** アプリの設定の「ゴミ箱と整理」の欄（片付けが止まっているときだけ中身が出る） */
+export const SESSION_CLEANUP_ITEM_NAME = { scope: "app", section: "trash", id: "chat-session-cleanup", label: "片付けられていない AI の会話", words: ["かたづけられていないえーあいのかいわ", "かたづけ", "katazuke", "session", "cleanup", "codex", "gemini"] } as const satisfies SettingsItemName;
 
 /** 「チャット」の節が自分で描く項目（画面の上から順。「チャットを削除する前に確かめる」の下に providerSwitch の「AI を切り替える前に確かめる」・workplaceMove の「作業場所を移す前に確かめる」が入る） */
 export const READ_TIMING_ITEM_NAME = {
@@ -97,5 +99,5 @@ export const CHATS_DRAWN_ITEMS: readonly SettingsItemName[] = [
 /** chat の設定の名前の束（画面の並び） */
 export const CHAT_SETTINGS_NAMES: FeatureSettingsNames = {
   sections: [CHATS_SECTION_NAME],
-  items: [...CHATS_DRAWN_ITEMS, ARCHIVE_CLEANUP_ITEM_NAME, ORPHAN_SESSIONS_ITEM_NAME],
+  items: [...CHATS_DRAWN_ITEMS, SESSION_CLEANUP_ITEM_NAME, ARCHIVE_CLEANUP_ITEM_NAME, ORPHAN_SESSIONS_ITEM_NAME],
 };

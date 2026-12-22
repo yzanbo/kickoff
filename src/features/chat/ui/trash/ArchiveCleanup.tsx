@@ -48,7 +48,7 @@ export function ArchiveCleanup() {
         </Field>
         <div className="archive-cleanup-result">
           <span className="muted">
-            {count === null ? "数えています…" : count === 0 ? "当てはまるチャットはありません" : `${count} 件${size ? `（会話の記録 ${formatBytes(size)}）` : ""}`}
+            {count === null ? "数えています…" : count === 0 ? "当てはまるチャットはありません" : `${count} 件${size ? `（Claude の会話記録 ${formatBytes(size)}）` : ""}`}
           </span>
           <button type="button" className="btn btn-danger" data-size="sm" disabled={!count || busy !== null} onClick={() => void clean()}>
             ゴミ箱に入れる

@@ -1,11 +1,13 @@
 import os from "node:os";
 import { z } from "zod";
-import { archiveCleanupContract, orphanSessionsContract } from "@shared/trash/contract";
+import { archiveCleanupContract, orphanSessionsContract, sessionCleanupContract } from "@shared/trash/contract";
 import type { OrphanSessionsTrashBody } from "@shared/trash/types";
+import type { ChatStoreDeps } from "@/features/chat/core/stores";
 import type { ChatRouteDeps } from "./deps";
 import { implement } from "@/foundation/core/http/implement";
 import { realPathLoose } from "@/foundation/core/system/paths";
 import { archiveCleanupPreview, runArchiveCleanup } from "@/features/chat/core/sessions/archiveCleanup";
+import { sessionCleanupTroubles } from "@/features/chat/core/sessions/cleanupTroubles";
 import { listOrphanSessions, trashOrphanSessions, type OrphanSessionDeps } from "@/features/chat/core/sessions/orphanSessions";
 
 // 整理の日数（1 日から 10 年まで。画面の選択肢は ARCHIVE_CLEANUP_DAYS）
@@ -27,6 +29,14 @@ export function orphanSessionRoutes({ store, trashBin, providers, sessionsElsewh
     context: {},
     "GET /api/orphan-sessions": { run: () => listOrphanSessions(orphanDeps) },
     "POST /api/orphan-sessions/trash": { body: orphanTrashSchema, run: async ({ body }) => ({ trashed: await trashOrphanSessions(orphanDeps, body.session_ids) }) },
+  });
+}
+
+/** 片付けられていない AI の会話の知らせ（設定の「ゴミ箱と整理」） */
+export function sessionCleanupRoutes({ store, now }: { store: Pick<ChatStoreDeps, "trash" | "cleanupHealth">; now: () => number }) {
+  return implement(sessionCleanupContract, {
+    context: {},
+    "GET /api/session-cleanup": { run: () => sessionCleanupTroubles(store, now()) },
   });
 }
 

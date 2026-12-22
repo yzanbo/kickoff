@@ -223,6 +223,14 @@ export interface OrphanSession {
   kickoff_ask: boolean;
 }
 
+/** 片付けられていない AI の会話（GET /api/session-cleanup。消す時刻を 1 日過ぎても残っているものと、1 日続いている困りごと） */
+export interface SessionCleanupTroubles {
+  /** AI と理由ごとの件数 */
+  stuck: { provider: ProviderId; reason: SessionKeptReason; count: number }[];
+  /** もう片方の Kickoff の DB を続けて読めなくなった時刻（使っているか確かめられず、どの会話も片付けられない。読めていれば null） */
+  sibling_since: string | null;
+}
+
 /** 選んだ会話記録をゴミ箱へ入れる（POST /api/orphan-sessions/trash） */
 export interface OrphanSessionsTrashBody {
   session_ids: string[];

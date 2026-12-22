@@ -7,6 +7,7 @@ import type {
   ArchiveCleanupResult,
   OrphanSession,
   OrphanSessionsTrashBody,
+  SessionCleanupTroubles,
   TrashItem,
   TrashPurgeBody,
   TrashPurgeResult,
@@ -43,4 +44,9 @@ export const orphanSessionsContract = {
   "GET /api/orphan-sessions": route<never, OrphanSession[]>(),
   /** 選んだ会話記録をゴミ箱へ入れる */
   "POST /api/orphan-sessions/trash": route<OrphanSessionsTrashBody, { trashed: number }>(),
+} as const satisfies Contract;
+
+export const sessionCleanupContract = {
+  /** 片付けられていない AI の会話 */
+  "GET /api/session-cleanup": route<never, SessionCleanupTroubles>(),
 } as const satisfies Contract;

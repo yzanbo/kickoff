@@ -42,7 +42,7 @@ test("設定の画面: アプリの節 20 がいまの並びで重ならず、�
     "app:terminal": "terminal.externalApp@0",
     "app:browser": "browser.addedExtensions@0 browser.knownExtensions@1 browser.extensionFolder@2",
     "app:mobile": "devices.mobileEnabled@0 devices.openAtLogin@1 devices.tailscale@2 devices.mobileUrl@3 devices.pairing@4 devices.pairedDevices@5",
-    "app:trash": "projects-trashed@10 chat-archive-cleanup@20 chat-orphan-sessions@30 notes.commonTrash@35 trash-unassigned@40",
+    "app:trash": "chat-session-cleanup@5 projects-trashed@10 chat-archive-cleanup@20 chat-orphan-sessions@30 notes.commonTrash@35 trash-unassigned@40",
     "app:diagnostics": "diagnostics.record@0 diagnostics.alwaysRecorded@1 diagnostics.saveDir@2 diagnostics.recentRecords@3",
     "app:about": "updates.version@0 updates.autoCheck@1 updates.check@2",
     "project:basic": "projects.name@0 projects.folder@1 projects.icon@2 projects.color@3 projects.tags@4 notes.noteDir@10",

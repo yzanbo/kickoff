@@ -30,7 +30,7 @@ import type { ChatAttachments, ChatDetachPort, ChatQueueGate, ChatTaskLinker, Ch
 import { approvalRoutes } from "./routes/approvals";
 import { chatRoutes } from "./routes/chats";
 import { queueRoutes } from "./routes/queue";
-import { archiveCleanupRoutes, orphanSessionRoutes } from "./routes/sessions";
+import { archiveCleanupRoutes, orphanSessionRoutes, sessionCleanupRoutes } from "./routes/sessions";
 import { turnRoutes } from "./routes/turns";
 import { databaseStats } from "./db/stats";
 import type { DatabaseStats } from "@shared/chat/databaseStats";
@@ -279,6 +279,7 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
       approvalRoutes(routeDeps),
       archiveCleanupRoutes(routeDeps),
       orphanSessionRoutes(routeDeps),
+      sessionCleanupRoutes({ store, now: () => k.clock.now() }),
     ],
     start: () => {
       stopAutoArchive = startAutoArchive(store, bus, k.clock);

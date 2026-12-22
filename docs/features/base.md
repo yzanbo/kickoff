@@ -23,10 +23,11 @@
 | BASE-016 | AI が消すときもゴミ箱へ（kickoff-trash） | trash | T:command,routes.trash |
 | BASE-017 | ゴミ箱のプロジェクトを設定から戻す | trash | M |
 | BASE-018 | アーカイブ済みの古いチャットをまとめてゴミ箱へ | chat | T:archiveCleanup |
-| BASE-019 | どのチャットも使っていない会話記録を探してゴミ箱へ | chat | M |
+| BASE-019 | どのチャットも使っていない会話記録を探してゴミ箱へ（Claude だけ） | chat | M |
 | BASE-020 | 3 日を待たずに 1 件ずつ完全に消す | trash | M |
 | BASE-021 | ゴミ箱をまとめて空にする | trash | M |
 | BASE-053 | 巻き戻しなどで使われなくなった Kickoff が作った AI の会話をゴミ箱へ入れ、3 日後に消す（Claude・Codex・Gemini。消せなければ理由を付けて残す） | chat | T:sessionTrash,sessionDisposer,codex/removal,gemini/removal |
+| BASE-061 | 片付けられない AI の会話が 1 日残ったら、設定の「ゴミ箱と整理」に AI と理由・件数を出す（もう片方の Kickoff の DB が読めないときも） | chat | T:sessionTrash,cleanupTroublesText |
 | BASE-060 | AI の側の会話がなくなったチャットを、Kickoff の記録を引き継いで続ける（写す・移すときも） | chat | T:missingSession,sessionMissing |
 
 ## 守り

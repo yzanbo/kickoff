@@ -283,3 +283,20 @@ test("ゴミ箱の名前: 最初の発言の 1 行目を 40 文字まで添え�
   assert.equal(sessionLabel(null), "会話記録");
   assert.equal(sessionLabel("a".repeat(50) + "\n2 行目"), `会話記録「${"a".repeat(40)}…」`);
 });
+
+test("片付けられていない会話の知らせ: 消す時刻を 1 日過ぎても消せないものを AI と理由ごとに数え、参照の待ちと、過ぎたばかりのものは数えない", async () => {
+  const t = prepare();
+  t.newChat(["a", "b", "waiting", "last"]);
+  const troubles = async () => (await t.api("GET /api/session-cleanup")).body;
+  t.provider.answer = (id) => (id === "waiting" ? "referenced" : "unknown_answer");
+  await t.sweepAfter(HOUR);
+  await t.sweepAfter(EXPIRED);
+  assert.deepEqual([t.rows().length, await troubles()], [3, { stuck: [], sibling_since: null }]);
+  await t.sweepAfter(24 * HOUR);
+  assert.deepEqual(await troubles(), { stuck: [{ provider: "codex", reason: "unknown_answer", count: 2 }], sibling_since: null });
+  t.usedElsewhere("unreadable");
+  await t.sweepAfter(HOUR);
+  assert.equal((await troubles()).sibling_since, null, "読めなくなったばかりでは知らせない");
+  await t.sweepAfter(24 * HOUR);
+  assert.deepEqual(await troubles(), { stuck: [], sibling_since: t.store.cleanupHealth.get("sibling")?.since });
+});
