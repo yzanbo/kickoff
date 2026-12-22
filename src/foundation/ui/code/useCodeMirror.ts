@@ -3,7 +3,7 @@
 // 途中で変える拡張（言語の補完・表示の切り替え）は dynamic に渡せば、dynamicDeps が変わったときに差し替える。共通の見た目（appEditorTheme）はいつも足す。
 // 履歴・キー・⌘F の欄・検索の文言は、使う側が extensions に kit/codemirror/baseExtensions を入れる
 import { Compartment, EditorState, type Extension } from "@codemirror/state";
-import { EditorView } from "@codemirror/view";
+import { EditorView, type ViewUpdate } from "@codemirror/view";
 import { useEffect, useEffectEvent, useRef, useState, type MutableRefObject, type RefObject } from "react";
 import { appEditorTheme } from "@/foundation/ui/code/codemirrorTheme";
 
@@ -15,8 +15,8 @@ interface Options {
   dynamic?: Extension;
   /** dynamic を差し替えるきっかけの値（変わったら差し替える） */
   dynamicDeps?: readonly unknown[];
-  /** 書き換わったときのいまの文（描くたびに変わる関数でよい。いつも最新を呼ぶ） */
-  onChange: (text: string) => void;
+  /** 書き換わったときのいまの文（描くたびに変わる関数でよい。いつも最新を呼ぶ）。update は何による書き換えかを見分けるとき */
+  onChange: (text: string, update: ViewUpdate) => void;
   /** 作ったあと（外から動かす関数を置くなど）。返した関数は壊す前に呼ぶ */
   onCreate?: (view: EditorView) => void | (() => void);
 }
@@ -30,7 +30,7 @@ export function useCodeMirror({ initialValue, extensions, dynamic = [], dynamicD
   const view = useRef<EditorView | null>(null);
   const [compartment] = useState(() => new Compartment());
   // 渡される関数・拡張は描くたびに変わるので、effect と CodeMirror の知らせからいつも最新を読む
-  const changed = useEffectEvent((text: string) => onChange(text));
+  const changed = useEffectEvent((text: string, update: ViewUpdate) => onChange(text, update));
   const create = useEffectEvent((parent: HTMLDivElement) => {
     const v = new EditorView({
       parent,
@@ -41,7 +41,7 @@ export function useCodeMirror({ initialValue, extensions, dynamic = [], dynamicD
           extensions(),
           compartment.of(dynamic),
           EditorView.updateListener.of((u) => {
-            if (u.docChanged) changed(u.state.doc.toString());
+            if (u.docChanged) changed(u.state.doc.toString(), u);
           }),
         ],
       }),
