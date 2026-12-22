@@ -3,9 +3,7 @@
 // 部品は useChats({ projectId?, archived? }) で読む（そのプロジェクト・アーカイブ済みを含めるかの見え方ごとに、中身が同じなら同じ配列を返す）。
 // 知っているチャット（knownChat）= 詳細を読んだチャット（seenChats.ts。一覧にないアーカイブ済み・別ウィンドウのチャットも）∪ 読み込んだ一覧
 import { useSyncExternalStore } from "react";
-import { pinnedInFamilies } from "@shared/chat/family";
 import type { Chat } from "@shared/chat/types";
-import { isUnder } from "@shared/foundation/path";
 import { walkDown } from "@shared/foundation/tree";
 import { chatsApi } from "@/features/chat/ui/api/chats";
 import { onServerEvent } from "@/foundation/ui/api/events";
@@ -43,7 +41,7 @@ export const reduceChats = (archived: boolean): ReduceTable<Chat[]> => ({
 });
 
 export const activeChats = createStore<Chat[]>({ load: () => chatsApi.allChats(), reduce: reduceChats(false) });
-const archivedChats = createStore<Chat[]>({ load: () => chatsApi.allChats({ archived: true }), reduce: reduceChats(true) });
+export const archivedChats = createStore<Chat[]>({ load: () => chatsApi.allChats({ archived: true }), reduce: reduceChats(true) });
 /** 詳細を読んだチャット（チャットの店が入れ、中身を捨てたら忘れる） */
 const seenChats = createSeenChats();
 onServerEvent("chat", (e) => seenChats.update(e.chat));
@@ -226,18 +224,8 @@ export function knownDescendants(id: number, { archived = false }: { archived?: 
   return out;
 }
 
-/** 読み込んだ一覧にある子孫（子・孫…）の数。アーカイブ・削除の確かめの文に使う */
+/** 読み込んだ一覧にある子孫（子・孫…）の数（アーカイブ・削除の確かめには chatFamilies.ts の descendantCountOf） */
 export const knownDescendantCount = (id: number, options: { archived?: boolean } = {}): number => knownDescendants(id, options).length;
-
-/** 知っているチャットとその子孫のうち、固定しているものの数（アーカイブ・削除の確かめの文に使う。アーカイブ済みは固定が外れているので数えない） */
-export const knownPinnedCount = (targets: readonly Pick<Chat, "id">[]): number => pinnedInFamilies(targets.flatMap((t) => knownChat(t.id) ?? []), (id) => knownDescendants(id));
-
-/** そのプロジェクトの、固定しているチャットの数（子チャット・ノートのチャットも。プロジェクトの削除の確かめに使う） */
-export const pinnedCountInProject = (projectId: number): number => (activeChats.get().data ?? []).filter((c) => c.project_id === projectId && c.pinned).length;
-
-/** そのノート（フォルダなら中のノート）のチャット（ノートの削除の確かめに使う。アーカイブ済みは、読み込んでいる分だけ） */
-export const knownNoteChats = (projectId: number, notePath: string): Chat[] =>
-  [...(activeChats.get().data ?? []), ...(archivedChats.get().data ?? [])].filter((c) => c.project_id === projectId && c.note_path !== null && isUnder(c.note_path, notePath));
 
 /** 子チャットを親ごとに（サイドバーの親の行の開閉・数、チャットの画面のチップ。archived: アーカイブ済みも含める） */
 export function useChildChats({ archived = false }: { archived?: boolean } = {}): ReadonlyMap<number, Chat[]> {

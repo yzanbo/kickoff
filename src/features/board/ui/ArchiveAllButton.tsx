@@ -2,7 +2,7 @@ import { Archive } from "lucide-react";
 import { archiveExpiryNote } from "@shared/chat/expiry";
 import { pinnedIncludedNote } from "@shared/chat/family";
 import type { Chat } from "@shared/chat/types";
-import { chatsApi, knownPinnedCount } from "@/features/chat/ui";
+import { chatsApi, pinnedCountOf } from "@/features/chat/ui";
 import { alert, confirm } from "@/foundation/ui/kit/ask";
 import { errorMessage } from "@shared/foundation/errors";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
@@ -20,7 +20,7 @@ export function ArchiveAllButton({ chats }: { chats: readonly Chat[] }) {
       onClick={async () => {
         const ok = await confirm({
           title: `既読の ${targets.length} 件をアーカイブしますか？`,
-          message: `一覧から隠れます（あとから戻せます）。${archiveExpiryNote(pinnedIncludedNote(knownPinnedCount(targets)))}`,
+          message: `一覧から隠れます（あとから戻せます）。${archiveExpiryNote(pinnedIncludedNote(await pinnedCountOf(targets)))}`,
           confirmLabel: "すべてアーカイブ",
         });
         if (!ok) return;

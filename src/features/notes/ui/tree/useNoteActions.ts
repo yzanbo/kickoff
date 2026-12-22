@@ -183,7 +183,7 @@ export function useNoteActions(
     const ok = await confirmTrashWith(
       {
         title: `${targets.length} 件をゴミ箱に入れますか？`,
-        message: `${names.join("\n")}\n\n${targets.some((n) => n.dir) ? "フォルダの中のノートもすべてゴミ箱に入ります。" : ""}${noteChatsNotice(projectId, area, targets.map((n) => n.path))}${trashNotice(projectId, area)}`,
+        message: `${names.join("\n")}\n\n${targets.some((n) => n.dir) ? "フォルダの中のノートもすべてゴミ箱に入ります。" : ""}${await noteChatsNotice(projectId, area, targets.map((n) => n.path))}${trashNotice(projectId, area)}`,
       },
       warning,
     );

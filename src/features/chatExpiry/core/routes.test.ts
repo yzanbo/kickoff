@@ -159,12 +159,18 @@ test("押す直前に動き始めたチャットは消さない（判定し直�
   assert.equal(alive(moved), true);
 });
 
-test("終わっていないタスクにつながるチャットは対象外。タスクを読めないときは消さず、7 日の数えも残す", async () => {
+test("終わっていないタスクにつながるチャットは対象外。タスクを読めないときは消さず、7 日の数えも残し、「あと 30 日残す」は効く", async () => {
   const { api, project, k, old, start, rows, post, nextDay } = setupExpiry({ features: ["chatExpiry", "tasks"] });
   const id = old({ days: 100, archived: true });
   const at = { params: { projectId: project.id } };
   const { number } = (await api("POST /api/projects/:projectId/tasks", { ...at, body: { name: "設計" } })).body.task;
+  const task = { params: { projectId: project.id, number } };
+  await api("POST /api/projects/:projectId/tasks/:number/chats", { ...task, body: { chat_id: id } });
+  const setState = (state: "done" | "impl_waiting") => api("PATCH /api/projects/:projectId/tasks/:number", { ...task, body: { state, via: "menu" } });
   start();
+  assert.deepEqual(await rows(), []);
+  await setState("done");
+  await nextDay();
   assert.deepEqual(await rows(), [[id, "auto", 7]]);
   await post("seen", id);
   await nextDay();
@@ -172,11 +178,33 @@ test("終わっていないタスクにつながるチャットは対象外。�
 
   k.db.exec("ALTER TABLE tasks RENAME TO tasks_unreadable");
   await nextDay();
+  assert.deepEqual(await rows(), []);
   k.db.exec("ALTER TABLE tasks_unreadable RENAME TO tasks");
   await nextDay();
   assert.deepEqual(await rows(), [[id, "auto", 6]]);
 
-  await api("POST /api/projects/:projectId/tasks/:number/chats", { params: { projectId: project.id, number }, body: { chat_id: id } });
+  await setState("impl_waiting");
   await nextDay();
   assert.deepEqual(await rows(), []);
+  await setState("done");
+  await nextDay();
+  assert.deepEqual(await rows(), [[id, "auto", 7]]);
+
+  // 読めない間に「あと 30 日残す」を押しても、数え直しを書く
+  k.db.exec("ALTER TABLE tasks RENAME TO tasks_unreadable");
+  await post("keep", id);
+  k.db.exec("ALTER TABLE tasks_unreadable RENAME TO tasks");
+  await nextDay();
+  assert.deepEqual(await rows(), []);
+});
+
+test("まとめて削除: 親と一緒に入った、アーカイブした子は「残した」に数えない", async () => {
+  const { old, start, trash, alive } = setupExpiry();
+  const parent = old({ days: 40 });
+  const child = old({ days: 40, parent, archived: true });
+  // アーカイブした子の下の、一覧に戻した孫（子の組も確認が要る）
+  const grandchild = old({ days: 40, parent: child });
+  start();
+  assert.deepEqual(await trash(parent, child), { trashed: [parent], kept: [] });
+  assert.deepEqual([parent, child, grandchild].map(alive), [false, false, false]);
 });

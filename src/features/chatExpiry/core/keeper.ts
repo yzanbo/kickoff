@@ -78,10 +78,13 @@ export class ExpiryKeeper {
     }
   }
 
-  /** あと 30 日残す（一緒に数える組の全員を、いまから数え直す） */
+  /**
+   * あと 30 日残す（一緒に数える組の全員を、いまから数え直す）。対象外か（固定・タスクなど）は見ない:
+   * 残す向きの操作なので、一時的に読めないだけで何も書かずに終わらせない
+   */
   keep(chatIds: readonly number[]): void {
     const at = this.k.clock.iso();
-    const ids = this.judgedOf(chatIds).flatMap(({ unit }) => unit.memberIds);
+    const ids = this.units(this.chat.store.chats.list({ includeArchived: true })).flatMap((unit) => (chatIds.includes(unit.rootId) ? unit.memberIds : []));
     tx(this.k.db, () => this.chat.store.chats.keep(ids, at));
     this.refresh("listed");
   }
@@ -89,12 +92,14 @@ export class ExpiryKeeper {
   /** 確認を待っている組をゴミ箱に入れる（対象でなくなっていた・入れられなかった組は kept で返す） */
   trash(chatIds: readonly number[]): ChatExpiryTrashResult {
     const waiting = this.judgedOf(chatIds).filter(({ unit, state }) => unit.kind === "confirm" && state.state === "due");
+    /** ゴミ箱に入ったチャット（一緒に入った、別の組の子孫も） */
+    const gone = new Set<number>();
     const trashed = waiting.flatMap(({ unit }) => {
       const trashId = this.trashUnit(unit);
+      if (trashId !== null) for (const id of [unit.rootId, ...unit.alsoTrashedIds]) gone.add(id);
       return trashId === null ? [] : [{ chat_id: unit.rootId, trash_id: trashId }];
     });
     this.refresh("listed");
-    const gone = new Set(trashed.map((t) => t.chat_id));
     return { trashed, kept: [...new Set(chatIds)].filter((id) => !gone.has(id)) };
   }
 
@@ -105,6 +110,11 @@ export class ExpiryKeeper {
     tx(this.k.db, () => {
       for (const { unit } of listed) if (unit.kind === "auto") this.notices.seen(unit.rootId, today);
     });
+  }
+
+  private units(chats: readonly Chat[]): ExpiryUnit[] {
+    const keptFrom = this.chat.store.chats.keptFrom();
+    return expiryUnits(chats.map(({ id, parent_chat_id, active_at, archived_at }) => ({ id, parent_chat_id, active_at, archived_at, kept_from: keptFrom.get(id) ?? null })));
   }
 
   private today(): string {
@@ -148,11 +158,9 @@ export class ExpiryKeeper {
   private refresh(scope: "all" | "listed"): Judged[] {
     this.k.clock.clearTimeout(this.pending);
     this.pending = null;
-    const { chats: store } = this.chat.store;
-    const chats = store.list({ includeArchived: true });
+    const chats = this.chat.store.chats.list({ includeArchived: true });
     const byId = new Map(chats.map((c) => [c.id, c]));
-    const keptFrom = store.keptFrom();
-    const units = expiryUnits(chats.map(({ id, parent_chat_id, active_at, archived_at }) => ({ id, parent_chat_id, active_at, archived_at, kept_from: keptFrom.get(id) ?? null })));
+    const units = this.units(chats);
     const notices = this.notices.all();
     const today = this.today();
     const shown = new Set(this.items.map((item) => item.chat_id));

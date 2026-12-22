@@ -2,7 +2,7 @@ import "./PrNoticeDialog.css";
 import { ExternalLink, GitMerge, GitPullRequestClosed } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { WorktreePrNotice } from "@shared/git/types";
-import { chatsApi, knownPinnedCount, useChatsWithChildren } from "@/features/chat/ui";
+import { chatsApi, useChatsWithChildren, usePinnedCount } from "@/features/chat/ui";
 import { useQuery } from "@/foundation/ui/query";
 import { useModalDialog } from "@/foundation/ui/hooks/useModalDialog";
 import { alert, reportFailure } from "@/foundation/ui/kit/ask";
@@ -45,6 +45,7 @@ export function PrNoticeDialog({ notice, gone, onClose }: { notice: WorktreePrNo
   const { projectName } = useProjects();
   const link = useLinkOpener();
   const chats = useChatsWithChildren().filter((c) => isPrNoticeChat(c, notice));
+  const pinned = usePinnedCount(chats);
   const running = chats.filter((c) => c.status === "running").length;
   const info = useQuery(["PrNoticeDialog.info", projectId, notice.worktree], () => worktreesApi.worktreeRemovalInfo(projectId, notice.worktree).catch(() => undefined), { keepPrevious: true });
   const [worktreeAction, setWorktreeAction] = useState<PrWorktreeAction>(defaultWorktreeAction(notice));
@@ -64,7 +65,7 @@ export function PrNoticeDialog({ notice, gone, onClose }: { notice: WorktreePrNo
   // 消せれば知らせは消える。「このままにする」・チャットだけの扱いは閉じたと覚える）
   const submitted = useRef(false);
   const effectiveChatAction = effectivePrChatAction(chats.length, chatAction);
-  const warnings = prNoticeWarnings(info.data, running, knownPinnedCount(chats), worktreeAction, effectiveChatAction);
+  const warnings = prNoticeWarnings(info.data, running, pinned, worktreeAction, effectiveChatAction);
   const nothing = prNoticeDoesNothing(worktreeAction, effectiveChatAction);
   const blocked = prNoticeBlocked(running, worktreeAction, effectiveChatAction);
   const merged = notice.pr.state === "MERGED";

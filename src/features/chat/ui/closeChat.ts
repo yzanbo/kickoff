@@ -2,7 +2,8 @@ import { ARCHIVED_EXPIRY_NOTE } from "@shared/chat/expiry";
 import type { Chat } from "@shared/chat/types";
 import { PROVIDER_LABELS } from "@shared/settings/types";
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
-import { knownChat, knownPinnedCount } from "./store/knownChats";
+import { pinnedCountOf } from "./store/chatFamilies";
+import { knownChat } from "./store/knownChats";
 import { chatsApi } from "@/features/chat/ui/api/chats";
 import { chatTitle } from "./chatTitle";
 import { choose, reportFailure } from "@/foundation/ui/kit/ask";
@@ -22,7 +23,7 @@ export const CHAT_CLOSE_ACTION_LABELS: Record<ChatCloseAction, string> = {
 };
 
 /** 固定したチャット（子孫も）を閉じるときに添える文（ここで選ぶと、アーカイブ・削除の確かめは出ないため） */
-const pinnedOnClose = (chat: Pick<Chat, "id">): string => (knownPinnedCount([chat]) > 0 ? "アーカイブか削除を選ぶと、固定も外れます。" : "");
+const pinnedOnClose = async (chat: Pick<Chat, "id">): Promise<string> => ((await pinnedCountOf([chat])) > 0 ? "アーカイブか削除を選ぶと、固定も外れます。" : "");
 
 /**
  * チャットの ✕（見出しの ✕・タブの ×）: 表示だけ消すか、アーカイブするか、削除するかを選んでから閉じる。
@@ -41,7 +42,7 @@ export async function closeChatWithChoice(
     const archived = Boolean(chat.archived_at);
     const picked = await choose({
       title: `チャット「${chatTitle(chat.title)}」を閉じます`,
-      message: `表示だけ消すと、チャットはサイドバーやボードに残ります。アーカイブすると一覧から隠れ、${ARCHIVED_EXPIRY_NOTE}削除すると、すぐゴミ箱に入ります（${TRASH_KEEP_DAYS} 日たつと、${PROVIDER_LABELS[knownChat(chat.id)?.provider ?? "claude"]} の会話記録ごと消えます）。${pinnedOnClose(chat)}`,
+      message: `表示だけ消すと、チャットはサイドバーやボードに残ります。アーカイブすると一覧から隠れ、${ARCHIVED_EXPIRY_NOTE}削除すると、すぐゴミ箱に入ります（${TRASH_KEEP_DAYS} 日たつと、${PROVIDER_LABELS[knownChat(chat.id)?.provider ?? "claude"]} の会話記録ごと消えます）。${await pinnedOnClose(chat)}`,
       choices: [
         { value: "close", label: "表示だけ消す", primary: true },
         ...(archived ? [] : [{ value: "archive" as const, label: "アーカイブ" }]),

@@ -6,7 +6,7 @@ import { areaField, type NoteArea } from "@shared/notes/areas";
 import { confirm, reportFailure, type ConfirmOptions } from "@/foundation/ui/kit/ask";
 import { confirmUnlessSkipped } from "@/foundation/ui/kit/confirmUnlessSkipped";
 import { mapTabs } from "@/features/panel/ui";
-import { knownNoteChats, knownPinnedCount } from "@/features/chat/ui";
+import { noteChatsOf, pinnedCountOf } from "@/features/chat/ui";
 import { isCommonProjectId } from "@/features/projects/ui";
 import { showTrashedToast } from "@/features/trash/ui";
 import { notesApi } from "./api";
@@ -25,10 +25,11 @@ export function trashNotice(projectId: number, area: NoteArea): string {
 }
 
 /** ノートと一緒にゴミ箱に入るチャットの文（ノートのチャットがなければ空。固定は、ノートを戻せば一緒に戻る） */
-export function noteChatsNotice(projectId: number, area: NoteArea, paths: readonly string[]): string {
+export async function noteChatsNotice(projectId: number, area: NoteArea, paths: readonly string[]): Promise<string> {
   if (area !== "notes") return "";
-  const chats = [...new Map(paths.flatMap((path) => knownNoteChats(projectId, path)).map((c) => [c.id, c])).values()];
-  return chats.length === 0 ? "" : `ノートのチャット ${chats.length} 件も一緒に入ります。${pinnedIncludedNote(knownPinnedCount(chats), false)}`;
+  const found = await Promise.all(paths.map((path) => noteChatsOf(projectId, path)));
+  const chats = [...new Map(found.flat().map((c) => [c.id, c])).values()];
+  return chats.length === 0 ? "" : `ノートのチャット ${chats.length} 件も一緒に入ります。${pinnedIncludedNote(await pinnedCountOf(chats), false)}`;
 }
 
 /**
@@ -70,7 +71,7 @@ export async function moveNoteToTrash(projectId: number, area: NoteArea, path: s
 export async function trashNote(projectId: number, area: NoteArea, path: string, dir: boolean, contents = "中のノートもすべてゴミ箱に入ります。"): Promise<boolean> {
   const { warning } = await planCompanionTrash(projectId, area, [{ path, dir }]);
   const title = dir ? `フォルダ「${baseName(path)}」をゴミ箱に入れますか？` : `「${baseName(path)}」をゴミ箱に入れますか？`;
-  const ok = await confirmTrashWith({ title, message: `${dir ? contents : ""}${noteChatsNotice(projectId, area, [path])}${trashNotice(projectId, area)}` }, warning);
+  const ok = await confirmTrashWith({ title, message: `${dir ? contents : ""}${await noteChatsNotice(projectId, area, [path])}${trashNotice(projectId, area)}` }, warning);
   if (!ok) return false;
   try {
     const trashId = await moveNoteToTrash(projectId, area, path);

@@ -4,8 +4,9 @@ import { defineNewProjectAfter, type ProjectChat, type ProjectChats } from "@/fe
 import { pinnedIncludedNote } from "@shared/chat/family";
 import { reportFailure } from "@/foundation/ui/kit/ask";
 import { confirmMoveChatToProject } from "./chatActions";
+import { pinnedCountInProject } from "./store/chatFamilies";
 import { useKnownChat } from "./store/knownChatHooks";
-import { currentChats, knownChat, pinnedCountInProject, useChats, useChatsLoaded, useChatsValue } from "./store/knownChats";
+import { currentChats, knownChat, useChats, useChatsLoaded, useChatsValue } from "./store/knownChats";
 
 declare module "@/features/projects/ui/new/openNewProject" {
   interface NewProjectAfterMap {

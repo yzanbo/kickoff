@@ -48,8 +48,9 @@ export function PrCleanupSheet({ session, notice, projectName, chats, onClose }:
   const [closeTerminals, setCloseTerminals] = useState(true);
   const [stopWatching, setStopWatching] = useState(false);
   const effectiveChatAction = effectivePrChatAction(mine.length, chatAction);
-  // 別の作業場所にいる子孫も、親と一緒に片付くので数える
-  const pinned = pinnedInFamilies(mine, (id) => chats.filter((c) => c.id === id).flatMap((c) => familyOrder(c, chats).slice(1)));
+  // 別の作業場所にいる子孫・アーカイブ済みの子の下も、親と一緒に片付くので数える
+  const known = [...chats, ...facts.archived];
+  const pinned = pinnedInFamilies(mine, (id) => chats.filter((c) => c.id === id).flatMap((c) => familyOrder(c, known).slice(1)));
   const warnings = prNoticeWarnings(facts.info ?? undefined, running, pinned, worktreeAction, effectiveChatAction);
   const nothing = prNoticeDoesNothing(worktreeAction, effectiveChatAction);
   const blocked = prNoticeBlocked(running, worktreeAction, effectiveChatAction);

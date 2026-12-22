@@ -141,7 +141,10 @@ test("固定したものを含むアーカイブ・削除は、「次からは�
   writeSetting(storage.settings.confirmDelete, false);
   const pinned = makeChat(11, { title: "残すつもり", pinned: true, archived_at: null });
   const parent = makeChat(12, { title: "親", archived_at: null });
-  const all = vi.spyOn(chatsApi, "allChats").mockResolvedValue([pinned, parent, makeChat(13, { parent_chat_id: 12, pinned: true, archived_at: null })]);
+  const old = makeChat(20, { title: "祖父母", archived_at: null });
+  const active = [pinned, parent, makeChat(13, { parent_chat_id: 12, pinned: true, archived_at: null }), old, makeChat(22, { parent_chat_id: 21, pinned: true, archived_at: null })];
+  const archived = [makeChat(21, { parent_chat_id: 20, archived_at: "2026-12-01T00:00:00Z" })];
+  const all = vi.spyOn(chatsApi, "allChats").mockImplementation(async (query) => (query?.archived ? archived : active));
   onTestFinished(() => all.mockRestore());
   await activeChats.reload();
   const messages = () => asked.map((r) => (r.kind === "confirm" ? String(r.message) : ""));
@@ -156,4 +159,9 @@ test("固定したものを含むアーカイブ・削除は、「次からは�
   // 固定がなければ、これまでどおり聞かない
   assert.equal(await confirmArchiveChats(makeChat(14, { archived_at: null })), true);
   assert.equal(asked.length, 3);
+  // アーカイブした子の下の、一覧に戻して固定した孫も、一緒に片付くので数える
+  assert.equal(await confirmDeleteChats(old), true);
+  assert.match(messages()[3], /子チャット 2 件（孫も）も一緒に削除します。.*固定したチャット 1 件も含みます（固定は外れます）。/s);
+  assert.equal(await confirmArchiveChats(old), true);
+  assert.match(messages()[4], /固定したチャット 1 件も含みます（固定は外れます）。.*子チャット 1 件（孫も）も一緒にアーカイブします。/s);
 });
