@@ -24,6 +24,8 @@ test("子チャット: 親の会話を引き継ぐと、親の最後まで終わ
   assert.equal(child.title, "これはどういう意味？");
   await until(async () => (await chatOf(ctx, child.id)).session_id === "fork-1");
   assert.deepEqual(provider.forks, [["s1", "m1", project.repo_path]]);
+  // 写した元の会話を覚える（子が使っている間は、親を消しても元の会話を片付けない）
+  assert.deepEqual(ctx.store.sessionSources.sourcesOf("fork-1"), [{ source_id: "s1", source_provider: "claude", source_cwd: project.repo_path }]);
   // 最初の発言は、選んだ文の引用 ＋ 質問。前に引き継いだことのお知らせ
   const events = (await eventsOf(ctx, child.id));
   assert.deepEqual(events.slice(0, 3).map((e) => e.type), ["notice", "conversation_copied", "user"]);

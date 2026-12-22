@@ -8,7 +8,7 @@ import { isCommonProject } from "@shared/projects/kinds";
 import type { ProviderId } from "@shared/settings/types";
 import { resolveChatOptions } from "@shared/ai/chatOptions";
 import type { AiChatRelation } from "@shared/chat/aiCreateChat";
-import { assertAutoCompactTokens, assertCreateRestrictions, continuationAt, copyExactly, copyPlanOf, prepareTranscriptHandoff, settledEnd, transcriptHandoffData, workdirOf, type ChatStoreDeps, type TranscriptFiles } from "@/features/chat/core/index";
+import { assertAutoCompactTokens, assertCreateRestrictions, continuationAt, copyExactly, copyPlanOf, prepareTranscriptHandoff, settledEnd, transcriptHandoffData, workdirOf, type ChatStoreDeps, type SessionCopyStores, type TranscriptFiles } from "@/features/chat/core/index";
 import { asInvalid, Invalid, NotFound } from "@/foundation/core/errors";
 import type { Caller } from "@/foundation/core/http/caller";
 import type { ChatRunPort } from "@/features/chat/core/index";
@@ -70,7 +70,7 @@ function titleSourceOf(text: string): string {
  * 記録で引き継ぐ。引き継げる会話がまだないときは、選んだ文と質問だけで始め、そのことをお知らせに残す
  */
 export async function startChildChat(
-  deps: { store: Pick<ChatStoreDeps, "chats" | "events" | "settings" | "projects" | "groups" | "aiDefaults">; runner: ChatRunPort; providers: Record<ProviderId, AgentProvider>; files: TranscriptFiles },
+  deps: { store: Pick<ChatStoreDeps, "chats" | "events" | "settings" | "projects" | "groups" | "aiDefaults" | SessionCopyStores>; runner: ChatRunPort; providers: Record<ProviderId, AgentProvider>; files: TranscriptFiles },
   parent: Chat,
   input: ChildChatInput,
   caller?: Caller,
@@ -114,7 +114,7 @@ export async function startChildChat(
     const continuation = continuationAt(events, { end: settledEnd(events), can: { fork: can.fork, copy: can.copy && samePlace }, session: parent.session_id });
     if (continuation.kind === "fork" || continuation.kind === "copy") {
       // 子チャットは最新の区切り（最後の圧縮の要約とそのあと）だけを写す
-      fork = () => copyExactly(provider, continuation, workdir, { keep: CHILD_FORK_KEEP, stoppedMcps });
+      fork = () => copyExactly({ provider, store, projectId: parent.project_id }, continuation, workdir, { keep: CHILD_FORK_KEEP, stoppedMcps });
       copied = { from_chat_id: parent.id, through: continuation.through };
     } else if (continuation.kind === "transcript") {
       const prepared = await prepareTranscriptHandoff({ files: deps.files, events: store.events }, parent.id, events, { through: continuation.through });

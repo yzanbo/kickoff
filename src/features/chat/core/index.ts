@@ -42,6 +42,8 @@ import { snapshotTurnParts } from "./snapshots/turnSnapshots";
 import { createNoteChatLink, type NoteChatLink } from "./notesLink";
 import { newChatStarter, type StartNewChat } from "./newChat";
 import type { GroupsApi } from "@/features/groups/core/index";
+import { awaitingSessionIds } from "@/features/trash/core/index";
+import type { SessionHolders } from "./sessions/sessionUse";
 
 export type { ChatRunner, ChatRunPort } from "./run/runner";
 export type { StartNewChat } from "./newChat";
@@ -63,7 +65,7 @@ export { prepareTranscriptHandoff, transcriptHandoffData, type TranscriptFiles, 
 export { replaceSession, type SessionTrash } from "./sessionSwitch";
 export type { ChatAttachments, ChatDetachPort, ChatQueueGate, ChatTaskOf, ChatTrustGate, ProviderHandoffPort, ProviderSwitchPort, QueueGateCheck, TrustCheck } from "./ports";
 export { archiveChatFamily } from "./update";
-export type { ChatStoreDeps, ChatStores } from "./stores";
+export type { ChatStoreDeps, ChatStores, SessionCopyStores } from "./stores";
 export type { NoteChatLink } from "./notesLink";
 export { attachmentSourceSchema, CONTENT_REQUIRED, firstMessageShape, hasContent, messageText, notePathSchema, restrictionsShape } from "./routes/schemas";
 export { assertCreateRestrictions } from "./restrictions";
@@ -160,8 +162,9 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
   const { bus } = k;
   let taskOf: ChatTaskOf | null = null;
   let taskLinker: ChatTaskLinker | null = null;
+  const sessionHolders: SessionHolders = { remembered: deps.providerHandoff.rememberedSessions, awaiting: (ids, db = k.db) => awaitingSessionIds(db, ids) };
   const store: ChatStoreDeps = {
-    ...createChatStores(k.db, (e) => bus.publish(e), k.settings, deps.providerHandoff.rememberedSessions, () => taskOf),
+    ...createChatStores(k.db, (e) => bus.publish(e), k.settings, sessionHolders, () => taskOf),
     db: k.db,
     settings: k.settings,
     projects: deps.projects.store,
@@ -188,11 +191,11 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
   // AI の rm の代わりの kickoff-trash（置けていなければ守りも付けない。AI が消せなくなって止まらないように）
   const trashCommand = env.trashCommandFile ? { path: env.trashCommandFile, dir: trashBin.dir } : undefined;
   const { recoveredReason: _reason, sessionsElsewhere: elsewhere, trashCommandFile: _file, mcpBaseUrl, fileSnapshots: takeSnapshots, ...timing } = env;
-  // ほかの Kickoff の DB でも、離れた AI のセッションの覚えを使っているものに数える
-  const sessionsElsewhere: SessionsUsedElsewhere | undefined = elsewhere ? (ids) => elsewhere(ids, deps.providerHandoff.rememberedSessions) : undefined;
+  const sessionsElsewhere: SessionsUsedElsewhere | undefined = elsewhere ? (ids) => elsewhere(ids, sessionHolders) : undefined;
   // 長いチャットを直近の区切りだけの新しいセッションに乗り換えたら、古い会話記録を Kickoff のゴミ箱（3 日）へ
   const sessionTrash: SessionTrash = async (sessionId, file, { projectId, label }) => {
-    if (sessionsElsewhere && sessionsElsewhere([sessionId]).size > 0) return;
+    const elsewhere = sessionsElsewhere?.([sessionId]);
+    if (elsewhere === "unreadable" || (elsewhere && elsewhere.size > 0)) return;
     await trashBin.putPath(file, { projectId, label, kind: "session" });
   };
   // AI の操作ツールを実行ごとの鍵で出すコアの MCP サーバー（どの CLI もこの Mac の中から HTTP でつなぐ）

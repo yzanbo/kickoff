@@ -13,7 +13,7 @@ import type { ApprovalCenter } from "@/features/chat/core/approvals";
 import type { ChatRemover } from "@/features/chat/core/tools/aiChatRemove";
 import { LateToolAnswers } from "@/features/chat/core/tools/lateTools";
 import type { SessionTrash } from "@/features/chat/core/sessionSwitch";
-import type { ChatStoreDeps } from "@/features/chat/core/stores";
+import type { ChatStoreDeps, SessionCopyStores } from "@/features/chat/core/stores";
 import type { ChatAttachments, ChatDetachPort, ChatQueueGate, ChatTrustGate, ProviderHandoffPort, ProviderSwitchPort, TrustCheck } from "@/features/chat/core/ports";
 import type { TurnContributor } from "@/features/chat/core/run/turn/contributor";
 import type { AgentProvider, ProjectMcpRef, ProviderKeyVault, UsageMonitor } from "@/features/ai/core/index";
@@ -33,7 +33,7 @@ import { compactPromptFor } from "@shared/chat/prompts";
 export interface RunnerDeps {
   /** 時計（省けば本物。作業を始めた時刻・書き直しの持ち時間・行の時刻） */
   clock?: Clock;
-  store: Pick<ChatStoreDeps, "chats" | "events" | "outbox" | "settings" | "projects" | "groups" | "aiDefaults">;
+  store: Pick<ChatStoreDeps, "chats" | "events" | "outbox" | "settings" | "projects" | "groups" | "aiDefaults" | SessionCopyStores>;
   approvals: ApprovalCenter;
   providers: Record<ProviderId, AgentProvider>;
   /** 添付の API（保存先・送る文に添付のパスを書き添える。attachments が実装する。なければ添えない） */

@@ -13,6 +13,7 @@ import type { ChatStoreDeps } from "@/features/chat/core/stores";
 import { descendantsOf } from "@/features/chat/core/family";
 import type { ChatAttachments } from "@/features/chat/core/ports";
 import { collectChatSessions, discardUnusedSessions, type RememberedSessions } from "./sessionCleanup";
+import type { SessionsUsedElsewhere } from "./siblingSessions";
 import { tx } from "@/foundation/core/db/tx";
 import { isInside, realPathLoose } from "@/foundation/core/system/paths";
 import type { StoredTrashItem, TrashApi, TrashKindDef } from "@/features/trash/core/index";
@@ -27,7 +28,7 @@ export interface ChatTrashDeps {
 
 /** 本当に消すときに使うもの */
 export interface ChatPurgeDeps {
-  store: Pick<ChatStoreDeps, "chats" | "events" | "agentSessions" | "logRevisions" | "db" | "projects" | "groups" | "trash">;
+  store: Pick<ChatStoreDeps, "chats" | "events" | "agentSessions" | "logRevisions" | "db" | "projects" | "groups" | "trash" | "sessionUse" | "sessionSources" | "restoredSessions">;
   providers: Record<ProviderId, AgentProvider>;
   /** 添付の API（どこからも使われなくなった添付を消す） */
   attachments: Pick<ChatAttachments, "discard">;
@@ -36,7 +37,7 @@ export interface ChatPurgeDeps {
   /** チャットが覚えている離れた AI のセッション（その会話記録も消す候補に入れる。providerSwitch の ProviderHandoffPort.sessionsOf） */
   remembered?: RememberedSessions;
   /** ほかの Kickoff（製品版と開発版）のチャットが使っているセッション（その会話記録は消さない。siblingSessions.ts） */
-  sessionsElsewhere?: (ids: string[]) => Set<string>;
+  sessionsElsewhere?: SessionsUsedElsewhere;
 }
 
 /** 子孫も一緒にゴミ箱へ入れる（どれかが作業中なら 409）。入れたゴミ箱の行を返す */
@@ -110,7 +111,7 @@ export function trashNoteChatsOnImport(
 }
 
 /** ゴミ箱の行と一緒に入れたチャットを戻す（親がもう消えたものは親のないチャットに） */
-export function restoreChatsOf(store: Pick<ChatStoreDeps, "chats" | "events" | "agentSessions" | "logRevisions" | "db" | "projects" | "groups" | "trash">, itemId: string): Chat[] {
+export function restoreChatsOf(store: Pick<ChatStoreDeps, "chats">, itemId: string): Chat[] {
   return store.chats.untrash(itemId);
 }
 

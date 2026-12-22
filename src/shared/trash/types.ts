@@ -1,4 +1,5 @@
 // Kickoff のゴミ箱（消したものを 3 日だけ取っておき、元に戻せる）
+import type { ProviderId } from "@shared/settings/types";
 
 /**
  * ゴミ箱に入れたものの種類（file = ファイル・フォルダ（ノートも）/ chat = チャット（子チャット・会話記録・添付ごと）/ project = プロジェクト / session = 持ち主のいない会話記録 /
@@ -29,6 +30,15 @@ export interface FileTrashDetails {
   note?: string;
   /** 一緒に入れたもの（会話記録と同じ名前のフォルダなど）の元の場所（サービスが付ける。戻すときは元の場所へ戻す） */
   companions?: string[];
+}
+
+/**
+ * 会話記録の覚え書き。session_id・provider・cwd はその会話（前からの行にはない。cwd は、行を外して覚え（agent_sessions）に戻すときに使う作業フォルダ）
+ */
+export interface SessionTrashDetails extends FileTrashDetails {
+  session_id?: string;
+  provider?: ProviderId;
+  cwd?: string;
 }
 
 /**
@@ -74,7 +84,7 @@ export interface TrashDetailsByKind {
   /** 一緒に入れたチャット（子チャットも） */
   chat: { chat_ids?: number[] };
   project: ProjectTrashDetails;
-  session: FileTrashDetails;
+  session: SessionTrashDetails;
   worktree: WorktreeTrashDetails;
   ai_hidden_note: FileTrashDetails;
   reset_commits: ResetCommitsTrashDetails;

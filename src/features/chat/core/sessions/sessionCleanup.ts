@@ -6,6 +6,7 @@ import type { ProviderId } from "@shared/settings/types";
 import { errorMessage } from "@shared/foundation/errors";
 import type { ChatStoreDeps } from "@/features/chat/core/stores";
 import type { AgentProvider } from "@/features/ai/core";
+import type { SessionsUsedElsewhere } from "./siblingSessions";
 
 /** チャットが覚えている離れた AI のセッション（providerSwitch の ProviderHandoffPort.sessionsOf） */
 export type RememberedSessions = (chatId: number) => { session_id: string; provider: ProviderId }[];
@@ -43,18 +44,20 @@ export function collectChatSessions(store: Pick<ChatStoreDeps, "chats" | "events
 
 /** チャットを消したあとで、残ったチャット（とほかの Kickoff のチャット = usedElsewhere）が使っていないセッションの記録を trash で移す（失敗しても削除は止めない。移した数を返す） */
 export async function discardUnusedSessions(
-  store: Pick<ChatStoreDeps, "chats" | "events" | "db" | "projects" | "trash">,
+  store: Pick<ChatStoreDeps, "sessionUse">,
   providers: Record<ProviderId, AgentProvider>,
   sessions: ChatSessions,
   trash: (path: string) => Promise<void>,
-  usedElsewhere: (ids: string[]) => Set<string> = () => new Set(),
+  usedElsewhere: SessionsUsedElsewhere = () => new Set(),
 ): Promise<number> {
   let moved = 0;
   for (const [providerId, ids] of sessions.byProvider) {
     const provider = providers[providerId];
-    const candidates = [...ids].filter((id) => !store.events.sessionInUse(id));
+    const used = store.sessionUse.held(ids);
+    const candidates = [...ids].filter((id) => !used.has(id));
     // ほかの Kickoff（製品版と開発版。同じ ~/.claude/projects に置き、開発版のデータは製品版から写す）のチャットが使っているものは残す
     const elsewhere = usedElsewhere(candidates);
+    if (elsewhere === "unreadable") continue;
     const unused = candidates.filter((id) => !elsewhere.has(id));
     const discard = provider?.sessions?.discard;
     if (!discard || unused.length === 0) continue;

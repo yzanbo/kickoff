@@ -221,6 +221,31 @@ CREATE INDEX idx_chat_events_session ON chat_events(json_extract(data, '$.sessio
 CREATE INDEX idx_chat_events_upload ON chat_events(type) WHERE type IN ('user', 'approval_resolved', 'provider_switched', 'workplace_moved', 'transcript_handoff');
 `;
 
+/**
+ * v39: AI の会話の後始末。
+ * - session_sources: 会話（session_id）と、その写し元（source_id。さかのぼった先まで全部）。写した会話が残る間は写し元を消さない（Gemini の大きな
+ *   ファイルは写し元のフォルダを指し、Codex は写し元を消すのを断る）。source_provider・source_cwd は、写し元を agent_sessions に戻すときに使う。
+ *   前からある子チャットの分は、移行が sessions/sessionLineage.ts の読み方で埋める
+ * - restored_sessions: ゴミ箱から「元に戻す」で戻した会話（どのチャットも使っていなくても片付けない）。checked_at は、AI の側にまだあるかを最後に確かめた時刻（NULL = まだ）
+ */
+export const CHAT_SCHEMA_V39 = `
+CREATE TABLE session_sources (
+  session_id TEXT NOT NULL CHECK (session_id <> ''),
+  source_id TEXT NOT NULL CHECK (source_id <> '' AND source_id <> session_id),
+  source_provider TEXT NOT NULL CHECK (source_provider <> ''),
+  source_cwd TEXT NOT NULL CHECK (source_cwd <> ''),
+  created_at TEXT NOT NULL DEFAULT (${NOW}),
+  PRIMARY KEY (session_id, source_id)
+) STRICT;
+CREATE INDEX idx_session_sources_source ON session_sources(source_id);
+CREATE TABLE restored_sessions (
+  session_id TEXT PRIMARY KEY CHECK (session_id <> ''),
+  provider TEXT NOT NULL CHECK (provider <> ''),
+  restored_at TEXT NOT NULL,
+  checked_at TEXT
+) STRICT;
+`;
+
 /** file_snapshots の表の列（行の型は FileSnapshotRow） */
 export const fileSnapshotsTable = table(
   "file_snapshots",

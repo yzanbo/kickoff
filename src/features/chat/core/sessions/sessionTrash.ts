@@ -12,7 +12,7 @@ import type { AgentProvider } from "@/features/ai/core";
 export const SESSION_SWEEP_GRACE_MS = 60 * 60 * 1000;
 
 export interface SessionSweepDeps {
-  store: Pick<ChatStoreDeps, "chats" | "events" | "agentSessions" | "projects">;
+  store: Pick<ChatStoreDeps, "sessionUse" | "agentSessions">;
   providers: Record<ProviderId, AgentProvider>;
   trashBin: Pick<TrashApi, "putPath">;
   /** ほかの Kickoff（製品版と開発版）が使っているセッション（それは片付けず、覚えからだけ外す） */
@@ -36,9 +36,11 @@ export async function sweepUnusedSessions(deps: SessionSweepDeps): Promise<numbe
   const before = new Date((deps.now?.() ?? systemClock.now()) - SESSION_SWEEP_GRACE_MS).toISOString();
   const candidates = store.agentSessions.olderThan(before);
   if (candidates.length === 0) return 0;
-  const used = store.events.usedSessionIds();
+  const used = store.sessionUse.held(candidates.map((row) => row.session_id));
   const unused = candidates.filter((row) => !used.has(row.session_id));
   const elsewhere = deps.sessionsElsewhere(unused.map((row) => row.session_id));
+  // 使っているかが分からないあいだは、覚えを残して次に回す
+  if (elsewhere === "unreadable") return 0;
   let trashed = 0;
   for (const row of unused) {
     if (elsewhere.has(row.session_id)) {

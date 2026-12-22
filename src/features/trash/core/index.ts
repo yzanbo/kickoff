@@ -10,6 +10,7 @@ import { createTrashStore } from "./db/trash";
 /** ゴミ箱の API（入れる・種類の登録・片付けの手順・元の場所の引き当て・取り込みのあと） */
 export type TrashApi = TrashService;
 export type { StoredTrashItem, TrashStore } from "./db/trash";
+export { awaitingSessionIds } from "./db/sessionItems";
 export type { TrashKindDef } from "./kinds";
 export { TRASH_COMMAND, trashCommandEnv, type TrashCommand } from "./command";
 

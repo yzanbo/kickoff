@@ -3,8 +3,7 @@ import type { ChatEvent, ChatEventData, ChatEventDataOf, ChatEventType } from "@
 import { FEED_TEXT_LIMIT, type Chat, type FeedItem, type SearchHit } from "@shared/chat/types";
 import type { ChatEventMeta } from "@shared/chat/chatIndex";
 import type { Notify, Row } from "@/foundation/core/db/common";
-import type { RememberedSessionIds } from "@/features/chat/core/ports";
-import { allSessionIds, sessionIdsAmong, uploadIdsAmong, uploadIdsInChats } from "./eventReferences";
+import { uploadIdsAmong, uploadIdsInChats } from "./eventReferences";
 import type { LogRevisions } from "./logRevisions";
 import { EVENT_LIGHT_DATA, findVisualTitle, parentedVisualsInRange, turnVisualBindingEvents, withOldVisualResults } from "./visualEvents";
 
@@ -140,7 +139,7 @@ function typeIn(where: Where, types: readonly ChatEventType[]): string {
 }
 
 /** チャットの記録（chat_events の表）と、やり取りの全文検索。getChat は、知らせにプロジェクトを添えるのに使う */
-export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (id: number) => Chat | undefined, remembered: RememberedSessionIds, revisions?: LogRevisions) {
+export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (id: number) => Chat | undefined, revisions?: LogRevisions) {
   const readRows = (sql: string, params: SQLInputValue[]) => (db.prepare(sql).all(...params) as unknown as EventRow[]).map(toEvent);
 
   /** 記録を読む（既定は古い順ですべて）。読み方は list・latestId・exists・latestResult に集め、名前の付いた読み取りはこれらを呼ぶ */
@@ -341,10 +340,6 @@ export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (i
     uploadIdsIn: (chatIds: number[]) => uploadIdsInChats(db, chatIds),
     /** 候補の添付のうち、どれかのチャットの記録か送信待ち・預かりが使っているもの（ゴミ箱にあるチャットも数える） */
     uploadsInUse: (uploadIds: readonly string[]) => uploadIdsAmong(db, uploadIds),
-    /** いまあるチャット（ゴミ箱のものも）が使っているセッションの ID すべて（チャットの session_id・記録・離れた AI のセッションの覚え） */
-    usedSessionIds: () => new Set([...allSessionIds(db), ...remembered()]),
-    /** このセッション ID を、いまあるチャットのどれかが使っているか（usedSessionIds と同じ所を見る） */
-    sessionInUse: (sessionId: string) => sessionIdsAmong(db, [sessionId]).size > 0 || remembered([sessionId]).size > 0,
     /**
      * 移したあとまだ AI に知らせていない、作業場所を移した区切りの中身（いちばん新しい区切りのあとに作業の終わり result がない。なければ null）。
      * 移したあと最初に送るものに 1 回だけ移動の知らせを添えるため

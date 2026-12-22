@@ -11,7 +11,7 @@ import { providerCan } from "@shared/ai/providers";
 import { NO_COMPACT_MEASURE, NO_CONTEXT_LIMITS } from "@shared/chat/contextLimits";
 import { workplaceMoveNote } from "@shared/workplaceMove/workplaceMoves";
 import { moveTargetRefusal } from "@shared/projects/kinds";
-import { prepareTranscriptHandoff, replaceSession, resumePointBefore, workdirOf, type ChatRunner, type SessionTrash, type ChatStoreDeps } from "@/features/chat/core/index";
+import { prepareTranscriptHandoff, replaceSession, resumePointBefore, workdirOf, type ChatRunner, type SessionTrash, type ChatStoreDeps, type SessionCopyStores } from "@/features/chat/core/index";
 import { currentBranch } from "@/foundation/core/workplace/reads";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import { KICKOFF_NOTICE_HEAD } from "@/foundation/core/aiTools/lateAnswer";
@@ -19,7 +19,7 @@ import type { AgentProvider } from "@/features/ai/core/index";
 import { transcriptFilesOf, type UploadStore } from "@/features/attachments/core/index";
 
 export interface WorkplaceMoveDeps {
-  store: Pick<ChatStoreDeps, "chats" | "events" | "settings" | "projects">;
+  store: Pick<ChatStoreDeps, "chats" | "events" | "settings" | "projects" | SessionCopyStores>;
   providers: Record<ProviderId, AgentProvider>;
   /** 写したあとの古い会話記録をゴミ箱へ入れる関数（ほかのチャット・ほかの Kickoff が使っていれば入れない） */
   sessionTrash?: SessionTrash;
