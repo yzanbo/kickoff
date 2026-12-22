@@ -1,4 +1,4 @@
-// チャットの選択（モデル・推論の深さ・権限モード・ファストモード）の決め方（コアと画面で共通。Node 依存を持ち込まないこと）
+// チャットの選択（モデル・推論の深さ・権限モード・ファストモード・自動圧縮の上限）の決め方（コアと画面で共通。Node 依存を持ち込まないこと）
 import type { ChatOptions, ChatOptionsPatch, RunOptionsPatch } from "@shared/settings/types";
 import type { ProviderId } from "@shared/settings/types";
 import { fitAutoCompactTokens } from "./autoCompact";
