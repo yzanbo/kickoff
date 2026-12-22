@@ -71,7 +71,7 @@
   - 利用者の設定（`~/.gemini/config/config.json` の `userSettings.nativeMemoryEnabled: false`）でメモリの道具（`memory_write` など）が出ていないことも確かめる。
   - 子チャットで `/usage` を送り、使用状況が表示され、親チャットの説明は次の通常の指示と空行で分かれて届くことを確かめる（agy は文の塊を区切らずにつなぐ。`~/.gemini/antigravity-cli/brain/<ID>/.system_generated/logs/transcript.jsonl` の `USER_INPUT` で見る）。
 - **Claude 自動圧縮の再現と文脈量の計測**:
-  - 再現は `CLAUDE_CODE_AUTO_COMPACT_WINDOW=100000 CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=40 KICKOFF_REMOTE_DEBUG=9333 npm run dev` で起動する（最小 100k、しきい値は `min(コンテキストウィンドウ × pct%, コンテキストウィンドウ - 13000)`）。`/tmp` の一時 Git フォルダに約 80KB のテキスト 2 つを置き、Haiku チャットで両方 Read させる。終わったら一時プロジェクト削除と開発版停止。
+  - 始まる位置は `npm run probe:compact`（模擬 API。使用枠・ログイン不要）で確かめる。ほかの AI の確かめ方は `scripts/probe-compact.mjs` の頭。実際の圧縮は、メーターで上限を 100k にした Haiku のチャットに、`/tmp` の一時 Git フォルダの約 80KB のテキスト 2 つを Read させる。終わったら一時プロジェクト削除と開発版停止。
   - 圧縮が多いときは `~/.claude/projects/…/*.jsonl` の `compact_boundary` の `compactMetadata` と `attachment.type`（`hook_additional_context`・`instructions`・`tool_result`）を集計する（外部フックの `hook_success` は AI に送られない）。記録ファイル名はセッション ID と異なることがあるため `grep` で探す。
   - 3 AI に添えた文脈の重複確認：Claude は上記 `.jsonl` の `hook_additional_context`、Codex は `~/.codex/sessions` rollout の `role=user`、agy は `~/.gemini/antigravity-cli/conversations/<ID>.db` を `$TMPDIR` へ写して `steps.step_payload` を数え、protobuf の 2 箇所重複分を 2 で割る。
 - **MCP 実機疎通プローブ（`npm run probe:mcp`）**:
