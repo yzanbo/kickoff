@@ -163,3 +163,14 @@ test("移す関数が移せない先を断るときは、何も変えないう�
   assert.equal(store.events.list(chatId).length, events);
   assert.notEqual(runner.live(chatId).reconnect, null);
 });
+
+test("プロジェクトを移すと、会話が続く AI でも自動圧縮の実測を消す（プロジェクトの設定で変わるため）。コンテキストの上限は残す", async () => {
+  const ctx = setup({ features: ["workplaceMove"] });
+  const { api, store, project } = ctx;
+  const other = store.projects.create({ name: "別", repo_path: tempDir(), provider: "claude" });
+  const chatId = await sendAndWait(ctx, { projectId: project.id, text: "1" });
+  store.chats.update(chatId, { context_window: 1_000_000, context_auto_compact_window: 400_000, context_auto_compact_threshold: 367_000, context_auto_compact_enabled: true });
+  const moved = (await api("POST /api/chats/:chatId/move", { params: { chatId }, body: { project_id: other.id } })).body;
+  assert.ok(moved.session_id);
+  assert.deepEqual([moved.context_window, moved.context_auto_compact_window, moved.context_auto_compact_threshold, moved.context_auto_compact_enabled], [1_000_000, null, null, null]);
+});

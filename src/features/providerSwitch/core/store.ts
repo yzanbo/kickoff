@@ -1,5 +1,6 @@
 // AI の切り替えの保存（chat の店の操作と providerSwitch の 2 表を、土台の tx の 1 つのトランザクションで書く。chat の表を直の SQL で書かない）
 import type { DatabaseSync } from "node:sqlite";
+import { NO_CONTEXT_LIMITS } from "@shared/chat/contextLimits";
 import type { ChatEventOf } from "@shared/chat/chatEvent";
 import type { Attachment, Chat, ChatOptions } from "@shared/chat/types";
 import type { ProviderId } from "@shared/settings/types";
@@ -73,7 +74,7 @@ export function createProviderSwitchStore(db: DatabaseSync, onChange: Notify, s:
           });
           s.chatProviderHandoffs.save({ chatId: current.id, eventId: id, provider: input.target, context: input.context, state: input.state, error: input.error, lastEventId: input.afterEventId, queueWasPaused: input.queueWasPaused });
           const { model, effort, permission_mode, fast_mode, auto_compact_tokens } = input.options;
-          s.chats.write(current.id, { provider: input.target, session_id: targetSession?.session_id ?? null, model, effort, permission_mode, fast_mode, auto_compact_tokens, context_tokens: null, context_window: null });
+          s.chats.write(current.id, { provider: input.target, session_id: targetSession?.session_id ?? null, model, effort, permission_mode, fast_mode, auto_compact_tokens, context_tokens: null, ...NO_CONTEXT_LIMITS });
           return { eventId: id, superseded: pending !== undefined };
         },
         "immediate",

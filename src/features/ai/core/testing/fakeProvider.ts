@@ -78,6 +78,8 @@ export class FakeProvider extends FakeProviderBase {
   emitCompactOnCompact = false;
   /** これがあれば実行の初めに、作業の途中のコンテキストの大きさ（圧縮の直後）として知らせる */
   contextTokens: number | null = null;
+  /** これがあれば実行の初めに、読んだ自動圧縮の枠・始まる位置・有効かとして知らせる */
+  autoCompactMeasure: Parameters<NonNullable<ProviderCallbacks["autoCompactMeasured"]>>[0] | null = null;
   /** これがあれば実行の初めに、AI の API への通信を再試行していると知らせる（終わりは知らせない。作業の終わりで消えるかの確かめに使う） */
   retry: ApiRetryInfo | null = null;
   /** 作業中に足された発言（止めずに伝える）と、止めた裏の作業。acceptTell が false なら足せない（入力が閉じている） */
@@ -113,7 +115,7 @@ export class FakeProvider extends FakeProviderBase {
   models?: () => Promise<ModelOption[]>;
   async run(
     params: { cwd: string; model?: string | null; prompt: string; promptId?: string; resumeSessionId: string | null; additionalDirectories: string[]; systemPrompt: string; preCompact?: ProviderTurnParams["preCompact"]; turnContext?: string | null; gate?: ToolGate; images?: ProviderTurnParams["images"]; stoppedMcps?: ProviderTurnParams["stoppedMcps"] },
-    cb: Pick<ProviderCallbacks, "emit" | "background" | "compacting" | "context" | "control" | "retry" | "preCompactSent" | "mcpStatus" | "todos">,
+    cb: Pick<ProviderCallbacks, "emit" | "background" | "compacting" | "context" | "control" | "retry" | "preCompactSent" | "mcpStatus" | "todos" | "autoCompactMeasured">,
     signal: AbortSignal,
   ): Promise<ProviderTurnResult> {
     this.lastCwd = params.cwd;
@@ -141,6 +143,7 @@ export class FakeProvider extends FakeProviderBase {
     };
     if (this.emitCompactOnCompact && params.prompt === "/compact") cb.emit({ type: "compact", trigger: "manual", pre_tokens: 1000 });
     if (this.contextTokens !== null) cb.context?.(this.contextTokens);
+    if (this.autoCompactMeasure) cb.autoCompactMeasured?.(this.autoCompactMeasure);
     if (this.retry) cb.retry?.(this.retry);
     cb.control?.({
       tell: (text) => this.acceptTell && Boolean(this.told.push(text)),

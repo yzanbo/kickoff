@@ -105,7 +105,7 @@ export type SubagentLogItem =
 /** 自動の圧縮の前に足す圧縮前指示（ProviderTurnParams.preCompact。文はどれも chat が作る） */
 export interface PreCompactRequest {
   message: string;
-  contextWindow: number;
+  contextWindow: number | null;
   contextTokens: number | null;
   nudge: string;
   doneMark: string;
@@ -144,7 +144,7 @@ export interface ProviderTurnParams {
   autoCompactPct: number | null;
   /**
    * 上限に近づいて自動で圧縮する前に足す圧縮前指示（null なら足さない）。message: AI に送る文（前置き付き）・
-   * contextWindow: コンテキストウィンドウ（前の作業で分かったもの）・contextTokens: いまのコンテキストの大きさ（前の作業の終わりの値。分からなければ null）・
+   * contextWindow: コンテキストウィンドウ（前の作業で分かったもの。分からなければ null = プロバイダーが作業の初めに読んだ枠で見る）・contextTokens: いまのコンテキストの大きさ（前の作業の終わりの値。分からなければ null）・
    * nudge: 合図のあと裏の作業を待って止まったときに足す発言・doneMark: 済んだ合図の一文
    */
   preCompact?: PreCompactRequest | null;
@@ -391,6 +391,11 @@ export interface ProviderCallbacks {
    * 作業の終わりを待たずに画面のメーターへ反映するため（保存はコアが）
    */
   context?(tokens: number): void;
+  /**
+   * 自動圧縮の枠・始まる位置（トークン数。位置が分からなければ null）と、AI の側で有効かを読んだ（作業の初めと、圧縮したあと。読める AI だけ）。
+   * 止めた作業でも残すよう、結果ではなく知らせで渡す（保存はコアが）
+   */
+  autoCompactMeasured?(measure: { window: number; threshold: number | null; enabled: boolean }): void;
   /** 作業中のチャットへの操作を渡す（終わったら null） */
   control?(control: TurnControl | null): void;
   /** MCP サーバーの様子（つながったか）が変わった（丸ごと。Kickoff の道具 = ProviderTurnParams.tools と、止めたものは入れない。保存しない） */

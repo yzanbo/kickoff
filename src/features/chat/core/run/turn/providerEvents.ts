@@ -112,6 +112,14 @@ export function callbacksFor(
     context: (tokens) => {
       if (store.chats.get(chatId)?.context_tokens !== tokens) store.chats.update(chatId, { context_tokens: tokens });
     },
+    // 自動圧縮の枠と始まる位置: 作業を始めたときと同じ AI・モデル・上限のときだけ残す（作業中に上限を変えると覚えた値は消えるので、
+    // 変える前の設定で読んだ値で埋め直さない）。同じ値なら書かない（知らせ直さない）
+    autoCompactMeasured: ({ window, threshold, enabled }) => {
+      const now = store.chats.get(chatId);
+      if (!now || now.provider !== chat.provider || now.model !== chat.model || now.auto_compact_tokens !== chat.auto_compact_tokens) return;
+      if (now.context_auto_compact_window === window && now.context_auto_compact_threshold === threshold && now.context_auto_compact_enabled === enabled) return;
+      store.chats.update(chatId, { context_auto_compact_window: window, context_auto_compact_threshold: threshold, context_auto_compact_enabled: enabled });
+    },
     // 失敗は、手で圧縮したときだけお知らせに残す（自動の圧縮の失敗は too_few_groups なども含み Claude Code も知らせない。本当にあふれたら作業が失敗として残る）
     compactFailed: (reason) => {
       if (compactTrigger === "manual") recordEvent(store, runtime, { type: "notice", message: `会話の圧縮に失敗しました${reason ? `（${reason}）` : ""}` });

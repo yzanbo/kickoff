@@ -14,7 +14,7 @@ const result = (extra: Record<string, unknown> = {}) =>
 
 test("createTurnTracker: init のセッション・メインの最後のメッセージ（分岐の起点）・コンテキストを結果に入れる。サブエージェントのメッセージは数えない", () => {
   const t = createTurnTracker(null, () => NOW);
-  t.note(msg({ type: "system", subtype: "init", session_id: "s-1" }));
+  t.note(msg({ type: "system", subtype: "init", session_id: "s-1", model: "big" }));
   t.note(assistant("m-1", 100));
   t.note(msg({ type: "user", uuid: "m-2", parent_tool_use_id: null }));
   t.note(assistant("m-sub", 9_000, "tool-1"));
@@ -80,6 +80,7 @@ test("createTurnTracker: 返答の rate_limit のエラーと、失敗の文の�
 
 test("createTurnTracker: 圧縮の区切りは要約のあとの大きさを知らせる。分からなければ次のメインの応答で知らせる", () => {
   const known = createTurnTracker(null);
+  known.noteModel("big");
   assert.deepEqual(known.note(msg({ type: "system", subtype: "compact_boundary", compact_metadata: { trigger: "auto", pre_tokens: 150_000, post_tokens: 20_000 } })), { compacted: 20_000, context: 20_000 });
   known.note(result());
   assert.deepEqual(known.result({ aborted: false }).context, { tokens: 20_000, window: 200_000 });
@@ -146,4 +147,23 @@ test("createTurnTracker: Auto mode が安全確認なしで断ったら、最後
   const plain = createTurnTracker(null);
   plain.note(result({ is_error: true, result: "API Error", permission_denials: [denial("t-1")] }));
   assert.equal(plain.result({ aborted: false }).error, "API Error", "ほかの拒否だけなら今までどおり結果の文");
+});
+
+test("createTurnTracker: 上限はメインのモデルの行から取る。読めた名前を init より先に見て、どの行か分からなければ null", () => {
+  /** モデルの行と名前を渡して、結果の上限を返す */
+  const windowOf = (models: Record<string, number>, names: { init?: string; measured?: string }) => {
+    const t = createTurnTracker(null);
+    if (names.init) t.note(msg({ type: "system", subtype: "init", session_id: "s-1", model: names.init }));
+    if (names.measured) t.noteModel(names.measured);
+    t.note(assistant("m-1", 100));
+    t.note(result({ modelUsage: Object.fromEntries(Object.entries(models).map(([name, contextWindow]) => [name, { contextWindow }])) }));
+    return t.result({ aborted: false }).context?.window;
+  };
+  // 上限の大きいモデル（再開した会話の前のモデル・サブエージェント）の行があっても、メインの行を使う
+  assert.equal(windowOf({ big: 1_000_000, main: 200_000 }, { init: "main" }), 200_000);
+  assert.equal(windowOf({ big: 1_000_000, main: 200_000 }, { init: "alias", measured: "main" }), 200_000);
+  assert.equal(windowOf({ big: 1_000_000, main: 200_000 }, { init: "big", measured: "main" }), 200_000);
+  assert.equal(windowOf({ only: 200_000 }, { init: "alias" }), 200_000, "行が 1 つなら名前が違ってもそれ");
+  assert.equal(windowOf({ big: 1_000_000, small: 200_000 }, { init: "alias" }), null, "どれか分からない");
+  assert.equal(windowOf({ main: 0 }, { init: "main" }), null);
 });

@@ -31,3 +31,46 @@ test("送る指示・送信待ちに添えた自動圧縮の上限は受け付�
   await until(() => provider.prompts.length === 2 && !runner.isBusy(chat.id));
   assert.deepEqual([store.chats.get(chat.id)!.effort, store.chats.get(chat.id)!.auto_compact_tokens], ["high", 300_000]);
 });
+
+test("自動圧縮の実測: 作業中に知らせた枠・始まる位置・有効かをチャットに残し、同じ値なら書き直さない", async () => {
+  const { api, project, store, runner, provider, bus } = setup({ features: ["chat"] });
+  provider.autoCompactMeasure = { window: 400_000, threshold: 367_000, enabled: true };
+  const chatId: number = (await api("POST /api/projects/:projectId/chats", { params: { projectId: project.id }, body: { text: "x" } })).body.id;
+  await until(() => !runner.isBusy(chatId));
+  const measured = () => {
+    const c = store.chats.get(chatId)!;
+    return [c.context_auto_compact_window, c.context_auto_compact_threshold, c.context_auto_compact_enabled];
+  };
+  assert.deepEqual(measured(), [400_000, 367_000, true]);
+
+  // 読んだ値が変わったら入れ替える。作業の終わりを待たずに知らせる
+  const seen: (number | null)[] = [];
+  bus.subscribe((e) => {
+    if (e.type === "chat" && e.chat.id === chatId) seen.push(e.chat.context_auto_compact_window);
+  });
+  provider.autoCompactMeasure = { window: 200_000, threshold: null, enabled: false };
+  const release = provider.hold();
+  await api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: "続き" } });
+  await until(() => seen.includes(200_000));
+  assert.ok(runner.isBusy(chatId));
+  release();
+  await until(() => !runner.isBusy(chatId));
+  assert.deepEqual(measured(), [200_000, null, false]);
+});
+
+test("自動圧縮の実測: 作業を始めたあとに上限・モデルが変わっていたら、変わる前の設定で読んだ値を残さない", async () => {
+  const { project, store, runner, provider } = setup({ features: ["chat"] });
+  const run = provider.run.bind(provider);
+  for (const change of [{ auto_compact_tokens: 200_000 }, { model: "opus" }] as const) {
+    const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "c", status: "completed" });
+    // 作業を始めてから、枠を読み終えるまでの間に変わった
+    provider.run = (params, cb, signal) => {
+      store.chats.update(chat.id, change);
+      return run(params, cb, signal);
+    };
+    provider.autoCompactMeasure = { window: 400_000, threshold: 367_000, enabled: true };
+    await runner.message(chat.id, { text: "続き" });
+    await until(() => !runner.isBusy(chat.id));
+    assert.equal(store.chats.get(chat.id)!.context_auto_compact_window, null, JSON.stringify(change));
+  }
+});

@@ -21,8 +21,8 @@ export interface PreCompactGateOptions {
   nudge: string;
   /** AI が指示を済ませた合図の一文（返答の文に含まれていたら済んだとみなす） */
   doneMark: string;
-  /** コンテキストウィンドウ */
-  contextWindow: number;
+  /** コンテキストウィンドウ（まだ分からなければ null。読めた自動圧縮の枠 = noteWindow を代わりに使う） */
+  contextWindow: number | null;
   /** 実行を始めたときのコンテキストの大きさ（前の作業の終わりの値。分からなければ null） */
   contextTokens: number | null;
   /** 発言を足す（入力が閉じていれば false） */
@@ -42,7 +42,7 @@ export interface PreCompactGateOptions {
  * 上限に近づいて自動で圧縮する前に、圧縮前指示を足して済ませてもらう（Claude Code の PreCompact フックで圧縮を止める）。
  * Claude Code はツールの結果が返るたび（と指示を受けた直後）、送る前に自動の圧縮を決めてフックを呼ぶ。止めると圧縮せずに送る。
  * 1 回目に止めたときに指示を足し（足した発言は、その次の送信から AI が読む）、AI が合図の一文（doneMark）を書くまで止め続ける。
- * 次のときは止めずに通す: 手で頼んだ圧縮・サブエージェントの圧縮・コンテキストの残りが少ない・止める回数の上限・
+ * 次のときは止めずに通す: 手で頼んだ圧縮・サブエージェントの圧縮・コンテキストの残りが少ない（分からないときも）・止める回数の上限・
  * 前に止めてから応答が来ないまま呼ばれた（送ったら上限を超えた = あふれたときの圧縮。止めると先へ進めない）。
  * 圧縮したら（区切り）、次に上限に近づいたときにまた足す。
  * 合図を書いたあと、AI がツールを呼ばずに返答を終え、裏の作業（開発サーバー・監視など）の終わりだけを待って止まると、Claude Code は
@@ -56,6 +56,7 @@ export function createPreCompactGate(opts: PreCompactGateOptions) {
   let phase: "ready" | "holding" | "passed" = "ready";
   let holds = 0;
   let tokens = opts.contextTokens;
+  let limit = opts.contextWindow;
   let repliedSinceHook = true;
   // 合図の一文を受けて、まだ圧縮していないか（背中を押す相手）と、もう押したか（押すのは圧縮 1 回につき 1 回だけ）
   let signaled = false;
@@ -75,6 +76,10 @@ export function createPreCompactGate(opts: PreCompactGateOptions) {
   };
 
   return {
+    /** 自動圧縮の枠を読んだ。枠はコンテキストウィンドウ以下なので、ウィンドウの代わりに使っても残りを多く見積もらない */
+    noteWindow(window: number) {
+      if (opts.contextWindow === null) limit = window;
+    },
     /** メインエージェントの応答（tokens: そのときのコンテキストの大きさ・text: 文の返答なら、その文） */
     noteReply(replyTokens: number, text: string | null) {
       repliedSinceHook = true;
@@ -109,7 +114,7 @@ export function createPreCompactGate(opts: PreCompactGateOptions) {
       const replied = repliedSinceHook;
       repliedSinceHook = false;
       if (phase === "passed") return false;
-      const left = tokens === null ? 0 : opts.contextWindow - tokens;
+      const left = tokens === null || limit === null ? 0 : limit - tokens;
       if (!replied || holds >= MAX_HOLDS || left < (phase === "ready" ? START_MARGIN : KEEP_MARGIN)) {
         phase = "passed";
         return false;

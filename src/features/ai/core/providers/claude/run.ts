@@ -9,6 +9,7 @@ import { createPreCompactGate, preCompactHook } from "./preCompact";
 import { createCanUseTool } from "./approvals";
 import { mcpServersOf, toolAllowList } from "./mcpServers";
 import { mcpjsonNames, mcpStarter } from "./projectMcps";
+import { createCompactMeasure } from "./compactMeasure";
 import { createMcpStatusWatcher } from "./mcpStatus";
 import { agentSpawnNotes } from "./spawnNotes";
 import { agentEnv, claudeAuthEnv } from "./env";
@@ -76,6 +77,7 @@ export async function runClaudeTurn(deps: ClaudeRunDeps, params: ProviderTurnPar
   // 途中で起動する .mcp.json の MCP の変数も、この環境で開く
   const env = { ...agentEnv(), ...autoCompactEnv(params.autoCompactPct), ...params.env, ...claudeAuthEnv(params.auth) };
   let mcpStatus: ReturnType<typeof createMcpStatusWatcher> | null = null;
+  let compactMeasure: ReturnType<typeof createCompactMeasure> | null = null;
   try {
     const q = deps.query({
       prompt: input.messages,
@@ -121,6 +123,12 @@ export async function runClaudeTurn(deps: ClaudeRunDeps, params: ProviderTurnPar
     // MCP サーバーの様子（Kickoff の道具は除く）。作業の初め（init）・途中で起動したとき・つなぎ直したときに読む
     mcpStatus = cb.mcpStatus ? createMcpStatusWatcher(q, cb.mcpStatus, new Set(tools.map((t) => t.name))) : null;
     const refreshMcps = () => mcpStatus?.refresh();
+    // 自動圧縮の枠と始まる位置（作業の初めと、圧縮したあとに読む）
+    compactMeasure = createCompactMeasure(q, ({ model, ...measure }) => {
+      if (model) tracker.noteModel(model);
+      preCompact?.noteWindow(measure.window);
+      cb.autoCompactMeasured?.(measure);
+    });
     // 作業中の発言の足し方と、裏の作業の止め方と、止めて始めた MCP の起動の仕方と、MCP のつなぎ直し方を Runner に渡す
     cb.control?.({
       tell: push,
@@ -136,6 +144,7 @@ export async function runClaudeTurn(deps: ClaudeRunDeps, params: ProviderTurnPar
       // 1 件の処理に名前を付けて詰まりの見張りに知らせる（system/stallWatch.ts）
       const handleStart = syncStart();
       if (msg.type === "system" && msg.subtype === "init") refreshMcps();
+      if (msg.type === "system" && (msg.subtype === "init" || msg.subtype === "compact_boundary")) compactMeasure.refresh();
       const notes = tracker.note(msg);
       if (notes.retry !== undefined) cb.retry?.(notes.retry);
       if (notes.overage !== undefined) cb.spending?.({ in_use: notes.overage });
@@ -161,6 +170,7 @@ export async function runClaudeTurn(deps: ClaudeRunDeps, params: ProviderTurnPar
     input.close(true);
     cb.control?.(null);
     mcpStatus?.stop();
+    compactMeasure?.stop();
     commandOutput.stopAll();
     spawnNotes.release();
   }

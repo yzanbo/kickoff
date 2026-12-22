@@ -283,6 +283,33 @@ test("圧縮: 区切りの post_tokens を作業の終わりを待たずに cont
   assert.equal(fake.queries[1].options.hooks?.PreCompact, undefined);
 });
 
+test("自動圧縮の枠: init と圧縮の区切りのあとに読んで知らせ、読んだモデルの上限を結果に入れる。読めなくても作業は続ける", async () => {
+  const fake = fakeClaudeSdk();
+  fake.onQuery = (q) => {
+    q.contextUsage = { model: "claude-test", rawMaxTokens: 967_000, autoCompactThreshold: 934_000, isAutoCompactEnabled: true };
+    q.emit({ type: "system", subtype: "init", model: "claude-alias", permissionMode: "default" });
+  };
+  const rec = recorder();
+  const running = provider(fake).run(turnParams(), rec.cb, signal());
+  await until(() => rec.measures.length === 1);
+  const q = fake.queries[0]!;
+  q.contextUsage = { model: "claude-test", rawMaxTokens: 400_000, autoCompactThreshold: 367_000, isAutoCompactEnabled: true };
+  q.emit({ type: "system", subtype: "compact_boundary", compact_metadata: { trigger: "auto", pre_tokens: 934_000, post_tokens: 20_000 } });
+  await until(() => rec.measures.length === 2);
+  assert.deepEqual(rec.measures, [
+    { window: 967_000, threshold: 934_000, enabled: true },
+    { window: 400_000, threshold: 367_000, enabled: true },
+  ]);
+  q.finish();
+  assert.deepEqual((await running).context, { tokens: 20_000, window: 200_000 });
+
+  // 既定の偽物は読めない（古い Claude Code と同じ）
+  const plain = fakeClaudeSdk();
+  const quiet = recorder();
+  assert.equal((await provider(plain).run(turnParams(), quiet.cb, signal())).status, "completed");
+  assert.deepEqual(quiet.measures, []);
+});
+
 test("文脈: turnContext があると UserPromptSubmit のフックが 1 回だけ additionalContext を返す", async () => {
   const fake = fakeClaudeSdk();
   const outputs: unknown[][] = [];

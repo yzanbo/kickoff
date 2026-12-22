@@ -8,7 +8,7 @@ const PRE_COMPACT_DONE = "合図の一文です";
 const PRE_COMPACT_NUDGE = "背中を押す発言";
 
 /** ウィンドウ 200k・始めの大きさ 150k のゲートと、足した発言の記録 */
-function setup(opts: { contextTokens?: number | null; push?: boolean } = {}) {
+function setup(opts: { contextTokens?: number | null; contextWindow?: number | null; push?: boolean } = {}) {
   const pushed: string[] = [];
   const sent: string[] = [];
   const nudged: string[] = [];
@@ -17,7 +17,7 @@ function setup(opts: { contextTokens?: number | null; push?: boolean } = {}) {
     message: "指示",
     nudge: PRE_COMPACT_NUDGE,
     doneMark: PRE_COMPACT_DONE,
-    contextWindow: 200_000,
+    contextWindow: opts.contextWindow === undefined ? 200_000 : opts.contextWindow,
     contextTokens: opts.contextTokens === undefined ? 150_000 : opts.contextTokens,
     push: (text, uuid) => {
       pushed.push(`${uuid}:${text}`);
@@ -64,6 +64,21 @@ test("自動の圧縮: 残りが少ない・大きさが分からないときは
   assert.equal(setup({ contextTokens: null }).gate.shouldBlock("auto", undefined), false);
   // 足せなかった（入力が閉じている）
   assert.equal(setup({ push: false }).gate.shouldBlock("auto", undefined), false);
+});
+
+test("自動の圧縮: コンテキストウィンドウが分からなければ読めた枠で残りを見て、枠も読めなければ通す。分かっていれば枠は使わない", () => {
+  const unknown = setup({ contextWindow: null });
+  assert.equal(unknown.gate.shouldBlock("auto", undefined), false);
+  const measured = setup({ contextWindow: null });
+  measured.gate.noteWindow(200_000);
+  assert.equal(measured.gate.shouldBlock("auto", undefined), true);
+  assert.equal(measured.pushed.length, 1);
+  const near = setup({ contextWindow: null });
+  near.gate.noteWindow(170_000);
+  assert.equal(near.gate.shouldBlock("auto", undefined), false, "残りが少ない");
+  const known = setup();
+  known.gate.noteWindow(160_000);
+  assert.equal(known.gate.shouldBlock("auto", undefined), true, "上限から見れば残りはある");
 });
 
 test("自動の圧縮: 応答が来ないまま続けて呼ばれたら（あふれたときの圧縮）通す", () => {

@@ -11,10 +11,11 @@ function preCompactPromptOf(store: Pick<ChatStoreDeps, "settings">, project: Pro
 
 /**
  * 上限に近づいて自動で圧縮する前に足す圧縮前指示（ProviderTurnParams.preCompact）。
- * 指示がない・コンテキストウィンドウがまだ分からない（最初の作業）・前の圧縮のあとでもう送った（sent）なら null
+ * 指示がない・前の圧縮のあとでもう送った（sent）なら null。コンテキストウィンドウがまだ分からない作業（最初・モデルを替えた直後）でも渡す
+ * （プロバイダーが作業の初めに読んだ枠で残りを見る）
  */
 function autoPreCompactParams(text: string | null, chat: Chat, sent: boolean): PreCompactRequest | null {
-  if (!text || !chat.context_window || sent) return null;
+  if (!text || sent) return null;
   return { message: autoPreCompactMessage(text), contextWindow: chat.context_window, contextTokens: chat.context_tokens, nudge: PRE_COMPACT_NUDGE, doneMark: PRE_COMPACT_DONE };
 }
 

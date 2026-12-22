@@ -33,7 +33,7 @@ export const COMPACT_SCENARIOS: Scenario[] = [
       start("はじめ"),
       end("completed", "idle"),
       { do: "compact", then: "turn" },
-      { check: { runs: ["はじめ", "前:ノートを書いて"], users: ["はじめ", "前:ノートを書いて"], preCompacts: [null, null], live: { compaction: { awaiting: true } } } },
+      { check: { runs: ["はじめ", "前:ノートを書いて"], users: ["はじめ", "前:ノートを書いて"], preCompacts: ["自動前:ノートを書いて", null], live: { compaction: { awaiting: true } } } },
       end("completed", "turn"),
       { check: { runs: ["はじめ", "前:ノートを書いて", "/compact"] } },
       end("completed", "idle"),
@@ -58,10 +58,10 @@ export const COMPACT_SCENARIOS: Scenario[] = [
   {
     id: "S20",
     behavior: 15,
-    name: "圧縮前指示: 自動の圧縮の前に足す指示は、コンテキストウィンドウが分かってから渡す",
+    name: "圧縮前指示: 自動の圧縮の前に足す指示は、コンテキストウィンドウがまだ分からない初めの作業から渡す",
     settings: pre,
-    steps: [start("はじめ"), end("completed", "idle", ctx), send("続けて"), { check: { preCompacts: [null, "自動前:ノートを書いて"] } }, end("completed", "idle")],
-    expect: { runs: ["はじめ", "続けて"], preCompacts: [null, "自動前:ノートを書いて"], users: ["はじめ", "続けて"] },
+    steps: [start("はじめ"), end("completed", "idle", ctx), send("続けて"), { check: { preCompacts: ["自動前:ノートを書いて", "自動前:ノートを書いて"] } }, end("completed", "idle")],
+    expect: { runs: ["はじめ", "続けて"], preCompacts: ["自動前:ノートを書いて", "自動前:ノートを書いて"], users: ["はじめ", "続けて"] },
   },
   {
     id: "S21",
@@ -84,7 +84,7 @@ export const COMPACT_SCENARIOS: Scenario[] = [
       send("また"),
       end("completed", "idle"),
     ],
-    expect: { runs: ["はじめ", "続けて", "/compact", "まだ", "圧縮する", "また"], preCompacts: [null, "自動前:ノートを書いて", null, null, null, "自動前:ノートを書いて"] },
+    expect: { runs: ["はじめ", "続けて", "/compact", "まだ", "圧縮する", "また"], preCompacts: ["自動前:ノートを書いて", "自動前:ノートを書いて", null, null, null, "自動前:ノートを書いて"] },
   },
   {
     id: "S22",
