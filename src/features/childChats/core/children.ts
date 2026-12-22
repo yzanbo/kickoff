@@ -118,7 +118,7 @@ export async function startChildChat(
       copied = { from_chat_id: parent.id, through: continuation.through };
     } else if (continuation.kind === "transcript") {
       const prepared = await prepareTranscriptHandoff({ files: deps.files, events: store.events }, parent.id, events, { through: continuation.through });
-      transcript = transcriptHandoffData(prepared, parent.id);
+      transcript = transcriptHandoffData(prepared, { fromChatId: parent.id });
     } else {
       notice = asChild
         ? `親のチャット「${parentName}」には引き継げる会話がまだないので、選択部分だけで始めました`
@@ -150,7 +150,7 @@ export async function startChildChat(
       } catch (e) {
         // 親の会話が AI の側にもうなければ、同じところまでを記録で引き継ぐ（文を付けて始める子は chat の handOffUncopied が同じことをする）
         if (!(e instanceof SessionMissingError)) asInvalid(e);
-        transcript = transcriptHandoffData(await prepareTranscriptHandoff({ files: deps.files, events: store.events }, parent.id, store.events.list(parent.id), { through }), parent.id);
+        transcript = transcriptHandoffData(await prepareTranscriptHandoff({ files: deps.files, events: store.events }, parent.id, store.events.list(parent.id), { through }), { fromChatId: parent.id });
         copied = undefined;
       }
     }

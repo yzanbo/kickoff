@@ -22,11 +22,15 @@ export interface TranscriptHandoff {
   missing: { eventId: number; id: string; name: string }[];
 }
 
-/** 記録で引き継いだ印（transcript_handoff）の中身。全文のファイルは添付に付けて残す（fromChatId: 写して始めた子チャットの、写した元のチャット） */
-export const transcriptHandoffData = (prepared: Pick<TranscriptHandoff, "context" | "created">, fromChatId?: number): ChatEventDataOf<"transcript_handoff"> => ({
+/**
+ * 記録で引き継いだ印（transcript_handoff）の中身。全文のファイルは添付に付けて残す
+ * （fromChatId: 写して始めた子チャットの、写した元のチャット / through: 渡した最後の記録。印より前に、渡していない発言があるときだけ）
+ */
+export const transcriptHandoffData = (prepared: Pick<TranscriptHandoff, "context" | "created">, { fromChatId, through }: { fromChatId?: number; through?: number } = {}): ChatEventDataOf<"transcript_handoff"> => ({
   context: prepared.context,
   ...(prepared.created.length ? { attachments: prepared.created } : {}),
   ...(fromChatId !== undefined ? { from_chat_id: fromChatId } : {}),
+  ...(through !== undefined ? { through } : {}),
 });
 
 /**

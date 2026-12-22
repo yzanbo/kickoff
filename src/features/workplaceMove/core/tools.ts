@@ -26,7 +26,7 @@ export function workplaceToolGroup(deps: AiWorkplaceDeps): AiToolGroup {
 
 /**
  * 移したあと最初の実行の指示に添える、移動の知らせ（まだ知らせていない区切りがあるときだけ。家系のあと・chat の添えるもの（一度だけ添える知らせ・
- * 記録で引き継ぐ文。移したので新しい会話にした AI の分も chat の pendingTranscriptHandoff が渡す）の前）
+ * 記録で引き継ぐ文。移したので新しい会話にした AI の分も chat の pendingHandoff が渡す）の前）
  */
 export function workplaceMoveTurnParts(store: Pick<ChatStoreDeps, "events">): TurnContributor {
   return {

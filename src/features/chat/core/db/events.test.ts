@@ -103,34 +103,34 @@ test("pendingTranscriptHandoff: 記録で引き継ぐ文（作業場所を移し
   const chat = store.chats.create({ project_id: project.id, provider: "gemini", title: "c", status: "completed" });
   const place = { project_id: project.id, worktree_path: null, branch: null, dir: "/tmp/p" };
   const moved = (context?: string) => store.events.add(chat.id, { type: "workplace_moved", from: place, to: place, reason: "user", ...(context ? { handoff_context: context } : {}) });
-  assert.equal(store.events.pendingTranscriptHandoff(chat.id), null);
+  assert.equal(store.events.pendingHandoff(chat.id)?.context ?? null, null);
   moved("記録 1");
-  assert.equal(store.events.pendingTranscriptHandoff(chat.id), "記録 1");
+  assert.equal(store.events.pendingHandoff(chat.id)?.context ?? null, "記録 1");
   // 新しい会話の前にもう一度移した（会話がないので引き継ぎを作らない）: 前の区切りの文を渡す
   moved();
-  assert.equal(store.events.pendingTranscriptHandoff(chat.id), "記録 1");
+  assert.equal(store.events.pendingHandoff(chat.id)?.context ?? null, "記録 1");
   store.events.add(chat.id, { type: "result", status: "completed", local_command: true, session_id: "s2" });
   assert.ok(store.events.pendingWorkplaceMove(chat.id));
-  assert.equal(store.events.pendingTranscriptHandoff(chat.id), "記録 1");
+  assert.equal(store.events.pendingHandoff(chat.id)?.context ?? null, "記録 1");
   store.events.add(chat.id, { type: "result", status: "failed", session_id: "s2" });
-  assert.equal(store.events.pendingTranscriptHandoff(chat.id), "記録 1");
+  assert.equal(store.events.pendingHandoff(chat.id)?.context ?? null, "記録 1");
   store.events.add(chat.id, { type: "result", status: "completed", session_id: "s2" });
   assert.equal(store.events.pendingWorkplaceMove(chat.id), null);
-  assert.equal(store.events.pendingTranscriptHandoff(chat.id), null);
+  assert.equal(store.events.pendingHandoff(chat.id)?.context ?? null, null);
   moved("記録 2");
   store.events.add(chat.id, { type: "provider_switched", from: "gemini", to: "claude" });
-  assert.equal(store.events.pendingTranscriptHandoff(chat.id), null, "AI を替えたら、替えた先の引き継ぎに任せる");
+  assert.equal(store.events.pendingHandoff(chat.id)?.context ?? null, null, "AI を替えたら、替えた先の引き継ぎに任せる");
   moved("記録 3");
   store.events.add(chat.id, { type: "context_cleared" });
-  assert.equal(store.events.pendingTranscriptHandoff(chat.id), null);
+  assert.equal(store.events.pendingHandoff(chat.id)?.context ?? null, null);
   // 巻き戻し・分岐・子チャットで記録で引き継いだ: 新しい方を渡し、最後まで終わったら外す
   moved("記録 4");
   store.events.add(chat.id, { type: "transcript_handoff", context: "記録 5" });
-  assert.equal(store.events.pendingTranscriptHandoff(chat.id), "記録 5");
+  assert.equal(store.events.pendingHandoff(chat.id)?.context ?? null, "記録 5");
   store.events.add(chat.id, { type: "result", status: "failed", session_id: "s3" });
-  assert.equal(store.events.pendingTranscriptHandoff(chat.id), "記録 5");
+  assert.equal(store.events.pendingHandoff(chat.id)?.context ?? null, "記録 5");
   store.events.add(chat.id, { type: "result", status: "completed", session_id: "s3" });
-  assert.equal(store.events.pendingTranscriptHandoff(chat.id), null);
+  assert.equal(store.events.pendingHandoff(chat.id)?.context ?? null, null);
 });
 
 test("setParent: parent が空の記録だけを更新し、索引キャッシュの破棄と結果返却を行う", () => {

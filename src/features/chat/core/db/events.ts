@@ -27,6 +27,12 @@ interface MetaRow {
   size: number;
 }
 
+/** まだ渡し終えていない、記録で引き継ぐ文（through: その文に入れた最後の記録） */
+interface PendingHandoff {
+  context: string;
+  through: number;
+}
+
 /** 記録の軽い形と大きさ（data の長さ） */
 export interface EventMetaRow {
   meta: ChatEventMeta;
@@ -359,18 +365,18 @@ export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (i
      * handoff_context。そのあとに最後まで終わった作業がなく、AI の交代・コンテキストの消去もない。なければ null）。
      * 作業が失敗しても渡し直す（同じ資料が 2 度届いても重なるだけで、届かないと会話の文脈を失う）
      */
-    pendingTranscriptHandoff(chatId: number): string | null {
+    pendingHandoff(chatId: number): PendingHandoff | null {
       const row = db
         .prepare(
-          `SELECT coalesce(json_extract(m.data, '$.handoff_context'), json_extract(m.data, '$.context')) AS context FROM chat_events m
+          `SELECT coalesce(json_extract(m.data, '$.handoff_context'), json_extract(m.data, '$.context')) AS context, coalesce(json_extract(m.data, '$.through'), m.id) AS through FROM chat_events m
            WHERE m.chat_id = $chat AND ((m.type = 'workplace_moved' AND json_extract(m.data, '$.handoff_context') IS NOT NULL) OR m.type = 'transcript_handoff')
              AND NOT EXISTS (SELECT 1 FROM chat_events r WHERE r.chat_id = $chat AND r.id > m.id
                AND ((r.type = 'result' AND json_extract(r.data, '$.status') = 'completed' AND json_extract(r.data, '$.local_command') IS NOT 1)
                  OR r.type IN ('provider_switched', 'context_cleared')))
            ORDER BY m.id DESC LIMIT 1`,
         )
-        .get({ chat: chatId }) as { context: string } | undefined;
-      return row?.context ?? null;
+        .get({ chat: chatId }) as unknown as PendingHandoff | undefined;
+      return row ? { ...row } : null;
     },
     /** 制限変更・引き継ぎをまだ AI に伝え終えていないか（その後に完了した作業・AI 交代・コンテキスト消去がない） */
     pendingRestrictionChange(chatId: number): boolean {
