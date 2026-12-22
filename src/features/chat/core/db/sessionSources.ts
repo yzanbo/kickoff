@@ -14,6 +14,13 @@ export function createSessionSourceStore(db: DatabaseSync) {
     (db.prepare("SELECT source_id, source_provider, source_cwd FROM session_sources WHERE session_id = ? ORDER BY source_id").all(sessionId) as unknown as SessionSource[]).map((r) => ({ ...r }));
   return {
     sourcesOf,
+    /** sourceIds のどれかを写した会話 */
+    copiesOf(sourceIds: readonly string[]): string[] {
+      const marks = sourceIds.map(() => "?").join(", ");
+      return (db.prepare(`SELECT DISTINCT session_id FROM session_sources WHERE source_id IN (${marks})`).all(...sourceIds) as { session_id: string }[]).map((r) => r.session_id);
+    },
+    /** before より前に写し元を書いた会話（余った覚えの片付け） */
+    olderThan: (before: string): string[] => (db.prepare("SELECT DISTINCT session_id FROM session_sources WHERE created_at < ?").all(before) as { session_id: string }[]).map((r) => r.session_id),
     /** 写した会話の写し元を書く。写し元自身の写し元も一緒に書くので、読む側は 1 回引けば祖先まで分かる */
     add(sessionId: string, source: SessionSource): void {
       const insert = db.prepare("INSERT OR IGNORE INTO session_sources (session_id, source_id, source_provider, source_cwd) VALUES (?, ?, ?, ?)");

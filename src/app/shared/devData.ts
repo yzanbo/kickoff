@@ -9,6 +9,9 @@ export const DEV_DATA_SEED_RULES = {
   // 会議の録音: 開発版が製品版の止まった録音を続けないよう、録音のフォルダ（区切り・ソケット・合言葉）を写さず、録音の表を空にする（子の表を先に）。
   // ほかのアプリの上でも効くキーは、製品版で変えたキーが写ると開発版と取り合うので既定に戻す
   skip: [MEETING_RECORDING_DATA_FOLDER],
-  emptyTables: ["meeting_recording_note_ops", "meeting_recordings"],
+  // AI の会話の片付け: 消すのを待つ会話・戻した会話・片付けの様子は製品版の仕事なので空にし、AI の置き場にある会話を待つゴミ箱の行も消す
+  // （残すと、開発版が製品版の会話を消す）。写し元の表（session_sources）は、開発版の子チャットも同じ会話を指すので写す
+  emptyTables: ["meeting_recording_note_ops", "meeting_recordings", "session_disposals", "restored_sessions", "session_cleanup_health"],
+  deleteRows: [{ table: "trash_items", where: "json_extract(details, '$.in_place') = 1" }],
   resetSettings: ["meeting_recording_hotkey"] satisfies SettingKey[],
 };

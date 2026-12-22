@@ -8,7 +8,7 @@ import { tx } from "@/foundation/core/db/tx";
 import type { AgentProvider } from "@/features/ai/core";
 
 /** 古い記録をゴミ箱へ入れる関数（ほかの Kickoff が使っていれば入れない。index.ts が作る） */
-export type SessionTrash = (sessionId: string, file: string, ctx: { projectId: number; label: string }) => Promise<void>;
+export type SessionTrash = (sessionId: string, file: string, ctx: { chat: Chat; label: string }) => Promise<void>;
 
 /**
  * この作業（since より後の記録）で圧縮していたら、直近の区切りだけの新しいセッションに乗り換える。乗り換えたら新しいセッションの ID を返す
@@ -47,5 +47,5 @@ export function replaceSession(deps: { store: Pick<ChatStoreDeps, "chats" | "eve
     store.chats.update(chat.id, { session_id: made.sessionId });
   });
   if (!old || store.sessionUse.isHeld(old)) return Promise.resolve();
-  return deps.trash?.(old, made.previousFile, { projectId: chat.project_id, label: `会話記録（「${chatName(chat, "ui")}」の${label}）` }) ?? Promise.resolve();
+  return deps.trash?.(old, made.previousFile, { chat, label: `会話記録（「${chatName(chat, "ui")}」の${label}）` }) ?? Promise.resolve();
 }

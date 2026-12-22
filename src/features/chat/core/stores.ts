@@ -8,6 +8,7 @@ import type { ProjectStore } from "@/features/projects/core/index";
 import type { TrashStore } from "@/features/trash/core/index";
 import { createAgentSessionStore } from "./db/agentSessions";
 import { createChatStore } from "./db/chats";
+import { createCleanupHealthStore } from "./db/cleanupHealth";
 import { readSubagentEvents } from "./db/subagentEvents";
 import { createEventStore } from "./db/events";
 import { createLogRevisions } from "./db/logRevisions";
@@ -34,6 +35,7 @@ export function createChatStores(db: DatabaseSync, onChange: Notify, settings: P
     agentSessions: createAgentSessionStore(db),
     sessionSources: createSessionSourceStore(db),
     restoredSessions: createRestoredSessionStore(db),
+    cleanupHealth: createCleanupHealthStore(db),
     // AI の会話を使っているかの判定（会話を消す所は、どれもこれで確かめる）
     sessionUse: createSessionUse(db, holders),
     logRevisions,

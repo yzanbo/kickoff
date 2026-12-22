@@ -16,7 +16,7 @@
 | BASE-009 | DB を版ごとに引き継ぐ（そろえる前に 1 世代写し、そろえられなければ写しの場所と戻し方を出す） | 土台:core | T:foundation/core/db/db |
 | BASE-010 | ⇧⌘S で書きかけをすべて保存する | app | M |
 | BASE-011 | DB を作り直したら ID 付きの表示の設定を捨てる | 土台:ui | T:prepareStorage |
-| BASE-012 | 削除したチャットの会話記録をゴミ箱へ | chat | T:sessionCleanup |
+| BASE-012 | チャットを完全に消すと、使っていた AI の会話も消す（ほかのチャット・もう片方の Kickoff が使うものは残す） | chat | T:sessionTrash,sessionCleanup |
 | BASE-013 | 消したものを 3 日残し、元に戻す（Kickoff のゴミ箱） | trash | T:routes.trash |
 | BASE-014 | ツールパネルの「ゴミ箱」で見て戻す | trash | E:trash-restore |
 | BASE-015 | 消した直後の知らせから元に戻す | trash | M |
@@ -26,7 +26,7 @@
 | BASE-019 | どのチャットも使っていない会話記録を探してゴミ箱へ | chat | M |
 | BASE-020 | 3 日を待たずに 1 件ずつ完全に消す | trash | M |
 | BASE-021 | ゴミ箱をまとめて空にする | trash | M |
-| BASE-053 | 巻き戻しなどで使われなくなった Kickoff が作った会話記録をゴミ箱へ | chat | M |
+| BASE-053 | 巻き戻しなどで使われなくなった Kickoff が作った AI の会話をゴミ箱へ入れ、3 日後に消す（Claude・Codex・Gemini。消せなければ理由を付けて残す） | chat | T:sessionTrash,sessionDisposer,codex/removal,gemini/removal |
 | BASE-060 | AI の側の会話がなくなったチャットを、Kickoff の記録を引き継いで続ける（写す・移すときも） | chat | T:missingSession,sessionMissing |
 
 ## 守り

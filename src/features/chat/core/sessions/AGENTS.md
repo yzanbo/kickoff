@@ -14,3 +14,12 @@
 - 写し元（`session_sources`）は、さかのぼった先まで全部を書く。会話を写すのは `continuation.ts` の `copyExactly`、別の会話に乗り換えるのは `sessionSwitch.ts` の `replaceSession` だけ（`structure.config.mjs` の `session-copy-one-way`）。
 - 前からある子と、表のない古い DB の写し元は `sessionLineage.ts` の文で割り出す。移行の中身なので、答えの変わる直しは書き足さず新しい文にする。
 - 会話の ID を持つ列・記録・ゴミ箱の種類を増やしたら、数えるか、数えない理由を書く（`src/app/core/sessionColumns.test.ts`・`db/eventReferences.ts`・`trash/core/db/sessionItems.ts`）。
+
+## 片付け
+- 流れ: 使われなくなった会話の覚え（`agent_sessions`）→ 毎時の片付け `sessionTrash.ts` がゴミ箱の行へ → 3 日後に `sessionTrashKind.ts` が消す。チャットを完全に消したときは、その場で消す（`purgeChatsOf`）。消すのはどれも `sessionRemover.ts`。
+- Claude は会話記録のファイルをゴミ箱へ移す。`sessionRemoval` のある AI は、会話を元の場所に置いたまま行だけを入れ（`in_place`）、本当に消すときに CLI へ頼む（戻す方法がないため）。
+- 会話は「覚え・ゴミ箱の行・消すのを待つ表（`ai` の `session_disposals`）」のどれかに必ず載せておく。載せ替えは 1 つの取引で行い、消えたと分かってから外す（`settle`。写し元は覚えに足す）。
+- 消せなければ理由を付けて行を残し、次の片付けで試し直す（`referenced` は同じ回でも）。
+- 裏の片付けは、1 回（同じ `PurgeContext`）で 1 つの AI に 2 分・CLI の失敗 3 回続きまで。利用者の「完全に消す」には付けない。
+- 「元に戻す」で戻した会話は `restored_sessions` に覚え、また片付けない（Claude のものは、一覧から選べばまた片付けられる）。
+- 開発版へ写すとき、写す表と空にする表は `src/app/shared/devData.ts`（見張りは `src/app/core/sessionColumns.test.ts`）。

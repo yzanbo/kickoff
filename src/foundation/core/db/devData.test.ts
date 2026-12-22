@@ -8,7 +8,7 @@ import { APPLICATION_ID } from "./db";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 
 /** 機能が足す決まりなし（土台だけの写し方） */
-const NO_RULES: DevDataSeedRules = { skip: [], emptyTables: [], resetSettings: [] };
+const NO_RULES: DevDataSeedRules = { skip: [], emptyTables: [], deleteRows: [], resetSettings: [] };
 
 test("seedDevData: 開発の保存先がなければ、本番のデータを一度だけ写す（起動中の印・キャッシュは写さない）", () => {
   const root = tempDir();
@@ -70,7 +70,7 @@ test("seedDevData: 本番のデータベースが前の系統（200 ＋ 版）�
   assert.ok(!fs.existsSync(path.join(dev, "kickoff.db")));
 });
 
-test("seedDevData: 機能が足した決まりで、保存先の直下のものを写さず、写した DB の表を空にし、設定を既定に戻す（決まりがなければ、どれも写したまま）", () => {
+test("seedDevData: 機能が足した決まりで、保存先の直下のものを写さず、写した DB の表を空にし・一部の行だけを消し、設定を既定に戻す（決まりがなければ、どれも写したまま）", () => {
   const root = tempDir();
   const prod = path.join(root, "Kickoff");
   fs.mkdirSync(path.join(prod, "meetingRecordings", "1"), { recursive: true });
@@ -81,10 +81,10 @@ test("seedDevData: 機能が足した決まりで、保存先の直下のもの�
   db.exec("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL); INSERT INTO meta VALUES ('database_id', 'prod-id');");
   db.exec("CREATE TABLE devices (id INTEGER PRIMARY KEY); CREATE TABLE agent_sessions (session_id TEXT PRIMARY KEY);");
   db.exec("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL); INSERT INTO settings VALUES ('hotkey', '\"Cmd+R\"'), ('theme', '\"dark\"');");
-  db.exec("CREATE TABLE recordings (id INTEGER PRIMARY KEY); INSERT INTO recordings VALUES (1); CREATE TABLE recording_ops (recording_id INTEGER REFERENCES recordings(id)); INSERT INTO recording_ops VALUES (1);");
+  db.exec("CREATE TABLE recordings (id INTEGER PRIMARY KEY); INSERT INTO recordings VALUES (1); CREATE TABLE rows (id INTEGER PRIMARY KEY, mine INTEGER); INSERT INTO rows VALUES (1, 0), (2, 1); CREATE TABLE recording_ops (recording_id INTEGER REFERENCES recordings(id)); INSERT INTO recording_ops VALUES (1);");
   db.exec(`PRAGMA application_id = ${APPLICATION_ID}; PRAGMA user_version = 317;`);
   db.close();
-  const rules: DevDataSeedRules = { skip: ["meetingRecordings"], emptyTables: ["recording_ops", "recordings", "not_yet_created"], resetSettings: ["hotkey"] };
+  const rules: DevDataSeedRules = { skip: ["meetingRecordings"], emptyTables: ["recording_ops", "recordings", "not_yet_created"], deleteRows: [{ table: "rows", where: "mine = 1" }, { table: "not_yet_created", where: "mine = 1" }], resetSettings: ["hotkey"] };
 
   const dev = path.join(root, "Kickoff Dev");
   assert.equal(seedDevData(prod, dev, rules), true);
@@ -93,6 +93,7 @@ test("seedDevData: 機能が足した決まりで、保存先の直下のもの�
   const copy = new DatabaseSync(path.join(dev, "kickoff.db"));
   assert.deepEqual(copy.prepare("SELECT * FROM recordings").all(), []);
   assert.deepEqual(copy.prepare("SELECT * FROM recording_ops").all(), []);
+  assert.deepEqual(copy.prepare("SELECT id FROM rows").all().map((r) => r.id), [1]);
   assert.deepEqual(copy.prepare("SELECT key FROM settings").all().map((r) => r.key), ["theme"]);
   copy.close();
 

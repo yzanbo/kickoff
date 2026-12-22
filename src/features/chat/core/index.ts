@@ -20,7 +20,7 @@ import { setupChatTrash } from "./chatTrashSetup";
 import type { ProjectPurgeStep } from "./sessions/projectTrash";
 import type { SessionsUsedElsewhere, SiblingSessionCheck } from "./sessions/siblingSessions";
 import type { SessionTrash } from "./sessionSwitch";
-import { sessionCompanion } from "./sessions/sessionTrash";
+import { sessionCompanion, sessionRowDetails } from "./sessions/sessionTrash";
 import { ChatRemover } from "./tools/aiChatRemove";
 import { paletteChats } from "./tools/paletteChats";
 import { registerProjectHooks } from "./projectHooks";
@@ -194,10 +194,11 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
   const { recoveredReason: _reason, sessionsElsewhere: elsewhere, trashCommandFile: _file, mcpBaseUrl, fileSnapshots: takeSnapshots, ...timing } = env;
   const sessionsElsewhere: SessionsUsedElsewhere | undefined = elsewhere ? (ids) => elsewhere(ids, sessionHolders) : undefined;
   // 長いチャットを直近の区切りだけの新しいセッションに乗り換えたら、古い会話記録を Kickoff のゴミ箱（3 日）へ
-  const sessionTrash: SessionTrash = async (sessionId, file, { projectId, label }) => {
+  const sessionTrash: SessionTrash = async (sessionId, file, { chat, label }) => {
     const elsewhere = sessionsElsewhere?.([sessionId]);
     if (elsewhere === "unreadable" || (elsewhere && elsewhere.size > 0)) return;
-    await trashBin.putPath(file, { projectId, label, kind: "session", companions: [sessionCompanion(file)] });
+    const cwd = chat.worktree_path ?? store.projects.get(chat.project_id)?.repo_path ?? null;
+    await trashBin.putPath(file, { projectId: chat.project_id, label, kind: "session", companions: [sessionCompanion(file)], details: sessionRowDetails({ session_id: sessionId, provider: chat.provider, cwd }, "switched") });
   };
   // AI の操作ツールを実行ごとの鍵で出すコアの MCP サーバー（どの CLI もこの Mac の中から HTTP でつなぐ）
   const mcpTools = new McpToolHost(() => mcpBaseUrl);
@@ -215,6 +216,9 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
     trash: trashBin,
     store,
     providers,
+    disposer: deps.ai.sessions,
+    now: () => k.clock.now(),
+    log: k.log,
     attachments,
     remembered: deps.providerHandoff.sessionsOf,
     sessionsElsewhere,

@@ -138,8 +138,8 @@ export interface TestEnvOptions {
   claudeSdk?: FakeClaudeSdk;
   /** どの AI としても呼ぶ偽のプロバイダー（省けば f.provider） */
   provider?: AgentProvider;
-  /** チャットの実行の値（つながったかの確かめ方・枠の時計・持ち時間・ファイルの控えを取るか。省いたものはテストの既定） */
-  chat?: Partial<Pick<CoreEnv["chat"], "reconnect" | "usageLimit" | "editHoldTtlMs" | "fileSnapshots">>;
+  /** チャットの実行の値（つながったかの確かめ方・枠の時計・持ち時間・ファイルの控えを取るか・ほかの Kickoff が使っている会話。省いたものはテストの既定） */
+  chat?: Partial<Pick<CoreEnv["chat"], "reconnect" | "usageLimit" | "editHoldTtlMs" | "fileSnapshots" | "sessionsElsewhere">>;
 }
 
 /**

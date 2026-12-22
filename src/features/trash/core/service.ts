@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { errorMessage } from "@shared/foundation/errors";
-import { TRASH_KEEP_MS, type FileTrashDetails, type TrashKind, type TrashPurgeResult, type TrashRestoreResult, type WorktreeTrashDetails } from "@shared/trash/types";
+import { TRASH_KEEP_MS, type FileTrashDetails, type SessionTrashDetails, type TrashKind, type TrashPurgeResult, type TrashRestoreResult, type WorktreeTrashDetails } from "@shared/trash/types";
 import type { NewTrashItem, StoredTrashItem, TrashChats, TrashStore } from "@/features/trash/core/db/trash";
 import { systemClock, type Clock } from "@/foundation/core/clock";
 import { Conflict, NotFound } from "@/foundation/core/errors";
@@ -101,7 +101,7 @@ export class TrashService {
   /** ファイル・フォルダを置き場へ移して覚える（なければ 404） */
   async putPath(
     target: string,
-    opts: { projectId: number | null; byChatId?: number | null; details?: FileTrashDetails; label?: string; kind?: "file" | "session" | "ai_hidden_note"; companions?: string[] },
+    opts: { projectId: number | null; byChatId?: number | null; details?: FileTrashDetails | SessionTrashDetails; label?: string; kind?: "file" | "session" | "ai_hidden_note"; companions?: string[] },
   ): Promise<StoredTrashItem> {
     const abs = path.resolve(target);
     const st = await fs.lstat(abs).catch(() => null);

@@ -27,9 +27,9 @@ export function rememberChatSession(db: DatabaseSync, chatId: number, sessionId:
  */
 export function createAgentSessionStore(db: DatabaseSync) {
   return {
-    /** 覚える（もう覚えていれば何もしない） */
+    /** 覚える（もう覚えていれば何もしない。CLI を待つ間に消えたプロジェクトは null にする） */
     remember(row: Omit<AgentSessionRow, "created_at">): void {
-      db.prepare("INSERT OR IGNORE INTO agent_sessions (session_id, provider, project_id, cwd) VALUES (?, ?, ?, ?)").run(row.session_id, row.provider, row.project_id, row.cwd);
+      db.prepare("INSERT OR IGNORE INTO agent_sessions (session_id, provider, project_id, cwd) VALUES (?, ?, (SELECT id FROM projects WHERE id = ?), ?)").run(row.session_id, row.provider, row.project_id, row.cwd);
     },
     /** before より前に覚えたもの（作ったばかりで、まだ記録に書いていないものを除くため） */
     olderThan(before: string): AgentSessionRow[] {

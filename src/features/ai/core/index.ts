@@ -4,6 +4,7 @@ export type { AgentProvider, ApprovalRequest, AskOptions, CommandsScope, GateAsk
 export { askApproval, declinedNote, isAllowed, modeVerdict, permissionOnlyGate, wordsOf } from "./permissionMode";
 export { SessionMissingError } from "./providers/sessionMissing";
 export type { SessionDisposer } from "./sessionDisposer";
+export { removalBudget, type RemovalBudget, type SessionRemoveResult } from "./providers/sessionRemoval";
 export type { UsageMonitor } from "./usage/monitor";
 export type { ProviderKeyVault } from "./providers/keys";
 export { knownModel } from "./providers/modelCatalog";

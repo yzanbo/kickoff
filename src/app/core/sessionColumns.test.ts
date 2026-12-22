@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { openDb } from "@/foundation/core/db/db";
 import { MEMORY_DB } from "@/foundation/core/testing/memoryDb";
+import { DEV_DATA_SEED_RULES } from "@/app/shared/devData";
 import { MIGRATIONS } from "./migrations";
 
 /**
@@ -28,6 +29,26 @@ test("AI の会話の ID を持つ列は、どれも判定での扱いを決め�
       )
       .all() as { col: string }[];
     assert.deepEqual(rows.map((r) => r.col), Object.keys(SESSION_COLUMNS).sort());
+  } finally {
+    db.close();
+  }
+});
+
+/** 開発版へ写す DB に残す表（ほかは空にする。残すと、開発版が製品版の会話を自分のものとして片付ける） */
+const COPIED_TO_DEV = ["chat_provider_sessions", "chats", "session_sources"];
+
+test("AI の会話の ID を持つ表は、開発版へ写すか空にするかを決めてあり、AI の置き場にある会話を待つゴミ箱の行は写さない", () => {
+  const tables = [...new Set(Object.keys(SESSION_COLUMNS).map((column) => column.split(".")[0]))];
+  // agent_sessions は土台（seedDevData）がいつも空にする
+  const emptied = ["agent_sessions", ...DEV_DATA_SEED_RULES.emptyTables.filter((name) => tables.includes(name))];
+  assert.deepEqual([...COPIED_TO_DEV, ...emptied].sort(), tables.sort());
+  const db = openDb(MEMORY_DB, MIGRATIONS);
+  try {
+    const add = db.prepare("INSERT INTO trash_items (id, kind, label, details, trashed_at) VALUES (?, 'session', '会話記録', ?, '2026-12-01T00:00:00.000Z')");
+    add.run("in-place", JSON.stringify({ session_id: "a", in_place: true }));
+    add.run("moved", JSON.stringify({ session_id: "b" }));
+    for (const { table, where } of DEV_DATA_SEED_RULES.deleteRows) db.exec(`DELETE FROM ${table} WHERE ${where}`);
+    assert.deepEqual(db.prepare("SELECT id FROM trash_items").all().map((r) => r.id), ["moved"]);
   } finally {
     db.close();
   }

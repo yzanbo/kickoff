@@ -40,8 +40,9 @@ export async function archiveCleanupPreview(deps: { store: Pick<ChatStoreDeps, "
   const chats = familiesOf(deps.store, days, now).flat();
   const sessions = collectChatSessions(deps.store, chats, deps.remembered);
   let size: number | null = null;
-  for (const [providerId, ids] of sessions.byProvider) {
-    const counted = await deps.providers[providerId]?.sessions?.size?.([...ids], sessions.cwds).catch(() => null);
+  for (const providerId of new Set(sessions.map((s) => s.provider))) {
+    const own = sessions.filter((s) => s.provider === providerId);
+    const counted = await deps.providers[providerId]?.sessions?.size?.(own.map((s) => s.id), [...new Set(own.flatMap((s) => s.cwds))]).catch(() => null);
     if (typeof counted === "number") size = (size ?? 0) + counted;
   }
   return { days, count: chats.length, size: chats.length === 0 ? 0 : size };
