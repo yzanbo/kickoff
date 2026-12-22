@@ -13,6 +13,7 @@ const SESSION_COLUMNS: Record<string, string> = {
   "chat_provider_sessions.session_id": "数える: 離れた AI の会話（remembered）",
   "chats.session_id": "数える: チャットのいまの会話",
   "restored_sessions.session_id": "数える: ゴミ箱から戻した会話",
+  "session_disposals.session_id": "数えない: Kickoff が裏で開いた一時の会話と、消した会話の残り物で、消す側",
   "session_sources.session_id": "数えない: 写した会話。使っているかは、その会話の持ち主で決まる",
   "session_sources.source_id": "数える: 使っている会話の写し元",
 };

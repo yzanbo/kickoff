@@ -246,6 +246,18 @@ CREATE TABLE restored_sessions (
 ) STRICT;
 `;
 
+/**
+ * v40: AI の会話の片付けが、続けてできていない理由。scope は調べる相手（いまは 'sibling' = もう片方の Kickoff の DB だけ）、since は続けて失敗し始めた時刻。
+ * 1 回でもできたら行を消す。Kickoff を毎日終える人でも「1 日続けて」を数えられるように、DB に置く
+ */
+export const CHAT_SCHEMA_V40 = `
+CREATE TABLE session_cleanup_health (
+  scope TEXT PRIMARY KEY CHECK (scope <> ''),
+  reason TEXT NOT NULL CHECK (reason <> ''),
+  since TEXT NOT NULL
+) STRICT;
+`;
+
 /** file_snapshots の表の列（行の型は FileSnapshotRow） */
 export const fileSnapshotsTable = table(
   "file_snapshots",

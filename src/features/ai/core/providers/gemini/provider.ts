@@ -12,6 +12,7 @@ import { StdioRpcError } from "@/features/ai/core/providers/stdioRpc";
 import { PROVIDERS } from "@shared/ai/providers";
 import { agyForeignToolCallId, agyPlanFileOf, agySubagentOf, agyTodosOf } from "./tools";
 import { agySessionExists } from "./sessionFiles";
+import { agySessionRemoval } from "./removal";
 import { agyDataDir, createAgySubagentTracker } from "./subagents";
 import { agyNotLoggedIn, agyUsageOf } from "./usage";
 import { agySavedRulesProblem } from "./rules";
@@ -167,6 +168,7 @@ const GEMINI_SPEC: AcpProviderSpec = {
   planFileOf: agyPlanFileOf,
   todosOf: agyTodosOf,
   sessionFork: "whole",
+  sessionRemoval: (deps) => agySessionRemoval({ ...deps, agyDir: agyDataDir(deps.env) }),
   usage: {
     args: ["usage", "--json"],
     // 1 回 約 5 秒（裏の仕組みを起動して Google に何度か問い合わせる）。重い Mac でも待てるだけ待ち、止まったものは待ち続けない

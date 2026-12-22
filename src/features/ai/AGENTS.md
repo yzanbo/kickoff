@@ -6,7 +6,7 @@
 - `core/providers/types.ts`: `AgentProvider`・`ProviderTurnParams`・`ProviderCallbacks`。追加は `providers/index.ts` の `createProviders`
 - `@shared/ai/providers`: AI ごとの名前・CLI・色・機能一覧 `PROVIDERS`（`providerCan`・`hasCapability`）
 - `@shared/ai/chatOptions.ts`: 選択の決め方 `resolveChatOptions`。`runSpec.ts`: 動かし方のバッジ（深さは実測のみ）
-- `core/usage/monitor.ts`（`UsageMonitor`）・`core/providers/keys.ts`（API キー）・`core/testing.ts`（偽プロバイダー）
+- `core/usage/monitor.ts`（`UsageMonitor`）・`core/providers/keys.ts`（API キー）・`core/sessionDisposer.ts`（AI の会話を消す係）・`core/testing.ts`（偽物）
 - `ui/provider/`（`ProviderPicker`・`useFeatureBlock`・`useProviderStatus`・`modelCatalog.ts`）・`ui/options/`（`chatOptionsRules.ts`・`useChatOptions.ts`。モデルの決まりは `@shared/ai/models.ts`、ask の選び方は `@shared/ai/askPick.ts`）・`ui/askPick/`（ask で選ぶ欄）・`ChatDefaultsFields`・`ui/usage/`・`ui/runSpec/`
 
 ## 決まり
@@ -25,4 +25,4 @@
 - 使用状況（`get_usage` 含む）は `core/usage/AGENTS.md`。ステータスバーと設定の自動更新は共有店 `planUsageStore` が使う間だけ行う。
 - Claude は Ultra でも `/usage`・`auth status` が `max` を返すため、枠は `accountInfo()`（`planOfDisplayName`）、ログインは `max_20x`（`authStatusPlan`）で `ultra` 判定する。
 - ステータスバー使用状況（`StatusBarUsage.css`）は空枠・3 AI 以上や 5 枠以上のバーを省く（1000px 以下でバー、820px 以下/密時 1100px 以下で名前隠し）。
-- テスト: `core/providers/contract.test.ts`（7 筋書き × 5 AI）・`core/**/*.test.ts`。
+- テスト: `core/providers/contract.test.ts`・`core/**/*.test.ts`。

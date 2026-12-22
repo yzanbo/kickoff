@@ -19,8 +19,8 @@ import { createCodexMcpStatus } from "./mcpStatus";
 import { createCodexEffortTracker } from "./effort";
 import { createCodexSubagents } from "./subagents";
 
-/** 対象 ID の履歴なしを示す応答だけを認める（thread/resume は app-server 0.169、thread/fork は 0.179 で同じ形を確かめた）。 */
-export function confirmedMissingThread(error: unknown, sessionId: string, method: "thread/resume" | "thread/fork"): boolean {
+/** 対象 ID の履歴なしを示す応答だけを認める（thread/resume は app-server 0.169、thread/fork・thread/delete は 0.179 で同じ形を確かめた）。 */
+export function confirmedMissingThread(error: unknown, sessionId: string, method: "thread/resume" | "thread/fork" | "thread/delete"): boolean {
   return error instanceof StdioRpcError && error.method === method && error.code === -32600 && error.message === `no rollout found for thread id ${sessionId}`;
 }
 

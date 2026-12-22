@@ -3,6 +3,7 @@ export { askSummary, askTitle, canAsk } from "./ask";
 export type { AgentProvider, ApprovalRequest, AskOptions, CommandsScope, GateAsk, GateCall, GateOutcome, GuardMaterials, PreCompactRequest, ProjectMcpRef, ProviderCallbacks, ProviderTurnParams, ProviderTurnResult, SandboxPlan, StoreGuard, ToolGate, ToolGateFactory, TurnImage } from "./providers/types";
 export { askApproval, declinedNote, isAllowed, modeVerdict, permissionOnlyGate, wordsOf } from "./permissionMode";
 export { SessionMissingError } from "./providers/sessionMissing";
+export type { SessionDisposer } from "./sessionDisposer";
 export type { UsageMonitor } from "./usage/monitor";
 export type { ProviderKeyVault } from "./providers/keys";
 export { knownModel } from "./providers/modelCatalog";
@@ -23,6 +24,8 @@ import { providerRoutes } from "./routes/providers";
 import { askRoutes } from "./routes/ask";
 import { aiDefaultsRoutes } from "./routes/aiDefaults";
 import { createProjectAiDefaultsStore, type ProjectAiDefaultsStore } from "./db/projectAiDefaults";
+import { createSessionDisposalStore } from "./db/sessionDisposals";
+import { SessionDisposer } from "./sessionDisposer";
 import { usageRoutes } from "./routes/usage";
 import { usageToolGroup } from "./tools";
 
@@ -43,6 +46,8 @@ export interface AiApi {
   usage: UsageMonitor;
   /** プロジェクトの AI ごとのチャットの既定（新しいチャット・子チャット・AI の切り替えが選択を決めるときに読む） */
   defaults: ProjectAiDefaultsStore;
+  /** AI の会話を消す係（chat の片付けが使う。Kickoff が裏で開いた一時の会話の片付けも） */
+  sessions: SessionDisposer;
   /** / のコマンドを聞くときの作業場所の扱いを決める関数を受ける（projectTrust が createProjectTrust の中で登録する。なければ、いつも作業場所の設定を読む） */
   provideCommandsScope(fn: CommandsScopeOf): void;
 }
@@ -56,10 +61,11 @@ export function createAi(k: Kernel, deps: { projects: ProjectsApi }, env: AiEnv)
   const providers = env.providers((id) => keys.authFor(id));
   const usage = new UsageMonitor(k.bus, env.usage ?? realUsageFetchers(providers));
   const defaults = createProjectAiDefaultsStore(k.db, (e) => k.bus.publish(e));
+  const sessions = new SessionDisposer({ providers, store: createSessionDisposalStore(k.db), now: () => k.clock.now(), warn: (message) => k.log.warn(message) });
   let commandsScope: CommandsScopeOf = () => ({ workplace: true, stoppedMcps: [] });
   return {
     name: "ai",
-    api: { providers, keys, usage, defaults, provideCommandsScope: (fn) => (commandsScope = fn) },
+    api: { providers, keys, usage, defaults, sessions, provideCommandsScope: (fn) => (commandsScope = fn) },
     aiTools: [usageToolGroup(usage)],
     routes: [aiDefaultsRoutes({ defaults, projectParam: deps.projects.param }), usageRoutes({ usage }), askRoutes({ providers }), { legacy: (app) => providerRoutes(app, { store: { settings: k.settings, projects: deps.projects.store }, providers, providerKeys: keys, bus: k.bus, loggedIn: (id) => void usage.refresh(id, true), commandsScope: (...args) => commandsScope(...args) }) }],
     start: () => usage.start(),

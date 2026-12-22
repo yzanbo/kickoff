@@ -2,11 +2,12 @@
 import type { ApprovalContext } from "@/features/ai/core/permissionMode";
 import type { TodoSnapshotItem, TodoUpdate } from "@shared/ai/turnEvents";
 import type { ProviderCallbacks, ProviderTurnParams } from "@/features/ai/core/providers/types";
+import type { SessionRemoval } from "@/features/ai/core/providers/sessionRemoval";
 import type { ProviderId } from "@shared/settings/types";
 import type { UpdatableCli } from "@shared/ai/cliUpdates";
 import type { SessionResponse, ToolCall } from "./protocol";
 import type { AcpPlanFile, AcpSubagentCall, AcpSubagentToolState, AcpSubagentTracker } from "./delegation";
-import type { AcpUsageSpec } from "./usage";
+import type { AcpUsageDeps, AcpUsageSpec } from "./usage";
 
 /** Kickoff から始めるログイン（サブスク。acp/auth.ts） */
 export interface AcpLogin {
@@ -142,4 +143,17 @@ export interface AcpProviderSpec extends AcpAgentSpec {
    * ACP が時点を指す分岐を出したら、時点の印を足して fork（時点まで）を持たせる。省けば写さない（chat は会話の記録で引き継ぐ）
    */
   sessionFork?: "whole";
+  /** 会話を CLI の正式な方法で消す（AgentProvider.sessionRemoval。省けば消さない） */
+  sessionRemoval?(deps: AcpRemovalDeps): SessionRemoval;
+}
+
+/** 会話を消すのに要るもの（AcpProvider が渡す） */
+export interface AcpRemovalDeps {
+  /** CLI の実行ファイル（なければ null） */
+  executable(): string | null;
+  /** 起動の環境（鍵を外したもの） */
+  env: Record<string, string | undefined>;
+  run?: AcpUsageDeps["run"];
+  /** 会話の一覧の題名（会話の ID → 題名。acp/sessionList.ts） */
+  titles(): Promise<Map<string, string>>;
 }

@@ -2,6 +2,7 @@ import type { Workplace } from "@/foundation/core/workplace/worktrees";
 import type { Project } from "@shared/projects/types";
 import type { ToolEndpoint } from "@/foundation/core/aiTools/host";
 import type { ProviderAuth } from "./keys";
+import type { SessionRemoval } from "./sessionRemoval";
 import type { ProviderCliStatus, SlashCommandOption, EffortDefault, ModelOption, ProviderAskDefault } from "@shared/ai/types";
 import type { ProviderUsage, SpendingNote } from "@shared/ai/usage";
 import type { ApprovalKind, ApprovalReply, RememberScope } from "@shared/ai/approvals";
@@ -74,6 +75,8 @@ export interface AgentProvider {
   readonly copiesFilesOnly?: boolean;
   /** 会話記録のファイル（Claude Code だけ。持たないプロバイダーは未実装） */
   readonly sessions?: SessionStore;
+  /** 会話を AI の正式な方法で消す（会話記録をファイルのままゴミ箱へ移せない AI。外すと、その AI の会話の片付けが止まる） */
+  readonly sessionRemoval?: SessionRemoval;
   /**
    * サブエージェントの会話（依頼・発言・ツールと結果）を、記録から読む（「サブエージェントに子チャットで聞く」で添える。読めなければ空）。
    * sessionId はサブエージェントを動かした親のセッション、cwd はそのセッションを動かした作業フォルダ

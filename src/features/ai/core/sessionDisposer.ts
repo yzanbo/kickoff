@@ -1,0 +1,86 @@
+// AI の会話を消す（利用者の会話は、chat が「どのチャットも使っていない」と決めてから頼む。Kickoff が裏で開いた一時の会話は、ここだけで消す）。
+// 途中で落ちても見失わないよう、消す前に session_disposals に控え、消えたら外す
+import type { ProviderId } from "@shared/settings/types";
+import { errorMessage } from "@shared/foundation/errors";
+import type { SessionDisposal, SessionDisposalStore } from "./db/sessionDisposals";
+import { kept, removalBudget, type RemovalBudget, type SessionRemovalGuards, type SessionRemoveResult } from "./providers/sessionRemoval";
+import type { AgentProvider } from "./providers/types";
+
+/** 控えてからこれだけたったものだけを消し直す（用事の途中の一時の会話を消さないように） */
+const DISPOSAL_GRACE_MS = 60 * 60 * 1000;
+/** だれも使わない会話（一時の会話）の確かめ */
+const UNGUARDED: SessionRemovalGuards = { stillUnused: () => true, relativesInUse: () => false };
+
+export interface SessionDisposerDeps {
+  providers: Record<ProviderId, AgentProvider>;
+  store: SessionDisposalStore;
+  now(): number;
+  warn(message: string): void;
+}
+
+export class SessionDisposer {
+  constructor(private readonly deps: SessionDisposerDeps) {}
+
+  /** その AI の会話を、正式な方法で消せるか */
+  canRemove(provider: ProviderId): boolean {
+    return this.deps.providers[provider]?.sessionRemoval !== undefined;
+  }
+
+  /** ゴミ箱の行に出す名前の元（読めなければ入れない） */
+  async labels(provider: ProviderId, sessionIds: readonly string[]): Promise<Map<string, string>> {
+    return (await this.deps.providers[provider]?.sessionRemoval?.labels?.(sessionIds).catch(() => null)) ?? new Map();
+  }
+
+  /** 1 つの会話を消す（投げない）。消えたら、下の会話の残り物も消す。残り物が残れば控えに残り、次の sweep が消し直す */
+  async remove(provider: ProviderId, sessionId: string, guards: SessionRemovalGuards): Promise<SessionRemoveResult> {
+    const removal = this.deps.providers[provider]?.sessionRemoval;
+    if (!removal) return kept("cleanup_off");
+    const { store } = this.deps;
+    const result = await removal
+      .remove(sessionId, { ...guards, saveLeftovers: (ids) => store.addLeftovers(provider, sessionId, ids, this.stamp()) })
+      .catch((e: unknown): SessionRemoveResult => {
+        this.deps.warn(`[session] ${provider} の会話 ${sessionId} を消せませんでした: ${errorMessage(e)}`);
+        return kept("unknown_answer");
+      });
+    if (result.kind !== "gone") store.forgetLeftoversOf(provider, sessionId);
+    else for (const leftover of store.leftoversOf(provider, sessionId)) await this.dispose(leftover);
+    return result;
+  }
+
+  /** 一時の会話を開いた（用事が終わったら finishTemporary。その前に落ちても、次の sweep が消す） */
+  beginTemporary(provider: ProviderId, sessionId: string): void {
+    this.deps.store.addTemporary(provider, sessionId, this.stamp());
+  }
+
+  /** 一時の会話の用事が終わった（CLI のプロセスが終わってから呼ぶ） */
+  async finishTemporary(provider: ProviderId, sessionId: string): Promise<void> {
+    await this.dispose({ provider, session_id: sessionId, parent_id: null });
+  }
+
+  /** 控えに残ったものを消し直す（AI ごとに時間と失敗の数の上限を付ける） */
+  async sweep(): Promise<void> {
+    const budgets = new Map<ProviderId, RemovalBudget>();
+    for (const row of this.deps.store.waiting(new Date(this.deps.now() - DISPOSAL_GRACE_MS).toISOString())) {
+      const budget = budgets.get(row.provider) ?? removalBudget(this.deps.now);
+      budgets.set(row.provider, budget);
+      if (budget.open()) budget.note(await this.dispose(row));
+    }
+  }
+
+  private async dispose({ provider, session_id: id, parent_id: parentId }: SessionDisposal): Promise<SessionRemoveResult> {
+    const result = parentId === null ? await this.remove(provider, id, UNGUARDED) : await this.removeLeftover(provider, id, parentId);
+    // 残り物の親の会話がまだあるなら（消す途中で落ちた）、控えを外す。親をもう一度消すときに控え直す
+    if (result.kind !== "kept") this.deps.store.forget(provider, id);
+    else this.deps.store.tried(provider, id, this.stamp());
+    return result;
+  }
+
+  private async removeLeftover(provider: ProviderId, id: string, parentId: string): Promise<SessionRemoveResult> {
+    const removal = this.deps.providers[provider]?.sessionRemoval;
+    return (await removal?.removeLeftover?.(id, parentId).catch(() => null)) ?? kept("unknown_answer");
+  }
+
+  private stamp(): string {
+    return new Date(this.deps.now()).toISOString();
+  }
+}
