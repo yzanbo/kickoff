@@ -8,23 +8,27 @@ import type { ProjectStore } from "@/features/projects/core/index";
 import type { TrashStore } from "@/features/trash/core/index";
 import { createAgentSessionStore } from "./db/agentSessions";
 import { createChatStore } from "./db/chats";
+import { createCleanupHealthStore } from "./db/cleanupHealth";
 import { purgeEventBatch } from "./db/purgeEvents";
 import { readSubagentEvents } from "./db/subagentEvents";
 import { createEventStore } from "./db/events";
 import { createLogRevisions } from "./db/logRevisions";
 import { createOutboxStore } from "./db/outbox";
-import type { ChatTaskOf, RememberedSessionIds } from "./ports";
+import { createRestoredSessionStore } from "./db/restoredSessions";
+import { createSessionSourceStore } from "./db/sessionSources";
+import type { ChatTaskOf } from "./ports";
+import { createSessionUse, type SessionHolders } from "./sessions/sessionUse";
 
 /**
  * チャットの表の店（チャット・記録・送信待ち・Kickoff が作ったセッション・記録を変えた知らせ）。
- * remembered: chat の表のほかで覚えているセッション（providerSwitch の離れた AI のセッション。会話記録を片付けるかの判定に足す）。
+ * holders: chat の表のほかで AI の会話の ID を持つ所（会話を使っているかの判定に足す）。
  * taskOf: チャットに添えるタスクを決める関数（tasks が登録したもの。読まれたときに引く）。taskFailed: それが失敗したとき
  */
 export function createChatStores(
   db: DatabaseSync,
   onChange: Notify,
   settings: Pick<Kernel["settings"], "get">,
-  remembered: RememberedSessionIds,
+  holders: SessionHolders,
   taskOf?: () => ChatTaskOf | null,
   taskFailed?: (err: unknown) => void,
 ) {
@@ -34,7 +38,7 @@ export function createChatStores(
   const stores = {
     chats,
     events: {
-      ...createEventStore(db, onChange, chats.get, remembered, logRevisions),
+      ...createEventStore(db, onChange, chats.get, logRevisions),
       forSubagents: (chatId: number) => readSubagentEvents(db, chatId),
       /** 完全に消すチャットの記録を 1 回分だけ消す（まだ残っていそうなら true） */
       purgeBatch: (chatId: number) => purgeEventBatch(db, chatId),
@@ -42,6 +46,11 @@ export function createChatStores(
     outbox: createOutboxStore(db),
     /** Kickoff が作ったセッション（Claude Code の会話記録）の覚え（使われなくなったらゴミ箱へ） */
     agentSessions: createAgentSessionStore(db),
+    sessionSources: createSessionSourceStore(db),
+    restoredSessions: createRestoredSessionStore(db),
+    cleanupHealth: createCleanupHealthStore(db),
+    // AI の会話を使っているかの判定（会話を消す所は、どれもこれで確かめる）
+    sessionUse: createSessionUse(db, holders),
     logRevisions,
   };
   return stores;
@@ -68,3 +77,6 @@ export interface ChatStoreDeps extends ChatStores {
   /** プロジェクトの AI ごとのチャットの既定（ai の店。選択を決めるときに読む） */
   aiDefaults: ProjectAiDefaultsStore;
 }
+
+// 会話を写す・別の会話に乗り換えるときに使う店（写し元の覚えと、使っているかの判定。continuation.ts・sessionSwitch.ts）
+export type SessionCopyStores = "db" | "sessionUse" | "sessionSources" | "agentSessions";

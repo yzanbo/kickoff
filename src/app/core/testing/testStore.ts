@@ -20,6 +20,7 @@ import { createChatImageStore } from "@/features/remoteImages/core/db/chatImages
 import { createSnippetStore, type SnippetStore } from "@/features/snippets/core/db/snippets";
 import { createLinkStore } from "@/features/tasks/core/db/links";
 import { createTaskStore } from "@/features/tasks/core/db/tasks";
+import { awaitingSessionIds } from "@/features/trash/core/index";
 import { createTrashStore } from "@/features/trash/core/db/trash";
 import { createWorktreeStores } from "@/features/worktrees/core/index";
 import { createProviderHandoffStores, createProviderSwitchStore } from "@/features/providerSwitch/core/index";
@@ -63,7 +64,7 @@ export function withFeatureStores(store: ChatStoreDeps, base: Pick<BaseStores, "
 /** 開いた DB に全部の店を開く（土台の設定・秘密の値は渡したもの、省けばここで開く） */
 export function openTestStores(db: DatabaseSync, onChange: Notify = () => {}, base: BaseStores = openBaseStores(db, onChange)): TestStores {
   const projects = createProjectStore(db, onChange);
-  const chat = createChatStores(db, onChange, base.settings, createProviderHandoffStores(db).chatProviderSessions.remembered);
+  const chat = createChatStores(db, onChange, base.settings, { remembered: createProviderHandoffStores(db).chatProviderSessions.remembered, awaiting: (ids, on = db) => awaitingSessionIds(on, ids) });
   const groups = createGroupStore(db, onChange, {
     idsIn: (group) => chat.chats.list({ projectId: group.project_id, includeArchived: true }).flatMap((c) => (c.group_id === group.id ? [c.id] : [])),
     ungrouped: (chatId) => onChange({ type: "chat", chat: chat.chats.get(chatId)! }),

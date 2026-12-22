@@ -27,7 +27,7 @@ test("作業フォルダが変わると（別のプロジェクトへ移す）: 
   // 記録の作業の終わりも新しいセッションを指す（古い会話記録はどのチャットも使わない）
   const remapped = store.events.list(chatId).find((e) => e.id === firstResult.id);
   assert.equal(remapped?.type === "result" ? remapped.data.session_id : null, "moved-1");
-  assert.equal(store.events.sessionInUse("s1"), false);
+  assert.equal(store.sessionUse.isHeld("s1"), false);
 
   // 区切りより前からの分岐は写さずに記録で引き継ぐ（区切りは写しを置き直す。ファイルを戻すのは routes.fileSnapshots.test.ts）
   const forked = await api("POST /api/chats/:chatId/fork", { params: { chatId: chatId }, body: { event_id: firstResult.id } });

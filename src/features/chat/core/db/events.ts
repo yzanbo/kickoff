@@ -3,8 +3,7 @@ import type { ChatEvent, ChatEventData, ChatEventDataOf, ChatEventType } from "@
 import { FEED_TEXT_LIMIT, type Chat, type FeedItem, type SearchHit } from "@shared/chat/types";
 import type { ChatEventMeta } from "@shared/chat/chatIndex";
 import type { Notify, Row } from "@/foundation/core/db/common";
-import type { RememberedSessionIds } from "@/features/chat/core/ports";
-import { allSessionIds, sessionIdsAmong, uploadIdsAmong, uploadIdsInChats } from "./eventReferences";
+import { uploadIdsAmong, uploadIdsInChats } from "./eventReferences";
 import type { LogRevisions } from "./logRevisions";
 import { EVENT_LIGHT_DATA, findVisualTitle, parentedVisualsInRange, turnVisualBindingEvents, withOldVisualResults } from "./visualEvents";
 
@@ -26,6 +25,12 @@ interface MetaRow {
   task_id: unknown;
   status: unknown;
   size: number;
+}
+
+/** まだ渡し終えていない、記録で引き継ぐ文（through: その文に入れた最後の記録） */
+interface PendingHandoff {
+  context: string;
+  through: number;
 }
 
 /** 記録の軽い形と大きさ（data の長さ） */
@@ -140,7 +145,7 @@ function typeIn(where: Where, types: readonly ChatEventType[]): string {
 }
 
 /** チャットの記録（chat_events の表）と、やり取りの全文検索。getChat は、知らせにプロジェクトを添えるのに使う */
-export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (id: number) => Chat | undefined, remembered: RememberedSessionIds, revisions?: LogRevisions) {
+export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (id: number) => Chat | undefined, revisions?: LogRevisions) {
   const readRows = (sql: string, params: SQLInputValue[]) => (db.prepare(sql).all(...params) as unknown as EventRow[]).map(toEvent);
 
   /** 記録を読む（既定は古い順ですべて）。読み方は list・latestId・exists・latestResult に集め、名前の付いた読み取りはこれらを呼ぶ */
@@ -341,10 +346,6 @@ export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (i
     uploadIdsIn: (chatIds: number[]) => uploadIdsInChats(db, chatIds),
     /** 候補の添付のうち、どれかのチャットの記録か送信待ち・預かりが使っているもの（ゴミ箱にあるチャットも数える） */
     uploadsInUse: (uploadIds: readonly string[]) => uploadIdsAmong(db, uploadIds),
-    /** いまあるチャット（ゴミ箱のものも）が使っているセッションの ID すべて（チャットの session_id・記録・離れた AI のセッションの覚え） */
-    usedSessionIds: () => new Set([...allSessionIds(db), ...remembered()]),
-    /** このセッション ID を、いまあるチャットのどれかが使っているか（usedSessionIds と同じ所を見る） */
-    sessionInUse: (sessionId: string) => sessionIdsAmong(db, [sessionId]).size > 0 || remembered([sessionId]).size > 0,
     /**
      * 移したあとまだ AI に知らせていない、作業場所を移した区切りの中身（いちばん新しい区切りのあとに作業の終わり result がない。なければ null）。
      * 移したあと最初に送るものに 1 回だけ移動の知らせを添えるため
@@ -362,20 +363,20 @@ export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (i
     /**
      * 新しい会話にまだ渡し終えていない、記録で引き継ぐ文（いちばん新しい、記録での引き継ぎ transcript_handoff か、作業場所を移して新しい会話にした区切りの
      * handoff_context。そのあとに最後まで終わった作業がなく、AI の交代・コンテキストの消去もない。なければ null）。
-     * 作業が失敗しても渡し直す（同じ資料が 2 度届いても重なるだけで、届かないと会話の文脈を失う）
+     * 圧縮だけの実行（/compact）には添えないので、終わっても渡したことにしない。作業が失敗しても渡し直す（同じ資料が 2 度届いても重なるだけで、届かないと会話の文脈を失う）
      */
-    pendingTranscriptHandoff(chatId: number): string | null {
+    pendingHandoff(chatId: number): PendingHandoff | null {
       const row = db
         .prepare(
-          `SELECT coalesce(json_extract(m.data, '$.handoff_context'), json_extract(m.data, '$.context')) AS context FROM chat_events m
+          `SELECT coalesce(json_extract(m.data, '$.handoff_context'), json_extract(m.data, '$.context')) AS context, coalesce(json_extract(m.data, '$.through'), m.id) AS through FROM chat_events m
            WHERE m.chat_id = $chat AND ((m.type = 'workplace_moved' AND json_extract(m.data, '$.handoff_context') IS NOT NULL) OR m.type = 'transcript_handoff')
              AND NOT EXISTS (SELECT 1 FROM chat_events r WHERE r.chat_id = $chat AND r.id > m.id
-               AND ((r.type = 'result' AND json_extract(r.data, '$.status') = 'completed' AND json_extract(r.data, '$.local_command') IS NOT 1)
+               AND ((r.type = 'result' AND json_extract(r.data, '$.status') = 'completed' AND json_extract(r.data, '$.local_command') IS NOT 1 AND json_extract(r.data, '$.compact') IS NOT 1)
                  OR r.type IN ('provider_switched', 'context_cleared')))
            ORDER BY m.id DESC LIMIT 1`,
         )
-        .get({ chat: chatId }) as { context: string } | undefined;
-      return row?.context ?? null;
+        .get({ chat: chatId }) as unknown as PendingHandoff | undefined;
+      return row ? { ...row } : null;
     },
     /** 制限変更・引き継ぎをまだ AI に伝え終えていないか（その後に完了した作業・AI 交代・コンテキスト消去がない） */
     pendingRestrictionChange(chatId: number): boolean {

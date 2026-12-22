@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import type { ModelOption, ProviderAskDefault, ProviderCliStatus, SlashCommandOption } from "@shared/ai/types";
 import type { ProviderId } from "@shared/settings/types";
@@ -8,6 +9,7 @@ import { realPathOrSelf } from "@/foundation/core/system/paths";
 import { spawnStdio, type StdioSpawn } from "@/features/ai/core/providers/stdioRpc";
 import type { ProviderAuth } from "@/features/ai/core/providers/keys";
 import type { AgentProvider, AskOptions, ProviderCallbacks, ProviderLogin, ProviderTurnParams, ProviderTurnResult } from "@/features/ai/core/providers/types";
+import type { SessionRemoval, TemporarySessions } from "@/features/ai/core/providers/sessionRemoval";
 import { acpLoginWatch, probeAcpLogin, startAcpLogin, type AcpAuthDeps, type AcpLoginWatch } from "./auth";
 import { askAcp } from "./ask";
 import { acpEnv } from "./config";
@@ -23,6 +25,7 @@ import { parseCliVersion } from "@shared/ai/cliUpdates";
 import { withTimeout } from "@shared/foundation/time";
 import { readAcpUsage, type AcpUsageDeps, type AcpUsageSpec } from "./usage";
 import { copyAcpSession } from "./fork";
+import { acpSessionTitles } from "./sessionList";
 import { type AcpOutsideDeps, type AgentLaunch } from "./agent";
 import { runAcpTempSession, type AcpTempSessionDeps } from "./tempSession";
 
@@ -39,6 +42,8 @@ export interface AcpProviderOpts {
   updates?: CliUpdateCheck;
   /** 使用枠のコマンドの実行（テストは偽物。省けば runCommand） */
   runCommand?: AcpUsageDeps["run"];
+  /** 裏で開いた一時の会話の控え（省けば閉じるだけ） */
+  temporary?: TemporarySessions;
 }
 
 /** 確かめの会話で / のコマンドの知らせを待つ長さ（会話を開いた直後に届く。届かなければ設定の選択肢だけで答える） */
@@ -75,6 +80,8 @@ export class AcpProvider implements AgentProvider {
   readonly isLocalCommand?: (prompt: string) => boolean;
   readonly usage?: () => Promise<ProviderUsage>;
   readonly copySession?: (sessionId: string, cwd: string) => Promise<string>;
+  readonly sessionExists?: (sessionId: string) => Promise<boolean | null>;
+  readonly sessionRemoval?: SessionRemoval;
 
   constructor(
     private readonly spec: AcpProviderSpec,
@@ -106,7 +113,16 @@ export class AcpProvider implements AgentProvider {
     if (localCommands) this.isLocalCommand = (prompt) => localCommands.has(prompt.trim());
     const usage = spec.usage;
     if (usage) this.usage = () => this.readUsage(usage);
+    const exists = spec.sessionExists;
+    if (exists) this.sessionExists = (sessionId) => exists(sessionId, this.baseEnv);
     this.outside = { executable: this.executable, spawnFor: this.spawnFor, spec, baseEnv: this.baseEnv, authFor: opts.authFor };
+    this.sessionRemoval = spec.sessionRemoval?.({
+      // 偽物の起動では、コマンドも偽物のときだけ動かす（テストから本物の CLI で本物の会話を消さないように）
+      executable: () => (this.executable && (fake ? opts.runCommand : fs.existsSync(this.executable)) ? this.executable : null),
+      env: acpEnv(this.baseEnv, {}, spec.keys),
+      run: opts.runCommand,
+      titles: () => acpSessionTitles(this.outside),
+    });
     const fork = { ...this.outside, loginFailure: this.loginFailure.bind(this) };
     if (spec.sessionFork === "whole") this.copySession = (sessionId, cwd) => copyAcpSession(fork, sessionId, cwd);
   }
@@ -115,7 +131,7 @@ export class AcpProvider implements AgentProvider {
   private authDeps(): AcpAuthDeps {
     const login = this.spec.login;
     if (!this.executable || !login) throw new Error(this.spec.installHint);
-    return { spawn: this.spawnFor(this.executable), spec: { ...this.spec, login }, baseEnv: this.baseEnv, seen: (session) => this.catalog?.noteConfig(session.configOptions) };
+    return { spawn: this.spawnFor(this.executable), spec: { ...this.spec, login }, baseEnv: this.baseEnv, seen: (session) => this.catalog?.noteConfig(session.configOptions), temporary: this.opts.temporary };
   }
 
   /** プランの使用枠を読む（API キーを外した環境で。ログインしていないと分かっていれば CLI を起動しない） */
@@ -245,6 +261,7 @@ export class AcpProvider implements AgentProvider {
       outside: this.outside,
       loginWatch: this.loginWatch,
       catalog: this.catalog,
+      temporary: this.opts.temporary,
       loginFailure: (e, auth) => this.loginFailure(e, auth),
     };
   }

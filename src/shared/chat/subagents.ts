@@ -68,6 +68,8 @@ export interface SubagentEntry {
   endedAt?: string;
 }
 
+/** 渡し直す報告 1 件の長さの上限（文字。長すぎれば頭だけにし、続きはサブエージェントに聞き直してもらう） */
+export const HANDOVER_REPORT_MAX = 6000;
 /** サブエージェントの種類（起動のときに指定しなければ Claude Code の既定の general-purpose で動く） */
 export const subagentTypeOf = (s: Pick<SubagentEntry, "subagentType">): string => s.subagentType ?? "general-purpose";
 const nonEmpty = (v: unknown): string | undefined => (typeof v === "string" && v.trim() !== "" ? v.trim() : undefined);

@@ -63,7 +63,7 @@ export function preparations(shell: RunShell, turnEnds: TurnEndTasks) {
       recordEvent(store, run, { type: "notice", message: `親の会話を引き継げませんでした（${reason}）。会話を引き継がずに始めます` });
       return;
     }
-    recordEvent(store, run, { type: "transcript_handoff", ...transcriptHandoffData(prepared) });
+    recordEvent(store, run, { type: "transcript_handoff", ...transcriptHandoffData(prepared, { through: copied?.id }) });
     recordEvent(store, run, { type: "notice", message: `親の会話をそのまま写せなかったので（${reason}）、会話の記録で引き継いで始めます` });
   };
 

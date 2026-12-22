@@ -55,7 +55,7 @@ export function OrphanSessions() {
       <h2>{ORPHAN_SESSIONS_ITEM_NAME.label}</h2>
       <p className="muted small">
         Claude Code の会話記録（~/.claude/projects）のうち、Kickoff のどのチャットも使っていないものです。Kickoff を作り直す前のチャット・前に削除したチャットの記録のほか、ターミナルで直接使った
-        Claude Code の記録も同じ形で入っているので、自動では消しません。選んだものだけをゴミ箱に入れます（これから Kickoff が作る会話記録は、使われなくなったら自動でゴミ箱に入ります）。
+        Claude Code の記録も同じ形で入っているので、自動では消しません。選んだものだけをゴミ箱に入れます。Codex と Gemini の会話は、ここには出ません（Kickoff が作った会話は、どの AI でも、使われなくなったら自動でゴミ箱に入ります）。
       </p>
       <div className="orphan-sessions-head">
         <button type="button" className="btn" data-size="sm" disabled={busy !== null} onClick={() => void search()}>

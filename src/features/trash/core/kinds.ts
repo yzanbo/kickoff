@@ -1,6 +1,16 @@
 // ゴミ箱の種類ごとの扱い（上の機能が createX の中で trash の registerKind に渡す。trash は種類の中身を知らない）
-import type { TrashKind } from "@shared/trash/types";
+import type { SessionKeptReason, TrashKind } from "@shared/trash/types";
 import type { StoredTrashItem } from "./db/trash";
+
+/** 本当に消した結果（purged = 消した / released = 使われていたので、消さずに行だけ外す / kept = 消せなかったので、理由を付けて行を残す） */
+export type PurgeOutcome = { kind: "purged" } | { kind: "released" } | { kind: "kept"; reason: SessionKeptReason };
+
+export interface PurgeContext {
+  /** 裏の片付けから呼ばれた（時間と失敗の数に上限を付ける）。利用者が「完全に消す」を押して待っているときは false */
+  limited: boolean;
+  /** アプリの終了。止まったら投げてやめ、次に呼ばれたときに続きから消す */
+  signal: AbortSignal;
+}
 
 /**
  * 種類ごとの扱い（チャット・プロジェクトなど、置き場にファイルを置かないもの・戻すときに一緒に戻すものがある種類）。
@@ -18,10 +28,15 @@ export interface TrashKindHandler {
    */
   ownsFiles?: boolean;
   /**
-   * 本当に消す。長くかかる種類は少しずつ消し、中身を消し始める直前に店の startPurge で印を付ける。signal が止まったら（アプリの終了）投げてやめ、
-   * 次に呼ばれたときに続きから消す
+   * 本当に消す（何も返さなければ、消したことにする）。長くかかる種類は少しずつ消し、中身を消し始める直前に店の startPurge で印を付ける。
+   * 印の付いた行は一覧から外れて戻せなくなるので、残す（kept）ことのある種類は付けない
    */
-  purge?(item: StoredTrashItem, signal: AbortSignal): void | Promise<void>;
+  purge?(item: StoredTrashItem, ctx: PurgeContext): void | PurgeOutcome | Promise<void | PurgeOutcome>;
+  /**
+   * この種類のものをまとめて消すときの順番・試し直し・打ち切りを決める（省けば、並びのまま 1 回ずつ消す）。
+   * purge は 1 件を消して結果を返す（失敗しても投げず null。失敗は呼んだ側が覚える）。呼ばなかったものは、何もせず次の片付けに回る
+   */
+  purgeEach?(items: StoredTrashItem[], purge: (item: StoredTrashItem) => Promise<PurgeOutcome | null>, ctx: PurgeContext): Promise<void>;
 }
 
 /** 登録する種類（上の機能が createX の中で registerKind に渡す） */

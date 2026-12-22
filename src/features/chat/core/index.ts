@@ -20,6 +20,7 @@ import { trashChat } from "./sessions/chatTrash";
 import type { ProjectPurgeStep } from "./sessions/projectTrash";
 import type { SessionsUsedElsewhere, SiblingSessionCheck } from "./sessions/siblingSessions";
 import type { SessionTrash } from "./sessionSwitch";
+import { switchedSessionTrash } from "./sessions/sessionTrash";
 import { ChatRemover } from "./tools/aiChatRemove";
 import { paletteChats } from "./tools/paletteChats";
 import { registerProjectHooks } from "./projectHooks";
@@ -29,7 +30,7 @@ import type { ChatAttachments, ChatDetachPort, ChatQueueGate, ChatTaskLinker, Ch
 import { approvalRoutes } from "./routes/approvals";
 import { chatRoutes } from "./routes/chats";
 import { queueRoutes } from "./routes/queue";
-import { orphanSessionRoutes } from "./routes/sessions";
+import { orphanSessionRoutes, sessionCleanupRoutes } from "./routes/sessions";
 import { turnRoutes } from "./routes/turns";
 import { databaseStats } from "./db/stats";
 import type { DatabaseStats } from "@shared/chat/databaseStats";
@@ -42,6 +43,8 @@ import { snapshotTurnParts } from "./snapshots/turnSnapshots";
 import { createNoteChatLink, type NoteChatLink } from "./notesLink";
 import { newChatStarter, type StartNewChat } from "./newChat";
 import type { GroupsApi } from "@/features/groups/core/index";
+import { awaitingSessionIds } from "@/features/trash/core/index";
+import type { SessionHolders } from "./sessions/sessionUse";
 
 export type { ChatRunner, ChatRunPort } from "./run/runner";
 export type { StartNewChat } from "./newChat";
@@ -63,7 +66,7 @@ export { prepareTranscriptHandoff, transcriptHandoffData, type TranscriptFiles, 
 export { replaceSession, type SessionTrash } from "./sessionSwitch";
 export type { ChatAttachments, ChatDetachPort, ChatQueueGate, ChatTaskOf, ChatTrustGate, ProviderHandoffPort, ProviderSwitchPort, QueueGateCheck, TrustCheck } from "./ports";
 export { archiveChatFamily } from "./update";
-export type { ChatStoreDeps, ChatStores } from "./stores";
+export type { ChatStoreDeps, ChatStores, SessionCopyStores } from "./stores";
 export type { NoteChatLink } from "./notesLink";
 export { attachmentSourceSchema, CONTENT_REQUIRED, firstMessageShape, hasContent, messageText, notePathSchema, restrictionsShape } from "./routes/schemas";
 export { assertCreateRestrictions } from "./restrictions";
@@ -165,8 +168,9 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
   const { bus } = k;
   let taskOf: ChatTaskOf | null = null;
   let taskLinker: ChatTaskLinker | null = null;
+  const sessionHolders: SessionHolders = { remembered: deps.providerHandoff.rememberedSessions, awaiting: (ids, db = k.db) => awaitingSessionIds(db, ids) };
   const store: ChatStoreDeps = {
-    ...createChatStores(k.db, (e) => bus.publish(e), k.settings, deps.providerHandoff.rememberedSessions, () => taskOf, (err) =>
+    ...createChatStores(k.db, (e) => bus.publish(e), k.settings, sessionHolders, () => taskOf, (err) =>
       k.log.warn("チャットのタスクを決められませんでした", err),
     ),
     db: k.db,
@@ -198,13 +202,9 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
   // AI の rm の代わりの kickoff-trash（置けていなければ守りも付けない。AI が消せなくなって止まらないように）
   const trashCommand = env.trashCommandFile ? { path: env.trashCommandFile, dir: trashBin.dir } : undefined;
   const { recoveredReason: _reason, sessionsElsewhere: elsewhere, trashCommandFile: _file, mcpBaseUrl, fileSnapshots: takeSnapshots, ...timing } = env;
-  // ほかの Kickoff の DB でも、離れた AI のセッションの覚えを使っているものに数える
-  const sessionsElsewhere: SessionsUsedElsewhere | undefined = elsewhere ? (ids) => elsewhere(ids, deps.providerHandoff.rememberedSessions) : undefined;
+  const sessionsElsewhere: SessionsUsedElsewhere | undefined = elsewhere ? (ids) => elsewhere(ids, sessionHolders) : undefined;
   // 長いチャットを直近の区切りだけの新しいセッションに乗り換えたら、古い会話記録を Kickoff のゴミ箱（3 日）へ
-  const sessionTrash: SessionTrash = async (sessionId, file, { projectId, label }) => {
-    if (sessionsElsewhere && sessionsElsewhere([sessionId]).size > 0) return;
-    await trashBin.putPath(file, { projectId, label, kind: "session" });
-  };
+  const sessionTrash = switchedSessionTrash({ store, trashBin, sessionsElsewhere });
   // AI の操作ツールを実行ごとの鍵で出すコアの MCP サーバー（どの CLI もこの Mac の中から HTTP でつなぐ）
   const mcpTools = new McpToolHost(() => mcpBaseUrl);
   // KICKOFF_RUN_TRACE=1 なら、実行の出来事・変わった項目・命令を 1 行ずつログに書く
@@ -221,6 +221,9 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
     trash: trashBin,
     store,
     providers,
+    disposer: deps.ai.sessions,
+    now: () => k.clock.now(),
+    log: k.log,
     attachments,
     clock: k.clock,
     remembered: deps.providerHandoff.sessionsOf,
@@ -281,6 +284,7 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
       queueRoutes(routeDeps),
       approvalRoutes(routeDeps),
       orphanSessionRoutes(routeDeps),
+      sessionCleanupRoutes({ store, disposer: deps.ai.sessions, now: () => k.clock.now() }),
     ],
     stop: () => {
       // エージェント → 削除の予約（流れ続けている外部コマンドは、このあと土台が聞かずに止める）

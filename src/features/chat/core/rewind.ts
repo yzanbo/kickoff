@@ -1,5 +1,5 @@
 import type { ChatRunner } from "@/features/chat/core/run/runner";
-import type { ChatStoreDeps } from "./stores";
+import type { ChatStoreDeps, SessionCopyStores } from "./stores";
 import type { ChatEvent } from "@shared/chat/chatEvent";
 import type { FileRestorePlan } from "@shared/chat/fileRestore";
 import type { Chat, RunOptionsPatch } from "@shared/chat/types";
@@ -12,7 +12,7 @@ import type { AgentProvider } from "@/features/ai/core";
 import type { FileSnapshots } from "./snapshots/fileSnapshots";
 
 type RewindDeps = {
-  store: Pick<ChatStoreDeps, "chats" | "events" | "projects">;
+  store: Pick<ChatStoreDeps, "chats" | "events" | "projects" | SessionCopyStores>;
   runner: ChatRunner;
   providers: Record<ProviderId, AgentProvider>;
   /** 記録で引き継ぐ文の長文を置く添付の API（確かめ直しで断ったら、置いたものを消す） */
@@ -57,7 +57,7 @@ export async function rewindChat(deps: RewindDeps, chat: Chat, input: { eventId:
     async ({ still, release }) => {
       // ファイルも戻す（写すのに失敗しても、戻したファイルはそのまま。会話より先に戻すのは、戻せなければ記録を消さずに断るため）
       const restored = input.restoreFiles ? await restoreFiles(deps, chat, events, index, { cwd: input.cwd, apply: input.restoreFiles }) : undefined;
-      const { sessionId, transcript } = await prepareContinuation({ provider, sources: { files: deps.files, events: store.events } }, chat.id, events, continuation, input.cwd, plan.stoppedMcps);
+      const { sessionId, transcript } = await prepareContinuation({ provider, store, projectId: chat.project_id, sources: { files: deps.files, events: store.events } }, chat.id, events, continuation, input.cwd, plan.stoppedMcps);
       try {
         // 写している間に状態が変わっていたら、記録を消さずにやめる
         still();

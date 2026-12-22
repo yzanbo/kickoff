@@ -4,6 +4,7 @@ import type { EffortLevel } from "@shared/settings/types";
 import type { ApiRetryInfo, BackgroundState, TodoUpdate } from "@shared/ai/turnEvents";
 import type { McpServerStatus } from "@shared/ai/mcpStatus";
 import { claudeEffortDefault } from "@/features/ai/core/providers/claude/effortDefault";
+import { SessionMissingError } from "@/features/ai/core/providers/sessionMissing";
 import { summarizePrompt, titlePrompt } from "@/features/ai/core/providers/askPrompts";
 
 /** テスト用の偽のプロバイダーの土台（いつもログイン済み）。run の振る舞いはテストごとに決める。テストからだけ使う */
@@ -135,6 +136,7 @@ export class FakeProvider extends FakeProviderBase {
     this.prompts.push(params.prompt);
     this.promptIds.push(params.promptId);
     this.resumes.push(params.resumeSessionId);
+    if (params.resumeSessionId && this.gone.has(params.resumeSessionId)) return { status: "failed", sessionId: params.resumeSessionId, error: "会話がありません", resumeSessionMissing: true };
     this.emits.forEach((event) => cb.emit(event));
     this.todoUpdates.forEach((update) => cb.todos?.(update));
     if (this.background) cb.background?.(this.background);
@@ -179,11 +181,15 @@ export class FakeProvider extends FakeProviderBase {
   /** 分岐を返すまで待たせる（親の会話が長くて写すのに時間がかかるとき。holdFork で立てる）と、写せないときの失敗 */
   private forkGate: Promise<void> | null = null;
   forkError: string | null = null;
+  /** AI の側でなくなった会話（入れた ID は、続ける・写す・作業場所を移すのどれも「会話がない」になる） */
+  readonly gone = new Set<string>();
+  sessionExists = async (sessionId: string): Promise<boolean | null> => !this.gone.has(sessionId);
   async fork(sessionId: string, messageId: string, cwd: string, opts: { stoppedMcps?: readonly ProjectMcpRef[] } = {}) {
     this.forks.push([sessionId, messageId, cwd]);
     this.forkStopped.push(opts.stoppedMcps ?? []);
     const n = this.forks.length;
     if (this.forkGate) await this.forkGate;
+    if (this.gone.has(sessionId)) throw new SessionMissingError(this.label);
     if (this.forkError) throw new Error(this.forkError);
     return `fork-${n}`;
   }
@@ -199,6 +205,7 @@ export class FakeProvider extends FakeProviderBase {
     copyForMove: async (sessionId, cwd) => {
       this.copies.push([sessionId, cwd]);
       if (this.copyError) throw new Error(this.copyError);
+      if (this.gone.has(sessionId)) return null;
       return { sessionId: `moved-${this.copies.length}`, previousFile: `/sessions/${sessionId}.jsonl` };
     },
     list: async () => this.sessionFiles,

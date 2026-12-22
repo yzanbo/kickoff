@@ -3,10 +3,12 @@
 import type { ChatEvent, ChatEventData } from "@shared/chat/chatEvent";
 import { isBoundaryEvent } from "@shared/chat/boundaries";
 import { providerFeatureMissing } from "@shared/ai/types";
-import type { AgentProvider, ProjectMcpRef } from "@/features/ai/core/index";
+import { SessionMissingError, type AgentProvider, type ProjectMcpRef } from "@/features/ai/core/index";
 import { asInvalid, Invalid } from "@/foundation/core/errors";
+import { tx } from "@/foundation/core/db/tx";
 import type { TrustCheck } from "./ports";
 import { forkFrom, resumePointAt } from "./sessionPoints";
+import type { ChatStoreDeps, SessionCopyStores } from "./stores";
 import { prepareTranscriptHandoff, type TranscriptHandoff, type TranscriptSources } from "./transcriptHandoffPrepare";
 
 /** 時点までの会話を新しい会話に引き継ぐ手段 */
@@ -93,29 +95,56 @@ export function keptBoundaries(events: readonly ChatEvent[], from: number): Chat
   });
 }
 
+/** 会話を写すのに使うもの（projectId は写す元のチャットのプロジェクト） */
+export interface SessionCopier {
+  provider: AgentProvider;
+  store: Pick<ChatStoreDeps, SessionCopyStores>;
+  projectId: number;
+}
+
 /**
- * 決めた手段（fork・copy）で会話を写し、新しいセッションの ID を返す。写せない AI・写すのに失敗したら 400。
+ * 決めた手段（fork・copy）で会話を写し、新しいセッションの ID を返す。写せない AI・写すのに失敗したら 400（写す元の会話がもうなければ SessionMissingError）。
+ * 写した会話には写し元を覚え（写した会話が残る間は写し元を片付けない。sessions/sessionUse.ts）、会話そのものも覚える（チャットに付ける前に落ちても片付けが拾う）。
+ * 会話を写す所は、写し元を覚え忘れないよう、どれもここを通す。
  * stoppedMcps は copyPlanOf の止める MCP（時点を指して写す AI に渡す。丸ごと写す AI は 1 つずつ止められないので、門を通るときは止めるものがない）
  */
-export async function copyExactly(provider: AgentProvider, c: Extract<Continuation, { kind: "fork" | "copy" }>, cwd: string, opts?: { keep?: number; stoppedMcps?: readonly ProjectMcpRef[] }): Promise<string> {
-  if (c.kind === "fork") return forkFrom(provider, c.point, cwd, opts);
-  if (!provider.copySession) throw new Invalid(providerFeatureMissing(provider.label, "fork"));
-  return provider.copySession(c.session_id, cwd).catch(asInvalid);
+export async function copyExactly({ provider, store, projectId }: SessionCopier, c: Extract<Continuation, { kind: "fork" | "copy" }>, cwd: string, opts?: { keep?: number; stoppedMcps?: readonly ProjectMcpRef[] }): Promise<string> {
+  const source = c.kind === "fork" ? c.point.session_id : c.session_id;
+  const copy = async (): Promise<string> => {
+    if (c.kind === "fork") return forkFrom(provider, c.point, cwd, opts);
+    if (!provider.copySession) throw new Invalid(providerFeatureMissing(provider.label, "fork"));
+    return provider.copySession(source, cwd).catch(asInvalid);
+  };
+  return store.sessionUse.whileCopying(source, async () => {
+    const made = await copy();
+    tx(store.db, () => {
+      store.sessionSources.add(made, { source_id: source, source_provider: provider.id, source_cwd: cwd });
+      store.agentSessions.remember({ session_id: made, provider: provider.id, project_id: projectId, cwd });
+    });
+    return made;
+  });
 }
 
 /**
  * 決めた手段で、時点までの会話を新しい会話に引き継ぐ用意をする（巻き戻し・分岐）。fork・copy は写した新しいセッションの ID、
- * transcript は記録で引き継ぐ文（chatId のチャットの記録から作る）、fresh はどちらも null。写すのに失敗したら 400。stoppedMcps は copyPlanOf の止める MCP
+ * transcript は記録で引き継ぐ文（chatId のチャットの記録から作る）、fresh はどちらも null。写す元の会話が AI の側にもうなければ、同じ時点までを記録で引き継ぐ。
+ * ほかの理由で写すのに失敗したら 400。stoppedMcps は copyPlanOf の止める MCP
  */
 export async function prepareContinuation(
-  deps: { provider: AgentProvider; sources: TranscriptSources },
+  deps: SessionCopier & { sources: TranscriptSources },
   chatId: number,
   events: readonly ChatEvent[],
   c: Continuation,
   cwd: string,
   stoppedMcps: readonly ProjectMcpRef[] = [],
 ): Promise<{ sessionId: string | null; transcript: TranscriptHandoff | null }> {
-  const sessionId = c.kind === "fork" || c.kind === "copy" ? await copyExactly(deps.provider, c, cwd, { stoppedMcps }) : null;
-  const transcript = c.kind === "transcript" ? await prepareTranscriptHandoff(deps.sources, chatId, events, { through: c.through }) : null;
-  return { sessionId, transcript };
+  if (c.kind === "fresh") return { sessionId: null, transcript: null };
+  if (c.kind !== "transcript") {
+    try {
+      return { sessionId: await copyExactly(deps, c, cwd, { stoppedMcps }), transcript: null };
+    } catch (e) {
+      if (!(e instanceof SessionMissingError)) throw e;
+    }
+  }
+  return { sessionId: null, transcript: await prepareTranscriptHandoff(deps.sources, chatId, events, { through: c.through }) };
 }

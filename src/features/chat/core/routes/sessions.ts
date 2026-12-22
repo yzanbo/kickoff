@@ -1,10 +1,13 @@
 import os from "node:os";
 import { z } from "zod";
-import { orphanSessionsContract } from "@shared/trash/contract";
+import { orphanSessionsContract, sessionCleanupContract } from "@shared/trash/contract";
 import type { OrphanSessionsTrashBody } from "@shared/trash/types";
+import type { ChatStoreDeps } from "@/features/chat/core/stores";
+import type { SessionDisposer } from "@/features/ai/core/index";
 import type { ChatRouteDeps } from "./deps";
 import { implement } from "@/foundation/core/http/implement";
 import { realPathLoose } from "@/foundation/core/system/paths";
+import { sessionCleanupTroubles } from "@/features/chat/core/sessions/cleanupTroubles";
 import { listOrphanSessions, trashOrphanSessions, type OrphanSessionDeps } from "@/features/chat/core/sessions/orphanSessions";
 
 const orphanTrashSchema = z.object({ session_ids: z.array(z.string().uuid()).min(1).max(5000) }) satisfies z.ZodType<OrphanSessionsTrashBody>;
@@ -24,5 +27,13 @@ export function orphanSessionRoutes({ store, trashBin, providers, sessionsElsewh
     context: {},
     "GET /api/orphan-sessions": { run: () => listOrphanSessions(orphanDeps) },
     "POST /api/orphan-sessions/trash": { body: orphanTrashSchema, run: async ({ body }) => ({ trashed: await trashOrphanSessions(orphanDeps, body.session_ids) }) },
+  });
+}
+
+/** 片付けられていない AI の会話の知らせ（設定の「ゴミ箱と整理」） */
+export function sessionCleanupRoutes({ store, disposer, now }: { store: Pick<ChatStoreDeps, "trash" | "cleanupHealth">; disposer: Pick<SessionDisposer, "stuck">; now: () => number }) {
+  return implement(sessionCleanupContract, {
+    context: {},
+    "GET /api/session-cleanup": { run: () => sessionCleanupTroubles(store, disposer, now()) },
   });
 }

@@ -62,13 +62,13 @@ export function hookContext(agent, local, latest, command = null, source = null)
     return (
       `Gemini の Antigravity CLI（agy）に、Kickoff で確かめた版より新しい版が出ています（確かめた ${local} → 最新 ${latest}）。` +
       `返答の最初に利用者へ短く知らせ、上げるかは利用者に任せてください（上げるときは \`${command}\` を前後に何も付けずに単独で流す。` +
-      `上げたら砂場外で \`npm run probe:mcp -- agy\` と開発版チャット確認を行い、ACP のやり取りが変わっていないか確かめてから ${AGY_TESTED_FILE} の TESTED_VERSION を直す）。`
+      `上げたら砂場外で \`npm run probe:mcp -- agy\`・\`npm run probe:sessions -- agy\` と開発版チャット確認を行い、ACP のやり取りが変わっていないか確かめてから ${AGY_TESTED_FILE} の TESTED_VERSION を直す）。`
     );
   }
   return (
     `Codex に新しい版が出ています（いま ${local} → 最新 ${latest}。${source}）。` +
     `返答の最初に利用者へ短く知らせ、上げるかは利用者に任せてください（上げるときは \`${command}\` を前後に何も付けずに単独で流す。` +
-    `上げたら砂場外で \`npm run probe:mcp -- codex\` と開発版チャット確認を行い、app-server とのやり取りが変わっていないか確かめてから ${CODEX_TESTED_FILE} の TESTED_VERSION を直す）。`
+    `上げたら砂場外で \`npm run probe:mcp -- codex\`・\`npm run probe:sessions -- codex\` と開発版チャット確認を行い、app-server とのやり取りが変わっていないか確かめてから ${CODEX_TESTED_FILE} の TESTED_VERSION を直す）。`
   );
 }
 

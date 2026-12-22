@@ -1,7 +1,19 @@
 import { BASE_SCHEMA_V1 } from "@/foundation/core/db/baseSchema";
 import { NOW, type Migration } from "@/foundation/core/db/db";
-import { AI_SCHEMA_V1 } from "@/features/ai/core/schema";
-import { CHAT_SCHEMA_V1, CHAT_SCHEMA_V20, CHAT_SCHEMA_V31, CHAT_SCHEMA_V37, CHAT_SCHEMA_V38, CHAT_SCHEMA_V39, CHAT_SCHEMA_V7, CHAT_SCHEMA_V8 } from "@/features/chat/core/schema";
+import { AI_SCHEMA_V1, AI_SCHEMA_V41 } from "@/features/ai/core/schema";
+import {
+  CHAT_SCHEMA_V1,
+  CHAT_SCHEMA_V20,
+  CHAT_SCHEMA_V31,
+  CHAT_SCHEMA_V37,
+  CHAT_SCHEMA_V38,
+  CHAT_SCHEMA_V39,
+  CHAT_SCHEMA_V40,
+  CHAT_SCHEMA_V41,
+  CHAT_SCHEMA_V7,
+  CHAT_SCHEMA_V8,
+} from "@/features/chat/core/schema";
+import { SESSION_LINEAGE_SELECT } from "@/features/chat/core/sessions/sessionLineage";
 import { CHAT_EXPIRY_SCHEMA_V39 } from "@/features/chatExpiry/core/schema";
 import { DATABASE_SCHEMA_V1 } from "@/features/database/core/schema";
 import { DEVICES_SCHEMA_V1, DEVICES_SCHEMA_V13 } from "@/features/devices/core/schema";
@@ -124,4 +136,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 38, sql: CHAT_SCHEMA_V38 },
   // 自動アーカイブはなくしたので、その日数の設定も消す
   { version: 39, sql: `${CHAT_SCHEMA_V39}${TRASH_SCHEMA_V39}${CHAT_EXPIRY_SCHEMA_V39}DELETE FROM settings WHERE key = 'auto_archive_days';` },
+  // 前からある子チャットの写し元は、chat と providerSwitch の表から割り出して埋める
+  { version: 40, sql: `${CHAT_SCHEMA_V40}INSERT OR IGNORE INTO session_sources (session_id, source_id, source_provider, source_cwd)${SESSION_LINEAGE_SELECT};` },
+  { version: 41, sql: `${AI_SCHEMA_V41}${CHAT_SCHEMA_V41}` },
 ];

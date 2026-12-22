@@ -2,6 +2,9 @@
 export { askSummary, askTitle, canAsk } from "./ask";
 export type { AgentProvider, ApprovalRequest, AskOptions, CommandsScope, GateAsk, GateCall, GateOutcome, GuardMaterials, PreCompactRequest, ProjectMcpRef, ProviderCallbacks, ProviderTurnParams, ProviderTurnResult, SandboxPlan, StoreGuard, ToolGate, ToolGateFactory, TurnImage } from "./providers/types";
 export { askApproval, declinedNote, isAllowed, modeVerdict, permissionOnlyGate, wordsOf } from "./permissionMode";
+export { SessionMissingError } from "./providers/sessionMissing";
+export type { SessionDisposer } from "./sessionDisposer";
+export { removalBudget, type RemovalBudget, type SessionRemoveResult } from "./providers/sessionRemoval";
 export type { UsageMonitor } from "./usage/monitor";
 export type { ProviderKeyVault } from "./providers/keys";
 export { knownModel } from "./providers/modelCatalog";
@@ -14,6 +17,7 @@ import type { CoreFeature } from "@/foundation/core/feature";
 import type { Kernel } from "@/foundation/core/kernel";
 import type { SecretCipher } from "@/foundation/core/system/sealedSecret";
 import type { ProjectsApi } from "@/features/projects/core/index";
+import type { TemporarySessions } from "./providers/sessionRemoval";
 import type { AgentProvider, CommandsScope } from "./providers/types";
 import { ProviderKeyVault, type ProviderAuth } from "./providers/keys";
 import { UsageMonitor, type UsageFetchers } from "./usage/monitor";
@@ -22,12 +26,14 @@ import { providerRoutes } from "./routes/providers";
 import { askRoutes } from "./routes/ask";
 import { aiDefaultsRoutes } from "./routes/aiDefaults";
 import { createProjectAiDefaultsStore, type ProjectAiDefaultsStore } from "./db/projectAiDefaults";
+import { createSessionDisposalStore } from "./db/sessionDisposals";
+import { SessionDisposer } from "./sessionDisposer";
 import { usageRoutes } from "./routes/usage";
 import { usageToolGroup } from "./tools";
 
 export interface AiEnv {
-  /** AI のつなぎ込み（本物は自分の情報と API キーを渡した各 AI。テストは偽のプロバイダー） */
-  providers(authFor: (id: ProviderId) => Promise<ProviderAuth>): Record<ProviderId, AgentProvider>;
+  /** AI のつなぎ込み（本物は自分の情報と API キーを渡した各 AI。テストは偽のプロバイダー）。temporaryOf は裏で開いた一時の会話の控え */
+  providers(authFor: (id: ProviderId) => Promise<ProviderAuth>, temporaryOf: (id: ProviderId) => TemporarySessions): Record<ProviderId, AgentProvider>;
   /** 使用状況の取り方（省けば本物。テストはネットワークに出ない偽物） */
   usage?: UsageFetchers;
   /** AI の API キーの暗号化（null なら暗号化せずに置く） */
@@ -42,6 +48,8 @@ export interface AiApi {
   usage: UsageMonitor;
   /** プロジェクトの AI ごとのチャットの既定（新しいチャット・子チャット・AI の切り替えが選択を決めるときに読む） */
   defaults: ProjectAiDefaultsStore;
+  /** AI の会話を消す係（chat の片付けが使う。Kickoff が裏で開いた一時の会話の片付けも） */
+  sessions: SessionDisposer;
   /** / のコマンドを聞くときの作業場所の扱いを決める関数を受ける（projectTrust が createProjectTrust の中で登録する。なければ、いつも作業場所の設定を読む） */
   provideCommandsScope(fn: CommandsScopeOf): void;
 }
@@ -52,13 +60,16 @@ export type CommandsScopeOf = (project: Project, workdir: string, provider: Prov
 /** AI のつなぎ込み（プロバイダー・API キー・使用状況。使用枠の見張りは待ち受けのあとに始める） */
 export function createAi(k: Kernel, deps: { projects: ProjectsApi }, env: AiEnv): CoreFeature<AiApi> {
   const keys = new ProviderKeyVault(k, env.secretCipher);
-  const providers = env.providers((id) => keys.authFor(id));
+  // 消す係はプロバイダーを使い、プロバイダーは控えを使う。控えを呼ぶのは会話を開いたあとなので、先に関数で渡す
+  const temporaryOf = (id: ProviderId): TemporarySessions => ({ begin: (sessionId) => sessions.temporaryOf(id).begin(sessionId), finish: (sessionId) => sessions.temporaryOf(id).finish(sessionId) });
+  const providers = env.providers((id) => keys.authFor(id), temporaryOf);
   const usage = new UsageMonitor(k.bus, env.usage ?? realUsageFetchers(providers));
   const defaults = createProjectAiDefaultsStore(k.db, (e) => k.bus.publish(e));
+  const sessions: SessionDisposer = new SessionDisposer({ providers, store: createSessionDisposalStore(k.db), now: () => k.clock.now(), warn: (message) => k.log.warn(message) });
   let commandsScope: CommandsScopeOf = () => ({ workplace: true, stoppedMcps: [] });
   return {
     name: "ai",
-    api: { providers, keys, usage, defaults, provideCommandsScope: (fn) => (commandsScope = fn) },
+    api: { providers, keys, usage, defaults, sessions, provideCommandsScope: (fn) => (commandsScope = fn) },
     aiTools: [usageToolGroup(usage)],
     routes: [aiDefaultsRoutes({ defaults, projectParam: deps.projects.param }), usageRoutes({ usage }), askRoutes({ providers }), { legacy: (app) => providerRoutes(app, { store: { settings: k.settings, projects: deps.projects.store }, providers, providerKeys: keys, bus: k.bus, loggedIn: (id) => void usage.refresh(id, true), commandsScope: (...args) => commandsScope(...args) }) }],
     start: () => usage.start(),

@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import os from "node:os";
 import { errorMessage } from "@shared/foundation/errors";
 import type { ProviderUsage } from "@shared/ai/usage";
@@ -11,7 +12,9 @@ import type { AccountResponse, CodexModel, RateLimitsResponse, ThreadForkParams,
 import { spawnStdio, type StdioSpawn } from "@/features/ai/core/providers/stdioRpc";
 import { stoppedServerTables } from "./projectMcps";
 import { listCodexModels, withSession } from "./session";
-import { runCodexTurn } from "./turn";
+import { codexSessionRemoval } from "./removal";
+import { confirmedMissingThread, runCodexTurn } from "./turn";
+import { SessionMissingError } from "@/features/ai/core/providers/sessionMissing";
 import { CliUpdateCheck } from "@/features/ai/core/providers/shared/cliUpdate";
 import { noCodexUsage, normalizeCodexUsage } from "./usage";
 import { USAGE_QUERY_TIMEOUT_MS, usageResult } from "@/features/ai/core/providers/shared/usage";
@@ -53,6 +56,11 @@ export class CodexProvider implements AgentProvider {
     this.spawn = opts.spawn ?? (this.executable ? spawnStdio(this.executable) : null);
     this.baseEnv = opts.env ?? process.env;
   }
+
+  readonly sessionRemoval = codexSessionRemoval({
+    installed: () => this.spawn !== null && (this.opts.spawn !== undefined || fs.existsSync(this.executable!)),
+    session: (fn, timeoutMs) => this.session(fn, os.homedir(), timeoutMs),
+  });
 
   /** 用事を 1 つ済ませる短い app-server（サブスクのログインのまま） */
   private session<T>(fn: Parameters<typeof withSession<T>>[1], cwd = os.homedir(), timeoutMs?: number): Promise<T> {
@@ -189,7 +197,9 @@ export class CodexProvider implements AgentProvider {
    */
   async fork(sessionId: string, messageId: string, cwd: string, opts: { stoppedMcps?: readonly ProjectMcpRef[] } = {}): Promise<string> {
     const params = { threadId: sessionId, lastTurnId: messageId, cwd, excludeTurns: true, config: forkConfig(cwd, stoppedServerTables(cwd, opts.stoppedMcps)) } satisfies ThreadForkParams;
-    const res = await this.session((rpc) => rpc.request<ThreadResponse>("thread/fork", params), cwd);
+    const res = await this.session((rpc) => rpc.request<ThreadResponse>("thread/fork", params), cwd).catch((e: unknown) => {
+      throw confirmedMissingThread(e, sessionId, "thread/fork") ? new SessionMissingError(this.label) : e;
+    });
     return res.thread.id;
   }
 

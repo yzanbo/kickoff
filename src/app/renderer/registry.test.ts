@@ -70,7 +70,7 @@ test("設定の項目の名前: どの欄も入る節があり、after を指す
     [],
   );
   assert.equal(settingsSections.items().length, 29);
-  assert.equal(items.length, 135);
+  assert.equal(items.length, 136);
 });
 
 test("AI の探すツールに渡す名前（paletteNames.ts）: ツールパネルの画面・設定の節と欄の登録と、id・名前・探す言葉・共通にも出すかがそろう（足した画面・欄を束ね忘れないように）", async () => {

@@ -307,8 +307,7 @@ test("プロジェクトを削除するとゴミ箱に入り、3 日たって本
   assert.equal(provider.discarded.length, 0);
   trashClock.now += TRASH_KEEP_MS + 60_000;
   await trashBin.sweep();
-  assert.equal(provider.discarded.length, 1);
-  assert.deepEqual([...provider.discarded[0].sessionIds].sort(), ["fork-1", "s1"]);
+  assert.deepEqual(provider.discarded.flatMap((d) => d.sessionIds).sort(), ["fork-1", "s1"]);
 });
 
 test("AI ごとの既定: 設定の新しいプロジェクトで使う AI と、AI ごとの既定（設定・プロジェクト）を保存し、新しいチャットに当てる（メモの仕様書「0028」の 9 節）", async () => {

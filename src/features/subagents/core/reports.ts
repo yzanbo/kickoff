@@ -1,9 +1,6 @@
 // 親に届かなかったサブエージェントの報告を、次に送る指示に添えて渡す（contributor "subagents" の messageNote。送る・伝える文の後ろに。Node 依存なし）
-import { collectSubagents, type SubagentEntry } from "@shared/chat/subagents";
+import { collectSubagents, HANDOVER_REPORT_MAX, type SubagentEntry } from "@shared/chat/subagents";
 import type { TurnContributor, ChatStoreDeps } from "@/features/chat/core/index";
-
-/** 添える報告 1 件の長さの上限（長すぎれば頭だけにし、続きはサブエージェントに聞き直してもらう） */
-const MAX_REPORT_CHARS = 6000;
 
 /** 親に届かなかった報告（報告を送ったが、親が動かないまま作業が終わったもの。まだ渡し直していないもの） */
 export function undeliveredReports(events: Parameters<typeof collectSubagents>[0]): SubagentEntry[] {
@@ -20,7 +17,7 @@ export function undeliveredReportsNote(entries: SubagentEntry[]): string | null 
     const id = s.agentId ? `（ID: ${s.agentId}）` : "";
     const report = s.undeliveredReport ?? "";
     const body =
-      report.length > MAX_REPORT_CHARS ? `${report.slice(0, MAX_REPORT_CHARS)}\n…（長いので途中まで。続きはサブエージェントに SendMessage で聞いてください）` : report;
+      report.length > HANDOVER_REPORT_MAX ? `${report.slice(0, HANDOVER_REPORT_MAX)}\n…（長いので途中まで。続きはサブエージェントに SendMessage で聞いてください）` : report;
     return [`--- サブエージェント「${s.description}」${id}の報告 ---`, body].join("\n");
   });
   return [
