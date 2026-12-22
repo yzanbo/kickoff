@@ -61,9 +61,6 @@ export function PermissionOptions({ model }: { model: ModelOption | undefined })
 /** 自動圧縮の上限を指定しない（null）ときの書き方 */
 export const AUTO_COMPACT_UNSET_LABEL = "既定（AI / モデル任せ）";
 
-/** 自動圧縮の量の書き方（200000 → 「200k」、1000000 → 「1M」） */
-export const autoCompactTokensText = (tokens: number) => formatTokens(tokens).replace(/m$/, "M");
-
 /**
  * 自動圧縮の上限の選択肢（既定の値は ""）。一覧にない値が選ばれていれば、その値も小さい順の所に出す。
  * 選んだ量より手前で始まる AI では、始まる位置も添える（window = コンテキストの上限。分からなければ null）
@@ -80,8 +77,8 @@ export function AutoCompactOptions({ provider, value, window }: { provider: Prov
           const at = autoCompactChoiceAt(provider, tokens, window);
           return (
             <option key={tokens} value={tokens}>
-              {autoCompactTokensText(tokens)}
-              {at !== null && `（約 ${autoCompactTokensText(at)} で圧縮）`}
+              {formatTokens(tokens)}
+              {at !== null && `（約 ${formatTokens(at)} で圧縮）`}
             </option>
           );
         })}

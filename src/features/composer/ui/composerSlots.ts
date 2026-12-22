@@ -26,7 +26,7 @@ export interface ComposerTopRowProps {
   send?: (text: string) => Promise<void>;
 }
 
-/** 右下のメーター。options は入力欄の選択（送る前のチャットの値を見せて変えるため。選択のない欄では渡さない） */
+/** 右下のメーター。options は入力欄の選択（送る前のチャットの上限を変える・選び直したモデルを見る。選択のない欄では渡さない） */
 export interface ComposerMeterProps {
   place: ComposerPlace;
   options?: ChatOptionsState;

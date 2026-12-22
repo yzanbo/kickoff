@@ -3,7 +3,8 @@ import { providerCan } from "@shared/ai/providers";
 import type { ModelOption, ProviderStatus } from "@shared/ai/types";
 import { EFFORT_LABELS, OTHER_PROVIDER_IDS, PERMISSION_LABELS, type ChatOptions, type ProviderId } from "@shared/settings/types";
 import { modelDisplayName } from "@shared/ai/models";
-import { AUTO_COMPACT_UNSET_LABEL, autoCompactTokensText, EFFORT_UNSET_LABEL, providerDefaultModelLabel } from "@/features/ai/ui/options/AiOptions";
+import { formatTokens } from "@/foundation/ui/lib/format";
+import { AUTO_COMPACT_UNSET_LABEL, EFFORT_UNSET_LABEL, providerDefaultModelLabel } from "@/features/ai/ui/options/AiOptions";
 import { statusOf } from "@/features/ai/ui/provider/providerChoice";
 
 /** モデルの「その AI の既定」（null）を選べるか（Claude Code のほかの AI だけ） */
@@ -28,7 +29,7 @@ export function inheritLabels(provider: ProviderId, models: ModelOption[], inher
     effort: inherit.effort ? EFFORT_LABELS[inherit.effort] : EFFORT_UNSET_LABEL,
     permission: PERMISSION_LABELS[inherit.permission_mode],
     fast: inherit.fast_mode ? "使う" : "使わない",
-    autoCompact: inherit.auto_compact_tokens === null ? AUTO_COMPACT_UNSET_LABEL : autoCompactTokensText(inherit.auto_compact_tokens),
+    autoCompact: inherit.auto_compact_tokens === null ? AUTO_COMPACT_UNSET_LABEL : formatTokens(inherit.auto_compact_tokens),
   };
 }
 

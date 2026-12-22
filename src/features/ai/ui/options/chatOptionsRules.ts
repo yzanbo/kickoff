@@ -1,4 +1,4 @@
-// チャット欄の選択（モデル・推論の深さ・権限モード・ファストモード）の純粋な決まり: 既定の当て方と、モデルに合わない選択の外し方
+// チャット欄の選択（モデル・推論の深さ・権限モード・ファストモード・自動圧縮の上限）の純粋な決まり: 既定の当て方と、モデルに合わない選択の外し方
 import type { ChatOptions } from "@shared/settings/types";
 import type { ModelOption } from "@shared/ai/types";
 import { fitAutoCompactTokens } from "@shared/ai/autoCompact";

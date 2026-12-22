@@ -1,5 +1,5 @@
 // ai の画面の API（ほかの機能から読むもの）
-export { AutoCompactOptions, autoCompactTokensText, EFFORT_UNSET_LABEL, EffortOptions, ModelOptions, providerDefaultModelLabel } from "./options/AiOptions";
+export { AutoCompactOptions, EFFORT_UNSET_LABEL, EffortOptions, ModelOptions, providerDefaultModelLabel } from "./options/AiOptions";
 export { AskPickFields } from "./askPick/AskPickFields";
 export { useAskPick } from "./askPick/useAskPick";
 export { GitHubStatusCard } from "./GitHubStatusCard";

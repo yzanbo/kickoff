@@ -37,7 +37,7 @@ export function ContextMeter({
 }: {
   /** メーターのチャット（送る前のチャットでは null） */
   chat: Chat | null;
-  /** 送る前のチャットの選択（自動圧縮の上限を見せて変える。既存のチャットはチャットの値を使う） */
+  /** 入力欄の選択（送る前のチャットは自動圧縮の上限をここで見せて変える。既存のチャットは、選び直したモデルで始まる位置を出すのに使う） */
   options?: ChatOptionsState;
   /** 圧縮前指示・圧縮後指示を書くプロジェクト */
   projectId: number;
@@ -149,15 +149,15 @@ function Ring({ pct, mark, compacting }: { pct: number; mark: number | null; com
   );
 }
 
-/** 入力欄の差し込み（composerSlots の meter）: 右下のコンテキストのメーター（既存のチャットはチャットと圧縮の様子を自分で読む。送る前の欄は 0% の形で、上限は選択 options から） */
+/** 入力欄の差し込み（composerSlots の meter）: 右下のコンテキストのメーター（既存のチャットはチャットと圧縮の様子を自分で読む。送る前の欄は 0% の形） */
 export function ComposerMeter({ place, options }: ComposerMeterProps) {
   if (place.chatId === null) return <ContextMeter chat={null} options={options} projectId={place.projectId} compacting={null} reserved={null} afterTurn={false} />;
-  return <ChatContextMeter chatId={place.chatId} projectId={place.projectId} />;
+  return <ChatContextMeter chatId={place.chatId} projectId={place.projectId} options={options} />;
 }
 
 /** 既存のチャットのメーター（チャットと作業中の様子は店から読む。中身を読んでいないチャットでは圧縮の様子は空） */
-function ChatContextMeter({ chatId, projectId }: { chatId: number; projectId: number }) {
+function ChatContextMeter({ chatId, projectId, options }: { chatId: number; projectId: number; options?: ChatOptionsState }) {
   const chat = useKnownChat(chatId) ?? null;
   const { live } = useChatDetail(chatId);
-  return <ContextMeter chat={chat} projectId={projectId} compacting={live.compacting} reserved={reservedRow(live.queue)} afterTurn={compactsAfterTurn(live)} />;
+  return <ContextMeter chat={chat} options={options} projectId={projectId} compacting={live.compacting} reserved={reservedRow(live.queue)} afterTurn={compactsAfterTurn(live)} />;
 }

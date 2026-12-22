@@ -16,12 +16,12 @@ export function splitPath(path: string): { name: string; dir: string } {
   return { name: trimmed.slice(i + 1), dir: i === 0 ? "/" : trimmed.slice(0, i) };
 }
 
-/** 246000 → "246k"、1000000 → "1m" */
+/** 246000 → "246k"、1000000 → "1M" */
 export function formatTokens(n: number): string {
   if (n < 1000) return String(n);
   if (n < 1_000_000) return `${Math.round(n / 1000)}k`;
   const m = n / 1_000_000;
-  return `${Number.isInteger(m) ? m : m.toFixed(1)}m`;
+  return `${Number.isInteger(m) ? m : m.toFixed(1)}M`;
 }
 
 /** 件数バッジの文字。2 桁に収まらない件数は「99+」 */
