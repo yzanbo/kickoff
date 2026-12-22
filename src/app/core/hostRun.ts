@@ -11,6 +11,7 @@ import { waitForShellPath } from "@/foundation/core/system/exec";
 import { startProcessRecording } from "@/foundation/core/diagnostics/processRecording";
 import { startStallWatch, type StallRecord } from "@/foundation/core/system/stallWatch";
 import { RPC_TIMEOUTS, timeoutOf, type AwakeNeeds, type CoreEvents, type CoreInit, type CoreMethods, type CoreToHost, type HostEvents, type HostMethods } from "@/foundation/core/host/protocol";
+import { StartError } from "@/foundation/core/db/startFailure";
 import type { RpcPort } from "@/foundation/core/host/ports";
 import { createRpc } from "@/foundation/core/host/rpc";
 import { hostDbWorker, remoteBrowser, remoteCipher, remoteMeetingRecording, remoteNotify } from "./hostRemote";
@@ -141,6 +142,7 @@ export async function runCoreHost(parent: RpcPort, deps: CoreHostDeps): Promise<
       platformParts: deps.platformParts(init, platform),
       hostPid: init.hostPid,
       recoveredReason: init.recoveredReason,
+      choice: init.choice,
       browser: remoteBrowser(rpc),
       meetingRecording: { host: remoteMeetingRecording(rpc), recorderHelper: init.recorderHelper, diarizerHelper: init.diarizerHelper },
       secretCipher: remoteCipher(rpc),
@@ -151,8 +153,8 @@ export async function runCoreHost(parent: RpcPort, deps: CoreHostDeps): Promise<
       onStage: (stage) => (stages[stage] = deps.now()),
     });
   } catch (e) {
-    // メインはいまと同じ「Kickoff を起動できません」を出して終える（作り直さない）
-    post({ t: "failed", message: errorMessage(e) });
+    // メインは、控えに戻せる失敗ならどうするかを聞き、ほかは「Kickoff を起動できません」を出して終える（作り直さない）
+    post({ t: "failed", message: errorMessage(e), failure: e instanceof StartError ? e.failure : null });
     rpc.close();
     deps.exit(1);
     return;

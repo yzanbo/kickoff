@@ -1,6 +1,7 @@
 // わざと壊す DB（控え・壊れの見分け・控えに戻すテストが使う）。テストからだけ使う
 import fs from "node:fs";
 import { DatabaseSync } from "node:sqlite";
+import { APPLICATION_ID, USER_VERSION_BASE } from "./db";
 
 /** 表・索引 2 つ・全文検索の入った小さな DB（WAL。本物の DB と同じく、検索は元の表を持つ） */
 export function sampleDb(file: string): DatabaseSync {
@@ -16,6 +17,14 @@ export function sampleDb(file: string): DatabaseSync {
   for (let i = 0; i < 300; i++) add.run(`メモ ${i} ${"あ".repeat(40)}`, i % 3 === 0 ? "印" : null);
   db.exec("COMMIT; INSERT INTO note_search(note_search) VALUES ('rebuild');");
   return db;
+}
+
+/** Kickoff の印と版 1 の付いた小さな DB（label = どれかを見分ける文。書き終えて閉じる） */
+export function kickoffDb(file: string, label: string): void {
+  const db = sampleDb(file);
+  db.exec(`CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT; PRAGMA application_id = ${APPLICATION_ID}; PRAGMA user_version = ${USER_VERSION_BASE + 1};`);
+  db.prepare("INSERT INTO meta (key, value) VALUES ('label', ?)").run(label);
+  db.close();
 }
 
 /** 検索の索引の中身を消す */

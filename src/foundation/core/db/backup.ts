@@ -30,21 +30,28 @@ const NAME = /^kickoff-([0-9a-f]{8})-(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})
 
 const backupName = (databaseId: string, at: number) => `kickoff-${databaseId.slice(0, 8)}-${new Date(at).toISOString().replace(/[-:]|\.\d+/g, "")}.db`;
 
-/**
- * その database_id の控え（新しい順）。いまより先の日時のもの（時計が狂っていたときの控え）は、いつのものか分からないので、いちばん古いとみなして後ろに置く
- */
-export function listBackups(dataDir: string, databaseId: string, now: number): BackupFile[] {
+/** 控えの名前から、取った時刻（ms。控えの名前でなければ null） */
+export function backupTimeOf(name: string): number | null {
+  const m = NAME.exec(name);
+  if (!m) return null;
+  const [year = 0, month = 1, ...rest] = m.slice(2).map(Number);
+  return Date.UTC(year, month - 1, ...(rest as [number, number, number, number]));
+}
+
+/** 全部の控え（新しい順）。いまより先の日時のもの（時計が狂っていたときの控え）は、いつのものか分からないので、いちばん古いとみなして後ろに置く */
+export function listAllBackups(dataDir: string, now: number): BackupFile[] {
   const dir = path.join(dataDir, DB_BACKUPS_FOLDER);
-  const names = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
-  return names
+  return (fs.existsSync(dir) ? fs.readdirSync(dir) : [])
     .flatMap((name): BackupFile[] => {
-      const m = NAME.exec(name);
-      if (!m || m[1] !== databaseId.slice(0, 8)) return [];
-      const [year = 0, month = 1, ...rest] = m.slice(2).map(Number);
-      return [{ file: path.join(dir, name), at: Date.UTC(year, month - 1, ...(rest as [number, number, number, number])) }];
+      const at = backupTimeOf(name);
+      return at === null ? [] : [{ file: path.join(dir, name), at }];
     })
     .sort((a, b) => Number(a.at > now) - Number(b.at > now) || b.at - a.at);
 }
+
+/** その database_id の控え（新しい順） */
+export const listBackups = (dataDir: string, databaseId: string, now: number): BackupFile[] =>
+  listAllBackups(dataDir, now).filter((b) => path.basename(b.file).startsWith(`kickoff-${databaseId.slice(0, 8)}-`));
 
 /** 最後に控えを取った時刻（なければ null。いまより先の日時は数えない） */
 export const lastBackupAt = (dataDir: string, databaseId: string, now: number): number | null => listBackups(dataDir, databaseId, now).find((b) => b.at <= now)?.at ?? null;

@@ -172,12 +172,16 @@ export function createMeetingRecordingDesktop() {
     },
   });
 
+  /** いま録っているか（起動の初めは、動いている録音のコマンドにつないでから答える） */
+  const recordingNow = async (): Promise<boolean> => Boolean(await link?.connect()) && session()?.phase === "recording";
+
   return {
     part,
     /** メニューバーに足す行（notifications の MenubarContribution の形。src/app/desktop が渡す） */
     menubar: menubar.contribution,
     /** 録音のコマンドが動いているか（アプリの中の更新の待ち）と、その変わり目（やめるときは返り値を呼ぶ） */
     busy: () => busy,
+    recordingNow,
     onBusy: (fn: (busy: boolean) => void): (() => void) => busyChanged.subscribe(fn),
     /** 録り始めさせない理由（アプリの中の更新を入れ始めたら「更新を入れています」。null で戻す） */
     setStartBlock(reason: string | null) {
@@ -188,7 +192,7 @@ export function createMeetingRecordingDesktop() {
      * メニューバーの経過と「止める」を残して true を返す（録音中でなければ false = いつものとおり終える）
      */
     async holdWithoutCore(message: string): Promise<boolean> {
-      if (!(await link?.connect()) || session()?.phase !== "recording") return false;
+      if (!(await recordingNow())) return false;
       // 文字起こしが止まったことはダイアログに書くので、コアが落ちたときの知らせは重ねない
       setCoreDown(true);
       menubar.redraw();

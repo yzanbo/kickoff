@@ -2,6 +2,7 @@
 import type { Bus } from "@/foundation/core/bus";
 import type { AppSettings } from "@shared/foundation/contract/settings";
 import type { DatabaseStats } from "@shared/chat/databaseStats";
+import type { RestoreChoice } from "@/foundation/core/db/restore";
 import type { RecoveredReason } from "@/foundation/core/host/protocol";
 import type { HostPlatform } from "@/foundation/core/platform/types";
 import type { ChildProcessNote } from "@/foundation/core/system/childProcesses";
@@ -59,6 +60,8 @@ export interface CoreOptions {
   hostPid?: number;
   /** 前のコアの終わり方（作業中のまま残ったチャットを中断にする文を選ぶ。省けばアプリの終了） */
   recoveredReason?: RecoveredReason;
+  /** DB を開く前に行う入れ替え（控えに戻す・新しく始める・戻す前の DB に戻す） */
+  choice?: RestoreChoice | null;
   /** 起こした子プロセス（エージェントの CLI・DB ワーカーの子）の知らせ（コアのプロセスがメインへ送る。system/childProcesses.ts） */
   onChildProcess?: (note: ChildProcessNote) => void;
   /**

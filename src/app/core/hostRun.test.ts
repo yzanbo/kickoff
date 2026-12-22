@@ -28,6 +28,7 @@ const init: CoreInit = {
   logsDir: "/tmp/kickoff-core-test-logs",
   hostStartedAt: 1000,
   recoveredReason: "crash",
+  choice: null,
 };
 
 /** 偽のコア（token・URL・close・バス・眠らせない理由・作業中のチャット・ターミナルだけ） */
@@ -158,7 +159,7 @@ test("runCoreHost: startCore が失敗したら failed を返して終わる（�
   run.hostPort.post({ t: "init", init });
   await run.done;
   await until(() => run.messages.length > 0);
-  assert.deepEqual(run.messages.at(-1), { t: "failed", message: "ポート 4999 は使われています" });
+  assert.deepEqual(run.messages.at(-1), { t: "failed", message: "ポート 4999 は使われています", failure: null });
   assert.deepEqual(run.exits, [1]);
 });
 

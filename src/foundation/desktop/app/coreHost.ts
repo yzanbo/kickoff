@@ -1,7 +1,7 @@
 // コアのプロセスを組み立てる: 起動の値（init）・コアから呼ばれるメインの受け手（キーチェーンの鍵と、機能の部品の受け手 = 埋め込みブラウザ）・コアからの知らせの行き先
 // （通知・詰まり）・様子の配り先（コアの状態の知らせの IPC core.onState）
 import path from "node:path";
-import { app } from "electron";
+import { app, BrowserWindow } from "electron";
 import { recordCoreStall } from "@/foundation/desktop/app/stalls";
 import type { IpcHandlers } from "@/foundation/desktop/ipc/register";
 import { notifyFromCore } from "@/foundation/desktop/app/notifications";
@@ -15,6 +15,7 @@ import { CoreProcess, type HostHandlers } from "./coreProcess";
 import { CORE_FILE, DB_WORKER_FILE, DRAWIO_EDITOR_DIR, RENDERER_DIR, SPEECH_HELPER, RECORDER_HELPER, DIARIZER_HELPER } from "./environment";
 import { logsDir } from "./logs";
 import { safeStorageCipher } from "./secretCipher";
+import { askStartFailure } from "./startFailureAsk";
 import { startupLog } from "./startupLog";
 
 /** コアから呼ばれるメインの受け手のうち、機能の部品が出すもの（埋め込みブラウザの操作。土台が持つのは DB のパスワード・API キーの暗号化） */
@@ -26,14 +27,14 @@ function coreCacheArgs(): string[] {
   return [`${COMPILE_CACHE_ARG}${dir}`];
 }
 
-/** コアのプロセスを作る（まだ起動しない。start で fork する） */
-export function createCoreProcess(opts: { port: number; devUrl: string | undefined; hostMethods: Partial<FeatureHostHandlers> }): CoreProcess {
+/** コアのプロセスを作る（まだ起動しない。start で fork する）。holdAsking = 起動できなくても、いまは聞かない（会議の録音中。DB を入れ替えると、録っている音の行き先を失う） */
+export function createCoreProcess(opts: { port: number; devUrl: string | undefined; hostMethods: Partial<FeatureHostHandlers>; holdAsking: () => Promise<boolean> }): CoreProcess {
   const core = new CoreProcess({
     file: CORE_FILE,
     // コアのコンパイルキャッシュの場所（init は本体を読んだあとに届くので、起動の引数で渡す）
     args: coreCacheArgs(),
     dbWorkerFile: DB_WORKER_FILE,
-    init: (recoveredReason) => ({
+    init: (recoveredReason, choice) => ({
       dataDir: app.getPath("userData"),
       port: opts.port,
       // 開発時は electron-vite の dev サーバーが画面を配り、製品版はコアが配る
@@ -48,7 +49,12 @@ export function createCoreProcess(opts: { port: number; devUrl: string | undefin
       logsDir: logsDir(),
       hostStartedAt: performance.timeOrigin,
       recoveredReason,
+      choice,
     }),
+    ask: async (failure, starting) => ((await opts.holdAsking()) ? "unavailable" : askStartFailure(failure, starting)),
+    onReplaced: () => {
+      for (const win of BrowserWindow.getAllWindows()) win.webContents.reload();
+    },
     // 機能の受け手は部品を合わせたもの（mergeParts。並べ忘れた受け手は、呼ばれたときに RPC が「知らない呼び出し」で断る）
     handlers: { ...opts.hostMethods, ...prefixedHandlers("secret", safeStorageCipher, SECRET_METHODS) } as HostHandlers,
     onState: (state) => {
