@@ -75,6 +75,19 @@ export function resolveOpenPlace(setting: "inline" | "side" | "window", caps: { 
   return "inline";
 }
 
+/**
+ * openChat がチャットを開く場所: 親のないチャット（と tab）はチャットのパネル（tab）、子チャット（と side・window を選んだとき）は
+ * 設定の開き方（storage.settings.childOpenIn）か選んだ場所。親が分からず流れの中・右の欄に出せないときの代わりの場所までは見ない
+ */
+export function chatOpenPlace(
+  chat: Partial<Pick<Chat, "parent_chat_id">>,
+  place: ChatOpenPlace = "auto",
+  canWindow = canPopout(),
+): "tab" | "inline" | "side" | "window" {
+  if (place === "tab" || (place === "auto" && (chat.parent_chat_id ?? null) === null)) return "tab";
+  return resolveOpenPlace(place === "auto" ? readSetting(storage.settings.childOpenIn) : place, { canSide: true, canWindow });
+}
+
 /** 子チャットを右の欄で開く（いちばん上の親の右の欄のタブ。親が分からなければ、ふつうのチャットと同じくチャットのパネルで） */
 function openChildSide(chat: Pick<Chat, "id" | "project_id" | "title">) {
   const root = rootOfChat(chat.id);
@@ -115,16 +128,15 @@ function openChildInline(chatId: number): boolean {
 }
 
 /**
- * チャットを開く。子チャット（と side・window を選んだとき）は、設定の開き方（storage.settings.childOpenIn）か選んだ場所で: 右の欄 = いちばん上の親の右の欄のタブ /
- * 別ウィンドウ（もう開いていれば前に出す。開けない（スマホのブラウザ）なら右の欄）。別ウィンドウの中から右の欄に開くときは、メインのウィンドウに頼む。
- * 親のないチャット（と tab）はチャットのパネルで
+ * チャットを開く。場所は chatOpenPlace が決める: tab = チャットのパネル / 右の欄 = いちばん上の親の右の欄のタブ /
+ * 別ウィンドウ（もう開いていれば前に出す。開けない（スマホのブラウザ）なら右の欄）。別ウィンドウの中から右の欄に開くときは、メインのウィンドウに頼む
  */
 export function openChat(chat: Pick<Chat, "id" | "project_id" | "title"> & Partial<Pick<Chat, "parent_chat_id">>, place: ChatOpenPlace = "auto") {
-  if (place === "tab" || (place === "auto" && (chat.parent_chat_id ?? null) === null)) {
+  const where = chatOpenPlace(chat, place);
+  if (where === "tab") {
     openTarget({ kind: "chat", projectId: chat.project_id, chatId: chat.id });
     return;
   }
-  const where = resolveOpenPlace(place === "auto" ? readSetting(storage.settings.childOpenIn) : place, { canSide: true, canWindow: canPopout() });
   // 流れの中: 親の流れのカードを広げて見せる（別ウィンドウの中・親が分からないときは右の欄）
   if (where === "inline" && !isPopoutWindow() && openChildInline(chat.id)) return;
   // ウィンドウの題の名前はタスクの番号と状態も（渡されたチャットが一部だけなら、知っているチャットのタスクを引く）
@@ -136,7 +148,7 @@ export function openChat(chat: Pick<Chat, "id" | "project_id" | "title"> & Parti
 /** 行き先 chat の place（子チャットを設定の開き方・選んだ場所で開く。親のないチャット・知らないチャットはチャットのパネル） */
 export function openChatAt(chatId: number, place: ChatOpenPlace): boolean {
   const chat = knownChat(chatId);
-  if (!chat || place === "tab" || (place === "auto" && chat.parent_chat_id === null)) return false;
+  if (!chat || chatOpenPlace(chat, place) === "tab") return false;
   openChat(chat, place);
   return true;
 }

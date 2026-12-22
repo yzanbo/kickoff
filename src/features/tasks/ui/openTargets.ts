@@ -19,12 +19,17 @@ declare module "@/features/projects/ui/toolPanel/toolViewRequest" {
   }
 }
 
+/** ツールパネルのタスクの画面で、その 1 件を開く（replace・focus は openToolView のまま。focus はその画面へピントを移す） */
+export function openTask(projectId: number, number: number, options: { replace?: boolean; focus?: boolean } = {}): void {
+  // 開く 1 件は、ツールパネルのタスクの画面が覚える番号に入れる（保存はウィンドウをまたいで届くので、ツールパネルを別ウィンドウへ移していても同じ 1 件を開く）
+  writeSetting(storage.settings.panelOpen(projectId), number);
+  openToolView(projectId, tasksView.id, null, options);
+}
+
 export const taskTarget: OpenTargetHandler<"task"> = {
   kind: "task",
   open({ projectId, number }, { replace }) {
-    // 開く 1 件は、ツールパネルのタスクの画面が覚える番号に入れる（保存はウィンドウをまたいで届くので、ツールパネルを別ウィンドウへ移していても同じ 1 件を開く）
-    writeSetting(storage.settings.panelOpen(projectId), number);
-    openToolView(projectId, tasksView.id, null, { replace });
+    openTask(projectId, number, { replace });
     return true;
   },
 };

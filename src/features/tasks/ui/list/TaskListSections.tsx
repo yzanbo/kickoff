@@ -1,7 +1,6 @@
 import { BellDot, ClipboardList, FileText, Folder, FolderX, Lightbulb, Plus } from "lucide-react";
 import type { ReactNode } from "react";
 import { formatTaskNumber, hasStateHeads, TASK_PHASE_LABELS } from "@shared/chat/chatTask";
-import type { AgentState } from "@shared/chat/types";
 import { stepProgress } from "@shared/tasks/flow";
 import { ACTOR_LABELS, CANDIDATE_STATE_LABELS, type CandidateItem, type TaskProposal, type TaskSummary } from "@shared/tasks/types";
 import { FOLD_ROW, FoldSection, type FoldLook } from "@/foundation/ui/kit/FoldHead";
@@ -9,9 +8,9 @@ import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { Tag } from "@/foundation/ui/kit/Tag";
 import { cx } from "@/foundation/ui/lib/cx";
 import { formatDayTime } from "@/foundation/ui/lib/time";
-import { StatusSlot, summaryState, TaskStateBadge } from "@/features/chat/ui";
-import { phaseTaskCount, type CandidateView, type PhaseGroupView, type StateGroupView } from "@/features/tasks/ui/boardModel";
-import { chatStatesTip } from "@/features/tasks/ui/chatDotModel";
+import { TaskStateBadge } from "@/features/chat/ui";
+import { phaseOpenByDefault, phaseTaskCount, type CandidateView, type PhaseGroupView, type StateGroupView } from "@/features/tasks/ui/boardModel";
+import { ChatStatesMark } from "@/features/tasks/ui/parts/ChatStatesMark";
 import { NoFindingsBadge } from "@/features/tasks/ui/parts/NoFindingsBadge";
 import { StepProgressBar } from "@/features/tasks/ui/parts/StepProgressBar";
 import { ProposalCard } from "@/features/tasks/ui/proposal/ProposalCard";
@@ -39,14 +38,6 @@ function PendingMark({ count }: { count: number }) {
       <BellDot size={13} aria-label={`AI の確かめが ${count} 件あります`} />
     </span>
   );
-}
-
-/**
- * 行の左端の、つながるチャットの状態の点（サイドバーのチャットの行と同じ StatusSlot。いちばん強い状態で、作業中でほかに未読があれば緑の点を重ねる）。乗せると状態ごとの数。
- * 乗せた文は StatusSlot の title（data-tip と重ねない）。チャットがなくても同じ幅を空ける
- */
-function ChatStatesMark({ states }: { states: readonly AgentState[] | undefined }) {
-  return <span className="task-row-lead">{states?.length ? <StatusSlot {...summaryState(states)} label={chatStatesTip(states)} /> : null}</span>;
 }
 
 /**
@@ -215,7 +206,7 @@ function DropLabel({ label, reason }: { label: ReactNode; reason: string | null 
  */
 function PhaseSection({ s, phase, drop }: { s: TaskListState; phase: PhaseGroupView; drop: StateDrops }) {
   const key = foldKey.phase(s.projectId, phase.phase);
-  const defaultOpen = s.phaseOpenByDefault(phase.phase);
+  const defaultOpen = phaseOpenByDefault(phase.phase);
   const heads = hasStateHeads(phase.phase);
   const [only] = phase.states;
   const target = !heads && only ? drop.targetOf(only.state) : null;

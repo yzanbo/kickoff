@@ -9,11 +9,13 @@ import { appHosts } from "@/foundation/ui/shell/points";
 import { chatMenuActions, chatTaskSources, type ChatMenuActionProps } from "@/features/chatList/ui";
 import { aiToolViewItems } from "@/features/chat/ui";
 import { toolRowViews, type ToolRowProps } from "@/features/conversation/ui";
-import { toolViewContributions } from "@/features/projects/ui";
+import { projectHeaderItems, toolViewContributions } from "@/features/projects/ui";
 import { noteTaskSources } from "@/features/notes/ui";
 import { paletteSources } from "@/features/palette/ui";
 import { settingsItems, settingsSections } from "@/features/settings/ui";
 import { chatTaskSource } from "./chatTaskSource";
+import { headerTasksItem } from "./headerTasks/headerTasksItem";
+import { headerTasksCommand } from "./headerTasks/headerTasksKeys";
 import { taskNoteSource } from "./noteTasks";
 import { tasksKeys } from "./keys";
 import { foldMemoHosts } from "./list/foldMemo";
@@ -32,6 +34,9 @@ export const contributes = [
   appHosts.item({ id: "tasks.draftCleanup", windows: "both", useEffect: useTaskDraftCleanup }),
   // ツールパネルの「タスク」の画面（ツールバーのアイコンと、開く・閉じるの項目も）
   ...toolViewContributions(tasksView),
+  // プロジェクトの画面の見出しの、タスクの一覧のボタンと、それを開く・閉じるコマンド
+  projectHeaderItems.item(headerTasksItem),
+  headerTasksCommand,
   // 一覧のまとまりの一時的な開きと押して畳んだ印を、新しいチャットが見えたら作り直す（一覧が描かれていない間も。メインのウィンドウとツールパネルの別ウィンドウ）
   ...foldMemoHosts.map((h) => appHosts.item(h)),
   // タスクを開く行き先（チャットの見出しの番号・状態のチップから。ツールパネルのタスクでその 1 件を開く）

@@ -1,6 +1,6 @@
 // chatList が拡張点に出すもの（app/renderer/registry.ts が入れる）: プロジェクトの画面の見出しの状態の数の組・⌘K のチャット・⌘⇧A・Esc で選ぶのをやめる・設定の「表示」の状態ごとの一覧のまとめ方
-import { projectHeaderStats } from "@/features/projects/ui";
-import { stateScopesItem } from "./projectHeaderStats";
+import { projectHeaderItems } from "@/features/projects/ui";
+import { stateScopesItem } from "./projectHeaderItems";
 import { commands } from "@/foundation/ui/commands";
 import { isTextField } from "@/foundation/ui/lib/keys";
 import { activeChatsCommand } from "./commands";
@@ -11,7 +11,7 @@ import { settingsItems } from "@/features/settings/ui";
 import { activeChatsGroupingItem } from "./appSettings";
 
 export const contributes = [
-  projectHeaderStats.item(stateScopesItem),
+  projectHeaderItems.item(stateScopesItem),
   paletteSources.item(chatPaletteSource),
   settingsItems.item(activeChatsGroupingItem),
   activeChatsCommand,

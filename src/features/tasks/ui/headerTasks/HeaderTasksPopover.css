@@ -1,0 +1,87 @@
+/* 見出しのボタンの下に開くタスクの一覧。枠と地は .popover、行は押せる一覧の行の型（.list-item） */
+@layer feature {
+  .header-tasks-popover {
+    display: flex;
+    flex-direction: column;
+    width: min(420px, 90vw);
+    max-height: min(520px, 72vh);
+    padding: 8px;
+  }
+
+  /* 見出し（題名と閉じるボタン）は固定し、下の一覧だけをスクロールさせる */
+  .header-tasks-popover > .popover-head {
+    flex: none;
+    margin-bottom: 4px;
+    padding-left: 6px;
+  }
+
+  /* 内側の 3px は、行のピントの枠がスクロールの枠で切れないための余白（外へ同じだけ広げて、行の位置は変えない） */
+  .header-tasks-body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    margin: -3px;
+    padding: 3px;
+    overflow-y: auto;
+  }
+
+  .header-tasks-body > * {
+    flex: none;
+  }
+
+  /* 入れ物のピントは、たどれる項目がない間と、題名や縁を押したときの置き場なので枠を出さない */
+  .header-tasks-popover:focus,
+  .header-tasks-body:focus {
+    outline: none;
+  }
+
+  .header-tasks-group + .header-tasks-group {
+    margin-top: 6px;
+  }
+
+  .header-tasks-head {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 6px;
+    border-radius: var(--radius-sm);
+    font-size: var(--fs-12);
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  .header-tasks-count {
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 状態の点の縁は、ポップオーバーの地の色に合わせる */
+  .header-tasks-row {
+    --slot-ring: var(--bg-elev);
+    gap: 6px;
+    min-height: var(--row-tight);
+    padding: 3px 6px;
+    border-radius: var(--radius-sm);
+    font-size: var(--fs-13);
+  }
+
+  .header-tasks-number {
+    flex: none;
+    font-size: var(--fs-12);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .header-tasks-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .header-tasks-note {
+    margin: 0;
+    padding: 6px;
+  }
+}

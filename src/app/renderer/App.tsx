@@ -15,6 +15,7 @@ import { useBottomPanel } from "@/features/terminal/ui/bottom/useBottomPanel";
 import { terminalTargets } from "@/features/terminal/ui/bottom/terminalTargets";
 import { ToolPanel } from "@/features/projects/ui/toolPanel/ToolPanel";
 import { ToolPanelChatScope } from "@/features/conversation/ui";
+import { unmaximizePanels } from "@/features/panel/ui";
 import { useToolPanel } from "@/features/projects/ui/toolPanel/useToolPanel";
 import { ToolBar } from "@/features/projects/ui/toolPanel/ToolBar";
 import { ProjectPage } from "@/features/projects/ui/page/ProjectPage";
@@ -64,6 +65,11 @@ export function App() {
     if (bottomPanel.open && bottomPanel.maximized) bottomPanel.toggleMaximized();
   });
   useCommandHandler(historySteps, navigation.step);
+  // 真ん中のチャットを見せる頼み。開いているかは見ない（閉じたツールパネルに残る最大表示も解かないと、続けて開いたときに真ん中を隠す）
+  useCommandHandler(unmaximizePanels, () => {
+    if (!sideHeld && toolPanel.maximized) toolPanel.setMaximized(false);
+    bottomPanel.unmaximize();
+  });
   // チャット・新しいチャットもプロジェクトの画面の中に出す
   const showsProjectPage = route.name === "project" || route.name === "chat" || route.name === "newChat";
 

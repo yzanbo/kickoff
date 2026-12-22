@@ -23,7 +23,7 @@ export { ProjectIcon } from "./ProjectIconView";
 export { useProjectHue } from "./projectColor";
 export { viewWindowScope } from "./toolPanel/viewWindow";
 export { canShowProjectView, projectViewOf, projectViews } from "./projectViews";
-export { projectHeaderStats, type ProjectHeaderStat } from "./projectHeaderStats";
+export { projectHeaderItems, type ProjectHeaderItem } from "./projectHeaderItems";
 export type { ProjectViewBadge, ProjectViewBadgeProps, ProjectViewContext, ProjectViewDef } from "./projectViews";
 export { ALL_PROJECTS_ROUTE, allViewCommandId, allViewContributions, allViews, availableAllViews, resolveAllView, type AllViewDef } from "./allViews/allViews";
 export { AllViewHost } from "./allViews/AllViewHost";

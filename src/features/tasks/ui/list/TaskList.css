@@ -69,14 +69,6 @@
     font-size: var(--fs-13);
   }
 
-  /* 行の左端の印の置き場（タスクはチャットの状態の点、タスク候補はファイルのアイコン）。印のない行も同じ幅を空けて、名前の頭をそろえる（幅は状態の点 .status-slot と同じ） */
-  .task-row-lead {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 16px;
-  }
-
   /* 実行中・レビュー中の進みのバー（行の下の端に、行の幅いっぱい。横の幅を取らない） */
   .task-row-bar {
     position: absolute;

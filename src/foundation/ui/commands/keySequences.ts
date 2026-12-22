@@ -64,7 +64,7 @@ export const stopWaiting = (): void => pendingStep.set(null);
  * 待っていなければ、1 つ目に合えば待ち始める。押し続けの繰り返し・変換中のキーでは待ち始めない（待っている間の繰り返しは止めて待ち続ける）
  */
 export function runSequenceKey(
-  e: KeyInput & { repeat?: boolean },
+  e: KeyInput,
   ctx: CommandContext,
   list: readonly KeyEntry[] = commands.items(),
   mac = IS_MAC,
