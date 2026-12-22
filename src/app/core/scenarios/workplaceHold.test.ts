@@ -8,6 +8,7 @@ import { setup, until } from "@/app/core/testing/testServer";
 import { chatOf, eventsOf, isBusy, noticesOf, sendAndWait } from "@/features/chat/core/testing";
 import { allowCarry, busyTurn, mainChat } from "@/features/workplaceMove/core/testing";
 import { gitRepo } from "@/foundation/core/testing/gitRepo";
+import { tempDir } from "@/foundation/core/testing/tempDir";
 
 type Ctx = ReturnType<typeof setup>;
 
@@ -99,6 +100,29 @@ test("片付け中のチャットには、アーカイブ・削除・送信・�
   assert.equal((await api("PATCH /api/chats/:chatId", { params, body: { title: "名前" } })).status, 200);
   hold.release();
   assert.equal((await api("PATCH /api/chats/:chatId", { params, body: { archived: true } })).status, 200);
+});
+
+test("チャットをまとめて移す操作は、1 つでも片付け中なら、何も変えずに断る（プロジェクトのフォルダの変更・親子のチャットの別プロジェクトへの移し）", async () => {
+  const ctx = setup();
+  const { api, project } = ctx;
+  const { chatId } = await worktreeChat(ctx);
+  const child = await sendAndWait(ctx, { projectId: project.id, text: "子", parentChatId: chatId });
+  const params = { projectId: project.id };
+  const target = (await api("POST /api/projects/import", { body: { path: tempDir(), name: "移す先", init_git: true } })).body as { id: number };
+  const placesOf = async () => Promise.all([chatId, child].map(async (id) => [(await chatOf(ctx, id)).project_id, (await chatOf(ctx, id)).worktree_path]));
+  const before = await placesOf();
+  // 印は子だけ（親や先頭のチャットから移し始めて、途中で止まらないことを見る）
+  const hold = ctx.runner.holdWorkplace({ roots: [], chatIds: [child] });
+  const refused = [
+    await api("POST /api/chats/:chatId/move", { params: { chatId }, body: { project_id: target.id } }),
+    await api("PUT /api/projects/:projectId/repo-path", { params, body: { path: tempDir(), init_git: true } }),
+  ];
+  assert.deepEqual(refused.map((r) => r.status), [409, 409], JSON.stringify(refused.map((r) => r.body)));
+  assert.deepEqual(await placesOf(), before);
+  assert.equal(ctx.store.projects.get(project.id)?.repo_path, project.repo_path);
+  hold.release();
+  assert.equal((await api("POST /api/chats/:chatId/move", { params: { chatId }, body: { project_id: target.id } })).status, 200);
+  assert.deepEqual(await placesOf(), [[target.id, null], [target.id, null]]);
 });
 
 test("AI が予約したアーカイブは、一緒に扱うチャットが片付け中なら消えずに待ち、終わったら行う", async () => {
