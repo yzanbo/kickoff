@@ -188,6 +188,10 @@
     "device": "open"
   },
   {
+    "route": "GET /api/db-backup",
+    "device": "none"
+  },
+  {
     "route": "GET /api/devices",
     "device": "none"
   },
@@ -933,6 +937,10 @@
   },
   {
     "route": "POST /api/chats/:id/transcript",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/db-backup/dismiss",
     "device": "none"
   },
   {

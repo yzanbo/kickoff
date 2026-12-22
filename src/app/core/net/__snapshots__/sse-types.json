@@ -18,6 +18,7 @@
   "child_card",
   "child_handoff_due",
   "ci_failed",
+  "db_backup",
   "db_connection_state",
   "db_connections",
   "devices",

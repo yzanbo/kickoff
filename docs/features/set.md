@@ -51,6 +51,7 @@
 | SET-024 | 記録の様子と保存先を出す | diagnostics | M |
 | SET-025 | 詰まりと起動の時刻を見る | diagnostics | M |
 | SET-044 | DB の控えを 1 日 1 回取り、壊れていないかも調べて、新しいほうから 3 つ残す | dbBackup | T:foundation/core/db/backup,dbBackup/core/keeper |
+| SET-045 | DB の一部が壊れている・控えを 3 日取れていないときに、画面の上に知らせる（閉じても、直るまで 1 日 1 回出す） | dbBackup | T:dbBackup/core/health,dbBackup/core/keeper,M |
 | SET-029 | 設定とメニューの「Kickoff について」にバージョン・ビルド番号・短い SHA・手元ビルドか | updates | T:buildLabel |
 | SET-030 | 署名した製品版だけ起動後と 1 時間ごとに更新を確かめ、裏で落として ⚙ とメニューバーに印 | updates | T:updater,updateModel |
 | SET-031 | 更新の知らせに進み具合・［更新して開き直す］［このバージョンは飛ばす］・変わった点。作業中のチャットと録音を待つ | updates | T:updateNoticeModel,updateModel,M |

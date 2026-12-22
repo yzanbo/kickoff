@@ -5,6 +5,7 @@ import { chatEvents } from "@shared/chat/events";
 import { chatExpiryEvents } from "@shared/chatExpiry/events";
 import { childChatEvents } from "@shared/childChats/events";
 import { databaseEvents } from "@shared/database/events";
+import { dbBackupEvents } from "@shared/dbBackup/events";
 import { deviceEvents } from "@shared/devices/events";
 import { dockerEvents } from "@shared/docker/events";
 import { githubEvents } from "@shared/github/events";
@@ -50,4 +51,5 @@ export const ALL_EVENT_TABLES = [
   voiceEvents,
   meetingRecordingEvents,
   deviceEvents,
+  dbBackupEvents,
 ] as const;
