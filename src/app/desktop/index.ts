@@ -12,7 +12,7 @@ import { watchDockPresence } from "@/foundation/desktop/app/dockPresence";
 import { startKeepAwake } from "@/foundation/desktop/app/keepAwake";
 import { logLaunch, startupLog, watchChildProcesses } from "@/foundation/desktop/app/startupLog";
 import { allowHangStacks, enableHangStacks, logDisplayEvents } from "@/foundation/desktop/app/hangWatch";
-import { isQuitting, mainWindow, openMainWindow, setMainWindowUrl, showMainWindow } from "@/foundation/desktop/app/window";
+import { isQuitting, mainWindow, openMainWindow, setMainCloseGuard, setMainWindowUrl, showMainWindow } from "@/foundation/desktop/app/window";
 import { browserDesktop } from "@/features/browser/desktop";
 import { diagnosticsDesktop } from "@/features/diagnostics/desktop";
 import { checkUpdatesFromMenu, setRecordingGate, updatesDesktop, watchUpdateNotice } from "@/features/updates/desktop";
@@ -21,7 +21,7 @@ import { createMenubarDesktop, createPinstageBadges } from "@/features/notificat
 import { watchMainStalls } from "@/foundation/desktop/app/stalls";
 import { markMain, startMetricsLog } from "@/foundation/desktop/app/bootRecorder";
 import { coreDesktop, foundationDesktop, registerIpc } from "@/foundation/desktop/foundationPart";
-import { quitDrafts } from "@/foundation/desktop/leave/leaveWindows";
+import { confirmMainClose, quitDrafts } from "@/foundation/desktop/leave/leaveWindows";
 import { mergeParts, type DesktopPart } from "@/foundation/desktop/parts";
 import { NATIVE_API } from "@/app/shared/ipc";
 import { DEV_DATA_SEED_RULES } from "@/app/shared/devData";
@@ -91,6 +91,8 @@ async function start() {
   // ディスプレイの抜き差し・スリープを起動の記録に書く（画面が応答しなくなったきっかけを照らし合わせるため）
   logDisplayEvents();
   setMainWindowUrl(url);
+  // 本体を閉じる前に、保存していない書きかけを確かめる
+  setMainCloseGuard(confirmMainClose);
   const merged = mergeParts([...parts, coreDesktop(coreProcess)]);
   registerIpc(url, NATIVE_API, merged);
   setAppMenu({ helpItems: merged.menu, appItems: merged.appMenu, reload: (win) => void confirmReload(win).then((ok) => ok && win.webContents.reload()) });

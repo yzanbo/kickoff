@@ -83,6 +83,16 @@ export function useDocument<F extends DocumentFile = DocumentFile>({
     setDraftLost(false);
     setRevision((n) => n + 1);
   };
+  /** いまの文を、保存の元 base（同じ文か、書き始めたときの指紋に戻った中身）に合わせる */
+  const adopt = (base: DocumentFile) => {
+    const next = { key, base };
+    changeBase(next);
+    keepNow(next);
+    setDirty(text.current !== base.content);
+    setStatus(text.current === base.content ? "saved" : "dirty");
+    setChangedOnDisk(false);
+    setSaveError(undefined);
+  };
 
   // 開いたあとで読めなくなった（外で消された・ノートのフォルダが変わった）。その間は編集の部品が外れるので、読めるようになったら
   // 書き始めの中身を書いてあるものに入れ直して作り直す（書き始めのままだと、書きかけが見えないまま未保存と出て、保存すると見えない中身を書く）
@@ -192,16 +202,6 @@ export function useDocument<F extends DocumentFile = DocumentFile>({
     afterDiscard();
   };
   const discardNow = useEffectEvent(discard);
-  /** いまの文を、保存の元 base（同じ文か、書き始めたときの指紋に戻った中身）に合わせる */
-  const adopt = (base: DocumentFile) => {
-    const next = { key, base };
-    changeBase(next);
-    keepNow(next);
-    setDirty(text.current !== base.content);
-    setStatus(text.current === base.content ? "saved" : "dirty");
-    setChangedOnDisk(false);
-    setSaveError(undefined);
-  };
   // ほかの所（同じ文書を開いた別のタブ・ウィンドウ）が同じ文を保存した
   const settleNow = useEffectEvent((hash: string) => {
     if (current.current?.key === key && text.current !== null) adopt({ content: text.current, hash });

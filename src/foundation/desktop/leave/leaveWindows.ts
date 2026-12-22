@@ -2,9 +2,9 @@
 // 同時に動く確かめは 1 つ（動いている間に次を頼まれたら、聞いているウィンドウを前に出して断る）。ウィンドウの番号は WebContents の ID
 import { app, BrowserWindow, dialog } from "electron";
 import { errorMessage } from "@shared/foundation/errors";
-import { mustAskOnExit, type LeaveItem } from "@shared/foundation/leave";
+import { lostOnExit, mustAskOnExit, type LeaveItem } from "@shared/foundation/leave";
 import { realTimers, sleep } from "@shared/foundation/time";
-import { appWindows } from "@/foundation/desktop/app/popouts";
+import { appWindows, closeQuietly, windowsClosingWith } from "@/foundation/desktop/app/popouts";
 import { createRendererLifetimeWatcher } from "@/foundation/desktop/app/rendererLifetime";
 import type { ShutdownDrafts } from "@/foundation/desktop/app/shutdown";
 import { startupLog } from "@/foundation/desktop/app/startupLog";
@@ -76,6 +76,8 @@ interface ConfirmWindowsOptions {
   /** 確かめるウィンドウ（省けば全部） */
   windows?(): BrowserWindow[];
   needs(item: LeaveItem): boolean;
+  /** 聞かずに見るだけ（聞くものがあれば進まない） */
+  quiet?: boolean;
   /** 何をするか（聞く文の頭に出す 1 文） */
   action?: string;
 }
@@ -84,7 +86,7 @@ interface ConfirmWindowsOptions {
  * ウィンドウの書きかけを確かめる（ok なら入力は止めたまま。仕事が済んだら discard、やめる・失敗したら release を呼ぶ）。
  * ほかの確かめが動いていれば、聞いているウィンドウを前に出して断る
  */
-async function confirmWindows({ windows = appWindows, needs, action }: ConfirmWindowsOptions): Promise<LeaveEnd> {
+async function confirmWindows({ windows = appWindows, needs, quiet, action }: ConfirmWindowsOptions): Promise<LeaveEnd> {
   if (running) {
     frontAsking();
     return { ok: false };
@@ -103,7 +105,7 @@ async function confirmWindows({ windows = appWindows, needs, action }: ConfirmWi
         },
         asker: (ids) => ids.find((id) => id === BrowserWindow.getFocusedWindow()?.webContents.id) ?? ids[0],
       },
-      { under: null, needs, action },
+      { under: null, needs, quiet, action },
     );
   } finally {
     running = null;
@@ -116,7 +118,7 @@ function frontAsking(): void {
 }
 
 /** 全部のウィンドウに、書きかけを控えへ残させる（読み込み中・返事のないウィンドウは待たない） */
-async function flushWindows(): Promise<void> {
+export async function flushWindows(): Promise<void> {
   const flushing = Promise.all(appWindows().map((w) => calls.call(w.webContents.id, { kind: "flush" })));
   const done = await Promise.race([flushing.then(() => true), sleep(FLUSH_LIMIT_MS).then(() => false)]);
   if (done) return;
@@ -142,3 +144,17 @@ export const quitDrafts: ShutdownDrafts = {
   cancel: calls.cancelAll,
   flush: flushWindows,
 };
+
+/** 本体を閉じてよいか（setMainCloseGuard に渡す）。一緒に閉じる別ウィンドウの書きかけも確かめる。閉じると見えなくなるので、控えに残るものも聞く */
+export async function confirmMainClose(main: BrowserWindow): Promise<boolean> {
+  const together = () => windowsClosingWith(main);
+  const end = await confirmWindows({ windows: () => [main, ...together()], needs: () => true, action: "Kickoff のウィンドウを閉じます。" });
+  if (!end.ok) return false;
+  await end.discard();
+  for (const win of together()) closeQuietly(win);
+  return true;
+}
+
+/** 更新を入れる前の確かめ。利用者がボタンを押したときは ⌘Q と同じに聞き、待っていた作業が終わったときは、消える書きかけがあれば進まない */
+export const confirmForUpdate = (how: "ask" | "quiet"): Promise<LeaveEnd> =>
+  how === "ask" ? confirmWindows({ needs: mustAskOnExit, action: "Kickoff を更新して開き直します。" }) : confirmWindows({ needs: lostOnExit, quiet: true });

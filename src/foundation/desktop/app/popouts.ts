@@ -63,9 +63,7 @@ export function popoutHandlers(appUrl: string): IpcHandlers["windows"] {
     },
     closeSelf: (e) => {
       const win = BrowserWindow.fromWebContents(e.sender);
-      if (!win || !isPopout(win)) return;
-      closingQuietly.add(win);
-      win.close();
+      if (win && isPopout(win)) closeQuietly(win);
     },
     // ✕ と同じ（閉じ方を聞く種類は close で止めて聞く）。メインのウィンドウは閉じない（⌘W で本体が閉じて Dock から消えないように。閉じるのは ⇧⌘W）
     requestClose: (e) => {
@@ -85,6 +83,15 @@ const announcePopouts = () => broadcast("windows", "onPopoutsChanged", openRoute
 export function appWindows(): BrowserWindow[] {
   const main = mainWindow();
   return [...(main ? [main] : []), ...popouts.values()].filter((w) => !w.isDestroyed());
+}
+
+/** 本体を閉じると一緒に閉じる別ウィンドウ（aboveMain で本体を親に持つもの） */
+export const windowsClosingWith = (main: BrowserWindow): BrowserWindow[] => [...popouts.values()].filter((w) => !w.isDestroyed() && w.getParentWindow() === main);
+
+/** 別ウィンドウを、閉じ方を聞かずに閉じる（確かめが済んだもの） */
+export function closeQuietly(win: BrowserWindow): void {
+  closingQuietly.add(win);
+  win.close();
 }
 
 /** 画面のウィンドウすべて（preload のあるウィンドウだけ。開発者ツールのウィンドウには送らない）に知らせる */
@@ -196,7 +203,8 @@ function openPopout(appUrl: string, route: string, title: string, dropAt: { x: n
     // 画面の beforeunload では止められない（利用者の操作がないページの beforeunload は Chromium が無視する）。
     // アプリの終了は app.exit で閉じる（close が来ない）ので、ここで止めても終われる
     win.on("close", (e) => {
-      if (closingQuietly.has(win) || win.webContents.isLoading()) return;
+      // 中の枠（埋め込みのページ・図）の読み込みは数えない（読み込みが続くページを開いていると、聞かずに閉じてしまう）
+      if (closingQuietly.has(win) || win.webContents.isLoadingMainFrame()) return;
       e.preventDefault();
       win.focus();
       sendEvent(win.webContents, "windows", "onCloseRequested");

@@ -10,6 +10,7 @@
 | CODE-003 | ファイル・フォルダの名前を変える | files | T:fileMenuItems |
 | CODE-004 | ゴミ箱・パスのコピー・Finder で表示 | files | M |
 | CODE-005 | いくつも選んでまとめて扱う | files | M |
+| CODE-058 | 保存していないコードの控えを残し、開き直したら戻す（合計 200 万文字まで。`.env`・鍵などは残さない） | files | T:fileDrafts,secretFiles,M |
 | CODE-006 | タブで開く・分けて並べる | files | T:fileTabs |
 | CODE-007 | 開いたらすぐ書いて保存する | files | M |
 | CODE-008 | ほかで変わったファイルを読み直す | files | M |

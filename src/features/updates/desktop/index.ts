@@ -8,6 +8,7 @@ import { createOpenRequest } from "@/foundation/desktop/app/openRequest";
 import { startupLog } from "@/foundation/desktop/app/startupLog";
 import { mainWindow, showMainWindow } from "@/foundation/desktop/app/window";
 import { sendEvent } from "@/foundation/desktop/ipc/register";
+import { confirmForUpdate, flushWindows } from "@/foundation/desktop/leave/leaveWindows";
 import { defineDesktopPart } from "@/foundation/desktop/parts";
 import { noticeVersionOf } from "@shared/updates/state";
 import type { UpdatesSnapshot } from "@shared/updates/types";
@@ -82,6 +83,8 @@ function createController(core: CoreProcess): UpdateController {
     onRunning: (fn) => core.on("awake", (needs) => fn(needs.running)),
     recording: () => meetingRecording?.busy() ?? false,
     onRecording: (fn) => meetingRecording?.onBusy(fn) ?? (() => {}),
+    confirmLeave: confirmForUpdate,
+    keepDrafts: flushWindows,
     publish,
     log: startupLog,
   });

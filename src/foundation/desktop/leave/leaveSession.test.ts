@@ -168,3 +168,9 @@ test("under は、文書の見分けの頭で絞る", async () => {
   assert.ok((await w.run({ under: ["x/"] })).ok);
   assert.deepEqual(w.docs[1].map((d) => d.key), ["y/a"]);
 });
+
+test("quiet: 聞くものがあれば、聞かずに・入力を止めずに断る", async () => {
+  const w = fakeWindows({ 1: [doc("a")] });
+  assert.deepEqual(await w.run({ quiet: true }), { ok: false });
+  assert.deepEqual(w.log, []);
+});

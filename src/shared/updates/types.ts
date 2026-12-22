@@ -43,6 +43,10 @@ export type UpdateState =
   | { kind: "ready"; version: string }
   /** 作業中のチャットか会議の録音があるので、終わったら開き直す（running は作業中の数・recording は会議の録音のコマンドが動いているか） */
   | { kind: "waiting"; version: string; running: number; recording: boolean }
+  /** 保存していない書きかけを確かめている（quiet は、待っていた作業が終わって、聞かずに見ているだけ） */
+  | { kind: "confirming"; version: string; quiet: boolean }
+  /** 待っていた作業は終わったが、入れると消える書きかけがあるので、もう一度押してもらうのを待っている */
+  | { kind: "held"; version: string }
   | { kind: "installing"; version: string }
   /** 入れられなかった（印鑑が違う・置き場所に書けないなど） */
   | { kind: "failed"; version: string };

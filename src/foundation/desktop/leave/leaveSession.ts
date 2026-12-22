@@ -24,17 +24,27 @@ export interface LeaveSessionOptions {
   under: string[] | null;
   /** 聞くものか */
   needs(item: LeaveItem): boolean;
+  /** 聞かずに見るだけ（聞くものがあれば進まない。利用者が席を外しているかもしれないとき） */
+  quiet?: boolean;
   /** 何をするか（聞く文の頭に出す 1 文。省けば出さない） */
   action?: string;
 }
 
 /** 確かめの結果。ok なら入力は止めたまま: 仕事が済んだら discard、やめる・失敗したら release を呼ぶ */
-export type LeaveEnd = { ok: false } | { ok: true; discard(): Promise<void>; release(): void };
+export type LeaveEnd =
+  | { ok: false }
+  | {
+      ok: true;
+      discard(): Promise<void>;
+      /** 止めている間に出す文を替える */
+      setHoldText(text: string): void;
+      release(): void;
+    };
 
 /** 利用者がやめた（キャンセル・保存の待ちをやめた） */
 class Cancelled extends Error {}
 
-export async function runLeaveSession(port: LeaveSessionPort, { under, needs, action = "" }: LeaveSessionOptions): Promise<LeaveEnd> {
+export async function runLeaveSession(port: LeaveSessionPort, { under, needs, quiet = false, action = "" }: LeaveSessionOptions): Promise<LeaveEnd> {
   /** 利用者が「保存せずに進む」を選んだウィンドウ（以後は頼まない） */
   const skipped = new Set<number>();
   /** 捨てると答えたもの（書き足されたら見分けが変わり、聞き直す） */
@@ -69,6 +79,9 @@ export async function runLeaveSession(port: LeaveSessionPort, { under, needs, ac
   const release = () => {
     for (const w of held) port.tell(w, { kind: "release" });
     held.clear();
+  };
+  const setHoldText = (text: string) => {
+    for (const w of held) port.tell(w, { kind: "hold", text });
   };
   /** 文書ごとに聞く（持っていたウィンドウがなくなったら undefined = 並べ直す） */
   const askAll = async (items: readonly LeaveItem[]) => {
@@ -114,10 +127,11 @@ export async function runLeaveSession(port: LeaveSessionPort, { under, needs, ac
         await hold();
         const left = await listOpen();
         // 止めている間に開いた・読み込み直したウィンドウがあれば、そこも止めて見直す
-        if (left.length === 0 && windows().every((w) => held.has(w))) return { ok: true, discard, release };
+        if (left.length === 0 && windows().every((w) => held.has(w))) return { ok: true, discard, setHoldText, release };
         release();
         continue;
       }
+      if (quiet) return { ok: false };
       const answers = await askAll(items);
       if (!answers) continue;
       const plan = leavePlan(answers);
