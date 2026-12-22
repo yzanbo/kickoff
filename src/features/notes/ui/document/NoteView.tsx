@@ -26,6 +26,7 @@ import { useNoteLinkOpener } from "./useNoteLinkOpener";
 import { useRelocatedNote } from "./useRelocatedNote";
 import { NoteImagesProvider } from "@/features/remoteImages/ui";
 import { DocumentConflictNotice } from "@/foundation/ui/document/DocumentConflictNotice";
+import { DRAFT_LOST_TEXT } from "@/foundation/ui/document/documentState";
 import { useNoteEditMenu } from "./useNoteEditMenu";
 import { NoteReadOnlyTag, NoteSaveState, NoteViewToggle } from "./NoteHeadTools";
 import { DrawioEditToggle } from "@/foundation/ui/kit/drawio/DrawioEditToggle";
@@ -219,7 +220,7 @@ function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, a
           開いたあとで、ほかでこのノートが変わりました（チャットからの追記・ほかのアプリなど）。
         </DocumentConflictNotice>
       )}
-      {doc.saveError && <ErrorText message={doc.saveError} className="note-message" />}
+      {(doc.saveError || doc.draftLost) && <ErrorText message={doc.saveError ?? DRAFT_LOST_TEXT} className="note-message" />}
       <NoteChatBody chat={chat} projectId={projectId} path={path}>
         {doc.loadError ? (
           <ErrorText message={doc.loadError} className="note-message" />

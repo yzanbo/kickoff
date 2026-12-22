@@ -4,10 +4,7 @@ import { useEffect, useEffectEvent, useState, type RefObject } from "react";
 import type { NoteArea } from "@shared/notes/areas";
 import type { DocumentFile, DocumentStatus } from "@/foundation/ui/document/documentState";
 import { alert } from "@/foundation/ui/kit/ask";
-import { readSetting } from "@/foundation/ui/storage";
 import { noteAddonImpl, useNoteAddon, type NotePatch } from "@/features/notes/ui/noteAddons";
-import { noteDocKey } from "@/features/notes/ui/noteLeave";
-import { storage } from "@/features/notes/ui/storage";
 import type { NoteEditorHandle } from "./NoteEditor";
 import type { NoteAudioPlay } from "./NoteAudioBar";
 import { playingLineOf, type AudioMoment } from "./noteAudioModel";
@@ -23,6 +20,8 @@ interface Options {
     text(): string | null;
     status: DocumentStatus;
     base: DocumentFile | null;
+    /** いま読み込んである中身（書きかけを戻して conflict なら、base の指紋（書き始めたとき）と違う） */
+    file: DocumentFile | undefined;
     revision: number;
   };
 }
@@ -38,16 +37,17 @@ export function useNoteExtras({ projectId, area, path, editor, doc }: Options) {
     noteAddonImpl().settled(note, patch.to);
   };
   const state = useNoteAddon(note, onPatch);
-  // 開いて書きかけを戻したら（revision が増える）、ほかで変わっていて conflict なら、閉じている間の後からの書き込みを当て直してもらう。
-  // 戻したばかりの書きかけは、書き始めるまで（DRAFT_DELAY_MS より前は）閉じたときの元の指紋のまま残っている
+  // 書きかけの元の指紋が、いま読み込んであるファイルと違う（開いて書きかけを戻したら、閉じている間にほかで変わっていた）なら、
+  // その間の後からの書き込みを当て直してもらう。当てると元がいまのファイルになり、conflict が解ける
+  const loadedHash = doc.file?.hash;
   const restore = useEffectEvent(() => {
-    const draftBase = doc.status === "conflict" && doc.base ? readSetting(storage.settings.draft(noteDocKey(projectId, area, path)))?.hash : undefined;
-    if (!draftBase || draftBase === doc.base?.hash) return;
+    const draftBase = doc.base?.hash;
+    if (doc.status !== "conflict" || !draftBase || !loadedHash || draftBase === loadedHash) return;
     void noteAddonImpl()
       .restore(note, draftBase)
       .then((patch) => patch && onPatch(patch));
   });
-  useEffect(() => restore(), [doc.revision]);
+  useEffect(() => restore(), [doc.revision, loadedHash]);
   /** 鳴らす（録音中など鳴らせないときは理由を出す） */
   const play = (at: AudioMoment) => {
     if (state.playBlock) return void alert("まだ鳴らせません", state.playBlock);

@@ -20,11 +20,14 @@ export type DocumentStatus = "loading" | "saved" | "dirty" | "saving" | "conflic
 
 /**
  * 読み込んだ中身から書き始める。書きかけが残っていれば戻す: 書き始めたときと指紋が同じなら dirty、違えば（ほかで変わった）conflict。
+ * conflict のときの保存の元（base）は、書き始めたときの指紋のまま持つ（いまの指紋に替えると、⌘S がほかの変更を黙って上書きする）。
  * 書きかけがない・読み込んだ中身と同じなら saved（dropDraft: 残った書きかけを消す）
  */
-export function startDocument(file: DocumentFile, draft: DocumentDraft | null): { text: string; status: "saved" | "dirty" | "conflict"; dropDraft: boolean } {
-  if (draft && draft.text !== file.content) return { text: draft.text, status: draft.hash === file.hash ? "dirty" : "conflict", dropDraft: false };
-  return { text: file.content, status: "saved", dropDraft: draft !== null };
+export function startDocument(file: DocumentFile, draft: DocumentDraft | null): { base: DocumentFile; text: string; status: "saved" | "dirty" | "conflict"; dropDraft: boolean } {
+  const base = { content: file.content, hash: file.hash };
+  if (!draft || draft.text === file.content) return { base, text: file.content, status: "saved", dropDraft: draft !== null };
+  if (draft.hash === file.hash) return { base, text: draft.text, status: "dirty", dropDraft: false };
+  return { base: { content: file.content, hash: draft.hash }, text: draft.text, status: "conflict", dropDraft: false };
 }
 
 /** 書いたあとの様子（conflict は選んでもらうまでそのまま。保存したものと同じに戻れば saved） */
@@ -34,13 +37,19 @@ export function statusAfterEdit(status: DocumentStatus, text: string, base: Docu
 }
 
 /**
- * ほかで変わったかもしれない中身が届いたとき: 指紋が同じなら何もしない（自分の保存も同じ指紋）。
+ * ほかで変わったかもしれない中身が届いたとき: 指紋も中身も同じなら何もしない（自分の保存も同じ指紋）。
+ * 書いた文と同じ中身・書き始めたときの指紋に戻った中身なら、書いた文はそのまま、保存の元だけを替える（adopt。
+ * 2 か所で開いた文書の片方で保存したとき、同じ文のもう片方もそろう）。
  * 書きかけがなければ黙って読み直し、書きかけがあれば conflict にして選んでもらう
  */
-export function freshAction(base: DocumentFile, text: string, fresh: DocumentFile): "none" | "reload" | "conflict" {
-  if (fresh.hash === base.hash) return "none";
+export function freshAction(base: DocumentFile, text: string, fresh: DocumentFile): "none" | "adopt" | "reload" | "conflict" {
+  if (fresh.hash === base.hash) return fresh.content === base.content ? "none" : "adopt";
+  if (text === fresh.content) return "adopt";
   return text === base.content ? "reload" : "conflict";
 }
+
+/** 書きかけを残せなかったときの知らせ（保存場所の上限など。保存するまで、閉じると消える） */
+export const DRAFT_LOST_TEXT = "書きかけを残せません。閉じると消えるので、保存してください";
 
 /** 残す書きかけ（保存したものと同じなら null = 消す） */
 export function draftOf(text: string, base: DocumentFile): DocumentDraft | null {

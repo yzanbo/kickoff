@@ -5,7 +5,7 @@ import { safeNoteName } from "@shared/notes/names";
 import { notesApi } from "@/features/notes/ui/api";
 import { errorText } from "@/foundation/ui/query";
 import { useDocument } from "@/foundation/ui/document/useDocument";
-import { writeSetting } from "@/foundation/ui/storage";
+import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { storage } from "@/features/notes/ui/storage";
 import { invalidateNoteList } from "@/features/notes/ui/store";
 import { areaField, areaOrNotes, type NoteArea } from "@shared/notes/areas";
@@ -55,10 +55,19 @@ export function useNoteDocument(projectId: number, area: NoteArea, path: string,
       const base = doc.base;
       const body = doc.text();
       if (to === path || !base) return null;
-      await notesApi("POST /api/projects/:projectId/notes/move", { params: { projectId }, body: { from: path, to, ...at } });
+      // 書きかけは、名前を変える前に新しい名前で残す（残せないまま変えると、開き直したときに消える）
+      const moved = storage.settings.draft(noteDocKey(projectId, area, to));
+      const before = readSetting(moved);
+      const dirty = body !== null && body !== base.content;
+      if (dirty && !writeSetting(moved, { text: body, hash: base.hash })) throw new Error("本文の書きかけを残せません。先に本文を保存してください");
+      try {
+        await notesApi("POST /api/projects/:projectId/notes/move", { params: { projectId }, body: { from: path, to, ...at } });
+      } catch (e) {
+        if (dirty) writeSetting(moved, before);
+        throw e;
+      }
       // 前の名前で書きかけを残さない
       doc.discard();
-      if (body !== null && body !== base.content) writeSetting(storage.settings.draft(noteDocKey(projectId, area, to)), { text: body, hash: base.hash });
       invalidateNoteList(projectId, area);
       return to;
     },

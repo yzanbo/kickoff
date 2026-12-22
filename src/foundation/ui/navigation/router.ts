@@ -105,7 +105,7 @@ export function useHashRoute(onChange?: (route: Route, replace: boolean) => void
     setRoute(next);
   });
   // 最後に見ていた画面を覚える（次に起動したときに開く。restoreLastRoute）
-  useEffect(() => writeSetting(shellStorage.settings.lastRoute, href(lastingRoute(route))), [route]);
+  useEffect(() => void writeSetting(shellStorage.settings.lastRoute, href(lastingRoute(route))), [route]);
   return route;
 }
 
