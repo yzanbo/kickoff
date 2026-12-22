@@ -8,7 +8,7 @@
 | BASE-001 | 1 つだけ起動しウィンドウを閉じても残る | app | M |
 | BASE-002 | 片付けてから終える | 土台:desktop | M |
 | BASE-003 | 作業中のチャットがあれば終える前に確かめる | 土台:desktop | T:quitConfirm |
-| BASE-063 | ⌘Q・本体を閉じる前に、保存していない書きかけを全部のウィンドウで確かめる（控えに残るノートは ⌘Q では聞かない） | 土台:desktop | T:leaveSession,leaveCalls,leaveRequests,quitConfirm,M |
+| BASE-063 | ⌘Q・本体を閉じる・更新・控えに戻す前に、保存していない書きかけを全部のウィンドウで確かめる（控えに残るノートは ⌘Q では聞かない） | 土台:desktop | T:leaveSession,leaveCalls,leaveRequests,closeGuard,quitConfirm,M |
 | BASE-004 | コアを別のプロセスで動かし落ちたら作り直す | 土台:desktop | M |
 | BASE-005 | 起動直後に地の色と骨組みをすぐ描く | 道具 | M |
 | BASE-006 | 起動の記録を残す | 土台:desktop | M |

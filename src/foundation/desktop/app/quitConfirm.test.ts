@@ -13,9 +13,9 @@ test("終了してよいかの文: 件数を見出しに、名前を 5 件まで
   assert.deepEqual(many.detail.split("\n").slice(0, 6), ["・a", "・b", "・c", "・d", "・e", "ほか 2 件"]);
 });
 
-/** 聞くもの 1 つ（見出しで見分ける） */
 // 書きかけがなく、いつも終えてよい
 const NO_DRAFTS: QuitLeave = { ask: async () => true, front: () => {}, cancel: () => {} };
+/** 聞くもの 1 つ（見出しで見分ける） */
 const question = (message: string, quitLabel = "終了する"): QuitQuestion => ({ message, detail: `${message}の本文`, quitLabel });
 
 test("終わり方: 印がなければ ⌘Q など、重なったら Mac の終了 → 更新 → シグナルの順", () => {

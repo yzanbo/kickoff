@@ -1,6 +1,6 @@
 # タブの入れ物（`features/panel`）
 
-タブを並べる欄。どの欄も同じ `Panel` / `usePanel` で、違いは欄の項目と殻が渡す `frame` だけ（欄の項目・殻・タブの種類は持ち主の機能が出す）。受け入れ: `docs/features/base.md`。
+どの欄も同じ `Panel` / `usePanel` で、違いは欄の項目と殻が渡す `frame` だけ（持ち主の機能が出す）。受け入れ: `docs/features/base.md`。
 
 ## 地図
 - `ui/surface.ts`: 欄の API（`defineSurface`・`panelSurfaces`・`panelKey(欄, scope)`・`parsePanelKey`）。欄の一覧は `PANEL_SURFACE_IDS` が正
@@ -16,7 +16,7 @@
 - 状態を変えるのは `panelReducer` だけ（後始末・保存は店）。配置はいつもタブにそろえる（`reconcileLayout`）。
 - 木はタブのキーだけを指し、1 つのタブは 1 つのペインにだけある。最後の 1 つのペインは閉じない。
 - 範囲がチャットの ID かは `typeof scope === "number"`。× と ⌘W は `closeTabAsButton`、閉じてよいかは `confirmTabClose`。
-- ブラウザのタブはどこからでもツールパネル、ターミナルは下のパネルに開く。
+- ブラウザのタブはツールパネル（タスク関連ウィンドウの中はそこ）、ターミナルは下のパネルに開く。未保存は種類の `unsavedIn` で引く。
 - 別ウィンドウの種類は持ち主の `ui/popoutKinds.ts` が登録し、メインを動かす操作は `windowBus.ts` で頼む（中身はウィンドウをまたげる値だけ）。
 
 ## 落とし穴
@@ -28,5 +28,5 @@
 - タブのキー（⌘W・⌘}・⌘{・⇧⌘T・別ウィンドウで開く）と Esc・⌘\ は、ピントのあるいちばん内側の欄だけが受ける（タブのキーは、ピントが消えたら最後に触った見えている欄）。外側の欄の CSS は子セレクタで内側に効かせない。
 - ツールパネルと下のパネルは閉じても要素を残し、開閉中は開いた幅で切り取る。
 - `frame.closeButton` は広げるボタンの右に置く（`fixed` では隠す）。
-- 子チャット・ターミナルのウィンドウの ✕ はメインプロセスが止めて聞く。
+- ✕ で聞くウィンドウは `POPOUT_KINDS` の `asksBeforeClose`（メインが止める）。
 - テスト: `ui/**/*.test.ts`。

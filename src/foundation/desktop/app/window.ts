@@ -1,5 +1,6 @@
 import { app, BrowserWindow, screen, type BrowserWindowConstructorOptions } from "electron";
 import { followAppearance, windowBackground } from "./appearance";
+import { guardClose } from "./closeGuard";
 import { PRELOAD_FILE } from "./environment";
 import { denyNewWindows, guardAppNavigation } from "./windowGuard";
 import { watchWindowLoad } from "./startupLog";
@@ -19,9 +20,8 @@ let mainBefore: Promise<unknown> | undefined;
 /** 終了の片付け中か（ウィンドウを隠したあと。片付けが終わればプロセスごと終わるので戻さない） */
 let quitting = false;
 
-/** 閉じる前に呼ぶ関数（setMainCloseGuard）と、確かめが済んで閉じてよいウィンドウ */
+/** 閉じる前に呼ぶ関数（setMainCloseGuard） */
 let closeGuard: ((win: BrowserWindow) => Promise<boolean>) | undefined;
-const closeAllowed = new WeakSet<BrowserWindow>();
 
 /**
  * メインのウィンドウを閉じる前に呼ぶ関数を決める（保存していない書きかけの確かめ。閉じてよければ true）。
@@ -33,15 +33,9 @@ export function setMainCloseGuard(guard: (win: BrowserWindow) => Promise<boolean
 
 /** ✕・⇧⌘W を止めて確かめる（読み込み中・落ちた画面でも、一緒に閉じる別ウィンドウに書きかけがありうる。終了と更新は close を通らない） */
 function guardMainClose(win: BrowserWindow) {
-  win.on("close", (e) => {
-    if (!closeGuard || quitting || closeAllowed.has(win)) return;
-    e.preventDefault();
-    // 確かめの不具合で、閉じられなくしない
-    void closeGuard(win).catch(() => true).then((ok) => {
-      if (!ok || win.isDestroyed()) return;
-      closeAllowed.add(win);
-      win.close();
-    });
+  guardClose(win, () => {
+    const guard = quitting ? undefined : closeGuard;
+    return guard ? () => guard(win) : null;
   });
 }
 
