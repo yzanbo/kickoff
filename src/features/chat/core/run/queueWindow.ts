@@ -76,11 +76,10 @@ export function queueWindow(shell: RunShell) {
     /** 送信待ちの様子（チャットの詳細・SSE の chat_live・送信待ちを変える API の応答で同じ形） */
     queueState: (chatId: number) => queueStateOf(shell.runs.get(chatId)),
 
-    /** 待ちの指示をすべて消す（消した数を返す） */
-    clearQueued(chatId: number): number {
-      const count = boxOf(chatId).later.length;
-      shell.run(chatId, { type: "queue", commands: [{ op: "clear" }] });
-      return count;
+    /** 送信待ちのうち、渡した行だけを消す（もうない行は飛ばす） */
+    removeQueued(chatId: number, ids: readonly string[]): void {
+      const left = boxOf(chatId).later.filter((m) => ids.includes(m.id)).map((m) => m.id);
+      if (left.length > 0) shell.run(chatId, { type: "queue", commands: [{ op: "remove", ids: left }] });
     },
 
     /**

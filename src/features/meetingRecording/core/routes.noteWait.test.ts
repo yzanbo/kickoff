@@ -95,3 +95,28 @@ test("共通のノートの録音でも、分析が済むまで待つ", async ()
   at.finish();
   await until(async () => (await sentTexts(s, chatId)).length === 1 && (await liveOf(s, chatId)).phase === "idle");
 });
+
+test("分析の間の巻き戻し: 書き直した発言も待つ。会話を写している間に送った指示は消えず、書き直した発言の後ろに並ぶ", async () => {
+  const s = setup({ features: ["meetingRecording", "settings", "chat"] });
+  const at = await recordingToAnalyze(s);
+  const chatId = await noteChat(s, at.note, "1 つ目");
+  const idle = (sent: number) => until(async () => (await sentTexts(s, chatId)).length === sent && (await liveOf(s, chatId)).phase === "idle");
+  const send = (text: string) => s.api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text, when: "now" } });
+  await idle(1);
+  await send("2 つ目");
+  await idle(2);
+  await at.stop();
+  await send("巻き戻す前からの指示");
+  const target = (await eventsOf(s, chatId)).filter((e) => e.type === "user")[1];
+  const release = s.provider.holdFork();
+  const rewinding = s.api("POST /api/chats/:chatId/rewind", { params: { chatId }, body: { event_id: target.id, text: "2 つ目を書き直し" } });
+  await until(() => s.provider.forks.length === 1);
+  await send("写している間の指示");
+  release();
+  assert.equal((await rewinding).status, 200);
+  const held = (await liveOf(s, chatId)).queue;
+  assert.deepEqual([held.waiting, held.messages.map((m) => m.text)], ["note", ["2 つ目を書き直し", "写している間の指示"]]);
+  at.finish();
+  await idle(3);
+  assert.deepEqual(await sentTexts(s, chatId), ["1 つ目", "2 つ目を書き直し", "写している間の指示"]);
+});
