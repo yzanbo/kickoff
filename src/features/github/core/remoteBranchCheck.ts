@@ -63,7 +63,8 @@ const BLOCKING_RULES = ["DELETION", "LOCK_BRANCH"];
 
 /**
  * 消すことを禁じる保護（読むだけのロックも）が付いているか。コミットの確かめだけの規則など、消すことに関わらないものは数えない。
- * ブランチがあるのに規則を読めなければ、「付いていない」とせず確かめられないとする
+ * ブランチがあるのに規則を読めなければ、「付いていない」とせず確かめられないとする。
+ * branchProtectionRule は管理者にしか見えず、refUpdateRule にはロックの項目がない。管理者でなければ、ロックと「削除を許す」が両方付いたブランチは見分けられない（消す命令を GitHub が断るのに任せる）
  */
 function deletionBlocked(ref: RefRules | null, tip: string | null): Asked<boolean> {
   if (!ref) return tip === null ? { ok: true, value: false } : failed("ブランチの保護を読めませんでした");
