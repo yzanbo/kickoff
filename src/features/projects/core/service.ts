@@ -21,7 +21,7 @@ import { createWorkspace, initGitRepo, inspectWorkspace, prepareImportedWorkspac
 export interface ProjectHooks {
   /** 触れないチャットがあるか（作業中・作業場所の片付け中。なければ null。chat が登録） */
   occupiedBy(projectId: number): Occupied | null;
-  /** ノートのフォルダごと変わる・消える操作を断る理由（なければ null。meetingRecording が登録: 録音中・話者を付けている間のノートがある） */
+  /** ノートのフォルダごと変わる・消える・しまう操作を断る理由（なければ null。meetingRecording が登録: 録音中・話者を付けている間のノートがある） */
   folderLock(projectId: number): string | null;
   /** 設定を変えたあと（変えた項目の名前。github が登録: PR の見張りを聞き直す） */
   afterUpdate(project: Project, changed: readonly string[]): void;
@@ -65,7 +65,7 @@ function requireNoBusyChat(ctx: ProjectsCtx, projectId: number, refusal: string)
   if (occupied === "busy") throw new Conflict(`作業中のチャットがあるので、${refusal}。終わってから（または中断してから）行ってください`);
 }
 
-/** ノートのフォルダを動かせない間なら 409（中で動いている録音などが、ノートを見失わないように） */
+/** ノートのフォルダを動かせない間なら 409（中で動いている録音などが、ノートを見失わない・しまったプロジェクトに書き続けないように） */
 function requireNoFolderLock(ctx: ProjectsCtx, projectId: number, refusal: string) {
   const reason = ctx.hooks.folderLock(projectId);
   if (reason) throw new Conflict(`${reason}ので、${refusal}。済んでから行ってください`);
@@ -156,6 +156,7 @@ export function updateProject(ctx: ProjectsCtx, project: Project, input: Project
   requirePatchable(project, input);
   requireIconPatchUsable(project, input);
   if (input.note_dir !== undefined && input.note_dir !== project.note_dir) requireNoFolderLock(ctx, project.id, "ノートのフォルダを変えられません");
+  if (input.archived && project.archived_at === null) requireNoFolderLock(ctx, project.id, "プロジェクトをアーカイブできません");
   const { reference_paths, archived, ...patch } = input;
   const updated = ctx.projects.update(project.id, {
     ...patch,
