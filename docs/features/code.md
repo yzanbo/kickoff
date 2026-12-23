@@ -58,7 +58,7 @@
 | CODE-034 | ブランチ・タグを作る（元のブランチは追いかけない） | git | T:routes.push,M |
 | CODE-035 | マージ・リベース | git | T:routes.gitBranches,routes.gitSameNames |
 | CODE-036 | 追跡・改名・削除 | git | M |
-| CODE-037 | 変更の退避・戻す・適用・削除。一覧を見たあとにほかの作業場所が退避を足しても、選んだものだけに効く | git | T:routes.gitBranches,M |
+| CODE-037 | 変更の退避・戻す・適用・削除。一覧を見たあとにほかの作業場所が退避を足しても、選んだものだけに効く。戻したのに退避を消せなければ、そう伝える | git | T:routes.gitBranches,M |
 | CODE-038 | コミット・ファイルの右クリック（複数選ぶ・最新のメッセージを直す・リセットで外れたらゴミ箱へ）・強制プッシュ | git | T:routes.gitCommits,routes.gitRewrite,routes.gitReset,commitMenuModel,commitSelectionModel |
 | CODE-039 | ワークツリーを作る | 土台:core | M |
 | CODE-040 | 新しいチャットの作業場所を選ぶ | 土台:ui | M |
@@ -74,7 +74,7 @@
 | CODE-060 | 片付けで、PR がマージ済みの GitHub 側のブランチも選んで消せる（GitHub 側だけに残ったものも）。はじめは外れていて、消せないときは理由を出す。取り込み済みのコミットは、失うものに数えない | tasks | T:remoteChecksModel,scenarios/taskRemoteBranches,remoteBranch,loss,M |
 | CODE-061 | 新しいワークツリーへ持っていった変更がぶつかっても移し、ぶつかったファイル・入らなかったファイルを会話と知らせに出す。直し終えるまで AI に伝え、変更の控えを 3 日残す。Git の退避が戻せない変更は、移す前に断る | workplaceMove | T:carryApply,carryBackup,carryUntaken,workplaceMove/carry |
 | CODE-062 | 新しいワークツリーの元のブランチを、手元とリモートのブランチから選ぶ。はじめは作る場面の作業場所のブランチで、もうあるブランチの名前なら取り出す。決めたあとに様子が変わったら、作らずに断る | worktrees | T:bases/origin,routes.worktreeBases,baseFieldModel,newWorktreeAsk,scenarios/worktreeBase,busyWorkplace,newChatDrafts,baseChoiceModel,M |
-| CODE-063 | AI が作るチャットと作業場所の移動でも、新しいワークツリーの元のブランチを名前で選べる。承認・予約の行・返事に元を出し、片付けるブランチを元にした予約は断り、予約の元に選ばれたブランチは、どこからも消せない | workplaceMove | T:childChats/core/aiCreateChat,workplaceMove/core/routes.workplaceAiBase,scenarios/worktreeBaseReserve,scenarios/worktreeBaseHeld |
+| CODE-063 | AI が作るチャットと作業場所の移動でも、新しいワークツリーの元のブランチを名前で選べる。承認・予約の行・返事に元を出し、片付けるブランチを元にした予約は断り、予約の元に選ばれたブランチは、どこからも消せない。リモートの元が消えても、予約したときのコミットから作る | workplaceMove | T:childChats/core/aiCreateChat,workplaceMove/core/routes.workplaceAiBase,scenarios/worktreeBaseReserve,scenarios/worktreeBaseHeld |
 | CODE-064 | 作業場所のチップの説明に、元のブランチと、まだ取り込んでいないコミットの数を出す。既定のブランチに入ったら「マージ済み」、消えていれば「もうありません」と出す | worktrees | T:worktrees/baseStatus,bases/status,routes.worktreeBaseStatus,M |
 | CODE-065 | 元のブランチの PR が GitHub でマージされたら（スカッシュ・マージ後にブランチを消したときも）、チップの説明に「マージ済み」と出す。送り先の最新を取ってきていない・手元にないときは、数の代わりにそう出す | github | T:github/core/basePulls,worktrees/core/routes.worktreeBaseMerged,bases/status |
 | CODE-052 | 全変更に作業場所の残り（変更・未プッシュ・消すと失う）を並べる | worktrees | T:routes.allChanges,allChangesModel |

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { BranchRenamed, GitApi } from "@/features/git/core/index";
 import { gitBlame } from "@/features/git/core/blame";
-import { deletedRefs, mergePreview, resolveConflict, runBranchAction, runOperationAction } from "@/features/git/core/branches";
+import { mergePreview, resolveConflict, runBranchAction, runOperationAction } from "@/features/git/core/branches";
 import { commitStaged, discardPaths, fetchRemote, gitDiff, gitOriginal, pullBranch, stagePaths, unstagePaths } from "@/features/git/core/changes";
 import { gitBranchNames, gitCommitContains, gitCommitDetail, gitCommitDiff, gitCommitPatch, gitFileAt, gitLog, gitLogThrough, gitRefs } from "@/features/git/core/history";
 import { commitSubjects, type CommitSearch } from "@/features/git/core/commitSearch";
@@ -175,8 +175,7 @@ export function gitRoutes({ remoteGit, projectParam, withRepoLock, branchRenamed
       query: workdirQuery,
       body: branchActionSchema,
       run: ({ workdir: dir, body, projectId: project }) => withRepoLock(dir, "user", async () => {
-        await moveBases.assertFree(dir, await deletedRefs(dir, body));
-        const run = () => runBranchAction(dir, body, remoteGit);
+        const run = () => runBranchAction(dir, body, remoteGit, (refs) => moveBases.assertFree(dir, refs));
         const { conflicts, trashed } = body.action === "reset" ? await resetIntoTrash(trash, project, dir, body.to, run) : { ...(await run()), trashed: null };
         if (body.action === "rename_branch") await branchRenamed(dir, body.branch, body.name);
         return { status: await gitStatus(dir), conflicts, trashed };

@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from "react";
 import type { Chat } from "@shared/chat/types";
-import { useWorktreesOf } from "@/foundation/ui/workplace/worktreesStore";
+import { useOutdatedWorktrees, useWorktreesOf } from "@/foundation/ui/workplace/worktreesStore";
 import { bucketChats, type BucketContext, type BucketHead, type BucketOptions, type ChatBucket, type DraftTarget } from "./buckets";
 import { bucketHueOf, bucketHuesOf, isHuedGrouping } from "./bucketHues";
 import type { ChatGrouping } from "./chatGrouping";
@@ -20,8 +20,9 @@ export function useBucketContext(by: BucketOptions["by"], groupIds: readonly num
   const { pending } = useChatStates();
   const groupsOf = useGroupsOf(levels.includes("group") ? groupIds : NO_IDS);
   const worktreesOf = useWorktreesOf(levels.includes("worktree") ? worktreeIds : NO_IDS);
+  const worktreesOutdated = useOutdatedWorktrees(levels.includes("worktree") ? worktreeIds : NO_IDS);
   const tasksOf = useTasksOf(levels.includes("task") ? groupIds : NO_IDS);
-  return useMemo(() => ({ pending, groupsOf, worktreesOf, tasksOf }), [pending, groupsOf, worktreesOf, tasksOf]);
+  return useMemo(() => ({ pending, groupsOf, worktreesOf, worktreesOutdated, tasksOf }), [pending, groupsOf, worktreesOf, worktreesOutdated, tasksOf]);
 }
 
 /**

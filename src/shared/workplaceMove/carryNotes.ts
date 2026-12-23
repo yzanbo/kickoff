@@ -19,6 +19,7 @@ export function carryLines(carry: WorkplaceCarry): string[] {
     ...(carry.blocked.length ? [`移した先に同じ名前のファイルがあり、入らなかった新しいファイル: ${names(carry.blocked)}`] : []),
     ...(carry.untaken?.length ? [`移した先のマージの決まり（.gitattributes）のために入らず、移した先の中身のままのファイル: ${fileNames(carry.untaken)}`] : []),
     ...(carry.unstaged ? ["ステージの状態は元どおりではありません"] : []),
+    ...(carry.stage_only?.length ? [`ステージしたときだけの中身（作業フォルダの中身とは違うもの）が入らなかったファイル: ${fileNames(carry.stage_only)}`] : []),
     "持っていった変更の控えは、履歴の退避に残してあります",
   ];
 }
@@ -42,7 +43,12 @@ export function carryUntakenNote(untaken: readonly string[], backup: string): st
 
 /** 直すものはないが、入れ直したのでステージが外れたことの知らせ（AI に 1 回だけ伝える。git add した新しいファイルは、入れ直しても Git がステージに入れる） */
 export function carryUnstagedNote(carry: WorkplaceCarry): string {
-  return `持ってきた変更は${carry.untaken?.length ? "" : "全部"}入りましたが、もとからあるファイルのステージは外れています（git add していた新しいファイルは、ステージに入ったままです。先に直すものはありません）。${backupNote(carry.backup, false)}`;
+  return `持ってきた変更は${carry.untaken?.length || carry.stage_only?.length ? "" : "全部"}入りましたが、もとからあるファイルのステージは外れています（git add していた新しいファイルは、ステージに入ったままです。先に直すものはありません）。${backupNote(carry.backup, false)}`;
+}
+
+/** ステージしたときだけの中身が入らなかったことの知らせ（AI に 1 回だけ伝える） */
+export function carryStageOnlyNote(files: readonly string[], backup: string): string {
+  return `次のファイルは、ステージしたときの中身が作業フォルダの中身と違っていて、その中身は入っていません: ${fileNames(files, AI_FILES_MAX)}。要るなら git show ${backup}^2:<パス> で取り出してください（パスはリポジトリの一番上から）。`;
 }
 
 /** 頼まれた作業より先に直すことの知らせ（直し終えるまで、AI に送るたびに添える。files = まだ直っていないファイル） */

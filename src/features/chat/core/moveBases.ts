@@ -4,7 +4,7 @@ import { movingFromNote } from "@shared/chat/chatLive";
 import { chatName } from "@shared/chat/types";
 import { baseRefName, localRef, sameBranch } from "@shared/foundation/worktreeBase";
 import { Invalid } from "@/foundation/core/errors";
-import { gitCommonDir } from "@/foundation/core/workplace/reads";
+import { branchMatcher, gitCommonDir } from "@/foundation/core/workplace/reads";
 import type { ChatRunPort } from "./run/runner";
 import type { ChatStoreDeps } from "./stores";
 
@@ -18,22 +18,25 @@ export interface MoveBases {
 }
 
 export function createMoveBases({ runner, store }: { runner: Pick<ChatRunPort, "reservedBases" | "renameReservedBase">; store: Pick<ChatStoreDeps, "chats" | "projects"> }): MoveBases {
-  const holders = async (repo: string, refs: readonly string[]) => {
-    const found = runner.reservedBases().filter(({ ref }) => refs.some((other) => sameBranch(other, ref)));
-    if (found.length === 0) return [];
-    // ブランチの名前はリポジトリごとなので、ほかのリポジトリの同じ名前とは区別する（読めなければ同じものとして断る）
-    const common = await gitCommonDir(repo);
+  /** unreadable = 予約したチャットのリポジトリを読めないとき（外れたディスクなど）に、同じリポジトリとみなすか */
+  const holders = async (repo: string, refs: readonly string[], { unreadable }: { unreadable: boolean }) => {
+    const like = runner.reservedBases().filter(({ ref }) => refs.some((other) => sameBranch(other, ref)));
+    if (like.length === 0) return [];
+    // ブランチの名前はリポジトリごとなので、ほかのリポジトリの同じ名前とは区別する
+    const [common, same] = await Promise.all([gitCommonDir(repo), branchMatcher(repo)]);
+    const found = like.filter(({ ref }) => refs.some((other) => same(other, ref)));
     const held: { chatId: number; chat: string; ref: string }[] = [];
     for (const { chatId, ref } of found) {
       const chat = store.chats.get(chatId);
       const project = chat && store.projects.get(chat.project_id);
       if (!chat || !project) continue;
-      if ((await gitCommonDir(project.repo_path).catch(() => common)) === common) held.push({ chatId, chat: chatName(chat, "ui"), ref });
+      if ((await gitCommonDir(project.repo_path).catch(() => (unreadable ? common : null))) === common) held.push({ chatId, chat: chatName(chat, "ui"), ref });
     }
     return held;
   };
   const reservedBy: MoveBases["reservedBy"] = async (repo, refs) => {
-    const [held] = await holders(repo, refs);
+    // 分からなければ、消すのは断る
+    const [held] = await holders(repo, refs, { unreadable: true });
     return held ? { chat: held.chat, ref: held.ref } : null;
   };
   return {
@@ -44,7 +47,8 @@ export function createMoveBases({ runner, store }: { runner: Pick<ChatRunPort, "
       if (held) throw new Invalid(movingFromNote(baseRefName(held.ref), held.chat));
     },
     renamed: async (repo, from, to) => {
-      for (const { chatId, ref } of await holders(repo, [localRef(from)])) runner.renameReservedBase(chatId, ref, localRef(to));
+      // 分からなければ、ほかのリポジトリの予約かもしれないので書き換えない
+      for (const { chatId, ref } of await holders(repo, [localRef(from)], { unreadable: false })) runner.renameReservedBase(chatId, ref, localRef(to));
     },
   };
 }

@@ -2,6 +2,7 @@
 import type { ChatEventDataOf, WorkplaceCarry } from "@shared/chat/chatEvent";
 import type { Chat } from "@shared/chat/types";
 import { carryConflictNote } from "@shared/workplaceMove/carryNotes";
+import { stageOnlyFiles } from "@/foundation/core/workplace/carry";
 import { hashFiles, openCarryFiles, type CarryOutcome } from "@/foundation/core/workplace/carryApply";
 import { untakenFiles } from "@/foundation/core/workplace/carryUntaken";
 import { KICKOFF_NOTICE_HEAD } from "@/foundation/core/aiTools/lateAnswer";
@@ -21,9 +22,11 @@ export async function carryRecord(dir: string, outcome: CarryOutcome, backup: st
   // 調べられなくても、控えは残すので移すのは止めない
   const untaken = await untakenFiles(dir, { sha: backup }).catch((): string[] => []);
   if (outcome.kind === "clean" && untaken.length === 0) return null;
-  const left = { ...(untaken.length ? { untaken } : {}), backup };
-  if (outcome.kind !== "conflict") return { unresolved: [], blocked: [], unstaged: outcome.kind === "unstaged", ...left };
-  return { unresolved: await hashFiles(dir, outcome.unresolved), blocked: await hashFiles(dir, outcome.blocked), unstaged: outcome.unstaged, ...left };
+  const unstaged = outcome.kind === "unstaged" || (outcome.kind === "conflict" && outcome.unstaged);
+  const stageOnly = unstaged ? await stageOnlyFiles(dir, { sha: backup }).catch((): string[] => []) : [];
+  const left = { ...(untaken.length ? { untaken } : {}), ...(stageOnly.length ? { stage_only: stageOnly } : {}), backup };
+  if (outcome.kind !== "conflict") return { unresolved: [], blocked: [], unstaged, ...left };
+  return { unresolved: await hashFiles(dir, outcome.unresolved), blocked: await hashFiles(dir, outcome.blocked), unstaged, ...left };
 }
 
 /** 作業場所を移した区切り（記録の ID と中身） */

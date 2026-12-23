@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
-import { branchKey } from "@shared/foundation/worktreeBase";
-import { gitRepo } from "@/foundation/core/testing/gitRepo";
+import { gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
-import { branchesInUse, deepestWorkplace, forgetWorktrees, listWorktrees, newWorktreeProblem, removeWorktree, requireWorktree, resolveWorkdir } from "./worktrees";
+import { branchMatcher } from "./reads";
+import { branchesInUse, branchHolder, deepestWorkplace, forgetWorktrees, listWorktrees, newWorktreeProblem, otherSpellingHolder, removeWorktree, requireWorktree, resolveWorkdir } from "./worktrees";
 
 test("deepestWorkplace: いちばん深い作業場所。末尾の / や似た名前のフォルダで間違えない", () => {
   const wps = [{ path: "/r/app" }, { path: "/r/app/.wt/feat" }, { path: "/r/app-2" }];
@@ -75,7 +75,28 @@ test("本体が使っているブランチは、作業場所の答えの大文�
   const { dir, git } = gitRepo({ files: { "a.txt": "a\n" } });
   git("symbolic-ref", "HEAD", "refs/heads/Main");
   const inUse = await branchesInUse(dir);
-  assert.equal(inUse.get(branchKey("main"))?.main, true);
+  assert.deepEqual(inUse.map((used) => [used.branch, used.worktree.main]), [["Main", true]]);
+  // 名前の大文字・小文字を区別しないディスクのとおりに動かす
+  git("config", "core.ignorecase", "true");
+  assert.equal((await branchHolder(dir, "main"))?.main, true);
+  assert.equal((await otherSpellingHolder(dir, "main"))?.main, true);
+  assert.equal(await otherSpellingHolder(dir, "Main"), null, "同じ綴りなら git が見る");
+});
+
+test("大文字・小文字だけ違うブランチを別のものとして持てるリポジトリ（reftable・区別するディスク）では、使っていないほうを、使っているものと取り違えない", async () => {
+  const dir = tempDir();
+  const git = gitIn(dir);
+  git("init", "-q", "-b", "main", "--ref-format=reftable");
+  git("commit", "-q", "--allow-empty", "-m", "init");
+  git("branch", "Main");
+  git("config", "core.ignorecase", "true");
+  assert.equal(await branchHolder(dir, "Main"), null);
+  assert.equal((await branchHolder(dir, "main"))?.main, true);
+  const same = await branchMatcher(dir);
+  assert.deepEqual([same("Main", "main"), same("main", "main")], [false, true]);
+  const files = gitRepo({ files: { "a.txt": "a\n" } });
+  files.git("config", "core.ignorecase", "false");
+  assert.equal((await branchMatcher(files.dir))("Main", "main"), false);
 });
 
 test("新しいワークツリーの名前: もうあるブランチと、大文字・小文字だけ違う名前（「/」の前だけでも）は、理由を出して断る", async () => {

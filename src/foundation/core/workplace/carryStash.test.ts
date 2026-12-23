@@ -113,3 +113,71 @@ test("退避に入れる間にほかのチャットがコミットしていた�
   assert.equal(git("show", ":other.txt"), "other\n");
   assert.equal(git("show", ":staged.txt"), "after\n", "ステージは、外している途中のまま");
 });
+
+/** 退避ができた直後（作業ツリーから外す前）に、main を ahead のコミットへ進める */
+function commitDuringStash(dir: string, git: ReturnType<typeof gitRepo>["git"], file: string) {
+  git("branch", "ahead");
+  const ahead = path.join(tempDir(), "ahead");
+  git("worktree", "add", "-q", ahead, "ahead");
+  commitFile(ahead, file, "ほかのチャットのコミット\n", "ほか");
+  const hook = path.join(dir, ".git/hooks/reference-transaction");
+  fs.writeFileSync(hook, '#!/bin/sh\n[ "$1" = committed ] && grep -q refs/stash && git update-ref refs/heads/main refs/heads/ahead\nexit 0\n', { mode: 0o755 });
+  return () => fs.rmSync(hook);
+}
+
+const failureOf = (dir: string) => stashForCarry(dir).then(() => null, (e: unknown) => e);
+
+test("退避に入れる間にほかのチャットがコミットし、作業ツリーはそろっていても、ステージだけにあった中身が消えたら、退避を残して投げる", async () => {
+  const { dir, git } = gitRepo({ files: { "a.txt": "a\n", "other.txt": "other\n" } });
+  const write = (text: string) => fs.writeFileSync(path.join(dir, "a.txt"), text);
+  write("staged\n");
+  git("add", "a.txt");
+  write("after\n");
+  // 足してから消した新しいファイルも、中身はステージだけにある
+  fs.writeFileSync(path.join(dir, "add.txt"), "add\n");
+  git("add", "add.txt");
+  fs.rmSync(path.join(dir, "add.txt"));
+  const done = commitDuringStash(dir, git, "other.txt");
+  // 退避を作ったあとの、変更を外すところだけを失敗させ、そのあとで作業ツリーの中身だけを元に戻す
+  afterStashPush(dir, `git reset -q; echo after > a.txt; code=1`);
+  const failure = await failureOf(dir);
+  done();
+  assert.ok(failure instanceof HalfStashed);
+  assert.deepEqual(failure.files, ["a.txt", "add.txt"]);
+  assert.equal(git("show", `${failure.carried.sha}^2:a.txt`), "staged\n");
+});
+
+test("コミットの中身のままでも「変更あり」と出るファイル（改行の決まりをあとから変えた）があれば、そのファイルの変更も含めて元のとおりに戻し、名前を挙げて断る", async () => {
+  const { dir, git } = gitRepo({ files: { "crlf.txt": "1\r\n2\r\n", "edited.txt": "1\r\n2\r\n", "k.txt": "k\n" } });
+  commitFile(dir, ".gitattributes", "crlf.txt text eol=lf\nedited.txt text eol=lf\n", "決まり");
+  // git add -A は中身の決まりも当てるので、前のコミットの中身に戻す
+  git("reset", "-q", "--soft", "HEAD~1");
+  git("reset", "-q", "crlf.txt", "edited.txt");
+  git("commit", "-q", "-m", "決まりだけ");
+  const at = (name: string) => path.join(dir, name);
+  fs.writeFileSync(at("crlf.txt"), "1\r\n2\r\n");
+  fs.writeFileSync(at("edited.txt"), "1\r\nmine\r\n");
+  fs.writeFileSync(at("k.txt"), "mine\n");
+  git("add", "k.txt");
+  const before = git("status", "--porcelain");
+  assert.match(before, /^ M crlf\.txt$/m);
+  const failure = await failureOf(dir);
+  assert.ok(failure instanceof Error && !(failure instanceof HalfStashed));
+  assert.match(failure.message, /「変更あり」と出るファイル[^:]*: crlf\.txt、edited\.txt。/);
+  assert.deepEqual([git("status", "--porcelain"), git("stash", "list")], [before, ""]);
+  assert.deepEqual([fs.readFileSync(at("edited.txt"), "utf8").replaceAll("\r", ""), fs.readFileSync(at("k.txt"), "utf8")], ["1\nmine\n", "mine\n"]);
+});
+
+test("元の場所にも残っていると挙げるのは、同じ中身のものだけ（リンクを同じ名前のフォルダに置き換えて、リンクの先に同じ名前があっても挙げない）", async () => {
+  const outside = tempDir();
+  fs.writeFileSync(path.join(outside, "in.txt"), "ほか\n");
+  const { dir, git } = gitRepo({ files: { "a.txt": "a\n" } });
+  fs.symlinkSync(outside, path.join(dir, "link"));
+  git("add", "-A");
+  git("commit", "-q", "-m", "link");
+  git("rm", "-q", "link");
+  fs.mkdirSync(path.join(dir, "link"));
+  fs.writeFileSync(path.join(dir, "link/in.txt"), "mine\n");
+  const carried = await stashForCarry(dir);
+  assert.deepEqual(carried?.left, []);
+});

@@ -33,7 +33,7 @@ export function worktreeBaseLabel(base: WorktreeStart): string {
 
 /**
  * 元に選べるもの: refs = 手元とリモートのブランチ（どれも完全な名前。最後のコミットが新しい順）、initial = その作業場所のはじめの元（まだコミットがなければ null）、
- * in_use = 本体など、決まった置き場所でない作業場所が使っていて、取り出せない手元のブランチ（決まった置き場所のものは、そのワークツリーを使う）
+ * in_use = 本体など、決まった置き場所でない作業場所が使っていて、取り出せない手元のブランチ（refs と同じ綴り。決まった置き場所のものは、そのワークツリーを使う）
  */
 export interface WorktreeBaseChoices {
   refs: string[];

@@ -8,13 +8,15 @@ import fs from "node:fs";
 import path from "node:path";
 import { AI_MOVE_WORKPLACE_TOOL, type AiWorkplaceTarget } from "@shared/workplaceMove/aiWorkplace";
 import type { Chat } from "@shared/chat/types";
-import { localRef, sameBranch, worktreeBaseLabel, type WorktreeStart } from "@shared/foundation/worktreeBase";
+import { isLocalRef, localRef, worktreeBaseLabel, type WorktreeStart } from "@shared/foundation/worktreeBase";
 import { submodulesNote } from "@shared/workplaceMove/carryNotes";
 import { COMMON_PROJECT_LABEL, COMMON_WORKDIR_LABEL, isCommonProject } from "@shared/projects/kinds";
 import type { AiApprovalCard, AiApprovalDecision } from "@/foundation/core/aiTools/tool";
 import { approveAiWrite, isOtherProjectWrite, moveTargetProject, workdirOf, type ChatStoreDeps } from "@/features/chat/core/index";
 import { findBaseByName, resolveBase } from "@/foundation/core/workplace/bases";
 import { carryChanges, carryRefusal } from "@/foundation/core/workplace/carry";
+import { keepMoveBase } from "@/foundation/core/workplace/carryBackup";
+import { branchMatcher } from "@/foundation/core/workplace/reads";
 import { listWorktrees, newWorktreeProblem } from "@/foundation/core/workplace/worktrees";
 import { newWorktreeLabel, type WorkplaceMovePlan } from "./reserve";
 import { busyChatsIn, CHILD_PROJECT_MOVE_REFUSAL, terminalLabel } from "./target";
@@ -58,6 +60,8 @@ export interface AiWorkplaceDeps {
   reservations: { reserve(chatId: number, plan: WorkplaceMovePlan): boolean; cancel(chatId: number): boolean; finishing(chatId: number): boolean; reservedFolders(): Set<string> };
   isBusy: (chatId: number) => boolean;
   terminals: WorkplaceUserMoveDeps["terminals"];
+  /** いまの時刻（元のコミットを指しておく参照を消す時を数える） */
+  now: () => number;
 }
 
 /** 承認の一覧に並べるファイルの数の上限（残りは数だけ） */
@@ -103,8 +107,8 @@ async function reserveProjectMove(deps: AiWorkplaceDeps, chat: Chat, input: AiWo
 
 /** 選んだ元のいまのコミット。元がない・移すより先に片付ける（そのときには元のブランチがもうない）なら断る */
 async function usableBase(repo: string, base: WorktreeStart, reservedFolders: () => Set<string>): Promise<string> {
-  const [{ sha }, list] = await Promise.all([resolveBase(repo, base), listWorktrees(repo)]);
-  if (base.kind === "branch" && list.some((w) => w.branch !== null && sameBranch(localRef(w.branch), base.ref) && reservedFolders().has(w.path)))
+  const [{ sha }, list, same] = await Promise.all([resolveBase(repo, base), listWorktrees(repo), branchMatcher(repo)]);
+  if (base.kind === "branch" && list.some((w) => w.branch !== null && same(localRef(w.branch), base.ref) && reservedFolders().has(w.path)))
     throw new Error(`元のブランチ「${worktreeBaseLabel(base)}」のワークツリーは片付けを予約していて、移す前にブランチごと消えます。ほかの元を選んでください`);
   return sha;
 }
@@ -181,6 +185,9 @@ export function createAiWorkplaceTools(deps: AiWorkplaceDeps, chatId: number): A
       }
 
       const replaced = deps.reservations.reserve(chatId, plan);
+      const { baseSha, body: { new_worktree_base: chosen } } = plan;
+      // 手元のブランチは Kickoff からは消せないようにしているので、指しておくのはリモートのブランチのコミットだけ
+      if (baseSha !== undefined && chosen?.kind === "branch" && !isLocalRef(chosen.ref)) await keepMoveBase(project.repo_path, baseSha, deps.now()).catch(() => {});
       const running = runningTerminals(deps, dir, project.id);
       const target = plan.body.new_worktree_branch ? undefined : plan.body.worktree_path;
       const busy = busyChatsIn(store, deps.isBusy, project.id, chatId, target);

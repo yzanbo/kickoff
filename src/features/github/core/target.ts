@@ -4,6 +4,7 @@ import { headRemoteOf } from "@shared/foundation/tracking";
 import type { GitHubRemote } from "@shared/git/types";
 import { git } from "@/foundation/core/workplace/git";
 import { branchTrackingOf, listRemotes } from "@/foundation/core/workplace/reads";
+import type { LinkedRemote } from "@/features/worktrees/core";
 
 /**
  * remote の URL から GitHub のホストと「持ち主/名前」を読む（hosts にないホストなら null。https・ssh://・git@ の形。純粋な関数）。
@@ -102,15 +103,15 @@ export function isPrFrom(head: PrHead, pr: { head_owner: string; is_cross: boole
 }
 
 /**
- * プロジェクトの連携先の remote の名前（なければ null）。origin か upstream が GitHub でないときに、ほかの GitHub の remote を最後の手段で選んだだけなら null にする
- * （ほかの人の fork や写しのことがあり、その古いブランチをマージ先として比べると、マージ済みかを取り違える）
+ * プロジェクトの連携先の remote（なければ null）。origin か upstream が GitHub でないときに、ほかの GitHub の remote を最後の手段で選んだだけなら sure を false にする
+ * （ほかの人の fork や写しのことがあり、その古いブランチを既定のブランチとして比べると、マージ済みかを取り違える）
  */
-export async function linkedRemoteName(repo: string, chosen: string | null): Promise<string | null> {
+export async function linkedRemoteOf(repo: string, chosen: string | null): Promise<LinkedRemote | null> {
   const [{ remotes, ghDefault }, all] = await Promise.all([readGitHubRemotes(repo), listRemotes(repo)]);
   const name = pickGitHubRemote(remotes, ghDefault, chosen)?.name ?? null;
   const usual = ["origin", "upstream"];
-  if (name === null || name === chosen || name === ghDefault || usual.includes(name)) return name;
-  return all.some((r) => usual.includes(r)) ? null : name;
+  if (name === null) return null;
+  return { name, sure: name === chosen || name === ghDefault || usual.includes(name) || !all.some((r) => usual.includes(r)) };
 }
 
 /** プロジェクトの連携先（git の remote を読んで決める） */

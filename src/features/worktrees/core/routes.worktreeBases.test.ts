@@ -149,3 +149,10 @@ test("ブランチごとゴミ箱へ入れて戻しても、何から作った�
   const back = (await api("GET /api/projects/:projectId/git/worktrees", { params })).body.find((w) => w.branch === "feat/x");
   assert.equal(back?.base?.name, "base");
 });
+
+test("元の一覧: 使っているブランチは、作業場所の答えの綴りが違っていても、一覧と同じ綴りで返す", async () => {
+  const { git, bases } = setupBases();
+  git("config", "core.ignorecase", "true");
+  git("symbolic-ref", "HEAD", "refs/heads/Main");
+  assert.deepEqual((await bases()).body.in_use, ["refs/heads/main"]);
+});

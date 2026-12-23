@@ -8,17 +8,17 @@ import { workplaceFiles } from "@/foundation/core/files/folderFiles";
 import { assertBranchName, caseTwinProblem, currentBranch, hasRef, isAncestor, readStashes } from "@/foundation/core/workplace/reads";
 import { gitOperation } from "@/foundation/core/workplace/operation";
 import { dropStash } from "@/foundation/core/workplace/stashes";
-import { branchHolder } from "@/foundation/core/workplace/worktrees";
-import { assertNoOperation, assertRefName, conflictedFiles, DONE, local, NETWORK_TIMEOUT, requireTracked, runStoppable, splitRemoteBranch, type BranchActionRunner } from "./actionKit";
+import { branchHolder, otherSpellingHolder, repoTop } from "@/foundation/core/workplace/worktrees";
+import { assertNoOperation, assertRefName, conflictedFiles, DONE, local, NETWORK_TIMEOUT, requireTracked, runStoppable, splitRemoteBranch, type AssertDeletable, type BranchActionRunner } from "./actionKit";
 import { COMMIT_ACTIONS } from "./commitActions";
 import { forcePush } from "./forcePush";
 import { pushTo } from "./push";
 
-/** 新しいブランチ名として使えるか（git の決まり。使えなければ理由を投げる） */
-async function assertNewBranchName(repo: string, name: string): Promise<void> {
+/** 新しいブランチ名として使えるか（git の決まり。使えなければ理由を投げる）。renaming = 名前を変える元 */
+async function assertNewBranchName(repo: string, name: string, renaming?: string): Promise<void> {
   assertRefName(name);
   await assertBranchName(name);
-  const twin = await caseTwinProblem(repo, name);
+  const twin = await caseTwinProblem(repo, name, { renaming });
   if (twin) throw new Invalid(twin);
   if (await hasRef(repo, `refs/heads/${name}`)) throw new Invalid(`同じ名前のブランチがあります: ${name}`);
 }
@@ -49,16 +49,20 @@ async function mergeName(repo: string, ref: string): Promise<string> {
   return (await git(repo).text(["rev-parse", "--abbrev-ref=strict", ref])) || ref;
 }
 
-/** その操作で消えるブランチ（完全な名前。リモートのブランチを消すと、手元の控えも消える。消さない操作なら空） */
-export async function deletedRefs(repo: string, a: GitBranchAction): Promise<string[]> {
-  if (a.action === "delete_remote_branch") return [remoteRef(a.remote_branch)];
-  if (a.action !== "delete_branch") return [];
-  return [localRef(assertRefName(a.branch)), ...(a.remote ? [(await requireTracked(repo, a.branch)).ref] : [])];
+/** 大文字・小文字の違う綴りで取り出している作業場所があれば断る（git は断らずに進め、そこの作業ツリーを壊す） */
+async function assertNoOtherSpelling(repo: string, branch: string): Promise<void> {
+  const holder = await otherSpellingHolder(repo, assertRefName(branch));
+  if (holder) throw new Invalid(`ブランチ「${branch}」を、作業場所（${holder.root}）が「${holder.branch}」という綴りで取り出しています。そこで git switch ${branch} を実行してから、やり直してください`);
 }
 
 /** ブランチ・タグ・コミットの操作の表（履歴の左の一覧・コミットのチップ・コミットの右クリック。プッシュして PR を作るのは github の POST …/git/pr） */
 export const BRANCH_ACTIONS: { [A in GitBranchAction["action"]]: BranchActionRunner<A> } = {
-  checkout: (repo, a) => local(repo, ["switch", "-q", assertRefName(a.branch)]),
+  checkout: async (repo, a) => {
+    const holder = await otherSpellingHolder(repo, assertRefName(a.branch));
+    // ここが違う綴りで取り出しているだけなら、正しい綴りに直る
+    if (holder && holder.root !== (await repoTop(repo))) throw new Invalid(`ブランチ「${a.branch}」は作業場所（${holder.root}）が取り出しているので、ここでは取り出せません`);
+    return local(repo, ["switch", "-q", a.branch]);
+  },
   checkout_remote: async (repo, a) => {
     await assertNewBranchName(repo, a.name);
     return local(repo, ["switch", "-q", "-c", a.name, "--track", remoteRef(a.remote_branch)]);
@@ -68,6 +72,7 @@ export const BRANCH_ACTIONS: { [A in GitBranchAction["action"]]: BranchActionRun
     const { ref } = await requireTracked(repo, a.branch);
     if ((await currentBranch(repo)) === a.branch) return local(repo, ["merge", "-q", "--ff-only", ref]);
     // いまのブランチでなければ、作業場所を変えずにブランチだけを早送りする（早送りできなければ git が断る）
+    await assertNoOtherSpelling(repo, a.branch);
     return local(repo, ["fetch", "-q", ".", `${ref}:refs/heads/${a.branch}`]);
   },
   pull: async (repo, a, net) => {
@@ -78,6 +83,7 @@ export const BRANCH_ACTIONS: { [A in GitBranchAction["action"]]: BranchActionRun
       return runStoppable(repo, ["pull", "-q", "--no-rebase", "--no-edit", remote, `refs/heads/${branch}`], net);
     }
     // いまのブランチでなければ、取ってきて早送りだけする（分かれていれば git が断る）
+    await assertNoOtherSpelling(repo, a.branch);
     await net.run(["fetch", "-q", remote, `refs/heads/${branch}:refs/heads/${a.branch}`]);
     return DONE;
   },
@@ -115,21 +121,25 @@ export const BRANCH_ACTIONS: { [A in GitBranchAction["action"]]: BranchActionRun
   },
   rename_branch: async (repo, a) => {
     assertRefName(a.branch);
-    await assertNewBranchName(repo, a.name);
+    await assertNewBranchName(repo, a.name, a.branch);
+    await assertNoOtherSpelling(repo, a.branch);
     return local(repo, ["branch", "-m", a.branch, a.name]);
   },
-  delete_branch: async (repo, a, net) => {
+  delete_branch: async (repo, a, net, assertDeletable) => {
     assertRefName(a.branch);
     // リモートのブランチも消すなら、手元を消す前に相手を決める（決められなければ、手元も消さずに断る）
     const tracked = a.remote ? await requireTracked(repo, a.branch) : null;
     const holder = await branchHolder(repo, a.branch);
     if (holder) throw new Invalid(`ブランチ「${a.branch}」を作業場所（${holder.root}）が取り出しているので消せません`);
+    await assertDeletable([localRef(a.branch), ...(tracked ? [tracked.ref] : [])]);
     await git(repo).run(["branch", a.force ? "-D" : "-d", a.branch]);
     if (tracked) await net.run(["push", "-q", tracked.to.remote, "--delete", `refs/heads/${tracked.to.branch}`]);
     return DONE;
   },
-  delete_remote_branch: async (repo, a, net) => {
+  delete_remote_branch: async (repo, a, net, assertDeletable) => {
     const { remote, branch } = await splitRemoteBranch(repo, assertRefName(a.remote_branch));
+    // 消すと、手元の控えも消える
+    await assertDeletable([remoteRef(a.remote_branch)]);
     await net.run(["push", "-q", remote, "--delete", `refs/heads/${branch}`]);
     return DONE;
   },
@@ -154,7 +164,8 @@ export const BRANCH_ACTIONS: { [A in GitBranchAction["action"]]: BranchActionRun
   stash_pop: async (repo, a) => {
     await requireStash(repo, a.hash);
     const done = await runStoppable(repo, ["stash", "apply", "-q", a.hash]);
-    if (done.conflicts.length === 0) await dropStash(repo, a.hash);
+    if (done.conflicts.length > 0) return done;
+    if (!(await dropStash(repo, a.hash).catch(() => false))) throw new Conflict("変更は戻しましたが、退避を消せなかったので、一覧に残っています。もう一度戻すと同じ変更を重ねて入れることになるので、中身を確かめてから「削除」で消してください");
     return done;
   },
   stash_apply: async (repo, a) => {
@@ -170,9 +181,9 @@ export const BRANCH_ACTIONS: { [A in GitBranchAction["action"]]: BranchActionRun
 };
 
 /** ブランチ・タグの操作を 1 つ行う。衝突して止まったら、衝突したファイルを返す（止まっていなければ空）。remote に触る操作は remoteGit で */
-export function runBranchAction(repo: string, a: GitBranchAction, remoteGit: RemoteGit): Promise<{ conflicts: string[] }> {
+export function runBranchAction(repo: string, a: GitBranchAction, remoteGit: RemoteGit, assertDeletable: AssertDeletable): Promise<{ conflicts: string[] }> {
   const run = BRANCH_ACTIONS[a.action] as BranchActionRunner<GitBranchAction["action"]>;
-  return run(repo, a, remoteGit(repo, { timeout: NETWORK_TIMEOUT }));
+  return run(repo, a, remoteGit(repo, { timeout: NETWORK_TIMEOUT }), assertDeletable);
 }
 
 /** 画面で選んだ退避が、まだ一覧にあるか（ほかの作業場所が、もう戻した・消したかもしれない） */

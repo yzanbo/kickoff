@@ -95,6 +95,18 @@ test("origin とは別の名前のリモートが PR の連携先なら、そこ
   assert.deepEqual(await t.base(), mergedTo("main", { pending: 1 }));
 });
 
+test("origin・upstream が GitHub でなければ、ほかの GitHub のリモートに取ってきたマージ先も見る", async () => {
+  const t = await setupMerged();
+  const merge_commit = t.commit("main", "squash");
+  await t.found({ into: "main", head_sha: t.sha("base"), merge_commit });
+  t.git("reset", "-q", "--hard", "HEAD~1");
+  t.git("remote", "set-url", "origin", "https://gitlab.com/o/r.git");
+  t.git("remote", "add", "company", "https://github.com/o/r.git");
+  assert.deepEqual(await t.base(), mergedTo("main", { into_state: "behind", pending: null }));
+  t.git("update-ref", "refs/remotes/company/main", merge_commit);
+  assert.deepEqual(await t.base(), mergedTo("main", { pending: 1 }));
+});
+
 test("同じ PR でも、フェッチする前は「最新でない」、したあとは数を出す（手元の main が古くても、origin/main にあれば数える）", async () => {
   const t = await setupMerged();
   const merge_commit = t.commit("main", "squash");

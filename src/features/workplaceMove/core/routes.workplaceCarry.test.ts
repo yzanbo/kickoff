@@ -4,7 +4,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { onTestFinished, test } from "vitest";
 import { setup } from "@/app/core/testing/testServer";
+import { failingGit } from "@/foundation/core/testing/failingGit";
 import { commitFile, gitIn } from "@/foundation/core/testing/gitRepo";
+import { workplaceMoveNote } from "@shared/workplaceMove/workplaceMoves";
 import { chatOf, eventsOf } from "@/features/chat/core/testing";
 import { mainChat } from "@/features/workplaceMove/core/testing";
 
@@ -48,12 +50,22 @@ test("そのまま入ったときも控えを残す（退避の一覧には残�
   assert.equal(git("show", `${sha}:a.txt`), "mine\n");
 });
 
-const TOUCHED: [string, (ctx: Ctx, wt: string) => void][] = [
+/** 同じリポジトリの、ほかのプロジェクト */
+const otherProject = (ctx: Ctx, repo_path: string) => ctx.store.projects.create({ name: "別", repo_path, provider: "claude" });
+
+const TOUCHED: [string, (ctx: Ctx, wt: string) => unknown][] = [
   ["変更した", (_ctx, wt) => fs.writeFileSync(path.join(wt, "a.txt"), "ほかの変更\n")],
   ["新しいファイルを足した", (_ctx, wt) => fs.writeFileSync(path.join(wt, "other.txt"), "ほか\n")],
   ["無視しているファイルを足した", (_ctx, wt) => fs.writeFileSync(path.join(wt, "secret.env"), "ほか\n")],
   ["同じコミットのほかのブランチに切り替えた", (_ctx, wt) => void gitIn(wt)("switch", "-q", "-c", "feat/keep")],
   ["コミットした", (_ctx, wt) => commitFile(wt, "other.txt", "ほか\n", "ほか")],
+  ["持っていった変更をさらに書き換えた", (_ctx, wt) => fs.writeFileSync(path.join(wt, "b.txt"), "もっと\n")],
+  ["持っていった変更をそのままコミットした", (_ctx, wt) => void gitIn(wt)("commit", "-q", "-am", "mine")],
+  ["様子を読めなくなった", (_ctx, wt) => fs.writeFileSync(path.join(wt, ".git"), "こわれた\n")],
+  ["別のプロジェクトのチャットの作業場所になった", (ctx, wt) => void ctx.store.chats.create({ project_id: otherProject(ctx, path.join(ctx.project.repo_path, "app")).id, provider: "claude", title: "ほか", status: "completed", worktree_path: wt })],
+  ["別のプロジェクトのフォルダになった", (ctx, wt) => void otherProject(ctx, wt)],
+  ["ターミナルを開いた", (ctx, wt) => ctx.call("POST", "/api/terminals", { key: "t1", cwd: wt, cols: 80, rows: 24, owner: "wc:1", start: null, meta: { project_id: ctx.project.id, title: "zsh" } })],
+  ["作ったブランチを元に、ほかのチャットが移る予約をした", (ctx) => void (ctx.moveBases.reservedBy = async (_repo, refs) => (refs.includes("refs/heads/feat/used") ? { chat: "ほか", ref: refs[0] } : null))],
   ["ほかのチャットの作業場所になった", (ctx, wt) => void ctx.store.chats.create({ project_id: ctx.project.id, provider: "claude", title: "ほか", status: "completed", worktree_path: wt })],
 ];
 
@@ -62,9 +74,9 @@ for (const [name, touch] of TOUCHED) {
     const { ctx, chatId, repo, git, write } = await movable({ "a.txt": "a\n", "b.txt": "b\n", ".gitignore": "*.env\n" });
     write("b.txt", "mine\n");
     let wt = "";
-    ctx.provider.onCopy = () => {
+    ctx.provider.onCopy = async () => {
       wt = git("worktree", "list", "--porcelain").match(/^worktree (.*feat-used)$/m)?.[1] ?? "";
-      touch(ctx, wt);
+      await touch(ctx, wt);
     };
     ctx.provider.copyError = "壊れています";
     const res = await moveTo(ctx, chatId, "feat/used");
@@ -107,4 +119,67 @@ test("外せなかった新しいファイルがあるまま移せなかった�
   assert.equal(res.status, 400);
   assert.doesNotMatch(res.body.error, /戻せませんでした/);
   assert.deepEqual([fs.readFileSync(path.join(repo, "a.txt"), "utf8"), git("stash", "list")], ["mine\n", ""]);
+});
+
+test("移せず、元の場所へ戻せたかも調べられなければ、退避を消さずに残して知らせる", async () => {
+  const { ctx, chatId, git, write } = await movable({ "a.txt": "a\n" });
+  write("a.txt", "mine\n");
+  let pass = () => {};
+  ctx.provider.onCopy = () => void (pass = failingGit("*stash*apply*", "*restore*", "*diff*"));
+  ctx.provider.copyError = "壊れています";
+  const res = await moveTo(ctx, chatId, "feat/unsure");
+  pass();
+  assert.equal(res.status, 400);
+  assert.match(res.body.error, /元の場所へ戻せませんでした/);
+  assert.equal(git("show", "stash@{0}:a.txt"), "mine\n");
+});
+
+test("ステージの状態を戻せないとき、ステージだけにあった中身が入らなかったファイルを挙げ、全部入ったとは伝えない", async () => {
+  const { ctx, chatId, repo, git, write } = await movable({ "a.txt": "1\n2\n3\n", "b.txt": "b\n" });
+  git("switch", "-q", "-c", "theirs");
+  commitFile(repo, "a.txt", "1\ntheirs\n3\n", "theirs");
+  git("switch", "-q", "main");
+  write("a.txt", "1\nstaged\n3\n");
+  git("add", "a.txt");
+  write("a.txt", "1\n2\n3\n");
+  write("b.txt", "mine\n");
+  const res = await moveTo(ctx, chatId, "feat/stage", "refs/heads/theirs");
+  assert.equal(res.status, 200);
+  assert.deepEqual([res.body.carry.stage_only, res.body.carry.unstaged, res.body.carry.unresolved], [["a.txt"], true, []]);
+  assert.equal(git("show", `${res.body.carry.backup}^2:a.txt`), "1\nstaged\n3\n");
+  const moved = (await eventsOf(ctx, chatId)).findLast((e) => e.type === "workplace_moved");
+  assert.ok(moved?.type === "workplace_moved");
+  const note = workplaceMoveNote(moved.data);
+  assert.doesNotMatch(note, /全部入りました/);
+  assert.match(note, /その中身は入っていません: a\.txt。/);
+});
+
+test("移せなかったとき、待つ間にほかのチャットが書き換えたファイルがあっても、ほかの変更は（ステージの状態ごと）元の場所へ戻す", async () => {
+  const { ctx, chatId, repo, git, write } = await movable({ "a.txt": "a\n", "b.txt": "b\n", "c.txt": "c\n" });
+  write("a.txt", "mine\n");
+  write("b.txt", "mine\n");
+  git("add", "b.txt");
+  ctx.provider.onCopy = () => write("a.txt", "ほか\n");
+  ctx.provider.copyError = "壊れています";
+  const res = await moveTo(ctx, chatId, "feat/back");
+  assert.equal(res.status, 400);
+  assert.match(res.body.error, /戻らなかったファイル: a\.txt/);
+  assert.equal(fs.readFileSync(path.join(repo, "a.txt"), "utf8"), "ほか\n");
+  assert.equal(git("status", "--porcelain"), " M a.txt\nM  b.txt\n");
+  assert.equal(git("show", "stash@{0}:a.txt"), "mine\n");
+});
+
+test("移せなかったとき、待つ間にほかのチャットがステージした中身があれば、戻すために捨てない", async () => {
+  const { ctx, chatId, git, write } = await movable({ "a.txt": "a\n", "c.txt": "c\n" });
+  write("a.txt", "mine\n");
+  ctx.provider.onCopy = () => {
+    write("a.txt", "ほか\n");
+    write("c.txt", "ほか\n");
+    git("add", "c.txt");
+    write("c.txt", "c\n");
+  };
+  ctx.provider.copyError = "壊れています";
+  assert.equal((await moveTo(ctx, chatId, "feat/back")).status, 400);
+  assert.equal(git("show", ":c.txt"), "ほか\n");
+  assert.equal(git("show", "stash@{0}:a.txt"), "mine\n");
 });

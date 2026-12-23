@@ -24,8 +24,8 @@ export interface WorkplaceMovePlan {
   projectId?: number;
 }
 
-export interface WorkplaceMoveRunDeps extends Pick<WorkplaceUserMoveDeps, "terminals" | "workplace" | "now"> {
-  store: Pick<ChatStoreDeps, "chats" | "events" | "projects">;
+export interface WorkplaceMoveRunDeps extends Pick<WorkplaceUserMoveDeps, "terminals" | "workplace" | "now" | "moveBases"> {
+  store: WorkplaceUserMoveDeps["store"] & Pick<ChatStoreDeps, "events">;
   runner: Pick<ChatRunPort, "isBusy" | "occupiedBy" | "live" | "reservedFolders" | "reserveAtTurnEnd" | "continuation">;
   /** 作業場所を移す関数（move.ts の createMover） */
   move: ReturnType<typeof createMover>;
@@ -68,7 +68,7 @@ export function reserveMove(deps: WorkplaceMoveRunDeps, chatId: number, reserved
       plan = withBase(plan, to);
       return { label: plan.label, shown: shown() };
     },
-    run: ({ done, current, commit }) => runReservedMove(deps, chatId, plan, { afterFinish: done.includes("finish_worktree"), current, commit }),
+    run: ({ done, current, commit }) => runReservedMove(deps, chatId, () => plan, { afterFinish: done.includes("finish_worktree"), current, commit }),
     skipped: () => notMovedNotice(plan),
     cancelled: () => cancelledNote(plan),
   };
@@ -89,13 +89,14 @@ function notMovedNotice(plan: WorkplaceMovePlan): string {
 }
 
 /**
- * 最後まで終わった作業の終わり（段階 settling）に、予約どおり移す。片付けの予約が同じチャットにあれば、先にそれを済ませてある（afterFinish）。
+ * 最後まで終わった作業の終わり（段階 settling）に、予約どおり移す。latest = いまの予約（元のブランチの名前が変わると替わる）。片付けの予約が同じチャットにあれば、先にそれを済ませてある（afterFinish）。
  * 移せたら続きの指示を置く（placeContinuation）。移せなければお知らせを残し、続きは送らない。
  * 用意の間に取り消された・終了に入ったなら、用意を元に戻して移さない（会話を写し始めたら取り消しは断る。commit）。移すチャット（子チャットごと移すときは子も）・移す先の作業場所が片付け中なら、1 つも移さずに wait（片付けが終わったらもう一度）。
  * このあと殻がいつもの作業の終わりの処理（圧縮・預かった「いま」・送信待ち）を続ける
  */
-async function runReservedMove(deps: WorkplaceMoveRunDeps, chatId: number, plan: WorkplaceMovePlan, { afterFinish, current, commit }: { afterFinish: boolean; current(): boolean; commit(): boolean }): Promise<"done" | "wait"> {
+async function runReservedMove(deps: WorkplaceMoveRunDeps, chatId: number, latest: () => WorkplaceMovePlan, { afterFinish, current, commit }: { afterFinish: boolean; current(): boolean; commit(): boolean }): Promise<"done" | "wait"> {
   const { store, runner } = deps;
+  const plan = latest();
   let committed = false;
   /** ここから先は戻せない（取り消された・終了に入ったなら投げる。理由は、下の catch が committed と current で見分ける） */
   const confirm = () => {
@@ -129,7 +130,11 @@ async function runReservedMove(deps: WorkplaceMoveRunDeps, chatId: number, plan:
       const target = body.new_worktree_branch ? undefined : body.worktree_path;
       const busy = busyChatsIn(store, isBusy, project.id, chatId, target);
       const running = runningTerminals(deps, dir, project.id).map(terminalLabel);
-      const { input, steps } = await planUserWorkplaceMove({ store, reservedFolders: () => runner.reservedFolders(), terminals: deps.terminals, workplace: deps.workplace, now: deps.now }, chat, project, body, "ai");
+      const { input, steps } = await planUserWorkplaceMove({ store, reservedFolders: () => runner.reservedFolders(), terminals: deps.terminals, workplace: deps.workplace, now: deps.now, moveBases: deps.moveBases }, chat, project, body, {
+        reason: "ai",
+        // 用意の間に、元のブランチの名前が変わることがある
+        base: () => (gone === null ? latest().body.new_worktree_base : body.new_worktree_base) ?? null,
+      });
       if (!current()) return "done";
       await deps.move(chatId, { ...input, ...(running.length ? { running } : {}), ...(busy ? { busy } : {}), ...(afterFinish ? { afterFinish: true } : {}), ...(gone === null ? {} : { baseGone: gone }) }, { ...steps, confirm });
     } else confirm();
@@ -138,7 +143,7 @@ async function runReservedMove(deps: WorkplaceMoveRunDeps, chatId: number, plan:
   } catch (e) {
     if (e instanceof WorkplaceHeld) return "wait";
     if (!committed && !current()) return "done";
-    store.events.add(chatId, { type: "notice", message: `AI が予約した「${plan.label}へ移る」ができませんでした（${errorMessage(e)}）。元の作業場所のまま、続きの指示は送りません` });
+    store.events.add(chatId, { type: "notice", message: `AI が予約した「${latest().label}へ移る」ができませんでした（${errorMessage(e)}）。元の作業場所のまま、続きの指示は送りません` });
   }
   return "done";
 }

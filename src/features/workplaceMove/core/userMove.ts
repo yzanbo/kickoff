@@ -2,15 +2,17 @@
 // 移す先の決め方（本体・いまあるワークツリー・新しいワークツリー）・変更を持っていく・移せないとき
 import fs from "node:fs";
 import type { Chat } from "@shared/chat/types";
+import type { WorktreeBase } from "@shared/foundation/worktreeBase";
 import type { WorkplaceMoveBody, WorkplaceMoveCheck } from "@shared/workplaceMove/types";
 import type { Project } from "@shared/projects/types";
 import { isCommonProject } from "@shared/projects/kinds";
 import { fileNames } from "@shared/foundation/fileNames";
-import { applyCarry, carryChanges, carryMissing, carryRefusal, unresolvedFiles, type CarriedChanges } from "@/foundation/core/workplace/carry";
+import { applyCarry, carryChanges, carryMissing, carryRefusal, diffNames, unresolvedFiles, type CarriedChanges } from "@/foundation/core/workplace/carry";
 import { dropStash } from "@/foundation/core/workplace/stashes";
 import { applyCarryTo } from "@/foundation/core/workplace/carryApply";
 import { keepCarryBackup } from "@/foundation/core/workplace/carryBackup";
-import { HalfStashed, stashForCarry, type StashedChanges } from "@/foundation/core/workplace/carryStash";
+import { git } from "@/foundation/core/workplace/git";
+import { HalfStashed, restoreStashed, stashForCarry, type StashedChanges } from "@/foundation/core/workplace/carryStash";
 import type { WorkplaceKit } from "@/foundation/core/workplace/kit";
 import { findWorktree, newWorktreeProblem, worktreePathFor } from "@/foundation/core/workplace/worktrees";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
@@ -59,14 +61,14 @@ export async function workplaceMoveCheck(deps: WorkplaceUserMoveDeps, chat: Chat
 
 /**
  * 画面から移すときの、移す先と移す前後の手順を決める（確かめは移す関数 move の前に済ませる）。
- * 新しいワークツリーは選んだ元から作り、元を省いたらこのチャットのいまの作業場所のブランチから作る。持っていくのは新しいワークツリーのときだけ
+ * 新しいワークツリーは選んだ元（base。作る直前に読む）から作り、元を省いたらこのチャットのいまの作業場所のブランチから作る。持っていくのは新しいワークツリーのときだけ
  */
 export async function planUserWorkplaceMove(
   deps: WorkplaceUserMoveDeps,
   chat: Chat,
   project: Project,
   body: WorkplaceMoveBody,
-  reason: "user" | "ai" = "user",
+  { reason = "user", base = () => body.new_worktree_base ?? null }: { reason?: "user" | "ai"; base?: () => WorktreeBase | null } = {},
 ): Promise<{ input: WorkplaceMoveInput; steps?: WorkplaceMoveSteps }> {
   // 共通にはワークツリーを作らせない（チャットを作るときの 409 と同じ扱い）
   if (isCommonProject(project)) throw new Conflict(COMMON_BLOCKED);
@@ -109,7 +111,7 @@ export async function planUserWorkplaceMove(
     input: { worktreePath, reason },
     steps: {
       before: async () => {
-        await deps.workplace.creator().createWorktree({ projectId: project.id, repoPath: project.repo_path }, branch, { base: body.new_worktree_base ?? null, fromDir, onlyNew: true });
+        await deps.workplace.creator().createWorktree({ projectId: project.id, repoPath: project.repo_path }, branch, { base: base(), fromDir, onlyNew: true });
         // 新しく作ったときだけ来る（ほかが同じ名前で作ったものを、巻き戻しで消さない）
         made = madeWorktree(deps, project, worktreePath, branch);
         await made.mark();
@@ -147,6 +149,7 @@ async function returnCarry(dir: string, carried: CarriedChanges): Promise<string
   try {
     await applyCarry(dir, carried);
   } catch {
+    await restoreRest(dir, carried).catch(() => {});
     // 待つ間に元の場所でコミットが進んでいると、ぶつかった印つきで入る（消えたのではないので、分けて伝える）
     const unresolved = await unresolvedFiles(dir).catch((): string[] => []);
     const missing = await carryMissing(dir, carried).catch(() => null);
@@ -156,6 +159,11 @@ async function returnCarry(dir: string, carried: CarriedChanges): Promise<string
   }
   await dropStash(dir, carried.sha).catch(() => {});
   return null;
+}
+
+/** 1 つのファイルのために全部を断られたとき（待つ間にほかのチャットが書き換えたなど）、戻せるものだけを戻す。ほかの誰かがステージした中身があれば、捨てることになるので触らない */
+async function restoreRest(dir: string, carried: CarriedChanges): Promise<void> {
+  if ((await diffNames(git(dir), "--cached", "HEAD")).length === 0) await restoreStashed(dir, carried);
 }
 
 /** 元の場所へ戻せなかった変更の知らせ */
