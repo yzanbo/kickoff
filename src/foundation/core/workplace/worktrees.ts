@@ -3,7 +3,6 @@ import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { GitWorktree } from "@shared/foundation/workplace";
-import { dropWorktreeRecord, folderStateOf } from "./folderState";
 import { git } from "./git";
 import { gitPrefix, hasRef, isBranchName } from "./reads";
 import { Invalid, NotFound } from "@/foundation/core/errors";
@@ -173,7 +172,7 @@ export async function worktreeMoves(oldRepo: string, newRepo: string): Promise<M
 }
 
 /**
- * ワークツリーを消す（本体は消せない。force: コミットしていない変更があっても消す）。フォルダがアプリの外で消された・別のものに替わったなら、Git のその 1 件の記録だけを消す。
+ * ワークツリーを消す（本体は消せない。force: コミットしていない変更があっても消す）。作りかけを取り消すときに使う（利用者の片付けは、ゴミ箱へ移す worktrees の WorktreeRemover）。
  * deleteBranch なら、取り出していたブランチも -D で消す（プッシュしていないコミットがあっても消すので、画面で確かめてから呼ぶ。
  * PR がマージされたあとの片付けもこれ: GitHub で squash などでマージすると、手元では「マージ済み」にならないため）
  */
@@ -181,8 +180,7 @@ export async function removeWorktree(repo: string, target: string, { force = fal
   const worktree = (await listWorktrees(repo, { fresh: true })).find((w) => w.path === target);
   if (!worktree) throw new NotFound("ワークツリーが見つかりません");
   if (worktree.main) throw new Invalid("本体のフォルダは消せません");
-  if ((await folderStateOf(repo, worktree.root)) !== "present") await dropWorktreeRecord(repo, worktree.root);
-  else await git(repo).run(["worktree", "remove", ...(force ? ["--force"] : []), worktree.root]);
+  await git(repo).run(["worktree", "remove", ...(force ? ["--force"] : []), worktree.root]);
   forgetWorktrees(repo);
   if (deleteBranch && worktree.branch) await git(repo).run(["branch", "-D", worktree.branch]);
   return listWorktrees(repo);

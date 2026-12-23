@@ -60,7 +60,7 @@ test("画面の「消す」: フォルダごとゴミ箱に 3 日残り（失う
   assert.equal((await api("GET /api/projects/:projectId/trash", { params: { projectId: project.id } })).body.length, 0);
 });
 
-test("画面の「消す」: 失うものがなくてもフォルダはゴミ箱に入る（控えの参照は作らない）。3 日たったらフォルダも控えの参照も消える", async () => {
+test("画面の「消す」: 失うものがなくてもフォルダはゴミ箱に入り、ブランチを消すなら先も控えに入れる。3 日たったらフォルダも控えの参照も消える", async () => {
   const ctx = setup();
   const { api, project, trashBin, trashClock } = ctx;
   const { dir: repo } = gitRepo({ dir: project.repo_path, files: { "a.txt": "a\n" } });
@@ -68,7 +68,7 @@ test("画面の「消す」: 失うものがなくてもフォルダはゴミ箱
   assert.equal((await api("POST /api/projects/:projectId/git/worktrees/remove", { params: { projectId: project.id }, body: { path: wt, delete_branch: true } })).status, 200);
   const [clean] = (await api("GET /api/projects/:projectId/trash", { params: { projectId: project.id } })).body;
   assert.deepEqual([clean.kind, clean.label], ["worktree", "ワークツリー feat/clean"]);
-  assert.equal(refs(repo), "");
+  assert.match(refs(repo), /^refs\/kickoff\/trash\/.*\/branch$/);
   // 片付けた印は、そのチャットでまた送ったら外れ、最後に作業したブランチは本体のいまのブランチになる
   assert.equal(ctx.store.chats.get(chatId)?.finished_worktree_branch, "feat/clean");
   await api("POST /api/chats/:chatId/messages", { params: { chatId: chatId }, body: { text: "本体で続き" } });
@@ -88,7 +88,7 @@ test("画面の「消す」: 失うものがなくてもフォルダはゴミ箱
   assert.equal(trashBin.items.list(project.id).length, 0);
 });
 
-test("AI の後始末（本体のチャットから）: ローカルで取り込み済みなら控えなしでその場で消し、結果をお知らせと AI に返す文に出す", async () => {
+test("AI の後始末（本体のチャットから）: ローカルで取り込み済みならその場で消し、結果をお知らせと AI に返す文に出す", async () => {
   const ctx = setup();
   const { project, store, worktreeFinisher } = ctx;
   const { dir: repo, git } = gitRepo({ dir: project.repo_path, files: { "a.txt": "a\n" } });
@@ -151,6 +151,28 @@ test("AI の後始末: GitHub で PR がマージ済み（squash でも）なら
   const item = store.trash.list(project.id).find((i) => i.label.startsWith("ワークツリー feat/more"))!;
   assert.equal(item.kind, "worktree");
   assert.equal(item.by_chat_id, main);
+});
+
+test("squash でマージ済みのブランチをリモートごと消し、git が掃除したあとでも、ゴミ箱から同じコミットに戻せる", async () => {
+  const ctx = setup();
+  const { api, project, prFake, store, worktreeFinisher } = ctx;
+  const { dir: repo, git } = gitRepo({ dir: project.repo_path, files: { "a.txt": "a\n" } });
+  const remote = bareRemote();
+  git("remote", "add", "origin", remote);
+  const { wt } = await worktreeChat(ctx, "feat/gc");
+  gitIn(wt)("commit", "-q", "--allow-empty", "-m", "squash されたコミット");
+  const tip = gitIn(wt)("rev-parse", "HEAD").trim();
+  gitIn(wt)("push", "-q", "-u", "origin", "feat/gc");
+  prFake.merged["feat/gc"] = { number: 15, url: "u", head_sha: tip };
+  await worktreeFinisher.finishFromChat(await mainChat(ctx), "feat/gc");
+  await until(() => gitIn(remote)("branch", "--list", "feat/gc").trim() === "");
+  await until(() => git("for-each-ref", "refs/remotes/origin/feat/gc").trim() === "");
+  git("reflog", "expire", "--expire=now", "--all");
+  git("gc", "-q", "--prune=now");
+  const [item] = store.trash.list(project.id);
+  assert.equal((await api("POST /api/trash/:itemId/restore", { params: { itemId: item.id }, body: {} })).status, 200);
+  assert.equal(gitIn(repo)("rev-parse", "feat/gc").trim(), tip);
+  assert.equal(gitIn(wt)("rev-parse", "HEAD").trim(), tip);
 });
 
 test("AI の後始末: リモートの名前に / があっても、追いかけている先のリモートのブランチを消す（最初の / で割らない）", async () => {

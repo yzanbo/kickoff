@@ -43,8 +43,8 @@ export interface WorktreesDeps {
   projects: Pick<ProjectsApi, "param">;
   /** ブランチの名前の案を AI に聞く */
   ai: AiApi;
-  /** 後片付けで本体を最新にする */
-  git: Pick<GitApi, "pull">;
+  /** 後片付けで本体を最新にする・ブランチを消すのを自動のフェッチとぶつけない */
+  git: Pick<GitApi, "pull" | "withRepoLock">;
   /** compose の関数と待っているソケット（実行環境・後始末） */
   docker: Pick<DockerApi, "compose" | "portProbe">;
   /** 作業中か・送信待ち・作業場所を移す・実行に足すもの（PORT）を登録する */
@@ -111,6 +111,7 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
     envs,
     cleanups,
     pull: deps.git.pull,
+    withRepoLock: deps.git.withRepoLock,
     compose: deps.docker.compose,
     trashBin: deps.trash,
     terminals,
