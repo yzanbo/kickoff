@@ -1,4 +1,3 @@
-import { reportFailure } from "@/foundation/ui/kit/ask";
 import { useGroupDropTargets } from "./useGroupDropTargets";
 import type { ChatBucket } from "@/features/chatList/ui";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
@@ -13,10 +12,7 @@ type Lane = ChatBucket<PlacedDraft>;
  */
 export function useGroupLaneDrop(projectId: number | undefined, enabled: boolean): { laneProps?: (lane: Lane) => Record<string, unknown> } {
   const groups = useGroups(enabled ? projectId : undefined);
-  const { dropProps, dropClass } = useGroupDropTargets(projectId ?? 0, "lanes", {
-    groups,
-    run: (task, failed) => void task().catch(reportFailure(failed)),
-  });
+  const { dropProps, dropClass } = useGroupDropTargets(projectId ?? 0, { groups, ungroupedAt: null });
   if (!enabled || projectId === undefined) return {};
   /** レーンのグループ（グループのレーンはそのグループ、「No Chat Group」のレーンは null。ほかのレーンは落とし先にしない） */
   const groupOf = (lane: Lane): number | null | undefined => (lane.kind === "group" ? lane.group?.id : lane.kind === "ungrouped" ? null : undefined);

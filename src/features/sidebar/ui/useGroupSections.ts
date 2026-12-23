@@ -1,10 +1,9 @@
 import type { DragEvent, MouseEvent, ReactNode } from "react";
 import type { ChatGroup } from "@shared/groups/types";
 import type { Project } from "@shared/projects/types";
-import { reportFailure } from "@/foundation/ui/kit/ask";
 import { cx } from "@/foundation/ui/lib/cx";
-import { groupsSettings, UNGROUPED_SORT_ID, ungroupedPosition, groupsApi } from "@/features/groups/ui";
-import { dropChatsToGroup, targetMarkClass, useGroupActions, useGroupTargets } from "@/features/chatList/ui";
+import { groupsSettings, UNGROUPED_SORT_ID, ungroupedPosition } from "@/features/groups/ui";
+import { targetMarkClass, useGroupActions, useGroupTargets } from "@/features/chatList/ui";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { setDraftGroup } from "@/features/chatPanel/ui";
 import type { SidebarDropTypes } from "./sidebarDrops";
@@ -34,25 +33,16 @@ export function useGroupSections({ project, groups, menuExtra }: { project: Proj
   const projectId = project.id;
   // グループの「…」メニュー（右クリックでも開く）と名前の変更（ボードのグループの列と同じ。失敗はお知らせで出す）
   const actions = useGroupActions({ extra: menuExtra });
-  const [savedUngroupedAt, setUngroupedAt] = useSetting(groupsSettings.ungroupedAt(projectId));
+  const [savedUngroupedAt] = useSetting(groupsSettings.ungroupedAt(projectId));
   const ungroupedAt = ungroupedPosition(savedUngroupedAt, groups.length, true);
-  // グループの並びは DB、「No Chat Group」の位置は画面に覚える（変わった方だけ書く）
   const { reorder, markOf, dropProps } = useGroupTargets<SidebarDropTypes>({
     projectId,
     groups,
     ungroupedAt,
-    onReorder: (ids, at) => {
-      if (at !== undefined && at !== ungroupedAt) setUngroupedAt(at);
-      if (ids.some((id, i) => id !== groups[i]?.id)) void groupsApi.reorderGroups(projectId, ids).catch(reportFailure("チャットのグループを並べ替えられませんでした"));
-    },
-    on: {
-      // 運んだチャット（選んでいた複数も）: グループを移す・アーカイブ済みは確かめて戻して入れる・子チャットだけのものは確かめて親から外して入れる・
-      // ほかのプロジェクトのものは確かめてからこのプロジェクトへ移して入れる（No Chat Group ならグループなし。確かめは 1 回）
-      chats: (plan, groupId, note) =>
-        void dropChatsToGroup(plan, { projectId, groupId, groups, note }).catch(reportFailure("グループを移せませんでした")),
-      // 送る前の新しいチャット（下書き）は、作成先のグループを変える（送ったときにそのグループに入る）
-      draft: (draft, groupId) => setDraftGroup(draft, groupId ?? undefined, groups.find((g) => g.id === groupId)?.name),
-    },
+    // 送る前の新しいチャット（下書き）は、作成先のグループを変える（送ったときにそのグループに入る）
+    onDraft: (draft, groupId) => setDraftGroup(draft, groupId ?? undefined, groups.find((g) => g.id === groupId)?.name),
+    // 運んだチャット（選んでいた複数も）: グループを移す・アーカイブ済みは確かめて戻して入れる・子チャットだけのものは確かめて親から外して入れる・
+    // ほかのプロジェクトのものは確かめてからこのプロジェクトへ移して入れる（No Chat Group ならグループなし。確かめは 1 回）
     handles: { archived: true, foreign: true, child: true },
     kinds: { group: "group", ungrouped: "ungrouped" },
   });

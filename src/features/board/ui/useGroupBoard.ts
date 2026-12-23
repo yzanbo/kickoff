@@ -3,8 +3,6 @@ import type { ChatGroup } from "@shared/groups/types";
 import { useChats } from "@/features/chat/ui";
 import { useGroupActions } from "@/features/chatList/ui";
 import { useAction } from "@/foundation/ui/hooks/useAction";
-import { groupsSettings } from "@/features/groups/ui";
-import { writeSetting } from "@/foundation/ui/storage";
 import { useGroupDropTargets } from "./useGroupDropTargets";
 
 export type GroupBoardState = ReturnType<typeof useGroupBoard>;
@@ -35,16 +33,8 @@ export function useGroupBoard({
 
   // グループの「…」メニュー（右クリックでも開く）と名前の変更（サイドバーの見出しと同じ）
   const actions = useGroupActions({ run });
-  // No Chat Group を並べ替えたら、その位置を覚える（ボードのモデルが読み直す）
-  const setUngroupedAt = (at: number) => writeSetting(groupsSettings.ungroupedAt(projectId), at);
-  // 列をドロップ先にする。チャットはその列のグループへ、グループ・「No Chat Group」の列はその位置へ並べ替える
-  const { reorder, dropProps, dropClass } = useGroupDropTargets(projectId, "columns", {
-    groups,
-    ungroupedAt,
-    setUngroupedAt,
-    run,
-    before: beforeMove,
-  });
+  // 列をドロップ先にする。チャットはその列のグループへ、グループ・「No Chat Group」の列はその位置へ並べ替える（「No Chat Group」の位置はボードのモデルが読み直す）
+  const { reorder, dropProps, dropClass } = useGroupDropTargets(projectId, { groups, ungroupedAt, run, before: beforeMove });
 
   return {
     projectId,

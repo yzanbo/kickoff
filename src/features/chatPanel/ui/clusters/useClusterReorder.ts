@@ -1,5 +1,5 @@
 import type { DragEvent } from "react";
-import { groupsApi } from "@/features/groups/ui";
+import { saveGroupOrder } from "@/features/groups/ui";
 import { reportFailure } from "@/foundation/ui/kit/ask";
 import { useReorder } from "@/foundation/ui/kit/drag/useReorder";
 import { ensureAllRows } from "@/foundation/ui/hooks/useProgressiveRows";
@@ -33,7 +33,7 @@ export function useClusterReorder(clusters: TabCluster[] | null) {
       if (projectId === undefined) return;
       // ほかのプロジェクトのグループは並べ替えに入れない（そのプロジェクトのグループだけの並びを送る）
       const own = next.filter((id) => projectOf(id) === projectId);
-      void groupsApi.reorderGroups(projectId, own).catch(reportFailure("チャットのグループを並べ替えられませんでした"));
+      void saveGroupOrder(projectId, { ids: own, ungroupedAt: null }).catch(reportFailure("チャットのグループを並べ替えられませんでした"));
     },
   });
   return {

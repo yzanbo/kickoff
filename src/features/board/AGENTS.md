@@ -28,5 +28,5 @@
 - 複数選択はボードごとに `useChatSelectionState`。
 - カードはどこも `ProgressiveItems`、アーカイブ済みは下に畳む `ArchivedFold` で描く。範囲の選択・ドラッグは先に `ensureAllRows` で残りを描く。⌘F は名前の検索欄（データで絞るので描いていないカードも）。
 - フィードは届いた返答を 1 フレームの分まとめて `upsertFeedItems` で当てる（1 件ごとに描き直さない）。
-- グループの並びは DB（`groupsApi.reorderGroups`）、「No Chat Group」の位置は画面に覚える（`groups:ungrouped-at`。サイドバーと共通。並べ方は groups の `groupOrder.ts`）。
+- グループの列の見出しの操作（`useGroupActions`）と並べ替え（`useGroupTargets`）、プロジェクトのレーンのドラッグ（`useProjectDrag`）は、サイドバーと同じ。
 - レーン・グループの数は下書きも数える（サイドバーと同じ）。
