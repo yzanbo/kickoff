@@ -71,7 +71,7 @@ export { useChatStates } from "./state/chatStates";
 export { waitingChats } from "./state/chatState";
 export { noteChatsOf, pinnedCountOf, usePinnedCount } from "./store/chatFamilies";
 export { currentChats, NO_CHATS, useChats, useChatsWithChildren, useChatsWithChildrenByProject, useChildChats, useNoteChatOf } from "./store/knownChats";
-export { useNoteQueue, type NoteQueue } from "./store/noteQueue";
+export { noteQueueOf, useNoteQueue, type NoteQueue } from "./store/noteQueue";
 export { useKnownChat, useKnownChats } from "./store/knownChatHooks";
 export type { ChipsPortal } from "./screen/chipsPortal";
 export { useChatsLinkedTo } from "./store/linkedChats";

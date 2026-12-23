@@ -67,12 +67,18 @@ export function QueueModeToggle({ busy, value, onChange }: { busy: boolean; valu
 /** 「キー で〜」（キーがなければ「〜」だけにして、文がそのまま続くようにする） */
 const byKey = (key: string | null, action: string) => (key ? `${key} で${action}` : action);
 
-/** ノートの準備を待つ間の案内と送信ボタンの名前（wait = 「〇〇が終わったら」までの文。送り方に関係なく送信待ちに入るので、キーごとの違いは書かない） */
-export const noteWaitTexts = (wait: string) => ({ placeholder: `${wait}、順に送ります`, sendLabel: "あとで送る" });
+const LATER_LAST_LABEL = "あとで送る（送信待ちの最後に）";
+
+/**
+ * ノートの準備を待つ間の案内と送信ボタンの名前（wait = 「〇〇が終わったら」までの文。送り方に関係なく送信待ちに入るので、キーごとの違いは書かない）。
+ * blocked = 準備が終わっても自動では送られない（送信待ちを止めているなど）ので、送るとは書かない
+ */
+export const noteWaitTexts = (wait: string, blocked = false) =>
+  blocked ? { placeholder: "すぐには送らず、送信待ちの最後に足します", sendLabel: LATER_LAST_LABEL } : { placeholder: `${wait}、順に送ります`, sendLabel: "あとで送る" };
 
 /** チャット欄の案内と送信ボタンの名前（ノートの準備を待つか・作業中か・送信待ちがあるか・送り方で変える。キーの部分は、いまのキーから作る） */
-export function queueModeTexts(busy: boolean, queued: boolean, mode: SendWhen, keys: SendKeyLabels, noteWait: string | null = null): { placeholder: string; sendLabel?: string } {
-  if (noteWait) return noteWaitTexts(noteWait);
+export function queueModeTexts(busy: boolean, queued: boolean, mode: SendWhen, keys: SendKeyLabels, noteWait: string | null = null, queueBlocked = false): { placeholder: string; sendLabel?: string } {
+  if (noteWait) return noteWaitTexts(noteWait, queueBlocked);
   const sendNow = byKey(keys.send, "いま送ります");
   const sendLater = byKey(keys.send, "あとで送ります");
   // もう一方の送り方のキー（括弧の中の補いの後ろに足す）
@@ -85,7 +91,7 @@ export function queueModeTexts(busy: boolean, queued: boolean, mode: SendWhen, k
   if (queued)
     return mode === "now"
       ? { placeholder: `送信待ちがあります。${sendNow}（送信待ちより先に${orLater}）`, sendLabel: "いま送る（送信待ちより先に）" }
-      : { placeholder: `送信待ちがあります。${sendLater}（送信待ちの最後に足す${orNow}）`, sendLabel: "あとで送る（送信待ちの最後に）" };
+      : { placeholder: `送信待ちがあります。${sendLater}（送信待ちの最後に足す${orNow}）`, sendLabel: LATER_LAST_LABEL };
   const hints = keyHints([[keys.send, "送信"], [keys.newline, "改行"]], "、");
   return { placeholder: withKey("続けて指示する", hints) };
 }

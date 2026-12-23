@@ -12,13 +12,21 @@ export interface NoteQueue {
   count: number;
   /** auto = いまの作業かノートの準備が終われば始まる / stopped = 利用者が送信待ちを止めている / other = ほかの確かめ・待ち（始まるとは言えない） */
   start: "auto" | "stopped" | "other";
+  /** これから足す指示が、作業やノートの準備が終わっても自動では送られないか（途中の線・ほかの確かめ・待ちの後ろに並ぶ） */
+  blocked: boolean;
 }
 
-/** 送信待ちの様子から件数と始まり方（止めているかを先に見る: 作業中は、止めていても待つ理由が busy になる） */
+/**
+ * 送信待ちの様子から件数と始まり方。通信・使用枠の回復を待つ間は、コアが paused も立てるので先に見分ける（利用者が止めたのではない）。
+ * 次に止めているかを見る（作業中は、止めていても待つ理由が busy になる）
+ */
 export function noteQueueOf(queue: QueueState): NoteQueue {
   const count = queue.messages.filter((m) => !isQueueAction(m)).length;
-  if (queue.paused || queue.stops[0] === 0) return { count, start: "stopped" };
-  return { count, start: queue.waiting === "note" || queue.waiting === "busy" ? "auto" : "other" };
+  const auto = queue.waiting === "note" || queue.waiting === "busy";
+  const blocked = queue.paused || queue.stops.length > 0 || (queue.waiting !== null && !auto);
+  if (queue.waiting === "recovery") return { count, start: "other", blocked };
+  if (queue.paused || queue.stops[0] === 0) return { count, start: "stopped", blocked };
+  return { count, start: auto ? "auto" : "other", blocked };
 }
 
 const noteQueues = createKeyedStore<number, NoteQueue>({
@@ -27,7 +35,7 @@ const noteQueues = createKeyedStore<number, NoteQueue>({
     chat_live: (data, e, chatId) => {
       if (e.chat_id !== chatId) return data;
       const next = noteQueueOf(e.live.queue);
-      return next.count === data.count && next.start === data.start ? data : next;
+      return next.count === data.count && next.start === data.start && next.blocked === data.blocked ? data : next;
     },
   },
   dropOn: { chat_deleted: (e) => e.id },

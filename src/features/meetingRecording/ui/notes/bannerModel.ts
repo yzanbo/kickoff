@@ -55,7 +55,7 @@ export interface BannerInput {
   /** いまの録音（ほかの録音なら、続きを録れない） */
   current: MeetingRecordingSummary | null;
   /** ノートのチャットが預かっている指示（分からなければ undefined = ふだんの文） */
-  queue?: NoteQueue;
+  queue?: Pick<NoteQueue, "count" | "start">;
 }
 
 /** 録音中の知らせの出し方（row = 録音が欠けるので黄色の行 / line = 赤い行の中の小さな文） */

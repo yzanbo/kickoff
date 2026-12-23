@@ -24,4 +24,7 @@ test("queueModeTexts: ノートの準備を待つ間は、作業中か・送り�
   const texts = { placeholder: "話者の分析が終わったら、順に送ります", sendLabel: "あとで送る" };
   assert.deepEqual(queueModeTexts(false, false, "now", keys, "話者の分析が終わったら"), texts);
   assert.deepEqual(queueModeTexts(true, true, "now", keys, "話者の分析が終わったら"), texts);
+  // 送信待ちを止めているなど、準備が終わっても送られないとき
+  const blocked = { placeholder: "すぐには送らず、送信待ちの最後に足します", sendLabel: "あとで送る（送信待ちの最後に）" };
+  assert.deepEqual(queueModeTexts(false, true, "now", keys, "話者の分析が終わったら", true), blocked);
 });

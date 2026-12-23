@@ -8,7 +8,7 @@ import { chatComposerDraft, Composer, useSendKeyHints } from "@/features/compose
 import { ChatProviderContext, useChatOptions } from "@/features/ai/ui";
 import { useChatSend } from "@/features/composer/ui";
 import { handBackFromOf } from "@/features/childChats/ui";
-import { addChat, ChatRestrictionsControl, ChatStateMark, RestrictionNotice, useChatRestrictionsControl, useChatStates, useDraftRestrictionsPopover, useNoteChatOf, type DraftRestrictionsState } from "@/features/chat/ui";
+import { addChat, ChatRestrictionsControl, ChatStateMark, RestrictionNotice, useChatRestrictionsControl, useChatStates, useDraftRestrictionsPopover, useNoteChatOf, useNoteQueue, type DraftRestrictionsState } from "@/features/chat/ui";
 import { useIsCommonProject } from "@/features/projects/ui";
 import { useWideText } from "@/features/conversation/ui";
 import { cx } from "@/foundation/ui/lib/cx";
@@ -173,12 +173,15 @@ function NoteQuickComposer({
   useEffect(() => {
     if (!busy) setStopping(false);
   }, [busy]);
+  // 件数と始まり方は、ノートの準備を待つ間の案内にだけ使う（ふだんは読まない）
+  const waitingQueue = useNoteQueue(projectId, path, sendWait !== null);
   const send = useChatSend({
     chatId: chat?.id ?? 0,
     busy,
     // 送信待ちがあれば送信待ちに足す（チャット欄と同じ）。裏の作業・圧縮中の様子は読まない（会話の欄を開けば分かる）
     queued,
     noteWait: sendWait,
+    queueBlocked: waitingQueue?.blocked ?? false,
     holdTexts: null,
     options,
     // 裏の作業の様子は読まないので、中断の前に聞かない（流れを持たないので、送っても付いていくものもない）
