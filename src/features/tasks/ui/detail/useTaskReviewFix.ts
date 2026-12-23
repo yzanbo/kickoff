@@ -7,7 +7,7 @@ import { useWorktrees } from "@/foundation/ui/workplace/worktreesStore";
 import { useTaskPrompts } from "@/features/tasks/ui/stores";
 import { useStalePrompt } from "@/features/tasks/ui/settings/useTaskPrompt";
 import { startInChat, startInNewChat } from "./startTask";
-import { fixChatWorkplaceNoticeOf, fixTargetOf, fixWorkplaceStateOf } from "./taskReviewsModel";
+import { fixChatWorkplaceNoticeOf, fixTargetOf, fixWorkplaceStateOf } from "./fixWorkplaceModel";
 import { startButtonLabel, startChatsOf, targetOf, taskBranchName, type StartTarget } from "./taskStartModel";
 import { useTaskChatAiOptions } from "./useTaskChatAiOptions";
 

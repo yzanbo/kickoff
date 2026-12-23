@@ -1,17 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { makeChat } from "@shared/chat/testing";
-import { makeWorktree } from "@shared/foundation/testing/data";
 import { makeTaskDetail, makeTaskReview, makeTaskReviewFinding, makeTaskReviewViewpoint, makeTaskSummary } from "@shared/tasks/testing";
 import type { TaskSummary } from "@shared/tasks/types";
 import {
   checkedLabelOf,
   fixButtonNoteOf,
-  fixChatWorkplaceNoticeOf,
   fixListOf,
   fixProgressLabelOf,
-  fixTargetOf,
-  fixWorkplaceStateOf,
   reviewRoundCountLabel,
   reviewRoundTitle,
   reviewSectionSummaryOf,
@@ -181,66 +176,4 @@ test("fixProgressLabelOf: 修正の状態では直す指摘の進みを出す（
 test("fixButtonNoteOf: 直すボタンのポップオーバーの説明（仕様修正開始は仕様書と設計書だけを直す・実装後レビュー指摘を直すは修正ステップを書いてから）", () => {
   assert.equal(fixButtonNoteOf("spec_fix", 2), "☑ の付いた仕様側の 2 件の指摘だけを、仕様書（設計書があれば、食い違う所も）を直して修正します（コードは変えません）。");
   assert.equal(fixButtonNoteOf("review_fix", 3), "☑ の付いた 3 件の指摘から修正ステップを書いて、修正します。");
-});
-
-test("fixWorkplaceStateOf: レビュー時の作業場所が使えるなら既定にし、読み込み中は誤警告を出さず、使えない・不明なときは利用者に選択を促す", () => {
-  const wt = makeWorktree("/wt/a", { branch: "task/0001-a" });
-  const loadingWt = fixWorkplaceStateOf([makeTaskReview(1, { workplace_kind: "worktree", worktree_path: "/wt/a" })], undefined);
-  assert.deepEqual([loadingWt.loading, loadingWt.defaultPath, loadingWt.notice], [true, null, null]);
-
-  const loadingUnknown = fixWorkplaceStateOf([makeTaskReview(1, { workplace_kind: null })], undefined);
-  assert.deepEqual([loadingUnknown.loading, loadingUnknown.defaultPath, loadingUnknown.notice], [true, null, null]);
-
-  const ok = fixWorkplaceStateOf([makeTaskReview(1, { workplace_kind: "worktree", worktree_path: "/wt/a" })], [wt]);
-  assert.equal(ok.loading, false);
-  assert.equal(ok.defaultPath, "/wt/a");
-  assert.equal(ok.notice, null);
-
-  const mainOk = fixWorkplaceStateOf([makeTaskReview(1, { workplace_kind: "main" })], [wt]);
-  assert.deepEqual([mainOk.loading, mainOk.defaultPath, mainOk.notice], [false, "main", null]);
-
-  const missing = fixWorkplaceStateOf([makeTaskReview(1, { workplace_kind: "worktree", worktree_path: "/wt/gone" })], [wt]);
-  assert.equal(missing.defaultPath, null);
-  assert.match(missing.notice ?? "", /使えないため/);
-
-  const unknown = fixWorkplaceStateOf([makeTaskReview(1, { workplace_kind: null })], [wt]);
-  assert.equal(unknown.defaultPath, null);
-  assert.match(unknown.notice ?? "", /記録されていないため/);
-});
-
-test("fixTargetOf / fixChatWorkplaceNoticeOf: レビュー時の作業場所と一致するチャットを既定にし、異なる・不明・利用不可時は注意を返す", () => {
-  const wtA = makeWorktree("/wt/a", { branch: "task/0001-a" });
-  const wtB = makeWorktree("/wt/b", { branch: "task/0001-b" });
-  const mainChat = makeChat(1, { worktree_path: null });
-  const wtAChat = makeChat(2, { worktree_path: "/wt/a" });
-  const wtBChat = makeChat(3, { worktree_path: "/wt/b" });
-
-  // レビュー時ワークツリーと一致するチャットが先頭でなくても既定に選ばれ、不一致が先頭でもそちらを選ばない
-  const wpWtA = fixWorkplaceStateOf([makeTaskReview(1, { workplace_kind: "worktree", worktree_path: "/wt/a" })], [wtA, wtB]);
-  assert.equal(fixTargetOf(null, [mainChat, wtAChat], wpWtA), 2);
-  assert.equal(fixTargetOf(null, [mainChat, wtBChat], wpWtA), "new");
-  assert.equal(fixTargetOf(1, [mainChat, wtAChat], wpWtA), 1);
-  assert.equal(fixChatWorkplaceNoticeOf(wtAChat, wpWtA), null);
-  assert.match(fixChatWorkplaceNoticeOf(mainChat, wpWtA) ?? "", /別の作業場所で動きます/);
-
-  // レビュー時が本体なら本体のチャットを既定にし、ワークツリーチャット選択時は注意を出す
-  const wpMain = fixWorkplaceStateOf([makeTaskReview(1, { workplace_kind: "main" })], [wtA]);
-  assert.equal(fixTargetOf(null, [wtAChat, mainChat], wpMain), 1);
-  assert.equal(fixTargetOf(null, [wtAChat], wpMain), "new");
-  assert.equal(fixChatWorkplaceNoticeOf(mainChat, wpMain), null);
-  assert.match(fixChatWorkplaceNoticeOf(wtAChat, wpMain) ?? "", /レビュー時の作業場所は本体です/);
-
-  // 読み込み中は新しいチャット側にして、既存チャット注意を出さない
-  const wpLoading = fixWorkplaceStateOf([makeTaskReview(1, { workplace_kind: "worktree", worktree_path: "/wt/a" })], undefined);
-  assert.equal(fixTargetOf(null, [mainChat, wtAChat], wpLoading), "new");
-  assert.equal(fixChatWorkplaceNoticeOf(mainChat, wpLoading), null);
-
-  // 利用不可・記録なし（ワークツリーあり）は新しいチャットを既定にし、既存チャット選択時は案内を出す
-  const wpMissing = fixWorkplaceStateOf([makeTaskReview(1, { workplace_kind: "worktree", worktree_path: "/wt/gone" })], [wtA]);
-  assert.equal(fixTargetOf(null, [mainChat], wpMissing), "new");
-  assert.match(fixChatWorkplaceNoticeOf(mainChat, wpMissing) ?? "", /使えないため/);
-
-  const wpUnknown = fixWorkplaceStateOf([makeTaskReview(1, { workplace_kind: null })], [wtA]);
-  assert.equal(fixTargetOf(null, [mainChat], wpUnknown), "new");
-  assert.match(fixChatWorkplaceNoticeOf(mainChat, wpUnknown) ?? "", /記録されていないため/);
 });

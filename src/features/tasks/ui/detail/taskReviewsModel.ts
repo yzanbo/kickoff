@@ -1,7 +1,5 @@
 // 1 件の画面の「レビュー指摘」欄の計算: 見出しの側ごとのレビュー完了回数・指摘件数、レビューごと（両側。新しく始めた順）の見出しと数・
-// まだ答えていない「人の判断が要る」の数・☑ の数・部分ごとの観点と指摘、レビューのファイル、直す指摘（一覧）と進み、修正時の作業場所候補
-import type { Chat } from "@shared/chat/types";
-import type { GitWorktree } from "@shared/foundation/workplace";
+// まだ答えていない「人の判断が要る」の数・☑ の数・部分ごとの観点と指摘、レビューのファイル、直す指摘（一覧）と進み
 import { fixingSideOf, fixScopeOf, inFixScope, isUnanswered, unansweredLabelOf } from "@shared/tasks/findings";
 import {
   completedReviewCountOf,
@@ -23,7 +21,6 @@ import {
 } from "@shared/tasks/reviews";
 import type { TaskPromptKind } from "@shared/tasks/prompts";
 import type { TaskDetail, TaskSummary } from "@shared/tasks/types";
-import { reviewedWorkplaceOf, taskWorktreeLabel, type ReviewedWorkplace, type StartTarget } from "./taskStartModel";
 
 export interface ReviewHeaderSummary {
   /** 「仕様レビュー完了 1 回・実装後レビュー完了 2 回」（まだしていない側は出さない）。どちらもなく、レビューのファイルだけなら「レビュー完了回数の記録なし」 */
@@ -177,80 +174,3 @@ export const fixButtonNoteOf = (kind: TaskPromptKind, count: number): string =>
 /** 修正の状態の進み（直す指摘のうち修正済み・見送りの数。修正の記録で数えるので、直し終えて ☑ が外れたものも分母に残る。ほかの状態は null） */
 export const fixProgressLabelOf = (task: Pick<TaskSummary, "state" | "fix_selected_total" | "fix_selected_done">): string | null =>
   fixingSideOf(task.state) === null ? null : `直す指摘の進み: ${task.fix_selected_done}/${task.fix_selected_total} 件対応済み`;
-
-/** レビュー指摘修正の作業場所の候補と既定値（レビュー時の作業場所が使えるなら既定、使えない/不明なら利用者が選ぶ） */
-export interface FixWorkplaceState {
-  reviewed: ReviewedWorkplace;
-  /** 利用可能なワークツリー（本体・削除候補・フォルダ欠損を除く） */
-  availableWorktrees: GitWorktree[];
-  /** 既定で選ぶ作業場所（"main" またはワークツリーのパス。要選択・読み込み中なら null） */
-  defaultPath: string | null;
-  /** 作業場所が使えない・不明なときの案内文（使える・読み込み中なら null） */
-  notice: string | null;
-  /** ワークツリー一覧の読み込み待ち中か */
-  loading: boolean;
-}
-
-export function fixWorkplaceStateOf(reviews: readonly TaskReview[], worktrees: readonly GitWorktree[] | undefined): FixWorkplaceState {
-  const reviewed = reviewedWorkplaceOf(reviews, worktrees);
-  if (reviewed.kind === "loading" || (reviewed.kind === "unknown" && worktrees === undefined)) {
-    return { reviewed, availableWorktrees: [], defaultPath: null, notice: null, loading: true };
-  }
-  const availableWorktrees = (worktrees ?? []).filter((w) => !w.main && !w.prunable && !w.folder_missing);
-  if (reviewed.kind === "worktree") {
-    return { reviewed, availableWorktrees, defaultPath: reviewed.worktree.path, notice: null, loading: false };
-  }
-  if (reviewed.kind === "main") {
-    return { reviewed, availableWorktrees, defaultPath: "main", notice: null, loading: false };
-  }
-  if (reviewed.kind === "unavailable") {
-    return {
-      reviewed,
-      availableWorktrees,
-      defaultPath: availableWorktrees.length === 0 ? "main" : null,
-      notice: `レビュー時の作業場所（${reviewed.missingPath}）が使えないため、修正先の作業場所を選んでください。`,
-      loading: false,
-    };
-  }
-  return {
-    reviewed,
-    availableWorktrees,
-    defaultPath: availableWorktrees.length === 0 ? "main" : null,
-    notice: availableWorktrees.length > 0 ? "レビュー時の作業場所が記録されていないため、修正先の作業場所を選んでください。" : null,
-    loading: false,
-  };
-}
-
-/** 実装後レビュー確認から修正を始めるときの既定の送信先（レビュー時の作業場所と一致する直結チャットがあればそれ、なければ新しいチャット） */
-export function fixTargetOf(picked: StartTarget | null, chats: readonly Chat[], wpState: FixWorkplaceState): StartTarget {
-  if (picked === "new") return "new";
-  if (picked !== null && chats.some((c) => c.id === picked)) return picked;
-  if (wpState.loading) return "new";
-  const { reviewed, availableWorktrees } = wpState;
-  if (reviewed.kind === "worktree") {
-    return chats.find((c) => c.worktree_path === reviewed.worktree.path)?.id ?? "new";
-  }
-  if (reviewed.kind === "main") {
-    return chats.find((c) => c.worktree_path === null)?.id ?? "new";
-  }
-  if (reviewed.kind === "unavailable") return "new";
-  return availableWorktrees.length > 0 ? "new" : (chats[0]?.id ?? "new");
-}
-
-/** 既存チャットを選んだとき、レビュー時の作業場所と異なる・不明・使えない場合に出す案内文 */
-export function fixChatWorkplaceNoticeOf(chat: Pick<Chat, "worktree_path"> | null, wpState: FixWorkplaceState): string | null {
-  if (!chat || wpState.loading) return null;
-  const { reviewed, availableWorktrees, notice } = wpState;
-  if (reviewed.kind === "worktree") {
-    return chat.worktree_path === reviewed.worktree.path
-      ? null
-      : `このチャットはレビュー時の作業場所（${taskWorktreeLabel(reviewed.worktree)}）とは別の作業場所で動きます。`;
-  }
-  if (reviewed.kind === "main") {
-    return chat.worktree_path === null ? null : "このチャットはワークツリーで動きます（レビュー時の作業場所は本体です）。";
-  }
-  if (reviewed.kind === "unavailable") return notice;
-  return availableWorktrees.length > 0
-    ? "レビュー時の作業場所が記録されていないため、このチャットの作業場所で修正します。別の場所で直す場合は「新しいチャットで始める」から選べます。"
-    : null;
-}

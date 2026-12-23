@@ -65,6 +65,7 @@ export { useActionButton } from "./parts/useActionButton";
 export { Working } from "./parts/Working";
 export { DefaultOpenPlace, OpenPlaceButtons, placesOf, usePlaceCaps, type OpenPlace } from "./parts/OpenPlaceControls";
 export { ChipWord, ComposerChip } from "./parts/ChatPill";
+export { ChatStateCounts } from "./state/ChatStateCounts";
 export { StatusSlot } from "./state/StatusSlot";
 export { summaryState } from "./state/chatState";
 export { useChatStates } from "./state/chatStates";
