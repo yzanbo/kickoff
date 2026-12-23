@@ -1,17 +1,24 @@
-import type { GitRefs } from "@shared/git/types";
-
 /**
  * 右クリックしたブランチ・タグ（branch = 手元のブランチ / remote = リモートのブランチ "origin/main" / tag = タグ）。
  * worktree は左の一覧のワークツリーの行から開いたとき、そのワークツリーのフォルダ（メニューにワークツリーの項目も出す）
  */
 export type RefTarget = { kind: "branch" | "remote" | "tag"; name: string; worktree?: string };
 
-/** チップの文（"HEAD -> main"・"tag: v1"・"origin/main"・"feature/x"）が、手元のブランチ・リモートのブランチ・タグのどれか（一覧で引き当てる） */
-export function refTargetOf(ref: string, refs: GitRefs | undefined): RefTarget | null {
-  if (ref.startsWith("HEAD -> ")) return { kind: "branch", name: ref.slice(8) };
-  if (ref.startsWith("tag: ")) return { kind: "tag", name: ref.slice(5) };
-  if (ref === "HEAD" || ref.endsWith("/HEAD")) return null;
-  if (refs?.branches.some((b) => b.name === ref)) return { kind: "branch", name: ref };
-  if (refs?.remotes.some((r) => r.branches.some((b) => b.name === ref))) return { kind: "remote", name: ref };
-  return { kind: ref.includes("/") ? "remote" : "branch", name: ref };
+const PREFIXES = { branch: "refs/heads/", remote: "refs/remotes/", tag: "refs/tags/" } as const;
+
+/**
+ * git に渡す完全な名前。マージ・リベース・作る元に短い名前を渡すと、同じ名前のタグや「origin/x」という手元のブランチがあるとき、
+ * 選んだものと違うものを git が使う
+ */
+export const fullRefOf = ({ kind, name }: Pick<RefTarget, "kind" | "name">): string => PREFIXES[kind] + name;
+
+/** コミットのブランチ・タグ（GitCommit の refs の 1 つ）が、手元のブランチ・リモートのブランチ・タグのどれか。HEAD そのもの・リモートの HEAD・退避などは null */
+export function refTargetOf(ref: string): RefTarget | null {
+  const full = ref.replace(/^(HEAD -> |tag: )/, "");
+  for (const kind of ["branch", "remote", "tag"] as const) {
+    if (!full.startsWith(PREFIXES[kind])) continue;
+    const name = full.slice(PREFIXES[kind].length);
+    return kind === "remote" && name.endsWith("/HEAD") ? null : { kind, name };
+  }
+  return null;
 }

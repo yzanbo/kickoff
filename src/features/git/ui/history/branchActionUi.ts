@@ -92,10 +92,10 @@ export const BRANCH_ACTION_UI: { [K in BranchActionKind]: K extends PreparedBran
   checkout_remote: { label: "チェックアウト" },
   checkout_detached: {
     label: "チェックアウト",
-    prepare: (ctx, ref) =>
+    prepare: (ctx, ref, label) =>
       confirmed(
         confirm({
-          title: `「${ref}」をチェックアウト`,
+          title: `「${label}」をチェックアウト`,
           message: ["ブランチから外れた状態（detached HEAD）になります。ここでコミットするなら、先に新しいブランチを作ってください。", ...ctx.filesWarning()].join("\n\n"),
           confirmLabel: "チェックアウト",
         }),

@@ -24,8 +24,8 @@ test("git worktree list --porcelain を読む（最初が本体。ブランチ�
 test("履歴の 1 件を読む（親・ブランチの印は空も可。先頭の改行は読み飛ばす）", () => {
   const cases: [string, ReturnType<typeof parseCommit>][] = [
     [
-      ["abc", "p1 p2", "山田", "y@example.com", "2026-01-02T03:04:05+09:00", "HEAD -> main, origin/main", "マージ"].join("\0"),
-      { hash: "abc", parents: ["p1", "p2"], author: "山田", email: "y@example.com", date: "2026-01-02T03:04:05+09:00", refs: ["HEAD -> main", "origin/main"], subject: "マージ" },
+      ["abc", "p1 p2", "山田", "y@example.com", "2026-01-02T03:04:05+09:00", "HEAD -> refs/heads/main, refs/remotes/origin/main", "マージ"].join("\0"),
+      { hash: "abc", parents: ["p1", "p2"], author: "山田", email: "y@example.com", date: "2026-01-02T03:04:05+09:00", refs: ["HEAD -> refs/heads/main", "refs/remotes/origin/main"], subject: "マージ" },
     ],
     [
       "\n" + ["def", "", "a", "a@example.com", "2026-01-01T00:00:00Z", "", "最初のコミット"].join("\0"),

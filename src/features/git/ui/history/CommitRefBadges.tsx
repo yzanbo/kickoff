@@ -35,7 +35,7 @@ export function RefBadges({ refs, known, color, onMenu }: { refs: string[]; know
   const style = { "--ref-color": color } as CSSProperties;
   return (
     <>
-      {refBadgesOf(refs, known).map(({ target, ref, head, remotes }) => {
+      {refBadgesOf(refs, known).map(({ target, ref, title, head, remotes }) => {
         const remoteOnly = target.kind === "remote";
         const badge = (
           <span
@@ -43,7 +43,7 @@ export function RefBadges({ refs, known, color, onMenu }: { refs: string[]; know
             data-look="outline"
             className={cx("ref-badge tag", head && "head", target.kind === "tag" && "git-tag", remoteOnly && "remote")}
             style={style}
-            title={`${ref}（右クリックでメニュー）`}
+            title={`${title}（右クリックでメニュー）`}
             onContextMenu={menuHandler(onMenu, target)}
           >
             {head && <Check size={11} strokeWidth={3} aria-hidden />}

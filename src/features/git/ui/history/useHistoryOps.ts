@@ -11,6 +11,7 @@ import type { StashActions } from "./useStashActions";
 import { canOpenExternal, openExternal } from "@/foundation/ui/external/native";
 import { useProjects } from "@/features/projects/ui";
 import { isDiverged } from "./forcePushModel";
+import { fullRefOf } from "./refTarget";
 
 /**
  * 履歴のボタンの行と Git の操作のポップオーバーで共有する操作（一覧の開閉・フェッチ・プル・プッシュ・強制プッシュ・退避・ブランチ・外で開く）。
@@ -87,8 +88,8 @@ export function useHistoryOps({
     newTag: () => branch.perform("create_tag", "HEAD", current ?? "いまのコミット"),
     newWorktree: () => void worktreeActions.createWorktree(),
     checkout: (name: string) => branch.perform("checkout", name),
-    merge: (name: string) => branch.perform("merge", name),
-    rebase: (name: string) => branch.perform("rebase", name),
+    merge: (name: string) => branch.perform("merge", fullRefOf({ kind: "branch", name }), name),
+    rebase: (name: string) => branch.perform("rebase", fullRefOf({ kind: "branch", name }), name),
     /** 見ている作業場所を外のアプリで開く（Mac のアプリだけ） */
     canOpenOutside: canOpenExternal() && Boolean(folder),
     openFinder: () => folder && void openExternal({ kind: "path", path: folder }),

@@ -70,7 +70,7 @@ export interface GitCommit {
   email: string;
   /** 作った時刻（ISO） */
   date: string;
-  /** このコミットを指すブランチ・タグ（例: "HEAD -> main"・"origin/main"・"tag: v1.0"） */
+  /** このコミットを指すブランチ・タグ（完全な名前。例: "HEAD -> refs/heads/main"・"refs/remotes/origin/main"・"tag: refs/tags/v1.0"） */
   refs: string[];
   subject: string;
   /** ファイルの履歴（GET /git/log の path）のとき、そのコミットのときのファイルの名前（名前を変える前は前の名前） */

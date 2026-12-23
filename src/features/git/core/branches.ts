@@ -35,6 +35,15 @@ export async function mergePreview(repo: string, branch: string): Promise<GitMer
 /** 画面の一覧で選んだリモートのブランチ（"origin/main"）の、手元の記録。省いた名前のままだと、手元に同じ名前のブランチがあるとき git が決められない */
 const remoteRef = (name: string) => `refs/remotes/${assertRefName(name)}`;
 
+/**
+ * マージに渡す名前。完全な名前のままだと、コミットの文が「Merge branch 'refs/heads/x'」になるので、
+ * ほかのものに読み違えないいちばん短い名前にする（同じ名前のタグなどがあれば heads/x）。番号などはそのまま
+ */
+async function mergeName(repo: string, ref: string): Promise<string> {
+  if (!ref.startsWith("refs/")) return ref;
+  return (await git(repo).text(["rev-parse", "--abbrev-ref=strict", ref])) || ref;
+}
+
 /** ブランチ・タグ・コミットの操作の表（履歴の左の一覧・コミットのチップ・コミットの右クリック。プッシュして PR を作るのは github の POST …/git/pr） */
 export const BRANCH_ACTIONS: { [A in GitBranchAction["action"]]: BranchActionRunner<A> } = {
   checkout: (repo, a) => local(repo, ["switch", "-q", assertRefName(a.branch)]),
@@ -68,7 +77,7 @@ export const BRANCH_ACTIONS: { [A in GitBranchAction["action"]]: BranchActionRun
   merge: async (repo, a) => {
     assertRefName(a.branch);
     await assertNoOperation(repo);
-    return runStoppable(repo, ["merge", "-q", "--no-edit", a.branch]);
+    return runStoppable(repo, ["merge", "-q", "--no-edit", await mergeName(repo, a.branch)]);
   },
   rebase: async (repo, a) => {
     assertRefName(a.branch);
