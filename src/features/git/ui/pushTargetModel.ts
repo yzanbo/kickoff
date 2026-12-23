@@ -1,7 +1,14 @@
-// プッシュの送り先の確かめの文と選択肢（純粋な関数。聞くのは pushTargetAsk.ts）
+// プッシュのボタンの出し方と、送り先の確かめの文と選択肢（純粋な関数。聞くのは pushTargetAsk.ts）
 import { trackingName } from "@shared/foundation/tracking";
-import { NO_PUBLISH_REMOTE, type PushDestination, type PushTargetInfo } from "@shared/git/pushTarget";
+import { NO_PUBLISH_REMOTE, pushBlockedBy, type PushDestination, type PushTargetInfo } from "@shared/git/pushTarget";
+import type { GitStatus } from "@shared/git/types";
 import type { ChooseOptions } from "@/foundation/ui/kit/ask";
+
+/** 「変更」のプッシュのボタン（can = プッシュできる・publish = まだ公開していないので、はじめのプッシュが「公開」になる） */
+export function pushButtonOf(status: Pick<Extract<GitStatus, { repo: true }>, "branch" | "upstream" | "publish_remote">): { can: boolean; publish: boolean } {
+  const can = status.branch !== null && pushBlockedBy(status) === null;
+  return { can, publish: can && status.upstream === null };
+}
 
 /**
  * 「コミットして同期」で、先にプルするか（遅れているときだけ）。送り先を同じ名前のブランチに直すときは、名前の違ういまの追いかけ先を取り込まない

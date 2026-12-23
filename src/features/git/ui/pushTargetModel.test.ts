@@ -1,10 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { NO_PUBLISH_REMOTE, type PushTarget } from "@shared/git/pushTarget";
-import { pullsBeforeSync, pushTargetQuestion } from "./pushTargetModel";
+import { pullsBeforeSync, pushButtonOf, pushTargetQuestion } from "./pushTargetModel";
 
 const CROSSED: PushTarget = { kind: "crossed", upstream: "origin/develop", upstream_branch: "develop" };
 const labels = (q: ReturnType<typeof pushTargetQuestion>) => q?.choices.map((c) => c.label);
+
+test("プッシュのボタン: 公開するリモートか追いかけ先があれば押せ、追いかけ先がなければ「公開」。ブランチから外れていれば押せない", () => {
+  assert.deepEqual(pushButtonOf({ branch: "feat", upstream: "origin/feat", publish_remote: "origin" }), { can: true, publish: false });
+  assert.deepEqual(pushButtonOf({ branch: "feat", upstream: null, publish_remote: "github" }), { can: true, publish: true });
+  // リモートが 2 つ以上で origin がなくても、追いかけ先があれば送れる
+  assert.deepEqual(pushButtonOf({ branch: "feat", upstream: "fork/feat", publish_remote: null }), { can: true, publish: false });
+  assert.deepEqual(pushButtonOf({ branch: "feat", upstream: null, publish_remote: null }), { can: false, publish: false });
+  assert.deepEqual(pushButtonOf({ branch: null, upstream: null, publish_remote: "origin" }), { can: false, publish: false });
+});
 
 test("送り先の確かめ: 名前がずれているときだけ聞き、おすすめは同じ名前のブランチ", () => {
   assert.equal(pushTargetQuestion({ branch: "feat", target: { kind: "first" }, several_remotes: false, publish_remote: "origin" }), null);

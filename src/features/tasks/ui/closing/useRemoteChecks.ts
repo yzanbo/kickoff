@@ -4,8 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { errorMessage } from "@shared/foundation/errors";
 import type { ClosingPlan } from "@shared/tasks/closing";
 import { tasksApi } from "@/features/tasks/ui/api";
-import { onServerEvent, onServerOpen } from "@/foundation/ui/api/events";
-import { NO_CHECKS, changesRemote, remoteAskedOf, type RemoteChecks } from "./remoteChecksModel";
+import { NO_CHECKS, remoteAskedOf, type RemoteChecks } from "./remoteChecksModel";
+import { onRemoteMayChange } from "./remoteRecheck";
 
 const CHECKING: RemoteChecks = { ...NO_CHECKS, checking: true };
 
@@ -30,15 +30,7 @@ export function useRemoteChecks(projectId: number, number: number, plan: Closing
       current = false;
     };
   }, [projectId, number, asked]);
-  useEffect(
-    () =>
-      onServerEvent("worktree_cleanup", (e) => {
-        if (changesRemote(projectId, plan, e)) recheck();
-      }),
-    [projectId, plan, recheck],
-  );
-  // 切れていた間に裏で消し終えていても、その知らせは届いていない
-  useEffect(() => onServerOpen(recheck), [recheck]);
+  useEffect(() => onRemoteMayChange(projectId, plan, recheck), [projectId, plan, recheck]);
   if (asked === "") return { checks: NO_CHECKS, recheck };
   // 項目が変わる前・聞き直す前に聞いた答えは使わない
   return { checks: answer?.asked === asked ? answer.checks : CHECKING, recheck };
