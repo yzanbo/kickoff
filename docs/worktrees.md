@@ -21,6 +21,11 @@
 - 途中の変更の控えのない、前の形のワークツリーの件も、同じにブランチだけを戻す。
 - 種類を足したら DB の版を上げる。知らない種類の「戻す」は、何も戻さずに件だけを消す。
 
+## GitHub 側のブランチ
+
+- 消してよいかは `remoteVerdict`（`src/shared/worktrees/remoteBranch.ts`）だけが決める。要ることを 1 つでも聞けなければ消さない。消せるのは、GitHub 側の先が、マージ済みの PR に入った最後のコミットのままのときだけ。
+- 相手はいつも手元と同じ名前（`remoteTargetOf`）。名前の違う追いかけ先（`develop` など）は相手にせず、「消しません」と添える。
+
 ## 裏の後片付け
 
 - Docker・リモート・本体の pull・外付けからの写しは `WorktreeCleanups` が裏で続け、SSE `worktree_cleanup` で知らせる（なければ `removed`）。画面はトースト 1 つ、失敗はダイアログ（`window_id` のウィンドウ。ないならメイン）。重ねて消すと 409。
@@ -47,4 +52,5 @@
 | （フォルダの様子） | `FolderState`・`folderStateOf` | ワークツリーのフォルダがある・ない・別のものに替わった |
 | ブランチ（ゴミ箱の種類） | `branch`・`BranchTrashDetails` | 消したブランチの控え。戻すとブランチだけを作り直す |
 | 追いかけ先 / 送り先を選ぶ | `Tracking`・`trackingOf` / `PushTarget`・`PushDestination` | 手元のブランチがプル・プッシュの相手にするリモートのブランチ / 名前が手元と違うとき、プッシュの前に同じ名前か追いかけ先かを選ぶ |
+| GitHub 側のブランチも消す | `RemoteBranchFacts`・`RemoteVerdict` | GitHub に確かめた事実と、そこから決めた「消せる・消せない理由」 |
 | 未プッシュ / 消すと失う | `CHANGE_COUNT_LABELS`・`only_here` | 全変更の数。リモートにない / このブランチだけのコミット |
