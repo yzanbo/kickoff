@@ -1,5 +1,5 @@
 // API のテスト: 設計の 2 つの状態の流れ（［設計を頼む］→ 設計中 → 設計確認 → ［実行する］）と、設計に戻っても前のステップとレビューが残ること・
-// 設計確認から始めた再レビューの中断と［完了にしない］で設計確認へ戻ること。担当の替わり方は tools.locks.test.ts と routes.stoppedWork.test.ts
+// 設計確認から始めた再レビューの中断と［完了にしない］で設計確認へ戻ること・［続ける］とロック。AI のツールでの担当の替わり方は tools.locks.test.ts と routes.stoppedWork.test.ts
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { TaskState } from "@shared/chat/chatTask";
@@ -7,7 +7,7 @@ import { AI_TURN_ENTRY_NOTE } from "@shared/tasks/flow";
 import type { TaskPromptKind } from "@shared/tasks/prompts";
 import type { TaskDetail, TaskPatch } from "@shared/tasks/types";
 import { untilIdle } from "@/features/chat/core/testing";
-import { errorOf, setup, watchTools } from "@/app/core/testing/testServer";
+import { errorOf, setup, until, watchTools } from "@/app/core/testing/testServer";
 
 /** ステップを 1 つ書いて実装待ちにしたタスク 1 */
 async function setupDesign() {
@@ -93,4 +93,32 @@ test("設計確認から始めた仕様の再レビューを中断すると設�
   assert.equal((await detail()).task.closing?.back, "design_checking");
   await move("design_checking", "undo");
   assert.equal(await stateOf(), "design_checking");
+});
+
+test("設計中の［続ける］: 頼んだチャットが作業を頼まれたチャットになる（同じチャット・ほかのチャット・新しいチャット）。AI が作業中のあいだは、［続ける］も人の移しも断る", async () => {
+  const { api, call, project, provider, detail, ask, patch } = await setupDesign();
+  const params = { projectId: project.id, number: 1 };
+  const inChat = (chatId: number) => api("POST /api/projects/:projectId/tasks/:number/start-chat", { params, body: { chat_id: chatId, text: "続けて", kind: "design" } });
+  const now = async () => [(await detail()).task.state, (await detail()).task.worker_chat_id];
+  const first = (await ask("design")).chatId;
+  const second = (await ask("design")).chatId;
+  assert.notEqual(second, first);
+  assert.deepEqual(await now(), ["design_writing", second]);
+
+  for (const chatId of [second, first]) {
+    const res = await inChat(chatId);
+    assert.equal(res.status, 200, errorOf(res));
+    await untilIdle({ call }, chatId);
+    assert.deepEqual(await now(), ["design_writing", chatId]);
+  }
+
+  const release = provider.hold();
+  assert.equal((await inChat(first)).status, 200);
+  await until(async () => (await detail()).task.lock !== null);
+  const sent = provider.prompts.length;
+  assert.deepEqual([(await inChat(first)).status, (await inChat(second)).status, (await patch({ state: "design_checking", via: "menu" })).status], [409, 409, 409]);
+  assert.equal(provider.prompts.length, sent);
+  release();
+  await untilIdle({ call }, first);
+  assert.deepEqual(await now(), ["design_writing", first]);
 });
