@@ -2,6 +2,7 @@
 import { errorMessage } from "@shared/foundation/errors";
 import type { Project } from "@shared/projects/types";
 import type { BranchTrashDetails } from "@shared/trash/types";
+import { localRef } from "@shared/foundation/worktreeBase";
 import type { MoveBases } from "@/features/chat/core/index";
 import type { TrashApi } from "@/features/trash/core/index";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
@@ -38,9 +39,11 @@ export const deletedTipOf = (out: string): string | null => /\(was ([0-9a-f]{40,
 
 /**
  * 先を控え（saved）に入れたブランチを消す。控えてから消すまでの間に先が進んでいたら、控えを消えた先に直す（消した直後なので、コミットはまだ残っている）。
- * 取り出している作業場所やリベースの途中があれば、git が断る（ふつうの失敗 = ブランチは残っている）。ブランチが消えたあとの失敗だけ BranchGoneError
+ * 取り出している作業場所やリベースの途中があれば、git が断る（ふつうの失敗 = ブランチは残っている）。ブランチが消えたあとの失敗だけ BranchGoneError。
+ * 移る予約の元かは、呼ぶ側が先に確かめていても、消す直前にもう一度見る（フォルダを移す・控える間に予約できる）
  */
-export async function deleteSavedBranch(repo: string, branch: string, saved: { trashId: string; tip: string }): Promise<void> {
+export async function deleteSavedBranch(repo: string, branch: string, saved: { trashId: string; tip: string }, moveBases: Pick<MoveBases, "assertFree">): Promise<void> {
+  await moveBases.assertFree(repo, [localRef(branch)]);
   // 番号は省かずに出させる（省いた番号だと、控えの先と比べられない）
   const out = await git(repo).run(["-c", "core.abbrev=no", "branch", "-D", branch], { env: { LC_ALL: "C" } });
   const gone = deletedTipOf(out);
@@ -107,7 +110,7 @@ export async function removeBranch(deps: BranchRemoveDeps, project: Project, bra
     await deps.events.beforeRemove({ project, branch, chat_ids: [] });
     const trashId = await saveBranchItem(deps.trashBin, project, { label: `ブランチ ${branch}${loss ? `（${loss}）` : ""}`, byChatId, details: { branch, tip } });
     try {
-      await deleteSavedBranch(repo, branch, { trashId, tip });
+      await deleteSavedBranch(repo, branch, { trashId, tip }, deps.moveBases);
     } catch (e) {
       const remains = e instanceof BranchGoneError ? null : await branchRemains(repo, branch);
       if (remains) await dropBranchItem(deps.trashBin, repo, trashId);

@@ -107,3 +107,10 @@ test("ほかの人の fork の PR を取り出したブランチには、origin 
   w.git("config", "branch.feat.merge", "refs/heads/feat");
   assert.deepEqual(await w.branches.targetOf(w.project, "feat"), { target: null, crossed: null });
 });
+
+test("確かめ直してから消すまでの間に、手元の控えを元に移る予約ができたら、消さない", async () => {
+  const w = world();
+  w.beforeDelete(() => w.hold("refs/remotes/origin/feat"));
+  await assert.rejects(w.branches.remove(w.project, w.request), /移る予約の元です/);
+  assert.equal(w.tipOnRemote(), w.tip);
+});

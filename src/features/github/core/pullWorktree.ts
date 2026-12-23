@@ -3,7 +3,7 @@ import type { GitHubRemote } from "@shared/git/types";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import { Invalid } from "@/foundation/core/errors";
 import { git } from "@/foundation/core/workplace/git";
-import { hasRef } from "@/foundation/core/workplace/reads";
+import { caseTwinProblem, hasRef } from "@/foundation/core/workplace/reads";
 import type { RemoteGit } from "@/foundation/core/workplace/kit";
 import { listWorktrees } from "@/foundation/core/workplace/worktrees";
 
@@ -51,6 +51,9 @@ export async function checkoutPullWorktree(repo: string, pr: PullHead, remotes: 
 /** PR の手元のブランチを用意する（手元になければ取ってくる。あれば手元のものをそのまま使い、書き換えない）。ブランチの名前を返す */
 async function ensurePullBranch(repo: string, pr: PullHead, remotes: GitHubRemote[], targetRemote: string, remoteGit: RemoteGit): Promise<string> {
   const { branch, remote } = pullCheckoutOf(pr, remotes);
+  // あるかどうかの確かめより前に見る（区別しないディスクでは「ある」と答え、別のブランチを PR のものとして使う）
+  const twin = await caseTwinProblem(repo, branch, "手元のブランチの名前を変えてから、もう一度取り出してください");
+  if (twin) throw new Invalid(twin);
   if (await hasRef(repo, `refs/heads/${branch}`)) return branch;
   if (remote) {
     await remoteGit(repo).run(["fetch", remote, `+refs/heads/${pr.head_ref}:refs/remotes/${remote}/${pr.head_ref}`]);

@@ -89,3 +89,12 @@ test("本体に取り出す: 本体のブランチを PR のブランチ（ほ�
   await assert.rejects(checkoutPullMain(local, { number: 1, head_ref: "fix", head_repo: "acme/app" }, remotes, "origin", remoteGit), /ワークツリー.*本体には取り出せません/);
   assert.equal(git("rev-parse", "--abbrev-ref", "HEAD").trim(), "pr-9");
 });
+
+test("大文字・小文字だけ違うブランチが手元にあれば、それを PR のものとして使わずに断る", async () => {
+  const { local, git } = setupRemote();
+  git("branch", "Fix", "main");
+  const pr = { number: 1, head_ref: "fix", head_repo: "acme/app" };
+  await assert.rejects(checkoutPullWorktree(local, pr, [remote("origin", "acme/app")], "origin", remoteGit, creator(local)), /「fix」は、いまあるブランチ「Fix」と大文字・小文字だけが違います[\s\S]*名前を変えてから/);
+  await assert.rejects(checkoutPullMain(local, pr, [remote("origin", "acme/app")], "origin", remoteGit), /大文字・小文字だけ/);
+  assert.equal(git("branch", "--show-current").trim(), "main");
+});

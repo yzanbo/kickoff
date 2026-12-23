@@ -332,3 +332,20 @@ test("追いかけ先: 手元のブランチの追跡と、リモートから消
   }
   assert.equal((await refs()).branches.length, 3);
 });
+
+test("大文字・小文字だけ違う名前のブランチは、作る・名前の変更・リモートのブランチの取り出しのどれでも断る", async () => {
+  const { act, git } = branchSetup();
+  await act({ action: "create_branch", name: "feature/a", from: "main", checkout: false });
+  git("branch", "other");
+  git("update-ref", "refs/remotes/origin/x", "main");
+  for (const body of [
+    { action: "create_branch", name: "Feature/b", from: "main", checkout: false },
+    { action: "rename_branch", branch: "other", name: "feature/A" },
+    { action: "checkout_remote", remote_branch: "origin/x", name: "FEATURE/a" },
+  ]) {
+    const res = await act(body);
+    assert.equal(res.status, 400);
+    assert.match(res.body.error, /「feature\/a」と大文字・小文字だけが違います/);
+  }
+  assert.deepEqual(git("for-each-ref", "--format=%(refname:short)", "refs/heads").trim().split("\n"), ["feature/a", "main", "other"]);
+});

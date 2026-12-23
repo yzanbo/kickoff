@@ -76,3 +76,8 @@ test("元の場所から外せなかった新しいファイルは、会話の 1
   const data = { from: main, to: wtA, reason: "user" as const, carried: true as const, copies_left: ["ro/new.txt"] };
   for (const text of [workplaceMoveLine(data), workplaceMoveNote(data)]) assert.match(text, /元の作業場所にも同じものが残っている新しいファイル: ro\/new\.txt/);
 });
+
+test("元のブランチが消えていて、予約したときの中身から作ったことは、会話の 1 行と AI への知らせに書く", () => {
+  const data = { from: main, to: wtA, reason: "ai" as const, base_gone: "origin/x" };
+  for (const text of [workplaceMoveLine(data), workplaceMoveNote(data)]) assert.match(text, /元のブランチ「origin\/x」は消えていたので、予約したときの中身から作りました/);
+});

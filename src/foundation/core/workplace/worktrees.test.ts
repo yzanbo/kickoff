@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
+import { branchKey } from "@shared/foundation/worktreeBase";
 import { gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
-import { deepestWorkplace, forgetWorktrees, listWorktrees, removeWorktree, requireWorktree, resolveWorkdir } from "./worktrees";
+import { branchesInUse, deepestWorkplace, forgetWorktrees, listWorktrees, removeWorktree, requireWorktree, resolveWorkdir } from "./worktrees";
 
 test("deepestWorkplace: いちばん深い作業場所。末尾の / や似た名前のフォルダで間違えない", () => {
   const wps = [{ path: "/r/app" }, { path: "/r/app/.wt/feat" }, { path: "/r/app-2" }];
@@ -68,4 +69,11 @@ test("ブランチにプロジェクトのフォルダがないワークツリ�
   assert.equal(list.find((w) => w.branch === "feat")!.folder_missing, false);
   assert.equal(list.find((w) => w.main)!.folder_missing, false);
   await assert.rejects(requireWorktree(repo, bare.path), /プロジェクトフォルダがありません/);
+});
+
+test("本体が使っているブランチは、作業場所の答えの大文字・小文字が違っていても（git switch Main）見つかる", async () => {
+  const { dir, git } = gitRepo({ files: { "a.txt": "a\n" } });
+  git("symbolic-ref", "HEAD", "refs/heads/Main");
+  const inUse = await branchesInUse(dir);
+  assert.equal(inUse.get(branchKey("main"))?.main, true);
 });

@@ -58,8 +58,7 @@ export class RemoteBranches {
     if (!port) return { verdict: { kind: "unknown", reason: "GitHub に聞けません" }, merged_heads: [] };
     const repo = project.repo_path;
     try {
-      // 消すと手元の控え（refs/remotes）も消え、それを元に移る予約が作れなくなる
-      await this.deps.moveBases.assertFree(repo, [`refs/remotes/${target.remote}/${target.branch}`]);
+      await this.assertFree(repo, target);
       const tracking = await trackingOf(repo, target.branch);
       const tracked = (tracking?.remote === target.remote && tracking.branch === target.branch) || (await shaOf(repo, `refs/remotes/${target.remote}/${target.branch}`)) !== null;
       const { facts, merged_heads } = await this.deps.workplace.projectScopes.run(project, () => port.check(project, target, AbortSignal.timeout(this.deps.limitMs ?? CHECK_LIMIT_MS)));
@@ -67,6 +66,11 @@ export class RemoteBranches {
     } catch (e) {
       return { verdict: { kind: "unknown", reason: errorMessage(e) }, merged_heads: [] };
     }
+  }
+
+  /** 移る予約の元なら断る（消すと手元の控え refs/remotes も消え、選んだ元のいちばん新しい中身から作れなくなる） */
+  private assertFree(repo: string, { remote, branch }: RemoteBranchTarget): Promise<void> {
+    return this.deps.moveBases.assertFree(repo, [`refs/remotes/${remote}/${branch}`]);
   }
 
   /** 頼まれた GitHub 側のブランチを消す（後片付けの手順）。確かめてから時間が経っているので全部を聞き直し、消せなくなっていたら理由を投げる。もうなければ何もしない */
@@ -82,6 +86,8 @@ export class RemoteBranches {
   private async deleteConfirmed(project: Project, { target, tip }: ConfirmedRemoteDelete): Promise<void> {
     const ref = `refs/heads/${target.branch}`;
     const net = this.deps.workplace.git(project.repo_path, { timeout: DELETE_TIMEOUT_MS });
+    // GitHub に聞き直す間に予約されることがある
+    await this.assertFree(project.repo_path, target);
     try {
       await this.deps.workplace.projectScopes.run(project, () => net.run(["push", "--no-follow-tags", `--force-with-lease=${ref}:${tip}`, target.remote, "--delete", ref]));
     } catch (e) {

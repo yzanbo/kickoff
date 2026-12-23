@@ -5,7 +5,7 @@ import { Invalid } from "@/foundation/core/errors";
 import { git } from "@/foundation/core/workplace/git";
 import type { RemoteGit } from "@/foundation/core/workplace/kit";
 import { workplaceFiles } from "@/foundation/core/files/folderFiles";
-import { assertBranchName, currentBranch, hasRef, isAncestor, readStashes } from "@/foundation/core/workplace/reads";
+import { assertBranchName, caseTwinProblem, currentBranch, hasRef, isAncestor, readStashes } from "@/foundation/core/workplace/reads";
 import { gitOperation } from "@/foundation/core/workplace/operation";
 import { assertNoOperation, assertRefName, conflictedFiles, DONE, local, NETWORK_TIMEOUT, requireTracked, runStoppable, splitRemoteBranch, type BranchActionRunner } from "./actionKit";
 import { COMMIT_ACTIONS } from "./commitActions";
@@ -16,6 +16,8 @@ import { pushTo } from "./push";
 async function assertNewBranchName(repo: string, name: string): Promise<void> {
   assertRefName(name);
   await assertBranchName(name);
+  const twin = await caseTwinProblem(repo, name);
+  if (twin) throw new Invalid(twin);
   if (await hasRef(repo, `refs/heads/${name}`)) throw new Invalid(`同じ名前のブランチがあります: ${name}`);
 }
 

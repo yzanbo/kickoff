@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { GitWorktree } from "@shared/foundation/workplace";
+import { branchKey } from "@shared/foundation/worktreeBase";
 import { git } from "./git";
 import { caseTwinProblem, gitPrefix, hasRef, isBranchName } from "./reads";
 import { Invalid, NotFound } from "@/foundation/core/errors";
@@ -134,10 +135,10 @@ export async function worktreeRootFor(repo: string, branch: string): Promise<str
 
 const rootIn = (top: string, branch: string) => path.join(path.dirname(top), `${path.basename(top)}-worktrees`, branch.replace(/[\\/]+/g, "-"));
 
-/** 決まった置き場所（worktreeRootFor）でない作業場所が使っているブランチと、その作業場所（Git は 1 つのブランチを 2 か所で取り出せない） */
+/** 決まった置き場所（worktreeRootFor）でない作業場所が使っているブランチと、その作業場所（Git は 1 つのブランチを 2 か所で取り出せない）。鍵は branchKey */
 export async function branchesInUse(repo: string, { fresh = false } = {}): Promise<Map<string, GitWorktree>> {
   const [top, list] = await Promise.all([repoTop(repo), listWorktrees(repo, { fresh })]);
-  return new Map(list.flatMap((w) => (w.branch !== null && !w.prunable && w.root !== rootIn(top, w.branch) ? [[w.branch, w] as const] : [])));
+  return new Map(list.flatMap((w) => (w.branch !== null && !w.prunable && w.root !== rootIn(top, w.branch) ? [[branchKey(w.branch), w] as const] : [])));
 }
 
 /** 新しいワークツリーで作業するフォルダ（一番上は worktreeRootFor。プロジェクトのフォルダがリポジトリの中のフォルダなら、その中の同じ位置） */

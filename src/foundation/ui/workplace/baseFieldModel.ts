@@ -1,5 +1,5 @@
 // 「元のブランチ」の欄の選択肢と様子（純粋）。共通のダイアログとタスクの欄が同じものを使う
-import { baseRefName, caseTwinOf, isLocalRef, localRef, worktreeBaseLabel, type WorktreeBase, type WorktreeBaseChoices, type WorktreeStart } from "@shared/foundation/worktreeBase";
+import { baseRefName, caseTwinOf, isLocalRef, localRef, sameBranch, worktreeBaseLabel, type WorktreeBase, type WorktreeBaseChoices, type WorktreeStart } from "@shared/foundation/worktreeBase";
 import type { AskSelectState } from "@/foundation/ui/kit/ask";
 import type { SelectOption } from "@/foundation/ui/kit/SelectOptions";
 
@@ -32,7 +32,7 @@ export function baseFieldStateOf(name: string, { refs, in_use }: Pick<WorktreeBa
     const twin = caseTwinOf(name, refs.filter(isLocalRef).map(baseRefName));
     return twin === null ? FREE : refused(`「${twin}」と大文字・小文字だけ違う名前は使えません（Mac では同じブランチになります）`);
   }
-  if (onExisting === "checkout" && in_use.includes(ref)) return refused("本体などの作業場所で使っているブランチなので、取り出せません");
+  if (onExisting === "checkout" && in_use.some((used) => sameBranch(used, ref))) return refused("本体などの作業場所で使っているブランチなので、取り出せません");
   return onExisting === "checkout"
     ? { disabled: true, note: "もうあるブランチなので、そのまま取り出します", blocked: false }
     : refused("同じ名前のブランチがもうあるので使えません");

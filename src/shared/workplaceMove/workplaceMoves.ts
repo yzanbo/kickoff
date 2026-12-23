@@ -48,6 +48,7 @@ export function workplaceMoveLine(data: MoveData): string {
 function situationNotes(data: MoveData): string[] {
   const notes: string[] = [];
   if (data.after_finish) notes.push("先にワークツリーを片付けてから移しました");
+  if (data.base_gone !== undefined) notes.push(`元のブランチ「${data.base_gone}」は消えていたので、予約したときの中身から作りました`);
   if (data.submodules_left?.length) notes.push(submodulesNote(data.submodules_left));
   if (data.copies_left?.length) notes.push(`書き込めないフォルダにあるなどで外せず、元の作業場所にも同じものが残っている新しいファイル: ${fileNames(data.copies_left)}`);
   if (data.running?.length) notes.push(`元の作業場所で動いているもの（${data.running.join("、")}）は止めずに残しました`);

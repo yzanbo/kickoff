@@ -66,6 +66,8 @@ export interface WorkplaceMoveInput {
   busy?: number;
   /** 先にこのチャットのワークツリーを片付けてから移した */
   afterFinish?: boolean;
+  /** 元に選んだブランチ（名前）が消えていたので、予約したときのコミットから作った */
+  baseGone?: string;
   /** 移したのが人か AI か（AI の予約で移したら ai。省けば人。ほかのプロジェクトへ移したとき、上の機能が誰が移したかを残す） */
   by?: Actor;
   /**
@@ -141,6 +143,7 @@ export async function moveChatWorkplace(deps: WorkplaceMoveDeps, chatId: number,
       reason: input.reason,
       ...(input.carried ? { carried: true as const } : {}),
       ...(input.carry ? { carry: input.carry } : {}),
+      ...(input.baseGone === undefined ? {} : { base_gone: input.baseGone }),
       ...(input.submodulesLeft?.length ? { submodules_left: input.submodulesLeft } : {}),
       ...(input.copiesLeft?.length ? { copies_left: input.copiesLeft } : {}),
       ...(input.backedUp ? { backed_up: true as const } : {}),
