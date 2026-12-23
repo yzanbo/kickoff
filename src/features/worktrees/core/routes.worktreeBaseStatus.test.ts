@@ -64,6 +64,16 @@ test("元が既定のブランチならマージ済みと言わず、自分の�
   assert.deepEqual(await statusOf("feat/fresh"), status({ name: "fresh" }));
 });
 
+test("本体が既定でないブランチにいても、そこへ入っただけではマージ済みと言わない（元が既定のブランチのときも）", async () => {
+  const { git, create, statusOf } = setupStatus();
+  await create("feat/x", ref("heads/base"));
+  await create("feat/main", ref("heads/main"));
+  git("checkout", "-q", "-b", "develop");
+  git("merge", "-q", "--no-ff", "-m", "merge", "base");
+  assert.deepEqual(await statusOf("feat/x"), status({}));
+  assert.deepEqual(await statusOf("feat/main"), status({ name: "main" }));
+});
+
 test("元のブランチが消えていれば「もうない」にする", async () => {
   const { git, create, statusOf } = setupStatus();
   await create("feat/x", ref("heads/base"));

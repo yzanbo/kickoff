@@ -111,3 +111,16 @@ test("同じリポジトリの中の別のプロジェクトから作っても�
   store.db.prepare("DELETE FROM projects WHERE id = ?").run(web.id);
   assert.equal(row("feat/web"), undefined);
 });
+
+test("ブランチごとゴミ箱へ入れて戻しても、何から作ったかを覚えている", async () => {
+  const { api, project, create, row } = setupBases();
+  const made = (await create("feat/x", local("base"))).body.find((w) => w.branch === "feat/x")!;
+  const before = row("feat/x");
+  const params = { projectId: project.id };
+  assert.equal((await api("POST /api/projects/:projectId/git/worktrees/remove", { params, body: { path: made.path, delete_branch: true } })).status, 200);
+  const [item] = (await api("GET /api/projects/:projectId/trash", { params })).body;
+  assert.equal((await api("POST /api/trash/:itemId/restore", { params: { itemId: item.id }, body: {} })).status, 200);
+  assert.deepEqual(row("feat/x"), before);
+  const back = (await api("GET /api/projects/:projectId/git/worktrees", { params })).body.find((w) => w.branch === "feat/x");
+  assert.equal(back?.base?.name, "base");
+});

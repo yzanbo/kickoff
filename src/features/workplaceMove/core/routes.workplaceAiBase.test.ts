@@ -6,7 +6,7 @@ import { test } from "vitest";
 import { setup } from "@/app/core/testing/testServer";
 import { gitIn } from "@/foundation/core/testing/gitRepo";
 import { chatOf, liveOf, noticesOf, untilIdle } from "@/features/chat/core/testing";
-import { allowCarry as allow, busyTurn, mainChat } from "@/features/workplaceMove/core/testing";
+import { allowCarry as allow, busyTurn, duringMove, mainChat } from "@/features/workplaceMove/core/testing";
 
 /** 本体（main）で作業中のチャットと、1 つ先へ進んだ base ブランチ */
 async function busyChat() {
@@ -66,4 +66,21 @@ test("予約のあとで元のブランチがなくなったら、ほかの元�
   assert.equal(await finish(), null);
   assert.ok((await noticesOf(ctx, chatId)).some((m) => /元のブランチ「base」が見つかりません/.test(m)));
   assert.equal(git("branch", "--list", "feat/lost").trim(), "");
+});
+
+test("用意の間に取り消し、持っていこうとした変更を元の場所へ戻せないときは、退避を残して会話で知らせる", async () => {
+  const { ctx, chatId, git, tools, finish } = await busyChat();
+  const file = path.join(ctx.project.repo_path, "a.txt");
+  fs.writeFileSync(file, "mine\n");
+  duringMove(ctx, {
+    committing: (id) => {
+      fs.writeFileSync(file, "ほかのチャットの変更\n");
+      ctx.runner.cancelWorkplaceMove(id);
+    },
+  });
+  await tools.move({ to: "new_worktree", branch: "feat/ai", base_branch: "base", carry: true }, allow);
+  assert.equal(await finish(), null);
+  assert.equal(fs.readFileSync(file, "utf8"), "ほかのチャットの変更\n");
+  assert.equal(git("show", "stash@{0}:a.txt"), "mine\n");
+  assert.equal((await noticesOf(ctx, chatId)).filter((m) => /元の場所へ戻せませんでした[\s\S]*a\.txt/.test(m)).length, 1);
 });

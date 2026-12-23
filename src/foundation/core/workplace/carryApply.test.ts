@@ -75,6 +75,17 @@ test("ステージした変更がぶつかると何も入らないので、ス�
   assert.equal(t.read("new.txt"), "new\n");
 });
 
+test("git add 済みの新しいファイルが、移した先の同じ名前のファイルとぶつかったら、未解決として挙げる", async () => {
+  const t = await carriedTo((w) => w("new.txt", "theirs\n"), (w, git) => {
+    w("new.txt", "mine\n");
+    git("add", "new.txt");
+    w("other.txt", "mine\n");
+  });
+  assert.deepEqual(await t.apply(), { kind: "conflict", unresolved: ["new.txt"], blocked: [], unstaged: true });
+  assert.match(t.read("new.txt"), /<<<<<<<[\s\S]*theirs[\s\S]*=======[\s\S]*mine[\s\S]*>>>>>>>/);
+  assert.equal(t.read("other.txt"), "mine\n");
+});
+
 test("入れ直してぶつからなければ、ステージが外れたことだけを返す", async () => {
   // ステージしたときの中身はぶつかるが、そのあと書き換えた中身は移した先と同じ
   const t = await carriedTo((w) => w("text.txt", "1\ntheirs\n3\n"), (w, git) => {

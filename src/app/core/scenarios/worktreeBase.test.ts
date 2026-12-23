@@ -116,3 +116,15 @@ test("ぶつかったままの場所から、また変更を持って移そう�
   assert.match(errorOf(again), /a\.txt/);
   assert.equal(git("branch", "--list", "feat/n").trim(), "");
 });
+
+test("移す前の発言へ巻き戻しても、ぶつかりが直っていなければ、もう一度 AI に伝える", async () => {
+  const { ctx, chatId, dir, move, say } = await setupBase();
+  fs.writeFileSync(path.join(dir, "a.txt"), "mine\n");
+  assert.equal((await move({ new_worktree_branch: "feat/m", new_worktree_base: local("base"), carry: true })).status, 200);
+  assert.match(await say("続けて"), /ぶつかったファイル: a\.txt/);
+  assert.doesNotMatch(await say("もう一度"), /ぶつかったファイル/);
+  const first = (await eventsOf(ctx, chatId)).find((e) => e.type === "user")!;
+  assert.equal((await ctx.api("POST /api/chats/:chatId/rewind", { params: { chatId }, body: { event_id: first.id, text: "やり直し" } })).status, 200);
+  await untilIdle(ctx, chatId);
+  assert.match(ctx.provider.lastTurnContext ?? "", /ぶつかったファイル: a\.txt/);
+});
