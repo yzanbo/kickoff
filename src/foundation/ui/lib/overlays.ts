@@ -14,20 +14,17 @@ export const inPopover = (target: EventTarget | null | undefined): boolean => (t
 /** 外側のクリックと閉じるキーで閉じる層（hooks/useDismiss を使うポップオーバー・メニューなど）の要素（開いたボタンなど、中とみなすものも） */
 export type Layer = () => (HTMLElement | null)[];
 
-/** いま開いている層（開いた順）。under は、層を開いたときにもう開いていたダイアログ（層は、その上に出る） */
-const layers: { layer: Layer; under: ReadonlySet<Element> }[] = [];
+/** いま開いている層（開いた順）。yieldsKey は、閉じるキーを後ろの画面へ渡すか。under は、層を開いたときにもう開いていたダイアログ（層は、その上に出る） */
+const layers: { layer: Layer; yieldsKey: () => boolean; under: ReadonlySet<Element> }[] = [];
 
 const openDialogs = (): Element[] => [...document.querySelectorAll("dialog[open]")];
 
 /** 層を、いちばん上に開いたものとして足す（閉じたら返り値を呼ぶ） */
-export function openLayer(layer: Layer): () => void {
-  const opened = { layer, under: new Set(openDialogs()) };
+export function openLayer(layer: Layer, yieldsKey: () => boolean = () => false): () => void {
+  const opened = { layer, yieldsKey, under: new Set(openDialogs()) };
   layers.push(opened);
   return () => void layers.splice(layers.indexOf(opened), 1);
 }
-
-/** 層が開いているか（window の捕捉で Esc を受ける物は、これを見て譲る。ふだんの段階なら、層が止めるので届かない） */
-export const layerOpen = (): boolean => layers.length > 0;
 
 /**
  * いちばん上に開いている層か（閉じるキーは、これだけが受ける）。後から開いた層（この中から開いたメニューなど）か、後から開いたダイアログ（上に出した ⌘K など）があれば、そちらが上。
@@ -38,9 +35,18 @@ export function isTopLayer(layer: Layer): boolean {
   return top?.layer === layer && openDialogs().every((dialog) => top.under.has(dialog));
 }
 
+/** target が層（箱と、それを開いたボタンなど）の中にあるか */
+export const insideLayer = (layer: Layer, target: Node): boolean => layer().some((el) => el?.contains(target));
+
 /** target が、layer より後に開いた層（その中から開いたメニューなど）の中にあるか */
 export const insideLaterLayer = (layer: Layer, target: Node): boolean =>
-  layers.slice(layers.findIndex((opened) => opened.layer === layer) + 1).some((later) => later.layer().some((el) => el?.contains(target)));
+  layers.slice(layers.findIndex((opened) => opened.layer === layer) + 1).some((later) => insideLayer(later.layer, target));
+
+/** いちばん上に開いている層が、閉じるキーを受けるか（window の捕捉で Esc を受ける物は、これを見て譲る。ふだんの段階なら、層が止めるので届かない） */
+export function layerTakesKey(): boolean {
+  const top = layers.at(-1);
+  return top !== undefined && !top.yieldsKey();
+}
 
 /**
  * target を含む、いま開いている層の要素（ポップオーバー・メニューと、それを開いたボタンなど）。後から開いた層から順に。

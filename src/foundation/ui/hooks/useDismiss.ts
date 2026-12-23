@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
 import { onEmbeddedPageFocus } from "@/foundation/ui/lib/embeddedPage";
 import { consumeKey } from "@/foundation/ui/lib/keys";
-import { insideLaterLayer, isTopLayer, openLayer, type Layer } from "@/foundation/ui/lib/overlays";
+import { insideLaterLayer, insideLayer, isTopLayer, openLayer, type Layer } from "@/foundation/ui/lib/overlays";
 
 interface DismissOptions {
   /** 箱の外にあっても中とみなす要素（箱を開いたボタン。押しても外側のクリックにせず、ボタンの側で開閉する） */
@@ -9,7 +9,8 @@ interface DismissOptions {
   /** false の間は何もしない（開いているときだけ有効にする） */
   enabled?: boolean;
   /**
-   * 開いたまま、閉じるのを止めている間か（始めている・中から開いた確かめに答えているなど）。外側のクリックでも閉じるキーでも閉じず、いちばん上で受けた閉じるキーは後ろのものにも渡さない。
+   * 開いたまま、閉じるのを止めている間か（始めている・中から開いた確かめに答えているなど）。外側のクリックでも閉じるキーでも閉じない。
+   * 後ろの画面には触れるので、そちらを触っている間の閉じるキーは後ろへ渡す（触っていなければ使い切る。待ちきれずに押したキーで、後ろで選んだものを外さないように）。
    * 重なりの順は保つ（enabled を false にして止めると、止め終えたときに、止めている間に出した ⌘K などの上とみなされ、裏のこちらが先に閉じる）
    */
   held?: boolean;
@@ -56,8 +57,9 @@ export function useDismiss(box: RefObject<HTMLElement | null>, onDismiss: () => 
   const dismiss = useEffectEvent(() => {
     if (!held) onDismiss();
   });
-  // いま渡されている要素（ほかの層の知らせの中からも読む。描く中では呼ばない）
+  // いま渡されている要素と、止めている間か（ほかの層の知らせの中からも読む。描く中では呼ばない）
   const currentElements = useEffectEvent(() => [box.current, anchor?.current ?? null]);
+  const isHeld = useEffectEvent(() => held);
   /** 開いている間の自分の層（閉じている間は null） */
   const opened = useRef<Layer | null>(null);
 
@@ -65,10 +67,17 @@ export function useDismiss(box: RefObject<HTMLElement | null>, onDismiss: () => 
   useEffect(() => {
     if (!enabled) return;
     const layer: Layer = () => currentElements();
-    const closeLayer = openLayer(layer);
+    /** 後ろの画面を触っているか（最後に押した・ピントが入った所。ピントの移らない行・余白を押すことも、押せなくなってピントが消えることもあるので、ピントだけでは決めない） */
+    let behind = false;
+    const onTouch = (e: Event) => {
+      // 上に出したダイアログ・メニューの中は数えない（閉じたら、その前に触っていた所に戻る）
+      if (e.target instanceof Node && isTopLayer(layer)) behind = !insideLayer(layer, e.target);
+    };
+    const yieldsKey = () => isHeld() && behind;
+    const closeLayer = openLayer(layer, yieldsKey);
     opened.current = layer;
     const onKey = (e: KeyboardEvent) => {
-      if (!closeKey(e) || !isTopLayer(layer)) return;
+      if (!closeKey(e) || !isTopLayer(layer) || yieldsKey()) return;
       // 箱の中で押したキーは、中の欄のあとに箱の onKeyDown が受ける
       if (e.target instanceof Node && layer()[0]?.contains(e.target)) return;
       e.stopImmediatePropagation();
@@ -79,10 +88,14 @@ export function useDismiss(box: RefObject<HTMLElement | null>, onDismiss: () => 
     };
     // 後ろのものより先に受け取るため、捕捉フェーズで聞く
     window.addEventListener("keydown", onKey, true);
+    window.addEventListener("pointerdown", onTouch, true);
+    window.addEventListener("focusin", onTouch, true);
     return () => {
       closeLayer();
       opened.current = null;
       window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("pointerdown", onTouch, true);
+      window.removeEventListener("focusin", onTouch, true);
     };
   }, [enabled]);
 
@@ -92,7 +105,7 @@ export function useDismiss(box: RefObject<HTMLElement | null>, onDismiss: () => 
     /** 外側か（箱・anchor と、後から開いた層の中は、外側とみなさない） */
     const outsideOf = (target: Node) => {
       const layer = opened.current;
-      return layer !== null && !layer().some((el) => el?.contains(target)) && !insideLaterLayer(layer, target);
+      return layer !== null && !insideLayer(layer, target) && !insideLaterLayer(layer, target);
     };
     const onDown = (e: MouseEvent) => {
       const target = e.target as HTMLElement;

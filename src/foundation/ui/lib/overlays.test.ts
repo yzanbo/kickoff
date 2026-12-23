@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { onTestFinished, test, vi } from "vitest";
 import { popoverTarget, stubOverlays } from "@/foundation/ui/testing/overlays";
-import { dialogOpen, inPopover, insideLaterLayer, isTopLayer, layerOpen, layersHolding, openLayer, overlayOpen, type Layer } from "./overlays";
+import { dialogOpen, inPopover, insideLaterLayer, insideLayer, isTopLayer, layersHolding, layerTakesKey, openLayer, overlayOpen, type Layer } from "./overlays";
 
 /** テストの要素（contains は、自分と中に入れた要素に当たる） */
 function box(...inside: HTMLElement[]): HTMLElement {
@@ -33,15 +33,15 @@ test("isTopLayer: いちばん上は、最後に開いた層だけ（閉じた�
   showDialogs();
   const popover: Layer = () => [box()];
   const menu: Layer = () => [box()];
-  assert.deepEqual([isTopLayer(popover), layerOpen()], [false, false]);
+  assert.equal(isTopLayer(popover), false);
   const closePopover = openLayer(popover);
-  assert.deepEqual([isTopLayer(popover), layerOpen()], [true, true]);
+  assert.equal(isTopLayer(popover), true);
   const closeMenu = openLayer(menu);
   assert.deepEqual([isTopLayer(popover), isTopLayer(menu)], [false, true]);
   closeMenu();
   assert.deepEqual([isTopLayer(popover), isTopLayer(menu)], [true, false]);
   closePopover();
-  assert.deepEqual([isTopLayer(popover), layerOpen()], [false, false]);
+  assert.equal(isTopLayer(popover), false);
 });
 
 test("isTopLayer: 層のあとに開いたダイアログ（⌘K など）は層より上、層より先に開いていたダイアログは下（何枚あっても、並べて置いた順によらない）", () => {
@@ -61,6 +61,27 @@ test("isTopLayer: 層のあとに開いたダイアログ（⌘K など）は層
   // メニューを開いたまま、もう 1 つダイアログが出た
   showDialogs(palette, box(), settings);
   assert.equal(isTopLayer(menu), false);
+});
+
+test("layerTakesKey: 層が開いていれば、いちばん上の層が閉じるキーを受ける（後ろの画面へ渡すと言っている間は受けない）", () => {
+  showDialogs();
+  assert.equal(layerTakesKey(), false);
+  let yields = false;
+  onTestFinished(openLayer(() => [box()], () => yields));
+  assert.equal(layerTakesKey(), true);
+  yields = true;
+  assert.equal(layerTakesKey(), false);
+  // その上に開いたメニューが受ける
+  const closeMenu = openLayer(() => [box()]);
+  assert.equal(layerTakesKey(), true);
+  closeMenu();
+  assert.equal(layerTakesKey(), false);
+});
+
+test("insideLayer: 層の要素（箱・開いたボタン）のどれかの中か（まだ描いていない要素は除く）", () => {
+  const [item, button] = [box(), box()];
+  const layer: Layer = () => [null, box(item), button];
+  assert.deepEqual([insideLayer(layer, item), insideLayer(layer, button), insideLayer(layer, box())], [true, true, false]);
 });
 
 test("insideLaterLayer: 後から開いた層の中だけ（自分と、先に開いた層の中は含まない）", () => {
