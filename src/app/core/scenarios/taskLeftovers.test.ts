@@ -6,7 +6,7 @@ import path from "node:path";
 import { test } from "vitest";
 import type { BranchItem, ClosingItem, ClosingOutcome, ClosingPick, ClosingPlan, WorktreeItem } from "@shared/tasks/closing";
 import { setupLeftovers } from "@/app/core/testing/leftoverTasks";
-import { until } from "@/app/core/testing/testServer";
+import { errorOf, until } from "@/app/core/testing/testServer";
 import { chatOf, sendAndWait } from "@/features/chat/core/testing";
 import { gitIn } from "@/foundation/core/testing/gitRepo";
 
@@ -122,4 +122,19 @@ test("出さない: 本体が取り出している・既定のブランチ・リ
   gitIn(rebasing)("commit", "-q", "--allow-empty", "-m", "途中");
   assert.throws(() => gitIn(rebasing)("rebase", "-q", "--exec", "false", "HEAD~1"));
   assert.deepEqual((await task.plan()).items, []);
+});
+
+test("ワークツリーをプロジェクトの本体として登録していれば、残ったものに出さず、どの入口からも消せない", async () => {
+  const t = setupLeftovers();
+  const chat = await t.chatIn("feat/home");
+  const task = await t.task(1, [chat], ["feat/home"]);
+  const shown = worktreeOf(await task.plan());
+  t.store.projects.create({ name: "もう 1 つの本体", repo_path: chat.wt, provider: "claude" });
+  assert.deepEqual((await task.plan()).items, []);
+  assert.equal((await task.close([pickOf(shown)])).kind, "changed");
+  await t.leave(chat.id);
+  assert.deepEqual((await task.plan()).items, []);
+  const res = await t.api("POST /api/projects/:projectId/git/worktrees/remove", { params: { projectId: t.project.id }, body: { path: chat.wt, force: true, delete_branch: true } });
+  assert.deepEqual([res.status, errorOf(res)], [400, "プロジェクト「もう 1 つの本体」のフォルダなので消せません"]);
+  assert.deepEqual([fs.existsSync(chat.wt), t.branches()], [true, ["feat/home", "main"]]);
 });

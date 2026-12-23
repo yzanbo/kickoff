@@ -6,7 +6,7 @@ import type { Project } from "@shared/projects/types";
 import type { RunningTerminal } from "@shared/workplaceMove/types";
 import { countOrZero } from "@shared/worktrees/loss";
 import { NotFound } from "@/foundation/core/errors";
-import { folderStateOf } from "@/foundation/core/workplace/folderState";
+import { folderStateOf, shownFolderState } from "@/foundation/core/workplace/folderState";
 import { changedCount, isAncestor, shaOf } from "@/foundation/core/workplace/reads";
 import { listWorktrees } from "@/foundation/core/workplace/worktrees";
 import { countCommits, countOnlyHere, hasRemoteIn, leftoversIn, lossOf } from "./loss";
@@ -82,7 +82,7 @@ export async function removalInfo(repo: string, target: string, terminalsIn: (ro
   if (!worktree) throw new NotFound("ワークツリーが見つかりません");
   const hasRemote = await hasRemoteIn(repo);
   const loss = await lossOf(repo, worktree, { hasRemote });
-  const replaced = (await folderStateOf(repo, worktree.root)) === "replaced";
+  const replaced = (await shownFolderState(repo, worktree.root)) === "replaced";
   return {
     branch: worktree.branch,
     ...leftoversIn(loss),

@@ -1,4 +1,5 @@
 // ブランチの記録のために Git を読む（通信しない。どれも本体のリポジトリから読むので、ワークツリーのフォルダがなくても読める）
+import fs from "node:fs/promises";
 import { isGitHubHost, parseRemoteUrl } from "@shared/foundation/codeHost";
 import type { BranchDrift } from "@shared/tasks/closing";
 import { remoteTargetOf } from "@shared/worktrees/remoteBranch";
@@ -29,10 +30,11 @@ export async function readBranch(repo: string, name: string): Promise<BranchRead
 }
 
 /**
- * ワークツリーが取り出しているブランチ（外れていれば null）。フォルダがなければ一覧の行、行もなければ、チャットが最後に作業したブランチ（known）
+ * ワークツリーが取り出しているブランチ（外れていれば null）。フォルダがなければ一覧の行、行もなければ、チャットが最後に作業したブランチ（known）。
+ * .git を失ったフォルダが別のリポジトリの中にあると、git は外側のリポジトリを答えるので、フォルダから読むのは同じリポジトリのときだけ
  */
 export async function branchIn(repo: string, folder: string, known: string | null): Promise<string | null> {
-  if (await isDirectory(folder)) return currentBranch(folder);
+  if ((await isDirectory(folder)) && (await sameRepo(folder, repo))) return currentBranch(folder);
   const row = (await listWorktrees(repo, { fresh: true }).catch(() => [])).find((w) => w.path === folder);
   return row ? row.branch : known;
 }
@@ -40,7 +42,11 @@ export async function branchIn(repo: string, folder: string, known: string | nul
 /** 2 つのフォルダが同じリポジトリのものか（どちらかを読めなければ false） */
 export async function sameRepo(a: string, b: string): Promise<boolean> {
   const [x, y] = await Promise.all([a, b].map((dir) => gitCommonDir(dir).catch(() => null)));
-  return x !== null && x === y;
+  if (x === null || y === null) return false;
+  if (x === y) return true;
+  // 大文字・小文字を区別しないディスクでは、綴りの違う同じフォルダのことがある
+  const [p, q] = await Promise.all([x, y].map((dir) => fs.stat(dir).catch(() => null)));
+  return p !== null && q !== null && p.dev === q.dev && p.ino === q.ino;
 }
 
 /** 既定のブランチとみなす名前（リモートの HEAD が指すものと、main・master。HEAD の記録がないリポジトリもあるので、名前でも見る） */

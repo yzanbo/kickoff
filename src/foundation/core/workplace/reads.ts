@@ -35,11 +35,13 @@ export function listRemotes(repo: string): Promise<string[]> {
   return git(repo).lines(["remote"]);
 }
 
-/** いまのブランチ名（ブランチから外れている・Git でないフォルダなら null） */
+/**
+ * いまのブランチ名（ブランチから外れている・Git でないフォルダなら null。まだコミットのないブランチも名前を返す）。
+ * 短くした名前（rev-parse --abbrev-ref）は使わない: コミットがないと失敗し、同じ名前のタグがあると「heads/<名前>」になる
+ */
 export async function currentBranch(dir: string): Promise<string | null> {
-  const name = await git(dir).maybe(["rev-parse", "--abbrev-ref", "HEAD"]);
-  const trimmed = name.trim();
-  return trimmed && trimmed !== "HEAD" ? trimmed : null;
+  const ref = (await git(dir).maybe(["symbolic-ref", "-q", "HEAD"])).trim();
+  return ref.startsWith("refs/heads/") ? ref.slice("refs/heads/".length) : null;
 }
 
 /** HEAD のコミット（まだコミットがない・Git でなければ null） */

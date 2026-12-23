@@ -8,7 +8,7 @@ import type { RemoteBranchTarget, RemoteDeleteRequest } from "@shared/worktrees/
 import type { RunningTerminal } from "@shared/workplaceMove/types";
 import type { WorkplaceHold } from "@/features/chat/core/index";
 import { hasGitWorkplace } from "@/features/projects/core/index";
-import { folderStateOf, missingVolumeOf } from "@/foundation/core/workplace/folderState";
+import { missingVolumeOf, shownFolderState } from "@/foundation/core/workplace/folderState";
 import { gitCommonDir } from "@/foundation/core/workplace/reads";
 import { listWorktrees } from "@/foundation/core/workplace/worktrees";
 import type { WorktreeStores } from "./db/stores";
@@ -49,6 +49,8 @@ export interface PlannedRemovalOptions {
 export interface WorktreeRemoval {
   /** いまのワークツリー（本体も。Git の作業場所を持たないプロジェクトなら空） */
   list(project: Project): Promise<GitWorktree[]>;
+  /** どれかのプロジェクトの本体のフォルダが、その中にあるか（ワークツリーを本体として登録したもの。消せない） */
+  holdsProject(worktree: GitWorktree): boolean;
   /** そのワークツリーを使っているチャット（同じリポジトリのほかのプロジェクトのものも・アーカイブしたものも） */
   usersOf(worktree: GitWorktree, list: GitWorktree[]): Chat[];
   /** フォルダの様子と、フォルダのあるディスクが見えなければその名前（消すのを断るのと同じ見分け方） */
@@ -82,10 +84,11 @@ export function createWorktreeRemoval(d: {
   return {
     // 消すかを決めるので、覚えではなくいまの一覧を読む
     list: async (project) => ((await hasGitWorkplace(project)) ? listWorktrees(project.repo_path, { fresh: true }) : []),
+    holdsProject: (worktree) => d.remover.projectIn(worktree) !== undefined,
     usersOf: (worktree, list) => d.remover.chatsOf(d.remover.usersOf(worktree, list)),
     folderOf: async (project, worktree) => {
-      const folder = await folderStateOf(project.repo_path, worktree.root);
-      return { folder, missing_volume: folder === "missing" ? await missingVolumeOf(worktree.root) : null };
+      const folder = await shownFolderState(project.repo_path, worktree.root);
+      return { folder, missing_volume: folder !== "present" ? await missingVolumeOf(worktree.root) : null };
     },
     lossOf: async (project, target, also) => lossOf(project.repo_path, target, { hasRemote: await hasRemoteIn(project.repo_path), also }),
     extrasOf: (worktree) => ({

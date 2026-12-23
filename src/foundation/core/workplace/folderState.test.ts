@@ -1,11 +1,12 @@
 // ワークツリーのフォルダの見分けと、フォルダのない記録を 1 件だけ外すこと（一時の Git で確かめる）
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
-import { test } from "vitest";
+import { onTestFinished, test } from "vitest";
 import { gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
-import { dropWorktreeRecord, folderStateOf, missingVolumeOf } from "./folderState";
+import { dropWorktreeRecord, folderStateOf, missingVolumeOf, shownFolderState } from "./folderState";
 import { listWorktrees } from "./worktrees";
 
 /** main に 1 コミットのリポジトリと、ブランチごとのワークツリー（一覧の root で返す） */
@@ -51,6 +52,67 @@ test("folderStateOf: git の管理フォルダとの間が相対パスのワー�
   assert.equal(await folderStateOf(dir, root), "missing");
   await dropWorktreeRecord(dir, root);
   assert.ok(!git("worktree", "list").includes(path.basename(root)));
+});
+
+/** 大文字・小文字を区別しないディスクか（区別するディスクでは、綴りの違うパスは別のもの） */
+const ignoresCase = fs.existsSync(os.tmpdir().toUpperCase());
+
+test.skipIf(!ignoresCase)("folderStateOf: 親フォルダの大文字・小文字だけを変えても「ある」。記録も外さない", async () => {
+  const base = tempDir({ real: true });
+  const { dir, git } = gitRepo({ dir: path.join(base, "Site", "app"), files: { "a.txt": "a\n" } });
+  git("worktree", "add", "-q", "-b", "a", path.join(base, "Site", "a"));
+  fs.renameSync(path.join(base, "Site"), path.join(base, "site"));
+  const repo = path.join(base, "site", "app");
+  const root = (await listWorktrees(repo, { fresh: true })).find((w) => w.branch === "a")!.root;
+  assert.equal(await folderStateOf(repo, root), "present");
+  assert.equal(await folderStateOf(dir, path.join(base, "site", "a")), "present");
+  await assert.rejects(dropWorktreeRecord(repo, root), /フォルダがあります/);
+});
+
+test("folderStateOf: 読めないだけなら「ない」「別のもの」とせずに投げる（画面に出す様子は「ある」）", async () => {
+  const { dir, rootOf, branchesLeft } = await withWorktrees("a");
+  const root = rootOf("a");
+  for (const locked of [path.join(root, ".git"), root]) {
+    const { mode } = fs.statSync(locked);
+    fs.chmodSync(locked, 0o000);
+    onTestFinished(() => fs.chmodSync(locked, mode));
+    await assert.rejects(folderStateOf(dir, root), /調べられませんでした/, locked);
+    await assert.rejects(dropWorktreeRecord(dir, root), /調べられませんでした/, locked);
+    assert.equal(await shownFolderState(dir, root), "present");
+    fs.chmodSync(locked, mode);
+  }
+  assert.deepEqual(await branchesLeft(), ["a"]);
+});
+
+test("folderStateOf: 本体を動かしてつながりが切れたワークツリーは「別のもの」とせず、直し方を伝える", async () => {
+  const { dir, rootOf } = await withWorktrees("a");
+  const root = rootOf("a");
+  const moved = path.join(tempDir({ real: true }), "app");
+  fs.renameSync(dir, moved);
+  await assert.rejects(folderStateOf(moved, root), /git worktree repair/);
+  gitIn(moved)("worktree", "repair", root);
+  assert.equal(await folderStateOf(moved, root), "present");
+});
+
+test("folderStateOf・missingVolumeOf: 外れたディスクへのリンクだけが残っていれば「ない」で、ディスクは行き先で見る", async () => {
+  const { dir, rootOf } = await withWorktrees("a");
+  const root = rootOf("a");
+  fs.rmSync(root, { recursive: true });
+  fs.symlinkSync("/Volumes/kickoff-test-no-disk/a", root);
+  assert.equal(await folderStateOf(dir, root), "missing");
+  assert.equal(await missingVolumeOf(root), "kickoff-test-no-disk");
+  assert.equal(await missingVolumeOf(path.join(root, "app")), "kickoff-test-no-disk");
+  // 輪になったリンクでも止まる
+  const loop = path.join(tempDir(), "loop");
+  fs.symlinkSync(loop, loop);
+  assert.equal(await missingVolumeOf(loop), null);
+});
+
+test("missingVolumeOf: 空のフォルダだけが残っていて、ディスクがつながっていなければ名前を返す", async () => {
+  const volumes = tempDir({ real: true });
+  fs.mkdirSync(path.join(volumes, "SSD"));
+  assert.equal(await missingVolumeOf(path.join(volumes, "SSD", "app"), volumes), "SSD");
+  assert.equal(await missingVolumeOf(path.join(volumes, "SSD"), volumes), "SSD");
 });
 
 test("missingVolumeOf: /Volumes の下で、そのディスクが見えないときだけ名前を返す", async () => {

@@ -1,5 +1,6 @@
 // 作業場所の共通の読み取り（本物の git で）
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
@@ -101,6 +102,15 @@ test("参照・ブランチ・先祖・追跡・無視・リポジトリの場�
   assert.equal(await repoTop(plain), null);
   assert.equal(await gitPrefix(plain), null);
   assert.equal(await currentBranch(plain), null);
+});
+
+test("currentBranch: まだコミットがなくても・同じ名前のタグがあっても、ブランチの名前を返す", async () => {
+  const dir = tempDir();
+  execFileSync("git", ["init", "-q", "-b", "feat/x", dir]);
+  assert.equal(await currentBranch(dir), "feat/x");
+  const { dir: tagged, git } = gitRepo({ files: { "a.txt": "a\n" } });
+  git("tag", "main");
+  assert.equal(await currentBranch(tagged), "main");
 });
 
 test("assertBranchName: git の決まりに合わない名前と「-」で始まる名前を断る", async () => {

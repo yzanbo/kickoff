@@ -13,7 +13,7 @@ import type { ComposeReader } from "@/features/docker/core/index";
 import type { TrashApi } from "@/features/trash/core/index";
 import type { RunningTerminalsPort, WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
-import { realPathOrSelf } from "@/foundation/core/system/paths";
+import { isInside, realPathOrSelf } from "@/foundation/core/system/paths";
 import { dropWorktreeRecord, missingVolumeOf } from "@/foundation/core/workplace/folderState";
 import type { WorkplaceKit } from "@/foundation/core/workplace/kit";
 import { gitCommonDir } from "@/foundation/core/workplace/reads";
@@ -119,6 +119,12 @@ export class WorktreeRemover {
       .map((p) => ({ projectId: p.id, path: path.join(worktree.root, path.relative(top, p.real)) }));
   }
 
+  /** そのワークツリーの中を本体のフォルダにしているプロジェクト（git の本体でなくても、消すとプロジェクトごと使えなくなる） */
+  projectIn(worktree: GitWorktree): Project | undefined {
+    const root = realPathOrSelf(worktree.root);
+    return this.deps.store.projects.list().find((p) => isInside(root, realPathOrSelf(p.repo_path)));
+  }
+
   /** そのワークツリーを作業場所にしているチャット（usersOf の持ち主の全部。アーカイブしたものも） */
   chatsOf(users: { projectId: number; path: string }[]): Chat[] {
     return users.flatMap((u) => this.deps.store.chats.inWorktree(u.projectId, u.path));
@@ -172,6 +178,8 @@ export class WorktreeRemover {
     const target = list.find((w) => w.path === folder);
     if (!target) throw new NotFound("ワークツリーが見つかりません");
     if (target.main) throw new Invalid("本体のフォルダは消せません");
+    const owner = this.projectIn(target);
+    if (owner) throw new Invalid(`プロジェクト「${owner.name}」のフォルダなので消せません`);
     const users = this.usersOf(target, list);
     if (this.busyIn(users, opts.byChatId)) throw new Conflict("このワークツリーで作業中のチャットがあります。終わってから消してください");
     const hold = opts.hold ?? this.deps.runner.holdWorkplace({ roots: [target.root], chatIds: this.chatsOf(users).map((c) => c.id), settling: opts.byChatId });
@@ -190,7 +198,7 @@ export class WorktreeRemover {
     const facts = await inspectWorktree(project, target, list, this.deps.mergeChecks);
     if (opts.folder !== undefined && opts.folder !== facts.folder) throw new Invalid("ワークツリーのフォルダの様子が変わりました。もう一度確かめてください");
     // 画面・AI・スマホ・タスクの片付けのどれもここを通る。Conflict にすると、AI には作業中のチャットがあると伝わるので Invalid
-    const volume = facts.folder === "missing" ? await missingVolumeOf(target.root) : null;
+    const volume = facts.folder !== "present" ? await missingVolumeOf(target.root) : null;
     if (volume !== null) throw new Invalid(`ワークツリーのあるディスク「${volume}」が見えません。外れているかもしれないので、片付けられません（つなぎ直してから、もう一度試してください）`);
     // git worktree remove と同じ守り（変更ごと消すのは確かめてから force で頼まれたときだけ）
     if (target.locked) throw new Invalid("ロックされたワークツリーは消せません（git worktree unlock で外してから消してください）");

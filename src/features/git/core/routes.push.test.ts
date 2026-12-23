@@ -112,3 +112,16 @@ test("追いかけ先がリモートから消えた・手元のブランチを�
   assert.equal(git("rev-parse", "main").trim(), main);
   assert.equal(remoteTip("main"), main);
 });
+
+test("まだコミットのないリポジトリでも、送り先を読めて、はじめのコミットのあとにプッシュできる", async () => {
+  const { api, project } = setup({ features: ["git"] });
+  const { dir, git } = gitRepo({ dir: project.repo_path, files: { "a.txt": "a\n" } });
+  const bare = bareRemote();
+  git("remote", "add", "origin", bare);
+  git("switch", "-q", "--orphan", "first");
+  const params = { projectId: project.id };
+  assert.deepEqual((await api("GET /api/projects/:projectId/git/push-target", { params, query: {} })).body, { branch: "first", target: { kind: "first" }, several_remotes: false });
+  commitFile(dir, "b.txt", "b\n", "はじめ");
+  assert.equal((await api("POST /api/projects/:projectId/git/push", { params, body: {} })).status, 200);
+  assert.equal(gitIn(bare)("rev-parse", "refs/heads/first").trim(), git("rev-parse", "HEAD").trim());
+});

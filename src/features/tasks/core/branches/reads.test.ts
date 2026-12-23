@@ -51,6 +51,15 @@ test("branchIn・sameRepo: フォルダがなければ一覧の行、行もな�
   assert.equal(await branchIn(dir, wt, "old"), null);
 });
 
+test("branchIn: .git を失ったフォルダが別のリポジトリの中にあっても、外側のブランチを読まない", async () => {
+  const { dir, git } = repoWithRemote();
+  const outer = gitRepo({ dir: tempDir({ real: true }), files: { "b.txt": "b\n" }, });
+  const wt = path.join(outer.dir, "wt");
+  git("worktree", "add", "-q", "-b", "feat", wt);
+  fs.rmSync(path.join(wt, ".git"));
+  assert.equal(await branchIn(dir, wt, "old"), "feat");
+});
+
 test("readDrift: 続きの作業・履歴の分かれたもの・取り込み済みを見分ける（既定のブランチの名前は、リモートの HEAD からも読む）", async () => {
   const { dir, git } = repoWithRemote();
   const commit = (message: string) => {
