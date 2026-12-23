@@ -1,4 +1,4 @@
-// Git の値の一覧と画面の名前（変更の種類・途中で止まる操作）と、コアと画面が同じに使う上限
+// Git の値の一覧と画面の名前（変更の種類・リセットの仕方）と、コアと画面が同じに使う上限
 
 /**
  * Git の変更のあるファイルの種類（VS Code のソース管理と同じ記号）。
@@ -16,16 +16,6 @@ export const GIT_CHANGE_LABELS: Record<GitChangeKind, string> = {
   T: "種類の変更",
   U: "未追跡",
   "!": "競合",
-};
-
-/** 途中で止まることのある Git の操作（衝突したときに、取りやめる・続けるを選んでもらう） */
-export const GIT_OPERATIONS = ["merge", "rebase", "cherry-pick", "revert"] as const;
-export type GitOperation = (typeof GIT_OPERATIONS)[number];
-export const GIT_OPERATION_LABELS: Record<GitOperation, string> = {
-  merge: "マージ",
-  rebase: "リベース",
-  "cherry-pick": "チェリーピック",
-  revert: "リバート",
 };
 
 /** 履歴の「ここへリセット」の仕方（soft: 変更をステージに残す / mixed: 変更を作業場所に残す / hard: 変更を捨てる） */

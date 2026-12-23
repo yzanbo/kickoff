@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
-import { gitRepo } from "@/foundation/core/testing/gitRepo";
+import { commitFile, gitRepo } from "@/foundation/core/testing/gitRepo";
 import { applyCarry, carryMissing, carryRefusal, stashForCarry } from "./carry";
 
 /** a.txt の書き換え・b.txt の削除・まだ git add していない new.txt を退避に入れたリポジトリ */
@@ -52,4 +52,22 @@ test("プロジェクトのフォルダの外にステージした変更があ�
   assert.equal(await carryRefusal(app), null);
   git("add", "other.txt");
   assert.equal(await carryRefusal(dir), null, "一番上がプロジェクトなら外はない");
+});
+
+test("マージ・チェリーピックの途中なら、ぶつかりを解決済みにしたあとでも断る（途中の印だけが残って、次のコミットが中身のないマージになるため）", async () => {
+  const { dir, git } = gitRepo({ files: { "a.txt": "a\n" } });
+  git("switch", "-q", "-c", "side");
+  commitFile(dir, "a.txt", "side\n", "side");
+  git("switch", "-q", "main");
+  commitFile(dir, "a.txt", "main\n", "main");
+  for (const [operation, label] of [["merge", "マージ"], ["cherry-pick", "チェリーピック"]]) {
+    assert.throws(() => git(operation, "side"));
+    fs.writeFileSync(path.join(dir, "a.txt"), "both\n");
+    git("add", "a.txt");
+    assert.match((await carryRefusal(dir)) ?? "", new RegExp(`^${label}の途中なので`));
+    git(operation, "--abort");
+    fs.writeFileSync(path.join(dir, "a.txt"), "changed\n");
+    assert.equal(await carryRefusal(dir), null, "終えれば持っていける");
+    git("restore", "a.txt");
+  }
 });

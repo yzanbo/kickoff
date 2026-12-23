@@ -1,6 +1,7 @@
 // Git の状態・差分・履歴・ブランチの操作（とまだ分けていないワークツリー・PR・GitHub の形。P8-2 で worktrees・github へ）
 import type { RunningTerminal } from "@shared/workplaceMove/types";
-import type { GitChangeKind, GitOperation, GitResetMode } from "./labels";
+import type { GitOperation } from "@shared/foundation/gitOperation";
+import type { GitChangeKind, GitResetMode } from "./labels";
 import type { PushDestination } from "./pushTarget";
 
 export type { GitChangeKind, GitOperation, GitResetMode };

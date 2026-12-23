@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { GitBranchAction, GitBranchActionResult, GitOperation, GitRefs } from "@shared/git/types";
-import { GIT_OPERATION_LABELS } from "@shared/git/labels";
+import { GIT_OPERATION_LABELS } from "@shared/foundation/gitOperation";
 import { errorMessage } from "@shared/foundation/errors";
 import { open } from "@/foundation/ui/navigation/open";
 import { worktreesStore, worktreeSource } from "@/foundation/ui/workplace/worktreesStore";

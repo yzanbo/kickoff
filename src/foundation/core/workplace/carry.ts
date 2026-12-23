@@ -6,7 +6,9 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileNames } from "@shared/foundation/fileNames";
+import { GIT_OPERATION_LABELS } from "@shared/foundation/gitOperation";
 import { git, nulList, type Git } from "./git";
+import { gitOperation } from "./operation";
 import { changedCount, gitPrefix, readStashes, repoTop } from "./reads";
 
 /** 持っていく途中の変更（stash の項目の ID と、見分ける印） */
@@ -17,10 +19,13 @@ export interface CarriedChanges {
 
 /**
  * dir のコミットしていない変更を持っていけない理由（持っていける・変更がなければ null）。
+ * マージなどの途中では、git stash が変更だけを外して途中の印（MERGE_HEAD など）を残す。次のコミットが、相手の中身のないマージになるので断る。
  * git stash は範囲を「.」に絞っても、範囲の外でステージした変更まで退避に入れる。持っていく一覧に出ず、元の場所にも残って二重になるので断る
  */
 export async function carryRefusal(dir: string): Promise<string | null> {
   if ((await changedCount(dir, { scope: "." })) === 0) return null;
+  const operation = await gitOperation(dir);
+  if (operation) return `${GIT_OPERATION_LABELS[operation]}の途中なので、コミットしていない変更を持っていけません。変更の画面で「続ける」か「取りやめる」を押して終えてから、やり直してください`;
   const unresolved = await unresolvedFiles(dir);
   if (unresolved.length > 0) return `ぶつかったまま解決していないファイルがあるので、コミットしていない変更を持っていけません: ${fileNames(unresolved)}。中身を直し、変更の画面で解決済みにしてからやり直してください`;
   const prefix = await gitPrefix(dir);
