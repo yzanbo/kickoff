@@ -1,3 +1,4 @@
+import { remoteOfRef } from "@shared/foundation/tracking";
 import type { GitRefs } from "@shared/git/types";
 import { refTargetOf, type RefTarget } from "./refTarget";
 
@@ -21,10 +22,12 @@ export interface RefBadge {
   remotes: BadgeRemote[];
 }
 
-/** リモートのブランチ "origin/main" の remote（一覧になければ「/」の前） */
-function remoteOf(name: string, known: GitRefs | undefined): BadgeRemote {
-  const group = known?.remotes.find((r) => r.branches.some((b) => b.name === name));
-  return { name: group?.name ?? name.slice(0, name.indexOf("/")), branch: name, github: group?.github ?? false };
+/** リモートのブランチ "origin/main" の remote の名前（一覧になければ「/」の前） */
+export const remoteNameIn = (name: string, known: GitRefs | undefined): string => remoteOfRef(name, known?.remotes.map((r) => r.name) ?? []) ?? name.slice(0, name.indexOf("/"));
+
+function remoteOf(branch: string, known: GitRefs | undefined): BadgeRemote {
+  const name = remoteNameIn(branch, known);
+  return { name, branch, github: known?.remotes.find((r) => r.name === name)?.github ?? false };
 }
 
 /** 1 つのコミットのチップの文を、表に出すチップにする（並びは git log のまま。まとめたリモートのチップは消す。純粋な関数） */
@@ -41,7 +44,7 @@ export function refBadgesOf(refs: string[], known: GitRefs | undefined): RefBadg
     for (const other of badges) {
       if (other.target.kind !== "remote" || merged.has(other.target.name)) continue;
       const remote = other.target.name;
-      if (upstream ? remote === upstream : remote.slice(remote.indexOf("/") + 1) === name) {
+      if (upstream ? remote === upstream : remote.slice(remoteNameIn(remote, known).length + 1) === name) {
         merged.add(remote);
         badge.remotes.push(remoteOf(remote, known));
       }

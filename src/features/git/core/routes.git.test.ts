@@ -125,6 +125,12 @@ test("Git の変更の API（状態・ファイルごとの差分・ステージ
     { name: "origin", github: false, branches: [{ name: "origin/main", hash: log.commits[0].hash }] },
   ]);
   git("remote", "remove", "gh");
+  // 名前に「/」が入るリモートも、その名前でまとめる
+  git("remote", "add", "team/x", "https://github.com/o/r.git");
+  git("update-ref", "refs/remotes/team/x/main", log.commits[1].hash);
+  const slashed = (await api("GET /api/projects/:projectId/git/refs", { params: { projectId: project.id } })).body;
+  assert.deepEqual(slashed.remotes.map((r) => [r.name, r.github]), [["origin", false], ["team/x", true]]);
+  git("remote", "remove", "team/x");
   assert.deepEqual(refs.tags, [{ name: "v1", hash: log.commits[1].hash }]);
   assert.deepEqual(refs.stashes, []);
 
