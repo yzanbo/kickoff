@@ -11,7 +11,7 @@
 - グループの一覧と No Project Group の位置は、いつも `ProjectGroupLayout` の 1 つの値で読み、書き、知らせる（`project_groups`。手順の最後に 1 回。作ってすぐ入れるときだけ、プロジェクトの知らせより先）。店は書いても知らせない。
 - 所属は `Project.group_id`（`null` は No Project Group。もうない ID も同じに扱う）。並びは全体で 1 つの `position` のままで、グループごとの番号は持たない。
 - 所属だけを変える・アーカイブから戻すと、`position` を全体の最後にする（グループと固定で分けて並べるので、そのグループの最後になる）。位置を選んで落としたときは `PUT /api/projects/order` の `moved` で、所属と並びを一緒に書く。
-- 並びを決める関数は `sidebarOrder` と `projectSections` の 2 つだけ（後者を平らにしたものが前者）。`layout` は省けない引数にして、渡し忘れを型の検査で見つける。
+- 並びを決める関数は `sidebarOrder` と `projectSections` の 2 つだけ（後者を平らにしたものが前者）。固定の順位は `projectRank`（落とす先の `projectDropPlan` も読む）。`layout` は省けない引数にして、渡し忘れを型の検査で見つける。
 - 消すのは手順 `deleteProjectGroup` だけ: 上の機能の処理（`ProjectsApi.addGroupRemoval`）→ 中のプロジェクトを外す → 消す、を 1 つのトランザクションで行う。ゴミ箱のプロジェクトは外部キーで外し、知らせない（知らせると一覧に現れる）。画面は、聞くことを読めなければ消さない。
 - 新しいグループの番号は No Project Group の位置も数えて決める。消しても、残りの番号は振り直さない（最後の 1 つを消したら、No Project Group の位置と画面の絞り込みを初めに戻す）。
 - プロジェクトのドラッグは画面ごとに作らず `useProjectDrag` を使う（行き先・線の場所・写しに添えるグループの名前がそろう。出しているプロジェクトの ID を渡す）。前後を決める見出しの行には `data-drop-row` を付ける。
