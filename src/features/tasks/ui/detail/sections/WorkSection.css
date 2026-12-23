@@ -4,7 +4,7 @@
  */
 @layer feature {
   .task-section-head {
-    background: color-mix(in srgb, var(--text) 5%, transparent);
+    background: var(--fill-subtle);
   }
 
   .task-section-head .task-section-name {
@@ -17,7 +17,7 @@
 
   /* 中身がない欄（まだありません・なし） */
   .task-section[data-faded] > .task-section-head {
-    background: color-mix(in srgb, var(--text) 2.5%, transparent);
+    background: color-mix(in srgb, var(--fill-subtle) 50%, transparent);
   }
 
   .task-section[data-faded] > .task-section-head .task-section-name {

@@ -34,7 +34,7 @@
 
   /* 大グループ・フォルダ・取り込み待ちの見出し（1 件の画面の作業の欄と同じ薄い背景と太字） */
   .tasks-group-head {
-    background: color-mix(in srgb, var(--text) 5%, transparent);
+    background: var(--fill-subtle);
   }
 
   .tasks-group-head .custom-group-name {
@@ -43,7 +43,7 @@
 
   /* 終わったもの（完了・取消・済んだ候補）は薄く */
   .tasks-group-closed > .tasks-group-head {
-    background: color-mix(in srgb, var(--text) 2.5%, transparent);
+    background: color-mix(in srgb, var(--fill-subtle) 50%, transparent);
   }
 
   .tasks-group-closed > .tasks-group-head .custom-group-name {
