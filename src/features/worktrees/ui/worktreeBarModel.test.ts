@@ -1,0 +1,30 @@
+// ワークツリーの行の PR の出し方
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import { NO_PUBLISH_REMOTE } from "@shared/git/pushTarget";
+import { prAvailabilityOf } from "./worktreeBarModel";
+
+const status = { branch: "feat", upstream: "origin/feat", publish_remote: "origin", head_remote: "origin" };
+
+test("PR を作れる: 同じ名前のブランチの置き場所があれば、追いかけ先がなくても・名前がずれていても", () => {
+  for (const upstream of ["origin/feat", "origin/develop", null]) assert.deepEqual(prAvailabilityOf({ ...status, upstream }), { readable: true, blocked: null });
+  assert.deepEqual(prAvailabilityOf({ ...status, upstream: "fork/feat", publish_remote: null, head_remote: "fork" }), { readable: true, blocked: null });
+});
+
+test("PR を作れない理由: ブランチから外れている・同じ名前のブランチの置き場所を決められない・リモートがない、を分ける", () => {
+  const none = { publish_remote: null, head_remote: null };
+  const text = (s: Partial<typeof status> | object) => prAvailabilityOf({ ...status, ...s }).blocked?.text;
+  assert.equal(text({ branch: null, upstream: null, head_remote: null }), "ブランチから外れているので、PR は作れません");
+  assert.equal(text({ ...none, upstream: null }), "プッシュ先のリモートがないので、PR は作れません");
+  const crossed = prAvailabilityOf({ ...status, ...none, upstream: "fork/develop" });
+  assert.equal(crossed.readable, false);
+  assert.equal(crossed.blocked?.text, "同じ名前のブランチのプッシュ先を決められないので、PR は作れません");
+  assert.match(crossed.blocked?.title ?? "", /名前の違う「fork\/develop」/);
+});
+
+test("追いかけ先がリモートから消え、ほかにプッシュ先を決められないブランチは、前に出した PR は聞けるが、新しくは作れない", () => {
+  assert.deepEqual(prAvailabilityOf({ ...status, upstream: null, publish_remote: null, head_remote: "fork" }), {
+    readable: true,
+    blocked: { text: "プッシュ先のリモートがないので、PR は作れません", title: NO_PUBLISH_REMOTE },
+  });
+});

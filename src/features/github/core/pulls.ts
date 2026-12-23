@@ -5,13 +5,18 @@ import type { PullRequestInfo } from "@shared/git/types";
 import { isDefaultGitHubHost } from "@shared/foundation/codeHost";
 import { Invalid } from "@/foundation/core/errors";
 import { knownGhFailure, runGh } from "./gh";
-import { ownerOf, type GitHubTarget } from "./target";
+import type { Project } from "@shared/projects/types";
+import { ownerOf, resolveBranchTarget, type BranchTarget, type GitHubTarget } from "./target";
 
 /** 連携先を gh に渡す引数（github.com でなければ「ホスト/持ち主/名前」。決まっていなければ、gh がフォルダの remote から決める。純粋な関数） */
 export const repoArgs = (target: GitHubTarget | null) => (target ? ["--repo", isDefaultGitHubHost(target.host) ? target.repo : `${target.host}/${target.repo}`] : []);
 
-/** ブランチを gh に渡す形（連携先が fork の元なら「持ち主:ブランチ」。手元のブランチは自分の fork にあるため） */
-const headRef = (branch: string, target: GitHubTarget | null) => (target && ownerOf(target.repo).toLowerCase() !== target.headOwner.toLowerCase() ? `${target.headOwner}:${branch}` : branch);
+/** ブランチを gh に渡す形（連携先が fork の元なら「持ち主:ブランチ」。手元のブランチは自分の fork にあるため）。プッシュ先の持ち主を決められなければ null */
+function headRef(branch: string, target: BranchTarget | null): string | null {
+  if (!target) return branch;
+  if (target.headOwner === null) return null;
+  return ownerOf(target.repo).toLowerCase() === target.headOwner.toLowerCase() ? branch : `${target.headOwner}:${branch}`;
+}
 
 /** 作業場所で gh を実行する（host = 連携先のホスト。失敗は、よくある理由なら分かる文の Invalid。ほかは gh の説明のまま） */
 async function gh(cwd: string, args: string[], host?: string): Promise<string> {
@@ -31,10 +36,12 @@ export function toPullRequestInfo(raw: { number: number; url: string; title: str
   return { number: raw.number, url: raw.url, title: raw.title, state: raw.state, is_draft: raw.isDraft === true };
 }
 
-/** ブランチの PR（なければ null） */
-export async function pullRequestFor(cwd: string, branch: string, target: GitHubTarget | null = null): Promise<PullRequestInfo | null> {
+/** ブランチの PR（なければ null。どの持ち主のブランチか決められないときも null） */
+export async function pullRequestFor(cwd: string, branch: string, target: BranchTarget | null = null): Promise<PullRequestInfo | null> {
+  const head = headRef(branch, target);
+  if (head === null) return null;
   try {
-    return toPullRequestInfo(JSON.parse(await gh(cwd, ["pr", "view", headRef(branch, target), ...repoArgs(target), "--json", PR_FIELDS], target?.host)));
+    return toPullRequestInfo(JSON.parse(await gh(cwd, ["pr", "view", head, ...repoArgs(target), "--json", PR_FIELDS], target?.host)));
   } catch (e) {
     // PR がまだない
     if (/no pull requests found/i.test(errorMessage(e))) return null;
@@ -75,11 +82,19 @@ export interface MergedPullRequest {
  * ブランチのマージ済みの PR（いちばん新しいもの。手元のブランチのプッシュ先の持ち主のものだけ = ほかの fork からの同じ名前は除く。PR の見張りと同じ見方）。
  * なければ null（ワークツリーの後始末が、GitHub で取り込んだかを見分ける）
  */
-export async function mergedPullRequestOf(cwd: string, target: GitHubTarget, branch: string): Promise<MergedPullRequest | null> {
+async function mergedPullRequestOf(cwd: string, target: BranchTarget, branch: string): Promise<MergedPullRequest | null> {
+  const owner = target.headOwner?.toLowerCase();
+  if (owner === undefined) return null;
   const out = await gh(cwd, ["pr", "list", ...repoArgs(target), "--state", "merged", "--head", branch, "--limit", "20", "--json", "number,url,headRefOid,headRefName,headRepositoryOwner"], target.host);
   const rows = JSON.parse(out) as { number: number; url: string; headRefOid: string; headRefName: string; headRepositoryOwner?: { login?: string } | null }[];
-  const own = rows.filter((r) => r.headRefName === branch && (r.headRepositoryOwner?.login ?? "").toLowerCase() === target.headOwner.toLowerCase()).sort((a, b) => b.number - a.number)[0];
+  const own = rows.filter((r) => r.headRefName === branch && (r.headRepositoryOwner?.login ?? "").toLowerCase() === owner).sort((a, b) => b.number - a.number)[0];
   return own ? { number: own.number, url: own.url, head_sha: own.headRefOid } : null;
+}
+
+/** 手元のブランチのマージ済みの PR を gh に聞く（GitHub の remote がない・聞けなければ null） */
+export async function askMergedPullRequest(project: Pick<Project, "repo_path" | "github_remote">, branch: string): Promise<MergedPullRequest | null> {
+  const target = await resolveBranchTarget(project.repo_path, project.github_remote, branch).catch(() => null);
+  return target ? mergedPullRequestOf(project.repo_path, target, branch).catch(() => null) : null;
 }
 
 /**
@@ -98,8 +113,10 @@ export function withClosingRefs(body: string, issues: number[]): string | null {
  * いまのブランチの PR を作る（タイトルと本文はコミットから。プッシュは先に済ませておく）。
  * closes は閉じる issue（この作業場所の issue に結び付いたチャットのもの）で、作ったあと本文の終わりに「Closes #n」を足す
  */
-export async function createPullRequest(cwd: string, branch: string, target: GitHubTarget | null = null, closes: number[] = []): Promise<PullRequestInfo> {
-  await gh(cwd, ["pr", "create", ...repoArgs(target), "--fill", "--head", headRef(branch, target)], target?.host);
+export async function createPullRequest(cwd: string, branch: string, target: BranchTarget | null = null, closes: number[] = []): Promise<PullRequestInfo> {
+  const head = headRef(branch, target);
+  if (head === null) throw new Invalid(`「${branch}」のプッシュ先が、どの GitHub のリポジトリか決められないので、PR を作れません（リモートのプッシュ用の URL を確かめてください）`);
+  await gh(cwd, ["pr", "create", ...repoArgs(target), "--fill", "--head", head], target?.host);
   const pr = await pullRequestFor(cwd, branch, target);
   if (!pr) throw new Invalid("PR を作れませんでした");
   if (closes.length > 0) {

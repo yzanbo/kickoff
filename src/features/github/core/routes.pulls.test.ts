@@ -4,8 +4,9 @@ import { test } from "vitest";
 import { PUSH_TARGET_REQUIRED } from "@shared/git/pushTarget";
 import type { PullRequestInfo } from "@shared/git/types";
 import { setup } from "@/app/core/testing/testServer";
-import { bareRemote, commitFile, gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
+import { commitFile, gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
 import { fakeGh } from "@/features/github/core/testing/fakeGh";
+import { fakeGitHubSsh, githubSshUrl } from "@/features/github/core/testing/fakeGitHubSsh";
 
 const PR = { number: 7, url: "https://github.com/o/r/pull/7", title: "直す", state: "OPEN", isDraft: false };
 
@@ -15,14 +16,13 @@ const ghWithPr = () => fakeGh([
   ['"pr view "*', JSON.stringify(PR)],
 ]);
 
-/** GitHub の remote（取ってくる側）と、プッシュ先の手元の裸のリポジトリを持つプロジェクト */
+/** GitHub の remote（つなぐ先は手元の裸のリポジトリ）を持つプロジェクト */
 function prSetup() {
   const ctx = setup({ features: ["github"] });
   const { dir, git } = gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "a\n" } });
-  const bare = bareRemote();
-  git("remote", "add", "origin", "https://github.com/o/r.git");
-  git("config", "remote.origin.pushurl", bare);
-  return { ...ctx, dir, git, bare, base: `/api/projects/${ctx.project.id}/git/pr` };
+  const dirOf = fakeGitHubSsh(git, ["o/r", "me/r"]);
+  git("remote", "add", "origin", githubSshUrl("o/r"));
+  return { ...ctx, dir, git, bare: dirOf("o/r"), fork: dirOf("me/r"), base: `/api/projects/${ctx.project.id}/git/pr` };
 }
 
 test("ブランチの PR: origin がなければ null、あれば gh pr view の答え（連携先を --repo で渡す）", async () => {
@@ -30,7 +30,7 @@ test("ブランチの PR: origin がなければ null、あれば gh pr view の
   const { api, project, git } = prSetup();
   git("remote", "remove", "origin");
   assert.equal((await api("GET /api/projects/:projectId/git/pr", { params: { projectId: project.id } })).body, null);
-  git("remote", "add", "origin", "https://github.com/o/r.git");
+  git("remote", "add", "origin", githubSshUrl("o/r"));
   const res = await api("GET /api/projects/:projectId/git/pr", { params: { projectId: project.id } });
   assert.equal(res.status, 200);
   assert.deepEqual(res.body, { number: 7, url: PR.url, title: "直す", state: "OPEN", is_draft: false } satisfies PullRequestInfo);
@@ -39,10 +39,9 @@ test("ブランチの PR: origin がなければ null、あれば gh pr view の
 
 test("ブランチの PR: リモートが 2 つ以上で origin がなくても、同じ名前を追いかけていれば、そのリモートの持ち主のブランチとして読む・作る。名前がずれていれば作らない", async () => {
   const calls = ghWithPr();
-  const { api, call, base, project, git, bare } = prSetup();
+  const { api, call, base, project, git } = prSetup();
   git("remote", "rename", "origin", "hub");
-  git("remote", "add", "fork", "https://github.com/me/r.git");
-  git("config", "remote.fork.pushurl", bare);
+  git("remote", "add", "fork", githubSshUrl("me/r"));
   await api("PATCH /api/projects/:projectId", { params: { projectId: project.id }, body: { github_remote: "hub" } });
   const pr = async () => (await api("GET /api/projects/:projectId/git/pr", { params: { projectId: project.id } })).body;
   git("switch", "-q", "-c", "feat");
@@ -56,6 +55,27 @@ test("ブランチの PR: リモートが 2 つ以上で origin がなくても�
   assert.equal((await call("POST", base, {})).status, 201);
   const view = "pr view me:feat --repo o/r --json number,url,title,state,isDraft";
   assert.deepEqual(calls(), [view, "pr create --repo o/r --fill --head me:feat", view]);
+});
+
+test("PR を作る: 持ち主はプッシュのあとに決める（追いかけ先が fork から消えていれば、送った origin の持ち主）。プッシュ先を決められなければ、読むのは null、作るのは断る", async () => {
+  const calls = ghWithPr();
+  const { api, call, base, project, git, fork } = prSetup();
+  git("remote", "add", "fork", githubSshUrl("me/r"));
+  git("switch", "-q", "-c", "feat");
+  git("push", "-q", "-u", "fork", "feat");
+  gitIn(fork)("branch", "-D", "feat");
+  git("update-ref", "-d", "refs/remotes/fork/feat");
+  assert.equal((await call("POST", base, {})).status, 201);
+  assert.equal(calls()[0], "pr create --repo o/r --fill --head feat");
+  const before = calls().length;
+  // 1 つのリモートに、持ち主の違うプッシュ先が 2 つある
+  git("config", "--add", "remote.origin.pushurl", githubSshUrl("o/r"));
+  git("config", "--add", "remote.origin.pushurl", githubSshUrl("me/r"));
+  assert.equal((await api("GET /api/projects/:projectId/git/pr", { params: { projectId: project.id } })).body, null);
+  const refused = await call("POST", base, {});
+  assert.equal(refused.status, 400);
+  assert.match(refused.body.error, /「feat」のプッシュ先が、どの GitHub のリポジトリか決められない/);
+  assert.equal(calls().length, before);
 });
 
 test("PR を作る: branch を渡すとそのブランチをプッシュしてから gh pr create、結び付いた issue があれば Closes を足す", async () => {

@@ -1,6 +1,5 @@
 import "./WorktreeBar.css";
 import { ExternalLink, Globe, GitPullRequest, GitPullRequestArrow, Sparkles, Trash2, TriangleAlert, WandSparkles } from "lucide-react";
-import { NO_PUBLISH_REMOTE } from "@shared/git/pushTarget";
 import type { PullRequestInfo } from "@shared/git/types";
 import { PR_STATE_LABELS, prStateOf } from "@shared/git/prState";
 import { worktreesApi } from "@/features/worktrees/ui/api/worktrees";
@@ -21,6 +20,7 @@ import type { WorkplaceBarProps } from "@/foundation/ui/workplace/workplaceDecor
 import { useWorktreeEnv } from "./envStore";
 import { appAddress, removalChecks } from "./worktreeEnvText";
 import { openPrNotice, useWorktreePrLookup } from "./prNoticeStore";
+import { prAvailabilityOf } from "./worktreeBarModel";
 import { open } from "@/foundation/ui/navigation/open";
 import { useLinkOpener } from "@/foundation/ui/external/LinkOpenerProvider";
 import { addChat } from "@/features/chat/ui";
@@ -114,12 +114,10 @@ export function WorktreeBar({ projectId, path: worktree, onFinished }: Workplace
 
   if (!status) return null;
   const value = pr.data;
-  const noHeadRemote = status.head_remote === null;
+  const { readable, blocked } = prAvailabilityOf(status);
   return (
     <div className="worktree-bar">
-      {noHeadRemote ? (
-        <span className="muted" title={NO_PUBLISH_REMOTE}>プッシュ先のリモートがないので、PR は作れません</span>
-      ) : value ? (
+      {readable && value ? (
         <>
           <span className="pr-chip tag" data-look="outline" data-pr-state={value.state.toLowerCase()} title={value.title}>
             <GitPullRequest size={12} aria-hidden /> PR #{value.number}・{PR_STATE_LABELS[prStateOf(value.state, value.is_draft)]}
@@ -133,6 +131,8 @@ export function WorktreeBar({ projectId, path: worktree, onFinished }: Workplace
             </button>
           )}
         </>
+      ) : blocked ? (
+        <span className="muted" title={blocked.title ?? undefined}>{blocked.text}</span>
       ) : (
         value === null && (
           <button className="btn" data-size="sm" disabled={busy} title="まだプッシュしていなければ、先にプッシュします" onClick={() => void create()}>
@@ -140,7 +140,7 @@ export function WorktreeBar({ projectId, path: worktree, onFinished }: Workplace
           </button>
         )
       )}
-      {!noHeadRemote && <RefreshButton label="PR の状態を取り直す" busy={pr.loading} onClick={pr.reload} />}
+      {readable && <RefreshButton label="PR の状態を取り直す" busy={pr.loading} onClick={pr.reload} />}
       {env?.app_url && (
         <button
           className="btn"
