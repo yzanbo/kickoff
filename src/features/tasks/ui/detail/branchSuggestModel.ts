@@ -1,7 +1,8 @@
 // ブランチ名提案の純粋な計算: 1 プッシュ実効設定の表示文字列・初期値分解・AI 回答反映後の接頭辞と末尾の整列
 import type { ModelOption, ProviderAskDefault } from "@shared/ai/types";
 import { EFFORT_LABELS, PROVIDER_LABELS, type ProviderId } from "@shared/settings/types";
-import { unusedBranch, type TaskBranchPrefixChoice } from "@shared/tasks/branches";
+import { unusedBranch } from "@shared/foundation/worktreeBase";
+import type { TaskBranchPrefixChoice } from "@shared/tasks/branches";
 import type { TaskBranchNameResult } from "@shared/tasks/types";
 import { modelDisplayName } from "@shared/ai/models";
 import { taskBranchName } from "./taskStartModel";

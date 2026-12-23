@@ -6,7 +6,7 @@ import type { TaskDetail } from "@shared/tasks/types";
 import { useAction } from "@/foundation/ui/hooks/useAction";
 import { useQuery } from "@/foundation/ui/query";
 import { isGoneWorktree } from "@/foundation/ui/workplace/workplace";
-import { useWorktrees, worktreeSource } from "@/foundation/ui/workplace/worktreesStore";
+import { aliveWorktree, useWorktrees, worktreeSource } from "@/foundation/ui/workplace/worktreesStore";
 import { workplaceMoveBlock } from "@/features/workplaceMove/ui";
 import { useIsCommonProject } from "@/features/projects/ui";
 import { useProviders } from "@/features/ai/ui";
@@ -80,9 +80,10 @@ export function useTaskStart(projectId: number, detail: TaskDetail, button: Star
   const placeChoice = isDocs ? null : placeChoiceOf(placeKind, hasGitWorkplace, chat, chat ? workplaceMoveBlock(chat) : null, taskWorktree);
   const place = placeOf(picked.place, placeChoice);
   // 元のブランチの一覧と、はじめの元（移すチャットの作業場所のブランチ。新しいチャット・フォルダがもうないチャットなら本体のブランチ）
-  const from = chat === null || isGoneWorktree(worktrees, chat.worktree_path) ? null : chat.worktree_path;
+  // 手元の一覧にないチャットの作業場所は、本当にないかを確かめてから決める（確かめる間は読み込み中になる）
+  const chatPlace = chat?.worktree_path ?? null;
   const canMakeWorktree = placeChoice?.options.some((o) => o.place === "new_worktree" && o.blocked === null) === true;
-  const bases = useQuery(["useTaskStart.bases", projectId, from], () => worktreeSource().bases(projectId, from), { enabled: open && canMakeWorktree });
+  const bases = useQuery(["useTaskStart.bases", projectId, chatPlace, isGoneWorktree(worktrees, chatPlace)], async () => worktreeSource().bases(projectId, await aliveWorktree(projectId, chatPlace)), { enabled: open && canMakeWorktree });
   const usedBranches = takenBranchesOf(worktrees?.map((w) => w.branch) ?? [], bases.data);
   // ブランチの名前を聞く AI（頼むチャットの AI。新しいチャットなら、欄で選んでいる新しいチャットの AI）
   const askProvider = branchAskProviderOf(chat, ai.provider, providers.data);

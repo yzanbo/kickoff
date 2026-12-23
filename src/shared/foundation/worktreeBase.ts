@@ -49,6 +49,16 @@ export const isLocalRef = (ref: string): boolean => ref.startsWith(LOCAL);
 /** 手元のブランチの完全な名前 */
 export const localRef = (branch: string): string => `${LOCAL}${branch}`;
 
+/** まだ使っていない名前（使っていれば -2・-3…を付ける。大文字・小文字だけ違う名前も、使っているものとみなす） */
+export function unusedBranch(base: string, usedBranches: readonly (string | null)[]): string {
+  const used = new Set(usedBranches.map((name) => name?.toLowerCase()));
+  const isUsed = (name: string) => used.has(name.toLowerCase());
+  if (!isUsed(base)) return base;
+  let n = 2;
+  while (isUsed(`${base}-${n}`)) n++;
+  return `${base}-${n}`;
+}
+
 /**
  * branch と、大文字・小文字だけ違う名前のブランチ（なければ null）。macOS のファイルは大文字・小文字を区別しないので、作ると同じブランチを 2 か所で取り出すことになる。
  * 「/」の前だけが違うときも同じ（「Feat/b」は「feat/a」と同じフォルダに入る）

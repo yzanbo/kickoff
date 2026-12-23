@@ -2,11 +2,11 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { formatTaskNumber } from "@shared/chat/chatTask";
+import { unusedBranch } from "@shared/foundation/worktreeBase";
 import type { Project } from "@shared/projects/types";
 import type { ProviderId } from "@shared/settings/types";
 import {
   resolveTaskBranchSuggestion,
-  unusedBranch,
   type TaskBranchPrefixChoice,
   type TaskBranchSettings,
 } from "@shared/tasks/branches";

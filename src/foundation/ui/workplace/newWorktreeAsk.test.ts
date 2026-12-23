@@ -38,6 +38,13 @@ test("渡した作業場所のはじめの元を選んでおき、選んだ元�
   assert.deepEqual(await askNewWorktree(1, { from: null, onExisting: "checkout" }), { branch: "base", base: { kind: "checkout" } });
 });
 
+test("はじめの名前が手元のブランチと重なれば、空いている名前に替える", async () => {
+  stubBases(async () => ({ refs: ["refs/heads/main", "refs/heads/task/0139", "refs/remotes/origin/feat/y"], initial: { kind: "branch", ref: "refs/heads/main" }, in_use: [] }));
+  const asked = answerWith((req) => req.kind === "prompt" && req.resolve(null, [], ""));
+  for (const initial of ["task/0139", "feat/y", undefined]) await askNewWorktree(1, { from: null, initial, onExisting: "checkout" });
+  assert.deepEqual(asked.map((req) => req.kind === "prompt" && req.initial), ["task/0139-2", "feat/y", undefined]);
+});
+
 test("やめたら null。まだコミットがなく選ぶものもなければ、元の欄を出さない", async () => {
   stubBases(async () => ({ refs: [], initial: null, in_use: [] }));
   const asked = answerWith((req) => req.kind === "prompt" && req.resolve(null, [], ""));

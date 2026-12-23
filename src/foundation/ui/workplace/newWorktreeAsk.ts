@@ -1,6 +1,6 @@
 // 新しいワークツリーのブランチの名前と元を聞くダイアログ（ワークツリーを作る入口で共通）
 import { errorMessage } from "@shared/foundation/errors";
-import type { NewWorktree, WorktreeBaseChoices } from "@shared/foundation/worktreeBase";
+import { baseRefName, isLocalRef, unusedBranch, type NewWorktree, type WorktreeBaseChoices } from "@shared/foundation/worktreeBase";
 import { alert, prompt } from "@/foundation/ui/kit/ask";
 import { baseFieldStateOf, baseOptionsOf, baseValueOf, chosenBase, type OnExistingBranch } from "./baseFieldModel";
 import { worktreeSource } from "./worktreesStore";
@@ -8,7 +8,7 @@ import { worktreeSource } from "./worktreesStore";
 interface NewWorktreeAsk {
   /** はじめの元にするブランチの作業場所（null は本体） */
   from: string | null;
-  /** 初めに入れておくブランチの名前 */
+  /** 初めに入れておくブランチの名前（手元のブランチにもうあれば、番号を付けて空いている名前にする） */
   initial?: string;
   onExisting: OnExistingBranch;
 }
@@ -29,7 +29,8 @@ export async function askNewWorktree(projectId: number, { from, initial, onExist
   const options = baseOptionsOf(choices);
   const answer = await prompt({
     title: "新しいワークツリーで始める",
-    initial,
+    // 残っている古いブランチと同じ名前だと、気づかずに決めたときに、そのブランチを取り出して始まる
+    initial: initial && unusedBranch(initial, choices.refs.filter(isLocalRef).map(baseRefName)),
     message: "選んだ元から新しいブランチを作り、別のフォルダで作業します。ほかのチャットと並行して進めても、ファイルがぶつかりません（本体の node_modules も写すので、すぐ動かせます）。",
     label: "ブランチの名前",
     placeholder: "例: feature/login",
