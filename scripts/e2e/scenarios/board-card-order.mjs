@@ -62,7 +62,7 @@ const setFolds = (place, form) => `(async () => {
   const range = await import(${RANGE});
   const model = stores.boardModels.get(${JSON.stringify(place)});
   if (!model) return 0;
-  const lanes = new Set(model.kind === "kanban" && model.lanes ? model.lanes.map((lane) => lane.open.key) : []);
+  const lanes = new Set(model.kind === "kanban" && model.sections ? model.sections.flatMap((s) => s.lanes.map((lane) => lane.open.key)) : []);
   let lane = 0;
   for (const rule of range.boardFoldRules(model)) {
     if (rule.kind !== "fold") continue;

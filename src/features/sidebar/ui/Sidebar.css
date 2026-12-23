@@ -186,7 +186,7 @@
 
   /* バッジがすべて入らない幅では、先に ⌘N を隠し（乗せたときの説明にある）、さらに狭ければグループのバッジも隠して作業場所のバッジだけにする */
 
-  @container nav-rows (width < 270px) {
+  @container nav-rows (width < 300px) {
     .new-chat-row kbd {
       display: none;
     }

@@ -124,10 +124,10 @@ export function WorkspaceHead({
           {headIcon && <ProjectMark project={project} size="md" />}
           <span className="workspace-title-text">
             <span className="workspace-name">{project.name}</span>
-            {/* 2 行目: チャット数とグループの名前（カードを 1 行で表示のときは、行ごと出さない） */}
+            {/* 2 行目: グループの名前とチャット数（カードを 1 行で表示のときは、行ごと出さない）。狭いときに切れるのがチャット数になるよう、名前を先に置く */}
             <span className="workspace-sub">
-              {chatCount} チャット
               {groupShown && <ProjectGroupChip project={project} />}
+              {chatCount} チャット
             </span>
           </span>
         </a>

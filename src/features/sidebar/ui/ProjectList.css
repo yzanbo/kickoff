@@ -93,10 +93,10 @@
     text-overflow: ellipsis;
   }
 
-  /* グループの名前（ProjectGroupChip。スライドだけ）: チャット数の後ろに 1 行で並べる（はみ出した分は .workspace-sub で省略） */
+  /* グループの名前（ProjectGroupChip。スライドだけ）: チャット数の前に 1 行で並べる（はみ出した分は .workspace-sub で省略） */
 
   .workspace-sub .project-group-chip {
-    margin-left: 6px;
+    margin-right: 6px;
   }
 
   /* プロジェクトの開閉の矢印（ほかの開閉の矢印と同じ灰色。カードを押しても開閉するので、ボタンらしい背景は付けない） */

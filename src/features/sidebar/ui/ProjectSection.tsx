@@ -87,7 +87,7 @@ function GroupSection({
           children
         ) : (
           <p className="empty-note project-group-empty" {...drop}>
-            プロジェクトをここへドラッグすると入ります
+            ここへドラッグすると入ります
           </p>
         )}
       </Collapse>
