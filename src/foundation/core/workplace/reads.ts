@@ -1,7 +1,7 @@
 // 作業場所の共通の読み取り（参照・ブランチ・remote・退避・変更の数・追跡と無視）。手元だけの git で読む（remote には触らない）
 import os from "node:os";
 import { parseRemoteUrl } from "@shared/foundation/codeHost";
-import type { Tracking } from "@shared/foundation/tracking";
+import { OUTSIDE, type BranchTracking, type Tracking } from "@shared/foundation/tracking";
 import { Invalid } from "@/foundation/core/errors";
 import { git } from "./git";
 
@@ -64,22 +64,42 @@ export function isAncestor(repo: string, ancestor: string, of: string): Promise<
 }
 
 /**
+ * 設定にある追いかけ先（git が手元の記録に結び付けられず、for-each-ref が何も答えないとき）。リモートの取ってくる範囲の外なら gone: true、
+ * リモートの一覧にない場所（URL）か、ブランチでないもの（refs/pull/…）なら OUTSIDE
+ */
+async function configuredTracking(repo: string, branch: string): Promise<BranchTracking> {
+  const out = await git(repo).run(["config", "-z", "--get-regexp", "^(branch\\..*\\.(remote|merge)|remote\\..*\\.url)$"], { okCodes: [1] });
+  const config = new Map(out.split("\0").map((entry): [string, string] => [entry.split("\n")[0], entry.slice(entry.indexOf("\n") + 1)]));
+  const remote = config.get(`branch.${branch}.remote`);
+  const ref = config.get(`branch.${branch}.merge`);
+  if (remote === undefined || remote === "." || ref === undefined) return null;
+  return config.has(`remote.${remote}.url`) && ref.startsWith("refs/heads/") ? { remote, branch: ref.slice("refs/heads/".length), gone: true } : OUTSIDE;
+}
+
+/**
  * 手元のブランチの先のコミットと追いかけ先（ブランチがなければ null。Git が失敗したら投げる）。追いかけ先は @{upstream} と違い、
  * リモートから消えて手元の記録がなくなったあとの設定も gone: true で返す。手元のブランチを追いかけている（リモートが「.」）ときは、リモートに相手がいないので null
  */
-export async function branchHeadOf(repo: string, branch: string): Promise<{ tip: string; tracking: Tracking | null } | null> {
+export async function branchHeadOf(repo: string, branch: string): Promise<{ tip: string; tracking: BranchTracking } | null> {
   const wanted = `refs/heads/${branch}`;
   const lines = await git(repo).lines(["for-each-ref", "--format=%(refname)%00%(objectname)%00%(upstream:remotename)%00%(upstream:remoteref)%00%(upstream:track)", wanted]);
   // 「feat」で聞くと、feat がなければ「feat/x」も返る
   const found = lines.map((line) => line.split("\0")).find(([name]) => name === wanted);
   if (!found) return null;
   const [, tip = "", remote = "", ref = "", track = ""] = found;
-  const tracked = remote !== "" && remote !== "." && ref.startsWith("refs/heads/");
-  return { tip, tracking: tracked ? { remote, branch: ref.slice("refs/heads/".length), gone: track === "[gone]" } : null };
+  if (remote === "") return { tip, tracking: await configuredTracking(repo, branch) };
+  if (remote === ".") return { tip, tracking: null };
+  return { tip, tracking: ref.startsWith("refs/heads/") ? { remote, branch: ref.slice("refs/heads/".length), gone: track === "[gone]" } : OUTSIDE };
 }
 
-/** ブランチの追いかけ先（なければ null。決まりは branchHeadOf） */
-export const trackingOf = async (repo: string, branch: string): Promise<Tracking | null> => (await branchHeadOf(repo, branch))?.tracking ?? null;
+/** ブランチが追いかけているもの（PR・GitHub 側のブランチの持ち主を決めるとき。決まりは branchHeadOf） */
+export const branchTrackingOf = async (repo: string, branch: string): Promise<BranchTracking> => (await branchHeadOf(repo, branch))?.tracking ?? null;
+
+/** プッシュ・プルの相手にできる追いかけ先（リモートの一覧にない場所は相手にしないので、ないのと同じ） */
+export const trackingOf = async (repo: string, branch: string): Promise<Tracking | null> => namedTracking(await branchTrackingOf(repo, branch));
+
+/** 名前のあるリモートの追いかけ先だけ（OUTSIDE は null） */
+export const namedTracking = (tracking: BranchTracking): Tracking | null => (tracking === OUTSIDE ? null : tracking);
 
 /** 退避（stash）の一覧（新しい順。ref は "stash@{0}" の形） */
 export async function readStashes(repo: string): Promise<{ ref: string; sha: string; message: string }[]> {

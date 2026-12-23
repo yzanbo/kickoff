@@ -24,14 +24,14 @@ const SSH_OVER_HTTPS_HOST = "ssh.github.com";
 export const isSshAliasHost = (host: string) => !host.includes(".") || host.startsWith(`${GITHUB_DEFAULT_HOST}-`);
 
 /**
- * git の remote の URL を、ホストと「持ち主」「名前」に分ける（https・ssh://・git@ の形。読めなければ null。純粋な関数）。
+ * git の remote の URL を、ホストと「持ち主」「名前」に分ける（https・ssh://・git@ の形。git@ は、ユーザー名を省いたものと、コロンのあとに「/」があるものも。読めなければ null。純粋な関数）。
  * ホストは小文字にそろえ、ssh.github.com は github.com にする
  */
 export function parseRemoteUrl(url: string): { host: string; owner: string; name: string } | null {
   const m =
     /^https?:\/\/(?:[^@/]+@)?([^/:@\s]+)(?::\d+)?\/([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/i.exec(url.trim()) ??
     /^ssh:\/\/(?:[^@/]+@)?([^/:@\s]+)(?::\d+)?\/([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/i.exec(url.trim()) ??
-    /^[^@/:\s]+@([^/:@\s]+):([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/i.exec(url.trim());
+    /^(?:[^@/:\s]+@)?([^/:@\s]+):(?!\/\/)\/?([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/i.exec(url.trim());
   if (!m) return null;
   const host = normalizeGitHubHost(m[1]);
   return { host: host === SSH_OVER_HTTPS_HOST ? GITHUB_DEFAULT_HOST : host, owner: m[2], name: m[3] };

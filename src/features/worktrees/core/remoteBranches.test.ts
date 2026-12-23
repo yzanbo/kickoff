@@ -88,3 +88,11 @@ test("聞く関数がない・聞くのに失敗したら「確かめられな�
   assert.equal((await w.branches.check(w.project, target)).verdict.kind, "deleted");
   assert.equal((await w.branches.check(w.project, { ...target, branch: "nothing" })).verdict.kind, "never_pushed");
 });
+
+test("ほかの人の fork の PR を取り出したブランチには、origin に同じ名前のブランチがあっても、消す相手がない", async () => {
+  const w = world();
+  assert.deepEqual((await w.branches.targetOf(w.project, "feat")).target, { remote: "origin", branch: "feat" });
+  w.git("config", "branch.feat.remote", "https://github.com/you/r.git");
+  w.git("config", "branch.feat.merge", "refs/heads/feat");
+  assert.deepEqual(await w.branches.targetOf(w.project, "feat"), { target: null, crossed: null });
+});

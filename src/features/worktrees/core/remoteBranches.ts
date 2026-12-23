@@ -4,7 +4,7 @@ import type { Project } from "@shared/projects/types";
 import { remoteTargetOf, remoteVerdict, verdictNotes, type RemoteBranchFacts, type RemoteBranchTarget, type RemoteDeleteRequest, type RemoteVerdict } from "@shared/worktrees/remoteBranch";
 import { isStaleLease } from "@/foundation/core/workplace/git";
 import type { WorkplaceKit } from "@/foundation/core/workplace/kit";
-import { listRemotes, shaOf, trackingOf } from "@/foundation/core/workplace/reads";
+import { branchTrackingOf, listRemotes, shaOf, trackingOf } from "@/foundation/core/workplace/reads";
 
 /** GitHub に聞き終えるまでの上限（ms）。過ぎたら、答えの来ていないものを「聞けなかった」にする */
 const CHECK_LIMIT_MS = 20_000;
@@ -47,7 +47,7 @@ export class RemoteBranches {
   /** 手元のブランチに当たる相手（なければ null）と、名前の違う追いかけ先。ブランチを消すと追いかけ先の設定も消えるので、消す前に読む */
   async targetOf(project: Project, branch: string): Promise<ReturnType<typeof remoteTargetOf>> {
     const repo = project.repo_path;
-    const [tracking, remotes] = await Promise.all([trackingOf(repo, branch), listRemotes(repo)]);
+    const [tracking, remotes] = await Promise.all([branchTrackingOf(repo, branch), listRemotes(repo)]);
     return remoteTargetOf(branch, tracking, remotes);
   }
 

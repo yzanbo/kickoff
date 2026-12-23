@@ -17,6 +17,10 @@ test("remote の URL: https・ssh・git@ の GitHub をホストと「持ち主/
   assert.deepEqual(parseGitHubUrl("git@github.com:o/r.git"), gh("o/r"));
   assert.deepEqual(parseGitHubUrl("ssh://git@github.com/o/my.repo.git"), gh("o/my.repo"));
   assert.deepEqual(parseGitHubUrl("ssh://git@github.com:22/o/r.git"), gh("o/r"));
+  // ユーザー名を省いたもの・コロンのあとに「/」があるもの
+  assert.deepEqual(parseGitHubUrl("github.com:o/r.git"), gh("o/r"));
+  assert.deepEqual(parseGitHubUrl("git@github.com:/o/r.git"), gh("o/r"));
+  assert.equal(parseGitHubUrl("github.com://o/r"), null);
   assert.equal(parseGitHubUrl("https://gitlab.com/o/r.git"), null);
   assert.equal(parseGitHubUrl("https://github.com/o/r/tree/main"), null);
   assert.equal(parseGitHubUrl("/Users/me/repo"), null);
@@ -121,15 +125,20 @@ test("PR の head: 連携先そのものか、fork の持ち主。持ち主が�
   assert.equal(prHeadOf("org/r", "org/r-fork"), null);
 });
 
-test("ブランチの連携先: head はプッシュ先で決め、決められなければ連携先とみなさない。連携先がなければ null、Git が失敗したら投げる", async () => {
+test("ブランチの連携先: head はプッシュ先で決め、決められなければ連携先とみなさない。連携先を読めなければ、2 つ以上のときは持ち主だけを読む。Git が失敗したら投げる", async () => {
   const { dir, git } = gitRepo({ files: { "a.txt": "a\n" } });
-  assert.equal(await resolveBranchTarget(dir, null, "main"), null);
+  assert.deepEqual(await resolveBranchTarget(dir, null, "main"), { target: null, head: null });
   git("remote", "add", "origin", "https://github.com/org/r.git");
-  assert.deepEqual(await resolveBranchTarget(dir, null, "main"), { ...gh("org/r"), head: { fork: null } });
+  assert.deepEqual(await resolveBranchTarget(dir, null, "main"), { target: gh("org/r"), head: { fork: null } });
   git("config", "remote.origin.pushurl", "git@github.com:me/r.git");
-  assert.deepEqual(await resolveBranchTarget(dir, null, "main"), { ...gh("org/r"), head: { fork: "me" } });
+  assert.deepEqual(await resolveBranchTarget(dir, null, "main"), { target: gh("org/r"), head: { fork: "me" } });
   git("config", "remote.origin.pushurl", "/Volumes/disk/r.git");
-  assert.deepEqual(await resolveBranchTarget(dir, null, "main"), { ...gh("org/r"), head: null });
+  assert.deepEqual(await resolveBranchTarget(dir, null, "main"), { target: gh("org/r"), head: null });
+  git("config", "--unset", "remote.origin.pushurl");
+  git("remote", "set-url", "origin", "gh-work:me/r.git");
+  assert.deepEqual(await resolveBranchTarget(dir, null, "main"), { target: null, head: { fork: null } });
+  git("remote", "add", "upstream", "gh-work:org/r.git");
+  assert.deepEqual(await resolveBranchTarget(dir, null, "main"), { target: null, head: { owner: "me" } });
   await assert.rejects(readPrHeads(tempDir(), gh("org/r"), ["main"]));
 });
 

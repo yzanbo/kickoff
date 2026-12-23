@@ -44,7 +44,7 @@
 ## GitHub 側のブランチ
 
 - 消してよいかは `remoteVerdict`（`src/shared/worktrees/remoteBranch.ts`）だけが決める。要ることを 1 つでも聞けなければ消さない。消せるのは、GitHub 側の先が、マージ済みの PR に入った最後のコミットのままのときだけ。
-- 相手はいつも手元と同じ名前（`remoteTargetOf`）。名前の違う追いかけ先（`develop` など）は相手にせず、「消しません」と添える。
+- 相手はいつも手元と同じ名前（`remoteTargetOf`）。名前の違う追いかけ先（`develop` など）は相手にせず、「消しません」と添える。ほかの人の PR を取り出したブランチには相手がない（`docs/push.md` の `OUTSIDE`）。
 - 事実を聞くのは github の `remoteBranchCheck.ts` で、worktrees の `remoteBranches`（`provide`）に登録する。確かめる相手は、消す命令の届くプッシュ用の URL で決める（2 つ以上なら確かめられない）。PR は、そのリポジトリ・fork の元・プロジェクトの連携先で見て、ほかの fork の同じ名前は除く。
 - 消すことを禁じる保護は、ブランチの保護（管理者にしか見えない `branchProtectionRule` と、だれにでも見える `refUpdateRule`）とルールセットの `DELETION` で見る。読むだけにするロック（`lockBranch`・`LOCK_BRANCH`）も消せないとする。ブランチがあるのに規則を読めなければ「確かめられない」（規則がなければ空の一覧）。
 - ほかの規則だけのブランチは消せる（REST の `protected` は、消せる規則だけでも真になるので使わない）。

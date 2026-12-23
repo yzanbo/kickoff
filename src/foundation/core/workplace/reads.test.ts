@@ -6,7 +6,8 @@ import path from "node:path";
 import { test } from "vitest";
 import { gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
-import { assertBranchName, changedCount, currentBranch, gitCommonDir, gitPrefix, hasRef, headSha, isAncestor, isGitWorkTree, isIgnored, isTracked, readRemotes, readStashes, repoTop, trackingOf } from "./reads";
+import { OUTSIDE } from "@shared/foundation/tracking";
+import { assertBranchName, branchTrackingOf, changedCount, currentBranch, gitCommonDir, gitPrefix, hasRef, headSha, isAncestor, isGitWorkTree, isIgnored, isTracked, readRemotes, readStashes, repoTop, trackingOf } from "./reads";
 
 test("trackingOf・readRemotes: 名前に「/」を含む remote と、その中のブランチに分ける（追いかけていなければ null）", async () => {
   const origin = gitRepo({ files: { "a.txt": "a\n" } });
@@ -46,6 +47,25 @@ test("trackingOf: リモートから消えたあとの設定は gone で返し�
   git("fetch", "-q", "--prune", "team/origin");
   assert.deepEqual(await trackingOf(dir, "feat"), { remote: "team/origin", branch: "feat", gone: true });
   await assert.rejects(trackingOf(tempDir(), "feat"));
+});
+
+test("branchTrackingOf: リモートの一覧にない場所（fork の URL・消したリモート）と refs/pull は OUTSIDE、取ってくる範囲の外は gone の追いかけ先", async () => {
+  const { dir, git } = gitRepo({ files: { "a.txt": "a\n" } });
+  git("remote", "add", "-t", "main", "narrow", "https://example.com/a/b.git");
+  const trackingIn = async (remote: string, ref: string, branch = "feat.x") => {
+    git("branch", "-f", branch);
+    git("config", `branch.${branch}.remote`, remote);
+    git("config", `branch.${branch}.merge`, ref);
+    return branchTrackingOf(dir, branch);
+  };
+  assert.equal(await trackingIn("https://example.com/you/b.git", "refs/heads/feat.x"), OUTSIDE);
+  assert.equal(await trackingIn("removed", "refs/heads/feat.x"), OUTSIDE);
+  assert.equal(await trackingIn("narrow", "refs/pull/9/head"), OUTSIDE);
+  git("config", "--add", "remote.narrow.fetch", "+refs/pull/*/head:refs/remotes/narrow/pull/*");
+  assert.equal(await trackingIn("narrow", "refs/pull/9/head"), OUTSIDE);
+  assert.deepEqual(await trackingIn("narrow", "refs/heads/feat.x"), { remote: "narrow", branch: "feat.x", gone: true });
+  assert.equal(await trackingIn(".", "refs/tags/v1"), null);
+  assert.equal(await branchTrackingOf(dir, "main"), null);
 });
 
 test("readStashes・changedCount: 退避を新しい順に読み、変更の数を数える（scope でその中だけ）", async () => {
