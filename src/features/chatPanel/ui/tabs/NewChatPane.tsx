@@ -5,15 +5,15 @@ import type { Attachment, Chat } from "@shared/chat/types";
 import type { ProviderId } from "@shared/settings/types";
 import { ChatProviderContext, ProviderPicker, useChatOptions } from "@/features/ai/ui";
 import { WorkplacePicker } from "./WorkplacePicker";
-import { isGoneWorktree, newWorktreeBaseNote, workplacePath, type WorkplaceChoice } from "@/foundation/ui/workplace/workplace";
+import { newWorktreeBaseNote, workplacePath, type WorkplaceChoice } from "@/foundation/ui/workplace/workplace";
 import { checkBusyWorkplace, useChats, chatsApi, BusyNeighborsNotice, ChatRestrictionsControl, RestrictionNotice, useBusyNeighbors, useDraftRestrictions, useDraftRestrictionsPopover } from "@/features/chat/ui";
 import { appendDraft, claimVoiceHandoff, Composer, composerPills, focusDraft, newChatComposerDraft, patchNewChatDraft, useNewChatDraft, useSendKeyHints, type NewChatDraft, type VoiceReply, SendCancelled } from "@/features/composer/ui";
-import { useWorktrees, worktreesStore } from "@/foundation/ui/workplace/worktreesStore";
+import { worktreesStore } from "@/foundation/ui/workplace/worktreesStore";
 import { useChatHeaderItems, useChatHeaderRowHidden, DraftChatPage } from "@/features/conversation/ui";
 import { AgentSplit } from "@/features/chatPanel/ui/agents/AgentSplit";
 import { draftScope } from "@/features/panel/ui";
 import type { SidePanelHandle } from "@/features/chat/ui";
-import { useProjects, useIsCommonProject, ProjectPicker } from "@/features/projects/ui";
+import { useProjects, useIsCommonProject, useLiveWorktree, ProjectPicker } from "@/features/projects/ui";
 import { groupNameIn, useGroups, GroupPicker } from "@/features/groups/ui";
 import { useTrustGate } from "@/features/projectTrust/ui";
 import { wasFieldRestored } from "@/foundation/ui/hooks/useFieldMemory";
@@ -68,14 +68,9 @@ function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit
       newWorktree: next.kind === "new" ? { branch: next.branch, base: next.base } : undefined,
     });
   };
-  // 初めの作業場所がもうないワークツリー（作業場所が消えたチャットの右クリックから始めた・下書きを残しているうちに消えた）なら本体に直す
-  // （チップは本体に見えるのに、送るとコアが断るため。下書きの作業場所も直す）
-  const worktrees = useWorktrees(projectId);
-  const gone = place.kind === "existing" && isGoneWorktree(worktrees, place.path);
-  const resetGonePlace = useEffectEvent(() => changePlace({ kind: "main" }));
-  useEffect(() => {
-    if (gone) resetGonePlace();
-  }, [gone]);
+  // 初めの作業場所がもうないワークツリー（作業場所が消えたチャットの右クリックから始めた・下書きを残しているうちに消えた）なら本体に直して知らせる
+  // （チップは本体に見えるのに、送るとコアが断るため。下書きの作業場所も直す）。作ったばかりのものは手元の一覧にまだないので、取り直して確かめてから
+  useLiveWorktree(projectId, place.kind === "existing" ? place.path : null, { skip: false, onGone: () => changePlace({ kind: "main" }) });
   // 同じ作業場所で作業中のほかのチャットの数（同じファイルを触るとぶつかる。チャットの画面と同じ数え方・同じ知らせ）
   const busyNeighbors = useBusyNeighbors(projectId, workplacePath(place));
   // プロジェクトの信頼の確かめ（信頼するか決めるまで送れない。新しいワークツリーはまだないので本体の設定で聞く）
