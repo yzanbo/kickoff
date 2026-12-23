@@ -69,11 +69,32 @@ CREATE TABLE worktree_cleanup_leftovers (
 CREATE INDEX idx_worktree_cleanup_leftovers_project ON worktree_cleanup_leftovers(project_id);
 `;
 
+/**
+ * v45: GitHub 側のブランチだけを消す後片付け（フォルダがない）も残せるように、path を NULL にできる形へ作り直して写す（列の NOT NULL はあとから外せない）。
+ * フォルダもブランチもない行は、何の後片付けか分からないので断る
+ */
+export const WORKTREES_SCHEMA_V45 = `
+CREATE TABLE worktree_cleanup_leftovers_v44 (
+  id TEXT PRIMARY KEY CHECK (id <> ''),
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  path TEXT CHECK (path <> ''),
+  branch TEXT CHECK (branch <> ''),
+  steps TEXT NOT NULL CHECK (json_valid(steps) AND json_type(steps) = 'array'),
+  created_at TEXT NOT NULL DEFAULT (${NOW}),
+  CHECK (path IS NOT NULL OR branch IS NOT NULL)
+) STRICT;
+INSERT INTO worktree_cleanup_leftovers_v44 (id, project_id, path, branch, steps, created_at)
+  SELECT id, project_id, path, branch, steps, created_at FROM worktree_cleanup_leftovers;
+DROP TABLE worktree_cleanup_leftovers;
+ALTER TABLE worktree_cleanup_leftovers_v44 RENAME TO worktree_cleanup_leftovers;
+CREATE INDEX idx_worktree_cleanup_leftovers_project ON worktree_cleanup_leftovers(project_id);
+`;
+
 /** できなかった後片付け（後片付けごとに 1 行） */
 export const worktreeCleanupLeftoversTable = table("worktree_cleanup_leftovers", {
   id: col.text(),
   project_id: col.int(),
-  path: col.text(),
+  path: col.text().nullable(),
   branch: col.text().nullable(),
   steps: col.json<WorktreeCleanupStep[]>(),
   created_at: col.time(),

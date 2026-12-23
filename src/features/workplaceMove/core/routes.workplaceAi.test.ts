@@ -7,7 +7,7 @@ import path from "node:path";
 import { test } from "vitest";
 import { setup, until } from "@/app/core/testing/testServer";
 import { gitIn } from "@/foundation/core/testing/gitRepo";
-import { allowCarry as allow, busyTurn, continuations, mainChat } from "@/features/workplaceMove/core/testing";
+import { allowCarry as allow, busyTurn, continuations, duringMove, mainChat } from "@/features/workplaceMove/core/testing";
 import { chatOf, eventsOf, isBusy, liveOf, noticesOf, untilIdle } from "@/features/chat/core/testing";
 
 test("予約は作業中の様子に出し、作業が終わったら新しいワークツリーへ移して続きを送る。続きは送信待ちより先", async () => {
@@ -154,6 +154,83 @@ test("利用者が取り消したことは AI にも伝える: 作業中で足�
   await api("POST /api/chats/:chatId/messages", { params: { chatId: chatId }, body: { text: "さらに次" } });
   await until(async () => !(await isBusy(ctx, chatId)) && provider.prompts.at(-1) === "さらに次");
   assert.doesNotMatch(provider.lastTurnContext ?? "", /取り消しました/);
+});
+
+test("用意の間に取り消したら、作りかけのワークツリーを片付けて移さず、続きも送らない。移し始めたあとの取り消しは 409 で、移す", async () => {
+  for (const late of [false, true]) {
+    const ctx = setup({ features: ["workplaceMove", "worktrees"] });
+    const { api, runner } = ctx;
+    const chatId = await mainChat(ctx);
+    const statuses: Promise<number>[] = [];
+    const cancel = () => void statuses.push(api("DELETE /api/chats/:chatId/workplace-move", { params: { chatId } }).then((r) => r.status));
+    // 会話を写し始める直前（ワークツリーはもう作ってある）と、その直後に取り消す
+    let made = false;
+    duringMove(ctx, {
+      committing: (id) => {
+        made = gitIn(ctx.project.repo_path)("branch", "--list", "feat/mid").trim() !== "";
+        if (!late) runner.cancelWorkplaceMove(id);
+      },
+      committed: () => late && cancel(),
+    });
+    const { tools, release } = await busyTurn(ctx, chatId);
+    await tools.move({ to: "new_worktree", branch: "feat/mid", continuation: "続き" }, allow);
+    release();
+    await until(async () => !(await isBusy(ctx, chatId)) && (!late || (await continuations(ctx, chatId)).length === 1));
+    assert.equal(made, true);
+    assert.deepEqual(await Promise.all(statuses), late ? [409] : []);
+    assert.equal((await chatOf(ctx, chatId)).worktree_path !== null, late);
+    assert.equal(gitIn(ctx.project.repo_path)("branch", "--list", "feat/mid").trim() !== "", late);
+    assert.equal((await continuations(ctx, chatId)).length, late ? 1 : 0);
+    assert.ok(!(await noticesOf(ctx, chatId)).some((m) => m.includes("できませんでした")));
+  }
+});
+
+test("用意を始める前に取り消したら、ワークツリーを作り始めない", async () => {
+  const ctx = setup({ features: ["workplaceMove", "worktrees"] });
+  const chatId = await mainChat(ctx);
+  const seen: string[] = [];
+  duringMove(ctx, { checking: (id) => (seen.length === 0 && ctx.runner.cancelWorkplaceMove(id), void seen.push("見た")), committing: () => void seen.push("作った") });
+  const { tools, release } = await busyTurn(ctx, chatId);
+  await tools.move({ to: "new_worktree", branch: "feat/early", continuation: "続き" }, allow);
+  release();
+  await untilIdle(ctx, chatId);
+  assert.deepEqual([seen, (await chatOf(ctx, chatId)).worktree_path, await continuations(ctx, chatId)], [["見た"], null, []]);
+});
+
+test("移す先にもういるときも、続きを送る直前の取り消しは受けて、続きを送らない", async () => {
+  for (const cancelled of [true, false]) {
+    const ctx = setup({ features: ["workplaceMove", "worktrees"] });
+    const chatId = await mainChat(ctx);
+    const wt = (await ctx.api("POST /api/projects/:projectId/git/worktrees", { params: { projectId: ctx.project.id }, body: { branch: "feat/there" } })).body.find((w) => w.branch === "feat/there")!;
+    let asked = 0;
+    duringMove(ctx, { committing: (id) => (asked++, cancelled && ctx.runner.cancelWorkplaceMove(id)) });
+    const { tools, release } = await busyTurn(ctx, chatId);
+    await tools.move({ to: "worktree", worktree: "feat/there", continuation: "続き" }, allow);
+    // 作業が終わる前に、ほかの道で同じ所へ移っていた
+    ctx.store.chats.setWorkplace(chatId, wt.path, "feat/there");
+    release();
+    await until(async () => asked === 1 && !(await isBusy(ctx, chatId)) && (cancelled || (await continuations(ctx, chatId)).length === 1));
+    assert.deepEqual(await continuations(ctx, chatId), cancelled ? [] : ["続き"]);
+  }
+});
+
+test("移す先が片付け中で待つ間に頼み直しても、送信待ちを先に送らず、新しいほうへ移ってから続ける", async () => {
+  const ctx = setup({ features: ["workplaceMove", "worktrees"] });
+  const { api, provider, runner } = ctx;
+  const chatId = await mainChat(ctx);
+  const wt = (await api("POST /api/projects/:projectId/git/worktrees", { params: { projectId: ctx.project.id }, body: { branch: "feat/before" } })).body.find((w) => w.branch === "feat/before")!;
+  const { tools, release } = await busyTurn(ctx, chatId);
+  await tools.move({ to: "worktree", worktree: "feat/before" }, allow);
+  await api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: "利用者の次の指示", when: "later" } });
+  const hold = runner.holdWorkplace({ roots: [wt.root], chatIds: [] });
+  release();
+  await until(() => runner.live(chatId).phase === "settling" && runner.turnEndWork.count() === 0);
+  assert.match(await tools.move({ to: "new_worktree", branch: "feat/after", continuation: "続き" }, allow), /前の予約を置き換えて、予約しました/);
+  await until(() => provider.prompts.at(-1) === "利用者の次の指示");
+  await untilIdle(ctx, chatId);
+  hold.release();
+  assert.ok((await chatOf(ctx, chatId)).worktree_path?.endsWith("feat-after"));
+  assert.ok(provider.prompts.includes("続き") && provider.prompts.indexOf("続き") < provider.prompts.indexOf("利用者の次の指示"));
 });
 
 test("足せなかった取り消しの知らせは、次に伝えた発言の頭にも一度だけ添える", async () => {

@@ -11,8 +11,8 @@ import { oneGoalPerList, stepListsProblem } from "./backupSteps";
 import type { RestoredReview } from "./db/reviewLegacy";
 import { partForSide } from "./reviewRoundModel";
 
-/** いまの控えの版（形か、状態などの値の種類を変えたら上げる。1 は版を分ける前の控えで、いろいろな形がある。2 は完了確認の状態がないだけで、形は 3 と同じ） */
-export const TASK_BACKUP_VERSION = 3;
+/** いまの控えの版（形か、状態などの値の種類を変えたら上げる。1 は版を分ける前の控えで、いろいろな形がある。2 は完了確認の状態がないだけで、形は 3 と同じ。3 はブランチの記録がない） */
+export const TASK_BACKUP_VERSION = 4;
 
 export const backupActor = z.enum(ACTORS);
 export const backupTime = z.string().max(40);
@@ -34,6 +34,18 @@ export const githubLinkBackupSchema = z.object({
 });
 
 export const refBackupSchema = z.object({ kind: z.enum(TASK_REF_KINDS), target: z.string().min(1), memo: z.string().nullable() });
+
+/** ブランチの記録（追いかけ先のリモートとブランチの組が DB の制約に合わないものは、追いかけ先だけを未記録として読む） */
+const branchBackupSchema = z
+  .object({
+    name: z.string().min(1),
+    tip: z.string().min(1).nullable(),
+    remote: z.string().min(1).nullable(),
+    remote_branch: z.string().min(1).nullable(),
+    remote_repo: z.string().min(1).nullable(),
+    recorded_at: backupTime,
+  })
+  .transform((b) => ((b.remote === null) === (b.remote_branch === null) ? b : { ...b, remote: null, remote_branch: null }));
 
 const stepListBackupSchema = z.object({
   kind: z.enum(STEP_LIST_KINDS),
@@ -72,6 +84,7 @@ export const taskBackupSchema = z
     reviews: z.array(reviewBackupSchema),
     findings: z.array(findingBackupSchema),
     github_links: z.array(githubLinkBackupSchema),
+    branches: z.array(branchBackupSchema),
     refs: z.array(refBackupSchema),
     history: z.array(z.object({ from: z.enum(TASK_STATES), to: z.enum(TASK_STATES), reason: z.string().nullable(), actor: backupActor, at: backupTime })),
   })

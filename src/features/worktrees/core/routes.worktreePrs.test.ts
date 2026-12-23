@@ -7,8 +7,10 @@ import path from "node:path";
 import type { ProjectGitHub, WorktreePrNotice } from "@shared/git/types";
 import type { PrCleanupBody } from "@shared/worktrees/contract";
 import type { BusEvent } from "@shared/foundation/contract";
-import { setup, until } from "@/app/core/testing/testServer";
-import { gitRepo } from "@/foundation/core/testing/gitRepo";
+import { errorOf, setup, until } from "@/app/core/testing/testServer";
+import { breakTrashCopyOf } from "@/app/core/testing/unsavedTip";
+import { gitIn, gitRepo as plainRepo, moveToMissingDisk } from "@/foundation/core/testing/gitRepo";
+import { forgetWorktrees } from "@/foundation/core/workplace/worktrees";
 
 const merged = (number: number, branch: string, state: "MERGED" | "CLOSED" | "OPEN" = "MERGED") => ({
   number,
@@ -17,7 +19,15 @@ const merged = (number: number, branch: string, state: "MERGED" | "CLOSED" | "OP
   state,
   branch,
   head_owner: "o",
+  is_cross: false,
 });
+
+/** GitHub の o/r に置くリポジトリ（PR の持ち主は、プッシュ先から決まる） */
+function gitRepo(opts: Parameters<typeof plainRepo>[0]) {
+  const repo = plainRepo(opts);
+  repo.git("remote", "add", "origin", "https://github.com/o/r.git");
+  return repo;
+}
 
 test("ワークツリーの PR の知らせ: ワークツリーがなければ GitHub に聞かない。マージ済みの PR は（前に開いているのを見ていなくても）知らせる", async () => {
   const { call, api, project, prFake, prWatch, bus } = setup({ features: ["worktrees", "github"] });
@@ -147,10 +157,86 @@ test("スマホで選んだ片付け: 消せなければチャットはそのま
   assert.equal(prWatch.list()[0].cleaning, false);
 });
 
+test("スマホで選んだ片付け: 消えたあとで控えを合わせられなくても、チャットのアーカイブまで続け、戻し方を添えて知らせる", async () => {
+  const { api, project, prFake, prWatch, notifyFake } = setup({ features: ["worktrees", "github", "notifications"] });
+  gitRepo({ dir: project.repo_path, files: { "a.txt": "a\n" } });
+  const worktrees = (await api("POST /api/projects/:projectId/git/worktrees", { params: { projectId: project.id }, body: { branch: "feat/w" } })).body;
+  const folder = worktrees.find((w) => w.branch === "feat/w")!.path;
+  const chat = (await api("POST /api/projects/:projectId/chats", { params: { projectId: project.id }, body: { text: "hi", worktree_path: folder } })).body;
+  await until(async () => (await api("GET /api/chats/:chatId", { params: { chatId: chat.id } })).body.chat.status === "completed");
+  prFake.prs = [merged(24, "feat/w", "CLOSED")];
+  await prWatch.checkAll();
+  const next = breakTrashCopyOf(project.repo_path, ["feat/w"]);
+  assert.equal((await api("POST /api/projects/:projectId/worktree-prs/:prNumber/cleanup", { params: { projectId: project.id, prNumber: 24 }, body: CLEANUP })).status, 202);
+  await until(() => notifyFake.notified.some((n) => n.kind === "pr_cleanup"));
+  const { body } = notifyFake.notified.find((n) => n.kind === "pr_cleanup")!.push;
+  assert.ok(body.startsWith("片付けました。") && body.includes(`git branch feat/w ${next}`), body);
+  assert.notEqual((await api("GET /api/chats/:chatId", { params: { chatId: chat.id } })).body.chat.archived_at, null);
+});
+
+test("スマホで選んだ片付け: ディスクが外れているかもしれなければ、片付けずに理由を知らせる", async () => {
+  const { api, project, prFake, prWatch, notifyFake } = setup({ features: ["worktrees", "github", "notifications"] });
+  const { git } = gitRepo({ dir: project.repo_path, files: { "a.txt": "a\n" } });
+  const worktrees = (await api("POST /api/projects/:projectId/git/worktrees", { params: { projectId: project.id }, body: { branch: "feat/disk" } })).body;
+  // ロックの付いたワークツリーは、フォルダがなくても git が prunable を付けないので、知らせに出る
+  const gone = moveToMissingDisk(worktrees.find((w) => w.branch === "feat/disk")!.root);
+  git("worktree", "lock", gone);
+  forgetWorktrees(project.repo_path);
+  prFake.prs = [merged(23, "feat/disk", "CLOSED")];
+  await prWatch.checkAll();
+  assert.equal((await api("POST /api/projects/:projectId/worktree-prs/:prNumber/cleanup", { params: { projectId: project.id, prNumber: 23 }, body: { ...CLEANUP, force: true } })).status, 202);
+  await until(() => notifyFake.notified.some((n) => n.kind === "pr_cleanup"));
+  assert.match(notifyFake.notified.find((n) => n.kind === "pr_cleanup")!.push.body, /^できませんでした: .*ディスク「kickoff-test-no-disk」が見えません/);
+  assert.match(git("worktree", "list", "--porcelain"), /branch refs\/heads\/feat\/disk/);
+});
+
+test("PR の知らせを見せたあとで別のブランチに替わっていたら、Mac からもスマホからも、替わったあとのブランチを消さずに知らせを消す", async () => {
+  const { api, project, prFake, prWatch, notifyFake } = setup({ features: ["worktrees", "github", "notifications"] });
+  const { git } = gitRepo({ dir: project.repo_path, files: { "a.txt": "a\n" } });
+  const worktrees = (await api("POST /api/projects/:projectId/git/worktrees", { params: { projectId: project.id }, body: { branch: "feat/done" } })).body;
+  const folder = worktrees.find((w) => w.branch === "feat/done")!.path;
+  prFake.prs = [merged(25, "feat/done")];
+  const noticeThenSwitch = async (next: string) => {
+    gitIn(folder)("switch", "-q", "feat/done");
+    forgetWorktrees(project.repo_path);
+    await prWatch.checkAll();
+    assert.equal(prWatch.list().length, 1);
+    gitIn(folder)("switch", "-q", "-c", next);
+  };
+
+  await noticeThenSwitch("next-mac");
+  const refused = await api("POST /api/projects/:projectId/git/worktrees/remove", { params: { projectId: project.id }, body: { path: folder, force: true, delete_branch: true, seen_branch: "feat/done" } });
+  assert.equal(refused.status, 400);
+  assert.match(errorOf(refused), /ブランチかコミットが変わりました/);
+  assert.deepEqual(prWatch.list(), []);
+
+  await noticeThenSwitch("next-phone");
+  assert.equal((await api("POST /api/projects/:projectId/worktree-prs/:prNumber/cleanup", { params: { projectId: project.id, prNumber: 25 }, body: { ...CLEANUP, force: true } })).status, 202);
+  await until(() => notifyFake.notified.some((n) => n.kind === "pr_cleanup"));
+  assert.match(notifyFake.notified.find((n) => n.kind === "pr_cleanup")!.push.body, /^できませんでした: .*ブランチかコミットが変わりました/);
+  assert.deepEqual(prWatch.list(), []);
+  assert.deepEqual(git("branch", "--format=%(refname:short)").trim().split("\n"), ["feat/done", "main", "next-mac", "next-phone"]);
+});
+
+test("ワークツリーのブランチをターミナルで切り替えたら、GitHub に聞き直さずに知らせを消す", async () => {
+  const { api, project, bus, prFake, prWatch } = setup({ features: ["worktrees", "github"] });
+  gitRepo({ dir: project.repo_path, files: { "a.txt": "a\n" } });
+  const worktrees = (await api("POST /api/projects/:projectId/git/worktrees", { params: { projectId: project.id }, body: { branch: "feat/done" } })).body;
+  prFake.prs = [merged(26, "feat/done")];
+  await prWatch.checkAll();
+  assert.equal(prWatch.list().length, 1);
+  gitIn(worktrees.find((w) => w.branch === "feat/done")!.path)("switch", "-q", "-c", "next");
+  // HEAD の見張りが出す知らせ（見張りそのものは routes.worktrees.test.ts）
+  forgetWorktrees(project.repo_path);
+  bus.publish({ type: "worktrees_changed", project_id: project.id });
+  await until(() => prWatch.list().length === 0);
+  assert.equal(prFake.asked, 1);
+});
+
 test("プロジェクトの GitHub の連携: 設定の「GitHub」にアカウント・GitHub の remote・自動の連携先を返し、見張りをオフにすると知らせが消えて GitHub に聞かない", async () => {
   const { call, api, project, prFake, prWatch, store } = setup({ features: ["worktrees", "github"] });
   const dir = project.repo_path;
-  gitRepo({ dir, files: { "a.txt": "a\n" } });
+  plainRepo({ dir, files: { "a.txt": "a\n" } });
   execFileSync("git", ["remote", "add", "origin", "https://github.com/me/r.git"], { cwd: dir });
   execFileSync("git", ["remote", "add", "upstream", "git@github.com:org/r.git"], { cwd: dir });
   execFileSync("git", ["remote", "add", "backup", "/tmp/elsewhere.git"], { cwd: dir });
@@ -172,7 +258,8 @@ test("プロジェクトの GitHub の連携: 設定の「GitHub」にアカウ�
 
   // 見張り: マージ済みの PR を知らせたあと、オフにすると消え、聞き直さない
   await api("POST /api/projects/:projectId/git/worktrees", { params: { projectId: project.id }, body: { branch: "feat/z" } });
-  prFake.prs = [merged(3, "feat/z")];
+  // 手元のブランチは origin（me の fork）に置くので、PR も me の fork から
+  prFake.prs = [{ ...merged(3, "feat/z"), head_owner: "me", is_cross: true }];
   await prWatch.checkAll();
   assert.equal(prWatch.list().length, 1);
   assert.equal(((await api("PATCH /api/projects/:projectId", { params: { projectId: project.id }, body: { pr_watch: false } })).body).pr_watch, false);

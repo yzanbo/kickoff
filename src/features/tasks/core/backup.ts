@@ -16,6 +16,7 @@ import { isDirectory } from "@/foundation/core/system/paths";
 import { olderTaskBackupSchema } from "./backupLegacy";
 import { findingsBackupOf, reviewsBackupOf } from "./backupReviews";
 import { backupHeadSchema, TASK_BACKUP_VERSION, taskBackupSchema, type TaskBackup } from "./backupSchema";
+import type { TaskBranchRecord } from "./db/taskBranches";
 import type { TaskRow } from "./db/tasks";
 
 const actor = z.enum(ACTORS);
@@ -85,12 +86,13 @@ export function latestTimeOf(value: unknown): number {
 /** 控えの番号（読めた控えと、頭から番号の読めた新しすぎる控え。名前の変わったフォルダを見つける・次の番号を決めるのに使う） */
 export const backupNumberOf = (read: TaskBackupRead): number | null => (read.kind === "ok" ? read.backup.number : read.kind === "too_new" ? read.number : null);
 
-/** 控えに書くレビューと GitHub の紐づけ（どれも DB の中身のまま） */
-export interface BackupReviews {
+/** 控えに書くレビュー・GitHub の紐づけ・ブランチの記録（どれも DB の中身のまま） */
+export interface BackupExtras {
   reviews: readonly TaskReview[];
   viewpoints: readonly TaskReviewViewpoint[];
   findings: readonly TaskReviewFinding[];
   githubLinks: readonly TaskGitHubLink[];
+  branches: readonly TaskBranchRecord[];
 }
 
 /** 控えの中身（いまの DB の中身から作る。リストは作った順、ステップは並びのまま全部、レビューの記録と観点と指摘も書く） */
@@ -100,7 +102,7 @@ export const taskBackupOf = (
   steps: readonly TaskStep[],
   refs: readonly TaskRef[],
   history: TaskBackup["history"],
-  { reviews, viewpoints, findings, githubLinks }: BackupReviews = { reviews: [], viewpoints: [], findings: [], githubLinks: [] },
+  { reviews, viewpoints, findings, githubLinks, branches }: BackupExtras,
 ): TaskBackup => ({
   kind: "kickoff-task",
   version: TASK_BACKUP_VERSION,
@@ -119,6 +121,7 @@ export const taskBackupOf = (
   reviews: reviewsBackupOf(reviews, viewpoints),
   findings: findingsBackupOf(findings),
   github_links: githubLinks.map(({ host, repo, kind, number, url, created_at }) => ({ host, repo, kind, number, url, created_at })),
+  branches: [...branches],
   refs: refs.map(({ kind, target, memo }) => ({ kind, target, memo })),
   history,
 });

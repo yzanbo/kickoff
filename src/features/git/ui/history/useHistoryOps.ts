@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { pushBlockedBy } from "@shared/git/pushTarget";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { storage } from "@/features/git/ui/storage";
 import { useExternalTerminal } from "@/foundation/ui/external/externalApps";
@@ -10,6 +11,7 @@ import type { StashActions } from "./useStashActions";
 import { canOpenExternal, openExternal } from "@/foundation/ui/external/native";
 import { useProjects } from "@/features/projects/ui";
 import { isDiverged } from "./forcePushModel";
+import { fullRefOf } from "./refTarget";
 
 /**
  * 履歴のボタンの行と Git の操作のポップオーバーで共有する操作（一覧の開閉・フェッチ・プル・プッシュ・強制プッシュ・退避・ブランチ・外で開く）。
@@ -48,6 +50,8 @@ export function useHistoryOps({
   return {
     current,
     upstream,
+    /** まだ公開していないブランチを公開するリモート（決められなければ null） */
+    publishRemote: branch.publishRemote,
     ahead: status?.ahead ?? 0,
     behind: status?.behind ?? 0,
     folder,
@@ -69,7 +73,7 @@ export function useHistoryOps({
     /** プルできない理由（できれば null） */
     pullBlocked: noBranch ?? (upstream ? null : "追いかけているリモートのブランチがありません"),
     pull: () => current && branch.perform("pull", current),
-    pushBlocked: noBranch ?? (status?.has_origin || upstream ? null : "プッシュ先のリモート（origin）がありません"),
+    pushBlocked: noBranch ?? pushBlockedBy({ publish_remote: status?.publish_remote ?? null, upstream }),
     push: () => current && branch.perform("push", current),
     /** 手元とリモートが分かれたときだけ出す強制プッシュ */
     forcePushShown: current !== null && isDiverged({ upstream, ahead: status?.ahead ?? 0, behind: status?.behind ?? 0 }),
@@ -84,8 +88,8 @@ export function useHistoryOps({
     newTag: () => branch.perform("create_tag", "HEAD", current ?? "いまのコミット"),
     newWorktree: () => void worktreeActions.createWorktree(),
     checkout: (name: string) => branch.perform("checkout", name),
-    merge: (name: string) => branch.perform("merge", name),
-    rebase: (name: string) => branch.perform("rebase", name),
+    merge: (name: string) => branch.perform("merge", fullRefOf({ kind: "branch", name }), name),
+    rebase: (name: string) => branch.perform("rebase", fullRefOf({ kind: "branch", name }), name),
     /** 見ている作業場所を外のアプリで開く（Mac のアプリだけ） */
     canOpenOutside: canOpenExternal() && Boolean(folder),
     openFinder: () => folder && void openExternal({ kind: "path", path: folder }),

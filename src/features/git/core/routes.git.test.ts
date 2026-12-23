@@ -89,18 +89,18 @@ test("Git の変更の API（状態・ファイルごとの差分・ステージ
   assert.equal((await api("GET /api/projects/:projectId/git/blame", { params: { projectId: project.id }, query: { path: "untracked.txt" } })).body, null);
   fs.rmSync(path.join(repo, "untracked.txt"));
   assert.equal((await api("GET /api/projects/:projectId/git/blame", { params: { projectId: project.id }, query: { path: "../outside.txt" } })).status, 400);
-  assert.equal((await api("POST /api/projects/:projectId/git/push", { params: { projectId: project.id } })).status, 400);
+  assert.equal((await api("POST /api/projects/:projectId/git/push", { params: { projectId: project.id }, body: {} })).status, 400);
   const remote = bareRemote();
   git("remote", "add", "origin", remote);
-  st = (await api("POST /api/projects/:projectId/git/push", { params: { projectId: project.id } })).body;
-  assert.equal(st.has_origin, true);
+  st = (await api("POST /api/projects/:projectId/git/push", { params: { projectId: project.id }, body: {} })).body;
+  assert.equal(st.publish_remote, "origin");
   assert.equal(st.upstream, "origin/main");
   assert.equal(st.ahead, 0);
   assert.match(execFileSync("git", ["log", "--oneline", "-1"], { cwd: remote }).toString(), /b を直す/);
   // 履歴: 新しい順。ブランチの印。コミットの詳細と、そのコミットでのファイルの差分
   const log = (await call("GET", `/api/projects/${project.id}/git/log`)).body;
   assert.deepEqual(log.commits.map((c: { subject: string }) => c.subject), ["b を直す", "init"]);
-  assert.ok(log.commits[0].refs.includes("HEAD -> main"));
+  assert.ok(log.commits[0].refs.includes("HEAD -> refs/heads/main"));
   assert.deepEqual(log.commits[1].parents, []);
   assert.equal(log.more, false);
   assert.equal((await gitLog(repo, 0, 1)).more, true); // API は 200 ずつ（取り決めに数の指定はない）
@@ -125,6 +125,12 @@ test("Git の変更の API（状態・ファイルごとの差分・ステージ
     { name: "origin", github: false, branches: [{ name: "origin/main", hash: log.commits[0].hash }] },
   ]);
   git("remote", "remove", "gh");
+  // 名前に「/」が入るリモートも、その名前でまとめる
+  git("remote", "add", "team/x", "https://github.com/o/r.git");
+  git("update-ref", "refs/remotes/team/x/main", log.commits[1].hash);
+  const slashed = (await api("GET /api/projects/:projectId/git/refs", { params: { projectId: project.id } })).body;
+  assert.deepEqual(slashed.remotes.map((r) => [r.name, r.github]), [["origin", false], ["team/x", true]]);
+  git("remote", "remove", "team/x");
   assert.deepEqual(refs.tags, [{ name: "v1", hash: log.commits[1].hash }]);
   assert.deepEqual(refs.stashes, []);
 

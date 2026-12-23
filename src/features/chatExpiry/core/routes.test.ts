@@ -169,7 +169,7 @@ test("終わっていないタスクにつながるチャットは対象外。�
   const setState = (state: "done_checking" | "impl_waiting") => api("PATCH /api/projects/:projectId/tasks/:number", { ...task, body: { state, via: "menu" } });
   const finish = async () => {
     await setState("done_checking");
-    const body = { to: "done" as const, archive_chats: false, picks: [], window_id: null };
+    const body = { to: "done" as const, archive_chats: false, picks: [], counted: { remotes: [], merged: [] }, window_id: null };
     assert.equal((await api("POST /api/projects/:projectId/tasks/:number/cleanup", { ...task, body })).status, 200);
   };
   start();

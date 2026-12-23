@@ -1,5 +1,6 @@
+import { shownRemoteOf } from "@shared/foundation/tracking";
 import type { GitRefs } from "@shared/git/types";
-import { refTargetOf, type RefTarget } from "./refTarget";
+import { fullRefOf, refTargetOf, type RefTarget } from "./refTarget";
 
 /** チップに添えるリモート（name = remote の名前・branch = リモートのブランチ "origin/main"。github = GitHub を指す remote。GitHub のマークを出す。そうでなければ雲のマーク） */
 export interface BadgeRemote {
@@ -14,24 +15,31 @@ export interface BadgeRemote {
  */
 export interface RefBadge {
   target: RefTarget;
-  /** git log が出す ref の文（例: "HEAD -> main"） */
+  /** 完全な名前（手元の origin/x とリモートの origin/x は、target.name が同じになる） */
   ref: string;
+  /** 乗せたときの説明に出す名前（例: "HEAD -> main"・"tag: v1.0"） */
+  title: string;
   /** いまのブランチ */
   head: boolean;
   remotes: BadgeRemote[];
 }
 
-/** リモートのブランチ "origin/main" の remote（一覧になければ「/」の前） */
-function remoteOf(name: string, known: GitRefs | undefined): BadgeRemote {
-  const group = known?.remotes.find((r) => r.branches.some((b) => b.name === name));
-  return { name: group?.name ?? name.slice(0, name.indexOf("/")), branch: name, github: group?.github ?? false };
+/** リモートのブランチ "origin/main" の remote の名前 */
+export const remoteNameIn = (name: string, known: GitRefs | undefined): string => shownRemoteOf(name, known?.remotes.map((r) => r.name) ?? []);
+
+function remoteOf(branch: string, known: GitRefs | undefined): BadgeRemote {
+  const name = remoteNameIn(branch, known);
+  return { name, branch, github: known?.remotes.find((r) => r.name === name)?.github ?? false };
 }
 
-/** 1 つのコミットのチップの文を、表に出すチップにする（並びは git log のまま。まとめたリモートのチップは消す。純粋な関数） */
+/** 1 つのコミットのブランチ・タグ（GitCommit の refs）を、表に出すチップにする（並びは git log のまま。まとめたリモートのチップは消す。純粋な関数） */
 export function refBadgesOf(refs: string[], known: GitRefs | undefined): RefBadge[] {
   const badges = refs.flatMap((ref) => {
-    const target = refTargetOf(ref, known);
-    return target ? [{ target, ref, head: ref.startsWith("HEAD -> "), remotes: [] as BadgeRemote[] }] : [];
+    const target = refTargetOf(ref);
+    if (!target) return [];
+    const head = ref.startsWith("HEAD -> ");
+    const title = `${head ? "HEAD -> " : target.kind === "tag" ? "tag: " : ""}${target.name}`;
+    return [{ target, ref: fullRefOf(target), title, head, remotes: [] as BadgeRemote[] }];
   });
   const merged = new Set<string>();
   for (const badge of badges) {
@@ -41,7 +49,7 @@ export function refBadgesOf(refs: string[], known: GitRefs | undefined): RefBadg
     for (const other of badges) {
       if (other.target.kind !== "remote" || merged.has(other.target.name)) continue;
       const remote = other.target.name;
-      if (upstream ? remote === upstream : remote.slice(remote.indexOf("/") + 1) === name) {
+      if (upstream ? remote === upstream : remote.slice(remoteNameIn(remote, known).length + 1) === name) {
         merged.add(remote);
         badge.remotes.push(remoteOf(remote, known));
       }

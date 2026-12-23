@@ -27,6 +27,8 @@ export interface WorkplaceMoveDeps {
   uploads: Pick<UploadStore, "save" | "resolve">;
   /** ほかのプロジェクトへ移し終えたとき（上の機能が登録したもの。元のプロジェクトのものとのつながりを外す） */
   projectMoved?: (moved: ProjectMoved) => void;
+  /** 作業場所を移し終えたとき（どの理由でも。from = 移る前の作業場所。上の機能が登録したもの） */
+  moved?: (chatId: number, from: WorkplaceRef) => void;
 }
 
 /** ほかのプロジェクトへ移したチャット（移したあと）と、元のプロジェクト・移したのが人か AI か */
@@ -67,10 +69,11 @@ export interface WorkplaceMoveInput {
 
 /**
  * 移す前後の手順（利用者・AI が新しいワークツリーへ移すとき）: before = ワークツリーを作る・変更を持っていく（決まった作業場所などを返す）、
- * after = 移せたあとの片付け（持っていった変更の stash を消す）、undo = 移せなかったときに元へ戻す
+ * confirm = 用意のあと、会話を写し始める直前の最後の確かめ（投げれば移さない）、after = 移せたあとの片付け（持っていった変更の stash を消す）、undo = 移せなかったときに元へ戻す
  */
 export interface WorkplaceMoveSteps {
   before?: () => Promise<Partial<WorkplaceMoveInput>>;
+  confirm?: () => void;
   after?: () => Promise<void>;
   undo?: () => Promise<void>;
 }
@@ -136,6 +139,7 @@ export async function moveChatWorkplace(deps: WorkplaceMoveDeps, chatId: number,
     ...(point?.session_id && point.message_id ? { session_id: point.session_id, message_id: point.message_id } : {}),
     ...(handoff ? { handoff_context: handoff.context, ...(handoff.created.length ? { handoff_attachments: handoff.created } : {}) } : {}),
   });
+  deps.moved?.(chatId, from);
   return store.chats.get(chatId)!;
 }
 
@@ -208,6 +212,7 @@ export function createMover(deps: WorkplaceMoveDeps & { runner: Pick<ChatRunner,
           // 移す前の用意（新しいワークツリーを作る・変更を持っていく）も作業中として数える間に行い、移せなければ元に戻す
           const prepared = { ...input, ...(await steps?.before?.()) };
           undo.add(() => steps?.undo?.());
+          steps?.confirm?.();
           const chat = await moveChatWorkplace(deps, chatId, prepared);
           await steps?.after?.();
           return chat;

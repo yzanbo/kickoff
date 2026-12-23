@@ -12,7 +12,9 @@ import type { GitLogController } from "./useGitLog";
 import { gitApi } from "@/features/git/ui/api";
 import { workdirInput } from "@/foundation/ui/api/workdir";
 import type { BranchMenuItem } from "./branchMenuItems";
-import { BRANCH_ACTION_UI, fileList, type BranchActionContext, type PreparedBranchAction } from "./branchActionUi";
+import { BRANCH_ACTION_UI, fileList, type BranchActionContext, type PointAction, type PreparedBranchAction } from "./branchActionUi";
+import type { FullRef } from "./refTarget";
+import { shortHash } from "./commitMenuModel";
 import { useChats } from "@/features/chat/ui";
 import { showTrashedToast } from "@/features/trash/ui";
 
@@ -39,6 +41,7 @@ export function useBranchActions(projectId: number, log: GitLogController, git: 
     busyWarning,
     filesWarning: () => [...busyWarning(), ...(dirty ? ["コミットしていない変更は、そのまま持っていきます（ぶつかるときは git が取りやめます）。"] : [])],
     mergePreview: (branch) => gitApi("GET /api/projects/:projectId/git/merge-preview", workdirInput(target, { branch })),
+    pushTarget: (branch) => gitApi("GET /api/projects/:projectId/git/push-target", workdirInput(target, { branch })),
     forcePushPreview: (branch, amend) => gitApi("GET /api/projects/:projectId/git/force-push-preview", workdirInput(target, { branch, amend })),
     resetPreview: (to) => gitApi("GET /api/projects/:projectId/git/reset-preview", workdirInput(target, { to })),
   };
@@ -92,12 +95,14 @@ export function useBranchActions(projectId: number, log: GitLogController, git: 
     return result;
   };
 
-  /** 表の確かめ・入力をしてから送る（name は操作の相手、label はその見せ方） */
-  const perform = async (kind: PreparedBranchAction, name: string, label = name) => {
+  const prepareAndRun = async (kind: PreparedBranchAction, name: string, label: string) => {
     const body = await BRANCH_ACTION_UI[kind].prepare(ctx, name, label);
-    if (!body) return;
-    await run(body);
+    if (body) await run(body);
   };
+  /** 表の確かめ・入力をしてから送る（name は操作の相手、label はその見せ方。取り込む・作る元にする操作の相手は、完全な名前だけを受ける） */
+  const perform = <K extends PreparedBranchAction>(kind: K, name: K extends PointAction ? FullRef | "HEAD" : string, label: string = name) => prepareAndRun(kind, name, label);
+  /** コミットを相手にする perform（見せ方は短い番号） */
+  const performOnCommit = (kind: PreparedBranchAction, hash: string) => prepareAndRun(kind, hash, shortHash(hash));
 
   /** 表にない確かめ（いくつか選んだコミットの操作など）で送るものを作ってから送る（null ならやめる） */
   const performWith = async (prepare: (ctx: BranchActionContext) => Promise<GitBranchAction | null>) => {
@@ -156,11 +161,14 @@ export function useBranchActions(projectId: number, log: GitLogController, git: 
   return {
     busy,
     current,
+    /** まだ公開していないブランチを公開するリモート（決められなければ null） */
+    publishRemote: status?.publish_remote ?? null,
     /** 作業中のチャットの注意（コミットのファイルを戻すときに添える。コミットしていない変更の扱いは、戻す確かめの本文に書く） */
     busyWarning,
     /** 操作を 1 つ送る（退避の操作 useStashActions も使う） */
     run,
     perform,
+    performOnCommit,
     performWith,
     performItem,
     /** 確かめに使う、いまの様子（表にない確かめのダイアログ（メッセージの書き直し）に渡す） */

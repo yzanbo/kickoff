@@ -416,3 +416,24 @@ export const TASKS_SCHEMA_V36 = `
 CREATE INDEX idx_task_review_viewpoints_task ON task_review_viewpoints(task_id, review_id, position);
 CREATE INDEX idx_task_review_finding_entries_task ON task_review_finding_entries(task_id, id);
 `;
+
+/**
+ * v46: タスクで使ったワークツリーのブランチの記録（チャットが離れたあとも、残ったものを片付けられるように）。タスクと名前で 1 行。
+ * tip は記録したときの先のコミット、remote・remote_branch は追いかけ先、remote_repo はそのときのリポジトリ（ホスト/持ち主/名前）。どれも読めなければ NULL。
+ * 残っているか・消したかは持たない（Git と GitHub を見れば分かり、持つとずれる）。リモートの URL もそのまま持たない（トークンが入っていることがあり、控えのファイルにも書くため）
+ */
+export const TASKS_SCHEMA_V46 = `
+CREATE TABLE task_branches (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  name TEXT NOT NULL CHECK (name <> ''),
+  tip TEXT CHECK (tip <> ''),
+  remote TEXT CHECK (remote <> ''),
+  remote_branch TEXT CHECK (remote_branch <> ''),
+  remote_repo TEXT CHECK (remote_repo <> ''),
+  recorded_at TEXT NOT NULL,
+  UNIQUE (task_id, name),
+  CHECK ((remote IS NULL) = (remote_branch IS NULL))
+) STRICT;
+CREATE INDEX idx_task_branches_name ON task_branches(name);
+`;

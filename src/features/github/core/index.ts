@@ -7,14 +7,15 @@ import type { Kernel } from "@/foundation/core/kernel";
 import { listWorktrees } from "@/foundation/core/workplace/worktrees";
 import type { ProjectsApi } from "@/features/projects/core/index";
 import type { ChatApi } from "@/features/chat/core/index";
-import type { WorktreesApi } from "@/features/worktrees/core/index";
+import type { RemoteBranchPort, WorktreesApi } from "@/features/worktrees/core/index";
 import type { GitApi } from "@/features/git/core/index";
 import type { NotificationsApi } from "@/features/notifications/core/index";
 import type { PaletteApi } from "@/features/palette/core/index";
 import { CiService } from "./ci";
-import { mergedPullRequestOf, type MergedPullRequest } from "./pulls";
+import { askMergedPullRequest, type MergedPullRequest } from "./pulls";
 import { runAsGitHubAccount } from "./account";
 import { ghApi } from "./ghApi";
+import { createRemoteBranchCheck } from "./remoteBranchCheck";
 import { lookupGitHubItems } from "./itemLookup";
 import { githubEnvForGit, listGitHubAccounts } from "./gh";
 import { autoGitHubRemote, pickGitHubTarget, readGitHubRemotes, resolveGitHubTarget } from "./target";
@@ -45,12 +46,8 @@ export interface GitHubEnv {
   accounts?: () => Promise<GitHubAccount[]>;
   /** ブランチのマージ済みの PR（ワークツリーの後始末の「取り込み済みか」。テストは偽物。省けば gh に聞く） */
   mergedPr?: (project: Project, branch: string) => Promise<MergedPullRequest | null>;
-}
-
-/** ブランチのマージ済みの PR を gh に聞く（GitHub の remote がない・聞けなければ null） */
-async function askMergedPr(project: Project, branch: string): Promise<MergedPullRequest | null> {
-  const target = await resolveGitHubTarget(project.repo_path, project.github_remote).catch(() => null);
-  return target ? mergedPullRequestOf(project.repo_path, target, branch).catch(() => null) : null;
+  /** GitHub 側のブランチを消してよいかの材料（テストは偽物。省けば GitHub に聞く） */
+  remoteBranch?: RemoteBranchPort["check"];
 }
 
 export { createGitHubStores } from "./db/stores";
@@ -74,7 +71,7 @@ const PR_WATCH_KEYS: ReadonlySet<string> = new Set(["github_account", "github_re
 export function createGitHub(
   k: Kernel,
   deps: {
-    git: Pick<GitApi, "status" | "push" | "withRepoLock">;
+    git: Pick<GitApi, "status" | "publishBranch" | "withRepoLock">;
     worktrees: WorktreesApi;
     projects: ProjectsApi;
     chat: Pick<ChatApi, "store" | "addTurnContributor" | "runner" | "chatRemover">;
@@ -120,12 +117,23 @@ export function createGitHub(
   });
   // ワークツリーを消した・戻したら、その PR の知らせ・印を作り直す（GitHub には聞き直さない）
   deps.worktrees.onChanged(() => prWatch.recomputeAll());
+  // ワークツリーの中でブランチを切り替えたときも（ターミナルからでも）
+  const stopFollowing = bus.subscribe((e) => void (e.type === "worktrees_changed" && prWatch.branchesChanged(e.project_id)));
   // 消している間は、その知らせを「片付け中」にする
   deps.worktrees.onRemoving((e) => prWatch.setCleaning(e.project_id, e.path, e.removing));
   // スマホで選んだ片付け（コアが進め、結果はこの Mac の通知とスマホのプッシュで知らせる）
   const cleanup = new PrNoticeCleanup({ store, prWatch, worktrees: deps.worktrees, chat: deps.chat, announce: (notice) => deps.notifications.announce(notice) });
   // ワークツリーの後始末の「取り込み済みか」に、マージ済みの PR を足す（PR の最後のコミットが手元の先と同じか祖先なら取り込み済み）
-  deps.worktrees.mergeChecks.register({ mergedPull: env.mergedPr ?? askMergedPr });
+  deps.worktrees.mergeChecks.register({ mergedPull: env.mergedPr ?? askMergedPullRequest });
+  // GitHub 側のブランチを消してよいかの材料（連携先・リモートの一覧は GitHub の画面と同じもの）
+  const resolveTarget = env.service.resolveTarget ?? resolveGitHubTarget;
+  const askRemoteBranch = createRemoteBranchCheck({
+    apiOf: env.service.api ?? ghApi,
+    remoteGit: k.workplace.git,
+    remotes: env.service.remotes ?? (async (repo) => (await readGitHubRemotes(repo)).remotes),
+    linked: (project) => resolveTarget(project.repo_path, project.github_remote),
+  });
+  deps.worktrees.remoteBranches.provide({ check: env.remoteBranch ?? askRemoteBranch });
   // プロジェクトの GitHub の連携・アーカイブを変えたら、ワークツリーの PR の見張りをそのプロジェクトだけ聞き直す（待たない）
   deps.projects.afterUpdate((project, changed) => {
     if (changed.some((key) => PR_WATCH_KEYS.has(key))) void prWatch.checkProject(project.id);
@@ -144,7 +152,7 @@ export function createGitHub(
       prWatch,
       lookupItems: (project, refs) => lookupGitHubItems(project.github_account, refs, env.service.api ?? ghApi),
       async linkedRepo(project) {
-        const target = await (env.service.resolveTarget ?? resolveGitHubTarget)(project.repo_path, project.github_remote).catch(() => null);
+        const target = await resolveTarget(project.repo_path, project.github_remote).catch(() => null);
         return target ? { host: target.host, repo: target.repo } : null;
       },
     },
@@ -161,6 +169,9 @@ export function createGitHub(
       },
     ],
     start: () => prWatch.start(),
-    stop: () => prWatch.stop(),
+    stop: () => {
+      stopFollowing();
+      prWatch.stop();
+    },
   };
 }

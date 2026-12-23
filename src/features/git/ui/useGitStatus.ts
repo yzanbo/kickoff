@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useSyncExternalStore } from "react";
+import type { PushDestination } from "@shared/git/pushTarget";
 import type { GitConflictResolution, GitOperationAction, GitStatus } from "@shared/git/types";
 import { onServerEvent } from "@/foundation/ui/api/events";
 import { workplaceKey, type WorkplaceRef } from "@/foundation/ui/workplace/workplace";
@@ -40,7 +41,9 @@ export function useGitStatus(ref: WorkplaceRef, { active = false }: { active?: b
   /** コミット（amend は直前のコミットに足して書き直す「コミット (修正)」） */
   const commit = (message: string, amend = false) => apply(gitApi("POST /api/projects/:projectId/git/commit", { ...workdirInput(ref), body: { message, amend } }));
   // リモートとやり取りする操作（自動のフェッチの途中なら、終わるのをコアが待つ）
-  const push = () => apply(gitApi("POST /api/projects/:projectId/git/push", workdirInput(ref)));
+  const push = (destination?: PushDestination) => apply(gitApi("POST /api/projects/:projectId/git/push", { ...workdirInput(ref), body: { destination } }));
+  /** いまのブランチのプッシュの送り先（追いかけ先の名前がずれていないか） */
+  const pushTarget = () => gitApi("GET /api/projects/:projectId/git/push-target", workdirInput(ref));
   const pull = () => apply(gitApi("POST /api/projects/:projectId/git/pull", workdirInput(ref)));
   /** リモートの情報を取ってきてから取り直す（遅れている数を出すため。取り直しのボタンで使う） */
   const fetchRemote = () => apply(gitApi("POST /api/projects/:projectId/git/fetch", workdirInput(ref))).catch((e: unknown) => gitStatuses.fetchFailed(ref, e));
@@ -71,6 +74,7 @@ export function useGitStatus(ref: WorkplaceRef, { active = false }: { active?: b
     act,
     commit,
     push,
+    pushTarget,
     pull,
     fetchRemote,
     applyStatus,

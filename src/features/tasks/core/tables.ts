@@ -78,6 +78,22 @@ export const taskStepListsTable = table(
   { order: "id" },
 );
 
+/** タスクで使ったワークツリーのブランチ（タスクと名前で 1 行。先・追いかけ先・リポジトリは、記録したときに読めなければ null） */
+export const taskBranchesTable = table(
+  "task_branches",
+  {
+    id: col.int(),
+    task_id: col.int(),
+    name: col.text(),
+    tip: col.text().nullable(),
+    remote: col.text().nullable(),
+    remote_branch: col.text().nullable(),
+    remote_repo: col.text().nullable(),
+    recorded_at: col.time(),
+  },
+  { order: "id" },
+);
+
 /** 参考資料（並びはタスクごと・0 始まり） */
 export const taskRefsTable = table(
   "task_refs",

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { GitApi } from "@/features/git/core/index";
 import { gitBlame } from "@/features/git/core/blame";
-import { mergePreview, pushBranch, resolveConflict, runBranchAction, runOperationAction } from "@/features/git/core/branches";
+import { mergePreview, resolveConflict, runBranchAction, runOperationAction } from "@/features/git/core/branches";
 import { commitStaged, discardPaths, fetchRemote, gitDiff, gitOriginal, pullBranch, stagePaths, unstagePaths } from "@/features/git/core/changes";
 import { gitBranchNames, gitCommitContains, gitCommitDetail, gitCommitDiff, gitCommitPatch, gitFileAt, gitLog, gitLogThrough, gitRefs } from "@/features/git/core/history";
 import { commitSubjects, type CommitSearch } from "@/features/git/core/commitSearch";
@@ -10,6 +10,7 @@ import { GIT_RESET_MODES } from "@shared/git/labels";
 import { gitStatus } from "@/features/git/core/status";
 import { gitCompare, gitCompareDiff } from "@/features/git/core/compare";
 import { forcePushPreview } from "@/features/git/core/forcePush";
+import { pushBranch, pushDestinationSchema, pushTargetInfo } from "@/features/git/core/push";
 import { resetIntoTrash, resetPreview } from "@/features/git/core/resetTrash";
 import type { TrashApi } from "@/features/trash/core/index";
 import { gitContract } from "@shared/git/contract";
@@ -44,7 +45,7 @@ const branchActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("checkout_detached"), ref: refName }),
   z.object({ action: z.literal("fast_forward"), branch: refName }),
   z.object({ action: z.literal("pull"), branch: refName }),
-  z.object({ action: z.literal("push"), branch: refName }),
+  z.object({ action: z.literal("push"), branch: refName, destination: pushDestinationSchema.optional() }),
   z.object({ action: z.literal("merge"), branch: refName }),
   z.object({ action: z.literal("rebase"), branch: refName }),
   z.object({ action: z.literal("create_branch"), name: branchName, from: refName, checkout: z.boolean() }),
@@ -105,7 +106,12 @@ export function gitRoutes({ remoteGit, projectParam, withRepoLock, autoFetch, tr
       body: z.object({ message: z.string().max(10_000), amend: z.boolean().optional() }),
       run: ({ workdir, body }) => userAction(workdir, () => commitStaged(workdir, body.message, body.amend)),
     },
-    "POST /api/projects/:projectId/git/push": { query: workdirQuery, run: ({ workdir }) => userAction(workdir, () => pushBranch(workdir, remoteGit)) },
+    "GET /api/projects/:projectId/git/push-target": { query: workdirQuery.extend({ branch: refName.optional() }), run: ({ workdir, query }) => pushTargetInfo(workdir, query.branch) },
+    "POST /api/projects/:projectId/git/push": {
+      query: workdirQuery,
+      body: z.object({ destination: pushDestinationSchema.optional() }),
+      run: ({ workdir, body }) => userAction(workdir, () => pushBranch(workdir, remoteGit, { destination: body.destination })),
+    },
     // 履歴（読むだけ）
     "GET /api/projects/:projectId/git/refs": { query: workdirQuery, run: ({ workdir }) => gitRefs(workdir) },
     "GET /api/projects/:projectId/git/log": {

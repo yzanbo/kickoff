@@ -6,6 +6,9 @@ export function workplaceText(worktreePath: string | null, branch: string | null
   return `WT | ${branch ?? worktreePath.split("/").pop() ?? ""}`;
 }
 
+/** ワークツリーのフォルダの様子: present = ある・missing = ない・replaced = 同じ場所に、このワークツリーではない別のフォルダがある */
+export type FolderState = "present" | "missing" | "replaced";
+
 /** git のワークツリー（同じリポジトリの別のブランチを、別のフォルダに取り出したもの） */
 /** 実行環境（env）は worktrees が足す（@shared/worktrees/envTypes） */
 /** 作業場所として使えるワークツリーか（フォルダがあり、作業するフォルダもある。コアの requireWorktree が断らないもの） */

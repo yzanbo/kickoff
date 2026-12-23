@@ -3,6 +3,8 @@ import { storage } from "./storage";
 import type { GitStatus } from "@shared/git/types";
 import type { ActionState } from "@/foundation/ui/hooks/useAction";
 import { confirm } from "@/foundation/ui/kit/ask";
+import { askPushTarget, sendPush, type PushAnswer } from "./pushTargetAsk";
+import { pullsBeforeSync, pushButtonOf } from "./pushTargetModel";
 import type { GitStatusController } from "./useGitStatus";
 
 /** コミットの欄の操作（実行中は、ほかの操作のボタンも押せなくする） */
@@ -16,7 +18,8 @@ export type CommitActions = ReturnType<typeof useCommitActions>;
 /**
  * 「変更」のコミット・プッシュ・プルの状態と操作（コミットの欄 CommitBox と、見出しの ✓・「…」のメニューで共通。メッセージもここで持つ）。
  * メッセージの書きかけは作業場所ごとに残す（画面を替える・開き直すでも消えない。コミットしたら消す）。
- * ステージしたものがなければ、すべてステージしてコミットするか確かめる。修正（amend）でプッシュ済みのコミットを書き直すときも確かめる
+ * ステージしたものがなければ、すべてステージしてコミットするか確かめる。修正（amend）でプッシュ済みのコミットを書き直すときも確かめる。
+ * プッシュするとき、追いかけ先の名前がずれていれば、コミットやプルの前に送り先を聞く（やめたら何もしない）
  */
 export function useCommitActions({ status, git, action }: { status: Extract<GitStatus, { repo: true }>; git: GitStatusController; action: ActionState<CommitBusy> }) {
   const draft = storage.settings.commitMessage(git.workplace);
@@ -24,9 +27,10 @@ export function useCommitActions({ status, git, action }: { status: Extract<GitS
   const { busy } = action;
   const changes = [...status.conflicts, ...status.unstaged];
   const canCommit = status.staged.length > 0 || changes.length > 0;
-  // プッシュするもの: 進んでいるコミット、またはまだ公開していないブランチ（origin があるとき）
-  const publish = !status.upstream && status.has_origin && status.branch !== null;
-  const canPush = status.has_origin && status.branch !== null;
+  const { can: canPush, publish } = pushButtonOf(status);
+
+  // 送り先は、実行中にしてから聞く（読む間にもう一度押されると、確かめが 2 つ出て 2 回送る）
+  const askTarget = () => askPushTarget({ load: git.pushTarget });
 
   const commit = async (mode: CommitMode = "commit") => {
     if (busy) return;
@@ -57,18 +61,25 @@ export function useCommitActions({ status, git, action }: { status: Extract<GitS
       }))
     )
       return;
+    const pushes = mode === "push" || mode === "sync";
     await action.run("commit", async () => {
+      const answer: PushAnswer | null = pushes ? await askTarget() : {};
+      if (!answer) return;
       if (stageAll) await git.act("stage", changes.map((f) => f.path));
       // 同期は、遅れている分を先に早送りで取り込んでからコミットする（コミットのあとでは早送りできないため）
-      if (mode === "sync" && status.behind > 0) await git.pull();
+      if (mode === "sync" && pullsBeforeSync(status.behind, answer.destination)) await git.pull();
       await git.commit(message, amend);
       setMessage("");
-      if (mode === "push" || mode === "sync") await git.push();
+      if (pushes) await sendPush(answer, { load: git.pushTarget }, git.push);
     });
   };
 
   const push = async () => {
-    if (!busy) await action.run("push", () => git.push());
+    if (busy) return;
+    await action.run("push", async () => {
+      const answer = await askTarget();
+      if (answer) await sendPush(answer, { load: git.pushTarget }, git.push);
+    });
   };
 
   // リモートより遅れていれば、早送りで取り込む（GitHub でマージした PR を手元に入れるときなど）

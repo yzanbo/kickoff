@@ -196,10 +196,10 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
       orphanSessionRoutes(routeDeps),
       sessionCleanupRoutes({ store, disposer: deps.ai.sessions, now: () => k.clock.now() }),
     ],
-    stop: () => {
-      // エージェント → 削除の予約（流れ続けている外部コマンドは、このあと土台が聞かずに止める）
-      runner.shutdown();
-    },
+    // 作業の終わりの予約で、行っている途中のもの（待つ間に、待っていた予約が新しい片付けを始めないようにもする）
+    lingering: runner.turnEndWork,
+    // エージェント → 削除の予約（流れ続けている外部コマンドは、このあと土台が聞かずに止める）
+    stop: () => runner.shutdown(),
   };
 }
 

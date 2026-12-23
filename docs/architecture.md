@@ -1,6 +1,6 @@
 # Kickoff の設計
 
-書き方の決まりはルートの `AGENTS.md`、機能の地図と決まりは各 `AGENTS.md`、受け入れの一覧は `docs/features.md`（頭ごとのファイルは `docs/features/`）、タスクの流れの決まりは `docs/tasks.md`、コマンドは `README.md`。
+書き方の決まりはルートの `AGENTS.md`、機能の地図と決まりは各 `AGENTS.md`、受け入れの一覧は `docs/features.md`（頭ごとのファイルは `docs/features/`）、タスクの流れの決まりは `docs/tasks.md`、ワークツリーとブランチの決まりは `docs/worktrees.md`、プッシュと PR の相手の決まりは `docs/push.md`、コマンドは `README.md`。
 
 ## 0. この文書の役目
 
@@ -180,7 +180,7 @@ scripts/  docs/    道具と文書
 
 ## 5. 語彙
 
-チャットの軸（親・子）とエージェントの軸（メイン・サブ）は別なので、画面の言葉で混ぜない。単独の「メイン」は画面に出さない（メインエージェント・メインウィンドウだけ）。動詞は向きで分ける（頭の 3 行）。タスクの流れ（状態・ステップ・レビュー・指摘・ロック・頼むボタン）の語彙は `docs/tasks.md` の「語彙」。
+チャットの軸（親・子）とエージェントの軸（メイン・サブ）は別なので、画面の言葉で混ぜない。単独の「メイン」は画面に出さない（メインエージェント・メインウィンドウだけ）。動詞は向きで分ける（頭の 3 行）。タスクの流れ（状態・ステップ・レビュー・指摘・ロック・頼むボタン）の語彙は `docs/tasks.md`、作業場所とワークツリーの語彙は `docs/worktrees.md` の「語彙」。
 
 | 画面の言葉 | コードの名前 | ひとこと |
 |---|---|---|
@@ -275,9 +275,7 @@ scripts/  docs/    道具と文書
 | 呼び主 / 呼び手 | `Caller`・`ApiClient` | コアから見た相手 / 画面の呼び出し |
 | 受け手 | `registerIpcHandlers` | HTTP 以外の頼み・合図を受ける所 |
 | プロジェクトフォルダ | `repo_path` | ワークツリーと並べるときだけ「本体」 |
-| 作業場所 | `Workplace`・`WorkplaceKit`・`WorkplaceCreator` | 本体かワークツリーか |
 | 作業フォルダ | `workdirOf`・`worktree_path` | そのチャットの AI が作業する所 |
-| 作業場所を移す | `move_workplace`・`workplace_moved`・`workplace_resume` | チャットの作業場所を変える（続けられない AI は新しい会話） |
 | ファイルの控え | `FileSnapshots`・`changed_elsewhere`・`skipped` | 巻き戻しで戻す作業場所（ほかで変わった・控えなかったファイル） |
 | 要約の案の欄 / 要約の指示 | `SummaryProposal` / `instruction` | 答えを直して入れる欄 / ▾ で足す一言 |
 | 定型文 / 定型文の列 | `Snippet`・`SnippetScope` / `SnippetRow` | 範囲は、すべてのプロジェクトか、選んだプロジェクト・タグ / チャット欄の枠の中のいちばん上のボタンの並び |
@@ -302,6 +300,7 @@ scripts/  docs/    道具と文書
 | タスクの GitHub 紐づけ | `TaskGitHubLink`・表 `task_github_links` | タスクに関連する複数の PR・Issue（ホスト・リポジトリ・種類・番号で重複防止） |
 | 紐づけの状態 / 最後に確認した状態 | `TaskGitHubLinkState`・`GitHubItemSummary` / `TASK_GITHUB_STALE` | GitHub に聞いた題名・状態・ブランチ（メモリだけ）/ いま聞けないときに出す前の答え |
 | 控え | `TASK_BACKUP_FILE`・`writeTaskBackup` | 管理の情報をフォルダに書き出した隠しファイル。正は DB |
+| ブランチの記録 | `task_branches`・`TaskBranchRecord` | タスクのチャットが使ったワークツリーのブランチ。残ったものを片付けるため |
 | 読めない控え・新しすぎる控え | `BackupProblem`（`unreadable`・`too_new`）・`TASK_BACKUP_VERSION` | 取り込み待ちの行に出す。読めない控えは取り込むときに別の名前で残し、新しすぎる控え（新しい版）は上書きしない |
 | 取り込み待ち | `PendingFolder` | `タスク/` にあって DB にない番号付きのフォルダ |
 | 確かめ | `TaskProposal`・表 `task_proposals` | AI が出し、人が押すと変わる。AI を待たせない（承認とは別） |
@@ -326,10 +325,6 @@ scripts/  docs/    道具と文書
 | ゴミ箱 | `TrashItem`・`registerKind` | 種類は各機能が登録 |
 | DB 接続 / 共通の接続 | `DbConnection` | パスワードは `secrets` |
 | Docker のサービス / Kickoff の外 | `DockerServiceInfo`・`DockerOutsideContainer` | 外はどのプロジェクトにも入らないコンテナ |
-| ワークツリーの実行環境 / 後片付け / 片付け中 | `WorktreeEnv`・`WorktreeCleanups` / `cleaning`・`holdWorkplace` | ポート番号など / 消したあと裏で進む手順 / 消している間 |
-| ポートの範囲 | `range_start`・`WORKTREE_RANGE_SIZE` | ワークツリーごとに割り当てる 100 個ずつのポート番号 |
-| PR の知らせ / ボトムシート | `WorktreePrNotice` / `PrCleanupSheet` | マージ・クローズ / スマホの片付け |
-| 未プッシュ / 消すと失う | `CHANGE_COUNT_LABELS`・`only_here` | 全変更の数。リモートにない / このブランチだけのコミット |
 | ポートを使っているプロセス | `PortProcess` | |
 | 外の画像 | `RemoteImage` | 押したら表示 |
 | バージョン / 手元ビルド | `BuildInfo`・`BUILD_KIND_LABELS` | ビルド番号（コミットの数）・短い SHA。install-app で作ると手元ビルド |

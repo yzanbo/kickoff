@@ -56,3 +56,12 @@ test("閉じるを外すとターミナルは残る。消せなかったとき�
   assert.ok((await remove(failing, wt.path, { delete_branch: true })).status >= 400);
   assert.equal(dev.killed, false);
 });
+
+test("同じ場所が別のフォルダに替わっていたら、閉じるを選んでいても、そこで開いているターミナルは止めない", async () => {
+  const ctx = setup({ features: ["worktrees", "terminal"] });
+  const { wt, dev, sub } = await withTerminals(ctx, "feat/replaced");
+  fs.rmSync(wt.root, { recursive: true });
+  gitRepo({ dir: wt.root, files: { "mine.txt": "別の作業\n" } });
+  assert.equal((await remove(ctx, wt.path, { close_terminals: true })).status, 200);
+  assert.deepEqual([dev.killed, sub.killed], [false, false]);
+});

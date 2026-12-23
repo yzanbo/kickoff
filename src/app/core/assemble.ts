@@ -157,6 +157,7 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
   // タスクの片付けでワークツリーも消せるようにし、ワークツリーが削除されたらタスク側の作業場所の覚えを捨てて詳細に取り直させる（両方を作ったときだけつなぐ）
   const taskWorktrees = slot("tasks", () => {
     tasks().api.provideWorktrees(worktrees().api.removal);
+    worktrees().api.onBeforeRemove((e) => tasks().api.onBeforeWorktreeRemove(e));
     worktrees().api.onRemoved((e) => tasks().api.onWorktreeRemoved(e.project_id));
   });
   // タスクの GitHub 紐づけの状態は github に聞く（タスクだけのテストでワークツリー・Docker まで作らないよう、両方を作ったときだけつなぐ）

@@ -10,17 +10,18 @@
 | `core/gh.ts`・`account.ts` | gh を動かす唯一の所（失敗の文 `ghFailureMessage`・つながらないか `ghUnreachable`）・アカウントの文脈 `runAsGitHubAccount` |
 | `core/service.ts`・`ghApi.ts`・`ci.ts`・`mine.ts` | `GitHubService`（書き込みは `write`）・`CiService`・全 GitHub の上の欄 |
 | `core/pulls.ts`・`routes/pulls.ts` | ブランチの PR。「プッシュして PR を作る」は `ui/pushPrItem.ts` |
-| `core/prWatch.ts` | PR の見張り `WorktreePrWatch`（CI の失敗も見る） |
+| `core/remoteBranchCheck.ts` | GitHub 側のブランチを消してよいかの事実（`docs/worktrees.md`） |
+| `core/prWatch.ts` | PR の見張り（CI の失敗も。`docs/push.md`） |
 | `core/palette.ts`・`seen.ts`・`routes/palette.ts` | ⌘K: 最後に読んだもの（`SeenItems`）・検索・番号で引く・CI の実行の頁 |
 | `core/paletteItems.ts` | palette の `open_tool_view` が指す PR・Issue・CI の実行（番号・URL で引く） |
-| `core/itemLookup.ts` | ほかの機能がリポジトリと番号で PR・Issue の要約を引く（`GitHubApi.lookupItems`。連携先の外も。プロジェクトのアカウントで、ホストごとに 1 回。失敗は投げず（つながらなければ `unreachable`）、覚えない）。連携先は `linkedRepo`（gh を呼ばない） |
+| `core/itemLookup.ts` | ほかの機能がリポジトリと番号で PR・Issue の要約を引く（`GitHubApi.lookupItems`。連携先の外も。ホストごとに 1 回。失敗は投げず（つながらなければ `unreachable`）、覚えない）。連携先は `linkedRepo`（gh を呼ばない） |
 | `ui/` | 画面（地図は `ui/AGENTS.md`） |
 
 ## 決まり
 
 - この Mac のアプリの中だけ（`window.kickoff`。ブラウザ・スマホ・端末に出さない）。PR の知らせと片付けだけは端末にも開く（`ui/prNotice/AGENTS.md`）。
 - 中身は DB に持たない（一覧は ETag で聞き直す）。書いたらそのプロジェクトの覚えを捨てる。
-- ⌘K の「最後に読んだもの」（`SeenItems`）はコアのメモリにだけ置く（連携先ごとに issue と PR で 500 件、CI の実行 1,000 件。読んだのが古いものから押し出す）。画面・検索・頁で読んだものを足し、GitHub に聞けないときはここから答える。連携先がなければ空。
+- ⌘K の「最後に読んだもの」（`SeenItems`）はコアのメモリにだけ置く（連携先ごとに issue と PR で 500 件、CI の実行 1,000 件。読んだのが古いものから押し出す）。読んだものを足し、GitHub に聞けないときはここから答える。連携先がなければ空。
 - 全 GitHub の上の欄は連携先の中だけ。「自分に関わるもの」はアカウントごとに 1 回（役割は別名の検索。`githubMineQueries`）、「失敗している実行」はリポジトリごとに ETag で聞く。
 
 ## 落とし穴

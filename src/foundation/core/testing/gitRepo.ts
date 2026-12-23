@@ -49,6 +49,15 @@ export function cloneOf(remote: string, dir = tempDir()) {
   return { dir, git: gitIn(dir) };
 }
 
+/** ワークツリーのフォルダを、外れたディスクにあったことにする（フォルダは消し、git の記録の場所だけを書き換える）。変えたあとの一番上のフォルダを返す */
+export function moveToMissingDisk(root: string, disk = "kickoff-test-no-disk"): string {
+  const admin = gitIn(root)("rev-parse", "--absolute-git-dir").trim();
+  const gone = path.join("/Volumes", disk, path.basename(root));
+  fs.writeFileSync(path.join(admin, "gitdir"), `${path.join(gone, ".git")}\n`);
+  fs.rmSync(root, { recursive: true });
+  return gone;
+}
+
 /** ファイルを書き、すべてステージしてコミットする */
 export function commitFile(dir: string, file: string, content: string, message: string) {
   fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });

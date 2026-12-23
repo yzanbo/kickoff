@@ -5,9 +5,10 @@ import type { ProviderId } from "@shared/settings/types";
  * ゴミ箱に入れたものの種類（file = ファイル・フォルダ（ノートも）/ chat = チャット（子チャット・会話記録・添付ごと）/ project = プロジェクト / session = 持ち主のいない会話記録 /
  * worktree = 消したワークツリー（フォルダと git の管理フォルダごと。戻すと元の場所へ戻す。前の形の件は控えの参照から作り直す）/
  * ai_hidden_note = AI に見せないノート・フォルダ（AI に読ませない別の置き場に入れる。一覧の印もこの種類）/
- * reset_commits = 履歴のリセットで外れたコミットの控え（戻すと、そのコミットを指すブランチを作り直す）
+ * reset_commits = 履歴のリセットで外れたコミットの控え（戻すと、そのコミットを指すブランチを作り直す）/
+ * branch = ブランチだけを消したときの控え（戻すと、ブランチだけを作り直す。フォルダのないワークツリーを片付けた件もこれ）
  */
-export const TRASH_KINDS = ["file", "chat", "project", "session", "worktree", "ai_hidden_note", "reset_commits"] as const;
+export const TRASH_KINDS = ["file", "chat", "project", "session", "worktree", "ai_hidden_note", "reset_commits", "branch"] as const;
 export type TrashKind = (typeof TRASH_KINDS)[number];
 /** 種類の呼び名（AI の探すツールが行に添える。file のフォルダは「フォルダ」と呼ぶ。ai_hidden_note は AI に出さず、画面の印は notes が付ける） */
 export const TRASH_KIND_LABELS: Record<TrashKind, string> = {
@@ -18,6 +19,7 @@ export const TRASH_KIND_LABELS: Record<TrashKind, string> = {
   worktree: "ワークツリー",
   ai_hidden_note: "AI に見せないノート",
   reset_commits: "外れたコミット",
+  branch: "ブランチ",
 };
 
 /** ゴミ箱に入れてから本当に消すまでの日数（AI の rm も画面から消したものも同じ。画面・AI への「3 日」の文はここから作る） */
@@ -98,6 +100,14 @@ export interface ResetCommitsTrashDetails {
   head: string;
 }
 
+/** 消したブランチの控えの覚え書き（worktrees が書き、戻すときに読む） */
+export interface BranchTrashDetails {
+  /** 消したブランチ（ブランチから外れたワークツリーの記録を片付けた件なら null。戻すときは新しい名前のブランチを作る） */
+  branch: string | null;
+  /** 控えに入れたコミット（控えの参照が指すもの） */
+  tip: string;
+}
+
 /** プロジェクトの覚え書き（choices: ゴミ箱に入れるときに上の機能が聞いた選択。キーと値は聞いた機能が決め、本当に消すときにその機能が読む） */
 export interface ProjectTrashDetails {
   choices?: Record<string, string>;
@@ -113,6 +123,7 @@ export interface TrashDetailsByKind {
   worktree: WorktreeTrashDetails;
   ai_hidden_note: FileTrashDetails;
   reset_commits: ResetCommitsTrashDetails;
+  branch: BranchTrashDetails;
 }
 export type TrashDetails = TrashDetailsByKind[TrashKind];
 

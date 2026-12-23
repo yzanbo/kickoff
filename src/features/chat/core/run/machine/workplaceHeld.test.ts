@@ -92,7 +92,7 @@ const EVENTS: Record<RunEvent["type"], RunEvent[]> = {
   compacted: [{ type: "compacted", post: "圧縮後", compactRun: false }],
   pre_compact_injected: [{ type: "pre_compact_injected" }],
   turn_ended: [{ type: "turn_ended", outcome: { status: "completed", network: false } }],
-  settled: [{ type: "settled" }],
+  settled: [{ type: "settled", closing: false }],
   continuation: [{ type: "continuation", text: "続き", afterFinish: true }],
   send_next: [{ type: "send_next" }],
   workplace_released: [{ type: "workplace_released" }],

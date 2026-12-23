@@ -48,7 +48,7 @@ export function worktreeRoutes({ projectParam, service, remover, connectionsIn, 
      * drop_db_connections: 消さなければ、どのワークツリーのものかだけ外す。close_terminals: そのフォルダで開いている内蔵ターミナルも止める。省けば止める =
      * 画面の確認は最初からチェックを入れておき、AI の後始末も止めるのと同じ）。ポートの範囲は空ける。中身は AI の finish_worktree と同じ WorktreeRemover
      * （フォルダは git の管理フォルダごと Kickoff のゴミ箱に 3 日残す。そこで作業していたチャットは本体に戻してお知らせを残す）。すぐ済ませる手順で、残ったワークツリーの一覧と
-     * 裏で続ける後片付けの ID を返す（pull_main: 本体を最新にするのも後片付けで。window_id は後片付けの知らせにそのまま載せる）
+     * 裏で続ける後片付けの ID を返す（pull_main: 本体を最新にするのも後片付けで。window_id は後片付けの知らせにそのまま載せる。seen_branch: 確認で見せたブランチ。替わっていれば断る）
      */
     "POST /api/projects/:projectId/git/worktrees/remove": {
       body: z.object({
@@ -60,20 +60,22 @@ export function worktreeRoutes({ projectParam, service, remover, connectionsIn, 
         close_terminals: z.boolean().default(true),
         pull_main: z.boolean().default(false),
         window_id: z.string().min(1).max(100).nullable().default(null),
+        seen_branch: z.string().min(1).nullable().optional(),
       }),
       run: async ({ projectId: project, body }) => {
-        const { worktrees, cleanupId } = await remover.remove(project, body.path, {
+        const { worktrees, cleanupId, warning } = await remover.remove(project, body.path, {
           force: body.force,
           deleteBranch: body.delete_branch,
           downVolumes: body.down_volumes,
           dropDbConnections: body.drop_db_connections,
-          deleteMergedRemote: false,
+          remote: null,
           closeTerminals: body.close_terminals,
           pullMain: body.pull_main,
           byChatId: null,
           windowId: body.window_id,
+          ...(body.seen_branch !== undefined ? { seen: { branch: body.seen_branch } } : {}),
         });
-        return { worktrees: service.present(project.id, worktrees), cleanup_id: cleanupId };
+        return { worktrees: service.present(project.id, worktrees), cleanup_id: cleanupId, warning };
       },
     },
   });
