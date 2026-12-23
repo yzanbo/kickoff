@@ -18,13 +18,13 @@ function acts(request: ToolViewOpenRequest | undefined, followings: readonly (st
 test("頼みの作業場所へは 1 回だけ切り替え、着いたら渡せるのを待つ", () => {
   assert.deepEqual(acts(requestIn("/wt/a"), [undefined, "/wt/a", "/wt/a"]), ["switch", "none", "none"]);
   assert.deepEqual(acts(requestIn(undefined), ["/wt/a", undefined]), ["switch", "none"], "本体への頼み");
-  assert.deepEqual(acts(requestIn("/wt/a"), ["/wt/a"]), ["none"], "もうその作業場所");
+  assert.deepEqual(acts(requestIn("/wt/a"), ["/wt/a", "/wt/a"]), ["stay", "none"], "もうその作業場所");
   assert.deepEqual(acts(undefined, ["/wt/a"]), ["none"]);
 });
 
 test("切り替えをやめた・別の作業場所を開いたら、頼みを捨てる（あとで勝手に切り替えない）", () => {
   assert.deepEqual(acts(requestIn("/wt/a"), [undefined, "/wt/a", undefined]), ["switch", "none", "drop"]);
-  assert.deepEqual(acts(requestIn("/wt/a"), ["/wt/a", "/wt/b"]), ["none", "drop"]);
+  assert.deepEqual(acts(requestIn("/wt/a"), ["/wt/a", "/wt/b"]), ["stay", "drop"]);
   assert.deepEqual(acts(requestIn(undefined), ["/wt/a", undefined, "/wt/a"]), ["switch", "none", "drop"]);
 });
 

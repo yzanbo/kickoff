@@ -7,7 +7,7 @@ import type { WorkplaceMoveBody, WorkplaceMoveCheck } from "@shared/workplaceMov
 import type { Project } from "@shared/projects/types";
 import { isCommonProject } from "@shared/projects/kinds";
 import { fileNames } from "@shared/foundation/fileNames";
-import { applyCarry, carryChanges, carryMissing, carryRefusal, diffNames, unresolvedFiles, type CarriedChanges } from "@/foundation/core/workplace/carry";
+import { applyCarry, carriedFiles, carryChanges, carryMissing, carryRefusal, diffNames, unresolvedFiles, type CarriedChanges } from "@/foundation/core/workplace/carry";
 import { dropStash } from "@/foundation/core/workplace/stashes";
 import { applyCarryTo } from "@/foundation/core/workplace/carryApply";
 import { keepCarryBackup } from "@/foundation/core/workplace/carryBackup";
@@ -161,9 +161,14 @@ async function returnCarry(dir: string, carried: CarriedChanges): Promise<string
   return null;
 }
 
-/** 1 つのファイルのために全部を断られたとき（待つ間にほかのチャットが書き換えたなど）、戻せるものだけを戻す。ほかの誰かがステージした中身があれば、捨てることになるので触らない */
+/**
+ * 全部を断られたとき（待つ間にほかのチャットが 1 つのファイルを書き換えた・関係のないファイルをステージしたなど）、戻せるものだけを戻す。
+ * ほかの誰かが、持っていったのと同じファイルをステージしていれば、その中身を捨てることになるので触らない
+ */
 async function restoreRest(dir: string, carried: CarriedChanges): Promise<void> {
-  if ((await diffNames(git(dir), "--cached", "HEAD")).length === 0) await restoreStashed(dir, carried);
+  const staged = await diffNames(git(dir), "--cached", "HEAD");
+  const ours = new Set(staged.length > 0 ? await carriedFiles(dir, carried) : []);
+  if (!staged.some((file) => ours.has(file))) await restoreStashed(dir, carried, { keepStaged: staged.length > 0 });
 }
 
 /** 元の場所へ戻せなかった変更の知らせ */

@@ -13,7 +13,7 @@ type Facts = Pick<Awaited<ReturnType<typeof inspectWorktree>>, "folder" | "branc
 /** ブランチも消すのに、違う綴り（git switch Fix）で取り出していれば断る。綴りのまま進めると、git はそのブランチを見つけられず、消していないのに消えたと伝わる */
 export async function assertSpelling(repo: string, branch: string): Promise<void> {
   const real = await realBranchName(repo, branch);
-  if (real !== branch) throw new Invalid(`このワークツリーは、ブランチ「${real}」を「${branch}」という綴りで取り出しているので、ブランチごと消せません。ワークツリーの中で git switch ${real} を実行してから、もう一度試してください`);
+  if (real !== branch) throw new Invalid(`このワークツリーは、ブランチ「${real}」を「${branch}」という綴りで取り出しているので、ブランチごと消せません。ワークツリーの中で git switch ${real} を実行してからもう一度試すか、ブランチを残してワークツリーだけを消してください`);
 }
 
 export async function assertRemovable(repo: string, target: GitWorktree, facts: Facts, opts: Pick<FinishOptions, "force" | "deleteBranch">, moveBases: Pick<MoveBases, "assertFree">): Promise<void> {

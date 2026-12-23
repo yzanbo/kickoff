@@ -7,7 +7,7 @@ import path from "node:path";
 import { errorMessage } from "@shared/foundation/errors";
 import { fileNames } from "@shared/foundation/fileNames";
 import { limiter } from "@/foundation/core/system/limiter";
-import { carryMissing, changesIn, deletedAfterAdd, diffNames, findStash, STASH_CONFIG, stageOnlyFiles, untrackedMissing, type CarriedChanges } from "./carry";
+import { carryMissing, changesIn, deletedAfterAdd, diffNames, findStash, STASH_CONFIG, stageFrom, stageOnlyFiles, untrackedMissing, type CarriedChanges } from "./carry";
 import { keepCarryBackup } from "./carryBackup";
 import { git, nulList, type Git } from "./git";
 import { gitPrefix, headSha, repoTop, shaOf } from "./reads";
@@ -102,10 +102,10 @@ async function undoHalfStash(dir: string, carried: CarriedChanges, reason: strin
 }
 
 /**
- * 外れてしまった変更を、退避から作業ツリーへ戻す（ステージの状態も。いまのステージの中身は捨てる）。戻せなかったファイル（リポジトリの一番上からのパス）を返す。
+ * 外れてしまった変更を、退避から作業ツリーへ戻す（ステージの状態も。いまのステージの中身は、keepStaged なら退避にないファイルの分を残し、省けば捨てる）。戻せなかったファイル（リポジトリの一番上からのパス）を返す。
  * git stash apply は、外れずに残った変更があると、上書きになるので 1 つも入れずに断る。待つ間にほかのチャットが書き換えたファイルには触らない
  */
-export async function restoreStashed(dir: string, carried: Pick<CarriedChanges, "sha" | "deleted">): Promise<string[]> {
+export async function restoreStashed(dir: string, carried: Pick<CarriedChanges, "sha" | "deleted">, { keepStaged = false } = {}): Promise<string[]> {
   const root = (await repoTop(dir)) ?? dir;
   const top = git(root, { timeout: 120_000 });
   const { sha } = carried;
@@ -117,16 +117,21 @@ export async function restoreStashed(dir: string, carried: Pick<CarriedChanges, 
   }
   // 退避の 2 つ目の親は、入れたときのステージの中身そのもの。ただの read-tree だと、索引の印（一部だけ取り出す設定の範囲外・skip-worktree・assume-unchanged）が
   // 外れ、-m だと、外しかけの変更が残っているので断られる。--reset も、-u を付けなければ作業ツリーは変えない
-  await top.run(["read-tree", "--reset", `${sha}^2`]);
+  if (keepStaged) await stageFrom(top, `${sha}^2`, await diffNames(top, `${sha}^1`, `${sha}^2`));
+  else await top.run(["read-tree", "--reset", `${sha}^2`]);
   const { tracked, untracked } = await carryMissing(dir, carried);
   const [rewritten, deleted] = await Promise.all([diffNames(top, `${sha}^1`), diffNames(top, "--diff-filter=D", `${sha}^1`, sha)]);
   // 外す途中で消したまま、コミットの中身を書く前に止まったファイルもある
   const gone = await absent(root, tracked);
   // 「変更あり」と出ても、中身がコミットのままなら、誰も書き換えていない（改行の決まりをあとから変えたファイルなど）
-  const asCommitted = await rawSame(top, `${sha}^1`, tracked.filter((file) => rewritten.includes(file) && !gone.includes(file)));
+  const asCommitted = await sameAs(top, `${sha}^1`, tracked.filter((file) => rewritten.includes(file) && !gone.includes(file)), ["--no-filters"]);
   const untouched = tracked.filter((file) => gone.includes(file) || asCommitted.has(file) || !rewritten.includes(file));
   await restoreFiles(top, sha, untouched.filter((file) => !deleted.includes(file)));
-  for (const file of untouched.filter((f) => deleted.includes(f))) await fs.rm(path.join(root, file), { force: true });
+  // git add した削除は、いま索引にないので、作業ツリーに残っていても違いに出てこない
+  const outOfIndex = deleted.filter((file) => !tracked.includes(file));
+  const already = await absent(root, outOfIndex);
+  const revived = await sameAs(top, `${sha}^1`, outOfIndex.filter((file) => !already.includes(file)));
+  for (const file of [...untouched.filter((f) => deleted.includes(f)), ...revived]) await fs.rm(path.join(root, file), { force: true });
   await restoreFiles(top, `${sha}^3`, await absent(root, untracked));
   return leftOf(dir, carried);
 }
@@ -134,13 +139,13 @@ export async function restoreStashed(dir: string, carried: Pick<CarriedChanges, 
 /** ファイルごとに git を動かして比べるとき、同時に動かす数 */
 const COMPARE_RUNS = 8;
 
-/** 作業ツリーの中身が、変換せずに比べてもコミットの中身と同じファイル */
-async function rawSame(top: Git, commit: string, files: readonly string[]): Promise<Set<string>> {
+/** 作業ツリーの中身がコミットの中身と同じファイル（options に --no-filters を付ければ、改行などを変換せずに比べる） */
+async function sameAs(top: Git, commit: string, files: readonly string[], options: readonly string[] = []): Promise<Set<string>> {
   const limited = limiter(COMPARE_RUNS);
   const same = await Promise.all(
     files.map((file) =>
       limited(async () => {
-        const here = await top.maybe(["hash-object", "--no-filters", "--", file]);
+        const here = await top.maybe(["hash-object", ...options, "--", file]);
         return here !== "" && here === (await top.maybe(["rev-parse", "--verify", "-q", `${commit}:${file}`]));
       }),
     ),

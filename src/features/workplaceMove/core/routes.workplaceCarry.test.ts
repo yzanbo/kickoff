@@ -183,3 +183,25 @@ test("移せなかったとき、待つ間にほかのチャットがステー�
   assert.equal(git("show", ":c.txt"), "ほか\n");
   assert.equal(git("show", "stash@{0}:a.txt"), "mine\n");
 });
+
+test("移せなかったとき、待つ間にほかのチャットが関係のないファイルをステージしていても、それを残したまま、持っていった変更を全部戻す", async () => {
+  const { ctx, chatId, git, write } = await movable({ "a.txt": "a\n", "b.txt": "b\n", "m.txt": "m\n" });
+  write("a.txt", "staged\n");
+  write("add.txt", "add\n");
+  git("add", "-A");
+  git("rm", "-q", "b.txt");
+  write("a.txt", "mine\n");
+  write("new.txt", "new\n");
+  const before = git("status", "--porcelain");
+  ctx.provider.onCopy = () => {
+    write("m.txt", "ほか\n");
+    git("add", "m.txt");
+  };
+  ctx.provider.copyError = "壊れています";
+  const res = await moveTo(ctx, chatId, "feat/back");
+  assert.equal(res.status, 400);
+  assert.doesNotMatch(res.body.error, /戻せませんでした/);
+  git("reset", "-q", "m.txt");
+  git("checkout", "-q", "m.txt");
+  assert.deepEqual([git("status", "--porcelain"), git("show", ":a.txt"), git("stash", "list")], [before, "staged\n", ""]);
+});

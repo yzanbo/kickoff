@@ -166,4 +166,10 @@ test("マージ先がリモートから消え、手元に古いものだけが�
   assert.deepEqual(await t.base(), mergedTo("develop", { into_state: "behind", pending: null }));
   t.git("update-ref", "-d", "refs/remotes/origin/develop");
   assert.deepEqual(await t.base(), mergedTo("develop", { into_state: "removed", pending: null }));
+  // 初めから取ってこない設定か、まだ取ってきていないリモートがあれば、消えたとは言わない
+  t.git("config", "remote.origin.fetch", "+refs/heads/main:refs/remotes/origin/main");
+  assert.deepEqual(await t.base(), mergedTo("develop", { into_state: "behind", pending: null }));
+  t.git("config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*");
+  t.git("remote", "add", "upstream", "https://github.com/up/r.git");
+  assert.deepEqual(await t.base(), mergedTo("develop", { into_state: "behind", pending: null }));
 });

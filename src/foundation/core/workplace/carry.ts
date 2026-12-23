@@ -136,8 +136,19 @@ const RESTAGE_FILES = 500;
 /** 控えたステージの中身を戻す。ぶつかったまま残ったファイルには、未解決の印があるので触らない */
 async function restage(top: Git, { tree, files }: { tree: string; files: string[] }): Promise<void> {
   const unresolved = new Set(await diffNames(top, "--diff-filter=U"));
-  const rest = files.filter((file) => !unresolved.has(file));
-  for (let i = 0; i < rest.length; i += RESTAGE_FILES) await top.run(["--literal-pathspecs", "restore", `--source=${tree}`, "--staged", "--", ...rest.slice(i, i + RESTAGE_FILES)]);
+  await stageFrom(top, tree, files.filter((file) => !unresolved.has(file)));
+}
+
+/** files のステージの中身だけを、tree（コミットでもよい）のものにする（ほかのファイルのステージと、作業ツリーは変えない） */
+export async function stageFrom(top: Git, tree: string, files: readonly string[]): Promise<void> {
+  for (let i = 0; i < files.length; i += RESTAGE_FILES) await top.run(["--literal-pathspecs", "restore", `--source=${tree}`, "--staged", "--", ...files.slice(i, i + RESTAGE_FILES)]);
+}
+
+/** 退避にあるファイルの全部（ステージだけにあったもの・まだ git add していない新しいものも。リポジトリの一番上からのパス） */
+export async function carriedFiles(dir: string, { sha }: Pick<CarriedChanges, "sha">): Promise<string[]> {
+  const top = git((await repoTop(dir)) ?? dir);
+  const [work, staged, untracked] = await Promise.all([diffNames(top, `${sha}^1`, sha), diffNames(top, `${sha}^1`, `${sha}^2`), top.maybe(["ls-tree", "-r", "--name-only", "-z", `${sha}^3`])]);
+  return [...new Set([...work, ...staged, ...nulList(untracked)])];
 }
 
 /** git add したあとに消した新しいファイル（ステージにだけある） */
