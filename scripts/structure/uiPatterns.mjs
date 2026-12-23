@@ -1,4 +1,4 @@
-// 画面の店・時間で進む表示の書き方の決まり（structure.config.mjs の patterns に並べる）
+// 画面の書き方の決まり（店・時間で進む表示・一覧の操作・並べ替えの保存。structure.config.mjs の patterns に並べる）
 /** @type {import("../structure.config.mjs").PatternRule[]} */
 export const UI_PATTERNS = [
   // 画面の店は店の家族（createCell・createSignal・createRegistry・createStore）で書く。知らせの受け手の Set を手で持たない
@@ -28,5 +28,27 @@ export const UI_PATTERNS = [
     files: ["renderer"],
     forbid: [{ text: "  useNow(" }],
     message: "useNow の戻り値を捨てない（const now = useNow(…) で受けて時刻の計算に渡す。時刻を描くのが子なら、子で呼ぶ）",
+  },
+  // 一覧の操作はサイドバーとボードで 1 つ（片方だけに書くと、直し忘れと、失敗しても知らせない保存が生まれる）
+  {
+    name: "list-shared-actions",
+    files: ["src/features/{sidebar,board}/ui/**"],
+    // グループを作る（失敗をその場に出す）・まだ共通の確かめを通らない・読むだけ
+    allow: ["GroupCreateForm.tsx", "ArchiveAllButton.tsx", "useFeed.ts"].map((f) => `src/features/board/ui/${f}`),
+    // 失敗の種類を見分ける ApiError は読んでよい
+    forbid: [{ text: "Api", except: ["ApiError"] }, { text: '"/api/' }, { text: "`/api/" }],
+    message: "サイドバーとボードから、コアの API を直に呼ばない（グループは createGroup・useGroupActions・useGroupTargets、プロジェクトの並べ替えは useProjectDrag。読むだけなら、理由を書いて allow へ）",
+  },
+  // 並べ替えの保存は、失敗を知らせ、保存できてから画面の設定を変える関数だけが呼ぶ
+  {
+    name: "reorder-through-save",
+    files: ["renderer"],
+    // 保存する関数 3 つと、プロジェクトのグループの見出しの並べ替え（変える設定がない）・コアの API の宣言 3 つ
+    allow: [
+      ...["projects/ui/projectOrder.ts", "chatList/ui/chatOrder.ts", "groups/ui/saveGroupOrder.ts", "projects/ui/groups/useSlotReorder.ts"],
+      ...["projects/ui/api/projects.ts", "chat/ui/api/chats.ts", "groups/ui/api/groups.ts"],
+    ].map((f) => `src/features/${f}`),
+    forbid: [{ text: "reorderProjects" }, { text: "reorderChats" }, { text: "reorderGroups" }, { text: "/api/project-groups/order" }],
+    message: "並べ替えの保存は saveProjectOrder・saveChatOrder・saveGroupOrder・useSlotReorder を通す（失敗は知らせ、画面の設定は保存できてから変える）",
   },
 ];

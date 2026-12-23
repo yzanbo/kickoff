@@ -216,7 +216,7 @@ export default {
       forbid: [{ call: "setTimeout" }, { call: "setInterval" }, { member: "Date.now" }, { new: "Date", args: 0 }],
       message: "setTimeout・setInterval・Date.now()・new Date() を直に書かない（Clock を受けて clock.setTimeout・clock.now()・clock.iso() に）",
     },
-    // 画面の店・時間で進む表示の書き方
+    // 画面の書き方の決まり
     ...UI_PATTERNS,
     // 画面のモデルは DOM を読まない（member は名前ごとにしか当たらないので、文字で見る）
     { name: "ui-model-no-dom", files: PURE_UI_MODELS, forbid: [{ text: "document." }, { text: "window." }], message: PURE_UI_MODEL_RULE },
