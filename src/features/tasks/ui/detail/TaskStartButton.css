@@ -18,6 +18,19 @@
     margin-left: 22px;
   }
 
+  /* 元のブランチの欄（名前の欄と同じだけ下げる） */
+  .task-base-field {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    margin-left: 22px;
+  }
+
+  .task-base-field > .field {
+    align-self: stretch;
+  }
+
   .task-start-branch {
     display: flex;
     align-items: stretch;

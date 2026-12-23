@@ -9,7 +9,7 @@ import type { WorkplaceChoice } from "@/foundation/ui/workplace/workplace";
 import { fixInExistingChat, setImplWorkplaceHere, startInChat, startInNewChat, type FixChatEffects } from "./startTask";
 
 /** 作業場所を移さずに頼む */
-const HERE = { branch: null, worktreePath: null };
+const HERE = { newWorktree: null, worktreePath: null };
 
 /** fetch の呼び出しを「メソッド・URL・本文」で覚える（answer が返すものを返す） */
 function stubFetch(answer: (url: string) => Response) {
@@ -74,7 +74,7 @@ test("startInChat: ［実行する］は新しいワークツリーへ移した�
   const moved: WorkplaceChoice[] = [];
   const opened: number[] = [];
   const applied: string[] = [];
-  const ok = await startInChat(1, makeTaskSummary(12, { state: "impl_waiting" }), startButtonOf("impl_waiting", "execute")!, beforeChat, "実装を進めて", { branch: "task/0012-a", worktreePath: null }, {
+  const ok = await startInChat(1, makeTaskSummary(12, { state: "impl_waiting" }), startButtonOf("impl_waiting", "execute")!, beforeChat, "実装を進めて", { newWorktree: { branch: "task/0012-a", base: { kind: "branch", ref: "refs/heads/task/0011" } }, worktreePath: null }, {
     effects: {
       moveWorkplace: async (_chat, place) => moved.push(place) > 0,
       applyDetail: (_pid, detail) => applied.push(detail.task.state),
@@ -83,7 +83,7 @@ test("startInChat: ［実行する］は新しいワークツリーへ移した�
     },
   });
   assert.equal(ok, true);
-  assert.deepEqual(moved, [{ kind: "new", branch: "task/0012-a", base: null }]);
+  assert.deepEqual(moved, [{ kind: "new", branch: "task/0012-a", base: { kind: "branch", ref: "refs/heads/task/0011" } }]);
   assert.deepEqual(
     calls.map((c) => `${c.method ?? "GET"}:${c.url}`),
     ["GET:/api/chats/15?limit=1", "POST:/api/projects/1/tasks/12/start-chat"],
@@ -139,7 +139,7 @@ test("startInNewChat: 押したボタンの種類を載せる。checkBusy が fa
     makeTaskSummary(12, { state: "impl_review_waiting" }),
     "review",
     "本体でレビュー",
-    { branch: null, worktreePath: null },
+    { newWorktree: null, worktreePath: null },
     { hasGitWorkplace: true, initialBranch: "task/0012" },
     {
       checkBusy: false,
@@ -180,7 +180,7 @@ test("startInNewChat & startInChat: provider と options（モデル・推論の
   const opts = { model: "opus", effort: "high" as const, fast_mode: true };
 
   // 1. new-chat
-  await startInNewChat(1, detail.task, "execute", "新規実行", { branch: null, worktreePath: null }, { hasGitWorkplace: false, initialBranch: "task/0012" }, { provider: "codex", options: opts, effects: fx });
+  await startInNewChat(1, detail.task, "execute", "新規実行", { newWorktree: null, worktreePath: null }, { hasGitWorkplace: false, initialBranch: "task/0012" }, { provider: "codex", options: opts, effects: fx });
   // 2. review-chat
   await startInChat(1, reviewDetail.task, startButtonOf("impl_review_waiting", "review")!, chat, "レビュー", HERE, { options: opts, effects: fx });
   // 3. fix-chat
@@ -232,7 +232,7 @@ test("前に実装したワークツリーで始める: いまあるチャット
   const calls = stubFetch((url) =>
     url.startsWith("/api/chats/15") ? Response.json({ chat, events: [], has_earlier: false, after_missing: false, approvals: [], live: { running: false }, streaming_text: null, streaming_length: 0 }) : Response.json({ result: "sent", chat, detail: makeTaskDetail(12) }),
   );
-  const at = { branch: null, worktreePath: "/wt/run" };
+  const at = { newWorktree: null, worktreePath: "/wt/run" };
   const order: string[] = [];
   let ok = false;
   const effects = {
@@ -272,4 +272,19 @@ test("前に実装したワークツリーで始める: いまあるチャット
   order.length = 0;
   assert.equal(await inNew({}), true);
   assert.deepEqual(order, []);
+});
+
+test("startInNewChat: 新しいワークツリーで始めるなら、名前と選んだ元を一緒に送る（作業中の確かめで替えたときも、そこで選んだ元）", async () => {
+  const calls = stubFetch(() => Response.json({ chat: makeChat(21), detail: makeTaskDetail(12) }));
+  const base = { kind: "branch", ref: "refs/heads/task/0011" } as const;
+  const none = () => undefined;
+  const effects = { checkBusy: async () => ({ branch: "task/0012-b", base }), applyDetail: none, invalidateWorktrees: none, registerChat: none, showChat: none };
+  const start = (newWorktree: { branch: string; base: typeof base } | null) =>
+    startInNewChat(1, makeTaskSummary(12, { state: "impl_waiting" }), "execute", "実行して", { newWorktree, worktreePath: null }, { hasGitWorkplace: true, initialBranch: "task/0012" }, { effects });
+  await start({ branch: "task/0012", base });
+  await start(null);
+  assert.deepEqual(
+    calls.map((c) => c.body),
+    ["task/0012", "task/0012-b"].map((branch) => ({ text: "実行して", kind: "execute", new_worktree_branch: branch, new_worktree_base: base })),
+  );
 });
