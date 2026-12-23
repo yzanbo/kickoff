@@ -149,6 +149,7 @@ export function makeTaskDetail(number: number, patch: Partial<TaskDetail> = {}):
     proposals: [],
     events: [],
     impl_workplace: { kind: "main", recorded: false },
+    stall: null,
     ...patch,
   };
 }

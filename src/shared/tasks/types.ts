@@ -11,6 +11,7 @@ import type { TaskGitHubLink, TaskGitHubLinkKind } from "./githubLinks";
 import type { TaskLock } from "./lock";
 import type { TaskPromptKind } from "./prompts";
 import type { FindingStatus, ReviewSide, TaskReview, TaskReviewFinding, TaskReviewViewpoint } from "./reviews";
+import type { TaskStall } from "./stall";
 import type { TaskStepList } from "./steps";
 import type { ImplWorkplaceResolution, TaskWorkplace } from "./workplace";
 
@@ -319,6 +320,8 @@ export interface TaskEvent {
 /** 1 件の画面（GET /api/projects/:projectId/tasks/:number） */
 export interface TaskDetail {
   task: TaskSummary;
+  /** AI の番なのに作業していないあいだの、待っている理由（ロック中・待ちがなければ null） */
+  stall: TaskStall | null;
   /** ステップのリスト（実装 N・修正 N。作った順。いまのリストは並びの最後とは限らず、最後に使い始めたもの（currentStepList）） */
   step_lists: TaskStepList[];
   steps: TaskStep[];

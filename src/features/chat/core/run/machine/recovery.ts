@@ -1,12 +1,12 @@
 // 止まったあとの再開の決まり（純粋）: 通信の切断・使用枠の上限で止まったら送信待ちを門で止め、条件を待って再開する・聞く。起動したときの確かめに答える。
 // 理由ごとに違うのは、待つ条件と知らせる文・聞く文・再開の文だけ（RECOVERY_RULES）。流れ（門を立てる・待つ・聞く・再開する・終わったら門を外す・自分で送ったらやめる）は 1 つ
-import type { ReconnectState } from "@shared/chat/chatLive";
+import type { ReconnectState, ResumeWait } from "@shared/chat/chatLive";
 import type { FailureHandling } from "@shared/chat/types";
 import { addLater, moveOne, newMessage, setPaused } from "@shared/chat/outbox";
 import { restartResumePrompt, USAGE_RESUME_PROMPT } from "@shared/chat/prompts";
 import { answerRestartQueue, deliverNext, heldByTrust, parkNow, pumpLater, startItem } from "./outbox";
 import { chained, isBusy } from "./state";
-import type { ChatRunState, Effect, Env, RecoveryGate, RunEvent, TurnOutcome, WatchedWait } from "./types";
+import type { ChatRunState, Effect, Env, RecoveryGate, RunEvent, TurnOutcome, WaitFor, WatchedWait } from "./types";
 
 export type { RecoveryGate };
 
@@ -257,4 +257,29 @@ export const failureHandlingAtEnd = (status: TurnOutcome["status"], gate: Recove
 export function reconnectStateOf(gate: RecoveryGate | null): ReconnectState | null {
   if (gate?.step.at !== "wait" || gate.step.for.kind !== "online") return null;
   return { attempts: gate.attempts, max: MAX_AUTO_RESUMES, agents: Object.values(gate.agents) };
+}
+
+/** 待つ条件ごとの、待ちの様子（使用枠は、聞く時刻に足した余裕を引いて、枠の戻る時刻に戻す） */
+function waitOf(wait: WaitFor): ResumeWait {
+  switch (wait.kind) {
+    case "online":
+      return { kind: "reconnect" };
+    case "clock":
+      return { kind: "usage_limit", resets_at: new Date(wait.at - MARGIN_MS).toISOString() };
+    case "workplace":
+      return { kind: "workplace" };
+  }
+}
+
+/**
+ * 止まった作業の再開を待っている様子（作業中の様子の resume_wait。作業中・待っていなければ null）。state.ts の waitsToResume（片付けると取り消される待ち）とは
+ * 分ける: あちらは送信待ちも数え、再開の指示を送っているところは数えない
+ */
+export function resumeWaitOf(s: ChatRunState): ResumeWait | null {
+  if (isBusy(s)) return null;
+  if (s.gates.restart?.interrupted || s.gates.restart?.queued) return { kind: "asking" };
+  const step = s.gates.recovery?.step;
+  if (step === undefined || step.at === "idle") return null;
+  if (step.at === "wait") return waitOf(step.for);
+  return step.at === "lookup" ? { kind: "usage_limit", resets_at: null } : { kind: step.at };
 }

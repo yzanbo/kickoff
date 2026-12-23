@@ -32,6 +32,14 @@ const TURN_END_KINDS = ["workplace_move"] as const;
 
 /** 送信待ちの頭が待っている理由（作業中 / 止めている・線で待つ / Kickoff が止めた / AI の引き継ぎ / 書き直し / 起動したときの確かめ / プロジェクトの信頼 / 作業場所の片付け中 / ノートの準備） */
 const QUEUE_WAIT_REASONS = ["busy", "paused", "recovery", "handoff", "editing", "hold", "trust", "workplace", "note"] as const;
+export type QueueWaitReason = (typeof QUEUE_WAIT_REASONS)[number];
+
+/**
+ * 止まった作業の再開を待っている様子（保存しない）: asking = 続けるかを人に聞いている、reconnect = 通信が戻るのを待つ（戻ると自動で続く）、
+ * usage_limit = 使用枠が戻るのを待つ（戻ったら聞く。resets_at は枠の戻る時刻で、調べている間は null）、workplace = 「再開する」と答えたあと、
+ * 作業場所の片付けが終わるのを待つ、resuming = 再開の指示を送っている
+ */
+export type ResumeWait = { kind: "asking" } | { kind: "reconnect" } | { kind: "usage_limit"; resets_at: string | null } | { kind: "workplace" } | { kind: "resuming" };
 
 /** 通信が切れて止まったチャットの、つながったら自動で再開するのを待っている状態（保存しない） */
 export interface ReconnectState {
@@ -55,7 +63,7 @@ export interface QueueState {
   /** 出す箱の now の列（ChatLive.now と同じ） */
   now: QueuedMessage[];
   /** 列の頭が待っている理由（列が空・待っていなければ null） */
-  waiting: (typeof QUEUE_WAIT_REASONS)[number] | null;
+  waiting: QueueWaitReason | null;
   /** 作業の終わりにすぐ行う圧縮・消去（列の頭の予約。なければ null） */
   reserved: QueueAction | null;
   /** 送信待ちから取り出して送っている途中の指示（発言を記録するまで。画面は送信待ちの下に「送信中…」で出す） */
@@ -81,6 +89,8 @@ export interface ChatLive {
   retry: ApiRetryInfo | null;
   /** 通信が切れて止まり、つながったら自動で再開するのを待っているところ（待っていなければ null） */
   reconnect: ReconnectState | null;
+  /** 止まった作業の再開を待っている様子（通信・使用枠・続けるかの確かめなど。作業中・待っていなければ null） */
+  resume_wait: ResumeWait | null;
   /** 会話を圧縮している最中の様子（していなければ null。手で圧縮したときも、上限に近づいて自動で圧縮されたときも） */
   compacting: CompactingState | null;
   /** 停止を頼んで、作業が終わるのを待っているか（サブエージェント・裏のコマンドごと終わるまで数秒かかる） */
@@ -140,6 +150,7 @@ export const EMPTY_CHAT_LIVE: ChatLive = {
   background: null,
   retry: null,
   reconnect: null,
+  resume_wait: null,
   compacting: null,
   stopping: false,
   drawing_visual: false,

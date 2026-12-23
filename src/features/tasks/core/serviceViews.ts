@@ -97,6 +97,7 @@ export function createServiceViews(core: TaskServiceCore, deps: TaskServiceDeps)
       const bases = { notesDir: deps.notes.dirOf(project), project };
       return {
         task: summary,
+        stall: deps.locks.stallOf(row),
         step_lists: steps.lists.list(row.id),
         steps: steps.list(row.id),
         reviews: reviews.listReviews(row.id),
