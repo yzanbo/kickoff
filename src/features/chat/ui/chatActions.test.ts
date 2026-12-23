@@ -1,13 +1,18 @@
 import assert from "node:assert/strict";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { onTestFinished, test, vi } from "vitest";
 import { makeChat } from "@shared/chat/testing";
 import { chatsApi } from "@/features/chat/ui/api/chats";
 import { setAskHost, type AskRequest } from "@/foundation/ui/kit/ask";
+import { ToastHost } from "@/foundation/ui/kit/toast";
+import { openTargets, type OpenTargetHandler } from "@/foundation/ui/navigation/open";
+import { useTestContributions } from "@/foundation/ui/testing/contributions";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { activeChats } from "./store/knownChats";
 import { storage } from "./storage";
-import { confirmArchiveChats, confirmDeleteChats, markChatsSeen } from "./chatActions";
+import { confirmArchiveChats, confirmDeleteChats, confirmMoveChatToProject, markChatsSeen } from "./chatActions";
 
 installMemoryStorage();
 
@@ -84,6 +89,55 @@ test("まとめては、1 件もできなかったら false（やめたときと
   assert.equal(await confirmArchiveChats(chats), false);
   assert.equal(await confirmDeleteChats(chats), false);
   assert.deepEqual(asked.filter((r) => r.kind === "confirm" && r.hideCancel).map((r) => r.title), ["2 件はアーカイブできませんでした", "2 件は削除できませんでした"]);
+});
+
+test("まとめて戻すのを断られたら、アーカイブから戻せなかったと知らせる", async () => {
+  const asked = answerAll();
+  fake.busy.add(1);
+  assert.equal(await confirmArchiveChats([1, 2].map((id) => makeChat(id, { archived_at: "2026-12-01T00:00:00Z" }))), true);
+  assert.equal(asked[1]?.title, "1 件はアーカイブから戻せませんでした");
+});
+
+test("まとめて削除は、ゴミ箱に入れられた件数だけを知らせる（1 件も入れられなければ出さない）", async () => {
+  const toasts = () => renderToStaticMarkup(createElement(ToastHost));
+  answerAll();
+  fake.busy.add(1).add(2).add(3);
+  const chats = [1, 2, 3, 4, 5].map((id) => makeChat(id));
+  assert.equal(await confirmDeleteChats(chats.slice(0, 3)), false);
+  assert.ok(!/[03] 件のチャットをゴミ箱に入れました/.test(toasts()), toasts());
+  assert.equal(await confirmDeleteChats(chats), true);
+  assert.ok(toasts().includes("2 件のチャットをゴミ箱に入れました"), toasts());
+});
+
+/** チャット 1 を見ているときに、1 と 2 をプロジェクト 2 のグループ G4 へ移す（refuse は断る要求）。順に送った要求と、開き直したチャットを返す */
+async function moveTwo(refuse: readonly string[]) {
+  const asked = answerAll();
+  const log: string[] = [];
+  const opened: string[] = [];
+  const send = async (request: string, id: number) => {
+    log.push(request);
+    if (refuse.includes(request)) throw new Error("断る");
+    return makeChat(id);
+  };
+  vi.spyOn(chatsApi, "moveChat").mockImplementation((id) => send(`${id} を移す`, id));
+  vi.spyOn(chatsApi, "setChatGroup").mockImplementation((id, groupId) => send(`${id} を G${groupId} へ`, id));
+  vi.stubGlobal("window", { location: { hash: "#/projects/1/chats/1" } });
+  const handler: OpenTargetHandler<"chat"> = { kind: "chat", open: ({ projectId, chatId }) => opened.push(`${projectId} の ${chatId}`) > 0 };
+  useTestContributions([openTargets.item(handler)]);
+  const done = await confirmMoveChatToProject([makeChat(1), makeChat(2)], { id: 2, name: "移す先", kind: null }, { group: { id: 4, name: "G4" } });
+  return { done, log, opened, told: asked.slice(1).map((r) => r.title) };
+}
+
+test("別のプロジェクトへ移したら、見ているチャットを移した先で開き直す（移せなかったら、移す先では開かない）", async () => {
+  assert.deepEqual(await moveTwo([]), { done: true, log: ["1 を移す", "1 を G4 へ", "2 を移す", "2 を G4 へ"], opened: ["2 の 1"], told: [] });
+  assert.deepEqual(await moveTwo(["1 を移す"]), { done: true, log: ["1 を移す", "2 を移す", "2 を G4 へ"], opened: [], told: ["1 件は移動できませんでした"] });
+  assert.deepEqual(await moveTwo(["1 を移す", "2 を移す"]), { done: false, log: ["1 を移す", "2 を移す"], opened: [], told: ["2 件は移動できませんでした"] });
+});
+
+test("別のプロジェクトへ移したあと、グループに入れるのだけ断られたら、もう 1 度送ってから、グループのことを知らせる（プロジェクトは移っている）", async () => {
+  const { done, log, opened, told } = await moveTwo(["1 を G4 へ"]);
+  assert.deepEqual([done, opened, told], [true, ["2 の 1"], ["1 件はグループ「G4」に入れられませんでした"]]);
+  assert.deepEqual(log, ["1 を移す", "1 を G4 へ", "2 を移す", "2 を G4 へ", "1 を G4 へ"]);
 });
 
 test("まとめて既読は、全部断られたら false（既読にするものがもうなければ、送らずに true）", async () => {

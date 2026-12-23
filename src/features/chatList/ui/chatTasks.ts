@@ -23,7 +23,7 @@ export interface ChatTaskSource {
   useTasksOf(projectIds: readonly number[]): (projectId: number) => readonly BucketTask[] | undefined;
   /**
    * タスクのまとまりへ落としたチャットをつなぐ・外す（planTaskDrop の結果。つなぎ替えは確かめてから、失敗はまとめて知らせる）。
-   * false はつなぎ替えの確かめでやめた・1 件をつなげなかった（何も変えていない。ボードのセルではグループも移さない）
+   * false はつなぎ替えの確かめでやめた・1 件もつなげなかった（外せなかった）。何も変えていないので、ボードのレーンの中の列ではグループも移さない
    */
   drop(plan: TaskDropPlan<Chat>, target: TaskDropTarget): Promise<boolean>;
 }

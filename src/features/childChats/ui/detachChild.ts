@@ -63,18 +63,16 @@ export async function detachChildNow(chat: Pick<Chat, "id">, to: DetachTo): Prom
 
 /**
  * 確かめてから、選んだ複数の子チャットをまとめて先祖 parentId の子に上げる（サイドバーで選んだものを先祖の行へドラッグしたとき。確かめは 1 回。
- * note は扱わないものの知らせ）。断られたもの（作業中になったなど）は最後にまとめて知らせる。やめたら false
+ * note は扱わないものの知らせ）。断られたもの（作業中になったなど）は最後にまとめて知らせる
  */
-export async function raiseChildren(chats: readonly Chat[], parentId: number, note?: string | null): Promise<boolean> {
+export async function raiseChildren(chats: readonly Chat[], parentId: number, note?: string | null): Promise<void> {
   const to = knownChat(parentId);
   const ok = await confirm({
     title: `${chats.length} 件の子チャットを「${chatTitle(to?.title ?? "")}」の子チャットにしますか？`,
     message: `いまの親の発言の下のチップは消え、いまの親の下へは戻せません。会話はそのまま続けられ、それぞれの下の子チャット（孫など）も一緒についていきます。${note ? `${note}。` : ""}`,
     confirmLabel: "子にする",
   });
-  if (!ok) return false;
-  await eachChat(chats, "移動", (c) => detachChildNow(c, { parentId }));
-  return true;
+  if (ok) await eachChat(chats, "移動できませんでした", (c) => detachChildNow(c, { parentId }));
 }
 
 /** 親のないチャットにしたチャットのタブを、右の欄（どのチャットの右の欄でも）から閉じ、見ていたならチャットのパネルで開き直す */

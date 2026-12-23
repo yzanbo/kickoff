@@ -30,13 +30,12 @@ const oneOrAll = <T>(list: readonly T[]): T | readonly T[] => (list.length === 1
 export async function restoreDroppedChats(chats: readonly Chat[], groupId?: number | null, before?: BeforeChange): Promise<boolean> {
   try {
     if (chats.length === 0 || !chats.every((c) => c.archived_at) || !(await confirmArchiveChats(oneOrAll(chats), before))) return false;
-    const moving = groupId === undefined ? [] : chats.filter((c) => c.group_id !== groupId);
-    if (moving.length > 0) await eachChat(oneOrAll(moving), "移動", (c) => chatsApi.setChatGroup(c.id, groupId ?? null));
-    return true;
   } catch (e) {
     void reportFailure("アーカイブから戻せませんでした")(e);
     return false;
   }
+  await regroupChats(chats, groupId);
+  return true;
 }
 
 /**
@@ -44,13 +43,20 @@ export async function restoreDroppedChats(chats: readonly Chat[], groupId?: numb
  * groupId を渡すと、regroup のものをそのグループへも移す（グループの中の「アーカイブ済み」へ、ほかのグループのチャットを落としたとき。null = グループから外す）。
  * アーカイブするものがなければ（もうアーカイブ済み）、移すだけ
  */
-export async function archiveDroppedChats({ archive, regroup }: ArchivePlan<Chat>, groupId?: number | null) {
+export async function archiveDroppedChats({ archive, regroup }: ArchivePlan<Chat>, groupId?: number | null): Promise<void> {
   try {
     if (archive.length > 0 && !(await confirmArchiveChats(oneOrAll(archive)))) return;
-    if (groupId !== undefined && regroup.length > 0) await eachChat(oneOrAll(regroup), "移動", (c) => chatsApi.setChatGroup(c.id, groupId));
   } catch (e) {
-    void reportFailure("アーカイブできませんでした")(e);
+    return void reportFailure("アーカイブできませんでした")(e);
   }
+  await regroupChats(regroup, groupId);
+}
+
+/** 戻した・アーカイブしたあとに、グループも移す（もうそのグループのもの・undefined ならそのまま）。先の操作は済んでいるので、断られたらグループのことだけを知らせる */
+async function regroupChats(chats: readonly Chat[], groupId: number | null | undefined): Promise<void> {
+  if (groupId === undefined) return;
+  const moving = chats.filter((c) => c.group_id !== groupId);
+  await eachChat(moving, "グループを移せませんでした", (c) => chatsApi.setChatGroup(c.id, groupId));
 }
 
 /**
@@ -86,7 +92,7 @@ export async function dropChatsToGroup(plan: GroupDropPlan<Chat>, { projectId, g
   if (before && !(await before())) return false;
   const restoring = new Set(plan.restore);
   const detaching = new Set(plan.detach);
-  const sent = await eachChat(oneOrAll([...plan.restore, ...plan.detach, ...plan.move]), "移動", async (chat) => {
+  const sent = await eachChat(oneOrAll([...plan.restore, ...plan.detach, ...plan.move]), "移動できませんでした", async (chat) => {
     if (detaching.has(chat)) return detachChildNow(chat, { parentId: null, groupId });
     if (restoring.has(chat)) await chatsApi.archiveChat(chat.id, false);
     if (chat.group_id !== groupId) await chatsApi.setChatGroup(chat.id, groupId);

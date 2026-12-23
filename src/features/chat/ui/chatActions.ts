@@ -47,14 +47,15 @@ export type BeforeChange = () => Promise<boolean>;
 type ChatTarget = Pick<Chat, "id" | "title" | "archived_at">;
 
 /**
- * 1 件ずつ送り、断られたもの（作業中など）は最後にまとめて知らせて、送れたものを返す。1 件を直に渡したときは失敗をそのまま投げる（呼ぶ側が知らせる）
+ * 1 件ずつ送り、断られたもの（作業中など）は最後にまとめて知らせて（failed は「N 件は」の後ろの文）、送れたものを返す。
+ * 1 件を直に渡したときは失敗をそのまま投げる（呼ぶ側が知らせる）
  */
-export async function eachChat<T extends Pick<Chat, "title">>(target: T | readonly T[], action: string, fn: (chat: T) => Promise<unknown>): Promise<readonly T[]> {
+export async function eachChat<T extends Pick<Chat, "title">>(target: T | readonly T[], failed: string, fn: (chat: T) => Promise<unknown>): Promise<readonly T[]> {
   if (!Array.isArray(target)) {
     await fn(target as T);
     return [target as T];
   }
-  return sendEach(target as readonly T[], { title: `${action}できませんでした`, nameOf: (chat) => `「${chatTitle(chat.title)}」` }, fn);
+  return sendEach(target as readonly T[], { title: failed, nameOf: (chat) => `「${chatTitle(chat.title)}」` }, fn);
 }
 
 /** 「次からは確かめない」のチェック（どれも設定の「チャット」で戻す） */
@@ -95,7 +96,8 @@ export async function confirmArchiveChats(target: ChatTarget | readonly ChatTarg
         };
   const ok = await confirmRemoval(restore ? storage.settings.confirmRestore : storage.settings.confirmArchive, options, skipCheck(`次からは確かめずに${restore ? "戻す" : "アーカイブする"}`), pinned);
   if (!ok || (before && !(await before()))) return false;
-  const sent = await eachChat(Array.isArray(target) ? targets : targets[0], restore ? "戻す" : "アーカイブ", (r) => chatsApi.archiveChat(r.id, !restore));
+  const failed = restore ? "アーカイブから戻せませんでした" : "アーカイブできませんでした";
+  const sent = await eachChat(Array.isArray(target) ? targets : targets[0], failed, (r) => chatsApi.archiveChat(r.id, !restore));
   return sent.length > 0;
 }
 
@@ -140,8 +142,8 @@ export async function confirmDeleteChats(target: Pick<Chat, "id" | "title"> | re
     await deleteChat(chat.id, chatTitle(chat.title));
     return true;
   }
-  const sent = await eachChat(chats, "削除", (r) => deleteChat(r.id));
-  showToast(`${chats.length} 件のチャットをゴミ箱に入れました（${TRASH_KEEP_DAYS} 日はプロジェクトの「ゴミ箱」から戻せます）`);
+  const sent = await eachChat(chats, "削除できませんでした", (r) => deleteChat(r.id));
+  if (sent.length > 0) showToast(`${sent.length} 件のチャットをゴミ箱に入れました（${TRASH_KEEP_DAYS} 日はプロジェクトの「ゴミ箱」から戻せます）`);
   return sent.length > 0;
 }
 
@@ -151,7 +153,7 @@ export const canMarkSeen = (chat: Chat): boolean => chat.unread || failureRemain
 /** まとめて既読にする（未読の印と、残っている失敗を消す。どちらもないものはそのまま。手で未読にした覚えも外す）。全部断られたら false */
 export async function markChatsSeen(chats: Chat[]): Promise<boolean> {
   const unseen = chats.filter(canMarkSeen);
-  const sent = await eachChat(unseen, "既読に", (r) => {
+  const sent = await eachChat(unseen, "既読にできませんでした", (r) => {
     readHolds.release(r.id);
     return chatsApi.markSeen(r.id);
   });
@@ -159,9 +161,9 @@ export async function markChatsSeen(chats: Chat[]): Promise<boolean> {
 }
 
 /**
- * 確かめてから、チャットを別のプロジェクトへ移す（右クリックの「プロジェクトを変更」・サイドバーのプロジェクトへのドラッグで共通。やめたら false）。
+ * 確かめてから、チャットを別のプロジェクトへ移す（右クリックの「プロジェクトを変更」・サイドバーのプロジェクトへのドラッグで共通。やめた・1 件も移せなかったら false）。
  * 作業フォルダが変わり（共通へなら共通の作業フォルダ）、グループ・作業場所（ワークツリー）は外れる（子チャットも一緒に移る）。作業のファイルは元の場所に残る。group を渡すと、移したあとそのグループへ入れる
- * （ほかのプロジェクトのグループへ落としたとき）。いま開いているチャットなら、移した先のプロジェクトで開き直す（元のボードからは消えるため）。
+ * （ほかのプロジェクトのグループへ落としたとき）。いま開いているチャットを移せたら、移した先のプロジェクトで開き直す（元のボードからは消えるため）。
  * 配列で渡すとまとめて移し（ドラッグで選んだものを運んだとき。確かめは 1 回）、断られたものは最後にまとめて知らせる
  */
 export async function confirmMoveChatToProject(
@@ -190,12 +192,16 @@ export async function confirmMoveChatToProject(
   // 開いているかは移す前に見る（移した知らせが応答より先に届くと、元のパネルがタブを閉じて隣のチャットに移り、開いていたことが分からなくなる）
   const route = parse(window.location.hash);
   const shown = route.name === "chat" ? chats.find((c) => c.id === route.chatId) : undefined;
-  await eachChat(one ?? chats, "移動", async (chat) => {
+  // グループへは 1 件を移すたびにすぐ入れる（全部を移してからにすると、会話を写す間、先に移ったものが移した先のグループなしに並ぶ）
+  const ungrouped: Chat[] = [];
+  const moved = await eachChat(one ?? chats, "移動できませんでした", async (chat) => {
     await chatsApi.moveChat(chat.id, project.id);
-    if (group) await chatsApi.setChatGroup(chat.id, group.id);
+    if (group) await chatsApi.setChatGroup(chat.id, group.id).catch(() => ungrouped.push(chat));
   });
-  if (shown) open({ kind: "chat", projectId: project.id, chatId: shown.id });
-  return true;
+  if (shown && moved.includes(shown)) open({ kind: "chat", projectId: project.id, chatId: shown.id });
+  // グループに入れるのだけ断られたものは、もう 1 度だけ送り、だめなら知らせる（プロジェクトは移っているので、移せなかったとは言わない）
+  if (group) await eachChat(ungrouped, `グループ「${group.name}」に入れられませんでした`, (chat) => chatsApi.setChatGroup(chat.id, group.id));
+  return moved.length > 0;
 }
 
 /**
