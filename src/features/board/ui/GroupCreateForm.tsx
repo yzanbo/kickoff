@@ -1,8 +1,7 @@
 import { Folder, FolderPlus } from "lucide-react";
 import { useState } from "react";
 import { useAction } from "@/foundation/ui/hooks/useAction";
-import { reportFailure } from "@/foundation/ui/kit/ask";
-import { askNewGroupName, groupsApi } from "@/features/groups/ui";
+import { askNewGroupName, createGroup, groupsApi } from "@/features/groups/ui";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { InlineName } from "@/foundation/ui/kit/InlineName";
 
@@ -10,7 +9,7 @@ import { InlineName } from "@/foundation/ui/kit/InlineName";
 export function GroupCreateToolButton({ projectId }: { projectId: number }) {
   const create = async () => {
     const name = await askNewGroupName();
-    if (name) await groupsApi.createGroup(projectId, name).catch(reportFailure("チャットのグループを作成できませんでした"));
+    if (name) await createGroup(projectId, name);
   };
   return (
     <button className="btn" data-size="sm" aria-label="チャットのグループを作成" title="チャットのグループを作成" onClick={() => void create()}>

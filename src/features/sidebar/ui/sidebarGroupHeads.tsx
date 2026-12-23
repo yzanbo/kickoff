@@ -5,6 +5,7 @@ import { NO_GROUP_LABEL } from "@shared/groups/labels";
 import { groupsApi } from "@/features/groups/ui";
 import { cx } from "@/foundation/ui/lib/cx";
 import { open as openTarget } from "@/foundation/ui/navigation/open";
+import { reportFailure } from "@/foundation/ui/kit/ask";
 import { FOLD_ROW } from "@/foundation/ui/kit/FoldHead";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { InlineName } from "@/foundation/ui/kit/InlineName";
@@ -66,7 +67,7 @@ export function groupHeads({ projectId, sections, hueOf, count, closedCounts, se
               initial={group.name}
               onSubmit={(name) => {
                 s.onRenameEnd();
-                void groupsApi.renameGroup(group.id, name);
+                void groupsApi.renameGroup(group.id, name).catch(reportFailure("チャットのグループの名前を変更できませんでした"));
               }}
               onCancel={s.onRenameEnd}
             />

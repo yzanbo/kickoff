@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { usePopover } from "@/foundation/ui/kit/Popover";
 import type { Chat } from "@shared/chat/types";
 import { reportFailure } from "@/foundation/ui/kit/ask";
-import { askNewGroupName, confirmDeleteGroup, groupsApi } from "@/features/groups/ui";
+import { askNewGroupName, confirmDeleteGroup, createGroup, groupsApi } from "@/features/groups/ui";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { cx } from "@/foundation/ui/lib/cx";
@@ -92,16 +92,16 @@ export function TabClusterHead({
     e.stopPropagation();
     menu.open(e);
   };
-  const createGroup = async () => {
+  const askAndCreateGroup = async () => {
     if (projectId === undefined) return;
     const name = await askNewGroupName();
-    if (name) await groupsApi.createGroup(projectId, name).catch(reportFailure("グループを作成できませんでした"));
+    if (name) await createGroup(projectId, name);
   };
   // 自分で作ったグループのチップ（グループ別のとき）
   const group = cluster.group;
   const deleteGroup = async () => {
     if (!group) return;
-    if (await confirmDeleteGroup({ name: group.name })) await groupsApi.deleteGroup(group.id).catch(reportFailure("グループを削除できませんでした"));
+    if (await confirmDeleteGroup({ name: group.name })) await groupsApi.deleteGroup(group.id).catch(reportFailure("チャットのグループを削除できませんでした"));
   };
   const counts = chats ? cornerCounts(chats, pending) : undefined;
   const countTitle = chats ? `チャット ${count} 件（サイドバーの見出しと同じ数）` : `タブ ${count} 個`;
@@ -159,7 +159,7 @@ export function TabClusterHead({
             </>
           )}
           {canCreateGroup && (
-            <MenuItem onSelect={() => void createGroup()} title="このプロジェクトに、自分で使うグループを作ります">
+            <MenuItem onSelect={() => void askAndCreateGroup()} title="このプロジェクトに、自分で使うグループを作ります">
               新しいグループを作成…
             </MenuItem>
           )}

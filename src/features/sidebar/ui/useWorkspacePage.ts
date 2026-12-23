@@ -5,7 +5,7 @@ import type { ChatGroup } from "@shared/groups/types";
 import { isCommonProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
 import { projectTone } from "@/features/projects/ui";
-import { groupsApi } from "@/features/groups/ui";
+import { createGroup } from "@/features/groups/ui";
 import { routeProjectId, useRoute } from "@/foundation/ui/navigation/router";
 import { useProgressivePage } from "@/foundation/ui/hooks/useProgressiveRows";
 import { useChatDragging, useChatLayout } from "@/features/chatList/ui";
@@ -83,9 +83,9 @@ export function useWorkspacePage({ project, chats, groups, hidden, collapsed, on
     if (grouping !== "group") setGrouping("group");
     setCreating(true);
   };
-  const createGroup = (name: string) => {
+  const submitCreate = (name: string) => {
     setCreating(false);
-    void groupsApi.createGroup(project.id, name);
+    void createGroup(project.id, name);
   };
 
   const { stateFilter, setStateFilter } = list.filter;
@@ -111,7 +111,7 @@ export function useWorkspacePage({ project, chats, groups, hidden, collapsed, on
     drops,
     chatDragging,
     rows,
-    creating: { on: creating, start: startCreate, submit: createGroup, cancel: () => setCreating(false) },
+    creating: { on: creating, start: startCreate, submit: submitCreate, cancel: () => setCreating(false) },
     // 共通は、チャットがなければ案内（CommonChatsEmpty）の「新しいチャット」だけを出す（一覧の「最初のチャットを始める」と二重にしない。行の表も案内を出さない）
     commonEmpty: common && list.counts.chats === 0,
     tone: projectTone(project),

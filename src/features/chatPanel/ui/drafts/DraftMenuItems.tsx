@@ -72,7 +72,7 @@ export function DraftMenuItems({
         projectId={draft.projectId}
         current={draft.group ?? null}
         onPick={(group) => close(() => setDraftGroup(draft, group?.id, group?.name))}
-        onCreate={() => close(() => void createGroupAndMove().catch(reportFailure("グループを作成できませんでした")))}
+        onCreate={() => close(() => void createGroupAndMove().catch(reportFailure("チャットのグループを作成できませんでした")))}
       />
       {/* 乗せる・押す・→ で横にプロジェクトの一覧を開く（書きかけの文・添付・名前・固定はそのままに、移す先のプロジェクトで開き直す） */}
       <MoveToProjectItem

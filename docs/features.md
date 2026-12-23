@@ -1,7 +1,7 @@
 # Kickoff 機能の一覧
 
 作ってある機能の受け入れの一覧。最後に確かめたコミット: 98d53ceb
-列: 持ち主はフォルダ名（`土台:core|ui|desktop|shared`・組み立て `app`・スマホ `mobile`・`道具`）、確かめ方は `T:<テスト名>`（同名はパスの後ろも: `codex/provider`）/ `E:<通しの確かめ>` / `M`（手で見る）。（一部）は作りかけ。
+列: 持ち主はフォルダ名（`土台:core|ui|desktop|shared`・組み立て `app`・スマホ `mobile`・`道具`）、確かめ方は `T:<テスト名>`（同名はパスの後ろも: `codex/provider`）/ `E:<通しの確かめ>`（`npm run fixture:seed` → `npm run dev:fixture` のあと `node scripts/e2e/run.mjs <名前>`。フックでは流れない）/ `M`（手で見る）。（一部）は作りかけ。
 
 ## 前提
 - Kickoff は Mac（Apple Silicon）の Electron アプリ。利用者はアプリの開発者で、作るアプリの種類・技術・デプロイ先は限らない。

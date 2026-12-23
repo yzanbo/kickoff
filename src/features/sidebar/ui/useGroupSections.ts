@@ -33,7 +33,7 @@ export function useGroupSections({ project, groups, menuExtra }: { project: Proj
   const projectId = project.id;
   const [renaming, setRenaming] = useState<number>();
   const removeGroup = async (group: ChatGroup) => {
-    if (await confirmDeleteGroup(group)) await groupsApi.deleteGroup(group.id);
+    if (await confirmDeleteGroup(group)) await groupsApi.deleteGroup(group.id).catch(reportFailure("チャットのグループを削除できませんでした"));
   };
   // グループの「…」メニュー（右クリックでも開く）
   const menu = useGroupMenu({
@@ -52,7 +52,7 @@ export function useGroupSections({ project, groups, menuExtra }: { project: Proj
     ungroupedAt,
     onReorder: (ids, at) => {
       if (at !== undefined && at !== ungroupedAt) setUngroupedAt(at);
-      if (ids.some((id, i) => id !== groups[i]?.id)) void groupsApi.reorderGroups(projectId, ids);
+      if (ids.some((id, i) => id !== groups[i]?.id)) void groupsApi.reorderGroups(projectId, ids).catch(reportFailure("チャットのグループを並べ替えられませんでした"));
     },
     on: {
       // 運んだチャット（選んでいた複数も）: グループを移す・アーカイブ済みは確かめて戻して入れる・子チャットだけのものは確かめて親から外して入れる・

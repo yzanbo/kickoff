@@ -33,7 +33,7 @@ export function useClusterReorder(clusters: TabCluster[] | null) {
       if (projectId === undefined) return;
       // ほかのプロジェクトのグループは並べ替えに入れない（そのプロジェクトのグループだけの並びを送る）
       const own = next.filter((id) => projectOf(id) === projectId);
-      void groupsApi.reorderGroups(projectId, own).catch(reportFailure("グループを並べ替えられませんでした"));
+      void groupsApi.reorderGroups(projectId, own).catch(reportFailure("チャットのグループを並べ替えられませんでした"));
     },
   });
   return {
