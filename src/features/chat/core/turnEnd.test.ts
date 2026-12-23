@@ -178,3 +178,16 @@ test("作業の終わりの予約: 戻せないことを始めたら取り消し
     assert.deepEqual([answers, runner.hasTurnEnd(chat.id)], [[late], false]);
   }
 });
+
+test("作業の終わりの予約: 戻せないことを始めると答えたあとで待つことになったら、また取り消せる。取り消したら、ほかのチャットを待たずに作業を終える", async () => {
+  const { runner, provider, project } = setupCore(new ScenarioProvider());
+  const chat = await runner.start({ projectId: project.id, prompt: "1" });
+  await until(() => provider.runs.length === 1);
+  let tried = 0;
+  runner.reserveAtTurnEnd(chat.id, { kind: "move_workplace", order: 20, label: "m", when: "completed", pauseQueue: false, run: async ({ commit }) => (commit(), tried++, "wait") });
+  provider.end(provider.runs[0], "completed", { session: "s1", at });
+  await until(() => tried === 1 && runner.turnEndWork.count() === 0);
+  runner.cancelWorkplaceMove(chat.id);
+  await until(() => !runner.isBusy(chat.id));
+  assert.equal(runner.hasTurnEnd(chat.id), false);
+});

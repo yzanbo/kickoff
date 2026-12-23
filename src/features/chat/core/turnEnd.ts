@@ -84,6 +84,8 @@ export class TurnEndTasks {
     const task = list.find((t) => t.kind === kind) ?? null;
     if (task && this.committed.has(task)) throw new Conflict("もう始めているので、取り消せません（済むまで待ってください）");
     if (task) this.remove(chatId, task);
+    // 待っていた予約がなくなったので、作業の終わりを続ける（続けないと、ほかのチャットの作業が終わるまで、作業中のまま残る）
+    if (task && !this.stopped && this.settling.has(chatId)) this.track(this.runSettling(chatId));
     return task;
   }
 

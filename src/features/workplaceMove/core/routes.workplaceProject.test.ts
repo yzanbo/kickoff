@@ -6,7 +6,7 @@ import path from "node:path";
 import { test } from "vitest";
 import { setup, until } from "@/app/core/testing/testServer";
 import { tempDir } from "@/foundation/core/testing/tempDir";
-import { busyTurn, continuations, mainChat } from "@/features/workplaceMove/core/testing";
+import { busyTurn, continuations, duringMove, mainChat } from "@/features/workplaceMove/core/testing";
 import { chatOf, eventsOf, sendAndWait, untilIdle } from "@/features/chat/core/testing";
 
 /** 共通のプロジェクト（作業フォルダはプロジェクトの外） */
@@ -49,6 +49,33 @@ test("プロジェクトのチャットは、聞かずに共通へ移る予約�
   const moved = await chatOf(ctx, chatId);
   assert.deepEqual([moved.project_id, moved.worktree_path], [common.id, null]);
   assert.equal(store.chats.get(child)?.project_id, common.id);
+});
+
+test("ほかのプロジェクトへ移す直前の取り消しは受けて、子チャットも移さない。移し始めたあとは断り、アプリの終了でも待つ仕事に数える", async () => {
+  for (const late of [false, true]) {
+    const ctx = setup({ features: ["workplaceMove", "worktrees", "childChats"] });
+    const { store, project, runner } = ctx;
+    const chatId = await mainChat(ctx);
+    const common = commonOf(ctx);
+    const child = await sendAndWait(ctx, { projectId: project.id, parentChatId: chatId, text: "子" });
+    const seen: unknown[] = [];
+    duringMove(ctx, {
+      committing: (id) => void (late || (runner.cancelWorkplaceMove(id), seen.push("取り消した"))),
+      committed: (id) => {
+        if (!late) return;
+        assert.throws(() => runner.cancelWorkplaceMove(id), /もう始めているので、取り消せません/);
+        queueMicrotask(() => void seen.push(ctx.assembled.lingeringWork()));
+      },
+    });
+    const { tools, release } = await busyTurn(ctx, chatId);
+    await tools.move({ to: "main", project: "共通", continuation: "続き" }, counter(false).ask);
+    release();
+    await until(async () => seen.length === 1 && (!late || (await continuations(ctx, chatId)).length === 1));
+    await untilIdle(ctx, chatId);
+    const to = late ? common.id : project.id;
+    assert.deepEqual([seen, [chatId, child].map((id) => store.chats.get(id)?.project_id)], [[late ? 1 : "取り消した"], [to, to]]);
+    assert.equal((await continuations(ctx, chatId)).length, late ? 1 : 0);
+  }
 });
 
 test("共通のチャットから利用者のプロジェクトへ移すのは、設定に従って聞く（書かせないなら聞かずに断る。子チャットからは移せない）", async () => {
