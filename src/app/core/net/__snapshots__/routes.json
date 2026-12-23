@@ -524,6 +524,10 @@
     "device": "none"
   },
   {
+    "route": "GET /api/projects/:projectId/git/push-target",
+    "device": "none"
+  },
+  {
     "route": "GET /api/projects/:projectId/git/refs",
     "device": "none"
   },

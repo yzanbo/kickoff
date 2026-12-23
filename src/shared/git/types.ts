@@ -1,6 +1,7 @@
 // Git の状態・差分・履歴・ブランチの操作（とまだ分けていないワークツリー・PR・GitHub の形。P8-2 で worktrees・github へ）
 import type { RunningTerminal } from "@shared/workplaceMove/types";
 import type { GitChangeKind, GitOperation, GitResetMode } from "./labels";
+import type { PushDestination } from "./pushTarget";
 
 export type { GitChangeKind, GitOperation, GitResetMode };
 
@@ -19,7 +20,7 @@ export type GitStatus =
       repo: true;
       /** いまのブランチ（コミット前・ブランチから外れているときは null） */
       branch: string | null;
-      /** 追いかけているリモートのブランチ（例: origin/main。まだなければ null） */
+      /** 追いかけているリモートのブランチ（例: origin/main。まだない・リモートから消えた・手元のブランチを追いかけているなら null） */
       upstream: string | null;
       /** プッシュ先のリモート（origin）があるか */
       has_origin: boolean;
@@ -197,7 +198,8 @@ export type GitBranchAction =
   | { action: "checkout_detached"; ref: string }
   | { action: "fast_forward"; branch: string }
   | { action: "pull"; branch: string }
-  | { action: "push"; branch: string }
+  // destination は確かめに出した送り先（追いかけ先の名前がずれていて省けば 409 の PUSH_TARGET_REQUIRED）
+  | { action: "push"; branch: string; destination?: PushDestination }
   | { action: "merge"; branch: string }
   | { action: "rebase"; branch: string }
   | { action: "create_branch"; name: string; from: string; checkout: boolean }

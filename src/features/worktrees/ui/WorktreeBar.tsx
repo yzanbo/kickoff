@@ -60,7 +60,9 @@ export function WorktreeBar({ projectId, path: worktree, onFinished }: Workplace
 
   const create = () =>
     action.run("create", async () => {
-      pr.setData(await pullRequestSource().create(target));
+      const made = await pullRequestSource().create(target);
+      if (!made) return;
+      pr.setData(made);
       void git.refresh();
     });
 

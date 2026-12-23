@@ -1,6 +1,6 @@
 // 文書の検査。決まりは scripts/docs.config.mjs。違反が 1 つでもあれば終了コード 1（コミット時のフックが止める）。
 // 見るもの: 大きさの上限・祖先の AGENTS.md との合計・長い行・書かない言葉・切れた参照・置かない AGENTS.md・CLAUDE.md・受け入れの一覧（docs/features/）の形・
-// 語彙の表（docs/architecture.md・docs/tasks.md）の名前がコードにあるか・機能の表の並びが FEATURES と同じか・コードのコメントの書かない言葉
+// 語彙の表（docs/architecture.md・docs/tasks.md・docs/worktrees.md）の名前がコードにあるか・機能の表の並びが FEATURES と同じか・コードのコメントの書かない言葉
 // node scripts/check-docs.mjs             … 確かめる（違反を 1 つずつ出す）
 // node scripts/check-docs.mjs --comments  … コードのコメントの検査だけを流す
 // node scripts/check-docs.mjs --count     … 種類ごとの数と合計を JSON で出す（終了コード 0）

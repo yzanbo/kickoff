@@ -89,10 +89,10 @@ test("Git の変更の API（状態・ファイルごとの差分・ステージ
   assert.equal((await api("GET /api/projects/:projectId/git/blame", { params: { projectId: project.id }, query: { path: "untracked.txt" } })).body, null);
   fs.rmSync(path.join(repo, "untracked.txt"));
   assert.equal((await api("GET /api/projects/:projectId/git/blame", { params: { projectId: project.id }, query: { path: "../outside.txt" } })).status, 400);
-  assert.equal((await api("POST /api/projects/:projectId/git/push", { params: { projectId: project.id } })).status, 400);
+  assert.equal((await api("POST /api/projects/:projectId/git/push", { params: { projectId: project.id }, body: {} })).status, 400);
   const remote = bareRemote();
   git("remote", "add", "origin", remote);
-  st = (await api("POST /api/projects/:projectId/git/push", { params: { projectId: project.id } })).body;
+  st = (await api("POST /api/projects/:projectId/git/push", { params: { projectId: project.id }, body: {} })).body;
   assert.equal(st.has_origin, true);
   assert.equal(st.upstream, "origin/main");
   assert.equal(st.ahead, 0);

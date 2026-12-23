@@ -1,9 +1,10 @@
 // API のテスト: 作業場所のブランチの PR（GET・POST …/git/pr）。gh は PATH に置いた偽物（testing/fakeGh.ts）
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { PUSH_TARGET_REQUIRED } from "@shared/git/pushTarget";
 import type { PullRequestInfo } from "@shared/git/types";
 import { setup } from "@/app/core/testing/testServer";
-import { gitIn, gitRepo, bareRemote } from "@/foundation/core/testing/gitRepo";
+import { bareRemote, commitFile, gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
 import { fakeGh } from "@/features/github/core/testing/fakeGh";
 
 const PR = { number: 7, url: "https://github.com/o/r/pull/7", title: "直す", state: "OPEN", isDraft: false };
@@ -57,4 +58,46 @@ test("PR を作る: branch を渡すとそのブランチをプッシュして�
 
   // ブランチ名が「-」で始まるものは 400（gh を呼ばない）
   assert.equal((await call("POST", base, { branch: "" })).status, 400);
+});
+
+test("PR を作る: 追いかけ先の名前がずれていたら、同じ名前のブランチと比べ、足りないときだけ送り先を求める", async () => {
+  const calls = ghWithPr();
+  const { call, base, bare, dir, git } = prSetup();
+  const remoteTip = (branch: string) => gitIn(bare)("for-each-ref", "--format=%(objectname)", `refs/heads/${branch}`).trim();
+  git("branch", "develop");
+  git("push", "-q", "origin", "develop");
+  // origin/develop と差のない feat（追いかけ先との差では、feat が GitHub にないことに気づけない）
+  git("update-ref", "refs/remotes/origin/develop", "develop");
+  git("switch", "-q", "-c", "feat", "--track", "origin/develop");
+  const develop = remoteTip("develop");
+  const seen = { seen_upstream: "origin/develop" };
+
+  for (const body of [{}, { branch: "feat" }, { destination: { to: "upstream", ...seen } }]) {
+    const refused = await call("POST", base, body);
+    assert.equal(refused.status, 409);
+    assert.equal(refused.body.code, PUSH_TARGET_REQUIRED);
+  }
+  assert.deepEqual(calls(), []);
+  assert.equal((await call("POST", base, { destination: { to: "same_name", ...seen } })).status, 201);
+  assert.equal(remoteTip("feat"), git("rev-parse", "HEAD").trim());
+
+  // 名前がずれたままでも、同じ名前のブランチが最新なら聞かずに作る。手元が進めば求める
+  git("update-ref", "refs/remotes/origin/develop", "develop");
+  git("branch", "-q", "--set-upstream-to=origin/develop");
+  assert.equal((await call("POST", base, {})).status, 201);
+  commitFile(dir, "b.txt", "b\n", "b");
+  assert.equal((await call("POST", base, {})).status, 409);
+  assert.equal(remoteTip("develop"), develop);
+});
+
+test("PR を作る: 追いかけ先がリモートから消えていれば、必ず先にプッシュする", async () => {
+  ghWithPr();
+  const { call, base, bare, dir, git } = prSetup();
+  git("switch", "-q", "-c", "feat");
+  git("push", "-q", "-u", "origin", "feat");
+  gitIn(bare)("branch", "-D", "feat");
+  git("update-ref", "-d", "refs/remotes/origin/feat");
+  commitFile(dir, "b.txt", "b\n", "b");
+  assert.equal((await call("POST", base, {})).status, 201);
+  assert.equal(gitIn(bare)("rev-parse", "refs/heads/feat").trim(), git("rev-parse", "HEAD").trim());
 });

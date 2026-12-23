@@ -39,6 +39,7 @@ export function useBranchActions(projectId: number, log: GitLogController, git: 
     busyWarning,
     filesWarning: () => [...busyWarning(), ...(dirty ? ["コミットしていない変更は、そのまま持っていきます（ぶつかるときは git が取りやめます）。"] : [])],
     mergePreview: (branch) => gitApi("GET /api/projects/:projectId/git/merge-preview", workdirInput(target, { branch })),
+    pushTarget: (branch) => gitApi("GET /api/projects/:projectId/git/push-target", workdirInput(target, { branch })),
     forcePushPreview: (branch, amend) => gitApi("GET /api/projects/:projectId/git/force-push-preview", workdirInput(target, { branch, amend })),
     resetPreview: (to) => gitApi("GET /api/projects/:projectId/git/reset-preview", workdirInput(target, { to })),
   };

@@ -39,7 +39,7 @@
 | CODE-018 | ステージ・取り消し・元に戻す | git | T:routes.git |
 | CODE-019 | コミットを作る | git | M |
 | CODE-020 | 修正・プッシュ・同期つきのコミット | git | M |
-| CODE-021 | プル・プッシュ・フェッチ | git | M |
+| CODE-021 | プル・プッシュ・フェッチ（追いかけ先の名前が違えば、送り先を選んでからプッシュ） | git | T:routes.push,pushTarget,pushTargetModel,M |
 | CODE-022 | マージの衝突を解く | git | M |
 | CODE-023 | 変更の別ウィンドウで全部の差分を並べて見る | git | M |
 | CODE-024 | ツールパネル・別ウィンドウのファイルで開いて直す | files | M |
@@ -55,7 +55,7 @@
 | CODE-031 | 履歴のボタンの行から Git を操作 | git | M |
 | CODE-032 | 開いた・ウィンドウに戻ったらリモートの最新を取る | git | T:repoLock,statusStore |
 | CODE-033 | ブランチのチェックアウト | git | M |
-| CODE-034 | ブランチ・タグを作る | git | M |
+| CODE-034 | ブランチ・タグを作る（元のブランチは追いかけない） | git | T:routes.push,M |
 | CODE-035 | マージ・リベース | git | T:routes.gitBranches |
 | CODE-036 | 追跡・改名・削除 | git | M |
 | CODE-037 | 変更の退避・戻す・適用 | git | M |

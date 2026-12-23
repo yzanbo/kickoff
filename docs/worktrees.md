@@ -1,0 +1,24 @@
+# ワークツリーとブランチの決まり
+
+作業場所・ワークツリー・ブランチの、いくつもの機能にまたがる細かい決まりと語彙。地図は `src/features/worktrees/AGENTS.md`・`src/features/git/AGENTS.md`、受け入れは `docs/features/code.md`。
+
+## プッシュ
+
+- 追いかけ先の名前が手元と違うプッシュ・PR は、送り先の指定（`PushDestination`）がなければコアが断る（`PUSH_TARGET_REQUIRED`）。黙って `develop` などへ送らない。決まりは `src/shared/git/pushTarget.ts`、送るのは `src/features/git/core/push.ts` だけ。
+- 追いかけ先は土台の `trackingOf` で読む。`git status` の見出しは、リモートから消えたブランチでも名前を出し、手元のブランチの追跡とも見分けられない。
+- リモートから消えた追いかけ先と、手元のブランチの追跡は、追いかけ先なしと同じに扱う（聞かずに同じ名前のブランチへ送る）。
+- 作るブランチは元のブランチを追いかけない（`--no-track`）。追いかけると、はじめのプッシュが元のブランチに入る。
+- PR は、GitHub の同じ名前のブランチが最新なら送らずに作る。比べる相手はプッシュ用の URL（取得用と違う設定がある）。
+- 画面は送る直前に `git/push-target` を読んで聞く（覚えている状態では古い）。答えは見た追いかけ先と一緒に送り、断られたら 1 回だけ聞き直す（`sendPush`）。
+
+## 語彙
+
+| 画面の言葉 | コードの名前 | ひとこと |
+|---|---|---|
+| 作業場所 | `Workplace`・`WorkplaceKit`・`WorkplaceCreator` | 本体かワークツリーか |
+| 作業場所を移す | `move_workplace`・`workplace_moved`・`workplace_resume` | チャットの作業場所を変える（続けられない AI は新しい会話） |
+| ワークツリーの実行環境 / 後片付け / 片付け中 | `WorktreeEnv`・`WorktreeCleanups` / `cleaning`・`holdWorkplace` | ポート番号など / 消したあと裏で進む手順 / 消している間 |
+| ポートの範囲 | `range_start`・`WORKTREE_RANGE_SIZE` | ワークツリーごとに割り当てる 100 個ずつのポート番号 |
+| PR の知らせ / ボトムシート | `WorktreePrNotice` / `PrCleanupSheet` | マージ・クローズ / スマホの片付け |
+| 追いかけ先 / 送り先を選ぶ | `Tracking`・`trackingOf` / `PushTarget`・`PushDestination` | 手元のブランチがプル・プッシュの相手にするリモートのブランチ / 名前が手元と違うとき、プッシュの前に同じ名前か追いかけ先かを選ぶ |
+| 未プッシュ / 消すと失う | `CHANGE_COUNT_LABELS`・`only_here` | 全変更の数。リモートにない / このブランチだけのコミット |

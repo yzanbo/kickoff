@@ -5,7 +5,7 @@ import path from "node:path";
 import { test } from "vitest";
 import { gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
-import { assertBranchName, changedCount, currentBranch, gitCommonDir, gitPrefix, hasRef, headSha, isAncestor, isGitWorkTree, isIgnored, isTracked, readRemotes, readStashes, repoTop, upstreamOf } from "./reads";
+import { assertBranchName, changedCount, currentBranch, gitCommonDir, gitPrefix, hasRef, headSha, isAncestor, isGitWorkTree, isIgnored, isTracked, readRemotes, readStashes, repoTop, trackingOf, upstreamOf } from "./reads";
 
 test("upstreamOf: 名前に「/」を含む remote でも、remote の一覧で割る（追いかけていなければ null）", async () => {
   const origin = gitRepo({ files: { "a.txt": "a\n" } });
@@ -21,6 +21,31 @@ test("upstreamOf: 名前に「/」を含む remote でも、remote の一覧で�
   git("remote", "add", "gh", "git@GitHub.com:me/app.git");
   git("config", "remote.gh.partialclonefilter", "blob:none");
   assert.deepEqual((await readRemotes(dir)).find((r) => r.name === "gh"), { name: "gh", url: "git@GitHub.com:me/app.git", host: "github.com" });
+});
+
+test("trackingOf: リモートから消えたあとの設定は gone で返し、手元のブランチ・URL を追いかけているときは null", async () => {
+  const origin = gitRepo({ files: { "a.txt": "a\n" } });
+  origin.git("branch", "develop");
+  origin.git("branch", "feat");
+  const { dir, git } = gitRepo({ dir: tempDir() });
+  git("remote", "add", "team/origin", origin.dir);
+  git("fetch", "-q", "team/origin");
+  git("switch", "-q", "-c", "feat", "--track", "team/origin/feat");
+  git("branch", "-q", "--track", "crossed", "team/origin/develop");
+  git("branch", "-q", "--track", "local", "feat");
+  git("branch", "-q", "--no-track", "none");
+  git("branch", "-q", "--no-track", "fork");
+  git("config", "branch.fork.remote", "https://example.com/a/b.git");
+  git("config", "branch.fork.merge", "refs/heads/main");
+  assert.deepEqual(await trackingOf(dir, "feat"), { remote: "team/origin", branch: "feat", gone: false });
+  assert.deepEqual(await trackingOf(dir, "crossed"), { remote: "team/origin", branch: "develop", gone: false });
+  for (const name of ["local", "none", "fork", "missing"]) assert.equal(await trackingOf(dir, name), null, name);
+
+  origin.git("branch", "-D", "feat");
+  git("fetch", "-q", "--prune", "team/origin");
+  assert.deepEqual(await trackingOf(dir, "feat"), { remote: "team/origin", branch: "feat", gone: true });
+  assert.equal(await upstreamOf(dir, "feat"), null);
+  await assert.rejects(trackingOf(tempDir(), "feat"));
 });
 
 test("readStashes・changedCount: 退避を新しい順に読み、変更の数を数える（scope でその中だけ）", async () => {

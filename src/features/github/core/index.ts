@@ -74,7 +74,7 @@ const PR_WATCH_KEYS: ReadonlySet<string> = new Set(["github_account", "github_re
 export function createGitHub(
   k: Kernel,
   deps: {
-    git: Pick<GitApi, "status" | "push" | "withRepoLock">;
+    git: Pick<GitApi, "status" | "publishBranch" | "withRepoLock">;
     worktrees: WorktreesApi;
     projects: ProjectsApi;
     chat: Pick<ChatApi, "store" | "addTurnContributor" | "runner" | "chatRemover">;

@@ -1,6 +1,7 @@
 // 作業場所の共通の読み取り（参照・ブランチ・remote・退避・変更の数・追跡と無視）。手元だけの git で読む（remote には触らない）
 import os from "node:os";
 import { parseRemoteUrl } from "@shared/foundation/codeHost";
+import type { Tracking } from "@shared/foundation/tracking";
 import { Invalid } from "@/foundation/core/errors";
 import { git } from "./git";
 
@@ -58,6 +59,17 @@ export async function upstreamOf(repo: string, branch: string): Promise<{ remote
   const remotes = await listRemotes(repo).catch((): string[] => []);
   const remote = remotes.sort((a, b) => b.length - a.length).find((r) => upstream.startsWith(`${r}/`));
   return remote ? { remote, branch: upstream.slice(remote.length + 1) } : null;
+}
+
+/**
+ * ブランチの追いかけ先（なければ null。Git が失敗したら投げる）。upstreamOf（@{upstream}）と違い、リモートから消えて手元の記録がなくなったあとの設定も
+ * gone: true で返す。手元のブランチを追いかけている（リモートが「.」）ときは、リモートに相手がいないので null
+ */
+export async function trackingOf(repo: string, branch: string): Promise<Tracking | null> {
+  const [line = ""] = await git(repo).lines(["for-each-ref", "--format=%(upstream:remotename)%00%(upstream:remoteref)%00%(upstream:track)", `refs/heads/${branch}`]);
+  const [remote = "", ref = "", track = ""] = line.split("\0");
+  if (!remote || remote === "." || !ref.startsWith("refs/heads/")) return null;
+  return { remote, branch: ref.slice("refs/heads/".length), gone: track === "[gone]" };
 }
 
 /** 退避（stash）の一覧（新しい順。ref は "stash@{0}" の形） */

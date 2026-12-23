@@ -6,7 +6,7 @@ import { Invalid } from "@/foundation/core/errors";
 import { implement, type Param } from "@/foundation/core/http/implement";
 import { workdirQuery } from "@/foundation/core/http/zodParts";
 import type { ChatStoreDeps } from "@/features/chat/core/index";
-import type { GitApi } from "@/features/git/core/index";
+import { pushDestinationSchema, type GitApi } from "@/features/git/core/index";
 import { createPullRequest, pullRequestFor } from "@/features/github/core/pulls";
 import { resolveGitHubTarget, type GitHubTarget } from "@/features/github/core/target";
 
@@ -25,7 +25,8 @@ function closingIssues(store: Pick<ChatStoreDeps, "chats">, project: Project, di
 /** ブランチの名前（「-」で始まる名前は git の側が断る） */
 const refName = z.string().trim().min(1).max(255);
 
-export function prRoutes({ store, git, projectParam }: { store: Pick<ChatStoreDeps, "chats">; git: Pick<GitApi, "status" | "push" | "withRepoLock">; projectParam: Param<Project> }) {
+export function prRoutes({ store, git, projectParam }: { store: Pick<ChatStoreDeps, "chats">; git: Pick<GitApi, "status" | "publishBranch" | "withRepoLock">; projectParam: Param<Project> }) {
+  const publish = (dir: string, branch: string, opts: Parameters<GitApi["publishBranch"]>[2]) => git.withRepoLock(dir, "user", () => git.publishBranch(dir, branch, opts));
   return implement(githubPrContract, {
     context: { projectId: projectParam },
     "GET /api/projects/:projectId/git/pr": {
@@ -38,17 +39,17 @@ export function prRoutes({ store, git, projectParam }: { store: Pick<ChatStoreDe
     },
     "POST /api/projects/:projectId/git/pr": {
       query: workdirQuery,
-      body: z.object({ branch: refName.optional() }),
+      body: z.object({ branch: refName.optional(), destination: pushDestinationSchema.optional() }),
       run: async ({ projectId: project, workdir: dir, body }) => {
         let branch = body.branch;
         if (branch) {
           // 指定のブランチをプッシュしてから PR を作る（履歴のブランチの「プッシュして PR を作る」）
-          await git.withRepoLock(dir, "user", () => git.push(dir, branch));
+          await publish(dir, branch, { destination: body.destination, onlyAhead: false });
         } else {
           // いまのブランチ（まだプッシュしていなければ、先にプッシュする）
           const status = await git.status(dir);
           if (!status.repo || !status.branch) throw new Invalid("PR にするブランチがありません");
-          if (!status.upstream || status.ahead > 0) await git.withRepoLock(dir, "user", () => git.push(dir));
+          await publish(dir, status.branch, { destination: body.destination, onlyAhead: true });
           branch = status.branch;
         }
         const target = await resolveGitHubTarget(dir, project.github_remote);
