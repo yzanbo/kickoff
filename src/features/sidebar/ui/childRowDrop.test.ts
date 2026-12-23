@@ -3,7 +3,8 @@ import { test } from "vitest";
 import { makeChat } from "@shared/chat/testing";
 import { childRowDrop, childRowsDrop, MIXED_FAMILY_REASON } from "./childRowDrop";
 
-// 根 1 → 子 2 → 孫 3 → ひ孫 4、根 1 の下の子 5（兄弟）→ 孫 10、ほかの家系の 6・固定の 7・アーカイブ済みの 8・ほかのプロジェクトの 9
+// 根 1 → 子 2 → 孫 3 → ひ孫 4、根 1 の下の子 5（兄弟）→ 孫 10、根 1 の下のアーカイブ済みの子 11 → アーカイブ済みの孫 12 → ひ孫 13、
+// ほかの家系の 6・固定の 7・アーカイブ済みの 8・ほかのプロジェクトの 9
 const chats = [
   makeChat(1),
   makeChat(2, { parent_chat_id: 1 }),
@@ -15,6 +16,9 @@ const chats = [
   makeChat(8, { archived_at: "2026-11-14T00:00:00Z" }),
   makeChat(9, { project_id: 2 }),
   makeChat(10, { parent_chat_id: 5 }),
+  makeChat(11, { parent_chat_id: 1, archived_at: "2026-11-14T00:00:00Z" }),
+  makeChat(12, { parent_chat_id: 11, archived_at: "2026-11-13T00:00:00Z" }),
+  makeChat(13, { parent_chat_id: 12 }),
 ];
 const lookup = (id: number) => chats.find((c) => c.id === id);
 const drop = (dragged: number, target: number, flat = true) => childRowDrop(lookup(dragged)!, lookup(target)!, lookup, flat);
@@ -43,7 +47,9 @@ test("childRowDrop: ほかの家系の親のない行は、まとめないとき
 const busy = new Set<number>();
 const many = (dragged: number[], target: number) =>
   childRowsDrop(dragged.map((id) => lookup(id)!), lookup(target)!, lookup, true, (c) => (busy.has(c.id) ? "作業中の子チャットは親から外せません" : null));
-const idsOf = (v: ReturnType<typeof many>) => (v && v.kind !== "block" ? { kind: v.kind, ids: v.chats.map((c) => c.id), note: v.note } : v);
+const idsOf = (v: ReturnType<typeof many>) => (v?.kind === "into" ? { kind: v.kind, ids: v.chats.map((c) => c.id), note: v.note } : v);
+/** 行の間へ落とすときに、外すもの（1 件）と、一緒に戻すもの */
+const betweenOf = (v: ReturnType<typeof many>) => (v?.kind === "between" ? [v.chat.id, v.along.map((c) => c.id)] : v);
 
 test("childRowsDrop: 全部が重ねた行の子孫なら、まとめてその行の子に上げる（もう直接の子は動かさない・先祖と一緒の子は先祖についていく）", () => {
   assert.deepEqual(idsOf(many([3, 10], 1)), { kind: "into", ids: [3, 10], note: null });
@@ -54,6 +60,12 @@ test("childRowsDrop: 全部が重ねた行の子孫なら、まとめてその�
   assert.deepEqual(many([3, 4], 2), { kind: "block", reason: null });
   // 全部がもう直接の子なら黙って落とせない
   assert.deepEqual(many([2, 5], 1), { kind: "block", reason: null });
+});
+
+test("childRowsDrop: まとめないときの行の間へは、いちばん上の 1 件を外す。一緒に運んだその下のものは、アーカイブ済みのものだけを一緒に戻す（ほかはついていく）", () => {
+  assert.deepEqual(betweenOf(many([2, 3], 6)), [2, []]);
+  assert.deepEqual(betweenOf(many([12, 13, 11], 6)), [11, [12]]);
+  assert.deepEqual(betweenOf(many([12], 6)), [12, []]);
 });
 
 test("childRowsDrop: 作業中のものは除いて知らせ、全部がそうなら落とせない", () => {

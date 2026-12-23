@@ -39,7 +39,7 @@ export function useChatRowReorder(projectId: number, chats: readonly Chat[], ena
         if (plan.chats.length > 1) return void raiseChildren(plan.chats, chat.id, note).catch(reportDetach);
         return void detachChild(plan.chats[0], { parentId: chat.id }).catch(reportDetach);
       }
-      void detachChild(plan.chat, { parentId: null, groupId: null, restore: true })
+      void detachChild(plan.chat, plan.to)
         .then((detached) => detached && insert(projectId, detached.id, chat.id, plan.side))
         .catch(reportDetach);
     };

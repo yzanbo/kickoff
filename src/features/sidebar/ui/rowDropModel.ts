@@ -1,6 +1,7 @@
 import type { Chat } from "@shared/chat/types";
 import { moveInList, type DropSide } from "@/foundation/ui/lib/moveInList";
 import { topmostChats } from "@/features/chat/ui";
+import type { DetachRequest } from "@/features/childChats/ui";
 import { canMoveTogether, PASS, type ReceiverLookup, type TargetRule, type TargetVerdict } from "@/features/chatList/ui";
 import { childRowsDrop } from "./childRowDrop";
 
@@ -14,8 +15,8 @@ export interface RowTargetContext {
   flatList: boolean;
 }
 
-/** 行へ落としたときの計画（move = 並べ替え / into = その行の子に上げる / between = 親のないチャットにして、その行の前後へ置く） */
-export type RowDropPlan = { kind: "move"; moved: number[]; side: DropSide } | { kind: "into"; chats: Chat[] } | { kind: "between"; chat: Chat; side: DropSide };
+/** 行へ落としたときの計画（move = 並べ替え / into = その行の子に上げる / between = 親のないチャットにして（to は外す先）、その行の前後へ置く） */
+export type RowDropPlan = { kind: "move"; moved: number[]; side: DropSide } | { kind: "into"; chats: Chat[] } | { kind: "between"; chat: Chat; to: DetachRequest; side: DropSide };
 
 /**
  * 子チャットを運んで行に重ねたときの判断（childRowsDrop。子チャットのドラッグでなければ null）。落とせない（同じ家系の先祖でない行）ときは、
@@ -26,7 +27,9 @@ function childVerdict(chats: readonly Chat[], { chat, flatList }: RowTargetConte
   if (drop === null) return null;
   if (drop.kind === "block") return drop.reason === null ? { kind: "ignore" } : { kind: "blocked", reason: drop.reason };
   if (drop.kind === "into") return { kind: "ok", plan: { kind: "into", chats: drop.chats }, note: drop.note, passOn: false, at: "into" };
-  return { kind: "ok", plan: { kind: "between", chat: drop.chats[0], side: half }, note: drop.note, passOn: false, at: half };
+  // 行の間（まとめないときの一覧）にはアーカイブ済みが並ばないので、アーカイブ済みなら一緒に戻す
+  const to: DetachRequest = { parentId: null, groupId: null, restore: true, along: drop.along };
+  return { kind: "ok", plan: { kind: "between", chat: drop.chat, to, side: half }, note: null, passOn: false, at: half };
 }
 
 /**

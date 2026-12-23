@@ -26,8 +26,11 @@ export function childRowDrop<T extends DropChat>(dragged: T, target: T, lookup: 
 /** 選んだ複数に、ほかの家系のチャットが混ざっていて、まとめて重ねた行の子にできないとき */
 export const MIXED_FAMILY_REASON = "ほかの家系のチャットが混ざっているので、まとめて子にできません";
 
-/** 運んだもの（選んでいた複数も）を行に重ねたときの扱い。chats は親から外すもの、note は除いたものの知らせ、block の reason は落とせない理由（なければ黙って落とせない） */
-export type ChildRowsDrop<T> = { kind: "into" | "between"; chats: T[]; note: string | null } | { kind: "block"; reason: string | null } | null;
+/**
+ * 運んだもの（選んでいた複数も）を行に重ねたときの扱い。into の chats は子に上げるもの、note は除いたものの知らせ。between の chat は親から外すもの、
+ * along は一緒に運んだ、その下のアーカイブ済みのもの（外したら一緒に戻す）。block の reason は落とせない理由（なければ黙って落とせない）
+ */
+export type ChildRowsDrop<T> = { kind: "into"; chats: T[]; note: string | null } | { kind: "between"; chat: T; along: T[] } | { kind: "block"; reason: string | null } | null;
 
 /**
  * 運んだもの（1 つか、選んでいた複数）を行に重ねたときの扱い。1 つ（先祖と一緒に選んだ子は先祖についていくので数えない）なら childRowDrop のまま
@@ -44,8 +47,12 @@ export function childRowsDrop<T extends DropChat>(
 ): ChildRowsDrop<T> {
   const top = topmostChats(dragged, (id) => lookup(id)?.parent_chat_id ?? null);
   if (top.length === 1) {
-    const one = childRowDrop(top[0], target, lookup, flatList);
-    return one === null ? null : one === "block" ? { kind: "block", reason: null } : { kind: one, chats: top, note: null };
+    const [chat] = top;
+    const one = childRowDrop(chat, target, lookup, flatList);
+    if (one === "into") return { kind: "into", chats: top, note: null };
+    // 子チャットだけを先にしまっていたら、先祖を戻しても戻らない（グループへ落としたときの planGroupDrop と同じ）
+    if (one === "between") return { kind: "between", chat, along: dragged.filter((c) => c.id !== chat.id && c.archived_at !== null) };
+    return one && { kind: "block", reason: null };
   }
   if (!top.some((c) => c.parent_chat_id !== null) || top.some((c) => c.project_id !== target.project_id)) return null;
   if (top.every((c) => ancestorsOf(c, lookup).some((a) => a.id === target.id))) {

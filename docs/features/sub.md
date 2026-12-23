@@ -28,6 +28,6 @@
 | SUB-021 | タブ・一覧に子チャットの印と深さのバッジ | childChats | M |
 | SUB-022 | サイドバーの親の下に子チャット | sidebar | M |
 | SUB-023 | 子孫ごとアーカイブ・移す・消す | chat | M |
-| SUB-024 | 子チャットを親から外す（親なし・先祖の子に。アーカイブ済みをグループ・一覧へ落としたら、一緒に戻す） | childChats | T:routes.childHandoff,dropActions,E:sidebar-archived-child-drop,M |
+| SUB-024 | 子チャットを親から外す（親なし・先祖の子に。アーカイブ済みをグループ・一覧へ落としたら、一緒に戻す） | childChats | T:routes.childHandoff,detachChild,dropActions,E:sidebar-archived-child-drop,M |
 | SUB-025 | 答え・まとめを親チャットに渡す | childChats | T:routes.childHandoff |
 | SUB-028 | 出どころのチップと、渡したことの印 | childChats | M |

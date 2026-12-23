@@ -40,7 +40,9 @@ test("行の並べ替え: 変わらない所は、見えている隣でなく保
 
 test("子チャットのドラッグ: 先祖の行（いまの親より上）は子に上げる（枠）・まとめないときの一覧の行の間は親から外して置く（線）・いまの親は黙って落とせない", () => {
   assert.deepEqual(row(at(1), "after", 3), { kind: "ok", plan: { kind: "into", chats: [chatOf(3)] }, note: null, passOn: false, at: "into" });
-  assert.deepEqual(row(at(8, [1, 5, 8], true), "before", 2), { kind: "ok", plan: { kind: "between", chat: chatOf(2), side: "before" }, note: null, passOn: false, at: "before" });
+  // アーカイブ済みなら一緒に戻す（戻さないと、置いた一覧に出ない）
+  const to = { parentId: null, groupId: null, restore: true, along: [] };
+  assert.deepEqual(row(at(8, [1, 5, 8], true), "before", 2), { kind: "ok", plan: { kind: "between", chat: chatOf(2), to, side: "before" }, note: null, passOn: false, at: "before" });
   assert.deepEqual(row(at(1), "after", 2), { kind: "ignore" });
   // まとめるとき（グループ別など）の一覧のほかの家系の行は、子の行では受けず、並べ替えの範囲でもないので外へ渡す
   assert.deepEqual(row(at(8), "after", 2), { kind: "pass" });
