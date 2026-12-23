@@ -105,7 +105,7 @@ export interface ChatRunPort {
   /** 作業中でないと確かめてから準備の段階で用意して確定する（失敗なら戻す。idle.ts。作業場所の移動が使う） */
   withIdleChat<T>(chatId: number, why: PrepareReason, action: string, fn: (h: IdleChat) => Promise<T>, opts?: IdleChatOptions): Promise<T>;
   /** 作業の終わりに行う予約（turnEnd.ts） */
-  reserveAtTurnEnd(chatId: number, task: TurnEndTask): void;
+  reserveAtTurnEnd(chatId: number, task: TurnEndTask): boolean;
   cancelTurnEnd(chatId: number, kind: TurnEndKind): TurnEndTask | null;
   hasTurnEnd(chatId: number, kind?: TurnEndKind): boolean;
   retryTurnEnds(): void;

@@ -214,6 +214,25 @@ test("移す先にもういるときも、続きを送る直前の取り消し�
   }
 });
 
+test("移す先が片付け中で待つ間に頼み直しても、送信待ちを先に送らず、新しいほうへ移ってから続ける", async () => {
+  const ctx = setup({ features: ["workplaceMove", "worktrees"] });
+  const { api, provider, runner } = ctx;
+  const chatId = await mainChat(ctx);
+  const wt = (await api("POST /api/projects/:projectId/git/worktrees", { params: { projectId: ctx.project.id }, body: { branch: "feat/before" } })).body.find((w) => w.branch === "feat/before")!;
+  const { tools, release } = await busyTurn(ctx, chatId);
+  await tools.move({ to: "worktree", worktree: "feat/before" }, allow);
+  await api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: "利用者の次の指示", when: "later" } });
+  const hold = runner.holdWorkplace({ roots: [wt.root], chatIds: [] });
+  release();
+  await until(() => runner.live(chatId).phase === "settling" && runner.turnEndWork.count() === 0);
+  assert.match(await tools.move({ to: "new_worktree", branch: "feat/after", continuation: "続き" }, allow), /前の予約を置き換えて、予約しました/);
+  await until(() => provider.prompts.at(-1) === "利用者の次の指示");
+  await untilIdle(ctx, chatId);
+  hold.release();
+  assert.ok((await chatOf(ctx, chatId)).worktree_path?.endsWith("feat-after"));
+  assert.ok(provider.prompts.includes("続き") && provider.prompts.indexOf("続き") < provider.prompts.indexOf("利用者の次の指示"));
+});
+
 test("足せなかった取り消しの知らせは、次に伝えた発言の頭にも一度だけ添える", async () => {
   const ctx = setup({ features: ["workplaceMove", "worktrees"] });
   const { call, api, provider } = ctx;

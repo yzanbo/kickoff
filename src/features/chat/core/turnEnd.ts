@@ -70,12 +70,19 @@ export class TurnEndTasks {
 
   constructor(private readonly deps: TurnEndDeps) {}
 
-  /** 予約する（同じ予約は置き換える）。作業していないチャットの予約は、すぐ試す */
-  reserve(chatId: number, task: TurnEndTask) {
-    const list = (this.tasks.get(chatId) ?? []).filter((t) => !sameTask(t, task));
-    this.tasks.set(chatId, [...list, task].sort((a, b) => a.order - b.order));
+  /**
+   * 予約する（同じ予約は置き換える。置き換えたなら true。前のものを、もう戻せないところまで進めていれば 409）。作業していないチャットの予約は、すぐ試す。
+   * 取り消してから予約する形にはしない（取り消したところで作業の終わりが進み、新しい予約が次の作業まで残る）
+   */
+  reserve(chatId: number, task: TurnEndTask): boolean {
+    const before = this.tasks.get(chatId) ?? [];
+    const old = before.find((t) => sameTask(t, task));
+    if (old && this.committed.has(old)) throw new Conflict("前の予約をもう始めているので、置き換えられません（済むまで待ってください）");
+    this.tasks.set(chatId, [...before.filter((t) => t !== old), task].sort((a, b) => a.order - b.order));
     this.show(chatId);
-    if (!this.deps.runs.peek(chatId)?.busy) this.retry();
+    if (this.settling.has(chatId)) this.track(this.runSettling(chatId));
+    else if (!this.deps.runs.peek(chatId)?.busy) this.retry();
+    return old !== undefined;
   }
 
   /** 取り消す（取り消した予約。なければ null。もう戻せないところまで進めていれば 409） */
@@ -85,7 +92,7 @@ export class TurnEndTasks {
     if (task && this.committed.has(task)) throw new Conflict("もう始めているので、取り消せません（済むまで待ってください）");
     if (task) this.remove(chatId, task);
     // 待っていた予約がなくなったので、作業の終わりを続ける（続けないと、ほかのチャットの作業が終わるまで、作業中のまま残る）
-    if (task && !this.stopped && this.settling.has(chatId)) this.track(this.runSettling(chatId));
+    if (task && this.settling.has(chatId)) this.track(this.runSettling(chatId));
     return task;
   }
 
@@ -134,8 +141,8 @@ export class TurnEndTasks {
 
   /**
    * 終了に入ったら、まだ始めていない予約を行わない（終わるのを待つ仕事を数えたあとに片付けを始めると、待たずに途中で切れる）。行っている途中のものには、current で伝わる。
-   * まだ移していないチャットは作業中のまま残す（進めると、送信待ちの指示が移す前の作業場所で動く。次の起動で再開を確かめる）。途中で移し終えたチャットは、
-   * 作業を終えたことにする（残すと、済んだ作業が次の起動で「途中で止まった」と出る）
+   * まだ移していないチャットは作業中のまま残す（進めると、送信待ちの指示が移す前の作業場所で動く。次の起動で再開を確かめる）。途中で移し終えた・移すのを
+   * 取り消したチャットは、作業を終えたことにする（残すと、済んだ作業が次の起動で「途中で止まった」と出る）
    */
   stop() {
     this.stopped = true;
@@ -231,7 +238,9 @@ export class TurnEndTasks {
 
   private async runSettling(chatId: number) {
     const last = Math.max(...(this.tasks.get(chatId) ?? []).filter((t) => t.when === "completed").map((t) => t.order), -Infinity);
-    if (!(await this.runInOrder(chatId, last)).all) return;
+    const { all } = await this.runInOrder(chatId, last);
+    // 行っている途中なら、行っているほうが続ける。最後まで終わった作業でだけ行う予約が残っていなければ（待つ間に取り消した）、ほかの予約は作業していないに戻ってから行うので待たない
+    if (!all && (this.running.has(chatId) || this.hasSettling(chatId))) return;
     if (!this.settling.delete(chatId)) return;
     if (this.deps.runs.peek(chatId)) this.deps.dispatch(chatId, { type: "settled", closing: this.stopped });
     this.retry();
@@ -239,7 +248,9 @@ export class TurnEndTasks {
 
   private async runRest(chatId: number) {
     const { any } = await this.runInOrder(chatId, Infinity);
-    // 行っている間に作業の終わりを迎えていれば、その予約を続ける。ほかの待つ予約は、1 つでも済ませたときだけ試し直す（何も変わらないのに試し直すと、待つ予約どうしが休みなく呼び合う）
-    if (any || this.settling.has(chatId)) this.retry();
+    // 行っている間に作業の終わりを迎えていれば、その予約を続ける（終了に入っていても、取り消されて残っていなければ作業を終える）
+    if (this.settling.has(chatId)) this.track(this.runSettling(chatId));
+    // ほかの待つ予約は、1 つでも済ませたときだけ試し直す（何も変わらないのに試し直すと、待つ予約どうしが休みなく呼び合う）
+    if (any) this.retry();
   }
 }

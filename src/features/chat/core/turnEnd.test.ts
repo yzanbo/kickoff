@@ -191,3 +191,60 @@ test("作業の終わりの予約: 戻せないことを始めると答えたあ
   await until(() => !runner.isBusy(chat.id));
   assert.equal(runner.hasTurnEnd(chat.id), false);
 });
+
+test("作業の終わりの予約: 片付けが待つ間に移動を取り消したら、片付けを残したまま作業を終える。終了に入ったあとの取り消しでも終える", async () => {
+  for (const closing of [false, true]) {
+    const { store, runner, provider, project } = setupCore(new ScenarioProvider());
+    const chat = await runner.start({ projectId: project.id, prompt: "1" });
+    await until(() => provider.runs.length === 1);
+    const asked = Promise.withResolvers<void>();
+    let tried = 0;
+    runner.reserveAtTurnEnd(chat.id, { kind: "finish_worktree", order: 10, label: "f", when: "any", pauseQueue: false, run: async () => (++tried === 1 && (await asked.promise), "wait") });
+    runner.reserveAtTurnEnd(chat.id, { kind: "move_workplace", order: 20, label: "m", when: "completed", pauseQueue: false, run: async () => "done" });
+    provider.end(provider.runs[0], "completed", { session: "s1", at });
+    await until(() => tried === 1);
+    const settled = closing ? runner.turnEndWork.settle() : null;
+    runner.cancelWorkplaceMove(chat.id);
+    asked.resolve();
+    await settled;
+    await until(() => !runner.isBusy(chat.id));
+    for (let i = 0; i < 50; i++) await new Promise((done) => setImmediate(done));
+    assert.deepEqual([runner.hasTurnEnd(chat.id, "finish_worktree"), tried <= 3], [true, true]);
+    runner.shutdown();
+    assert.deepEqual(store.chats.recoverInterrupted("止まった"), []);
+  }
+});
+
+test("作業の終わりの予約: 待っているだけの移動を、終了に入ったあとで取り消しても、作業を終える（送信待ちは送らない）", async () => {
+  const { runner, provider, project } = setupCore(new ScenarioProvider());
+  const chat = await runner.start({ projectId: project.id, prompt: "1" });
+  await until(() => provider.runs.length === 1);
+  let tried = 0;
+  runner.reserveAtTurnEnd(chat.id, { kind: "move_workplace", order: 20, label: "m", when: "completed", pauseQueue: false, run: async () => (tried++, "wait") });
+  await runner.message(chat.id, { text: "次", when: "later" });
+  provider.end(provider.runs[0], "completed", { session: "s1", at });
+  await until(() => tried === 1 && runner.turnEndWork.count() === 0);
+  await runner.turnEndWork.settle();
+  runner.cancelWorkplaceMove(chat.id);
+  await until(() => !runner.isBusy(chat.id));
+  assert.deepEqual([provider.runs.length, runner.queueState(chat.id).messages.map((m) => m.text)], [1, ["次"]]);
+});
+
+test("作業の終わりの予約: 待っている移動を置き換えたら、作業を終えずに新しいほうを行い、そのあとで送信待ちを送る。戻せないところまで進めたものは置き換えない", async () => {
+  const { runner, provider, project } = setupCore(new ScenarioProvider());
+  const chat = await runner.start({ projectId: project.id, prompt: "1" });
+  await until(() => provider.runs.length === 1);
+  const task = { kind: "move_workplace", order: 20, label: "m", when: "completed", pauseQueue: false } as const;
+  const ran: string[] = [];
+  const copied = Promise.withResolvers<void>();
+  assert.equal(runner.reserveAtTurnEnd(chat.id, { ...task, run: async () => (ran.push("前"), "wait") }), false);
+  await runner.message(chat.id, { text: "次", when: "later" });
+  provider.end(provider.runs[0], "completed", { session: "s1", at });
+  await until(() => ran.length === 1 && runner.turnEndWork.count() === 0);
+  assert.equal(runner.reserveAtTurnEnd(chat.id, { ...task, run: async ({ commit }) => (ran.push(`後 ${commit()}・送信 ${provider.runs.length}`), await copied.promise, "done") }), true);
+  await until(() => ran.length === 2);
+  assert.throws(() => runner.reserveAtTurnEnd(chat.id, { ...task, run: async () => "done" }), /置き換えられません/);
+  copied.resolve();
+  await until(() => provider.runs.length === 2);
+  assert.deepEqual([ran, runner.hasTurnEnd(chat.id)], [["前", "後 true・送信 1"], false]);
+});
