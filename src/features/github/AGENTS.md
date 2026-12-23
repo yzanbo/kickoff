@@ -11,7 +11,7 @@
 | `core/service.ts`・`ghApi.ts`・`ci.ts`・`mine.ts` | `GitHubService`（書き込みは `write`）・`CiService`・全 GitHub の上の欄 |
 | `core/pulls.ts`・`routes/pulls.ts` | ブランチの PR。「プッシュして PR を作る」は `ui/pushPrItem.ts` |
 | `core/remoteBranchCheck.ts` | GitHub 側のブランチを消してよいかの事実（`docs/worktrees.md`） |
-| `core/prWatch.ts` | PR の見張り `WorktreePrWatch`（CI の失敗も見る） |
+| `core/prWatch.ts` | PR の見張り（CI の失敗も。`docs/push.md`） |
 | `core/palette.ts`・`seen.ts`・`routes/palette.ts` | ⌘K: 最後に読んだもの（`SeenItems`）・検索・番号で引く・CI の実行の頁 |
 | `core/paletteItems.ts` | palette の `open_tool_view` が指す PR・Issue・CI の実行（番号・URL で引く） |
 | `core/itemLookup.ts` | ほかの機能がリポジトリと番号で PR・Issue の要約を引く（`GitHubApi.lookupItems`。連携先の外も。ホストごとに 1 回。失敗は投げず（つながらなければ `unreachable`）、覚えない）。連携先は `linkedRepo`（gh を呼ばない） |

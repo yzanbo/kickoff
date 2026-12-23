@@ -218,6 +218,21 @@ test("PR の知らせを見せたあとで別のブランチに替わってい�
   assert.deepEqual(git("branch", "--format=%(refname:short)").trim().split("\n"), ["feat/done", "main", "next-mac", "next-phone"]);
 });
 
+test("ワークツリーのブランチをターミナルで切り替えたら、GitHub に聞き直さずに知らせを消す", async () => {
+  const { api, project, bus, prFake, prWatch } = setup({ features: ["worktrees", "github"] });
+  gitRepo({ dir: project.repo_path, files: { "a.txt": "a\n" } });
+  const worktrees = (await api("POST /api/projects/:projectId/git/worktrees", { params: { projectId: project.id }, body: { branch: "feat/done" } })).body;
+  prFake.prs = [merged(26, "feat/done")];
+  await prWatch.checkAll();
+  assert.equal(prWatch.list().length, 1);
+  gitIn(worktrees.find((w) => w.branch === "feat/done")!.path)("switch", "-q", "-c", "next");
+  // HEAD の見張りが出す知らせ（見張りそのものは routes.worktrees.test.ts）
+  forgetWorktrees(project.repo_path);
+  bus.publish({ type: "worktrees_changed", project_id: project.id });
+  await until(() => prWatch.list().length === 0);
+  assert.equal(prFake.asked, 1);
+});
+
 test("プロジェクトの GitHub の連携: 設定の「GitHub」にアカウント・GitHub の remote・自動の連携先を返し、見張りをオフにすると知らせが消えて GitHub に聞かない", async () => {
   const { call, api, project, prFake, prWatch, store } = setup({ features: ["worktrees", "github"] });
   const dir = project.repo_path;

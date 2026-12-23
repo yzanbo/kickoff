@@ -80,7 +80,7 @@ function watchingFork(prs: BranchPullRequest[], branches: string[]) {
   git("remote", "add", "upstream", "https://github.com/org/r.git");
   for (const name of branches) git("branch", name);
   const project = store.projects.create({ name: "p", repo_path: dir, provider: "claude" });
-  const now = { worktrees: branches.map((b) => worktree(b)), asked: 0 };
+  const now = { worktrees: branches.map((b) => worktree(b)), asked: 0, answering: async () => {} };
   const watch = new WorktreePrWatch({
     store,
     publish: () => {},
@@ -88,7 +88,7 @@ function watchingFork(prs: BranchPullRequest[], branches: string[]) {
     isGitRepo: async () => true,
     resolveTarget: async () => ({ host: "github.com", repo: "org/r" }),
     listWorktrees: async () => now.worktrees,
-    listPullRequests: async () => (now.asked++, prs),
+    listPullRequests: async () => (now.asked++, await now.answering(), prs),
   });
   const shown = () => watch.list().map((n) => [n.branch, n.pr.number, n.dismissed]);
   return { store, dir, git, project, now, watch, shown };
@@ -129,4 +129,47 @@ test("プッシュ先を決められないブランチは、同じ名前の PR �
   git("config", "--unset", "remote.origin.pushurl");
   await watch.checkAll();
   assert.deepEqual(shown(), [["feat/a", 2, false]]);
+});
+
+test("GitHub の答えを待つ間に、見張りを切った・ブランチを切り替えたなら、いまの様子で知らせを作る", async () => {
+  const { store, project, now, watch, shown } = watchingFork([pr(1, "feat/a", "MERGED", "me"), pr(2, "feat/b", "MERGED", "me")], ["feat/a", "feat/b"]);
+  now.worktrees = [worktree("feat/a")];
+  now.answering = async () => void (now.worktrees = [worktree("feat/b", { path: "/w/feat/a" })]);
+  await watch.checkAll();
+  assert.deepEqual(shown(), [["feat/b", 2, false]]);
+  now.answering = async () => void store.projects.update(project.id, { pr_watch: false });
+  await watch.checkAll();
+  assert.deepEqual(shown(), []);
+});
+
+test("設定を変えて聞き直したあとに、前の設定で聞いた答えが届いても使わない", async () => {
+  const prs = [pr(1, "feat/a", "MERGED", "me")];
+  const { project, now, watch, shown } = watchingFork(prs, ["feat/a"]);
+  const late = Promise.withResolvers<void>();
+  now.answering = () => late.promise;
+  const first = watch.checkAll();
+  while (now.asked === 0) await new Promise((done) => setImmediate(done));
+  now.answering = async () => {};
+  await watch.checkProject(project.id);
+  assert.deepEqual(shown(), [["feat/a", 1, false]]);
+  prs[0] = pr(9, "feat/a", "CLOSED", "me");
+  late.resolve();
+  await first;
+  assert.deepEqual(shown(), [["feat/a", 1, false]]);
+});
+
+test("作り直しでは、プッシュ先もいまのものを読む。ブランチを切り替えたら知らせを作り直し、確認を閉じた覚えは残す", async () => {
+  const { store, git, project, now, watch, shown } = watchingFork([pr(1, "feat/a", "MERGED", "me")], ["feat/a", "feat/b"]);
+  now.worktrees = [worktree("feat/a")];
+  await watch.checkAll();
+  watch.dismiss(project.id, 1);
+  now.worktrees = [worktree("feat/b", { path: "/w/feat/a" })];
+  await watch.branchesChanged(project.id);
+  assert.deepEqual(shown(), []);
+  now.worktrees = [worktree("feat/a")];
+  await watch.branchesChanged(project.id);
+  assert.deepEqual([shown(), now.asked, store.prNotices.dismissed(project.id).has(1)], [[["feat/a", 1, true]], 1, true]);
+  git("config", "remote.origin.pushurl", "https://github.com/someone/r.git");
+  await watch.recomputeAll();
+  assert.deepEqual([shown(), now.asked], [[], 1]);
 });

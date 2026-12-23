@@ -63,7 +63,8 @@ export function WorktreeBar({ projectId, path: worktree, onFinished }: Workplace
     action.run("create", async () => {
       const made = await pullRequestSource().create(target);
       if (!made) return;
-      pr.setData({ branch, pr: made });
+      // 作っている間にブランチを切り替えていたら、替わったあとの答えを上書きしない（関数で渡すと、キーが替わっていれば何もしない）
+      pr.setData(() => ({ branch, pr: made }));
       void git.refresh();
     });
 
