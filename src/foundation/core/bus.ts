@@ -22,6 +22,8 @@ export interface BusStage {
 export class Bus {
   private readonly emitter = new EventEmitter();
   private readonly stages: BusStage[] = [];
+  /** hold の間に出た知らせ（ためていないときは null） */
+  private held: BusInput[] | null = null;
 
   constructor() {
     // 接続中のクライアント数ぶん購読が増えるため上限を外す
@@ -34,7 +36,37 @@ export class Bus {
   }
 
   publish(event: BusInput): void {
-    this.pass(event, 0);
+    if (this.held) this.held.push(event);
+    else this.pass(event, 0);
+  }
+
+  /**
+   * fn（同期）の間に出た知らせをためる。終わったら出た順に配り、投げたら捨てて投げ直す（DB が元に戻ったのに、画面だけ変わって見えないように）。
+   * 入れ子なら外側にためる（内側だけの失敗は、内側の分だけを捨てる）。配る途中で受け手が投げても残りを配る（書いたものは確定しているので、失敗にしない）
+   */
+  hold<T>(fn: () => T): T {
+    const outer = this.held;
+    const mine: BusInput[] = [];
+    this.held = mine;
+    let result: T;
+    try {
+      result = fn();
+      // 待つ間に、関係のない知らせまでためてしまう
+      if (result instanceof Promise) throw new Error("hold に渡す処理は同期にしてください");
+    } finally {
+      this.held = outer;
+    }
+    if (outer) outer.push(...mine);
+    else for (const event of mine) this.passSafely(event);
+    return result;
+  }
+
+  private passSafely(event: BusInput): void {
+    try {
+      this.pass(event, 0);
+    } catch (e) {
+      console.error(`[core] 知らせ ${event.type} を配れませんでした`, e);
+    }
   }
 
   /** ためているものをすぐ配る（コアを止めるとき） */

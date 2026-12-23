@@ -76,6 +76,7 @@ export const projectsTable = table(
     provider: col.text<ProviderId>(),
     hue: col.int(),
     tags: col.json<string[]>(),
+    group_id: col.int().nullable(),
     reference_paths: col.json<ProjectReference[]>(),
     note_folder: col.text().nullable(),
     note_dir: col.text().nullable(),

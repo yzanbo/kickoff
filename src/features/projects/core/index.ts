@@ -10,8 +10,10 @@ import { isInside, realPathLoose } from "@/foundation/core/system/paths";
 import type { PaletteApi } from "@/features/palette/core/index";
 import type { TrashApi } from "@/features/trash/core/index";
 import { trashAiItems } from "./paletteItems";
+import { projectGroupRoutes } from "./groups/routes";
+import { createProjectGroupStore } from "./groups/store";
 import { projectRoutes } from "./routes";
-import { changeOwnedProjectFolder, type NoteFolderName, type ProjectHooks, type ProjectsCtx, type ProjectTrashChoice } from "./service";
+import { changeOwnedProjectFolder, moveProjectToGroup, type NoteFolderName, type ProjectHooks, type ProjectsCtx, type ProjectTrashChoice } from "./service";
 import { createProjectStore, type ProjectStore } from "./db/projects";
 import { createProjectIconStore } from "./db/projectIcons";
 
@@ -80,7 +82,8 @@ export function createProjects(k: Kernel, deps: ProjectsDeps): CoreFeature<Proje
     trashChoices,
   };
   const param: Param<Project> = { ...idParam((id) => store.get(id), "プロジェクトが見つかりません"), around: (project, run) => k.workplace.projectScopes.run(project, run) };
-  const ctx: ProjectsCtx = { db: k.db, settings: k.settings, projects: store, trashBin: deps.trash, hooks, noteFolderName: deps.noteFolderName };
+  const groups = createProjectGroupStore(k.db);
+  const ctx: ProjectsCtx = { db: k.db, bus: k.bus, groups, settings: k.settings, projects: store, trashBin: deps.trash, hooks, noteFolderName: deps.noteFolderName };
   return {
     name: "projects",
     api: {
@@ -96,6 +99,9 @@ export function createProjects(k: Kernel, deps: ProjectsDeps): CoreFeature<Proje
       onTrashed: (fn) => void trashed.push(fn),
       addTrashChoice: (choice) => void trashChoices.push(choice),
     },
-    routes: [projectRoutes(ctx, createProjectIconStore(k.db), param)],
+    routes: [
+      projectRoutes(ctx, createProjectIconStore(k.db), param),
+      projectGroupRoutes({ db: k.db, bus: k.bus, groups, moveProject: (projectId, groupId) => moveProjectToGroup(ctx, projectId, groupId) }),
+    ],
   };
 }

@@ -14,6 +14,8 @@ export interface NewProject {
   provider: ProviderId;
   /** 見えないプロジェクトの種類（省けばふつうのプロジェクト。HTTP の作るルートからは渡さず、Kickoff が用意するときだけ使う） */
   kind?: ProjectKind;
+  /** 入れるグループ（省く・null は No Project Group） */
+  group_id?: number | null;
 }
 
 /** プロジェクトの変えられる項目（番号・並び・作った時刻は変えない。並びは reorder） */
@@ -39,10 +41,15 @@ export function createProjectStore(db: DatabaseSync, onChange: Notify) {
     create(input: NewProject): Project {
       // ほかのプロジェクト（しまったもの・ゴミ箱のものも含む）と被らない色。並びは最後
       const hue = pickProjectHue(rows.raw.list().map((p) => p.hue));
-      return rows.insert({ name: input.name, repo_path: input.repo_path, provider: input.provider, hue, kind: input.kind ?? null });
+      return rows.insert({ name: input.name, repo_path: input.repo_path, provider: input.provider, hue, kind: input.kind ?? null, group_id: input.group_id ?? null });
     },
-    update(id: number, patch: ProjectPatch): Project {
-      return rows.update(id, patch.tags === undefined ? patch : { ...patch, tags: normalizeTags(patch.tags) });
+    /** 書いた項目だけ変える。toEnd なら並びの最後にも動かす（グループと固定で分けて並べるので、そのグループの自分の側の最後になる） */
+    update(id: number, patch: ProjectPatch, opts: { toEnd?: boolean } = {}): Project {
+      return rows.update(id, {
+        ...patch,
+        ...(patch.tags === undefined ? {} : { tags: normalizeTags(patch.tags) }),
+        ...(opts.toEnd ? { position: rows.nextPosition() } : {}),
+      });
     },
     /** サイドバーでのプロジェクトの並び順を ids の順にする（書いていないものは後ろに続ける。並べたあとの一覧を返す） */
     reorder: (ids: number[]): Project[] => rows.reorder(ids),

@@ -4,7 +4,7 @@ Electron に依存しないサーバー（HTTP・SQLite・外部コマンド・A
 
 ## API の一覧
 - `kernel.ts`（`Kernel`）・`bus.ts`（知らせ `Bus`。SSE で配る）・`errors.ts`（`Invalid` / `Forbidden` / `NotFound` / `Conflict`）・`clock.ts`（`Clock`）・`undo.ts`・`feature.ts`（`CoreFeature`）・`serve.ts`
-- `db/`: `openDb`・`table()`（列の宣言で行と型を変換）・`inspectSchema`・フォルダの中の条件 `pathOrInside`・控えと入れ替えは `dbBackup` の文書。`settings/`: 設定と秘密の値
+- `db/`: `openDb`・`table()`（列の宣言で行と型を変換）・まとめて書いて知らせる `writeAndNotify`・`inspectSchema`・フォルダの中の条件 `pathOrInside`・控えと入れ替えは `dbBackup` の文書。`settings/`: 設定と秘密の値
 - `http/`: `implement.ts`（取り決めを受ける）・`mount.ts`・`lookups.ts`（`withProject` / `withWorkdir`）・`input.ts`（`jsonBody`・`queryOf`）・`sseData.ts`・`deviceAccess.ts`・`framePage.ts`・`drawioEditorPage.ts`（閉じた枠。Mermaid・draw.io）・`fileStream.ts`（ファイルを流す。Range に 206）
 - `aiTools/`: `defineAiTool`・`AiToolRegistry`・`McpToolHost`（1 つの MCP サーバー `/mcp/<名前>`）・先に答える `answerInTime`
 - `system/`: `runCommand`・`streamCommand`・`paths.ts`（`toApiPath`・字面と実体 `pathAndReal`・それで中か `isInsideAnyLoose`）・`appEnv.ts`・`stallWatch.ts`・`childProcesses.ts`・同時に流す数 `limiter.ts`。`platform/`: `HostPlatform`（macOS は `macos/`）
@@ -33,4 +33,4 @@ Electron に依存しないサーバー（HTTP・SQLite・外部コマンド・A
 - SSE はつないだらすぐ hello を送る（書くまで応答ヘッダーが届かない）。JSON は知らせごとに 1 回だけ作る。知らせは `sseStream` の `send` で送る（読まれずにたまった分が上限を超えたら切る）。
 - `meta` の `database_id` は DB を作ったときの ID（画面が ID 入りの保存を捨てる・スマホが本体を見分ける目印）。製品版と開発版は `APP_ENVS` の別の保存先とポートで同時に動く。
 - ログインシェルの PATH は裏で読み直し、待つのは外部コマンドを起こす所だけ（`shellPathSettled()`）。
-- テスト: DB はメモリ、外の通信・本物の AI は呼ばない。API は `@/app/core/testing/testServer.ts` の `setup({ features })` の `api`、待つのは `until`、作ったものは `afterTest` で止める。ルートは機能の `core/routes.test.ts`。
+- テスト: DB はメモリ、外の通信・本物の AI は呼ばない。API は `@/app/core/testing/testServer.ts` の `setup({ features })` の `api`、待つのは `until`、作ったものは `afterTest` で止める。

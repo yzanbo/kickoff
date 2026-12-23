@@ -22,6 +22,8 @@ export interface Project {
   hue: number;
   /** タグ（仕事・プライベートなど。前後の空白を除き、重複なし。サイドバー・全プロジェクトの画面の絞り込みに使う） */
   tags: string[];
+  /** 入っているグループ（ProjectGroup の id。null なら No Project Group） */
+  group_id: number | null;
   /** ノートの親フォルダの下の、このプロジェクトのフォルダ名（初めてノートを使ったときに、プロジェクト名から決めて覚える。名前を変えてもノートを見失わない） */
   note_folder: string | null;
   /** ノートのフォルダを、このプロジェクトだけ別の場所にする（絶対パス。null なら親フォルダ / note_folder） */
@@ -89,7 +91,7 @@ export type NewProjectBody = {
   provider?: ProviderId;
   /** git リポジトリとして初期化するか（省くと初期化する） */
   init_git?: boolean;
-} & NewProjectNoteDir;
+} & NewProjectNoteDir & NewProjectGroup;
 
 /**
  * 新しいプロジェクト・取り込むプロジェクトのノートのフォルダ（省けば初めてノートを使ったときにプロジェクト名から決める）。
@@ -100,19 +102,31 @@ export interface NewProjectNoteDir {
   note_dir?: string;
 }
 
+/** 新しいプロジェクト・取り込むプロジェクトを入れるグループ（省く・null は No Project Group） */
+interface NewProjectGroup {
+  group_id?: number | null;
+}
+
+/** プロジェクトの並べ替え（PUT /api/projects/order）。moved はグループを移して落としたプロジェクトと、入れる先（null は No Project Group） */
+export interface ProjectOrderBody {
+  ids: number[];
+  moved?: { id: number; group_id: number | null };
+}
+
 /** 既存のフォルダを取り込む（POST /api/projects/import）。init_git なら Git のリポジトリにしてから取り込む */
 export type ImportProjectBody = {
   path: string;
   name: string;
   init_git?: boolean;
   provider?: ProviderId;
-} & NewProjectNoteDir;
+} & NewProjectNoteDir & NewProjectGroup;
 
 /**
  * プロジェクトの変更（PATCH /api/projects/:id。書いた項目だけ変える）。tags・reference_paths は送った内容で置き換える。
- * 参照資料はパスだけ送れば、フォルダかファイルかはサーバーで調べる。archived はしまう（アーカイブ）・戻す
+ * 参照資料はパスだけ送れば、フォルダかファイルかはサーバーで調べる。archived はしまう（アーカイブ）・戻す。
+ * group_id を変えると、入れた先のグループの最後に並ぶ
  */
-export type ProjectPatch = Partial<Pick<Project, "name" | "icon_kind" | "icon_text" | "provider" | "hue" | "tags" | "pinned" | "note_dir" | "pre_compact_prompt" | "post_compact_prompt" | "pre_compact_enabled" | "post_compact_enabled" | "github_account" | "github_remote" | "pr_watch" | "ci_watch">> & {
+export type ProjectPatch = Partial<Pick<Project, "name" | "icon_kind" | "icon_text" | "provider" | "hue" | "tags" | "group_id" | "pinned" | "note_dir" | "pre_compact_prompt" | "post_compact_prompt" | "pre_compact_enabled" | "post_compact_enabled" | "github_account" | "github_remote" | "pr_watch" | "ci_watch">> & {
   archived?: boolean;
   reference_paths?: Pick<ProjectReference, "path">[];
 };

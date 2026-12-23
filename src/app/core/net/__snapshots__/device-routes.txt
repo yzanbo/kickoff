@@ -14,6 +14,7 @@ GET /api/feed
 GET /api/notes/defaults
 GET /api/notes/search
 GET /api/notes/users
+GET /api/project-groups
 GET /api/projects
 GET /api/projects/:projectId/chats
 GET /api/projects/:projectId/git/worktrees

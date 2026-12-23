@@ -276,6 +276,10 @@
     "device": "none"
   },
   {
+    "route": "GET /api/project-groups",
+    "device": "open"
+  },
+  {
     "route": "GET /api/projects",
     "device": "open"
   },
@@ -792,6 +796,10 @@
     "device": "none"
   },
   {
+    "route": "PATCH /api/project-groups/:groupId",
+    "device": "none"
+  },
+  {
     "route": "PATCH /api/projects/:projectId",
     "device": "none"
   },
@@ -1017,6 +1025,10 @@
   },
   {
     "route": "POST /api/ports/stop",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/project-groups",
     "device": "none"
   },
   {
@@ -1493,6 +1505,10 @@
   },
   {
     "route": "PUT /api/meeting-recordings/:recordingId/speakers",
+    "device": "none"
+  },
+  {
+    "route": "PUT /api/project-groups/order",
     "device": "none"
   },
   {
