@@ -6,11 +6,14 @@ import { REVIEW_SIDE_LABELS, type FindingAnswer, type ReviewSide, type TaskRevie
 /** チップの名前（人が押して付け替えられるのでバッジではなくチップ） */
 export const findingChipLabel = (needsHuman: boolean): string => (needsHuman ? "人の判断が要る" : "AI に任せてよい");
 
+/** 大グループの側（仕様のあいだは仕様側、ほかは実装側） */
+const PHASE_SIDES: Record<TaskPhase, ReviewSide> = { spec: "spec", impl: "impl", review: "impl", done_checking: "impl", done: "impl", cancelled: "impl" };
+
 /**
- * 大グループの側（仕様のあいだは仕様側、ほかは実装側）。どのレビューにも属さない指摘を足したときの側と、直す範囲を決める
+ * 大グループの側。どのレビューにも属さない指摘を足したときの側と、直す範囲を決める
  * （実装中に仕様の問題に気づいたら、仕様作成へ戻して仕様レビューから進めるのが素直なので、足すときに側を選ぶ切り替えは置かない）
  */
-export const sideOfPhase = (phase: TaskPhase): ReviewSide => (phase === "spec" ? "spec" : "impl");
+export const sideOfPhase = (phase: TaskPhase): ReviewSide => PHASE_SIDES[phase];
 
 /** その側を直すときの範囲（仕様側は仕様側だけ: 仕様の段階ではコードを触らない。実装側は両方の側: 実装の段階では AI がコードも .md も直せる） */
 const SCOPES: Record<ReviewSide, readonly ReviewSide[]> = { spec: ["spec"], impl: ["spec", "impl"] };
@@ -89,7 +92,7 @@ export function checkAllViewOf(state: TaskState, findings: readonly Pick<TaskRev
   const open = findings.filter((f) => f.status === "open" && inFixScope(scope, f));
   if (open.length === 0) return null;
   const allChecked = open.every((f) => f.selected_for_fix);
-  const name = taskPhaseOf(state) === "spec" ? "仕様レビューの未対応をすべてチェック" : "未対応をすべてチェック";
+  const name = sideOfPhase(taskPhaseOf(state)) === "spec" ? "仕様レビューの未対応をすべてチェック" : "未対応をすべてチェック";
   return { label: allChecked ? "チェックをすべて外す" : `${name}（${open.length}）`, count: open.length, allChecked };
 }
 
