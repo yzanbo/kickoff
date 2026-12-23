@@ -38,7 +38,7 @@ export function describeActivity(event: Pick<ChatEvent, "type" | "data">): strin
 }
 
 /** 経過時間の文（作業中のチャットの時刻の代わりに出す。1 分未満は「作業中」だけ） */
-export function workingFor(startedAt: string | null, now = Date.now()): string {
+export function workingFor(startedAt: string | null, now: number): string {
   if (!startedAt) return "作業中";
   const minutes = Math.floor((now - new Date(startedAt).getTime()) / 60_000);
   if (minutes < 1) return "作業中";

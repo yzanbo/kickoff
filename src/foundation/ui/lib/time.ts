@@ -71,7 +71,7 @@ export function relativeTime(iso: string, { style = "long", now = Date.now() }: 
 }
 
 /** リセットまでの表示（5 時間枠は残り時間、週枠は日時） */
-export function formatReset(resetsAt: string | null, now = Date.now()): string | null {
+export function formatReset(resetsAt: string | null, now: number): string | null {
   if (!resetsAt) return null;
   const at = new Date(resetsAt);
   const diffMin = Math.max(0, Math.round((at.getTime() - now) / 60_000));
@@ -86,7 +86,7 @@ export function formatReset(resetsAt: string | null, now = Date.now()): string |
 }
 
 /** リセットまでの残りを短く（"3日後" / "5時間後" / "12分後"） */
-export function resetInShort(resetsAt: string | null, now = Date.now()): string | null {
+export function resetInShort(resetsAt: string | null, now: number): string | null {
   if (!resetsAt) return null;
   const min = Math.max(0, Math.round((new Date(resetsAt).getTime() - now) / 60_000));
   if (min >= 24 * 60) return `${Math.round(min / (24 * 60))}日後`;

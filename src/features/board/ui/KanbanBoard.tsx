@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import type { Chat } from "@shared/chat/types";
-import { useTicker } from "@/foundation/ui/hooks/useTicker";
 import { open } from "@/foundation/ui/navigation/open";
 import { panelKey } from "@/features/panel/ui";
 import { BoardColumnsToggle } from "./BoardColumnsToggle";
@@ -94,7 +93,6 @@ function KanbanContent({ projectId, menu, onOpen, drafts: allDrafts }: ViewProps
   const laneDrop = projectId === undefined ? undefined : layout.groupLanes ? "group" : layout.taskLanes ? "task" : undefined;
   // 「アーカイブ済み」も、アーカイブを含めて読み込んでから、下で絞り込む
   const { chats, loaded, error: loadError } = useChats({ projectId, archived: filters.archive !== "active" });
-  useTicker(30_000); // 経過時間の表示を進める
   const worktreeChoices = useWorktreeChoices(chats);
 
   // 絞り込んだチャットと下書き。全プロジェクトのボードでは、しまった（アーカイブした）・タグの絞り込みに合わないプロジェクトのものを出さない

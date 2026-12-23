@@ -4,7 +4,6 @@ import { memo } from "react";
 import type { SubagentEntry } from "@shared/chat/subagents";
 import { providerCan } from "@shared/ai/providers";
 import { cx } from "@/foundation/ui/lib/cx";
-import { TICK_ACTIVITY, useTicker } from "@/foundation/ui/hooks/useTicker";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { ClaudeMark } from "@/features/ai/ui";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
@@ -49,8 +48,6 @@ function SubagentCardView({ call, rel, renderScope }: CardProps) {
   const telling = usePortValue(nav?.tellOpen, (s) => s.has(key), false);
   const entry = view?.tree.byKey.get(key);
   const running = entry?.status === "running";
-  // 実行中は「最後の動き」の表示を進める
-  useTicker(running ? TICK_ACTIVITY : null);
   // 見出しを押したときの開き方（設定。右の欄を置けない画面では、いつも流れの中）
   const [openIn] = useSetting(chatSettings.subagentOpenIn);
   const { canWindow } = usePlaceCaps();

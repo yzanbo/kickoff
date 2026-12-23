@@ -1,5 +1,6 @@
 // 構造の検査（scripts/check-structure.mjs）の決まり。層と依存の向き（ルートの AGENTS.md）と機能の並び（下の FEATURES）を書く。
 // 違反は 1 つも残さない（基準線は持たない。決まりの例外は、その決まりに理由つきで書く）。禁じる書き方（patterns）・SQL・CSS の持ち主は、持ち主の側が足す
+import { UI_PATTERNS } from "./structure/uiPatterns.mjs";
 
 /**
  * @typedef {Object} StructureConfig
@@ -215,18 +216,8 @@ export default {
       forbid: [{ call: "setTimeout" }, { call: "setInterval" }, { member: "Date.now" }, { new: "Date", args: 0 }],
       message: "setTimeout・setInterval・Date.now()・new Date() を直に書かない（Clock を受けて clock.setTimeout・clock.now()・clock.iso() に）",
     },
-    // 画面の店は店の家族（createCell・createSignal・createRegistry・createStore）で書く。知らせの受け手の Set を手で持たない
-    {
-      name: "ui-store-family",
-      files: ["renderer"],
-      allow: [
-        "src/foundation/ui/store/**",
-        // まだ乗せ替えていない機能の手書きの店（乗せ替えたら、ここから外す）
-        ...["panel/ui/state/panelStore.ts", "projects/ui/toolPanel/useToolPanelWorktree.ts"].map((f) => `src/features/${f}`),
-      ],
-      forbid: [{ new: "Set", typeArgs: "() => void" }],
-      message: "知らせの受け手の Set を手で持たない（@/foundation/ui/store の createCell・createSignal・createRegistry か、店 createStore を使う）",
-    },
+    // 画面の店・時間で進む表示の書き方
+    ...UI_PATTERNS,
     // 画面のモデルは DOM を読まない（member は名前ごとにしか当たらないので、文字で見る）
     { name: "ui-model-no-dom", files: PURE_UI_MODELS, forbid: [{ text: "document." }, { text: "window." }], message: PURE_UI_MODEL_RULE },
     // 保存の宣言のファイルは群 storage だけを出す（起動の片付けが import.meta.glob で storage を集める）

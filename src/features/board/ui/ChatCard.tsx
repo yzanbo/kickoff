@@ -5,7 +5,8 @@ import { STATE_LOOKS } from "@shared/chat/stateLooks";
 import type { ProviderId } from "@shared/settings/types";
 import { ChatLabel, LinkedItemChip, type ChatTitleEditor, ChatTitleInput, StatusSlot } from "@/features/chat/ui";
 import { ModelName } from "@/features/ai/ui";
-import { formatFullDateTime, relativeTime } from "@/foundation/ui/lib/time";
+import { formatFullDateTime } from "@/foundation/ui/lib/time";
+import { RelativeTime } from "@/foundation/ui/kit/RelativeTime";
 import { WorktreeChip } from "@/foundation/ui/workplace/WorktreeChip";
 import { cardStatText } from "./cardFields";
 import { feedPlainText } from "./feed";
@@ -75,12 +76,12 @@ export function CardTimes({ chat, show, active: givenActive }: Pick<Props, "chat
     <>
       {show("created") && (
         <span className="card-stat" title={`作成 ${formatFullDateTime(chat.created_at)}`}>
-          作成 {relativeTime(chat.created_at)}
+          作成 <RelativeTime iso={chat.created_at} />
         </span>
       )}
       {show("active") && (
         <span className="card-time" title={formatFullDateTime(active)}>
-          {relativeTime(active)}
+          <RelativeTime iso={active} />
         </span>
       )}
     </>

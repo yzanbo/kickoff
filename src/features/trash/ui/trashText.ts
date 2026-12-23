@@ -2,7 +2,7 @@
 import { SESSION_KEPT_REASON_LABELS, TRASH_KEEP_DAYS, type TrashItem, type TrashKind, type TrashPurgeResult } from "@shared/trash/types";
 
 /** 消えるまでの残り（「あと 2 日 5 時間」「あと 3 時間」「あと 12 分」） */
-export function remainingText(expiresAt: string, now = Date.now()): string {
+export function remainingText(expiresAt: string, now: number): string {
   const min = Math.max(0, Math.floor((Date.parse(expiresAt) - now) / 60_000));
   const days = Math.floor(min / (24 * 60));
   const hours = Math.floor((min % (24 * 60)) / 60);
@@ -12,12 +12,12 @@ export function remainingText(expiresAt: string, now = Date.now()): string {
 }
 
 /** 行の残りの時間の所の文（消そうとして消せなかったものは、残りの時間の代わりに理由） */
-export function remainingLabel(item: Pick<TrashItem, "expires_at" | "kept_reason">, now = Date.now()): string {
+export function remainingLabel(item: Pick<TrashItem, "expires_at" | "kept_reason">, now: number): string {
   return item.kept_reason ? `まだ消せません（${SESSION_KEPT_REASON_LABELS[item.kept_reason]}）` : remainingText(item.expires_at, now);
 }
 
 /** 残りの時間の所の吹き出し（消せなかったものは、消す時刻を過ぎていれば試し直していることを、まだなら、その時刻から試すことを言う） */
-export function expiryTitle(item: Pick<TrashItem, "expires_at" | "kept_reason">, now = Date.now()): string {
+export function expiryTitle(item: Pick<TrashItem, "expires_at" | "kept_reason">, now: number): string {
   const at = new Date(item.expires_at).toLocaleString();
   if (!item.kept_reason) return `${at} に消えます`;
   return Date.parse(item.expires_at) <= now ? `${at} に消す予定でした。1 時間ごとに試し直します` : `${at} を過ぎたら、1 時間ごとに試し直します`;

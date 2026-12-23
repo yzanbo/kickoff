@@ -1,6 +1,5 @@
 import { COMMON_NOTES_TRASH_ITEM_NAME } from "@shared/notes/settingsNames";
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
-import { useTicker } from "@/foundation/ui/hooks/useTicker";
 import { EmptyTrashButton, TrashRow, useProjectTrash } from "@/features/trash/ui";
 import { useProjects } from "@/features/projects/ui";
 import { useCommonNotes } from "@/features/notes/ui/commonNotes";
@@ -15,7 +14,6 @@ export function CommonNotesTrash() {
   const { data } = useProjectTrash(ready ? common.projectId : 0, ready);
   // 元の場所を共通のノートのフォルダからの場所で出す（共通の本体は作業フォルダなので、ノートのフォルダ note_dir を使う）
   const dir = useProjects().projectsById.get(ready ? common.projectId : 0)?.note_dir ?? undefined;
-  useTicker(60_000);
   if (!ready || !data?.length) return null;
   return (
     <section className="section">

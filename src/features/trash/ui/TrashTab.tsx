@@ -5,7 +5,6 @@ import { TRASH_KEEP_DAYS } from "@shared/trash/types";
 import { useProjectTrash } from "@/features/trash/ui/stores/trash";
 import { EmptyState } from "@/foundation/ui/kit/EmptyState";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
-import { useTicker } from "@/foundation/ui/hooks/useTicker";
 import { useRevealRequest } from "@/foundation/ui/kit/reveal";
 import { EmptyTrashButton, TrashRow } from "./TrashRow";
 
@@ -38,8 +37,6 @@ export function TrashTab({
     data,
     taken: onRevealTaken,
   });
-  // 残りの時間を描き直す
-  useTicker(60_000);
   const items = data ?? [];
   return (
     <div className="trash-tab">

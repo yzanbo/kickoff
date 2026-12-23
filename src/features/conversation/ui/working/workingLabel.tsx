@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { TICK_SECOND, useTicker } from "@/foundation/ui/hooks/useTicker";
+import { TICK_ACTIVITY, TICK_SECOND, useNow } from "@/foundation/ui/hooks/useNow";
 import type { ChatEvent } from "@shared/chat/chatEvent";
 import type { ChatLive } from "@shared/chat/chatLive";
 import type { Chat } from "@shared/chat/types";
@@ -62,8 +62,9 @@ export function workingLabel(chat: Chat, last: TimelineItem | undefined, streami
 
 /** 長く動きのないサブエージェントを、作業中の行で知らせる（「サブエージェント『調査』が 12 分動いていません（ほか 1 件）」） */
 function StalledAgentsLabel({ agents }: { agents: SubagentEntry[] }) {
+  const now = useNow(TICK_ACTIVITY);
   const [first] = agents;
-  const minutes = activityOf(first.lastActivityAt).minutes;
+  const minutes = activityOf(first.lastActivityAt, now).minutes;
   return (
     <span className="activity-stalled">
       サブエージェント「{first.description}」が {minutes} 分動いていません{agents.length > 1 ? `（ほか ${agents.length - 1} 件）` : ""}
@@ -88,8 +89,8 @@ const THINKING_WORDS: [number, string][] = [
 ];
 
 function ThinkingWords({ since }: { since: string | null }) {
-  useTicker(TICK_SECOND);
-  const ms = since ? Date.now() - new Date(since).getTime() : 0;
+  const now = useNow(TICK_SECOND);
+  const ms = since ? now - new Date(since).getTime() : 0;
   return <>{THINKING_WORDS.find(([after]) => ms >= after)![1]}</>;
 }
 

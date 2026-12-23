@@ -3,6 +3,7 @@ import { CornerDownRight, GitBranch, MessageSquare, PanelRight, Reply } from "lu
 import { useMemo } from "react";
 import type { SubagentEntry } from "@shared/chat/subagents";
 import { isSubagentTool } from "@shared/ai/claudeTools";
+import { TICK_ACTIVITY, useNow } from "@/foundation/ui/hooks/useNow";
 import { cx } from "@/foundation/ui/lib/cx";
 import { formatDuration, formatFullStamp, formatStampRange, formatStampRangeWithRunTime, formatStampRunTime } from "@/foundation/ui/lib/time";
 import { ClaudeMark } from "@/features/ai/ui";
@@ -147,6 +148,8 @@ export function SubagentTime({ entry }: { entry: SubagentEntry }) {
 
 /** 実行中のいまの動き（いちばん新しいツールの呼び出し。子孫のものは「洗い出し › 検索: …」）と、最後の動きからの時間（トークン数・ツールの回数は時刻に乗せたとき） */
 export function NowLine({ entry, view, rel }: { entry: SubagentEntry; view: SubagentsView; rel: (s: string) => string }) {
+  // 「最後の動き」の表示を進める
+  const now = useNow(TICK_ACTIVITY);
   const latest = useMemo(() => latestActivity(view.tree, entry.key, view.events), [view.tree, entry.key, view.events]);
   // いちばん新しいのが入れ子のサブエージェントの起動で、その子の中の記録が届かないとき（孫の中の手順は Claude Code が送らない）は、
   // 子の途中経過（最後のツール）を出す
@@ -157,7 +160,7 @@ export function NowLine({ entry, view, rel }: { entry: SubagentEntry; view: Suba
       : latest
         ? `${latest.by ? `${latest.by.description} › ` : ""}${toolText().describeTool(latest.use.data.name, (latest.use.data.input ?? {}) as Record<string, unknown>)}`
         : (entry.lastTool ?? "準備しています");
-  const activity = activityOf(entry.lastActivityAt);
+  const activity = activityOf(entry.lastActivityAt, now);
   const note = activityText(activity, entry.pendingTool);
   return (
     <span className="subagent-card-what">

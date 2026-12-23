@@ -2,7 +2,7 @@
 // 止める・話者の名前・話者を分け直す・AI でまとめる。録音のノートでなければ何も描かない
 import "./RecordingBanner.css";
 import { errorMessage } from "@shared/foundation/errors";
-import { TICK_SECOND, useTicker } from "@/foundation/ui/hooks/useTicker";
+import { TICK_SECOND, useNow } from "@/foundation/ui/hooks/useNow";
 import { alert } from "@/foundation/ui/kit/ask";
 import { Notice } from "@/foundation/ui/kit/Notice";
 import type { NoteBannerProps } from "@/features/notes/ui";
@@ -18,9 +18,9 @@ export function RecordingBanner({ projectId, area, path, askChat, play }: NoteBa
   const recording = recordings?.recording;
   const status = useMeetingRecordingStatus().data;
   const canRecount = status?.can_recount ?? false;
-  useTicker(recording?.state === "recording" ? TICK_SECOND : null);
+  const now = useNow(recording?.state === "recording" ? TICK_SECOND : null);
   if (!recordings || !recording) return null;
-  const banner = bannerOf(recording, Date.now(), area === "ai_hidden", status?.current ?? null);
+  const banner = bannerOf(recording, now, area === "ai_hidden", status?.current ?? null);
   // 人数は任せて分け直す（人数を入れて分け直すのは話者の名前の欄）
   const rediarizeAll = () => rediarize(recording.id, { mic: null, app: null }).catch((e: unknown) => alert("話者を分け直せませんでした", errorMessage(e)));
   const summarize = banner.summarize;

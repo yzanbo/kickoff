@@ -3,7 +3,7 @@ import type { ChatEvent } from "@shared/chat/chatEvent";
 import type { ChatLive } from "@shared/chat/chatLive";
 import type { Chat } from "@shared/chat/types";
 import type { SubagentEntry } from "@shared/chat/subagents";
-import { TICK_ACTIVITY, useTicker } from "@/foundation/ui/hooks/useTicker";
+import { TICK_ACTIVITY, useNow } from "@/foundation/ui/hooks/useNow";
 import type { TimelineItem } from "@/features/conversation/ui/timelineItems";
 import { workingLabel } from "./workingLabel";
 import { activityOf, latestOf, stalledAgents } from "@/features/chat/ui";
@@ -35,14 +35,14 @@ export function useWorkingStatus({
   agents: SubagentEntry[];
   busy: boolean;
 }): ReactNode | null {
-  useTicker(busy ? TICK_ACTIVITY : null);
+  const now = useNow(busy ? TICK_ACTIVITY : null);
   if (!busy) return null;
   // 書いている途中の返答が最後に届いた時刻は、描くときにチャットの店から読む（作業中は 15 秒ごとに描き直す）
   const streamedAt = lastStreamedAt();
   const running = agents.filter((s) => s.status === "running");
   const activity = {
-    parent: activityOf(latestOf(events.at(-1)?.created_at, streamedAt, chat.turn_started_at, ...running.map((s) => s.lastActivityAt))),
-    stalled: stalledAgents(agents),
+    parent: activityOf(latestOf(events.at(-1)?.created_at, streamedAt, chat.turn_started_at, ...running.map((s) => s.lastActivityAt)), now),
+    stalled: stalledAgents(agents, now),
   };
   return workingLabel(chat, last, streaming, live, running.length, activity);
 }

@@ -7,6 +7,7 @@ import { formatBytes } from "@shared/foundation/text/bytes";
 import { open } from "@/foundation/ui/navigation/open";
 import { formatDayTime } from "@/foundation/ui/lib/time";
 import { Tag } from "@/foundation/ui/kit/Tag";
+import { useNow } from "@/foundation/ui/hooks/useNow";
 import { useAction } from "@/foundation/ui/hooks/useAction";
 import { trashKindView, type TrashKindView } from "./points";
 import { emptyTrash, purgeFromTrash, restoreFromTrash } from "./trashActions";
@@ -35,6 +36,8 @@ function TrashBy({ item, By }: { item: TrashItem; By: TrashKindView["By"] }) {
 
 /** ゴミ箱の 1 行（repoPath はプロジェクトのフォルダ = 元の場所をそこからの場所で出す） */
 export function TrashRow({ item, repoPath }: { item: TrashItem; repoPath?: string }) {
+  // 消えるまでの残りの表示を進める
+  const now = useNow(60_000);
   const view = trashKindView(item.kind);
   const Icon = view?.icon(item) ?? File;
   // 元の場所（プロジェクトフォルダの中ならそこから。名前だけと同じ = プロジェクトフォルダのいちばん上なら出さない）
@@ -60,8 +63,8 @@ export function TrashRow({ item, repoPath }: { item: TrashItem; repoPath?: strin
             {view?.trashedSuffix}
           </span>
           {item.size !== null && <span>{formatBytes(item.size)}</span>}
-          <span className="trash-row-remaining" title={expiryTitle(item)}>
-            {remainingLabel(item)}
+          <span className="trash-row-remaining" title={expiryTitle(item, now)}>
+            {remainingLabel(item, now)}
           </span>
         </div>
       </div>

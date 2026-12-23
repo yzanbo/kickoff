@@ -1,8 +1,9 @@
 import { Pin } from "lucide-react";
 import type { ReactNode } from "react";
 import type { AgentState, Chat } from "@shared/chat/types";
-import { useTicker } from "@/foundation/ui/hooks/useTicker";
-import { formatDayTime, relativeTime } from "@/foundation/ui/lib/time";
+import { TICK_RELATIVE, useNow } from "@/foundation/ui/hooks/useNow";
+import { RelativeTime } from "@/foundation/ui/kit/RelativeTime";
+import { formatDayTime } from "@/foundation/ui/lib/time";
 import { useChatActivity, workingFor } from "@/features/chat/ui";
 
 /**
@@ -52,18 +53,18 @@ export function ChatRowTime({ chat, state }: { chat: Chat; state: AgentState }) 
   if (state === "running") return <RunningTime chat={chat} />;
   return (
     <span className="chat-row-time" title={formatDayTime(chat.active_at)}>
-      {relativeTime(chat.active_at, { style: "short" })}
+      <RelativeTime iso={chat.active_at} style="short" />
     </span>
   );
 }
 
 function RunningTime({ chat }: { chat: Chat }) {
-  useTicker(30_000);
+  const now = useNow(TICK_RELATIVE);
   const activity = useChatActivity(chat.id);
   const since = chat.turn_started_at ?? chat.active_at;
   return (
     <span className="chat-row-time running" title={`${activity ?? "作業中"}\n始めた時刻: ${formatDayTime(since)}`}>
-      {workingFor(since)}
+      {workingFor(since, now)}
     </span>
   );
 }

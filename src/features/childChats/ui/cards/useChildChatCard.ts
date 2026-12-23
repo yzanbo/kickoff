@@ -2,7 +2,7 @@
 import { childCardRunSpec, parentRunSpec } from "@shared/ai/runSpec";
 import type { Chat } from "@shared/chat/types";
 import { cardActionOf, cardLineOf, isFoldedCard } from "@shared/childChats/cardModel";
-import { TICK_ACTIVITY, useTicker } from "@/foundation/ui/hooks/useTicker";
+import { TICK_ACTIVITY, TICK_RELATIVE, useNow } from "@/foundation/ui/hooks/useNow";
 import { formatClock, formatDuration, formatFullStamp, relativeTime } from "@/foundation/ui/lib/time";
 import { formatTokens } from "@/foundation/ui/lib/format";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
@@ -27,8 +27,8 @@ export function useChildChatCard(chat: Chat, parentId: number) {
   const parentModels = useModels(parent?.provider);
   const archived = Boolean(chat.archived_at);
   const running = state === "running";
-  // 作業中は、かかっている時間の表示を進める
-  useTicker(running ? TICK_ACTIVITY : null);
+  // かかっている時間・最後に動いてからの時間の表示を進める
+  const now = useNow(running ? TICK_ACTIVITY : TICK_RELATIVE);
   // 畳んだカードを広げたか
   const [expanded, setExpanded] = useTimelineOpen(parentId, openKey.childCard(chat.id));
   const foldable = isFoldedCard(state, card, archived);
@@ -55,7 +55,7 @@ export function useChildChatCard(chat: Chat, parentId: number) {
     spec: childCardRunSpec(chat, card?.runtime ?? null, models, card?.effort ?? null),
     parentSpec: parent ? parentRunSpec(parent, parentRuntime, parentModels) : null,
     // 作業中は「始めた時刻〜 · かかっている時間」、待っている・終わったものは最後に動いてからの時間（どのくらい放っておいたか）
-    time: running ? `${formatClock(startedAt)}〜 · ${formatDuration(Math.max(0, Date.now() - Date.parse(startedAt)))}` : relativeTime(lastAt),
+    time: running ? `${formatClock(startedAt)}〜 · ${formatDuration(Math.max(0, now - Date.parse(startedAt)))}` : relativeTime(lastAt, { now }),
     details: [
       `作った時刻 ${formatFullStamp(chat.created_at)}`,
       `最後の動き ${formatFullStamp(lastAt)}`,
