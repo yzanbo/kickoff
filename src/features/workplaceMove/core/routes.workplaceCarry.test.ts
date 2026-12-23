@@ -51,13 +51,15 @@ test("そのまま入ったときも控えを残す（退避の一覧には残�
 const TOUCHED: [string, (ctx: Ctx, wt: string) => void][] = [
   ["変更した", (_ctx, wt) => fs.writeFileSync(path.join(wt, "a.txt"), "ほかの変更\n")],
   ["新しいファイルを足した", (_ctx, wt) => fs.writeFileSync(path.join(wt, "other.txt"), "ほか\n")],
+  ["無視しているファイルを足した", (_ctx, wt) => fs.writeFileSync(path.join(wt, "secret.env"), "ほか\n")],
+  ["同じコミットのほかのブランチに切り替えた", (_ctx, wt) => void gitIn(wt)("switch", "-q", "-c", "feat/keep")],
   ["コミットした", (_ctx, wt) => commitFile(wt, "other.txt", "ほか\n", "ほか")],
   ["ほかのチャットの作業場所になった", (ctx, wt) => void ctx.store.chats.create({ project_id: ctx.project.id, provider: "claude", title: "ほか", status: "completed", worktree_path: wt })],
 ];
 
 for (const [name, touch] of TOUCHED) {
   test(`移せなかったとき、作ったワークツリーをその間にほかの人が使っていたら（${name}）、消さずに残して知らせる。持っていった変更は元の場所へ戻す`, async () => {
-    const { ctx, chatId, repo, git, write } = await movable({ "a.txt": "a\n", "b.txt": "b\n" });
+    const { ctx, chatId, repo, git, write } = await movable({ "a.txt": "a\n", "b.txt": "b\n", ".gitignore": "*.env\n" });
     write("b.txt", "mine\n");
     let wt = "";
     ctx.provider.onCopy = () => {

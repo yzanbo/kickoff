@@ -90,11 +90,21 @@ test("本体に取り出す: 本体のブランチを PR のブランチ（ほ�
   assert.equal(git("rev-parse", "--abbrev-ref", "HEAD").trim(), "pr-9");
 });
 
-test("大文字・小文字だけ違うブランチが手元にあれば、それを PR のものとして使わずに断る", async () => {
-  const { local, git } = setupRemote();
-  git("branch", "Fix", "main");
-  const pr = { number: 1, head_ref: "fix", head_repo: "acme/app" };
-  await assert.rejects(checkoutPullWorktree(local, pr, [remote("origin", "acme/app")], "origin", remoteGit, creator(local)), /「fix」は、いまあるブランチ「Fix」と大文字・小文字だけが違います[\s\S]*名前を変えてから/);
-  await assert.rejects(checkoutPullMain(local, pr, [remote("origin", "acme/app")], "origin", remoteGit), /大文字・小文字だけ/);
-  assert.equal(git("branch", "--show-current").trim(), "main");
-});
+for (const [name, mine, theirs] of [["同じ名前", "Fix", "fix"], ["「/」の前だけ", "Topic/other", "topic/fix"]]) {
+  test(`大文字・小文字だけ違うブランチ（${name}）が手元にあれば、それを PR のものとして使わず、pr-N で取り出して元のブランチを追いかける`, async () => {
+    const { local, git } = setupRemote();
+    git("push", "-q", "origin", "origin/fix:refs/heads/topic/fix");
+    git("branch", mine, "main");
+    const remotes = [remote("origin", "acme/app")];
+    const pr = { number: 1, head_ref: theirs, head_repo: "acme/app" };
+    const made = await checkoutPullWorktree(local, pr, remotes, "origin", remoteGit, creator(local));
+    assert.equal(made.branch, "pr-1");
+    assert.equal(fs.readFileSync(path.join(made.path, "a.txt"), "utf8"), "fixed\n");
+    assert.equal(git("rev-parse", "--symbolic-full-name", "pr-1@{upstream}").trim(), `refs/remotes/origin/${theirs}`);
+    assert.equal((await checkoutPullWorktree(local, pr, remotes, "origin", remoteGit, creator(local))).path, made.path, "2 回目はあるものを返す");
+    await assert.rejects(checkoutPullMain(local, pr, remotes, "origin", remoteGit), /pr-1 はワークツリー.*本体には取り出せません/);
+    // CI の実行から来て PR がなければ、付ける名前がない
+    await assert.rejects(checkoutPullMain(local, { ...pr, number: 0 }, remotes, "origin", remoteGit), /大文字・小文字だけが違います[\s\S]*名前を変えてから/);
+    assert.equal(git("branch", "--show-current").trim(), "main");
+  });
+}
