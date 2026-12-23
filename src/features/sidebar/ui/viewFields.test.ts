@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { BASE_COMBO } from "@shared/foundation/testing/combos";
+import { viewNameRefusal } from "@/foundation/ui/lib/namedViews";
 import { storage } from "./storage";
 import { sidebarOrderCombos, sidebarViewCombos, sidebarViewValues } from "./testing";
 import {
@@ -58,15 +59,24 @@ test("sameSidebarViewState: 要対応がオフどうしなら、出し方 × 並
   assert.equal(sameSidebarViewState(base, { ...base, chatCompact: true }), false);
 });
 
-test("activeSidebarView: いまの見え方に合う、いちばん前のビュー", () => {
+test("activeSidebarView: いまの見え方に合うビュー（同じ見え方のビューが並んでいれば、最後に選んだもの）", () => {
   const views = [view("1", { layout: "rail" }), view("2"), view("3")];
-  assert.equal(activeSidebarView(views, base)?.id, "2");
-  assert.equal(activeSidebarView(views, { ...base, grouping: "none" }), undefined);
+  // 設定の「新しいビュー」は、いまの見え方（2 と同じ）で 3 を足して選ぶ。2 に印が付くと、3 の中身を変えてもサイドバーに当たらない
+  assert.equal(activeSidebarView(views, base, "3")?.id, "3");
+  assert.equal(activeSidebarView(views, base, "2")?.id, "2");
+  // 最後に選んだビューが、いまの見え方に合わない・もうない・まだ選んでいない → 合うもののうち、いちばん前
+  for (const selected of ["1", "消したビュー", ""]) assert.equal(activeSidebarView(views, base, selected)?.id, "2", selected);
+  assert.equal(activeSidebarView(views, { ...base, grouping: "none" }, "3"), undefined);
 });
 
-test("newSidebarViewName: 同じ名前のない番号", () => {
+test("newSidebarViewName: 同じ名前のない番号（同じ名前かは、名前を付けるときと同じ決まりで見る）", () => {
+  const named = (...names: string[]) => names.map((name, i) => ({ ...view(`${i}`), name }));
   assert.equal(newSidebarViewName([]), "ビュー 1");
-  assert.equal(newSidebarViewName([{ ...view("1"), name: "ビュー 1" }, { ...view("2"), name: "ビュー 3" }]), "ビュー 2");
+  assert.equal(newSidebarViewName(named("ビュー 1", "ビュー 3")), "ビュー 2");
+  // 全角の数字・空白、前後の空白が違うだけの名前は、同じ名前（番号だけ見て選ぶと、付けられない名前のビューができる）
+  const views = named("ビュー １", "ビュー　2", " ビュー 3 ");
+  assert.equal(newSidebarViewName(views), "ビュー 4");
+  assert.equal(viewNameRefusal(views, newSidebarViewName(views)), null);
 });
 
 test("初めのビュー: 標準・コンパクト・要対応の順で、どれも読め、利用者が示した形", () => {
