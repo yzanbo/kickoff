@@ -2,6 +2,7 @@
 import { placeKey } from "@shared/meetingRecording/places";
 import { FIRST_RECORDING_SOURCE, type MeetingRecordingPlace, type MeetingRecordingSource, type MeetingRecordingStatus, type MeetingRecordingSummary } from "@shared/meetingRecording/types";
 import { readNoteArea, type NoteArea } from "@shared/notes/areas";
+import type { NoteRowMark } from "@/features/notes/ui";
 import { afterStopWork } from "@shared/meetingRecording/noteRecordings";
 import { audioPathFor } from "@shared/meetingRecording/transcript";
 
@@ -42,6 +43,27 @@ export function withRecording(status: MeetingRecordingStatus, recording: Meeting
   const others = status.after_stop.filter((r) => !same(r));
   return { ...status, current, after_stop: working ? [...others, recording].sort((a, b) => a.id - b.id) : others };
 }
+
+const BUSY_LABELS: Record<NonNullable<ReturnType<typeof afterStopWork>>, string> = {
+  saving: "会議の録音を保存しています",
+  analyzing: "話者を分析中",
+  retranscribing: "文字を起こし直しています",
+};
+
+/** ノートの一覧の行の印（place は placeKey。その置き場所の、録っているノートと、止めたあとの続きの途中のノート） */
+export function rowMarksAt(place: string, status: MeetingRecordingStatus | undefined): NoteRowMark[] {
+  const marks: NoteRowMark[] = [];
+  for (const r of status ? [...(status.current ? [status.current] : []), ...status.after_stop] : []) {
+    if (placeKey(r.place) !== place) continue;
+    const work = afterStopWork(r);
+    if (r.state === "recording") marks.push({ path: r.note_path, kind: "live", label: "会議の録音中" });
+    else if (work) marks.push({ path: r.note_path, kind: "busy", label: BUSY_LABELS[work] });
+  }
+  return marks;
+}
+
+export const sameRowMarks = (a: readonly NoteRowMark[], b: readonly NoteRowMark[]) =>
+  a.length === b.length && a.every((m, i) => m.path === b[i].path && m.kind === b[i].kind && m.label === b[i].label);
 
 /** ノートの欄（プロジェクトと置き場）の置き場所（共通のノートの欄は common、AI に見せないノートは hidden） */
 export function placeOfSection(projectId: number, area: NoteArea, common: boolean): MeetingRecordingPlace {

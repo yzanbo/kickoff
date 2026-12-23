@@ -195,7 +195,7 @@ function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, a
       {find}
       <header ref={headRef} className={cx("note-head bar", headFit.className)}>
         <NoteTitleField path={path} title={title} savedTitle={savedTitle} onTitle={setTitle} onSave={save} editMenu={editMenu} readOnly={readOnly} />
-        {readOnly ? <NoteReadOnlyTag /> : <NoteSaveState status={doc.status} titleChanged={titleChanged} shown={doc.initial !== null} savable={doc.initial !== null} onSave={saveNow} />}
+        {readOnly ? <NoteReadOnlyTag tip={hiddenFile ? undefined : (extras.lock ?? undefined)} /> : <NoteSaveState status={doc.status} titleChanged={titleChanged} shown={doc.initial !== null} savable={doc.initial !== null} onSave={saveNow} />}
         {!headFit.moveAll && viewKind && <NoteViewToggle kind={viewKind} value={view} onChange={setView} />}
         {!headFit.moveAll && drawioEdit && <DrawioEditToggle editing={drawioEdit.editing} onChange={drawioEdit.set} />}
         {!headFit.moveAll && addToChat && <IconButton icon={AddToChat} label={addToChat.label} title={addToChat.title} onClick={addToChat.run} />}
