@@ -12,6 +12,7 @@ import type { ChatRunPort, TurnContributor, ChatStoreDeps } from "@/features/cha
 import type { WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
 import { AiWorktreeFinish } from "./aiFinish";
 import { AllChangesCounter } from "./allChanges";
+import { WorktreeBaseStatuses } from "./bases/facts";
 import { WorktreeBaseRecords } from "./bases/record";
 import { registerBranchTrash } from "./branchTrash";
 import { WorktreeCleanups } from "./cleanup";
@@ -101,10 +102,10 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
     const id = unwatchedProject(event);
     if (id !== null) headWatch.unwatch(id);
   });
-  const service = new WorktreeService({ store: { ...stores, chats }, envs, bases, headWatch, runner: deps.chat.runner, providers: deps.ai.providers });
+  const service = new WorktreeService({ store: { ...stores, chats }, envs, bases, baseStatuses: new WorktreeBaseStatuses(bases), headWatch, runner: deps.chat.runner, providers: deps.ai.providers });
   const create = service.create.bind(service);
-  // 全変更の数（一覧は画面と同じ service.list = HEAD の見張りも合わせる）
-  const counter = new AllChangesCounter({ list: (project) => service.list(project) });
+  // 全変更の数（HEAD の見張りは画面の一覧と同じに合わせる）
+  const counter = new AllChangesCounter({ list: (project) => service.places(project) });
   // 消す（消す前の確かめ・フォルダごとゴミ箱に 3 日・チャットを本体へ・実行環境を空ける）と、AI の後始末（ワークツリー自身のチャットからは予約）
   const worktreeEvents = createWorktreeEvents();
   const mergeChecks: MergeCheck[] = [];

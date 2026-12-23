@@ -27,6 +27,12 @@ export class WorktreeBaseRecords {
     return this.quietly("読めませんでした", async () => this.store.get(await repoKey(dir), branch) ?? null);
   }
 
+  /** リポジトリの全部の記録（ブランチの名前 → 記録。読めなければ空） */
+  async all(dir: string): Promise<ReadonlyMap<string, WorktreeBaseRow>> {
+    const rows = await this.quietly("読めませんでした", async () => this.store.list(await repoKey(dir)));
+    return new Map(rows?.map((row) => [row.branch, row]));
+  }
+
   /**
    * ワークツリーを作ったあとの記録。新しく作ったら書き換える（ブランチから外れたコミットから作ったなら、比べる元のブランチがないので消す）。
    * もうあるブランチを取り出したなら、記録のコミットを含まないときだけ消す（名前を使い回した別のブランチ。調べられなければ残す）

@@ -38,7 +38,7 @@ export function worktreeRoutes({ projectParam, service, remover, connectionsIn, 
     // 作ったら、ポートの範囲と組の名前を割り当てる（ワークツリーの実行環境）
     "POST /api/projects/:projectId/git/worktrees": {
       body: z.object({ branch: branchName, base: worktreeBaseSchema.nullable().default(null) }),
-      run: async ({ projectId: project, body }) => service.present(project.id, (await service.create(project, body.branch, { base: body.base })).list),
+      run: async ({ projectId: project, body }) => service.present(project, (await service.create(project, body.branch, { base: body.base })).list),
     },
     "POST /api/projects/:projectId/git/worktrees/env-setup": { body: z.object({ path: folderPath }), run: ({ projectId, body }) => service.startEnvSetup(projectId, body.path) },
     // 消す前の確かめ（コミットしていない変更・プッシュしていないコミット・開いている内蔵ターミナル）と、このワークツリーの DB から作った接続（消す確認の「この接続も消す」。名前だけ）
@@ -78,7 +78,7 @@ export function worktreeRoutes({ projectParam, service, remover, connectionsIn, 
           windowId: body.window_id,
           ...(body.seen_branch !== undefined ? { seen: { branch: body.seen_branch } } : {}),
         });
-        return { worktrees: service.present(project.id, worktrees), cleanup_id: cleanupId, warning };
+        return { worktrees: await service.present(project, worktrees), cleanup_id: cleanupId, warning };
       },
     },
   });

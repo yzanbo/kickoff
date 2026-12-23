@@ -12,6 +12,7 @@ import { asInvalid, Invalid } from "@/foundation/core/errors";
 import type { ResolvedBase } from "@/foundation/core/workplace/bases";
 import { assertBranchName } from "@/foundation/core/workplace/reads";
 import { listWorktrees } from "@/foundation/core/workplace/worktrees";
+import type { WorktreeBaseStatuses } from "./bases/facts";
 import { worktreeOriginOf } from "./bases/origin";
 import type { WorktreeBaseRecords } from "./bases/record";
 import { branchSuggestPrompt, parseBranchSuggestions } from "./branchSuggest";
@@ -26,6 +27,7 @@ export interface WorktreeServiceDeps {
   store: Pick<WorktreeStores, "worktreeColors"> & Pick<ChatStoreDeps, "chats">;
   envs: WorktreeEnvService;
   bases: WorktreeBaseRecords;
+  baseStatuses: Pick<WorktreeBaseStatuses, "attach">;
   headWatch: HeadWatch;
   runner: ChatRunPort;
   /** ブランチ名の案を聞く AI */
@@ -43,21 +45,30 @@ export interface CreatedWorktree {
 export class WorktreeService {
   constructor(private readonly deps: WorktreeServiceDeps) {}
 
-  /** 画面に返す一覧（ワークツリーの実行環境と作業場所の色を付ける） */
-  present(projectId: number, list: GitWorktree[]): GitWorktree[] {
-    return attachWorktreeHues(this.deps.store, projectId, this.deps.envs.attach(projectId, list));
+  /**
+   * 画面に返す一覧（ワークツリーの実行環境・作業場所の色・元のブランチの様子を付ける。一覧を返す所はどれもここを通す = 答えによって元の行が出たり消えたりしないように）。
+   * 実行環境は待つ前に付ける（一覧にないフォルダの覚えを消すので、Git を待つ間に足したワークツリーの分まで消さないため）
+   */
+  async present(project: Project, list: GitWorktree[]): Promise<GitWorktree[]> {
+    const dressed = attachWorktreeHues(this.deps.store, project.id, this.deps.envs.attach(project.id, list));
+    return this.deps.baseStatuses.attach(project.repo_path, dressed);
   }
 
   /**
-   * 画面の一覧。Git の作業場所を持たないプロジェクト（Git で管理していないフォルダ・共通）は、ワークツリーのないもの（空）として返す
+   * 作業場所の一覧（画面に出すものは付けない。全変更の数が使う）。Git の作業場所を持たないプロジェクト（Git で管理していないフォルダ・共通）は、ワークツリーのないもの（空）として返す
    * （Git の状態の repo: false と同じ扱い。失敗にすると、画面が取り直し続ける。画面は一覧が空なら作業場所を選ばせない）。
    * HEAD の見張りを一覧に合わせる（ブランチを替えた・コミットした・プッシュした・ワークツリーを足した消したら worktrees_changed で知らせ、画面が取り直す）
    */
-  async list(project: Project): Promise<GitWorktree[]> {
+  async places(project: Project): Promise<GitWorktree[]> {
     if (!(await hasGitWorkplace(project))) return [];
     const list = await listWorktrees(project.repo_path);
     await this.deps.headWatch.watch(project.id, project.repo_path, list);
-    return this.present(project.id, list);
+    return list;
+  }
+
+  /** 画面の一覧 */
+  async list(project: Project): Promise<GitWorktree[]> {
+    return this.present(project, await this.places(project));
   }
 
   /**
@@ -112,6 +123,6 @@ export class WorktreeService {
     );
     const input = await envs.setupInput(project, worktree);
     const chat = await runner.start({ projectId: project.id, prompt: envSetupPrompt(input), title: envSetupTitle(input.label), worktreePath: folder, untrackedOnly: true });
-    return { chat, worktrees: this.present(project.id, list) };
+    return { chat, worktrees: await this.present(project, list) };
   }
 }

@@ -12,7 +12,7 @@ const PARALLEL = 4;
 
 export interface AllChangesDeps {
   /**
-   * 作業場所の一覧（本体が先。Git の作業場所を持たないプロジェクトは空）。WorktreeService.list を渡す
+   * 作業場所の一覧（本体が先。Git の作業場所を持たないプロジェクトは空）。WorktreeService.places を渡す
    * （HEAD の見張りも一覧に合わせるので、全変更で数えたプロジェクトのブランチの切り替え・コミット・プッシュは worktrees_changed で届く。見張りはアーカイブ・削除まで残る）
    */
   list(project: Project): Promise<GitWorktree[]>;

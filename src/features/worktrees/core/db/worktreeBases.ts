@@ -15,6 +15,8 @@ export function createWorktreeBaseStore(db: DatabaseSync) {
   const remove = (repo: string, branch: string): void => void db.prepare(`DELETE FROM worktree_bases WHERE ${AT}`).run(repo, branch);
   return {
     get: (repo: string, branch: string): WorktreeBaseRow | undefined => rows.one(AT, [repo, branch]),
+    /** そのリポジトリの全部のブランチの記録 */
+    list: (repo: string): WorktreeBaseRow[] => rows.list("repo = ?", [repo]),
     /** 書く（同じ名前のブランチの前の記録は、見つけた PR も含めて置き換える = 名前を使い回した別のブランチ） */
     put: (row: Omit<WorktreeBaseRow, "created_at">): void =>
       tx(db, () => {
