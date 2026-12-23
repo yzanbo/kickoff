@@ -6,9 +6,9 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | TSK-001 | ツールパネルの「タスク」（ノートの「タスク/番号_名前」と DB の組。番号は使い回さない） | tasks | T:tasks/routes,tasks/names,M |
-| TSK-002 | 「タスク候補」と「タスク」の大見出し（タスクは大グループの見出し（件数・畳める・タスクのあるものだけ。完了・取消ははじめ畳む）の下に、タスクのある状態の小見出しを流れの順（完了確認・完了・取消は行を直に）。行に番号・進み・押されていない確かめのベル・取消の理由。候補の行はファイルのアイコン） | tasks | T:boardModel,flow,M |
+| TSK-002 | 「タスク」「タスク候補」のタブ（最後に見たタブを覚える・検索中は両方を出す・見ていないタブに確かめ、取り込み待ち、見えているチャットのタスクの印）。タスクは大グループの見出し（タスクのあるものだけ。完了・取消ははじめ畳む）の下に状態の小見出しを流れの順（完了確認・完了・取消は行を直に）。行に番号・進み・確かめのベル・取消の理由 | tasks | T:boardModel,taskTabsModel,flow,M |
 | TSK-003 | 番号・名前・ステップ・メモ・取消の理由・候補名で探す | tasks | T:tasks/routes,search,M |
-| TSK-004 | タスク候補・フォルダの行の「＋」と右クリックで入れる（空でも行を出す）・フォルダを作る・名前を変える・消す（中の候補ごとゴミ箱）。候補の完了・取消・戻す・ゴミ箱 | tasks | T:tasks/routes,routes.candidateFolders,boardModel,M |
+| TSK-004 | タブの行とフォルダの行の「＋」と右クリックで入れる・フォルダを作る・名前を変える・消す（中の候補ごとゴミ箱）。候補の完了・取消・戻す・ゴミ箱 | tasks | T:tasks/routes,routes.candidateFolders,boardModel,M |
 | TSK-005 | 候補をタスク化する（次の番号のフォルダへ .md を移す） | tasks | T:tasks/routes,M |
 | TSK-006 | ツールパネルで開いた 1 件を覚える（資料の欄 → 作業の欄 → 記録の順） | tasks | M |
 | TSK-007 | 状態を移す（19 個・7 つの大グループ・誰の番の色。どこへでも移せ、人はメニュー・ドラッグで AI の番へ入れず、完了へは人が完了確認の画面からだけ（取消を戻す・レビューの中断で前の完了へ戻るのは除く）、移しても消さない。メニューは流れの順に大グループの小見出しで区切り、いまの状態に ✓。取消理由は省ける・アーカイブ・ワークツリー削除。古い状態は割り当てて読む） | tasks | T:tasks/routes,routes.states,routes.reviews,tasks/routes.chats,taskStateModel,tasks/flow,legacyStates,migrations.v24,M |
@@ -57,7 +57,7 @@
 | TSK-062 | プロジェクトの画面の見出しの「タスク」のボタン（共通にはない・⌘K は見えているときだけ・既定のキーなし）で、大グループごとの一覧を開く（行に状態の点・番号・名前・状態。完了・取消は開くたびに畳む。↑↓・Esc。更新で行が消えてもピントを保つ） | tasks | T:headerTasksModel,registry,M |
 | TSK-063 | 見出しのタスクの一覧の行で、1 件の画面とチャット（作業を頼まれたもの、なければ最後に動いた親のないもの。アーカイブ・ノートは除く）を開く。このウィンドウに開くなら最大表示を解く。ピントはパネル・右の欄に開いたチャットの入力欄、ほかはタスクの画面 | tasks | T:taskChatModel,headerTasksModel,resolveOpenPlace,focusWait,M |
 | TSK-052 | いま見えているチャット（中央・右の欄の子チャット。アーカイブ済みも）のタスクの行を一覧で灰色にする（一覧と同じプロジェクトだけ・候補の行は付けない・ツールパネルとその別ウィンドウと画面だけの別ウィンドウ） | tasks | T:highlightModel,knownChatHooks,childChatsRelay,M |
-| TSK-053 | 灰色の行のある畳んだまとまり（大見出し・大グループの見出しも）を一時的に開く（覚えは変えず新しいチャットが見えるまで・押して畳んだ見出しは開かない・運ぶ間は待つ・画面だけの別ウィンドウは除く） | tasks | T:foldModel,M |
+| TSK-053 | 灰色の行のある畳んだまとまり（大グループの見出しも）を一時的に開く（覚えは変えず新しいチャットが見えるまで・押して畳んだ見出しは開かない・運ぶ間は待つ・画面だけの別ウィンドウは除く） | tasks | T:foldModel,M |
 | TSK-054 | 灰色の行が増えた・新しい選択・一覧が見えたとき、隠れていればそこまでスクロール（運ぶ間は待つ・閉じたツールパネルと画面だけの別ウィンドウは動かさない） | tasks | T:scrollModel,M |
 | TSK-045 | 1 件の画面を作業の欄（仕様レビュー・設計・実装・実装後レビュー・レビュー修正）に分ける。見出しに印と進み、初めはいまの作業だけ開き、状態が変わると戻る。レビューは回（☑ がある回は開く）・部分・観点（人も直す）・経緯。済んだもの・観点は 1 行に畳む | tasks | T:tasks/reviews,db/reviews,taskFoldKeys,workSectionModel,reviewSectionModel,migrations.v21,migrations.v26,M |
 | TSK-055 | 回は側（仕様・実装後）ごと。AI が始めたとき（送った・レビュー中へ移した・観点や指摘を書いた）に始め、中断した回は見たもの（.md・HTML の仕様書・Git）が同じなら続き、違えば新しい回。レビュー中は「終えて確認にする」（回が始まるまで不可）と「中断して戻す」だけ（AI はほかへは中断して戻してから）。AI は ☐ の観点だけ書き直し、new_review で新しい回 | tasks | T:reviewRoundModel,reviewSnapshot,routes.reviewRounds,routes.states,routes.reviewQueue,routes.startButtons,tasks/tools,tasks/flow,taskStateModel,stateDropModel,M |

@@ -1,5 +1,6 @@
 // tasks の画面の保存（キーは kickoff:tasks:<名前の kebab>）
-import { defineSettings, draftText, family, flag, json, number, single } from "@/foundation/ui/storage";
+import { choice, defineSettings, draftText, family, flag, json, number, single } from "@/foundation/ui/storage";
+import { LIST_TABS } from "./storedListTab";
 import { parseSectionFolds, type SectionFolds } from "./storedSectionFolds";
 
 /** 開いているタスクの番号（0 = 一覧を見ている。番号は 1 から） */
@@ -26,6 +27,9 @@ export const storage = defineSettings("tasks", {
   panelOpen: family(openNumber(), { ids: true }),
   /** プロジェクトごとの、タスクの画面だけの別ウィンドウで開いている 1 件（ツールパネルとは別に覚える: ⌘K の ⌘↵ で開いても、本体のツールパネルを動かさない） */
   windowOpen: family(openNumber(), { ids: true }),
+  /** プロジェクトごとの、一覧で最後に見たタブ（ツールパネルと、画面だけの別ウィンドウは別に覚える） */
+  panelListTab: family(choice(LIST_TABS, "tasks"), { ids: true }),
+  windowListTab: family(choice(LIST_TABS, "tasks"), { ids: true }),
   /** ⚙ の「タスクの頼み方」の保存していない書きかけ（キーは「プロジェクト:種類」。保存した・既定に戻した・プロジェクトを消したら消す。settings/useTaskPrompt.ts） */
   promptDraft: family(draftText(), { ids: true }),
   /** 同じ文を書き直したときも、古い送信結果で消さないように書き込みを区別する */

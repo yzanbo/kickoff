@@ -1,5 +1,5 @@
 /*
- * タスクの一覧（features/tasks/list）: 上の検索は残し、その下だけを流す。下は「タスク候補」と「タスク」の大見出しで分け、中に小見出し（フォルダ・状態）。
+ * タスクの一覧（features/tasks/list）: 上の検索とタブは残し、その下だけを流す。中は見出し（大グループ・フォルダ・取り込み待ち。薄い背景と太字）と状態の小見出し。
  * 行は押せる一覧の行の型（.list-item）
  */
 @layer feature {
@@ -32,9 +32,57 @@
     gap: 2px;
   }
 
-  /* 大見出しは小見出し（FOLD_ROW の控えめな文字）より太く */
-  .tasks-big-head .custom-group-name {
+  /* 大グループ・フォルダ・取り込み待ちの見出し（1 件の画面の作業の欄と同じ薄い背景と太字） */
+  .tasks-group-head {
+    background: color-mix(in srgb, var(--text) 5%, transparent);
+  }
+
+  .tasks-group-head .custom-group-name {
     font-weight: 600;
+  }
+
+  /* 終わったもの（完了・取消・済んだ候補）は薄く */
+  .tasks-group-closed > .tasks-group-head {
+    background: color-mix(in srgb, var(--text) 2.5%, transparent);
+  }
+
+  .tasks-group-closed > .tasks-group-head .custom-group-name {
+    font-weight: 400;
+    color: var(--muted);
+  }
+
+  /* 件数は右の「＋」の後ろに置き、行の進みと同じ右端にそろえる */
+  .tasks-body .custom-group-count {
+    order: 1;
+    padding-right: 2px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 階層の線は、まとまりが重なっても目立たないよう薄く */
+  .tasks-body .collapse.indent > .collapse-inner {
+    border-left-color: color-mix(in srgb, var(--border-strong) 45%, transparent);
+  }
+
+  /* 検索の間の「タスク」「タスク候補」の見出し（タブの代わり） */
+  .tasks-result-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: var(--row-tight);
+    padding: 0 6px;
+    font-size: var(--fs-13);
+    color: var(--muted);
+  }
+
+  .tasks-result-name {
+    flex: 1;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .tasks-result-count {
+    font-size: var(--fs-11);
+    font-variant-numeric: tabular-nums;
   }
 
   /* 状態のまとまり（タスクの行の落とし先。useStateDrop）。重ねていて移せる見出しは参考資料の欄と同じ点線、落とせないときは kit の .drop-blocked */
@@ -98,15 +146,21 @@
     min-width: 0;
   }
 
-  .task-row-name,
+  /* 名前は 2 行まで */
+  .task-row-name {
+    display: -webkit-box;
+    min-width: 0;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
   .task-row-reason {
     min-width: 0;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-  }
-
-  .task-row-reason {
     font-size: var(--fs-12);
   }
 
@@ -127,13 +181,13 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* AI が入れたタスク候補のバッジ（大きさは行の完了・取消のバッジ、色は確かめのカードの AI の印と同じ。文字は --accent のままだとダークで地に沈むので --accent-fg） */
+  /* AI が入れたタスク候補のバッジ（多くの行に付くので、名前より目立たないよう薄く） */
   .task-row-ai {
     flex: none;
     font-size: var(--fs-11);
     line-height: 18px;
-    --tag-color: var(--accent);
-    --tag-fg: var(--accent-fg);
+    --tag-color: var(--muted);
+    --tag-fg: var(--muted);
   }
 
   /* 取り込み待ちの行（行そのものは押せない。右のボタンで取り込む）。ボタンがあっても、ほかの行・見出しと同じ高さに収める */
