@@ -29,9 +29,9 @@ import { TaskStartButtons } from "./TaskStartButton";
  * 1 件の画面（一覧と同じ欄に出す）: 見出し（戻る・番号と名前・状態）・頼むボタン（状態ごと。startButtons.ts）・取消の理由・知らせ（片付けの知らせ・レビュー確認はレビューのファイル・設計確認は設計書と仕様書）・
  * AI の確かめ・資料（ファイル・参考資料・GitHub・チャット）・作業の欄（作業の順。sections/workSectionModel.ts）・記録（ツールパネルと別ウィンドウで同じ並び）。
  * 中で押したノート・コード・PR・CI・URL はタスク関連ウィンドウで開き、この画面は残す（TaskOpenScope。チャットとほかのタスクは本体）。
- * 読めなければ（消したタスクなど）理由と一覧へ戻るボタン
+ * visible = 画面が見えているか（閉じたツールパネル・裏のタブの中では GitHub に聞かない）。読めなければ（消したタスクなど）理由と一覧へ戻るボタン
  */
-export function TaskDetailView({ nav, number }: { nav: TaskNav; number: number }) {
+export function TaskDetailView({ nav, number, visible }: { nav: TaskNav; number: number; visible: boolean }) {
   const { data, error } = useTaskDetail(nav.projectId, number);
   if (!data) {
     const failure = data === null ? "タスクが見つかりません" : error;
@@ -79,7 +79,7 @@ export function TaskDetailView({ nav, number }: { nav: TaskNav; number: number }
           <TaskProposals detail={data} />
           <TaskFiles projectId={nav.projectId} task={task} />
           <TaskRefs nav={nav} detail={data} />
-          <TaskGitHubLinks nav={nav} detail={data} />
+          <TaskGitHubLinks nav={nav} detail={data} visible={visible} />
           <TaskChats nav={nav} detail={data} />
           <ReviewSection projectId={nav.projectId} detail={data} side="spec" counts={counts} />
           <DesignSection projectId={nav.projectId} task={task} counts={counts} />

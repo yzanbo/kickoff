@@ -27,4 +27,4 @@
 - 1 件の画面の中は `useOpen()` で開く（候補のノートは資料のウィンドウ）。ロック中のチャットは `openLockChat`。
 - 「チャット」の「＋」は `openTaskChat`（送信で直結・状態不変）、🔗 は `ChatLinkButton`（子チャットは 🔗・×・右クリックに出さない）。
 - 確かめカードは 3 か所共通。押せるのはつなぎ替え・候補の完了/取消だけ（`isPressable`。ほかは押せない「済み」）。
-- 参考資料はドロップ可。GitHub 紐づけの状態は `github-states`（欄を開いた・戻った・紐づけ変更・書いたあと `useGitHubWrites` で聞き直す）。連携先と同じでいま聞けたものは `githubItem`、他は `LinkOpener`。一覧行は状態の見出しへ落として移す。
+- 参考資料はドロップ可。GitHub 紐づけの状態は `github-states`（画面が見えている間だけ。開いた・戻った・紐づけ変更・書いたあと `useGitHubWrites`・CI か衝突が途中の 1 分ごとに聞き直す）。連携先と同じでいま聞けたものは `githubItem`、他は `LinkOpener`。一覧行は状態の見出しへ落として移す。

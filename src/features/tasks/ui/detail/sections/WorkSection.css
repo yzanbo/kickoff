@@ -67,6 +67,11 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* 右に様子の言葉がある見出しは、欄の名前（短い）を縮めず、言葉のほうを省く */
+  .task-detail-body .custom-group-head:has(> :is(.task-github-head-marks, .task-chats-states)) > .custom-group-name {
+    min-width: max-content;
+  }
+
   /* 行の間の薄い区切り線 */
   :is(.task-step-item, .task-finding-item, .task-chat, .task-ref, .task-github-row, .task-event) + :is(.task-step-item, .task-finding-item, .task-chat, .task-ref, .task-github-row, .task-event) {
     border-top: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
