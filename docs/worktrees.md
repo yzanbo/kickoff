@@ -2,6 +2,17 @@
 
 作業場所・ワークツリー・ブランチの、いくつもの機能にまたがる細かい決まりと語彙。地図は `src/features/worktrees/AGENTS.md`・`src/features/git/AGENTS.md`、受け入れは `docs/features/code.md`。
 
+## フォルダのないワークツリー
+
+- フォルダの有無は `prunable` でなく `folderStateOf` で見る（ある・ない・同じ場所に別のもの）。`prunable` は、ロックの付いたものには付かず、同じ場所に別のリポジトリがあっても付かない。
+- 記録を片付けるときは、その 1 件の管理フォルダだけを外す（`dropWorktreeRecord`）。`git worktree prune` はほかの件まで消し、`git worktree remove --force` は確かめた直後に戻ってきたフォルダを消す。
+- 同じ場所にある別のフォルダには触らない（変更を数えない・ターミナルを止めない）。
+
+## 裏の後片付け
+
+- Docker・リモート・本体の pull・外付けからの写しは `WorktreeCleanups` が裏で続け、SSE `worktree_cleanup` で知らせる（なければ `removed`）。画面はトースト 1 つ、失敗はダイアログ（`window_id` のウィンドウ。ないならメイン）。重ねて消すと 409。
+- 終了時は後片付けを `CLEANUP_SETTLE_MS` まで待ち（`lingering`）、打ち切った手順は `worktree_cleanup_leftovers` へ（次の起動でメインが知らせる）。外付けからの写しは起動時に続ける（写し終えるまで `details.place` は隠しフォルダ。戻す・消すは 409）。
+
 ## プッシュ
 
 - 追いかけ先の名前が手元と違うプッシュ・PR は、送り先の指定（`PushDestination`）がなければコアが断る（`PUSH_TARGET_REQUIRED`）。黙って `develop` などへ送らない。決まりは `src/shared/git/pushTarget.ts`、送るのは `src/features/git/core/push.ts` だけ。
@@ -20,5 +31,6 @@
 | ワークツリーの実行環境 / 後片付け / 片付け中 | `WorktreeEnv`・`WorktreeCleanups` / `cleaning`・`holdWorkplace` | ポート番号など / 消したあと裏で進む手順 / 消している間 |
 | ポートの範囲 | `range_start`・`WORKTREE_RANGE_SIZE` | ワークツリーごとに割り当てる 100 個ずつのポート番号 |
 | PR の知らせ / ボトムシート | `WorktreePrNotice` / `PrCleanupSheet` | マージ・クローズ / スマホの片付け |
+| （フォルダの様子） | `FolderState`・`folderStateOf` | ワークツリーのフォルダがある・ない・別のものに替わった |
 | 追いかけ先 / 送り先を選ぶ | `Tracking`・`trackingOf` / `PushTarget`・`PushDestination` | 手元のブランチがプル・プッシュの相手にするリモートのブランチ / 名前が手元と違うとき、プッシュの前に同じ名前か追いかけ先かを選ぶ |
 | 未プッシュ / 消すと失う | `CHANGE_COUNT_LABELS`・`only_here` | 全変更の数。リモートにない / このブランチだけのコミット |

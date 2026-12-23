@@ -1,11 +1,12 @@
 // ワークツリーを消す前の確かめ: 画面の確認の材料（removalInfo。開いている内蔵ターミナルも。失うものの数え方は loss.ts）と、後始末の確かめ（inspectWorktree = コミットしていない変更・取り込み済みか・取り込んでいないコミット）
 import path from "node:path";
 import type { WorktreeRemovalInfo } from "@shared/git/types";
-import type { GitWorktree } from "@shared/foundation/workplace";
+import type { FolderState, GitWorktree } from "@shared/foundation/workplace";
 import type { Project } from "@shared/projects/types";
 import type { RunningTerminal } from "@shared/workplaceMove/types";
 import { countOrZero } from "@shared/worktrees/loss";
 import { NotFound } from "@/foundation/core/errors";
+import { folderStateOf } from "@/foundation/core/workplace/folderState";
 import { git } from "@/foundation/core/workplace/git";
 import { changedCount, isAncestor } from "@/foundation/core/workplace/reads";
 import { listWorktrees } from "@/foundation/core/workplace/worktrees";
@@ -20,6 +21,8 @@ export interface MergeCheck {
 /** 消す前の確かめ（finishedText などの元と、控えに使うブランチの先） */
 export interface WorktreeFacts extends FinishFacts {
   tip: string | null;
+  /** フォルダの様子（present でなければ、フォルダには触らず記録だけを片付ける） */
+  folder: FolderState;
 }
 
 /**
@@ -29,26 +32,27 @@ export interface WorktreeFacts extends FinishFacts {
  */
 export async function inspectWorktree(project: Project, worktree: GitWorktree, list: GitWorktree[], mergeChecks: readonly MergeCheck[]): Promise<WorktreeFacts> {
   const repo = project.repo_path;
-  const changes = worktree.prunable ? 0 : await changedCount(worktree.root).catch(() => null);
+  const folder = await folderStateOf(repo, worktree.root);
+  const changes = folder === "present" ? await changedCount(worktree.root).catch(() => null) : 0;
   const branch = worktree.branch;
   const tip = (branch ? (await git(repo).maybe(["rev-parse", `refs/heads/${branch}`])).trim() : worktree.head) || null;
   if (branch === null) {
     const unmerged = tip ? await countOnlyHere(repo, tip, true, { branches: [], remotes: [] }).catch(() => null) : 0;
-    return { branch, changes, merged: null, unmerged, tip };
+    return { folder, branch, changes, merged: null, unmerged, tip };
   }
   const main = list.find((w) => w.main);
   const into = main?.branch ?? null;
   const mainRef = into ? `refs/heads/${into}` : (main?.head ?? null);
-  if (!tip || !mainRef) return { branch, changes, merged: null, unmerged: tip ? null : 0, tip };
+  if (!tip || !mainRef) return { folder, branch, changes, merged: null, unmerged: tip ? null : 0, tip };
   const unmerged = await countCommits(repo, [tip, "--not", mainRef]).catch(() => null);
   // ローカルで取り込んだ: ブランチの先が本体のブランチに含まれている
-  if (await isAncestor(repo, tip, mainRef)) return { branch, changes, merged: { via: "local", into: into ?? "本体" }, unmerged: 0, tip };
+  if (await isAncestor(repo, tip, mainRef)) return { folder, branch, changes, merged: { via: "local", into: into ?? "本体" }, unmerged: 0, tip };
   // GitHub などで取り込んだ: PR がマージ済みで、PR に入った最後のコミットのあとに手元で足したコミットがない
   for (const check of mergeChecks) {
     const pr = await check.mergedPull(project, branch).catch(() => null);
-    if (pr && (pr.head_sha === tip || (await isAncestor(repo, tip, pr.head_sha)))) return { branch, changes, merged: { via: "github", pr: pr.number }, unmerged, tip };
+    if (pr && (pr.head_sha === tip || (await isAncestor(repo, tip, pr.head_sha)))) return { folder, branch, changes, merged: { via: "github", pr: pr.number }, unmerged, tip };
   }
-  return { branch, changes, merged: null, unmerged, tip };
+  return { folder, branch, changes, merged: null, unmerged, tip };
 }
 
 /** AI が指したワークツリー（フォルダ・一番上・ブランチの名前・フォルダの名前のどれか。空なら undefined） */
@@ -73,6 +77,7 @@ export async function removalInfo(repo: string, target: string, terminalsIn: (ro
   if (!worktree) throw new NotFound("ワークツリーが見つかりません");
   const hasRemote = await hasRemoteIn(repo);
   const loss = await lossOf(repo, worktree, { hasRemote });
+  const replaced = (await folderStateOf(repo, worktree.root)) === "replaced";
   return {
     branch: worktree.branch,
     ...leftoversIn(loss),
@@ -80,6 +85,7 @@ export async function removalInfo(repo: string, target: string, terminalsIn: (ro
     detached_commits: loss.detached ? countOrZero(loss.only_here) : 0,
     commits_unknown: !loss.only_here.ok,
     has_remote: hasRemote,
-    terminals: terminalsIn(worktree.root),
+    // 別のフォルダに替わっていれば、その中のターミナルはこのワークツリーのものではない（消すときも止めない）
+    terminals: replaced ? [] : terminalsIn(worktree.root),
   };
 }

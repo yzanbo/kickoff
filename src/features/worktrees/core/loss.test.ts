@@ -1,5 +1,6 @@
 // ワークツリーを消すと失うものの数え方（一時の Git で確かめる）: git の失敗と 0 件を分け、一緒に消すブランチ・ブランチから外れたコミットを正しく数える
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
 import { bareRemote, gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
@@ -58,9 +59,14 @@ test("lossOf: git が失敗したら 0 件とせず、数えられなかった�
   const worktree = await find("feat/a");
   const nowhere = await lossOf(tempDir(), worktree, { hasRemote: true });
   assert.deepEqual([nowhere.only_here.ok, nowhere.unpushed.ok, nowhere.tip], [false, false, null]);
-  const missing = { ...worktree, root: path.join(tempDir(), "ない") };
-  const unread = await lossOf(dir, missing, { hasRemote: false });
+  // 索引を壊すと、変更があるかを git が答えられない
+  fs.writeFileSync(gitIn(worktree.root)("rev-parse", "--path-format=absolute", "--git-path", "index").trim(), "壊れた索引");
+  const unread = await lossOf(dir, worktree, { hasRemote: false });
   assert.deepEqual([unread.changes.ok, leftoversIn(unread).changes], [false, 0]);
-  // フォルダがなくなっていると分かっているなら、変更は 0 件
-  assert.deepEqual((await lossOf(dir, { ...missing, prunable: true }, { hasRemote: false })).changes, count(0));
+  // フォルダがない・別のものに替わっているなら、失う変更はない
+  fs.rmSync(worktree.root, { recursive: true });
+  assert.deepEqual((await lossOf(dir, worktree, { hasRemote: false })).changes, count(0));
+  gitRepo({ dir: worktree.root });
+  fs.writeFileSync(path.join(worktree.root, "mine.txt"), "x");
+  assert.deepEqual((await lossOf(dir, worktree, { hasRemote: false })).changes, count(0));
 });

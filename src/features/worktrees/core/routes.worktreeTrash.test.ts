@@ -64,6 +64,21 @@ test("消す途中で Git が断ったら（ブランチを消せない）、フ
   fs.rmSync(lock);
 });
 
+test("フォルダのないワークツリーを消すと、その 1 件の記録だけを外す。ほかのフォルダのない記録と、同じ場所にできた別のフォルダには触らない", async () => {
+  const ctx = setup({ features: ["worktrees"] });
+  const { dir: repo } = gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "a\n" } });
+  const { wt: gone } = await worktreeOf(ctx, "feat/gone");
+  const { wt: other } = await worktreeOf(ctx, "feat/other");
+  for (const w of [gone, other]) fs.rmSync(w.root, { recursive: true });
+  const mine = gitRepo({ dir: gone.root, files: { "mine.txt": "別の作業\n" } });
+  fs.writeFileSync(path.join(gone.root, "mine.txt"), "書きかけ\n");
+  assert.equal((await remove(ctx, gone.path, { delete_branch: true })).status, 200, "別のフォルダの変更は、失うものに数えない");
+  assert.doesNotMatch(worktreeList(repo), /feat\/gone/);
+  assert.match(worktreeList(repo), /feat\/other/);
+  assert.equal(gitIn(repo)("branch", "--list", "feat/gone").trim(), "");
+  assert.match(mine.git("status", "--porcelain"), /M mine\.txt/);
+});
+
 test("コミットしていない変更は force なしでは消さない・ロックしたワークツリーは消さない（何も移さない）", async () => {
   const ctx = setup({ features: ["worktrees"] });
   const { dir: repo } = gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "a\n" } });

@@ -205,7 +205,7 @@ export class WorktreeRemover {
     const upstream = opts.deleteMergedRemote && facts.merged?.via === "github" && facts.branch ? await remoteBranchOf(repo, facts.branch) : null;
     // 組の名前も先に読む（フォルダを移したあとに画面が一覧を取り直すと、一覧にないワークツリーの覚えとして消える = 範囲を空ける時には残っていないことがある）
     const composeNames = store.worktreeEnvs.get(folder)?.compose_names.map((c) => c.name) ?? [];
-    const hasCompose = !target.prunable && this.deps.compose.findFiles(target.path).length > 0;
+    const hasCompose = facts.folder === "present" && this.deps.compose.findFiles(target.path).length > 0;
     const moved = this.chatsOf(users);
     const failedMoves: FailedMove[] = [];
     // そこで作業していたチャットを本体に戻す。作業フォルダが変わるので、作業場所を移すのと同じく会話を新しいセッションに写して区切りを置く
@@ -216,8 +216,8 @@ export class WorktreeRemover {
     };
     let trashId: string | null = null;
     let copyTrashId: string | null = null;
-    if (target.prunable) {
-      // フォルダがすでにない: 戻すフォルダがないので git の記録だけを消す（失うコミットだけ控えの参照に入れる）
+    if (facts.folder !== "present") {
+      // フォルダがすでにない・別のものに替わった: git のその 1 件の記録だけを消す（失うコミットだけ控えの参照に入れる。いまあるフォルダには触らない）
       trashId = loseCommits ? await this.saveBranchOnly(project, facts.tip!, label, details, opts.byChatId) : null;
       try {
         await removeWorktree(repo, folder, { force: opts.force, deleteBranch: opts.deleteBranch });
@@ -236,7 +236,7 @@ export class WorktreeRemover {
       if (awaitingCopy(item.details as WorktreeTrashDetails)) copyTrashId = item.id;
     }
     // 消えたのを確かめてから止める（移せなかったときはターミナルも残す = 何も変えない）。ワークツリーは一番上ごと消えるので一番上の中を見る
-    if (opts.closeTerminals) this.deps.terminals()?.stop(target.root);
+    if (opts.closeTerminals && facts.folder !== "replaced") this.deps.terminals()?.stop(target.root);
     const worktrees = await listWorktrees(repo, { fresh: true });
     await clearChats();
     // 範囲を空ける。コンテナとデータ（選ばれたとき。Kickoff が割り当てた組だけ。組の名前で消すのでフォルダがなくてよい）は後片付けで下ろす
@@ -248,7 +248,7 @@ export class WorktreeRemover {
     await events.changed();
     const steps = cleanupSteps(this.deps, { repo, composeNames: opts.downVolumes ? composeNames : [], remote: upstream, pullDir: opts.pullMain ? repo : null, copyTrashId });
     const cleanupId = this.deps.cleanups.start({ projectId: project.id, path: folder, branch: facts.branch, windowId: opts.windowId, byChatId: opts.byChatId, trashId: copyTrashId, steps });
-    const outcome: FinishOutcome = { branch: facts.branch, changes: facts.changes, merged: facts.merged, unmerged: facts.unmerged, trashId, folderInTrash: !target.prunable, docker, remote: upstream && `${upstream.remote}/${upstream.branch}`, chats: moved.length, handover_failed: failedMoves.length };
+    const outcome: FinishOutcome = { branch: facts.branch, changes: facts.changes, merged: facts.merged, unmerged: facts.unmerged, trashId, folderInTrash: facts.folder === "present", docker, remote: upstream && `${upstream.remote}/${upstream.branch}`, chats: moved.length, handover_failed: failedMoves.length };
     return { worktrees, outcome, text: finishedText(outcome), cleanupId, failedMoves };
   }
 }
