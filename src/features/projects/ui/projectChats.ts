@@ -33,20 +33,20 @@ export interface ProjectChats {
 }
 
 /** プロジェクトのグループの一覧を読み終えたか（groups が登録する） */
-export interface ProjectGroups {
+export interface ProjectChatGroups {
   useLoad(projectId: number): ProjectLoad;
 }
 
 export const projectChats = definePoint<ProjectChats>("projectChats", { key: () => "chat" });
-export const projectGroups = definePoint<ProjectGroups>("projectGroups", { key: () => "groups" });
+export const projectChatGroups = definePoint<ProjectChatGroups>("projectChatGroups", { key: () => "groups" });
 
 const LOADED: ProjectLoad = { loaded: true, error: undefined };
 const NO_CHATS: ProjectChats = { useKnownChat: () => undefined, currentChats: () => [], deleteNote: () => "", useChatsValue: () => undefined, useChatsLoaded: () => true, useLoad: () => LOADED };
-const NO_GROUPS: ProjectGroups = { useLoad: () => LOADED };
+const NO_GROUPS: ProjectChatGroups = { useLoad: () => LOADED };
 
 /** 登録された実装（hook の名前にしない。理由は files の filesGit.ts の filesGitImpl） */
 const chatsImpl = (): ProjectChats => projectChats.items()[0] ?? NO_CHATS;
-const groupsImpl = (): ProjectGroups => projectGroups.items()[0] ?? NO_GROUPS;
+const groupsImpl = (): ProjectChatGroups => projectChatGroups.items()[0] ?? NO_GROUPS;
 
 export const currentProjectChats = (projectId: number) => chatsImpl().currentChats(projectId);
 export const projectChatsDeleteNote = (projectId: number) => chatsImpl().deleteNote(projectId);

@@ -7,7 +7,7 @@ import { BoardContext, useBoard, useBoardContextValue } from "./BoardContext";
 import { useProjectLaneReorder } from "./useProjectLaneReorder";
 import { BoardHeader } from "./BoardHeader";
 import { KanbanFilters } from "./KanbanFilters";
-import { LaneSelect } from "./BoardLanes";
+import { LaneSelect } from "./LaneSelect";
 import { KanbanBody } from "./KanbanBody";
 import { GroupCreateToolButton } from "./GroupCreateForm";
 import { SortMenuButton } from "./BoardSortTools";

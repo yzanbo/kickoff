@@ -2,8 +2,8 @@ import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { ensureAllRows } from "@/foundation/ui/hooks/useProgressiveRows";
 import { useReorder } from "@/foundation/ui/kit/drag/useReorder";
 import { moveInList } from "@/foundation/ui/lib/moveInList";
-import { projectsSettings, projectsApi, reorderableIds, useVisibleProjects } from "@/features/projects/ui";
-import { PROJECT_DRAG_TYPE, type ChatBucket } from "@/features/chatList/ui";
+import { PROJECT_DRAG_TYPE, projectsSettings, projectsApi, reorderableIds, useVisibleProjects } from "@/features/projects/ui";
+import type { ChatBucket } from "@/features/chatList/ui";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
 
 type Lane = ChatBucket<PlacedDraft>;

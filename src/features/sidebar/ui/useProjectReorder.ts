@@ -3,8 +3,7 @@ import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { useReorder } from "@/foundation/ui/kit/drag/useReorder";
 import { ensureAllRows } from "@/foundation/ui/hooks/useProgressiveRows";
 import { moveInList } from "@/foundation/ui/lib/moveInList";
-import { projectsApi, reorderableIds } from "@/features/projects/ui";
-import { PROJECT_DRAG_TYPE } from "@/features/chatList/ui";
+import { PROJECT_DRAG_TYPE, projectsApi, reorderableIds } from "@/features/projects/ui";
 import { samePinGroup } from "./projectListModel";
 import { VIEW_SETTINGS } from "./viewSettings";
 
