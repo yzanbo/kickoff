@@ -111,7 +111,7 @@ export interface RowData {
   archived: boolean;
   /** チャットも下書きもないページ: user = 利用者のプロジェクト（案内「最初のチャットを始める」）/ common = 共通の枠（案内は CommonChatsEmpty に任せる） */
   empty: "no" | "user" | "common";
-  /** No Group の覚えた位置: between = グループ 1 のあと（1）/ unset = 覚えていない（-1。サイドバーはいちばん下） */
+  /** No Chat Group の覚えた位置: between = グループ 1 のあと（1）/ unset = 覚えていない（-1。サイドバーはいちばん下） */
   ungrouped: "between" | "unset";
 }
 
@@ -202,7 +202,7 @@ export function pageTableOf(view: SidebarViewState, d: RowData): { table: RowTab
   const counted = all.filter((c) => !c.archived_at);
   const shown = pageChats(chats, counted, { matches: (c) => c.title.includes(keyword), stateOf: stateOfChat, waitingOnly: flags.waitingOnly, stateFilter, showArchived: view.showArchivedChats });
   const { drafts, pinnedDrafts } = splitPinnedDrafts(d.drafts && d.empty === "no" ? DRAFTS : [], view.grouping === "none");
-  // useChatListBuckets と同じく並べ直す。No Group の位置は、useGroupSections と同じく覚えた値を解いてから渡す（覚えていなければいちばん下）
+  // useChatListBuckets と同じく並べ直す。No Chat Group の位置は、useGroupSections と同じく覚えた値を解いてから渡す（覚えていなければいちばん下）
   const place = { at: ungroupedPosition(d.ungrouped === "between" ? 1 : -1, 2, true), groupIds: [1, 2] };
   const buckets = arrangeBuckets(
     bucketChats(shown, {
@@ -240,7 +240,7 @@ export function pageTableOf(view: SidebarViewState, d: RowData): { table: RowTab
 
 /**
  * サイドバーの並びを写す所（行の並べ替えで保存する並び・下書きの置き場・タブの列。useChatOrder）の並び: ページと同じチャットを、絞り込まず、
- * No Group の位置を渡さずに分ける（No Group はグループのいちばん下）
+ * No Chat Group の位置を渡さずに分ける（No Chat Group はグループのいちばん下）
  */
 export function copyOrderOf(view: SidebarViewState, d: RowData): ReturnType<typeof chatListOrder> {
   return chatListOrder(arrangeBuckets(bucketChats(topLevelChats(view, rowDataChats(d)), { ...CONTEXT, ...chatListOptions(view.grouping, view.chatOrder), project: PROJECT })), false);

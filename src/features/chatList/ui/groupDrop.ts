@@ -20,8 +20,8 @@ export interface GroupDropHandlers {
 }
 
 /**
- * グループの見出しのドラッグでの並べ替え（上から下へは相手の後ろ・下から上へは前）。ungroupedAt（グループの並びの中の「No Group」の位置）を渡すと、
- * 「No Group」も並べ替えの並びに入れ（ID は UNGROUPED_SORT_ID）、onReorder にグループの並びと動かしたあとの「No Group」の位置を渡す。
+ * グループの見出しのドラッグでの並べ替え（上から下へは相手の後ろ・下から上へは前）。ungroupedAt（グループの並びの中の「No Chat Group」の位置）を渡すと、
+ * 「No Chat Group」も並べ替えの並びに入れ（ID は UNGROUPED_SORT_ID）、onReorder にグループの並びと動かしたあとの「No Chat Group」の位置を渡す。
  * dropProps(groupId) を落とし先の要素に付ける（グループの並べ替えのドラッグだけを受ける）
  */
 function useGroupReorder({ groups, ungroupedAt, onReorder }: { groups: readonly ChatGroup[]; ungroupedAt?: number; onReorder: (ids: number[], ungroupedAt?: number) => void }) {
@@ -41,7 +41,7 @@ function useGroupReorder({ groups, ungroupedAt, onReorder }: { groups: readonly 
       else onReorder(next);
     },
   });
-  /** 並べ替えの並びの中の ID（「No Group」は並べ替えるときだけ UNGROUPED_SORT_ID） */
+  /** 並べ替えの並びの中の ID（「No Chat Group」は並べ替えるときだけ UNGROUPED_SORT_ID） */
   const sortId = (groupId: number | null) => groupId ?? (sortable ? UNGROUPED_SORT_ID : null);
   return {
     reorder,
@@ -54,7 +54,7 @@ function useGroupReorder({ groups, ungroupedAt, onReorder }: { groups: readonly 
   };
 }
 
-/** グループの落とし先の判断に要る値と計画（画面の種類の表で、グループと No Group の種類がこの形） */
+/** グループの落とし先の判断に要る値と計画（画面の種類の表で、グループと No Chat Group の種類がこの形） */
 interface GroupTarget {
   context: GroupTargetContext;
   plan: GroupTargetPlan;
@@ -85,7 +85,7 @@ export function useGroupTargets<T extends DropTypes<T>>({
   on: GroupDropHandlers;
   handles: GroupDropHandles;
   before?: (chats: Chat[]) => Promise<boolean>;
-  /** 画面の種類の表の、グループと No Group の種類の名前（ボードは No Group もグループと同じ種類） */
+  /** 画面の種類の表の、グループと No Chat Group の種類の名前（ボードは No Chat Group もグループと同じ種類） */
   kinds: { group: KindsOf<T, GroupTarget>; ungrouped: KindsOf<T, GroupTarget> };
 }) {
   const { reorder, dropProps } = useGroupReorder({ groups, ungroupedAt, onReorder });

@@ -2,7 +2,7 @@
 // （DOM の .board-main [data-chat-id]。inert と閉じた中を除く）と、描き分けの組ごとに同じか。段階の描画の残りを描き、並びが落ち着いてから比べる。
 // 組: プロジェクトのボードと全プロジェクトのボードの描き分けのすべての組（表示 × レーン × 列の分け方。board/ui/testing.ts の boardLayoutCombos）を、
 // アーカイブ済みも出して、開閉の 2 つの形（初めの開閉・アーカイブ済みをすべて開いてレーンを 1 つおきに閉じた形）で見る。
-// グループの列とグループのレーンの組は、No Group の位置を覚えた形でも見る。下書きも置く（作成先は alpha）
+// グループの列とグループのレーンの組は、No Chat Group の位置を覚えた形でも見る。下書きも置く（作成先は alpha）
 import assert from "node:assert/strict";
 import { rendererModule, STORAGE_IMPORTS } from "../../devtools/cdp.mjs";
 import { draftsStorage } from "../../devtools/sidebarSnaps.mjs";
@@ -41,7 +41,7 @@ const compare = (place) => `(async () => {
   return { dom: dom(), model: stores.boardRange(${JSON.stringify(place)}), stale: stores.boardModels.values().length === 0 };
 })()`;
 
-/** 画面の中で、見え方を当て、覚えた No Group の位置（projects: プロジェクトの ID。at: 位置。-1 は覚えていない）を書き、描き分けの形を返す式 */
+/** 画面の中で、見え方を当て、覚えた No Chat Group の位置（projects: プロジェクトの ID。at: 位置。-1 は覚えていない）を書き、描き分けの形を返す式 */
 const apply = (board, state, projects, at) => `(async () => {
   ${STORAGE_IMPORTS}
   const layout = await import(${LAYOUT});
@@ -91,10 +91,10 @@ export default {
       await ctx.waitFor(`document.querySelectorAll(".board-main [data-chat-id]").length > 0`, "ボードのカードが出る", { timeoutMs: 15000 });
       for (const { name, state: view } of combos) {
         const { groups } = await ctx.eval(apply(board, view, projects, -1));
-        // No Group の位置: 覚えていない形と、グループの効く組では 2 つ目のグループの前に覚えた形
+        // No Chat Group の位置: 覚えていない形と、グループの効く組では 2 つ目のグループの前に覚えた形
         for (const at of groups ? [-1, 1] : [-1]) {
           if (at !== -1) await ctx.eval(apply(board, view, projects, at));
-          const label = `${board.kind}:${name}${at === -1 ? "" : "+No Group を覚えた"}`;
+          const label = `${board.kind}:${name}${at === -1 ? "" : "+No Chat Group を覚えた"}`;
           await ctx.eval(compare(place));
           await ctx.eval(setFolds(place, "initial"));
           results.push({ name: `${label}・初めの開閉`, ...(await ctx.eval(compare(place))) });

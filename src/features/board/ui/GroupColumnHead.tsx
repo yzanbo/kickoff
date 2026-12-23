@@ -14,11 +14,11 @@ import { menuGroups } from "@/foundation/ui/kit/menuParts";
 import { BulkSeenItem, NewChatItem } from "@/features/chat/ui";
 
 /**
- * グループの列・リストのまとまりの見出し（全プロジェクトのボードの「列: グループ」）。group が null なら「No Group」。
- * 見出しをドラッグしてグループ・「No Group」を並べ替え、名前のダブルクリックで名前を変え、右クリック・「…」でメニュー（「No Group」の右クリックは「新しいチャット」と「◯ 件を既読にする」）。
+ * グループの列・リストのまとまりの見出し（全プロジェクトのボードの「列: グループ」）。group が null なら「No Chat Group」。
+ * 見出しをドラッグしてグループ・「No Chat Group」を並べ替え、名前のダブルクリックで名前を変え、右クリック・「…」でメニュー（「No Chat Group」の右クリックは「新しいチャット」と「◯ 件を既読にする」）。
  * 「◯ 件を既読にする」は列に並ぶチャット chats（アーカイブ済みを出していればそれも）と、その子・孫をまとめて既読にする。
  * メニューのいちばん上の「新しいチャット」には、どこで始めるか（グループ・作業場所のバッジ）を添える（チャットの右クリックと同じ NewChatItem）。
- * 名前と件数は列の色のバッジ（ToneChip）に入れる: グループはその色（ChatGroup.hue。サイドバー・タブのまとまりと同じ）、「No Group」は灰。
+ * 名前と件数は列の色のバッジ（ToneChip）に入れる: グループはその色（ChatGroup.hue。サイドバー・タブのまとまりと同じ）、「No Chat Group」は灰。
  * onNewChat: ＋でそのグループに新しいチャットを始める
  */
 export function GroupColumnHead({ group, count, chats, board, onNewChat }: { group: ChatGroup | null; count: number; chats: readonly Chat[]; board: GroupBoardState; onNewChat: () => void }) {
@@ -59,7 +59,7 @@ export function GroupColumnHead({ group, count, chats, board, onNewChat }: { gro
   );
 }
 
-/** 「No Group」の列の見出し（ドラッグで並べ替え・鉛筆と右クリックの「新しいチャット」でグループなしのチャットを始める。右クリックで列のチャットをまとめて既読にする） */
+/** 「No Chat Group」の列の見出し（ドラッグで並べ替え・鉛筆と右クリックの「新しいチャット」でグループなしのチャットを始める。右クリックで列のチャットをまとめて既読にする） */
 function UngroupedColumnHead({ count, chats, board, onNewChat }: { count: number; chats: readonly Chat[]; board: GroupBoardState; onNewChat: () => void }) {
   const menu = useContextMenu();
   return (

@@ -100,7 +100,7 @@ test("アーカイブ済みを出さないときは、アーカイブした子�
   assert.equal(keys(table).some((k) => k === "list/10"), false);
 });
 
-test("グループ別: 固定 → グループ 1 → No Group → グループ 2 の順（No Group はグループの並びの中の位置）で、どれも固定を分けて開閉を覚える", () => {
+test("グループ別: 固定 → グループ 1 → No Chat Group → グループ 2 の順（No Chat Group はグループの並びの中の位置）で、どれも固定を分けて開閉を覚える", () => {
   const { table } = page({ grouping: "group", showArchivedChats: true });
   assert.deepEqual(table.buckets.map((b) => b.key), ["p1/g1", "p1/ungrouped", "p1/g2"]);
   const g1 = bucketOf(table, "p1/g1");
@@ -151,7 +151,7 @@ test("タスク別: 完了のタスクは初めは閉じ、空の「タスクな
 
 test("見出しの下の一覧の案内: チャットのないプロジェクトは「最初のチャットを始める」、共通の枠で 0 件・絞り込みで 0 件なら何も出さない", () => {
   const guides = (patch: Partial<SidebarViewState>, data: Partial<RowData>) => page(patch, data).table.buckets.find((b) => b.view.main)?.view.empty;
-  // 開いているとき（まとめないときの一覧はいつも開く）は案内、閉じた「No Group」の中には出さない
+  // 開いているとき（まとめないときの一覧はいつも開く）は案内、閉じた「No Chat Group」の中には出さない
   assert.deepEqual(guides({ grouping: "none" }, { empty: "user" }), { open: "start", closed: "nothing" });
   assert.deepEqual(guides({ grouping: "none" }, { empty: "common" }), { open: "nothing", closed: "nothing" });
   assert.deepEqual(guides({ grouping: "none" }, {}), { open: null, closed: null });

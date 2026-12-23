@@ -27,7 +27,7 @@ export const EMPTY_GROUP_LAYOUT: ProjectGroupLayout = { groups: [], ungrouped_po
 /** 見出し 1 つの場所（null は No Project Group） */
 export type GroupSlot = ProjectGroup | null;
 
-/** グループに入れていないプロジェクトの見出しの名前（チャットのほうの No Group と言い分ける） */
+/** グループに入れていないプロジェクトの見出しの名前（チャットのほうの No Chat Group と言い分ける） */
 const NO_PROJECT_GROUP_LABEL = "No Project Group";
 
 /** 見出しの名前 */

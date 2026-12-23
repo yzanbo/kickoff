@@ -20,8 +20,6 @@ export interface Project {
   archived_at: string | null;
   /** プロジェクトの色（色相 0〜359。作ったときに、ほかと被らない色を選ぶ。編集で変えられる） */
   hue: number;
-  /** タグ（仕事・プライベートなど。前後の空白を除き、重複なし。サイドバー・全プロジェクトの画面の絞り込みに使う） */
-  tags: string[];
   /** 入っているグループ（ProjectGroup の id。null なら No Project Group） */
   group_id: number | null;
   /** ノートの親フォルダの下の、このプロジェクトのフォルダ名（初めてノートを使ったときに、プロジェクト名から決めて覚える。名前を変えてもノートを見失わない） */
@@ -122,11 +120,11 @@ export type ImportProjectBody = {
 } & NewProjectNoteDir & NewProjectGroup;
 
 /**
- * プロジェクトの変更（PATCH /api/projects/:id。書いた項目だけ変える）。tags・reference_paths は送った内容で置き換える。
+ * プロジェクトの変更（PATCH /api/projects/:id。書いた項目だけ変える）。reference_paths は送った内容で置き換える。
  * 参照資料はパスだけ送れば、フォルダかファイルかはサーバーで調べる。archived はしまう（アーカイブ）・戻す。
  * group_id を変えると、入れた先のグループの最後に並ぶ
  */
-export type ProjectPatch = Partial<Pick<Project, "name" | "icon_kind" | "icon_text" | "provider" | "hue" | "tags" | "group_id" | "pinned" | "note_dir" | "pre_compact_prompt" | "post_compact_prompt" | "pre_compact_enabled" | "post_compact_enabled" | "github_account" | "github_remote" | "pr_watch" | "ci_watch">> & {
+export type ProjectPatch = Partial<Pick<Project, "name" | "icon_kind" | "icon_text" | "provider" | "hue" | "group_id" | "pinned" | "note_dir" | "pre_compact_prompt" | "post_compact_prompt" | "pre_compact_enabled" | "post_compact_enabled" | "github_account" | "github_remote" | "pr_watch" | "ci_watch">> & {
   archived?: boolean;
   reference_paths?: Pick<ProjectReference, "path">[];
 };

@@ -9,7 +9,7 @@ test("taskDropTargetOf: タスクのまとまりはそのタスク、タスク�
   assert.deepEqual(taskDropTargetOf({ key: "p1/t:63", kind: "task", label: "0063 タスク", projectId: 1, task: task63 }), { projectId: 1, task: task63 });
   assert.deepEqual(taskDropTargetOf({ key: "p1/t:none", kind: "untasked", label: "タスクなし", projectId: 1 }), { projectId: 1, task: null });
   const others: BucketHead[] = [
-    { key: "p1/ungrouped", kind: "ungrouped", label: "No Group", projectId: 1 },
+    { key: "p1/ungrouped", kind: "ungrouped", label: "No Chat Group", projectId: 1 },
     { key: "t:63", kind: "task", label: "0063 タスク", task: task63 },
     { key: "p1/t:63", kind: "task", label: "0063 タスク", projectId: 1 },
   ];

@@ -26,7 +26,7 @@ export interface GroupSectionProps {
 /**
  * サイドバーの自分で作ったグループの操作（プロジェクトごとに 1 つ）: 「…」メニュー（新しいチャット・名前を変更・削除）・名前の変更中のグループ・
  * ドロップ先（チャットはそのグループへ、アーカイブ済みのチャットは確かめて戻してそのグループへ、ほかのプロジェクトのチャットは確かめてこのプロジェクトへ移してそのグループへ、グループの見出しはその位置へ並べ替える）。グループごとの束は sectionProps(group) で取る。
- * 「No Group」もグループと同じく見出しのドラッグでグループの間へ並べ替え、位置（ungroupedAt。前にあるグループの数）を
+ * 「No Chat Group」もグループと同じく見出しのドラッグでグループの間へ並べ替え、位置（ungroupedAt。前にあるグループの数）を
  * 全プロジェクトのボードのグループの列と同じ設定（groupsSettings.ungroupedAt。プロジェクトごと）に覚える（覚えていなければいちばん下）。
  * menuExtra はメニューの下に足す項目（「まとまりを色付きで表示」）
  */
@@ -46,7 +46,7 @@ export function useGroupSections({ project, groups, menuExtra }: { project: Proj
   });
   const [savedUngroupedAt, setUngroupedAt] = useSetting(groupsSettings.ungroupedAt(projectId));
   const ungroupedAt = ungroupedPosition(savedUngroupedAt, groups.length, true);
-  // グループの並びは DB、「No Group」の位置は画面に覚える（変わった方だけ書く）
+  // グループの並びは DB、「No Chat Group」の位置は画面に覚える（変わった方だけ書く）
   const { reorder, markOf, dropProps } = useGroupTargets<SidebarDropTypes>({
     projectId,
     groups,
@@ -57,7 +57,7 @@ export function useGroupSections({ project, groups, menuExtra }: { project: Proj
     },
     on: {
       // 運んだチャット（選んでいた複数も）: グループを移す・アーカイブ済みは確かめて戻して入れる・子チャットだけのものは確かめて親から外して入れる・
-      // ほかのプロジェクトのものは確かめてからこのプロジェクトへ移して入れる（No Group ならグループなし。確かめは 1 回）
+      // ほかのプロジェクトのものは確かめてからこのプロジェクトへ移して入れる（No Chat Group ならグループなし。確かめは 1 回）
       chats: (plan, groupId, note) =>
         void dropChatsToGroup(plan, { project, groupId, groups, note }).catch(reportFailure("グループを移せませんでした")),
       // 送る前の新しいチャット（下書き）は、作成先のグループを変える（送ったときにそのグループに入る）
@@ -76,9 +76,9 @@ export function useGroupSections({ project, groups, menuExtra }: { project: Proj
       dropProps: { ...dropProps(group.id), ...reorder.attrsFor(group.id) },
       dragProps: reorder.handle(group.id),
     }),
-    /** グループの並びの中の「No Group」の位置（前にあるグループの数） */
+    /** グループの並びの中の「No Chat Group」の位置（前にあるグループの数） */
     ungroupedAt,
-    /** 「No Group」のまとまり（見出しと中身を包む要素）: ドロップ先（チャットをグループから外す・並べ替えの位置）と、見出しのドラッグ */
+    /** 「No Chat Group」のまとまり（見出しと中身を包む要素）: ドロップ先（チャットをグループから外す・並べ替えの位置）と、見出しのドラッグ */
     ungrouped: {
       className: cx("custom-group", targetMarkClass(markOf(null))),
       dropProps: { ...dropProps(null), ...reorder.attrsFor(UNGROUPED_SORT_ID) },

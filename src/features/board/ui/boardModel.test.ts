@@ -69,7 +69,7 @@ test("レーン: 閉じたレーンのカードは範囲に入らない（完了
   assert.deepEqual(boardRangeOrder(model, saved({ "p1/t:1": false })), [1, 7, 4, 8]);
 });
 
-test("グループの列: No Group は覚えた位置、覚えていなければボードは先頭・リストはいちばん下。レーンのグループは位置を見ず No Group がいちばん下", () => {
+test("グループの列: No Chat Group は覚えた位置、覚えていなければボードは先頭・リストはいちばん下。レーンのグループは位置を見ず No Chat Group がいちばん下", () => {
   const board = (data: BoardData) => columnKeys(boardModelOf("project", { view: "board", lanes: "none", columns: "groups" }, data));
   assert.deepEqual(board(BASE_BOARD_DATA), ["p1/ungrouped", "p1/g4", "p1/g5"]);
   assert.deepEqual(board({ ...BASE_BOARD_DATA, ungroupedAt: { 1: 1 } }), ["p1/g4", "p1/ungrouped", "p1/g5"]);
@@ -86,7 +86,7 @@ test("グループの列: No Group は覚えた位置、覚えていなければ
     ["p1/ungrouped", "p1/g4", "p1/g5"],
     ["p2/g7", "p2/ungrouped"],
   ]);
-  // レーン: グループ（snap-all の No Group を覚えた組）。ボードとリストのどちらも、覚えた位置によらず No Group がいちばん下
+  // レーン: グループ（snap-all の No Chat Group を覚えた組）。ボードとリストのどちらも、覚えた位置によらず No Chat Group がいちばん下
   for (const { name, state } of BOARD_SNAP_UNGROUPED) {
     const model = boardModelOf("project", state, { ...BASE_BOARD_DATA, ungroupedAt: { 1: 0 } });
     assert.deepEqual(

@@ -1,7 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { Notify } from "@/foundation/core/db/common";
 import { pickProjectHue } from "@shared/projects/colors";
-import { normalizeTags } from "@shared/projects/tags";
 import type { ProjectKind } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
 import type { ProviderId } from "@shared/settings/types";
@@ -45,11 +44,7 @@ export function createProjectStore(db: DatabaseSync, onChange: Notify) {
     },
     /** 書いた項目だけ変える。toEnd なら並びの最後にも動かす（グループと固定で分けて並べるので、そのグループの自分の側の最後になる） */
     update(id: number, patch: ProjectPatch, opts: { toEnd?: boolean } = {}): Project {
-      return rows.update(id, {
-        ...patch,
-        ...(patch.tags === undefined ? {} : { tags: normalizeTags(patch.tags) }),
-        ...(opts.toEnd ? { position: rows.nextPosition() } : {}),
-      });
+      return rows.update(id, { ...patch, ...(opts.toEnd ? { position: rows.nextPosition() } : {}) });
     },
     /** サイドバーでのプロジェクトの並び順を ids の順にする（書いていないものは後ろに続ける。並べたあとの一覧を返す） */
     reorder: (ids: number[]): Project[] => rows.reorder(ids),

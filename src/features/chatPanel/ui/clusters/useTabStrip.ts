@@ -20,7 +20,7 @@ export function useTabStrip(panel: PanelController, pane: PaneLeaf, home: boolea
   const [grouping] = useTabGrouping(panel.surface);
   const { clusterOf, clusterOfChat, seeds, projectOrder, hueOf } = useTabClusters(panel, grouping);
   // 一覧のペインのチャットのタブは、サイドバーと同じ並び（まとめ方・並び順・固定・アーカイブ済み）にする。
-  // ただし No Group の位置は写さない（いつもグループのいちばん下。サイドバーで No Group をグループの間へ動かしても、タブの列は動かない）。
+  // ただし No Chat Group の位置は写さない（いつもグループのいちばん下。サイドバーで No Chat Group をグループの間へ動かしても、タブの列は動かない）。
   // 自分で置いたタブだけの分けたペインは、ペインの並びのまま
   const scope = parsePanelKey(panel.key)?.scope;
   // 欄に出すチャット（サイドバーに出ているもの。まとまりの数・チップから開く一覧もこれで数える）

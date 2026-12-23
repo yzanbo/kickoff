@@ -10,7 +10,7 @@ import type { BoardPart } from "./boardModel";
 
 /**
  * グループの列（全プロジェクトのボードはプロジェクトのレーンの中、プロジェクトのボードはレーンごとか全体）: モデルのそのプロジェクトのグループの列
- * （自分で作ったグループと No Group。チャットのないグループも出す）。部品は GroupSections、状態と操作は useGroupBoard で、
+ * （自分で作ったグループと No Chat Group。チャットのないグループも出す）。部品は GroupSections、状態と操作は useGroupBoard で、
  * カードを列へドラッグするとそのグループへ移し、ほかのプロジェクトのチャットを落とすと確かめてからこのプロジェクトへ移してそのグループに入れる
  * （作業中なら落とせない）。「グループを作成」はレーンの見出しのプロジェクト名の右にある（KanbanView の LaneGroupCreate。ボード・リストとも）。列の見出しのドラッグで並べ替え、名前のダブルクリックで名前を変え、「…」で削除。
  * 中のチャット・下書きはボードで絞り込んだ（名前の検索・アーカイブ・作業場所）このプロジェクトの分。
@@ -33,7 +33,7 @@ export function ProjectGroupColumns({
   beforeMove?: (chats: Chat[]) => Promise<boolean>;
 }) {
   const groups = useGroups(part.projectId);
-  // グループの名前の変更・削除・並べ替え・ドロップの状態と操作（No Group の位置はモデルのもの）
+  // グループの名前の変更・削除・並べ替え・ドロップの状態と操作（No Chat Group の位置はモデルのもの）
   const board = useGroupBoard({ projectId: part.projectId, groups, ungroupedAt: part.ungroupedAt, beforeMove });
   return (
     <>

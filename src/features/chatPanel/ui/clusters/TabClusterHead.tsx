@@ -21,7 +21,7 @@ import { StateCornerCounts, cornerCountsSummary, StateChatsPopover, chatsByState
  * チップを押すと、まとまりのチャットを状態ごと（作業中 → 回答待ち → 未読）にまとめた一覧を開く（画面の見出しの状態ごとの数と同じ一覧。行でそのチャットのタブを開く）。
  * runs が undefined の「その他」（ブラウザなど）は押せないチップ。まとまりはプロジェクトごとなので、一覧の行にプロジェクト名は出さない。
  * まとめないときも、タブの列の左端に「チャット」のチップ（all）として置き、パネルのチャット全体の状態ごとの数と一覧を出す（タブの数は出さない）。
- * チップの右クリック（プロジェクトの分かるまとまりだけ）: いちばん上に、そのまとまり（グループ・No Group・本体・ワークツリー）で始める「新しいチャット」
+ * チップの右クリック（プロジェクトの分かるまとまりだけ）: いちばん上に、そのまとまり（グループ・No Chat Group・本体・ワークツリー）で始める「新しいチャット」
  * （どこで始めるかのバッジを添える。チャットの右クリックと同じ NewChatItem。onNewChat を渡したときだけ）・新しいグループを作成（グループ別のときだけ。作業場所別のチップはグループと関係がないので出さない）・
  * このグループをタブの列から隠す・表示する（自分で作ったグループのとき。useHiddenTabGroups）・表示するグループ / チャットのないグループを隠す（グループ別のとき）と
  * まとまりを色付きで表示（menuExtra）・このグループを削除（自分で作ったグループのとき。サイドバーと同じく確かめてから。中のチャットはグループなしに戻る）。
@@ -82,7 +82,7 @@ export function TabClusterHead({
   // チップの右クリックのメニュー（プロジェクトの分かるまとまりだけ。「その他」「チャット」のチップでは出さない）
   const menu = useContextMenu();
   const projectId = cluster.projectId;
-  // そのまとまりで始める新しいチャットの作成先（グループ・No Group・本体・ワークツリー。始められないまとまりは null）
+  // そのまとまりで始める新しいチャットの作成先（グループ・No Chat Group・本体・ワークツリー。始められないまとまりは null）
   const newChatPlace = onNewChat ? newChatPlaceOf(cluster) : null;
   // 右クリックに出す項目があるか（作業場所別でタブのないチップは何も出さない）
   const hasMenu = Boolean(newChatPlace) || (onToggleCollapsed && cluster.tabs.length > 0) || canCreateGroup || Boolean(cluster.group) || Boolean(menuExtra);

@@ -6,7 +6,7 @@ import { NO_GROUP_LABEL } from "@shared/groups/labels";
 
 /**
  * メニューの項目の横に開く、グループを選ぶ一覧（チャットの右クリックの「グループを変更」）:
- * そのプロジェクトのグループ（サイドバーと同じ並び）と「No Group」（いまのグループにチェック）、区切り線の下に「新しいグループを作成…」。
+ * そのプロジェクトのグループ（サイドバーと同じ並び）と「No Chat Group」（いまのグループにチェック）、区切り線の下に「新しいグループを作成…」。
  * 置き場所・↑↓・← で戻るは MenuFlyout
  */
 export function GroupPickFlyout({

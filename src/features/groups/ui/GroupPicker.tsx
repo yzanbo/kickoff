@@ -8,7 +8,7 @@ const NONE = "";
 
 /**
  * 新しいチャットの作成先のグループを選ぶチップ。見た目はチャットの見出しのグループのチップ（GroupChip）と同じ（グループの色・フォルダの印・名前）に ▾ を付けたもの。
- * グループなしは色を付けずに「No Group」
+ * グループなしは色を付けずに「No Chat Group」
  */
 export function GroupPicker({ groups, value, onChange }: { groups: ChatGroup[]; value: number | undefined; onChange: (group: number | undefined) => void }) {
   const current = groups.find((g) => g.id === value);

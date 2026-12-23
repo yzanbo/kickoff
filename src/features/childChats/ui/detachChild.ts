@@ -7,7 +7,7 @@ import { knownChat, chatTitle, ancestorsOf, eachChat } from "@/features/chat/ui"
 import { alert, confirm } from "@/foundation/ui/kit/ask";
 import { closeTabsWhere } from "@/features/panel/ui";
 
-/** 外す先（parentId: null = 親のないチャット（groupId のグループへ。groupName は確かめの文に出す並べる先の名前。グループ名・「No Group」）/ 先祖の ID = その子に上げる） */
+/** 外す先（parentId: null = 親のないチャット（groupId のグループへ。groupName は確かめの文に出す並べる先の名前。グループ名・「No Chat Group」）/ 先祖の ID = その子に上げる） */
 export interface DetachTo {
   parentId: number | null;
   groupId?: number | null;

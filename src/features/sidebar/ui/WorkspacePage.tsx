@@ -87,7 +87,7 @@ export const WorkspacePage = memo(function WorkspacePage({
             <InlineName placeholder="グループ名（例: コードレビュー）" onSubmit={page.creating.submit} onCancel={page.creating.cancel} />
           </div>
         )}
-        {/* 要対応 → いちばん上の下書き → 固定 → グループと「No Group」→ アーカイブ済み（最初に描く行の上限は、この順に配る） */}
+        {/* 要対応 → いちばん上の下書き → 固定 → グループと「No Chat Group」→ アーカイブ済み（最初に描く行の上限は、この順に配る） */}
         <RowBudgetScope value={page.rowBudget}>
           <BucketTree
             buckets={list.table.buckets}

@@ -14,7 +14,7 @@
 - アーカイブ・戻すは確かめる（`confirmArchiveProject` など）。削除の前に書きかけも確かめる（一緒に閉じる別ウィンドウは `projectWindows` に登録）。
 - 操作は右クリックの `useProjectMenu`（共通は `CommonMenu`）。
 - 印の中身は `@shared/projects/icon.ts`、欄と切り抜きは `settings/icon/`。画像は表 `project_icons`（一覧に入れない。`core/icon.ts`）。
-- グループは `ui/groups/AGENTS.md`。タグの整え方は `@shared/projects/tags.ts`、操作は `tagActions.ts`。
+- グループの決まりは `ui/groups/AGENTS.md`（並びは `@shared/projects/groups.ts`）。
 - フォルダの被りは `folderOverlaps.ts`（ノートは `NoteOverlapNotice`）で出す。
 - `openNewProject(request)` で開く（完了後の処理は値で渡す）。0 件なら先に `NoProjectsGuide`。
 - 上の機能の力は `ProjectsApi` に登録する（作業中か・ゴミ箱は chat、ノートのフォルダを動かせない・しまえない間（`addFolderLock`）は meetingRecording、確かめの選択は notes（`addTrashChoice`・`projectTrashChoices`。値は行に持ち chat の `addProjectPurgeStep` へ）、フォルダ・設定の変更後は workplaceMove・github）。画面の拡張点: `projectGit`・`projectChats`・`projectChatGroups`・`newProjectAfters`。

@@ -30,7 +30,7 @@ function usePageFlags(keyword: string, stateFilter: CountedColumn | null) {
 
 /**
  * サイドバーの 1 プロジェクトの行の表（設定と店の値を集めて、純粋な関数に渡すだけ）: 出すチャットの絞り込み（pageChats）→ まとまり分けと並べ直し
- * （chatList の useChatListBuckets。No Group はグループの並びの中の位置）→ 上から並ぶまとまり（pageBuckets）→ 行の表（pageRowTable）。
+ * （chatList の useChatListBuckets。No Chat Group はグループの並びの中の位置）→ 上から並ぶまとまり（pageBuckets）→ 行の表（pageRowTable）。
  * 下書きの置き場（useDraftPlacement）はタブの列の位置を読むので hook のまま
  */
 export function useWorkspaceRows({
@@ -50,7 +50,7 @@ export function useWorkspaceRows({
   counted: Chat[];
   /** プロジェクトのすべてのグループの ID（並び順。絞り込みで出していないグループも） */
   groupIds: readonly number[];
-  /** グループの並びの中の「No Group」の位置（useGroupSections が覚えた値を解いたもの。覚えていなければいちばん下） */
+  /** グループの並びの中の「No Chat Group」の位置（useGroupSections が覚えた値を解いたもの。覚えていなければいちばん下） */
   ungroupedAt: number;
   searchAll: string;
   /** チャット一覧を閉じているか（閉じている間は、作業場所で分けるためのワークツリーの一覧を読みに行かない） */
@@ -76,7 +76,7 @@ export function useWorkspaceRows({
   const { drafts, pinnedDrafts } = useMemo(() => splitPinnedDrafts(allDrafts, grouping === "none"), [allDrafts, grouping]);
 
   const shown = useMemo(() => pageChats(chats, counted, { matches, stateOf, waitingOnly, stateFilter, showArchived }), [chats, counted, showArchived, waitingOnly, matches, stateOf, stateFilter]);
-  // 描く行は、絞り込んだチャットを、No Group を覚えた位置に置いて並べる（並びを写す所は絞り込まず、No Group をいちばん下に置く。useChatOrder）
+  // 描く行は、絞り込んだチャットを、No Chat Group を覚えた位置に置いて並べる（並びを写す所は絞り込まず、No Chat Group をいちばん下に置く。useChatOrder）
   const buckets = useChatListBuckets(shown, {
     project: projectId,
     drafts: nestedDrafts && showDrafts ? drafts : NO_DRAFTS,

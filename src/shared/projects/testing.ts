@@ -20,7 +20,6 @@ export function makeProject(id: number, patch: Partial<Project> = {}): Project {
     pinned: false,
     archived_at: null,
     hue: 0,
-    tags: [],
     group_id: null,
     note_folder: null,
     note_dir: null,

@@ -20,7 +20,7 @@ import { DEVICES_SCHEMA_V1, DEVICES_SCHEMA_V13 } from "@/features/devices/core/s
 import { GITHUB_SCHEMA_V1 } from "@/features/github/core/schema";
 import { MEETING_RECORDING_SCHEMA_V17, MEETING_RECORDING_SCHEMA_V18, MEETING_RECORDING_SCHEMA_V43 } from "@/features/meetingRecording/core/schema";
 import { GROUPS_SCHEMA_V1 } from "@/features/groups/core/schema";
-import { PROJECTS_SCHEMA_V1, PROJECTS_SCHEMA_V19, PROJECTS_SCHEMA_V2, PROJECTS_SCHEMA_V4 } from "@/features/projects/core/schema";
+import { PROJECTS_SCHEMA_V1, PROJECTS_SCHEMA_V19, PROJECTS_SCHEMA_V2, PROJECTS_SCHEMA_V4, PROJECTS_SCHEMA_V46 } from "@/features/projects/core/schema";
 import { PROJECT_GROUPS_SCHEMA_V44 } from "@/features/projects/core/groups/schema";
 import { PROJECT_TRUST_SCHEMA_V11 } from "@/features/projectTrust/core/schema";
 import { PROVIDER_SWITCH_SCHEMA_V1 } from "@/features/providerSwitch/core/schema";
@@ -145,4 +145,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 43, sql: MEETING_RECORDING_SCHEMA_V43 },
   { version: 44, sql: PROJECT_GROUPS_SCHEMA_V44 },
   { version: 45, sql: SNIPPETS_SCHEMA_V45 },
+  { version: 46, sql: PROJECTS_SCHEMA_V46 },
 ];

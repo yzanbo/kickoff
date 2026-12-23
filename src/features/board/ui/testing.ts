@@ -36,8 +36,8 @@ export function boardLayoutCombos(kind: BoardKind): Combo<BoardComboState>[] {
 }
 
 /**
- * snap-all の組: 初めの見え方から 1 項目ずつ変えた組と、No Group の位置の効く組（全プロジェクトのボードのリスト × 列: グループ。
- * プロジェクトのボードのリストでは、列: グループは状態の列で出る）。No Group を覚えた組は boardSnapUngrouped
+ * snap-all の組: 初めの見え方から 1 項目ずつ変えた組と、No Chat Group の位置の効く組（全プロジェクトのボードのリスト × 列: グループ。
+ * プロジェクトのボードのリストでは、列: グループは状態の列で出る）。No Chat Group を覚えた組は boardSnapUngrouped
  */
 export function boardSnapCombos(kind: BoardKind): Combo<BoardComboState>[] {
   const base = boardBase(kind);
@@ -46,8 +46,8 @@ export function boardSnapCombos(kind: BoardKind): Combo<BoardComboState>[] {
 }
 
 /**
- * No Group を覚えた組（プロジェクトのボードのレーン: グループ。ボードの表示は列を状態にする（列: グループのままだと、プロジェクトのボードではレーンに分かれない）。
- * リストはグループの列のまま（リストでは状態の列で出る））。レーンのグループは覚えた位置を見ず、No Group はいつもいちばん下
+ * No Chat Group を覚えた組（プロジェクトのボードのレーン: グループ。ボードの表示は列を状態にする（列: グループのままだと、プロジェクトのボードではレーンに分かれない）。
+ * リストはグループの列のまま（リストでは状態の列で出る））。レーンのグループは覚えた位置を見ず、No Chat Group はいつもいちばん下
  */
 export const BOARD_SNAP_UNGROUPED: readonly Combo<BoardComboState>[] = [
   namedCombo(BOARD_VALUES, boardBase("project"), { lanes: "group", columns: "state" }),
@@ -101,7 +101,7 @@ const CONTEXT: BucketContext = {
 const feedItem = (chatId: number, minute: number): FeedItem => ({ chat_id: chatId, event_id: chatId * 10, text: `返答${chatId}`, created_at: `2026-11-03T00:${String(minute).padStart(2, "0")}:00Z` });
 const FEED_ITEMS: readonly FeedItem[] = [feedItem(4, 50), feedItem(2, 40), feedItem(20, 30), feedItem(1, 20), feedItem(21, 10), feedItem(8, 5)];
 
-/** モデルを作るときのデータの軸（アーカイブの絞り込みと、覚えた No Group の位置（プロジェクト → 位置。なければ覚えていない）） */
+/** モデルを作るときのデータの軸（アーカイブの絞り込みと、覚えた No Chat Group の位置（プロジェクト → 位置。なければ覚えていない）） */
 export interface BoardData {
   archive: BoardViewState["archive"];
   ungroupedAt: Readonly<Record<number, number>>;

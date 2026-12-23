@@ -1,6 +1,6 @@
 // snap-all のボードの組（ボードだけを 1 つのテーマで撮る。snap-all.mjs が読む）。
 // 見え方の組は、画面のページで board/ui/testing.ts の boardSnapCombos・BOARD_SNAP_UNGROUPED（layout.ts の値の一覧から作る）を呼んで受け取り、
-// ここでは決まったデータの ID を使うもの（置く下書き・覚えさせる No Group の位置・開く開閉）だけを書く。
+// ここでは決まったデータの ID を使うもの（置く下書き・覚えさせる No Chat Group の位置・開く開閉）だけを書く。
 // どの組もアーカイブ済みを出す（閉じたまとまり「アーカイブ済み n」も記録に入れる）。開閉を開いた組で、アーカイブ済みの中も撮る
 import { STORAGE_IMPORTS, rendererModule } from "./cdp.mjs";
 import { draftsStorage } from "./sidebarSnaps.mjs";
@@ -38,13 +38,13 @@ const openArchived = (place) => `
 /**
  * 撮る画面（snap-all.mjs の takeScreen の形）。combos は BOARD_COMBOS_JS の結果、databaseId は DB の印（draftsStorage）。
  * 組: 2 つのボードの初めの見え方と、そこから 1 項目ずつ変えた組（全プロジェクトのボードはリスト × 列: グループも）・初めの見え方でアーカイブ済みを開いた組・
- * プロジェクトのボードで No Group の位置を覚えた組（初めの見え方のグループの列と、BOARD_SNAP_UNGROUPED のグループのレーン）
+ * プロジェクトのボードで No Chat Group の位置を覚えた組（初めの見え方のグループの列と、BOARD_SNAP_UNGROUPED のグループのレーン）
  */
 export function boardScreens(combos, fixture, databaseId) {
   const local = draftsStorage(fixture, databaseId);
   const screen = (kind, { name, state }, { ungroupedAt = -1, open = false } = {}) => {
     const board = BOARDS[kind];
-    const marks = [ungroupedAt >= 0 && "No Group の位置を覚える", open && "アーカイブ済みを開く"].filter(Boolean);
+    const marks = [ungroupedAt >= 0 && "No Chat Group の位置を覚える", open && "アーカイブ済みを開く"].filter(Boolean);
     return {
       name: `${BOARD_PREFIX}${kind}~${name}${ungroupedAt >= 0 ? "+ungrouped" : ""}${open ? "+open" : ""}`,
       title: `${board.title}（${[name, ...marks].join("・")}）`,
@@ -52,7 +52,7 @@ export function boardScreens(combos, fixture, databaseId) {
       local,
       root: BOARD_ROOT,
       themes: [BOARD_THEME],
-      // 見え方（アーカイブ済みも出す）と No Group の位置（2 つ目のグループの前。-1 は覚えていない）を書き、開閉を開く組はそのあとに開く
+      // 見え方（アーカイブ済みも出す）と No Chat Group の位置（2 つ目のグループの前。-1 は覚えていない）を書き、開閉を開く組はそのあとに開く
       pre: (f) => `${STORAGE_IMPORTS}
         const layout = await import(${JSON.stringify(rendererModule("src/features/board/ui/layout.ts"))});
         s.writeSetting(k.groups.ungroupedAt(${f.projects.alpha}), ${ungroupedAt});

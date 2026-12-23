@@ -104,7 +104,7 @@ export interface BoardModelInput<D extends DraftTarget> {
   groupBuckets: (chats: readonly Chat[], options: GroupBucketOptions<D>) => ChatBucket<D>[];
   /** プロジェクトのグループの数 */
   groupCount: (projectId: number) => number;
-  /** プロジェクトの覚えた「No Group」の位置（groups の ungroupedAt の保存の値。-1 は覚えていない） */
+  /** プロジェクトの覚えた「No Chat Group」の位置（groups の ungroupedAt の保存の値。-1 は覚えていない） */
   savedUngroupedAt: (projectId: number) => number;
   /** プロジェクトのグループの並び（全プロジェクトのボードのレーンに見出しを付ける） */
   projectGroups: ProjectGroupLayout;
@@ -186,7 +186,7 @@ function partOf<D extends DraftTarget>(
 }
 
 /**
- * グループの列: そのプロジェクトのグループ（チャットのないものも）→ No Group を、覚えた位置（覚えていなければ、ボードは先頭・リストはいちばん下）に並べる。
+ * グループの列: そのプロジェクトのグループ（チャットのないものも）→ No Chat Group を、覚えた位置（覚えていなければ、ボードは先頭・リストはいちばん下）に並べる。
  * グループ×状態なら、中を状態でも分ける
  */
 function groupsPart<D extends DraftTarget>(input: BoardModelInput<D>, projectId: number, chats: readonly Chat[], drafts: readonly D[]): BoardPart<D> {
