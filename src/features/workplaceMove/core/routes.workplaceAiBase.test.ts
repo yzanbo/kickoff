@@ -68,6 +68,26 @@ test("予約のあとで元のブランチがなくなったら、ほかの元�
   assert.equal(git("branch", "--list", "feat/lost").trim(), "");
 });
 
+test("確かめたあとで、ほかのチャットが同じ名前のワークツリーを作っていたら、移さずに知らせ、そのワークツリーと変更には触らない", async () => {
+  const { ctx, chatId, git, tools, finish } = await busyChat();
+  const mine = path.join(ctx.project.repo_path, "a.txt");
+  fs.writeFileSync(mine, "mine\n");
+  const creator = ctx.k.workplace.creator();
+  let theirs = "";
+  ctx.k.workplace.provideCreator({
+    createWorktree: async (target, branch, origin) => {
+      theirs = (await creator.createWorktree(target, branch, { ...origin, onlyNew: false })).folder;
+      fs.writeFileSync(path.join(theirs, "b.txt"), "ほかのチャットの作業\n");
+      return creator.createWorktree(target, branch, origin);
+    },
+  });
+  await tools.move({ to: "new_worktree", branch: "feat/same", base_branch: "base", carry: true }, allow);
+  assert.equal(await finish(), null);
+  assert.ok((await noticesOf(ctx, chatId)).some((m) => /同じ名前のブランチ「feat\/same」がもうあります/.test(m)));
+  assert.deepEqual([fs.readFileSync(path.join(theirs, "b.txt"), "utf8"), fs.readFileSync(mine, "utf8")], ["ほかのチャットの作業\n", "mine\n"]);
+  assert.notEqual(git("branch", "--list", "feat/same").trim(), "");
+});
+
 test("用意の間に取り消し、持っていこうとした変更を元の場所へ戻せないときは、退避を残して会話で知らせる", async () => {
   const { ctx, chatId, git, tools, finish } = await busyChat();
   const file = path.join(ctx.project.repo_path, "a.txt");

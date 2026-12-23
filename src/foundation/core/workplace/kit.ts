@@ -27,9 +27,10 @@ export type RemoteGit = (cwd: string, opts?: { timeout?: number }) => Git;
 export interface WorkplaceCreator {
   /**
    * ブランチのワークツリーを作る。origin.base = 新しいブランチの元（null なら fromDir のいまのブランチ。もうあるブランチの名前なら、それを取り出す）。
+   * onlyNew = 新しいブランチだけを作る（もうあるブランチ・ワークツリーは使わずに断る。確かめたあとでほかが同じ名前で作ったとき、それを自分のものとして使う・片付けるのを防ぐ）。
    * 頼まれた元といまの様子が食い違えば作らずに断る。実行環境の用意（ポートの範囲など）もここで。base は作った元（取り出しただけなら null）
    */
-  createWorktree(target: { projectId: number; repoPath: string }, branch: string, origin: { base: WorktreeBase | null; fromDir: string }): Promise<{ folder: string; base: ResolvedBase | null }>;
+  createWorktree(target: { projectId: number; repoPath: string }, branch: string, origin: { base: WorktreeBase | null; fromDir: string; onlyNew: boolean }): Promise<{ folder: string; base: ResolvedBase | null }>;
 }
 
 export interface WorkplaceKit {

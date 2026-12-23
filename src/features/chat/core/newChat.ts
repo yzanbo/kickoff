@@ -67,7 +67,7 @@ export function newChatStarter(d: {
       });
     if (!newWorktree) return startIn(worktreePath);
     // もうあるブランチの名前なら、いまあるワークツリーが返ることもあるので、作ったあとも同じ確かめを通す
-    const made = await d.workplace.creator().createWorktree({ projectId: project.id, repoPath: project.repo_path }, newWorktree.branch, { base: newWorktree.base, fromDir: project.repo_path });
+    const made = await d.workplace.creator().createWorktree({ projectId: project.id, repoPath: project.repo_path }, newWorktree.branch, { base: newWorktree.base, fromDir: project.repo_path, onlyNew: false });
     return startIn(made.folder);
   };
 }

@@ -8,7 +8,7 @@ import { Conflict, Invalid } from "@/foundation/core/errors";
 import { git } from "@/foundation/core/workplace/git";
 import { assertBranchName, gitPrefix, hasRef, isIgnored } from "@/foundation/core/workplace/reads";
 import { branchesInUse, forgetWorktrees, listWorktrees, repoTop, worktreeRootFor } from "@/foundation/core/workplace/worktrees";
-import type { WorktreeOrigin } from "./bases/origin";
+import { branchTaken, type WorktreeOrigin } from "./bases/origin";
 
 /** 新しいワークツリーへ、本体から写すフォルダ（Git で無視していて、作り直すのに時間がかかるもの） */
 const CARRY_DIRS = ["node_modules"];
@@ -49,15 +49,16 @@ export interface AddedWorktree {
  * プロジェクトのフォルダがリポジトリの中のフォルダで、取り出すコミットにそのフォルダがなければ（まだコミットしていない）、ワークツリーの中に出てこないので断る（400）。
  * 作ったら、本体の node_modules などを写してすぐ作業できるようにし（prepareWorktree。リポジトリの一番上の分も）、onCreated に作ったワークツリーを渡す
  * （ワークツリーの実行環境。もうあるワークツリーを使い回したときは呼ばない）。
- * 新しいブランチには、追いかける先を付けない
+ * 新しいブランチには、追いかける先を付けない。onlyNew なら、もうあるブランチ・ワークツリーは使わずに断る（元を決めてからここまでの間に、ほかが作ったとき）
  */
-export async function addWorktree(repo: string, branch: string, { origin, onCreated }: { origin?: WorktreeOrigin; onCreated?: (worktree: GitWorktree) => Promise<void> } = {}): Promise<AddedWorktree> {
+export async function addWorktree(repo: string, branch: string, { origin, onlyNew = false, onCreated }: { origin?: WorktreeOrigin; onlyNew?: boolean; onCreated?: (worktree: GitWorktree) => Promise<void> } = {}): Promise<AddedWorktree> {
   await assertBranchName(branch);
   const [target, prefix] = await Promise.all([worktreeRootFor(repo, branch), gitPrefix(repo)]);
+  const exists = await hasRef(repo, `refs/heads/${branch}`);
+  if (onlyNew && exists) throw new Conflict(branchTaken(branch));
   const existing = (await listWorktrees(repo, { fresh: true })).find((w) => w.root === target);
   if (existing && existing.branch === branch && !existing.prunable) return { list: await listWorktrees(repo), how: "reused" };
   if (await fs.stat(target).catch(() => null)) throw new Conflict(`フォルダがすでにあります: ${target}`);
-  const exists = await hasRef(repo, `refs/heads/${branch}`);
   const user = exists ? (await branchesInUse(repo)).get(branch) : undefined;
   if (user) throw new Conflict(`ブランチ「${branch}」は${user.main ? "本体" : `ワークツリー（${user.root}）`}で使っているので、取り出せません。別の名前にしてください`);
   if (prefix) {

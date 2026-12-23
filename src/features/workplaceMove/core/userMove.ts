@@ -108,7 +108,8 @@ export async function planUserWorkplaceMove(
     input: { worktreePath, reason },
     steps: {
       before: async () => {
-        await deps.workplace.creator().createWorktree({ projectId: project.id, repoPath: project.repo_path }, branch, { base: body.new_worktree_base ?? null, fromDir });
+        await deps.workplace.creator().createWorktree({ projectId: project.id, repoPath: project.repo_path }, branch, { base: body.new_worktree_base ?? null, fromDir, onlyNew: true });
+        // 新しく作ったときだけ来る（ほかが同じ名前で作ったものを、巻き戻しで消さない）
         created = true;
         if (!body.carry) return {};
         try {
