@@ -1,18 +1,16 @@
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties, MouseEvent } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useFolds } from "@/foundation/ui/hooks/useFold";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
-import { FoldHead, type FoldLook } from "@/foundation/ui/kit/FoldHead";
-import { RowBudgetScope, useRowBudgets } from "@/foundation/ui/hooks/useProgressiveRows";
-import { projectHue, projectTone, useProjects } from "@/features/projects/ui";
+import { useRowBudgets } from "@/foundation/ui/hooks/useProgressiveRows";
+import { projectHue, projectTone, useProjectGroupMenu, useProjects } from "@/features/projects/ui";
 import { bucketMembers, newChatPlaceOf, type ChatBucket, type DraftTarget, type ChatGrouping, useBucketHueOf } from "@/features/chatList/ui";
 import type { Chat } from "@shared/chat/types";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
-import type { LaneModel } from "./boardModel";
-import { LaneMenu, LaneTitle, type LaneTask } from "./LaneHead";
-
-/** レーンの見出しの見た目（FoldHead の look。件数は名前のボタンの中） */
-const FOLD_LANE: FoldLook = { wrap: "board-lane", head: "board-lane-head", name: "board-lane-name", count: "board-lane-count", countInName: true };
+import { BoardLane, type LaneOptions } from "./BoardLane";
+import type { LaneSection } from "./boardModel";
+import { LaneMenu, type LaneTask } from "./LaneHead";
+import { ProjectGroupLanes } from "./ProjectGroupLanes";
 
 /** レーンのまとめ方（色を決めるため。グループ・グループなしのレーンがあればグループ別、作業場所のレーンがあれば作業場所別、プロジェクトのレーンだけなら色はプロジェクトから） */
 function laneGrouping(lanes: readonly ChatBucket<PlacedDraft>[]): ChatGrouping {
@@ -49,88 +47,73 @@ function laneRows(lane: ChatBucket<PlacedDraft>, list: boolean): number {
 
 /**
  * ボードをレーンに分けて出す。レーンはモデルのレーン（boardModel.ts。まとまりはグループ・作業場所・プロジェクト・タスク）で、
- * レーンの中身（children: 下書きと状態の列・リストのまとまり）は呼ぶ側が描く。
- * レーンは見出しで開閉でき（名前だけでなく、見出しの空いているところを押しても）、ボード（foldPlace）とモデルの開閉の決まりで覚える（完了・取消のタスクのレーンは初めは閉じる）。
+ * レーンの中身（children: 下書きと状態の列・リストのまとまり）は呼ぶ側が描く。全プロジェクトのボードのプロジェクトのレーンは、プロジェクトのグループの見出しで区切る。
+ * レーンとグループの見出しの開閉は、ボード（foldPlace）とモデルの開閉の決まりで覚える（完了・取消のタスクのレーンは初めは閉じる）。
  * レーンの見出しの右クリックは、そのレーンで始める「新しいチャット」（どこで始めるかのバッジを添える。チャットの右クリックと同じ NewChatItem。
  * プロジェクトのレーン・フォルダのない作業場所のレーンでは出さない）と、レーンに並ぶチャット（子・孫も）をまとめて既読にする「◯ 件を既読にする」
  */
 export function BoardLanes({
-  lanes,
+  sections,
   foldPlace,
-  list = false,
-  showProject = false,
-  laneProps,
-  headProps,
-  actions,
-  children,
-}: {
-  lanes: readonly LaneModel<PlacedDraft>[];
+  ...options
+}: LaneOptions & {
+  sections: readonly LaneSection<PlacedDraft>[];
   /** レーンの開閉を覚える場所（ボードごと） */
   foldPlace: string;
-  /** レーンの中をリストで並べる（リスト表示。レーンの中の状態のまとまりを縦に並べる） */
-  list?: boolean;
-  /** 作業場所のレーンに、どのプロジェクトのものかを添える（いくつかのプロジェクトが並ぶボード） */
-  showProject?: boolean;
-  /** レーンの要素に付けるもの（ドロップ先にするなど） */
-  laneProps?: (lane: ChatBucket<PlacedDraft>) => { className?: string } & Record<string, unknown>;
-  /** レーンの見出しに付けるもの（ドラッグでレーンを並べ替えるつかむところなど） */
-  headProps?: (lane: ChatBucket<PlacedDraft>) => Record<string, unknown>;
-  /** レーンの見出しの名前の右に置く操作（全プロジェクトのリストの「グループを作成」） */
-  actions?: (lane: ChatBucket<PlacedDraft>) => ReactNode;
-  /** レーンの中身 */
-  children: (lane: LaneModel<PlacedDraft>) => ReactNode;
 }) {
+  const lanes = sections.flatMap((s) => s.lanes);
   const tint = useLaneTint(lanes.map((l) => l.bucket));
   // レーンの見出しの右クリックのメニュー（そのレーンで始める新しいチャット・まとめて既読にする）
   const laneMenu = useContextMenu<{ place: DraftTarget | null; branch: string | null; task: LaneTask | null; chats: readonly Chat[] }>();
-  const folds = useFolds(
-    foldPlace,
-    lanes.map((l) => l.open.key),
-  );
+  const groupMenu = useProjectGroupMenu();
+  const folds = useFolds(foldPlace, [...sections.flatMap((s) => (s.head ? [s.head.open.key] : [])), ...lanes.map((l) => l.open.key)]);
+  const isShown = (section: LaneSection<PlacedDraft>) => section.head === null || folds.openOf(section.head.open);
   // 最初に描く行の上限（hooks/useProgressiveRows.ts）を、上のレーンから順に配る。レーンの中で列が横に並ぶボードは、いちばん長い列の分だけ縦に場所を取る
-  const budgets = useRowBudgets(lanes.map((l) => (folds.openOf(l.open) ? laneRows(l.bucket, list) : 0)));
+  const rows = sections.flatMap((s) => s.lanes.map((l) => (isShown(s) && folds.openOf(l.open) ? laneRows(l.bucket, options.list) : 0)));
+  const budgets = useRowBudgets(rows);
+  const openLaneMenu = (e: MouseEvent, lane: ChatBucket<PlacedDraft>) => {
+    const task = lane.task && lane.projectId !== undefined ? { projectId: lane.projectId, number: lane.task.number } : null;
+    laneMenu.open(e, { place: newChatPlaceOf(lane), branch: lane.place?.name ?? null, task, chats: bucketMembers(lane) });
+  };
+  const drawLanes = (section: LaneSection<PlacedDraft>) =>
+    section.lanes.map((model) => {
+      const open = folds.openOf(model.open);
+      return (
+        <BoardLane
+          key={model.bucket.key}
+          {...options}
+          model={model}
+          open={open}
+          onToggle={() => folds.set(model.open.key, !open)}
+          tint={tint(model.bucket)}
+          budget={budgets[lanes.indexOf(model)]}
+          onMenu={openLaneMenu}
+        />
+      );
+    });
   return (
     <div className="board-lanes">
       {lanes.length === 0 && <p className="empty-note column-empty">チャットはありません</p>}
-      {lanes.map((model, i) => {
-        const lane = model.bucket;
-        const open = folds.openOf(model.open);
-        const extra = laneProps?.(lane) ?? {};
-        const head = tint(lane);
-        const place = newChatPlaceOf(lane);
+      {sections.map((section) => {
+        const { head } = section;
+        if (!head) return drawLanes(section);
+        const open = isShown(section);
         return (
-          <section key={lane.key} {...extra} className={cx("board-lane", extra.className)}>
-            <FoldHead
-              {...headProps?.(lane)}
-              look={FOLD_LANE}
-              open={open}
-              onToggle={() => folds.set(model.open.key, !open)}
-              onClick={(e) => {
-                // 見出しの空いているところ（名前の右・「グループを作成」の右など）を押しても開閉する。中のボタン・入力欄（作成の欄）はそちらの動き
-                if ((e.target as HTMLElement).closest("button, a, input, select, textarea, .lane-group-create")) return;
-                folds.set(model.open.key, !open);
-              }}
-              label={<LaneTitle lane={lane} showProject={showProject} />}
-              // 送る前の新しいチャット（下書き。New Chat）も 1 つと数える（サイドバーのグループの見出しと同じ）
-              count={lane.chats.length + lane.drafts.length}
-              actions={actions?.(lane)}
-              className={cx(head.className, actions && "board-lane-head-actions")}
-              style={head.style}
-              onContextMenu={(e: React.MouseEvent) => {
-                e.stopPropagation();
-                const task = lane.task && lane.projectId !== undefined ? { projectId: lane.projectId, number: lane.task.number } : null;
-                laneMenu.open(e, { place, branch: lane.place?.name ?? null, task, chats: bucketMembers(lane) });
-              }}
-            />
-            {open && (
-              <div className={list ? "lane-list" : "board-columns lane-columns"}>
-                <RowBudgetScope value={budgets[i]}>{children(model)}</RowBudgetScope>
-              </div>
-            )}
-          </section>
+          <ProjectGroupLanes
+            key={head.open.key}
+            slot={head.slot}
+            count={section.lanes.length}
+            open={open}
+            onToggle={() => folds.set(head.open.key, !open)}
+            drag={options.drag}
+            onMenu={groupMenu.open}
+          >
+            {drawLanes(section)}
+          </ProjectGroupLanes>
         );
       })}
       {laneMenu.menu && <LaneMenu at={laneMenu.menu.at} {...laneMenu.menu.value} onClose={laneMenu.close} />}
+      {groupMenu.element}
     </div>
   );
 }

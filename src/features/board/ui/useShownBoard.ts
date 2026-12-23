@@ -4,6 +4,7 @@ import { readSetting, subscribeFamily, type SettingFamily } from "@/foundation/u
 import { bucketChats, useBucketContext, type ChatBucket } from "@/features/chatList/ui";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
 import { groupsSettings } from "@/features/groups/ui";
+import { useProjectGroups } from "@/features/projects/ui";
 import { buildBoardModel, type BoardModel } from "./boardModel";
 import { boardModels } from "./boardStores";
 import type { BoardKind, BoardLayout } from "./layout";
@@ -44,6 +45,7 @@ export function useShownBoard({ place, kind, layout, projectId, buckets, drafts,
   const groupProjects = !layout.byGroup ? NO_IDS : projectId !== undefined ? [projectId] : buckets.flatMap((b) => (b.projectId === undefined ? [] : [b.projectId]));
   const ctx = useBucketContext(layout.byGroup ? (layout.byState ? ["group", "status"] : "group") : [], groupProjects);
   const savedUngroupedAt = useSavedUngroupedAt(groupProjects);
+  const { layout: projectGroups } = useProjectGroups();
   const model = buildBoardModel({
     kind,
     layout,
@@ -54,6 +56,7 @@ export function useShownBoard({ place, kind, layout, projectId, buckets, drafts,
     groupBuckets: (chats, options) => bucketChats(chats, { ...ctx, ...options, sort }),
     groupCount: (id) => ctx.groupsOf?.(id).length ?? 0,
     savedUngroupedAt,
+    projectGroups,
   });
   useLayoutEffect(() => boardModels.set(place, model), [place, model]);
   return model;

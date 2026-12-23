@@ -3,8 +3,7 @@ import { test } from "vitest";
 import type { Project } from "@shared/projects/types";
 import { EMPTY_GROUP_LAYOUT } from "@shared/projects/groups";
 import { makeProject } from "@shared/projects/testing";
-import { sidebarOrder } from "@shared/projects/order";
-import { archivedProjects, recentOrder, reorderableIds } from "./projectOrder";
+import { archivedProjects, recentOrder } from "./projectOrder";
 
 const project = (id: number, patch: Partial<Project> = {}) => makeProject(id, { name: `p${id}`, created_at: `2026-01-0${id}T00:00:00Z`, ...patch });
 
@@ -34,11 +33,6 @@ test("recentOrder: 最近動いた順でも共通が先頭（共通のチャッ�
     recentOrder(projects, EMPTY_GROUP_LAYOUT, chats).map((p) => p.id),
     [2, 3, 1],
   );
-});
-
-test("reorderableIds: 並べ替え（保存する並び）に共通を入れない", () => {
-  const projects = sidebarOrder([project(1), project(2, { kind: "common" }), project(3, { pinned: true })], EMPTY_GROUP_LAYOUT);
-  assert.deepEqual(reorderableIds(projects), [3, 1]);
 });
 
 test("archivedProjects: しまえるのは利用者のプロジェクトだけ（共通は入れない）", () => {

@@ -4,7 +4,6 @@ import { open } from "@/foundation/ui/navigation/open";
 import { panelKey } from "@/features/panel/ui";
 import { BoardColumnsToggle } from "./BoardColumnsToggle";
 import { BoardContext, useBoard, useBoardContextValue } from "./BoardContext";
-import { useProjectLaneReorder } from "./useProjectLaneReorder";
 import { BoardHeader } from "./BoardHeader";
 import { KanbanFilters } from "./KanbanFilters";
 import { LaneSelect } from "./LaneSelect";
@@ -25,7 +24,7 @@ import { useShownBoard } from "./useShownBoard";
 import { SelectionBar, useChatSelectionState, useChatBuckets } from "@/features/chatList/ui";
 import { RowBudgetScope, useProgressivePage } from "@/foundation/ui/hooks/useProgressiveRows";
 import { useChatRename, useChats } from "@/features/chat/ui";
-import { useProjects, useVisibleProjects } from "@/features/projects/ui";
+import { useProjectDrag, useProjects, useVisibleProjects } from "@/features/projects/ui";
 import { useChatsTabLinks, useAllDrafts, type PlacedDraft } from "@/features/chatPanel/ui";
 import { useGroupsOf } from "@/features/groups/ui";
 
@@ -99,8 +98,8 @@ function KanbanContent({ projectId, menu, onOpen, drafts: allDrafts }: ViewProps
   const projectIds = useMemo(() => (allProjects ? new Set(projects.map((p) => p.id)) : undefined), [allProjects, projects]);
   const shown = useKanbanChats({ chats, filters: { ...filters, matches: filters.search.matches }, projectIds });
   const drafts = useMemo(() => (projectIds ? allDrafts.filter((d) => projectIds.has(d.projectId)) : allDrafts), [allDrafts, projectIds]);
-  // 全プロジェクトのボードのプロジェクトのレーンは、見出しのドラッグで並べ替える（サイドバーと同じ並び）
-  const laneReorder = useProjectLaneReorder(allProjects);
+  // 全プロジェクトのボードのプロジェクトのレーンは、見出しのドラッグで並べ替え、グループを移す（サイドバーと同じ並び・同じ決まり）
+  const projectDrag = useProjectDrag();
   // 並び順（ボードの操作の行の「並び順」。列・まとまりの中もこの順）
   const { sort, setSort, compare } = useChatSort(projectIds ? [...projectIds] : projectId !== undefined ? [projectId] : []);
   // 状態の列（レーンに分けるときは、レーン（グループ・作業場所・プロジェクト・タスク）ごとに状態の列。レーンには、そのレーンに入る作成先の下書きも入る）。
@@ -210,7 +209,7 @@ function KanbanContent({ projectId, menu, onOpen, drafts: allDrafts }: ViewProps
           showLaneProject={allProjects && projects.length > 1}
           foldPlace={foldPlace}
           cards={cards}
-          laneReorder={laneReorder}
+          laneDrag={allProjects ? projectDrag : null}
         />
       )}
       </RowBudgetScope>

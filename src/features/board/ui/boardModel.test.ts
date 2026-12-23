@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { makeProject, makeProjectGroup } from "@shared/projects/testing";
+import type { Project } from "@shared/projects/types";
 import type { FoldRule } from "@/foundation/ui/hooks/foldRule";
 import type { BoardModel } from "./boardModel";
 import { ALL_OPEN, boardFoldRules, boardRangeOrder, type SavedFold } from "./boardRangeModel";
@@ -14,6 +16,8 @@ const saved =
   (key) =>
     values[key] ?? null;
 const keysOf = (rules: readonly FoldRule[]) => rules.flatMap((r) => (r.kind === "fold" ? [r.key] : []));
+/** レーン（プロジェクトのグループの区分をまたいで、上から描く順） */
+const lanesOf = (model: BoardModel) => (model.kind === "kanban" ? (model.sections ?? []).flatMap((s) => s.lanes) : []);
 const columnKeys = (model: BoardModel) => {
   assert.equal(model.kind, "kanban");
   const part = model.kind === "kanban" ? model.whole : null;
@@ -52,9 +56,8 @@ test("分けない並び: 下書き → チャット、アーカイブ済みは�
 
 test("レーン: 閉じたレーンのカードは範囲に入らない（完了・取消のタスクのレーンは、覚えていなければ閉じている）", () => {
   const model = boardModelOf("project", { view: "board", lanes: "task", columns: "state" });
-  assert.ok(model.kind === "kanban" && model.lanes);
   assert.deepEqual(
-    model.lanes.map((l) => [l.bucket.key, l.open.defaultOpen]),
+    lanesOf(model).map((l) => [l.bucket.key, l.open.defaultOpen]),
     [
       ["p1/t:1", true],
       ["p1/t:2", false],
@@ -73,7 +76,7 @@ test("グループの列: No Group は覚えた位置、覚えていなければ
   // 全プロジェクトのボードのリスト（プロジェクトのレーンの中のグループの列）
   const list = (data: BoardData) => {
     const model = boardModelOf("all", { view: "list", lanes: "project", columns: "groups" }, data);
-    return model.kind === "kanban" ? model.lanes?.map((l) => (l.part?.kind === "groups" ? l.part.columns.map((c) => c.bucket.key) : [])) : [];
+    return lanesOf(model).map((l) => (l.part?.kind === "groups" ? l.part.columns.map((c) => c.bucket.key) : []));
   };
   assert.deepEqual(list(BASE_BOARD_DATA), [
     ["p1/g4", "p1/g5", "p1/ungrouped"],
@@ -86,9 +89,8 @@ test("グループの列: No Group は覚えた位置、覚えていなければ
   // レーン: グループ（snap-all の No Group を覚えた組）。ボードとリストのどちらも、覚えた位置によらず No Group がいちばん下
   for (const { name, state } of BOARD_SNAP_UNGROUPED) {
     const model = boardModelOf("project", state, { ...BASE_BOARD_DATA, ungroupedAt: { 1: 0 } });
-    assert.ok(model.kind === "kanban" && model.lanes, name);
     assert.deepEqual(
-      model.lanes.map((l) => l.bucket.key),
+      lanesOf(model).map((l) => l.bucket.key),
       ["p1/g4", "p1/g5", "p1/ungrouped"],
       name,
     );
@@ -130,8 +132,40 @@ const isSubsequence = (a: readonly number[], b: readonly number[]) => {
   return i === a.length;
 };
 
+/** プロジェクト 2 をグループ 11 に入れたデータ（グループ 12 は空。first はプロジェクト 1） */
+const groupedData = (first: Partial<Project>, projects: (one: Project, two: Project) => Project[]): BoardData => ({
+  ...BASE_BOARD_DATA,
+  projectGroups: { layout: { groups: [makeProjectGroup(11), makeProjectGroup(12)], ungrouped_position: null }, projects: projects(makeProject(1, first), makeProject(2, { group_id: 11 })) },
+});
+const GROUPED = groupedData({}, (one, two) => [two, one]);
+const headsOf = (model: BoardModel) => (model.kind === "kanban" ? model.sections?.map((s) => [s.head && (s.head.slot?.id ?? "none"), s.lanes.map((l) => l.bucket.projectId)]) : undefined);
+
+test("プロジェクトのグループ: プロジェクトのレーンだけを見出しで区切り、閉じた見出しの中のカードは範囲に入らない（レーンのないグループは出さない）", () => {
+  const model = boardModelOf("all", { view: "board", lanes: "project", columns: "state" }, GROUPED);
+  assert.deepEqual(headsOf(model), [
+    [11, [2]],
+    ["none", [1]],
+  ]);
+  assert.deepEqual(boardRangeOrder(model, saved({ "projectGroup:none": false })), [20]);
+  assert.ok(!boardRangeOrder(model, saved({ "projectGroup:11": false })).includes(20));
+  // グループの列も、プロジェクトのレーンに分かれるので見出しを付ける
+  assert.deepEqual(headsOf(boardModelOf("all", { view: "list", lanes: "project", columns: "groups" }, GROUPED))?.map(([id]) => id), [11, "none"]);
+  // 共通のレーンは、見出しの外の先頭
+  assert.deepEqual(headsOf(boardModelOf("all", { view: "board", lanes: "project", columns: "state" }, groupedData({ kind: "common" }, (common, two) => [common, two]))), [
+    [null, [1]],
+    [11, [2]],
+  ]);
+  // 作業場所のレーン・グループが 1 つもないとき・プロジェクトのボードは、見出しのない区分 1 つ
+  for (const [kind, lane, data] of [
+    ["all", "worktree", GROUPED],
+    ["all", "project", BASE_BOARD_DATA],
+    ["project", "worktree", GROUPED],
+  ] as const)
+    assert.deepEqual(headsOf(boardModelOf(kind, { view: "board", lanes: lane, columns: "state" }, data))?.map(([id]) => id), [null], `${kind} ${lane}`);
+});
+
 test("不変条件 B1・B2: どの描き分けでも、カードは 1 つずつ違い、範囲の並びは描くカードの並びの部分列で、閉じたものの中は入らない", () => {
-  const data: BoardData[] = [BASE_BOARD_DATA, { archive: "active", ungroupedAt: {} }, { archive: "archived", ungroupedAt: {} }, { archive: "all", ungroupedAt: { 1: 1, 2: 0 } }];
+  const data: BoardData[] = [BASE_BOARD_DATA, { archive: "active", ungroupedAt: {} }, { archive: "archived", ungroupedAt: {} }, { archive: "all", ungroupedAt: { 1: 1, 2: 0 } }, GROUPED];
   let checked = 0;
   for (const kind of ["project", "all"] as BoardKind[]) {
     for (const { name, state } of boardLayoutCombos(kind)) {

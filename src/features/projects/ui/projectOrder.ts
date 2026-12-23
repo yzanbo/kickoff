@@ -6,9 +6,6 @@ import { projectsApi } from "@/features/projects/ui/api/projects";
 import { alert, confirm } from "@/foundation/ui/kit/ask";
 import { errorMessage } from "@shared/foundation/errors";
 
-/** 並べ替えられるプロジェクトの ID（並び projects のうち利用者のもの。共通はいつも先頭なので、並べ替えの鍵にも保存する並びにも入れない） */
-export const reorderableIds = (projects: readonly Project[]): number[] => projects.filter(isUserProject).map((p) => p.id);
-
 /**
  * 「最近動いた順」のサイドバーの並び: グループの見出しの順は変えず、中は固定したものが先、そのあとプロジェクトのチャット（アーカイブしたものを除く）が最後に動いた順
  * （チャットがなければ作った時刻）。chats は最後に動いた順（店の一覧の並び）

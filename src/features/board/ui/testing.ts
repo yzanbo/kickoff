@@ -4,7 +4,9 @@ import { crossed, distinctCombos, eachOneChanged, namedCombo, type Combo, type V
 import type { Chat, FeedItem } from "@shared/chat/types";
 import { makeChat, makeChatTask } from "@shared/chat/testing";
 import { makeGroup } from "@shared/groups/testing";
+import { EMPTY_GROUP_LAYOUT, type ProjectGroupLayout } from "@shared/projects/groups";
 import { makeProject } from "@shared/projects/testing";
+import type { Project } from "@shared/projects/types";
 import { makeWorktree } from "@shared/foundation/testing/data";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
 import { bucketChats, type BucketContext } from "@/features/chatList/ui/testing";
@@ -103,6 +105,8 @@ const FEED_ITEMS: readonly FeedItem[] = [feedItem(4, 50), feedItem(2, 40), feedI
 export interface BoardData {
   archive: BoardViewState["archive"];
   ungroupedAt: Readonly<Record<number, number>>;
+  /** プロジェクトのグループの並びと、全プロジェクトのボードに出すプロジェクト（省くと、グループなしのプロジェクト 1・2） */
+  projectGroups?: { layout: ProjectGroupLayout; projects: Project[] };
 }
 
 export const BASE_BOARD_DATA: BoardData = { archive: "all", ungroupedAt: {} };
@@ -113,7 +117,7 @@ export function boardModelOf(kind: BoardKind, state: BoardComboState, data: Boar
   const projectId = kind === "project" ? 1 : undefined;
   const chats = boardChats().filter((c) => archiveMatches(c, data.archive) && (projectId === undefined || c.project_id === projectId));
   const drafts = BOARD_DRAFTS.filter((d) => projectId === undefined || d.projectId === projectId);
-  const projects = kind === "all" ? [makeProject(1), makeProject(2)] : undefined;
+  const projects = kind === "all" ? (data.projectGroups?.projects ?? [makeProject(1), makeProject(2)]) : undefined;
   const buckets = bucketChats(chats, { ...CONTEXT, by: layout.bucketBy, project: projectId, projects, drafts, keepEmpty: layout.keepEmpty });
   return buildBoardModel({
     kind,
@@ -125,5 +129,6 @@ export function boardModelOf(kind: BoardKind, state: BoardComboState, data: Boar
     groupBuckets: (list, options) => bucketChats(list, { ...CONTEXT, ...options }),
     groupCount: (id) => CONTEXT.groupsOf?.(id).length ?? 0,
     savedUngroupedAt: (id) => data.ungroupedAt[id] ?? -1,
+    projectGroups: data.projectGroups?.layout ?? EMPTY_GROUP_LAYOUT,
   });
 }

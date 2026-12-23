@@ -1,5 +1,5 @@
-// ボードの範囲の並び（純粋）: ボードのモデル（boardModel.ts）の木を、描く順（レーン → 列 → アーカイブしていないもの → アーカイブ済み）にたどる。
-// 閉じたレーン・閉じたアーカイブ済みの中は入らない。開いているかは、部品と同じ決まり（foldRule.ts の isFoldOpen）を覚えた値に当てて決める
+// ボードの範囲の並び（純粋）: ボードのモデル（boardModel.ts）の木を、描く順（プロジェクトのグループ → レーン → 列 → アーカイブしていないもの → アーカイブ済み）にたどる。
+// 閉じたグループ・閉じたレーン・閉じたアーカイブ済みの中は入らない。開いているかは、部品と同じ決まり（foldRule.ts の isFoldOpen）を覚えた値に当てて決める
 import { isFoldOpen, type FoldRule } from "@/foundation/ui/hooks/foldRule";
 import type { DraftTarget } from "@/features/chatList/ui";
 import type { BoardModel, BoardPart } from "./boardModel";
@@ -27,10 +27,11 @@ export function boardRangeOrder<D extends DraftTarget>(model: BoardModel<D>, sav
         return [...p.columns.flatMap((c) => c.active), ...(open(p.archived.open) ? p.archived.columns.flatMap((c) => c.chats) : [])].map((chat) => chat.id);
     }
   };
-  return model.lanes ? model.lanes.flatMap((lane) => (open(lane.open) ? part(lane.part) : [])) : part(model.whole);
+  if (!model.sections) return part(model.whole);
+  return model.sections.filter((s) => !s.head || open(s.head.open)).flatMap((s) => s.lanes.flatMap((lane) => (open(lane.open) ? part(lane.part) : [])));
 }
 
-/** 木にある覚えた開閉の決まり（描く順。レーン・アーカイブ済み）。比べる本と表のテストが、開閉を変えて回すのに使う */
+/** 木にある覚えた開閉の決まり（描く順。グループの見出し・レーン・アーカイブ済み）。比べる本と表のテストが、開閉を変えて回すのに使う */
 export function boardFoldRules<D extends DraftTarget>(model: BoardModel<D>): FoldRule[] {
   if (model.kind === "feed") return [model.archived.open];
   const part = (p: BoardPart<D> | null): FoldRule[] => {
@@ -46,5 +47,6 @@ export function boardFoldRules<D extends DraftTarget>(model: BoardModel<D>): Fol
         return [p.archived.open];
     }
   };
-  return model.lanes ? model.lanes.flatMap((lane) => [lane.open, ...part(lane.part)]) : part(model.whole);
+  if (!model.sections) return part(model.whole);
+  return model.sections.flatMap((s) => [...(s.head ? [s.head.open] : []), ...s.lanes.flatMap((lane) => [lane.open, ...part(lane.part)])]);
 }
