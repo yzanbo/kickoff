@@ -4,6 +4,7 @@ import { WorkplaceHeld, type ChatRunPort, type ChatStoreDeps } from "@/features/
 import { Conflict, NotFound } from "@/foundation/core/errors";
 import { isGitWorkTree } from "@/foundation/core/workplace/reads";
 import { listWorktrees } from "@/foundation/core/workplace/worktrees";
+import { CleanupBusy } from "./cleanup";
 import { findNamedWorktree, worktreeNames } from "./inspect";
 import type { FinishOptions, WorktreeRemover } from "./remove";
 import { plannedText } from "./report";
@@ -62,7 +63,7 @@ export class AiWorktreeFinish {
       store.events.add(chatId, { type: "notice", message: result.text });
       return result.text;
     } catch (e) {
-      if (e instanceof WorkplaceHeld) throw new Error(e.message);
+      if (e instanceof WorkplaceHeld || e instanceof CleanupBusy) throw new Error(e.message);
       if (e instanceof Conflict) throw new Error("このワークツリーで作業中のチャットがあるので消せません（待たずに断りました）。作業が終わってから、もう一度頼んでください");
       throw e;
     }
@@ -96,7 +97,7 @@ export class AiWorktreeFinish {
       const movedAway = chat.worktree_path !== folder;
       store.events.add(chatId, { type: "notice", message: movedAway ? `${result.text}\n（このチャットは予約のあとで作業場所を移していたので、移した先のまま続きます）` : result.text });
     } catch (e) {
-      if (e instanceof WorkplaceHeld) return "wait";
+      if (e instanceof WorkplaceHeld || e instanceof CleanupBusy) return "wait";
       if (e instanceof NotFound) return alreadyGone();
       store.events.add(chatId, { type: "notice", message: `ワークツリーを片付けられませんでした（${errorMessage(e)}）` });
     }

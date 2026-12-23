@@ -30,7 +30,8 @@
 
 ## 裏の後片付け
 
-- Docker・リモート・本体の pull・外付けからの写しは `WorktreeCleanups` が裏で続け、SSE `worktree_cleanup` で知らせる（なければ `removed`）。画面はトースト 1 つ、失敗はダイアログ（`window_id` のウィンドウ。ないならメイン）。重ねて消すと 409。
+- Docker・リモート・本体の pull・外付けからの写しは `WorktreeCleanups` が裏で続け、SSE `worktree_cleanup` で知らせる（なければ `removed`）。画面はトースト 1 つ、失敗はダイアログ（`window_id` のウィンドウ。ないならメイン）。
+- フォルダのない後片付け（GitHub 側のブランチだけ）は `path` が `null`。呼び方は `cleanupSubjectText` の 1 か所で作る。同じフォルダか同じ GitHub 側のブランチを重ねて頼むと 409（`CleanupBusy`。ブランチはプロジェクトでなくリポジトリで見る）。
 - 終了時は後片付けを `CLEANUP_SETTLE_MS` まで待ち（`lingering`）、打ち切った手順は `worktree_cleanup_leftovers` へ（次の起動でメインが知らせる）。外付けからの写しは起動時に続ける（写し終えるまで `details.place` は隠しフォルダ。戻す・消すは 409）。
 
 ## プッシュ

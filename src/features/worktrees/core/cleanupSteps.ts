@@ -4,7 +4,7 @@ import type { WorktreeTrashDetails } from "@shared/trash/types";
 import type { TrashApi } from "@/features/trash/core/index";
 import type { WorkplaceKit } from "@/foundation/core/workplace/kit";
 import { listRemotes, upstreamOf } from "@/foundation/core/workplace/reads";
-import type { CleanupStepRun, WorktreeCleanups } from "./cleanup";
+import { folderKey, type CleanupStepRun, type WorktreeCleanups } from "./cleanup";
 import type { WorktreeEnvService } from "./env/service";
 import { awaitingCopy, copyIntoTrash } from "./trashCopy";
 
@@ -87,6 +87,6 @@ export function resumeTrashCopies(trashBin: TrashApi, cleanups: Pick<WorktreeCle
   for (const item of trashBin.items.ofKind("worktree")) {
     const details = item.details as WorktreeTrashDetails;
     if (item.project_id === null || !item.origin || !awaitingCopy(details)) continue;
-    cleanups.start({ projectId: item.project_id, path: item.origin, branch: details.branch, windowId: null, byChatId: null, trashId: item.id, steps: [trashCopyStep(trashBin, item.id)] });
+    cleanups.start({ projectId: item.project_id, path: item.origin, branch: details.branch, windowId: null, byChatId: null, trashId: item.id, keys: [folderKey(item.origin)], steps: [trashCopyStep(trashBin, item.id)] });
   }
 }

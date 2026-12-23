@@ -11,6 +11,7 @@ import { setup, until } from "@/app/core/testing/testServer";
 import { bareRemote, gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
 import { manualClock } from "@/foundation/core/testing/manualClock";
 import { tempDir } from "@/foundation/core/testing/tempDir";
+import { CleanupBusy, folderKey, remoteBranchKey } from "./cleanup";
 import { resumeTrashCopies } from "./cleanupSteps";
 
 type Ctx = ReturnType<typeof setup>;
@@ -102,7 +103,7 @@ test("消している途中・後片付けの途中のワークツリーを重�
   gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "a\n" } });
   const wt = await worktreeOf(ctx, "feat/twice");
   const held = heldStep("pull");
-  const id = ctx.worktreeCleanups.start({ projectId: ctx.project.id, path: wt.path, branch: "feat/twice", windowId: null, byChatId: null, trashId: null, steps: [held] });
+  const id = ctx.worktreeCleanups.start({ projectId: ctx.project.id, path: wt.path, branch: "feat/twice", windowId: null, byChatId: null, trashId: null, keys: [folderKey(wt.path)], steps: [held] });
   const res = await remove(ctx, wt.path);
   assert.equal(res.status, 409);
   assert.ok(fs.existsSync(wt.root), "断ったら何も変えない");
@@ -128,7 +129,7 @@ test("外付けの隠しフォルダにある件は、後片付けで Mac 内の
   ctx.trashBin.items.setDetails(item.id, { ...item.details, place: hidden });
   // 写している途中は戻さない（写しかけが残る）
   const held = heldStep("trash_copy");
-  ctx.worktreeCleanups.start({ projectId: ctx.project.id, path: wt.root, branch: "feat/ext", windowId: null, byChatId: null, trashId: item.id, steps: [held] });
+  ctx.worktreeCleanups.start({ projectId: ctx.project.id, path: wt.root, branch: "feat/ext", windowId: null, byChatId: null, trashId: item.id, keys: [folderKey(wt.root)], steps: [held] });
   const blocked = await ctx.api("POST /api/trash/:itemId/restore", { params: { itemId: item.id }, body: {} });
   assert.equal(blocked.status, 409);
   held.finish();
@@ -157,7 +158,7 @@ test("終わるときは後片付けを上限まで待ち、打ち切ったら�
   const first = setup({ features: ["worktrees"], dbFile, clock });
   // 待てば済むもの
   const quick = heldStep("pull");
-  first.worktreeCleanups.start({ projectId: first.project.id, path: "/tmp/p-worktrees/quick", branch: "quick", windowId: null, byChatId: null, trashId: null, steps: [quick] });
+  first.worktreeCleanups.start({ projectId: first.project.id, path: "/tmp/p-worktrees/quick", branch: "quick", windowId: null, byChatId: null, trashId: null, keys: [], steps: [quick] });
   const settled = first.worktreeCleanups.settle(25_000);
   quick.finish();
   assert.equal(await settled, true);
@@ -170,6 +171,7 @@ test("終わるときは後片付けを上限まで待ち、打ち切ったら�
     windowId: "win-1",
     byChatId: null,
     trashId: null,
+    keys: [],
     steps: [{ step: "docker", run: async () => {} }, slow, { step: "trash_copy", run: () => new Promise(() => {}) }],
   });
   const waiting = first.worktreeCleanups.settle(25_000);
@@ -200,4 +202,30 @@ test("写し終えたのに覚え書きだけが「写す前」に戻ってい�
   await until(() => (ctx.trashBin.items.get(item.id)?.details as WorktreeTrashDetails).place === null);
   assert.equal((await ctx.api("POST /api/trash/:itemId/restore", { params: { itemId: item.id }, body: {} })).status, 200);
   assert.equal(fs.readFileSync(path.join(wt.root, "b.txt"), "utf8"), "b\n");
+});
+
+test("GitHub 側のブランチだけの後片付け: 同じリポジトリの同じブランチだけを重ねた頼みとして断り、打ち切ったらフォルダなしで残す", async () => {
+  const clock = manualClock();
+  const ctx = setup({ features: ["worktrees"], clock });
+  const key = (dir: string, branch: string) => remoteBranchKey(dir, { remote: "origin", branch });
+  const seen = cleanupEvents(ctx);
+  const plan = { projectId: ctx.project.id, path: null, branch: "feat/a", windowId: null, byChatId: null, trashId: null, keys: [key("/r/.git", "feat/a")] };
+  ctx.worktreeCleanups.start({ ...plan, steps: [{ step: "remote", run: () => new Promise(() => {}) }] });
+  assert.deepEqual([seen[0].path, seen[0].branch], [null, "feat/a"]);
+
+  const claim = (...keys: string[]) => ctx.worktreeCleanups.claim(keys, { kind: "remote_branch", name: "feat/a" });
+  assert.throws(() => claim(folderKey("/w/a"), key("/r/.git", "feat/a")), (e: unknown) => e instanceof CleanupBusy && /GitHub 側のブランチ「feat\/a」は、いま片付けている途中です/.test(e.message));
+  // 断ったときは、一緒に頼んだものにも印を付けない
+  assert.equal(ctx.worktreeCleanups.busy(folderKey("/w/a")), false);
+  const release = claim(key("/r/.git", "feat/b"), key("/other/.git", "feat/a"));
+  assert.ok(ctx.worktreeCleanups.busy(key("/other/.git", "feat/a")));
+  release();
+  assert.equal(ctx.worktreeCleanups.busy(key("/other/.git", "feat/a")), false);
+
+  const waiting = ctx.worktreeCleanups.settle(25_000);
+  await until(() => clock.pending > 0);
+  await clock.advance(25_000);
+  assert.equal(await waiting, false);
+  const { leftovers } = (await ctx.api("GET /api/worktree-cleanups")).body;
+  assert.deepEqual(leftovers.map((l) => [l.path, l.branch, l.steps]), [[null, "feat/a", ["remote"]]]);
 });

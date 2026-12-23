@@ -1,4 +1,6 @@
-// ワークツリーの後片付け（消したあと裏で進める手順）の形。すぐ済ませる手順で消えたことにし、時間のかかるものだけをコアが裏で続ける
+// ワークツリーの後片付け（消したあと裏で進める手順）の形。すぐ済ませる手順で消えたことにし、時間のかかるものだけをコアが裏で続ける。
+// GitHub 側のブランチだけを消すとき（手元にはもう何もない）も同じ形で進める
+import { baseName } from "@shared/foundation/path";
 
 /**
  * 後片付けの手順（並びが進める順）。docker = Kickoff が割り当てた組のコンテナとデータを消す / remote = 取り込み済みのリモートのブランチを消す（AI の後始末）/
@@ -21,19 +23,31 @@ export interface WorktreeCleanupError {
   message: string;
 }
 
-/** 後片付け 1 件（消したワークツリーごと） */
+/** 後片付け 1 件（消したワークツリーごと。GitHub 側のブランチだけを消すなら、そのブランチごと）。path と branch のどちらかは必ずある */
 export interface WorktreeCleanupJob {
   /** 後片付けの ID（消す応答の cleanup_id と同じ） */
   id: string;
   project_id: number;
-  /** 消したワークツリーの作業するフォルダ（チャットの worktree_path と同じ） */
-  path: string;
+  /** 消したワークツリーの作業するフォルダ（チャットの worktree_path と同じ。GitHub 側のブランチだけを消すなら null） */
+  path: string | null;
   branch: string | null;
   /** 消すのを頼んだウィンドウ（画面が消す頼みに付けた window_id。AI の後始末・付けなかったら null = メインのウィンドウに出す） */
   window_id: string | null;
   /** 進める手順（並びは WORKTREE_CLEANUP_STEPS の順） */
   steps: WorktreeCleanupStep[];
 }
+
+/** 片付けているもの（name はブランチ。ブランチのないワークツリーはフォルダの名前） */
+export interface CleanupSubject {
+  kind: "worktree" | "remote_branch";
+  name: string;
+}
+
+export const cleanupSubjectOf = ({ path, branch }: Pick<WorktreeCleanupJob, "path" | "branch">): CleanupSubject =>
+  path === null ? { kind: "remote_branch", name: branch ?? "" } : { kind: "worktree", name: branch ?? baseName(path) };
+
+/** 片付けているものの呼び方（トースト・ダイアログ・チャットのお知らせ・重ねた頼みの断りの頭で同じ） */
+export const cleanupSubjectText = ({ kind, name }: CleanupSubject): string => `${kind === "worktree" ? "ワークツリー" : "GitHub 側のブランチ"}「${name}」`;
 
 /**
  * 後片付けの知らせ（SSE worktree_cleanup）。started → progress（手順が変わる・写した割合が進むたび）→ done / failed（全部の手順を試してから。できなかった手順と理由）。
@@ -54,7 +68,8 @@ export interface WorktreeCleanupLeftover {
   /** 後片付けの ID */
   id: string;
   project_id: number;
-  path: string;
+  /** 消したワークツリー（GitHub 側のブランチだけなら null） */
+  path: string | null;
   branch: string | null;
   /** 済ませられなかった手順 */
   steps: WorktreeCleanupStep[];

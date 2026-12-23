@@ -1,10 +1,10 @@
 // ワークツリーを消している間の 1 つのトースト（ウィンドウごと）。画面から消し始めたら「消しています…」を出し、すぐ済ませる手順の応答と後片付けの知らせ（SSE worktree_cleanup）で
 // 同じトーストの文を替えていく。応答と知らせは別の道で届くので、どちらが先でもよいように、消しているワークツリー（プロジェクトとフォルダ）ごとに覚える
-// （重ねて消す頼みはコアが 409 で断るので、同じフォルダの消し方は同時に 1 つだけ）
-import type { WorktreeCleanupEvent, WorktreeCleanupJob } from "@shared/worktrees/cleanup";
+// （重ねて消す頼みはコアが 409 で断るので、同じフォルダの消し方は同時に 1 つだけ）。GitHub 側のブランチだけの後片付けは、フォルダがないので後片付けの ID で覚える
+import { cleanupSubjectOf, type CleanupSubject, type WorktreeCleanupEvent, type WorktreeCleanupJob } from "@shared/worktrees/cleanup";
 import { alert } from "@/foundation/ui/kit/ask";
 import { showProgressToast, showToast, type ProgressToast } from "@/foundation/ui/kit/toast";
-import { cleanupBusyText, cleanupName, cleanupUnknownText, cleanupView, removedText, removingText } from "./removalToastModel";
+import { cleanupBusyText, cleanupUnknownText, cleanupView, removedText, removingText } from "./removalToastModel";
 
 /** トーストとダイアログの出し方（テストは偽物を渡す） */
 export interface RemovalToastDeps {
@@ -21,7 +21,7 @@ export interface RemovalHandle {
 
 interface Entry {
   toast: ProgressToast;
-  name: string;
+  subject: CleanupSubject;
   /** removing = すぐ済ませる手順の応答を待っている / cleanup = 後片付けの文に替えた（応答が後から届いても文を戻さない） */
   phase: "removing" | "cleanup";
 }
@@ -30,15 +30,17 @@ export function createRemovalToasts(deps: RemovalToastDeps) {
   const entries = new Map<string, Entry>();
   /** 応答で「消しました」を出し終えたもの（あとから届く知らせ removed で 2 回出さない） */
   const answered = new Set<string>();
-  const keyOf = (projectId: number, path: string) => `${projectId}\n${path}`;
+  const folderKey = (projectId: number, path: string) => `${projectId}\n${path}`;
+  const keyOf = (job: Pick<WorktreeCleanupJob, "id" | "project_id" | "path">) => (job.path === null ? job.id : folderKey(job.project_id, job.path));
   return {
     /** 画面から消し始めた（決めた直後。トースト「消しています…」を出す） */
     begin(projectId: number, path: string, name: string): RemovalHandle {
-      const key = keyOf(projectId, path);
+      const key = folderKey(projectId, path);
+      const subject: CleanupSubject = { kind: "worktree", name };
       answered.delete(key);
       // 後片付けの途中のものを重ねて頼んだときは、コアが 409 で断るので、断られたら前のものの見せ方に戻す
       const previous = entries.get(key);
-      const entry: Entry = { toast: deps.progress(removingText(name)), name, phase: "removing" };
+      const entry: Entry = { toast: deps.progress(removingText(subject)), subject, phase: "removing" };
       entries.set(key, entry);
       const mine = () => entries.get(key) === entry;
       return {
@@ -48,10 +50,10 @@ export function createRemovalToasts(deps: RemovalToastDeps) {
           if (cleanupId === null) {
             entries.delete(key);
             answered.add(key);
-            entry.toast.done(removedText(name));
+            entry.toast.done(removedText(subject));
           } else if (entry.phase === "removing") {
             entry.phase = "cleanup";
-            entry.toast.update(cleanupBusyText(name, null, null));
+            entry.toast.update(cleanupBusyText(subject, null, null));
           }
         },
         failed(title, message) {
@@ -66,15 +68,15 @@ export function createRemovalToasts(deps: RemovalToastDeps) {
     },
     /** 後片付けの知らせ（このウィンドウに出すものだけ渡す。トーストがなければ作る = 頼んだウィンドウを閉じていた・AI の後始末・読み込み直した） */
     receive(e: WorktreeCleanupEvent) {
-      const key = keyOf(e.project_id, e.path);
+      const key = keyOf(e);
       const entry = entries.get(key);
-      const name = entry?.name ?? cleanupName(e.branch, e.path);
-      const view = cleanupView(e, name);
+      const subject = entry?.subject ?? cleanupSubjectOf(e);
+      const view = cleanupView(e, subject);
       if (view.kind === "busy") {
         if (entry) {
           entry.phase = "cleanup";
           entry.toast.update(view.text);
-        } else entries.set(key, { toast: deps.progress(view.text), name, phase: "cleanup" });
+        } else entries.set(key, { toast: deps.progress(view.text), subject, phase: "cleanup" });
         return;
       }
       entries.delete(key);
@@ -97,11 +99,11 @@ export function createRemovalToasts(deps: RemovalToastDeps) {
       if (before.length === 0) return;
       const jobs = await running().catch(() => null);
       if (!jobs) return;
-      const live = new Set(jobs.map((j) => keyOf(j.project_id, j.path)));
+      const live = new Set(jobs.map(keyOf));
       for (const [key, entry] of before) {
         if (entries.get(key) !== entry || live.has(key)) continue;
         entries.delete(key);
-        entry.toast.done(cleanupUnknownText(entry.name));
+        entry.toast.done(cleanupUnknownText(entry.subject));
       }
     },
   };

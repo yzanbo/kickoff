@@ -21,7 +21,7 @@ function fakeDeps() {
   return { log, deps: { progress, notify: (m: string) => void log.push(`notify ${m}`), fail: (t: string) => void log.push(`dialog ${t}`) } };
 }
 
-const job: WorktreeCleanupJob = { id: "c1", project_id: 1, path: "/r-worktrees/feat-x", branch: "feat-x", window_id: "main", steps: ["pull"] };
+const job: WorktreeCleanupJob & { path: string } = { id: "c1", project_id: 1, path: "/r-worktrees/feat-x", branch: "feat-x", window_id: "main", steps: ["pull"] };
 const ev = (patch: Partial<WorktreeCleanupEvent> & Pick<WorktreeCleanupEvent, "state">) => ({ ...job, ...patch }) as WorktreeCleanupEvent;
 
 test("後片付けがなければ、1 つのトーストが「消しています…」から「消しました」に替わる", () => {
@@ -136,4 +136,26 @@ test("つなぎ直したとき、もう動いていない後片付けのトー�
     throw new Error("切れている");
   });
   assert.equal(log.length, 7);
+});
+
+test("フォルダのない後片付け（GitHub 側のブランチだけ）は、2 つが同時に進んでも、名前と結果が混ざらない。つなぎ直しでも 1 つずつ見分ける", async () => {
+  const { log, deps } = fakeDeps();
+  const toasts = createRemovalToasts(deps);
+  const remote = (id: string, branch: string) => ({ id, path: null, branch, steps: ["remote" as const] });
+  toasts.receive(ev({ state: "started", ...remote("r1", "feat-a") }));
+  toasts.receive(ev({ state: "started", ...remote("r2", "feat-b") }));
+  toasts.receive(ev({ state: "failed", errors: [{ step: "remote", message: "断られました" }], ...remote("r1", "feat-a") }));
+  toasts.receive(ev({ state: "done", ...remote("r2", "feat-b") }));
+  assert.deepEqual(log, [
+    "#1 busy GitHub 側のブランチ「feat-a」を消しています…",
+    "#2 busy GitHub 側のブランチ「feat-b」を消しています…",
+    "#1 close",
+    "dialog リモートのブランチを消せませんでした",
+    "#2 done GitHub 側のブランチ「feat-b」を片付けました",
+  ]);
+
+  toasts.receive(ev({ state: "started", ...remote("r3", "feat-c") }));
+  toasts.receive(ev({ state: "started", ...remote("r4", "feat-d") }));
+  await toasts.resync(async () => [{ ...job, ...remote("r4", "feat-d") }]);
+  assert.match(log.at(-1)!, /^#3 done GitHub 側のブランチ「feat-c」の後片付けは終わりました/);
 });

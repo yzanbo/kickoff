@@ -1,8 +1,9 @@
 // ワークツリーの後片付け（すぐ済ませる手順で消えたことにしたあと、裏で進める手順）を持つ: 手順を 1 つずつ進めて SSE worktree_cleanup で知らせる・
-// 消している途中と後片付けの途中のフォルダを覚えて重ねた頼みを 409 で断る・終わるときは上限まで待ち、打ち切ったら済ませられなかった手順を表に残す（次の起動で画面が知らせる）
+// 消している途中と後片付けの途中のもの（フォルダ・GitHub 側のブランチ）を覚えて重ねた頼みを 409 で断る・終わるときは上限まで待ち、打ち切ったら済ませられなかった手順を表に残す（次の起動で画面が知らせる）
 import { randomUUID } from "node:crypto";
 import { errorMessage } from "@shared/foundation/errors";
-import { WORKTREE_CLEANUP_STEP_LABELS, type WorktreeCleanupError, type WorktreeCleanupEvent, type WorktreeCleanupJob, type WorktreeCleanupStep } from "@shared/worktrees/cleanup";
+import { WORKTREE_CLEANUP_STEP_LABELS, cleanupSubjectOf, cleanupSubjectText, type CleanupSubject, type WorktreeCleanupError, type WorktreeCleanupEvent, type WorktreeCleanupJob, type WorktreeCleanupStep } from "@shared/worktrees/cleanup";
+import type { RemoteBranchTarget } from "@shared/worktrees/remoteBranch";
 import type { Clock } from "@/foundation/core/clock";
 import { Conflict } from "@/foundation/core/errors";
 import type { WorktreeStores } from "./db/stores";
@@ -50,16 +51,27 @@ export interface CleanupStepRun {
   run(progress: (ratio: number) => void): Promise<void>;
 }
 
+/** 重ねた頼み（同じフォルダか、同じ GitHub 側のブランチを片付けている途中）。作業中のチャットの断り（ほかの Conflict）と分けて伝えるための型 */
+export class CleanupBusy extends Conflict {}
+
+/** 重なりを見る鍵: フォルダ */
+export const folderKey = (path: string): string => `path:${path}`;
+/** 重なりを見る鍵: GitHub 側のブランチ（gitDir は gitCommonDir の値。同じリポジトリを使う別のプロジェクトとも重ならないように、プロジェクトでなくリポジトリで見る） */
+export const remoteBranchKey = (gitDir: string, target: RemoteBranchTarget): string => `branch:${gitDir}:${target.remote}/${target.branch}`;
+
 /** 始める後片付け */
 export interface CleanupPlan {
   projectId: number;
-  path: string;
+  /** 消したワークツリー（GitHub 側のブランチだけを消すなら null） */
+  path: string | null;
   branch: string | null;
   windowId: string | null;
   /** 頼んだチャット（AI の後始末。できなかったらお知らせを残す。画面からなら null） */
   byChatId: number | null;
   /** 外付けから Mac 内のゴミ箱へ写すゴミ箱の件（写している間は戻す・完全に消すを断る。なければ null） */
   trashId: string | null;
+  /** 済むまで重ねた頼みを断るもの（folderKey・remoteBranchKey） */
+  keys: readonly string[];
   steps: CleanupStepRun[];
 }
 
@@ -67,6 +79,7 @@ interface Job {
   info: WorktreeCleanupJob;
   byChatId: number | null;
   trashId: string | null;
+  keys: readonly string[];
   /** 試し終えた手順（できなかった手順も。できなかったことはもう知らせてある） */
   done: Set<WorktreeCleanupStep>;
 }
@@ -81,23 +94,25 @@ export interface WorktreeCleanupDeps {
 
 export class WorktreeCleanups {
   private readonly jobs = new Map<string, Job & { promise: Promise<WorktreeCleanupError[]> }>();
-  /** すぐ済ませる手順の途中のフォルダ */
+  /** すぐ済ませる手順の途中のもの（鍵） */
   private readonly removing = new Set<string>();
   /** 打ち切って表に残した後片付け（そのあと済んだ手順は表から外す） */
   private readonly recorded = new Set<string>();
 
   constructor(private readonly deps: WorktreeCleanupDeps) {}
 
-  /** そのフォルダを消している途中・後片付けの途中か */
-  busy(path: string): boolean {
-    return this.removing.has(path) || [...this.jobs.values()].some((j) => j.info.path === path);
+  /** それを消している途中・後片付けの途中か（key は folderKey・remoteBranchKey） */
+  busy(key: string): boolean {
+    return this.removing.has(key) || [...this.jobs.values()].some((j) => j.keys.includes(key));
   }
 
-  /** すぐ済ませる手順を始める（重ねて消す頼みは 409）。済んだら返した関数で外す（後片付けを始めたなら、そちらが途中のフォルダとして覚え続ける） */
-  claim(path: string): () => void {
-    if (this.busy(path)) throw new Conflict("このワークツリーはいま消している途中です（後片付けが済んでから、もう一度試してください）");
-    this.removing.add(path);
-    return () => void this.removing.delete(path);
+  /** すぐ済ませる手順を始める（重ねて消す頼みは 409 = CleanupBusy）。済んだら返した関数で外す（後片付けを始めたなら、そちらが途中のものとして覚え続ける） */
+  claim(keys: readonly string[], subject: CleanupSubject): () => void {
+    if (keys.some((key) => this.busy(key))) throw new CleanupBusy(`${cleanupSubjectText(subject)}は、いま片付けている途中です（済んでから、もう一度試してください）`);
+    for (const key of keys) this.removing.add(key);
+    return () => {
+      for (const key of keys) this.removing.delete(key);
+    };
   }
 
   /** そのゴミ箱の件を外付けから写している途中か（写し終える前に戻す・消すと、写しかけが残る） */
@@ -126,7 +141,7 @@ export class WorktreeCleanups {
       this.publish({ ...info, state: "removed" });
       return null;
     }
-    const job = { info, byChatId: plan.byChatId, trashId: plan.trashId, done: new Set<WorktreeCleanupStep>() };
+    const job = { info, byChatId: plan.byChatId, trashId: plan.trashId, keys: plan.keys, done: new Set<WorktreeCleanupStep>() };
     this.publish({ ...info, state: "started" });
     const promise = this.run(job, plan.steps).finally(() => this.jobs.delete(info.id));
     this.jobs.set(info.id, { ...job, promise });
@@ -158,7 +173,7 @@ export class WorktreeCleanups {
     this.publish({ ...job.info, state: "failed", errors });
     if (job.byChatId !== null) {
       const lines = errors.map((e) => `・${WORKTREE_CLEANUP_STEP_LABELS[e.step]}: ${e.message}`);
-      this.deps.notice(job.byChatId, [`ワークツリー${job.info.branch ? `（ブランチ ${job.info.branch}）` : ""}の後片付けの一部ができませんでした。`, ...lines].join("\n"));
+      this.deps.notice(job.byChatId, [`${cleanupSubjectText(cleanupSubjectOf(job.info))}の後片付けの一部ができませんでした。`, ...lines].join("\n"));
     }
     return errors;
   }

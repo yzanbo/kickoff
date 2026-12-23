@@ -18,7 +18,7 @@ import type { WorkplaceKit } from "@/foundation/core/workplace/kit";
 import { forgetWorktrees, listWorktrees } from "@/foundation/core/workplace/worktrees";
 import type { GitApi } from "@/features/git/core/index";
 import { BranchGoneError, deleteSavedBranch, dropBranchItem, saveBranchItem } from "./branchRemove";
-import type { WorktreeCleanups } from "./cleanup";
+import { folderKey, type WorktreeCleanups } from "./cleanup";
 import { cleanupSteps, remoteBranchOf, type CleanupStepDeps } from "./cleanupSteps";
 import { discardWorktree } from "./discard";
 import type { WorktreeStores } from "./db/stores";
@@ -124,7 +124,7 @@ export class WorktreeRemover {
 
   /** そのフォルダを消している途中・後片付けの途中か（重ねて消す頼みは 409） */
   removing(folder: string): boolean {
-    return this.deps.cleanups.busy(folder);
+    return this.deps.cleanups.busy(folderKey(folder));
   }
 
   /** 消す前の確かめ（プロジェクトの頼みの包みの中で） */
@@ -139,7 +139,7 @@ export class WorktreeRemover {
    * ここまでで返し、Docker の組・リモートのブランチ・本体の pull・外付けから写すのは後片付けとして裏で続ける（cleanupId）。消している途中・後片付けの途中なら 409
    */
   async remove(project: Project, folder: string, opts: FinishOptions): Promise<FinishResult> {
-    const release = this.deps.cleanups.claim(folder);
+    const release = this.deps.cleanups.claim([folderKey(folder)], { kind: "worktree", name: path.basename(folder) });
     // 消している間は PR の知らせを「片付け中」にする（どの画面・端末にも。消せたら知らせは changed で消え、消せなければ戻る）
     const removing = (on: boolean) => this.deps.events.removing({ project_id: project.id, path: folder, removing: on });
     removing(true);
@@ -251,7 +251,7 @@ export class WorktreeRemover {
     // そのワークツリーの PR の知らせ・印を消す（GitHub には聞き直さない。github が受ける）
     await events.changed();
     const steps = cleanupSteps(this.deps, { repo, composeNames: opts.downVolumes ? composeNames : [], remote: upstream, pullDir: opts.pullMain ? repo : null, copyTrashId });
-    const cleanupId = this.deps.cleanups.start({ projectId: project.id, path: folder, branch: facts.branch, windowId: opts.windowId, byChatId: opts.byChatId, trashId: copyTrashId, steps });
+    const cleanupId = this.deps.cleanups.start({ projectId: project.id, path: folder, branch: facts.branch, windowId: opts.windowId, byChatId: opts.byChatId, trashId: copyTrashId, keys: [folderKey(folder)], steps });
     if (branchGone) throw branchGone;
     const outcome: FinishOutcome = { branch: facts.branch, changes: facts.changes, merged: facts.merged, unmerged: facts.unmerged, trashId, folderInTrash: facts.folder === "present", docker, remote: upstream && `${upstream.remote}/${upstream.branch}`, chats: moved.length, handover_failed: failedMoves.length };
     return { worktrees, outcome, text: finishedText(outcome), cleanupId, failedMoves };
