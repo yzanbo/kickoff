@@ -3,8 +3,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
 import { gitRepo } from "@/foundation/core/testing/gitRepo";
-import { dropCarry, stashForCarry } from "./carry";
+import { dropCarry } from "./carry";
 import { dropCarryBackups, keepCarryBackup } from "./carryBackup";
+import { stashForCarry } from "./carryStash";
 
 test("控えは退避を消しても残り、決めた時刻より前に作ったものだけ消す（利用者の退避は触らない）", async () => {
   const { dir, git } = gitRepo({ files: { "a.txt": "a\n" } });

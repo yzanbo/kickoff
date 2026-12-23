@@ -3,7 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
 import { commitFile, gitRepo } from "@/foundation/core/testing/gitRepo";
-import { applyCarry, carryMissing, carryRefusal, stashForCarry } from "./carry";
+import { applyCarry, carryMissing, carryRefusal } from "./carry";
+import { stashForCarry } from "./carryStash";
 
 /** a.txt の書き換え・b.txt の削除・まだ git add していない new.txt を退避に入れたリポジトリ */
 async function carriedRepo() {

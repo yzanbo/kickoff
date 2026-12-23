@@ -1,5 +1,6 @@
 // 画面からチャットの作業場所を移す API
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { onTestFinished, test, vi } from "vitest";
@@ -117,6 +118,30 @@ test("移すのに失敗し、変更を元の場所へも戻せないとき（�
   const git = gitIn(project.repo_path);
   assert.equal(git("show", "stash@{0}:a.txt"), "mine\n");
   assert.equal(git("branch", "--list", "feat/fail").trim(), "", "ワークツリーとブランチは消す");
+  const notices = (await eventsOf(ctx, chatId)).flatMap((e) => (e.type === "notice" ? [e.data.message] : []));
+  assert.equal(notices.filter((m) => m.includes("元の場所へ戻せませんでした")).length, 1);
+});
+
+test("変更を退避に入れる途中で失敗し、元の場所へ戻しきれないときも、どの退避に残っているかを、エラーと会話の両方で知らせる", async () => {
+  const ctx = setup({ features: ["workplaceMove", "terminal", "worktrees"] });
+  const { call, project } = ctx;
+  const chatId = await mainChat(ctx);
+  const git = gitIn(project.repo_path);
+  // b.txt はロックしていて外せない。a.txt は、変更した中身を書こうとすると失敗する
+  fs.writeFileSync(path.join(project.repo_path, "a.txt"), "mine\n");
+  const locked = path.join(project.repo_path, "b.txt");
+  fs.writeFileSync(locked, "locked\n");
+  execFileSync("chflags", ["uchg", locked]);
+  onTestFinished(() => void execFileSync("chflags", ["nouchg", locked]));
+  fs.writeFileSync(path.join(project.repo_path, ".git/info/attributes"), "a.txt filter=broken\n");
+  git("config", "filter.broken.clean", "cat");
+  git("config", "filter.broken.smudge", "sh -c 'grep -q mine && exit 1; echo a'");
+  git("config", "filter.broken.required", "true");
+  const res = await call("POST", `/api/chats/${chatId}/workplace`, { worktree_path: null, new_worktree_branch: "feat/half", carry: true });
+  assert.equal(res.status, 400);
+  assert.match(res.body.error, /持っていけなかったので、作業場所を移しませんでした[\s\S]*退避「kickoff-carry-[^」]+」に残してあります。戻らなかったファイル: a\.txt/);
+  assert.equal(git("show", "stash@{0}:a.txt"), "mine\n");
+  assert.equal(git("branch", "--list", "feat/half").trim(), "");
   const notices = (await eventsOf(ctx, chatId)).flatMap((e) => (e.type === "notice" ? [e.data.message] : []));
   assert.equal(notices.filter((m) => m.includes("元の場所へ戻せませんでした")).length, 1);
 });

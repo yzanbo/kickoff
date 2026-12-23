@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "vitest";
 import { gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
-import { stashForCarry } from "./carry";
+import { stashForCarry } from "./carryStash";
 import { applyCarryTo, carryOutcomeOf, hashFiles, openCarryFiles } from "./carryApply";
 
 const BASE = { "text.txt": "1\n2\n3\n", "other.txt": "o\n", "bin.dat": "\0a", "gone.txt": "g\n" };
